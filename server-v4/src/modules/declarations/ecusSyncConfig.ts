@@ -60,11 +60,16 @@ export const DEFAULT_ECUS_SCHEDULE_PRESET: EcusSchedulePreset = Object.freeze({
   cron: '0 3 * * *',
 });
 
+export const DEFAULT_REQUEST_TIMEOUT = 120;
+export const MIN_REQUEST_TIMEOUT = 10;
+export const MAX_REQUEST_TIMEOUT = 600;
+
 export const DEFAULT_ECUS_CONNECTION = Object.freeze({
   server: 'Server',
   database: 'ECUS5VNACCS',
   user: 'sa',
   password: '',
+  requestTimeout: DEFAULT_REQUEST_TIMEOUT,
   options: {
     encrypt: false,
     trustServerCertificate: true,
@@ -222,6 +227,7 @@ export function normalizeEcusSyncConfig(
         Boolean(normalizeSecret(connectionSource.password ?? defaults.connection.password)) ||
         connectionSource.hasPassword === true ||
         defaults.connection.hasPassword === true,
+      requestTimeout: normalizeRequestTimeout(connectionSource.requestTimeout),
       options: {
         ...defaults.connection.options,
         ...connectionOptionsSource,
@@ -327,6 +333,7 @@ export function formatEcusSyncConfigForClient(
   };
   const connection = {
     ...source.connection,
+    requestTimeout: source.connection.requestTimeout ?? DEFAULT_REQUEST_TIMEOUT,
     options: {
       ...source.connection.options,
     },
@@ -710,6 +717,32 @@ function normalizePositiveInteger(
 
   const min = Number.isFinite(options.min) ? Number(options.min) : 0;
   return Math.max(min, Math.floor(parsed));
+}
+
+/**
+ * Normalize requestTimeout: integer, clamped [MIN_REQUEST_TIMEOUT, MAX_REQUEST_TIMEOUT],
+ * defaults to DEFAULT_REQUEST_TIMEOUT if missing or invalid.
+ */
+export function normalizeRequestTimeout(value: unknown): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return DEFAULT_REQUEST_TIMEOUT;
+  }
+
+  const clamped = Math.floor(parsed);
+  return Math.min(MAX_REQUEST_TIMEOUT, Math.max(MIN_REQUEST_TIMEOUT, clamped));
+}
+
+/**
+ * Convert requestTimeout from seconds (config/UI unit) to milliseconds (SQL pool/request unit).
+ * Returns the default 120000ms if the input is not a valid positive number.
+ */
+export function requestTimeoutToMs(valueInSeconds: unknown): number {
+  const seconds = Number(valueInSeconds);
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return DEFAULT_REQUEST_TIMEOUT * 1000;
+  }
+  return Math.round(seconds * 1000);
 }
 
 function normalizeOptionalText(value: unknown): string | null {

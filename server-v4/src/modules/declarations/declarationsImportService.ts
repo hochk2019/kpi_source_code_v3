@@ -42,6 +42,7 @@ type ImportPayload = {
   };
   includeTaxCodes?: string[];
   excludeTaxCodes?: string[];
+  requestTimeout?: number;
 };
 
 export type DeclarationsImportPreviewRow = Record<string, unknown> & {
@@ -114,10 +115,14 @@ export class DeclarationsImportService {
     payload: ImportPayload,
     options: {
       limit?: number;
+      requestTimeout?: number;
     } = {},
   ): Promise<DeclarationsImportPreviewResponse> {
     this.requireSyncManage(actor);
-    const source = await this.resolveImportSource(payload, { limit: options.limit });
+    const source = await this.resolveImportSource(payload, {
+      limit: options.limit,
+      requestTimeout: options.requestTimeout,
+    });
     const plan = await this.buildImportPlan({
       ...payload,
       rawRows: source.rawRows,
@@ -191,6 +196,7 @@ export class DeclarationsImportService {
     payload: ImportPayload,
     options: {
       limit?: number;
+      requestTimeout?: number;
     } = {},
   ): Promise<ResolvedImportSource> {
     const range = normalizeRangeInput(payload.rangeInput);
@@ -216,6 +222,7 @@ export class DeclarationsImportService {
       limit: options.limit,
       includeTaxCodes: normalizeOptionalTaxCodeList(payload.includeTaxCodes),
       excludeTaxCodes: normalizeOptionalTaxCodeList(payload.excludeTaxCodes),
+      requestTimeout: options.requestTimeout ?? payload.requestTimeout,
     });
 
     return {

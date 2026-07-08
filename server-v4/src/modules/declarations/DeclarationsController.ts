@@ -15,6 +15,7 @@ import { DeclarationsImportJobService } from './declarationsImportJobService.js'
 import type { DeclarationActor } from './declarationsStore.js';
 import { DeclarationsHttpError, DeclarationsService } from './declarationsService.js';
 import { readEcusBridgeActor, readEcusSyncManageActor } from './ecusBridgeAccess.js';
+import type { SyncActivityLogStore } from './ecusSyncActivityLog.js';
 
 const listDeclarationsQuerySchema = z.object({
   mst: z.string().trim().optional(),
@@ -118,6 +119,10 @@ const ecusImportPreviewBodySchema = z.object({
   ),
   includeTaxCodes: z.array(z.string().trim()).optional(),
   excludeTaxCodes: z.array(z.string().trim()).optional(),
+  requestTimeout: z.preprocess(
+    (value) => (value === undefined || value === null || value === '' ? undefined : value),
+    z.coerce.number().int().min(10).max(600).optional(),
+  ),
 });
 
 const ecusImportCommitBodySchema = ecusImportPreviewBodySchema.extend({
@@ -162,6 +167,7 @@ export class DeclarationsController extends BaseController {
     private readonly declarationsCoMonitoringService: DeclarationsCoMonitoringService,
     private readonly declarationsEcusSyncService: DeclarationsEcusSyncService,
     private readonly authStore?: AuthStore,
+    private readonly activityLogStore?: SyncActivityLogStore,
   ) {
     super();
   }
@@ -278,7 +284,7 @@ export class DeclarationsController extends BaseController {
           includeTaxCodes: payload.includeTaxCodes,
           excludeTaxCodes: payload.excludeTaxCodes,
         },
-        { limit: payload.limit },
+        { limit: payload.limit, requestTimeout: payload.requestTimeout },
       );
 
       res.json({
@@ -309,6 +315,7 @@ export class DeclarationsController extends BaseController {
           rangeInput: payload.range ?? { from: payload.from, to: payload.to },
           includeTaxCodes: payload.includeTaxCodes,
           excludeTaxCodes: payload.excludeTaxCodes,
+          requestTimeout: payload.requestTimeout,
         } satisfies DeclarationsImportCommitRequest);
 
         res.json({ ok: true, job });
@@ -326,6 +333,7 @@ export class DeclarationsController extends BaseController {
           rangeInput: payload.range ?? { from: payload.from, to: payload.to },
           includeTaxCodes: payload.includeTaxCodes,
           excludeTaxCodes: payload.excludeTaxCodes,
+          requestTimeout: payload.requestTimeout,
         } satisfies DeclarationsImportCommitRequest,
       );
 
@@ -384,6 +392,28 @@ export class DeclarationsController extends BaseController {
       res.json({ ok: true, ...payload });
     } catch (error) {
       this.handleDeclarationsError(error, res, 'read ECUS sync status');
+    }
+  }
+
+  async readEcusSyncActivityLog(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await readEcusBridgeActor(req, this.authStore);
+      if (!actor.permissions?.syncManage) {
+        res.status(403).json({ ok: false, error: 'forbidden' });
+        return;
+      }
+      if (!this.activityLogStore) {
+        res.json({ ok: true, entries: [] });
+        return;
+      }
+      const limitParam = req.query.limit;
+      const limit = typeof limitParam === 'string' && /^\d+$/.test(limitParam)
+        ? Math.min(Number(limitParam), 100)
+        : 100;
+      const entries = await this.activityLogStore.readEntries(limit);
+      res.json({ ok: true, entries });
+    } catch (error) {
+      this.handleDeclarationsError(error, res, 'read ECUS sync activity log');
     }
   }
 

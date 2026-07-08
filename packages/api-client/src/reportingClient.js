@@ -674,6 +674,33 @@ function buildQueryString(query = {}) {
   return encoded ? `?${encoded}` : "";
 }
 
+/**
+ * Extract a human-readable error message from an API error payload.
+ *
+ * Supports both the standardized API contract shape
+ * `{ ok: false, error: { code, message, details } }` and the legacy flat
+ * shape `{ error: "string" }` / `{ message: "string" }`. Without this,
+ * `new Error(payload.error)` on the structured shape stringifies the object
+ * to "[object Object]".
+ *
+ * @param {unknown} payload Parsed JSON response body (may be null).
+ * @param {number} status HTTP status code, used as a last-resort fallback.
+ * @returns {string}
+ */
+function extractApiErrorMessage(payload, status) {
+  if (payload && typeof payload === "object") {
+    const { error, message } = payload;
+    if (error && typeof error === "object") {
+      if (typeof error.message === "string" && error.message) return error.message;
+      if (typeof error.code === "string" && error.code) return error.code;
+    } else if (typeof error === "string" && error) {
+      return error;
+    }
+    if (typeof message === "string" && message) return message;
+  }
+  return `HTTP ${status}`;
+}
+
 async function requestJson(path, query = {}, options = {}) {
   const headers = new Headers(options.headers || undefined);
   const init = {
@@ -696,7 +723,7 @@ async function requestJson(path, query = {}, options = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(payload?.error || payload?.message || `HTTP ${response.status}`);
+    throw new Error(extractApiErrorMessage(payload, response.status));
   }
 
   return isRecord(payload?.data) ? payload.data : {};

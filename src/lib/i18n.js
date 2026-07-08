@@ -568,6 +568,7 @@ const translations = {
     'import.afterImport.note': 'Import xong, toàn bộ workspace đã lưu và bề mặt theo dõi cảnh báo sẽ xuất hiện ở bước này.',
 
     // Dashboard Landing
+    'dashboard.title': 'Tổng quan KPI',
     'dashboard.ariaLabel': 'Dashboard tổng quan KPI',
     'dashboard.overview': 'Tổng quan KPI',
     'dashboard.guestMode': 'Chế độ khách',
@@ -618,6 +619,15 @@ const translations = {
     'unsaved.title': 'Thay đổi chưa được lưu',
     'unsaved.message': 'Bạn có thay đổi chưa được lưu. Nếu rời đi, các thay đổi này sẽ bị mất. Bạn có chắc chắn muốn tiếp tục?',
     'unsaved.confirm': 'Rời đi',
+
+    // MST & HQ container permission banners
+    'mstHq.noPermission.title': 'Không có quyền truy cập',
+    'mstHq.noPermission.desc': 'Bạn không có quyền quản lý MST và Đại lý HQ.',
+    'mstHq.readonly.mst': 'Chế độ xem MST',
+    'mstHq.readonly.mstDesc': 'Bạn chỉ có thể xem thông tin gán MST, không thể chỉnh sửa.',
+    'mstHq.readonly.hq': 'Chế độ xem Đại lý HQ',
+    'mstHq.readonly.hqDesc': 'Bạn chỉ có thể xem thông tin đại lý HQ, không thể chỉnh sửa.',
+    'mstHq.history.comingSoon': 'Lịch sử thay đổi MST và Đại lý HQ sẽ hiển thị tại đây.',
 
     // Login
     'login.title': 'Đăng nhập hệ thống KPI',

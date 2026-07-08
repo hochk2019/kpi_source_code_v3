@@ -757,10 +757,35 @@ VALUES (${username}, ${passwordHash}, ${role}, ${name}, ${permissions}, ${update
       if (innerQuery.endsWith(";")) {
         innerQuery = innerQuery.slice(0, -1);
       }
-      if (!/^select\s+top\s+\d+/iu.test(innerQuery)) {
-        innerQuery = innerQuery.replace(/^select\s+/iu, "SELECT TOP 100 PERCENT ");
+      const isCTE = /^with\s/iu.test(innerQuery);
+      if (isCTE) {
+        // For CTE queries: inject MST filter before the final ORDER BY.
+        // The filter uses "src.mst" to match the CTE alias used in the default query.
+        const filterExpr = clauses.join(" AND ").replace(/filtered_source\./g, "src.");
+        // Find the last top-level ORDER BY
+        const orderByRegex = /\sORDER\s+BY\s+/gi;
+        let lastOrderByIdx = -1;
+        let m;
+        while ((m = orderByRegex.exec(innerQuery)) !== null) {
+          lastOrderByIdx = m.index;
+        }
+        if (lastOrderByIdx > -1) {
+          const beforeOrder = innerQuery.slice(0, lastOrderByIdx);
+          const afterOrder = innerQuery.slice(lastOrderByIdx);
+          // The outer SELECT in the default CTE query has no WHERE clause
+          // (it uses FROM base AS src with JOINs and OUTER APPLYs).
+          // Always use WHERE for the filter injection.
+          workingQuery = beforeOrder + "\nWHERE " + filterExpr + afterOrder;
+        } else {
+          workingQuery = innerQuery + "\nWHERE " + filterExpr;
+        }
+      } else {
+        // Non-CTE: wrap in subquery with TOP 100 PERCENT
+        if (!/^select\s+top\s+\d+/iu.test(innerQuery)) {
+          innerQuery = innerQuery.replace(/^select\s+/iu, "SELECT TOP 100 PERCENT ");
+        }
+        workingQuery = `SELECT * FROM (${innerQuery}) AS ${alias} WHERE ${clauses.join(" AND ")}`;
       }
-      workingQuery = `SELECT * FROM (${innerQuery}) AS ${alias} WHERE ${clauses.join(" AND ")}`;
     }
     const configuredBatchSize = Number(config?.batchSize);
     const normalizedBatchSize =
@@ -857,10 +882,16 @@ VALUES (${username}, ${passwordHash}, ${role}, ${name}, ${permissions}, ${update
       };
     }
     try {
-      const pool = await sqlPoolManager.getPool(connectionConfig);
+      // connectionConfig.requestTimeout is in seconds from config.
+      // Convert to milliseconds for SQL request. Default: 120s = 120000ms.
+      const rawTimeout = Number(connectionConfig.requestTimeout);
+      const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0
+        ? Math.round(rawTimeout * 1000)
+        : requestTimeoutDefault;
+      const poolConfig = { ...connectionConfig, requestTimeout: timeoutMs };
+      const pool = await sqlPoolManager.getPool(poolConfig);
       const request = pool.request();
-      const timeout = connectionConfig.requestTimeout ?? 5000;
-      request.timeout = timeout;
+      request.timeout = timeoutMs;
       await request.query("SELECT 1 AS ok");
       return {
         ok: true,

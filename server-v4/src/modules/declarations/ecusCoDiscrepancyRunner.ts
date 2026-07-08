@@ -8,6 +8,7 @@ import {
   normalizeEcusSyncConfig,
   normalizeEcusTaxCodeList,
   readLegacyEcusSyncConfig,
+  requestTimeoutToMs,
   type EcusSyncConfigDocument,
 } from './ecusSyncConfig.js';
 
@@ -58,6 +59,7 @@ export type EcusFetchOptions = {
   limit?: number;
   includeTaxCodes?: string[];
   excludeTaxCodes?: string[];
+  requestTimeout?: number;
 };
 
 export interface CoDiscrepancyRunner {
@@ -104,7 +106,27 @@ export function createDefaultCoDiscrepancyRunner(
   return {
     async fetch(range, options = {}) {
       currentConfig = loadEcusSyncConfig(reader);
-      const connectionConfig = buildSqlConnectionConfig(currentConfig);
+      // Apply per-request timeout override (in seconds) if provided
+      if (options.requestTimeout != null && Number.isFinite(Number(options.requestTimeout))) {
+        currentConfig = {
+          ...currentConfig,
+          connection: {
+            ...currentConfig.connection,
+            requestTimeout: options.requestTimeout,
+          },
+        };
+      }
+      // Convert requestTimeout from seconds (config unit) → milliseconds (SQL pool unit)
+      // Default: 120s = 120000ms
+      const timeoutMs = requestTimeoutToMs(currentConfig.connection?.requestTimeout);
+      const configForSql = {
+        ...currentConfig,
+        connection: {
+          ...currentConfig.connection,
+          requestTimeout: timeoutMs,
+        },
+      };
+      const connectionConfig = buildSqlConnectionConfig(configForSql);
       if (!connectionConfig.server || !connectionConfig.database) {
         throw new DeclarationsHttpError(
           400,
@@ -128,7 +150,7 @@ export function createDefaultCoDiscrepancyRunner(
       const includeTaxCodesSet = new Set(normalizeEcusTaxCodeList(includeTaxCodes));
       const excludeTaxCodesSet = new Set(normalizeEcusTaxCodeList(excludeTaxCodes));
 
-      outer: for await (const batch of bridgeService.fetchDeclarations(normalizedRange, currentConfig, {
+      outer: for await (const batch of bridgeService.fetchDeclarations(normalizedRange, configForSql, {
         includeTaxCodesSet,
         excludeTaxCodesSet,
       })) {

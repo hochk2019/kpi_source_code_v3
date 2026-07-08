@@ -41,6 +41,9 @@ const DataImporterResultsPanel = lazy(
 const DataImporterSyncConfigPanel = lazy(
   () => import("@/components/dataImporter/DataImporterSyncConfigPanel.jsx"),
 );
+const EcusSyncTab = lazy(
+  () => import("@/components/ecus-sync/EcusSyncTab"),
+);
 
 function WorkflowStageSection({ ariaLabel, title, description, status, children, ...props }) {
   return (
@@ -193,8 +196,6 @@ export default function DataImporterShell({
           <div className="space-y-3">
             {workflowState.currentStep === 1 && (
               <Suspense fallback={<StageLoadingState message={t('import.loading.source')} />}>
-                <DataImporterSyncConfigPanel {...syncConfigPanelProps} />
-                {isAdminRole ? <DataImporterCoCodeConfigPanel {...coCodeConfigProps} /> : null}
                 <DataImporterFileActions {...fileActionsProps} />
               </Suspense>
             )}
@@ -203,8 +204,6 @@ export default function DataImporterShell({
               <Suspense fallback={<StageLoadingState message={t('import.loading.review')} />}>
                 {!hasRows ? (
                   <>
-                    <DataImporterSyncConfigPanel {...syncConfigPanelProps} />
-                    {isAdminRole ? <DataImporterCoCodeConfigPanel {...coCodeConfigProps} /> : null}
                     <DataImporterFileActions {...fileActionsProps} />
                   </>
                 ) : null}
@@ -219,8 +218,6 @@ export default function DataImporterShell({
                 <DataImporterSummaryCards {...summaryCardsProps} />
                 <DataImporterUpdatedRowsBanner {...updatedRowsBannerProps} />
                 <Suspense fallback={<StageLoadingState message={t('import.loading.save')} />}>
-                  <DataImporterSyncConfigPanel {...syncConfigPanelProps} />
-                  {isAdminRole ? <DataImporterCoCodeConfigPanel {...coCodeConfigProps} /> : null}
                   <DataImporterFileActions {...fileActionsProps} />
                   {mode !== "preview" ? (
                     <>
@@ -247,8 +244,12 @@ export default function DataImporterShell({
 
         {activeTab === 'sync' && isAdminRole && (
           <Suspense fallback={<StageLoadingState message={t('import.loading.sync')} />}>
+            <EcusSyncTab initialConfig={syncConfigPanelProps?.syncConfig} />
+            {/* Legacy panels — commented out during ecus-sync-redesign implementation
             <DataImporterSyncConfigPanel {...syncConfigPanelProps} />
+            <DataImporterCoCodeConfigPanel {...coCodeConfigProps} />
             <DataImporterMonitoringPanel {...monitoringPanelProps} />
+            */}
           </Suspense>
         )}
 

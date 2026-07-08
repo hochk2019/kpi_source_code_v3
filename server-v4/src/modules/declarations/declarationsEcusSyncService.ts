@@ -6,6 +6,7 @@ import {
   formatEcusSyncConfigForClient,
   mergeEcusSyncConfig,
   normalizeEcusSyncConfig,
+  requestTimeoutToMs,
   type EcusSyncConfigDocument,
 } from './ecusSyncConfig.js';
 import type { DeclarationActor, DeclarationsStore } from './declarationsStore.js';
@@ -40,9 +41,9 @@ export type EcusSqlHealthCheck = (
 
 export function createDefaultEcusSqlHealthCheck(): EcusSqlHealthCheck {
   return async (config) => {
-    const connectionConfig = buildSqlConnectionConfig(config);
-    const server = normalizeStr(connectionConfig.server);
-    const database = normalizeStr(connectionConfig.database);
+    const rawConnectionConfig = buildSqlConnectionConfig(config);
+    const server = normalizeStr(rawConnectionConfig.server);
+    const database = normalizeStr(rawConnectionConfig.database);
     if (!server || !database) {
       return {
         ok: false,
@@ -51,13 +52,17 @@ export function createDefaultEcusSqlHealthCheck(): EcusSqlHealthCheck {
       };
     }
 
+    // Convert requestTimeout from seconds (config unit) → milliseconds (SQL pool/request unit).
+    // Default: 120s = 120000ms.
+    const timeoutMs = requestTimeoutToMs(rawConnectionConfig.requestTimeout);
+    const connectionConfig = { ...rawConnectionConfig, requestTimeout: timeoutMs };
+
     const sqlPoolManager = createSqlPoolManager();
     try {
       const pool = await sqlPoolManager.getPool(connectionConfig);
       const request = pool.request();
-      const timeout = Number(connectionConfig.requestTimeout ?? 5000);
-      if (Number.isFinite(timeout) && timeout > 0) {
-        request.timeout = timeout;
+      if (timeoutMs > 0) {
+        request.timeout = timeoutMs;
       }
 
       await request.query('SELECT 1 AS ok');

@@ -1,0 +1,188 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import {
+  normalizeRequestTimeout,
+  normalizeEcusSyncConfig,
+  mergeEcusSyncConfig,
+  formatEcusSyncConfigForClient,
+  DEFAULT_REQUEST_TIMEOUT,
+  MIN_REQUEST_TIMEOUT,
+  MAX_REQUEST_TIMEOUT,
+} from '../../server-v4/src/modules/declarations/ecusSyncConfig.ts';
+
+describe('normalizeRequestTimeout', () => {
+  it('returns DEFAULT_REQUEST_TIMEOUT for undefined', () => {
+    expect(normalizeRequestTimeout(undefined)).toBe(DEFAULT_REQUEST_TIMEOUT);
+  });
+
+  it('returns MIN_REQUEST_TIMEOUT for null (treated as 0)', () => {
+    expect(normalizeRequestTimeout(null)).toBe(MIN_REQUEST_TIMEOUT);
+  });
+
+  it('returns DEFAULT_REQUEST_TIMEOUT for NaN', () => {
+    expect(normalizeRequestTimeout(NaN)).toBe(DEFAULT_REQUEST_TIMEOUT);
+  });
+
+  it('returns DEFAULT_REQUEST_TIMEOUT for non-numeric string', () => {
+    expect(normalizeRequestTimeout('abc')).toBe(DEFAULT_REQUEST_TIMEOUT);
+  });
+
+  it('clamps values below minimum to MIN_REQUEST_TIMEOUT', () => {
+    expect(normalizeRequestTimeout(5)).toBe(MIN_REQUEST_TIMEOUT);
+    expect(normalizeRequestTimeout(0)).toBe(MIN_REQUEST_TIMEOUT);
+    expect(normalizeRequestTimeout(-100)).toBe(MIN_REQUEST_TIMEOUT);
+  });
+
+  it('clamps values above maximum to MAX_REQUEST_TIMEOUT', () => {
+    expect(normalizeRequestTimeout(700)).toBe(MAX_REQUEST_TIMEOUT);
+    expect(normalizeRequestTimeout(1000)).toBe(MAX_REQUEST_TIMEOUT);
+  });
+
+  it('returns floored integer for valid decimal values', () => {
+    expect(normalizeRequestTimeout(120.9)).toBe(120);
+    expect(normalizeRequestTimeout(59.5)).toBe(59);
+  });
+
+  it('accepts valid integer values within range', () => {
+    expect(normalizeRequestTimeout(10)).toBe(10);
+    expect(normalizeRequestTimeout(120)).toBe(120);
+    expect(normalizeRequestTimeout(300)).toBe(300);
+    expect(normalizeRequestTimeout(600)).toBe(600);
+  });
+
+  it('parses numeric strings', () => {
+    expect(normalizeRequestTimeout('200')).toBe(200);
+    expect(normalizeRequestTimeout('5')).toBe(MIN_REQUEST_TIMEOUT);
+  });
+});
+
+describe('normalizeEcusSyncConfig - requestTimeout', () => {
+  it('includes requestTimeout in normalized connection with default', () => {
+    const config = normalizeEcusSyncConfig({});
+    expect(config.connection.requestTimeout).toBe(DEFAULT_REQUEST_TIMEOUT);
+  });
+
+  it('normalizes requestTimeout from input connection', () => {
+    const config = normalizeEcusSyncConfig({
+      connection: { requestTimeout: 300 },
+    });
+    expect(config.connection.requestTimeout).toBe(300);
+  });
+
+  it('clamps requestTimeout below minimum', () => {
+    const config = normalizeEcusSyncConfig({
+      connection: { requestTimeout: 5 },
+    });
+    expect(config.connection.requestTimeout).toBe(MIN_REQUEST_TIMEOUT);
+  });
+
+  it('clamps requestTimeout above maximum', () => {
+    const config = normalizeEcusSyncConfig({
+      connection: { requestTimeout: 9999 },
+    });
+    expect(config.connection.requestTimeout).toBe(MAX_REQUEST_TIMEOUT);
+  });
+
+  it('defaults requestTimeout for invalid value', () => {
+    const config = normalizeEcusSyncConfig({
+      connection: { requestTimeout: 'invalid' },
+    });
+    expect(config.connection.requestTimeout).toBe(DEFAULT_REQUEST_TIMEOUT);
+  });
+});
+
+describe('mergeEcusSyncConfig - requestTimeout', () => {
+  it('preserves current requestTimeout when patch has no connection', () => {
+    const current = { connection: { requestTimeout: 200 } };
+    const result = mergeEcusSyncConfig(current, {});
+    expect(result.connection.requestTimeout).toBe(200);
+  });
+
+  it('merges requestTimeout from patch connection', () => {
+    const current = { connection: { requestTimeout: 120 } };
+    const patch = { connection: { requestTimeout: 300 } };
+    const result = mergeEcusSyncConfig(current, patch);
+    expect(result.connection.requestTimeout).toBe(300);
+  });
+
+  it('clamps merged requestTimeout values', () => {
+    const current = { connection: { requestTimeout: 120 } };
+    const patch = { connection: { requestTimeout: 2 } };
+    const result = mergeEcusSyncConfig(current, patch);
+    expect(result.connection.requestTimeout).toBe(MIN_REQUEST_TIMEOUT);
+  });
+});
+
+describe('formatEcusSyncConfigForClient - requestTimeout', () => {
+  it('includes requestTimeout in client response', () => {
+    const config = { connection: { requestTimeout: 250 } };
+    const result = formatEcusSyncConfigForClient(config);
+    expect(result.connection.requestTimeout).toBe(250);
+  });
+
+  it('defaults requestTimeout in client response when missing', () => {
+    const result = formatEcusSyncConfigForClient({});
+    expect(result.connection.requestTimeout).toBe(DEFAULT_REQUEST_TIMEOUT);
+  });
+
+  it('strips password but keeps requestTimeout', () => {
+    const config = { connection: { requestTimeout: 180, password: 'secret' } };
+    const result = formatEcusSyncConfigForClient(config);
+    expect(result.connection.requestTimeout).toBe(180);
+    expect(result.connection.password).toBe('');
+  });
+});
+
+describe('requestTimeoutToMs', () => {
+  let requestTimeoutToMs;
+
+  beforeAll(async () => {
+    const mod = await import('../../server-v4/src/modules/declarations/ecusSyncConfig.ts');
+    requestTimeoutToMs = mod.requestTimeoutToMs;
+  });
+
+  it('converts seconds to milliseconds for a normal value', () => {
+    expect(requestTimeoutToMs(120)).toBe(120_000);
+  });
+
+  it('converts the minimum timeout (10s) correctly', () => {
+    expect(requestTimeoutToMs(10)).toBe(10_000);
+  });
+
+  it('converts the maximum timeout (600s) correctly', () => {
+    expect(requestTimeoutToMs(600)).toBe(600_000);
+  });
+
+  it('converts fractional seconds and rounds', () => {
+    expect(requestTimeoutToMs(30.5)).toBe(30_500);
+    expect(requestTimeoutToMs(1.999)).toBe(1999);
+  });
+
+  it('returns default (120000ms) for undefined', () => {
+    expect(requestTimeoutToMs(undefined)).toBe(120_000);
+  });
+
+  it('returns default (120000ms) for null', () => {
+    expect(requestTimeoutToMs(null)).toBe(120_000);
+  });
+
+  it('returns default (120000ms) for NaN', () => {
+    expect(requestTimeoutToMs(NaN)).toBe(120_000);
+  });
+
+  it('returns default (120000ms) for 0', () => {
+    expect(requestTimeoutToMs(0)).toBe(120_000);
+  });
+
+  it('returns default (120000ms) for negative values', () => {
+    expect(requestTimeoutToMs(-50)).toBe(120_000);
+  });
+
+  it('parses numeric strings and converts', () => {
+    expect(requestTimeoutToMs('60')).toBe(60_000);
+    expect(requestTimeoutToMs('300')).toBe(300_000);
+  });
+
+  it('returns default for non-numeric strings', () => {
+    expect(requestTimeoutToMs('abc')).toBe(120_000);
+  });
+});

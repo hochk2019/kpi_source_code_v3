@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import DataImporterShell from "@/components/dataImporter/DataImporterShell.jsx";
 
@@ -58,6 +58,11 @@ vi.mock("@/components/dataImporter/DataImporterListControlsPanel.jsx", () => ({
 
 vi.mock("@/components/dataImporter/DataImporterResultsPanel.jsx", () => ({
   default: () => <div data-testid="results-panel" />,
+}));
+
+vi.mock("@/components/ecus-sync/EcusSyncTab", () => ({
+  default: () => <div data-testid="ecus-sync-tab" />,
+  EcusSyncTab: () => <div data-testid="ecus-sync-tab" />,
 }));
 
 function createProps(overrides = {}) {
@@ -129,7 +134,14 @@ describe("DataImporterShell", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(/rà soát và đánh dấu/i)).toBeInTheDocument();
-    expect(await screen.findByTestId("co-code-panel")).toBeInTheDocument();
+
+    // After ecus-sync-redesign: Sync config, co-code config, and monitoring panels
+    // are replaced by the new EcusSyncTab component.
+    fireEvent.click(screen.getByRole("button", { name: /Đồng bộ ECUS/i }));
+    expect(await screen.findByTestId("ecus-sync-tab")).toBeInTheDocument();
+    // Legacy panels are commented out — no longer rendered
+    expect(screen.queryByTestId("co-code-panel")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("monitoring-panel")).not.toBeInTheDocument();
     expect(screen.queryByTestId("import-preview-summary")).not.toBeInTheDocument();
   });
 });

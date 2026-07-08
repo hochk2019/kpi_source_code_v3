@@ -108,6 +108,8 @@ function normalizeStoredJob(value: unknown): StoredImportJob | null {
     updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : '',
     startedAt: typeof obj.startedAt === 'string' ? obj.startedAt : null,
     finishedAt: typeof obj.finishedAt === 'string' ? obj.finishedAt : null,
+    step: typeof obj.step === 'string' ? obj.step : undefined,
+    progress: typeof obj.progress === 'number' ? obj.progress : undefined,
     result: normalizeRecord(obj.result) as DeclarationsImportCommitResponse | null,
     error: normalizeError(obj.error),
     ownerUsername: typeof obj.ownerUsername === 'string' ? obj.ownerUsername : '',
@@ -134,10 +136,17 @@ function normalizeRecord(value: unknown): Record<string, unknown> | null {
   return null;
 }
 
-function normalizeError(value: unknown): { message: string } | null {
+function normalizeError(value: unknown): { message: string; code?: string; number?: number } | null {
   const record = normalizeRecord(value);
   if (record && typeof record.message === 'string') {
-    return { message: record.message };
+    const error: { message: string; code?: string; number?: number } = { message: record.message };
+    if (typeof record.code === 'string') {
+      error.code = record.code;
+    }
+    if (typeof record.number === 'number') {
+      error.number = record.number;
+    }
+    return error;
   }
   return null;
 }

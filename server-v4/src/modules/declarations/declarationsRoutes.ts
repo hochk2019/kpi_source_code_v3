@@ -19,6 +19,7 @@ import type { DeclarationAsyncReader } from './declarationAsyncReader.js';
 import { DeclarationsService } from './declarationsService.js';
 import type { DeclarationsStore } from './declarationsStore.js';
 import type { DeclarationsImportJobStore } from './declarationsImportJobStore.js';
+import type { SyncActivityLogStore } from './ecusSyncActivityLog.js';
 import {
   createDefaultCoDiscrepancyRunner,
   type CoDiscrepancyRunner,
@@ -112,6 +113,7 @@ export function buildDeclarationsRouter(
     coDiscrepancyRunner?: CoDiscrepancyRunner;
     sqlHealthCheck?: EcusSqlHealthCheck;
     jobStore?: DeclarationsImportJobStore;
+    activityLogStore?: SyncActivityLogStore;
   } = {},
 ): Router {
   const router = express.Router();
@@ -120,7 +122,7 @@ export function buildDeclarationsRouter(
   const ecusFetchRunner =
     options.ecusImportRunner ?? options.coDiscrepancyRunner ?? createDefaultCoDiscrepancyRunner(reader);
   const importService = new DeclarationsImportService(repository, store, ecusFetchRunner);
-  const importJobService = new DeclarationsImportJobService(importService, options.jobStore);
+  const importJobService = new DeclarationsImportJobService(importService, options.jobStore, options.activityLogStore);
   const alertsService = new DeclarationsAlertsService(repository, store);
   const coMonitoringService = new DeclarationsCoMonitoringService(
     repository,
@@ -140,6 +142,7 @@ export function buildDeclarationsRouter(
     coMonitoringService,
     ecusSyncService,
     authStore,
+    options.activityLogStore,
   );
 
   router.get('/__meta', (_req, res) => {
@@ -152,6 +155,7 @@ export function buildDeclarationsRouter(
   router.post('/imports/ecus-preview', validateBody(ecusImportPreviewSchema), (req, res) => void controller.previewEcusImport(req, res));
   router.post('/imports/ecus-commit', validateBody(ecusImportCommitSchema), (req, res) => void controller.commitEcusImport(req, res));
   router.get('/imports/ecus-jobs/:jobId', (req, res) => void controller.readEcusImportJob(req, res));
+  router.get('/imports/ecus-activity-log', (req, res) => void controller.readEcusSyncActivityLog(req, res));
   router.get('/imports/search', (req, res) => void controller.searchImportDeclarations(req, res));
   router.get('/imports/deleted-declarations', (req, res) =>
     void controller.listDeletedDeclarations(req, res),

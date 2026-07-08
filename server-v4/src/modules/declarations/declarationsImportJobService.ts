@@ -7,6 +7,7 @@ import type {
   DeclarationsImportService,
 } from './declarationsImportService.js';
 import type { DeclarationsImportJobStore, StoredImportJob } from './declarationsImportJobStore.js';
+import { createSyncActivityLogEntry, type SyncActivityLogStore } from './ecusSyncActivityLog.js';
 
 const MAX_TRACKED_JOBS = 50;
 
@@ -25,9 +26,15 @@ export type DeclarationsImportJobRecord = {
   updatedAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  /** Current execution step, e.g. "connecting", "querying", "processing", "completed" */
+  step?: string;
+  /** Progress fraction in [0, 1] if available */
+  progress?: number;
   result: DeclarationsImportCommitResponse | null;
   error: {
     message: string;
+    code?: string;
+    number?: number;
   } | null;
 };
 
@@ -35,6 +42,7 @@ export class DeclarationsImportJobService {
   constructor(
     private readonly importService: DeclarationsImportService,
     private readonly store?: DeclarationsImportJobStore,
+    private readonly activityLogStore?: SyncActivityLogStore,
   ) {}
 
   async createCommitJob(
@@ -107,51 +115,158 @@ export class DeclarationsImportJobService {
       return;
     }
 
+    // Step: connecting (progress 0)
     await this.writeJob({
       ...queued,
       status: 'running',
+      step: 'connecting',
+      progress: 0,
       startedAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       error: null,
     });
 
     try {
+      // Step: querying (progress 0.3)
+      await this.updateJobStep(jobId, 'querying', 0.3);
+
       const result = await this.importService.commitEcusImport(actor, payload);
+
+      // Step: processing (progress 0.7)
+      await this.updateJobStep(jobId, 'processing', 0.7);
+
       const current = await this.store?.readJob(jobId);
       if (!current) {
         return;
       }
 
+      // Step: completed (progress 1.0)
       await this.writeJob({
         ...current,
         status: 'completed',
+        step: 'completed',
+        progress: 1.0,
         result,
         error: null,
         finishedAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
+
+      // Log sync activity on success
+      await this.logActivity(jobId, 'commit', 'success', result);
     } catch (error) {
       const current = await this.store?.readJob(jobId);
       if (!current) {
         return;
       }
 
+      const errorInfo = {
+        message: error instanceof Error ? error.message : 'Không thể đồng bộ ECUS',
+        code: (error as { code?: string }).code,
+        number: (error as { number?: number }).number,
+      };
+
       await this.writeJob({
         ...current,
         status: 'failed',
+        step: 'failed',
+        progress: current.progress ?? 0,
         result: null,
-        error: {
-          message: error instanceof Error ? error.message : 'Không thể đồng bộ ECUS',
-        },
+        error: errorInfo,
         finishedAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
+
+      // Log sync activity on failure
+      await this.logActivityFailure(jobId, 'commit', errorInfo.message);
     }
+  }
+
+  private async updateJobStep(jobId: string, step: string, progress: number): Promise<void> {
+    const current = await this.store?.readJob(jobId);
+    if (!current) {
+      return;
+    }
+    await this.writeJob({
+      ...current,
+      step,
+      progress,
+      updatedAt: new Date().toISOString(),
+    });
   }
 
   private async writeJob(job: StoredImportJob): Promise<void> {
     await this.store?.writeJob(job);
   }
+
+  private async logActivity(
+    jobId: string,
+    operation: 'preview' | 'commit',
+    outcome: 'success' | 'error' | 'cancelled',
+    result?: DeclarationsImportCommitResponse | null,
+  ): Promise<void> {
+    if (!this.activityLogStore) {
+      return;
+    }
+
+    try {
+      const job = await this.store?.readJob(jobId);
+      const durationMs = computeDurationMs(job?.startedAt, job?.finishedAt);
+      const rowCount = (result as Record<string, unknown> | null | undefined)?.imported;
+
+      const entry = createSyncActivityLogEntry({
+        operation,
+        outcome,
+        rowCount: typeof rowCount === 'number' ? rowCount : 0,
+        durationMs,
+        jobId,
+      });
+
+      await this.activityLogStore.appendEntry(entry);
+    } catch {
+      // Activity logging is best-effort; do not fail the job
+    }
+  }
+
+  private async logActivityFailure(
+    jobId: string,
+    operation: 'preview' | 'commit',
+    errorMessage: string,
+  ): Promise<void> {
+    if (!this.activityLogStore) {
+      return;
+    }
+
+    try {
+      const job = await this.store?.readJob(jobId);
+      const durationMs = computeDurationMs(job?.startedAt, job?.finishedAt);
+
+      const entry = createSyncActivityLogEntry({
+        operation,
+        outcome: 'error',
+        rowCount: 0,
+        durationMs,
+        jobId,
+        errorMessage,
+      });
+
+      await this.activityLogStore.appendEntry(entry);
+    } catch {
+      // Activity logging is best-effort; do not fail the job
+    }
+  }
+}
+
+function computeDurationMs(startedAt: string | null | undefined, finishedAt: string | null | undefined): number {
+  if (!startedAt || !finishedAt) {
+    return 0;
+  }
+  const start = Date.parse(startedAt);
+  const end = Date.parse(finishedAt);
+  if (Number.isNaN(start) || Number.isNaN(end)) {
+    return 0;
+  }
+  return Math.max(0, end - start);
 }
 
 function normalizeCommitPayload(payload: DeclarationsImportCommitRequest): DeclarationsImportCommitRequest {
@@ -191,6 +306,8 @@ function toPublicJob(job: StoredImportJob): DeclarationsImportJobRecord {
     updatedAt: job.updatedAt,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
+    step: job.step,
+    progress: job.progress,
     result: job.result,
     error: job.error,
   };

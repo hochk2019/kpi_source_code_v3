@@ -19,6 +19,8 @@ type CanonicalImportJobRow = {
   updated_at?: unknown;
   started_at?: unknown;
   finished_at?: unknown;
+  step?: unknown;
+  progress?: unknown;
   result_jsonb?: unknown;
   error_jsonb?: unknown;
   owner_username?: unknown;
@@ -39,6 +41,8 @@ const CREATE_IMPORT_JOBS_TABLE_SQL =
   '  updated_at TIMESTAMPTZ NOT NULL,' +
   '  started_at TIMESTAMPTZ NULL,' +
   '  finished_at TIMESTAMPTZ NULL,' +
+  '  step TEXT NULL,' +
+  '  progress DOUBLE PRECISION NULL,' +
   '  result_jsonb JSONB NULL,' +
   '  error_jsonb JSONB NULL,' +
   '  owner_username TEXT NOT NULL DEFAULT \'\',' +
@@ -54,8 +58,9 @@ const UPSERT_IMPORT_JOB_SQL =
   '  id, status, actor, reason, range_from, range_to,' +
   '  include_tax_codes, exclude_tax_codes,' +
   '  created_at, updated_at, started_at, finished_at,' +
+  '  step, progress,' +
   '  result_jsonb, error_jsonb, owner_username, commit_payload_jsonb' +
-  ') VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)' +
+  ') VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)' +
   ' ON CONFLICT (id) DO UPDATE SET' +
   '  status = EXCLUDED.status,' +
   '  actor = EXCLUDED.actor,' +
@@ -68,6 +73,8 @@ const UPSERT_IMPORT_JOB_SQL =
   '  updated_at = EXCLUDED.updated_at,' +
   '  started_at = EXCLUDED.started_at,' +
   '  finished_at = EXCLUDED.finished_at,' +
+  '  step = EXCLUDED.step,' +
+  '  progress = EXCLUDED.progress,' +
   '  result_jsonb = EXCLUDED.result_jsonb,' +
   '  error_jsonb = EXCLUDED.error_jsonb,' +
   '  owner_username = EXCLUDED.owner_username,' +
@@ -77,6 +84,7 @@ const READ_IMPORT_JOB_SQL =
   'SELECT id, status, actor, reason, range_from, range_to,' +
   '  include_tax_codes, exclude_tax_codes,' +
   '  created_at, updated_at, started_at, finished_at,' +
+  '  step, progress,' +
   '  result_jsonb, error_jsonb, owner_username, commit_payload_jsonb' +
   ' FROM import_jobs WHERE id = $1';
 
@@ -84,6 +92,7 @@ const LIST_IMPORT_JOBS_SQL =
   'SELECT id, status, actor, reason, range_from, range_to,' +
   '  include_tax_codes, exclude_tax_codes,' +
   '  created_at, updated_at, started_at, finished_at,' +
+  '  step, progress,' +
   '  result_jsonb, error_jsonb, owner_username, commit_payload_jsonb' +
   ' FROM import_jobs ORDER BY updated_at DESC LIMIT $1';
 
@@ -109,6 +118,8 @@ export class PostgresDeclarationsImportJobStore implements DeclarationsImportJob
       job.updatedAt,
       job.startedAt ?? null,
       job.finishedAt ?? null,
+      job.step ?? null,
+      job.progress ?? null,
       job.result ? JSON.stringify(job.result) : null,
       job.error ? JSON.stringify(job.error) : null,
       job.ownerUsername,
@@ -151,6 +162,13 @@ export class PostgresDeclarationsImportJobStore implements DeclarationsImportJob
 async function initializeImportJobStorage(pool: PoolLike): Promise<void> {
   await pool.query(CREATE_IMPORT_JOBS_TABLE_SQL);
   await pool.query(CREATE_IMPORT_JOBS_STATUS_INDEX_SQL);
+  // Add step and progress columns for existing tables (idempotent)
+  await pool.query(
+    'ALTER TABLE import_jobs ADD COLUMN IF NOT EXISTS step TEXT NULL',
+  );
+  await pool.query(
+    'ALTER TABLE import_jobs ADD COLUMN IF NOT EXISTS progress DOUBLE PRECISION NULL',
+  );
 }
 
 function normalizeImportJobRow(row: CanonicalImportJobRow): StoredImportJob {
@@ -175,6 +193,8 @@ function normalizeImportJobRow(row: CanonicalImportJobRow): StoredImportJob {
     updatedAt: String(row.updated_at ?? ''),
     startedAt: row.started_at ? String(row.started_at) : null,
     finishedAt: row.finished_at ? String(row.finished_at) : null,
+    step: typeof row.step === 'string' ? row.step : undefined,
+    progress: typeof row.progress === 'number' ? row.progress : undefined,
     result: parseJsonField(row.result_jsonb) as DeclarationsImportCommitResponse | null,
     error: parseErrorField(row.error_jsonb),
     ownerUsername: String(row.owner_username ?? ''),
@@ -198,10 +218,17 @@ function parseJsonField(value: unknown): Record<string, unknown> | null {
   return null;
 }
 
-function parseErrorField(value: unknown): { message: string } | null {
+function parseErrorField(value: unknown): { message: string; code?: string; number?: number } | null {
   const parsed = parseJsonField(value);
   if (parsed && typeof parsed.message === 'string') {
-    return { message: parsed.message };
+    const error: { message: string; code?: string; number?: number } = { message: parsed.message };
+    if (typeof parsed.code === 'string') {
+      error.code = parsed.code;
+    }
+    if (typeof parsed.number === 'number') {
+      error.number = parsed.number;
+    }
+    return error;
   }
   return null;
 }

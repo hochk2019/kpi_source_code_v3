@@ -56,6 +56,19 @@ export function normalizeDeclarationNumber(value: unknown, { length = 11 }: { le
 }
 
 export function toIsoDate(value: unknown, options?: { preferMonthFirst?: boolean }): string {
+  // SQL Server `date`/`datetime` columns come back as JS Date objects via mssql/tedious.
+  // normalizeStr() returns '' for non-primitives, so handle Date instances directly.
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      return '';
+    }
+    // Use UTC parts to avoid timezone shifting the calendar day.
+    const year = value.getUTCFullYear();
+    const month = String(value.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(value.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   const raw = normalizeStr(value);
   if (!raw) {
     return '';

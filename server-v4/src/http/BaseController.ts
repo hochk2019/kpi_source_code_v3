@@ -19,6 +19,12 @@ export abstract class BaseController {
       return;
     }
 
+    // Log actual error for debugging (otherwise 500s are invisible)
+    console.error(`[server-v4] Unhandled error in "${context}":`, error instanceof Error ? error.message : error);
+    if (error instanceof Error && error.stack) {
+      console.error(error.stack);
+    }
+
     res.status(500).json({
       ok: false,
       error: {
