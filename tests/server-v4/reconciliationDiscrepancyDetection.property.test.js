@@ -334,7 +334,19 @@ describe('Property 5: Reconciliation phát hiện mọi sai khác trong scope', 
             expect(serialized).not.toContain(`"${row.id}"`);
           }
           if (row.name && row.name.length >= 4 && !RESERVED_TOKENS.has(row.name)) {
-            expect(serialized).not.toContain(row.name);
+            // So trên giá trị đã redact, không trên chuỗi JSON: tên như `"nam`
+            // trùng khung JSON `"name"` là dương tính giả. Fingerprint là hex,
+            // nên tên toàn hex chỉ kiểm tra bằng-nhau để tránh khớp ngẫu nhiên.
+            const redactedValues = d.discrepancies.flatMap((disc) =>
+              Object.entries(disc)
+                .filter(([k]) => k !== 'kind' && k !== 'field')
+                .map(([, v]) => String(v)),
+            );
+            const allHex = /^[0-9a-f]+$/.test(row.name);
+            for (const value of redactedValues) {
+              if (allHex) expect(value).not.toBe(row.name);
+              else expect(value).not.toContain(row.name);
+            }
           }
         }
 
