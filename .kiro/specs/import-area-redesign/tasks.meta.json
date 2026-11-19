@@ -1,0 +1,1736 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Sửa job đồng bộ ECUS kẹt `queued` vĩnh viễn": [
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795049859047
+      },
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795051315150
+      }
+    ],
+    "1.2 Sửa import tờ khai từ file Excel không ghi được": [
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795049859378
+      },
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795051315203
+      }
+    ],
+    "1.3 Kiểm chứng toàn bộ sau sửa lỗi": [
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795051692249
+      },
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795052188888
+      }
+    ],
+    "1. Sửa lỗi chặn ghi dữ liệu trên runtime PostgreSQL": [
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795052188929
+      }
+    ],
+    "2.1 Viết `requirements.md` dạng EARS": [
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795052527072
+      },
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795052536735
+      },
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795055229882
+      }
+    ],
+    "2.2 Viết `design.md`": [
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795052527167
+      },
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795052537149
+      },
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795055230041
+      }
+    ],
+    "2.3 Bổ sung `tasks.md` mục 3 trở đi (task lập trình)": [
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795052527199
+      },
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795055238553
+      },
+      {
+        "executionId": "d0c72fee-9810-40a3-9d7d-07f820375404",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795083916147
+      }
+    ],
+    "2.4 Cập nhật sổ tay, backlog và bead follow-up": [
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795052527236
+      },
+      {
+        "executionId": "e385b683-41e2-45f2-9829-65bbb84ffb96",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795055239139
+      },
+      {
+        "executionId": "d0c72fee-9810-40a3-9d7d-07f820375404",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795083916345
+      }
+    ],
+    "2. Viết tài liệu thiết kế lại khu vực nhập liệu (đủ chi tiết cho model lập trình mức thấp)": [
+      {
+        "executionId": "d0c72fee-9810-40a3-9d7d-07f820375404",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795083916436
+      }
+    ],
+    "3.1 Thêm `withPgTransaction` chạy transaction trên một client riêng": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129134
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084146627
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084345877
+      }
+    ],
+    "3.2 Chuyển 4 hàm transaction của declarations store PostgreSQL sang `withPgTransaction` (RV-28)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129208
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084660274
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084797263
+      }
+    ],
+    "3.3 Tách `buildImportPlan` sang `declarationsImportPlan.ts`, thêm bộ đếm và danh sách lỗi": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129325
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084146744
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084346672
+      }
+    ],
+    "3.4 Property test bảo toàn số liệu của import plan (Property 3, phần bảo toàn)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129383
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084802828
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084889025
+      }
+    ],
+    "3.5 Thêm `toImportPreviewPayload` và chuyển `computeRawRowsHash`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129440
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084660479
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084798622
+      }
+    ],
+    "3.6 Mở rộng `POST /imports/ecus-preview` (E4: `rowsLimit`, `requestTimeout`, `summary`, `previewHash`)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129497
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084898587
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085173471
+      }
+    ],
+    "3.7 Thêm `source`, `fileName`, `rowCount` cho Import_Job (migration idempotent)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129554
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084147096
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084347448
+      }
+    ],
+    "3.8 Thêm `recordFileImportJob` và `listJobsForActor` vào job service": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129611
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084660613
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084798121
+      }
+    ],
+    "3.9 Property test lịch sử theo phạm vi quyền (Property 9)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129711
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085180472
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085242707
+      }
+    ],
+    "3.10 Thêm route `GET /imports/jobs` (N2)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129779
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085251603
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085622901
+      }
+    ],
+    "3.11 `file-commit` ghi job `source: 'file'` và kiểm `previewHash` (E7)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129845
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087621734
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087952777
+      }
+    ],
+    "3.12 Thêm `POST /imports/file-preview` (N1)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129924
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089260639
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089488564
+      }
+    ],
+    "3.13 Property test số liệu kiểm tra khớp kết quả ghi (Property 3, phần preview–commit)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084129985
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089774920
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089934987
+      }
+    ],
+    "3.14 Parser JSON 8 MB riêng cho `file-preview`/`file-commit` và handler lỗi body (ĐC-06, RV-27, RV-33)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130043
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084148147
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084348202
+      }
+    ],
+    "3.15 Store vòng đời tờ khai: interface, noop và bản PostgreSQL (xóa mềm, khôi phục, xóa vĩnh viễn)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130110
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084898758
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085172576
+      }
+    ],
+    "3.16 Store vòng đời tờ khai bản SQLite và tách helper lưu trữ": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130168
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085251764
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085623177
+      }
+    ],
+    "3.17 Xử lý trùng lặp và dấu \"đã xem xét trùng\" trong hai store vòng đời": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130258
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087622084
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087949863
+      }
+    ],
+    "3.18 Nối `lifecycleStore` vào runtime persistence, app và router": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130314
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089500806
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089768450
+      }
+    ],
+    "3.19 Thêm `POST /imports/delete` và `POST /imports/restore` (N3, N4)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130373
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089944829
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090347786
+      }
+    ],
+    "3.20 Thêm `POST /imports/duplicates/resolve` và `GET /imports/duplicates/marks` (N5, N6)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130431
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090355484
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090755661
+      }
+    ],
+    "3.21 `PATCH /shared-sync/declarations` trả 403 khi thiếu quyền (E13, RV-37) và chặn ghi `decl_rows_v1` ở server": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130486
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084355560
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084652258
+      }
+    ],
+    "3.22 Cập nhật catalog module declarations (RV-32)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130604
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090766486
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090904510
+      }
+    ],
+    "3.23 Checkpoint server v4": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130664
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795092366204
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795092485625
+      }
+    ],
+    "4.1 Tạo copy deck `importWorkspaceCopy.ts` và helper định dạng `importWorkspaceFormat.ts`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130721
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084148690
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084348805
+      }
+    ],
+    "4.2 Kiểu dữ liệu frontend và ánh xạ lỗi API": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130780
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084660768
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084797456
+      }
+    ],
+    "4.4 API client `importWorkspaceApi.ts` cho wizard, lịch sử và cấu hình": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130850
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084899741
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085172303
+      }
+    ],
+    "4.5 Client ghi tờ khai cho lớp `src/lib` (`declarationsWriteApi.js`)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130906
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084355711
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084652703
+      }
+    ],
+    "4.6 W9: `getDeclRowsRaw` chỉ cập nhật cache, không gọi mạng": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084130964
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084803715
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084889426
+      }
+    ],
+    "4.7 W6: Đánh dấu rà soát chỉ gọi alerts API": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131020
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084900540
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085172112
+      }
+    ],
+    "4.8 W1: Sửa một tờ khai qua `PATCH /api/v4/declarations/:key`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131112
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085251935
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087497468
+      }
+    ],
+    "4.9 W3/W4: Xóa mềm và xóa vĩnh viễn qua `POST /imports/delete`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131235
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087622282
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087950544
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795088182202
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089251702
+      }
+    ],
+    "4.10 W5: Khôi phục qua `POST /imports/restore`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131313
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089501214
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089765600
+      }
+    ],
+    "4.11 N6 phía frontend: áp dấu \"đã xem xét trùng\" từ server": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131372
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087622553
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087951208
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090756670
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090903739
+      }
+    ],
+    "4.12 W7: Xử lý trùng lặp qua `POST /imports/duplicates/resolve`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131429
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089775961
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089937619
+      }
+    ],
+    "4.13 W8: Danh mục Đại lý HQ ghi qua `/api/v4/hq-agencies`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131490
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089945104
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090348172
+      }
+    ],
+    "4.14 W10/W11: `pushImportLog` thành no-op và `setData` chỉ cập nhật cache": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131550
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090356455
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090756033
+      }
+    ],
+    "4.15 W12/W13: Chặn `saveDeclRows`, xóa `persistAndAnnotateDeclRows` và `writeDeclRows`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131625
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090913522
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795092359639
+      }
+    ],
+    "4.16 Test chặn hồi quy đường ghi `decl_rows_v1` / `import_logs_v1` (Property 6)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131689
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795092366975
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795092484725
+      }
+    ],
+    "4.17 Checkpoint lớp dữ liệu frontend": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131744
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795092493939
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795093694142
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795093880512
+      }
+    ],
+    "5.1 Thêm 6 token màu trạng thái vào `src/App.css` (ĐC-04)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131799
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084355884
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084651798
+      }
+    ],
+    "5.2 `ImportStatusBadge` và `ImportErrorSummary`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131856
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084804506
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084890262
+      }
+    ],
+    "5.3 Live region dùng chung `ImportLiveRegion`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131917
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084356245
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084651598
+      }
+    ],
+    "5.4 Test chặn toast có emoji trong `importWorkspace` (RV-43)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084131988
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084805208
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084888829
+      }
+    ],
+    "6.1 Hàm suy quyền `resolveImportWorkspaceAccess`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132079
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084660980
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084797096
+      }
+    ],
+    "6.2 Property test quyền giao diện không rộng hơn quyền server (Property 4)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132137
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085180684
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085243362
+      }
+    ],
+    "6.3 Deep-link tab con `useImportWorkspaceTab` (ĐC-02)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132195
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084900982
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085174158
+      }
+    ],
+    "6.5 Hằng focus target cho app shell": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132252
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084805770
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084890807
+      }
+    ],
+    "6.6 Khung trang `ImportWorkspacePage`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132328
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085252179
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085623424
+      }
+    ],
+    "6.7 Mount song song sau cờ `?importUi=v2`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132382
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087961601
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795088171158
+      }
+    ],
+    "6.8 Checkpoint khung trang": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132443
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089261414
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089489358
+      }
+    ],
+    "7.1 Kiểu state và hàm guard của wizard": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132499
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085252758
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085623666
+      }
+    ],
+    "7.2 Reducer `importWizardReducer` theo bảng chuyển trạng thái": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132552
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087622879
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087951993
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090766248
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090902616
+      }
+    ],
+    "7.3 Property test bất biến reducer (Property 1)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132611
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089776761
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089935757
+      }
+    ],
+    "7.4 Đọc và ánh xạ file Excel `excelImportParsing.ts`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132689
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085635564
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087497756
+      }
+    ],
+    "7.5 File mẫu `importTemplate.ts`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132760
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087961794
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795088171522
+      }
+    ],
+    "7.6 Poller job có giãn cách `useImportJobPoller.ts`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132814
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085636339
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087497998
+      }
+    ],
+    "7.8 Lưu job ECUS đang chạy trong `sessionStorage`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132870
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087506392
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087612119
+      }
+    ],
+    "7.9 Stepper và footer của wizard": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132928
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085637218
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087498934
+      }
+    ],
+    "7.10 Bước 1: chọn nguồn và panel Excel": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084132986
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087961999
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795088171777
+      }
+    ],
+    "7.11 Panel ECUS và bộ mã hóa danh sách MST": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133040
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087962282
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795088172180
+      }
+    ],
+    "7.13 Bước 2: Kiểm tra (thẻ số liệu, danh sách lỗi, bảng hàng)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133098
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087962813
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795088172624
+      }
+    ],
+    "7.14 Bước 3: Xác nhận và hộp thoại ghi": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133155
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089501823
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089766505
+      }
+    ],
+    "7.15 Bước 4: Tiến độ và kết quả": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133232
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089502271
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089767331
+      }
+    ],
+    "7.16 Side-effect của wizard `useImportWizardEffects.ts`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133290
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089945479
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090348680
+      }
+    ],
+    "7.17 Lắp `ImportWizard` và gắn vào tab \"Nhập dữ liệu\"": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133357
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090357128
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090756339
+      }
+    ],
+    "7.18 Checkpoint wizard": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133414
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795092494127
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795093693110
+      }
+    ],
+    "8.1 Hook `useImportHistory`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133511
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087506599
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087612817
+      }
+    ],
+    "8.2 Bảng lịch sử, tab Lịch sử và gắn vào trang": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133566
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089502761
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089764710
+      }
+    ],
+    "9.1 Hook form cấu hình `useSettingsForm`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133620
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795085637957
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795087499510
+      }
+    ],
+    "9.2 Form kết nối ECUS": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133678
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795088182522
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089252156
+      }
+    ],
+    "9.3 Form lọc MST và lịch đồng bộ": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133732
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089777430
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089936583
+      }
+    ],
+    "9.4 Form mã C/O": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133786
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795088182752
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089252451
+      }
+    ],
+    "9.5 Form đối soát C/O và cảnh báo tờ khai": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133845
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795088183052
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089253437
+      }
+    ],
+    "9.6 Lắp tab \"Cấu hình nguồn\" và gắn vào trang": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133902
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089946183
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090349144
+      }
+    ],
+    "10.1 Tab Danh sách tái sử dụng ResultsPanel, bỏ tùy chọn import": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084133985
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795088183465
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089254493
+      }
+    ],
+    "10.2 Checkpoint tab Lịch sử, Cấu hình nguồn, Danh sách": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134043
+      },
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795092494461
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795093693678
+      }
+    ],
+    "11.1 Đảo cờ: v2 mặc định, `?importUi=v1` quay lại giao diện cũ": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134101
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795093888430
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795094081163
+      }
+    ],
+    "12.1 Xóa shell cũ và nhánh v1": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134157
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795094092139
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795094986694
+      }
+    ],
+    "12.2 Đổi focus target app shell và xóa `DataImporterWorkflowGuide`": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134235
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795094994507
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795095323024
+      }
+    ],
+    "12.3 Xóa panel cấu hình cũ của dataImporter": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134296
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795094994808
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795097481573
+      }
+    ],
+    "12.4 Xóa `ecus-sync` cũ và hook polling cũ": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134355
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795094997838
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795095499909
+      }
+    ],
+    "12.5 Gỡ luồng import file cũ và tham số thừa (RV-41)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134415
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795094998117
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795095323548
+      }
+    ],
+    "12.6 Gỡ \"Upsert theo 11 số đầu\" (Req 9.1)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134472
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795097487909
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795097719402
+      }
+    ],
+    "12.7 Gỡ \"Ghi đè toàn bộ\" và checkbox \"Tự gán\" khỏi ListControls (Req 9.2, RV-13)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134529
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795097726957
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795098136784
+      }
+    ],
+    "12.8 Test xác nhận các control thừa không còn render (Req 9.5)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134586
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795098143179
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795098229994
+      }
+    ],
+    "13.1 Kiểm tra accessibility tự động": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134665
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795098237300
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795098582599
+      }
+    ],
+    "13.2 Kiểm tra responsive và giảm chuyển động": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134725
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795098237819
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795098582772
+      }
+    ],
+    "13.3 Chạy toàn bộ test, typecheck, lint và kiểm giới hạn dòng": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084134781
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795098583087
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795099869630
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795099870066
+      }
+    ],
+    "5. Token màu và primitive dùng chung": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795084890330
+      }
+    ],
+    "6. Khung trang \"Nhập liệu tờ khai\": quyền, deep-link, cờ `?importUi=v2` (Rollout GĐ 1)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089489462
+      }
+    ],
+    "8. Tab \"Lịch sử nhập\"": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795089764905
+      }
+    ],
+    "9. Tab \"Cấu hình nguồn\"": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795090349288
+      }
+    ],
+    "3. Nền tảng server v4 (Rollout GĐ 0)": [
+      {
+        "executionId": "4455500e-8ae5-421d-a62e-019c03eb992a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795092485854
+      }
+    ],
+    "7. Wizard nhập dữ liệu (một luồng cho Nguồn Excel và Nguồn ECUS)": [
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795093693266
+      }
+    ],
+    "10. Tab \"Danh sách tờ khai\"": [
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795093693794
+      }
+    ],
+    "4. Chuỗi giao diện, API client và chuyển đường ghi frontend (Rollout GĐ 1–2)": [
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795093880713
+      }
+    ],
+    "11. Chuyển mặc định sang giao diện mới (Rollout GĐ 3)": [
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795094081244
+      }
+    ],
+    "12. Dọn dẹp và gỡ chức năng thừa (Rollout GĐ 4, Req 9)": [
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795098230071
+      }
+    ],
+    "13. Checkpoint cuối: accessibility, responsive, toàn bộ test": [
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795099869721
+      }
+    ]
+  }
+}

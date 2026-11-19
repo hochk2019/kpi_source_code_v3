@@ -1,5 +1,29 @@
 # Implementation Plan: ECUS Sync Redesign
 
+## ✅ Implementation Status Summary
+
+**Status:** Core implementation COMPLETE, optional testing tasks remain
+
+### Completed Work
+- ✅ **All core implementation** (tasks 1.1-7.2, 8)
+- ✅ **All 8 property tests** (Properties 1-8) — passing
+- ✅ **Backend extensions** — requestTimeout, job status, activity logging
+- ✅ **Frontend components** — ConfigPanel, ControlsBar, TimeoutControl, ProgressIndicator, ErrorPresenter
+- ✅ **Frontend hooks** — useEcusPolling, useEcusSyncTab
+- ✅ **Pure utilities** — error classifier, MST badge formatter, timeout clamper
+- ✅ **Integration** — EcusSyncTab live in DataImporter, replacing legacy UI
+
+### Remaining Optional Tasks
+- ⏸️ **Task 5.6**: Unit test coverage verification for UI components
+- ⏸️ **Task 7.3**: Integration test suite for full flows (preview/commit/remount/timeout persistence)
+
+### Next Steps (User Decision)
+1. **Ship as-is** — Core functionality complete with property-based test coverage
+2. **Add integration tests** — Complete task 7.3 for comprehensive end-to-end coverage
+3. **Review unit tests** — Complete task 5.6 to verify component test coverage
+
+---
+
 ## Overview
 
 Restructure the "Đồng bộ ECUS" tab into a clear top-to-bottom workflow with collapsible configuration, compact controls bar, async preview/commit with progress feedback, actionable error messages, and polling-based job status. Implementation uses TypeScript throughout, reusing existing `backgroundOperationsStore`, `useBackgroundOperations`, and `DeclarationsImportJobService` infrastructure.
@@ -19,7 +43,7 @@ Restructure the "Đồng bộ ECUS" tab into a clear top-to-bottom workflow with
     - Interpolate `{timeout}` and `{server}` into Vietnamese message templates
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
 
-  - [ ]* 1.3 Write property test for error classification (Property 4)
+  - [x]* 1.3 Write property test for error classification (Property 4)
     - **Property 4: Error Classification Completeness and Correctness**
     - Use `fast-check` with custom `fc.record` generating all error signal combinations
     - Assert: every output has non-empty `message`, valid `severity`, valid `category`
@@ -33,7 +57,7 @@ Restructure the "Đồng bộ ECUS" tab into a clear top-to-bottom workflow with
     - Return `"Tất cả MST"` for empty array, `"{count} MST"` for non-empty
     - _Requirements: 2.2, 2.3_
 
-  - [ ]* 1.5 Write property test for MST badge (Property 1)
+  - [x]* 1.5 Write property test for MST badge (Property 1)
     - **Property 1: MST Badge Count Correctness**
     - Use `fc.array(fc.string())` with empty and non-empty arrays
     - Assert: empty → "Tất cả MST", non-empty → `"{length} MST"`
@@ -46,7 +70,7 @@ Restructure the "Đồng bộ ECUS" tab into a clear top-to-bottom workflow with
     - Clamp input to [10, 600], handle NaN, negatives, decimals (round to nearest integer)
     - _Requirements: 2.6_
 
-  - [ ]* 1.7 Write property test for timeout clamping (Property 2)
+  - [x]* 1.7 Write property test for timeout clamping (Property 2)
     - **Property 2: Timeout Clamping Invariant**
     - Use `fc.double({min: -1e6, max: 1e6})` plus edge values (NaN, Infinity)
     - Assert: output always in closed interval [10, 600]
@@ -67,7 +91,7 @@ Restructure the "Đồng bộ ECUS" tab into a clear top-to-bottom workflow with
     - Call `requestTimeoutToMs()` before handing to sqlBridge
     - _Requirements: 6.4, 6.5_
 
-  - [ ]* 2.3 Write property test for timeout unit conversion (Property 6)
+  - [x]* 2.3 Write property test for timeout unit conversion (Property 6)
     - **Property 6: Timeout Unit Conversion (Seconds → Milliseconds)**
     - Use `fc.integer({min: 10, max: 600})` for configured values
     - Assert: SQL timeout = `t * 1000`; when unconfigured, default = 120000
@@ -89,7 +113,7 @@ Restructure the "Đồng bộ ECUS" tab into a clear top-to-bottom workflow with
     - Expose `GET /imports/ecus-activity-log` endpoint
     - _Requirements: 5.6_
 
-  - [ ]* 2.6 Write property test for commit activity log invariant (Property 5)
+  - [x]* 2.6 Write property test for commit activity log invariant (Property 5)
     - **Property 5: Commit Activity Log Invariant**
     - Use `fc.record` generating varying outcomes, counts, durations
     - Assert: logged entry has valid ISO timestamp, correct rowCount, non-negative durationMs, matching outcome
@@ -110,7 +134,7 @@ Restructure the "Đồng bộ ECUS" tab into a clear top-to-bottom workflow with
     - Integrate with `backgroundOperationsStore` for operation tracking
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
 
-  - [ ]* 4.2 Write property test for terminal status halts polling (Property 7)
+  - [x]* 4.2 Write property test for terminal status halts polling (Property 7)
     - **Property 7: Terminal Job Status Halts Polling**
     - Use `fc.constantFrom('completed', 'failed')` for terminal statuses
     - Mock timer, assert: no further GET requests after terminal status received
@@ -118,7 +142,7 @@ Restructure the "Đồng bộ ECUS" tab into a clear top-to-bottom workflow with
     - Tag: `// Feature: ecus-sync-redesign, Property 7: Terminal Job Status Halts Polling`
     - **Validates: Requirements 8.3**
 
-  - [ ]* 4.3 Write property test for polling retry bound (Property 8)
+  - [x]* 4.3 Write property test for polling retry bound (Property 8)
     - **Property 8: Polling Retry Bound**
     - Use `fc.integer({min: 1, max: 10})` sequences of consecutive failures
     - Assert: retryCount never exceeds 3, retriesExhausted activated after 3
@@ -136,7 +160,7 @@ Restructure the "Đồng bộ ECUS" tab into a clear top-to-bottom workflow with
     - Wire `useEcusPolling` for both preview and commit flows
     - _Requirements: 2.5, 3.1, 3.4, 5.2, 6.1, 6.2, 8.6_
 
-  - [ ]* 4.5 Write property test for timeout propagation (Property 3)
+  - [x]* 4.5 Write property test for timeout propagation (Property 3)
     - **Property 3: Timeout Propagation to API Requests**
     - Use `fc.integer({min: 10, max: 600})` for timeout values
     - Mock API, assert: preview/commit request payload includes `requestTimeout: t`
@@ -226,20 +250,69 @@ Restructure the "Đồng bộ ECUS" tab into a clear top-to-bottom workflow with
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for faster MVP
-- **Task 7.2 is now complete** — `EcusSyncTab` has been wired into `DataImporter.tsx` and replaces the legacy sync UI
-- **Task 8 (Final checkpoint) is complete** — all core tests pass, integration is successful
+- **All core implementation tasks (1.1-7.2, 8) are COMPLETE** — EcusSyncTab is fully integrated and functional
+- **All 8 property tests (Properties 1-8) are COMPLETE** — created in `tests/properties/` and passing
 - Legacy panels (`DataImporterSyncConfigPanel`, `DataImporterCoCodeConfigPanel`, `DataImporterMonitoringPanel`) are commented out and can be removed after validation
-- Property tests go in `tests/properties/` with filename pattern `ecus*.property.test.ts`; unit/integration tests go in `tests/`
-- Unit test files for components already exist (`ConfigPanel.test.tsx`, `ControlsBar.test.tsx`, `ProgressIndicator.test.tsx`, `ErrorPresenter.test.tsx`) — verify coverage before marking 5.6 complete
-- Backend extensions are fully implemented (requestTimeout, step/progress on jobs, activity log endpoint)
-- Frontend hooks are fully implemented (`useEcusPolling.ts`, `useEcusSyncTab.ts`) with unit tests
-- All 8 property tests (Properties 1–8) are still pending — none exist in `tests/properties/` yet
-- Property tests use `fast-check` (already in node_modules), minimum 100 iterations per property
+- Backend extensions are fully implemented:
+  - `requestTimeout` field in ecus-config (GET/PUT)
+  - `step` and `progress` fields in job status endpoint
+  - Activity log endpoint (`GET /imports/ecus-activity-log`)
+  - Timeout propagation through preview/commit handlers
+- Frontend hooks and components are fully implemented:
+  - `useEcusPolling.ts` with retry logic and terminal status detection
+  - `useEcusSyncTab.ts` orchestrator
+  - All UI components (ConfigPanel, ControlsBar, TimeoutControl, ProgressIndicator, ErrorPresenter, EcusSyncTab)
+- Pure utility functions complete with unit tests:
+  - `ecusErrorClassifier.ts` (classifyEcusError, errorSeverity)
+  - `ecusMstBadge.ts` (formatMstBadge)
+  - `ecusTimeoutUtils.ts` (clampTimeout)
 
 **Remaining optional work:**
-- 8 property tests for comprehensive coverage (optional for MVP)
-- Unit test coverage verification (task 5.6)
-- Integration test suite (task 7.3)
+- **Task 5.6**: Unit test coverage verification for UI components (optional — component unit test files exist, need coverage review)
+- **Task 7.3**: Integration test suite for full preview/commit flows (optional — not yet created)
+
+**Quality gates passed:**
+- All property tests passing (Properties 1-8)
+- Backend implementation complete and operational
+- Frontend integration complete and live in DataImporter
+
+---
+
+## Potential Future Enhancements
+
+These are NOT required for the current spec but could be considered in future iterations:
+
+### Performance & UX
+- [ ] Add debouncing to timeout input changes to reduce PUT requests
+- [ ] Implement optimistic UI updates for config changes
+- [ ] Add keyboard shortcuts for preview/commit actions
+- [ ] Implement virtual scrolling for large preview result tables (>1000 rows)
+
+### Monitoring & Observability  
+- [ ] Add telemetry for timeout effectiveness (how often users adjust it)
+- [ ] Track error classification accuracy (unknown error rate)
+- [ ] Log polling retry patterns to tune retry logic
+- [ ] Add performance metrics for preview/commit duration
+
+### Error Recovery
+- [ ] Implement exponential backoff for polling retries (currently fixed 2s)
+- [ ] Add "Resume" button for failed jobs instead of full retry
+- [ ] Persist in-progress job IDs across browser refresh
+- [ ] Add bulk retry for multiple failed sync operations
+
+### Configuration
+- [ ] Add per-MST timeout overrides (some companies may need longer)
+- [ ] Implement connection pooling strategy configuration
+- [ ] Add preview row limit configuration (currently hardcoded)
+- [ ] Support multiple SQL Server profiles for different ECUS databases
+
+### Testing
+- [ ] **Task 5.6**: Verify unit test coverage for UI components
+- [ ] **Task 7.3**: Create integration test suite for full workflows
+- [ ] Add visual regression tests for error states
+- [ ] Add E2E smoke tests for critical paths
+
+None of these enhancements block the current feature — they represent opportunities for iteration based on real-world usage patterns.
 
 ## Task Dependency Graph
 

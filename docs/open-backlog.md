@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-04-08
+Last reconciled: 2026-11-20
 
 This file is the canonical source of truth for unfinished work in this repo.
 
@@ -65,7 +65,37 @@ Reconciliation note:
 - Reconciled again on 2026-04-08 after closing `cng-ro9.9` and epic `cng-ro9`; `src/lib/store.js` is now a thin deprecated shim that re-exports `src/lib/storeRuntime.js`, the `.8` caller migration/fix batch landed in commit `2111f22`, and the store decomposition program is complete.
 - Reconciled again on 2026-04-08 after opening server retirement epic `cng-sr1`; canonical lane surfaces now exist in `docs/server-retirement-execution-board.md`, `docs/server-retirement-inventory.json`, and `task.md`, while `pnpm verify:server-retirement` enforces the frozen direct-import matrix.
 - Reconciled again on 2026-04-08 after landing server-retirement waves `cng-sr1.3..cng-sr1.5`; direct-import gate is now `0 runtime / 0 test / 0 mapped target`, and the only remaining open slice is `cng-sr1.6` to replace the temporary testing quarantine that still forwards to `server/index.js`.
+- Reconciled again on 2026-09-24 after opening ECUS sync write-fix lane spec `ecus-sync-declaration-write-fix` (requirements+design done) and filing beads: `cng-bp1` (P0 UI-404: backend stale, thieu dist/server-v4 nen route v4 /api/v4/declarations/imports/ecus-* khong mount — fix bang rebuild + restart, xac minh preview fetched=17 tren build moi), `cng-jan` (P2 co_count=0 vi mapper bo qua co_count_num), `cng-6um` (P2 query mac dinh thieu cot nhanh). Spec version-dedup (giu duoi so_tk lon nhat) van la trong tam rieng.
+- Reconciled again on 2026-11-19 after completing spec `import-area-redesign` muc 1 (sua job ECUS ket `queued` + import Excel 404 bang `POST /api/v4/declarations/imports/file-commit`) va muc 2 (requirements/design); opened epic `cng-0jr` with children `cng-0jr.1..cng-0jr.5` and follow-ups `cng-2d6`, `cng-on4`, `cng-y5s`, `cng-6va`, `cng-i59`, `cng-3tx`, `cng-wmn`, `cng-lr2` (see section Import Area Redesign).
+- Reconciled again on 2026-11-20 after completing spec `import-area-redesign` tasks 1-13; closed `cng-0jr.1..cng-0jr.5`, `cng-on4`, `cng-6va`; opened `cng-0jr.6..cng-0jr.11`.
 
+## ECUS Sync Declaration Write Fix
+
+Spec: `.kiro/specs/ecus-sync-declaration-write-fix` (completed 2026-09-25).
+
+- `cng-bp1` (P0, CLOSED 2026-09-24) - ECUS sync UI 404: backend port 5000 that ra dang chay `E:\GPT\kpi_source_code_v3\server\index.js` (codebase v3 cu o thu muc khac), nen route v4 khong mount. Fix: dung process v3 (PID 6988), khoi dong backend v4 tu workspace nay tren port 5000 (`scripts/start-backend.mjs`). Xac minh route v4 mount + login admin + ecus-preview fetched=17 tu SQL Server that.
+- `cng-bk3` (P1, CLOSED 2026-09-25) - ECUS declaration suffix version-dedup: canonical 11-digit key now deduplicates Excel/ECUS versions and retains the largest `so_tk_full`/`so_tk_suffix`; validation supplied as targeted integration 11/11, server-v4 build pass, related declarations suite 14/14.
+- `cng-jan` (P2, OPEN; out of scope) - ECUS `co_count` luon 0 vi `mapImportedDeclaration` khong doc cot `co_count_num` (them vao `FIELD_ALIASES.co_line_count`).
+- `cng-6um` (P2, OPEN; out of scope) - Query ECUS mac dinh thieu cot nhanh nen `nhanh` luon rong; xem xet bo sung cot nhanh vao query.
+
+## Import Area Redesign
+Spec: `.kiro/specs/import-area-redesign` (tasks muc 1-13 xong 2026-11-20; nghiem thu thuc te: ECUS 7 ngay fetched 546, file-preview/file-commit, delete/restore/duplicates).  
+Epic: `cng-0jr` (P1, IN_PROGRESS) - con lai chi follow-up `cng-0jr.6..cng-0jr.11`.
+Child beads da dong: `cng-0jr.1` (duong ghi W1-W13), `cng-0jr.2` (transaction declarations store), `cng-0jr.3` (ECUS preview contract), `cng-0jr.4` (parser 8MB), `cng-0jr.5` (don code chet); follow-up da dong `cng-on4` (hoa/thuong DeclarationsController), `cng-6va` (test fail co san da sua).
+Child beads mo:
+- `cng-0jr.6` (P1, bug, OPEN) - `postgresTeamsStore.ts:84`, `postgresHqAgenciesStore.ts:104,:153` van `BEGIN` qua `pool.query`; dung `server-v4/src/persistence/postgresTransaction.ts`.
+- `cng-0jr.7` (P1, task, OPEN) - Ap dung migration `012_declaration_events_audit_no_fk` o moi moi truong (staging/prod) truoc khi bat delete/restore.
+- `cng-0jr.8` (P2, task, OPEN) - Viet lai `tests/playwright/sync-flow.spec.js` theo wizard moi + chup lai visual baseline trang Nhap lieu.
+- `cng-0jr.9` (P3, bug, OPEN) - 2 console error con lai: teamRoster `Failed to fetch`, `ERR_UNSAFE_PORT`.
+- `cng-0jr.10` (P3, task, OPEN) - QA tay responsive 375/768/1024/1440.
+- `cng-0jr.11` (P3, chore, OPEN) - Docs lich su con nhac component Nhap lieu cu da xoa.
+Follow-up ngoai spec (discovered-from `cng-0jr`):
+- `cng-2d6` (P2, bug, OPEN) - `server-v4/src/modules/kpi-rules/postgresKpiRulesAsyncReader.ts:144` `normalizeTimestamp` bien `Date` thanh `''` (chua sua).
+- `cng-y5s` (P2, chore, OPEN) - Store PostgreSQL chay DDL `CREATE ... IF NOT EXISTS` khi khoi tao nen can quyen owner; DB test `kpi-cutover-db` da doi owner sang `kpi_cutover_runtime` (workaround). Bo DDL khi migration tao schema, tra owner lai.
+- `cng-i59` (P2, bug, OPEN) - Field `ma_hq`, `phan_luong`, `van_don` khong duoc luu o v4 (design RV-40).
+- `cng-3tx` (P2, bug, OPEN) - Ghi `audit_logs_v1` tu frontend (`src/lib/auditLog.js:44-48`) van 404 tren v4.
+- `cng-wmn` (P2, task, OPEN) - Quyet dinh nghiep vu: admin khong con ghi de to khai da ra soat khi import file (reviewLocked; design RV-39).
+- `cng-lr2` (P2, task, OPEN) - Chot quyet dinh mo QĐ-02..QĐ-06 trong `design.md` (spec da trien khai theo phuong an khuyen nghi; can nguoi dung xac nhan).
 Rule:
 - Every unfinished item from review notes, rollout plans, decomposition plans, or UX backlogs must be in one of two states:
 - mapped to an open bead in this file
@@ -73,9 +103,12 @@ Rule:
 
 Current open epics:
 - `cng-sr1` - Server Dependency Retirement Program
+- `cng-0jr` - Import Area Redesign (spec `.kiro/specs/import-area-redesign` xong muc 1-13; con follow-up `cng-0jr.6..cng-0jr.11`)
 
 Current highest-priority ready items:
 - `cng-sr1.6` - server-entrypoint-retirement-and-delete (active wave to remove the temporary `@kpi/backend-shared/testing` quarantine and delete `server/`)
+- `cng-0jr.7` - ap dung migration 012 (declaration_events bo FK) o moi moi truong
+- `cng-0jr.6` - teams/HQ agencies store BEGIN qua pool.query khong nguyen tu
 
 ## Frontend Modernization Shell/State
 

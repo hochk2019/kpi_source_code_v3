@@ -1,0 +1,214 @@
+{
+  "pbtResults": {
+    "1. Viết exploratory reproduction test (TRƯỚC khi sửa) — Kịch bản A/B/C": {
+      "status": "passed",
+      "failingExample": "Exploration validation passed: scenario B and scenario C each fail on the baseline at declarationsImportSuffixMerge.test.ts:55 and :73. Expected { so_tk_full: '108655415632', so_tk_suffix: '2' }; baseline retains first-processed suffix-0 record { so_tk_full: '108655415630', so_tk_suffix: '0' }. Scenario A passes.",
+      "lastRunTimestamp": 1790295306500
+    },
+    "2. Viết preservation property tests (TRƯỚC khi sửa) — observation-first": {
+      "status": "passed",
+      "lastRunTimestamp": 1790296320790
+    },
+    "4.2 Verify preservation tests vẫn PASS (no regression)": {
+      "status": "passed",
+      "lastRunTimestamp": 1790296424154
+    }
+  },
+  "executionHistory": {
+    "0. Pre-edit discipline gate (BẮT BUỘC trước khi sửa code — theo AGENTS.md trigger-based)": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270885645
+      },
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270904959
+      }
+    ],
+    "1. Viết exploratory reproduction test (TRƯỚC khi sửa) — Kịch bản A/B/C": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270885733
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790295179747
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790295332511
+      }
+    ],
+    "2. Viết preservation property tests (TRƯỚC khi sửa) — observation-first": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270885772
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790295354319
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790295531547
+      }
+    ],
+    "3.1 Thêm helper suffix + nhánh monotonic-max trong `mergeDeclarationRows`": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270885868
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790295551825
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790295744985
+      }
+    ],
+    "3.2 Điều chỉnh nhánh `reviewed` theo P2": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270885905
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790295765567
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790295942663
+      }
+    ],
+    "3.3 Sửa `mapImportedDeclaration` — suffix từ digits, canonical 11 số": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270885949
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790295963235
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790296194590
+      }
+    ],
+    "4.1 Verify reproduction test giờ PASS": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270885989
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790296216796
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790296349218
+      }
+    ],
+    "4.2 Verify preservation tests vẫn PASS (no regression)": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270886066
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790296371918
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790296462557
+      }
+    ],
+    "4.3 Unit test — suffixDigit/digitsSuffix + monotonic compare + reviewed(P2)": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270886107
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790296485741
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790296603046
+      }
+    ],
+    "4.4 Preservation PBT + cross-source key equality (Property 3)": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270886143
+      },
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790296627562
+      }
+    ],
+    "4.5 Integration trên bản sao `data/storage.sqlite`": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270886181
+      }
+    ],
+    "5. Post-fix build + change scope check (BẮT BUỘC — theo AGENTS.md)": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270886220
+      }
+    ],
+    "6. Checkpoint — toàn bộ test PASS": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270886266
+      }
+    ],
+    "7. Cập nhật tracking khi hoàn thành (theo AGENTS.md — Backlog Hygiene)": [
+      {
+        "executionId": "e7c867b6-9f7a-45c8-8c92-1b72b6c7d43c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790270886305
+      }
+    ],
+    "3. Fix: giữ đuôi lớn nhất khi gộp (monotonic max) + canonical 11 số": [
+      {
+        "executionId": "70082e88-f308-46ee-9dfb-595961b73b57",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790296194668
+      }
+    ]
+  }
+}

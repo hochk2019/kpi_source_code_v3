@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildBdListArgs,
   parseActiveBead,
   parseReadyBeads,
   shouldWarnMissingActiveBead,
@@ -49,5 +50,12 @@ Current highest-priority ready items:
         inProgressIds: new Set(["cng-7z0.7"]),
       }),
     ).toBe(true);
+  });
+});
+
+describe("buildBdListArgs", () => {
+  it("khong loc theo type de epic/bug/chore co the lam Active Slice", () => {
+    expect(buildBdListArgs()).toEqual(["list", "--all", "--limit", "0", "--json"]);
+    expect(buildBdListArgs({ status: "in_progress" })).toEqual(["list", "--status", "in_progress", "--limit", "0", "--json"]);
   });
 });

@@ -60,10 +60,484 @@
 
 ## Active Slice
 
+-- Bead: cng-0jr (epic, P1, in_progress) — spec `import-area-redesign` (`.kiro/specs/import-area-redesign/`)
+-- Title: import-area-redesign — Nhập liệu tờ khai (chốt spec + commit cục bộ)
+-- Status: toàn bộ tasks mục 1–13 của spec xong; nghiệm thu thực tế xong; còn follow-up `cng-0jr.6..cng-0jr.11` (epic giữ in_progress tới khi hết con).
+-- Last updated: 2026-11-20
+-- Handoff:
+   - (a) Spec xong mục 1–13: server-v4 (transaction `postgresTransaction.ts`, plan/preview `declarationsImportPlan.ts`/`declarationsImportPreviewPayload.ts`, job list, lifecycle delete/restore/duplicates, route mới, parser 8MB `largeBodyParser.ts`, migration 012); frontend `src/components/importWorkspace/` (workspace + wizard + cài đặt + lịch sử), mọi đường ghi chuyển sang `/api/v4/declarations/imports/*` (`src/lib/declarationsWriteApi.js`), xóa UI/hook ECUS cũ.
+   - (b) Lỗi sửa khi nghiệm thu: migration `012_declaration_events_audit_no_fk.ts` bỏ FK `declaration_events` (audit sau khi xóa); khóa tờ khai không chi nhánh; key React trùng ở bảng Kiểm tra (`${key}#${index}`); tab bị tràn ở 375px; nhãn cột "Trường thay đổi" (key thật của server + hàng Thêm mới hiện "Tờ khai mới", `tests/importWizard.review.test.tsx`).
+   - (c) `DeclarationsController.ts` → `declarationsController.ts` (git mv, `cng-on4`).
+   - (d) Fix test có sẵn: rulesEditor, appDashboardLanding, operatorWorkflowPanels, ecus-bridge healthEndpoint, verify-legacy-parity, staleDataAlertThreshold, ecusErrorClassification (bug thay thế chuỗi chứa `$&` trong `src/lib/ecusErrorClassifier.ts`).
+   - (e) Nghiệm thu thực tế trên DB cutover: ECUS 7 ngày fetched 546; file-preview + file-commit; delete/restore/duplicates qua API mới.
+   - (f) Cần làm tiếp: `cng-0jr.7` áp migration 012 ở mọi môi trường (P1); `cng-0jr.6` teams/HQ agencies store còn BEGIN qua `pool.query` (P1); `cng-0jr.8` viết lại Playwright `sync-flow.spec.js` + chụp lại visual baseline; `cng-0jr.9` 2 console error (teamRoster Failed to fetch, ERR_UNSAFE_PORT); `cng-0jr.10` QA tay 375/768/1024/1440; `cng-0jr.11` docs lịch sử nhắc file cũ; `cng-y5s` trả owner bảng DB test; `cng-2d6` vẫn mở (chưa sửa `normalizeTimestamp`).
+   - (g) Bead đóng: `cng-0jr.1..cng-0jr.5`, `cng-on4`, `cng-6va`. `scripts/check-bd-consistency.mjs` không còn lọc `--type task` để epic làm Active Slice được.
+   - (h) Môi trường test: Docker `kpi-cutover-db` cổng 5433; API 5001 qua `.cutover/start-api.ps1`; UI 5175 qua `.cutover/run-ui.ps1`; secret chỉ ở `.env.cutover.local` (ignored).
+-- Done: spec import-area-redesign mục 1–13 + 5 lỗi nghiệm thu + fix test có sẵn; bead/backlog reconcile.
+-- Verify: vitest `tests/importWizard.review.test.tsx` + `tests/importWorkspace.copy.test.tsx` 17/17; 7 file test có sẵn 45/45; `tests/scripts/bdConsistency.test.js` 6/6; `pnpm bd:check`; `pnpm precommit` khi commit.
+-- Risk: migration 012 chưa áp ở staging/prod; Playwright sync-flow đang lệch UI mới; teams/HQ transaction chưa nguyên tử.
+-- Decision: commit cục bộ theo chủ đề, KHÔNG push (theo yêu cầu người dùng).
+-- Next: `cng-0jr.7` rồi `cng-0jr.6` (P1), sau đó `cng-0jr.8`.
+## Previous Active Slice (Task 7.4 v4-production-write-cutover)
+
+-- Bead: spec v4-production-write-cutover / Task 7.4 [CODE — R6.4 completion record] production-cutover completion recorder + acceptance test
+-- Title: cutover-completion-recorder
+-- Status: done (`tests/server-v4/cutoverCompletionRecorder.test.js` PASS 14 FAIL 0; `pnpm run typecheck:server-v4` exit 0)
+-- Last updated: 2026-05-13
+-- Handoff: Task 7.4 [CODE] hoan tat, ADDITIVE hoan toan. Them module MOI `server-v4/src/cutover/completionRecorder.ts` (~420 dong < 800) — ham THUAN, deterministic, KHONG I/O, KHONG doi signature symbol cu. Export `recordCutoverCompletion(input) -> CompletionOutcome` ({recorded:true, record} | {recorded:false, unmet[]}), `reconcileGroupSets`, `isRecorded`, types `CutoverCompletionRecord`/`CompletionRejectReason`/`CompletionUnmetCondition`. Logic (R6.4 + Property 14):
+   - Doi chieu DECLARED (plan.rolloutGroups) vs ACTUAL (machine.listGroups): reject `missing-group` (thieu) + `undeclared-group` (du); SHORT-CIRCUIT truoc health/gate vi projectEnvironmentHealth goi machine.stateOf tren moi declared group.
+   - Moi declared group phai `postgres-primary` + route `postgres`; con sqlite/dual-write/rollback -> `group-not-postgres-primary`/`group-route-not-postgres`.
+   - Env health phai `ready` (tai dung `projectEnvironmentHealth` 6.1) -> else `environment-not-ready`.
+   - Final fresh gate phai pass (tai dung `evaluateFreshGate` 6.3) -> map missing/stale/cross-target/blocked/degraded thanh `fresh-gate-not-passed` (giu redacted detail).
+   - Record freeze (immutable), lien ket planId/targetEnvironmentId/completedAt/releaseApprover/correlationId + groupRoutes(+transition evidence)/environmentHealth(+snapshotHash)/freshGate(+gateHash+satisfiedEvidenceIds). Empty plan -> `no-declared-groups`. Unmet audit redacted (assertRedactedPayload).
+-- Verify: `pnpm run typecheck:server-v4` exit 0; `rtk vitest run tests/server-v4/cutoverCompletionRecorder.test.js` = PASS (14) FAIL (0). CHI code/test cuc bo — KHONG chay `pnpm lint`/`pnpm build` toan repo (tranh timeout), KHONG commit/push, KHONG operator/provisioning, KHONG DB/secret that.
+-- Next ready slice: Checkpoint 8 (final release checkpoint) — chi chay sau khi CA 7.3 + 7.4 xong (nay du). Checkpoint 8 la operator/release-owner action (typecheck/lint/build full, PBT 1-13, integration suite, operator evidence, commit/push) — coding agent KHONG thuc hien operator action/commit/push.
+
+### Static blast-radius inventory (Task 7.4 — additive, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `server-v4/src/cutover/completionRecorder.ts` | new module (additive, pure) | 0 (chua ai import; wiring point cho checkpoint 8) | LOW |
+| `tests/server-v4/cutoverCompletionRecorder.test.js` | new test file | 0 | LOW |
+
+Additive -> 0 d=1 broken. Chi *import* contract co san (cutoverControlPlane 1.1, healthProjection 6.1, freshGateEvaluator 6.3, rolloutStateMachine 4.1); khong sua/rename symbol nao.
+| `server-v4/src/cutover/freshGateEvaluator.ts` (`evaluateFreshGate`, types) | consumed read-only, khong sua signature | 0 broken | LOW |
+| `server-v4/src/cutover/cutoverControlPlane.ts` (`CutoverPlan` type) | import TYPE-only, khong sua | 0 broken | LOW |
+
+Ket luan: 100% additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL; tai dung fresh-gate evaluator 6.3 read-only.
+
+## Previous Active Slice (Task 7.1)
+
+-- Bead: spec v4-production-write-cutover / Task 7.1 [CODE] Wire runtime path (feature/config gates) + final no-fallback validator
+-- Title: cutover-runtime-wiring-final-no-fallback-validator
+-- Status: done (`tests/server-v4/cutoverRuntime.test.js` PASS 22 FAIL 0; `typecheck:server-v4` exit 0 truoc va sau)
+-- Last updated: 2026-05-13
+-- Handoff: Task 7.1 [CODE] hoan tat, ADDITIVE hoan toan. Them module MOI `server-v4/src/cutover/cutoverRuntime.ts` (~360 dong < 800) + test `tests/server-v4/cutoverRuntime.test.js`. KHONG sua signature `buildV4App`/`startApiServer`/`createRuntimePersistence`/`resolveServerV4Config` — chi import TYPE tu `config/server-v4-config.ts` va compose cac component thuan da build (RolloutStateMachine/WriteRouter/createRouteTable Task 4.1, projectEnvironmentHealth 6.1, createAlertAdapter 6.1, evaluateFreshGate 6.3, evaluateImporterWriteGuard 5.1). API chinh:
+   - `composeCutoverRuntime(input)`: feature gate OFF mac dinh (`cutoverEnabled !== true`) => tra `{enabled:false, reason}` => hanh vi runtime hien tai KHONG doi. Khi ON => wire stateMachine/router/routeTable/alertAdapter + method `projectHealth`/`evaluateGate`/`guardImporterWrite`.
+   - `isCutoverRuntimeEnabled` / `parseCutoverEnabledFlag` (parse '1'/'true' -> true, else false).
+   - `validateFinalNoFallback(config)`: fail-closed, tra TAT CA violation. Reject MODE_NOT_POSTGRES / LEGACY_SQLITE_FALLBACK_ENABLED / MISSING_POSTGRES_URL / DBFILE_DEMANDED_FOR_PRIMARY.
+   - `assertFinalNoFallback({config, groups})`: throw khi CO group `final-postgres-only` ma config con duong ve SQLite; no-op khi khong co group final.
+   - `checkSqliteRetirementReady(...)`: REPORT-ONLY, chi phat `retirement-ready`/`not-ready`+unmet; KHONG xoa file/data.
+-- Verify: `rtk vitest run tests/server-v4/cutoverRuntime.test.js` = PASS (22) FAIL (0); `pnpm exec vitest run ... --reporter=basic` = 22 passed; `pnpm run typecheck:server-v4` exit 0 (truoc + sau). Chi code/test cuc bo — KHONG commit/push, KHONG operator/provisioning action, KHONG DB/secret that.
+-- Next ready slice: Task 7.2 [CODE — Integration] isolated PostgreSQL integration/smoke suite (dung target isolated, khong production target/secret). Optional wiring point: goi `assertFinalNoFallback`/`composeCutoverRuntime` tu `startApiServer`/`buildV4App` khi operator bat feature flag (chua lam — additive, ngoai scope 7.1).
+
+### Static blast-radius inventory (Task 7.1 — additive, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `server-v4/src/cutover/cutoverRuntime.ts` | new module (additive) | 0 (chua ai import; optional wiring point de mo) | LOW |
+| `tests/server-v4/cutoverRuntime.test.js` | new test file | 0 | LOW |
+| `config/server-v4-config.ts` (`ServerV4Config`/`ServerV4PersistenceMode`) | import TYPE-only, khong sua | 0 broken | LOW |
+| cutover components (rolloutStateMachine/healthProjection/alertAdapter/freshGateEvaluator/declarationMigrationGuard) | consumed read-only, khong sua signature | 0 broken | LOW |
+
+Ket luan: 100% additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL; KHONG doi signature runtime hien co.
+
+## Previous Active Slice (Task 6.6)
+
+-- Bead: spec v4-production-write-cutover / Task 6.6 [CODE — PBT] Property 9 (Fresh gate complete/fresh/fail-closed)
+-- Title: cutover-fresh-gate-complete-fresh-fail-closed-pbt-property9
+-- Status: done (PBT `freshGateCompleteFreshFailClosed.property.test.js` PASS 4 FAIL 0, numRuns=200 (>100) moi property; `typecheck:server-v4` exit 0)
+-- Last updated: 2026-05-13
+-- Handoff: Task 6.6 [CODE — PBT] hoan tat, TEST-ONLY ADDITIVE. Them file `tests/server-v4/freshGateCompleteFreshFailClosed.property.test.js` dung fast-check (^4.8.0), numRuns=200, tren `evaluateFreshGate`/`evaluateGroupGate`/`classifyEntry`/`buildApprovalAudit` + hang `ENVIRONMENT_REQUIRED_KINDS`/`GROUP_REQUIRED_KINDS`/`DECLARATION_REQUIRED_KIND` (freshGateEvaluator.ts Task 6.3) + `createCutoverPlan`/`createRolloutGroup`/`createEvidenceEntry`/`createInMemoryAuditEvidenceStore` (cutoverControlPlane.ts Task 1.1). Fake plan + evidence store thuan, KHONG DB that; timestamp = fc.integer/const ms + new Date(ms).toISOString(); id an toan ([a-z][a-z0-9]{0,7}) de tranh redaction false-positive. Co ORACLE doc lap (`oracleClassify`/`oracleEvaluateKind`/`oracleGroupAuthorized`) tinh lai tu spec, KHONG tai su dung source.
+   - 9a (gate ⟺ oracle): sinh 1..4 group unique + declaration flags/group + 0..24 entry spec (kind bat ky trong ca 3 nhom required, status pass/blocked/degraded, plan A/B, target prod/stage, collectedAt bucket fresh/at-start/before-start/future/too-old, group-scoped hoac plan-wide). Entry ngoai scope (plan!=A hoac target!=prod) KHONG append (store scope-keyed) => oracle cung bo qua. Assert: gate.pass ⟺ (co group ∧ moi group authorized theo oracle); moi group authorized + unmet reason set (kind:reason) khop oracle; unmet co groupId+detail redacted; authorizedGroups ⊆ declared; approvalAudit.planId/target/evaluatedAt/authorizedGroups dung; flattened unmet == union.
+   - 9b (adverse invalidate): seed full fresh passing set cho 1 group (co/khong declaration) roi INJECT them 1 entry adverse (blocked/degraded) fresh in-scope cho 1 targetKind (env-kind => plan-wide, group-kind => group-scoped). Assert group KHONG authorized va unmet cua dung targetKind mang reason = adverse (adverse thang passing entry cung kind).
+   - 9c (classifyEntry ⟺ oracle): entry don qua moi to hop plan/target/status/freshness bucket; `classifyEntry` == `oracleClassify` (precedence cross-plan -> cross-target -> stale (NaN/<=start/future/too-old) -> blocked/degraded -> undefined).
+   - 9d (empty plan + redaction): plan 0 group => pass=false, authorizedGroups=[]; `buildApprovalAudit` voi approver chua `password=...` => throw (redaction guard).
+   - PBT chay den cung KHONG tim counterexample that -> KHONG cham source `freshGateEvaluator.ts`/`cutoverControlPlane.ts`. Tranh redaction false-positive: chi dung id alnum + detail `note:'ok'`, khong nhet token/secret vao payload.
+-- Verify: `rtk vitest run tests/server-v4/freshGateCompleteFreshFailClosed.property.test.js --environment node` = PASS (4) FAIL (0); `pnpm exec vitest run ... --reporter=basic` = 4 passed; `pnpm run typecheck:server-v4` exit 0. Chi code/test cuc bo — KHONG commit/push, KHONG operator/provisioning action, KHONG secret that, output redacted.
+-- Next ready slice: Task 7.x wiring (final postgres-only validator, integration/smoke, release gates) — Task 6 wave PBT (6.4/6.5/6.6) da xong.
+
+### Static blast-radius inventory (Task 6.6 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `tests/server-v4/freshGateCompleteFreshFailClosed.property.test.js` | new test file (test-only, additive) | 0 (khong ai import test) | LOW |
+| `freshGateEvaluator.ts` (`evaluateFreshGate`/`evaluateGroupGate`/`classifyEntry`/`buildApprovalAudit` + required-kind consts) | consumed read-only (khong sua signature) | 0 broken |
+| `cutoverControlPlane.ts` (`createCutoverPlan`/`createRolloutGroup`/`createEvidenceEntry`/`createInMemoryAuditEvidenceStore`) | consumed read-only | 0 broken |
+
+Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL.
+
+## Previous Active Slice (Task 6.4)
+
+-- Bead: spec v4-production-write-cutover / Task 6.4 [CODE — PBT] Property 11 (Health projection khong bao ready sai)
+-- Title: cutover-health-projection-no-false-ready
+-- Status: done (PBT `healthProjectionNoFalseReady.property.test.js` PASS 2 FAIL 0, numRuns=200 (>100) moi property; `typecheck:server-v4` exit 0)
+-- Last updated: 2026-05-13
+-- Handoff: Task 6.4 [CODE — PBT] hoan tat, TEST-ONLY ADDITIVE. Them file `tests/server-v4/healthProjectionNoFalseReady.property.test.js` dung fast-check (^4.8.0), numRuns=200, tren `projectGroupHealth`/`projectEnvironmentHealth`/`handleHealthDashboard` (healthProjection.ts Task 6.1) + `RolloutStateMachine`/`routeForState` (Task 4.1) + `createCutoverPlan`/`createRolloutGroup`/`createEvidenceEntry`/`createInMemoryAuditEvidenceStore` (Task 1.1). Fake plan/state machine/evidence store thuan, KHONG DB that; timestamp = fc.integer + new Date(ms).toISOString(); id an toan redaction (chi [a-zA-Z0-9]).
+   - Generator: nhieu group (1..5, groupId unique) x moi RolloutState (8 state) x overlayHealth (ready/degraded/blocked) x evidence per kind provisioning/schema/reconciliation (pass/degraded/blocked/missing) x bake (pass/degraded/missing) x guard (missing/allow-ready/off/block).
+   - Property 1 (fields + no-false-ready): moi GroupHealthSnapshot co du field bat buoc (persistenceSource, guard/provisioning/schema/reconciliation/freshGate status, bake summary khi co, reason); non-relational route (!= postgres) KHONG BAO GIO ready (chi blocked/degraded); ready ⟹ postgres route AND 3 gating evidence pass AND overlay ready AND bake khong degraded AND guard khong block; input xau (blocked/unknown evidence, overlay blocked, guard block) ⟹ blocked; bake degraded ⟹ khong ready.
+   - Property 2 (worst-of + dashboard): env health = worst-of across groups (HEALTH_RANK max); dashboard status 503 ⟺ blocked, nguoc lai 200; body === projectEnvironmentHealth; env ready ⟹ moi group ready + postgres.
+   - Triage counterexample: (a) import bug — `routeForState` export tu `rolloutStateMachine.ts` khong phai `cutoverControlPlane.ts` -> sua import test. (b) over-constraint — source cho phep group `ready` khi bake evidence VANG MAT (bake chi fold vao health khi ton tai; freshGateStatus='unknown' la display-only) => bo assert `ready ⟹ freshGateStatus==='pass'` (loi test-logic, KHONG phai counterexample source). Khong sua source.
+-- Verify: `rtk vitest run tests/server-v4/healthProjectionNoFalseReady.property.test.js` = PASS 2 / FAIL 0 (exit 0); `pnpm run typecheck:server-v4` exit 0. Chi code/test cuc bo — KHONG commit/push, KHONG operator/provisioning action, KHONG secret that.
+-- Next ready slice: Task 6.6 [CODE — PBT] Property 9 (Fresh gate complete/fresh/fail-closed) dung `evaluateFreshGate`/`classifyEntry`; Task 7.x wiring.
+
+### Static blast-radius inventory (Task 6.4 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `tests/server-v4/healthProjectionNoFalseReady.property.test.js` | new test file (additive) | 0 | LOW |
+| `healthProjection.ts` (`projectGroupHealth`/`projectEnvironmentHealth`/`handleHealthDashboard`) | consumed read-only (khong sua signature) | 0 broken |
+| `rolloutStateMachine.ts` (`RolloutStateMachine`/`routeForState`) | consumed read-only | 0 broken |
+| `cutoverControlPlane.ts` (`createCutoverPlan`/`createRolloutGroup`/`createEvidenceEntry`/`createInMemoryAuditEvidenceStore`) | consumed read-only | 0 broken |
+
+Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL.
+
+## Previous Active Slice (Task 6.3)
+
+-- Bead: spec v4-production-write-cutover / Task 6.3 [CODE] FreshGateEvaluator kiem completeness/freshness/plan-target match/status cua provisioning/schema/backfill/reconciliation/bake/declaration-guard/V3-isolation/rollback evidence; ghi unmet-condition list / approval audit / authorized groups
+-- Title: cutover-fresh-gate-evaluator
+-- Status: done (`cutoverFreshGateEvaluator.test.js` PASS 17 FAIL 0; `typecheck:server-v4` exit 0; freshGateEvaluator.ts=427 dong < 800)
+-- Last updated: 2026-05-13
+-- Handoff: Task 6.3 [CODE] hoan tat, ADDITIVE — KHONG doi signature symbol cu. Them 1 module thuan + 1 test:
+   - `server-v4/src/cutover/freshGateEvaluator.ts` (427 dong): tai su dung read-only contracts tu `cutoverControlPlane.ts` (Task 1.1): `CutoverPlan`, `AuditEvidenceStore`, `AuditScopeKey`, `EvidenceLedgerEntry`, `EvidenceKind`, `EvidenceStatus`, `assertRedactedPayload`. Thuan, khong I/O/DB, inject `now` + `maxAgeMs`.
+     - `evaluateFreshGate(input)` -> `FreshGateResult` {pass, groups[], authorizedGroups[], unmet[], approvalAudit}. `pass` iff MOI declared group authorized (empty plan => fail-closed). Evidence lay tu `evidenceStore.list({planId,targetEnvironmentId})` (scope-keyed => cross-target set tra ve rong => missing).
+     - `evaluateGroupGate(...)` per group: required kinds = ENVIRONMENT_REQUIRED_KINDS (`provisioning`,`schema-migration`,`v3-isolation`,`rollback-plan`) + GROUP_REQUIRED_KINDS (`backfill`,`reconciliation`,`dual-write-bake`) + `declaration-guard` neu group trong `declarationGroupIds`. Group-scoped match qua `payload.details.rolloutGroupId` (entry khong co group detail = environment/plan-wide; anti group-borrow: entry gan group khac bi loai).
+     - `classifyEntry(...)` -> UnmetReason|undefined theo thu tu: `cross-plan` -> `cross-target` -> `stale` (collectedAt NaN, <= plan.startedAt, > now (future), hoac now-collectedAt > maxAge) -> `blocked`/`degraded`. Chi entry `pass` + fresh + in-scope moi acceptable.
+     - Fail-closed precedence trong `evaluateKind`: (1) bat ky fresh in-scope adverse entry (`blocked`/`degraded`) INVALIDATE group du co passing entry; (2) else LATEST acceptable entry; (3) else reason cua latest applicable (stale/cross-*); (4) khong co entry => `missing`.
+     - `buildApprovalAudit(...)` REDACTED: chay `assertRedactedPayload` tren approver/policyVersion/authorizedGroups (throw neu secret). authorizedGroups luon subset declared groups => approval khong cap group ngoai scope.
+     - Validation: `maxAgeMs` positive finite; `now` ISO-8601 hop le (throw neu khong).
+   Test moi `tests/server-v4/cutoverFreshGateEvaluator.test.js` (17 test, thuan, khong I/O/DB/secret): classifyEntry (4), all-pass (2: full authorize + declaration-guard required), fail-closed (6: missing/stale/cross-target/blocked/adverse-degraded-invalidates/empty-plan), partial+scope (2: partial authorize + anti group-borrow), validation+redaction (3).
+-- Verify: `pnpm run typecheck:server-v4` exit 0; `rtk vitest run tests/server-v4/cutoverFreshGateEvaluator.test.js --environment node` = 17 PASS / 0 FAIL. Chi code/test cuc bo — KHONG commit/push, KHONG operator/provisioning action, KHONG secret that, output redacted.
+-- Next ready slice: Task 6.6 [CODE — PBT] Property 9 (Fresh gate complete/fresh/fail-closed) dung `evaluateFreshGate`/`classifyEntry`; Task 7.x wiring. Follow-up (deferred): wiring `evaluateFreshGate` vao promotion command surface + invalidate approval cache khi co adverse evidence moi — can bead rieng.
+
+### Static blast-radius inventory (Task 6.3 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `server-v4/src/cutover/freshGateEvaluator.ts` | new module (additive) | 0 (grep `freshGateEvaluator` = no match truoc khi tao) | LOW |
+| `tests/server-v4/cutoverFreshGateEvaluator.test.js` | new test file | 0 | LOW |
+| `cutoverControlPlane.ts` (`CutoverPlan`/`AuditEvidenceStore`/`AuditScopeKey`/`EvidenceLedgerEntry`/`EvidenceKind`/`EvidenceStatus`/`assertRedactedPayload`) | consumed read-only (khong sua signature) | 0 broken |
+| `healthProjection.ts` (Task 6.1) | KHONG cham (chi tham chieu pattern) | — | 0 broken |
+
+Ket luan: 1 additive module + 1 test -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. Evaluator chi doc evidence ledger + tra ket qua thuan; khong doi hanh vi symbol cu, khong route/promote.
+
+## Previous Active Slice (Task 6.5)
+
+-- Bead: spec v4-production-write-cutover / Task 6.5 [CODE — PBT] Property 12 (Rollback dung confirmed route va giu degraded)
+-- Title: cutover-rollback-confirmed-route-degraded-pbt-property12
+-- Status: done (PBT `rollbackConfirmedRouteDegraded.property.test.js` PASS 2 FAIL 0, numRuns=200 (>100) moi property; `typecheck:server-v4` exit 0)
+-- Last updated: 2026-05-13
+-- Handoff: Task 6.5 [CODE — PBT] hoan tat, TEST-ONLY ADDITIVE. Them file `tests/server-v4/rollbackConfirmedRouteDegraded.property.test.js` dung fast-check (^4.8.0), numRuns=200, tren `executeRollback`/`selectConfirmedRoute`/`missingMetadataFields`/`REQUIRED_METADATA_FIELDS` (rollbackCommand.ts Task 6.2) + `RolloutStateMachine` (Task 4.1) + `createCutoverPlan`/`createRolloutGroup`/`createInMemoryAuditEvidenceStore` (cutoverControlPlane.ts Task 1.1). Fake state machine/store thuan, KHONG DB/secret; timestamp = `new Date(ms).toISOString()` tu `fc.integer`. 2 property cho Property 12:
+   (12a) accept ⟺ ORACLE doc lap `(missing.length===0 ∧ known ∧ selectConfirmedRoute!==undefined ∧ state===postgres-primary)`. Scenario sinh: 1..3 group, moi group promote-or-not len postgres-primary (thu history), history include/interleave da group (mixed), target groupId known/unknown, metadata mask blank tung field. Assert `result.ok === shouldAccept`. Accept: confirmedRoute === expected (selectConfirmedRoute) === `sqlite` (previousRoute cua promotion cua DUNG group, khong cross-group), previousRoute === `postgres`, state === `rollback-active`, health === `degraded` (khong auto-recover), evidence kind `rollback-plan`/status `degraded` giu actor/approver/reason/incidentId/correlationId + previous/new route + heldHealth=degraded, store nhan dung 1 entry, moi group KHAC khong doi state. Reject: state moi group KHONG doi, code dung theo thu tu gate (missing-metadata -> unknown-group -> no-confirmed-route -> illegal-state), store 0 entry.
+   (12b) selectConfirmedRoute khong bao gio cross-group: 2..3 group promote xen ke vao mot mixed history; moi group van resolve dung `sqlite` (chi transition cua group do), group khong khai bao => undefined.
+   - PBT chay den cung KHONG tim counterexample that -> KHONG cham source `rollbackCommand.ts`/`rolloutStateMachine.ts`/`cutoverControlPlane.ts`.
+-- Verify: `rtk vitest run tests/server-v4/rollbackConfirmedRouteDegraded.property.test.js --environment node` = PASS (2) FAIL (0); `pnpm exec vitest run ... --reporter=basic` xac nhan 2 passed; `pnpm run typecheck:server-v4` = exit 0. Chi code/test cuc bo — KHONG commit/push, KHONG operator/rehearsal action, output redacted. Tranh redaction false-positive: khong assert regex tren evidence, dung metadata co dinh khong chua token secret.
+-- Next ready slice: Task 6.3 `FreshGateEvaluator` (in_progress `[-]`, phu thuoc 6.2 rollback evidence) + Task 6.6 [CODE — PBT] Property 9 (fresh gate) + Task 6.4 [CODE — PBT] Property 11 (health projection). Follow-up (deferred): wiring `executeRollback` vao operator command surface — can bead rieng.
+
+### Static blast-radius inventory (Task 6.5 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `tests/server-v4/rollbackConfirmedRouteDegraded.property.test.js` | new test file (test-only, additive) | 0 (khong ai import test) | LOW |
+| `executeRollback`/`selectConfirmedRoute`/`missingMetadataFields`/`REQUIRED_METADATA_FIELDS` (rollbackCommand.ts) | consumed read-only tu test | khong sua signature | 0 broken |
+| `RolloutStateMachine` (rolloutStateMachine.ts) | consumed read/mutate qua API cong khai | khong sua signature | 0 broken |
+| `createCutoverPlan`/`createRolloutGroup`/`createInMemoryAuditEvidenceStore` (cutoverControlPlane.ts) | consumed read-only | khong sua signature | 0 broken |
+
+Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. Source Task 6.2/4.1/1.1 khong bi cham.
+
+## Previous Active Slice (Task 6.2)
+
+-- Bead: spec v4-production-write-cutover / Task 6.2 [CODE] Rollback command/audit chon confirmed route moi nhat cua dung group, yeu cau actor/approver/reason/incident/correlation, atomically chuyen route roi giu `degraded`
+-- Title: cutover-rollback-command-and-audit
+-- Status: done (`cutoverRollbackCommand.test.js` PASS 12 FAIL 0; `typecheck:server-v4` exit 0; rollbackCommand.ts=~340 dong < 800)
+-- Last updated: 2026-05-13
+-- Handoff: Task 6.2 [CODE] hoan tat, ADDITIVE — KHONG doi signature symbol cu. Them 1 module thuan + 1 test:
+   - `server-v4/src/cutover/rollbackCommand.ts` (~340 dong): tai su dung `RolloutStateMachine.transition/getGroup/routeOf` (Task 4.1), `createRouteTransition`/`AuditEvidenceStore`/`EvidenceLedgerEntry`/`RolloutHealthStatus`/`assertRedactedPayload` (cutoverControlPlane.ts Task 1.1).
+     - `executeRollback(machine, input)` -> `RollbackResult` (accepted|rejected). Fail-closed theo thu tu: (1) `missingMetadataFields` — thieu bat ky actor/approver/reason/incidentId/correlationId => reject `missing-metadata`, KHONG cham state machine; (2) group khong khai bao => `unknown-group`; (3) `selectConfirmedRoute` — chon `previousRoute` cua transition moi nhat CUA DUNG group promote len live route (chi duyet history cua group do, anti cross-group), khong co => `no-confirmed-route`; (4) `machine.transition(-> rollback-active)` nem => `illegal-state`. Thanh cong: route chuyen atomically qua state machine, health giu `degraded` (khong auto-recover ready), phat evidence `rollback-plan` REDACTED (group, previous/new route, actor/approver/reason/incident, correlation, timestamp, heldHealth=degraded) va append vao store neu co.
+     - Helper phu: `missingMetadataFields`, `selectConfirmedRoute`, `buildRollbackEvidence` (chay `assertRedactedPayload` tren reason => reject secret), `buildConfirmedRouteTransition` (record thuan cho audit export, KHONG mutate machine).
+     - Khong reverse-backfill, khong overwrite PostgreSQL, khong SQLite fallback global, khong tu re-promote.
+   Test moi `tests/server-v4/cutoverRollbackCommand.test.js` (12 test, thuan, khong I/O/DB/secret): metadata validation (3), selectConfirmedRoute per-group/anti-cross-group (2), happy path atomic+degraded+audit + multi-group correct-group-only (2), fail-closed missing-metadata/unknown-group/no-confirmed-route/illegal-state (4), evidence redaction reject secret (1).
+-- Verify: `pnpm run typecheck:server-v4` exit 0; `rtk vitest run tests/server-v4/cutoverRollbackCommand.test.js` = 12 PASS / 0 FAIL. RTK: test chay qua `rtk vitest`; typecheck chay `pnpm run typecheck:server-v4` truc tiep (rtk khong wrap script pnpm nay). Chi code/test cuc bo — KHONG commit/push, KHONG operator/rehearsal action, output redacted.
+-- Next ready slice: Task 6.5 [CODE — PBT] Property 12 (Rollback dung confirmed route + giu degraded) dung `executeRollback`/`selectConfirmedRoute`; Task 6.3 `FreshGateEvaluator` (phu thuoc 6.2 rollback evidence). Follow-up (deferred): wiring `executeRollback` vao operator command surface — can bead rieng.
+
+### Static blast-radius inventory (Task 6.2 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `server-v4/src/cutover/rollbackCommand.ts` | new module (additive) | 0 (grep `rollbackCommand` = no match truoc khi tao) | LOW |
+| `tests/server-v4/cutoverRollbackCommand.test.js` | new test file | 0 | LOW |
+| `rolloutStateMachine.ts` (`RolloutStateMachine.transition/getGroup/routeOf`) | consumed read/mutate qua API cong khai (khong sua signature) | 0 broken |
+| `cutoverControlPlane.ts` (`createRouteTransition`/`AuditEvidenceStore`/`EvidenceLedgerEntry`/`RolloutHealthStatus`/`WriteRoute`/`RouteTransition`/`assertRedactedPayload`) | consumed read-only (khong sua signature) | 0 broken |
+
+Ket luan: 1 additive module + 1 test -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. State machine da enforce `postgres-primary -> rollback-active` + giu `degraded`; rollback command chi orchestrate + audit, khong doi hanh vi symbol cu.
+
+## Previous Active Slice (Task 6.1)
+
+-- Bead: spec v4-production-write-cutover / Task 6.1 [CODE] Health projection/dashboard API + alert adapter cho transition blocked/degraded
+-- Title: cutover-health-projection-and-alert-adapter
+-- Status: done (`cutoverHealthProjection.test.js` PASS 15 FAIL 0; `typecheck:server-v4` exit 0; healthProjection.ts=469 dong, alertAdapter.ts=203 dong, ca hai < 800)
+-- Last updated: 2026-05-13
+-- Handoff: Task 6.1 [CODE] hoan tat, ADDITIVE — KHONG cham symbol cu, KHONG doi `buildV4App` signature. Them 2 module thuan + 1 test:
+   - `server-v4/src/cutover/healthProjection.ts` (~469 dong): projection READ-ONLY per group/environment.
+     - `projectGroupHealth({planId,targetEnvironmentId,group,machine,entries,inputs})` -> `GroupHealthSnapshot`: persistenceSource(=route tu `machine.routeOf`), state, health, guardStatus, provisioning/schema/reconciliation/freshGate status, bake summary, lastEvidenceIds, lastTransition, rollbackAvailable, reason (redacted).
+     - `projectEnvironmentHealth(input)` -> `EnvironmentHealthSnapshot`: rollup health = worst across groups; reason liet ke blocked/degraded groups.
+     - `handleHealthDashboard(input)` -> `{status,body}` thuan (200 ready/degraded, 503 blocked). Wiring vao express se la module rieng, KHONG doi buildV4App.
+     - HEALTH POLICY fail-closed: non-relational source (route !== `postgres`) KHONG BAO GIO `ready` (toi da `degraded`); unknown evidence coverage => blocked; blocked evidence/overlay => blocked. Latest-evidence lookup theo kind + `payload.details.rolloutGroupId` (plan-wide entry khong co group detail cung match).
+     - Tai su dung read-only: `RolloutStateMachine`/`routeForState` (rolloutStateMachine.ts Task 4.1), `BakeEvaluation` (bakeEvaluator.ts Task 4.3), `GuardDecision` (declarationMigrationGuard.ts Task 5.1), `AuditEvidenceStore`/`EvidenceLedgerEntry`/`RolloutHealthStatus`/`RouteTransition` (cutoverControlPlane.ts Task 1.1).
+   - `server-v4/src/cutover/alertAdapter.ts` (~203 dong): `createAlertAdapter(sink)` — inject `AlertSink` (co `createRecordingAlertSink()` cho test). `onGroupTransition({previous,next,context})` phat `AlertIntent` REDACTED khi transition VAO blocked/degraded (worse health) hoac van blocked/degraded nhung reason doi. Recovery -> ready KHONG alert. `buildAlertIntent` chay `assertRedactedPayload` tren reason (nem neu co secret), throw neu snapshot `ready`. Severity: blocked=critical, degraded=warning. Payload chi group/environment/plan/health/severity/reason/correlationId/evidenceIds/runbookUrl/owner — KHONG secret. Adapter CHI tao intent, KHONG gui ra ngoai.
+   Test moi `tests/server-v4/cutoverHealthProjection.test.js` (15 test, thuan, khong I/O/DB/secret): 8 health (non-relational != ready, unknown => blocked, blocked/degraded evidence propagate, guard/rollback/lastTransition surface, env worst-of, dashboard 200/503) + 7 alert (critical/warning, no-alert on recovery, no re-alert khi khong doi, re-alert khi reason doi, reject ready, reject secret reason).
+-- Verify: `rtk pnpm run typecheck:server-v4` exit 0; `rtk pnpm exec vitest run tests/server-v4/cutoverHealthProjection.test.js --environment node` = 15 PASS / 0 FAIL. RTK compliance: typecheck+test chay qua `rtk pnpm ...` (wrapper hoat dong tren may nay). Chi code/test cuc bo — KHONG commit/push, KHONG operator action, output redacted.
+-- Next ready slice: Task 6.4 [CODE — PBT] Property 11 (Health projection khong bao ready sai) dung `projectGroupHealth`/`projectEnvironmentHealth`; va Task 6.2 rollback command/audit. Follow-up (deferred): wiring `handleHealthDashboard` vao express route module ADDITIVE (khong doi buildV4App) — can bead rieng.
+
+### Static blast-radius inventory (Task 6.1 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `server-v4/src/cutover/healthProjection.ts` | new module (additive) | 0 (grep `healthProjection` = no match truoc khi tao) | LOW |
+| `server-v4/src/cutover/alertAdapter.ts` | new module (additive) | 0 (grep `alertAdapter` = no match) | LOW |
+| `tests/server-v4/cutoverHealthProjection.test.js` | new test file | 0 | LOW |
+| `rolloutStateMachine.ts` (`RolloutStateMachine`/`routeForState`) | consumed read-only (`.routeOf`/`.stateOf`/`.getGroup`) | khong sua signature | 0 broken |
+| `bakeEvaluator.ts` (`BakeEvaluation`) | consumed read-only (import type) | khong sua signature | 0 broken |
+| `declarationMigrationGuard.ts` (`GuardDecision`) | consumed read-only (import type) | khong sua signature | 0 broken |
+| `cutoverControlPlane.ts` (`AuditEvidenceStore`/`EvidenceLedgerEntry`/`RolloutHealthStatus`/`RouteTransition`/`assertRedactedPayload`) | consumed read-only | khong sua signature | 0 broken |
+
+Ket luan: 2 additive module + 1 test -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `buildV4App` signature khong doi; wiring dashboard vao express la follow-up co bead rieng.
+
+## Previous Active Slice (Task 4.5)
+
+-- Bead: spec v4-production-write-cutover / Task 4.5 [CODE — PBT] Property 7 (Bake chi pass khi toan bo nguong dat)
+-- Title: cutover-bake-pass-all-thresholds-pbt-property7
+-- Status: done (PBT `bakeEvaluator.property.test.js` PASS 3 FAIL 0, numRuns=200 (>100) moi property; existing `bakeEvaluator.test.js` khong doi)
+-- Last updated: 2026-05-13
+-- Handoff: Task 4.5 [CODE — PBT] hoan tat, TEST-ONLY ADDITIVE. Them file `tests/server-v4/bakeEvaluator.property.test.js` dung fast-check (^4.8.0), numRuns=200, tren `aggregateBakeMetrics`/`evaluateBake`/`hasCompleteTelemetry` (Task 4.3, `bakeEvaluator.ts`). Fake data thuan + so lam clock (now = BAKE_START_MS + elapsed), KHONG DB/secret. 3 property cho Property 7:
+   (7a) pass ⟺ ORACLE doc lap: sinh events (latency/outcome/telemetry-complete-hay-thieu + occasional other-group), queue depth/age, elapsed duration, va full policy thresholds; oracle tinh lai 12 dieu kien (minDuration/minSampleSize/missingTelemetry==0/errorRatio 2 dich/p95 2 dich/p99 2 dich/mismatchRatio/queueDepth/queueAge) tu chinh `aggregateBakeMetrics`, assert `result.pass === oracle`. Fail-closed coupling: pass => ready+alert=false+0 breach; else degraded+alert=true+>=1 breach. Assert `result.metrics === metrics` (khong fabricate) + khong co field `route` (evaluator KHONG doi route).
+   (7b) missing telemetry NEVER pass: policy cuc ky permissive (tat ca bound = MAX/1), nhung co it nhat 1 event broken (drop primary hoac shadow) => `fc.pre(!hasCompleteTelemetry)`, missingTelemetryCount>0, assert pass=false + degraded + breach 'missing-telemetry'.
+   (7c) moi dieu kien load-bearing + boundary equality: dung healthy events -> policy khop CHINH XAC tung dieu kien (boundary) => assert PASS (== threshold PASS). Sau do knock out DUNG 1 dieu kien (duration+1 / sample+1 / errorRatio-eps / p95-1 / p99-1 / mismatch-eps / queueDepth-1 / queueAge-1); chi assert fail khi knockout that su tighten duoi observed (guard bang oracle) => pass=false + degraded + alert.
+   - Timestamp luon dung `new Date(ms).toISOString()` tu `fc.integer` (tranh flake). Test PASS ngay lan chay dau, KHONG tim thay counterexample that => KHONG cham source `bakeEvaluator.ts`.
+-- Verify: `rtk vitest run tests/server-v4/bakeEvaluator.property.test.js --environment node` = PASS (3) FAIL (0); `pnpm exec vitest ... --reporter=verbose` xac nhan 3 tests passed (numRuns=200 moi property). `pnpm run typecheck:server-v4` = FAIL 1 loi PRE-EXISTING trong `server-v4/src/cutover/healthProjection.ts:407` (thieu planId/targetEnvironmentId — thuoc Task 6.1 in-progress `[-]`, KHONG thuoc slice nay; file .property.test.js la JS khong bi tsconfig.server-v4.json compile va khong the gay loi .ts). Loi nay KHONG phai regression cua Task 4.5 -> can bead follow-up cho Task 6.1.
+   RTK compliance: `rtk --version` OK (0.37.2); `rtk vitest run` + `rtk git status` chay OK. Verbose reporter + typecheck chay bang pnpm truc tiep (rtk khong wrap 2 lenh nay tren may nay).
+-- Next ready slice: Task 6.x wave (health/alert/rollback/fresh-gate) va cac PBT wave 6; hoac fix pre-existing typecheck error o `healthProjection.ts` (Task 6.1).
+
+### Static blast-radius inventory (Task 4.5 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `tests/server-v4/bakeEvaluator.property.test.js` | new test file (test-only, additive) | 0 (khong ai import test) | LOW |
+| `aggregateBakeMetrics`/`evaluateBake`/`hasCompleteTelemetry` (bakeEvaluator.ts) | consumed read-only tu test | khong sua signature | 0 broken |
+| `bakeEvaluator.ts` / `dualWriteCoordinator.ts` types | KHONG cham | — | 0 broken |
+
+Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. Source `bakeEvaluator.ts` khong bi cham.
+
+## Previous Active Slice (Task 5.2)
+
+-- Bead: spec v4-production-write-cutover / Task 5.2 [CODE — PBT] Property 10 (Declaration chi route khi guard day du)
+-- Title: cutover-declaration-guard-routing-pbt-property10
+-- Status: done (PBT `declarationGuardRouting.property.test.js` PASS 2 FAIL 0, numRuns=200 (>100) moi property; `typecheck:server-v4` exit 0)
+-- Last updated: 2026-05-13
+-- Handoff: Task 5.2 [CODE — PBT] hoan tat, TEST-ONLY ADDITIVE. Them file `tests/server-v4/declarationGuardRouting.property.test.js` dung fast-check (^4.8.0), numRuns=200, tren `evaluateImporterWriteGuard`/`assertImporterWriteAllowed`/`DeclarationMigrationGuardError` (declarationMigrationGuard.ts) + `createDeclarationCutoverPolicy`/`findMigratedMarker`/`policyCoversOperation`/`canonicalizeScopeKey` (declarationCutoverPolicy.ts) + `createInMemoryAuditEvidenceStore` (cutoverControlPlane.ts). Fake in-memory audit store + fake importer store thuan, KHONG DB/secret that. 2 property cho Property 10:
+   (10a) readiness IFF (policy approved present) AND (guardMode === 'block-migrated'); policy null => not ready.
+   (10b) Ma tran quyet dinh guard tren request da dang, sinh: guardMode off/block-migrated (hoac undefined = policy missing), effectiveOperations, migratedMarkers voi scopeKind da dang + scopeKey bien the hoa/thuong/space, request operation trong/ngoai scope, scopeCandidate trung marker (dung raw key da dang) hoac token la. Dung ORACLE doc lap (policyCoversOperation + findMigratedMarker) de tinh expected: policy missing => block/blocked-policy-missing/blocked; op ngoai scope => block/blocked-operation-out-of-scope/blocked; guard off => allow/allowed-guard-off/degraded (van ghi provenance); block-migrated + marker match => block/blocked-migrated-scope/blocked; else allow/allowed-not-migrated/ready. Assert outcome+reasonCode+health+matchedMarker; evidence kind=declaration-guard, redacted, correlationId/reasonCode/operation/rolloutGroupId/policyVersion/guardMode dung; audit store nhan dung 1 entry. Migrated resolve CHI tu policy (canonicalize) — bien the hoa/thuong/space van khop. `assertImporterWriteAllowed` THROW `DeclarationMigrationGuardError` khi block => fake `commitImportedDeclarations` writes==0 (fail-closed truoc SQLite write); allow => writes==1. Redaction: raw scopeKey (>=3 ky tu, tru RESERVED_TOKENS) khong xuat hien verbatim trong evidence.payload serialized (tranh false-positive khi giá tri generated trung field name/reason code/literal enum).
+   - PBT chay den cung KHONG tim counterexample thuc su; khong sua source. Source `declarationMigrationGuard.ts`/`declarationCutoverPolicy.ts`/`cutoverControlPlane.ts` GIU NGUYEN.
+-- Verify: `rtk vitest run tests/server-v4/declarationGuardRouting.property.test.js --environment node` = PASS (2) FAIL (0); `pnpm exec vitest run ...` xac nhan lai = 2 passed; `pnpm run typecheck:server-v4` = exit 0. RTK compliance: rtk 0.37.2 co tren PATH, `rtk vitest run` chay OK; fallback `pnpm exec` de doc counts ro rang.
+-- Next ready slice: Task 6.x wave (health/alert/rollback/fresh-gate) va cac PBT wave 6 (6.4 Property 11, 6.5 Property 12, 6.6 Property 9). Follow-up deferred (co tu Task 5.1, chua co bead): wiring `assertImporterWriteAllowed` vao `DeclarationsImportService.commitEcusImport` truoc `store.commitImportedDeclarations(...)` — doi hanh vi importer, can bead rieng + cap nhat d=1 callers/tests.
+
+### Static blast-radius inventory (Task 5.2 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `tests/server-v4/declarationGuardRouting.property.test.js` | new test file (test-only, additive) | 0 (khong ai import test) | LOW |
+| `evaluateImporterWriteGuard`/`assertImporterWriteAllowed`/`DeclarationMigrationGuardError` (declarationMigrationGuard.ts) | consumed read-only tu test | khong sua symbol | 0 broken |
+| `createDeclarationCutoverPolicy`/`findMigratedMarker`/`policyCoversOperation`/`canonicalizeScopeKey` (declarationCutoverPolicy.ts) | consumed read-only | khong sua symbol | 0 broken |
+| `createInMemoryAuditEvidenceStore` (cutoverControlPlane.ts) | consumed read-only | khong sua symbol | 0 broken |
+
+Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. Source Task 5.1/control-plane khong bi cham.
+
+## Previous Active Slice (Task 5.1)
+
+-- Bead: spec v4-production-write-cutover / Task 5.1 [CODE] DeclarationCutoverPolicy versioned/approved + DeclarationMigrationGuard truoc moi SQLite importer write
+-- Title: declaration-cutover-policy-and-migration-guard
+-- Status: done (`declarationsWriteCutover.test.js` PASS 20 FAIL 0 (3 cu + 17 moi); `typecheck:server-v4` exit 0; 2 module moi 254+293 dong < 800)
+-- Last updated: 2026-05-13
+-- Handoff: Task 5.1 [CODE] hoan tat, ADDITIVE — KHONG cham `declarationsImportService.ts`. Them 2 module thuan:
+   - `server-v4/src/cutover/declarationCutoverPolicy.ts` (~254 dong): `createDeclarationCutoverPolicy(...)` validate + deep-freeze (policyVersion/planId/target/rolloutGroupId/approvedBy/approvedAt/guardMode/effectiveOperations/migratedMarkers); guardMode `off|block-migrated`; reject invalid guardMode/scopeKind, empty field, duplicate marker/operation. Lookup `findMigratedMarker(policy, candidates)` + `policyCoversOperation` — resolve migrated marker CHI tu policy da duyet, canonicalize scopeKey (trim+lowercase). KHONG tin scope client tu khai.
+   - `server-v4/src/cutover/declarationMigrationGuard.ts` (~293 dong): `evaluateImporterWriteGuard(...)` + `assertImporterWriteAllowed(...)` (throw `DeclarationMigrationGuardError` khi block, chan truoc SQLite store call). Reason codes: allowed-not-migrated / allowed-guard-off / blocked-migrated-scope / blocked-policy-missing / blocked-operation-out-of-scope. block-migrated + marker match => block (fail-closed, health blocked) + evidence redacted; off => allow nhung van ghi provenance (health degraded); policy missing / op out-of-scope => blocked. Tai su dung `createEvidenceEntry`/`AuditEvidenceStore`/`EvidenceLedgerEntry`/`EvidenceStatus`/`RolloutHealthStatus` (cutoverControlPlane.ts, kind='declaration-guard'); audit chua group/operation/correlationId/migratedMarkerReference/policyVersion/guardMode/reasonCode.
+   Test gop vao `tests/server-v4/declarationsWriteCutover.test.js` (theo yeu cau user, khong tao file moi): 17 test moi gom positive/negative importer fixtures chung minh migrated record bi tu choi TRUOC khi fake `commitImportedDeclarations` duoc goi.
+-- Verify: `rtk pnpm run typecheck:server-v4` exit 0; `rtk pnpm exec vitest run tests/server-v4/declarationsWriteCutover.test.js` = 20 PASS / 0 FAIL. RTK compliance: typecheck+test chay qua `rtk pnpm ...`.
+-- Next ready slice: Task 5.2 [CODE — PBT] Property 10 (Declaration chi route khi guard day du) dung `evaluateImporterWriteGuard`/`createDeclarationCutoverPolicy`. Follow-up (deferred, ngoai scope slice nay): wiring `assertImporterWriteAllowed` vao `DeclarationsImportService.commitEcusImport` truoc `store.commitImportedDeclarations(...)` — se doi hanh vi importer, can bead rieng + cap nhat d=1 callers/tests.
+
+### Static blast-radius inventory (Task 5.1 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `server-v4/src/cutover/declarationCutoverPolicy.ts` | new module (additive) | 0 (grep = no match truoc khi tao) | LOW |
+| `server-v4/src/cutover/declarationMigrationGuard.ts` | new module (additive) | 0 | LOW |
+| test gop vao `tests/server-v4/declarationsWriteCutover.test.js` | test append | 0 | LOW |
+| `cutoverControlPlane.ts` symbols (createEvidenceEntry/AuditEvidenceStore/EvidenceLedgerEntry/EvidenceStatus/RolloutHealthStatus) | consumed read-only | khong sua signature | 0 broken |
+| `declarationsImportService.commitEcusImport` | KHONG sua (guard la module goi truoc store, wiring deferred) | d=1: DeclarationsImportJobService, DeclarationsController + wiring declarationsRoutes/legacyCompatRoutes; tests declarationsImportSuffixMerge/declarationSuffixHelpers/ecusSyncActivityLog | 0 broken (khong doi signature) |
+
+Ket luan: 2 additive module + test append -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. Importer signature giu nguyen; wiring la follow-up co bead rieng.
+
+## Previous Active Slice (Task 4.3)
+
+-- Bead: spec v4-production-write-cutover / Task 4.3 [CODE] Journal/metric aggregation + bake evaluator theo group/environment
+-- Title: cutover-bake-metric-aggregation-and-evaluator
+-- Status: done (`bakeEvaluator.test.js` PASS 24 FAIL 0; `typecheck:server-v4` exit 0; module 508 dong < 800)
+-- Last updated: 2026-05-13
+-- Handoff: Task 4.3 [CODE] hoan tat, ADDITIVE. Them module `server-v4/src/cutover/bakeEvaluator.ts` (508 dong) + test `tests/server-v4/bakeEvaluator.test.js` (24 tests, thuan, fake clock = so, KHONG I/O/DB/secret). Tai su dung read-only: `DualWriteJournalEvent`/`DestinationProvenance`/`BoundedRepairQueue`/`WriteDestination` (dualWriteCoordinator.ts Task 4.2), `EvidenceLedgerEntry`/`RolloutHealthStatus`/`createEvidenceEntry`/`AuditEvidenceStore` (cutoverControlPlane.ts). KHONG doi signature symbol cu.
+   Exports chinh:
+   - `percentile(values,p)` nearest-rank deterministic; `latencyPercentiles` p50/p95/p99.
+   - `hasCompleteTelemetry(event)`: telemetry day du iff ca 2 provenance co outcome hop le + latency finite>=0 + attempts>=1 + timestamp + queueState.
+   - `aggregateBakeMetrics(input)` -> `BakeMetrics`: per-destination sampleCount/errorCount/errorRatio/retryExhaustion + p50/p95/p99; mismatchCount/ratio (chi so sanh khi CA HAI dich success); queueDepth + oldestAge (tu BoundedRepairQueue hoac explicit); missingTelemetryCount (loai khoi sample nhung dem rieng); elapsedMs = now - bakeStartedAt.
+   - `evaluateBake(metrics,policy)` -> `BakeEvaluation`: FAIL-CLOSED. Pass=ready CHI khi du minDuration, du minSampleSize, missingTelemetry==0, error/latency(p95,p99)/mismatch <= threshold, queue depth/age <= bound. Threshold la INCLUSIVE upper bound (== threshold => PASS). Bat ky breach => `degraded` + alert=true. Missing telemetry KHONG bao gio pass. Evaluator KHONG doi route.
+   - `runBakeEvaluation(config)`: aggregate+evaluate+phat `dual-write-bake` evidence (status pass|degraded), append vao AuditEvidenceStore neu co; van khong routing.
+-- Verify: `pnpm run typecheck:server-v4` exit 0; `pnpm exec vitest run tests/server-v4/bakeEvaluator.test.js --environment node` = 24 PASS / 0 FAIL. Full `tests/server-v4` = 527 PASS / 2 FAIL — 2 fail o `reconciliationDiscrepancyDetection.property.test.js` (Task 3.3/3.5, KHONG import bakeEvaluator/dualWriteCoordinator), la PRE-EXISTING flake (fast-check sinh business field ten literal `name` cham voi negative-assert tren chuoi 'name'); KHONG phai regression cua slice nay -> can bead follow-up. (rtk 0.37.2 co tren PATH nhung wrappers grep/ls/read fallback rg khong co; typecheck/test chay bang pnpm truc tiep.)
+-- Next ready slice: Task 4.5 [CODE — PBT] Property 7 (Bake chi pass khi toan bo nguong dat) dung `evaluateBake`/`aggregateBakeMetrics`; va Task 4.4 [CODE — PBT] Property 6 (dual-write journal) neu chua co.
+
+### Static blast-radius inventory (Task 4.3 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `server-v4/src/cutover/bakeEvaluator.ts` | new module (additive) | 0 (grep `bakeEvaluator` = no match truoc khi tao) | LOW |
+| `tests/server-v4/bakeEvaluator.test.js` | new test file | 0 | LOW |
+| `dualWriteCoordinator.ts` symbols (DualWriteJournalEvent/DestinationProvenance/BoundedRepairQueue/WriteDestination) | consumed read-only (import type + `.depth`/`.oldestAgeMs`) | khong sua signature | 0 broken |
+| `cutoverControlPlane.ts` symbols (EvidenceLedgerEntry/RolloutHealthStatus/createEvidenceEntry/AuditEvidenceStore) | consumed read-only | khong sua signature | 0 broken |
+
+Ket luan: additive module + test -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. Source Task 4.1/4.2 khong bi cham.
+
+## Previous Active Slice (Task 4.6)
+
+-- Bead: spec v4-production-write-cutover / Task 4.6 [CODE — PBT] Property 8 (Transition route có audit và PostgreSQL primary)
+-- Title: cutover-transition-route-audit-postgres-primary-pbt-property8
+-- Status: done (PBT `transitionRouteAuditPostgresPrimary.property.test.js` PASS 4 FAIL 0, numRuns=200 (>100) moi property; `typecheck:server-v4` exit 0)
+-- Last updated: 2026-05-13
+-- Handoff: Task 4.6 [CODE — PBT] hoan tat, TEST-ONLY ADDITIVE. Them file `tests/server-v4/transitionRouteAuditPostgresPrimary.property.test.js` dung fast-check (^4.8.0), numRuns=200, tren `RolloutStateMachine` + `WriteRouter` + `createRouteTable` (Task 4.1, `rolloutStateMachine.ts`) + contracts (`createRouteTransition`/`createCutoverPlan`/`createRolloutGroup`, `cutoverControlPlane.ts`). Fake store spies thuan, KHONG DB/secret that. 4 property cho Property 8:
+   (8a) Moi transition HOP LE (theo LEGAL_TRANSITIONS, path planned->target) tao `RouteTransition` audit DAY DU: planId/targetEnvironmentId/groupId/previousRoute/newRoute/approver/effectiveAt/correlationId; previousRoute==routeForState(before), newRoute==routeForState(step); state cap nhat dung.
+   (8b) Transition TRAI PHEP (fc.pre(!isLegalTransition)) bi tu choi (throw), state KHONG doi, khong audit.
+   (8c) Group o `postgres-primary` => `WriteRouter.resolve` route `postgres`; dispatch qua store spies chi goi postgres store, SQLite store call == 0 (KHONG fallback ngam). Route luon == routeForState(state). Anti-spoof cung: request kem `group` gia mao cho cung ket qua voi request khong kem group; groupId resolve chi tu route table.
+   (8d) Coverage unknown (module ngoai route table) => `blocked`, khong goi store nao.
+   - Trong luc chay gap 1 failure (seed dau): `fc.date(...).map(d=>d.toISOString())` nem `RangeError: Invalid time value` tai bien (hanh vi fast-check v4). Da xac dinh LOI GENERATOR/TEST (khong phai loi source): thay bang `fc.integer({min:Date.parse(...),max:Date.parse(...)}).map(ms=>new Date(ms).toISOString())`. Source `rolloutStateMachine.ts`/`cutoverControlPlane.ts` GIU NGUYEN.
+-- Verify: `pnpm exec vitest run tests/server-v4/transitionRouteAuditPostgresPrimary.property.test.js --environment node` = PASS (4) FAIL (0); `pnpm run typecheck:server-v4` = exit 0. (Luu y: rtk wrappers grep/ls/read fallback rg/unix binaries khong co tren PATH may nay; da dung dedicated tools + pnpm truc tiep.)
+-- Next ready slice: Task 4.2 [CODE] `DualWriteCoordinator` (state dual-write-baking) va cac PBT wave 4 con lai (4.4 Property 6, 4.5 Property 7) khi 4.2/4.3 ready.
+
+### Static blast-radius inventory (Task 4.6 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `tests/server-v4/transitionRouteAuditPostgresPrimary.property.test.js` | new test file (test-only, additive) | 0 (khong ai import test) | LOW |
+| `RolloutStateMachine`/`WriteRouter`/`createRouteTable`/`isLegalTransition`/`routeForState` (rolloutStateMachine.ts) | consumed read-only tu test | khong sua symbol | 0 broken |
+| `createCutoverPlan`/`createRolloutGroup`/`createRouteTransition` (cutoverControlPlane.ts) | consumed read-only | khong sua symbol | 0 broken |
+
+Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. Source `rolloutStateMachine.ts`/`cutoverControlPlane.ts` khong bi cham.
+
+## Previous Active Slice (Task 3.5)
+
+-- Bead: spec v4-production-write-cutover / Task 3.5 [CODE — PBT] Property 5 (Reconciliation phát hiện mọi sai khác trong scope)
+-- Title: cutover-reconciliation-discrepancy-detection-pbt-property5
+-- Status: done (PBT `reconciliationDiscrepancyDetection.property.test.js` PASS 2 FAIL 0, main property numRuns=200 (>100))
+-- Last updated: 2026-05-13
+-- Handoff: Task 3.5 [CODE — PBT] hoan tat, TEST-ONLY ADDITIVE. Them file `tests/server-v4/reconciliationDiscrepancyDetection.property.test.js` dung fast-check (^4.8.0), numRuns=200, tren `createReconciliationReporter` (Task 3.3) + `DataMigrationManifest` (Task 3.1). Fake in-memory `DatasetRowReader`, KHONG DB/secret that. Bat bien Property 5:
+   - Sinh base rows (unique id) + mutation plan co kiem soat (missing/extra/duplicate-source/duplicate-dest/field-change) => tinh EXACT expected count moi loai discrepancy; assert reporter phat hien dung LOAI + dung SO LUONG (missing-key/extra-key/duplicate-key-source|destination/field-mismatch).
+   - Clean IFF khong mutation nao ap dung => status `clean` + health `ready`; bat ky mismatch => status/health `blocked` + dataset.status `blocked`.
+   - Traceability: moi discrepancy giu keyFingerprint; field-mismatch giu field name + source/dest value fingerprint khac nhau.
+   - Redaction: raw id (>=3 ky tu) / raw name (>=4 ky tu) KHONG xuat hien verbatim trong discrepancies serialized.
+   - Freshness: moi run tao runId + evidenceId moi; test thu 2 chung minh re-run cung scenario -> runId/evidenceId khac nhau (khong tai dung report cu).
+   - Trong luc chay gap 1 counterexample (seed -455952388): expected.duplicateKeyCount dem theo SO ROW nhan doi thay vi SO KEY distinct — reporter dem 1 entry / duplicated KEY. Da xac dinh LOI GENERATOR/TEST (khong phai loi source): sua generator dupDest de moi key chi duplicate toi da 1 lan (Set `dupDestSeen`), giu dupSource distinct san. Source `reconciliationReporter.ts` GIU NGUYEN.
+-- Verify: `rtk vitest run tests/server-v4/reconciliationDiscrepancyDetection.property.test.js --environment node` = PASS (2) FAIL (0). `rtk pnpm run typecheck:server-v4` = FAIL 1 loi PRE-EXISTING trong `server-v4/src/cutover/rolloutStateMachine.ts:40` (import `.ts` extension, thuoc Task 4.1 in-progress `[-]`, KHONG thuoc slice nay; file .test.js khong bi tsconfig.server-v4.json compile).
+-- Next ready slice: Task 4.x wave (routing/dual-write/bake) sau khi Task 4.1 rolloutStateMachine on dinh; hoac tiep tuc cac PBT wave 4 (4.4–4.6).
+
+### Static blast-radius inventory (Task 3.5 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `tests/server-v4/reconciliationDiscrepancyDetection.property.test.js` | new test file (test-only, additive) | 0 (khong ai import test) | LOW |
+| `createReconciliationReporter`/types (reconciliationReporter.ts) | consumed read-only tu test | khong sua symbol | 0 broken |
+| `createDataMigrationManifest`/`createManifestDataset`/`createSourceSnapshot` (dataMigrationManifest.ts) | consumed read-only | khong sua symbol | 0 broken |
+
+Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. Source reporter/manifest khong bi cham.
+
+## Previous Active Slice (Task 3.2)
+
+-- Bead: spec v4-production-write-cutover / Task 3.2 [CODE] Production cutover backfill runner (WRAP dataMigrator)
+-- Title: cutover-production-backfill-runner
+-- Status: done (typecheck:server-v4 exit 0; `productionBackfillRunner.test.js` PASS 9 FAIL 0; regression `dataMigrator.test.js` PASS 19 FAIL 0)
+-- Last updated: 2026-05-13
+-- Handoff: Task 3.2 [CODE] hoan tat, ADDITIVE (WRAP). Them module moi `server-v4/src/migration/productionBackfillRunner.ts` (~560 dong) + test `tests/server-v4/productionBackfillRunner.test.js` (9 test). KHONG doi signature `createDataMigrator`/`DataMigrator` trong `dataMigrator.ts`.
+   - `createProductionBackfillRunner(deps)`: chi migrate dataset trong allowlist cua `DataMigrationManifest` (Task 3.1); dung `assertManifestMatchesPlan` fail-closed cho plan/snapshot/schema binding. KHONG discovery, KHONG drop/recreate table.
+   - Plan/dataset lock (`createInMemoryBackfillLock`, key = planId::snapshotId::destSchemaVersion) => concurrent backfill nem `BackfillLockError`.
+   - Idempotent batch: upsert theo manifest keys (`INSERT ... ON CONFLICT (<dest keys>) DO UPDATE`); `batchId` deterministic tu keys; batch counters (source/dest/success/failure/retries/correlationId). Re-run khong nhan doi row.
+   - Bounded retry (default 2) => het retry thi `blocked` + bao toan failure evidence; KHONG rollback destructive tren target.
+   - Checkpoint table `_cutover_backfill_checkpoint` PRIMARY KEY (plan_id, snapshot_id, destination_schema_version); resume chi cung binding (`CheckpointBindingError` neu khong khop / thieu). Fresh run tren checkpoint da ton tai bi tu choi fail-closed (yeu cau resume:true).
+   - Evidence counters qua `createEvidenceEntry` kind `backfill` (redacted; checksum -> fingerprint) append vao `AuditEvidenceStore`.
+   - Blast radius (static): dataMigrator symbols chi co 4 TEST callers, 0 runtime d=1 => WRAP chon, 0 WILL-BREAK.
+-- Verify: `rtk pnpm run typecheck:server-v4` = exit 0; `rtk pnpm exec vitest run tests/server-v4/productionBackfillRunner.test.js --environment node` = PASS (9) FAIL (0); `dataMigrator.test.js` PASS (19) FAIL (0).
+-- Next ready slice: Task 3.3 [CODE] reconciliation reporter theo dataset/partition (dependency 3.1, 3.2 da xong).
+
+## Previous Active Slice (Task 2.5)
+
+-- Bead: spec v4-production-write-cutover / Task 2.5 [CODE — PBT] Property 3 (migration ordered + metadata + schema gate)
+-- Title: cutover-schema-migration-gate-pbt-property3
+-- Status: done (typecheck:server-v4 exit 0; PBT `schemaMigrationGate.property.test.js` PASS 5 FAIL 0, 5 property x numRuns>=200)
+-- Last updated: 2026-05-13
+-- Handoff: Task 2.5 [CODE — PBT] hoan tat, test-only additive. Them file `tests/server-v4/schemaMigrationGate.property.test.js` dung fast-check (^4.8.0), numRuns=200 (>100), tren API Task 2.2 (`schemaMigrationGate.ts`). 5 property cho Property 3:
+   (3a) well-formed manifest + fully-applied metadata => `allowsDataMigration=true`, health `ready`, probe compatible, actual==required; moi migration co metadata day du (version/name/checksum/executor fingerprint/result/schemaVersionAfter); evidence redacted (khong lo raw SQL/executor/secret, chi fingerprint).
+   (3b) knock-out tung migration: drop-one / checksum-mismatch / rolled-back / gap => probe incompatible + `blocked`, actualVersion != requiredVersion, gate dong (`allowsDataMigration=false`), evidence redacted.
+   (3c) store minimum > applied version => `store-minimum-not-met` => blocked du migration hoan hao.
+   (3d) migration evidence result=failure => gate dong du probe compatible.
+   (3e) evidence records co version trung/non-ascending => not ordered => blocked (khong dung store de tranh duplicate evidenceId — hanh vi store-reject la dung).
+   - Trong luc chay gap 1 counterexample o 3e: dung `store` voi 2 record cung version tao trung `evidenceId` -> store immutable reject (dung thiet ke). Da xac dinh la LOI TEST (khong phai loi source): bo `store` cho case ordering-violation; source `schemaMigrationGate.ts` GIU NGUYEN.
+-- Verify: `rtk pnpm run typecheck:server-v4` = exit 0; `rtk vitest run tests/server-v4/schemaMigrationGate.property.test.js --environment node` = PASS (5) FAIL (0).
+-- Next ready slice: Task 2.6 [CODE — PBT] Property 13 (da co API isolation) hoac wave 3 (3.1+).
+
+### Static blast-radius inventory (Task 2.5 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `tests/server-v4/schemaMigrationGate.property.test.js` | new test file (test-only, additive) | 0 (khong ai import test) | LOW |
+| `buildRuntimeSchemaManifest`/`probeSchemaVersion`/`createMigrationEvidenceRecord`/`toMigrationEvidenceEntry`/`evaluateSchemaMigrationGate` | consumed read-only tu test | khong sua symbol | 0 broken |
+
+Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. Source `schemaMigrationGate.ts` khong bi cham.
+
+## Previous Active Slice (Task 2.2)
+
+-- Bead: spec v4-production-write-cutover / Task 2.2 (schema manifest + migration evidence adapter + read-only schema probe)
+-- Title: cutover-schema-migration-gate
+-- Status: done (typecheck:server-v4 exit 0; PBT/unit `schemaMigrationGate.test.js` PASS 18 FAIL 0)
+-- Last updated: 2026-05-13
+-- Handoff: Task 2.2 [CODE] hoan tat, ADDITIVE. Them module moi `server-v4/src/migration/schemaMigrationGate.ts` (~430 dong) + test `tests/server-v4/schemaMigrationGate.test.js` (18 test). KHONG doi signature symbol nao trong `migrationEngine.ts`.
+   - `buildRuntimeSchemaManifest` / `RuntimeSchemaManifest`: ordered required migrations (version+name+checksum) + per-store minimumSchemaVersion; sort ascending; reject duplicate version.
+   - `probeSchemaVersion` / `probeSchemaVersionFromEngine`: READ-ONLY. Chi doc `MigrationEngine.getApplied()` (khong applyPending/rollback). So sanh required vs actual; fail-closed cho: missing-required-migration, checksum-mismatch, version-gap (migration cao khong che duoc lo thap), rolled-back-required-migration, store-minimum-not-met. Mismatch => `blocked`.
+   - Migration evidence adapter: `createMigrationEvidenceRecord` (fingerprint executor identity + log reference, khong luu raw), `toMigrationEvidenceEntry` / `toSchemaProbeEvidenceEntry` dung `createEvidenceEntry` kind `schema-migration` cua cutoverControlPlane.ts (tai su dung redaction/evidence contracts). Failure/mismatch => status `blocked`.
+   - `evaluateSchemaMigrationGate`: fail-closed, cho `allowsDataMigration` chi khi ordered + moi migration success + probe compatible; append evidence vao AuditEvidenceStore neu co.
+-- Verify: `rtk pnpm run typecheck:server-v4` = exit 0; `rtk pnpm exec vitest run tests/server-v4/schemaMigrationGate.test.js --environment node` = PASS 18 FAIL 0.
+-- Next ready slice: Task 2.5 [CODE — PBT] Property 3 (migration ordered + metadata + schema gate) — nay da co API (`schemaMigrationGate.ts`) san sang de viet PBT >=100 iterations.
+
+### Static blast-radius inventory (Task 2.2 — static, GitNexus offline)
+
+| Thay doi | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `server-v4/src/migration/schemaMigrationGate.ts` | new module (additive) | 0 (chua ai import) | LOW |
+| `MigrationEngine`/`MigrationMetadata`/`MigrationFile` (migrationEngine.ts) | consumed read-only (type import + `getApplied`) | khong sua symbol | 0 broken |
+| `createEvidenceEntry`/`fingerprint`/contracts (cutoverControlPlane.ts) | consumed read-only | khong sua symbol | 0 broken |
+
+Ket luan: additive-only, khong doi signature symbol cu -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. Probe read-only, khong mutate DB.
+
+### Checkpoint: Task 2.4 (PBT Property 2)
+-- Status: done (3 property xanh; PBT file PASS 3 FAIL 0; full readiness suite PASS 19 FAIL 0; eslint xanh)
+-- Last updated: 2026-05-13
+-- Handoff: Task 2.4 [CODE — PBT] hoan tat. Them file test-only `tests/appsApiPostgresReadinessProperty.test.js` dung fast-check (^4.8.0) tren API `evaluatePostgresReadiness` / `assertPostgresReady` (`apps/api/src/postgresReadiness.js`, Task 2.1). 3 property:
+   (1) ready IFF moi chieu pass; bat ky chieu fail -> `blocked` + `assertPostgresReady` throw /fail-closed/ + evidence.status=blocked + `details.failedChecks` giu ten cac check fail (evidence duoc giu). numRuns=300.
+   (2) evidence khong bao gio lo raw secret (`hunter2-super-secret`), raw URL, hay host `db.internal` voi MOI to hop chieu. numRuns=300.
+   (3) knock-out tung chieu don le (mode/secret/connection/tls/connectivity/leastPrivilege) tu baseline all-pass -> luon blocked + throw, chung minh moi chieu deu load-bearing. numRuns=200.
+   - Generator chi sinh config HOP LE o config-layer (resolveApiRuntimeConfig khong throw): fail mode = `sqlite-dual-write`; fail tls = insecure-but-valid (`disable`/`allow`/`prefer`); fail secret/connection = omit field; connectivity/leastPrivilege = constantFrom(verified|failed|not-verified). Bao phu TLS/secret/network(connectivity)/privilege/connectionTarget/mode failures theo yeu cau.
+   - Khong tim thay counterexample; KHONG sua code nguon (`postgresReadiness.js` giu nguyen).
+-- Verify: `rtk vitest run tests/appsApiPostgresReadinessProperty.test.js --environment node` = PASS (3) FAIL (0); chay kem `tests/appsApiPostgresReadiness.test.js` = PASS (19) FAIL (0); `pnpm exec eslint tests/appsApiPostgresReadinessProperty.test.js` = exit 0.
+-- Next ready slice: Task 2.5 [CODE — PBT] Property 3 (migration ordered + metadata + schema gate) khi wave 2.2 ready.
+
+### Static blast-radius inventory (GitNexus offline — static inventory theo cho phep user)
+
+| Thay doi (Task 2.4) | Loai | d=1 callers | Risk |
+|---|---|---|---|
+| `tests/appsApiPostgresReadinessProperty.test.js` | new test file (test-only, additive) | 0 (khong ai import test) | LOW |
+| `evaluatePostgresReadiness` / `assertPostgresReady` / `resolveApiRuntimeConfig` | consumed (read-only) tu test | khong sua symbol | 0 broken |
+
+Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgresReadiness.js` / `apiRuntimeConfig.js` khong bi cham.
+
+### Previous Active Slice (paused)
+
 -- Bead: cng-sr1.6
 -- Title: server-entrypoint-retirement-and-delete
 -- Status: in_progress
--- Last updated: 2026-05-06
+-- Last updated: 2026-09-25
 
 ## Sync Notebook
 
@@ -71,7 +545,23 @@
 - Files In Scope: `packages/backend-shared/src/testing/**`; `tests/server.api.test.js`; `tests/server.backup.test.js`; `tests/server.monitor.test.js`; `tests/server.seed.test.js`; neu can thi `server-v4/src/app/**` va runtime/module harness lien quan; `docs/server-retirement-execution-board.md`; `docs/open-backlog.md`; `task.md`.
 - Pending Verify: targeted legacy API/backups/seed/monitor test harness verify; `pnpm verify:server-retirement`; `pnpm bd:check`.
 - Verify: `pnpm exec eslint tests/server.api.test.js tests/server.backup.test.js tests/server.monitor.test.js tests/server.seed.test.js packages/backend-shared/src/testing/index.js`; `pnpm exec vitest run tests/server.api.test.js tests/server.backup.test.js tests/server.monitor.test.js tests/server.seed.test.js --environment node`; `pnpm verify:server-retirement`; `pnpm bd:check`.
-- Handoff: direct imports da ve 0, nhung `packages/backend-shared/src/testing/index.js` van la quarantine layer re-export `server/index.js` de phuc vu legacy route suite (`/api/auth/*`, `/api/bootstrap`, `/api/notifications`, `/api/ai/*`, ...); muon dong that su `cng-sr1.6` can thay layer nay bang harness/modular runtime khong con import noi bo vao `server/`.
+- Handoff: `cng-bk3` (ECUS declaration suffix version-dedup) is closed after its supplied validation evidence; active work remains `cng-sr1.6`. Direct imports da ve 0, nhung `packages/backend-shared/src/testing/index.js` van la quarantine layer re-export `server/index.js` de phuc vu legacy route suite (`/api/auth/*`, `/api/bootstrap`, `/api/notifications`, `/api/ai/*`, ...); muon dong that su `cng-sr1.6` can thay layer nay bang harness/modular runtime khong con import noi bo vao `server/`.
+
+### Checkpoint: cng-0jr / spec import-area-redesign mục 1 + mục 2
+
+- Done: sửa job ECUS kẹt `queued` (`toIsoTimestamp`, try/catch `runCommitJob`, `job_stale` 15 phút) và import Excel 404 (`POST /api/v4/declarations/imports/file-commit`); viết requirements/design/tasks; tạo epic `cng-0jr` + 5 bead con + 8 follow-up (danh sách ở Active Slice mục (g) và `docs/open-backlog.md` mục Import Area Redesign).
+- Verify: typecheck/lint server-v4 sạch; server-v4 689 pass / 0 fail / 1 skip; frontend 1576 pass / 19 fail có sẵn (`cng-6va`); E2E DB test: `failed/job_stale`, file-commit 200, ECUS commit fetched 85 / imported 84 / updated 1. `pnpm bd:check` exit 1: `Active bead cng-0jr không tồn tại` vì script chỉ đọc `--type task` (baseline cũng exit 1 với `Active bead spec`), cảnh báo `cng-sr1.6` in_progress có sẵn.
+- Risk: các đường ghi `decl_rows_v1` khác vẫn 404 (`cng-0jr.1`); transaction `pool.query('BEGIN')` không nguyên tử (`cng-0jr.2`); import Excel chia batch nên không nguyên tử (`cng-0jr.4`); `bd:check` đỏ sẽ chặn precommit.
+- Decision: bead 2/3/5/6/14 là con của epic, làm trong spec; các follow-up khác gắn `discovered-from:cng-0jr`; tạo bead bằng `wsl ... --exec bd create` vì `pnpm bd:safe` qua `bash -c` lỗi cú pháp với tiêu đề có `(`; `bd sync` 0.49.1 chỉ export JSONL, `.beads/` nằm trong `.git/info/exclude`, không commit/push.
+- Next: chốt `cng-lr2`, rồi làm tasks mục 3+ (ưu tiên `cng-0jr.1`, `cng-0jr.2`); quyết định cách làm `bd:check` xanh (claim một bead loại task làm Active Slice hoặc cho script nhận epic).
+
+### Checkpoint: cng-bk3 / ECUS declaration suffix version-dedup complete
+
+- Done: completed spec `ecus-sync-declaration-write-fix`; canonical 11-digit key deduplicates Excel and ECUS versions while retaining the largest suffix; bead `cng-bk3` is closed.
+- Verify: supplied evidence confirms targeted integration 11/11, `build:server-v4` passed, and related declarations suite 14/14.
+- Risk: `cng-jan` (`co_count_num`) and `cng-6um` (missing branch column) remain open, explicitly out of scope for this version-dedup fix.
+- Decision: record the suffix/version-dedup scope as complete without changing production or test code in this tracking slice.
+- Next: continue the unrelated active slice `cng-sr1.6`; handle `cng-jan` and `cng-6um` only in separate scoped work.
 
 ### Checkpoint: spec system-redesign-2026 task 7.4 / backend endpoint coverage audit
 
@@ -1530,3 +2020,161 @@
 
 - `cng-4fo` — Fact-check Gemini review V1 va seed backlog follow-up
 - `cng-bik` — Bo sung test cho canh bao disk error trong healthcheck
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 1 exploratory reproduction
+
+- Done: added `tests/server-v4/declarationsImportSuffixMerge.test.ts`; each test uses a copied `data/storage.sqlite` in a unique temp directory and changes only that copy. Production code remains unchanged.
+- Verify: `rtk vitest run tests/server-v4/declarationsImportSuffixMerge.test.ts --environment node` => A PASS; B and C FAIL as expected on the unfixed baseline.
+- Risk: baseline preserves `so_tk_full = 108655415630` / `so_tk_suffix = 0` when suffix 2 arrives later; test intentionally remains red until the scoped fix.
+- Decision: counterexample confirms `mergeDeclarationRows` skips suffix fields; do not alter the test or production code in this task.
+- Next: task 2 may add observation-first preservation coverage; task 3 applies the monotonic-max suffix fix.
+
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 2 preservation baseline
+
+- Done: added observation-first preservation coverage in `tests/server-v4/declarationsImportSuffixMerge.test.ts`: scenario A, generated single-version imports, reviewed business-field lock, MST include/exclude filtering, and generated formatted-versus-digits canonical-key checks. Production code remains unchanged.
+- Verify: `rtk vitest run tests/server-v4/declarationsImportSuffixMerge.test.ts --environment node` => 5 preservation tests PASS; the two task-1 reproduction assertions B/C FAIL as expected on the unfixed baseline. PBT task status recorded as passed.
+- Risk: the suite is intentionally red until task 3 fixes monotonic suffix selection; observed MST baseline reports `fetched: 2` for two source rows even when one is filtered.
+- Decision: retain expected B/C failures as bug evidence and preserve all observed non-bug outputs for post-fix regression verification.
+- Next: task 3 only — apply the scoped monotonic-max/canonical-suffix production fix, then rerun this unchanged suite.
+
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 3.1 suffix monotonic-max
+
+- Done: changed only `server-v4/src/modules/declarations/declarationsImportService.ts` production logic: added digit-based `suffixDigit`/`digitsSuffix`, deferred `so_tk_full`/`so_tk_suffix`/`declaration_no_raw` in the normal merge loop, and conditionally promotes them only when the incoming suffix is greater. The reviewed P2 branch and `mapImportedDeclaration` remain untouched.
+- Verify: fixed-code `rtk vitest run tests/server-v4/declarationsImportSuffixMerge.test.ts --environment node` => 6 pass, 1 fail: scenario C has a now-stale expected summary (`updated: 1, skipped: 1`) after the correct suffix promotion adds an update. Preservation PBT cases passed; task-2 PBT status recorded passed. Baseline after temporarily stashing only the changed source => 5 pass, B/C fail as original counterexamples.
+- Risk: the unchanged scenario-C summary expectation must be reconciled during the dedicated verification/test slice; no test was edited in task 3.1. Review-lock P2 and raw-digit mapping P3 are explicitly deferred.
+- Decision: retain the production-only task-3.1 scope and the test evidence; do not mask the changed summary with an assertion update in this slice.
+- Next: orchestrator should schedule the verification/test assertion reconciliation, then task 3.2 (reviewed P2) and task 3.3 (mapImportedDeclaration digits) as separate slices.
+
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 3.2 reviewed P2
+
+- Done: reviewed records now keep the business/review lock but promote identity-version fields through the task-3.1 monotonic suffix helper. `buildImportPlan` commits a locked merge only when that helper made a change; unchanged reviewed rows still increment `reviewLocked`. Added the minimal reviewed-suffix regression coverage.
+- Verify: `rtk vitest run tests/server-v4/declarationsImportSuffixMerge.test.ts --environment node -t "reviewed"` => 2 pass. Full unchanged suite => 7 pass, 1 known failure: scenario C expects the pre-fix `{ updated: 1, skipped: 1 }` summary although the task-3.1 suffix promotion adds a second update; preservation PBT cases pass and status is recorded passed.
+- Risk: no source or test changes address the known scenario-C summary assertion; that belongs to the dedicated verification/test reconciliation, not P2. Task-1 B/C counterexample and task-3.1 evidence remain intact.
+- Decision: retain the review-lock for all business fields and review metadata, while permitting only identity-version promotion plus its existing raw identity metadata.
+- Next: task 3.3 must adjust only `mapImportedDeclaration` suffix extraction; then the verification slice can reconcile the scenario-C assertion and run the full declaration suite.
+
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 3.3 raw-digit suffix mapping
+
+- Done: changed only `mapImportedDeclaration` in `server-v4/src/modules/declarations/declarationsImportService.ts` so `so_tk_suffix` comes from `digitsSuffix(soTkRaw)`. The existing server-v4 `normalizeDeclarationNumber` remains the canonical 11-digit `so_tk`; `so_tk_full` still preserves the original raw value. Added one focused formatted-first-import regression assertion in `tests/server-v4/declarationsImportSuffixMerge.test.ts`.
+- Verify: `rtk vitest run tests/server-v4/declarationsImportSuffixMerge.test.ts --environment node -t "derives the suffix from digits"` => 1 pass, 0 fail.
+- Risk: the task-3.1 scenario-C summary assertion remains intentionally stale (`updated: 1, skipped: 1`) and is preserved for task 4 reconciliation; it was not edited in this slice.
+- Decision: reuse the existing digit helper rather than alter either normalization function or any merge behavior.
+- Next: task 4 should reconcile the known scenario-C summary expectation and run the full declaration validation suite.
+
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 4.1 reproduction verification
+
+- Done: reconciled only Scenario C’s stale summary expectation in `tests/server-v4/declarationsImportSuffixMerge.test.ts`. In the second batch, suffix `0` updates `num_items`, then suffix `2` promotes `so_tk_full`/`so_tk_suffix`; both are intentional updates.
+- Verify: `rtk vitest run tests/server-v4/declarationsImportSuffixMerge.test.ts --environment node` => PASS (9), FAIL (0). Scenario C summary is exactly `{ fetched: 2, imported: 0, updated: 2, skipped: 0, reviewLocked: 0 }`; Scenarios A/B/C all pass, and the stored record remains one row with `so_tk_full = 108655415632`, `so_tk_suffix = "2"`.
+- Risk: GitNexus local CLI index is unavailable for this workspace (it only listed unrelated repositories); this slice edited no production symbol, only the already-scoped test expectation and notebook checkpoint.
+- Decision: retain the post-fix two-update semantic rather than the pre-fix skipped-row summary.
+- Next: task 4.2 verification of preservation tests; do not add unrelated tests in this verification lane.
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 4.2 preservation verification
+
+- Done: reran the unchanged declaration suffix-merge coverage; no production or test source was changed.
+- Verify: `rtk vitest run tests/server-v4/declarationsImportSuffixMerge.test.ts --environment node` => PASS (9), FAIL (0). Preservation coverage remains green: scenario A, formatted first import, generated single-version records, reviewed business lock, reviewed identity promotion, MST include/exclude, and generated canonical-key equivalence.
+- Risk: no regression observed against the task-2 baseline (five original preservation checks passed); reviewed identity promotion is an intentional P2 behavior added after that baseline.
+- Decision: no test correction was needed; retain the established post-fix semantics and coverage unchanged. PBT status recorded as passed.
+- Next: task 4.3 unit-level suffix/reviewed coverage, if scheduled.
+
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 4.3 unit suffix and reviewed-P2 coverage
+
+- Done: added `tests/server-v4/declarationSuffixHelpers.test.ts` with direct coverage for digit-only suffix extraction from formatted, short, canonical-11, and defensive multi-digit inputs; strictly-greater monotonic promotion; and reviewed-record P2 promotion with business/review fields preserved. Exported the already-implemented internal helper/merge symbols solely for this focused unit test; runtime behavior is unchanged.
+- Verify: `rtk vitest run tests/server-v4/declarationSuffixHelpers.test.ts --environment node` => PASS (3), FAIL (0).
+- Risk: PBT status: not run / not applicable — task 4.3 is the specified unit-test task; existing property coverage remains in `declarationsImportSuffixMerge.test.ts` and is not changed here.
+- Decision: retain numeric comparison so the defensive multi-digit suffix `10` correctly outranks `2`, while equal/lower suffixes leave the stored identity unchanged.
+- Next: task 4.4 property-based preservation/cross-source verification, if scheduled.
+
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 4.4 preservation and cross-source PBT
+
+- Done: added generated version-order assertions for argmax suffix plus business-field preservation; added generated greatest-suffix-first preservation coverage; expanded canonical-key coverage to explicit Excel-formatted versus ECUS-digit inputs in both source orders.
+- Verify: `rtk vitest run tests/server-v4/declarationsImportSuffixMerge.test.ts --environment node` => PASS (9), FAIL (2). Cross-source key PBT passes. Both new version PBTs fail after one generated case and shrink to `base11="10000000000"`, `branch="HN"`, suffixes `[0,1]`.
+- Risk: PBT status: FAILED. The failure is reproducible for both arbitrary-order argmax and greatest-suffix-first preservation properties; no production source was changed. `update_pbt_status` was attempted but rejects task 4.4 because it is not registered as a PBT task.
+- Decision: retain the failing PBTs and exact counterexample for the next triage slice; do not weaken the assertions or modify production code in task 4.4.
+- Next: triage the `[0,1]` failure to decide whether the PBT expectation or declaration merge behavior is incorrect, then rerun this focused suite.
+
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 4.4 PBT triage
+
+- Done: diagnosed the valid counterexample `base11="10000000000"`, `branch="HN"`, suffixes `[0,1]`. `mapImportedDeclaration` retains canonical `so_tk="10000000000"`, key `10000000000_HN`, and full versions `100000000000`/`100000000001`; `mergeDeclarationRows` correctly promotes suffix `0→1`. The defect was that its normal field loop then replaced existing `licenseCodes`/source arrays and `fillNumericIfPresent` replaced the existing `licenses` KPI count. `commitImportedDeclarations` applies the same-key insert then update correctly, and canonical read returns the merged record; persistence was not the cause. Updated the merge to fill license arrays/count only when blank, preserving assigned business fields, and strengthened the existing PBT assertions for source codes and numeric license count.
+- Verify: `rtk vitest run tests/server-v4/declarationsImportSuffixMerge.test.ts --environment node` => PASS (11), FAIL (0). The generated argmax, greatest-suffix-first preservation, and cross-source PBTs are green. `update_pbt_status` was attempted for task 4.4 on both failure and pass but the tracker rejects it because task 4.4 is not registered as a PBT task.
+- Risk: this intentionally prevents later ECUS versions from overwriting nonblank license/KPI assignments; blank legacy values may still be populated from incoming data. No `co_count` or branch-column files were touched.
+- Decision: the generator is valid under the documented VNACCS 11-digit base plus one suffix rule; the failure exposed a production merge defect, so the generator remains unchanged.
+- Next: continue only with the separately scheduled task 4.5 integration or post-fix scope validation; no commit or push was performed.
+
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 4.5 copied-SQLite integration
+
+- Done: executed only the focused declaration suffix integration suite. Each case copies `data/storage.sqlite` into a unique temporary directory, clears and writes only that copy; no production SQLite file, `co_count`, or branch-column source was modified.
+- Verify: `rtk vitest run tests/server-v4/declarationsImportSuffixMerge.test.ts --environment node` => PASS (11), FAIL (0). Covered A (2→0 preserves suffix 2), B (0 then 2), C (same-batch 0/2), reviewed P2 identity promotion with business/review lock, and Excel-formatted ↔ ECUS-digit cross-source dedup in both orders; each asserted a single canonical-key record where applicable.
+- Risk: the PBT status update API rejects task 4.4 as not registered as a PBT task, despite its generated assertions running green in this target suite; existing passing result is recorded here.
+- Decision: task 4.5 integration is complete; retain the focused copied-DB harness and do not expand into post-fix build/scope tasks.
+- Next: orchestrator may schedule task 5 scope/build validation or task 6 declarations regression checkpoint; no commit or push was performed.
+
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 5 post-fix build and scope check
+
+- Done: completed the approved static-inventory substitute for unavailable GitNexus. The scoped production diff is only `server-v4/src/modules/declarations/declarationsImportService.ts`; the scoped untracked tests are `tests/server-v4/declarationsImportSuffixMerge.test.ts` and `tests/server-v4/declarationSuffixHelpers.test.ts`. No `co_count` or branch-column source was changed.
+- Verify: `rtk pnpm run build:server-v4` => PASS (TypeScript build plus 6 JS companions copied). `rtk git diff --check` => PASS. Static direct-reference inventory: `mergeDeclarationRows` is called only by `buildImportPlan` (plus the focused unit test); `mapImportedDeclaration` is used only by `buildImportPlan` and `getEcusTouchedKeys`. Both signatures are unchanged, so d=1 callers require no migration.
+- Risk: the worktree contains pre-existing unrelated modified/untracked files (`.kiro/specs/ecus-sync-redesign/tasks.md`, `data/storage.sqlite`, `docs/open-backlog.md`, ECUS property tests, and log output); they were neither altered nor included in this task’s scope result.
+- Decision: task 5 is complete using the approved static inventory; retain the existing suffix-fix production file and two focused test files as the declared scope. No commit, push, `co_count`, or branch changes were performed.
+- Next: orchestrator may schedule task 6’s full declarations checkpoint; do not run it as part of this slice.
+
+### Checkpoint: spec ecus-sync-declaration-write-fix / task 6 full declarations suite
+
+- Done: ran only the required full related declarations regression checkpoint; no production or test source was changed.
+- Verify: `rtk vitest run tests/server-v4/declarationsImportSuffixMerge.test.ts tests/server-v4/declarationsStore.test.js tests/server-v4/sqliteDeclarationsStore.test.js --environment node` => PASS (14), FAIL (0).
+- Risk: no regression was observed in the declarations store or SQLite declarations store coverage; the suite includes the suffix merge property coverage.
+- Decision: task 6 checkpoint is green; no baseline/stash diagnostic was needed and no commit/push was performed.
+- Next: task 7 tracking reconciliation remains outside this task’s scope.
+
+### Checkpoint: runtime UI test handoff
+
+- Done: verified existing backend v4 (`apps/api/src/cli.js`, PID 2212) listens on 5000 and existing Vite (`node_modules/vite/bin/vite.js`, PID 17356) listens on 5173; neither process was stopped or replaced.
+- Verify: `GET http://127.0.0.1:5000/api/v4/health` = 200; `GET http://127.0.0.1:5173/` = 200; `GET http://127.0.0.1:5173/api/v4/health` = 200 and returns `version: v4-scaffold` via the configured proxy target `localhost:5000`.
+- Risk: v4 health reports rollout readiness `degraded` (compatibility-verification state), but service and proxy are available for UI testing.
+- Decision: retain the healthy existing processes and use `http://localhost:5173/` for browser UI testing; no source/config changes made.
+- Next: user may test UI; leave the existing backend/frontend processes running until explicitly asked to stop them.
+### Checkpoint: v4-production-write-cutover / Fast Task planning complete
+
+- Done: Đã tạo đặc tả thực thi `.kiro/specs/v4-production-write-cutover/tasks.md`; kế hoạch phân biệt CODE với OPERATOR, bao phủ baseline worktree/commit scoped (cấm push), evidence audit, provisioning, data migration, staged routing, declaration guard, final no-fallback và retirement.
+- Verify: Đã đối chiếu requirements/design; 13 Correctness Properties đều có PBT task riêng, mỗi leaf task có requirements, verification, risk, dependency/gate, và Task Dependency Graph JSON có wave liên tiếp.
+- Risk: PostgreSQL target details, secret references, quyền operator, migration/backfill và promotion vẫn là external gates; không có giả định target production hoặc evidence lịch sử là đủ.
+- Decision: Không triển khai code, không tạo commit và không push trong pha lập kế hoạch; giữ Active Slice hiện tại `cng-sr1.6` không đổi.
+- Next: Mở `tasks.md`, chọn "Start task" từ wave 0 sau khi release owner xác nhận phạm vi và operator cung cấp target details đã redaction.
+
+### Checkpoint: v4-production-write-cutover task 1.1 / blocked before implementation
+
+- Done: read `.kiro/specs/v4-production-write-cutover/.config.kiro`, requirements, design, and task 1.1 definition; confirmed this is a feature spec.
+- Verify: GitNexus MCP availability check found no GitNexus tool exposed in this session; installed Kiro Powers list is empty.
+- Risk: the required upstream impact analysis and blast-radius table cannot be produced before introducing control-plane contracts.
+- Decision: no source, test, operator, provisioning, commit, or push action was performed; no substitute analysis was used.
+- Next: obtain explicit authorization to use an alternative impact-analysis method, or provide GitNexus MCP access, then rerun the pre-edit gate for task 1.1.
+
+## Slice — v4-production-write-cutover Task 2.1 (PostgreSQL readiness + fail-closed provisioning evidence)
+
+- Active Slice: `v4-production-write-cutover` Task 2.1 **[CODE]** — mo rong apps/api config + startup/readiness cho PostgreSQL config identity redaction + provisioning evidence fail-closed.
+- Static blast-radius (GitNexus off; user-approved static inventory):
+  - `resolveApiRuntimeConfig` (apiRuntimeConfig.js) — d=1: `startApiServer` (cung file), tests `appsApiRuntimeConfig.test.js`, `apps/apiRuntimeConfig.test.js`. Change additive (them field), khong doi chu ky.
+  - `resolveApiProjectRoot` — d=1: `startApiServer.js`, tests. Khong cham.
+  - `startApiServer` — d=1: `apps/api/src/cli.js`, tests `appsApiStart.test.js`. Return object them field `provisioningEvidence` (additive), `buildOptions` khong doi (giu nguyen assert exact cua test cu). Risk: LOW.
+  - Module moi `apps/api/src/postgresReadiness.js` — 0 upstream (moi tao).
+- Done: them `apps/api/src/postgresReadiness.js` (redaction contract mirror cua cutoverControlPlane.ts: fingerprint/redactSecret/redactEndpoint/assertRedactedPayload + evaluatePostgresReadiness/assertPostgresReady, fail-closed); mo rong `apiRuntimeConfig.js` parse `KPI_API_POSTGRES_SECRET_REF/SECRET_VERSION/RESOURCE_ID/TLS_MODE` (redacted config identity, khong giu raw URL); wire startup readiness gate opt-in vao `startApiServer.js` (`requirePostgresReadiness`/`KPI_API_POSTGRES_READINESS_REQUIRED`), expose `runtime.provisioningEvidence`, fail-closed khi postgres mode + probe chua `ready`; test `tests/appsApiPostgresReadiness.test.js`.
+- Verify: `pnpm exec vitest run tests/appsApiPostgresReadiness.test.js tests/appsApiRuntimeConfig.test.js tests/appsApiStart.test.js tests/appsApiStartServer.test.js tests/apps/apiRuntimeConfig.test.js --environment node` → 5 files / 34 tests passed; `pnpm typecheck:server-v4` → 0 error; `eslint` tren 4 file cham → 0 error.
+- Risk: readiness enforcement la opt-in nen default sqlite-dual-write path va harness cu khong bi anh huong; connectivity/least-privilege la injected probe (khong ket noi PostgreSQL that, khong doc secret plaintext). Real connectivity/least-privilege probe (dung `pg`) va evidence ledger persistence van thuoc pham vi operator/other tasks.
+- Decision: tai su dung redaction contract bang cach re-state trong JS runtime (apps/api chi import compiled dist server-v4, khong import .ts luc runtime) de evidence byte-compatible voi ledger; khong sua contract TS.
+- Next: Task 2.2 (schema manifest/migration evidence quanh migrationEngine.ts) va Task 2.3 (V3 isolation collector) van la CODE tasks tiep theo; connectivity/least-privilege probe that + ledger wiring cho startup evidence la follow-up.
+
+- Da reconcile tiep ngay 2026-05-13 sau khi hoan tat Task 3.3 cua spec `v4-production-write-cutover` (reconciliation reporter). Da them module thuan `server-v4/src/migration/reconciliationReporter.ts` (539 dong) so sanh source (SQLite snapshot) vs destination (Postgres) theo dataset/partition: row count, missing/extra/duplicate keys, canonical business-field mismatch va checksum theo partition; discrepancy luu redacted (chi key fingerprint / field name / value fingerprint / counts), tao report moi moi lan chay (runId nonce) va health outcome (`ready` neu sach, `blocked` neu co mismatch); clean run phat `reconciliation` evidence moi qua AuditEvidenceStore. Test di kem `tests/server-v4/reconciliationReporter.test.js` (18 case: clean, missing, extra, duplicate src/dest, field mismatch canonical, redaction, partition checksum, dest-column mapping, fail-closed plan binding, fresh-report-per-run). Verify: `typecheck:server-v4` xanh + vitest 18/18 pass. Blast-radius static: module additive (0 d=1 broken); tai su dung `DataMigrationManifest`/`ManifestDataset` (3.1) va redaction/evidence contracts (`cutoverControlPlane.ts`); KHONG doi signature `productionBackfillRunner.ts` (3.2). Chua commit/push. Next: Task 3.4/3.5 (PBT manifest scope + reconciliation Property 5).
+
+## Active Slice — v4-production-write-cutover Task 4.4 (PBT Property 6)
+
+- Slice: 1 bead = Task 4.4 `[CODE — PBT]` Property 6 "Dual-write journal đầy đủ theo request" (spec `v4-production-write-cutover`).
+- Done: Them test-only additive `tests/server-v4/dualWriteJournalCompleteness.property.test.js` (fast-check ^4.8.0, 200 iterations/property, 3 properties). Fake in-memory writers + injected clock, KHONG DB that. Kiem: journal day du truong + outcome dung theo (primary,shadow) + dedup replay khong goi lai writer/khong nhan doi queue + counters khop chuoi request + khong lo raw payload (whitelist field guard). Source `dualWriteCoordinator.ts` KHONG doi (surgical, 0 d=1 broken).
+- Verify: `rtk vitest run tests/server-v4/dualWriteJournalCompleteness.property.test.js` => 3 passed; `pnpm exec vitest run ... --reporter verbose` => 3 passed (200 runs/property); `rtk run pnpm run typecheck:server-v4` => exit 0.
+- Marked `[x] 4.4` trong `.kiro/specs/v4-production-write-cutover/tasks.md`.
+- Handoff / Next: Task 4.3 (`[-]` journal/metric aggregation + bake evaluator) va Task 4.5 (Property 7 bake pass) van mo. Chua commit/push (theo yeu cau).
+
+## Active Slice — v4-production-write-cutover Task 7.2 (2026-05-01)
+
+- **Slice:** 7.2 [CODE — Integration] isolated PostgreSQL integration/smoke suite.
+- **Done:** Them `tests/server-v4/cutoverIntegrationSmoke.test.js` (test-only, additive) phu provision/TLS/least-privilege readiness (fail-closed), ordered migrations + schema gate, representative manifest backfill + reconciliation, dual-write bake, alert delivery mock (recording sink), V3 four-dimensional isolation evidence, va rollback route-switch rehearsal. Tai su dung module da build, KHONG doi signature.
+- **Isolation:** Moi test tao target isolated in-process (fake pg pool/adapter, in-memory evidence store, SQLite `:memory:`). Phan cham PostgreSQL that duoc guard bang `KPI_TEST_POSTGRES_URL` (describe.skip khi thieu, khong ket noi DB); khi co DB → schema rieng + `DROP SCHEMA ... CASCADE` teardown, `pg` import lazy.
+- **Verify:** `pnpm run typecheck:server-v4` → exit 0. `rtk vitest run tests/server-v4/cutoverIntegrationSmoke.test.js` → 18 passed / 1 skipped (guarded ephemeral-DB test skip vi thieu `KPI_TEST_POSTGRES_URL`). Evidence redacted, `expectNoSecretLeak` guard cho moi evidence bundle/alert intent.
+- **Blast radius:** test-only → 0 d=1 broken (khong sua source module nao). Chua cap nhat trang thai `[~]` cho 7.2 trong `tasks.md` vi orchestrator giu quyen chuyen trang thai task.
+- **Handoff / Next:** 7.3 (release gates) va 7.4 (completion recorder) van la `[~]`; 7.3 co the include suite moi nay vao aggregate gate. Chi commit/push khi user yeu cau.

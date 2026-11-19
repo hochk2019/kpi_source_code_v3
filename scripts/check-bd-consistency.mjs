@@ -29,6 +29,18 @@ export function shouldWarnMissingActiveBead({ activeBead, inProgressIds }) {
   return !activeBead && inProgressIds.size > 0;
 }
 
+/** Khong loc theo type: Active Slice co the la epic/bug/chore, khong chi task. */
+export function buildBdListArgs({ status } = {}) {
+  const args = ["list"];
+  if (status) {
+    args.push("--status", status);
+  } else {
+    args.push("--all");
+  }
+  args.push("--limit", "0", "--json");
+  return args;
+}
+
 function extractJsonArray(rawOutput) {
   const start = rawOutput.indexOf("[");
   const end = rawOutput.lastIndexOf("]");
@@ -67,17 +79,8 @@ function main() {
 
   const activeBead = parseActiveBead(taskContent);
   const readyBeads = parseReadyBeads(backlogContent);
-  const taskItems = runBdJson(["list", "--type", "task", "--all", "--limit", "0", "--json"]);
-  const inProgressItems = runBdJson([
-    "list",
-    "--type",
-    "task",
-    "--status",
-    "in_progress",
-    "--limit",
-    "0",
-    "--json",
-  ]);
+  const taskItems = runBdJson(buildBdListArgs());
+  const inProgressItems = runBdJson(buildBdListArgs({ status: "in_progress" }));
 
   const statusById = new Map(taskItems.map((item) => [item.id, item.status]));
   const inProgressIds = new Set(inProgressItems.map((item) => item.id));
