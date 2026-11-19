@@ -1,8 +1,5 @@
 import Database from 'better-sqlite3';
-import {
-  ensureSqliteKvStore,
-  readDeclarationRowsSnapshot,
-} from '@kpi/backend-shared/persistence';
+import { ensureSqliteKvStore } from '@kpi/backend-shared/persistence';
 
 import {
   normalizeCoCodeConfig,
@@ -45,23 +42,23 @@ import {
 } from './declarationsStore.js';
 import {
   hasCanonicalSqliteDeclarationRows,
-  readCanonicalSqliteDeclarationRows,
   replaceCanonicalSqliteDeclarationRows,
   upsertCanonicalSqliteDeclarationRows,
 } from './sqliteDeclarationRowsTable.js';
+import {
+  DECLARATION_DELETE_LOG_STORAGE_KEY,
+  READ_KV_VALUE_SQL,
+  UPSERT_KV_VALUE_SQL,
+  readRows,
+  readStoredArray,
+} from './sqliteDeclarationStorageHelpers.js';
 
-const DECLARATION_ROWS_STORAGE_KEY = 'decl_rows_v1';
 const DECLARATION_HISTORY_STORAGE_KEY = 'decl_history_v1';
-const DECLARATION_DELETE_LOG_STORAGE_KEY = 'decl_deleted_log_v1';
 const CO_CODE_CONFIG_STORAGE_KEY = 'co_tax_code_config_v1';
 const CO_DISCREPANCY_CONFIG_STORAGE_KEY = 'co_discrepancy_config_v1';
 const CO_DISCREPANCY_STATE_STORAGE_KEY = 'co_discrepancy_state_v1';
 const DECLARATION_ALERT_CONFIG_STORAGE_KEY = 'decl_alert_config_v1';
 const DECLARATION_ALERT_STATE_STORAGE_KEY = 'decl_alert_state_v1';
-const READ_KV_VALUE_SQL = 'SELECT value FROM kv_store WHERE key = ?';
-const UPSERT_KV_VALUE_SQL =
-  'INSERT INTO kv_store (key, value) VALUES (?, ?) ' +
-  'ON CONFLICT(key) DO UPDATE SET value = excluded.value';
 
 type StoredDeclarationHistoryEntry = {
   id?: unknown;
@@ -545,20 +542,7 @@ export class SqliteDeclarationsStore implements DeclarationsStore {
   }
 
   private readRows(database: Database): Record<string, unknown>[] {
-    const canonicalRows = readCanonicalSqliteDeclarationRows(database);
-    if (canonicalRows.length > 0) {
-      return canonicalRows;
-    }
-
-    const typedSnapshotRows = readDeclarationRowsSnapshot(database) ?? [];
-    if (typedSnapshotRows.length > 0) {
-      return typedSnapshotRows.map((entry) => cloneDeclarationRecord(entry));
-    }
-
-    const legacyRows = this.readStoredArray(database, DECLARATION_ROWS_STORAGE_KEY);
-    return legacyRows
-      .filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
-      .map((entry) => cloneDeclarationRecord(entry as Record<string, unknown>));
+    return readRows(database);
   }
 
   private appendHistoryEntry(
@@ -645,18 +629,7 @@ export class SqliteDeclarationsStore implements DeclarationsStore {
   }
 
   private readStoredArray(database: Database, key: string): unknown[] {
-    this.ensureKvStore(database);
-    const row = database.prepare(READ_KV_VALUE_SQL).get(key) as { value?: string | null } | undefined;
-    if (!row?.value) {
-      return [];
-    }
-
-    try {
-      const parsed = JSON.parse(row.value);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
+    return readStoredArray(database, key);
   }
 
   private readStoredObject(database: Database, key: string): Record<string, unknown> | null {

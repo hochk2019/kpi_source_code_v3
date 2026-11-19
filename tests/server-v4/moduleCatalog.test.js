@@ -23,6 +23,26 @@ describe('server-v4 module catalog', () => {
     ]);
   });
 
+  it('lists the import-area routes in the declarations catalog', () => {
+    const declarations = moduleCatalog.find((entry) => entry.id === 'declarations');
+    const pairs = declarations.routeGroups.flatMap((group) =>
+      group.routes.map((route) => `${route.method} ${route.path}`),
+    );
+
+    expect(pairs).toEqual(
+      expect.arrayContaining([
+        'POST /imports/file-preview',
+        'POST /imports/file-commit',
+        'GET /imports/jobs',
+        'POST /imports/delete',
+        'POST /imports/restore',
+        'POST /imports/duplicates/resolve',
+        'GET /imports/duplicates/marks',
+      ]),
+    );
+    expect(new Set(pairs).size).toBe(pairs.length);
+  });
+
   it('keeps unique base paths and explicit layers for every module', () => {
     const basePaths = new Set(moduleCatalog.map((entry) => entry.basePath));
 

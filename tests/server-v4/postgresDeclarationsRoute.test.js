@@ -446,7 +446,7 @@ describe("server-v4 postgres declarations route wiring", () => {
             licenseSourceCodes: ["GP01", "ZN02"],
             licenseExcludedCodes: [],
             licenses: 2,
-            so_luong_gp: 2,
+            so_luong_gp: 0,
             agency: "Agency B",
             dai_ly: "Agency B",
             nhan_vien: "Tran Thi Lan",
@@ -470,6 +470,12 @@ describe("server-v4 postgres declarations route wiring", () => {
         limited: false,
         fetched: 2,
         range: expect.any(Object),
+        source: "ecus",
+        summary: expect.objectContaining({ received: 2, toInsert: 1, toUpdate: 1 }),
+        rowsTruncated: false,
+        issues: [],
+        issuesTruncated: false,
+        previewHash: expect.any(String),
       },
     });
 
@@ -665,6 +671,12 @@ describe("server-v4 postgres declarations route wiring", () => {
           from: "2026-02-14",
           to: "2026-02-21",
         },
+        source: "ecus",
+        summary: expect.objectContaining({ received: 2 }),
+        rowsTruncated: false,
+        issues: [],
+        issuesTruncated: false,
+        previewHash: expect.any(String),
       },
     });
 

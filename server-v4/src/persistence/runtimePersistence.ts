@@ -17,6 +17,9 @@ import {
   createDeclarationAsyncReader,
   type DeclarationAsyncReader,
 } from '../modules/declarations/declarationAsyncReader.js';
+import type { DeclarationLifecycleStore } from '../modules/declarations/declarationLifecycleStore.js';
+import { PostgresDeclarationLifecycleStore } from '../modules/declarations/postgresDeclarationLifecycleStore.js';
+import { SqliteDeclarationLifecycleStore } from '../modules/declarations/sqliteDeclarationLifecycleStore.js';
 import type { DeclarationsStore } from '../modules/declarations/declarationsStore.js';
 import { PostgresDeclarationAsyncReader } from '../modules/declarations/postgresDeclarationAsyncReader.js';
 import { PostgresDeclarationsStore } from '../modules/declarations/postgresDeclarationsStore.js';
@@ -68,6 +71,7 @@ export interface RuntimePersistence {
   authStore: AuthStore;
   declarationsReader: DeclarationAsyncReader;
   declarationsStore: DeclarationsStore;
+  declarationLifecycleStore: DeclarationLifecycleStore;
   declarationsImportJobStore: DeclarationsImportJobStore;
   hqAgenciesReader: HqAgenciesAsyncReader;
   hqAgenciesStore: HqAgenciesStore;
@@ -104,6 +108,7 @@ export function createRuntimePersistence(
     const authStore = new PostgresAuthStore(pool);
     const adjustmentsStore = new PostgresKpiAdjustmentsStore(pool);
     const declarationsStore = new PostgresDeclarationsStore(pool);
+    const declarationLifecycleStore = new PostgresDeclarationLifecycleStore(pool);
     const declarationsImportJobStore = new PostgresDeclarationsImportJobStore(pool);
     const hqAgenciesStore = new PostgresHqAgenciesStore(pool);
     const kpiRulesStore = new PostgresKpiRulesStore(pool);
@@ -158,6 +163,7 @@ export function createRuntimePersistence(
       authStore,
       declarationsReader: postgresDeclarationsReader,
       declarationsStore,
+      declarationLifecycleStore,
       declarationsImportJobStore,
       hqAgenciesReader: postgresHqAgenciesReader,
       hqAgenciesStore,
@@ -181,6 +187,7 @@ export function createRuntimePersistence(
   const authStore = new SqliteAuthStore(dbFile);
   const adjustmentsStore = new SqliteKpiAdjustmentsStore(dbFile);
   const declarationsStore = new SqliteDeclarationsStore(dbFile);
+  const declarationLifecycleStore = new SqliteDeclarationLifecycleStore(dbFile);
   const declarationsImportJobStore = new SqliteDeclarationsImportJobStore(dbFile);
   const hqAgenciesStore = new SqliteHqAgenciesStore(dbFile);
   const kpiRulesStore = new SqliteKpiRulesStore(dbFile);
@@ -201,6 +208,7 @@ export function createRuntimePersistence(
     authStore,
     declarationsReader,
     declarationsStore,
+    declarationLifecycleStore,
     declarationsImportJobStore,
     hqAgenciesReader,
     hqAgenciesStore,

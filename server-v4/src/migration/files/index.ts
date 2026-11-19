@@ -16,6 +16,7 @@ import { migration008 } from './008_kpi_adjustments_schema.js';
 import { migration009 } from './009_mst_assignments_schema.js';
 import { migration010 } from './010_declaration_events_schema.js';
 import { migration011 } from './011_config_documents_schema.js';
+import { migration012 } from './012_declaration_events_audit_no_fk.js';
 
 export const allMigrations: MigrationFile[] = [
   migration001,
@@ -29,6 +30,7 @@ export const allMigrations: MigrationFile[] = [
   migration009,
   migration010,
   migration011,
+  migration012,
 ].sort((a, b) => a.version - b.version);
 
 /**

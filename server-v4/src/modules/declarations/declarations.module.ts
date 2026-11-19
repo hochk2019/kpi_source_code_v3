@@ -19,6 +19,22 @@ export const declarationsModule = createDomainModule({
         { method: 'POST', path: '/imports/ecus-preview', purpose: 'Preview ECUS declarations before commit.' },
         { method: 'POST', path: '/imports/ecus-commit', purpose: 'Persist ECUS declarations into the fact store.' },
         { method: 'GET', path: '/imports/ecus-jobs/:jobId', purpose: 'Poll async ECUS import commit job status.' },
+        { method: 'POST', path: '/imports/file-preview', purpose: 'Preview uploaded file declarations before commit.' },
+        { method: 'POST', path: '/imports/file-commit', purpose: 'Persist previewed file declarations as an async import job.' },
+        { method: 'GET', path: '/imports/jobs', purpose: 'List recent declaration import jobs for import history.' },
+      ],
+    },
+    {
+      name: 'lifecycle',
+      routes: [
+        { method: 'POST', path: '/imports/delete', purpose: 'Soft-delete declarations by selection or filter.' },
+        { method: 'POST', path: '/imports/restore', purpose: 'Restore previously soft-deleted declarations.' },
+        {
+          method: 'POST',
+          path: '/imports/duplicates/resolve',
+          purpose: 'Resolve duplicate declaration groups by keeping one record.',
+        },
+        { method: 'GET', path: '/imports/duplicates/marks', purpose: 'Read duplicate declaration marks.' },
       ],
     },
     {

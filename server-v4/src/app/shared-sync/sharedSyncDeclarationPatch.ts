@@ -1,3 +1,4 @@
+import { AuthHttpError } from '../../modules/auth/authService.js';
 import type { RuntimePersistence } from '../../persistence/runtimePersistence.js';
 import {
   createDeclarationRowKey,
@@ -27,7 +28,7 @@ export async function patchSharedSyncDeclarations(
   actor: DeclarationActor,
 ): Promise<SharedSyncDeclarationPatchResult> {
   if (!actor.permissions.importEdit && !actor.permissions.accountManage) {
-    throw new Error('Bạn không có quyền chỉnh sửa tờ khai.');
+    throw new AuthHttpError(403, 'forbidden', 'Bạn không có quyền chỉnh sửa tờ khai.');
   }
 
   const currentRows = await persistence.declarationsReader.readDeclarationRows();

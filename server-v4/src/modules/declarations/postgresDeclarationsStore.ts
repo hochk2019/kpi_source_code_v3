@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 
 import { normalizeStr, slugify } from '../../legacy/legacy-normalizers.js';
+import { withPgTransaction } from '../../persistence/postgresTransaction.js';
 import {
   normalizeCoCodeConfig,
   normalizeCoDiscrepancyConfig,
@@ -36,7 +37,7 @@ import {
   type NormalizedDeclarationPatch,
 } from './declarationsStore.js';
 
-type PoolLike = Pick<Pool, 'query'>;
+type PoolLike = Pick<Pool, 'query'> & Partial<Pick<Pool, 'connect'>>;
 
 type DeclarationIdentityRow = {
   id?: unknown;
@@ -144,6 +145,8 @@ const LIST_DELETED_DECLARATION_EVENTS_SQL =
   'SELECT id::text AS id, event_type, payload, actor_username, occurred_at::text AS occurred_at ' +
   'FROM declaration_events ' +
   "WHERE event_type ILIKE 'delete%' " +
+  'AND NOT EXISTS (SELECT 1 FROM declaration_events r WHERE r.declaration_id = declaration_events.declaration_id ' +
+  "AND r.event_type = 'restore' AND r.occurred_at > declaration_events.occurred_at) " +
   'AND ($1::timestamptz IS NULL OR occurred_at >= $1::timestamptz) ' +
   'AND ($2::timestamptz IS NULL OR occurred_at <= $2::timestamptz) ' +
   'ORDER BY occurred_at DESC, id DESC';
@@ -183,10 +186,8 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
     const declarationId = await this.resolveDeclarationId(target);
     const timestamp = `${nextRecord.updatedAt ?? new Date().toISOString()}`;
 
-    await this.pool.query('BEGIN');
-
-    try {
-      await this.pool.query(UPDATE_DECLARATION_SQL, [
+    return withPgTransaction(this.pool, async (client) => {
+      await client.query(UPDATE_DECLARATION_SQL, [
         declarationId,
         `${nextRecord.staff_name_snapshot ?? nextRecord.nhan_vien ?? ''}`,
         `${nextRecord.team_name_snapshot ?? nextRecord.team ?? ''}`,
@@ -195,12 +196,12 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
       ]);
 
       if (shouldSyncLicenseCodes(normalizedPatch)) {
-        await this.pool.query(DELETE_DECLARATION_LICENSE_CODES_SQL, [declarationId]);
+        await client.query(DELETE_DECLARATION_LICENSE_CODES_SQL, [declarationId]);
 
         const sourceCodes = normalizeStringArray(nextRecord.licenseSourceCodes);
         const excludedCodes = new Set(normalizeStringArray(nextRecord.licenseExcludedCodes));
         for (const code of sourceCodes) {
-          await this.pool.query(INSERT_DECLARATION_LICENSE_CODE_SQL, [
+          await client.query(INSERT_DECLARATION_LICENSE_CODE_SQL, [
             declarationId,
             code,
             excludedCodes.has(code),
@@ -208,7 +209,7 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
         }
       }
 
-      await this.pool.query(INSERT_DECLARATION_EVENT_SQL, [
+      await client.query(INSERT_DECLARATION_EVENT_SQL, [
         declarationId,
         'manual_patch',
         JSON.stringify({
@@ -219,14 +220,9 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
         timestamp,
       ]);
 
-      await this.pool.query('COMMIT');
-
       nextRecord.declaration_id = declarationId;
       return nextRecord;
-    } catch (error) {
-      await this.pool.query('ROLLBACK');
-      throw error;
-    }
+    });
   }
 
   async commitImportedDeclarations(input: DeclarationImportCommitInput): Promise<void> {
@@ -236,14 +232,12 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
       return;
     }
 
-    await this.pool.query('BEGIN');
-
-    try {
+    await withPgTransaction(this.pool, async (client) => {
       for (const entry of entries) {
         const row = cloneDeclarationRecord(entry.nextRecord);
         const declarationId = resolveImportedDeclarationId(entry.key, row, entry.current);
 
-        await this.pool.query(UPSERT_IMPORTED_DECLARATION_SQL, [
+        await client.query(UPSERT_IMPORTED_DECLARATION_SQL, [
           declarationId,
           normalizeImportedText(row.declaration_no ?? row.so_tk),
           normalizeImportedText(row.declaration_no_raw ?? row.so_tk_full) ||
@@ -262,24 +256,19 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
           normalizeImportedInteger(row.co_line_count ?? row.co ?? row.coLineCount),
         ]);
 
-        await this.pool.query(DELETE_DECLARATION_LICENSE_CODES_SQL, [declarationId]);
+        await client.query(DELETE_DECLARATION_LICENSE_CODES_SQL, [declarationId]);
 
         const sourceCodes = normalizeStringArray(row.licenseSourceCodes);
         const excludedCodes = new Set(normalizeStringArray(row.licenseExcludedCodes));
         for (const code of sourceCodes) {
-          await this.pool.query(INSERT_DECLARATION_LICENSE_CODE_SQL, [
+          await client.query(INSERT_DECLARATION_LICENSE_CODE_SQL, [
             declarationId,
             code,
             excludedCodes.has(code),
           ]);
         }
       }
-
-      await this.pool.query('COMMIT');
-    } catch (error) {
-      await this.pool.query('ROLLBACK');
-      throw error;
-    }
+    });
   }
 
   async listDeclarationEvents(target: DeclarationStoreTarget): Promise<DeclarationEventRecord[]> {
@@ -463,11 +452,9 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
 
     let updated = 0;
     const reviewedAt = new Date().toISOString();
-    await this.pool.query('BEGIN');
-
-    try {
+    return withPgTransaction(this.pool, async (client) => {
       for (const target of targets) {
-        const result = await this.pool.query(
+        const result = await client.query(
           'UPDATE declarations ' +
             'SET reviewed = TRUE, reviewed_at = $3::timestamptz, reviewed_by = $4 ' +
             'WHERE deleted_at IS NULL AND declaration_no = $1 AND branch_code = $2 AND reviewed = FALSE',
@@ -476,12 +463,8 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
         updated += result.rowCount ?? 0;
       }
 
-      await this.pool.query('COMMIT');
       return updated;
-    } catch (error) {
-      await this.pool.query('ROLLBACK');
-      throw error;
-    }
+    });
   }
 
   async unmarkDeclarationsReviewed(keys: readonly string[], _actor: string): Promise<number> {
@@ -492,11 +475,9 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
     }
 
     let updated = 0;
-    await this.pool.query('BEGIN');
-
-    try {
+    return withPgTransaction(this.pool, async (client) => {
       for (const target of targets) {
-        const result = await this.pool.query(
+        const result = await client.query(
           'UPDATE declarations ' +
             'SET reviewed = FALSE, reviewed_at = NULL, reviewed_by = NULL ' +
             'WHERE deleted_at IS NULL AND declaration_no = $1 AND branch_code = $2 AND reviewed = TRUE',
@@ -505,12 +486,8 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
         updated += result.rowCount ?? 0;
       }
 
-      await this.pool.query('COMMIT');
       return updated;
-    } catch (error) {
-      await this.pool.query('ROLLBACK');
-      throw error;
-    }
+    });
   }
 
   private async ensureInitialized(): Promise<void> {

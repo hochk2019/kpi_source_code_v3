@@ -8,6 +8,11 @@ import { DeclarationsAlertsService } from './declarationsAlertsService.js';
 import { DeclarationsCoMonitoringService } from './declarationsCoMonitoringService.js';
 import { DeclarationsEcusSyncService } from './declarationsEcusSyncService.js';
 import {
+  fileImportCommitBodySchema,
+  fileImportPreviewBodySchema,
+  type DeclarationsFileImportService,
+} from './declarationsFileImportService.js';
+import {
   type DeclarationsImportCommitRequest,
   type DeclarationsImportService,
 } from './declarationsImportService.js';
@@ -117,6 +122,10 @@ const ecusImportPreviewBodySchema = z.object({
     (value) => (value === undefined || value === null || value === '' ? undefined : value),
     z.coerce.number().int().positive().max(5000).optional(),
   ),
+  rowsLimit: z.preprocess(
+    (value) => (value === undefined || value === null || value === '' ? undefined : value),
+    z.coerce.number().int().positive().max(5000).optional(),
+  ),
   includeTaxCodes: z.array(z.string().trim()).optional(),
   excludeTaxCodes: z.array(z.string().trim()).optional(),
   requestTimeout: z.preprocess(
@@ -168,6 +177,7 @@ export class DeclarationsController extends BaseController {
     private readonly declarationsEcusSyncService: DeclarationsEcusSyncService,
     private readonly authStore?: AuthStore,
     private readonly activityLogStore?: SyncActivityLogStore,
+    private readonly declarationsFileImportService?: DeclarationsFileImportService,
   ) {
     super();
   }
@@ -284,18 +294,14 @@ export class DeclarationsController extends BaseController {
           includeTaxCodes: payload.includeTaxCodes,
           excludeTaxCodes: payload.excludeTaxCodes,
         },
-        { limit: payload.limit, requestTimeout: payload.requestTimeout },
+        {
+          limit: payload.limit,
+          rowsLimit: payload.rowsLimit,
+          requestTimeout: payload.requestTimeout,
+        },
       );
 
-      res.json({
-        ok: true,
-        preview: {
-          rows: preview.rows,
-          limited: preview.limited,
-          fetched: preview.fetched,
-          range: preview.range,
-        },
-      });
+      res.json({ ok: true, preview });
     } catch (error) {
       this.handleDeclarationsError(error, res, 'preview ECUS import');
     }
@@ -340,6 +346,44 @@ export class DeclarationsController extends BaseController {
       res.json({ ok: true, result });
     } catch (error) {
       this.handleDeclarationsError(error, res, 'commit ECUS import');
+    }
+  }
+
+  async previewFileImport(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req, 'Bạn cần đăng nhập để import tờ khai từ file Excel.');
+      if (!this.declarationsFileImportService) {
+        throw new DeclarationsHttpError(
+          503,
+          'file_import_unavailable',
+          'Máy chủ chưa cấu hình chức năng import tờ khai từ file.',
+        );
+      }
+
+      const payload = fileImportPreviewBodySchema.parse(req.body ?? {});
+      const preview = await this.declarationsFileImportService.previewFileImport(actor, payload);
+      res.json({ ok: true, preview });
+    } catch (error) {
+      this.handleDeclarationsError(error, res, 'preview file import');
+    }
+  }
+
+  async commitFileImport(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req, 'Bạn cần đăng nhập để import tờ khai từ file Excel.');
+      if (!this.declarationsFileImportService) {
+        throw new DeclarationsHttpError(
+          503,
+          'file_import_unavailable',
+          'Máy chủ chưa cấu hình chức năng import tờ khai từ file.',
+        );
+      }
+
+      const payload = fileImportCommitBodySchema.parse(req.body ?? {});
+      const result = await this.declarationsFileImportService.commitFileImport(actor, payload);
+      res.json({ ok: true, result });
+    } catch (error) {
+      this.handleDeclarationsError(error, res, 'commit file import');
     }
   }
 

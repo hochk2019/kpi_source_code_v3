@@ -12,8 +12,16 @@ import {
   DeclarationsEcusSyncService,
   type EcusSqlHealthCheck,
 } from './declarationsEcusSyncService.js';
+import {
+  DeclarationsFileImportService,
+  fileImportCommitBodySchema,
+  fileImportPreviewBodySchema,
+} from './declarationsFileImportService.js';
 import { DeclarationsImportService } from './declarationsImportService.js';
 import { DeclarationsImportJobService } from './declarationsImportJobService.js';
+import { DeclarationsImportJobsController } from './declarationsImportJobsController.js';
+import { DeclarationsLifecycleController } from './declarationsLifecycleController.js';
+import { DeclarationsLifecycleService } from './declarationsLifecycleService.js';
 import { DeclarationsRepository } from './DeclarationsRepository.js';
 import type { DeclarationAsyncReader } from './declarationAsyncReader.js';
 import { DeclarationsService } from './declarationsService.js';
@@ -24,6 +32,10 @@ import {
   createDefaultCoDiscrepancyRunner,
   type CoDiscrepancyRunner,
 } from './ecusCoDiscrepancyRunner.js';
+import {
+  createNoopDeclarationLifecycleStore,
+  type DeclarationLifecycleStore,
+} from './declarationLifecycleStore.js';
 import { createNoopDeclarationsStore } from './noopDeclarationsStore.js';
 
 // ---------------------------------------------------------------------------
@@ -47,6 +59,15 @@ const ecusImportPreviewSchema = z.object({
   limit: z.preprocess(
     (v) => (v === undefined || v === null || v === '' ? undefined : v),
     z.coerce.number().int().positive().max(5000).optional(),
+  ),
+  // Chỉ giới hạn số dòng TRẢ VỀ trong preview (khác `limit` = số dòng LẤY từ ECUS).
+  rowsLimit: z.preprocess(
+    (v) => (v === undefined || v === null || v === '' ? undefined : v),
+    z.coerce.number().int().positive().max(5000).optional(),
+  ),
+  requestTimeout: z.preprocess(
+    (v) => (v === undefined || v === null || v === '' ? undefined : v),
+    z.coerce.number().int().min(10).max(600).optional(),
   ),
   includeTaxCodes: z.array(z.string().trim()).optional(),
   excludeTaxCodes: z.array(z.string().trim()).optional(),
@@ -113,16 +134,19 @@ export function buildDeclarationsRouter(
     coDiscrepancyRunner?: CoDiscrepancyRunner;
     sqlHealthCheck?: EcusSqlHealthCheck;
     jobStore?: DeclarationsImportJobStore;
+    lifecycleStore?: DeclarationLifecycleStore;
     activityLogStore?: SyncActivityLogStore;
   } = {},
 ): Router {
   const router = express.Router();
+  const lifecycleStore = options.lifecycleStore ?? createNoopDeclarationLifecycleStore();
   const repository = new DeclarationsRepository(reader);
   const service = new DeclarationsService(repository, store);
   const ecusFetchRunner =
     options.ecusImportRunner ?? options.coDiscrepancyRunner ?? createDefaultCoDiscrepancyRunner(reader);
   const importService = new DeclarationsImportService(repository, store, ecusFetchRunner);
   const importJobService = new DeclarationsImportJobService(importService, options.jobStore, options.activityLogStore);
+  const fileImportService = new DeclarationsFileImportService(importService, store, importJobService);
   const alertsService = new DeclarationsAlertsService(repository, store);
   const coMonitoringService = new DeclarationsCoMonitoringService(
     repository,
@@ -143,6 +167,13 @@ export function buildDeclarationsRouter(
     ecusSyncService,
     authStore,
     options.activityLogStore,
+    fileImportService,
+  );
+
+  const importJobsController = new DeclarationsImportJobsController(importJobService, authStore);
+  const lifecycleController = new DeclarationsLifecycleController(
+    new DeclarationsLifecycleService(repository, lifecycleStore),
+    authStore,
   );
 
   router.get('/__meta', (_req, res) => {
@@ -154,12 +185,23 @@ export function buildDeclarationsRouter(
   router.get('/imports/ecus-status', (req, res) => void controller.readEcusStatus(req, res));
   router.post('/imports/ecus-preview', validateBody(ecusImportPreviewSchema), (req, res) => void controller.previewEcusImport(req, res));
   router.post('/imports/ecus-commit', validateBody(ecusImportCommitSchema), (req, res) => void controller.commitEcusImport(req, res));
+  router.post('/imports/file-preview', validateBody(fileImportPreviewBodySchema), (req, res) =>
+    void controller.previewFileImport(req, res),
+  );
+  router.post('/imports/file-commit', validateBody(fileImportCommitBodySchema), (req, res) =>
+    void controller.commitFileImport(req, res),
+  );
+  router.get('/imports/jobs', (req, res) => void importJobsController.listImportJobs(req, res));
   router.get('/imports/ecus-jobs/:jobId', (req, res) => void controller.readEcusImportJob(req, res));
   router.get('/imports/ecus-activity-log', (req, res) => void controller.readEcusSyncActivityLog(req, res));
   router.get('/imports/search', (req, res) => void controller.searchImportDeclarations(req, res));
   router.get('/imports/deleted-declarations', (req, res) =>
     void controller.listDeletedDeclarations(req, res),
   );
+  router.post('/imports/delete', (req, res) => void lifecycleController.deleteDeclarations(req, res));
+  router.post('/imports/restore', (req, res) => void lifecycleController.restoreDeclarations(req, res));
+  router.post('/imports/duplicates/resolve', (req, res) => void lifecycleController.resolveDuplicates(req, res));
+  router.get('/imports/duplicates/marks', (req, res) => void lifecycleController.readDuplicateMarks(req, res));
   router.get('/imports/co-codes', (req, res) => void controller.readCoCodeConfig(req, res));
   router.put('/imports/co-codes', (req, res) => void controller.updateCoCodeConfig(req, res));
   router.get('/imports/co-discrepancy', (req, res) => void controller.readCoDiscrepancy(req, res));
@@ -178,3 +220,4 @@ export function buildDeclarationsRouter(
 
   return router;
 }
+

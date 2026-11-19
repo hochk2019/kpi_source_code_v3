@@ -43,6 +43,12 @@ import { buildTeamsRouter } from '../modules/teams/teamsRoutes.js';
 import { createRuntimePersistence, type RuntimePersistence } from '../persistence/runtimePersistence.js';
 import { createCsrfProtection } from './csrfProtection.js';
 import {
+  FILE_IMPORT_BODY_LIMIT,
+  FILE_IMPORT_BODY_PATHS,
+  bodyParseErrorHandler,
+  requireSessionCookie,
+} from './largeBodyParser.js';
+import {
   createImporterCompatTrafficTracker,
   type ImporterCompatGuardMode,
   type ImporterCompatTrafficTracker,
@@ -151,6 +157,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   app.use(helmet());
   const corsOrigins = resolveCorsOrigins();
   app.use(cors({ origin: corsOrigins, credentials: true }));
+  app.use(FILE_IMPORT_BODY_PATHS, requireSessionCookie, express.json({ limit: FILE_IMPORT_BODY_LIMIT }));
   app.use(express.json());
   app.use(createCsrfProtection());
   app.use(apiVersionHeaders);
@@ -305,7 +312,11 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           persistence.declarationsReader,
           persistence.declarationsStore,
           persistence.authStore,
-          { ...options.declarations, jobStore: persistence.declarationsImportJobStore },
+          {
+            ...options.declarations,
+            jobStore: persistence.declarationsImportJobStore,
+            lifecycleStore: persistence.declarationLifecycleStore,
+          },
         ),
       );
       continue;
@@ -347,6 +358,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
 
   // --- API Contract: 404 catch-all and error formatter (must be last) ---
   app.use(notFoundHandler);
+  app.use(bodyParseErrorHandler);
   app.use(errorFormatter);
 
   return app;

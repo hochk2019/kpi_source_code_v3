@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   normalizeDeclarationNumber,
   normalizeMst,
@@ -7,10 +6,21 @@ import {
   toIsoDate,
 } from '../../legacy/legacy-normalizers.js';
 import type { DeclarationRecord, DeclarationsRepository } from './DeclarationsRepository.js';
+import {
+  buildDeclarationImportPlan,
+  normalizeRangeInput,
+  normalizeTaxCodeList,
+  type ImportPlan,
+} from './declarationsImportPlan.js';
+import {
+  computeRawRowsHash,
+  toImportPreviewPayload,
+  type ImportPreviewAction,
+  type ImportPreviewPayload,
+} from './declarationsImportPreviewPayload.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import type {
   DeclarationActor,
-  DeclarationImportCommitEntry,
   DeclarationImportRange,
   DeclarationsStore,
 } from './declarationsStore.js';
@@ -34,7 +44,7 @@ const FIELD_ALIASES = Object.freeze({
   is_export: ['isExport'],
 });
 
-type ImportPayload = {
+export type ImportPayload = {
   rawRows?: unknown[];
   rangeInput?: {
     from?: string;
@@ -49,6 +59,8 @@ export type DeclarationsImportPreviewRow = Record<string, unknown> & {
   status: 'new' | 'existing';
   locked: boolean;
   changedFields: string[];
+  /** Set by `toImportPreviewPayload`; absent on raw plan rows. */
+  action?: ImportPreviewAction;
 };
 
 export type DeclarationsImportPreviewResponse = {
@@ -57,7 +69,7 @@ export type DeclarationsImportPreviewResponse = {
   fetched: number;
   range: DeclarationImportRange;
   previewHash: string;
-};
+} & Partial<Pick<ImportPreviewPayload, 'source' | 'summary' | 'issues' | 'issuesTruncated' | 'rowsTruncated'>>;
 
 export type DeclarationsImportCommitRequest = ImportPayload & {
   fetchedTotal?: number;
@@ -75,17 +87,6 @@ export type DeclarationsImportCommitResponse = {
   runAt: string;
   actor: string;
   reason: string;
-  range: DeclarationImportRange;
-};
-
-type ImportPlan = {
-  previewRows: DeclarationsImportPreviewRow[];
-  commitEntries: DeclarationImportCommitEntry[];
-  fetched: number;
-  imported: number;
-  updated: number;
-  skipped: number;
-  reviewLocked: number;
   range: DeclarationImportRange;
 };
 
@@ -114,7 +115,10 @@ export class DeclarationsImportService {
     actor: DeclarationActor,
     payload: ImportPayload,
     options: {
+      /** Giới hạn số dòng LẤY từ ECUS. */
       limit?: number;
+      /** Giới hạn số dòng TRẢ VỀ (chỉ cắt `rows`, không đổi summary/previewHash). */
+      rowsLimit?: number;
       requestTimeout?: number;
     } = {},
   ): Promise<DeclarationsImportPreviewResponse> {
@@ -128,18 +132,15 @@ export class DeclarationsImportService {
       rawRows: source.rawRows,
       rangeInput: source.range,
     });
-    const limit =
-      Number.isFinite(options.limit) && options.limit && options.limit > 0
-        ? Math.floor(options.limit)
-        : null;
 
-    return {
-      rows: limit ? plan.previewRows.slice(0, limit) : plan.previewRows,
-      limited: source.limited || Boolean(limit && plan.previewRows.length > limit),
+    return toImportPreviewPayload(plan, {
+      source: 'ecus',
       fetched: source.fetched,
+      limited: source.limited,
       range: source.range,
-      previewHash: computeRawRowsHash(source.rawRows),
-    };
+      rawRows: source.rawRows,
+      rowsLimit: options.rowsLimit,
+    });
   }
 
   async commitEcusImport(
@@ -233,93 +234,9 @@ export class DeclarationsImportService {
     };
   }
 
-  private async buildImportPlan(payload: ImportPayload): Promise<ImportPlan> {
-    const syncConfig = await this.store.readEcusSyncConfig().catch(() => null);
-    const preferMonthFirst = syncConfig?.preferMonthFirst === true;
-    const rawRows = Array.isArray(payload.rawRows) ? payload.rawRows : [];
-    const range = normalizeRangeInput(payload.rangeInput);
-    const includeSet = new Set(normalizeTaxCodeList(payload.includeTaxCodes));
-    const excludeSet = new Set(normalizeTaxCodeList(payload.excludeTaxCodes));
-    const targetKeys = extractKeysFromRawRows(rawRows, { preferMonthFirst });
-    const existingRows = targetKeys.length > 0
-      ? await this.repository.listDeclarationsByKeys(targetKeys)
-      : await this.repository.listDeclarations();
-    const workingByKey = new Map(existingRows.map((row) => [row.key, cloneRecord(row)]));
-    const previewRows: DeclarationsImportPreviewRow[] = [];
-    const commitEntries: DeclarationImportCommitEntry[] = [];
-    let skipped = 0;
-    let reviewLocked = 0;
-    let imported = 0;
-    let updated = 0;
-
-    for (const rawRow of rawRows) {
-      const mapped = mapImportedDeclaration(rawRow, { preferMonthFirst });
-      if (!mapped || shouldSkipByTaxCode(mapped.mst, includeSet, excludeSet)) {
-        skipped += 1;
-        continue;
-      }
-
-      const existing = workingByKey.get(mapped.key) ?? null;
-      if (!existing) {
-        const previewRow = {
-          ...cloneRecord(mapped),
-          status: 'new' as const,
-          locked: false,
-          changedFields: buildNewRecordChangedFields(mapped),
-        };
-        previewRows.push(previewRow);
-        commitEntries.push({
-          kind: 'insert',
-          key: mapped.key,
-          current: null,
-          nextRecord: cloneRecord(mapped),
-          changedFields: previewRow.changedFields.slice(),
-        });
-        workingByKey.set(mapped.key, cloneRecord(mapped));
-        imported += 1;
-        continue;
-      }
-
-      const merged = mergeDeclarationRows(existing, mapped);
-      previewRows.push({
-        ...cloneRecord(merged.row),
-        status: 'existing',
-        locked: Boolean(merged.locked),
-        changedFields: merged.changedFields.slice(),
-      });
-
-      if (merged.locked) {
-        reviewLocked += 1;
-        continue;
-      }
-
-      if (!merged.changed) {
-        skipped += 1;
-        continue;
-      }
-
-      commitEntries.push({
-        kind: 'update',
-        key: mapped.key,
-        current: cloneRecord(existing),
-        nextRecord: cloneRecord(merged.row),
-        changedFields: merged.changedFields.slice(),
-      });
-      const nextWorking = this.repository.coerceDeclarationRecord(merged.row);
-      workingByKey.set(mapped.key, cloneRecord(nextWorking ?? existing));
-      updated += 1;
-    }
-
-    return {
-      previewRows,
-      commitEntries,
-      fetched: previewRows.length,
-      imported,
-      updated,
-      skipped,
-      reviewLocked,
-      range,
-    };
+  /** Shared read-only planning step; callers MUST enforce permissions before committing. */
+  buildImportPlan(payload: ImportPayload): Promise<ImportPlan> {
+    return buildDeclarationImportPlan({ store: this.store, repository: this.repository }, payload);
   }
 
   private requireSyncManage(actor: DeclarationActor): void {
@@ -329,7 +246,7 @@ export class DeclarationsImportService {
   }
 }
 
-function mapImportedDeclaration(input: unknown, options?: { preferMonthFirst?: boolean }): DeclarationRecord | null {
+export function mapImportedDeclaration(input: unknown, options?: { preferMonthFirst?: boolean }): DeclarationRecord | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return null;
   }
@@ -373,7 +290,7 @@ function mapImportedDeclaration(input: unknown, options?: { preferMonthFirst?: b
     declaration_no_raw: soTkRaw || soTk,
     so_tk: soTk,
     so_tk_full: soTkRaw || soTk,
-    so_tk_suffix: (soTkRaw || soTk).slice(soTk.length),
+    so_tk_suffix: digitsSuffix(soTkRaw),
     branch_code: nhanh,
     branch: nhanh,
     nhanh,
@@ -417,22 +334,33 @@ function mergeDeclarationRows(
     return { row: cloneRecord(incoming), changed: true, changedFields: buildNewRecordChangedFields(incoming) };
   }
 
-  if (existing.reviewed) {
-    return { row: cloneRecord(existing), changed: false, changedFields: [], locked: true };
-  }
-
   const merged = cloneRecord(existing);
   const changedFields = new Set<string>();
   let changed = false;
+  const assign = (field: string, value: unknown) => {
+    if (!isEqualValue(merged[field], value)) {
+      merged[field] = Array.isArray(value) ? value.slice() : value;
+      changed = true;
+      changedFields.add(field);
+    }
+  };
+
+  if (existing.reviewed) {
+    promoteSuffixFields(merged, incoming, assign);
+    return {
+      row: merged,
+      changed,
+      changedFields: Array.from(changedFields),
+      locked: true,
+    };
+  }
+
   const skipFields = new Set([
     'declaration_id',
     'id',
     'key',
     'so_tk',
-    'so_tk_full',
-    'so_tk_suffix',
     'declaration_no',
-    'declaration_no_raw',
     'nhan_vien',
     'staff_name_snapshot',
     'team',
@@ -444,20 +372,16 @@ function mergeDeclarationRows(
     'so_luong_gp',
     'license_count',
     'licenseManualCount',
+    'licenseCodes',
+    'licenseSourceCodes',
+    'licenseExcludedCodes',
     'reviewed',
     'reviewed_at',
   ]);
-
-  const assign = (field: string, value: unknown) => {
-    if (!isEqualValue(merged[field], value)) {
-      merged[field] = Array.isArray(value) ? value.slice() : value;
-      changed = true;
-      changedFields.add(field);
-    }
-  };
+  const deferSuffixFields = new Set(['so_tk_full', 'so_tk_suffix', 'declaration_no_raw']);
 
   for (const [field, value] of Object.entries(incoming)) {
-    if (skipFields.has(field)) {
+    if (skipFields.has(field) || deferSuffixFields.has(field)) {
       continue;
     }
 
@@ -484,6 +408,8 @@ function mergeDeclarationRows(
     assign(field, value);
   }
 
+  promoteSuffixFields(merged, incoming, assign);
+
   fillIfBlank(merged, incoming, 'nhan_vien', 'staff_name_snapshot', assign, changedFields);
   fillIfBlank(merged, incoming, 'team', 'team_name_snapshot', assign, changedFields);
   fillIfBlank(merged, incoming, 'agency', 'dai_ly', assign, changedFields);
@@ -491,6 +417,9 @@ function mergeDeclarationRows(
   fillNumericIfPresent(merged, incoming, 'licenses', 'license_count', assign, changedFields);
   fillNumericIfPresent(merged, incoming, 'licenses', 'so_luong_gp', assign, changedFields);
   fillNumericIfPresent(merged, incoming, 'licenses', 'licenseManualCount', assign, changedFields);
+  fillListIfBlank(merged, incoming, 'licenseCodes', assign, changedFields);
+  fillListIfBlank(merged, incoming, 'licenseSourceCodes', assign, changedFields);
+  fillListIfBlank(merged, incoming, 'licenseExcludedCodes', assign, changedFields);
 
   return {
     row: merged,
@@ -499,13 +428,38 @@ function mergeDeclarationRows(
   };
 }
 
-function buildNewRecordChangedFields(record: Record<string, unknown>): string[] {
+function promoteSuffixFields(
+  merged: Record<string, unknown>,
+  incoming: Record<string, unknown>,
+  assign: (field: string, value: unknown) => void,
+): void {
+  const incomingFull = incoming.so_tk_full ?? incoming.so_tk;
+  const currentFull = merged.so_tk_full ?? merged.so_tk;
+  if (suffixDigit(incomingFull) > suffixDigit(currentFull)) {
+    assign('so_tk_full', incoming.so_tk_full);
+    assign('so_tk_suffix', digitsSuffix(incoming.so_tk_full));
+    assign('declaration_no_raw', incoming.declaration_no_raw ?? incoming.so_tk_full);
+  }
+}
+
+function suffixDigit(value: unknown): number {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  return digits.length > 11 ? Number(digits.slice(11)) : 0;
+}
+
+function digitsSuffix(value: unknown): string {
+  return String(value ?? '').replace(/\D/g, '').slice(11);
+}
+
+export { digitsSuffix, mergeDeclarationRows, suffixDigit };
+
+export function buildNewRecordChangedFields(record: Record<string, unknown>): string[] {
   return Object.entries(record)
     .filter(([, value]) => !isEmptyValue(value))
     .map(([field]) => field);
 }
 
-function createFieldReader(record: Record<string, unknown>) {
+export function createFieldReader(record: Record<string, unknown>) {
   const lookup = new Map<string, string>();
   for (const key of Object.keys(record)) {
     lookup.set(key.toLowerCase(), key);
@@ -527,62 +481,8 @@ function createFieldReader(record: Record<string, unknown>) {
   };
 }
 
-function normalizeRangeInput(
-  input:
-    | {
-        from?: string;
-        to?: string;
-      }
-    | undefined,
-): DeclarationImportRange {
-  const from = normalizeStr(input?.from);
-  const to = normalizeStr(input?.to);
-  if (from || to) {
-    return { from, to };
-  }
-
-  const end = new Date();
-  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
-  return {
-    from: formatRangeDate(start),
-    to: formatRangeDate(end),
-  };
-}
-
-function formatRangeDate(value: Date): string {
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, '0');
-  const day = String(value.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function normalizeTaxCodeList(input: unknown): string[] {
-  if (!Array.isArray(input)) {
-    return [];
-  }
-
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const entry of input) {
-    const normalized = normalizeMst(entry);
-    if (!normalized || seen.has(normalized)) {
-      continue;
-    }
-    seen.add(normalized);
-    result.push(normalized);
-  }
-  return result;
-}
-
 function normalizeOptionalTaxCodeList(input: unknown): string[] | undefined {
   return Array.isArray(input) ? normalizeTaxCodeList(input) : undefined;
-}
-
-function shouldSkipByTaxCode(mst: string, includeSet: Set<string>, excludeSet: Set<string>): boolean {
-  if (includeSet.size > 0 && (!mst || !includeSet.has(mst))) {
-    return true;
-  }
-  return Boolean(mst && excludeSet.has(mst));
 }
 
 function extractLicenseCodes(value: unknown): string[] {
@@ -654,6 +554,10 @@ function fillNumericIfPresent(
   assign: (field: string, value: unknown) => void,
   changedFields: Set<string>,
 ): void {
+  if (toFiniteInteger(current[sourceField]) > 0) {
+    return;
+  }
+
   const value = incoming[sourceField] ?? incoming[mirrorField];
   const parsed = toFiniteInteger(value);
   if (parsed <= 0) {
@@ -666,6 +570,21 @@ function fillNumericIfPresent(
   }
   if (toFiniteInteger(current[mirrorField]) !== parsed) {
     assign(mirrorField, parsed);
+  }
+}
+
+function fillListIfBlank(
+  current: Record<string, unknown>,
+  incoming: Record<string, unknown>,
+  field: string,
+  assign: (field: string, value: unknown) => void,
+  changedFields: Set<string>,
+): void {
+  const currentValues = normalizeStringList(current[field]);
+  const incomingValues = normalizeStringList(incoming[field]);
+  if (currentValues.length === 0 && incomingValues.length > 0) {
+    assign(field, incomingValues);
+    changedFields.add(field);
   }
 }
 
@@ -800,7 +719,7 @@ function isEqualValue(left: unknown, right: unknown): boolean {
   return false;
 }
 
-function cloneRecord<T>(value: T): T {
+export function cloneRecord<T>(value: T): T {
   return structuredClone(value);
 }
 
@@ -822,18 +741,3 @@ function isEmptyValue(value: unknown): boolean {
   return false;
 }
 
-function computeRawRowsHash(rawRows: unknown[]): string {
-  const normalized = JSON.stringify(rawRows ?? []);
-  return createHash('sha256').update(normalized).digest('hex').slice(0, 32);
-}
-
-function extractKeysFromRawRows(rawRows: unknown[], options?: { preferMonthFirst?: boolean }): string[] {
-  const keys: string[] = [];
-  for (const rawRow of rawRows) {
-    const mapped = mapImportedDeclaration(rawRow, options);
-    if (mapped?.key) {
-      keys.push(mapped.key);
-    }
-  }
-  return keys;
-}

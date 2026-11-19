@@ -85,9 +85,18 @@ describe('Migration SQL Content', () => {
     expect(m.up).toContain('REFERENCES declarations(id) ON DELETE CASCADE');
   });
 
+  it('declaration_events audit migration drops the FK so hard-delete events can be recorded', () => {
+    const m = allMigrations.find((m) => m.name === 'declaration_events_audit_no_fk')!;
+    expect(m.version).toBe(12);
+    expect(m.up).toContain('DROP CONSTRAINT IF EXISTS declaration_events_declaration_id_fkey');
+  });
+
   it('all entity tables have updated_at triggers', () => {
     const triggerMigrations = allMigrations.filter(
-      (m) => m.version >= 2 && m.name !== 'declaration_events_schema',
+      (m) =>
+        m.version >= 2 &&
+        m.name !== 'declaration_events_schema' &&
+        m.name !== 'declaration_events_audit_no_fk',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');
