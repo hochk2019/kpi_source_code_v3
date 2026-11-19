@@ -409,7 +409,12 @@ describe('Property 10 — guard decision matrix', () => {
           // ----- Redaction: không leak scopeKey thô vào evidence JSON -----
           // (loại trừ reserved structural token để tránh false-positive khi
           //  giá trị generated trùng field name / reason code / literal enum).
-          const serialized = JSON.stringify(ev.payload);
+          // `operation` được ghi hợp lệ vào evidence và có thể vô tình chứa
+          // scopeKey (vd. operation "oos-xxx", scopeKey "xxx") → bỏ khỏi phép so.
+          const serialized = JSON.stringify({
+            ...ev.payload,
+            details: { ...ev.payload.details, operation: '<operation>' },
+          });
           const rawKey = candidate.scopeKey;
           if (rawKey.trim().length >= 3 && !RESERVED_TOKENS.has(rawKey.trim())) {
             expect(serialized).not.toContain(rawKey);
