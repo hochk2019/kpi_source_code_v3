@@ -25,6 +25,9 @@ type CanonicalImportJobRow = {
   error_jsonb?: unknown;
   owner_username?: unknown;
   commit_payload_jsonb?: unknown;
+  source?: unknown;
+  file_name?: unknown;
+  row_count?: unknown;
 };
 
 const CREATE_IMPORT_JOBS_TABLE_SQL =
@@ -59,8 +62,9 @@ const UPSERT_IMPORT_JOB_SQL =
   '  include_tax_codes, exclude_tax_codes,' +
   '  created_at, updated_at, started_at, finished_at,' +
   '  step, progress,' +
-  '  result_jsonb, error_jsonb, owner_username, commit_payload_jsonb' +
-  ') VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)' +
+  '  result_jsonb, error_jsonb, owner_username, commit_payload_jsonb,' +
+  '  source, file_name, row_count' +
+  ') VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)' +
   ' ON CONFLICT (id) DO UPDATE SET' +
   '  status = EXCLUDED.status,' +
   '  actor = EXCLUDED.actor,' +
@@ -78,14 +82,18 @@ const UPSERT_IMPORT_JOB_SQL =
   '  result_jsonb = EXCLUDED.result_jsonb,' +
   '  error_jsonb = EXCLUDED.error_jsonb,' +
   '  owner_username = EXCLUDED.owner_username,' +
-  '  commit_payload_jsonb = EXCLUDED.commit_payload_jsonb';
+  '  commit_payload_jsonb = EXCLUDED.commit_payload_jsonb,' +
+  '  source = EXCLUDED.source,' +
+  '  file_name = EXCLUDED.file_name,' +
+  '  row_count = EXCLUDED.row_count';
 
 const READ_IMPORT_JOB_SQL =
   'SELECT id, status, actor, reason, range_from, range_to,' +
   '  include_tax_codes, exclude_tax_codes,' +
   '  created_at, updated_at, started_at, finished_at,' +
   '  step, progress,' +
-  '  result_jsonb, error_jsonb, owner_username, commit_payload_jsonb' +
+  '  result_jsonb, error_jsonb, owner_username, commit_payload_jsonb,' +
+  '  source, file_name, row_count' +
   ' FROM import_jobs WHERE id = $1';
 
 const LIST_IMPORT_JOBS_SQL =
@@ -93,7 +101,8 @@ const LIST_IMPORT_JOBS_SQL =
   '  include_tax_codes, exclude_tax_codes,' +
   '  created_at, updated_at, started_at, finished_at,' +
   '  step, progress,' +
-  '  result_jsonb, error_jsonb, owner_username, commit_payload_jsonb' +
+  '  result_jsonb, error_jsonb, owner_username, commit_payload_jsonb,' +
+  '  source, file_name, row_count' +
   ' FROM import_jobs ORDER BY updated_at DESC LIMIT $1';
 
 const DELETE_IMPORT_JOB_SQL = 'DELETE FROM import_jobs WHERE id = $1';
@@ -124,6 +133,9 @@ export class PostgresDeclarationsImportJobStore implements DeclarationsImportJob
       job.error ? JSON.stringify(job.error) : null,
       job.ownerUsername,
       job.commitPayload ? JSON.stringify(job.commitPayload) : null,
+      job.source ?? 'ecus',
+      job.fileName ?? null,
+      job.rowCount ?? null,
     ]);
   }
 
@@ -169,6 +181,11 @@ async function initializeImportJobStorage(pool: PoolLike): Promise<void> {
   await pool.query(
     'ALTER TABLE import_jobs ADD COLUMN IF NOT EXISTS progress DOUBLE PRECISION NULL',
   );
+  await pool.query(
+    "ALTER TABLE import_jobs ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'ecus'",
+  );
+  await pool.query('ALTER TABLE import_jobs ADD COLUMN IF NOT EXISTS file_name TEXT NULL');
+  await pool.query('ALTER TABLE import_jobs ADD COLUMN IF NOT EXISTS row_count INTEGER NULL');
 }
 
 function normalizeImportJobRow(row: CanonicalImportJobRow): StoredImportJob {
@@ -182,6 +199,9 @@ function normalizeImportJobRow(row: CanonicalImportJobRow): StoredImportJob {
 
   return {
     id: String(row.id ?? ''),
+    source: row.source === 'file' ? 'file' : 'ecus',
+    fileName: typeof row.file_name === 'string' ? row.file_name : null,
+    rowCount: toRowCount(row.row_count),
     status,
     actor: String(row.actor ?? ''),
     reason: String(row.reason ?? 'manual'),
@@ -189,10 +209,10 @@ function normalizeImportJobRow(row: CanonicalImportJobRow): StoredImportJob {
     to: String(row.range_to ?? ''),
     includeTaxCodes,
     excludeTaxCodes,
-    createdAt: String(row.created_at ?? ''),
-    updatedAt: String(row.updated_at ?? ''),
-    startedAt: row.started_at ? String(row.started_at) : null,
-    finishedAt: row.finished_at ? String(row.finished_at) : null,
+    createdAt: toIsoTimestamp(row.created_at) ?? '',
+    updatedAt: toIsoTimestamp(row.updated_at) ?? '',
+    startedAt: toIsoTimestamp(row.started_at),
+    finishedAt: toIsoTimestamp(row.finished_at),
     step: typeof row.step === 'string' ? row.step : undefined,
     progress: typeof row.progress === 'number' ? row.progress : undefined,
     result: parseJsonField(row.result_jsonb) as DeclarationsImportCommitResponse | null,
@@ -200,6 +220,28 @@ function normalizeImportJobRow(row: CanonicalImportJobRow): StoredImportJob {
     ownerUsername: String(row.owner_username ?? ''),
     commitPayload: parseJsonField(row.commit_payload_jsonb),
   };
+}
+
+/**
+ * `pg` returns TIMESTAMPTZ columns as `Date`. `String(date)` yields the
+ * locale form (`Wed Nov 18 2026 17:43:23 GMT+0700 (...)`), which PostgreSQL
+ * rejects (22007) when the job is written back. Always normalize to ISO-8601.
+ */
+function toIsoTimestamp(value: unknown): string | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = new Date(value.trim());
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  }
+  return null;
+}
+
+function toRowCount(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 function normalizeStatus(value: unknown): DeclarationsImportJobStatus {

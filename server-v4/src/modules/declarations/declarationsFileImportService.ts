@@ -1,0 +1,202 @@
+import { randomUUID } from 'node:crypto';
+
+import { z } from 'zod';
+
+import { normalizeStr } from '../../legacy/legacy-normalizers.js';
+import type { DeclarationsImportService } from './declarationsImportService.js';
+import type { DeclarationsImportJobService } from './declarationsImportJobService.js';
+import {
+  computeRawRowsHash,
+  toImportPreviewPayload,
+  type ImportPreviewPayload,
+} from './declarationsImportPreviewPayload.js';
+import { DeclarationsHttpError } from './declarationsService.js';
+import type { DeclarationActor, DeclarationsStore } from './declarationsStore.js';
+
+export const FILE_IMPORT_MAX_ROWS = 5000;
+const DEFAULT_FILE_IMPORT_REASON = 'file-import';
+
+export const fileImportCommitBodySchema = z.object({
+  rows: z.array(z.record(z.unknown())).min(1).max(FILE_IMPORT_MAX_ROWS),
+  fileName: z.string().trim().max(260).optional(),
+  reason: z.string().trim().max(200).optional(),
+  previewHash: z.string().trim().regex(/^[a-f0-9]{32}$/).optional(),
+});
+
+const emptyToUndefined = (value: unknown): unknown =>
+  value === undefined || value === null || value === '' ? undefined : value;
+
+const DEFAULT_FILE_PREVIEW_ROWS_LIMIT = 2000;
+
+export const fileImportPreviewBodySchema = z.object({
+  rows: z.array(z.record(z.unknown())).min(1).max(FILE_IMPORT_MAX_ROWS),
+  fileName: z.string().trim().max(260).optional(),
+  rowsLimit: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(FILE_IMPORT_MAX_ROWS).optional(),
+  ),
+});
+
+export type DeclarationsFilePreviewRequest = {
+  rows: unknown[];
+  fileName?: string;
+  rowsLimit?: number;
+};
+
+export type DeclarationsFileImportRequest = {
+  rows: unknown[];
+  fileName?: string;
+  reason?: string;
+  previewHash?: string;
+};
+
+export type DeclarationsFileImportResponse = {
+  fetched: number;
+  imported: number;
+  updated: number;
+  skipped: number;
+  reviewLocked: number;
+  runAt: string;
+  actor: string;
+  reason: string;
+  jobId?: string;
+};
+
+/**
+ * Commits declaration rows parsed from an uploaded Excel file.
+ *
+ * Reuses the ECUS import pipeline (`buildImportPlan` + `commitImportedDeclarations`)
+ * so suffix promotion and review locks behave exactly like ECUS sync, but authorizes
+ * with `importUpload` OR `syncManage` instead of `syncManage` only.
+ */
+export class DeclarationsFileImportService {
+  constructor(
+    private readonly importService: DeclarationsImportService,
+    private readonly store: DeclarationsStore,
+    private readonly jobService?: DeclarationsImportJobService,
+  ) {}
+
+  /** Dry-run: builds the import plan without writing to the store or recording a job. */
+  async previewFileImport(
+    actor: DeclarationActor,
+    request: DeclarationsFilePreviewRequest,
+  ): Promise<ImportPreviewPayload> {
+    requireFileImportPermission(actor);
+
+    const rows = Array.isArray(request.rows) ? request.rows : [];
+    const plan = await this.importService.buildImportPlan({ rawRows: rows });
+    return toImportPreviewPayload(plan, {
+      source: 'file',
+      fetched: rows.length,
+      limited: false,
+      range: plan.range,
+      rawRows: rows,
+      rowsLimit: request.rowsLimit ?? DEFAULT_FILE_PREVIEW_ROWS_LIMIT,
+    });
+  }
+
+  async commitFileImport(
+    actor: DeclarationActor,
+    request: DeclarationsFileImportRequest,
+  ): Promise<DeclarationsFileImportResponse> {
+    requireFileImportPermission(actor);
+
+    const rows = Array.isArray(request.rows) ? request.rows : [];
+    if (request.previewHash && computeRawRowsHash(rows) !== request.previewHash) {
+      throw new DeclarationsHttpError(
+        409,
+        'preview_stale',
+        'Dữ liệu file đã thay đổi kể từ lúc kiểm tra. Vui lòng kiểm tra lại trước khi nhập.',
+      );
+    }
+
+    const commitActor = normalizeStr(actor.username) || DEFAULT_FILE_IMPORT_REASON;
+    const fileName = normalizeStr(request.fileName);
+    const reason =
+      normalizeStr(request.reason) ||
+      (fileName ? `${DEFAULT_FILE_IMPORT_REASON}:${fileName}` : DEFAULT_FILE_IMPORT_REASON);
+    const jobId = `file-import-job-${randomUUID()}`;
+
+    const hasJob = await this.recordJob({
+      id: jobId,
+      status: 'running',
+      fileName: fileName || null,
+      rowCount: rows.length,
+      actor: commitActor,
+      reason,
+      ownerUsername: actor.username,
+      startedAt: new Date().toISOString(),
+      commitPayload: { fileName: fileName || null, rowCount: rows.length },
+    });
+
+    try {
+      const plan = await this.importService.buildImportPlan({ rawRows: rows });
+      const runAt = new Date().toISOString();
+      await this.store.commitImportedDeclarations({
+        entries: plan.commitEntries,
+        actor: commitActor,
+        reason,
+        runAt,
+        range: plan.range,
+      });
+
+      const response: DeclarationsFileImportResponse = {
+        fetched: rows.length,
+        imported: plan.imported,
+        updated: plan.updated,
+        skipped: plan.skipped,
+        reviewLocked: plan.reviewLocked,
+        runAt,
+        actor: commitActor,
+        reason,
+      };
+      if (hasJob) {
+        await this.recordJob({
+          id: jobId,
+          status: 'completed',
+          result: { ...response, range: plan.range },
+          finishedAt: new Date().toISOString(),
+        });
+        response.jobId = jobId;
+      }
+      return response;
+    } catch (error) {
+      if (hasJob) {
+        await this.recordJob({
+          id: jobId,
+          status: 'failed',
+          error: {
+            code: error instanceof DeclarationsHttpError ? error.code : 'file_import_failed',
+            message: error instanceof Error ? error.message : String(error),
+          },
+          finishedAt: new Date().toISOString(),
+        });
+      }
+      throw error;
+    }
+  }
+
+  /** Job bookkeeping must never block the import itself. Returns true when a job was written. */
+  private async recordJob(input: Parameters<DeclarationsImportJobService['recordFileImportJob']>[0]): Promise<boolean> {
+    if (!this.jobService) {
+      return false;
+    }
+    try {
+      return (await this.jobService.recordFileImportJob(input)) !== null;
+    } catch (error) {
+      console.error('[declarations] failed to record file import job', error);
+      return false;
+    }
+  }
+}
+function requireFileImportPermission(actor: DeclarationActor): void {
+  const permissions = actor.permissions ?? {};
+  if (!permissions.importUpload && !permissions.syncManage) {
+    throw new DeclarationsHttpError(
+      403,
+      'forbidden',
+      'Bạn không có quyền import tờ khai từ file Excel. Cần quyền "Import Data – tải file" hoặc "Quản lý đồng bộ ECUS".',
+    );
+  }
+}
+

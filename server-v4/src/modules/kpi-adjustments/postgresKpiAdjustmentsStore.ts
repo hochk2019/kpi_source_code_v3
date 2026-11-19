@@ -314,9 +314,9 @@ function normalizeCanonicalAdjustment(row: CanonicalAdjustmentRow | undefined): 
     taxCode: normalizeOptionalText(row.tax_code),
     extraQuantity: normalizeOptionalNumber(row.extra_quantity),
     extraUnitPoints: normalizeOptionalNumber(row.extra_unit_points),
-    approvedAt: normalizeOptionalText(row.approved_at),
+    approvedAt: normalizeTimestamp(row.approved_at) || undefined,
     approvedBy: normalizeOptionalText(row.approved_by),
-    rejectedAt: normalizeOptionalText(row.rejected_at),
+    rejectedAt: normalizeTimestamp(row.rejected_at) || undefined,
     rejectedBy: normalizeOptionalText(row.rejected_by),
     version: normalizeNumber(row.version) || 1,
   };
@@ -339,7 +339,13 @@ function normalizeOptionalText(value: unknown): string | undefined {
   return normalized || undefined;
 }
 
+// `pg` returns TIMESTAMPTZ as `Date`; `${date}` is not valid input for
+// `$n::timestamptz` (22007) when the record is written back, so emit ISO-8601.
 function normalizeTimestamp(value: unknown): string {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? '' : value.toISOString();
+  }
+
   const raw = normalizeText(value);
   if (!raw) {
     return '';

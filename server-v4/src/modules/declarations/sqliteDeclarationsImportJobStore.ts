@@ -97,6 +97,9 @@ function normalizeStoredJob(value: unknown): StoredImportJob | null {
 
   return {
     id,
+    source: obj.source === 'file' ? 'file' : 'ecus',
+    fileName: typeof obj.fileName === 'string' ? obj.fileName : null,
+    rowCount: typeof obj.rowCount === 'number' && Number.isFinite(obj.rowCount) ? obj.rowCount : null,
     status: normalizeStatus(obj.status),
     actor: typeof obj.actor === 'string' ? obj.actor : '',
     reason: typeof obj.reason === 'string' ? obj.reason : 'manual',
