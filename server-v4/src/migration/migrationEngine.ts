@@ -341,14 +341,96 @@ export function createPostgresMigrationAdapter(pool: PgPool): MigrationDatabaseA
 // ---------------------------------------------------------------------------
 
 /**
- * Split a multi-statement SQL string by semicolons, respecting that
- * semicolons inside strings or $$ blocks should not split.
- * Simple heuristic: split on `;` at line boundaries.
+ * Split a multi-statement SQL string by semicolons, respecting PL/pgSQL
+ * dollar-quoted blocks (`$$ ... $$` and tagged `$tag$ ... $tag$`).
+ *
+ * A naive split on `;` breaks migrations whose function bodies contain
+ * semicolons inside a dollar-quoted string, producing Postgres error
+ * `unterminated dollar-quoted string (42601)`. This scanner walks the SQL
+ * character by character: when it encounters an opening dollar-quote tag it
+ * suppresses statement splitting until the matching closing tag is found.
+ * Outside dollar-quoted regions, `;` terminates a statement. Empty statements
+ * are dropped. SQL without dollar-quotes splits identically to the previous
+ * line-boundary heuristic (statements separated by `;`).
  */
 function splitStatements(sql: string): string[] {
-  // Split on semicolons that end a line (with optional whitespace after)
-  return sql
-    .split(/;\s*(?:\r?\n|$)/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  const statements: string[] = [];
+  let current = '';
+  let dollarTag: string | null = null;
+  let i = 0;
+
+  while (i < sql.length) {
+    const char = sql[i]!;
+
+    if (dollarTag === null) {
+      // Not inside a dollar-quoted block: check for an opening tag.
+      const tag = matchDollarTag(sql, i);
+      if (tag !== null) {
+        dollarTag = tag;
+        current += tag;
+        i += tag.length;
+        continue;
+      }
+
+      if (char === ';') {
+        pushStatement(statements, current);
+        current = '';
+        i += 1;
+        continue;
+      }
+
+      current += char;
+      i += 1;
+      continue;
+    }
+
+    // Inside a dollar-quoted block: only the matching closing tag ends it.
+    if (sql.startsWith(dollarTag, i)) {
+      current += dollarTag;
+      i += dollarTag.length;
+      dollarTag = null;
+      continue;
+    }
+
+    current += char;
+    i += 1;
+  }
+
+  pushStatement(statements, current);
+  return statements;
+}
+
+/**
+ * If a dollar-quote tag (`$$` or `$name$`) begins at position `pos`, return the
+ * full tag text (including both `$`). Otherwise return null. A tag name may
+ * contain letters, digits, and underscores but must not start with a digit,
+ * per PostgreSQL dollar-quoting rules.
+ */
+function matchDollarTag(sql: string, pos: number): string | null {
+  if (sql[pos] !== '$') {
+    return null;
+  }
+  let j = pos + 1;
+  while (j < sql.length) {
+    const c = sql[j]!;
+    if (c === '$') {
+      const name = sql.slice(pos + 1, j);
+      if (name.length > 0 && /^[0-9]/.test(name)) {
+        return null; // tag name cannot start with a digit
+      }
+      return sql.slice(pos, j + 1);
+    }
+    if (!/[A-Za-z0-9_]/.test(c)) {
+      return null; // invalid char in tag name -> not a dollar-quote
+    }
+    j += 1;
+  }
+  return null; // no closing `$` for the tag
+}
+
+function pushStatement(statements: string[], raw: string): void {
+  const trimmed = raw.trim();
+  if (trimmed.length > 0) {
+    statements.push(trimmed);
+  }
 }

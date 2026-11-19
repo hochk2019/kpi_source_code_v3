@@ -275,6 +275,111 @@ describe('MigrationEngine (SQLite adapter)', () => {
 });
 
 // ---------------------------------------------------------------------------
+// splitStatements behaviour (tested indirectly via a recording fake adapter)
+//
+// splitStatements is private, so we assert on the statements passed to
+// adapter.runInTransaction when applyPending runs a migration.
+// ---------------------------------------------------------------------------
+
+describe('splitStatements (dollar-quote aware, via recording adapter)', () => {
+  function createRecordingAdapter() {
+    const runs = [];
+    return {
+      runs,
+      adapter: {
+        async ensureMetadataTable() {},
+        async runInTransaction(statements) {
+          runs.push(statements);
+        },
+        async getAppliedMigrations() {
+          return [];
+        },
+        async recordApplied() {},
+        async markRolledBack() {},
+      },
+    };
+  }
+
+  async function statementsFor(upSql) {
+    const { runs, adapter } = createRecordingAdapter();
+    const engine = createMigrationEngine(adapter, [
+      makeMigration(1, 'test', upSql, 'DROP TABLE noop'),
+    ]);
+    await engine.applyPending();
+    expect(runs.length).toBe(1);
+    return runs[0];
+  }
+
+  it('keeps a PL/pgSQL $$ ... $$ body as a single statement', async () => {
+    const upSql = `
+CREATE OR REPLACE FUNCTION update_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+    `.trim();
+
+    const statements = await statementsFor(upSql);
+    expect(statements.length).toBe(1);
+    expect(statements[0]).toContain('$$');
+    // The internal semicolons must NOT have split the body.
+    expect(statements[0]).toContain('NEW.updated_at = NOW();');
+    expect(statements[0]).toContain('RETURN NEW;');
+    expect(statements[0]).toContain('LANGUAGE plpgsql');
+  });
+
+  it('respects named dollar tags $func$ ... $func$', async () => {
+    const upSql = `
+CREATE FUNCTION f() RETURNS void AS $func$
+BEGIN
+  PERFORM 1;
+  PERFORM 2;
+END;
+$func$ LANGUAGE plpgsql;
+CREATE INDEX idx_after ON t (col)
+    `.trim();
+
+    const statements = await statementsFor(upSql);
+    expect(statements.length).toBe(2);
+    expect(statements[0]).toContain('$func$');
+    expect(statements[0]).toContain('PERFORM 1;');
+    expect(statements[0]).toContain('PERFORM 2;');
+    expect(statements[1]).toBe('CREATE INDEX idx_after ON t (col)');
+  });
+
+  it('splits ordinary multi-statement SQL on semicolons', async () => {
+    const upSql = `
+CREATE TABLE multi_a (id INTEGER PRIMARY KEY);
+CREATE TABLE multi_b (id INTEGER PRIMARY KEY);
+CREATE INDEX idx_b ON multi_b (id)
+    `.trim();
+
+    const statements = await statementsFor(upSql);
+    expect(statements.length).toBe(3);
+    expect(statements[0]).toBe('CREATE TABLE multi_a (id INTEGER PRIMARY KEY)');
+    expect(statements[1]).toBe('CREATE TABLE multi_b (id INTEGER PRIMARY KEY)');
+    expect(statements[2]).toBe('CREATE INDEX idx_b ON multi_b (id)');
+  });
+
+  it('keeps a final statement that has no trailing semicolon', async () => {
+    const upSql = 'CREATE TABLE only_one (id INTEGER PRIMARY KEY)';
+    const statements = await statementsFor(upSql);
+    expect(statements).toEqual(['CREATE TABLE only_one (id INTEGER PRIMARY KEY)']);
+  });
+
+  it('drops empty statements produced by trailing/duplicate semicolons', async () => {
+    const upSql = 'CREATE TABLE a (id INT);; CREATE TABLE b (id INT);';
+    const statements = await statementsFor(upSql);
+    expect(statements).toEqual([
+      'CREATE TABLE a (id INT)',
+      'CREATE TABLE b (id INT)',
+    ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // PostgreSQL adapter mock tests
 // ---------------------------------------------------------------------------
 

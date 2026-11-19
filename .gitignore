@@ -20,3 +20,10 @@ test-results/
 .claude/
 !.claude/skills/gitnexus/
 reports/contract-report.json
+
+# v4-production-write-cutover local operator artifacts (never commit)
+.env.cutover.local
+docker-compose.cutover.yml
+.cutover/
+evidence/cutover/
+backend-v4-start.log

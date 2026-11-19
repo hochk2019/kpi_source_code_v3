@@ -30,6 +30,16 @@ export function resolveApiRuntimeConfig(input = {}, env = process.env) {
     persistenceMode,
     postgresUrl: resolvePostgresUrl(input.postgresUrl ?? env.KPI_API_POSTGRES_URL),
     postgresLegacySqliteFallback,
+    postgresSecretRef: resolveOptionalString(
+      input.postgresSecretRef ?? env.KPI_API_POSTGRES_SECRET_REF,
+    ),
+    postgresSecretVersion: resolveOptionalString(
+      input.postgresSecretVersion ?? env.KPI_API_POSTGRES_SECRET_VERSION,
+    ),
+    postgresResourceId: resolveOptionalString(
+      input.postgresResourceId ?? env.KPI_API_POSTGRES_RESOURCE_ID,
+    ),
+    postgresTlsMode: resolveTlsMode(input.postgresTlsMode ?? env.KPI_API_POSTGRES_TLS_MODE),
     importerCompatGuardMode: resolveImporterCompatGuardMode(
       input.importerCompatGuardMode ?? env.KPI_API_IMPORTER_COMPAT_GUARD_MODE,
     ),
@@ -112,6 +122,33 @@ function resolveBooleanFlag(value) {
   }
 
   return normalized === "1" || normalized === "true" || normalized === "yes" || normalized === "on";
+}
+
+const SUPPORTED_TLS_MODES = new Set([
+  "disable",
+  "allow",
+  "prefer",
+  "require",
+  "verify-ca",
+  "verify-full",
+]);
+
+function resolveOptionalString(value) {
+  const normalized = typeof value === "string" ? value.trim() : "";
+  return normalized || null;
+}
+
+function resolveTlsMode(value) {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (!normalized) {
+    return null;
+  }
+
+  if (!SUPPORTED_TLS_MODES.has(normalized)) {
+    throw new Error(`Invalid API postgres TLS mode: ${normalized}`);
+  }
+
+  return normalized;
 }
 
 function resolveImporterCompatGuardMode(value) {

@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { existsSync } from "node:fs";
 
 import { resolveApiProjectRoot, resolveApiRuntimeConfig } from "./apiRuntimeConfig.js";
+import { evaluatePostgresReadiness, assertPostgresReady } from "./postgresReadiness.js";
 
 const EXPORT_AUDIT_DEFAULT_LIMIT = 50;
 const EXPORT_AUDIT_MAX_LIMIT = 200;
@@ -200,6 +201,8 @@ export async function startApiServer(options = {}) {
     throw new Error("KPI_API_POSTGRES_URL is required when KPI_API_PERSISTENCE_MODE=postgres.");
   }
 
+  const provisioningEvidence = evaluatePostgresProvisioningReadiness(options, config);
+
   const buildOptions = {
     dbFile: config.dbFile,
     importerCompatGuardMode: config.importerCompatGuardMode,
@@ -229,8 +232,62 @@ export async function startApiServer(options = {}) {
     server,
     close,
     config,
+    provisioningEvidence,
     listenAddress: formatListenAddress(server.address()),
   };
+}
+
+/**
+ * Evaluate fail-closed PostgreSQL provisioning readiness at startup and emit
+ * redacted provisioning evidence.
+ *
+ * Readiness enforcement is opt-in so the default SQLite dual-write path and
+ * existing test harnesses are unaffected: it activates only when
+ * `options.requirePostgresReadiness` (or `KPI_API_POSTGRES_READINESS_REQUIRED`)
+ * is set. When active in postgres mode and the probe is not `ready`, startup
+ * refuses (fail-closed) and the PostgreSQL write route never opens.
+ *
+ * The connectivity / least-privilege probe results are injected by the caller
+ * (operator-supplied, already-collected). No raw secret or connection string
+ * is required, read, or logged here.
+ *
+ * @returns {object | null} redacted provisioning evidence, or null when the
+ *   probe is not applicable (non-postgres mode).
+ */
+function evaluatePostgresProvisioningReadiness(options, config, env = process.env) {
+  if (config.persistenceMode !== "postgres") {
+    return null;
+  }
+
+  const probe = options.postgresProvisioningProbe ?? {};
+  const readiness = evaluatePostgresReadiness({
+    config,
+    planId: options.cutoverPlanId ?? probe.planId ?? "unspecified-plan",
+    targetEnvironmentId:
+      options.targetEnvironmentId ?? probe.targetEnvironmentId ?? config.targetEnvironmentId ?? "unspecified-env",
+    correlationId: probe.correlationId ?? `startup-${Date.now()}`,
+    collectedAt: probe.collectedAt,
+    connectivity: probe.connectivity,
+    leastPrivilege: probe.leastPrivilege,
+  });
+
+  const required =
+    options.requirePostgresReadiness ??
+    resolveReadinessRequiredFlag(env.KPI_API_POSTGRES_READINESS_REQUIRED);
+
+  if (required) {
+    assertPostgresReady(readiness);
+  }
+
+  return readiness.evidence;
+}
+
+function resolveReadinessRequiredFlag(value) {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return normalized === "1" || normalized === "true" || normalized === "yes" || normalized === "on";
 }
 
 function listenApp(app, config) {

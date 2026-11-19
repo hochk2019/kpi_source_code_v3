@@ -1,0 +1,514 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 **[CODE]** Tạo contract CutoverPlan, EvidenceLedger, rollout group, route transition, health và redacted evidence; thêm persistence abstraction để lưu immutable audit/evidence theo `planId` và `targetEnvironmentId`.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302957653
+      },
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302996031
+      }
+    ],
+    "1.2 **[CODE]** Viết verifier inventory/staging nhận manifest thay đổi, staged path/hunk và kết quả whitespace; enforce một entry hợp lệ mỗi thay đổi và hard-exclude `data/storage.sqlite`, `backend-v4-start.log`.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302957694
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790303861290
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790304446893
+      }
+    ],
+    "1.3 **[CODE — PBT]** Viết property test cho **Property 1: Inventory và staging an toàn**, tối thiểu 100 iterations.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302957732
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790304456885
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305016427
+      }
+    ],
+    "2.1 **[CODE]** Mở rộng `apps/api/src/apiRuntimeConfig.js` và startup/readiness gần `apps/api/src/startApiServer.js` để nhận secret reference/config identity đã redaction, validate mode PostgreSQL/TLS và tạo provisioning evidence fail-closed.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302957805
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790303863176
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790304449229
+      }
+    ],
+    "2.2 **[CODE]** Bổ sung runtime schema manifest, migration evidence adapter và read-only schema-version probe quanh `server-v4/src/migration/migrationEngine.ts`.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302957843
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790304458281
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305017684
+      }
+    ],
+    "2.3 **[CODE]** Tạo collector/auditor evidence trạng thái v4 hiện tại và comparator V3 isolation, chỉ xuất runtime source, persistence identity, secret fingerprint/ref, dataset identity và access identity đã redaction cho **cả V3 lẫn target**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302957891
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790303864843
+      }
+    ],
+    "2.4 **[CODE — PBT]** Viết property test cho **Property 2: Provisioning failure fail-closed**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302957929
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790304459690
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305018642
+      }
+    ],
+    "2.5 **[CODE — PBT]** Viết property test cho **Property 3: Migration có thứ tự, metadata và schema gate**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302957969
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305026948
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305359577
+      }
+    ],
+    "2.6 **[CODE — PBT]** Viết property test cho **Property 13: V3 isolation yêu cầu khác biệt bốn chiều (FOUR-dimensional)**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958005
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790304460845
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305020188
+      }
+    ],
+    "3.1 **[CODE]** Định nghĩa `DataMigrationManifest` versioned: plan/snapshot/schema versions, allowlisted dataset, keys, business fields, mapping, transformation/version, expected count, ownership và classification.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958042
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305028086
+      }
+    ],
+    "3.2 **[CODE]** Bọc `server-v4/src/migration/dataMigrator.ts` bằng production cutover runner có plan/dataset lock, allowlist mapping, batch idempotency, checkpoint binding và evidence counters.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958080
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305367162
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305783934
+      }
+    ],
+    "3.3 **[CODE]** Hiện thực reconciliation reporter theo dataset/partition so sánh count, missing/extra/duplicate keys, canonical business fields và checksum; lưu discrepancy redacted, report mới và health outcome.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958134
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305791757
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790306517123
+      }
+    ],
+    "3.4 **[CODE — PBT]** Viết property test cho **Property 4: Manifest backfill bảo toàn scope**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958189
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305792993
+      }
+    ],
+    "3.5 **[CODE — PBT]** Viết property test cho **Property 5: Reconciliation phát hiện mọi sai khác trong scope**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958228
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790306525032
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790307243895
+      }
+    ],
+    "4.1 **[CODE]** Xây dựng `RolloutStateMachine` và `WriteRouter` dùng route table versioned trong plan để resolve operation/module sang group, không tin group từ user input.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958270
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790306526384
+      }
+    ],
+    "4.2 **[CODE]** Thêm `DualWriteCoordinator` cho state `dual-write-baking`: SQLite primary + PostgreSQL shadow, correlation/idempotency, timeout/retry provenance và explicit partial-failure policy.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958309
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790307253517
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790307742885
+      }
+    ],
+    "4.3 **[CODE]** Tạo journal/metric aggregation và bake evaluator theo group/environment: error ratio, p50/p95/p99 latency, mismatch, queue depth/age, telemetry missing, sample size và duration/threshold policy.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958349
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790307751810
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790308581232
+      }
+    ],
+    "4.4 **[CODE — PBT]** Viết property test cho **Property 6: Dual-write journal đầy đủ theo request**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958390
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790307753208
+      }
+    ],
+    "4.5 **[CODE — PBT]** Viết property test cho **Property 7: Bake chỉ pass khi toàn bộ ngưỡng đạt**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958432
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790308706112
+      }
+    ],
+    "4.6 **[CODE — PBT]** Viết property test cho **Property 8: Transition route có audit và PostgreSQL primary**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958477
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790307254205
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790307743949
+      }
+    ],
+    "5.1 **[CODE]** Tạo `DeclarationCutoverPolicy` versioned/approved và `DeclarationMigrationGuard` trước mọi SQLite importer write; lookup migrated marker thuộc scope đã duyệt.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958522
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790307754589
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790308579584
+      }
+    ],
+    "5.2 **[CODE — PBT]** Viết property test cho **Property 10: Declaration chỉ route khi guard đầy đủ**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958561
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790308707512
+      }
+    ],
+    "6.1 **[CODE]** Hiện thực health projection/dashboard API theo group/environment và alert adapter cho transition `blocked`/`degraded`.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958602
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790308708770
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790309315488
+      }
+    ],
+    "6.2 **[CODE]** Thêm rollback command/audit chọn confirmed route mới nhất của đúng group, yêu cầu actor/approver/reason/incident/correlation và atomically chuyển route rồi giữ `degraded`.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958643
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790309327994
+      }
+    ],
+    "6.3 **[CODE]** Hiện thực `FreshGateEvaluator` kiểm completeness/freshness/plan-target match/status của provisioning, schema, manifest/backfill/reconciliation, bake, declaration guard, V3 isolation và rollback evidence; ghi unmet-condition list/approval audit/authorized groups.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958683
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790309900740
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790310384381
+      }
+    ],
+    "6.4 **[CODE — PBT]** Viết property test cho **Property 11: Health projection không báo ready sai**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958722
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790309902074
+      }
+    ],
+    "6.5 **[CODE — PBT]** Viết property test cho **Property 12: Rollback dùng confirmed route và giữ degraded**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958761
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790309903258
+      }
+    ],
+    "6.6 **[CODE — PBT]** Viết property test cho **Property 9: Fresh gate là complete, fresh và fail-closed**.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958863
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790310393644
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790310660278
+      }
+    ],
+    "7.1 **[CODE]** Wire control plane, router, coordinator, health và startup thành một runtime path có feature/config gates; thêm final no-fallback validator.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958901
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790310394811
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790311114684
+      }
+    ],
+    "7.2 **[CODE — Integration]** Viết isolated PostgreSQL integration/smoke suite cho provision/TLS/least privilege, ordered migrations, representative manifest backfill/reconciliation, dual-write bake, alert delivery mock, V3 evidence và rollback route-switch rehearsal.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958938
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790311851924
+      }
+    ],
+    "7.3 **[CODE — Release gates]** Thêm automated release gate tập hợp inventory verifier, targeted `tests/server-v4/runtimePersistence.test.js`, test mới cho từng module, typecheck, lint, build, fresh-gate artifact schema validation và mandatory-safety-test policy.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302958977
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790311861536
+      }
+    ],
+    "7.4 **[CODE — R6.4 completion record]** Hiện thực production-cutover completion recorder và acceptance test, chỉ tạo immutable completion record khi **mọi** rollout group được khai báo trong `CutoverPlan` đang ở `postgres-primary` và health cấp environment là `ready`.": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302959020
+      },
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790319262224
+      }
+    ],
+    "8. Final release checkpoint — chỉ sau 7.3 và 7.4": [
+      {
+        "executionId": "17d24c28-f75a-4312-b5d6-30e17f906a11",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790302959059
+      }
+    ],
+    "1. Xây dựng baseline safety và control-plane contracts": [
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305016487
+      }
+    ],
+    "2. Hiện thực PostgreSQL readiness, schema gate và evidence audit": [
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790305359652
+      }
+    ],
+    "3. Thêm manifest, backfill an toàn và reconciliation có thể truy vết": [
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790307243981
+      }
+    ],
+    "6. Hoàn thiện health, alert, rollback và fresh approval gate": [
+      {
+        "executionId": "8ede77cc-4018-4368-9c11-a1fb63a95253",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1790310660427
+      }
+    ]
+  }
+}
