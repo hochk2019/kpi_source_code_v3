@@ -1,9 +1,17 @@
 // @vitest-environment node
-import { describe, it, expect, vi } from 'vitest';
+import Database from 'better-sqlite3';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { createStandaloneEcusBridgeHttpHandler } from '../../apps/ecus-bridge/src/bridgeHttpServer.js';
-import { createHealthMonitor, checkStaleData, computeStats } from '../../apps/ecus-bridge/src/healthMonitor.js';
+import {
+  createHealthMonitor,
+  isStale,
+  computeDurationStats,
+} from '../../apps/ecus-bridge/src/healthMonitor.js';
 
 /* ---------- Helpers -------------------------------------------------------- */
+
+const FIXED_NOW = '2026-06-01T12:00:00Z';
+const silentLogger = { info: () => {}, warn: () => {}, error: () => {} };
 
 function createMockHost({ health = { ok: true }, busy = false } = {}) {
   return {
@@ -24,10 +32,6 @@ function createMockHost({ health = { ok: true }, busy = false } = {}) {
   };
 }
 
-function createMockRetryEngine(queueDepth = 0) {
-  return { getQueueDepth: vi.fn(async () => queueDepth) };
-}
-
 function fakeRequest(method, path) {
   return { method, url: path, headers: {} };
 }
@@ -43,67 +47,82 @@ function fakeResponse() {
   return res;
 }
 
+const successEntry = (overrides = {}) => ({
+  startedAt: '2026-06-01T11:50:00Z',
+  completedAt: '2026-06-01T11:55:00Z',
+  rowsFetched: 100,
+  rowsCommitted: 100,
+  outcome: 'success',
+  durationMs: 300000,
+  ...overrides,
+});
+
+let db;
+
+beforeEach(() => {
+  db = new Database(':memory:');
+});
+
+afterEach(() => {
+  db.close();
+});
+
+function makeMonitor({ queueDepth = 0, connection = { connected: true } } = {}) {
+  return createHealthMonitor({
+    db,
+    staleThresholdHours: 24,
+    now: () => FIXED_NOW,
+    logger: silentLogger,
+    getQueueDepth: async () => queueDepth,
+    getConnectionStatus: async () => connection,
+  });
+}
 /* ---------- Tests: HealthMonitor unit tests -------------------------------- */
 
 describe('HealthMonitor', () => {
-  describe('checkStaleData (pure function)', () => {
+  describe('isStale (pure function)', () => {
     it('returns true when lastSyncTime is null', () => {
-      expect(checkStaleData(null, 24)).toBe(true);
+      expect(isStale(null, 24, '2026-01-02T00:00:00Z')).toBe(true);
     });
 
     it('returns true when elapsed time exceeds threshold', () => {
-      const lastSync = new Date('2026-01-01T00:00:00Z');
-      const current = new Date('2026-01-02T01:00:00Z'); // 25h later
-      expect(checkStaleData(lastSync, 24, current)).toBe(true);
+      expect(isStale('2026-01-01T00:00:00Z', 24, '2026-01-02T01:00:00Z')).toBe(true); // 25h
     });
 
     it('returns false when within threshold', () => {
-      const lastSync = new Date('2026-01-01T00:00:00Z');
-      const current = new Date('2026-01-01T12:00:00Z'); // 12h later
-      expect(checkStaleData(lastSync, 24, current)).toBe(false);
+      expect(isStale('2026-01-01T00:00:00Z', 24, '2026-01-01T12:00:00Z')).toBe(false); // 12h
     });
 
     it('returns false at exactly the boundary (not exceeded)', () => {
-      const lastSync = new Date('2026-01-01T00:00:00Z');
-      const current = new Date('2026-01-02T00:00:00Z'); // exactly 24h
-      expect(checkStaleData(lastSync, 24, current)).toBe(false);
+      expect(isStale('2026-01-01T00:00:00Z', 24, '2026-01-02T00:00:00Z')).toBe(false); // 24h
     });
 
     it('accepts ISO-8601 string for lastSyncTime', () => {
-      const current = new Date('2026-01-03T00:00:00Z');
-      expect(checkStaleData('2026-01-01T00:00:00Z', 24, current)).toBe(true);
+      expect(isStale('2026-01-01T00:00:00Z', 24, '2026-01-03T00:00:00Z')).toBe(true);
     });
   });
 
-  describe('computeStats (pure function)', () => {
+  describe('computeDurationStats (pure function)', () => {
     it('returns zeros for empty array', () => {
-      expect(computeStats([])).toEqual({ average: 0, p95: 0 });
+      expect(computeDurationStats([])).toEqual({ average: 0, p95: 0 });
     });
 
     it('computes correct average and p95 for a known set', () => {
-      // 20 durations: 1..20
       const durations = Array.from({ length: 20 }, (_, i) => i + 1);
-      const result = computeStats(durations);
+      const result = computeDurationStats(durations);
       expect(result.average).toBe(10.5); // sum(1..20)/20 = 210/20
-      // p95 index = ceil(0.95 * 20) - 1 = ceil(19) - 1 = 18 → sorted[18] = 19
+      // p95 index = ceil(0.95 * 20) - 1 = 18 -> sorted[18] = 19
       expect(result.p95).toBe(19);
     });
 
     it('computes p95 for single element', () => {
-      expect(computeStats([42])).toEqual({ average: 42, p95: 42 });
+      expect(computeDurationStats([42])).toEqual({ average: 42, p95: 42 });
     });
   });
 
   describe('createHealthMonitor integration', () => {
     it('reports unhealthy when no syncs have been recorded (stale data)', async () => {
-      const host = createMockHost({ health: { ok: true } });
-      const retryEngine = createMockRetryEngine(0);
-      const monitor = createHealthMonitor({
-        host,
-        retryEngine,
-        staleThresholdHours: 24,
-        now: () => new Date('2026-06-01T12:00:00Z'),
-      });
+      const monitor = makeMonitor();
 
       const report = await monitor.getHealth();
       expect(report.status).toBe('unhealthy');
@@ -114,24 +133,8 @@ describe('HealthMonitor', () => {
     });
 
     it('reports healthy after a recent successful sync', async () => {
-      const host = createMockHost({ health: { ok: true } });
-      const retryEngine = createMockRetryEngine(0);
-      const fixedNow = new Date('2026-06-01T12:00:00Z');
-      const monitor = createHealthMonitor({
-        host,
-        retryEngine,
-        staleThresholdHours: 24,
-        now: () => fixedNow,
-      });
-
-      monitor.recordSync({
-        startedAt: '2026-06-01T11:50:00Z',
-        completedAt: '2026-06-01T11:55:00Z',
-        rowsFetched: 100,
-        rowsCommitted: 100,
-        outcome: 'success',
-        durationMs: 300000,
-      });
+      const monitor = makeMonitor();
+      await monitor.recordSync(successEntry());
 
       const report = await monitor.getHealth();
       expect(report.status).toBe('healthy');
@@ -142,24 +145,8 @@ describe('HealthMonitor', () => {
     });
 
     it('reports degraded when queue has items', async () => {
-      const host = createMockHost({ health: { ok: true } });
-      const retryEngine = createMockRetryEngine(3);
-      const fixedNow = new Date('2026-06-01T12:00:00Z');
-      const monitor = createHealthMonitor({
-        host,
-        retryEngine,
-        staleThresholdHours: 24,
-        now: () => fixedNow,
-      });
-
-      monitor.recordSync({
-        startedAt: '2026-06-01T11:50:00Z',
-        completedAt: '2026-06-01T11:55:00Z',
-        rowsFetched: 50,
-        rowsCommitted: 50,
-        outcome: 'success',
-        durationMs: 300000,
-      });
+      const monitor = makeMonitor({ queueDepth: 3 });
+      await monitor.recordSync(successEntry({ rowsFetched: 50, rowsCommitted: 50 }));
 
       const report = await monitor.getHealth();
       expect(report.status).toBe('degraded');
@@ -167,26 +154,10 @@ describe('HealthMonitor', () => {
     });
 
     it('includes degradationDetails when SQL Server reports degradation (Req 10.5)', async () => {
-      const host = createMockHost({
-        health: { ok: false, state: 'degraded', message: 'High CPU on SQL Server' },
+      const monitor = makeMonitor({
+        connection: { connected: true, degraded: true, details: 'High CPU on SQL Server' },
       });
-      const retryEngine = createMockRetryEngine(0);
-      const fixedNow = new Date('2026-06-01T12:00:00Z');
-      const monitor = createHealthMonitor({
-        host,
-        retryEngine,
-        staleThresholdHours: 24,
-        now: () => fixedNow,
-      });
-
-      monitor.recordSync({
-        startedAt: '2026-06-01T11:50:00Z',
-        completedAt: '2026-06-01T11:55:00Z',
-        rowsFetched: 100,
-        rowsCommitted: 100,
-        outcome: 'success',
-        durationMs: 300000,
-      });
+      await monitor.recordSync(successEntry());
 
       const report = await monitor.getHealth();
       expect(report.connectionStatus).toBe('degraded');
@@ -194,22 +165,17 @@ describe('HealthMonitor', () => {
     });
 
     it('increments errorCount on failure outcomes', async () => {
-      const monitor = createHealthMonitor({
-        staleThresholdHours: 24,
-        now: () => new Date('2026-06-01T12:00:00Z'),
-      });
-
-      monitor.recordSync({
-        startedAt: '2026-06-01T11:50:00Z',
-        completedAt: '2026-06-01T11:55:00Z',
+      const monitor = makeMonitor();
+      await monitor.recordSync(successEntry({
         rowsFetched: 0,
         rowsCommitted: 0,
         outcome: 'failure',
         errorMessage: 'Connection timeout',
         durationMs: 5000,
-      });
+      }));
 
-      expect(monitor.getErrorCount()).toBe(1);
+      const report = await monitor.getHealth();
+      expect(report.errorCount).toBe(1);
     });
   });
 });
@@ -217,35 +183,19 @@ describe('HealthMonitor', () => {
 /* ---------- Tests: Health HTTP endpoint ------------------------------------ */
 
 describe('GET /health endpoint with HealthMonitor', () => {
+  async function callHealth(deps) {
+    const handler = createStandaloneEcusBridgeHttpHandler(deps);
+    const res = fakeResponse();
+    await handler(fakeRequest('GET', '/health'), res);
+    return res;
+  }
+
   it('returns full HealthReport JSON when healthMonitor is provided', async () => {
     const host = createMockHost({ health: { ok: true } });
-    const retryEngine = createMockRetryEngine(0);
-    const fixedNow = new Date('2026-06-01T12:00:00Z');
-    const healthMonitor = createHealthMonitor({
-      host,
-      retryEngine,
-      staleThresholdHours: 24,
-      now: () => fixedNow,
-    });
+    const healthMonitor = makeMonitor();
+    await healthMonitor.recordSync(successEntry({ rowsFetched: 200, rowsCommitted: 200 }));
 
-    // Record a recent successful sync
-    healthMonitor.recordSync({
-      startedAt: '2026-06-01T11:50:00Z',
-      completedAt: '2026-06-01T11:55:00Z',
-      rowsFetched: 200,
-      rowsCommitted: 200,
-      outcome: 'success',
-      durationMs: 300000,
-    });
-
-    const handler = createStandaloneEcusBridgeHttpHandler({
-      host,
-      healthMonitor,
-    });
-
-    const req = fakeRequest('GET', '/health');
-    const res = fakeResponse();
-    await handler(req, res);
+    const res = await callHealth({ host, healthMonitor });
 
     expect(res.statusCode).toBe(200);
     expect(res.body.ok).toBe(true);
@@ -262,22 +212,12 @@ describe('GET /health endpoint with HealthMonitor', () => {
 
   it('returns 503 when health status is unhealthy', async () => {
     const host = createMockHost({ health: { ok: false, state: 'error', message: 'SQL down' } });
-    const retryEngine = createMockRetryEngine(5);
-    const healthMonitor = createHealthMonitor({
-      host,
-      retryEngine,
-      staleThresholdHours: 24,
-      now: () => new Date('2026-06-01T12:00:00Z'),
+    const healthMonitor = makeMonitor({
+      queueDepth: 5,
+      connection: { connected: false, details: 'SQL down' },
     });
 
-    const handler = createStandaloneEcusBridgeHttpHandler({
-      host,
-      healthMonitor,
-    });
-
-    const req = fakeRequest('GET', '/health');
-    const res = fakeResponse();
-    await handler(req, res);
+    const res = await callHealth({ host, healthMonitor });
 
     expect(res.statusCode).toBe(503);
     expect(res.body.ok).toBe(false);
@@ -287,11 +227,8 @@ describe('GET /health endpoint with HealthMonitor', () => {
 
   it('falls back to legacy host.getStatus when no healthMonitor', async () => {
     const host = createMockHost({ health: { ok: true } });
-    const handler = createStandaloneEcusBridgeHttpHandler({ host });
 
-    const req = fakeRequest('GET', '/health');
-    const res = fakeResponse();
-    await handler(req, res);
+    const res = await callHealth({ host });
 
     expect(res.statusCode).toBe(200);
     expect(res.body.ok).toBe(true);
@@ -303,33 +240,12 @@ describe('GET /health endpoint with HealthMonitor', () => {
     const host = createMockHost({
       health: { ok: false, state: 'degraded', message: 'Disk I/O latency high' },
     });
-    const retryEngine = createMockRetryEngine(0);
-    const fixedNow = new Date('2026-06-01T12:00:00Z');
-    const healthMonitor = createHealthMonitor({
-      host,
-      retryEngine,
-      staleThresholdHours: 24,
-      now: () => fixedNow,
+    const healthMonitor = makeMonitor({
+      connection: { connected: true, degraded: true, details: 'Disk I/O latency high' },
     });
+    await healthMonitor.recordSync(successEntry({ rowsFetched: 50, rowsCommitted: 50 }));
 
-    // Record a recent sync so it's not stale
-    healthMonitor.recordSync({
-      startedAt: '2026-06-01T11:50:00Z',
-      completedAt: '2026-06-01T11:55:00Z',
-      rowsFetched: 50,
-      rowsCommitted: 50,
-      outcome: 'success',
-      durationMs: 300000,
-    });
-
-    const handler = createStandaloneEcusBridgeHttpHandler({
-      host,
-      healthMonitor,
-    });
-
-    const req = fakeRequest('GET', '/health');
-    const res = fakeResponse();
-    await handler(req, res);
+    const res = await callHealth({ host, healthMonitor });
 
     expect(res.body.degradationDetails).toBe('Disk I/O latency high');
     expect(res.body.connectionStatus).toBe('degraded');

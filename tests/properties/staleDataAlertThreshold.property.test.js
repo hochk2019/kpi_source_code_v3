@@ -22,6 +22,7 @@ const arbISOTimestamp = fc
   .date({
     min: new Date('2020-01-01T00:00:00Z'),
     max: new Date('2030-12-31T23:59:59Z'),
+    noInvalidDate: true, // fast-check may otherwise emit Invalid Date -> toISOString throws RangeError
   })
   .map((d) => d.toISOString());
 

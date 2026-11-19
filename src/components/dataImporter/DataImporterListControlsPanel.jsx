@@ -14,11 +14,6 @@ export default function DataImporterListControlsPanel({
   mode = "saved",
   previewSource = null,
   total = 0,
-  canEdit = false,
-  canOverwriteData = false,
-  autoAssignStaff = false,
-  upsert11 = false,
-  overwrite = false,
   pageSize = 20,
   query = "",
   visibleColumnCount = 0,
@@ -29,9 +24,6 @@ export default function DataImporterListControlsPanel({
   duplicateWorkflowControlsProps = {},
   gridToolbarControlsProps = {},
   selectionActionsProps = {},
-  onAutoAssignStaffChange,
-  onUpsert11Change,
-  onOverwriteToggle,
   onOpenColumnConfig,
 }) {
   const isSyncPreview = mode === "preview" && previewSource === "sync";
@@ -55,39 +47,6 @@ export default function DataImporterListControlsPanel({
           </>
         }
       />
-
-      {canEdit && !isSyncPreview ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1">
-            <input
-              type="checkbox"
-              checked={autoAssignStaff}
-              onChange={(event) => onAutoAssignStaffChange?.(event.target.checked)}
-            />
-            <span>Tự gán nhân viên theo MST nếu trống (ON)</span>
-          </label>
-
-          <label className="flex items-center gap-1">
-            <input
-              type="checkbox"
-              checked={upsert11}
-              onChange={(event) => onUpsert11Change?.(event.target.checked)}
-            />
-            <span>Upsert theo 11 số đầu của Số tờ khai</span>
-          </label>
-
-          {canOverwriteData ? (
-            <label className="flex items-center gap-1 text-amber-700">
-              <input
-                type="checkbox"
-                checked={overwrite}
-                onChange={(event) => onOverwriteToggle?.(event.target.checked)}
-              />
-              <span>Ghi đè toàn bộ dữ liệu hiện có</span>
-            </label>
-          ) : null}
-        </div>
-      ) : null}
 
       <form
         aria-label="Bộ lọc tờ khai import"

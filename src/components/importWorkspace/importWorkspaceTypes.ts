@@ -1,0 +1,187 @@
+/** Kiểu dữ liệu frontend của khu vực Nhập liệu tờ khai (design: Data Models → Frontend). */
+
+export type ImportRowAction = 'insert' | 'update' | 'unchanged' | 'locked';
+
+export interface ImportPreviewSummary {
+  /** Số dòng nhận (file: rows.length; ECUS: số dòng lấy được). */
+  received: number;
+  toInsert: number;
+  toUpdate: number;
+  unchanged: number;
+  reviewLocked: number;
+  invalid: number;
+  filteredByTaxCode: number;
+}
+
+export interface ImportPreviewRow {
+  key: string;
+  so_tk: string;
+  so_tk_full?: string;
+  nhanh: string;
+  date: string;
+  mst: string;
+  cong_ty?: string;
+  loai_hinh?: string;
+  num_items?: number;
+  source_row_number?: number;
+  status: 'new' | 'existing';
+  locked: boolean;
+  changedFields: string[];
+  action: ImportRowAction;
+}
+
+export interface ImportPreviewIssue {
+  rowNumber: number | null;
+  code: 'missing_so_tk' | 'invalid_date' | 'invalid_row';
+  message: string;
+}
+
+export interface ImportPreview {
+  source: 'file' | 'ecus';
+  summary: ImportPreviewSummary;
+  rows: ImportPreviewRow[];
+  rowsTruncated: boolean;
+  limited: boolean;
+  issues: ImportPreviewIssue[];
+  issuesTruncated: boolean;
+  fetched: number;
+  range: { from: string; to: string };
+  previewHash: string;
+}
+
+export interface ImportCommitResult {
+  fetched: number;
+  imported: number;
+  updated: number;
+  skipped: number;
+  reviewLocked: number;
+  runAt: string;
+  actor: string;
+  reason: string;
+  jobId?: string;
+}
+
+export type ImportJobStatus = 'queued' | 'running' | 'completed' | 'failed';
+
+export interface ImportJob {
+  id: string;
+  source: 'ecus' | 'file';
+  status: ImportJobStatus;
+  actor: string;
+  reason: string;
+  fileName: string | null;
+  rowCount: number | null;
+  from: string;
+  to: string;
+  includeTaxCodes: string[];
+  excludeTaxCodes: string[];
+  createdAt: string;
+  updatedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  step?: string;
+  progress?: number;
+  result: ImportCommitResult | null;
+  error: { message: string; code?: string; number?: number } | null;
+}
+
+export type MappedImportRow = Record<string, unknown> & {
+  so_tk?: string;
+  date?: string;
+  source_row_number: number;
+};
+
+/* ───────── Cấu hình nguồn (bảng "Form cấu hình nguồn") ───────── */
+
+export type EcusScheduleMode = 'minutes' | 'hours' | 'daily' | 'custom';
+
+export interface EcusSchedulePreset {
+  mode: EcusScheduleMode;
+  value: number;
+  time: string;
+  cron: string;
+}
+
+export interface EcusConnectionConfig {
+  server?: string;
+  database?: string;
+  user?: string;
+  /** Server luôn trả chuỗi rỗng; dùng `hasPassword` để biết đã lưu mật khẩu. */
+  password?: string;
+  port?: number;
+  requestTimeout?: number;
+  hasPassword?: boolean;
+  options: {
+    encrypt: boolean;
+    trustServerCertificate: boolean;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+export interface EcusSyncConfig {
+  enabled: boolean;
+  schedule: string;
+  schedulePreset: EcusSchedulePreset;
+  rangeDays: number;
+  preferMonthFirst: boolean;
+  includeTaxCodes: string[];
+  excludeTaxCodes: string[];
+  connection: EcusConnectionConfig;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+  [key: string]: unknown;
+}
+
+/** Phản hồi `GET /imports/ecus-status`. */
+export interface EcusStatus {
+  backend: { ok: boolean; state: string; checkedAt: string };
+  database: Record<string, unknown>;
+  config: EcusSyncConfig;
+}
+
+export interface CoCodeConfig {
+  version: number;
+  whitelist: string[];
+  blacklist: string[];
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface CoDiscrepancyConfig {
+  enabled: boolean;
+  cron: string;
+  rangeDays: number;
+  threshold: number;
+  sampleLimit: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface CoDiscrepancyState {
+  lastRunAt: string | null;
+  range: { from: string; to: string } | null;
+  mismatchCount: number;
+  totalChecked: number;
+  status: string;
+  error: string | null;
+  durationMs: number;
+  mismatches: unknown[];
+  triggered: boolean;
+  limited: boolean;
+  actor: string | null;
+  reason: string | null;
+}
+
+export interface CoDiscrepancyPayload {
+  config: CoDiscrepancyConfig;
+  state: CoDiscrepancyState;
+}
+
+export interface DeclarationAlertConfig {
+  enabled: boolean;
+  thresholdDays: number;
+  autoResolveReviewed: boolean;
+  /** Chỉ đọc. */
+  channel: string;
+}

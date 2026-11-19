@@ -38,9 +38,6 @@ function createProps(overrides = {}) {
     canManageAlerts: true,
     canReviewAlerts: true,
     cardGridColumns: 3,
-    coCodeConfig: { enabled: true },
-    coDiscrepancyForm: { enabled: true },
-    coDiscrepancyState: { enabled: true },
     coMismatchKeySet: new Set(),
     columnHiddenSet: new Set(),
     columnWidths: {},
@@ -183,10 +180,8 @@ describe("useDataImporterResultsSurface", () => {
       props.rawRows,
       ["row-1"],
       props.selectedKeys,
-      props.coDiscrepancyState,
+      props.coMismatchKeySet,
       props.syncConfig,
-      props.coCodeConfig,
-      props.coDiscrepancyForm,
       props.mode,
     ]);
 

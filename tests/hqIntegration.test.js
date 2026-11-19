@@ -27,8 +27,6 @@ import {
 
   MST_KEY,
 
-  saveDeclRows,
-
   getDeclRows,
 
   upsertHQAgencies,
@@ -40,6 +38,7 @@ import {
   getHQAgencies,
 
 } from '@/lib/store.js';
+import { seedDeclRows } from './helpers/seedDeclRows.js';
 
 import { clearStorageCache, setItem as setSharedItem } from '@/lib/storageClient.js';
 
@@ -73,9 +72,9 @@ describe('Tích hợp dữ liệu Đại lý HQ & import', () => {
 
     const samples = seedSampleDeclarations({ actor: 'integration-test', count: 8 });
 
-    await new Promise((r) => setTimeout(r, 0)); // flush async saveDeclRows from seedSampleDeclarations
+    await new Promise((r) => setTimeout(r, 0)); // flush async seedSampleDeclarations
 
-    await saveDeclRows(samples, { overwrite: true, actor: 'integration-test' });
+    seedDeclRows(samples);
 
 
 
@@ -247,7 +246,7 @@ describe('Tích hợp dữ liệu Đại lý HQ & import', () => {
 
 
 
-  it('saveDeclRows tự gắn công ty và đại lý theo bảng Đại lý HQ hiện hành', async () => {
+  it('getDeclRows tự gắn công ty và đại lý theo bảng Đại lý HQ hiện hành', async () => {
 
     await upsertHQAgencies(
 
@@ -263,9 +262,7 @@ describe('Tích hợp dữ liệu Đại lý HQ & import', () => {
 
 
 
-    await saveDeclRows(
-
-      [
+    seedDeclRows([
 
         {
 
@@ -281,11 +278,7 @@ describe('Tích hợp dữ liệu Đại lý HQ & import', () => {
 
         },
 
-      ],
-
-      { overwrite: true, actor: 'import-json' }
-
-    );
+      ]);
 
 
 

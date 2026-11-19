@@ -26,7 +26,7 @@ export const PARITY_COMMAND_CATALOG = Object.freeze([
     id: "import-workflow-regression",
     label: "import workflow regression",
     command:
-      "pnpm exec vitest run tests/dataImporter.preview.test.jsx tests/dataImporterWorkflowGuide.test.jsx tests/useDataImporterWorkflowSession.test.jsx",
+      "pnpm exec vitest run tests/dataImporter.preview.test.jsx tests/importWizard.flow.test.tsx tests/importWorkspace.page.test.tsx tests/useDataImporterWorkflowSession.test.jsx",
     scopes: ["quick", "full"],
   },
   {

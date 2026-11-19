@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { useAppDialog } from "@/hooks/useAppDialog";
+import { messageForImportError } from "@/components/importWorkspace/importApiErrors";
 
 export default function useDataImporterSavedEdits({
   isReadOnlyForEdits = false,
@@ -184,7 +185,9 @@ export default function useDataImporterSavedEdits({
       toast?.success?.("Đã lưu cập nhật cho tờ khai.");
     } catch (error) {
       console.error("Không thể cập nhật tờ khai", error);
-      const fallbackMessage = "Có lỗi xảy ra khi cập nhật. Vui lòng thử lại.";
+      const fallbackMessage = error?.status
+        ? messageForImportError(Number(error.status) || 0, error.code || "", error.message)
+        : "Có lỗi xảy ra khi cập nhật. Vui lòng thử lại.";
       setRowSaveStatus((prev) => ({
         ...prev,
         [rowKey]: { saving: false, error: fallbackMessage },

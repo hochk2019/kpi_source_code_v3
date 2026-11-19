@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { useAppDialog } from "@/hooks/useAppDialog";
+import { messageForImportError } from "@/components/importWorkspace/importApiErrors";
 
 export default function useDataImporterRowMutations({
   actor = "system",
@@ -17,6 +18,7 @@ export default function useDataImporterRowMutations({
   softDeleteDeclRows,
   hardDeleteDeclRows,
   restoreDeclRows,
+  refreshDeclRowsFromServer,
   pushAuditLog,
   setHasUnsaved,
   setSelectedKeys,
@@ -24,6 +26,19 @@ export default function useDataImporterRowMutations({
   fetchAlerts,
 }) {
   const { alert, confirm } = useAppDialog();
+
+  const refreshAfterDelete = useCallback(async () => {
+    try {
+      await refreshDeclRowsFromServer?.();
+    } catch (refreshError) {
+      console.warn("Không thể tải lại tờ khai sau khi xóa", refreshError);
+    }
+  }, [refreshDeclRowsFromServer]);
+
+  const alertDeleteError = useCallback(
+    (err) => alert(messageForImportError(Number(err?.status) || 0, err?.code || "", err?.message)),
+    [alert],
+  );
 
   const deleteRowsByKeys = useCallback(async (keys, { alreadyFiltered = false } = {}) => {
     if (!Array.isArray(keys) || keys.length === 0) return;
@@ -66,7 +81,13 @@ export default function useDataImporterRowMutations({
       allowedKeys = allowed;
     }
 
-    const result = await softDeleteDeclRows(allowedKeys, { actor });
+    let result;
+    try {
+      result = await softDeleteDeclRows(allowedKeys, { actor });
+    } catch (err) {
+      await alertDeleteError(err);
+      return;
+    }
     const parts = [];
 
     if (result.deleted > 0) {
@@ -74,6 +95,9 @@ export default function useDataImporterRowMutations({
     }
     if (result.alreadyDeleted > 0) {
       parts.push(`Bỏ qua ${result.alreadyDeleted.toLocaleString("vi-VN")} tờ khai đã bị xóa trước đó.`);
+    }
+    if (result.reviewLocked > 0) {
+      parts.push(`Bỏ qua ${result.reviewLocked.toLocaleString("vi-VN")} tờ khai đã được rà soát (chỉ quản trị viên được xoá).`);
     }
     if (result.missing > 0) {
       parts.push(`Không tìm thấy ${result.missing.toLocaleString("vi-VN")} tờ khai trong dữ liệu hiện tại.`);
@@ -84,18 +108,21 @@ export default function useDataImporterRowMutations({
     }
 
     if (result.deleted > 0) {
+      await refreshAfterDelete();
       setHasUnsaved(false);
-      loadSavedRows?.();
+      loadSavedRows?.({ bypassConfirm: true });
       fetchAlerts?.();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     actor,
+    alertDeleteError,
     editingRestrictionMessage,
     fetchAlerts,
     filterEditableKeys,
     loadSavedRows,
     pushAuditLog,
+    refreshAfterDelete,
     reviewLockMessage,
     setHasUnsaved,
     softDeleteDeclRows,
@@ -142,11 +169,20 @@ export default function useDataImporterRowMutations({
       allowedKeys = allowed;
     }
 
-    const result = await hardDeleteDeclRows(allowedKeys, { actor });
+    let result;
+    try {
+      result = await hardDeleteDeclRows(allowedKeys, { actor });
+    } catch (err) {
+      await alertDeleteError(err);
+      return;
+    }
     const parts = [];
 
     if (result.removed > 0) {
       parts.push(`Đã xóa vĩnh viễn ${result.removed.toLocaleString("vi-VN")} tờ khai.`);
+    }
+    if (result.reviewLocked > 0) {
+      parts.push(`Bỏ qua ${result.reviewLocked.toLocaleString("vi-VN")} tờ khai đã được rà soát (chỉ quản trị viên được xoá vĩnh viễn).`);
     }
     if (result.missing > 0) {
       parts.push(`Không tìm thấy ${result.missing.toLocaleString("vi-VN")} tờ khai trong dữ liệu hiện tại.`);
@@ -158,20 +194,23 @@ export default function useDataImporterRowMutations({
 
     if (result.removed > 0) {
       const removedSet = new Set(result.keys);
+      await refreshAfterDelete();
       setHasUnsaved(false);
       setSelectedKeys((prev) => prev.filter((key) => !removedSet.has(key)));
-      loadSavedRows?.();
+      loadSavedRows?.({ bypassConfirm: true });
       fetchAlerts?.();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     actor,
+    alertDeleteError,
     editingRestrictionMessage,
     fetchAlerts,
     filterHardDeleteKeys,
     hardDeleteDeclRows,
     loadSavedRows,
     pushAuditLog,
+    refreshAfterDelete,
     reviewLockMessage,
     setHasUnsaved,
     setSelectedKeys,
@@ -338,15 +377,22 @@ export default function useDataImporterRowMutations({
     }
 
     const key = keyOfRow(row);
-    const result = await restoreDeclRows([key], {
-      actor,
-      detail: "Khôi phục tờ khai bị xóa mềm từ giao diện Import Data",
-    });
+    let result;
+    try {
+      result = await restoreDeclRows([key], {
+        actor,
+        detail: "Khôi phục tờ khai bị xóa mềm từ giao diện Import Data",
+      });
+    } catch (err) {
+      await alertDeleteError(err);
+      return;
+    }
 
     if (result.restored > 0) {
       await alert("Đã khôi phục 1 tờ khai.");
+      await refreshAfterDelete();
       setHasUnsaved(false);
-      loadSavedRows?.();
+      loadSavedRows?.({ bypassConfirm: true });
       fetchAlerts?.();
       return;
     }
@@ -367,6 +413,7 @@ export default function useDataImporterRowMutations({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     actor,
+    alertDeleteError,
     fetchAlerts,
     isReadOnlyForEdits,
     keyOfRow,

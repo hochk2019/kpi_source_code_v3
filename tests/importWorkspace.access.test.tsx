@@ -1,0 +1,116 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { resolveImportWorkspaceAccess } from '@/components/importWorkspace/importWorkspaceAccess';
+
+describe('resolveImportWorkspaceAccess', () => {
+  it('staff chỉ importUpload → list, import, history; không ECUS', () => {
+    const a = resolveImportWorkspaceAccess({ role: 'staff', permissions: { importUpload: true } });
+    expect(a.visibleTabs).toEqual(['list', 'import', 'history']);
+    expect(a.canUploadFile).toBe(true);
+    expect(a.canSyncEcus).toBe(false);
+  });
+
+  it('manager + syncManage → đủ 4 tab và canSyncEcus', () => {
+    const a = resolveImportWorkspaceAccess({ role: 'manager', permissions: { syncManage: true } });
+    expect(a.visibleTabs).toEqual(['list', 'import', 'history', 'settings']);
+    expect(a.canSyncEcus).toBe(true);
+    expect(a.canManageSources).toBe(true);
+    expect(a.canViewAllHistory).toBe(true);
+  });
+
+  it('staff + syncManage → có import/history, không ECUS, không settings', () => {
+    const a = resolveImportWorkspaceAccess({ role: 'staff', permissions: { syncManage: true } });
+    expect(a.visibleTabs).toEqual(['list', 'import', 'history']);
+    expect(a.canSyncEcus).toBe(false);
+  });
+
+  it('chỉ alertsManage → list, settings', () => {
+    const a = resolveImportWorkspaceAccess({ role: 'staff', permissions: { alertsManage: true } });
+    expect(a.visibleTabs).toEqual(['list', 'settings']);
+    expect(a.canManageAlerts).toBe(true);
+    expect(a.canReviewRows).toBe(true);
+  });
+
+  it('quyền dạng chuỗi hoặc truthy không phải true bị coi là false', () => {
+    const a = resolveImportWorkspaceAccess({
+      role: 'admin',
+      permissions: { importUpload: 'true', syncManage: 1, accountManage: 'yes' },
+    });
+    expect(a.canUploadFile).toBe(false);
+    expect(a.canSyncEcus).toBe(false);
+    expect(a.canEditRows).toBe(false);
+    expect(a.visibleTabs).toEqual(['list']);
+  });
+
+  it('accountManage cho phép sửa, sửa dòng đã duyệt và xóa cứng', () => {
+    const a = resolveImportWorkspaceAccess({ role: 'staff', permissions: { accountManage: true } });
+    expect(a.canEditRows && a.canEditReviewedRows && a.canHardDelete).toBe(true);
+  });
+
+  it('user null/undefined → mọi cờ false, visibleTabs rỗng', () => {
+    for (const u of [null, undefined]) {
+      const { visibleTabs, ...flags } = resolveImportWorkspaceAccess(u);
+      expect(visibleTabs).toEqual([]);
+      expect(Object.values(flags).every((v) => v === false)).toBe(true);
+    }
+  });
+
+  it('user không có permissions → chỉ xem danh sách', () => {
+    const a = resolveImportWorkspaceAccess({ role: 'staff' });
+    expect(a.canViewList).toBe(true);
+    expect(a.visibleTabs).toEqual(['list']);
+  });
+});
+
+describe('Property 4: quyền giao diện không rộng hơn quyền server', () => {
+  const PERMISSION_KEYS = ['importUpload', 'syncManage', 'importEdit', 'accountManage', 'alertsManage'];
+  const roleArb = fc.oneof(
+    fc.constantFrom('staff', 'lead', 'manager', 'admin'),
+    fc.string(),
+  );
+  const valueArb = fc.oneof(
+    fc.boolean(),
+    fc.constantFrom('true', 'false', 1, 0, null, undefined, {}, []),
+  );
+  const permissionsArb = fc.record(
+    Object.fromEntries(PERMISSION_KEYS.map((k) => [k, valueArb])),
+    { requiredKeys: [] },
+  );
+
+  /**
+   * **Validates: Requirements 3.4, 5.4**
+   */
+  it('4 mệnh đề của Property 4 đúng với mọi vai trò và permissions', () => {
+    fc.assert(
+      fc.property(roleArb, permissionsArb, (role, permissions) => {
+        const a = resolveImportWorkspaceAccess({ role, permissions });
+        const importUpload = permissions.importUpload === true;
+        const syncManage = permissions.syncManage === true;
+        const normalizedRole = role.trim().toLowerCase();
+        const isAdminOrManager = normalizedRole === 'admin' || normalizedRole === 'manager';
+
+        expect(a.visibleTabs.includes('import')).toBe(importUpload || syncManage || a.canSyncEcus);
+        if (a.canSyncEcus) {
+          expect(syncManage && isAdminOrManager).toBe(true);
+          expect(importUpload || syncManage).toBe(true);
+        }
+        expect(a.visibleTabs.includes('history')).toBe(syncManage || importUpload);
+      }),
+      { numRuns: 300 },
+    );
+  });
+
+  /**
+   * **Validates: Requirements 3.4, 5.4**
+   */
+  it('user null → không cờ nào true', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(null, undefined), (user) => {
+        const { visibleTabs, ...flags } = resolveImportWorkspaceAccess(user);
+        expect(visibleTabs).toEqual([]);
+        expect(Object.values(flags).some((v) => v === true)).toBe(false);
+      }),
+      { numRuns: 200 },
+    );
+  });
+});

@@ -3,19 +3,10 @@ import { act, renderHook } from "@testing-library/react";
 
 import useDataImporterListPreferences from "@/components/dataImporter/useDataImporterListPreferences.js";
 
-const dialogMocks = vi.hoisted(() => ({
-  confirm: vi.fn(() => Promise.resolve(true)),
-}));
-
-vi.mock("@/hooks/useAppDialog.tsx", () => ({
-  useAppDialog: () => dialogMocks,
-}));
-
 function createProps(overrides = {}) {
   return {
     columnHiddenSet: new Set(["agency"]),
     pageSize: 50,
-    canOverwriteData: true,
     defaultPageSize: 20,
     maxPageSize: 500,
     viewModes: { TABLE: "table", CARD: "card" },
@@ -32,7 +23,6 @@ function createProps(overrides = {}) {
     setFreezeColumnsEnabled: vi.fn(),
     setCardGridColumns: vi.fn(),
     setShowDeletedRows: vi.fn(),
-    setOverwrite: vi.fn(),
     ...overrides,
   };
 }
@@ -40,7 +30,6 @@ function createProps(overrides = {}) {
 describe("useDataImporterListPreferences", () => {
   afterEach(() => {
     vi.clearAllMocks();
-    dialogMocks.confirm.mockResolvedValue(true);
   });
   it("opens column config with a cloned hidden set and cleared error state", () => {
     const props = createProps();
@@ -96,27 +85,5 @@ describe("useDataImporterListPreferences", () => {
     expect(props.setShowDeletedRows).toHaveBeenCalledTimes(1);
     const toggleUpdater = props.setShowDeletedRows.mock.calls[0][0];
     expect(toggleUpdater(false)).toBe(true);
-  });
-
-  it("guards overwrite mode behind permissions and confirmation", async () => {
-    dialogMocks.confirm.mockResolvedValue(false);
-    const props = createProps();
-    const { result } = renderHook(() => useDataImporterListPreferences(props));
-
-    await act(async () => {
-      await result.current.handleOverwriteToggle(true);
-    });
-
-    expect(dialogMocks.confirm).toHaveBeenCalledTimes(1);
-    expect(props.setOverwrite).not.toHaveBeenCalled();
-
-    const deniedProps = createProps({ canOverwriteData: false });
-    const { result: deniedResult } = renderHook(() => useDataImporterListPreferences(deniedProps));
-
-    act(() => {
-      deniedResult.current.handleOverwriteToggle(true);
-    });
-
-    expect(deniedProps.setOverwrite).toHaveBeenCalledWith(false);
   });
 });

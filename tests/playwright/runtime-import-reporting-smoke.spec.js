@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 
 import {
   createSampleWorkbook,
+  importWorkbookViaWizard,
   loginAsAdmin,
   openImportTab,
   openReportsTab,
@@ -28,7 +29,7 @@ test.describe('runtime import + reporting smoke', () => {
     await expect(noDataGuard).toBeVisible();
   }
 
-  test('import valid workbook enables import action and keeps export available in staff/team scopes', async ({
+  test('import valid workbook via wizard and keeps export available in staff/team scopes', async ({
     page,
   }, testInfo) => {
     await loginAsAdmin(page);
@@ -47,19 +48,7 @@ test.describe('runtime import + reporting smoke', () => {
       },
     ]);
 
-    const importStep = page.getByLabel('Bước 1: Nạp nguồn');
-    const importButton = importStep.getByRole('button', { name: 'Import XLSX' });
-
-    await page.setInputFiles('[data-testid="import-file-input"]', filePath);
-
-    const previewTable = page.getByRole('table', {
-      name: 'Bảng các dòng thêm mới từ file import',
-    });
-
-    await expect(previewTable.getByText('Công ty Playwright')).toBeVisible();
-    await expect(importButton).toBeEnabled();
-
-    await importButton.click();
+    await importWorkbookViaWizard(page, filePath);
     await expect(page.locator('tbody tr', { hasText: 'TK-PLAY-001' })).toBeVisible();
 
     await openReportsTab(page);

@@ -1,8 +1,7 @@
 import { useCallback } from "react";
 import { useAppDialog } from "@/hooks/useAppDialog";
-
-const ALERTS_REVIEW_ROUTE = "/api/v4/declarations/imports/alerts/review";
-const ALERTS_UNREVIEW_ROUTE = "/api/v4/declarations/imports/alerts/unreview";
+import { createDeclarationsWriteApi } from "@/lib/declarationsWriteApi.js";
+import { messageForImportError } from "@/components/importWorkspace/importApiErrors";
 
 export default function useDataImporterReviewActions({
   actor = "system",
@@ -15,6 +14,7 @@ export default function useDataImporterReviewActions({
   markDeclRowsReviewed,
   unmarkDeclRowsReviewed,
   fetchWithAuth,
+  refreshDeclRowsFromServer,
   setSelectedKeys,
   setHasUnsaved,
   loadSavedRows,
@@ -25,6 +25,26 @@ export default function useDataImporterReviewActions({
   const handleRefreshAlerts = useCallback(() => {
     fetchAlerts?.();
   }, [fetchAlerts]);
+
+  // W6: chỉ gọi alerts API (server ghi); cache chỉ đổi sau khi API thành công.
+  const runReviewRequest = useCallback(
+    async (method, keys) => {
+      try {
+        const result = await createDeclarationsWriteApi(fetchWithAuth)[method](keys);
+        const updated = Number(result?.updated ?? result?.result?.updated ?? 0) || 0;
+        try {
+          await refreshDeclRowsFromServer?.();
+        } catch (refreshError) {
+          console.warn("Không thể tải lại tờ khai sau khi rà soát", refreshError);
+        }
+        return updated;
+      } catch (err) {
+        await alert(messageForImportError(Number(err?.status) || 0, err?.code || "", err?.message));
+        return null;
+      }
+    },
+    [alert, fetchWithAuth, refreshDeclRowsFromServer],
+  );
 
   const handleMarkReviewed = useCallback(async () => {
     if (!canReviewAlerts) {
@@ -47,20 +67,12 @@ export default function useDataImporterReviewActions({
       return;
     }
 
-    const updated = await (markDeclRowsReviewed?.(allowedKeys, { actor }) ?? 0);
+    const updated = await runReviewRequest("reviewDeclarations", allowedKeys);
+    if (updated === null) {
+      return;
+    }
     if (updated === 0) {
       await alert("Các tờ khai đã được đánh dấu hoặc không tìm thấy.");
-    }
-
-    try {
-      await fetchWithAuth?.(ALERTS_REVIEW_ROUTE, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ keys: allowedKeys, actor }),
-        credentials: "include",
-      });
-    } catch (err) {
-      console.warn("Không thể đồng bộ trạng thái rà soát với máy chủ", err);
     }
 
     setSelectedKeys?.([]);
@@ -73,10 +85,9 @@ export default function useDataImporterReviewActions({
     canReviewAlerts,
     ensureEditableKeys,
     fetchAlerts,
-    fetchWithAuth,
     loadSavedRows,
-    markDeclRowsReviewed,
     mode,
+    runReviewRequest,
     selectedKeys,
     setHasUnsaved,
     setSelectedKeys,
@@ -113,20 +124,12 @@ export default function useDataImporterReviewActions({
       return;
     }
 
-    const updated = await (unmarkDeclRowsReviewed?.(reviewedKeys, { actor }) ?? 0);
+    const updated = await runReviewRequest("unreviewDeclarations", reviewedKeys);
+    if (updated === null) {
+      return;
+    }
     if (updated === 0) {
       await alert("Không tìm thấy tờ khai nào để bỏ đánh dấu.");
-    }
-
-    try {
-      await fetchWithAuth?.(ALERTS_UNREVIEW_ROUTE, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ keys: reviewedKeys, actor }),
-        credentials: "include",
-      });
-    } catch (err) {
-      console.warn("Không thể đồng bộ trạng thái bỏ rà soát với máy chủ", err);
     }
 
     setSelectedKeys?.([]);
@@ -139,7 +142,6 @@ export default function useDataImporterReviewActions({
     canReviewAlerts,
     ensureEditableKeys,
     fetchAlerts,
-    fetchWithAuth,
     keyOfRow,
     loadSavedRows,
     mode,
@@ -147,7 +149,7 @@ export default function useDataImporterReviewActions({
     selectedKeys,
     setHasUnsaved,
     setSelectedKeys,
-    unmarkDeclRowsReviewed,
+    runReviewRequest,
   ]);
 
   return {

@@ -237,6 +237,24 @@ describe("useDataImporterSavedEdits", () => {
     expect(props.toast.warning).toHaveBeenCalled();
   });
 
+  it("shows Vietnamese message from API error status/code (409 review_locked)", async () => {
+    const props = createProps({
+      rowDiffMap: new Map([["row-1", { team: "OPS" }]]),
+      updateDeclRowFields: vi.fn(() => {
+        throw Object.assign(new Error("Request body too large"), { status: 409, code: "review_locked" });
+      }),
+    });
+    const { result } = renderHook(() => useDataImporterSavedEdits(props));
+
+    await act(async () => {
+      await result.current.handleSaveRowChanges("row-1");
+    });
+
+    const message = props.toast.error.mock.calls[0][0];
+    expect(message).toBeTruthy();
+    expect(message).not.toMatch(/^Request body/);
+  });
+
   it("shows error toast when updateDeclRowFields throws", async () => {
     const rowDiffMap = new Map([["row-1", { team: "OPS" }]]);
     const props = createProps({

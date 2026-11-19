@@ -626,7 +626,7 @@ export default function HQAgencyManager({ canEdit = true, currentUser = null }: 
         }
 
         try {
-          deleteHQAgencyRow(row._originalMst, {
+          await deleteHQAgencyRow(row._originalMst, {
             actor,
 
             detail: `Xóa đại lý HQ từ giao diện (${row._originalMst})`,
@@ -798,7 +798,7 @@ export default function HQAgencyManager({ canEdit = true, currentUser = null }: 
     }
 
     try {
-      upsertHQAgencies(sanitized, {
+      await upsertHQAgencies(sanitized, {
         actor,
 
         detail: "Cập nhật danh sách Đại lý HQ từ giao diện",
@@ -842,7 +842,7 @@ export default function HQAgencyManager({ canEdit = true, currentUser = null }: 
       }
 
       try {
-        saveHQAgencyRow(
+        await saveHQAgencyRow(
           {
             mst: normalized.mst,
 

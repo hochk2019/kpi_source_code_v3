@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 
 function toTrimmedString(value) {
   return `${value ?? ""}`.trim();
@@ -113,54 +113,32 @@ function buildSyncImportPreview(rows, syncPreviewMeta, fallbackPreview) {
 
 export default function useDataImporterImportPreview({
   rawRows = [],
-  upsert11 = false,
   mode = "preview",
   previewSource = null,
-  overwrite = false,
   actor = "system",
   canImportUpload = false,
   allowAdminUploadOverride = false,
   isAdminRole = false,
   syncPreviewMeta = null,
   previewDeclRows,
-  setOverwrite,
 }) {
   const isSyncPreview = previewSource === "sync";
-  const effectivePreviewRows = useMemo(() => {
-    if (!Array.isArray(rawRows) || rawRows.length === 0) {
-      return [];
-    }
-    if (!upsert11) {
-      return rawRows;
-    }
-
-    return rawRows.map((row) => {
-      if (!row || typeof row !== "object") {
-        return row;
-      }
-
-      const truncated = (row.so_tk || "").toString().slice(0, 11);
-      if (!truncated || truncated === row.so_tk) {
-        return row;
-      }
-
-      return { ...row, so_tk: truncated };
-    });
-  }, [rawRows, upsert11]);
+  const effectivePreviewRows = useMemo(
+    () => (Array.isArray(rawRows) ? rawRows : []),
+    [rawRows],
+  );
 
   const canUploadFiles = canImportUpload || (allowAdminUploadOverride && isAdminRole);
-  const canOverwriteData = isAdminRole && canUploadFiles;
 
   const importPreview = useMemo(() => {
     if (mode !== "preview" || effectivePreviewRows.length === 0) {
       return null;
     }
 
-    const allowOverwrite = !isSyncPreview && canOverwriteData ? overwrite : false;
     let fallbackPreview = null;
 
     try {
-      fallbackPreview = previewDeclRows(effectivePreviewRows, { overwrite: allowOverwrite, actor });
+      fallbackPreview = previewDeclRows(effectivePreviewRows, { overwrite: false, actor });
     } catch (error) {
       if (!isSyncPreview) {
         console.error("Khong the tinh toan ket qua xem truoc import", error);
@@ -178,25 +156,16 @@ export default function useDataImporterImportPreview({
     return fallbackPreview;
   }, [
     actor,
-    canOverwriteData,
     effectivePreviewRows,
     isSyncPreview,
     mode,
-    overwrite,
     previewDeclRows,
     syncPreviewMeta,
   ]);
 
-  useEffect(() => {
-    if (!canOverwriteData && overwrite) {
-      setOverwrite(false);
-    }
-  }, [canOverwriteData, overwrite, setOverwrite]);
-
   return {
     effectivePreviewRows,
     canUploadFiles,
-    canOverwriteData,
     importPreview,
   };
 }

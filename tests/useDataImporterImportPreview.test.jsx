@@ -6,15 +6,12 @@ import useDataImporterImportPreview from "@/components/dataImporter/useDataImpor
 function createProps(overrides = {}) {
   return {
     rawRows: [{ so_tk: "1234567890123", value: 1 }],
-    upsert11: true,
     mode: "preview",
-    overwrite: false,
     actor: "tester",
     canImportUpload: true,
     allowAdminUploadOverride: false,
     isAdminRole: true,
     previewDeclRows: vi.fn((rows, options) => ({ rows, options })),
-    setOverwrite: vi.fn(),
     syncPreviewMeta: null,
     ...overrides,
   };
@@ -25,49 +22,21 @@ describe("useDataImporterImportPreview", () => {
     vi.restoreAllMocks();
   });
 
-  it("builds preview rows with truncated 11-digit declarations and forwards overwrite when allowed", () => {
-    const props = createProps({ overwrite: true });
+  it("builds preview rows with untouched declaration numbers and never requests overwrite", () => {
+    const props = createProps();
 
     const { result } = renderHook(() => useDataImporterImportPreview(props));
 
     expect(result.current.canUploadFiles).toBe(true);
-    expect(result.current.canOverwriteData).toBe(true);
-    expect(result.current.effectivePreviewRows).toEqual([{ so_tk: "12345678901", value: 1 }]);
+    expect(result.current.effectivePreviewRows).toEqual([{ so_tk: "1234567890123", value: 1 }]);
     expect(props.previewDeclRows).toHaveBeenCalledWith(
-      [{ so_tk: "12345678901", value: 1 }],
-      { overwrite: true, actor: "tester" },
-    );
-    expect(result.current.importPreview).toEqual({
-      rows: [{ so_tk: "12345678901", value: 1 }],
-      options: { overwrite: true, actor: "tester" },
-    });
-  });
-
-  it("resets overwrite when the actor can no longer overwrite saved data", () => {
-    const props = createProps({
-      overwrite: true,
-      canImportUpload: false,
-      allowAdminUploadOverride: false,
-      isAdminRole: false,
-    });
-
-    renderHook(() => useDataImporterImportPreview(props));
-
-    expect(props.setOverwrite).toHaveBeenCalledWith(false);
-  });
-
-  it("ignores overwrite when the preview is sourced from ECUS sync", () => {
-    const props = createProps({
-      overwrite: true,
-      previewSource: "sync",
-    });
-
-    renderHook(() => useDataImporterImportPreview(props));
-
-    expect(props.previewDeclRows).toHaveBeenCalledWith(
-      [{ so_tk: "12345678901", value: 1 }],
+      [{ so_tk: "1234567890123", value: 1 }],
       { overwrite: false, actor: "tester" },
     );
+    expect(result.current.importPreview).toEqual({
+      rows: [{ so_tk: "1234567890123", value: 1 }],
+      options: { overwrite: false, actor: "tester" },
+    });
   });
 
   it("uses ECUS server row status as the source of truth for sync preview counts", () => {
@@ -123,10 +92,10 @@ describe("useDataImporterImportPreview", () => {
 
     expect(props.previewDeclRows).toHaveBeenCalledWith(
       [
-        expect.objectContaining({ so_tk: "12345678901" }),
-        expect.objectContaining({ so_tk: "22345678901" }),
-        expect.objectContaining({ so_tk: "32345678901" }),
-        expect.objectContaining({ so_tk: "42345678901" }),
+        expect.objectContaining({ so_tk: "1234567890123" }),
+        expect.objectContaining({ so_tk: "2234567890123" }),
+        expect.objectContaining({ so_tk: "3234567890123" }),
+        expect.objectContaining({ so_tk: "4234567890123" }),
       ],
       { overwrite: false, actor: "tester" },
     );
@@ -144,7 +113,7 @@ describe("useDataImporterImportPreview", () => {
       newBusinessCount: 1,
       newBusinesses: [{ mst: "0101234567", company: "Cong ty moi" }],
       samples: {
-        inserted: [expect.objectContaining({ so_tk: "12345678901" })],
+        inserted: [expect.objectContaining({ so_tk: "1234567890123" })],
         errors: [],
       },
     });

@@ -9,7 +9,8 @@ function createHarness({
 } = {}) {
   const state = { value: storedValue };
   const getItem = vi.fn(() => state.value);
-  const setItem = vi.fn((_key, value) => {
+  const setItem = vi.fn();
+  const updateCachedItem = vi.fn((_key, value) => {
     state.value = value;
   });
   const refreshSharedKeys = vi.fn(async () => {});
@@ -22,7 +23,7 @@ function createHarness({
 
   const store = createDeclReadStore({
     getItem,
-    setItem,
+    updateCachedItem,
     refreshSharedKeys,
     safeParse,
     normalizeDeclRows,
@@ -40,6 +41,7 @@ function createHarness({
       refreshSharedKeys,
       safeParse,
       setItem,
+      updateCachedItem,
     },
   };
 }
@@ -54,7 +56,8 @@ describe("createDeclReadStore", () => {
     expect(spies.getItem).toHaveBeenCalledWith("decl_rows_v1");
     expect(spies.safeParse).toHaveBeenCalledWith(storedValue, []);
     expect(spies.normalizeDeclRows).toHaveBeenCalledWith([{ raw: true }]);
-    expect(spies.setItem).toHaveBeenCalledWith("decl_rows_v1", JSON.stringify(normalizedRows));
+    expect(spies.updateCachedItem).toHaveBeenCalledWith("decl_rows_v1", JSON.stringify(normalizedRows));
+    expect(spies.setItem).not.toHaveBeenCalled();
     expect(state.value).toBe(JSON.stringify(normalizedRows));
   });
 
@@ -64,6 +67,7 @@ describe("createDeclReadStore", () => {
     const { store, spies } = createHarness({ storedValue, normalizedRows });
 
     expect(store.getDeclRowsRaw()).toEqual(normalizedRows);
+    expect(spies.updateCachedItem).not.toHaveBeenCalled();
     expect(spies.setItem).not.toHaveBeenCalled();
   });
 

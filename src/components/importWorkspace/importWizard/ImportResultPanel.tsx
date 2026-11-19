@@ -1,0 +1,111 @@
+import type { Ref } from 'react';
+import { ChevronLeft, ListChecks, RefreshCw, RotateCcw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ImportErrorSummary } from '../ImportErrorSummary';
+import { IMPORT_COPY } from '../importWorkspaceCopy';
+import { formatCopy, formatDateTime } from '../importWorkspaceFormat';
+import type { ImportCommitResult, ImportPreviewSummary as Summary } from '../importWorkspaceTypes';
+import { ImportPreviewSummary } from './ImportPreviewSummary';
+import type { ImportSourceKind, ImportUiError } from './importWizardMachine';
+
+export interface ImportResultPanelProps {
+  status: 'done' | 'failed';
+  source: ImportSourceKind;
+  result: ImportCommitResult | null;
+  error: ImportUiError | null;
+  onOpenList: () => void;
+  onReset: () => void;
+  onRetry: () => void;
+  onBackToReview: () => void;
+  /** false: chưa làm mới danh sách xong → ẩn nút mở danh sách (mặc định true). */
+  listReady?: boolean;
+  headingRef: Ref<HTMLHeadingElement>;
+}
+
+const EMPTY_SUMMARY: Summary = {
+  received: 0,
+  toInsert: 0,
+  toUpdate: 0,
+  unchanged: 0,
+  reviewLocked: 0,
+  invalid: 0,
+  filteredByTaxCode: 0,
+};
+
+const BTN = 'h-11 sm:h-9';
+
+export function ImportResultPanel({
+  status,
+  source,
+  result,
+  error,
+  onOpenList,
+  onReset,
+  onRetry,
+  onBackToReview,
+  listReady = true,
+  headingRef,
+}: ImportResultPanelProps) {
+  const { result: copy } = IMPORT_COPY;
+  // Không bao giờ báo thành công khi server chưa trả `result` (nghiệm thu 7.15).
+  const succeeded = status === 'done' && result !== null;
+  const stale = error?.code === 'preview_stale';
+
+  const importAnother = (
+    <Button type="button" variant="outline" className={BTN} onClick={onReset}>
+      <RotateCcw className="size-4" aria-hidden="true" />
+      {copy.importAnother}
+    </Button>
+  );
+
+  return (
+    <section className="space-y-4" aria-labelledby="import-result-heading">
+      <h2 id="import-result-heading" ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-ds-text-primary">
+        {succeeded ? copy.doneTitle : copy.failedTitle}
+      </h2>
+      {succeeded ? (
+        <>
+          <ImportPreviewSummary summary={EMPTY_SUMMARY} mode="result" result={result} />
+          <p className="text-sm text-ds-text-secondary">
+            {formatCopy(copy.meta, {
+              jobId: result.jobId ?? '—',
+              time: formatDateTime(result.runAt),
+              actor: result.actor || '—',
+            })}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {listReady ? (
+              <Button type="button" className={BTN} onClick={onOpenList}>
+                <ListChecks className="size-4" aria-hidden="true" />
+                {copy.openList}
+              </Button>
+            ) : null}
+            {importAnother}
+          </div>
+        </>
+      ) : (
+        <>
+          <ImportErrorSummary
+            tone="destructive"
+            title={error?.message || IMPORT_COPY.errors.unknown}
+            items={error?.code ? [{ message: formatCopy(copy.errorCode, { code: error.code }) }] : []}
+          />
+          {source === 'file' ? <p className="text-sm text-ds-text-secondary">{copy.atomicNote}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            {stale ? null : (
+              <Button type="button" className={BTN} onClick={onRetry}>
+                <RefreshCw className="size-4" aria-hidden="true" />
+                {copy.retry}
+              </Button>
+            )}
+            <Button type="button" variant="outline" className={BTN} onClick={onBackToReview}>
+              {stale ? <RefreshCw className="size-4" aria-hidden="true" /> : <ChevronLeft className="size-4" aria-hidden="true" />}
+              {stale ? copy.recheck : copy.backToReview}
+            </Button>
+            {importAnother}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

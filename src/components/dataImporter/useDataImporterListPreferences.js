@@ -1,10 +1,8 @@
 import { useCallback } from "react";
-import { useAppDialog } from "@/hooks/useAppDialog";
 
 export default function useDataImporterListPreferences({
   columnHiddenSet,
   pageSize,
-  canOverwriteData,
   defaultPageSize,
   maxPageSize,
   viewModes,
@@ -21,9 +19,7 @@ export default function useDataImporterListPreferences({
   setFreezeColumnsEnabled,
   setCardGridColumns,
   setShowDeletedRows,
-  setOverwrite,
 }) {
-  const { confirm } = useAppDialog();
   const handleOpenColumnConfig = useCallback(() => {
     setColumnDraftHidden(new Set(columnHiddenSet));
     setColumnDraftError("");
@@ -120,27 +116,6 @@ export default function useDataImporterListPreferences({
     setShowDeletedRows((prev) => !prev);
   }, [setShowDeletedRows]);
 
-  const handleOverwriteToggle = useCallback(
-    async (nextValue) => {
-      if (!canOverwriteData) {
-        setOverwrite(false);
-        return;
-      }
-
-      if (nextValue) {
-        const confirmed = await confirm(
-          "Cảnh báo: Ghi đè toàn bộ sẽ thay thế dữ liệu hiện có bằng file import. Bạn chắc chắn muốn tiếp tục?"
-        );
-        if (!confirmed) {
-          return;
-        }
-      }
-
-      setOverwrite(nextValue);
-    },
-    [canOverwriteData, confirm, setOverwrite]
-  );
-
   return {
     handleOpenColumnConfig,
     handlePageSizeSelectChange,
@@ -151,6 +126,5 @@ export default function useDataImporterListPreferences({
     handleToolbarPageSizeSelect,
     handleToolbarPageSizeCustomInput,
     handleToolbarToggleShowDeletedRows,
-    handleOverwriteToggle,
   };
 }

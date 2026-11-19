@@ -62,6 +62,8 @@ import {
 import {
   createDeclWriteStore,
 } from './declWriteStore.js';
+import { fetchWithAuth } from '../auth/localAuth.js';
+import { createDeclarationsWriteApi } from './declarationsWriteApi.js';
 import {
   createDeclMutationStore,
 } from './declMutationStore.js';
@@ -1048,18 +1050,6 @@ function getDeclRowsRaw() {
 
 
 
-async function writeDeclRows(rows) {
-
-  const normalized = normalizeDeclRows(rows);
-
-  await setItem(DECL_KEY, JSON.stringify(normalized));
-
-  return normalized;
-
-}
-
-
-
 export function getDeclRows() {
   return declReadStore.getDeclRows();
 }
@@ -1328,36 +1318,6 @@ function extractEffectiveDateFromDeclRow(row) {
 
 
 
-async function persistAndAnnotateDeclRows(rows) {
-
-  const normalized = await writeDeclRows(rows);
-
-  const annotated = applyAgenciesToDeclRows(normalized);
-
-  const changed =
-
-    annotated.length !== normalized.length ||
-
-    annotated.some((row, idx) => row !== normalized[idx]);
-
-
-
-  if (changed) {
-
-    await setItem(DECL_KEY, JSON.stringify(annotated));
-
-    return annotated;
-
-  }
-
-
-
-  return normalized;
-
-}
-
-
-
 export function previewDeclRows(newRows, { overwrite = false, actor = "system" } = {}) {
   return declWriteStore.previewDeclRows(newRows, { overwrite, actor });
 
@@ -1451,7 +1411,10 @@ export function getData() {           // RulesEditor.jsx Ä‘ang import
 
 export function setData(rows, opts) { // rules.js/RulesEditor.jsx cÃ³ thá»ƒ gá»i
 
-  return saveDeclRows(rows, { overwrite: true, ...(opts || {}) });
+  // W11: chi cap nhat cache, khong ghi server (QD-04).
+  const list = Array.isArray(rows) ? rows : [];
+  updateCachedItem(DECL_KEY, JSON.stringify(list));
+  return Promise.resolve(list);
 
 }
 
@@ -1459,135 +1422,10 @@ export function setData(rows, opts) { // rules.js/RulesEditor.jsx cÃ³ thá»ƒ
 
 // Nháº­t kÃ½ import
 
-function normalizeLogDeclarationList(list, limit = 200) {
-
-  if (!Array.isArray(list) || list.length === 0) return [];
-
-  const normalized = [];
-
-  for (const entry of list) {
-
-    if (!entry || typeof entry !== 'object') continue;
-
-    const full = (entry.so_tk_full ?? entry.so_tk ?? entry.number ?? '').toString();
-
-    const soTk = normalizeDeclarationNumber(full || entry.so_tk);
-
-    if (!soTk) continue;
-
-    const branch = normalizeStr(entry.nhanh || entry.branch || '');
-
-    const fields = Array.isArray(entry.fields) ? Array.from(new Set(entry.fields.map((f) => String(f || '').trim()).filter(Boolean))) : undefined;
-
-    normalized.push({
-
-      so_tk: soTk,
-
-      so_tk_full: full || undefined,
-
-      nhanh: branch,
-
-      branch,
-
-      fields: fields && fields.length ? fields : undefined,
-
-    });
-
-    if (normalized.length >= limit) break;
-
-  }
-
-  return normalized;
-
-}
-
-
-
+// W10: lich su import do server ghi (GET /imports/jobs); ham giu chu ky nhung khong ghi.
 export function pushImportLog(entry, extraMeta = null) {
-
-  const LOG_KEY = 'import_logs_v1';
-
-  const logs = safeParse(getItem(LOG_KEY), []);
-
-  const timestamp = new Date().toISOString();
-
-  let record;
-
-  if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
-
-    const {
-
-      msg,
-
-      message,
-
-      kind = 'info',
-
-      actor = 'system',
-
-      summary = null,
-
-      meta = null,
-
-      updatedDeclarations = [],
-
-      insertedDeclarations = [],
-
-      lockedDeclarations = [],
-
-    } = entry;
-
-    record = {
-
-      ts: timestamp,
-
-      kind,
-
-      actor,
-
-      msg: String(message ?? msg ?? ''),
-
-      summary: summary && typeof summary === 'object' ? { ...summary } : summary ?? null,
-
-      meta: meta && typeof meta === 'object' ? { ...meta } : meta ?? null,
-
-      updatedDeclarations: normalizeLogDeclarationList(updatedDeclarations),
-
-      insertedDeclarations: normalizeLogDeclarationList(insertedDeclarations),
-
-      lockedDeclarations: normalizeLogDeclarationList(lockedDeclarations),
-
-    };
-
-  } else {
-
-    const meta = extraMeta && typeof extraMeta === 'object' ? { ...extraMeta } : null;
-
-    record = {
-
-      ts: timestamp,
-
-      kind: 'info',
-
-      actor: 'system',
-
-      msg: entry == null ? '' : String(entry),
-
-      meta,
-
-    };
-
-  }
-
-  const cleaned = Object.fromEntries(Object.entries(record).filter(([, value]) => Array.isArray(value) ? value.length > 0 : value !== undefined));
-
-  logs.unshift(cleaned);
-
-  Promise.resolve(setItem(LOG_KEY, JSON.stringify(logs.slice(0, 50)))).catch((e) => console.error('Background pushImportLog failed', e));
-
+  console.debug('pushImportLog: no-op (lich su import do server quan ly)', entry, extraMeta);
 }
-
-
 
 // ===== K_RULES (Ä‘á»ƒ RulesEditor khÃ´ng lá»—i khi chÆ°a cÃ³ dá»¯ liá»‡u) =====
 
@@ -1689,7 +1527,6 @@ const teamRosterStore = createTeamRosterStore({
 });
 const hqAgencyStore = createHQAgencyStore({
   getItem,
-  setItem,
   pushAuditLog,
   normalizeStr,
   normalizeMST,
@@ -1697,17 +1534,22 @@ const hqAgencyStore = createHQAgencyStore({
   getMSTMap,
   upsertMSTRows,
   getDeclRows,
-  saveDeclRows,
+  declarationsWriteApi: createDeclarationsWriteApi((...args) => fetchWithAuth(...args)),
+  patchDeclRows,
+  updateCachedItem,
+  getDeclarationKey,
+  declKey: DECL_KEY,
   hqKey: HQ_KEY,
   hqHistoryKey: HQ_HISTORY_KEY,
 });
 const declReadStore = createDeclReadStore({
   getItem,
-  setItem,
+  updateCachedItem,
   refreshSharedKeys,
   normalizeDeclRows,
   applyAgenciesToDeclRows: (...args) => hqAgencyStore.applyAgenciesToDeclRows(...args),
   declKey: DECL_KEY,
+  readDuplicateMarks: () => createDeclarationsWriteApi((...args) => fetchWithAuth(...args)).readDuplicateMarks(),
 });
 const declWriteStore = createDeclWriteStore({
   normalizeDeclRows,
@@ -1719,7 +1561,6 @@ const declWriteStore = createDeclWriteStore({
   getMSTMap,
   upsertMSTRows,
   mstAssignmentStatusPending: MST_ASSIGNMENT_STATUS.PENDING,
-  persistAndAnnotateDeclRows,
   pushAuditLog,
   mergeDeclarationRowClient,
 });
@@ -1741,6 +1582,7 @@ const declHistoryStore = createDeclHistoryStore({
   historyKey: DECL_HISTORY_KEY,
 });
 const declMutationStore = createDeclMutationStore({
+  declarationsWriteApi: createDeclarationsWriteApi((...args) => fetchWithAuth(...args)),
   getDeclRowsRaw,
   patchDeclRows,
   applyAgenciesToDeclRows,
@@ -1748,12 +1590,8 @@ const declMutationStore = createDeclMutationStore({
   declKey: DECL_KEY,
   pushAuditLog,
   pushImportLog,
-  persistAndAnnotateDeclRows,
-  writeDeclRows,
   buildDeclHistoryChanges: (...args) => declHistoryStore.buildDeclHistoryChanges(...args),
   appendDeclHistoryEntry: (...args) => declHistoryStore.appendDeclHistoryEntry(...args),
-  buildDeletedDeclLogEntryFromRow: (...args) => declDeletedLogStore.buildDeletedDeclLogEntryFromRow(...args),
-  appendDeletedDeclLogEntries: (...args) => declDeletedLogStore.appendDeletedDeclLogEntries(...args),
 });
 
 export function getDeletedDeclLog(options = {}) {

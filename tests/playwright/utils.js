@@ -100,7 +100,6 @@ async function revealTab(page, tabName) {
 
 
 export async function openImportTab(page) {
-
   const importTab = await revealTab(page, 'Import Data');
   const importRoot = page.locator('#app-tab-root-import');
 
@@ -266,3 +265,18 @@ export async function installWorkbookMock(page, binary) {
 
 }
 
+/**
+ * Nhập file Excel qua wizard giao diện mới (tab "Nhập dữ liệu") rồi mở lại danh sách.
+ * Cần server thật (file-preview/file-commit); không chạy được trong môi trường không có server.
+ */
+export async function importWorkbookViaWizard(page, filePath) {
+  await page.getByRole('tab', { name: 'Nhập dữ liệu', exact: true }).click();
+  await page.setInputFiles('#import-file-input', filePath);
+  await page.getByRole('button', { name: 'Kiểm tra dữ liệu' }).click();
+  await page.getByRole('heading', { name: 'Kết quả kiểm tra' }).waitFor();
+  await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  await page.getByRole('button', { name: 'Bắt đầu nhập' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Nhập dữ liệu' }).click();
+  await page.getByRole('heading', { name: 'Nhập dữ liệu hoàn tất' }).waitFor();
+  await page.getByRole('button', { name: 'Xem trong danh sách' }).click();
+}

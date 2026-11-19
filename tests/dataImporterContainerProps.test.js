@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import createDataImporterContainerProps from "@/components/dataImporter/dataImporterContainerProps.js";
 
 describe("createDataImporterContainerProps", () => {
-  it("builds the top-level DataImporterShell prop tree from granular controller state", () => {
+  it("builds the top-level list prop tree from granular controller state", () => {
     const onClearSelection = vi.fn();
+    const loadSavedRows = vi.fn();
+    const openDeletedDialog = vi.fn();
     const props = createDataImporterContainerProps({
       rootRef: { current: null },
       canUploadFiles: true,
@@ -88,15 +90,10 @@ describe("createDataImporterContainerProps", () => {
         onSelectUpdated: vi.fn(),
         onClearSelection,
       },
-      syncConfigPanelProps: { panel: "sync" },
-      coCodeConfigProps: { panel: "co" },
-      monitoringCoDiscrepancyProps: { panel: "co-discrepancy" },
-      monitoringAlertsProps: { panel: "alerts" },
-      formatDeclarationLabel: vi.fn((value) => value),
-      formatDisplayDate: vi.fn((value) => value),
-      fileActionsProps: { section: "file" },
-      importPreview: { totalRows: 4 },
-      errorReasonLabels: { missing: "Missing" },
+      hasRows: true,
+      loadSavedRows,
+      canViewSavedRows: true,
+      openDeletedDialog,
       listControlsPanelProps: { section: "list" },
       viewMode: "table",
       tableResultsProps: { kind: "table" },
@@ -117,20 +114,20 @@ describe("createDataImporterContainerProps", () => {
       summaryCardsProps: {
         cardSurfaceClass: "card",
       },
-      monitoringPanelProps: {
-        coDiscrepancy: { panel: "co-discrepancy" },
-        alerts: { panel: "alerts" },
-      },
-      importPreviewSummaryProps: {
-        importPreview: { totalRows: 4 },
-        errorReasonLabels: { missing: "Missing" },
-      },
+      hasRows: true,
+      loadSavedRows,
+      canViewSavedRows: true,
+      onOpenDeletedList: openDeletedDialog,
       resultsPanelProps: {
         viewMode: "table",
         tableProps: { kind: "table" },
         cardProps: { kind: "card" },
       },
     });
+
+    for (const key of ["syncConfigPanelProps", "coCodeConfigProps", "monitoringPanelProps"]) {
+      expect(props).not.toHaveProperty(key);
+    }
 
     props.updatedRowsBannerProps.onClearSelection();
     expect(onClearSelection).toHaveBeenCalledTimes(1);

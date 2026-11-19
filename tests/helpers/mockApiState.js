@@ -364,6 +364,55 @@ function createReportingViewHandler(slice, errorMessage = 'Không thể tải b�
 
 
 
+const DECL_STORAGE_KEY = 'decl_rows_v1';
+
+function readStoredDeclRows(state) {
+  return safeParse(state.sharedStorage.get(DECL_STORAGE_KEY), []) || [];
+}
+
+function mockDeclKey(row) {
+  const digits = String(row?.so_tk_full || row?.so_tk || '').replace(/\D/g, '').slice(-11).padStart(11, '0');
+  return `${digits}_${row?.nhanh ?? ''}`;
+}
+
+// Giả lập server v4 ghi vào decl_rows_v1 để luồng refreshDeclRowsFromServer đọc lại được.
+function commitFileRowsToStorage(state, init) {
+  const body = safeParse(init?.body, {});
+  const incoming = Array.isArray(body?.rows) ? body.rows : [];
+  const stored = readStoredDeclRows(state);
+  let imported = 0;
+  let updated = 0;
+  for (const row of incoming) {
+    const next = { ...row, so_tk_full: row.so_tk, so_tk: mockDeclKey(row).split('_')[0] };
+    const index = stored.findIndex((entry) => mockDeclKey(entry) === mockDeclKey(next));
+    if (index === -1) {
+      stored.push(next);
+      imported += 1;
+    } else {
+      stored[index] = { ...stored[index], ...next };
+      updated += 1;
+    }
+  }
+  state.sharedStorage.set(DECL_STORAGE_KEY, JSON.stringify(stored));
+  return jsonResponse({
+    ok: true,
+    result: { fetched: incoming.length, imported, updated, skipped: 0, reviewLocked: 0, runAt: new Date().toISOString() },
+  });
+}
+
+function setReviewedInStorage(state, init, reviewed) {
+  const body = safeParse(init?.body, {});
+  const keys = new Set(Array.isArray(body?.keys) ? body.keys : []);
+  const stored = readStoredDeclRows(state);
+  let count = 0;
+  const next = stored.map((row) => {
+    if (!keys.has(mockDeclKey(row)) || Boolean(row.reviewed) === reviewed) return row;
+    count += 1;
+    return { ...row, reviewed };
+  });
+  state.sharedStorage.set(DECL_STORAGE_KEY, JSON.stringify(next));
+  return jsonResponse({ ok: true, result: { updated: count } });
+}
 export function createDefaultHandlers(state) {
 
   return {
@@ -658,9 +707,11 @@ export function createDefaultHandlers(state) {
         },
       }),
 
-    'POST /api/v4/declarations/imports/alerts/review': () => jsonResponse({ ok: true, updated: [] }),
+    'POST /api/v4/declarations/imports/alerts/review': ({ init }) => setReviewedInStorage(state, init, true),
 
-    'POST /api/v4/declarations/imports/alerts/unreview': () => jsonResponse({ ok: true, updated: [] }),
+    'POST /api/v4/declarations/imports/alerts/unreview': ({ init }) => setReviewedInStorage(state, init, false),
+
+    'POST /api/v4/declarations/imports/file-commit': ({ init }) => commitFileRowsToStorage(state, init),
 
     'GET /api/audit': () => jsonResponse({ ok: true, logs: [] }),
 

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAppDialog } from "@/hooks/useAppDialog";
+import { fetchWithAuth as defaultFetchWithAuth } from "@/auth/localAuth.js";
+import { createDeclarationsWriteApi } from "@/lib/declarationsWriteApi.js";
+import { refreshDeclRowsFromServer as defaultRefreshDeclRowsFromServer } from "@/lib/store.js";
+import { messageForImportError } from "@/components/importWorkspace/importApiErrors";
 
 export default function useDataImporterDuplicateReview({
   actor = "system",
   mode = "source",
   isReadOnlyForEdits = false,
-  isAdminRole = false,
   duplicate11Details = [],
   rawRows = [],
   editingRestrictionMessage = "",
@@ -14,11 +17,11 @@ export default function useDataImporterDuplicateReview({
   isRowEditable,
   clearDuplicateReviewFlags,
   applyMergeField,
-  sortDeclRows,
-  saveDeclRows,
   pushAuditLog,
   loadSavedRows,
   fetchAlerts,
+  fetchWithAuth = defaultFetchWithAuth,
+  refreshDeclRowsFromServer = defaultRefreshDeclRowsFromServer,
 }) {
   const { alert } = useAppDialog();
   const [duplicateReviewOpen, setDuplicateReviewOpen] = useState(false);
@@ -201,9 +204,8 @@ export default function useDataImporterDuplicateReview({
       return;
     }
 
-    const nowISO = new Date().toISOString();
     const rowMap = new Map(rawRows.map((row) => [keyOfRow(row), { ...row }]));
-    const updates = new Map();
+    const apiGroups = [];
     const removalSet = new Set();
     const auditGroups = [];
     let deleteGroups = 0;
@@ -234,16 +236,12 @@ export default function useDataImporterDuplicateReview({
         reviewGroups += 1;
         const note = (plan?.note || "").trim();
 
-        for (const item of allowedItems) {
-          const original = rowMap.get(item.key) || {};
-          updates.set(item.key, {
-            ...original,
-            duplicate_review_pending: true,
-            duplicate_review_note: note,
-            duplicate_review_actor: actor,
-            duplicate_review_updated_at: nowISO,
-          });
-        }
+        apiGroups.push({
+          resolution: "review",
+          prefix: group.rawPrefix,
+          keys: allowedItems.map((item) => item.key),
+          note,
+        });
 
         auditGroups.push({
           prefix: group.rawPrefix,
@@ -269,14 +267,27 @@ export default function useDataImporterDuplicateReview({
         mergeMeta[field.key] = sourceKey;
       }
 
-      updates.set(keeperKey, keeperRow);
-
       const removedKeys = [];
       for (const item of allowedItems) {
         if (item.key === keeperKey) continue;
         removalSet.add(item.key);
         removedKeys.push(item.key);
       }
+
+      // `kpi` do máy chủ tính lại; `reviewed` chuyển thành `keeperReviewed`.
+      const keeperPatch = {};
+      for (const field of duplicateMergeFields) {
+        if (field.key === "kpi" || field.key === "reviewed") continue;
+        if (keeperRow[field.key] !== undefined) keeperPatch[field.key] = keeperRow[field.key];
+      }
+      apiGroups.push({
+        resolution: "delete",
+        prefix: group.rawPrefix,
+        keeperKey,
+        removeKeys: removedKeys,
+        keeperPatch,
+        keeperReviewed: keeperRow.reviewed === true,
+      });
 
       auditGroups.push({
         prefix: group.rawPrefix,
@@ -289,7 +300,7 @@ export default function useDataImporterDuplicateReview({
     }
 
     const removalCount = removalSet.size;
-    if (removalCount === 0 && updates.size === 0) {
+    if (apiGroups.length === 0) {
       await alert("Không có thay đổi nào được áp dụng.");
       handleCloseDuplicateReview();
       return;
@@ -299,29 +310,20 @@ export default function useDataImporterDuplicateReview({
       await alert(`Đã bỏ qua ${blockedGroups} nhóm trùng không thuộc phạm vi phụ trách của bạn.`);
     }
 
-    const nextRows = sortDeclRows(
-      rawRows
-        .map((row) => {
-          const key = keyOfRow(row);
-          if (removalSet.has(key)) {
-            return null;
-          }
-          if (updates.has(key)) {
-            return updates.get(key);
-          }
-          return row;
-        })
-        .filter(Boolean)
-    );
-
     const detail = `Xử lý trùng 11 số: ${deleteGroups} nhóm xóa, ${reviewGroups} nhóm đánh dấu rà soát, loại bỏ ${removalCount} bản ghi`;
 
-    saveDeclRows(nextRows, {
-      overwrite: true,
-      actor,
-      detail,
-      allowReviewedOverride: isAdminRole,
-    });
+    // W7: máy chủ ghi trong một transaction; cache chỉ đổi sau khi API thành công.
+    try {
+      await createDeclarationsWriteApi(fetchWithAuth).resolveDuplicates({ groups: apiGroups });
+    } catch (err) {
+      await alert(messageForImportError(Number(err?.status) || 0, err?.code || "", err?.message));
+      return;
+    }
+    try {
+      await refreshDeclRowsFromServer?.();
+    } catch (refreshError) {
+      console.warn("Không thể tải lại tờ khai sau khi xử lý trùng", refreshError);
+    }
 
     pushAuditLog?.({
       actor,
@@ -344,6 +346,7 @@ export default function useDataImporterDuplicateReview({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     actor,
+    alert,
     applyMergeField,
     clearDuplicateReviewFlags,
     duplicate11Details,
@@ -351,15 +354,14 @@ export default function useDataImporterDuplicateReview({
     duplicateMergeFields,
     editingRestrictionMessage,
     fetchAlerts,
+    fetchWithAuth,
     handleCloseDuplicateReview,
-    isAdminRole,
     isRowEditable,
     keyOfRow,
     loadSavedRows,
     pushAuditLog,
     rawRows,
-    saveDeclRows,
-    sortDeclRows,
+    refreshDeclRowsFromServer,
   ]);
 
   return {

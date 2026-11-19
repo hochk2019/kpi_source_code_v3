@@ -57,11 +57,6 @@ function createProps(overrides = {}) {
   return {
     mode: "saved",
     total: 123,
-    canEdit: true,
-    canOverwriteData: true,
-    autoAssignStaff: true,
-    upsert11: false,
-    overwrite: false,
     pageSize: 25,
     query: "",
     visibleColumnCount: 9,
@@ -72,9 +67,6 @@ function createProps(overrides = {}) {
     duplicateWorkflowControlsProps: { hasDuplicate11Rows: true },
     gridToolbarControlsProps: { total: 123 },
     selectionActionsProps: { selectedCount: 3 },
-    onAutoAssignStaffChange: vi.fn(),
-    onUpsert11Change: vi.fn(),
-    onOverwriteToggle: vi.fn(),
     onOpenColumnConfig: vi.fn(),
     ...overrides,
   };
@@ -100,14 +92,8 @@ describe("DataImporterListControlsPanel", () => {
       screen.getByText(/Hiển thị tối đa 25 dòng trên một trang\. Nhập từ khóa hoặc dùng bộ lọc để tìm thêm tờ khai\./i),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByLabelText("Tự gán nhân viên theo MST nếu trống (ON)"));
-    fireEvent.click(screen.getByLabelText("Upsert theo 11 số đầu của Số tờ khai"));
-    fireEvent.click(screen.getByLabelText("Ghi đè toàn bộ dữ liệu hiện có"));
     fireEvent.click(screen.getByRole("button", { name: "Cấu hình cột hiển thị" }));
 
-    expect(props.onAutoAssignStaffChange).toHaveBeenCalledWith(false);
-    expect(props.onUpsert11Change).toHaveBeenCalledWith(true);
-    expect(props.onOverwriteToggle).toHaveBeenCalledWith(true);
     expect(props.onOpenColumnConfig).toHaveBeenCalledTimes(1);
     expect(lastQueryFilterControlsProps).toEqual({ query: "A11" });
     expect(lastFilterPresetControlsProps).toEqual({ selectedPresetId: "preset-1" });
@@ -116,13 +102,11 @@ describe("DataImporterListControlsPanel", () => {
     expect(lastSelectionActionsProps).toEqual({ selectedCount: 3 });
   });
 
-  it("hides edit-only affordances and saved hint outside the saved empty-query state", () => {
+  it("hides the saved hint and import options outside the saved empty-query state", () => {
     render(
       <DataImporterListControlsPanel
         {...createProps({
           mode: "preview",
-          canEdit: false,
-          canOverwriteData: false,
           query: "TK-001",
           selectionEnabled: false,
         })}
@@ -139,14 +123,12 @@ describe("DataImporterListControlsPanel", () => {
     ).toBeNull();
   });
 
-  it("uses sync-preview labeling and hides file-import toggles during ECUS review", () => {
+  it("uses sync-preview labeling and has no import options during ECUS review", () => {
     render(
       <DataImporterListControlsPanel
         {...createProps({
           mode: "preview",
           previewSource: "sync",
-          canEdit: true,
-          canOverwriteData: true,
           query: "",
         })}
       />,

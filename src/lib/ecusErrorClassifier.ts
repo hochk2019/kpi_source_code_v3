@@ -121,8 +121,11 @@ function interpolateMessage(
   }
 
   let template = MESSAGE_TEMPLATES[category];
-  template = template.replace('{timeout}', String(context.timeout));
-  template = template.replace('{server}', context.server ?? 'unknown');
+  // Function replacers avoid `$&`, `$$`, `$1` special patterns in user-provided values.
+  const timeoutText = String(context.timeout);
+  const serverText = context.server ?? 'unknown';
+  template = template.replace('{timeout}', () => timeoutText);
+  template = template.replace('{server}', () => serverText);
   return template;
 }
 

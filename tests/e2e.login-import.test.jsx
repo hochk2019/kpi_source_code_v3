@@ -50,11 +50,9 @@ import App from '@/App.tsx';
 import { AppDialogProvider } from '@/hooks/useAppDialog.tsx';
 import { logout } from '@/auth/localAuth.js';
 
-import { getDeclRows, saveDeclRows } from '@/lib/store.js';
-
 import { installMockApi } from './helpers/mockApi.js';
 
-import { clearStorageCache } from '@/lib/storageClient.js';
+import { clearStorageCache, setItem } from '@/lib/storageClient.js';
 
 
 
@@ -158,6 +156,7 @@ describe('Luồng đăng nhập và import thực tế', () => {
   afterEach(() => {
 
     cleanup();
+    window.history.replaceState(null, '', '/');
 
     vi.unstubAllGlobals();
 
@@ -165,7 +164,7 @@ describe('Luồng đăng nhập và import thực tế', () => {
 
 
 
-  it('cho phép quản trị viên đăng nhập và import file Excel mẫu', async () => {
+  it('cho phép quản trị viên đăng nhập và chọn file Excel mẫu ở wizard nhập liệu', async () => {
 
     const user = userEvent.setup();
 
@@ -195,61 +194,22 @@ describe('Luồng đăng nhập và import thực tế', () => {
 
 
 
+    // Giao diện mới: tab "Nhập dữ liệu" có wizard; luồng kiểm tra/ghi được phủ ở tests/importWizard.flow.test.tsx.
+    await user.click(await screen.findByRole('tab', { name: /^Nhập dữ liệu$/ }, { timeout: 15000 }));
+
     const file = createWorkbookFile();
-
-    const input = await screen.findByTestId('import-file-input');
-
+    await waitFor(() => expect(document.querySelector('#import-file-input')).not.toBeNull(), { timeout: 15000 });
+    const input = document.querySelector('#import-file-input');
     await user.upload(input, file);
 
-
-
-    await waitFor(() => {
-
-      const rows = Array.from(document.querySelectorAll('tbody tr'));
-
-      expect(rows.some((row) => row.textContent.includes('TK-E2E-001'))).toBe(true);
-
-    });
-
-
-
-    const importButtons = screen.getAllByRole('button', { name: /Import XLSX/i });
-    const enabledImportBtn = importButtons.find(btn => !btn.disabled) ?? importButtons[0];
-    await user.click(enabledImportBtn);
-
-
-
-    await waitFor(() => {
-      const stored = getDeclRows();
-      expect(stored).toHaveLength(1);
-    });
-
-    const stored = getDeclRows();
-
-    expect(stored).toHaveLength(1);
-
-    expect(stored[0]).toMatchObject({
-
-      so_tk: '00000002001',
-
-      so_tk_full: 'TK-E2E-001',
-
-      mst: '0101234567',
-
-      cong_ty: 'Công ty E2E',
-
-    });
-
-
-
+    expect(await screen.findByText(/import-e2e\.xlsx/, undefined, { timeout: 15000 })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalled();
-
-  });
+  }, 30000);
 
   it('khóa tờ khai đã rà soát đối với tài khoản nhân viên', async () => {
 
-    await saveDeclRows(
-      [
+    // Seed vào mock server (PUT shared-sync); saveDeclRows đã bị chặn (W12).
+    await setItem('decl_rows_v1', JSON.stringify([
         {
           so_tk: '00000007001',
           so_tk_full: 'TK-LOCK-001',
@@ -262,9 +222,7 @@ describe('Luồng đăng nhập và import thực tế', () => {
           nhan_vien: 'Nhân viên',
           team: 'Team 1',
         },
-      ],
-      { overwrite: true, actor: 'test-seed' }
-    );
+      ]));
 
     const user = userEvent.setup();
 
@@ -279,9 +237,6 @@ describe('Luồng đăng nhập và import thực tế', () => {
 
     const importTabs = await screen.findAllByRole('tab', { name: /Import Data/i }, { timeout: 5000 });
     await user.click(importTabs[0]);
-
-    const loadSavedButtons = await screen.findAllByRole('button', { name: /Hiển thị dữ liệu đã lưu/i });
-    await user.click(loadSavedButtons[0]);
 
     await waitFor(() => expect(screen.getAllByText('TK-LOCK-001').length).toBeGreaterThan(0));
 

@@ -3,6 +3,7 @@ import { test, expect } from './fixtures.js';
 import {
 
   createSampleWorkbook,
+  importWorkbookViaWizard,
 
   installWorkbookMock,
 
@@ -28,13 +29,7 @@ test('xuất Excel các tờ khai đã chọn trong Import Data', async ({ page 
 
   await installWorkbookMock(page, binary);
 
-  await page.setInputFiles('[data-testid="import-file-input"]', filePath);
-
-  await page.getByRole('button', { name: 'Import XLSX' }).click();
-
-  const sourceStage = page.getByLabel('Bước 1: Nạp nguồn');
-
-  await sourceStage.getByRole('button', { name: 'Hiển thị dữ liệu đã lưu' }).click();
+  await importWorkbookViaWizard(page, filePath);
 
   const checkbox = page.locator('tbody input[type="checkbox"]').first();
 

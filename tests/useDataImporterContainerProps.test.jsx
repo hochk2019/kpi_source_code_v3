@@ -32,11 +32,7 @@ vi.mock("@/components/dataImporter/useDataImporterSessionController.js", () => (
   default: vi.fn(),
 }));
 
-vi.mock("@/components/dataImporter/dataImporterSyncPanelProps.js", () => ({
-  default: vi.fn(),
-}));
-
-vi.mock("@/components/dataImporter/dataImporterShellProps.js", () => ({
+vi.mock("@/components/dataImporter/dataImporterListProps.js", () => ({
   default: vi.fn(),
 }));
 
@@ -50,8 +46,7 @@ vi.mock("@/components/dataImporter/dataImporterContainerProps.js", () => ({
 
 import createDataImporterContainerProps from "@/components/dataImporter/dataImporterContainerProps.js";
 import createDataImporterDialogProps from "@/components/dataImporter/dataImporterDialogProps.js";
-import createDataImporterShellProps from "@/components/dataImporter/dataImporterShellProps.js";
-import createDataImporterSyncPanelProps from "@/components/dataImporter/dataImporterSyncPanelProps.js";
+import createDataImporterListProps from "@/components/dataImporter/dataImporterListProps.js";
 import useDataImporterBaselineSnapshot from "@/components/dataImporter/useDataImporterBaselineSnapshot.js";
 import useDataImporterContainerProps from "@/components/dataImporter/useDataImporterContainerProps.js";
 import useDataImporterContainerWidth from "@/components/dataImporter/useDataImporterContainerWidth.js";
@@ -136,7 +131,6 @@ describe("useDataImporterContainerProps", () => {
       pageResetKey: 0,
       effectivePreviewRows: [{ key: "preview-1" }],
       canUploadFiles: true,
-      canOverwriteData: true,
       importPreview: { totalRows: 1 },
       pageSize: 25,
       pageSizeMode: "preset",
@@ -151,7 +145,6 @@ describe("useDataImporterContainerProps", () => {
       handleToolbarPageSizeSelect: vi.fn(),
       handleToolbarPageSizeCustomInput: vi.fn(),
       handleToolbarToggleShowDeletedRows: vi.fn(),
-      handleOverwriteToggle: vi.fn(),
       filterEditableKeys: vi.fn((keys) => keys),
       filterHardDeleteKeys: vi.fn((keys) => keys),
       ensureEditableKeys: vi.fn((keys) => keys),
@@ -175,70 +168,13 @@ describe("useDataImporterContainerProps", () => {
       licenseAgencyExcludeMap: {},
       getLicenseExcludeSetForRow: vi.fn(() => new Set(["A11"])),
       summarizeLicenseSnapshot: vi.fn(() => "A11"),
-      coCodeConfig: { include: [] },
-      coCodeForm: { include: "" },
-      setCoCodeForm: vi.fn(),
-      coCodeLoading: false,
-      coCodeSaving: false,
-      coCodeError: "",
-      coCodeMessage: "",
-      handleSaveCoCodeConfig: vi.fn(),
-      handleResetCoCodeForm: vi.fn(),
-      handleRefreshCoCodeConfig: vi.fn(),
-      coCodeUpdatedLabel: "14/03",
-      coDiscrepancyState: { lastRunAt: null },
-      coDiscrepancyForm: { enabled: true },
-      setCoDiscrepancyForm: vi.fn(),
-      coDiscrepancyRange: { from: "", to: "" },
-      setCoDiscrepancyRange: vi.fn(),
-      coDiscrepancyLoading: false,
-      coDiscrepancySaving: false,
-      coDiscrepancyRunning: false,
-      coDiscrepancyError: "",
-      coDiscrepancyMessage: "",
-      handleSaveCoDiscrepancyConfig: vi.fn(),
-      handleResetCoDiscrepancyForm: vi.fn(),
-      handleRunCoDiscrepancy: vi.fn(),
-      handleRefreshCoDiscrepancy: vi.fn(),
       coMismatchKeySet: new Set(["row-1"]),
-      coMismatchPreview: [{ key: "row-1" }],
-      coMismatchCount: 1,
-      coCheckedCount: 4,
-      coMismatchLimited: false,
-      coDiscrepancyRangeLabel: "tháng này",
-      coDiscrepancyLastRunLabel: "14/03",
-      coDiscrepancyStatusLabel: "OK",
       loadSavedRows: vi.fn(),
-      syncConfig: { enabled: true },
-      syncForm: { enabled: true },
-      setSyncForm: vi.fn(),
-      syncLoading: false,
-      syncRunning: false,
-      syncMessage: "",
-      syncError: "",
-      manualRange: { from: "", to: "" },
-      handleManualRangeChange: vi.fn(),
+      syncConfig: { lastRun: "2026-03-14T08:00:00.000Z" },
       alertSummary: { outstanding: 1 },
       alertLoading: false,
-      statusInfo: { backend: { ok: true } },
-      statusLoading: false,
-      statusError: "",
-      previewRows: [{ key: "sync-preview-1" }],
-      previewLimited: false,
-      previewLoading: false,
-      previewError: "",
-      previewRangeInfo: { from: "2026-03-01", to: "2026-03-02" },
-      previewRangeLabel: "01/03 - 02/03",
-      mstFilterNotice: "",
       fetchSyncConfig: vi.fn(),
-      fetchSyncStatus: vi.fn(),
       fetchAlerts: vi.fn(),
-      handleSaveSyncConfig: vi.fn(),
-      handleRunSync: vi.fn(),
-      handlePreviewSync: vi.fn(),
-      handleFileChange: vi.fn(),
-      handleImport: vi.fn(),
-      applyRangePreset: vi.fn(),
       handleRefreshAlerts: vi.fn(),
       handleMarkReviewed: vi.fn(),
       handleUnmarkReviewed: vi.fn(),
@@ -321,16 +257,8 @@ describe("useDataImporterContainerProps", () => {
       tableResultsProps: { kind: "table" },
       total: 1,
     });
-    createDataImporterSyncPanelProps.mockReturnValue({
-      coCodeConfigProps: { section: "co-code" },
-      monitoringCoDiscrepancyProps: { section: "co-discrepancy" },
-      monitoringAlertsProps: { section: "alerts" },
-      syncConfigPanelProps: { section: "sync" },
-    });
-    createDataImporterShellProps.mockReturnValue({
+    createDataImporterListProps.mockReturnValue({
       columnDraftVisibleCount: 11,
-      workflowGuideProps: { section: "workflow" },
-      fileActionsProps: { section: "file" },
       listControlsPanelProps: { section: "list" },
     });
     createDataImporterDialogProps.mockReturnValue({
@@ -342,7 +270,7 @@ describe("useDataImporterContainerProps", () => {
     });
     createDataImporterContainerProps.mockReturnValue({
       rootRef: { current: null },
-      workflowGuideProps: { section: "workflow" },
+      hasRows: false,
       resultsPanelProps: { section: "results" },
     });
   });
@@ -362,7 +290,6 @@ describe("useDataImporterContainerProps", () => {
         allowAdminUploadOverride: true,
         rawRows: [],
         showDeletedRows: false,
-        selectedFile: "",
         previewSource: null,
         keyOfRow: expect.any(Function),
       }),
@@ -390,7 +317,7 @@ describe("useDataImporterContainerProps", () => {
       }),
     );
 
-    expect(createDataImporterShellProps).toHaveBeenCalledWith(
+    expect(createDataImporterListProps).toHaveBeenCalledWith(
       expect.objectContaining({
         filteredKeyCount: 1,
         queryFilterControlsProps: { query: "acme" },
@@ -402,8 +329,8 @@ describe("useDataImporterContainerProps", () => {
     expect(createDataImporterContainerProps).toHaveBeenCalledWith(
       expect.objectContaining({
         mode: "saved",
-        workflowGuideProps: { section: "workflow" },
-        fileActionsProps: { section: "file" },
+        hasRows: false,
+        loadSavedRows: expect.any(Function),
         listControlsPanelProps: { section: "list" },
         deletedDialog: { section: "deleted" },
         cardResultsProps: { kind: "card" },
@@ -411,15 +338,19 @@ describe("useDataImporterContainerProps", () => {
       }),
     );
 
-    expect(createDataImporterSyncPanelProps).toHaveBeenCalledWith(
-      expect.objectContaining({
-        alertEntries: [{ id: "alert-full-1" }, { id: "alert-full-2" }, { id: "alert-full-3" }],
-      }),
-    );
+    const containerArgs = createDataImporterContainerProps.mock.calls[0][0];
+    for (const key of [
+      "syncConfigPanelProps",
+      "coCodeConfigProps",
+      "monitoringCoDiscrepancyProps",
+      "monitoringAlertsProps",
+    ]) {
+      expect(containerArgs).not.toHaveProperty(key);
+    }
 
     expect(result.current).toEqual({
       rootRef: { current: null },
-      workflowGuideProps: { section: "workflow" },
+      hasRows: false,
       resultsPanelProps: { section: "results" },
     });
   });

@@ -1,8 +1,6 @@
-﻿import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
 
 import {
-
-  saveDeclRows,
 
   previewDeclRows,
 
@@ -123,6 +121,8 @@ import {
 import { clearStorageCache, getItem as sharedGetItem, setItem as sharedSetItem } from '@/lib/storageClient.js';
 
 import * as auth from '@/auth/localAuth.js';
+import { saveDeclRows } from '@/lib/store.js';
+import { seedDeclRows, mergeDeclRowsViaPreview } from './helpers/seedDeclRows.js';
 
 
 
@@ -665,7 +665,11 @@ describe('legacy MST migration', () => {
 
 
 
-describe('saveDeclRows', () => {
+describe('saveDeclRows bị chặn + hợp nhất tờ khai (qua previewDeclRows)', () => {
+  it('saveDeclRows ném lỗi, không ghi gì', async () => {
+    await expect(saveDeclRows([], { overwrite: true })).rejects.toThrow(/saveDeclRows không còn được hỗ trợ/);
+  });
+
 
   it('merges rows using so_tk + nhanh when overwrite=false', async () => {
 
@@ -685,9 +689,9 @@ describe('saveDeclRows', () => {
 
 
 
-    await saveDeclRows(initial, { overwrite: true });
+    seedDeclRows(initial);
 
-    const summary = await saveDeclRows(incoming, { overwrite: false });
+    const summary = mergeDeclRowsViaPreview(incoming);
 
 
 
@@ -755,9 +759,9 @@ describe('saveDeclRows', () => {
 
 
 
-    await saveDeclRows(first, { overwrite: true });
+    seedDeclRows(first);
 
-    const summary = await saveDeclRows(second, { overwrite: false });
+    const summary = mergeDeclRowsViaPreview(second);
 
 
 
@@ -791,7 +795,7 @@ describe('saveDeclRows', () => {
 
 
 
-    await saveDeclRows(baseline, { overwrite: true });
+    seedDeclRows(baseline);
 
     expect(getDeclRows()).toHaveLength(3);
 
@@ -799,7 +803,7 @@ describe('saveDeclRows', () => {
 
     const remaining = baseline.slice(0, 2);
 
-    await saveDeclRows(remaining, { overwrite: true });
+    seedDeclRows(remaining);
 
 
 
@@ -815,15 +819,15 @@ describe('saveDeclRows', () => {
 
   it('keeps reviewed rows unchanged when merging new data', async () => {
 
-    await saveDeclRows([
+    seedDeclRows([
 
       { so_tk: '30766075015', nhanh: '', date: '2025-08-11', loai_hinh: 'E42', reviewed: true },
 
-    ], { overwrite: true });
+    ]);
 
 
 
-    await saveDeclRows([
+    mergeDeclRowsViaPreview([
 
       { so_tk: '30766075015', nhanh: '', date: '2025-08-12', loai_hinh: 'A11' },
 
@@ -843,7 +847,7 @@ describe('saveDeclRows', () => {
 
   it('không cập nhật tờ khai đã rà soát khi thiếu quyền override', async () => {
 
-    await saveDeclRows([
+    seedDeclRows([
 
       {
 
@@ -861,11 +865,11 @@ describe('saveDeclRows', () => {
 
       },
 
-    ], { overwrite: true });
+    ]);
 
 
 
-    const summary = await saveDeclRows([
+    const summary = mergeDeclRowsViaPreview([
 
       {
 
@@ -879,7 +883,7 @@ describe('saveDeclRows', () => {
 
       },
 
-    ], { overwrite: false });
+    ]);
 
 
 
@@ -893,58 +897,7 @@ describe('saveDeclRows', () => {
 
 
 
-  it('cho phép override tờ khai đã rà soát khi bật cờ allowReviewedOverride', async () => {
-
-    await saveDeclRows([
-
-      {
-
-        so_tk: '66666666666',
-
-        nhanh: '',
-
-        date: '2025-02-01',
-
-        loai_hinh: 'C12',
-
-        reviewed: true,
-
-        reviewed_at: '2025-02-02T00:00:00Z',
-
-      },
-
-    ], { overwrite: true });
-
-
-
-    const summary = await saveDeclRows([
-
-      {
-
-        so_tk: '66666666666',
-
-        nhanh: '',
-
-        date: '2025-02-01',
-
-        loai_hinh: 'B33',
-
-      },
-
-    ], { overwrite: false, allowReviewedOverride: true });
-
-
-
-    expect(summary.locked).toBe(0);
-
-    const stored = getDeclRows();
-
-    expect(stored[0]).toMatchObject({ loai_hinh: 'B33' });
-
-  });
-
-
-
+  // allowReviewedOverride không còn đường client: khóa rà soát do server xử lý (server-v4 buildImportPlan).
   it('keeps latest license count when merging duplicates', async () => {
 
     const latest = [
@@ -987,9 +940,9 @@ describe('saveDeclRows', () => {
 
 
 
-    await saveDeclRows(latest, { overwrite: true });
+    seedDeclRows(latest);
 
-    await saveDeclRows(older, { overwrite: false });
+    mergeDeclRowsViaPreview(older);
 
 
 
@@ -1059,9 +1012,9 @@ describe('saveDeclRows', () => {
 
 
 
-    await saveDeclRows(existing, { overwrite: true });
+    seedDeclRows(existing);
 
-    const summary = await saveDeclRows(incoming, { overwrite: false });
+    const summary = mergeDeclRowsViaPreview(incoming);
 
 
 
@@ -1129,9 +1082,9 @@ describe('saveDeclRows', () => {
 
 
 
-    await saveDeclRows(existing, { overwrite: true });
+    seedDeclRows(existing);
 
-    const summary = await saveDeclRows(incoming, { overwrite: false });
+    const summary = mergeDeclRowsViaPreview(incoming);
 
 
 
@@ -1167,8 +1120,8 @@ describe('saveDeclRows', () => {
       },
     ];
 
-    await saveDeclRows(baseline, { overwrite: true });
-    const summary = await saveDeclRows(incoming, { overwrite: false });
+    seedDeclRows(baseline);
+    const summary = mergeDeclRowsViaPreview(incoming);
 
     expect(summary.updated).toBe(1);
     const stored = getDeclRows();
@@ -1205,8 +1158,8 @@ describe('saveDeclRows', () => {
       },
     ];
 
-    await saveDeclRows(baseline, { overwrite: true });
-    const summary = await saveDeclRows(incoming, { overwrite: false });
+    seedDeclRows(baseline);
+    const summary = mergeDeclRowsViaPreview(incoming);
 
     expect(summary.updated).toBe(1);
     const stored = getDeclRows();
@@ -1265,9 +1218,9 @@ describe('saveDeclRows', () => {
 
 
 
-    await saveDeclRows(baseline, { overwrite: true });
+    seedDeclRows(baseline);
 
-    const summary = await saveDeclRows(incoming, { overwrite: false });
+    const summary = mergeDeclRowsViaPreview(incoming);
 
 
 
@@ -1293,70 +1246,26 @@ describe('saveDeclRows', () => {
 
 
 
-  it('tự động thêm MST mới vào bảng gán với trạng thái mặc định', async () => {
-
+  it('xem trước MST mới từ tờ khai, không ghi vào bảng gán (server tự thêm khi commit)', async () => {
     expect(getMSTMap()).toHaveLength(0);
-
-
-
-    await saveDeclRows(
-
-      [
-
-        {
-
-          so_tk: '00000000001',
-
-          nhanh: '',
-
-          date: '2024-09-15',
-
-          mst: '0109990001',
-
-          cong_ty: 'Công ty Demo',
-
-        },
-
-      ],
-
-      { overwrite: true, actor: 'tester' }
-
-    );
-
-
-
-    const mstRows = getMSTMap();
-
-    expect(mstRows).toHaveLength(1);
-
-    expect(mstRows[0]).toMatchObject({
-
+    const preview = previewDeclRows([
+      {
+        so_tk: '00000000001',
+        nhanh: '',
+        date: '2024-09-15',
+        mst: '0109990001',
+        cong_ty: 'Công ty Demo',
+      },
+    ]);
+    expect(preview.newBusinessCount).toBe(1);
+    expect(preview.newBusinesses[0]).toMatchObject({
       mst: '0109990001',
-
       company: 'Công ty Demo',
-
-      status: MST_ASSIGNMENT_STATUS.PENDING,
-
-      person_import: '',
-
-      person_export: '',
-
-      team: '',
-
+      effective_from: '2024-09-15',
     });
-
-    expect(mstRows[0].effective_from).toBe('2024-09-15');
-
+    expect(getMSTMap()).toHaveLength(0);
   });
-
-
-
 });
-
-
-
-
-
 describe('saveMSTRow', () => {
 
   it('ghi nhận thay đổi khi cập nhật từng dòng', async () => {
@@ -1612,14 +1521,25 @@ describe('saveMSTRow', () => {
 
 
 describe('updateDeclRowFields', () => {
-
+  beforeEach(() => {
+    fetchSpy.mockImplementation((url, options = {}) => {
+      if (String(options.method || '').toUpperCase() === 'PATCH') {
+        const patch = JSON.parse(options.body || '{}');
+        const key = decodeURIComponent(String(url).split('/').pop() || '');
+        const rows = JSON.parse(sharedGetItem('decl_rows_v1') || '[]') || [];
+        const row = rows.find((r) => `${r.so_tk}_${r.nhanh}` === key) || {};
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: { ...row, ...patch } }) });
+      }
+      return defaultFetchImpl(url, options);
+    });
+  });
   it('ghi nhận lịch sử chỉnh sửa khi cập nhật từng dòng', async () => {
 
-    await saveDeclRows([
+    seedDeclRows([
 
       { so_tk: '00000000001', nhanh: '', date: '2024-09-01', licenses: 1 },
 
-    ], { overwrite: true });
+    ]);
 
 
 
@@ -1661,11 +1581,11 @@ describe('updateDeclRowFields', () => {
 
   it('không thêm lịch sử khi không có thay đổi mới', async () => {
 
-    await saveDeclRows([
+    seedDeclRows([
 
       { so_tk: '00000000002', nhanh: '', date: '2024-09-02', nhan_vien: 'Lê Thị B', licenses: 0 },
 
-    ], { overwrite: true });
+    ]);
 
 
 
@@ -1691,7 +1611,7 @@ describe('updateDeclRowFields', () => {
 
   it('từ chối cập nhật tờ khai đã rà soát khi không override', async () => {
 
-    await saveDeclRows([
+    seedDeclRows([
 
       {
 
@@ -1701,7 +1621,7 @@ describe('updateDeclRowFields', () => {
 
         date: '2024-09-03',
 
-        loai_hinh: 'A11',
+        team: 'TA',
 
         reviewed: true,
 
@@ -1709,13 +1629,13 @@ describe('updateDeclRowFields', () => {
 
       },
 
-    ], { overwrite: true, actor: 'seed' });
+    ]);
 
 
 
     const blocked = await updateDeclRowFields('00000000003_', {
 
-      loai_hinh: 'B11',
+      team: 'TB',
 
     }, { actor: 'tester' });
 
@@ -1727,13 +1647,13 @@ describe('updateDeclRowFields', () => {
 
     const override = await updateDeclRowFields('00000000003_', {
 
-      loai_hinh: 'B11',
+      team: 'TB',
 
     }, { actor: 'admin', allowReviewedOverride: true });
 
     expect(override.success).toBe(true);
 
-    expect(override.row?.loai_hinh).toBe('B11');
+    expect(override.row?.team).toBe('TB');
 
   });
 
@@ -1753,7 +1673,7 @@ describe('previewDeclRows', () => {
 
 
 
-    await saveDeclRows(baseline, { overwrite: true });
+    seedDeclRows(baseline);
 
 
 
@@ -2041,7 +1961,7 @@ describe('getRecentDeclRows', () => {
 
 
 
-    await saveDeclRows(rows, { overwrite: true });
+    seedDeclRows(rows);
 
     const latest = getRecentDeclRows(3);
 
@@ -2061,11 +1981,11 @@ describe('getData', () => {
 
   it('giu facade tuong thich voi getDeclRows', async () => {
 
-    await saveDeclRows([
+    seedDeclRows([
 
       { so_tk: 'TK100', nhanh: 'A', date: '2024-09-01', agency: '' },
 
-    ], { overwrite: true });
+    ]);
 
 
 
@@ -2117,11 +2037,11 @@ describe('hq agency helpers', () => {
 
 
 
-    await saveDeclRows([
+    seedDeclRows([
 
       { so_tk: 'TK01', nhanh: '', date: '2024-09-10', mst: '0101234567', cong_ty: 'Tên cũ' },
 
-    ], { overwrite: true, actor: 'tester' });
+    ]);
 
 
 
@@ -2161,53 +2081,33 @@ describe('hq agency helpers', () => {
 
 
 
-  it('ghi nhận lịch sử thao tác Đại lý HQ vào bộ nhớ chung', async () => {
+  it('ghi Đại lý HQ qua /api/v4/hq-agencies (máy chủ tự ghi lịch sử), không PUT storage', async () => {
 
     clearStorageCache();
+    fetchSpy.mockClear();
 
-    await upsertHQAgencies(
+    await upsertHQAgencies([{ mst: '0101234567', company: 'Công ty A', agent: 'FCL' }], { actor: 'tester' });
 
-      [
-
-        { mst: '0101234567', company: 'Công ty A', agent: 'FCL' },
-
-      ],
-
-      { actor: 'tester' }
-
-    );
-
-
-
-    const historyAfterCreate = getHQHistoryEntries();
-
-    expect(historyAfterCreate.length).toBeGreaterThanOrEqual(1);
-
-    expect(historyAfterCreate[0]).toMatchObject({
-
+    const hqCalls = () =>
+      fetchSpy.mock.calls.filter(([url]) => String(url).includes('/api/v4/hq-agencies'));
+    expect(hqCalls().map(([url, o]) => [String(o?.method), String(url)])).toEqual([
+      ['POST', '/api/v4/hq-agencies'],
+    ]);
+    expect(JSON.parse(hqCalls()[0][1].body)).toEqual({
       mst: '0101234567',
-
-      actor: 'tester',
-
+      company: 'Công ty A',
+      agents: ['FCL'],
     });
 
-
-
-    const storedRaw = JSON.parse(sharedGetItem(HQ_HISTORY_KEY) || '[]');
-
-    expect(Array.isArray(storedRaw)).toBe(true);
-
-    expect(storedRaw[0]).toHaveProperty('timestamp');
-
-
-
     await upsertHQAgencies([], { actor: 'tester' });
+    expect(hqCalls().at(-1)[1].method).toBe('DELETE');
+    expect(String(hqCalls().at(-1)[0])).toBe('/api/v4/hq-agencies/0101234567');
 
-    const historyAfterDelete = getHQHistoryEntries();
-
-    expect(historyAfterDelete[0].type).toBe('delete');
-
-    expect(historyAfterDelete[0].mst).toBe('0101234567');
+    expect(
+      fetchSpy.mock.calls.some(
+        ([url, o]) => /storage\/(hq_agencies_v1|hq_history_v1)/.test(String(url)) && String(o?.method).toUpperCase() === 'PUT',
+      ),
+    ).toBe(false);
 
   });
 
@@ -2215,100 +2115,96 @@ describe('hq agency helpers', () => {
 
 
 
-describe('hardDeleteDeclRows', () => {
-
+describe('softDeleteDeclRows / hardDeleteDeclRows (W3/W4 qua POST /imports/delete)', () => {
   const IMPORT_LOG_KEY = 'import_logs_v1';
 
+  function mockDeleteEndpoint(outcomeOf) {
+    fetchSpy.mockClear();
+    fetchSpy.mockImplementation((url, options = {}) => {
+      if (String(url).endsWith('/imports/delete') && String(options.method).toUpperCase() === 'POST') {
+        const { keys } = JSON.parse(options.body || '{}');
+        const outcomes = keys.map((key) => ({ key, outcome: outcomeOf(key) }));
+        const count = (name) => outcomes.filter((o) => o.outcome === name).length;
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            ok: true,
+            result: {
+              done: count('done'),
+              notFound: count('not_found'),
+              already: count('already'),
+              reviewLocked: count('review_locked'),
+              outcomes,
+            },
+          }),
+        });
+      }
+      return defaultFetchImpl(url, options);
+    });
+  }
+
+  const deleteCalls = () =>
+    fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/imports/delete'));
+
   beforeEach(async () => {
-
     clearStorageCache();
-
     await sharedSetItem(AUDIT_KEY, JSON.stringify([]));
-
     await sharedSetItem(IMPORT_LOG_KEY, JSON.stringify([]));
-
   });
 
+  afterEach(() => {
+    fetchSpy.mockImplementation(defaultFetchImpl);
+  });
 
-
-  it('xóa vĩnh viễn tờ khai và ghi log cảnh báo', async () => {
-
-    const rows = [
-
-      { so_tk: '00000001001', nhanh: '01', mst: '0100000001', cong_ty: 'Công ty Một' },
-
-      { so_tk: '00000001002', nhanh: '01', mst: '0100000002', cong_ty: 'Công ty Hai' },
-
-    ];
-
-    await sharedSetItem(DECL_KEY, JSON.stringify(rows));
-
+  it('xóa vĩnh viễn: một POST mode hard, ghi audit, không ghi decl_rows_v1/import log', async () => {
+    mockDeleteEndpoint(() => 'done');
     const result = await hardDeleteDeclRows(['00000001001_01'], { actor: 'tester' });
 
     expect(result.removed).toBe(1);
-
     expect(result.missing).toBe(0);
-
     expect(result.keys).toEqual(['00000001001_01']);
-
-    const stored = JSON.parse(sharedGetItem(DECL_KEY));
-
-    expect(stored).toHaveLength(1);
-
-    expect(stored[0].so_tk).toBe('00000001002');
+    expect(deleteCalls()).toHaveLength(1);
+    expect(JSON.parse(deleteCalls()[0][1].body)).toEqual({ keys: ['00000001001_01'], mode: 'hard' });
+    expect(fetchSpy.mock.calls.some(([url, o]) => /storage\/(decl_rows_v1|import_logs_v1)/.test(String(url)) && String(o?.method).toUpperCase() === 'PUT')).toBe(false);
 
     const auditLogs = JSON.parse(sharedGetItem(AUDIT_KEY));
-
     expect(auditLogs[0]).toMatchObject({ action: 'decl.delete.hard', actor: 'tester' });
-
     expect(auditLogs[0].meta).toMatchObject({ count: 1, keys: ['00000001001_01'] });
-
-    const importLogs = JSON.parse(sharedGetItem(IMPORT_LOG_KEY));
-
-    expect(importLogs[0]).toMatchObject({ kind: 'error', actor: 'tester' });
-
-    expect(importLogs[0].meta).toMatchObject({ count: 1, keys: ['00000001001_01'] });
-
+    expect(JSON.parse(sharedGetItem(IMPORT_LOG_KEY))).toHaveLength(0);
   });
 
+  it('xóa mềm: map outcome done/review_locked/not_found, không ghi log xóa cục bộ', async () => {
+    mockDeleteEndpoint((key) => (key === 'A_' ? 'done' : key === 'B_' ? 'review_locked' : 'not_found'));
+    const result = await softDeleteDeclRows(['A_', 'B_', 'C_'], { actor: 'thu.ky' });
 
+    expect(result).toMatchObject({ deleted: 1, reviewLocked: 1, missing: 1, keys: ['A_'], reviewLockedKeys: ['B_'], missingKeys: ['C_'] });
+    expect(JSON.parse(deleteCalls()[0][1].body)).toMatchObject({ mode: 'soft' });
+    expect(getDeletedDeclLog()).toHaveLength(0);
+  });
 
-  it('trả về missing khi tờ khai không tồn tại và giữ nguyên dữ liệu', async () => {
-
-    const rows = [
-
-      { so_tk: '00000002001', nhanh: '01', mst: '0100000001' },
-
-    ];
-
-    await sharedSetItem(DECL_KEY, JSON.stringify(rows));
-
+  it('không có key done → không ghi audit', async () => {
+    mockDeleteEndpoint(() => 'not_found');
     const result = await hardDeleteDeclRows(['00000009999_00'], { actor: 'tester' });
 
     expect(result.removed).toBe(0);
-
     expect(result.missing).toBe(1);
-
     expect(result.keys).toHaveLength(0);
-
-    const stored = JSON.parse(sharedGetItem(DECL_KEY));
-
-    expect(stored).toHaveLength(1);
-
-    expect(stored[0].so_tk).toBe('00000002001');
-
-    const auditLogs = JSON.parse(sharedGetItem(AUDIT_KEY));
-
-    expect(auditLogs).toHaveLength(0);
-
-    const importLogs = JSON.parse(sharedGetItem(IMPORT_LOG_KEY));
-
-    expect(importLogs).toHaveLength(0);
-
+    expect(JSON.parse(sharedGetItem(AUDIT_KEY))).toHaveLength(0);
   });
 
+  it('lỗi 403 từ server được ném tiếp kèm status/code', async () => {
+    fetchSpy.mockImplementation(() =>
+      Promise.resolve({
+        ok: false,
+        status: 403,
+        json: async () => ({ ok: false, error: { code: 'forbidden', message: 'Chỉ quản trị viên được xoá vĩnh viễn tờ khai.' } }),
+      }),
+    );
+    await expect(hardDeleteDeclRows(['X_1'], { actor: 'tester' })).rejects.toMatchObject({ status: 403, code: 'forbidden' });
+    expect(JSON.parse(sharedGetItem(AUDIT_KEY))).toHaveLength(0);
+  });
 });
-
 
 
 describe('team roster helpers', () => {
@@ -2741,11 +2637,11 @@ describe('unmarkDeclRowsReviewed', () => {
 
   it('removes reviewed flag and metadata for matched keys', async () => {
 
-    await saveDeclRows([
+    seedDeclRows([
 
       { so_tk: '99999999999', nhanh: '', date: '2025-09-01', reviewed: true, reviewed_at: '2025-09-02T00:00:00Z' },
 
-    ], { overwrite: true });
+    ]);
 
 
 
@@ -3244,70 +3140,6 @@ describe('deleted declaration log', () => {
   afterEach(() => {
     sharedSetItem(DECL_KEY, JSON.stringify([]));
     sharedSetItem(DECL_DELETED_LOG_KEY, JSON.stringify([]));
-  });
-
-  it('ghi nhật ký khi xóa mềm và xóa cứng', async () => {
-    await saveDeclRows(
-      [
-        { so_tk: '10000000001', nhanh: '01', mst: '0100100010', ten_dn: 'Công ty Ánh Dương' },
-        { so_tk: '10000000002', nhanh: '02', mst: '0100100020', ten_dn: 'Công ty Bình Minh' },
-      ],
-      { overwrite: true },
-    );
-
-    const softResult = await softDeleteDeclRows(['10000000001_01'], { actor: 'thu.ky' });
-    expect(softResult.deleted).toBe(1);
-
-    const softLog = getDeletedDeclLog();
-    expect(softLog).toHaveLength(1);
-    expect(softLog[0]).toMatchObject({
-      so_tk: '10000000001',
-      type: 'soft',
-      deleted_by: 'thu.ky',
-      nhanh: '01',
-      mst: '0100100010',
-      company: 'Công ty Ánh Dương',
-    });
-
-    const hardResult = await hardDeleteDeclRows(['10000000002_02'], { actor: 'quan.ly' });
-    expect(hardResult.removed).toBe(1);
-
-    const hardLog = getDeletedDeclLog({ type: 'hard' });
-    expect(hardLog).toHaveLength(1);
-    expect(hardLog[0]).toMatchObject({
-      so_tk: '10000000002',
-      type: 'hard',
-      deleted_by: 'quan.ly',
-    });
-  });
-
-  it('giới hạn số bản ghi và giữ bản mới nhất ở đầu', async () => {
-    const limit = DECL_DELETED_LOG_LIMIT;
-    const existing = Array.from({ length: limit }, (_, index) => ({
-      so_tk: String(index + 1).padStart(11, '0'),
-      nhanh: '00',
-      mst: `MST-${index + 1}`,
-      company: `Doanh nghiệp ${index + 1}`,
-      type: index % 2 === 0 ? 'soft' : 'hard',
-      deleted_at: `2024-05-${String((index % 28) + 1).padStart(2, '0')}T08:00:00.000Z`,
-      deleted_by: 'system',
-    }));
-
-    sharedSetItem(DECL_DELETED_LOG_KEY, JSON.stringify(existing));
-
-    await saveDeclRows(
-      [{ so_tk: '90000000001', nhanh: '01', mst: '0999999999', ten_dn: 'Công ty Giới Hạn' }],
-      { overwrite: true },
-    );
-
-    await softDeleteDeclRows(['90000000001_01'], { actor: 'tester' });
-
-    const stored = JSON.parse(sharedGetItem(DECL_DELETED_LOG_KEY) || '[]');
-    expect(stored).toHaveLength(limit);
-    expect(stored[0].so_tk).toBe('90000000001');
-
-    const droppedSoTk = String(limit).padStart(11, '0');
-    expect(stored.some((entry) => entry.so_tk === droppedSoTk)).toBe(false);
   });
 
   it('lọc theo khoảng thời gian và loại xóa', async () => {

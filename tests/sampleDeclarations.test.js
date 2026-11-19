@@ -74,7 +74,7 @@ describe('seedSampleDeclarations integration', () => {
 
     const rows = seedSampleDeclarations({ actor: 'integration-test', count, rules: DEFAULT_RULES });
 
-    await new Promise((r) => setTimeout(r, 0)); // flush async saveDeclRows
+    await new Promise((r) => setTimeout(r, 0)); // flush async cache seed
 
     expect(rows).toHaveLength(count);
 

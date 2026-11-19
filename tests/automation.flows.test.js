@@ -4,8 +4,6 @@ import {
 
   previewDeclRows,
 
-  saveDeclRows,
-
   getDeclRows,
 
   saveMSTRow,
@@ -32,6 +30,7 @@ import { createAccount, updateAccount, reloadAccounts, getAuth, listAccounts } f
 
 import { clearStorageCache } from '@/lib/storageClient.js';
 
+import { seedDeclRows, mergeDeclRowsViaPreview } from './helpers/seedDeclRows.js';
 import { installMockApi } from './helpers/mockApi.js';
 
 
@@ -124,7 +123,7 @@ describe('Tự động hoá quy trình nghiệp vụ chính', () => {
 
   it('xem trước và import tờ khai rồi gán MST theo lịch sử', async () => {
 
-    await saveDeclRows([], { overwrite: true, actor: 'tester' });
+    seedDeclRows([]);
 
     const preview = previewDeclRows(SAMPLE_DECLS, { actor: 'tester' });
 
@@ -134,7 +133,7 @@ describe('Tự động hoá quy trình nghiệp vụ chính', () => {
 
 
 
-    const result = await saveDeclRows(SAMPLE_DECLS, { actor: 'tester', detail: 'Import thử nghiệm' });
+    const result = mergeDeclRowsViaPreview(SAMPLE_DECLS);
 
     expect(result.totalStored).toBe(SAMPLE_DECLS.length);
 

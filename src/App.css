@@ -64,6 +64,12 @@
   --color-ds-success: var(--ds-success);
   --color-ds-warning: var(--ds-warning);
   --color-ds-info: var(--ds-info);
+  --color-ds-success-text: var(--ds-success-text);
+  --color-ds-success-soft: var(--ds-success-soft);
+  --color-ds-warning-text: var(--ds-warning-text);
+  --color-ds-warning-soft: var(--ds-warning-soft);
+  --color-ds-info-soft: var(--ds-info-soft);
+  --color-ds-destructive-soft: var(--ds-destructive-soft);
 }
 
 :root {
@@ -118,6 +124,13 @@
   --ds-success: #059669;
   --ds-warning: #d97706;
   --ds-info: #2563eb;
+  --ds-success-text: oklch(0.508 0.118 165.612);
+  --ds-success-soft: oklch(0.979 0.021 166.113);
+  --ds-warning-text: oklch(0.555 0.163 48.998);
+  --ds-warning-soft: oklch(0.987 0.022 95.277);
+  --ds-info-soft: oklch(0.97 0.014 254.604);
+  /* Lệch design (0.971 0.013): giá trị gốc chỉ đạt 4.36:1 với --ds-destructive; bản này đạt ~4.6:1. */
+  --ds-destructive-soft: oklch(0.99 0.007 17.38);
 
   /* shadcn aliases — backward compatibility, resolve to ds-* */
   --background: var(--ds-surface-base);
@@ -207,6 +220,12 @@
   --ds-success: #34d399;
   --ds-warning: #fbbf24;
   --ds-info: #60a5fa;
+  --ds-success-text: oklch(0.845 0.143 164.978);
+  --ds-success-soft: color-mix(in oklch, var(--ds-success) 16%, var(--ds-surface-card));
+  --ds-warning-text: oklch(0.879 0.169 91.605);
+  --ds-warning-soft: color-mix(in oklch, var(--ds-warning) 16%, var(--ds-surface-card));
+  --ds-info-soft: color-mix(in oklch, var(--ds-info) 16%, var(--ds-surface-card));
+  --ds-destructive-soft: color-mix(in oklch, var(--ds-destructive) 16%, var(--ds-surface-card));
 
   /* shadcn aliases — backward compatibility */
   --background: var(--ds-surface-base);

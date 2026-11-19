@@ -1,3 +1,4 @@
+// TODO(import-area-redesign 12.1): spec còn selector giao diện cũ (Bước 1: Nạp nguồn / panel giám sát). Cần cập nhật theo wizard ECUS + tab 'Cấu hình nguồn' và chạy với server thật.
 import { test, expect } from './fixtures.js';
 
 import { loginAsAdmin, openImportTab, registerDialogAutoAccept } from './utils.js';

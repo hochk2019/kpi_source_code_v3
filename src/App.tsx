@@ -126,7 +126,7 @@ export default function App() {
 
     let idleHandle: number | null = null;
 
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let timeoutId: number | null = null;
 
     const prefetch = () => {
 

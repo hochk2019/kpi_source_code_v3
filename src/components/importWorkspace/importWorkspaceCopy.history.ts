@@ -1,0 +1,38 @@
+export const HISTORY_COPY = {
+  history: {
+    title: 'Lịch sử nhập',
+    refresh: 'Làm mới',
+    lastLoaded: 'Cập nhật {time}',
+    scopeOwn: 'Chỉ hiển thị các lô do bạn nhập từ file Excel.',
+    filters: { source: 'Nguồn', status: 'Trạng thái', all: 'Tất cả' },
+    source: { file: 'Excel', ecus: 'ECUS' },
+    status: {
+      queued: 'Đang chờ',
+      running: 'Đang chạy',
+      active: 'Đang chạy',
+      completed: 'Hoàn tất',
+      failed: 'Thất bại',
+    },
+    columns: {
+      startedAt: 'Bắt đầu',
+      source: 'Nguồn',
+      actor: 'Người chạy',
+      scope: 'Phạm vi / Tệp',
+      status: 'Trạng thái',
+      imported: 'Thêm mới',
+      updated: 'Cập nhật',
+      skipped: 'Bỏ qua',
+      locked: 'Bị khóa',
+      duration: 'Thời lượng',
+    },
+    tableCaption: 'Lịch sử các lô nhập tờ khai',
+    rangeValue: '{from} – {to}',
+    empty: {
+      title: 'Chưa có lô nhập nào',
+      description: 'Các lần nhập file Excel và đồng bộ ECUS sẽ hiển thị tại đây.',
+      action: 'Nhập dữ liệu',
+    },
+    filterEmpty: 'Không có lô nhập nào khớp bộ lọc.',
+    loadError: 'Không tải được lịch sử nhập. {message}',
+  },
+} as const;

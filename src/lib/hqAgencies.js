@@ -1,10 +1,15 @@
 export const HQ_HISTORY_LIMIT = 500;
 
+const DECL_PATCH_BATCH_SIZE = 200;
 const AGENCY_SPLIT_REGEX = /[\s,;|\n]+/;
 
 export function createHQAgencyStore({
   getItem = () => null,
-  setItem = () => { },
+  declarationsWriteApi = null,
+  patchDeclRows = null,
+  updateCachedItem = () => { },
+  getDeclarationKey = (row) => String(row?.key ?? ""),
+  declKey = "decl_rows_v1",
   pushAuditLog = null,
   normalizeStr = (value) => String(value ?? "").trim(),
   normalizeMST = (value) => String(value ?? "").replace(/\D/g, ""),
@@ -12,7 +17,6 @@ export function createHQAgencyStore({
   getMSTMap = () => [],
   upsertMSTRows = () => [],
   getDeclRows = () => [],
-  saveDeclRows = (rows) => rows,
   hqKey = "hq_agencies_v1",
   hqHistoryKey = "hq_history_v1",
   historyLimit = HQ_HISTORY_LIMIT,
@@ -109,116 +113,11 @@ export function createHQAgencyStore({
     return Array.from(merged);
   }
 
-  function formatAgencyHistoryValue(list) {
-    return formatAgencyList(Array.isArray(list) ? list : parseAgencyList(list));
-  }
-
-  function createHQHistoryEntry({
-    mst,
-    field,
-    from = "",
-    to = "",
-    actor = "system",
-    timestamp,
-    type = "update",
-  }) {
-    return {
-      id: `hq-${mst}-${field}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      mst: normalizeMST(mst),
-      field,
-      from: field === "agents" ? formatAgencyHistoryValue(from) : normalizeStr(from),
-      to: field === "agents" ? formatAgencyHistoryValue(to) : normalizeStr(to),
-      actor: actor || "system",
-      timestamp,
-      type,
-    };
-  }
-
-  function diffHQAgencyRows(prevRows, nextRows, actor) {
-    const prevMap = new Map();
-    for (const row of Array.isArray(prevRows) ? prevRows : []) {
-      if (!row?.mst) continue;
-      prevMap.set(row.mst, row);
-    }
-
-    const nextMap = new Map();
-    for (const row of Array.isArray(nextRows) ? nextRows : []) {
-      if (!row?.mst) continue;
-      nextMap.set(row.mst, row);
-    }
-
-    const timestamp = new Date().toISOString();
-    const actorName = normalizeStr(actor) || "system";
-    const entries = [];
-
-    const recordChange = (mst, field, fromValue, toValue, type) => {
-      entries.push(
-        createHQHistoryEntry({
-          mst,
-          field,
-          from: fromValue,
-          to: toValue,
-          actor: actorName,
-          timestamp,
-          type,
-        }),
-      );
-    };
-
-    for (const [mst, row] of nextMap.entries()) {
-      const prev = prevMap.get(mst);
-      if (!prev) {
-        const company = normalizeStr(row?.company);
-        if (company) recordChange(mst, "company", "", company, "create");
-
-        const agents = formatAgencyHistoryValue(row?.agents ?? row?.agent);
-        if (agents) recordChange(mst, "agents", "", agents, "create");
-        continue;
-      }
-
-      const prevCompany = normalizeStr(prev?.company);
-      const nextCompany = normalizeStr(row?.company);
-      if (prevCompany !== nextCompany) {
-        recordChange(mst, "company", prevCompany, nextCompany, "update");
-      }
-
-      const prevAgents = formatAgencyHistoryValue(prev?.agents ?? prev?.agent);
-      const nextAgents = formatAgencyHistoryValue(row?.agents ?? row?.agent);
-      if (prevAgents !== nextAgents) {
-        recordChange(mst, "agents", prevAgents, nextAgents, "update");
-      }
-    }
-
-    for (const [mst, row] of prevMap.entries()) {
-      if (nextMap.has(mst)) continue;
-
-      const prevCompany = normalizeStr(row?.company);
-      if (prevCompany) recordChange(mst, "company", prevCompany, "", "delete");
-
-      const prevAgents = formatAgencyHistoryValue(row?.agents ?? row?.agent);
-      if (prevAgents) recordChange(mst, "agents", prevAgents, "", "delete");
-    }
-
-    return entries;
-  }
-
   function getHQHistoryEntries(limit = historyLimit) {
     const raw = safeParse(getItem(hqHistoryKey), []);
     const list = Array.isArray(raw) ? raw.filter((entry) => entry && entry.mst) : [];
     if (!Number.isFinite(limit) || limit <= 0) return list;
     return list.slice(0, limit);
-  }
-
-  async function appendHQHistoryEntries(entries) {
-    if (!Array.isArray(entries) || entries.length === 0) return;
-
-    const existing = getHQHistoryEntries();
-    const merged = [...entries, ...existing]
-      .filter((entry) => entry && entry.mst)
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-      .slice(0, historyLimit);
-
-    await setItem(hqHistoryKey, JSON.stringify(merged));
   }
 
   function getHQHistoryForMST(mst, limit = 50) {
@@ -320,12 +219,28 @@ export function createHQAgencyStore({
       return a.mst.localeCompare(b.mst);
     });
 
-    await setItem(hqKey, JSON.stringify(finalRows));
-
-    const historyEntries = diffHQAgencyRows(previousRows, finalRows, actor);
-    if (historyEntries.length > 0) {
-      await appendHQHistoryEntries(historyEntries);
+    // W8: máy chủ giữ danh mục và tự ghi lịch sử; cache chỉ đổi sau khi mọi lệnh API thành công.
+    if (!declarationsWriteApi) {
+      throw new Error("declarationsWriteApi chưa được cấu hình cho hqAgencyStore.");
     }
+    const agentsKey = (row) => formatAgencyList(row?.agents ?? parseAgencyList(row?.agent));
+    const previousByMst = new Map(previousRows.map((row) => [row.mst, row]));
+    const finalMsts = new Set(finalRows.map((row) => row.mst));
+
+    for (const row of previousRows) {
+      if (finalMsts.has(row.mst)) continue;
+      await declarationsWriteApi.deleteHqAgency(row.mst);
+    }
+    for (const row of finalRows) {
+      const prev = previousByMst.get(row.mst);
+      if (prev && prev.company === row.company && agentsKey(prev) === agentsKey(row)) continue;
+      await declarationsWriteApi.upsertHqAgency({
+        mst: row.mst,
+        company: row.company,
+        agents: row.agents,
+      });
+    }
+    updateCachedItem(hqKey, JSON.stringify(finalRows));
 
     if (typeof pushAuditLog === "function") {
       pushAuditLog({
@@ -359,11 +274,29 @@ export function createHQAgencyStore({
     const declChanged = reannotatedDecls.some((row, index) => row !== existingDecls[index]);
 
     if (declChanged) {
-      await Promise.resolve(saveDeclRows(reannotatedDecls, {
-        overwrite: true,
-        actor,
-        detail: "Đồng bộ Đại lý HQ với dữ liệu tờ khai hiện có",
-      }));
+      const agencyOf = (row) => normalizeStr(row?.agency ?? "");
+      const patches = [];
+      const cacheRows = existingDecls.slice();
+      reannotatedDecls.forEach((row, index) => {
+        if (row === existingDecls[index]) return;
+        if (agencyOf(row) === agencyOf(existingDecls[index])) return;
+        const key = getDeclarationKey(row);
+        if (!key) return;
+        patches.push({ key, updates: { agency: row.agency } });
+        cacheRows[index] = row;
+      });
+      if (patches.length > 0) {
+        if (typeof patchDeclRows !== "function") {
+          throw new Error("patchDeclRows chưa được cấu hình cho hqAgencyStore.");
+        }
+        for (let i = 0; i < patches.length; i += DECL_PATCH_BATCH_SIZE) {
+          await patchDeclRows(patches.slice(i, i + DECL_PATCH_BATCH_SIZE), {
+            actor,
+            detail: "Đồng bộ Đại lý HQ với dữ liệu tờ khai hiện có",
+          });
+        }
+        updateCachedItem(declKey, JSON.stringify(cacheRows));
+      }
     }
 
     return finalRows.length;

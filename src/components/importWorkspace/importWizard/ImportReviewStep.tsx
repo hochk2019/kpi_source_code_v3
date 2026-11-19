@@ -1,0 +1,95 @@
+import type { Ref } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { ImportErrorSummary } from '../ImportErrorSummary';
+import { IMPORT_COPY } from '../importWorkspaceCopy';
+import { formatCopy } from '../importWorkspaceFormat';
+import type { ImportPreview } from '../importWorkspaceTypes';
+import { ImportIssuesList } from './ImportIssuesList';
+import { ImportPreviewSummary } from './ImportPreviewSummary';
+import { ImportPreviewTable } from './ImportPreviewTable';
+import { ImportWizardFooter } from './ImportWizardFooter';
+import type { ReviewFilter } from './importWizardMachine';
+
+export interface ImportReviewStepProps {
+  preview: ImportPreview;
+  filter: ReviewFilter;
+  onFilterChange: (f: ReviewFilter) => void;
+  headingRef: Ref<HTMLHeadingElement>;
+  /** Footer của bước: quay lại bước 1 / sang bước 3. */
+  onBack?: () => void;
+  onContinue?: () => void;
+}
+
+const FILTERS: ReviewFilter[] = ['all', 'insert', 'update', 'unchanged', 'locked'];
+const NOTHING_ID = 'import-review-nothing';
+
+export function ImportReviewStep({
+  preview,
+  filter,
+  onFilterChange,
+  headingRef,
+  onBack,
+  onContinue,
+}: ImportReviewStepProps) {
+  const { review, wizard } = IMPORT_COPY;
+  const { summary } = preview;
+  const hasWork = summary.toInsert + summary.toUpdate > 0;
+  const counts: Record<ReviewFilter, number> = {
+    all: summary.received,
+    insert: summary.toInsert,
+    update: summary.toUpdate,
+    unchanged: summary.unchanged,
+    locked: summary.reviewLocked,
+  };
+
+  return (
+    <section className="space-y-4" aria-labelledby="import-review-heading">
+      <h2 id="import-review-heading" ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-ds-text-primary">
+        {review.title}
+      </h2>
+      <ImportPreviewSummary summary={summary} mode="preview" />
+      {preview.rowsTruncated ? (
+        <ImportErrorSummary
+          tone="warning"
+          title={formatCopy(review.rowsTruncated, { shown: preview.rows.length, total: summary.received })}
+          items={[]}
+        />
+      ) : null}
+      {preview.limited ? <ImportErrorSummary tone="warning" title={review.limited} items={[]} /> : null}
+      <ImportIssuesList issues={preview.issues} invalidCount={summary.invalid} truncated={preview.issuesTruncated} />
+      <div className="overflow-x-auto">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={filter}
+          aria-label={review.filter.ariaLabel}
+          onValueChange={(value) => {
+            if (value) onFilterChange(value as ReviewFilter);
+          }}
+        >
+          {FILTERS.map((key) => (
+            <ToggleGroupItem key={key} value={key} className="whitespace-nowrap px-3">
+              {formatCopy(review.filter[key], { count: counts[key] })}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+      <ImportPreviewTable key={filter} rows={preview.rows} filter={filter} />
+      {!hasWork ? (
+        <p id={NOTHING_ID} className="text-sm text-ds-text-secondary">
+          {review.nothingToImport}
+        </p>
+      ) : null}
+      <ImportWizardFooter
+        backLabel={wizard.back}
+        onBack={onBack}
+        primaryLabel={wizard.next}
+        primaryIcon={ArrowRight}
+        onPrimary={onContinue}
+        primaryDisabled={!hasWork}
+        primaryDescribedBy={!hasWork ? NOTHING_ID : undefined}
+      />
+    </section>
+  );
+}

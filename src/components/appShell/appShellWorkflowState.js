@@ -1,4 +1,4 @@
-import { WORKFLOW_STAGE_IDS as DATA_IMPORTER_STAGE_IDS } from "@/components/dataImporter/dataImporterWorkflowGuideState.js";
+import { IMPORT_WORKSPACE_FOCUS_TARGETS } from "@/components/importWorkspace/importWorkspaceFocusTargets";
 
 export const APP_TAB_ROOT_ID_PREFIX = "app-tab-root-";
 
@@ -12,9 +12,9 @@ export const APP_SHELL_WORKFLOW_TARGETS = Object.freeze({
     history: "app-workflow-mst-history",
   }),
   import: Object.freeze({
-    source: DATA_IMPORTER_STAGE_IDS[1],
-    review: DATA_IMPORTER_STAGE_IDS[2],
-    save: DATA_IMPORTER_STAGE_IDS[3],
+    source: IMPORT_WORKSPACE_FOCUS_TARGETS.import,
+    review: IMPORT_WORKSPACE_FOCUS_TARGETS.list,
+    save: IMPORT_WORKSPACE_FOCUS_TARGETS.history,
   }),
   adjustments: Object.freeze({
     scope: "app-workflow-adjustments-scope",

@@ -65,17 +65,6 @@ function createHarness({ currentRows = [] } = {}) {
   const pushImportLog = vi.fn((entry) => {
     state.importLogs.push(entry);
   });
-  const persistAndAnnotateDeclRows = vi.fn((rows) => {
-    state.currentRows = cloneRows(rows).map((row) => ({
-      ...row,
-      agencyApplied: row.mst ? `agency:${row.mst}` : "",
-    }));
-    return state.currentRows;
-  });
-  const writeDeclRows = vi.fn((rows) => {
-    state.currentRows = cloneRows(rows);
-    return state.currentRows;
-  });
   const buildDeclHistoryChanges = vi.fn((current, nextRow, changedFields) =>
     (Array.isArray(changedFields) ? changedFields : []).map((field) => ({
       field,
@@ -88,17 +77,29 @@ function createHarness({ currentRows = [] } = {}) {
     state.historyEntries.push(nextEntry);
     return nextEntry;
   });
-  const buildDeletedDeclLogEntryFromRow = vi.fn((row, options) => ({
-    key: getDeclRowSimpleKey(row),
-    actor: options?.actor,
-    type: options?.type,
-    timestamp: options?.timestamp,
-  }));
-  const appendDeletedDeclLogEntries = vi.fn((entries) => {
-    state.deletedLogEntries.push(...entries);
+
+  const patchDeclaration = vi.fn(async (key, fields) => {
+    const row = state.currentRows.find((item) => getDeclRowSimpleKey(item) === key) || {};
+    return { ok: true, data: { ...row, ...fields } };
   });
+  const deleteDeclarations = vi.fn(async ({ keys }) => ({
+    done: keys.length,
+    notFound: 0,
+    already: 0,
+    reviewLocked: 0,
+    outcomes: keys.map((key) => ({ key, outcome: "done" })),
+  }));
+  const restoreDeclarations = vi.fn(async ({ keys }) => ({
+    done: keys.length,
+    notFound: 0,
+    already: 0,
+    reviewLocked: 0,
+    outcomes: keys.map((key) => ({ key, outcome: "done" })),
+  }));
+  const declarationsWriteApi = { patchDeclaration, deleteDeclarations, restoreDeclarations };
 
   const store = createDeclMutationStore({
+    declarationsWriteApi,
     normalizeStr,
     getDeclRowsRaw,
     getDeclRowSimpleKey,
@@ -110,12 +111,8 @@ function createHarness({ currentRows = [] } = {}) {
     declKey: "decl_rows_v1",
     pushAuditLog,
     pushImportLog,
-    persistAndAnnotateDeclRows,
-    writeDeclRows,
     buildDeclHistoryChanges,
     appendDeclHistoryEntry,
-    buildDeletedDeclLogEntryFromRow,
-    appendDeletedDeclLogEntries,
   });
 
   return {
@@ -123,21 +120,20 @@ function createHarness({ currentRows = [] } = {}) {
     store,
     spies: {
       appendDeclHistoryEntry,
-      appendDeletedDeclLogEntries,
       applyAgenciesToDeclRows,
       applyPartialUpdatesToRow,
       buildDeclHistoryChanges,
-      buildDeletedDeclLogEntryFromRow,
       getDeclRowSimpleKey,
       getDeclRowsRaw,
       normalizeStr,
       patchDeclRows,
-      persistAndAnnotateDeclRows,
+      patchDeclaration,
+      deleteDeclarations,
+      restoreDeclarations,
       pushAuditLog,
       pushImportLog,
       sanitizePartialDeclUpdates,
       updateCachedItem,
-      writeDeclRows,
     },
   };
 }
@@ -201,117 +197,191 @@ describe("createDeclMutationStore", () => {
           mst: "0201234567",
           reviewed: true,
           reviewed_at: "2026-04-01T00:00:00Z",
-          loai_hinh: "A12",
+          team: "A12",
         },
       ],
     });
 
     const blocked = await store.updateDeclRowFields(
       "TK002_",
-      { loai_hinh: "B12" },
+      { team: "B12" },
       { actor: "tester" },
     );
     expect(blocked).toEqual({ success: false, reason: "review-locked" });
-    expect(state.currentRows[0].loai_hinh).toBe("A12");
-    expect(spies.persistAndAnnotateDeclRows).not.toHaveBeenCalled();
+    expect(state.currentRows[0].team).toBe("A12");
 
     const override = await store.updateDeclRowFields(
       "TK002_",
-      { loai_hinh: "B12" },
+      { team: "B12" },
       { actor: "admin", allowReviewedOverride: true },
     );
     expect(override.success).toBe(true);
-    expect(override.row).toMatchObject({
-      loai_hinh: "B12",
-      agencyApplied: "agency:0201234567",
-    });
+    expect(override.row).toMatchObject({ team: "B12" });
+    expect(spies.patchDeclaration).toHaveBeenCalledTimes(1);
     expect(state.historyEntries).toHaveLength(1);
   });
 
-  it("soft deletes rows, records deleted-log entries, and reports already deleted keys", async () => {
+  it("updateDeclRowFields: một PATCH, body đã sanitize, cache theo response, không ghi storage", async () => {
     const { state, store, spies } = createHarness({
-      currentRows: [
-        { so_tk: "TK003", nhanh: "", mst: "0301234567" },
-        { so_tk: "TK004", nhanh: "", mst: "0401234567", deleted_at: "2026-04-01T00:00:00Z" },
+      currentRows: [{ so_tk: "TK010", nhanh: "", mst: "1", nhan_vien: "A" }],
+    });
+    spies.patchDeclaration.mockResolvedValueOnce({
+      ok: true,
+      data: { so_tk: "TK010", nhanh: "", mst: "1", nhan_vien: "B", server_only: "x" },
+    });
+
+    const result = await store.updateDeclRowFields("TK010_", { nhan_vien: "B", deleted_at: null });
+
+    expect(result.success).toBe(true);
+    expect(spies.patchDeclaration).toHaveBeenCalledTimes(1);
+    expect(spies.patchDeclaration).toHaveBeenCalledWith("TK010_", { nhan_vien: "B" });
+    expect(JSON.parse(state.cache.get("decl_rows_v1"))[0]).toMatchObject({ nhan_vien: "B", server_only: "x" });
+  });
+
+  it("updateDeclRowFields: lỗi API được ném tiếp (giữ status/code) và không cập nhật cache", async () => {
+    const { state, store, spies } = createHarness({
+      currentRows: [{ so_tk: "TK011", nhanh: "", nhan_vien: "A" }],
+    });
+    const error = Object.assign(new Error("khóa"), { status: 409, code: "review_locked" });
+    spies.patchDeclaration.mockRejectedValueOnce(error);
+
+    await expect(store.updateDeclRowFields("TK011_", { nhan_vien: "B" })).rejects.toMatchObject({
+      status: 409,
+      code: "review_locked",
+    });
+    expect(state.cache.has("decl_rows_v1")).toBe(false);
+  });
+
+  it("updateDeclRowFields: chỉ có field ngoài schema → no-change, không gọi mạng", async () => {
+    const { store, spies } = createHarness({ currentRows: [{ so_tk: "TK012", nhanh: "" }] });
+    const result = await store.updateDeclRowFields("TK012_", { deleted_at: null });
+    expect(result).toEqual({ success: false, reason: "no-change" });
+    expect(spies.patchDeclaration).not.toHaveBeenCalled();
+  });
+
+  it("softDeleteDeclRows: một POST mode soft, map outcome, không ghi storage/log cục bộ", async () => {
+    const { state, store, spies } = createHarness({
+      currentRows: [{ so_tk: "TK003", nhanh: "" }, { so_tk: "TK004", nhanh: "" }],
+    });
+    spies.deleteDeclarations.mockResolvedValueOnce({
+      done: 1,
+      notFound: 1,
+      already: 1,
+      reviewLocked: 1,
+      outcomes: [
+        { key: "TK003_", outcome: "done" },
+        { key: "TK004_", outcome: "already" },
+        { key: "TK005_", outcome: "review_locked" },
+        { key: "TK999_", outcome: "not_found" },
       ],
     });
 
-    const result = await store.softDeleteDeclRows(["TK003_", "TK004_", "TK999_"], { actor: "tester" });
+    const result = await store.softDeleteDeclRows([" TK003_ ", "TK004_", "TK005_", "TK999_"], { actor: "tester" });
 
+    expect(spies.deleteDeclarations).toHaveBeenCalledTimes(1);
+    expect(spies.deleteDeclarations).toHaveBeenCalledWith({
+      keys: ["TK003_", "TK004_", "TK005_", "TK999_"],
+      mode: "soft",
+      reason: undefined,
+    });
     expect(result).toMatchObject({
       deleted: 1,
       alreadyDeleted: 1,
       missing: 1,
+      reviewLocked: 1,
       keys: ["TK003_"],
       alreadyDeletedKeys: ["TK004_"],
       missingKeys: ["TK999_"],
+      reviewLockedKeys: ["TK005_"],
     });
-    expect(state.currentRows[0]).toMatchObject({
-      deleted_by: "tester",
-      agencyApplied: "agency:0301234567",
-    });
-    expect(state.deletedLogEntries).toEqual([
-      expect.objectContaining({ key: "TK003_", actor: "tester", type: "soft" }),
-    ]);
-    expect(spies.pushImportLog).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "warn", actor: "tester" }),
+    expect(spies.pushImportLog).not.toHaveBeenCalled();
+    expect(state.currentRows).toHaveLength(2);
+    expect(spies.pushAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "decl.delete.soft", actor: "tester" }),
     );
   });
 
-  it("hard deletes rows and emits error-level import logs", async () => {
-    const { state, store, spies } = createHarness({
-      currentRows: [
-        { so_tk: "TK005", nhanh: "", mst: "0501234567", deleted_at: "2026-04-01T00:00:00Z" },
-        { so_tk: "TK006", nhanh: "", mst: "0601234567" },
-      ],
-    });
+  it("hardDeleteDeclRows: một POST mode hard, kèm reason, trả removed/keys", async () => {
+    const { store, spies } = createHarness();
 
-    const result = await store.hardDeleteDeclRows(["TK005_"], { actor: "tester" });
+    const result = await store.hardDeleteDeclRows(["TK005_"], { actor: "tester", detail: "dọn dẹp" });
 
-    expect(result).toMatchObject({
-      removed: 1,
-      missing: 0,
-      keys: ["TK005_"],
-    });
-    expect(state.currentRows).toHaveLength(1);
-    expect(state.currentRows[0].so_tk).toBe("TK006");
-    expect(spies.pushImportLog).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "error", actor: "tester" }),
+    expect(spies.deleteDeclarations).toHaveBeenCalledWith({ keys: ["TK005_"], mode: "hard", reason: "dọn dẹp" });
+    expect(result).toMatchObject({ removed: 1, missing: 0, reviewLocked: 0, keys: ["TK005_"] });
+    expect(spies.pushImportLog).not.toHaveBeenCalled();
+    expect(spies.pushAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "decl.delete.hard" }),
     );
   });
 
-  it("restores soft-deleted rows and writes an import info log", async () => {
+  it("delete: danh sách rỗng không gọi mạng; lỗi API ném tiếp (giữ status/code)", async () => {
+    const { store, spies } = createHarness();
+    expect(await store.softDeleteDeclRows([], {})).toMatchObject({ deleted: 0, reviewLocked: 0 });
+    expect(spies.deleteDeclarations).not.toHaveBeenCalled();
+
+    const error = Object.assign(new Error("Chỉ quản trị viên được xoá vĩnh viễn tờ khai."), {
+      status: 403,
+      code: "forbidden",
+    });
+    spies.deleteDeclarations.mockRejectedValueOnce(error);
+    await expect(store.hardDeleteDeclRows(["TK1_"])).rejects.toMatchObject({ status: 403, code: "forbidden" });
+    expect(spies.pushAuditLog).not.toHaveBeenCalled();
+  });
+  it("restoreDeclRows: một POST restore, map outcome, ghi import log, không ghi storage cục bộ", async () => {
     const { state, store, spies } = createHarness({
-      currentRows: [
-        {
-          so_tk: "TK007",
-          nhanh: "",
-          mst: "0701234567",
-          deleted_at: "2026-04-01T00:00:00Z",
-          deleted_by: "seed",
-        },
+      currentRows: [{ so_tk: "TK007", nhanh: "", deleted_at: "2026-04-01T00:00:00Z" }],
+    });
+    spies.restoreDeclarations.mockResolvedValueOnce({
+      done: 1,
+      notFound: 1,
+      already: 1,
+      reviewLocked: 1,
+      outcomes: [
+        { key: "TK007_", outcome: "done" },
+        { key: "TK008_", outcome: "already" },
+        { key: "TK009_", outcome: "review_locked" },
+        { key: "TK999_", outcome: "not_found" },
       ],
     });
 
-    const result = await store.restoreDeclRows(["TK007_"], { actor: "tester" });
+    const result = await store.restoreDeclRows([" TK007_ ", "TK008_", "TK009_", "TK999_"], { actor: "tester" });
 
+    expect(spies.restoreDeclarations).toHaveBeenCalledTimes(1);
+    expect(spies.restoreDeclarations).toHaveBeenCalledWith({
+      keys: ["TK007_", "TK008_", "TK009_", "TK999_"],
+      reason: "Khôi phục trạng thái xóa mềm từ giao diện Import Data",
+    });
     expect(result).toMatchObject({
       restored: 1,
-      skipped: 0,
-      failed: 0,
+      skipped: 1,
+      failed: 2,
       restoredKeys: ["TK007_"],
+      skippedKeys: ["TK008_"],
+      failedKeys: [
+        { key: "TK009_", reason: "review-locked" },
+        { key: "TK999_", reason: "not-found" },
+      ],
     });
-    expect(state.currentRows[0].deleted_at).toBeNull();
-    expect(state.currentRows[0].deleted_by).toBeNull();
+    expect(state.currentRows[0].deleted_at).toBe("2026-04-01T00:00:00Z");
     expect(spies.pushImportLog).toHaveBeenCalledWith(
-      expect.objectContaining({
-        kind: "info",
-        actor: "tester",
-      }),
+      expect.objectContaining({ kind: "info", actor: "tester" }),
     );
   });
 
-  it("marks and unmarks reviewed metadata via write-through storage", async () => {
+  it("restoreDeclRows: danh sách rỗng không gọi mạng; lỗi API ném tiếp (giữ status/code)", async () => {
+    const { store, spies } = createHarness();
+    expect(await store.restoreDeclRows([])).toMatchObject({ restored: 0, failed: 0 });
+    expect(spies.restoreDeclarations).not.toHaveBeenCalled();
+
+    const error = Object.assign(new Error("Bạn không có quyền khôi phục tờ khai."), {
+      status: 403,
+      code: "forbidden",
+    });
+    spies.restoreDeclarations.mockRejectedValueOnce(error);
+    await expect(store.restoreDeclRows(["TK1_"])).rejects.toMatchObject({ status: 403, code: "forbidden" });
+    expect(spies.pushImportLog).not.toHaveBeenCalled();
+  });
+  it("marks and unmarks reviewed metadata in cache only (no server write)", async () => {
     const { state, store, spies } = createHarness({
       currentRows: [
         { so_tk: "TK008", nhanh: "", mst: "0801234567" },
@@ -320,16 +390,16 @@ describe("createDeclMutationStore", () => {
 
     const marked = await store.markDeclRowsReviewed(["TK008_"], { actor: "reviewer" });
     expect(marked).toBe(1);
-    expect(state.currentRows[0]).toMatchObject({
-      reviewed: true,
-      reviewed_by: "reviewer",
-    });
+    const cachedAfterMark = JSON.parse(state.cache.get("decl_rows_v1"));
+    expect(cachedAfterMark[0]).toMatchObject({ reviewed: true, reviewed_by: "reviewer" });
 
+    state.currentRows = cachedAfterMark;
     const unmarked = await store.unmarkDeclRowsReviewed(["TK008_"], { actor: "reviewer" });
     expect(unmarked).toBe(1);
-    expect(state.currentRows[0].reviewed).toBeUndefined();
-    expect(state.currentRows[0].reviewed_at).toBeUndefined();
-    expect(state.currentRows[0].reviewed_by).toBeUndefined();
-    expect(spies.writeDeclRows).toHaveBeenCalledTimes(2);
+    const cachedAfterUnmark = JSON.parse(state.cache.get("decl_rows_v1"));
+    expect(cachedAfterUnmark[0].reviewed).toBeUndefined();
+    expect(cachedAfterUnmark[0].reviewed_at).toBeUndefined();
+    expect(cachedAfterUnmark[0].reviewed_by).toBeUndefined();
+
   });
 });

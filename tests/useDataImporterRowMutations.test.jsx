@@ -51,6 +51,7 @@ function createProps(overrides = {}) {
       skipped: 0,
       failedKeys: [],
     })),
+    refreshDeclRowsFromServer: vi.fn(() => Promise.resolve([])),
     pushAuditLog: vi.fn(),
     setHasUnsaved: vi.fn(),
     setSelectedKeys: vi.fn(),
@@ -86,8 +87,54 @@ describe("useDataImporterRowMutations", () => {
     });
     expect(dialogMocks.alert).toHaveBeenCalledWith("Đã đánh dấu xóa 2 tờ khai.");
     expect(props.setHasUnsaved).toHaveBeenCalledWith(false);
+    expect(props.refreshDeclRowsFromServer).toHaveBeenCalledTimes(1);
     expect(props.loadSavedRows).toHaveBeenCalledTimes(1);
+    expect(props.loadSavedRows).toHaveBeenCalledWith({ bypassConfirm: true });
+    expect(props.refreshDeclRowsFromServer.mock.invocationCallOrder[0]).toBeLessThan(
+      props.loadSavedRows.mock.invocationCallOrder[0],
+    );
     expect(props.fetchAlerts).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["softDeleteDeclRows", "handleDeleteSelected", { deleted: 1, alreadyDeleted: 0, missing: 1, reviewLocked: 1, keys: ["row-1"] }],
+    ["hardDeleteDeclRows", "handleHardDeleteSelected", { removed: 1, missing: 1, reviewLocked: 1, keys: ["row-1"] }],
+  ])("%s báo outcome review_locked và notFound", async (mockName, handler, outcome) => {
+    const props = createProps({
+      selectedKeys: ["row-1", "row-2", "row-3"],
+      [mockName]: vi.fn(() => outcome),
+    });
+    const { result } = renderHook(() => useDataImporterRowMutations(props));
+
+    await act(async () => {
+      await result.current[handler]();
+    });
+
+    const message = dialogMocks.alert.mock.calls.map((call) => call[0]).join("\n");
+    expect(message).toContain("Bỏ qua 1 tờ khai đã được rà soát");
+    expect(message).toContain("Không tìm thấy 1 tờ khai");
+    expect(props.refreshDeclRowsFromServer).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["softDeleteDeclRows", "handleDeleteSelected"],
+    ["hardDeleteDeclRows", "handleHardDeleteSelected"],
+  ])("%s lỗi 403 → toast lỗi, không refresh, không tải lại danh sách", async (mockName, handler) => {
+    const error = Object.assign(new Error("Bạn không có quyền xoá tờ khai."), { status: 403, code: "forbidden" });
+    const props = createProps({
+      selectedKeys: ["row-1"],
+      [mockName]: vi.fn(() => Promise.reject(error)),
+    });
+    const { result } = renderHook(() => useDataImporterRowMutations(props));
+
+    await act(async () => {
+      await result.current[handler]();
+    });
+
+    expect(dialogMocks.alert).toHaveBeenCalledTimes(1);
+    expect(props.refreshDeclRowsFromServer).not.toHaveBeenCalled();
+    expect(props.loadSavedRows).not.toHaveBeenCalled();
+    expect(props.setHasUnsaved).not.toHaveBeenCalled();
   });
 
   it("hard deletes selected rows and prunes removed keys from selection", async () => {

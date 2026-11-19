@@ -1,4 +1,5 @@
-import { saveDeclRows, sortDeclRows } from "../../../src/lib/store.js";
+import { DECL_KEY, sortDeclRows } from "../../../src/lib/store.js";
+import { updateCachedItem } from "../../../src/lib/storageClient.js";
 
 import { computeKPI, loadRules } from "../../../src/lib/rules.js";
 
@@ -300,15 +301,8 @@ export function seedSampleDeclarations({ actor = "system", count = 100, rules = 
 
   const generated = generateSampleDeclarations({ count, rules });
 
-  saveDeclRows(generated, {
-
-    overwrite: true,
-
-    actor,
-
-    detail: `Sinh ${generated.length} tờ khai mẫu (tháng 8-9)`,
-
-  });
+  // W12: saveDeclRows bị chặn; dữ liệu mẫu chỉ nạp vào cache cục bộ (không ghi máy chủ).
+  updateCachedItem(DECL_KEY, JSON.stringify(generated));
 
   return generated;
 

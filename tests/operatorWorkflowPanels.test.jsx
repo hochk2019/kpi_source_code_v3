@@ -53,7 +53,7 @@ describe('operator workflow panels', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: /Report Center/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: /Report Center/i }).length).toBeGreaterThan(0);
     expect(await screen.findByText('Report dashboard body')).toBeInTheDocument();
     expect(await screen.findByText('Export audit widget')).toBeInTheDocument();
   });

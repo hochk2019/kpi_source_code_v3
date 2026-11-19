@@ -49,7 +49,7 @@ vi.mock("@/components/dataImporter/useDataImporterLicenseSummary.js", () => ({
   default: vi.fn(),
 }));
 
-vi.mock("@/components/dataImporter/useDataImporterCoMonitoring.js", () => ({
+vi.mock("@/components/dataImporter/useDataImporterCoMismatches.js", () => ({
   default: vi.fn(),
 }));
 
@@ -63,7 +63,7 @@ vi.mock("@/components/dataImporter/useDataImporterQueryFilters.js", () => ({
 
 import useFilterPresets from "@/hooks/useFilterPresets.js";
 import useDataImporterActionGuards from "@/components/dataImporter/useDataImporterActionGuards.js";
-import useDataImporterCoMonitoring from "@/components/dataImporter/useDataImporterCoMonitoring.js";
+import useDataImporterCoMismatches from "@/components/dataImporter/useDataImporterCoMismatches.js";
 import useDataImporterColumnConfig from "@/components/dataImporter/useDataImporterColumnConfig.jsx";
 import useDataImporterDeletedRows from "@/components/dataImporter/useDataImporterDeletedRows.js";
 import useDataImporterDisplayPreferences from "@/components/dataImporter/useDataImporterDisplayPreferences.js";
@@ -106,16 +106,11 @@ function createProps(overrides = {}) {
     setPage: vi.fn(),
     mode: "saved",
     setMode: vi.fn(),
-    selectedFile: "decl.xlsx",
     setSelectedFile: vi.fn(),
     selectedKeys: ["row-1"],
     setSelectedKeys: vi.fn(),
     hasUnsaved: false,
     setHasUnsaved: vi.fn(),
-    overwrite: false,
-    setOverwrite: vi.fn(),
-    upsert11: true,
-    autoAssignStaff: true,
     rowDiffMap: new Map(),
     updateBaselineSnapshot: vi.fn(),
     keyOfRow: vi.fn((row) => row?.id ?? ""),
@@ -210,7 +205,6 @@ describe("useDataImporterSessionController", () => {
     useDataImporterImportPreview.mockReturnValue({
       effectivePreviewRows: [{ id: "preview-1" }],
       canUploadFiles: true,
-      canOverwriteData: true,
       importPreview: { totalRows: 1 },
     });
 
@@ -222,7 +216,6 @@ describe("useDataImporterSessionController", () => {
       handleToolbarPageSizeSelect: vi.fn(),
       handleToolbarPageSizeCustomInput: vi.fn(),
       handleToolbarToggleShowDeletedRows: vi.fn(),
-      handleOverwriteToggle: vi.fn(),
     });
 
     useDataImporterActionGuards.mockReturnValue({
@@ -253,74 +246,18 @@ describe("useDataImporterSessionController", () => {
       summarizeLicenseSnapshot: vi.fn(() => ({ includedCodes: [] })),
     });
 
-    useDataImporterCoMonitoring.mockReturnValue({
-      coCodeConfig: {},
-      coCodeForm: {},
-      setCoCodeForm: vi.fn(),
-      coCodeLoading: false,
-      coCodeSaving: false,
-      coCodeError: "",
-      coCodeMessage: "",
-      handleSaveCoCodeConfig: vi.fn(),
-      handleResetCoCodeForm: vi.fn(),
-      handleRefreshCoCodeConfig: vi.fn(),
-      coCodeUpdatedLabel: "11/03",
-      coDiscrepancyState: {},
-      coDiscrepancyForm: {},
-      setCoDiscrepancyForm: vi.fn(),
-      coDiscrepancyRange: { from: "", to: "" },
-      setCoDiscrepancyRange: vi.fn(),
-      coDiscrepancyLoading: false,
-      coDiscrepancySaving: false,
-      coDiscrepancyRunning: false,
-      coDiscrepancyError: "",
-      coDiscrepancyMessage: "",
-      handleSaveCoDiscrepancyConfig: vi.fn(),
-      handleResetCoDiscrepancyForm: vi.fn(),
-      handleRunCoDiscrepancy: vi.fn(),
-      handleRefreshCoDiscrepancy: vi.fn(),
+    useDataImporterCoMismatches.mockReturnValue({
       coMismatchKeySet: new Set(["row-1"]),
-      coMismatchPreview: [{ id: "row-1" }],
-      coMismatchCount: 1,
-      coCheckedCount: 3,
-      coMismatchLimited: false,
-      coDiscrepancyRangeLabel: "range",
-      coDiscrepancyLastRunLabel: "11/03",
-      coDiscrepancyStatusLabel: "ok",
+      handleRefreshCoDiscrepancy: vi.fn(),
     });
 
     useDataImporterWorkflowSession.mockReturnValue({
       loadSavedRows: vi.fn(),
-      syncConfig: { enabled: true },
-      syncForm: { enabled: true },
-      setSyncForm: vi.fn(),
-      syncLoading: false,
-      syncRunning: false,
-      syncMessage: "ok",
-      syncError: "",
-      manualRange: { from: "", to: "" },
-      handleManualRangeChange: vi.fn(),
+      syncConfig: { lastRun: "2026-03-11T00:00:00.000Z" },
       alertSummary: { outstanding: 1 },
       alertLoading: false,
-      statusInfo: { backend: { ok: true } },
-      statusLoading: false,
-      statusError: "",
-      previewRows: [{ id: "preview-1" }],
-      previewLimited: false,
-      previewLoading: false,
-      previewError: "",
-      previewRangeInfo: null,
-      previewRangeLabel: "range",
-      mstFilterNotice: "",
       fetchSyncConfig: vi.fn(),
-      fetchSyncStatus: vi.fn(),
       fetchAlerts: vi.fn(),
-      handleSaveSyncConfig: vi.fn(),
-      handleRunSync: vi.fn(),
-      handlePreviewSync: vi.fn(),
-      handleFileChange: vi.fn(),
-      handleImport: vi.fn(),
-      applyRangePreset: vi.fn(),
       handleRefreshAlerts: vi.fn(),
       handleMarkReviewed: vi.fn(),
       handleUnmarkReviewed: vi.fn(),
@@ -353,10 +290,14 @@ describe("useDataImporterSessionController", () => {
       expect.objectContaining({
         actor: "sam",
         canReviewAlerts: true,
-        handleRefreshCoDiscrepancy:
-          useDataImporterCoMonitoring.mock.results[0].value.handleRefreshCoDiscrepancy,
       }),
     );
+    expect(useDataImporterCoMismatches).toHaveBeenCalledWith({
+      fetchWithAuth: expect.any(Function),
+    });
+    expect(result.current.coMismatchKeySet.has("row-1")).toBe(true);
+    expect(result.current).not.toHaveProperty("syncForm");
+    expect(result.current).not.toHaveProperty("coCodeForm");
     expect(useDataImporterQueryFilters).toHaveBeenCalledWith(
       expect.objectContaining({
         query: "acme",

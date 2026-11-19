@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createDeclWriteStore } from "../src/lib/declWriteStore.js";
+import { createDeclWriteStore, SAVE_DECL_ROWS_UNSUPPORTED_MESSAGE } from "../src/lib/declWriteStore.js";
 
 function createHarness({
   currentRows = [],
@@ -39,10 +39,6 @@ function createHarness({
   const upsertMSTRows = vi.fn((rows) => {
     state.mstRows = rows.map((row) => ({ ...row }));
   });
-  const persistAndAnnotateDeclRows = vi.fn((rows) => {
-    state.currentRows = rows.map((row) => ({ ...row }));
-    return state.currentRows;
-  });
   const pushAuditLog = vi.fn(() => {});
   const normalizeDeclarationNumber = vi.fn((value) =>
     value == null ? "" : String(value).trim(),
@@ -66,7 +62,6 @@ function createHarness({
     getMSTMap,
     upsertMSTRows,
     mstAssignmentStatusPending: "pending",
-    persistAndAnnotateDeclRows,
     pushAuditLog,
     normalizeDeclarationNumber,
     mergeDeclarationRowClient,
@@ -86,7 +81,6 @@ function createHarness({
       normalizeDeclRows,
       normalizeDeclarationNumber,
       normalizeStr,
-      persistAndAnnotateDeclRows,
       pushAuditLog,
       upsertMSTRows,
     },
@@ -139,56 +133,32 @@ describe("createDeclWriteStore", () => {
         company: "ACME",
       },
     ]);
-    expect(spies.persistAndAnnotateDeclRows).not.toHaveBeenCalled();
     expect(spies.upsertMSTRows).not.toHaveBeenCalled();
   });
 
-  it("saves overwrite payloads, appends MST additions, and emits overwrite audit", async () => {
+  it("saveDeclRows ném lỗi và không ghi gì (W12)", async () => {
     const { state, store, spies } = createHarness({
       currentRows: [{ so_tk: "OLD", nhanh: "", date: "2024-01-01", mst: "0100000000" }],
       mstRows: [{ mst: "0100000000" }],
     });
 
-    const result = await store.saveDeclRows(
-      [
-        { so_tk: "TK010", nhanh: "", date: "2024-02-01", mst: "0123456789", company: "Doanh nghiệp A" },
-      ],
-      { overwrite: true, actor: "tester" },
+    await expect(
+      store.saveDeclRows([{ so_tk: "TK010", nhanh: "", mst: "0123456789" }], { overwrite: true }),
+    ).rejects.toThrow(
+      "saveDeclRows không còn được hỗ trợ trên máy chủ v4. Dùng API /api/v4/declarations.",
+    );
+    await expect(store.saveDeclRows([], { overwrite: false })).rejects.toThrow(
+      SAVE_DECL_ROWS_UNSUPPORTED_MESSAGE,
     );
 
-    expect(result).toMatchObject({
-      mode: "overwrite",
-      totalBefore: 1,
-      totalAfter: 1,
-      inserted: 1,
-      newBusinessCount: 1,
-    });
     expect(state.currentRows).toEqual([
-      {
-        so_tk: "TK010",
-        nhanh: "",
-        date: "2024-02-01",
-        mst: "0123456789",
-        company: "Doanh nghiệp A",
-      },
+      { so_tk: "OLD", nhanh: "", date: "2024-01-01", mst: "0100000000" },
     ]);
-    expect(state.mstRows).toEqual([
-      { mst: "0100000000" },
-      expect.objectContaining({
-        mst: "0123456789",
-        company: "Doanh nghiệp A",
-        effective_from: "2024-02-01",
-        status: "pending",
-      }),
-    ]);
-    expect(spies.pushAuditLog).toHaveBeenCalledWith({
-      actor: "tester",
-      action: "decl.overwrite",
-      detail: "Ghi đè 1 tờ khai",
-    });
+    expect(spies.upsertMSTRows).not.toHaveBeenCalled();
+    expect(spies.pushAuditLog).not.toHaveBeenCalled();
   });
 
-  it("keeps reviewed rows locked unless override is explicitly enabled", async () => {
+  it("preview giữ khóa tờ khai đã rà soát trừ khi có cờ override", () => {
     const harness = createHarness({
       currentRows: [
         {
@@ -202,47 +172,32 @@ describe("createDeclWriteStore", () => {
         },
       ],
     });
+    const incoming = {
+      so_tk: "TK777",
+      nhanh: "",
+      date: "2025-02-01",
+      mst: "0777777777",
+      company: "Reviewed Co",
+      loai_hinh: "B33",
+    };
 
-    const lockedResult = await harness.store.saveDeclRows(
-      [
-        {
-          so_tk: "TK777",
-          nhanh: "",
-          date: "2025-02-01",
-          mst: "0777777777",
-          company: "Reviewed Co",
-          loai_hinh: "B33",
-        },
-      ],
-      { overwrite: false, actor: "tester" },
-    );
-
+    const lockedResult = harness.store.previewDeclRows([incoming], { overwrite: false });
     expect(lockedResult.locked).toBe(1);
     expect(harness.state.currentRows[0].loai_hinh).toBe("A11");
 
-    const overrideResult = await harness.store.saveDeclRows(
-      [
-        {
-          so_tk: "TK777",
-          nhanh: "",
-          date: "2025-02-01",
-          mst: "0777777777",
-          company: "Reviewed Co",
-          loai_hinh: "B33",
-        },
-      ],
-      { overwrite: false, actor: "tester", allowReviewedOverride: true },
+    const overrideResult = harness.store.previewDeclRows(
+      [{ ...incoming, __forceReviewedOverride: true }],
+      { overwrite: false },
     );
-
     expect(overrideResult.locked).toBe(0);
     expect(overrideResult.updated).toBe(1);
-    expect(harness.state.currentRows[0].loai_hinh).toBe("B33");
+    expect(harness.state.currentRows[0].loai_hinh).toBe("A11");
   });
 
-  it("tracks rows with missing required fields as incomplete warnings (BL-004)", async () => {
+  it("preview đánh dấu hàng thiếu trường bắt buộc là cảnh báo incomplete (BL-004)", () => {
     const harness = createHarness();
 
-    const result = await harness.store.saveDeclRows(
+    const result = harness.store.previewDeclRows(
       [
         { so_tk: "TK100", nhanh: "", mst: "0100000001", company: "Good Co" },
         { so_tk: "TK200", nhanh: "", mst: "", company: "No MST Co" },
@@ -256,6 +211,6 @@ describe("createDeclWriteStore", () => {
     expect(result.incompleteRows).toHaveLength(2);
     expect(result.incompleteRows[0].missingFields).toContain("mst");
     expect(result.incompleteRows[1].missingFields).toContain("mst");
-    expect(harness.state.currentRows).toHaveLength(3);
+    expect(harness.state.currentRows).toHaveLength(0);
   });
 });

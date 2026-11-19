@@ -5,7 +5,18 @@ import {
 } from "./declMutationHelpers.js";
 import { normalizeStr as defaultNormalizeStr } from "./storeCoreHelpers.js";
 
+// Field nằm trong declarationPatchSchema (server-v4/.../declarationsRoutes.ts:96-120).
+const PATCHABLE_FIELDS = new Set([
+  "nhan_vien", "staffName", "staff_name_snapshot",
+  "team", "teamName", "team_name_snapshot",
+  "agency", "dai_ly", "agencyText", "agency_text",
+  "licenses", "so_luong_gp", "licenseManualCount", "license_count",
+  "licenseCodes", "license_codes", "licenseSourceCodes", "license_source_codes",
+  "licenseExcludedCodes", "license_excluded_codes",
+]);
+
 export function createDeclMutationStore({
+  declarationsWriteApi = null,
   normalizeStr = defaultNormalizeStr,
   getDeclRowsRaw = () => [],
   getDeclRowSimpleKey = defaultGetDeclRowSimpleKey,
@@ -17,12 +28,8 @@ export function createDeclMutationStore({
   declKey = "",
   pushAuditLog = () => {},
   pushImportLog = () => {},
-  persistAndAnnotateDeclRows = (rows) => rows,
-  writeDeclRows = (rows) => rows,
   buildDeclHistoryChanges = () => [],
   appendDeclHistoryEntry = () => null,
-  buildDeletedDeclLogEntryFromRow = () => null,
-  appendDeletedDeclLogEntries = () => {},
 } = {}) {
   function normalizeKeyList(keys) {
     return Array.isArray(keys)
@@ -205,72 +212,58 @@ export function createDeclMutationStore({
     };
   }
 
+  // W1: sửa một tờ khai qua PATCH /api/v4/declarations/:key; server là nguồn sự thật.
   async function updateDeclRowFields(
     rowKey,
     updates,
     { actor = "system", detail = "", allowReviewedOverride = false } = {},
   ) {
     const key = typeof rowKey === "string" ? rowKey.trim() : String(rowKey || "").trim();
-
-    if (!key) {
-      return { success: false, reason: "invalid-key" };
-    }
+    if (!key) return { success: false, reason: "invalid-key" };
 
     const rows = getDeclRowsRaw();
-
-    if (!Array.isArray(rows) || rows.length === 0) {
-      return { success: false, reason: "empty" };
-    }
-
+    if (!Array.isArray(rows) || rows.length === 0) return { success: false, reason: "empty" };
     const index = rows.findIndex((row) => getDeclRowSimpleKey(row) === key);
-
-    if (index === -1) {
-      return { success: false, reason: "not-found" };
-    }
+    if (index === -1) return { success: false, reason: "not-found" };
 
     const current = rows[index] || {};
-    const sanitizedUpdates = sanitizePartialDeclUpdates(updates);
-    const changedFields = Object.keys(sanitizedUpdates);
-
-    if (changedFields.length === 0) {
-      return { success: false, reason: "no-change" };
+    const sanitized = sanitizePartialDeclUpdates(updates);
+    const body = {};
+    for (const field of Object.keys(sanitized)) {
+      if (PATCHABLE_FIELDS.has(field)) body[field] = sanitized[field];
     }
+    const changedFields = Object.keys(body);
+    if (changedFields.length === 0) return { success: false, reason: "no-change" };
 
+    const actorName = normalizeStr(actor) || "system";
     if (current?.reviewed && !allowReviewedOverride) {
-      const actorName = normalizeStr(actor) || "system";
-      const actionDetail =
-        detail && detail.trim().length > 0
-          ? detail
-          : `Chặn cập nhật tờ khai ${current.so_tk || "?"} do đã rà soát`;
-
       pushAuditLog({
         actor: actorName,
         action: "decl.update.blocked",
-        detail: actionDetail,
+        detail:
+          detail && detail.trim().length > 0
+            ? detail
+            : `Chặn cập nhật tờ khai ${current.so_tk || "?"} do đã rà soát`,
         meta: { key, fields: changedFields, reason: "review lock" },
       });
-
       return { success: false, reason: "review-locked" };
     }
 
-    const { changed, nextRow } = applyPartialUpdatesToRow(current, sanitizedUpdates, {
-      sanitized: true,
-    });
+    const { changed } = applyPartialUpdatesToRow(current, body, { sanitized: true });
+    if (!changed) return { success: false, reason: "no-change" };
 
-    if (!changed) {
-      return { success: false, reason: "no-change" };
+    if (!declarationsWriteApi) {
+      throw new Error("declarationsWriteApi chưa được cấu hình cho declMutationStore.");
     }
+    const response = await declarationsWriteApi.patchDeclaration(key, body);
+    const record = response && typeof response.data === "object" && response.data ? response.data : {};
+    const updated = { ...current, ...record };
 
-    const nextRows = rows.slice();
-    nextRows[index] = nextRow;
-    const stored = await persistAndAnnotateDeclRows(nextRows);
-    const updated = stored[index] || nextRow;
-
-    const actorName = normalizeStr(actor) || "system";
-    const actionDetail =
-      detail && detail.trim().length > 0
-        ? detail
-        : `Cập nhật ${changedFields.join(", ")} của tờ khai ${current.so_tk || "?"}`;
+    const latest = getDeclRowsRaw();
+    const nextRows = (Array.isArray(latest) ? latest : rows).slice();
+    const latestIndex = nextRows.findIndex((row) => getDeclRowSimpleKey(row) === key);
+    nextRows[latestIndex === -1 ? index : latestIndex] = updated;
+    updateCachedItem(declKey, JSON.stringify(nextRows));
 
     const historyChanges = buildDeclHistoryChanges(current, updated, changedFields);
     const historyEntry = historyChanges.length
@@ -284,7 +277,10 @@ export function createDeclMutationStore({
     pushAuditLog({
       actor: actorName,
       action: "decl.update.partial",
-      detail: actionDetail,
+      detail:
+        detail && detail.trim().length > 0
+          ? detail
+          : `Cập nhật ${changedFields.join(", ")} của tờ khai ${current.so_tk || "?"}`,
       meta: historyEntry
         ? { key, fields: changedFields, historyEntryId: historyEntry.id }
         : { key, fields: changedFields },
@@ -293,164 +289,80 @@ export function createDeclMutationStore({
     return { success: true, row: updated };
   }
 
-  async function softDeleteDeclRows(keys, { actor = "system", detail = "" } = {}) {
+  // W3/W4: xóa qua POST /imports/delete (N3). Server ghi event/log; client không ghi decl_rows_v1.
+  async function deleteViaApi(keys, mode, { actor, detail }) {
     const list = normalizeKeyList(keys);
+    const empty = { reviewLocked: 0, reviewLockedKeys: [], keys: [], missingKeys: [] };
     if (list.length === 0) {
-      return { deleted: 0, alreadyDeleted: 0, missing: 0, keys: [], alreadyDeletedKeys: [], missingKeys: list };
+      return mode === "soft"
+        ? { ...empty, deleted: 0, alreadyDeleted: 0, missing: 0, alreadyDeletedKeys: [] }
+        : { ...empty, removed: 0, missing: 0 };
+    }
+    if (!declarationsWriteApi) {
+      throw new Error("declarationsWriteApi chưa được cấu hình cho declMutationStore.");
     }
 
     const actorName = normalizeStr(actor) || "system";
-    const timestamp = new Date().toISOString();
-    const rows = getDeclRowsRaw();
-    const keySet = new Set(list);
-    const seenKeys = new Set();
-    const deletedKeys = [];
-    const alreadyDeletedKeys = [];
-    let deleted = 0;
-    let alreadyDeleted = 0;
-    const logEntries = [];
+    const reason = detail && detail.trim().length > 0 ? detail.trim() : undefined;
+    const response = await declarationsWriteApi.deleteDeclarations({ keys: list, mode, reason });
+    const outcomes = Array.isArray(response?.outcomes) ? response.outcomes : [];
+    const keysOf = (name) => outcomes.filter((o) => o?.outcome === name).map((o) => o.key);
+    const count = (name, listKeys) => Number(response?.[name]) || listKeys.length;
 
-    const nextRows = rows.map((row) => {
-      if (!row || typeof row !== "object") {
-        return row;
-      }
-      const key = getDeclRowSimpleKey(row);
-      if (!keySet.has(key)) {
-        return row;
-      }
-      seenKeys.add(key);
-      if (row.deleted_at) {
-        alreadyDeleted += 1;
-        alreadyDeletedKeys.push(key);
-        return row;
-      }
-      deleted += 1;
-      deletedKeys.push(key);
-      const logEntry = buildDeletedDeclLogEntryFromRow(row, {
+    const doneKeys = keysOf("done");
+    const alreadyKeys = keysOf("already");
+    const notFoundKeys = keysOf("not_found");
+    const reviewLockedKeys = keysOf("review_locked");
+    const done = count("done", doneKeys);
+    const reviewLocked = count("reviewLocked", reviewLockedKeys);
+    const missing = count("notFound", notFoundKeys);
+
+    if (done > 0) {
+      const label = mode === "soft" ? "Đánh dấu xóa" : "Xóa vĩnh viễn";
+      pushAuditLog({
         actor: actorName,
-        type: "soft",
-        timestamp,
+        action: mode === "soft" ? "decl.delete.soft" : "decl.delete.hard",
+        detail: reason || `${label} ${done.toLocaleString("vi-VN")} tờ khai từ giao diện Import Data`,
+        meta: { count: done, keys: doneKeys.slice() },
       });
-      if (logEntry) {
-        logEntries.push(logEntry);
-      }
+    }
+
+    if (mode === "soft") {
       return {
-        ...row,
-        deleted_at: timestamp,
-        deleted_by: actorName,
+        deleted: done,
+        alreadyDeleted: count("already", alreadyKeys),
+        missing,
+        reviewLocked,
+        keys: doneKeys,
+        alreadyDeletedKeys: alreadyKeys,
+        missingKeys: notFoundKeys,
+        reviewLockedKeys,
       };
-    });
-
-    const missingKeys = list.filter((key) => !seenKeys.has(key));
-
-    if (deleted > 0) {
-      if (logEntries.length > 0) {
-        appendDeletedDeclLogEntries(logEntries);
-      }
-      await persistAndAnnotateDeclRows(nextRows);
-      const actionDetail =
-        detail && detail.trim().length > 0
-          ? detail
-          : `Đánh dấu xóa ${deleted.toLocaleString("vi-VN")} tờ khai từ giao diện Import Data`;
-      pushAuditLog({
-        actor: actorName,
-        action: "decl.delete.soft",
-        detail: actionDetail,
-        meta: { count: deleted, keys: deletedKeys.slice() },
-      });
-      pushImportLog({
-        actor: actorName,
-        kind: "warn",
-        message: actionDetail,
-        meta: { count: deleted, keys: deletedKeys.slice() },
-      });
     }
-
     return {
-      deleted,
-      alreadyDeleted,
-      missing: missingKeys.length,
-      keys: deletedKeys,
-      alreadyDeletedKeys,
-      missingKeys,
+      removed: done,
+      missing,
+      reviewLocked,
+      keys: doneKeys,
+      missingKeys: notFoundKeys,
+      reviewLockedKeys,
     };
   }
 
-  async function hardDeleteDeclRows(keys, { actor = "system", detail = "" } = {}) {
-    const list = normalizeKeyList(keys);
-    if (list.length === 0) {
-      return { removed: 0, missing: 0, keys: [], missingKeys: list };
-    }
+  const softDeleteDeclRows = (keys, { actor = "system", detail = "" } = {}) =>
+    deleteViaApi(keys, "soft", { actor, detail });
 
-    const actorName = normalizeStr(actor) || "system";
-    const timestamp = new Date().toISOString();
-    const rows = getDeclRowsRaw();
-    const keySet = new Set(list);
-    const seenKeys = new Set();
-    const removedKeys = [];
-    const logEntries = [];
+  const hardDeleteDeclRows = (keys, { actor = "system", detail = "" } = {}) =>
+    deleteViaApi(keys, "hard", { actor, detail });
 
-    const nextRows = [];
-    for (const row of rows) {
-      if (!row || typeof row !== "object") {
-        nextRows.push(row);
-        continue;
-      }
-      const key = getDeclRowSimpleKey(row);
-      if (!keySet.has(key)) {
-        nextRows.push(row);
-        continue;
-      }
-      seenKeys.add(key);
-      removedKeys.push(key);
-      const logEntry = buildDeletedDeclLogEntryFromRow(row, {
-        actor: actorName,
-        type: "hard",
-        timestamp: normalizeStr(row.deleted_at) || timestamp,
-      });
-      if (logEntry) {
-        logEntries.push(logEntry);
-      }
-    }
-
-    const removed = removedKeys.length;
-    const missingKeys = list.filter((key) => !seenKeys.has(key));
-
-    if (removed > 0) {
-      if (logEntries.length > 0) {
-        appendDeletedDeclLogEntries(logEntries);
-      }
-      await persistAndAnnotateDeclRows(nextRows);
-      const actionDetail =
-        detail && detail.trim().length > 0
-          ? detail
-          : `Xóa vĩnh viễn ${removed.toLocaleString("vi-VN")} tờ khai từ giao diện Import Data`;
-      pushAuditLog({
-        actor: actorName,
-        action: "decl.delete.hard",
-        detail: actionDetail,
-        meta: { count: removed, keys: removedKeys.slice() },
-      });
-      pushImportLog({
-        actor: actorName,
-        kind: "error",
-        message: actionDetail,
-        meta: { count: removed, keys: removedKeys.slice() },
-      });
-    }
-
-    return {
-      removed,
-      missing: missingKeys.length,
-      keys: removedKeys,
-      missingKeys,
-    };
-  }
-
+  // W5: khôi phục qua POST /imports/restore (N4). Server ghi event; client không ghi decl_rows_v1.
   async function restoreDeclRows(keys, { actor = "system", detail = "" } = {}) {
     const list = normalizeKeyList(keys);
     if (list.length === 0) {
       return { restored: 0, skipped: 0, failed: 0, restoredKeys: [], skippedKeys: [], failedKeys: [] };
+    }
+    if (!declarationsWriteApi) {
+      throw new Error("declarationsWriteApi chưa được cấu hình cho declMutationStore.");
     }
 
     const actorName = normalizeStr(actor) || "system";
@@ -458,28 +370,20 @@ export function createDeclMutationStore({
       detail && detail.trim().length > 0
         ? detail.trim()
         : "Khôi phục trạng thái xóa mềm từ giao diện Import Data";
-    const restoredKeys = [];
-    const skippedKeys = [];
-    const failed = [];
-
-    for (const key of list) {
-      const result = await updateDeclRowFields(
-        key,
-        { deleted_at: null, deleted_by: null },
-        { actor: actorName, detail: baseDetail, allowReviewedOverride: true },
-      );
-
-      if (result.success) {
-        restoredKeys.push(key);
-      } else if (result.reason === "no-change") {
-        skippedKeys.push(key);
-      } else {
-        failed.push({ key, reason: result.reason });
-      }
-    }
+    const response = await declarationsWriteApi.restoreDeclarations({
+      keys: list,
+      reason: baseDetail.slice(0, 200),
+    });
+    const outcomes = Array.isArray(response?.outcomes) ? response.outcomes : [];
+    const keysOf = (name) => outcomes.filter((o) => o?.outcome === name).map((o) => o.key);
+    const restoredKeys = keysOf("done");
+    const skippedKeys = keysOf("already");
+    const failedKeys = [
+      ...keysOf("review_locked").map((key) => ({ key, reason: "review-locked" })),
+      ...keysOf("not_found").map((key) => ({ key, reason: "not-found" })),
+    ];
 
     const restored = restoredKeys.length;
-
     if (restored > 0) {
       const message = baseDetail.includes("Khôi phục")
         ? `${baseDetail} (${restored.toLocaleString("vi-VN")} tờ khai)`
@@ -495,13 +399,12 @@ export function createDeclMutationStore({
     return {
       restored,
       skipped: skippedKeys.length,
-      failed: failed.length,
+      failed: failedKeys.length,
       restoredKeys,
       skippedKeys,
-      failedKeys: failed,
+      failedKeys,
     };
   }
-
   async function markDeclRowsReviewed(keys, { actor = "system", note = "Đánh dấu rà soát" } = {}) {
     const list = normalizeKeyList(keys);
     if (list.length === 0) {
@@ -536,7 +439,8 @@ export function createDeclMutationStore({
       return 0;
     }
 
-    await writeDeclRows(nextRows);
+    // W6: chỉ cập nhật cache; server ghi qua alerts API (không PUT decl_rows_v1).
+    updateCachedItem(declKey, JSON.stringify(nextRows));
 
     pushAuditLog({
       actor: actorName,
@@ -580,7 +484,8 @@ export function createDeclMutationStore({
       return 0;
     }
 
-    await writeDeclRows(nextRows);
+    // W6: chỉ cập nhật cache; server ghi qua alerts API (không PUT decl_rows_v1).
+    updateCachedItem(declKey, JSON.stringify(nextRows));
 
     pushAuditLog({
       actor: actorName,

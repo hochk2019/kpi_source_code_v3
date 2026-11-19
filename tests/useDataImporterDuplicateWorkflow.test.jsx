@@ -75,8 +75,6 @@ function createProps(overrides = {}) {
     applyMergeField: vi.fn((keeper, source, field) => {
       keeper[field] = source[field];
     }),
-    sortDeclRows: vi.fn((rows) => rows),
-    saveDeclRows: vi.fn(),
     pushAuditLog: vi.fn(),
     loadSavedRows: vi.fn(),
     fetchAlerts: vi.fn(),

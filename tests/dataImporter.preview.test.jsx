@@ -10,6 +10,7 @@ import { AppDialogProvider } from '@/hooks/useAppDialog.tsx';
 import { setItem as sharedSetItem, clearStorageCache } from '@/lib/storageClient.js';
 
 import * as store from '@/lib/store.js';
+import { normalizeDeclarationNumber } from '@/lib/storeCoreHelpers.js';
 
 vi.mock('@/lib/storageClient.js', async () => {
   const actual = await vi.importActual('@/lib/storageClient.js');
@@ -22,13 +23,6 @@ vi.mock('@/lib/storageClient.js', async () => {
   };
 });
 
-vi.mock('@/components/ecus-sync/EcusSyncTab', () => ({
-  default: ({ initialConfig }) => (
-    <div data-testid="ecus-sync-tab">
-      <button type="button">Xem trước</button>
-    </div>
-  ),
-}));
 
 import { filterDeclRows, normalizeDeclSearchFilters } from '../packages/domain/src/declSearch.js';
 
@@ -341,6 +335,7 @@ describe('DataImporter preview UI', () => {
 
   beforeEach(async () => {
 
+
     window.confirm = vi.fn(() => true);
 
     currentDeclRows = savedRows;
@@ -594,126 +589,6 @@ describe('DataImporter preview UI', () => {
   });
 
 
-
-  it.skip('hiển thị bảng xem trước với trạng thái và dữ liệu mô phỏng ECUS', async () => {
-    // TODO: update this test after ecus-sync-redesign is complete
-    // Legacy DataImporterSyncConfigPanel UI has been replaced by EcusSyncTab
-
-    render(
-
-      <AppDialogProvider><DataImporter
-
-        canEdit
-
-        canManageSync
-
-        currentUser={{ username: 'admin', permissions: ['syncManage'], role: 'admin' }}
-
-      /></AppDialogProvider>
-
-    );
-
-
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Đồng bộ ECUS' }));
-
-    // After ecus-sync-redesign: verify the new EcusSyncTab is rendered instead of legacy panels
-    const ecusSyncTab = await screen.findByTestId('ecus-sync-tab');
-    expect(ecusSyncTab).toBeInTheDocument();
-
-    // Find and click the preview button within EcusSyncTab
-    const previewButton = await within(ecusSyncTab).findByRole('button', { name: /Xem trước/i });
-    await userEvent.click(previewButton);
-
-
-
-    expect(await screen.findByRole('button', { name: 'Đồng bộ ngay' })).toBeInTheDocument();
-
-    expect(
-      await screen.findByText('Dữ liệu xem trước đã được chuyển sang bước 2 để rà soát trước khi đồng bộ.')
-    ).toBeInTheDocument();
-
-    // "Xem trước" now matches both the tab nav button and the EcusSyncTab preview
-    // button; target the tab nav button (the first match) to navigate to the preview tab.
-    const xemTruocButtons = screen.getAllByRole('button', { name: 'Xem trước' });
-    await userEvent.click(xemTruocButtons[0]);
-
-    expect(await screen.findByText('Kết quả kiểm tra trước khi đồng bộ')).toBeInTheDocument();
-    expect(
-      await screen.findByRole('table', { name: 'Bảng các dòng thêm mới từ xem trước đồng bộ ECUS' })
-    ).toBeInTheDocument();
-    expect(screen.getAllByText('CÔNG TY MỚI').length).toBeGreaterThan(0);
-    expect(screen.getByText('Giữ nguyên')).toBeInTheDocument();
-
-
-
-    const previewCall = fetchMock.mock.calls.find(
-      ([url]) => url === '/api/v4/declarations/imports/ecus-preview'
-    );
-
-    expect(previewCall).toBeTruthy();
-
-    const body = JSON.parse(previewCall[1]?.body || '{}');
-
-    expect(body.limit).toBe(100);
-
-    expect(body.from).toBeUndefined();
-
-    expect(body.to).toBeUndefined();
-
-    expect(body.includeTaxCodes).toEqual([]);
-
-    expect(body.excludeTaxCodes).toEqual([]);
-
-  });
-
-
-
-  it.skip('cho phép cấu hình danh sách MST lọc đồng bộ và gửi kèm khi gọi API', async () => {
-    // TODO: update this test after ecus-sync-redesign MST filter UI is implemented
-    // Legacy textarea MST filter has been replaced by ControlsBar MST badge + popover
-
-    render(
-
-      <AppDialogProvider><DataImporter
-
-        canEdit
-
-        canManageSync
-
-        currentUser={{ username: 'admin', permissions: ['syncManage'], role: 'admin' }}
-
-      /></AppDialogProvider>
-
-    );
-
-
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Đồng bộ ECUS' }));
-
-    // After ecus-sync-redesign: verify the new EcusSyncTab is rendered
-    const ecusSyncTab = await screen.findByTestId('ecus-sync-tab');
-    expect(ecusSyncTab).toBeInTheDocument();
-
-    // Note: EcusSyncTab redesign uses ControlsBar with MST badge instead of textareas.
-    // This test verifies preview request but MST filter UI changed.
-    // TODO: update this test to use new MST filter UI when ControlsBar MST input is finalized.
-    
-    const previewButton = await within(ecusSyncTab).findByRole('button', { name: /Xem trước/i });
-    await userEvent.click(previewButton);
-
-    const previewCall = fetchMock.mock.calls.find(
-      ([url]) => url === '/api/v4/declarations/imports/ecus-preview'
-    );
-
-    expect(previewCall).toBeTruthy();
-    // MST filter testing deferred until ControlsBar MST input implementation
-    // const body = JSON.parse(previewCall[1]?.body || '{}');
-    // expect(body.includeTaxCodes).toEqual(['0100109106', '0100109107']);
-    // expect(body.excludeTaxCodes).toEqual(['0100109108', '0100109109']);
-
-    // Skip commit flow testing for now — needs full EcusSyncTab integration
-  });
 
   it('hiển thị danh sách tờ khai đã xóa và lọc theo ngày', async () => {
 
@@ -1362,6 +1237,8 @@ describe('DataImporter preview UI', () => {
 
 
 
+// Khóa tờ khai phía server: so_tk chuẩn hóa 11 số + _ + nhánh.
+const serverKeyOf = (row) => `${normalizeDeclarationNumber(row.so_tk)}_${row.nhanh ?? ''}`;
 describe('DataImporter saved data actions', () => {
 
   const savedDeclRows = [
@@ -1403,20 +1280,66 @@ describe('DataImporter saved data actions', () => {
   let alertMock;
 
   let fetchMock;
+  let serverRows;
 
 
 
   beforeEach(async () => {
 
+
     window.confirm = vi.fn(() => true);
 
     alertMock = vi.spyOn(window, 'alert').mockImplementation(() => {});
 
-    fetchMock = vi.fn((input) => {
-
+    serverRows = savedDeclRows.map((row) => ({ ...row }));
+    fetchMock = vi.fn((input, init = {}) => {
       const url = typeof input === 'string' ? input : input?.url || '';
-
-      if (url === '/api/v4/declarations/imports/alerts') {
+      // Giả lập server (Req 7.2): xóa mềm/vĩnh viễn đi qua POST /imports/delete,
+      // client sau đó đọc lại decl_rows_v1 từ shared-sync storage.
+      if (url === '/api/v4/declarations/imports/delete' && init?.method === 'POST') {
+        const { keys = [], mode } = JSON.parse(init.body || '{}');
+        const outcomes = [];
+        for (const key of keys) {
+          const target = serverRows.find((row) => serverKeyOf(row) === key);
+          if (!target) {
+            outcomes.push({ key, outcome: 'not_found' });
+          } else if (mode === 'soft' && target.deleted_at) {
+            outcomes.push({ key, outcome: 'already' });
+          } else {
+            if (mode === 'soft') {
+              target.deleted_at = new Date().toISOString();
+              target.deleted_by = 'tester';
+            } else {
+              serverRows = serverRows.filter((row) => serverKeyOf(row) !== key);
+            }
+            outcomes.push({ key, outcome: 'done' });
+          }
+        }
+        const done = outcomes.filter((o) => o.outcome === 'done').length;
+        return Promise.resolve(createJsonResponse({ ok: true, result: { outcomes, done } }));
+      }
+      if (url === '/api/v4/declarations/imports/restore' && init?.method === 'POST') {
+        const { keys = [] } = JSON.parse(init.body || '{}');
+        const outcomes = keys.map((key) => {
+          const target = serverRows.find((row) => serverKeyOf(row) === key);
+          if (!target) return { key, outcome: 'not_found' };
+          if (!target.deleted_at) return { key, outcome: 'already' };
+          target.deleted_at = null;
+          target.deleted_by = null;
+          return { key, outcome: 'done' };
+        });
+        const done = outcomes.filter((o) => o.outcome === 'done').length;
+        return Promise.resolve(createJsonResponse({ ok: true, result: { outcomes, done } }));
+      }
+      if (url.includes('/api/v4/shared-sync/storage/') && (init?.method ?? 'GET') === 'GET') {
+        const key = decodeURIComponent(url.split('/').pop() || '');
+        if (key === DECL_KEY) {
+          return Promise.resolve(
+            createJsonResponse({ ok: true, key, raw: JSON.stringify(serverRows), value: serverRows })
+          );
+        }
+      }
+if (url === '/api/v4/declarations/imports/alerts') {
 
         return Promise.resolve(
 

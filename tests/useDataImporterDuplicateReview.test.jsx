@@ -43,11 +43,16 @@ function createProps(overrides = {}) {
     applyMergeField: vi.fn((keeper, source, field) => {
       keeper[field] = source[field];
     }),
-    sortDeclRows: vi.fn((rows) => rows),
-    saveDeclRows: vi.fn(),
     pushAuditLog: vi.fn(),
     loadSavedRows: vi.fn(),
     fetchAlerts: vi.fn(),
+    fetchWithAuth: vi.fn(async () =>
+      new Response(JSON.stringify({ ok: true, result: { removed: 1 } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    ),
+    refreshDeclRowsFromServer: vi.fn(async () => []),
     ...overrides,
   };
 }
@@ -106,7 +111,7 @@ describe("useDataImporterDuplicateReview", () => {
     expect(result.current.duplicateReviewConfirmed).toBe(false);
   });
 
-  it("applies delete and review plans, persists rows, and refreshes alert state", async () => {
+  it("posts delete and review groups to resolveDuplicates, refreshes and never saves rows", async () => {
     const props = createProps({
       duplicate11Details: [
         createGroup("grp-delete", ["row-1", "row-2"]),
@@ -118,9 +123,7 @@ describe("useDataImporterDuplicateReview", () => {
         { rowKey: "row-3", fieldA: "B3" },
         { rowKey: "row-4", fieldA: "B4" },
       ],
-      clearDuplicateReviewFlags: vi.fn((row) => {
-        delete row.duplicate_review_pending;
-      }),
+      duplicateMergeFields: [{ key: "fieldA" }, { key: "kpi" }, { key: "reviewed" }],
     });
     const { result } = renderHook(() => useDataImporterDuplicateReview(props));
 
@@ -134,28 +137,24 @@ describe("useDataImporterDuplicateReview", () => {
       await result.current.handleConfirmDuplicateRemoval();
     });
 
-    expect(props.saveDeclRows).toHaveBeenCalledWith(
-      [
-        { rowKey: "row-1", fieldA: "A2" },
-        expect.objectContaining({
-          rowKey: "row-3",
-          duplicate_review_pending: true,
-          duplicate_review_note: "Can review",
-          duplicate_review_actor: "tester",
-        }),
-        expect.objectContaining({
-          rowKey: "row-4",
-          duplicate_review_pending: true,
-          duplicate_review_note: "Can review",
-          duplicate_review_actor: "tester",
-        }),
+    expect(props.fetchWithAuth).toHaveBeenCalledTimes(1);
+    const [url, init] = props.fetchWithAuth.mock.calls[0];
+    expect(url).toBe("/api/v4/declarations/imports/duplicates/resolve");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({
+      groups: [
+        {
+          resolution: "delete",
+          prefix: "grp-delete",
+          keeperKey: "row-1",
+          removeKeys: ["row-2"],
+          keeperPatch: { fieldA: "A2" },
+          keeperReviewed: false,
+        },
+        { resolution: "review", prefix: "grp-review", keys: ["row-3", "row-4"], note: "Can review" },
       ],
-      expect.objectContaining({
-        overwrite: true,
-        actor: "tester",
-        allowReviewedOverride: false,
-      })
-    );
+    });
+    expect(props.refreshDeclRowsFromServer).toHaveBeenCalledTimes(1);
     expect(props.pushAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "decl.duplicate.resolve",
@@ -174,6 +173,47 @@ describe("useDataImporterDuplicateReview", () => {
     );
   });
 
+  it("gửi key canonical so_tk_nhanh (suffix rỗng không thành so_tk__nhanh)", async () => {
+    const props = createProps({
+      duplicate11Details: [createGroup("grp-s", ["105_1", "106_1"])],
+      rawRows: [
+        { so_tk: "105", so_tk_suffix: "", nhanh: "1", fieldA: "A" },
+        { so_tk: "106", so_tk_suffix: "", nhanh: "1", fieldA: "B" },
+      ],
+      keyOfRow: vi.fn((row) => `${row.so_tk}_${row.nhanh}`),
+    });
+    const { result } = renderHook(() => useDataImporterDuplicateReview(props));
+
+    await act(async () => {
+      await result.current.handleConfirmDuplicateRemoval();
+    });
+
+    const body = JSON.parse(props.fetchWithAuth.mock.calls[0][1].body);
+    expect(body.groups[0].keeperKey).toBe("105_1");
+    expect(body.groups[0].removeKeys).toEqual(["106_1"]);
+    expect(JSON.stringify(body)).not.toContain("__");
+  });
+
+  it("shows the review-locked message on 409 and does not refresh", async () => {
+    const props = createProps({
+      fetchWithAuth: vi.fn(async () =>
+        new Response(JSON.stringify({ error: { code: "review_locked", message: "x" } }), {
+          status: 409,
+          headers: { "Content-Type": "application/json" },
+        })
+      ),
+    });
+    const { result } = renderHook(() => useDataImporterDuplicateReview(props));
+
+    await act(async () => {
+      await result.current.handleConfirmDuplicateRemoval();
+    });
+
+    expect(dialogMocks.alert).toHaveBeenCalledWith("Tờ khai đã rà soát chỉ quản trị viên mới được chỉnh sửa.");
+    expect(props.refreshDeclRowsFromServer).not.toHaveBeenCalled();
+    expect(props.loadSavedRows).not.toHaveBeenCalled();
+    expect(props.fetchAlerts).not.toHaveBeenCalled();
+  });
   it("blocks duplicate deletion when isReadOnlyForEdits", async () => {
     const props = createProps({ isReadOnlyForEdits: true });
     const { result } = renderHook(() => useDataImporterDuplicateReview(props));
@@ -236,3 +276,4 @@ describe("useDataImporterDuplicateReview", () => {
     expect(result.current.duplicateReviewConfirmed).toBe(false);
   });
 });
+

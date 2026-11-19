@@ -1,13 +1,16 @@
 import { safeParse as defaultSafeParse } from "./storeCoreHelpers.js";
+import { applyDuplicateReviewMarks, getDuplicateMarkKey, loadDuplicateReviewMarks } from "./duplicateReviewMarks.js";
 
 export function createDeclReadStore({
   getItem = () => null,
-  setItem = () => {},
+  updateCachedItem = () => {},
   refreshSharedKeys = async () => {},
   safeParse = defaultSafeParse,
   normalizeDeclRows = (rows) => (Array.isArray(rows) ? rows : []),
   applyAgenciesToDeclRows = (rows) => rows,
   declKey = "decl_rows_v1",
+  readDuplicateMarks = null,
+  getDeclarationKey = getDuplicateMarkKey,
 } = {}) {
   function getDeclRowsRaw() {
     const rawString = getItem(declKey);
@@ -17,7 +20,8 @@ export function createDeclReadStore({
     try {
       const serialized = JSON.stringify(normalized);
       if (rawString !== serialized) {
-        setItem(declKey, serialized);
+        // Chi cap nhat cache, khong goi mang (W9)
+        updateCachedItem(declKey, serialized);
       }
     } catch {
       // Bo qua loi tuan tu hoa, ham van tra ve du lieu da chuan hoa
@@ -33,8 +37,9 @@ export function createDeclReadStore({
 
   async function refreshDeclRowsFromServer(options = {}) {
     await refreshSharedKeys([declKey], options);
-    const rows = getDeclRowsRaw();
-    return applyAgenciesToDeclRows(rows);
+    const rows = applyAgenciesToDeclRows(getDeclRowsRaw());
+    if (!readDuplicateMarks) return rows;
+    return applyDuplicateReviewMarks(rows, await loadDuplicateReviewMarks(readDuplicateMarks), getDeclarationKey);
   }
 
   function sortDeclRows(rows, options = {}) {

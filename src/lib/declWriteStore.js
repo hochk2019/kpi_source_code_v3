@@ -4,6 +4,9 @@ import {
   normalizeStr as defaultNormalizeStr,
 } from "./storeCoreHelpers.js";
 
+export const SAVE_DECL_ROWS_UNSUPPORTED_MESSAGE =
+  "saveDeclRows không còn được hỗ trợ trên máy chủ v4. Dùng API /api/v4/declarations.";
+
 // BL-004: Zod schema for required declaration fields (relaxed - validation handled downstream)
 const declRowSchema = z.object({
   so_tk: z.coerce.string(),
@@ -23,7 +26,6 @@ export function createDeclWriteStore({
   getMSTMap = () => [],
   upsertMSTRows = () => {},
   mstAssignmentStatusPending = "pending",
-  persistAndAnnotateDeclRows = (rows) => rows,
   pushAuditLog = () => {},
   normalizeDeclarationNumber = defaultNormalizeDeclarationNumber,
   mergeDeclarationRowClient = (_existing, incoming) => incoming,
@@ -409,102 +411,9 @@ export function createDeclWriteStore({
     };
   }
 
-  async function saveDeclRows(
-    newRows,
-    { overwrite = false, actor = "system", detail = "", allowReviewedOverride = false } = {},
-  ) {
-    const incoming = Array.isArray(newRows) ? newRows : [];
-    const normalizedIncomingBase = normalizeDeclRows(incoming);
-    const normalizedIncoming = allowReviewedOverride
-      ? normalizedIncomingBase.map((row) => ({ ...row, __forceReviewedOverride: true }))
-      : normalizedIncomingBase;
-    const actorName = normalizeStr(actor) || "system";
-    const currentRows = getDeclRowsRaw();
-
-    if (overwrite) {
-      const stored = await persistAndAnnotateDeclRows(normalizedIncoming);
-      pushAuditLog({
-        actor: actorName,
-        action: "decl.overwrite",
-        detail: detail || `Ghi đè ${stored.length} tờ khai`,
-      });
-
-      const mstSummary =
-        (await ensureMSTEntriesForDeclRows(normalizedIncoming, { actor: actorName })) || {
-          additions: [],
-          total: 0,
-        };
-
-      return {
-        mode: "overwrite",
-        totalBefore: currentRows.length,
-        totalAfter: stored.length,
-        totalStored: stored.length,
-        totalIncoming: normalizedIncoming.length,
-        inserted: stored.length,
-        updated: 0,
-        skipped: 0,
-        locked: 0,
-        invalid: 0,
-        insertedDeclarations: normalizedIncoming.map((row) => buildImportLogEntry(row)).filter(Boolean),
-        updatedDeclarations: [],
-        lockedDeclarations: [],
-        errors: [],
-        newBusinessCount: mstSummary.total || 0,
-        newBusinesses: mstSummary.additions || [],
-      };
-    }
-
-    const { mergedRows, summary } = computeDeclImportDiff(currentRows, normalizedIncoming, {
-      sampleLimit: 0,
-    });
-    const stored = await persistAndAnnotateDeclRows(mergedRows);
-    const mstSummary =
-      (await ensureMSTEntriesForDeclRows(normalizedIncoming, { actor: actorName })) || {
-        additions: [],
-        total: 0,
-      };
-
-    // CQ-001: Null guards for summary fields to prevent TypeError
-    const skippedCount = summary?.skipped ?? 0;
-    const lockedCount = summary?.locked ?? 0;
-    const skipLabel =
-      lockedCount > 0
-        ? `${skippedCount.toLocaleString("vi-VN")} bỏ qua (khóa ${lockedCount.toLocaleString(
-            "vi-VN",
-          )})`
-        : `${skippedCount.toLocaleString("vi-VN")} bỏ qua`;
-    const auditDetail =
-      detail && detail.trim()
-        ? detail
-        : `Hợp nhất ${normalizedIncoming.length.toLocaleString("vi-VN")} tờ khai (+${summary.inserted.toLocaleString("vi-VN")} / cập nhật ${summary.updated.toLocaleString("vi-VN")} / ${skipLabel} -> tổng ${stored.length.toLocaleString("vi-VN")})`;
-
-    pushAuditLog({
-      actor: actorName,
-      action: "decl.merge",
-      detail: auditDetail,
-    });
-
-    return {
-      mode: "merge",
-      totalBefore: currentRows.length,
-      totalAfter: stored.length,
-      totalStored: stored.length,
-      totalIncoming: normalizedIncoming.length,
-      inserted: summary.inserted,
-      updated: summary.updated,
-      skipped: summary.skipped,
-      locked: summary.locked,
-      invalid: summary.invalid,
-      incomplete: summary.incomplete || 0,
-      insertedDeclarations: summary.insertedDeclarations,
-      updatedDeclarations: summary.updatedDeclarations,
-      lockedDeclarations: summary.lockedDeclarations,
-      errors: summary.errors,
-      incompleteRows: summary.incompleteRows || [],
-      newBusinessCount: mstSummary.total || 0,
-      newBusinesses: mstSummary.additions || [],
-    };
+  // W12: v4 không còn ghi decl_rows_v1 từ client; mọi ghi phải qua /api/v4/declarations.
+  async function saveDeclRows() {
+    throw new Error(SAVE_DECL_ROWS_UNSUPPORTED_MESSAGE);
   }
 
   return {

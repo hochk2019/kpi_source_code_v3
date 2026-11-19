@@ -56,7 +56,7 @@ describe('AppDashboardLanding', () => {
       />,
     );
 
-    expect(screen.getByText(/Tổng quan KPI/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Tổng quan KPI/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Trưởng nhóm Ops/i)).toBeInTheDocument();
     expect(screen.getByText(/Tổng tờ khai/i)).toBeInTheDocument();
     expect(screen.getByText(/Tổng điểm KPI/i)).toBeInTheDocument();

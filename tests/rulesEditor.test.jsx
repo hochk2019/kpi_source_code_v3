@@ -118,7 +118,7 @@ describe("RulesEditor", () => {
       </AppDialogProvider>
     );
 
-    await screen.findByText(/Quy tắc KPI/i);
+    await screen.findAllByText(/Quy tắc KPI/i);
 
     fireEvent.click(screen.getByRole("button", { name: "Chạy mô phỏng" }));
     const elements = await screen.findAllByText(/Phiên bản đang chỉnh/i);
