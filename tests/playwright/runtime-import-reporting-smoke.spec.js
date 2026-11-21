@@ -15,6 +15,10 @@ test.describe('runtime import + reporting smoke', () => {
       'Chưa có dữ liệu tờ khai trong khoảng thời gian đã chọn. Vui lòng import dữ liệu hoặc thay đổi bộ lọc.',
     );
 
+    // Báo cáo tải bất đồng bộ từ server thật: chờ một trong hai trạng thái xuất hiện rồi mới rẽ nhánh,
+    // tránh kiểm tra isVisible() lúc dữ liệu còn đang tải.
+    await expect(exportButton.or(noDataGuard)).toBeVisible();
+
     if (await exportButton.isVisible().catch(() => false)) {
       await expect(exportButton).toBeVisible();
 
@@ -49,6 +53,8 @@ test.describe('runtime import + reporting smoke', () => {
     ]);
 
     await importWorkbookViaWizard(page, filePath);
+    // DB thật có nhiều tờ khai cùng ngày (phân trang 10 dòng): tìm theo số tờ khai thay vì giả định nằm ở trang 1.
+    await page.getByRole('searchbox', { name: 'Tìm nhanh danh sách tờ khai' }).fill('TK-PLAY-001');
     await expect(page.locator('tbody tr', { hasText: 'TK-PLAY-001' })).toBeVisible();
 
     await openReportsTab(page);

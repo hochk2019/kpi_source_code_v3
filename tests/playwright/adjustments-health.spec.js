@@ -5,6 +5,8 @@ import { loginAsAdmin } from './utils.js';
 async function revealTab(page, tabName) {
   const visibleTab = page.getByRole('tab', { name: tabName });
 
+  await page.getByRole('tab', { name: tabName, includeHidden: true }).first().waitFor({ state: 'attached' });
+
   if (await visibleTab.isVisible().catch(() => false)) {
     return visibleTab;
   }
@@ -37,32 +39,33 @@ async function openTabWithRoot(page, tabName, tabId) {
   return root;
 }
 
-test('quản trị viên mở workflow điều chỉnh KPI với đủ ba chặng vận hành', async ({ page }) => {
+// Workflow 3 chặng ("1. Chọn kỳ điều chỉnh"...) đã thay bằng PageHeader + tabs (cng-0if.5.4). Ý nghĩa nghiệp vụ còn lại:
+// mở được workspace điều chỉnh, thấy tổng quan điểm KPI +/-, có lối thêm điểm và lối sang report center.
+test('quản trị viên mở workspace điều chỉnh KPI với lối thêm điểm và handoff sang báo cáo', async ({ page }) => {
   await loginAsAdmin(page);
-  await openTabWithRoot(page, 'Điểm KPI +/- Thêm', 'adjustments');
+  const root = await openTabWithRoot(page, 'Điểm KPI +/- Thêm', 'adjustments');
 
-  await expect(page.locator('#app-tab-root-adjustments')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '1. Chọn kỳ điều chỉnh' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '2. Workspace điều chỉnh' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '3. Xuất bản tác động' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Xem tác động KPI' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Mở report center' })).toBeVisible();
-  await expect(
-    page.getByText(/Điều chỉnh KPI được neo vào workflow ba bước/i),
-  ).toBeVisible();
+  await expect(root).toBeVisible();
+  await expect(root.getByRole('heading', { name: 'Điều chỉnh KPI', level: 1 })).toBeVisible();
+  await expect(root.getByRole('heading', { name: 'Tổng quan điểm KPI +/-' })).toBeVisible();
+  await expect(root.getByRole('button', { name: 'Mở form thêm điểm' })).toBeVisible();
+  await expect(root.getByRole('button', { name: 'Tác động KPI' })).toBeVisible();
+  await expect(root.getByRole('button', { name: 'Mở Report Center' })).toBeVisible();
 });
 
+// Dashboard sức khỏe dữ liệu nay có PageHeader "Sức khỏe Dữ liệu" và các tab triage (cng-0if.6.3).
 test('quản trị viên mở dashboard sức khỏe dữ liệu và thấy các khối triage chính', async ({
   page,
 }) => {
   await loginAsAdmin(page);
-  await openTabWithRoot(page, 'Sức khỏe dữ liệu', 'health');
+  const root = await openTabWithRoot(page, 'Sức khỏe dữ liệu', 'health');
 
-  await expect(page.locator('#app-tab-root-health')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Health & sync triage' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Tổng quan sức khỏe dữ liệu' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Đang tải…|Làm mới/u }).first()).toBeVisible();
-  await expect(
-    page.getByText(/Theo dõi chất lượng dữ liệu tờ khai, cảnh báo thiếu thông tin/i),
-  ).toBeVisible();
+  await expect(root).toBeVisible();
+  await expect(root.getByRole('heading', { name: 'Health & sync triage' })).toBeVisible();
+  // PageLayout + PageHeader cùng render h1 trùng tiêu đề (lỗi hệ thống thiết kế, theo dõi ở bead riêng).
+  await expect(root.getByRole('heading', { name: 'Sức khỏe Dữ liệu', level: 1 }).first()).toBeVisible();
+  await expect(root.getByRole('button', { name: /Đang tải…|Làm mới/u }).first()).toBeVisible();
+  for (const tab of ['Tổng quan', 'Trùng lặp', 'Thiếu dữ liệu', 'ECUS', 'Cảnh báo']) {
+    await expect(root.getByRole('button', { name: tab, exact: true })).toBeVisible();
+  }
 });

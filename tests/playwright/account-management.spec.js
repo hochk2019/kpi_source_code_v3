@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures.js';
 
 import {
+  dismissAppAlert,
   loginAsAdmin,
   openAccountsTab,
   registerDialogAutoAccept,
@@ -18,7 +19,9 @@ test('quản trị viên tạo và xóa tài khoản từ giao diện quản tr�
   await page.getByPlaceholder('username').fill(username);
   await page.getByPlaceholder('Tên người dùng').fill('Tài khoản Playwright');
   await page.getByPlaceholder(/Ít nhất \d+ ký tự/).fill('Playwright@2026');
-  await page.getByRole('button', { name: 'Tạo tài khoản' }).click();
+  // Nút submit form "Tạo tài khoản mới" mang nhãn i18n `common.create` = "Tạo"; app báo thành công bằng alertdialog.
+  await page.getByRole('button', { name: 'Tạo', exact: true }).click();
+  await dismissAppAlert(page, 'Đã tạo tài khoản mới.');
 
   const accountRow = accountsTable.locator('tbody tr', { hasText: username });
 
@@ -26,12 +29,14 @@ test('quản trị viên tạo và xóa tài khoản từ giao diện quản tr�
 
   await accountRow.getByRole('button', { name: 'Xóa tài khoản' }).click();
 
-  const deleteDialog = page.getByRole('dialog', { name: 'Xóa tài khoản' });
+  // AccountDeleteDialog (i18n): tiêu đề "Xác nhận xóa tài khoản", ô nhập `Nhập "<username>" để xác nhận`, nút "Xóa".
+  const deleteDialog = page.getByRole('dialog', { name: 'Xác nhận xóa tài khoản' });
+  const confirmInput = deleteDialog.getByRole('textbox', { name: `Nhập "${username}" để xác nhận` });
+  const confirmButton = deleteDialog.getByRole('button', { name: 'Xóa', exact: true });
 
-  await deleteDialog
-    .getByLabel('Nhập lại tên tài khoản để xác nhận')
-    .fill(username);
-  await deleteDialog.getByRole('button', { name: 'Xóa vĩnh viễn' }).click();
+  await expect(confirmButton).toBeDisabled();
+  await confirmInput.fill(username);
+  await confirmButton.click();
 
   await expect(accountRow).toHaveCount(0);
 });

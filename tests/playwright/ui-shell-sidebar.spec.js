@@ -17,7 +17,8 @@ async function assertSidebarLayout(page, testInfo, screenshotName) {
     await expect(tab).toBeVisible();
     const box = await tab.boundingBox();
     expect(box).not.toBeNull();
-    expect(box.height).toBeGreaterThan(60);
+    // Sidebar diet (cng-0if.1) thu nhỏ ô tab; chỉ yêu cầu vùng chạm tối thiểu 44px.
+    expect(box.height).toBeGreaterThanOrEqual(44);
     boxes.push(box);
   }
 
@@ -43,14 +44,13 @@ test('mobile shell uses compact navigation with readable targets', async ({ page
 
   const shell = page.locator('.ds-app-shell__layout');
   const sidebar = page.locator('.ds-app-shell__sidebar');
-  const compactSummary = sidebar.locator('.ds-app-shell__compact-status');
-  const brandCopy = sidebar.locator('.ds-app-shell__brand-copy');
-  const firstToggle = sidebar.locator('.ds-app-shell__group-toggle').first();
+  // Dòng tóm tắt `.ds-app-shell__compact-status` và `.ds-app-shell__brand-copy` đã bỏ ở cng-0if.2 (PageHeader gọn).
+  // Ở shell compact chỉ nhóm đang chọn mở; nhóm khác thu gọn sau nút toggle.
+  const operationsToggle = sidebar.locator('.ds-app-shell__group-toggle', { hasText: 'Vận hành' });
 
   await expect(shell).toHaveAttribute('data-shell-layout', 'compact');
-  await expect(compactSummary).toBeVisible();
-  await expect(brandCopy).toBeHidden();
-  await expect(firstToggle).toBeVisible();
+  await expect(operationsToggle).toBeVisible();
+  await expect(operationsToggle).toHaveAttribute('aria-expanded', 'false');
 
   const visibleTabs = sidebar.getByRole('tab');
   const compactTabCount = await visibleTabs.count();
@@ -61,7 +61,8 @@ test('mobile shell uses compact navigation with readable targets', async ({ page
   expect(activeTabBox).not.toBeNull();
   expect(activeTabBox.height).toBeGreaterThanOrEqual(44);
 
-  await firstToggle.click();
+  await operationsToggle.click();
+  await expect(operationsToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(sidebar.getByRole('tab', { name: /MST/i })).toBeVisible();
 
   await sidebar.screenshot({ path: testInfo.outputPath('sidebar-mobile-compact.png') });

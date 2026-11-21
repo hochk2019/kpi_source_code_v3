@@ -1,4 +1,3 @@
-// TODO(import-area-redesign 12.3): spec đã đổi sang UI 'Cấu hình nguồn' > 'Đối soát C/O' (CoDiscrepancyMonitorForm) nhưng chưa chạy với server thật; xác nhận selector khi chạy e2e.
 import { test, expect } from './fixtures.js';
 
 import {
@@ -17,13 +16,9 @@ test('quản trị viên chạy đối soát C/O mà không gặp lỗi HTTP 500
 
   await importRoot.getByRole('tab', { name: 'Cấu hình nguồn' }).click();
 
-  const sectionButton = importRoot.getByRole('button', { name: 'Đối soát C/O', exact: true });
-  if (await sectionButton.isVisible().catch(() => false)) {
-    await sectionButton.click();
-  } else {
-    await importRoot.getByLabel('Chọn mục cấu hình').click();
-    await page.getByRole('option', { name: 'Đối soát C/O' }).click();
-  }
+  // Viewport 1280px (>= lg): mục cấu hình hiển thị dạng nav dọc; select chỉ dùng ở màn hẹp.
+  const sectionNav = importRoot.getByRole('navigation', { name: 'Chọn mục cấu hình' });
+  await sectionNav.getByRole('button', { name: 'Đối soát C/O', exact: true }).click();
 
   const monitorForm = importRoot.getByRole('form', { name: 'Đối soát C/O' });
   await expect(monitorForm).toBeVisible();

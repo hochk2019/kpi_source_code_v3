@@ -11,6 +11,8 @@ const PAGES = [
 
 test.describe('Visual regression', () => {
   test.beforeEach(async ({ page }) => {
+    // Cố định ngày hiển thị (kỳ hiện tại, khoảng ngày lọc) để ảnh baseline không đổi theo ngày chạy.
+    await page.clock.setFixedTime(new Date('2026-11-20T09:00:00+07:00'));
     await loginAsAdmin(page);
   });
 

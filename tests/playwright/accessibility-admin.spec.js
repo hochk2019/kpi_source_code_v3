@@ -13,6 +13,8 @@ const axeSourcePath = require.resolve('axe-core/axe.min.js');
 async function revealTab(page, tabName) {
   const visibleTab = page.getByRole('tab', { name: tabName });
 
+  await page.getByRole('tab', { name: tabName, includeHidden: true }).first().waitFor({ state: 'attached' });
+
   if (await visibleTab.isVisible().catch(() => false)) {
     return visibleTab;
   }
@@ -79,8 +81,9 @@ test('admin tabs pass axe audit for import, mst, and adjustments flows', async (
   const importResults = await runAxe(page, '#app-tab-root-import');
   expect(formatViolations(importResults.violations)).toEqual([]);
 
-  await openTabWithRoot(page, 'Gán MST', 'mst');
-  const mstResults = await runAxe(page, '#app-tab-root-mst');
+  // Gán MST và Đại lý HQ đã gộp vào một tab "Gán MST & HQ" (id `mst-hq`), mặc định mở mục "Gán MST".
+  await openTabWithRoot(page, 'Gán MST & HQ', 'mst-hq');
+  const mstResults = await runAxe(page, '#app-tab-root-mst-hq');
   expect(formatViolations(mstResults.violations)).toEqual([]);
 
   await openTabWithRoot(page, 'Điểm KPI +/- Thêm', 'adjustments');

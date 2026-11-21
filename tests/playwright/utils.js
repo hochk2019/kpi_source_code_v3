@@ -4,6 +4,8 @@ import { promises as fs } from 'node:fs';
 
 import XLSX from 'xlsx';
 
+import { expect } from '@playwright/test';
+
 
 
 export function registerDialogAutoAccept(page, { promptText = 'Playwright@2026' } = {}) {
@@ -39,8 +41,9 @@ export async function loginAsAdmin(page) {
   }
 
   await loginButton.click();
-  await page.getByPlaceholder('admin').fill('admin');
-  await page.getByPlaceholder(/•/).fill('admin123');
+  // Mock API chấp nhận admin/admin123; spec runtime (server thật) truyền mật khẩu qua env, không ghi vào repo.
+  await page.getByPlaceholder('admin').fill(process.env.PLAYWRIGHT_ADMIN_USERNAME || 'admin');
+  await page.getByPlaceholder(/•/).fill(process.env.PLAYWRIGHT_ADMIN_PASSWORD || 'admin123');
 
   const loginResponse = await Promise.all([
     page.waitForResponse((resp) => {
@@ -75,6 +78,10 @@ export async function loginAsAdmin(page) {
 async function revealTab(page, tabName) {
 
   const visibleTab = page.getByRole('tab', { name: tabName });
+
+  // Sidebar render sau khi đăng nhập: chờ tab có trong DOM (kể cả đang ẩn trong nhóm thu gọn ở shell compact)
+  // trước khi quyết định có cần mở nhóm hay không, tránh race bỏ qua bước mở nhóm.
+  await page.getByRole('tab', { name: tabName, includeHidden: true }).first().waitFor({ state: 'attached' });
 
   if (await visibleTab.isVisible().catch(() => false)) {
     return visibleTab;
@@ -150,8 +157,19 @@ async function openTabWithRoot(page, tabName, tabId) {
 export async function openAccountsTab(page) {
 
   await openTabWithRoot(page, 'Tài khoản', 'accounts');
-  await page.getByRole('button', { name: 'Tạo tài khoản' }).waitFor();
+  // Nút submit của form "Tạo tài khoản mới" mang nhãn i18n `common.create` = "Tạo".
+  await page.getByRole('button', { name: 'Tạo', exact: true }).waitFor();
 
+}
+
+/** Đóng hộp thoại thông báo của app (useAppDialog → alertdialog, nút "OK"). */
+export async function dismissAppAlert(page, message) {
+  const dialog = page.getByRole('alertdialog');
+  if (message) {
+    await expect(dialog).toContainText(message);
+  }
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
 }
 
 export async function openTeamsTab(page) {
@@ -163,8 +181,13 @@ export async function openTeamsTab(page) {
 
 export async function openHQTab(page) {
 
-  await openTabWithRoot(page, 'Đại Lý HQ', 'hq');
-  await page.getByRole('button', { name: 'Lưu cấu hình' }).waitFor();
+  // Đại lý HQ nằm trong tab gộp "Gán MST & HQ" (MstHqContainer), mục con "Đại Lý HQ".
+  const root = await openTabWithRoot(page, 'Gán MST & HQ', 'mst-hq');
+  const saveButton = page.getByRole('button', { name: 'Lưu cấu hình' });
+  if (!(await saveButton.isVisible().catch(() => false))) {
+    await root.getByRole('button', { name: 'Đại Lý HQ', exact: true }).click();
+  }
+  await saveButton.waitFor();
 
 }
 
