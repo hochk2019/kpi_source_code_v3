@@ -28,10 +28,26 @@ export default defineConfig({
 
     host: true,
     watch: {
+      // Thư mục không phải source: đổi file ở đây (bằng chứng Playwright, script cutover,
+      // spec, tài liệu) không được làm Vite reload toàn trang. KHÔNG thêm tests/, server-v4/,
+      // apps/, packages/: vitest dùng chung config này và cần watch các thư mục đó.
       ignored: [
         '**/data/**',
         '**/*.sqlite*',
-        '**/backend-log.txt'
+        '**/backend-log.txt',
+        '**/evidence/**',
+        '**/.cutover/**',
+        '**/.kiro/**',
+        '**/.tmp/**',
+        '**/.beads/**',
+        '**/.gitnexus/**',
+        '**/.super-agents/**',
+        '**/docs/**',
+        '**/reports/**',
+        '**/reviews/**',
+        '**/test-results/**',
+        '**/playwright-report/**',
+        '**/*.log'
       ]
     },
 

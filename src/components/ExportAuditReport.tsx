@@ -274,7 +274,8 @@ export default function ExportAuditReport() {
 
   const summaryStats = [
     { label: t('export.metrics.total') || "Tổng", value: formatCount(summary?.total) },
-    { label: t('export.metrics.latest') || "Mới nhất", value: summary.latestCreatedAt ? formatDateTime(summary.latestCreatedAt, { withSeconds: false }) : '—' },
+    // Bản dịch 'export.metrics.latest' đã có dấu ":" (dùng ở thẻ thống kê); meta tự thêm ":" nên bỏ ở đây.
+    { label: t('export.metrics.latest').replace(/:\s*$/, ''), value: summary.latestCreatedAt ? formatDateTime(summary.latestCreatedAt, { withSeconds: false }) : '—' },
   ];
 
   return (
@@ -288,8 +289,9 @@ export default function ExportAuditReport() {
       />
 
       {/* Filters */}
-      <section className="rounded-xl border border-ds-border-subtle bg-ds-surface-card/70 backdrop-blur-xl p-5 shadow-sm">
-        <form onSubmit={handleSubmit} className="grid gap-5 md:grid-cols-5 items-end">
+      <section className="@container rounded-xl border border-ds-border-subtle bg-ds-surface-card/70 backdrop-blur-xl p-5 shadow-sm">
+        {/* Theo bề rộng khung (container query): trong report center khung chỉ ~600px nên 5 cột làm ô ngày bị cắt. */}
+        <form onSubmit={handleSubmit} className="grid gap-5 @lg:grid-cols-3 @4xl:grid-cols-5 items-end">
           <div className="flex flex-col gap-1.5 pt-2">
             <label className="text-xs font-semibold text-ds-text-secondary uppercase tracking-wider">{t('export.filter.fromDate')}</label>
             <input
@@ -323,7 +325,7 @@ export default function ExportAuditReport() {
               <Filter className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ds-text-muted pointer-events-none" />
             </div>
           </div>
-          <div className="flex flex-col gap-1.5 pt-2 md:col-span-2">
+          <div className="flex flex-col gap-1.5 pt-2 @lg:col-span-3 @4xl:col-span-2">
             <label className="text-xs font-semibold text-ds-text-secondary uppercase tracking-wider">{t('export.filter.advancedSearch')}</label>
             <div className="relative">
               <input
@@ -336,7 +338,7 @@ export default function ExportAuditReport() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ds-text-muted" />
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3 pt-4 md:col-span-5 border-t border-ds-border-subtle mt-2">
+          <div className="flex flex-wrap items-center gap-3 pt-4 @lg:col-span-3 @4xl:col-span-5 border-t border-ds-border-subtle mt-2">
             <button
               type="submit"
               disabled={loading}

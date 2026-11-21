@@ -61,15 +61,19 @@ function TeamMetricPieCard({ title, data, valueFormatter, percentLabel, emptyMes
     cursor = end;
   });
 
-  const gradient = segments.length ? `conic-gradient(${segments.join(", ")})` : "conic-gradient(#e5e7eb 0 100%)";
+  // Tổng = 0: mọi đoạn 0%→0% khiến conic-gradient tô cả vòng bằng màu đoạn cuối; dùng vòng xám trung tính.
+  const pieStyle =
+    segments.length && total > 0
+      ? { backgroundImage: `conic-gradient(${segments.join(", ")})` }
+      : { backgroundColor: "#e5e7eb" };
 
   return (
     <div className="space-y-4">
       <h3 className="text-base font-semibold text-gray-900">{title}</h3>
       <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row">
-        <div className="h-40 w-40 flex-shrink-0 rounded-full border border-subtle" style={{ backgroundImage: gradient }}>
+        <div className="h-40 w-40 flex-shrink-0 rounded-full border border-subtle" style={pieStyle}>
           {total === 0 ? (
-            <div className="flex h-full w-full items-center justify-center text-xs text-gray-500">Không có dữ liệu</div>
+            <div className="flex h-full w-full items-center justify-center text-xs text-gray-600">Không có dữ liệu</div>
           ) : null}
         </div>
         <ul className="w-full space-y-2 text-sm">

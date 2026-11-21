@@ -127,10 +127,10 @@ export function ImportSettingsTab({ access, api, registerLeaveGuard }: ImportSet
                   onClick={() => changeSection(id)}
                   aria-current={id === section ? 'page' : undefined}
                   className={
-                    'w-full rounded-md px-3 py-2 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-accent ' +
+                    'w-full rounded-md border-l-2 px-3 py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-accent ' +
                     (id === section
-                      ? 'bg-ds-accent-soft text-ds-accent-strong'
-                      : 'text-ds-text-secondary hover:bg-ds-surface-muted')
+                      ? 'border-ds-accent bg-ds-accent-soft font-semibold text-ds-text-primary'
+                      : 'border-transparent font-medium text-ds-text-secondary hover:bg-ds-surface-muted')
                   }
                 >
                   {copy.sections[id]}

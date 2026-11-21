@@ -19,7 +19,7 @@ export default function AccountDeleteDialog({
         <AppDialogHeader>
           <AppDialogTitle>{t('account.deleteConfirm')}</AppDialogTitle>
           <AppDialogDescription>
-            {t('account.deleteWarning', { username: account?.username })}
+            {t('account.deleteWarning', { username: account?.username })}{' '}
             {t('account.deleteConfirmText', { text: expectedText })}
           </AppDialogDescription>
         </AppDialogHeader>

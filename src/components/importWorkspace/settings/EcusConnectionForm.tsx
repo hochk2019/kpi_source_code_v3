@@ -50,11 +50,33 @@ export function saveEcusConnection(api: EcusConnectionFormProps['api'], draft: E
   return api.saveEcusConfig({ connection: next as EcusSyncConfig['connection'] }, !password);
 }
 
+/**
+ * Chuẩn hoá phản hồi `ecus-config` trước khi làm bản nháp: server cũ/thiếu có thể bỏ
+ * `connection` hoặc `connection.options`. Mặc định khớp `DEFAULT_ECUS_CONNECTION` của server-v4
+ * (`encrypt: false`, `trustServerCertificate: true`); mật khẩu luôn rỗng trong bản nháp.
+ */
+export function normalizeEcusConnectionDraft(config: EcusSyncConfig): EcusSyncConfig {
+  const connection = (config?.connection ?? {}) as Partial<EcusSyncConfig['connection']>;
+  const options = (connection.options ?? {}) as Partial<EcusSyncConfig['connection']['options']>;
+  return {
+    ...config,
+    connection: {
+      ...connection,
+      password: '',
+      options: {
+        ...options,
+        encrypt: typeof options.encrypt === 'boolean' ? options.encrypt : false,
+        trustServerCertificate: typeof options.trustServerCertificate === 'boolean' ? options.trustServerCertificate : true,
+      },
+    },
+  };
+}
+
 export function EcusConnectionForm({ api, onDirtyChange }: EcusConnectionFormProps) {
   const formId = useId();
   const form = useSettingsForm<EcusSyncConfig>(
-    () => api.readEcusConfig().then((c) => ({ ...c, connection: { ...c.connection, password: '' } })),
-    (draft) => saveEcusConnection(api, draft).then((c) => ({ ...c, connection: { ...c.connection, password: '' } })),
+    () => api.readEcusConfig().then(normalizeEcusConnectionDraft),
+    (draft) => saveEcusConnection(api, draft).then(normalizeEcusConnectionDraft),
   );
   const { draft, dirty, loading, saving, error, fieldErrors, setFieldErrors, setDraft, submit, reset } = form;
   const [testing, setTesting] = useState(false);
@@ -192,7 +214,7 @@ export function EcusConnectionForm({ api, onDirtyChange }: EcusConnectionFormPro
           </span>
         ) : null}
       </div>
-      <p role="status" className={test?.ok ? 'text-sm text-ds-success' : 'text-sm text-ds-destructive'}>
+      <p role="status" className={test?.ok ? 'text-sm text-ds-success-text' : 'text-sm text-ds-destructive'}>
         {test?.message ?? ''}
       </p>
     </form>

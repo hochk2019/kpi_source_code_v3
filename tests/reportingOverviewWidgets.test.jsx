@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CompanySummaryTable } from "@/components/reporting/CompanySummaryTable.jsx";
@@ -24,6 +24,7 @@ function collectConsoleMessages(spy) {
 
 describe("reporting overview widgets", () => {
   afterEach(() => {
+    cleanup();
     vi.restoreAllMocks();
   });
 
@@ -90,6 +91,41 @@ describe("reporting overview widgets", () => {
     expect(screen.getByText(/1. Alice/)).toBeTruthy();
     expect(screen.getByText(/phân bổ kpi theo tổ đội/i)).toBeTruthy();
     expect(screen.getByText(/chưa có dữ liệu kpi cho các tổ đội/i)).toBeTruthy();
+  });
+
+  it("tổ đội đều 0 điểm: vòng tròn xám trung tính, không tô kín bằng màu tổ đội cuối", () => {
+    const zeroTeams = [
+      { name: "Team 1", value: 0 },
+      { name: "Team 2", value: 0 },
+      { name: "Team 3", value: 0 },
+    ];
+    render(
+      <TeamPieWidget kpiData={zeroTeams} declData={zeroTeams} formatInt={formatInt} formatDecimal={formatDecimal} />,
+    );
+
+    const pies = screen.getAllByText("Không có dữ liệu").map((label) => label.parentElement);
+    expect(pies).toHaveLength(2);
+    for (const pie of pies) {
+      expect(pie.style.backgroundColor).toBe("rgb(229, 231, 235)");
+      expect(pie.style.backgroundImage).toBe("");
+    }
+  });
+
+  it("tổ đội có điểm: vòng tròn chia đoạn theo màu palette", () => {
+    render(
+      <TeamPieWidget
+        kpiData={[{ name: "Team 1", value: 3 }, { name: "Team 2", value: 1 }]}
+        declData={[]}
+        palette={["#111111", "#222222"]}
+        formatInt={formatInt}
+        formatDecimal={formatDecimal}
+      />,
+    );
+
+    const heading = screen.getByText(/phân bổ kpi theo tổ đội/i);
+    const pie = heading.parentElement.querySelector(".rounded-full");
+    expect(pie.getAttribute("style")).toContain("#111111 0% 75%");
+    expect(pie.getAttribute("style")).toContain("#222222 75% 100%");
   });
 
   it("renders populated chart branches without zero-size jsdom warnings", () => {

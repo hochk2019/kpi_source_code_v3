@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IMPORT_COPY } from '@/components/importWorkspace/importWorkspaceCopy';
 import type { EcusSyncConfig } from '@/components/importWorkspace/importWorkspaceTypes';
-import { EcusConnectionForm } from '@/components/importWorkspace/settings/EcusConnectionForm';
+import { EcusConnectionForm, normalizeEcusConnectionDraft } from '@/components/importWorkspace/settings/EcusConnectionForm';
 
 vi.mock('@/shared/toast', () => ({ toast: { success: vi.fn() } }));
 
@@ -105,6 +105,38 @@ describe('EcusConnectionForm', () => {
     expect(screen.getByLabelText(COPY.timeout)).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('link', { name: new RegExp(COPY.port) })).toHaveAttribute('href', '#ecus-port');
     expect(api.saveEcusConfig).not.toHaveBeenCalled();
+  });
+
+  it('phản hồi thiếu connection.options: không crash, switch theo mặc định server, lưu gửi options', async () => {
+    const config = makeConfig();
+    delete (config.connection as Partial<EcusSyncConfig['connection']>).options;
+    const api = await setup(makeApi(config));
+    expect(screen.getByLabelText(COPY.encrypt)).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByLabelText(COPY.trustCert)).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByLabelText(COPY.encrypt));
+    fireEvent.click(screen.getByRole('button', { name: IMPORT_COPY.settings.save }));
+    await waitFor(() => expect(api.saveEcusConfig).toHaveBeenCalledTimes(1));
+    expect(api.saveEcusConfig.mock.calls[0][0].connection.options).toEqual({ encrypt: true, trustServerCertificate: true });
+  });
+
+  it('phản hồi thiếu hẳn connection: form vẫn hiện, trường trống', async () => {
+    const config = makeConfig();
+    delete (config as Partial<EcusSyncConfig>).connection;
+    await setup(makeApi(config));
+    expect((screen.getByLabelText(COPY.server) as HTMLInputElement).value).toBe('');
+    expect(screen.getByLabelText(COPY.trustCert)).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('normalizeEcusConnectionDraft giữ options hợp lệ, bỏ mật khẩu, thay giá trị sai kiểu', () => {
+    const base = makeConfig();
+    const kept = normalizeEcusConnectionDraft({ ...base, connection: { ...base.connection, password: 'x' } });
+    expect(kept.connection.options).toEqual({ encrypt: true, trustServerCertificate: false });
+    expect(kept.connection.password).toBe('');
+    const bad = normalizeEcusConnectionDraft({
+      ...base,
+      connection: { ...base.connection, options: { encrypt: 'yes', trustServerCertificate: null, enableArithAbort: true } as never },
+    });
+    expect(bad.connection.options).toEqual({ encrypt: false, trustServerCertificate: true, enableArithAbort: true });
   });
 
   it('trường bắt buộc trống báo lỗi', async () => {

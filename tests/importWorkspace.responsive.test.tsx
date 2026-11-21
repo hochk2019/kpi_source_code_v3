@@ -22,6 +22,48 @@ describe('importWorkspace responsive (bảng breakpoint)', () => {
     expect(src).toMatch(/TRIGGER_CLASS =[\s\S]*?h-11[\s\S]*?md:h-9/);
   });
 
+  // Màu thương hiệu ghi đè --ds-accent-strong (vd. amber #d97706 = 3.18:1 trên trắng),
+  // nên chữ của mục đang chọn phải dùng text-ds-text-primary; nhận diện bằng gạch chân/viền + đậm.
+  it('tab đang chọn: chữ text-ds-text-primary, gạch chân accent, không dùng accent-strong', () => {
+    const src = read('ImportWorkspacePage.tsx');
+    const trigger = src.match(/TRIGGER_CLASS =([\s\S]*?);/)![1];
+    expect(trigger).toContain('data-[state=active]:text-ds-text-primary');
+    expect(trigger).toContain('data-[state=active]:border-b-2');
+    expect(trigger).toContain('data-[state=active]:border-ds-accent');
+    expect(trigger).toContain('data-[state=active]:font-semibold');
+    expect(trigger).not.toContain('accent-strong');
+  });
+
+  it('menu Cấu hình nguồn: mục đang chọn có viền trái accent, chữ text-ds-text-primary', () => {
+    const src = read('settings/ImportSettingsTab.tsx');
+    expect(src).toContain("'border-ds-accent bg-ds-accent-soft font-semibold text-ds-text-primary'");
+    expect(src).toMatch(/aria-current=\{id === section \? 'page' : undefined\}/);
+  });
+
+  it('không chữ nào trong importWorkspace dùng text-ds-accent-strong trừ icon', () => {
+    for (const f of files) {
+      for (const line of readFileSync(f, 'utf8').split('\n')) {
+        if (!line.includes('text-ds-accent-strong')) continue;
+        expect(line, f).toMatch(/<(LoaderCircle|[A-Z]\w*Icon)\b|aria-hidden="true"/);
+      }
+    }
+  });
+
+  // --ds-success (#059669) = 3.77:1 và --ds-warning (#d97706) = 3.18:1 trên nền trắng, dưới 4.5:1 cho chữ thường;
+  // chữ phải dùng biến thể *-text. Màu nền/viền (bg-, border-) không bị ảnh hưởng.
+  it('chữ không dùng text-ds-success / text-ds-warning (phải dùng *-text)', () => {
+    const offenders: string[] = [];
+    for (const f of files) {
+      readFileSync(f, 'utf8')
+        .split('\n')
+        .forEach((line, index) => {
+          if (/\btext-ds-(success|warning)(?![\w-])/.test(line)) offenders.push(`${f}:${index + 1}`);
+        });
+    }
+    expect(offenders).toEqual([]);
+    expect(read('settings/EcusConnectionForm.tsx')).toContain("'text-sm text-ds-success-text'");
+  });
+
   it('stepper: ol hidden sm:flex, progressbar sm:hidden', () => {
     const src = read('importWizard/ImportWizardStepper.tsx');
     expect(src).toMatch(/<ol[^>]*className="[^"]*\bhidden\b[^"]*\bsm:flex\b/);

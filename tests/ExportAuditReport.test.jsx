@@ -199,7 +199,24 @@ describe('ExportAuditReport', () => {
 
   });
 
+  it('meta tiêu đề dùng nhãn đã dịch, không hiện key thô hay dấu "::"', async () => {
+    const { container } = render(<ExportAuditReport />);
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled());
+    const text = container.textContent || '';
+    expect(text).toContain('Tổng: ');
+    expect(text).toContain('Mới nhất: ');
+    expect(text).not.toContain('export.metrics.total');
+    expect(text).not.toContain('Mới nhất::');
+  });
 
+  it('form lọc chia cột theo bề rộng khung (container query), không cố định 5 cột theo viewport', () => {
+    render(<ExportAuditReport />);
+    const form = screen.getAllByRole('button').find((b) => b.getAttribute('type') === 'submit').closest('form');
+    expect(form.parentElement.className).toContain('@container');
+    expect(form.className).toContain('@lg:grid-cols-3');
+    expect(form.className).toContain('@4xl:grid-cols-5');
+    expect(form.className).not.toContain('md:grid-cols-5');
+  });
 
   it('gọi API với bộ lọc mặc định khi render', async () => {
 

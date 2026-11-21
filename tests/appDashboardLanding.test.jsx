@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+
+afterEach(cleanup);
 
 vi.mock('@/hooks/useDashboardKpiOverview.js', () => ({
   useDashboardKpiOverview: () => ({
@@ -76,6 +78,20 @@ describe('AppDashboardLanding', () => {
 
     expect(screen.getAllByText(/Hành động nhanh/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Mở báo cáo KPI/i).length).toBeGreaterThan(0);
+  });
+
+  // `.ds-card + .ds-card { margin-top }` (App.css) làm 3 thẻ sau lệch xuống so với thẻ đầu trong lưới.
+  it('lưới thẻ tổng hợp bỏ margin-top của .ds-card để các thẻ thẳng hàng', () => {
+    render(
+      <AppDashboardLanding
+        currentUser={{ username: 'ops.lead', name: 'Trưởng nhóm Ops', role: 'manager' }}
+        sections={sections}
+      />,
+    );
+
+    const grid = screen.getByText(/Tổng tờ khai/i).closest('.ds-card').parentElement;
+    expect(grid.className).toContain('[&>.ds-card]:mt-0');
+    expect(grid.querySelectorAll(':scope > .ds-card')).toHaveLength(4);
   });
 
   it('hiển thị chế độ khách cho guest user', () => {

@@ -50,7 +50,7 @@ const FORCE_MOUNT_TABS: ReadonlySet<ImportWorkspaceTabId> = new Set(['list', 'im
 const TRIGGER_CLASS =
   'inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-none bg-transparent px-3 py-2 text-sm md:h-9 font-medium text-ds-text-secondary shadow-none ' +
   'data-[state=active]:border-b-2 data-[state=active]:border-ds-accent data-[state=active]:bg-transparent ' +
-  'data-[state=active]:text-ds-accent-strong data-[state=active]:shadow-none';
+  'data-[state=active]:font-semibold data-[state=active]:text-ds-text-primary data-[state=active]:shadow-none';
 
 function focusIdOf(tab: ImportWorkspaceTabId): string | undefined {
   return tab === 'settings' ? undefined : IMPORT_WORKSPACE_FOCUS_TARGETS[tab];

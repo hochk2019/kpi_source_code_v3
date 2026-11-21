@@ -37,7 +37,10 @@ describe('operator workflow panels', () => {
   });
 
   it('renders KPI adjustment workflow shell with dedicated review stage', () => {
-    render(<KPIAdjustmentsWorkflowPanel currentUser={{ username: 'admin' }} onNavigate={vi.fn()} />);
+    const { container } = render(<KPIAdjustmentsWorkflowPanel currentUser={{ username: 'admin' }} onNavigate={vi.fn()} />);
+
+    // id root của tab do TabPanel (KPICalculator) gắn; panel không được lặp lại id đó.
+    expect(container.querySelector('#app-tab-root-adjustments')).toBeNull();
 
     expect(screen.getByText(/Điều chỉnh KPI/i)).toBeInTheDocument();
     expect(screen.getByText('Adjustment workspace body')).toBeInTheDocument();

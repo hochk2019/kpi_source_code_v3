@@ -2,13 +2,14 @@ import React from "react";
 import KPIAdjustments from "@/components/KPIAdjustments.tsx";
 import {
   APP_SHELL_WORKFLOW_TARGETS,
-  getAppTabRootId,
 } from "@/components/appShell/appShellWorkflowState.js";
 import { Info } from "lucide-react";
 
 export default function KPIAdjustmentsWorkflowPanel({ currentUser = null, onNavigate }) {
   return (
-    <div id={getAppTabRootId("adjustments")} className="space-y-6">
+    // Không đặt id `app-tab-root-adjustments` ở đây: TabPanel (KPICalculator) đã gắn id đó cho root của tab,
+    // trùng id làm focus/điều hướng của shell nhắm sai phần tử.
+    <div className="space-y-6">
 
       {/* Lumina Ivory Master Header */}
       <div className="flex items-center justify-between p-6 rounded-2xl bg-white/60 backdrop-blur-md border border-gray-200/50 shadow-sm relative overflow-hidden">

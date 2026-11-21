@@ -667,7 +667,8 @@ function TeamManager({ canEdit = true, currentUser = null }: TeamManagerProps) {
 
           {/* Right: Detail Panel with Tabs */}
           {selectedTeam ? (
-            <div className="space-y-4">
+            // min-w-0: cột 1fr của grid mặc định min-width:auto nên bị nội dung đẩy tràn và cắt mất bên phải.
+            <div className="min-w-0 space-y-4">
               {/* Internal Tabs */}
               <div className="border-b border-ds-border-subtle">
                 <div className="flex gap-1">

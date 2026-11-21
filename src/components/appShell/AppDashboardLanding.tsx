@@ -174,7 +174,8 @@ export default function AppDashboardLanding({
       ) : (
         <div className="space-y-4">
           {/* Metric Cards Grid */}
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {/* `.ds-card + .ds-card` (App.css) thêm margin-top cho thẻ xếp chồng; trong lưới phải bỏ để các thẻ thẳng hàng. */}
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 [&>.ds-card]:mt-0">
             {summaryCards.map((card) => (
               <SummaryCard
                 key={card.title}

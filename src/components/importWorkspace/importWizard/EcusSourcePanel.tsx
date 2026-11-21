@@ -55,7 +55,7 @@ function ConnectionLine({ connection }: { connection: EcusConnectionState }) {
       );
     case 'ready':
       return (
-        <span className="flex flex-wrap items-center gap-x-2 text-ds-success">
+        <span className="flex flex-wrap items-center gap-x-2 text-ds-success-text">
           <CircleCheck className="size-4" aria-hidden="true" />
           {COPY.connected} · {connection.label}
           <span className="text-ds-text-muted">
