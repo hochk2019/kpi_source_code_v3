@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 import type { Pool } from 'pg';
 
+import { withPgTransaction } from '../../persistence/postgresTransaction.js';
 import { cloneTeamRoster, normalizeTeamRoster, type TeamRoster } from './teamRosterDocument.js';
 import type { TeamsStore } from './teamsStore.js';
 
-type PoolLike = Pick<Pool, 'query'>;
+type PoolLike = Pick<Pool, 'query'> & Partial<Pick<Pool, 'connect'>>;
 
 const ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY = 'active';
 
@@ -81,14 +82,12 @@ export class PostgresTeamsStore implements TeamsStore {
       };
     });
 
-    await this.pool.query('BEGIN');
-
-    try {
-      await this.pool.query(DELETE_TEAM_MEMBERS_SQL, [ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
-      await this.pool.query(DELETE_TEAMS_SQL, [ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
+    return withPgTransaction(this.pool, async (client) => {
+      await client.query(DELETE_TEAM_MEMBERS_SQL, [ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
+      await client.query(DELETE_TEAMS_SQL, [ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
 
       for (const team of teamRows) {
-        await this.pool.query(INSERT_TEAM_SQL, [
+        await client.query(INSERT_TEAM_SQL, [
           team.rowId,
           ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY,
           team.legacyTeamId,
@@ -99,7 +98,7 @@ export class PostgresTeamsStore implements TeamsStore {
         ]);
 
         for (const member of team.members) {
-          await this.pool.query(INSERT_TEAM_MEMBER_SQL, [
+          await client.query(INSERT_TEAM_MEMBER_SQL, [
             member.rowId,
             team.rowId,
             ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY,
@@ -113,12 +112,8 @@ export class PostgresTeamsStore implements TeamsStore {
         }
       }
 
-      await this.pool.query('COMMIT');
       return cloneTeamRoster(normalized);
-    } catch (error) {
-      await this.pool.query('ROLLBACK');
-      throw error;
-    }
+    });
   }
 
   private async ensureInitialized(): Promise<void> {

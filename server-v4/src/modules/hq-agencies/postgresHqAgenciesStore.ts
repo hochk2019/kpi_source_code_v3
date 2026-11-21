@@ -10,8 +10,9 @@ import {
   type HqAgenciesStore,
 } from './hqAgenciesStore.js';
 import { stripDiacritics } from '../../legacy/legacy-normalizers.js';
+import { withPgTransaction } from '../../persistence/postgresTransaction.js';
 
-type PoolLike = Pick<Pool, 'query'>;
+type PoolLike = Pick<Pool, 'query'> & Partial<Pick<Pool, 'connect'>>;
 
 type BindingIdentityRow = {
   id?: unknown;
@@ -101,10 +102,8 @@ export class PostgresHqAgenciesStore implements HqAgenciesStore {
     const normalizedHistory = cloneHqHistoryMutationEntries(historyEntries);
 
     await this.ensureInitialized();
-    await this.pool.query('BEGIN');
-
-    try {
-      const bindingIdResult = await this.pool.query<BindingIdentityRow>(UPSERT_BINDING_SQL, [
+    return withPgTransaction(this.pool, async (client) => {
+      const bindingIdResult = await client.query<BindingIdentityRow>(UPSERT_BINDING_SQL, [
         randomUUID(),
         normalizedBinding.mst,
         normalizedBinding.company,
@@ -113,9 +112,9 @@ export class PostgresHqAgenciesStore implements HqAgenciesStore {
       ]);
       const bindingId = `${bindingIdResult.rows[0]?.id ?? ''}`.trim();
 
-      await this.pool.query(DELETE_BINDING_AGENTS_SQL, [bindingId]);
+      await client.query(DELETE_BINDING_AGENTS_SQL, [bindingId]);
       for (const [index, agentName] of normalizedBinding.agents.entries()) {
-        await this.pool.query(INSERT_BINDING_AGENT_SQL, [
+        await client.query(INSERT_BINDING_AGENT_SQL, [
           bindingId,
           index,
           agentName,
@@ -124,7 +123,7 @@ export class PostgresHqAgenciesStore implements HqAgenciesStore {
       }
 
       for (const entry of normalizedHistory) {
-        await this.pool.query(INSERT_BINDING_EVENT_SQL, [
+        await client.query(INSERT_BINDING_EVENT_SQL, [
           bindingId,
           normalizedBinding.mst,
           entry.type,
@@ -138,26 +137,20 @@ export class PostgresHqAgenciesStore implements HqAgenciesStore {
         ]);
       }
 
-      await this.pool.query('COMMIT');
       return cloneHqBindingDocument(normalizedBinding);
-    } catch (error) {
-      await this.pool.query('ROLLBACK');
-      throw error;
-    }
+    });
   }
 
   async deleteBinding(mst: string, historyEntries: readonly HqAgencyHistoryMutationEntry[]): Promise<void> {
     const normalizedHistory = cloneHqHistoryMutationEntries(historyEntries);
 
     await this.ensureInitialized();
-    await this.pool.query('BEGIN');
-
-    try {
-      const bindingRow = await this.pool.query<BindingIdentityRow>(READ_BINDING_ID_SQL, [mst]);
+    await withPgTransaction(this.pool, async (client) => {
+      const bindingRow = await client.query<BindingIdentityRow>(READ_BINDING_ID_SQL, [mst]);
       const bindingId = `${bindingRow.rows[0]?.id ?? ''}`.trim() || null;
 
       for (const entry of normalizedHistory) {
-        await this.pool.query(INSERT_BINDING_EVENT_SQL, [
+        await client.query(INSERT_BINDING_EVENT_SQL, [
           bindingId,
           mst,
           entry.type,
@@ -171,12 +164,8 @@ export class PostgresHqAgenciesStore implements HqAgenciesStore {
         ]);
       }
 
-      await this.pool.query(DELETE_BINDING_SQL, [mst]);
-      await this.pool.query('COMMIT');
-    } catch (error) {
-      await this.pool.query('ROLLBACK');
-      throw error;
-    }
+      await client.query(DELETE_BINDING_SQL, [mst]);
+    });
   }
 
   private async ensureInitialized(): Promise<void> {
