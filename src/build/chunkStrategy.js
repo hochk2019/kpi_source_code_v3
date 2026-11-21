@@ -15,16 +15,80 @@
  * @property {number} priority - Higher priority wins on conflict (range 1–10)
  */
 
+/**
+ * Resolve the npm package name that owns a module ID.
+ *
+ * Uses the LAST `node_modules/` segment so pnpm store paths such as
+ * `node_modules/.pnpm/recharts@2_react-dom@19_react@19/node_modules/recharts/...`
+ * resolve to `recharts`. Matching on the full path is unsafe: the pnpm folder
+ * name embeds peer deps (`react-dom@19`), which used to drag unrelated packages
+ * into the React chunk and created circular vendor chunks (blank production page,
+ * `Cannot read properties of undefined (reading 'useLayoutEffect')`).
+ *
+ * @param {string} moduleId
+ * @returns {string | undefined} Package name (`pkg` or `@scope/pkg`), or undefined
+ */
+export function getPackageName(moduleId) {
+  const normalized = moduleId.replace(/\\/g, '/');
+  const marker = '/node_modules/';
+  const idx = normalized.lastIndexOf(marker);
+  if (idx === -1) {
+    return undefined;
+  }
+  const parts = normalized.slice(idx + marker.length).split(/[/?]/);
+  if (parts[0].startsWith('@') && parts.length > 1) {
+    return `${parts[0]}/${parts[1]}`;
+  }
+  return parts[0];
+}
+
+/**
+ * Build a category predicate that matches on the owning package name.
+ * @param {RegExp} pattern - Anchored pattern tested against the package name
+ * @returns {(moduleId: string) => boolean}
+ */
+const byPackage = pattern => id => pattern.test(getPackageName(id) ?? '');
+
+/**
+ * React runtime packages. They MUST share one chunk: every other vendor chunk
+ * depends on React, so the React chunk has to be a leaf (imports nothing back).
+ * `tslib` is a dependency-free helper shared by Radix's helpers and misc libs;
+ * hosting it in the leaf chunk avoids a `vendor-radix` <-> `vendor-misc` cycle.
+ */
+const REACT_RUNTIME = /^(react|react-dom|scheduler|tslib)$/;
+
+/**
+ * Radix UI plus the helper packages only Radix pulls in. Keeping them together
+ * means `vendor-radix` depends on the React chunk only, never on `vendor-misc`.
+ */
+const RADIX_FAMILY =
+  /^(@radix-ui\/.+|@floating-ui\/.+|react-remove-scroll|react-remove-scroll-bar|react-style-singleton|use-callback-ref|use-sidecar|aria-hidden|detect-node-es|get-nonce)$/;
+
 /** @type {ChunkCategory[]} */
 export const CHUNK_CATEGORIES = [
-  { name: 'vendor-react-dom', test: id => /react-dom|scheduler/.test(id), priority: 10 },
-  { name: 'vendor-radix', test: id => /radix-ui/.test(id), priority: 9 },
-  { name: 'vendor-lucide', test: id => /lucide-react/.test(id), priority: 8 },
-  { name: 'vendor-recharts', test: id => /recharts|d3/.test(id), priority: 7 },
-  { name: 'vendor-form', test: id => /zod|hookform|react-hook-form/.test(id), priority: 6 },
-  { name: 'vendor-motion', test: id => /framer-motion/.test(id), priority: 5 },
+  { name: 'vendor-react-dom', test: byPackage(REACT_RUNTIME), priority: 10 },
+  { name: 'vendor-radix', test: byPackage(RADIX_FAMILY), priority: 9 },
+  { name: 'vendor-lucide', test: byPackage(/^lucide-react$/), priority: 8 },
+  {
+    name: 'vendor-recharts',
+    test: byPackage(/^(recharts|recharts-scale|victory-vendor|internmap|d3|d3-.+)$/),
+    priority: 7,
+  },
+  { name: 'vendor-form', test: byPackage(/^(zod|react-hook-form|@hookform\/.+)$/), priority: 6 },
+  { name: 'vendor-motion', test: byPackage(/^framer-motion$/), priority: 5 },
   { name: 'vendor-misc', test: id => /node_modules/.test(id), priority: 1 },
 ];
+
+/**
+ * Rollup's CommonJS interop helpers (virtual module `\0commonjsHelpers.js`).
+ * React is CJS, so the React chunk needs these helpers; pinning them to the
+ * React chunk keeps that chunk a leaf instead of importing from `vendor-misc`.
+ * @param {string} id
+ * @returns {boolean}
+ */
+export function isCommonjsHelper(id) {
+  return id.startsWith('\0commonjsHelpers');
+}
 
 /**
  * Categories sorted by descending priority for fast iteration.
@@ -150,6 +214,11 @@ export function getModuleUsage() {
  * @returns {string | undefined}
  */
 export function manualChunks(id, meta) {
+  // Step 0: CJS interop helpers live with React (see isCommonjsHelper)
+  if (isCommonjsHelper(id)) {
+    return 'vendor-react-dom';
+  }
+
   // Step 1: Vendor categorization
   const vendorChunk = categorizeVendorModule(id);
   if (vendorChunk) {

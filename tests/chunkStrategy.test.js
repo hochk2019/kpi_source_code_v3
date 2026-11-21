@@ -12,6 +12,7 @@ import fc from 'fast-check';
 import {
   CHUNK_CATEGORIES,
   categorizeVendorModule,
+  getPackageName,
   manualChunks,
   recordModuleUsage,
   isCommonModule,
@@ -114,6 +115,62 @@ describe('chunkStrategy — unit tests', () => {
     it('hookform with zod — hookform resolvers get vendor-form (both match form)', () => {
       const id = '/project/node_modules/@hookform/resolvers/zod/dist/zod.mjs';
       expect(categorizeVendorModule(id)).toBe('vendor-form');
+    });
+  });
+
+  // Regression (import-area-redesign 14.6): blank production page with
+  // "Cannot read properties of undefined (reading 'useLayoutEffect')".
+  // pnpm store folders embed peer deps (`..._react-dom@19.1.1_...`), so
+  // full-path matching sent recharts/radix into the React chunk while React
+  // core itself fell into vendor-misc, producing circular vendor chunks.
+  describe('pnpm store paths and React leaf chunk', () => {
+    const pnpm = (store, pkgPath) => `/repo/node_modules/.pnpm/${store}/node_modules/${pkgPath}`;
+
+    it('getPackageName uses the last node_modules segment (scoped and unscoped)', () => {
+      expect(getPackageName(pnpm('recharts@2.15.4_react-dom@19.1.1_react@19.1.1', 'recharts/es6/index.js'))).toBe('recharts');
+      expect(getPackageName(pnpm('@radix-ui+react-dialog@1.1._4f6f', '@radix-ui/react-dialog/dist/index.mjs'))).toBe('@radix-ui/react-dialog');
+      expect(getPackageName('C:\\repo\\node_modules\\react\\index.js')).toBe('react');
+      expect(getPackageName('\0/repo/node_modules/react/index.js?commonjs-proxy')).toBe('react');
+      expect(getPackageName('/repo/src/main.tsx')).toBeUndefined();
+    });
+
+    it('react, react-dom, scheduler, jsx-runtime and CJS helpers share vendor-react-dom', () => {
+      const ids = [
+        pnpm('react@19.1.1', 'react/index.js'),
+        pnpm('react@19.1.1', 'react/jsx-runtime.js'),
+        pnpm('react-dom@19.1.1_react@19.1.1', 'react-dom/client.js'),
+        pnpm('scheduler@0.26.0', 'scheduler/index.js'),
+      ];
+      for (const id of ids) expect(manualChunks(id, null)).toBe('vendor-react-dom');
+      expect(manualChunks('\0commonjsHelpers.js', null)).toBe('vendor-react-dom');
+    });
+
+    it('peer-dep suffix "react-dom" in the store folder does not pull packages into the React chunk', () => {
+      expect(categorizeVendorModule(pnpm('recharts@2.15.4_react-dom@19.1.1_react@19.1.1', 'recharts/es6/index.js'))).toBe('vendor-recharts');
+      expect(categorizeVendorModule(pnpm('sonner@2.0.0_react-dom@19.1.1_react@19.1.1', 'sonner/dist/index.mjs'))).toBe('vendor-misc');
+      expect(categorizeVendorModule(pnpm('@radix-ui+react-toggle-group@1.1.10_react-dom@19.1.1', '@radix-ui/react-toggle-group/dist/index.mjs'))).toBe('vendor-radix');
+    });
+
+    it('Radix packages and their helper deps all land in vendor-radix', () => {
+      for (const pkg of [
+        '@radix-ui/react-toggle-group',
+        '@radix-ui/react-radio-group',
+        '@radix-ui/react-alert-dialog',
+        '@floating-ui/react-dom',
+        'react-remove-scroll',
+        'use-sidecar',
+        'aria-hidden',
+      ]) {
+        expect(categorizeVendorModule(pnpm('x@1.0.0_react-dom@19.1.1', `${pkg}/dist/index.mjs`))).toBe('vendor-radix');
+      }
+    });
+
+    it('React and Radix never share a chunk, and React chunk is not vendor-misc', () => {
+      const react = categorizeVendorModule(pnpm('react@19.1.1', 'react/index.js'));
+      const radix = categorizeVendorModule(pnpm('@radix-ui+react-slot@1.2.3', '@radix-ui/react-slot/dist/index.mjs'));
+      expect(react).toBe('vendor-react-dom');
+      expect(radix).toBe('vendor-radix');
+      expect(react).not.toBe('vendor-misc');
     });
   });
 
