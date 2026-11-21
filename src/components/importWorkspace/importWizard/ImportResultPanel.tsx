@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { ChevronLeft, ListChecks, RefreshCw, RotateCcw } from 'lucide-react';
+import { ChevronLeft, FileDiff, ListChecks, RefreshCw, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ImportErrorSummary } from '../ImportErrorSummary';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
@@ -19,6 +19,8 @@ export interface ImportResultPanelProps {
   onBackToReview: () => void;
   /** false: chưa làm mới danh sách xong → ẩn nút mở danh sách (mặc định true). */
   listReady?: boolean;
+  /** Có (và updated > 0) → liên kết "Xem chi tiết cập nhật". */
+  onShowUpdates?: () => void;
   headingRef: Ref<HTMLHeadingElement>;
 }
 
@@ -44,6 +46,7 @@ export function ImportResultPanel({
   onRetry,
   onBackToReview,
   listReady = true,
+  onShowUpdates,
   headingRef,
 }: ImportResultPanelProps) {
   const { result: copy } = IMPORT_COPY;
@@ -81,6 +84,12 @@ export function ImportResultPanel({
               </Button>
             ) : null}
             {importAnother}
+            {onShowUpdates && result.updated > 0 ? (
+              <Button type="button" variant="link" className={BTN} onClick={onShowUpdates}>
+                <FileDiff className="size-4" aria-hidden="true" />
+                {IMPORT_COPY.updates.open}
+              </Button>
+            ) : null}
           </div>
         </>
       ) : (

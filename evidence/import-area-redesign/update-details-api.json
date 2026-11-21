@@ -1,0 +1,101 @@
+{
+  "before": 202,
+  "insert": {
+    "status": 200,
+    "result": {
+      "fetched": 1,
+      "imported": 1,
+      "updated": 0,
+      "skipped": 0,
+      "reviewLocked": 0,
+      "runAt": "2026-11-20T15:04:39.484Z",
+      "actor": "admin",
+      "reason": "file-import:accept-updates-1.xlsx",
+      "updatesCount": 0,
+      "jobId": "file-import-job-5804fccd-170d-4667-b19e-5131a5cbde2d"
+    }
+  },
+  "update": {
+    "status": 200,
+    "preview": {
+      "received": 1,
+      "toInsert": 0,
+      "toUpdate": 1,
+      "unchanged": 0,
+      "reviewLocked": 0,
+      "invalid": 0,
+      "filteredByTaxCode": 0
+    },
+    "result": {
+      "fetched": 1,
+      "imported": 0,
+      "updated": 1,
+      "skipped": 0,
+      "reviewLocked": 0,
+      "runAt": "2026-11-20T15:04:39.653Z",
+      "actor": "admin",
+      "reason": "file-import:accept-updates-2.xlsx",
+      "updatesCount": 1,
+      "jobId": "file-import-job-4b98cb7a-baff-436e-891d-34649397d6f2"
+    }
+  },
+  "detail": {
+    "status": 200,
+    "result": {
+      "actor": "admin",
+      "range": {
+        "to": "2026-11-20",
+        "from": "2026-11-19"
+      },
+      "runAt": "2026-11-20T15:04:39.653Z",
+      "reason": "file-import:accept-updates-2.xlsx",
+      "fetched": 1,
+      "skipped": 0,
+      "updated": 1,
+      "updates": [
+        {
+          "key": "90000000004_TST",
+          "soTk": "900000000041",
+          "nhanh": "TST",
+          "fields": [
+            {
+              "after": "ACCEPT UPD B",
+              "field": "cong_ty",
+              "before": "ACCEPT UPD A"
+            },
+            {
+              "after": 3,
+              "field": "num_items",
+              "before": 1
+            },
+            {
+              "after": "",
+              "field": "co",
+              "before": null
+            },
+            {
+              "after": [],
+              "field": "co_codes",
+              "before": null
+            },
+            {
+              "after": "Accept NV",
+              "field": "nhan_vien",
+              "before": ""
+            }
+          ],
+          "reason": "source_changed",
+          "inBatch": false
+        }
+      ],
+      "imported": 0,
+      "reviewLocked": 0,
+      "updatesCount": 1,
+      "updatesTruncated": false
+    }
+  },
+  "list": {
+    "hasUpdates": false,
+    "updatesCount": 1
+  }
+}

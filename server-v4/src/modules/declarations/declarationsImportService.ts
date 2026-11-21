@@ -18,6 +18,7 @@ import {
   type ImportPreviewAction,
   type ImportPreviewPayload,
 } from './declarationsImportPreviewPayload.js';
+import { buildImportUpdateSummary, type ImportUpdateDetail } from './declarationsImportUpdates.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import type {
   DeclarationActor,
@@ -88,6 +89,10 @@ export type DeclarationsImportCommitResponse = {
   actor: string;
   reason: string;
   range: DeclarationImportRange;
+  /** Chi tiết tờ khai đã có bị cập nhật (task 14.3); danh sách job chỉ giữ `updatesCount`. */
+  updates?: ImportUpdateDetail[];
+  updatesCount?: number;
+  updatesTruncated?: boolean;
 };
 
 type ResolvedImportSource = {
@@ -190,6 +195,7 @@ export class DeclarationsImportService {
       actor: commitActor,
       reason,
       range: source.range,
+      ...buildImportUpdateSummary(plan.commitEntries),
     };
   }
 

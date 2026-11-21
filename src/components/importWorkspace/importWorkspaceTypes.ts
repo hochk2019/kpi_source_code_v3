@@ -59,6 +59,21 @@ export interface ImportCommitResult {
   actor: string;
   reason: string;
   jobId?: string;
+  /** Có trong job đọc qua `GET /imports/jobs/:jobId`; danh sách chỉ có `updatesCount`. */
+  updates?: ImportUpdateDetail[];
+  updatesCount?: number;
+  updatesTruncated?: boolean;
+}
+
+export type ImportUpdateReason = 'source_changed' | 'suffix_promoted' | 'filled_blank';
+
+export interface ImportUpdateDetail {
+  key: string;
+  soTk: string;
+  nhanh: string;
+  reason: ImportUpdateReason;
+  inBatch?: boolean;
+  fields: Array<{ field: string; before: unknown; after: unknown }>;
 }
 
 export type ImportJobStatus = 'queued' | 'running' | 'completed' | 'failed';

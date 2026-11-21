@@ -192,6 +192,7 @@ export function buildDeclarationsRouter(
     void controller.commitFileImport(req, res),
   );
   router.get('/imports/jobs', (req, res) => void importJobsController.listImportJobs(req, res));
+  router.get('/imports/jobs/:jobId', (req, res) => void importJobsController.readImportJob(req, res));
   router.get('/imports/ecus-jobs/:jobId', (req, res) => void controller.readEcusImportJob(req, res));
   router.get('/imports/ecus-activity-log', (req, res) => void controller.readEcusSyncActivityLog(req, res));
   router.get('/imports/search', (req, res) => void controller.searchImportDeclarations(req, res));

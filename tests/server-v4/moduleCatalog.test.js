@@ -34,6 +34,7 @@ describe('server-v4 module catalog', () => {
         'POST /imports/file-preview',
         'POST /imports/file-commit',
         'GET /imports/jobs',
+        'GET /imports/jobs/:jobId',
         'POST /imports/delete',
         'POST /imports/restore',
         'POST /imports/duplicates/resolve',

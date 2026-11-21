@@ -9,6 +9,8 @@ import type { ImportJob, ImportJobStatus } from '../importWorkspaceTypes';
 
 export interface ImportHistoryTableProps {
   jobs: ImportJob[];
+  /** Có → số "Cập nhật" > 0 thành nút mở Dialog "Chi tiết cập nhật". */
+  onShowUpdates?: (job: ImportJob) => void;
 }
 
 const STATUS_VIEW: Record<ImportJobStatus, { tone: ImportBadgeTone; icon: LucideIcon }> = {
@@ -47,12 +49,29 @@ function count(job: ImportJob, key: 'imported' | 'updated' | 'skipped' | 'review
   return job.result ? formatCount(job.result[key]) : '—';
 }
 
+function UpdatedCount({ job, onShowUpdates }: { job: ImportJob; onShowUpdates?: (job: ImportJob) => void }) {
+  const updated = job.result?.updated ?? 0;
+  if (!onShowUpdates || !job.result || job.status !== 'completed' || !(updated > 0)) {
+    return <>{count(job, 'updated')}</>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onShowUpdates(job)}
+      aria-label={formatCopy(IMPORT_COPY.updates.openCount, { count: formatCount(updated) })}
+      className="rounded-sm font-semibold text-ds-text-primary underline decoration-ds-accent decoration-2 underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-accent"
+    >
+      {formatCount(updated)}
+    </button>
+  );
+}
+
 function StatusBadge({ status }: { status: ImportJobStatus }) {
   const view = STATUS_VIEW[status];
   return <ImportStatusBadge tone={view.tone} icon={view.icon} label={IMPORT_COPY.history.status[status]} />;
 }
 
-export function ImportHistoryTable({ jobs }: ImportHistoryTableProps) {
+export function ImportHistoryTable({ jobs, onShowUpdates }: ImportHistoryTableProps) {
   const { history } = IMPORT_COPY;
   const c = history.columns;
   const headCell = 'px-3 py-2 text-left text-xs font-semibold text-ds-text-secondary';
@@ -88,7 +107,7 @@ export function ImportHistoryTable({ jobs }: ImportHistoryTableProps) {
                     <td className="px-3 py-2 break-all">{scopeText(job)}</td>
                     <td className="px-3 py-2"><StatusBadge status={job.status} /></td>
                     <td className={NUM}>{count(job, 'imported')}</td>
-                    <td className={NUM}>{count(job, 'updated')}</td>
+                    <td className={NUM}><UpdatedCount job={job} onShowUpdates={onShowUpdates} /></td>
                     <td className={NUM}>{count(job, 'skipped')}</td>
                     <td className={`${NUM} ${LG_ONLY}`}>{count(job, 'reviewLocked')}</td>
                     <td className={`${NUM} ${LG_ONLY}`}>{durationText(job)}</td>
@@ -120,7 +139,7 @@ export function ImportHistoryTable({ jobs }: ImportHistoryTableProps) {
               </p>
               <p className="break-all">{scopeText(job)}</p>
               <p className="tabular-nums">
-                {c.imported} {count(job, 'imported')} · {c.updated} {count(job, 'updated')} · {c.skipped} {count(job, 'skipped')}
+                {c.imported} {count(job, 'imported')} · {c.updated} <UpdatedCount job={job} onShowUpdates={onShowUpdates} /> · {c.skipped} {count(job, 'skipped')}
               </p>
               <p className="tabular-nums text-ds-text-secondary">
                 {c.locked} {count(job, 'reviewLocked')} · {c.duration} {durationText(job)}

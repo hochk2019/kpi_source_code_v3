@@ -7,6 +7,7 @@ import type { ImportWorkspaceAccess } from '../importWorkspaceAccess';
 import { createImportWorkspaceApi } from '../importWorkspaceApi';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
 import type { ImportJob } from '../importWorkspaceTypes';
+import { ImportUpdatesDialog } from '../ImportUpdatesDialog';
 import { clearActiveImportJob, readActiveImportJob } from './activeImportJobStorage';
 import { EcusSourcePanel } from './EcusSourcePanel';
 import { ImportConfirmStep } from './ImportConfirmStep';
@@ -47,6 +48,7 @@ export function ImportWizard({ access, onCommitted, onOpenList, onOpenSettings }
   const batchKeyRef = useRef(batchKey);
   batchKeyRef.current = batchKey;
   const [listReadyKey, setListReadyKey] = useState<string | null>(null);
+  const [updatesOpen, setUpdatesOpen] = useState(false);
   const handleCommitted = useCallback(async () => {
     const key = batchKeyRef.current;
     try {
@@ -96,12 +98,15 @@ export function ImportWizard({ access, onCommitted, onOpenList, onOpenSettings }
 
   const reset = () => {
     clearActiveImportJob();
+    setUpdatesOpen(false);
     dispatch({ type: 'RESET', now: Date.now() });
   };
 
   if (!access.canUploadFile && !access.canSyncEcus) return null;
 
   const stale = state.error?.code === 'preview_stale';
+  // File: jobId nằm trong result; ECUS: id của job đang poll.
+  const updatesJobId = state.result?.jobId ?? state.job?.id ?? null;
   const errorBanner = state.error?.stage === 'preview'
     ? <ImportErrorSummary tone="destructive" title={state.error.message} items={[]} />
     : null;
@@ -130,6 +135,7 @@ export function ImportWizard({ access, onCommitted, onOpenList, onOpenSettings }
         onRetry={() => dispatch({ type: 'RETRY' })}
         onBackToReview={() => dispatch({ type: stale ? 'RETRY' : 'BACK' })}
         listReady={listReadyKey === batchKey}
+        onShowUpdates={updatesJobId ? () => setUpdatesOpen(true) : undefined}
         headingRef={headingRef}
       />
     );
@@ -202,6 +208,16 @@ export function ImportWizard({ access, onCommitted, onOpenList, onOpenSettings }
         </p>
       ) : null}
       {body}
+      {state.status === 'done' ? (
+        <ImportUpdatesDialog
+          open={updatesOpen}
+          onOpenChange={setUpdatesOpen}
+          jobId={updatesJobId}
+          source={state.source ?? 'file'}
+          updatedCount={state.result?.updated ?? 0}
+          api={api}
+        />
+      ) : null}
     </div>
   );
 }

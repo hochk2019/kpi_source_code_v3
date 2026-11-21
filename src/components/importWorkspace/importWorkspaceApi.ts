@@ -53,6 +53,8 @@ export interface ImportWorkspaceApi {
   previewEcus(body: EcusPreviewBody, signal?: AbortSignal): Promise<ImportPreview>;
   commitEcus(body: EcusCommitBody, signal?: AbortSignal): Promise<ImportJob>;
   readJob(jobId: string, signal?: AbortSignal): Promise<ImportJob>;
+  /** Chi tiết job (kể cả `result.updates`) cho mọi nguồn, theo phạm vi quyền lịch sử. */
+  readImportJob(jobId: string, signal?: AbortSignal): Promise<ImportJob>;
   listJobs(query: ImportJobsQuery, signal?: AbortSignal): Promise<{ jobs: ImportJob[]; scope: 'all' | 'own' }>;
   readEcusConfig(): Promise<EcusSyncConfig>;
   saveEcusConfig(config: Partial<EcusSyncConfig>, preservePassword: boolean): Promise<EcusSyncConfig>;
@@ -130,6 +132,9 @@ export function createImportWorkspaceApi(fetchFn: FetchFn = fetchWithAuth as Fet
     },
     async readJob(jobId, signal) {
       return (await get(`/ecus-jobs/${encodeURIComponent(jobId)}`, signal)).job;
+    },
+    async readImportJob(jobId, signal) {
+      return (await get(`/jobs/${encodeURIComponent(jobId)}`, signal)).job;
     },
     async listJobs(query, signal) {
       const params = new URLSearchParams();

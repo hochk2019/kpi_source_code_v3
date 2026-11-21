@@ -9,6 +9,8 @@ import { createImportWorkspaceApi } from '../importWorkspaceApi';
 import type { ImportWorkspaceApi } from '../importWorkspaceApi';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
 import { formatCopy } from '../importWorkspaceFormat';
+import type { ImportJob } from '../importWorkspaceTypes';
+import { ImportUpdatesDialog } from '../ImportUpdatesDialog';
 import { ImportHistoryTable } from './ImportHistoryTable';
 import { readHistoryFilters, useImportHistory } from './useImportHistory';
 import type { HistoryFilters } from './useImportHistory';
@@ -35,6 +37,7 @@ export function ImportHistoryTab({ access, onStartImport, api }: ImportHistoryTa
   const resolvedApi = useMemo(() => api ?? createImportWorkspaceApi(), [api]);
   const [filters, setFilters] = useState<HistoryFilters>(() => readHistoryFilters(window.location.search));
   const { jobs, scope, loading, error, lastLoadedAt, reload } = useImportHistory(resolvedApi, filters);
+  const [updatesJob, setUpdatesJob] = useState<ImportJob | null>(null);
 
   const filtered = filters.source !== 'all' || filters.status !== 'all';
   const canStartImport = access.visibleTabs.includes('import');
@@ -95,7 +98,7 @@ export function ImportHistoryTab({ access, onStartImport, api }: ImportHistoryTa
       ) : null}
 
       {jobs.length > 0 ? (
-        <ImportHistoryTable jobs={jobs} />
+        <ImportHistoryTable jobs={jobs} onShowUpdates={setUpdatesJob} />
       ) : loading || error ? null : filtered ? (
         <p className="py-6 text-center text-sm text-ds-text-secondary">{history.filterEmpty}</p>
       ) : (
@@ -109,6 +112,17 @@ export function ImportHistoryTab({ access, onStartImport, api }: ImportHistoryTa
           }
         />
       )}
+
+      <ImportUpdatesDialog
+        open={updatesJob !== null}
+        onOpenChange={(open) => {
+          if (!open) setUpdatesJob(null);
+        }}
+        jobId={updatesJob?.id ?? null}
+        source={updatesJob?.source ?? 'file'}
+        updatedCount={updatesJob?.result?.updated ?? 0}
+        api={resolvedApi}
+      />
     </section>
   );
 }

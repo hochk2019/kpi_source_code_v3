@@ -122,6 +122,7 @@ describe("server-v4 declarations file import route", () => {
         runAt: expect.any(String),
         actor: "uploader",
         reason: "file-import:imports.xlsx",
+        updatesCount: 1,
         jobId: expect.stringMatching(/^file-import-job-/),
       },
     });
@@ -261,6 +262,56 @@ describe("server-v4 declarations file import route", () => {
       result: { imported: 1 },
     });
     expect(job.finishedAt).toEqual(expect.any(String));
+  });
+
+  it("stores per-declaration update details in the job and serves them via GET /imports/jobs/:jobId", async () => {
+    const existing = {
+      declaration_id: "decl-existing",
+      so_tk: "00000012345",
+      so_tk_full: "000000123452",
+      nhanh: "Chi nhanh A",
+      date: "2026-02-14",
+      mst: "01012345671",
+      cong_ty: "Công ty Cũ",
+      reviewed: false,
+      nhan_vien: "",
+      updated_at: "2026-02-01T00:00:00.000Z",
+    };
+    const runtime = createRuntimeStub([existing]);
+    const jobStore = createInMemoryJobStore();
+    const app = createApp(runtime, jobStore);
+
+    const response = await request(app)
+      .post(FILE_COMMIT_ROUTE)
+      .set(sessionHeaders("session-uploader"))
+      .send({ rows: [toFileImportRow(createMappedImporterRow())], fileName: "u.xlsx" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.result).toMatchObject({ updated: 1, updatesCount: 1 });
+    expect(response.body.result).not.toHaveProperty("updates");
+
+    const detail = await request(app)
+      .get(`/api/v4/declarations/imports/jobs/${response.body.result.jobId}`)
+      .set(sessionHeaders("session-uploader"));
+    expect(detail.status).toBe(200);
+    expect(detail.body.job.result).toMatchObject({ updatesCount: 1, updatesTruncated: false });
+    const [update] = detail.body.job.result.updates;
+    expect(update).toMatchObject({ key: "00000012345_Chi nhanh A", reason: "source_changed", inBatch: false });
+    expect(update.fields).toEqual(
+      expect.arrayContaining([
+        { field: "cong_ty", before: "Công ty Cũ", after: "Công ty A" },
+        { field: "nhan_vien", before: "", after: "Tran Thi Lan" },
+      ]),
+    );
+    const reportedFields = update.fields.map((f) => f.field);
+    for (const hidden of ["updated_at", "source_row_number", "company_name", "id", "key"]) {
+      expect(reportedFields).not.toContain(hidden);
+    }
+
+    const other = await request(app)
+      .get(`/api/v4/declarations/imports/jobs/${response.body.result.jobId}`)
+      .set(sessionHeaders("session-staff"));
+    expect(other.status).toBe(403);
   });
 
   it("returns 409 preview_stale on hash mismatch without writing a job or committing", async () => {

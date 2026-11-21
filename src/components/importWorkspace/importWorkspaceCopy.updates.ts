@@ -1,0 +1,28 @@
+export const UPDATES_COPY = {
+  updates: {
+    open: 'Xem chi tiết cập nhật',
+    openCount: 'Xem chi tiết {count} tờ khai cập nhật',
+    title: 'Chi tiết cập nhật',
+    description: '{count} tờ khai đã có được cập nhật trong lần nhập này. Trường nhập tay chỉ được điền khi đang trống.',
+    loading: 'Đang tải chi tiết cập nhật…',
+    loadError: 'Không tải được chi tiết cập nhật. {message}',
+    unavailable: 'Lần nhập này chưa lưu chi tiết cập nhật (chạy trước khi có tính năng này).',
+    truncated: 'Chỉ liệt kê {shown}/{total} tờ khai đầu tiên.',
+    reason: {
+      source_changed: 'ECUS thay đổi dữ liệu',
+      suffix_promoted: 'Nâng hậu tố tờ khai',
+      filled_blank: 'Điền trường đang trống',
+    },
+    reasonFileSourceChanged: 'File Excel thay đổi dữ liệu',
+    inBatch: 'Gộp dòng trùng trong cùng lô',
+    declaration: 'Tờ khai {soTk} · Nhánh {nhanh}',
+    tableCaption: 'Trường thay đổi của tờ khai {soTk}',
+    columns: { field: 'Tên trường', before: 'Trước', after: 'Sau' },
+    blank: '(trống)',
+    yes: 'Có',
+    no: 'Không',
+    noFields: 'Không có trường hiển thị thay đổi.',
+    normalizedBlank: 'Chuẩn hóa {count} trường trống (giá trị hiển thị không đổi).',
+    close: 'Đóng',
+  },
+} as const;

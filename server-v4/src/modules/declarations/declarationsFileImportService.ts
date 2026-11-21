@@ -10,6 +10,7 @@ import {
   toImportPreviewPayload,
   type ImportPreviewPayload,
 } from './declarationsImportPreviewPayload.js';
+import { buildImportUpdateSummary } from './declarationsImportUpdates.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import type { DeclarationActor, DeclarationsStore } from './declarationsStore.js';
 
@@ -59,6 +60,8 @@ export type DeclarationsFileImportResponse = {
   runAt: string;
   actor: string;
   reason: string;
+  /** Số tờ khai đã có bị cập nhật; chi tiết đọc qua `GET /imports/jobs/:jobId`. */
+  updatesCount?: number;
   jobId?: string;
 };
 
@@ -150,11 +153,13 @@ export class DeclarationsFileImportService {
         actor: commitActor,
         reason,
       };
+      const updateSummary = buildImportUpdateSummary(plan.commitEntries);
+      response.updatesCount = updateSummary.updatesCount;
       if (hasJob) {
         await this.recordJob({
           id: jobId,
           status: 'completed',
-          result: { ...response, range: plan.range },
+          result: { ...response, range: plan.range, ...updateSummary },
           finishedAt: new Date().toISOString(),
         });
         response.jobId = jobId;

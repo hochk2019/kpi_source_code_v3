@@ -22,6 +22,7 @@ export const declarationsModule = createDomainModule({
         { method: 'POST', path: '/imports/file-preview', purpose: 'Preview uploaded file declarations before commit.' },
         { method: 'POST', path: '/imports/file-commit', purpose: 'Persist previewed file declarations as an async import job.' },
         { method: 'GET', path: '/imports/jobs', purpose: 'List recent declaration import jobs for import history.' },
+        { method: 'GET', path: '/imports/jobs/:jobId', purpose: 'Read one import job with per-declaration update details.' },
       ],
     },
     {

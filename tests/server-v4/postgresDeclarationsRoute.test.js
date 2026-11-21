@@ -501,6 +501,9 @@ describe("server-v4 postgres declarations route wiring", () => {
         actor: "manager",
         reason: "manual",
         range: expect.any(Object),
+        updates: [expect.objectContaining({ key: "00000012345_Chi nhanh A", fields: expect.any(Array) })],
+        updatesCount: 1,
+        updatesTruncated: false,
       },
     });
     expect(runtime.store.commitImportedDeclarations).toHaveBeenCalledTimes(1);
@@ -704,6 +707,9 @@ describe("server-v4 postgres declarations route wiring", () => {
           from: "2026-02-14",
           to: "2026-02-21",
         },
+        updates: [expect.objectContaining({ reason: expect.any(String), fields: expect.any(Array) })],
+        updatesCount: 1,
+        updatesTruncated: false,
       },
     });
     expect(runtime.store.commitImportedDeclarations).toHaveBeenCalledTimes(1);

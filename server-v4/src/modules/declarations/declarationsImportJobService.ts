@@ -205,7 +205,23 @@ export class DeclarationsImportJobService {
       .filter((job) => matchesStatusFilter(job.status, status))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-    return { scope, total: filtered.length, jobs: filtered.slice(0, limit).map(toPublicJob) };
+    return { scope, total: filtered.length, jobs: filtered.slice(0, limit).map(toListJob) };
+  }
+
+  /**
+   * Chi tiết một job (kể cả `result.updates`) theo cùng phạm vi quyền với listJobsForActor:
+   * syncManage thấy mọi job; importUpload chỉ job file của mình. Ngoài phạm vi → null (404).
+   */
+  async readJobForActor(actor: DeclarationActor, jobId: string): Promise<DeclarationsImportJobRecord | null> {
+    const scope = resolveJobScope(actor);
+    const job = await this.store?.readJob(jobId);
+    if (!job) {
+      return null;
+    }
+    if (scope === 'own' && !(job.source === 'file' && job.ownerUsername === actor.username)) {
+      return null;
+    }
+    return toPublicJob(await this.expireStaleJob(job));
   }
 
   /**
@@ -461,6 +477,19 @@ function normalizeCommitPayload(payload: DeclarationsImportCommitRequest): Decla
     excludeTaxCodes: Array.isArray(payload.excludeTaxCodes)
       ? payload.excludeTaxCodes.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
       : undefined,
+  };
+}
+
+/** Bản nhẹ cho danh sách: bỏ `result.updates`, giữ `updatesCount`. */
+function toListJob(job: StoredImportJob): DeclarationsImportJobRecord {
+  const publicJob = toPublicJob(job);
+  if (!publicJob.result || !('updates' in publicJob.result)) {
+    return publicJob;
+  }
+  const { updates, ...result } = publicJob.result;
+  return {
+    ...publicJob,
+    result: { ...result, updatesCount: result.updatesCount ?? (Array.isArray(updates) ? updates.length : 0) },
   };
 }
 

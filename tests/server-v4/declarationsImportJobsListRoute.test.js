@@ -120,6 +120,65 @@ describe("server-v4 GET /imports/jobs", () => {
   });
 });
 
+const UPDATES = [
+  {
+    key: "10865541563_HN",
+    soTk: "10865541563",
+    nhanh: "HN",
+    reason: "source_changed",
+    inBatch: false,
+    fields: [{ field: "cong_ty", before: "A", after: "B" }],
+  },
+];
+const DETAIL_JOBS = [
+  makeJob({ id: "e1", source: "ecus", result: { imported: 0, updated: 1, updates: UPDATES, updatesCount: 1, updatesTruncated: false } }),
+  makeJob({ id: "f1", source: "file", ownerUsername: "uploader", actor: "uploader", result: { imported: 0, updated: 1, updates: UPDATES, updatesCount: 1 } }),
+  makeJob({ id: "f2", source: "file", ownerUsername: "other", actor: "other", result: { updated: 1, updates: UPDATES } }),
+];
+
+describe("server-v4 GET /imports/jobs/:jobId (update details)", () => {
+  it("list omits updates but keeps updatesCount", async () => {
+    const app = createApp(DETAIL_JOBS);
+    const res = await request(app).get(JOBS_ROUTE).set(sessionHeaders("session-syncer"));
+    expect(res.status).toBe(200);
+    for (const job of res.body.jobs) {
+      expect(job.result).not.toHaveProperty("updates");
+      expect(job.result.updatesCount).toBe(1);
+    }
+  });
+
+  it("syncManage reads any job with full updates", async () => {
+    const app = createApp(DETAIL_JOBS);
+    for (const id of ["e1", "f2"]) {
+      const res = await request(app).get(`${JOBS_ROUTE}/${id}`).set(sessionHeaders("session-syncer"));
+      expect(res.status).toBe(200);
+      expect(res.body.job.result.updates).toEqual(UPDATES);
+    }
+  });
+
+  it("importUpload reads only own file jobs; others are 404", async () => {
+    const app = createApp(DETAIL_JOBS);
+    const headers = sessionHeaders("session-uploader");
+    const own = await request(app).get(`${JOBS_ROUTE}/f1`).set(headers);
+    expect(own.status).toBe(200);
+    expect(own.body.job.result.updates).toEqual(UPDATES);
+    expect(own.body.job).not.toHaveProperty("ownerUsername");
+    for (const id of ["e1", "f2", "missing"]) {
+      const res = await request(app).get(`${JOBS_ROUTE}/${id}`).set(headers);
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe("not_found");
+    }
+  });
+
+  it("returns 403 without permission and 401 without session", async () => {
+    const app = createApp(DETAIL_JOBS);
+    const forbidden = await request(app).get(`${JOBS_ROUTE}/e1`).set(sessionHeaders("session-staff"));
+    expect(forbidden.status).toBe(403);
+    const anonymous = await request(app).get(`${JOBS_ROUTE}/e1`);
+    expect(anonymous.status).toBe(401);
+  });
+});
+
 function createApp(seedJobs) {
   return buildV4App({
     modules: [declarationsModule],

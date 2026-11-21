@@ -48,6 +48,24 @@ export class DeclarationsImportJobsController extends BaseController {
     }
   }
 
+  async readImportJob(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req, 'Bạn cần đăng nhập để xem lịch sử nhập liệu.');
+      const jobId = `${req.params.jobId ?? ''}`.trim();
+      if (!jobId) {
+        throw new DeclarationsHttpError(400, 'invalid_request', 'Thiếu mã lô nhập.');
+      }
+
+      const job = await this.importJobService.readJobForActor(actor, jobId);
+      if (!job) {
+        throw new DeclarationsHttpError(404, 'not_found', 'Không tìm thấy lô nhập.');
+      }
+      res.json({ ok: true, job });
+    } catch (error) {
+      this.handleJobsError(error, res, 'read import job');
+    }
+  }
+
   private async readActor(req: Request, authRequiredMessage: string): Promise<DeclarationActor> {
     const account = await readSessionAccount(this.authStore, readSessionTokenFromRequest(req));
     if (!account) {
