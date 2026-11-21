@@ -1,7 +1,14 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const hoisted = vi.hoisted(() => ({ container: {} as Record<string, unknown> }));
+const hoisted = vi.hoisted(() => ({
+  container: {} as Record<string, unknown>,
+  refresh: vi.fn(),
+}));
+
+vi.mock('@/lib/store.js', () => ({
+  refreshDeclRowsFromServer: (...args: unknown[]) => hoisted.refresh(...args),
+}));
 
 vi.mock('@/components/dataImporter/useDataImporterContainerProps.js', () => ({
   default: () => hoisted.container,
@@ -43,6 +50,8 @@ function makeContainer(over: Record<string, unknown> = {}) {
 describe('ImportListTab', () => {
   beforeEach(() => {
     hoisted.container = makeContainer();
+    hoisted.refresh.mockReset();
+    hoisted.refresh.mockResolvedValue([]);
   });
   afterEach(cleanup);
 
@@ -54,15 +63,52 @@ describe('ImportListTab', () => {
     expect(screen.queryByText('Hiển thị dữ liệu đã lưu')).toBeNull();
   });
 
-  it('refreshToken 0 → 1 gọi tải lại đúng 1 lần với bypassConfirm', () => {
+  it('refreshToken 0 → 1 gọi tải lại đúng 1 lần với bypassConfirm', async () => {
     const { rerender } = render(<ImportListTab legacyProps={{}} refreshToken={0} />);
     const load = hoisted.container.loadSavedRows as ReturnType<typeof vi.fn>;
-    expect(load).not.toHaveBeenCalled();
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1)); // lần tải khi mount
     rerender(<ImportListTab legacyProps={{}} refreshToken={1} />);
-    expect(load).toHaveBeenCalledTimes(1);
-    expect(load).toHaveBeenCalledWith({ bypassConfirm: true });
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(load).toHaveBeenLastCalledWith({ bypassConfirm: true });
     rerender(<ImportListTab legacyProps={{}} refreshToken={1} />);
-    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  // Hồi quy 14.2: mở thẳng tab Danh sách (mode mặc định 'saved', cache trống)
+  // phải nạp decl_rows_v1 từ máy chủ rồi mới đọc danh sách.
+  it('mount ở mode saved: nạp từ máy chủ trước, sau đó mới tải danh sách', async () => {
+    const order: string[] = [];
+    hoisted.refresh.mockImplementation(async () => {
+      order.push('refresh');
+    });
+    hoisted.container = makeContainer({
+      loadSavedRows: vi.fn(() => {
+        order.push('load');
+      }),
+    });
+    render(<ImportListTab legacyProps={{}} refreshToken={0} />);
+    await waitFor(() => expect(order).toEqual(['refresh', 'load']));
+    expect(hoisted.container.loadSavedRows).toHaveBeenCalledWith({ bypassConfirm: true });
+  });
+
+  it('nạp từ máy chủ lỗi vẫn tải danh sách từ cache', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    hoisted.refresh.mockRejectedValueOnce(new Error('offline'));
+    render(<ImportListTab legacyProps={{}} refreshToken={0} />);
+    const load = hoisted.container.loadSavedRows as ReturnType<typeof vi.fn>;
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    warn.mockRestore();
+  });
+
+  it('chưa tải xong lần đầu thì không hiện EmptyState', async () => {
+    let release: () => void = () => {};
+    hoisted.refresh.mockImplementation(() => new Promise<void>((r) => { release = r; }));
+    hoisted.container = makeContainer({ hasRows: false });
+    render(<ImportListTab legacyProps={{}} refreshToken={0} />);
+    await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(IMPORT_COPY.list.empty.title)).toBeNull();
+    release();
+    await screen.findByText(IMPORT_COPY.list.empty.title);
   });
 
   it('refreshToken đổi làm mới cả alerts và cấu hình đồng bộ (banner "vừa cập nhật")', () => {
@@ -76,29 +122,29 @@ describe('ImportListTab', () => {
     expect(syncConfig).toHaveBeenCalledTimes(1);
   });
 
-  it('mount khi mode khác saved thì tải dữ liệu đã lưu', () => {
+  it('mount khi mode khác saved thì tải dữ liệu đã lưu', async () => {
     hoisted.container = makeContainer({ mode: 'preview' });
     render(<ImportListTab legacyProps={{}} refreshToken={0} />);
     const load = hoisted.container.loadSavedRows as ReturnType<typeof vi.fn>;
-    expect(load).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
     expect(load).toHaveBeenCalledWith({ bypassConfirm: true });
   });
 
-  it('không có tờ khai: EmptyState, có hành động mở tab import khi có quyền', () => {
+  it('không có tờ khai: EmptyState, có hành động mở tab import khi có quyền', async () => {
     hoisted.container = makeContainer({ hasRows: false });
     const onOpenImport = vi.fn();
     render(
       <ImportListTab legacyProps={{}} refreshToken={0} canOpenImport onOpenImport={onOpenImport} />,
     );
-    expect(screen.getByText(IMPORT_COPY.list.empty.title)).toBeTruthy();
+    expect(await screen.findByText(IMPORT_COPY.list.empty.title)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: IMPORT_COPY.list.empty.action }));
     expect(onOpenImport).toHaveBeenCalledTimes(1);
   });
 
-  it('không có tờ khai và không có quyền nhập: không có nút hành động', () => {
+  it('không có tờ khai và không có quyền nhập: không có nút hành động', async () => {
     hoisted.container = makeContainer({ hasRows: false });
     render(<ImportListTab legacyProps={{}} refreshToken={0} />);
-    expect(screen.getByText(IMPORT_COPY.list.empty.title)).toBeTruthy();
+    expect(await screen.findByText(IMPORT_COPY.list.empty.title)).toBeTruthy();
     expect(screen.queryByRole('button', { name: IMPORT_COPY.list.empty.action })).toBeNull();
   });
 

@@ -1,0 +1,210 @@
+{
+  "capturedAt": "2026-11-20T12:11:24.906Z",
+  "ui": "http://127.0.0.1:5175",
+  "steps": [
+    {
+      "id": "login",
+      "ok": true,
+      "status": 200
+    },
+    {
+      "id": "nav:Tổng quan KPI",
+      "ok": true
+    },
+    {
+      "id": "nav:Import Data",
+      "ok": true
+    },
+    {
+      "id": "tab:Danh sách tờ khai",
+      "ok": true
+    },
+    {
+      "id": "tab:Nhập dữ liệu",
+      "ok": true
+    },
+    {
+      "id": "tab:Lịch sử nhập",
+      "ok": true
+    },
+    {
+      "id": "tab:Cấu hình nguồn",
+      "ok": true
+    },
+    {
+      "id": "nav:Quản lý Tổ đội",
+      "ok": true
+    },
+    {
+      "id": "nav:Gán MST & HQ",
+      "ok": true
+    },
+    {
+      "id": "nav:Tổng quan KPI",
+      "ok": true
+    }
+  ],
+  "consoleErrors": [
+    {
+      "tab": "boot",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "tab": "boot",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "tab": "boot",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "tab": "boot",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "tab": "boot",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "tab": "boot",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "tab": "Import Data",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "tab": "Import Data",
+      "text": "Không thể tải bộ lọc đã lưu Error: Filter presets runtime chưa sẵn sàng.\n    at http://127.0.0.1:5175/src/hooks/useFilterPresets.js:400:15"
+    },
+    {
+      "tab": "Import Data",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "tab": "Import Data",
+      "text": "Không thể tải bộ lọc đã lưu Error: Filter presets runtime chưa sẵn sàng.\n    at http://127.0.0.1:5175/src/hooks/useFilterPresets.js:400:15"
+    }
+  ],
+  "requestFailed": [
+    {
+      "tab": "Import Data/Lịch sử nhập",
+      "method": "GET",
+      "url": "http://127.0.0.1:5175/api/v4/declarations/imports/jobs?limit=50",
+      "error": "net::ERR_ABORTED"
+    }
+  ],
+  "http5xx": [
+    {
+      "tab": "boot",
+      "status": 503,
+      "method": "GET",
+      "path": "/api/v4/feedback-training/training-resources"
+    },
+    {
+      "tab": "boot",
+      "status": 503,
+      "method": "GET",
+      "path": "/api/v4/feedback-training/feedback/summary"
+    },
+    {
+      "tab": "boot",
+      "status": 503,
+      "method": "GET",
+      "path": "/api/v4/feedback-training/training-resources"
+    },
+    {
+      "tab": "boot",
+      "status": 503,
+      "method": "GET",
+      "path": "/api/v4/feedback-training/feedback/summary"
+    },
+    {
+      "tab": "boot",
+      "status": 503,
+      "method": "GET",
+      "path": "/api/v4/feedback-training/training-resources"
+    },
+    {
+      "tab": "boot",
+      "status": 503,
+      "method": "GET",
+      "path": "/api/v4/feedback-training/feedback/summary"
+    },
+    {
+      "tab": "Import Data",
+      "status": 503,
+      "method": "GET",
+      "path": "/api/v4/filter-presets"
+    },
+    {
+      "tab": "Import Data",
+      "status": 503,
+      "method": "GET",
+      "path": "/api/v4/filter-presets"
+    }
+  ],
+  "requestHosts": {
+    "127.0.0.1:5175": 441
+  },
+  "mainFrameNavigations": [
+    {
+      "tab": "boot",
+      "at": "2026-11-20T12:11:25.399Z"
+    },
+    {
+      "tab": "boot",
+      "at": "2026-11-20T12:11:25.597Z"
+    },
+    {
+      "tab": "Import Data",
+      "at": "2026-11-20T12:11:31.141Z"
+    },
+    {
+      "tab": "Import Data",
+      "at": "2026-11-20T12:11:31.492Z"
+    },
+    {
+      "tab": "Import Data/Nhập dữ liệu",
+      "at": "2026-11-20T12:11:34.786Z"
+    },
+    {
+      "tab": "Import Data/Lịch sử nhập",
+      "at": "2026-11-20T12:11:36.500Z"
+    },
+    {
+      "tab": "Import Data/Cấu hình nguồn",
+      "at": "2026-11-20T12:11:38.150Z"
+    },
+    {
+      "tab": "Import Data/Cấu hình nguồn",
+      "at": "2026-11-20T12:11:38.270Z"
+    },
+    {
+      "tab": "Quản lý Tổ đội",
+      "at": "2026-11-20T12:11:39.959Z"
+    },
+    {
+      "tab": "Gán MST & HQ",
+      "at": "2026-11-20T12:11:42.036Z"
+    },
+    {
+      "tab": "Tổng quan KPI",
+      "at": "2026-11-20T12:11:44.125Z"
+    }
+  ],
+  "summary": {
+    "consoleErrors": 10,
+    "requestFailed": 1,
+    "http5xx": 8,
+    "teamRosterErrors": 0,
+    "failedToFetch": 0,
+    "mainFrameNavigations": 11,
+    "errUnsafePort": 0,
+    "http5xxPaths": [
+      "/api/v4/feedback-training/training-resources",
+      "/api/v4/feedback-training/feedback/summary",
+      "/api/v4/filter-presets"
+    ]
+  }
+}

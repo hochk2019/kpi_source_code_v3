@@ -344,7 +344,8 @@ describe('DataImporter preview UI', () => {
 
       const url = typeof input === 'string' ? input : input?.url || '';
 
-      if (url.startsWith('/api/storage/')) {
+      // Tab Danh sách nạp decl_rows_v1 qua shared-sync khi mount (task 14.2).
+      if (url.startsWith('/api/storage/') || url.includes('/api/v4/shared-sync/storage/')) {
 
         const key = decodeURIComponent(url.split('/').pop() || '');
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/designSystem/primitives';
 import { Button } from '@/components/ui/button';
 import DataImporterColumnConfigDialog from '@/components/dataImporter/DataImporterColumnConfigDialog.jsx';
@@ -10,6 +10,7 @@ import DataImporterResultsPanel from '@/components/dataImporter/DataImporterResu
 import DataImporterSummaryCards from '@/components/dataImporter/DataImporterSummaryCards.jsx';
 import DataImporterUpdatedRowsBanner from '@/components/dataImporter/DataImporterUpdatedRowsBanner.jsx';
 import useDataImporterContainerProps from '@/components/dataImporter/useDataImporterContainerProps.js';
+import { refreshDeclRowsFromServer } from '@/lib/store.js';
 import { IMPORT_COPY } from './importWorkspaceCopy';
 
 export interface ImportListTabProps {
@@ -19,6 +20,8 @@ export interface ImportListTabProps {
   /** Tab `import` có trong visibleTabs hay không. */
   canOpenImport?: boolean;
   onOpenImport?: () => void;
+  /** Nạp `decl_rows_v1` từ máy chủ vào cache trước lần đọc đầu tiên. */
+  refreshRows?: () => unknown;
 }
 
 type LoadSavedRows = (opts?: { bypassConfirm?: boolean }) => unknown;
@@ -33,6 +36,7 @@ export default function ImportListTab({
   refreshToken,
   canOpenImport = false,
   onOpenImport,
+  refreshRows = refreshDeclRowsFromServer,
 }: ImportListTabProps) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const containerProps: any = useDataImporterContainerProps(legacyProps);
@@ -43,11 +47,25 @@ export default function ImportListTab({
   alertsRef.current = containerProps?.fetchAlerts;
   const syncConfigRef = useRef<RefreshFn | undefined>(containerProps?.fetchSyncConfig);
   syncConfigRef.current = containerProps?.fetchSyncConfig;
-  const modeRef = useRef<string | undefined>(containerProps?.mode);
-  modeRef.current = containerProps?.mode;
 
+  // Cache `decl_rows_v1` chỉ có trong bộ nhớ, không ai nạp sẵn khi mở trang:
+  // luôn tải từ máy chủ trước rồi mới đọc lại danh sách (task 14.2).
+  const [initialLoaded, setInitialLoaded] = useState(false);
+  const refreshFnRef = useRef(refreshRows);
+  refreshFnRef.current = refreshRows;
   useEffect(() => {
-    if (modeRef.current !== 'saved') loadRef.current?.({ bypassConfirm: true });
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => refreshFnRef.current?.())
+      .catch((error) => console.warn('Không thể tải danh sách tờ khai từ máy chủ', error))
+      .then(async () => {
+        if (cancelled) return;
+        await loadRef.current?.({ bypassConfirm: true });
+        if (!cancelled) setInitialLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const lastTokenRef = useRef(refreshToken);
@@ -61,7 +79,8 @@ export default function ImportListTab({
     }
   }, [refreshToken]);
 
-  const empty = containerProps?.mode === 'saved' && !containerProps?.hasRows;
+  // Chưa tải xong lần đầu thì chưa kết luận "Chưa có tờ khai nào".
+  const empty = initialLoaded && containerProps?.mode === 'saved' && !containerProps?.hasRows;
   const emptyCopy = IMPORT_COPY.list.empty;
 
   return (

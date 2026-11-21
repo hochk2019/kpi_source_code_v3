@@ -8,7 +8,9 @@ const SHARED_SYNC_BASE_PATH = '/api/v4/shared-sync';
 const cache = new Map();
 const listeners = new Map();
 
-let apiBase = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_API_BASE || '' : '';
+// Mặc định rỗng: để fetchWithAuth/buildUrl tự áp VITE_API_BASE (và ưu tiên dev proxy khi khác origin).
+// Ghép thẳng VITE_API_BASE ở đây sẽ bỏ qua proxy, vd. :6000 bị trình duyệt chặn ERR_UNSAFE_PORT.
+let apiBase = '';
 
 function normalizeBaseUrl(base) {
   if (!base) return '';

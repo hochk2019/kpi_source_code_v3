@@ -64,6 +64,28 @@ describe('storageClient Direct Connection Mode', () => {
     expect(sharedGetItem('test_key')).toBe('["data"]');
   });
 
+  // Hồi quy 14.2/14.1: VITE_API_BASE khác origin (vd. :6000) không được ghép thẳng vào URL,
+  // phải để fetchWithAuth/buildUrl chọn dev proxy, nếu không trình duyệt chặn ERR_UNSAFE_PORT.
+  it('không ghép VITE_API_BASE khác origin vào URL shared-sync (đi qua buildUrl)', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_API_BASE', 'http://127.0.0.1:6000');
+    try {
+      const mod = await import('@/lib/storageClient.js');
+      const fetchMock = vi.fn(async () => createSuccessResponse({ raw: '[]', value: [] }));
+      vi.stubGlobal('fetch', fetchMock);
+      await mod.initSharedStorage();
+      await mod.refreshSharedKeys(['decl_rows_v1']);
+      await mod.setItem('team_roster_v1', '[]');
+      for (const [url] of fetchMock.mock.calls) {
+        expect(String(url)).not.toContain(':6000');
+        expect(String(url)).toContain('/api/v4/shared-sync/storage/');
+      }
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('refreshSharedKeys handles missing values correctly', async () => {
     const fetchMock = vi.fn(async () => createSuccessResponse({ raw: null, value: null }));
     vi.stubGlobal('fetch', fetchMock);
