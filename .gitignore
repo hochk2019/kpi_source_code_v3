@@ -27,3 +27,13 @@ docker-compose.cutover.yml
 .cutover/
 evidence/cutover/
 backend-v4-start.log
+
+# Build/test artifacts and editor caches (regenerated, never commit)
+*.log
+backend-log.txt
+playwright-report/
+coverage/
+.vs/
+.super-agents/
+# Regenerated on each run by .cutover/probe-list-commit.mjs
+evidence/import-area-redesign/sample-list-commit.xlsx
