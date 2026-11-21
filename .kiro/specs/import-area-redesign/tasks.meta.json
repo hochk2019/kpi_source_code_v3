@@ -1653,6 +1653,11 @@
         "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
         "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
         "timestamp": 1795099870066
+      },
+      {
+        "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795103446128
       }
     ],
     "5. Token màu và primitive dùng chung": [
@@ -1730,6 +1735,255 @@
         "executionId": "b143aca4-4b91-4ba9-ba72-6514b2954d30",
         "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
         "timestamp": 1795099869721
+      }
+    ],
+    "14.1 Sửa 2 lỗi console: `teamRoster` Failed to fetch và `ERR_UNSAFE_PORT`": [
+      {
+        "executionId": "2478337c-c0e8-4abd-ba24-80909ade191e",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795172667461
+      },
+      {
+        "executionId": "2478337c-c0e8-4abd-ba24-80909ade191e",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795172680479
+      },
+      {
+        "executionId": "3f8de6df-54f8-447a-a65c-d7209662309c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173070801
+      },
+      {
+        "executionId": "412d62c8-b20a-4892-b0aa-326df2fb7fe3",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173444859
+      },
+      {
+        "executionId": "412d62c8-b20a-4892-b0aa-326df2fb7fe3",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173445827
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173641623
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795176354070
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795178521082
+      }
+    ],
+    "14.2 Tab \"Danh sách tờ khai\" trống sau khi import thành công": [
+      {
+        "executionId": "2478337c-c0e8-4abd-ba24-80909ade191e",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795172667728
+      },
+      {
+        "executionId": "2478337c-c0e8-4abd-ba24-80909ade191e",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795172679393
+      },
+      {
+        "executionId": "3f8de6df-54f8-447a-a65c-d7209662309c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173069749
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795176352393
+      }
+    ],
+    "14.3 Minh bạch phần \"Cập nhật\" của mỗi lần nhập": [
+      {
+        "executionId": "2478337c-c0e8-4abd-ba24-80909ade191e",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795172668024
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795179375429
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795179376707
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795187424134
+      }
+    ],
+    "14.4 Viết lại Playwright `sync-flow` và cập nhật visual baseline trang import": [
+      {
+        "executionId": "2478337c-c0e8-4abd-ba24-80909ade191e",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795172668239
+      },
+      {
+        "executionId": "2478337c-c0e8-4abd-ba24-80909ade191e",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795172682352
+      },
+      {
+        "executionId": "3f8de6df-54f8-447a-a65c-d7209662309c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173072334
+      },
+      {
+        "executionId": "412d62c8-b20a-4892-b0aa-326df2fb7fe3",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173445058
+      },
+      {
+        "executionId": "412d62c8-b20a-4892-b0aa-326df2fb7fe3",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173447430
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173641796
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795176354447
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795178521261
+      }
+    ],
+    "14.5 Chuyển `postgresTeamsStore` và `postgresHqAgenciesStore` sang `withPgTransaction`": [
+      {
+        "executionId": "2478337c-c0e8-4abd-ba24-80909ade191e",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795172668375
+      },
+      {
+        "executionId": "2478337c-c0e8-4abd-ba24-80909ade191e",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795172681876
+      },
+      {
+        "executionId": "3f8de6df-54f8-447a-a65c-d7209662309c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173071737
+      },
+      {
+        "executionId": "412d62c8-b20a-4892-b0aa-326df2fb7fe3",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173445299
+      },
+      {
+        "executionId": "412d62c8-b20a-4892-b0aa-326df2fb7fe3",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173446895
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173641978
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795173642291
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795176352688
+      }
+    ],
+    "14.6 Sửa bản build production trắng trang (`useLayoutEffect` undefined trong chunk `vendor-radix`)": [
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795179375559
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795179377699
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795187424572
+      }
+    ],
+    "14.7 Sửa lỗi nhỏ phát hiện khi chạy Playwright: tương phản tab đang chọn, `EcusConnectionForm` thiếu `connection.options`, `.env` trỏ cổng 6000, Vite reload khi `evidence/` đổi": [
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795179375642
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795179378775
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795187425709
+      }
+    ],
+    "14. Sửa lỗi sau nghiệm thu của người dùng": [
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795187425961
+      }
+    ],
+    "14.8 Sửa các spec Playwright còn fail và tương phản chữ trạng thái kết nối": [
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795187441506
+      },
+      {
+        "executionId": "29df975c-3259-440f-a417-efed9c70013a",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795224983326
+      }
+    ],
+    "15.1 Review và viết spec sửa đổi `.kiro/specs/import-dates-and-dedup/`": [
+      {
+        "executionId": "7235f8d9-a5c4-4cf8-9ca9-dc4fcdab9396",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795227078040
+      },
+      {
+        "executionId": "7235f8d9-a5c4-4cf8-9ca9-dc4fcdab9396",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795228934217
+      }
+    ],
+    "15. Review xử lý trùng tờ khai giữa hai nguồn và định dạng ngày khi nhập Excel": [
+      {
+        "executionId": "7235f8d9-a5c4-4cf8-9ca9-dc4fcdab9396",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795228934362
+      }
+    ],
+    "16.1 Dọn file rác và commit cục bộ các thay đổi mã nguồn hiện có": [
+      {
+        "executionId": "c186bc12-3df0-4013-ac0f-6563ee692c4c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795229731982
       }
     ]
   }

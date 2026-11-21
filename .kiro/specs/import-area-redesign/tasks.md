@@ -943,7 +943,7 @@ Kế hoạch gồm 2 phần. Phần 1 sửa 2 lỗi chặn đã tái hiện trê
     - Test: như trên.
     - _Requirements: 8.1, 8.4, 8.5_
 
-  - [-] 13.3 Chạy toàn bộ test, typecheck, lint và kiểm giới hạn dòng
+  - [x] 13.3 Chạy toàn bộ test, typecheck, lint và kiểm giới hạn dòng
     - Lệnh: `pnpm run typecheck:frontend`; `pnpm run typecheck:server-v4`; `pnpm lint`; `pnpm run lint:server-v4`; `pnpm run build:server-v4`; `pnpm exec vitest run tests/server-v4 --environment node`; `pnpm test`.
     - Giới hạn dòng: `Get-ChildItem src/components/importWorkspace -Recurse -File | ForEach-Object { "$((Get-Content $_.FullName).Count) $($_.FullName)" }` — mọi file mới ≤ 250 dòng; mọi file đã sửa ≤ 800 dòng, trừ file đã vượt trước spec (`src/lib/storeRuntime.js`, `src/components/dataImporter/useDataImporterContainerProps.js` nếu 12.6 chưa đưa về ≤ 800) và các file này không được tăng dòng.
     - Kiểm không còn `fetch(` trực tiếp trong `src/components/importWorkspace/**` ngoài `importWorkspaceApi.ts`.
@@ -952,6 +952,54 @@ Kế hoạch gồm 2 phần. Phần 1 sửa 2 lỗi chặn đã tái hiện trê
     - Nghiệm thu: mọi lệnh exit 0 ngoài test pre-existing đã liệt kê; báo cáo đánh dấu 8 tiêu chí nghiệm thu đo được của design.
     - _Requirements: 3.1, 4.1, 5.1, 6.1, 7.6, 8.2, 9.5_
 
+- [x] 14. Sửa lỗi sau nghiệm thu của người dùng
+
+  - [x] 14.1 Sửa 2 lỗi console: `teamRoster` Failed to fetch và `ERR_UNSAFE_PORT`
+    - Tìm nguyên nhân gốc trên stack test (UI 5175, API 5001), sửa và thêm test chặn hồi quy.
+    - _Requirements: 8.2_
+
+  - [x] 14.2 Tab "Danh sách tờ khai" trống sau khi import thành công
+    - Tái hiện trên stack test, tìm nguyên nhân gốc (luồng tải danh sách sau khi bỏ shell cũ), sửa và kiểm chứng trên UI thật.
+    - _Requirements: 4.7, 3.5_
+
+  - [x] 14.3 Minh bạch phần "Cập nhật" của mỗi lần nhập
+    - Ghi danh sách tờ khai được cập nhật kèm trường thay đổi (trước/sau) vào kết quả job; hiển thị ở Lịch sử nhập; phân biệt gộp hậu tố trong cùng lô với cập nhật tờ khai đã có. Không đổi quy tắc gộp hiện tại.
+    - _Requirements: 4.4, 4.7, 5.3_
+
+  - [x] 14.4 Viết lại Playwright `sync-flow` và cập nhật visual baseline trang import
+    - _Requirements: 8.5_
+
+  - [x] 14.5 Chuyển `postgresTeamsStore` và `postgresHqAgenciesStore` sang `withPgTransaction`
+    - _Requirements: 7.5_
+  - [x] 14.6 Sửa bản build production trắng trang (`useLayoutEffect` undefined trong chunk `vendor-radix`)
+    - _Requirements: 8.1_
+
+  - [x] 14.7 Sửa lỗi nhỏ phát hiện khi chạy Playwright: tương phản tab đang chọn, `EcusConnectionForm` thiếu `connection.options`, `.env` trỏ cổng 6000, Vite reload khi `evidence/` đổi
+    - _Requirements: 8.2, 6.1_
+  - [x] 14.8 Sửa các spec Playwright còn fail và tương phản chữ trạng thái kết nối
+    - `accessibility-admin` (selector `mst` → `mst-hq`), `hq-agency`, `team-management`, `report-viewer`, visual `accounts`; `EcusConnectionForm` dùng `text-ds-success-text`.
+    - _Requirements: 8.2_
+- [x] 15. Review xử lý trùng tờ khai giữa hai nguồn và định dạng ngày khi nhập Excel
+
+  - [x] 15.1 Review và viết spec sửa đổi `.kiro/specs/import-dates-and-dedup/`
+    - Chỉ đọc code và chạy thử, không sửa code. Kết quả: `review.md` và `tasks.md` chi tiết cho model rẻ hơn.
+    - _Requirements: 2.1, 4.4_
+- [ ] 16. Dọn dẹp, commit và xử lý bead tồn đọng
+
+  - [-] 16.1 Dọn file rác và commit cục bộ các thay đổi mã nguồn hiện có
+    - _Requirements: 7.6_
+
+  - [ ] 16.2 `cng-p37`: nút "Xuất báo cáo" xuất được Excel/PDF/CSV
+    - _Requirements: 8.1_
+
+  - [ ] 16.3 `cng-6u2`: bỏ h1 trùng giữa `PageLayout` và `PageHeader`
+    - _Requirements: 3.1, 8.2_
+
+  - [ ] 16.4 `cng-ebm`: dọn code chết sau redesign
+    - _Requirements: 9.3_
+
+  - [ ] 16.5 Cập nhật spec `import-dates-and-dedup` theo quyết định của người dùng
+    - _Requirements: 2.1_
 ## Notes
 
 
@@ -1000,7 +1048,14 @@ Kế hoạch gồm 2 phần. Phần 1 sửa 2 lỗi chặn đã tái hiện trê
     { "id": 20, "tasks": ["12.7"] },
     { "id": 21, "tasks": ["12.8"] },
     { "id": 22, "tasks": ["13.1", "13.2"] },
-    { "id": 23, "tasks": ["13.3"] }
+    { "id": 23, "tasks": ["13.3"] },
+    { "id": 24, "tasks": ["14.1", "14.2", "14.4", "14.5"] },
+    { "id": 25, "tasks": ["14.3", "14.6", "14.7"] },
+    { "id": 26, "tasks": ["14.8"] },
+    { "id": 27, "tasks": ["15.1"] },
+    { "id": 28, "tasks": ["16.1"] },
+    { "id": 29, "tasks": ["16.2", "16.3", "16.5"] },
+    { "id": 30, "tasks": ["16.4"] }
   ]
 }
 ```
