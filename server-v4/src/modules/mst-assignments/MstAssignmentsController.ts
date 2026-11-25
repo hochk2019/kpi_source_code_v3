@@ -2,7 +2,10 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 
 import { BaseController } from '../../http/BaseController.js';
-import { MstAssignmentsService } from './mstAssignmentsService.js';
+import type { AuthStore } from '../auth/authStore.js';
+import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
+import { MstAssignmentsHttpError } from './mstAssignmentChanges.js';
+import { MstAssignmentsService, type MstAssignmentsActor } from './mstAssignmentsService.js';
 
 const listAssignmentsQuerySchema = z.object({
   mst: z.string().trim().optional(),
@@ -14,7 +17,10 @@ const resolveAssignmentQuerySchema = z.object({
 });
 
 export class MstAssignmentsController extends BaseController {
-  constructor(private readonly mstAssignmentsService: MstAssignmentsService) {
+  constructor(
+    private readonly mstAssignmentsService: MstAssignmentsService,
+    private readonly authStore?: AuthStore,
+  ) {
     super();
   }
 
@@ -36,5 +42,47 @@ export class MstAssignmentsController extends BaseController {
     } catch (error) {
       this.handleError(error, res, 'resolve mst assignment');
     }
+  }
+
+  async applyChanges(req: Request, res: Response): Promise<void> {
+    try {
+      this.handleSuccess(res, await this.mstAssignmentsService.applyChanges(await this.readActor(req), req.body));
+    } catch (error) {
+      this.handleMstError(error, res, 'save mst assignments');
+    }
+  }
+
+  async syncCompanyNames(req: Request, res: Response): Promise<void> {
+    try {
+      this.handleSuccess(res, await this.mstAssignmentsService.syncCompanyNames(await this.readActor(req), req.body));
+    } catch (error) {
+      this.handleMstError(error, res, 'sync mst company names');
+    }
+  }
+
+  async listHistory(req: Request, res: Response): Promise<void> {
+    try {
+      this.handleSuccess(res, await this.mstAssignmentsService.listHistory(await this.readActor(req), req.query));
+    } catch (error) {
+      this.handleMstError(error, res, 'list mst assignment history');
+    }
+  }
+
+  /** Người đang đăng nhập, hoặc null; service quyết định 401/403. */
+  private async readActor(req: Request): Promise<MstAssignmentsActor> {
+    const account = await readSessionAccount(this.authStore, readSessionTokenFromRequest(req));
+    return account ? { username: account.username, permissions: account.permissions } : null;
+  }
+
+  private handleMstError(error: unknown, res: Response, context: string): void {
+    if (error instanceof MstAssignmentsHttpError) {
+      res.status(error.statusCode).json({
+        ok: false,
+        error: { code: error.code, message: error.message, ...(error.details ? { details: error.details } : {}) },
+      });
+      return;
+    }
+
+    this.handleError(error, res, context);
   }
 }

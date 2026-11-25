@@ -9,6 +9,8 @@ export interface MstAssignmentAsyncReader {
   getHotPathKeys(): readonly BusinessHotPathKey[];
   getLegacyDbFile(): string | null;
   readMstAssignmentRows(): Promise<unknown[]>;
+  /** Lịch sử gán MST dạng `mst_history_v1`, mới nhất trước. Bộ đọc không có bảng lịch sử thì bỏ trống; nơi gọi coi là `[]`. */
+  readHistoryEntries?(limit?: number): Promise<unknown[]>;
 }
 
 export function createMstAssignmentAsyncReader(

@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import HQAgencyManager from "@/components/HQAgencyManager.tsx";
 import { AppDialogProvider } from "@/hooks/useAppDialog.tsx";
 
-import { HQ_KEY, DECL_KEY } from "@/lib/store.js";
+import { HQ_KEY, DECL_KEY, MST_KEY } from "@/lib/store.js";
 
 import {
   clearStorageCache,
@@ -258,5 +258,46 @@ describe("HQAgencyManager", () => {
 
     expect(Array.isArray(saved)).toBe(true);
 
+  });
+
+  // v4-save-paths 8.26: Đại lý HQ đã lưu nhưng bước kéo theo lỗi thì báo đích danh bước đó; lỗi lưu thường giữ câu cũ.
+  describe("báo kết quả lưu (v4-save-paths 8.26)", () => {
+    let fetchSpy;
+    const respond = (status, body) => ({ ok: status < 400, status, json: async () => body, text: async () => "" });
+    async function saveImported(user) {
+      dialogMode.real = true;
+      xlsxModuleMock.utils.sheet_to_json.mockReturnValue([{ MST: "0201234567", "Công ty": "Alpha Trading", "Đại lý HQ": "AIR" }]);
+      await importAgencyFile(user);
+      await user.click(within(await findAppDialog("Đã đọc 1 dòng")).getByRole("button", { name: "OK" }));
+      await waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+      await user.click(screen.getAllByRole("button", { name: /Lưu cấu hình/i })[0]);
+    }
+    afterEach(() => fetchSpy?.mockRestore());
+
+    it("đổi tên công ty ở Gán MST bị từ chối: nói rõ Đại lý HQ đã lưu và bước chưa xong", async () => {
+      sharedSetItem(MST_KEY, JSON.stringify([{ mst: "0201234567", company: "Tên cũ", effective_from: "2026-01-01" }]));
+      fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+        String(url).includes("/mst-assignments/company-sync")
+          ? respond(403, { ok: false, error: { code: "forbidden", message: "Bạn không có quyền cập nhật gán MST." } })
+          : respond(200, { ok: true, data: {} }));
+
+      await saveImported(userEvent.setup());
+
+      await findAppDialog("Đã lưu Đại lý HQ. Chưa cập nhật được: tên công ty ở Gán MST (Bạn không có quyền cập nhật gán MST.). Vui lòng thử lại.");
+      expect(JSON.parse(sharedGetItem(HQ_KEY) || "[]").map((row) => row.mst)).toEqual(["0201234567"]);
+    });
+
+    it("lưu Đại lý HQ lỗi: giữ câu cũ, không báo là đã lưu", async () => {
+      fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) =>
+        String(url).includes("/api/v4/hq-agencies") && init?.method === "POST"
+          ? respond(500, { ok: false, error: { code: "internal_error", message: "boom" } })
+          : respond(200, { ok: true, data: {} }));
+
+      await saveImported(userEvent.setup());
+
+      const dialog = await findAppDialog("Không thể lưu cấu hình Đại lý HQ. Vui lòng thử lại.");
+      expect(dialog).not.toHaveTextContent("Đã lưu Đại lý HQ");
+      expect(JSON.parse(sharedGetItem(HQ_KEY) || "[]")).toEqual([]);
+    });
   });
 });

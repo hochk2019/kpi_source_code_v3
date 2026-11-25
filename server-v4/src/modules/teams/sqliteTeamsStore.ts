@@ -4,7 +4,7 @@ import {
   writeTeamRosterSnapshot,
 } from '@kpi/backend-shared/persistence';
 import { cloneTeamRoster, normalizeTeamRoster, type TeamRoster } from './teamRosterDocument.js';
-import type { TeamsStore } from './teamsStore.js';
+import type { TeamRosterWriteResult, TeamsStore } from './teamsStore.js';
 
 const TEAM_ROSTER_STORAGE_KEY = 'team_roster_v1';
 const UPSERT_KV_VALUE_SQL =
@@ -29,6 +29,11 @@ export class SqliteTeamsStore implements TeamsStore {
       writeRoster();
       return cloneTeamRoster(normalized);
     });
+  }
+
+  async writeRosterWithSync(roster: TeamRoster): Promise<TeamRosterWriteResult> {
+    // Chế độ lưu dự phòng không có bảng gán MST quan hệ nên không đồng bộ; báo rõ để nơi gọi không tưởng là đã đồng bộ.
+    return { roster: await this.writeRoster(roster), mstSync: { status: 'unsupported', updatedRows: 0, historyCount: 0 } };
   }
 
   private ensureKvStore(database: Database): void {

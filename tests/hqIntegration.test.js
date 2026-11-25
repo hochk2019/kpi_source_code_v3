@@ -39,12 +39,27 @@ import {
 
 } from '@/lib/store.js';
 import { seedDeclRows } from './helpers/seedDeclRows.js';
+import { createMstAssignmentsFakeServer } from './helpers/mstAssignmentsFakeServer.js';
+import { fetchWithAuth } from '@/auth/localAuth.js';
 
-import { clearStorageCache, setItem as setSharedItem } from '@/lib/storageClient.js';
+import { clearStorageCache, getItem as getSharedItem, setItem as setSharedItem } from '@/lib/storageClient.js';
 
 
+
+// đổi có chủ đích: v4-save-paths 8.22. Lưu gán MST và đổi tên công ty ở Gán MST đi qua API /api/v4/mst-assignments
+// (máy chủ giả, lấy dữ liệu đang lưu theo cache như khi chỉ có một trình duyệt làm việc), không còn PUT shared-sync.
+const mstServer = createMstAssignmentsFakeServer();
+function installMstServer() {
+  mstServer.reset([]);
+  fetchWithAuth.mockImplementation(async (url, init = {}) => {
+    const isMstWrite = /\/api\/v4\/mst-assignments\//.test(String(url));
+    if (isMstWrite) mstServer.setRows(JSON.parse(getSharedItem(MST_KEY) || '[]'));
+    return mstServer.respond(url, init) ?? { ok: true, status: 200, json: async () => ({}) };
+  });
+}
 
 async function resetSharedStorage() {
+  installMstServer();
 
   clearStorageCache();
 

@@ -7,5 +7,8 @@ export function createNoopTeamsStore(): TeamsStore {
     async writeRoster() {
       throw new Error(STORE_NOT_CONFIGURED_ERROR);
     },
+    async writeRosterWithSync() {
+      throw new Error(STORE_NOT_CONFIGURED_ERROR);
+    },
   };
 }

@@ -16,6 +16,7 @@ import {
   HQ_HISTORY_LIMIT,
 } from "@/lib/store.js";
 
+import { formatHqSaveStepError, HqSaveStepError } from "@/lib/hqAgencies.js";
 import { refreshHQHistoryCache } from "@/lib/hqHistoryClient.js";
 
 import HQAgencyTable from "@/components/hq-agency-manager/HQAgencyTable.jsx";
@@ -800,7 +801,8 @@ export default function HQAgencyManager({ canEdit = true, currentUser = null }: 
     } catch (err) {
       console.error("Không thể lưu cấu hình Đại lý HQ", err);
 
-      await alert("Không thể lưu cấu hình Đại lý HQ. Vui lòng thử lại.");
+      if (err instanceof HqSaveStepError) loadFromStore();
+      await alert(err instanceof HqSaveStepError ? formatHqSaveStepError(err) : "Không thể lưu cấu hình Đại lý HQ. Vui lòng thử lại.");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actor, isReadOnly, rows, loadFromStore, refreshHistory]);
@@ -852,7 +854,8 @@ export default function HQAgencyManager({ canEdit = true, currentUser = null }: 
       } catch (err) {
         console.error("Không thể lưu đại lý HQ", err);
 
-        await alert("Không thể lưu đại lý HQ. Vui lòng thử lại.");
+        if (err instanceof HqSaveStepError) loadFromStore();
+        await alert(err instanceof HqSaveStepError ? formatHqSaveStepError(err) : "Không thể lưu đại lý HQ. Vui lòng thử lại.");
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

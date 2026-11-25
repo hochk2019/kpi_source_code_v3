@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createHQAgencyStore } from '@/lib/hqAgencies.js';
+import { createHQAgencyStore, formatHqSaveStepError, HqSaveStepError } from '@/lib/hqAgencies.js';
 
 function createHarness() {
   const storage = new Map();
@@ -27,14 +27,26 @@ function createHarness() {
     storage.set(key, String(value));
   };
   const getMSTMap = () => mstRows.map((row) => ({ ...row }));
-  const upsertMSTRows = (rows, options = {}) => {
-    mstSyncCalls.push({ rows, options });
-    mstRows.splice(0, mstRows.length, ...rows.map((row) => ({ ...row })));
-    return mstRows;
+  // đổi có chủ đích: v4-save-paths 8.18 (tên công ty ở Gán MST đổi qua endpoint riêng, không lưu lại cả bảng MST)
+  const fail = { mstSync: null, patch: null };
+  const syncMstCompanyNames = async (items, options = {}) => {
+    mstSyncCalls.push({ items, options });
+    if (fail.mstSync) throw new Error(fail.mstSync);
+    let updated = 0;
+    for (const item of items) {
+      for (const row of mstRows) {
+        if (row.mst === item.mst && row.company !== item.company) {
+          row.company = item.company;
+          updated += 1;
+        }
+      }
+    }
+    return { updated, rows: mstRows };
   };
   const getDeclRows = () => declRows.map((row) => ({ ...row }));
   const patchDeclRows = async (updates, options = {}) => {
     patchCalls.push({ updates, options });
+    if (fail.patch) throw new Error(fail.patch);
   };
   const declarationsWriteApi = {
     upsertHqAgency: async (body) => {
@@ -49,6 +61,7 @@ function createHarness() {
 
   return {
     apiCalls,
+    fail,
     auditLogs,
     getDeclRows,
     getItem,
@@ -71,7 +84,7 @@ function createHarness() {
       normalizeMST,
       safeParse,
       getMSTMap,
-      upsertMSTRows,
+      syncMstCompanyNames,
       getDeclRows,
       // Nếu code còn ghi cục bộ qua setItem thì test này phát hiện.
       setItem: (...args) => setItemCalls.push(args),
@@ -135,6 +148,7 @@ describe('createHQAgencyStore (ghi qua /api/v4/hq-agencies)', () => {
     );
 
     expect(harness.mstSyncCalls).toHaveLength(1);
+    expect(harness.mstSyncCalls[0].items).toEqual([{ mst: '0101234567', company: 'Công ty Golden' }]);
     expect(harness.mstRows[0].company).toBe('Công ty Golden');
     expect(harness.patchCalls).toHaveLength(1);
     expect(harness.patchCalls[0].updates).toEqual([{ key: 'TK01', updates: { agency: 'FCL' } }]);
@@ -203,5 +217,60 @@ describe('createHQAgencyStore (ghi qua /api/v4/hq-agencies)', () => {
       failing.upsertHQAgencies([{ mst: '0101234567', company: 'A', agent: 'FCL' }]),
     ).rejects.toThrow('boom');
     expect(harness.getItem('hq_agencies_v1')).toBeNull();
+  });
+});
+
+
+// v4-save-paths 8.18: lưu Đại lý HQ xong thì hai bước kéo theo đều chạy; bước nào lỗi được báo đích danh.
+describe('createHQAgencyStore: bước kéo theo sau khi lưu Đại lý HQ (v4-save-paths 8.18)', () => {
+  function seedFollowUps(harness) {
+    harness.mstRows.push({ mst: '0101234567', company: 'Tên cũ', person_import: '', person_export: '', team: '' });
+    harness.setDeclRows([{ so_tk: 'TK01', mst: '0101234567', cong_ty: 'Tên cũ' }]);
+  }
+  const save = (harness) => harness.store.upsertHQAgencies([{ mst: '0101234567', company: 'Công ty Golden', agent: 'FCL' }], { actor: 'tester' });
+
+  it('đồng bộ tên công ty lỗi: bước tờ khai vẫn chạy, Đại lý HQ đã lưu, lỗi nêu đúng bước', async () => {
+    const harness = createHarness();
+    seedFollowUps(harness);
+    harness.fail.mstSync = 'Bạn không có quyền cập nhật gán MST.';
+
+    const error = await save(harness).catch((caught) => caught);
+
+    expect(error).toBeInstanceOf(HqSaveStepError);
+    expect(error.agenciesSaved).toBe(true);
+    expect(error.failedSteps).toEqual([{ step: 'mst-company', message: 'Bạn không có quyền cập nhật gán MST.' }]);
+    expect(harness.patchCalls).toHaveLength(1);
+    expect(JSON.parse(harness.getItem('hq_agencies_v1'))[0]).toMatchObject({ mst: '0101234567', company: 'Công ty Golden' });
+    expect(formatHqSaveStepError(error)).toBe('Đã lưu Đại lý HQ. Chưa cập nhật được: tên công ty ở Gán MST (Bạn không có quyền cập nhật gán MST.). Vui lòng thử lại.');
+  });
+
+  it('cả hai bước lỗi: báo đủ hai bước', async () => {
+    const harness = createHarness();
+    seedFollowUps(harness);
+    harness.fail.mstSync = 'lỗi A';
+    harness.fail.patch = 'lỗi B';
+
+    const error = await save(harness).catch((caught) => caught);
+
+    expect(error.failedSteps).toEqual([{ step: 'mst-company', message: 'lỗi A' }, { step: 'declarations', message: 'lỗi B' }]);
+    expect(formatHqSaveStepError(error)).toBe('Đã lưu Đại lý HQ. Chưa cập nhật được: tên công ty ở Gán MST (lỗi A); Đại lý HQ trên tờ khai (lỗi B). Vui lòng thử lại.');
+  });
+
+  it('tên công ty không đổi thì không gọi đồng bộ; lỗi lưu Đại lý HQ không phải lỗi bước kéo theo', async () => {
+    const harness = createHarness();
+    harness.mstRows.push({ mst: '0101234567', company: 'Công ty Golden' });
+    await save(harness);
+    expect(harness.mstSyncCalls).toEqual([]);
+    expect(formatHqSaveStepError(new Error('boom'))).toBe('boom');
+  });
+
+  it('syncDeclarationsWithAgencies chỉ cập nhật tờ khai của các MST được truyền vào', async () => {
+    const harness = createHarness();
+    harness.setDeclRows([{ so_tk: 'TK01', mst: '0101234567' }, { so_tk: 'TK02', mst: '0107654321' }]);
+    const changed = new Map([['0101234567', { mst: '0101234567', company: 'A', agents: ['FCL'], agent: 'FCL' }]]);
+
+    await harness.store.syncDeclarationsWithAgencies(changed, { actor: 'tester' });
+
+    expect(harness.patchCalls.map((call) => call.updates)).toEqual([[{ key: 'TK01', updates: { agency: 'FCL' } }]]);
   });
 });

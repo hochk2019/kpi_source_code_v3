@@ -11,8 +11,8 @@ export const mstAssignmentsModule = createDomainModule({
       routes: [
         { method: 'GET', path: '/', purpose: 'Query assignments by tax code, team, or effective range.' },
         { method: 'GET', path: '/resolve', purpose: 'Resolve the effective MST assignment for a target date.' },
-        { method: 'POST', path: '/', purpose: 'Create an MST assignment window.' },
-        { method: 'PATCH', path: '/:assignmentId', purpose: 'Update an MST assignment window.' },
+        { method: 'POST', path: '/batch', purpose: 'Apply a batch of MST assignment changes (create, update, delete) in one transaction.' },
+        { method: 'POST', path: '/company-sync', purpose: 'Rename the company of every assignment row of the given tax codes.' },
       ],
     },
     {

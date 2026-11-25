@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createTeamRosterStore } from '@/lib/teamRoster.js';
 
@@ -12,7 +12,13 @@ function createTeamRosterHarness(initialValue = null) {
   }
 
   const getItem = (key) => (storage.has(key) ? storage.get(key) : null);
-  const setItem = (key, value) => {
+  // đổi có chủ đích: v4-save-paths 8.21 (lưu Tổ đội gửi máy chủ trước, máy chủ xác nhận rồi mới ghi cache)
+  const remote = { fail: null, mstSync: { status: 'synced', updatedRows: 2, historyCount: 1 } };
+  const writeRemote = vi.fn(async (_key, value) => {
+    if (remote.fail) throw new Error(remote.fail);
+    return { value: JSON.parse(value), meta: { mstSync: remote.mstSync } };
+  });
+  const updateCachedItem = (key, value) => {
     storage.set(key, value);
     const keyListeners = listeners.get(key);
     if (!keyListeners) return Promise.resolve();
@@ -65,7 +71,8 @@ function createTeamRosterHarness(initialValue = null) {
 
   const store = createTeamRosterStore({
     getItem,
-    setItem,
+    writeRemote,
+    updateCachedItem,
     subscribe,
     pushAuditLog: (entry) => auditEntries.push(entry),
     safeParse,
@@ -76,7 +83,7 @@ function createTeamRosterHarness(initialValue = null) {
     teamKey: 'team_test_key',
   });
 
-  return { storage, auditEntries, normalizeName, store };
+  return { storage, auditEntries, normalizeName, store, writeRemote, remote };
 }
 
 describe('teamRosterStore', () => {
@@ -209,5 +216,33 @@ describe('teamRosterStore', () => {
     expect(snapshots.at(-1)).toMatchObject({
       teams: [expect.objectContaining({ name: 'Team QA' })],
     });
+  });
+});
+
+// v4-save-paths 8.21: lưu Tổ đội chờ máy chủ; cache chỉ đổi sau khi máy chủ xác nhận; trả kết quả đồng bộ gán MST.
+describe('teamRosterStore.saveTeamRoster (v4-save-paths 8.21)', () => {
+  const next = { teams: [{ name: 'Team QA', members: [{ name: 'Lan' }] }] };
+
+  it('thành công: gửi một lần, cache = roster máy chủ trả về, trả mstSync, ghi nhật ký', async () => {
+    const { store, storage, writeRemote, auditEntries } = createTeamRosterHarness();
+
+    const result = await store.saveTeamRoster(next, { actor: 'admin' });
+
+    expect(writeRemote).toHaveBeenCalledTimes(1);
+    expect(writeRemote.mock.calls[0][0]).toBe('team_test_key');
+    expect(result.mstSync).toEqual({ status: 'synced', updatedRows: 2, historyCount: 1 });
+    expect(result.roster.teams[0]).toMatchObject({ name: 'Team QA', members: [expect.objectContaining({ name: 'Lan' })] });
+    expect(JSON.parse(storage.get('team_test_key'))).toEqual(result.roster);
+    expect(auditEntries[0]).toMatchObject({ actor: 'admin', action: 'team.save' });
+    expect(await store.setTeamRoster(next, { actor: 'admin' })).toEqual(result.roster);
+  });
+
+  it('máy chủ lỗi: ném câu lỗi, cache không đổi, không ghi nhật ký', async () => {
+    const { store, storage, remote, auditEntries } = createTeamRosterHarness();
+    remote.fail = 'Bạn không có quyền quản lý tổ đội.';
+
+    await expect(store.saveTeamRoster(next, { actor: 'nv' })).rejects.toThrow('Bạn không có quyền quản lý tổ đội.');
+    expect(storage.has('team_test_key')).toBe(false);
+    expect(auditEntries).toEqual([]);
   });
 });

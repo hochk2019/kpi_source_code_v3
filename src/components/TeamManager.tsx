@@ -4,16 +4,16 @@ import { t } from '@/lib/i18n.js';
 
 import {
   getTeamRoster,
-  setTeamRoster,
+  saveTeamRoster,
   getMSTMap,
-  upsertMSTRows,
   normalizeName,
   normalizeStr,
-  applyTeamRosterToMST,
   mapMemberNamesToTeams,
   getMSTHistoryEntries,
   getAuditLogs,
 } from "@/lib/store.js";
+import { refreshSharedKeys } from "@/lib/storageClient.js";
+import { runTeamRosterSave } from "@/components/team-manager/teamRosterSaveFlow.js";
 import TeamManagerHistoryPanel from "@/components/team-manager/TeamManagerHistoryPanel.jsx";
 import TeamManagerMemberPanel from "@/components/team-manager/TeamManagerMemberPanel.jsx";
 import TeamManagerCompaniesPanel from "@/components/team-manager/TeamManagerCompaniesPanel.jsx";
@@ -543,33 +543,25 @@ function TeamManager({ canEdit = true, currentUser = null }: TeamManagerProps) {
     }
 
     try {
-      const previousRoster = getTeamRoster();
-      const sanitized = await setTeamRoster(roster, {
+      // Máy chủ lưu Tổ đội và đồng bộ gán MST trong cùng một thao tác; ở đây chỉ nạp lại và báo kết quả.
+      const result = await runTeamRosterSave({
+        roster,
         actor,
         detail: t('team.auditDetail'),
+        saveTeamRoster,
+        refreshSharedKeys,
+        getMSTMap,
+        t,
       });
-      setRoster(sanitized);
-
-      const { rows, changed } = applyTeamRosterToMST(sanitized, mstRows, {
-        previousRoster,
-      });
-
-      if (changed) {
-        upsertMSTRows(rows, {
-          actor,
-          detail: t('team.auditSyncMST'),
-        });
-        setMstRows(rows);
-      }
-
+      setRoster(result.roster);
+      setMstRows(result.mstRows);
       setDirty(false);
       refreshHistory();
-      await alert(
-        changed ? t('team.saveSyncSuccess') : t('team.saveSuccess'),
-      );
+      await alert(result.message);
     } catch (error) {
       console.error(error);
-      await alert(t('team.saveError'));
+      // Lỗi: hiện câu của máy chủ, roster đang sửa giữ nguyên.
+      await alert((error as Error)?.message || t('team.saveError'));
     }
   };
 

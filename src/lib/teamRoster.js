@@ -59,7 +59,8 @@ function deepCloneRoster(roster) {
 
 export function createTeamRosterStore({
   getItem = () => null,
-  setItem = () => { },
+  writeRemote = async (_key, value) => ({ value, meta: {} }),
+  updateCachedItem = () => { },
   subscribe = () => () => { },
   pushAuditLog = null,
   safeParse = (_json, fallback) => fallback,
@@ -193,7 +194,11 @@ export function createTeamRosterStore({
     };
   }
 
-  async function setTeamRoster(next, { actor = "system", detail = "" } = {}) {
+  /**
+   * Lưu Tổ đội: gửi máy chủ, máy chủ xác nhận rồi mới ghi cache bằng roster máy chủ trả về. Máy chủ đồng bộ gán MST
+   * trong cùng thao tác; `mstSync` cho biết bao nhiêu dòng gán MST đổi theo. Lỗi thì ném, cache giữ nguyên.
+   */
+  async function saveTeamRoster(next, { actor = "system", detail = "" } = {}) {
     const normalizedInput =
       Array.isArray(next?.teams) || Array.isArray(next)
         ? next
@@ -204,17 +209,24 @@ export function createTeamRosterStore({
         ? { version: 1, teams: normalizedInput }
         : normalizedInput,
     );
-    await setItem(teamKey, JSON.stringify(sanitized));
+    const response = await writeRemote(teamKey, JSON.stringify(sanitized));
+    const serverValue = typeof response?.value === "string" ? safeParse(response.value, null) : response?.value;
+    const roster = Array.isArray(serverValue?.teams) ? sanitizeRoster(serverValue) : sanitized;
+    updateCachedItem(teamKey, JSON.stringify(roster));
 
     if (typeof pushAuditLog === "function") {
       pushAuditLog({
         actor,
         action: "team.save",
-        detail: detail || `Cap nhat ${sanitized.teams.length} to doi`,
+        detail: detail || `Cap nhat ${roster.teams.length} to doi`,
       });
     }
 
-    return sanitized;
+    return { roster, mstSync: response?.meta?.mstSync ?? null };
+  }
+
+  async function setTeamRoster(next, options = {}) {
+    return (await saveTeamRoster(next, options)).roster;
   }
 
   function mapMemberNamesToTeams(source) {
@@ -328,6 +340,7 @@ export function createTeamRosterStore({
     getTeamRoster,
     subscribeTeamRoster,
     setTeamRoster,
+    saveTeamRoster,
     mapMemberNamesToTeams,
     applyTeamRosterToMST,
   };

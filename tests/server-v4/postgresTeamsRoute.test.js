@@ -186,8 +186,11 @@ describe("server-v4 postgres teams route wiring", () => {
         ],
       },
     });
-    expect(runtime.store.writeRoster).toHaveBeenCalledTimes(1);
-    expect(runtime.store.writeRoster.mock.calls[0][0]).toEqual({
+    // đổi có chủ đích: v4-save-paths 8.9 (lưu Tổ đội kèm đồng bộ gán MST, ghi tên người thao tác)
+    expect(runtime.store.writeRoster).not.toHaveBeenCalled();
+    expect(runtime.store.writeRosterWithSync).toHaveBeenCalledTimes(1);
+    expect(runtime.store.writeRosterWithSync.mock.calls[0][1]).toEqual({ actor: "manager" });
+    expect(runtime.store.writeRosterWithSync.mock.calls[0][0]).toEqual({
       version: 1,
       teams: [
         {
@@ -274,6 +277,10 @@ function createTeamsRuntimeStub(initialRoster = { version: 1, teams: [] }) {
       writeRoster: vi.fn(async (nextRoster) => {
         roster = clone(nextRoster);
         return clone(roster);
+      }),
+      writeRosterWithSync: vi.fn(async (nextRoster) => {
+        roster = clone(nextRoster);
+        return { roster: clone(roster), mstSync: { status: "synced", updatedRows: 0, historyCount: 0 } };
       }),
     },
   };

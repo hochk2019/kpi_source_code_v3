@@ -82,7 +82,8 @@ describe('PostgresTeamsStore transactions (RV-28)', () => {
 
     expect(result.teams).toHaveLength(1);
     // đổi có chủ đích: v4-save-paths 7.1 (khóa, đọc dòng đang có, upsert tổ rồi nhân viên, sau đó mới xóa dòng thừa)
-    expect(clientLog).toEqual(['BEGIN', 'SELECT', 'SELECT', 'SELECT', 'INSERT', 'INSERT', 'INSERT', 'DELETE', 'DELETE', 'COMMIT']);
+    // đổi có chủ đích: v4-save-paths 8.7 (sau khi lưu Tổ đội: khóa gán MST, đọc nhân viên, đọc dòng gán, rồi mới COMMIT)
+    expect(clientLog).toEqual(['BEGIN', 'SELECT', 'SELECT', 'SELECT', 'INSERT', 'INSERT', 'INSERT', 'DELETE', 'DELETE', 'SELECT', 'SELECT', 'SELECT', 'COMMIT']);
     expect(state.connects).toBe(1);
     expect(state.released).toBe(1);
     expect(poolWrites(poolLog)).toEqual([]);
@@ -260,5 +261,69 @@ describe('matchRosterRowIds (v4-save-paths 7.1)', () => {
     expect(new Set(used).size).toBe(3);
     expect(used.slice(0, 2)).toEqual(['row-a', 'row-b']);
     expect(isNew(used[2])).toBe(true);
+  });
+});
+
+// v4-save-paths 8.7: lưu Tổ đội kéo theo gán MST trong cùng giao dịch (QĐ-05).
+describe('PostgresTeamsStore.writeRosterWithSync (v4-save-paths 8.7)', () => {
+  const ASSIGNMENT = {
+    id: 'a1', tax_code: '0101234567', effective_from: '2026-01-01', effective_to: '',
+    import_member_id: 'row-m1', export_member_id: null, person_import_name: 'An', person_export_name: '',
+    team_id: 'row-t1', team_name: 'Team A',
+  };
+  const renamedRoster = { version: 1, teams: [{ id: 'team-a', name: 'Team A', members: [{ id: 'm-1', name: 'An Mới' }, { id: 'm-2', name: 'Binh' }] }] };
+
+  function createSyncPool({ assignments = [ASSIGNMENT], failOn = null } = {}) {
+    const log = [];
+    const query = async (sql, params) => {
+      log.push({ sql: `${sql}`, params });
+      if (failOn?.test(sql)) throw new Error('sync boom');
+      if (/^SELECT tm\.id/.test(sql)) return { rows: [{ id: 'row-m1', full_name: 'An Mới', team_id: 'row-t1', team_name: 'Team A' }] };
+      if (/^SELECT ma\.id/.test(sql)) return { rows: assignments };
+      if (/^SELECT id, legacy_team_id FROM teams\b/.test(sql)) return { rows: [{ id: 'row-t1', legacy_team_id: 'team-a' }] };
+      if (/^SELECT id, team_id, legacy_member_id, full_name FROM team_members\b/.test(sql)) {
+        return { rows: [{ id: 'row-m1', team_id: 'row-t1', legacy_member_id: 'm-1', full_name: 'An' }] };
+      }
+      return { rows: [], rowCount: 1 };
+    };
+    return { log, pool: { query, connect: async () => ({ query, release() {} }) } };
+  }
+  const indexOf = (log, pattern) => log.findIndex((call) => pattern.test(call.sql));
+
+  it('đổi tên nhân viên: dòng gán MST của người đó đổi theo trong cùng giao dịch, ghi tên người thao tác', async () => {
+    const { pool, log } = createSyncPool();
+
+    const result = await new PostgresTeamsStore(pool).writeRosterWithSync(renamedRoster, { actor: 'manager' });
+
+    expect(result.roster.teams[0].members.map((member) => member.name)).toEqual(['An Mới', 'Binh']);
+    expect(result.mstSync).toEqual({ status: 'synced', updatedRows: 1, historyCount: 1 });
+    // Thứ tự khóa: team_roster trước, mst_assignments sau; đồng bộ chạy sau khi đã xóa dòng thừa và trước COMMIT.
+    const rosterLock = indexOf(log, /pg_advisory_xact_lock\(hashtext\('team_roster'\)\)/);
+    const mstLock = indexOf(log, /pg_advisory_xact_lock\(hashtext\('mst_assignments'\)\)/);
+    expect(rosterLock).toBeGreaterThan(indexOf(log, /^BEGIN$/));
+    expect(mstLock).toBeGreaterThan(indexOf(log, /^DELETE FROM teams\b/));
+    expect(indexOf(log, /^UPDATE mst_assignments\b/)).toBeGreaterThan(mstLock);
+    expect(log.at(-1).sql).toBe('COMMIT');
+    const update = log.find((call) => /^UPDATE mst_assignments\b/.test(call.sql));
+    expect(update.params[3]).toEqual(['An Mới']);
+    expect(update.params[7]).toBe('manager');
+  });
+
+  it('đồng bộ gán MST lỗi: ROLLBACK, Tổ đội cũng không lưu', async () => {
+    const { pool, log } = createSyncPool({ failOn: /FROM mst_assignments ma\b/ });
+
+    await expect(new PostgresTeamsStore(pool).writeRosterWithSync(renamedRoster, { actor: 'manager' })).rejects.toThrow('sync boom');
+
+    expect(log.at(-1).sql).toBe('ROLLBACK');
+    expect(log.some((call) => call.sql === 'COMMIT')).toBe(false);
+  });
+
+  it('writeRoster (chữ ký cũ) vẫn trả roster và cũng đồng bộ, người thao tác là system', async () => {
+    const { pool, log } = createSyncPool();
+
+    const written = await new PostgresTeamsStore(pool).writeRoster(renamedRoster);
+
+    expect(written).toEqual({ version: 1, teams: [{ id: 'team-a', name: 'Team A', members: [{ id: 'm-1', name: 'An Mới' }, { id: 'm-2', name: 'Binh' }] }] });
+    expect(log.find((call) => /^UPDATE mst_assignments\b/.test(call.sql)).params[7]).toBe('system');
   });
 });

@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   MST_ASSIGNMENT_STATUS,
+  buildMstChanges,
   createMSTAssignmentStore,
 } from '@/lib/mstAssignments.js';
+import { createMstAssignmentsFakeServer } from './helpers/mstAssignmentsFakeServer.js';
 
-function createHarness() {
+function createHarness(initialRows = []) {
   const storage = new Map();
   const auditLogs = [];
 
@@ -45,29 +47,35 @@ function createHarness() {
     }
     return fallback;
   };
+  // v4-save-paths 8.16: store gửi lô thay đổi tới API gán MST (máy chủ giả) và chỉ ghi cache bằng dữ liệu máy chủ trả về.
+  const server = createMstAssignmentsFakeServer({ initial: initialRows });
+  storage.set('mst_rows_v2', JSON.stringify(server.state.rows));
   const getItem = (key) => (storage.has(key) ? storage.get(key) : null);
-  const setItem = (key, value) => {
-    storage.set(key, String(value));
-    return Promise.resolve();
-  };
-  const removeItem = (key) => {
-    storage.delete(key);
-    return Promise.resolve();
-  };
+  const updateCachedItem = vi.fn((key, value) => {
+    storage.set(key, typeof value === 'string' ? value : JSON.stringify(value));
+  });
+  const refreshSharedKeys = vi.fn(async (keys) => {
+    for (const key of keys) storage.set(key, JSON.stringify(key === 'mst_history_v1' ? server.state.history : server.state.rows));
+  });
   const pushAuditLog = (entry) => {
     auditLogs.unshift(entry);
   };
+  const mstApi = server.createApi();
+  vi.spyOn(mstApi, 'saveMstChanges');
 
   return {
     auditLogs,
     getItem,
-    removeItem,
-    setItem,
+    mstApi,
+    refreshSharedKeys,
+    server,
     storage,
+    updateCachedItem,
     store: createMSTAssignmentStore({
       getItem,
-      setItem,
-      removeItem,
+      updateCachedItem,
+      refreshSharedKeys,
+      mstApi,
       pushAuditLog,
       normalizeStr,
       normalizeMST,
@@ -79,110 +87,153 @@ function createHarness() {
   };
 }
 
-describe('createMSTAssignmentStore', () => {
-  it('migrates legacy MST rows on first read and writes an audit log', async () => {
-    const harness = createHarness();
-    const legacyRows = [
-      {
-        mst: '0101234567',
-        company: 'ACME Legacy',
-        person_import: 'Nguyễn Văn A',
-        effective_from: '2024-09-01',
-      },
-    ];
+const row = (overrides = {}) => ({
+  mst: '0101234567', company: 'ACME', person_import: 'Trần A', person_export: 'Lê B', team: 'Team 1',
+  effective_from: '2024-09-01', effective_to: '', status: MST_ASSIGNMENT_STATUS.ASSIGNED, ...overrides,
+});
+const KEY_A = '0101234567__2024-09-01__';
 
-    const legacyKey = 'mst_rows_v1';
-    const currentKey = 'mst_rows_v2';
-    const setLegacy = JSON.stringify(legacyRows);
+describe('buildMstChanges', () => {
+  it('thêm, sửa, xóa: mỗi dòng đổi một thay đổi; sửa và xóa kèm dòng gốc', () => {
+    const kept = row({ mst: '0100000001' });
+    const edited = row({ mst: '0100000002' });
+    const removed = row({ mst: '0100000003' });
+    const added = row({ mst: '0100000004' });
+    const changes = buildMstChanges([kept, edited, removed], [kept, { ...edited, person_import: 'Bảo' }, added]);
 
-    expect(harness.getItem(legacyKey)).toBeNull();
-    harness.setItem(legacyKey, setLegacy);
-
-    harness.store.getMSTMap(); // trigger async migration
-    await new Promise((r) => setTimeout(r, 0)); // flush microtask queue
-
-    const rows = harness.store.getMSTMap();
-
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
-      mst: '0101234567',
-      company: 'ACME Legacy',
-      person_import: 'Nguyễn Văn A',
-      status: MST_ASSIGNMENT_STATUS.PENDING,
-    });
-    expect(harness.getItem(currentKey)).not.toBeNull();
-    expect(harness.getItem(legacyKey)).toBeNull();
-    expect(harness.auditLogs[0]).toMatchObject({
-      action: 'mst.migrate.v1-v2',
-      actor: 'system',
-    });
+    expect(changes).toEqual([
+      { op: 'delete', key: { mst: '0100000003', effective_from: '2024-09-01', effective_to: '' }, expected: removed },
+      { op: 'update', key: { mst: '0100000002', effective_from: '2024-09-01', effective_to: '' }, expected: edited, row: { ...edited, person_import: 'Bảo' } },
+      { op: 'create', row: added },
+    ]);
   });
 
-  it('updates a row, records history, and rejects no-op saves', async () => {
-    const { store } = createHarness();
+  it('không đổi gì: lô rỗng; trường thừa của giao diện (Đại lý HQ) không được gửi', () => {
+    expect(buildMstChanges([row()], [{ ...row(), agency: 'Đại lý 1', agents: ['Đại lý 1'] }])).toEqual([]);
+    const [change] = buildMstChanges([], [{ ...row(), agency: 'Đại lý 1' }]);
+    expect(Object.keys(change.row)).toEqual(['mst', 'company', 'person_import', 'person_export', 'team', 'effective_from', 'effective_to', 'status']);
+  });
 
-    await store.upsertMSTRows(
-      [
-        {
-          mst: '0101234567',
-          company: 'ACME',
-          person_import: 'Trần A',
-          person_export: '',
-          team: '',
-          effective_from: '2024-09-01',
-          status: MST_ASSIGNMENT_STATUS.PENDING,
-        },
-      ],
-      { actor: 'seed' },
-    );
+  it('đổi ngày hiệu lực (đổi khóa): xóa dòng cũ và tạo dòng mới', () => {
+    const changes = buildMstChanges([row()], [row({ effective_to: '2024-12-31' })]);
+    expect(changes.map((change) => change.op)).toEqual(['delete', 'create']);
+  });
+});
 
-    const result = await store.saveMSTRow(
-      {
-        mst: '0101234567',
-        company: 'ACME Logistics',
-        person_import: 'Nguyễn Văn A',
-        person_export: 'Lê B',
-        team: 'Team 1',
-        effective_from: '2024-09-01',
-        status: MST_ASSIGNMENT_STATUS.ASSIGNED,
-      },
-      { actor: 'tester', originalKey: '0101234567__2024-09-01__' },
-    );
+describe('createMSTAssignmentStore', () => {
+  it('upsertMSTRows không có thay đổi: không gọi máy chủ', async () => {
+    const { store, mstApi, updateCachedItem } = createHarness([row()]);
+    const result = await store.upsertMSTRows([row()], { actor: 'tester' });
+    expect(result).toMatchObject({ ok: true, changed: 0 });
+    expect(mstApi.saveMstChanges).not.toHaveBeenCalled();
+    expect(updateCachedItem).not.toHaveBeenCalled();
+  });
 
-    expect(result).toMatchObject({
-      ok: true,
-      key: '0101234567__2024-09-01__',
-      previousKey: '0101234567__2024-09-01__',
-    });
-    expect(store.getMSTMap()[0]).toMatchObject({
-      company: 'ACME Logistics',
-      person_import: 'Nguyễn Văn A',
-      person_export: 'Lê B',
-      team: 'Team 1',
-      status: MST_ASSIGNMENT_STATUS.ASSIGNED,
-    });
+  it('upsertMSTRows thành công: gửi đúng dòng đổi, cache = danh sách máy chủ trả về, tải lại lịch sử', async () => {
+    const { store, mstApi, server, storage, refreshSharedKeys, auditLogs } = createHarness([row(), row({ mst: '0107654321', company: 'Khác' })]);
+    const next = [row({ person_import: 'Nguyễn Văn A' }), row({ mst: '0107654321', company: 'Khác' })];
 
-    const history = store.getMSTHistoryFor('0101234567', 10);
-    expect(history.some((entry) => entry.field === 'person_import' && entry.to === 'Nguyễn Văn A')).toBe(true);
-    expect(history.some((entry) => entry.field === 'person_export' && entry.to === 'Lê B')).toBe(true);
+    const result = await store.upsertMSTRows(next, { actor: 'tester', source: 'import', detail: 'Nhập Excel' });
 
-    const noChange = await store.saveMSTRow(
-      {
-        mst: '0101234567',
-        company: 'ACME Logistics',
-        person_import: 'Nguyễn Văn A',
-        person_export: 'Lê B',
-        team: 'Team 1',
-        effective_from: '2024-09-01',
-        status: MST_ASSIGNMENT_STATUS.ASSIGNED,
-      },
-      { actor: 'tester', originalKey: '0101234567__2024-09-01__' },
-    );
+    expect(mstApi.saveMstChanges).toHaveBeenCalledTimes(1);
+    const payload = mstApi.saveMstChanges.mock.calls[0][0];
+    expect(payload).toMatchObject({ source: 'import', detail: 'Nhập Excel' });
+    expect(payload.changes).toEqual([{ op: 'update', key: { mst: '0101234567', effective_from: '2024-09-01', effective_to: '' }, expected: row(), row: row({ person_import: 'Nguyễn Văn A' }) }]);
+    expect(result).toMatchObject({ ok: true, changed: 1 });
+    expect(result.rows).toEqual(server.state.rows);
+    expect(JSON.parse(storage.get('mst_rows_v2'))).toEqual(server.state.rows);
+    expect(refreshSharedKeys).toHaveBeenCalledWith(['mst_history_v1']);
+    expect(store.getMSTHistoryFor('0101234567', 10).some((entry) => entry.field === 'person_import' && entry.to === 'Nguyễn Văn A')).toBe(true);
+    expect(auditLogs[0]).toMatchObject({ action: 'mst.save', actor: 'tester' });
+  });
 
-    expect(noChange).toMatchObject({
-      ok: false,
-      reason: 'no-change',
-    });
+  it('upsertMSTRows máy chủ lỗi: ném câu của máy chủ, cache không đổi, không ghi nhật ký', async () => {
+    const { store, server, storage, updateCachedItem, auditLogs } = createHarness([row()]);
+    const before = storage.get('mst_rows_v2');
+    server.state.failWith = { status: 403, code: 'forbidden', message: 'Bạn không có quyền cập nhật gán MST.' };
+
+    await expect(store.upsertMSTRows([row({ person_import: 'Bảo' })], { actor: 'nv' })).rejects.toThrow('Bạn không có quyền cập nhật gán MST.');
+    expect(storage.get('mst_rows_v2')).toBe(before);
+    expect(updateCachedItem).not.toHaveBeenCalled();
+    expect(auditLogs).toEqual([]);
+  });
+
+  it('upsertMSTRows với baseline lúc tải trang: dòng người khác vừa thêm không bị xóa', async () => {
+    const mine = row();
+    const theirs = row({ mst: '0109999999', company: 'Người khác thêm' });
+    const { store, mstApi, server } = createHarness([mine, theirs]);
+
+    await store.upsertMSTRows([row({ person_export: 'Hương' })], { actor: 'tester', baseline: [mine] });
+
+    expect(mstApi.saveMstChanges.mock.calls[0][0].changes.map((change) => change.op)).toEqual(['update']);
+    expect(server.state.rows.map((entry) => entry.mst)).toEqual(['0101234567', '0109999999']);
+  });
+
+  it('dòng trong cache có khoảng trắng thừa giữa các từ vẫn sửa được (gửi đúng giá trị máy chủ đang giữ)', async () => {
+    const spaced = row({ company: 'ACME   Logistics' });
+    const { store, mstApi, server } = createHarness([spaced]);
+
+    const result = await store.saveMSTRow(row({ company: 'ACME   Logistics', person_import: 'Bảo' }), { actor: 'tester', originalKey: KEY_A });
+
+    expect(result.ok).toBe(true);
+    expect(mstApi.saveMstChanges.mock.calls[0][0].changes[0].expected.company).toBe('ACME   Logistics');
+    expect(server.state.rows[0].person_import).toBe('Bảo');
+  });
+
+  it('saveMSTRow sửa một dòng: gửi một thay đổi kèm dòng gốc, trả khóa cũ và mới', async () => {
+    const { store, mstApi, server } = createHarness([row({ person_export: '', team: '', status: MST_ASSIGNMENT_STATUS.PENDING })]);
+    const next = row({ company: 'ACME Logistics', person_import: 'Nguyễn Văn A' });
+
+    const result = await store.saveMSTRow(next, { actor: 'tester', originalKey: KEY_A });
+
+    expect(result).toMatchObject({ ok: true, key: KEY_A, previousKey: KEY_A, row: next });
+    expect(mstApi.saveMstChanges.mock.calls[0][0]).toMatchObject({ source: 'row', changes: [{ op: 'update', row: next }] });
+    expect(store.getMSTMap()[0]).toMatchObject({ company: 'ACME Logistics', person_import: 'Nguyễn Văn A', status: MST_ASSIGNMENT_STATUS.ASSIGNED });
+    expect(server.state.history.some((entry) => entry.field === 'person_export' && entry.to === 'Lê B')).toBe(true);
+
+    const noChange = await store.saveMSTRow(next, { actor: 'tester', originalKey: KEY_A });
+    expect(noChange).toMatchObject({ ok: false, reason: 'no-change' });
+    expect(mstApi.saveMstChanges).toHaveBeenCalledTimes(1);
+  });
+
+  it('saveMSTRow thêm dòng mới và chỉ đổi tên công ty cũng được lưu', async () => {
+    const { store, mstApi, server } = createHarness([row()]);
+
+    const created = await store.saveMSTRow(row({ mst: '0107654321', company: 'Mới' }), { actor: 'tester' });
+    expect(created).toMatchObject({ ok: true, key: '0107654321__2024-09-01__', previousKey: null });
+    expect(mstApi.saveMstChanges.mock.calls[0][0].changes[0].op).toBe('create');
+
+    const renamed = await store.saveMSTRow(row({ company: 'ACME đổi tên' }), { actor: 'tester', originalKey: KEY_A });
+    expect(renamed.ok).toBe(true);
+    expect(server.state.rows.find((entry) => entry.mst === '0101234567').company).toBe('ACME đổi tên');
+  });
+
+  it('saveMSTRow: lỗi theo dòng của máy chủ thành kết quả có lý do; lỗi khác thì ném', async () => {
+    const { store, server, storage } = createHarness([row()]);
+    const before = storage.get('mst_rows_v2');
+    const attempt = () => store.saveMSTRow(row({ person_import: 'Bảo' }), { actor: 'tester', originalKey: KEY_A });
+
+    // Người khác vừa sửa dòng này trên máy chủ: cache của trình duyệt này đã cũ.
+    server.state.rows[0].person_export = 'Hương';
+    expect(await attempt()).toMatchObject({ ok: false, reason: 'stale' });
+    server.state.rows = [];
+    expect(await attempt()).toMatchObject({ ok: false, reason: 'not-found' });
+    server.state.failWith = { status: 409, code: 'mst_row_conflict', message: 'trùng' };
+    expect(await attempt()).toMatchObject({ ok: false, reason: 'conflict' });
+    server.state.failWith = { status: 400, code: 'invalid_request', message: 'Ngày phải theo dạng yyyy-mm-dd.' };
+    expect(await attempt()).toMatchObject({ ok: false, reason: 'invalid', message: 'Ngày phải theo dạng yyyy-mm-dd.' });
+    server.state.failWith = { status: 500, code: 'internal_error', message: 'Máy chủ gặp lỗi khi lưu. Vui lòng thử lại sau.' };
+    await expect(attempt()).rejects.toThrow('Máy chủ gặp lỗi khi lưu. Vui lòng thử lại sau.');
+    expect(storage.get('mst_rows_v2')).toBe(before);
+  });
+
+  it('đọc gán MST không gửi lệnh nào và không còn chuyển đổi khóa cũ mst_rows_v1', () => {
+    const { store, storage, mstApi, updateCachedItem } = createHarness([row()]);
+    storage.set('mst_rows_v1', JSON.stringify([row({ mst: '0100000009' })]));
+    expect(store.getMSTMap().map((entry) => entry.mst)).toEqual(['0101234567']);
+    expect(mstApi.saveMstChanges).not.toHaveBeenCalled();
+    expect(updateCachedItem).not.toHaveBeenCalled();
+    expect(storage.has('mst_rows_v1')).toBe(true);
   });
 
   it('resolves the effective row for a target date', async () => {

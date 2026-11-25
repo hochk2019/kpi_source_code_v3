@@ -46,7 +46,9 @@ import {
   createMstAssignmentAsyncReader,
   type MstAssignmentAsyncReader,
 } from '../modules/mst-assignments/mstAssignmentAsyncReader.js';
+import { createUnsupportedMstAssignmentsStore, type MstAssignmentsStore } from '../modules/mst-assignments/mstAssignmentsStore.js';
 import { PostgresMstAssignmentAsyncReader } from '../modules/mst-assignments/postgresMstAssignmentAsyncReader.js';
+import { PostgresMstAssignmentsStore } from '../modules/mst-assignments/postgresMstAssignmentsStore.js';
 import {
   createTeamRosterAsyncReader,
   type TeamRosterAsyncReader,
@@ -81,6 +83,7 @@ export interface RuntimePersistence {
   kpiRulesReader: KpiRulesAsyncReader;
   kpiRulesStore: KpiRulesStore;
   mstAssignmentsReader: MstAssignmentAsyncReader;
+  mstAssignmentsStore: MstAssignmentsStore;
   teamsReader: TeamRosterAsyncReader;
   teamsStore: TeamsStore;
   uiPreferencesStore: UiPreferencesStore;
@@ -174,6 +177,7 @@ export function createRuntimePersistence(
       kpiRulesReader: postgresKpiRulesReader,
       kpiRulesStore,
       mstAssignmentsReader: postgresMstAssignmentsReader,
+      mstAssignmentsStore: new PostgresMstAssignmentsStore(pool),
       teamsReader: postgresTeamsReader,
       teamsStore,
       uiPreferencesStore: new PostgresUiPreferencesStore(pool),
@@ -220,6 +224,7 @@ export function createRuntimePersistence(
     kpiRulesReader,
     kpiRulesStore,
     mstAssignmentsReader,
+    mstAssignmentsStore: createUnsupportedMstAssignmentsStore(),
     teamsReader,
     teamsStore,
     uiPreferencesStore: new SqliteUiPreferencesStore(dbFile),

@@ -41,7 +41,7 @@ export class TeamsService {
   async replaceRoster(actor: TeamsActor, payload: unknown): Promise<TeamsListResponse> {
     this.requireTeamsManage(actor);
     const roster = normalizeTeamRoster(payload);
-    const persisted = await this.store.writeRoster(roster);
+    const { roster: persisted } = await this.store.writeRosterWithSync(roster, { actor: actor.username });
     return mapRosterForClient(persisted);
   }
 

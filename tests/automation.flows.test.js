@@ -28,12 +28,13 @@ import { computeLicenseSnapshot, normalizeLicenseCode } from '../shared/licenseS
 
 import { createAccount, updateAccount, reloadAccounts, getAuth, listAccounts } from '@/auth/localAuth.js';
 
-import { clearStorageCache } from '@/lib/storageClient.js';
+import { clearStorageCache, getItem as getSharedItem } from '@/lib/storageClient.js';
 
 import { seedDeclRows, mergeDeclRowsViaPreview } from './helpers/seedDeclRows.js';
 import { installMockApi } from './helpers/mockApi.js';
 import { createKpiAdjustmentsFakeServer } from './helpers/kpiAdjustmentsFakeServer.js';
 import { createKpiRulesFakeServer } from './helpers/kpiRulesFakeServer.js';
+import { createMstAssignmentsFakeServer } from './helpers/mstAssignmentsFakeServer.js';
 
 
 
@@ -108,10 +109,18 @@ beforeEach(() => {
   // v4-save-paths 6.12: bộ quy tắc KPI đi qua API /api/v4/kpi-rules (máy chủ giả), không còn PUT shared-sync.
   const rulesServer = createKpiRulesFakeServer();
   const rulesHandler = ({ url, init }) => rulesServer.respond(url, init);
+  // v4-save-paths 8.22: gán MST đi qua API /api/v4/mst-assignments (máy chủ giả), không còn PUT shared-sync.
+  const mstServer = createMstAssignmentsFakeServer();
+  const mstWrite = ({ url, init }) => {
+    mstServer.setRows(JSON.parse(getSharedItem('mst_rows_v2') || '[]'));
+    return mstServer.respond(url, init);
+  };
   fetchMock = installMockApi({
     'POST /api/v4/kpi-adjustments': ({ url, init }) => adjustmentsServer.respond(url, init),
     'POST /api/v4/kpi-rules/sets': rulesHandler,
     'PUT /api/v4/kpi-rules/sets/:ruleId': rulesHandler,
+    'POST /api/v4/mst-assignments/batch': mstWrite,
+    'GET /api/v4/shared-sync/storage/mst_history_v1': ({ url, init }) => mstServer.respond(url, init),
   });
 
 });

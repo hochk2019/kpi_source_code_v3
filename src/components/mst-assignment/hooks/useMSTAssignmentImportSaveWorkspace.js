@@ -119,6 +119,7 @@ export default function useMSTAssignmentImportSaveWorkspace({
   isReadOnly,
   refreshHistory,
   rows,
+  originalRows,
   setOriginalRows,
   setRecentlyImportedKeys,
   setRows,
@@ -239,28 +240,45 @@ export default function useMSTAssignmentImportSaveWorkspace({
     const mstWarning = buildMstSaveConfirmMessage(collectRowsMstEntries(rows));
     if (mstWarning && !(await confirmFn(mstWarning, MST_SAVE_CONFIRM))) return;
 
+    // Chờ máy chủ xác nhận rồi mới nạp lại bảng và báo. `baseline` là dữ liệu lúc tải trang, để dòng người khác vừa
+    // thêm không bị coi là đã xóa.
+    let result;
     try {
-      persistRows(rows, {
+      result = await persistRows(rows, {
         actor,
         detail: "Cập nhật gán MST từ giao diện",
+        baseline: originalRows,
       });
-      refreshHistory();
-
-      const synced = sortMSTRows(loadRows()).map((row) =>
-        helpers.createRowState(row, {
-          originalKey: helpers.makeRowKey(row),
-          isNew: false,
-        })
-      );
-
-      setRows(synced);
-      setOriginalRows(synced);
-      setRecentlyImportedKeys(new Set());
-      alertFn("Lưu thành công!");
     } catch (error) {
       console.error(error);
-      alertFn("Lưu thất bại!");
+      alertFn(`Lưu thất bại: ${error?.message || "lỗi không rõ"}`);
+      return;
     }
+
+    refreshHistory();
+
+    const synced = sortMSTRows(loadRows()).map((row) =>
+      helpers.createRowState(row, {
+        originalKey: helpers.makeRowKey(row),
+        isNew: false,
+      })
+    );
+
+    setRows(synced);
+    setOriginalRows(synced);
+    setRecentlyImportedKeys(new Set());
+
+    const hqFailed = result?.hq?.failed ?? [];
+    if (hqFailed.length > 0) {
+      const reasons = hqFailed.map((entry) => `${entry.mst} – ${entry.message}`).join("; ");
+      alertFn(`Đã lưu gán MST. Chưa lưu được Đại lý HQ cho ${hqFailed.length} MST: ${reasons}. Vui lòng thử lại.`);
+      return;
+    }
+    if (result?.hq?.declarationsError) {
+      alertFn(`Đã lưu gán MST và Đại lý HQ. Chưa cập nhật được Đại lý HQ trên tờ khai (${result.hq.declarationsError}). Vui lòng thử lại.`);
+      return;
+    }
+    alertFn("Lưu thành công!");
   }, [
     actor,
     alertFn,
@@ -268,6 +286,7 @@ export default function useMSTAssignmentImportSaveWorkspace({
     helpers,
     isReadOnly,
     loadRows,
+    originalRows,
     persistRows,
     refreshHistory,
     rows,

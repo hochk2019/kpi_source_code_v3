@@ -122,7 +122,7 @@ export default function useMSTAssignmentRowCommitWorkspace({
   const rowHasChanges = useCallback((row) => getRowDiff(row).changed, [getRowDiff]);
 
   const commitRow = useCallback(
-    (row) => {
+    async (row) => {
       if (isReadOnly) {
         alertFn("Bạn không có quyền cập nhật dòng này.");
         return;
@@ -139,7 +139,7 @@ export default function useMSTAssignmentRowCommitWorkspace({
       delete payload.__isNew;
 
       try {
-        const result = saveMSTRow(payload, {
+        const result = await saveMSTRow(payload, {
           originalKey: row.__originalKey || null,
           actor,
           detail: "Cập nhật gán MST từ tab Gán MST",
@@ -157,6 +157,9 @@ export default function useMSTAssignmentRowCommitWorkspace({
               break;
             case "not-found":
               alertFn("Không tìm thấy bản ghi gốc. Hãy tải lại trang trước khi cập nhật.");
+              break;
+            case "stale":
+              alertFn("Dòng này đã được người khác chỉnh sửa. Vui lòng tải lại trang và thử lại.");
               break;
             case "no-change":
               alertFn("Không có thay đổi mới để lưu.");
@@ -205,10 +208,17 @@ export default function useMSTAssignmentRowCommitWorkspace({
         });
 
         refreshHistory?.();
-        alertFn("Đã lưu thay đổi cho dòng này.");
+        // Đại lý HQ của MST này lưu riêng: lỗi ở bước đó được báo kèm, không che việc dòng gán MST đã lưu.
+        const hqFailed = result.hq?.failed ?? [];
+        const hqNote = hqFailed.length > 0
+          ? ` Chưa lưu được Đại lý HQ: ${hqFailed.map((entry) => entry.message).join("; ")}.`
+          : result.hq?.declarationsError
+            ? ` Chưa cập nhật được Đại lý HQ trên tờ khai (${result.hq.declarationsError}).`
+            : "";
+        alertFn(`Đã lưu thay đổi cho dòng này.${hqNote}`);
       } catch (error) {
         console.error("saveMSTRow error", error);
-        alertFn("Không thể lưu dòng này. Vui lòng thử lại sau.");
+        alertFn(error?.message || "Không thể lưu dòng này. Vui lòng thử lại sau.");
       }
     },
     [

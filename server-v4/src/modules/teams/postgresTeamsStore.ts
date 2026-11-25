@@ -4,8 +4,9 @@ import type { Pool } from 'pg';
 
 import { stripDiacritics } from '../../legacy/legacy-normalizers.js';
 import { withPgTransaction } from '../../persistence/postgresTransaction.js';
+import { syncMstAssignmentsWithRoster } from '../mst-assignments/mstRosterSync.js';
 import { cloneTeamRoster, normalizeTeamRoster, type TeamRoster } from './teamRosterDocument.js';
-import type { TeamsStore } from './teamsStore.js';
+import type { TeamRosterWriteResult, TeamsStore } from './teamsStore.js';
 
 type PoolLike = Pick<Pool, 'query'> & Partial<Pick<Pool, 'connect'>>;
 
@@ -145,6 +146,10 @@ export class PostgresTeamsStore implements TeamsStore {
   constructor(private readonly pool: PoolLike) {}
 
   async writeRoster(roster: TeamRoster): Promise<TeamRoster> {
+    return (await this.writeRosterWithSync(roster, { actor: 'system' })).roster;
+  }
+
+  async writeRosterWithSync(roster: TeamRoster, options: { actor?: string } = {}): Promise<TeamRosterWriteResult> {
     await this.ensureInitialized();
 
     const normalized = normalizeTeamRoster(roster);
@@ -192,7 +197,11 @@ export class PostgresTeamsStore implements TeamsStore {
       await client.query(DELETE_STALE_TEAM_MEMBERS_SQL, [keptMemberIds, ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
       await client.query(DELETE_STALE_TEAMS_SQL, [teamRows.map((team) => team.rowId), ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
 
-      return cloneTeamRoster(normalized);
+      // Đồng bộ gán MST trong cùng giao dịch (đã giữ khóa `team_roster`, giờ mới lấy khóa `mst_assignments`):
+      // nhân viên đổi tên hoặc chuyển tổ thì dòng gán MST đổi theo; đồng bộ lỗi thì Tổ đội cũng không lưu.
+      const mstSync = await syncMstAssignmentsWithRoster(client, { actor: options.actor ?? 'system', now: updatedAt });
+
+      return { roster: cloneTeamRoster(normalized), mstSync };
     });
   }
 

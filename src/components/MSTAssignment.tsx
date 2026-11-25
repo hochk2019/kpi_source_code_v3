@@ -263,6 +263,7 @@ export default function MSTAssignment({ canEdit = true, currentUser = null }: MS
     isReadOnly,
     refreshHistory,
     rows,
+    originalRows,
     setOriginalRows,
     setRecentlyImportedKeys,
     setRows,

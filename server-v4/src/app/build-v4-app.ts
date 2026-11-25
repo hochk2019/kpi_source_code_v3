@@ -338,7 +338,15 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     }
 
     if (domainModule.id === 'mst-assignments') {
-      app.use(domainModule.basePath, buildMstAssignmentsRouter(domainModule, persistence.mstAssignmentsReader));
+      app.use(
+        domainModule.basePath,
+        buildMstAssignmentsRouter(
+          domainModule,
+          persistence.mstAssignmentsReader,
+          persistence.mstAssignmentsStore,
+          persistence.authStore,
+        ),
+      );
       continue;
     }
 

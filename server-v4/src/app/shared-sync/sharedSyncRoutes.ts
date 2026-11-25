@@ -12,8 +12,10 @@ import {
   buildSharedSyncBootstrapResponse,
   normalizeSharedSyncRawValue,
   readSharedSyncValue,
-  writeSharedSyncValue,
+  writeSharedSyncEntry,
 } from './sharedSyncStorage.js';
+
+const TEAM_ROSTER_STORAGE_KEY = 'team_roster_v1';
 
 const sharedSyncWriteSchema = z.object({
   value: z.unknown().nullable(),
@@ -89,10 +91,15 @@ export function buildSharedSyncRouter(persistence: RuntimePersistence, authStore
     const startedAt = Date.now();
 
     try {
-      await requireSharedSyncUser(authService, getSessionTokenFromRequest(req));
+      const user = await requireSharedSyncUser(authService, getSessionTokenFromRequest(req));
       const key = `${req.params.key ?? ''}`.trim();
+      // Lưu Tổ đội cần quyền quản lý tổ đội, giống PUT /api/v4/teams.
+      if (key === TEAM_ROSTER_STORAGE_KEY && !user.permissions?.teamsEdit && !user.permissions?.accountManage) {
+        throw new AuthHttpError(403, 'forbidden', 'Bạn không có quyền quản lý tổ đội.');
+      }
       const payload = sharedSyncWriteSchema.parse(req.body ?? {});
-      const value = await writeSharedSyncValue(persistence, key, payload.value);
+      const entry = await writeSharedSyncEntry(persistence, key, payload.value, { username: user.username });
+      const value = entry?.value;
       if (respondUnknownSharedSyncKey(res, key, value, requestId, startedAt)) {
         return;
       }
@@ -103,6 +110,7 @@ export function buildSharedSyncRouter(persistence: RuntimePersistence, authStore
         value,
         raw: normalizeSharedSyncRawValue(value),
         meta: {
+          ...entry?.meta,
           requestId,
           durationMs: Date.now() - startedAt,
         },

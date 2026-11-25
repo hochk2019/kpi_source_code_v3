@@ -6,6 +6,7 @@ import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { readTeamRosterSnapshot } from '@kpi/backend-shared/persistence';
+import { createNoopTeamsStore } from '../../server-v4/src/modules/teams/noopTeamsStore.ts';
 import { SqliteTeamsStore } from '../../server-v4/src/modules/teams/sqliteTeamsStore.ts';
 
 const tempFiles = [];
@@ -153,3 +154,26 @@ function readStoredRoster(database) {
   const row = database.prepare('SELECT value FROM kv_store WHERE key = ?').get('team_roster_v1');
   return row?.value ? JSON.parse(row.value) : null;
 }
+
+// v4-save-paths 8.8: chế độ lưu dự phòng lưu Tổ đội như cũ và nói rõ là chưa đồng bộ gán MST.
+describe('writeRosterWithSync ngoài PostgreSQL (v4-save-paths 8.8)', () => {
+  it('SQLite: roster lưu được, mstSync báo unsupported', async () => {
+    const dbFile = createRuntimeDb();
+    const store = new SqliteTeamsStore(dbFile);
+
+    const result = await store.writeRosterWithSync({ version: 1, teams: [{ id: 'ops', name: 'Operations', members: [{ name: 'Dung' }] }] }, { actor: 'admin' });
+
+    const expected = { version: 1, teams: [{ id: 'team-ops', name: 'Operations', members: [{ id: 'team-ops-dung', name: 'Dung' }] }] };
+    expect(result).toEqual({ roster: expected, mstSync: { status: 'unsupported', updatedRows: 0, historyCount: 0 } });
+    const database = new Database(dbFile);
+    try {
+      expect(readTeamRosterSnapshot(database)).toEqual(expected);
+    } finally {
+      database.close();
+    }
+  });
+
+  it('noop: báo lỗi chưa cấu hình như writeRoster', async () => {
+    await expect(createNoopTeamsStore().writeRosterWithSync({ version: 1, teams: [] })).rejects.toThrow('Teams write store is not configured.');
+  });
+});

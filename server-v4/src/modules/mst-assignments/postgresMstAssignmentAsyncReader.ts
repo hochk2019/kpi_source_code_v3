@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 
 import type { MstAssignmentAsyncReader } from './mstAssignmentAsyncReader.js';
 import type { BusinessSnapshotSourceKind } from '../../persistence/businessSnapshotReader.js';
+import { MST_ROW_PROJECTION_SQL } from './postgresMstAssignmentsStore.js';
 
 type PoolLike = Pick<Pool, 'query'>;
 
@@ -16,21 +17,24 @@ type MstAssignmentRow = {
   status?: unknown;
 };
 
+// Cùng phép chiếu với đường ghi (postgresMstAssignmentsStore): tên theo khóa ngoại tới Tổ đội, không còn thì theo tên
+// đã lưu; PostgreSQL lưu khoảng ngày dạng [từ, đến+1) nên ngày kết thúc đọc ra là `upper - 1`.
 const READ_MST_ASSIGNMENTS_SQL =
-  'SELECT ' +
-  'ma.tax_code AS mst, ' +
-  'ma.company_name AS company, ' +
-  'COALESCE(import_member.full_name, \'\') AS person_import, ' +
-  'COALESCE(export_member.full_name, \'\') AS person_export, ' +
-  'COALESCE(team_ref.name, \'\') AS team, ' +
-  "COALESCE(lower(ma.valid_during)::text, '') AS effective_from, " +
-  "CASE WHEN upper_inf(ma.valid_during) THEN '' ELSE COALESCE(upper(ma.valid_during)::text, '') END AS effective_to, " +
-  "COALESCE(ma.status, '') AS status " +
-  'FROM mst_assignments ma ' +
-  'LEFT JOIN team_members import_member ON import_member.id = ma.import_member_id ' +
-  'LEFT JOIN team_members export_member ON export_member.id = ma.export_member_id ' +
-  'LEFT JOIN teams team_ref ON team_ref.id = ma.team_id ' +
-  'ORDER BY ma.tax_code ASC, lower(ma.valid_during) ASC, upper(ma.valid_during) ASC';
+  `${MST_ROW_PROJECTION_SQL} ` +
+  'ORDER BY ma.tax_code ASC, lower(ma.valid_during) ASC NULLS FIRST, upper(ma.valid_during) ASC NULLS LAST';
+
+const READ_MST_HISTORY_SQL =
+  'SELECT id, tax_code, event_type, payload, actor_username, occurred_at ' +
+  'FROM mst_assignment_events ORDER BY occurred_at DESC, id DESC LIMIT $1';
+
+type MstEventRow = {
+  id?: unknown;
+  tax_code?: unknown;
+  event_type?: unknown;
+  payload?: unknown;
+  actor_username?: unknown;
+  occurred_at?: unknown;
+};
 
 export class PostgresMstAssignmentAsyncReader implements MstAssignmentAsyncReader {
   private readonly sourceKind: Extract<BusinessSnapshotSourceKind, 'dual-write' | 'relational-store'>;
@@ -72,11 +76,35 @@ export class PostgresMstAssignmentAsyncReader implements MstAssignmentAsyncReade
           status: normalizeText(row.status),
         }));
       }
-    } catch {
+    } catch (error) {
       // Fall back to the SQLite compatibility reader while Postgres backfill is incomplete.
+      console.error('[mst-assignments] relational read failed', error instanceof Error ? error.message : error);
     }
 
     return this.fallbackReader.readMstAssignmentRows();
+  }
+
+  async readHistoryEntries(limit = 500): Promise<unknown[]> {
+    try {
+      const result = await this.pool.query<MstEventRow>(READ_MST_HISTORY_SQL, [limit]);
+      return (result.rows ?? []).map((row) => {
+        const payload = (row.payload && typeof row.payload === 'object' ? row.payload : {}) as Record<string, unknown>;
+        return {
+          id: `mst-evt-${row.id}`,
+          mst: normalizeText(row.tax_code),
+          field: normalizeText(payload.field),
+          from: normalizeText(payload.from),
+          to: normalizeText(payload.to),
+          actor: normalizeText(row.actor_username),
+          timestamp: row.occurred_at instanceof Date ? row.occurred_at.toISOString() : normalizeText(row.occurred_at),
+          rowKey: normalizeText(payload.rowKey),
+          type: normalizeText(row.event_type),
+        };
+      });
+    } catch (error) {
+      console.error('[mst-assignments] history read failed', error instanceof Error ? error.message : error);
+      return [];
+    }
   }
 }
 

@@ -126,10 +126,20 @@ import * as auth from '@/auth/localAuth.js';
 import { saveDeclRows } from '@/lib/store.js';
 import { seedDeclRows, mergeDeclRowsViaPreview } from './helpers/seedDeclRows.js';
 import { createKpiAdjustmentsFakeServer } from './helpers/kpiAdjustmentsFakeServer.js';
+import { createMstAssignmentsFakeServer } from './helpers/mstAssignmentsFakeServer.js';
 
 
 
+// v4-save-paths 8.22: lưu gán MST đi qua API /api/v4/mst-assignments (máy chủ giả), không còn PUT shared-sync.
+// Máy chủ giả lấy dữ liệu đang lưu theo cache mà test đã gieo, như khi chỉ có một trình duyệt làm việc.
+const mstServer = createMstAssignmentsFakeServer();
 const defaultFetchImpl = (url, options = {}) => {
+  const isMstWrite = /\/api\/v4\/mst-assignments\//.test(String(url));
+  if (isMstWrite || /\/storage\/mst_history_v1$/.test(String(url))) {
+    if (isMstWrite) mstServer.setRows(JSON.parse(sharedGetItem(MST_KEY) || '[]'));
+    const response = mstServer.respond(url, options);
+    if (response) return Promise.resolve(response);
+  }
 
   if ((options.method || 'GET').toUpperCase() === 'GET') {
 
@@ -170,6 +180,7 @@ beforeEach(() => {
   fetchSpy.mockImplementation(defaultFetchImpl);
 
   clearStorageCache();
+  mstServer.reset([]);
 
 });
 
@@ -516,179 +527,21 @@ describe('rules persistence facade', () => {
 
 
 
-describe('legacy MST migration', () => {
+// đổi có chủ đích: v4-save-paths 8.16. Máy chủ v4 không bao giờ trả khóa cũ mst_rows_v1; đường chuyển đổi cũ chỉ còn
+// là mã chết và lại ghi qua shared-sync, nên đã bỏ. Đọc gán MST không gửi lệnh nào.
+describe('khóa cũ mst_rows_v1', () => {
+  it('không còn được chuyển đổi; đọc gán MST không ghi gì', async () => {
+    await sharedSetItem('mst_rows_v1', JSON.stringify({ rows: [{ mst: '0101234567', company: 'Công ty Alpha', effective_from: '2024-01-05' }] }));
+    await sharedSetItem(MST_KEY, JSON.stringify([{ mst: '0201234567', company: 'Công ty Beta', effective_from: '2024-02-01' }]));
+    fetchSpy.mockClear();
 
-  const LEGACY_MST_KEY = 'mst_rows_v1';
+    expect(getMSTMap().map((row) => row.mst)).toEqual(['0201234567']);
+    await new Promise((r) => setTimeout(r, 0));
 
-
-
-  beforeEach(async () => {
-
-    await sharedSetItem(LEGACY_MST_KEY, null);
-
-    await sharedSetItem(MST_KEY, JSON.stringify([]));
-
-    await sharedSetItem(AUDIT_KEY, JSON.stringify([]));
-
+    expect(getMSTMap().map((row) => row.mst)).toEqual(['0201234567']);
+    expect(sharedGetItem('mst_rows_v1')).not.toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
-
-
-
-  it('migrates dữ liệu mst_rows_v1 và giữ nguyên dòng đã có', async () => {
-
-    await sharedSetItem(
-
-      LEGACY_MST_KEY,
-
-      JSON.stringify({
-
-        rows: [
-
-          {
-
-            mst: '0101234567',
-
-            company: 'Công ty Alpha',
-
-            nguoi_phu_trach_nhap: 'Ngọc Anh',
-
-            nguoi_phu_trach_xuat: 'Bảo Bình',
-
-            effective_from: '2024-01-05',
-
-          },
-
-          {
-
-            mst: '0201234567',
-
-            company: 'Công ty Beta',
-
-            nguoiPhuTrachNhap: 'Trí',
-
-            nguoiPhuTrachXuat: 'Minh',
-
-            effective_from: '2024-02-01',
-
-          },
-
-        ],
-
-      })
-
-    );
-
-
-
-    await sharedSetItem(
-
-      MST_KEY,
-
-      JSON.stringify([
-
-        {
-
-          mst: '0201234567',
-
-          company: 'Công ty Beta',
-
-          person_import: 'Trí',
-
-          person_export: 'Minh',
-
-          team: 'Team Ocean',
-
-          effective_from: '2024-02-01',
-
-          effective_to: '',
-
-          status: MST_ASSIGNMENT_STATUS.ASSIGNED,
-
-        },
-
-      ])
-
-    );
-
-
-
-    // Trigger migration (fire-and-forget inside getMSTMap)
-    getMSTMap();
-    // Wait for async migration to complete
-    await new Promise((r) => setTimeout(r, 50));
-
-    const rows = getMSTMap();
-
-    expect(rows).toHaveLength(2);
-
-
-
-    const migrated = rows.find((row) => row.mst === '0101234567');
-
-    expect(migrated).toMatchObject({
-
-      mst: '0101234567',
-
-      company: 'Công ty Alpha',
-
-      person_import: 'Ngọc Anh',
-
-      person_export: 'Bảo Bình',
-
-      team: '',
-
-      effective_from: '2024-01-05',
-
-      effective_to: '',
-
-      status: MST_ASSIGNMENT_STATUS.ASSIGNED,
-
-    });
-
-
-
-    const existing = rows.find((row) => row.mst === '0201234567');
-
-    expect(existing).toMatchObject({
-
-      team: 'Team Ocean',
-
-      status: MST_ASSIGNMENT_STATUS.ASSIGNED,
-
-      effective_from: '2024-02-01',
-
-      effective_to: '',
-
-    });
-
-
-
-    expect(sharedGetItem(LEGACY_MST_KEY)).toBeNull();
-
-
-
-    const auditLogs = getAuditLogs(5);
-
-    const migrationLog = auditLogs.find((entry) => entry.action === 'mst.migrate.v1-v2');
-
-    expect(migrationLog).toBeTruthy();
-
-    expect(migrationLog.detail).toContain('1/2');
-
-    expect(migrationLog.meta).toMatchObject({
-
-      legacyTotal: 2,
-
-      converted: 2,
-
-      added: 1,
-
-      skippedDuplicate: 1,
-
-    });
-
-  });
-
 });
 
 

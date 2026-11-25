@@ -3,6 +3,30 @@ export const HQ_HISTORY_LIMIT = 500;
 const DECL_PATCH_BATCH_SIZE = 200;
 const AGENCY_SPLIT_REGEX = /[\s,;|\n]+/;
 
+const HQ_SAVE_STEP_LABELS = Object.freeze({
+  "mst-company": "tên công ty ở Gán MST",
+  declarations: "Đại lý HQ trên tờ khai",
+});
+
+/** Đại lý HQ đã lưu xong nhưng một bước kéo theo (tên công ty ở Gán MST, Đại lý HQ trên tờ khai) chưa chạy được. */
+export class HqSaveStepError extends Error {
+  constructor(failedSteps) {
+    super("Đã lưu Đại lý HQ nhưng chưa cập nhật xong dữ liệu liên quan.");
+    this.name = "HqSaveStepError";
+    this.agenciesSaved = true;
+    this.failedSteps = failedSteps;
+  }
+}
+
+/** Câu hiện cho người dùng: nói rõ Đại lý HQ đã lưu và bước nào chưa xong; lỗi khác trả nguyên câu của lỗi. */
+export function formatHqSaveStepError(error) {
+  if (!(error instanceof HqSaveStepError)) {
+    return error?.message || "";
+  }
+  const steps = error.failedSteps.map((entry) => `${HQ_SAVE_STEP_LABELS[entry.step] || entry.step} (${entry.message})`);
+  return `Đã lưu Đại lý HQ. Chưa cập nhật được: ${steps.join("; ")}. Vui lòng thử lại.`;
+}
+
 export function createHQAgencyStore({
   getItem = () => null,
   declarationsWriteApi = null,
@@ -15,7 +39,7 @@ export function createHQAgencyStore({
   normalizeMST = (value) => String(value ?? "").replace(/\D/g, ""),
   safeParse = (_json, fallback) => fallback,
   getMSTMap = () => [],
-  upsertMSTRows = () => [],
+  syncMstCompanyNames = async () => ({ updated: 0, rows: [] }),
   getDeclRows = () => [],
   hqKey = "hq_agencies_v1",
   hqHistoryKey = "hq_history_v1",
@@ -192,6 +216,37 @@ export function createHQAgencyStore({
     });
   }
 
+  /** Cập nhật Đại lý HQ trên các tờ khai đang có theo `agencyByMst` (Map MST → Đại lý HQ); PATCH theo lô 200 dòng. */
+  async function syncDeclarationsWithAgencies(agencyByMst, { actor = "system" } = {}) {
+    const existingDecls = getDeclRows();
+    const reannotatedDecls = applyAgenciesToDeclRows(existingDecls, agencyByMst);
+    const agencyOf = (row) => normalizeStr(row?.agency ?? "");
+    const patches = [];
+    const cacheRows = existingDecls.slice();
+
+    reannotatedDecls.forEach((row, index) => {
+      if (row === existingDecls[index]) return;
+      if (agencyOf(row) === agencyOf(existingDecls[index])) return;
+      const key = getDeclarationKey(row);
+      if (!key) return;
+      patches.push({ key, updates: { agency: row.agency } });
+      cacheRows[index] = row;
+    });
+    if (patches.length === 0) return 0;
+
+    if (typeof patchDeclRows !== "function") {
+      throw new Error("patchDeclRows chưa được cấu hình cho hqAgencyStore.");
+    }
+    for (let i = 0; i < patches.length; i += DECL_PATCH_BATCH_SIZE) {
+      await patchDeclRows(patches.slice(i, i + DECL_PATCH_BATCH_SIZE), {
+        actor,
+        detail: "Đồng bộ Đại lý HQ với dữ liệu tờ khai hiện có",
+      });
+    }
+    updateCachedItem(declKey, JSON.stringify(cacheRows));
+    return patches.length;
+  }
+
   async function upsertHQAgencies(rows, { actor = "system", detail = "" } = {}) {
     const previousRows = getHQAgencies();
     const sanitized = Array.isArray(rows) ? rows.map(sanitizeAgencyRow).filter(Boolean) : [];
@@ -251,52 +306,29 @@ export function createHQAgencyStore({
     }
 
     const finalByMst = new Map(finalRows.map((row) => [row.mst, row]));
-    const mstRows = getMSTMap();
-    let mstChanged = false;
 
-    const syncedMst = mstRows.map((row) => {
-      const info = finalByMst.get(row.mst);
-      if (!info || !info.company) return row;
-      if (normalizeStr(row.company) === info.company) return row;
-      mstChanged = true;
-      return { ...row, company: info.company };
-    });
-
-    if (mstChanged) {
-      await Promise.resolve(upsertMSTRows(syncedMst, {
-        actor,
-        detail: "Đồng bộ tên công ty theo Đại lý HQ",
-      }));
-    }
-
-    const existingDecls = getDeclRows();
-    const reannotatedDecls = applyAgenciesToDeclRows(existingDecls, finalByMst);
-    const declChanged = reannotatedDecls.some((row, index) => row !== existingDecls[index]);
-
-    if (declChanged) {
-      const agencyOf = (row) => normalizeStr(row?.agency ?? "");
-      const patches = [];
-      const cacheRows = existingDecls.slice();
-      reannotatedDecls.forEach((row, index) => {
-        if (row === existingDecls[index]) return;
-        if (agencyOf(row) === agencyOf(existingDecls[index])) return;
-        const key = getDeclarationKey(row);
-        if (!key) return;
-        patches.push({ key, updates: { agency: row.agency } });
-        cacheRows[index] = row;
-      });
-      if (patches.length > 0) {
-        if (typeof patchDeclRows !== "function") {
-          throw new Error("patchDeclRows chưa được cấu hình cho hqAgencyStore.");
-        }
-        for (let i = 0; i < patches.length; i += DECL_PATCH_BATCH_SIZE) {
-          await patchDeclRows(patches.slice(i, i + DECL_PATCH_BATCH_SIZE), {
-            actor,
-            detail: "Đồng bộ Đại lý HQ với dữ liệu tờ khai hiện có",
-          });
-        }
-        updateCachedItem(declKey, JSON.stringify(cacheRows));
+    // Đại lý HQ đã lưu xong. Hai bước kéo theo chạy lần lượt và đều chạy dù bước trước lỗi; bước lỗi được báo đích danh.
+    const failedSteps = [];
+    try {
+      const items = [];
+      for (const row of getMSTMap()) {
+        const info = finalByMst.get(row.mst);
+        if (!info || !info.company || normalizeStr(row.company) === info.company) continue;
+        if (!items.some((item) => item.mst === row.mst)) items.push({ mst: row.mst, company: info.company });
       }
+      if (items.length > 0) {
+        await syncMstCompanyNames(items, { actor });
+      }
+    } catch (error) {
+      failedSteps.push({ step: "mst-company", message: error?.message || "lỗi không rõ" });
+    }
+    try {
+      await syncDeclarationsWithAgencies(finalByMst, { actor });
+    } catch (error) {
+      failedSteps.push({ step: "declarations", message: error?.message || "lỗi không rõ" });
+    }
+    if (failedSteps.length > 0) {
+      throw new HqSaveStepError(failedSteps);
     }
 
     return finalRows.length;
@@ -362,6 +394,7 @@ export function createHQAgencyStore({
     mapHQAgenciesByMST,
     parseAgencyList,
     saveHQAgencyRow,
+    syncDeclarationsWithAgencies,
     upsertHQAgencies,
   };
 }

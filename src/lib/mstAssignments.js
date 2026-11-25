@@ -3,10 +3,47 @@ export const MST_ASSIGNMENT_STATUS = Object.freeze({
   ASSIGNED: "Đã gán nhân viên",
 });
 
+const MST_ROW_FIELDS = ["mst", "company", "person_import", "person_export", "team", "effective_from", "effective_to", "status"];
+const fieldText = (value) => String(value ?? "").trim();
+const toWireRow = (row) => Object.fromEntries(MST_ROW_FIELDS.map((field) => [field, fieldText(row?.[field])]));
+const wireKey = (row) => `${fieldText(row?.mst)}__${fieldText(row?.effective_from)}__${fieldText(row?.effective_to)}`;
+const sameWireRow = (a, b) => MST_ROW_FIELDS.every((field) => a[field] === b[field]);
+const SERVER_ROW_ERROR_REASONS = Object.freeze({
+  mst_row_conflict: "conflict",
+  mst_row_not_found: "not-found",
+  mst_row_stale: "stale",
+  invalid_request: "invalid",
+});
+
+/**
+ * Lô thay đổi gửi máy chủ, so theo khóa dòng (MST + ngày bắt đầu + ngày kết thúc) trên các dòng đã chuẩn hóa:
+ * chỉ có ở `nextRows` → create; chỉ có ở `baselineRows` → delete; có ở cả hai và khác ít nhất một trường → update.
+ * Dòng giống hệt không được gửi. `update`/`delete` kèm `expected` (dòng gốc) để máy chủ nhận ra dòng đã bị người khác sửa.
+ */
+export function buildMstChanges(baselineRows, nextRows, resolveExpected = (row) => row) {
+  const toMap = (rows) => new Map((Array.isArray(rows) ? rows : []).map((row) => [wireKey(row), toWireRow(row)]));
+  const baseline = toMap(baselineRows);
+  const next = toMap(nextRows);
+  const keyOf = (row) => ({ mst: row.mst, effective_from: row.effective_from, effective_to: row.effective_to });
+  const changes = [];
+  for (const [key, row] of baseline) {
+    if (!next.has(key)) changes.push({ op: "delete", key: keyOf(row), expected: resolveExpected(row) });
+  }
+  for (const [key, row] of next) {
+    const before = baseline.get(key);
+    if (before && !sameWireRow(before, row)) changes.push({ op: "update", key: keyOf(before), expected: resolveExpected(before), row });
+  }
+  for (const [key, row] of next) {
+    if (!baseline.has(key)) changes.push({ op: "create", row });
+  }
+  return changes;
+}
+
 export function createMSTAssignmentStore({
   getItem = () => null,
-  setItem = () => { },
-  removeItem = () => { },
+  updateCachedItem = () => { },
+  refreshSharedKeys = async () => { },
+  mstApi = null,
   pushAuditLog = null,
   normalizeStr = (value) => String(value ?? "").trim(),
   normalizeMST = (value) => String(value ?? "").replace(/\D/g, ""),
@@ -15,15 +52,12 @@ export function createMSTAssignmentStore({
   pickFirstValue = (_source, _keys, fallback) => fallback,
   safeParse = (_json, fallback) => fallback,
   mstKey = "mst_rows_v2",
-  legacyMstKey = "mst_rows_v1",
   mstHistoryKey = "mst_history_v1",
   historyLimit = 500,
 } = {}) {
-  const trackedFields = ["person_import", "person_export", "effective_from", "effective_to"];
   const mstStatusLookup = new Map(
     Object.values(MST_ASSIGNMENT_STATUS).map((label) => [normalizeName(label), label]),
   );
-  let legacyMSTMigrated = false;
 
   function sanitizeMSTStatus(value) {
     const raw = normalizeStr(value);
@@ -68,20 +102,6 @@ export function createMSTAssignmentStore({
     return `${mst || ""}__${effective}__${effectiveTo}`;
   }
 
-  function createMSTHistoryEntry({ mst, field, from, to, actor, timestamp, rowKey, type }) {
-    return {
-      id: `mst-${rowKey || mst}-${field}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      mst: normalizeMST(mst),
-      field,
-      from: normalizeStr(from),
-      to: normalizeStr(to),
-      actor: actor || "system",
-      timestamp,
-      rowKey: rowKey || makeMSTRowKey({ mst, effective_from: "", effective_to: "" }),
-      type: type || "update",
-    };
-  }
-
   function getMSTHistoryEntries(limit = historyLimit) {
     const raw = safeParse(getItem(mstHistoryKey), []);
     const entries = Array.isArray(raw) ? raw : [];
@@ -118,22 +138,6 @@ export function createMSTAssignmentStore({
       return normalized;
     }
     return normalized.slice(0, limit);
-  }
-
-  async function appendMSTHistoryEntries(entries) {
-    if (!entries?.length) return;
-
-    const existing = getMSTHistoryEntries();
-    const merged = [...entries, ...existing]
-      .filter(Boolean)
-      .sort((a, b) => {
-        const timeA = new Date(a?.timestamp || 0).getTime();
-        const timeB = new Date(b?.timestamp || 0).getTime();
-        return timeB - timeA;
-      })
-      .slice(0, historyLimit);
-
-    await setItem(mstHistoryKey, JSON.stringify(merged));
   }
 
   function sanitizeMSTRow(rowInput) {
@@ -197,195 +201,7 @@ export function createMSTAssignmentStore({
     return sanitized;
   }
 
-  function diffMSTRows(prevRows, nextRows, actor) {
-    const prevMap = new Map();
-    for (const row of Array.isArray(prevRows) ? prevRows : []) {
-      prevMap.set(makeMSTRowKey(row), row);
-    }
-
-    const nextMap = new Map();
-    for (const row of Array.isArray(nextRows) ? nextRows : []) {
-      nextMap.set(makeMSTRowKey(row), row);
-    }
-
-    const timestamp = new Date().toISOString();
-    const actorName = normalizeStr(actor) || "system";
-    const entries = [];
-
-    for (const [key, row] of nextMap) {
-      const prev = prevMap.get(key);
-      if (!prev) {
-        for (const field of trackedFields) {
-          const value = normalizeStr(row?.[field]);
-          if (!value) continue;
-          entries.push(
-            createMSTHistoryEntry({
-              mst: row.mst,
-              field,
-              from: "",
-              to: value,
-              actor: actorName,
-              timestamp,
-              rowKey: key,
-              type: "create",
-            }),
-          );
-        }
-        continue;
-      }
-
-      for (const field of trackedFields) {
-        const prevValue = normalizeStr(prev?.[field]);
-        const nextValue = normalizeStr(row?.[field]);
-        if (prevValue === nextValue) continue;
-        entries.push(
-          createMSTHistoryEntry({
-            mst: row.mst,
-            field,
-            from: prevValue,
-            to: nextValue,
-            actor: actorName,
-            timestamp,
-            rowKey: key,
-            type: "update",
-          }),
-        );
-      }
-    }
-
-    for (const [key, row] of prevMap) {
-      if (nextMap.has(key)) continue;
-      for (const field of trackedFields) {
-        const prevValue = normalizeStr(row?.[field]);
-        if (!prevValue) continue;
-        entries.push(
-          createMSTHistoryEntry({
-            mst: row.mst,
-            field,
-            from: prevValue,
-            to: "",
-            actor: actorName,
-            timestamp,
-            rowKey: key,
-            type: "delete",
-          }),
-        );
-      }
-    }
-
-    return entries;
-  }
-
-  async function migrateLegacyMSTRows() {
-    const rawValue = getItem(legacyMstKey);
-    if (rawValue === null || rawValue === undefined) {
-      return null;
-    }
-
-    try {
-      const parsed = safeParse(rawValue, null);
-      const legacyRows = Array.isArray(parsed)
-        ? parsed
-        : parsed && typeof parsed === "object" && Array.isArray(parsed.rows)
-          ? parsed.rows
-          : [];
-      const legacyTotal = Array.isArray(legacyRows) ? legacyRows.length : 0;
-
-      if (!legacyTotal) {
-        await removeItem(legacyMstKey);
-        if (typeof pushAuditLog === "function") {
-          pushAuditLog({
-            actor: "system",
-            action: "mst.migrate.v1-v2",
-            detail: "Phát hiện khoá mst_rows_v1 nhưng không có bản ghi hợp lệ để chuyển đổi",
-            meta: { legacyTotal: 0, converted: 0, added: 0 },
-          });
-        }
-        return { migrated: 0, total: 0 };
-      }
-
-      const sanitizedLegacy = legacyRows.map((row) => sanitizeMSTRow(row)).filter(Boolean);
-      const convertedCount = sanitizedLegacy.length;
-      const skippedInvalid = legacyTotal - convertedCount;
-
-      if (!convertedCount) {
-        await removeItem(legacyMstKey);
-        if (typeof pushAuditLog === "function") {
-          pushAuditLog({
-            actor: "system",
-            action: "mst.migrate.v1-v2",
-            detail: `Không thể migrate ${legacyTotal} bản ghi gán MST do dữ liệu không hợp lệ`,
-            meta: { legacyTotal, converted: 0, added: 0, skippedInvalid: legacyTotal },
-            result: "error",
-          });
-        }
-        return { migrated: 0, total: legacyTotal };
-      }
-
-      const currentRaw = safeParse(getItem(mstKey), []);
-      const currentSanitized = Array.isArray(currentRaw)
-        ? currentRaw.map((row) => sanitizeMSTRow(row)).filter(Boolean)
-        : [];
-      const currentMap = new Map(currentSanitized.map((row) => [makeMSTRowKey(row), row]));
-
-      let added = 0;
-      for (const row of sanitizedLegacy) {
-        const key = makeMSTRowKey(row);
-        if (currentMap.has(key)) {
-          continue;
-        }
-        currentMap.set(key, row);
-        added += 1;
-      }
-
-      if (added > 0) {
-        const nextRows = Array.from(currentMap.values()).sort(compareMSTRows);
-        await setItem(mstKey, JSON.stringify(nextRows));
-      }
-
-      await removeItem(legacyMstKey);
-      if (typeof pushAuditLog === "function") {
-        pushAuditLog({
-          actor: "system",
-          action: "mst.migrate.v1-v2",
-          detail: `Di chuyển ${added}/${legacyTotal} bản ghi gán MST từ khoá cũ sang định dạng mới`,
-          meta: {
-            legacyTotal,
-            converted: convertedCount,
-            added,
-            skippedInvalid,
-            skippedDuplicate: convertedCount - added,
-            totalAfter: currentMap.size,
-          },
-        });
-      }
-
-      return { migrated: added, total: legacyTotal };
-    } catch (err) {
-      console.error("Không thể migrate dữ liệu mst_rows_v1 sang mst_rows_v2", err);
-      if (typeof pushAuditLog === "function") {
-        pushAuditLog({
-          actor: "system",
-          action: "mst.migrate.v1-v2",
-          detail: "Lỗi khi migrate gán MST sang định dạng mới",
-          result: "error",
-          note: err?.message || "unknown",
-        });
-      }
-      return null;
-    }
-  }
-
-  function ensureLegacyMSTMigrated() {
-    if (legacyMSTMigrated) {
-      return;
-    }
-    legacyMSTMigrated = true;
-    migrateLegacyMSTRows().catch(() => { });
-  }
-
   function getMSTRowsRaw() {
-    ensureLegacyMSTMigrated();
     return safeParse(getItem(mstKey), []);
   }
 
@@ -395,17 +211,52 @@ export function createMSTAssignmentStore({
     return rows.map(sanitizeMSTRow).filter(Boolean).sort(compareMSTRows);
   }
 
-  async function upsertMSTRows(rows, { actor = "system", detail = "" } = {}) {
-    const previous = getMSTMap();
+  /** Dòng gốc gửi kèm để máy chủ nhận ra dòng đã bị người khác sửa: dùng đúng giá trị máy chủ đang giữ (trong cache). */
+  function createExpectedResolver() {
+    const raw = getMSTRowsRaw();
+    const cachedByKey = new Map();
+    for (const entry of Array.isArray(raw) ? raw : []) {
+      const sanitized = sanitizeMSTRow(entry);
+      if (sanitized) cachedByKey.set(wireKey(sanitized), { sanitized: toWireRow(sanitized), raw: toWireRow(entry) });
+    }
+    return (row) => {
+      const cached = cachedByKey.get(wireKey(row));
+      return cached && sameWireRow(cached.sanitized, row) ? cached.raw : row;
+    };
+  }
+
+  /** Gửi lô thay đổi; máy chủ xác nhận rồi mới ghi cache bằng danh sách máy chủ trả về và tải lại lịch sử. */
+  async function sendChanges(changes, { source, detail }) {
+    if (typeof mstApi?.saveMstChanges !== "function") {
+      throw new Error("Chưa cấu hình API lưu gán MST.");
+    }
+    const data = await mstApi.saveMstChanges({ changes, source, detail: detail || undefined });
+    if (!Array.isArray(data?.rows)) {
+      throw new Error("Máy chủ không trả về danh sách gán MST đã lưu. Vui lòng tải lại trang.");
+    }
+    updateCachedItem(mstKey, data.rows);
+    try {
+      await refreshSharedKeys([mstHistoryKey]);
+    } catch (error) {
+      console.warn("Đã lưu gán MST nhưng chưa tải lại được lịch sử", error);
+    }
+    return data;
+  }
+
+  /**
+   * Lưu bảng gán MST: chỉ gửi các dòng khác với `baseline` (mặc định là dữ liệu đang có trong cache; trang Gán MST
+   * truyền dữ liệu lúc tải trang để dòng người khác vừa thêm không bị coi là đã xóa).
+   */
+  async function upsertMSTRows(rows, { actor = "system", detail = "", baseline = null, source = "table" } = {}) {
     const sanitized = Array.isArray(rows) ? rows.map((row) => sanitizeMSTRow(row)).filter(Boolean) : [];
     sanitized.sort(compareMSTRows);
-
-    const changes = diffMSTRows(previous, sanitized, actor);
-    await setItem(mstKey, JSON.stringify(sanitized));
-
-    if (changes.length) {
-      await appendMSTHistoryEntries(changes);
+    const baselineRows = Array.isArray(baseline) ? baseline.map((row) => sanitizeMSTRow(row)).filter(Boolean) : getMSTMap();
+    const changes = buildMstChanges(baselineRows, sanitized, createExpectedResolver());
+    if (!changes.length) {
+      return { ok: true, changed: 0, rows: getMSTMap() };
     }
+
+    const data = await sendChanges(changes, { source, detail });
 
     if (typeof pushAuditLog === "function") {
       pushAuditLog({
@@ -415,7 +266,7 @@ export function createMSTAssignmentStore({
       });
     }
 
-    return sanitized.length;
+    return { ok: true, changed: changes.length, rows: data.rows };
   }
 
   async function saveMSTRow(rowInput, { originalKey = null, actor = "system", detail = "" } = {}) {
@@ -428,7 +279,6 @@ export function createMSTAssignmentStore({
     const prevMap = new Map(previousRows.map((row) => [makeMSTRowKey(row), row]));
     const targetKey = originalKey ? String(originalKey) : makeMSTRowKey(rowInput);
     const previous = targetKey ? prevMap.get(targetKey) : null;
-
     if (originalKey && !previous) {
       return { ok: false, reason: "not-found" };
     }
@@ -438,34 +288,30 @@ export function createMSTAssignmentStore({
       return { ok: false, reason: "conflict" };
     }
 
-    if (previous && nextKey === targetKey) {
-      const same =
-        previous.mst === sanitized.mst &&
-        previous.company === sanitized.company &&
-        previous.person_import === sanitized.person_import &&
-        previous.person_export === sanitized.person_export &&
-        previous.team === sanitized.team &&
-        previous.effective_from === sanitized.effective_from &&
-        previous.effective_to === sanitized.effective_to &&
-        previous.status === sanitized.status;
-      if (same) {
-        return { ok: false, reason: "no-change", row: previous, key: targetKey };
+    const nextRow = toWireRow(sanitized);
+    if (previous && nextKey === targetKey && sameWireRow(toWireRow(previous), nextRow)) {
+      return { ok: false, reason: "no-change", row: previous, key: targetKey };
+    }
+
+    const change = previous
+      ? {
+        op: "update",
+        key: { mst: previous.mst, effective_from: previous.effective_from, effective_to: previous.effective_to },
+        expected: createExpectedResolver()(toWireRow(previous)),
+        row: nextRow,
       }
-    }
+      : { op: "create", row: nextRow };
 
-    if (previous && targetKey && prevMap.has(targetKey)) {
-      prevMap.delete(targetKey);
+    try {
+      await sendChanges([change], { source: "row", detail });
+    } catch (error) {
+      // Lỗi theo dòng của máy chủ: trả lý do để màn hình hiện câu phù hợp; lỗi khác (mạng, quyền, 5xx) ném lại.
+      const reason = SERVER_ROW_ERROR_REASONS[error?.code];
+      if (reason) {
+        return { ok: false, reason, message: error.message };
+      }
+      throw error;
     }
-    prevMap.set(nextKey, sanitized);
-
-    const nextRows = Array.from(prevMap.values()).sort(compareMSTRows);
-    const changes = diffMSTRows(previousRows, nextRows, actor);
-    if (!changes.length) {
-      return { ok: false, reason: "no-change", row: sanitized, key: nextKey };
-    }
-
-    await setItem(mstKey, JSON.stringify(nextRows));
-    await appendMSTHistoryEntries(changes);
 
     if (typeof pushAuditLog === "function") {
       pushAuditLog({

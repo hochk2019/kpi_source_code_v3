@@ -44,6 +44,8 @@ function createMemoryPool() {
       }
       return { rows: [] };
     }
+    // v4-save-paths 8.7: bước đồng bộ gán MST sau khi lưu Tổ đội; bảng gán MST của pool giả luôn rỗng.
+    if (/^SELECT tm\.id, tm\.full_name/.test(sql) || /^SELECT ma\.id, ma\.tax_code/.test(sql)) return { rows: [] };
     throw new Error(`pool giả không hiểu câu: ${sql.slice(0, 70)}`);
   };
   return { db, deleted, query, connect: async () => ({ query, release() {} }) };

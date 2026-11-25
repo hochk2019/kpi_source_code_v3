@@ -108,6 +108,15 @@ describe('Migration SQL Content', () => {
     expect(m.up).not.toContain('REFERENCES kpi_rule_sets');
   });
 
+  it('migration 015 adds captured names, the unique key and keeps history when a row is deleted', () => {
+    const m = allMigrations.find((m) => m.name === 'mst_assignments_write_path')!;
+    expect(m.version).toBe(15);
+    expect(m.up).toContain('uq_mst_assignments_tax_code_valid_during');
+    expect(m.up).toContain('DROP CONSTRAINT IF EXISTS mst_assignment_events_assignment_id_fkey');
+    expect(m.up).toContain('person_import_name');
+    expect(m.down).not.toContain('DROP COLUMN');
+  });
+
   it('all entity tables have updated_at triggers', () => {
     const triggerMigrations = allMigrations.filter(
       (m) =>
@@ -115,7 +124,8 @@ describe('Migration SQL Content', () => {
         m.name !== 'declaration_events_schema' &&
         m.name !== 'declaration_events_audit_no_fk' &&
         m.name !== 'kpi_adjustments_soft_delete' &&
-        m.name !== 'kpi_rule_sets_history',
+        m.name !== 'kpi_rule_sets_history' &&
+        m.name !== 'mst_assignments_write_path',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');

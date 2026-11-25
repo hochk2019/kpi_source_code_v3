@@ -95,7 +95,10 @@ export async function readSharedSyncValue(
     case MST_ASSIGNMENTS_STORAGE_KEY:
       return persistence.mstAssignmentsReader.readMstAssignmentRows();
     case MST_HISTORY_STORAGE_KEY:
-      return [];
+      // Bộ đọc không có bảng lịch sử (chế độ lưu dự phòng) thì trả rỗng.
+      return persistence.mstAssignmentsReader.readHistoryEntries
+        ? persistence.mstAssignmentsReader.readHistoryEntries(MST_HISTORY_READ_LIMIT)
+        : [];
     case DECLARATION_HISTORY_STORAGE_KEY:
       return { rows: {} };
     case KPI_RULES_STORAGE_KEY:
@@ -150,15 +153,33 @@ async function readViewerUiLayout(
   }
 }
 
+const MST_HISTORY_READ_LIMIT = 500;
+
+/** Giá trị đã ghi kèm thông tin phụ cho phản hồi (`meta`); `undefined` khi máy chủ không nhận ghi khóa này. */
+export type SharedSyncWriteResult = { value: unknown; meta?: Record<string, unknown> };
+
 export async function writeSharedSyncValue(
   persistence: RuntimePersistence,
   key: string,
   value: unknown,
 ): Promise<unknown | undefined> {
+  return (await writeSharedSyncEntry(persistence, key, value))?.value;
+}
+
+export async function writeSharedSyncEntry(
+  persistence: RuntimePersistence,
+  key: string,
+  value: unknown,
+  actor?: { username: string },
+): Promise<SharedSyncWriteResult | undefined> {
   switch (`${key}`.trim()) {
     case TEAM_ROSTER_STORAGE_KEY: {
+      // Lưu Tổ đội kéo theo gán MST trong cùng giao dịch; `mstSync` cho giao diện biết bao nhiêu dòng gán MST đổi theo.
       const nextRoster = normalizeTeamRoster(normalizeSharedSyncPayload(value));
-      return persistence.teamsStore.writeRoster(nextRoster);
+      const { roster, mstSync } = await persistence.teamsStore.writeRosterWithSync(nextRoster, {
+        actor: actor?.username ?? 'system',
+      });
+      return { value: roster, meta: { mstSync } };
     }
     case COMMAND_CENTER_PINS_STORAGE_KEY: {
       const nextPins = Array.isArray(value)
@@ -167,7 +188,7 @@ export async function writeSharedSyncValue(
       await persistence.projections.writeValue(COMMAND_CENTER_PINS_STORAGE_KEY, {
         pins: nextPins,
       });
-      return nextPins;
+      return { value: nextPins };
     }
     default:
       return undefined;

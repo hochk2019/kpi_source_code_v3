@@ -97,7 +97,7 @@ async function importSheetRows(sheetRows) {
   return { result, alertFn, xlsx };
 }
 
-function renderSaveHook({ rows: initialRows, confirmFn, persistRows = vi.fn() }) {
+function renderSaveHook({ rows: initialRows, confirmFn, persistRows = vi.fn(), originalRows }) {
   const alertFn = vi.fn();
   const { result } = renderHook(() => {
     const [rows, setRows] = useState(initialRows);
@@ -110,6 +110,7 @@ function renderSaveHook({ rows: initialRows, confirmFn, persistRows = vi.fn() })
       isReadOnly: false,
       refreshHistory: vi.fn(),
       rows,
+      originalRows,
       setOriginalRows,
       setRecentlyImportedKeys,
       setRows,
@@ -233,7 +234,8 @@ describe("useMSTAssignmentImportSaveWorkspace", () => {
     expect(result.current.selectedFileName).toBe("");
   });
 
-  it("saves the current working set and resets imported highlights", () => {
+  // đổi có chủ đích: v4-save-paths 8.23 (onSave chờ máy chủ xác nhận rồi mới nạp lại bảng và báo thành công)
+  it("saves the current working set and resets imported highlights", async () => {
     const alertFn = vi.fn();
     const refreshHistory = vi.fn();
 
@@ -293,8 +295,8 @@ describe("useMSTAssignmentImportSaveWorkspace", () => {
       };
     });
 
-    act(() => {
-      result.current.onSave();
+    await act(async () => {
+      await result.current.onSave();
     });
 
     expect(storeMocks.upsertMSTRows).toHaveBeenCalledWith(
@@ -450,5 +452,58 @@ describe("collectSheetMstWarnings", () => {
 
   it("không ném lỗi với null", () => {
     expect(collectSheetMstWarnings(null, findCell)).toEqual([]);
+  });
+});
+
+
+// v4-save-paths 8.23: lưu bảng Gán MST chờ máy chủ; lỗi hiện kèm lý do; Đại lý HQ lỗi một phần được báo riêng.
+describe("useMSTAssignmentImportSaveWorkspace.onSave chờ máy chủ (v4-save-paths 8.23)", () => {
+  const savedRow = () => createRowState({ ...SHEET_BASE, mst: "0101234567" }, { originalKey: "0101234567__2025-03-01__", isNew: false });
+  const save = async (options) => {
+    const view = renderSaveHook({ rows: [savedRow()], confirmFn: vi.fn(async () => true), ...options });
+    await act(async () => {
+      await view.result.current.onSave();
+    });
+    return view;
+  };
+
+  it("chỉ báo Lưu thành công sau khi máy chủ xác nhận; gửi dữ liệu lúc tải trang làm mốc so sánh", async () => {
+    let resolve;
+    const persistRows = vi.fn(() => new Promise((done) => { resolve = done; }));
+    const originalRows = [savedRow()];
+    const view = renderSaveHook({ rows: [savedRow()], persistRows, originalRows });
+
+    let pending;
+    act(() => { pending = view.result.current.onSave(); });
+    await act(async () => {});
+    expect(view.alertFn).not.toHaveBeenCalled();
+    expect(persistRows.mock.calls[0][1]).toEqual({ actor: "tester", detail: "Cập nhật gán MST từ giao diện", baseline: originalRows });
+
+    await act(async () => {
+      resolve({ mst: { changed: 1 }, hq: { saved: [], failed: [], declarationsError: null } });
+      await pending;
+    });
+    expect(view.alertFn.mock.calls.map(([text]) => text)).toEqual(["Lưu thành công!"]);
+  });
+
+  it("máy chủ từ chối: báo Lưu thất bại kèm lý do, bảng đang sửa giữ nguyên", async () => {
+    const persistRows = vi.fn(async () => { throw new Error("Bạn không có quyền cập nhật gán MST."); });
+    const { alertFn, result } = await save({ persistRows });
+    expect(alertFn.mock.calls.map(([text]) => text)).toEqual(["Lưu thất bại: Bạn không có quyền cập nhật gán MST."]);
+    expect(result.current.rows).toHaveLength(1);
+  });
+
+  it("gán MST lưu được, Đại lý HQ lỗi cho một MST: báo rõ MST và lý do, không báo Lưu thành công", async () => {
+    const persistRows = vi.fn(async () => ({ mst: { changed: 1 }, hq: { saved: [], failed: [{ mst: "0101234567", message: "Bạn không có quyền quản lý Đại lý HQ." }], declarationsError: null } }));
+    const { alertFn } = await save({ persistRows });
+    expect(alertFn.mock.calls.map(([text]) => text)).toEqual([
+      "Đã lưu gán MST. Chưa lưu được Đại lý HQ cho 1 MST: 0101234567 – Bạn không có quyền quản lý Đại lý HQ.. Vui lòng thử lại.",
+    ]);
+  });
+
+  it("Đại lý HQ lưu được nhưng chưa cập nhật lên tờ khai: báo riêng", async () => {
+    const persistRows = vi.fn(async () => ({ mst: { changed: 1 }, hq: { saved: ["0101234567"], failed: [], declarationsError: "mất mạng" } }));
+    const { alertFn } = await save({ persistRows });
+    expect(alertFn.mock.calls.map(([text]) => text)).toEqual(["Đã lưu gán MST và Đại lý HQ. Chưa cập nhật được Đại lý HQ trên tờ khai (mất mạng). Vui lòng thử lại."]);
   });
 });

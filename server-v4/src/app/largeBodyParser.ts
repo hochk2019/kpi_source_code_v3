@@ -10,6 +10,8 @@ export const FILE_IMPORT_BODY_PATHS: string[] = [
   // Khôi phục toàn bộ bộ quy tắc từ file sao lưu (đường chính và bí danh).
   '/api/v4/kpi-rules/collection/restore',
   '/api/v4/rules/collection/restore',
+  // Lô thay đổi gán MST: bảng sau khi import Excel có thể vượt 100 KB.
+  '/api/v4/mst-assignments/batch',
 ];
 
 /**

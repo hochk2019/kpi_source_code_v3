@@ -9,7 +9,6 @@ import {
   setItem,
   refreshSharedKeys,
   subscribe,
-  removeItem,
   patchDeclRows,
   updateCachedItem,
 } from './storageClient.js';
@@ -40,6 +39,9 @@ import {
   HQ_HISTORY_LIMIT,
   createHQAgencyStore,
 } from './hqAgencies.js';
+import { putSharedStorageItem } from './sharedStorageWrite.js';
+import { createMstAssignmentsApi } from './mstAssignmentsApi.js';
+import { createMstSaveFlow } from './mstSaveFlow.js';
 import {
   DECL_DELETED_LOG_KEY,
   DECL_DELETED_LOG_LIMIT,
@@ -98,8 +100,6 @@ export { normalizeStr, normalizeName, normalizeMST, normalizeDeclarationNumber }
 export const DECL_KEY = "decl_rows_v1"; // dữ liệu tờ khai
 
 export const MST_KEY = "mst_rows_v2"; // gán MST -> nhân viên/team/effective_from
-
-const LEGACY_MST_KEY = "mst_rows_v1";
 
 export const MST_HISTORY_KEY = "mst_history_v1"; // lịch sử chỉnh sửa trường quan trọng của MST
 
@@ -935,31 +935,14 @@ export function getMSTMap() {
   });
 }
 
+/** Lưu bảng Gán MST (kể cả sau import). Trả `{ mst: { changed }, hq: { saved, failed, declarationsError } }`. */
 export async function upsertMSTRows(rows, options) {
-  const result = await mstAssignmentStore.upsertMSTRows(rows, options);
-  if (Array.isArray(rows) && rows.length > 0) {
-    const hqRows = rows.map(r => ({
-      mst: r.mst || r.MST,
-      company: r.company || r.cong_ty,
-      agents: r.agents || hqAgencyStore.parseAgencyList(r.agency || r.agent || r["Đại lý HQ"]),
-    }));
-    await hqAgencyStore.upsertHQAgencies(hqRows, options);
-  }
-  return result;
+  return mstSaveFlow.saveMstTable(rows, options);
 }
 
+/** Lưu một dòng Gán MST. Trả kết quả lưu dòng kèm `hq` (Đại lý HQ của MST đó lưu được hay chưa). */
 export async function saveMSTRow(rowInput, options) {
-  const result = await mstAssignmentStore.saveMSTRow(rowInput, options);
-  // Also save HQ mapping if save MST was ok or no-change, to ensure they sync
-  if (result.ok || result.reason === "no-change") {
-    const hqRow = {
-      mst: result.row?.mst || rowInput.mst || rowInput.MST,
-      company: result.row?.company || rowInput.company || rowInput.cong_ty,
-      agents: rowInput.agents || hqAgencyStore.parseAgencyList(rowInput.agency || rowInput.agent || rowInput["Đại lý HQ"]),
-    };
-    await hqAgencyStore.saveHQAgencyRow(hqRow, options);
-  }
-  return result;
+  return mstSaveFlow.saveMstRowWithAgency(rowInput, options);
 }
 
 export function getMSTHistoryEntries(limit) {
@@ -1073,6 +1056,11 @@ export function getTeamRoster() {
 
 export function subscribeTeamRoster(listener) {
   return teamRosterStore.subscribeTeamRoster(listener);
+}
+
+/** Lưu Tổ đội và nhận kết quả máy chủ đồng bộ gán MST: `{ roster, mstSync }`. */
+export async function saveTeamRoster(next, options = {}) {
+  return teamRosterStore.saveTeamRoster(next, options);
 }
 
 export async function setTeamRoster(next, options = {}) {
@@ -1492,10 +1480,12 @@ const kpiAdjustmentStore = createKpiAdjustmentStore({
   updateCachedItem,
   adjustmentsApi: createKpiAdjustmentsApi(),
 });
+const mstAssignmentsApi = createMstAssignmentsApi();
 const mstAssignmentStore = createMSTAssignmentStore({
   getItem,
-  setItem,
-  removeItem,
+  updateCachedItem,
+  refreshSharedKeys,
+  mstApi: mstAssignmentsApi,
   pushAuditLog,
   normalizeStr,
   normalizeMST,
@@ -1504,12 +1494,12 @@ const mstAssignmentStore = createMSTAssignmentStore({
   pickFirstValue,
   safeParse,
   mstKey: MST_KEY,
-  legacyMstKey: LEGACY_MST_KEY,
   mstHistoryKey: MST_HISTORY_KEY,
 });
 const teamRosterStore = createTeamRosterStore({
   getItem,
-  setItem,
+  writeRemote: putSharedStorageItem,
+  updateCachedItem,
   subscribe,
   pushAuditLog,
   safeParse,
@@ -1519,6 +1509,7 @@ const teamRosterStore = createTeamRosterStore({
   sanitizeMSTRow: mstAssignmentStore.sanitizeMSTRow,
   teamKey: TEAM_KEY,
 });
+const hqWriteApi = createDeclarationsWriteApi((...args) => fetchWithAuth(...args));
 const hqAgencyStore = createHQAgencyStore({
   getItem,
   pushAuditLog,
@@ -1526,15 +1517,29 @@ const hqAgencyStore = createHQAgencyStore({
   normalizeMST,
   safeParse,
   getMSTMap,
-  upsertMSTRows,
+  syncMstCompanyNames: async (items) => {
+    const data = await mstAssignmentsApi.syncMstCompanyNames(items);
+    if (Array.isArray(data?.rows)) updateCachedItem(MST_KEY, data.rows);
+    return data;
+  },
   getDeclRows,
-  declarationsWriteApi: createDeclarationsWriteApi((...args) => fetchWithAuth(...args)),
+  declarationsWriteApi: hqWriteApi,
   patchDeclRows,
   updateCachedItem,
   getDeclarationKey,
   declKey: DECL_KEY,
   hqKey: HQ_KEY,
   hqHistoryKey: HQ_HISTORY_KEY,
+});
+const mstSaveFlow = createMstSaveFlow({
+  mstStore: mstAssignmentStore,
+  hqStore: hqAgencyStore,
+  declarationsWriteApi: hqWriteApi,
+  getHQAgencies: () => hqAgencyStore.getHQAgencies(),
+  parseAgencyList: (value) => hqAgencyStore.parseAgencyList(value),
+  formatAgencyList: (value) => hqAgencyStore.formatAgencyList(value),
+  updateCachedItem,
+  hqKey: HQ_KEY,
 });
 const declReadStore = createDeclReadStore({
   getItem,

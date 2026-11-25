@@ -3,7 +3,7 @@
 // Task xác nhận Property 1 của nhóm chỉ đổi đúng một cờ sang `true` (4.10 D, 5.17 A, 6.17 B, 7.3 C1, 8.28 C2).
 import { it } from 'vitest';
 
-export const FIXED_GROUPS = { D: true, A: true, B: true, C1: true, C2: false };
+export const FIXED_GROUPS = { D: true, A: true, B: true, C1: true, C2: true };
 
 export function bugIt(group) {
   if (!Object.prototype.hasOwnProperty.call(FIXED_GROUPS, group)) {

@@ -17,13 +17,14 @@ import ReportViewer from '@/components/ReportViewer.tsx';
 import AccountManager from '@/components/AccountManager.tsx';
 import { AppDialogProvider } from '@/hooks/useAppDialog.tsx';
 
-import { clearStorageCache, setItem as sharedSetItem } from '@/lib/storageClient.js';
+import { clearStorageCache, getItem as sharedGetItem, setItem as sharedSetItem } from '@/lib/storageClient.js';
 
 import { MST_KEY, MST_HISTORY_KEY, HQ_KEY, HQ_HISTORY_KEY, DECL_KEY, getMSTMap, getHQAgencies } from '@/lib/store.js';
 
 import { seedSampleDeclarations } from '../packages/domain/src/sampleDeclarations.js';
 
 import { installMockApi } from './helpers/mockApi.js';
+import { createMstAssignmentsFakeServer } from './helpers/mstAssignmentsFakeServer.js';
 
 
 
@@ -267,6 +268,10 @@ function ensureTestGlobals() {
 describe('Luồng quản trị – Gán MST', () => {
 
   let alertMock;
+  // đổi có chủ đích: v4-save-paths 8.22. Lưu gán MST đi qua API /api/v4/mst-assignments (máy chủ giả, lấy dữ liệu đang
+  // lưu theo cache như khi chỉ có một trình duyệt làm việc), không còn PUT shared-sync.
+  const mstServer = createMstAssignmentsFakeServer();
+  let fetchSpy;
 
 
 
@@ -283,12 +288,18 @@ describe('Luồng quản trị – Gán MST', () => {
     alertMock = vi.fn();
 
     vi.stubGlobal('alert', alertMock);
+    mstServer.reset([]);
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init = {}) => {
+      if (/\/api\/v4\/mst-assignments\//.test(String(url))) mstServer.setRows(JSON.parse(sharedGetItem(MST_KEY) || '[]'));
+      return mstServer.respond(url, init) ?? { ok: true, status: 200, json: async () => ({}), text: async () => '' };
+    });
 
   });
 
 
 
   afterEach(() => {
+    fetchSpy?.mockRestore();
 
     vi.unstubAllGlobals();
     cleanup();
