@@ -1,302 +1,145 @@
-# Agent Instructions
+# AGENTS.md
 
-## Quy tắc dự án (bắt buộc)
+> Single instruction file for every AI coding agent in this repo (Kiro, Devin, Codex; Claude Code reads it through `CLAUDE.md` = `@AGENTS.md`).
+> Keep it under 16 KiB (Devin loads only the first 16 KiB). Rules for every task live here; playbooks for one kind of task live in skills (§12).
+> Tools must not rewrite this file: GitNexus runs with `--skip-agents-md` (§2).
 
-- Giữ trí nhớ xuyên suốt nhiều lượt trao đổi.
-- Duy trì trạng thái công việc trong một “sổ tay” thống nhất.
-- Tránh cảnh AI bị quên ngữ cảnh khi context bị nén hay reset.
-- Không nhồi quá nhiều code vào trong một module (mỗi module không quá 800 dòng nếu có thể).
-- Mỗi module mới đều cần tạo bản test. Nếu code chính thay đổi thì cũng cập nhật test cho phù hợp và ngược lại.
-- Chủ động tìm hiểu các nội dung tương tự ở dự án khác tương tự, để đề xuất cải tiến mong muốn của người dùng
+## 0. Role: who you work for
 
-## Quy tắc tối ưu token va context (bat buoc)
+- The product owner is **Lan**, a non-technical "vibe coder". Lan decides features, priorities and business trade-offs. You make the technical decisions and own their quality.
+- Lan writes in Vietnamese business language. **Always reply in Vietnamese**, in plain words, and explain any technical term you must use.
+- Before non-trivial work, turn the request into a short spec: `Goal`, `Done when` (checks a user can see), `Open decisions`. Ask Lan only about business decisions, with 2-3 options and a recommended default. Decide technical details yourself and list them in the report.
+- If the request is ambiguous in a way that changes what users get, ask. Never guess silently.
+- Judge work as the person who will use the feature every day: walk the whole flow (screen, action, result, stored data), not only the code.
+- Standing instructions from Lan:
+  - Bugs you find while working: fix them in the same session with a regression test when the fix is small and safe. Large or risky ones: open a bead and report.
+  - Commit locally when Lan asks. **Never push** unless Lan explicitly asks for a push.
+  - Clean up what you create: scratch files, test data, background servers.
 
-- Muc tieu van hanh: tiet kiem token toi da trong moi turn nhung van giu chat luong va toc do thuc thi cao nhat.
-- Lam viec theo `1 slice = 1 bead = 1 muc tieu` trong moi phien; khong tron nhieu lane trong cung mot turn.
-- Mac dinh chi nap context can thiet:
-  - Chi doc cac file lien quan truc tiep den slice dang lam.
-  - Uu tien `rg` de tim nhanh truoc, sau do moi mo doan nho theo line.
-  - Khong dump toan bo file lon neu khong bat buoc.
-- Gioi han output de tranh no context:
-  - Khong paste log dai; chi trich doan loi lien quan (uu tien <= 80 dong).
-  - Khong trinh bay lai noi dung da xac nhan o turn truoc, chi neu co thay doi moi.
-  - Tra loi uu tien ket qua, command verify, va tac dong; giam giai thich dai dong.
-- Duy tri "so tay ngan":
-  - `task.md` la noi giu tri nho duy nhat cho trang thai thuc thi.
-  - Moi lan chuyen slice phai cap nhat `Active Slice` + `Handoff` truoc khi lam tiep.
-  - Neu context bi nen/reset, khoi phuc tu `task.md` truoc khi thao tac code.
-- Quy tac doc/ghi:
-  - Moi thay doi code phai gioi han pham vi file ro rang truoc khi sua.
-  - Moi module moi hoac thay doi hanh vi deu can test di kem.
-  - Trach viec refactor rong khong can thiet khi user chi yeu cau fix nho.
-- Quy tac session de giam token:
-  - Sau khi xong moi slice, chot bang 5 dong: `Done`, `Verify`, `Risk`, `Decision`, `Next`.
-  - Neu can tiep tuc viec lon, tach thanh phien moi thay vi giu context qua dai.
-- Muc tieu hieu nang:
-  - Uu tien "signal over volume": it chu hon, nhieu hanh dong hon.
-  - Giam token khong duoc lam mat tinh dung dan, test, hoac kha nang rollback.
+## 1. Project
 
-## Trigger-Based Discipline (BẮT BUỘC — không ngoại lệ)
+KPI system for Golden Logistics customs staff. It imports customs declarations (tờ khai) from ECUS (SQL Server) and Excel, computes staff and team KPI, and manages teams, MST/HQ agency assignment, KPI adjustments, rules and reports. UI text is Vietnamese.
 
-### KHI: edit/rename/refactor 1 function/class/method
-THÌ:
-1. Chạy `gitnexus_impact({target, direction:"upstream"})`
-2. Output blast radius table (d=1/d=2/d=3 count + files)
-3. Nếu HIGH/CRITICAL → **STOP**, đợi user confirm
-4. Workflow: `/pre-edit-impact <symbol>`
+| Area | Path |
+|---|---|
+| Frontend (React 19, Vite 6, Tailwind 4, TS/JS) | `src/` |
+| API server v4 (TypeScript, Express, PostgreSQL via `pg`, SQLite fallback) | `server-v4/src/`, started by `apps/api` |
+| DB migrations (numbered, idempotent) | `server-v4/src/migration/files/` |
+| ECUS bridge | `apps/ecus-bridge/` |
+| Shared packages | `packages/{ui,domain,api-client,backend-shared}` |
+| Tests (Vitest; Playwright in `tests/playwright/`) | `tests/` |
+| Specs (requirements, design, tasks) | `.kiro/specs/<feature>/` |
+| Notebook / open backlog | `task.md` / `docs/open-backlog.md` |
 
-### KHI: đổi function signature (sync→async, rename, thêm/bớt param, đổi return type)
-THÌ:
-1. Liệt kê **100% callers** (gitnexus_context incoming_refs)
-2. Liệt kê **100% test files** gọi/mock symbol đó
-3. Present table cho user duyệt TRƯỚC KHI sửa
-4. Update ALL d=1 callers + tests trong cùng scope
-5. Workflow: `/sig-change <symbol> <change>`
-
-### KHI: test fail sau khi sửa code
-THÌ:
-1. `git stash` + run test trên baseline → confirm pre-existing hay regression
-2. Log kết quả verification vào response
-3. Nếu pre-existing → tạo bead, KHÔNG fix trong slice hiện tại
-
-### KHI: muốn touch file ngoài user request
-THÌ: **STOP.** Mention file đó, KHÔNG sửa. (Karpathy Principle #3)
-
-### KHI: bắt đầu task mới / session mới
-THÌ: Chạy `/gate` — đọc task.md, state goal, list assumptions, identify scope.
-
-### KHI: xong 1 slice
-THÌ: Chạy `/end-slice` — 5-line summary + discipline checklist + detect_changes.
-
-### Anti-pattern reference
-CQ-001: `saveDeclRows` async → sót 5 callers → 9 test fail → 30+ min rework. Nguyên nhân: không chạy gitnexus_impact, không liệt kê callers trước.
-
-## Karpathy Coding Principles (BẮT BUỘC)
-
-Nguồn: https://github.com/forrestchang/andrej-karpathy-skills
-
-1. **Think Before Coding** — Nêu assumptions rõ ràng. Nếu nhiều cách hiểu → present all, không chọn ngầm. Nếu uncertain → HỎI.
-2. **Simplicity First** — Code tối thiểu giải quyết vấn đề. Không feature ngoài yêu cầu. Không abstraction cho single-use. Nếu 200 dòng có thể là 50 → viết lại.
-3. **Surgical Changes** — Chỉ touch file trong scope. Không "improve" code kế bên. Match style hiện có. Nếu thấy dead code → MENTION, không delete.
-4. **Goal-Driven Execution** — Định nghĩa success criteria TRƯỚC khi code. "Fix bug" → "Write test reproduces it, then make it pass."
-
-## RTK Token Savings (BẮT BUỘC — Windows native)
-
-Nguồn: https://github.com/rtk-ai/rtk — Tiết kiệm 60-90% tokens.
-
-**MỌI shell command PHẢI prefix `rtk`:**
-
-| Thay vì | Dùng |
-|---------|------|
-| `git status` | `rtk git status` |
-| `git log --oneline -N` | `rtk git log -n N` |
-| `git add/commit/push` | `rtk git add/commit/push` |
-| `pnpm exec vitest run` | `rtk vitest run` |
-| `grep "x" src/` | `rtk grep "x" src/` |
-| `ls -la` | `rtk ls` |
-| `cat file` | `rtk read file` |
-
-Cuối slice: kiểm tra RTK compliance (% commands dùng rtk / total). Target: 100%.
-Analytics: `rtk gain`, `rtk discover`, `rtk session`.
-
-## Huashu Design Skills (trigger-based)
-
-Nguồn: https://github.com/alchaincyf/huashu-design — HTML-native design.
-
-| Trigger | Skill |
-|---------|-------|
-| User yêu cầu mơ hồ ("làm cho đẹp") | Design Direction Advisor: 3 hướng từ 5 trường phái × 20 triết lý |
-| Thiết kế UI component/page | Junior Designer workflow: assumptions → placeholders → iterate |
-| Nhắc tên brand cụ thể | Brand Asset Protocol 5 bước (BẮT BUỘC) |
-| Review design | 5-Dimension Expert Review (0-10 × 5 chiều + radar chart) |
-| Tạo slide/presentation | HTML Slides → PPTX engine |
-| Animation/motion | Motion Design: Stage + Sprite + Easing + interpolate |
-| Infographic/data viz | CSS Grid + magazine layout + real data |
-| Bất kỳ design output nào | Anti-AI Slop: không purple gradient, emoji icons, Inter display |
-
-## Quy tắc dùng Skills
-
-- Nếu người dùng nhắc tên skill hoặc yêu cầu khớp mô tả skill thì **phải dùng skill** đó.
-- Mở `SKILL.md` của skill và làm theo workflow; chỉ load file cần thiết.
-- Ưu tiên dùng scripts/assets/template của skill nếu có.
-
-## Beads + task.md (theo dõi công việc)
-
-Dự án dùng **bd (beads)** kết hợp `task.md`.
-
-- Prefix chuẩn: **`cng`**.
-- Khi tạo task mới: **thêm `task.md` + tạo bead tương ứng**.
-- Khi hoàn thành: **đánh dấu ở cả `task.md` và bead**.
-
-### Quick Reference
+## 2. Commands (checked against `package.json`; run from the repo root)
 
 ```bash
-bd ready                              # Find available work
-bd show <id>                          # View issue details
-bd update <id> --status in_progress   # Claim work
-bd close <id>                         # Complete work
-bd sync                               # Sync with git
-pnpm bd:safe -- ready                 # Wrapper an toan: luon chay tren canonical worktree + auto-sync mutation
-pnpm bd:check                         # Kiem tra task.md/open-backlog co lech voi BD hay khong
+pnpm install --frozen-lockfile
+pnpm dev                                    # local dev
+pnpm run typecheck:frontend                 # types, frontend
+pnpm run typecheck:server-v4                # types, server
+pnpm lint                                   # eslint, whole repo (0 errors required)
+pnpm run lint:server-v4                     # eslint, server
+pnpm exec vitest run <file> --maxWorkers=2                      # one frontend test file
+pnpm exec vitest run <file> --environment node --maxWorkers=2   # one server-v4 test file
+pnpm test:safe:all                          # ALL tests (server, frontend, rest), batched, low memory
+pnpm test:safe / test:safe:server / test:safe:rest              # one group
+pnpm run build:server-v4                    # compile the server to dist/server-v4
+pnpm run build:safe                         # full build (server, vite, server again), low memory
+pnpm exec playwright test <spec>            # browser tests (1 worker locally)
+pnpm bd:check                               # task.md and backlog vs beads (pre-commit runs it too)
+pnpm run gitnexus:refresh                   # refresh the GitNexus index; leaves AGENTS.md and CLAUDE.md alone
 ```
 
-### Quy tắc chống lệch BD giữa nhiều worktree
+Do not run `pnpm test:watch`, plain `vitest` (watch mode), `pnpm test:all`, or `pnpm build` while tests run. If a command here stops existing, fix this file. Never invent commands.
 
-- Ưu tiên dùng `pnpm bd:safe -- <lenh>` thay cho gọi `bd` trực tiếp khi thao tác từ Codex worktree.
-- `bd:safe` luôn resolve canonical repo root rồi mới chạy `bd`, tránh trạng thái "No git repository initialized" trong worktree tạm.
-- Các lệnh mutate (`create/update/close/...`) sẽ tự chạy `bd sync` sau khi thành công.
-- Gate `pnpm bd:check` đã được gắn vào `precommit` để chặn commit nếu `task.md`/`docs/open-backlog.md` lệch trạng thái bead.
+## 3. Heavy runs: protect the machine
 
-## Backlog Hygiene
+Several big test or build jobs at once have frozen this PC and closed the IDE.
+- Full suites and builds only through `pnpm test:safe*` and `pnpm run build:safe` (batches, at most 4 workers, 2 GB heap per worker, lock file `.tmp/heavy-run.lock`). Exit code 2 means another heavy run is active: wait, do not start a second one.
+- One heavy run at a time across all agents. Never give parallel sub-agents tasks that each run a full suite or a build.
+- Playwright: 1 worker. For a Playwright dev server use port 4180 (Windows can reserve port 5175).
+- Stack-test acceptance: prefer API-only scripts (`.cutover/accept-*-api.mjs`: no browser, no Vite). Playwright lags this PC; run it only when Lan asks.
+- Long commands: set a large timeout and read the summary. Logs go to `.tmp/test-runs/`.
+- Details: `docs/operations/heavy-test-runs.md`.
 
-- Canonical open backlog cua repo la `docs/open-backlog.md`.
-- Moi muc chua xong trong review, fact-check, rollout plan, decomposition plan, hoac UX backlog deu phai co bead mo tuong ung; khong de lai TODO mo ma khong co bead.
-- Truoc khi ket thuc session, reconcile `bd ready --json`, `task.md`, `docs/open-backlog.md`, va moi planning doc da sua trong session do.
-- Neu dang lam ma lo ra follow-up moi, phai chon 1 trong 2 cach ngay lap tuc:
-  - tao bead moi va them vao `docs/open-backlog.md`
-  - ghi ro la deferred/out-of-scope trong source doc
-- Khong de `Next Suggested Slice` o trang thai `TBD` neu da du biet buoc tiep theo hop ly.
+## 4. Rules for every task
 
-## Kết thúc phiên làm việc (tóm tắt)
+1. **Think before coding.** State assumptions and `Done when` first. Several readings of the request: list them; do not pick one silently.
+2. **Simplicity first.** Minimum code that solves the problem. No speculative features, no single-use abstractions.
+3. **Surgical changes.** Touch only what the task needs and match the existing style. No unrequested refactors or features. Dead code or nearby problems: mention them; fix them only if they are bugs (§0).
+4. **Goal-driven.** Bug: write a failing test first, then make it pass. Feature: loop until every `Done when` check, the tests and lint pass.
+5. **Look outside.** When designing a feature, check how comparable products solve it and propose improvements with sources.
 
-- Nếu có thay đổi code: chạy test/lint phù hợp và báo kết quả.
-- Cập nhật trạng thái bead + `task.md`.
-- **Chỉ commit/push khi được người dùng yêu cầu**.
-# Beads CLI (WSL)
-# - Beads is installed inside WSL (Ubuntu-2204, user sam).
-# - Use the Windows wrapper (bd.cmd) or call via WSL directly.
-#
-# Examples:
-#   bd ready --json
-#   bd show <id>
-#   wsl -d Ubuntu-2204 -u sam -- bd ready --json
-#
-# If bd is not recognized in Windows, restart the shell after PATH update.
+## 5. Boundaries: never
 
-## Landing the Plane (Session Completion)
+- Never push without Lan's explicit request; commit only when asked. Never use `--no-verify`. After a failed hook, fix the cause and make a new commit (no `--amend`).
+- Never print, log or commit secrets. Test-stack secrets live in `.env.cutover.local` (gitignored): read them inside scripts, never echo them.
+- Never touch production, the Docker stack `congno-*`, or `data/storage.sqlite`.
+- Never use `git stash`, `git worktree`, `git reset --hard` or `git clean -fd` while the tree holds uncommitted work. Never junction or symlink `node_modules` into a temp folder (removing one once deleted the real `node_modules`). To compare with the baseline, read `git show HEAD:<file>`.
+- Never edit a migration that has been applied; add the next numbered file.
+- Never add a dependency without asking Lan.
+- Never rename a symbol with blind find-and-replace.
 
-**When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.
+## 6. Before you edit code
 
-**MANDATORY WORKFLOW:**
+| Trigger | Do first |
+|---|---|
+| Edit an existing function, class or method | Run `gitnexus_impact({target, direction: "upstream"})` and note the blast radius. GitNexus currently fails on this machine (native module `ERR_DLOPEN_FAILED`): then list callers with the grep tool and write "GitNexus offline, static inventory" in the report. HIGH or CRITICAL risk: explain the risk to Lan in plain words and wait. |
+| Change a signature (sync to async, params, return type) | List 100% of callers and of tests that call or mock it, and update all of them in the same change. Ask Lan first only if it touches more than about 10 files, stored data, or an API contract. |
+| A test fails after your edit | Decide pre-existing or regression from `git show HEAD:<file>` and the diff (no stash). Regression: fix it. Pre-existing: fix it if small (§0), otherwise open a bead. |
 
-1. **File issues for remaining work** - Create issues for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **PUSH TO REMOTE** - This is MANDATORY:
-   ```bash
-   git pull --rebase
-   bd sync
-   git push
-   git status  # MUST show "up to date with origin"
-   ```
-5. **Clean up** - Clear stashes, prune remote branches
-6. **Verify** - All changes committed AND pushed
-7. **Hand off** - Provide context for next session
+## 7. Testing
 
-**CRITICAL RULES:**
-- Work is NOT complete until `git push` succeeds
-- NEVER stop before pushing - that leaves work stranded locally
-- NEVER say "ready to push when you are" - YOU must push
-- If push fails, resolve and retry until it succeeds
+- Every new module and every behaviour change ships with a test. Keep code and tests in sync.
+- Modules stay under about 800 lines; flag bigger ones for a split instead of splitting silently.
+- Before finishing a slice: the test files you touched, `pnpm lint`, and the typecheck for the side you changed. Before a commit or a "done" claim on wide changes: `pnpm test:safe:all`.
+- Never claim "done", "fixed" or "passing" without the command output.
+- Flaky tests: fix the generator or the timing (fake timers, fixed seeds). Never `skip` or delete a test to go green.
 
-<!-- gitnexus:start -->
-# GitNexus — Code Intelligence
+## 8. Test stack (isolated, for real checks)
 
-This project is indexed by GitNexus as **kpi_source_code_v4** (5590 symbols, 18025 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+- DB: Docker `kpi-cutover-db`, `127.0.0.1:5433`, database `kpi_cutover`.
+- API: `pwsh -NoProfile -File .cutover/start-api.ps1` (port 5001, runs `dist/server-v4`, so build the server first). UI: `.cutover/run-ui.ps1` (settings in `.cutover/ui.json`).
+- Start servers in the background from a script file: the shell tool blocks inline server commands with a host and port.
+- Count records before and after; delete the test data you create. Keep the demo rows "LIST COMMIT 14.2" until Lan says the whole system is finished.
 
-> If any GitNexus tool warns the index is stale, run `pnpm run gitnexus:analyze` in terminal first. If you must call GitNexus directly, use `npx -y gitnexus@latest ...` instead of bare `npx gitnexus ...`.
+## 9. Task tracking: Beads + `task.md`
 
-## Always Do
+- Prefix `cng`. One slice = one bead = one goal. `task.md` holds `Active Slice` + `Handoff`; update both before switching slices. After a context reset, restore from `task.md` first.
+- `bd ready` / `bd show <id>` / `bd update <id> --status in_progress` / `bd close <id> --reason "..."` / `bd sync`. Run them from the repo root (`bd` Windows wrapper or `wsl -d Ubuntu-2204 -u sam --exec bd ...`). Never `bd sync --full` (it commits and pushes). `pnpm bd:safe` breaks on titles that contain `(`.
+- Every open item in `docs/open-backlog.md` has an open bead; no orphan TODOs. A follow-up found mid-task gets a bead at once or is marked deferred in its source doc. Before ending a session, reconcile beads, `task.md` and the backlog, and run `pnpm bd:check`.
+- Feature work uses a Kiro spec in `.kiro/specs/<feature>/`. Tasks written for a cheaper model must give: files, numbered steps, what is not allowed, `Done when`, a test table (input to expected), the verify command, and a difficulty note.
 
-- **MUST run impact analysis before editing any symbol.** Before modifying a function, class, or method, run `gitnexus_impact({target: "symbolName", direction: "upstream"})` and report the blast radius (direct callers, affected processes, risk level) to the user.
-- **MUST run `gitnexus_detect_changes()` before committing** to verify your changes only affect expected symbols and execution flows.
-- **MUST warn the user** if impact analysis returns HIGH or CRITICAL risk before proceeding with edits.
-- When exploring unfamiliar code, use `gitnexus_query({query: "concept"})` to find execution flows instead of grepping. It returns process-grouped results ranked by relevance.
-- When you need full context on a specific symbol — callers, callees, which execution flows it participates in — use `gitnexus_context({name: "symbolName"})`.
+## 10. Working with sub-agents
 
-## When Debugging
+Global agents (in `~/.kiro/agents/` and `~/.claude/agents/`): `planner` (read-only plan) then `coder` (implements the approved plan with tests) then tests then `reviewer` (read-only, ranks findings) then `user-proxy` (plays Lan, walks the flow, reports in Vietnamese).
+- Use the full chain for non-trivial features. A small, clear fix can skip `planner` and `user-proxy`.
+- One sub-agent = one slice with explicit files. Parallel sub-agents must not share files and must not each run heavy jobs (§3).
+- Sub-agents never commit or push. The main session re-checks (`git status`, tests) before marking work done, then commits when Lan asks.
 
-1. `gitnexus_query({query: "<error or symptom>"})` — find execution flows related to the issue
-2. `gitnexus_context({name: "<suspect function>"})` — see all callers, callees, and process participation
-3. `READ gitnexus://repo/kpi_source_code_v4/process/{processName}` — trace the full execution flow step by step
-4. For regressions: `gitnexus_detect_changes({scope: "compare", base_ref: "main"})` — see what your branch changed
+## 11. Ending a session
 
-## When Refactoring
+1. Run the relevant tests and lint (§7) and report the result.
+2. Update the bead, `task.md` and `docs/open-backlog.md`; write 5 lines in `task.md`: `Done` / `Verify` / `Risk` / `Decision` / `Next`.
+3. Report to Lan in Vietnamese: what changed for users, how to try it (URL, account, steps), what is left, and the decisions needed (options and a recommendation).
+4. Do not push. Pushing is a separate step that Lan must ask for.
 
-- **Renaming**: MUST use `gitnexus_rename({symbol_name: "old", new_name: "new", dry_run: true})` first. Review the preview — graph edits are safe, text_search edits need manual review. Then run with `dry_run: false`.
-- **Extracting/Splitting**: MUST run `gitnexus_context({name: "target"})` to see all incoming/outgoing refs, then `gitnexus_impact({target: "target", direction: "upstream"})` to find all external callers before moving code.
-- After any refactor: run `gitnexus_detect_changes({scope: "all"})` to verify only expected files changed.
+## 12. Skills and UI rules
 
-## Never Do
+| When | Load |
+|---|---|
+| UI or UX design, UI code | `~/.claude/skills/ui-ux-pro-max/SKILL.md` |
+| GitNexus deep dive (explore, debug, refactor, CLI) | `.claude/skills/gitnexus/<task>/SKILL.md` |
 
-- NEVER edit a function, class, or method without first running `gitnexus_impact` on it.
-- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis.
-- NEVER rename symbols with find-and-replace — use `gitnexus_rename` which understands the call graph.
-- NEVER commit changes without running `gitnexus_detect_changes()` to check affected scope.
+- Load a skill when Lan names it or the request matches it; read only the files it needs. Never paste a skill into this file.
+- Skills come from GitHub and go stale. Update them with `pwsh -NoProfile -File $HOME\.claude\scripts\update-skills.ps1` (`-Check` only reports, `-Only <name>` updates one skill). It backs up the old copy to `~/.claude/skills-backup/` and writes `.skill-source.json` (repo, commit, date) into each skill. Sources: `ui-ux-pro-max` = github.com/nextlevelbuilder/ui-ux-pro-max-skill; Superpowers = github.com/obra/superpowers (through `sync-superpowers.ps1`); GitNexus skills in `.claude/skills/gitnexus/` come with the pinned `gitnexus` package (`pnpm run gitnexus:analyze`).
+- When to update: before a task that relies on a skill whose `.skill-source.json` is older than about 30 days or missing, or when a skill's script fails. Never in the middle of a slice. Smoke-test the skill after updating and mention the update in the report. Adding a new skill or upgrading the `gitnexus` package version: ask Lan first.
+- UI rules: reuse the `--ds-*` tokens in `src/App.css`; text colours use the `--ds-*-text` tokens (contrast at least 4.5:1); Lucide icons, no emoji; one `h1` per page (the shell renders it); Vietnamese copy; dates dd/mm/yyyy; toasts from `@/shared/toast` with `{ prefix: false }` (the default adds an emoji).
 
-## Tools Quick Reference
+## 13. Context and shell (Windows + pwsh)
 
-| Tool | When to use | Command |
-|------|-------------|---------|
-| `query` | Find code by concept | `gitnexus_query({query: "auth validation"})` |
-| `context` | 360-degree view of one symbol | `gitnexus_context({name: "validateUser"})` |
-| `impact` | Blast radius before editing | `gitnexus_impact({target: "X", direction: "upstream"})` |
-| `detect_changes` | Pre-commit scope check | `gitnexus_detect_changes({scope: "staged"})` |
-| `rename` | Safe multi-file rename | `gitnexus_rename({symbol_name: "old", new_name: "new", dry_run: true})` |
-| `cypher` | Custom graph queries | `gitnexus_cypher({query: "MATCH ..."})` |
-
-## Impact Risk Levels
-
-| Depth | Meaning | Action |
-|-------|---------|--------|
-| d=1 | WILL BREAK — direct callers/importers | MUST update these |
-| d=2 | LIKELY AFFECTED — indirect deps | Should test |
-| d=3 | MAY NEED TESTING — transitive | Test if critical path |
-
-## Resources
-
-| Resource | Use for |
-|----------|---------|
-| `gitnexus://repo/kpi_source_code_v4/context` | Codebase overview, check index freshness |
-| `gitnexus://repo/kpi_source_code_v4/clusters` | All functional areas |
-| `gitnexus://repo/kpi_source_code_v4/processes` | All execution flows |
-| `gitnexus://repo/kpi_source_code_v4/process/{name}` | Step-by-step execution trace |
-
-## Self-Check Before Finishing
-
-Before completing any code modification task, verify:
-1. `gitnexus_impact` was run for all modified symbols
-2. No HIGH/CRITICAL risk warnings were ignored
-3. `gitnexus_detect_changes()` confirms changes match expected scope
-4. All d=1 (WILL BREAK) dependents were updated
-
-## Keeping the Index Fresh
-
-After committing code changes, the GitNexus index becomes stale. Re-run analyze to update it:
-
-```bash
-pnpm run gitnexus:analyze
-```
-
-If the index previously included embeddings, preserve them by adding `--embeddings`:
-
-```bash
-npx -y gitnexus@latest analyze --embeddings
-```
-
-To check whether embeddings exist, inspect `.gitnexus/meta.json` — the `stats.embeddings` field shows the count (0 means no embeddings). **Running analyze without `--embeddings` will delete any previously generated embeddings.**
-
-> Claude Code users: A PostToolUse hook handles this automatically after `git commit` and `git merge`.
-
-## CLI
-
-| Task | Read this skill file |
-|------|---------------------|
-| Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
-| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
-| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
-| Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
-| Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
-| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
-
-<!-- gitnexus:end -->
+- Search with the grep tool first (`rg` is not installed and `rtk grep` fails), then read only the relevant lines. Quote at most about 80 log lines. Do not repeat what an earlier turn already confirmed.
+- The `rtk` prefix is welcome for `git` and `vitest` output.
+- Write files as UTF-8 without BOM and re-read Vietnamese text after editing. Piping Vietnamese through PowerShell `Select-Object` garbles it on screen only.
+- Split big work into slices and start a fresh session instead of carrying an over-long context.

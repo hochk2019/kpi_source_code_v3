@@ -79,7 +79,7 @@ export function restoreSnapshots(snapshots, deps = {}) {
 export function refreshGitNexus(cwd = process.cwd(), deps = {}) {
   const runner = deps.runner ?? runNpmCommand;
   const snapshots = collectSnapshots(CONTEXT_FILES, cwd, deps);
-  const result = runner(['analyze'], { cwd });
+  const result = runner(['analyze', '--skip-agents-md'], { cwd });
 
   if (result.status === 0) {
     restoreSnapshots(snapshots, deps);

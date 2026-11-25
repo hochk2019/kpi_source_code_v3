@@ -76,7 +76,7 @@ describe('gitnexus-refresh', () => {
 
     expect(exitCode).toBe(0);
     expect(runner).toHaveBeenLastCalledWith(
-      ['analyze'],
+      ['analyze', '--skip-agents-md'],
       expect.objectContaining({ cwd: 'repo' }),
     );
     expect(write).toHaveBeenCalledTimes(2);
