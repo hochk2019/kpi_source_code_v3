@@ -18,6 +18,8 @@ export interface ExportItem {
   scope?: "filtered" | "all";
   disabled?: boolean;
   disabledReason?: string;
+  /** Icon hiển thị trước nhãn mục (tùy chọn). */
+  icon?: ReactNode;
 }
 
 export interface ExportDropdownProps {
@@ -69,7 +71,7 @@ export function ExportDropdown({
           )}
         >
           {busy ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
           ) : (
             icon ?? <Download className="h-4 w-4" aria-hidden />
           )}
@@ -95,15 +97,22 @@ export function ExportDropdown({
               void handleSelect(item);
             }}
             className={cn(
-              "flex flex-col items-start gap-0.5 cursor-pointer",
+              "flex items-start gap-2 cursor-pointer",
               item.disabled && "opacity-60"
             )}
             title={item.disabled ? item.disabledReason : undefined}
           >
-            <span className="text-sm font-medium text-ds-text-primary">{item.label}</span>
-            {item.description ? (
-              <span className="text-xs text-ds-text-muted">{item.description}</span>
+            {item.icon ? (
+              <span className="mt-0.5 shrink-0 text-ds-text-secondary" aria-hidden>
+                {item.icon}
+              </span>
             ) : null}
+            <span className="flex min-w-0 flex-col items-start gap-0.5">
+              <span className="text-sm font-medium text-ds-text-primary">{item.label}</span>
+              {item.description ? (
+                <span className="text-xs text-ds-text-muted">{item.description}</span>
+              ) : null}
+            </span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

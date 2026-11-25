@@ -1,3 +1,7 @@
+import { promises as fs } from 'node:fs';
+
+import XLSX from 'xlsx';
+
 import { test, expect } from './fixtures.js';
 
 import {
@@ -118,4 +122,123 @@ test('schedule preview cập nhật đầu ra và next-run ngay khi chỉnh draf
   await expect(schedulePanel).toContainText(/2 email • ceo@company\.vn, ops@company\.vn/);
   await expect(schedulePanel).toContainText(/Lần chạy dự kiến/);
   await expect(schedulePanel).toContainText(/09:45 \d{2}\/\d{2}\/\d{4}/);
+});
+
+// cng-p37: nút "Xuất báo cáo" ở đầu trang xuất dữ liệu đang hiển thị. Read-model mock có kỳ cố định để tên file ổn định.
+const EXPORT_RANGE = { from: '2026-03-01', to: '2026-03-31' };
+const EXPORT_FILE_BASE = 'bao-cao-kpi-01-03-2026-31-03-2026';
+const EXPORT_REPORT_VIEW = {
+  meta: {},
+  summary: {
+    range: EXPORT_RANGE,
+    ruleSet: { id: 'default', name: 'Default KPI' },
+    summary: { decls: 3, import: 2, export: 1, kpi: 6.5, licenses: 2, co: 1, coLines: 3 },
+    trend: { series: [] },
+    companies: { staff: [], teams: [] },
+  },
+  staff: {
+    items: [
+      {
+        key: 'lan',
+        name: 'Nguyễn Thị Lan',
+        teamLabel: 'Tổ Xanh',
+        stats: { decls: 2, kpi: 5.5, import: 1, export: 1, items: 12, licenses: 2, co: 1, coLines: 3, licenseCodes: ['GP01'] },
+        rows: [
+          {
+            date: '2026-03-05', so_tk: '10234567890', loai_hinh: 'A11', isExport: false, num_items: 10, licenses: 2,
+            hasCO: true, coLineCount: 3, licenseCodes: ['GP01'], kpi: 3.5, mst: '0101234567', cong_ty: 'Công ty Ánh Dương',
+          },
+          { date: '2026-03-20', so_tk: '30111111111', loai_hinh: 'B11', isExport: true, num_items: 2, kpi: 2, mst: '0309876543', cong_ty: 'Công ty Bình Minh' },
+        ],
+      },
+      {
+        key: 'minh',
+        name: 'Trần Văn Minh',
+        teamLabel: 'Tổ Đỏ',
+        stats: { decls: 1, kpi: 1, import: 1, export: 0, items: 3 },
+        rows: [{ date: '2026-03-07', so_tk: '10999999999', loai_hinh: 'A12', kpi: 1, mst: '0101111111', cong_ty: 'Công ty Cửu Long' }],
+      },
+    ],
+  },
+  teams: { items: [] },
+};
+
+async function openReportsWithExportData(page) {
+  await page.route('**/api/v4/reporting/view**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: EXPORT_REPORT_VIEW }) }),
+  );
+  await loginAsAdmin(page);
+  await openReportsTab(page);
+  const trigger = page.getByRole('button', { name: 'Xuất báo cáo', exact: true });
+  await trigger.click();
+  await expect(page.getByRole('menuitem', { name: /Excel \(\.xlsx\)/ })).not.toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Escape');
+  return trigger;
+}
+
+async function downloadVia(page, trigger, itemName) {
+  await trigger.click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('menuitem', { name: itemName }).click(),
+  ]);
+  return download;
+}
+
+test('Xuất báo cáo: tải Excel và CSV thật theo dữ liệu đang hiển thị', async ({ page }) => {
+  const trigger = await openReportsWithExportData(page);
+
+  const xlsxDownload = await downloadVia(page, trigger, /Excel \(\.xlsx\)/);
+  expect(xlsxDownload.suggestedFilename()).toBe(`${EXPORT_FILE_BASE}.xlsx`);
+  const workbook = XLSX.read(await fs.readFile(await xlsxDownload.path()));
+  expect(workbook.SheetNames).toEqual(['Tổng hợp', 'Chi tiết']);
+  const summaryRows = XLSX.utils.sheet_to_json(workbook.Sheets['Tổng hợp'], { header: 1, raw: false });
+  expect(summaryRows[0]).toEqual([
+    'Nhân viên', 'Tổ đội', 'Tờ khai', 'Điểm KPI', 'Nhập', 'Xuất', 'Mục hàng', 'Số GP', 'Tờ khai C/O', 'Dòng C/O', 'Mã giấy phép',
+  ]);
+  expect(summaryRows.slice(1).map((row) => row.slice(0, 4))).toEqual([
+    ['Nguyễn Thị Lan', 'Tổ Xanh', '2', '5.50'],
+    ['Trần Văn Minh', 'Tổ Đỏ', '1', '1.00'],
+  ]);
+  expect(workbook.Sheets['Tổng hợp'].D2).toMatchObject({ t: 'n', v: 5.5 });
+  const detail = workbook.Sheets['Chi tiết'];
+  expect(detail.A1.v).toBe('Ngày');
+  expect(detail.A2).toMatchObject({ t: 'n', w: '05/03/2026' });
+  expect(XLSX.utils.sheet_to_json(detail, { header: 1, raw: false })).toHaveLength(4);
+  const notifications = page.getByRole('region', { name: /Notifications/ });
+  await expect(notifications.getByText('Đã xuất báo cáo Excel.')).toBeVisible();
+  await expect(notifications.getByText(`${EXPORT_FILE_BASE}.xlsx`, { exact: true })).toBeVisible();
+
+  const csvDownload = await downloadVia(page, trigger, /CSV \(\.csv, UTF-8\)/);
+  expect(csvDownload.suggestedFilename()).toBe(`${EXPORT_FILE_BASE}.csv`);
+  const csvBytes = await fs.readFile(await csvDownload.path());
+  expect([...csvBytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  const csvLines = csvBytes.toString('utf8').slice(1).split('\r\n');
+  expect(csvLines[0]).toBe('Nhân viên,Tổ đội,Tờ khai,Điểm KPI,Nhập,Xuất,Mục hàng,Số GP,Tờ khai C/O,Dòng C/O,Mã giấy phép');
+  expect(csvLines[1]).toBe('Nguyễn Thị Lan,Tổ Xanh,2,5.5,1,1,12,2,1,3,GP01');
+});
+
+test('Xuất báo cáo: PDF / In chỉ in vùng báo cáo, tiêu đề là tên file', async ({ page }, testInfo) => {
+  const trigger = await openReportsWithExportData(page);
+  await page.evaluate(() => {
+    window.print = () => {
+      window.__reportPrintState = {
+        printing: document.documentElement.classList.contains('kpi-report-printing'),
+        title: document.title,
+      };
+    };
+  });
+
+  await trigger.click();
+  await page.getByRole('menuitem', { name: /PDF \/ In/ }).click();
+  await expect.poll(() => page.evaluate(() => window.__reportPrintState)).toEqual({ printing: true, title: EXPORT_FILE_BASE });
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.ds-app-shell__sidebar')).toBeHidden();
+  await expect(trigger).toBeHidden();
+  await expect(page.locator('[data-report-print-root]')).toBeVisible();
+  await expect(page.getByText('Kỳ báo cáo: 01/03/2026 – 31/03/2026 · Tất cả nhân viên')).toBeVisible();
+  const shotPath = testInfo.outputPath('report-print.png');
+  await page.screenshot({ path: shotPath, fullPage: true });
+  await testInfo.attach('report-print', { path: shotPath, contentType: 'image/png' });
 });

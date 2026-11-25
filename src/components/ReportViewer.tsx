@@ -34,7 +34,8 @@ import useReportViewerTemplates from "@/components/reporting/useReportViewerTemp
 import { SectionHeader, SectionSurface } from "@/components/designSystem/shellPrimitives.tsx";
 import { PageHeader } from "@/components/designSystem/PageHeader";
 import { PageLayout } from "@/components/layout/PageLayout";
-import { FilterBar, ExportDropdown } from "@/components/designSystem/primitives";
+import { FilterBar } from "@/components/designSystem/primitives";
+import { ReportViewerExportMenu } from "@/components/reporting/ReportViewerExportMenu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { isAdminRole } from "../../packages/domain/src/accountRoles.js";
@@ -42,7 +43,7 @@ import { isAdminRole } from "../../packages/domain/src/accountRoles.js";
 import { ReportingAdjustmentsPanel } from "@/components/reporting/ReportingAdjustmentsPanel.jsx";
 
 import type { AuthAccountView } from '@/types';
-import { LayoutDashboard, Users, Calendar, FileText, ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 
 interface ReportViewerProps {
   canExport?: boolean;
@@ -502,24 +503,9 @@ export default function ReportViewer({
       ? t('report.rule.activeMessage')
       : `${t('report.rule.activeLabel')} ${activeRule?.name || "—"}`;
 
-  const reportTabs = [
-    { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
-    { id: 'staff', label: 'Nhân viên', icon: Users },
-    { id: 'team', label: 'Tổ đội', icon: Users },
-    { id: 'schedule', label: 'Lịch gửi', icon: Calendar },
-    { id: 'templates', label: 'Mẫu', icon: FileText },
-  ];
-
-  const exportItems = [
-    { id: 'excel', label: 'Xuất Excel', icon: 'FileSpreadsheet' },
-    { id: 'pdf', label: 'Xuất PDF', icon: 'FileText' },
-  ];
-
-  const [activeReportTab, setActiveReportTab] = useState('overview');
-
   return (
     <PageLayout title="Báo cáo KPI">
-    <div className="space-y-4">
+    <div className="space-y-4" data-report-print-root="">
       <PageHeader
         eyebrow="HIỆU SUẤT"
         title="Báo cáo KPI"
@@ -539,14 +525,18 @@ export default function ReportViewer({
         ].filter(Boolean)}
         actions={
           <div className="flex items-center gap-2">
-            <ExportDropdown
-              items={[
-                { id: 'excel', label: 'Xuất Excel', format: 'xlsx' as const },
-                { id: 'pdf', label: 'Xuất PDF', format: 'pdf' as const },
-                { id: 'csv', label: 'Xuất CSV', format: 'csv' as const },
-              ]}
-              onExport={(id) => console.log('Export:', id)}
-              triggerLabel="Xuất báo cáo"
+            <ReportViewerExportMenu
+              canExport={canExport}
+              busy={exporting}
+              report={report}
+              reportLoading={reportLoading}
+              reportError={reportError}
+              scope={scope}
+              staffList={filteredStaffList}
+              teamList={filteredTeamList}
+              activeStaff={activeStaff}
+              activeTeam={activeTeam}
+              columnVisibility={columnVisibility}
             />
           </div>
         }

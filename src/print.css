@@ -13,3 +13,60 @@
 .kpi-print-chunk:last-child {
   page-break-after: auto;
 }
+
+/*
+ * "PDF / In" ở đầu trang Báo cáo KPI (printReport bật class trên <html> trong lúc in):
+ * chỉ in vùng [data-report-print-root], ẩn sidebar/header của shell, menu, toast;
+ * gỡ chiều cao cố định + overflow của các khung cha để nội dung không bị cắt sau trang 1.
+ */
+@page kpi-report {
+  size: A4 landscape;
+  margin: 12mm;
+}
+
+@media print {
+  html.kpi-report-printing body {
+    page: kpi-report;
+  }
+
+  html.kpi-report-printing body *:not(:has([data-report-print-root])):not([data-report-print-root]):not([data-report-print-root] *) {
+    display: none !important;
+  }
+
+  html.kpi-report-printing,
+  html.kpi-report-printing body,
+  html.kpi-report-printing body *:has([data-report-print-root]) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: none !important;
+  }
+
+  html.kpi-report-printing [data-report-print-root] .overflow-auto,
+  html.kpi-report-printing [data-report-print-root] .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  /* Nút, ô chọn và chip bật/tắt cột không có tác dụng trên giấy. */
+  html.kpi-report-printing [data-report-print-root] button,
+  html.kpi-report-printing [data-report-print-root] select,
+  html.kpi-report-printing [data-report-print-root] label:has(> input[type="checkbox"]) {
+    display: none !important;
+  }
+
+  html.kpi-report-printing [data-report-print-root] table {
+    font-size: 10px;
+  }
+
+  html.kpi-report-printing [data-report-print-root] tr {
+    break-inside: avoid;
+  }
+}

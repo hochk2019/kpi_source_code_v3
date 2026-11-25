@@ -100,6 +100,20 @@ describe('ExportDropdown', () => {
     });
   });
 
+  it('renders optional item icon before the label', async () => {
+    const user = userEvent.setup();
+    render(
+      <ExportDropdown
+        items={[{ id: 'xlsx', label: 'Excel', format: 'xlsx', icon: <svg data-testid="xlsx-icon" /> }]}
+        onExport={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /xuất báo cáo/i }));
+    const item = await screen.findByRole('menuitem', { name: 'Excel' });
+    expect(item.querySelector('[data-testid="xlsx-icon"]')).not.toBeNull();
+  });
+
   it('closes dropdown after selecting an item', async () => {
     const user = userEvent.setup();
     render(<ExportDropdown items={ITEMS} onExport={vi.fn()} />);
