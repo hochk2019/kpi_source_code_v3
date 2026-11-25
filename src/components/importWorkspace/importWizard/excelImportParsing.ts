@@ -5,7 +5,7 @@ import {
   MAX_IMPORT_ROWS,
 } from '@/components/dataImporter/dataImporterConfig';
 import { ensureLicenseFields } from '@/components/dataImporter/dataImporterLicenseUtils';
-import { detectDateOrder, mapRow } from '@/lib/importer.js';
+import { detectDateOrder, mapRow, pickRawDeclarationNumber } from '@/lib/importer.js';
 import { loadRules } from '@/lib/rules.js';
 import { getTeamRoster, mapHQAgenciesByMST, mapMemberNamesToTeams } from '@/lib/store.js';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
@@ -120,6 +120,8 @@ export function mapSheetRows(
   const agencyMap = mapHQAgenciesByMST();
 
   return sheetRows.map((raw, index) => {
+    // mapRow trả null khi thiếu số tờ khai hoặc ngày không đọc được: vẫn gửi số tờ khai gốc (ngày rỗng)
+    // để server báo đúng lỗi (invalid_date / invalid_so_tk), không báo nhầm "Thiếu số tờ khai".
     const mapped = ensureLicenseFields(
       mapRow(raw, {
         autoAssignStaff: opts.autoAssignStaff,
@@ -128,7 +130,7 @@ export function mapSheetRows(
         preferMonthFirst,
         memberMap,
         agencyMap,
-      }),
+      }) ?? { so_tk_full: pickRawDeclarationNumber(raw), date: '' },
     );
     return { ...mapped, source_row_number: index + 2 } as MappedImportRow;
   });

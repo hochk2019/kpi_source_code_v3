@@ -124,6 +124,10 @@ const NAME_MAP = {
 
   agency: ["Äáº¡i lÃ½", "Äáº¡i lÃ½ HQ", "Dai ly", "Dai ly HQ", "Agency"],
 
+  nhan_vien: ["nhan_vien", "Nhân viên", "Nhan vien", "staff"],
+
+  team: ["team", "Tổ đội", "To doi"],
+
   co_line_count: [
 
     "DÃ²ng hÃ ng Ã¡p C/O",
@@ -266,6 +270,16 @@ export function detectDateOrder(rows) {
 
 
 
+/** Số tờ khai gốc của dòng (chưa chuẩn hóa); dùng khi `mapRow` trả null để server vẫn báo đúng loại lỗi. */
+
+export function pickRawDeclarationNumber(row) {
+
+  return normalizeStr(pick(row, NAME_MAP.so_tk));
+
+}
+
+
+
 export function mapRow(row, opts = {}) {
 
 
@@ -308,9 +322,9 @@ export function mapRow(row, opts = {}) {
 
 
 
-  let nhan_vien = normalizeStr(row["nhan_vien"] || row["NhÃ¢n viÃªn"] || "");
+  let nhan_vien = normalizeStr(pick(row, NAME_MAP.nhan_vien));
 
-  let team = normalizeStr(row["team"] || row["Tá»• Ä‘á»™i"] || "");
+  let team = normalizeStr(pick(row, NAME_MAP.team));
 
   const autoAssignStaff = opts.autoAssignStaff !== false;
 

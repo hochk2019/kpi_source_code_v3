@@ -478,6 +478,34 @@ describe('mapRow', () => {
 
   });
 
+
+
+  it.each([
+
+    [{ 'Nhân viên': 'Lan', 'Tổ đội': 'Tổ 1' }, 'Lan', 'Tổ 1'],
+
+    [{ 'Nhan vien': 'Minh', 'To doi': 'To 2' }, 'Minh', 'To 2'],
+
+    [{ nhan_vien: 'Hoa', team: 'T3' }, 'Hoa', 'T3'],
+
+  ])('đọc cột nhân viên và tổ đội từ file (%o)', (staffColumns, expectedStaff, expectedTeam) => {
+
+    const mapped = mapRow(
+
+      { 'Số tờ khai': '105123456780', 'Ngày đăng ký': '05/07/2026', ...staffColumns },
+
+      { autoAssignStaff: false }
+
+    );
+
+
+
+    expect(mapped.nhan_vien).toBe(expectedStaff);
+
+    expect(mapped.team).toBe(expectedTeam);
+
+  });
+
 });
 
 

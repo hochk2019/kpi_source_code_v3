@@ -866,7 +866,7 @@ export function isExportByNumber(soTk) {
 
   const s = (soTk ?? "").toString().replace(/\D/g, "");
 
-  return /^30\\d{9,10}$/.test(s);
+  return /^30\d{9,10}$/.test(s);
 
 }
 
@@ -874,7 +874,7 @@ export function isImportByNumber(soTk) {
 
   const s = (soTk ?? "").toString().replace(/\D/g, "");
 
-  return /^10\\d{9,10}$/.test(s);
+  return /^10\d{9,10}$/.test(s);
 
 }
 

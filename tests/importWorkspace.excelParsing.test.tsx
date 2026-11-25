@@ -8,8 +8,10 @@ import {
 
 import {
   IMPORT_TEMPLATE_EXAMPLE_ROW,
+  IMPORT_TEMPLATE_GUIDE_ROWS,
   IMPORT_TEMPLATE_HEADERS,
 } from '@/components/importWorkspace/importWizard/importTemplate';
+import { toFileImportPayloadRow } from '@/components/importWorkspace/importWorkspaceApi';
 import { mapRow } from '@/lib/importer.js';
 
 const MB = 1024 * 1024;
@@ -92,6 +94,21 @@ describe('mapSheetRows', () => {
     expect(mapped.map((r) => r.source_row_number)).toEqual([2, 3]);
     expect(mapped[1].so_tk).toBeFalsy();
   });
+
+  it('dòng ngày không đọc được vẫn gửi số tờ khai gốc, ngày rỗng (server báo invalid_date, không phải missing_so_tk)', () => {
+    const mapped = mapSheetRows(
+      [
+        { 'Số tờ khai': '905010000060', 'Ngày đăng ký': '46208', MST: '0900000101' },
+        { 'Số tờ khai': ' 9050 2222 2221 ', 'Ngày đăng ký': 'không rõ' },
+      ],
+      { autoAssignStaff: false },
+    );
+    expect(mapped.map((r) => [r.so_tk_full, r.date, r.source_row_number])).toEqual([
+      ['905010000060', '', 2],
+      ['9050 2222 2221', '', 3],
+    ]);
+    expect(toFileImportPayloadRow(mapped[0])).toMatchObject({ so_tk: '905010000060', date: '', source_row_number: 2 });
+  });
 });
 
 describe('importTemplate', () => {
@@ -104,8 +121,9 @@ describe('importTemplate', () => {
     const mapped = mapRow(row, { autoAssignStaff: false }) as Record<string, unknown>;
     expect(mapped).toMatchObject({
       so_tk: '10512345678',
-      nhanh: '1',
-      date: '2026-05-07',
+      so_tk_full: '105123456780',
+      nhanh: '',
+      date: '2026-07-15',
       ma_hq: '01PR',
       loai_hinh: 'A11',
       num_items: 5,
@@ -115,5 +133,13 @@ describe('importTemplate', () => {
       co_line_count: 0,
       so_luong_gp: 2,
     });
+  });
+
+  it('sheet hướng dẫn ghi rõ định dạng ngày và số tờ khai', () => {
+    expect(IMPORT_TEMPLATE_GUIDE_ROWS.length).toBe(4);
+    const guide = IMPORT_TEMPLATE_GUIDE_ROWS.flat().join('\n');
+    expect(guide).toContain('dd/mm/yyyy');
+    expect(guide).toContain('12 chữ số');
+    expect(guide).toContain('Văn bản (Text)');
   });
 });

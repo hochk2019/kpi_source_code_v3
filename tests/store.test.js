@@ -116,6 +116,8 @@ import {
 
   RULES_KEY,
 
+  isExportDecl,
+
 } from '@/lib/store.js';
 
 import { clearStorageCache, getItem as sharedGetItem, setItem as sharedSetItem } from '@/lib/storageClient.js';
@@ -195,6 +197,30 @@ describe('toISODate', () => {
     expect(toISODate('2024-31-08')).toBe('2024-08-31');
 
     expect(toISODate('2024-08-01T12:00:00')).toBe('2024-08-01');
+
+  });
+
+});
+
+
+
+describe('isExportDecl', () => {
+
+  it.each([
+
+    ['30512345678', '', true],
+
+    ['305123456780', '', true],
+
+    ['10512345678', 'B11', false],
+
+    ['10512345678', '', false],
+
+    ['', 'B11', true],
+
+  ])('isExportDecl(%s, %s) = %s', (soTk, loaiHinh, expected) => {
+
+    expect(isExportDecl(soTk, loaiHinh)).toBe(expected);
 
   });
 
