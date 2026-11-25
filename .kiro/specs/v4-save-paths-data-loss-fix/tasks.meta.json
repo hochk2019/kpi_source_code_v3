@@ -1,0 +1,838 @@
+{
+  "pbtResults": {
+    "1. Viết test khám phá điều kiện lỗi (chạy trên mã CHƯA sửa)": {
+      "status": "passed",
+      "failingExample": "HEAD e3e5e05, FIXED_GROUPS tạm = true: 28/28 ca FAIL (store 11, hook 9, server 8). Store: BC-D1 [\"ok\",\"saveImportColumnConfig\"] PUT ui_layout_config_v1 -> 404; BC-A1 [\"fail\",\"saveKpiAdjustment\"] PUT kpi_adjustments_v1 -> 404 + cache đổi dù máy chủ lỗi; BC-B2 [\"ok\",\"setDefaultRule\"] PUT kpi_rules_v2 -> 404; BC-B5 [\"ok\",\"loadRuleSets\",\"thieu-sets\"] đường đọc PUT kpi_rules_v2; BC-C2a [\"ok\",\"upsertMSTRows\",200] DELETE /api/v4/hq-agencies/0100000003..5 (1.20). Hook: BC-B6 alert \"Đã lưu bộ quy tắc Rule v2.\" dù lỗi; BC-C2c alert \"Không thể lưu dòng này. Vui lòng thử lại sau.\"; BC-C2d \"Lưu thành công!\" dù lỗi. Server: BC-A5 params[20]/[22] = null; BC-B9 DELETE FROM kpi_rule_sets đã commit; BC-B10 applyFrom \"2099-12-31T00:00:00.000Z\"; BC-C1 id UUID ngẫu nhiên + DELETE FROM team_members toàn bộ; BC-C2f [] ; BC-D5 {}. Cờ = false: 3 file exit 0 (20 + 8 test).",
+      "lastRunTimestamp": 1795583746527
+    },
+    "2. Viết test giữ nguyên hành vi (TRƯỚC khi sửa)": {
+      "status": "passed",
+      "lastRunTimestamp": 1795585014425
+    },
+    "4.9 Property test: chuẩn hóa máy chủ bằng chuẩn hóa client": {
+      "status": "passed",
+      "lastRunTimestamp": 1795587749034
+    },
+    "4.10 Xác nhận test khám phá nhóm D đã PASS": {
+      "status": "passed",
+      "lastRunTimestamp": 1795588090651
+    },
+    "4.11 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm D)": {
+      "status": "passed",
+      "lastRunTimestamp": 1795588108382
+    }
+  },
+  "executionHistory": {
+    "1. Viết test khám phá điều kiện lỗi (chạy trên mã CHƯA sửa)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582314095
+      },
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582327711
+      },
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582357432
+      }
+    ],
+    "2. Viết test giữ nguyên hành vi (TRƯỚC khi sửa)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582314280
+      },
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582357581
+      },
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795583820642
+      }
+    ],
+    "3.1 Tạo `requestV4Json` và `V4WriteError` với bảng câu lỗi tiếng Việt": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582314423
+      },
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795586352847
+      }
+    ],
+    "3.2 Tạo `firstZodIssueMessage` cho máy chủ": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582314546
+      },
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795586353034
+      }
+    ],
+    "3.3 Tạo khung test chặn tái phát": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582314701
+      },
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795586353559
+      }
+    ],
+    "3.4 Script đếm dòng và so dữ liệu trước/sau trên stack test": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582314851
+      },
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795586355030
+      }
+    ],
+    "3.5 Thư viện nghiệm thu chung và cổng UI 4180": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582314987
+      },
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795586355471
+      }
+    ],
+    "3.6 Checkpoint Bước 0 — test xanh, chụp mốc dữ liệu": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582315084
+      },
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795586357040
+      }
+    ],
+    "4.1 Chuyển danh sách mã cột sang `packages/domain` để client và máy chủ dùng chung": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582315196
+      }
+    ],
+    "4.2 Store máy chủ cho cấu hình cột (PostgreSQL, SQLite, chưa cấu hình)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582315324
+      }
+    ],
+    "4.3 Service cấu hình cột: chuẩn hóa, giữ một cột, chặn cột nhạy cảm": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582315438
+      }
+    ],
+    "4.4 Route `/api/v4/ui-preferences`, gắn vào app và `RuntimePersistence`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582315550
+      }
+    ],
+    "4.5 Shared-sync đọc cấu hình cột theo tài khoản đang đăng nhập": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582315685
+      }
+    ],
+    "4.6 Client: API cấu hình cột, store chỉ đổi cache sau khi máy chủ xác nhận": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582315813
+      }
+    ],
+    "4.7 Hook cấu hình cột: chờ kết quả, báo lỗi, giữ bản nháp": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582315902
+      }
+    ],
+    "4.8 Test chặn: thêm khóa `ui_layout_config_v1`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582316010
+      }
+    ],
+    "4.9 Property test: chuẩn hóa máy chủ bằng chuẩn hóa client": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582316107
+      }
+    ],
+    "4.10 Xác nhận test khám phá nhóm D đã PASS": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582316223
+      }
+    ],
+    "4.11 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm D)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582316350
+      }
+    ],
+    "4.12 Script nghiệm thu nhóm D": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582316470
+      }
+    ],
+    "4.13 Checkpoint nhóm D": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582316584
+      }
+    ],
+    "5.1 Migration 013: xóa mềm phiếu điểm KPI": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582316707
+      }
+    ],
+    "5.2 Hàm thuần đổi trạng thái và lịch sử phiếu": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582316822
+      }
+    ],
+    "5.3 Store PostgreSQL: lưu người tạo/cập nhật, đọc đủ người duyệt, xóa mềm": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582316939
+      }
+    ],
+    "5.4 Store SQLite và noop: xóa trả 501": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582317034
+      }
+    ],
+    "5.5 Bộ đọc phiếu KPI: thêm người tạo, phiên bản, lọc phiếu đã xóa": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582317170
+      }
+    ],
+    "5.6 Service: `expectedVersion`, đổi trạng thái riêng, xóa mềm, chặn tự duyệt": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582317308
+      }
+    ],
+    "5.7 Controller, route và catalog: `POST /:id/status`, `DELETE /:id`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582317395
+      }
+    ],
+    "5.8 Property test vòng đời phiếu KPI và quyền máy chủ": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582317525
+      }
+    ],
+    "5.9 Client: API gọi `/api/v4/kpi-adjustments`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582317680
+      }
+    ],
+    "5.10 Client: giữ `version` khi chuẩn hóa phiếu, đọc `ts` từ `timestamp`, bỏ ghi dự phòng cài đặt": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582317836
+      }
+    ],
+    "5.11 Client store phiếu KPI gọi API, cache chỉ đổi sau xác nhận": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582317922
+      }
+    ],
+    "5.12 Hàm quyền phía giao diện cho phiếu KPI": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582318053
+      }
+    ],
+    "5.13 Hook biểu mẫu phiếu: chờ lưu, giữ biểu mẫu khi lỗi": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582318145
+      }
+    ],
+    "5.14 Hook duyệt/từ chối/xóa (đơn lẻ và hàng loạt), rút gọn `KPIAdjustments.tsx`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582318281
+      }
+    ],
+    "5.15 Danh sách phiếu: hiện nút theo quyền mới": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582318426
+      }
+    ],
+    "5.16 Test chặn: thêm khóa `kpi_adjustments_v1`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582318550
+      }
+    ],
+    "5.17 Xác nhận test khám phá nhóm A đã PASS": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582318657
+      }
+    ],
+    "5.18 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm A)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582318802
+      }
+    ],
+    "5.19 Script nghiệm thu nhóm A": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582318945
+      }
+    ],
+    "5.20 Checkpoint nhóm A": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582319083
+      }
+    ],
+    "6.1 Migration 014: mã bộ quy tắc và bảng lịch sử phiên bản": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582319216
+      }
+    ],
+    "6.2 Schema zod cho bộ quy tắc": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582319388
+      }
+    ],
+    "6.3 Bộ đọc quy tắc: `applyFrom` trả phần ngày, export `buildRuleCollection`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582319518
+      }
+    ],
+    "6.4 Hàm thuần cho thao tác ghi bộ quy tắc": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582319648
+      }
+    ],
+    "6.5 Store quy tắc PostgreSQL: giao dịch, khóa, lịch sử": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582319802
+      }
+    ],
+    "6.6 Store quy tắc SQLite và noop": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582319997
+      }
+    ],
+    "6.7 Service quy tắc: các thao tác ghi mới, bỏ bản sao trong bộ nhớ": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582320156
+      }
+    ],
+    "6.8 Controller, route và catalog cho bộ quy tắc": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582320304
+      }
+    ],
+    "6.9 Route lịch sử đọc từ store; giới hạn 8 MB cho khôi phục toàn bộ": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582320405
+      }
+    ],
+    "6.10 Property test: lưu bộ quy tắc giữ nguyên văn, ghi trọn vẹn": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582320519
+      }
+    ],
+    "6.11 Client: API bộ quy tắc": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582320651
+      }
+    ],
+    "6.12 Client: chuyển hàm ghi quy tắc sang `rulesMutations.js`, gọi API": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582320784
+      }
+    ],
+    "6.13 Client: đường đọc quy tắc không ghi; bậc \"từ X trở lên\" giữ sau khi lưu": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582320892
+      }
+    ],
+    "6.14 Client: `rulesPersistence` chỉ ghi cache; nối dây trong `storeRuntime`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582321028
+      }
+    ],
+    "6.15 Hook trang Quy tắc KPI: chờ kết quả cho mọi thao tác ghi": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582321169
+      }
+    ],
+    "6.16 Test chặn: thêm khóa `kpi_rules_v2`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582321292
+      }
+    ],
+    "6.17 Xác nhận test khám phá nhóm B đã PASS": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582321426
+      }
+    ],
+    "6.18 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm B)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582321596
+      }
+    ],
+    "6.19 Script nghiệm thu nhóm B": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582321709
+      }
+    ],
+    "6.20 Checkpoint nhóm B": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582321803
+      }
+    ],
+    "7.1 `PostgresTeamsStore.writeRoster` giữ mã dòng theo mã cũ, trong một giao dịch": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582321893
+      }
+    ],
+    "7.2 Property test: lưu Tổ đội giữ mã dòng": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582322004
+      }
+    ],
+    "7.3 Xác nhận test khám phá nhóm C1 đã PASS": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582322114
+      }
+    ],
+    "7.4 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm C1)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582322271
+      }
+    ],
+    "7.5 Script nghiệm thu nhóm C1": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582322438
+      }
+    ],
+    "7.6 Checkpoint nhóm C1": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582322542
+      }
+    ],
+    "8.1 Migration 015: cột tên chụp lại, khóa duy nhất, lịch sử không phụ thuộc dòng": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582322647
+      }
+    ],
+    "8.2 Schema zod cho lô thay đổi gán MST": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582322767
+      }
+    ],
+    "8.3 Hàm thuần: kiểm lô, giải tên, trạng thái mặc định, sự kiện lịch sử": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582322880
+      }
+    ],
+    "8.4 Property test: lịch sử máy chủ trùng `diffMSTRows` cũ": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582323004
+      }
+    ],
+    "8.5 Store gán MST PostgreSQL: `applyChanges`, `syncCompanyNames`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582323133
+      }
+    ],
+    "8.6 Đồng bộ Tổ đội → gán MST trong cùng giao dịch": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582323251
+      }
+    ],
+    "8.7 `TeamsStore.writeRosterWithSync` (PostgreSQL)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582323366
+      }
+    ],
+    "8.8 `writeRosterWithSync` cho SQLite và noop": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582323486
+      }
+    ],
+    "8.9 `TeamsService.replaceRoster` dùng `writeRosterWithSync`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582323599
+      }
+    ],
+    "8.10 Bộ đọc gán MST: sửa lệch ngày, rơi về tên chụp lại, đọc lịch sử": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582323698
+      }
+    ],
+    "8.11 Service và controller gán MST: `applyChanges`, `syncCompanyNames`, `listHistory`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582323820
+      }
+    ],
+    "8.12 Route và catalog gán MST": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582323913
+      }
+    ],
+    "8.13 Nối store gán MST vào `RuntimePersistence` và app; giới hạn 8 MB cho `/batch`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582324032
+      }
+    ],
+    "8.14 Shared-sync: lưu Tổ đội kèm đồng bộ MST và kiểm quyền; đọc lịch sử MST": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582324181
+      }
+    ],
+    "8.15 Client: API gán MST": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582324317
+      }
+    ],
+    "8.16 Client store gán MST: gửi lô thay đổi, bỏ ghi shared-sync": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582324423
+      }
+    ],
+    "8.17 Property test: lô thay đổi gán MST chỉ chứa dòng thật sự đổi": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582324548
+      }
+    ],
+    "8.18 `hqAgencies.js`: đồng bộ tên công ty qua endpoint riêng, chạy đủ bước, báo bước lỗi": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582324663
+      }
+    ],
+    "8.19 Luồng lưu bảng MST kèm Đại lý HQ (`mstSaveFlow.js`)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582324816
+      }
+    ],
+    "8.20 Property test: lưu gán MST chỉ đụng Đại lý HQ của MST đổi": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582324949
+      }
+    ],
+    "8.21 Client lưu Tổ đội không ghi cache trước; nhận `mstSync`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582325069
+      }
+    ],
+    "8.22 Nối dây nhóm C trong `storeRuntime.js`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582325190
+      }
+    ],
+    "8.23 Hook lưu bảng Gán MST (kể cả sau import Excel)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582325409
+      }
+    ],
+    "8.24 Hook lưu từng dòng Gán MST": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582325490
+      }
+    ],
+    "8.25 Trang Tổ đội: lưu một lần, máy chủ đồng bộ MST": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582325615
+      }
+    ],
+    "8.26 Trang Đại lý HQ: báo rõ bước kéo theo nào chưa xong": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582325779
+      }
+    ],
+    "8.27 Test chặn: thêm khóa `mst_rows_v2`, `mst_history_v1`": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582325902
+      }
+    ],
+    "8.28 Xác nhận test khám phá nhóm C2 đã PASS": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582326044
+      }
+    ],
+    "8.29 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm C2)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582326202
+      }
+    ],
+    "8.30 Script nghiệm thu nhóm C2": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582326309
+      }
+    ],
+    "8.31 Checkpoint nhóm C2": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582326450
+      }
+    ],
+    "9.1 Khóa danh sách chặn đủ năm khóa, ở cả client và máy chủ": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582326597
+      }
+    ],
+    "9.2 Property test: không còn PUT shared-sync cho năm khóa, không unhandled rejection": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582326739
+      }
+    ],
+    "9.3 Checkpoint test chặn": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582326881
+      }
+    ],
+    "10.1 Kiểm chứng toàn repo (lần lượt, mỗi lượt nặng chạy xong mới chạy lượt sau)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582327009
+      }
+    ],
+    "10.2 Nghiệm thu thật cả bốn nhóm trên bản build cuối": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582327137
+      }
+    ],
+    "11.1 Đóng bốn bead, mở bead cho việc tiếp theo": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582327268
+      }
+    ],
+    "11.2 Cập nhật `task.md`, `docs/open-backlog.md`; kiểm nhất quán bead": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582327392
+      }
+    ],
+    "11.3 Dọn dẹp và báo cáo cuối cho Lan": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795582327535
+      }
+    ],
+    "3. Bước 0 — Nền chung": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795583820962
+      },
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795586357153
+      }
+    ],
+    "4. Nhóm D — Cấu hình cột tab Danh sách (`cng-b19`, khóa `ui_layout_config_v1`, không có migration)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795586357591
+      }
+    ]
+  }
+}
