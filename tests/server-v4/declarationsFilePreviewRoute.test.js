@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 import request from "supertest";
+import * as XLSX from "xlsx";
 
 import { DEFAULT_ROLE, getPermissionTemplate } from "../../packages/domain/src/accountRoles.js";
 import { toFileImportRow } from "../../src/components/dataImporter/dataImporterFileCommit.js";
+import { parseDataImporterWorkbookSync } from "../../src/components/dataImporter/dataImporterWorkbookParser.js";
+import { mapSheetRows } from "../../src/components/importWorkspace/importWizard/excelImportParsing.ts";
+import { toFileImportPayloadRow } from "../../src/components/importWorkspace/importWorkspaceApi.ts";
 import { buildV4App } from "../../server-v4/src/index.ts";
 import { computeRawRowsHash } from "../../server-v4/src/modules/declarations/declarationsImportPreviewPayload.ts";
 import { mapImportedDeclaration } from "../../server-v4/src/modules/declarations/declarationsImportService.ts";
@@ -119,6 +123,42 @@ describe("server-v4 declarations file-preview route", () => {
       expect(response.status).toBe(400);
     }
     expect(runtime.store.commitImportedDeclarations).not.toHaveBeenCalled();
+  });
+});
+
+describe("file-preview: ô ngày dạng số serial Excel (cng-q2t)", () => {
+  it("file xlsx có ô 46208 không định dạng: gửi ngày 2026-07-05, bước Kiểm tra cảnh báo, không lỗi ngày", async () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ["Số tờ khai", "Ngày đăng ký", "MST"],
+      ["105123456780", 46208, "0101234567"],
+      ["105123456781", 73051, "0101234567"],
+    ]);
+    expect(sheet.B2).toMatchObject({ t: "n", v: 46208 });
+    expect(sheet.B2.z).toBeUndefined();
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "ToKhai");
+    const buffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+
+    const parsed = parseDataImporterWorkbookSync(new Uint8Array(buffer), { xlsx: XLSX });
+    expect(parsed.rows[0]["Ngày đăng ký"]).toBe("46208");
+    const rows = mapSheetRows(parsed.rows, { autoAssignStaff: false }).map(toFileImportPayloadRow);
+    expect(rows[0]).toMatchObject({ so_tk: "105123456780", date: "2026-07-05", raw_date: "46208", source_row_number: 2 });
+    expect(rows[1]).toMatchObject({ so_tk: "105123456781", date: "", source_row_number: 3 });
+
+    const app = createApp(createRuntimeStub([]));
+    const response = await request(app)
+      .post(PREVIEW_ROUTE)
+      .set(sessionHeaders("session-uploader"))
+      .send({ rows, fileName: "serial.xlsx" });
+
+    expect(response.status).toBe(200);
+    const { summary, issues, rows: previewRows } = response.body.preview;
+    expect(summary).toMatchObject({ received: 2, toInsert: 1, invalid: 1, warnings: 1 });
+    expect(previewRows.map((row) => row.date)).toEqual(["2026-07-05"]);
+    expect(issues.filter((issue) => issue.rowNumber === 2)).toEqual([
+      { rowNumber: 2, code: "date_serial_converted", severity: "warning", message: "Ô ngày dạng số 46208 đã được hiểu là 05/07/2026." },
+    ]);
+    expect(issues.filter((issue) => issue.code === "invalid_date").map((issue) => issue.rowNumber)).toEqual([3]);
   });
 });
 

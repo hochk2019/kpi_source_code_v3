@@ -12,6 +12,7 @@ describe("dataImporterFileCommit", () => {
         so_tk_full: "107123456781",
         nhanh: "HN",
         date: "2025-03-01",
+        raw_date: "45717",
         mst: "0101234567",
         cong_ty: "Công ty A",
         loai_hinh: "A11",
@@ -33,6 +34,7 @@ describe("dataImporterFileCommit", () => {
       so_tk: "107123456781",
       nhanh: "HN",
       date: "2025-03-01",
+      raw_date: "45717",
       mst: "0101234567",
       cong_ty: "Công ty A",
       loai_hinh: "A11",
@@ -52,6 +54,7 @@ describe("dataImporterFileCommit", () => {
   it("falls back to so_tk and visible license codes when source fields are missing", () => {
     expect(toFileImportRow({ so_tk: "12345", licenseCodes: ["GP02"] })).toMatchObject({
       so_tk: "12345",
+      raw_date: "",
       license_codes: ["GP02"],
       license_excluded_codes: [],
       has_co: false,

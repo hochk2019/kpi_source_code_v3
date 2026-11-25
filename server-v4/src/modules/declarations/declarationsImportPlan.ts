@@ -7,6 +7,7 @@ import type { DeclarationsRepository } from './DeclarationsRepository.js';
 import { findBranchAliasCandidate, rebindToCandidate, soTksFromKeys } from './declarationsImportBranchAlias.js';
 import {
   checkImportDeclarationNumber,
+  describeDateSerialConversion,
   formatInvalidSoTkMessage,
   formatSoTkNormalizedMessage,
   toImportIsoDate,
@@ -26,7 +27,13 @@ import type {
   DeclarationsStore,
 } from './declarationsStore.js';
 
-export type ImportPlanIssueCode = 'missing_so_tk' | 'invalid_date' | 'invalid_row' | 'invalid_so_tk' | 'so_tk_normalized';
+export type ImportPlanIssueCode =
+  | 'missing_so_tk'
+  | 'invalid_date'
+  | 'invalid_row'
+  | 'invalid_so_tk'
+  | 'so_tk_normalized'
+  | 'date_serial_converted';
 
 /** `error`: dòng bị bỏ (đếm vào `invalid`); `warning`: dòng vẫn nhập (đếm vào `warnings`). */
 export type ImportPlanIssueSeverity = 'error' | 'warning';
@@ -70,6 +77,7 @@ const ISSUE_MESSAGES: Record<ImportPlanIssueCode, string> = {
   invalid_row: 'Dòng không đọc được.',
   invalid_so_tk: 'Số tờ khai không hợp lệ (cần 11 hoặc 12 chữ số).',
   so_tk_normalized: 'Số tờ khai đã được chuẩn hóa.',
+  date_serial_converted: 'Ô ngày dạng số đã được hiểu là ngày Excel.',
 };
 
 type ImportMapOptions = { preferMonthFirst?: boolean; strictDeclarationNumber?: boolean };
@@ -87,7 +95,8 @@ export function describeInvalidImportRow(input: unknown, options?: ImportMapOpti
   if (!normalizeDeclarationNumber(soTkInput)) {
     return 'missing_so_tk';
   }
-  if (!toImportIsoDate(getField('date'), { preferMonthFirst: options?.preferMonthFirst })) {
+  const acceptExcelSerial = options?.strictDeclarationNumber === true;
+  if (!toImportIsoDate(getField('date'), { preferMonthFirst: options?.preferMonthFirst, acceptExcelSerial })) {
     return 'invalid_date';
   }
   return 'invalid_row';
@@ -99,6 +108,15 @@ function readRawSoTk(rawRow: unknown): string {
     return '';
   }
   return normalizeStr(createFieldReader(rawRow as Record<string, unknown>)('so_tk'));
+}
+
+/** Ngày gốc của dòng: `raw_date` (chữ gốc của ô, frontend gửi kèm) hoặc chính `date` (client gửi số serial). */
+function readRawDate(rawRow: unknown): unknown {
+  if (!rawRow || typeof rawRow !== 'object' || Array.isArray(rawRow)) {
+    return '';
+  }
+  const getField = createFieldReader(rawRow as Record<string, unknown>);
+  return normalizeStr(getField('raw_date')) || getField('date');
 }
 
 function resolveRowNumber(rawRow: unknown, index: number): number {
@@ -158,12 +176,22 @@ export async function buildDeclarationImportPlan(
       continue;
     }
     if (mapOptions.strictDeclarationNumber) {
+      // Nguồn Excel: cảnh báo không bỏ dòng; `warnings` đếm số dòng, không đếm số cảnh báo.
+      const rowNumber = resolveRowNumber(rawRow, index);
+      const rowWarnings: ImportPlanIssue[] = [];
       const rawSoTk = readRawSoTk(rawRow);
       const fullSoTk = String(mapped.so_tk_full ?? '');
       if (rawSoTk && rawSoTk !== fullSoTk) {
-        warnings += 1;
         const message = formatSoTkNormalizedMessage(rawSoTk, fullSoTk);
-        issues.push({ rowNumber: resolveRowNumber(rawRow, index), code: 'so_tk_normalized', severity: 'warning', message });
+        rowWarnings.push({ rowNumber, code: 'so_tk_normalized', severity: 'warning', message });
+      }
+      const dateMessage = describeDateSerialConversion(readRawDate(rawRow), String(mapped.date ?? ''));
+      if (dateMessage) {
+        rowWarnings.push({ rowNumber, code: 'date_serial_converted', severity: 'warning', message: dateMessage });
+      }
+      if (rowWarnings.length > 0) {
+        warnings += 1;
+        issues.push(...rowWarnings);
       }
     }
 

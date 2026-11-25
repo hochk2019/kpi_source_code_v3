@@ -163,6 +163,49 @@ describe('buildDeclarationImportPlan strict declaration number (Nguồn Excel) a
   });
 });
 
+describe('buildDeclarationImportPlan Excel serial dates (Nguồn Excel, cng-q2t)', () => {
+  const plan = (rawRows: unknown[], strictDeclarationNumber?: boolean) =>
+    buildDeclarationImportPlan(makeDeps(), { rawRows, strictDeclarationNumber });
+
+  it.each([
+    ['client gửi số serial trong date', { date: 46208 }],
+    ['frontend gửi ngày đã quy đổi và raw_date gốc', { date: '2026-07-05', raw_date: '46208' }],
+  ])('imports the row with a date_serial_converted warning (%s)', async (_label, extra) => {
+    const result = await plan([goodRow('105123456780', { ...extra, source_row_number: 2 })], true);
+    expect(result).toMatchObject({ imported: 1, invalid: 0, warnings: 1 });
+    expect(result.previewRows[0].date).toBe('2026-07-05');
+    expect(result.issues).toEqual([
+      {
+        rowNumber: 2,
+        code: 'date_serial_converted',
+        severity: 'warning',
+        message: 'Ô ngày dạng số 46208 đã được hiểu là 05/07/2026.',
+      },
+    ]);
+  });
+
+  it('counts a row with two warnings once', async () => {
+    const result = await plan([goodRow('105 123 456 780', { date: 46208 })], true);
+    expect(result.warnings).toBe(1);
+    expect(result.issues.map((issue) => issue.code)).toEqual(['so_tk_normalized', 'date_serial_converted']);
+  });
+
+  it('keeps invalid_date for serials outside 2000–2099 and for ECUS rows', async () => {
+    const outOfRange = await plan([goodRow('105123456780', { date: 73051 })], true);
+    const ecus = await plan([goodRow('105123456780', { date: 46208 })]);
+    for (const result of [outOfRange, ecus]) {
+      expect(result).toMatchObject({ imported: 0, invalid: 1, warnings: 0 });
+      expect(result.issues).toEqual([expect.objectContaining({ code: 'invalid_date', severity: 'error' })]);
+    }
+  });
+
+  it('adds no date warning for text dates', async () => {
+    const result = await plan([goodRow('105123456780', { date: '2026-07-05', raw_date: '05/07/2026' })], true);
+    expect(result.warnings).toBe(0);
+    expect(result.issues).toEqual([]);
+  });
+});
+
 describe('buildDeclarationImportPlan conservation property', () => {
   /**
    * Property 3 (phần bảo toàn): mọi hàng đầu vào được tính đúng một lần.

@@ -2,6 +2,8 @@ import { beforeEach, describe, it, expect } from 'vitest';
 
 import { mapRow, detectDateOrder } from '@/lib/importer.js';
 
+import { EXCEL_SERIAL_DATE_CASES } from './helpers/excelSerialDateCases.js';
+
 import { DEFAULT_RULES } from '@/lib/rules.js';
 
 import { normalizeName } from '@/lib/store.js';
@@ -503,6 +505,26 @@ describe('mapRow', () => {
     expect(mapped.nhan_vien).toBe(expectedStaff);
 
     expect(mapped.team).toBe(expectedTeam);
+
+  });
+
+
+
+  it.each(EXCEL_SERIAL_DATE_CASES)('ô ngày dạng số serial %o → %o (cng-q2t)', (cell, expectedDate) => {
+
+    const mapped = mapRow({ 'Số tờ khai': '105123456780', 'Ngày đăng ký': cell }, { autoAssignStaff: false });
+
+    if (!expectedDate) {
+
+      expect(mapped).toBeNull();
+
+      return;
+
+    }
+
+    expect(mapped.date).toBe(expectedDate);
+
+    expect(mapped.raw_date).toBe(String(cell));
 
   });
 

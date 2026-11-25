@@ -34,7 +34,7 @@ export interface ImportPreviewRow {
 
 export interface ImportPreviewIssue {
   rowNumber: number | null;
-  code: 'missing_so_tk' | 'invalid_date' | 'invalid_row' | 'invalid_so_tk' | 'so_tk_normalized';
+  code: 'missing_so_tk' | 'invalid_date' | 'invalid_row' | 'invalid_so_tk' | 'so_tk_normalized' | 'date_serial_converted';
   /** Thiếu = lỗi dòng (`error`); `warning` = dòng vẫn được nhập. */
   severity?: 'error' | 'warning';
   message: string;

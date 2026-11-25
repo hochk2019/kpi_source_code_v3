@@ -1,3 +1,5 @@
+import { excelSerialToIsoDate } from '../../../../packages/domain/src/excelSerialDate.js';
+import { formatDisplayDate } from '../../../../packages/domain/src/format.js';
 import { toIsoDate } from '../../legacy/legacy-normalizers.js';
 
 /**
@@ -7,19 +9,24 @@ import { toIsoDate } from '../../legacy/legacy-normalizers.js';
 const ISO_RE = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T].*)?$/;
 const SLASH_RE = /^(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})(?:[ T].*)?$/;
 const CALENDAR_ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const SERIAL_TEXT_RE = /^\d+(?:\.\d+)?$/;
 
 const pad2 = (value: number): string => String(value).padStart(2, '0');
 
+export type ImportDateOptions = { preferMonthFirst?: boolean; acceptExcelSerial?: boolean };
+
 /**
- * Ngày nhập → `yyyy-mm-dd`, hoặc `''` khi không dùng được: số serial (kiểu số hoặc chuỗi
- * chỉ có chữ số), ngày không tồn tại (31/02, tháng 13). Nhánh parse dự phòng lấy phần ngày
- * theo giờ địa phương thay cho `toISOString` (tránh lệch −1 ngày trên UTC+7).
+ * Ngày nhập → `yyyy-mm-dd`, hoặc `''` khi không dùng được: ngày không tồn tại (31/02, tháng 13),
+ * số serial (kiểu số hoặc chuỗi chỉ có chữ số) khi không bật `acceptExcelSerial`. Bật `acceptExcelSerial`
+ * (Nguồn Excel, cng-q2t): serial 01/01/2000..31/12/2099 được hiểu là ngày Excel, ngoài khoảng vẫn `''`.
+ * Nhánh parse dự phòng lấy phần ngày theo giờ địa phương thay cho `toISOString` (tránh lệch −1 ngày trên UTC+7).
  */
-export function toImportIsoDate(value: unknown, options?: { preferMonthFirst?: boolean }): string {
-  if (typeof value === 'number') return '';
+export function toImportIsoDate(value: unknown, options?: ImportDateOptions): string {
+  if (typeof value === 'number') return options?.acceptExcelSerial ? excelSerialToIsoDate(value) : '';
   if (typeof value === 'string') {
     const raw = value.trim();
-    if (!raw || /^\d+(?:\.\d+)?$/.test(raw)) return '';
+    if (!raw) return '';
+    if (SERIAL_TEXT_RE.test(raw)) return options?.acceptExcelSerial ? excelSerialToIsoDate(raw) : '';
     if (!ISO_RE.test(raw) && !SLASH_RE.test(raw)) {
       const parsed = new Date(raw);
       if (Number.isNaN(parsed.getTime())) return '';
@@ -75,4 +82,14 @@ export function formatInvalidSoTkMessage(raw: string): string {
 
 export function formatSoTkNormalizedMessage(raw: string, value: string): string {
   return `Số tờ khai "${clip(raw)}" đã được chuyển thành ${value}.`;
+}
+
+/**
+ * Thông điệp cảnh báo `date_serial_converted` khi ngày gốc là số serial Excel đã được hiểu là `iso`
+ * (ví dụ `Ô ngày dạng số 46208 đã được hiểu là 05/07/2026.`); `null` khi ngày gốc không phải serial đó.
+ */
+export function describeDateSerialConversion(rawDate: unknown, iso: string): string | null {
+  const converted = excelSerialToIsoDate(rawDate);
+  if (!converted || converted !== iso) return null;
+  return `Ô ngày dạng số ${clip(String(rawDate).trim())} đã được hiểu là ${formatDisplayDate(iso)}.`;
 }

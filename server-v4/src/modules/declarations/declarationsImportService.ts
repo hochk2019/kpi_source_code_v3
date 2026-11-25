@@ -55,7 +55,7 @@ export type ImportPayload = {
   includeTaxCodes?: string[];
   excludeTaxCodes?: string[];
   requestTimeout?: number;
-  /** Chỉ Nguồn Excel (QĐ-5): kiểm và chuẩn hóa số tờ khai; ECUS giữ hành vi cũ. */
+  /** Chỉ Nguồn Excel: kiểm và chuẩn hóa số tờ khai (QĐ-5), hiểu ô ngày số serial là ngày Excel (cng-q2t); ECUS giữ hành vi cũ. */
   strictDeclarationNumber?: boolean;
 };
 
@@ -271,7 +271,10 @@ export function mapImportedDeclaration(
   const soTkRaw = soTkCheck && soTkCheck.ok ? soTkCheck.value : soTkInput;
   const soTk = normalizeDeclarationNumber(soTkRaw);
   const nhanh = normalizeStr(getField('nhanh'));
-  const date = toImportIsoDate(getField('date'), { preferMonthFirst: options?.preferMonthFirst });
+  const date = toImportIsoDate(getField('date'), {
+    preferMonthFirst: options?.preferMonthFirst,
+    acceptExcelSerial: options?.strictDeclarationNumber === true,
+  });
 
   if (!soTk || !date) {
     return null;

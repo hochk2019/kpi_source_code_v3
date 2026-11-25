@@ -14,6 +14,7 @@ function toCodeList(value) {
  * - `license_codes` gửi toàn bộ mã nguồn (`licenseSourceCodes`), kèm danh sách mã bị loại,
  *   vì server coi `license_codes` là mã nguồn rồi tự trừ `license_excluded_codes`.
  * - Không gửi nhãn `co` ("Có"): server sẽ suy ra mã C/O giả "C" từ nhãn này.
+ * - `raw_date` là chữ gốc của ô ngày: server cảnh báo `date_serial_converted` khi đó là số serial Excel.
  */
 export function toFileImportRow(row) {
   const source = row && typeof row === "object" ? row : {};
@@ -24,6 +25,7 @@ export function toFileImportRow(row) {
     so_tk: String(source.so_tk_full || source.so_tk || "").trim(),
     nhanh: source.nhanh ?? "",
     date: source.date ?? "",
+    raw_date: source.raw_date ?? "",
     mst: source.mst ?? "",
     cong_ty: source.cong_ty ?? "",
     loai_hinh: source.loai_hinh ?? "",

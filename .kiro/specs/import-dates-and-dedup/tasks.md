@@ -907,6 +907,14 @@ Mỗi sub-task viết cho model nhỏ làm một mình: 1–4 file, một mục 
 
   - [x] 9.3 Phân loại và commit cục bộ toàn bộ thay đổi (không push)
     - _Requirements: 3.1_
+- [x] 10. Ô ngày dạng số serial của Excel (quyết định của người dùng, bead `cng-q2t`)
+
+  - [x] 10.1 Tự hiểu ô số serial (ví dụ `46208`) ở cột ngày tờ khai là ngày, kèm cảnh báo quy đổi
+    - Người dùng chốt: ô số ở cột ngày (ví dụ `46208`) được hiểu là ngày Excel và quy đổi đúng sang dd/mm/yyyy (`46208` → `05/07/2026`).
+    - Chỉ nhận số nguyên trong khoảng hợp lý (01/01/2000 → 31/12/2099, serial 36526 → 73050), hệ ngày 1900 của Excel, không lệch múi giờ (UTC+7). Ngoài khoảng → vẫn lỗi `invalid_date` kèm giá trị gốc.
+    - Bước Kiểm tra hiện cảnh báo (severity warning, không chặn) "Dòng N: ô ngày dạng số 46208 đã được hiểu là 05/07/2026" để người vận hành kiểm lại.
+    - Áp dụng cho Nguồn Excel (frontend parse + server `toImportIsoDate`); kiểm Gán MST (`toISO` đã hỗ trợ) và ECUS không bị ảnh hưởng.
+    - _Requirements: 3.3, 4.1, 9.1_
 ## Notes
 
 - Không commit/push nếu người dùng chưa yêu cầu. Không dùng `git stash`, worktree, junction. Không chạm Docker và `data/storage.sqlite`.
@@ -939,7 +947,8 @@ Mỗi sub-task viết cho model nhỏ làm một mình: 1–4 file, một mục 
     { "id": 8, "tasks": ["9.1"] },
     { "id": 9, "tasks": ["6.2"] },
     { "id": 10, "tasks": ["9.2"] },
-    { "id": 11, "tasks": ["9.3"] }
+    { "id": 11, "tasks": ["9.3"] },
+    { "id": 12, "tasks": ["10.1"] }
   ]
 }
 ```

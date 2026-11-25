@@ -96,9 +96,10 @@ describe('mapSheetRows', () => {
   });
 
   it('dòng ngày không đọc được vẫn gửi số tờ khai gốc, ngày rỗng (server báo invalid_date, không phải missing_so_tk)', () => {
+    // 73051 = 01/01/2100: ngoài khoảng ô số được hiểu là ngày Excel (cng-q2t).
     const mapped = mapSheetRows(
       [
-        { 'Số tờ khai': '905010000060', 'Ngày đăng ký': '46208', MST: '0900000101' },
+        { 'Số tờ khai': '905010000060', 'Ngày đăng ký': '73051', MST: '0900000101' },
         { 'Số tờ khai': ' 9050 2222 2221 ', 'Ngày đăng ký': 'không rõ' },
       ],
       { autoAssignStaff: false },

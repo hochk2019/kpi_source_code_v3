@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkImportDeclarationNumber,
+  describeDateSerialConversion,
   formatInvalidSoTkMessage,
   formatSoTkNormalizedMessage,
   toImportIsoDate,
 } from '../../server-v4/src/modules/declarations/declarationsImportFieldParsing.ts';
+import { EXCEL_SERIAL_DATE_CASES } from '../helpers/excelSerialDateCases.js';
 
 describe('toImportIsoDate', () => {
   it.each([
@@ -26,6 +28,31 @@ describe('toImportIsoDate', () => {
     expect(toImportIsoDate(45843)).toBe('');
     expect(toImportIsoDate(null)).toBe('');
     expect(toImportIsoDate(new Date(Date.UTC(2026, 6, 5)))).toBe('2026-07-05');
+  });
+});
+
+describe('toImportIsoDate with acceptExcelSerial (Nguồn Excel, cng-q2t)', () => {
+  it.each(EXCEL_SERIAL_DATE_CASES)('%s → %s', (input, expected) => {
+    expect(toImportIsoDate(input, { acceptExcelSerial: true })).toBe(expected);
+  });
+
+  it('still parses text dates and keeps serials rejected without the option (ECUS)', () => {
+    expect(toImportIsoDate('05/07/2026', { acceptExcelSerial: true })).toBe('2026-07-05');
+    expect(toImportIsoDate(46208)).toBe('');
+    expect(toImportIsoDate('46208')).toBe('');
+  });
+});
+
+describe('describeDateSerialConversion', () => {
+  it('formats the warning with the raw value and dd/mm/yyyy', () => {
+    expect(describeDateSerialConversion('46208', '2026-07-05')).toBe('Ô ngày dạng số 46208 đã được hiểu là 05/07/2026.');
+    expect(describeDateSerialConversion(46208.5, '2026-07-05')).toBe('Ô ngày dạng số 46208.5 đã được hiểu là 05/07/2026.');
+  });
+
+  it('returns null for text dates, out-of-range serials and mismatched dates', () => {
+    expect(describeDateSerialConversion('05/07/2026', '2026-07-05')).toBeNull();
+    expect(describeDateSerialConversion('73051', '')).toBeNull();
+    expect(describeDateSerialConversion('46208', '2026-07-06')).toBeNull();
   });
 });
 

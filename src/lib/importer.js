@@ -20,6 +20,8 @@ import { loadRules, countLicenseTypesFromRowObj, extractLicenseCodesFromRowObj }
 
 import { deriveCOStatus, parseCoLineCount } from "../../packages/domain/src/co.js";
 
+import { excelSerialToIsoDate } from "../../packages/domain/src/excelSerialDate.js";
+
 
 
 const normalizeCodeValue = (value) => String(value ?? "").trim().toUpperCase();
@@ -292,7 +294,9 @@ export function mapRow(row, opts = {}) {
 
   const rawDate = pick(row, NAME_MAP.date);
 
-  const dateISO = toISODate(rawDate, { preferMonthFirst: opts.preferMonthFirst });
+  // Ô số ở cột ngày (vd 46208) là ngày Excel (cng-q2t); số ngoài 2000–2099 vẫn là ngày sai. `raw_date` giữ chữ gốc.
+
+  const dateISO = excelSerialToIsoDate(rawDate) || toISODate(rawDate, { preferMonthFirst: opts.preferMonthFirst });
 
   const ma_hq = normalizeStr(pick(row, NAME_MAP.ma_hq));
 

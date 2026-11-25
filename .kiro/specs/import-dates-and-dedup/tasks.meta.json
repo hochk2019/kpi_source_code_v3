@@ -598,6 +598,25 @@
         "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
         "timestamp": 1795569512610
       }
+    ],
+    "10.1 Tự hiểu ô số serial (ví dụ `46208`) ở cột ngày tờ khai là ngày, kèm cảnh báo quy đổi": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795574719826
+      },
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795576348359
+      }
+    ],
+    "10. Ô ngày dạng số serial của Excel (quyết định của người dùng, bead `cng-q2t`)": [
+      {
+        "executionId": "119c86b9-18a2-48d1-8a85-2852cb8ddf89",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795576348504
+      }
     ]
   }
 }
