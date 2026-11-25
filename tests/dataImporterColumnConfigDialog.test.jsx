@@ -61,6 +61,25 @@ describe("DataImporterColumnConfigDialog", () => {
     expect(handlers.onApply).toHaveBeenCalledTimes(1);
   });
 
+  it("nói rõ cấu hình lưu riêng theo tài khoản và hiện câu lỗi máy chủ khi lưu thất bại", async () => {
+    const user = userEvent.setup();
+    const handlers = renderDialog({
+      isAdminRole: true,
+      errorMessage: "Máy chủ gặp lỗi khi lưu. Vui lòng thử lại sau.",
+      onApply: vi.fn(async () => {}),
+    });
+
+    expect(screen.getByText(/Thiết lập chỉ áp dụng cho tài khoản của bạn\./i)).toBeInTheDocument();
+    expect(screen.queryByText(/toàn bộ hệ thống/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Máy chủ gặp lỗi khi lưu. Vui lòng thử lại sau.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Lưu cấu hình" }));
+
+    expect(handlers.onApply).toHaveBeenCalledTimes(1);
+    expect(handlers.onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Cấu hình cột Import Data" })).toBeInTheDocument();
+  });
+
   it("khóa cột nhạy cảm khi người dùng không phải admin", () => {
     renderDialog({ isAdminRole: false });
 

@@ -38,10 +38,11 @@ export function buildSharedSyncRouter(persistence: RuntimePersistence, authStore
     const startedAt = Date.now();
 
     try {
-      await requireSharedSyncUser(authService, getSessionTokenFromRequest(req));
+      const user = await requireSharedSyncUser(authService, getSessionTokenFromRequest(req));
       const payload = await buildSharedSyncBootstrapResponse(
         persistence,
         typeof req.query.mode === 'string' ? req.query.mode : null,
+        { username: user.username, role: user.role },
       );
       res.status(200).json({
         ...payload,
@@ -61,9 +62,9 @@ export function buildSharedSyncRouter(persistence: RuntimePersistence, authStore
     const startedAt = Date.now();
 
     try {
-      await requireSharedSyncUser(authService, getSessionTokenFromRequest(req));
+      const user = await requireSharedSyncUser(authService, getSessionTokenFromRequest(req));
       const key = `${req.params.key ?? ''}`.trim();
-      const value = await readSharedSyncValue(persistence, key);
+      const value = await readSharedSyncValue(persistence, key, { username: user.username, role: user.role });
       if (respondUnknownSharedSyncKey(res, key, value, requestId, startedAt)) {
         return;
       }

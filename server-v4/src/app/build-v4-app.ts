@@ -40,6 +40,7 @@ import {
   type ReportingRuntime,
 } from '../modules/reporting/reportingRoutes.js';
 import { buildTeamsRouter } from '../modules/teams/teamsRoutes.js';
+import { buildUiPreferencesRouter } from '../modules/ui-preferences/uiPreferencesRoutes.js';
 import { createRuntimePersistence, type RuntimePersistence } from '../persistence/runtimePersistence.js';
 import { createCsrfProtection } from './csrfProtection.js';
 import {
@@ -210,6 +211,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   });
 
   app.use('/api/v4/shared-sync', buildSharedSyncRouter(persistence, persistence.authStore));
+  app.use('/api/v4/ui-preferences', buildUiPreferencesRouter(persistence.uiPreferencesStore, persistence.authStore));
 
   for (const domainModule of safeModules) {
     if (domainModule.id === 'alerts') {

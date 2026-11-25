@@ -35,6 +35,8 @@ export default function useDataImporterColumnConfig({ actor, isAdminRole }) {
   const columnWidthsRef = useRef(columnWidths);
   const headerRefs = useRef(new Map());
   const activeResizeRef = useRef(null);
+  // Chống gửi trùng khi bấm Lưu cấu hình / Đặt lại mặc định liên tiếp (T-03: không thêm prop disabled).
+  const savingRef = useRef(false);
 
   const totalBaseColumns = IMPORT_TABLE_COLUMNS.length;
   const totalConfigColumns = totalBaseColumns + AUX_COLUMN_IDS.length;
@@ -148,12 +150,16 @@ export default function useDataImporterColumnConfig({ actor, isAdminRole }) {
         const sanitized = sanitizeColumnWidths(merged);
         columnWidthsRef.current = sanitized;
         setColumnWidths(sanitized);
-        try {
-          saveImportColumnConfig({ widths: sanitized }, { actor });
-        } catch (error) {
-          console.error("Không thể lưu chiều rộng cột Import Data", error);
-          toast.error("Không thể lưu chiều rộng cột. Vui lòng thử lại.");
-        }
+        // Độ rộng trên màn hình giữ nguyên dù lưu lỗi; chỉ báo lỗi, không sinh unhandled rejection.
+        const persistWidths = async () => {
+          try {
+            await saveImportColumnConfig({ widths: sanitized }, { actor });
+          } catch (error) {
+            console.error("Không thể lưu chiều rộng cột Import Data", error);
+            toast.error("Không thể lưu chiều rộng cột. Vui lòng thử lại.", { prefix: false });
+          }
+        };
+        void persistWidths();
       };
       activeResizeRef.current = { move: handleMove, up: handleUp };
       window.addEventListener("mousemove", handleMove);
@@ -194,7 +200,7 @@ export default function useDataImporterColumnConfig({ actor, isAdminRole }) {
         return;
       }
       if (!isAdminRole && SENSITIVE_COLUMN_SET.has(columnId)) {
-        toast.info("Chỉ tài khoản admin mới được thay đổi hiển thị của mục này.");
+        toast.info("Chỉ tài khoản admin mới được thay đổi hiển thị của mục này.", { prefix: false });
         return;
       }
       setColumnDraftHidden((prev) => {
@@ -219,7 +225,10 @@ export default function useDataImporterColumnConfig({ actor, isAdminRole }) {
     [countHiddenBaseColumns, isAdminRole, totalBaseColumns],
   );
 
-  const handleApplyColumnConfig = useCallback(() => {
+  const handleApplyColumnConfig = useCallback(async () => {
+    if (savingRef.current) {
+      return;
+    }
     const hiddenList = Array.from(columnDraftHidden).filter((key) => isConfigColumnKey(key));
     const hiddenBaseCount = hiddenList.reduce(
       (count, key) => (IMPORT_TABLE_COLUMN_LABELS[key] ? count + 1 : count),
@@ -237,8 +246,9 @@ export default function useDataImporterColumnConfig({ actor, isAdminRole }) {
       setColumnConfigOpen(false);
       return;
     }
+    savingRef.current = true;
     try {
-      const result = saveImportColumnConfig(
+      const result = await saveImportColumnConfig(
         { hidden: hiddenList, widths: sanitizedWidths },
         { actor },
       );
@@ -252,25 +262,34 @@ export default function useDataImporterColumnConfig({ actor, isAdminRole }) {
       setColumnDraftError("");
       setColumnWidths(sanitizedWidths);
       columnWidthsRef.current = sanitizedWidths;
-      toast.success("Đã cập nhật cấu hình cột Import Data.");
+      toast.success("Đã cập nhật cấu hình cột Import Data.", { prefix: false });
     } catch (error) {
+      // Hộp thoại và bản nháp giữ nguyên để người dùng thử lại; câu lỗi đã là tiếng Việt.
       console.error("Không thể lưu cấu hình cột Import Data", error);
-      setColumnDraftError("Có lỗi xảy ra khi lưu cấu hình. Vui lòng thử lại.");
+      setColumnDraftError(error?.message || "Có lỗi xảy ra khi lưu cấu hình. Vui lòng thử lại.");
+    } finally {
+      savingRef.current = false;
     }
   }, [actor, columnConfigState, columnDraftHidden, columnHiddenSet, totalBaseColumns]);
 
-  const handleResetColumnConfig = useCallback(() => {
+  const handleResetColumnConfig = useCallback(async () => {
+    if (savingRef.current) {
+      return;
+    }
     const defaultHidden = [...new Set([...AUX_COLUMN_IDS, "status"])];
+    savingRef.current = true;
     try {
-      saveImportColumnConfig({ hidden: defaultHidden, widths: {} }, { actor });
+      await saveImportColumnConfig({ hidden: defaultHidden, widths: {} }, { actor });
       setColumnDraftHidden(new Set(defaultHidden));
       setColumnDraftError("");
       setColumnWidths({});
       columnWidthsRef.current = {};
-      toast.success("Đã khôi phục cấu hình cột Import Data mặc định.");
+      toast.success("Đã khôi phục cấu hình cột Import Data mặc định.", { prefix: false });
     } catch (error) {
       console.error("Không thể khôi phục cấu hình cột Import Data", error);
-      toast.error("Không thể khôi phục cấu hình cột. Vui lòng thử lại.");
+      toast.error("Không thể khôi phục cấu hình cột. Vui lòng thử lại.", { prefix: false });
+    } finally {
+      savingRef.current = false;
     }
   }, [actor]);
 

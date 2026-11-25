@@ -237,11 +237,15 @@ export default function useDataImporterFilterPresets({
       const columns = normalizePresetColumnConfig(filters.columns);
 
       if (columns) {
-        try {
-          applyColumnConfig(columns, { actor });
-        } catch (error) {
-          console.error("Không thể áp dụng cấu hình cột từ bộ lọc đã lưu", error);
-        }
+        // Lưu cấu hình cột là lệnh gọi máy chủ: bắt cả lỗi bất đồng bộ để không sinh unhandled rejection.
+        const persistColumns = async () => {
+          try {
+            await applyColumnConfig(columns, { actor });
+          } catch (error) {
+            console.error("Không thể áp dụng cấu hình cột từ bộ lọc đã lưu", error);
+          }
+        };
+        void persistColumns();
       }
 
       setQuery(typeof filters.query === "string" ? filters.query : "");

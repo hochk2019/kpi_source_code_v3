@@ -246,6 +246,34 @@ describe("useDataImporterFilterPresets", () => {
     expect(window.localStorage.getItem(LEGACY_FILTER_STORAGE_KEY)).toBeNull();
   });
 
+  it("still applies the other filters and raises no unhandled rejection when saving the preset columns fails", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const props = createProps({
+        applyColumnConfig: vi.fn(() => Promise.reject(new Error("Máy chủ gặp lỗi khi lưu. Vui lòng thử lại sau."))),
+      });
+      const { result } = renderHook(() => useDataImporterFilterPresets(props));
+
+      await act(async () => {
+        result.current.handleSelectPreset("preset-1");
+      });
+      await act(async () => {
+        await result.current.handleApplySelectedPreset();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+
+      expect(props.applyColumnConfig).toHaveBeenCalledTimes(1);
+      expect(props.setQuery).toHaveBeenCalledWith("saved query");
+      expect(errorSpy).toHaveBeenCalledWith("Không thể áp dụng cấu hình cột từ bộ lọc đã lưu", expect.any(Error));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+      errorSpy.mockRestore();
+    }
+  });
+
   it("clears preset errors through the legacy clearError alias used by the session controller", () => {
     const clearError = vi.fn();
     const props = createProps({

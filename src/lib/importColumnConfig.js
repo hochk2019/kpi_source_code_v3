@@ -1,36 +1,22 @@
-export const IMPORT_COLUMN_IDS = Object.freeze([
-  "date",
-  "declaration",
-  "mst",
-  "company",
-  "type",
-  "co",
-  "items",
-  "staff",
-  "team",
-  "agency",
-  "status",
-  "licenses",
-  "kpi",
-]);
+import {
+  DEFAULT_HIDDEN_IMPORT_COLUMN_IDS,
+  DEFAULT_IMPORT_COLUMN_VERSION,
+  IMPORT_AUX_COLUMN_IDS,
+  IMPORT_COLUMN_IDS,
+  IMPORT_CONFIG_COLUMN_IDS,
+  IMPORT_SENSITIVE_COLUMNS,
+  MIN_IMPORT_COLUMN_WIDTH,
+} from "../../packages/domain/src/importColumnIds.js";
 
-export const IMPORT_AUX_COLUMN_IDS = Object.freeze(["history", "update"]);
-export const IMPORT_SENSITIVE_COLUMNS = Object.freeze(["status", "history", "update"]);
-
-const IMPORT_CONFIG_COLUMN_IDS = Object.freeze([
-  ...IMPORT_COLUMN_IDS,
-  ...IMPORT_AUX_COLUMN_IDS,
-]);
+export { IMPORT_COLUMN_IDS, IMPORT_AUX_COLUMN_IDS, IMPORT_SENSITIVE_COLUMNS };
 
 const BASE_IMPORT_COLUMN_ID_SET = new Set(IMPORT_COLUMN_IDS);
 const IMPORT_COLUMN_ID_SET = new Set(IMPORT_CONFIG_COLUMN_IDS);
-const DEFAULT_IMPORT_COLUMN_VERSION = 2;
 const DEFAULT_IMPORT_COLUMN_CONFIG = Object.freeze({
-  hidden: [...new Set([...IMPORT_AUX_COLUMN_IDS, "status"])],
+  hidden: DEFAULT_HIDDEN_IMPORT_COLUMN_IDS,
   version: DEFAULT_IMPORT_COLUMN_VERSION,
   widths: Object.freeze({}),
 });
-const MIN_IMPORT_COLUMN_WIDTH = 80;
 
 function normalizeColumnWidths(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
@@ -110,6 +96,10 @@ function normalizeImportColumnConfig(input) {
   };
 }
 
+function isLayoutObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
 function isSameColumnConfig(a, b) {
   if (a === b) return true;
   if (!a || !b) return false;
@@ -163,11 +153,15 @@ function isSameColumnConfig(a, b) {
 
 export function createImportColumnConfigStore({
   readUILayoutConfig = () => ({}),
-  writeUILayoutConfig = (config) => config,
+  saveImportColumnsRemote = null,
+  updateCachedLayout = null,
   subscribeKey = () => () => { },
   pushAuditLog = null,
   uiLayoutKey = "",
 } = {}) {
+  // Các lần lưu chạy nối tiếp: phản hồi cũ không ghi đè phản hồi mới khi kéo độ rộng liên tục.
+  let queue = Promise.resolve();
+
   function getImportColumnConfig() {
     const layout = readUILayoutConfig();
     const importData = layout && typeof layout.importData === "object" ? layout.importData : {};
@@ -185,7 +179,9 @@ export function createImportColumnConfigStore({
     return current;
   }
 
-  async function saveImportColumnConfig({ hidden, widths } = {}, { actor = "system" } = {}) {
+  // Cache chỉ đổi bằng tài liệu máy chủ trả về sau phản hồi 2xx; lỗi thì ném, cache giữ nguyên.
+  // Mỗi lần lưu tính `next` từ cache lúc đến lượt, để lần sau dựa trên kết quả máy chủ của lần trước.
+  async function persistImportColumnConfig({ hidden, widths } = {}, { actor = "system" } = {}) {
     const layout = readUILayoutConfig();
     const importSection = layout && typeof layout.importData === "object" ? layout.importData : {};
     const current = normalizeImportColumnConfig(importSection.columns);
@@ -202,15 +198,14 @@ export function createImportColumnConfigStore({
       return current;
     }
 
-    const nextLayout = {
-      ...layout,
-      importData: {
-        ...importSection,
-        columns: next,
-      },
-    };
-
-    await writeUILayoutConfig(nextLayout);
+    if (typeof saveImportColumnsRemote !== "function") {
+      throw new Error("saveImportColumnsRemote chưa được cấu hình.");
+    }
+    const data = await saveImportColumnsRemote({ hidden: next.hidden, widths: next.widths });
+    const serverLayout = isLayoutObject(data?.layout) ? data.layout : null;
+    if (serverLayout && typeof updateCachedLayout === "function") {
+      updateCachedLayout(serverLayout);
+    }
 
     if (typeof pushAuditLog === "function") {
       const visibleBaseColumns = IMPORT_COLUMN_IDS.length - hiddenBaseCount;
@@ -226,7 +221,14 @@ export function createImportColumnConfigStore({
       });
     }
 
-    return next;
+    const serverColumns = isLayoutObject(serverLayout?.importData) ? serverLayout.importData.columns : null;
+    return serverColumns ? normalizeImportColumnConfig(serverColumns) : next;
+  }
+
+  function saveImportColumnConfig(config, options) {
+    const pending = queue.then(() => persistImportColumnConfig(config, options));
+    queue = pending.catch(() => undefined);
+    return pending;
   }
 
   function subscribeImportColumnConfig(listener) {

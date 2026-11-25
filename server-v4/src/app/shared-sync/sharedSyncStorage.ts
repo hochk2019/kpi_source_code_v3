@@ -6,8 +6,10 @@ import {
 import type { RuntimePersistence } from '../../persistence/runtimePersistence.js';
 import { createDefaultKpiRuleCollection } from '../../modules/kpi-rules/kpiRuleDefaults.js';
 import { createEmptyTeamRoster, normalizeTeamRoster } from '../../modules/teams/teamRosterDocument.js';
+import { isAdminRole } from '../../../../packages/domain/src/accountRoles.js';
 import type { AuthAccountView } from '../../modules/auth/authTypes.js';
-import { sanitizeAuthAccount } from '../../modules/auth/authShared.js';
+import { sanitizeAuthAccount, toUsernameKey } from '../../modules/auth/authShared.js';
+import { applyLayoutSensitiveDefaults } from '../../modules/ui-preferences/uiPreferencesService.js';
 
 const AUTH_ACCOUNTS_STORAGE_KEY = 'kpi_users_v1';
 const DECLARATION_ROWS_STORAGE_KEY = 'decl_rows_v1';
@@ -40,9 +42,13 @@ export type SharedSyncBootstrapResponse = {
   };
 };
 
+// Tài khoản đang đăng nhập (từ requireSharedSyncUser): khóa ui_layout_config_v1 đọc theo tài khoản này.
+export type SharedSyncViewer = { username: string; role: string } | null | undefined;
+
 export async function buildSharedSyncBootstrapResponse(
   persistence: RuntimePersistence,
   mode: string | null | undefined,
+  viewer?: SharedSyncViewer,
 ): Promise<SharedSyncBootstrapResponse> {
   const normalizedMode =
     typeof mode === 'string' && mode.trim() ? mode.trim() : SHARED_LIGHT_BOOTSTRAP_MODE;
@@ -56,7 +62,7 @@ export async function buildSharedSyncBootstrapResponse(
   const data: Record<string, string | null> = {};
   const rowCounts: Record<string, number> = {};
   for (const key of bootstrapKeys) {
-    const value = await readSharedSyncValue(persistence, key);
+    const value = await readSharedSyncValue(persistence, key, viewer);
     if (value !== undefined) {
       data[key] = normalizeSharedSyncRawValue(value);
       rowCounts[key] = countSharedSyncRows(value);
@@ -79,6 +85,7 @@ export async function buildSharedSyncBootstrapResponse(
 export async function readSharedSyncValue(
   persistence: RuntimePersistence,
   key: string,
+  viewer?: SharedSyncViewer,
 ): Promise<unknown | undefined> {
   switch (`${key}`.trim()) {
     case AUTH_ACCOUNTS_STORAGE_KEY:
@@ -120,9 +127,26 @@ export async function readSharedSyncValue(
       return [];
     }
     case UI_LAYOUT_STORAGE_KEY:
-      return {};
+      return readViewerUiLayout(persistence, viewer);
     default:
       return undefined;
+  }
+}
+
+// Cấu hình cột của chính tài khoản đang xem; chưa lưu hoặc lỗi đọc → {} (giao diện dùng mặc định).
+async function readViewerUiLayout(
+  persistence: RuntimePersistence,
+  viewer: SharedSyncViewer,
+): Promise<Record<string, unknown>> {
+  if (!viewer || !persistence.uiPreferencesStore) {
+    return {};
+  }
+  try {
+    const layout = (await persistence.uiPreferencesStore.readLayout(toUsernameKey(viewer.username))) ?? {};
+    return applyLayoutSensitiveDefaults(layout, isAdminRole(viewer.role));
+  } catch (error) {
+    console.error('[ui-preferences] read failed', error instanceof Error ? error.message : error);
+    return {};
   }
 }
 

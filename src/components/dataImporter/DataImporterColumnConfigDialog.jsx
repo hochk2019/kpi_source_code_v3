@@ -29,7 +29,7 @@ export default function DataImporterColumnConfigDialog({
         <DialogHeader>
           <DialogTitle>Cấu hình cột Import Data</DialogTitle>
           <DialogDescription>
-            Chọn các cột dữ liệu cần hiển thị. Thiết lập áp dụng cho toàn bộ hệ thống.
+            Chọn các cột dữ liệu cần hiển thị. Thiết lập chỉ áp dụng cho tài khoản của bạn.
           </DialogDescription>
         </DialogHeader>
 

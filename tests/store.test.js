@@ -1789,6 +1789,26 @@ describe('previewDeclRows', () => {
 
 describe('import column config', () => {
 
+  // Máy chủ giả cho PUT /api/v4/ui-preferences/import-columns: trả tài liệu đã lưu (design D.2);
+  // store chỉ ghi cache bằng tài liệu này, không còn PUT shared-sync ui_layout_config_v1.
+  const uiPreferencePuts = [];
+
+  beforeEach(() => {
+    uiPreferencePuts.length = 0;
+    fetchSpy.mockImplementation((url, options = {}) => {
+      if ((options.method || 'GET').toUpperCase() === 'PUT' && String(url).includes('/api/v4/ui-preferences/import-columns')) {
+        const body = JSON.parse(options.body || '{}');
+        uiPreferencePuts.push(body);
+        const layout = { importData: { columns: { hidden: body.hidden, version: 2, widths: body.widths ?? {} } } };
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: { layout, updatedAt: '2026-11-24T03:10:00.000Z' } }) });
+      }
+      return defaultFetchImpl(url, options);
+    });
+  });
+
+  const sharedSyncLayoutPuts = () => fetchSpy.mock.calls.filter(([url, options = {}]) =>
+    (options.method || 'GET').toUpperCase() === 'PUT' && String(url).includes('shared-sync/storage/ui_layout_config_v1'));
+
   it('mặc định ẩn các cột nhạy cảm khi chưa lưu cấu hình', async () => {
 
     const config = getImportColumnConfig();
@@ -1855,7 +1875,13 @@ describe('import column config', () => {
 
 
 
+    const sharedPutsBefore = sharedSyncLayoutPuts().length;
+
     const result = await saveImportColumnConfig({ hidden: sample }, { actor: 'admin' });
+
+    expect(uiPreferencePuts).toHaveLength(1);
+
+    expect(sharedSyncLayoutPuts()).toHaveLength(sharedPutsBefore);
 
     const expected = [...new Set([IMPORT_COLUMN_IDS[0], IMPORT_COLUMN_IDS[1], 'history', 'update', 'status'])].sort();
 

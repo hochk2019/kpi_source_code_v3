@@ -65,6 +65,7 @@ import {
 } from './declWriteStore.js';
 import { fetchWithAuth } from '../auth/localAuth.js';
 import { createDeclarationsWriteApi } from './declarationsWriteApi.js';
+import { createUiPreferencesApi } from './uiPreferencesApi.js';
 import {
   createDeclMutationStore,
 } from './declMutationStore.js';
@@ -148,18 +149,6 @@ function readUILayoutConfig() {
   const stored = safeParse(getItem(UI_LAYOUT_KEY), {});
 
   return stored && typeof stored === "object" && !Array.isArray(stored) ? { ...stored } : {};
-
-}
-
-
-
-async function writeUILayoutConfig(config) {
-
-  const target = config && typeof config === "object" && !Array.isArray(config) ? config : {};
-
-  await setItem(UI_LAYOUT_KEY, JSON.stringify(target));
-
-  return target;
 
 }
 
@@ -1483,9 +1472,11 @@ const reportScheduleStore = createReportScheduleStore({
   pushAuditLog,
 });
 
+const uiPreferencesApi = createUiPreferencesApi();
 const importColumnConfigStore = configureImportColumnConfigRuntime({
   readUILayoutConfig,
-  writeUILayoutConfig,
+  saveImportColumnsRemote: uiPreferencesApi.saveImportColumnsRemote,
+  updateCachedLayout: (layout) => updateCachedItem(UI_LAYOUT_KEY, layout),
   subscribeKey: subscribe,
   pushAuditLog,
   uiLayoutKey: UI_LAYOUT_KEY,

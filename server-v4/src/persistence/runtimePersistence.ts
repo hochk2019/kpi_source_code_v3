@@ -55,6 +55,9 @@ import { PostgresTeamRosterAsyncReader } from '../modules/teams/postgresTeamRost
 import { PostgresTeamsStore } from '../modules/teams/postgresTeamsStore.js';
 import { SqliteTeamsStore } from '../modules/teams/sqliteTeamsStore.js';
 import type { TeamsStore } from '../modules/teams/teamsStore.js';
+import { PostgresUiPreferencesStore } from '../modules/ui-preferences/postgresUiPreferencesStore.js';
+import { SqliteUiPreferencesStore } from '../modules/ui-preferences/sqliteUiPreferencesStore.js';
+import type { UiPreferencesStore } from '../modules/ui-preferences/uiPreferencesStore.js';
 import { createPostgresReportingProjectionPersistence } from './reportingProjectionPostgres.js';
 import {
   createSqliteReportingProjectionPersistence,
@@ -80,6 +83,7 @@ export interface RuntimePersistence {
   mstAssignmentsReader: MstAssignmentAsyncReader;
   teamsReader: TeamRosterAsyncReader;
   teamsStore: TeamsStore;
+  uiPreferencesStore: UiPreferencesStore;
   projections: ReportingProjectionPersistence;
   dispose(): Promise<void>;
 }
@@ -172,6 +176,7 @@ export function createRuntimePersistence(
       mstAssignmentsReader: postgresMstAssignmentsReader,
       teamsReader: postgresTeamsReader,
       teamsStore,
+      uiPreferencesStore: new PostgresUiPreferencesStore(pool),
       projections,
       dispose: () => pool.end(),
     };
@@ -217,6 +222,7 @@ export function createRuntimePersistence(
     mstAssignmentsReader,
     teamsReader,
     teamsStore,
+    uiPreferencesStore: new SqliteUiPreferencesStore(dbFile),
     projections,
     dispose: async () => {},
   };
