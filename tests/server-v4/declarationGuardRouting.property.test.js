@@ -413,10 +413,11 @@ describe('Property 10 — guard decision matrix', () => {
           // scopeKey (vd. operation "oos-xxx", scopeKey "xxx") → bỏ khỏi phép so.
           // `policyVersion` cũng vậy (đã so bằng policy.policyVersion ở trên; vd.
           // "v-xxx" với scopeKey "xxx", seed -2849855).
-          const serialized = JSON.stringify({
-            ...ev.payload,
-            details: { ...ev.payload.details, operation: '<operation>', policyVersion: '<policyVersion>' },
-          });
+          // `migratedMarkerReference` cũng vậy (đã so bằng matchedMarker.markerReference ở trên; vd.
+          // "marker-ref-xxx" với scopeKey "xxx", seed -1971857222).
+          const maskedDetails = { ...ev.payload.details, operation: '<operation>', policyVersion: '<policyVersion>' };
+          if ('migratedMarkerReference' in maskedDetails) maskedDetails.migratedMarkerReference = '<markerReference>';
+          const serialized = JSON.stringify({ ...ev.payload, details: maskedDetails });
           const rawKey = candidate.scopeKey;
           if (rawKey.trim().length >= 3 && !RESERVED_TOKENS.has(rawKey.trim())) {
             expect(serialized).not.toContain(rawKey);

@@ -164,11 +164,9 @@ export function createTeamRosterStore({
 
   function getTeamRoster() {
     const raw = safeParse(getItem(teamKey), null);
-    const sanitized = sanitizeRoster(raw);
-    if (!raw || !raw.teams) {
-      setItem(teamKey, JSON.stringify(sanitized)).catch(console.error);
-    }
-    return sanitized;
+    // Đường đọc không ghi: cache chưa có dữ liệu thì chỉ trả roster mặc định. Gửi roster mặc định lên máy chủ ở đây
+    // sẽ ghi đè roster thật khi trình duyệt chưa kịp nạp dữ liệu.
+    return sanitizeRoster(raw);
   }
 
   function subscribeTeamRoster(listener) {

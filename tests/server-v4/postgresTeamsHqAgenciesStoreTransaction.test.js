@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { PostgresHqAgenciesStore } from '../../server-v4/src/modules/hq-agencies/postgresHqAgenciesStore.ts';
-import { PostgresTeamsStore } from '../../server-v4/src/modules/teams/postgresTeamsStore.ts';
+import { matchRosterRowIds, PostgresTeamsStore } from '../../server-v4/src/modules/teams/postgresTeamsStore.ts';
 
 const WRITE_OR_TX = /^\s*(BEGIN|COMMIT|ROLLBACK|INSERT|UPDATE|DELETE)\b/i;
 
-function createFakePool({ failOnClientQuery = null } = {}) {
+function createFakePool({ failOnClientQuery = null, teamRows = null, memberRows = null } = {}) {
   const clientLog = [];
   const poolLog = [];
   const state = { released: 0, connects: 0, clientQueries: 0 };
@@ -15,6 +15,9 @@ function createFakePool({ failOnClientQuery = null } = {}) {
       if (failOnClientQuery !== null && state.clientQueries === failOnClientQuery) {
         throw new Error('client boom');
       }
+      // v4-save-paths 7.1: writeRoster đọc các dòng đang có để dùng lại mã dòng.
+      if (teamRows && /^\s*SELECT[\s\S]*FROM teams\b/i.test(sql)) return { rows: teamRows, rowCount: teamRows.length };
+      if (memberRows && /^\s*SELECT[\s\S]*FROM team_members\b/i.test(sql)) return { rows: memberRows, rowCount: memberRows.length };
       return { rows: [{ id: '00000000-0000-0000-0000-000000000001' }], rowCount: 1 };
     },
     release: () => {
@@ -72,26 +75,27 @@ const history = [
 
 describe('PostgresTeamsStore transactions (RV-28)', () => {
   it('writeRoster: BEGIN, ghi, COMMIT trên cùng một client rồi release', async () => {
-    const { pool, clientLog, poolLog, state } = createFakePool();
+    const { pool, clientLog, poolLog, state } = createFakePool({ teamRows: [], memberRows: [] });
     const store = new PostgresTeamsStore(pool);
 
     const result = await store.writeRoster(roster);
 
     expect(result.teams).toHaveLength(1);
-    expect(clientLog).toEqual(['BEGIN', 'DELETE', 'DELETE', 'INSERT', 'INSERT', 'INSERT', 'COMMIT']);
+    // đổi có chủ đích: v4-save-paths 7.1 (khóa, đọc dòng đang có, upsert tổ rồi nhân viên, sau đó mới xóa dòng thừa)
+    expect(clientLog).toEqual(['BEGIN', 'SELECT', 'SELECT', 'SELECT', 'INSERT', 'INSERT', 'INSERT', 'DELETE', 'DELETE', 'COMMIT']);
     expect(state.connects).toBe(1);
     expect(state.released).toBe(1);
     expect(poolWrites(poolLog)).toEqual([]);
   });
 
   it('writeRoster: lỗi ở INSERT member → ROLLBACK, không COMMIT, release', async () => {
-    // 1 BEGIN, 2-3 DELETE, 4 INSERT team, 5 INSERT member đầu tiên
-    const { pool, clientLog, poolLog, state } = createFakePool({ failOnClientQuery: 5 });
+    // đổi có chủ đích: v4-save-paths 7.1. 1 BEGIN, 2 khóa, 3-4 SELECT, 5 INSERT team, 6 INSERT member đầu tiên
+    const { pool, clientLog, poolLog, state } = createFakePool({ failOnClientQuery: 6, teamRows: [], memberRows: [] });
     const store = new PostgresTeamsStore(pool);
 
     await expect(store.writeRoster(roster)).rejects.toThrow('client boom');
 
-    expect(clientLog).toEqual(['BEGIN', 'DELETE', 'DELETE', 'INSERT', 'INSERT', 'ROLLBACK']);
+    expect(clientLog).toEqual(['BEGIN', 'SELECT', 'SELECT', 'SELECT', 'INSERT', 'INSERT', 'ROLLBACK']);
     expect(state.released).toBe(1);
     expect(poolWrites(poolLog)).toEqual([]);
   });
@@ -144,5 +148,117 @@ describe('PostgresHqAgenciesStore transactions (RV-28)', () => {
     expect(clientLog).toEqual(['BEGIN', 'SELECT', 'INSERT', 'DELETE', 'ROLLBACK']);
     expect(state.released).toBe(1);
     expect(poolWrites(poolLog)).toEqual([]);
+  });
+});
+
+// v4-save-paths 7.1 (sửa 1.19): lưu Tổ đội dùng lại mã dòng theo mã cũ để liên kết gán MST không bị đứt.
+describe('PostgresTeamsStore.writeRoster giữ mã dòng (v4-save-paths 7.1)', () => {
+  function createRecordingPool({ teamRows = [], memberRows = [] } = {}) {
+    const log = [];
+    const query = async (sql, params) => {
+      log.push({ sql: `${sql}`, params });
+      if (/^\s*SELECT[\s\S]*FROM teams\b/i.test(sql)) return { rows: teamRows };
+      if (/^\s*SELECT[\s\S]*FROM team_members\b/i.test(sql)) return { rows: memberRows };
+      return { rows: [], rowCount: 1 };
+    };
+    return { log, pool: { query, connect: async () => ({ query, release() {} }) } };
+  }
+  const inTransaction = (log) => log.slice(log.findIndex((call) => call.sql === 'BEGIN'));
+
+  it('dùng lại mã dòng, upsert theo id, chỉ xóa dòng không còn trong roster', async () => {
+    const { pool, log } = createRecordingPool({
+      teamRows: [{ id: 'row-t1', legacy_team_id: 'team-a' }, { id: 'row-t9', legacy_team_id: 'team-cu' }],
+      memberRows: [
+        { id: 'row-m1', team_id: 'row-t1', legacy_member_id: 'm-1', full_name: 'An' },
+        { id: 'row-m9', team_id: 'row-t9', legacy_member_id: 'm-9', full_name: 'Cũ' },
+      ],
+    });
+
+    await new PostgresTeamsStore(pool).writeRoster(roster);
+
+    const calls = inTransaction(log);
+    expect(calls[1].sql).toBe("SELECT pg_advisory_xact_lock(hashtext('team_roster'))");
+    const teamUpsert = calls.find((call) => /^INSERT INTO teams\b/.test(call.sql));
+    expect(teamUpsert.sql).toContain('ON CONFLICT (id) DO UPDATE SET');
+    expect(teamUpsert.params.slice(0, 4)).toEqual(['row-t1', 'active', 'team-a', 'Team A']);
+    const memberUpserts = calls.filter((call) => /^INSERT INTO team_members\b/.test(call.sql));
+    expect(memberUpserts[0].sql).toContain('ON CONFLICT (id) DO UPDATE SET team_id = EXCLUDED.team_id');
+    expect(memberUpserts.map((call) => call.params.slice(0, 5))).toEqual([
+      ['row-m1', 'row-t1', 'active', 'm-1', 'An'],
+      [expect.stringMatching(/^[0-9a-f-]{36}$/), 'row-t1', 'active', 'm-2', 'Binh'],
+    ]);
+    const newMemberId = memberUpserts[1].params[0];
+
+    const deleteMembers = calls.find((call) => /^DELETE FROM team_members\b/.test(call.sql));
+    const deleteTeams = calls.find((call) => /^DELETE FROM teams\b/.test(call.sql));
+    expect(deleteMembers.sql).toBe('DELETE FROM team_members WHERE snapshot_key = $2 AND NOT (id = ANY($1::text[]))');
+    expect(deleteMembers.params).toEqual([['row-m1', newMemberId], 'active']);
+    expect(deleteTeams.sql).toBe('DELETE FROM teams WHERE snapshot_key = $2 AND NOT (id = ANY($1::text[]))');
+    expect(deleteTeams.params).toEqual([['row-t1'], 'active']);
+    // Nhân viên phải được chuyển tổ trước khi xóa tổ thừa (khóa ngoại ON DELETE CASCADE).
+    expect(calls.indexOf(memberUpserts.at(-1))).toBeLessThan(calls.indexOf(deleteMembers));
+    expect(calls.indexOf(deleteMembers)).toBeLessThan(calls.indexOf(deleteTeams));
+    expect(calls.at(-1).sql).toBe('COMMIT');
+  });
+});
+
+describe('matchRosterRowIds (v4-save-paths 7.1)', () => {
+  const team = (id, members) => ({ id, name: id, members: members.map(([memberId, name]) => ({ id: memberId, name })) });
+  const ids = (rows) => rows.map((row) => [row.rowId, row.members.map((member) => member.rowId)]);
+  const isNew = (value) => /^[0-9a-f-]{36}$/.test(value);
+
+  it('tổ và nhân viên có mã cũ dùng lại mã dòng; mã mới nhận mã dòng mới', () => {
+    const rows = matchRosterRowIds(
+      [{ id: 'row-t1', legacy_team_id: 'team-1' }],
+      [{ id: 'row-m1', team_id: 'row-t1', legacy_member_id: 'm-1', full_name: 'Phương' }],
+      { version: 1, teams: [team('team-1', [['m-1', 'Phương đổi tên'], ['m-2', 'Hạnh']]), team('team-2', [])] },
+    );
+    expect(rows[0].rowId).toBe('row-t1');
+    expect(rows[0].members[0].rowId).toBe('row-m1');
+    expect(isNew(rows[0].members[1].rowId)).toBe(true);
+    expect(isNew(rows[1].rowId)).toBe(true);
+    expect(rows[0]).toMatchObject({ legacyTeamId: 'team-1', sortOrder: 0, members: [{ legacyMemberId: 'm-1', name: 'Phương đổi tên', sortOrder: 0 }, { sortOrder: 1 }] });
+  });
+
+  it('nhân viên chuyển tổ giữ mã dòng, team_id theo tổ mới', () => {
+    const rows = matchRosterRowIds(
+      [{ id: 'row-t1', legacy_team_id: 'team-1' }, { id: 'row-t2', legacy_team_id: 'team-2' }],
+      [{ id: 'row-m1', team_id: 'row-t1', legacy_member_id: 'm-1', full_name: 'Phương' }],
+      { version: 1, teams: [team('team-1', []), team('team-2', [['m-1', 'Phương']])] },
+    );
+    expect(ids(rows)).toEqual([['row-t1', []], ['row-t2', ['row-m1']]]);
+  });
+
+  it('dòng cũ không có mã nhân viên: ghép theo tổ và tên (không phân biệt dấu, hoa thường, khoảng trắng)', () => {
+    const rows = matchRosterRowIds(
+      [{ id: 'row-t1', legacy_team_id: 'team-1' }, { id: 'row-t2', legacy_team_id: 'team-2' }],
+      [
+        { id: 'row-m1', team_id: 'row-t1', legacy_member_id: '', full_name: 'Phương' },
+        { id: 'row-m2', team_id: 'row-t2', legacy_member_id: '', full_name: 'Nguyễn  Văn Đạt' },
+      ],
+      { version: 1, teams: [team('team-1', [['team-1-phuong', 'phuong'], ['team-1-dat', 'nguyen van dat']]), team('team-2', [['team-2-dat', 'NGUYEN VAN DAT']])] },
+    );
+    expect(rows[0].members[0].rowId).toBe('row-m1');
+    expect(isNew(rows[0].members[1].rowId)).toBe(true);
+    expect(rows[1].members[0].rowId).toBe('row-m2');
+  });
+
+  it('hai nhân viên cùng mã ở hai tổ: mỗi mã dòng dùng một lần, ưu tiên dòng cùng tổ', () => {
+    const existingMembers = [
+      { id: 'row-a', team_id: 'row-t1', legacy_member_id: 'lan', full_name: 'Lan' },
+      { id: 'row-b', team_id: 'row-t2', legacy_member_id: 'lan', full_name: 'Lan' },
+    ];
+    const existingTeams = [{ id: 'row-t1', legacy_team_id: 'team-1' }, { id: 'row-t2', legacy_team_id: 'team-2' }];
+    const rosterTwoLan = { version: 1, teams: [team('team-1', [['lan', 'Lan']]), team('team-2', [['lan', 'Lan']])] };
+
+    expect(ids(matchRosterRowIds(existingTeams, existingMembers, rosterTwoLan))).toEqual([['row-t1', ['row-a']], ['row-t2', ['row-b']]]);
+    expect(ids(matchRosterRowIds(existingTeams, [...existingMembers].reverse(), rosterTwoLan))).toEqual([['row-t1', ['row-a']], ['row-t2', ['row-b']]]);
+
+    const threeLan = { version: 1, teams: [team('team-1', [['lan', 'Lan']]), team('team-2', [['lan', 'Lan']]), team('team-3', [['lan', 'Lan']])] };
+    const rows = matchRosterRowIds(existingTeams, existingMembers, threeLan);
+    const used = rows.flatMap((entry) => entry.members.map((member) => member.rowId));
+    expect(new Set(used).size).toBe(3);
+    expect(used.slice(0, 2)).toEqual(['row-a', 'row-b']);
+    expect(isNew(used[2])).toBe(true);
   });
 });

@@ -2263,24 +2263,16 @@ describe('softDeleteDeclRows / hardDeleteDeclRows (W3/W4 qua POST /imports/delet
 
 describe('team roster helpers', () => {
 
-  it('getTeamRoster trả về dữ liệu mặc định và seed bộ nhớ dùng chung', async () => {
-
+  // đổi có chủ đích: v4-save-paths 7.1. Đọc Tổ đội khi cache trống chỉ trả roster mặc định, KHÔNG ghi lên máy chủ
+  // (trước đây đường đọc tự gửi roster mặc định, ghi đè roster thật khi trình duyệt chưa nạp dữ liệu).
+  it('getTeamRoster trả về dữ liệu mặc định, không ghi khi bộ nhớ dùng chung trống', async () => {
     expect(sharedGetItem(TEAM_KEY)).toBeNull();
-
-
-
+    fetchSpy.mockClear();
     const roster = getTeamRoster();
-
     expect(roster.teams).toHaveLength(3);
-
     await new Promise((r) => setTimeout(r, 0));
-
-    const stored = JSON.parse(sharedGetItem(TEAM_KEY));
-
-    expect(Array.isArray(stored.teams)).toBe(true);
-
-    expect(stored.teams.length).toBe(3);
-
+    expect(sharedGetItem(TEAM_KEY)).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
 

@@ -80,18 +80,16 @@ function createTeamRosterHarness(initialValue = null) {
 }
 
 describe('teamRosterStore', () => {
-  it('seeds the default roster when storage is empty', () => {
+  // đổi có chủ đích: v4-save-paths 7.1. Đọc Tổ đội khi cache chưa có dữ liệu chỉ trả roster mặc định, KHÔNG ghi:
+  // trước đây đường đọc tự gửi roster mặc định lên máy chủ, ghi đè roster thật và làm đứt liên kết gán MST.
+  it('returns the default roster without writing when storage is empty', () => {
     const { storage, store } = createTeamRosterHarness();
 
     const roster = store.getTeamRoster();
 
     expect(roster.teams).toHaveLength(3);
-    expect(JSON.parse(storage.get('team_test_key'))).toMatchObject({
-      version: 1,
-      teams: expect.arrayContaining([
-        expect.objectContaining({ name: 'Team 1' }),
-      ]),
-    });
+    expect(roster.teams[0]).toMatchObject({ name: 'Team 1' });
+    expect(storage.has('team_test_key')).toBe(false);
   });
 
   it('normalizes team and member ids when saving the roster', async () => {

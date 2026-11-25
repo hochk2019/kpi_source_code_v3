@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Pool } from 'pg';
 
+import { stripDiacritics } from '../../legacy/legacy-normalizers.js';
 import { withPgTransaction } from '../../persistence/postgresTransaction.js';
 import { cloneTeamRoster, normalizeTeamRoster, type TeamRoster } from './teamRosterDocument.js';
 import type { TeamsStore } from './teamsStore.js';
@@ -44,16 +45,99 @@ const CREATE_TEAM_MEMBERS_TEAM_INDEX_SQL =
 const CREATE_TEAM_MEMBERS_SNAPSHOT_INDEX_SQL =
   'CREATE INDEX IF NOT EXISTS idx_team_members_snapshot_key_sort_order ON team_members(snapshot_key, sort_order)';
 
-const DELETE_TEAM_MEMBERS_SQL = 'DELETE FROM team_members WHERE snapshot_key = $1';
-const DELETE_TEAMS_SQL = 'DELETE FROM teams WHERE snapshot_key = $1';
+// Lưu Tổ đội giữ nguyên mã dòng (`id`) của tổ và nhân viên còn trong roster: các bảng khác (gán MST) tham chiếu
+// mã dòng này, nên xóa hết rồi chèn lại với mã mới làm đứt liên kết (lỗi 1.19).
+const LOCK_TEAM_ROSTER_SQL = "SELECT pg_advisory_xact_lock(hashtext('team_roster'))";
 
-const INSERT_TEAM_SQL =
+const READ_TEAM_ROW_IDS_SQL = 'SELECT id, legacy_team_id FROM teams WHERE snapshot_key = $1';
+
+const READ_TEAM_MEMBER_ROW_IDS_SQL =
+  'SELECT id, team_id, legacy_member_id, full_name FROM team_members WHERE snapshot_key = $1';
+
+const UPSERT_TEAM_SQL =
   'INSERT INTO teams (id, snapshot_key, legacy_team_id, name, sort_order, active, updated_at) ' +
-  'VALUES ($1, $2, $3, $4, $5, $6, $7)';
+  'VALUES ($1, $2, $3, $4, $5, $6, $7) ' +
+  'ON CONFLICT (id) DO UPDATE SET legacy_team_id = EXCLUDED.legacy_team_id, name = EXCLUDED.name, ' +
+  'sort_order = EXCLUDED.sort_order, active = 1, updated_at = EXCLUDED.updated_at';
 
-const INSERT_TEAM_MEMBER_SQL =
+const UPSERT_TEAM_MEMBER_SQL =
   'INSERT INTO team_members (id, team_id, snapshot_key, legacy_member_id, full_name, notes, sort_order, active, updated_at) ' +
-  'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)';
+  'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ' +
+  'ON CONFLICT (id) DO UPDATE SET team_id = EXCLUDED.team_id, legacy_member_id = EXCLUDED.legacy_member_id, ' +
+  'full_name = EXCLUDED.full_name, notes = EXCLUDED.notes, sort_order = EXCLUDED.sort_order, active = 1, ' +
+  'updated_at = EXCLUDED.updated_at';
+
+const DELETE_STALE_TEAM_MEMBERS_SQL = 'DELETE FROM team_members WHERE snapshot_key = $2 AND NOT (id = ANY($1::text[]))';
+const DELETE_STALE_TEAMS_SQL = 'DELETE FROM teams WHERE snapshot_key = $2 AND NOT (id = ANY($1::text[]))';
+
+type ExistingTeamRow = { id: string; legacy_team_id: string };
+type ExistingTeamMemberRow = { id: string; team_id: string; legacy_member_id: string; full_name: string };
+
+export type RosterMemberRow = { rowId: string; legacyMemberId: string; name: string; notes: string; sortOrder: number };
+export type RosterTeamRow = { rowId: string; legacyTeamId: string; name: string; sortOrder: number; members: RosterMemberRow[] };
+
+const toNameKey = (value: unknown) => stripDiacritics(`${value ?? ''}`).toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Gán mã dòng cho roster mới, dùng lại mã dòng đang có. Mỗi mã dòng cũ chỉ dùng một lần.
+ * Tổ: theo mã tổ (`legacy_team_id`). Nhân viên, theo thứ tự ưu tiên: cùng mã nhân viên và cùng tổ; cùng mã nhân viên
+ * (nhân viên chuyển tổ); dòng cũ chưa có mã nhân viên thì theo tổ cũ và tên (không phân biệt dấu, hoa thường).
+ * Không ghép được thì nhận mã dòng mới.
+ */
+export function matchRosterRowIds(
+  existingTeams: readonly ExistingTeamRow[],
+  existingMembers: readonly ExistingTeamMemberRow[],
+  roster: TeamRoster,
+): RosterTeamRow[] {
+  const usedTeamIds = new Set<string>();
+  const usedMemberIds = new Set<string>();
+  const take = (row: ExistingTeamMemberRow | undefined) => {
+    if (row) usedMemberIds.add(row.id);
+    return row?.id ?? '';
+  };
+
+  const teamRows: RosterTeamRow[] = roster.teams.map((team, teamIndex) => {
+    const existing = existingTeams.find((row) => row.legacy_team_id === team.id && !usedTeamIds.has(row.id));
+    if (existing) usedTeamIds.add(existing.id);
+    return {
+      rowId: existing?.id ?? randomUUID(),
+      legacyTeamId: team.id,
+      name: team.name,
+      sortOrder: teamIndex,
+      members: team.members.map((member, memberIndex) => ({
+        rowId: '',
+        legacyMemberId: member.id,
+        name: member.name,
+        notes: member.notes ?? '',
+        sortOrder: memberIndex,
+      })),
+    };
+  });
+
+  // Ba lượt trên toàn bộ roster để nhân viên chuyển tổ không lấy mất mã dòng của người cùng mã vẫn ở tổ cũ.
+  const passes: Array<(member: RosterMemberRow, team: RosterTeamRow) => ExistingTeamMemberRow | undefined> = [
+    (member, team) =>
+      existingMembers.find((row) => !usedMemberIds.has(row.id) && row.legacy_member_id === member.legacyMemberId && row.team_id === team.rowId),
+    (member) => existingMembers.find((row) => !usedMemberIds.has(row.id) && row.legacy_member_id && row.legacy_member_id === member.legacyMemberId),
+    (member, team) =>
+      existingMembers.find(
+        (row) => !usedMemberIds.has(row.id) && !row.legacy_member_id && row.team_id === team.rowId && toNameKey(row.full_name) === toNameKey(member.name),
+      ),
+  ];
+  for (const pick of passes) {
+    for (const team of teamRows) {
+      for (const member of team.members) {
+        if (!member.rowId) member.rowId = take(pick(member, team));
+      }
+    }
+  }
+  for (const team of teamRows) {
+    for (const member of team.members) {
+      if (!member.rowId) member.rowId = randomUUID();
+    }
+  }
+  return teamRows;
+}
 
 export class PostgresTeamsStore implements TeamsStore {
   private initializationPromise: Promise<void> | null = null;
@@ -65,29 +149,17 @@ export class PostgresTeamsStore implements TeamsStore {
 
     const normalized = normalizeTeamRoster(roster);
     const updatedAt = new Date().toISOString();
-    const teamRows = normalized.teams.map((team, teamIndex) => {
-      const rowId = randomUUID();
-      return {
-        rowId,
-        legacyTeamId: team.id,
-        name: team.name,
-        sortOrder: teamIndex,
-        members: team.members.map((member, memberIndex) => ({
-          rowId: randomUUID(),
-          legacyMemberId: member.id,
-          name: member.name,
-          notes: member.notes ?? '',
-          sortOrder: memberIndex,
-        })),
-      };
-    });
 
     return withPgTransaction(this.pool, async (client) => {
-      await client.query(DELETE_TEAM_MEMBERS_SQL, [ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
-      await client.query(DELETE_TEAMS_SQL, [ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
+      await client.query(LOCK_TEAM_ROSTER_SQL);
+      const existingTeams = await client.query<ExistingTeamRow>(READ_TEAM_ROW_IDS_SQL, [ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
+      const existingMembers = await client.query<ExistingTeamMemberRow>(READ_TEAM_MEMBER_ROW_IDS_SQL, [
+        ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY,
+      ]);
+      const teamRows = matchRosterRowIds(existingTeams.rows ?? [], existingMembers.rows ?? [], normalized);
 
       for (const team of teamRows) {
-        await client.query(INSERT_TEAM_SQL, [
+        await client.query(UPSERT_TEAM_SQL, [
           team.rowId,
           ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY,
           team.legacyTeamId,
@@ -96,9 +168,11 @@ export class PostgresTeamsStore implements TeamsStore {
           1,
           updatedAt,
         ]);
+      }
 
+      for (const team of teamRows) {
         for (const member of team.members) {
-          await client.query(INSERT_TEAM_MEMBER_SQL, [
+          await client.query(UPSERT_TEAM_MEMBER_SQL, [
             member.rowId,
             team.rowId,
             ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY,
@@ -111,6 +185,12 @@ export class PostgresTeamsStore implements TeamsStore {
           ]);
         }
       }
+
+      // Thứ tự bắt buộc: nhân viên đã được chuyển sang tổ mới ở bước trên rồi mới xóa dòng thừa; xóa tổ sau cùng,
+      // vì khóa ngoại ON DELETE CASCADE từ team_members sang teams sẽ xóa luôn nhân viên còn trỏ vào tổ bị xóa.
+      const keptMemberIds = teamRows.flatMap((team) => team.members.map((member) => member.rowId));
+      await client.query(DELETE_STALE_TEAM_MEMBERS_SQL, [keptMemberIds, ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
+      await client.query(DELETE_STALE_TEAMS_SQL, [teamRows.map((team) => team.rowId), ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
 
       return cloneTeamRoster(normalized);
     });
