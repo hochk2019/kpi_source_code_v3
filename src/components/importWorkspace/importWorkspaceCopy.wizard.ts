@@ -22,6 +22,7 @@ export const WIZARD_COPY = {
       summary: '{fileName} · {size} · Sheet "{sheetName}" · {rows} dòng',
       clear: 'Bỏ chọn file',
       multipleDropped: 'Chỉ nhận một file mỗi lần. Đã dùng file {fileName}.',
+      monthFirstWarning: 'Ngày trong file được hiểu theo dạng tháng/ngày/năm (có ngày như 07/15/2026). Kiểm tra lại cột ngày ở bước Kiểm tra.',
     },
     ecus: {
       label: 'Đồng bộ ECUS',

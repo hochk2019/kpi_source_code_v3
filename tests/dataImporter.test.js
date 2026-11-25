@@ -610,5 +610,19 @@ describe('detectDateOrder', () => {
 
   });
 
+
+
+  it('chuỗi ISO yyyy-mm-dd (ô ngày Excel) không bỏ phiếu tháng/ngày', () => {
+
+    expect(detectDateOrder([{ 'Ngày': '2026-07-15' }])).toBe('dmy');
+
+    expect(detectDateOrder([{ 'Ngày': '05/07/2026' }, { 'Ngày': '2026-07-15' }])).toBe('dmy');
+
+    expect(detectDateOrder([{ 'Ngày': '07/15/2026' }])).toBe('mdy');
+
+    expect(detectDateOrder([{ 'Ngày': '15/07/2026' }])).toBe('dmy');
+
+  });
+
 });
 

@@ -228,31 +228,9 @@ export function detectDateOrder(rows) {
 
 
 
-    const isoLike = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T].*)?$/);
+    // Chuỗi ISO (năm 4 chữ số đứng đầu, vd. ô ngày Excel đã chuẩn hóa) không bỏ phiếu thứ tự ngày/tháng.
 
-    if (isoLike) {
-
-      const monthVal = Number.parseInt(isoLike[2], 10);
-
-      const dayVal = Number.parseInt(isoLike[3], 10);
-
-      if (monthVal > 12 && dayVal >= 1 && dayVal <= 12) {
-
-        dayFirst += 1;
-
-      } else if (dayVal > 12 && monthVal >= 1 && monthVal <= 12) {
-
-        monthFirst += 1;
-
-      } else if (dayVal > 12 && monthVal > 12) {
-
-        monthFirst += 1;
-
-      }
-
-      continue;
-
-    }
+    if (/^\d{4}-\d{1,2}-\d{1,2}(?:[ T].*)?$/.test(raw)) continue;
 
 
 

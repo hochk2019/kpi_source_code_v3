@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent } from 'react';
 import { Download, FileSpreadsheet, LoaderCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,7 @@ import {
   MAX_IMPORT_FILE_SIZE_BYTES,
   MAX_IMPORT_ROWS,
 } from '@/components/dataImporter/dataImporterConfig';
+import { detectDateOrder } from '@/lib/importer.js';
 import { cn } from '@/lib/utils';
 import { ImportErrorSummary } from '../ImportErrorSummary';
 import { useImportAnnouncer } from '../ImportLiveRegion';
@@ -39,6 +40,7 @@ export function ExcelSourcePanel({ file, status, error, onFileChosen, onClear, o
   const { announce } = useImportAnnouncer();
   const parsing = status === 'parsing';
   const parseError = error?.stage === 'parse' ? error : null;
+  const monthFirst = useMemo(() => (file?.sheetRows?.length ? detectDateOrder(file.sheetRows) === 'mdy' : false), [file]);
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const chosen = event.target.files?.[0];
@@ -119,6 +121,7 @@ export function ExcelSourcePanel({ file, status, error, onFileChosen, onClear, o
           </Button>
         </div>
       ) : null}
+      {file && !parsing && monthFirst ? <p role="status" className="text-sm text-ds-warning-text">{copy.monthFirstWarning}</p> : null}
 
       <Button type="button" variant="link" className="h-auto cursor-pointer p-0" onClick={onDownloadTemplate}>
         <Download className="size-4" aria-hidden="true" />

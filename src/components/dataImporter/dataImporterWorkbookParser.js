@@ -1,5 +1,7 @@
 import { loadXlsx } from "@/lib/loadXlsx.js";
 
+import { normalizeWorkbookCellText } from "./workbookCellText.js";
+
 function normalizeWorkerResult(data) {
   return {
     sheetName: data?.sheetName || "",
@@ -12,9 +14,10 @@ export function parseDataImporterWorkbookSync(buffer, { xlsx } = {}) {
     throw new Error("xlsx instance is required for sync parsing.");
   }
 
-  const workbook = xlsx.read(buffer, { type: "array" });
+  const workbook = xlsx.read(buffer, { type: "array", cellNF: true });
   const sheetName = workbook?.SheetNames?.[0] || "";
   const sheet = sheetName ? workbook?.Sheets?.[sheetName] : null;
+  if (sheet) normalizeWorkbookCellText(sheet, xlsx);
   const rows = sheet ? xlsx.utils.sheet_to_json(sheet, { raw: false, defval: "" }) : [];
   return {
     sheetName,

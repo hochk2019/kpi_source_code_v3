@@ -115,4 +115,22 @@ describe('ExcelSourcePanel', () => {
     expect(screen.getByText(/Đang đọc file tk\.xlsx/)).toBeTruthy();
     expect(screen.queryByTestId('import-dropzone')).toBeNull();
   });
+
+  const fileWithDates = (dates: string[]) => ({
+    fileName: 'a.xlsx',
+    fileSize: 10,
+    sheetName: 'S',
+    sheetRows: dates.map((date) => ({ 'Ngày đăng ký': date })),
+    rows: [],
+  });
+
+  it('file được hiểu là tháng/ngày/năm: hiện cảnh báo', () => {
+    panel({ file: fileWithDates(['07/15/2026', '07/05/2026']), status: 'sourceReady' });
+    expect(screen.getByText(IMPORT_COPY.source.file.monthFirstWarning)).toBeTruthy();
+  });
+
+  it('file ngày/tháng/năm: không hiện cảnh báo', () => {
+    panel({ file: fileWithDates(['15/07/2026', '05/07/2026']), status: 'sourceReady' });
+    expect(screen.queryByText(IMPORT_COPY.source.file.monthFirstWarning)).toBeNull();
+  });
 });
