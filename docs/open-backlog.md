@@ -71,6 +71,7 @@ Reconciliation note:
 - Reconciled again on 2026-11-21 after task 14.8 of `import-area-redesign` (Playwright 27/27 mock + 2/2 runtime xanh); closed `cng-0jr.6`, `cng-0jr.8`, `cng-0jr.9`, `cng-yj3`; opened `cng-p37`, `cng-6u2`, `cng-ebm`.
 - Reconciled again on 2026-11-21 after task 16.4 (don code chet); closed `cng-ebm`; follow-up ghi deferred trong muc `cng-ebm` (chua mo bead).
 - Reconciled again on 2026-11-21 after task 6.1 `import-dates-and-dedup` (nghiem thu thuc te 8/8 kich ban pass, sua 5 loi kem test); opened `cng-9d3`, `cng-i5p`, `cng-2bc`, `cng-uj0` (see section Import Area Redesign).
+- Reconciled again on 2026-11-26 after spec `v4-save-paths-data-loss-fix` (task 1-11): closed `cng-b19`, `cng-g72`, `cng-stx`, `cng-il0` (bon duong luu qua khoa shared-sync v4 khong nhan da chuyen sang API mien, migration 013-015 ap o DB test); opened `cng-9tac`, `cng-fxz`, `cng-c25`, `cng-40z3`, `cng-1v2`, `cng-jal`, `cng-rdm`, `cng-rda` (see section khoa shared-sync).
 - Reconciled again on 2026-11-25 after task 9.2 `import-dates-and-dedup` (don file rac + code chet; muc hoan `cng-ebm` (1)-(4) xu ly xong); opened `cng-cdr`, `cng-hkb`, `cng-6nq` (see section Import Area Redesign).
 - Reconciled again on 2026-11-25 during task 9.3 `import-dates-and-dedup`: closed `cng-6nq` (`test:safe:all` them nhom `rest`; 544 file = server 111 + frontend 388 + rest 45, 0 fail).
 - Reconciled again on 2026-11-23 after task 6.2 `import-dates-and-dedup`: closed `cng-04x` (generator `-0`), `cng-jan` (da sua o task 7.2); confirmed closed `cng-p37`, `cng-6u2`, `cng-ebm`, `cng-2bc`, `cng-uj0`, `cng-9d3`, `cng-i5p`; opened P1 `cng-g72`, `cng-stx`, `cng-il0`, `cng-b19` (khoa shared-sync v4 khong nhan) va cac muc hoan cua spec (`cng-310`, `cng-q2t`, `cng-e13`, `cng-uiz`, `cng-874`, `cng-z3z`, `cng-fle`, `cng-9gl`, `cng-0vt`, `cng-kia`, `cng-n9j`, `cng-618`). Ban trung do tao lap da dong: `cng-9hm`, `cng-her`, `cng-66s`, `cng-cjc`, `cng-4qo`, `cng-1j2`, `cng-fpb`.
@@ -109,10 +110,19 @@ Follow-up ngoai spec (discovered-from `cng-0jr`):
   - `cng-uj0` (P3, task, CLOSED - task 8.1) - Buoc Kiem tra "C/O, Ma C/O"; ngay `yyyy-mm-dd` o bang Gan MST.
   - `cng-04x` (P3, bug, CLOSED - task 6.2) - `tests/properties/navigationStateRoundTrip.property.test.js`: generator map `-0` -> `0` (JSON khong giu dau `-0`); seed -1773256107 fail truoc sua, pass sau sua.
 - Khoa shared-sync may chu v4 khong nhan (task 6.2, bang chung `evidence/import-dates-and-dedup/shared-sync-audit.json`; `writeSharedSyncValue` chi nhan `team_roster_v1`, `kpi_command_center_pins_v1`):
-  - `cng-g72` (P1, bug, OPEN) - Diem KPI +/-: tao/duyet/xoa chi ghi `kpi_adjustments_v1` (`src/lib/kpiAdjustments/createStore.js:76`), caller khong await; server co POST/PATCH `/api/v4/kpi-adjustments` nhung chua co DELETE.
-  - `cng-stx` (P1, bug, OPEN) - Quy tac KPI: luu/dat mac dinh/xoa/khoi phuc chi ghi `kpi_rules_v2` (`src/lib/rules.js:503-520`); da kiem UI: bao "Da luu", PUT 404, tai lai mat; server chi co tao draft + activate.
-  - `cng-il0` (P1, bug, OPEN) - Gan MST (+ dong bo tu To doi, Dai ly HQ): ghi `mst_rows_v2`/`mst_history_v1` (`src/lib/mstAssignments.js:136,343,404,467`); `/api/v4/mst-assignments` chi co GET.
-  - `cng-b19` (P1, bug, OPEN) - Cau hinh cot tab Danh sach ghi `ui_layout_config_v1` (`src/lib/storeRuntime.js:156-163`), caller khong await -> unhandled rejection.
+  - `cng-g72` (P1, bug, CLOSED 2026-11-26, spec v4-save-paths-data-loss-fix nhom A) - Diem KPI +/-: tao/sua/duyet/tu choi/xoa mem qua `/api/v4/kpi-adjustments` (migration 013), cache chi doi sau khi may chu xac nhan.
+  - `cng-stx` (P1, bug, CLOSED 2026-11-26, nhom B) - Quy tac KPI: luu/them/dat mac dinh/xoa/khoi phuc qua `/api/v4/kpi-rules/sets` co lich su (migration 014).
+  - `cng-il0` (P1, bug, CLOSED 2026-11-26, nhom C1 + C2) - To doi giu ma dong; Gan MST ghi qua `/api/v4/mst-assignments/batch`, lich su do may chu ghi, luu To doi dong bo gan MST trong cung giao dich, luu Gan MST khong xoa Dai ly HQ cua MST khac (migration 015).
+  - `cng-b19` (P1, bug, CLOSED 2026-11-26, nhom D) - Cau hinh cot tab Danh sach luu theo tai khoan qua `/api/v4/ui-preferences`.
+  - Follow-up mo tu spec `v4-save-paths-data-loss-fix` (2026-11-26; bang chung `evidence/v4-save-paths-data-loss-fix/acceptance.json`):
+    - `cng-9tac` (P1, task, OPEN) - Ap dung migration 013 den 015 o moi moi truong truoc khi dung ban luu moi (moi ap o DB test `kpi_cutover`).
+    - `cng-fxz` (P2, bug, OPEN) - Client khong nap `team_roster_v1` tu may chu luc mo trang nen trang To doi co the hien roster mac dinh.
+    - `cng-c25` (P2, bug, OPEN) - Kiem quyen teamsEdit cho `PUT /api/storage/team_roster_v1` (duong legacy `legacyCompatShared.ts`).
+    - `cng-40z3` (P2, task, OPEN) - Kiem tren trinh duyet that bon trang luu (cau hinh cot, Diem KPI +/-, Quy tac KPI, Gan MST/To doi/Dai ly HQ); nghiem thu moi chay ban API + test tu dong.
+    - `cng-1v2` (P2, task, OPEN) - Tach `src/lib/storeRuntime.js` (1767 dong) duoi 800 dong.
+    - `cng-jal` (P3, task, OPEN) - Tach `src/components/HQAgencyManager.tsx` (945 dong) duoi 800 dong.
+    - `cng-rdm` (P3, feature, OPEN) - Man xem va khoi phuc phieu KPI da xoa mem.
+    - `cng-rda` (P3, task, OPEN) - Kiem bao cao KPI phia may chu doc phieu diem vua duyet hay ban tong hop cu.
   - Da ghi nhan, khong mo bead moi: `audit_logs_v1` (bead co san `cng-3tx`), `decl_history_v1`, `decl_deleted_log_v1`, `hq_history_v1` chi la cache/log phu, ghi da `.catch`; du lieu that o `/api/v4/declarations/:id/events`, `/imports/deleted-declarations`, `/api/v4/hq-agencies/history`. `kpi_adjustment_settings_v1` luu qua `PUT /api/v4/kpi-adjustments/settings`, `kpi_report_schedule_v1` qua `/api/v4/reporting/schedules` (OK). Code chet: `src/lib/rules/rulesCore.js` (+ ca thu muc `src/lib/rules/`) da xoa o task 9.2; `saveReportSchedule`/`deleteReportSchedule` (`src/lib/reportSchedules.js:249-305`) GIU vi `tests/helpers/mockApiState.js` (mock API cua Playwright fixtures + vitest) con dung de gia lap `/api/v4/reporting/schedules`.
 - Muc hoan o Notes spec `import-dates-and-dedup` (task 6.2): `cng-310` (F-13 trung trong cung file), `cng-q2t` (F-14 loi ngay kem gia tri goc; quyet dinh mo: o so `46208` khong dinh dang ngay hien bao `invalid_date`), `cng-e13` (F-15 `resolveIsExport`), `cng-uiz` (F-16 `preferMonthFirst`), `cng-874` (F-18 ghi chu `useUTC`), `cng-z3z` (kiem MST khi import to khai), `cng-fle` (mojibake `importer.js`), `cng-9gl` (ten file export ngay UTC), `cng-0vt` (hoi MST nghi sai khi luu tung dong), `cng-kia` (MST 12 chu so), `cng-n9j` (P2, QD-2 cho C/O + giay phep), `cng-618` (canh bao so to khai khong bat dau 10/30). Toi uu `listDeclarationsBySoTk` da xong o task 7.4.
 - Du lieu thu "LIST COMMIT 14.2" tren DB cutover giu lai theo yeu cau nguoi dung; xoa khi hoan thien toan he thong.
@@ -133,7 +143,7 @@ Current open epics:
 Current highest-priority ready items:
 - `cng-sr1.6` - server-entrypoint-retirement-and-delete (active wave to remove the temporary `@kpi/backend-shared/testing` quarantine and delete `server/`)
 - `cng-0jr.7` - ap dung migration 012 (declaration_events bo FK) o moi moi truong
-- `cng-il0`, `cng-stx`, `cng-g72`, `cng-b19` - duong luu Gan MST / Quy tac KPI / Diem KPI +/- / cau hinh cot di qua khoa shared-sync v4 khong nhan (mat du lieu khi tai lai)
+- `cng-9tac` - ap dung migration 013-015 (duong luu Diem KPI +/-, Quy tac KPI, Gan MST) o moi moi truong
 
 ## Frontend Modernization Shell/State
 

@@ -1,0 +1,1806 @@
+{
+  "spec": "v4-save-paths-data-loss-fix",
+  "task": "10.2",
+  "takenAt": "2026-11-25T21:28:56.349Z",
+  "method": "Bản chỉ gọi API (.cutover/accept-save-paths-<nhóm>-api.mjs) trên stack test cô lập, bản build dist/server-v4 của 10.1, lược đồ phiên bản 15. Không mở trình duyệt nên guardedPuts/unhandled/pageErrors của trình duyệt không đo ở đây; hành vi màn hình do test hook và component kiểm (pnpm test:safe:all).",
+  "groups": {
+    "d": {
+      "save": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "save.tempAccount",
+            "ok": true,
+            "detail": {
+              "created": true,
+              "status": 201
+            }
+          },
+          {
+            "id": "save.apply",
+            "ok": true,
+            "detail": {
+              "status": 200,
+              "columns": {
+                "hidden": [
+                  "history",
+                  "update",
+                  "status",
+                  "agency"
+                ],
+                "widths": {},
+                "version": 2
+              }
+            }
+          },
+          {
+            "id": "save.reset",
+            "ok": true,
+            "detail": {
+              "status": 200,
+              "columns": {
+                "hidden": [
+                  "history",
+                  "update",
+                  "status"
+                ],
+                "widths": {},
+                "version": 2
+              }
+            }
+          },
+          {
+            "id": "save.reapplyWithWidth",
+            "ok": true,
+            "detail": {
+              "status": 200,
+              "columns": {
+                "hidden": [
+                  "history",
+                  "update",
+                  "status",
+                  "agency"
+                ],
+                "widths": {
+                  "mst": 160
+                },
+                "version": 2
+              }
+            }
+          },
+          {
+            "id": "save.legacyPutRejected",
+            "ok": true,
+            "detail": {
+              "status": 404,
+              "columns": {
+                "hidden": [
+                  "history",
+                  "update",
+                  "status",
+                  "agency"
+                ],
+                "widths": {
+                  "mst": 160
+                },
+                "version": 2
+              }
+            }
+          }
+        ]
+      },
+      "verify": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "verify.admin.storage",
+            "ok": true,
+            "detail": {
+              "status": 200,
+              "columns": {
+                "hidden": [
+                  "history",
+                  "update",
+                  "status",
+                  "agency"
+                ],
+                "widths": {
+                  "mst": 160
+                },
+                "version": 2
+              }
+            }
+          },
+          {
+            "id": "verify.admin.prefs",
+            "ok": true,
+            "detail": {
+              "status": 200,
+              "columns": {
+                "hidden": [
+                  "history",
+                  "update",
+                  "status",
+                  "agency"
+                ],
+                "widths": {
+                  "mst": 160
+                },
+                "version": 2
+              }
+            }
+          },
+          {
+            "id": "verify.admin.dbRow",
+            "ok": true,
+            "detail": {
+              "rowCount": 1,
+              "updatedBy": "admin"
+            }
+          },
+          {
+            "id": "verify.otherAccount.notAffected",
+            "ok": true,
+            "detail": {
+              "status": 200,
+              "columns": null
+            }
+          },
+          {
+            "id": "verify.otherAccount.noDoc",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      },
+      "verifyAfterApiRestart": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "verify.admin.storage",
+            "ok": true,
+            "detail": {
+              "status": 200,
+              "columns": {
+                "hidden": [
+                  "history",
+                  "update",
+                  "status",
+                  "agency"
+                ],
+                "widths": {
+                  "mst": 160
+                },
+                "version": 2
+              }
+            }
+          },
+          {
+            "id": "verify.admin.prefs",
+            "ok": true,
+            "detail": {
+              "status": 200,
+              "columns": {
+                "hidden": [
+                  "history",
+                  "update",
+                  "status",
+                  "agency"
+                ],
+                "widths": {
+                  "mst": 160
+                },
+                "version": 2
+              }
+            }
+          },
+          {
+            "id": "verify.admin.dbRow",
+            "ok": true,
+            "detail": {
+              "rowCount": 1,
+              "updatedBy": "admin"
+            }
+          },
+          {
+            "id": "verify.otherAccount.notAffected",
+            "ok": true,
+            "detail": {
+              "status": 200,
+              "columns": null
+            }
+          },
+          {
+            "id": "verify.otherAccount.noDoc",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      },
+      "failure": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "failure.anonymous401",
+            "ok": true,
+            "detail": {
+              "status": 401
+            }
+          },
+          {
+            "id": "failure.staff403",
+            "ok": true,
+            "detail": {
+              "status": 403,
+              "error": {
+                "code": "forbidden",
+                "message": "Chỉ tài khoản admin mới được thay đổi hiển thị của mục này."
+              }
+            }
+          },
+          {
+            "id": "failure.staffNoDoc",
+            "ok": true,
+            "detail": null
+          },
+          {
+            "id": "failure.atLeastOneColumn",
+            "ok": true,
+            "detail": {
+              "status": 400,
+              "error": {
+                "code": "at_least_one_column",
+                "message": "Cần giữ lại ít nhất một cột dữ liệu hiển thị."
+              }
+            }
+          },
+          {
+            "id": "failure.invalidRequest",
+            "ok": true,
+            "detail": {
+              "status": 400,
+              "error": {
+                "code": "invalid_request",
+                "message": "Danh sách cột ẩn không hợp lệ."
+              }
+            }
+          },
+          {
+            "id": "failure.serverUnchanged",
+            "ok": true,
+            "detail": {
+              "before": {
+                "hidden": [
+                  "history",
+                  "update",
+                  "status",
+                  "agency"
+                ],
+                "widths": {
+                  "mst": 160
+                },
+                "version": 2
+              },
+              "after": {
+                "hidden": [
+                  "history",
+                  "update",
+                  "status",
+                  "agency"
+                ],
+                "widths": {
+                  "mst": 160
+                },
+                "version": 2
+              }
+            }
+          }
+        ]
+      },
+      "cleanup": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "cleanup.adminDocDeleted",
+            "ok": true,
+            "detail": {
+              "deleted": 1
+            }
+          },
+          {
+            "id": "cleanup.tempDocDeleted",
+            "ok": true,
+            "detail": {
+              "deleted": 0
+            }
+          },
+          {
+            "id": "cleanup.tempAccountDeleted",
+            "ok": true,
+            "detail": {
+              "status": 200
+            }
+          },
+          {
+            "id": "cleanup.adminLayoutAsBefore",
+            "ok": true,
+            "detail": {
+              "now": {},
+              "before": {}
+            }
+          },
+          {
+            "id": "cleanup.layoutDocCount",
+            "ok": true,
+            "detail": {
+              "now": 0,
+              "before": 0
+            }
+          }
+        ]
+      }
+    },
+    "a": {
+      "save": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "save.tempAccount",
+            "ok": true,
+            "detail": {
+              "created": true,
+              "status": 201
+            }
+          },
+          {
+            "id": "save.autoApprove",
+            "ok": true,
+            "detail": {
+              "http": 201,
+              "id": "f6d3e7e0-9ebd-4763-8e11-7f951c5dc044",
+              "status": "approved",
+              "note": "ACCEPT-SAVE-PATHS 5",
+              "version": 1,
+              "createdBy": "accept-sp-staff",
+              "approvedBy": "admin"
+            }
+          },
+          {
+            "id": "save.autoApproveOffForRun",
+            "ok": true,
+            "detail": {
+              "status": 200
+            }
+          },
+          {
+            "id": "save.create",
+            "ok": true,
+            "detail": "{\"1\":{\"http\":201,\"id\":\"cd834bf9-60a8-4c3d-a9b4-78483c17eb53\",\"status\":\"pending\",\"note\":\"ACCEPT-SAVE-PATHS 1\",\"version\":1,\"createdBy\":\"accept-sp-staff\"},\"2\":{\"http\":201,\"id\":\"76fcdf8b-ee5c-42c2-b570-5f7388b2bdde\",\"status\":\"pending\",\"note\":\"A…"
+          },
+          {
+            "id": "save.reject.reasonInHistory",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "id": "cd834bf9-60a8-4c3d-a9b4-78483c17eb53",
+              "status": "rejected",
+              "note": "ACCEPT-SAVE-PATHS 1",
+              "version": 2,
+              "createdBy": "accept-sp-staff",
+              "lastHistory": {
+                "action": "status.rejected",
+                "detail": "Thiếu chứng từ ACCEPT",
+                "actor": "admin"
+              }
+            }
+          },
+          {
+            "id": "save.bulkApprove.1of2",
+            "ok": true,
+            "detail": "{\"approve2\":{\"id\":\"76fcdf8b-ee5c-42c2-b570-5f7388b2bdde\",\"status\":\"approved\",\"note\":\"ACCEPT-SAVE-PATHS 2\",\"version\":2,\"createdBy\":\"accept-sp-staff\"},\"approve3\":{\"status\":403,\"code\":\"self_approval_forbidden\",\"message\":\"Bạn không thể tự duyệt…"
+          },
+          {
+            "id": "save.deleteOwnPending",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "data": {
+                "deleted": true,
+                "id": "f6a452bc-09ed-4462-9428-867dc331c57f",
+                "deletedAt": "2026-11-25T21:27:37.671Z",
+                "deletedBy": "accept-sp-staff"
+              }
+            }
+          }
+        ]
+      },
+      "verify": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "verify.rejectedKeepsNoteAndReason",
+            "ok": true,
+            "detail": {
+              "id": "cd834bf9-60a8-4c3d-a9b4-78483c17eb53",
+              "status": "rejected",
+              "note": "ACCEPT-SAVE-PATHS 1",
+              "version": 2,
+              "createdBy": "accept-sp-staff"
+            }
+          },
+          {
+            "id": "verify.approvedWithCreator",
+            "ok": true,
+            "detail": {
+              "id": "76fcdf8b-ee5c-42c2-b570-5f7388b2bdde",
+              "status": "approved",
+              "note": "ACCEPT-SAVE-PATHS 2",
+              "version": 2,
+              "createdBy": "accept-sp-staff"
+            }
+          },
+          {
+            "id": "verify.pendingByAdmin",
+            "ok": true,
+            "detail": {
+              "id": "546fcb46-f9f6-4ba8-9af6-b8ae092d90ea",
+              "status": "pending",
+              "note": "ACCEPT-SAVE-PATHS 3",
+              "version": 1,
+              "createdBy": "admin"
+            }
+          },
+          {
+            "id": "verify.deletedHidden",
+            "ok": true,
+            "detail": {
+              "stillListed": false
+            }
+          },
+          {
+            "id": "verify.softDeletedRowKept",
+            "ok": true,
+            "detail": {
+              "rows": 5,
+              "row4": {
+                "deleted": true,
+                "deletedBy": "accept-sp-staff",
+                "version": 2
+              }
+            }
+          },
+          {
+            "id": "verify.onlyApprovedCounts",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "markedListed": 4,
+              "approvedPoints": 7
+            }
+          },
+          {
+            "id": "verify.otherAccountSeesSame",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      },
+      "verifyAfterApiRestart": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "verify.rejectedKeepsNoteAndReason",
+            "ok": true,
+            "detail": {
+              "id": "cd834bf9-60a8-4c3d-a9b4-78483c17eb53",
+              "status": "rejected",
+              "note": "ACCEPT-SAVE-PATHS 1",
+              "version": 2,
+              "createdBy": "accept-sp-staff"
+            }
+          },
+          {
+            "id": "verify.approvedWithCreator",
+            "ok": true,
+            "detail": {
+              "id": "76fcdf8b-ee5c-42c2-b570-5f7388b2bdde",
+              "status": "approved",
+              "note": "ACCEPT-SAVE-PATHS 2",
+              "version": 2,
+              "createdBy": "accept-sp-staff"
+            }
+          },
+          {
+            "id": "verify.pendingByAdmin",
+            "ok": true,
+            "detail": {
+              "id": "546fcb46-f9f6-4ba8-9af6-b8ae092d90ea",
+              "status": "pending",
+              "note": "ACCEPT-SAVE-PATHS 3",
+              "version": 1,
+              "createdBy": "admin"
+            }
+          },
+          {
+            "id": "verify.deletedHidden",
+            "ok": true,
+            "detail": {
+              "stillListed": false
+            }
+          },
+          {
+            "id": "verify.softDeletedRowKept",
+            "ok": true,
+            "detail": {
+              "rows": 5,
+              "row4": {
+                "deleted": true,
+                "deletedBy": "accept-sp-staff",
+                "version": 2
+              }
+            }
+          },
+          {
+            "id": "verify.onlyApprovedCounts",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "markedListed": 4,
+              "approvedPoints": 7
+            }
+          },
+          {
+            "id": "verify.otherAccountSeesSame",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      },
+      "failure": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "failure.anonymous",
+            "ok": true,
+            "detail": {
+              "status": 401
+            }
+          },
+          {
+            "id": "failure.staffCannotApprove",
+            "ok": true,
+            "detail": {
+              "status": 403,
+              "code": "forbidden",
+              "message": "Bạn không có quyền duyệt điểm KPI bổ sung."
+            }
+          },
+          {
+            "id": "failure.staffCannotDeleteApproved",
+            "ok": true,
+            "detail": {
+              "status": 403,
+              "code": "delete_forbidden",
+              "message": "Bạn chỉ được xóa phiếu do mình tạo khi phiếu còn chờ duyệt."
+            }
+          },
+          {
+            "id": "failure.staffCannotDeleteOthers",
+            "ok": true,
+            "detail": {
+              "status": 403,
+              "code": "delete_forbidden",
+              "message": "Bạn chỉ được xóa phiếu do mình tạo khi phiếu còn chờ duyệt."
+            }
+          },
+          {
+            "id": "failure.selfApproval",
+            "ok": true,
+            "detail": {
+              "status": 403,
+              "code": "self_approval_forbidden",
+              "message": "Bạn không thể tự duyệt điểm KPI do mình tạo."
+            }
+          },
+          {
+            "id": "failure.staleVersion409",
+            "ok": true,
+            "detail": {
+              "status": 409,
+              "code": "version_conflict",
+              "message": "Điểm KPI bổ sung đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại."
+            }
+          },
+          {
+            "id": "failure.invalidStatus400",
+            "ok": true,
+            "detail": {
+              "status": 400,
+              "code": "invalid_request",
+              "message": "Trạng thái điểm KPI bổ sung không hợp lệ."
+            }
+          },
+          {
+            "id": "failure.deletedIs404",
+            "ok": true,
+            "detail": {
+              "status": 404,
+              "code": "not_found",
+              "message": "Không tìm thấy điểm KPI bổ sung."
+            }
+          },
+          {
+            "id": "failure.legacyPutRejected",
+            "ok": true,
+            "detail": {
+              "status": 404
+            }
+          },
+          {
+            "id": "failure.serverUnchanged",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      },
+      "cleanup": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "cleanup.adjustmentsRemoved",
+            "ok": true,
+            "detail": {
+              "deleted": 5
+            }
+          },
+          {
+            "id": "cleanup.settingsRestored",
+            "ok": true,
+            "detail": {
+              "autoApprove": {
+                "note": null,
+                "enabled": true,
+                "updatedAt": "2026-11-21T10:17:24.271Z",
+                "updatedBy": "admin"
+              },
+              "rowUpdatedAtChangedByTrigger": true
+            }
+          },
+          {
+            "id": "cleanup.tempAccountDeleted",
+            "ok": true,
+            "detail": {
+              "status": 200
+            }
+          },
+          {
+            "id": "cleanup.tempAccountRowPurged",
+            "ok": true,
+            "detail": {
+              "purged": 1
+            }
+          },
+          {
+            "id": "cleanup.noMarkedRows",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      }
+    },
+    "b": {
+      "save": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "save.tempAccount",
+            "ok": true,
+            "detail": {
+              "created": true,
+              "status": 201
+            }
+          },
+          {
+            "id": "save.startingPoint",
+            "ok": true,
+            "detail": {
+              "activeId": "rule-v2",
+              "sets": [
+                {
+                  "id": "rule-v2",
+                  "name": "Rule v2",
+                  "applyFrom": ""
+                }
+              ],
+              "ruleSetsCountBefore": 0
+            }
+          },
+          {
+            "id": "save.applyFrom",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "id": "rule-v2",
+              "name": "Rule v2",
+              "version": 1,
+              "applyFrom": "2099-12-31",
+              "tiers": [
+                {
+                  "from": 1,
+                  "to": 9,
+                  "add": 1
+                },
+                {
+                  "from": 10,
+                  "add": 5
+                }
+              ]
+            }
+          },
+          {
+            "id": "save.secondVersion",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "id": "rule-v2",
+              "name": "Rule v2",
+              "version": 2,
+              "applyFrom": "2100-01-15"
+            }
+          },
+          {
+            "id": "save.addRuleSet",
+            "ok": true,
+            "detail": {
+              "http": 201,
+              "id": "accept-sp-rule",
+              "name": "ACCEPT-SAVE-PATHS bộ mới",
+              "version": 1,
+              "applyFrom": ""
+            }
+          },
+          {
+            "id": "save.setDefault",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "activeId": "accept-sp-rule"
+            }
+          },
+          {
+            "id": "save.historyHasVersions",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "entries": [
+                {
+                  "version": 2,
+                  "action": "save",
+                  "applyFrom": "2100-01-15"
+                },
+                {
+                  "version": 1,
+                  "action": "save",
+                  "applyFrom": "2099-12-31"
+                }
+              ]
+            }
+          },
+          {
+            "id": "save.restoreVersion",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "id": "rule-v2",
+              "name": "Rule v2",
+              "version": 3,
+              "applyFrom": "2099-12-31"
+            }
+          },
+          {
+            "id": "save.deleteRuleSet",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "activeId": "rule-v2"
+            }
+          }
+        ]
+      },
+      "verify": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "verify.applyFromAfterReload",
+            "ok": true,
+            "detail": {
+              "id": "rule-v2",
+              "name": "Rule v2",
+              "version": 3,
+              "applyFrom": "2099-12-31"
+            }
+          },
+          {
+            "id": "verify.contentVerbatim",
+            "ok": true,
+            "detail": {
+              "tiers": [
+                {
+                  "to": 9,
+                  "add": 1,
+                  "from": 1
+                },
+                {
+                  "add": 5,
+                  "from": 10
+                }
+              ]
+            }
+          },
+          {
+            "id": "verify.defaultAndSets",
+            "ok": true,
+            "detail": {
+              "activeId": "rule-v2",
+              "sets": [
+                "rule-v2"
+              ]
+            }
+          },
+          {
+            "id": "verify.apiMatchesStorage",
+            "ok": true,
+            "detail": {
+              "activeId": "rule-v2",
+              "id": "rule-v2",
+              "name": "Rule v2",
+              "applyFrom": "2099-12-31"
+            }
+          },
+          {
+            "id": "verify.historyKept",
+            "ok": true,
+            "detail": {
+              "entries": [
+                {
+                  "version": 3,
+                  "action": "restore"
+                },
+                {
+                  "version": 2,
+                  "action": "save"
+                },
+                {
+                  "version": 1,
+                  "action": "save"
+                }
+              ]
+            }
+          },
+          {
+            "id": "verify.rowsInDb",
+            "ok": true,
+            "detail": {
+              "rows": [
+                {
+                  "key": "rule-v2",
+                  "active": true,
+                  "version": "3",
+                  "applyFrom": "2099-12-31"
+                }
+              ]
+            }
+          },
+          {
+            "id": "verify.otherAccountSeesSame",
+            "ok": true,
+            "detail": {
+              "id": "rule-v2",
+              "name": "Rule v2",
+              "version": 3,
+              "applyFrom": "2099-12-31"
+            }
+          }
+        ]
+      },
+      "verifyAfterApiRestart": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "verify.applyFromAfterReload",
+            "ok": true,
+            "detail": {
+              "id": "rule-v2",
+              "name": "Rule v2",
+              "version": 3,
+              "applyFrom": "2099-12-31"
+            }
+          },
+          {
+            "id": "verify.contentVerbatim",
+            "ok": true,
+            "detail": {
+              "tiers": [
+                {
+                  "to": 9,
+                  "add": 1,
+                  "from": 1
+                },
+                {
+                  "add": 5,
+                  "from": 10
+                }
+              ]
+            }
+          },
+          {
+            "id": "verify.defaultAndSets",
+            "ok": true,
+            "detail": {
+              "activeId": "rule-v2",
+              "sets": [
+                "rule-v2"
+              ]
+            }
+          },
+          {
+            "id": "verify.apiMatchesStorage",
+            "ok": true,
+            "detail": {
+              "activeId": "rule-v2",
+              "id": "rule-v2",
+              "name": "Rule v2",
+              "applyFrom": "2099-12-31"
+            }
+          },
+          {
+            "id": "verify.historyKept",
+            "ok": true,
+            "detail": {
+              "entries": [
+                {
+                  "version": 3,
+                  "action": "restore"
+                },
+                {
+                  "version": 2,
+                  "action": "save"
+                },
+                {
+                  "version": 1,
+                  "action": "save"
+                }
+              ]
+            }
+          },
+          {
+            "id": "verify.rowsInDb",
+            "ok": true,
+            "detail": {
+              "rows": [
+                {
+                  "key": "rule-v2",
+                  "active": true,
+                  "version": "3",
+                  "applyFrom": "2099-12-31"
+                }
+              ]
+            }
+          },
+          {
+            "id": "verify.otherAccountSeesSame",
+            "ok": true,
+            "detail": {
+              "id": "rule-v2",
+              "name": "Rule v2",
+              "version": 3,
+              "applyFrom": "2099-12-31"
+            }
+          }
+        ]
+      },
+      "failure": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "failure.anonymous",
+            "ok": true,
+            "detail": {
+              "status": 401
+            }
+          },
+          {
+            "id": "failure.staffForbidden",
+            "ok": true,
+            "detail": {
+              "status": 403,
+              "code": "forbidden",
+              "message": "Bạn không có quyền quản lý bộ quy tắc KPI."
+            }
+          },
+          {
+            "id": "failure.staffCannotActivate",
+            "ok": true,
+            "detail": {
+              "status": 403,
+              "code": "forbidden",
+              "message": "Bạn không có quyền quản lý bộ quy tắc KPI."
+            }
+          },
+          {
+            "id": "failure.staleVersion409",
+            "ok": true,
+            "detail": {
+              "status": 409,
+              "code": "version_conflict",
+              "message": "Bộ quy tắc \"Rule v2\" đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại."
+            }
+          },
+          {
+            "id": "failure.idMismatch400",
+            "ok": true,
+            "detail": {
+              "status": 400,
+              "code": "invalid_request",
+              "message": "Mã bộ quy tắc không khớp đường dẫn."
+            }
+          },
+          {
+            "id": "failure.badDate400",
+            "ok": true,
+            "detail": {
+              "status": 400,
+              "code": "invalid_request",
+              "message": "Ngày áp dụng phải theo dạng yyyy-mm-dd."
+            }
+          },
+          {
+            "id": "failure.emptyName400",
+            "ok": true,
+            "detail": {
+              "status": 400,
+              "code": "invalid_request",
+              "message": "Tên bộ quy tắc KPI không được để trống."
+            }
+          },
+          {
+            "id": "failure.duplicateId409",
+            "ok": true,
+            "detail": {
+              "status": 409,
+              "code": "rule_set_exists",
+              "message": "Mã bộ quy tắc đã tồn tại. Vui lòng tải lại trang."
+            }
+          },
+          {
+            "id": "failure.cannotDeleteLast409",
+            "ok": true,
+            "detail": {
+              "status": 409,
+              "code": "last_rule_set",
+              "message": "Không thể xóa bộ quy tắc cuối cùng."
+            }
+          },
+          {
+            "id": "failure.restoreDuplicate400",
+            "ok": true,
+            "detail": {
+              "status": 400,
+              "code": "duplicate_rule_id",
+              "message": "File sao lưu có hai bộ quy tắc trùng mã \"rule-v2\"."
+            }
+          },
+          {
+            "id": "failure.legacyPutRejected",
+            "ok": true,
+            "detail": {
+              "status": 404
+            }
+          },
+          {
+            "id": "failure.serverUnchanged",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      },
+      "cleanup": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "cleanup.ruleSetsRemoved",
+            "ok": true,
+            "detail": {
+              "deleted": 1
+            }
+          },
+          {
+            "id": "cleanup.historyRemoved",
+            "ok": true,
+            "detail": {
+              "deleted": 3
+            }
+          },
+          {
+            "id": "cleanup.tempAccountDeleted",
+            "ok": true,
+            "detail": {
+              "status": 200
+            }
+          },
+          {
+            "id": "cleanup.tempAccountRowPurged",
+            "ok": true,
+            "detail": {
+              "purged": 1
+            }
+          },
+          {
+            "id": "cleanup.rulesAsBefore",
+            "ok": true,
+            "detail": {
+              "ruleSets": 0,
+              "sameAsBefore": true
+            }
+          }
+        ]
+      }
+    },
+    "c1": {
+      "save": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "save.tempAccount",
+            "ok": true,
+            "detail": {
+              "created": true,
+              "status": 201
+            }
+          },
+          {
+            "id": "save.unchangedKeepsIds",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "members": 16
+            }
+          },
+          {
+            "id": "save.renameKeepsId",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "sameId": true,
+              "fullName": "Bảo ACCEPT"
+            }
+          },
+          {
+            "id": "save.moveKeepsId",
+            "ok": true,
+            "detail": {
+              "moved": true,
+              "sameId": true,
+              "inSecondTeam": true
+            }
+          },
+          {
+            "id": "save.idSetUnchanged",
+            "ok": true,
+            "detail": {
+              "members": 16
+            }
+          }
+        ]
+      },
+      "verify": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "verify.renamedAfterReload",
+            "ok": true,
+            "detail": {
+              "name": "Bảo ACCEPT"
+            }
+          },
+          {
+            "id": "verify.movedAfterReload",
+            "ok": true,
+            "detail": {
+              "teamId": "team-2"
+            }
+          },
+          {
+            "id": "verify.idSetUnchanged",
+            "ok": true,
+            "detail": {
+              "members": 16
+            }
+          },
+          {
+            "id": "verify.otherAccountSeesSame",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      },
+      "verifyAfterApiRestart": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "verify.renamedAfterReload",
+            "ok": true,
+            "detail": {
+              "name": "Bảo ACCEPT"
+            }
+          },
+          {
+            "id": "verify.movedAfterReload",
+            "ok": true,
+            "detail": {
+              "teamId": "team-2"
+            }
+          },
+          {
+            "id": "verify.idSetUnchanged",
+            "ok": true,
+            "detail": {
+              "members": 16
+            }
+          },
+          {
+            "id": "verify.otherAccountSeesSame",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      },
+      "failure": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "failure.anonymous",
+            "ok": true,
+            "detail": {
+              "status": 401
+            }
+          },
+          {
+            "id": "failure.staffWriteObserved",
+            "ok": true,
+            "detail": {
+              "status": 403,
+              "note": "đã chặn"
+            }
+          },
+          {
+            "id": "failure.serverUnchanged",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      },
+      "cleanup": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "cleanup.rosterRestored",
+            "ok": true,
+            "detail": {
+              "http": 200
+            }
+          },
+          {
+            "id": "cleanup.rowsAsBefore",
+            "ok": true,
+            "detail": {
+              "members": 16
+            }
+          },
+          {
+            "id": "cleanup.tempAccountDeleted",
+            "ok": true,
+            "detail": {
+              "status": 200
+            }
+          },
+          {
+            "id": "cleanup.tempAccountRowPurged",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      }
+    },
+    "c2": {
+      "save": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "save.tempAccount",
+            "ok": true,
+            "detail": {
+              "created": true,
+              "status": 201
+            }
+          },
+          {
+            "id": "save.createRows",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "counts": {
+                "created": 2,
+                "history": 5
+              }
+            }
+          },
+          {
+            "id": "save.hqAgencyForOneMst",
+            "ok": true,
+            "detail": {
+              "status": 201
+            }
+          },
+          {
+            "id": "save.updateEndDate",
+            "ok": true,
+            "detail": {
+              "http": 200
+            }
+          },
+          {
+            "id": "save.rosterRenameSyncsMst",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "sync": {
+                "status": "synced",
+                "updatedRows": 1,
+                "historyCount": 1
+              },
+              "personImport": "Bảo ACCEPT"
+            }
+          },
+          {
+            "id": "save.companySync",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "updated": 1
+            }
+          }
+        ]
+      },
+      "verify": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "verify.rowA",
+            "ok": true,
+            "detail": {
+              "mst": "0999000001",
+              "company": "ACCEPT Công ty mới",
+              "person_import": "Bảo ACCEPT",
+              "person_export": "Hà Bé",
+              "team": "Team 1",
+              "effective_from": "2026-01-01",
+              "effective_to": "",
+              "status": "Đã gán nhân viên"
+            }
+          },
+          {
+            "id": "verify.rowB",
+            "ok": true,
+            "detail": {
+              "mst": "0999000002",
+              "company": "ACCEPT Công ty 2",
+              "person_import": "ACCEPT Người ngoài",
+              "person_export": "",
+              "team": "",
+              "effective_from": "2026-01-01",
+              "effective_to": "2026-12-31",
+              "status": "Chưa gán nhân viên"
+            }
+          },
+          {
+            "id": "verify.history",
+            "ok": true,
+            "detail": "{\"a\":[\"update:person_import\",\"create:effective_from\",\"create:person_export\",\"create:person_import\"],\"b\":[\"create:effective_to\",\"create:effective_from\",\"create:person_import\",\"delete:effective_from\",\"delete:person_import\",\"create:effective_f…"
+          },
+          {
+            "id": "verify.historyApi",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "n": 4
+            }
+          },
+          {
+            "id": "verify.hqBindings",
+            "ok": true,
+            "detail": null
+          },
+          {
+            "id": "verify.resaveRosterKeepsMst",
+            "ok": true,
+            "detail": {
+              "sync": {
+                "status": "synced",
+                "updatedRows": 0,
+                "historyCount": 0
+              }
+            }
+          },
+          {
+            "id": "verify.otherAccountSeesSame",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      },
+      "verifyAfterApiRestart": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "verify.rowA",
+            "ok": true,
+            "detail": {
+              "mst": "0999000001",
+              "company": "ACCEPT Công ty mới",
+              "person_import": "Bảo ACCEPT",
+              "person_export": "Hà Bé",
+              "team": "Team 1",
+              "effective_from": "2026-01-01",
+              "effective_to": "",
+              "status": "Đã gán nhân viên"
+            }
+          },
+          {
+            "id": "verify.rowB",
+            "ok": true,
+            "detail": {
+              "mst": "0999000002",
+              "company": "ACCEPT Công ty 2",
+              "person_import": "ACCEPT Người ngoài",
+              "person_export": "",
+              "team": "",
+              "effective_from": "2026-01-01",
+              "effective_to": "2026-12-31",
+              "status": "Chưa gán nhân viên"
+            }
+          },
+          {
+            "id": "verify.history",
+            "ok": true,
+            "detail": "{\"a\":[\"update:person_import\",\"create:effective_from\",\"create:person_export\",\"create:person_import\"],\"b\":[\"create:effective_to\",\"create:effective_from\",\"create:person_import\",\"delete:effective_from\",\"delete:person_import\",\"create:effective_f…"
+          },
+          {
+            "id": "verify.historyApi",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "n": 4
+            }
+          },
+          {
+            "id": "verify.hqBindings",
+            "ok": true,
+            "detail": null
+          },
+          {
+            "id": "verify.resaveRosterKeepsMst",
+            "ok": true,
+            "detail": {
+              "sync": {
+                "status": "synced",
+                "updatedRows": 0,
+                "historyCount": 0
+              }
+            }
+          },
+          {
+            "id": "verify.otherAccountSeesSame",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      },
+      "failure": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "failure.anonymous",
+            "ok": true,
+            "detail": {
+              "status": 401
+            }
+          },
+          {
+            "id": "failure.staffForbidden",
+            "ok": true,
+            "detail": {
+              "status": 403,
+              "code": "forbidden",
+              "message": "Bạn không có quyền cập nhật gán MST."
+            }
+          },
+          {
+            "id": "failure.staffRosterForbidden",
+            "ok": true,
+            "detail": {
+              "status": 403,
+              "code": "forbidden",
+              "message": "Bạn không có quyền quản lý tổ đội."
+            }
+          },
+          {
+            "id": "failure.stale409",
+            "ok": true,
+            "detail": {
+              "status": 409,
+              "code": "mst_row_stale",
+              "message": "Dòng MST 0999000001 đã được người khác chỉnh sửa. Vui lòng tải lại trang và thử lại."
+            }
+          },
+          {
+            "id": "failure.duplicate409",
+            "ok": true,
+            "detail": {
+              "status": 409,
+              "code": "mst_row_conflict",
+              "message": "MST 0999000001 với ngày áp dụng 01/01/2026–không giới hạn trùng với dòng khác."
+            }
+          },
+          {
+            "id": "failure.missing404",
+            "ok": true,
+            "detail": {
+              "status": 404,
+              "code": "mst_row_not_found",
+              "message": "Không tìm thấy bản ghi gốc của MST 0999000009 (01/01/2026–không giới hạn). Hãy tải lại trang trước khi cập nhật."
+            }
+          },
+          {
+            "id": "failure.reversedDates400",
+            "ok": true,
+            "detail": {
+              "status": 400,
+              "code": "invalid_request",
+              "message": "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu (MST 0999000009)."
+            }
+          },
+          {
+            "id": "failure.empty400",
+            "ok": true,
+            "detail": {
+              "status": 400,
+              "code": "invalid_request",
+              "message": "Không có thay đổi để lưu."
+            }
+          },
+          {
+            "id": "failure.legacyPutRejected.mst_rows_v2",
+            "ok": true,
+            "detail": {
+              "status": 404
+            }
+          },
+          {
+            "id": "failure.legacyPutRejected.mst_history_v1",
+            "ok": true,
+            "detail": {
+              "status": 404
+            }
+          },
+          {
+            "id": "failure.serverUnchanged",
+            "ok": true,
+            "detail": null
+          }
+        ]
+      },
+      "cleanup": {
+        "ok": true,
+        "guardedPuts": 0,
+        "unhandled": 0,
+        "pageErrors": 0,
+        "checks": [
+          {
+            "id": "cleanup.mstRowsRemoved",
+            "ok": true,
+            "detail": {
+              "deleted": 2
+            }
+          },
+          {
+            "id": "cleanup.hqAgencyRemoved",
+            "ok": true,
+            "detail": {
+              "http": 200,
+              "eventColumn": "tax_code"
+            }
+          },
+          {
+            "id": "cleanup.rosterRestored",
+            "ok": true,
+            "detail": {
+              "http": 200
+            }
+          },
+          {
+            "id": "cleanup.tempAccountRemoved",
+            "ok": true,
+            "detail": {
+              "http": 200
+            }
+          }
+        ]
+      }
+    }
+  },
+  "counts": {
+    "baselineBefore": {
+      "kpi_adjustments": 0,
+      "kpi_rule_sets": 0,
+      "kpi_rule_set_history": null,
+      "mst_assignments": 0,
+      "mst_assignment_events": 0,
+      "teams": 3,
+      "team_members": 16,
+      "tax_code_agency_bindings": 0,
+      "tax_code_agency_binding_agents": 0,
+      "tax_code_agency_binding_events": 0,
+      "auth_accounts": 1,
+      "declarations": 203,
+      "kpi_adjustments_deleted": null,
+      "mst_assignments_bounded": 0,
+      "config_documents_ui_layout": 0,
+      "team_members_id_hash_prefix": "6339c8099ad7"
+    },
+    "finalBefore": {
+      "kpi_adjustments": 0,
+      "kpi_rule_sets": 0,
+      "kpi_rule_set_history": 0,
+      "mst_assignments": 0,
+      "mst_assignment_events": 0,
+      "teams": 3,
+      "team_members": 16,
+      "tax_code_agency_bindings": 0,
+      "tax_code_agency_binding_agents": 0,
+      "tax_code_agency_binding_events": 0,
+      "auth_accounts": 1,
+      "declarations": 203,
+      "kpi_adjustments_deleted": 0,
+      "mst_assignments_bounded": 0,
+      "config_documents_ui_layout": 0,
+      "team_members_id_hash_prefix": "08b81b05e678"
+    },
+    "finalAfterCleanup": "bằng finalBefore (COUNTS_RESULT diffs = [])"
+  },
+  "parity": {
+    "finalBeforeVsBaselineBefore": {
+      "ok": true,
+      "diffCount": 0
+    },
+    "finalAfterVsFinalBefore": {
+      "ok": true,
+      "diffCount": 0
+    }
+  },
+  "differencesFromBaseline": [
+    "team_members_id_hash: 16 nhân viên và 3 tổ bị tạo lại mã dòng ngày 2026-11-25 (giữa mốc d-before và a-before) khi giao diện mở bằng Playwright để dò lỗi; đây chính là lỗi 1.19 (đọc Tổ đội tự ghi roster mặc định + lưu Tổ đội xóa hết rồi thêm lại), đã sửa ở nhóm C1. Số dòng và tên không đổi; bảng gán MST lúc đó trống nên không mất liên kết nào. Từ a-before tới final mã dòng không đổi nữa."
+  ],
+  "sharedSyncProbe": [
+    {
+      "key": "kpi_adjustments_v1",
+      "get": 200,
+      "put": 404,
+      "unchanged": true
+    },
+    {
+      "key": "kpi_rules_v2",
+      "get": 200,
+      "put": 404,
+      "unchanged": true
+    },
+    {
+      "key": "mst_rows_v2",
+      "get": 200,
+      "put": 404,
+      "unchanged": true
+    },
+    {
+      "key": "mst_history_v1",
+      "get": 200,
+      "put": 404,
+      "unchanged": true
+    },
+    {
+      "key": "ui_layout_config_v1",
+      "get": 200,
+      "put": 404,
+      "unchanged": true
+    }
+  ],
+  "demoRows": {
+    "declarations": 203,
+    "note": "Dòng demo LIST COMMIT 14.2 còn (số dòng declarations không đổi từ baseline)."
+  },
+  "summary": {
+    "allPhasesOk": true,
+    "checkCount": 157
+  }
+}

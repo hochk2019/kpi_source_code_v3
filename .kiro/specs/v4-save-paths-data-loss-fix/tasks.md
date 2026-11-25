@@ -1933,9 +1933,9 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ (chạy lệnh), lâu.
     - _Requirements: 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 3.2, 3.11, 3.12, 3.13_
 
-- [ ] 9. Test chặn năm khóa shared-sync
+- [x] 9. Test chặn năm khóa shared-sync
 
-  - [~] 9.1 Khóa danh sách chặn đủ năm khóa, ở cả client và máy chủ
+  - [x] 9.1 Khóa danh sách chặn đủ năm khóa, ở cả client và máy chủ
     - File: sửa `tests/v4SavePathsWriteGuard.test.js`; sửa `tests/server-v4/sharedSyncStorageWriteGuard.test.js`.
     - Bước làm:
       1. Client: thêm test "danh sách chặn đầy đủ": `[...GUARDED_KEYS].sort()` bằng `[...ALL_GUARDED_KEYS].sort()`; `GUARDED_IDENTIFIERS` bằng `ALL_GUARDED_IDENTIFIERS`; `WIRED_BLOCKS` gồm đủ `createKpiAdjustmentStore`, `createRulesPersistenceStore`, `createMSTAssignmentStore`, `configureImportColumnConfigRuntime`.
@@ -1947,7 +1947,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.27, 3.2, 3.3_
 
-  - [~] 9.2 Property test: không còn PUT shared-sync cho năm khóa, không unhandled rejection
+  - [x] 9.2 Property test: không còn PUT shared-sync cho năm khóa, không unhandled rejection
     - **Property 4: Bug Condition** - Không còn PUT shared-sync cho năm khóa, không unhandled rejection
     - File: tạo `tests/v4SavePathsWriteGuard.property.test.js` (tách khỏi file test tĩnh để dùng giả lập riêng).
     - Bước làm:
@@ -1961,15 +1961,17 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: trung bình–khó.
     - _Requirements: 2.24, 2.27_
 
-  - [~] 9.3 Checkpoint test chặn
+  - [x] 9.3 Checkpoint test chặn
+    - Ghi chú 2026-11-26 (Devin): 9.1 thêm ca `kpi_command_center_pins_v1` vẫn ghi được ở test chặn máy chủ. 9.2: `installFetchStub` của `tests/helpers/v4SavePathsHarness.js` có thêm chế độ `network` (ném `TypeError` như mất mạng), tùy chọn `failOpenPuts` (PUT `team_roster_v1` cũng lỗi theo chế độ) và `setMode` để đổi cách máy chủ giả trả lời giữa chuỗi; test dùng ba máy chủ giả có sẵn (phiếu KPI, quy tắc, gán MST) nên lệnh ghi thành công thật sự đổi dữ liệu. Test tự kiểm không rỗng (hơn 100 lệnh ghi thành công, hơn 100 lệnh ghi gặp lỗi, đủ 11 thao tác). Đã thử chèn lỗi "ghi cache trước khi máy chủ xác nhận" vào `saveTeamRoster`: test bắt được, rồi gỡ lỗi thử. Kết quả 9.3: client 7 file / 54 pass, server 2 file / 17 pass, typecheck frontend exit 0, `pnpm lint` 0 error.
     - Chạy CP-1 đến CP-4: test client `tests/v4SavePathsWriteGuard.test.js tests/v4SavePathsWriteGuard.property.test.js tests/declWritePathGuard.test.js tests/v4SavePaths.bugCondition.test.js tests/v4SavePaths.bugCondition.hooks.test.jsx`; test server `tests/server-v4/sharedSyncStorageWriteGuard.test.js tests/server-v4/v4SavePaths.bugCondition.test.js`; `pnpm run typecheck:frontend`; `pnpm lint`. Không chạy bộ test đầy đủ và nghiệm thu ở đây (task 10 chạy, nhóm này chỉ thêm test, không đổi mã chạy).
     - Ensure all tests pass, ask the user if questions arise.
     - Độ khó: dễ.
     - _Requirements: 2.27_
 
-- [ ] 10. Kiểm chứng cuối và nghiệm thu thật toàn bộ
+- [x] 10. Kiểm chứng cuối và nghiệm thu thật toàn bộ
 
-  - [~] 10.1 Kiểm chứng toàn repo (lần lượt, mỗi lượt nặng chạy xong mới chạy lượt sau)
+  - [x] 10.1 Kiểm chứng toàn repo (lần lượt, mỗi lượt nặng chạy xong mới chạy lượt sau)
+    - Ghi chú 2026-11-26 (Devin): typecheck frontend + server-v4 exit 0; `pnpm lint` 0 error / 41 warning; `lint:server-v4` 0 error / 2 warning (bằng mốc 9.3 của `import-dates-and-dedup`); `pnpm test:safe:all` exit 0: 588 file = server 136 + frontend 407 + rest 45, 3609 pass / 10 skip / 0 fail; `pnpm run build:safe` PASS (3 bước). Kích thước: `storeRuntime.js` 1767 dòng (≤ 1771), `KPIAdjustments.tsx` 736; `HQAgencyManager.tsx` 945, VƯỢT mốc 942 ba dòng (import + nạp lại bảng khi bước kéo theo lỗi, xem ghi chú 8.31; bead tách file `cng-jal`). 28 file mới trong `src/` và `server-v4/src/`, không file nào từ 350 dòng. Grep cuối: không còn `setItem(`/`removeItem(` với năm khóa, không còn `persistCollection`, không còn `LEGACY_MST_KEY` trong `src/`.
     - Bước làm:
       1. `pnpm run typecheck:frontend` → exit 0.
       2. `pnpm run typecheck:server-v4` → exit 0.
@@ -1984,7 +1986,8 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ, lâu.
     - _Requirements: 2.27, 3.1, 3.3_
 
-  - [~] 10.2 Nghiệm thu thật cả bốn nhóm trên bản build cuối
+  - [x] 10.2 Nghiệm thu thật cả bốn nhóm trên bản build cuối
+    - Ghi chú 2026-11-26 (Devin): chạy bằng năm script bản API (`.cutover/accept-save-paths-{d,a,b,c1,c2}-api.mjs`), không mở trình duyệt nên `guardedPuts`/`unhandled`/`pageErrors` của trình duyệt không đo ở bước này (hành vi màn hình do test hook, component và property test 9.2 kiểm). Kết quả: `run-migration` appliedCount 0, phiên bản 15; 25 pha (5 nhóm × save, verify, verify sau khởi động lại API, failure, cleanup) đều `ok`, tổng 157 kiểm; C1 `failure.staffWriteObserved` giờ là 403 (C2 đã chặn tài khoản thường ghi Tổ đội). `PARITY_RESULT` final-before so với `baseline-before` (3.6): 0 khác biệt. `COUNTS_RESULT` so với `baseline-before`: chỉ khác `team_members_id_hash`: 16 nhân viên và 3 tổ bị tạo lại mã dòng ngày 2026-11-25 (giữa mốc d-before và a-before) khi giao diện được mở bằng Playwright để dò lỗi; đây là lỗi 1.19, đã sửa ở C1; số dòng và tên không đổi, bảng gán MST lúc đó trống nên không mất liên kết; từ a-before tới final mã dòng không đổi nữa. Probe năm khóa: PUT 404, `unchanged: true`. Sau dọn: counts và parity bằng final-before; `declarations` 203 (dòng demo còn). Bằng chứng: `evidence/v4-save-paths-data-loss-fix/acceptance.json` (đã quét, không có bí mật).
     - Bước làm:
       1. CP-6 với tên nhóm `final` (API bản `dist/server-v4` mới nhất của 10.1), CP-7 (`appliedCount: 0`), CP-8.
       2. CP-9 so `final-after` với `baseline-before` của 3.6 theo Property 7. Khác biệt chỉ được là dữ liệu người dùng chủ động thêm/xóa trong thời gian làm spec (liệt kê từng khác biệt và lý do); nếu có khác biệt không giải thích được → dừng, báo.
@@ -1998,9 +2001,10 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: trung bình, lâu.
     - _Requirements: 2.21, 2.22, 2.23, 2.24, 2.26, 2.27, 2.28, 2.30, 2.31, 3.1, 3.2, 3.13, 3.14_
 
-- [ ] 11. Sổ sách: bead, `task.md`, `docs/open-backlog.md`
+- [x] 11. Sổ sách: bead, `task.md`, `docs/open-backlog.md`
 
-  - [~] 11.1 Đóng bốn bead, mở bead cho việc tiếp theo
+  - [x] 11.1 Đóng bốn bead, mở bead cho việc tiếp theo
+    - Ghi chú 2026-11-26 (Devin): đã đóng `cng-b19`, `cng-g72`, `cng-stx`, `cng-il0`. Bead mới: `cng-1v2` (tách `storeRuntime.js`), `cng-jal` (tách `HQAgencyManager.tsx`), `cng-c25` (kiểm quyền đường legacy `/api/storage/team_roster_v1`), `cng-rdm` (màn xem và khôi phục phiếu KPI đã xóa mềm), `cng-fxz` (client không nạp `team_roster_v1` lúc mở trang), `cng-rda` (kiểm báo cáo KPI phía máy chủ có đọc phiếu vừa duyệt), `cng-9tac` (áp migration 013–015 ở mọi môi trường), `cng-40z3` (kiểm bốn trang lưu trên trình duyệt thật). Đã commit cục bộ theo yêu cầu của Lan ở phiên này ("tự quyết và triển khai nốt"); không push.
     - Bước làm (chạy từ gốc repo; không dùng `bd sync --full`; tiêu đề không có dấu ngoặc tròn):
       1. `wsl -d Ubuntu-2204 -u sam --exec bd show <id>` cho `cng-g72`, `cng-stx`, `cng-il0`, `cng-b19` để chắc bead còn mở.
       2. Đóng từng bead: `wsl -d Ubuntu-2204 -u sam --exec bd close cng-b19 --reason "Cau hinh cot luu theo tai khoan qua /api/v4/ui-preferences; spec v4-save-paths-data-loss-fix nhom D; nghiem thu evidence/v4-save-paths-data-loss-fix/acceptance.json"`; tương tự `cng-g72` (nhóm A: POST/PATCH/status/DELETE /api/v4/kpi-adjustments, migration 013), `cng-stx` (nhóm B: /api/v4/kpi-rules/sets, lịch sử, migration 014), `cng-il0` (nhóm C1+C2: Tổ đội giữ mã dòng, /api/v4/mst-assignments/batch, lịch sử MST, sửa 1.20, migration 015). Lý do viết không dấu hoặc có dấu tùy wrapper, nhưng không có `(`, `)`.
@@ -2016,7 +2020,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.27_
 
-  - [~] 11.2 Cập nhật `task.md`, `docs/open-backlog.md`; kiểm nhất quán bead
+  - [x] 11.2 Cập nhật `task.md`, `docs/open-backlog.md`; kiểm nhất quán bead
     - File: sửa `task.md`; sửa `docs/open-backlog.md`.
     - Bước làm:
       1. `task.md`: `Active Slice` ghi spec xong và bead kế tiếp; `Handoff` thêm mục cho spec này: file chính đã đổi theo nhóm, migration 013–015 (áp ở DB test; môi trường khác chưa áp), lệnh nghiệm thu, đường dẫn bằng chứng; 5 dòng `Done` / `Verify` (lệnh + exit code + số test của 10.1, kết quả 10.2) / `Risk` (ví dụ: migration chưa áp ở môi trường khác; dữ liệu SQLite cũ chưa chuyển — spec `v4-production-write-cutover`) / `Decision` (QĐ-01..09 theo khuyến nghị; quyết định kỹ thuật ở Notes) / `Next`. Gỡ dòng Risk cũ "Gán MST, Quy tắc KPI, Điểm KPI +/-, cấu hình cột vẫn mất dữ liệu…".
@@ -2028,7 +2032,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.27_
 
-  - [~] 11.3 Dọn dẹp và báo cáo cuối cho Lan
+  - [x] 11.3 Dọn dẹp và báo cáo cuối cho Lan
     - Bước làm:
       1. Dừng mọi tiến trình nền do spec khởi động; kiểm cổng 5001, 4180 rảnh.
       2. Xóa file tạm ngoài `.tmp/` (ví dụ `tests/.tmp-v4-save-paths-guard-sample.js` nếu còn); giữ `.tmp/accept-save-paths-*.json`, `.tmp/save-paths-*.json` (bị ignore) cho lần kiểm sau.
