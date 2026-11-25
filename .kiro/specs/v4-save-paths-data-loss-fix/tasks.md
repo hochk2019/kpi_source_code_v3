@@ -1331,9 +1331,9 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
 
 - Ghi chú 2026-11-25 cho nhóm C1: khi mở giao diện trên stack test (phiên dò Playwright lúc 16:41 UTC), toàn bộ dòng `teams`/`team_members` bị tạo lại với mã mới dù không ai bấm lưu Tổ đội (`team_members_id_hash` đổi, số dòng và `legacy_member_id` giữ nguyên, `mst_assignments` đang 0 dòng nên chưa mất gì). Nghi do `getTeamRoster()` ở `src/lib/teamRoster.js` tự `setItem(teamKey, …)` khi cache chưa có roster, cộng lỗi 1.19. Chưa xác minh nguyên nhân; kiểm lại và thêm test ở 7.1.
 
-- [ ] 7. Nhóm C1 — Lưu Tổ đội giữ mã dòng (`cng-il0`, sửa 1.19, không có migration)
+- [x] 7. Nhóm C1 — Lưu Tổ đội giữ mã dòng (`cng-il0`, sửa 1.19, không có migration)
 
-  - [~] 7.1 `PostgresTeamsStore.writeRoster` giữ mã dòng theo mã cũ, trong một giao dịch
+  - [x] 7.1 `PostgresTeamsStore.writeRoster` giữ mã dòng theo mã cũ, trong một giao dịch
     - File: sửa `server-v4/src/modules/teams/postgresTeamsStore.ts`; sửa `tests/server-v4/postgresTeamsHqAgenciesStoreTransaction.test.js`.
     - Bước làm (design C.3, bước 1–7; bước 8 đồng bộ MST làm ở 8.7):
       1. Kiểm kê nơi gọi `writeRoster` (đã biết: `sharedSyncStorage.ts:137`, `legacyCompatShared.ts:123`, `teamsService.ts:44`) và các test giả lập nó. Chữ ký `writeRoster(roster): Promise<TeamRoster>` KHÔNG đổi ở C1.
@@ -1363,7 +1363,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.2 — nội dung roster trả về không đổi_
     - _Requirements: 2.19, 2.29, 3.2_
 
-  - [~] 7.2 Property test: lưu Tổ đội giữ mã dòng
+  - [x] 7.2 Property test: lưu Tổ đội giữ mã dòng
     - **Property 5: Bug Condition** - Lưu Tổ đội giữ liên kết gán MST
     - File: tạo `tests/server-v4/postgresTeamsStoreStableIds.property.test.js`.
     - Bước làm:
@@ -1377,7 +1377,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: khó.
     - _Requirements: 2.16, 2.19_
 
-  - [~] 7.3 Xác nhận test khám phá nhóm C1 đã PASS
+  - [x] 7.3 Xác nhận test khám phá nhóm C1 đã PASS
     - **Property 1: Expected Behavior** - Lưu Tổ đội giữ mã dòng (ca BC-C1)
     - **IMPORTANT**: Chạy lại ĐÚNG test của task 1, không viết test mới.
     - File: sửa `tests/helpers/v4SavePathsFixedGroups.js` (chỉ `C1: true`).
@@ -1386,7 +1386,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.19_
 
-  - [~] 7.4 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm C1)
+  - [x] 7.4 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm C1)
     - **Property 2: Preservation** - Hành vi ngoài điều kiện lỗi giữ nguyên
     - **IMPORTANT**: Chạy lại ĐÚNG test của task 2.
     - File: không sửa file nào.
@@ -1395,7 +1395,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 3.2_
 
-  - [~] 7.5 Script nghiệm thu nhóm C1
+  - [x] 7.5 Script nghiệm thu nhóm C1
     - File: tạo `.cutover/accept-save-paths-c1.mjs`.
     - Bước làm:
       1. `save`: `writeState('c1', { rosterBefore: <GET storage team_roster_v1>, membersBefore: <SELECT id, legacy_member_id, full_name, team_id FROM team_members WHERE snapshot_key='active' ORDER BY id>, teamsBefore: <SELECT id, legacy_team_id FROM teams ...> })`. Admin mở "Tổ đội", bấm Lưu không đổi gì → `PUT .../team_roster_v1` 200; SQL: tập `id` nhân viên và tổ bằng trước. Đổi tên một nhân viên (thêm hậu tố ` ACCEPT`), Lưu → `id` của nhân viên đó không đổi, tên mới trong `team_members`.
@@ -1409,7 +1409,8 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: trung bình.
     - _Requirements: 2.19, 3.2_
 
-  - [~] 7.6 Checkpoint nhóm C1
+  - [x] 7.6 Checkpoint nhóm C1
+    - Ghi chú 2026-11-26 (Devin): CP-10 chạy bằng `.cutover/accept-save-paths-c1-api.mjs` (chỉ gọi API; 7.5 không viết bản Playwright). Khác với mô tả sub-task, có chủ đích: (1) xác minh nghi vấn ghi trước task 7: `getTeamRoster()` ở `src/lib/teamRoster.js` tự gửi roster mặc định lên máy chủ khi cache chưa có dữ liệu (client hiện không nạp `team_roster_v1` lúc mở trang), ghi đè roster thật; đã bỏ lệnh ghi ở đường đọc, kèm test ở `tests/teamRosterStore.test.js` và `tests/store.test.js`. Việc client không nạp roster từ máy chủ lúc mở trang là vấn đề riêng, chưa sửa ở C1; (2) `matchRosterRowIds` ghép nhân viên theo ba lượt (cùng mã và cùng tổ, cùng mã, rồi theo tổ và tên khi dòng cũ chưa có mã) để nhân viên chuyển tổ không lấy mất mã dòng của người cùng mã còn ở tổ cũ; (3) CP-5 chạy `pnpm test:safe:all` vì có sửa client; (4) sửa kèm test chập chờn có sẵn `tests/server-v4/declarationGuardRouting.property.test.js` (so nhầm `migratedMarkerReference` chứa khóa phạm vi, seed -1971857222). Sự cố khi viết script nghiệm thu: bản đầu của bước failure gửi roster bỏ hết nhân viên tổ 1 bằng tài khoản thường vì tưởng sẽ bị 403; máy chủ ở C1 chưa kiểm quyền ghi Tổ đội nên đã nhận, 4 nhân viên stack test bị tạo lại với mã dòng mới. Đã khôi phục đúng 4 mã dòng cũ bằng SQL theo bản chụp (bảng gán MST đang 0 dòng nên không mất liên kết), `COUNTS_RESULT` sau đó khớp mốc; script đã sửa để không bao giờ gửi dữ liệu phá hủy. Máy chủ chưa chặn tài khoản thường ghi Tổ đội: 8.x (KT-14) sửa.
     - Chạy CP-1 đến CP-14, tham số:
       - Test client: `tests/v4SavePaths.bugCondition.test.js tests/v4SavePaths.bugCondition.hooks.test.jsx tests/v4SavePaths.preservation.test.js tests/v4SavePaths.preservation.hooks.test.jsx tests/teamRosterStore.test.js`.
       - Test server: `tests/server-v4/postgresTeamsHqAgenciesStoreTransaction.test.js tests/server-v4/postgresTeamsStoreStableIds.property.test.js tests/server-v4/postgresTeamsRoute.test.js tests/server-v4/sqliteTeamsStore.test.js tests/server-v4/sharedSyncRoutes.test.js tests/server-v4/v4SavePaths.bugCondition.test.js tests/server-v4/v4SavePaths.preservation.test.js`.
