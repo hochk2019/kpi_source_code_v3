@@ -896,7 +896,7 @@ Mỗi sub-task viết cho model nhỏ làm một mình: 1–4 file, một mục 
     - `cng-9d3`: property test `ecusTimeoutClamping` sinh NaN (`fc.double` thiếu `noNaN`).
     - `cng-i5p`: test `apps.ecusBridgeSyncScheduler` chập chờn khi chạy cả bộ.
     - _Requirements: 3.1, 7.1_
-- [ ] 9. Chạy test nặng an toàn, dọn dẹp và commit
+- [x] 9. Chạy test nặng an toàn, dọn dẹp và commit
 
   - [x] 9.1 Lệnh chạy test nặng ít tốn bộ nhớ và khóa chống chạy chồng
     - Chia vitest thành nhiều lô chạy lần lượt, giới hạn số tiến trình con và heap; Playwright mặc định 1 worker; khóa `.tmp/heavy-run.lock` để hai lượt nặng không chạy cùng lúc; log ra file, chỉ in tóm tắt.
@@ -905,7 +905,7 @@ Mỗi sub-task viết cho model nhỏ làm một mình: 1–4 file, một mục 
   - [x] 9.2 Dọn file rác và file không còn được hệ thống sử dụng
     - _Requirements: 3.1_
 
-  - [-] 9.3 Phân loại và commit cục bộ toàn bộ thay đổi (không push)
+  - [x] 9.3 Phân loại và commit cục bộ toàn bộ thay đổi (không push)
     - _Requirements: 3.1_
 ## Notes
 
