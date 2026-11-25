@@ -91,12 +91,22 @@ describe('Migration SQL Content', () => {
     expect(m.up).toContain('DROP CONSTRAINT IF EXISTS declaration_events_declaration_id_fkey');
   });
 
+  it('migration 013 adds soft delete columns', () => {
+    const m = allMigrations.find((m) => m.name === 'kpi_adjustments_soft_delete')!;
+    expect(m.version).toBe(13);
+    expect(m.up).toContain('ADD COLUMN IF NOT EXISTS deleted_at');
+    expect(m.up).toContain('ADD COLUMN IF NOT EXISTS deleted_by_account_id');
+    expect(m.up).toContain('idx_kpi_adjustments_active_month_status');
+    expect(m.down).not.toContain('DROP COLUMN');
+  });
+
   it('all entity tables have updated_at triggers', () => {
     const triggerMigrations = allMigrations.filter(
       (m) =>
         m.version >= 2 &&
         m.name !== 'declaration_events_schema' &&
-        m.name !== 'declaration_events_audit_no_fk',
+        m.name !== 'declaration_events_audit_no_fk' &&
+        m.name !== 'kpi_adjustments_soft_delete',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');

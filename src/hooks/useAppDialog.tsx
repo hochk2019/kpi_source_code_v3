@@ -87,7 +87,7 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>{dialog.title ?? 'Thông báo'}</AlertDialogTitle>
-              <AlertDialogDescription>{dialog.message}</AlertDialogDescription>
+              <AlertDialogDescription className="whitespace-pre-line">{dialog.message}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogAction onClick={handleClose}>OK</AlertDialogAction>

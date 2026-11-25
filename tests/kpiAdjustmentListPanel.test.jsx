@@ -304,3 +304,99 @@ describe("kpi adjustment list panel", () => {
     expect(screen.getByRole("button", { name: "Trang sau" })).toBeDisabled();
   });
 });
+
+describe("kpi adjustment list panel: nút theo quyền (v4-save-paths 5.15)", () => {
+  const SELF_APPROVAL = "Bạn không thể tự duyệt điểm KPI do mình tạo.";
+
+  function renderRow(item, { canApprove = false, canSubmit = false, currentUsername = "" } = {}) {
+    const handlers = { onApprove: vi.fn(), onReject: vi.fn(), onDelete: vi.fn() };
+    render(
+      <KpiAdjustmentListPanel
+        formFieldIds={{ filterMonth: "filter-month", filterStatus: "filter-status", filterMine: "filter-mine", filterStaff: "filter-staff" }}
+        selectFieldClass="select"
+        filterMonth="all"
+        onFilterMonthChange={vi.fn()}
+        filterStatus="all"
+        onFilterStatusChange={vi.fn()}
+        showMineToggle={false}
+        showMineOnly={false}
+        currentStaffKey=""
+        onMineToggle={vi.fn()}
+        canApprove={canApprove}
+        canSubmit={canSubmit}
+        currentUsername={currentUsername}
+        staffFilter="all"
+        onStaffFilterChange={vi.fn()}
+        staffFilterOptions={[]}
+        filteredAdjustments={[item]}
+        currentPageItems={[item]}
+        page={1}
+        pageSize={15}
+        pageCount={1}
+        totalItems={1}
+        pageSizeOptions={[15, 30, 50]}
+        onPageSizeChange={vi.fn()}
+        onNextPage={vi.fn()}
+        onPreviousPage={vi.fn()}
+        PageSizeControlComponent={() => null}
+        categoryConfig={{ support_misc: { label: "Hỗ trợ khác", groupLabel: "Nhóm hỗ trợ" } }}
+        statusLabels={{ pending: "Chờ duyệt", approved: "Đã duyệt" }}
+        formatDecimal={(value) => String(value)}
+        formatDateTime={(value) => String(value)}
+        selectedAdjustmentIds={[]}
+        allVisibleAdjustmentsSelected={false}
+        selectedAdjustmentCount={0}
+        bulkApproveCount={0}
+        bulkRejectCount={0}
+        onToggleAdjustmentSelection={vi.fn()}
+        onToggleVisibleAdjustmentsSelection={vi.fn()}
+        onClearSelection={vi.fn()}
+        onBulkApprove={vi.fn()}
+        onBulkReject={vi.fn()}
+        onEdit={vi.fn()}
+        onViewDetail={vi.fn()}
+        {...handlers}
+      />
+    );
+    return { handlers, row: within(screen.getByText(/Hỗ trợ khác/i).closest("tr")) };
+  }
+  const entry = (overrides = {}) => ({
+    id: "adj-1", month: "2026-11", category: "support_misc", staffName: "Lan", teamName: "Team 1",
+    totalPoints: 2, status: "pending", createdBy: "nv.lan", ...overrides,
+  });
+
+  it("người duyệt xem phiếu của người khác: nút Duyệt, Từ chối bật", async () => {
+    const { handlers, row } = renderRow(entry(), { canApprove: true, canSubmit: true, currentUsername: "tp.minh" });
+    expect(row.getByRole("button", { name: "Duyệt" })).toBeEnabled();
+    expect(row.getByRole("button", { name: "Từ chối" })).toBeEnabled();
+    await userEvent.click(row.getByRole("button", { name: "Duyệt" }));
+    expect(handlers.onApprove).toHaveBeenCalledTimes(1);
+    expect(row.getByRole("button", { name: "Xóa" })).toBeInTheDocument();
+  });
+
+  it("người duyệt xem phiếu của mình: nút khóa kèm lý do", async () => {
+    const { handlers, row } = renderRow(entry({ createdBy: "TP.Minh" }), { canApprove: true, canSubmit: true, currentUsername: "tp.minh" });
+    for (const name of ["Duyệt", "Từ chối"]) {
+      const button = row.getByRole("button", { name });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute("title", SELF_APPROVAL);
+    }
+    await userEvent.click(row.getByRole("button", { name: "Duyệt" }));
+    expect(handlers.onApprove).not.toHaveBeenCalled();
+  });
+
+  it("nhân viên xem phiếu của mình còn chờ duyệt: có nút Xóa, không có nút Duyệt", async () => {
+    const { handlers, row } = renderRow(entry(), { canSubmit: true, currentUsername: "nv.lan" });
+    expect(row.queryByRole("button", { name: "Duyệt" })).toBeNull();
+    await userEvent.click(row.getByRole("button", { name: "Xóa" }));
+    expect(handlers.onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it("nhân viên xem phiếu của mình đã duyệt, hoặc phiếu của người khác: không có nút Xóa", () => {
+    const own = renderRow(entry({ status: "approved" }), { canSubmit: true, currentUsername: "nv.lan" });
+    expect(own.row.queryByRole("button", { name: "Xóa" })).toBeNull();
+    cleanup();
+    const other = renderRow(entry({ createdBy: "nv.hoa" }), { canSubmit: true, currentUsername: "nv.lan" });
+    expect(other.row.queryByRole("button", { name: "Xóa" })).toBeNull();
+  });
+});

@@ -152,12 +152,14 @@ describe("kpi adjustment hooks", () => {
     }
   });
 
-  it("initializes form defaults and submits a support adjustment payload", () => {
+  // đổi có chủ đích: v4-save-paths 5.13 (handleSubmit chờ máy chủ xác nhận rồi mới xóa biểu mẫu)
+  it("initializes form defaults and submits a support adjustment payload", async () => {
     const currentMonth = getCurrentMonth();
     const setAdjustments = vi.fn();
     const setSettings = vi.fn();
 
     storeMocks.getKpiAdjustments.mockReturnValue([{ id: "saved-1" }]);
+    storeMocks.saveKpiAdjustment.mockResolvedValue({ id: "saved-1" });
 
     const { result } = renderHook(() =>
       useKpiAdjustmentForm({
@@ -202,8 +204,8 @@ describe("kpi adjustment hooks", () => {
       }));
     });
 
-    act(() => {
-      result.current.handleSubmit({ preventDefault: vi.fn() });
+    await act(async () => {
+      await result.current.handleSubmit({ preventDefault: vi.fn() });
     });
 
     expect(storeMocks.saveKpiAdjustment).toHaveBeenCalledWith(
@@ -334,5 +336,102 @@ describe("kpi adjustment hooks", () => {
     expect(result.current.settingsSaving).toBe(false);
     expect(setSettings).not.toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+});
+
+describe("useKpiAdjustmentForm chờ máy chủ khi lưu phiếu (v4-save-paths 5.13)", () => {
+  beforeEach(() => {
+    storeMocks.getKpiAdjustments.mockReset();
+    storeMocks.saveKpiAdjustment.mockReset();
+  });
+
+  function renderForm(setAdjustments = vi.fn()) {
+    const hook = renderHook(() =>
+      useKpiAdjustmentForm({
+        currentUser: { username: "nv.lan", permissions: { adjustSubmit: true } },
+        settings: {},
+        setSettings: vi.fn(),
+        filterMonth: "2026-11",
+        staffDefaults: {},
+        canApprove: false,
+        canSubmit: true,
+        parseReferences: () => [],
+        setAdjustments,
+      })
+    );
+    act(() => hook.result.current.setForm((prev) => ({ ...prev, staffName: "Lan", month: "2026-11", note: "Ghi chú đang nhập" })));
+    return hook;
+  }
+  const submit = (result) => result.current.handleSubmit({ preventDefault() {} });
+
+  it("chỉ xóa biểu mẫu và cập nhật danh sách sau khi máy chủ xác nhận", async () => {
+    let resolveSave;
+    storeMocks.saveKpiAdjustment.mockImplementation(() => new Promise((resolve) => { resolveSave = resolve; }));
+    storeMocks.getKpiAdjustments.mockReturnValue([{ id: "adj-srv-1" }]);
+    const setAdjustments = vi.fn();
+    const { result } = renderForm(setAdjustments);
+
+    let pending;
+    act(() => { pending = submit(result); });
+    expect(result.current.formSaving).toBe(true);
+    expect(setAdjustments).not.toHaveBeenCalled();
+    expect(result.current.form.note).toBe("Ghi chú đang nhập");
+
+    await act(async () => {
+      resolveSave({ id: "adj-srv-1" });
+      await pending;
+    });
+    expect(result.current.formSaving).toBe(false);
+    expect(setAdjustments).toHaveBeenCalledWith([{ id: "adj-srv-1" }]);
+    expect(result.current.form.note).toBe("");
+    expect(result.current.formError).toBe("");
+  });
+
+  it("máy chủ từ chối: hiện câu lỗi, giữ nguyên nội dung đang nhập", async () => {
+    storeMocks.saveKpiAdjustment.mockRejectedValue(new Error("Bạn không có quyền thao tác điểm KPI bổ sung."));
+    const setAdjustments = vi.fn();
+    const { result } = renderForm(setAdjustments);
+
+    await act(async () => { await submit(result); });
+
+    expect(result.current.formError).toBe("Bạn không có quyền thao tác điểm KPI bổ sung.");
+    expect(result.current.form.staffName).toBe("Lan");
+    expect(result.current.form.note).toBe("Ghi chú đang nhập");
+    expect(result.current.formSaving).toBe(false);
+    expect(setAdjustments).not.toHaveBeenCalled();
+  });
+
+  it("bấm Lưu hai lần khi lần đầu chưa xong: chỉ gửi một lần", async () => {
+    let resolveSave;
+    storeMocks.saveKpiAdjustment.mockImplementation(() => new Promise((resolve) => { resolveSave = resolve; }));
+    storeMocks.getKpiAdjustments.mockReturnValue([]);
+    const { result } = renderForm();
+
+    let first;
+    act(() => { first = submit(result); });
+    await act(async () => { await submit(result); });
+    expect(storeMocks.saveKpiAdjustment).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveSave({ id: "adj-srv-1" });
+      await first;
+    });
+    await act(async () => {
+      result.current.setForm((prev) => ({ ...prev, staffName: "Lan" }));
+    });
+    resolveSave = null;
+    storeMocks.saveKpiAdjustment.mockResolvedValue({ id: "adj-srv-2" });
+    await act(async () => { await submit(result); });
+    expect(storeMocks.saveKpiAdjustment).toHaveBeenCalledTimes(2);
+  });
+
+  it("thiếu tên nhân viên: câu chặn cũ, không gửi (3.8)", async () => {
+    const { result } = renderForm();
+    act(() => result.current.setForm((prev) => ({ ...prev, staffName: "" })));
+
+    await act(async () => { await submit(result); });
+
+    expect(result.current.formError).toBe("Vui lòng nhập tên nhân viên.");
+    expect(storeMocks.saveKpiAdjustment).not.toHaveBeenCalled();
   });
 });

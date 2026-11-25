@@ -29,6 +29,8 @@ export function buildKpiAdjustmentsRouter(
   router.get('/', (req, res) => void controller.list(req, res));
   router.post('/', (req, res) => void controller.create(req, res));
   router.patch('/:adjustmentId', (req, res) => void controller.update(req, res));
+  router.post('/:adjustmentId/status', (req, res) => void controller.changeStatus(req, res));
+  router.delete('/:adjustmentId', (req, res) => void controller.deleteAdjustment(req, res));
 
   return router;
 }

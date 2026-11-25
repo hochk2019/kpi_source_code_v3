@@ -9,8 +9,6 @@ import { Settings, BarChart3, List } from "lucide-react";
 
 import {
   getKpiAdjustments,
-  updateKpiAdjustmentStatus,
-  removeKpiAdjustment,
   KPI_ADJUSTMENT_CATEGORY_CONFIG,
   KPI_ADJUSTMENT_STATUS_SET,
   KPI_ADJUSTMENTS_KEY,
@@ -32,6 +30,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.t
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 
 import { useKpiAdjustmentForm } from "@/components/kpi-adjustments/hooks/useKpiAdjustmentForm.js";
+import { useKpiAdjustmentStatusActions } from "@/components/kpi-adjustments/hooks/useKpiAdjustmentStatusActions.js";
 import { useKpiAdjustmentFilters } from "@/components/kpi-adjustments/hooks/useKpiAdjustmentFilters.js";
 import useKpiAdjustmentPageSize, {
   KPI_ADJUSTMENT_PAGE_SIZE_OPTIONS,
@@ -434,107 +433,29 @@ export default function KPIAdjustments({ currentUser }: KPIAdjustmentsProps) {
     setDetailEntry(null);
   };
 
-  const handleDetailConfirm = async () => {
-    if (!detailEntry?.entry) {
-      setDetailEntry(null);
-      return;
-    }
-    if (detailEntry.intent === "approve") {
-      await handleStatusChange(detailEntry.entry, "approved");
-      setDetailEntry(null);
-    } else if (detailEntry.intent === "reject") {
-      await handleStatusChange(detailEntry.entry, "rejected", decisionNote || "");
-      setDetailEntry(null);
-    } else {
-      setDetailEntry(null);
-    }
-  };
-
-  const handleDelete = async (entry: Record<string, unknown>) => {
-    if (!entry) return;
-    if (!await confirm("Bạn có chắc chắn muốn xóa mục điểm KPI bổ sung này?", { variant: 'destructive', confirmLabel: 'Xóa' })) {
-      return;
-    }
-    try {
-      const ok = removeKpiAdjustment(entry.id, {
-        actor,
-        permissions: currentUser?.permissions || {},
-      });
-      if (ok) {
-        setAdjustments(getKpiAdjustments());
-      }
-    } catch (err) {
-      console.error(err);
-      await alert("Không thể xóa mục điểm KPI bổ sung. Vui lòng thử lại.");
-    }
-  };
-
-  const handleStatusChange = async (entry: Record<string, unknown>, status: string, noteOverride: string | null = null) => {
-    if (!entry) return;
-    if (!canApprove) {
-      await alert("Bạn không có quyền duyệt điểm KPI bổ sung.");
-      return;
-    }
-    let note = noteOverride != null ? noteOverride : "";
-    if (status === "rejected" && noteOverride == null) {
-      note = window.prompt("Nhập lý do từ chối (tuỳ chọn)", "") || "";
-    }
-    try {
-      updateKpiAdjustmentStatus(entry.id, status, {
-        actor,
-        note,
-        permissions: currentUser?.permissions || {},
-      });
-      setAdjustments(getKpiAdjustments());
-    } catch (err) {
-      console.error(err);
-      await alert("Không thể cập nhật trạng thái. Vui lòng thử lại.");
-    }
-  };
-
-  const bulkApproveCount = useMemo(
-    () => selectedAdjustments.filter((item: Record<string, unknown>) => item?.status !== "approved").length,
-    [selectedAdjustments]
-  );
-  const bulkRejectCount = useMemo(
-    () => selectedAdjustments.filter((item: Record<string, unknown>) => item?.status !== "rejected").length,
-    [selectedAdjustments]
-  );
-
-  const handleBulkStatusChange = async (status: string) => {
-    if (!canApprove) {
-      await alert("Bạn không có quyền duyệt điểm KPI bổ sung.");
-      return;
-    }
-    const actionableEntries = selectedAdjustments.filter((item: Record<string, unknown>) => {
-      if (!item) return false;
-      return status === "approved" ? item.status !== "approved" : item.status !== "rejected";
+  const { bulkApproveCount, bulkRejectCount, handleDelete, handleStatusChange, handleBulkStatusChange } =
+    useKpiAdjustmentStatusActions({
+      actor,
+      currentUsername: currentUser?.username || "",
+      permissions: currentUser?.permissions || {},
+      selectedAdjustments,
+      setAdjustments,
+      toggleSelection: toggleAdjustmentSelection,
+      alert,
+      confirm,
     });
-    if (actionableEntries.length === 0) return;
 
-    const actionLabel = status === "approved" ? "duyệt" : "từ chối";
-    const confirmed = await confirm(
-      `Bạn có chắc chắn muốn ${actionLabel} ${actionableEntries.length} mục điểm KPI bổ sung đã chọn?`
-    );
-    if (!confirmed) return;
-
-    let note = "";
-    if (status === "rejected") {
-      note = window.prompt("Nhập lý do từ chối cho các mục đã chọn (tuỳ chọn)", "") || "";
+  // Hộp thoại chi tiết chỉ đóng khi máy chủ đã xác nhận; lỗi thì giữ nguyên để người dùng thử lại.
+  const handleDetailConfirm = async () => {
+    if (!detailEntry?.entry || (detailEntry.intent !== "approve" && detailEntry.intent !== "reject")) {
+      setDetailEntry(null);
+      return;
     }
-    try {
-      for (const entry of actionableEntries) {
-        updateKpiAdjustmentStatus(entry.id, status, {
-          actor,
-          note,
-          permissions: currentUser?.permissions || {},
-        });
-      }
-      setAdjustments(getKpiAdjustments());
-      clearAdjustmentSelection();
-    } catch (err) {
-      console.error(err);
-      await alert("Không thể cập nhật trạng thái hàng loạt. Vui lòng thử lại.");
+    const ok = detailEntry.intent === "approve"
+      ? await handleStatusChange(detailEntry.entry, "approved")
+      : await handleStatusChange(detailEntry.entry, "rejected", decisionNote || "");
+    if (ok) {
+      setDetailEntry(null);
     }
   };
 
@@ -802,6 +723,8 @@ export default function KPIAdjustments({ currentUser }: KPIAdjustmentsProps) {
               onApprove={(item: Record<string, unknown>) => setDetailEntry({ entry: item, intent: "approve" })}
               onReject={(item: Record<string, unknown>) => setDetailEntry({ entry: item, intent: "reject" })}
               onDelete={handleDelete}
+              currentUsername={currentUser?.username || ""}
+              canSubmit={permissions.adjustSubmit === true}
             />
           )}
         </TabsContent>

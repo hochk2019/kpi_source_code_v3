@@ -13,9 +13,18 @@ import {
   cloneAdjustmentSettings,
   type KpiAdjustmentActor,
   type KpiAdjustmentSettingsDocument,
+  type KpiAdjustmentSoftDeleteResult,
   type KpiAdjustmentStoredRecord,
   type KpiAdjustmentsStore,
 } from './kpiAdjustmentsStore.js';
+import { toUsernameKey } from '../auth/authShared.js';
+import { KPI_ADJUSTMENT_CATEGORY_CONFIG } from '../../../../packages/domain/src/kpiAdjustments.js';
+import {
+  buildDeleteHistoryEntry,
+  buildStatusChangeRecord,
+  createAdjustmentHistoryEntry,
+  withHistoryTs,
+} from './kpiAdjustmentStatusChange.js';
 
 export type KpiAdjustmentsListQuery = KpiAdjustmentFilters & {
   limit?: number;
@@ -105,11 +114,13 @@ export class KpiAdjustmentsService {
       throw new KpiAdjustmentsHttpError(404, 'not_found', 'Không tìm thấy điểm KPI bổ sung.');
     }
 
+    assertExpectedVersion(current, payload.expectedVersion);
     const requestedStatus = normalizeStatus(payload.status);
+    // QĐ-03: chặn tự duyệt chỉ khi trạng thái ĐỔI sang duyệt/từ chối.
     if (
-      current.createdBy &&
-      current.createdBy === actor.username &&
-      (requestedStatus === 'approved' || requestedStatus === 'rejected')
+      (requestedStatus === 'approved' || requestedStatus === 'rejected') &&
+      requestedStatus !== current.status &&
+      isSameUser(current.createdBy, actor.username)
     ) {
       throw new KpiAdjustmentsHttpError(403, 'forbidden', 'Bạn không thể tự duyệt điểm KPI do mình tạo.');
     }
@@ -128,15 +139,82 @@ export class KpiAdjustmentsService {
       const stored = await this.store.updateAdjustment(record);
       return toOutputRecord(stored);
     } catch (error) {
-      if (error instanceof Error && error.message === 'version_conflict') {
-        throw new KpiAdjustmentsHttpError(
-          409,
-          'version_conflict',
-          'Điểm KPI bổ sung đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.',
-        );
-      }
-      throw error;
+      throw toVersionConflict(error);
     }
+  }
+
+  /** Duyệt hoặc từ chối (KT-01): lý do lưu trong lịch sử, ghi chú của người tạo giữ nguyên (QĐ-04). */
+  async changeStatus(
+    actor: KpiAdjustmentActor,
+    adjustmentId: string,
+    input: { status: 'approved' | 'rejected'; reason?: string; expectedVersion?: number },
+  ): Promise<KpiAdjustmentRecord> {
+    if (!actor.permissions.adjustApprove) {
+      throw new KpiAdjustmentsHttpError(403, 'forbidden', 'Bạn không có quyền duyệt điểm KPI bổ sung.');
+    }
+    const current = await this.readExisting(adjustmentId);
+    // Kiểm quyền trước, kiểm phiên bản sau: người tạo tự duyệt luôn nhận 403, kể cả khi gửi phiên bản cũ.
+    if (isSameUser(current.createdBy, actor.username)) {
+      throw new KpiAdjustmentsHttpError(403, 'self_approval_forbidden', 'Bạn không thể tự duyệt điểm KPI do mình tạo.');
+    }
+    assertExpectedVersion(current, input.expectedVersion);
+    if (current.status === input.status) {
+      return toOutputRecord(current);
+    }
+
+    const record = buildStatusChangeRecord(current, {
+      status: input.status,
+      reason: normalizeText(input.reason),
+      actor: actor.username,
+      now: new Date().toISOString(),
+    });
+    try {
+      return toOutputRecord(await this.store.updateAdjustment(record));
+    } catch (error) {
+      throw toVersionConflict(error);
+    }
+  }
+
+  /** Xóa mềm (QĐ-01). QĐ-02: người duyệt xóa mọi phiếu; người tạo chỉ xóa phiếu của mình khi còn chờ duyệt. */
+  async deleteAdjustment(
+    actor: KpiAdjustmentActor,
+    adjustmentId: string,
+    input: { expectedVersion?: number } = {},
+  ): Promise<KpiAdjustmentSoftDeleteResult> {
+    const current = await this.readExisting(adjustmentId);
+    const ownPending =
+      Boolean(actor.permissions.adjustSubmit) &&
+      isSameUser(current.createdBy, actor.username) &&
+      current.status === 'pending';
+    if (!actor.permissions.adjustApprove && !ownPending) {
+      throw new KpiAdjustmentsHttpError(403, 'delete_forbidden', 'Bạn chỉ được xóa phiếu do mình tạo khi phiếu còn chờ duyệt.');
+    }
+    assertExpectedVersion(current, input.expectedVersion);
+
+    const now = new Date().toISOString();
+    try {
+      return await this.store.softDeleteAdjustment({
+        id: current.id,
+        actor: actor.username,
+        deletedAt: now,
+        expectedVersion: current.version ?? 1,
+        historyEntry: buildDeleteHistoryEntry(actor.username, now),
+      });
+    } catch (error) {
+      throw toVersionConflict(error);
+    }
+  }
+
+  private async readExisting(adjustmentId: string): Promise<KpiAdjustmentStoredRecord> {
+    const normalizedId = `${adjustmentId ?? ''}`.trim();
+    if (!normalizedId) {
+      throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Thiếu mã điểm KPI bổ sung cần cập nhật.');
+    }
+    const current = await this.store.readAdjustmentById(normalizedId);
+    if (!current) {
+      throw new KpiAdjustmentsHttpError(404, 'not_found', 'Không tìm thấy điểm KPI bổ sung.');
+    }
+    return current;
   }
 
   private requireSubmitter(actor: KpiAdjustmentActor): void {
@@ -165,7 +243,8 @@ function buildStoredRecord(input: {
   if (!category) {
     throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Thiếu loại điểm KPI bổ sung.');
   }
-  if (settings.categories && Object.keys(settings.categories).length > 0 && !settings.categories[category]) {
+  // Loại hợp lệ = loại trong danh mục của hệ thống. Cài đặt chỉ chứa các loại đã được chỉnh nên không dùng để kiểm.
+  if (!KPI_ADJUSTMENT_CATEGORY_CONFIG[category] && !settings.categories?.[category]) {
     throw new KpiAdjustmentsHttpError(400, 'invalid_request', `Loại điểm KPI "${category}" không hợp lệ.`);
   }
 
@@ -181,7 +260,6 @@ function buildStoredRecord(input: {
     actor,
     settings,
     isCreate: !current,
-    note: typeof payload.note === 'string' ? payload.note : undefined,
   });
   const quantity = normalizeNumber(payload.quantity ?? current?.quantity ?? 1);
   const unitPoints = normalizeNumber(payload.unitPoints ?? current?.unitPoints ?? 0);
@@ -217,7 +295,7 @@ function buildStoredRecord(input: {
       : undefined;
 
   nextHistory.push(
-    createHistoryEntry({
+    createAdjustmentHistoryEntry({
       action: current ? 'update' : 'create',
       actor: actor.username,
       detail: normalizeText(payload.note ?? current?.note),
@@ -226,7 +304,7 @@ function buildStoredRecord(input: {
 
   if (status.status === 'approved' && statusChanged) {
     nextHistory.push(
-      createHistoryEntry({
+      createAdjustmentHistoryEntry({
         action: 'status.approved',
         actor: status.statusActor,
         detail: status.statusDetail,
@@ -236,7 +314,7 @@ function buildStoredRecord(input: {
 
   if (status.status === 'rejected' && statusChanged) {
     nextHistory.push(
-      createHistoryEntry({
+      createAdjustmentHistoryEntry({
         action: 'status.rejected',
         actor: status.statusActor,
         detail: status.statusDetail,
@@ -282,7 +360,6 @@ function resolveNextStatus(input: {
   actor: KpiAdjustmentActor;
   settings: KpiAdjustmentSettingsDocument;
   isCreate: boolean;
-  note?: string;
 }) {
   const requested = normalizeStatus(input.requestedStatus) ?? input.currentStatus;
   const autoApproveEnabled = input.settings.autoApprove.enabled === true;
@@ -330,7 +407,7 @@ function resolveNextStatus(input: {
       rejectedAt: statusChanged ? new Date().toISOString() : undefined,
       rejectedBy: statusChanged ? rejectedBy : undefined,
       statusActor: rejectedBy,
-      statusDetail: input.note || '',
+      statusDetail: '',
     };
   }
 
@@ -426,17 +503,30 @@ function applyObjectPatch(target: Record<string, unknown>, patch: Record<string,
   }
 }
 
-function createHistoryEntry(input: { action: string; actor: string; detail?: string }) {
-  return {
-    action: input.action,
-    actor: input.actor,
-    detail: input.detail ? input.detail : '',
-    timestamp: new Date().toISOString(),
-  };
+const VERSION_CONFLICT_MESSAGE = 'Điểm KPI bổ sung đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.';
+
+function toVersionConflict(error: unknown): unknown {
+  return error instanceof Error && error.message === 'version_conflict'
+    ? new KpiAdjustmentsHttpError(409, 'version_conflict', VERSION_CONFLICT_MESSAGE)
+    : error;
+}
+
+function assertExpectedVersion(current: KpiAdjustmentStoredRecord, expected: unknown): void {
+  if (expected === undefined || expected === null || expected === '') {
+    return;
+  }
+  if (Number(expected) !== (current.version ?? 1)) {
+    throw new KpiAdjustmentsHttpError(409, 'version_conflict', VERSION_CONFLICT_MESSAGE);
+  }
+}
+
+function isSameUser(left: unknown, right: unknown): boolean {
+  const key = toUsernameKey(left);
+  return Boolean(key) && key === toUsernameKey(right);
 }
 
 function toOutputRecord(record: KpiAdjustmentStoredRecord): KpiAdjustmentRecord {
-  const sanitized = sanitizeAdjustment(record, 0);
+  const sanitized = sanitizeAdjustment({ ...record, history: withHistoryTs(record.history) }, 0);
   if (!sanitized) {
     throw new KpiAdjustmentsHttpError(500, 'internal_error', 'Không thể chuẩn hoá điểm KPI bổ sung.');
   }

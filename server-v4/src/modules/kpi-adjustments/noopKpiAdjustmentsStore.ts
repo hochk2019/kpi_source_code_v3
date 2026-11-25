@@ -17,6 +17,9 @@ export function createNoopKpiAdjustmentsStore(): KpiAdjustmentsStore {
     async updateAdjustment() {
       throw new Error(STORE_NOT_CONFIGURED_ERROR);
     },
+    async softDeleteAdjustment() {
+      throw new Error(STORE_NOT_CONFIGURED_ERROR);
+    },
     async readSettings() {
       return cloneAdjustmentSettings(createDefaultAdjustmentSettings());
     },

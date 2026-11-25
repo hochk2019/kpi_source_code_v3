@@ -16,9 +16,9 @@ const ALL_WIRED_BLOCKS = [
 ];
 
 // Danh sách đang áp dụng: ban đầu rỗng, mỗi nhóm thêm khi ship.
-const GUARDED_KEYS = ['ui_layout_config_v1'];
-const GUARDED_IDENTIFIERS = ['UI_LAYOUT_KEY', 'uiLayoutKey'];
-const WIRED_BLOCKS = ['configureImportColumnConfigRuntime'];
+const GUARDED_KEYS = ['ui_layout_config_v1', 'kpi_adjustments_v1'];
+const GUARDED_IDENTIFIERS = ['UI_LAYOUT_KEY', 'uiLayoutKey', 'KPI_ADJUSTMENTS_KEY'];
+const WIRED_BLOCKS = ['configureImportColumnConfigRuntime', 'createKpiAdjustmentStore'];
 
 const SRC_DIR = path.resolve(__dirname, '..', 'src');
 const STORE_RUNTIME = path.join(SRC_DIR, 'lib', 'storeRuntime.js');

@@ -64,6 +64,12 @@ describe("server-v4 postgres adjustment async reader", () => {
         approvedAt: "2026-02-02T10:00:00.000Z",
         rejectedAt: "",
         history: [{ action: "created" }],
+        // đổi có chủ đích: v4-save-paths 5.5 (thêm trường, không đổi trường cũ)
+        createdBy: "",
+        updatedBy: "",
+        approvedBy: "",
+        rejectedBy: "",
+        version: 1,
       },
     ]);
     expect(pool.query).toHaveBeenCalledTimes(1);
@@ -106,3 +112,39 @@ function createFallbackReader(rows) {
     readAdjustmentRows: vi.fn(async () => rows),
   };
 }
+
+describe("server-v4 postgres adjustment async reader (v4-save-paths 5.5)", () => {
+  const fallback = () => ({
+    getSourceKind: () => "sqlite-compat",
+    getHotPathKeys: () => [],
+    getLegacyDbFile: () => null,
+    readAdjustmentRows: vi.fn(async () => [{ id: "fallback-adj" }]),
+  });
+
+  it("chỉ đọc phiếu chưa xóa và trả người tạo, người duyệt, phiên bản", async () => {
+    const pool = {
+      query: vi.fn(async () => ({
+        rows: [{ id: "adj-1", month: "2026-11", category: "support_misc", status: "approved", created_by: "nv.lan", updated_by: "tp.minh", approved_by: "tp.minh", rejected_by: "", version: 3 }],
+      })),
+    };
+    const rows = await new PostgresAdjustmentAsyncReader(fallback(), pool).readAdjustmentRows();
+
+    expect(rows[0]).toMatchObject({ createdBy: "nv.lan", updatedBy: "tp.minh", approvedBy: "tp.minh", rejectedBy: "", version: 3 });
+    const sql = pool.query.mock.calls[0][0];
+    expect(sql).toContain("deleted_at IS NULL");
+    expect(sql).toContain("AS created_by");
+    expect(sql.indexOf("deleted_at IS NULL")).toBeLessThan(sql.indexOf("ORDER BY"));
+  });
+
+  it("ghi log khi đọc PostgreSQL lỗi rồi mới dùng nguồn dự phòng", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const reader = fallback();
+      const pool = { query: vi.fn(async () => { throw new Error("pg down"); }) };
+      await expect(new PostgresAdjustmentAsyncReader(reader, pool).readAdjustmentRows()).resolves.toEqual([{ id: "fallback-adj" }]);
+      expect(errorSpy).toHaveBeenCalledWith("[kpi-adjustments] read failed", "pg down");
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+});

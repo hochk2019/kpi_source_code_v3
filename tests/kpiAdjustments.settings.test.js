@@ -21,19 +21,23 @@ function createSettingsHarness(initialState = {}) {
   const refreshSharedKeys = vi.fn();
   const pushAuditLog = vi.fn();
 
+  // đổi có chủ đích: v4-save-paths 5.10 (không còn ghi dự phòng qua setItem; lưu qua saveSettingsRemote rồi cập nhật cache)
+  const saveSettingsRemote = vi.fn(async () => null);
   const store = createKpiAdjustmentSettingsStore({
     getItem: (key) => storage.get(key) ?? null,
-    setItem: (key, value) => { storage.set(key, value); return Promise.resolve(); },
     refreshSharedKeys,
     pushAuditLog,
     normalizeStr,
     roundAdjustmentPoint,
+    saveSettingsRemote,
+    updateCachedItem: (key, value) => storage.set(key, value),
   });
 
   return {
     getStoredJson: (key) => storage.get(key),
     pushAuditLog,
     refreshSharedKeys,
+    saveSettingsRemote,
     store,
   };
 }
@@ -77,7 +81,7 @@ describe("kpiAdjustment settings helpers", () => {
   });
 
   it("merges settings patches and records audit side effects", async () => {
-    const { getStoredJson, pushAuditLog, refreshSharedKeys, store } = createSettingsHarness({
+    const { getStoredJson, pushAuditLog, saveSettingsRemote, store } = createSettingsHarness({
       [KPI_ADJUSTMENT_SETTINGS_KEY]: JSON.stringify({
         categories: {
           support_misc: {
@@ -147,7 +151,7 @@ describe("kpiAdjustment settings helpers", () => {
         updatedBy: "admin",
       }),
     );
-    expect(refreshSharedKeys).toHaveBeenCalledWith([KPI_ADJUSTMENT_SETTINGS_KEY]);
+    expect(saveSettingsRemote).toHaveBeenCalledTimes(1);
     expect(pushAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "kpi.adjustment.defaults",
@@ -215,5 +219,27 @@ describe("kpiAdjustment settings helpers", () => {
       store.saveKpiAdjustmentSettings({ autoApprove: { enabled: true } }, { actor: "admin", permissions: { adjustApprove: true } }),
     ).rejects.toThrow("HTTP 403");
     expect(storage.get(KPI_ADJUSTMENT_SETTINGS_KEY)).toBe(original);
+  });
+});
+
+describe("kpiAdjustment settings: không ghi dự phòng (v4-save-paths 5.10)", () => {
+  it("thiếu saveSettingsRemote thì báo lỗi, không ghi cache", async () => {
+    const setItem = vi.fn();
+    const updateCachedItem = vi.fn();
+    const store = createKpiAdjustmentSettingsStore({
+      getItem: () => null,
+      setItem,
+      refreshSharedKeys: vi.fn(),
+      pushAuditLog: vi.fn(),
+      normalizeStr,
+      roundAdjustmentPoint,
+      updateCachedItem,
+    });
+
+    await expect(
+      store.saveKpiAdjustmentSettings({ autoApprove: { enabled: true } }, { actor: "admin", permissions: { adjustApprove: true } }),
+    ).rejects.toThrow("saveSettingsRemote chưa được cấu hình.");
+    expect(setItem).not.toHaveBeenCalled();
+    expect(updateCachedItem).not.toHaveBeenCalled();
   });
 });

@@ -9,6 +9,9 @@ import { Switch } from "@/components/ui/switch.tsx";
 import { emitCommand } from "@/lib/commandBus.js";
 import { roundAdjustmentPoint } from "@/lib/store.js";
 import { cn } from "@/lib/utils.js";
+import { canDeleteAdjustment, isOwnAdjustment } from "@/components/kpi-adjustments/model/adjustmentPermissions.js";
+
+const SELF_APPROVAL_TITLE = "Bạn không thể tự duyệt điểm KPI do mình tạo.";
 
 function copyLookupValue(value) {
   const normalizedValue = String(value || "").trim();
@@ -69,7 +72,11 @@ export default function KpiAdjustmentListPanel({
   onApprove,
   onReject,
   onDelete,
+  canSubmit = false,
+  currentUsername = "",
 }) {
+  // Cùng luật với máy chủ: không tự duyệt phiếu của mình; người tạo chỉ xóa phiếu của mình khi còn chờ duyệt.
+  const rowPermissions = { adjustApprove: canApprove === true, adjustSubmit: canSubmit === true };
   const visibleAdjustments = Array.isArray(currentPageItems) ? currentPageItems : filteredAdjustments;
   const selectedIdSet = selectedAdjustmentIds instanceof Set ? selectedAdjustmentIds : new Set(selectedAdjustmentIds || []);
   const rangeStart = totalItems > 0 ? (page - 1) * pageSize + 1 : 0;
@@ -274,6 +281,7 @@ export default function KpiAdjustmentListPanel({
                   const rowConfig = categoryConfig[item.category] || {};
                   const label = rowConfig.label || item.category;
                   const statusLabel = statusLabels[item.status] || item.status;
+                  const ownItem = isOwnAdjustment(item, currentUsername);
                   const primaryReference = Array.isArray(item.references)
                     ? item.references.find((reference) => String(reference || "").trim())
                     : "";
@@ -383,26 +391,28 @@ export default function KpiAdjustmentListPanel({
                           {canApprove ? (
                             <>
                               {item.status !== "approved" ? (
-                                <Button size="sm" type="button" onClick={() => onApprove(item)}>
+                                <Button size="sm" type="button" disabled={ownItem} title={ownItem ? SELF_APPROVAL_TITLE : undefined} onClick={() => onApprove(item)}>
                                   Duyệt
                                 </Button>
                               ) : null}
                               {item.status !== "rejected" ? (
-                                <Button variant="destructive" size="sm" type="button" onClick={() => onReject(item)}>
+                                <Button variant="destructive" size="sm" type="button" disabled={ownItem} title={ownItem ? SELF_APPROVAL_TITLE : undefined} onClick={() => onReject(item)}>
                                   Từ chối
                                 </Button>
                               ) : null}
                             </>
                           ) : null}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:bg-destructive/10"
-                            type="button"
-                            onClick={() => onDelete(item)}
-                          >
-                            Xóa
-                          </Button>
+                          {canDeleteAdjustment(item, { username: currentUsername, permissions: rowPermissions }) ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive hover:bg-destructive/10"
+                              type="button"
+                              onClick={() => onDelete(item)}
+                            >
+                              Xóa
+                            </Button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>

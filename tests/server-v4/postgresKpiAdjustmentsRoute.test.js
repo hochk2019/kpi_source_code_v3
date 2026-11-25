@@ -1,13 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
 import {
   ADMIN_ROLE,
   DEFAULT_ROLE,
+  TEAM_LEAD_ROLE,
   getPermissionTemplate,
 } from '../../packages/domain/src/accountRoles.js';
 import { buildV4App } from '../../server-v4/src/index.ts';
 import { kpiAdjustmentsModule } from '../../server-v4/src/modules/kpi-adjustments/kpi-adjustments.module.ts';
+import { SqliteKpiAdjustmentsStore } from '../../server-v4/src/modules/kpi-adjustments/sqliteKpiAdjustmentsStore.ts';
 
 describe('server-v4 kpi adjustments route', () => {
   it('lists filtered KPI adjustments through the async adjustments seam', async () => {
@@ -337,26 +342,17 @@ function createAdjustmentsStoreStub() {
 }
 
 function createAuthStore(accounts) {
-  const sessions = new Map([
-    [
-      'session-admin',
+  const sessions = new Map(
+    accounts.map((account) => [
+      `session-${account.username}`,
       {
-        token: 'session-admin',
-        username: 'admin',
+        token: `session-${account.username}`,
+        username: account.username,
         createdAt: Date.now(),
         expiresAt: Date.now() + 60_000,
       },
-    ],
-    [
-      'session-staff',
-      {
-        token: 'session-staff',
-        username: 'staff',
-        createdAt: Date.now(),
-        expiresAt: Date.now() + 60_000,
-      },
-    ],
-  ]);
+    ]),
+  );
 
   return {
     async listAccounts() {
@@ -408,4 +404,159 @@ function clone(value) {
   return value === null ? null : JSON.parse(JSON.stringify(value));
 }
 
+// v4-save-paths 5.7: POST /:id/status (KT-01), DELETE /:id (KT-02), expectedVersion ở PATCH.
+function createStatefulAdjustmentsStore() {
+  const records = new Map();
+  const base = createAdjustmentsStoreStub();
+  return {
+    ...base,
+    records,
+    readAdjustmentById: vi.fn(async (id) => {
+      const row = records.get(id);
+      return row && !row.deletedAt ? clone(row) : null;
+    }),
+    createAdjustment: vi.fn(async (record) => {
+      records.set(record.id, clone(record));
+      return clone(record);
+    }),
+    updateAdjustment: vi.fn(async (record) => {
+      const current = records.get(record.id);
+      if (!current || current.deletedAt || (current.version ?? 1) !== record.version - 1) throw new Error('version_conflict');
+      records.set(record.id, clone(record));
+      return clone(record);
+    }),
+    softDeleteAdjustment: vi.fn(async (input) => {
+      const current = records.get(input.id);
+      if (!current || current.deletedAt || (current.version ?? 1) !== input.expectedVersion) throw new Error('version_conflict');
+      records.set(input.id, { ...current, deletedAt: input.deletedAt, deletedBy: input.actor, version: input.expectedVersion + 1 });
+      return { id: input.id, deletedAt: input.deletedAt, deletedBy: input.actor, version: input.expectedVersion + 1 };
+    }),
+  };
+}
 
+function buildLifecycleApp(store = createStatefulAdjustmentsStore()) {
+  const authStore = createAuthStore([
+    createAccount({ username: 'staff', role: DEFAULT_ROLE, name: 'Staff User' }),
+    createAccount({ username: 'lead', role: TEAM_LEAD_ROLE, name: 'Lead User' }),
+  ]);
+  const app = buildV4App({
+    modules: [kpiAdjustmentsModule],
+    persistence: {
+      mode: 'postgres',
+      sourceKind: 'relational-store',
+      adjustmentsReader: { readAdjustmentRows: async () => [] },
+      adjustmentsStore: store,
+      authStore,
+      dispose: async () => {},
+    },
+  });
+  const createAs = async (username, body = {}) => {
+    const response = await request(app).post('/api/v4/kpi-adjustments').set(sessionHeaders(`session-${username}`))
+      .send({ category: 'support_misc', month: '2026-11', quantity: 1, unitPoints: 2, note: 'Ghi chú gốc', ...body });
+    expect(response.status).toBe(201);
+    return response.body.data;
+  };
+  return { app, store, createAs };
+}
+
+describe('server-v4 kpi adjustments status and delete routes (v4-save-paths 5.7)', () => {
+  const tempDirs = [];
+  afterEach(() => {
+    while (tempDirs.length) fs.rmSync(tempDirs.pop(), { recursive: true, force: true });
+  });
+
+  it('khai báo hai route mới trong catalog', () => {
+    const routes = kpiAdjustmentsModule.routeGroups.flatMap((group) => group.routes).map((route) => `${route.method} ${route.path}`);
+    expect(routes).toContain('POST /:adjustmentId/status');
+    expect(routes).toContain('DELETE /:adjustmentId');
+  });
+
+  it('đổi trạng thái: cần đăng nhập, cần quyền duyệt, lý do nằm trong lịch sử, chặn tự duyệt', async () => {
+    const { app, createAs } = buildLifecycleApp();
+    const created = await createAs('staff');
+    expect(created).toMatchObject({ createdBy: 'staff', version: 1 });
+    const url = `/api/v4/kpi-adjustments/${created.id}/status`;
+
+    const anonymous = await request(app).post(url).send({ status: 'rejected' });
+    expect(anonymous.status).toBe(401);
+
+    const byStaff = await request(app).post(url).set(sessionHeaders('session-staff')).send({ status: 'rejected' });
+    expect(byStaff.status).toBe(403);
+    expect(byStaff.body.error.message).toBe('Bạn không có quyền duyệt điểm KPI bổ sung.');
+
+    const invalid = await request(app).post(url).set(sessionHeaders('session-lead')).send({ status: 'xyz' });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error).toMatchObject({ code: 'invalid_request', message: 'Trạng thái điểm KPI bổ sung không hợp lệ.' });
+
+    const rejected = await request(app).post(url).set(sessionHeaders('session-lead'))
+      .send({ status: 'rejected', reason: 'Thiếu chứng từ', expectedVersion: 1 });
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.data).toMatchObject({
+      id: created.id, status: 'rejected', note: 'Ghi chú gốc', version: 2, createdBy: 'staff', updatedBy: 'lead', rejectedBy: 'lead',
+    });
+    const last = rejected.body.data.history.at(-1);
+    expect(last).toMatchObject({ action: 'status.rejected', detail: 'Thiếu chứng từ', actor: 'lead' });
+    expect(rejected.body.data.history.every((entry) => typeof entry.ts === 'string' && entry.ts)).toBe(true);
+
+    const own = await createAs('lead');
+    const self = await request(app).post(`/api/v4/kpi-adjustments/${own.id}/status`).set(sessionHeaders('session-lead')).send({ status: 'approved' });
+    expect(self.status).toBe(403);
+    expect(self.body.error).toMatchObject({ code: 'self_approval_forbidden', message: 'Bạn không thể tự duyệt điểm KPI do mình tạo.' });
+  });
+
+  it('xóa: người tạo khi còn chờ duyệt, người duyệt xóa mọi phiếu', async () => {
+    const { app, store, createAs } = buildLifecycleApp();
+
+    const pending = await createAs('staff');
+    const deleted = await request(app).delete(`/api/v4/kpi-adjustments/${pending.id}`).query({ expectedVersion: 1 }).set(sessionHeaders('session-staff'));
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.data).toMatchObject({ deleted: true, id: pending.id, deletedBy: 'staff' });
+    expect(typeof deleted.body.data.deletedAt).toBe('string');
+    expect(store.records.get(pending.id).deletedAt).toBeTruthy();
+
+    const again = await request(app).delete(`/api/v4/kpi-adjustments/${pending.id}`).set(sessionHeaders('session-staff'));
+    expect(again.status).toBe(404);
+
+    const approved = await createAs('staff');
+    const approve = await request(app).post(`/api/v4/kpi-adjustments/${approved.id}/status`).set(sessionHeaders('session-lead')).send({ status: 'approved' });
+    expect(approve.status).toBe(200);
+    const byCreator = await request(app).delete(`/api/v4/kpi-adjustments/${approved.id}`).set(sessionHeaders('session-staff'));
+    expect(byCreator.status).toBe(403);
+    expect(byCreator.body.error).toMatchObject({ code: 'delete_forbidden', message: 'Bạn chỉ được xóa phiếu do mình tạo khi phiếu còn chờ duyệt.' });
+
+    const byLead = await request(app).delete(`/api/v4/kpi-adjustments/${approved.id}`).set(sessionHeaders('session-lead'));
+    expect(byLead.status).toBe(200);
+    expect(byLead.body.data).toMatchObject({ deleted: true, deletedBy: 'lead' });
+
+    const badVersion = await request(app).delete(`/api/v4/kpi-adjustments/${approved.id}`).query({ expectedVersion: 'abc' }).set(sessionHeaders('session-lead'));
+    expect(badVersion.status).toBe(400);
+    expect(badVersion.body.error.code).toBe('invalid_request');
+  });
+
+  it('PATCH với expectedVersion cũ trả 409', async () => {
+    const { app, createAs } = buildLifecycleApp();
+    const created = await createAs('staff');
+    const first = await request(app).patch(`/api/v4/kpi-adjustments/${created.id}`).set(sessionHeaders('session-staff')).send({ note: 'Sửa lần 1', expectedVersion: 1 });
+    expect(first.status).toBe(200);
+    expect(first.body.data.version).toBe(2);
+
+    const stale = await request(app).patch(`/api/v4/kpi-adjustments/${created.id}`).set(sessionHeaders('session-staff')).send({ note: 'Sửa lần 2', expectedVersion: 1 });
+    expect(stale.status).toBe(409);
+    expect(stale.body.error).toMatchObject({
+      code: 'version_conflict', message: 'Điểm KPI bổ sung đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.',
+    });
+  });
+
+  it('chế độ SQLite dự phòng: xóa trả 501 kèm câu tiếng Việt', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kpi-adj-route-'));
+    tempDirs.push(dir);
+    const { app, createAs } = buildLifecycleApp(new SqliteKpiAdjustmentsStore(path.join(dir, 'adjustments.sqlite')));
+    const created = await createAs('staff');
+
+    const response = await request(app).delete(`/api/v4/kpi-adjustments/${created.id}`).set(sessionHeaders('session-staff'));
+    expect(response.status).toBe(501);
+    expect(response.body.error).toMatchObject({
+      code: 'persistence_unsupported', message: 'Chế độ lưu dự phòng (SQLite) chưa hỗ trợ xóa điểm KPI bổ sung.',
+    });
+  });
+});

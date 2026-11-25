@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   getKpiAdjustmentSettings,
@@ -68,6 +68,8 @@ export function useKpiAdjustmentForm({
   const [settingsDraft, setSettingsDraft] = useState({});
   const [settingsError, setSettingsError] = useState("");
   const [settingsSaving, setSettingsSaving] = useState(false);
+  const [formSaving, setFormSaving] = useState(false);
+  const formSavingRef = useRef(false);
 
   const actor = currentUser?.username || currentUser?.name || "ui";
   const defaultStaffName = staffDefaults?.staffName || "";
@@ -218,9 +220,13 @@ export function useKpiAdjustmentForm({
   }, [filterMonth, settings, staffDefaults]);
 
   const handleSubmit = useCallback(
-    (event) => {
+    async (event) => {
       event.preventDefault();
 
+      // Đang chờ máy chủ thì bỏ qua lần bấm Lưu tiếp theo (chống gửi trùng).
+      if (formSavingRef.current) {
+        return;
+      }
       if (!canSubmit) {
         setFormError("Tài khoản hiện không có quyền tạo điểm KPI bổ sung.");
         return;
@@ -289,8 +295,11 @@ export function useKpiAdjustmentForm({
         }
       }
 
+      // Chờ máy chủ xác nhận rồi mới cập nhật danh sách và xóa biểu mẫu; lỗi thì giữ nguyên nội dung đang nhập.
+      formSavingRef.current = true;
+      setFormSaving(true);
       try {
-        saveKpiAdjustment(payload, {
+        await saveKpiAdjustment(payload, {
           actor,
           permissions: currentUser?.permissions || {},
         });
@@ -299,6 +308,9 @@ export function useKpiAdjustmentForm({
       } catch (err) {
         console.error(err);
         setFormError(err?.message || "Không thể lưu điểm KPI bổ sung.");
+      } finally {
+        formSavingRef.current = false;
+        setFormSaving(false);
       }
     },
     [actor, canApprove, canSubmit, currentUser?.permissions, form, parseReferences, resetForm, setAdjustments, settings]
@@ -462,6 +474,7 @@ export function useKpiAdjustmentForm({
     setIsEditing,
     formError,
     setFormError,
+    formSaving,
     settingsOpen,
     setSettingsOpen,
     settingsFocusCategory,

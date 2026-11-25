@@ -4,33 +4,32 @@ import {
 } from "./constants.js";
 import {
   safeParse,
-  cloneAutoApproveSettings,
   createKpiAdjustmentSettingsStore,
 } from "./settings.js";
-import {
-  clampHistory,
-  diffAdjustments,
-  normalizeAdjustmentHistoryEntry,
-  normalizeAdjustmentInput,
-} from "./entries.js";
+import { normalizeAdjustmentInput } from "./entries.js";
 import { KPI_ADJUSTMENT_CATEGORY_CONFIG } from "../../../shared/kpiAdjustments.js";
+import { canDeleteAdjustment } from "../../components/kpi-adjustments/model/adjustmentPermissions.js";
 
+// Trường nghiệp vụ gửi lên máy chủ khi tạo hoặc sửa phiếu. Trạng thái, lịch sử, người tạo, phiên bản do máy chủ quản lý.
+const WRITE_FIELDS = [
+  "category", "month", "staffName", "teamName", "quantity", "unitPoints", "extraQuantity", "extraUnitPoints",
+  "note", "mode", "licenseCode", "companyName", "taxCode", "references",
+];
+
+// Phiếu điểm KPI +/-: mọi lệnh ghi đi qua `adjustmentsApi` (API v4). Cache chỉ đổi bằng dữ liệu
+// máy chủ trả về, sau khi máy chủ xác nhận; lỗi thì cache giữ nguyên và lỗi được ném lại cho nơi gọi.
 export function createKpiAdjustmentStore({
   getItem = () => null,
-  setItem = () => { },
-  refreshSharedKeys = () => { },
   pushAuditLog = null,
   normalizeStr = (value) => String(value ?? "").trim(),
   normalizeMST = (value) => String(value ?? "").replace(/\D/g, ""),
   roundAdjustmentPoint = (value) => value,
   saveSettingsRemote = null,
   updateCachedItem = null,
+  adjustmentsApi = null,
 } = {}) {
-  const helperBag = { normalizeStr };
   const settingsStore = createKpiAdjustmentSettingsStore({
     getItem,
-    setItem,
-    refreshSharedKeys,
     pushAuditLog,
     normalizeStr,
     roundAdjustmentPoint,
@@ -44,22 +43,30 @@ export function createKpiAdjustmentStore({
     saveKpiAdjustmentSettings,
   } = settingsStore;
 
-  function getAllAdjustments() {
+  function normalizeEntry(input, { actor, current, permissions }) {
+    return normalizeAdjustmentInput(input, {
+      now: new Date(),
+      actor,
+      current,
+      permissions,
+      normalizeStr,
+      normalizeMST,
+      roundAdjustmentPoint,
+      readAdjustmentSettings,
+    });
+  }
+
+  const normalizeStored = (item) =>
+    normalizeEntry(item, { actor: "system", current: item, permissions: { adjustOverridePoints: true } });
+
+  function readCachedList() {
     const raw = safeParse(getItem(KPI_ADJUSTMENTS_KEY), []);
-    const entries = Array.isArray(raw) ? raw : [];
-    return entries
-      .map((item) =>
-        normalizeAdjustmentInput(item, {
-          now: new Date(),
-          actor: "system",
-          current: item,
-          permissions: { adjustOverridePoints: true },
-          normalizeStr,
-          normalizeMST,
-          roundAdjustmentPoint,
-          readAdjustmentSettings,
-        }),
-      )
+    return Array.isArray(raw) ? raw : [];
+  }
+
+  function getAllAdjustments() {
+    return readCachedList()
+      .map(normalizeStored)
       .filter(Boolean)
       .sort((a, b) => {
         if (a.month !== b.month) {
@@ -72,8 +79,38 @@ export function createKpiAdjustmentStore({
       });
   }
 
-  async function persistAdjustments(list) {
-    await setItem(KPI_ADJUSTMENTS_KEY, JSON.stringify(list));
+  function requireApi() {
+    if (!adjustmentsApi) {
+      throw new Error("adjustmentsApi chưa được cấu hình.");
+    }
+    return adjustmentsApi;
+  }
+
+  function writeCachedList(list) {
+    if (typeof updateCachedItem === "function") {
+      updateCachedItem(KPI_ADJUSTMENTS_KEY, JSON.stringify(list));
+    }
+  }
+
+  /** Thay (hoặc chèn đầu) bản ghi máy chủ trả về vào cache; trả bản ghi đã chuẩn hóa cho giao diện. */
+  function replaceInCache(record) {
+    const normalized = record && typeof record === "object" && record.id ? normalizeStored(record) : null;
+    if (!normalized) {
+      throw new Error("Máy chủ không trả về phiếu đã lưu. Vui lòng tải lại trang.");
+    }
+    const list = readCachedList();
+    const index = list.findIndex((item) => item?.id === record.id);
+    if (index >= 0) {
+      list[index] = record;
+    } else {
+      list.unshift(record);
+    }
+    writeCachedList(list);
+    return normalized;
+  }
+
+  function removeFromCache(id) {
+    writeCachedList(readCachedList().filter((item) => item?.id !== id));
   }
 
   function getKpiAdjustments() {
@@ -88,121 +125,50 @@ export function createKpiAdjustmentStore({
       throw new Error("Ban khong co quyen tao diem KPI bo sung");
     }
 
-    const now = new Date();
-    const settingsSnapshot = readAdjustmentSettings();
-    const autoApproveConfig = cloneAutoApproveSettings(settingsSnapshot.autoApprove, helperBag);
-    const autoApproveEnabled = autoApproveConfig.enabled === true;
-    const adjustments = getAllAdjustments();
-    const existingIndex = entry?.id ? adjustments.findIndex((item) => item.id === entry.id) : -1;
-    const current = existingIndex >= 0 ? adjustments[existingIndex] : null;
-    const normalized = normalizeAdjustmentInput(entry, {
-      now,
-      actor,
-      current,
-      permissions,
-      normalizeStr,
-      normalizeMST,
-      roundAdjustmentPoint,
-      readAdjustmentSettings,
-    });
-
+    const current = entry?.id ? getAllAdjustments().find((item) => item.id === entry.id) ?? null : null;
+    const normalized = normalizeEntry(entry, { actor, current, permissions: permissionSet });
     if (!normalized) {
       throw new Error("Dữ liệu điểm KPI bổ sung không hợp lệ");
     }
 
-    let status = current?.status || "pending";
+    const currentStatus = current?.status || "pending";
     const requestedStatus = normalized.status || "pending";
-    if (requestedStatus !== status) {
-      if ((requestedStatus === "approved" || requestedStatus === "rejected") && !permissions.adjustApprove) {
-        throw new Error("Bạn không có quyền duyệt điểm KPI bổ sung");
-      }
-      status = requestedStatus;
+    if (requestedStatus !== currentStatus && (requestedStatus === "approved" || requestedStatus === "rejected") && !canApprove) {
+      throw new Error("Bạn không có quyền duyệt điểm KPI bổ sung");
     }
 
-    let autoApproved = false;
-    if (!current && status === "pending" && autoApproveEnabled && !canApprove) {
-      status = "approved";
-      autoApproved = true;
-    }
-
-    normalized.status = status;
-    normalized.updatedAt = now.toISOString();
-    normalized.updatedBy = actor;
-    if (autoApproved) {
-      const autoApproveActor = autoApproveConfig.updatedBy || "auto-approve";
-      normalized.approvedAt = now.toISOString();
-      normalized.approvedBy = autoApproveActor;
-      if ("rejectedAt" in normalized) {
-        delete normalized.rejectedAt;
-      }
-      if ("rejectedBy" in normalized) {
-        delete normalized.rejectedBy;
+    const fields = {};
+    for (const field of WRITE_FIELDS) {
+      if (normalized[field] !== undefined) {
+        fields[field] = normalized[field];
       }
     }
-
-    if (!current) {
-      normalized.createdAt = now.toISOString();
-      normalized.createdBy = actor;
+    if (permissionSet.adjustOverridePoints === true) {
+      fields.totalPoints = normalized.totalPoints;
     }
 
-    const history = current?.history ? current.history.slice() : [];
-    const changes = diffAdjustments(current, normalized);
-    history.push(
-      normalizeAdjustmentHistoryEntry(
-        {
-          action: current ? "update" : "create",
-          actor,
-          detail: normalized.note,
-          changes,
-        },
-        helperBag,
-      ),
-    );
-
-    if (autoApproved) {
-      const autoApproveActor = autoApproveConfig.updatedBy || "auto-approve";
-      const autoApproveDetail = autoApproveConfig.note
-        ? `Duyet tu dong: ${autoApproveConfig.note}`
-        : autoApproveConfig.updatedBy
-          ? `Duyet tu dong (bat boi ${autoApproveConfig.updatedBy})`
-          : "Duyet tu dong";
-      history.push(
-        normalizeAdjustmentHistoryEntry(
-          {
-            action: "status.approved",
-            actor: autoApproveActor,
-            detail: autoApproveDetail,
-          },
-          helperBag,
-        ),
-      );
-    }
-
-    normalized.history = clampHistory(history, helperBag);
-
-    if (existingIndex >= 0) {
-      adjustments[existingIndex] = { ...current, ...normalized };
-    } else {
-      adjustments.unshift(normalized);
-    }
-
-    await persistAdjustments(adjustments);
+    // Tạo mới không gửi trạng thái: máy chủ đặt "chờ duyệt" hoặc tự duyệt theo cài đặt.
+    const api = requireApi();
+    const record = current
+      ? await api.update(current.id, { ...fields, status: requestedStatus, expectedVersion: current.version })
+      : await api.create(fields);
+    const saved = replaceInCache(record);
 
     if (typeof pushAuditLog === "function") {
       pushAuditLog({
         actor,
         action: current ? "kpi.adjustment.update" : "kpi.adjustment.create",
-        detail: `${normalized.staffName || "Chưa rõ"} - ${normalized.month} (${KPI_ADJUSTMENT_CATEGORY_CONFIG[normalized.category]?.label || normalized.category})`,
+        detail: `${saved.staffName || "Chưa rõ"} - ${saved.month} (${KPI_ADJUSTMENT_CATEGORY_CONFIG[saved.category]?.label || saved.category})`,
         meta: {
-          id: normalized.id,
-          status: normalized.status,
-          totalPoints: normalized.totalPoints,
-          autoApproved,
+          id: saved.id,
+          status: saved.status,
+          totalPoints: saved.totalPoints,
+          autoApproved: !current && saved.status === "approved" && !canApprove,
         },
       });
     }
 
-    return normalized;
+    return saved;
   }
 
   async function updateKpiAdjustmentStatus(id, status, { actor = "system", note = "", permissions = {} } = {}) {
@@ -215,52 +181,28 @@ export function createKpiAdjustmentStore({
       throw new Error("Bạn không có quyền duyệt điểm KPI bổ sung");
     }
 
-    const adjustments = getAllAdjustments();
-    const index = adjustments.findIndex((item) => item.id === id);
-    if (index === -1) {
+    const current = getAllAdjustments().find((item) => item.id === id);
+    if (!current) {
       throw new Error("Không tìm thấy điểm KPI bổ sung");
     }
 
-    const selected = { ...adjustments[index] };
-    selected.status = normalizedStatus;
-
-    const now = new Date();
-    selected.updatedAt = now.toISOString();
-    selected.updatedBy = actor;
-    if (normalizedStatus === "approved") {
-      selected.approvedAt = now.toISOString();
-      selected.approvedBy = actor;
-    } else if (normalizedStatus === "rejected") {
-      selected.rejectedAt = now.toISOString();
-      selected.rejectedBy = actor;
-    }
-
-    const history = selected.history ? selected.history.slice() : [];
-    history.push(
-      normalizeAdjustmentHistoryEntry(
-        {
-          action: `status.${normalizedStatus}`,
-          actor,
-          detail: note,
-        },
-        helperBag,
-      ),
-    );
-    selected.history = clampHistory(history, helperBag);
-
-    adjustments[index] = selected;
-    await persistAdjustments(adjustments);
+    const record = await requireApi().changeStatus(id, {
+      status: normalizedStatus,
+      reason: note ?? "",
+      expectedVersion: current.version,
+    });
+    const saved = replaceInCache(record);
 
     if (typeof pushAuditLog === "function") {
       pushAuditLog({
         actor,
         action: "kpi.adjustment.status",
-        detail: `${selected.staffName || "Chưa rõ"} - ${selected.month} (${selected.status})`,
-        meta: { id: selected.id, status: selected.status },
+        detail: `${saved.staffName || "Chưa rõ"} - ${saved.month} (${saved.status})`,
+        meta: { id: saved.id, status: saved.status },
       });
     }
 
-    return selected;
+    return saved;
   }
 
   async function removeKpiAdjustment(id, { actor = "system", permissions = {} } = {}) {
@@ -268,20 +210,22 @@ export function createKpiAdjustmentStore({
       throw new Error("Bạn không có quyền xoá điểm KPI bổ sung");
     }
 
-    const adjustments = getAllAdjustments();
-    const index = adjustments.findIndex((item) => item.id === id);
-    if (index === -1) {
+    const current = getAllAdjustments().find((item) => item.id === id);
+    if (!current) {
       return false;
     }
+    if (!canDeleteAdjustment(current, { username: actor, permissions })) {
+      throw new Error("Bạn chỉ được xóa phiếu do mình tạo khi phiếu còn chờ duyệt.");
+    }
 
-    const [removed] = adjustments.splice(index, 1);
-    await persistAdjustments(adjustments);
+    await requireApi().remove(id, { expectedVersion: current.version });
+    removeFromCache(id);
 
     if (typeof pushAuditLog === "function") {
       pushAuditLog({
         actor,
         action: "kpi.adjustment.delete",
-        detail: `${removed.staffName || "Chưa rõ"} - ${removed.month}`,
+        detail: `${current.staffName || "Chưa rõ"} - ${current.month}`,
         meta: { id },
       });
     }

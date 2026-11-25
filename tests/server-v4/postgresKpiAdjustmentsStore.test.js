@@ -98,3 +98,76 @@ describe('PostgresKpiAdjustmentsStore timestamp normalization', () => {
     expect(params[REJECTED_AT]).toBe('2026-11-19T01:02:03.004Z');
   });
 });
+
+// v4-save-paths 5.3: lưu người tạo/cập nhật, đọc đủ người duyệt, xóa mềm trong giao dịch.
+const CREATED_BY = 20;
+const UPDATED_BY = 22;
+
+function createTransactionalPool(updateRows) {
+  const log = [];
+  const query = vi.fn(async (sql, params) => {
+    log.push([sql, params]);
+    if (sql.startsWith('UPDATE kpi_adjustments SET deleted_at')) {
+      return { rows: updateRows, rowCount: updateRows.length };
+    }
+    return { rows: [], rowCount: 1 };
+  });
+  const release = vi.fn();
+  return { log, release, query, connect: vi.fn(async () => ({ query, release })) };
+}
+
+const transactionStatements = (pool) =>
+  pool.log.map(([sql]) => sql).filter((sql) => /^(BEGIN|COMMIT|ROLLBACK|UPDATE kpi_adjustments SET deleted_at)/.test(sql))
+    .map((sql) => sql.split(',')[0]);
+
+describe('PostgresKpiAdjustmentsStore người tạo và xóa mềm (v4-save-paths 5.3)', () => {
+  it('ghi người tạo và người cập nhật, không ghi đè người tạo, không sửa phiếu đã xóa', async () => {
+    const pool = createPool(buildAdjustmentRow());
+    const store = new PostgresKpiAdjustmentsStore(pool);
+    const record = await store.readAdjustmentById('adj-1');
+
+    await store.createAdjustment({ ...record, createdBy: 'nv.lan', updatedBy: 'nv.lan' });
+
+    const call = pool.query.mock.calls.findLast(([sql]) => sql.startsWith('INSERT INTO kpi_adjustments'));
+    expect(call[1][CREATED_BY]).toBe('nv.lan');
+    expect(call[1][UPDATED_BY]).toBe('nv.lan');
+    expect(call[0]).toContain('COALESCE(kpi_adjustments.created_by_account_id');
+    expect(call[0]).toContain('kpi_adjustments.deleted_at IS NULL');
+  });
+
+  it('đọc theo mã trả người tạo, người cập nhật, người duyệt và bỏ phiếu đã xóa', async () => {
+    const pool = createPool(buildAdjustmentRow({ created_by: 'nv.lan', updated_by: 'tp.minh', approved_by: 'tp.minh', rejected_by: '' }));
+    const record = await new PostgresKpiAdjustmentsStore(pool).readAdjustmentById('adj-1');
+
+    expect(record).toMatchObject({ createdBy: 'nv.lan', updatedBy: 'tp.minh', approvedBy: 'tp.minh' });
+    expect(record.rejectedBy).toBeUndefined();
+    const read = pool.query.mock.calls.find(([sql]) => sql.startsWith('SELECT') && sql.includes('FROM kpi_adjustments'));
+    expect(read[0]).toContain('AS created_by');
+    expect(read[0]).toContain('AS approved_by');
+    expect(read[0]).toContain('deleted_at IS NULL');
+  });
+
+  it('xóa mềm chạy trong giao dịch và trả phiên bản mới', async () => {
+    const pool = createTransactionalPool([{ id: 'adj-1', version: 3 }]);
+    const entry = { action: 'delete', actor: 'tp.minh' };
+
+    const result = await new PostgresKpiAdjustmentsStore(pool).softDeleteAdjustment({
+      id: 'adj-1', actor: 'tp.minh', deletedAt: '2026-11-24T03:10:00.000Z', expectedVersion: 2, historyEntry: entry,
+    });
+
+    expect(result).toEqual({ id: 'adj-1', deletedAt: '2026-11-24T03:10:00.000Z', deletedBy: 'tp.minh', version: 3 });
+    expect(transactionStatements(pool)).toEqual(['BEGIN', 'UPDATE kpi_adjustments SET deleted_at = $2::timestamptz', 'COMMIT']);
+    const update = pool.log.find(([sql]) => sql.startsWith('UPDATE kpi_adjustments SET deleted_at'));
+    expect(update[1]).toEqual(['adj-1', '2026-11-24T03:10:00.000Z', 'tp.minh', JSON.stringify([entry]), 2]);
+    expect(pool.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('xóa mềm không khớp phiên bản hoặc phiếu đã xóa: version_conflict và hoàn tác', async () => {
+    const pool = createTransactionalPool([]);
+
+    await expect(new PostgresKpiAdjustmentsStore(pool).softDeleteAdjustment({
+      id: 'adj-1', actor: 'tp.minh', deletedAt: '2026-11-24T03:10:00.000Z', expectedVersion: 1, historyEntry: {},
+    })).rejects.toThrow('version_conflict');
+    expect(transactionStatements(pool)).toEqual(['BEGIN', 'UPDATE kpi_adjustments SET deleted_at = $2::timestamptz', 'ROLLBACK']);
+  });
+});

@@ -24,10 +24,15 @@ type CanonicalAdjustmentRow = {
   note?: unknown;
   status?: unknown;
   created_at?: unknown;
+  created_by?: unknown;
   updated_at?: unknown;
+  updated_by?: unknown;
   approved_at?: unknown;
+  approved_by?: unknown;
   rejected_at?: unknown;
+  rejected_by?: unknown;
   history_jsonb?: unknown;
+  version?: unknown;
 };
 
 const READ_CANONICAL_ADJUSTMENTS_SQL =
@@ -50,11 +55,18 @@ const READ_CANONICAL_ADJUSTMENTS_SQL =
   "COALESCE(note, '') AS note, " +
   "COALESCE(status, '') AS status, " +
   'created_at, ' +
+  "COALESCE(created_by_account_id, '') AS created_by, " +
   'updated_at, ' +
+  "COALESCE(updated_by_account_id, '') AS updated_by, " +
   'approved_at, ' +
+  "COALESCE(approved_by_account_id, '') AS approved_by, " +
   'rejected_at, ' +
-  "COALESCE(history_jsonb, '[]'::jsonb) AS history_jsonb " +
+  "COALESCE(rejected_by_account_id, '') AS rejected_by, " +
+  "COALESCE(history_jsonb, '[]'::jsonb) AS history_jsonb, " +
+  'COALESCE(version, 1) AS version ' +
   'FROM kpi_adjustments ' +
+  // Phiếu đã xóa mềm (migration 013) không hiện trong danh sách, KPI và báo cáo.
+  'WHERE deleted_at IS NULL ' +
   'ORDER BY month_start ASC, created_at ASC, id ASC';
 
 export class PostgresAdjustmentAsyncReader implements AdjustmentAsyncReader {
@@ -92,8 +104,9 @@ export class PostgresAdjustmentAsyncReader implements AdjustmentAsyncReader {
       if (canonicalRows.length > 0) {
         return canonicalRows;
       }
-    } catch {
+    } catch (error) {
       // Fall back to the compatibility reader when canonical Postgres adjustment rows are unavailable.
+      console.error('[kpi-adjustments] read failed', error instanceof Error ? error.message : error);
     }
 
     return this.fallbackReader.readAdjustmentRows();
@@ -124,6 +137,11 @@ function buildCanonicalAdjustment(row: CanonicalAdjustmentRow): Record<string, u
     approvedAt: normalizeTimestamp(row?.approved_at),
     rejectedAt: normalizeTimestamp(row?.rejected_at),
     history: normalizeHistory(row?.history_jsonb),
+    createdBy: normalizeText(row?.created_by),
+    updatedBy: normalizeText(row?.updated_by),
+    approvedBy: normalizeText(row?.approved_by),
+    rejectedBy: normalizeText(row?.rejected_by),
+    version: toFiniteNumber(row?.version) || 1,
   };
 }
 

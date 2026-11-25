@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 
 import KPIAdjustments from '@/components/KPIAdjustments.tsx';
 import { AppDialogProvider } from '@/hooks/useAppDialog.tsx';
+import { createKpiAdjustmentsFakeServer } from './helpers/kpiAdjustmentsFakeServer.js';
 
 import {
 
@@ -20,6 +21,8 @@ import {
   getKpiAdjustments,
 
   saveKpiAdjustment,
+
+  updateKpiAdjustmentStatus,
 
 } from '@/lib/store.js';
 
@@ -138,6 +141,14 @@ describe('KPIAdjustments UI', () => {
 
     );
 
+    // v4-save-paths 5.11: phiếu đi qua API /api/v4/kpi-adjustments (máy chủ giả) nên `fetch` giả phải có trước khi tạo phiếu mẫu.
+    const adjustmentsServer = createKpiAdjustmentsFakeServer({ actor: { username: 'seed', adjustApprove: true } });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init = {}) =>
+        adjustmentsServer.respond(url, init) ?? { ok: true, status: 200, json: async () => ({ raw: null }), text: async () => '' }),
+    );
+
     await saveKpiAdjustment(
 
       {
@@ -173,15 +184,6 @@ describe('KPIAdjustments UI', () => {
     vi.spyOn(window, 'confirm').mockImplementation(() => true);
 
     vi.spyOn(window, 'prompt').mockImplementation(() => '');
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ raw: null }),
-        text: async () => '',
-      })
-    );
 
   });
 
@@ -596,7 +598,8 @@ describe('KPIAdjustments UI', () => {
     const now = new Date();
     const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-    saveKpiAdjustment(
+    // đổi có chủ đích: v4-save-paths 5.11 (phiếu tạo ra luôn chờ duyệt; duyệt là một lệnh riêng và phải chờ máy chủ)
+    const seeded = await saveKpiAdjustment(
       {
         category: 'support_misc',
         month: currentMonth,
@@ -607,10 +610,10 @@ describe('KPIAdjustments UI', () => {
         quantity: 1,
         unitPoints: 12,
         mode: 'fixed',
-        status: 'approved',
       },
       { actor: 'seed', permissions: { adjustApprove: true } }
     );
+    await updateKpiAdjustmentStatus(seeded.id, 'approved', { actor: 'manager.persist', permissions: { adjustApprove: true } });
 
     const approverUser = {
       username: 'manager.persist',

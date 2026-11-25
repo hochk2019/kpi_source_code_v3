@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 
 import { BaseController } from '../../http/BaseController.js';
+import { firstZodIssueMessage } from '../../http/zodErrorMessage.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
 import { KpiAdjustmentsHttpError, KpiAdjustmentsService } from './kpiAdjustmentsService.js';
@@ -44,6 +45,20 @@ const adjustmentBodySchema = z.object({
   companyName: z.string().trim().optional(),
   taxCode: z.string().trim().optional(),
   references: z.array(z.string().trim()).optional(),
+  expectedVersion: z.coerce.number().int().positive().optional(),
+});
+
+const adjustmentStatusBodySchema = z.object({
+  status: z.enum(['approved', 'rejected'], { message: 'Trạng thái điểm KPI bổ sung không hợp lệ.' }),
+  reason: z.string().trim().max(1000, 'Lý do tối đa 1000 ký tự.').optional().default(''),
+  expectedVersion: z.coerce.number().int().positive().optional(),
+});
+
+const adjustmentDeleteQuerySchema = z.object({
+  expectedVersion: z.preprocess(
+    (value) => (value === undefined || value === null || value === '' ? undefined : value),
+    z.coerce.number().int().positive().optional(),
+  ),
 });
 
 const adjustmentSettingsBodySchema = z.object({
@@ -118,6 +133,35 @@ export class KpiAdjustmentsController extends BaseController {
     }
   }
 
+  async changeStatus(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const payload = parseOrInvalidRequest(adjustmentStatusBodySchema, req.body ?? {});
+      const result = await this.kpiAdjustmentsService.changeStatus(actor, `${req.params.adjustmentId ?? ''}`, payload);
+      this.handleSuccess(res, result);
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'change KPI adjustment status');
+    }
+  }
+
+  async deleteAdjustment(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const query = parseOrInvalidRequest(adjustmentDeleteQuerySchema, {
+        expectedVersion: pickQueryValue(req.query.expectedVersion),
+      });
+      const result = await this.kpiAdjustmentsService.deleteAdjustment(actor, `${req.params.adjustmentId ?? ''}`, query);
+      this.handleSuccess(res, {
+        deleted: true,
+        id: result.id,
+        deletedAt: result.deletedAt,
+        deletedBy: result.deletedBy,
+      });
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'delete KPI adjustment');
+    }
+  }
+
   async updateSettings(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req);
@@ -161,6 +205,19 @@ export class KpiAdjustmentsController extends BaseController {
 
     this.handleError(error, res, context);
   }
+}
+
+// Endpoint mới trả câu tiếng Việt cho lỗi dữ liệu (design A.1); POST/PATCH cũ giữ mã `validation_error`.
+function parseOrInvalidRequest<S extends z.ZodTypeAny>(schema: S, value: unknown): z.infer<S> {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    throw new KpiAdjustmentsHttpError(
+      400,
+      'invalid_request',
+      firstZodIssueMessage(result.error, 'Dữ liệu điểm KPI bổ sung không hợp lệ.'),
+    );
+  }
+  return result.data;
 }
 
 function pickQueryValue(value: unknown): unknown {

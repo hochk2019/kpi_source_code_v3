@@ -10,9 +10,11 @@ import {
   createDefaultAdjustmentSettings,
   normalizeAdjustmentSettings,
   type KpiAdjustmentSettingsDocument,
+  type KpiAdjustmentSoftDeleteResult,
   type KpiAdjustmentStoredRecord,
   type KpiAdjustmentsStore,
 } from './kpiAdjustmentsStore.js';
+import { KpiAdjustmentsHttpError } from './kpiAdjustmentsService.js';
 
 const LEGACY_ADJUSTMENTS_KEY = 'kpi_adjustments_v1';
 const LEGACY_SETTINGS_KEY = 'kpi_adjustment_settings_v1';
@@ -59,6 +61,15 @@ export class SqliteKpiAdjustmentsStore implements KpiAdjustmentsStore {
       this.writeAdjustmentRows(database, rows);
       return cloneRecord(record);
     });
+  }
+
+  // KT-11: chế độ SQLite dự phòng chưa hỗ trợ xóa mềm; báo rõ thay vì báo thành công giả.
+  async softDeleteAdjustment(): Promise<KpiAdjustmentSoftDeleteResult> {
+    throw new KpiAdjustmentsHttpError(
+      501,
+      'persistence_unsupported',
+      'Chế độ lưu dự phòng (SQLite) chưa hỗ trợ xóa điểm KPI bổ sung.',
+    );
   }
 
   async readSettings(): Promise<KpiAdjustmentSettingsDocument> {

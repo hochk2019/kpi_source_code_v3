@@ -29,6 +29,8 @@ export type KpiAdjustmentStoredRecord = Record<string, unknown> & {
   approvedBy?: string;
   rejectedAt?: string;
   rejectedBy?: string;
+  deletedAt?: string;
+  deletedBy?: string;
   version?: number;
 };
 
@@ -55,10 +57,27 @@ export type KpiAdjustmentActor = {
   teamName: string | null;
 };
 
+export type KpiAdjustmentSoftDeleteInput = {
+  id: string;
+  actor: string;
+  deletedAt: string;
+  expectedVersion: number;
+  historyEntry: unknown;
+};
+
+export type KpiAdjustmentSoftDeleteResult = {
+  id: string;
+  deletedAt: string;
+  deletedBy: string;
+  version: number;
+};
+
 export interface KpiAdjustmentsStore {
   readAdjustmentById(id: string): Promise<KpiAdjustmentStoredRecord | null>;
   createAdjustment(record: KpiAdjustmentStoredRecord): Promise<KpiAdjustmentStoredRecord>;
   updateAdjustment(record: KpiAdjustmentStoredRecord): Promise<KpiAdjustmentStoredRecord>;
+  /** Xóa mềm (QĐ-01). Không khớp phiên bản hoặc phiếu đã xóa: ném Error('version_conflict'). */
+  softDeleteAdjustment(input: KpiAdjustmentSoftDeleteInput): Promise<KpiAdjustmentSoftDeleteResult>;
   readSettings(): Promise<KpiAdjustmentSettingsDocument>;
   writeSettings(settings: KpiAdjustmentSettingsDocument): Promise<KpiAdjustmentSettingsDocument>;
 }

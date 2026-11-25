@@ -1,15 +1,19 @@
 import type { Pool } from 'pg';
 
+import { withPgTransaction } from '../../persistence/postgresTransaction.js';
+
 import {
   cloneAdjustmentSettings,
   createDefaultAdjustmentSettings,
   normalizeAdjustmentSettings,
   type KpiAdjustmentSettingsDocument,
+  type KpiAdjustmentSoftDeleteInput,
+  type KpiAdjustmentSoftDeleteResult,
   type KpiAdjustmentStoredRecord,
   type KpiAdjustmentsStore,
 } from './kpiAdjustmentsStore.js';
 
-type PoolLike = Pick<Pool, 'query'>;
+type PoolLike = Pick<Pool, 'query'> & Partial<Pick<Pool, 'connect'>>;
 
 type CanonicalAdjustmentRow = {
   id?: unknown;
@@ -30,7 +34,9 @@ type CanonicalAdjustmentRow = {
   note?: unknown;
   status?: unknown;
   created_at?: unknown;
+  created_by?: unknown;
   updated_at?: unknown;
+  updated_by?: unknown;
   approved_at?: unknown;
   approved_by?: unknown;
   rejected_at?: unknown;
@@ -111,15 +117,17 @@ const READ_ADJUSTMENT_BY_ID_SQL =
   "COALESCE(note, '') AS note, " +
   "COALESCE(status, '') AS status, " +
   'created_at, ' +
+  "COALESCE(created_by_account_id, '') AS created_by, " +
   'updated_at, ' +
+  "COALESCE(updated_by_account_id, '') AS updated_by, " +
   'approved_at, ' +
-  'approved_by_account_id, ' +
+  "COALESCE(approved_by_account_id, '') AS approved_by, " +
   'rejected_at, ' +
-  'rejected_by_account_id, ' +
+  "COALESCE(rejected_by_account_id, '') AS rejected_by, " +
   "COALESCE(history_jsonb, '[]'::jsonb) AS history_jsonb, " +
   'COALESCE(version, 1) AS version ' +
   'FROM kpi_adjustments ' +
-  'WHERE id = $1';
+  'WHERE id = $1 AND deleted_at IS NULL';
 
 const UPSERT_ADJUSTMENT_SQL =
   'INSERT INTO kpi_adjustments (' +
@@ -151,6 +159,7 @@ const UPSERT_ADJUSTMENT_SQL =
   `"references" = EXCLUDED."references", ` +
   'note = EXCLUDED.note, ' +
   'status = EXCLUDED.status, ' +
+  'created_by_account_id = COALESCE(kpi_adjustments.created_by_account_id, EXCLUDED.created_by_account_id), ' +
   'updated_at = EXCLUDED.updated_at, ' +
   'updated_by_account_id = EXCLUDED.updated_by_account_id, ' +
   'approved_at = EXCLUDED.approved_at, ' +
@@ -159,7 +168,13 @@ const UPSERT_ADJUSTMENT_SQL =
   'rejected_by_account_id = EXCLUDED.rejected_by_account_id, ' +
   'history_jsonb = EXCLUDED.history_jsonb, ' +
   'version = EXCLUDED.version ' +
-  'WHERE kpi_adjustments.version = $29 - 1';
+  'WHERE kpi_adjustments.version = $29 - 1 AND kpi_adjustments.deleted_at IS NULL';
+
+const SOFT_DELETE_ADJUSTMENT_SQL =
+  'UPDATE kpi_adjustments SET deleted_at = $2::timestamptz, deleted_by_account_id = $3, ' +
+  'updated_at = $2::timestamptz, updated_by_account_id = $3, ' +
+  "history_jsonb = COALESCE(history_jsonb, '[]'::jsonb) || $4::jsonb, version = version + 1 " +
+  'WHERE id = $1 AND deleted_at IS NULL AND version = $5 RETURNING id, version';
 
 const READ_SETTINGS_SQL =
   'SELECT document ' +
@@ -203,6 +218,29 @@ export class PostgresKpiAdjustmentsStore implements KpiAdjustmentsStore {
       throw new Error('version_conflict');
     }
     return cloneRecord(record);
+  }
+
+  async softDeleteAdjustment(input: KpiAdjustmentSoftDeleteInput): Promise<KpiAdjustmentSoftDeleteResult> {
+    await this.ensureInitialized();
+    return withPgTransaction(this.pool, async (client) => {
+      const result = await client.query<{ id?: unknown; version?: unknown }>(SOFT_DELETE_ADJUSTMENT_SQL, [
+        input.id,
+        input.deletedAt,
+        input.actor,
+        JSON.stringify([input.historyEntry]),
+        input.expectedVersion,
+      ]);
+      const row = result.rows[0];
+      if (!row) {
+        throw new Error('version_conflict');
+      }
+      return {
+        id: normalizeText(row.id) || input.id,
+        deletedAt: input.deletedAt,
+        deletedBy: input.actor,
+        version: normalizeNumber(row.version) || input.expectedVersion + 1,
+      };
+    });
   }
 
   async readSettings(): Promise<KpiAdjustmentSettingsDocument> {
@@ -269,9 +307,9 @@ function toUpsertParams(record: KpiAdjustmentStoredRecord): unknown[] {
     record.note,
     record.status,
     record.createdAt,
-    null,
+    record.createdBy ?? null,
     record.updatedAt,
-    null,
+    record.updatedBy ?? null,
     record.approvedAt ?? null,
     record.approvedBy ?? null,
     record.rejectedAt ?? null,
@@ -314,6 +352,8 @@ function normalizeCanonicalAdjustment(row: CanonicalAdjustmentRow | undefined): 
     taxCode: normalizeOptionalText(row.tax_code),
     extraQuantity: normalizeOptionalNumber(row.extra_quantity),
     extraUnitPoints: normalizeOptionalNumber(row.extra_unit_points),
+    createdBy: normalizeOptionalText(row.created_by),
+    updatedBy: normalizeOptionalText(row.updated_by),
     approvedAt: normalizeTimestamp(row.approved_at) || undefined,
     approvedBy: normalizeOptionalText(row.approved_by),
     rejectedAt: normalizeTimestamp(row.rejected_at) || undefined,

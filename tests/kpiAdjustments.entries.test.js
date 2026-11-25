@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeAdjustmentTotal,
   diffAdjustments,
+  normalizeAdjustmentHistoryEntry,
   normalizeAdjustmentInput,
   normalizeAdjustmentMonth,
   normalizeAdjustmentReferences,
@@ -151,5 +152,43 @@ describe("kpiAdjustment entry helpers", () => {
     });
     expect(changes).not.toHaveProperty("approvedAt");
     expect(changes).not.toHaveProperty("rejectedAt");
+  });
+});
+
+describe("kpiAdjustment entries: phiên bản và lịch sử máy chủ (v4-save-paths 5.10)", () => {
+  const options = {
+    now: new Date("2026-11-24T04:00:00.000Z"),
+    actor: "system",
+    permissions: { adjustOverridePoints: true },
+    normalizeStr,
+    normalizeMST,
+    roundAdjustmentPoint,
+    readAdjustmentSettings,
+  };
+  const record = {
+    id: "adj-1", category: "support_misc", month: "2026-11", staffName: "Lan", teamName: "Team 1",
+    quantity: 1, unitPoints: 2, totalPoints: 2, note: "Ghi chú", status: "pending",
+    createdAt: "2026-11-24T02:00:00.000Z", createdBy: "nv.lan",
+    updatedAt: "2026-11-24T03:00:00.000Z", updatedBy: "tp.minh", version: 3, history: [],
+  };
+
+  it("giữ version, updatedAt, updatedBy, createdBy của bản ghi máy chủ", () => {
+    const payload = normalizeAdjustmentInput(record, { ...options, current: record });
+    expect(payload).toMatchObject({ version: 3, updatedAt: "2026-11-24T03:00:00.000Z", updatedBy: "tp.minh", createdBy: "nv.lan" });
+  });
+
+  it("phiếu chưa có version thì không tự thêm", () => {
+    const { version, updatedAt, updatedBy, ...legacy } = record;
+    void version; void updatedAt; void updatedBy;
+    const payload = normalizeAdjustmentInput(legacy, { ...options, current: legacy });
+    expect(payload).not.toHaveProperty("version");
+    expect(payload).not.toHaveProperty("updatedBy");
+  });
+
+  it("mục lịch sử chỉ có timestamp vẫn hiện đúng thời điểm", () => {
+    const entry = normalizeAdjustmentHistoryEntry({ action: "create", actor: "nv.lan", timestamp: "2026-11-24T02:00:00.000Z" }, { normalizeStr });
+    expect(entry.ts).toBe("2026-11-24T02:00:00.000Z");
+    const both = normalizeAdjustmentHistoryEntry({ ts: "2026-11-24T05:00:00.000Z", timestamp: "2026-11-24T02:00:00.000Z" }, { normalizeStr });
+    expect(both.ts).toBe("2026-11-24T05:00:00.000Z");
   });
 });

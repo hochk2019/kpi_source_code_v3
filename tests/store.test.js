@@ -125,6 +125,7 @@ import { clearStorageCache, getItem as sharedGetItem, setItem as sharedSetItem }
 import * as auth from '@/auth/localAuth.js';
 import { saveDeclRows } from '@/lib/store.js';
 import { seedDeclRows, mergeDeclRowsViaPreview } from './helpers/seedDeclRows.js';
+import { createKpiAdjustmentsFakeServer } from './helpers/kpiAdjustmentsFakeServer.js';
 
 
 
@@ -2717,7 +2718,15 @@ describe('kpi adjustment settings', () => {
 
   beforeEach(() => {
 
-    fetchSpy.mockImplementation((url) => {
+    // v4-save-paths 5.11: phiếu đi qua API /api/v4/kpi-adjustments (máy chủ giả), không còn PUT shared-sync.
+    const adjustmentsServer = createKpiAdjustmentsFakeServer({
+      getSettings: () => JSON.parse(sharedGetItem(KPI_ADJUSTMENT_SETTINGS_KEY) || '{}'),
+    });
+
+    fetchSpy.mockImplementation((url, options = {}) => {
+
+      const adjustmentResponse = adjustmentsServer.respond(url, options);
+      if (adjustmentResponse) return Promise.resolve(adjustmentResponse);
 
       const key = decodeURIComponent(String(url).split('/').pop() || '');
 

@@ -55,8 +55,6 @@ export function cloneAutoApproveSettings(value, helpers) {
 
 export function createKpiAdjustmentSettingsStore({
   getItem,
-  setItem,
-  refreshSharedKeys,
   pushAuditLog,
   normalizeStr,
   roundAdjustmentPoint,
@@ -141,9 +139,7 @@ export function createKpiAdjustmentSettingsStore({
   async function writeAdjustmentSettings(settings, previous = null) {
     const payload = cloneAdjustmentSettings(settings || {});
     if (typeof saveSettingsRemote !== "function") {
-      await setItem(KPI_ADJUSTMENT_SETTINGS_KEY, JSON.stringify(payload));
-      refreshSharedKeys([KPI_ADJUSTMENT_SETTINGS_KEY]);
-      return payload;
+      throw new Error("saveSettingsRemote chưa được cấu hình.");
     }
     // v4: lưu qua PUT /api/v4/kpi-adjustments/settings (shared-sync không nhận khóa này).
     const base = cloneAdjustmentSettings(previous || readAdjustmentSettings());

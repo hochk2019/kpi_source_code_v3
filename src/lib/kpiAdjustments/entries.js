@@ -84,9 +84,11 @@ export function normalizeAdjustmentReferences(value, { normalizeStr }) {
 
 export function normalizeAdjustmentHistoryEntry(entry, { normalizeStr }) {
   if (!entry || typeof entry !== "object") return null;
+  // Lịch sử cũ của máy chủ chỉ có `timestamp`: dùng nó trước khi rơi về "bây giờ".
+  const rawTs = entry.ts ?? entry.timestamp;
   const ts =
-    entry.ts && !Number.isNaN(new Date(entry.ts).getTime())
-      ? new Date(entry.ts).toISOString()
+    rawTs && !Number.isNaN(new Date(rawTs).getTime())
+      ? new Date(rawTs).toISOString()
       : new Date().toISOString();
   const actor = normalizeStr(entry.actor) || "system";
   const action = normalizeStr(entry.action) || "update";
@@ -439,6 +441,14 @@ export function normalizeAdjustmentInput(
     createdBy,
     history,
   };
+
+  // Giữ thông tin máy chủ trả về: `version` để gửi `expectedVersion`, người và thời điểm cập nhật.
+  for (const field of ["version", "updatedAt", "updatedBy"]) {
+    const value = input[field] ?? current?.[field];
+    if (value !== undefined && value !== null && value !== "") {
+      payload[field] = value;
+    }
+  }
 
   if (taxCode) {
     payload.taxCode = taxCode;

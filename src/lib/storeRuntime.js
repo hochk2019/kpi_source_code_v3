@@ -31,6 +31,7 @@ import {
   createKpiAdjustmentStore,
 } from './kpiAdjustments.js';
 import { putKpiAdjustmentSettings } from './kpiAdjustments/settingsApi.js';
+import { createKpiAdjustmentsApi } from './kpiAdjustments/adjustmentsApi.js';
 import {
   MST_ASSIGNMENT_STATUS,
   createMSTAssignmentStore,
@@ -1483,14 +1484,13 @@ const importColumnConfigStore = configureImportColumnConfigRuntime({
 });
 const kpiAdjustmentStore = createKpiAdjustmentStore({
   getItem,
-  setItem,
-  refreshSharedKeys,
   pushAuditLog,
   normalizeStr,
   normalizeMST,
   roundAdjustmentPoint,
   saveSettingsRemote: putKpiAdjustmentSettings,
   updateCachedItem,
+  adjustmentsApi: createKpiAdjustmentsApi(),
 });
 const mstAssignmentStore = createMSTAssignmentStore({
   getItem,
