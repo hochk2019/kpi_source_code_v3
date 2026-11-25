@@ -93,6 +93,8 @@ const INSERT_AUTH_SESSION_SQL =
   'INSERT INTO auth_sessions (session_token, username, created_at, expires_at) VALUES ($1, $2, $3, $4)';
 const DELETE_AUTH_SESSION_SQL = 'DELETE FROM auth_sessions WHERE session_token = $1';
 const DELETE_AUTH_SESSIONS_FOR_USER_SQL = 'DELETE FROM auth_sessions WHERE username = $1';
+const DEACTIVATE_MISSING_AUTH_ACCOUNTS_SQL =
+  "UPDATE auth_accounts SET status = 'deleted' WHERE status = 'active' AND username <> ALL($1::text[])";
 
 export class PostgresAuthStore implements AuthStore {
   private initializationPromise: Promise<void> | null = null;
@@ -144,6 +146,10 @@ export class PostgresAuthStore implements AuthStore {
         account.teamId,
         account.teamName,
       ]);
+    }
+    // Tài khoản không còn trong danh sách là tài khoản đã bị xóa: bỏ khỏi danh sách active.
+    if (normalized.length > 0) {
+      await this.pool.query(DEACTIVATE_MISSING_AUTH_ACCOUNTS_SQL, [normalized.map((entry) => entry.username)]);
     }
   }
 
