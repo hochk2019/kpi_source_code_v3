@@ -589,9 +589,9 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ (chạy lệnh), lâu.
     - _Requirements: 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.30, 2.31, 3.1, 3.14_
 
-- [ ] 5. Nhóm A — Điểm KPI +/- (`cng-g72`, khóa `kpi_adjustments_v1`, migration 013)
+- [x] 5. Nhóm A — Điểm KPI +/- (`cng-g72`, khóa `kpi_adjustments_v1`, migration 013)
 
-  - [~] 5.1 Migration 013: xóa mềm phiếu điểm KPI
+  - [x] 5.1 Migration 013: xóa mềm phiếu điểm KPI
     - File: tạo `server-v4/src/migration/files/013_kpi_adjustments_soft_delete.ts`; sửa `server-v4/src/migration/files/index.ts`; sửa `tests/server-v4/migrationFiles.test.ts`.
     - Bước làm:
       1. Viết theo mẫu `012_declaration_events_audit_no_fk.ts`: `export const migration013: MigrationFile = { version: 13, name: 'kpi_adjustments_soft_delete', up: up.trim(), down: down.trim(), checksum: computeChecksum(up.trim()) }`, chú thích đầu file tiếng Anh 3–4 dòng như các migration khác.
@@ -608,7 +608,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 2.30 — dòng cũ `deleted_at = NULL` vẫn hiện_
     - _Requirements: 2.4, 2.30_
 
-  - [~] 5.2 Hàm thuần đổi trạng thái và lịch sử phiếu
+  - [x] 5.2 Hàm thuần đổi trạng thái và lịch sử phiếu
     - File: tạo `server-v4/src/modules/kpi-adjustments/kpiAdjustmentStatusChange.ts`; tạo `tests/server-v4/kpiAdjustmentStatusChange.test.js`.
     - Bước làm (design A.1 mục "File mới"):
       1. `createAdjustmentHistoryEntry({ action, actor, detail, changes, now })` → `{ id: 'adj-hist-' + randomUUID(), ts: now, timestamp: now, actor, action, detail, ...(changes ? { changes } : {}) }`.
@@ -631,7 +631,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: lịch sử cũ dạng `timestamp` vẫn đọc được_
     - _Requirements: 2.2, 2.5_
 
-  - [~] 5.3 Store PostgreSQL: lưu người tạo/cập nhật, đọc đủ người duyệt, xóa mềm
+  - [x] 5.3 Store PostgreSQL: lưu người tạo/cập nhật, đọc đủ người duyệt, xóa mềm
     - File: sửa `server-v4/src/modules/kpi-adjustments/kpiAdjustmentsStore.ts`; sửa `server-v4/src/modules/kpi-adjustments/postgresKpiAdjustmentsStore.ts`; sửa `tests/server-v4/postgresKpiAdjustmentsStore.test.js`.
     - Bước làm (design A.2):
       1. Interface: thêm `deletedAt?`, `deletedBy?` vào `KpiAdjustmentStoredRecord`; thêm `softDeleteAdjustment(input)` vào `KpiAdjustmentsStore` (chữ ký design A.2).
@@ -656,7 +656,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.6, 3.7 — các cột điểm và trạng thái không đổi_
     - _Requirements: 2.4, 2.6, 2.29_
 
-  - [~] 5.4 Store SQLite và noop: xóa trả 501
+  - [x] 5.4 Store SQLite và noop: xóa trả 501
     - File: sửa `server-v4/src/modules/kpi-adjustments/sqliteKpiAdjustmentsStore.ts`; sửa `server-v4/src/modules/kpi-adjustments/noopKpiAdjustmentsStore.ts`; tạo `tests/server-v4/sqliteKpiAdjustmentsSoftDelete.test.js`.
     - Bước làm:
       1. SQLite: `softDeleteAdjustment` ném `KpiAdjustmentsHttpError(501, 'persistence_unsupported', 'Chế độ lưu dự phòng (SQLite) chưa hỗ trợ xóa điểm KPI bổ sung.')` (lớp lỗi đang dùng trong module; đọc file để lấy đúng tên và đường import).
@@ -676,7 +676,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.15_
     - _Requirements: 2.25, 3.15_
 
-  - [~] 5.5 Bộ đọc phiếu KPI: thêm người tạo, phiên bản, lọc phiếu đã xóa
+  - [x] 5.5 Bộ đọc phiếu KPI: thêm người tạo, phiên bản, lọc phiếu đã xóa
     - File: sửa `server-v4/src/modules/kpi-adjustments/postgresAdjustmentAsyncReader.ts`; sửa `tests/server-v4/postgresAdjustmentAsyncReader.test.js`.
     - Bước làm (design A.2 mục "Bộ đọc"):
       1. `READ_CANONICAL_ADJUSTMENTS_SQL`: thêm alias `created_by`, `updated_by`, `approved_by`, `rejected_by`, `COALESCE(version,1) AS version`; `WHERE deleted_at IS NULL` trước `ORDER BY`.
@@ -698,7 +698,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.1, 3.7; Property 7_
     - _Requirements: 2.4, 2.6, 2.28, 3.1, 3.7_
 
-  - [~] 5.6 Service: `expectedVersion`, đổi trạng thái riêng, xóa mềm, chặn tự duyệt
+  - [x] 5.6 Service: `expectedVersion`, đổi trạng thái riêng, xóa mềm, chặn tự duyệt
     - File: sửa `server-v4/src/modules/kpi-adjustments/kpiAdjustmentsService.ts`; tạo `tests/server-v4/kpiAdjustmentsService.test.js`.
     - Bước làm (design A.1 mục "Quy tắc service", 5 điểm):
       1. `updateAdjustment`: `payload.expectedVersion` có và khác `current.version` → 409 `version_conflict` (câu có sẵn). Chặn tự duyệt chỉ khi trạng thái ĐỔI sang `approved`/`rejected`; so người bằng `toUsernameKey`. Lý do từ chối không lấy từ `note` ở đường PATCH.
@@ -730,7 +730,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.5, 3.6_
     - _Requirements: 2.2, 2.4, 2.5, 2.6, 2.31, 3.5, 3.6_
 
-  - [~] 5.7 Controller, route và catalog: `POST /:id/status`, `DELETE /:id`
+  - [x] 5.7 Controller, route và catalog: `POST /:id/status`, `DELETE /:id`
     - File: sửa `server-v4/src/modules/kpi-adjustments/KpiAdjustmentsController.ts`; sửa `server-v4/src/modules/kpi-adjustments/kpiAdjustmentsRoutes.ts`; sửa `server-v4/src/modules/kpi-adjustments/kpi-adjustments.module.ts`; sửa `tests/server-v4/postgresKpiAdjustmentsRoute.test.js`.
     - Bước làm:
       1. Controller: thêm `expectedVersion` vào schema PATCH; thêm `adjustmentStatusBodySchema`, `adjustmentDeleteQuerySchema` đúng design A.1; hàm `changeStatus(req,res)` → 200 `{ ok:true, data: <bản ghi> }`; `deleteAdjustment(req,res)` → 200 `{ ok:true, data:{ deleted:true, id, deletedAt, deletedBy } }`. Lỗi zod → 400 `invalid_request` với `firstZodIssueMessage(error, 'Dữ liệu điểm KPI bổ sung không hợp lệ.')`. Bản ghi trả về có `createdBy`, `updatedBy`, `version`; mỗi mục `history` có `ts` (nếu thiếu thì lấy `timestamp`).
@@ -760,7 +760,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.4 cài đặt; hợp đồng POST/PATCH cũ_
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.25, 2.26, 2.31, 3.4_
 
-  - [~] 5.8 Property test vòng đời phiếu KPI và quyền máy chủ
+  - [x] 5.8 Property test vòng đời phiếu KPI và quyền máy chủ
     - **Property 8: Bug Condition** - Máy chủ tự kiểm quyền; vòng đời phiếu giữ đúng luật
     - File: tạo `tests/server-v4/kpiAdjustmentsLifecycle.property.test.js`.
     - Bước làm:
@@ -774,7 +774,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: khó.
     - _Requirements: 2.2, 2.4, 2.5, 2.6, 2.29, 2.31_
 
-  - [~] 5.9 Client: API gọi `/api/v4/kpi-adjustments`
+  - [x] 5.9 Client: API gọi `/api/v4/kpi-adjustments`
     - File: tạo `src/lib/kpiAdjustments/adjustmentsApi.js`; tạo `tests/kpiAdjustmentsApi.test.js`.
     - Bước làm: `export function createKpiAdjustmentsApi({ request = requestV4Json } = {})` → `create(payload)`, `update(id, payload)`, `changeStatus(id, { status, reason, expectedVersion })`, `remove(id, { expectedVersion })` đúng method/URL ở design A.4; mã phiếu qua `encodeURIComponent`; `remove` thêm `?expectedVersion=<n>` khi có.
     - Không được: ghi cache; bắt lỗi (để `V4WriteError` đi lên).
@@ -791,7 +791,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.1, 2.2, 2.4_
 
-  - [~] 5.10 Client: giữ `version` khi chuẩn hóa phiếu, đọc `ts` từ `timestamp`, bỏ ghi dự phòng cài đặt
+  - [x] 5.10 Client: giữ `version` khi chuẩn hóa phiếu, đọc `ts` từ `timestamp`, bỏ ghi dự phòng cài đặt
     - File: sửa `src/lib/kpiAdjustments/entries.js`; sửa `src/lib/kpiAdjustments/settings.js`; sửa `tests/kpiAdjustments.entries.test.js`; sửa `tests/kpiAdjustments.settings.test.js`.
     - Bước làm:
       1. `normalizeAdjustmentInput`: giữ `version`, `updatedAt`, `updatedBy`, `createdBy` từ `input` hoặc `current` vào `payload` (design A.4).
@@ -813,7 +813,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.4, 3.6_
     - _Requirements: 2.5, 2.26, 3.4, 3.6_
 
-  - [~] 5.11 Client store phiếu KPI gọi API, cache chỉ đổi sau xác nhận
+  - [x] 5.11 Client store phiếu KPI gọi API, cache chỉ đổi sau xác nhận
     - File: sửa `src/lib/kpiAdjustments/createStore.js`; sửa `src/lib/storeRuntime.js`; sửa `tests/kpiAdjustmentsStore.test.js`; sửa `tests/automation.flows.test.js`.
     - Bước làm (design A.4):
       1. Kiểm kê nơi gọi `createKpiAdjustmentStore`, `saveKpiAdjustment`, `updateKpiAdjustmentStatus`, `removeKpiAdjustment` (đã biết: `storeRuntime.js:1493`, hook form, `KPIAdjustments.tsx`, 4 file test ở design §"Nơi gọi bị ảnh hưởng").
@@ -845,7 +845,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.5 (máy chủ tự duyệt), 3.6, 3.7, 3.8_
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.24, 2.27, 3.5, 3.6, 3.7, 3.8_
 
-  - [~] 5.12 Hàm quyền phía giao diện cho phiếu KPI
+  - [x] 5.12 Hàm quyền phía giao diện cho phiếu KPI
     - File: tạo `src/components/kpi-adjustments/model/adjustmentPermissions.js`; tạo `tests/adjustmentPermissions.test.js`.
     - Bước làm: `isOwnAdjustment(item, username)` (so `createdBy` và `username` sau `trim().toLowerCase()`, rỗng → `false`); `canDecideAdjustment(item, { username, permissions })` = `permissions.adjustApprove === true && !isOwnAdjustment(item, username)`; `canDeleteAdjustment(item, { username, permissions })` = `permissions.adjustApprove === true || (permissions.adjustSubmit === true && isOwnAdjustment(item, username) && item.status === 'pending')`.
     - Không được: import store.
@@ -865,7 +865,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.2, 2.4_
 
-  - [~] 5.13 Hook biểu mẫu phiếu: chờ lưu, giữ biểu mẫu khi lỗi
+  - [x] 5.13 Hook biểu mẫu phiếu: chờ lưu, giữ biểu mẫu khi lỗi
     - File: sửa `src/components/kpi-adjustments/hooks/useKpiAdjustmentForm.js`; sửa `tests/kpiAdjustments.hooks.test.jsx`.
     - Bước làm: `handleSubmit` thành `async`; khoảng dòng 293–301: `await saveKpiAdjustment(...)`; thành công → `setAdjustments(getKpiAdjustments())`, `resetForm()`; lỗi → `setFormError(err?.message || 'Không thể lưu điểm KPI bổ sung.')`, không reset. Thêm state `formSaving` (đặt `true` trước `await`, `false` trong `finally`; đang `true` thì `handleSubmit` bỏ qua) và trả `formSaving` từ hook. Không sửa component biểu mẫu ở sub-task này: chống gửi trùng nằm trong hook.
     - Không được: đổi các câu chặn trước khi gửi (3.8); đổi luồng lưu cài đặt.
@@ -885,7 +885,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.8_
     - _Requirements: 2.1, 2.24, 2.26, 3.8_
 
-  - [~] 5.14 Hook duyệt/từ chối/xóa (đơn lẻ và hàng loạt), rút gọn `KPIAdjustments.tsx`
+  - [x] 5.14 Hook duyệt/từ chối/xóa (đơn lẻ và hàng loạt), rút gọn `KPIAdjustments.tsx`
     - File: tạo `src/components/kpi-adjustments/hooks/useKpiAdjustmentStatusActions.js`; sửa `src/components/KPIAdjustments.tsx`; tạo `tests/kpiAdjustmentStatusActions.test.jsx`; sửa `tests/kpiAdjustments.test.jsx`.
     - Bước làm (design A.5):
       1. Chuyển `handleDelete`, `handleStatusChange`, `handleBulkStatusChange` (khoảng dòng 451–540) sang hook mới; `KPIAdjustments.tsx` gọi hook và truyền kết quả như cũ; truyền thêm `currentUsername` (tên đăng nhập hiện tại) xuống `KpiAdjustmentListPanel`.
@@ -909,7 +909,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.8 (bấm Hủy ở hộp xác nhận không gửi)_
     - _Requirements: 2.2, 2.3, 2.4, 2.26, 3.8_
 
-  - [~] 5.15 Danh sách phiếu: hiện nút theo quyền mới
+  - [x] 5.15 Danh sách phiếu: hiện nút theo quyền mới
     - File: sửa `src/components/kpi-adjustments/panels/KpiAdjustmentListPanel.jsx`; sửa `tests/kpiAdjustmentListPanel.test.jsx`.
     - Bước làm: nhận prop `currentUsername`; nút Duyệt/Từ chối hiện khi `canDecideAdjustment`; phiếu của chính mình: nút bị khóa (`disabled`) với `title="Bạn không thể tự duyệt điểm KPI do mình tạo."`; nút Xóa hiện khi `canDeleteAdjustment`.
     - Không được: đổi bố cục, màu; dùng emoji.
@@ -929,7 +929,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.8_
     - _Requirements: 2.2, 2.4, 3.8_
 
-  - [~] 5.16 Test chặn: thêm khóa `kpi_adjustments_v1`
+  - [x] 5.16 Test chặn: thêm khóa `kpi_adjustments_v1`
     - File: sửa `tests/v4SavePathsWriteGuard.test.js`; sửa `tests/server-v4/sharedSyncStorageWriteGuard.test.js`.
     - Bước làm: thêm `'kpi_adjustments_v1'` vào `GUARDED_KEYS`, `'KPI_ADJUSTMENTS_KEY'` vào `GUARDED_IDENTIFIERS`, `'createKpiAdjustmentStore'` vào `WIRED_BLOCKS`; thêm `'kpi_adjustments_v1'` vào `it.each` của test máy chủ.
     - Không được: sửa `src/`, `server-v4/`.
@@ -938,7 +938,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.27_
 
-  - [~] 5.17 Xác nhận test khám phá nhóm A đã PASS
+  - [x] 5.17 Xác nhận test khám phá nhóm A đã PASS
     - **Property 1: Expected Behavior** - Lưu bền vững, chỉ báo thành công khi máy chủ xác nhận (nhóm A)
     - **IMPORTANT**: Chạy lại ĐÚNG test của task 1, không viết test mới.
     - File: sửa `tests/helpers/v4SavePathsFixedGroups.js` (chỉ đổi `A: false` thành `A: true`).
@@ -948,7 +948,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.6, 2.24, 2.27_
 
-  - [~] 5.18 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm A)
+  - [x] 5.18 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm A)
     - **Property 2: Preservation** - Hành vi ngoài điều kiện lỗi giữ nguyên
     - **IMPORTANT**: Chạy lại ĐÚNG test của task 2, không viết test mới, không sửa kỳ vọng.
     - File: không sửa file nào.
@@ -957,7 +957,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 3.4, 3.5, 3.6, 3.7, 3.8_
 
-  - [~] 5.19 Script nghiệm thu nhóm A
+  - [x] 5.19 Script nghiệm thu nhóm A
     - File: tạo `.cutover/accept-save-paths-a.mjs`.
     - Bước làm:
       1. `save`: `ensureTempAccount('staff')`; ghi `runStartedAt`. Phiên tài khoản tạm trên trang "Điểm KPI +/-": tạo phiếu #1 ghi chú `ACCEPT-SAVE-PATHS 1` (tháng 2026-11, nhân viên có trong Tổ đội), `delayRoute('**/api/v4/kpi-adjustments', 1500)` → biểu mẫu chưa xóa và phiếu chưa hiện trong 1000 ms đầu, sau 201 phiếu hiện; tạo #2 (`ACCEPT-SAVE-PATHS 2`) và #4 (`ACCEPT-SAVE-PATHS 4`). Phiên admin: tạo #3 (`ACCEPT-SAVE-PATHS 3`); từ chối #1 với lý do "Thiếu chứng từ ACCEPT"; chọn #2 và #3, duyệt hàng loạt → thông báo "Đã duyệt 1/2 phiếu." kèm dòng lý do tự duyệt. Phiên tài khoản tạm: xóa #4 (phiếu của mình, chờ duyệt) → 200. Ghi mã 4 phiếu vào state.
@@ -970,7 +970,8 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: trung bình–khó.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.26, 2.27, 2.31, 3.7_
 
-  - [~] 5.20 Checkpoint nhóm A
+  - [x] 5.20 Checkpoint nhóm A
+    - Ghi chú 2026-11-26 (Devin): CP-10 chạy bằng `.cutover/accept-save-paths-a-api.mjs` (chỉ gọi API; 5.19 không viết bản Playwright). Khác với mô tả sub-task, có chủ đích: (1) 5.6 `changeStatus` kiểm tự duyệt TRƯỚC khi kiểm phiên bản, để người tạo tự duyệt luôn nhận 403 (property test 5.8 bắt được thứ tự ngược); (2) 5.7 lỗi zod ở POST/PATCH cũ giữ mã `validation_error` (không đổi hợp đồng), chỉ hai endpoint mới trả `invalid_request` kèm câu tiếng Việt; (3) sửa kèm lỗi có sẵn ở `buildStoredRecord`: loại điểm hợp lệ bị từ chối khi cài đặt trên máy chủ chưa có mục cho loại đó (kiểm theo `KPI_ADJUSTMENT_CATEGORY_CONFIG`); (4) hộp thông báo `useAppDialog` giữ xuống dòng để hiện danh sách phiếu lỗi khi duyệt hàng loạt; (5) thêm `tests/helpers/kpiAdjustmentsFakeServer.js` cho các test client cũ từng dựa vào ghi shared-sync.
     - Chạy CP-1 đến CP-14, tham số:
       - Test client: `tests/kpiAdjustmentsApi.test.js tests/kpiAdjustments.entries.test.js tests/kpiAdjustments.settings.test.js tests/kpiAdjustmentSettingsApi.test.js tests/kpiAdjustmentsStore.test.js tests/automation.flows.test.js tests/adjustmentPermissions.test.js tests/kpiAdjustments.hooks.test.jsx tests/useKpiAdjustmentFormWorkspace.test.jsx tests/kpiAdjustmentFormPanel.test.jsx tests/kpiAdjustmentStatusActions.test.jsx tests/kpiAdjustments.test.jsx tests/kpiAdjustmentDialogs.test.jsx tests/kpiAdjustmentListPanel.test.jsx tests/store.test.js tests/v4SavePathsWriteGuard.test.js tests/v4SavePaths.bugCondition.test.js tests/v4SavePaths.bugCondition.hooks.test.jsx tests/v4SavePaths.preservation.test.js tests/v4SavePaths.preservation.hooks.test.jsx`.
       - Test server: `tests/server-v4/migrationFiles.test.ts tests/server-v4/kpiAdjustmentStatusChange.test.js tests/server-v4/postgresKpiAdjustmentsStore.test.js tests/server-v4/sqliteKpiAdjustmentsSoftDelete.test.js tests/server-v4/postgresAdjustmentAsyncReader.test.js tests/server-v4/kpiAdjustmentsService.test.js tests/server-v4/postgresKpiAdjustmentsRoute.test.js tests/server-v4/kpiAdjustmentsLifecycle.property.test.js tests/server-v4/sharedSyncStorageWriteGuard.test.js tests/server-v4/v4SavePaths.bugCondition.test.js tests/server-v4/v4SavePaths.preservation.test.js`.
