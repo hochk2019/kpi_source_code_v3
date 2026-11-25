@@ -1420,9 +1420,9 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ (chạy lệnh), lâu.
     - _Requirements: 2.19, 2.29, 2.30, 3.2_
 
-- [ ] 8. Nhóm C2 — Đường ghi Gán MST, lịch sử, đồng bộ Tổ đội/Đại lý HQ, sửa 1.20 (`cng-il0`, khóa `mst_rows_v2`, `mst_history_v1`, migration 015)
+- [x] 8. Nhóm C2 — Đường ghi Gán MST, lịch sử, đồng bộ Tổ đội/Đại lý HQ, sửa 1.20 (`cng-il0`, khóa `mst_rows_v2`, `mst_history_v1`, migration 015)
 
-  - [~] 8.1 Migration 015: cột tên chụp lại, khóa duy nhất, lịch sử không phụ thuộc dòng
+  - [x] 8.1 Migration 015: cột tên chụp lại, khóa duy nhất, lịch sử không phụ thuộc dòng
     - File: tạo `server-v4/src/migration/files/015_mst_assignments_write_path.ts`; sửa `server-v4/src/migration/files/index.ts`; sửa `tests/server-v4/migrationFiles.test.ts`.
     - Bước làm: theo mẫu 012; `migration015`, `version: 15`, `name: 'mst_assignments_write_path'`; `up`/`down` đúng design C.2 (chú thích bốn ý ở design C.2). `index.ts` thêm `migration015`. Test: loại trừ `'mst_assignments_write_path'` khỏi test trigger `updated_at`; thêm test `version === 15`, `up` chứa `uq_mst_assignments_tax_code_valid_during`, `DROP CONSTRAINT IF EXISTS mst_assignment_events_assignment_id_fkey`, `person_import_name`.
     - Không được: sửa migration 009.
@@ -1434,7 +1434,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 2.30 — `UPDATE` sao tên đang hiện, GET trả như trước_
     - _Requirements: 2.13, 2.18, 2.30_
 
-  - [~] 8.2 Schema zod cho lô thay đổi gán MST
+  - [x] 8.2 Schema zod cho lô thay đổi gán MST
     - File: tạo `server-v4/src/modules/mst-assignments/mstAssignmentSchemas.ts`; tạo `tests/server-v4/mstAssignmentSchemas.test.js`.
     - Bước làm: chép đúng các schema ở design C.4 (`mstRowSchema`, `mstRowKeySchema`, `mstChangeSchema`, `mstBatchBodySchema`, `mstCompanySyncBodySchema`, `mstHistoryQuerySchema`); export kiểu `MstRow`, `MstChange` (`z.infer`).
     - Không được: thêm luật nghiệp vụ ngoài schema.
@@ -1453,7 +1453,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.13, 2.14, 2.26_
 
-  - [~] 8.3 Hàm thuần: kiểm lô, giải tên, trạng thái mặc định, sự kiện lịch sử
+  - [x] 8.3 Hàm thuần: kiểm lô, giải tên, trạng thái mặc định, sự kiện lịch sử
     - File: tạo `server-v4/src/modules/mst-assignments/mstAssignmentChanges.ts`; tạo `tests/server-v4/mstAssignmentChanges.test.js`.
     - Bước làm (design C.1, C.4 điểm 1, 3, 4, 5, 7):
       1. `normalizePersonName(name)`: bỏ dấu, chữ thường, gộp khoảng trắng (giống `normalizeName` của `src/lib/teamRoster.js`).
@@ -1474,7 +1474,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.11 — khóa dòng, chặn trùng, trạng thái tự đặt_
     - _Requirements: 2.13, 2.14, 2.18, 2.26, 3.11_
 
-  - [~] 8.4 Property test: lịch sử máy chủ trùng `diffMSTRows` cũ
+  - [x] 8.4 Property test: lịch sử máy chủ trùng `diffMSTRows` cũ
     - **Property 2: Preservation** - Lịch sử gán MST tính ở máy chủ giống hệt cách tính cũ ở client
     - File: tạo `tests/server-v4/mstAssignmentHistoryParity.property.test.js`.
     - Bước làm:
@@ -1487,7 +1487,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: trung bình.
     - _Requirements: 2.18, 3.11_
 
-  - [~] 8.5 Store gán MST PostgreSQL: `applyChanges`, `syncCompanyNames`
+  - [x] 8.5 Store gán MST PostgreSQL: `applyChanges`, `syncCompanyNames`
     - File: tạo `server-v4/src/modules/mst-assignments/mstAssignmentsStore.ts`; tạo `server-v4/src/modules/mst-assignments/postgresMstAssignmentsStore.ts`; tạo `tests/server-v4/postgresMstAssignmentsStore.test.js`.
     - Bước làm (design C.4 điểm 2, 6, 8; C.5):
       1. `mstAssignmentsStore.ts`: interface `MstAssignmentsStore` đúng design C.5; `createUnsupportedMstAssignmentsStore()` ném 501 `persistence_unsupported` "Chế độ lưu dự phòng (SQLite) chưa hỗ trợ lưu gán MST.".
@@ -1514,7 +1514,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.11, 3.12_
     - _Requirements: 2.13, 2.14, 2.17, 2.18, 2.25, 2.29, 3.11_
 
-  - [~] 8.6 Đồng bộ Tổ đội → gán MST trong cùng giao dịch
+  - [x] 8.6 Đồng bộ Tổ đội → gán MST trong cùng giao dịch
     - File: tạo `server-v4/src/modules/mst-assignments/mstRosterSync.ts`; tạo `tests/server-v4/mstRosterSync.test.js`.
     - Bước làm: `export async function syncMstAssignmentsWithRoster(client, { actor, now })` đúng 6 bước ở design C.6 (khóa `mst_assignments` sau khóa `team_roster` của nơi gọi; đọc nhân viên; đọc mọi dòng gán; tính tên/tổ mới theo khóa ngoại rồi theo tên chụp lại; `UPDATE` theo lô; sự kiện `update` cho `person_import`/`person_export` đổi; trả `{ status:'synced', updatedRows, historyCount }`). Dùng `normalizePersonName`, `buildHistoryEvents` hoặc hàm con của 8.3.
     - Không được: mở giao dịch riêng (nhận `client` của nơi gọi); xóa dòng gán.
@@ -1535,7 +1535,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: luật của `applyTeamRosterToMST` (`src/lib/teamRoster.js:248-330`)_
     - _Requirements: 2.16, 2.18, 2.19_
 
-  - [~] 8.7 `TeamsStore.writeRosterWithSync` (PostgreSQL)
+  - [x] 8.7 `TeamsStore.writeRosterWithSync` (PostgreSQL)
     - File: sửa `server-v4/src/modules/teams/teamsStore.ts`; sửa `server-v4/src/modules/teams/postgresTeamsStore.ts`; sửa `tests/server-v4/postgresTeamsHqAgenciesStoreTransaction.test.js`.
     - Bước làm: interface thêm `writeRosterWithSync(roster, options?)` (chữ ký design C.3). Postgres: tách thân `writeRoster` của 7.1 thành `writeRosterWithSync`; sau bước 7 gọi `syncMstAssignmentsWithRoster(client, { actor: options?.actor ?? 'system', now })` trong cùng giao dịch; trả `{ roster, mstSync }`. `writeRoster(roster)` = `(await this.writeRosterWithSync(roster, { actor: 'system' })).roster`.
     - Không được: đổi thứ tự khóa (`team_roster` rồi `mst_assignments`).
@@ -1548,7 +1548,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.2_
     - _Requirements: 2.16, 2.19, 2.29, 3.2_
 
-  - [~] 8.8 `writeRosterWithSync` cho SQLite và noop
+  - [x] 8.8 `writeRosterWithSync` cho SQLite và noop
     - File: sửa `server-v4/src/modules/teams/sqliteTeamsStore.ts`; sửa `server-v4/src/modules/teams/noopTeamsStore.ts`; sửa `tests/server-v4/sqliteTeamsStore.test.js`.
     - Bước làm: SQLite `writeRosterWithSync` gọi ghi roster như cũ, trả `mstSync: { status:'unsupported', updatedRows:0, historyCount:0 }`; noop ném lỗi như hàm khác.
     - Nghiệm thu: test SQLite cũ PASS.
@@ -1560,7 +1560,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.2, 3.15_
     - _Requirements: 2.25, 3.2, 3.15_
 
-  - [~] 8.9 `TeamsService.replaceRoster` dùng `writeRosterWithSync`
+  - [x] 8.9 `TeamsService.replaceRoster` dùng `writeRosterWithSync`
     - File: sửa `server-v4/src/modules/teams/teamsService.ts`; sửa `tests/server-v4/postgresTeamsRoute.test.js`.
     - Bước làm: `replaceRoster` gọi `store.writeRosterWithSync(roster, { actor: actor.username })` và trả `.roster` (phản hồi `/api/v4/teams` giữ nguyên). Cập nhật store giả trong test route (thêm `writeRosterWithSync`).
     - Không được: đổi phản hồi `/api/v4/teams`.
@@ -1569,7 +1569,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.16, 3.2_
 
-  - [~] 8.10 Bộ đọc gán MST: sửa lệch ngày, rơi về tên chụp lại, đọc lịch sử
+  - [x] 8.10 Bộ đọc gán MST: sửa lệch ngày, rơi về tên chụp lại, đọc lịch sử
     - File: sửa `server-v4/src/modules/mst-assignments/mstAssignmentAsyncReader.ts`; sửa `server-v4/src/modules/mst-assignments/postgresMstAssignmentAsyncReader.ts`; sửa `tests/server-v4/postgresMstAssignmentAsyncReader.test.js`.
     - Bước làm (design C.1 "Đọc ra"):
       1. `READ_MST_ASSIGNMENTS_SQL` = đúng câu ở design C.1 (`upper(ma.valid_during) - 1`, `COALESCE` về cột tên).
@@ -1593,7 +1593,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.1, 3.12; Property 7_
     - _Requirements: 2.13, 2.18, 2.28, 3.1_
 
-  - [~] 8.11 Service và controller gán MST: `applyChanges`, `syncCompanyNames`, `listHistory`
+  - [x] 8.11 Service và controller gán MST: `applyChanges`, `syncCompanyNames`, `listHistory`
     - File: sửa `server-v4/src/modules/mst-assignments/mstAssignmentsService.ts`; sửa `server-v4/src/modules/mst-assignments/MstAssignmentsController.ts`; tạo `tests/server-v4/mstAssignmentsService.test.js`.
     - Bước làm: service nhận thêm `store?: MstAssignmentsStore`, `authStore?` (giữ tham số cũ); `requireManage(actor)` giống `HqAgenciesService.requireManage` (`mstEdit` hoặc `accountManage`; thiếu đăng nhập 401 "Bạn cần đăng nhập để thao tác gán MST.", thiếu quyền 403 "Bạn không có quyền cập nhật gán MST."); `applyChanges(actor, body)` (parse `mstBatchBodySchema`, `validateChanges`, `store.applyChanges`); `syncCompanyNames(actor, body)`; `listHistory(actor, query)` (đã đăng nhập; đọc `reader.readHistoryEntries`, lọc theo `mst` nếu có). Controller: ba hàm HTTP; lỗi `MstAssignmentsHttpError` → `{ ok:false, error:{ code, message, details } }`; zod → 400 qua `firstZodIssueMessage(error, 'Dữ liệu gán MST không hợp lệ.')`.
     - Không được: đổi `GET /`, `GET /resolve`.
@@ -1614,7 +1614,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: GET hiện có_
     - _Requirements: 2.13, 2.14, 2.17, 2.18, 2.26, 2.31_
 
-  - [~] 8.12 Route và catalog gán MST
+  - [x] 8.12 Route và catalog gán MST
     - File: sửa `server-v4/src/modules/mst-assignments/mstAssignmentsRoutes.ts`; sửa `server-v4/src/modules/mst-assignments/mst-assignments.module.ts`; sửa `tests/server-v4/postgresMstAssignmentsRoute.test.js`.
     - Bước làm: `buildMstAssignmentsRouter(domainModule, reader, store?, authStore?)`; `store` thiếu → `createUnsupportedMstAssignmentsStore()`; thêm `GET /history`, `POST /batch`, `POST /company-sync` (khai báo trước route có tham số). `module.ts`: thay hai route giữ chỗ `POST /` và `PATCH /:assignmentId` bằng `POST /batch`, `POST /company-sync`; giữ `GET /history`.
     - Không được: sửa `build-v4-app.ts` ở sub-task này (8.13 làm).
@@ -1634,7 +1634,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: trung bình.
     - _Requirements: 2.13, 2.14, 2.17, 2.18, 2.25, 2.26, 2.31_
 
-  - [~] 8.13 Nối store gán MST vào `RuntimePersistence` và app; giới hạn 8 MB cho `/batch`
+  - [x] 8.13 Nối store gán MST vào `RuntimePersistence` và app; giới hạn 8 MB cho `/batch`
     - File: sửa `server-v4/src/persistence/runtimePersistence.ts`; sửa `server-v4/src/app/build-v4-app.ts`; sửa `server-v4/src/app/largeBodyParser.ts`.
     - Bước làm: `RuntimePersistence` thêm `mstAssignmentsStore: MstAssignmentsStore` (PostgreSQL `new PostgresMstAssignmentsStore(pool)`, SQLite `createUnsupportedMstAssignmentsStore()`; các chỗ TS khác dựng `RuntimePersistence` thêm bản unsupported); `build-v4-app.ts` truyền `persistence.mstAssignmentsStore`, `persistence.authStore` cho `buildMstAssignmentsRouter`; `largeBodyParser.ts` thêm `'/api/v4/mst-assignments/batch'` vào `FILE_IMPORT_BODY_PATHS`.
     - Không được: đổi thứ tự mount khác.
@@ -1643,7 +1643,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.13, 2.25_
 
-  - [~] 8.14 Shared-sync: lưu Tổ đội kèm đồng bộ MST và kiểm quyền; đọc lịch sử MST
+  - [x] 8.14 Shared-sync: lưu Tổ đội kèm đồng bộ MST và kiểm quyền; đọc lịch sử MST
     - File: sửa `server-v4/src/app/shared-sync/sharedSyncStorage.ts`; sửa `server-v4/src/app/shared-sync/sharedSyncRoutes.ts`; sửa `tests/server-v4/sharedSyncRoutes.test.js`; sửa `tests/server-v4/sharedSyncStorageWriteGuard.test.js`.
     - Bước làm (design C.6 "Đường shared-sync"):
       1. `writeSharedSyncEntry(persistence, key, value, actor?)` → `{ value, meta? } | undefined`; nhánh `team_roster_v1` gọi `persistence.teamsStore.writeRosterWithSync(roster, { actor: actor?.username ?? 'system' })`, trả `{ value: roster, meta: { mstSync } }`. `writeSharedSyncValue` giữ chữ ký, gọi `writeSharedSyncEntry` và trả `.value`.
@@ -1669,7 +1669,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.1, 3.2, 3.3_
     - _Requirements: 2.16, 2.18, 2.28, 2.31, 3.1, 3.2, 3.3_
 
-  - [~] 8.15 Client: API gán MST
+  - [x] 8.15 Client: API gán MST
     - File: tạo `src/lib/mstAssignmentsApi.js`; tạo `tests/mstAssignmentsApi.test.js`.
     - Bước làm: `createMstAssignmentsApi({ request = requestV4Json } = {})` → `saveMstChanges({ changes, source, detail })` → `POST /api/v4/mst-assignments/batch`; `syncMstCompanyNames(items)` → `POST /api/v4/mst-assignments/company-sync` với `{ items }`.
     - Nghiệm thu: file dưới 50 dòng.
@@ -1678,7 +1678,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.13, 2.17_
 
-  - [~] 8.16 Client store gán MST: gửi lô thay đổi, bỏ ghi shared-sync
+  - [x] 8.16 Client store gán MST: gửi lô thay đổi, bỏ ghi shared-sync
     - File: sửa `src/lib/mstAssignments.js`; sửa `tests/mstAssignmentsStore.test.js`.
     - Bước làm (design C.7 `src/lib/mstAssignments.js`):
       1. Tham số `createMSTAssignmentStore`: bỏ `setItem`, `removeItem`, `legacyMstKey`; thêm `mstApi`, `updateCachedItem`, `refreshSharedKeys`.
@@ -1707,7 +1707,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.8, 3.11, 3.12_
     - _Requirements: 2.13, 2.14, 2.24, 2.27, 3.8, 3.11, 3.12_
 
-  - [~] 8.17 Property test: lô thay đổi gán MST chỉ chứa dòng thật sự đổi
+  - [x] 8.17 Property test: lô thay đổi gán MST chỉ chứa dòng thật sự đổi
     - **Property 1: Expected Behavior** - Áp `buildMstChanges(baseline, next)` lên `baseline` ra đúng `next`; dòng không đổi không bị gửi
     - File: tạo `tests/mstAssignmentChanges.property.test.js`.
     - Bước làm: bộ sinh bảng 0..50 dòng (khóa không trùng), `next` = biến đổi ngẫu nhiên; hàm `applyChanges(baseline, changes)` trong test (theo nghĩa `create`/`update`/`delete`); khẳng định `applyChanges(baseline, buildMstChanges(baseline, next))` bằng `next` (so theo khóa); mọi thay đổi có `expected` bằng đúng dòng baseline; không có thay đổi cho dòng giống hệt. `numRuns: 100`.
@@ -1716,7 +1716,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: trung bình.
     - _Requirements: 2.13_
 
-  - [~] 8.18 `hqAgencies.js`: đồng bộ tên công ty qua endpoint riêng, chạy đủ bước, báo bước lỗi
+  - [x] 8.18 `hqAgencies.js`: đồng bộ tên công ty qua endpoint riêng, chạy đủ bước, báo bước lỗi
     - File: sửa `src/lib/hqAgencies.js`; sửa `tests/hqAgenciesStore.test.js`.
     - Bước làm (design C.7 `src/lib/hqAgencies.js`):
       1. Tham số `upsertMSTRows` đổi thành `syncMstCompanyNames(items) → Promise<{ updated, rows }>`.
@@ -1741,7 +1741,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.13_
     - _Requirements: 2.17, 2.20, 2.26, 3.13_
 
-  - [~] 8.19 Luồng lưu bảng MST kèm Đại lý HQ (`mstSaveFlow.js`)
+  - [x] 8.19 Luồng lưu bảng MST kèm Đại lý HQ (`mstSaveFlow.js`)
     - File: tạo `src/lib/mstSaveFlow.js`; tạo `tests/mstSaveFlow.test.js`.
     - Bước làm (design C.7 `mstSaveFlow.js`): `createMstSaveFlow({ mstStore, hqStore, declarationsWriteApi, getHQAgencies, parseAgencyList, formatAgencyList, updateCachedItem, hqKey })` → `saveMstTable(rows, { actor, detail, baseline })` (5 bước ở design: lỗi MST ném luôn; chỉ MST có Đại lý HQ khác mới `upsertHqAgency`; không bao giờ `deleteHqAgency`; cache `hq_agencies_v1` chỉ cho MST lưu được; `hqStore.syncDeclarationsWithAgencies(changedByMst)`; không gọi `upsertHQAgencies`, không gọi lại lưu MST) và `saveMstRowWithAgency(row, { originalKey, actor, detail })` (kết quả `saveMSTRow` + `{ hq }`). Trả `{ mst:{ changed }, hq:{ saved: string[], failed: [{ mst, message }] } }`.
     - Không được: gọi `deleteHqAgency`; xóa Đại lý HQ của MST không có trong bảng.
@@ -1762,7 +1762,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.13_
     - _Requirements: 2.15, 2.20, 3.13_
 
-  - [~] 8.20 Property test: lưu gán MST chỉ đụng Đại lý HQ của MST đổi
+  - [x] 8.20 Property test: lưu gán MST chỉ đụng Đại lý HQ của MST đổi
     - **Property 6: Bug Condition** - Lưu gán MST chỉ đụng Đại lý HQ của MST đổi
     - File: tạo `tests/mstSaveFlow.hq.property.test.js`.
     - Bước làm: bộ sinh danh mục HQ H (0..30 MST) và bảng MST S (tập con hoặc chồng lấn H, có/không cột Đại lý HQ); `createMstSaveFlow` với store giả; khẳng định: 0 lời gọi `deleteHqAgency`; tập MST được `upsertHqAgency` = tập MST có Đại lý HQ đổi; `mstStore.upsertMSTRows` gọi đúng 1 lần (một vòng); Đại lý HQ của MST không đổi giữ nguyên trong cache. `numRuns: 100`.
@@ -1771,7 +1771,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: trung bình.
     - _Requirements: 2.15, 2.20_
 
-  - [~] 8.21 Client lưu Tổ đội không ghi cache trước; nhận `mstSync`
+  - [x] 8.21 Client lưu Tổ đội không ghi cache trước; nhận `mstSync`
     - File: sửa `src/lib/storageClient.js`; sửa `src/lib/teamRoster.js`; sửa `tests/teamRosterStore.test.js`; sửa `tests/storageClient.test.js`.
     - Bước làm: `storageClient.js` thêm `putSharedStorageItem(key, value) → Promise<{ value, meta }>` (cùng URL và cách gửi với `setItem`, KHÔNG ghi cache trước; đọc JSON; lỗi ném `V4WriteError` qua `requestV4Json` hoặc cùng bảng câu). `setItem` không đổi. `teamRoster.js`: thêm `saveTeamRoster(next, { actor, detail }) → { roster, mstSync }` dùng tham số `writeRemote` (mặc định `putSharedStorageItem`); thành công mới `updateCachedItem(TEAM_KEY, roster)`; `setTeamRoster` gọi `saveTeamRoster` và trả `.roster`.
     - Không được: đổi URL hoặc khóa `team_roster_v1`.
@@ -1791,7 +1791,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.2_
     - _Requirements: 2.16, 2.24, 3.2_
 
-  - [~] 8.22 Nối dây nhóm C trong `storeRuntime.js`
+  - [x] 8.22 Nối dây nhóm C trong `storeRuntime.js`
     - File: sửa `src/lib/storeRuntime.js`; sửa `tests/hqIntegration.test.js`; sửa `tests/automation.flows.test.js`.
     - Bước làm (design C.7 `src/lib/storeRuntime.js`): `createMSTAssignmentStore({ getItem, updateCachedItem, refreshSharedKeys, mstApi: createMstAssignmentsApi(), ... })` không còn `setItem`/`removeItem`; `createHQAgencyStore({ ..., syncMstCompanyNames: async (items) => { const data = await mstApi.syncMstCompanyNames(items); updateCachedItem(MST_KEY, data.rows); return data; } })`; `createTeamRosterStore({ ..., writeRemote: putSharedStorageItem, updateCachedItem })`; export `upsertMSTRows`, `saveMSTRow` gọi `mstSaveFlow.saveMstTable` / `saveMstRowWithAgency` (thay hai wrapper khoảng dòng 948–973); export `saveTeamRoster`; xóa hằng `LEGACY_MST_KEY`. Không tăng dòng ròng (file phải ngắn đi).
     - Không được: đổi tên export cũ.
@@ -1804,7 +1804,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.11, 3.13_
     - _Requirements: 2.13, 2.15, 2.16, 2.17, 2.20, 2.27, 3.11, 3.13_
 
-  - [~] 8.23 Hook lưu bảng Gán MST (kể cả sau import Excel)
+  - [x] 8.23 Hook lưu bảng Gán MST (kể cả sau import Excel)
     - File: sửa `src/components/mst-assignment/hooks/useMSTAssignmentImportSaveWorkspace.js`; sửa `src/components/MSTAssignment.tsx`; sửa `tests/useMSTAssignmentImportSaveWorkspace.test.jsx`.
     - Bước làm (design C.8 hàng 1–2): hook nhận `originalRows`; `onSave`: `const result = await persistRows(rows, { actor, detail, baseline: originalRows })`; lỗi → `alertFn('Lưu thất bại: ' + error.message)`, bảng giữ; `result.hq.failed` có phần tử → nạp lại bảng từ cache, `alertFn('Đã lưu gán MST. Chưa lưu được Đại lý HQ cho ' + n + ' MST: <mst – lý do; ...>. Vui lòng thử lại.')`, không có "Lưu thành công!"; cả hai được → nạp lại, "Lưu thành công!"; `refreshHistory()` sau khi lưu xong. `MSTAssignment.tsx` (quanh dòng 253): truyền `originalRows`. Giữ bước hỏi "Vẫn lưu"/"Hủy" khi có MST nghi sai (3.11).
     - Không được: đổi luồng đọc Excel, xem trước, đánh dấu dòng mới import.
@@ -1825,7 +1825,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.8, 3.11_
     - _Requirements: 2.13, 2.15, 2.26, 3.8, 3.11_
 
-  - [~] 8.24 Hook lưu từng dòng Gán MST
+  - [x] 8.24 Hook lưu từng dòng Gán MST
     - File: sửa `src/components/mst-assignment/hooks/useMSTAssignmentRowCommitWorkspace.js`; sửa `tests/useMSTAssignmentRowCommitWorkspace.test.jsx`.
     - Bước làm (design C.8 hàng 3): `commitRow` thành `async`; `const result = await saveMSTRow(...)`; thêm nhánh `reason === 'stale'` → "Dòng này đã được người khác chỉnh sửa. Vui lòng tải lại trang và thử lại."; lỗi ném → `alertFn(error.message)`; `result.hq?.failed?.length` → thêm câu "Chưa lưu được Đại lý HQ: <lý do>." sau câu thành công. Các câu cũ giữ nguyên.
     - Không được: đổi các câu `conflict`, `invalid`, `not-found`, `no-change`.
@@ -1846,7 +1846,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.8_
     - _Requirements: 2.14, 2.15, 2.26, 3.8_
 
-  - [~] 8.25 Trang Tổ đội: lưu một lần, máy chủ đồng bộ MST
+  - [x] 8.25 Trang Tổ đội: lưu một lần, máy chủ đồng bộ MST
     - File: tạo `src/components/team-manager/teamRosterSaveFlow.js`; sửa `src/components/TeamManager.tsx`; tạo `tests/teamRosterSaveFlow.test.js`.
     - Bước làm (design C.8 hàng TeamManager; tách logic ra hàm thuần để test được vì `TeamManager.tsx` chưa có test component):
       1. `export async function runTeamRosterSave({ roster, actor, detail, saveTeamRoster, refreshSharedKeys, getMSTMap, t })` → `{ message, mstRows }`: `const { roster: saved, mstSync } = await saveTeamRoster(roster, { actor, detail })`; rồi `try { await refreshSharedKeys(['mst_rows_v2','mst_history_v1']) } catch → message "Đã lưu Tổ đội và gán MST nhưng chưa tải lại được danh sách gán MST. Vui lòng tải lại trang."`; `mstRows = getMSTMap()`; message: `mstSync.updatedRows > 0` → `t('team.saveSyncSuccess')`; `mstSync.status === 'unsupported'` → "Đã lưu Tổ đội. Chế độ lưu dự phòng chưa đồng bộ gán MST."; còn lại → `t('team.saveSuccess')`. Lỗi lưu ném lên.
@@ -1868,7 +1868,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.2_
     - _Requirements: 2.16, 2.26, 3.2_
 
-  - [~] 8.26 Trang Đại lý HQ: báo rõ bước kéo theo nào chưa xong
+  - [x] 8.26 Trang Đại lý HQ: báo rõ bước kéo theo nào chưa xong
     - File: sửa `src/components/HQAgencyManager.tsx`; sửa `tests/hqAgencyManager.test.jsx`.
     - Bước làm (design C.7): trong các khối `catch` quanh dòng 785 và 829: `error instanceof HqSaveStepError` → `alert(formatHqSaveStepError(error))`; lỗi khác giữ câu cũ "Không thể lưu cấu hình Đại lý HQ. Vui lòng thử lại.". Không tăng dòng ròng.
     - Không được: dựng câu trong component.
@@ -1881,7 +1881,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.13_
     - _Requirements: 2.17, 3.13_
 
-  - [~] 8.27 Test chặn: thêm khóa `mst_rows_v2`, `mst_history_v1`
+  - [x] 8.27 Test chặn: thêm khóa `mst_rows_v2`, `mst_history_v1`
     - File: sửa `tests/v4SavePathsWriteGuard.test.js`.
     - Bước làm: thêm `'mst_rows_v2'`, `'mst_history_v1'` vào `GUARDED_KEYS`; `'MST_KEY'`, `'MST_HISTORY_KEY'`, `'mstKey'`, `'mstHistoryKey'` vào `GUARDED_IDENTIFIERS`; `'createMSTAssignmentStore'` vào `WIRED_BLOCKS`.
     - Nghiệm thu: PASS, không có vị trí bị bắt.
@@ -1889,7 +1889,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.27_
 
-  - [~] 8.28 Xác nhận test khám phá nhóm C2 đã PASS
+  - [x] 8.28 Xác nhận test khám phá nhóm C2 đã PASS
     - **Property 1: Expected Behavior** - Lưu bền vững, chỉ báo thành công khi máy chủ xác nhận (nhóm C2)
     - **IMPORTANT**: Chạy lại ĐÚNG test của task 1, không viết test mới.
     - File: sửa `tests/helpers/v4SavePathsFixedGroups.js` (chỉ `C2: true`; lúc này mọi cờ đều `true`).
@@ -1898,7 +1898,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.13, 2.14, 2.15, 2.16, 2.18, 2.20, 2.24, 2.27_
 
-  - [~] 8.29 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm C2)
+  - [x] 8.29 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm C2)
     - **Property 2: Preservation** - Hành vi ngoài điều kiện lỗi giữ nguyên
     - **IMPORTANT**: Chạy lại ĐÚNG test của task 2.
     - File: không sửa file nào.
@@ -1907,7 +1907,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 3.1, 3.2, 3.8, 3.11, 3.12, 3.13_
 
-  - [~] 8.30 Script nghiệm thu nhóm C2
+  - [x] 8.30 Script nghiệm thu nhóm C2
     - File: tạo `.cutover/accept-save-paths-c2.mjs`.
     - Bước làm:
       1. Trước `save` (trong pha `save`): `SELECT count(*) FROM mst_assignments WHERE NOT upper_inf(valid_during)` > 0 → dừng với `ok:false` "cần so tay quy ước ngày cuối" (design §Dữ liệu đang có, mục 3).
@@ -1921,7 +1921,8 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: khó (ba trang, nhiều bước khôi phục).
     - _Requirements: 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.26, 2.27, 2.31_
 
-  - [~] 8.31 Checkpoint nhóm C2
+  - [x] 8.31 Checkpoint nhóm C2
+    - Ghi chú 2026-11-26 (Devin): CP-10 chạy bằng `.cutover/accept-save-paths-c2-api.mjs` (chỉ gọi API; 8.30 không viết bản Playwright, hành vi màn hình do test hook 8.23–8.26 kiểm). Khác với mô tả sub-task, có chủ đích: (1) 8.21: `putSharedStorageItem` đặt ở file mới `src/lib/sharedStorageWrite.js` thay vì `storageClient.js`; khi `storageClient.js` import `v4WriteRequest.js`, các test mock `@/auth/localAuth.js` rồi nạp `storageClient.js` bằng `importActual` (rules, hqIntegration, kpiAdjustments...) không còn nhận lệnh ghi qua mock. (2) 8.16: `buildMstChanges` có tham số thứ ba `resolveExpected`; store gửi `expected` đúng nguyên văn giá trị máy chủ đang giữ trong cache (client chuẩn hóa gộp khoảng trắng giữa các từ, máy chủ thì không, nếu gửi bản đã chuẩn hóa sẽ bị 409 `mst_row_stale` oan). Đổi ngày hiệu lực ở lưu bảng đi thành `delete` + `create`. (3) 8.19: kết quả có thêm `hq.declarationsError` (Đại lý HQ lưu được nhưng chưa cập nhật lên tờ khai); `saveMstRowWithAgency` trả `ok:true, agencyOnly:true` khi dòng không đổi nhưng Đại lý HQ đổi và lưu được (trước đây wrapper cũng lưu Đại lý HQ ở ca `no-change`). (4) 8.5: thứ tự ghi trong giao dịch là xóa → thêm → sửa → lịch sử (để khóa của dòng vừa xóa dùng lại được trong cùng lô); câu đọc `MST_ROW_PROJECTION_SQL` dùng chung cho store và bộ đọc 8.10. (5) 8.16/8.22: bỏ đường chuyển đổi khóa cũ `mst_rows_v1`; ca test cũ trong `tests/store.test.js` thay bằng ca "không còn chuyển đổi, đọc không ghi gì". `tests/store.test.js`, `tests/hqIntegration.test.js`, `tests/automation.flows.test.js`, `tests/e2e.admin-flows.test.jsx` dùng máy chủ giả `tests/helpers/mstAssignmentsFakeServer.js` (ca e2e.admin-flows không nằm trong danh sách sub-task, lộ ra ở `pnpm test:safe:all`). (6) 8.22/8.26 không đạt yêu cầu "file không dài thêm": `storeRuntime.js` 1015 → 1020 dòng có nội dung (nối `mstSaveFlow`), `HQAgencyManager.tsx` 703 → 706 (nạp lại bảng khi bước kéo theo lỗi để màn hình hiện đúng dữ liệu đã lưu). `TeamManager.tsx` 653 → 648, `mstAssignments.js` 500 → 367. (7) 8.23: thêm câu riêng cho ca Đại lý HQ lưu được nhưng chưa cập nhật lên tờ khai. Chưa làm trong C2, để 11.1 mở bead: client không nạp `team_roster_v1` từ máy chủ lúc mở trang; `/api/storage/team_roster_v1` (legacyCompatShared) chưa kiểm quyền; lô `update` đổi khóa trùng khóa với `create` trong cùng lô sẽ bị DB từ chối 409 (client hiện không sinh lô như vậy). Kết quả: CP-2 client 24 file / 223 pass, server 17 file / 130 pass; `pnpm test:safe:all` 587 file, 3604 pass / 10 skip / 0 fail; migration 015 `appliedCount: 1`, phiên bản 15; nghiệm thu save 6, verify 7, verify sau khởi động lại API 7, failure 11, cleanup 4 kiểm đều đạt; `COUNTS_RESULT` và `PARITY_RESULT` sau cleanup bằng mốc `c2-before`.
     - Chạy CP-1 đến CP-14, tham số:
       - Test client: `tests/mstAssignmentsApi.test.js tests/mstAssignmentsStore.test.js tests/mstAssignmentChanges.property.test.js tests/hqAgenciesStore.test.js tests/mstSaveFlow.test.js tests/mstSaveFlow.hq.property.test.js tests/storageClient.test.js tests/teamRosterStore.test.js tests/hqIntegration.test.js tests/automation.flows.test.js tests/store.test.js tests/useMSTAssignmentImportSaveWorkspace.test.jsx tests/useMSTAssignmentRowCommitWorkspace.test.jsx tests/teamRosterSaveFlow.test.js tests/hqAgencyManager.test.jsx tests/hqAgencyManagerControls.test.jsx tests/v4SavePathsWriteGuard.test.js tests/declWritePathGuard.test.js tests/v4SavePaths.bugCondition.test.js tests/v4SavePaths.bugCondition.hooks.test.jsx tests/v4SavePaths.preservation.test.js tests/v4SavePaths.preservation.hooks.test.jsx`.
       - Test server: `tests/server-v4/migrationFiles.test.ts tests/server-v4/mstAssignmentSchemas.test.js tests/server-v4/mstAssignmentChanges.test.js tests/server-v4/mstAssignmentHistoryParity.property.test.js tests/server-v4/postgresMstAssignmentsStore.test.js tests/server-v4/mstRosterSync.test.js tests/server-v4/postgresTeamsHqAgenciesStoreTransaction.test.js tests/server-v4/postgresTeamsStoreStableIds.property.test.js tests/server-v4/sqliteTeamsStore.test.js tests/server-v4/postgresTeamsRoute.test.js tests/server-v4/postgresMstAssignmentAsyncReader.test.js tests/server-v4/mstAssignmentsService.test.js tests/server-v4/postgresMstAssignmentsRoute.test.js tests/server-v4/sharedSyncRoutes.test.js tests/server-v4/sharedSyncStorageWriteGuard.test.js tests/server-v4/v4SavePaths.bugCondition.test.js tests/server-v4/v4SavePaths.preservation.test.js`.
