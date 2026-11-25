@@ -77,7 +77,7 @@ describe("mstAssignment exportDataset", () => {
         "Người phụ trách Nhập": "An",
         "Người phụ trách Xuất": "Bình",
         "Tổ đội": "Alpha",
-        "Áp dụng từ ngày": "2025-03-01",
+        "Áp dụng từ ngày": "01/03/2025",
         "Đến hết ngày": "",
         "Trạng thái": "Đang gán",
         "Người gán gần nhất": "lead.alpha",

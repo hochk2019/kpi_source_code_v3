@@ -16,7 +16,10 @@ vi.mock("@/lib/store.js", async () => {
   };
 });
 
-import useMSTAssignmentImportSaveWorkspace from "@/components/mst-assignment/hooks/useMSTAssignmentImportSaveWorkspace.js";
+import useMSTAssignmentImportSaveWorkspace, {
+  collectRowsMstEntries,
+  collectSheetMstWarnings,
+} from "@/components/mst-assignment/hooks/useMSTAssignmentImportSaveWorkspace.js";
 
 function createRowState(row, meta = {}) {
   return {
@@ -46,6 +49,79 @@ function createWorkbookFile(name = "mst-import.xlsx") {
     name,
     arrayBuffer: vi.fn(async () => new ArrayBuffer(16)),
   };
+}
+
+const SHEET_BASE = {
+  company: "Công ty A",
+  person_import: "Lan",
+  person_export: "Bình",
+  team: "OPS",
+  effective_from: "2025-03-01",
+  effective_to: "",
+  status: "assigned",
+};
+
+async function importSheetRows(sheetRows) {
+  const alertFn = vi.fn();
+  const xlsx = {
+    read: vi.fn(() => ({ SheetNames: ["Sheet1"], Sheets: { Sheet1: {} } })),
+    utils: { sheet_to_json: vi.fn(() => sheetRows) },
+  };
+  const { result } = renderHook(() => {
+    const [rows, setRows] = useState([]);
+    const [, setRecentlyImportedKeys] = useState(new Set());
+    const workspace = useMSTAssignmentImportSaveWorkspace({
+      actor: "tester",
+      applyFrom: "",
+      helpers: createHelpers(),
+      isReadOnly: false,
+      refreshHistory: vi.fn(),
+      rows,
+      setOriginalRows: vi.fn(),
+      setRecentlyImportedKeys,
+      setRows,
+      goToFirstPage: vi.fn(),
+      alertFn,
+      xlsx,
+    });
+    return { rows, ...workspace };
+  });
+
+  act(() => {
+    result.current.fileRef.current = { files: [createWorkbookFile()], value: "mst-import.xlsx" };
+  });
+  await act(async () => {
+    await result.current.onImportXLSX();
+  });
+
+  return { result, alertFn, xlsx };
+}
+
+function renderSaveHook({ rows: initialRows, confirmFn, persistRows = vi.fn() }) {
+  const alertFn = vi.fn();
+  const { result } = renderHook(() => {
+    const [rows, setRows] = useState(initialRows);
+    const [, setOriginalRows] = useState([]);
+    const [, setRecentlyImportedKeys] = useState(new Set());
+    const workspace = useMSTAssignmentImportSaveWorkspace({
+      actor: "tester",
+      applyFrom: "",
+      helpers: createHelpers(),
+      isReadOnly: false,
+      refreshHistory: vi.fn(),
+      rows,
+      setOriginalRows,
+      setRecentlyImportedKeys,
+      setRows,
+      goToFirstPage: vi.fn(),
+      alertFn,
+      confirmFn,
+      loadRows: () => [],
+      persistRows,
+    });
+    return { rows, ...workspace };
+  });
+  return { result, alertFn, persistRows };
 }
 
 describe("useMSTAssignmentImportSaveWorkspace", () => {
@@ -243,5 +319,136 @@ describe("useMSTAssignmentImportSaveWorkspace", () => {
     });
     expect(result.current.recentlyImportedKeys.size).toBe(0);
     expect(alertFn).toHaveBeenCalledWith("Lưu thành công!");
+  });
+
+  it("giữ dòng MST nghi sai, thêm số 0 đầu cho MST 9 chữ số và cảnh báo theo số dòng", async () => {
+    const { result, alertFn, xlsx } = await importSheetRows([
+      { ...SHEET_BASE, mst: "0101234567" },
+      { ...SHEET_BASE, mst: "700798384" },
+      { ...SHEET_BASE, mst: "123" },
+    ]);
+
+    await waitFor(() => {
+      expect(result.current.rows).toHaveLength(3);
+    });
+    expect(result.current.rows.map((row) => row.mst).sort()).toEqual(["0101234567", "0700798384", "123"]);
+    expect(alertFn).toHaveBeenCalledWith(
+      "Đọc file thành công: 3 dòng. Bấm Lưu để ghi. Cảnh báo MST (2 dòng, vẫn giữ trong bảng): Dòng 3: 700798384 → 0700798384 (đã thêm số 0 đầu); Dòng 4: 123 (nghi sai định dạng)."
+    );
+    expect(xlsx.read).toHaveBeenCalledWith(expect.anything(), { type: "array", cellNF: true });
+  });
+
+  it("bỏ gạch của MST chi nhánh 13 số và giữ thông báo cũ khi không có MST nghi sai", async () => {
+    const { result, alertFn, xlsx } = await importSheetRows([{ ...SHEET_BASE, mst: "0105817335-001" }]);
+
+    await waitFor(() => {
+      expect(result.current.rows).toHaveLength(1);
+    });
+    expect(result.current.rows[0].mst).toBe("0105817335001");
+    expect(alertFn).toHaveBeenCalledWith("Đọc file thành công: 1 dòng. Bấm Lưu để ghi.");
+    expect(xlsx.read).toHaveBeenCalledWith(expect.anything(), { type: "array", cellNF: true });
+  });
+
+  it("báo không có dữ liệu khi mọi dòng thiếu MST", async () => {
+    const { alertFn } = await importSheetRows([{ ...SHEET_BASE, mst: "" }]);
+
+    expect(alertFn).toHaveBeenCalledWith("Không thấy dữ liệu hợp lệ trong file.");
+  });
+
+  const newRow = (overrides) => createRowState({ ...SHEET_BASE, ...overrides }, { isNew: true });
+
+  it("hỏi xác nhận khi lưu dòng mới có MST nghi sai; chọn Hủy thì không lưu", async () => {
+    const confirmFn = vi.fn(async () => false);
+    const { result, alertFn, persistRows } = renderSaveHook({
+      rows: [newRow({ mst: "123", company: "Cty B" })],
+      confirmFn,
+    });
+
+    await act(async () => {
+      await result.current.onSave();
+    });
+
+    expect(confirmFn).toHaveBeenCalledTimes(1);
+    expect(confirmFn.mock.calls[0][0].startsWith("Có 1 MST nghi sai định dạng: Cty B: 123.")).toBe(true);
+    expect(confirmFn.mock.calls[0][1]).toEqual({ title: "MST nghi sai định dạng", confirmLabel: "Vẫn lưu" });
+    expect(persistRows).not.toHaveBeenCalled();
+    expect(alertFn).not.toHaveBeenCalledWith("Lưu thành công!");
+  });
+
+  it("chọn Vẫn lưu thì lưu như khi không có cảnh báo", async () => {
+    const confirmFn = vi.fn(async () => true);
+    const { result, alertFn, persistRows } = renderSaveHook({
+      rows: [newRow({ mst: "123", company: "Cty B" })],
+      confirmFn,
+    });
+
+    await act(async () => {
+      await result.current.onSave();
+    });
+
+    expect(confirmFn).toHaveBeenCalledTimes(1);
+    expect(persistRows).toHaveBeenCalledTimes(1);
+    expect(alertFn).toHaveBeenCalledWith("Lưu thành công!");
+  });
+
+  it("không hỏi xác nhận cho dòng cũ giữ nguyên MST hoặc dòng mới có MST hợp lệ", async () => {
+    const oldRow = createRowState({ ...SHEET_BASE, mst: "123" }, { originalKey: "123__2025-03-01__", isNew: false });
+    const oldConfirm = vi.fn();
+    const oldCase = renderSaveHook({ rows: [oldRow], confirmFn: oldConfirm });
+
+    await act(async () => {
+      await oldCase.result.current.onSave();
+    });
+
+    const validConfirm = vi.fn();
+    const validCase = renderSaveHook({ rows: [newRow({ mst: "0101234567" })], confirmFn: validConfirm });
+
+    await act(async () => {
+      await validCase.result.current.onSave();
+    });
+
+    expect(oldConfirm).not.toHaveBeenCalled();
+    expect(oldCase.persistRows).toHaveBeenCalledTimes(1);
+    expect(validConfirm).not.toHaveBeenCalled();
+    expect(validCase.persistRows).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("collectRowsMstEntries", () => {
+  it("lấy dòng mới, ghi nhãn thay thế khi thiếu tên công ty", () => {
+    expect(collectRowsMstEntries([{ mst: "1", company: "", __isNew: true }])).toEqual([
+      { where: "(chưa có tên công ty)", raw: "1" },
+    ]);
+  });
+
+  it("bỏ dòng cũ giữ nguyên MST, giữ dòng cũ đã đổi MST", () => {
+    expect(
+      collectRowsMstEntries([
+        { mst: "123", company: "A", __originalKey: "123__2025-03-01__", __isNew: false },
+        { mst: "456", company: "B", __originalKey: "123__2025-03-01__", __isNew: false },
+      ]),
+    ).toEqual([{ where: "B", raw: "456" }]);
+  });
+});
+
+describe("collectSheetMstWarnings", () => {
+  const findCell = (row, key) => row[key];
+
+  it("đánh số dòng theo index + 2 khi thiếu __rowNum__", () => {
+    const warnings = collectSheetMstWarnings([{ mst: "0101234567" }, { mst: "01012345678" }, { mst: "" }], findCell);
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatchObject({ where: "Dòng 3", raw: "01012345678", kind: "invalid" });
+  });
+
+  it("dùng __rowNum__ + 1 của SheetJS khi có", () => {
+    const row = { mst: "123" };
+    Object.defineProperty(row, "__rowNum__", { value: 9 });
+
+    expect(collectSheetMstWarnings([row], findCell)[0]).toMatchObject({ where: "Dòng 10" });
+  });
+
+  it("không ném lỗi với null", () => {
+    expect(collectSheetMstWarnings(null, findCell)).toEqual([]);
   });
 });

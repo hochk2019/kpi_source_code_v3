@@ -2,6 +2,14 @@ import { useCallback, useRef, useState } from "react";
 
 import { loadXlsx } from "@/lib/loadXlsx.js";
 import { getMSTMap, upsertMSTRows } from "@/lib/store.js";
+import {
+  MST_SAVE_CONFIRM,
+  buildMstSaveConfirmMessage,
+  classifyMst,
+  collectMstWarnings,
+  formatMstImportWarnings,
+} from "@/lib/mstValidation.js";
+import { normalizeWorkbookCellText } from "@/components/dataImporter/workbookCellText.js";
 import { sortMSTRows } from "@/components/mst-assignment/model/displaySelectors.js";
 
 export function appendImportedKeys(prev, keys = []) {
@@ -58,10 +66,20 @@ export function mergeImportedRows(existingRows, importedRows, helpers) {
   };
 }
 
-function mapSheetRows(jsonRows, { applyFrom, findCell, normalizeStatusLabel, tidyMST, toISO }) {
+/** Cảnh báo MST theo dòng file (QĐ-4): không bỏ dòng, chỉ báo. Số dòng = __rowNum__ + 1 của SheetJS, nếu thiếu thì index + 2 (dòng 1 là header). */
+export function collectSheetMstWarnings(jsonRows, findCell) {
+  return collectMstWarnings(
+    (jsonRows || []).map((row, index) => ({
+      where: `Dòng ${Number.isInteger(row?.__rowNum__) ? row.__rowNum__ + 1 : index + 2}`,
+      raw: findCell(row, "mst"),
+    }))
+  );
+}
+
+function mapSheetRows(jsonRows, { applyFrom, findCell, normalizeStatusLabel, toISO }) {
   return jsonRows
     .map((row) => {
-      const mst = tidyMST(findCell(row, "mst"));
+      const mst = classifyMst(findCell(row, "mst")).normalized;
       if (!mst) return null;
 
       return {
@@ -76,6 +94,13 @@ function mapSheetRows(jsonRows, { applyFrom, findCell, normalizeStatusLabel, tid
       };
     })
     .filter(Boolean);
+}
+
+/** Dòng mới hoặc đã đổi MST so với lúc tải: cần kiểm MST trước khi lưu. */
+export function collectRowsMstEntries(rows) {
+  return (rows || [])
+    .filter((row) => row?.__isNew || !String(row?.__originalKey ?? "").startsWith(`${row?.mst ?? ""}__`))
+    .map((row) => ({ where: String(row?.company ?? "").trim() || "(chưa có tên công ty)", raw: row?.mst }));
 }
 
 function hasValidDateRange(row) {
@@ -101,6 +126,9 @@ export default function useMSTAssignmentImportSaveWorkspace({
   alertFn = typeof window !== "undefined" && typeof window.alert === "function"
     ? window.alert.bind(window)
     : NOOP_ALERT,
+  confirmFn = typeof window !== "undefined" && typeof window.confirm === "function"
+    ? (message) => Promise.resolve(window.confirm(message))
+    : () => Promise.resolve(true),
   loadRows = getMSTMap,
   persistRows = upsertMSTRows,
   xlsx = null,
@@ -143,18 +171,19 @@ export default function useMSTAssignmentImportSaveWorkspace({
     try {
       const activeXlsx = xlsx ?? (await xlsxLoader());
       const buffer = await file.arrayBuffer();
-      const workbook = activeXlsx.read(buffer, { type: "array" });
+      const workbook = activeXlsx.read(buffer, { type: "array", cellNF: true });
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      normalizeWorkbookCellText(sheet, activeXlsx);
       const jsonRows = activeXlsx.utils.sheet_to_json(sheet, {
         defval: "",
         raw: false,
       });
+      const mstWarnings = collectSheetMstWarnings(jsonRows, helpers.findCell);
 
       const mappedRows = mapSheetRows(jsonRows, {
         applyFrom,
         findCell: helpers.findCell,
         normalizeStatusLabel: helpers.normalizeStatusLabel,
-        tidyMST: helpers.tidyMST,
         toISO: helpers.toISO,
       });
 
@@ -180,7 +209,7 @@ export default function useMSTAssignmentImportSaveWorkspace({
       setRows(nextRows);
       goToFirstPage();
       markRecentlyImported(newRowKeys);
-      alertFn(`Đọc file thành công: ${sanitizedRows.length} dòng. Bấm Lưu để ghi.`);
+      alertFn(`Đọc file thành công: ${sanitizedRows.length} dòng. Bấm Lưu để ghi.${mstWarnings.length ? ` Cảnh báo MST (${mstWarnings.length} dòng, vẫn giữ trong bảng): ${formatMstImportWarnings(mstWarnings)}.` : ""}`);
     } catch (error) {
       console.error(error);
       alertFn("Không thể đọc file .xlsx — kiểm tra lại định dạng.");
@@ -201,11 +230,14 @@ export default function useMSTAssignmentImportSaveWorkspace({
     xlsxLoader,
   ]);
 
-  const onSave = useCallback(() => {
+  const onSave = useCallback(async () => {
     if (isReadOnly) {
       alertFn("Bạn không có quyền lưu bảng MST.");
       return;
     }
+
+    const mstWarning = buildMstSaveConfirmMessage(collectRowsMstEntries(rows));
+    if (mstWarning && !(await confirmFn(mstWarning, MST_SAVE_CONFIRM))) return;
 
     try {
       persistRows(rows, {
@@ -232,6 +264,7 @@ export default function useMSTAssignmentImportSaveWorkspace({
   }, [
     actor,
     alertFn,
+    confirmFn,
     helpers,
     isReadOnly,
     loadRows,

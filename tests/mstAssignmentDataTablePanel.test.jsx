@@ -219,6 +219,10 @@ describe("MstAssignmentDataTablePanel", () => {
 
     expect(screen.getAllByText(/Mới import/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Đã chỉnh sửa/i)).toBeInTheDocument();
+    // Nhãn nằm trong khối xuống dòng riêng dưới MST (không đè cột Công ty, nghiệm thu 6.1).
+    const badges = screen.getByText(/Đã chỉnh sửa/i).closest('[data-testid="mst-row-badges"]');
+    expect(badges).toHaveClass('flex-wrap');
+    expect(badges).toHaveTextContent(/Mới import/i);
     expect(screen.getAllByText(/Trùng gán/i).length).toBeGreaterThan(0);
     expect(
       screen.getAllByText(
@@ -299,5 +303,40 @@ describe("MstAssignmentDataTablePanel", () => {
     expect(screen.getByText(/Gợi ý xử lý nhanh:/i)).toBeInTheDocument();
     expect(screen.getByText(/Giữ 1 dòng hiện hành và chốt ngày kết thúc cho các dòng còn lại\./i)).toBeInTheDocument();
     expect(screen.getByText(/Nếu đang bàn giao, hãy chuyển người phụ trách sang dòng mới nhất rồi khóa giai đoạn cũ\./i)).toBeInTheDocument();
+  });
+
+  const LABEL_ROW = {
+    company: "Công ty A",
+    person_import: "",
+    person_export: "",
+    team: "Đội A",
+    effective_from: "2024-01-01",
+    effective_to: "",
+  };
+
+  it("hiển thị nhãn 'Không có MST' cho MST 9999999999998", () => {
+    renderPanel({ pageRows: [{ ...LABEL_ROW, mst: "9999999999998" }], filteredCount: 1 });
+
+    expect(screen.getByText("Không có MST")).toBeInTheDocument();
+  });
+
+  it("hiển thị ngày dd/mm/yyyy ở dòng chỉ đọc, ô sửa vẫn giữ ISO (cng-uj0)", () => {
+    const row = { ...LABEL_ROW, mst: "0101234567", effective_from: "2026-07-05", effective_to: "2026-12-31" };
+    renderPanel({ pageRows: [row], filteredCount: 1, isReadOnly: true });
+
+    expect(screen.getByText("05/07/2026")).toBeInTheDocument();
+    expect(screen.getByText("31/12/2026")).toBeInTheDocument();
+    expect(screen.queryByText("2026-07-05")).toBeNull();
+    expect(row.effective_from).toBe("2026-07-05");
+
+    cleanup();
+    renderPanel({ pageRows: [row], filteredCount: 1 });
+    expect(screen.getByDisplayValue("2026-07-05")).toHaveAttribute("type", "date");
+  });
+
+  it("không hiển thị nhãn 'Không có MST' cho MST thường", () => {
+    renderPanel({ pageRows: [{ ...LABEL_ROW, mst: "0101234567" }], filteredCount: 1 });
+
+    expect(screen.queryByText("Không có MST")).toBeNull();
   });
 });

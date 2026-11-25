@@ -14,9 +14,11 @@ vi.mock("@/lib/store.js", async () => {
 
 import {
   clampColumnWidth,
+  collectAgencyMstEntries,
   computeRowState,
   createEmptyDraft,
   formatHistoryTimestamp,
+  mapAgencyImportRows,
   mergeRows,
   readDraftsFromStore,
   suggestCompanyByMST,
@@ -146,5 +148,69 @@ describe("hqAgencyManagerModel", () => {
   it("formats history timestamps and leaves invalid values unchanged", () => {
     expect(formatHistoryTimestamp("not-a-date")).toBe("not-a-date");
     expect(formatHistoryTimestamp("2026-03-27T10:15:00.000Z")).toMatch(/2026|27/);
+  });
+});
+
+describe("mapAgencyImportRows", () => {
+  const summarize = (json) => {
+    const { mapped, warnings } = mapAgencyImportRows(json);
+    return {
+      msts: mapped.map((row) => row.mst),
+      warnings: warnings.map((warning) => [warning.where, warning.raw, warning.leadingZeroLost]),
+    };
+  };
+
+  it("giữ dòng MST nghi sai, thêm số 0 đầu cho MST 9 chữ số và bỏ dòng thiếu MST", () => {
+    const json = [
+      { MST: "0201234567", "Công ty": "Alpha", "Đại lý HQ": "AIR" },
+      { MST: "301234567", "Công ty": "Beta", "Đại lý HQ": "AIR" },
+      { MST: "123", "Công ty": "Gamma" },
+      { MST: "", "Công ty": "Delta" },
+    ];
+
+    expect(summarize(json)).toEqual({
+      msts: ["0201234567", "0301234567", "123"],
+      warnings: [
+        ["Dòng 3", "301234567", true],
+        ["Dòng 4", "123", false],
+      ],
+    });
+    expect(mapAgencyImportRows(json).mapped[0]).toEqual({
+      mst: "0201234567",
+      company: "Alpha",
+      agents: ["AIR"],
+      agent: "AIR",
+    });
+  });
+
+  it("nhận MST không có MST và MST chi nhánh có gạch mà không cảnh báo", () => {
+    expect(
+      summarize([
+        { MST: "9999999999998", "Công ty": "Cá nhân" },
+        { MST: "0105817335-001", "Công ty": "CN Hà Nội" },
+      ]),
+    ).toEqual({ msts: ["9999999999998", "0105817335001"], warnings: [] });
+  });
+
+  it("trả mảng rỗng khi đầu vào không phải mảng", () => {
+    expect(summarize(null)).toEqual({ msts: [], warnings: [] });
+  });
+});
+
+describe("collectAgencyMstEntries", () => {
+  it("chỉ lấy dòng mới hoặc dòng đã đổi MST", () => {
+    expect(
+      collectAgencyMstEntries([
+        { mst: "123", company: "Beta", _isNew: true },
+        { mst: "0201234567", company: "Alpha", _originalMst: "0201234567", _isNew: false },
+      ]),
+    ).toEqual([{ where: "Beta", raw: "123" }]);
+  });
+
+  it("ghi nhãn thay thế khi thiếu tên công ty và không ném lỗi với null", () => {
+    expect(collectAgencyMstEntries([{ mst: "456", _originalMst: "0201234567", _isNew: false }])).toEqual([
+      { where: "(chưa có tên công ty)", raw: "456" },
+    ]);
+    expect(collectAgencyMstEntries(null)).toEqual([]);
   });
 });

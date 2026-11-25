@@ -2,7 +2,7 @@ import React from "react";
 
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 
 import userEvent from "@testing-library/user-event";
 
@@ -30,6 +30,20 @@ const xlsxModuleMock = vi.hoisted(() => ({
   },
 }));
 
+// vitest.setup.js thay useAppDialog bằng stub (alert/confirm resolve ngay). Test hộp thoại MST bật `real` để dùng
+// AppDialogProvider thật (Radix alertdialog); test cũ giữ stub.
+const dialogMode = vi.hoisted(() => ({ real: false }));
+
+vi.mock("@/hooks/useAppDialog.tsx", async () => {
+  const actual = await vi.importActual("@/hooks/useAppDialog.tsx");
+  const { createElement } = await vi.importActual("react");
+  const stub = { alert: () => Promise.resolve(), confirm: () => Promise.resolve(true) };
+  return {
+    useAppDialog: () => (dialogMode.real ? actual.useAppDialog() : stub),
+    AppDialogProvider: (props) => (dialogMode.real ? createElement(actual.AppDialogProvider, props) : props.children),
+  };
+});
+
 vi.mock("@/lib/hqHistoryClient.js", () => ({
   refreshHQHistoryCache: historyMock,
 }));
@@ -50,6 +64,29 @@ vi.mock("@/lib/storageClient.js", async () => {
 });
 
 import { loadXlsx } from "@/lib/loadXlsx.js";
+
+async function importAgencyFile(user) {
+  const { container } = render(<AppDialogProvider><HQAgencyManager canEdit currentUser={{ username: "admin" }} /></AppDialogProvider>);
+  const fileInput = container.querySelector('[data-testid="hq-file-input"]');
+  const fakeFile = new File(["dummy"], "hq.xlsx", {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  fakeFile.arrayBuffer = vi.fn().mockResolvedValue(new ArrayBuffer(8));
+
+  await user.upload(fileInput, fakeFile);
+  await user.click(screen.getByRole("button", { name: /^Import$/i }));
+}
+
+/** Hộp thoại useAppDialog (Radix, role="alertdialog"); tìm bằng selector vì truy vấn role trên cả trang chậm. */
+async function findAppDialog(text) {
+  let dialog = null;
+  await waitFor(() => {
+    dialog = document.querySelector('[role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    if (text) expect(dialog).toHaveTextContent(text);
+  });
+  return dialog;
+}
 
 describe("HQAgencyManager", () => {
   let alertMock;
@@ -73,6 +110,8 @@ describe("HQAgencyManager", () => {
     historyMock.mockClear();
 
     historyMock.mockResolvedValue([]);
+
+    dialogMode.real = false;
   });
 
   afterEach(() => {
@@ -123,6 +162,68 @@ describe("HQAgencyManager", () => {
 
     expect(Array.isArray(saved)).toBe(true);
 
+  });
+
+  it("import giữ dòng MST nghi sai và hiện cảnh báo MST theo số dòng", async () => {
+    dialogMode.real = true;
+    const user = userEvent.setup();
+
+    xlsxModuleMock.utils.sheet_to_json.mockReturnValue([
+      { MST: "0201234567", "Công ty": "Alpha", "Đại lý HQ": "AIR" },
+      { MST: "123", "Công ty": "Beta", "Đại lý HQ": "AIR" },
+    ]);
+
+    await importAgencyFile(user);
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("Alpha")).toBeInTheDocument();
+      expect(screen.getByDisplayValue("Beta")).toBeInTheDocument();
+    });
+
+    const dialog = await findAppDialog();
+
+    expect(dialog).toHaveTextContent(
+      "Cảnh báo MST (1 dòng, vẫn giữ trong bảng): Dòng 3: 123 (nghi sai định dạng).",
+    );
+    expect(xlsxModuleMock.read).toHaveBeenCalledWith(expect.anything(), { type: "array", cellNF: true });
+  });
+
+  it("lưu toàn bảng có MST nghi sai thì hỏi Vẫn lưu/Hủy; Hủy không lưu, Vẫn lưu thì lưu", async () => {
+    dialogMode.real = true;
+    const user = userEvent.setup();
+
+    xlsxModuleMock.utils.sheet_to_json.mockReturnValue([
+      { MST: "0201234567", "Công ty": "Alpha", "Đại lý HQ": "AIR" },
+      { MST: "123", "Công ty": "Beta", "Đại lý HQ": "AIR" },
+    ]);
+
+    await importAgencyFile(user);
+
+    const importNotice = await findAppDialog("Cảnh báo MST");
+    await user.click(within(importNotice).getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+
+    await user.click(screen.getAllByRole("button", { name: /Lưu cấu hình/i })[0]);
+
+    const confirmDialog = await findAppDialog("MST nghi sai định dạng");
+    expect(within(confirmDialog).getByRole("heading", { name: "MST nghi sai định dạng" })).toBeInTheDocument();
+    expect(confirmDialog).toHaveTextContent("Beta: 123");
+    expect(within(confirmDialog).getByRole("button", { name: "Vẫn lưu" })).toBeInTheDocument();
+
+    await user.click(within(confirmDialog).getByRole("button", { name: "Hủy" }));
+    await waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+
+    expect(JSON.parse(sharedGetItem(HQ_KEY) || "[]")).toEqual([]);
+
+    await user.click(screen.getAllByRole("button", { name: /Lưu cấu hình/i })[0]);
+
+    const secondConfirm = await findAppDialog("MST nghi sai định dạng");
+    await user.click(within(secondConfirm).getByRole("button", { name: "Vẫn lưu" }));
+
+    await waitFor(() => {
+      const saved = JSON.parse(sharedGetItem(HQ_KEY) || "[]");
+      expect(saved.map((row) => row.mst).sort()).toEqual(["0201234567", "123"]);
+    });
   });
 
   it("tự động gợi ý tên công ty dựa trên dữ liệu tờ khai khi lưu MST mới", async () => {

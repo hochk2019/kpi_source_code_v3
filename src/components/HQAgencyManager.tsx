@@ -26,16 +26,17 @@ import {
   MIN_COLUMN_WIDTHS,
   DEFAULT_COLUMN_WIDTHS,
   clampColumnWidth,
-  pickCell,
   sanitizeRowModel,
   cloneDraft,
   createEmptyDraft,
   readDraftsFromStore,
   mergeRows,
   computeRowState,
-  suggestCompanyByMST,
+  suggestCompanyByMST, mapAgencyImportRows, collectAgencyMstEntries,
 } from "@/components/hq-agency-manager/hqAgencyManagerModel.js";
 import { loadXlsx } from "@/lib/loadXlsx.js";
+import { normalizeWorkbookCellText } from "@/components/dataImporter/workbookCellText.js";
+import { buildMstSaveConfirmMessage, formatMstImportWarnings, MST_SAVE_CONFIRM } from "@/lib/mstValidation.js";
 
 interface AgencyDraft {
   mst: string;
@@ -697,35 +698,14 @@ export default function HQAgencyManager({ canEdit = true, currentUser = null }: 
       const xlsx = await loadXlsx();
       const buffer = await file.arrayBuffer();
 
-      const wb = xlsx.read(buffer, { type: "array" });
+      const wb = xlsx.read(buffer, { type: "array", cellNF: true });
 
       const sheet = wb.Sheets[wb.SheetNames[0]];
+      normalizeWorkbookCellText(sheet, xlsx);
 
       const json = xlsx.utils.sheet_to_json(sheet, { raw: false, defval: "" });
 
-      const mapped = json
-
-        .map((row: Record<string, string>) => {
-          const mst = normalizeMST(pickCell(row, "mst"));
-
-          if (!mst) return null;
-
-          const company = normalizeStr(pickCell(row, "company"));
-
-          const agents = parseAgencyList(pickCell(row, "agency"));
-
-          return {
-            mst,
-
-            company,
-
-            agents,
-
-            agent: formatAgencyList(agents),
-          };
-        })
-
-        .filter(Boolean);
+      const { mapped, warnings } = mapAgencyImportRows(json);
 
       if (!mapped.length) {
         await alert("Không tìm thấy dữ liệu hợp lệ trong file.");
@@ -737,7 +717,7 @@ export default function HQAgencyManager({ canEdit = true, currentUser = null }: 
 
       setPage(1);
 
-      await alert(`Đã đọc ${mapped.length} dòng từ file. Bấm Lưu để ghi vào hệ thống.`);
+      await alert(`Đã đọc ${mapped.length} dòng từ file.${warnings.length ? ` Cảnh báo MST (${warnings.length} dòng, vẫn giữ trong bảng): ${formatMstImportWarnings(warnings)}.` : ""} Bấm Lưu để ghi vào hệ thống.`);
     } catch (err) {
       console.error("Không thể đọc file Đại lý HQ", err);
 
@@ -796,6 +776,10 @@ export default function HQAgencyManager({ canEdit = true, currentUser = null }: 
 
       return;
     }
+
+    const mstWarning = buildMstSaveConfirmMessage(collectAgencyMstEntries(rows));
+
+    if (mstWarning && !(await confirm(mstWarning, MST_SAVE_CONFIRM))) return;
 
     try {
       await upsertHQAgencies(sanitized, {

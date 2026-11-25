@@ -89,7 +89,7 @@ interface MSTAssignmentProps {
 export default function MSTAssignment({ canEdit = true, currentUser = null }: MSTAssignmentProps) {
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [originalRows, setOriginalRows] = useState<Record<string, unknown>[]>([]);
-  const { alert: appAlert } = useAppDialog();
+  const { alert: appAlert, confirm: appConfirm } = useAppDialog();
   const actor = currentUser?.username || "guest";
   const { initialPageSize, persistPageSize } = useMSTAssignmentPageSize();
   const {
@@ -268,6 +268,7 @@ export default function MSTAssignment({ canEdit = true, currentUser = null }: MS
     setRows,
     goToFirstPage,
     alertFn: appAlert,
+    confirmFn: appConfirm,
   });
 
   const {

@@ -14,6 +14,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover.tsx";
 import { ChevronsUpDown } from "lucide-react";
+import { getMstDisplayLabel } from "@/lib/mstValidation.js";
+import { formatDisplayDate } from "../../../../packages/domain/src/format.js";
 
 export default function MstAssignmentDataTablePanel({
   children = null,
@@ -354,15 +356,23 @@ export default function MstAssignmentDataTablePanel({
                             className="border rounded px-2 py-1 w-full"
                           />
                         )}
-                        {rowIsNewlyImported ? (
-                          <span className="ml-2 inline-flex items-center rounded bg-amber-500/10 px-2 py-0.5 text-xs font-semibold uppercase text-amber-700">
-                            Mới import
-                          </span>
+                        {getMstDisplayLabel(row.mst) ? (
+                          <span className="mt-1 block text-xs text-ds-text-secondary">{getMstDisplayLabel(row.mst)}</span>
                         ) : null}
-                        {isDirty ? (
-                          <span className="ml-2 inline-flex items-center rounded bg-blue-500/10 px-2 py-0.5 text-xs font-semibold uppercase text-blue-700">
-                            Đã chỉnh sửa
-                          </span>
+                        {rowIsNewlyImported || isDirty ? (
+                          // Nhãn xuống dòng dưới MST: cột MST hẹp, nhãn nằm cùng dòng sẽ đè lên cột Công ty.
+                          <div className="mt-1 flex flex-wrap gap-1" data-testid="mst-row-badges">
+                            {rowIsNewlyImported ? (
+                              <span className="inline-flex items-center rounded bg-amber-500/10 px-2 py-0.5 text-xs font-semibold uppercase text-amber-700">
+                                Mới import
+                              </span>
+                            ) : null}
+                            {isDirty ? (
+                              <span className="inline-flex items-center rounded bg-blue-500/10 px-2 py-0.5 text-xs font-semibold uppercase text-blue-700">
+                                Đã chỉnh sửa
+                              </span>
+                            ) : null}
+                          </div>
                         ) : null}
                         {hasConflictSummary ? (
                           <div className="mt-2">
@@ -503,7 +513,7 @@ export default function MstAssignmentDataTablePanel({
                         data-column-key="effective_from"
                       >
                         {rowIsReadOnly ? (
-                          <span>{row.effective_from || "—"}</span>
+                          <span>{formatDisplayDate(row.effective_from) || "—"}</span>
                         ) : (
                           <input
                             type="date"
@@ -528,7 +538,7 @@ export default function MstAssignmentDataTablePanel({
                         data-column-key="effective_to"
                       >
                         {rowIsReadOnly ? (
-                          <span>{row.effective_to || "Hiện tại"}</span>
+                          <span>{formatDisplayDate(row.effective_to) || "Hiện tại"}</span>
                         ) : (
                           <input
                             type="date"

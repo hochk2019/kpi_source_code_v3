@@ -6,6 +6,7 @@ import {
   computeRowState,
   formatHistoryTimestamp,
 } from "@/components/hq-agency-manager/hqAgencyManagerModel.js";
+import { getMstDisplayLabel } from "@/lib/mstValidation.js";
 
 const CARD_SURFACE_CLASS =
   "rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] shadow-sm";
@@ -142,6 +143,9 @@ export default function HQAgencyTable({
                           onChange={(event) => onChangeField(rowIndex, "mst", event.target.value)}
                         />
                       )}
+                      {getMstDisplayLabel(row.mst) ? (
+                        <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{getMstDisplayLabel(row.mst)}</span>
+                      ) : null}
                     </td>
 
                     <td className="px-4 py-3 align-top text-slate-700 dark:text-slate-300" style={getColumnStyle("company")}>

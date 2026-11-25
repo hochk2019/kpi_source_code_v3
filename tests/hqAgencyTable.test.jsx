@@ -110,4 +110,16 @@ describe("HQAgencyTable", () => {
     expect(screen.getByText(/Từ:/i)).toBeInTheDocument();
     expect(screen.getByText(/Bởi: admin/i)).toBeInTheDocument();
   });
+
+  it("hiển thị nhãn 'Không có MST' cho MST 9999999999998", () => {
+    renderTable({ row: createRow({ mst: "9999999999998" }) });
+
+    expect(screen.getByText("Không có MST")).toBeInTheDocument();
+  });
+
+  it("không hiển thị nhãn 'Không có MST' cho MST thường", () => {
+    renderTable();
+
+    expect(screen.queryByText("Không có MST")).toBeNull();
+  });
 });

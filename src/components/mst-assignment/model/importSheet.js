@@ -27,6 +27,14 @@ function excelSerialToISO(value) {
   return `${year}-${month}-${day}`;
 }
 
+function joinISO(year, month, day) {
+  const m = Number(month);
+  const d = Number(day);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return "";
+
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 export const headerAliases = {
   mst: ["mst", "mã số thuế", "ma so thue", "mã số thuế (mst)"],
   company: ["company", "công ty", "ten cong ty", "doanh nghiep"],
@@ -60,22 +68,17 @@ export const toISO = (value) => {
   }
 
   const raw = value.toString().trim();
-  const ddMmYyyy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  const ddMmYyyy = raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/);
   if (ddMmYyyy) {
-    const day = ddMmYyyy[1].padStart(2, "0");
-    const month = ddMmYyyy[2].padStart(2, "0");
-    const year = ddMmYyyy[3];
+    const shortYear = ddMmYyyy[3].length === 2 ? Number(ddMmYyyy[3]) : null;
+    const year = shortYear === null ? ddMmYyyy[3] : `${shortYear < 70 ? 20 : 19}${ddMmYyyy[3]}`;
 
-    return `${year}-${month}-${day}`;
+    return joinISO(year, ddMmYyyy[2], ddMmYyyy[1]);
   }
 
-  const yyyyMmDd = raw.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+  const yyyyMmDd = raw.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
   if (yyyyMmDd) {
-    const year = yyyyMmDd[1];
-    const month = yyyyMmDd[2].padStart(2, "0");
-    const day = yyyyMmDd[3].padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
+    return joinISO(yyyyMmDd[1], yyyyMmDd[2], yyyyMmDd[3]);
   }
 
   return "";

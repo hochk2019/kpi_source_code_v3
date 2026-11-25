@@ -32,6 +32,20 @@ describe("toISO", () => {
     expect(toISO("khong-hop-le")).toBe("");
     expect(toISO(null)).toBe("");
   });
+
+  it.each([
+    ["05/07/2026", "2026-07-05"],
+    ["5-7-2026", "2026-07-05"],
+    ["05.07.2026", "2026-07-05"],
+    ["05/07/26", "2026-07-05"],
+    ["05/07/75", "1975-07-05"],
+    ["2026-07-05", "2026-07-05"],
+    ["2026.07.05", "2026-07-05"],
+    ["13/13/2026", ""],
+    [46208, "2026-07-05"],
+  ])("toISO(%j) → %j (dd.mm.yyyy, năm 2 chữ số, ngày/tháng ngoài khoảng)", (input, expected) => {
+    expect(toISO(input)).toBe(expected);
+  });
 });
 
 describe("findCell", () => {

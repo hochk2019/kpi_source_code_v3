@@ -6,6 +6,7 @@ import {
   parseAgencyList,
   formatAgencyList,
 } from "@/lib/store.js";
+import { classifyMst, collectMstWarnings } from "@/lib/mstValidation.js";
 
 export const PAGE_SIZE = 50;
 
@@ -81,6 +82,28 @@ export function pickCell(row, key) {
   }
 
   return "";
+}
+
+/** Map dòng file Đại lý HQ (QĐ-4): giữ mọi dòng có MST, trả cảnh báo MST nghi sai. */
+export function mapAgencyImportRows(json) {
+  const mapped = [];
+  const entries = [];
+  (Array.isArray(json) ? json : []).forEach((row, index) => {
+    const raw = String(pickCell(row, "mst") ?? "").trim();
+    const mst = classifyMst(raw).normalized;
+    if (!mst) return;
+    const agents = parseAgencyList(pickCell(row, "agency"));
+    mapped.push({ mst, company: normalizeStr(pickCell(row, "company")), agents, agent: formatAgencyList(agents) });
+    entries.push({ where: `Dòng ${Number.isInteger(row?.__rowNum__) ? row.__rowNum__ + 1 : index + 2}`, raw });
+  });
+  return { mapped, warnings: collectMstWarnings(entries) };
+}
+
+/** Dòng mới hoặc đã đổi MST: cần kiểm MST trước khi lưu toàn bảng. */
+export function collectAgencyMstEntries(rows) {
+  return (rows || [])
+    .filter((row) => row?._isNew || normalizeMST(row?.mst) !== normalizeMST(row?._originalMst))
+    .map((row) => ({ where: normalizeStr(row?.company) || "(chưa có tên công ty)", raw: row?.mst }));
 }
 
 export function sanitizeRowModel(row) {

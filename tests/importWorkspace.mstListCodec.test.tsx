@@ -19,6 +19,16 @@ describe('parseMstList', () => {
     expect(r.invalid).toEqual(['abc', '12345', '12345678901']);
   });
 
+  it.each([
+    ['9999999999998', ['9999999999998'], []],
+    ['0105817335-001 0105817335001', ['0105817335001'], []],
+    ['700798384', [], ['700798384']],
+    ['0105.817.335', ['0105817335'], []],
+    ['abc 12345', [], ['abc', '12345']],
+  ])('phân loại bằng classifyMst: %j', (text, values, invalid) => {
+    expect(parseMstList(text)).toEqual({ values, invalid });
+  });
+
   it('chuỗi rỗng hoặc chỉ dấu phân cách', () => {
     expect(parseMstList('')).toEqual({ values: [], invalid: [] });
     expect(parseMstList(' ,\n; - ')).toEqual({ values: [], invalid: [] });

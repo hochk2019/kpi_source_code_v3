@@ -1,3 +1,4 @@
+import { formatDisplayDate } from "../../../../packages/domain/src/format.js";
 import { makeRowKey } from "./rowIdentity.js";
 
 const METADATA_FIELDS = new Set([
@@ -56,8 +57,8 @@ export function buildMSTAssignmentExportRows({
       "Người phụ trách Nhập": item?.person_import || "",
       "Người phụ trách Xuất": item?.person_export || "",
       "Tổ đội": item?.team || "",
-      "Áp dụng từ ngày": item?.effective_from || "",
-      "Đến hết ngày": item?.effective_to || "",
+      "Áp dụng từ ngày": formatDisplayDate(item?.effective_from || ""),
+      "Đến hết ngày": formatDisplayDate(item?.effective_to || ""),
       "Trạng thái": computeStatusDisplay?.(item) || item?.status || "",
       "Người gán gần nhất": metadata?.actor || "",
       "Cập nhật gần nhất": metadata?.timestamp || "",

@@ -1,5 +1,6 @@
+import { classifyMst } from '@/lib/mstValidation.js';
+
 const SPLIT_RE = /[\s,;]+/;
-const MST_RE = /^\d{10}(\d{3})?$/;
 
 export interface ParsedMstList {
   values: string[];
@@ -8,8 +9,9 @@ export interface ParsedMstList {
 
 /**
  * Tách danh sách MST từ chuỗi nhập tay (dấu phẩy, chấm phẩy, khoảng trắng, xuống dòng).
- * Bỏ ký tự `-`, giữ MST 10 hoặc 13 chữ số, bỏ trùng và giữ thứ tự xuất hiện.
- * Giá trị không hợp lệ được trả ở `invalid` (cũng bỏ trùng).
+ * Bỏ ký tự `-`, phân loại bằng `classifyMst`: nhận MST 10 chữ số, 13 chữ số (MST chi nhánh) và
+ * `9999999999998` (không có MST); 9 chữ số vẫn báo sai vì đây là ô nhập tay. Bỏ trùng theo MST
+ * đã chuẩn hóa và giữ thứ tự xuất hiện. Giá trị không hợp lệ được trả ở `invalid` (cũng bỏ trùng).
  */
 export function parseMstList(text: string): ParsedMstList {
   const values: string[] = [];
@@ -19,10 +21,12 @@ export function parseMstList(text: string): ParsedMstList {
   for (const part of String(text ?? '').split(SPLIT_RE)) {
     const token = part.replace(/-/g, '');
     if (!token) continue;
-    if (MST_RE.test(token)) {
-      if (!seenValid.has(token)) {
-        seenValid.add(token);
-        values.push(token);
+    const info = classifyMst(token);
+    const accepted = (info.kind === 'mst10' && !info.leadingZeroLost) || info.kind === 'branch13' || info.kind === 'no_tax_code';
+    if (accepted) {
+      if (!seenValid.has(info.normalized)) {
+        seenValid.add(info.normalized);
+        values.push(info.normalized);
       }
     } else if (!seenInvalid.has(token)) {
       seenInvalid.add(token);
