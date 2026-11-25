@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
+import { toHaveNoViolations } from 'vitest-axe/matchers';
 import { ImportReviewStep } from '@/components/importWorkspace/importWizard/ImportReviewStep';
 import { ImportPreviewTable } from '@/components/importWorkspace/importWizard/ImportPreviewTable';
 import { buildIssuesFileName } from '@/components/importWorkspace/importWizard/ImportIssuesList';
@@ -12,6 +14,7 @@ import type {
   ImportRowAction,
 } from '@/components/importWorkspace/importWorkspaceTypes';
 
+expect.extend({ toHaveNoViolations });
 afterEach(cleanup);
 
 function makeRow(i: number, action: ImportRowAction): ImportPreviewRow {
@@ -163,6 +166,68 @@ describe('ImportIssuesList', () => {
 
   it('tên file theo mẫu loi-nhap-yyyyMMdd-HHmm.csv', () => {
     expect(buildIssuesFileName(new Date(2026, 4, 9, 7, 5))).toBe('loi-nhap-20260509-0705.csv');
+  });
+});
+
+describe('ImportIssuesList tách Dòng lỗi và Cảnh báo (Req 9.4, 9.5, 9.7)', () => {
+  const NORMALIZED = 'Số tờ khai "105 123 456 780" đã được chuyển thành 105123456780.';
+  const WARNINGS_TITLE = '3 dòng có cảnh báo, vẫn được nhập';
+  // Không có `severity` → coi là lỗi dòng (job cũ).
+  const errors = [2, 3].map((rowNumber) => ({
+    rowNumber, code: 'invalid_so_tk' as const, message: `Số tờ khai dòng ${rowNumber} không hợp lệ.`,
+  }));
+  const warnings = [4, 5, 6].map((rowNumber) => ({
+    rowNumber, code: 'so_tk_normalized' as const, severity: 'warning' as const, message: NORMALIZED,
+  }));
+  const summary = (over: Partial<ImportPreview['summary']> = {}) => ({
+    received: 6, toInsert: 4, toUpdate: 0, unchanged: 0, reviewLocked: 0, invalid: 2, filteredByTaxCode: 0, warnings: 3, ...over,
+  });
+
+  it('hai mục có heading riêng; chỉ mục lỗi là alert; axe không vi phạm', async () => {
+    const { container } = render(<Harness preview={makePreview({ issues: [...errors, ...warnings], summary: summary() })} />);
+    expect(screen.getByRole('heading', { name: '2 dòng lỗi sẽ bị bỏ qua' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: WARNINGS_TITLE })).toBeTruthy();
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(within(alerts[0]).getAllByRole('listitem')).toHaveLength(2);
+    expect(alerts[0].textContent).not.toContain('đã được chuyển thành');
+    expect(alerts[0].className).toContain('text-ds-destructive');
+    const region = screen.getByRole('region', { name: WARNINGS_TITLE });
+    expect(within(region).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(region).getByText(`Dòng 4: ${NORMALIZED}`)).toBeTruthy();
+    expect(region.className).toContain('text-ds-warning-text');
+    const off = { enabled: false };
+    const results = await axe(container, {
+      rules: { region: off, 'page-has-heading-one': off, 'landmark-one-main': off, 'color-contrast': off },
+    });
+    expect(results).toHaveNoViolations();
+  });
+
+  it('chỉ có cảnh báo: không hiện mục lỗi và không chặn nút Tiếp tục', () => {
+    render(<Harness preview={makePreview({ issues: warnings, summary: summary({ invalid: 0, toInsert: 1 }) })} />);
+    expect(screen.queryByText(/dòng lỗi sẽ bị bỏ qua/)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText(WARNINGS_TITLE)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Tiếp tục' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('nút "Tải danh sách cảnh báo" tải file canh-bao-nhap-*.csv', () => {
+    const createObjectURL = vi.fn(() => 'blob:w');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const names: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    render(<Harness preview={makePreview({ issues: [...errors, ...warnings], summary: summary() })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách cảnh báo' }));
+    expect(names).toHaveLength(1);
+    expect(names[0].startsWith('canh-bao-nhap-')).toBe(true);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    click.mockRestore();
+  });
+
+  it('tên file cảnh báo theo mẫu canh-bao-nhap-yyyyMMdd-HHmm.csv', () => {
+    expect(buildIssuesFileName(new Date(2026, 4, 9, 7, 5), 'canh-bao-nhap')).toBe('canh-bao-nhap-20260509-0705.csv');
   });
 });
 

@@ -25,6 +25,7 @@ function buildCards(props: ImportPreviewSummaryProps): Card[] {
       { label: stats.reviewLocked, value: result.reviewLocked, hint: stats.reviewLockedHint },
     ];
   }
+  const warnings = summary.warnings ?? 0;
   return [
     { label: stats.received, value: summary.received },
     { label: stats.toInsert, value: summary.toInsert },
@@ -32,14 +33,15 @@ function buildCards(props: ImportPreviewSummaryProps): Card[] {
     { label: stats.unchanged, value: summary.unchanged },
     { label: stats.reviewLocked, value: summary.reviewLocked, hint: stats.reviewLockedHint },
     { label: stats.invalid, value: summary.invalid },
+    ...(warnings > 0 ? [{ label: stats.warnings, value: warnings }] : []),
   ];
 }
 
 export function ImportPreviewSummary(props: ImportPreviewSummaryProps) {
   const cards = buildCards(props);
   const { summary, mode } = props;
-  const gridClass =
-    mode === 'result' ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-6';
+  const previewGrid = cards.length > 6 ? 'grid-cols-2 md:grid-cols-4 lg:grid-cols-7' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-6';
+  const gridClass = mode === 'result' ? 'grid-cols-2 lg:grid-cols-4' : previewGrid;
   return (
     <div className="space-y-2">
       <dl className={`grid gap-3 ${gridClass}`}>

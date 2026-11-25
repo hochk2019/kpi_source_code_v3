@@ -9,7 +9,10 @@ expect.extend({ toHaveNoViolations });
 const mocks = vi.hoisted(() => ({ fetch: vi.fn(), toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock('@/auth/localAuth', () => ({ fetchWithAuth: mocks.fetch }));
 vi.mock('@/shared/toast', () => ({ toast: mocks.toast }));
-vi.mock('@/lib/store.js', () => ({ refreshDeclRowsFromServer: vi.fn(async () => []) }));
+vi.mock('@/lib/store.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  refreshDeclRowsFromServer: vi.fn(async () => []),
+}));
 vi.mock('@/hooks/useAppDialog', () => ({
   useAppDialog: () => ({ alert: vi.fn(), confirm: vi.fn(async () => true) }),
 }));
@@ -68,7 +71,7 @@ const ROUTES: Record<string, unknown> = {
 };
 
 const check = async (container: HTMLElement) => {
-  // Luật cấp trang (h1, landmark) do PageLayout cung cấp; color-contrast không chạy được trong jsdom (A12 có test riêng).
+  // Luật cấp trang: h1 do thanh trên của app shell cung cấp (cng-6u2), landmark do PageLayout; color-contrast không chạy được trong jsdom (A12 có test riêng).
   const off = { enabled: false };
   const results = await axe(container, {
     rules: { region: off, 'page-has-heading-one': off, 'landmark-one-main': off, 'color-contrast': off },

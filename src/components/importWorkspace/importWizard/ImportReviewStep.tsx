@@ -58,6 +58,7 @@ export function ImportReviewStep({
       ) : null}
       {preview.limited ? <ImportErrorSummary tone="warning" title={review.limited} items={[]} /> : null}
       <ImportIssuesList issues={preview.issues} invalidCount={summary.invalid} truncated={preview.issuesTruncated} />
+      <ImportIssuesList severity="warning" issues={preview.issues} invalidCount={summary.warnings ?? 0} truncated={preview.issuesTruncated} />
       <div className="overflow-x-auto">
         <ToggleGroup
           type="single"

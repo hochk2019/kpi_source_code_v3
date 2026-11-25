@@ -11,6 +11,8 @@ export interface ImportPreviewSummary {
   reviewLocked: number;
   invalid: number;
   filteredByTaxCode: number;
+  /** Số dòng có cảnh báo, vẫn được nhập (không cộng vào `received`). Job cũ không có trường này. */
+  warnings?: number;
 }
 
 export interface ImportPreviewRow {
@@ -32,7 +34,9 @@ export interface ImportPreviewRow {
 
 export interface ImportPreviewIssue {
   rowNumber: number | null;
-  code: 'missing_so_tk' | 'invalid_date' | 'invalid_row';
+  code: 'missing_so_tk' | 'invalid_date' | 'invalid_row' | 'invalid_so_tk' | 'so_tk_normalized';
+  /** Thiếu = lỗi dòng (`error`); `warning` = dòng vẫn được nhập. */
+  severity?: 'error' | 'warning';
   message: string;
 }
 

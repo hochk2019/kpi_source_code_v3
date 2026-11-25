@@ -9,6 +9,7 @@ export const REVIEW_COPY = {
       reviewLocked: 'Bị khóa',
       reviewLockedHint: 'Tờ khai đã rà soát, không bị ghi đè',
       invalid: 'Dòng lỗi',
+      warnings: 'Cảnh báo',
     },
     filteredByTaxCode: '{count} dòng bị lọc theo danh sách MST.',
     rowsTruncated: 'Đang hiển thị {shown}/{total} dòng đầu. Số liệu tổng tính trên toàn bộ dữ liệu.',
@@ -17,6 +18,9 @@ export const REVIEW_COPY = {
     issueItem: 'Dòng {row}: {message}',
     issuesTruncated: 'Chỉ liệt kê {shown} lỗi đầu tiên.',
     downloadIssues: 'Tải danh sách dòng lỗi',
+    warningsTitle: '{count} dòng có cảnh báo, vẫn được nhập',
+    warningsTruncated: 'Chỉ liệt kê {shown} cảnh báo đầu tiên.',
+    downloadWarnings: 'Tải danh sách cảnh báo',
     filter: {
       ariaLabel: 'Lọc theo trạng thái',
       all: 'Tất cả ({count})',

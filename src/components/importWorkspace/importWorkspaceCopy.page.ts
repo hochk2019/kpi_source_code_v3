@@ -41,6 +41,7 @@ export const PAGE_COPY = {
     runningInBackground: 'Đồng bộ ECUS tiếp tục chạy nền. Bạn sẽ nhận thông báo khi xong.',
     templateDownloaded: 'Đã tải file mẫu.',
     issuesDownloaded: 'Đã tải danh sách dòng lỗi.',
+    warningsDownloaded: 'Đã tải danh sách cảnh báo.',
     deleteDone: 'Đã xoá {count} tờ khai.',
     restoreDone: 'Đã khôi phục {count} tờ khai.',
     partialSkipped: '{count} tờ khai bị bỏ qua vì đã rà soát hoặc không tìm thấy.',
