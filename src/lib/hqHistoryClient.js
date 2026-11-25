@@ -299,13 +299,17 @@ export async function refreshHQHistoryCache(options = {}) {
 
   const merged = mergeHqHistoryEntries(existing, entries, { limit: HQ_HISTORY_LIMIT });
 
+  const warnSharedWrite = (err) => console.warn('Không thể cập nhật bộ nhớ chia sẻ lịch sử Đại lý HQ', err);
+
   try {
 
-    setSharedItem(HQ_HISTORY_KEY, JSON.stringify(merged));
+    // setSharedItem là async: lỗi ghi (vd. HTTP 404) chỉ bắt được qua .catch, try/catch không bắt (unhandled rejection).
+
+    Promise.resolve(setSharedItem(HQ_HISTORY_KEY, JSON.stringify(merged))).catch(warnSharedWrite);
 
   } catch (err) {
 
-    console.warn('Không thể cập nhật bộ nhớ chia sẻ lịch sử Đại lý HQ', err);
+    warnSharedWrite(err);
 
   }
 

@@ -30,30 +30,34 @@ import cron from 'node-cron';
  */
 
 /**
- * Compute the next execution time from a cron expression using node-cron
- * internals, or return null if unavailable.
+ * Lần chạy kế tiếp của task cron đang chạy, hoặc null.
  *
- * @param {string} cronExpression
- * @param {() => Date} now
+ * Dùng `ScheduledTask.getNextRun()` của node-cron 4 trên chính task của scheduler,
+ * không tạo task tạm: ở node-cron 4 `schedule()` luôn start task (bỏ qua
+ * `{ scheduled: false }`) và task không có `nextDate()`, nên cách cũ để lại một
+ * task chạy ngầm mỗi lần gọi getStatus() và luôn trả null.
+ *
+ * @param {import('node-cron').ScheduledTask | null} task
  * @returns {Date|null}
  */
-function computeNextSyncAt(cronExpression, now) {
+function computeNextSyncAt(task) {
   try {
-    // node-cron v4 exposes a .nextDate() helper on tasks, but for status
-    // reporting when the job may not yet be started we do a lightweight
-    // calculation. We create a temporary task, grab the next date, then stop.
-    const tempTask = cron.schedule(cronExpression, () => {}, { scheduled: false });
-    if (typeof tempTask.nextDate === 'function') {
-      const next = tempTask.nextDate();
-      // node-cron v4 returns a luxon DateTime or a Date depending on version.
-      if (next instanceof Date) return next;
-      if (next && typeof next.toJSDate === 'function') return next.toJSDate();
-      if (next && typeof next.toDate === 'function') return next.toDate();
-    }
-    return null;
+    const next = task && typeof task.getNextRun === 'function' ? task.getNextRun() : null;
+    return next instanceof Date && !Number.isNaN(next.getTime()) ? next : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Dừng hẳn task: `destroy()` của node-cron 4 còn gỡ task khỏi registry toàn cục
+ * (`stop()` để lại task trong registry sau mỗi lần đổi lịch).
+ *
+ * @param {import('node-cron').ScheduledTask} task
+ */
+function disposeCronTask(task) {
+  if (typeof task.destroy === 'function') task.destroy();
+  else task.stop();
 }
 
 /**
@@ -133,7 +137,7 @@ export function createSyncScheduler({ syncFn, logger = console, now = () => new 
    */
   function createCronTask(cronExpression) {
     if (cronTask) {
-      cronTask.stop();
+      disposeCronTask(cronTask);
       cronTask = null;
     }
 
@@ -172,7 +176,7 @@ export function createSyncScheduler({ syncFn, logger = console, now = () => new 
    */
   function stop() {
     if (cronTask) {
-      cronTask.stop();
+      disposeCronTask(cronTask);
       cronTask = null;
     }
     config.enabled = false;
@@ -192,7 +196,7 @@ export function createSyncScheduler({ syncFn, logger = console, now = () => new 
     config = { cronExpression: newCron, enabled: newEnabled };
 
     if (cronTask) {
-      cronTask.stop();
+      disposeCronTask(cronTask);
       cronTask = null;
     }
 
@@ -215,7 +219,7 @@ export function createSyncScheduler({ syncFn, logger = console, now = () => new 
       cronExpression: config.cronExpression,
       enabled: config.enabled,
       lastSyncAt,
-      nextSyncAt: config.enabled ? computeNextSyncAt(config.cronExpression, now) : null,
+      nextSyncAt: config.enabled ? computeNextSyncAt(cronTask) : null,
       syncInProgress,
     };
   }

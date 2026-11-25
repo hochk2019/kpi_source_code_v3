@@ -28,7 +28,8 @@ import {
 
 } from './store.js';
 
-import { getItem as getStorageItem, setItem as setStorageItem } from './storageClient.js';
+// kpi_rules / kpi_rules_history / kpi_rules_legacy_backup chỉ là cache: máy chủ v4 không nhận PUT (404, cng-2bc).
+import { getItem as getStorageItem, updateCachedItem as setCachedStorageItem } from './storageClient.js';
 
 import { fetchWithAuth } from '../auth/localAuth.js';
 import { API_V4_ROUTES } from './apiRoutes.js';
@@ -504,7 +505,7 @@ async function persistCollectionAsync(collection) {
   await persistRules(normalized);
   const activeRule = normalized.sets.find((rule) => rule.id === normalized.activeId) || normalized.sets[0] || null;
   if (activeRule) {
-    setStorageItem(LEGACY_KEY_ACTIVE, JSON.stringify(activeRule)).catch((e) => console.warn(e));
+    setCachedStorageItem(LEGACY_KEY_ACTIVE, JSON.stringify(activeRule));
   }
   return normalized;
 }
@@ -514,7 +515,7 @@ function persistCollectionSync(collection) {
   persistRules(normalized).catch((err) => console.error("Background persistRules failed", err));
   const activeRule = normalized.sets.find((rule) => rule.id === normalized.activeId) || normalized.sets[0] || null;
   if (activeRule) {
-    setStorageItem(LEGACY_KEY_ACTIVE, JSON.stringify(activeRule)).catch((e) => console.warn(e));
+    setCachedStorageItem(LEGACY_KEY_ACTIVE, JSON.stringify(activeRule));
   }
   return normalized;
 }
@@ -602,9 +603,7 @@ function loadRuleCollection() {
         });
 
         try {
-          if (typeof setStorageItem === 'function') {
-            setStorageItem('kpi_rules_legacy_backup', legacyRaw);
-          }
+          setCachedStorageItem('kpi_rules_legacy_backup', legacyRaw);
         } catch (e) {
           console.warn('Backup error:', e);
         }
@@ -635,7 +634,7 @@ export function rollbackLegacyRules() {
   try {
     const backupRaw = getStorageItem('kpi_rules_legacy_backup');
     if (backupRaw) {
-      setStorageItem(LEGACY_KEY_ACTIVE, backupRaw);
+      setCachedStorageItem(LEGACY_KEY_ACTIVE, backupRaw);
       const parsed = JSON.parse(backupRaw);
       const legacyRule = migrateLegacyRule(parsed);
       const defaults = createDefaultRuleSetV2();
@@ -784,7 +783,7 @@ export async function fetchRulesHistoryFromServer({ signal } = {}) {
 
       try {
 
-        setStorageItem(KEY_HISTORY, JSON.stringify(normalized));
+        setCachedStorageItem(KEY_HISTORY, JSON.stringify(normalized));
 
       } catch (err) {
 
@@ -836,7 +835,7 @@ function appendHistory(rule) {
 
   while (history.length > 20) history.pop();
 
-  setStorageItem(KEY_HISTORY, JSON.stringify(history));
+  setCachedStorageItem(KEY_HISTORY, JSON.stringify(history));
 
 }
 

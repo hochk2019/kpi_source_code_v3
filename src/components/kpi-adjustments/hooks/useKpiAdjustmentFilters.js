@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { normalizeName, normalizeStr } from "@/lib/storeCoreHelpers.js";
-import { getItem, setItem } from "@/lib/storageClient.js";
 
+// Sở thích lọc là của từng trình duyệt: lưu localStorage, không ghi shared-sync
+// (máy chủ v4 không nhận khóa này, PUT trả 404 thành unhandled rejection — cng-2bc).
 const KPI_ADJUSTMENT_FILTER_PREFERENCES_KEY = "kpi_adjustment_filter_preferences_v1";
 const FILTER_MONTH_PATTERN = /^\d{4}-\d{2}$/;
 
@@ -29,12 +30,20 @@ function buildDefaultFilterState({ isAuthenticated, currentStaffKey, canApprove 
   };
 }
 
-function readFilterPreferenceMap() {
-  const raw = getItem(KPI_ADJUSTMENT_FILTER_PREFERENCES_KEY);
-  if (!raw) {
-    return {};
-  }
+function getLocalStorage() {
   try {
+    return typeof window !== "undefined" && window.localStorage ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function readFilterPreferenceMap() {
+  try {
+    const raw = getLocalStorage()?.getItem(KPI_ADJUSTMENT_FILTER_PREFERENCES_KEY);
+    if (!raw) {
+      return {};
+    }
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch {
@@ -54,7 +63,11 @@ function writeFilterPreferences(scope, value) {
   }
   const preferenceMap = readFilterPreferenceMap();
   preferenceMap[scope] = value;
-  setItem(KPI_ADJUSTMENT_FILTER_PREFERENCES_KEY, JSON.stringify(preferenceMap));
+  try {
+    getLocalStorage()?.setItem(KPI_ADJUSTMENT_FILTER_PREFERENCES_KEY, JSON.stringify(preferenceMap));
+  } catch {
+    // Hết dung lượng/chế độ riêng tư: bỏ qua, bộ lọc vẫn chạy trong phiên.
+  }
 }
 
 function sanitizeFilterMonth(value, fallback) {

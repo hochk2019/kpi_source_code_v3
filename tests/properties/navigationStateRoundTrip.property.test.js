@@ -33,12 +33,13 @@ function createInMemoryStorage() {
 /**
  * Generate arbitrary JSON-safe values for filter entries.
  * We constrain to values that survive JSON round-trip (no undefined, no functions, no symbols).
+ * `-0` is mapped to `0`: JSON.stringify(-0) is "0", so the store cannot keep the sign (cng-04x).
  */
 const arbJsonValue = fc.letrec((tie) => ({
   value: fc.oneof(
     { depthSize: 'small' },
     fc.string(),
-    fc.double({ noNaN: true, noDefaultInfinity: true }),
+    fc.double({ noNaN: true, noDefaultInfinity: true }).map((value) => (Object.is(value, -0) ? 0 : value)),
     fc.integer(),
     fc.boolean(),
     fc.constant(null),

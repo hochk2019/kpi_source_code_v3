@@ -186,5 +186,16 @@ describe('hqHistoryClient', () => {
 
   });
 
+  it('refreshHQHistoryCache không để lỗi ghi bộ nhớ chia sẻ thành unhandled rejection (HTTP 404 trên runtime Postgres)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    sharedSetItem.mockRejectedValueOnce(new Error('Failed to save hq_history_v1: HTTP 404'));
+
+    await expect(refreshHQHistoryCache({ limit: 50 })).resolves.toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(warn).toHaveBeenCalledWith('Không thể cập nhật bộ nhớ chia sẻ lịch sử Đại lý HQ', expect.any(Error));
+    warn.mockRestore();
+  });
+
 });
 

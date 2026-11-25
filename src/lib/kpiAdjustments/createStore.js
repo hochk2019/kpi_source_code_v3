@@ -23,6 +23,8 @@ export function createKpiAdjustmentStore({
   normalizeStr = (value) => String(value ?? "").trim(),
   normalizeMST = (value) => String(value ?? "").replace(/\D/g, ""),
   roundAdjustmentPoint = (value) => value,
+  saveSettingsRemote = null,
+  updateCachedItem = null,
 } = {}) {
   const helperBag = { normalizeStr };
   const settingsStore = createKpiAdjustmentSettingsStore({
@@ -32,6 +34,8 @@ export function createKpiAdjustmentStore({
     pushAuditLog,
     normalizeStr,
     roundAdjustmentPoint,
+    saveSettingsRemote,
+    updateCachedItem,
   });
 
   const {

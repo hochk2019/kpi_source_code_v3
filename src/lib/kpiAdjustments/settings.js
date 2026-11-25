@@ -7,6 +7,7 @@ import {
   KPI_ADJUSTMENT_CATEGORY_CONFIG,
   normalizeAdjustmentCategoryKey,
 } from "../../../shared/kpiAdjustments.js";
+import { buildSettingsMergePatch } from "./settingsApi.js";
 
 export function safeParse(json, fallback) {
   try {
@@ -59,6 +60,8 @@ export function createKpiAdjustmentSettingsStore({
   pushAuditLog,
   normalizeStr,
   roundAdjustmentPoint,
+  saveSettingsRemote = null,
+  updateCachedItem = null,
 }) {
   const helperBag = { normalizeStr };
 
@@ -135,11 +138,21 @@ export function createKpiAdjustmentSettingsStore({
     };
   }
 
-  async function writeAdjustmentSettings(settings) {
+  async function writeAdjustmentSettings(settings, previous = null) {
     const payload = cloneAdjustmentSettings(settings || {});
-    await setItem(KPI_ADJUSTMENT_SETTINGS_KEY, JSON.stringify(payload));
-    refreshSharedKeys([KPI_ADJUSTMENT_SETTINGS_KEY]);
-    return payload;
+    if (typeof saveSettingsRemote !== "function") {
+      await setItem(KPI_ADJUSTMENT_SETTINGS_KEY, JSON.stringify(payload));
+      refreshSharedKeys([KPI_ADJUSTMENT_SETTINGS_KEY]);
+      return payload;
+    }
+    // v4: lưu qua PUT /api/v4/kpi-adjustments/settings (shared-sync không nhận khóa này).
+    const base = cloneAdjustmentSettings(previous || readAdjustmentSettings());
+    const stored = await saveSettingsRemote(buildSettingsMergePatch(base, payload));
+    const saved = stored && typeof stored === "object" && stored.categories ? cloneAdjustmentSettings(stored) : payload;
+    if (typeof updateCachedItem === "function") {
+      updateCachedItem(KPI_ADJUSTMENT_SETTINGS_KEY, JSON.stringify(saved));
+    }
+    return saved;
   }
 
   function getKpiAdjustmentSettings() {
@@ -300,7 +313,7 @@ export function createKpiAdjustmentSettingsStore({
       updatedBy: actor,
     };
 
-    await writeAdjustmentSettings(next);
+    const saved = await writeAdjustmentSettings(next, base);
 
     if (typeof pushAuditLog === "function") {
       pushAuditLog({
@@ -314,7 +327,7 @@ export function createKpiAdjustmentSettingsStore({
       });
     }
 
-    return cloneAdjustmentSettings(next);
+    return cloneAdjustmentSettings(saved);
   }
 
   return {

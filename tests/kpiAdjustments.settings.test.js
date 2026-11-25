@@ -157,4 +157,63 @@ describe("kpiAdjustment settings helpers", () => {
       }),
     );
   });
+
+  it("saves through the v4 settings API and caches the server document", async () => {
+    const storage = new Map([[KPI_ADJUSTMENT_SETTINGS_KEY, JSON.stringify({
+      categories: { support_misc: { defaultMode: "dynamic", modeUnits: { dynamic: 0.2 } } },
+      autoApprove: { enabled: false, note: null },
+    })]]);
+    const setItem = vi.fn();
+    const serverDoc = {
+      categories: { support_misc: { defaultMode: "dynamic", modeUnits: { dynamic: 0.2, fixed: 12 } } },
+      autoApprove: { enabled: true, note: null, updatedAt: "2026-11-21T00:00:00.000Z", updatedBy: "admin" },
+      updatedAt: "2026-11-21T00:00:00.000Z",
+      updatedBy: "admin",
+    };
+    const saveSettingsRemote = vi.fn(async () => serverDoc);
+    const store = createKpiAdjustmentSettingsStore({
+      getItem: (key) => storage.get(key) ?? null,
+      setItem,
+      refreshSharedKeys: vi.fn(),
+      pushAuditLog: vi.fn(),
+      normalizeStr,
+      roundAdjustmentPoint,
+      saveSettingsRemote,
+      updateCachedItem: (key, value) => storage.set(key, value),
+    });
+
+    const result = await store.saveKpiAdjustmentSettings(
+      { categories: { support_misc: { modeUnits: { fixed: "12" } } }, autoApprove: { enabled: true } },
+      { actor: "admin", permissions: { adjustApprove: true } },
+    );
+
+    expect(setItem).not.toHaveBeenCalled();
+    expect(saveSettingsRemote).toHaveBeenCalledWith({
+      categories: { support_misc: { modeUnits: { fixed: 12 } } },
+      autoApprove: { enabled: true, note: null },
+    });
+    expect(JSON.parse(storage.get(KPI_ADJUSTMENT_SETTINGS_KEY))).toEqual(serverDoc);
+    expect(result.autoApprove.enabled).toBe(true);
+    expect(store.getKpiAdjustmentSettings().categories.support_misc.modeUnits).toEqual({ dynamic: 0.2, fixed: 12 });
+  });
+
+  it("propagates a failed v4 save and keeps the cached settings", async () => {
+    const original = JSON.stringify({ categories: {}, autoApprove: { enabled: false, note: null } });
+    const storage = new Map([[KPI_ADJUSTMENT_SETTINGS_KEY, original]]);
+    const store = createKpiAdjustmentSettingsStore({
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: vi.fn(),
+      refreshSharedKeys: vi.fn(),
+      pushAuditLog: vi.fn(),
+      normalizeStr,
+      roundAdjustmentPoint,
+      saveSettingsRemote: vi.fn(async () => { throw new Error("HTTP 403"); }),
+      updateCachedItem: (key, value) => storage.set(key, value),
+    });
+
+    await expect(
+      store.saveKpiAdjustmentSettings({ autoApprove: { enabled: true } }, { actor: "admin", permissions: { adjustApprove: true } }),
+    ).rejects.toThrow("HTTP 403");
+    expect(storage.get(KPI_ADJUSTMENT_SETTINGS_KEY)).toBe(original);
+  });
 });

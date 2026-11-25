@@ -171,6 +171,10 @@ describe('Property 11: Sync Concurrency Guard', () => {
             now: () => clock.value,
           });
 
+          // Đặt đồng hồ giả ở giữa một giây: tick đầu ở +500ms, sync chạy ở +501ms (setTimeout 0 của
+          // node-cron bị đồng hồ giả đẩy lên 1ms). Nếu đồng hồ đúng mốc giây, tick đầu ở +1000ms và
+          // sync rơi sang +1001ms, ngoài bước 1000ms bên dưới, làm test chập chờn.
+          vi.setSystemTime(Math.ceil(Date.now() / 1000) * 1000 + 500);
           scheduler.start({ cronExpression: '* * * * * *', enabled: true });
 
           // Fire first trigger to start a sync

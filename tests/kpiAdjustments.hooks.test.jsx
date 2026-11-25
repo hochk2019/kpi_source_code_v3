@@ -1,7 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clearStorageCache } from "@/lib/storageClient.js";
+import { clearStorageCache, setItem as sharedSetItem } from "@/lib/storageClient.js";
+
+const FILTER_PREFERENCES_KEY = "kpi_adjustment_filter_preferences_v1";
 
 vi.mock("@/lib/storageClient.js", async () => {
   const actual = await vi.importActual("@/lib/storageClient.js");
@@ -43,6 +45,8 @@ function getCurrentMonth() {
 describe("kpi adjustment hooks", () => {
   beforeEach(() => {
     clearStorageCache();
+    window.localStorage.clear();
+    sharedSetItem.mockClear();
     storeMocks.getKpiAdjustments.mockReset();
     storeMocks.getKpiAdjustmentSettings.mockReset();
     storeMocks.saveKpiAdjustment.mockReset();
@@ -119,6 +123,33 @@ describe("kpi adjustment hooks", () => {
     expect(otherUser.result.current.showMineOnly).toBe(true);
     expect(otherUser.result.current.filterStatus).toBe("all");
     expect(otherUser.result.current.filterMonth).toBe(currentMonth);
+  });
+
+  it("keeps filter preferences in localStorage and never PUTs the key to shared-sync (cng-2bc)", () => {
+    // Máy chủ v4 trả 404 cho khóa này; nếu hook còn gọi setItem, lời hứa bị từ chối sẽ thành unhandled rejection.
+    const originalSetItem = sharedSetItem.getMockImplementation();
+    sharedSetItem.mockRejectedValue(new Error(`Failed to save ${FILTER_PREFERENCES_KEY}: HTTP 404`));
+    try {
+      const { result } = renderHook(() =>
+        useKpiAdjustmentFilters({
+          adjustments: [],
+          staffOptions: [],
+          currentStaffKey: "lan",
+          canApprove: false,
+          isAuthenticated: true,
+        })
+      );
+
+      act(() => {
+        result.current.setFilterStatus("pending");
+      });
+
+      expect(sharedSetItem).not.toHaveBeenCalled();
+      const stored = JSON.parse(window.localStorage.getItem(FILTER_PREFERENCES_KEY));
+      expect(stored["staff:lan"]).toMatchObject({ filterStatus: "pending", showMineOnly: true });
+    } finally {
+      sharedSetItem.mockImplementation(originalSetItem);
+    }
   });
 
   it("initializes form defaults and submits a support adjustment payload", () => {
@@ -246,5 +277,62 @@ describe("kpi adjustment hooks", () => {
     expect(result.current.settingsDraft.support_misc.modeUnits.fixed).toBe("10");
     expect(result.current.settingsDraft.license_support.licensePoints.ZB03).toBe("1.5");
     expect(result.current.settingsDraft.tax_refund_customer.extraUnitPoints).toBe(0.5);
+  });
+
+  function renderSettingsForm(setSettings) {
+    return renderHook(() =>
+      useKpiAdjustmentForm({
+        currentUser: { username: "manager", permissions: { adjustApprove: true, adjustSubmit: true } },
+        settings: { categories: {} },
+        setSettings,
+        filterMonth: getCurrentMonth(),
+        staffDefaults: { staffName: "Lan", teamName: "Team 1" },
+        canApprove: true,
+        canSubmit: true,
+        parseReferences: () => [],
+        setAdjustments: vi.fn(),
+      })
+    );
+  }
+
+  it("waits for the async settings save before reloading settings and closing the dialog", async () => {
+    let resolveSave;
+    storeMocks.saveKpiAdjustmentSettings.mockImplementation(() => new Promise((resolve) => { resolveSave = resolve; }));
+    storeMocks.getKpiAdjustmentSettings.mockReturnValue({ categories: { support_misc: { defaultUnit: 2 } } });
+    const setSettings = vi.fn();
+    const { result } = renderSettingsForm(setSettings);
+
+    act(() => result.current.openSettingsDialog());
+    await act(async () => {
+      result.current.handleSettingsSubmit({ preventDefault: () => {} });
+    });
+    expect(storeMocks.saveKpiAdjustmentSettings).toHaveBeenCalledTimes(1);
+    expect(setSettings).not.toHaveBeenCalled();
+    expect(result.current.settingsOpen).toBe(true);
+
+    await act(async () => {
+      resolveSave({});
+    });
+    expect(setSettings).toHaveBeenCalledWith({ categories: { support_misc: { defaultUnit: 2 } } });
+    expect(result.current.settingsOpen).toBe(false);
+    expect(result.current.settingsSaving).toBe(false);
+  });
+
+  it("shows a failed settings save in the dialog instead of an unhandled rejection", async () => {
+    storeMocks.saveKpiAdjustmentSettings.mockRejectedValue(new Error("Không lưu được cấu hình (HTTP 403)."));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const setSettings = vi.fn();
+    const { result } = renderSettingsForm(setSettings);
+
+    act(() => result.current.openSettingsDialog());
+    await act(async () => {
+      result.current.handleSettingsSubmit({ preventDefault: () => {} });
+    });
+
+    expect(result.current.settingsError).toBe("Không lưu được cấu hình (HTTP 403).");
+    expect(result.current.settingsOpen).toBe(true);
+    expect(result.current.settingsSaving).toBe(false);
+    expect(setSettings).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });

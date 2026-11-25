@@ -34,6 +34,9 @@ vi.mock('xlsx', () => {
 
     read,
 
+    // Parser đọc `xlsx.SSF` (normalizeWorkbookCellText); mock vitest ném lỗi khi truy cập export không khai báo.
+    SSF: {},
+
     utils: { sheet_to_json },
 
   };
@@ -186,11 +189,11 @@ describe('Luồng đăng nhập và import thực tế', () => {
 
 
 
-    const importTab = await screen.findByRole('tab', { name: /Import Data/i }, { timeout: 5000 });
+    const importTab = await screen.findByRole('tab', { name: /Nhập liệu tờ khai/i }, { timeout: 5000 });
 
     await user.click(importTab);
 
-    await user.click(await screen.findByRole('tab', { name: /Import Data/i }));
+    await user.click(await screen.findByRole('tab', { name: /Nhập liệu tờ khai/i }));
 
 
 
@@ -235,7 +238,7 @@ describe('Luồng đăng nhập và import thực tế', () => {
 
     await waitFor(() => expect(screen.getByText(/Xin chào, /i)).toBeInTheDocument());
 
-    const importTabs = await screen.findAllByRole('tab', { name: /Import Data/i }, { timeout: 5000 });
+    const importTabs = await screen.findAllByRole('tab', { name: /Nhập liệu tờ khai/i }, { timeout: 5000 });
     await user.click(importTabs[0]);
 
     await waitFor(() => expect(screen.getAllByText('TK-LOCK-001').length).toBeGreaterThan(0));

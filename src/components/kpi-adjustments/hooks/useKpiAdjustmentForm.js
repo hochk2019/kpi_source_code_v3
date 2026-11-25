@@ -436,17 +436,21 @@ export function useKpiAdjustmentForm({
       }
 
       setSettingsSaving(true);
-      try {
-        saveKpiAdjustmentSettings(payload, { actor, permissions: currentUser?.permissions || {} });
-        setSettings(getKpiAdjustmentSettings());
-        setSettingsOpen(false);
-        setSettingsFocusCategory("");
-      } catch (err) {
-        console.error(err);
-        setSettingsError(err?.message || "Không thể lưu cấu hình mặc định.");
-      } finally {
-        setSettingsSaving(false);
-      }
+      // Lưu là async (PUT máy chủ): chờ xong mới đọc lại cấu hình; lỗi hiện trong hộp thoại, không thành unhandled rejection.
+      Promise.resolve()
+        .then(() => saveKpiAdjustmentSettings(payload, { actor, permissions: currentUser?.permissions || {} }))
+        .then(() => {
+          setSettings(getKpiAdjustmentSettings());
+          setSettingsOpen(false);
+          setSettingsFocusCategory("");
+        })
+        .catch((err) => {
+          console.error(err);
+          setSettingsError(err?.message || "Không thể lưu cấu hình mặc định.");
+        })
+        .finally(() => {
+          setSettingsSaving(false);
+        });
     },
     [actor, canApprove, currentUser?.permissions, setSettings, settingsDraft]
   );

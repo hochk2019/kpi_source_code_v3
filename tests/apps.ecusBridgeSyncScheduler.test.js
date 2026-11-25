@@ -2,6 +2,40 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 
 import { createSyncScheduler } from '../apps/ecus-bridge/src/syncScheduler.js';
 
+// node-cron thật hẹn giờ theo đồng hồ của nó nên khi chạy cả bộ có thể bắn thêm tick (cng-i5p).
+// Thay bằng bản giả: giữ `validate` thật, `schedule` ghi lại task để test tự bắn tick.
+const cronMock = vi.hoisted(() => ({ tasks: [] }));
+
+vi.mock('node-cron', async (importOriginal) => {
+  const actual = await importOriginal();
+  const realCron = actual.default ?? actual;
+  const schedule = vi.fn((expression, handler, options = {}) => {
+    const task = {
+      expression,
+      handler,
+      options,
+      stopped: false,
+      stop: vi.fn(() => {
+        task.stopped = true;
+      }),
+    };
+    cronMock.tasks.push(task);
+    return task;
+  });
+  const fakeCron = { validate: (expression) => realCron.validate(expression), schedule };
+  return { ...fakeCron, default: fakeCron };
+});
+
+/** Task cron của scheduler đang chạy. */
+function activeTasks() {
+  return cronMock.tasks.filter((task) => !task.stopped);
+}
+
+/** Bắn một tick cho mọi task đang chạy; trả promise của các handler. */
+function fireTick() {
+  return Promise.all(activeTasks().map((task) => task.handler()));
+}
+
 describe('SyncScheduler', () => {
   let scheduler;
   let syncFn;
@@ -9,7 +43,7 @@ describe('SyncScheduler', () => {
   let clock;
 
   beforeEach(() => {
-    vi.useFakeTimers();
+    cronMock.tasks.length = 0;
     clock = new Date('2026-06-15T10:00:00Z');
     syncFn = vi.fn(async () => {});
     logger = {
@@ -23,7 +57,7 @@ describe('SyncScheduler', () => {
     if (scheduler && typeof scheduler.stop === 'function') {
       scheduler.stop();
     }
-    vi.useRealTimers();
+    scheduler = null;
   });
 
   function createScheduler(overrides = {}) {
@@ -56,19 +90,24 @@ describe('SyncScheduler', () => {
       const s = createScheduler();
       s.start({ cronExpression: '*/5 * * * *', enabled: true });
       expect(s.isRunning()).toBe(true);
+      expect(activeTasks().map((task) => task.expression)).toEqual(['*/5 * * * *']);
     });
 
     it('does not start when enabled=false', () => {
       const s = createScheduler();
       s.start({ cronExpression: '*/5 * * * *', enabled: false });
       expect(s.isRunning()).toBe(false);
+      expect(activeTasks()).toHaveLength(0);
     });
 
     it('stops a running scheduler', () => {
       const s = createScheduler();
       s.start({ cronExpression: '*/5 * * * *', enabled: true });
+      const [task] = activeTasks();
       s.stop();
       expect(s.isRunning()).toBe(false);
+      expect(task.stop).toHaveBeenCalledTimes(1);
+      expect(activeTasks()).toHaveLength(0);
     });
 
     it('warns on invalid cron expression', () => {
@@ -78,6 +117,7 @@ describe('SyncScheduler', () => {
         expect.stringContaining('invalid cron expression'),
         expect.any(Object),
       );
+      expect(activeTasks()).toHaveLength(0);
     });
   });
 
@@ -106,6 +146,14 @@ describe('SyncScheduler', () => {
       const status = s.getStatus();
       expect(status.nextSyncAt).toBeNull();
     });
+
+    it('does not schedule a new cron task when getStatus is called repeatedly', () => {
+      const s = createScheduler();
+      s.start({ cronExpression: '*/15 * * * *', enabled: true });
+      for (let i = 0; i < 5; i += 1) s.getStatus();
+      expect(cronMock.tasks).toHaveLength(1);
+      expect(activeTasks()).toHaveLength(1);
+    });
   });
 
   describe('updateSchedule — hot-reload (Requirement 9.5)', () => {
@@ -113,11 +161,14 @@ describe('SyncScheduler', () => {
       const s = createScheduler();
       s.start({ cronExpression: '0 */4 * * *', enabled: true });
       expect(s.isRunning()).toBe(true);
+      const [oldTask] = activeTasks();
 
       s.updateSchedule({ cronExpression: '0 */2 * * *', enabled: true });
       const status = s.getStatus();
       expect(status.cronExpression).toBe('0 */2 * * *');
       expect(s.isRunning()).toBe(true);
+      expect(oldTask.stop).toHaveBeenCalled();
+      expect(activeTasks().map((task) => task.expression)).toEqual(['0 */2 * * *']);
       expect(logger.info).toHaveBeenCalledWith(
         expect.stringContaining('hot-reload'),
         expect.any(Object),
@@ -129,6 +180,7 @@ describe('SyncScheduler', () => {
       s.start({ cronExpression: '0 */4 * * *', enabled: true });
       s.updateSchedule({ cronExpression: '0 */4 * * *', enabled: false });
       expect(s.isRunning()).toBe(false);
+      expect(activeTasks()).toHaveLength(0);
     });
   });
 
@@ -138,29 +190,20 @@ describe('SyncScheduler', () => {
       let resolveSync;
       const slowSync = new Promise((resolve) => { resolveSync = resolve; });
       syncFn = vi.fn(() => slowSync);
-
-      const s = createSyncScheduler({
-        syncFn,
-        logger,
-        now: () => clock,
-      });
-      scheduler = s;
+      const s = createScheduler();
 
       s.start({ cronExpression: '* * * * * *', enabled: true });
 
-      // Advance time to trigger the cron
-      await vi.advanceTimersByTimeAsync(1100);
-
-      // syncFn should have been called once
+      // First tick starts the sync, which stays in progress
+      const firstRun = fireTick();
       expect(syncFn).toHaveBeenCalledTimes(1);
+      expect(s.getStatus().syncInProgress).toBe(true);
 
-      // Advance time again — the first sync is still running
-      await vi.advanceTimersByTimeAsync(1100);
+      // Second tick while the first sync is still running
+      await fireTick();
 
       // syncFn should NOT have been called a second time (concurrency guard)
       expect(syncFn).toHaveBeenCalledTimes(1);
-
-      // Warning should have been logged about skipping
       expect(logger.warn).toHaveBeenCalledWith(
         expect.stringContaining('already in progress'),
         expect.any(Object),
@@ -168,29 +211,25 @@ describe('SyncScheduler', () => {
 
       // Resolve the sync and check status returns to idle
       resolveSync();
-      await vi.advanceTimersByTimeAsync(0);
+      await firstRun;
+      expect(s.getStatus().syncInProgress).toBe(false);
     });
 
     it('allows next trigger after previous sync completes', async () => {
-      syncFn = vi.fn(async () => {});
-
-      const s = createSyncScheduler({
-        syncFn,
-        logger,
-        now: () => clock,
-      });
-      scheduler = s;
-
+      const s = createScheduler();
       s.start({ cronExpression: '* * * * * *', enabled: true });
 
       // First trigger
-      await vi.advanceTimersByTimeAsync(1100);
+      await fireTick();
       expect(syncFn).toHaveBeenCalledTimes(1);
 
-      // Second trigger — first sync already completed
-      await vi.advanceTimersByTimeAsync(1100);
-      // >= 2: under CPU load node-cron may fire an extra tick; the guard must not block any.
-      expect(syncFn.mock.calls.length).toBeGreaterThanOrEqual(2);
+      // Second trigger — first sync already completed, the guard must not block it
+      await fireTick();
+      expect(syncFn).toHaveBeenCalledTimes(2);
+      expect(logger.warn).not.toHaveBeenCalledWith(
+        expect.stringContaining('already in progress'),
+        expect.any(Object),
+      );
     });
   });
 
@@ -199,7 +238,7 @@ describe('SyncScheduler', () => {
       const s = createScheduler();
       s.start({ cronExpression: '* * * * * *', enabled: true });
 
-      await vi.advanceTimersByTimeAsync(1100);
+      await fireTick();
 
       const status = s.getStatus();
       expect(status.lastSyncAt).toEqual(clock);
@@ -207,11 +246,10 @@ describe('SyncScheduler', () => {
 
     it('does not update lastSyncAt after failed sync', async () => {
       syncFn = vi.fn(async () => { throw new Error('network error'); });
-      const s = createSyncScheduler({ syncFn, logger, now: () => clock });
-      scheduler = s;
+      const s = createScheduler();
 
       s.start({ cronExpression: '* * * * * *', enabled: true });
-      await vi.advanceTimersByTimeAsync(1100);
+      await fireTick();
 
       const status = s.getStatus();
       expect(status.lastSyncAt).toBeNull();
@@ -223,11 +261,10 @@ describe('SyncScheduler', () => {
 
     it('resets syncInProgress to false even on failure', async () => {
       syncFn = vi.fn(async () => { throw new Error('timeout'); });
-      const s = createSyncScheduler({ syncFn, logger, now: () => clock });
-      scheduler = s;
+      const s = createScheduler();
 
       s.start({ cronExpression: '* * * * * *', enabled: true });
-      await vi.advanceTimersByTimeAsync(1100);
+      await fireTick();
 
       expect(s.getStatus().syncInProgress).toBe(false);
     });
