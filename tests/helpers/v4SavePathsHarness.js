@@ -90,8 +90,10 @@ function compileHandlers(okHandlers) {
 /**
  * Giả `globalThis.fetch`. Handler nhận `{ method, path, query, body, params }` và trả `{ status?, body }`
  * (không trả gì thì dùng phản hồi mặc định).
+ * `mode`: 'ok' | 'fail' (trả `failStatus`) | 'network' (`fetch` ném TypeError như khi mất mạng).
+ * `failOpenPuts`: khi mode khác 'ok', PUT các khóa shared-sync máy chủ vẫn nhận ghi (team_roster_v1...) cũng lỗi theo mode.
  */
-export function installFetchStub({ mode = 'fail', failStatus = 500, guardedPutStatus = 404, okHandlers = {} } = {}) {
+export function installFetchStub({ mode = 'fail', failStatus = 500, guardedPutStatus = 404, okHandlers = {}, failOpenPuts = false } = {}) {
   const calls = [];
   const handlers = compileHandlers(okHandlers);
 
@@ -109,6 +111,11 @@ export function installFetchStub({ mode = 'fail', failStatus = 500, guardedPutSt
     return null;
   }
 
+  function failure() {
+    if (mode === 'network') throw new TypeError('Failed to fetch');
+    return jsonResponse(failStatus, { ok: false, error: { code: 'internal_error', message: 'boom' } });
+  }
+
   function route(call) {
     const storage = STORAGE_PATH.exec(call.path);
     if (storage) {
@@ -117,6 +124,7 @@ export function installFetchStub({ mode = 'fail', failStatus = 500, guardedPutSt
         return jsonResponse(200, { ok: true, key, value: null, raw: null, meta: { requestId: 'stub-request', durationMs: 0 } });
       }
       if (call.method === 'PUT' && OPEN_WRITE_KEYS.has(key)) {
+        if (failOpenPuts && mode !== 'ok') return failure();
         return jsonResponse(200, storageWriteBody(key, call.body));
       }
       if (call.method === 'PUT' && GUARDED_KEY_SET.has(key)) {
@@ -126,9 +134,7 @@ export function installFetchStub({ mode = 'fail', failStatus = 500, guardedPutSt
       }
     }
     if (isDomainWrite(call.method, call.path)) {
-      if (mode === 'fail') {
-        return jsonResponse(failStatus, { ok: false, error: { code: 'internal_error', message: 'boom' } });
-      }
+      if (mode !== 'ok') return failure();
       return runHandler(call) ?? jsonResponse(200, { ok: true, data: call.body ?? {} });
     }
     return runHandler(call) ?? jsonResponse(200, { ok: true });
@@ -153,6 +159,11 @@ export function installFetchStub({ mode = 'fail', failStatus = 500, guardedPutSt
     calls,
     guardedPuts: () => calls.filter((call) => call.method === 'PUT' && guardedKeyOf(call.path)),
     callsTo: (method, regex) => calls.filter((call) => call.method === method && regex.test(call.path)),
+    /** Đổi cách máy chủ giả trả lời cho các lời gọi sau đó (dùng khi một chuỗi thao tác gặp lúc được lúc lỗi). */
+    setMode: (nextMode, nextFailStatus = failStatus) => {
+      mode = nextMode;
+      failStatus = nextFailStatus;
+    },
     restore: () => spy.mockRestore(),
   };
 }

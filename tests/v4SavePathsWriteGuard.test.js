@@ -98,6 +98,23 @@ describe('v4SavePathsWriteGuard (Property 4, yêu cầu 2.27)', () => {
     expect(violations).toEqual([]);
   });
 
+  // v4-save-paths 9.1: cả năm khóa đã ship; danh sách đang áp dụng phải đủ như design, không được rút bớt.
+  it('danh sách chặn đầy đủ năm khóa, tên hằng và khối nối dây của design', () => {
+    expect([...GUARDED_KEYS].sort()).toEqual([...ALL_GUARDED_KEYS].sort());
+    expect([...GUARDED_IDENTIFIERS].sort()).toEqual([...ALL_GUARDED_IDENTIFIERS].sort());
+    expect([...WIRED_BLOCKS].sort()).toEqual([...ALL_WIRED_BLOCKS].sort());
+  });
+
+  it('các module của năm khóa không còn gọi setItem', () => {
+    const libDir = path.join(SRC_DIR, 'lib');
+    const files = [
+      ...listSourceFiles(path.join(libDir, 'kpiAdjustments')),
+      ...['mstAssignments.js', 'rules.js', 'rulesMutations.js', 'rulesPersistence.js', 'importColumnConfig.js'].map((name) => path.join(libDir, name)),
+    ];
+    expect(files.length).toBeGreaterThanOrEqual(6);
+    expect(findHits(files, /setItem\(/)).toEqual([]);
+  });
+
   it('tự kiểm: bộ dò bắt đủ 7 mẫu cấm', () => {
     const samples = [
       "setItem('kpi_rules_v2', x)",
