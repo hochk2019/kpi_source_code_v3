@@ -174,7 +174,7 @@ describe("server-v4 file-preview vs file-commit consistency property", () => {
           expect(summary.received).toBe(
             summary.toInsert + summary.toUpdate + summary.unchanged + summary.reviewLocked + summary.invalid + summary.filteredByTaxCode,
           );
-          expect(issues.length).toBe(summary.invalid);
+          expect(issues.filter((issue) => issue.severity === "error").length).toBe(summary.invalid);
 
           const commit = await request(app)
             .post(COMMIT_ROUTE)

@@ -110,6 +110,50 @@ describe("server-v4 postgres declaration async reader", () => {
     await expect(reader.readDeclarationRows()).resolves.toEqual(fallbackRows);
     expect(fallbackReader.readDeclarationRows).toHaveBeenCalledTimes(1);
   });
+
+  it("reads rows by 11-digit numbers with a parameterized declaration_no filter in batches of 500", async () => {
+    const fallbackReader = createFallbackReader([]);
+    const pool = {
+      query: vi.fn(async (_sql, params) => ({
+        rows: params[0].slice(0, 1).map((declarationNo) => ({ declaration_no: declarationNo, branch_code: "" })),
+      })),
+    };
+    const reader = new PostgresDeclarationAsyncReader(fallbackReader, pool);
+    const soTks = Array.from({ length: 501 }, (_, index) => String(10500000000 + index));
+
+    const rows = await reader.readDeclarationRowsBySoTk(["", ...soTks, soTks[0]]);
+
+    expect(pool.query).toHaveBeenCalledTimes(2);
+    const [sql, params] = pool.query.mock.calls[0];
+    expect(sql).toContain("WHERE d.deleted_at IS NULL AND d.declaration_no = ANY($1::text[])");
+    expect(sql).not.toContain(soTks[0]);
+    expect(params).toEqual([soTks.slice(0, 500)]);
+    expect(pool.query.mock.calls[1][1]).toEqual([soTks.slice(500)]);
+    expect(rows.map((row) => row.so_tk)).toEqual([soTks[0], soTks[500]]);
+    expect(fallbackReader.readDeclarationRows).not.toHaveBeenCalled();
+  });
+
+  it("returns [] without querying when no number is requested", async () => {
+    const pool = { query: vi.fn() };
+    const reader = new PostgresDeclarationAsyncReader(createFallbackReader([]), pool);
+
+    await expect(reader.readDeclarationRowsBySoTk(["", ""])).resolves.toEqual([]);
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
+  it("falls back to a full read when the by-number query fails", async () => {
+    const fallbackRows = [{ so_tk: "FALLBACK-TK" }];
+    const fallbackReader = createFallbackReader(fallbackRows);
+    const pool = {
+      query: vi.fn(async () => {
+        throw new Error("postgres unavailable");
+      }),
+    };
+    const reader = new PostgresDeclarationAsyncReader(fallbackReader, pool);
+
+    await expect(reader.readDeclarationRowsBySoTk(["10512345678"])).resolves.toEqual(fallbackRows);
+    expect(fallbackReader.readDeclarationRows).toHaveBeenCalledTimes(1);
+  });
 });
 
 function createFallbackReader(rows) {

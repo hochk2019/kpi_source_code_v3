@@ -1,0 +1,53 @@
+import { describe, expect, it, vi } from 'vitest';
+import { DeclarationsRepository } from '../../server-v4/src/modules/declarations/DeclarationsRepository.ts';
+import type { DeclarationAsyncReader } from '../../server-v4/src/modules/declarations/declarationAsyncReader.ts';
+
+const ROWS = [
+  { so_tk: '10512345678', nhanh: '', date: '2026-07-05' },
+  { so_tk: '10512345678', nhanh: '1', date: '2026-07-05' },
+  { so_tk: '10599999999', nhanh: '', date: '2026-07-05' },
+];
+
+function createRepository() {
+  const readDeclarationRows = vi.fn(async () => ROWS.map((row) => ({ ...row })));
+  const reader = { readDeclarationRows } as unknown as DeclarationAsyncReader;
+  return { repository: new DeclarationsRepository(reader), readDeclarationRows };
+}
+
+describe('DeclarationsRepository.listDeclarationsBySoTk', () => {
+  it('returns every branch of the requested 11-digit numbers', async () => {
+    const { repository } = createRepository();
+    const rows = await repository.listDeclarationsBySoTk(['10512345678']);
+    expect(rows.map((row) => row.key).sort()).toEqual(['10512345678_', '10512345678_1']);
+  });
+
+  it('returns [] without reading when no number is requested', async () => {
+    const { repository, readDeclarationRows } = createRepository();
+    expect(await repository.listDeclarationsBySoTk([])).toEqual([]);
+    expect(await repository.listDeclarationsBySoTk([''])).toEqual([]);
+    expect(readDeclarationRows).not.toHaveBeenCalled();
+  });
+
+  it('returns [] for an unknown number', async () => {
+    const { repository } = createRepository();
+    expect(await repository.listDeclarationsBySoTk(['00000000000'])).toEqual([]);
+  });
+
+  it('uses readDeclarationRowsBySoTk when the reader supports it and returns the same rows as a full read', async () => {
+    const { repository: fullReadRepository } = createRepository();
+    const readDeclarationRows = vi.fn(async () => ROWS.map((row) => ({ ...row })));
+    const readDeclarationRowsBySoTk = vi.fn(async (soTks: string[]) =>
+      ROWS.filter((row) => soTks.includes(row.so_tk)).map((row) => ({ ...row })),
+    );
+    const reader = { readDeclarationRows, readDeclarationRowsBySoTk } as unknown as DeclarationAsyncReader;
+    const repository = new DeclarationsRepository(reader);
+
+    const wanted = ['10512345678', '', '10512345678', '10599999999'];
+    const filtered = await repository.listDeclarationsBySoTk(wanted);
+    expect(readDeclarationRowsBySoTk).toHaveBeenCalledWith(['10512345678', '10599999999']);
+    expect(readDeclarationRows).not.toHaveBeenCalled();
+    const keysOf = (rows: { key: string }[]) => rows.map((row) => row.key).sort();
+    expect(keysOf(filtered)).toEqual(keysOf(await fullReadRepository.listDeclarationsBySoTk(wanted)));
+    expect(keysOf(filtered)).toEqual(['10512345678_', '10512345678_1', '10599999999_']);
+  });
+});

@@ -73,6 +73,24 @@ export class DeclarationsRepository {
     return sanitized.filter((row) => keySet.has(row.key));
   }
 
+  /** Bản ghi cùng Số 11 (mọi nhánh), dùng gộp lệch nhánh khi nhập. Reader không lọc được (SQLite, noop) thì đọc toàn bảng. */
+  async listDeclarationsBySoTk(soTks: string[]): Promise<DeclarationRecord[]> {
+    const wanted = new Set(soTks.filter(Boolean));
+    if (wanted.size === 0) {
+      return [];
+    }
+
+    const reader = this.reader;
+    const raw = typeof reader.readDeclarationRowsBySoTk === 'function'
+      ? await reader.readDeclarationRowsBySoTk([...wanted])
+      : await reader.readDeclarationRows();
+    const sanitized = Array.isArray(raw)
+      ? raw.map((row, index) => sanitizeDeclaration(row, index)).filter((row): row is DeclarationRecord => Boolean(row))
+      : [];
+
+    return sanitized.filter((row) => wanted.has(String(row.so_tk ?? '')));
+  }
+
   async searchDeclarations(rawFilters: unknown = {}): Promise<DeclarationRecord[]> {
     const raw = await this.reader.readDeclarationRows();
     const sanitized = Array.isArray(raw)

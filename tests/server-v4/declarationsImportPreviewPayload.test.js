@@ -57,6 +57,7 @@ describe("toImportPreviewPayload", () => {
       reviewLocked: 1,
       invalid: 0,
       filteredByTaxCode: 0,
+      warnings: 0,
     });
     expect(payload.source).toBe("ecus");
     expect(payload.rowsTruncated).toBe(false);
@@ -91,6 +92,36 @@ describe("toImportPreviewPayload", () => {
     expect(payload.issues).toHaveLength(1000);
     expect(payload.issuesTruncated).toBe(true);
     expect(payload.summary.invalid).toBe(1001);
+  });
+
+  it("orders errors before warnings and reports summary.warnings", () => {
+    const issues = [
+      { rowNumber: 2, code: "so_tk_normalized", severity: "warning", message: "w" },
+      { rowNumber: 3, code: "invalid_so_tk", severity: "error", message: "e" },
+    ];
+    const payload = toImportPreviewPayload(makePlan([], { invalid: 1, warnings: 1, issues }), {
+      ...baseOptions,
+      rawRows: [],
+    });
+    expect(payload.issues.map((issue) => issue.rowNumber)).toEqual([3, 2]);
+    expect(payload.summary.warnings).toBe(1);
+  });
+
+  it("keeps errors when 1000+ warnings are truncated", () => {
+    const warnings = Array.from({ length: 1001 }, (_, i) => ({
+      rowNumber: i + 1,
+      code: "so_tk_normalized",
+      severity: "warning",
+      message: "w",
+    }));
+    const error = { rowNumber: 1002, code: "invalid_so_tk", severity: "error", message: "e" };
+    const payload = toImportPreviewPayload(makePlan([], { invalid: 1, warnings: 1001, issues: [...warnings, error] }), {
+      ...baseOptions,
+      rawRows: [],
+    });
+    expect(payload.issues).toHaveLength(1000);
+    expect(payload.issues[0].severity).toBe("error");
+    expect(payload.issuesTruncated).toBe(true);
   });
 
   it("same rawRows give the same 32-char hex hash", () => {

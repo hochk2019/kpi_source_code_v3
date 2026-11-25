@@ -87,7 +87,7 @@ export class DeclarationsFileImportService {
     requireFileImportPermission(actor);
 
     const rows = Array.isArray(request.rows) ? request.rows : [];
-    const plan = await this.importService.buildImportPlan({ rawRows: rows });
+    const plan = await this.importService.buildImportPlan({ rawRows: rows, strictDeclarationNumber: true });
     return toImportPreviewPayload(plan, {
       source: 'file',
       fetched: rows.length,
@@ -133,7 +133,7 @@ export class DeclarationsFileImportService {
     });
 
     try {
-      const plan = await this.importService.buildImportPlan({ rawRows: rows });
+      const plan = await this.importService.buildImportPlan({ rawRows: rows, strictDeclarationNumber: true });
       const runAt = new Date().toISOString();
       await this.store.commitImportedDeclarations({
         entries: plan.commitEntries,

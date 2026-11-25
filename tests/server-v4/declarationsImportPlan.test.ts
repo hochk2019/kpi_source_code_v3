@@ -32,7 +32,8 @@ describe('buildDeclarationImportPlan counters and issues', () => {
   it('reports missing_so_tk with Vietnamese message', async () => {
     const plan = await buildDeclarationImportPlan(makeDeps(), { rawRows: [{ date: '2026-05-08', nhanh: '1' }] });
     expect(plan.invalid).toBe(1);
-    expect(plan.issues).toEqual([{ rowNumber: 1, code: 'missing_so_tk', message: 'Thiếu số tờ khai.' }]);
+    expect(plan.issues).toEqual([{ rowNumber: 1, code: 'missing_so_tk', severity: 'error', message: 'Thiếu số tờ khai.' }]);
+    expect(plan.warnings).toBe(0);
   });
 
   it('reports invalid_date and invalid_row', async () => {
@@ -75,6 +76,90 @@ describe('buildDeclarationImportPlan counters and issues', () => {
     expect(plan.imported).toBe(1);
     expect(plan.skipped).toBe(plan.invalid + plan.filteredByTaxCode + plan.unchanged);
     expect(plan.skipped).toBe(3);
+  });
+
+  it('counts a row as unchanged when the stored record lacks C/O fields the file also lacks (cng-uj0)', async () => {
+    const raw = goodRow('10512345678', { cong_ty: 'DD S4 ECUS', loai_hinh: 'B11', muc_hang: 7 });
+    // Reader PostgreSQL (`buildCanonicalDeclaration`) không trả `co`, `co_codes`.
+    const { co: _co, co_codes: _coCodes, ...stored } = mapImportedDeclaration(raw) as unknown as Existing;
+    const same = await buildDeclarationImportPlan(makeDeps([stored as Existing]), { rawRows: [raw] });
+    expect(same.previewRows[0].changedFields).toEqual([]);
+    expect(same).toMatchObject({ unchanged: 1, updated: 0 });
+    expect(same.commitEntries).toEqual([]);
+
+    const withStaff = await buildDeclarationImportPlan(makeDeps([stored as Existing]), {
+      rawRows: [{ ...raw, nhan_vien: 'DD NV4' }],
+    });
+    expect(withStaff).toMatchObject({ unchanged: 0, updated: 1 });
+    expect(withStaff.previewRows[0].changedFields).toContain('nhan_vien');
+    const coFields = withStaff.previewRows[0].changedFields.filter((field) => /^(co|has_co|co_codes|co_line_count)$/.test(field));
+    expect(coFields).toEqual([]);
+  });
+});
+
+describe('buildDeclarationImportPlan strict declaration number (Nguồn Excel) and import dates', () => {
+  const plan = (rawRows: unknown[], strictDeclarationNumber?: boolean) =>
+    buildDeclarationImportPlan(makeDeps(), { rawRows, strictDeclarationNumber });
+
+  it('reports invalid_so_tk with the raw value for exponent numbers', async () => {
+    const result = await plan([goodRow('1.05123E+11')], true);
+    expect(result.invalid).toBe(1);
+    expect(result.issues[0].code).toBe('invalid_so_tk');
+    expect(result.issues[0].message).toBe(
+      'Số tờ khai "1.05123E+11" không hợp lệ (cần 11 hoặc 12 chữ số, không có chữ hoặc dạng số mũ).',
+    );
+  });
+
+  it.each(['3051234567', 'TK105123456780', 'abc'])('reports invalid_so_tk for %s', async (soTk) => {
+    const result = await plan([goodRow(soTk)], true);
+    expect(result.issues[0].code).toBe('invalid_so_tk');
+  });
+
+  it('normalizes spaced declaration numbers to digits', async () => {
+    const result = await plan([goodRow('105 123 456 780')], true);
+    expect(result.imported).toBe(1);
+    expect(result.previewRows[0].so_tk_full).toBe('105123456780');
+    expect(result.previewRows[0].key).toBe('10512345678_1');
+  });
+
+  it('keeps the old ECUS behavior without strictDeclarationNumber', async () => {
+    const result = await plan([goodRow('3051234567')]);
+    expect(result.imported).toBe(1);
+  });
+
+  it.each([['31/02/2026'], [45843]])('rejects import date %s as invalid_date', async (date) => {
+    const result = await plan([goodRow('105123456780', { date })]);
+    expect(result.issues[0].code).toBe('invalid_date');
+  });
+
+  it('adds a so_tk_normalized warning without dropping the row', async () => {
+    const result = await plan([goodRow('105 123 456 780')], true);
+    expect(result).toMatchObject({ imported: 1, invalid: 0, warnings: 1 });
+    expect(result.issues).toEqual([
+      {
+        rowNumber: 1,
+        code: 'so_tk_normalized',
+        severity: 'warning',
+        message: 'Số tờ khai "105 123 456 780" đã được chuyển thành 105123456780.',
+      },
+    ]);
+
+    const dotted = await plan([goodRow('105.123.456.780')], true);
+    expect(dotted.warnings).toBe(1);
+    expect(dotted.previewRows[0].so_tk_full).toBe('105123456780');
+  });
+
+  it('adds no warning for clean numbers or for ECUS rows', async () => {
+    for (const result of [await plan([goodRow('105123456780')], true), await plan([goodRow('105 123 456 780')])]) {
+      expect(result.warnings).toBe(0);
+      expect(result.issues).toEqual([]);
+    }
+  });
+
+  it('keeps row order in plan issues and counts warnings apart from invalid', async () => {
+    const result = await plan([goodRow('105 123 456 780'), goodRow('1.05123E+11')], true);
+    expect(result).toMatchObject({ invalid: 1, warnings: 1 });
+    expect(result.issues.map((issue) => issue.severity)).toEqual(['warning', 'error']);
   });
 });
 

@@ -2,9 +2,15 @@ import {
   normalizeDeclarationNumber,
   normalizeMst,
   normalizeStr,
-  toIsoDate,
 } from '../../legacy/legacy-normalizers.js';
 import type { DeclarationsRepository } from './DeclarationsRepository.js';
+import { findBranchAliasCandidate, rebindToCandidate, soTksFromKeys } from './declarationsImportBranchAlias.js';
+import {
+  checkImportDeclarationNumber,
+  formatInvalidSoTkMessage,
+  formatSoTkNormalizedMessage,
+  toImportIsoDate,
+} from './declarationsImportFieldParsing.js';
 import {
   buildNewRecordChangedFields,
   cloneRecord,
@@ -20,11 +26,15 @@ import type {
   DeclarationsStore,
 } from './declarationsStore.js';
 
-export type ImportPlanIssueCode = 'missing_so_tk' | 'invalid_date' | 'invalid_row';
+export type ImportPlanIssueCode = 'missing_so_tk' | 'invalid_date' | 'invalid_row' | 'invalid_so_tk' | 'so_tk_normalized';
+
+/** `error`: dòng bị bỏ (đếm vào `invalid`); `warning`: dòng vẫn nhập (đếm vào `warnings`). */
+export type ImportPlanIssueSeverity = 'error' | 'warning';
 
 export type ImportPlanIssue = {
   rowNumber: number | null;
   code: ImportPlanIssueCode;
+  severity: ImportPlanIssueSeverity;
   message: string;
 };
 
@@ -40,6 +50,8 @@ export type ImportPlan = {
   invalid: number;
   filteredByTaxCode: number;
   unchanged: number;
+  /** Số dòng vẫn nhập nhưng có cảnh báo (không cộng vào `skipped`). */
+  warnings: number;
   issues: ImportPlanIssue[];
   range: DeclarationImportRange;
 };
@@ -49,31 +61,44 @@ export type DeclarationImportPlanDeps = {
   repository: Pick<
     DeclarationsRepository,
     'listDeclarationsByKeys' | 'listDeclarations' | 'coerceDeclarationRecord'
-  >;
+  > & Partial<Pick<DeclarationsRepository, 'listDeclarationsBySoTk'>>;
 };
 
 const ISSUE_MESSAGES: Record<ImportPlanIssueCode, string> = {
   missing_so_tk: 'Thiếu số tờ khai.',
   invalid_date: 'Ngày tờ khai trống hoặc sai định dạng (dd/mm/yyyy).',
   invalid_row: 'Dòng không đọc được.',
+  invalid_so_tk: 'Số tờ khai không hợp lệ (cần 11 hoặc 12 chữ số).',
+  so_tk_normalized: 'Số tờ khai đã được chuẩn hóa.',
 };
 
+type ImportMapOptions = { preferMonthFirst?: boolean; strictDeclarationNumber?: boolean };
+
 /** Classifies why a raw row could not be mapped to a declaration. */
-export function describeInvalidImportRow(
-  input: unknown,
-  options?: { preferMonthFirst?: boolean },
-): ImportPlanIssueCode {
+export function describeInvalidImportRow(input: unknown, options?: ImportMapOptions): ImportPlanIssueCode {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return 'invalid_row';
   }
   const getField = createFieldReader(input as Record<string, unknown>);
-  if (!normalizeDeclarationNumber(normalizeStr(getField('so_tk')))) {
+  const soTkInput = normalizeStr(getField('so_tk'));
+  if (options?.strictDeclarationNumber && soTkInput && !checkImportDeclarationNumber(soTkInput).ok) {
+    return 'invalid_so_tk';
+  }
+  if (!normalizeDeclarationNumber(soTkInput)) {
     return 'missing_so_tk';
   }
-  if (!toIsoDate(getField('date'), { preferMonthFirst: options?.preferMonthFirst })) {
+  if (!toImportIsoDate(getField('date'), { preferMonthFirst: options?.preferMonthFirst })) {
     return 'invalid_date';
   }
   return 'invalid_row';
+}
+
+/** Số tờ khai gốc của dòng (đã bỏ khoảng trắng hai đầu), dùng cho thông điệp issue. */
+function readRawSoTk(rawRow: unknown): string {
+  if (!rawRow || typeof rawRow !== 'object' || Array.isArray(rawRow)) {
+    return '';
+  }
+  return normalizeStr(createFieldReader(rawRow as Record<string, unknown>)('so_tk'));
 }
 
 function resolveRowNumber(rawRow: unknown, index: number): number {
@@ -96,11 +121,18 @@ export async function buildDeclarationImportPlan(
   const range = normalizeRangeInput(payload.rangeInput);
   const includeSet = new Set(normalizeTaxCodeList(payload.includeTaxCodes));
   const excludeSet = new Set(normalizeTaxCodeList(payload.excludeTaxCodes));
-  const targetKeys = extractKeysFromRawRows(rawRows, { preferMonthFirst });
+  const mapOptions = { preferMonthFirst, strictDeclarationNumber: payload.strictDeclarationNumber === true };
+  const targetKeys = extractKeysFromRawRows(rawRows, mapOptions);
   const existingRows = targetKeys.length > 0
     ? await deps.repository.listDeclarationsByKeys(targetKeys)
     : await deps.repository.listDeclarations();
   const workingByKey = new Map(existingRows.map((row) => [row.key, cloneRecord(row)]));
+  // QĐ-1: nạp thêm bản ghi cùng Số 11 (mọi nhánh) để tìm ứng viên lệch nhánh.
+  if (targetKeys.length > 0 && deps.repository.listDeclarationsBySoTk) {
+    for (const row of await deps.repository.listDeclarationsBySoTk(soTksFromKeys(targetKeys))) {
+      if (!workingByKey.has(row.key)) workingByKey.set(row.key, cloneRecord(row));
+    }
+  }
   const previewRows: DeclarationsImportPreviewRow[] = [];
   const commitEntries: DeclarationImportCommitEntry[] = [];
   const issues: ImportPlanIssue[] = [];
@@ -110,21 +142,38 @@ export async function buildDeclarationImportPlan(
   let reviewLocked = 0;
   let imported = 0;
   let updated = 0;
+  let warnings = 0;
 
   for (const [index, rawRow] of rawRows.entries()) {
-    const mapped = mapImportedDeclaration(rawRow, { preferMonthFirst });
+    let mapped = mapImportedDeclaration(rawRow, mapOptions);
     if (!mapped) {
       invalid += 1;
-      const code = describeInvalidImportRow(rawRow, { preferMonthFirst });
-      issues.push({ rowNumber: resolveRowNumber(rawRow, index), code, message: ISSUE_MESSAGES[code] });
+      const code = describeInvalidImportRow(rawRow, mapOptions);
+      const message = code === 'invalid_so_tk' ? formatInvalidSoTkMessage(readRawSoTk(rawRow)) : ISSUE_MESSAGES[code];
+      issues.push({ rowNumber: resolveRowNumber(rawRow, index), code, severity: 'error', message });
       continue;
     }
     if (shouldSkipByTaxCode(mapped.mst, includeSet, excludeSet)) {
       filteredByTaxCode += 1;
       continue;
     }
+    if (mapOptions.strictDeclarationNumber) {
+      const rawSoTk = readRawSoTk(rawRow);
+      const fullSoTk = String(mapped.so_tk_full ?? '');
+      if (rawSoTk && rawSoTk !== fullSoTk) {
+        warnings += 1;
+        const message = formatSoTkNormalizedMessage(rawSoTk, fullSoTk);
+        issues.push({ rowNumber: resolveRowNumber(rawRow, index), code: 'so_tk_normalized', severity: 'warning', message });
+      }
+    }
 
-    const existing = workingByKey.get(mapped.key) ?? null;
+    let existing = workingByKey.get(mapped.key) ?? null;
+    const alias = existing ? null : findBranchAliasCandidate(mapped, workingByKey.values());
+    if (alias) {
+      // Gộp như hàng cùng khóa: giữ khóa, nhánh, id, declaration_id của ứng viên (QĐ-1).
+      mapped = rebindToCandidate(mapped, alias);
+      existing = alias;
+    }
     if (!existing) {
       const previewRow = {
         ...cloneRecord(mapped),
@@ -186,6 +235,7 @@ export async function buildDeclarationImportPlan(
     invalid,
     filteredByTaxCode,
     unchanged,
+    warnings,
     issues,
     range,
   };
@@ -245,7 +295,7 @@ function shouldSkipByTaxCode(mst: string, includeSet: Set<string>, excludeSet: S
   return Boolean(mst && excludeSet.has(mst));
 }
 
-function extractKeysFromRawRows(rawRows: unknown[], options?: { preferMonthFirst?: boolean }): string[] {
+function extractKeysFromRawRows(rawRows: unknown[], options?: ImportMapOptions): string[] {
   const keys: string[] = [];
   for (const rawRow of rawRows) {
     const mapped = mapImportedDeclaration(rawRow, options);

@@ -15,6 +15,8 @@ export type ImportPreviewSummary = {
   reviewLocked: number;
   invalid: number;
   filteredByTaxCode: number;
+  /** Số dòng vẫn nhập nhưng có cảnh báo; không thuộc công thức `received`. */
+  warnings: number;
 };
 
 export type ImportPreviewPayloadRow = DeclarationsImportPreviewRow & { action: ImportPreviewAction };
@@ -85,6 +87,10 @@ export function toImportPreviewPayload(
   const sorted = plan.previewRows
     .map((row) => ({ ...row, action: resolveAction(row) }))
     .sort((a, b) => ACTION_ORDER[a.action] - ACTION_ORDER[b.action]);
+  // Lỗi trước cảnh báo (sort ổn định giữ thứ tự dòng trong mỗi nhóm), rồi mới cắt theo giới hạn.
+  const orderedIssues = [...plan.issues].sort(
+    (a, b) => Number(a.severity === 'warning') - Number(b.severity === 'warning'),
+  );
 
   return {
     source: options.source,
@@ -96,12 +102,13 @@ export function toImportPreviewPayload(
       reviewLocked: plan.reviewLocked,
       invalid: plan.invalid,
       filteredByTaxCode: plan.filteredByTaxCode,
+      warnings: plan.warnings ?? 0,
     },
     rows: sorted.slice(0, limit),
     rowsTruncated: sorted.length > limit,
     limited: options.limited,
-    issues: plan.issues.slice(0, PREVIEW_ISSUES_LIMIT),
-    issuesTruncated: plan.issues.length > PREVIEW_ISSUES_LIMIT,
+    issues: orderedIssues.slice(0, PREVIEW_ISSUES_LIMIT),
+    issuesTruncated: orderedIssues.length > PREVIEW_ISSUES_LIMIT,
     fetched: options.fetched,
     range: options.range,
     previewHash: computeRawRowsHash(options.rawRows),

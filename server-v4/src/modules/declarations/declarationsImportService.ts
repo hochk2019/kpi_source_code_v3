@@ -3,9 +3,9 @@ import {
   normalizeMst,
   normalizeStr,
   slugify,
-  toIsoDate,
 } from '../../legacy/legacy-normalizers.js';
 import type { DeclarationRecord, DeclarationsRepository } from './DeclarationsRepository.js';
+import { checkImportDeclarationNumber, toImportIsoDate } from './declarationsImportFieldParsing.js';
 import {
   buildDeclarationImportPlan,
   normalizeRangeInput,
@@ -41,7 +41,8 @@ const FIELD_ALIASES = Object.freeze({
   agency: ['dai_ly', 'agency_text', 'agencyText'],
   nhan_vien: ['staff_name_snapshot', 'staffName'],
   team: ['team_name_snapshot', 'teamName'],
-  co_line_count: ['coLineCount', 'co', 'co_lines'],
+  // `co_count_num`: cột số dòng C/O của truy vấn ECUS mặc định (`ecusSyncConfig.ts`); đặt trước nhãn `co`.
+  co_line_count: ['coLineCount', 'co_count_num', 'co', 'co_lines'],
   is_export: ['isExport'],
 });
 
@@ -54,6 +55,8 @@ export type ImportPayload = {
   includeTaxCodes?: string[];
   excludeTaxCodes?: string[];
   requestTimeout?: number;
+  /** Chỉ Nguồn Excel (QĐ-5): kiểm và chuẩn hóa số tờ khai; ECUS giữ hành vi cũ. */
+  strictDeclarationNumber?: boolean;
 };
 
 export type DeclarationsImportPreviewRow = Record<string, unknown> & {
@@ -252,17 +255,23 @@ export class DeclarationsImportService {
   }
 }
 
-export function mapImportedDeclaration(input: unknown, options?: { preferMonthFirst?: boolean }): DeclarationRecord | null {
+export function mapImportedDeclaration(
+  input: unknown,
+  options?: { preferMonthFirst?: boolean; strictDeclarationNumber?: boolean },
+): DeclarationRecord | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return null;
   }
 
   const record = input as Record<string, unknown>;
   const getField = createFieldReader(record);
-  const soTkRaw = normalizeStr(getField('so_tk'));
+  const soTkInput = normalizeStr(getField('so_tk'));
+  const soTkCheck = options?.strictDeclarationNumber && soTkInput ? checkImportDeclarationNumber(soTkInput) : null;
+  if (soTkCheck && !soTkCheck.ok) return null;
+  const soTkRaw = soTkCheck && soTkCheck.ok ? soTkCheck.value : soTkInput;
   const soTk = normalizeDeclarationNumber(soTkRaw);
   const nhanh = normalizeStr(getField('nhanh'));
-  const date = toIsoDate(getField('date'), { preferMonthFirst: options?.preferMonthFirst });
+  const date = toImportIsoDate(getField('date'), { preferMonthFirst: options?.preferMonthFirst });
 
   if (!soTk || !date) {
     return null;
@@ -344,6 +353,8 @@ function mergeDeclarationRows(
   const changedFields = new Set<string>();
   let changed = false;
   const assign = (field: string, value: unknown) => {
+    // Bản ghi DB có thể thiếu hẳn trường (vd. reader PG không trả `co`, `co_codes`): thiếu ≡ ''/[] (cng-uj0).
+    if (isEmptyValue(merged[field]) && isEmptyValue(value)) return;
     if (!isEqualValue(merged[field], value)) {
       merged[field] = Array.isArray(value) ? value.slice() : value;
       changed = true;
@@ -385,19 +396,31 @@ function mergeDeclarationRows(
     'reviewed_at',
   ]);
   const deferSuffixFields = new Set(['so_tk_full', 'so_tk_suffix', 'declaration_no_raw']);
+  // QĐ-2 A: giá trị rỗng/0/false/[] của nguồn sau không ghi đè giá trị đang có (gồm nhóm C/O).
+  const keepIfBlankText = new Set(['mst', 'tax_code', 'cong_ty', 'company_name', 'loai_hinh', 'customs_type_code', 'ma_loai_hinh', 'co']);
+  const keepIfNonPositive = new Set(['num_items', 'item_count', 'muc_hang']);
 
   for (const [field, value] of Object.entries(incoming)) {
     if (skipFields.has(field) || deferSuffixFields.has(field)) {
       continue;
     }
 
+    if (keepIfBlankText.has(field) && !normalizeStr(value) && normalizeStr(merged[field])) continue;
+    if (keepIfNonPositive.has(field) && toFiniteInteger(value) <= 0 && toFiniteInteger(merged[field]) > 0) continue;
+    if (field === 'has_co' && !value && merged.has_co === true) continue;
+    if (field === 'co_codes' && !normalizeStringList(value).length && normalizeStringList(merged.co_codes).length) continue;
+    // Cờ xuất khẩu suy từ loại hình: dòng sau thiếu loại hình (loại hình cũ được giữ) thì giữ cờ cũ.
+    if ((field === 'is_export' || field === 'isExport') && !normalizeStr(incoming.loai_hinh) && normalizeStr(merged.loai_hinh)) continue;
+
     if (field === 'co_line_count') {
-      assign(field, parseImportCoLineCount(value));
+      const count = parseImportCoLineCount(value);
+      // 0 không bao giờ đổi giá trị: số cũ > 0 được giữ (QĐ-2), số cũ ≤ 0/thiếu vốn đã tương đương 0.
+      if (count > 0) assign(field, count);
       continue;
     }
 
     if (field === 'has_co') {
-      assign(field, Boolean(value));
+      if (Boolean(merged.has_co) !== Boolean(value)) assign(field, Boolean(value));
       continue;
     }
 

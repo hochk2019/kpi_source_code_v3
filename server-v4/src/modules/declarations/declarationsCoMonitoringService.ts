@@ -10,8 +10,9 @@ import {
   type CoDiscrepancyConfigDocument,
   type CoDiscrepancyStateDocument,
 } from './declarationCoMonitoring.js';
-import type { DeclarationsRepository } from './DeclarationsRepository.js';
-import type { DeclarationsImportService } from './declarationsImportService.js';
+import type { DeclarationRecord, DeclarationsRepository } from './DeclarationsRepository.js';
+import { findBranchAliasCandidate } from './declarationsImportBranchAlias.js';
+import { mapImportedDeclaration, type DeclarationsImportService } from './declarationsImportService.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import type { DeclarationActor, DeclarationImportRange, DeclarationsStore } from './declarationsStore.js';
 import type { CoDiscrepancyRunner } from './ecusCoDiscrepancyRunner.js';
@@ -99,29 +100,34 @@ export class DeclarationsCoMonitoringService {
       const remoteSnapshot = await this.runner.fetch(effectiveRange, {
         limit: sampleLimit,
       });
-      const preview = await this.importService.previewEcusImport(actor, {
-        rawRows: remoteSnapshot.rawRows,
-        rangeInput: remoteSnapshot.range,
-      });
+      // So với giá trị ECUS gốc của từng dòng (trước khi gộp): dòng xem trước đã gộp giữ C/O cũ khi ECUS = 0 (QĐ-2).
+      const syncConfig = await this.store.readEcusSyncConfig().catch(() => null);
+      const mapOptions = { preferMonthFirst: syncConfig?.preferMonthFirst === true };
+      const remoteRows = remoteSnapshot.rawRows
+        .map((rawRow) => mapImportedDeclaration(rawRow, mapOptions))
+        .filter((row): row is DeclarationRecord => row !== null);
       const storedRows = await this.repository.listDeclarations();
-      const storedMap = new Map<string, Record<string, unknown>>();
+      const storedMap = new Map<string, DeclarationRecord>();
+      const storedBySoTk = new Map<string, DeclarationRecord[]>();
       for (const row of storedRows) {
-        if (row.key) {
-          storedMap.set(row.key, row);
+        if (!row.key) {
+          continue;
         }
+        storedMap.set(row.key, row);
+        const sameSoTk = storedBySoTk.get(row.so_tk);
+        if (sameSoTk) sameSoTk.push(row);
+        else storedBySoTk.set(row.so_tk, [row]);
       }
 
       const mismatches: Array<Record<string, unknown>> = [];
-      for (const row of preview.rows) {
-        const key = readDeclarationKey(row);
-        if (!key) {
-          continue;
-        }
-
-        const stored = storedMap.get(key);
+      for (const row of remoteRows) {
+        // Cùng khóa, hoặc ứng viên lệch nhánh duy nhất như bước xem trước (QĐ-1).
+        const stored =
+          storedMap.get(row.key) ?? findBranchAliasCandidate(row, storedBySoTk.get(row.so_tk) ?? []);
         if (!stored) {
           continue;
         }
+        const key = stored.key;
 
         const storedCount = readCoLineCount(stored);
         const remoteCount = readCoLineCount(row);
@@ -135,7 +141,7 @@ export class DeclarationsCoMonitoringService {
           key,
           so_tk: normalizeStr(row.so_tk),
           so_tk_full: normalizeStr(row.so_tk_full) || normalizeStr(row.so_tk),
-          nhanh: normalizeStr(row.nhanh ?? row.branch),
+          nhanh: normalizeStr(stored.nhanh ?? stored.branch),
           stored: {
             co_line_count: storedCount,
             has_co: storedHasCo,
@@ -155,13 +161,13 @@ export class DeclarationsCoMonitoringService {
         lastRunAt: new Date().toISOString(),
         range: remoteSnapshot.range,
         mismatchCount: mismatches.length,
-        totalChecked: preview.rows.length,
+        totalChecked: remoteRows.length,
         status: 'ok',
         error: null,
         durationMs: Date.now() - startedAt,
         mismatches: mismatches.slice(0, 200),
         triggered: mismatches.length >= config.threshold,
-        limited: remoteSnapshot.limited || preview.limited,
+        limited: remoteSnapshot.limited,
         actor: actor.username,
         reason,
       });
@@ -245,17 +251,6 @@ function toDateOnly(value: Date): string {
 function normalizeNonNegativeInteger(value: unknown): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : 0;
-}
-
-function readDeclarationKey(row: Record<string, unknown> | null | undefined): string {
-  const directKey = normalizeStr(row?.key);
-  if (directKey) {
-    return directKey;
-  }
-
-  const soTk = normalizeStr(row?.so_tk);
-  const nhanh = normalizeStr(row?.nhanh ?? row?.branch);
-  return soTk ? `${soTk}_${nhanh}` : '';
 }
 
 function readCoLineCount(row: Record<string, unknown> | null | undefined): number {

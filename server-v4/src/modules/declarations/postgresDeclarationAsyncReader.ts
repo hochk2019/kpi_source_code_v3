@@ -67,6 +67,13 @@ const READ_CANONICAL_DECLARATION_ROWS_SQL =
   'GROUP BY d.id, d.declaration_no, d.declaration_no_raw, d.branch_code, d.declared_at, d.tax_code, d.company_name, d.customs_type_code, d.item_count, d.license_count, d.staff_name_snapshot, d.team_name_snapshot, d.agency_text, d.is_export, d.co_line_count, d.reviewed, d.reviewed_at, d.reviewed_by ' +
   'ORDER BY d.declared_at DESC, d.declaration_no DESC, d.branch_code DESC';
 
+const SO_TK_QUERY_BATCH_SIZE = 500;
+
+const READ_DECLARATION_ROWS_BY_SO_TK_SQL = READ_CANONICAL_DECLARATION_ROWS_SQL.replace(
+  'WHERE d.deleted_at IS NULL',
+  'WHERE d.deleted_at IS NULL AND d.declaration_no = ANY($1::text[])',
+);
+
 export class PostgresDeclarationAsyncReader implements DeclarationAsyncReader {
   private readonly sourceKind: Extract<BusinessSnapshotSourceKind, 'dual-write' | 'relational-store'>;
 
@@ -143,6 +150,28 @@ export class PostgresDeclarationAsyncReader implements DeclarationAsyncReader {
       return Array.isArray(result.rows)
         ? result.rows.map((row) => buildCanonicalDeclaration(row))
         : [];
+    } catch {
+      return this.readDeclarationRows();
+    }
+  }
+
+  /** `declaration_no` lưu Số 11 (khóa `${declaration_no}_${branch_code}`); truy vấn theo lô ≤ 500 số. */
+  async readDeclarationRowsBySoTk(soTks: string[]): Promise<unknown[]> {
+    const wanted = [...new Set(soTks.filter(Boolean))];
+    if (!wanted.length) {
+      return [];
+    }
+
+    try {
+      const rows: Record<string, unknown>[] = [];
+      for (let start = 0; start < wanted.length; start += SO_TK_QUERY_BATCH_SIZE) {
+        const batch = wanted.slice(start, start + SO_TK_QUERY_BATCH_SIZE);
+        const result = await this.pool.query<CanonicalDeclarationRow>(READ_DECLARATION_ROWS_BY_SO_TK_SQL, [batch]);
+        if (Array.isArray(result.rows)) {
+          rows.push(...result.rows.map((row) => buildCanonicalDeclaration(row)));
+        }
+      }
+      return rows;
     } catch {
       return this.readDeclarationRows();
     }
