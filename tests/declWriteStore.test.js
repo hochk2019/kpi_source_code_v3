@@ -36,10 +36,6 @@ function createHarness({
     row?.date == null ? "" : String(row.date).trim(),
   );
   const getMSTMap = vi.fn(() => state.mstRows);
-  const upsertMSTRows = vi.fn((rows) => {
-    state.mstRows = rows.map((row) => ({ ...row }));
-  });
-  const pushAuditLog = vi.fn(() => {});
   const normalizeDeclarationNumber = vi.fn((value) =>
     value == null ? "" : String(value).trim(),
   );
@@ -60,36 +56,18 @@ function createHarness({
     extractCompanyNameFromDeclRow,
     extractEffectiveDateFromDeclRow,
     getMSTMap,
-    upsertMSTRows,
     mstAssignmentStatusPending: "pending",
-    pushAuditLog,
     normalizeDeclarationNumber,
     mergeDeclarationRowClient,
   });
 
-  return {
-    state,
-    store,
-    spies: {
-      extractCompanyNameFromDeclRow,
-      extractEffectiveDateFromDeclRow,
-      extractMSTFromDeclRow,
-      getDeclRowsRaw,
-      getDeclarationKey,
-      getMSTMap,
-      mergeDeclarationRowClient,
-      normalizeDeclRows,
-      normalizeDeclarationNumber,
-      normalizeStr,
-      pushAuditLog,
-      upsertMSTRows,
-    },
-  };
+  // Store ghi không còn nhận upsertMSTRows/pushAuditLog (cng-ebm): chỉ preview, không có đường ghi MST/audit.
+  return { state, store };
 }
 
 describe("createDeclWriteStore", () => {
   it("previews merge diffs and MST additions without mutating storage", () => {
-    const { state, store, spies } = createHarness({
+    const { state, store } = createHarness({
       currentRows: [
         {
           so_tk: "TK001",
@@ -133,11 +111,11 @@ describe("createDeclWriteStore", () => {
         company: "ACME",
       },
     ]);
-    expect(spies.upsertMSTRows).not.toHaveBeenCalled();
+    expect(state.mstRows).toEqual([{ mst: "0101234567" }]);
   });
 
   it("saveDeclRows ném lỗi và không ghi gì (W12)", async () => {
-    const { state, store, spies } = createHarness({
+    const { state, store } = createHarness({
       currentRows: [{ so_tk: "OLD", nhanh: "", date: "2024-01-01", mst: "0100000000" }],
       mstRows: [{ mst: "0100000000" }],
     });
@@ -154,8 +132,7 @@ describe("createDeclWriteStore", () => {
     expect(state.currentRows).toEqual([
       { so_tk: "OLD", nhanh: "", date: "2024-01-01", mst: "0100000000" },
     ]);
-    expect(spies.upsertMSTRows).not.toHaveBeenCalled();
-    expect(spies.pushAuditLog).not.toHaveBeenCalled();
+    expect(state.mstRows).toEqual([{ mst: "0100000000" }]);
   });
 
   it("preview giữ khóa tờ khai đã rà soát trừ khi có cờ override", () => {

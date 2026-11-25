@@ -1559,9 +1559,7 @@ const declWriteStore = createDeclWriteStore({
   extractCompanyNameFromDeclRow,
   extractEffectiveDateFromDeclRow,
   getMSTMap,
-  upsertMSTRows,
   mstAssignmentStatusPending: MST_ASSIGNMENT_STATUS.PENDING,
-  pushAuditLog,
   mergeDeclarationRowClient,
 });
 const declDeletedLogStore = createDeclDeletedLogStore({

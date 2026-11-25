@@ -259,6 +259,7 @@ QUẢN TRỊ
 - **Setup**: `vitest.setup.js` (4.2KB) mock window/storage
 
 ### Tình trạng test gần nhất (test-output.txt)
+> Ghi chú 2026-11-25 (task 9.2 `import-dates-and-dedup`): `test-output.txt` và `ConflictResolutionDialog.jsx` (+ test) đã xóa khỏi repo; xem lịch sử git nếu cần log gốc.
 - `tests/ConflictResolutionDialog.test.jsx` 5 tests fail vì `getByRole("dialog")` trả về multiple elements (test query syntax cũ)
 - 6 infrastructure failures (resolved trong i18n changes)
 - ~24 i18n-related test assertion updates needed

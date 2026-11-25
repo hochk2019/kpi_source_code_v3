@@ -114,7 +114,7 @@ Current priority order:
 
 1. `cng-xyq.3` — React Error Boundary at app and tab level
 2. `cng-xyq.2` — Extract shared `StaffCombobox`
-3. `cng-xyq.1` — Verify business checklist and update `Checklist.md`
+3. `cng-xyq.1` — Verify business checklist and update `Checklist.md` (đã chuyển sang `docs/archive/Checklist.md` ngày 2026-11-25)
 4. `cng-xyq.5` — Plan `server-v4` rollout beyond `reporting`
 5. `cng-xyq.4` — Plan wave-1 decomposition of large frontend components
 

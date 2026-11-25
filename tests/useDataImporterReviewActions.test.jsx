@@ -28,8 +28,6 @@ function createProps(overrides = {}) {
     rawRows: [{ rowKey: "row-1", reviewed: true }],
     ensureEditableKeys: vi.fn((keys) => keys),
     keyOfRow: vi.fn((row) => row.rowKey),
-    markDeclRowsReviewed: vi.fn(() => 1),
-    unmarkDeclRowsReviewed: vi.fn(() => 1),
     fetchWithAuth: vi.fn(async () => okResponse({ ok: true, updated: 1 })),
     refreshDeclRowsFromServer: vi.fn(async () => []),
     setSelectedKeys: vi.fn(),
@@ -69,7 +67,6 @@ describe("useDataImporterReviewActions", () => {
     });
 
     expect(props.ensureEditableKeys).toHaveBeenCalledWith(["row-1", "row-2"], "đánh dấu rà soát");
-    expect(props.markDeclRowsReviewed).not.toHaveBeenCalled();
     expect(props.fetchWithAuth).toHaveBeenCalledTimes(1);
     expect(props.fetchWithAuth).toHaveBeenCalledWith(
       ALERTS_REVIEW_ROUTE,
@@ -101,7 +98,6 @@ describe("useDataImporterReviewActions", () => {
     });
 
     expect(props.ensureEditableKeys).toHaveBeenCalledWith(["row-1", "row-2"], "bỏ đánh dấu rà soát");
-    expect(props.unmarkDeclRowsReviewed).not.toHaveBeenCalled();
     expect(props.fetchWithAuth).toHaveBeenCalledTimes(1);
     expect(props.fetchWithAuth).toHaveBeenCalledWith(
       ALERTS_UNREVIEW_ROUTE,
@@ -128,7 +124,6 @@ describe("useDataImporterReviewActions", () => {
       await result.current.handleMarkReviewed();
     });
 
-    expect(props.markDeclRowsReviewed).not.toHaveBeenCalled();
     expect(props.refreshDeclRowsFromServer).not.toHaveBeenCalled();
     expect(props.loadSavedRows).not.toHaveBeenCalled();
     expect(props.setSelectedKeys).not.toHaveBeenCalled();

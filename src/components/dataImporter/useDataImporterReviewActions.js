@@ -11,8 +11,6 @@ export default function useDataImporterReviewActions({
   rawRows = [],
   ensureEditableKeys,
   keyOfRow,
-  markDeclRowsReviewed,
-  unmarkDeclRowsReviewed,
   fetchWithAuth,
   refreshDeclRowsFromServer,
   setSelectedKeys,

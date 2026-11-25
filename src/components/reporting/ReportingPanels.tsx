@@ -57,16 +57,6 @@ interface ScheduleShellMetaProps {
   scheduleAggregateStatus?: ScheduleAggregateStatus | null;
 }
 
-interface WorkspaceJumpLinkProps {
-  href: string;
-  title: string;
-  detail: string;
-}
-
-interface ReportingWorkspaceGuidePanelProps {
-  canManageSchedule?: boolean;
-}
-
 interface ReportingControlsPanelProps {
   summaryDeclsText: string;
   selectedRuleName?: string;
@@ -393,57 +383,6 @@ function ScheduleShellMeta({ nextScheduleRun, scheduleAggregateStatus }: Schedul
     </>
   );
 }
-
-function WorkspaceJumpLink({ href, title, detail }: WorkspaceJumpLinkProps) {
-  return (
-    <a
-      href={href}
-      className="flex min-h-24 flex-col justify-between rounded-xl border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-muted)]/45 p-3 transition hover:border-[color:var(--ds-border-strong)] hover:bg-[color:var(--ds-surface-muted)]"
-    >
-      <div className="space-y-1">
-        <p className="text-sm font-semibold text-[color:var(--ds-text-primary)]">{title}</p>
-        <p className="text-[13px] leading-5 text-[color:var(--ds-text-secondary)]">{detail}</p>
-      </div>
-      <span className="pt-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[color:var(--ds-text-muted)]">
-        Đi tới
-      </span>
-    </a>
-  );
-}
-
-export const ReportingWorkspaceGuidePanel = React.memo(function ReportingWorkspaceGuidePanel({ canManageSchedule = false }: ReportingWorkspaceGuidePanelProps) {
-  return (
-    <SectionSurface className="print:hidden" aria-label="Sơ đồ điều hướng report center">
-      <SectionHeader
-        title="Sơ đồ report center"
-        titleAs="h3"
-        info="Đi theo thứ tự đọc insight trước, drill-down sau, rồi mới chạm tới lịch gửi hoặc ghi chú phát hành để giảm cognitive load trên mobile."
-      />
-
-      <div className="grid gap-3 md:grid-cols-3">
-        <WorkspaceJumpLink
-          href="#report-viewer-insights"
-          title="Dashboard insight"
-          detail="Đọc summary, trend, phân bổ tổ đội và top staff trước khi đi sâu từng phạm vi."
-        />
-        <WorkspaceJumpLink
-          href="#report-viewer-explorer"
-          title="Drill-down phạm vi"
-          detail="Chọn nhân viên hoặc tổ đội, đổi cột hiển thị và xuất đúng lát cắt đang phân tích."
-        />
-        <WorkspaceJumpLink
-          href={canManageSchedule ? "#report-viewer-schedule" : "#report-viewer-notes"}
-          title={canManageSchedule ? "Lịch gửi & phát hành" : "Ghi chú phát hành"}
-          detail={
-            canManageSchedule
-              ? "Quản lý lịch gửi sau khi đã đọc xong insight thay vì phải lướt qua form ngay từ đầu."
-              : "Xem quy tắc tính điểm, lưu ý export và các điểm kiểm tra cuối trước khi phát hành."
-          }
-        />
-      </div>
-    </SectionSurface>
-  );
-});
 
 export const ReportingControlsPanel = React.memo(function ReportingControlsPanel({
   summaryDeclsText,

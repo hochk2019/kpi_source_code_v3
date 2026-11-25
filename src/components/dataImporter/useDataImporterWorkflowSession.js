@@ -40,8 +40,6 @@ export default function useDataImporterWorkflowSession({
   refreshDeclRowsFromServer,
   ensureEditableKeys,
   keyOfRow,
-  markDeclRowsReviewed,
-  unmarkDeclRowsReviewed,
   formatDateRangeLabel,
   formatDisplayDate,
 }) {
@@ -92,8 +90,6 @@ export default function useDataImporterWorkflowSession({
     rawRows,
     ensureEditableKeys,
     keyOfRow,
-    markDeclRowsReviewed,
-    unmarkDeclRowsReviewed,
     fetchWithAuth,
     refreshDeclRowsFromServer,
     setSelectedKeys,

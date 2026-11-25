@@ -43,7 +43,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   const [historyError, setHistoryError] = useState("");
   const [historyReloadToken, setHistoryReloadToken] = useState(0);
   const [expandedHistoryId, setExpandedHistoryId] = useState(null);
-  const [historyCollapsed, setHistoryCollapsed] = useState(true);
   const [restoringId, setRestoringId] = useState("");
 
   const [configTab, setConfigTab] = useState("groups");
@@ -438,7 +437,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     handleSelectTab,
     handleSetDefault,
     handleSetDefaultButton,
-    historyCollapsed,
     historyEntries,
     historyError,
     historyLoading,
@@ -455,7 +453,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     setApplyNow,
     setConfigTab,
     setExpandedHistoryId,
-    setHistoryCollapsed,
     simError,
     simResult,
     simRunning,

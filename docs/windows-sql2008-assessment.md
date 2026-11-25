@@ -22,6 +22,7 @@
 ## 4. Tình trạng tài liệu theo dõi
 - `TODO.md` và `docs/system-v4-review-plan.md` là tài liệu review/lập kế hoạch của các giai đoạn cũ, không còn phản ánh đúng runtime và backlog hiện tại nên đã được loại khỏi bộ tài liệu theo dõi chủ động.
 - Trạng thái công việc hiện tại được theo dõi bằng bead đang hoạt động và bộ notebook gốc repo (`task.md`, `task_plan.md`, `findings.md`, `progress.md`), tránh tiếp tục dùng tài liệu lịch sử như nguồn sự thật vận hành.
+  - Ghi chú 2026-11-25: `task_plan.md`, `findings.md`, `progress.md` đã xóa (task 9.2 `import-dates-and-dedup`); sổ tay duy nhất hiện nay là `task.md` + `docs/open-backlog.md`.
 
 ## 5. Gợi ý tối ưu giao diện & trải nghiệm
 1. **Hiển thị trạng thái tải preset rõ ràng**: Cụm thao tác lưu preset trong Import Data hiện chỉ vô hiệu hoá nút khi đang đồng bộ (`presetBusy`) mà chưa hiển thị tiến trình; nên bổ sung spinner hoặc nhãn “Đang xử lý” trong menu preset để tránh người dùng thao tác lặp.【F:src/components/DataImporter.jsx†L2250-L2285】【F:src/components/DataImporter.jsx†L7080-L7145】

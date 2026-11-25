@@ -119,7 +119,7 @@ interface AccountManagerProps {
   currentUser?: AuthAccountView;
 }
 
-export default function AccountManager({ currentUser }: AccountManagerProps) {
+export default function AccountManager(_props: AccountManagerProps) {
   const { alert } = useAppDialog();
 
   const [accounts, setAccounts] = useState<AuthAccountView[]>(() => listAccounts());
@@ -1234,10 +1234,6 @@ export default function AccountManager({ currentUser }: AccountManagerProps) {
     return <div className="text-sm text-[color:var(--ds-text-muted)]">{t('account.noSearchResults')}</div>;
 
   }, [totalAccounts]);
-
-
-
-  const canManage = currentUser?.role === 'admin' || currentUser?.role === 'manager';
 
   return (
     <PageLayout title={t('account.title') || "Quản lý Tài khoản"}>

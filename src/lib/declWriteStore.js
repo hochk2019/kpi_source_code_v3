@@ -24,9 +24,7 @@ export function createDeclWriteStore({
   extractCompanyNameFromDeclRow = () => "",
   extractEffectiveDateFromDeclRow = () => "",
   getMSTMap = () => [],
-  upsertMSTRows = () => {},
   mstAssignmentStatusPending = "pending",
-  pushAuditLog = () => {},
   normalizeDeclarationNumber = defaultNormalizeDeclarationNumber,
   mergeDeclarationRowClient = (_existing, incoming) => incoming,
 } = {}) {
@@ -78,34 +76,6 @@ export function createDeclWriteStore({
 
   function previewMSTEntriesForDeclRows(declRows) {
     const { loggedAdditions, total } = computeMSTAdditionsForDeclRows(declRows);
-    return { additions: loggedAdditions, total };
-  }
-
-  async function ensureMSTEntriesForDeclRows(declRows, { actor = "system", dryRun = false } = {}) {
-    const { existingRows, additions, loggedAdditions, total } = computeMSTAdditionsForDeclRows(declRows);
-
-    if (!total) {
-      return { additions: [], total: 0 };
-    }
-
-    if (dryRun) {
-      return { additions: loggedAdditions, total };
-    }
-
-    const actorName = normalizeStr(actor) || "system";
-    const merged = existingRows.concat(additions);
-    const sample = additions
-      .slice(0, 3)
-      .map((item) => item.mst)
-      .join(", ");
-    const suffix = additions.length > 3 ? "…" : "";
-    const detailSample = sample ? ` (${sample}${suffix})` : "";
-
-    await upsertMSTRows(merged, {
-      actor: actorName,
-      detail: `Tự động thêm ${additions.length} MST mới từ dữ liệu tờ khai${detailSample}`,
-    });
-
     return { additions: loggedAdditions, total };
   }
 

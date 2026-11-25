@@ -5,14 +5,12 @@ import {
   getDeclRows,
   getHQAgencies,
   mapMemberNamesToTeams,
-  markDeclRowsReviewed,
   normalizeName,
   normalizeStr,
   parseAgencyList,
   previewDeclRows,
   refreshDeclRowsFromServer,
   sortDeclRows,
-  unmarkDeclRowsReviewed,
   getTeamRoster,
 } from "@/lib/store.js";
 import {
@@ -411,8 +409,6 @@ export default function useDataImporterSessionController({
     refreshDeclRowsFromServer,
     ensureEditableKeys,
     keyOfRow,
-    markDeclRowsReviewed,
-    unmarkDeclRowsReviewed,
     formatDateRangeLabel,
     formatDisplayDate,
   });

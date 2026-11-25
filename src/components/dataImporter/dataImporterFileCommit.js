@@ -1,8 +1,6 @@
 // Chuẩn hóa hàng import từ file Excel thành shape pipeline server (`POST /imports/file-commit`).
 // Module thuần (không phụ thuộc React). Việc gửi lô nay do importWorkspaceApi đảm nhiệm.
 
-export const FILE_IMPORT_COMMIT_ROUTE = "/api/v4/declarations/imports/file-commit";
-
 function toCodeList(value) {
   if (!Array.isArray(value)) return [];
   return value

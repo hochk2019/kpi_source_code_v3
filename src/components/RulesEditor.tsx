@@ -56,7 +56,6 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     handleSelectTab,
     handleSetDefault,
     handleSetDefaultButton,
-    historyCollapsed,
     historyEntries,
     historyError,
     historyLoading,
@@ -71,7 +70,6 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     setApplyNow,
     setConfigTab,
     setExpandedHistoryId,
-    setHistoryCollapsed,
     simError,
     simResult,
     simRunning,
@@ -81,7 +79,6 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     currentUser,
     data,
   });
-  const declarationCount = data?.length || 0;
   const testWorkspace = useRulesTestWorkspace({ data, rule });
 
   const [mainTab, setMainTab] = useState<"active" | "history" | "test">("active");

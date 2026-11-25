@@ -58,8 +58,6 @@ function createProps(overrides = {}) {
     refreshDeclRowsFromServer: vi.fn(),
     ensureEditableKeys: vi.fn((keys) => keys),
     keyOfRow: vi.fn((row) => row?.id ?? ""),
-    markDeclRowsReviewed: vi.fn(),
-    unmarkDeclRowsReviewed: vi.fn(),
     formatDateRangeLabel: vi.fn(() => "range"),
     formatDisplayDate: vi.fn(() => "date"),
     ...overrides,
