@@ -5,6 +5,8 @@ const BASE_URL = process.env.PLAYWRIGHT_RUNTIME_BASE_URL ?? 'http://127.0.0.1:51
 export default defineConfig({
   testDir: 'tests/playwright',
   testMatch: ['runtime-*.spec.js'],
+  // Cục bộ 1 worker để không chạy song song với dev server; CI giữ mặc định.
+  workers: process.env.CI ? undefined : 1,
   timeout: 120_000,
   expect: {
     timeout: 20_000,

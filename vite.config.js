@@ -13,10 +13,12 @@ import process from 'node:process'
 import { manualChunks } from './src/build/chunkStrategy.js'
 
 import { buildManifestPlugin } from './src/build/buildManifestPlugin.js'
+import { resolveVitestWorkerLimits } from './scripts/lib/vitestPoolOptions.mjs'
 
 
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
+const vitestLimits = resolveVitestWorkerLimits(process.env)
 
 
 
@@ -114,6 +116,14 @@ export default defineConfig({
 
     pool: 'forks',
 
+    // Giới hạn tiến trình con + heap để chạy cục bộ không làm đơ máy (task 9.1).
+    // Ghi đè: VITEST_MAX_FORKS, VITEST_FORK_HEAP_MB (0 = bỏ giới hạn heap), CLI --maxWorkers.
+    maxWorkers: vitestLimits.maxWorkers,
+
+    minWorkers: vitestLimits.minWorkers,
+
+    poolOptions: { forks: { execArgv: vitestLimits.execArgv } },
+
     testTimeout: 15000,
 
     setupFiles: './vitest.setup.js',
@@ -130,7 +140,8 @@ export default defineConfig({
       ['tests/checkServerRetirement*', 'node'],
     ],
 
-    exclude: ['tests/playwright/**', 'node_modules/**', 'dist/**', '.codex_tmp/**'],
+    // `.tmp/**`: probe/nháp tạm (vd. .tmp/review15) không chạy cùng bộ test chính.
+    exclude: ['tests/playwright/**', 'node_modules/**', 'dist/**', '.codex_tmp/**', '.tmp/**'],
 
   },
 

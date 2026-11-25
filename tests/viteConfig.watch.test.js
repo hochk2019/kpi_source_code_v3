@@ -24,3 +24,14 @@ describe('vite.config.js server.watch.ignored', () => {
     }
   });
 });
+
+const testExcludeBlock = src.match(/test:\s*\{[\s\S]*?exclude:\s*\[([\s\S]*?)\]/);
+const testExclude = testExcludeBlock ? [...testExcludeBlock[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
+
+describe('vite.config.js test.exclude', () => {
+  it('bỏ qua .tmp/** và giữ các mục cũ', () => {
+    expect(testExclude).toEqual(
+      expect.arrayContaining(['.tmp/**', 'node_modules/**', 'dist/**', 'tests/playwright/**', '.codex_tmp/**']),
+    );
+  });
+});
