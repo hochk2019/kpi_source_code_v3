@@ -984,21 +984,21 @@ Kế hoạch gồm 2 phần. Phần 1 sửa 2 lỗi chặn đã tái hiện trê
   - [x] 15.1 Review và viết spec sửa đổi `.kiro/specs/import-dates-and-dedup/`
     - Chỉ đọc code và chạy thử, không sửa code. Kết quả: `review.md` và `tasks.md` chi tiết cho model rẻ hơn.
     - _Requirements: 2.1, 4.4_
-- [ ] 16. Dọn dẹp, commit và xử lý bead tồn đọng
+- [x] 16. Dọn dẹp, commit và xử lý bead tồn đọng
 
-  - [-] 16.1 Dọn file rác và commit cục bộ các thay đổi mã nguồn hiện có
+  - [x] 16.1 Dọn file rác và commit cục bộ các thay đổi mã nguồn hiện có
     - _Requirements: 7.6_
 
-  - [ ] 16.2 `cng-p37`: nút "Xuất báo cáo" xuất được Excel/PDF/CSV
+  - [x] 16.2 `cng-p37`: nút "Xuất báo cáo" xuất được Excel/PDF/CSV
     - _Requirements: 8.1_
 
-  - [ ] 16.3 `cng-6u2`: bỏ h1 trùng giữa `PageLayout` và `PageHeader`
+  - [x] 16.3 `cng-6u2`: bỏ h1 trùng giữa `PageLayout` và `PageHeader`
     - _Requirements: 3.1, 8.2_
 
-  - [ ] 16.4 `cng-ebm`: dọn code chết sau redesign
+  - [x] 16.4 `cng-ebm`: dọn code chết sau redesign
     - _Requirements: 9.3_
 
-  - [ ] 16.5 Cập nhật spec `import-dates-and-dedup` theo quyết định của người dùng
+  - [x] 16.5 Cập nhật spec `import-dates-and-dedup` theo quyết định của người dùng
     - _Requirements: 2.1_
 ## Notes
 

@@ -1984,6 +1984,66 @@
         "executionId": "c186bc12-3df0-4013-ac0f-6563ee692c4c",
         "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
         "timestamp": 1795229731982
+      },
+      {
+        "executionId": "c186bc12-3df0-4013-ac0f-6563ee692c4c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795231708454
+      }
+    ],
+    "16.2 `cng-p37`: nút \"Xuất báo cáo\" xuất được Excel/PDF/CSV": [
+      {
+        "executionId": "c186bc12-3df0-4013-ac0f-6563ee692c4c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795231708678
+      },
+      {
+        "executionId": "8fd25caa-71c3-40bb-a37f-f05844187409",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795235438792
+      }
+    ],
+    "16.3 `cng-6u2`: bỏ h1 trùng giữa `PageLayout` và `PageHeader`": [
+      {
+        "executionId": "c186bc12-3df0-4013-ac0f-6563ee692c4c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795231708771
+      },
+      {
+        "executionId": "8fd25caa-71c3-40bb-a37f-f05844187409",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795238854545
+      }
+    ],
+    "16.5 Cập nhật spec `import-dates-and-dedup` theo quyết định của người dùng": [
+      {
+        "executionId": "c186bc12-3df0-4013-ac0f-6563ee692c4c",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795231709207
+      },
+      {
+        "executionId": "8fd25caa-71c3-40bb-a37f-f05844187409",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795235439038
+      }
+    ],
+    "16.4 `cng-ebm`: dọn code chết sau redesign": [
+      {
+        "executionId": "8fd25caa-71c3-40bb-a37f-f05844187409",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795238854750
+      },
+      {
+        "executionId": "8fd25caa-71c3-40bb-a37f-f05844187409",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795244030437
+      }
+    ],
+    "16. Dọn dẹp, commit và xử lý bead tồn đọng": [
+      {
+        "executionId": "8fd25caa-71c3-40bb-a37f-f05844187409",
+        "chatSessionId": "sess_88ecded6-4fb5-4dd1-a8b5-2b9e83a7e7f9",
+        "timestamp": 1795244030624
       }
     ]
   }

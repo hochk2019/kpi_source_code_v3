@@ -1,0 +1,140 @@
+{
+  "apply": true,
+  "since": "2026-11-21T08:26:54.218Z",
+  "before": {
+    "declarations": 203,
+    "declarationEvents": 472,
+    "importJobs": 15,
+    "mstAssignments": 0,
+    "mstAssignmentEvents": 0,
+    "hqBindings": 0,
+    "hqBindingEvents": 0,
+    "apiTotal": 203
+  },
+  "plan": {
+    "keys": [
+      "30505555555_",
+      "90501111111_",
+      "90502222222_",
+      "30503333333_",
+      "30504444444_1"
+    ],
+    "jobs": [
+      "file-import-job-8118a002-7327-4bd8-a41d-8eb9a3e0ba8b file s2-so-tk.xlsx",
+      "file-import-job-2f1ec065-b694-43cf-9231-bd2c7d09a175 file dd-s3a.xlsx",
+      "file-import-job-d9eba266-4b0d-4fea-8f18-b143211c8862 file dd-s3b.xlsx",
+      "file-import-job-fb50ad02-b215-41bb-9283-1402435e2d5e file s4-thieu-cot.xlsx",
+      "file-import-job-9d774933-2a5a-4489-8573-5f6fe15bd51f file dd-s3a.xlsx",
+      "file-import-job-e6e6c858-9723-4cf6-93d5-981b462db114 file dd-s3b.xlsx",
+      "file-import-job-0ffaf467-4d80-4d9b-aeeb-c27fd7b534a9 file s4-thieu-cot.xlsx",
+      "file-import-job-d605f623-2e10-4bdc-a814-3763d02320f0 file s4-thieu-cot.xlsx"
+    ]
+  },
+  "hardDelete": {
+    "status": 200,
+    "result": {
+      "done": 5,
+      "notFound": 0
+    }
+  },
+  "jobsDeleted": 8,
+  "eventsDeleted": 9,
+  "alertEntriesRemoved": [
+    "30503333333_",
+    "30505555555_",
+    "90501111111_",
+    "90502222222_",
+    "30504444444_1"
+  ],
+  "after": {
+    "declarations": 203,
+    "declarationEvents": 472,
+    "importJobs": 15,
+    "mstAssignments": 0,
+    "mstAssignmentEvents": 0,
+    "hqBindings": 0,
+    "hqBindingEvents": 0,
+    "apiTotal": 203
+  },
+  "leftovers": 0,
+  "kpiJuly": {
+    "decls": 0,
+    "import": 0,
+    "export": 0,
+    "items": 0,
+    "licenses": 0,
+    "kpi": 0,
+    "co": 0,
+    "coLines": 0,
+    "licenseCodes": [],
+    "licenseCount": 0,
+    "adjustmentTotals": {
+      "support": {
+        "key": "support",
+        "label": "Hỗ trợ thông quan",
+        "order": 0,
+        "points": 0,
+        "quantity": 0
+      },
+      "license_support": {
+        "key": "license_support",
+        "label": "Hỗ trợ giấy phép",
+        "order": 1,
+        "points": 0,
+        "quantity": 0
+      },
+      "support_misc": {
+        "key": "support_misc",
+        "label": "Hỗ trợ khác",
+        "order": 2,
+        "points": 0,
+        "quantity": 0
+      },
+      "correction": {
+        "key": "correction",
+        "label": "Sửa tờ khai",
+        "order": 3,
+        "points": 0,
+        "quantity": 0
+      },
+      "cancel": {
+        "key": "cancel",
+        "label": "Huỷ tờ khai",
+        "order": 4,
+        "points": 0,
+        "quantity": 0
+      },
+      "tax": {
+        "key": "tax",
+        "label": "Hoàn thuế",
+        "order": 5,
+        "points": 0,
+        "quantity": 0
+      },
+      "teamwork": {
+        "key": "teamwork",
+        "label": "Tinh thần hoạt động nhóm",
+        "order": 6,
+        "points": 0,
+        "quantity": 0
+      },
+      "coworker_attitude": {
+        "key": "coworker_attitude",
+        "label": "Thái độ với đồng nghiệp",
+        "order": 7,
+        "points": 0,
+        "quantity": 0
+      },
+      "customer_attitude": {
+        "key": "customer_attitude",
+        "label": "Thái độ với khách hàng",
+        "order": 8,
+        "points": 0,
+        "quantity": 0
+      }
+    },
+    "companyCount": 0,
+    "licenseSummary": "—"
+  },
+  "equal": true
+}

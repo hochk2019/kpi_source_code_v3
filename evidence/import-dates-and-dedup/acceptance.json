@@ -1,0 +1,1067 @@
+{
+  "scenarios": {
+    "s1": {
+      "title": "Ngày Excel qua wizard tới bước Kiểm tra (không ghi)",
+      "pass": true,
+      "steps": [
+        {
+          "id": "s1.dmy.no-month-first-warning",
+          "pass": true,
+          "detail": {
+            "monthFirstWarning": 0
+          }
+        },
+        {
+          "id": "s1.dmy.905010000010",
+          "pass": true,
+          "detail": {
+            "got": "05/07/2026",
+            "want": "05/07/2026",
+            "company": "DD S1 text dd/mm"
+          }
+        },
+        {
+          "id": "s1.dmy.905010000020",
+          "pass": true,
+          "detail": {
+            "got": "05/07/2026",
+            "want": "05/07/2026",
+            "company": "DD S1 text dd-mm"
+          }
+        },
+        {
+          "id": "s1.dmy.905010000030",
+          "pass": true,
+          "detail": {
+            "got": "05/07/2026",
+            "want": "05/07/2026",
+            "company": "DD S1 text d/m"
+          }
+        },
+        {
+          "id": "s1.dmy.905010000040",
+          "pass": true,
+          "detail": {
+            "got": "05/07/2026",
+            "want": "05/07/2026",
+            "company": "DD S1 o ngay mac dinh (m/d/yy)"
+          }
+        },
+        {
+          "id": "s1.dmy.905010000050",
+          "pass": true,
+          "detail": {
+            "got": "05/07/2026",
+            "want": "05/07/2026",
+            "company": "DD S1 serial 46208 dinh dang dd/mm/yyyy"
+          }
+        },
+        {
+          "id": "s1.dmy.905010000070",
+          "pass": true,
+          "detail": {
+            "got": "15/07/2026",
+            "want": "15/07/2026",
+            "company": "DD S1 o ngay 15/07 (m/d/yy)"
+          }
+        },
+        {
+          "id": "s1.dmy.serial-general-46208",
+          "pass": true,
+          "detail": {
+            "note": "Ô số 46208 không định dạng ngày (General): theo requirements 3.3 + F-14 (hoãn) là dòng lỗi ngày (invalid_date), không tự hiểu là ngày",
+            "inTable": null,
+            "issue": "Dòng 7: Ngày tờ khai trống hoặc sai định dạng (dd/mm/yyyy)."
+          }
+        },
+        {
+          "id": "s1.dmy.review-headers",
+          "pass": true,
+          "detail": {
+            "headers": [
+              "Trạng thái",
+              "Số tờ khai",
+              "Nhánh",
+              "Ngày ĐK",
+              "MST",
+              "Công ty",
+              "Loại hình",
+              "Trường thay đổi"
+            ]
+          }
+        },
+        {
+          "id": "s1.mdy.month-first-warning",
+          "pass": true,
+          "detail": {
+            "monthFirstWarning": 1
+          }
+        },
+        {
+          "id": "s1.mdy.dates",
+          "pass": true,
+          "detail": {
+            "dates": [
+              "15/07/2026",
+              "05/07/2026"
+            ]
+          }
+        },
+        {
+          "id": "s1.console-errors",
+          "pass": true,
+          "detail": {
+            "errors": [],
+            "knownEnv503": 26
+          }
+        }
+      ],
+      "at": "2026-11-21T08:35:28.492Z"
+    },
+    "s2": {
+      "title": "Số tờ khai: ô số 12 chữ số, chuẩn hóa khoảng trắng, số ngắn bị lỗi",
+      "pass": true,
+      "steps": [
+        {
+          "id": "s2.review.stats",
+          "pass": true,
+          "detail": {
+            "received": 3,
+            "toInsert": 2,
+            "toUpdate": 0,
+            "invalid": 1,
+            "warnings": 1,
+            "errorsTitle": "1 dòng lỗi sẽ bị bỏ qua",
+            "warningsTitle": "1 dòng có cảnh báo, vẫn được nhập",
+            "lines": [
+              "Dòng 4: Số tờ khai \"12345\" không hợp lệ (cần 11 hoặc 12 chữ số, không có chữ hoặc dạng số mũ).",
+              "Dòng 3: Số tờ khai \"9050 2222 2221\" đã được chuyển thành 905022222221."
+            ]
+          }
+        },
+        {
+          "id": "s2.review.error-list",
+          "pass": true,
+          "detail": {
+            "title": "1 dòng lỗi sẽ bị bỏ qua",
+            "lines": [
+              "Dòng 4: Số tờ khai \"12345\" không hợp lệ (cần 11 hoặc 12 chữ số, không có chữ hoặc dạng số mũ).",
+              "Dòng 3: Số tờ khai \"9050 2222 2221\" đã được chuyển thành 905022222221."
+            ]
+          }
+        },
+        {
+          "id": "s2.review.warning-list",
+          "pass": true,
+          "detail": {
+            "title": "1 dòng có cảnh báo, vẫn được nhập"
+          }
+        },
+        {
+          "id": "s2.review.table",
+          "pass": true,
+          "detail": {
+            "soTk": [
+              "905011111110",
+              "905022222221"
+            ]
+          }
+        },
+        {
+          "id": "s2.commit.result",
+          "pass": true,
+          "detail": {
+            "text": "Nhập dữ liệu hoàn tất Thêm mới 2 Cập nhật 0 Bỏ qua 1 Bị khóa 0 Lô file-import-job-8118a002-7327-4bd8-a41d-8eb9a3e0ba8b · 15:35 21/11/2026 · người nhập: admin Xem trong danh sách Nhậ"
+          }
+        },
+        {
+          "id": "s2.db",
+          "pass": true,
+          "detail": [
+            {
+              "no": "90501111111",
+              "raw": "905011111110",
+              "branch": "",
+              "date": "2026-07-05"
+            },
+            {
+              "no": "90502222222",
+              "raw": "905022222221",
+              "branch": "",
+              "date": "2026-07-05"
+            }
+          ]
+        },
+        {
+          "id": "s2.console-errors",
+          "pass": true,
+          "detail": {
+            "errors": [],
+            "knownEnv503": 16
+          }
+        }
+      ],
+      "at": "2026-11-21T08:35:37.638Z"
+    },
+    "s3": {
+      "title": "Hai nguồn lệch nhánh (QĐ-1): ECUS nhánh rỗng ↔ Excel nhánh 1",
+      "pass": true,
+      "steps": [
+        {
+          "id": "s3.reset",
+          "pass": true,
+          "detail": {
+            "removedLeftovers": 2
+          }
+        },
+        {
+          "id": "s3a.ecus-then-excel-branch1",
+          "pass": true,
+          "detail": {
+            "ecus": {
+              "status": 200,
+              "result": {
+                "imported": 1,
+                "updated": 0
+              }
+            },
+            "file": {
+              "status": 200,
+              "preview": {
+                "received": 1,
+                "toInsert": 0,
+                "toUpdate": 1,
+                "unchanged": 0,
+                "reviewLocked": 0,
+                "invalid": 0,
+                "filteredByTaxCode": 0,
+                "warnings": 0
+              }
+            },
+            "db": [
+              {
+                "key": "30503333333_",
+                "company": "DD S3A Excel",
+                "staff": "DD NV"
+              }
+            ]
+          }
+        },
+        {
+          "id": "s3b.excel-branch1-then-ecus",
+          "pass": true,
+          "detail": {
+            "file": {
+              "status": 200
+            },
+            "ecus": {
+              "status": 200,
+              "preview": {
+                "received": 1,
+                "toInsert": 0,
+                "toUpdate": 1,
+                "unchanged": 0,
+                "reviewLocked": 0,
+                "invalid": 0,
+                "filteredByTaxCode": 0,
+                "warnings": 0
+              }
+            },
+            "db": [
+              {
+                "key": "30504444444_1",
+                "company": "DD S3B ECUS",
+                "staff": "DD NV"
+              }
+            ]
+          }
+        },
+        {
+          "id": "s3.list-api",
+          "pass": true,
+          "detail": {
+            "total": 2,
+            "keys": [
+              "30503333333_",
+              "30504444444_1"
+            ]
+          }
+        },
+        {
+          "id": "s3.kpi-not-double",
+          "pass": true,
+          "detail": {
+            "before": {
+              "decls": 3,
+              "kpi": 1.2
+            },
+            "after": {
+              "decls": 5,
+              "kpi": 2.3
+            }
+          }
+        }
+      ],
+      "at": "2026-11-21T08:38:23.993Z"
+    },
+    "s4": {
+      "title": "QĐ-2: Excel thiếu cột Công ty/Mục hàng sau ECUS không ghi đè",
+      "pass": true,
+      "steps": [
+        {
+          "id": "s4.ecus-seed",
+          "pass": true,
+          "detail": {
+            "removedLeftovers": 1,
+            "status": 200,
+            "row": {
+              "declaration_no": "30505555555",
+              "declaration_no_raw": "305055555550",
+              "branch_code": "",
+              "declared": "2026-07-05",
+              "tax_code": "0900000105",
+              "company_name": "DD S4 ECUS",
+              "customs_type_code": "B11",
+              "item_count": 7,
+              "is_export": true,
+              "staff_name_snapshot": "",
+              "deleted": false,
+              "import_job_id": null
+            }
+          }
+        },
+        {
+          "id": "s4.review",
+          "pass": true,
+          "detail": {
+            "stats": {
+              "received": 1,
+              "toInsert": 0,
+              "toUpdate": 1,
+              "invalid": 0,
+              "warnings": null,
+              "errorsTitle": null,
+              "warningsTitle": null,
+              "lines": []
+            },
+            "rows": [
+              {
+                "Trạng thái": "Cập nhật",
+                "Số tờ khai": "305055555550",
+                "Nhánh": "—",
+                "Ngày ĐK": "05/07/2026",
+                "MST": "0900000105",
+                "Công ty": "DD S4 ECUS",
+                "Loại hình": "B11",
+                "Trường thay đổi": "C/O, Mã C/O, Nhân viên"
+              }
+            ]
+          }
+        },
+        {
+          "id": "s4.db-kept",
+          "pass": true,
+          "detail": {
+            "before": {
+              "declaration_no": "30505555555",
+              "declaration_no_raw": "305055555550",
+              "branch_code": "",
+              "declared": "2026-07-05",
+              "tax_code": "0900000105",
+              "company_name": "DD S4 ECUS",
+              "customs_type_code": "B11",
+              "item_count": 7,
+              "is_export": true,
+              "staff_name_snapshot": "",
+              "deleted": false,
+              "import_job_id": null
+            },
+            "after": {
+              "declaration_no": "30505555555",
+              "declaration_no_raw": "305055555550",
+              "branch_code": "",
+              "declared": "2026-07-05",
+              "tax_code": "0900000105",
+              "company_name": "DD S4 ECUS",
+              "customs_type_code": "B11",
+              "item_count": 7,
+              "is_export": true,
+              "staff_name_snapshot": "DD NV4",
+              "deleted": false,
+              "import_job_id": null
+            }
+          }
+        },
+        {
+          "id": "s4.history-details",
+          "pass": true,
+          "detail": {
+            "dialog": "Chi tiết cập nhật 1 tờ khai đã có được cập nhật trong lần nhập này. Trường nhập tay chỉ được điền khi đang trống. Tờ khai 305055555550 · Nhánh — File Excel thay đổi dữ liệu Trường thay đổi của tờ khai 305055555550 Tên trường Trước Sau Nhân viên (trống) DD NV4 Chuẩn hóa 2 trường trống (giá trị hiển thị không đổi). Đóng Close"
+          }
+        },
+        {
+          "id": "s4.console-errors",
+          "pass": true,
+          "detail": {
+            "errors": [],
+            "knownEnv503": 26
+          }
+        }
+      ],
+      "at": "2026-11-21T08:42:33.597Z"
+    },
+    "s5": {
+      "title": "Gán MST: chuẩn hóa MST, cảnh báo, hỏi Vẫn lưu/Hủy, ngày, xuất dd/mm/yyyy",
+      "pass": true,
+      "steps": [
+        {
+          "id": "s5.import.alert",
+          "pass": true,
+          "detail": {
+            "alertText": "Thông báo Đọc file thành công: 5 dòng. Bấm Lưu để ghi. Cảnh báo MST (2 dòng, vẫn giữ trong bảng): Dòng 3: 700798384 → 0700798384 (đã thêm số 0 đầu); Dòng 6: 123 (nghi sai định dạng). OK"
+          }
+        },
+        {
+          "id": "s5.table.mst-normalized",
+          "pass": true,
+          "detail": [
+            "0105817335001 MỚI IMPORT ĐÃ CHỈNH SỬA DD S5 C chi nhanh (Chưa chọn) (Chưa chọn) — Chưa gán nhân viên 2026-07-05 Hiện tại — Lịch sử giai đoạn",
+            "0700798384 MỚI IMPORT ĐÃ CHỈNH SỬA DD S5 B o so mat 0 (Chưa chọn) (Chưa chọn) — Chưa gán nhân viên 2026-07-05 Hiện tại — Lịch sử giai đoạn 1",
+            "123 MỚI IMPORT ĐÃ CHỈNH SỬA DD S5 E sai (Chưa chọn) (Chưa chọn) — Chưa gán nhân viên 2026-07-05 2026-07-15 — Lịch sử giai đoạn 1",
+            "2400817632 MỚI IMPORT ĐÃ CHỈNH SỬA DD S5 A 10 so (Chưa chọn) (Chưa chọn) — Chưa gán nhân viên 2026-07-05 Hiện tại — Lịch sử giai đoạn 1",
+            "9999999999998 Không có MST MỚI IMPORT ĐÃ CHỈNH SỬA DD S5 D khong MST (Chưa chọn) (Chưa chọn) — Chưa gán nhân viên 2026-07-05 Hiện tại — Lịch"
+          ]
+        },
+        {
+          "id": "s5.table.no-tax-code-label",
+          "pass": true,
+          "detail": {
+            "row": "9999999999998 Không có MST MỚI IMPORT ĐÃ CHỈNH SỬA DD S5 D khong MST (Chưa chọn) (Chưa chọn) — Chưa gán nhân viên 2026-07-05 Hiện tại — Lịch sử giai đoạn 1"
+          }
+        },
+        {
+          "id": "s5.export.xlsx-dates",
+          "pass": true,
+          "detail": {
+            "file": "evidence/import-dates-and-dedup/files/gan-mst-toan-bo-20261121_1551.xlsx",
+            "columns": [
+              "STT",
+              "MST",
+              "Công ty",
+              "Người phụ trách Nhập",
+              "Người phụ trách Xuất",
+              "Tổ đội",
+              "Áp dụng từ ngày",
+              "Đến hết ngày",
+              "Trạng thái",
+              "Người gán gần nhất",
+              "Cập nhật gần nhất"
+            ],
+            "from": [
+              "05/07/2026",
+              "05/07/2026",
+              "05/07/2026",
+              "05/07/2026",
+              "05/07/2026"
+            ],
+            "to": [
+              "15/07/2026"
+            ]
+          }
+        },
+        {
+          "id": "s5.export.csv-dates",
+          "pass": true,
+          "detail": {
+            "file": "evidence/import-dates-and-dedup/files/gan-mst-toan-bo-20261121_1551.csv",
+            "header": "﻿STT,MST,Công ty,Người phụ trách Nhập,Người phụ trách Xuất,Tổ đội,Áp dụng từ ngày,Đến hết ngày,Trạng thái,Người gán gần nhất,Cập nhật gần nhất",
+            "sample": "5,9999999999998,DD S5 D khong MST,,,,05/07/2026,,Chưa gán nhân viên,,"
+          }
+        },
+        {
+          "id": "s5.save.confirm",
+          "pass": true,
+          "detail": {
+            "confirmText": "MST nghi sai định dạng Có 1 MST nghi sai định dạng: DD S5 E sai: 123. MST hợp lệ gồm 10 chữ số, 13 chữ số (MST chi nhánh) hoặc 9999999999998 (không có MST). Chọn \"Vẫn lưu\" để lưu như đang hiển thị hoặc \"Hủy\" để sửa lại. Hủy Vẫn lưu"
+          }
+        },
+        {
+          "id": "s5.save.cancel-no-write",
+          "pass": true,
+          "detail": {
+            "before": {
+              "mstAssignments": 0,
+              "mstAssignmentEvents": 0,
+              "hqBindings": 0,
+              "hqBindingEvents": 0
+            },
+            "after": {
+              "mstAssignments": 0,
+              "mstAssignmentEvents": 0,
+              "hqBindings": 0,
+              "hqBindingEvents": 0
+            }
+          }
+        },
+        {
+          "id": "s5.console-errors",
+          "pass": true,
+          "detail": {
+            "errors": [],
+            "knownEnv503": 6
+          }
+        }
+      ],
+      "at": "2026-11-21T08:51:49.302Z"
+    },
+    "s6": {
+      "title": "Đại lý HQ: chuẩn hóa MST, cảnh báo, hỏi Vẫn lưu/Hủy",
+      "pass": true,
+      "steps": [
+        {
+          "id": "s6.import.alert",
+          "pass": true,
+          "detail": {
+            "alertText": "Thông báo Đã đọc 5 dòng từ file. Cảnh báo MST (2 dòng, vẫn giữ trong bảng): Dòng 3: 700798384 → 0700798384 (đã thêm số 0 đầu); Dòng 6: 123 (nghi sai định dạng). Bấm Lưu để ghi vào hệ thống. OK"
+          }
+        },
+        {
+          "id": "s6.table.mst-normalized",
+          "pass": true,
+          "detail": {
+            "msts": [
+              "2400817632",
+              "0700798384",
+              "0105817335001",
+              "9999999999998",
+              "123"
+            ]
+          }
+        },
+        {
+          "id": "s6.table.no-tax-code-label",
+          "pass": true,
+          "detail": {
+            "rows": [
+              "1 Chọn nhanh đại lý DDHQ ⓘ Lịch sử Mới Chưa lưu Cập nhật Xóa",
+              "2 Chọn nhanh đại lý DDHQ ⓘ Lịch sử Mới Chưa lưu Cập nhật Xóa",
+              "3 Chọn nhanh đại lý DDHQ ⓘ Lịch sử Mới Chưa lưu Cập nhật Xóa",
+              "4 Không có MST Chọn nhanh đại lý DDHQ ⓘ Lịch sử Mới Chưa lưu Cập nhật Xóa",
+              "5 Chọn nhanh đại lý DDHQ ⓘ Lịch sử Mới Chưa lưu Cập nhật Xóa"
+            ]
+          }
+        },
+        {
+          "id": "s6.save.confirm",
+          "pass": true,
+          "detail": {
+            "confirmText": "MST nghi sai định dạng Có 1 MST nghi sai định dạng: DD S6 E sai: 123. MST hợp lệ gồm 10 chữ số, 13 chữ số (MST chi nhánh) hoặc 9999999999998 (không có MST). Chọn \"Vẫn lưu\" để lưu như đang hiển thị hoặc \"Hủy\" để sửa lại. Hủy Vẫn lưu"
+          }
+        },
+        {
+          "id": "s6.save.cancel-no-write",
+          "pass": true,
+          "detail": {
+            "before": {
+              "mstAssignments": 0,
+              "mstAssignmentEvents": 0,
+              "hqBindings": 0,
+              "hqBindingEvents": 0
+            },
+            "after": {
+              "mstAssignments": 0,
+              "mstAssignmentEvents": 0,
+              "hqBindings": 0,
+              "hqBindingEvents": 0
+            }
+          }
+        },
+        {
+          "id": "s6.console-errors",
+          "pass": true,
+          "detail": {
+            "errors": [],
+            "knownEnv503": 6
+          }
+        }
+      ],
+      "at": "2026-11-21T08:51:56.594Z"
+    },
+    "s8": {
+      "title": "h1: mỗi tab 1 h1 khớp nhãn menu; trang nhập liệu tên \"Nhập liệu tờ khai\"",
+      "pass": true,
+      "steps": [
+        {
+          "id": "s8.h1.Tổng quan KPI",
+          "pass": true,
+          "detail": {
+            "label": "Tổng quan KPI",
+            "h1All": 1,
+            "h1Visible": [
+              "Tổng quan KPI"
+            ]
+          }
+        },
+        {
+          "id": "s8.h1.Gán MST & HQ",
+          "pass": true,
+          "detail": {
+            "label": "Gán MST & HQ",
+            "h1All": 1,
+            "h1Visible": [
+              "Gán MST & HQ"
+            ]
+          }
+        },
+        {
+          "id": "s8.h1.Nhập liệu tờ khai",
+          "pass": true,
+          "detail": {
+            "label": "Nhập liệu tờ khai",
+            "h1All": 1,
+            "h1Visible": [
+              "Nhập liệu tờ khai"
+            ]
+          }
+        },
+        {
+          "id": "s8.h1.Sức khỏe dữ liệu",
+          "pass": true,
+          "detail": {
+            "label": "Sức khỏe dữ liệu",
+            "h1All": 1,
+            "h1Visible": [
+              "Sức khỏe dữ liệu"
+            ]
+          }
+        },
+        {
+          "id": "s8.h1.Quản lý Tổ đội",
+          "pass": true,
+          "detail": {
+            "label": "Quản lý Tổ đội",
+            "h1All": 1,
+            "h1Visible": [
+              "Quản lý Tổ đội"
+            ]
+          }
+        },
+        {
+          "id": "s8.h1.Quy tắc KPI",
+          "pass": true,
+          "detail": {
+            "label": "Quy tắc KPI",
+            "h1All": 1,
+            "h1Visible": [
+              "Quy tắc KPI"
+            ]
+          }
+        },
+        {
+          "id": "s8.h1.Điểm KPI +/- Thêm",
+          "pass": true,
+          "detail": {
+            "label": "Điểm KPI +/- Thêm",
+            "h1All": 1,
+            "h1Visible": [
+              "Điểm KPI +/- Thêm"
+            ]
+          }
+        },
+        {
+          "id": "s8.h1.Báo cáo KPI",
+          "pass": true,
+          "detail": {
+            "label": "Báo cáo KPI",
+            "h1All": 1,
+            "h1Visible": [
+              "Báo cáo KPI"
+            ]
+          }
+        },
+        {
+          "id": "s8.h1.Trợ lý AI",
+          "pass": true,
+          "detail": {
+            "label": "Trợ lý AI",
+            "h1All": 1,
+            "h1Visible": [
+              "Trợ lý AI"
+            ]
+          }
+        },
+        {
+          "id": "s8.h1.Tài khoản",
+          "pass": true,
+          "detail": {
+            "label": "Tài khoản",
+            "h1All": 1,
+            "h1Visible": [
+              "Tài khoản"
+            ]
+          }
+        },
+        {
+          "id": "s8.h1.Nhật ký",
+          "pass": true,
+          "detail": {
+            "label": "Nhật ký",
+            "h1All": 1,
+            "h1Visible": [
+              "Nhật ký"
+            ]
+          }
+        },
+        {
+          "id": "s8.h1.Lịch sử export",
+          "pass": true,
+          "detail": {
+            "label": "Lịch sử export",
+            "h1All": 1,
+            "h1Visible": [
+              "Lịch sử export"
+            ]
+          }
+        },
+        {
+          "id": "s8.import-page-name",
+          "pass": true,
+          "detail": {
+            "labels": [
+              "Tổng quan KPI",
+              "Gán MST & HQ",
+              "Nhập liệu tờ khai",
+              "Sức khỏe dữ liệu",
+              "Quản lý Tổ đội",
+              "Quy tắc KPI",
+              "Điểm KPI +/- Thêm",
+              "Báo cáo KPI",
+              "Trợ lý AI",
+              "Tài khoản",
+              "Nhật ký",
+              "Lịch sử export"
+            ]
+          }
+        },
+        {
+          "id": "s8.console-errors",
+          "pass": true,
+          "detail": {
+            "errors": [],
+            "knownEnv503": 22,
+            "outOfScopePreExisting": [
+              "pageerror: Failed to save kpi_adjustment_filter_preferences_v1: HTTP 404",
+              "Không thể tải lịch sử trợ lý AI Error: Trợ lý AI chưa được cấu hình trên máy chủ này.\n    at parseJsonResponse (http://127.0.0.1:5175/src/lib/aiClient.js:24:11)\n    at async fetchAiHistory (http://127.0.0.1:5175/src/lib/aiClient.js:278:16)\n    at async http://127.0.0.1:5175/src/components/ai-assista"
+            ]
+          }
+        }
+      ],
+      "at": "2026-11-21T08:57:41.888Z"
+    },
+    "s7": {
+      "title": "Xuất báo cáo KPI: Excel + CSV thật, ngày dd/mm/yyyy",
+      "pass": true,
+      "steps": [
+        {
+          "id": "s7.xlsx",
+          "pass": true,
+          "detail": {
+            "file": "evidence/import-dates-and-dedup/files/bao-cao-kpi-01-07-2026-31-07-2026.xlsx",
+            "sheets": [
+              "Tổng hợp",
+              "Chi tiết"
+            ],
+            "summaryHeader": [
+              [
+                "Nhân viên",
+                "Tổ đội",
+                "Tờ khai",
+                "Điểm KPI",
+                "Nhập",
+                "Xuất",
+                "Mục hàng",
+                "Số GP",
+                "Tờ khai C/O",
+                "Dòng C/O",
+                "Mã giấy phép"
+              ],
+              [
+                "Chưa gán",
+                "Chưa gán tổ đội",
+                "2",
+                "1.20",
+                "2",
+                "0",
+                "4",
+                "0",
+                "0",
+                "0",
+                ""
+              ],
+              [
+                "DD NV",
+                "Chưa gán tổ đội",
+                "2",
+                "1.10",
+                "0",
+                "2",
+                "7",
+                "0",
+                "0",
+                "0",
+                ""
+              ],
+              [
+                "DD NV4",
+                "Chưa gán tổ đội",
+                "1",
+                "0.90",
+                "0",
+                "1",
+                "7",
+                "0",
+                "0",
+                "0",
+                ""
+              ],
+              [
+                "Bảo",
+                "Team 1",
+                "0",
+                "0.00",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                ""
+              ],
+              [
+                "Hà Bé",
+                "Team 1",
+                "0",
+                "0.00",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                ""
+              ]
+            ],
+            "detailColumns": [
+              "Ngày",
+              "Số tờ khai",
+              "Nhân viên",
+              "Tổ đội",
+              "Loại hình",
+              "Nhập/Xuất",
+              "Mục hàng",
+              "Số GP",
+              "C/O",
+              "Dòng C/O",
+              "Mã giấy phép",
+              "Điểm KPI",
+              "MST",
+              "Công ty"
+            ],
+            "detailCount": 5,
+            "testRows": 5,
+            "dates": [
+              "05/07/2026",
+              "05/07/2026",
+              "05/07/2026",
+              "05/07/2026",
+              "05/07/2026"
+            ]
+          }
+        },
+        {
+          "id": "s7.csv",
+          "pass": true,
+          "detail": {
+            "file": "evidence/import-dates-and-dedup/files/bao-cao-kpi-01-07-2026-31-07-2026.csv",
+            "bom": true,
+            "lines": [
+              "﻿Nhân viên,Tổ đội,Tờ khai,Điểm KPI,Nhập,Xuất,Mục hàng,Số GP,Tờ khai C/O,Dòng C/O,Mã giấy phép",
+              "Chưa gán,Chưa gán tổ đội,2,1.2,2,0,4,0,0,0,",
+              "DD NV,Chưa gán tổ đội,2,1.1,0,2,7,0,0,0,",
+              "DD NV4,Chưa gán tổ đội,1,0.9,0,1,7,0,0,0,",
+              "Bảo,Team 1,0,0,0,0,0,0,0,0,",
+              "Hà Bé,Team 1,0,0,0,0,0,0,0,0,"
+            ]
+          }
+        },
+        {
+          "id": "s7.console-errors",
+          "pass": true,
+          "detail": {
+            "errors": [],
+            "knownEnv503": 6,
+            "outOfScopePreExisting": []
+          }
+        }
+      ],
+      "at": "2026-11-21T08:55:51.353Z"
+    }
+  },
+  "updatedAt": "2026-11-21T08:57:41.888Z",
+  "automated": {
+    "typecheckFrontend": "exit 0",
+    "typecheckServerV4": "exit 0",
+    "lint": "0 error, 45 warning",
+    "lintServerV4": "0 error, 2 warning",
+    "buildServerV4": "exit 0 (chạy lại sau pnpm build)",
+    "build": "exit 0",
+    "vitestFrontend": {
+      "firstRun": "561 file: 559 pass, 2 fail (e2e.login-import: mock xlsx thiếu SSF → đã sửa; apps.ecusBridgeSyncScheduler: chập chờn khi tải nặng, chạy riêng pass)",
+      "afterFixes": "561 file: 559 pass, 2 fail có sẵn ngoài phạm vi (apps.ecusBridgeSyncScheduler chập chờn; ecusTimeoutClamping.property: fc.double thiếu noNaN, counterexample NaN, seed 372552032); 3231 test pass, 10 skip"
+    },
+    "vitestServerV4": {
+      "firstRun": "111 file, 879 pass, 1 skip",
+      "afterFixes": "111 file, 880 pass, 1 skip"
+    }
+  },
+  "probes": {
+    "how": "pnpm exec vitest run --config .tmp/review15/vitest.probe.config.mjs <serverDedup|frontendDates> (TZ=Asia/Ho_Chi_Minh); probe server thêm listDeclarationsBySoTk vào repository giả như repository thật",
+    "table": [
+      [
+        "Ô ngày định dạng mặc định (m/d/yy) 05/07/2026",
+        "2026-05-07 (sai)",
+        "2026-07-05"
+      ],
+      [
+        "Ô ngày m/d/yyyy",
+        "2026-05-07 (sai)",
+        "2026-07-05"
+      ],
+      [
+        "Ô Date không định dạng",
+        "2026-05-07 (sai)",
+        "2026-07-05"
+      ],
+      [
+        "File A: 2 ô ngày mặc định, ngày ≤ 12",
+        "2026-05-07, 2026-03-06 (sai)",
+        "2026-07-05, 2026-06-03"
+      ],
+      [
+        "File C: văn bản 05/07/2026 + ô ngày 15/07",
+        "mdy → 2026-05-07 (sai)",
+        "dmy → 2026-07-05, 2026-07-15"
+      ],
+      [
+        "Ô số 105123456780",
+        "\"1.05123E+11\" → khóa 00010512311_",
+        "\"105123456780\" → khóa 10512345678_"
+      ],
+      [
+        "(d) ECUS + Excel nhánh \"1\"",
+        "rows=2, decls=2, KPI 3",
+        "rows=1, decls=1, KPI 1.4"
+      ],
+      [
+        "(f) ECUS → Excel thiếu cột",
+        "cong_ty=\"\", num_items=0, mst=\"\"; KPI 0.8",
+        "cong_ty=Cty ECUS, num_items=7, mst giữ; KPI 2.2"
+      ],
+      [
+        "isExportDecl(\"30512345678\",\"\")",
+        "false",
+        "true"
+      ],
+      [
+        "Gán MST toISO(\"05.07.2026\"), (\"05/07/26\")",
+        "\"\", \"\"",
+        "2026-07-05, 2026-07-05"
+      ],
+      [
+        "Server toImportIsoDate \"31/02/2026\", 45843, \"Jul 5 2026\"",
+        "legacy: 2026-02-31, +045842-12, 2026-07-04",
+        "\"\", \"\", 2026-07-05"
+      ]
+    ]
+  },
+  "fixes": [
+    {
+      "id": "F1",
+      "where": "tests/e2e.login-import.test.jsx",
+      "what": "mock xlsx thiếu SSF; vitest ném lỗi khi parser đọc xlsx.SSF → file không đọc được"
+    },
+    {
+      "id": "F2",
+      "where": "src/components/importWorkspace/importWizard/excelImportParsing.ts (+ export pickRawDeclarationNumber ở src/lib/importer.js)",
+      "what": "dòng có số tờ khai nhưng ngày không đọc được bị báo nhầm \"Thiếu số tờ khai\"; nay gửi số tờ khai gốc, server báo invalid_date",
+      "test": "tests/importWorkspace.excelParsing.test.tsx"
+    },
+    {
+      "id": "F3",
+      "where": "server-v4/src/modules/declarations/declarationsImportService.ts (mergeDeclarationRows)",
+      "what": "Excel thiếu cột Loại hình đổi cờ Xuất khẩu Có → Không của tờ khai ECUS B11 (QĐ-2)",
+      "test": "tests/server-v4/declarationsImportMergeBlank.test.ts"
+    },
+    {
+      "id": "F4",
+      "where": "src/lib/hqHistoryClient.js",
+      "what": "refreshHQHistoryCache để lỗi ghi hq_history_v1 (HTTP 404) thành unhandled rejection (pageerror ở trang Đại lý HQ)",
+      "test": "tests/hqHistoryClient.test.js"
+    },
+    {
+      "id": "F5",
+      "where": "src/components/mst-assignment/table/MstAssignmentDataTablePanel.jsx",
+      "what": "nhãn MỚI IMPORT/ĐÃ CHỈNH SỬA đè lên cột Công ty ở bảng Gán MST",
+      "test": "tests/mstAssignmentDataTablePanel.test.jsx"
+    }
+  ],
+  "cleanup": {
+    "before": {
+      "declarations": 203,
+      "declarationEvents": 472,
+      "importJobs": 15,
+      "mstAssignments": 0,
+      "mstAssignmentEvents": 0,
+      "hqBindings": 0,
+      "hqBindingEvents": 0,
+      "apiTotal": 203
+    },
+    "after": {
+      "declarations": 203,
+      "declarationEvents": 472,
+      "importJobs": 15,
+      "mstAssignments": 0,
+      "mstAssignmentEvents": 0,
+      "hqBindings": 0,
+      "hqBindingEvents": 0,
+      "apiTotal": 203
+    },
+    "equal": true,
+    "hardDeleted": [
+      "30505555555_",
+      "90501111111_",
+      "90502222222_",
+      "30503333333_",
+      "30504444444_1"
+    ],
+    "jobsDeleted": 8,
+    "eventsDeleted": 9,
+    "alertEntriesRemoved": [
+      "30503333333_",
+      "30505555555_",
+      "90501111111_",
+      "90502222222_",
+      "30504444444_1"
+    ]
+  },
+  "summary": {
+    "s1": "pass",
+    "s2": "pass",
+    "s3": "pass",
+    "s4": "pass",
+    "s5": "pass",
+    "s6": "pass",
+    "s8": "pass",
+    "s7": "pass"
+  }
+}

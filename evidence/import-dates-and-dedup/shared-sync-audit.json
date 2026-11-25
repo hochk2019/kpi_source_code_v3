@@ -1,0 +1,40 @@
+{
+  "task": "import-dates-and-dedup 6.2 — khóa shared-sync máy chủ v4 không nhận",
+  "date": "2026-11-23",
+  "stack": "kpi-cutover-db 5433, API 5001 (.cutover/start-api.ps1), UI vite 4180 (5175 nằm trong dải cổng Windows giữ chỗ 5141-5240)",
+  "apiProbe": {
+    "script": ".cutover/probe-shared-sync-keys.mjs (PUT lại đúng giá trị đang có, so GET trước/sau)",
+    "result": [
+      { "key": "kpi_adjustments_v1", "get": 200, "put": 404, "unchanged": true },
+      { "key": "kpi_adjustment_settings_v1", "get": 200, "put": 404, "unchanged": true },
+      { "key": "kpi_report_schedule_v1", "get": 200, "put": 404, "unchanged": true },
+      { "key": "kpi_rules_v2", "get": 200, "put": 404, "unchanged": true },
+      { "key": "mst_rows_v2", "get": 200, "put": 404, "unchanged": true },
+      { "key": "mst_history_v1", "get": 200, "put": 404, "unchanged": true },
+      { "key": "ui_layout_config_v1", "get": 200, "put": 404, "unchanged": true },
+      { "key": "audit_logs_v1", "get": 200, "put": 404, "unchanged": true },
+      { "key": "decl_history_v1", "get": 200, "put": 404, "unchanged": true },
+      { "key": "decl_deleted_log_v1", "get": 404, "put": 404, "unchanged": true },
+      { "key": "hq_history_v1", "get": 200, "put": 404, "unchanged": true },
+      { "key": "kpi_adjustment_filter_preferences_v1", "get": 404, "put": 404, "unchanged": true }
+    ]
+  },
+  "uiProbe": {
+    "script": ".cutover/probe-shared-sync-ui.mjs (Playwright chromium, 1 trình duyệt)",
+    "page": "Quy tắc KPI",
+    "steps": [
+      "Áp dụng từ ngày: '' -> '2099-12-31', bấm Lưu",
+      "Hộp thoại: 'Đã lưu bộ quy tắc Rule v2.'",
+      "PUT /api/v4/shared-sync/storage/kpi_rules_v2 -> 404; pageerror 'Failed to save kpi_rules_v2: HTTP 404'",
+      "Tải lại trang: Áp dụng từ ngày = '' (mất thay đổi)"
+    ],
+    "serverUnchanged": true
+  },
+  "beads": {
+    "cng-g72": "Điểm KPI +/- (kpi_adjustments_v1)",
+    "cng-stx": "Quy tắc KPI (kpi_rules_v2)",
+    "cng-il0": "Gán MST (mst_rows_v2, mst_history_v1)",
+    "cng-b19": "Cấu hình cột tab Danh sách (ui_layout_config_v1)",
+    "cng-3tx": "audit_logs_v1 (có sẵn)"
+  }
+}
