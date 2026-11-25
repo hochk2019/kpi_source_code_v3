@@ -1422,7 +1422,7 @@ export function pushImportLog(entry, extraMeta = null) {
 
 const rulesPersistenceStore = createRulesPersistenceStore({
   getItem,
-  setItem,
+  updateCachedItem,
   safeParse,
   createDefaultRuleCollection,
   rulesKey: RULES_KEY,
@@ -1440,9 +1440,9 @@ export function getRules() {
 
 }
 
-export async function setRules(v) {
+export async function setRules(v) { // chỉ cache
 
-  await rulesPersistenceStore.setRules(v);
+  rulesPersistenceStore.setRules(v);
 
 }
 

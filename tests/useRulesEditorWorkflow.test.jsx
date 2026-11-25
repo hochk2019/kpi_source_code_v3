@@ -1,10 +1,10 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 
 import useRulesEditorWorkflow from "@/components/rules-editor/hooks/useRulesEditorWorkflow.js";
 import * as rulesModule from "@/lib/rules.js";
-import { clearStorageCache } from "@/lib/storageClient.js";
+import { clearStorageCache, getItem, updateCachedItem } from "@/lib/storageClient.js";
 import { toast } from "@/shared/toast";
 import { AppDialogProvider } from "@/hooks/useAppDialog.tsx";
 
@@ -104,7 +104,8 @@ describe("useRulesEditorWorkflow", () => {
     const historyEntry = createHistoryEntry();
     vi.spyOn(rulesModule, "fetchRulesHistoryFromServer").mockResolvedValue([historyEntry]);
     vi.spyOn(rulesModule, "getRulesHistory").mockReturnValue([historyEntry]);
-    vi.spyOn(rulesModule, "restoreRuleVersion").mockImplementation((snapshot) => ({
+    // đổi có chủ đích: v4-save-paths 6.15 (restoreRuleVersion là async, hook chờ kết quả)
+    vi.spyOn(rulesModule, "restoreRuleVersion").mockImplementation(async (snapshot) => ({
       ...snapshot,
       updatedAt: new Date("2026-03-25T11:00:00.000Z").toISOString(),
     }));
@@ -175,6 +176,195 @@ describe("useRulesEditorWorkflow", () => {
         expect.objectContaining({ actor: "admin", setAsDefault: true })
       );
     });
-    expect(toast.success).toHaveBeenCalled();
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+  });
+});
+
+// v4-save-paths 6.15: mọi thao tác ghi của trang Quy tắc KPI chờ máy chủ; câu thành công chỉ hiện sau khi máy chủ xác nhận.
+describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)", () => {
+  const RULES_KEY = "kpi_rules_v2";
+  const CONFLICT = 'Bộ quy tắc "Rule v2" đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.';
+  const SERVER_ERROR = "Máy chủ gặp lỗi khi lưu. Vui lòng thử lại sau.";
+  const ruleSet = (id, name, version) => ({ ...rulesModule.DEFAULT_RULES, id, name, version });
+  const seedCollection = () => ({ version: 2, activeId: "rule-v2", sets: [ruleSet("rule-v2", "Rule v2", 3), ruleSet("rule-x", "Rule X", 1)] });
+  const alerts = () => appDialogAlertMock.mock.calls.map(([text]) => String(text));
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise((res) => { resolve = res; });
+    return { promise, resolve };
+  };
+  const fileEvent = (content) => ({ target: { files: [new File([content], "rules.json", { type: "application/json" })], value: "rules.json" } });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    clearStorageCache();
+    updateCachedItem(RULES_KEY, seedCollection());
+    appDialogAlertMock.mockReset().mockResolvedValue(undefined);
+    appDialogConfirmMock.mockReset().mockResolvedValue(true);
+    toast.success.mockReset();
+    toast.error.mockReset();
+    vi.spyOn(rulesModule, "fetchRulesHistoryFromServer").mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    clearStorageCache();
+  });
+
+  async function renderWorkflow() {
+    const view = renderHook(() => useRulesEditorWorkflow({ canEdit: true, currentUser: { username: "admin" } }));
+    await act(async () => {});
+    return view;
+  }
+
+  it("Lưu: chỉ báo đã lưu sau khi máy chủ xác nhận; bấm Lưu lần hai khi đang gửi bị bỏ qua", async () => {
+    const pending = deferred();
+    const saveRules = vi.spyOn(rulesModule, "saveRules").mockReturnValue(pending.promise);
+    const { result } = await renderWorkflow();
+    act(() => result.current.updateRule((prev) => ({ ...prev, applyFrom: "2099-12-31" })));
+
+    let first;
+    act(() => { first = result.current.handleSave(); });
+    expect(result.current.saving).toBe(true);
+    await act(async () => { await result.current.handleSave(); });
+    expect(saveRules).toHaveBeenCalledTimes(1);
+    expect(alerts()).toEqual([]);
+
+    await act(async () => {
+      pending.resolve({ ...result.current.rule, version: 4 });
+      await first;
+    });
+    expect(saveRules).toHaveBeenCalledWith(expect.objectContaining({ id: "rule-v2", applyFrom: "2099-12-31" }), expect.objectContaining({ actor: "admin", setAsDefault: true }));
+    expect(alerts()).toEqual(["Đã lưu bộ quy tắc Rule v2."]);
+    expect(result.current.dirty).toBe(false);
+    expect(result.current.saving).toBe(false);
+  });
+
+  it("Lưu lỗi: hiện câu lỗi của máy chủ, giữ bản nháp", async () => {
+    vi.spyOn(rulesModule, "saveRules").mockRejectedValue(new Error(CONFLICT));
+    const { result } = await renderWorkflow();
+    act(() => result.current.updateRule((prev) => ({ ...prev, applyFrom: "2099-12-31" })));
+
+    await act(async () => { await result.current.handleSave(); });
+
+    expect(alerts()).toEqual([CONFLICT]);
+    expect(result.current.dirty).toBe(true);
+    expect(result.current.rule.applyFrom).toBe("2099-12-31");
+    expect(result.current.saving).toBe(false);
+  });
+
+  it("Thêm bộ mới: chờ máy chủ tạo xong rồi chuyển sang tab bộ mới; lỗi thì ở nguyên tab cũ", async () => {
+    const addRuleSet = vi.spyOn(rulesModule, "addRuleSet").mockImplementation(async (template) => {
+      const saved = { ...template, id: "rule-new", version: 1 };
+      const current = JSON.parse(getItem(RULES_KEY));
+      updateCachedItem(RULES_KEY, { ...current, sets: [...current.sets, saved] });
+      return saved;
+    });
+    const { result } = await renderWorkflow();
+
+    await act(async () => { await result.current.handleAddRule(); });
+    expect(addRuleSet).toHaveBeenCalledWith(expect.objectContaining({ name: "Rule mới 3" }), { actor: "admin" });
+    expect(result.current.activeTab).toBe("rule-new");
+    expect(result.current.rule.id).toBe("rule-new");
+
+    addRuleSet.mockRejectedValue(new Error(SERVER_ERROR));
+    await act(async () => { await result.current.handleAddRule(); });
+    expect(alerts()).toEqual([SERVER_ERROR]);
+    expect(result.current.activeTab).toBe("rule-new");
+  });
+
+  it("Đặt mặc định: lỗi thì ô chọn giữ bộ cũ và hiện câu lỗi; thành công thì đổi và báo sau khi máy chủ xác nhận", async () => {
+    const setDefaultRule = vi.spyOn(rulesModule, "setDefaultRule").mockRejectedValue(new Error(SERVER_ERROR));
+    const { result } = await renderWorkflow();
+
+    await act(async () => { await result.current.handleSetDefault({ target: { value: "rule-x" } }); });
+    expect(alerts()).toEqual([SERVER_ERROR]);
+    expect(result.current.collection.activeId).toBe("rule-v2");
+    expect(result.current.activeTab).toBe("rule-v2");
+
+    await act(async () => { await result.current.handleSelectTab("rule-x"); });
+    await act(async () => { await result.current.handleSetDefaultButton(); });
+    expect(alerts()).toEqual([SERVER_ERROR, SERVER_ERROR]);
+    expect(result.current.isDefaultRule).toBe(false);
+
+    setDefaultRule.mockImplementation(async (ruleId) => {
+      const next = { ...seedCollection(), activeId: ruleId };
+      updateCachedItem(RULES_KEY, next);
+      return next;
+    });
+    await act(async () => { await result.current.handleSetDefaultButton(); });
+    expect(result.current.collection.activeId).toBe("rule-x");
+    expect(alerts().at(-1)).toBe('Đã đặt "Rule X" làm bộ quy tắc mặc định.');
+  });
+
+  it("Xóa: báo đã xóa sau khi máy chủ xác nhận; lỗi thì bộ quy tắc còn nguyên", async () => {
+    const deleteRule = vi.spyOn(rulesModule, "deleteRule").mockRejectedValue(new Error(CONFLICT));
+    const { result } = await renderWorkflow();
+    await act(async () => { await result.current.handleSelectTab("rule-x"); });
+
+    await act(async () => { await result.current.handleDeleteRule(); });
+    expect(alerts()).toEqual([CONFLICT]);
+    expect(result.current.collection.sets).toHaveLength(2);
+
+    deleteRule.mockImplementation(async () => {
+      const next = { version: 2, activeId: "rule-v2", sets: [ruleSet("rule-v2", "Rule v2", 3)] };
+      updateCachedItem(RULES_KEY, next);
+      return next;
+    });
+    await act(async () => { await result.current.handleDeleteRule(); });
+    expect(alerts().at(-1)).toBe("Đã xóa bộ quy tắc Rule X.");
+    expect(result.current.collection.sets.map((entry) => entry.id)).toEqual(["rule-v2"]);
+    expect(result.current.activeTab).toBe("rule-v2");
+  });
+
+  it("Khôi phục phiên bản: câu thông báo có số phiên bản máy chủ trả về", async () => {
+    vi.spyOn(rulesModule, "restoreRuleVersion").mockResolvedValue({ ...ruleSet("rule-v2", "Rule v2", 7) });
+    const { result } = await renderWorkflow();
+
+    await act(async () => { await result.current.handleRestoreEntry({ id: "h1", snapshot: ruleSet("rule-v2", "Rule v2", 2) }); });
+
+    expect(toast.success).toHaveBeenCalledWith("Đã khôi phục phiên bản 7 của Rule v2.");
+    expect(String(toast.success.mock.calls[0][0])).not.toContain("undefined");
+    expect(result.current.restoringId).toBe("");
+  });
+
+  it("Import vào bộ hiện tại: file hỏng báo không hợp lệ; file đúng gửi dạng import; máy chủ lỗi hiện câu lỗi", async () => {
+    const saveRules = vi.spyOn(rulesModule, "saveRules").mockResolvedValue(ruleSet("rule-v2", "Rule v2", 4));
+    const { result } = await renderWorkflow();
+
+    act(() => result.current.importCurrentRule(fileEvent("{khong phai json")));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("File JSON không hợp lệ."));
+    expect(saveRules).not.toHaveBeenCalled();
+
+    act(() => result.current.importCurrentRule(fileEvent(JSON.stringify(ruleSet("khac", "Tên trong file", 9)))));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã import và áp dụng dữ liệu cho bộ quy tắc hiện tại."));
+    expect(saveRules).toHaveBeenCalledWith(expect.objectContaining({ id: "rule-v2", name: "Tên trong file" }), { actor: "admin", action: "import" });
+
+    saveRules.mockRejectedValue(new Error(SERVER_ERROR));
+    act(() => result.current.importCurrentRule(fileEvent(JSON.stringify(ruleSet("khac", "Tên trong file", 9)))));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(SERVER_ERROR, { prefix: false }));
+  });
+
+  it("Khôi phục toàn bộ: file hỏng báo không hợp lệ; máy chủ lỗi hiện câu lỗi; thành công mới báo đã khôi phục", async () => {
+    const restoreRuleCollection = vi.spyOn(rulesModule, "restoreRuleCollection").mockRejectedValue(new Error(SERVER_ERROR));
+    const { result } = await renderWorkflow();
+
+    act(() => result.current.importAllRules(fileEvent("khong phai json")));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("File sao lưu không hợp lệ."));
+    expect(restoreRuleCollection).not.toHaveBeenCalled();
+
+    act(() => result.current.importAllRules(fileEvent(JSON.stringify(seedCollection()))));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(SERVER_ERROR, { prefix: false }));
+    expect(toast.success).not.toHaveBeenCalled();
+
+    const restored = { version: 2, activeId: "rule-x", sets: seedCollection().sets };
+    restoreRuleCollection.mockImplementation(async () => {
+      updateCachedItem(RULES_KEY, restored);
+      return restored;
+    });
+    act(() => result.current.importAllRules(fileEvent(JSON.stringify(restored))));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã khôi phục toàn bộ bộ quy tắc từ file sao lưu."));
+    expect(result.current.collection.activeId).toBe("rule-x");
   });
 });

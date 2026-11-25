@@ -7,6 +7,9 @@ export const FILE_IMPORT_BODY_LIMIT = '8mb';
 export const FILE_IMPORT_BODY_PATHS: string[] = [
   '/api/v4/declarations/imports/file-preview',
   '/api/v4/declarations/imports/file-commit',
+  // Khôi phục toàn bộ bộ quy tắc từ file sao lưu (đường chính và bí danh).
+  '/api/v4/kpi-rules/collection/restore',
+  '/api/v4/rules/collection/restore',
 ];
 
 /**

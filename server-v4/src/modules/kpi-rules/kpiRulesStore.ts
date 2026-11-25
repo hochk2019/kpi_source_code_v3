@@ -12,8 +12,40 @@ export type KpiRulesActor = {
   teamName: string | null;
 };
 
+// Bộ quy tắc lưu nguyên văn như giao diện gửi (KT-03): chỉ `id`, `name`, `version` có kiểu cố định.
+export type StoredRuleSet = Record<string, unknown> & { id: string; name: string; version?: number };
+export type StoredRuleCollection = { version: 2; activeId: string; sets: StoredRuleSet[] };
+export type RuleHistoryAction = 'save' | 'import' | 'restore' | 'restore_collection';
+export type RuleHistoryEntry = {
+  id: string;
+  ruleId: string;
+  version: number;
+  name: string;
+  action: RuleHistoryAction;
+  actor: string;
+  savedAt: string;
+  rules: StoredRuleSet;
+};
+
+/** Các thao tác ghi trong một giao dịch; mỗi thao tác là một câu lệnh, lỗi giữa chừng thì hoàn tác toàn bộ. */
+export interface KpiRulesUnitOfWork {
+  /** Tập đang lưu lúc bắt đầu giao dịch (đã chèn bộ mặc định nếu bảng rỗng). */
+  readonly collection: StoredRuleCollection;
+  insertRuleSet(ruleSet: StoredRuleSet): Promise<void>;
+  updateRuleSet(ruleSet: StoredRuleSet): Promise<void>;
+  deleteRuleSet(ruleId: string): Promise<void>;
+  setActive(ruleId: string): Promise<void>;
+  replaceAll(collection: StoredRuleCollection): Promise<void>;
+  appendHistory(entry: Omit<RuleHistoryEntry, 'id' | 'savedAt'>): Promise<void>;
+  /** Đọc lại tập sau khi áp thay đổi, trong cùng giao dịch. */
+  readCollection(): Promise<StoredRuleCollection>;
+}
+
 export interface KpiRulesStore {
   writeRuleCollection(collection: KpiRuleCollection): Promise<KpiRuleCollection>;
+  runInTransaction<T>(work: (uow: KpiRulesUnitOfWork) => Promise<T>): Promise<T>;
+  /** Không có ở chế độ SQLite dự phòng: route lịch sử trả 501. */
+  listHistory?(query: { limit: number; ruleId?: string }): Promise<RuleHistoryEntry[]>;
 }
 
 export function cloneKpiRuleCollection(collection: KpiRuleCollection): KpiRuleCollection {

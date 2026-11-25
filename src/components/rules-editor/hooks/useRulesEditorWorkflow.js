@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppDialog } from "@/hooks/useAppDialog";
 
 import { toast } from "@/shared/toast";
 import {
+  addRuleSet,
   createRuleTemplate,
   deleteRule,
   exportRuleCollection,
@@ -44,6 +45,25 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   const [historyReloadToken, setHistoryReloadToken] = useState(0);
   const [expandedHistoryId, setExpandedHistoryId] = useState(null);
   const [restoringId, setRestoringId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+
+  // Mỗi lúc chỉ một lệnh ghi: đang chờ máy chủ thì bỏ qua lần bấm tiếp theo (trả null).
+  // Trả { ok: true, value } khi máy chủ xác nhận, { ok: false, error } khi lỗi; nơi gọi chỉ đổi màn hình khi ok.
+  const runWrite = useCallback(async (work) => {
+    if (savingRef.current) return null;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      return { ok: true, value: await work() };
+    } catch (error) {
+      console.error(error);
+      return { ok: false, error };
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }, []);
 
   const [configTab, setConfigTab] = useState("groups");
 
@@ -184,28 +204,31 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
       return;
     }
 
-    try {
-      const identifier = entry.id || entry.snapshot.id || `${entry.updatedAt || ""}`;
+    const identifier = entry.id || entry.snapshot.id || `${entry.updatedAt || ""}`;
+    const outcome = await runWrite(async () => {
       setRestoringId(identifier);
-
-      const restored = restoreRuleVersion(entry.snapshot, {
-        actor,
-        setAsDefault: collection.activeId === (entry.snapshot.id || ""),
-      });
-
-      setVersion((prev) => prev + 1);
-      setApplyNow(false);
-      setDirty(false);
-      setHistoryEntries(getRulesHistory());
-      setExpandedHistoryId(null);
-      toast.success(`Đã khôi phục phiên bản ${restored.version} của ${restored.name}.`);
-    } catch (error) {
-      console.error(error);
-      await alert(error?.message || "Không thể khôi phục phiên bản đã chọn.");
-    } finally {
-      setRestoringId("");
+      try {
+        return await restoreRuleVersion(entry.snapshot, {
+          actor,
+          setAsDefault: collection.activeId === (entry.snapshot.id || ""),
+        });
+      } finally {
+        setRestoringId("");
+      }
+    });
+    if (!outcome) return;
+    if (!outcome.ok) {
+      await alert(outcome.error?.message || "Không thể khôi phục phiên bản đã chọn.");
+      return;
     }
-  }, [actor, collection.activeId, isReadOnly, alert, confirm]);
+
+    const restored = outcome.value;
+    setVersion((prev) => prev + 1);
+    setApplyNow(false);
+    setDirty(false);
+    setExpandedHistoryId(null);
+    toast.success(`Đã khôi phục phiên bản ${restored.version} của ${restored.name}.`);
+  }, [actor, collection.activeId, isReadOnly, alert, confirm, runWrite]);
 
   const handleSelectTab = useCallback(async (ruleId) => {
     if (ruleId === activeTab) return;
@@ -238,21 +261,26 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     }
 
     const recalcFrom = applyNow && rule.applyFrom ? rule.applyFrom : "";
+    const outcome = await runWrite(() =>
+      saveRules(rule, {
+        actor,
+        recalcFrom,
+        setAsDefault: collection.activeId === rule.id,
+      })
+    );
+    if (!outcome) return;
+    if (!outcome.ok) {
+      // Lỗi: giữ nguyên bản nháp đang sửa để người dùng thử lại.
+      await alert(outcome.error?.message || "Không thể lưu bộ quy tắc.");
+      return;
+    }
 
-    saveRules(rule, {
-      actor,
-      recalcFrom,
-      setAsDefault: collection.activeId === rule.id,
-    });
-
-    setHistoryEntries(getRulesHistory());
     setExpandedHistoryId(null);
     setVersion((prev) => prev + 1);
-
     await alert(
       `Đã lưu bộ quy tắc ${rule.name}${recalcFrom ? ` và tính lại KPI từ ${recalcFrom}` : ""}.`
     );
-  }, [actor, applyNow, collection.activeId, isReadOnly, rule, alert]);
+  }, [actor, applyNow, collection.activeId, isReadOnly, rule, alert, runWrite]);
 
   const handleReset = useCallback(() => {
     if (isReadOnly) return;
@@ -261,26 +289,38 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     setDirty(false);
   }, [activeTab, isReadOnly]);
 
-  const handleSetDefault = useCallback((event) => {
+  const handleSetDefault = useCallback(async (event) => {
     const nextId = event.target.value;
-    const updated = setDefaultRule(nextId, { actor });
-    setCollection(updated);
+    const outcome = await runWrite(() => setDefaultRule(nextId, { actor }));
+    if (!outcome) return;
+    if (!outcome.ok) {
+      // Ô chọn hiển thị theo collection.activeId nên tự trở lại bộ mặc định cũ.
+      await alert(outcome.error?.message || "Không thể đặt bộ quy tắc mặc định.");
+      return;
+    }
+
+    setCollection(outcome.value);
     setActiveTab(nextId);
     setRule(loadRules(nextId));
     setApplyNow(false);
     setDirty(false);
-  }, [actor]);
+  }, [actor, alert, runWrite]);
 
   const handleSetDefaultButton = useCallback(async () => {
     if (collection.activeId === rule.id) return;
-    const updated = setDefaultRule(rule.id, { actor });
-    setCollection(updated);
+    const outcome = await runWrite(() => setDefaultRule(rule.id, { actor }));
+    if (!outcome) return;
+    if (!outcome.ok) {
+      await alert(outcome.error?.message || "Không thể đặt bộ quy tắc mặc định.");
+      return;
+    }
+
+    setCollection(outcome.value);
     await alert(`Đã đặt "${rule.name}" làm bộ quy tắc mặc định.`);
-  }, [actor, collection.activeId, rule.id, rule.name, alert]);
+  }, [actor, collection.activeId, rule.id, rule.name, alert, runWrite]);
 
   const handleDeleteRule = useCallback(async () => {
     if (isReadOnly || !rule?.id) return;
-
     if (collection.sets.length <= 1) {
       await alert("Không thể xóa bộ quy tắc cuối cùng.");
       return;
@@ -292,28 +332,27 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     }
 
     const removedName = rule.name || rule.id;
-
-    try {
-      const updated = deleteRule(rule.id, { actor });
-      setCollection(updated);
-      const nextActiveId = updated.activeId || updated.sets[0]?.id || null;
-
-      if (nextActiveId) {
-        setActiveTab(nextActiveId);
-        setRule(loadRules(nextActiveId));
-      } else {
-        setRule(loadRules());
-      }
-
-      setApplyNow(false);
-      setDirty(false);
-      setVersion((prev) => prev + 1);
-      await alert(`Đã xóa bộ quy tắc ${removedName}.`);
-    } catch (error) {
-      console.error(error);
-      await alert(error?.message || "Không thể xóa bộ quy tắc.");
+    const outcome = await runWrite(() => deleteRule(rule.id, { actor }));
+    if (!outcome) return;
+    if (!outcome.ok) {
+      await alert(outcome.error?.message || "Không thể xóa bộ quy tắc.");
+      return;
     }
-  }, [actor, collection.sets.length, isReadOnly, rule, alert, confirm]);
+
+    const updated = outcome.value;
+    setCollection(updated);
+    const nextActiveId = updated.activeId || updated.sets[0]?.id || null;
+    if (nextActiveId) {
+      setActiveTab(nextActiveId);
+      setRule(loadRules(nextActiveId));
+    } else {
+      setRule(loadRules());
+    }
+    setApplyNow(false);
+    setDirty(false);
+    setVersion((prev) => prev + 1);
+    await alert(`Đã xóa bộ quy tắc ${removedName}.`);
+  }, [actor, collection.sets.length, isReadOnly, rule, alert, confirm, runWrite]);
 
   const exportCurrentRule = useCallback(() => {
     downloadJson(`${rule.name || "kpi_rules"}.json`, rule);
@@ -330,27 +369,37 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
-        const parsed = JSON.parse(reader.result);
-        saveRules({ ...parsed, id: rule.id }, { actor, appendHistory: false });
+        let parsed = null;
+        try {
+          parsed = JSON.parse(reader.result);
+        } catch (error) {
+          console.error(error);
+        }
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          toast.error("File JSON không hợp lệ.");
+          return;
+        }
+
+        const outcome = await runWrite(() => saveRules({ ...parsed, id: rule.id }, { actor, action: "import" }));
+        if (!outcome) return;
+        if (!outcome.ok) {
+          toast.error(outcome.error?.message || "Không thể import bộ quy tắc.", { prefix: false });
+          return;
+        }
         setVersion((prev) => prev + 1);
         toast.success("Đã import và áp dụng dữ liệu cho bộ quy tắc hiện tại.");
-      } catch (error) {
-        console.error(error);
-        toast.error("File JSON không hợp lệ.");
+      } finally {
+        input.value = "";
       }
-
-      input.value = "";
     };
-
     reader.onerror = () => {
       toast.error("Không thể đọc file JSON.");
       input.value = "";
     };
-
     reader.readAsText(file);
-  }, [actor, isReadOnly, rule.id]);
+  }, [actor, isReadOnly, rule.id, runWrite]);
 
   const exportAllRules = useCallback(() => {
     const exportedCollection = exportRuleCollection();
@@ -371,52 +420,69 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     const reader = new FileReader();
     reader.onload = async () => {
       try {
-        const parsed = JSON.parse(reader.result);
+        let parsed = null;
+        try {
+          parsed = JSON.parse(reader.result);
+        } catch (error) {
+          console.error(error);
+        }
+        // File không có bộ quy tắc nào thì không gửi: tránh thay toàn bộ quy tắc bằng bộ mặc định.
+        if (!Array.isArray(parsed?.sets) || parsed.sets.length === 0) {
+          toast.error("File sao lưu không hợp lệ.");
+          return;
+        }
+
         const proceed = await confirm(
           "Khôi phục toàn bộ bộ quy tắc từ file sẽ ghi đè dữ liệu hiện tại. Bạn có chắc chắn?",
           { variant: "destructive", confirmLabel: "Khôi phục" }
         );
-
         if (!proceed) {
           return;
         }
 
-        const restored = restoreRuleCollection(parsed, { actor });
+        const outcome = await runWrite(() => restoreRuleCollection(parsed, { actor }));
+        if (!outcome) return;
+        if (!outcome.ok) {
+          toast.error(outcome.error?.message || "Không thể khôi phục bộ quy tắc.", { prefix: false });
+          return;
+        }
+
+        const restored = outcome.value;
         setCollection(restored);
         setActiveTab(restored.activeId);
         setRule(loadRules(restored.activeId));
         setApplyNow(false);
         setDirty(false);
         setVersion((prev) => prev + 1);
-        setHistoryEntries(getRulesHistory());
         setExpandedHistoryId(null);
         toast.success("Đã khôi phục toàn bộ bộ quy tắc từ file sao lưu.");
-      } catch (error) {
-        console.error(error);
-        toast.error("File sao lưu không hợp lệ.");
       } finally {
         input.value = "";
       }
     };
-
     reader.onerror = () => {
       toast.error("Không thể đọc file sao lưu.");
       input.value = "";
     };
-
     reader.readAsText(file);
-  }, [actor, isReadOnly, confirm]);
+  }, [actor, isReadOnly, confirm, runWrite]);
 
-  const handleAddRule = useCallback(() => {
+  const handleAddRule = useCallback(async () => {
     if (isReadOnly) return;
-
     const template = createRuleTemplate(rule, {
       name: `Rule mới ${collection.sets.length + 1}`,
     });
-    const saved = saveRules(template, { actor, appendHistory: false });
-    setActiveTab(saved.id);
+    // Chờ máy chủ tạo xong rồi mới chuyển sang tab của bộ mới.
+    const outcome = await runWrite(() => addRuleSet(template, { actor }));
+    if (!outcome) return;
+    if (!outcome.ok) {
+      await alert(outcome.error?.message || "Không thể thêm bộ quy tắc.");
+      return;
+    }
+
+    setActiveTab(outcome.value.id);
     setVersion((prev) => prev + 1);
-  }, [actor, collection.sets.length, isReadOnly, rule]);
+  }, [actor, collection.sets.length, isReadOnly, rule, alert, runWrite]);
 
   const isDefaultRule = collection.activeId === rule.id;
 
@@ -447,6 +513,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     restoringId,
     rule,
     runSimulation,
+    saving,
     savedSnapshot,
     savedVersion,
     setActiveTab,

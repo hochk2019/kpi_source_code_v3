@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/auth/localAuth.js', () => ({
-  fetchWithAuth: vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }),
+  fetchWithAuth: vi.fn(),
 }));
 
 vi.mock('@/lib/storageClient.js', async () => {
@@ -33,9 +33,26 @@ import {
 
   restoreRuleCollection,
 
+  addRuleSet,
+  restoreRuleVersion,
+  setDefaultRule,
 } from '@/lib/rules.js';
-import { subscribe } from '@/lib/storageClient.js';
-import { RULES_KEY } from '@/lib/store.js';
+import { fetchWithAuth } from '@/auth/localAuth.js';
+import { clearStorageCache, getItem, subscribe, updateCachedItem } from '@/lib/storageClient.js';
+import { DECL_KEY, RULES_KEY } from '@/lib/store.js';
+import { createKpiRulesFakeServer } from './helpers/kpiRulesFakeServer.js';
+
+// v4-save-paths 6.12: lệnh ghi quy tắc đi qua API /api/v4/kpi-rules (máy chủ giả), không còn PUT shared-sync.
+const rulesServer = createKpiRulesFakeServer();
+const writeCalls = () => rulesServer.state.calls;
+const cachedRules = () => JSON.parse(getItem(RULES_KEY) ?? 'null');
+
+beforeEach(() => {
+  clearStorageCache();
+  rulesServer.reset();
+  fetchWithAuth.mockReset();
+  fetchWithAuth.mockImplementation(async (url, init = {}) => rulesServer.respond(url, init) ?? { ok: true, status: 200, json: async () => ({}) });
+});
 
 
 
@@ -143,132 +160,209 @@ describe('computeKPI', () => {
 
 
 
+// đổi có chủ đích: v4-save-paths 6.12 (deleteRule, restoreRuleCollection thành async và chờ máy chủ)
 describe('deleteRule', () => {
-
-  it('không cho phép xóa bộ quy tắc cuối cùng', () => {
-
+  it('không cho phép xóa bộ quy tắc cuối cùng', async () => {
     const onlyRule = loadRuleSets().sets[0];
-
-    expect(() => deleteRule(onlyRule.id)).toThrow(/cuối cùng/i);
-
+    await expect(deleteRule(onlyRule.id)).rejects.toThrow(/cuối cùng/i);
+    expect(writeCalls()).toEqual([]);
   });
 
-
-
   it('xóa bộ quy tắc phụ và giữ lại các bộ khác', async () => {
-
-    const extra = await saveRules({
-
-      ...DEFAULT_RULES,
-
-      id: 'rule-phu',
-
-      name: 'Rule phụ',
-
-    }, { actor: 'tester', appendHistory: false, ruleId: 'rule-phu' });
-
-
-
+    const extra = await saveRules({ ...DEFAULT_RULES, id: 'rule-phu', name: 'Rule phụ' }, { actor: 'tester', ruleId: 'rule-phu' });
     const before = loadRuleSets();
-
     expect(before.sets.some((entry) => entry.id === extra.id)).toBe(true);
 
-
-
-    const afterDelete = deleteRule(extra.id, { actor: 'tester' });
-
+    const afterDelete = await deleteRule(extra.id, { actor: 'tester' });
     expect(afterDelete.sets.some((entry) => entry.id === extra.id)).toBe(false);
 
     const persisted = loadRuleSets();
-
     expect(persisted.sets.some((entry) => entry.id === extra.id)).toBe(false);
-
     expect(persisted.sets.length).toBeGreaterThanOrEqual(1);
-
+    expect(writeCalls().at(-1)).toMatchObject({ method: 'DELETE', path: '/api/v4/kpi-rules/sets/rule-phu?expectedVersion=' + extra.version });
   });
-
 });
 
-
-
 describe('loadRuleSets & loadRules', () => {
-
-  it('không phát thay đổi RULES_KEY khi chỉ đọc bộ quy tắc đã lưu', () => {
-
+  it('không phát thay đổi RULES_KEY khi chỉ đọc bộ quy tắc đã lưu', async () => {
     const snapshot = exportRuleCollection();
-    restoreRuleCollection(snapshot, { actor: 'tester' });
+    await restoreRuleCollection(snapshot, { actor: 'tester' });
 
     let notifications = 0;
     const unsubscribe = subscribe(RULES_KEY, () => {
       notifications += 1;
     });
-
     try {
-
       loadRuleSets();
       loadRules(snapshot.activeId);
-
       expect(notifications).toBe(0);
-
     } finally {
-
       unsubscribe();
-
     }
-
   });
 
+  // v4-save-paths 6.13 (KT-15): đường đọc chỉ chuẩn hóa trong bộ nhớ, không gửi lệnh nào.
+  it.each([
+    ['cache rỗng', null],
+    ['dữ liệu thiếu trường', {}],
+    ['một bộ quy tắc kiểu cũ', { ...DEFAULT_RULES, id: 'legacy-rule', name: 'Legacy Rule' }],
+  ])('đọc với %s: không gọi máy chủ', (_label, stored) => {
+    if (stored) updateCachedItem(RULES_KEY, stored);
+    const collection = loadRuleSets();
+    loadRules();
+    expect(collection.sets.length).toBeGreaterThanOrEqual(1);
+    expect(collection.sets.some((entry) => entry.id === collection.activeId)).toBe(true);
+    expect(fetchWithAuth).not.toHaveBeenCalled();
+  });
+
+  it('bậc "từ X trở lên" (to = null sau khi qua JSON) vẫn có tác dụng', () => {
+    const base = DEFAULT_RULES.groups.group1;
+    const rule = {
+      ...DEFAULT_RULES, id: 'rule-v2',
+      groups: { ...DEFAULT_RULES.groups, group1: { ...base, perItem: 0, tierMode: 'highest', tiers: [{ from: 1, to: 9, add: 1 }, { from: 10, to: null, add: 5 }] } },
+    };
+    updateCachedItem(RULES_KEY, { version: 2, activeId: 'rule-v2', sets: [rule] });
+
+    const loaded = loadRules('rule-v2');
+    const expected = Math.round((Number(base.base || 0) + 5) * 10) / 10;
+    expect(loaded.groups.group1.tiers).toHaveLength(2);
+    expect(computeKPI({ loaiHinh: base.codes[0], num_items: 50 }, loaded)).toBe(expected);
+    expect(computeKPI({ loaiHinh: base.codes[0], num_items: 5 }, loaded)).toBe(Math.round((Number(base.base || 0) + 1) * 10) / 10);
+  });
 });
-
-
 
 describe('exportRuleCollection & restoreRuleCollection', () => {
-
-  it('sao lưu và khôi phục bộ quy tắc thành công', () => {
-
+  it('sao lưu và khôi phục bộ quy tắc thành công', async () => {
     const snapshot = exportRuleCollection();
-
     const backup = JSON.parse(JSON.stringify(snapshot));
-
     const target = { ...backup.sets[0], name: 'Bộ khôi phục kiểm thử' };
+    const restoredData = { version: backup.version, activeId: target.id, sets: [target] };
 
-    const restoredData = {
+    const restored = await restoreRuleCollection(restoredData, { actor: 'tester' });
+    expect(restored.activeId).toBe(target.id);
+    expect(restored.sets).toHaveLength(1);
+    expect(restored.sets[0].name).toBe('Bộ khôi phục kiểm thử');
+    expect(writeCalls().at(-1)).toMatchObject({ method: 'POST', path: '/api/v4/kpi-rules/collection/restore' });
 
-      version: backup.version,
-
-      activeId: target.id,
-
-      sets: [target],
-
-    };
-
-
-
-    try {
-
-      const restored = restoreRuleCollection(restoredData, { actor: 'tester' });
-
-      expect(restored.activeId).toBe(target.id);
-
-      expect(restored.sets).toHaveLength(1);
-
-      expect(restored.sets[0].name).toBe('Bộ khôi phục kiểm thử');
-
-
-
-      const persisted = loadRuleSets();
-
-      expect(persisted.activeId).toBe(target.id);
-
-      expect(persisted.sets).toHaveLength(1);
-
-    } finally {
-
-      restoreRuleCollection(snapshot, { actor: 'tester' });
-
-    }
-
+    const persisted = loadRuleSets();
+    expect(persisted.activeId).toBe(target.id);
+    expect(persisted.sets).toHaveLength(1);
   });
-
 });
 
+describe('lệnh ghi quy tắc đi qua API (v4-save-paths 6.12)', () => {
+  const twoSets = () => ({
+    version: 2, activeId: 'rule-v2',
+    sets: [{ ...DEFAULT_RULES, id: 'rule-v2', name: 'Rule v2', version: 3 }, { ...DEFAULT_RULES, id: 'rule-x', name: 'Rule X', version: 1 }],
+  });
+  const seed = () => {
+    rulesServer.reset(twoSets());
+    updateCachedItem(RULES_KEY, twoSets());
+  };
+
+  it('saveRules bộ có sẵn: gửi phiên bản đã tải, cache = tập máy chủ trả về, trả bộ máy chủ đã lưu', async () => {
+    seed();
+    const saved = await saveRules({ ...loadRules('rule-v2'), applyFrom: '2099-12-31' }, { actor: 'admin' });
+
+    expect(writeCalls()).toHaveLength(1);
+    expect(writeCalls()[0]).toMatchObject({
+      method: 'PUT', path: '/api/v4/kpi-rules/sets/rule-v2',
+      body: { expectedVersion: 3, action: 'save', ruleSet: { id: 'rule-v2', applyFrom: '2099-12-31' } },
+    });
+    expect(saved).toMatchObject({ id: 'rule-v2', version: 4, applyFrom: '2099-12-31' });
+    expect(cachedRules()).toEqual(JSON.parse(JSON.stringify(rulesServer.state.collection)));
+    expect(loadRules('rule-v2')).toMatchObject({ version: 4, applyFrom: '2099-12-31' });
+  });
+
+  it('saveRules lỗi: ném câu của máy chủ, cache không đổi, không tính lại KPI', async () => {
+    seed();
+    updateCachedItem(DECL_KEY, [{ so_tk: 'TK1', date: '2026-11-10', loaiHinh: 'A11', kpi: 999 }]);
+    const rulesBefore = getItem(RULES_KEY);
+    const declBefore = getItem(DECL_KEY);
+    rulesServer.state.failWith = { status: 409, code: 'version_conflict', message: 'Bộ quy tắc "Rule v2" đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.' };
+
+    await expect(saveRules(loadRules('rule-v2'), { actor: 'admin', recalcFrom: '2026-11-01' })).rejects.toThrow('đã được chỉnh sửa bởi người khác');
+    expect(getItem(RULES_KEY)).toBe(rulesBefore);
+    expect(getItem(DECL_KEY)).toBe(declBefore);
+  });
+
+  it('saveRules thành công với recalcFrom: tính lại KPI sau khi máy chủ xác nhận (3.10)', async () => {
+    seed();
+    updateCachedItem(DECL_KEY, [{ so_tk: 'TK1', date: '2026-11-10', loaiHinh: 'A11', num_items: 5, kpi: 999 }]);
+    await saveRules(loadRules('rule-v2'), { actor: 'admin', recalcFrom: '2026-11-01' });
+    expect(JSON.parse(getItem(DECL_KEY))[0].kpi).toBe(computeKPI({ loaiHinh: 'A11', num_items: 5 }, loadRules('rule-v2')));
+  });
+
+  it('saveRules bộ chưa có và addRuleSet: tạo bộ mới, trả bộ có mã của máy chủ', async () => {
+    seed();
+    const created = await saveRules({ ...DEFAULT_RULES, id: 'rule-moi', name: 'Bộ mới' }, { actor: 'admin' });
+    expect(writeCalls()[0]).toMatchObject({ method: 'POST', path: '/api/v4/kpi-rules/sets', body: { ruleSet: { id: 'rule-moi' } } });
+    expect(created).toMatchObject({ id: 'rule-moi', name: 'Bộ mới' });
+
+    const added = await addRuleSet({ ...DEFAULT_RULES, id: 'rule-them', name: 'Bộ thêm' }, { actor: 'admin' });
+    expect(writeCalls()[1]).toMatchObject({ method: 'POST', path: '/api/v4/kpi-rules/sets' });
+    expect(added.id).toBe('rule-them');
+    expect(loadRuleSets().sets.map((entry) => entry.id)).toEqual(['rule-v2', 'rule-x', 'rule-moi', 'rule-them']);
+  });
+
+  it('không gửi bậc "từ X trở lên" dưới dạng to = null', async () => {
+    seed();
+    const base = DEFAULT_RULES.groups.group1;
+    const rule = { ...loadRules('rule-v2'), groups: { ...DEFAULT_RULES.groups, group1: { ...base, perItem: 0, tierMode: 'highest', tiers: [{ from: 1, to: 9, add: 1 }, { from: 10, add: 5 }] } } };
+    await saveRules(rule, { actor: 'admin' });
+
+    const openTiers = [{ from: 1, to: 9, add: 1 }, { from: 10, add: 5 }];
+    expect(writeCalls()[0].body.ruleSet.groups.group1.tiers).toEqual(openTiers);
+
+    // Đọc lại rồi lưu lần nữa (đường người dùng đi mỗi lần bấm Lưu): bậc mở vẫn còn và vẫn được tính.
+    const expected = Math.round((Number(base.base || 0) + 5) * 10) / 10;
+    expect(computeKPI({ loaiHinh: base.codes[0], num_items: 50 }, loadRules('rule-v2'))).toBe(expected);
+    await saveRules(loadRules('rule-v2'), { actor: 'admin' });
+    expect(writeCalls()[1].body.ruleSet.groups.group1.tiers).toEqual(openTiers);
+    expect(computeKPI({ loaiHinh: base.codes[0], num_items: 50 }, loadRules('rule-v2'))).toBe(expected);
+  });
+
+  it('restoreRuleVersion: ghi đè có chủ đích (không gửi expectedVersion), trả phiên bản mới của máy chủ', async () => {
+    seed();
+    // Bản lưu cũ có ngày áp dụng dạng ISO: gửi đúng phần ngày để máy chủ không từ chối.
+    const snapshot = { ...DEFAULT_RULES, id: 'rule-v2', name: 'Rule v2 cũ', version: 1, applyFrom: '2026-03-01T00:00:00.000Z' };
+    const restored = await restoreRuleVersion(snapshot, { actor: 'admin' });
+
+    const call = writeCalls()[0];
+    expect(call).toMatchObject({ method: 'PUT', path: '/api/v4/kpi-rules/sets/rule-v2', body: { action: 'restore', restoredFromVersion: 1 } });
+    expect(call.body).not.toHaveProperty('expectedVersion');
+    expect(call.body.ruleSet.applyFrom).toBe('2026-03-01');
+    expect(restored).toMatchObject({ id: 'rule-v2', name: 'Rule v2 cũ', version: 4 });
+  });
+
+  it('setDefaultRule: chờ máy chủ rồi mới đổi cache; bộ đã mặc định thì không gửi', async () => {
+    seed();
+    const same = await setDefaultRule('rule-v2', { actor: 'admin' });
+    expect(same.activeId).toBe('rule-v2');
+    expect(writeCalls()).toEqual([]);
+
+    const updated = await setDefaultRule('rule-x', { actor: 'admin' });
+    expect(writeCalls()[0]).toMatchObject({ method: 'POST', path: '/api/v4/kpi-rules/rule-x/activate' });
+    expect(updated.activeId).toBe('rule-x');
+    expect(cachedRules().activeId).toBe('rule-x');
+  });
+
+  it('setDefaultRule, deleteRule, restoreRuleCollection lỗi: ném lỗi, cache không đổi', async () => {
+    seed();
+    const before = getItem(RULES_KEY);
+    rulesServer.state.failWith = { status: 403, code: 'forbidden', message: 'Bạn không có quyền quản lý bộ quy tắc KPI.' };
+
+    await expect(setDefaultRule('rule-x', { actor: 'nv' })).rejects.toThrow('Bạn không có quyền quản lý bộ quy tắc KPI.');
+    await expect(deleteRule('rule-x', { actor: 'nv' })).rejects.toThrow('Bạn không có quyền quản lý bộ quy tắc KPI.');
+    await expect(restoreRuleCollection(twoSets(), { actor: 'nv' })).rejects.toThrow('Bạn không có quyền quản lý bộ quy tắc KPI.');
+    expect(getItem(RULES_KEY)).toBe(before);
+  });
+
+  it('máy chủ trả dữ liệu thiếu tập quy tắc: báo lỗi, cache không đổi', async () => {
+    seed();
+    const before = getItem(RULES_KEY);
+    fetchWithAuth.mockImplementation(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, data: {} }) }));
+    await expect(setDefaultRule('rule-x', { actor: 'admin' })).rejects.toThrow('Máy chủ không trả về bộ quy tắc đã lưu. Vui lòng tải lại trang.');
+    expect(getItem(RULES_KEY)).toBe(before);
+  });
+});

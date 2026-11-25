@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createRulesPersistenceStore } from '@/lib/rulesPersistence.js';
 import { createDefaultRuleCollection } from '../packages/domain/src/defaultRules.js';
@@ -10,9 +10,11 @@ function createRulesPersistenceHarness(initialValue = null) {
   }
 
   const getItem = (key) => (storage.has(key) ? storage.get(key) : null);
-  const setItem = (key, value) => {
-    storage.set(key, value);
-  };
+  // đổi có chủ đích: v4-save-paths 6.14 (bộ quy tắc không còn ghi qua setItem/shared-sync; setRules chỉ cập nhật cache)
+  const setItem = vi.fn();
+  const updateCachedItem = vi.fn((key, value) => {
+    storage.set(key, typeof value === 'string' ? value : JSON.stringify(value));
+  });
   const safeParse = (json, fallback) => {
     try {
       const value = JSON.parse(json);
@@ -25,12 +27,13 @@ function createRulesPersistenceHarness(initialValue = null) {
   const store = createRulesPersistenceStore({
     getItem,
     setItem,
+    updateCachedItem,
     safeParse,
     createDefaultRuleCollection,
     rulesKey: 'rules_test_key',
   });
 
-  return { storage, store };
+  return { storage, store, setItem, updateCachedItem };
 }
 
 describe('rulesPersistenceStore', () => {
@@ -43,7 +46,7 @@ describe('rulesPersistenceStore', () => {
   });
 
   it('serializes persisted collections without changing the payload shape', () => {
-    const { storage, store } = createRulesPersistenceHarness();
+    const { storage, store, setItem, updateCachedItem } = createRulesPersistenceHarness();
     const nextRules = {
       activeId: 'custom-rule',
       sets: [
@@ -57,6 +60,9 @@ describe('rulesPersistenceStore', () => {
     };
 
     store.setRules(nextRules);
+
+    expect(updateCachedItem).toHaveBeenCalledWith('rules_test_key', nextRules);
+    expect(setItem).not.toHaveBeenCalled();
 
     expect(storage.get('rules_test_key')).toBe(JSON.stringify(nextRules));
     expect(store.getRules()).toEqual(nextRules);

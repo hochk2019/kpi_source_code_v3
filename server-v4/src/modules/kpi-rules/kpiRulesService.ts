@@ -13,7 +13,14 @@ import {
   type KpiRuleSet,
   type KpiRuleTier,
 } from './kpiRuleDefaults.js';
-import { cloneKpiRuleCollection, type KpiRulesActor, type KpiRulesStore } from './kpiRulesStore.js';
+import { planCreate, planDelete, planRestore, planSave } from './kpiRuleSetMutations.js';
+import type {
+  KpiRulesActor,
+  KpiRulesStore,
+  RuleHistoryEntry,
+  StoredRuleCollection,
+  StoredRuleSet,
+} from './kpiRulesStore.js';
 
 export type KpiRulesListResponse = KpiRuleCollection & {
   ruleSetCount: number;
@@ -34,17 +41,18 @@ export class KpiRulesHttpError extends Error {
   }
 }
 
-export class KpiRulesService {
-  private lastWrittenCollection: KpiRuleCollection | null = null;
+export type KpiRulesWriteResponse = { collection: StoredRuleCollection; ruleSet?: StoredRuleSet };
 
+// Mọi lệnh ghi chạy trong một giao dịch của store (khóa, ghi trọn vẹn hoặc không ghi gì). Service không giữ
+// bản sao tập quy tắc trong bộ nhớ: đọc luôn qua nguồn đọc để khớp với GET shared-sync và chạy nhiều tiến trình.
+export class KpiRulesService {
   constructor(
     private readonly repository: KpiRulesRepository,
     private readonly store: KpiRulesStore,
   ) {}
 
   async getRuleCollection(): Promise<KpiRulesListResponse> {
-    const collection = await this.readCurrentCollection();
-    return summarizeCollection(collection);
+    return summarizeCollection(await this.repository.getRuleCollection());
   }
 
   async createRuleSetDraft(
@@ -52,54 +60,133 @@ export class KpiRulesService {
     payload: Record<string, unknown>,
   ): Promise<KpiRulesCreateDraftResponse> {
     this.requireRulesManage(actor);
-    const collection = await this.readCurrentCollection();
+    const collection = await this.repository.getRuleCollection();
     const activeRuleSet = collection.sets.find((entry) => entry.id === collection.activeId) ?? collection.sets[0];
     const nextRuleSet = buildRuleSetDraft(activeRuleSet ?? createDefaultKpiRuleSet(), payload);
-    const persisted = await this.store.writeRuleCollection({
-      ...cloneKpiRuleCollection(collection),
-      sets: [...collection.sets, nextRuleSet],
-    });
-    this.lastWrittenCollection = cloneKpiRuleCollection(persisted);
 
-    return {
-      ...summarizeCollection(persisted),
-      ruleSet: nextRuleSet,
-    };
+    // Chỉ chèn một dòng cho bản nháp, không ghi lại các bộ khác.
+    return this.store.runInTransaction(async (uow) => {
+      await uow.insertRuleSet(nextRuleSet as unknown as StoredRuleSet);
+      const persisted = (await uow.readCollection()) as unknown as KpiRuleCollection;
+      return { ...summarizeCollection(persisted), ruleSet: nextRuleSet };
+    });
   }
 
-  async activateRuleSet(actor: KpiRulesActor, ruleSetId: string): Promise<KpiRulesListResponse> {
+  async activateRuleSet(
+    actor: KpiRulesActor,
+    ruleSetId: string,
+  ): Promise<KpiRulesListResponse & { collection: StoredRuleCollection }> {
     this.requireRulesManage(actor);
     const normalizedId = `${ruleSetId ?? ''}`.trim();
     if (!normalizedId) {
       throw new KpiRulesHttpError(400, 'invalid_request', 'Thiếu bộ quy tắc KPI cần kích hoạt.');
     }
 
-    const collection = await this.readCurrentCollection();
-    if (!collection.sets.some((entry) => entry.id === normalizedId)) {
-      throw new KpiRulesHttpError(404, 'not_found', 'Không tìm thấy bộ quy tắc KPI.');
-    }
-
-    const nextCollection = await this.store.writeRuleCollection({
-      ...cloneKpiRuleCollection(collection),
-      activeId: normalizedId,
+    return this.store.runInTransaction(async (uow) => {
+      if (!uow.collection.sets.some((entry) => entry.id === normalizedId)) {
+        throw new KpiRulesHttpError(404, 'not_found', 'Không tìm thấy bộ quy tắc KPI.');
+      }
+      if (uow.collection.activeId !== normalizedId) {
+        await uow.setActive(normalizedId);
+      }
+      const collection = await uow.readCollection();
+      return { ...summarizeCollection(collection as unknown as KpiRuleCollection), collection };
     });
-    this.lastWrittenCollection = cloneKpiRuleCollection(nextCollection);
+  }
 
-    return summarizeCollection(nextCollection);
+  /** Nút "Thêm bộ mới": chèn một bộ, không ghi lịch sử. */
+  async createRuleSet(
+    actor: KpiRulesActor,
+    input: { ruleSet: StoredRuleSet; setAsDefault?: boolean },
+  ): Promise<KpiRulesWriteResponse> {
+    this.requireRulesManage(actor);
+    const now = new Date().toISOString();
+    return this.store.runInTransaction(async (uow) => {
+      const plan = planCreate(uow.collection, input.ruleSet, now);
+      await uow.insertRuleSet(plan.ruleSet);
+      if (input.setAsDefault) {
+        await uow.setActive(plan.ruleSet.id);
+      }
+      return { collection: await uow.readCollection(), ruleSet: plan.ruleSet };
+    });
+  }
+
+  /** Lưu, import JSON vào bộ hiện tại, khôi phục phiên bản: mỗi lần ghi thêm một mục lịch sử (KT-13). */
+  async saveRuleSet(
+    actor: KpiRulesActor,
+    ruleId: string,
+    body: { ruleSet: StoredRuleSet; expectedVersion?: number; setAsDefault?: boolean; action?: 'save' | 'import' | 'restore' },
+  ): Promise<KpiRulesWriteResponse> {
+    this.requireRulesManage(actor);
+    const now = new Date().toISOString();
+    return this.store.runInTransaction(async (uow) => {
+      const plan = planSave(uow.collection, ruleId, body, now);
+      await uow.updateRuleSet(plan.ruleSet);
+      if (body.setAsDefault && uow.collection.activeId !== ruleId) {
+        await uow.setActive(ruleId);
+      }
+      await uow.appendHistory({
+        ruleId,
+        version: plan.ruleSet.version ?? 0,
+        name: plan.ruleSet.name,
+        action: body.action ?? 'save',
+        actor: actor.username,
+        rules: plan.ruleSet,
+      });
+      return { collection: await uow.readCollection(), ruleSet: plan.ruleSet };
+    });
+  }
+
+  async deleteRuleSet(
+    actor: KpiRulesActor,
+    ruleId: string,
+    input: { expectedVersion?: number } = {},
+  ): Promise<KpiRulesWriteResponse> {
+    this.requireRulesManage(actor);
+    return this.store.runInTransaction(async (uow) => {
+      const plan = planDelete(uow.collection, ruleId, input.expectedVersion);
+      await uow.deleteRuleSet(ruleId);
+      if (plan.nextActiveId) {
+        await uow.setActive(plan.nextActiveId);
+      }
+      return { collection: await uow.readCollection() };
+    });
+  }
+
+  /** Khôi phục toàn bộ từ file sao lưu: thay tập quy tắc, ghi lịch sử cho từng bộ. */
+  async restoreCollection(
+    actor: KpiRulesActor,
+    input: { collection: { activeId: string; sets: StoredRuleSet[] } },
+  ): Promise<KpiRulesWriteResponse> {
+    this.requireRulesManage(actor);
+    return this.store.runInTransaction(async (uow) => {
+      const next = planRestore(input.collection);
+      await uow.replaceAll(next);
+      for (const entry of next.sets) {
+        await uow.appendHistory({
+          ruleId: entry.id,
+          version: entry.version ?? 0,
+          name: entry.name,
+          action: 'restore_collection',
+          actor: actor.username,
+          rules: entry,
+        });
+      }
+      return { collection: await uow.readCollection() };
+    });
+  }
+
+  async listHistory(query: { limit: number; ruleId?: string }): Promise<RuleHistoryEntry[]> {
+    if (typeof this.store.listHistory !== 'function') {
+      throw new KpiRulesHttpError(501, 'persistence_unsupported', 'Chế độ lưu dự phòng (SQLite) chưa lưu lịch sử quy tắc.');
+    }
+    return this.store.listHistory(query);
   }
 
   private requireRulesManage(actor: KpiRulesActor): void {
     if (!actor.permissions.rulesEdit && !actor.permissions.accountManage) {
       throw new KpiRulesHttpError(403, 'forbidden', 'Bạn không có quyền quản lý bộ quy tắc KPI.');
     }
-  }
-
-  private async readCurrentCollection(): Promise<KpiRuleCollection> {
-    if (this.lastWrittenCollection) {
-      return cloneKpiRuleCollection(this.lastWrittenCollection);
-    }
-
-    return this.repository.getRuleCollection();
   }
 }
 

@@ -501,10 +501,11 @@ describe('rules persistence facade', () => {
 
 
 
+    // v4-save-paths 6.14: setRules chỉ cập nhật cache, không gửi lệnh nào tới máy chủ.
+    fetchSpy.mockClear();
     await setRules(nextRules);
 
-
-
+    expect(fetchSpy).not.toHaveBeenCalled();
     expect(getRules()).toEqual(nextRules);
 
     expect(sharedGetItem(RULES_KEY)).toBe(JSON.stringify(nextRules));

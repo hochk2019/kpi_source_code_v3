@@ -100,13 +100,22 @@ describe('Migration SQL Content', () => {
     expect(m.down).not.toContain('DROP COLUMN');
   });
 
+  it('migration 014 adds the rule key and the rule-set history table', () => {
+    const m = allMigrations.find((m) => m.name === 'kpi_rule_sets_history')!;
+    expect(m.version).toBe(14);
+    expect(m.up).toContain('uq_kpi_rule_sets_rule_key');
+    expect(m.up).toContain('CREATE TABLE IF NOT EXISTS kpi_rule_set_history');
+    expect(m.up).not.toContain('REFERENCES kpi_rule_sets');
+  });
+
   it('all entity tables have updated_at triggers', () => {
     const triggerMigrations = allMigrations.filter(
       (m) =>
         m.version >= 2 &&
         m.name !== 'declaration_events_schema' &&
         m.name !== 'declaration_events_audit_no_fk' &&
-        m.name !== 'kpi_adjustments_soft_delete',
+        m.name !== 'kpi_adjustments_soft_delete' &&
+        m.name !== 'kpi_rule_sets_history',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');

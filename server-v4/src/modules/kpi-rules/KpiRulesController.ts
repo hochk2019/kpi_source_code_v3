@@ -2,10 +2,33 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 
 import { BaseController } from '../../http/BaseController.js';
+import { firstZodIssueMessage } from '../../http/zodErrorMessage.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
 import { KpiRulesHttpError, KpiRulesService } from './kpiRulesService.js';
 import type { KpiRulesActor } from './kpiRulesStore.js';
+import {
+  createRuleSetBodySchema as createRuleSetWriteBodySchema,
+  restoreCollectionBodySchema,
+  ruleHistoryQuerySchema,
+  saveRuleSetBodySchema,
+} from './kpiRuleSetSchemas.js';
+
+// Endpoint ghi mới trả câu tiếng Việt cho lỗi dữ liệu (design B.2); POST / cũ giữ mã `validation_error`.
+function parseOrInvalidRequest<S extends z.ZodTypeAny>(schema: S, value: unknown): z.infer<S> {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    throw new KpiRulesHttpError(400, 'invalid_request', firstZodIssueMessage(result.error, 'Dữ liệu bộ quy tắc KPI không hợp lệ.'));
+  }
+  return result.data;
+}
+
+const deleteRuleSetQuerySchema = z.object({
+  expectedVersion: z.preprocess(
+    (value) => (value === undefined || value === null || value === '' ? undefined : value),
+    z.coerce.number().int().min(0).optional(),
+  ),
+});
 
 const ruleTierSchema = z.object({
   minItems: z.coerce.number().finite(),
@@ -104,6 +127,66 @@ export class KpiRulesController extends BaseController {
       this.handleSuccess(res, result);
     } catch (error) {
       this.handleRulesError(error, res, 'activate KPI rule set');
+    }
+  }
+
+  async createSet(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const body = parseOrInvalidRequest(createRuleSetWriteBodySchema, req.body ?? {});
+      this.handleSuccess(res, await this.kpiRulesService.createRuleSet(actor, body as never), 201);
+    } catch (error) {
+      this.handleRulesError(error, res, 'create KPI rule set');
+    }
+  }
+
+  async saveSet(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const body = parseOrInvalidRequest(saveRuleSetBodySchema, req.body ?? {});
+      this.handleSuccess(res, await this.kpiRulesService.saveRuleSet(actor, `${req.params.ruleId ?? ''}`, body as never));
+    } catch (error) {
+      this.handleRulesError(error, res, 'save KPI rule set');
+    }
+  }
+
+  async deleteSet(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const raw = Array.isArray(req.query.expectedVersion) ? req.query.expectedVersion[0] : req.query.expectedVersion;
+      const query = parseOrInvalidRequest(deleteRuleSetQuerySchema, { expectedVersion: raw });
+      this.handleSuccess(res, await this.kpiRulesService.deleteRuleSet(actor, `${req.params.ruleId ?? ''}`, query));
+    } catch (error) {
+      this.handleRulesError(error, res, 'delete KPI rule set');
+    }
+  }
+
+  async restoreCollection(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const body = parseOrInvalidRequest(restoreCollectionBodySchema, req.body ?? {});
+      this.handleSuccess(res, await this.kpiRulesService.restoreCollection(actor, body as never));
+    } catch (error) {
+      this.handleRulesError(error, res, 'restore KPI rule collection');
+    }
+  }
+
+  /** Lịch sử phiên bản: giữ dạng phản hồi mà giao diện đang đọc (`{ ok, history }`, lỗi là chuỗi). */
+  async history(req: Request, res: Response): Promise<void> {
+    try {
+      await this.readActor(req);
+      const query = parseOrInvalidRequest(ruleHistoryQuerySchema, {
+        limit: Array.isArray(req.query.limit) ? req.query.limit[0] : req.query.limit,
+        ruleId: Array.isArray(req.query.ruleId) ? req.query.ruleId[0] : req.query.ruleId,
+      });
+      res.status(200).json({ ok: true, history: await this.kpiRulesService.listHistory(query) });
+    } catch (error) {
+      if (error instanceof KpiRulesHttpError) {
+        res.status(error.statusCode).json({ ok: false, error: error.message });
+        return;
+      }
+      console.error('[kpi-rules] history failed', error instanceof Error ? error.message : error);
+      res.status(500).json({ ok: false, error: 'Máy chủ gặp lỗi khi đọc lịch sử quy tắc.' });
     }
   }
 

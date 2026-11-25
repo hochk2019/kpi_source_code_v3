@@ -22,10 +22,6 @@ import {
 
   getRules as readPersistedRules,
 
-  setRules as persistRules,
-
-  pushAuditLog,
-
 } from './store.js';
 
 // kpi_rules / kpi_rules_history / kpi_rules_legacy_backup chỉ là cache: máy chủ v4 không nhận PUT (404, cng-2bc).
@@ -47,6 +43,16 @@ import {
 import { coLineCount } from '../../packages/domain/src/co.js';
 
 export { DEFAULT_RULES } from '../../packages/domain/src/defaultRules.js';
+
+// Lệnh ghi (gọi API v4, chờ máy chủ xác nhận) nằm ở rulesMutations.js; file này chỉ đọc, chuẩn hóa và tính điểm.
+export {
+  saveRules,
+  restoreRuleVersion,
+  setDefaultRule,
+  deleteRule,
+  restoreRuleCollection,
+  addRuleSet,
+} from './rulesMutations.js';
 
 
 
@@ -188,7 +194,7 @@ function normalizeGroup(rawGroup, fallbackGroup) {
 
       from: Number.isFinite(Number(tier?.from)) ? Number(tier.from) : 0,
 
-      to: Number.isFinite(Number(tier?.to)) ? Number(tier.to) : Number.POSITIVE_INFINITY,
+      to: tier?.to != null && Number.isFinite(Number(tier.to)) ? Number(tier.to) : Number.POSITIVE_INFINITY,
 
       add: Number.isFinite(Number(tier?.add)) ? Number(tier.add) : 0,
 
@@ -360,7 +366,7 @@ function normalizeBonuses(rawBonuses, fallbackBonuses) {
 
 
 
-function normalizeRule(rawRule) {
+export function normalizeRule(rawRule) {
 
   const skeleton = createRuleSkeleton();
 
@@ -434,7 +440,7 @@ function normalizeRule(rawRule) {
 
 
 
-function normalizeCollection(rawCollection) {
+export function normalizeCollection(rawCollection) {
 
   const base = createDefaultRuleCollection();
 
@@ -500,28 +506,6 @@ function normalizeCollection(rawCollection) {
 
 
 
-async function persistCollectionAsync(collection) {
-  const normalized = normalizeCollection(collection);
-  await persistRules(normalized);
-  const activeRule = normalized.sets.find((rule) => rule.id === normalized.activeId) || normalized.sets[0] || null;
-  if (activeRule) {
-    setCachedStorageItem(LEGACY_KEY_ACTIVE, JSON.stringify(activeRule));
-  }
-  return normalized;
-}
-
-function persistCollectionSync(collection) {
-  const normalized = normalizeCollection(collection);
-  persistRules(normalized).catch((err) => console.error("Background persistRules failed", err));
-  const activeRule = normalized.sets.find((rule) => rule.id === normalized.activeId) || normalized.sets[0] || null;
-  if (activeRule) {
-    setCachedStorageItem(LEGACY_KEY_ACTIVE, JSON.stringify(activeRule));
-  }
-  return normalized;
-}
-
-
-
 function migrateLegacyRule(singleRule) {
 
   if (!singleRule || typeof singleRule !== 'object') {
@@ -546,7 +530,7 @@ function migrateLegacyRule(singleRule) {
 
 
 
-function loadRuleCollection() {
+export function loadRuleCollection() {
 
   const stored = readPersistedRules();
 
@@ -572,7 +556,7 @@ function loadRuleCollection() {
 
       });
 
-      return persistCollectionSync(collection);
+      return collection;
 
     }
 
@@ -608,7 +592,7 @@ function loadRuleCollection() {
           console.warn('Backup error:', e);
         }
 
-        return persistCollectionSync(collection);
+        return collection;
 
       }
 
@@ -624,7 +608,7 @@ function loadRuleCollection() {
 
   const defaults = createDefaultRuleCollection();
 
-  return persistCollectionSync(defaults);
+  return normalizeCollection(defaults);
 
 }
 
@@ -642,7 +626,6 @@ export function rollbackLegacyRules() {
         activeId: defaults.id,
         sets: legacyRule ? [legacyRule, defaults] : [defaults],
       });
-      persistCollectionSync(collection);
       return { success: true, data: collection };
     }
     return { success: false, error: new Error('Không tìm thấy bản sao lưu hệ thống cũ') };
@@ -813,258 +796,6 @@ export async function fetchRulesHistoryFromServer({ signal } = {}) {
 
 
 
-function appendHistory(rule) {
-
-  const history = getRulesHistory();
-
-  history.unshift({
-
-    id: rule.id,
-
-    name: rule.name,
-
-    updatedAt: rule.updatedAt,
-
-    applyFrom: rule.applyFrom,
-
-    version: Number.isFinite(Number(rule.version)) ? Number(rule.version) : undefined,
-
-    snapshot: clone(rule),
-
-  });
-
-  while (history.length > 20) history.pop();
-
-  setCachedStorageItem(KEY_HISTORY, JSON.stringify(history));
-
-}
-
-
-
-function resolveRuleId(ruleInput, fallbackId) {
-
-  const candidate = normText(ruleInput?.id || ruleInput?.key);
-
-  return candidate || fallbackId || generateRuleId('rule');
-
-}
-
-
-
-export async function saveRules(ruleInput, opts = {}) {
-
-  const collection = loadRuleCollection();
-
-  const actor = opts.actor || 'system';
-
-  const ruleId = resolveRuleId(ruleInput, opts.ruleId || collection.activeId);
-
-  const normalizedRule = normalizeRule({ ...clone(ruleInput), id: ruleId });
-
-  if (opts.applyFrom !== undefined) {
-
-    normalizedRule.applyFrom = normText(opts.applyFrom);
-
-  }
-
-  normalizedRule.updatedAt = new Date().toISOString();
-
-
-
-  const idx = collection.sets.findIndex((entry) => entry.id === normalizedRule.id);
-
-  const previous = idx >= 0 ? collection.sets[idx] : null;
-
-  const previousVersion = Number.isFinite(Number(previous?.version)) ? Number(previous.version) : 0;
-
-  const incomingVersion = Number.isFinite(Number(normalizedRule.version)) ? Number(normalizedRule.version) : previousVersion;
-
-  normalizedRule.version = Math.max(previousVersion, incomingVersion) + 1;
-
-
-
-  if (idx >= 0) {
-
-    collection.sets[idx] = normalizedRule;
-
-  } else {
-
-    collection.sets.push(normalizedRule);
-
-  }
-
-
-
-  if (opts.setAsDefault) {
-
-    collection.activeId = normalizedRule.id;
-
-  } else if (!collection.activeId) {
-
-    collection.activeId = normalizedRule.id;
-
-  }
-
-
-
-  const persisted = await persistCollectionAsync(collection);
-
-  if (opts.appendHistory !== false) {
-
-    appendHistory(normalizedRule);
-
-  }
-
-
-
-  const recalcFrom = opts.recalcFrom && persisted.activeId === normalizedRule.id
-
-    ? normText(opts.recalcFrom)
-
-    : '';
-
-  if (recalcFrom) {
-
-    recalcKPIFrom(recalcFrom, normalizedRule);
-
-  }
-
-
-
-  pushAuditLog({
-
-    actor,
-
-    action: 'rules.save',
-
-    detail: opts.detail || `Lưu bộ quy tắc ${normalizedRule.name}`,
-
-    meta: {
-
-      ruleId: normalizedRule.id,
-
-      recalcFrom: recalcFrom || '',
-
-      version: normalizedRule.version,
-
-    },
-
-  });
-
-
-
-  return clone(normalizedRule);
-
-}
-
-
-
-export async function restoreRuleVersion(snapshotInput, opts = {}) {
-
-  if (!snapshotInput || typeof snapshotInput !== 'object') {
-
-    throw new Error('Thiếu dữ liệu snapshot cần khôi phục');
-
-  }
-
-  const actor = opts.actor || 'system';
-
-  const normalizedSnapshot = normalizeRule(snapshotInput);
-
-  const restored = await saveRules(
-
-    { ...normalizedSnapshot, updatedAt: new Date().toISOString() },
-
-    {
-
-      actor,
-
-      ruleId: normalizedSnapshot.id,
-
-      setAsDefault: opts.setAsDefault,
-
-      appendHistory: opts.appendHistory !== undefined ? opts.appendHistory : true,
-
-      detail: opts.detail || `Khôi phục phiên bản ${normalizedSnapshot.version || ''} của ${normalizedSnapshot.name}`,
-
-    }
-
-  );
-
-  pushAuditLog({
-
-    actor,
-
-    action: 'rules.rollback',
-
-    detail: `Khôi phục bộ quy tắc ${restored.name} về phiên bản ${restored.version}`,
-
-    meta: {
-
-      ruleId: restored.id,
-
-      restoredFromVersion: normalizedSnapshot.version || 0,
-
-      version: restored.version,
-
-    },
-
-  });
-
-  return restored;
-
-}
-
-
-
-export function setDefaultRule(ruleId, { actor = 'system' } = {}) {
-
-  const collection = loadRuleCollection();
-
-  const normalizedId = normText(ruleId);
-
-  if (!normalizedId) return clone(collection);
-
-  if (collection.activeId === normalizedId) {
-
-    return clone(collection);
-
-  }
-
-  const exists = collection.sets.some((rule) => rule.id === normalizedId);
-
-  if (!exists) return clone(collection);
-
-
-
-  collection.activeId = normalizedId;
-
-  const persisted = persistCollectionSync(collection);
-
-  const activeRule = persisted.sets.find((rule) => rule.id === persisted.activeId) || null;
-
-
-
-  pushAuditLog({
-
-    actor,
-
-    action: 'rules.set_default',
-
-    detail: activeRule ? `Đặt "${activeRule.name}" làm mặc định` : 'Đặt bộ quy tắc mặc định',
-
-    meta: { ruleId: normalizedId },
-
-  });
-
-
-
-  return clone(persisted);
-
-}
-
-
-
 export function createRuleTemplate(baseRule = null, overrides = {}) {
 
   const source = baseRule ? normalizeRule(baseRule) : createRuleSkeleton();
@@ -1090,36 +821,6 @@ export function createRuleTemplate(baseRule = null, overrides = {}) {
 export function exportRuleCollection() {
 
   return clone(loadRuleCollection());
-
-}
-
-
-
-export function restoreRuleCollection(collectionInput, { actor = 'system' } = {}) {
-
-  const persisted = persistCollectionSync(collectionInput);
-
-  const activeRule = persisted.sets.find((entry) => entry.id === persisted.activeId);
-
-  pushAuditLog({
-
-    actor,
-
-    action: 'rules.restore_collection',
-
-    detail: `Khôi phục ${persisted.sets.length} bộ quy tắc`,
-
-    meta: {
-
-      activeId: persisted.activeId,
-
-      activeName: activeRule?.name || '',
-
-    },
-
-  });
-
-  return clone(persisted);
 
 }
 
@@ -1543,66 +1244,6 @@ export function computeKPI(row, rulesInput) {
 
 
 
-export function deleteRule(ruleId, { actor = 'system' } = {}) {
-
-  const collection = loadRuleCollection();
-
-  const normalizedId = normText(ruleId);
-
-  if (!normalizedId) {
-
-    throw new Error('Thiếu mã bộ quy tắc cần xóa');
-
-  }
-
-  if (collection.sets.length <= 1) {
-
-    throw new Error('Không thể xóa bộ quy tắc cuối cùng');
-
-  }
-
-  const idx = collection.sets.findIndex((entry) => entry.id === normalizedId);
-
-  if (idx < 0) {
-
-    return clone(collection);
-
-  }
-
-  const [removed] = collection.sets.splice(idx, 1);
-
-  if (!collection.sets.length) {
-
-    throw new Error('Không thể xóa toàn bộ bộ quy tắc');
-
-  }
-
-  if (collection.activeId === normalizedId) {
-
-    collection.activeId = collection.sets[0]?.id || collection.activeId;
-
-  }
-
-  const persisted = persistCollectionSync(collection);
-
-  pushAuditLog({
-
-    actor,
-
-    action: 'rules.delete',
-
-    detail: removed ? `Xóa bộ quy tắc ${removed.name}` : 'Xóa bộ quy tắc',
-
-    meta: { ruleId: normalizedId },
-
-  });
-
-  return clone(persisted);
-
-}
-
-
-
 function addByTiers(numItems, tiers = [], isCumulative = false) {
 
   if (!numItems || !tiers?.length) return 0;
@@ -1613,7 +1254,9 @@ function addByTiers(numItems, tiers = [], isCumulative = false) {
 
   for (const tier of sorted) {
 
-    const { from = 0, to = Number.POSITIVE_INFINITY, add = 0 } = tier;
+    const { from = 0, add = 0 } = tier;
+
+    const to = tier.to ?? Number.POSITIVE_INFINITY;
 
     if (numItems < from) continue;
 

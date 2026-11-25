@@ -9,6 +9,7 @@ import {
 import { buildV4App } from "../../server-v4/src/index.ts";
 import { kpiRulesModule } from "../../server-v4/src/modules/kpi-rules/kpi-rules.module.ts";
 import { LEGACY_BUSINESS_HOT_PATH_KEYS } from "../../server-v4/src/persistence/businessSnapshotReader.ts";
+import { createMemoryKpiRulesStore } from "../helpers/kpiRulesMemoryStore.js";
 
 describe("server-v4 postgres KPI rules route wiring", () => {
   it("routes KPI rules through the async persistence seam without requiring a raw sync runtime reader", async () => {
@@ -157,8 +158,10 @@ describe("server-v4 postgres KPI rules route wiring", () => {
         applyFrom: "2026-03-15T00:00:00.000Z",
       }),
     });
-    expect(store.writeRuleCollection).toHaveBeenCalledTimes(1);
-    expect(store.writeRuleCollection.mock.calls[0][0]).toMatchObject({
+    // đổi có chủ đích: v4-save-paths 6.7 (bản nháp chỉ chèn một dòng trong giao dịch, không ghi lại cả tập)
+    expect(store.writeRuleCollection).not.toHaveBeenCalled();
+    expect(store.calls).toMatchObject({ insertRuleSet: 1, replaceAll: 0 });
+    expect(store.state.collection).toMatchObject({
       activeId: "postgres-kpi",
       sets: expect.arrayContaining([
         expect.objectContaining({
@@ -178,10 +181,8 @@ describe("server-v4 postgres KPI rules route wiring", () => {
       activeId: createResponse.body.data.ruleSet.id,
       ruleSetCount: 2,
     });
-    expect(store.writeRuleCollection).toHaveBeenCalledTimes(2);
-    expect(store.writeRuleCollection.mock.calls[1][0]).toMatchObject({
-      activeId: createResponse.body.data.ruleSet.id,
-    });
+    expect(store.calls.setActive).toBe(1);
+    expect(store.state.collection.activeId).toBe(createResponse.body.data.ruleSet.id);
   });
 });
 
@@ -280,15 +281,9 @@ function createKpiRulesReaderStub() {
   };
 }
 
+// Kho giả có giao dịch, khởi đầu bằng đúng tập mà nguồn đọc giả trả về.
 function createKpiRulesStoreStub() {
-  let collection = null;
-
-  return {
-    writeRuleCollection: vi.fn(async (nextCollection) => {
-      collection = clone(nextCollection);
-      return clone(collection);
-    }),
-  };
+  return createMemoryKpiRulesStore({ version: 2, activeId: "postgres-kpi", sets: [{ id: "postgres-kpi", name: "Postgres KPI" }] });
 }
 
 function createAuthStore(accounts) {
@@ -363,3 +358,124 @@ function clone(value) {
   return value === null ? null : JSON.parse(JSON.stringify(value));
 }
 
+// v4-save-paths 6.8: route ghi bộ quy tắc; chạy dưới cả đường dẫn chính và bí danh /api/v4/rules.
+describe.each(["/api/v4/kpi-rules", "/api/v4/rules"])("KPI rule-set write routes at %s (v4-save-paths 6.8)", (base) => {
+  const ruleSet = (id, name, extra = {}) => ({
+    id, name, version: 3, applyFrom: "", groups: { group1: { key: "group1", tiers: [{ from: 1, to: 5, add: 2 }] } }, license: {}, bonuses: {}, ...extra,
+  });
+
+  function buildApp({ withHistory = true } = {}) {
+    const store = createMemoryKpiRulesStore({ version: 2, activeId: "rule-v2", sets: [ruleSet("rule-v2", "Rule v2"), ruleSet("rule-x", "Rule X")] }, { withHistory });
+    const reader = { ...createKpiRulesReaderStub(), readRuleCollection: vi.fn(async () => clone(store.state.collection)) };
+    const authStore = createAuthStore([
+      createAccount({ username: "manager", role: MANAGER_ROLE, name: "Manager User" }),
+      createAccount({ username: "staff", role: DEFAULT_ROLE, name: "Staff User" }),
+    ]);
+    const app = buildV4App({
+      modules: [kpiRulesModule],
+      persistence: { mode: "postgres", sourceKind: "relational-store", kpiRulesReader: reader, kpiRulesStore: store, authStore, dispose: async () => {} },
+    });
+    const as = (session) => ({
+      put: (path, body) => request(app).put(base + path).set(sessionHeaders(session)).send(body),
+      post: (path, body) => request(app).post(base + path).set(sessionHeaders(session)).send(body),
+      delete: (path) => request(app).delete(base + path).set(sessionHeaders(session)),
+      get: (path) => request(app).get(base + path).set(sessionHeaders(session)),
+    });
+    return { app, store, manager: as("session-manager"), staff: as("session-staff") };
+  }
+
+  it("lưu bộ quy tắc: giữ ngày áp dụng và bậc điểm, phiên bản +1; lần hai cùng expectedVersion bị 409", async () => {
+    const { manager, staff } = buildApp();
+    const body = { ruleSet: ruleSet("rule-v2", "Rule v2", { applyFrom: "2099-12-31" }), expectedVersion: 3 };
+
+    const forbidden = await staff.put("/sets/rule-v2", body);
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body.error.message).toBe("Bạn không có quyền quản lý bộ quy tắc KPI.");
+
+    const saved = await manager.put("/sets/rule-v2", body);
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.collection.sets[0]).toMatchObject({ id: "rule-v2", applyFrom: "2099-12-31", version: 4, groups: { group1: { tiers: [{ from: 1, to: 5, add: 2 }] } } });
+    expect(saved.body.data.ruleSet).toMatchObject({ id: "rule-v2", version: 4 });
+
+    const stale = await manager.put("/sets/rule-v2", body);
+    expect(stale.status).toBe(409);
+    expect(stale.body.error).toMatchObject({ code: "version_conflict", message: 'Bộ quy tắc "Rule v2" đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.' });
+  });
+
+  it("từ chối dữ liệu sai bằng câu tiếng Việt", async () => {
+    const { manager } = buildApp();
+    const mismatch = await manager.put("/sets/rule-x", { ruleSet: ruleSet("rule-v2", "Rule v2") });
+    expect(mismatch.status).toBe(400);
+    expect(mismatch.body.error.message).toBe("Mã bộ quy tắc không khớp đường dẫn.");
+
+    const badDate = await manager.put("/sets/rule-v2", { ruleSet: ruleSet("rule-v2", "Rule v2", { applyFrom: "31/12/2099" }) });
+    expect(badDate.status).toBe(400);
+    expect(badDate.body.error).toMatchObject({ code: "invalid_request", message: "Ngày áp dụng phải theo dạng yyyy-mm-dd." });
+
+    const anonymous = await request(buildApp().app).put(base + "/sets/rule-v2").send({ ruleSet: ruleSet("rule-v2", "Rule v2") });
+    expect([401, 403]).toContain(anonymous.status);
+  });
+
+  it("thêm, đặt mặc định, xóa bộ quy tắc", async () => {
+    const { manager, store } = buildApp();
+    const created = await manager.post("/sets", { ruleSet: ruleSet("rule-new", "Bộ mới") });
+    expect(created.status).toBe(201);
+    expect(created.body.data.ruleSet).toMatchObject({ id: "rule-new", version: 4 });
+    expect(created.body.data.collection.sets).toHaveLength(3);
+
+    const duplicate = await manager.post("/sets", { ruleSet: ruleSet("rule-x", "Trùng") });
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error.code).toBe("rule_set_exists");
+
+    const activated = await manager.post("/rule-x/activate", {});
+    expect(activated.status).toBe(200);
+    expect(activated.body.data).toMatchObject({ activeId: "rule-x", collection: { activeId: "rule-x" } });
+
+    for (const id of ["rule-new", "rule-v2"]) {
+      const removed = await manager.delete("/sets/" + id + "?expectedVersion=" + store.state.collection.sets.find((entry) => entry.id === id).version);
+      expect(removed.status).toBe(200);
+    }
+    const last = await manager.delete("/sets/rule-x");
+    expect(last.status).toBe(409);
+    expect(last.body.error).toMatchObject({ code: "last_rule_set", message: "Không thể xóa bộ quy tắc cuối cùng." });
+    expect(store.state.collection.sets.map((entry) => entry.id)).toEqual(["rule-x"]);
+  });
+
+  it("khôi phục toàn bộ: nhận file lớn hơn 100 KB, từ chối file trùng mã", async () => {
+    const { manager, store } = buildApp();
+    const big = await manager.post("/collection/restore", {
+      collection: { version: 2, activeId: "a", sets: [ruleSet("a", "A", { pad: "x".repeat(1_000_000) }), ruleSet("b", "B")] },
+    });
+    expect(big.status).toBe(200);
+    expect(big.body.data.collection.sets.map((entry) => entry.id)).toEqual(["a", "b"]);
+    expect(store.state.history.map((entry) => entry.action)).toEqual(["restore_collection", "restore_collection"]);
+
+    const duplicate = await manager.post("/collection/restore", { collection: { activeId: "a", sets: [ruleSet("a", "A"), ruleSet("a", "A2")] } });
+    expect(duplicate.status).toBe(400);
+    expect(duplicate.body.error).toMatchObject({ code: "duplicate_rule_id", message: 'File sao lưu có hai bộ quy tắc trùng mã "a".' });
+  });
+
+  it("lịch sử phiên bản đọc từ store; chế độ không lưu lịch sử trả 501", async () => {
+    const { manager, staff } = buildApp();
+    await manager.put("/sets/rule-v2", { ruleSet: ruleSet("rule-v2", "Rule v2", { applyFrom: "2099-12-31" }) });
+    await manager.put("/sets/rule-x", { ruleSet: ruleSet("rule-x", "Rule X") });
+
+    const history = await staff.get("/history?limit=20");
+    expect(history.status).toBe(200);
+    expect(history.body.ok).toBe(true);
+    expect(history.body.history).toHaveLength(2);
+    expect(history.body.history[0]).toMatchObject({ ruleId: "rule-x", version: 4, action: "save", actor: "manager", rules: { id: "rule-x" } });
+    expect((await staff.get("/history?ruleId=rule-v2")).body.history).toHaveLength(1);
+
+    const unsupported = await buildApp({ withHistory: false }).manager.get("/history");
+    expect(unsupported.status).toBe(501);
+    expect(unsupported.body).toEqual({ ok: false, error: "Chế độ lưu dự phòng (SQLite) chưa lưu lịch sử quy tắc." });
+  });
+});
+
+describe("KPI rules catalog (v4-save-paths 6.8)", () => {
+  it("khai báo các route ghi mới", () => {
+    const routes = kpiRulesModule.routeGroups.flatMap((group) => group.routes).map((route) => route.method + " " + route.path);
+    expect(routes).toEqual(expect.arrayContaining(["POST /sets", "PUT /sets/:ruleId", "DELETE /sets/:ruleId", "POST /collection/restore"]));
+  });
+});

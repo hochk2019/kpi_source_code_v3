@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { PostgresKpiRulesAsyncReader } from "../../server-v4/src/modules/kpi-rules/postgresKpiRulesAsyncReader.ts";
+import { buildRuleCollection, PostgresKpiRulesAsyncReader } from "../../server-v4/src/modules/kpi-rules/postgresKpiRulesAsyncReader.ts";
 import { LEGACY_BUSINESS_HOT_PATH_KEYS } from "../../server-v4/src/persistence/businessSnapshotReader.ts";
 
 describe("server-v4 postgres KPI rules async reader", () => {
@@ -70,7 +70,8 @@ describe("server-v4 postgres KPI rules async reader", () => {
         expect.objectContaining({
           id: "rule-2",
           name: "Rule 2",
-          applyFrom: "2026-03-06T00:00:00.000Z",
+          // đổi có chủ đích: v4-save-paths 6.3 (ngày kích hoạt không phải ngày áp dụng; bộ không có applyFrom trả rỗng)
+          applyFrom: "",
           groups: expect.objectContaining({
             group2: expect.objectContaining({
               codes: ["B11"],
@@ -110,3 +111,46 @@ function createFallbackReader(collection) {
     readRuleCollection: vi.fn(async () => collection),
   };
 }
+
+describe("server-v4 postgres KPI rules async reader (v4-save-paths 6.3)", () => {
+  const row = (applyFrom, extra = {}) => ({
+    id: "00000000-0000-0000-0000-000000000001", name: "Rule v2", is_active: true,
+    created_at: "2026-11-01T00:00:00.000Z", activated_at: "2026-11-03T00:00:00.000Z",
+    rules_jsonb: { id: "rule-v2", name: "Rule v2", version: 4, groups: {}, ...(applyFrom === undefined ? {} : { applyFrom }) },
+    ...extra,
+  });
+
+  it.each([
+    ["2099-12-31", "2099-12-31"],
+    ["2099-12-31T00:00:00.000Z", "2099-12-31"],
+    ["", ""],
+    [undefined, ""],
+    ["abc", ""],
+  ])("applyFrom %o trả %o (phần ngày, không lệch múi giờ)", (stored, expected) => {
+    expect(buildRuleCollection([row(stored)]).sets[0].applyFrom).toBe(expected);
+  });
+
+  it("mã bộ ưu tiên rule_key, giữ phiên bản và nội dung nguyên văn", () => {
+    const collection = buildRuleCollection([
+      row("2099-12-31", { rule_key: "rule-key", rules_jsonb: { name: "Rule v2", version: 4, groups: { g: { tiers: [{ from: 1, to: 5, add: 2 }] } } } }),
+    ]);
+    expect(collection).toMatchObject({ version: 2, activeId: "rule-key" });
+    expect(collection.sets[0]).toMatchObject({ id: "rule-key", version: 4, groups: { g: { tiers: [{ from: 1, to: 5, add: 2 }] } } });
+    expect(buildRuleCollection([])).toBeNull();
+  });
+
+  it("ghi log khi đọc PostgreSQL lỗi rồi mới dùng nguồn dự phòng", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const fallback = {
+        getSourceKind: () => "sqlite-compat", getHotPathKeys: () => [], getLegacyDbFile: () => null,
+        readRuleCollection: vi.fn(async () => ({ version: 2, activeId: "x", sets: [] })),
+      };
+      const pool = { query: vi.fn(async () => { throw new Error("pg down"); }) };
+      await new PostgresKpiRulesAsyncReader(fallback, pool).readRuleCollection();
+      expect(errorSpy).toHaveBeenCalledWith("[kpi-rules] read failed", "pg down");
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+});

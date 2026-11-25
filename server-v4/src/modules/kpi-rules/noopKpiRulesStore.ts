@@ -12,5 +12,8 @@ export function createNoopKpiRulesStore(): KpiRulesStore {
 
       return cloneKpiRuleCollection(collection);
     },
+    async runInTransaction() {
+      throw new Error(STORE_NOT_CONFIGURED_ERROR);
+    },
   };
 }

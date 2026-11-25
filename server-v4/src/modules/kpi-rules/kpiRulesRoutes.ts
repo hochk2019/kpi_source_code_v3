@@ -40,15 +40,25 @@ export function buildKpiRulesRouter(
     res.json({ ok: true, module: domainModule });
   });
 
+  // Lịch sử phiên bản: ưu tiên runtime được tiêm vào; không có thì đọc từ store. Không có store: 503 như cũ.
   router.get('/history', async (req, res) => {
     const handler = runtime?.getRulesHistory;
-    if (typeof handler !== 'function') {
+    if (typeof handler === 'function') {
+      await handler(req, res);
+      return;
+    }
+    if (!store) {
       res.status(503).json({ ok: false, error: 'Rules history runtime chưa sẵn sàng.' });
       return;
     }
-
-    await handler(req, res);
+    await controller.history(req, res);
   });
+
+  // Các đường cố định khai báo trước `/:ruleSetId/...`.
+  router.post('/sets', (req, res) => void controller.createSet(req, res));
+  router.put('/sets/:ruleId', (req, res) => void controller.saveSet(req, res));
+  router.delete('/sets/:ruleId', (req, res) => void controller.deleteSet(req, res));
+  router.post('/collection/restore', (req, res) => void controller.restoreCollection(req, res));
 
   router.get('/', (req, res) => void controller.list(req, res));
   router.post('/', validateBody(createRuleSetRouteSchema), (req, res) => void controller.create(req, res));

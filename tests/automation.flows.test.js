@@ -33,6 +33,7 @@ import { clearStorageCache } from '@/lib/storageClient.js';
 import { seedDeclRows, mergeDeclRowsViaPreview } from './helpers/seedDeclRows.js';
 import { installMockApi } from './helpers/mockApi.js';
 import { createKpiAdjustmentsFakeServer } from './helpers/kpiAdjustmentsFakeServer.js';
+import { createKpiRulesFakeServer } from './helpers/kpiRulesFakeServer.js';
 
 
 
@@ -104,8 +105,13 @@ beforeEach(() => {
 
   // v4-save-paths 5.11: phiếu điểm KPI đi qua API /api/v4/kpi-adjustments (máy chủ giả), không còn PUT shared-sync.
   const adjustmentsServer = createKpiAdjustmentsFakeServer({ actor: { username: 'tester', adjustApprove: true } });
+  // v4-save-paths 6.12: bộ quy tắc KPI đi qua API /api/v4/kpi-rules (máy chủ giả), không còn PUT shared-sync.
+  const rulesServer = createKpiRulesFakeServer();
+  const rulesHandler = ({ url, init }) => rulesServer.respond(url, init);
   fetchMock = installMockApi({
     'POST /api/v4/kpi-adjustments': ({ url, init }) => adjustmentsServer.respond(url, init),
+    'POST /api/v4/kpi-rules/sets': rulesHandler,
+    'PUT /api/v4/kpi-rules/sets/:ruleId': rulesHandler,
   });
 
 });

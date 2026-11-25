@@ -5,8 +5,9 @@ import type { KpiRulesAsyncReader } from './kpiRulesAsyncReader.js';
 
 type PoolLike = Pick<Pool, 'query'>;
 
-type KpiRuleSetRow = {
+export type KpiRuleSetRow = {
   id?: unknown;
+  rule_key?: unknown;
   name?: unknown;
   rules_jsonb?: unknown;
   is_active?: unknown;
@@ -56,15 +57,17 @@ export class PostgresKpiRulesAsyncReader implements KpiRulesAsyncReader {
       if (collection) {
         return collection;
       }
-    } catch {
+    } catch (error) {
       // Fall back to the SQLite compatibility reader while Postgres rule-set materialization is incomplete.
+      console.error('[kpi-rules] read failed', error instanceof Error ? error.message : error);
     }
 
     return this.fallbackReader.readRuleCollection();
   }
 }
 
-function buildRuleCollection(rows: KpiRuleSetRow[] | undefined) {
+/** Dựng tập quy tắc `{ version: 2, activeId, sets }` từ các dòng `kpi_rule_sets`; dùng chung cho bộ đọc và store ghi. */
+export function buildRuleCollection(rows: KpiRuleSetRow[] | undefined) {
   const mappedRows = (Array.isArray(rows) ? rows : [])
     .map((row, index) => toRuleSetProjection(row, index))
     .filter((entry): entry is RuleSetProjection => Boolean(entry));
@@ -85,9 +88,9 @@ function buildRuleCollection(rows: KpiRuleSetRow[] | undefined) {
 
 function toRuleSetProjection(row: KpiRuleSetRow, index: number): RuleSetProjection | null {
   const payload = extractRuleSetPayload(parseRecord(row?.rules_jsonb));
-  const id = normalizeText(payload?.id ?? row?.id) || `rule-${index + 1}`;
+  const id = normalizeText(row?.rule_key) || normalizeText(payload?.id ?? row?.id) || `rule-${index + 1}`;
   const name = normalizeText(payload?.name ?? row?.name) || `Rule Set ${index + 1}`;
-  const applyFrom = normalizeTimestamp(payload?.applyFrom ?? row?.activated_at);
+  const applyFrom = normalizeApplyFromDate(payload?.applyFrom);
   const updatedAt =
     normalizeTimestamp(payload?.updatedAt ?? row?.activated_at ?? row?.created_at) ||
     normalizeTimestamp(payload?.applyFrom ?? row?.activated_at ?? row?.created_at);
@@ -139,6 +142,13 @@ function parseRecord(value: unknown): Record<string, unknown> | null {
 
 function normalizeText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+// Ngày áp dụng là ngày lịch (yyyy-mm-dd), không phải thời điểm: lấy phần ngày, không đổi sang ISO để khỏi lệch múi giờ.
+// Ngày kích hoạt (activated_at) không phải ngày áp dụng nên không dùng làm dự phòng.
+function normalizeApplyFromDate(value: unknown): string {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : '';
 }
 
 function normalizeTimestamp(value: unknown): string {

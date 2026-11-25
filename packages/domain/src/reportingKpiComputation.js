@@ -136,7 +136,9 @@ function addByTiers(numItems, tiers = [], isCumulative = false) {
   const sorted = [...tiers].sort((a, b) => (a.from || 0) - (b.from || 0));
   let sum = 0;
   for (const tier of sorted) {
-    const { from = 0, to = Number.POSITIVE_INFINITY, add = 0 } = tier;
+    const { from = 0, add = 0 } = tier;
+    // `to` thiếu hoặc null (Infinity sau khi qua JSON) nghĩa là "từ X trở lên".
+    const to = tier.to ?? Number.POSITIVE_INFINITY;
     if (numItems < from) continue;
     if (isCumulative) {
       sum += Number(add || 0);

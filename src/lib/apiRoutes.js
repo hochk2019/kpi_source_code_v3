@@ -16,6 +16,9 @@ export const API_V4_ROUTES = Object.freeze({
   }),
   rules: Object.freeze({
     history: '/api/v4/rules/history',
+    sets: '/api/v4/kpi-rules/sets',
+    collectionRestore: '/api/v4/kpi-rules/collection/restore',
+    activate: (ruleId) => `/api/v4/kpi-rules/${encodeURIComponent(ruleId)}/activate`,
   }),
   dataHealth: Object.freeze({
     summary: '/api/v4/data-health/summary',
