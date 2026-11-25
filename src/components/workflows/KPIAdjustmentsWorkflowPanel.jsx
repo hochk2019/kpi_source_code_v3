@@ -3,7 +3,6 @@ import KPIAdjustments from "@/components/KPIAdjustments.tsx";
 import {
   APP_SHELL_WORKFLOW_TARGETS,
 } from "@/components/appShell/appShellWorkflowState.js";
-import { Info } from "lucide-react";
 
 export default function KPIAdjustmentsWorkflowPanel({ currentUser = null, onNavigate }) {
   return (
@@ -14,14 +13,9 @@ export default function KPIAdjustmentsWorkflowPanel({ currentUser = null, onNavi
       {/* Lumina Ivory Master Header */}
       <div className="flex items-center justify-between p-6 rounded-2xl bg-white/60 backdrop-blur-md border border-gray-200/50 shadow-sm relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-teal-500/5 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
+        {/* Tên trang "Điểm KPI +/- Thêm" là h1 ở thanh trên của shell; khối này chỉ giữ mô tả + lối tắt (cng-6u2). */}
         <div className="relative z-10">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">Điều chỉnh KPI</h1>
-            <div title="Rà soát declaration, MST và hiệu chỉnh điểm trước khi đối chiếu báo cáo cuối." className="text-gray-400 hover:text-teal-600 transition-colors cursor-help">
-              <Info size={18} />
-            </div>
-          </div>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-gray-500">
             Quản lý, điều chỉnh và xét duyệt KPIs cộng trừ ngoài hệ thống.
           </p>
         </div>

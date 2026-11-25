@@ -76,7 +76,7 @@ export default function SupportContextPanel({ context, suggestedResources, onCop
         </p>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.1fr,0.9fr]">
+      <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="grid gap-3">
           {context.faqs.map((faq) => (
             <article key={faq.question} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900">

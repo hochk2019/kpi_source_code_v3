@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 
 import { TabsContent } from '@/components/ui/tabs';
 import AppShellFrame from '@/components/appShell/AppShellFrame.tsx';
+import { PageHeader } from '@/components/designSystem/PageHeader';
+import { PageLayout } from '@/components/layout/PageLayout';
 
 const sections = [
   {
@@ -84,6 +86,36 @@ describe('AppShellFrame', () => {
     expect(screen.getByRole('tab', { name: /Bao cao KPI/i })).toBeInTheDocument();
     expect(screen.getByText(/Người dùng admin/i)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Command Center/i }).length).toBeGreaterThan(0);
+  });
+
+  // cng-6u2: một h1 mỗi trang = nhãn menu của tab (thanh trên); brand và primitive của trang không thêm h1.
+  it('chỉ có một h1 = nhãn menu của tab, kể cả khi trang dùng PageLayout + PageHeader', () => {
+    render(
+      <AppShellFrame
+        sections={sections}
+        value="reports"
+        onValueChange={vi.fn()}
+        currentTab={sections[1].tabs[0]}
+        currentSection={sections[1]}
+        currentUser={{ username: 'admin', role: 'admin' }}
+      >
+        <TabsContent value="reports">
+          <PageLayout title="Report Center">
+            <PageHeader eyebrow="HIEU SUAT" title="Bao cao KPI" meta={['Ky 11/2026']} />
+            <PageHeader variant="section" title="Lich su xuat du lieu" />
+          </PageLayout>
+        </TabsContent>
+      </AppShellFrame>,
+    );
+
+    const h1s = screen.getAllByRole('heading', { level: 1 });
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0]).toHaveTextContent('Bao cao KPI');
+    expect(h1s[0].textContent).toBe(screen.getByRole('tab', { name: /Bao cao KPI/i }).textContent);
+    expect(screen.getByText('KPI Command').tagName).toBe('P');
+    expect(screen.queryByText('Report Center')).toBeNull();
+    expect(screen.getByText('Ky 11/2026')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Lich su xuat du lieu' })).toBeInTheDocument();
   });
 
   it('forwards tab selection through sidebar triggers', async () => {

@@ -159,7 +159,12 @@ function summarizeAccessFilters(filters: Record<string, unknown> | undefined | n
 
 // ─── Component ─────────────────────────────────────────────────────────────
 
-export default function ExportAuditReport() {
+interface ExportAuditReportProps {
+  /** Nhúng như một khối trong trang khác (Nhật ký, Báo cáo KPI): tiêu đề là h2 thay vì header của trang. */
+  embedded?: boolean;
+}
+
+export default function ExportAuditReport({ embedded = false }: ExportAuditReportProps = {}) {
   const defaultRange = useMemo(() => buildDefaultRange(), []);
   const [formState, setFormState] = useState<FormState>(() => ({ ...defaultRange, search: '', kind: 'all' }));
   const [filters, setFilters] = useState<FormState>(() => ({ ...defaultRange, search: '', kind: 'all' }));
@@ -282,6 +287,7 @@ export default function ExportAuditReport() {
     <div className="p-6 space-y-4">
       {/* Page Header */}
       <PageHeader
+        variant={embedded ? "section" : "page"}
         eyebrow="BÁO CÁO"
         title={t('export.title') || "Lịch sử Export"}
         info={t('export.description') || "Xem lịch sử xuất báo cáo và tìm kiếm theo nhiều tiêu chí"}

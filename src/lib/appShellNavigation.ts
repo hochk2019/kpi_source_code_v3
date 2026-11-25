@@ -91,11 +91,12 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
   {
     id: 'import',
     sectionId: 'operations',
-    label: 'Import Data',
+    // Cùng tên ở menu, thanh trên (h1) và trang (cng-6u2); "import" giữ trong từ khóa tìm kiếm.
+    label: 'Nhập liệu tờ khai',
     tooltip: 'Nhập và đồng bộ dữ liệu tờ khai từ ECUS',
-    commandLabel: 'Đi tới tab Import Data',
+    commandLabel: 'Đi tới tab Nhập liệu tờ khai',
     commandDescription: 'Nhập file Excel, đồng bộ ECUS và xử lý trùng',
-    commandKeywords: ['import', 'excel', 'ecus', 'dong bo', 'du lieu'],
+    commandKeywords: ['import', 'import data', 'nhap lieu', 'to khai', 'excel', 'ecus', 'dong bo', 'du lieu'],
   },
   {
     id: 'teams',

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { PageLayout } from '@/components/layout/PageLayout';
+import { ShellPageTitleContext } from '../packages/ui/src/pageTitleContext';
 
 afterEach(cleanup);
 
@@ -82,5 +83,33 @@ describe('PageLayout', () => {
     // Main content
     expect(root.getByText('Dashboard content')).toBeInTheDocument();
     expect(container.querySelector('.page-layout__content')).not.toBeNull();
+  });
+});
+
+// cng-6u2: trong app shell, h1 = nhãn menu ở thanh trên; PageLayout không lặp tên trang.
+describe('PageLayout trong app shell (ShellPageTitleContext)', () => {
+  it('không render h1 và bỏ header khi không có actions/breadcrumb', () => {
+    const { container } = render(
+      <ShellPageTitleContext.Provider value>
+        <PageLayout title="Nhập liệu tờ khai">
+          <p>Nội dung</p>
+        </PageLayout>
+      </ShellPageTitleContext.Provider>
+    );
+    expect(screen.queryAllByRole('heading')).toHaveLength(0);
+    expect(container.querySelector('.page-layout__header')).toBeNull();
+    expect(screen.getByText('Nội dung')).toBeInTheDocument();
+  });
+
+  it('vẫn giữ actions (không có h1) khi được truyền', () => {
+    render(
+      <ShellPageTitleContext.Provider value>
+        <PageLayout title="Báo cáo KPI" actions={<button>Export</button>}>
+          Content
+        </PageLayout>
+      </ShellPageTitleContext.Provider>
+    );
+    expect(screen.queryAllByRole('heading', { level: 1 })).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
   });
 });

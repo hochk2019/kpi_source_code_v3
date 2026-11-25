@@ -33,7 +33,7 @@ export default function KpiAdjustmentGuidanceDialog({
       >
         <div
           className={cn(
-            "grid h-full grid-rows-[auto,1fr,auto]",
+            "grid h-full grid-rows-[auto_1fr_auto]",
             fullscreen ? "sm:max-h-none" : "sm:max-h-[85vh]"
           )}
         >

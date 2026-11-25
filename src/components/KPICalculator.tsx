@@ -248,7 +248,7 @@ const KPICalculator = ({
         <TabsContent value="import" className="ds-panel">
 
           {loadedTabs.has('import') ? (
-            <TabPanel panelRootId={getAppTabRootId('import')} tabLabel="Import Data">
+            <TabPanel panelRootId={getAppTabRootId('import')} tabLabel="Nhập liệu tờ khai">
 
               <PAGE_MODULES.DataImporter
                 canEdit={canImportEdit}
@@ -398,8 +398,9 @@ const KPICalculator = ({
           <TabsContent value="audit" className="ds-panel">
 
             {loadedTabs.has('audit') ? (
+              // Một cột: chia 5fr/3fr làm ExportAuditReport còn ~340px ở 1440, thẻ thống kê bị cắt chữ (cng-ebm).
               <TabPanel
-                panelClassName="ds-panel__inner grid gap-6 xl:grid-cols-[5fr,3fr]"
+                panelClassName="ds-panel__inner grid gap-6"
                 panelRootId={getAppTabRootId('audit')}
                 tabLabel="Nhật ký hệ thống"
               >
@@ -413,7 +414,7 @@ const KPICalculator = ({
                 <div className="space-y-6">
 
                   {/* @ts-expect-error ExportAuditReport is .jsx without TS types */}
-                  <ExportAuditReport currentUser={effectiveAuth} />
+                  <ExportAuditReport currentUser={effectiveAuth} embedded />
 
                 </div>
 

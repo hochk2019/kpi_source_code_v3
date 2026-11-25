@@ -3,6 +3,7 @@ import React from 'react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import RuntimeErrorBoundary from '@/components/errorBoundaries/RuntimeErrorBoundary.jsx';
 import { PageHeader } from '@/components/designSystem/PageHeader';
+import { ShellPageTitleContext } from '../../../packages/ui/src/pageTitleContext';
 import { BackgroundStatusIndicator } from '@/components/appShell/BackgroundStatusIndicator';
 
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -81,11 +82,6 @@ export default function AppShellFrame({
   const currentTabLabel = currentTab?.label || t('shell.defaultTabLabel');
   const currentTabDescription =
     currentTab?.commandDescription || currentTab?.tooltip || t('shell.defaultDescription');
-  const totalTabs = React.useMemo(
-    () => sections.reduce((count, section) => count + section.tabs.length, 0),
-    [sections],
-  );
-  const compactSummary = `${totalTabs} module`;
   const isCompactLayout = useCompactShellLayout();
   const navPanelIdPrefix = React.useId();
   const [expandedSectionId, setExpandedSectionId] = React.useState(() =>
@@ -127,7 +123,8 @@ export default function AppShellFrame({
           <div className="ds-app-shell__brand flex items-center justify-between">
             <div className="flex flex-col">
               <p className="ds-app-shell__eyebrow">{t('shell.brand.eyebrow')}</p>
-              <h1 className="ds-app-shell__brand-title">KPI Command</h1>
+              {/* Tên sản phẩm, không phải tiêu đề trang: h1 duy nhất là tên tab ở thanh trên (cng-6u2). */}
+              <p className="ds-app-shell__brand-title">KPI Command</p>
             </div>
             <button
               className="text-ds-text-muted hover:text-ds-accent transition-colors"
@@ -226,7 +223,7 @@ export default function AppShellFrame({
               description={t('shell.error.description')}
               resetKeys={[value]}
             >
-              {children}
+              <ShellPageTitleContext.Provider value>{children}</ShellPageTitleContext.Provider>
             </RuntimeErrorBoundary>
           </div>
         </div>

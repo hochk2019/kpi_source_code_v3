@@ -13,6 +13,7 @@ vi.mock('@/hooks/useAppDialog', () => ({
 
 import DataImporter from '@/components/DataImporter';
 import { IMPORT_COPY } from '@/components/importWorkspace/importWorkspaceCopy';
+import { ShellPageTitleContext } from '../packages/ui/src/pageTitleContext';
 
 const ADMIN = {
   role: 'admin',
@@ -70,6 +71,17 @@ describe('Khu Nhập liệu: control thừa không còn render (Req 9.5)', () =>
       expect(tab.getAttribute('aria-selected')).toBe('true');
       expectNoRemovedControls();
     }
+  });
+
+  // cng-6u2: trong app shell, h1 "Nhập liệu tờ khai" nằm ở thanh trên; trang không render h1 thứ hai.
+  it('trong app shell: trang không tự render h1', () => {
+    render(
+      <ShellPageTitleContext.Provider value>
+        <DataImporter currentUser={ADMIN} />
+      </ShellPageTitleContext.Provider>,
+    );
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    expect(screen.queryAllByRole('heading', { level: 1 })).toHaveLength(0);
   });
 
   it('các file đã xóa ở 12.1–12.4 không còn trong src', () => {

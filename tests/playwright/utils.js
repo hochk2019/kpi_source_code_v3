@@ -107,7 +107,7 @@ async function revealTab(page, tabName) {
 
 
 export async function openImportTab(page) {
-  const importTab = await revealTab(page, 'Import Data');
+  const importTab = await revealTab(page, 'Nhập liệu tờ khai');
   const importRoot = page.locator('#app-tab-root-import');
 
   if (!(await importRoot.isVisible().catch(() => false))) {
@@ -124,8 +124,8 @@ export async function openImportTab(page) {
     const commandDialog = page.getByRole('dialog');
     const commandSearch = commandDialog.getByRole('searchbox', { name: 'Tìm thao tác trong Command Center' });
 
-    await commandSearch.fill('Import Data');
-    await commandDialog.getByRole('button', { name: /^Đi tới tab Import Data/i }).click();
+    await commandSearch.fill('Nhập liệu tờ khai');
+    await commandDialog.getByRole('button', { name: /^Đi tới tab Nhập liệu tờ khai/i }).click();
 
   }
 

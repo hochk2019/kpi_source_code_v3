@@ -60,7 +60,7 @@ describe('SupportCenter contextual help', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
-    expect(await screen.findByText(/Theo ngữ cảnh: Import Data/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Theo ngữ cảnh: Nhập liệu tờ khai/i)).toBeInTheDocument();
     expect(screen.getByText('docs/operations/ecus-sync-monitoring.md')).toBeInTheDocument();
     expect(await screen.findAllByText('Checklist làm sạch dữ liệu tờ khai')).toHaveLength(2);
   });

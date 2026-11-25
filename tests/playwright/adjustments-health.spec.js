@@ -46,7 +46,8 @@ test('quản trị viên mở workspace điều chỉnh KPI với lối thêm đ
   const root = await openTabWithRoot(page, 'Điểm KPI +/- Thêm', 'adjustments');
 
   await expect(root).toBeVisible();
-  await expect(root.getByRole('heading', { name: 'Điều chỉnh KPI', level: 1 })).toBeVisible();
+  // Một h1 mỗi trang = nhãn menu, ở thanh trên của shell (cng-6u2).
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Điểm KPI +/- Thêm');
   await expect(root.getByRole('heading', { name: 'Tổng quan điểm KPI +/-' })).toBeVisible();
   await expect(root.getByRole('button', { name: 'Mở form thêm điểm' })).toBeVisible();
   await expect(root.getByRole('button', { name: 'Tác động KPI' })).toBeVisible();
@@ -62,8 +63,9 @@ test('quản trị viên mở dashboard sức khỏe dữ liệu và thấy các
 
   await expect(root).toBeVisible();
   await expect(root.getByRole('heading', { name: 'Health & sync triage' })).toBeVisible();
-  // PageLayout + PageHeader cùng render h1 trùng tiêu đề (lỗi hệ thống thiết kế, theo dõi ở bead riêng).
-  await expect(root.getByRole('heading', { name: 'Sức khỏe Dữ liệu', level: 1 }).first()).toBeVisible();
+  // Một h1 mỗi trang = nhãn menu, ở thanh trên của shell (cng-6u2); trang không lặp tiêu đề.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sức khỏe dữ liệu');
+  await expect(root.getByRole('heading', { level: 1 })).toHaveCount(0);
   await expect(root.getByRole('button', { name: /Đang tải…|Làm mới/u }).first()).toBeVisible();
   for (const tab of ['Tổng quan', 'Trùng lặp', 'Thiếu dữ liệu', 'ECUS', 'Cảnh báo']) {
     await expect(root.getByRole('button', { name: tab, exact: true })).toBeVisible();

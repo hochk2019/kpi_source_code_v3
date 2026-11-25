@@ -1,0 +1,231 @@
+[
+  {
+    "id": "dashboard",
+    "menuLabel": "Tổng quan KPI",
+    "h1": [
+      {
+        "level": "h1",
+        "text": "Tổng quan KPI",
+        "source": "AppShellFrame → PageHeader (thanh trên)",
+        "visible": true
+      }
+    ],
+    "h2": []
+  },
+  {
+    "id": "mst-hq",
+    "menuLabel": "Gán MST & HQ",
+    "h1": [
+      {
+        "level": "h1",
+        "text": "Gán MST & HQ",
+        "source": "AppShellFrame → PageHeader (thanh trên)",
+        "visible": true
+      }
+    ],
+    "h2": [
+      {
+        "level": "h2",
+        "text": "Bộ lọc nhân viên phụ trách",
+        "source": "trong trang",
+        "visible": true
+      },
+      {
+        "level": "h2",
+        "text": "Bộ lọc lịch sử thay đổi",
+        "source": "trong trang",
+        "visible": true
+      },
+      {
+        "level": "h2",
+        "text": "Dòng thời gian giai đoạn",
+        "source": "trong trang",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "id": "import",
+    "menuLabel": "Nhập liệu tờ khai",
+    "h1": [
+      {
+        "level": "h1",
+        "text": "Nhập liệu tờ khai",
+        "source": "AppShellFrame → PageHeader (thanh trên)",
+        "visible": true
+      }
+    ],
+    "h2": []
+  },
+  {
+    "id": "health",
+    "menuLabel": "Sức khỏe dữ liệu",
+    "h1": [
+      {
+        "level": "h1",
+        "text": "Sức khỏe dữ liệu",
+        "source": "AppShellFrame → PageHeader (thanh trên)",
+        "visible": true
+      }
+    ],
+    "h2": [
+      {
+        "level": "h2",
+        "text": "Health & sync triage",
+        "source": "trong trang",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "id": "teams",
+    "menuLabel": "Quản lý Tổ đội",
+    "h1": [
+      {
+        "level": "h1",
+        "text": "Quản lý Tổ đội",
+        "source": "AppShellFrame → PageHeader (thanh trên)",
+        "visible": true
+      }
+    ],
+    "h2": []
+  },
+  {
+    "id": "rules",
+    "menuLabel": "Quy tắc KPI",
+    "h1": [
+      {
+        "level": "h1",
+        "text": "Quy tắc KPI",
+        "source": "AppShellFrame → PageHeader (thanh trên)",
+        "visible": true
+      }
+    ],
+    "h2": []
+  },
+  {
+    "id": "adjustments",
+    "menuLabel": "Điểm KPI +/- Thêm",
+    "h1": [
+      {
+        "level": "h1",
+        "text": "Điểm KPI +/- Thêm",
+        "source": "AppShellFrame → PageHeader (thanh trên)",
+        "visible": true
+      }
+    ],
+    "h2": [
+      {
+        "level": "h2",
+        "text": "Tổng quan điểm KPI +/-",
+        "source": "trong trang",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "id": "reports",
+    "menuLabel": "Báo cáo KPI",
+    "h1": [
+      {
+        "level": "h1",
+        "text": "Báo cáo KPI",
+        "source": "AppShellFrame → PageHeader (thanh trên)",
+        "visible": true
+      }
+    ],
+    "h2": [
+      {
+        "level": "h2",
+        "text": "Lịch Sử Xuất Dữ Liệu",
+        "source": "PageHeader trong trang",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "id": "ai",
+    "menuLabel": "Trợ lý AI",
+    "h1": [
+      {
+        "level": "h1",
+        "text": "Trợ lý AI",
+        "source": "AppShellFrame → PageHeader (thanh trên)",
+        "visible": true
+      }
+    ],
+    "h2": [
+      {
+        "level": "h2",
+        "text": "Chat với trợ lý AI",
+        "source": "PageHeader trong trang",
+        "visible": true
+      },
+      {
+        "level": "h2",
+        "text": "Cấu hình trợ lý AI",
+        "source": "PageHeader trong trang",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "id": "accounts",
+    "menuLabel": "Tài khoản",
+    "h1": [
+      {
+        "level": "h1",
+        "text": "Tài khoản",
+        "source": "AppShellFrame → PageHeader (thanh trên)",
+        "visible": true
+      }
+    ],
+    "h2": [
+      {
+        "level": "h2",
+        "text": "Tạo tài khoản mới",
+        "source": "trong trang",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "id": "audit",
+    "menuLabel": "Nhật ký",
+    "h1": [
+      {
+        "level": "h1",
+        "text": "Nhật ký",
+        "source": "AppShellFrame → PageHeader (thanh trên)",
+        "visible": true
+      }
+    ],
+    "h2": [
+      {
+        "level": "h2",
+        "text": "Nhật ký Hệ thống",
+        "source": "trong trang",
+        "visible": true
+      },
+      {
+        "level": "h2",
+        "text": "Lịch Sử Xuất Dữ Liệu",
+        "source": "PageHeader trong trang",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "id": "export-audit",
+    "menuLabel": "Lịch sử export",
+    "h1": [
+      {
+        "level": "h1",
+        "text": "Lịch sử export",
+        "source": "AppShellFrame → PageHeader (thanh trên)",
+        "visible": true
+      }
+    ],
+    "h2": []
+  }
+]

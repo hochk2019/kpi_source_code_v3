@@ -36,14 +36,9 @@ export default function ReportCenterPanel({
       {/* Lumina Ivory Master Header */}
       <div className="flex items-center justify-between p-6 rounded-2xl bg-white/60 backdrop-blur-md border border-gray-200/50 shadow-sm relative overflow-hidden" id={APP_SHELL_WORKFLOW_TARGETS.reports.scope} tabIndex={-1}>
         <div className="absolute top-0 left-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl -ml-20 -mt-20 pointer-events-none"></div>
+        {/* Tên trang "Báo cáo KPI" là h1 ở thanh trên của shell; khối này chỉ giữ mô tả + lối tắt (cng-6u2). */}
         <div className="relative z-10">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">Report Center</h1>
-            <div title="Trung tâm phân tích, đối chiếu điều chỉnh và trích xuất báo cáo động." className="text-gray-400 hover:text-indigo-600 transition-colors cursor-help">
-              <Info size={18} />
-            </div>
-          </div>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-gray-500">
             Theo dõi Drill-down, Insights và quản lý lịch gửi báo cáo.
           </p>
         </div>
@@ -78,9 +73,10 @@ export default function ReportCenterPanel({
       {/* Export & Access Embed */}
       <div id={APP_SHELL_WORKFLOW_TARGETS.reports.export} tabIndex={-1}>
         {canViewAudit ? (
-          <div className="grid gap-6 xl:grid-cols-[2fr,1fr] rounded-2xl bg-white/60 backdrop-blur-md border border-gray-200/50 p-6 shadow-sm">
+          // Một cột: chia 2fr/1fr làm bảng/thẻ của ExportAuditReport bị cắt ở 1440 (cng-ebm).
+          <div className="grid gap-6 rounded-2xl bg-white/60 backdrop-blur-md border border-gray-200/50 p-6 shadow-sm">
             <Suspense fallback={<ReportSurfaceFallback label="audit export" />}>
-              <ExportAuditReport currentUser={currentUser} />
+              <ExportAuditReport currentUser={currentUser} embedded />
             </Suspense>
             <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50/50 p-5 text-sm text-gray-500 flex flex-col justify-center">
               <Info className="w-6 h-6 text-indigo-400 mb-3" />

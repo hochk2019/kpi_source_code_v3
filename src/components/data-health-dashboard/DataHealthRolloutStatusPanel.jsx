@@ -155,7 +155,7 @@ export default function DataHealthRolloutStatusPanel({ rollout = null, loading =
             ))}
           </div>
 
-          <div className="mt-4 grid gap-4 xl:grid-cols-[1.15fr,0.85fr]">
+          <div className="mt-4 grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
             <div className="rounded border border-gray-200 p-4 dark:border-slate-700">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-50">

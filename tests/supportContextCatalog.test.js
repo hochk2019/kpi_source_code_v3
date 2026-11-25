@@ -9,7 +9,7 @@ describe('supportContextCatalog', () => {
   it('merges general guidance with tab-specific references', () => {
     const context = resolveSupportContext('import');
 
-    expect(context.label).toBe('Import Data');
+    expect(context.label).toBe('Nhập liệu tờ khai');
     expect(context.docReferences.map((reference) => reference.path)).toEqual(
       expect.arrayContaining([
         'docs/USER_GUIDE.md',
