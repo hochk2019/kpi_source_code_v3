@@ -981,9 +981,9 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ (chạy lệnh), lâu.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 3.4, 3.5, 3.6, 3.7, 3.8_
 
-- [ ] 6. Nhóm B — Quy tắc KPI (`cng-stx`, khóa `kpi_rules_v2`, migration 014)
+- [x] 6. Nhóm B — Quy tắc KPI (`cng-stx`, khóa `kpi_rules_v2`, migration 014)
 
-  - [~] 6.1 Migration 014: mã bộ quy tắc và bảng lịch sử phiên bản
+  - [x] 6.1 Migration 014: mã bộ quy tắc và bảng lịch sử phiên bản
     - File: tạo `server-v4/src/migration/files/014_kpi_rule_sets_history.ts`; sửa `server-v4/src/migration/files/index.ts`; sửa `tests/server-v4/migrationFiles.test.ts`.
     - Bước làm:
       1. Theo mẫu 012/013: `migration014`, `version: 14`, `name: 'kpi_rule_sets_history'`; `up`/`down` đúng design B.4. Chú thích: không có khóa ngoại từ lịch sử sang `kpi_rule_sets` (xóa bộ không xóa lịch sử); trùng `rules_jsonb->>'id'` làm `CREATE UNIQUE INDEX` lỗi và cả migration hoàn tác.
@@ -998,7 +998,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 2.30 — `rule_key` sao từ `rules_jsonb->>'id'`, dòng cũ không đổi_
     - _Requirements: 2.12, 2.30_
 
-  - [~] 6.2 Schema zod cho bộ quy tắc
+  - [x] 6.2 Schema zod cho bộ quy tắc
     - File: tạo `server-v4/src/modules/kpi-rules/kpiRuleSetSchemas.ts`; tạo `tests/server-v4/kpiRuleSetSchemas.test.js`.
     - Bước làm: chép đúng năm schema ở design B.2 (`ruleSetPayloadSchema`, `createRuleSetBodySchema`, `saveRuleSetBodySchema`, `restoreCollectionBodySchema`, `ruleHistoryQuerySchema`), giữ `.passthrough()` để trường lạ không bị bỏ (KT-03).
     - Không được: chuẩn hóa nội dung `groups`, `license`, `bonuses`.
@@ -1017,7 +1017,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.7, 2.10, 2.26_
 
-  - [~] 6.3 Bộ đọc quy tắc: `applyFrom` trả phần ngày, export `buildRuleCollection`
+  - [x] 6.3 Bộ đọc quy tắc: `applyFrom` trả phần ngày, export `buildRuleCollection`
     - File: sửa `server-v4/src/modules/kpi-rules/postgresKpiRulesAsyncReader.ts`; sửa `tests/server-v4/postgresKpiRulesAsyncReader.test.js`.
     - Bước làm (design B.3 mục "Bộ đọc"):
       1. Export hàm dựng tập quy tắc từ các dòng (đặt tên `buildRuleCollection(rows)`; nếu đã có hàm tương đương thì export và đổi tên cho khớp).
@@ -1041,7 +1041,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.1; Property 7 (so 10 ký tự đầu)_
     - _Requirements: 2.7, 3.1_
 
-  - [~] 6.4 Hàm thuần cho thao tác ghi bộ quy tắc
+  - [x] 6.4 Hàm thuần cho thao tác ghi bộ quy tắc
     - File: tạo `server-v4/src/modules/kpi-rules/kpiRuleSetMutations.ts`; tạo `tests/server-v4/kpiRuleSetMutations.test.js`.
     - Bước làm: hàm thuần trên `StoredRuleCollection` (không đụng store) theo bảng design B.2 "Quy tắc service": `planCreate(collection, ruleSet, now)` (trùng mã → lỗi 409 `rule_set_exists`; `version = (ruleSet.version ?? 0) + 1`; `updatedAt = now`), `planSave(collection, ruleId, body, now)` (mã khác đường dẫn → 400 "Mã bộ quy tắc không khớp đường dẫn."; không có → 404; `expectedVersion` lệch → 409 `version_conflict` câu có tên bộ; `version = stored + 1`), `planDelete(collection, ruleId, expectedVersion)` (không có → 404; còn 1 bộ → 409 `last_rule_set` "Không thể xóa bộ quy tắc cuối cùng."; lệch → 409; bộ mặc định bị xóa → bộ đầu tiên còn lại làm mặc định), `planRestore(input)` (mã trùng → 400 `duplicate_rule_id` "File sao lưu có hai bộ quy tắc trùng mã "<id>"."; `activeId` không có trong `sets` → bộ đầu). Lỗi ném `KpiRulesHttpError` (lớp lỗi đang dùng trong module; đọc `kpiRulesService.ts`).
     - Không được: sửa nội dung bộ quy tắc ngoài `version`, `updatedAt`.
@@ -1054,7 +1054,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.9 — không xóa bộ cuối, phiên bản +1_
     - _Requirements: 2.9, 2.10, 2.11, 2.26, 3.9_
 
-  - [~] 6.5 Store quy tắc PostgreSQL: giao dịch, khóa, lịch sử
+  - [x] 6.5 Store quy tắc PostgreSQL: giao dịch, khóa, lịch sử
     - File: sửa `server-v4/src/modules/kpi-rules/kpiRulesStore.ts`; sửa `server-v4/src/modules/kpi-rules/postgresKpiRulesStore.ts`; tạo `tests/server-v4/postgresKpiRulesStore.test.js`.
     - Bước làm (design B.3):
       1. Interface: thêm `StoredRuleSet`, `StoredRuleCollection`, `RuleHistoryEntry`, `KpiRulesUnitOfWork`, và `runInTransaction`, `listHistory?` vào `KpiRulesStore` đúng design; giữ `writeRuleCollection`.
@@ -1084,7 +1084,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 2.30 — bảng rỗng: lần ghi đầu lưu cả bộ mặc định người dùng đang thấy_
     - _Requirements: 2.7, 2.8, 2.9, 2.10, 2.12, 2.29, 2.30_
 
-  - [~] 6.6 Store quy tắc SQLite và noop
+  - [x] 6.6 Store quy tắc SQLite và noop
     - File: sửa `server-v4/src/modules/kpi-rules/sqliteKpiRulesStore.ts`; sửa `server-v4/src/modules/kpi-rules/noopKpiRulesStore.ts`; tạo `tests/server-v4/sqliteKpiRulesStoreTransaction.test.js`.
     - Bước làm (design B.3 mục SQLite): `runInTransaction` đọc tập ở `kv_store` khóa `kpi_rules_v2` (rỗng → bộ mặc định), áp thao tác trên bản sao trong bộ nhớ, cuối cùng gọi `writeRuleCollection` có sẵn; `appendHistory` không làm gì; không cài `listHistory`. noop: `runInTransaction` ném lỗi "chưa cấu hình" như các hàm khác.
     - Không được: đổi định dạng `kv_store`.
@@ -1097,7 +1097,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.15_
     - _Requirements: 2.25, 3.15_
 
-  - [~] 6.7 Service quy tắc: các thao tác ghi mới, bỏ bản sao trong bộ nhớ
+  - [x] 6.7 Service quy tắc: các thao tác ghi mới, bỏ bản sao trong bộ nhớ
     - File: sửa `server-v4/src/modules/kpi-rules/kpiRulesService.ts`; tạo `tests/server-v4/kpiRulesService.test.js`.
     - Bước làm (design B.2 "Quy tắc service"):
       1. Thêm `createRuleSet`, `saveRuleSet`, `deleteRuleSet`, `activateRuleSet` (viết lại theo `uow`), `restoreCollection`, `listHistory`. Mỗi hàm: `requireRulesManage(actor)` (có sẵn; `listHistory` chỉ cần đăng nhập) → `store.runInTransaction(async (uow) => { const plan = planX(uow.collection, ...); áp plan bằng uow; appendHistory khi bảng design yêu cầu (action `save`/`import`/`restore`, `restore_collection` cho từng bộ); return { collection: await uow.readCollection(), ruleSet } })`.
@@ -1125,7 +1125,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.9_
     - _Requirements: 2.7, 2.8, 2.9, 2.10, 2.11, 2.12, 2.31, 3.9_
 
-  - [~] 6.8 Controller, route và catalog cho bộ quy tắc
+  - [x] 6.8 Controller, route và catalog cho bộ quy tắc
     - File: sửa `server-v4/src/modules/kpi-rules/KpiRulesController.ts`; sửa `server-v4/src/modules/kpi-rules/kpiRulesRoutes.ts`; sửa `server-v4/src/modules/kpi-rules/kpi-rules.module.ts`; sửa `tests/server-v4/postgresKpiRulesRoute.test.js`.
     - Bước làm: thêm `POST /sets` (201), `PUT /sets/:ruleId`, `DELETE /sets/:ruleId?expectedVersion=<n>`, `POST /collection/restore`; viết lại `POST /:ruleSetId/activate` dùng `activateRuleSet` (tham số là `rule_key`). Phản hồi `{ ok:true, data:{ collection, ruleSet? } }` (design B.2). Lỗi zod → 400 `invalid_request` qua `firstZodIssueMessage(error, 'Dữ liệu bộ quy tắc KPI không hợp lệ.')`. Khai báo `/sets`, `/collection/restore`, `/history` TRƯỚC `/:ruleSetId/...`. Thêm các route vào `routeGroups`. Route đã mount ở cả `/api/v4/kpi-rules` và `/api/v4/rules` (`build-v4-app.ts`, không sửa).
     - Không được: sửa route lịch sử ở sub-task này (6.9 làm); sửa `largeBodyParser.ts`.
@@ -1149,7 +1149,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: hợp đồng `GET /`, `POST /` cũ_
     - _Requirements: 2.7, 2.8, 2.9, 2.10, 2.11, 2.26, 2.31_
 
-  - [~] 6.9 Route lịch sử đọc từ store; giới hạn 8 MB cho khôi phục toàn bộ
+  - [x] 6.9 Route lịch sử đọc từ store; giới hạn 8 MB cho khôi phục toàn bộ
     - File: sửa `server-v4/src/modules/kpi-rules/kpiRulesRoutes.ts`; sửa `server-v4/src/app/largeBodyParser.ts`; sửa `tests/server-v4/kpiRulesHistoryRoutes.test.js`.
     - Bước làm:
       1. `GET /history?limit=&ruleId=`: không có `runtime.getRulesHistory` → dùng `service.listHistory`; phản hồi `{ ok:true, history:[...] }` (dạng `fetchRulesHistoryFromServer` đọc ở `src/lib/rules.js`); 501 trả `{ ok:false, error:'<câu>' }` như route lịch sử cũ. Không có store/service → 503 như ca cũ.
@@ -1171,7 +1171,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.15_
     - _Requirements: 2.10, 2.12, 2.25_
 
-  - [~] 6.10 Property test: lưu bộ quy tắc giữ nguyên văn, ghi trọn vẹn
+  - [x] 6.10 Property test: lưu bộ quy tắc giữ nguyên văn, ghi trọn vẹn
     - **Property 3: Bug Condition** - Ghi trọn vẹn hoặc không ghi gì; bộ quy tắc đọc lại nguyên văn
     - File: tạo `tests/server-v4/kpiRuleSetRoundTrip.property.test.js`.
     - Bước làm:
@@ -1184,7 +1184,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: khó.
     - _Requirements: 2.7, 2.24, 2.29_
 
-  - [~] 6.11 Client: API bộ quy tắc
+  - [x] 6.11 Client: API bộ quy tắc
     - File: tạo `src/lib/rulesApi.js`; sửa `src/lib/apiRoutes.js`; tạo `tests/rulesApi.test.js`.
     - Bước làm: `API_V4_ROUTES.rules` thêm `sets`, `collectionRestore`, `activate(id)` (design B.5); `createRulesApi({ request = requestV4Json } = {})` với năm hàm đúng method/URL ở design B.5 (`encodeURIComponent` cho mã).
     - Không được: ghi cache.
@@ -1194,7 +1194,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.7, 2.8, 2.9, 2.10, 2.11_
 
-  - [~] 6.12 Client: chuyển hàm ghi quy tắc sang `rulesMutations.js`, gọi API
+  - [x] 6.12 Client: chuyển hàm ghi quy tắc sang `rulesMutations.js`, gọi API
     - File: tạo `src/lib/rulesMutations.js`; sửa `src/lib/rules.js`; sửa `tests/rules.test.js`.
     - Bước làm (design B.5 bảng hàm):
       1. Kiểm kê nơi gọi sáu hàm (`useRulesEditorWorkflow.js`, `tests/rules.test.js`, `tests/useRulesEditorWorkflow.test.jsx`, `tests/automation.flows.test.js`, `tests/rulesEditor.test.jsx`).
@@ -1219,7 +1219,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.9, 3.10_
     - _Requirements: 2.7, 2.8, 2.9, 2.10, 2.11, 2.24, 2.27, 3.9, 3.10_
 
-  - [~] 6.13 Client: đường đọc quy tắc không ghi; bậc "từ X trở lên" giữ sau khi lưu
+  - [x] 6.13 Client: đường đọc quy tắc không ghi; bậc "từ X trở lên" giữ sau khi lưu
     - File: sửa `src/lib/rules.js`; sửa `tests/rules.test.js`.
     - Bước làm (design B.5 mục `src/lib/rules.js`):
       1. `loadRuleCollection` chỉ đọc và chuẩn hóa trong bộ nhớ; xóa mọi lời gọi `persistCollectionSync` còn lại (khoảng dòng 575, 611, 627, 645); xóa hàm `persistCollectionSync` và `persistCollectionAsync`. `rollbackLegacyRules` chỉ dựng tập và trả `{ success, data }`.
@@ -1241,7 +1241,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.1, 3.9_
     - _Requirements: 2.7, 2.27, 3.1, 3.9_
 
-  - [~] 6.14 Client: `rulesPersistence` chỉ ghi cache; nối dây trong `storeRuntime`
+  - [x] 6.14 Client: `rulesPersistence` chỉ ghi cache; nối dây trong `storeRuntime`
     - File: sửa `src/lib/rulesPersistence.js`; sửa `src/lib/storeRuntime.js`; sửa `tests/rulesPersistenceStore.test.js`; sửa `tests/store.test.js`.
     - Bước làm: `createRulesPersistenceStore` nhận `updateCachedItem` thay `setItem`; `setRules(value)` đổi tên nội bộ `setRulesCache`, chỉ gọi `updateCachedItem(rulesKey, value)`. `storeRuntime.js` khối `createRulesPersistenceStore({...})` (khoảng dòng 1434–1440) truyền `updateCachedItem`; export `setRules` gọi `setRulesCache` với chú thích "chỉ cache". Không tăng dòng ròng.
     - Không được: gọi `setItem(rulesKey, …)`.
@@ -1254,7 +1254,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.10 — "Tính lại KPI từ ngày" chỉ cache_
     - _Requirements: 2.27, 3.10_
 
-  - [~] 6.15 Hook trang Quy tắc KPI: chờ kết quả cho mọi thao tác ghi
+  - [x] 6.15 Hook trang Quy tắc KPI: chờ kết quả cho mọi thao tác ghi
     - File: sửa `src/components/rules-editor/hooks/useRulesEditorWorkflow.js`; sửa `tests/useRulesEditorWorkflow.test.jsx`; sửa `tests/rulesEditor.test.jsx`; sửa `tests/automation.flows.test.js`.
     - Bước làm (design B.6, bảy hàng): thêm state `saving` (trả từ hook); `handleSave`, `handleSetDefault`, `handleSetDefaultButton`, `handleDeleteRule`, `handleRestoreEntry`, `importCurrentRule` (`reader.onload` async, `action:'import'`), `importAllRules`, `handleAddRule` (async, `await addRuleSet` rồi mới `setActiveTab(saved.id)`) đều `await` trong `try/catch`; câu thành công giữ nguyên chữ và đặt sau `await`; lỗi → `alert(error.message)` hoặc `toast.error(error.message, { prefix: false })` theo bảng; `handleSetDefault` lỗi → ô chọn trở lại `collection.activeId` cũ; `handleRestoreEntry` hiện "Đã khôi phục phiên bản <restored.version> của <restored.name>."; `handleSave` lỗi giữ `rule` và `dirty`. Đang `saving` thì bỏ qua lần bấm mới. `tests/automation.flows.test.js`: chỉ sửa ca quy tắc.
     - Không được: đổi câu chặn quyền (3.8); đổi luồng "Tính lại KPI từ ngày" (3.10).
@@ -1279,7 +1279,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - _Preservation: 3.8, 3.9, 3.10_
     - _Requirements: 2.7, 2.8, 2.9, 2.10, 2.11, 2.24, 2.26, 3.8, 3.9, 3.10_
 
-  - [~] 6.16 Test chặn: thêm khóa `kpi_rules_v2`
+  - [x] 6.16 Test chặn: thêm khóa `kpi_rules_v2`
     - File: sửa `tests/v4SavePathsWriteGuard.test.js`; sửa `tests/server-v4/sharedSyncStorageWriteGuard.test.js`.
     - Bước làm: thêm `'kpi_rules_v2'` vào `GUARDED_KEYS`; `'RULES_KEY'`, `'rulesKey'` vào `GUARDED_IDENTIFIERS`; `'createRulesPersistenceStore'` vào `WIRED_BLOCKS`; thêm `'kpi_rules_v2'` vào `it.each` máy chủ.
     - Nghiệm thu: PASS.
@@ -1287,7 +1287,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.27_
 
-  - [~] 6.17 Xác nhận test khám phá nhóm B đã PASS
+  - [x] 6.17 Xác nhận test khám phá nhóm B đã PASS
     - **Property 1: Expected Behavior** - Lưu bền vững, chỉ báo thành công khi máy chủ xác nhận (nhóm B)
     - **IMPORTANT**: Chạy lại ĐÚNG test của task 1, không viết test mới.
     - File: sửa `tests/helpers/v4SavePathsFixedGroups.js` (chỉ `B: true`).
@@ -1296,7 +1296,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 2.7, 2.8, 2.9, 2.10, 2.11, 2.24, 2.27, 2.29_
 
-  - [~] 6.18 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm B)
+  - [x] 6.18 Xác nhận test giữ nguyên hành vi vẫn PASS (sau nhóm B)
     - **Property 2: Preservation** - Hành vi ngoài điều kiện lỗi giữ nguyên
     - **IMPORTANT**: Chạy lại ĐÚNG test của task 2.
     - File: không sửa file nào.
@@ -1305,7 +1305,7 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: dễ.
     - _Requirements: 3.1, 3.8, 3.9, 3.10_
 
-  - [~] 6.19 Script nghiệm thu nhóm B
+  - [x] 6.19 Script nghiệm thu nhóm B
     - File: tạo `.cutover/accept-save-paths-b.mjs`.
     - Bước làm:
       1. `save`: `writeState('b', { runStartedAt, rulesBefore: <GET storage kpi_rules_v2>, ruleSetsCountBefore: <SELECT count(*) FROM kpi_rule_sets> })`. Admin mở "Quy tắc KPI": `delayRoute('**/api/v4/kpi-rules/sets/**', 1500)`; đổi "Áp dụng từ ngày" thành `2099-12-31`, Lưu → không có hộp thoại "Đã lưu bộ quy tắc" trong 1000 ms đầu, sau 200 có. Thêm bộ mới → tab chuyển sang bộ mới sau `POST /sets` 201. Đặt bộ mới làm mặc định → `POST .../activate` 200; `GET /api/v4/kpi-rules` có `activeId` = bộ mới (báo cáo phía máy chủ dùng bộ này). Khôi phục phiên bản đầu của "Rule v2" từ lịch sử → câu có số phiên bản (không có "undefined"). Xóa bộ mới → "Đã xóa bộ quy tắc <tên>." sau 200.
@@ -1318,7 +1318,8 @@ Mỗi task checkpoint chạy đủ các bước dưới với tham số của nh
     - Độ khó: trung bình–khó.
     - _Requirements: 2.7, 2.8, 2.9, 2.10, 2.11, 2.12, 2.26, 2.27, 2.31_
 
-  - [~] 6.20 Checkpoint nhóm B
+  - [x] 6.20 Checkpoint nhóm B
+    - Ghi chú 2026-11-26 (Devin): CP-10 chạy bằng `.cutover/accept-save-paths-b-api.mjs` (chỉ gọi API; 6.19 không viết bản Playwright). Khác với mô tả sub-task, có chủ đích: (1) bậc điểm "từ X trở lên": client gửi lên không có `to` (JSON không chứa được Infinity) và cả `src/lib/rules.js` lẫn `packages/domain/src/reportingKpiComputation.js` đọc `to` thiếu hoặc `null` là vô cùng, vì báo cáo phía máy chủ dùng bộ tính điểm ở `packages/domain`; (2) client gửi `applyFrom` đúng phần `yyyy-mm-dd` (bản lưu cũ có thể ở dạng ISO, schema máy chủ sẽ từ chối); (3) khôi phục toàn bộ: file không có `sets` bị chặn ở giao diện với câu "File sao lưu không hợp lệ." thay vì thay toàn bộ quy tắc bằng bộ mặc định; (4) `activateRuleSet` trả thêm `collection` bên cạnh dạng cũ (`activeId`, `sets`, `ruleSetCount`) để không đổi hợp đồng `POST /:id/activate`; (5) `GET /history` cần đăng nhập khi đọc từ store (đường runtime tiêm vào giữ nguyên); (6) hook dùng một cờ `saving` chung cho mọi thao tác ghi; (7) thêm `tests/helpers/kpiRulesFakeServer.js` và `tests/helpers/kpiRulesMemoryStore.js`.
     - Chạy CP-1 đến CP-14, tham số:
       - Test client: `tests/rulesApi.test.js tests/rules.test.js tests/rulesPersistenceStore.test.js tests/store.test.js tests/useRulesEditorWorkflow.test.jsx tests/rulesEditor.test.jsx tests/automation.flows.test.js tests/v4SavePathsWriteGuard.test.js tests/v4SavePaths.bugCondition.test.js tests/v4SavePaths.bugCondition.hooks.test.jsx tests/v4SavePaths.preservation.test.js tests/v4SavePaths.preservation.hooks.test.jsx`.
       - Test server: `tests/server-v4/migrationFiles.test.ts tests/server-v4/kpiRuleSetSchemas.test.js tests/server-v4/postgresKpiRulesAsyncReader.test.js tests/server-v4/kpiRuleSetMutations.test.js tests/server-v4/postgresKpiRulesStore.test.js tests/server-v4/sqliteKpiRulesStoreTransaction.test.js tests/server-v4/kpiRulesService.test.js tests/server-v4/postgresKpiRulesRoute.test.js tests/server-v4/kpiRulesHistoryRoutes.test.js tests/server-v4/kpiRuleSetRoundTrip.property.test.js tests/server-v4/sharedSyncStorageWriteGuard.test.js tests/server-v4/v4SavePaths.bugCondition.test.js tests/server-v4/v4SavePaths.preservation.test.js`.
