@@ -1,82 +1,82 @@
 import React from "react";
 
+import { Wrench, ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
+
+const ITEM_CLASS =
+  "flex w-full min-h-9 items-center gap-2 rounded-md px-2 text-left text-sm text-[color:var(--ds-text-primary)] transition hover:bg-[color:var(--ds-surface-muted)] disabled:cursor-not-allowed disabled:opacity-50";
+
+/** Menu "Công cụ": xử lý tờ khai trùng, đối chiếu KPI, và các công cụ khác do panel truyền vào. */
 export default function DataImporterDuplicateWorkflowControls({
-  filterDuplicate11 = false,
-  hasDuplicate11Rows = false,
   canResolveDuplicates11 = false,
   duplicate11GroupCount = 0,
+  duplicate11TotalRows = 0,
   duplicate11PlannedRemovalCount = 0,
   duplicate11PlannedReviewGroups = 0,
-  duplicate11TotalRows = 0,
-  canEdit = false,
-  mode = "preview",
   filteredKeyCount = 0,
+  canEdit = false,
+  mode = "saved",
   canAutoReconcile = false,
-  onToggleDuplicateFilter,
   onDeleteDuplicates11,
   onAutoApplyLicenseExclusion,
+  extraToolsContent = null,
 }) {
-  const showAutoReconcile = canEdit && mode === "saved";
-  const autoReconcileEnabled = filteredKeyCount > 0 && canAutoReconcile;
-  const autoReconcileTooltip = canAutoReconcile
-    ? "Đối chiếu tự động loại trừ giấy phép cho toàn bộ tờ khai đang lọc"
-    : "Chỉ Quản lý hoặc Quản trị viên mới được phép đối chiếu KPI tự động";
+  const hasTools =
+    canResolveDuplicates11 || canAutoReconcile || Boolean(extraToolsContent);
+  if (!hasTools) return null;
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={onToggleDuplicateFilter}
-        className={`rounded border px-3 py-1 text-xs ${
-          filterDuplicate11
-            ? "border-amber-400 bg-amber-50 text-amber-700"
-            : hasDuplicate11Rows
-              ? "text-gray-600 hover:bg-gray-50"
-              : "text-gray-400 cursor-not-allowed"
-        }`}
-        disabled={!hasDuplicate11Rows}
-      >
-        {filterDuplicate11 ? "Đang lọc tờ khai trùng 11 số đầu" : "Lọc tờ khai trùng 11 số đầu"}
-      </button>
-
-      {canResolveDuplicates11 ? (
-        <button
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
           type="button"
-          onClick={onDeleteDuplicates11}
-          className="rounded border border-red-300 bg-red-50 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
+          variant="outline"
+          className="h-11 px-3 md:h-9"
+          aria-label="Công cụ danh sách tờ khai"
         >
-          Xử lý tờ khai trùng 11 số đầu
-        </button>
-      ) : null}
+          <Wrench className="h-4 w-4" aria-hidden />
+          Công cụ
+          <ChevronDown className="h-4 w-4 opacity-60" aria-hidden />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 space-y-1 p-2">
+        {canAutoReconcile && canEdit && mode === "saved" ? (
+          <button
+            type="button"
+            onClick={onAutoApplyLicenseExclusion}
+            className={ITEM_CLASS}
+            title="Tự động đối chiếu giấy phép & KPI cho các tờ khai đã lọc"
+          >
+            Đối chiếu KPI tự động
+            {filteredKeyCount ? (
+              <span className="ml-auto text-xs text-[color:var(--ds-text-muted)]">
+                {filteredKeyCount} tờ khai
+              </span>
+            ) : null}
+          </button>
+        ) : null}
 
-      {hasDuplicate11Rows ? (
-        <span className="text-xs text-amber-700">
-          {duplicate11GroupCount.toLocaleString("vi-VN")} nhóm trùng •
-          {` dự kiến xóa ${duplicate11PlannedRemovalCount.toLocaleString("vi-VN")} bản`}
-          {duplicate11PlannedReviewGroups > 0
-            ? ` • ${duplicate11PlannedReviewGroups.toLocaleString("vi-VN")} nhóm sẽ được đánh dấu rà soát`
-            : ""}
-          {duplicate11TotalRows > duplicate11PlannedRemovalCount
-            ? ` • tổng ${duplicate11TotalRows.toLocaleString("vi-VN")} dòng`
-            : ""}
-        </span>
-      ) : null}
+        {canResolveDuplicates11 ? (
+          <button type="button" onClick={onDeleteDuplicates11} className={ITEM_CLASS}>
+            Xử lý tờ khai trùng 11 số đầu
+          </button>
+        ) : null}
 
-      {showAutoReconcile ? (
-        <button
-          type="button"
-          onClick={onAutoApplyLicenseExclusion}
-          disabled={!autoReconcileEnabled}
-          data-tooltip={autoReconcileTooltip}
-          className={`rounded border px-3 py-1 text-xs ${
-            autoReconcileEnabled
-              ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-              : "opacity-50 cursor-not-allowed"
-          }`}
-        >
-          Đối chiếu KPI tự động
-        </button>
-      ) : null}
-    </>
+        {duplicate11GroupCount > 0 ? (
+          <p className="px-2 py-1 text-xs text-[color:var(--ds-text-muted)]">
+            {duplicate11GroupCount} nhóm trùng · {duplicate11TotalRows} dòng
+            {duplicate11PlannedRemovalCount
+              ? ` · dự kiến xoá ${duplicate11PlannedRemovalCount}`
+              : ""}
+            {duplicate11PlannedReviewGroups
+              ? ` · ${duplicate11PlannedReviewGroups} nhóm cần rà soát`
+              : ""}
+          </p>
+        ) : null}
+
+        {extraToolsContent}
+      </PopoverContent>
+    </Popover>
   );
 }

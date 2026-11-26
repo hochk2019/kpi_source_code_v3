@@ -5,6 +5,7 @@ import useDataImporterSavedSession from "@/components/dataImporter/useDataImport
 
 export default function useDataImporterWorkflowSession({
   actor = "system",
+  canManageSync = false,
   canReviewAlerts = false,
   hasUnsaved = false,
   mode = "source",
@@ -76,7 +77,7 @@ export default function useDataImporterWorkflowSession({
   });
 
   const { syncConfig, alertSummary, alertEntries, alertLoading, fetchSyncConfig, fetchAlerts } =
-    useDataImporterListSnapshot({ fetchWithAuth });
+    useDataImporterListSnapshot({ fetchWithAuth, syncConfigEnabled: canManageSync });
 
   const {
     handleRefreshAlerts,

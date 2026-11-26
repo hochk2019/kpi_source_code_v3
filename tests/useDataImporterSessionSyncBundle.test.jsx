@@ -31,6 +31,7 @@ describe("useDataImporterSessionSyncBundle", () => {
   it("merges the C/O mismatch set with the workflow session result", () => {
     const props = {
       actor: "sam",
+      canManageSync: true,
       canReviewAlerts: true,
       mode: "saved",
       rawRows: [{ id: "row-1" }],
@@ -41,6 +42,7 @@ describe("useDataImporterSessionSyncBundle", () => {
 
     expect(useDataImporterCoMismatches).toHaveBeenCalledWith({
       fetchWithAuth: props.fetchWithAuth,
+      enabled: true,
     });
     expect(useDataImporterWorkflowSession).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -54,5 +56,25 @@ describe("useDataImporterSessionSyncBundle", () => {
       useDataImporterWorkflowSession.mock.results[0].value.loadSavedRows,
     );
     expect(result.current.summaryCards).toEqual([{ label: "alerts" }]);
+  });
+
+  it("tắt fetch đối soát C/O khi actor không có quyền syncManage (khách)", () => {
+    const props = {
+      actor: "guest",
+      canManageSync: false,
+      mode: "saved",
+      rawRows: [],
+      fetchWithAuth: vi.fn(),
+    };
+
+    renderHook(() => useDataImporterSessionSyncBundle(props));
+
+    expect(useDataImporterCoMismatches).toHaveBeenCalledWith({
+      fetchWithAuth: props.fetchWithAuth,
+      enabled: false,
+    });
+    expect(useDataImporterWorkflowSession).toHaveBeenCalledWith(
+      expect.objectContaining({ canManageSync: false }),
+    );
   });
 });

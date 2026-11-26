@@ -69,6 +69,7 @@ export default function createDataImporterListProps({
   queryFilterControlsProps = {},
   selectionActionsProps = {},
   onOpenColumnConfig,
+  isViewer = false,
 }) {
   const columnDraftVisibleCount = Math.max(
     1,
@@ -77,23 +78,26 @@ export default function createDataImporterListProps({
   const derivedCanSave = canSave ?? (!isReadOnlyForEdits && mode === "saved" && rawRowsLength > 0);
   const canResolveDuplicates11 = deleteEnabled && hasDuplicate11Rows;
 
-  const filterPresetControlsProps = {
-    selectedPresetId,
-    savedPresets,
-    presetBusy,
-    presetSaving,
-    presetLoading,
-    presetError,
-    appliedPreset,
-    appliedPresetUpdatedAt,
-    onSelectPreset,
-    onApplySelectedPreset,
-    onSavePresetAsNew,
-    onOverwriteSelectedPreset,
-    onDeleteSelectedPreset,
-    onRefreshPresetList,
-    onClearPresetError,
-  };
+  // Bộ lọc đã lưu là dữ liệu riêng từng tài khoản — khách chỉ-xem không có mục này.
+  const filterPresetControlsProps = isViewer
+    ? null
+    : {
+        selectedPresetId,
+        savedPresets,
+        presetBusy,
+        presetSaving,
+        presetLoading,
+        presetError,
+        appliedPreset,
+        appliedPresetUpdatedAt,
+        onSelectPreset,
+        onApplySelectedPreset,
+        onSavePresetAsNew,
+        onOverwriteSelectedPreset,
+        onDeleteSelectedPreset,
+        onRefreshPresetList,
+        onClearPresetError,
+      };
 
   const duplicateWorkflowControlsProps = {
     filterDuplicate11,
@@ -156,7 +160,8 @@ export default function createDataImporterListProps({
     duplicateWorkflowControlsProps,
     gridToolbarControlsProps,
     selectionActionsProps,
-    onOpenColumnConfig,
+    // Cấu hình cột ghi theo tài khoản — ẩn với khách chỉ-xem.
+    onOpenColumnConfig: isViewer ? null : onOpenColumnConfig,
   };
 
   return { columnDraftVisibleCount, listControlsPanelProps };

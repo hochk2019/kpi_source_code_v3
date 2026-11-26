@@ -39,6 +39,26 @@ describe("useDataImporterListSnapshot", () => {
     expect(result.current.alertEntries).toEqual([]);
     errorSpy.mockRestore();
   });
+
+  it("syncConfigEnabled=false: chỉ tải alerts, không gọi ecus-config (khách/không quyền sync)", async () => {
+    const fetchWithAuth = vi.fn(async (url) => {
+      if (url.endsWith("/alerts")) {
+        return jsonResponse({ alerts: [], summary: { outstanding: 0, totalTracked: 0 } });
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+
+    const { result } = renderHook(() =>
+      useDataImporterListSnapshot({ fetchWithAuth, syncConfigEnabled: false }),
+    );
+
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(1));
+    expect(fetchWithAuth.mock.calls[0][0]).toContain("/alerts");
+    expect(result.current.syncConfig).toBeNull();
+
+    await result.current.fetchSyncConfig();
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("useDataImporterCoMismatches", () => {
@@ -54,5 +74,22 @@ describe("useDataImporterCoMismatches", () => {
 
     await result.current.handleRefreshCoDiscrepancy();
     expect(fetchWithAuth).toHaveBeenCalledTimes(2);
+  });
+
+  it("enabled=false: không fetch trạng thái C/O (khách/không quyền sync)", async () => {
+    const fetchWithAuth = vi.fn(async () =>
+      jsonResponse({ state: { mismatches: [{ key: "1_0" }] } }),
+    );
+
+    const { result } = renderHook(() =>
+      useDataImporterCoMismatches({ fetchWithAuth, enabled: false }),
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(fetchWithAuth).not.toHaveBeenCalled();
+    expect(result.current.coMismatchKeySet.size).toBe(0);
+
+    await result.current.handleRefreshCoDiscrepancy();
+    expect(fetchWithAuth).not.toHaveBeenCalled();
   });
 });

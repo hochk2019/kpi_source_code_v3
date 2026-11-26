@@ -3,13 +3,15 @@ import useDataImporterWorkflowSession from "@/components/dataImporter/useDataImp
 
 export default function useDataImporterSessionSyncBundle({
   fetchWithAuth,
+  canManageSync = false,
   ...workflowSessionProps
 }) {
-  const coMismatches = useDataImporterCoMismatches({ fetchWithAuth });
+  const coMismatches = useDataImporterCoMismatches({ fetchWithAuth, enabled: canManageSync });
 
   const workflowSession = useDataImporterWorkflowSession({
     ...workflowSessionProps,
     fetchWithAuth,
+    canManageSync,
   });
 
   return {

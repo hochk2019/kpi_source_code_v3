@@ -66,4 +66,18 @@ describe("dataImporterListProps", () => {
     expect(props.listControlsPanelProps.gridToolbarControlsProps.canSave).toBe(false);
     expect(props.listControlsPanelProps.duplicateWorkflowControlsProps.canResolveDuplicates11).toBe(false);
   });
+
+  it("isViewer: ẩn bộ lọc đã lưu và cấu hình cột (dữ liệu riêng tài khoản)", () => {
+    const onOpenColumnConfig = vi.fn();
+    const props = createDataImporterListProps({
+      isViewer: true,
+      selectedPresetId: "preset-1",
+      savedPresets: [{ id: "preset-1" }],
+      onOpenColumnConfig,
+      setPage: vi.fn(),
+    });
+
+    expect(props.listControlsPanelProps.filterPresetControlsProps).toBeNull();
+    expect(props.listControlsPanelProps.onOpenColumnConfig).toBeNull();
+  });
 });

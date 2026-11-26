@@ -1,23 +1,54 @@
 import React from "react";
 
+const CHIP_BASE =
+  "inline-flex h-9 items-center gap-2 rounded-full border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-3 shadow-sm";
+const CHIP_ACTIVE =
+  "border-[color:var(--ds-accent-ring)] bg-[color:var(--ds-accent-soft)]";
+const CHIP_INTERACTIVE =
+  "cursor-pointer transition hover:bg-[color:var(--ds-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ds-accent-ring)]";
+
+/**
+ * Dải số liệu 1 dòng. Ô có `cardActions[card.actionKey]` thành nút bật/tắt
+ * (aria-pressed) để bấm là lọc; ô không có hành động vẫn là nhãn tĩnh.
+ */
 export default function DataImporterSummaryCards({
   summaryCards = [],
   cardSurfaceClass = "",
+  cardActions = {},
 }) {
-  if (!Array.isArray(summaryCards) || summaryCards.length === 0) {
-    return null;
-  }
-
+  if (!summaryCards.length) return null;
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-      {summaryCards.map((card) => (
-        <div key={card.label} className={`${cardSurfaceClass} p-3`}>
-          <div className="text-xs uppercase tracking-wide text-gray-500">{card.label}</div>
-          <div className="mt-1 text-2xl font-semibold text-gray-900">
-            {card.value?.toLocaleString?.("vi-VN") ?? card.value}
-          </div>
-        </div>
-      ))}
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Tóm tắt danh sách tờ khai">
+      {summaryCards.map((card) => {
+        const action = card?.actionKey ? cardActions[card.actionKey] : null;
+        const value = card.value?.toLocaleString?.("vi-VN") ?? card.value;
+        const body = (
+          <>
+            <span className="text-xs uppercase tracking-wide text-[color:var(--ds-text-muted)]">
+              {card.label}
+            </span>
+            <span className="text-sm font-semibold text-[color:var(--ds-text-primary)]">{value}</span>
+          </>
+        );
+        return action ? (
+          <button
+            key={card.label}
+            type="button"
+            aria-pressed={Boolean(action.active)}
+            onClick={() => action.onToggle?.(!action.active)}
+            className={`${CHIP_BASE} ${CHIP_INTERACTIVE} ${cardSurfaceClass} ${
+              action.active ? CHIP_ACTIVE : ""
+            }`}
+            title={`${card.label}: bấm để ${action.active ? "bỏ lọc" : "lọc"}`}
+          >
+            {body}
+          </button>
+        ) : (
+          <span key={card.label} className={`${CHIP_BASE} ${cardSurfaceClass}`}>
+            {body}
+          </span>
+        );
+      })}
     </div>
   );
 }

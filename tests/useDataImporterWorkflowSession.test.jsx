@@ -106,7 +106,10 @@ describe("useDataImporterWorkflowSession", () => {
     const loadSavedRows = useDataImporterSavedSession.mock.results[0].value.loadSavedRows;
     const snapshot = useDataImporterListSnapshot.mock.results[0].value;
 
-    expect(useDataImporterListSnapshot).toHaveBeenCalledWith({ fetchWithAuth: props.fetchWithAuth });
+    expect(useDataImporterListSnapshot).toHaveBeenCalledWith({
+      fetchWithAuth: props.fetchWithAuth,
+      syncConfigEnabled: false,
+    });
     expect(useDataImporterReviewActions).toHaveBeenCalledWith(
       expect.objectContaining({
         loadSavedRows,
@@ -126,6 +129,16 @@ describe("useDataImporterWorkflowSession", () => {
     expect(result.current.fetchAlerts).toBe(snapshot.fetchAlerts);
     expect(result.current.summaryCards).toEqual([{ label: "A" }]);
     expect(result.current.lastSyncSummary).toEqual({ imported: 2 });
+  });
+
+  it("canManageSync=true: truyền syncConfigEnabled xuống snapshot (quản lý sync)", () => {
+    renderHook(() =>
+      useDataImporterWorkflowSession(createProps({ canManageSync: true })),
+    );
+
+    expect(useDataImporterListSnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({ syncConfigEnabled: true }),
+    );
   });
 
   it("does not expose legacy sync panel state", () => {

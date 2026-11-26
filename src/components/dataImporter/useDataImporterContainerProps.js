@@ -486,6 +486,7 @@ export default function useDataImporterContainerProps({
       queryFilterControlsProps,
       selectionActionsProps,
       onOpenColumnConfig: handleOpenColumnConfig,
+      isViewer: currentUser?.role === "viewer",
     });
   const {
     deletedDialog,

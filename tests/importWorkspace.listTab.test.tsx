@@ -21,7 +21,11 @@ vi.mock('@/components/dataImporter/DataImporterDuplicateReviewDialog.jsx', () =>
 vi.mock('@/components/dataImporter/DataImporterSummaryCards.jsx', () => ({ default: () => null }));
 vi.mock('@/components/dataImporter/DataImporterUpdatedRowsBanner.jsx', () => ({ default: () => null }));
 vi.mock('@/components/dataImporter/DataImporterResultsPanel.jsx', () => ({ default: () => null }));
-vi.mock('@/components/dataImporter/DataImporterDuplicateWorkflowControls.jsx', () => ({ default: () => null }));
+vi.mock('@/components/dataImporter/DataImporterDuplicateWorkflowControls.jsx', () => ({
+  default: ({ extraToolsContent }: { extraToolsContent?: React.ReactNode }) => (
+    <>{extraToolsContent}</>
+  ),
+}));
 vi.mock('@/components/dataImporter/DataImporterFilterPresetControls.jsx', () => ({ default: () => null }));
 vi.mock('@/components/dataImporter/DataImporterGridToolbarControls.jsx', () => ({ default: () => null }));
 vi.mock('@/components/dataImporter/DataImporterQueryFilterControls.jsx', () => ({ default: () => null }));

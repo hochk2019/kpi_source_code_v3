@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { fetchWithAuth } from '@/auth/localAuth.js';
 import { API_V4_ROUTES } from '@/lib/apiRoutes.js';
+import { isPageUnloading } from '@/lib/pageUnload.js';
 
 
 
@@ -275,7 +276,7 @@ async function parseJsonSafely(response) {
 
 
 
-export default function useFilterPresets(scope = FILTER_PRESET_SCOPE_DEFAULT) {
+export default function useFilterPresets(scope = FILTER_PRESET_SCOPE_DEFAULT, { enabled = true } = {}) {
 
   const normalizedScope = sanitizeScope(scope);
 
@@ -377,6 +378,12 @@ export default function useFilterPresets(scope = FILTER_PRESET_SCOPE_DEFAULT) {
 
   const refresh = useCallback(async () => {
 
+    if (!enabled) {
+
+      return;
+
+    }
+
     setLoading(true);
 
     setError('');
@@ -421,6 +428,8 @@ export default function useFilterPresets(scope = FILTER_PRESET_SCOPE_DEFAULT) {
 
     } catch (err) {
 
+      if (isPageUnloading()) return;
+
       console.error('Không thể tải bộ lọc đã lưu', err);
 
       setError(extractErrorMessage(err, 'Không thể tải bộ lọc đã lưu'));
@@ -431,7 +440,7 @@ export default function useFilterPresets(scope = FILTER_PRESET_SCOPE_DEFAULT) {
 
     }
 
-  }, [normalizedScope, persistLocal]);
+  }, [normalizedScope, persistLocal, enabled]);
 
 
 

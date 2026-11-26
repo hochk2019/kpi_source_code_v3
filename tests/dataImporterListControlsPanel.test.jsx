@@ -81,24 +81,23 @@ describe("DataImporterListControlsPanel", () => {
     expect(screen.getByRole("region", { name: "Điều khiển danh sách tờ khai" })).toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Bộ lọc tờ khai import" })).toBeInTheDocument();
     expect(screen.getByText(/Dữ liệu đã lưu/i)).toBeInTheDocument();
-    expect(screen.getByText(/123 dòng/i)).toBeInTheDocument();
     expect(screen.getByText("mock-query-filter-controls")).toBeInTheDocument();
     expect(screen.getByText("mock-filter-preset-controls")).toBeInTheDocument();
     expect(screen.getByText("mock-duplicate-workflow-controls")).toBeInTheDocument();
     expect(screen.getByText("mock-grid-toolbar-controls")).toBeInTheDocument();
     expect(screen.getByText("mock-selection-actions")).toBeInTheDocument();
-    expect(screen.getByText(/Đang hiển thị 9\/14 cột dữ liệu\./i)).toBeInTheDocument();
+    expect(screen.queryByText(/Đang hiển thị 9\/14 cột dữ liệu\./i)).toBeNull();
     expect(
-      screen.getByText(/Hiển thị tối đa 25 dòng trên một trang\. Nhập từ khóa hoặc dùng bộ lọc để tìm thêm tờ khai\./i),
-    ).toBeInTheDocument();
+      screen.queryByText(/Hiển thị tối đa 25 dòng trên một trang\. Nhập từ khóa hoặc dùng bộ lọc để tìm thêm tờ khai\./i),
+    ).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Cấu hình cột hiển thị" }));
+    lastGridToolbarControlsProps.onOpenColumnConfig();
 
     expect(props.onOpenColumnConfig).toHaveBeenCalledTimes(1);
-    expect(lastQueryFilterControlsProps).toEqual({ query: "A11" });
+    expect(lastQueryFilterControlsProps).toMatchObject({ query: "A11" });
     expect(lastFilterPresetControlsProps).toEqual({ selectedPresetId: "preset-1" });
-    expect(lastDuplicateWorkflowControlsProps).toEqual({ hasDuplicate11Rows: true });
-    expect(lastGridToolbarControlsProps).toEqual({ total: 123 });
+    expect(lastDuplicateWorkflowControlsProps).toMatchObject({ hasDuplicate11Rows: true });
+    expect(lastGridToolbarControlsProps).toMatchObject({ total: 123 });
     expect(lastSelectionActionsProps).toEqual({ selectedCount: 3 });
   });
 

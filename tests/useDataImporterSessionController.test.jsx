@@ -292,9 +292,11 @@ describe("useDataImporterSessionController", () => {
         canReviewAlerts: true,
       }),
     );
-    expect(useDataImporterCoMismatches).toHaveBeenCalledWith({
-      fetchWithAuth: expect.any(Function),
-    });
+    expect(useDataImporterCoMismatches).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fetchWithAuth: expect.any(Function),
+      }),
+    );
     expect(result.current.coMismatchKeySet.has("row-1")).toBe(true);
     expect(result.current).not.toHaveProperty("syncForm");
     expect(result.current).not.toHaveProperty("coCodeForm");

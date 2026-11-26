@@ -89,6 +89,8 @@ export default function useDataImporterSessionController({
   keyOfRow,
 }) {
   const actor = currentUser?.username || "guest";
+  // Tài khoản khách (public viewer): chỉ đọc — tắt các đường dữ liệu riêng/đòi quyền.
+  const isViewer = currentUser?.role === "viewer";
   const {
     pageSize,
     setPageSize,
@@ -120,7 +122,7 @@ export default function useDataImporterSessionController({
     createPreset: createFilterPreset,
     updatePreset: updateFilterPreset,
     deletePreset: deleteFilterPreset,
-  } = useFilterPresets(FILTER_PRESET_SCOPE);
+  } = useFilterPresets(FILTER_PRESET_SCOPE, { enabled: !isViewer });
 
   const [datePreset, setDatePreset] = useState("none");
   const [filterNoStaff, setFilterNoStaff] = useState(false);
@@ -375,6 +377,7 @@ export default function useDataImporterSessionController({
   } = useDataImporterSessionSyncBundle({
     actor,
     canReviewAlerts,
+    canManageSync,
     hasUnsaved,
     mode,
     rawRows,

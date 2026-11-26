@@ -6,6 +6,7 @@ import DataImporterDeletedRowsDialog from '@/components/dataImporter/DataImporte
 import DataImporterDuplicateDiffDialog from '@/components/dataImporter/DataImporterDuplicateDiffDialog.jsx';
 import DataImporterDuplicateReviewDialog from '@/components/dataImporter/DataImporterDuplicateReviewDialog.jsx';
 import DataImporterListControlsPanel from '@/components/dataImporter/DataImporterListControlsPanel.jsx';
+import DataImporterResultsFooter from '@/components/dataImporter/DataImporterResultsFooter.jsx';
 import DataImporterResultsPanel from '@/components/dataImporter/DataImporterResultsPanel.jsx';
 import DataImporterSummaryCards from '@/components/dataImporter/DataImporterSummaryCards.jsx';
 import DataImporterUpdatedRowsBanner from '@/components/dataImporter/DataImporterUpdatedRowsBanner.jsx';
@@ -54,12 +55,18 @@ export default function ImportListTab({
   const [initialLoaded, setInitialLoaded] = useState(false);
   const refreshFnRef = useRef(refreshRows);
   refreshFnRef.current = refreshRows;
+  const isViewer = (legacyProps as { currentUser?: { role?: string } })?.currentUser?.role === 'viewer';
   useEffect(() => {
     let cancelled = false;
-    // Cấu hình cột hiển thị cũng nằm trong cache nội bộ: nạp lại cùng lúc với danh sách tờ khai.
-    refreshSharedKeys(['ui_layout_config_v1'])
-      .catch((error) => console.warn('Không thể tải cấu hình cột từ máy chủ', error));
+    // Cấu hình cột + đại lý + tổ đội + quy tắc cũng nằm trong cache nội bộ:
+    // nạp trước rồi mới đọc lại danh sách để gán nhãn đúng ngay lần hiển thị đầu.
+    // ui_layout_config_v1 là dữ liệu riêng từng tài khoản: khách (viewer) không gọi.
+    const bootstrapKeys = isViewer
+      ? ['hq_agencies_v1', 'team_roster_v1', 'kpi_rules_v2']
+      : ['ui_layout_config_v1', 'hq_agencies_v1', 'team_roster_v1', 'kpi_rules_v2'];
     Promise.resolve()
+      .then(() => refreshSharedKeys(bootstrapKeys))
+      .catch((error) => console.warn('Không thể tải cấu hình cột từ máy chủ', error))
       .then(() => refreshFnRef.current?.())
       .catch((error) => console.warn('Không thể tải danh sách tờ khai từ máy chủ', error))
       .then(async () => {
@@ -70,7 +77,7 @@ export default function ImportListTab({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isViewer]);
 
   const lastTokenRef = useRef(refreshToken);
   useEffect(() => {
@@ -87,21 +94,34 @@ export default function ImportListTab({
   const empty = initialLoaded && containerProps?.mode === 'saved' && !containerProps?.hasRows;
   const emptyCopy = IMPORT_COPY.list.empty;
 
+  // Ô "Chưa gán nhân viên/tổ đội" trên dải số liệu bấm được để lọc nhanh.
+  const queryFilter = containerProps?.listControlsPanelProps?.queryFilterControlsProps;
+  const summaryCardActions = {
+    missingStaff: {
+      active: Boolean(queryFilter?.filterNoStaff),
+      onToggle: (value: boolean) => queryFilter?.onFilterNoStaffChange?.(value),
+    },
+    missingTeam: {
+      active: Boolean(queryFilter?.filterNoTeam),
+      onToggle: (value: boolean) => queryFilter?.onFilterNoTeamChange?.(value),
+    },
+  };
+
+  // "Danh sách tờ khai đã xóa" nằm trong menu Công cụ của panel điều khiển.
+  const listToolsContent =
+    containerProps?.canViewSavedRows && containerProps?.onOpenDeletedList ? (
+      <button
+        type="button"
+        data-testid="deleted-list-trigger"
+        onClick={() => containerProps.onOpenDeletedList()}
+        className="flex w-full min-h-9 items-center gap-2 rounded-md px-2 text-left text-sm text-[color:var(--ds-text-primary)] transition-colors hover:bg-[color:var(--ds-surface-muted)]"
+      >
+        {IMPORT_COPY.list.deletedTrigger}
+      </button>
+    ) : null;
+
   return (
     <div ref={containerProps?.rootRef} className="space-y-3">
-      {containerProps?.canViewSavedRows && containerProps?.onOpenDeletedList ? (
-        <div className="flex justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            data-testid="deleted-list-trigger"
-            onClick={() => containerProps.onOpenDeletedList()}
-          >
-            {IMPORT_COPY.list.deletedTrigger}
-          </Button>
-        </div>
-      ) : null}
       <DataImporterDeletedRowsDialog {...containerProps?.deletedRowsDialogProps} />
       <DataImporterColumnConfigDialog {...containerProps?.columnConfigDialogProps} />
       <DataImporterDuplicateDiffDialog {...containerProps?.duplicateDiffDialogProps} />
@@ -118,10 +138,17 @@ export default function ImportListTab({
         />
       ) : (
         <>
-          <DataImporterSummaryCards {...containerProps?.summaryCardsProps} />
+          <DataImporterSummaryCards
+            {...containerProps?.summaryCardsProps}
+            cardActions={summaryCardActions}
+          />
           <DataImporterUpdatedRowsBanner {...containerProps?.updatedRowsBannerProps} />
-          <DataImporterListControlsPanel {...containerProps?.listControlsPanelProps} />
+          <DataImporterListControlsPanel
+            {...containerProps?.listControlsPanelProps}
+            toolsContent={listToolsContent}
+          />
           <DataImporterResultsPanel {...containerProps?.resultsPanelProps} />
+          <DataImporterResultsFooter {...containerProps?.resultsFooterProps} />
         </>
       )}
     </div>

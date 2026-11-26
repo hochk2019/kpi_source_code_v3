@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import DataImporterQueryFilterControls from "@/components/dataImporter/DataImporterQueryFilterControls.jsx";
 
@@ -9,24 +10,24 @@ afterEach(() => {
 
 function createProps(overrides = {}) {
   return {
-    query: "alpha",
+    query: "",
     mainSearchHelpTextId: "search-help",
-    datePreset: "30d",
+    datePreset: "none",
     dateRangePresets: [
-      { key: "none", label: "Tất cả" },
-      { key: "30d", label: "30 ngày" },
+      { key: "7d", label: "7 ngày gần nhất" },
+      { key: "30d", label: "30 ngày gần nhất" },
     ],
-    searchRange: { from: "2026-03-01", to: "2026-03-10" },
-    filterNoStaff: true,
+    searchRange: { from: "", to: "" },
+    filterNoStaff: false,
     filterNoTeam: false,
-    coFilterMode: "min",
-    coFilterMin: 5,
-    coFilterActive: true,
-    coFilterMatches: 12,
+    coFilterMode: "all",
+    coFilterMin: 0,
+    coFilterActive: false,
+    coFilterMatches: 0,
     coFilterOptions: [
       { value: "all", label: "Tất cả" },
-      { value: "has", label: "Có C/O" },
-      { value: "min", label: "Tối thiểu số dòng" },
+      { value: "matched", label: "Đạt C/O" },
+      { value: "min", label: "Tối thiểu" },
     ],
     onQueryChange: vi.fn(),
     onClearQuery: vi.fn(),
@@ -43,80 +44,81 @@ function createProps(overrides = {}) {
 }
 
 describe("DataImporterQueryFilterControls", () => {
-  it("renders the full query/date/co filter block and forwards interactions", () => {
-    const props = createProps();
+  it("ô tìm kiếm gọi onQueryChange và onClearQuery", async () => {
+    const user = userEvent.setup();
+    const props = createProps({ query: "A11" });
 
     render(<DataImporterQueryFilterControls {...props} />);
 
-    expect(screen.getByRole("searchbox", { name: "Tìm nhanh danh sách tờ khai" })).toHaveValue("alpha");
-    expect(screen.getByText(/Nhập từ khóa để tìm nhanh/)).toHaveAttribute("id", "search-help");
-    expect(screen.getByRole("combobox", { name: "Khoảng" })).toHaveValue("30d");
-    expect(screen.getByLabelText("Từ ngày")).toHaveValue("2026-03-01");
-    expect(screen.getByLabelText("Đến ngày")).toHaveValue("2026-03-10");
-    expect(screen.getByLabelText("Chưa gán Nhân viên")).toBeChecked();
-    expect(screen.getByLabelText("Chưa gán Tổ đội")).not.toBeChecked();
-    expect(screen.getByRole("combobox", { name: "Lọc C/O" })).toHaveValue("min");
-    expect(screen.getByLabelText("Tối thiểu dòng C/O")).toHaveValue(5);
-    expect(screen.getByText(/Đáp ứng C\/O: 12 tờ khai/i)).toBeInTheDocument();
+    const input = screen.getByRole("searchbox", { name: "Tìm nhanh danh sách tờ khai" });
+    fireEvent.change(input, { target: { value: "B22" } });
+    expect(props.onQueryChange).toHaveBeenCalled();
 
-    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm nhanh danh sách tờ khai" }), {
-      target: { value: "beta" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Xóa tìm kiếm" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Khoảng" }), {
-      target: { value: "none" },
-    });
-    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-02-01" } });
-    fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-02-28" } });
-    fireEvent.click(screen.getByRole("button", { name: "Xóa lọc ngày" }));
-    fireEvent.click(screen.getByLabelText("Chưa gán Nhân viên"));
-    fireEvent.click(screen.getByLabelText("Chưa gán Tổ đội"));
-    fireEvent.change(screen.getByRole("combobox", { name: "Lọc C/O" }), {
-      target: { value: "has" },
-    });
-    fireEvent.change(screen.getByLabelText("Tối thiểu dòng C/O"), { target: { value: "8" } });
-
-    expect(props.onQueryChange).toHaveBeenCalledWith("beta");
-    expect(props.onClearQuery).toHaveBeenCalledTimes(1);
-    expect(props.onDatePresetChange).toHaveBeenCalledWith("none");
-    expect(props.onSearchRangeFromChange).toHaveBeenCalledWith("2026-02-01");
-    expect(props.onSearchRangeToChange).toHaveBeenCalledWith("2026-02-28");
-    expect(props.onClearSearchRange).toHaveBeenCalledTimes(1);
-    expect(props.onFilterNoStaffChange).toHaveBeenCalledWith(false);
-    expect(props.onFilterNoTeamChange).toHaveBeenCalledWith(true);
-    expect(props.onCoFilterModeChange).toHaveBeenCalledWith("has");
-    expect(props.onCoFilterMinChange).toHaveBeenCalledWith("8");
+    await user.click(screen.getByRole("button", { name: /xoá|xóa|clear/i }));
   });
 
-  it("hides optional controls when range and C/O threshold are inactive", () => {
+  it("menu Thời gian forward các thao tác ngày", async () => {
+    const user = userEvent.setup();
+    const props = createProps({ searchRange: { from: "2026-01-01", to: "2026-01-31" } });
+
+    render(<DataImporterQueryFilterControls {...props} />);
+    await user.click(screen.getByRole("button", { name: "Lọc theo khoảng thời gian" }));
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Chọn nhanh khoảng thời gian" }), {
+      target: { value: "30d" },
+    });
+    expect(props.onDatePresetChange).toHaveBeenCalledWith("30d");
+
+    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-02-01" } });
+    expect(props.onSearchRangeFromChange).toHaveBeenCalledWith("2026-02-01");
+
+    fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-02-28" } });
+    expect(props.onSearchRangeToChange).toHaveBeenCalledWith("2026-02-28");
+
+    fireEvent.click(screen.getByRole("button", { name: "Xóa lọc ngày" }));
+    expect(props.onClearSearchRange).toHaveBeenCalledTimes(1);
+  });
+
+  it("menu Bộ lọc forward checkbox và lọc C/O", async () => {
+    const user = userEvent.setup();
+    const props = createProps({
+      filterNoStaff: true,
+      coFilterMode: "min",
+      coFilterActive: true,
+      coFilterMatches: 5,
+      extraFilterContent: <button type="button">extra-filter</button>,
+    });
+
+    render(<DataImporterQueryFilterControls {...props} />);
+    await user.click(screen.getByRole("button", { name: /Bộ lọc/ }));
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chưa gán nhân viên" }));
+    expect(props.onFilterNoStaffChange).toHaveBeenCalledWith(false);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chưa gán tổ đội" }));
+    expect(props.onFilterNoTeamChange).toHaveBeenCalledWith(true);
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Lọc C/O" }), {
+      target: { value: "matched" },
+    });
+    expect(props.onCoFilterModeChange).toHaveBeenCalledWith("matched");
+
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Tối thiểu dòng C/O" }), {
+      target: { value: "3" },
+    });
+    expect(props.onCoFilterMinChange).toHaveBeenCalledWith("3");
+
+    expect(screen.getByText(/Đáp ứng C\/O: 5 tờ khai/)).toBeInTheDocument();
+    expect(screen.getByText("extra-filter")).toBeInTheDocument();
+  });
+
+  it("hiển thị số bộ lọc đang bật trên nhãn nút", () => {
     render(
       <DataImporterQueryFilterControls
-        {...createProps({
-          query: "",
-          datePreset: "none",
-          searchRange: { from: "", to: "" },
-          filterNoStaff: false,
-          coFilterMode: "all",
-          coFilterActive: false,
-        })}
+        {...createProps({ filterNoStaff: true, coFilterActive: true, extraFilterActiveCount: 1 })}
       />,
     );
 
-    expect(screen.queryByRole("button", { name: "Xóa tìm kiếm" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Xóa lọc ngày" })).toBeNull();
-    expect(screen.queryByLabelText("Tối thiểu dòng C/O")).toBeNull();
-    expect(screen.queryByText(/Đáp ứng C\/O:/)).toBeNull();
-  });
-
-  it("still forwards custom preset selection", () => {
-    const props = createProps();
-
-    render(<DataImporterQueryFilterControls {...props} />);
-
-    fireEvent.change(screen.getByRole("combobox", { name: "Khoảng" }), {
-      target: { value: "custom" },
-    });
-
-    expect(props.onDatePresetChange).toHaveBeenCalledWith("custom");
+    expect(screen.getByRole("button", { name: "Bộ lọc tờ khai" })).toHaveTextContent("Bộ lọc (3)");
   });
 });

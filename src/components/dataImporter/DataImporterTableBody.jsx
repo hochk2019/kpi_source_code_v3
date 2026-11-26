@@ -106,7 +106,7 @@ export default function DataImporterTableBody({
               {!hiddenColumns.has("date") ? (
                 <td
                   className={cx(
-                    "px-2 py-1 align-top whitespace-nowrap text-sm text-gray-700 dark:text-gray-200",
+                    "px-2 py-1 align-top whitespace-nowrap text-sm text-[color:var(--ds-text-primary)]",
                     frozenOffsets.date ? frozenCellClass : "",
                   )}
                   style={getCellStyle("date")}
@@ -121,10 +121,10 @@ export default function DataImporterTableBody({
                   style={getCellStyle("declaration")}
                 >
                   <div className="flex flex-wrap items-center gap-1">
-                    <span className="whitespace-nowrap font-medium text-gray-800 dark:text-gray-100">
+                    <span className="whitespace-nowrap font-medium text-[color:var(--ds-text-primary)]">
                       {row.so_tk_full || row.so_tk || ""}
                     </span>
-                    {row.so_tk_suffix ? <span className="text-[10px] uppercase text-gray-400">{row.so_tk_suffix}</span> : null}
+                    {row.so_tk_suffix ? <span className="text-[10px] uppercase text-[color:var(--ds-text-muted)]">{row.so_tk_suffix}</span> : null}
                     {updatedKeySet.has(rowKey) ? (
                       <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
                         Cập nhật
@@ -156,8 +156,8 @@ export default function DataImporterTableBody({
                       </span>
                     ) : null}
                     {rowReadOnly ? (
-                      <span className="basis-full text-xs leading-snug text-gray-500">
-                        <span className="rounded bg-gray-200 px-1.5 py-0.5 text-[10px] font-medium text-gray-600">
+                      <span className="basis-full text-xs leading-snug text-[color:var(--ds-text-muted)]">
+                        <span className="rounded bg-[color:var(--ds-surface-muted)] px-1.5 py-0.5 text-[10px] font-medium text-[color:var(--ds-text-muted)]">
                           {readOnlyLabel}
                         </span>
                       </span>
@@ -174,7 +174,7 @@ export default function DataImporterTableBody({
               {!hiddenColumns.has("mst") ? (
                 <td
                   className={cx(
-                    "px-2 py-1 align-top whitespace-nowrap text-gray-700 dark:text-gray-200",
+                    "px-2 py-1 align-top whitespace-nowrap text-[color:var(--ds-text-primary)]",
                     frozenOffsets.mst ? frozenCellClass : "",
                   )}
                   style={getCellStyle("mst")}
@@ -185,7 +185,9 @@ export default function DataImporterTableBody({
 
               {!hiddenColumns.has("company") ? (
                 <td className="px-2 py-1 align-top" style={getColumnStyle("company")}>
-                  <span>{row.cong_ty || ""}</span>
+                  <span className="line-clamp-2" title={row.cong_ty || undefined}>
+                    {row.cong_ty || ""}
+                  </span>
                 </td>
               ) : null}
 
@@ -197,7 +199,7 @@ export default function DataImporterTableBody({
 
               {!hiddenColumns.has("co") ? (
                 <td className="px-2 py-1 align-top" style={getColumnStyle("co")}>
-                  <span className={getCoDisplay(row) ? "font-medium text-emerald-600" : "text-gray-400"}>
+                  <span className={getCoDisplay(row) ? "font-medium text-emerald-600" : "text-[color:var(--ds-text-muted)]"}>
                     {getCoDisplay(row) || ""}
                   </span>
                 </td>
@@ -295,7 +297,7 @@ export default function DataImporterTableBody({
                       "rounded px-2 py-0.5 text-xs",
                       historyExpanded
                         ? "border border-blue-500 bg-blue-50 text-blue-700"
-                        : "border border-gray-300 bg-white text-gray-700 hover:border-blue-400 hover:text-blue-700",
+                        : "border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] text-[color:var(--ds-text-primary)] hover:border-blue-400 hover:text-blue-700",
                     )}
                   >
                     {historyExpanded ? "Thu gọn" : "Nhật ký"}
@@ -307,7 +309,7 @@ export default function DataImporterTableBody({
               {updateEnabled ? (
                 <td className="px-2 py-1 align-top" style={getColumnStyle("update")}>
                   {rowReadOnly ? (
-                    <span className="text-[11px] text-gray-400" title={readOnlyLabel || undefined}>
+                    <span className="text-[11px] text-[color:var(--ds-text-muted)]" title={readOnlyLabel || undefined}>
                       {readOnlyStatus}
                     </span>
                   ) : canSaveRow ? (
@@ -326,7 +328,7 @@ export default function DataImporterTableBody({
                       {rowError ? <span className="text-[11px] text-red-600">{rowError}</span> : null}
                     </div>
                   ) : (
-                    <span className="text-[11px] text-gray-400">Đã đồng bộ</span>
+                    <span className="text-[11px] text-[color:var(--ds-text-muted)]">Đã đồng bộ</span>
                   )}
                 </td>
               ) : null}
@@ -349,7 +351,7 @@ export default function DataImporterTableBody({
                       >
                         Xóa vĩnh viễn
                       </button>
-                      <span className="text-[11px] text-gray-500">
+                      <span className="text-[11px] text-[color:var(--ds-text-muted)]">
                         {`Đã xóa${rowDeletedBy ? ` bởi ${rowDeletedBy}` : ""}${deletedTimestampLabel ? ` lúc ${deletedTimestampLabel}` : ""}`}
                       </span>
                     </div>
@@ -384,7 +386,7 @@ export default function DataImporterTableBody({
                   />
                 ) : null}
                 <td
-                  className="px-4 py-3 text-xs text-gray-700 dark:text-gray-200"
+                  className="px-4 py-3 text-xs text-[color:var(--ds-text-primary)]"
                   colSpan={totalColumns - (selectionEnabled ? 1 : 0)}
                   style={historyIndent ? { paddingLeft: `${historyIndent}px` } : undefined}
                 >
@@ -394,10 +396,10 @@ export default function DataImporterTableBody({
                         const timestampLabel = formatHistoryTimestamp(entry.ts);
                         const actorLabel = entry.actor || "system";
                         return (
-                          <div key={entry.id} className="rounded border border-blue-100 bg-white p-2 shadow-sm">
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
-                              <span className="font-medium text-gray-700">{timestampLabel}</span>
-                              <span className="text-gray-500">{`Bởi: ${actorLabel}`}</span>
+                          <div key={entry.id} className="rounded border border-blue-100 bg-[color:var(--ds-surface-card)] p-2 shadow-sm">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[color:var(--ds-text-muted)]">
+                              <span className="font-medium text-[color:var(--ds-text-primary)]">{timestampLabel}</span>
+                              <span className="text-[color:var(--ds-text-muted)]">{`Bởi: ${actorLabel}`}</span>
                             </div>
                             <ul className="mt-2 space-y-1">
                               {entry.changes.map((change, changeIndex) => {
@@ -406,17 +408,17 @@ export default function DataImporterTableBody({
                                 const beforeLabel = isEmptyValue(change.before) ? "Trống" : change.before;
                                 const afterLabel = isEmptyValue(change.after) ? "Trống" : change.after;
                                 const beforeClass = isEmptyValue(change.before)
-                                  ? "italic text-gray-400"
+                                  ? "italic text-[color:var(--ds-text-muted)]"
                                   : "text-red-600 line-through decoration-red-400";
                                 const afterClass = isEmptyValue(change.after)
-                                  ? "italic text-gray-500"
+                                  ? "italic text-[color:var(--ds-text-muted)]"
                                   : "font-medium text-emerald-700";
                                 return (
                                   <li key={`${entry.id}-${changeIndex}`} className="flex flex-wrap items-start gap-2">
-                                    <span className="min-w-[8rem] shrink-0 text-gray-500">{label}</span>
+                                    <span className="min-w-[8rem] shrink-0 text-[color:var(--ds-text-muted)]">{label}</span>
                                     <span className="flex flex-wrap items-center gap-1">
                                       <span className={beforeClass}>{beforeLabel}</span>
-                                      <span className="text-gray-400">→</span>
+                                      <span className="text-[color:var(--ds-text-muted)]">→</span>
                                       <span className={afterClass}>{afterLabel}</span>
                                     </span>
                                   </li>
@@ -427,7 +429,7 @@ export default function DataImporterTableBody({
                         );
                       })
                     ) : (
-                      <div className="rounded border border-dashed border-gray-200 bg-white p-4 text-center text-gray-500">
+                      <div className="rounded border border-dashed border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] p-4 text-center text-[color:var(--ds-text-muted)]">
                         Chưa có nhật ký chỉnh sửa cho tờ khai này.
                       </div>
                     )}
@@ -441,7 +443,7 @@ export default function DataImporterTableBody({
 
       {pageRows.length === 0 ? (
         <tr>
-          <td className="px-2 py-4 text-center text-gray-500" colSpan={totalColumns}>
+          <td className="px-2 py-4 text-center text-[color:var(--ds-text-muted)]" colSpan={totalColumns}>
             Không có dữ liệu
           </td>
         </tr>

@@ -46,6 +46,31 @@ export default function createDataImporterContainerProps({
     },
     updatedRowsBannerProps: updatedRowsBanner,
     listControlsPanelProps,
+    resultsFooterProps: listControlsPanelProps
+      ? {
+          total: listControlsPanelProps.total,
+          shouldUseServerSearch:
+            listControlsPanelProps.gridToolbarControlsProps?.shouldUseServerSearch,
+          serverSearchState: listControlsPanelProps.gridToolbarControlsProps?.serverSearchState,
+          safePage: listControlsPanelProps.gridToolbarControlsProps?.safePage,
+          maxPage: listControlsPanelProps.gridToolbarControlsProps?.maxPage,
+          pageSize: listControlsPanelProps.gridToolbarControlsProps?.pageSize,
+          pageSizeMode: listControlsPanelProps.gridToolbarControlsProps?.pageSizeMode,
+          pageSizeCustomInput:
+            listControlsPanelProps.gridToolbarControlsProps?.pageSizeCustomInput,
+          pageSizeOptions: listControlsPanelProps.gridToolbarControlsProps?.pageSizeOptions,
+          filteredKeysLength:
+            listControlsPanelProps.selectionActionsProps?.filteredKeysLength,
+          filteredSelected: listControlsPanelProps.selectionActionsProps?.filteredSelected,
+          onSelectFiltered: listControlsPanelProps.selectionActionsProps?.onSelectFiltered,
+          onChangePageSizeSelect:
+            listControlsPanelProps.gridToolbarControlsProps?.onChangePageSizeSelect,
+          onChangePageSizeCustomInput:
+            listControlsPanelProps.gridToolbarControlsProps?.onChangePageSizeCustomInput,
+          onPreviousPage: listControlsPanelProps.gridToolbarControlsProps?.onPreviousPage,
+          onNextPage: listControlsPanelProps.gridToolbarControlsProps?.onNextPage,
+        }
+      : null,
     resultsPanelProps: {
       viewMode,
       tableProps: tableResultsProps,

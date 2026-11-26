@@ -11,7 +11,7 @@ export default function DataImporterResultsPanel({ viewMode, tableProps, cardPro
       ) : (
         <DataImporterCardResults {...cardProps} />
       )}
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-[color:var(--ds-text-muted)]">
         * Số lượng GP được tự động đếm theo các loại giấy phép hợp lệ (đã loại trừ theo mục Quy tắc KPI).
         Bạn có thể điều chỉnh thủ công trước khi lưu để phản ánh thực tế kiểm tra.
       </p>

@@ -57,8 +57,8 @@ export default function useDataImporterOverview({
   const summaryCards = useMemo(
     () => [
       { label: "Tổng tờ khai (đang xem)", value: summaryStats.total },
-      { label: "Chưa gán nhân viên", value: summaryStats.missingStaff },
-      { label: "Chưa gán tổ đội", value: summaryStats.missingTeam },
+      { label: "Chưa gán nhân viên", value: summaryStats.missingStaff, actionKey: "missingStaff" },
+      { label: "Chưa gán tổ đội", value: summaryStats.missingTeam, actionKey: "missingTeam" },
       { label: "Đã rà soát", value: summaryStats.reviewed },
       { label: "Cảnh báo chờ xử lý", value: outstandingCount },
     ],

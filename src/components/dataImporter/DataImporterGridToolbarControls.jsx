@@ -1,186 +1,125 @@
 import React from "react";
 
+import { Eye, ChevronDown, Save } from "lucide-react";
+import { Button } from "@/components/ui/button.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
 import { Switch } from "@/components/ui/switch.tsx";
 
-function formatServerSearchStatus(serverSearchState) {
-  if (!serverSearchState) {
-    return null;
-  }
+const FIELD_CLASS =
+  "h-9 w-full rounded-md border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-2 text-sm text-[color:var(--ds-text-primary)]";
+const GROUP_LABEL =
+  "text-[11px] font-semibold uppercase tracking-wide text-[color:var(--ds-text-muted)]";
 
-  if (serverSearchState.loading) {
-    return "Đang lọc trên máy chủ – đang tải...";
-  }
-
-  return `Đang lọc trên máy chủ • ${(serverSearchState.total || 0).toLocaleString("vi-VN")} dòng phù hợp`;
-}
-
-function formatDeletedRowsLabel(showDeletedRows, deletedRowCount) {
-  if (showDeletedRows) {
-    return "Ẩn bản ghi đã xóa";
-  }
-
-  if (deletedRowCount > 0) {
-    return `Hiện bản ghi đã xóa (${deletedRowCount.toLocaleString("vi-VN")})`;
-  }
-
-  return "Hiện bản ghi đã xóa";
-}
-
+/** Menu "Hiển thị" (bảng/thẻ, cột) + nút chính "Lưu chỉnh sửa". */
 export default function DataImporterGridToolbarControls({
-  shouldUseServerSearch = false,
-  serverSearchState = null,
-  total = 0,
-  safePage = 1,
-  maxPage = 1,
   viewMode = "table",
+  onChangeViewMode,
   freezeColumnsEnabled = false,
-  appliedCardColumns = 0,
-  effectiveCardColumns = 2,
+  onChangeFreezeColumnsEnabled,
+  effectiveCardColumns = 3,
   cardGridColumnOptions = [],
-  pageSize = 20,
-  pageSizeMode = "preset",
-  pageSizeCustomInput = "",
-  pageSizeOptions = [],
-  showDeletedRows = false,
-  deletedRowCount = 0,
+  onChangeCardGridColumns,
   canEdit = false,
   canSave = false,
-  onChangeViewMode,
-  onChangeFreezeColumnsEnabled,
-  onChangeCardGridColumns,
-  onChangePageSizeSelect,
-  onChangePageSizeCustomInput,
-  onToggleShowDeletedRows,
-  onPreviousPage,
-  onNextPage,
   onSaveAll,
+  onOpenColumnConfig,
 }) {
-  const serverSearchStatus = formatServerSearchStatus(serverSearchState);
-  const deletedRowsLabel = formatDeletedRowsLabel(showDeletedRows, deletedRowCount);
-
+  const saveTitle = canSave ? "Lưu tất cả chỉnh sửa" : "Chưa có thay đổi nào cần lưu";
   return (
     <>
-      {shouldUseServerSearch && serverSearchStatus ? (
-        <div className="text-xs text-blue-600">
-          {serverSearchStatus}
-          {serverSearchState?.error ? (
-            <span className="ml-2 text-red-600">{serverSearchState.error}</span>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="opacity-70 text-sm">
-        {total} dòng — Trang {safePage}/{maxPage}
-      </div>
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 rounded border border-gray-200 bg-white p-0.5 text-xs shadow-sm dark:border-slate-600 dark:bg-slate-800">
-          <button
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button
             type="button"
-            onClick={() => onChangeViewMode?.("table")}
-            className={`rounded px-2 py-1 font-medium transition ${
-              viewMode === "table"
-                ? "bg-blue-700 text-white shadow"
-                : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-slate-700"
-            }`}
+            variant="outline"
+            className="h-11 px-3 md:h-9"
+            aria-label="Tuỳ chọn hiển thị"
           >
-            Bảng
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeViewMode?.("card")}
-            className={`rounded px-2 py-1 font-medium transition ${
-              viewMode === "card"
-                ? "bg-blue-700 text-white shadow"
-                : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-slate-700"
-            }`}
-          >
-            Thẻ
-          </button>
-        </div>
+            <Eye className="h-4 w-4" aria-hidden />
+            Hiển thị
+            <ChevronDown className="h-4 w-4 opacity-60" aria-hidden />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-72 space-y-3 p-3">
+          <div className="space-y-1.5">
+            <span className={GROUP_LABEL}>Kiểu xem</span>
+            <div className="inline-flex rounded-md border border-[color:var(--ds-border-subtle)] p-0.5">
+              {[
+                { key: "table", label: "Bảng" },
+                { key: "card", label: "Thẻ" },
+              ].map((mode) => {
+                const active = viewMode === mode.key;
+                return (
+                  <button
+                    key={mode.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangeViewMode?.(mode.key)}
+                    className={`h-9 min-w-16 rounded px-3 text-xs font-medium transition ${
+                      active
+                        ? "bg-[color:var(--ds-accent)] text-white"
+                        : "text-[color:var(--ds-text-muted)] hover:bg-[color:var(--ds-surface-muted)]"
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-        {viewMode === "table" ? (
-          <label
-            className="flex items-center gap-2 rounded border border-gray-200 bg-white px-2 py-1 text-xs text-gray-600 shadow-sm dark:border-slate-600 dark:bg-slate-800 dark:text-gray-200"
-            htmlFor="data-importer-freeze-toggle"
-          >
-            <span>Giữ cột cố định</span>
-            <Switch
-              id="data-importer-freeze-toggle"
-              checked={freezeColumnsEnabled}
-              onCheckedChange={(value) => onChangeFreezeColumnsEnabled?.(Boolean(value))}
-            />
-          </label>
-        ) : (
-          <label
-            className="flex items-center gap-2 rounded border border-gray-200 bg-white px-2 py-1 text-xs text-gray-600 shadow-sm dark:border-slate-600 dark:bg-slate-800 dark:text-gray-200"
-            title={
-              appliedCardColumns < effectiveCardColumns
-                ? `Đang hiển thị tối đa ${appliedCardColumns} cột do giới hạn độ rộng`
-                : undefined
-            }
-          >
-            <span>Bố cục thẻ</span>
-            <select
-              value={effectiveCardColumns}
-              onChange={(event) =>
-                onChangeCardGridColumns?.(Number.parseInt(event.target.value, 10) || effectiveCardColumns)
-              }
-              className="rounded border border-gray-300 px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-900 dark:text-gray-100"
+          {viewMode === "table" ? (
+            <label className="flex min-h-9 items-center justify-between gap-2 text-sm text-[color:var(--ds-text-primary)]">
+              <span>Giữ cột cố định</span>
+              <Switch
+                checked={freezeColumnsEnabled}
+                onCheckedChange={(value) => onChangeFreezeColumnsEnabled?.(value)}
+              />
+            </label>
+          ) : null}
+
+          {viewMode === "card" && cardGridColumnOptions.length > 0 ? (
+            <label className="flex min-h-9 items-center justify-between gap-2 text-sm text-[color:var(--ds-text-primary)]">
+              <span>Bố cục thẻ</span>
+              <select
+                className={`${FIELD_CLASS} w-28`}
+                value={String(effectiveCardColumns)}
+                onChange={(event) => onChangeCardGridColumns?.(event.target.value)}
+              >
+                {cardGridColumnOptions.map((option) => (
+                  <option key={option} value={String(option)}>
+                    {option === "auto" ? "Tự động" : `${option} cột`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          {onOpenColumnConfig ? (
+            <button
+              type="button"
+              onClick={onOpenColumnConfig}
+              className="text-xs font-medium text-[color:var(--ds-accent)] hover:underline"
             >
-              {cardGridColumnOptions.map((option) => (
-                <option key={option} value={option}>{`${option} cột`}</option>
-              ))}
-            </select>
-          </label>
-        )}
-
-        <div className="flex items-center gap-2">
-          <select
-            aria-label="Số dòng mỗi trang"
-            value={pageSizeMode === "custom" ? "custom" : String(pageSize)}
-            onChange={(event) => onChangePageSizeSelect?.(event.target.value)}
-            className="border rounded px-2 py-1 text-sm"
-          >
-            {pageSizeOptions.map((size) => (
-              <option key={size} value={size}>{size}/trang</option>
-            ))}
-            <option value="custom">Tùy chọn...</option>
-          </select>
-          {pageSizeMode === "custom" ? (
-            <input
-              type="number"
-              min={1}
-              value={pageSizeCustomInput}
-              onChange={(event) => onChangePageSizeCustomInput?.(event.target.value)}
-              className="w-20 border rounded px-2 py-1 text-sm"
-              aria-label="Số dòng mỗi trang tùy chọn"
-            />
+              Cấu hình cột hiển thị
+            </button>
           ) : null}
-        </div>
+        </PopoverContent>
+      </Popover>
 
-        <button
+      {canEdit ? (
+        <Button
           type="button"
-          onClick={onToggleShowDeletedRows}
-          className="rounded border border-gray-200 bg-white px-2 py-1 text-xs text-gray-600 shadow-sm transition hover:bg-gray-100 dark:border-slate-600 dark:bg-slate-800 dark:text-gray-200 dark:hover:bg-slate-700"
+          className="h-11 px-4 md:h-9"
+          onClick={onSaveAll}
+          disabled={!canSave}
+          title={saveTitle}
+          aria-label={saveTitle}
         >
-          {deletedRowsLabel}
-        </button>
-        <button type="button" onClick={onPreviousPage} className="px-2 py-1 border rounded">
-          « Trước
-        </button>
-        <button type="button" onClick={onNextPage} className="px-2 py-1 border rounded">
-          Sau »
-        </button>
-        {canEdit ? (
-          <button
-            type="button"
-            onClick={onSaveAll}
-            disabled={!canSave}
-            className={`px-3 py-1 rounded border ${canSave ? "" : "opacity-50 cursor-not-allowed"}`}
-          >
-            Lưu chỉnh sửa
-          </button>
-        ) : null}
-      </div>
+          <Save className="h-4 w-4" aria-hidden />
+          Lưu chỉnh sửa
+        </Button>
+      ) : null}
     </>
   );
 }

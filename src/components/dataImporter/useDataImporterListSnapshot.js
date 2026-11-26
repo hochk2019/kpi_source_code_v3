@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { isPageUnloading } from "@/lib/pageUnload.js";
 
 const ECUS_CONFIG_ROUTE = "/api/v4/declarations/imports/ecus-config";
 const ALERTS_ROUTE = "/api/v4/declarations/imports/alerts";
@@ -14,13 +15,14 @@ const DEFAULT_ALERT_SUMMARY = {
  * - cảnh báo tờ khai (summary/entries) cho thẻ tổng quan và hành động rà soát;
  * - cấu hình đồng bộ ECUS (chỉ lastRun/lastSummary) cho banner "vừa cập nhật".
  */
-export default function useDataImporterListSnapshot({ fetchWithAuth }) {
+export default function useDataImporterListSnapshot({ fetchWithAuth, syncConfigEnabled = true }) {
   const [syncConfig, setSyncConfig] = useState(null);
   const [alertSummary, setAlertSummary] = useState(DEFAULT_ALERT_SUMMARY);
   const [alertEntries, setAlertEntries] = useState([]);
   const [alertLoading, setAlertLoading] = useState(false);
 
   const fetchSyncConfig = useCallback(async () => {
+    if (!syncConfigEnabled) return;
     try {
       const response = await fetchWithAuth(ECUS_CONFIG_ROUTE, {
         cache: "no-store",
@@ -34,9 +36,10 @@ export default function useDataImporterListSnapshot({ fetchWithAuth }) {
       const payload = await response.json();
       setSyncConfig(payload?.config && typeof payload.config === "object" ? payload.config : null);
     } catch (err) {
+      if (isPageUnloading()) return;
       console.error("Không thể tải cấu hình đồng bộ ECUS", err);
     }
-  }, [fetchWithAuth]);
+  }, [fetchWithAuth, syncConfigEnabled]);
 
   const fetchAlerts = useCallback(async () => {
     setAlertLoading(true);
@@ -59,6 +62,7 @@ export default function useDataImporterListSnapshot({ fetchWithAuth }) {
         setAlertSummary(payload.summary);
       }
     } catch (err) {
+      if (isPageUnloading()) return;
       console.error("Không thể tải cảnh báo tờ khai", err);
     } finally {
       setAlertLoading(false);
@@ -66,8 +70,12 @@ export default function useDataImporterListSnapshot({ fetchWithAuth }) {
   }, [fetchWithAuth]);
 
   useEffect(() => {
-    Promise.allSettled([fetchSyncConfig(), fetchAlerts()]);
-  }, [fetchAlerts, fetchSyncConfig]);
+    const tasks = [fetchAlerts()];
+    if (syncConfigEnabled) {
+      tasks.unshift(fetchSyncConfig());
+    }
+    Promise.allSettled(tasks);
+  }, [fetchAlerts, fetchSyncConfig, syncConfigEnabled]);
 
   return {
     syncConfig,

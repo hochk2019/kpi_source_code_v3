@@ -605,6 +605,10 @@ describe('DataImporter preview UI', () => {
 
     );
 
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Lọc theo khoảng thời gian' })
+    );
+
     const [fromInput] = await screen.findAllByLabelText('Từ ngày');
 
     fireEvent.change(fromInput, { target: { value: '2025-07-02' } });
@@ -612,6 +616,10 @@ describe('DataImporter preview UI', () => {
     const [toInput] = screen.getAllByLabelText('Đến ngày');
 
     fireEvent.change(toInput, { target: { value: '2025-07-02' } });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Công cụ danh sách tờ khai' })
+    );
 
     const deletedButtons = await screen.findAllByTestId('deleted-list-trigger');
 
@@ -719,6 +727,8 @@ describe('DataImporter preview UI', () => {
     });
 
 
+
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc tờ khai' }));
 
     const coFilters = await screen.findAllByLabelText('Lọc C/O');
 
@@ -1465,21 +1475,13 @@ if (url === '/api/v4/declarations/imports/alerts') {
 
     await userEvent.click(softDeleteButton);
 
-    let toggleDeleted;
-    let ancestor = tableElement?.parentElement ?? null;
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Bộ lọc tờ khai' })
+    );
 
-    while (ancestor && !toggleDeleted) {
-      const candidates = within(ancestor).queryAllByRole('button', {
-        name: /Hiện bản ghi đã xóa/,
-      });
-
-      if (candidates.length > 0) {
-        [toggleDeleted] = candidates;
-        break;
-      }
-
-      ancestor = ancestor.parentElement;
-    }
+    const toggleDeleted = await screen.findByRole('checkbox', {
+      name: /Hiện bản ghi đã xóa/,
+    });
 
     expect(toggleDeleted).toBeTruthy();
 
@@ -1487,10 +1489,10 @@ if (url === '/api/v4/declarations/imports/alerts') {
 
     await waitFor(() => {
       expect(
-        within(ancestor ?? document.body).getAllByRole('button', {
+        screen.getByRole('checkbox', {
           name: /Ẩn bản ghi đã xóa/,
         })
-      ).not.toHaveLength(0);
+      ).toBeChecked();
     });
 
     const restoredRowLabel = await within(tableElement).findByText('Công ty B');

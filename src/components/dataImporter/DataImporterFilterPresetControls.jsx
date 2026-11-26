@@ -1,5 +1,15 @@
 import React from "react";
 
+import { Bookmark, ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
+
+const FIELD_CLASS =
+  "h-9 w-full rounded-md border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-2 text-sm text-[color:var(--ds-text-primary)]";
+const ACTION_CLASS =
+  "inline-flex h-9 items-center justify-center rounded-md border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-3 text-xs font-medium text-[color:var(--ds-text-primary)] transition hover:bg-[color:var(--ds-surface-muted)] disabled:cursor-not-allowed disabled:opacity-50";
+
+/** Menu "Bộ lọc đã lưu": chọn/áp dụng/lưu/ghi đè/xoá/đồng bộ bộ lọc. */
 export default function DataImporterFilterPresetControls({
   selectedPresetId = "",
   savedPresets = [],
@@ -18,16 +28,43 @@ export default function DataImporterFilterPresetControls({
   onClearPresetError,
 }) {
   return (
-    <>
-      <div className="flex min-w-[240px] flex-1 flex-wrap items-center gap-2 border-l border-gray-200 pl-3 dark:border-slate-700">
-        <label className="flex flex-col text-xs text-gray-600 dark:text-gray-300">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-            Bộ lọc đã lưu
-          </span>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 px-3 md:h-9"
+          aria-label="Bộ lọc đã lưu"
+        >
+          <Bookmark className="h-4 w-4" aria-hidden />
+          Bộ lọc đã lưu{appliedPreset ? " •" : ""}
+          <ChevronDown className="h-4 w-4 opacity-60" aria-hidden />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80 space-y-3 p-3">
+        {presetError ? (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-2 rounded-md border border-[color:var(--ds-destructive)]/30 bg-[color:var(--ds-destructive)]/10 px-2 py-1.5 text-xs text-[color:var(--ds-destructive)]"
+          >
+            <span>Chưa tải được bộ lọc đã lưu. Tính năng này tạm thời chưa dùng được.</span>
+            <button
+              type="button"
+              onClick={onClearPresetError}
+              className="shrink-0 font-medium underline"
+              title="Đóng"
+            >
+              Đóng
+            </button>
+          </div>
+        ) : null}
+
+        <label className="flex flex-col gap-1 text-xs text-[color:var(--ds-text-muted)]">
+          <span>Bộ lọc đã lưu</span>
           <select
             value={selectedPresetId}
             onChange={(event) => onSelectPreset?.(event.target.value)}
-            className="min-w-[180px] rounded border border-gray-300 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-gray-100"
+            className={FIELD_CLASS}
           >
             <option value="">Chọn bộ lọc</option>
             {savedPresets.map((preset) => (
@@ -38,71 +75,62 @@ export default function DataImporterFilterPresetControls({
           </select>
         </label>
 
-        <button
-          type="button"
-          onClick={onApplySelectedPreset}
-          disabled={!selectedPresetId || presetBusy}
-          className="rounded border px-3 py-1 text-xs text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:text-gray-200 dark:hover:bg-slate-800"
-        >
-          Áp dụng
-        </button>
-
-        <button
-          type="button"
-          onClick={onSavePresetAsNew}
-          disabled={presetBusy}
-          className="rounded border px-3 py-1 text-xs text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:text-gray-200 dark:hover:bg-slate-800"
-        >
-          {presetSaving ? "Đang lưu…" : "Lưu preset mới"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onApplySelectedPreset}
+            disabled={!selectedPresetId || presetBusy}
+            className={ACTION_CLASS}
+          >
+            Áp dụng
+          </button>
+          <button
+            type="button"
+            onClick={onSavePresetAsNew}
+            disabled={presetBusy}
+            className={ACTION_CLASS}
+          >
+            {presetSaving ? "Đang lưu…" : "Lưu bộ lọc mới"}
+          </button>
+          <button
+            type="button"
+            onClick={onRefreshPresetList}
+            disabled={presetBusy}
+            className={ACTION_CLASS}
+          >
+            {presetLoading ? "Đồng bộ…" : "Đồng bộ"}
+          </button>
+        </div>
 
         {selectedPresetId ? (
-          <>
+          <div className="flex flex-wrap items-center gap-2 border-t border-[color:var(--ds-border-subtle)] pt-3">
             <button
               type="button"
               onClick={onOverwriteSelectedPreset}
               disabled={presetBusy}
-              className="rounded border px-3 py-1 text-xs text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:text-gray-200 dark:hover:bg-slate-800"
+              className={ACTION_CLASS}
             >
-              Ghi đè preset
+              Ghi đè
             </button>
             <button
               type="button"
               onClick={onDeleteSelectedPreset}
               disabled={presetBusy}
-              className="rounded border px-3 py-1 text-xs text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-500/60 dark:text-red-300 dark:hover:bg-red-500/10"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-[color:var(--ds-destructive)]/40 px-3 text-xs font-medium text-[color:var(--ds-destructive)] transition hover:bg-[color:var(--ds-destructive)]/10 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Xoá preset
+              Xoá bộ lọc
             </button>
-          </>
+          </div>
         ) : null}
 
-        <button
-          type="button"
-          onClick={onRefreshPresetList}
-          disabled={presetBusy}
-          className="rounded border px-3 py-1 text-xs text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:text-gray-200 dark:hover:bg-slate-800"
-        >
-          {presetLoading ? "Đồng bộ…" : "Đồng bộ"}
-        </button>
-      </div>
-
-      {presetError ? (
-        <div className="text-xs text-red-600 dark:text-red-400">
-          {presetError}
-          <button type="button" onClick={onClearPresetError} className="ml-2 underline">
-            Đóng
-          </button>
-        </div>
-      ) : null}
-
-      {appliedPreset ? (
-        <div className="text-xs text-gray-500 dark:text-gray-400">
-          Đang áp dụng:{" "}
-          <span className="font-medium text-gray-700 dark:text-gray-200">{appliedPreset.name}</span>
-          {appliedPresetUpdatedAt ? ` • Cập nhật ${appliedPresetUpdatedAt}` : ""}
-        </div>
-      ) : null}
-    </>
+        {appliedPreset ? (
+          <p className="text-xs text-[color:var(--ds-text-muted)]">
+            Đang áp dụng:{" "}
+            <span className="font-medium text-[color:var(--ds-text-primary)]">{appliedPreset.name}</span>
+            {appliedPresetUpdatedAt ? ` • Cập nhật ${appliedPresetUpdatedAt}` : ""}
+          </p>
+        ) : null}
+      </PopoverContent>
+    </Popover>
   );
 }
