@@ -101,11 +101,11 @@ export default function MstHqContainer({
       {/* Tab Content */}
       <div className="space-y-3">
         {activeTab === "mst" && (
-          <MSTAssignment currentUser={currentUser} />
+          <MSTAssignment currentUser={currentUser} canEdit={canManageMst} />
         )}
 
         {activeTab === "hq" && (
-          <HQAgencyManager currentUser={currentUser} />
+          <HQAgencyManager currentUser={currentUser} canEdit={canManageHq} />
         )}
 
         {activeTab === "history" && (

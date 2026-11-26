@@ -31,6 +31,7 @@ export default function MstAssignmentStaffFilterPanel({
   onStaffFilterSelect,
   onApplyStaffFavorite,
   onRemoveQuickFavorite,
+  canEdit = true,
 }) {
   const staffFavorites = quickFavorites?.staff ?? [];
   const trimmedStaffFilter = typeof staffFilter === "string" ? staffFilter.trim() : "";
@@ -67,14 +68,16 @@ export default function MstAssignmentStaffFilterPanel({
                 Xóa lọc
               </button>
             ) : null}
-            <button
-              type="button"
-              onClick={onSaveStaffFavorite}
-              className="px-2 py-1 rounded bg-slate-800 text-white hover:bg-slate-900"
-              disabled={!trimmedStaffFilter}
-            >
-              Lưu bộ lọc nhân viên
-            </button>
+            {canEdit ? (
+              <button
+                type="button"
+                onClick={onSaveStaffFavorite}
+                className="px-2 py-1 rounded bg-slate-800 text-white hover:bg-slate-900"
+                disabled={!trimmedStaffFilter}
+              >
+                Lưu bộ lọc nhân viên
+              </button>
+            ) : null}
           </>
         }
       >

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildDeclarationsRouter } from '../../server-v4/src/modules/declarations/declarationsRoutes.ts';
 import { buildReportingRouter } from '../../server-v4/src/modules/reporting/reportingRoutes.ts';
 import { buildSharedSyncRouter } from '../../server-v4/src/app/shared-sync/sharedSyncRoutes.ts';
+import { buildKpiRulesRouter } from '../../server-v4/src/modules/kpi-rules/kpiRulesRoutes.ts';
 import { PUBLIC_VIEWER_ENV } from '../../server-v4/src/modules/auth/publicViewer.ts';
 import { createDefaultKpiRuleCollection } from '../../server-v4/src/modules/kpi-rules/kpiRuleDefaults.ts';
 
@@ -187,6 +188,18 @@ function buildTestApp({ withSession = false } = {}) {
     buildSharedSyncRouter(createSharedSyncPersistence(authStore), authStore),
   );
 
+
+  const rulesModule = createDummyDomainModule('kpi-rules', '/api/v4/rules');
+  app.use(
+    rulesModule.basePath,
+    buildKpiRulesRouter(
+      rulesModule,
+      { readRuleCollection: async () => createDefaultKpiRuleCollection() },
+      { listHistory: async () => [{ id: 'h1', ruleId: 'r1', action: 'save', actor: 'staff1', at: '2026-03-10T00:00:00Z' }] },
+      authStore,
+    ),
+  );
+
   return app;
 }
 
@@ -253,6 +266,18 @@ describe('Chế độ Public Viewer (chỉ-đọc, không đăng nhập, env-gat
       const res = await request(app).get('/api/v4/shared-sync/storage/decl_rows_v1');
       expect(res.status).toBe(401);
       expect(res.body?.error?.code).toBe('auth_required');
+    });
+
+    it('GET /shared-sync/storage/mst_rows_v2 trả 401 khi cờ tắt', async () => {
+      const app = buildTestApp();
+      const res = await request(app).get('/api/v4/shared-sync/storage/mst_rows_v2');
+      expect(res.status).toBe(401);
+    });
+
+    it('GET /api/v4/rules/history trả 401 khi cờ tắt', async () => {
+      const app = buildTestApp();
+      const res = await request(app).get('/api/v4/rules/history');
+      expect(res.status).toBe(401);
     });
   });
 
@@ -447,7 +472,70 @@ describe('Chế độ Public Viewer (chỉ-đọc, không đăng nhập, env-gat
         expect(res.body?.error?.code).toBe('auth_required');
       });
 
-      it('GET /shared-sync/bootstrap BỊ CHẶN 401 (chứa khóa nhạy cảm)', async () => {
+      it('GET storage/mst_rows_v2 trả 200 cho khách khi cờ bật', async () => {
+      const app = buildTestApp();
+      const res = await request(app).get('/api/v4/shared-sync/storage/mst_rows_v2');
+      expect(res.status).toBe(200);
+      expect(res.body?.ok).toBe(true);
+    });
+
+    it('GET storage/mst_history_v1 trả 200 cho khách khi cờ bật', async () => {
+      const app = buildTestApp();
+      const res = await request(app).get('/api/v4/shared-sync/storage/mst_history_v1');
+      expect(res.status).toBe(200);
+    });
+
+    it('GET storage/kpi_adjustments_v1 trả 200 cho khách khi cờ bật', async () => {
+      const app = buildTestApp();
+      const res = await request(app).get('/api/v4/shared-sync/storage/kpi_adjustments_v1');
+      expect(res.status).toBe(200);
+    });
+
+    it('GET storage/kpi_adjustment_settings_v1 trả 200 cho khách khi cờ bật', async () => {
+      const app = buildTestApp();
+      const res = await request(app).get('/api/v4/shared-sync/storage/kpi_adjustment_settings_v1');
+      expect(res.status).toBe(200);
+    });
+
+    it('PUT storage/mst_rows_v2 BỊ CHẶN 401 kể cả khi khóa đọc đã mở', async () => {
+      const app = buildTestApp();
+      const res = await request(app).put('/api/v4/shared-sync/storage/mst_rows_v2').send({ value: [] });
+      expect(res.status).toBe(401);
+    });
+
+    it('PUT storage/kpi_adjustments_v1 BỊ CHẶN 401 kể cả khi khóa đọc đã mở', async () => {
+      const app = buildTestApp();
+      const res = await request(app).put('/api/v4/shared-sync/storage/kpi_adjustments_v1').send({ value: [] });
+      expect(res.status).toBe(401);
+    });
+
+    it('GET storage/kpi_users_v1 BỊ CHẶN 401 (tài khoản không bao giờ mở)', async () => {
+      const app = buildTestApp();
+      const res = await request(app).get('/api/v4/shared-sync/storage/kpi_users_v1');
+      expect(res.status).toBe(401);
+    });
+
+    it('GET storage/audit_logs_v1 BỊ CHẶN 401 (nhật ký không mở)', async () => {
+      const app = buildTestApp();
+      const res = await request(app).get('/api/v4/shared-sync/storage/audit_logs_v1');
+      expect(res.status).toBe(401);
+    });
+
+    it('GET /api/v4/rules/history trả 200 cho khách khi cờ bật', async () => {
+      const app = buildTestApp();
+      const res = await request(app).get('/api/v4/rules/history');
+      expect(res.status).toBe(200);
+      expect(res.body?.ok).toBe(true);
+      expect(Array.isArray(res.body?.history)).toBe(true);
+    });
+
+    it('POST /api/v4/rules/sets BỊ CHẶN 401 cho khách (ghi vẫn kín)', async () => {
+      const app = buildTestApp();
+      const res = await request(app).post('/api/v4/rules/sets').send({ name: 'x' });
+      expect(res.status).toBe(401);
+    });
+
+    it('GET /shared-sync/bootstrap BỊ CHẶN 401 (chứa khóa nhạy cảm)', async () => {
         const app = buildTestApp();
         const res = await request(app).get('/api/v4/shared-sync/bootstrap');
         expect(res.status).toBe(401);

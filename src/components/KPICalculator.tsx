@@ -235,7 +235,7 @@ const KPICalculator = ({
               <PAGE_MODULES.MSTAssignment
                 currentUser={effectiveAuth}
                 canManageMst={canMstEdit}
-                canManageHq={true}
+                canManageHq={canMstEdit}
               />
 
             </TabPanel>

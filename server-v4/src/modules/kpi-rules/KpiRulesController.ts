@@ -5,6 +5,7 @@ import { BaseController } from '../../http/BaseController.js';
 import { firstZodIssueMessage } from '../../http/zodErrorMessage.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
+import { isPublicViewerRequest, publicViewerActor } from '../auth/publicViewer.js';
 import { KpiRulesHttpError, KpiRulesService } from './kpiRulesService.js';
 import type { KpiRulesActor } from './kpiRulesStore.js';
 import {
@@ -193,6 +194,9 @@ export class KpiRulesController extends BaseController {
   private async readActor(req: Request): Promise<KpiRulesActor> {
     const account = await readSessionAccount(this.authStore, readSessionTokenFromRequest(req));
     if (!account) {
+      if (isPublicViewerRequest(req)) {
+        return publicViewerActor();
+      }
       throw new KpiRulesHttpError(401, 'auth_required', 'Bạn cần đăng nhập để thao tác bộ quy tắc KPI.');
     }
 

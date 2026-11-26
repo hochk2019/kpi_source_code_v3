@@ -65,6 +65,10 @@ const PUBLIC_VIEWER_SHARED_SYNC_KEYS = new Set([
   'hq_agencies_v1',
   'team_roster_v1',
   'kpi_rules_v2',
+  'mst_rows_v2',
+  'mst_history_v1',
+  'kpi_adjustments_v1',
+  'kpi_adjustment_settings_v1',
 ]);
 
 export function isPublicViewerSharedSyncKey(key: string): boolean {

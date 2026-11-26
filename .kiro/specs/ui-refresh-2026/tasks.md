@@ -187,7 +187,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
   `pnpm lint`, `pnpm exec vitest run tests/appShellUrlState.test.jsx --maxWorkers=2`. Save one
   screenshot of "Gán MST & HQ" at 1920x1080 to `.tmp/ui-refresh/0.4-mst-1920.png` and look at it.
 
-- [ ] **0.5 Guests can read every page, and ask for nothing they may not read** (R11, R1.4, M10,
+- [x] **0.5 Guests can read every page, and ask for nothing they may not read** (R11, R1.4, M10,
   M11, L6). Difficulty MEDIUM. Security-relevant: follow `design.md` section 5 exactly.
 
   Files (server): `server-v4/src/modules/auth/publicViewer.ts`,

@@ -21,6 +21,7 @@ export default function MstAssignmentHistoryFilterPanel({
   quickFavorites,
   onResetHistoryFilter,
   onSaveActionFavorite,
+  canEdit = true,
   onHistoryFilterChange,
   onApplyActionFavorite,
   onRemoveQuickFavorite,
@@ -59,14 +60,16 @@ export default function MstAssignmentHistoryFilterPanel({
             >
               Xóa lọc
             </button>
-            <button
-              type="button"
-              onClick={onSaveActionFavorite}
-              className="px-3 py-1 rounded border bg-white hover:bg-gray-50"
-              data-tooltip="Lưu nhanh bộ lọc thao tác hoặc trạng thái hiện tại"
-            >
-              Lưu thao tác/Trạng thái
-            </button>
+            {canEdit ? (
+                        <button
+                          type="button"
+                          onClick={onSaveActionFavorite}
+                          className="px-3 py-1 rounded border bg-white hover:bg-gray-50"
+                          data-tooltip="Lưu nhanh bộ lọc thao tác hoặc trạng thái hiện tại"
+                        >
+                          Lưu thao tác/Trạng thái
+                        </button>
+            ) : null}
           </>
         }
       >

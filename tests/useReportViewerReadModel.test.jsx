@@ -77,6 +77,16 @@ function renderUseReportViewerReadModel(props = {}, deps = createDeps()) {
 }
 
 describe("useReportViewerReadModel", () => {
+  it("không gọi schedules khi schedulesEnabled=false (khách chỉ-đọc)", async () => {
+    const deps = createDeps();
+    const view = renderUseReportViewerReadModel({ schedulesEnabled: false }, deps);
+    await waitFor(() => expect(deps.fetchReportingViewModel).toHaveBeenCalled());
+    expect(deps.fetchReportingSchedules).not.toHaveBeenCalled();
+    expect(deps.subscribeReportingSchedules).not.toHaveBeenCalled();
+    expect(view.result.current.scheduleReadModel.empty).toBe(true);
+    view.unmount();
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });

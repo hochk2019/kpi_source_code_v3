@@ -165,6 +165,7 @@ export default function ReportViewer({
     activeRuleId: activeRule?.id || "",
     rules,
     refreshKeys: REPORTING_REFRESH_KEYS,
+    schedulesEnabled: isAdmin,
   });
 
   useEffect(() => {

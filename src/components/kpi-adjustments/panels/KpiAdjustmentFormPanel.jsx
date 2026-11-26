@@ -129,6 +129,7 @@ export default function KpiAdjustmentFormPanel({
                 {t('kpi.form.defaultSettings')}
               </Button>
             ) : null}
+            {canSubmit ? (
             <Button
               type="button"
               variant="outline"
@@ -140,6 +141,7 @@ export default function KpiAdjustmentFormPanel({
               {isFormOpen ? <ChevronUp className="mr-1 h-4 w-4" /> : <ChevronDown className="mr-1 h-4 w-4" />}
               {isFormOpen ? t('kpi.form.collapse') : t('kpi.form.openForm')}
             </Button>
+            ) : null}
           </div>
 
           <p className="text-xs text-muted-foreground sm:text-right">{autoApproveStatusMessage}</p>

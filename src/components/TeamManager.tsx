@@ -149,7 +149,7 @@ function TeamManager({ canEdit = true, currentUser = null }: TeamManagerProps) {
   // Đang có thay đổi chưa lưu (dirty) thì không ghi đè lên bản nháp.
   useEffect(() => {
     let cancelled = false;
-    refreshSharedKeys([TEAM_KEY, MST_KEY, MST_HISTORY_KEY, AUDIT_KEY])
+    refreshSharedKeys(canEdit ? [TEAM_KEY, MST_KEY, MST_HISTORY_KEY, AUDIT_KEY] : [TEAM_KEY, MST_KEY, MST_HISTORY_KEY])
       .catch((error) => console.warn('Không thể tải dữ liệu tổ đội từ máy chủ', error))
       .then(() => {
         if (cancelled || dirtyRef.current) return;
@@ -159,7 +159,7 @@ function TeamManager({ canEdit = true, currentUser = null }: TeamManagerProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canEdit]);
 
   const memberTeamMap = useMemo(
     () => mapMemberNamesToTeams(roster),

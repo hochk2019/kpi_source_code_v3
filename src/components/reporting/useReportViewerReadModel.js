@@ -29,6 +29,7 @@ export default function useReportViewerReadModel({
   activeRuleId,
   rules,
   refreshKeys,
+  schedulesEnabled = true,
   deps = defaultDeps,
 }) {
   const [version, setVersion] = useState(0);
@@ -124,6 +125,10 @@ export default function useReportViewerReadModel({
   }, [activeRuleId, deps, from, rules, selectedRuleId, selectedRuleKey, to, version]);
 
   useEffect(() => {
+    if (!schedulesEnabled) {
+      setScheduleReadModel(deps.createEmptyReportingSchedulesViewModel());
+      return undefined;
+    }
     let cancelled = false;
     const unsubscribe = deps.subscribeReportingSchedules((nextSchedules) => {
       if (!cancelled) {
@@ -156,7 +161,7 @@ export default function useReportViewerReadModel({
       cancelled = true;
       unsubscribe();
     };
-  }, [deps, version]);
+  }, [deps, schedulesEnabled, version]);
 
   return {
     baselineSummary,

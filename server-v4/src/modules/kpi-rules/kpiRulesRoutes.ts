@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { DomainModule } from '../../app/domain-module.js';
 import { validateBody } from '../../middleware/validateBody.js';
 import type { AuthStore } from '../auth/authStore.js';
+import { allowPublicViewer } from '../auth/publicViewer.js';
 import { KpiRulesController } from './KpiRulesController.js';
 import { KpiRulesRepository } from './KpiRulesRepository.js';
 import type { KpiRulesAsyncReader } from './kpiRulesAsyncReader.js';
@@ -41,7 +42,7 @@ export function buildKpiRulesRouter(
   });
 
   // Lịch sử phiên bản: ưu tiên runtime được tiêm vào; không có thì đọc từ store. Không có store: 503 như cũ.
-  router.get('/history', async (req, res) => {
+  router.get('/history', allowPublicViewer, async (req, res) => {
     const handler = runtime?.getRulesHistory;
     if (typeof handler === 'function') {
       await handler(req, res);

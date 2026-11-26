@@ -490,6 +490,7 @@ export default function MSTAssignment({ canEdit = true, currentUser = null }: MS
         onResetLeadView={resetLeadView}
         onClearStaffFilter={clearStaffFilter}
         onSaveStaffFavorite={handleSaveStaffFavorite}
+        canEdit={canEdit}
         onStaffFilterSelect={handleStaffFilterSelect}
         onApplyStaffFavorite={applyStaffFavorite}
         onRemoveQuickFavorite={removeQuickFavorite}
@@ -503,6 +504,7 @@ export default function MSTAssignment({ canEdit = true, currentUser = null }: MS
         quickFavorites={quickFavorites}
         onResetHistoryFilter={resetHistoryFilter}
         onSaveActionFavorite={handleSaveActionFavorite}
+        canEdit={canEdit}
         onHistoryFilterChange={updateHistoryFilter}
         onApplyActionFavorite={applyActionFavorite}
         onRemoveQuickFavorite={removeQuickFavorite}

@@ -81,3 +81,11 @@ continue from the first unticked task.
 - Edits: 4 diem theo spec + 1 diem lech-chu-nghia da ghi nhan ben duoi.
 - Decision (lech chu nghia, toi thieu): bo px-4 khoi <main> trong App.tsx. Ly do: spec yeu cau 1440>=1100px nhung padding kep (main 16px + KPICalculator 32px moi ben) chi dat 1080px; main chi boc KPICalculator nen padding van duoc dam bao boi lop KPICalculator, mep noi dung trung mep header (32px). Khong lua chon nao khac dat duoc Done when ma khong dung vao style ngoai liet ke.
 - Con lai cho 0.5 (dung pham vi): 3 dong FAIL khach-401 (mst_rows_v2, mst_history_v1, reporting/schedules).
+
+## Task 0.5 — Khách đọc được mọi trang (chỉ-đọc) — xong 27/11/2026
+
+- Done: server mở GET chỉ-đọc cho mst_rows_v2, mst_history_v1, kpi_adjustments_v1, kpi_adjustment_settings_v1, rules/history (whitelist, chỉ GET, giữ nguyên chặn ghi và khóa nhạy cảm); frontend bỏ gọi reporting/schedules và audit_logs_v1 cho khách; MstHqContainer truyền canEdit xuống MSTAssignment/HQAgencyManager (trước bỏ sót nên nút ghi vẫn mở); KPICalculator đổi canManageHq từ true cứng sang theo quyền; KPIAdjustments ẩn nút Cài đặt và Mở form thêm điểm khi không có quyền; ẩn hai nút lưu bộ lọc nhanh (Lưu thao tác/Trạng thái, Lưu bộ lọc nhân viên) khi canEdit=false.
+- Verify: tests/mstHqContainerReadonly.test.jsx 2/2; tests/kpiAdjustmentFormReadonly.test.jsx 2/2; tests/useReportViewerReadModel.test.jsx 4/4; tests/server-v4/publicViewerMode.test.js 47/47; typecheck frontend+server xanh; lint 0 lỗi; build:safe PASS; accept-public-viewer-api 39/39; measure-shell 60/60; probe-readonly 5/5 (khách không thấy nút ghi nào ở mst-hq và adjustments).
+- Risk: khách xem được dữ liệu nội bộ (MST, tổ đội, quy tắc, điểm) — đúng quyết định của Lan vì chạy mạng LAN nội bộ; công tắc KPI_V4_PUBLIC_VIEWER vẫn tắt mặc định. Bộ lọc nhanh chỉ lưu localStorage trình duyệt, không chạm server, nhưng vẫn ẩn cho khớp nghiệm thu.
+- Decision: tự quyết — ô nhập lọc/ngày vẫn cho khách dùng vì chỉ lọc dữ liệu đang xem (đúng spec: control chỉ-đọc vô hại được giữ).
+- Next: task 0.6 checkpoint pha 0.

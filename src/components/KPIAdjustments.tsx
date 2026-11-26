@@ -560,6 +560,7 @@ export default function KPIAdjustments({ currentUser }: KPIAdjustmentsProps) {
         title="Điểm KPI +/- Thêm"
         info="Quản lý điểm KPI bổ sung, cộng/trừ điểm theo tháng"
         actions={
+          canSubmit || canApprove ? (
           <button
             onClick={() => openSettingsDialog()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-ds-text-primary bg-ds-surface-card border border-ds-border-subtle rounded-md hover:bg-ds-surface-muted transition-colors"
@@ -567,6 +568,7 @@ export default function KPIAdjustments({ currentUser }: KPIAdjustmentsProps) {
             <Settings size={14} />
             Cài đặt
           </button>
+          ) : null
         }
       />
 
