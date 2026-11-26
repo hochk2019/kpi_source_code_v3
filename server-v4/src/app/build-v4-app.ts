@@ -25,6 +25,7 @@ import {
   buildFilterPresetsRouter,
   type FilterPresetsRuntime,
 } from '../modules/filter-presets/filterPresetsRoutes.js';
+import { createFilterPresetsRuntime } from '../modules/filter-presets/filterPresetsRuntime.js';
 import type { EcusSqlHealthCheck } from '../modules/declarations/declarationsEcusSyncService.js';
 import type { CoDiscrepancyRunner } from '../modules/declarations/ecusCoDiscrepancyRunner.js';
 import type { DeclarationsImportJobStore } from '../modules/declarations/declarationsImportJobStore.js';
@@ -251,9 +252,12 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     }
 
     if (domainModule.id === 'filter-presets') {
+      const filterPresetsRuntime =
+        options.filterPresets ??
+        createFilterPresetsRuntime({ store: persistence.filterPresetsStore });
       app.use(
         domainModule.basePath,
-        buildFilterPresetsRouter(domainModule, persistence.authStore, options.filterPresets),
+        buildFilterPresetsRouter(domainModule, persistence.authStore, filterPresetsRuntime),
       );
       continue;
     }

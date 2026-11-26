@@ -27,6 +27,9 @@ import { SqliteDeclarationsStore } from '../modules/declarations/sqliteDeclarati
 import type { DeclarationsImportJobStore } from '../modules/declarations/declarationsImportJobStore.js';
 import { PostgresDeclarationsImportJobStore } from '../modules/declarations/postgresDeclarationsImportJobStore.js';
 import { SqliteDeclarationsImportJobStore } from '../modules/declarations/sqliteDeclarationsImportJobStore.js';
+import type { FilterPresetsStore } from '../modules/filter-presets/filterPresetsStore.js';
+import { PostgresFilterPresetsStore } from '../modules/filter-presets/postgresFilterPresetsStore.js';
+import { SqliteFilterPresetsStore } from '../modules/filter-presets/sqliteFilterPresetsStore.js';
 import type { HqAgenciesAsyncReader } from '../modules/hq-agencies/hqAgenciesAsyncReader.js';
 import { NoopHqAgenciesAsyncReader } from '../modules/hq-agencies/noopHqAgenciesAsyncReader.js';
 import { PostgresHqAgenciesAsyncReader } from '../modules/hq-agencies/postgresHqAgenciesAsyncReader.js';
@@ -78,6 +81,7 @@ export interface RuntimePersistence {
   declarationsStore: DeclarationsStore;
   declarationLifecycleStore: DeclarationLifecycleStore;
   declarationsImportJobStore: DeclarationsImportJobStore;
+  filterPresetsStore: FilterPresetsStore;
   hqAgenciesReader: HqAgenciesAsyncReader;
   hqAgenciesStore: HqAgenciesStore;
   kpiRulesReader: KpiRulesAsyncReader;
@@ -172,6 +176,7 @@ export function createRuntimePersistence(
       declarationsStore,
       declarationLifecycleStore,
       declarationsImportJobStore,
+      filterPresetsStore: new PostgresFilterPresetsStore(pool),
       hqAgenciesReader: postgresHqAgenciesReader,
       hqAgenciesStore,
       kpiRulesReader: postgresKpiRulesReader,
@@ -219,6 +224,7 @@ export function createRuntimePersistence(
     declarationsStore,
     declarationLifecycleStore,
     declarationsImportJobStore,
+    filterPresetsStore: new SqliteFilterPresetsStore(dbFile),
     hqAgenciesReader,
     hqAgenciesStore,
     kpiRulesReader,
