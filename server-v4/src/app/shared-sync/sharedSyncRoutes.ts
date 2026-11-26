@@ -6,6 +6,12 @@ import { z, ZodError } from 'zod';
 import type { AuthStore } from '../../modules/auth/authStore.js';
 import { AuthHttpError, AuthService } from '../../modules/auth/authService.js';
 import { getSessionTokenFromRequest } from '../../modules/auth/authShared.js';
+import {
+  allowPublicViewer,
+  isPublicViewerRequest,
+  isPublicViewerSharedSyncKey,
+  publicViewerActor,
+} from '../../modules/auth/publicViewer.js';
 import type { RuntimePersistence } from '../../persistence/runtimePersistence.js';
 import { patchSharedSyncDeclarations } from './sharedSyncDeclarationPatch.js';
 import {
@@ -59,12 +65,12 @@ export function buildSharedSyncRouter(persistence: RuntimePersistence, authStore
     }
   });
 
-  router.get('/storage/:key', async (req, res) => {
+  router.get('/storage/:key', allowPublicViewer, async (req, res) => {
     const requestId = startSharedSyncRequest(res);
     const startedAt = Date.now();
 
     try {
-      const user = await requireSharedSyncUser(authService, getSessionTokenFromRequest(req));
+      const user = await readSharedSyncReadUser(authService, req);
       const key = `${req.params.key ?? ''}`.trim();
       const value = await readSharedSyncValue(persistence, key, { username: user.username, role: user.role });
       if (respondUnknownSharedSyncKey(res, key, value, requestId, startedAt)) {
@@ -159,6 +165,22 @@ async function requireSharedSyncUser(authService: AuthService, token: string) {
     throw new AuthHttpError(401, 'auth_required', 'Bạn cần đăng nhập.');
   }
   return result.user;
+}
+
+/**
+ * Đọc storage key: người dùng đăng nhập như cũ; khách (khi KPI_V4_PUBLIC_VIEWER bật)
+ * chỉ đọc được các khóa trong whitelist PUBLIC_VIEWER_SHARED_SYNC_KEYS.
+ */
+async function readSharedSyncReadUser(authService: AuthService, req: express.Request) {
+  const result = await authService.restoreSession(getSessionTokenFromRequest(req));
+  if (result.user) {
+    return result.user;
+  }
+  const key = `${req.params.key ?? ''}`.trim();
+  if (isPublicViewerRequest(req) && isPublicViewerSharedSyncKey(key)) {
+    return publicViewerActor();
+  }
+  throw new AuthHttpError(401, 'auth_required', 'Bạn cần đăng nhập.');
 }
 
 function startSharedSyncRequest(res: {

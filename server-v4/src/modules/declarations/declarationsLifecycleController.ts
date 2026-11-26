@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { BaseController } from '../../http/BaseController.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
+import { isPublicViewerRequest, publicViewerActor } from '../auth/publicViewer.js';
 import type { DeclarationsLifecycleService } from './declarationsLifecycleService.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import type { DeclarationActor } from './declarationsStore.js';
@@ -110,6 +111,9 @@ export class DeclarationsLifecycleController extends BaseController {
   private async readActor(req: Request, authRequiredMessage: string): Promise<DeclarationActor> {
     const account = await readSessionAccount(this.authStore, readSessionTokenFromRequest(req));
     if (!account) {
+      if (isPublicViewerRequest(req)) {
+        return publicViewerActor();
+      }
       throw new DeclarationsHttpError(401, 'auth_required', authRequiredMessage);
     }
     return {

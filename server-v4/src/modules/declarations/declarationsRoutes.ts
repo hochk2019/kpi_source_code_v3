@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { DomainModule } from '../../app/domain-module.js';
 import { validateBody } from '../../middleware/validateBody.js';
 import type { AuthStore } from '../auth/authStore.js';
+import { allowPublicViewer } from '../auth/publicViewer.js';
 import { DeclarationsController } from './declarationsController.js';
 import { DeclarationsAlertsService } from './declarationsAlertsService.js';
 import { DeclarationsCoMonitoringService } from './declarationsCoMonitoringService.js';
@@ -195,14 +196,14 @@ export function buildDeclarationsRouter(
   router.get('/imports/jobs/:jobId', (req, res) => void importJobsController.readImportJob(req, res));
   router.get('/imports/ecus-jobs/:jobId', (req, res) => void controller.readEcusImportJob(req, res));
   router.get('/imports/ecus-activity-log', (req, res) => void controller.readEcusSyncActivityLog(req, res));
-  router.get('/imports/search', (req, res) => void controller.searchImportDeclarations(req, res));
-  router.get('/imports/deleted-declarations', (req, res) =>
+  router.get('/imports/search', allowPublicViewer, (req, res) => void controller.searchImportDeclarations(req, res));
+  router.get('/imports/deleted-declarations', allowPublicViewer, (req, res) =>
     void controller.listDeletedDeclarations(req, res),
   );
   router.post('/imports/delete', (req, res) => void lifecycleController.deleteDeclarations(req, res));
   router.post('/imports/restore', (req, res) => void lifecycleController.restoreDeclarations(req, res));
   router.post('/imports/duplicates/resolve', (req, res) => void lifecycleController.resolveDuplicates(req, res));
-  router.get('/imports/duplicates/marks', (req, res) => void lifecycleController.readDuplicateMarks(req, res));
+  router.get('/imports/duplicates/marks', allowPublicViewer, (req, res) => void lifecycleController.readDuplicateMarks(req, res));
   router.get('/imports/co-codes', (req, res) => void controller.readCoCodeConfig(req, res));
   router.put('/imports/co-codes', (req, res) => void controller.updateCoCodeConfig(req, res));
   router.get('/imports/co-discrepancy', (req, res) => void controller.readCoDiscrepancy(req, res));
@@ -210,7 +211,7 @@ export function buildDeclarationsRouter(
   router.put('/imports/co-discrepancy/config', validateBody(coMonitoringConfigSchema), (req, res) =>
     void controller.updateCoDiscrepancyConfig(req, res),
   );
-  router.get('/imports/alerts', (req, res) => void controller.listImportAlerts(req, res));
+  router.get('/imports/alerts', allowPublicViewer, (req, res) => void controller.listImportAlerts(req, res));
   router.get('/imports/alerts/config', (req, res) => void controller.readImportAlertConfig(req, res));
   router.put('/imports/alerts/config', validateBody(alertConfigSchema), (req, res) => void controller.updateImportAlertConfig(req, res));
   router.post('/imports/alerts/review', validateBody(alertKeysSchema), (req, res) => void controller.markImportAlertsReviewed(req, res));

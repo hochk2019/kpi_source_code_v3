@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { BaseController } from '../../http/BaseController.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
+import { isPublicViewerActor, isPublicViewerRequest, publicViewerActor } from '../auth/publicViewer.js';
 import { DeclarationsAlertsService } from './declarationsAlertsService.js';
 import { DeclarationsCoMonitoringService } from './declarationsCoMonitoringService.js';
 import { DeclarationsEcusSyncService } from './declarationsEcusSyncService.js';
@@ -561,7 +562,9 @@ export class DeclarationsController extends BaseController {
   async listImportAlerts(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req, 'Bạn cần đăng nhập để xem hoặc quản lý cảnh báo tờ khai.');
-      const payload = await this.declarationsAlertsService.listAlerts(actor);
+      const payload = isPublicViewerRequest(req) && isPublicViewerActor(actor)
+        ? await this.declarationsAlertsService.listAlertsPublic(actor)
+        : await this.declarationsAlertsService.listAlerts(actor);
       res.json({ ok: true, ...payload });
     } catch (error) {
       this.handleDeclarationsError(error, res, 'list declaration alerts');
@@ -614,6 +617,9 @@ export class DeclarationsController extends BaseController {
   private async readActor(req: Request, authRequiredMessage: string): Promise<DeclarationActor> {
     const account = await readSessionAccount(this.authStore, readSessionTokenFromRequest(req));
     if (!account) {
+      if (isPublicViewerRequest(req)) {
+        return publicViewerActor();
+      }
       throw new DeclarationsHttpError(401, 'auth_required', authRequiredMessage);
     }
 

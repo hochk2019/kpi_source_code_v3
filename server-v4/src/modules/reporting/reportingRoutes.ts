@@ -3,6 +3,7 @@ import express, { type Request, type Response, type Router } from 'express';
 import type { DomainModule } from '../../app/domain-module.js';
 import type { ReportingProjectionPersistence } from '../../persistence/reportingProjectionPersistence.js';
 import type { AuthStore } from '../auth/authStore.js';
+import { allowPublicViewer } from '../auth/publicViewer.js';
 import { ReportingController } from './reportingController.js';
 import { ReportingRepository, type ReportingRepositoryReaders } from './ReportingRepository.js';
 import { ReportingService } from './reportingService.js';
@@ -31,9 +32,9 @@ export function buildReportingRouter(
     res.json({ ok: true, module: domainModule });
   });
 
-  router.get('/view', (req, res) => void controller.getView(req, res));
+  router.get('/view', allowPublicViewer, (req, res) => void controller.getView(req, res));
   router.get('/observability', (req, res) => void controller.getObservability(req, res));
-  router.get('/aggregates/monthly', (req, res) => void controller.getMonthlyAggregates(req, res));
+  router.get('/aggregates/monthly', allowPublicViewer, (req, res) => void controller.getMonthlyAggregates(req, res));
   router.post('/exports', async (req, res) => {
     const handler = runtime?.exportReport;
     if (typeof handler !== 'function') {

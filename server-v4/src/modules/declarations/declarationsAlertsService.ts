@@ -33,6 +33,19 @@ export class DeclarationsAlertsService {
     });
   }
 
+  /**
+   * Đọc cảnh báo cho khách chỉ-xem (KPI_V4_PUBLIC_VIEWER): cùng payload như
+   * listAlerts nhưng bỏ qua cổng alertsManage — dữ liệu cảnh báo suy ra từ
+   * danh sách tờ khai vốn đã công khai. Chỉ gọi khi isPublicViewerRequest.
+   */
+  async listAlertsPublic(actor: DeclarationActor): Promise<DeclarationAlertsPayload> {
+    const { config, evaluation } = await this.evaluateAndPersist(actor.username, 'read');
+    return buildDeclarationAlertsPayload({
+      config,
+      state: evaluation.state,
+    });
+  }
+
   async readAlertConfig(actor: DeclarationActor): Promise<DeclarationAlertConfigDocument> {
     this.requireAlertsManager(actor);
     return this.readConfig();

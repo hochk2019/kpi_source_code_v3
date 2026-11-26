@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { BaseController } from '../../http/BaseController.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
+import { isPublicViewerRequest, publicViewerActor } from '../auth/publicViewer.js';
 import { ReportingService } from './reportingService.js';
 
 class ReportingHttpError extends Error {
@@ -94,6 +95,10 @@ export class ReportingController extends BaseController {
   private async readActor(req: Request): Promise<{ username: string; role: string; permissions: Record<string, boolean> }> {
     const account = await readSessionAccount(this.authStore, readSessionTokenFromRequest(req));
     if (!account) {
+      if (isPublicViewerRequest(req)) {
+        const viewer = publicViewerActor();
+        return { username: viewer.username, role: viewer.role, permissions: viewer.permissions };
+      }
       throw new ReportingHttpError(401, 'auth_required', 'Bạn cần đăng nhập để xem báo cáo.');
     }
     return { username: account.username, role: account.role, permissions: account.permissions };
