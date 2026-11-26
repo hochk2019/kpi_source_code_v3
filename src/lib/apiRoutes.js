@@ -29,11 +29,6 @@ export const API_V4_ROUTES = Object.freeze({
   filterPresets: Object.freeze({
     base: '/api/v4/filter-presets',
   }),
-  feedbackTraining: Object.freeze({
-    trainingResources: '/api/v4/feedback-training/training-resources',
-    feedback: '/api/v4/feedback-training/feedback',
-    feedbackSummary: '/api/v4/feedback-training/feedback/summary',
-  }),
   reporting: Object.freeze({
     exports: '/api/v4/reporting/exports',
     exportsAudit: '/api/v4/reporting/exports/audit',

@@ -43,8 +43,8 @@ describe("useDataImporterOverview", () => {
     });
     expect(result.current.summaryCards).toEqual([
       { label: "Tổng tờ khai (đang xem)", value: 2 },
-      { label: "Chưa gán nhân viên", value: 1 },
-      { label: "Chưa gán tổ đội", value: 0 },
+      { label: "Chưa gán nhân viên", value: 1, actionKey: "missingStaff" },
+      { label: "Chưa gán tổ đội", value: 0, actionKey: "missingTeam" },
       { label: "Đã rà soát", value: 1 },
       { label: "Cảnh báo chờ xử lý", value: 4 },
     ]);

@@ -524,28 +524,6 @@ const translations = {
     'rules.confirmDelete': 'Xác nhận xóa quy tắc này?',
     'rules.empty': 'Chưa có quy tắc nào',
 
-    // Support Center
-    'support.title': 'Trung tâm hỗ trợ',
-    'support.feedback': 'Góp ý',
-    'support.training': 'Đào tạo',
-    'support.docs': 'Tài liệu',
-    'support.contact': 'Liên hệ',
-    'support.rating': 'Đánh giá',
-    'support.message': 'Nội dung góp ý',
-    'support.send': 'Gửi góp ý',
-    'support.thanks': 'Cảm ơn bạn đã góp ý!',
-    'support.category': 'Danh mục',
-    'support.contactPlaceholder': 'Email hoặc số điện thoại (tùy chọn)',
-    'support.error.saveProgress': 'Không thể lưu tiến độ đào tạo vào localStorage',
-    'support.error.loadResources': 'Không thể tải tài liệu đào tạo',
-    'support.training.duration': 'Thời lượng',
-    'support.training.format': 'Định dạng',
-    'support.training.tags': 'Từ khóa',
-    'support.training.openDoc': 'Mở tài liệu',
-    'support.training.markComplete': 'Đánh dấu đã hoàn thành',
-    'support.training.markIncomplete': 'Đánh dấu chưa hoàn thành',
-    'support.training.completedAt': 'Hoàn thành lúc',
-
     // Data Importer
     'import.title': 'Import dữ liệu',
     'import.upload': 'Tải file lên',

@@ -8,8 +8,6 @@ const Login = React.lazy(() => import('./components/Login.tsx'));
 
 const ChangePasswordDialog = React.lazy(() => import('./components/ChangePasswordDialog.tsx'));
 
-const SupportCenter = React.lazy(() => import('./components/SupportCenter'));
-
 import { getAuth, getViewerAuth, loadSession, logout } from './auth/localAuth.js';
 
 import './App.css';
@@ -135,64 +133,6 @@ export default function App() {
     void loadSharedBootstrap();
 
   }, [auth?.username]);
-
-
-
-  useEffect(() => {
-
-    if (typeof window === 'undefined') {
-
-      return undefined;
-
-    }
-
-    let idleHandle: number | null = null;
-
-    let timeoutId: number | null = null;
-
-    const prefetch = () => {
-
-      import('./components/SupportCenter');
-
-      import('./lib/feedbackClient.js').then((mod) => {
-
-        if (typeof mod.prefetchEngagementData === 'function') {
-
-          mod.prefetchEngagementData();
-
-        }
-
-      });
-
-    };
-
-    if (typeof window.requestIdleCallback === 'function') {
-
-      idleHandle = window.requestIdleCallback(prefetch, { timeout: 2500 });
-
-    } else {
-
-      timeoutId = window.setTimeout(prefetch, 1500);
-
-    }
-
-    return () => {
-
-      if (idleHandle && typeof window.cancelIdleCallback === 'function') {
-
-        window.cancelIdleCallback(idleHandle);
-
-      }
-
-      if (timeoutId) {
-
-        window.clearTimeout(timeoutId);
-
-      }
-
-    };
-
-  }, []);
 
 
 
@@ -401,12 +341,6 @@ export default function App() {
               />
 
               {canShowNotifications(auth) ? <NotificationCenter /> : null}
-
-              <Suspense fallback={null}>
-
-                <SupportCenter currentTabId={activeTab} />
-
-              </Suspense>
 
               <ThemeToggle />
 

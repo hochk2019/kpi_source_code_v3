@@ -19,11 +19,6 @@ vi.mock('@/components/ChangePasswordDialog.jsx', () => ({
   },
 }));
 
-vi.mock('@/components/SupportCenter.jsx', () => ({
-  default: function SupportCenterStub() {
-    return null;
-  },
-}));
 
 vi.mock('@/components/ThemeToggle.jsx', () => ({
   default: function ThemeToggleStub() {

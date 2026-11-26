@@ -536,56 +536,6 @@ export async function enableDemoMode() {
 
   }
 
-  const trainingResources = {
-
-    resources: [
-
-      {
-
-        id: 'guide-1',
-
-        title: 'Quy trình rà soát tờ khai trùng',
-
-        category: 'duplicate',
-
-        progress: 80,
-
-        updatedAt: '2024-09-08T04:00:00.000Z',
-
-      },
-
-      {
-
-        id: 'guide-2',
-
-        title: 'Sử dụng dashboard KPI mới',
-
-        category: 'kpi',
-
-        progress: 55,
-
-        updatedAt: '2024-09-06T06:00:00.000Z',
-
-      },
-
-    ],
-
-  }
-
-  const feedbackSummary = {
-
-    summary: {
-
-      total: 8,
-
-      latestAt: '2024-09-11T09:00:00.000Z',
-
-      averageRating: 4.6,
-
-    },
-
-  }
-
   const notificationHistory = {
 
     events: [
@@ -758,11 +708,8 @@ export async function enableDemoMode() {
 
     dataHealth: dataHealthSummary,
 
-    training: trainingResources,
 
-    feedbackSummary,
 
-    feedbackSubmit: { ok: true },
 
     aiConfig: JSON.parse(bootstrapStore.ai_provider_config_v1),
 
@@ -824,11 +771,8 @@ export async function enableDemoMode() {
 
       if (url.includes('/api/v4/data-health/summary') || url.includes('/api/data-health/summary')) return createResponse(responses.dataHealth)
 
-      if (url.includes('/api/v4/feedback-training/training-resources') || url.includes('/api/training-resources')) return createResponse(responses.training)
 
-      if (url.includes('/api/v4/feedback-training/feedback/summary') || url.includes('/api/feedback/summary')) return createResponse(responses.feedbackSummary)
 
-      if ((url.includes('/api/v4/feedback-training/feedback') || url.includes('/api/feedback')) && method === 'POST') return createResponse(responses.feedbackSubmit)
 
       if (url.includes('/api/v4/ai/config') || url.includes('/api/ai/config')) return createResponse(responses.aiConfig)
 

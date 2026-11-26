@@ -20,11 +20,6 @@ vi.mock('@/components/ChangePasswordDialog.jsx', () => ({
   },
 }));
 
-vi.mock('@/components/SupportCenter.jsx', () => ({
-  default: function SupportCenterStub() {
-    return <button type="button">Support center</button>;
-  },
-}));
 
 vi.mock('@/components/ThemeToggle.jsx', () => ({
   default: function ThemeToggleStub() {
