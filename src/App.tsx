@@ -299,7 +299,7 @@ export default function App() {
 
       <header className="border-b border-ds-border-subtle/80 bg-ds-surface-card/90 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-ds-surface-card/75">
 
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex w-full flex-col gap-3 px-4 py-3 sm:px-6 lg:px-8 lg:flex-row lg:items-center lg:justify-between">
 
           <div className="flex flex-wrap items-center gap-2 text-[0.72rem] font-semibold uppercase tracking-[0.18em] text-ds-text-secondary">
             <span className="rounded-full border border-ds-border-subtle/80 bg-ds-surface-card/70 px-3 py-1">
@@ -416,7 +416,7 @@ export default function App() {
 
 
 
-      <main id="app-main-content" tabIndex={-1} className="px-4 py-6">
+      <main id="app-main-content" tabIndex={-1} className="py-6">
 
         <Suspense fallback={<div className="text-sm text-gray-500 dark:text-gray-400">{t('app.loadingDashboard')}</div>}>
 

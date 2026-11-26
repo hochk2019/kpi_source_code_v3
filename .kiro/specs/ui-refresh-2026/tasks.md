@@ -164,7 +164,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
   Verify: `pnpm run typecheck:server-v4`, `pnpm run lint:server-v4`, `pnpm test:safe:server`,
   `node .cutover/accept-public-viewer-api.mjs` (must end with `0 FAIL`).
 
-- [ ] **0.4 Give the content the full width** (R3, L5). Difficulty LOW.
+- [x] **0.4 Give the content the full width** (R3, L5). Difficulty LOW.
 
   Edit exactly these:
   1. `src/components/KPICalculator.tsx`: the root `div` class

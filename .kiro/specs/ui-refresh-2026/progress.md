@@ -74,3 +74,10 @@ continue from the first unticked task.
 - Nguyen nhan so bo: commit 7b77b35 (hydration) cham rules-editor sau khi nhom B da xanh; nghi effect [version, activeTab] reset activeTab sau ghi. Chua xac nhan co che cu the.
 - Chung cu khong do phien nay: cac file rules-editor/importer khong nam trong diff 0.1-0.3.
 - Da mo bead theo doi. useDataImporterOverview (expectation cu thieu actionKey tu commit 289bb27) da sua xong, 2/2 PASS.
+
+### Task 0.4 — Mo rong vung noi dung (2026-11-27) — DONE
+- Done when: measure-shell dat moi dong be rong va khong-cuon-ngang; sidebar khong cat chu.
+- Verify: build:safe PASS; measure-shell: 1920=1592px (muc 1560), 1440=1112px (muc 1100), khong cuon ngang o moi size; typecheck/lint/vitest appShellUrlState xanh; anh .tmp/ui-refresh/0.4-mst-1920.png da xem — trang MST trai rong, nhan sidebar day du.
+- Edits: 4 diem theo spec + 1 diem lech-chu-nghia da ghi nhan ben duoi.
+- Decision (lech chu nghia, toi thieu): bo px-4 khoi <main> trong App.tsx. Ly do: spec yeu cau 1440>=1100px nhung padding kep (main 16px + KPICalculator 32px moi ben) chi dat 1080px; main chi boc KPICalculator nen padding van duoc dam bao boi lop KPICalculator, mep noi dung trung mep header (32px). Khong lua chon nao khac dat duoc Done when ma khong dung vao style ngoai liet ke.
+- Con lai cho 0.5 (dung pham vi): 3 dong FAIL khach-401 (mst_rows_v2, mst_history_v1, reporting/schedules).

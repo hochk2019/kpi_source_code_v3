@@ -338,7 +338,7 @@ export default function MSTAssignment({ canEdit = true, currentUser = null }: MS
   );
 
   return (
-    <div ref={rootRef} className="p-6 max-w-6xl mx-auto">
+    <div ref={rootRef} className="w-full">
       {isReadOnly && (
         <div className="mb-4 rounded border border-ds-warning/30 bg-ds-warning/10 p-3 text-sm text-ds-warning">
           {t('mst.readonlyWarning')}

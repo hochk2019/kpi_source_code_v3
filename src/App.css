@@ -929,7 +929,7 @@
 
     .ds-app-shell__layout {
       gap: 1.5rem;
-      grid-template-columns: minmax(18rem, 20rem) minmax(0, 1fr);
+      grid-template-columns: 15rem minmax(0, 1fr);
     }
 
     .ds-app-shell__sidebar {
