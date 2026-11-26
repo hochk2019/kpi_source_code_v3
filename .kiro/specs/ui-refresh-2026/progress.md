@@ -89,3 +89,13 @@ continue from the first unticked task.
 - Risk: khách xem được dữ liệu nội bộ (MST, tổ đội, quy tắc, điểm) — đúng quyết định của Lan vì chạy mạng LAN nội bộ; công tắc KPI_V4_PUBLIC_VIEWER vẫn tắt mặc định. Bộ lọc nhanh chỉ lưu localStorage trình duyệt, không chạm server, nhưng vẫn ẩn cho khớp nghiệm thu.
 - Decision: tự quyết — ô nhập lọc/ngày vẫn cho khách dùng vì chỉ lọc dữ liệu đang xem (đúng spec: control chỉ-đọc vô hại được giữ).
 - Next: task 0.6 checkpoint pha 0.
+
+## Task 0.6 — Checkpoint pha 0 — xong 27/11/2026
+
+- Done: chạy pnpm test:safe:all toàn bộ; ghi baseline cho R10.4.
+- Baseline: be rong noi dung truoc pha 0 la 1128px o 1920; sau task 0.4 la 1592px o 1920x1080 va 1112px o 1440x900. dist/assets JS tong 2.742.875 byte tren 45 file.
+- Verify: measure-shell 60 PASS 0 FAIL; test:safe:all 3689 pass / 5 fail / 10 skip tren 3704 test.
+- 5 fail gom: (1) reportViewer.test.jsx — regression do task 0.5, cong isAdmin qua chat, DA SUA trong commit tiep theo bang cach mo cho moi nguoi da dang nhap (chi chan guest), test xanh lai 4/4; (2) v4SavePaths.preservation.hooks + (3) v4SavePaths.bugCondition.hooks + (4) e2e.admin-flows — loi co san tu truoc phien, cung nhom regression hydration tu commit 7b77b35, da co bead theo doi; e2e.admin-flows xac nhan fail ca khi chay voi file truoc task 0.5 (2/2 lan) nen khong phai do pha 0.
+- Risk: 3 test fail co san chua sua — theo doi o bead hydration; khong chan pha 1 vi khong lien quan giao dien moi.
+- Decision: tu quyet — checkpoint duoc ghi nhan voi ghi chu loi co san thay vi dung lai, vi cac loi do khong thuoc pham vi spec va da co bead.
+- Next: Pha 1 nen tang (task 1.1 tokens va font huong C). Khuyen nghi mo phien moi cho pha 1.

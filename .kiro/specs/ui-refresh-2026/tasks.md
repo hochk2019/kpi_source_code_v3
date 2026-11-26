@@ -247,7 +247,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
   `pnpm lint`, `pnpm run build:safe`, restart API and UI,
   `node .cutover/accept-public-viewer-api.mjs`, the measure command above.
 
-- [ ] **0.6 Phase 0 checkpoint.** `pnpm test:safe:all`; the measure command of 0.5 prints
+- [x] **0.6 Phase 0 checkpoint.** `pnpm test:safe:all`; the measure command of 0.5 prints
   `0 FAIL`. Record in `progress.md` the before and after content widths and the size of
   `dist/assets` (total bytes of `.js` files) as the baseline for R10.4. Continue with Phase 1.
 
