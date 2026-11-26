@@ -279,6 +279,15 @@ Source set: `docs/ux-improvement-backlog.md`
 
 - No open child tasks currently tracked in BD for epic `cng-7z0` (epic closed).
 
+- Reconciled again on 2026-11-26 after committing the import-list, filter-presets and guest-view work (commits `20a7337`, `8bc2c32`, `289bb27`, local only) and opening epic `cng-7ft6` for spec `.kiro/specs/ui-refresh-2026` (skill `.devin/skills/kpi-ui-craft`, 3 mockups in `mockups/`, handoff prompt in `handoff-prompt.md`).
+- `cng-7ft6` (P2, epic, OPEN) - Lam moi giao dien 2026: don nen, khung trang moi theo huong Lan chon, gop Tong quan KPI vao Bao cao KPI, ra tung man.
+- `cng-7ft6.1` (P2, task, OPEN) - ui-refresh 0.1: an chuong thong bao khi chua dang nhap hoac khong co quyen notificationView (khach dang goi 401).
+- `cng-7ft6.2` (P2, task, OPEN) - ui-refresh 0.2: go Ho tro va Dao tao khoi giao dien (SupportCenter, feedbackClient, prefetch, demoMode).
+- `cng-7ft6.3` (P2, task, OPEN) - ui-refresh 0.3: go module feedback-training khoi may chu v4 (luon 503); khong dung migration.
+- `cng-7ft6.4` (P2, task, OPEN) - ui-refresh 0.4: bo cac gioi han max-width, sidebar 15rem; do bang `.cutover/measure-shell.mjs` (baseline 48 PASS, 12 FAIL; noi dung 1128px o 1920).
+- `cng-7ft6.5` (P2, task, OPEN) - ui-refresh 0.5: Lan chot mo chi-doc cho khach (he thong chi chay LAN): them 4 key shared-sync (mst_rows_v2, mst_history_v1, kpi_adjustments_v1, kpi_adjustment_settings_v1) va GET rules/history; audit_logs_v1 va reporting/schedules van dong, frontend ngung goi.
+- `cng-7ft6.6` (P2, task, OPEN) - ui-refresh pha 1 den 4: huong C Ben cang da chot, font Source Sans 3 tu public/fonts; tach bead theo tung task khi bat dau; gom gop Tong quan vao Bao cao KPI, Tong quan tuong tac (xep hang nhan vien, top cong ty, cong ty moi, tooltip bieu do), lam moi 4 view con lai, nghiem thu acceptance.md.
+
 ## Reconciliation Workflow
 
 - Before ending a session, compare `bd ready --json`, `task.md`, and this file.

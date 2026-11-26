@@ -2270,3 +2270,20 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 - Risk: con sot biet truoc — `/alerts/notifications*` 401 (chuong ca nhan, co y khoa) va `/feedback-training/*` 503 (runtime chua noi, lane khac). Guest chi thay tab Danh sach; tat ca mutation van 401.
 - Decision: mo alerts bang service method rieng + `isPublicViewerActor` de user that khong alertsManage KHONG bypass; khong mo `alerts/config`/`review`. Sync-config gate theo permission `canManageSync` thay vi role (sua luon noise 401 cua nhan vien quyen thap).
 - Next: cho Lan nghiem thu tay → commit cuc bo. Bead `cng-0jr.13` da dong phien truoc; phien nay la phan hoan thien cung bead.
+
+## Active Slice — ui-refresh-2026 (2026-11-26)
+
+- Active Slice: epic `cng-7ft6`, spec `.kiro/specs/ui-refresh-2026` (requirements, design, tasks, mockups, handoff-prompt). Next ready task: 0.1 (`cng-7ft6.1`).
+- Done: commit cuc bo 3 commit (`20a7337` filter-presets, `8bc2c32` guest backend, `289bb27` import-list UI + guest view); viet skill hop nhat `.devin/skills/kpi-ui-craft/SKILL.md` (emil-design-eng + Vercel web-interface-guidelines + taste-skill + frontend-design, chinh cho app nghiep vu); dung 3 ban mau `mockups/index.html` (A So cai, B Buong dieu hanh, C Ben cang; 2 man: To khai, Bao cao KPI da gop); viet spec + prompt giao viec; them `.cutover/measure-shell.mjs`; AGENTS.md muc 12 tro toi skill moi.
+- Verify: mockup chup 6 anh 1440x900, 0 loi console, font tai duoc, khong cuon ngang; `node .cutover/measure-shell.mjs` baseline `48 PASS, 12 FAIL` (noi dung 1128px o 1920, 1000px o 1440; khach gap 7 request loi: notifications x2, feedback-training x2, mst_rows_v2, mst_history_v1, reporting/schedules).
+- Risk: 1.2a/1.2b/1.3/2.2 la task kho (dung model manh, ra diff tay). Mockup chi la ban ve desktop, khong phai code that. `.gitignore` va `data/storage.sqlite` (staged delete) con nguyen tu phien truoc, chua commit.
+- Decision: Lan da chot L1 an chuong voi khach, L2 go han Ho tro va Dao tao, L3 cho gop bao cao, L4 chon huong tu 3 ban mau. Con mo: D1 huong thiet ke, D2 font, D3 ten muc To khai, D4 theme mac dinh, D5 trang khach khong doc duoc.
+- Next: giao task 0.1 → 0.4 cho model thuc thi bang `handoff-prompt.md`; Lan xem mockup va chot D1, D2, D5.
+
+## Handoff — ui-refresh-2026 spec chot lai sau quyet dinh cua Lan (2026-11-26)
+
+- Done: Lan chot huong C Ben cang, mo chi-doc cho khach o Gan MST / To doi / Quy tac / Diem cong tru (LAN noi bo), doi ten "Gan MST va Dai ly", muc menu "To khai", theme theo may, Tong quan tuong tac (xep hang nhan vien theo KPI hoac to khai, so nguoi tuy chon, tooltip bieu do, top cong ty, cong ty moi), lam moi ca 4 view con lai cua Bao cao KPI, cho phep commit cuc bo sau moi task. Da viet lai requirements/design/tasks (35 task, 0.1 den 4.4), them `progress.md` (so cai), `handoff-prompt.md` (mot prompt duy nhat), skill `.devin/skills/kpi-delivery-workflow` (duc ket obra/superpowers + mattpocock/skills), tai san font Source Sans 3 vao `public/fonts/`, cap nhat mockup C co tuong tac.
+- Verify: mockup C chup lai 1440x900, doi tieu chi + doi so nguoi + hover tooltip chay dung, 0 loi console; `node .cutover/measure-shell.mjs --tabs mst-hq,teams,rules,adjustments,reports` liet ke du 11 request khach bi tu choi (da ghi vao progress.md); `pnpm bd:check` OK.
+- Risk: 1.2a, 1.2b, 1.3, 2.2 la task kho voi model yeu; 0.5 lien quan bao mat (chi mo dung danh sach o design.md muc 5); 2.5 phu thuoc ten truong to khai (task bat buoc doc tu config, khong tu dat).
+- Decision: font tu host khong them thu vien; khach khong co view Lich gui bao cao (chua email nguoi nhan); `KPI_V4_PUBLIC_VIEWER` van tat mac dinh; viet "Gan MST va Dai ly" kieu cau thuong.
+- Next: Lan dan prompt trong `handoff-prompt.md` cho model thuc thi; no bat dau tu task 0.1.

@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản mẫu giao diện KPI — 3 hướng</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ===== Bộ token của từng hướng. Task 1.1 trong tasks.md chép đúng khối của hướng được chọn. ===== */
+.app[data-dir="a"] { /* A — Sổ cái: sáng, phẳng, bảng là trung tâm */
+  --font: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --bg: #f5f6f8; --surface: #ffffff; --surface-2: #f0f2f5;
+  --text: #171a1f; --text-2: #454b55; --muted: #6b7280; --line: #e1e4e9; --line-strong: #c9ced6;
+  --accent: #c9961a; --accent-ink: #7a5600; --on-accent: #1c1500; --accent-soft: #fbf3dc;
+  --nav-bg: #ffffff; --nav-text: #454b55; --nav-active-bg: #fbf3dc; --nav-active-text: #7a5600; --nav-line: #e1e4e9;
+  --ok: #17703b; --warn: #9a5b00; --bad: #b3261e; --warn-soft: #fdf1dc; --bad-soft: #fbe9e7; --ok-soft: #e6f4ea;
+  --radius: 6px; --radius-lg: 8px; --row-h: 38px; --fs: 14px; --fs-table: 13px; --gutter: 20px; --nav-w: 216px;
+}
+.app[data-dir="b"] { /* B — Buồng điều hành: tối, vàng thương hiệu, menu ngang */
+  --font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --bg: #15171b; --surface: #1c1f25; --surface-2: #23272e;
+  --text: #e9ebee; --text-2: #b6bcc6; --muted: #8a919d; --line: #2c3039; --line-strong: #3b414c;
+  --accent: #e2b23c; --accent-ink: #e9c15a; --on-accent: #1c1500; --accent-soft: #2e2817;
+  --nav-bg: #1c1f25; --nav-text: #b6bcc6; --nav-active-bg: #2e2817; --nav-active-text: #e9c15a; --nav-line: #2c3039;
+  --ok: #5fc48a; --warn: #e9b35a; --bad: #f08a80; --warn-soft: #33290f; --bad-soft: #3a1d1a; --ok-soft: #16301f;
+  --radius: 4px; --radius-lg: 6px; --row-h: 36px; --fs: 14px; --fs-table: 13px; --gutter: 20px; --nav-w: 0px;
+}
+.app[data-dir="c"] { /* C — Bến cảng: sáng, thanh điều hướng xanh hải quân, thoáng hơn */
+  --font: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --bg: #eef2f6; --surface: #ffffff; --surface-2: #e8eef4;
+  --text: #0f2233; --text-2: #3c4d5e; --muted: #64748b; --line: #dbe3ec; --line-strong: #bccad8;
+  --accent: #0b6591; --accent-ink: #0b6591; --on-accent: #ffffff; --accent-soft: #e2f0f7;
+  --nav-bg: #0f2a43; --nav-text: #b9c9d9; --nav-active-bg: #1c4266; --nav-active-text: #ffffff; --nav-line: #0f2a43;
+  --ok: #17703b; --warn: #9a5b00; --bad: #b3261e; --warn-soft: #fdf1dc; --bad-soft: #fbe9e7; --ok-soft: #e6f4ea;
+  --radius: 8px; --radius-lg: 12px; --row-h: 44px; --fs: 15px; --fs-table: 14px; --gutter: 24px; --nav-w: 76px;
+}
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: #0c0d0f; font-family: "Segoe UI", system-ui, sans-serif; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent, #c9961a); outline-offset: 2px; }
+
+/* Thanh chọn bản mẫu (không thuộc thiết kế) */
+.switch { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 8px 14px; color: #d6d9de; font-size: 13px; }
+.switch b { color: #fff; font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid #3a3f48; border-radius: 6px; overflow: hidden; }
+.seg button { background: transparent; border: 0; padding: 6px 12px; color: #c3c7ce; }
+.seg button[aria-pressed="true"] { background: #e2b23c; color: #1c1500; font-weight: 600; }
+.switch .note { margin-left: auto; color: #8a919d; }
+
+/* Khung ứng dụng */
+.app { height: calc(100vh - 46px); display: grid; background: var(--bg); color: var(--text); font-family: var(--font); font-size: var(--fs); line-height: 1.45; }
+.app[data-dir="a"], .app[data-dir="c"] { grid-template: "brand top" 52px "nav main" 1fr / var(--nav-w) 1fr; }
+.app[data-dir="b"] { grid-template: "brand nav top" 52px "main main main" 1fr / auto 1fr auto; }
+.brand { grid-area: brand; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: var(--nav-bg); border-bottom: 1px solid var(--nav-line); border-right: 1px solid var(--nav-line); font-weight: 600; white-space: nowrap; }
+.brand .mark { width: 26px; height: 26px; border-radius: 6px; background: #c9961a; color: #1c1500; display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; }
+.app[data-dir="c"] .brand { justify-content: center; padding: 0; color: #fff; }
+.app[data-dir="c"] .brand .name { display: none; }
+.app[data-dir="b"] .brand { border-right: 0; }
+.top { grid-area: top; display: flex; align-items: center; gap: 10px; padding: 0 var(--gutter); background: var(--surface); border-bottom: 1px solid var(--line); }
+.app[data-dir="b"] .top { background: var(--nav-bg); padding-left: 8px; }
+.top h1 { font-size: 17px; font-weight: 600; margin: 0; margin-right: auto; }
+.app[data-dir="b"] .top h1 { display: none; }
+.cmd { display: flex; align-items: center; gap: 8px; height: 32px; min-width: 220px; padding: 0 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); font-size: 13px; }
+.cmd kbd { margin-left: auto; font: inherit; font-size: 11px; border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 5px; }
+.ghost { height: 32px; padding: 0 10px; background: transparent; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text-2); font-size: 13px; transition: background-color 120ms ease, transform 120ms var(--ease-out); }
+.ghost:hover { background: var(--surface-2); }
+.ghost:active, .primary:active, .nav a:active { transform: scale(0.97); }
+.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Điều hướng */
+.nav { grid-area: nav; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; background: var(--nav-bg); border-right: 1px solid var(--nav-line); overflow: auto; }
+.nav a { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: var(--radius); color: var(--nav-text); text-decoration: none; font-size: 14px; white-space: nowrap; transition: background-color 120ms ease, transform 120ms var(--ease-out); }
+.nav a:hover { background: color-mix(in srgb, var(--nav-active-bg) 55%, transparent); }
+.nav a[aria-current="page"] { background: var(--nav-active-bg); color: var(--nav-active-text); font-weight: 600; }
+.nav .sep { height: 1px; background: var(--nav-line); margin: 8px 4px; }
+.nav .grow { flex: 1; }
+.app[data-dir="b"] .nav { flex-direction: row; align-items: center; padding: 0 8px; border-right: 0; border-bottom: 1px solid var(--nav-line); gap: 2px; }
+.app[data-dir="b"] .nav a { height: 32px; }
+.app[data-dir="b"] .nav .sep { width: 1px; height: 20px; margin: 0 6px; background: var(--line-strong); }
+.app[data-dir="b"] .nav .icon { display: none; }
+.app[data-dir="c"] .nav { padding: 10px 6px; gap: 4px; }
+.app[data-dir="c"] .nav a { flex-direction: column; justify-content: center; gap: 3px; height: 56px; padding: 0 2px; font-size: 11px; white-space: normal; text-align: center; line-height: 1.15; }
+.app[data-dir="c"] .nav a .icon { width: 20px; height: 20px; }
+.app[data-dir="c"] .nav .sep { background: #24486b; }
+
+/* Nội dung */
+main { grid-area: main; overflow: auto; padding: 14px var(--gutter) 0; display: flex; flex-direction: column; min-width: 0; }
+.screen { display: none; flex-direction: column; flex: 1; min-height: 0; }
+.app[data-screen="list"] .screen[data-s="list"], .app[data-screen="report"] .screen[data-s="report"] { display: flex; }
+.subhead { display: flex; align-items: flex-end; gap: 16px; border-bottom: 1px solid var(--line); }
+.app[data-dir="b"] .subhead::before { content: attr(data-title); font-size: 17px; font-weight: 600; padding-bottom: 8px; margin-right: 8px; }
+.tabs { display: flex; gap: 4px; }
+.tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 8px 10px; color: var(--text-2); margin-bottom: -1px; }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.subhead .right { margin-left: auto; display: flex; gap: 8px; padding-bottom: 6px; align-items: center; }
+.guest { font-size: 13px; color: var(--muted); }
+.strip { display: flex; flex-wrap: wrap; margin: 12px 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.strip > * { flex: 1 1 150px; padding: 10px 16px; border: 0; border-right: 1px solid var(--line); background: transparent; text-align: left; }
+.strip > *:last-child { border-right: 0; }
+.strip button:hover { background: var(--surface-2); }
+.strip .k { display: block; font-size: 12px; color: var(--muted); }
+.strip .v { display: block; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.strip .v small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+.strip .v.warn { color: var(--warn); } .strip .v.bad { color: var(--bad); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.search { display: flex; align-items: center; gap: 8px; height: 34px; flex: 1 1 260px; max-width: 420px; padding: 0 10px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--muted); }
+.search input { border: 0; outline: 0; background: transparent; width: 100%; color: var(--text); }
+.toolbar .ghost { height: 34px; display: inline-flex; align-items: center; gap: 6px; background: var(--surface); }
+.toolbar .push { margin-left: auto; }
+.primary { height: 34px; padding: 0 14px; border: 0; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 600; transition: transform 120ms var(--ease-out), filter 120ms ease; }
+.primary:hover { filter: brightness(1.06); }
+.tablewrap { flex: 1; min-height: 0; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+table { width: 100%; border-collapse: collapse; font-size: var(--fs-table); }
+th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-weight: 500; color: var(--text-2); height: 34px; padding: 0 12px; border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
+td { height: var(--row-h); padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.code { font-variant-numeric: tabular-nums; font-weight: 500; }
+td.wide { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+tbody tr:hover td { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+.badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge.ok { color: var(--ok); background: var(--ok-soft); } .badge.warn { color: var(--warn); background: var(--warn-soft); } .badge.bad { color: var(--bad); background: var(--bad-soft); }
+.dim { color: var(--muted); }
+.foot { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; background: var(--surface); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); font-size: 13px; color: var(--text-2); margin-bottom: 14px; }
+.foot .push { margin-left: auto; }
+
+/* Báo cáo */
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px 16px; min-width: 0; }
+.panel h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+.chart { width: 100%; height: 190px; display: block; }
+.chart .axis { stroke: var(--line); stroke-width: 1; } .chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.chart .line2 { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 4; } .chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.bars { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 10px; align-items: center; font-size: 13px; }
+.bars .bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.bars .bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.bars .n { font-variant-numeric: tabular-nums; }
+.todo { list-style: none; margin: 0; padding: 0; }
+.todo li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.todo li:last-child { border-bottom: 0; }
+.todo a { margin-left: auto; color: var(--accent-ink); font-size: 13px; }
+@media (max-width: 1023px) { .grid2 { grid-template-columns: 1fr; } .cmd { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.strip .v small.up { color: var(--ok); }
+.phead { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.phead h2 { margin: 0; margin-right: auto; }
+.seg2 { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; font-size: 13px; }
+.seg2 button { border: 0; background: transparent; padding: 4px 10px; color: var(--text-2); }
+.seg2 button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.panel select { height: 28px; font: inherit; font-size: 13px; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 0 6px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.chartbox { position: relative; height: 200px; }
+.chartbox svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.chartbox .grid { stroke: var(--line); } .chartbox .cur { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.chartbox .prev { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.chartbox .area { fill: var(--accent); opacity: 0.08; }
+.chartbox text { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.chartbox .dot { fill: var(--surface); stroke: var(--accent); stroke-width: 2; transition: r 120ms var(--ease-out); }
+.chartbox .hit { fill: transparent; cursor: pointer; }
+.chartbox .hit:hover + .dot, .chartbox .hit:focus + .dot { r: 6; }
+.chartbox .guide { stroke: var(--line-strong); stroke-dasharray: 3 3; opacity: 0; }
+.rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: r; }
+.rank li { counter-increment: r; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 6px; border-radius: var(--radius); font-size: 14px; cursor: default; transition: background-color 120ms ease; }
+.rank li:hover { background: var(--surface-2); }
+.rank li::before { content: counter(r); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.rank .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank .nm small { color: var(--muted); margin-left: 6px; }
+.rank .val { font-variant-numeric: tabular-nums; font-weight: 600; }
+.rank .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.rank .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transform-origin: left; transition: width 200ms var(--ease-out); }
+.rank .new { font-size: 11px; color: var(--ok); background: var(--ok-soft); border-radius: 999px; padding: 0 6px; margin-left: 6px; }
+.stack { display: flex; height: 10px; border-radius: 5px; overflow: hidden; }
+.stack i { background: var(--accent); } .stack b { background: var(--line-strong); }
+.legend { display: flex; gap: 14px; margin-top: 8px; font-size: 13px; color: var(--text-2); }
+.legend i, .legend b { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; background: var(--accent); } .legend b { background: var(--line-strong); }
+.tip { position: fixed; z-index: 10; pointer-events: none; opacity: 0; transform: translateY(4px) scale(0.98); transition: opacity 120ms ease, transform 120ms var(--ease-out); background: #0f2233; color: #fff; font: 13px/1.4 "Source Sans 3", "Segoe UI", sans-serif; padding: 8px 10px; border-radius: 8px; box-shadow: 0 8px 24px rgb(15 34 51 / 0.25); max-width: 260px; }
+.tip.on { opacity: 1; transform: none; }
+.tip b { display: block; font-weight: 600; margin-bottom: 2px; } .tip span { display: block; color: #c6d3df; }
+@media (max-width: 1100px) { .grid3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></symbol>
+  <symbol id="i-rule" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-pm" viewBox="0 0 24 24"><path d="M12 4v8M8 8h8M8 18h8"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h4l3-8 4 16 3-8h6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+</svg>
+
+<div class="switch">
+  <b>Hướng thiết kế</b>
+  <span class="seg" id="dirs">
+    <button data-v="a" aria-pressed="true">A · Sổ cái</button>
+    <button data-v="b" aria-pressed="false">B · Buồng điều hành</button>
+    <button data-v="c" aria-pressed="false">C · Bến cảng (Lan đã chọn)</button>
+  </span>
+  <b>Màn hình</b>
+  <span class="seg" id="screens">
+    <button data-v="list" aria-pressed="true">Tờ khai</button>
+    <button data-v="report" aria-pressed="false">Báo cáo KPI (đã gộp Tổng quan)</button>
+  </span>
+  <span class="note">Bản mẫu tĩnh, dữ liệu minh hoạ</span>
+</div>
+
+<div class="app" id="app" data-dir="a" data-screen="list">
+  <div class="brand"><span class="mark">GL</span><span class="name">Golden Logistics KPI</span></div>
+
+  <nav class="nav" aria-label="Điều hướng chính">
+    <a href="#" data-go="report"><svg class="icon"><use href="#i-chart"/></svg>Báo cáo KPI</a>
+    <a href="#" data-go="list" aria-current="page"><svg class="icon"><use href="#i-file"/></svg>Tờ khai</a>
+    <a href="#"><svg class="icon"><use href="#i-link"/></svg>Gán MST và Đại lý</a>
+    <div class="sep"></div>
+    <a href="#"><svg class="icon"><use href="#i-users"/></svg>Tổ đội</a>
+    <a href="#"><svg class="icon"><use href="#i-rule"/></svg>Quy tắc KPI</a>
+    <a href="#"><svg class="icon"><use href="#i-pm"/></svg>Điểm cộng trừ</a>
+    <div class="grow"></div>
+    <div class="sep"></div>
+    <a href="#"><svg class="icon"><use href="#i-pulse"/></svg>Sức khoẻ dữ liệu</a>
+    <a href="#"><svg class="icon"><use href="#i-shield"/></svg>Quản trị</a>
+  </nav>
+
+  <header class="top">
+    <h1 id="title">Tờ khai</h1>
+    <button class="cmd" aria-label="Tìm lệnh"><svg class="icon"><use href="#i-search"/></svg>Tìm lệnh…<kbd>Ctrl K</kbd></button>
+    <button class="ghost">Giao diện tối</button>
+    <button class="ghost">Đăng nhập</button>
+  </header>
+
+  <main id="main">
+    <!-- ===== Màn Tờ khai ===== -->
+    <section class="screen" data-s="list">
+      <div class="subhead" data-title="Tờ khai">
+        <div class="tabs" role="tablist">
+          <button role="tab" aria-selected="true">Danh sách</button>
+          <button role="tab" aria-selected="false">Nhập dữ liệu</button>
+          <button role="tab" aria-selected="false">Cài đặt</button>
+        </div>
+        <div class="right"><span class="guest">Bạn đang xem ở chế độ khách. Đăng nhập để chỉnh sửa.</span></div>
+      </div>
+      <div class="strip">
+        <div><span class="k">Tổng tờ khai</span><span class="v">370<small>218 nhập, 152 xuất</small></span></div>
+        <button aria-label="Lọc 12 tờ khai chưa gán nhân viên"><span class="k">Chưa gán nhân viên</span><span class="v warn">12</span></button>
+        <button aria-label="Lọc 5 tờ khai chưa gán tổ đội"><span class="k">Chưa gán tổ đội</span><span class="v warn">5</span></button>
+        <button aria-label="Lọc 3 tờ khai có cảnh báo"><span class="k">Cảnh báo</span><span class="v bad">3</span></button>
+        <div><span class="k">Điểm KPI trong kỳ</span><span class="v">1.284,5</span></div>
+      </div>
+      <div class="toolbar">
+        <label class="search"><svg class="icon"><use href="#i-search"/></svg><input placeholder="Tìm số tờ khai, MST, tên công ty…" aria-label="Tìm tờ khai"></label>
+        <button class="ghost">Tháng 11/2026 <svg class="icon"><use href="#i-down"/></svg></button>
+        <button class="ghost">Bộ lọc <svg class="icon"><use href="#i-down"/></svg></button>
+        <button class="ghost">Hiển thị <svg class="icon"><use href="#i-down"/></svg></button>
+        <button class="primary push">Xuất Excel</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Số tờ khai</th><th>Ngày đăng ký</th><th>Loại hình</th><th>MST</th><th>Doanh nghiệp</th><th>Nhân viên</th><th>Tổ đội</th><th class="num">Mục hàng</th><th class="num">Điểm KPI</th><th>Trạng thái</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="foot"><span>370 tờ khai</span><span class="push">15 dòng mỗi trang</span><button class="ghost">Trước</button><span>1 / 25</span><button class="ghost">Sau</button></div>
+    </section>
+
+    <!-- ===== Màn Báo cáo KPI (gộp Tổng quan) ===== -->
+    <section class="screen" data-s="report">
+      <div class="subhead" data-title="Báo cáo KPI">
+        <div class="tabs" role="tablist">
+          <button role="tab" aria-selected="true">Tổng quan</button>
+          <button role="tab" aria-selected="false">Theo tổ đội</button>
+          <button role="tab" aria-selected="false">Theo nhân viên</button>
+          <button role="tab" aria-selected="false">Điểm cộng trừ</button>
+          <button role="tab" aria-selected="false">Lịch gửi báo cáo</button>
+        </div>
+        <div class="right">
+          <button class="ghost">Tháng 11/2026 <svg class="icon"><use href="#i-down"/></svg></button>
+          <button class="ghost">Tất cả tổ đội <svg class="icon"><use href="#i-down"/></svg></button>
+          <button class="primary">Xuất báo cáo</button>
+        </div>
+      </div>
+      <div class="strip">
+        <div><span class="k">Tổng tờ khai</span><span class="v">370<small class="up">+4,1% so với tháng 10</small></span></div>
+        <div><span class="k">Điểm KPI</span><span class="v">1.284,5<small class="up">+6,2%</small></span></div>
+        <div><span class="k">Điểm cộng trừ</span><span class="v">+18,0<small>7 đã duyệt, 2 chờ duyệt</small></span></div>
+        <button aria-label="Xem 6 doanh nghiệp mới trong kỳ"><span class="k">Doanh nghiệp</span><span class="v">64<small class="up">6 mới trong kỳ</small></span></button>
+        <div><span class="k">Tờ khai đã gán đủ</span><span class="v">95,4%<small>353 trên 370</small></span></div>
+      </div>
+      <div class="grid2">
+        <div class="panel">
+          <div class="phead"><h2>Xu hướng 6 tháng</h2>
+            <span class="seg2" id="trendMetric"><button data-v="kpi" aria-pressed="true">Điểm KPI</button><button data-v="decls" aria-pressed="false">Tờ khai</button></span>
+          </div>
+          <div class="chartbox" id="trend"></div>
+        </div>
+        <div class="panel">
+          <h2>Việc cần xử lý</h2>
+          <ul class="todo">
+            <li><span class="badge warn">12</span>tờ khai chưa gán nhân viên<a href="#" data-go="list">Mở danh sách</a></li>
+            <li><span class="badge warn">5</span>tờ khai chưa gán tổ đội<a href="#" data-go="list">Mở danh sách</a></li>
+            <li><span class="badge bad">3</span>cảnh báo tờ khai chưa rà soát<a href="#" data-go="list">Rà soát</a></li>
+            <li><span class="badge ok">2</span>đề xuất cộng trừ điểm chờ duyệt<a href="#">Duyệt</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="grid3">
+        <div class="panel">
+          <div class="phead"><h2>Nhân viên dẫn đầu</h2>
+            <span class="seg2" id="staffMetric"><button data-v="kpi" aria-pressed="true">Điểm KPI</button><button data-v="decls" aria-pressed="false">Tờ khai</button></span>
+            <select id="staffCount" aria-label="Số nhân viên hiển thị"><option value="5">5 người</option><option value="10">10 người</option></select>
+          </div>
+          <ol class="rank" id="staff"></ol>
+        </div>
+        <div class="panel">
+          <div class="phead"><h2>Doanh nghiệp nhiều tờ khai nhất</h2>
+            <select id="coCount" aria-label="Số doanh nghiệp hiển thị"><option value="5">5 công ty</option><option value="8">8 công ty</option></select>
+          </div>
+          <ol class="rank" id="companies"></ol>
+        </div>
+        <div class="panel">
+          <h2>Điểm KPI theo tổ đội</h2>
+          <ol class="rank" id="teams"></ol>
+          <h2 style="margin-top:16px">Cơ cấu tờ khai</h2>
+          <div class="stack" role="img" aria-label="218 tờ khai nhập, 152 tờ khai xuất"><i style="width:58.9%" title="Nhập: 218 tờ khai (58,9%)"></i><b style="width:41.1%" title="Xuất: 152 tờ khai (41,1%)"></b></div>
+          <div class="legend"><span><i></i>Nhập 218</span><span><b></b>Xuất 152</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="tip" id="tip" role="status"></div>
+
+<script>
+const data = [
+  ["106512340011","03/11/2026","A11","0312345671","Công ty TNHH Dệt May Hoà Bình","Nguyễn Thị Hạnh","Tổ 1",4,"3,5","ok"],
+  ["106512340012","03/11/2026","E31","0309876542","Công ty CP Nhựa Kỹ Thuật Phương Nam","Trần Quốc Bảo","Tổ 2",12,"6,0","ok"],
+  ["106512340013","04/11/2026","A12","0301122334","Công ty TNHH Thiết Bị Điện Sao Mai","","",2,"2,0","warn1"],
+  ["306512340014","04/11/2026","B11","0314455667","Công ty TNHH Gỗ Nội Thất Tân Phú","Lê Minh Châu","Tổ 1",7,"4,5","ok"],
+  ["106512340015","05/11/2026","A11","0312345671","Công ty TNHH Dệt May Hoà Bình","Nguyễn Thị Hạnh","Tổ 1",1,"1,5","ok"],
+  ["106512340016","05/11/2026","E21","0307788990","Công ty CP Cơ Khí Chính Xác Đông Á","Phạm Thu Trang","",9,"5,0","warn2"],
+  ["306512340017","06/11/2026","E62","0316677889","Công ty TNHH Bao Bì Giấy Việt Hưng","Trần Quốc Bảo","Tổ 2",3,"3,0","bad"],
+  ["106512340018","06/11/2026","A41","0302233445","Công ty TNHH Hoá Chất Công Nghiệp An Phát","Đỗ Văn Khoa","Tổ 3",15,"7,5","ok"],
+  ["306512340019","07/11/2026","B11","0314455667","Công ty TNHH Gỗ Nội Thất Tân Phú","Lê Minh Châu","Tổ 1",5,"4,0","ok"],
+  ["106512340020","07/11/2026","A11","0305566778","Công ty CP Thực Phẩm Sạch Miền Tây","","",6,"4,0","warn1"],
+  ["106512340021","10/11/2026","E31","0309876542","Công ty CP Nhựa Kỹ Thuật Phương Nam","Trần Quốc Bảo","Tổ 2",11,"6,0","ok"],
+  ["306512340022","10/11/2026","E52","0318899001","Công ty TNHH Linh Kiện Điện Tử Bắc Sơn","Vũ Hải Yến","Tổ 4",8,"5,0","ok"],
+  ["106512340023","11/11/2026","A12","0301122334","Công ty TNHH Thiết Bị Điện Sao Mai","Phạm Thu Trang","Tổ 3",2,"2,0","ok"],
+  ["106512340024","11/11/2026","A11","0312345671","Công ty TNHH Dệt May Hoà Bình","Nguyễn Thị Hạnh","Tổ 1",3,"3,0","ok"],
+  ["306512340025","12/11/2026","B13","0316677889","Công ty TNHH Bao Bì Giấy Việt Hưng","Đỗ Văn Khoa","Tổ 3",4,"3,5","ok"],
+];
+const status = { ok: ['ok', 'Đã gán'], warn1: ['warn', 'Chưa gán nhân viên'], warn2: ['warn', 'Chưa gán tổ đội'], bad: ['bad', 'Cảnh báo'] };
+document.getElementById('rows').innerHTML = data.map(r => `<tr>
+  <td class="code">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="code">${r[3]}</td><td class="wide" title="${r[4]}">${r[4]}</td>
+  <td>${r[5] || '<span class="dim">Chưa gán</span>'}</td><td>${r[6] || '<span class="dim">Chưa gán</span>'}</td>
+  <td class="num">${r[7]}</td><td class="num">${r[8]}</td><td><span class="badge ${status[r[9]][0]}">${status[r[9]][1]}</span></td></tr>`).join('');
+
+const app = document.getElementById('app');
+const titles = { list: 'Tờ khai', report: 'Báo cáo KPI' };
+function set(attr, value, groupId) {
+  app.dataset[attr] = value;
+  document.querySelectorAll(`#${groupId} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === value)));
+  if (attr === 'screen') {
+    document.getElementById('title').textContent = titles[value];
+    document.querySelectorAll('.nav a[data-go]').forEach(a => a.dataset.go === value ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  }
+}
+document.getElementById('dirs').addEventListener('click', e => e.target.dataset.v && set('dir', e.target.dataset.v, 'dirs'));
+document.getElementById('screens').addEventListener('click', e => e.target.dataset.v && set('screen', e.target.dataset.v, 'screens'));
+document.addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); set('screen', a.dataset.go, 'screens'); } });
+
+const fmt = (n, d = 0) => n.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
+const tip = document.getElementById('tip');
+function showTip(e, html) { tip.innerHTML = html; tip.classList.add('on'); const x = Math.min(e.clientX + 14, innerWidth - 280); tip.style.left = x + 'px'; tip.style.top = (e.clientY + 14) + 'px'; }
+function hideTip() { tip.classList.remove('on'); }
+function bindTip(root) { root.querySelectorAll('[data-tip]').forEach(el => { el.addEventListener('mousemove', e => showTip(e, el.dataset.tip)); el.addEventListener('mouseleave', hideTip); }); }
+
+const staff = [
+  ['Nguyễn Thị Hạnh', 'Tổ 1', 48, 172.5, 14], ['Trần Quốc Bảo', 'Tổ 2', 44, 161.0, 11], ['Lê Minh Châu', 'Tổ 1', 41, 149.5, 12],
+  ['Phạm Thu Trang', 'Tổ 3', 39, 138.0, 9], ['Đỗ Văn Khoa', 'Tổ 3', 36, 131.5, 10], ['Vũ Hải Yến', 'Tổ 4', 46, 126.0, 8],
+  ['Hoàng Gia Huy', 'Tổ 2', 33, 118.5, 9], ['Bùi Thanh Tâm', 'Tổ 4', 31, 104.0, 7], ['Đặng Ngọc Ánh', 'Tổ 2', 28, 96.5, 6], ['Ngô Đức Long', 'Tổ 1', 24, 87.0, 6],
+];
+let staffMetric = 'kpi', staffCount = 5;
+function renderStaff() {
+  const i = staffMetric === 'kpi' ? 3 : 2;
+  const rows = [...staff].sort((a, b) => b[i] - a[i]).slice(0, staffCount);
+  const max = rows[0][i];
+  document.getElementById('staff').innerHTML = rows.map(r => `<li data-tip="<b>${r[0]}</b><span>${r[1]}</span><span>${fmt(r[2])} tờ khai, ${fmt(r[3], 1)} điểm KPI</span><span>${r[4]} doanh nghiệp phụ trách</span>">
+    <span class="nm">${r[0]}<small>${r[1]}</small></span><span class="val">${staffMetric === 'kpi' ? fmt(r[3], 1) : fmt(r[2])}</span>
+    <span class="bar"><i style="width:${(r[i] / max * 100).toFixed(1)}%"></i></span></li>`).join('');
+  bindTip(document.getElementById('staff'));
+}
+const companies = [
+  ['Công ty TNHH Dệt May Hoà Bình', 42, 131.0, 0], ['Công ty CP Nhựa Kỹ Thuật Phương Nam', 37, 118.5, 0], ['Công ty TNHH Linh Kiện Điện Tử Bắc Sơn', 29, 96.0, 1],
+  ['Công ty TNHH Gỗ Nội Thất Tân Phú', 26, 88.5, 0], ['Công ty CP Cơ Khí Chính Xác Đông Á', 21, 74.0, 0], ['Công ty TNHH Hoá Chất Công Nghiệp An Phát', 18, 66.5, 0],
+  ['Công ty CP Thực Phẩm Sạch Miền Tây', 15, 49.0, 1], ['Công ty TNHH Bao Bì Giấy Việt Hưng', 13, 41.5, 0],
+];
+let coCount = 5;
+function renderCompanies() {
+  const rows = companies.slice(0, coCount); const max = rows[0][1];
+  document.getElementById('companies').innerHTML = rows.map(r => `<li data-tip="<b>${r[0]}</b><span>${fmt(r[1])} tờ khai, chiếm ${fmt(r[1] / 370 * 100, 1)}% trong kỳ</span><span>${fmt(r[2], 1)} điểm KPI</span>${r[3] ? '<span>Lần đầu có tờ khai trong kỳ này</span>' : ''}">
+    <span class="nm">${r[0]}${r[3] ? '<span class="new">mới</span>' : ''}</span><span class="val">${fmt(r[1])}</span>
+    <span class="bar"><i style="width:${(r[1] / max * 100).toFixed(1)}%"></i></span></li>`).join('');
+  bindTip(document.getElementById('companies'));
+}
+const teams = [['Tổ 1', 462.0, 113, 4], ['Tổ 2', 371.5, 105, 4], ['Tổ 3', 291.0, 75, 3], ['Tổ 4', 160.0, 77, 3]];
+document.getElementById('teams').innerHTML = teams.map(r => `<li data-tip="<b>${r[0]}</b><span>${fmt(r[1], 1)} điểm KPI, chiếm ${fmt(r[1] / 1284.5 * 100, 1)}%</span><span>${r[2]} tờ khai, ${r[3]} nhân viên</span>">
+  <span class="nm">${r[0]}</span><span class="val">${fmt(r[1], 1)}</span><span class="bar"><i style="width:${(r[1] / 462 * 100).toFixed(1)}%"></i></span></li>`).join('');
+bindTip(document.getElementById('teams'));
+
+const trend = { labels: ['Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11'], kpi: [980, 1062, 1038, 1166, 1209, 1284.5], kpiPrev: [960, 1010, 990, 1080, 1120, 1170], decls: [301, 322, 310, 341, 355, 370], declsPrev: [290, 300, 305, 320, 330, 340] };
+let trendMetric = 'kpi';
+function renderTrend() {
+  const cur = trend[trendMetric], prev = trend[trendMetric + 'Prev'];
+  const W = 600, H = 200, L = 44, R = 12, T = 12, B = 26;
+  const lo = Math.min(...cur, ...prev) * 0.94, hi = Math.max(...cur, ...prev) * 1.03;
+  const x = i => L + i * (W - L - R) / (cur.length - 1), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const pts = a => a.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const ticks = [0, 1, 2, 3].map(k => lo + (hi - lo) * k / 3);
+  const d = trendMetric === 'kpi' ? 1 : 0, unit = trendMetric === 'kpi' ? 'điểm KPI' : 'tờ khai';
+  document.getElementById('trend').innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Xu hướng ${unit} 6 tháng gần đây">
+    ${ticks.map(t => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text x="4" y="${y(t) + 4}">${fmt(t)}</text>`).join('')}
+    <polygon class="area" points="${x(0)},${H - B} ${pts(cur)} ${x(cur.length - 1)},${H - B}"/>
+    <polyline class="prev" points="${pts(prev)}"/><polyline class="cur" points="${pts(cur)}"/>
+    ${cur.map((v, i) => `<text x="${x(i) - 16}" y="${H - 6}">${trend.labels[i].replace('Tháng ', 'T')}</text>
+      <rect class="hit" tabindex="0" x="${x(i) - 30}" y="${T}" width="60" height="${H - T - B}" data-tip="<b>${trend.labels[i]}/2026</b><span>${fmt(v, d)} ${unit}</span><span>Cùng kỳ năm trước: ${fmt(prev[i], d)}</span><span>${i ? 'So với tháng trước: ' + (v >= cur[i - 1] ? '+' : '') + fmt((v - cur[i - 1]) / cur[i - 1] * 100, 1) + '%' : ''}</span>"/>
+      <circle class="dot" cx="${x(i)}" cy="${y(v)}" r="3.5"/>`).join('')}
+  </svg>`;
+  bindTip(document.getElementById('trend'));
+}
+function seg(id, fn) { document.getElementById(id).addEventListener('click', e => { const v = e.target.dataset.v; if (!v) return; document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); fn(v); }); }
+seg('staffMetric', v => { staffMetric = v; renderStaff(); });
+seg('trendMetric', v => { trendMetric = v; renderTrend(); });
+document.getElementById('staffCount').addEventListener('change', e => { staffCount = Number(e.target.value); renderStaff(); });
+document.getElementById('coCount').addEventListener('change', e => { coCount = Number(e.target.value); renderCompanies(); });
+renderStaff(); renderCompanies(); renderTrend();
+
+const q = new URLSearchParams(location.search);
+if (!q.get('dir')) set('dir', 'c', 'dirs');
+if (q.get('dir')) set('dir', q.get('dir'), 'dirs');
+if (q.get('screen')) set('screen', q.get('screen'), 'screens');
+</script>
+</body>
+</html>

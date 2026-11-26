@@ -129,7 +129,9 @@ Global agents (in `~/.kiro/agents/` and `~/.claude/agents/`): `planner` (read-on
 
 | When | Load |
 |---|---|
-| UI or UX design, UI code | `~/.claude/skills/ui-ux-pro-max/SKILL.md` |
+| Executing a task from a spec, fixing a bug, before saying "done" | `.devin/skills/kpi-delivery-workflow/SKILL.md` |
+| UI or UX design, UI code, UI review (project rulebook, read first) | `.devin/skills/kpi-ui-craft/SKILL.md` |
+| Extra palette, font and chart lookups for UI work | `~/.claude/skills/ui-ux-pro-max/SKILL.md` |
 | GitNexus deep dive (explore, debug, refactor, CLI) | `.claude/skills/gitnexus/<task>/SKILL.md` |
 
 - Load a skill when Lan names it or the request matches it; read only the files it needs. Never paste a skill into this file.

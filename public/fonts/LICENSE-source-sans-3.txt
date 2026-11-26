@@ -1,0 +1,1 @@
+Source Sans 3 (c) Adobe. Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org). Files: source-sans-3-vietnamese.woff2, source-sans-3-latin.woff2, source-sans-3-latin-ext.woff2 (variable weight 400-600), taken from Google Fonts on 2026-11-26.
