@@ -10,7 +10,6 @@ describe('server-v4 module catalog', () => {
       'backup',
       'data-health',
       'duplicate-policy',
-      'feedback-training',
       'filter-presets',
       'declarations',
       'mst-assignments',
@@ -21,6 +20,10 @@ describe('server-v4 module catalog', () => {
       'reporting',
       'ai',
     ]);
+  });
+
+  it('no longer ships the removed feedback-training module', () => {
+    expect(moduleCatalog.map((entry) => entry.id)).not.toContain('feedback-training');
   });
 
   it('lists the import-area routes in the declarations catalog', () => {

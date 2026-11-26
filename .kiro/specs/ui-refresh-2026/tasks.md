@@ -100,7 +100,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
   Verify: `pnpm exec vitest run tests/notificationAccess.test.js tests/notificationCenter.test.jsx tests/app.skipLink.test.jsx --maxWorkers=2`,
   `pnpm run typecheck:frontend`, `pnpm lint`.
 
-- [ ] **0.2 Remove "Hỗ trợ & Đào tạo" from the frontend** (R2.1, R2.2, M3, M4). Difficulty MEDIUM.
+- [x] **0.2 Remove "Hỗ trợ & Đào tạo" from the frontend** (R2.1, R2.2, M3, M4). Difficulty MEDIUM.
 
   Delete: `src/components/SupportCenter.tsx`, the folder `src/components/support/`,
   `src/lib/feedbackClient.js`, `tests/supportCenter.context.test.jsx`,
@@ -132,7 +132,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
   `pnpm exec vitest run tests/apiRoutes.test.js tests/app.skipLink.test.jsx tests/appShellUrlState.test.jsx --maxWorkers=2`,
   then `pnpm test:safe` (frontend group).
 
-- [ ] **0.3 Remove the `feedback-training` module from the server** (R2.3, R2.4). Difficulty MEDIUM.
+- [x] **0.3 Remove the `feedback-training` module from the server** (R2.3, R2.4). Difficulty MEDIUM.
 
   Delete: the folder `server-v4/src/modules/feedback-training/`,
   `tests/server-v4/feedbackTrainingRoutes.test.js`.

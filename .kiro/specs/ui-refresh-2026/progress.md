@@ -48,3 +48,29 @@ continue from the first unticked task.
   - measure-shell: `/api/v4/alerts/notifications` va `/stream` khong con trong danh sach FAIL (con lai feedback-training + shared-sync + reporting/schedules — thuoc task 0.2/0.3/0.5)
 - Decisions: dung `auth` (session that) thay `effectiveAuth` nhu spec ghi; nguoi dung co notificationView mac dinh (khong khai bao) van thay chuong — khop mau quyen hien tai.
 - Left open: khong.
+
+### SU CO — data/storage.sqlite bi commit xoa nham trong 8ecdbdd (2026-11-27)
+- Chuyen gi xay ra: deletion cua data/storage.sqlite da duoc STAGE san tu phien truoc; commit 8ecdbdd (task 0.1) chay khong pathspec lan dau that bai, lan hai quen pathspec nen cuon ca deletion vao.
+- Khong mat du lieu: file van nguyen tren dia; API van chay.
+- Phat hien them: .gitignore trong working tree (phien truoc de lai) co cap comment "Local SQLite runtime data (kept on disk, not in git)" — chung to y dinh ro rang la BO tracking file sqlite song. Deletion di dung huong nhung den som va tron vao commit tinh nang.
+- Xu ly: commit rieng .gitignore de hoan tat cap doi (gitignore + untrack), tranh tinh trang nua vo. Quyet dinh nay can Lan biet; neu Lan muon khoi phuc tracking thi revert 2 commit 8ecdbdd-phan-sqlite va commit gitignore nay (huong dan trong bao cao cuoi).
+- Bai hoc da ap dung: moi commit tiep theo luon kiem `git status` truoc va chi `git commit -- <paths>`.
+
+### Task 0.2 — Go Ho tro & Dao tao khoi frontend (2026-11-27) — DONE
+- Done when: grep frontend sach SupportCenter/feedbackClient/feedback-training/supportContext; measure-shell khong con request feedback-training.
+- Verify: typecheck:frontend PASS; lint 0 errors (44 warnings cu); vitest apiRoutes+skipLink+appShellUrlState 6/6 PASS; test:safe frontend 2206 pass — 4 fail KHONG do task nay (xem muc regression ben duoi); measure-shell con 3 loi 401 thuoc task 0.5 (mst_rows_v2, mst_history_v1, reporting/schedules), feedback-training da bien mat.
+- Files: xoa SupportCenter.tsx, components/support/, feedbackClient.js, 3 file test; sua App.tsx (lazy import, prefetch effect, JSX), apiRoutes.js(+test), demoMode.js (3 nhanh + sample data), commandCenterCommands.js (2 lenh palette, nhom support, notifications:open chuyen sang nhom navigation), i18n.js (khoi support.*), 2 test shell (stub).
+- Decisions: lenh palette "Xem thong bao he thong" giu lai nhung doi id thanh notifications:open va chuyen nhom navigation vi no mo chuong (khong phai tinh nang bi go).
+- Left open: khong.
+
+### Task 0.3 — Go feedback-training khoi server (2026-11-27) — DONE
+- Done when: grep server-v4/packages/apps sach; catalog khong con module; GET /api/v4/feedback-training/* tren server song tra 404.
+- Verify: typecheck:server-v4 PASS; lint:server-v4 0 errors; vitest moduleCatalog+v4RolloutStatus+v4RolloutMount 12/12 PASS; server song: feedback-training GET = 404, health = 200.
+- Files: xoa modules/feedback-training/ + feedbackTrainingRoutes.test.js; sua build-v4-app.ts (import, option, implemented id, runtime block), module-catalog.ts, v4RolloutMount.js (wave2), 3 file test; them test guard "no longer ships the removed feedback-training module".
+- Left open: bang feedback/training trong DB khong xoa (spec cam dung migration).
+
+### REGRESSION co san — 3 test v4SavePaths rules-editor do (khong do task 0.1-0.3)
+- Hien tuong: BC-B7 (them bo quy tac khong chuyen tab), BC-B8, PR-H7 fail on dinh ca khi chay rieng.
+- Nguyen nhan so bo: commit 7b77b35 (hydration) cham rules-editor sau khi nhom B da xanh; nghi effect [version, activeTab] reset activeTab sau ghi. Chua xac nhan co che cu the.
+- Chung cu khong do phien nay: cac file rules-editor/importer khong nam trong diff 0.1-0.3.
+- Da mo bead theo doi. useDataImporterOverview (expectation cu thieu actionKey tu commit 289bb27) da sua xong, 2/2 PASS.

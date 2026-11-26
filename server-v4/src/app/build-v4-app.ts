@@ -18,10 +18,6 @@ import { buildDataHealthRouter } from '../modules/data-health/dataHealthRoutes.j
 import { buildDeclarationsRouter } from '../modules/declarations/declarationsRoutes.js';
 import { buildDuplicatePolicyRouter } from '../modules/duplicate-policy/duplicatePolicyRoutes.js';
 import {
-  buildFeedbackTrainingRouter,
-  type FeedbackTrainingRuntime,
-} from '../modules/feedback-training/feedbackTrainingRoutes.js';
-import {
   buildFilterPresetsRouter,
   type FilterPresetsRuntime,
 } from '../modules/filter-presets/filterPresetsRoutes.js';
@@ -93,7 +89,6 @@ export type BuildV4AppOptions = ServerV4ConfigInput & {
       summary: unknown;
     }>;
   };
-  feedbackTraining?: FeedbackTrainingRuntime;
   filterPresets?: FilterPresetsRuntime;
   kpiRules?: KpiRulesRuntime;
   reporting?: ReportingRuntime;
@@ -145,7 +140,6 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     'backup',
     'data-health',
     'duplicate-policy',
-    'feedback-training',
     'filter-presets',
     'declarations',
     'hq-agencies',
@@ -258,14 +252,6 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
       app.use(
         domainModule.basePath,
         buildFilterPresetsRouter(domainModule, persistence.authStore, filterPresetsRuntime),
-      );
-      continue;
-    }
-
-    if (domainModule.id === 'feedback-training') {
-      app.use(
-        domainModule.basePath,
-        buildFeedbackTrainingRouter(domainModule, persistence.authStore, options.feedbackTraining),
       );
       continue;
     }
