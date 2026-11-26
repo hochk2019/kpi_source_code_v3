@@ -2287,3 +2287,11 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 - Risk: 1.2a, 1.2b, 1.3, 2.2 la task kho voi model yeu; 0.5 lien quan bao mat (chi mo dung danh sach o design.md muc 5); 2.5 phu thuoc ten truong to khai (task bat buoc doc tu config, khong tu dat).
 - Decision: font tu host khong them thu vien; khach khong co view Lich gui bao cao (chua email nguoi nhan); `KPI_V4_PUBLIC_VIEWER` van tat mac dinh; viet "Gan MST va Dai ly" kieu cau thuong.
 - Next: Lan dan prompt trong `handoff-prompt.md` cho model thuc thi; no bat dau tu task 0.1.
+
+## Handoff — ui-refresh-2026 task 0.1 (chuong thong bao) — 2026-11-27
+
+- Done: them `src/lib/notificationAccess.js` (canShowNotifications), App.tsx chi render NotificationCenter khi co session that va quyen notificationView khong bi tat; test moi 7 case.
+- Verify: vitest 3 file 11/11; typecheck xanh; lint 0 loi; build PASS; measure-shell khong con 401 `/alerts/notifications` va `/stream`.
+- Risk: khong — nguoi dung binh thuong van thay chuong nhu cu.
+- Decision: dung `auth` that thay `effectiveAuth`; quyen khong khai bao = duoc xem (khop template hien tai).
+- Next: task 0.2 go Ho tro & Dao tao khoi frontend.

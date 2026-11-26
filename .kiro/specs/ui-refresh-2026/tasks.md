@@ -66,7 +66,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
 
 ## Phase 0. Clean up (no design decision needed)
 
-- [ ] **0.1 Hide the notification bell when it cannot work** (R1, M1, M2). Difficulty LOW.
+- [x] **0.1 Hide the notification bell when it cannot work** (R1, M1, M2). Difficulty LOW.
 
   Files: new `src/lib/notificationAccess.js`; `src/App.tsx`; new
   `tests/notificationAccess.test.js`.

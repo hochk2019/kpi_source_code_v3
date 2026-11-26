@@ -36,3 +36,15 @@ continue from the first unticked task.
 ```
 
 ## Log
+
+### 0.1 Hide the notification bell when it cannot work — 2026-11-27
+- Bead: cng-7ft6.1
+- Inventory: GitNexus offline, static inventory. Callers: src/App.tsx line 402 only; tests notificationCenter/skipLink unaffected.
+- Verify (last lines):
+  - vitest notificationAccess+notificationCenter+skipLink: `Test Files 3 passed (3)`, `Tests 11 passed (11)`
+  - typecheck:frontend: pass (no output errors)
+  - lint: `0 errors, 44 warnings` (pre-existing)
+  - build:safe: PASS
+  - measure-shell: `/api/v4/alerts/notifications` va `/stream` khong con trong danh sach FAIL (con lai feedback-training + shared-sync + reporting/schedules — thuoc task 0.2/0.3/0.5)
+- Decisions: dung `auth` (session that) thay `effectiveAuth` nhu spec ghi; nguoi dung co notificationView mac dinh (khong khai bao) van thay chuong — khop mau quyen hien tai.
+- Left open: khong.

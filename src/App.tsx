@@ -25,6 +25,7 @@ import useTooltipTitles from './hooks/useTooltipTitles.js';
 import ThemeToggle from './components/ThemeToggle';
 
 import NotificationCenter from './components/NotificationCenter';
+import { canShowNotifications } from './lib/notificationAccess.js';
 
 import CommandCenter from './components/CommandCenter';
 
@@ -399,7 +400,7 @@ export default function App() {
 
               />
 
-              <NotificationCenter />
+              {canShowNotifications(auth) ? <NotificationCenter /> : null}
 
               <Suspense fallback={null}>
 
