@@ -4,6 +4,7 @@ let initSharedStorage;
 let sharedSetItem;
 let sharedGetItem;
 let refreshSharedKeys;
+let loadSharedBootstrap;
 let resetStorageClientForTestsFn;
 
 function createSuccessResponse(data) {
@@ -23,6 +24,7 @@ describe('storageClient Direct Connection Mode', () => {
     sharedSetItem = storageModule.setItem;
     sharedGetItem = storageModule.getItem;
     refreshSharedKeys = storageModule.refreshSharedKeys;
+    loadSharedBootstrap = storageModule.loadSharedBootstrap;
     resetStorageClientForTestsFn = storageModule.resetStorageClientForTests;
     resetStorageClientForTestsFn();
   });
@@ -94,5 +96,47 @@ describe('storageClient Direct Connection Mode', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(results['test_key_null']).toBe(null);
     expect(sharedGetItem('test_key_null')).toBe(null);
+  });
+
+  it('loadSharedBootstrap nạp snapshot nhẹ từ máy chủ vào cache và báo đúng', async () => {
+    const fetchMock = vi.fn(async () => createSuccessResponse({
+      mode: 'shared-light',
+      data: {
+        kpi_rules_v2: JSON.stringify({ sets: [{ id: 'r1', name: 'Rule v2 ACCPT' }], activeId: 'r1' }),
+        team_roster_v1: null,
+      },
+      deferredKeys: ['mst_rows_v2'],
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await initSharedStorage({ baseUrl: '' });
+    const ok = await loadSharedBootstrap();
+
+    expect(ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const calledUrl = String(fetchMock.mock.calls[0][0]);
+    expect(calledUrl).toContain('/api/v4/shared-sync/bootstrap');
+    expect(calledUrl).toContain('mode=shared-light');
+    const rulesRaw = JSON.parse(sharedGetItem('kpi_rules_v2'));
+    expect(rulesRaw.sets[0].name).toBe('Rule v2 ACCPT');
+    expect(sharedGetItem('team_roster_v1')).toBe(null);
+    // Khóa hoãn không được nạp trong light bootstrap
+    expect(sharedGetItem('mst_rows_v2')).toBe(null);
+  });
+
+  it('loadSharedBootstrap báo sai khi máy chủ từ chối (chưa đăng nhập)', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: false, status: 401, json: async () => ({}) }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const ok = await loadSharedBootstrap();
+    expect(ok).toBe(false);
+  });
+
+  it('loadSharedBootstrap báo sai khi lỗi mạng', async () => {
+    const fetchMock = vi.fn(async () => { throw new Error('network'); });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const ok = await loadSharedBootstrap();
+    expect(ok).toBe(false);
   });
 });

@@ -57,13 +57,20 @@
 - Highest-priority ready items hien tai:
   - `cng-sr1.6` - server-entrypoint-retirement-and-delete
   - `cng-0if.8` - UX Review Slice 8: Test fixes + visual regression
+- Da reconcile tiep ngay 2026-11-26 sau khi dong `cng-fxz` va `cng-40z3` (cung lane v4-save-paths): duong doc hydrate da khoi phuc theo kien truc v3 (bootstrap shared-sync luc dang nhap + refresh theo trang) va nghiem thu trinh duyet Playwright headless 24/24 dat; bon trang luu hien du lieu may chu thay vi mac dinh/rong.
 
 ## Active Slice
 
 -- Bead: cng-0jr (P1, in_progress) — epic Import Area Redesign, còn follow-up `cng-0jr.7` (áp migration 012 ở mọi môi trường). Spec `v4-save-paths-data-loss-fix` (`.kiro/specs/v4-save-paths-data-loss-fix/`) đã xong; bốn bead `cng-b19`, `cng-g72`, `cng-stx`, `cng-il0` đã đóng. Việc kế tiếp cùng loại: `cng-9tac` (áp migration 013–015 ở mọi môi trường).
 -- Title: Chờ Lan chọn việc kế tiếp (đề xuất: áp migration 012–015 ở môi trường thật, `cng-0jr.7` + `cng-9tac`); spec v4-save-paths-data-loss-fix đã xong
--- Status: spec `v4-save-paths-data-loss-fix` xong task 1–11, đã commit cục bộ, chưa push. Chưa bắt đầu việc mới.
--- Last updated: 2026-11-26 (11.3)
+-- Status: spec `v4-save-paths-data-loss-fix` xong task 1–11, đã commit cục bộ, chưa push. Lát cắt hydrate đường đọc + nghiệm thu trình duyệt đã xong: `cng-fxz`, `cng-40z3` đã đóng; thay đổi chưa commit.
+-- Last updated: 2026-11-26 (lát cắt hydrate + cng-fxz/cng-40z3)
+-- Handoff (lát cắt hydrate đường đọc + nghiệm thu trình duyệt, `cng-fxz` + `cng-40z3`):
+   - Done: khôi phục hydrate kiểu v3 — `loadSharedBootstrap` trong `src/lib/storageClient.js` gọi `GET /api/v4/shared-sync/bootstrap` khi có phiên (nối ở `App.tsx`); `refreshSharedKeys` khi mount ở `TeamManager`, `useRulesEditorWorkflow`, `useMSTAssignmentBootstrapWorkspace`, `KPIAdjustments`, `HQAgencyManager`, `ImportListTab` (thêm `ui_layout_config_v1`); sửa `FORM_FIELD_IDS.unit`/`extraUnit` cho khớp hợp đồng id `kpi-adjust-unit*`; script nghiệm thu trình duyệt `.tmp/browser-accept.mjs` (Playwright headless).
+   - Verify: `typecheck:frontend` exit 0; `pnpm lint` 0 error; suite vùng chạm: `tests/storageClient.test.js` 8, `useMSTAssignmentBootstrapWorkspace`, `useRulesEditorWorkflow` 11/11, `kpiAdjustments`, TeamManager/HQ/import 47 test, cộng 136 test store/flow; `build:safe` PASS. Trình duyệt: hydrate 8/8 (bootstrap 200, Quy tắc hiện `Rule v2 ACCPT`, mọi trang fetch đúng khóa); nghiệm thu 24/24 (`ACCEPT_BROWSER_RESULT ok`): bốn luồng lưu chỉ báo sau 2xx, lỗi mạng báo tiếng Việt + giữ nháp, dữ liệu còn sau reload, 0 PUT khóa bị chặn / 0 unhandled / 0 page error; cleanup khôi phục nguyên trạng. 503 `feedback-training` là hành vi thiết kế (runtime chưa nối trong stack test).
+   - Risk: race "refresh chậm đè kết quả vừa lưu" đã chặn bằng đếm ghi (`writeCountRef`) + dirty guard trong rules workflow; các trang khác phụ thuộc mount-once, chưa có race guard tương đương.
+   - Decision: theo kiến trúc v3 (`bootstrapFromServer` ở `ba67661`) + mẫu `refreshDeclRowsFromServer` có sẵn; shared-sync đọc từ bảng miền (`readSharedSyncValue`) nên refresh là đường đọc bền, không phải đường cũ.
+   - Next: Lan chọn — commit lát cắt hydrate + script nghiệm thu, `cng-9tac`/`cng-0jr.7` áp migration, hoặc push.
 -- Handoff (v4-save-paths-data-loss-fix, 11.3 spec xong):
    - Done: bốn trang không còn mất dữ liệu khi tải lại: cấu hình cột tab Danh sách (nhóm D, `/api/v4/ui-preferences`), Điểm KPI +/- (nhóm A, `/api/v4/kpi-adjustments`, migration 013), Quy tắc KPI (nhóm B, `/api/v4/kpi-rules/sets`, migration 014), Tổ đội + Gán MST + Đại lý HQ (nhóm C1, C2, `/api/v4/mst-assignments/batch`, migration 015). Giao diện chỉ báo đã lưu sau khi máy chủ xác nhận; lỗi hiện câu tiếng Việt. Test chặn tái phát: quét mã nguồn, test chặn máy chủ, property test chuỗi thao tác (task 9).
    - Verify (10.1): typecheck frontend + server-v4 exit 0; `pnpm lint` 0 error (41 warning); `lint:server-v4` 0 error (2 warning); `pnpm test:safe:all` exit 0, 588 file = server 136 + frontend 407 + rest 45, 3609 pass / 10 skip / 0 fail; `pnpm run build:safe` PASS. (10.2): `run-migration` appliedCount 0, actualVersion 15; 25 pha nghiệm thu bản API của năm nhóm đều ok (157 kiểm, có khởi động lại API giữa hai lần verify); probe năm khóa PUT 404; counts và parity sau dọn bằng mốc `final-before`; bằng chứng `evidence/v4-save-paths-data-loss-fix/acceptance.json`. `pnpm bd:check` OK.

@@ -30,6 +30,7 @@ import CommandCenter from './components/CommandCenter';
 
 import { subscribeCommand } from './lib/commandBus.js';
 import { t } from './lib/i18n.js';
+import { clearStorageCache, loadSharedBootstrap } from './lib/storageClient.js';
 import type { AuthAccountView, AccountPermissions } from './types/index.js';
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -113,6 +114,26 @@ export default function App() {
       });
 
   }, []);
+
+
+
+  // Nạp lại snapshot dùng chung từ máy chủ mỗi khi phiên đăng nhập đổi; đăng xuất thì xóa cache
+
+  // để dữ liệu của tài khoản trước không lọt sang phiên sau.
+
+  useEffect(() => {
+
+    if (!auth?.username) {
+
+      clearStorageCache();
+
+      return;
+
+    }
+
+    void loadSharedBootstrap();
+
+  }, [auth?.username]);
 
 
 

@@ -26,7 +26,7 @@ import {
 
 } from '@/lib/store.js';
 
-import { clearStorageCache, setItem as sharedSetItem } from '@/lib/storageClient.js';
+import { clearStorageCache, getItem, setItem as sharedSetItem } from '@/lib/storageClient.js';
 
 vi.mock('@/lib/storageClient.js', async () => {
   const actual = await vi.importActual('@/lib/storageClient.js');
@@ -145,8 +145,18 @@ describe('KPIAdjustments UI', () => {
     const adjustmentsServer = createKpiAdjustmentsFakeServer({ actor: { username: 'seed', adjustApprove: true } });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url, init = {}) =>
-        adjustmentsServer.respond(url, init) ?? { ok: true, status: 200, json: async () => ({ raw: null }), text: async () => '' }),
+      vi.fn(async (url, init = {}) => {
+        const handled = adjustmentsServer.respond(url, init);
+        if (handled) return handled;
+        // GET shared-sync giả lập máy chủ thật: đọc lại dữ liệu miền đã ghi (ở đây là cache đã seed).
+        const text = String(url);
+        const sharedMatch = text.match(/\/api\/v4\/shared-sync\/storage\/([^/?]+)/);
+        if (sharedMatch) {
+          const raw = getItem(decodeURIComponent(sharedMatch[1]));
+          return { ok: true, status: 200, json: async () => ({ raw, value: raw ? JSON.parse(raw) : null }), text: async () => '' };
+        }
+        return { ok: true, status: 200, json: async () => ({ raw: null }), text: async () => '' };
+      }),
     );
 
     await saveKpiAdjustment(

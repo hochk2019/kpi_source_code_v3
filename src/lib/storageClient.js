@@ -108,6 +108,31 @@ export async function initSharedStorage(options = {}) {
   return true;
 }
 
+// Nạp snapshot nhẹ (roster, quy tắc, đại lý, cấu hình) vào cache sau khi có phiên đăng nhập.
+// Các khóa nặng (tờ khai, gán MST, điểm KPI) do từng trang tự nạp khi mở qua refreshSharedKeys.
+export async function loadSharedBootstrap(options = {}) {
+  const mode = options.mode || SHARED_LIGHT_BOOTSTRAP_MODE;
+  const target = `${normalizeBaseUrl(apiBase)}${SHARED_SYNC_BASE_PATH}/bootstrap?mode=${encodeURIComponent(mode)}`;
+
+  let payload;
+  try {
+    const response = await fetchWithAuth(target, { method: 'GET' });
+    if (!response.ok) return false;
+    payload = await response.json();
+  } catch (error) {
+    console.warn('Không thể nạp dữ liệu dùng chung từ máy chủ', error);
+    return false;
+  }
+
+  const data = payload?.data;
+  if (data && typeof data === 'object') {
+    for (const [key, raw] of Object.entries(data)) {
+      updateCachedItem(key, raw ?? null);
+    }
+  }
+  return true;
+}
+
 export async function refreshSharedKeys(keys) {
   const targets = Array.isArray(keys) ? keys : [keys];
   const results = {};

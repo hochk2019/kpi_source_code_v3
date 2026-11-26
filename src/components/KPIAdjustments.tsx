@@ -22,9 +22,10 @@ import {
   roundAdjustmentPoint,
   DECL_KEY,
   MST_KEY,
+  TEAM_KEY,
 } from "@/lib/store.js";
 
-import { subscribe as subscribeStorage } from "@/lib/storageClient.js";
+import { refreshSharedKeys, subscribe as subscribeStorage } from "@/lib/storageClient.js";
 import PageSizeControl from "@/components/mst-assignment/table/PageSizeControl.jsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
@@ -368,6 +369,20 @@ export default function KPIAdjustments({ currentUser }: KPIAdjustmentsProps) {
       unsubscribeMst?.();
     };
   }, [refreshBusinessData]);
+
+  // Cache chỉ ở trong bộ nhớ: mở trang phải nạp lại dữ liệu từ máy chủ trước khi quyết định "trống".
+  // Subscription ở trên tự cập nhật khi cache đổi; roster không có subscription nên nạp thủ công.
+  useEffect(() => {
+    let cancelled = false;
+    refreshSharedKeys([KPI_ADJUSTMENTS_KEY, KPI_ADJUSTMENT_SETTINGS_KEY, DECL_KEY, MST_KEY, TEAM_KEY])
+      .catch((error) => console.warn('Không thể tải dữ liệu điểm KPI từ máy chủ', error))
+      .then(() => {
+        if (!cancelled) setRoster(getTeamRoster());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     setRoster(getTeamRoster());

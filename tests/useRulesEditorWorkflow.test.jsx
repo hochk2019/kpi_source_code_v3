@@ -114,6 +114,7 @@ describe("useRulesEditorWorkflow", () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     window.localStorage.clear();
     clearStorageCache();
   });
@@ -199,6 +200,15 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
     window.localStorage.clear();
     clearStorageCache();
     updateCachedItem(RULES_KEY, seedCollection());
+    // Máy chủ giả cho GET shared-sync: trả đúng cache đã seed (các mock ghi cũng cập nhật cache,
+    // nên GET sau ghi thấy đúng dữ liệu mới như máy chủ thật).
+    vi.stubGlobal("fetch", vi.fn(async (url) => {
+      if (String(url).includes(`/api/v4/shared-sync/storage/${RULES_KEY}`)) {
+        const raw = getItem(RULES_KEY);
+        return { ok: true, json: async () => ({ raw, value: raw ? JSON.parse(raw) : null }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    }));
     appDialogAlertMock.mockReset().mockResolvedValue(undefined);
     appDialogConfirmMock.mockReset().mockResolvedValue(true);
     toast.success.mockReset();
@@ -366,5 +376,32 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
     act(() => result.current.importAllRules(fileEvent(JSON.stringify(restored))));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã khôi phục toàn bộ bộ quy tắc từ file sao lưu."));
     expect(result.current.collection.activeId).toBe("rule-x");
+  });
+
+  it("nạp lại bộ quy tắc từ máy chủ khi mở trang (cache trống sau reload)", async () => {
+    const serverCollection = {
+      version: 2,
+      activeId: "set-accpt",
+      sets: [{ id: "set-accpt", name: "Rule v2 ACCPT" }],
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url) => {
+      if (String(url).includes("/api/v4/shared-sync/storage/kpi_rules_v2")) {
+        return {
+          ok: true,
+          json: async () => ({ raw: JSON.stringify(serverCollection), value: serverCollection }),
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    }));
+
+    render(
+      <AppDialogProvider>
+        <UseRulesEditorWorkflowHarness data={[]} />
+      </AppDialogProvider>
+    );
+
+    await waitFor(() => {
+      expect(rulesModule.loadRuleSets().sets[0].name).toBe("Rule v2 ACCPT");
+    });
   });
 });

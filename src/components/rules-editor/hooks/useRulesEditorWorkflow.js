@@ -17,6 +17,8 @@ import {
   setDefaultRule,
   computeKPI,
 } from "@/lib/rules.js";
+import { RULES_KEY } from "@/lib/store.js";
+import { refreshSharedKeys } from "@/lib/storageClient.js";
 
 function downloadJson(filename, payload) {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -38,6 +40,14 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   const [rule, setRule] = useState(() => loadRules(collection.activeId));
   const [applyNow, setApplyNow] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+  const collectionRef = useRef(collection);
+  useEffect(() => {
+    collectionRef.current = collection;
+  }, [collection]);
 
   const [historyEntries, setHistoryEntries] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -47,6 +57,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   const [restoringId, setRestoringId] = useState("");
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const writeCountRef = useRef(0);
 
   // Mỗi lúc chỉ một lệnh ghi: đang chờ máy chủ thì bỏ qua lần bấm tiếp theo (trả null).
   // Trả { ok: true, value } khi máy chủ xác nhận, { ok: false, error } khi lỗi; nơi gọi chỉ đổi màn hình khi ok.
@@ -54,6 +65,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     if (savingRef.current) return null;
     savingRef.current = true;
     setSaving(true);
+    writeCountRef.current += 1;
     try {
       return { ok: true, value: await work() };
     } catch (error) {
@@ -70,6 +82,26 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   const [simResult, setSimResult] = useState(null);
   const [simError, setSimError] = useState("");
   const [simRunning, setSimRunning] = useState(false);
+
+  // Cache chỉ ở trong bộ nhớ: mở trang phải nạp lại bộ quy tắc từ máy chủ.
+  // Chỉ nạp lại khi GET thành công và dữ liệu thật sự khác; đang sửa (dirty)
+  // hoặc đang chờ lưu thì không ghi đè lên bản nháp.
+  useEffect(() => {
+    let cancelled = false;
+    refreshSharedKeys([RULES_KEY])
+      .catch((error) => console.warn('Không thể tải quy tắc KPI từ máy chủ', error))
+      .then((results) => {
+        if (cancelled || dirtyRef.current || savingRef.current) return;
+        if (writeCountRef.current !== 0) return;
+        if (!Object.hasOwn(results ?? {}, RULES_KEY)) return;
+        const next = loadRuleSets();
+        if (JSON.stringify(next) === JSON.stringify(collectionRef.current)) return;
+        setVersion((value) => value + 1);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const nextCollection = loadRuleSets();

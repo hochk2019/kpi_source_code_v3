@@ -14,8 +14,11 @@ import {
   formatAgencyList,
   getHQHistoryEntries,
   HQ_HISTORY_LIMIT,
+  HQ_KEY,
+  HQ_HISTORY_KEY,
 } from "@/lib/store.js";
 
+import { refreshSharedKeys } from "@/lib/storageClient.js";
 import { formatHqSaveStepError, HqSaveStepError } from "@/lib/hqAgencies.js";
 import { refreshHQHistoryCache } from "@/lib/hqHistoryClient.js";
 
@@ -111,6 +114,30 @@ export default function HQAgencyManager({ canEdit = true, currentUser = null }: 
   const [loadError, setLoadError] = useState<string | null>(() =>
     initialErrorRef.current ? t('hq.error.load') : null,
   );
+
+  const dirtyRef = useRef(dirty);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+
+  // Cache chỉ ở trong bộ nhớ: mở trang phải nạp lại đại lý HQ từ máy chủ.
+  // Đang có thay đổi chưa lưu (dirty) thì không ghi đè lên bản nháp.
+  useEffect(() => {
+    let cancelled = false;
+    refreshSharedKeys([HQ_KEY, HQ_HISTORY_KEY])
+      .catch((error) => console.warn('Không thể tải dữ liệu đại lý HQ từ máy chủ', error))
+      .then(() => {
+        if (cancelled || dirtyRef.current) return;
+        const { drafts, error } = readDraftsFromStore();
+        setBaseline(drafts.map(cloneDraft));
+        setRows(drafts.map(cloneDraft));
+        setLoadError(error ? t('hq.error.load') : null);
+        setHistoryStamp(Date.now());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const fileRef = useRef<HTMLInputElement>(null);
 

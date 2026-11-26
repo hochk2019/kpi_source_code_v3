@@ -11,6 +11,10 @@ import {
   mapMemberNamesToTeams,
   getMSTHistoryEntries,
   getAuditLogs,
+  TEAM_KEY,
+  MST_KEY,
+  MST_HISTORY_KEY,
+  AUDIT_KEY,
 } from "@/lib/store.js";
 import { refreshSharedKeys } from "@/lib/storageClient.js";
 import { runTeamRosterSave } from "@/components/team-manager/teamRosterSaveFlow.js";
@@ -135,6 +139,27 @@ function TeamManager({ canEdit = true, currentUser = null }: TeamManagerProps) {
   useEffect(() => {
     setCompanyPage(1);
   }, [selectedTeamId, selectedMemberId]);
+
+  const dirtyRef = useRef(dirty);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+
+  // Cache chỉ ở trong bộ nhớ: mở trang phải nạp lại roster/gán MST từ máy chủ.
+  // Đang có thay đổi chưa lưu (dirty) thì không ghi đè lên bản nháp.
+  useEffect(() => {
+    let cancelled = false;
+    refreshSharedKeys([TEAM_KEY, MST_KEY, MST_HISTORY_KEY, AUDIT_KEY])
+      .catch((error) => console.warn('Không thể tải dữ liệu tổ đội từ máy chủ', error))
+      .then(() => {
+        if (cancelled || dirtyRef.current) return;
+        setRoster(getTeamRoster());
+        setMstRows(getMSTMap());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const memberTeamMap = useMemo(
     () => mapMemberNamesToTeams(roster),

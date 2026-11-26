@@ -11,6 +11,7 @@ import DataImporterSummaryCards from '@/components/dataImporter/DataImporterSumm
 import DataImporterUpdatedRowsBanner from '@/components/dataImporter/DataImporterUpdatedRowsBanner.jsx';
 import useDataImporterContainerProps from '@/components/dataImporter/useDataImporterContainerProps.js';
 import { refreshDeclRowsFromServer } from '@/lib/store.js';
+import { refreshSharedKeys } from '@/lib/storageClient.js';
 import { IMPORT_COPY } from './importWorkspaceCopy';
 
 export interface ImportListTabProps {
@@ -55,6 +56,9 @@ export default function ImportListTab({
   refreshFnRef.current = refreshRows;
   useEffect(() => {
     let cancelled = false;
+    // Cấu hình cột hiển thị cũng nằm trong cache nội bộ: nạp lại cùng lúc với danh sách tờ khai.
+    refreshSharedKeys(['ui_layout_config_v1'])
+      .catch((error) => console.warn('Không thể tải cấu hình cột từ máy chủ', error));
     Promise.resolve()
       .then(() => refreshFnRef.current?.())
       .catch((error) => console.warn('Không thể tải danh sách tờ khai từ máy chủ', error))

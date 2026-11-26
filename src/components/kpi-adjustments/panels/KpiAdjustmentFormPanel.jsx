@@ -626,11 +626,11 @@ export default function KpiAdjustmentFormPanel({
                       ) : null}
 
                       <div>
-                        <label className="text-sm font-medium text-foreground" htmlFor={formFieldIds.unit}>
+                        <label className="text-sm font-medium text-foreground" htmlFor={formFieldIds.unitPoints}>
                           {formCategoryConfig.type === "hybrid" && isHybridFixed ? "Điểm cố định" : "Điểm mỗi đơn vị"}
                         </label>
                         <Input
-                          id={formFieldIds.unit}
+                          id={formFieldIds.unitPoints}
                           type="number"
                           step="0.1"
                           value={form.unitPoints}
@@ -671,7 +671,7 @@ export default function KpiAdjustmentFormPanel({
                         <div>
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <label className="text-sm font-medium text-foreground" htmlFor={formFieldIds.extraUnit}>
+                              <label className="text-sm font-medium text-foreground" htmlFor={formFieldIds.extraUnitPoints}>
                                 {formCategoryConfig.extraPointConfig.unitLabel || "Điểm bổ sung mỗi đơn vị"}
                               </label>
                             </TooltipTrigger>
@@ -681,7 +681,7 @@ export default function KpiAdjustmentFormPanel({
                           </Tooltip>
 
                           <Input
-                            id={formFieldIds.extraUnit}
+                            id={formFieldIds.extraUnitPoints}
                             type="number"
                             step="0.1"
                             value={form.extraUnitPoints}

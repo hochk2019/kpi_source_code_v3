@@ -4,7 +4,11 @@ import {
   getMSTMap,
   getTeamRoster,
   subscribeTeamRoster,
+  MST_KEY,
+  MST_HISTORY_KEY,
+  TEAM_KEY,
 } from "@/lib/store.js";
+import { refreshSharedKeys } from "@/lib/storageClient.js";
 import { buildStaffComboboxTeams } from "@/components/shared/staffComboboxOptions.js";
 import { sortMSTRows } from "@/components/mst-assignment/model/displaySelectors.js";
 
@@ -15,6 +19,10 @@ const _defaultLoadMstMap = getMSTMap;
 const _defaultLoadTeamRoster = getTeamRoster;
 const _defaultSortRows = sortMSTRows;
 const _defaultSubscribeRoster = subscribeTeamRoster;
+const _defaultRefreshWorkspaceKeys = refreshSharedKeys;
+
+// Khóa cần nạp lại từ máy chủ khi mở trang (cache chỉ ở trong bộ nhớ).
+const WORKSPACE_REFRESH_KEYS = [MST_KEY, MST_HISTORY_KEY, TEAM_KEY];
 
 export default function useMSTAssignmentBootstrapWorkspace({
   createRowState,
@@ -30,9 +38,11 @@ export default function useMSTAssignmentBootstrapWorkspace({
     logError = _defaultLogError,
     sortRows = _defaultSortRows,
     subscribeRoster = _defaultSubscribeRoster,
+    refreshWorkspaceKeys = _defaultRefreshWorkspaceKeys,
   } = deps;
 
   const [rosterSnapshot, setRosterSnapshot] = useState(() => loadTeamRoster());
+  const [refreshToken, setRefreshToken] = useState(0);
 
   const rosterTeams = useMemo(() => buildRosterTeams(rosterSnapshot), [buildRosterTeams, rosterSnapshot]);
 
@@ -48,6 +58,22 @@ export default function useMSTAssignmentBootstrapWorkspace({
     };
   }, [subscribeRoster]);
 
+  // Cache chỉ ở trong bộ nhớ: mở trang phải nạp lại gán MST/roster từ máy chủ trước khi quyết định "trống".
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => refreshWorkspaceKeys(WORKSPACE_REFRESH_KEYS))
+      .catch((error) => logError("Không thể tải dữ liệu gán MST từ máy chủ:", error))
+      .then(() => {
+        if (cancelled) return;
+        setRosterSnapshot(loadTeamRoster());
+        setRefreshToken((value) => value + 1);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadTeamRoster, logError, refreshWorkspaceKeys]);
+
   useEffect(() => {
     try {
       const currentRows = loadMstMap() || [];
@@ -60,7 +86,7 @@ export default function useMSTAssignmentBootstrapWorkspace({
     } catch (error) {
       logError("getMSTMap error:", error);
     }
-  }, [createRowState, loadMstMap, logError, makeRowKey, setOriginalRows, setRows, sortRows]);
+  }, [createRowState, loadMstMap, logError, makeRowKey, refreshToken, setOriginalRows, setRows, sortRows]);
 
 
   return {
