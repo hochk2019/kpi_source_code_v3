@@ -9,6 +9,7 @@ import {
   loadReportPreferences,
   sanitizeColumnVisibility,
   sanitizeReportTemplateFilters,
+  sanitizeTopStaffVisibleCount,
   useReportViewerPreferences,
 } from "@/components/reporting/useReportViewerPreferences.js";
 
@@ -35,7 +36,7 @@ describe("useReportViewerPreferences", () => {
         staffSortKey: "decls",
         teamSortKey: "licenses",
         topStaffMetric: "decls",
-        topStaffVisibleCount: 12,
+        topStaffVisibleCount: 20,
         columns: { items: false, co: false, ignored: false },
         ruleId: " boosted-kpi ",
         adjustmentPageSize: 20,
@@ -59,7 +60,7 @@ describe("useReportViewerPreferences", () => {
     expect(result.current.staffSortKey).toBe("decls");
     expect(result.current.teamSortKey).toBe("licenses");
     expect(result.current.topStaffMetric).toBe("decls");
-    expect(result.current.topStaffVisibleCount).toBe(12);
+    expect(result.current.topStaffVisibleCount).toBe(20);
     expect(result.current.columnVisibility.items).toBe(false);
     expect(result.current.columnVisibility.co).toBe(false);
     expect(result.current.exportColumns).toEqual({ items: false, co: false });
@@ -123,7 +124,7 @@ describe("useReportViewerPreferences", () => {
         staffSortKey: "decls",
         teamSortKey: "licenses",
         topStaffMetric: "decls",
-        topStaffVisibleCount: 12,
+        topStaffVisibleCount: 20,
         columns: { items: false, licenseCodes: false, ignored: false },
         ruleId: " custom-rule ",
         adjustmentPageSize: 20,
@@ -144,7 +145,7 @@ describe("useReportViewerPreferences", () => {
     expect(result.current.staffSortKey).toBe("decls");
     expect(result.current.teamSortKey).toBe("licenses");
     expect(result.current.topStaffMetric).toBe("decls");
-    expect(result.current.topStaffVisibleCount).toBe(12);
+    expect(result.current.topStaffVisibleCount).toBe(20);
     expect(result.current.columnVisibility.items).toBe(false);
     expect(result.current.columnVisibility.licenseCodes).toBe(false);
     expect(result.current.adjustmentPageSize).toBe(20);
@@ -160,7 +161,7 @@ describe("useReportViewerPreferences", () => {
         staffSortKey: "decls",
         teamSortKey: "licenses",
         topStaffMetric: "decls",
-        topStaffVisibleCount: 12,
+        topStaffVisibleCount: 20,
         columns: { items: false, licenseCodes: false },
         ruleId: "custom-rule",
         adjustmentPageSize: 20,
@@ -177,7 +178,17 @@ describe("useReportViewerPreferences", () => {
     ).toMatchObject({
       quickRange: "all_time",
       scope: "staff",
-      topStaffVisibleCount: "auto",
+      topStaffVisibleCount: 5,
     });
+  });
+
+  it("sanitizeTopStaffVisibleCount: chấp nhận 5/10/20/all, giá trị lạ (auto cũ, số khác) về mặc định 5", () => {
+    expect(sanitizeTopStaffVisibleCount("all")).toBe("all");
+    expect(sanitizeTopStaffVisibleCount(5)).toBe(5);
+    expect(sanitizeTopStaffVisibleCount("10")).toBe(10);
+    expect(sanitizeTopStaffVisibleCount(20)).toBe(20);
+    expect(sanitizeTopStaffVisibleCount("auto")).toBe(5);
+    expect(sanitizeTopStaffVisibleCount(12)).toBe(5);
+    expect(sanitizeTopStaffVisibleCount(undefined)).toBe(5);
   });
 });

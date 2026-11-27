@@ -42,7 +42,7 @@ describe("useReportViewerTemplates", () => {
       staffSortKey: "decls",
       teamSortKey: "licenses",
       topStaffMetric: "decls",
-      topStaffVisibleCount: 12,
+      topStaffVisibleCount: 20,
       columns: { items: false },
       ruleId: "rule-9",
       adjustmentPageSize: 20,

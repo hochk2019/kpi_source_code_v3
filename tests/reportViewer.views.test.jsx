@@ -94,11 +94,6 @@ vi.mock("@/components/ExportAuditReport", () => ({
   default: () => <div data-testid="export-audit-report" />,
 }));
 
-vi.mock("@/components/reporting/ReportingOverviewWidgets.jsx", () => ({
-  TeamPieWidget: () => <div data-testid="team-pie-widget" />,
-  TopStaffWidget: () => <div data-testid="top-staff-widget" />,
-}));
-
 vi.mock("@/lib/storeRuntime.js", async (importOriginal) => {
   const actual = await importOriginal();
   return { ...actual, getDeclRows: () => [] };
@@ -176,7 +171,9 @@ describe("ReportViewer — 5 view theo URL", () => {
   it("overview hien thi cac widget tong quan", () => {
     renderWithUrl("");
     expect(screen.getByTestId("key-numbers-strip")).toBeTruthy();
-    expect(screen.getByTestId("top-staff-widget")).toBeTruthy();
+    // Task 2.4: pie/bar cũ được thay bằng hai bảng xếp hạng RankedList.
+    expect(screen.getByRole("heading", { name: "Nhân viên dẫn đầu" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Điểm KPI theo tổ đội" })).toBeTruthy();
   });
 
   it("doi ky ở overview roi chuyen sang teams -> ky duoc giu nguyen", () => {

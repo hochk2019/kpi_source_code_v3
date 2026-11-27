@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatChange, percentChange } from "@/components/reporting/overview/overviewMath.js";
+import { formatChange, percentChange, rankStaff } from "@/components/reporting/overview/overviewMath.js";
 
 describe("percentChange", () => {
   it("tính phần trăm thay đổi làm tròn một chữ số thập phân", () => {
@@ -74,5 +74,38 @@ describe("buildTrendTooltipLines", () => {
   it("không có data năm trước thì bỏ dòng cùng kỳ", () => {
     const tip = buildTrendTooltipLines({ period: "11/2026", value: 40, prevYear: null, prevMonth: 35 }, "decls");
     expect(tip.lines.map((line) => line.text)).toEqual(["40 tờ khai", "So với tháng trước: +14,3%"]);
+  });
+});
+
+describe("rankStaff", () => {
+  // Bảng test của spec task 2.4: A(kpi 10, decls 5), B(kpi 30, decls 2), C(kpi 30, decls 9)
+  const rows = [
+    { name: "A", stats: { kpi: 10, decls: 5 } },
+    { name: "B", stats: { kpi: 30, decls: 2 } },
+    { name: "C", stats: { kpi: 30, decls: 9 } },
+  ];
+  const names = (list) => list.map((row) => row.name);
+
+  it("metric kpi count 2 → B, C (hoà điểm xếp theo tên a-z)", () => {
+    expect(names(rankStaff(rows, { metric: "kpi", count: 2 }))).toEqual(["B", "C"]);
+  });
+
+  it("metric decls count 2 → C, A", () => {
+    expect(names(rankStaff(rows, { metric: "decls", count: 2 }))).toEqual(["C", "A"]);
+  });
+
+  it("metric kpi count 'all' → B, C, A", () => {
+    expect(names(rankStaff(rows, { metric: "kpi", count: "all" }))).toEqual(["B", "C", "A"]);
+  });
+
+  it("metric decls count 5 → C, A, B (count lớn hơn số dòng thì trả hết)", () => {
+    expect(names(rankStaff(rows, { metric: "decls", count: 5 }))).toEqual(["C", "A", "B"]);
+  });
+
+  it("không mutate mảng đầu vào, input rỗng → mảng rỗng", () => {
+    const frozen = Object.freeze(rows.map((row) => Object.freeze(row)));
+    expect(names(rankStaff(frozen, { metric: "kpi", count: 2 }))).toEqual(["B", "C"]);
+    expect(rankStaff([], { metric: "kpi", count: 5 })).toEqual([]);
+    expect(rows.map((row) => row.name)).toEqual(["A", "B", "C"]);
   });
 });

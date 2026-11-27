@@ -73,16 +73,16 @@
 
 ## Active Slice
 
--- Bead: cng-7ft6.6 (P2) — ui-refresh Pha 1 den 4, huong C "Ben cang" (Lan da chot). Task 1.1 tokens+font xong 27/11/2026.
--- Title: UI refresh 2026 — dang o task 1.2a (mot top bar duy nhat + AccountMenu)
--- Status: task 1.1 xong va da commit cuc bo. Theme sang/toi render dung mau huong C, font Source Sans 3 tai local, contrast 14/14 cap dat.
--- Last updated: 2026-11-27 (task 1.1 tokens va font huong C)
--- Handoff (ui-refresh task 1.1):
-   - Done: token huong C day du trong src/App.css (:root/.dark, @theme inline, khoi token chung, color-scheme); 3 @font-face Source Sans 3 local + preload; body dung font moi; themeTokens.js (JS ghi inline, ghi de CSS) dong bo cung gia tri; resolveInitialTheme thuan + test.
-   - Verify: theme test 7/7; typecheck xanh; build:safe PASS; lint 0 loi; contrast 14/14 cap >= 4.5:1; browser PASS ca hai theme (font check true, khong request font ra ngoai); anh chup to khai sang+toi tai .tmp/ui-refresh/1.1/.
-   - Risk: trang Tong quan theme toi con tam nen sang do component hardcode — da ghi backlog, pha 3 ra. Ba test hydration co san (cng-7ft6.7) chua sua.
-   - Decision: tu quyet — text-muted sang la #5f6d81 thay vi #64748b trong design vi goc khong dat 4.5:1; palette high-contrast giu nguyen.
-   - Next: task 1.2a — doc .kiro/specs/ui-refresh-2026/tasks.md muc 1.2a truoc khi lam.
+-- Bead: cng-7ft6.6 (P2) — ui-refresh Pha 1 den 4, huong C "Ben cang". Task 2.4 xong 2026-02-03 (bead con cng-iwo9 da dong), cho commit cung lo.
+-- Title: UI refresh 2026 — task 2.4 xong, tiep theo task 2.5 (Tong quan companies)
+-- Status: hai bang xep hang RankedList thay pie/bar cu tren view Tong quan; click dong dieu huong sang view chi tiet; preferences 5/10/20/Tat ca luu local.
+-- Last updated: 2026-02-03 (task 2.4 ranked lists)
+-- Handoff (ui-refresh task 2.4):
+   - Done: RankedList.jsx + rankStaff (overviewMath.js) + LeadingStaffPanel.jsx + TeamKpiPanel.jsx; ReportOverviewView grid 2 cot; ReportViewer wire preferences (topStaffMetric/topStaffVisibleCount) va handleSelectStaff/TeamFromOverview; sanitizer count moi 5/10/20/'all' mac dinh 5 (migrate gia tri cu ve 5); xoa ReportingOverviewWidgets.jsx + test cu. Task 2.3 (strip+trend chart, o so 5 la "To khai co C/O" theo quyet dinh Lan) da commit e21eb31.
+   - Verify: overviewMath 14/14; rankedList 17/17; reportOverviewView composition 5/5; reportViewer.views 10/10; preferences+templates 6/6; typecheck xanh; lint 0 loi/22 warnings baseline. Full test:safe + build:safe chay truoc commit.
+   - Risk: tooltip CSS-only top-full co the che khuat o dong cuoi khi count=all tren man hinh nho — xem lai o checkpoint 2.10; so doanh nghiep/nhan vien suy tu rows read model (khong co san tren item).
+   - Decision: tu quyet — click dong dung co che SELECTION san co (selectedStaff/selectedTeam) thay vi "search param" nhu chu spec (spec viet chung, he thong khong co search param tren URL); so doanh nghiep suy ra distinct mst||cong_ty tu staff.rows.
+   - Next: task 2.5 — Tong quan companies: doc .kiro/specs/ui-refresh-2026/tasks.md muc 2.5 truoc khi lam.
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
 

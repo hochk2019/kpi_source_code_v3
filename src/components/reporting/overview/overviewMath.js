@@ -168,3 +168,18 @@ export function buildStripCells({ summary = {}, adjustments = {}, comparison = n
     },
   ];
 }
+
+// rankStaff — hàm thuần cho bảng "Nhân viên dẫn đầu" (spec ui-refresh-2026 task 2.4):
+// sắp xếp theo stats.kpi hoặc stats.decls giảm dần, hoà điểm thì tên a-z (localeCompare 'vi'),
+// trả về `count` dòng đầu ('all' = tất cả). Không mutate input.
+export function rankStaff(rows = [], { metric = "kpi", count = 5 } = {}) {
+  const key = metric === "decls" ? "decls" : "kpi";
+  const sorted = [...(Array.isArray(rows) ? rows : [])].sort((a, b) => {
+    const diff = (Number(b?.stats?.[key]) || 0) - (Number(a?.stats?.[key]) || 0);
+    if (diff !== 0) return diff;
+    return String(a?.name || "").localeCompare(String(b?.name || ""), "vi");
+  });
+  if (count === "all") return sorted;
+  const limit = Number(count);
+  return Number.isFinite(limit) && limit > 0 ? sorted.slice(0, limit) : sorted;
+}

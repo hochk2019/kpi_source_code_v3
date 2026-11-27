@@ -93,6 +93,10 @@ export default function ReportViewer({
     setStaffSortKey,
     teamSortKey,
     setTeamSortKey,
+    topStaffMetric,
+    setTopStaffMetric,
+    topStaffVisibleCount,
+    setTopStaffVisibleCount,
     columnVisibility,
     exportColumns,
     handleToggleColumnVisibility,
@@ -168,6 +172,20 @@ export default function ReportViewer({
     );
     window.history.pushState({}, "", window.location.pathname + nextSearch);
     setActiveView(resolved);
+  };
+
+  // Task 2.4: click một dòng trong bảng xếp hạng ở view Tổng quan thì mở
+  // view chi tiết tương ứng với nhân viên/tổ đội đó đang được chọn.
+  const handleSelectStaffFromOverview = (staff) => {
+    if (!staff?.key) return;
+    setSelectedStaff(staff.key);
+    handleReportViewChange("staff");
+  };
+
+  const handleSelectTeamFromOverview = (team) => {
+    if (!team?.key) return;
+    setSelectedTeam(team.key);
+    handleReportViewChange("teams");
   };
 
   const [ruleCollection, setRuleCollection] = useState(() => loadRuleSets());
@@ -621,7 +639,17 @@ export default function ReportViewer({
 
       {activeView === "overview" ? (
         <>
-          <ReportOverviewView report={report} from={from} to={to} />
+          <ReportOverviewView
+            report={report}
+            from={from}
+            to={to}
+            topStaffMetric={topStaffMetric}
+            onTopStaffMetricChange={setTopStaffMetric}
+            topStaffVisibleCount={topStaffVisibleCount}
+            onTopStaffVisibleCountChange={setTopStaffVisibleCount}
+            onSelectStaff={handleSelectStaffFromOverview}
+            onSelectTeam={handleSelectTeamFromOverview}
+          />
 
           <SectionSurface id={REPORT_VIEWER_SECTION_IDS.notes} aria-label={t('report.section.notesTitle')}>
             <SectionHeader

@@ -10,8 +10,11 @@ const METRIC_SORT_KEYS = ["kpi", "decls", "licenses"];
 const ADJUSTMENT_PAGE_SIZE_OPTIONS = [5, 10, 20];
 const DEFAULT_ADJUSTMENT_PAGE_SIZE = 10;
 
-const TOP_STAFF_VISIBLE_COUNT_OPTIONS = [5, 7, 8, 9, 10, 12, 15];
+// Spec ui-refresh-2026 task 2.4: bảng Nhân viên dẫn đầu chỉ còn 5/10/20/Tất cả,
+// mặc định 5. Giá trị cũ ("auto", 7/8/9/12/15) trong storage được migrate về 5.
+const TOP_STAFF_VISIBLE_COUNT_OPTIONS = [5, 10, 20];
 const TOP_STAFF_VISIBLE_COUNT_SET = new Set(TOP_STAFF_VISIBLE_COUNT_OPTIONS);
+const DEFAULT_TOP_STAFF_VISIBLE_COUNT = 5;
 
 export const REPORT_PREFS_STORAGE_KEY = "kpi_report_viewer_prefs_v1";
 
@@ -72,17 +75,17 @@ export function sanitizeTopStaffMetric(value) {
  * @returns {number|string} Valid count or "auto"
  */
 export function sanitizeTopStaffVisibleCount(value) {
-  if (value === "auto") {
-    return "auto";
+  if (value === "all") {
+    return "all";
   }
 
   const num = Number(value);
   if (!Number.isFinite(num)) {
-    return "auto";
+    return DEFAULT_TOP_STAFF_VISIBLE_COUNT;
   }
 
   const rounded = Math.round(num);
-  return TOP_STAFF_VISIBLE_COUNT_SET.has(rounded) ? rounded : "auto";
+  return TOP_STAFF_VISIBLE_COUNT_SET.has(rounded) ? rounded : DEFAULT_TOP_STAFF_VISIBLE_COUNT;
 }
 
 /**

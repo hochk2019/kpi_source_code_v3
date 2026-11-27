@@ -560,7 +560,7 @@ controls and the hover).
   Verify: tests, typecheck, lint, build, screenshot of Tổng quan with a tooltip open
   (Playwright hover), compared by eye with `mockups/c-report-hover.png`.
 
-- [ ] **2.4 Tổng quan: "Nhân viên dẫn đầu" and "Điểm KPI theo tổ đội"** (R8.6, R8.9, R8.10).
+- [x] **2.4 Tổng quan: "Nhân viên dẫn đầu" and "Điểm KPI theo tổ đội"** (R8.6, R8.9, R8.10).
   Difficulty MEDIUM.
 
   Steps:
