@@ -15,6 +15,8 @@ const mockReport = {
   teams: { list: [], byKey: new Map() },
 };
 
+const mockDeclRows = vi.hoisted(() => ({ rows: [] }));
+
 vi.mock("@/components/reporting/useReportViewerReadModel.js", () => ({
   default: () => ({
     report: mockReport,
@@ -77,8 +79,15 @@ vi.mock("@/components/reporting/ReportingPanels.tsx", () => ({
 }));
 
 vi.mock("@/components/reporting/ReportingScopeExplorerPanel.jsx", () => ({
+  // Mock-seam trung thực: hiển thị đúng dữ liệu bảng doanh nghiệp mà ReportViewer
+  // truyền xuống, để test kiểm chứng logic lọc/dead-mode ở tầng ReportViewer
+  // mà không re-test rendering bên trong section.
   ReportingScopeExplorerPanel: (props) => (
-    <div data-testid="explorer-panel" data-scope={props.scope} />
+    <div data-testid="explorer-panel" data-scope={props.scope}>
+      {(props.filteredCompanySummaryStaff || []).map((row) => (
+        <span key={row.mst} data-testid="company-row-stub">{row.cong_ty}</span>
+      ))}
+    </div>
   ),
 }));
 
@@ -96,7 +105,7 @@ vi.mock("@/components/ExportAuditReport", () => ({
 
 vi.mock("@/lib/storeRuntime.js", async (importOriginal) => {
   const actual = await importOriginal();
-  return { ...actual, getDeclRows: () => [] };
+  return { ...actual, getDeclRows: () => mockDeclRows.rows };
 });
 
 vi.mock("@/designSystem/hooks.js", () => ({
@@ -190,5 +199,66 @@ describe("ReportViewer — 5 view theo URL", () => {
     render(<ReportViewer currentUser={null} />);
     expect(screen.queryByRole("tab", { name: "Lịch gửi báo cáo" })).toBeNull();
     expect(screen.getByRole("tab", { name: "Tổng quan" })).toBeTruthy();
+  });
+});
+
+describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
+  const COMPANY_ROWS = [
+    { cong_ty: "Công ty An Phát", mst: "0101234567", staff: "An", team: "Team X", decls: 8, kpi: 40, loai_hinh: "E31" },
+    { cong_ty: "Công ty Bình Minh", mst: "0107654321", staff: "Bình", team: "Team Y", decls: 5, kpi: 25, loai_hinh: "B11" },
+  ];
+
+  function seedDeclRowsInPeriod() {
+    const now = new Date();
+    const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-15`;
+    mockDeclRows.rows = [
+      { mst: "0101234567", cong_ty: "Công ty An Phát", date: iso, loai_hinh: "E31" },
+      { mst: "0101234567", cong_ty: "Công ty An Phát", date: iso, loai_hinh: "E31" },
+      { mst: "0107654321", cong_ty: "Công ty Bình Minh", date: iso, loai_hinh: "B11" },
+    ];
+  }
+
+  beforeEach(() => {
+    window.history.replaceState({}, "", "/");
+    mockReport.companies.rows = COMPANY_ROWS.map((row) => ({ ...row }));
+    mockReport.companies.groups = [];
+    mockDeclRows.rows = [];
+  });
+
+  afterEach(() => {
+    mockReport.companies.rows = [];
+    mockDeclRows.rows = [];
+  });
+
+  it("view staff summary hiển thị bảng doanh nghiệp có dữ liệu (regression mode company chết)", () => {
+    renderWithUrl("&view=staff");
+    expect(screen.getByText("Công ty An Phát")).toBeTruthy();
+    expect(screen.getByText("Công ty Bình Minh")).toBeTruthy();
+  });
+
+  it("click công ty ở overview chuyển sang view staff, chỉ còn dòng của MST đó", () => {
+    seedDeclRowsInPeriod();
+    renderWithUrl("");
+    const row = screen
+      .getAllByTestId("ranked-row-name")
+      .find((el) => el.textContent.includes("An Phát"));
+    fireEvent.click(row);
+    expect(screen.getByTestId("explorer-panel").getAttribute("data-scope")).toBe("staff");
+    expect(screen.getByText("Công ty An Phát")).toBeTruthy();
+    expect(screen.queryByText("Công ty Bình Minh")).toBeNull();
+  });
+
+  it("sau click-through có chip lọc MST; bấm xoá khôi phục đủ các dòng", () => {
+    seedDeclRowsInPeriod();
+    renderWithUrl("");
+    const row = screen
+      .getAllByTestId("ranked-row-name")
+      .find((el) => el.textContent.includes("An Phát"));
+    fireEvent.click(row);
+    const clearButton = screen.getByRole("button", { name: /xoá lọc doanh nghiệp/i });
+    expect(clearButton).toBeTruthy();
+    fireEvent.click(clearButton);
+    expect(screen.getByText("Công ty An Phát")).toBeTruthy();
+    expect(screen.getByText("Công ty Bình Minh")).toBeTruthy();
   });
 });

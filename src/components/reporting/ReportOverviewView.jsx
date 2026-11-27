@@ -4,14 +4,19 @@ import { KeyNumbersStrip } from "@/components/reporting/overview/KeyNumbersStrip
 import { TrendChart } from "@/components/reporting/overview/TrendChart.jsx";
 import { LeadingStaffPanel } from "@/components/reporting/overview/LeadingStaffPanel.jsx";
 import { TeamKpiPanel } from "@/components/reporting/overview/TeamKpiPanel.jsx";
+import { TopCompaniesPanel } from "@/components/reporting/overview/TopCompaniesPanel.jsx";
+import { DeclCompositionPanel } from "@/components/reporting/overview/DeclCompositionPanel.jsx";
+import { NewCompaniesPopover } from "@/components/reporting/overview/NewCompaniesPopover.jsx";
 import { buildStripCells } from "@/components/reporting/overview/overviewMath.js";
 
-// View "Tổng quan" của trang Báo cáo KPI (spec ui-refresh-2026 task 2.3 + 2.4):
-// strip 5 ô số liệu + biểu đồ xu hướng tương tác + hai bảng xếp hạng
-// "Nhân viên dẫn đầu" và "Điểm KPI theo tổ đội" (RankedList, thay pie/bar cũ).
+// View "Tổng quan" của trang Báo cáo KPI (spec ui-refresh-2026 task 2.3 + 2.4 + 2.5):
+// strip 5 ô số liệu + biểu đồ xu hướng tương tác + các bảng xếp hạng
+// "Nhân viên dẫn đầu", "Điểm KPI theo tổ đội", "Doanh nghiệp nhiều tờ khai nhất"
+// và panel "Cơ cấu tờ khai".
 // Ô thứ 5 của strip là "Tờ khai có C/O" (quyết định của Lan) — dữ liệu từ summary.co.
-// Click một dòng nhân viên/tổ đội điều hướng sang view chi tiết tương ứng
-// qua onSelectStaff/onSelectTeam do ReportViewer truyền xuống.
+// Ô "Doanh nghiệp" là button mở popover liệt kê doanh nghiệp mới trong kỳ (task 2.5).
+// Click một dòng nhân viên/tổ đội/doanh nghiệp điều hướng sang view chi tiết tương ứng
+// qua onSelectStaff/onSelectTeam/onSelectCompany do ReportViewer truyền xuống.
 export function ReportOverviewView({
   report,
   from = "",
@@ -24,16 +29,38 @@ export function ReportOverviewView({
   onTeamPanelViewChange,
   onSelectStaff,
   onSelectTeam,
+  companyInsights = null,
+  companyCount = 5,
+  onCompanyCountChange,
+  onSelectCompany,
 }) {
   const stripCells = useMemo(() => {
-    return buildStripCells({
+    const cells = buildStripCells({
       summary: report?.summary || {},
       adjustments: report?.adjustments || {},
       comparison: report?.trend?.comparison || null,
       from,
       to,
+      newCompanyCount: companyInsights ? companyInsights.newCompanyCount : undefined,
     });
-  }, [report, from, to]);
+
+    if (companyInsights) {
+      return cells.map((cell) => (
+        cell.key === "companies"
+          ? { ...cell, popover: <NewCompaniesPopover items={companyInsights.newCompanies} /> }
+          : cell
+      ));
+    }
+    return cells;
+  }, [report, from, to, companyInsights]);
+
+  const insights = companyInsights || {
+    companies: [],
+    loaiHinh: [],
+    importCount: 0,
+    exportCount: 0,
+  };
+  const totalDecls = insights.importCount + insights.exportCount;
 
   return (
     <section data-testid="report-view-overview" aria-label="Tổng quan KPI" className="space-y-4">
@@ -55,6 +82,18 @@ export function ReportOverviewView({
           onSelectTeam={onSelectTeam}
           viewMode={teamPanelView}
           onViewModeChange={onTeamPanelViewChange}
+        />
+        <TopCompaniesPanel
+          companies={insights.companies}
+          totalDecls={totalDecls}
+          count={companyCount}
+          onCountChange={onCompanyCountChange}
+          onSelectCompany={onSelectCompany}
+        />
+        <DeclCompositionPanel
+          importCount={insights.importCount}
+          exportCount={insights.exportCount}
+          loaiHinh={insights.loaiHinh}
         />
       </div>
     </section>

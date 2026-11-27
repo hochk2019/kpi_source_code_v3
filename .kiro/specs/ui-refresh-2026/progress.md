@@ -257,3 +257,45 @@ continue from the first unticked task.
 - Panel nhan vien KHONG co pie (ban cu cung khong co; pie ca nhan vo nghia vi duoi dai) — quyet dinh ky thuat, da bao Lan.
 - Verify: rankedList 22/22; preferences 6/6; 44/44 nhom 5 file; typecheck xanh; lint 0 loi/22 warnings baseline;
   build:safe PASS 3/3; nghiem thu trinh duyet that 6/6 (donut hien/an dung, legend click -> view=teams, reload giu che do, mobile khong tran) — anh .tmp/ui-refresh/2.4b/.
+
+### 2.5 — Doanh nghiep (dang lam, bat dau 2026-02-03)
+
+Khao sat ten truong THAT (spec buoc 1), nguon: sanitize chain trong packages/domain/src/reportingLegacyMath.js (~dong 609-667)
+va chi tiet detailRow cua read model:
+- date: date | raw_date | rawDate | ngay | ngay_dang_ky | date_created — parse qua toISODate (src/lib/storeRuntime.js, xu ly dd/mm/yyyy).
+- mst: mst | ma_so_thue. ten cong ty: cong_ty | congTy | customer | ten_cong_ty.
+- loai hinh: loai_hinh | loaiHinh | loai_hinh_tm. so to khai: so_tk | soToKhai | so_tk_tm (can cho isExportDecl).
+- kpi: row.kpi — rows THO trong decl_rows_v1 thuong KHONG co; read model detail rows co kpi da tinh (computeKPI).
+- nhap/xuat: isExportDecl(so_tk, loai_hinh) tu src/lib/store.js.
+- Nguon rows cho buildCompanyInsights: getDeclRows() tu src/lib/storeRuntime.js (decl_rows_v1, TOAN BO rows khong loc ky — bat buoc cho isNew).
+- KPI du phong: report.companies.rows cua read model (da co san trong ReportViewer, dung cho companySummaryAllStaff).
+- Click-through: staffViewMode 'summary' = section Theo doanh nghiep (CompanySummaryTable); dieu huong theo pattern handleSelectStaffFromOverview.
+
+Slice 1 xong: buildCompanyInsights pure + tests/companyInsights.test.js 14/14 pass (dung bang test spec + fields map + kpi fallback + nhap/xuat + loaiHinh).
+Quyet dinh ky thuat: newCompanies xep firstDate moi nhat truoc; ten cong ty lay gia tri khac rong dau tien cua MST;
+bo sung importCount/exportCount ngoai shape design.md (can cho Co cau to khai, additive khong mau thuan spec).
+
+Slice 2+4 xong: TopCompaniesPanel (badge "moi", tooltip MST/ty trong/KPI, select 5/10/20) + DeclCompositionPanel
+(stacked bar nhap/xuat + top 5 loai hinh) + RankedList them prop badge — tests/overviewCompanies.test.jsx 11/11.
+Slice 3 xong: o strip "Doanh nghiep" thanh button (aria-haspopup=dialog, Escape/click-outside dong) mo
+NewCompaniesPopover (ten, MST, ngay dau, so to khai); buildStripCells nhan newCompanyCount → subtext "n moi trong ky".
+Slice pref xong: companyCount 5/10/20 (mac dinh 5, gia tri la ve 5) trong useReportViewerPreferences — 7/7.
+Slice 5 xong (tich hop ReportViewer):
+- companyInsights tinh trong trinh duyet tu getDeclRows() + companyKpi fallback tu report.companies.rows;
+  memo theo [report, from, to] — report refetch sau moi lan DECL_KEY doi nen insights cung nhip.
+- Click cong ty o overview → setSelectedMst + staffViewMode summary + view staff; chip "Dang loc theo MST" co nut Xoa.
+- BUG TIM THAY VA SUA kem regression test: companySummaryAllStaff/Teams bi gate boi staffViewMode !== "company" —
+  mode "company" khong ton tai trong UI (chi co summary/detail) nen bang doanh nghiep trong view staff LUON RONG.
+  Xac nhan qua git history la pre-existing. Fix: bo gate (chi can khi summary nhung chi phi tinh nho, don gian hon dung).
+- Test seam trung thuc: mock ReportingScopeExplorerPanel hien thi rows no nhan duoc (khong re-test rendering section).
+- Verify slice 5: reportViewer.views.test.jsx 13/13 (3 test moi: regression dead-mode, click-through loc MST, chip xoa loc);
+  reportOverviewView 10/10; nhom 6 file lien quan 69/69; typecheck frontend xanh; lint 0 loi (da don unused disable cua chinh minh).
+ROOT CAUSE + FIX quan trong (browser acceptance phat hien): panel doanh nghiep rong tren du lieu that vi
+decl_rows_v1 KHONG bao gio duoc nap vao cache browser khi user chi mo trang bao cao — khoa nang do tung
+trang tu nap (storageClient.js comment), data importer nap nhung ReportViewer khong. Fix: ReportViewer
+useEffect mount goi refreshDeclRowsFromServer(); chain notify → subscribeStorage(DECL_KEY) → bumpVersion
+→ memo tinh lai. Regression coverage: reportViewer.views 13/13 van xanh.
+Verify cuoi: build:safe PASS 3/3; nghiem thu trinh duyet that 9/9 (panel co rows that, popover doanh nghiep
+moi mo dung, click-through → view=staff + chip MST, xoa chip khoi phuc, mobile khong tran) — anh .tmp/ui-refresh/2.5/.
+Han che da biet: guest KHONG doc duoc decl_rows_v1 (khong nam trong public viewer keys) nen panel doanh
+nghiep se trong voi khach — can quyet dinh cua Lan: mo quyen doc hay tinh insights phia server.

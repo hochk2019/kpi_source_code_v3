@@ -5,6 +5,8 @@ import "../print.css";
 
 import {
   normalizeStr,
+  getDeclRows,
+  refreshDeclRowsFromServer,
   KPI_ADJUSTMENTS_KEY,
   DECL_KEY,
   MST_KEY,
@@ -38,6 +40,7 @@ import { ReportViewerExportMenu } from "@/components/reporting/ReportViewerExpor
 import { ReportViewTabs } from "@/components/reporting/ReportViewTabs.jsx";
 import { resolveReportView, readReportViewParam, writeReportViewParam } from "@/components/reporting/reportViews.js";
 import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
+import { buildCompanyInsights } from "@/components/reporting/companyInsights.js";
 
 const ExportAuditReportEmbedded = React.lazy(() => import("@/components/ExportAuditReport"));
 
@@ -99,6 +102,8 @@ export default function ReportViewer({
     setTopStaffVisibleCount,
     teamPanelView,
     setTeamPanelView,
+    companyCount,
+    setCompanyCount,
     columnVisibility,
     exportColumns,
     handleToggleColumnVisibility,
@@ -190,6 +195,21 @@ export default function ReportViewer({
     handleReportViewChange("teams");
   };
 
+  // Task 2.5: MST đang được lọc trong bảng "Theo doanh nghiệp" (view staff, chế độ Tổng quan)
+  // sau khi click một doanh nghiệp ở trang Tổng quan. Null nghĩa là không lọc.
+  const [selectedMst, setSelectedMst] = useState<string | null>(null);
+
+  const handleSelectCompanyFromOverview = (company) => {
+    if (!company?.mst) return;
+    setSelectedMst(company.mst);
+    setStaffViewMode("summary");
+    handleReportViewChange("staff");
+  };
+
+  const handleClearMstFilter = () => {
+    setSelectedMst(null);
+  };
+
   const [ruleCollection, setRuleCollection] = useState(() => loadRuleSets());
 
   const [rules, setRulesState] = useState(() =>
@@ -223,6 +243,23 @@ export default function ReportViewer({
     schedulesEnabled: currentUser?.username !== 'guest',
   });
 
+  // Task 2.5: company insights tính trong trình duyệt từ chính rows mà báo cáo đã đọc.
+  // Memo theo `report`: mỗi lần read model refetch (kể cả khi DECL_KEY đổi qua
+  // debouncedRefresh → bumpVersion) thì rows browser cũng đã được refreshSharedKeys
+  // cập nhật trước đó, nên insights luôn đi cùng nhịp với báo cáo.
+  const companyInsights = useMemo(() => {
+    const rows = getDeclRows();
+    const companyKpi: Record<string, number> = {};
+    const companyRows = (report.companies as unknown as Record<string, unknown>).rows;
+    if (Array.isArray(companyRows)) {
+      for (const row of companyRows as Array<{ mst?: string; kpi?: number }>) {
+        const mst = normalizeStr(row?.mst);
+        if (mst && Number.isFinite(row?.kpi)) companyKpi[mst] = row.kpi as number;
+      }
+    }
+    return buildCompanyInsights(rows, { from, to, companyKpi });
+  }, [report, from, to]);
+
   useEffect(() => {
     setRuleCollection(loadRuleSets());
   }, [version]);
@@ -242,6 +279,15 @@ export default function ReportViewer({
     return () => {
       if (storageTimerRef.current) clearTimeout(storageTimerRef.current);
     };
+  }, []);
+
+  // Task 2.5: trang báo cáo cần rows tờ khai thô cho company insights (+ fallback
+  // assignmentCoverage). Theo kiến trúc shared-sync, khóa nặng do từng trang tự nạp
+  // khi mở — không có lệnh nạp này thì cache browser rỗng và panel doanh nghiệp trống.
+  // Nạp xong, subscription DECL_KEY (bên dưới) bắn debouncedRefresh → bumpVersion →
+  // memo companyInsights tính lại. Lỗi mạng bị nuốt: báo cáo server vẫn hoạt động.
+  useEffect(() => {
+    refreshDeclRowsFromServer().catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -447,28 +493,26 @@ export default function ReportViewer({
   }, [report.teams.list, staffSortKey]);
 
   const companySummaryAllStaff = useMemo(() => {
-    if (staffViewMode !== "company") {
-      return [];
-    }
-
     return sortStatsCollection((report.companies as unknown as Record<string, unknown>).rows as Array<{ name?: string }>, staffSortKey, (item) => item?.name || "");
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [(report.companies as unknown as Record<string, unknown>).rows, staffSortKey, staffViewMode]);
+  }, [(report.companies as unknown as Record<string, unknown>).rows, staffSortKey]);
 
   const companySummaryAllTeams = useMemo(() => {
-    if (staffViewMode !== "company") {
-      return [];
-    }
-
     return sortStatsCollection((report.companies as unknown as Record<string, unknown>).groups as Array<{ name?: string }>, staffSortKey, (item) => item?.name || "");
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [(report.companies as unknown as Record<string, unknown>).groups, staffSortKey, staffViewMode]);
+  }, [(report.companies as unknown as Record<string, unknown>).groups, staffSortKey]);
 
   const filteredStaffList = sortedStaffList;
 
   const filteredTeamList = sortedTeamList;
 
-  const filteredCompanySummaryStaff = companySummaryAllStaff;
+  // Task 2.5: lọc bảng doanh nghiệp theo MST sau khi click-through từ Tổng quan.
+  const filteredCompanySummaryStaff = useMemo(() => {
+    if (!selectedMst) return companySummaryAllStaff;
+    return (companySummaryAllStaff as Array<{ mst?: string }>).filter(
+      (row) => normalizeStr(row?.mst) === normalizeStr(selectedMst),
+    );
+  }, [companySummaryAllStaff, selectedMst]);
 
   const filteredCompanySummaryTeam = companySummaryAllTeams;
 
@@ -653,6 +697,10 @@ export default function ReportViewer({
             onTeamPanelViewChange={setTeamPanelView}
             onSelectStaff={handleSelectStaffFromOverview}
             onSelectTeam={handleSelectTeamFromOverview}
+            companyInsights={companyInsights}
+            companyCount={companyCount}
+            onCompanyCountChange={setCompanyCount}
+            onSelectCompany={handleSelectCompanyFromOverview}
           />
 
           <SectionSurface id={REPORT_VIEWER_SECTION_IDS.notes} aria-label={t('report.section.notesTitle')}>
@@ -680,6 +728,22 @@ export default function ReportViewer({
             titleAs="h3"
             info={t('report.section.explorerDesc')}
           />
+          {activeView === "staff" && selectedMst ? (
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-muted)] px-3 py-1 text-[color:var(--ds-text-primary)]">
+                <span className="text-xs text-[color:var(--ds-text-secondary)]">Đang lọc theo MST:</span>
+                <span className="font-semibold tabular-nums">{selectedMst}</span>
+                <button
+                  type="button"
+                  aria-label="Xoá lọc doanh nghiệp"
+                  onClick={handleClearMstFilter}
+                  className="rounded-full px-1.5 py-0.5 text-xs font-semibold text-[color:var(--ds-accent-text,var(--ds-accent))] hover:bg-[color:var(--ds-surface-hover,rgba(0,0,0,0.06))]"
+                >
+                  Xoá lọc
+                </button>
+              </span>
+            </div>
+          ) : null}
           <ReportingScopeExplorerPanel
             scope={activeView === "teams" ? "team" : "staff"}
             onScopeChange={handleExplorerScopeChange}

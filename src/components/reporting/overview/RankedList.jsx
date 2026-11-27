@@ -26,6 +26,11 @@ function RankedRow({ row, index, maxValue, onSelect, renderTooltip }) {
           <span className="flex items-baseline justify-between gap-2">
             <span data-testid="ranked-row-name" className="truncate text-[13px] font-medium leading-5 text-[color:var(--ds-text-primary)]">
               {row.name}
+              {row.badge ? (
+              <span className="ml-1.5 inline-flex shrink-0 items-center rounded-full bg-[color:var(--ds-surface-muted)] px-1.5 text-[10px] font-semibold leading-4 text-[color:var(--ds-accent)]">
+                {row.badge}
+              </span>
+            ) : null}
             </span>
             <span
               className="shrink-0 text-[13px] font-semibold leading-5 text-[color:var(--ds-text-primary)]"

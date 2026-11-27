@@ -111,7 +111,7 @@ export function previousPeriodSuffix(from, to) {
 
 // 5 ô số liệu của strip Tổng quan (design 4.1). Input là các mảnh read model đã có;
 // ô nào không có baseline thì để trống change — không bịa số.
-export function buildStripCells({ summary = {}, adjustments = {}, comparison = null, from = "", to = "" } = {}) {
+export function buildStripCells({ summary = {}, adjustments = {}, comparison = null, from = "", to = "", newCompanyCount } = {}) {
   const suffix = previousPeriodSuffix(from, to);
   const current = comparison?.current || {};
   const previous = comparison?.previous || {};
@@ -154,7 +154,7 @@ export function buildStripCells({ summary = {}, adjustments = {}, comparison = n
       key: "companies",
       label: "Doanh nghiệp",
       value: formatIntVi(summary.companyCount),
-      subtext: "",
+      subtext: Number.isFinite(newCompanyCount) ? `${formatIntVi(newCompanyCount)} mới trong kỳ` : "",
       tone: null,
     },
     {

@@ -97,7 +97,7 @@ describe("ReportOverviewView — task 2.4 composition", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Tờ khai" }));
     expect(onTopStaffMetricChange).toHaveBeenCalledWith("decls");
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "all" } });
+    fireEvent.change(screen.getByRole("combobox", { name: /số người hiển thị/i }), { target: { value: "all" } });
     expect(onTopStaffVisibleCountChange).toHaveBeenCalledWith("all");
   });
 
@@ -107,5 +107,98 @@ describe("ReportOverviewView — task 2.4 composition", () => {
     expect(screen.getByText("2 doanh nghiệp")).toBeTruthy();
     // Bình có 1 mst
     expect(screen.getByText("1 doanh nghiệp")).toBeTruthy();
+  });
+});
+
+function buildInsights() {
+  return {
+    companies: [
+      { mst: "0101234567", name: "Công ty An Phát", decls: 42, isNew: false, kpi: 120.5 },
+      { mst: "0107654321", name: "Công ty Bình Minh", decls: 30, isNew: true },
+    ],
+    companyCount: 2,
+    newCompanyCount: 1,
+    newCompanies: [
+      { mst: "0107654321", name: "Công ty Bình Minh", firstDate: "2026-11-07", decls: 30 },
+    ],
+    loaiHinh: [
+      { code: "E31", decls: 50 },
+      { code: "B11", decls: 22 },
+    ],
+    importCount: 48,
+    exportCount: 24,
+  };
+}
+
+describe("ReportOverviewView — task 2.5 company insights composition", () => {
+  it("render bảng doanh nghiệp nhiều tờ khai nhất và panel cơ cấu tờ khai", () => {
+    render(
+      <ReportOverviewView
+        report={buildReport()}
+        from="2026-01-01"
+        to="2026-12-31"
+        companyInsights={buildInsights()}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: /doanh nghiệp nhiều tờ khai nhất/i })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /cơ cấu tờ khai/i })).toBeTruthy();
+    const names = screen.getAllByTestId("ranked-row-name").map((el) => el.textContent);
+    expect(names).toContain("Công ty An Phát");
+  });
+
+  it("ô Doanh nghiệp trên strip là button mở popover liệt kê doanh nghiệp mới", () => {
+    render(
+      <ReportOverviewView
+        report={buildReport()}
+        from="2026-01-01"
+        to="2026-12-31"
+        companyInsights={buildInsights()}
+      />,
+    );
+    expect(screen.getByText("1 mới trong kỳ")).toBeTruthy();
+    const button = screen.getByRole("button", { name: /doanh nghiệp/i });
+    fireEvent.click(button);
+    expect(screen.getByTestId("new-companies-popover")).toBeTruthy();
+    expect(screen.getByText("07/11/2026")).toBeTruthy();
+    expect(screen.getByText(/30 tờ khai/)).toBeTruthy();
+  });
+
+  it("click một dòng công ty gọi onSelectCompany với company object", () => {
+    const onSelectCompany = vi.fn();
+    render(
+      <ReportOverviewView
+        report={buildReport()}
+        from="2026-01-01"
+        to="2026-12-31"
+        companyInsights={buildInsights()}
+        onSelectCompany={onSelectCompany}
+      />,
+    );
+    fireEvent.click(
+      screen.getAllByTestId("ranked-row-name").find((el) => el.textContent.includes("An Phát")),
+    );
+    expect(onSelectCompany).toHaveBeenCalledTimes(1);
+    expect(onSelectCompany.mock.calls[0][0]).toMatchObject({ mst: "0101234567" });
+  });
+
+  it("đổi select số công ty gọi onCompanyCountChange", () => {
+    const onCompanyCountChange = vi.fn();
+    render(
+      <ReportOverviewView
+        report={buildReport()}
+        from="2026-01-01"
+        to="2026-12-31"
+        companyInsights={buildInsights()}
+        companyCount={5}
+        onCompanyCountChange={onCompanyCountChange}
+      />,
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: /số công ty hiển thị/i }), { target: { value: "10" } });
+    expect(onCompanyCountChange).toHaveBeenCalledWith(10);
+  });
+
+  it("không có companyInsights thì ô Doanh nghiệp không phải button và không crash", () => {
+    render(<ReportOverviewView report={buildReport()} from="2026-01-01" to="2026-12-31" />);
+    expect(screen.queryByRole("button", { name: /doanh nghiệp/i })).toBeNull();
   });
 });

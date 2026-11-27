@@ -593,7 +593,7 @@ controls and the hover).
   of rows; clicking a row calls `onSelect` with that person.
   Verify: tests, typecheck, lint, build, screenshot.
 
-- [ ] **2.5 Tổng quan: companies** (R8.7, R8.8, R8.10; `design.md` 4.6). Difficulty MEDIUM.
+- [x] **2.5 Tổng quan: companies** (xong 2026-02-03, xem progress.md) (R8.7, R8.8, R8.10; `design.md` 4.6). Difficulty MEDIUM.
 
   Files: new `src/components/reporting/companyInsights.js`, `tests/companyInsights.test.js`,
   the overview components.

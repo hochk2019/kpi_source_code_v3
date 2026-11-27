@@ -215,4 +215,28 @@ describe("useReportViewerPreferences", () => {
     });
     third.unmount();
   });
+
+  it("companyCount: mặc định 5, đọc 10/20 đã lưu, giá trị lạ về 5, đổi thì persist", async () => {
+    const first = renderHook(() => useReportViewerPreferences());
+    expect(first.result.current.companyCount).toBe(5);
+    first.unmount();
+
+    window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ companyCount: 20 }));
+    const second = renderHook(() => useReportViewerPreferences());
+    expect(second.result.current.companyCount).toBe(20);
+    second.unmount();
+
+    window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ companyCount: 12 }));
+    const third = renderHook(() => useReportViewerPreferences());
+    expect(third.result.current.companyCount).toBe(5);
+
+    act(() => {
+      third.result.current.setCompanyCount(10);
+    });
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem(REPORT_PREFS_STORAGE_KEY) || "{}");
+      expect(saved.companyCount).toBe(10);
+    });
+    third.unmount();
+  });
 });

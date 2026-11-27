@@ -16,6 +16,12 @@ const TOP_STAFF_VISIBLE_COUNT_OPTIONS = [5, 10, 20];
 const TOP_STAFF_VISIBLE_COUNT_SET = new Set(TOP_STAFF_VISIBLE_COUNT_OPTIONS);
 const DEFAULT_TOP_STAFF_VISIBLE_COUNT = 5;
 
+// Spec ui-refresh-2026 task 2.5: bảng doanh nghiệp nhiều tờ khai nhất chọn 5/10/20,
+// mặc định 5. Giá trị lạ trong storage quay về 5.
+const COMPANY_COUNT_OPTIONS = [5, 10, 20];
+const COMPANY_COUNT_SET = new Set(COMPANY_COUNT_OPTIONS);
+const DEFAULT_COMPANY_COUNT = 5;
+
 export const REPORT_PREFS_STORAGE_KEY = "kpi_report_viewer_prefs_v1";
 
 const EXPORT_COLUMN_KEYS = ["items", "licenses", "co", "coLines", "licenseCodes"];
@@ -76,6 +82,20 @@ export function sanitizeTopStaffMetric(value) {
  */
 export function sanitizeTeamPanelView(value) {
   return value === "share" ? "share" : "rank";
+}
+
+/**
+ * Sanitizes company count for the top-companies panel (task 2.5)
+ * @param {string|number} value - Input value
+ * @returns {number} Valid count (5 | 10 | 20)
+ */
+export function sanitizeCompanyCount(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) {
+    return DEFAULT_COMPANY_COUNT;
+  }
+  const rounded = Math.round(num);
+  return COMPANY_COUNT_SET.has(rounded) ? rounded : DEFAULT_COMPANY_COUNT;
 }
 
 /**
@@ -361,6 +381,9 @@ export function useReportViewerPreferences() {
   const [teamPanelView, setTeamPanelView] = useState(() =>
     sanitizeTeamPanelView(storedPrefs.teamPanelView),
   );
+  const [companyCount, setCompanyCount] = useState(() =>
+    sanitizeCompanyCount(storedPrefs.companyCount),
+  );
 
   const storedColumnPrefs = useMemo(
     () => sanitizeColumnVisibility(storedPrefs.columns),
@@ -411,6 +434,7 @@ export function useReportViewerPreferences() {
       topStaffMetric,
       topStaffVisibleCount,
       teamPanelView,
+      companyCount,
       columns: exportColumns,
       ruleId: selectedRuleId,
       adjustmentPageSize,
@@ -437,6 +461,7 @@ export function useReportViewerPreferences() {
     topStaffMetric,
     topStaffVisibleCount,
     teamPanelView,
+    companyCount,
     exportColumns,
     selectedRuleId,
     adjustmentPageSize,
@@ -621,6 +646,8 @@ export function useReportViewerPreferences() {
     setTopStaffVisibleCount,
     teamPanelView,
     setTeamPanelView,
+    companyCount,
+    setCompanyCount,
     columnVisibility,
     exportColumns,
     handleToggleColumnVisibility,

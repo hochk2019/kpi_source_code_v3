@@ -1,11 +1,10 @@
-# Handoff 27/11/2026 — ui-refresh-2026 task 2.3 xong — tiep task 2.4
+# Handoff 27/11/2026 — ui-refresh-2026 task 2.5 xong — tiep task 2.6
 
-- Done: strip 5 o so lieu mot dai vien + trend chart Recharts (toggle KPI/to khai, series cung ky nam truoc dashed, Xem dang bang, reduced-motion) + ChartTooltip dung chung token trong src/components/reporting/overview/; overviewMath.js pure helpers; buildAssignmentCoverage trong companyInsights.js; summary.assignmentCoverage tinh server-side trong reportingLegacyMath.js va whitelist trong reportingClient toSummary; ReportViewer truyen from/to; ReportingOverviewWidgets bo TrendLineChart cu. Bead cng-7ft6.9 da dong.
-- Verify: overviewMath 9/9; 52/52 nhom 7 file sau tich hop; tests/reports.test.js 10/10; tests/reportingClient.test.js 11/11; typecheck frontend+server xanh; lint 0 loi / 22 warnings baseline; build:safe PASS 3/3; screenshots .tmp/ui-refresh/2.3/ (1440, tooltip hover, che do bang, mobile 390, dark that).
-- Deviation quan trong: spec viet "coverage tu browser rows khi read model khong co" nhung probe cho thay decl_rows_v1 TRONG HOAN TOAN khi vao thang trang bao cao (rows chi nap khi mo tab To khai) — da tinh server-side trong read model, fallback browser rows giu cho server cu. Chi tiet trong progress.md muc 2.3.
-- Risk: dataset test 1 ky duy nhat nen +/-x,x% va series nam truoc chua nhin thay tren screenshot (co unit test); nen xam hardcode dark mode o chrome trang (task 2.2) van cho pha 3; strip mobile xep chong doc kha cao — xem lai o checkpoint 2.10.
-- Decision: khong tai toan bo decl rows ve browser chi de tinh 1 ti le; toggle active dung --ds-accent; review tong the mau/bo cuc o 2.10 nhu da thong nhat voi Lan.
-- Next: task 2.4 — Nhan vien dan dau + Diem KPI theo to doi (sort theo KPI/so to khai, chon so luong hien thi, hover tooltip dung chung). Doc design.md muc 4.2-4.3 truoc khi viet code.
+- Done: task 2.5 Tong quan companies hoan chinh — buildCompanyInsights pure (14/14), TopCompaniesPanel + DeclCompositionPanel (11/11), o strip Doanh nghiep la button mo popover doanh nghiep moi (ten/MST/ngay dau/so to khai), preference companyCount 5/10/20, click-through cong ty → view staff che do summary + chip loc MST xoa duoc. Sua 2 bug lon: (1) bang doanh nghiep trong view staff LUON RONG tu truoc vi gate staffViewMode==="company" chet (mode khong ton tai trong UI); (2) panel rong tren du lieu that vi decl_rows_v1 khong bao gio nap vao cache browser khi chi mo trang bao cao — ReportViewer gio tu nap refreshDeclRowsFromServer() luc mount dung kien truc shared-sync.
+- Verify: reportViewer.views 13/13 (3 test moi regression dead-mode + click-through + chip); reportOverviewView 10/10; nhom 6 file 69/69; typecheck xanh; lint 0 loi; build:safe PASS 3/3; nghiem thu trinh duyet that 9/9 — anh .tmp/ui-refresh/2.5/.
+- Risk: guest khong doc duoc decl_rows_v1 (khong thuoc public viewer keys) nen panel doanh nghiep TRONG voi khach — OPEN DECISION cho Lan: mo quyen doc decl rows cho khach, hay tinh insights phia server. Tooltip xep hang dat top-full co the bi che o dong cuoi khi hien 20 dong — xem lai o 2.10.
+- Decision: companyKpi fallback lay tu report.companies.rows (da tinh server-side); khong tai them du lieu khac; o strip chi interactive khi co popover.
+- Next: task 2.6 — Viec can xu ly (doc design.md truoc). Lan can quyet dinh van de guest + decl_rows_v1 ghi o Risk tren.
 
 # Task Tracker
 
