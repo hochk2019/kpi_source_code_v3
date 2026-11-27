@@ -99,3 +99,12 @@ continue from the first unticked task.
 - Risk: 3 test fail co san chua sua — theo doi o bead hydration; khong chan pha 1 vi khong lien quan giao dien moi.
 - Decision: tu quyet — checkpoint duoc ghi nhan voi ghi chu loi co san thay vi dung lai, vi cac loi do khong thuoc pham vi spec va da co bead.
 - Next: Pha 1 nen tang (task 1.1 tokens va font huong C). Khuyen nghi mo phien moi cho pha 1.
+
+## Task 1.1 — Tokens va font huong C — xong 27/11/2026
+
+- Done: dat toan bo token huong C vao :root va .dark trong src/App.css; dang ky token mau moi trong @theme inline; them khoi token chung hai theme (font, size, row-height, gutter, sidebar 76px, radius, motion, shadow) va color-scheme; 3 @font-face Source Sans 3 tu file local public/fonts; preload latin.woff2 trong index.html; body dung --ds-font-sans va --ds-font-size-body. Cap nhat src/designSystem/themeTokens.js (he thong JS ghi inline style len documentElement, ghi de CSS) theo cung gia tri huong C: font, radius, shadow, palette light/dark, chart colors. Tach resolveInitialTheme thuan trong src/lib/resolveInitialTheme.js va tich hop vao ThemeProvider. Go bo token --ds-page-header-height khong con dung (kiem bang git grep).
+- Verify: tests/resolveInitialTheme.test.js 7/7 xanh (4 ca bat buoc none+dark, none+light, stored light+dark system, stored dark+light system); typecheck:frontend xanh; build:safe PASS; lint 0 loi (44 canh bao baseline); contrast 14/14 cap dat (primary 16.19/13.66, secondary 8.69/8.80, muted 5.26/5.31 tren card, muted 4.68/5.89 tren base, on-accent 6.39/6.29); browser check PASS ca hai theme: document.fonts.check('15px "Source Sans 3"')=true, khong request font ra ngoai, body dung Source Sans 3; anh chup trang danh sach to khai sang+toi 1440x900 tai .tmp/ui-refresh/1.1/.
+- Deviation: --ds-text-muted sang doi tu #64748b (design) thanh #5f6d81 vi goc chi dat 4.23:1 < 4.5 tren nen base; #5f6d81 dat 4.68:1.
+- Risk: trang Tong quan o theme toi con mot so tam nen sang (component hardcode) — task 1.1 cam sua file component, da ghi vao backlog de pha 3 ra.
+- Decision: tu quyet — giu palette high-contrast nguyen (ngoai pham vi huong C); cap nhat ca themeTokens.js vi no ghi de CSS luc runtime, neu khong token CSS vo hieu.
+- Next: task 1.2a mot top bar duy nhat va AccountMenu.

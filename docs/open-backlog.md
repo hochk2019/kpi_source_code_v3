@@ -294,3 +294,5 @@ Source set: `docs/ux-improvement-backlog.md`
 - If a new unfinished item appears during implementation or review, create its bead in the same session and add it here immediately.
 - When closing a bead, update the source doc and `task.md` in the same session.
 - If an item is intentionally deferred or removed, note that explicitly in the source doc instead of leaving an orphan unchecked line.
+
+- [ui-refresh, pha 3] Trang Tong quan o theme toi con mot so tam nen sang (component hardcode mau, khong di qua token) — phat hien khi chup anh task 1.1 ngay 27/11/2026; ra khi pha 3 review tung man hinh.

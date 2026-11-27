@@ -33,6 +33,7 @@ import {
 } from './brandTokens.js';
 
 import { ThemeContext } from './themeContext.js';
+import { resolveInitialTheme } from '@/lib/resolveInitialTheme.js';
 import type { ThemeMode, BrandPreset } from '@/types/index.js';
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -74,7 +75,7 @@ export function ThemeProvider({ children, defaultTheme = 'system' }: ThemeProvid
 
 
 
-  const resolvedTheme = theme === 'system' ? systemTheme : theme;
+  const resolvedTheme = resolveInitialTheme(theme, systemTheme === 'dark');
 
   const isDarkLike = resolvedTheme === 'dark' || resolvedTheme === 'high-contrast';
 

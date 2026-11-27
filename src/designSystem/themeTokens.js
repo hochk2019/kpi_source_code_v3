@@ -6,7 +6,7 @@ const BASE_TOKENS = {
 
   font: {
 
-    sans: '"Be Vietnam Pro", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    sans: '"Source Sans 3", "Segoe UI", system-ui, sans-serif',
 
     mono: '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
 
@@ -14,13 +14,13 @@ const BASE_TOKENS = {
 
   radius: {
 
-    xs: "0.5rem",
+    xs: "6px",
 
-    sm: "0.75rem",
+    sm: "8px",
 
-    md: "1rem",
+    md: "12px",
 
-    lg: "1.25rem",
+    lg: "12px",
 
     pill: "999px",
 
@@ -28,9 +28,9 @@ const BASE_TOKENS = {
 
   shadow: {
 
-    soft: "0 20px 60px rgba(15, 23, 42, 0.08)",
+    soft: "none",
 
-    strong: "0 32px 120px rgba(15, 23, 42, 0.14)",
+    strong: "0 12px 24px rgba(15, 23, 42, 0.08)",
 
   },
 
@@ -42,97 +42,97 @@ const THEME_PALETTES = {
 
   light: {
 
-    "surface-base": "oklch(0.985 0.01 250)",
+    "surface-base": "#eef2f6",
 
-    "surface-muted": "oklch(0.965 0.014 250)",
+    "surface-muted": "#e8eef4",
 
-    "surface-card": "oklch(1 0 0)",
+    "surface-card": "#ffffff",
 
-    "surface-raised": "oklch(0.99 0.008 250)",
+    "surface-raised": "#ffffff",
 
-    "surface-overlay": "oklch(0.95 0.015 250 / 0.85)",
+    "surface-overlay": "#ffffff",
 
-    "border-subtle": "color-mix(in srgb, oklch(0.82 0.01 250) 35%, transparent)",
+    "border-subtle": "#dbe3ec",
 
-    "border-strong": "color-mix(in srgb, oklch(0.6 0.02 250) 45%, transparent)",
+    "border-strong": "#bccad8",
 
-    "text-primary": "oklch(0.21 0.02 250)",
+    "text-primary": "#0f2233",
 
-    "text-secondary": "oklch(0.35 0.018 250)",
+    "text-secondary": "#3c4d5e",
 
-    "text-muted": "oklch(0.55 0.015 250)",
+    "text-muted": "#5f6d81",
 
-    "text-muted-soft": "oklch(0.68 0.012 250)",
+    "text-muted-soft": "#8a99ab",
 
-    "text-inverse": "oklch(0.98 0.005 250)",
+    "text-inverse": "#ffffff",
 
-    "accent": "oklch(0.64 0.18 257)",
+    "accent": "#0b6591",
 
-    "accent-strong": "oklch(0.56 0.23 257)",
+    "accent-strong": "#0b6591",
 
-    "accent-soft": "oklch(0.9 0.07 257)",
+    "accent-soft": "#e2f0f7",
 
-    "accent-muted": "oklch(0.92 0.05 257)",
+    "accent-muted": "#e2f0f7",
 
-    "accent-ring": "oklch(0.7 0.18 257)",
+    "accent-ring": "#0b6591",
 
-    "chart-1": "#2563eb",
+    "chart-1": "#0b6591",
 
-    "chart-2": "#22c55e",
+    "chart-2": "#2f9e8f",
 
-    "chart-3": "#f97316",
+    "chart-3": "#c27a00",
 
-    "chart-4": "#a855f7",
+    "chart-4": "#7a5ea8",
 
-    "chart-5": "#14b8a6",
+    "chart-5": "#64748b",
 
   },
 
   dark: {
 
-    "surface-base": "oklch(0.16 0.008 250)",
+    "surface-base": "#0e1822",
 
-    "surface-muted": "oklch(0.2 0.01 250)",
+    "surface-muted": "#1b2c3d",
 
-    "surface-card": "oklch(0.23 0.008 250)",
+    "surface-card": "#142230",
 
-    "surface-raised": "oklch(0.28 0.008 250)",
+    "surface-raised": "#142230",
 
-    "surface-overlay": "oklch(0.18 0.01 250 / 0.85)",
+    "surface-overlay": "#142230",
 
-    "border-subtle": "color-mix(in srgb, oklch(0.46 0.02 250) 35%, transparent)",
+    "border-subtle": "#24384b",
 
-    "border-strong": "color-mix(in srgb, oklch(0.58 0.015 250) 55%, transparent)",
+    "border-strong": "#34506a",
 
-    "text-primary": "oklch(0.93 0.01 250)",
+    "text-primary": "#e6edf3",
 
-    "text-secondary": "oklch(0.78 0.01 250)",
+    "text-secondary": "#b3c1cf",
 
-    "text-muted": "oklch(0.66 0.008 250)",
+    "text-muted": "#8496a8",
 
-    "text-muted-soft": "oklch(0.55 0.008 250)",
+    "text-muted-soft": "#6b7f93",
 
-    "text-inverse": "oklch(0.14 0.01 250)",
+    "text-inverse": "#06202e",
 
-    "accent": "oklch(0.72 0.18 257)",
+    "accent": "#4aa8d8",
 
-    "accent-strong": "oklch(0.64 0.18 257)",
+    "accent-strong": "#7cc4e8",
 
-    "accent-soft": "oklch(0.28 0.02 257)",
+    "accent-soft": "#12303f",
 
-    "accent-muted": "oklch(0.32 0.02 257)",
+    "accent-muted": "#12303f",
 
-    "accent-ring": "oklch(0.62 0.16 257)",
+    "accent-ring": "#4aa8d8",
 
-    "chart-1": "#60a5fa",
+    "chart-1": "#4aa8d8",
 
-    "chart-2": "#34d399",
+    "chart-2": "#5fc4b4",
 
-    "chart-3": "#fb923c",
+    "chart-3": "#e9b35a",
 
-    "chart-4": "#c084fc",
+    "chart-4": "#a892d6",
 
-    "chart-5": "#2dd4bf",
+    "chart-5": "#8496a8",
 
   },
 
@@ -188,7 +188,7 @@ const THEME_PALETTES = {
 
 
 
-export const DEFAULT_CHART_COLORS = ["#2563eb", "#22c55e", "#f97316", "#a855f7", "#14b8a6"];
+export const DEFAULT_CHART_COLORS = ["#0b6591", "#2f9e8f", "#c27a00", "#7a5ea8", "#64748b"];
 
 
 
