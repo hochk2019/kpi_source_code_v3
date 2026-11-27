@@ -23,11 +23,11 @@ describe('DataImporter mount (chỉ còn workspace mới)', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('không param → 1 h1 "Nhập liệu tờ khai" và workspace mới', () => {
+  it('không param → 1 h1 "Tờ khai" và workspace mới', () => {
     render(<DataImporter currentUser={null} />);
     const h1s = screen.getAllByRole('heading', { level: 1 });
     expect(h1s).toHaveLength(1);
-    expect(h1s[0].textContent).toBe('Nhập liệu tờ khai');
+    expect(h1s[0].textContent).toBe('Tờ khai');
     expect(screen.getByTestId('workspace-v2')).toBeTruthy();
   });
 
@@ -36,7 +36,7 @@ describe('DataImporter mount (chỉ còn workspace mới)', () => {
       window.history.replaceState(null, '', '/?tab=import&importUi=' + value);
       const { unmount } = render(<DataImporter currentUser={null} />);
       expect(screen.getByTestId('workspace-v2')).toBeTruthy();
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Nhập liệu tờ khai');
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tờ khai');
       unmount();
     }
   });

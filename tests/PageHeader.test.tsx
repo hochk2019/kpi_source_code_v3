@@ -85,10 +85,10 @@ describe('PageHeader trong app shell (ShellPageTitleContext)', () => {
     render(<ShellPageTitleContext.Provider value>{ui}</ShellPageTitleContext.Provider>);
 
   it('ngoài shell: tiêu đề là h1 duy nhất', () => {
-    render(<PageHeader title="Quản lý Tổ đội" eyebrow="CẤU HÌNH" />);
+    render(<PageHeader title="Tổ đội" eyebrow="CẤU HÌNH" />);
     const h1s = screen.getAllByRole('heading', { level: 1 });
     expect(h1s).toHaveLength(1);
-    expect(h1s[0]).toHaveTextContent('Quản lý Tổ đội');
+    expect(h1s[0]).toHaveTextContent('Tổ đội');
   });
 
   it('variant page trong shell: không heading, không eyebrow/info, giữ meta + actions + back', async () => {
@@ -96,7 +96,7 @@ describe('PageHeader trong app shell (ShellPageTitleContext)', () => {
     const onBack = vi.fn();
     const { container } = inShell(
       <PageHeader
-        title="Quản lý Tổ đội"
+        title="Tổ đội"
         eyebrow="CẤU HÌNH"
         info="Giải thích"
         back={{ label: 'Quay lại', onClick: onBack }}
@@ -113,7 +113,7 @@ describe('PageHeader trong app shell (ShellPageTitleContext)', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
     // Tên trang chỉ còn cho bản in (PDF báo cáo không có thanh trên của shell).
     const printTitle = container.querySelector('header[data-page-header="toolbar"] p.print\\:block');
-    expect(printTitle).toHaveTextContent('Quản lý Tổ đội');
+    expect(printTitle).toHaveTextContent('Tổ đội');
     expect(printTitle).toHaveClass('hidden');
   });
 

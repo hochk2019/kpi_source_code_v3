@@ -57,12 +57,12 @@ describe('appShellWorkflowState', () => {
     const onNavigate = vi.fn();
 
     const state = buildAppShellWorkflowState({
-      currentTab: { id: 'teams', label: 'Quản lý Tổ đội' },
+      currentTab: { id: 'teams', label: 'Tổ đội' },
       onNavigate,
       onOpenCommandCenter: vi.fn(),
     });
 
-    expect(state.headline).toMatch(/Quản lý Tổ đội/);
+    expect(state.headline).toMatch(/Tổ đội/);
     expect(state.preferenceId).toBe('teams');
     expect(state.steps[0].targetId).toBe(getAppTabRootId('teams'));
   });

@@ -101,16 +101,16 @@ describe('App shell URL state', () => {
     });
   });
 
-  it('normalizes invalid deep links back to the dashboard landing', async () => {
+  it('normalizes invalid deep links back to the reports landing', async () => {
     window.history.replaceState({}, '', '/?section=governance&tab=accounts');
 
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('active-tab')).toHaveTextContent('dashboard');
+      expect(screen.getByTestId('active-tab')).toHaveTextContent('reports');
     });
 
-    expect(window.location.search).toContain('section=overview');
-    expect(window.location.search).toContain('tab=dashboard');
+    expect(window.location.search).toContain('section=performance');
+    expect(window.location.search).toContain('tab=reports');
   });
 });

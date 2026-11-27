@@ -491,7 +491,7 @@ export default function KPIAdjustments({ currentUser }: KPIAdjustmentsProps) {
   const detailLabel = detailIntent === "approve" ? "Duyệt điểm" : detailIntent === "reject" ? "Từ chối điểm" : "Chi tiết mục điểm";
 
   return (
-    <PageLayout title="Điểm KPI +/- Thêm" actions={
+    <PageLayout title="Điểm cộng trừ" actions={
           canSubmit || canApprove ? (
           <button
             onClick={() => openSettingsDialog()}

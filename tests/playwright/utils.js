@@ -107,7 +107,7 @@ async function revealTab(page, tabName) {
 
 
 export async function openImportTab(page) {
-  const importTab = await revealTab(page, 'Nhập liệu tờ khai');
+  const importTab = await revealTab(page, 'Tờ khai');
   const importRoot = page.locator('#app-tab-root-import');
 
   if (!(await importRoot.isVisible().catch(() => false))) {
@@ -124,8 +124,8 @@ export async function openImportTab(page) {
     const commandDialog = page.getByRole('dialog');
     const commandSearch = commandDialog.getByRole('searchbox', { name: 'Tìm thao tác trong Command Center' });
 
-    await commandSearch.fill('Nhập liệu tờ khai');
-    await commandDialog.getByRole('button', { name: /^Đi tới tab Nhập liệu tờ khai/i }).click();
+    await commandSearch.fill('Tờ khai');
+    await commandDialog.getByRole('button', { name: /^Đi tới tab Tờ khai/i }).click();
 
   }
 
@@ -174,15 +174,15 @@ export async function dismissAppAlert(page, message) {
 
 export async function openTeamsTab(page) {
 
-  await openTabWithRoot(page, 'Quản lý Tổ đội', 'teams');
+  await openTabWithRoot(page, 'Tổ đội', 'teams');
   await page.getByRole('button', { name: 'Lưu thay đổi' }).waitFor();
 
 }
 
 export async function openHQTab(page) {
 
-  // Đại lý HQ nằm trong tab gộp "Gán MST & HQ" (MstHqContainer), mục con "Đại Lý HQ".
-  const root = await openTabWithRoot(page, 'Gán MST & HQ', 'mst-hq');
+  // Đại lý HQ nằm trong tab "Gán MST và Đại lý" (MstHqContainer), mục con "Đại Lý HQ".
+  const root = await openTabWithRoot(page, 'Gán MST và Đại lý', 'mst-hq');
   const saveButton = page.getByRole('button', { name: 'Lưu cấu hình' });
   if (!(await saveButton.isVisible().catch(() => false))) {
     await root.getByRole('button', { name: 'Đại Lý HQ', exact: true }).click();

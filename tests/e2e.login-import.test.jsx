@@ -189,11 +189,11 @@ describe('Luồng đăng nhập và import thực tế', () => {
 
 
 
-    const importTab = await screen.findByRole('tab', { name: /Nhập liệu tờ khai/i }, { timeout: 5000 });
+    const importTab = await screen.findByRole('tab', { name: /Tờ khai/i }, { timeout: 5000 });
 
     await user.click(importTab);
 
-    await user.click(await screen.findByRole('tab', { name: /Nhập liệu tờ khai/i }));
+    await user.click(await screen.findByRole('tab', { name: /Tờ khai/i }));
 
 
 
@@ -238,7 +238,7 @@ describe('Luồng đăng nhập và import thực tế', () => {
 
     await waitFor(() => expect(screen.queryByRole('button', { name: /^đăng nhập$/i })).not.toBeInTheDocument());
 
-    const importTabs = await screen.findAllByRole('tab', { name: /Nhập liệu tờ khai/i }, { timeout: 5000 });
+    const importTabs = await screen.findAllByRole('tab', { name: /Tờ khai/i }, { timeout: 5000 });
     await user.click(importTabs[0]);
 
     await waitFor(() => expect(screen.getAllByText('TK-LOCK-001').length).toBeGreaterThan(0));

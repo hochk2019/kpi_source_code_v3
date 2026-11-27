@@ -252,7 +252,7 @@ describe('BC-B Quy tắc KPI (mức hook)', () => {
   });
 });
 
-describe('BC-C2 Gán MST & HQ (mức hook)', () => {
+describe('BC-C2 Gán MST và Đại lý (mức hook)', () => {
   const makeRowKey = (row) => `${row?.mst || ''}__${row?.effective_from || ''}__${row?.effective_to || ''}`;
   const createRowState = (row, meta = {}) => ({
     mst: String(row?.mst || '').replace(/\D/g, ''),

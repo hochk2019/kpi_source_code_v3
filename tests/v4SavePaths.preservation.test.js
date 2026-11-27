@@ -149,7 +149,7 @@ describe('PR-B Quy tắc KPI (mức store)', () => {
   });
 });
 
-describe('PR-C Gán MST & HQ (mức store)', () => {
+describe('PR-C Gán MST và Đại lý (mức store)', () => {
   function createStore(rows) {
     const spies = { setItem: vi.fn(), removeItem: vi.fn(), updateCachedItem: vi.fn(), saveMstChanges: vi.fn() };
     const store = createMSTAssignmentStore({

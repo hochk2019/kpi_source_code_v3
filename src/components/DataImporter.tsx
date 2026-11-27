@@ -10,7 +10,7 @@ interface DataImporterProps {
 
 export default function DataImporter(props: DataImporterProps) {
   return (
-    <PageLayout title="Nhập liệu tờ khai">
+    <PageLayout title="Tờ khai">
       <ImportWorkspacePage {...(props as React.ComponentProps<typeof ImportWorkspacePage>)} />
     </PageLayout>
   );

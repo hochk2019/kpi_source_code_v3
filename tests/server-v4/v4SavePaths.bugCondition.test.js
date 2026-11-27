@@ -198,7 +198,7 @@ describe('BC-C1 Tổ đội giữ mã dòng (mức máy chủ)', () => {
   });
 });
 
-describe('BC-C2 Gán MST & HQ (mức máy chủ)', () => {
+describe('BC-C2 Gán MST và Đại lý (mức máy chủ)', () => {
   bugIt('C2')('BC-C2e readMstAssignmentRows đọc ngày hết hiệu lực đóng và tên chụp lại', async () => {
     const { pool, log } = createFakePool(() => ({ rows: [] }));
 

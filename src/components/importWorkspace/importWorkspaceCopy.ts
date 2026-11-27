@@ -6,7 +6,7 @@ import { SETTINGS_COPY } from './importWorkspaceCopy.settings';
 import { UPDATES_COPY } from './importWorkspaceCopy.updates';
 import { WIZARD_COPY } from './importWorkspaceCopy.wizard';
 
-/** Copy deck duy nhất của khu vực Nhập liệu tờ khai. Mọi chuỗi hiển thị phải lấy từ đây. */
+/** Copy deck duy nhất của khu vực Tờ khai. Mọi chuỗi hiển thị phải lấy từ đây. */
 export const IMPORT_COPY = {
   ...PAGE_COPY,
   ...WIZARD_COPY,

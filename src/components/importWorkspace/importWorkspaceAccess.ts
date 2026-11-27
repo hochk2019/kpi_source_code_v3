@@ -19,7 +19,7 @@ export interface ImportWorkspaceAccess {
 
 type AccessUser = { role?: string; permissions?: Record<string, unknown> } | null | undefined;
 
-/** Nơi duy nhất suy quyền của khu Nhập liệu tờ khai; mô phỏng rule server. */
+/** Nơi duy nhất suy quyền của khu Tờ khai; mô phỏng rule server. */
 export function resolveImportWorkspaceAccess(user: AccessUser): ImportWorkspaceAccess {
   if (!user) {
     return {

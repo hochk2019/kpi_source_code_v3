@@ -91,7 +91,7 @@ describe('PageLayout trong app shell (ShellPageTitleContext)', () => {
   it('không render h1 và bỏ header khi không có actions/breadcrumb', () => {
     const { container } = render(
       <ShellPageTitleContext.Provider value>
-        <PageLayout title="Nhập liệu tờ khai">
+        <PageLayout title="Tờ khai">
           <p>Nội dung</p>
         </PageLayout>
       </ShellPageTitleContext.Provider>

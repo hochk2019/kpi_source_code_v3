@@ -73,7 +73,7 @@ describe('Khu Nhập liệu: control thừa không còn render (Req 9.5)', () =>
     }
   });
 
-  // cng-6u2: trong app shell, h1 "Nhập liệu tờ khai" nằm ở thanh trên; trang không render h1 thứ hai.
+  // cng-6u2: trong app shell, h1 "Tờ khai" nằm ở thanh trên; trang không render h1 thứ hai.
   it('trong app shell: trang không tự render h1', () => {
     render(
       <ShellPageTitleContext.Provider value>

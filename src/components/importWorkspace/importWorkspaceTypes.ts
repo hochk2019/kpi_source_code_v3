@@ -1,4 +1,4 @@
-/** Kiểu dữ liệu frontend của khu vực Nhập liệu tờ khai (design: Data Models → Frontend). */
+/** Kiểu dữ liệu frontend của khu vực Tờ khai (design: Data Models → Frontend). */
 
 export type ImportRowAction = 'insert' | 'update' | 'unchanged' | 'locked';
 

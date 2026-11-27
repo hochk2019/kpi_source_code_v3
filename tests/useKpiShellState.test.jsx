@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useKpiShellState } from '@/components/appShell/useKpiShellState.js';
 
 function ShellStateHarness({
-  activeTab = 'dashboard',
+  activeTab = 'reports',
   currentUser,
   navigationIntent = null,
   onTabChange = vi.fn(),
@@ -20,8 +20,8 @@ function ShellStateHarness({
 
   return (
     <div>
-      <div id="app-tab-root-dashboard" tabIndex={-1}>
-        dashboard-root
+      <div id="app-tab-root-import" tabIndex={-1}>
+        import-root
       </div>
       <div id="app-tab-root-reports" tabIndex={-1}>
         reports-root
@@ -62,12 +62,12 @@ describe('useKpiShellState', () => {
     vi.restoreAllMocks();
   });
 
-  it('chuẩn hóa tab bị khóa về dashboard fallback', () => {
+  it('chuẩn hóa tab bị khóa về reports fallback', () => {
     render(<ShellStateHarness activeTab="accounts" currentUser={guestUser} />);
 
-    expect(screen.getByTestId('tab-value')).toHaveTextContent('dashboard');
-    expect(screen.getByTestId('loaded-tabs')).toHaveTextContent('dashboard');
-    expect(screen.getByTestId('section-id')).toHaveTextContent('overview');
+    expect(screen.getByTestId('tab-value')).toHaveTextContent('reports');
+    expect(screen.getByTestId('loaded-tabs')).toHaveTextContent('reports');
+    expect(screen.getByTestId('section-id')).toHaveTextContent('performance');
   });
 
   it('điều hướng sang tab khác và giữ loaded set mở rộng', async () => {
@@ -76,7 +76,7 @@ describe('useKpiShellState', () => {
 
     render(
       <ShellStateHarness
-        activeTab="dashboard"
+        activeTab="import"
         currentUser={adminUser}
         onTabChange={onTabChange}
       />,
@@ -86,7 +86,7 @@ describe('useKpiShellState', () => {
 
     expect(onTabChange).toHaveBeenCalledWith('reports');
     expect(screen.getByTestId('tab-value')).toHaveTextContent('reports');
-    expect(screen.getByTestId('loaded-tabs')).toHaveTextContent('dashboard,reports');
+    expect(screen.getByTestId('loaded-tabs')).toHaveTextContent('import,reports');
   });
 
   it('fallback focus về tab root khi target workflow chưa mount', async () => {

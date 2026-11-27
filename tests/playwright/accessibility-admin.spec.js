@@ -81,12 +81,12 @@ test('admin tabs pass axe audit for import, mst, and adjustments flows', async (
   const importResults = await runAxe(page, '#app-tab-root-import');
   expect(formatViolations(importResults.violations)).toEqual([]);
 
-  // Gán MST và Đại lý HQ đã gộp vào một tab "Gán MST & HQ" (id `mst-hq`), mặc định mở mục "Gán MST".
-  await openTabWithRoot(page, 'Gán MST & HQ', 'mst-hq');
+  // Tab "Gán MST và Đại lý" (id `mst-hq`), mặc định mở mục "Gán MST".
+  await openTabWithRoot(page, 'Gán MST và Đại lý', 'mst-hq');
   const mstResults = await runAxe(page, '#app-tab-root-mst-hq');
   expect(formatViolations(mstResults.violations)).toEqual([]);
 
-  await openTabWithRoot(page, 'Điểm KPI +/- Thêm', 'adjustments');
+  await openTabWithRoot(page, 'Điểm cộng trừ', 'adjustments');
   const adjustmentsResults = await runAxe(page, '#app-tab-root-adjustments');
   expect(formatViolations(adjustmentsResults.violations)).toEqual([]);
 });

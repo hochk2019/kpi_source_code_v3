@@ -448,7 +448,7 @@ Read `design.md` section 4 before any task here. Pictures: `mockups/c-report.png
 `mockups/c-report-hover.png` (open `mockups/index.html?dir=c&screen=report` and try the
 controls and the hover).
 
-- [ ] **2.1 Menu order and names** (R8.1, L7, L8, M6). Difficulty MEDIUM.
+- [x] **2.1 Menu order and names** (R8.1, L7, L8, M6). Difficulty MEDIUM.
 
   Files: `src/lib/appShellNavigation.ts`, its tests,
   `src/components/command-center/commandCenterCommands.js`, `src/components/MstHqContainer.tsx`,

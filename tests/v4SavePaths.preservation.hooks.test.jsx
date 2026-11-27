@@ -118,7 +118,7 @@ describe('PR-H Điểm KPI +/- (mức hook)', () => {
   });
 });
 
-describe('PR-H Gán MST & HQ (mức hook)', () => {
+describe('PR-H Gán MST và Đại lý (mức hook)', () => {
   const makeRowKey = (row) => `${row?.mst || ''}__${row?.effective_from || ''}__${row?.effective_to || ''}`;
   const createRowState = (row, meta = {}) => ({
     mst: String(row?.mst || '').replace(/\D/g, ''),

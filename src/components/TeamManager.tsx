@@ -595,7 +595,7 @@ function TeamManager({ canEdit = true, currentUser = null }: TeamManagerProps) {
   );
 
   return (
-    <PageLayout title="Quản lý Tổ đội">
+    <PageLayout title="Tổ đội">
     <div className="space-y-4">
       {/* Page Header */}
       {/* Permission Banner */}

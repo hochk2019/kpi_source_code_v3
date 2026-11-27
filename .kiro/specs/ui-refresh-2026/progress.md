@@ -1,3 +1,12 @@
+## Task 2.1 — Menu order and names (xong 27/11/2026)
+
+- Done: reports la trang mac dinh (APP_SHELL_FALLBACK_TAB); dashboard khong con la tab — tab=dashboard alias ve reports; thu tu rail nhom 1 [reports, import, mst-hq] theo design muc 2; ten chuan moi: import "Tờ khai", teams "Tổ đội", adjustments "Điểm cộng trừ" (mst-hq va health da chuan tu 1.3); dong bo commandLabel, PageLayout title, copy deck importWorkspace, playwright utils/specs.
+- Verify: tests/appShellNavigation 9/9 xanh gom bang test spec 2.1 (no tab -> reports, tab=dashboard -> reports, tab=import -> import, tab=unknown -> reports); appShellUrlState + useKpiShellState + lazyTabs + nhom shell 9 file 51/51 xanh; cong grep 5 ten cu trong src+tests sach; typecheck xanh; lint 0 loi (22 warning react-refresh co san cng-i16w).
+- Verify test:safe: 2231 pass / 8 fail / 9 skip — 2 fail regression cua task (useKpiShellState, kpiCalculator.lazyTabs: ky vong fallback/ten cu) DA SUA va xac nhan xanh 5/5 khi chay rieng; 6 fail con lai thuoc 3 file co san da theo doi o cng-flxh va cng-zoxx, khong phat sinh loi moi.
+- Decision: tu quyet — giu nguyen TabsContent dashboard chet trong KPICalculator va workflow guide buildDashboardWorkflowState (khong the toi duoc vi alias), viec xoa noi dung dashboard thuoc task 2.2 buoc 5; i18n dashboard.* giu nguyen cho toi 2.2; MstHqContainer khong can sua vi khong tham chieu ten cu.
+- Risk: URL/bookmark cu co section=overview se roi ve fallback reports — dung ky vong; khong anh huong du lieu.
+- Next: task 2.2 mot trang Bao cao KPI nam view (truoc tien so sanh so lieu dashboard vs report cung ky theo buoc 1 cua task).
+
 ## Task 1.5 — Checkpoint pha 1 (xong)
 
 - pnpm test:safe:all (log .tmp/test-runs/20261127-140029-all): 3709 pass / 7 fail / 10 skip (588 file). Phan tich tung loi: 6 fail co san da theo doi (v4SavePaths x3 bead cng-flxh, importWorkspace.contrast x2 bead cng-zoxx, e2e.admin-flows bead cng-7ft6.7); fail thu 7 la dirtyFormDetection.property — loi tiem an THAT, da sua trong task nay (xem duoi).

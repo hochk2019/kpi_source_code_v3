@@ -43,11 +43,11 @@ async function openTabWithRoot(page, tabName, tabId) {
 // mở được workspace điều chỉnh, thấy tổng quan điểm KPI +/-, có lối thêm điểm và lối sang report center.
 test('quản trị viên mở workspace điều chỉnh KPI với lối thêm điểm và handoff sang báo cáo', async ({ page }) => {
   await loginAsAdmin(page);
-  const root = await openTabWithRoot(page, 'Điểm KPI +/- Thêm', 'adjustments');
+  const root = await openTabWithRoot(page, 'Điểm cộng trừ', 'adjustments');
 
   await expect(root).toBeVisible();
   // Một h1 mỗi trang = nhãn menu, ở thanh trên của shell (cng-6u2).
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Điểm KPI +/- Thêm');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Điểm cộng trừ');
   await expect(root.getByRole('heading', { name: 'Tổng quan điểm KPI +/-' })).toBeVisible();
   await expect(root.getByRole('button', { name: 'Mở form thêm điểm' })).toBeVisible();
   await expect(root.getByRole('button', { name: 'Tác động KPI' })).toBeVisible();

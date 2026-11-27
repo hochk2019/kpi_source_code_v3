@@ -22,11 +22,11 @@ test('mỗi tab chính có đúng một h1 khớp nhãn menu và nhóm menu', as
   await loginAsAdmin(page);
 
   const entries = await readNavigation(page);
-  // Admin thấy đủ 12 tab (kiểm kê evidence/h1-audit); nhãn Import đã thống nhất "Nhập liệu tờ khai".
+  // Admin thấy đủ 11 tab sau khi dashboard gộp vào Báo cáo KPI (ui-refresh-2026 2.1).
   expect(entries.map((entry) => entry.label)).toEqual(
-    expect.arrayContaining(['Tổng quan KPI', 'Nhập liệu tờ khai', 'Báo cáo KPI', 'Lịch sử export']),
+    expect.arrayContaining(['Tờ khai', 'Gán MST và Đại lý', 'Báo cáo KPI', 'Lịch sử export']),
   );
-  expect(entries).toHaveLength(12);
+  expect(entries).toHaveLength(11);
 
   const shellHeader = page.locator('.ds-app-shell__main > header');
   const activePanel = page.locator('[role="tabpanel"][data-state="active"]');

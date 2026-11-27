@@ -33,7 +33,7 @@ describe('i18n — key dùng trong component', () => {
     expect(collectMissing(componentFiles)).toEqual([]);
   });
 
-  it('Quản lý Tổ đội: nhãn tab chi tiết và tiêu đề danh sách hiển thị tiếng Việt', () => {
+  it('Tổ đội: nhãn tab chi tiết và tiêu đề danh sách hiển thị tiếng Việt', () => {
     expect(t('team.tab.members')).toBe('Thành viên');
     expect(t('team.tab.companies')).toBe('Doanh nghiệp');
     expect(t('team.tab.history')).toBe('Lịch sử');

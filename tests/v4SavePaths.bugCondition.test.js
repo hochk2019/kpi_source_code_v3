@@ -301,7 +301,7 @@ describe('BC-B Quy tắc KPI (mức store)', () => {
     }));
 });
 
-describe('BC-C2 Gán MST & HQ (mức store)', () => {
+describe('BC-C2 Gán MST và Đại lý (mức store)', () => {
   const seed = () => ({ mst_rows_v2: SEED_MST, hq_agencies_v1: SEED_HQ });
   const checkMst = ({ mode, stub, problems }) => {
     const hqDeletes = stub.callsTo('DELETE', /\/api\/v4\/hq-agencies\//);

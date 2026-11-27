@@ -4,7 +4,6 @@ import {
   Diff,
   FileText,
   History,
-  LayoutDashboard,
   Link2,
   ScrollText,
   SlidersHorizontal,
@@ -15,7 +14,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { AuthAccountView, AccountPermissions } from '@/types/index.js';
 
-export const APP_SHELL_FALLBACK_TAB = 'dashboard';
+export const APP_SHELL_FALLBACK_TAB = 'reports';
 export const APP_SHELL_SECTION_QUERY_PARAM = 'section';
 export const APP_SHELL_TAB_QUERY_PARAM = 'tab';
 
@@ -88,17 +87,6 @@ export const APP_NAVIGATION_SECTION_DEFINITIONS = Object.freeze([
 
 export const APP_TAB_DEFINITIONS = Object.freeze([
   {
-    id: 'dashboard',
-    sectionId: 'overview',
-    label: 'Tổng quan KPI',
-    icon: LayoutDashboard,
-    railLabel: 'Tổng quan',
-    tooltip: 'Điểm vào mặc định để xem lối tắt, trạng thái và bề mặt điều hành chính',
-    commandLabel: 'Đi tới dashboard Tổng quan KPI',
-    commandDescription: 'Mở điểm vào mặc định với tóm tắt shell, thao tác nhanh và trạng thái vận hành',
-    commandKeywords: ['dashboard', 'tong quan', 'overview', 'home', 'landing', 'kpi'],
-  },
-  {
     id: 'mst-hq',
     sectionId: 'operations',
     label: 'Gán MST và Đại lý',
@@ -112,23 +100,22 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
   {
     id: 'import',
     sectionId: 'operations',
-    // Cùng tên ở menu, thanh trên (h1) và trang (cng-6u2); "import" giữ trong từ khóa tìm kiếm.
-    label: 'Nhập liệu tờ khai',
+    label: 'Tờ khai',
     icon: FileText,
     railLabel: 'Tờ khai',
     tooltip: 'Nhập và đồng bộ dữ liệu tờ khai từ ECUS',
-    commandLabel: 'Đi tới tab Nhập liệu tờ khai',
+    commandLabel: 'Đi tới tab Tờ khai',
     commandDescription: 'Nhập file Excel, đồng bộ ECUS và xử lý trùng',
     commandKeywords: ['import', 'import data', 'nhap lieu', 'to khai', 'excel', 'ecus', 'dong bo', 'du lieu'],
   },
   {
     id: 'teams',
     sectionId: 'performance',
-    label: 'Quản lý Tổ đội',
+    label: 'Tổ đội',
     icon: Users,
     railLabel: 'Tổ đội',
     tooltip: 'Thiết lập tổ đội và phân bổ chỉ tiêu',
-    commandLabel: 'Đi tới tab Quản lý Tổ đội',
+    commandLabel: 'Đi tới tab Tổ đội',
     commandDescription: 'Điều phối tổ đội, KPI mục tiêu và phân công nhân sự',
     commandKeywords: ['to doi', 'team', 'phan cong'],
   },
@@ -146,11 +133,11 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
   {
     id: 'adjustments',
     sectionId: 'performance',
-    label: 'Điểm KPI +/- Thêm',
+    label: 'Điểm cộng trừ',
     icon: Diff,
     railLabel: 'Điểm cộng trừ',
     tooltip: 'Cộng/trừ điểm KPI bổ sung theo tháng',
-    commandLabel: 'Đi tới tab Điểm KPI +/- Thêm',
+    commandLabel: 'Đi tới tab Điểm cộng trừ',
     commandDescription: 'Ghi nhận cộng trừ điểm KPI thủ công cho từng kỳ',
     commandKeywords: ['kpi', 'cong tru', 'dieu chinh'],
   },
@@ -234,7 +221,7 @@ const APP_SECTION_DEFINITION_MAP = new Map(
 
 // ui-refresh-2026 1.2b: thu tu rail theo design.md section 2 (dashboard tam giu dau nhom 1 cho toi khi gop vao Bao cao KPI o pha 2).
 export const APP_RAIL_GROUPS = Object.freeze([
-  Object.freeze(['dashboard', 'reports', 'import', 'mst-hq']),
+  Object.freeze(['reports', 'import', 'mst-hq']),
   Object.freeze(['teams', 'rules', 'adjustments']),
   Object.freeze(['health', 'accounts', 'audit', 'export-audit', 'ai']),
 ]);
@@ -316,6 +303,19 @@ function createSearchParams(search: string | URLSearchParams | Record<string, st
   return new URLSearchParams(search || '');
 }
 
+
+// ui-refresh-2026 2.1: tab cu khong con ton tai nhung van co the nam trong URL/bookmark cu.
+export const APP_SHELL_TAB_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+  dashboard: 'reports',
+});
+
+function applyTabAlias(tabId: string | null | undefined): string | null {
+  if (!tabId) {
+    return null;
+  }
+  return APP_SHELL_TAB_ALIASES[tabId] || tabId;
+}
+
 export function resolveVisibleAppTab(
   requestedTab: string | null | undefined,
   currentUser: AuthAccountView | null | undefined,
@@ -324,8 +324,9 @@ export function resolveVisibleAppTab(
 ): string {
   const visibleTabs = getVisibleAppTabs(currentUser);
   const visibleIds = new Set(visibleTabs.map((tab) => tab.id));
-  if (requestedTab && visibleIds.has(requestedTab)) {
-    return requestedTab;
+  const aliasedTab = applyTabAlias(requestedTab);
+  if (aliasedTab && visibleIds.has(aliasedTab)) {
+    return aliasedTab;
   }
   if (requestedSection) {
     const sectionMatch = visibleTabs.find((tab) => tab.sectionId === requestedSection);

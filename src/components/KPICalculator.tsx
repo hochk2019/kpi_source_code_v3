@@ -262,7 +262,7 @@ const KPICalculator = ({
         <TabsContent value="import" className="ds-panel">
 
           {loadedTabs.has('import') ? (
-            <TabPanel panelRootId={getAppTabRootId('import')} tabLabel="Nhập liệu tờ khai">
+            <TabPanel panelRootId={getAppTabRootId('import')} tabLabel="Tờ khai">
 
               <PAGE_MODULES.DataImporter
                 canEdit={canImportEdit}
@@ -310,7 +310,7 @@ const KPICalculator = ({
         <TabsContent value="adjustments" className="ds-panel">
 
           {loadedTabs.has('adjustments') ? (
-            <TabPanel panelRootId={getAppTabRootId('adjustments')} tabLabel="Điểm KPI +/- Thêm">
+            <TabPanel panelRootId={getAppTabRootId('adjustments')} tabLabel="Điểm cộng trừ">
 
               <PAGE_MODULES.KPIAdjustments
                 currentUser={effectiveAuth}

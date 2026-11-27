@@ -1,5 +1,5 @@
 export const PAGE_COPY = {
-  page: { title: 'Nhập liệu tờ khai' },
+  page: { title: 'Tờ khai' },
   tabs: {
     ariaLabel: 'Các mục nhập liệu tờ khai',
     list: 'Danh sách tờ khai',
