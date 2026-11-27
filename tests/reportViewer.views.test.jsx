@@ -95,11 +95,14 @@ vi.mock("@/components/ExportAuditReport", () => ({
 }));
 
 vi.mock("@/components/reporting/ReportingOverviewWidgets.jsx", () => ({
-  SummaryCard: () => <div />,
   TeamPieWidget: () => <div data-testid="team-pie-widget" />,
   TopStaffWidget: () => <div data-testid="top-staff-widget" />,
-  TrendLineChart: () => <div data-testid="trend-line-chart" />,
 }));
+
+vi.mock("@/lib/storeRuntime.js", async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, getDeclRows: () => [] };
+});
 
 vi.mock("@/designSystem/hooks.js", () => ({
   useChartPalette: () => [],
@@ -172,7 +175,7 @@ describe("ReportViewer — 5 view theo URL", () => {
 
   it("overview hien thi cac widget tong quan", () => {
     renderWithUrl("");
-    expect(screen.getByTestId("trend-line-chart")).toBeTruthy();
+    expect(screen.getByTestId("key-numbers-strip")).toBeTruthy();
     expect(screen.getByTestId("top-staff-widget")).toBeTruthy();
   });
 

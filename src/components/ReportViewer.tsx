@@ -621,7 +621,7 @@ export default function ReportViewer({
 
       {activeView === "overview" ? (
         <>
-          <ReportOverviewView report={report} />
+          <ReportOverviewView report={report} from={from} to={to} />
 
           <SectionSurface id={REPORT_VIEWER_SECTION_IDS.notes} aria-label={t('report.section.notesTitle')}>
             <SectionHeader

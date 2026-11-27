@@ -784,6 +784,8 @@ describe('server-v4 runtime routes', () => {
                 decls: 2,
                 items: 3,
                 licenses: 0,
+                kpiPrev: null,
+                declsPrev: null,
               },
             ],
             teamSeries: [

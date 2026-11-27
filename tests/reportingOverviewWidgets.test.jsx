@@ -4,10 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CompanySummaryTable } from "@/components/reporting/CompanySummaryTable.jsx";
 import {
-  SummaryCard,
   TeamPieWidget,
   TopStaffWidget,
-  TrendLineChart,
 } from "@/components/reporting/ReportingOverviewWidgets.jsx";
 
 const formatInt = (value) => String(Number(value || 0));
@@ -46,18 +44,7 @@ describe("reporting overview widgets", () => {
     expect(within(rows[2]).getByText("Beta")).toBeTruthy();
   });
 
-  it("renders summary and empty-state trend widgets", () => {
-    render(
-      <>
-        <SummaryCard title="Tổng KPI" value="88.0" subtitle="So với kỳ trước" />
-        <TrendLineChart data={[]} comparison={null} />
-      </>,
-    );
 
-    expect(screen.getByText(/Tổng KPI/i)).toBeTruthy();
-    expect(screen.getByText("88.0")).toBeTruthy();
-    expect(screen.getByText(/chưa có dữ liệu để hiển thị biểu đồ xu hướng/i)).toBeTruthy();
-  });
 
   it("renders top staff and team pie widgets without chart noise paths", () => {
     render(
@@ -134,19 +121,6 @@ describe("reporting overview widgets", () => {
 
     render(
       <>
-        <TrendLineChart
-          data={[
-            { period: "2026-01", kpi: 8.5, decls: 4 },
-            { period: "2026-02", kpi: 10, decls: 6 },
-          ]}
-          comparison={{
-            delta: {
-              kpi: 1.5,
-              decls: 2,
-              kpiPercent: 17.6,
-            },
-          }}
-        />
         <TopStaffWidget
           metric="decls"
           onMetricChange={() => {}}
@@ -167,8 +141,6 @@ describe("reporting overview widgets", () => {
       </>,
     );
 
-    expect(screen.getByText(/so với kỳ liền trước:/i)).toBeTruthy();
-    expect(screen.getByText(/\+1\.5 điểm KPI/i)).toBeTruthy();
     expect(screen.getByText(/nhân viên dẫn đầu theo số tờ khai/i)).toBeTruthy();
     expect(screen.getByText(/tổng: 9 tờ khai/i)).toBeTruthy();
     expect(collectConsoleMessages(consoleError)).not.toMatch(ZERO_SIZE_WARNING_PATTERN);

@@ -522,7 +522,7 @@ controls and the hover).
   every control of the two old pages.
   Verify: report tests, `pnpm test:safe`, typecheck, lint, build, screenshots of all 5 views.
 
-- [ ] **2.3 Tổng quan: key numbers, trend chart, shared tooltip** (R8.5, R8.9, M12).
+- [x] **2.3 Tổng quan: key numbers, trend chart, shared tooltip** (R8.5, R8.9, M12).
   Difficulty MEDIUM.
 
   Files: `src/components/reporting/ReportingOverviewWidgets.jsx` (split if it would pass 800
@@ -534,11 +534,9 @@ controls and the hover).
      missing or 0, otherwise the percent rounded to one decimal; `formatChange(value)` gives
      "+4,1%" / "−2,0%" / "" using `Intl.NumberFormat('vi-VN')`.
   2. Strip of 5 cells exactly as `design.md` 4.1 (one bordered strip with dividers, not cards):
-     Tổng tờ khai, Điểm KPI, Điểm cộng trừ, Doanh nghiệp, Tờ khai đã gán đủ. Change text uses
+     Tổng tờ khai, Điểm KPI, Điểm cộng trừ, Doanh nghiệp, Tờ khai có C/O (Lan đổi từ "đã gán đủ" sang C/O ngày 03/02/2026 vì ít hữu ích thực tế). Change text uses
      `--ds-success-text` for up and `--ds-destructive` for down, with a sign, never colour alone.
-     "Tờ khai đã gán đủ" = declarations in the period that have both staff and team, over all
-     declarations in the period; if the data for it is not in the read model, compute it from the
-     declaration rows in the same pure module as 2.5 and say so.
+     "Tờ khai có C/O" = share of declarations in the period that have a certificate of origin (summary.co over summary.decls), already in the read model.
   3. Trend chart with Recharts: current series solid 2.5px `--ds-chart-1`, comparison series
      dashed `--ds-text-muted`, soft area under the current line, `activeDot`. Toggle
      "Điểm KPI / Tờ khai" (two buttons, `aria-pressed`). Shared `ChartTooltip` (tokens, 13px,

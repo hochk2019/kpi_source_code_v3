@@ -5,11 +5,6 @@ import {
   CartesianGrid,
   Cell,
   LabelList,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
@@ -325,84 +320,3 @@ export function TeamPieWidget({ kpiData, declData, palette = DEFAULT_CHART_COLOR
   );
 }
 
-export function TrendLineChart({ data, comparison, palette = DEFAULT_CHART_COLORS }) {
-  const colors = Array.isArray(palette) && palette.length ? palette : DEFAULT_CHART_COLORS;
-  const kpiColor = colors[0] ?? DEFAULT_CHART_COLORS[0];
-  const declColor = colors[1] ?? DEFAULT_CHART_COLORS[1];
-
-  if (!data || data.length === 0) {
-    return (
-      <section className="ds-card space-y-3 p-4">
-        <h3 className="text-base font-semibold text-gray-900">Xu hướng KPI 6 kỳ gần nhất</h3>
-        <p className="mt-3 text-sm text-gray-500">Chưa có dữ liệu để hiển thị biểu đồ xu hướng.</p>
-      </section>
-    );
-  }
-
-  const deltaKPI = comparison?.delta?.kpi ?? 0;
-  const deltaDecls = comparison?.delta?.decls ?? 0;
-  const deltaPercent = comparison?.delta?.kpiPercent ?? null;
-  const deltaClass = deltaKPI > 0 ? "text-emerald-600" : deltaKPI < 0 ? "text-red-600" : "text-gray-600";
-
-  const chartConfig = {
-    kpi: {
-      label: "Điểm KPI",
-      color: kpiColor,
-    },
-    decls: {
-      label: "Tờ khai",
-      color: declColor,
-    },
-  };
-
-  return (
-    <section className="ds-card space-y-4 p-4">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-base font-semibold text-gray-900">Xu hướng KPI 6 kỳ gần nhất</h3>
-        {comparison ? (
-          <div className="text-xs text-gray-500">
-            So với kỳ liền trước:
-            <span className={`ml-1 font-medium ${deltaClass}`}>
-              {deltaKPI > 0 ? "+" : ""}
-              {deltaKPI.toFixed(1)} điểm KPI
-            </span>
-            {deltaPercent !== null ? (
-              <span className={`ml-1 ${deltaClass}`}>
-                ({deltaPercent > 0 ? "+" : ""}
-                {deltaPercent.toFixed(1)}%)
-              </span>
-            ) : null}
-            <span className="ml-2 text-gray-400">
-              • {deltaDecls > 0 ? "+" : ""}
-              {deltaDecls} tờ khai
-            </span>
-          </div>
-        ) : null}
-      </div>
-      <div className="mt-4 h-64 w-full">
-        <ChartContainer config={chartConfig} className="h-full w-full">
-          <LineChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} />
-            <YAxis yAxisId="left" stroke="var(--color-kpi)" tickLine={false} axisLine={false} />
-            <YAxis yAxisId="right" orientation="right" stroke="var(--color-decls)" tickLine={false} axisLine={false} />
-            <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-            <Legend />
-            <Line yAxisId="left" type="monotone" dataKey="kpi" name="Điểm KPI" stroke="var(--color-kpi)" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-            <Line yAxisId="right" type="monotone" dataKey="decls" name="Tờ khai" stroke="var(--color-decls)" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-          </LineChart>
-        </ChartContainer>
-      </div>
-    </section>
-  );
-}
-
-export function SummaryCard({ title, value, subtitle }) {
-  return (
-    <div className="ds-card p-4">
-      <div className="text-sm text-gray-500">{title}</div>
-      <div className="mt-1 text-2xl font-semibold text-gray-900">{value}</div>
-      {subtitle ? <div className="mt-1 text-xs text-gray-500">{subtitle}</div> : null}
-    </div>
-  );
-}

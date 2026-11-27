@@ -1671,19 +1671,33 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
   const recentTimeline = filledTimeline.slice(-6);
 
-  const trendSeries = recentTimeline.map((entry) => ({
+  const trendSeries = recentTimeline.map((entry) => {
 
-    period: entry.label,
+    // Cung ky nam truoc: tra cuu thang year-1 trong timeline day du; thang khong co
+    // du lieu that (chi co trong filledTimeline) thi null — net dut se ngat tai do.
+    const [yearPart, monthPart] = entry.key.split("-");
+    const prevKey = `${Number(yearPart) - 1}-${monthPart}`;
+    const prevStats = timelineByMonth.get(prevKey)?.stats || null;
 
-    kpi: Math.round(entry.stats.kpi * 10) / 10,
+    return {
 
-    decls: entry.stats.decls,
+      period: entry.label,
 
-    items: entry.stats.items,
+      kpi: Math.round(entry.stats.kpi * 10) / 10,
 
-    licenses: entry.stats.licenses,
+      decls: entry.stats.decls,
 
-  }));
+      items: entry.stats.items,
+
+      licenses: entry.stats.licenses,
+
+      kpiPrev: prevStats ? Math.round(prevStats.kpi * 10) / 10 : null,
+
+      declsPrev: prevStats ? prevStats.decls : null,
+
+    };
+
+  });
 
 
 
