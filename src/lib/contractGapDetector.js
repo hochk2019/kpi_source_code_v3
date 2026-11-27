@@ -123,7 +123,6 @@ export function inferPageModule(filePath) {
     { pattern: /components\/audit-log\b|components\/auditLog\b|AuditLog/i, module: 'AuditLog' },
     { pattern: /components\/ai-assistant\b|AiAssistant/i, module: 'AiAssistant' },
     { pattern: /components\/workflows\/ReportCenter|ReportCenter/i, module: 'ReportCenter' },
-    { pattern: /components\/appShell\/AppDashboard|AppDashboardLanding/i, module: 'AppDashboardLanding' },
     { pattern: /ExportAuditReport/i, module: 'ReportViewer' },
   ];
 

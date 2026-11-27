@@ -3,9 +3,6 @@ import { IMPORT_WORKSPACE_FOCUS_TARGETS } from "@/components/importWorkspace/imp
 export const APP_TAB_ROOT_ID_PREFIX = "app-tab-root-";
 
 export const APP_SHELL_WORKFLOW_TARGETS = Object.freeze({
-  dashboard: Object.freeze({
-    landing: "app-workflow-dashboard-landing",
-  }),
   mst: Object.freeze({
     queue: "app-workflow-mst-queue",
     review: "app-workflow-mst-review",
@@ -129,42 +126,6 @@ function buildMstWorkflowState({ onNavigate, onOpenCommandCenter }) {
         "3. Khóa lịch sử",
         "Sau khi chốt gán, chuyển sang lịch sử thay đổi để truy vết và phối hợp với audit khi cần.",
         APP_SHELL_WORKFLOW_TARGETS.mst.history,
-      ),
-    ],
-    false,
-  );
-}
-
-function buildDashboardWorkflowState({ onNavigate, onOpenCommandCenter, canViewDataHealth }) {
-  return createWorkflowGuideState(
-    'dashboard',
-    "Dashboard landing",
-    "Điểm vào mặc định ưu tiên tóm tắt điều hành, thao tác nhanh và điều hướng sang đúng workflow thay vì mở thẳng một màn hình chuyên sâu.",
-    [
-      createAction("Bắt đầu với Import dữ liệu", () => onNavigate?.("import", "source"), "primary"),
-      createAction("Mở báo cáo KPI", () => onNavigate?.("reports", "dashboard")),
-      canViewDataHealth
-        ? createAction("Kiểm tra sức khỏe dữ liệu", () => onNavigate?.("health", "sync"))
-        : createAction("Mở Command Center", onOpenCommandCenter),
-    ].filter(Boolean),
-    [
-      createStep(
-        1,
-        "1. Đọc tổng quan",
-        "Xem dashboard landing để xác định cụm công việc, bề mặt hỗ trợ và đường đi ưu tiên.",
-        APP_SHELL_WORKFLOW_TARGETS.dashboard.landing,
-      ),
-      createStep(
-        2,
-        "2. Chọn workflow chính",
-        "Đi sang import, báo cáo hoặc sức khỏe dữ liệu từ cùng shell thay vì tự dò tab thủ công.",
-        APP_SHELL_WORKFLOW_TARGETS.dashboard.landing,
-      ),
-      createStep(
-        3,
-        "3. Khoá bước tiếp theo",
-        "Sau khi chốt hướng đi, chuyển vào module chuyên sâu tương ứng để bắt đầu thao tác.",
-        APP_SHELL_WORKFLOW_TARGETS.dashboard.landing,
       ),
     ],
     false,
@@ -352,15 +313,12 @@ export function buildAppShellWorkflowState({
   onNavigate,
   onOpenCommandCenter,
   canViewAudit = false,
-  canViewDataHealth = false,
 } = {}) {
   if (!currentTab?.id) {
     return null;
   }
 
   switch (currentTab.id) {
-    case "dashboard":
-      return buildDashboardWorkflowState({ onNavigate, onOpenCommandCenter, canViewDataHealth });
     case "mst":
       return buildMstWorkflowState({ onNavigate, onOpenCommandCenter });
     case "import":

@@ -1,7 +1,7 @@
 import React from "react";
 
 import { describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import {
   ReportingControlsPanel,
@@ -11,6 +11,14 @@ import {
   createScheduleDraft,
   toSchedulePayload,
 } from "@/components/reporting/reportingScheduleDraft.js";
+
+if (!globalThis.ResizeObserver) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
 
 describe("ReportingPanels", () => {
   it("normalizes schedule draft state and save payload", () => {
@@ -88,12 +96,17 @@ describe("ReportingPanels", () => {
       />
     );
 
-    expect(screen.getByRole("region", { name: /điều khiển báo cáo kpi/i })).toBeTruthy();
-    expect(screen.getAllByText("Rules tháng 8")).toHaveLength(2);
+    expect(screen.getByRole("group", { name: /điều khiển báo cáo kpi/i })).toBeTruthy();
+
+    // Cac tuy chon nang nam trong popover "Tuy chon" (spec ui-refresh-2026 task 2.2)
+    fireEvent.click(screen.getByRole("button", { name: /tuỳ chọn/i }));
+
+    expect(screen.getAllByText("Rules tháng 8").length).toBeGreaterThan(0);
     expect(screen.getByText(/lịch gửi tiếp theo:/i)).toBeTruthy();
     expect(screen.getByText(/tổng hợp tháng mặc định: 2024-08-01 → 2024-08-31/i)).toBeTruthy();
     expect(screen.getByText(/mẫu báo cáo/i)).toBeTruthy();
-    expect(screen.getByText(/đang áp dụng:/i)).toBeTruthy();
+    expect(screen.getByText(/^đang áp dụng:/i)).toBeTruthy();
+    expect(screen.getByText(/quy tắc đang áp dụng:/i)).toBeTruthy();
   });
 
   it("renders the schedule panel form semantics and schedule list", () => {

@@ -436,7 +436,6 @@ const translations = {
     'report.filter.allTeams': 'Tất cả tổ đội ({count})',
     'report.status.noTeamAssigned': 'Chưa gán tổ đội',
     'report.status.none': 'Không có',
-    'report.action.backToDashboard': 'Quay lại Dashboard Tổng quan',
     'report.section.explorerAria': 'Khám phá phạm vi báo cáo KPI',
     'report.section.explorerTitle': 'Khám phá phạm vi báo cáo',
     'report.section.explorerDesc': 'Đổi lát cắt theo nhân viên hoặc tổ đội, tinh chỉnh cột hiển thị và xuất đúng phần dữ liệu đang cần kiểm tra.',
@@ -563,29 +562,6 @@ const translations = {
     'import.loading.save': 'Đang tải khối lưu và theo dõi...',
     'import.afterImport.note': 'Import xong, toàn bộ workspace đã lưu và bề mặt theo dõi cảnh báo sẽ xuất hiện ở bước này.',
 
-    // Dashboard Landing
-    'dashboard.title': 'Tổng quan KPI',
-    'dashboard.ariaLabel': 'Dashboard tổng quan KPI',
-    'dashboard.overview': 'Tổng quan KPI',
-    'dashboard.guestMode': 'Chế độ khách',
-    'dashboard.infoTooltip': 'Điểm vào ưu tiên để kiểm tra sức khỏe vận hành.',
-    'dashboard.currentPeriod': 'Kỳ hiện tại: {from} — {to}',
-    'dashboard.refresh': 'Làm mới',
-    'dashboard.loading': 'Đang tải dữ liệu KPI...',
-    'dashboard.quickActions': 'Hành động nhanh',
-    'dashboard.summary.totalDeclarations': 'Tổng tờ khai',
-    'dashboard.summary.importExport': 'Nhập: {importCount} • Xuất: {exportCount}',
-    'dashboard.summary.totalKpiPoints': 'Tổng điểm KPI',
-    'dashboard.summary.includeTypeLicense': 'Bao gồm điểm loại hình và giấy phép',
-    'dashboard.summary.adjustmentPoints': 'Điểm KPI +/- bổ sung',
-    'dashboard.summary.approvedPending': 'Đã duyệt: {approved} • Chờ duyệt: {pending}',
-    'dashboard.summary.companyCount': 'Số công ty quản lý',
-    'dashboard.summary.currentAllocation': 'Trong phân bổ tổ đội/nhân viên hiện tại',
-    'dashboard.error.title': 'Lỗi dữ liệu KPI',
-    'dashboard.empty.teamData.title': 'Chưa có dữ liệu phân quyền / tổ đội',
-    'dashboard.empty.teamData.description': 'Không tìm thấy đủ dữ liệu tờ khai để vẽ biểu đồ phân bổ tổ đội.',
-    'dashboard.quickAction.openReport': 'Mở báo cáo KPI',
-    'dashboard.quickAction.openReportDetail': 'Xem insight chi tiết, nhân viên, tổ đội và lịch xuất báo cáo',
 
     // App Shell Frame
     'shell.defaultTabLabel': 'Bảng điều hành KPI',
@@ -677,7 +653,7 @@ const translations = {
     'app.logout': 'Đăng xuất',
     'app.adminLogin': 'Đăng nhập quản trị',
     'app.login': 'Đăng nhập',
-    'app.loadingDashboard': 'Đang tải dashboard...',
+    'app.loadingDashboard': 'Đang tải dữ liệu...',
 
     // Export Audit Report
     'export.title': 'Lịch Sử Xuất Dữ Liệu',

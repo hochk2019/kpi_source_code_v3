@@ -1,23 +1,21 @@
 import React, { Suspense } from "react";
 import {
-  AppShellEmptyState,
   AppShellLoadingState,
 } from "@/components/appShell/AppShellAsyncStates.jsx";
 import {
   APP_SHELL_WORKFLOW_TARGETS,
 } from "@/components/appShell/appShellWorkflowState.js";
-import { Info, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 
 const ReportViewer = React.lazy(() => import("@/components/ReportViewer"));
-const ExportAuditReport = React.lazy(() => import("@/components/ExportAuditReport"));
 
 function ReportSurfaceFallback({ label }) {
   return (
     <div className="flex items-center justify-center h-48 bg-white/40 backdrop-blur-md rounded-2xl border border-gray-100">
       <AppShellLoadingState
         title={`Đang tải ${label}`}
-        description="Report center đang chuẩn bị dashboard hoặc export surface cho workflow hiện tại."
+        description="Report center đang chuẩn bị bề mặt báo cáo cho workflow hiện tại."
       />
     </div>
   );
@@ -70,28 +68,8 @@ export default function ReportCenterPanel({
         </Suspense>
       </div>
 
-      {/* Export & Access Embed */}
-      <div id={APP_SHELL_WORKFLOW_TARGETS.reports.export} tabIndex={-1}>
-        {canViewAudit ? (
-          // Một cột: chia 2fr/1fr làm bảng/thẻ của ExportAuditReport bị cắt ở 1440 (cng-ebm).
-          <div className="grid gap-6 rounded-2xl bg-white/60 backdrop-blur-md border border-gray-200/50 p-6 shadow-sm">
-            <Suspense fallback={<ReportSurfaceFallback label="audit export" />}>
-              <ExportAuditReport currentUser={currentUser} embedded />
-            </Suspense>
-            <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50/50 p-5 text-sm text-gray-500 flex flex-col justify-center">
-              <Info className="w-6 h-6 text-indigo-400 mb-3" />
-              <p>Hệ thống Export Center cấp tốc giúp trích xuất audit và lịch gửi mà không can thiệp vào drill-down hiện tại.</p>
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-2xl bg-white/50 backdrop-blur-md border border-gray-200/50 p-6 shadow-sm">
-            <AppShellEmptyState
-              title="Audit trail chưa khả dụng"
-              description="Export và lịch gửi nằm trên dashboard chính. Chức năng Audit chỉ hiển thị cho tài khoản có quyền."
-            />
-          </div>
-        )}
-      </div>
+      {/* Export & audit da chuyen vao view "Lich gui bao cao" cua report center va tab audit rieng (ui-refresh-2026 task 2.2). */}
+      <div id={APP_SHELL_WORKFLOW_TARGETS.reports.export} tabIndex={-1} />
 
     </div>
     </PageLayout>

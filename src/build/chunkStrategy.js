@@ -135,7 +135,6 @@ const PAGE_MODULE_MARKERS = [
   'AuditLog',
   'AiAssistant',
   'ReportCenterPanel',
-  'AppDashboardLanding',
 ];
 
 /**

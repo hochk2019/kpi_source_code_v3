@@ -35,24 +35,6 @@ describe('appShellWorkflowState', () => {
     expect(onNavigate).toHaveBeenCalledWith('reports', 'dashboard');
   });
 
-  it('builds a dedicated dashboard landing workflow', () => {
-    const onNavigate = vi.fn();
-
-    const state = buildAppShellWorkflowState({
-      currentTab: { id: 'dashboard', label: 'Tổng quan KPI' },
-      canViewDataHealth: true,
-      onNavigate,
-      onOpenCommandCenter: vi.fn(),
-    });
-
-    expect(state.eyebrow).toMatch(/Dashboard landing/i);
-    expect(state.preferenceId).toBe('dashboard');
-    expect(state.steps[0].targetId).toBe(APP_SHELL_WORKFLOW_TARGETS.dashboard.landing);
-
-    state.actions[0].onClick();
-    expect(onNavigate).toHaveBeenCalledWith('import', 'source');
-  });
-
   it('falls back to a generic workflow for non-specialized tabs', () => {
     const onNavigate = vi.fn();
 

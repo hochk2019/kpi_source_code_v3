@@ -35,7 +35,11 @@ import { SectionHeader, SectionSurface } from "@/components/designSystem/shellPr
 import { PageLayout } from "@/components/layout/PageLayout";
 import { FilterBar } from "@/components/designSystem/primitives";
 import { ReportViewerExportMenu } from "@/components/reporting/ReportViewerExportMenu";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ReportViewTabs } from "@/components/reporting/ReportViewTabs.jsx";
+import { resolveReportView, readReportViewParam, writeReportViewParam } from "@/components/reporting/reportViews.js";
+import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
+
+const ExportAuditReportEmbedded = React.lazy(() => import("@/components/ExportAuditReport"));
 
 import { isAdminRole } from "../../packages/domain/src/accountRoles.js";
 
@@ -133,6 +137,38 @@ export default function ReportViewer({
   });
 
   const isAdmin = isAdminRole(currentUser?.role);
+
+  // --- Trang thai view theo URL (spec ui-refresh-2026 task 2.2) ---
+  const [activeView, setActiveView] = useState(() =>
+    resolveReportView(readReportViewParam(window.location.search), { isGuest: !isAdmin }),
+  );
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setActiveView(
+        resolveReportView(readReportViewParam(window.location.search), { isGuest: !isAdmin }),
+      );
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [isAdmin]);
+
+  // Khach ma dang o view schedule (doi quyen giua phien) thi quay ve overview.
+  useEffect(() => {
+    if (!isAdmin && activeView === "schedule") {
+      setActiveView("overview");
+    }
+  }, [isAdmin, activeView]);
+
+  const handleReportViewChange = (nextView) => {
+    const resolved = resolveReportView(nextView, { isGuest: !isAdmin });
+    const nextSearch = writeReportViewParam(
+      window.location.search,
+      resolved === "overview" ? undefined : resolved,
+    );
+    window.history.pushState({}, "", window.location.pathname + nextSearch);
+    setActiveView(resolved);
+  };
 
   const [ruleCollection, setRuleCollection] = useState(() => loadRuleSets());
 
@@ -462,6 +498,24 @@ export default function ReportViewer({
     teamViewMode,
   ]);
 
+  // Dong bo scope explorer theo view dang hien thi tren URL.
+  useEffect(() => {
+    if (activeView === "teams" && scope !== "team") {
+      setScope("team");
+    } else if (activeView === "staff" && scope !== "staff") {
+      setScope("staff");
+    }
+  }, [activeView, scope, setScope]);
+
+  const handleExplorerScopeChange = (nextScope) => {
+    setScope(nextScope);
+    if (nextScope === "team" && activeView !== "teams") {
+      handleReportViewChange("teams");
+    } else if (nextScope !== "team" && activeView !== "staff") {
+      handleReportViewChange("staff");
+    }
+  };
+
   const activeStaff = selectedStaff !== "all" ? report.staff.byKey.get(selectedStaff) : null;
 
   const activeTeam = selectedTeam !== "all" ? report.teams.byKey.get(selectedTeam) : null;
@@ -502,136 +556,163 @@ export default function ReportViewer({
       : `${t('report.rule.activeLabel')} ${activeRule?.name || "—"}`;
 
   return (
-    <PageLayout title="Báo cáo KPI" actions={<>{backTarget && (<button type="button" onClick={() => onNavigate?.(backTarget)} className="inline-flex items-center gap-1 text-sm text-ds-text-secondary hover:text-ds-accent transition-colors"><ChevronLeft size={14} />{backLabel}</button>)}<div className="flex items-center gap-2">
-            <ReportViewerExportMenu
-              canExport={canExport}
-              busy={exporting}
-              report={report}
-              reportLoading={reportLoading}
-              reportError={reportError}
-              scope={scope}
-              staffList={filteredStaffList}
-              teamList={filteredTeamList}
-              activeStaff={activeStaff}
-              activeTeam={activeTeam}
-              columnVisibility={columnVisibility}
-            />
-          </div></>}>
+    <PageLayout title="Báo cáo KPI" actions={<>{backTarget && (<button type="button" onClick={() => onNavigate?.(backTarget)} className="inline-flex items-center gap-1 text-sm text-ds-text-secondary hover:text-ds-accent transition-colors"><ChevronLeft size={14} />{backLabel}</button>)}</>}>
     <div className="space-y-4" data-report-print-root="">
-      {/* Reporting Controls */}
-      <ReportingControlsPanel
-        reloading={reloading}
-        onReloadData={handleReloadData}
-        quickRange={quickRange}
-        onQuickRangeChange={handleQuickRangeChange}
-        from={from}
-        to={to}
-        onFromChange={(value: string) => {
-          setFrom(value);
-          setQuickRange("custom");
-        }}
-        onToChange={(value: string) => {
-          setTo(value);
-          setQuickRange("custom");
-        }}
-        ruleOptions={ruleOptions}
-        selectedRuleId={selectedRuleId}
-        onRuleChange={setSelectedRuleId}
-        selectedRuleVersionLabel={
-          selectedRuleMeta?.version != null ? `v${selectedRuleMeta.version}` : "—"
-        }
-        ruleComparisonLabel={ruleComparisonLabel}
-        activeRuleMessage={activeRuleMessage}
-        nextScheduleRun={nextScheduleRun}
-        reportRange={report.range}
-        ruleApply={ruleApply}
-        scheduleAggregateStatus={scheduleAggregateStatus}
-        templates={templates}
-        selectedTemplateId={selectedTemplateId}
-        appliedTemplate={appliedTemplate}
-        appliedTemplateUpdatedAt={appliedTemplateUpdatedAt}
-        templateBusy={templateBusy}
-        templateSaving={templateSaving}
-        onSelectTemplate={handleSelectTemplate}
-        onApplySelectedTemplate={handleApplySelectedTemplate}
-        onSaveTemplateAsNew={handleSaveTemplateAsNew}
-        onOverwriteSelectedTemplate={handleOverwriteSelectedTemplate}
-        onDeleteSelectedTemplate={handleDeleteSelectedTemplate}
-        onRefreshTemplates={handleRefreshTemplates}
-        summaryDeclsText={`${report.summary?.decls || 0} tờ khai`}
-      />
-
-
-
-
-      <SectionSurface id={REPORT_VIEWER_SECTION_IDS.explorer} aria-label={t('report.section.explorerAria')}>
-        <SectionHeader
-          title={t('report.section.explorerTitle')}
-          titleAs="h3"
-          info={t('report.section.explorerDesc')}
-        />
-        <ReportingScopeExplorerPanel
-          scope={scope}
-          onScopeChange={setScope}
-          selectedStaff={selectedStaff}
-          onSelectedStaffChange={setSelectedStaff}
-          selectedTeam={selectedTeam}
-          onSelectedTeamChange={setSelectedTeam}
-          staffOptions={staffOptions}
-          teamOptions={teamOptions}
-          columnVisibility={columnVisibility}
-          onToggleColumnVisibility={handleToggleColumnVisibility}
-          reportLoading={reportLoading}
-          reportError={reportError}
-          summary={summary}
-          staffViewMode={staffViewMode}
-          setStaffViewMode={setStaffViewMode}
-          staffSortKey={staffSortKey}
-          setStaffSortKey={setStaffSortKey}
-          staffDetailPage={staffDetailPage}
-          setStaffDetailPage={setStaffDetailPage}
-          filteredStaffList={filteredStaffList}
-          filteredCompanySummaryStaff={filteredCompanySummaryStaff}
-          activeStaff={activeStaff}
-          handleExportStaffAll={handleExportStaffAll}
-          handleExportStaffDetail={handleExportStaffDetail}
-          teamViewMode={teamViewMode}
-          setTeamViewMode={setTeamViewMode}
-          teamSortKey={teamSortKey}
-          setTeamSortKey={setTeamSortKey}
-          teamDetailPage={teamDetailPage}
-          setTeamDetailPage={setTeamDetailPage}
-          filteredTeamList={filteredTeamList}
-          filteredCompanySummaryTeam={filteredCompanySummaryTeam}
-          activeTeam={activeTeam}
-          handleExportTeamAll={handleExportTeamAll}
-          handleExportTeamDetail={handleExportTeamDetail}
-          canExport={canExport}
-          exporting={exporting}
-          detailPageSize={detailPageSize}
-          detailPageSizeMode={detailPageSizeMode}
-          detailPageSizeCustomInput={detailPageSizeCustomInput}
-          handleDetailPageSizeChange={handleDetailPageSizeChange}
-          handleDetailPageSizeCustomInputChange={handleDetailPageSizeCustomInputChange}
-          formatInt={formatInt}
-          formatDecimal={formatDecimal}
-        />
-      </SectionSurface>
-
-      <div id="report-viewer-adjustments" className="mt-8">
-        <ReportingAdjustmentsPanel
-          adjustmentsReport={adjustmentsReport}
-          adjustmentPageSize={adjustmentPageSize}
-          adjustmentPage={adjustmentPage}
-          onAdjustmentPageChange={setAdjustmentPage}
-          onAdjustmentPageSizeChange={handleAdjustmentPageSizeChange}
-          formatInt={formatInt}
-          formatDecimal={formatDecimal}
-        />
+      {/* Sub-header: tabs 5 view + dieu khien ky/loc + xuat bao cao (spec ui-refresh-2026 muc 4) */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
+        <ReportViewTabs activeView={activeView} onChange={handleReportViewChange} isGuest={!isAdmin} />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <ReportingControlsPanel
+            reloading={reloading}
+            onReloadData={handleReloadData}
+            quickRange={quickRange}
+            onQuickRangeChange={handleQuickRangeChange}
+            from={from}
+            to={to}
+            onFromChange={(value: string) => {
+              setFrom(value);
+              setQuickRange("custom");
+            }}
+            onToChange={(value: string) => {
+              setTo(value);
+              setQuickRange("custom");
+            }}
+            ruleOptions={ruleOptions}
+            selectedRuleId={selectedRuleId}
+            onRuleChange={setSelectedRuleId}
+            selectedRuleVersionLabel={
+              selectedRuleMeta?.version != null ? `v${selectedRuleMeta.version}` : "—"
+            }
+            ruleComparisonLabel={ruleComparisonLabel}
+            activeRuleMessage={activeRuleMessage}
+            nextScheduleRun={nextScheduleRun}
+            reportRange={report.range}
+            ruleApply={ruleApply}
+            scheduleAggregateStatus={scheduleAggregateStatus}
+            templates={templates}
+            selectedTemplateId={selectedTemplateId}
+            appliedTemplate={appliedTemplate}
+            appliedTemplateUpdatedAt={appliedTemplateUpdatedAt}
+            templateBusy={templateBusy}
+            templateSaving={templateSaving}
+            onSelectTemplate={handleSelectTemplate}
+            onApplySelectedTemplate={handleApplySelectedTemplate}
+            onSaveTemplateAsNew={handleSaveTemplateAsNew}
+            onOverwriteSelectedTemplate={handleOverwriteSelectedTemplate}
+            onDeleteSelectedTemplate={handleDeleteSelectedTemplate}
+            onRefreshTemplates={handleRefreshTemplates}
+            summaryDeclsText={`${report.summary?.decls || 0} tờ khai`}
+          />
+          <ReportViewerExportMenu
+            canExport={canExport}
+            busy={exporting}
+            report={report}
+            reportLoading={reportLoading}
+            reportError={reportError}
+            scope={scope}
+            staffList={filteredStaffList}
+            teamList={filteredTeamList}
+            activeStaff={activeStaff}
+            activeTeam={activeTeam}
+            columnVisibility={columnVisibility}
+          />
+        </div>
       </div>
 
-      {isAdmin ? (
-        <div id={REPORT_VIEWER_SECTION_IDS.schedule}>
+      {activeView === "overview" ? (
+        <>
+          <ReportOverviewView report={report} />
+
+          <SectionSurface id={REPORT_VIEWER_SECTION_IDS.notes} aria-label={t('report.section.notesTitle')}>
+            <SectionHeader
+              title={t('report.section.notesTitle')}
+              titleAs="h3"
+              info={t('report.section.notesDesc')}
+            />
+
+            <div className="space-y-2 text-sm text-ds-text-secondary">
+              <p>{t('report.notes.kpiCalculation')}</p>
+
+              <p>{t('report.notes.excludedLicenses', { codes: excludeCodes })}</p>
+
+              <p>{t('report.notes.printExport', { shortcut: 'Ctrl+P' })}</p>
+            </div>
+          </SectionSurface>
+        </>
+      ) : null}
+
+      {activeView === "teams" || activeView === "staff" ? (
+        <SectionSurface id={REPORT_VIEWER_SECTION_IDS.explorer} aria-label={t('report.section.explorerAria')}>
+          <SectionHeader
+            title={t('report.section.explorerTitle')}
+            titleAs="h3"
+            info={t('report.section.explorerDesc')}
+          />
+          <ReportingScopeExplorerPanel
+            scope={activeView === "teams" ? "team" : "staff"}
+            onScopeChange={handleExplorerScopeChange}
+            selectedStaff={selectedStaff}
+            onSelectedStaffChange={setSelectedStaff}
+            selectedTeam={selectedTeam}
+            onSelectedTeamChange={setSelectedTeam}
+            staffOptions={staffOptions}
+            teamOptions={teamOptions}
+            columnVisibility={columnVisibility}
+            onToggleColumnVisibility={handleToggleColumnVisibility}
+            reportLoading={reportLoading}
+            reportError={reportError}
+            summary={summary}
+            staffViewMode={staffViewMode}
+            setStaffViewMode={setStaffViewMode}
+            staffSortKey={staffSortKey}
+            setStaffSortKey={setStaffSortKey}
+            staffDetailPage={staffDetailPage}
+            setStaffDetailPage={setStaffDetailPage}
+            filteredStaffList={filteredStaffList}
+            filteredCompanySummaryStaff={filteredCompanySummaryStaff}
+            activeStaff={activeStaff}
+            handleExportStaffAll={handleExportStaffAll}
+            handleExportStaffDetail={handleExportStaffDetail}
+            teamViewMode={teamViewMode}
+            setTeamViewMode={setTeamViewMode}
+            teamSortKey={teamSortKey}
+            setTeamSortKey={setTeamSortKey}
+            teamDetailPage={teamDetailPage}
+            setTeamDetailPage={setTeamDetailPage}
+            filteredTeamList={filteredTeamList}
+            filteredCompanySummaryTeam={filteredCompanySummaryTeam}
+            activeTeam={activeTeam}
+            handleExportTeamAll={handleExportTeamAll}
+            handleExportTeamDetail={handleExportTeamDetail}
+            canExport={canExport}
+            exporting={exporting}
+            detailPageSize={detailPageSize}
+            detailPageSizeMode={detailPageSizeMode}
+            detailPageSizeCustomInput={detailPageSizeCustomInput}
+            handleDetailPageSizeChange={handleDetailPageSizeChange}
+            handleDetailPageSizeCustomInputChange={handleDetailPageSizeCustomInputChange}
+            formatInt={formatInt}
+            formatDecimal={formatDecimal}
+          />
+        </SectionSurface>
+      ) : null}
+
+      {activeView === "adjustments" ? (
+        <div id="report-viewer-adjustments">
+          <ReportingAdjustmentsPanel
+            adjustmentsReport={adjustmentsReport}
+            adjustmentPageSize={adjustmentPageSize}
+            adjustmentPage={adjustmentPage}
+            onAdjustmentPageChange={setAdjustmentPage}
+            onAdjustmentPageSizeChange={handleAdjustmentPageSizeChange}
+            formatInt={formatInt}
+            formatDecimal={formatDecimal}
+          />
+        </div>
+      ) : null}
+
+      {activeView === "schedule" && isAdmin ? (
+        <div id={REPORT_VIEWER_SECTION_IDS.schedule} className="space-y-6">
           <ReportingSchedulePanel
             collapsed={scheduleCollapsed}
             onToggleCollapsed={() => setScheduleCollapsed((value) => !value)}
@@ -648,24 +729,12 @@ export default function ReportViewer({
             onDelete={handleDeleteSchedule}
             schedules={displayReportSchedules}
           />
+          <React.Suspense fallback={null}>
+            {/* @ts-expect-error ExportAuditReport is .jsx without TS types */}
+            <ExportAuditReportEmbedded currentUser={currentUser} embedded />
+          </React.Suspense>
         </div>
       ) : null}
-
-      <SectionSurface id={REPORT_VIEWER_SECTION_IDS.notes} aria-label={t('report.section.notesTitle')}>
-        <SectionHeader
-          title={t('report.section.notesTitle')}
-          titleAs="h3"
-          info={t('report.section.notesDesc')}
-        />
-
-        <div className="space-y-2 text-sm text-ds-text-secondary">
-          <p>{t('report.notes.kpiCalculation')}</p>
-
-          <p>{t('report.notes.excludedLicenses', { codes: excludeCodes })}</p>
-
-          <p>{t('report.notes.printExport', { shortcut: 'Ctrl+P' })}</p>
-        </div>
-      </SectionSurface>
     </div>
     </PageLayout>
   );

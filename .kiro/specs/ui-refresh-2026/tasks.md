@@ -473,7 +473,7 @@ controls and the hover).
 
   Verify: navigation and URL-state tests, `pnpm test:safe`, typecheck, lint.
 
-- [ ] **2.2 One report page with five views** (R8.2 to R8.4, M5, M9). Difficulty HIGH.
+- [x] **2.2 One report page with five views** (R8.2 to R8.4, M5, M9). Difficulty HIGH.
 
   Files: `src/components/ReportViewer.tsx`, `src/components/workflows/ReportCenterPanel.jsx`,
   `src/components/reporting/*`, `src/components/KPICalculator.tsx`; new

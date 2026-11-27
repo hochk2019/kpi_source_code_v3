@@ -37,7 +37,6 @@ export const PAGE_MODULES = {
   AuditLog: React.lazy(() => import('./AuditLog.tsx')),
   AiAssistant: React.lazy(() => import('./AiAssistant')),
   ReportCenter: React.lazy(() => import('@/components/workflows/ReportCenterPanel.jsx')),
-  AppDashboardLanding: React.lazy(() => import('./appShell/AppDashboardLanding.tsx')),
 } as const;
 
 const ExportAuditReport = React.lazy(() => import('./ExportAuditReport'));
@@ -221,25 +220,6 @@ const KPICalculator = ({
         onOpenCommandCenter={() => emitCommand('open:command-center')}
       >
 
-        <TabsContent value="dashboard" className="ds-panel">
-
-          {loadedTabs.has('dashboard') ? (
-            <TabPanel panelRootId={getAppTabRootId('dashboard')} tabLabel="Tổng quan KPI">
-
-              <PAGE_MODULES.AppDashboardLanding
-                currentUser={effectiveAuth}
-                sections={navigationSections}
-                onNavigate={requestTabNavigation}
-                onOpenCommandCenter={() => emitCommand('open:command-center')}
-                canUseAi={canUseAi}
-                canViewAudit={canViewAudit}
-                canViewDataHealth={canViewDataHealth}
-              />
-
-            </TabPanel>
-          ) : null}
-
-        </TabsContent>
 
         <TabsContent value="mst-hq" className="ds-panel">
 

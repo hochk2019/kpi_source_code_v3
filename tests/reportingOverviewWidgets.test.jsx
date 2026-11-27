@@ -87,7 +87,7 @@ describe("reporting overview widgets", () => {
       </>,
     );
 
-    expect(screen.getByText(/top nhân viên theo điểm kpi/i)).toBeTruthy();
+    expect(screen.getByText(/nhân viên dẫn đầu theo điểm kpi/i)).toBeTruthy();
     expect(screen.getByText(/1. Alice/)).toBeTruthy();
     expect(screen.getByText(/phân bổ kpi theo tổ đội/i)).toBeTruthy();
     expect(screen.getByText(/chưa có dữ liệu kpi cho các tổ đội/i)).toBeTruthy();
@@ -169,7 +169,7 @@ describe("reporting overview widgets", () => {
 
     expect(screen.getByText(/so với kỳ liền trước:/i)).toBeTruthy();
     expect(screen.getByText(/\+1\.5 điểm KPI/i)).toBeTruthy();
-    expect(screen.getByText(/top nhân viên theo số tờ khai/i)).toBeTruthy();
+    expect(screen.getByText(/nhân viên dẫn đầu theo số tờ khai/i)).toBeTruthy();
     expect(screen.getByText(/tổng: 9 tờ khai/i)).toBeTruthy();
     expect(collectConsoleMessages(consoleError)).not.toMatch(ZERO_SIZE_WARNING_PATTERN);
     expect(collectConsoleMessages(consoleWarn)).not.toMatch(ZERO_SIZE_WARNING_PATTERN);

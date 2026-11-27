@@ -31,7 +31,7 @@ describe('operator workflow panels', () => {
     expect(screen.getByText('Adjustment workspace body')).toBeInTheDocument();
   });
 
-  it('renders report center export surface separately when audit is allowed', async () => {
+  it('renders report center viewer with audit navigation; export surface lives in the schedule view', async () => {
     render(
       <ReportCenterPanel
         canExport
@@ -43,6 +43,9 @@ describe('operator workflow panels', () => {
 
     expect(screen.getAllByRole('heading', { name: /Report Center/i }).length).toBeGreaterThan(0);
     expect(await screen.findByText('Report dashboard body')).toBeInTheDocument();
-    expect(await screen.findByText('Export audit widget')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Audit Trail/i })).toBeInTheDocument();
+    // Export/audit da chuyen vao view "Lich gui bao cao" cua ReportViewer (ui-refresh-2026 task 2.2),
+    // khong con nhung o cap panel — kiem chung trong tests/reportViewer.views.test.jsx.
+    expect(screen.queryByText('Export audit widget')).toBeNull();
   });
 });

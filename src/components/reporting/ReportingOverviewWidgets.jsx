@@ -183,7 +183,7 @@ export function TopStaffWidget({
     <section className="ds-card space-y-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-base font-semibold text-gray-900">
-          Top nhân viên theo {metric === "kpi" ? "điểm KPI" : "số tờ khai"}
+          Nhân viên dẫn đầu theo {metric === "kpi" ? "điểm KPI" : "số tờ khai"}
         </h3>
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-xs text-gray-600">

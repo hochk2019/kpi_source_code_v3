@@ -1,10 +1,11 @@
-# Handoff 27/11/2026 — ui-refresh-2026 task 2.1 xong — tiep task 2.2
+# Handoff 27/11/2026 — ui-refresh-2026 task 2.2 xong — tiep task 2.3
 
-- Done: menu theo design muc 2 — reports la trang mac dinh, dashboard khong con la tab (tab=dashboard alias ve reports); ten chuan "Tờ khai" / "Tổ đội" / "Điểm cộng trừ" khap menu, h1, command center, playwright utils; cong grep 5 ten cu sach trong src+tests.
-- Verify: appShellNavigation 9/9 (gom bang test spec: no tab/dashboard/import/unknown); nhom shell 51/51; test:safe 2231 pass / 8 fail — 2 fail regression cua task da sua va xac nhan xanh rieng 5/5, 6 fail con lai co san (cng-flxh, cng-zoxx); typecheck xanh; lint 0 loi.
-- Risk: TabsContent dashboard chet trong KPICalculator + buildDashboardWorkflowState + i18n dashboard.* — khong the toi duoc, se xoa o task 2.2 buoc 5; URL cu co section=overview roi ve reports (dung ky vong).
-- Decision: khong chay lai test:safe toan bo sau khi sua 2 test — chi test file thay doi, src khong doi ke tu luc suite chay, ket qua suite van gia tri.
-- Next: task 2.2 mot trang Bao cao KPI nam view (overview/teams/staff/adjustments/schedule). BUOC DAU BAT BUOC: so sanh so lieu dashboard vs report cung ky (to khai, diem KPI, diem cong tru, doanh nghiep) — dung va bao cao neu khac nhau. Doc ky tests reportViews.test.js + reportViewer.views.test.jsx trong spec truoc khi viet code.
+- Done: mot trang Bao cao KPI nam view (overview/teams/staff/adjustments/schedule) tai ?tab=reports&view=<id>; REPORT_VIEWS + labels + resolve/write URL helpers trong src/components/reporting/reportViews.js (unknown -> overview, guest schedule -> overview, giu nguyen query params khac); ReportViewTabs radix voi arrow-key; ReportingControlsPanel compact mot hang + popover "Tuy chon" (template, cot, thong tin gom ten quy tac KPI); ExportAuditReport chuyen vao view schedule; xoa dashboard tab content + AppDashboardLanding/appDashboardSummary/useDashboardKpiOverview + buildDashboardWorkflowState dead code + 23 dong i18n dashboard chet; nhan "Top nhan vien" -> "Nhan vien dan dau".
+- Verify: reportViews 12/12 (dung bang spec); reportViewer.views 10/10; reportViewTabs 6/6; nhom report/shell widget lien quan xanh het; i18n.componentKeys 3/3; typecheck xanh; lint 0 loi / 22 warnings baseline cng-i16w; build:safe PASS; test:safe 2256 pass / 5 fail / 9 skip — 5 fail thuoc dung 3 file baseline co san (cng-flxh x2 file, cng-zoxx), khong loi moi. Browser: 12 anh tai .tmp/ui-refresh/2.2/ (5 view x light/dark admin + 2 guest) — guest khong thay tab Lich gui, deep-link schedule resolve ve overview; overview admin khop 4 so Slice A (370/505.6/0/93).
+- Slice A: dashboard va report doc cung nguon (fetchDashboardSummary la alias fetchReportingViewModel) — khong bat nhat, da ghi vao ledger progress.md kem bang tinh nang cu -> noi hien tai.
+- Risk: overview hien la cau noi tuong thich (widget cu); so sanh ky truoc/top cong ty/viec-can-xu-ly thuoc 2.3-2.5. Nen xam dark mode trang bao cao van cho pha 3.
+- Decision: view=overview co y xoa param khoi URL (mac dinh); ExportAuditReport cuoi trang report la ban lap tab audit nen khong mat tinh nang; app.loadingDashboard giu vi App.tsx dung.
+- Next: task 2.3 — overview key numbers + so sanh ky truoc + trend chart + shared tooltip (R8.5). Doc ky design.md muc 4 truoc khi viet code; overview hien tai o src/components/reporting/ReportOverviewView.jsx.
 
 # Task Tracker
 

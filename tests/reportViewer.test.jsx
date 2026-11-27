@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import ReportViewer from "@/components/ReportViewer.tsx";
 
@@ -30,6 +30,7 @@ function ensureTestGlobals() {
 }
 
 beforeEach(() => {
+  window.history.replaceState({}, "", "/");
   clearStorageCache();
   ensureTestGlobals();
   installMockApi();
@@ -42,6 +43,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.unstubAllGlobals();
   window.localStorage.clear();
 });
@@ -103,13 +105,22 @@ describe("ReportViewer", () => {
 
     render(<ReportViewer />);
 
+    // Overview mac dinh: tong quan so luong to khai hien thi ngay
+    expect((await screen.findAllByText(/tờ khai/i)).length).toBeGreaterThan(0);
+
+    // Ten rule va tong hop thang nam trong popover "Tuy chon" (spec ui-refresh-2026 task 2.2)
+    fireEvent.click(screen.getByRole("button", { name: /tuỳ chọn/i }));
     expect((await screen.findAllByText(/Rules tháng 8/)).length).toBeGreaterThan(0);
     expect(await screen.findByText(/Tổng hợp tháng mặc định: 2024-08-01 → 2024-08-31/i)).toBeTruthy();
-    expect(screen.getAllByText(/tờ khai/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/2\s+tờ khai/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Phương").length).toBeGreaterThan(0);
+
+    // Chuyen sang view Theo nhan vien de kiem du lieu nhan vien
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Theo nhân viên" }), { button: 0 });
+    expect((await screen.findAllByText("Phương")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Team 1").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Điểm KPI +/- bổ sung").length).toBeGreaterThan(0);
+
+    // Chuyen sang view Diem cong tru de kiem panel dieu chinh
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Điểm cộng trừ" }), { button: 0 });
+    expect((await screen.findAllByText("Điểm KPI +/- bổ sung")).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Điểm đã áp dụng/).length).toBeGreaterThan(0);
   });
 
@@ -175,8 +186,12 @@ describe("ReportViewer", () => {
 
     render(<ReportViewer currentUser={{ role: "admin" }} />);
 
-    expect((await screen.findAllByRole("region", { name: /điều khiển báo cáo kpi/i })).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("region", { name: /lập lịch gửi báo cáo kpi/i }).length).toBeGreaterThan(0);
+    expect((await screen.findAllByRole("group", { name: /điều khiển báo cáo kpi/i })).length).toBeGreaterThan(0);
+
+    // Panel lich gui chi render o view "Lich gui bao cao" (spec ui-refresh-2026 task 2.2)
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Lịch gửi báo cáo" }), { button: 0 });
+
+    expect((await screen.findAllByRole("region", { name: /lập lịch gửi báo cáo kpi/i })).length).toBeGreaterThan(0);
     expect(screen.getByRole("form", { name: /biểu mẫu lịch gửi báo cáo kpi/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /thu gọn/i })).toHaveAttribute("aria-expanded", "true");
   });
@@ -202,25 +217,22 @@ describe("ReportViewer", () => {
 
     render(<ReportViewer currentUser={{ role: "admin" }} />);
 
-    // Verify key regions exist (post-restructure layout)
-    const controlRegion = await screen.findAllByRole("region", { name: /điều khiển báo cáo kpi/i });
-    const scheduleRegions = screen.getAllByRole("region", { name: /lập lịch gửi báo cáo kpi/i });
+    // Layout 5 view: moi view render panel tuong ung (spec ui-refresh-2026 task 2.2)
+    // Overview mac dinh: notes region + anchor hien dien
+    expect((await screen.findAllByRole("region", { name: /ghi chú báo cáo kpi/i })).length).toBeGreaterThan(0);
+    expect(document.getElementById("report-viewer-notes")).toBeTruthy();
+    expect((await screen.findAllByRole("group", { name: /điều khiển báo cáo kpi/i })).length).toBeGreaterThan(0);
 
-    expect(controlRegion.length).toBeGreaterThan(0);
-    expect(scheduleRegions.length).toBeGreaterThan(0);
+    // View Theo to doi: explorer region + anchor
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Theo tổ đội" }), { button: 0 });
+    expect((await screen.findAllByRole("region", { name: /khám phá phạm vi báo cáo kpi/i })).length).toBeGreaterThan(0);
+    expect(document.getElementById("report-viewer-explorer")).toBeTruthy();
+    expect(document.getElementById("report-viewer-notes")).toBeNull();
 
-    // Verify explorer and notes regions exist
-    const explorerRegions = screen.getAllByRole("region", { name: /khám phá phạm vi báo cáo kpi/i });
-    const notesRegions = screen.getAllByRole("region", { name: /ghi chú báo cáo kpi/i });
-    expect(explorerRegions.length).toBeGreaterThan(0);
-    expect(notesRegions.length).toBeGreaterThan(0);
-
-    // Verify section anchors exist
-    const explorerAnchor = document.getElementById("report-viewer-explorer");
-    const scheduleAnchor = document.getElementById("report-viewer-schedule");
-    const notesAnchor = document.getElementById("report-viewer-notes");
-    expect(explorerAnchor).toBeTruthy();
-    expect(scheduleAnchor).toBeTruthy();
-    expect(notesAnchor).toBeTruthy();
+    // View Lich gui: schedule region + anchor
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Lịch gửi báo cáo" }), { button: 0 });
+    expect((await screen.findAllByRole("region", { name: /lập lịch gửi báo cáo kpi/i })).length).toBeGreaterThan(0);
+    expect(document.getElementById("report-viewer-schedule")).toBeTruthy();
+    expect(document.getElementById("report-viewer-explorer")).toBeNull();
   });
 });

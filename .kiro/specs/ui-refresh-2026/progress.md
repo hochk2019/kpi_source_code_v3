@@ -1,3 +1,34 @@
+## Task 2.2 — Mot trang Bao cao KPI nam view (xong 27/11/2026)
+
+- Done: REPORT_VIEWS [overview, teams, staff, adjustments, schedule] + labels tieng Viet trong src/components/reporting/reportViews.js; URL ?tab=reports&view=<id> giu nguyen moi tham so khac (writeReportViewParam merge query, view=overview co y xoa param vi la mac dinh); unknown/missing view -> overview; guest view=schedule -> overview. ReportViewTabs (radix Tabs, aria-label "Che do xem bao cao", arrow-key navigation, mousedown dau tien danh thuc roving focus dung hanh vi nguoi dung that). Sub-header mot hang: tabs trai, controls ky/tuy chon phai; control thu cap (template, cot hien thi, thong tin bao cao gom ca ten quy tac KPI dang ap dung) vao popover "Tuy chon" — khong bo tinh nang nao.
+- Slice A so sanh so lieu (buoc 1 spec): fetchDashboardSummary la alias thuan cua fetchReportingViewModel — dashboard va report doc CUNG mot nguon, khong the lech. Kiem chung thuc te ky thang 11/2026: 370 to khai / 505.6 diem KPI / 0 diem cong tru / 93 doanh nghiep — trang Bao cao KPI tren browser hien thi dung 4 so nay, goi dung endpoint. KHONG co bat nhat nao de bao cao.
+- Ledger tinh nang cu -> noi hien tai:
+  | Tinh nang cu (dashboard/Bao cao tach roi) | Noi hien tai |
+  |---|---|
+  | 4 the so: to khai, diem KPI, diem cong tru, doanh nghiep | View overview — SummaryCard x4, cung nguon du lieu |
+  | Bieu do tron KPI theo to doi | View overview — TeamPieWidget |
+  | Nhan vien dan dau | View overview — TopStaffWidget (nhan "Nhan vien dan dau", khong con chu "Top") |
+  | Bieu do duong xu huong | View overview — TrendLineChart |
+  | Bang theo to doi | View teams — ReportingTeamSection qua ReportingScopeExplorerPanel |
+  | Bang theo nhan vien + khám pha pham vi | View staff — ReportingStaffSection + ReportingScopeExplorerPanel |
+  | Bang diem cong tru | View adjustments — ReportingAdjustmentsPanel |
+  | Lich gui bao cao + mau bao cao + export/audit nhung | View schedule — ReportingSchedulePanel + templates + ExportAuditReport (chi admin; guest khong thay tab) |
+  | Chon ky bao cao / to doi | Shared controls sub-header — giu nguyen khi doi view |
+  | Mau bao cao (template) + tuy chon cot | Popover "Tuy chon" |
+  | Nut xuat bao cao | Export menu hien co (canExport giu nguyen; guest khong co) |
+  | ExportAuditReport nhung cuoi trang report (lap voi tab audit) | Da chuyen vao view schedule; tab audit rieng giu nguyen |
+  | Muc menu "Tong quan KPI" (tab dashboard) | Da xoa — tab=dashboard alias ve reports tu task 2.1 |
+  | AppDashboardLanding + appDashboardSummary + useDashboardKpiOverview | Da xoa file (khong con import) |
+  | buildDashboardWorkflowState + case "dashboard" (dead code sau 2.1) | Da xoa khoi appShellWorkflowState + test |
+  | i18n dashboard.* (22 keys chet) + report.action.backToDashboard | Da xoa khoi i18n.js; giu app.loadingDashboard (van dung o App.tsx, copy "Dang tai du lieu..." sach) |
+- Verify: reportViews.test.js 12/12 (gom bang test spec: undefined/teams/xyz/schedule x admin+guest); reportViewer.views.test.jsx 10/10 (moi view render dung section, giu ky khi doi view, ExportAuditReport trong schedule); reportViewTabs component 6/6; reportViewer.test 4/4; reportingPanels 4/4; reportCenterPanel 2/2; operatorWorkflowPanels 2/2; widget 18/18; contractGapDetector + chunkStrategy 69/69; nhom shell 16/16; i18n.componentKeys 3/3; typecheck xanh; lint 0 loi / 22 warnings baseline cng-i16w; build:safe PASS (log .tmp/test-runs/20261127-182609-build).
+- Nghiem thu browser: 10 anh admin (5 view x light/dark) + 2 anh guest tai .tmp/ui-refresh/2.2/ — mat nguoi kiem: overview light dung 4 so Slice A, 5 tab hien ro, dark mode dung; guest khong thay tab Lich gui bao cao (count=0), deep-link ?tab=reports&view=schedule resolve ve overview — khong vi pham quyen. Script: .tmp/shoot-2-2-views.mjs (selector scope [aria-label="Che do xem bao cao"] sau khi phat hien tablist rail shell nhap nhang).
+- Su co moi truong da xu ly: vite preview cu (PID 31712, build tinh ngay 27/11) chiem port 4180 serve code cu — khong phai bug source. Da kill, build lai, preview moi hien dung UI 5 view.
+- test:safe: test:safe (log .tmp/test-runs/20261127-183524-frontend): 2256 pass / 5 fail / 9 skip — 5 fail thuoc dung 3 file baseline co san da theo doi (v4SavePaths x2 bead cng-flxh, importWorkspace.contrast bead cng-zoxx), KHONG phat sinh loi moi nao; operatorWorkflowPanels fail o luot truoc da xanh lai sau khi cap nhat theo kien truc moi.
+- Risk: view overview hien tai la cau noi tuong thich — cac widget giau hon (so sanh ky truoc, top cong ty, viec can xu ly) thuoc task 2.3-2.5; tan nen xam-sang dark mode trang bao cao van theo pha 3 nhu da quyet dinh.
+- Decision: tu quyet — (1) xoa param view khi overview vi la mac dinh (URL gon, resolveReportView(undefined) = overview nen tuong duong); (2) ExportAuditReport nhung o cuoi trang report la ban lap cua tab audit rieng nen chuyen vao schedule khong mat tinh nang; (3) canViewDataHealth param thua sau khi xoa branch dashboard — da xoa khoi signature; (4) giu app.loadingDashboard vi App.tsx con dung, gia tri copy da sach chu "dashboard".
+- Next: task 2.3 overview key numbers + so sanh ky + trend chart + tooltip dung chung (R8.5).
+
 ## Task 2.1 — Menu order and names (xong 27/11/2026)
 
 - Done: reports la trang mac dinh (APP_SHELL_FALLBACK_TAB); dashboard khong con la tab — tab=dashboard alias ve reports; thu tu rail nhom 1 [reports, import, mst-hq] theo design muc 2; ten chuan moi: import "Tờ khai", teams "Tổ đội", adjustments "Điểm cộng trừ" (mst-hq va health da chuan tu 1.3); dong bo commandLabel, PageLayout title, copy deck importWorkspace, playwright utils/specs.
