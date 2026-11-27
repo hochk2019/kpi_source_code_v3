@@ -382,7 +382,7 @@ describe("createDeclMutationStore", () => {
     expect(spies.pushImportLog).not.toHaveBeenCalled();
   });
   it("marks and unmarks reviewed metadata in cache only (no server write)", async () => {
-    const { state, store, spies } = createHarness({
+    const { state, store } = createHarness({
       currentRows: [
         { so_tk: "TK008", nhanh: "", mst: "0801234567" },
       ],

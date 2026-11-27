@@ -351,7 +351,7 @@ describe('Property 9: Fresh gate là complete, fresh và fail-closed', () => {
             group: isEnvKind ? undefined : groupId,
           });
 
-          const { store, entries } = buildStore(specs);
+          const { entries } = buildStore(specs);
           const grp = evaluateGroupGate({
             entries,
             groupId,

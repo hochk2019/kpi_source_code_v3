@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/exhaustive-deps -- mock phan chieu radix upstream: mang refs tu rest param la khoa memo co chu dich */
 import * as React from "react";
 
 export function useComposedRefs(...refs) {

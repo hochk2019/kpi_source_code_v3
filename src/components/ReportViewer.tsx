@@ -397,7 +397,6 @@ export default function ReportViewer({
 
     return sortStatsCollection((report.companies as unknown as Record<string, unknown>).rows as Array<{ name?: string }>, staffSortKey, (item) => item?.name || "");
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [(report.companies as unknown as Record<string, unknown>).rows, staffSortKey, staffViewMode]);
 
   const companySummaryAllTeams = useMemo(() => {
@@ -406,7 +405,6 @@ export default function ReportViewer({
     }
 
     return sortStatsCollection((report.companies as unknown as Record<string, unknown>).groups as Array<{ name?: string }>, staffSortKey, (item) => item?.name || "");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [(report.companies as unknown as Record<string, unknown>).groups, staffSortKey, staffViewMode]);
 

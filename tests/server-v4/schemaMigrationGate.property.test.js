@@ -6,7 +6,6 @@ import {
   requiredSchemaVersion,
   probeSchemaVersion,
   createMigrationEvidenceRecord,
-  toMigrationEvidenceEntry,
   evaluateSchemaMigrationGate,
 } from '../../server-v4/src/migration/schemaMigrationGate.ts';
 import {

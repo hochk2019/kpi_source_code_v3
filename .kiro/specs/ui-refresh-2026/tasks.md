@@ -436,7 +436,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
   review table (skill section 11 step 2) for the touched files has no open row.
   Verify: tests of `src/components/ui` users you touched, typecheck, lint, `pnpm test:safe`.
 
-- [ ] **1.5 Phase 1 checkpoint.** `pnpm test:safe:all`; `node .cutover/measure-shell.mjs --phase 1`
+- [x] **1.5 Phase 1 checkpoint.** `pnpm test:safe:all`; `node .cutover/measure-shell.mjs --phase 1`
   `0 FAIL`; screenshots of 4 pages, light and dark, at 1440 and 390 in `.tmp/ui-refresh/1.5/`.
   Record in the ledger. Continue with Phase 2.
 

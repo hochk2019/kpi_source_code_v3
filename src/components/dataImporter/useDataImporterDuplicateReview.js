@@ -343,7 +343,6 @@ export default function useDataImporterDuplicateReview({
     setDuplicateReviewConfirmed(false);
     loadSavedRows?.({ bypassConfirm: true });
     fetchAlerts?.();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     actor,
     alert,

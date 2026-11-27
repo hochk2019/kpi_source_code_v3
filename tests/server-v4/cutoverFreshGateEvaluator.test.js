@@ -252,7 +252,6 @@ describe('evaluateFreshGate — fail-closed', () => {
   });
 
   it('fails on cross-target evidence set', () => {
-    const plan = makePlan(['auth']);
     const store = createInMemoryAuditEvidenceStore();
     seedComplete(store, 'auth');
     // Evaluate against a plan for a DIFFERENT target: the store scope won't match,

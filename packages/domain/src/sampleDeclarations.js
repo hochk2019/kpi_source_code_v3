@@ -297,7 +297,7 @@ export function generateSampleDeclarations({
 
 
 
-export function seedSampleDeclarations({ actor = "system", count = 100, rules = null } = {}) {
+export function seedSampleDeclarations({ actor: _actor = "system", count = 100, rules = null } = {}) {
 
   const generated = generateSampleDeclarations({ count, rules });
 

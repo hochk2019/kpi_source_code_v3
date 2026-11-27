@@ -1,11 +1,12 @@
-# Handoff 27/11/2026 — ui-refresh-2026 task 1.4 xong (pha 1 con 1.5 checkpoint)
+# Handoff 27/11/2026 — ui-refresh-2026 task 1.5 xong, PHA 1 KHEP — sang pha 2
 
-- Done: primitives + motion theo spec — button transition tuong minh 4 thuoc tinh voi --ds-duration-press + active:scale-[0.97]; popover/dropdown/select enter scale(0.96)+opacity, open 200ms ease-out, closed 150ms; tooltip provider mac dinh delay 300/skip 300ms; dialog enter 200/exit 150 giu centered; go het 35 transition-all + 1 transition:all trong src (grep gate rong); reduced-motion bo transform enter/exit radix qua 8 bien --tw-*, giu opacity fade. Doi chieu bang motion muc 7 kpi-ui-craft: khong con hang mo.
-- Verify: vitest 13/13 file nguoi dung primitives 54/54 + 4 file module 20/20 xanh; typecheck xanh; lint 0 loi (44 warning co san); progress.md muc 1.4; test:safe chay sau cung — ket qua bo sung tai progress.md truoc khi commit.
-- Risk: (1) tooltip gio tre 300ms truoc khi hien — thay doi UX co chu dich theo spec, test qua dung; (2) tw-animate-css doc --tw-duration/--tw-ease lam fallback nen duration-*/ease-* dieu khien ca animation — ghi nho cho task sau; (3) reduced-motion khong con diet animation 0.01ms ma fade opacity van chay — spinner/pulse tiep tuc quay, danh gia la chap nhan duoc (khong phai vestibular trigger).
-- Decision: zoom enter 0.96 chi ap cho popover/dropdown/select theo spec; dialog giu zoom-in-95 cu vi spec khong yeu cau doi; switch/accordion/thanh phan feature dung transition-colors hoac danh sach thuoc tinh dung voi thu tinh chat hover tung cho.
-- Next: task 1.5 checkpoint pha 1 — pnpm test:safe:all, node .cutover/measure-shell.mjs --phase 1 (0 FAIL), chup anh 4 trang light/dark 1440/390 vao .tmp/ui-refresh/1.5/. Nho forwarder 5000->5001 (.cutover/start-forward.ps1) cho may nghiem thu. Sau do sang pha 2.
+- Done: checkpoint pha 1 — test:safe:all phan tich day du (3709 pass / 7 fail ban dau; 6 fail co san da theo doi bead, fail thu 7 la loi that -0 vs 0 trong valuesEqual cua useUnsavedChangesGuard da sua kem regression test property); measure-shell --phase 1 60 PASS 0 FAIL; 16/16 anh tai .tmp/ui-refresh/1.5/ (phien admin, dieu huong in-app); lint giam 44 -> 22 warnings (22 con lai la react-refresh/only-export-components — bead cng-i16w, deferred); build:safe PASS; typecheck xanh.
+- Verify: targeted tests 84/84 + 17/17 xanh; anh chup kiem bang mat: health-dark-1440 dung trang Suc khoe du lieu, import-light-390 khong cuon ngang. test:safe:all chay lai lan cuoi de xac nhan so lieu sau fix — ket qua bo sung tai progress.md.
+- Risk: (1) script chup anh/phuc vu nghiem thu can API 5001 + forwarder 5000->5001 + preview 4180 chay build dist moi nhat; (2) deep-link ?tab=health roi ve fallback do loi hydration co san (cng-agoy) — chi dieu huong in-app duoc; (3) dark mode trang Bao cao con tam nen sang hardcode — da co trong backlog pha 3, khong sua le trong checkpoint.
+- Decision: khong refactor 22 warning react-refresh trong checkpoint vi can tach file kien truc rieng (cng-i16w); noise stderr trong test la hop le (test co tinh kich duong loi); anh chup dung phien admin thay khach vi health can quyen — deep-link khong dung duoc nen dieu huong bang rail click roi resize viewport cho anh mobile.
+- Next: PHA 2 — task 2.1 menu order and names (doc design.md muc 4 truoc; mockups/c-report.png): dashboard khong con la tab, tab=dashboard resolve ve reports, nhom menu moi. Mo phien moi va noi "lam tiep spec ui-refresh-2026 tu task 2.1".
 
+---
 ---
 # Task Tracker
 

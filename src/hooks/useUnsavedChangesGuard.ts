@@ -41,6 +41,12 @@ export function valuesEqual(a: unknown, b: unknown): boolean {
     return true;
   }
 
+  // -0 va +0 la cung mot gia tri nguoi dung nhap; JSON round-trip (luu/tai)
+  // sap xep chung ve mot, nen dirty-check phai coi chung bang nhau.
+  if (typeof a === 'number' && typeof b === 'number' && a === b) {
+    return true;
+  }
+
   // NaN is handled by Object.is above; from here both must be the same kind.
   if (typeof a !== typeof b) {
     return false;

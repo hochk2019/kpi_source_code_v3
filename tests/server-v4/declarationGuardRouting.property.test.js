@@ -98,13 +98,6 @@ const token = fc
   .map((s) => s.replace(/[^a-zA-Z0-9]/g, 'x'))
   .filter((s) => s.trim().length > 0);
 
-const isoTimestamp = fc
-  .integer({
-    min: Date.parse('2026-01-01T00:00:00.000Z'),
-    max: Date.parse('2027-01-01T00:00:00.000Z'),
-  })
-  .map((ms) => new Date(ms).toISOString());
-
 const scopeKind = fc.constantFrom('declaration-key', 'branch', 'tax-code');
 const guardMode = fc.constantFrom('off', 'block-migrated');
 

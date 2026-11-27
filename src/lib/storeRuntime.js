@@ -1388,7 +1388,7 @@ export function getData() {           // RulesEditor.jsx Ä‘ang import
   return declReadStore.getData();
 }
 
-export function setData(rows, opts) { // rules.js/RulesEditor.jsx cÃ³ thá»ƒ gá»i
+export function setData(rows, _opts) { // rules.js/RulesEditor.jsx cÃ³ thá»ƒ gá»i
 
   // W11: chi cap nhat cache, khong ghi server (QD-04).
   const list = Array.isArray(rows) ? rows : [];

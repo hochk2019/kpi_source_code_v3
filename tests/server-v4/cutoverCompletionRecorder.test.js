@@ -57,27 +57,6 @@ function makeEntry(overrides = {}) {
   });
 }
 
-/** Seed a full, fresh, in-scope, passing evidence set for a group. */
-function seedComplete(store, groupId, opts = {}) {
-  for (const kind of ENVIRONMENT_REQUIRED_KINDS) {
-    store.append(
-      makeEntry({ evidenceId: `env-${kind}`, kind, payload: { details: { note: kind } } }),
-    );
-  }
-  for (const kind of GROUP_REQUIRED_KINDS) {
-    store.append(
-      makeEntry({
-        evidenceId: `grp-${groupId}-${kind}`,
-        kind,
-        collectedAt: opts.collectedAt ?? FRESH_AT,
-        targetEnvironmentId: opts.targetEnvironmentId ?? TARGET,
-        status: opts.status ?? 'pass',
-        payload: { details: { rolloutGroupId: groupId } },
-      }),
-    );
-  }
-}
-
 /**
  * Seed environment kinds once (plan-wide) plus per-group kinds for all groups.
  * Environment evidence ids are shared so we only append them for the first

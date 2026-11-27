@@ -300,4 +300,6 @@ Source set: `docs/ux-improvement-backlog.md`
 - `cng-flxh` (P2, bug, OPEN) - Test v4SavePaths hooks fail co san: BC-B7/BC-B8 (`v4SavePaths.bugCondition.hooks`) va PR-H7 (`v4SavePaths.preservation.hooks`) — logic rules o muc hook, diff task 1.3 khong cham vao (xac nhan bang `git diff HEAD -- src/hooks` rong); can dieu tra rieng theo spec v4-save-paths.
 - `cng-zoxx` (P2, bug, OPEN) - Test `importWorkspace.contrast` fail co san tu task 1.1: test doi hoi token hex cu (`--ds-success: #059669`) trong khi direction C da thay bang token moi — test can cap nhat ky vong theo token hien hanh (xac nhan HEAD cung khong co hex cu).
 
+- `cng-i16w` (P3, chore, OPEN) - 22 lint warnings react-refresh/only-export-components: cac file export lan component va helper/hang (vd Breadcrumbs.tsx) can tach file de Fast Refresh sach hoan toan; defer tu checkpoint ui-refresh 1.5 ngay 27/11/2026 vi can refactor kien truc rieng, khong phai loi runtime.
+
 Reconciliation note 2026-11-27: them 3 bead tren sau luot `pnpm test:safe` cuoi task ui-refresh 1.3; 2 test stale theo thay doi dung spec (`commandCenter` ten moi, `kpiCalculator.errorBoundary` nhan hieu GL) da duoc cap nhat va xanh lai trong cung phien.

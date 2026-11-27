@@ -1,3 +1,15 @@
+## Task 1.5 — Checkpoint pha 1 (xong)
+
+- pnpm test:safe:all (log .tmp/test-runs/20261127-140029-all): 3709 pass / 7 fail / 10 skip (588 file). Phan tich tung loi: 6 fail co san da theo doi (v4SavePaths x3 bead cng-flxh, importWorkspace.contrast x2 bead cng-zoxx, e2e.admin-flows bead cng-7ft6.7); fail thu 7 la dirtyFormDetection.property — loi tiem an THAT, da sua trong task nay (xem duoi).
+- Loi that da sua: valuesEqual trong useUnsavedChangesGuard dung Object.is nen -0 khac 0, trong khi du lieu thuc te qua JSON (luu/truyen) luon bien -0 thanh 0 — form co the bao dirty sai. Counterexample fast-check: [{" ":-0}]. Fix: hai so bang nhau theo === thi coi la bang nhau (giu dung NaN, object). Regression test: property test cu 84/84 xanh lai sau fix.
+- Dieu tra warnings theo yeu cau Lan: (1) stderr test la noise hop le — test co tinh kich hoat duong loi de kiem chung thong bao, khong phai khuyem khuyet; (2) lint giam 44 -> 22 warnings: xoa ham chet parseKeys/isPlainObject khoi alertsRoutes, don bien/import thua o 12 file test+src, giu nguyen suppress exhaustive-deps trong mock radix vi phan chieu implementation goc co chu dich; (3) 22 warnings con lai toan bo la react-refresh/only-export-components — tu van kien truc Fast Refresh (file export lan component va helper/hang), can refactor tach file rieng, ngoai pham vi checkpoint — deferred vao backlog.
+- node .cutover/measure-shell.mjs --phase 1 --url http://127.0.0.1:4180: 60 PASS / 0 FAIL (4 tab x 4 viewport: content width, khong cuon ngang, dung 1 h1, khong 401/403/503 o che do khach).
+- Anh chup: .tmp/ui-refresh/1.5/ du 16 file (import/mst-hq/health/reports x light/dark x 1440/390), phien admin, dieu huong in-app qua rail tab — deep-link ?tab=health khong dung duoc vi loi hydration co san (bead cng-agoy). Mat nguoi kiem: trang import light 1440 dung chuan; mobile 390 dark gon, khong cuon ngang.
+- Van de da biet, khong sua trong checkpoint: nen xam-sang hardcoded trong trang Bao cao o dark mode — thuoc pha 3 (mau sac module), tranh chong cheo; 22 warning react-refresh o tren.
+- Bai hoc ky thuat: script chup anh dang nhap can (1) nut mo form la .ds-account-menu__login, (2) submit la button onClick ngay sau input password (khong phai form submit), (3) cho .ds-account-menu__trigger + 900ms truoc khi dieu huong, (4) rail item la role=tab nhung getByRole name khong khop duoc — dung locator role=tab filter hasText; chup mobile bang setViewportSize sau khi dieu huong xong, khong can mo drawer.
+- test:safe:all chay lai sau fix (log .tmp/test-runs/20261127-143636-all): 3710 pass / 6 fail / 10 skip — dirtyFormDetection het fail, 6 fail con lai thuoc dung 4 file co san da theo doi (v4SavePaths x2 cng-flxh, importWorkspace.contrast cng-zoxx, e2e.admin-flows cng-7ft6.7). Khong phat sinh loi moi.
+- Verify khac: typecheck ca hai xanh; build:safe PASS; lint 0 loi / 22 warnings (deferred).
+
 ## Task 1.4 — Primitives va motion (xong)
 
 - Button: transition-all -> transition tuong minh [background-color,border-color,color,transform] voi duration token --ds-duration-press (120ms), them active:scale-[0.97] press feedback; focus ring focus-visible giu nguyen.

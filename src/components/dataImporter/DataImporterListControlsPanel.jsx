@@ -16,8 +16,8 @@ const CHIP_CLASS =
 export default function DataImporterListControlsPanel({
   mode = "saved",
   previewSource = null,
-  total = 0,
-  pageSize = 20,
+  total: _total = 0,
+  pageSize: _pageSize = 20,
   query = "",
   visibleColumnCount: _visibleColumnCount = 0,
   totalBaseColumns: _totalBaseColumns = 0,
