@@ -5,6 +5,7 @@ import {
   REPORT_VIEWS,
   REPORT_VIEW_LABELS,
   readReportViewParam,
+  writeQueryParam,
   resolveReportView,
   writeReportViewParam,
 } from "../src/components/reporting/reportViews.js";
@@ -71,5 +72,24 @@ describe("readReportViewParam / writeReportViewParam", () => {
     expect(out).not.toContain("view=");
     expect(out).toContain("tab=reports");
     expect(out).toContain("from=2026-11-01");
+  });
+});
+
+describe("writeQueryParam — helper generic giữ nguyên params khác", () => {
+  it("ghi param mới, giữ nguyên param có sẵn", () => {
+    const out = writeQueryParam("?view=teams&tab=reports", "sort", "total:desc");
+    expect(out).toContain("view=teams");
+    expect(out).toContain("tab=reports");
+    expect(out).toContain("sort=total%3Adesc");
+  });
+
+  it("value null xoá param", () => {
+    const out = writeQueryParam("?view=teams&sort=name:asc", "sort", null);
+    expect(out).toContain("view=teams");
+    expect(out).not.toContain("sort=");
+  });
+
+  it("xoá param cuối cùng -> chuỗi rỗng", () => {
+    expect(writeQueryParam("?sort=name:asc", "sort", null)).toBe("");
   });
 });

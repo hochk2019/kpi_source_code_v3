@@ -36,8 +36,15 @@ import { PageLayout } from "@/components/layout/PageLayout";
 import { FilterBar } from "@/components/designSystem/primitives";
 import { ReportViewerExportMenu } from "@/components/reporting/ReportViewerExportMenu";
 import { ReportViewTabs } from "@/components/reporting/ReportViewTabs.jsx";
-import { resolveReportView, readReportViewParam, writeReportViewParam } from "@/components/reporting/reportViews.js";
+import { resolveReportView, readReportViewParam, writeReportViewParam, writeQueryParam } from "@/components/reporting/reportViews.js";
 import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
+import { ReportTeamsView } from "@/components/reporting/ReportTeamsView.jsx";
+import {
+  parseTeamsDisplayParam,
+  parseTeamsSortParam,
+  serializeTeamsDisplay,
+  serializeTeamsSort,
+} from "@/components/reporting/teamsViewModel.js";
 import { buildTodoRows } from "@/components/reporting/overview/todoRows.js";
 import { emitCommand } from "@/lib/commandBus.js";
 import { fetchWithAuth } from "@/auth/localAuth.js";
@@ -154,11 +161,40 @@ export default function ReportViewer({
     resolveReportView(readReportViewParam(window.location.search), { isGuest: !isAdmin }),
   );
 
+  // Task 2.7 — view Theo tổ đội: sort + chế độ hiển thị giữ trên URL
+  // (sort=<column>:<asc|desc>, display=chart; mặc định kpi:desc/bảng thì URL sạch).
+  const [teamsSort, setTeamsSort] = useState(() =>
+    parseTeamsSortParam(new URLSearchParams(window.location.search).get("sort")),
+  );
+  const [teamsDisplay, setTeamsDisplay] = useState(() =>
+    parseTeamsDisplayParam(new URLSearchParams(window.location.search).get("display")),
+  );
+
+  const pushTeamsViewParams = (nextSort, nextDisplay) => {
+    let search = writeQueryParam(window.location.search, "sort", serializeTeamsSort(nextSort));
+    search = writeQueryParam(search, "display", serializeTeamsDisplay(nextDisplay));
+    window.history.pushState({}, "", window.location.pathname + search);
+  };
+
+  const handleTeamsSortChange = (nextSort) => {
+    if (!nextSort) return;
+    setTeamsSort(nextSort);
+    pushTeamsViewParams(nextSort, teamsDisplay);
+  };
+
+  const handleTeamsDisplayChange = (nextDisplay) => {
+    setTeamsDisplay(nextDisplay);
+    pushTeamsViewParams(teamsSort, nextDisplay);
+  };
+
   useEffect(() => {
     const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
       setActiveView(
         resolveReportView(readReportViewParam(window.location.search), { isGuest: !isAdmin }),
       );
+      setTeamsSort(parseTeamsSortParam(params.get("sort")));
+      setTeamsDisplay(parseTeamsDisplayParam(params.get("display")));
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
@@ -192,7 +228,19 @@ export default function ReportViewer({
   const handleSelectTeamFromOverview = (team) => {
     if (!team?.key) return;
     setSelectedTeam(team.key);
+    // Click-through từ Tổng quan luôn mở chi tiết trong chế độ bảng (task 2.7).
+    if (teamsDisplay !== "table") {
+      handleTeamsDisplayChange("table");
+    }
     handleReportViewChange("teams");
+  };
+
+  // Task 2.7: click dòng nhân viên trong chi tiết tổ -> mở view Theo nhân viên
+  // của đúng người đó (cùng keyspace staff với members của tổ).
+  const handleSelectMemberFromTeam = (member) => {
+    if (!member?.key) return;
+    setSelectedStaff(member.key);
+    handleReportViewChange("staff");
   };
 
   // Task 2.5: MST đang được lọc trong bảng "Theo doanh nghiệp" (view staff, chế độ Tổng quan)
@@ -226,6 +274,7 @@ export default function ReportViewer({
     baselineSummary,
     bumpVersion,
     handleReloadData,
+    previousReport,
     reloading,
     report,
     reportError,
@@ -241,7 +290,26 @@ export default function ReportViewer({
     rules,
     refreshKeys: REPORTING_REFRESH_KEYS,
     schedulesEnabled: currentUser?.username !== 'guest',
+    // Task 2.7: chỉ tải thêm read model kỳ trước khi view Theo tổ đội đang mở
+    // (tránh request chắc chắn không cần thiết ở các view khác).
+    includePreviousPeriod: activeView === "teams",
   });
+
+  // Tổng điểm kỳ trước theo key tổ — nguồn cho cột "So với kỳ trước" (task 2.7).
+  const previousTeamsKpi = useMemo(() => {
+    const map = new Map();
+    const prevList = (previousReport as unknown as Record<string, unknown>)?.teams as
+      | { list?: Array<{ key?: string; stats?: { kpi?: number } }> }
+      | undefined;
+    if (Array.isArray(prevList?.list)) {
+      for (const team of prevList.list) {
+        if (team?.key) {
+          map.set(team.key, Number(team?.stats?.kpi) || 0);
+        }
+      }
+    }
+    return map;
+  }, [previousReport]);
 
   // Task 2.5 (server-side): company insights do server tính trong read model —
   // khách read-only cũng nhận được mà không cần tải rows tờ khai thô về trình duyệt.
@@ -763,7 +831,46 @@ export default function ReportViewer({
         </>
       ) : null}
 
-      {activeView === "teams" || activeView === "staff" ? (
+      {activeView === "teams" ? (
+        <SectionSurface id={REPORT_VIEWER_SECTION_IDS.explorer} aria-label={t('report.section.explorerAria')}>
+          <SectionHeader
+            title={t('report.section.explorerTitle')}
+            titleAs="h3"
+            info={t('report.section.explorerDesc')}
+          />
+          <ReportTeamsView
+            reportLoading={reportLoading}
+            reportError={reportError}
+            teams={report.teams.list}
+            previousTeamsKpi={previousTeamsKpi}
+            companyGroups={filteredCompanySummaryTeam}
+            from={from}
+            to={to}
+            sort={teamsSort}
+            onSortChange={handleTeamsSortChange}
+            displayMode={teamsDisplay}
+            onDisplayModeChange={handleTeamsDisplayChange}
+            expandedTeamKey={selectedTeam !== "all" ? selectedTeam : null}
+            onExpandTeam={(key) => setSelectedTeam(key || "all")}
+            onSelectMember={handleSelectMemberFromTeam}
+            canExport={canExport}
+            exporting={exporting}
+            onExportAll={handleExportTeamAll}
+            onExportDetail={handleExportTeamDetail}
+            columnVisibility={columnVisibility}
+            onToggleColumnVisibility={handleToggleColumnVisibility}
+            detailPageSize={detailPageSize}
+            detailPageSizeMode={detailPageSizeMode}
+            detailPageSizeCustomInput={detailPageSizeCustomInput}
+            onDetailPageSizeChange={handleDetailPageSizeChange}
+            onDetailPageSizeCustomInputChange={handleDetailPageSizeCustomInputChange}
+            formatInt={formatInt}
+            formatDecimal={formatDecimal}
+          />
+        </SectionSurface>
+      ) : null}
+
+      {activeView === "staff" ? (
         <SectionSurface id={REPORT_VIEWER_SECTION_IDS.explorer} aria-label={t('report.section.explorerAria')}>
           <SectionHeader
             title={t('report.section.explorerTitle')}
@@ -787,7 +894,7 @@ export default function ReportViewer({
             </div>
           ) : null}
           <ReportingScopeExplorerPanel
-            scope={activeView === "teams" ? "team" : "staff"}
+            scope="staff"
             onScopeChange={handleExplorerScopeChange}
             selectedStaff={selectedStaff}
             onSelectedStaffChange={setSelectedStaff}

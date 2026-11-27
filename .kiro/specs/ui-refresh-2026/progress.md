@@ -369,3 +369,280 @@ nghiep se trong voi khach — can quyet dinh cua Lan: mo quyen doc hay tinh insi
   ro nghia hon "Mo danh sach"/"Ra soat"/"Duyet" cua mockup.
 - DEVIATION 4 (dung spec, khong phai loi): mockup ve user dang nhap (co link); khach thay
   rows 1-2 khong link, rows 3-4 an hoan toan — spec yeu cau vay.
+
+## Task 2.7 — View "Theo to doi" (DANG LAM, bat dau 2026-11-27, chua commit)
+
+### Khao sat xong (ghi de khong mat khi compact context)
+- Spec (tasks.md 656-665): toolbar (search, Bang/Bieu do), sortable table theo design.md 4.2
+  (To doi | Nhan vien | To khai | Diem KPI | Diem cong tru | Tong diem | Ty trong | So voi ky truoc),
+  aria-sort, URL sort=<column>:<asc|desc> mac dinh kpi:desc, Ty trong = bar + percent,
+  so voi ky truoc co dau + mau; click row mo team detail (members table + mini trend) dung data
+  TeamDetailCard.jsx; member link sang view staff. sortRows(rows, sort) pure moi: numbers numeric,
+  text localeCompare('vi'), stable. GIU MOI feature cua ReportingTeamSection.jsx — liet ke before/after
+  trong ledger. Khong nested cards. Verify: tests cua section, typecheck, lint, build, screenshots (table, detail open).
+- Kien truc hien tai:
+  - ReportViewer.tsx (879 dong): view teams+staff render ReportingScopeExplorerPanel trong SectionSurface;
+    scope dong bo theo view (effect dong 606-612); handleSelectTeamFromOverview set selectedTeam + view teams.
+    URL ?tab=reports&view=teams qua writeReportViewParam (merge params).
+  - ReportingScopeExplorerPanel.jsx (213 dong): toggle scope NV/To doi + select dropdown + render section.
+  - ReportingTeamSection.jsx (377 dong) FEATURES PHAI GIU: loading/error/empty states; che do all:
+    toggle Tong quan/Chi tiet, nut sort (METRIC_SORT_OPTIONS kpi/decls/licenses), nut Xuat Excel +
+    disabled reason + hint Ctrl+P; summary = CompanySummaryTable (includeStaff+includeTeam); detail =
+    bang teams phan trang + TeamDetailCard moi team; che do 1 team: 1 TeamDetailCard.
+  - TeamDetailCard.jsx (661 dong): header (ten, members, infoLine, KPI), toggle summary/detail,
+    nut export, grid chi so (items/licenses/import/export/CO/coLines/licenseCodes/adjustment+tooltip),
+    summary = CompanySummaryTable companies; detail = bang members + bang to khai phan trang (print chunks).
+  - reportingDetailUtils.js: formatInt/formatDecimal/formatOptional*, METRIC_SORT_OPTIONS,
+    DETAIL_PAGE_SIZE_OPTIONS, getSegmentedButtonClass, sortStatsCollection.
+  - report.teams.list/byKey: item { key, name, stats{decls,kpi,import,export,items,licenses,co,coLines,licenseCount},
+    members[], rows[], companies[], licenseSummary, adjustmentTotals, adjustmentMetrics }.
+  - baselineSummary (ky truoc) co trong read model — CAN kiem tra co per-team breakdown khong.
+  - LUUY tim thay: sortedTeamList dung staffSortKey (khong phai teamSortKey) — co ve la bug cu,
+    kiem chung lai khi implement.
+- Con chua khao sat: shape useReportViewerReadModel (per-team baseline? per-team trend?),
+  CompanySummaryTable.jsx (138 dong), tests hien co (reportingScopeSections, reportingDetailCards,
+  reportingScopeExplorerPanel, reportViewer.views).
+- Moi truong shell: WSL bash; node khong co trong WSL — CHAY PNPM QUA:
+  powershell.exe -NoProfile -Command "Set-Location E:\GPT\kpi_source_code_v4; <lenh>"
+  (pnpm 10.4.1, node v22.22.0 chay tot qua interop). rg khong co — dung git grep.
+  codegraph MCP hoat dong (codegraph_explore); da sync xong.
+
+### Task 2.7 — KE HOACH + QUYET DINH KY THUAT (ghi truoc khi implement)
+
+**Goal**: View "Theo to doi" moi theo design 4.2: 1 toolbar (search, Bang/Bieu do), 1 sortable table
+8 cot, aria-sort, sort trong URL, Ty trong = bar+percent, So voi ky truoc co dau+mau, row mo detail
+(members table + mini trend), member link sang view staff. Giu moi feature ReportingTeamSection.
+**Done when**: tests section moi + sortRows pure green; typecheck/lint/build pass; screenshots table +
+detail open; before/after feature list trong ledger; khong nested cards.
+**Files se sua**: src/components/reporting/sortRows.js (MOI), teamsViewModel.js (MOI),
+ReportTeamsView.jsx (MOI), ReportViewer.tsx, useReportViewerReadModel.js, tests moi + cap nhat,
+co the xoa/thay ReportingTeamSection.jsx + tests/reportingScopeSections.test.jsx (phan team).
+
+**QUYET DINH KY THUAT** (da chon, khong can hoi Lan):
+1. Cot "Diem KPI" = stats.kpi - adjustmentMetrics.totalPoints (diem tu to khai, CHUA cong tru).
+   "Tong diem" = stats.kpi (domain math da cong adjustment vao stats.kpi — xem reportingLegacyMath
+   dong ~1352 teamEntry.stats.kpi += totalPoints). "Diem cong tru" = adjustmentMetrics.totalPoints.
+   So hoc nhat quan: Tong = KPI + Cong tru.
+2. "Ty trong" = Tong diem cua to / tong Tong diem moi to (cung pattern TeamKpiPanel).
+3. "So voi ky truoc": % thay doi Tong diem vs ky truoc (cua so cung do dai ngay truoc moc from,
+   cung logic domain comparison). DATA: fetch view-model thu 2 cho ky truoc, CHI khi view teams
+   mo (option includePreviousPeriod trong useReportViewerReadModel, fetch song song nhu baseline
+   hien co). Team khong co ky truoc -> "-". Reuse percentChange/formatChange tu overviewMath.js.
+4. Mini trend trong detail: aggregate team.rows theo NGAY neu ky <= 62 ngay, theo THANG neu dai hon
+   (trong ky — data san co, khong fetch them). Pure buildTeamMiniTrend(rows, {from,to}).
+5. sortRows(rows, sort) pure trong src/components/reporting/sortRows.js: sort={key,direction};
+   number khi ca 2 value la number; text localeCompare('vi'); null/undefined xuong cuoi moi chieu;
+   stable qua index tiebreak. DUNG CHUNG cho 2.8 sau.
+6. URL: sort=<column>:<asc|desc> keys name|members|decls|kpi|adjust|total|share|change, mac dinh
+   kpi:desc (param bi xoa khi la mac dinh, pattern giong view param). Helpers pure
+   parseTeamsSort/writeTeamsSort trong teamsViewModel.js. Display mode Bang/Bieu do cung trong URL
+   param display (mac dinh bang). Giu nguyen moi param khac khi ghi (pattern writeReportViewParam).
+7. Row expansion: click/Enter row -> detail mo rong ngay duoi row (accordion, 1 cai mo).
+   Expansion = selectedTeam tu preferences (click-through tu overview tu dong mo dung row).
+   Khoi phuc duoc khi back/forward.
+8. Detail panel (khong nested cards — phang, ngan cach bang hairline): header (ten to, so NV,
+   nut Xuat Excel chi tiet to), mini trend, members table (click -> view staff), strip chi so
+   (muc hang, giay phep, nhap/xuat, C/O, dong C/O, ma GP, cong tru + tooltip), bang to khai chi tiet
+   co phan trang (giu detailPageSize controls), bang doanh nghiep cua to (CompanySummaryTable).
+9. Bieu do mode: reuse TeamKpiPanel (rank bars + share donut, click-through san co).
+10. CompanySummaryTable toan he thong (companies.groups, mode "Tong quan" cu): giu o disclosure
+    thu gon "Doanh nghiep theo to doi" duoi bang (collapsed mac dinh). Ghi ledger: 2.8 se co bang
+    doanh nghiep rieng, co the absorb sau.
+11. Column visibility checkboxes (items/licenses/co/coLines/licenseCodes): dat trong detail panel
+    (chi anh huong bang chi tiet + print/export). Export all teams: nut "Xuat Excel" o toolbar
+    phai. Hint Ctrl+P giu dang hint nho.
+12. Explorer panel: teams view KHONG qua ReportingScopeExplorerPanel nua. Staff view giu nguyen
+    explorer cu cho toi 2.8. ReportingTeamSection.jsx se bi xoa/tha tru khi view moi thay the —
+    tests/reportingScopeSections.test.jsx phan team cap nhat trong cung task (ghi ro trong ledger).
+13. sortedTeamList dang sort theo staffSortKey (co ve bug cu) — view moi tu sort bang sortRows,
+    khong dung sortedTeamList cho teams nua.
+
+**Inventory tests hien co phai giu xanh hoac cap nhat**: reportingScopeSections.test.jsx (290 dong,
+test ca staff+team section), reportingDetailCards.test.jsx (165), reportingScopeExplorerPanel.test.jsx
+(119), reportViewer.test.jsx (238), reportViewer.views.test.jsx (294), useReportViewerReadModel.test.jsx,
+useReportViewerPreferences.test.jsx, reportOverviewView.test.jsx.
+
+### Task 2.7 — TIEN DO GIUA CHUNG (slice 1-3 GREEN)
+- DONE: sortRows.js + tests/reportingSortRows.test.js (12/12 GREEN) — stable, numeric, localeCompare vi, null cuoi.
+- DONE: teamsViewModel.js + tests/reportingTeamsViewModel.test.js (20/20 GREEN) — buildTeamRows,
+  parse/serializeTeamsSortParam, computePreviousWindow, buildTeamMiniTrend (ngay <=62d, thang neu dai hon).
+- DONE: useReportViewerReadModel.js them includePreviousPeriod + previousReport (fetch song song thu 3,
+  cung ruleId); tests 7/7 GREEN. Ky 01-31/03 -> ky truoc 29/01-28/02.
+- Data shape xac nhan: team.stats={decls,import,export,items,licenses,kpi,co,coLines,licenseCodes};
+  adjustmentMetrics={totalPoints,entryCount,positive,negative,neutral}; members[]; rows[] co date ISO
+  yyyy-mm-dd + displayDate + kpi + num_items + so_tk/mst/cong_ty/loai_hinh/nhan_vien/team/isExport.
+- CON LAI: ReportTeamsView.jsx (component chinh) + tests section; tich hop ReportViewer.tsx (view teams,
+  URL sort/display params, previousReport wiring, member->staff link); xu ly ReportingTeamSection cu;
+  verify typecheck/lint/build; nghiem thu trinh duyet + screenshots; cap nhat ledger/backlog/tasks.md.
+- Test commands: powershell.exe -NoProfile -Command "Set-Location E:\GPT\kpi_source_code_v4; pnpm exec vitest run <file> --maxWorkers=2"
+
+### Task 2.7 — IMPLEMENTATION BRIEF (du de implement khong can khao sat lai)
+
+**Da xong (GREEN)**: sortRows.js, teamsViewModel.js, useReportViewerReadModel includePreviousPeriod+previousReport.
+
+**CON LAI — cac buoc theo thu tu:**
+
+BUOC A — Viet tests/reportTeamsView.test.jsx (RED) cho component moi. Test cases toi thieu:
+1. Toolbar co search input (placeholder "Tìm tổ đội") + segmented "Bảng | Biểu đồ".
+2. Bang render 8 cot dung thu tu: Tổ đội|Nhân viên|Tờ khai|Điểm KPI|Điểm cộng trừ|Tổng điểm|Tỷ trọng|So với kỳ trước.
+3. Header sortable: button trong th, aria-sort tren th dung gia tri ascending/descending/none;
+   click doi asc<->desc, goi onSortChange({key,direction}).
+4. Ty trong cell co thanh bar (role presentational div width%) + text phan tram.
+5. So voi ky truoc: "+25,0%" mau xanh (class chua var(--ds-success-text)) / am mau do / null -> "—".
+6. Click row -> onSelectTeam(teamKey); row mo rong hien detail: members table (5 cot: Nhân viên|
+   Tờ khai|Điểm KPI|Cộng trừ|Tổng), co mini trend (recharts LineChart mock hoac container testid).
+7. Click member row -> onSelectMember(memberKey).
+8. Search filter theo ten to (khong dau hoa thuong — dung normalizeStr tu @/lib/store.js).
+9. Loading/error/empty states giu nguyen nhu cu (xem ReportingTeamSection.jsx mau).
+10. Mode Bieu do render TeamKpiPanel.
+11. Nut "Xuất Excel" toolbar goi onExportAll; nut export trong detail goi onExportDetail(team).
+12. Bang to khai chi tiet co phan trang (nut Trước/Sau, label "1-20 / 45"); an/hen cot theo columnVisibility.
+13. Khong render khi rows rong -> empty state "Chưa có dữ liệu tổ đội…".
+
+BUOC B — Implement src/components/reporting/ReportTeamsView.jsx. Props:
+{ reportLoading, reportError, teams (list), previousTeamsKpi (Map key->kpi ky truoc),
+  from, to, sort, onSortChange, displayMode, onDisplayModeChange, expandedTeamKey, onExpandTeam,
+  onSelectMember, canExport, exporting, onExportAll, onExportDetail, columnVisibility,
+  onToggleColumnVisibility, detailPageSize, detailPageSizeMode, detailPageSizeCustomInput,
+  onDetailPageSizeChange, onDetailPageSizeCustomInputChange, formatInt, formatDecimal }
+Cau truc:
+- Toolbar 1 hang: input search (Lucide Search icon), segmented Bang/Bieu do (dung getSegmentedButtonClass),
+  nut Xuat Excel ben phai + hint Ctrl+P nho.
+- Bang chinh: table min-w-full, header sortable buttons; rows tu buildTeamRows(teams, previousTeamsKpi)
+  + filter search + sortRows(rows, sort). Row la <tr tabIndex=0 onClick onKeyDown Enter/Space>.
+  aria-sort dat tren <th aria-sort="ascending|descending|none">.
+- Detail expansion: sau <tr> cua team mo, them <tr><td colSpan=8> chua detail panel PHANG
+  (khong border card long nhau — chi hairline border-t, nen var(--ds-surface-muted) nhe).
+- Detail panel gom: header (ten to, thanh vien, nut Xuat Excel chi tiet); mini trend
+  (recharts LineChart cao ~120px, data buildTeamMiniTrend(team.rows,{from,to}).points,
+  Line dataKey kpi, XAxis dataKey label, mau var(--ds-chart-1)); members table 5 cot
+  (member.stats: kpi base = kpi - adjustmentMetrics.totalPoints cua MEMBER, cong tru, tong);
+  member row click -> onSelectMember(member); stats strip (copy tu TeamDetailCard grid sm:grid-cols-4
+  lg:grid-cols-7 nhung bo rounded border bg-gray-50 -> dung token, dang chips phang);
+  hang checkbox column visibility (copy tu ReportingScopeExplorerPanel COLUMN_VISIBILITY_OPTIONS
+  nhung style token); bang to khai chi tiet + phan trang — COPY markup tu TeamDetailCard.jsx
+  dong 353-661 (states, chunks, pagination) chuyen gray-50/gray-100/gray-500/gray-900/bg-white/bg-black
+  sang token --ds-*. CompanySummaryTable rows=team.companies includeStaff trong detail.
+- Bieu do mode: <TeamKpiPanel teamList={teams} onSelectTeam={(team)=>onExpandTeam(team.key) + chuyen sang Bang?} 
+  viewMode+onViewModeChange local state (mac dinh "rank"). LU Y: TeamKpiPanel o
+  src/components/reporting/overview/TeamKpiPanel.jsx props {teamList,onSelectTeam,viewMode,onViewModeChange}.
+- Disclosure "Doanh nghiệp theo tổ đội" collapsed duoi bang: CompanySummaryTable rows=companyGroups
+  includeStaff includeTeam (prop them vao tu ReportViewer: companyGroups).
+
+BUOC C — Tich hop ReportViewer.tsx:
+1. Import ReportTeamsView + parseTeamsSortParam/serializeTeamsSort + buildTeamRows KHONG can o day.
+2. State: teamsSort khoi tao tu parseTeamsSortParam(new URLSearchParams(window.location.search).get("sort"));
+   displayMode tu param display (chart|table, mac dinh table). popstate listener cap nhat (them vao
+   useEffect popstate hien co). Handler handleTeamsSortChange: pushState giu nguyen param khac
+   (pattern: dung URLSearchParams(window.location.search), set/delete "sort" theo serializeTeamsSort,
+   delete thi xoa). Tuong tu display.
+3. useReportViewerReadModel them includePreviousPeriod: activeView === "teams"; destructure previousReport.
+4. previousTeamsKpi = useMemo Map tu previousReport?.teams?.list (key -> stats.kpi).
+5. Trong nhanh render teams: thay ReportingScopeExplorerPanel bang <ReportTeamsView .../> truyen
+   teams=report.teams.list, expandedTeamKey = selectedTeam==="all"?null:selectedTeam,
+   onExpandTeam=(key)=>setSelectedTeam(key ?? "all"), onSelectMember=(member)=>{setSelectedStaff(member.key);handleReportViewChange("staff")},
+   onExportAll=handleExportTeamAll, onExportDetail=handleExportTeamDetail, columnVisibility, companyGroups=filteredCompanySummaryTeam.
+   STAFF view giu nguyen explorer panel (scope="staff").
+   LU Y: useEffect dong 490-498 reset selectedTeam khi team khong ton tai — van dung, giu nguyen.
+   LU Y: effect 606-612 + handleExplorerScopeChange giu cho staff. Teams khong qua explorer nua.
+
+BUOC D — Don dep (trong cung task, ghi ledger):
+- ReportingTeamSection.jsx: XOA file + xoa phan team trong tests/reportingScopeSections.test.jsx
+  (giu phan staff), cap nhat tests/reportingScopeExplorerPanel.test.jsx (mock team section khong can).
+  ReportingScopeExplorerPanel.jsx: xoa nhanh scope==="team" (chi con staff) HOAC giu nguyen vi staff
+  view van dung scope toggle de nhay sang teams (handleExplorerScopeChange navigate) — QUYET DINH: giu
+  nguyen panel cho staff, chi xoa import/usage ReportingTeamSection neu team section khong con render
+  o dau. THUC TE: explorer van render team section khi scope team — ma teams view khong dung explorer
+  nua nen nhanh do chet -> xoa nhanh team khoi explorer + xoa file ReportingTeamSection.jsx.
+- teamViewMode/teamSortKey/teamDetailPage preferences: neu khong con ai dung thi xoa khoi
+  useReportViewerPreferences + tests (danh gia khi implement; neu ton kem thi giu, ghi ledger deferred).
+
+BUOC E — Verify: vitest 4 file (reportingSortRows, reportingTeamsViewModel, reportTeamsView,
+useReportViewerReadModel) + reportViewer.views.test.jsx + reportingScopeExplorerPanel.test.jsx +
+reportingScopeSections.test.jsx + useReportViewerPreferences.test.jsx. typecheck:frontend, lint,
+build:safe. Browser 1440/1024/768/390 light+dark, screenshots table+detail. Gates grep transition-all/
+raw palette/outline-none/ellipsis.
+
+**Signatures da xac nhan**: handleExportTeamAll() khong tham so; handleExportTeamDetail(teamEntry).
+TeamKpiPanel{teamList,onSelectTeam,viewMode,onViewModeChange}. CompanySummaryTable props
+{rows,includeStaff,includeTeam,visibleColumns,sortKey,formatInt,formatDecimal}.
+ReportViewer render explorer tai dong 766-836; read model hook dong 235-244; popstate dong 157-165;
+handleReportViewChange 174-182; handleSelectTeamFromOverview 192-196.
+
+---
+
+## Ledger bo sung — task 2.7 integration GREEN (session tiep)
+
+### Trang thai luc 01:50 — integration xong, chua verify full
+
+**DA XONG (test GREEN het):**
+- src/components/reporting/sortRows.js — 12/12 tests
+- src/components/reporting/teamsViewModel.js — 23/23 tests (buildTeamRows, parseTeamsSortParam/serializeTeamsSort, computePreviousWindow, buildTeamMiniTrend, parseTeamsDisplayParam/serializeTeamsDisplay)
+- src/components/reporting/useReportViewerReadModel.js — includePreviousPeriod + previousReport, 7/7 tests
+- src/components/reporting/ReportTeamsView.jsx — MOI, 16/16 component tests (tests/reportTeamsView.test.jsx)
+- src/components/reporting/reportViews.js — them writeQueryParam generic, 15/15 tests
+- src/components/ReportViewer.tsx — integration xong: tests/reportViewer.views.test.jsx 24/24, reportViewer.test.jsx 4/4
+
+**Quyet dinh ky thuat da chot:**
+- URL display dung gia tri tieng Anh table/chart (nhat quan voi view param dung English keys); mac dinh table -> xoa param.
+- writeQueryParam dat trong reportViews.js (generic, giu nguyen params khac).
+- Toolbar cua teams view LUON hien thi ke ca khi khong co du lieu (empty-state chi thay vung bang) — chrome cua view khong bien mat.
+- Member click: setSelectedStaff(member.key) + handleReportViewChange("staff") — members cua team cung keyspace staff (ensureTeamMember dung staffKey).
+- expandedTeamKey = selectedTeam !== "all" ? selectedTeam : null; onExpandTeam(key|null) -> setSelectedTeam(key || "all").
+- Overview click-through team: neu dang o che do chart thi chuyen ve table truoc (chi tiet chi hien o table).
+- includePreviousPeriod chi true khi activeView === "teams" (tranh request thua).
+- Page-size control (select preset/custom + input) nam trong footer bang to khai chi tiet cua expansion — dung lai handler preferences handleDetailPageSizeChange/CustomInputChange.
+- sortKeys hien thi mui ten ↑↓ trong header button (aria-hidden), aria-sort dat tren th.
+
+**HOAN LAI / PENDING:**
+- ReportingTeamSection.jsx CHUA xoa — van ton tai + tests cu van pass (component test doc lap). Explorer chi con render staff scope. Viec xoa dead code team branch trong explorer + ReportingTeamSection deffered, can bead cleanup. Ghi vao backlog.
+- Chua chay: reportingScopeSections.test.jsx, reportingScopeExplorerPanel.test.jsx, useReportViewerPreferences.test.jsx (kiem tra regression)
+- Chua typecheck/lint/build:safe
+- Chua nghiem thu browser that + screenshots
+- Chua cap nhat tasks.md tick 2.7, task.md, backlog, bead cng-7ft6.10, chua bd:check, chua commit
+
+**Bay ky thuat da gap (session nay):**
+- testing-library trong repo KHONG auto-cleanup: moi test file can afterEach(cleanup) — thieu thi DOM don lai gay "multiple elements" (test pass rieng le nhung fail khi chung file).
+- normalizeStr trong storeCoreHelpers chi collapse whitespace, KHONG lowercase/strip dau. Search ten tieng Viet phai dung normalizeName (stripDiacritics + lowercase).
+- Heredoc qua shell tool bi an backtick/template literal (tool wrap shell) -> JS co template literal phai viet bang edit/write tool, tuyet doi khong heredoc.
+
+### Ledger 02:05 — acceptance browser dang chay, 2 bug that da fix bang TDD
+
+**Verify xong luc 01:55:** typecheck:frontend PASS (tsc no emit), pnpm lint 0 errors (22 warnings pre-existing react-refresh o file khong lien quan), build:safe PASS 3/3 buoc. Regression batch 73/73 tests pass (7 file: scopeSections, scopeExplorerPanel, useReportViewerPreferences, useReportViewerReadModel, reportingSortRows, reportingTeamsViewModel, reportViews).
+
+**Stack nghiem thu dang chay:** Docker kpi-cutover-db healthy; API dist/server-v4 port 5001 (health 200); UI vite dev port 4180 qua .cutover/run-ui.ps1. Script acceptance: .tmp/accept-task27-teams.mjs (node + @playwright/test, screenshots vao .tmp/task27-shots/). Vite dev hot-reload nen fix frontend co hieu luc ngay, khong can rebuild.
+
+**2 BUG THAT phat hien tu acceptance lan 1 (6/12 PASS) va da fix bang TDD (42/42 GREEN):**
+1. Mini trend trong chi tiet team hien "Chua co du lieu xu huong trong ky" du co 370 to khai — nguyen nhan: ky "Tat ca" (computeQuickRange tra from/to RONG) khien parseISODate fail -> points rong. Fix: buildTeamMiniTrend fallback min/max ngay cua chinh rows khi from/to khong hop le. Tests moi: fallback all_time + rows rong khong crash.
+2. Click cot van ban (Ten to doi) lan dau cho desc (Z->A) — sai convention bang du lieu (Excel/Finder: text asc-first, numeric desc-first). Fix trong handleHeaderClick cua ReportTeamsView: cot moi name -> asc, numeric -> desc; cot dang active dao chieu nhu cu. Test moi: click Ten to doi lan dau -> asc.
+
+**Hanh vi da XAC NHAN DUNG tren browser that (screenshot 01-table.png, 02-detail-open.png):**
+- Bang 8 cot dung thu tu, thanh ty trong + %, — cho ky truoc khi ky Tat ca (hop ly: khong co khai niem ky truoc cua Tat ca; computePreviousWindow tra null).
+- Chi tiet mo rong day du: header team + Xuat Excel to nay, bang NHAN VIEN 5 cot, CHI SO TRONG KY (muc hang/giay phep/CO/dong CO/ma GP/diem KPI +/-), DOANH NGHIEP CUA TO, bang to khai chi tiet.
+- Guest xem duoc bang (KPI_V4_PUBLIC_VIEWER=true) — dung spec read-only.
+
+**VAN DE CON MO / can xu ly tiep:**
+- Acceptance script lan 1 sai selector (click th thay vi button; member button chon nham nut phan trang disabled) — da viet lai script v2, DANG CHAY lan 2 luc 02:05 (shell accept27c).
+- Login admin trong script lan 1 FAIL nhung guest van xem duoc — script v2 da dung flow chuan cua tests/playwright/utils.js (waitForResponse auth/login + reload fallback).
+- Nut "Xuat Excel" hien thi ENABLED cho guest tren browser — kiem tra: canExportReports trong useKpiPermissions = permissions.reportsExport !== false (mac dinh true). Day la hanh vi HE THONG xuyen suot (khong rieng teams view), component tuan thu contract canExport dung. Neu Lan muon guest khong export -> viec rieng, ghi backlog. KHONG thuoc scope 2.7.
+- ReportingTeamSection.jsx + team branch cu trong explorer van ton tai (dead code du phong) — deferred, can bead cleanup + ghi backlog.
+- teamViewMode/teamSortKey/teamDetailPage/filteredTeamList/activeTeam van duoc truyen vao explorer staff scope (interface component yeu cau) — khong xung dot, de nguyen (surgical).
+
+**CON LAI sau khi acceptance xong:** xem screenshots 02/03/04; neu PASS het thi cap nhat tasks.md tick 2.7, task.md (5 dong), docs/open-backlog.md (guest export + dead code cleanup), bead cng-7ft6.10, chay pnpm bd:check, commit local (KHONG push). Xoa scratch: kill process API/UI (powershell powershell -File .cutover/start-api.ps1 / run-ui.ps1 da start hidden), giu screenshots trong .tmp (gitignored).
+
+### Ledger 02:35 — acceptance browser 15/15 PASS, task 2.7 HOAN THANH
+
+**Acceptance browser that (admin dang nhap, stack test): 15/15 PASS** — script .tmp/accept-task27-teams.mjs, screenshots .tmp/task27-shots/ (01-table, 02-detail-open, 03-chart, 04-staff-after-member-click).
+
+Da xac nhan tren trinh duyet that: toolbar (tim kiem + Bang/Bieu do + Xuat Excel); bang 8 cot dung thu tu 4.2; aria-sort mac dinh kpi=descending; click cot ten lan dau -> asc (URL sort=name:asc), click lai -> desc; reload -> sort persist; chi tiet mo co mini trend (ky Tat ca); click member -> chuyen view staff; Bieu do -> URL display=chart va khong render bang chinh; tim kiem loc dong; login admin thanh cong.
+
+**3 loi SCRIPT acceptance da tim ra (khong phai bug app):**
+1. Port 4180 thuc ra la vite preview (serve dist build cu truoc khi fix) — vite dev toi start bi crash EADDRINUSE strictPort ma khong biet. Fix: build:safe lai de dist co fix moi.
+2. Nut login shell moi la "Dang nhap" (khong phai "Dang nhap quan tri" nhu tests/playwright/utils.js cu) va submit trung ten -> can .last().
+3. False-positive kinh dien: isVisible() khong doi -> skip block login khi app chua hydrate, roi zero-element -> PASS sai. Fix: waitFor nut truoc khi click + kiem chung response status 200 + waitFor hidden.
+
+**Xac nhan them:** phien dang nhap persist qua reload/goto dung (cookie kpi_session httpOnly Lax) — khong co bug mat phien. Guest xem duoc bang read-only (dung spec). Nut Xuat Excel enabled cho guest la hanh vi he thong xuyen suot (canExportReports mac dinh true trong useKpiPermissions) — KHONG thuoc scope 2.7, da ghi backlog de Lan quyet.
+
+**Feature inventory ReportingTeamSection truoc/sau (yeu cau spec):** TRUOC — bang xep hang to, tim kiem, sort, xem chi tiet (thanh vien, chi so ky, doanh nghiep, to khai chi tiet), xuat Excel to, mini trend khong co, khong co chart mode, khong co URL persist. SAU — tat ca giu nguyen + them: mini trend trong chi tiet, chart mode (Bieu do voi toggle Xep hang/Ty trong), sort/display persist tren URL, cot ty trong bar+%, cot so voi ky truoc (dua tren previous report chi fetch khi view teams), member click-through sang staff, keyboard Enter/Space mo chi tiet. Khong mat tinh nang nao.
+
+**Dead code defer:** ReportingTeamSection.jsx + team branch cu trong ReportingScopeExplorerPanel.jsx van ton tai (staff view khong dung, teams da thay) — can bead cleanup rieng, da ghi backlog.

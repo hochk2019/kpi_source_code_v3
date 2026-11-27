@@ -170,6 +170,50 @@ describe("useReportViewerReadModel", () => {
     expect(consoleError).toHaveBeenCalled();
   });
 
+  it("không fetch kỳ trước khi includePreviousPeriod không bật", async () => {
+    const deps = createDeps();
+    const { result } = renderUseReportViewerReadModel({}, deps);
+
+    await waitFor(() => {
+      expect(deps.fetchReportingViewModel).toHaveBeenCalled();
+    });
+
+    const windows = deps.fetchReportingViewModel.mock.calls.map(([query]) => query.from);
+    expect(windows.every((from) => from === "2026-03-01")).toBe(true);
+    expect(result.current.previousReport).toBeNull();
+  });
+
+  it("includePreviousPeriod=true fetch thêm view-model của cửa sổ kỳ trước với cùng rule", async () => {
+    const deps = createDeps();
+    const { result } = renderUseReportViewerReadModel({ includePreviousPeriod: true }, deps);
+
+    await waitFor(() => {
+      expect(result.current.previousReport).not.toBeNull();
+    });
+
+    const calls = deps.fetchReportingViewModel.mock.calls.map(([query]) => query);
+    const prevCall = calls.find((query) => query.from === "2026-01-29");
+    // Kỳ 01/03-31/03/2026 (31 ngày) -> kỳ trước 29/01-28/02/2026 (đúng logic domain).
+    expect(prevCall).toMatchObject({ from: "2026-01-29", to: "2026-02-28", ruleId: "rule-b" });
+    expect(result.current.previousReport.query.from).toBe("2026-01-29");
+  });
+
+  it("khi report chính lỗi thì previousReport về null", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const deps = createDeps({
+      fetchReportingViewModel: vi.fn(async () => {
+        throw new Error("hỏng");
+      }),
+    });
+    const { result } = renderUseReportViewerReadModel({ includePreviousPeriod: true }, deps);
+
+    await waitFor(() => {
+      expect(result.current.reportError).toBe("hỏng");
+    });
+    expect(result.current.previousReport).toBeNull();
+    consoleError.mockRestore();
+  });
+
   it("reloads shared keys and refreshes the read models on demand", async () => {
     const deps = createDeps();
     const { result, hookProps } = renderUseReportViewerReadModel({}, deps);

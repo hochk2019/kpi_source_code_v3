@@ -41,3 +41,16 @@ export function writeReportViewParam(search, view) {
   const serialized = params.toString();
   return serialized ? `?${serialized}` : "";
 }
+
+// Ghi một param bất kỳ vào query string, giữ nguyên mọi param khác.
+// value null/undefined xoá param. Dùng chung cho sort/display của task 2.7+.
+export function writeQueryParam(search, name, value) {
+  const params = new URLSearchParams(typeof search === "string" ? search.replace(/^\?/, "") : "");
+  if (value === null || value === undefined) {
+    params.delete(name);
+  } else {
+    params.set(name, value);
+  }
+  const serialized = params.toString();
+  return serialized ? `?${serialized}` : "";
+}

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { refreshSharedKeys } from "@/lib/storageClient.js";
 import { toast } from "@/shared/toast.js";
 
+import { computePreviousWindow } from "@/components/reporting/teamsViewModel.js";
+
 import {
   createEmptyReportingSchedulesViewModel,
   createEmptyReportingViewModel,
@@ -30,6 +32,7 @@ export default function useReportViewerReadModel({
   rules,
   refreshKeys,
   schedulesEnabled = true,
+  includePreviousPeriod = false,
   deps = defaultDeps,
 }) {
   const [version, setVersion] = useState(0);
@@ -41,6 +44,7 @@ export default function useReportViewerReadModel({
     deps.createEmptyReportingViewModel({ from, to }, rules),
   );
   const [baselineSummary, setBaselineSummary] = useState(null);
+  const [previousReport, setPreviousReport] = useState(null);
   const [reportLoading, setReportLoading] = useState(true);
   const [reportError, setReportError] = useState("");
 
@@ -81,7 +85,8 @@ export default function useReportViewerReadModel({
           ruleId: selectedRuleId,
         };
         const shouldLoadBaseline = Boolean(activeRuleId) && activeRuleId !== selectedRuleKey;
-        const [nextReport, nextBaseline] = await Promise.all([
+        const previousWindow = includePreviousPeriod ? computePreviousWindow(from, to) : null;
+        const [nextReport, nextBaseline, nextPrevious] = await Promise.all([
           deps.fetchReportingViewModel(query, rules),
           shouldLoadBaseline
             ? deps.fetchReportingViewModel(
@@ -89,6 +94,16 @@ export default function useReportViewerReadModel({
                   from,
                   to,
                   ruleId: activeRuleId,
+                },
+                rules,
+              )
+            : Promise.resolve(null),
+          previousWindow
+            ? deps.fetchReportingViewModel(
+                {
+                  from: previousWindow.from,
+                  to: previousWindow.to,
+                  ruleId: selectedRuleId,
                 },
                 rules,
               )
@@ -101,6 +116,7 @@ export default function useReportViewerReadModel({
 
         setReport(nextReport);
         setBaselineSummary(nextBaseline);
+        setPreviousReport(nextPrevious);
       } catch (error) {
         if (cancelled) {
           return;
@@ -109,6 +125,7 @@ export default function useReportViewerReadModel({
         console.error("Không thể tải read-model báo cáo KPI", error);
         setReport(deps.createEmptyReportingViewModel({ from, to }, rules));
         setBaselineSummary(null);
+        setPreviousReport(null);
         setReportError(error?.message || "Không thể tải dữ liệu báo cáo KPI.");
       } finally {
         if (!cancelled) {
@@ -122,7 +139,7 @@ export default function useReportViewerReadModel({
     return () => {
       cancelled = true;
     };
-  }, [activeRuleId, deps, from, rules, selectedRuleId, selectedRuleKey, to, version]);
+  }, [activeRuleId, deps, from, includePreviousPeriod, rules, selectedRuleId, selectedRuleKey, to, version]);
 
   useEffect(() => {
     if (!schedulesEnabled) {
@@ -165,6 +182,7 @@ export default function useReportViewerReadModel({
 
   return {
     baselineSummary,
+    previousReport,
     bumpVersion,
     handleReloadData,
     reloading,

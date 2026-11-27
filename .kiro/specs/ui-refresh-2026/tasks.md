@@ -653,7 +653,7 @@ controls and the hover).
   Verify: tests, typecheck, lint, build, screenshot. Then compare the whole Tổng quan with
   `mockups/c-report.png` at 1440 and fix spacing, order and density differences.
 
-- [ ] **2.7 View "Theo tổ đội"** (R8.12; `design.md` 4.2). Difficulty MEDIUM.
+- [x] **2.7 View "Theo tổ đội"** (R8.12; `design.md` 4.2). Difficulty MEDIUM.
 
   Steps: one toolbar (search, "Bảng / Biểu đồ"), one sortable table with the columns of 4.2
   (`aria-sort`, sort in URL `sort=<column>:<asc|desc>`, default `kpi:desc`), "Tỷ trọng" as bar

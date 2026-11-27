@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // ---- Mock read model (tang mang) ----
@@ -16,19 +16,25 @@ const mockReport = {
 };
 
 const mockDeclRows = vi.hoisted(() => ({ rows: [] }));
+const mockReadModelCalls = vi.hoisted(() => []);
+const mockPreviousReport = vi.hoisted(() => ({ current: null }));
 
 vi.mock("@/components/reporting/useReportViewerReadModel.js", () => ({
-  default: () => ({
-    report: mockReport,
-    reportLoading: false,
-    reportError: "",
-    reloading: false,
-    baselineSummary: null,
-    handleReloadData: vi.fn(),
-    bumpVersion: vi.fn(),
-    version: 0,
-    scheduleReadModel: { items: [], total: 0, aggregateStatus: null },
-  }),
+  default: (args) => {
+    mockReadModelCalls.push(args);
+    return {
+      report: mockReport,
+      previousReport: mockPreviousReport.current,
+      reportLoading: false,
+      reportError: "",
+      reloading: false,
+      baselineSummary: null,
+      handleReloadData: vi.fn(),
+      bumpVersion: vi.fn(),
+      version: 0,
+      scheduleReadModel: { items: [], total: 0, aggregateStatus: null },
+    };
+  },
 }));
 
 vi.mock("@/components/reporting/useReportViewerActions.js", () => ({
@@ -148,9 +154,10 @@ describe("ReportViewer — 5 view theo URL", () => {
     expect(screen.queryByTestId("explorer-panel")).toBeNull();
   });
 
-  it("view=teams -> hien thi explorer voi scope team", () => {
+  it("view=teams -> hien thi view Theo to doi moi, khong qua explorer", () => {
     renderWithUrl("&view=teams");
-    expect(screen.getByTestId("explorer-panel").getAttribute("data-scope")).toBe("team");
+    expect(screen.queryByTestId("explorer-panel")).toBeNull();
+    expect(screen.getByPlaceholderText(/Tìm tổ đội/)).toBeTruthy();
     expect(screen.queryByTestId("report-view-overview")).toBeNull();
   });
 
@@ -196,7 +203,7 @@ describe("ReportViewer — 5 view theo URL", () => {
     fireEvent.click(screen.getByTestId("doi-tu-ngay"));
     expect(screen.getByTestId("controls-from").textContent).toBe("2026-10-05");
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Theo tổ đội" }), { button: 0 });
-    expect(screen.getByTestId("explorer-panel").getAttribute("data-scope")).toBe("team");
+    expect(screen.getByPlaceholderText(/Tìm tổ đội/)).toBeTruthy();
     expect(screen.getByTestId("controls-from").textContent).toBe("2026-10-05");
   });
 
@@ -290,5 +297,116 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
     fireEvent.click(clearButton);
     expect(screen.getByText("Công ty An Phát")).toBeTruthy();
     expect(screen.getByText("Công ty Bình Minh")).toBeTruthy();
+  });
+});
+
+describe("ReportViewer — task 2.7 view Theo tổ đội", () => {
+  const TEAM_FIXTURE = {
+    key: "team-1",
+    name: "Tổ 1",
+    stats: { decls: 100, kpi: 500, licenses: 4, items: 120, co: 2, coLines: 3, import: 60, export: 40 },
+    adjustmentMetrics: { totalPoints: 20, entryCount: 2, positive: 1, negative: 1, neutral: 0 },
+    adjustmentTotals: [],
+    members: [
+      { key: "staff-an", name: "An", stats: { decls: 60, kpi: 300 }, adjustmentMetrics: { totalPoints: 0 } },
+    ],
+    rows: [{ date: "2026-11-03", kpi: 10, so_tk: "TK1" }],
+    companies: [],
+    licenseSummary: "",
+  };
+
+  function seedTeams() {
+    mockReport.teams.list = [TEAM_FIXTURE];
+    mockReport.teams.byKey = new Map([["team-1", TEAM_FIXTURE]]);
+    mockReport.staff.list = [
+      { key: "staff-an", name: "An", stats: { decls: 60, kpi: 300 }, adjustmentMetrics: { totalPoints: 0 }, rows: [] },
+    ];
+    mockReport.staff.byKey = new Map(mockReport.staff.list.map((s) => [s.key, s]));
+  }
+
+  beforeEach(() => {
+    window.history.replaceState({}, "", "/");
+    mockReadModelCalls.length = 0;
+    mockPreviousReport.current = null;
+    seedTeams();
+  });
+
+  afterEach(() => {
+    mockReport.teams.list = [];
+    mockReport.teams.byKey = new Map();
+    mockReport.staff.list = [];
+    mockReport.staff.byKey = new Map();
+    mockPreviousReport.current = null;
+  });
+
+  it("mở view teams -> read model được gọi với includePreviousPeriod=true; view staff thì không", () => {
+    renderWithUrl("&view=teams");
+    expect(mockReadModelCalls.some((args) => args.includePreviousPeriod === true)).toBe(true);
+    cleanup();
+    mockReadModelCalls.length = 0;
+    renderWithUrl("&view=staff");
+    expect(mockReadModelCalls.some((args) => args.includePreviousPeriod === true)).toBe(false);
+  });
+
+  it("sort mặc định kpi:desc — cột Điểm KPI aria-sort descending, URL sạch", () => {
+    renderWithUrl("&view=teams");
+    const kpiHeader = screen.getByRole("columnheader", { name: /Điểm KPI/ });
+    expect(kpiHeader.getAttribute("aria-sort")).toBe("descending");
+    expect(window.location.search.includes("sort=")).toBe(false);
+  });
+
+  it("sort=name:asc trên URL -> cột Tổ đội aria-sort ascending", () => {
+    renderWithUrl("&view=teams&sort=name:asc");
+    const nameHeader = screen.getByRole("columnheader", { name: /Tổ đội/ });
+    expect(nameHeader.getAttribute("aria-sort")).toBe("ascending");
+  });
+
+  it("click header Tổng điểm -> URL có sort=total:desc, giữ nguyên view param", () => {
+    renderWithUrl("&view=teams");
+    const totalHeader = screen.getByRole("columnheader", { name: /Tổng điểm/ });
+    fireEvent.click(within(totalHeader).getByRole("button"));
+    const search = decodeURIComponent(window.location.search);
+    expect(search.includes("sort=total:desc")).toBe(true);
+    expect(search.includes("view=teams")).toBe(true);
+  });
+
+  it("back/forward khôi phục sort từ URL", () => {
+    renderWithUrl("&view=teams");
+    window.history.pushState({}, "", "/?tab=reports&view=teams&sort=name:asc");
+    fireEvent.popState(window);
+    const nameHeader = screen.getByRole("columnheader", { name: /Tổ đội/ });
+    expect(nameHeader.getAttribute("aria-sort")).toBe("ascending");
+  });
+
+  it("click row tổ -> mở chi tiết có members và nút xuất chi tiết", () => {
+    renderWithUrl("&view=teams");
+    fireEvent.click(screen.getByText("Tổ 1"));
+    expect(screen.getByRole("button", { name: /Xuất Excel tổ này/ })).toBeTruthy();
+    expect(screen.getByText("An")).toBeTruthy();
+  });
+
+  it("click member trong chi tiết tổ -> chuyển sang view staff chọn đúng người đó", () => {
+    renderWithUrl("&view=teams");
+    fireEvent.click(screen.getByText("Tổ 1"));
+    fireEvent.click(screen.getByText("An"));
+    expect(screen.getByTestId("explorer-panel").getAttribute("data-scope")).toBe("staff");
+    expect(decodeURIComponent(window.location.search).includes("view=staff")).toBe(true);
+  });
+
+  it("có baseline kỳ trước -> cột So với kỳ trước hiển thị phần trăm", () => {
+    mockPreviousReport.current = {
+      teams: { list: [{ key: "team-1", stats: { kpi: 400 } }] },
+    };
+    renderWithUrl("&view=teams");
+    const row = screen.getByText("Tổ 1").closest("tr");
+    expect(within(row).getByText("+25,0%")).toBeTruthy();
+  });
+
+  it("display=chart trên URL -> không render bảng chính; click Bảng quay lại và xoá param", () => {
+    renderWithUrl("&view=teams&display=chart");
+    expect(screen.queryByRole("columnheader", { name: /Tổng điểm/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Bảng" }));
+    expect(screen.getByRole("columnheader", { name: /Tổng điểm/ })).toBeTruthy();
+    expect(window.location.search.includes("display=")).toBe(false);
   });
 });
