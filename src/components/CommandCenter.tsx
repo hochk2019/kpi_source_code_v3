@@ -28,6 +28,7 @@ interface CommandCenterProps {
   onRequestLogout: () => void;
   onRequestChangePassword: () => void;
   className?: string;
+  hideTrigger?: boolean;
 }
 
 // ─── Helper Components ─────────────────────────────────────────────────────
@@ -66,6 +67,7 @@ export default function CommandCenter({
   onRequestLogout,
   onRequestChangePassword,
   className = '',
+  hideTrigger = false,
 }: CommandCenterProps) {
   const { theme, setTheme } = useTheme();
 
@@ -118,7 +120,7 @@ export default function CommandCenter({
   return (
     <>
       {/* UX-005: Inline search bar in collapsed header */}
-      {!open ? (
+      {!open && !hideTrigger ? (
         <div className={`flex items-center gap-2 rounded-full border border-gray-300 bg-white px-3 py-1.5 shadow-sm transition hover:border-gray-400 dark:border-gray-700 dark:bg-slate-900 ${className}`.trim()}>
           <Search className="h-4 w-4 text-gray-400" />
           <input

@@ -297,124 +297,15 @@ export default function App() {
         {t('app.skipToContent')}
       </a>
 
-      <header className="border-b border-ds-border-subtle/80 bg-ds-surface-card/90 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-ds-surface-card/75">
-
-        <div className="flex w-full flex-col gap-3 px-4 py-3 sm:px-6 lg:px-8 lg:flex-row lg:items-center lg:justify-between">
-
-          <div className="flex flex-wrap items-center gap-2 text-[0.72rem] font-semibold uppercase tracking-[0.18em] text-ds-text-secondary">
-            <span className="rounded-full border border-ds-border-subtle/80 bg-ds-surface-card/70 px-3 py-1">
-              Golden Logistics
-            </span>
-            <span className="rounded-full border border-ds-accent/15 bg-ds-accent/5 px-3 py-1 text-ds-accent-strong">
-              Ops shell
-            </span>
-          </div>
-
-          <div className="flex flex-col items-stretch gap-2 text-sm lg:items-end">
-
-            <div className="flex flex-wrap items-center justify-end gap-2 text-right text-ds-text-secondary">
-
-              {auth ? (
-
-                <span>
-
-                  {t('app.greeting', { name: auth.name, role: auth.role })}
-
-                </span>
-
-              ) : (
-
-                <span>{t('app.guestNotice')}</span>
-
-              )}
-
-              <CommandCenter
-
-                currentUser={effectiveAuth}
-
-                onRequestLogin={() => setShowLogin(true)}
-
-                onRequestLogout={handleLogout}
-
-                onRequestChangePassword={() => setShowChangePassword(true)}
-
-              />
-
-              {canShowNotifications(auth) ? <NotificationCenter /> : null}
-
-              <ThemeToggle />
-
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2">
-
-              {auth ? (
-
-                <>
-
-                  <button
-
-                    type="button"
-
-                    onClick={() => setShowChangePassword(true)}
-
-                    className="rounded-full border border-ds-accent/20 bg-ds-surface-card/80 px-3 py-1.5 text-ds-accent-strong transition hover:bg-ds-accent-soft"
-
-                    data-tooltip="Đổi mật khẩu cho tài khoản đang đăng nhập"
-
-                  >
-
-                    {t('app.changePassword')}
-
-                  </button>
-
-                  <button
-
-                    type="button"
-
-                    onClick={handleLogout}
-
-                    className="rounded-full border border-ds-border-subtle bg-ds-surface-card/80 px-3 py-1.5 transition hover:bg-ds-surface-muted"
-
-                    data-tooltip="Đăng xuất khỏi phiên làm việc hiện tại"
-
-                  >
-
-                    {t('app.logout')}
-
-                  </button>
-
-                </>
-
-              ) : (
-
-                <button
-
-                  type="button"
-
-                  onClick={() => setShowLogin(true)}
-
-                  className="rounded-full bg-ds-accent px-3 py-1.5 font-medium text-ds-text-inverse shadow-sm transition hover:bg-ds-accent-strong"
-
-                  data-tooltip="Mở hộp thoại đăng nhập quản trị"
-
-                >
-
-                  {t('app.adminLogin')}
-
-                </button>
-
-              )}
-
-            </div>
-
-          </div>
-
-        </div>
-
-      </header>
 
 
+      <CommandCenter
+        currentUser={effectiveAuth}
+        onRequestLogin={() => setShowLogin(true)}
+        onRequestLogout={handleLogout}
+        onRequestChangePassword={() => setShowChangePassword(true)}
+        hideTrigger
+      />
 
       <main id="app-main-content" tabIndex={-1} className="py-6">
 
@@ -422,6 +313,16 @@ export default function App() {
 
           <KPICalculator
             auth={effectiveAuth}
+            accountAuth={auth}
+            topBarEnd={(
+              <>
+                {canShowNotifications(auth) ? <NotificationCenter /> : null}
+                <ThemeToggle />
+              </>
+            )}
+            onLoginRequest={() => setShowLogin(true)}
+            onLogoutRequest={handleLogout}
+            onChangePasswordRequest={() => setShowChangePassword(true)}
             activeTab={activeTab}
             onTabChange={setActiveTab}
             navigationIntent={navigationIntent}

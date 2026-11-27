@@ -74,7 +74,7 @@ describe('AppShellFrame', () => {
         onValueChange={vi.fn()}
         currentTab={sections[1].tabs[0]}
         currentSection={sections[1]}
-        currentUser={{ username: 'admin', role: 'admin' }}
+        accountAuth={{ username: 'admin', role: 'admin', name: 'Admin' }}
         onOpenCommandCenter={onOpenCommandCenter}
       >
         <TabsContent value="reports">Dashboard KPI</TabsContent>
@@ -82,9 +82,9 @@ describe('AppShellFrame', () => {
     );
 
     expect(screen.getAllByText('Bao cao KPI').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Hieu suat').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Hieu suat').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('tab', { name: /Bao cao KPI/i })).toBeInTheDocument();
-    expect(screen.getByText(/Người dùng admin/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Admin/i })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Command Center/i }).length).toBeGreaterThan(0);
   });
 
@@ -97,7 +97,7 @@ describe('AppShellFrame', () => {
         onValueChange={vi.fn()}
         currentTab={sections[1].tabs[0]}
         currentSection={sections[1]}
-        currentUser={{ username: 'admin', role: 'admin' }}
+        accountAuth={{ username: 'admin', role: 'admin', name: 'Admin' }}
       >
         <TabsContent value="reports">
           <PageLayout title="Report Center">
@@ -129,7 +129,7 @@ describe('AppShellFrame', () => {
         onValueChange={onValueChange}
         currentTab={sections[1].tabs[0]}
         currentSection={sections[1]}
-        currentUser={{ username: 'admin', role: 'admin' }}
+        accountAuth={{ username: 'admin', role: 'admin', name: 'Admin' }}
       >
         <TabsContent value="reports">Dashboard KPI</TabsContent>
         <TabsContent value="adjustments">Adjustment Panel</TabsContent>
@@ -154,7 +154,7 @@ describe('AppShellFrame', () => {
         onValueChange={vi.fn()}
         currentTab={sections[1].tabs[0]}
         currentSection={sections[1]}
-        currentUser={{ username: 'admin', role: 'admin' }}
+        accountAuth={{ username: 'admin', role: 'admin', name: 'Admin' }}
       >
         <TabsContent value="reports">Dashboard KPI</TabsContent>
         <TabsContent value="adjustments">Adjustment Panel</TabsContent>

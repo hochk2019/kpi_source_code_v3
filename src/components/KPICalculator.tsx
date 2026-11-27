@@ -60,6 +60,11 @@ interface KPICalculatorProps {
   activeTab?: string;
   onTabChange?: (tab: string) => void;
   navigationIntent?: { tab: string; focus: string | null; nonce: number } | null;
+  accountAuth?: AuthAccountView | null;
+  topBarEnd?: React.ReactNode;
+  onLoginRequest?: () => void;
+  onLogoutRequest?: () => void;
+  onChangePasswordRequest?: () => void;
 }
 
 // ─── Helper Components ─────────────────────────────────────────────────────
@@ -88,6 +93,11 @@ const KPICalculator = ({
   activeTab = APP_SHELL_FALLBACK_TAB,
   onTabChange,
   navigationIntent = null,
+  accountAuth,
+  topBarEnd,
+  onLoginRequest,
+  onLogoutRequest,
+  onChangePasswordRequest,
 }: KPICalculatorProps) => {
 
   const {
@@ -203,7 +213,11 @@ const KPICalculator = ({
         onValueChange={handleTabChange}
         currentTab={currentTab}
         currentSection={currentSection}
-        currentUser={effectiveAuth}
+        accountAuth={accountAuth ?? null}
+        topBarEnd={topBarEnd}
+        onLogin={onLoginRequest}
+        onLogout={onLogoutRequest}
+        onChangePassword={onChangePasswordRequest}
         onOpenCommandCenter={() => emitCommand('open:command-center')}
       >
 

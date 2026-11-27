@@ -175,17 +175,17 @@ describe('Luồng đăng nhập và import thực tế', () => {
 
 
 
-    await user.click(screen.getByRole('button', { name: /đăng nhập quản trị/i }));
+    await user.click(await screen.findByRole('button', { name: /^đăng nhập$/i }));
 
     await user.type(await screen.findByPlaceholderText('admin'), 'admin');
 
     await user.type(await screen.findByPlaceholderText(/•/), 'admin123');
 
-    await user.click(screen.getByRole('button', { name: /^đăng nhập$/i }));
+    await user.click(screen.getAllByRole('button', { name: /^đăng nhập$/i }).at(-1));
 
 
 
-    await waitFor(() => expect(screen.getByText(/Xin chào, /i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^đăng nhập$/i })).not.toBeInTheDocument());
 
 
 
@@ -231,12 +231,12 @@ describe('Luồng đăng nhập và import thực tế', () => {
 
     render(<AppDialogProvider><App /></AppDialogProvider>);
 
-    await user.click(screen.getByRole('button', { name: /đăng nhập quản trị/i }));
+    await user.click(await screen.findByRole('button', { name: /^đăng nhập$/i }));
     await user.type(await screen.findByPlaceholderText('admin'), 'nhanvien');
     await user.type(await screen.findByPlaceholderText(/•/), '12345678');
-    await user.click(screen.getByRole('button', { name: /^đăng nhập$/i }));
+    await user.click(screen.getAllByRole('button', { name: /^đăng nhập$/i }).at(-1));
 
-    await waitFor(() => expect(screen.getByText(/Xin chào, /i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^đăng nhập$/i })).not.toBeInTheDocument());
 
     const importTabs = await screen.findAllByRole('tab', { name: /Nhập liệu tờ khai/i }, { timeout: 5000 });
     await user.click(importTabs[0]);

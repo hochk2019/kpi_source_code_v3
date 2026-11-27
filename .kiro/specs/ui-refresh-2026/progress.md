@@ -108,3 +108,10 @@ continue from the first unticked task.
 - Risk: trang Tong quan o theme toi con mot so tam nen sang (component hardcode) — task 1.1 cam sua file component, da ghi vao backlog de pha 3 ra.
 - Decision: tu quyet — giu palette high-contrast nguyen (ngoai pham vi huong C); cap nhat ca themeTokens.js vi no ghi de CSS luc runtime, neu khong token CSS vo hieu.
 - Next: task 1.2a mot top bar duy nhat va AccountMenu.
+
+## Task 1.2a — One top bar + AccountMenu (xong 2026-11-27)
+- Done: top bar mot hang duy nhat (tieu de trang, tim kiem Ctrl K, giao dien, chuong, menu tai khoan); AccountMenu moi trong src/components/AccountMenu.tsx; go header hai hang cu trong App.tsx; i18n them app.login.
+- Verify: tests/accountMenu 6/6, appShellFrame 4/4, shell focused 16/16, e2e.login-import 2/2, typecheck frontend xanh, lint 0 loi, build:safe PASS, probe trinh duyet 8/8 (h1 duy nhat, co top bar, nut dang nhap khach, khong cuon ngang o 1440 va 390).
+- Risk: dialog Login chua co role=dialog/aria-modal nen nut trigger va nut submit trung ten trong accessibility tree — da ghi nhan cho pha 3.
+- Decision: nut kich hoat menu tai khoan khach hien "Đăng nhập" thay "Đăng nhập quản trị" theo spec; test e2e cap nhat theo hanh vi moi.
+- Next: task 1.2b navigation rail 76px.

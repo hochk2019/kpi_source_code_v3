@@ -294,7 +294,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
   Verify: the theme test, `pnpm run build:safe`, screenshots of the declarations list in light
   and dark at 1440x900, `pnpm lint`, `pnpm run typecheck:frontend`.
 
-- [ ] **1.2a One top bar** (R4.1, R4.4, M9). Difficulty HIGH.
+- [x] **1.2a One top bar** (R4.1, R4.4, M9). Difficulty HIGH.
 
   Files: `src/components/appShell/AppShellFrame.tsx`, `src/App.tsx`,
   `src/components/KPICalculator.tsx`, `src/App.css`, `src/lib/i18n.js`, new

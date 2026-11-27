@@ -675,6 +675,7 @@ const translations = {
     'app.changePassword': 'Đổi mật khẩu',
     'app.logout': 'Đăng xuất',
     'app.adminLogin': 'Đăng nhập quản trị',
+    'app.login': 'Đăng nhập',
     'app.loadingDashboard': 'Đang tải dashboard...',
 
     // Export Audit Report

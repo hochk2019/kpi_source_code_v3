@@ -2,9 +2,9 @@ import React from 'react';
 
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import RuntimeErrorBoundary from '@/components/errorBoundaries/RuntimeErrorBoundary.jsx';
-import { PageHeader } from '@/components/designSystem/PageHeader';
 import { ShellPageTitleContext } from '../../../packages/ui/src/pageTitleContext';
 import { BackgroundStatusIndicator } from '@/components/appShell/BackgroundStatusIndicator';
+import AccountMenu from '@/components/appShell/AccountMenu.tsx';
 
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Info } from 'lucide-react';
@@ -20,7 +20,11 @@ interface AppShellFrameProps {
   onValueChange: (value: string) => void;
   currentTab: TabDefinition | null;
   currentSection: NavSection | null;
-  currentUser: AuthAccountView | null | undefined;
+  accountAuth?: AuthAccountView | null;
+  onLogin?: () => void;
+  onLogout?: () => void;
+  onChangePassword?: () => void;
+  topBarEnd?: React.ReactNode;
   onOpenCommandCenter?: () => void;
   children: React.ReactNode;
 }
@@ -72,16 +76,16 @@ export default function AppShellFrame({
   onValueChange,
   currentTab,
   currentSection,
-  currentUser,
+  accountAuth = null,
+  onLogin,
+  onLogout,
+  onChangePassword,
+  topBarEnd,
   onOpenCommandCenter,
   children,
 }: AppShellFrameProps) {
-  const username = currentUser?.username || 'guest';
-  const role = currentUser?.role || 'viewer';
   const currentSectionId = currentSection?.id || null;
   const currentTabLabel = currentTab?.label || t('shell.defaultTabLabel');
-  const currentTabDescription =
-    currentTab?.commandDescription || currentTab?.tooltip || t('shell.defaultDescription');
   const isCompactLayout = useCompactShellLayout();
   const navPanelIdPrefix = React.useId();
   const [expandedSectionId, setExpandedSectionId] = React.useState(() =>
@@ -194,27 +198,33 @@ export default function AppShellFrame({
         </aside>
 
         <div className="ds-app-shell__main">
-          <PageHeader
-            eyebrow={currentSection?.label || t('shell.compact.defaultSection')}
-            title={currentTabLabel}
-            info={currentTabDescription}
-            meta={[
-              <span key="user" className="ds-app-shell__meta-pill">{t('shell.hero.userLabel', { username })}</span>,
-              <span key="role" className="ds-app-shell__role-pill">{role}</span>,
-            ]}
-            actions={typeof onOpenCommandCenter === 'function' ? (
-              <button
-                type="button"
-                onClick={onOpenCommandCenter}
-                className="ds-app-shell__command-search"
-                aria-label={t('shell.hero.commandCenterAriaLabel')}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <span className="ds-app-shell__command-search-label">{t('shell.hero.searchPlaceholder')}</span>
-                <kbd className="ds-app-shell__command-search-kbd">Ctrl K</kbd>
-              </button>
-            ) : null}
-          />
+          <header className="ds-app-shell__topbar">
+            <h1 className="ds-app-shell__topbar-title">{currentTabLabel}</h1>
+            <div className="ds-app-shell__topbar-end">
+              {typeof onOpenCommandCenter === 'function' ? (
+                <button
+                  type="button"
+                  onClick={onOpenCommandCenter}
+                  className="ds-app-shell__command-search"
+                  aria-label={t('shell.hero.commandCenterAriaLabel')}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <span className="ds-app-shell__command-search-label">{t('shell.hero.searchPlaceholder')}</span>
+                  <kbd className="ds-app-shell__command-search-kbd">Ctrl K</kbd>
+                </button>
+              ) : null}
+              {topBarEnd}
+              {!accountAuth ? (
+                <span className="ds-app-shell__guest-note">{t('app.guestNotice')}</span>
+              ) : null}
+              <AccountMenu
+                auth={accountAuth}
+                onLogin={onLogin || (() => {})}
+                onLogout={onLogout || (() => {})}
+                onChangePassword={onChangePassword || (() => {})}
+              />
+            </div>
+          </header>
 
           <div className="ds-app-shell__content">
             <RuntimeErrorBoundary
