@@ -628,7 +628,7 @@ controls and the hover).
   report what is available instead.
   Verify: tests, typecheck, lint, build, screenshot.
 
-- [ ] **2.6 Tổng quan: "Việc cần xử lý"** (R8.11). Difficulty MEDIUM.
+- [x] **2.6 Tổng quan: "Việc cần xử lý"** (R8.11). Difficulty MEDIUM.
 
   Steps: new pure function `buildTodoRows({ unassignedStaff, unassignedTeam, unreviewedAlerts, pendingAdjustments, can })`
   in `src/components/reporting/overview/todoRows.js` returning rows

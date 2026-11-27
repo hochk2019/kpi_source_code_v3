@@ -822,6 +822,11 @@ describe('server-v4 runtime routes', () => {
             importCount: 0,
             exportCount: 0,
           },
+          assignmentCounts: {
+            missingStaff: 0,
+            missingTeam: 0,
+            total: 2,
+          },
           companies: {
             staff: [
               expect.objectContaining({

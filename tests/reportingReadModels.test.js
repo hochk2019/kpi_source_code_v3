@@ -169,3 +169,45 @@ describe('reportingReadModels shared bridge', () => {
     expect(insights.importCount + insights.exportCount).toBe(3);
   });
 });
+
+describe('assignmentCounts trong read model', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    buildLegacyReportDataMock.mockReset();
+    buildLegacyReportDataMock.mockReturnValue({
+      range: { from: '2026-02-01', to: '2026-02-28' },
+      rules: { id: 'legacy-kpi', name: 'Legacy KPI' },
+      summary: {},
+      trend: { series: [], teamSeries: [], comparison: null, topTeams: [] },
+      adjustments: { list: [], applied: [], totalsByCategory: {} },
+      staff: { list: [], keysHash: '' },
+      teams: { list: [], keysHash: '' },
+    });
+    aggregateLegacyCompaniesMock.mockReturnValue([]);
+  });
+
+  it('counts rows missing staff or team, skipping deleted rows', async () => {
+    const { buildReportingReadModels } = await import('../packages/backend-shared/src/reporting/reportingReadModels.js');
+    const result = buildReportingReadModels(
+      [
+        { so_tk: 'A', nhan_vien: 'Lan', team: 'Blue' },
+        { so_tk: 'B', nhan_vien: '', team: 'Blue' },
+        { so_tk: 'C', nhan_vien: 'Lan', team: '  ' },
+        { so_tk: 'D', nhan_vien: null, team: null },
+        { so_tk: 'E', nhan_vien: '', team: '', deleted_at: '2026-02-01' },
+      ],
+      { from: '2026-02-01', to: '2026-02-28' },
+    );
+    expect(result.summary.assignmentCounts).toEqual({
+      total: 4,
+      missingStaff: 2,
+      missingTeam: 2,
+    });
+  });
+
+  it('returns zero counts for empty input', async () => {
+    const { buildReportingReadModels } = await import('../packages/backend-shared/src/reporting/reportingReadModels.js');
+    const result = buildReportingReadModels([], { from: '2026-02-01', to: '2026-02-28' });
+    expect(result.summary.assignmentCounts).toEqual({ total: 0, missingStaff: 0, missingTeam: 0 });
+  });
+});

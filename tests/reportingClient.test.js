@@ -400,10 +400,22 @@ describe("reportingClient", () => {
     });
   });
 
+  it("whitelists assignmentCounts into the reporting view model", () => {
+    const report = buildReportingViewModel({
+      summary: {
+        range: { from: "2026-02-01", to: "2026-02-28" },
+        assignmentCounts: { total: 10, missingStaff: 4, missingTeam: 2, extra: "drop" },
+      },
+    });
+
+    expect(report.assignmentCounts).toEqual({ total: 10, missingStaff: 4, missingTeam: 2 });
+  });
+
   it("creates an empty safe fallback model", () => {
     const report = createEmptyReportingViewModel({ from: "2026-03-01", to: "2026-03-31" }, null);
 
     expect(report.range).toEqual({ from: "2026-03-01", to: "2026-03-31" });
+    expect(report.assignmentCounts).toEqual({ total: 0, missingStaff: 0, missingTeam: 0 });
     expect(report.companyInsights).toEqual({
       companies: [],
       companyCount: 0,

@@ -38,6 +38,9 @@ import { ReportViewerExportMenu } from "@/components/reporting/ReportViewerExpor
 import { ReportViewTabs } from "@/components/reporting/ReportViewTabs.jsx";
 import { resolveReportView, readReportViewParam, writeReportViewParam } from "@/components/reporting/reportViews.js";
 import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
+import { buildTodoRows } from "@/components/reporting/overview/todoRows.js";
+import { emitCommand } from "@/lib/commandBus.js";
+import { fetchWithAuth } from "@/auth/localAuth.js";
 
 const ExportAuditReportEmbedded = React.lazy(() => import("@/components/ExportAuditReport"));
 
@@ -244,6 +247,65 @@ export default function ReportViewer({
   // khách read-only cũng nhận được mà không cần tải rows tờ khai thô về trình duyệt.
   // `report.companyInsights` luôn có trong view model (empty shape khi chưa tải).
   const companyInsights = (report as unknown as Record<string, unknown>).companyInsights ?? null;
+
+  // Task 2.6 — "Việc cần xử lý": khách (chưa đăng nhập hoặc tài khoản guest) chỉ xem,
+  // không được thao tác; chỉ người dùng đăng nhập thật mới thấy link hành động và
+  // mới tải tóm tắt cảnh báo (tránh request chắc chắn không cần thiết).
+  const canAct = !!currentUser?.username && currentUser.username !== "guest";
+  const [outstandingAlerts, setOutstandingAlerts] = useState(0);
+
+  useEffect(() => {
+    if (!canAct) {
+      setOutstandingAlerts(0);
+      return undefined;
+    }
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const response = await fetchWithAuth("/api/v4/declarations/imports/alerts", {
+          cache: "no-store",
+          credentials: "include",
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const payload = await response.json().catch(() => null);
+        const summary = payload?.summary || payload?.data?.summary || payload?.data || {};
+        const outstanding = Number(summary?.outstanding);
+        setOutstandingAlerts(Number.isFinite(outstanding) && outstanding > 0 ? Math.floor(outstanding) : 0);
+      } catch {
+        // Lỗi mạnh/abort: giữ nguyên 0, panel chỉ là chỉ số phụ.
+      }
+    })();
+    return () => controller.abort();
+  }, [canAct]);
+
+  const todoRows = useMemo(() => {
+    const counts = (report as unknown as Record<string, unknown>).assignmentCounts as
+      | { missingStaff?: number; missingTeam?: number }
+      | undefined;
+    const adjustmentsInfo = (report as unknown as Record<string, unknown>).adjustments as
+      | { pendingCount?: number }
+      | undefined;
+    return buildTodoRows({
+      unassignedStaff: counts?.missingStaff || 0,
+      unassignedTeam: counts?.missingTeam || 0,
+      unreviewedAlerts: outstandingAlerts,
+      pendingAdjustments: adjustmentsInfo?.pendingCount || 0,
+      can: { assign: canAct, reviewAlerts: canAct, reviewAdjustments: canAct },
+    });
+  }, [report, outstandingAlerts, canAct]);
+
+  const handleTodoNavigate = (target) => {
+    if (!target || typeof target !== "object") return;
+    if (typeof target.reportView === "string") {
+      handleReportViewChange(target.reportView);
+      return;
+    }
+    if (typeof target.tab === "string") {
+      emitCommand("navigate:tab", { tab: target.tab, focus: target.focus || null });
+    }
+  };
+
 
   useEffect(() => {
     setRuleCollection(loadRuleSets());
@@ -679,6 +741,8 @@ export default function ReportViewer({
             companyCount={companyCount}
             onCompanyCountChange={setCompanyCount}
             onSelectCompany={handleSelectCompanyFromOverview}
+            todoRows={todoRows}
+            onTodoNavigate={handleTodoNavigate}
           />
 
           <SectionSurface id={REPORT_VIEWER_SECTION_IDS.notes} aria-label={t('report.section.notesTitle')}>

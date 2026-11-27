@@ -32,6 +32,7 @@ export function buildReportingReadModels(rowsInput, options = {}) {
         from: normalizeText(report?.range?.from) || normalizeText(options.from),
         to: normalizeText(report?.range?.to) || normalizeText(options.to),
       }),
+      assignmentCounts: buildAssignmentCounts(rowsInput),
     },
     staff: {
       range: report?.range || { from: '', to: '' },
@@ -152,6 +153,21 @@ function toRuleSetReference(ruleSet) {
 
 function normalizeRowList(input) {
   return Array.isArray(input) ? input.filter(isRecord) : [];
+}
+
+function buildAssignmentCounts(rowsInput) {
+  let total = 0;
+  let missingStaff = 0;
+  let missingTeam = 0;
+  for (const row of normalizeRowList(rowsInput)) {
+    if (!row || row.deleted_at) continue;
+    total += 1;
+    const hasStaff = !!(row.nhan_vien && row.nhan_vien.toString().trim());
+    const hasTeam = !!(row.team && row.team.toString().trim());
+    if (!hasStaff) missingStaff += 1;
+    if (!hasTeam) missingTeam += 1;
+  }
+  return { total, missingStaff, missingTeam };
 }
 
 function normalizeRoster(input) {

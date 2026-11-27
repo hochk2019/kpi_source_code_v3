@@ -1,10 +1,10 @@
-# Handoff 27/11/2026 — ui-refresh-2026 task 2.5 xong — tiep task 2.6
+# Handoff 27/11/2026 — ui-refresh-2026 task 2.6 xong — tiep task 2.7
 
-- Done: task 2.5 Tong quan companies hoan chinh — buildCompanyInsights pure (14/14), TopCompaniesPanel + DeclCompositionPanel (11/11), o strip Doanh nghiep la button mo popover doanh nghiep moi (ten/MST/ngay dau/so to khai), preference companyCount 5/10/20, click-through cong ty → view staff che do summary + chip loc MST xoa duoc. Sua 2 bug lon: (1) bang doanh nghiep trong view staff LUON RONG tu truoc vi gate staffViewMode==="company" chet (mode khong ton tai trong UI); (2) panel rong tren du lieu that vi decl_rows_v1 khong bao gio nap vao cache browser khi chi mo trang bao cao — ReportViewer gio tu nap refreshDeclRowsFromServer() luc mount dung kien truc shared-sync.
-- Verify: reportViewer.views 13/13 (3 test moi regression dead-mode + click-through + chip); reportOverviewView 10/10; nhom 6 file 69/69; typecheck xanh; lint 0 loi; build:safe PASS 3/3; nghiem thu trinh duyet that 9/9 — anh .tmp/ui-refresh/2.5/.
-- Risk: guest khong doc duoc decl_rows_v1 (khong thuoc public viewer keys) nen panel doanh nghiep TRONG voi khach — OPEN DECISION cho Lan: mo quyen doc decl rows cho khach, hay tinh insights phia server. Tooltip xep hang dat top-full co the bi che o dong cuoi khi hien 20 dong — xem lai o 2.10.
-- Decision: companyKpi fallback lay tu report.companies.rows (da tinh server-side); khong tai them du lieu khac; o strip chi interactive khi co popover.
-- Next: task 2.6 — Viec can xu ly (doc design.md truoc). Lan can quyet dinh van de guest + decl_rows_v1 ghi o Risk tren.
+- Done: task 2.6 "Viec can xu ly" tren Tong quan bao cao — buildTodoRows pure (8/8 dung bang spec), TodoPanel.jsx, assignmentCounts tinh server-side trong read model (summary.assignmentCounts, semantics giong strip danh sach to khai), whitelist api-client, alerts chi fetch khi user dang nhap that. Panel nam canh Xu huong cung hang o 1440px. Khach: thay 2 rows gan NV/to nhu thong tin khong link, rows canh bao/dieu chinh an hoan toan. Mo bead moi: import tieu thu focus navigate:tab de ap filter san (missing-staff/missing-team/alerts).
+- Verify: reportingTodoRows 8/8; reportOverviewView 13/13; reportViewer.views 15/15; reportingClient 24/24; reportingReadModels 5/5; runtimeRoutes 22/22; typecheck xanh ca hai phia; lint 0 loi; build:safe PASS 3/3; nghiem thu trinh duyet that 7/7 — anh .tmp/ui-refresh/2.6/. So sanh mockup c-report.png xong, 4 deviation da ghi nhan trong progress.md.
+- Risk: focus missing-staff/missing-team/alerts truyen toi trang import nhung trang import chua tieu thu (da co bead P3); reviewAdjustments = user dang nhap that, chua siet role duyet phieu phia server (link read-only, khong hai).
+- Decision: can = { assign, reviewAlerts, reviewAdjustments }; rows 1-2 khong bao gio an khi count>0 (khach xem duoc nhu thong tin); target navigation-agnostic { tab, focus } qua emitCommand hoac { reportView } cho view noi bo.
+- Next: task 2.7 — Theo to doi (toolbar search + Bang/Bieu do, sortable table aria-sort, URL sort=<column>:<asc|desc> mac dinh kpi:desc, team detail + mini trend tai dung TeamDetailCard, pure sortRows numeric + localeCompare vi + stable). Doc ky design.md truoc khi viet.
 
 # Task Tracker
 
@@ -37,6 +37,7 @@
 - Da reconcile tiep ngay 2026-11-27 sau khi xong task 0.5 cua spec ui-refresh-2026: khach doc duoc moi trang o che do chi-doc (MST/HQ, To doi, Quy tac, Diem cong tru), moi nut ghi da an, accept-public-viewer-api 39/39, measure-shell 60/60, probe-readonly 5/5; next la task 0.6 checkpoint pha 0.
 - Da reconcile tiep ngay 2026-11-27 sau khi xong task 0.6 checkpoint pha 0 cua spec ui-refresh-2026: baseline R10.4 da ghi (1592px o 1920, 2.742.875 byte JS), test:safe:all con 3 fail co san thuoc bead hydration tu commit 7b77b35; next la pha 1 task 1.1 (tokens va font huong C), khuyen nghi mo phien moi.
 - Da reconcile tiep ngay 2026-11-27: Lan xac nhan huong di - (1) regression hydration 7b77b35 da co bead cng-7ft6.7 de xu ly sau; (2) mo bead moi cho module gui bao cao qua email/Zalo vi server hien chi luu cau hinh lich, chua co bo gui that; (3) quy tac loi nho sua luon, loi lon mo bead.
+- Da reconcile tiep ngay 2026-11-27 sau khi xong task 2.6 cua spec ui-refresh-2026: panel "Viec can xu ly" tren Tong quan bao cao voi assignmentCounts tinh server-side, quyen guest dung spec; mo bead P3 moi cho viec trang import tieu thu focus navigate:tab (missing-staff/missing-team/alerts); next la task 2.7 Theo to doi.
 - Open epics hien tai:
   - `cng-sr1` (server retirement program; active slice la `cng-sr1.6`)
   - `cng-0if` (UX Review 2026-05-06; documentation hoan tat, awaiting implementation)

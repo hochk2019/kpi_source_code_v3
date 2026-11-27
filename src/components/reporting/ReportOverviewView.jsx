@@ -7,6 +7,7 @@ import { TeamKpiPanel } from "@/components/reporting/overview/TeamKpiPanel.jsx";
 import { TopCompaniesPanel } from "@/components/reporting/overview/TopCompaniesPanel.jsx";
 import { DeclCompositionPanel } from "@/components/reporting/overview/DeclCompositionPanel.jsx";
 import { NewCompaniesPopover } from "@/components/reporting/overview/NewCompaniesPopover.jsx";
+import { TodoPanel } from "@/components/reporting/overview/TodoPanel.jsx";
 import { buildStripCells } from "@/components/reporting/overview/overviewMath.js";
 
 // View "Tổng quan" của trang Báo cáo KPI (spec ui-refresh-2026 task 2.3 + 2.4 + 2.5):
@@ -33,6 +34,8 @@ export function ReportOverviewView({
   companyCount = 5,
   onCompanyCountChange,
   onSelectCompany,
+  todoRows = [],
+  onTodoNavigate,
 }) {
   const stripCells = useMemo(() => {
     const cells = buildStripCells({
@@ -66,7 +69,10 @@ export function ReportOverviewView({
     <section data-testid="report-view-overview" aria-label="Tổng quan KPI" className="space-y-4">
       <KeyNumbersStrip cells={stripCells} />
 
-      <TrendChart data={report?.trend?.series || []} />
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <TrendChart data={report?.trend?.series || []} />
+        <TodoPanel rows={todoRows} onNavigate={onTodoNavigate} />
+      </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <LeadingStaffPanel

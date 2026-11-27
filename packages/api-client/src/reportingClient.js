@@ -372,6 +372,15 @@ function toNewCompanyInsight(input) {
   };
 }
 
+function toAssignmentCounts(input) {
+  const source = isRecord(input) ? input : {};
+  return {
+    total: Number(source.total) || 0,
+    missingStaff: Number(source.missingStaff) || 0,
+    missingTeam: Number(source.missingTeam) || 0,
+  };
+}
+
 function toCompanyInsights(input) {
   const source = isRecord(input) ? input : {};
 
@@ -528,6 +537,7 @@ export function createEmptyReportingViewModel(range = {}, currentRules = null) {
     rules: toRuleReference(null, currentRules),
     companies: toCompanyGroups(null),
     companyInsights: toCompanyInsights(null),
+    assignmentCounts: toAssignmentCounts(null),
     staff: createKeyedCollection([]),
     teams: createKeyedCollection([]),
   };
@@ -616,6 +626,7 @@ export function buildReportingViewModel({ meta, summary, staff, teams, currentRu
     rules: toRuleReference(summaryData.ruleSet, currentRules),
     companies: toCompanyGroups(summaryData.companies),
     companyInsights: toCompanyInsights(summaryData.companyInsights),
+    assignmentCounts: toAssignmentCounts(summaryData.assignmentCounts),
     staff: createKeyedCollection(staffItems),
     teams: createKeyedCollection(teamItems),
   };

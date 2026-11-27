@@ -299,3 +299,73 @@ Verify cuoi: build:safe PASS 3/3; nghiem thu trinh duyet that 9/9 (panel co rows
 moi mo dung, click-through → view=staff + chip MST, xoa chip khoi phuc, mobile khong tran) — anh .tmp/ui-refresh/2.5/.
 Han che da biet: guest KHONG doc duoc decl_rows_v1 (khong nam trong public viewer keys) nen panel doanh
 nghiep se trong voi khach — can quyet dinh cua Lan: mo quyen doc hay tinh insights phia server.
+
+## Task 2.6 — Tổng quan: "Việc cần xử lý" (đang verify)
+
+### Quyết định kỹ thuật (ghi nhận)
+-  flags:  — spec chỉ nêu ;
+   gom chung cho cả 2 dòng gán nhân viên/tổ đội vì cùng đi tới trang import.
+- Dòng 1-2 (chưa gán NV/tổ) KHÔNG bao giờ bị ẩn khi count > 0 — khách xem được như thông tin,
+  chỉ mất link (đúng spec "guests see the first two as information without a link").
+- Dòng 3-4 bị drop hoàn toàn khi thiếu quyền — khách không thấy, không có request thừa.
+- assignmentCounts tính phía server trong read model (,
+  semantics giống hệt strip danh sách tờ khai: bỏ qua row deleted_at, nhan_vien/team trống),
+  KHÔNG phải endpoint mới — phù hợp kiến trúc server-side Lan đã duyệt ở 2.5.
+- Alerts: ReportViewer fetch  CHỈ khi user đăng nhập
+  thật (không phải guest); khách không fetch vì dòng alerts bị drop sẵn.
+- target điều hướng navigation-agnostic:  qua emitCommand("navigate:tab")
+  (cơ chế sẵn có của app, đang dùng trong kpi-adjustments),  chuyển view
+  nội bộ báo cáo (URL param cập nhật qua writeReportViewParam — đúng chữ "URL params" trong spec).
+- Giả định ghi nhận: reviewAdjustments = người dùng đăng nhập thật; chưa kiểm chứng role
+  duyệt phiếu phía server (link là "Xem điểm cộng trừ" — read-only, không gây hại nếu user
+  không có quyền duyệt). Nếu sau này server siết role, chỉ cần đổi cờ ở ReportViewer.
+- KHOẢN NỢ ĐÃ BIẾT: focus "missing-staff"/"missing-team"/"alerts" truyền tới trang import
+  nhưng trang import hiện chưa tiêu thụ focus để áp filter sẵn (trang import chưa có cơ chế
+  đọc filter từ ngoài). Người dùng vẫn tới đúng trang; áp filter sâu sẽ làm ở bead riêng.
+
+## Task 2.6 — Tổng quan: "Việc cần xử lý" (đang verify)
+
+### Quyết định kỹ thuật (ghi nhận)
+- `can` flags: `{ assign, reviewAlerts, reviewAdjustments }` — spec chỉ nêu `can.reviewAlerts`;
+  `assign` gom chung cho cả 2 dòng gán nhân viên/tổ đội vì cùng đi tới trang import.
+- Dòng 1-2 (chưa gán NV/tổ) KHÔNG bao giờ bị ẩn khi count > 0 — khách xem được như thông tin,
+  chỉ mất link (đúng spec "guests see the first two as information without a link").
+- Dòng 3-4 bị drop hoàn toàn khi thiếu quyền — khách không thấy, không có request thừa.
+- assignmentCounts tính phía server trong read model (`summary.assignmentCounts`,
+  semantics giống hệt strip danh sách tờ khai: bỏ qua row deleted_at, nhan_vien/team trống),
+  KHÔNG phải endpoint mới — phù hợp kiến trúc server-side Lan đã duyệt ở 2.5.
+- Alerts: ReportViewer fetch `GET /api/v4/declarations/imports/alerts` CHỈ khi user đăng nhập
+  thật (không phải guest); khách không fetch vì dòng alerts bị drop sẵn.
+- target điều hướng navigation-agnostic: `{ tab, focus }` qua emitCommand("navigate:tab")
+  (cơ chế sẵn có của app, đang dùng trong kpi-adjustments), `{ reportView }` chuyển view
+  nội bộ báo cáo (URL param cập nhật qua writeReportViewParam — đúng chữ "URL params" trong spec).
+- Giả định ghi nhận: reviewAdjustments = người dùng đăng nhập thật; chưa kiểm chứng role
+  duyệt phiếu phía server (link là "Xem điểm cộng trừ" — read-only, không gây hại nếu user
+  không có quyền duyệt). Nếu sau này server siết role, chỉ cần đổi cờ ở ReportViewer.
+- KHOẢN NỢ ĐÃ BIẾT: focus "missing-staff"/"missing-team"/"alerts" truyền tới trang import
+  nhưng trang import hiện chưa tiêu thụ focus để áp filter sẵn (trang import chưa có cơ chế
+  đọc filter từ ngoài). Người dùng vẫn tới đúng trang; áp filter sâu sẽ làm ở bead riêng.
+
+### Ket qua verify task 2.6 (xong)
+- tests/reportingTodoRows.test.js: 8/8 PASS (dung bang test spec: zero rows, 4 rows ordered, 1 row, alerts gated)
+- tests/reportOverviewView.test.jsx: 13/13 PASS (integration panel trong overview)
+- tests/reportViewer.views.test.jsx: 15/15 PASS (wiring, click-through)
+- tests/reportingClient.test.js: 24/24 PASS (whitelist assignmentCounts)
+- tests/reportingReadModels.test.js: 5/5 PASS; runtimeRoutes: 22/22 PASS
+- typecheck frontend + server: sach; lint: 0 loi (22 warning baseline cu)
+- build:safe: PASS 3/3
+- Nghiem thu trinh duyet that (.tmp/ui-refresh/accept-2.6.mjs): 7/7 PASS
+  - panel hien thi, Xu huong + Viec can xu ly cung hang o 1440px (y=285 ca hai)
+  - khong tran ngang 1440px/390px; che do khach: 2 rows thong tin, khong co link (dung spec)
+
+### So sanh mockup c-report.png @1440px — ghi nhan deviation
+- KHOP: thu tu khoi (strip 5 o -> Xu huong + Viec can xu ly -> xep hang), mat do, copy tieng Viet.
+- DEVIATION 1 (chap nhan): section duoi mockup 3 cot (NV | DN | To doi+Co cau xep chong);
+  implementation dung luoi 2x2 (NV/To doi, DN/Co cau) — da xay tu 2.4/2.5 va Lan da xem/chap nhan
+  qua screenshot cac slice truoc. Mat do tuong duong, khong sua.
+- DEVIATION 2 (chap nhan): mockup dung badge tron filled cho count; implementation dung so dam
+  mau tone + border trai. Cung mat do thong tin.
+- DEVIATION 3 (co chu dich): link labels "Gan nhan vien"/"Xem canh bao"/"Xem diem cong tru"
+  ro nghia hon "Mo danh sach"/"Ra soat"/"Duyet" cua mockup.
+- DEVIATION 4 (dung spec, khong phai loi): mockup ve user dang nhap (co link); khach thay
+  rows 1-2 khong link, rows 3-4 an hoan toan — spec yeu cau vay.
