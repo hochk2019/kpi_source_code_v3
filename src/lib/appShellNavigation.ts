@@ -1,3 +1,18 @@
+import {
+  Activity,
+  BarChart3,
+  Diff,
+  FileText,
+  History,
+  LayoutDashboard,
+  Link2,
+  ScrollText,
+  SlidersHorizontal,
+  Sparkles,
+  UserCog,
+  Users,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { AuthAccountView, AccountPermissions } from '@/types/index.js';
 
 export const APP_SHELL_FALLBACK_TAB = 'dashboard';
@@ -14,6 +29,8 @@ export interface NavSectionDefinition {
 
 export interface TabDefinition {
   id: string;
+  icon?: LucideIcon;
+  railLabel?: string;
   sectionId: string;
   label: string;
   tooltip: string;
@@ -74,6 +91,8 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     id: 'dashboard',
     sectionId: 'overview',
     label: 'Tổng quan KPI',
+    icon: LayoutDashboard,
+    railLabel: 'Tổng quan',
     tooltip: 'Điểm vào mặc định để xem lối tắt, trạng thái và bề mặt điều hành chính',
     commandLabel: 'Đi tới dashboard Tổng quan KPI',
     commandDescription: 'Mở điểm vào mặc định với tóm tắt shell, thao tác nhanh và trạng thái vận hành',
@@ -83,6 +102,8 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     id: 'mst-hq',
     sectionId: 'operations',
     label: 'Gán MST & HQ',
+    icon: Link2,
+    railLabel: 'Gán MST và Đại lý',
     tooltip: 'Quản lý gán MST và đại lý hải quan',
     commandLabel: 'Đi tới tab Gán MST & HQ',
     commandDescription: 'Quản lý gán MST cho doanh nghiệp và đại lý hải quan',
@@ -93,6 +114,8 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     sectionId: 'operations',
     // Cùng tên ở menu, thanh trên (h1) và trang (cng-6u2); "import" giữ trong từ khóa tìm kiếm.
     label: 'Nhập liệu tờ khai',
+    icon: FileText,
+    railLabel: 'Tờ khai',
     tooltip: 'Nhập và đồng bộ dữ liệu tờ khai từ ECUS',
     commandLabel: 'Đi tới tab Nhập liệu tờ khai',
     commandDescription: 'Nhập file Excel, đồng bộ ECUS và xử lý trùng',
@@ -102,6 +125,8 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     id: 'teams',
     sectionId: 'performance',
     label: 'Quản lý Tổ đội',
+    icon: Users,
+    railLabel: 'Tổ đội',
     tooltip: 'Thiết lập tổ đội và phân bổ chỉ tiêu',
     commandLabel: 'Đi tới tab Quản lý Tổ đội',
     commandDescription: 'Điều phối tổ đội, KPI mục tiêu và phân công nhân sự',
@@ -111,6 +136,8 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     id: 'rules',
     sectionId: 'performance',
     label: 'Quy tắc KPI',
+    icon: SlidersHorizontal,
+    railLabel: 'Quy tắc KPI',
     tooltip: 'Cấu hình quy tắc tính điểm KPI',
     commandLabel: 'Đi tới tab Quy tắc KPI',
     commandDescription: 'Thiết lập quy tắc tính điểm KPI và mốc hiệu lực',
@@ -120,6 +147,8 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     id: 'adjustments',
     sectionId: 'performance',
     label: 'Điểm KPI +/- Thêm',
+    icon: Diff,
+    railLabel: 'Điểm cộng trừ',
     tooltip: 'Cộng/trừ điểm KPI bổ sung theo tháng',
     commandLabel: 'Đi tới tab Điểm KPI +/- Thêm',
     commandDescription: 'Ghi nhận cộng trừ điểm KPI thủ công cho từng kỳ',
@@ -129,6 +158,8 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     id: 'reports',
     sectionId: 'performance',
     label: 'Báo cáo KPI',
+    icon: BarChart3,
+    railLabel: 'Báo cáo KPI',
     tooltip: 'Xem và xuất báo cáo KPI tổng hợp',
     commandLabel: 'Đi tới tab Báo cáo KPI',
     commandDescription: 'Mở dashboard KPI tổng hợp và biểu đồ mới nhất',
@@ -138,6 +169,8 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     id: 'health',
     sectionId: 'operations',
     label: 'Sức khỏe dữ liệu',
+    icon: Activity,
+    railLabel: 'Sức khoẻ dữ liệu',
     tooltip: 'Theo dõi dữ liệu trùng, cảnh báo và trạng thái đồng bộ',
     commandLabel: 'Mở tab Sức khỏe dữ liệu',
     commandDescription: 'Xem trùng 11 số đầu, timeout SQL và cảnh báo',
@@ -148,6 +181,8 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     id: 'ai',
     sectionId: 'governance',
     label: 'Trợ lý AI',
+    icon: Sparkles,
+    railLabel: 'Trợ lý AI',
     tooltip: 'Trợ lý AI nội bộ hỗ trợ KPI và tờ khai',
     commandLabel: 'Mở tab Trợ lý AI',
     commandDescription: 'Truy cập trợ lý AI với lịch sử hội thoại đã lưu',
@@ -158,6 +193,8 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     id: 'accounts',
     sectionId: 'governance',
     label: 'Tài khoản',
+    icon: UserCog,
+    railLabel: 'Tài khoản',
     tooltip: 'Quản trị tài khoản đăng nhập hệ thống',
     commandLabel: 'Quản trị tài khoản người dùng',
     commandDescription: 'Tạo, khoá hoặc phân quyền tài khoản đăng nhập',
@@ -168,6 +205,8 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     id: 'audit',
     sectionId: 'governance',
     label: 'Nhật ký',
+    icon: ScrollText,
+    railLabel: 'Nhật ký',
     tooltip: 'Xem nhật ký thao tác hệ thống',
     commandLabel: 'Đi tới tab Nhật ký',
     commandDescription: 'Theo dõi nhật ký thao tác và biến động hệ thống',
@@ -178,6 +217,8 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     id: 'export-audit',
     sectionId: 'governance',
     label: 'Lịch sử export',
+    icon: History,
+    railLabel: 'Lịch sử xuất',
     tooltip: 'Tra cứu lịch sử tải báo cáo Excel',
     commandLabel: 'Đi tới tab Lịch sử export',
     commandDescription: 'Tra cứu lịch sử tải báo cáo Excel và người thực hiện',
@@ -191,6 +232,30 @@ const APP_SECTION_DEFINITION_MAP = new Map(
   APP_NAVIGATION_SECTION_DEFINITIONS.map((section) => [section.id, section]),
 );
 
+// ui-refresh-2026 1.2b: thu tu rail theo design.md section 2 (dashboard tam giu dau nhom 1 cho toi khi gop vao Bao cao KPI o pha 2).
+export const APP_RAIL_GROUPS = Object.freeze([
+  Object.freeze(['dashboard', 'reports', 'import', 'mst-hq']),
+  Object.freeze(['teams', 'rules', 'adjustments']),
+  Object.freeze(['health', 'accounts', 'audit', 'export-audit', 'ai']),
+]);
+
+export function buildAppRailGroups(tabs: TabDefinition[]): TabDefinition[][] {
+  const byId = new Map(tabs.map((tab) => [tab.id, tab]));
+  const used = new Set();
+  const groups = APP_RAIL_GROUPS.map((group) =>
+    group
+      .filter((id) => byId.has(id))
+      .map((id) => {
+        used.add(id);
+        return byId.get(id) as TabDefinition;
+      }),
+  ).filter((group) => group.length > 0);
+  const rest = tabs.filter((tab) => !used.has(tab.id));
+  if (rest.length > 0) {
+    groups.push(rest);
+  }
+  return groups;
+}
 export function getAppShellAccess(currentUser: AuthAccountView | null | undefined): AppShellAccess {
   const permissions = currentUser?.permissions || ({} as AccountPermissions);
   return {

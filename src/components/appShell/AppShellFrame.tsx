@@ -9,6 +9,7 @@ import AccountMenu from '@/components/appShell/AccountMenu.tsx';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Info } from 'lucide-react';
 import { t } from '@/lib/i18n.js';
+import { buildAppRailGroups } from '@/lib/appShellNavigation.ts';
 import type { NavSection, TabDefinition } from '@/lib/appShellNavigation.ts';
 import type { AuthAccountView } from '@/types/index.js';
 
@@ -88,6 +89,7 @@ export default function AppShellFrame({
   const currentTabLabel = currentTab?.label || t('shell.defaultTabLabel');
   const isCompactLayout = useCompactShellLayout();
   const navPanelIdPrefix = React.useId();
+  const railGroups = React.useMemo(() => buildAppRailGroups(sections.flatMap((section) => section.tabs)), [sections]);
   const [expandedSectionId, setExpandedSectionId] = React.useState(() =>
     getInitialExpandedSectionId(sections, currentSectionId),
   );
@@ -124,6 +126,9 @@ export default function AppShellFrame({
         data-shell-layout={isCompactLayout ? 'compact' : 'full'}
       >
         <aside className="ds-app-shell__sidebar" aria-label={t('shell.nav.ariaLabel')}>
+          {isCompactLayout ? (
+            <>
+
           <div className="ds-app-shell__brand flex items-center justify-between">
             <div className="flex flex-col">
               <p className="ds-app-shell__eyebrow">{t('shell.brand.eyebrow')}</p>
@@ -195,6 +200,44 @@ export default function AppShellFrame({
               );
             })}
           </div>
+            </>
+          ) : (
+            <nav className="ds-app-shell__rail">
+              <div className="ds-app-shell__brand-mark" role="img" aria-label="KPI Command">GL</div>
+              {railGroups.map((group, groupIndex) => {
+                const isBottomGroup = groupIndex >= 2;
+                return (
+                  <React.Fragment key={groupIndex}>
+                    {groupIndex > 0 ? <hr className="ds-app-shell__rail-separator" aria-hidden="true" /> : null}
+                    <TabsList
+                      unstyled
+                      className={isBottomGroup ? 'ds-app-shell__rail-list ds-app-shell__rail-list--bottom' : 'ds-app-shell__rail-list'}
+                    >
+                      {group.map((tab) => {
+                        const Icon = tab.icon;
+                        return (
+                          <Tooltip key={tab.id} delayDuration={300}>
+                            <TooltipTrigger asChild>
+                              <TabsTrigger
+                                unstyled
+                                value={tab.id}
+                                aria-label={tab.label}
+                                className="ds-app-shell__rail-trigger"
+                              >
+                                {Icon ? <Icon size={20} aria-hidden="true" /> : null}
+                                <span className="ds-app-shell__rail-label">{tab.railLabel || tab.label}</span>
+                              </TabsTrigger>
+                            </TooltipTrigger>
+                            <TooltipContent side="right">{tab.label}</TooltipContent>
+                          </Tooltip>
+                        );
+                      })}
+                    </TabsList>
+                  </React.Fragment>
+                );
+              })}
+            </nav>
+          )}
         </aside>
 
         <div className="ds-app-shell__main">

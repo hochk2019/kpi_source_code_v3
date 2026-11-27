@@ -1,3 +1,12 @@
+# Handoff 27/11/2026 — ui-refresh-2026 task 1.2b xong
+
+- Done: navigation rail 76px theo design muc 2 (GL vang, icon + nhan ngan, tooltip phai, nhom 3 day xuong day, bo group accordion o layout day du). Shell tests 16/16, probe rail 20/20, measure-shell 60/60, build PASS.
+- Verify: xem .kiro/specs/ui-refresh-2026/progress.md muc 1.2b; anh chup .tmp/ui-refresh/1.2b/.
+- Risk: compact <1024px van dung accordion cu (task 1.2c se thay bang drawer); test active dung aria-selected thay data-state do xung dot radix Tooltip/Tabs (da ghi lech thiet ke).
+- Decision: dashboard tam dau nhom 1; day nhom xuong day theo groupIndex >= 2.
+- Next: task 1.2c drawer navigation duoi 1024px (dialog primitive, focus trap, Escape/overlay, 44px targets, khong cuon ngang 390/768).
+
+---
 # Task Tracker
 
 ## Canonical Open Backlog

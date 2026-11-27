@@ -16,6 +16,7 @@ const sections = [
       {
         id: 'import',
         label: 'Import Data',
+        railLabel: 'To khai',
         tooltip: 'Nhap va dong bo du lieu to khai tu ECUS',
         commandDescription: 'Xu ly file XLSX va preview sync.',
       },
@@ -82,7 +83,6 @@ describe('AppShellFrame', () => {
     );
 
     expect(screen.getAllByText('Bao cao KPI').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Hieu suat').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('tab', { name: /Bao cao KPI/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Admin/i })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Command Center/i }).length).toBeGreaterThan(0);
@@ -111,8 +111,8 @@ describe('AppShellFrame', () => {
     const h1s = screen.getAllByRole('heading', { level: 1 });
     expect(h1s).toHaveLength(1);
     expect(h1s[0]).toHaveTextContent('Bao cao KPI');
-    expect(h1s[0].textContent).toBe(screen.getByRole('tab', { name: /Bao cao KPI/i }).textContent);
-    expect(screen.getByText('KPI Command').tagName).toBe('P');
+    expect(h1s[0].textContent).toBe('Bao cao KPI');
+    expect(document.querySelector('.ds-app-shell__brand-mark')).not.toBeNull();
     expect(screen.queryByText('Report Center')).toBeNull();
     expect(screen.getByText('Ky 11/2026')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Lich su xuat du lieu' })).toBeInTheDocument();
@@ -172,5 +172,44 @@ describe('AppShellFrame', () => {
 
     expect(screen.getByRole('tab', { name: /Import Data/i })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Bao cao KPI/i })).not.toBeInTheDocument();
+  });
+  // ui-refresh-2026 task 1.2b: navigation rail 76px.
+  it('render rail voi nhan ngan nhung ten day du lam accessible name', () => {
+    render(
+      <AppShellFrame
+        sections={sections}
+        value="reports"
+        onValueChange={vi.fn()}
+        currentTab={sections[1].tabs[0]}
+        currentSection={sections[1]}
+        accountAuth={{ username: 'admin', role: 'admin', name: 'Admin' }}
+      >
+        <TabsContent value="reports">Dashboard KPI</TabsContent>
+      </AppShellFrame>,
+    );
+
+    // nhan ngan hien thi trong rail, nhung accessible name la nhan day du
+    expect(screen.getByText('To khai')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Import Data' })).toBeInTheDocument();
+  });
+
+  it('render nhan hieu GL vang dau rail va item co hook style rail', () => {
+    render(
+      <AppShellFrame
+        sections={sections}
+        value="reports"
+        onValueChange={vi.fn()}
+        currentTab={sections[1].tabs[0]}
+        currentSection={sections[1]}
+        accountAuth={{ username: 'admin', role: 'admin', name: 'Admin' }}
+      >
+        <TabsContent value="reports">Dashboard KPI</TabsContent>
+      </AppShellFrame>,
+    );
+
+    expect(document.querySelector('.ds-app-shell__brand-mark')).not.toBeNull();
+    const activeTab = screen.getByRole('tab', { name: /Bao cao KPI/i });
+    expect(activeTab).toHaveAttribute('aria-selected', 'true');
+    expect(activeTab.className).toContain('ds-app-shell__rail-trigger');
   });
 });

@@ -115,3 +115,16 @@ continue from the first unticked task.
 - Risk: dialog Login chua co role=dialog/aria-modal nen nut trigger va nut submit trung ten trong accessibility tree — da ghi nhan cho pha 3.
 - Decision: nut kich hoat menu tai khoan khach hien "Đăng nhập" thay "Đăng nhập quản trị" theo spec; test e2e cap nhat theo hanh vi moi.
 - Next: task 1.2b navigation rail 76px.
+
+## Task 1.2b — navigation rail 76px (xong 27/11/2026)
+
+- Commit: (ghi sau khi commit).
+- Rail 76px (`--ds-sidebar-width`), nen `--ds-nav-bg`, dau GL vang, item toi thieu 56px, icon Lucide tren nhan ngan, tooltip phai delay 300ms, nhom 3 day xuong day, tach nhom 1px `--ds-nav-border`.
+- Layout grid: `var(--ds-sidebar-width) minmax(0,1fr)`, khong gap; rail sticky full height.
+- Bo group toggle/title/"n module" o layout day du; accordion cu chi con o compact (<1024px) cho toi task 1.2c.
+- Lech thiet ke co chu dich 1: test va CSS active dung `aria-selected` thay `data-state="active"` — radix TooltipTrigger dat `data-state="closed"` de len cung phan tu khi ghep asChild, lam data-state cua Tabs vo dung. `aria-selected` la thuoc tinh chuan cua tab.
+- Lech thiet ke co chu dich 2: `dashboard` (Tong quan) tam dung dau nhom 1 cho toi khi pha 2 gop vao Bao cao KPI.
+- Logic day nhom xuong day: `groupIndex >= 2` thay vi "nhom cuoi" — tranh day nham nhom 2 xuong day khi quyen khach an nhom 3.
+- Sua loi trong luc lam: script chinh CSS truoc bi lech index dong (0/1-based) nen sot override sidebar va gap — da sua truc tiep bang edit.
+- Verify: shell tests 6/6 + nhom shell 16/16; typecheck xanh; lint 0 loi; build:safe PASS; probe rail 20/20 (1440+1920: rail 76px, noi dung 1300+/1780px, item 56px, GL vang, tach nhom, active co nen, khong cuon ngang, 1 h1); measure-shell 60/60 PASS.
+- Anh chup: `.tmp/ui-refresh/1.2b/rail-{1440,1920}-{import,reports}.png` — doi chieu mockup c-list.png: rail dung cau truc.

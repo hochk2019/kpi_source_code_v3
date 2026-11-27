@@ -332,7 +332,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
   `pnpm run typecheck:frontend`, `pnpm lint`, `pnpm run build:safe`,
   `node .cutover/measure-shell.mjs --phase 1`.
 
-- [ ] **1.2b Navigation rail** (R4.2). Difficulty HIGH.
+- [x] **1.2b Navigation rail** (R4.2). Difficulty HIGH.
 
   Files: `src/components/appShell/AppShellFrame.tsx`, `src/lib/appShellNavigation.ts`,
   `src/App.css`, `src/lib/i18n.js`, shell tests.
