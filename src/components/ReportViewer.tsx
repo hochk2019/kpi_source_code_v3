@@ -26,7 +26,6 @@ import {
   formatInt,
   sortStatsCollection,
 } from "@/components/reporting/reportingDetailUtils.js";
-import { ReportingScopeExplorerPanel } from "@/components/reporting/ReportingScopeExplorerPanel.jsx";
 import useReportViewerActions from "@/components/reporting/useReportViewerActions.js";
 import useReportViewerPreferences from "@/components/reporting/useReportViewerPreferences.js";
 import useReportViewerReadModel from "@/components/reporting/useReportViewerReadModel.js";
@@ -39,6 +38,20 @@ import { ReportViewTabs } from "@/components/reporting/ReportViewTabs.jsx";
 import { resolveReportView, readReportViewParam, writeReportViewParam, writeQueryParam } from "@/components/reporting/reportViews.js";
 import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
 import { ReportTeamsView } from "@/components/reporting/ReportTeamsView.jsx";
+import { ReportStaffView } from "@/components/reporting/ReportStaffView.jsx";
+import {
+  COMPANY_TABLE_SORT_KEYS,
+  DEFAULT_STAFF_SORT,
+  STAFF_TABLE_SORT_KEYS,
+  parseStaffByParam,
+  parseStaffQueryParam,
+  parseStaffSortParam,
+  parseStaffTeamParam,
+  serializeStaffBy,
+  serializeStaffQuery,
+  serializeStaffSort,
+  serializeStaffTeam,
+} from "@/components/reporting/staffViewModel.js";
 import {
   parseTeamsDisplayParam,
   parseTeamsSortParam,
@@ -74,6 +87,25 @@ const REPORT_VIEWER_SECTION_IDS = {
   notes: "report-viewer-notes",
 };
 
+type StaffSortState = { key: string; direction: "asc" | "desc" };
+const DEFAULT_REPORT_STAFF_SORT = DEFAULT_STAFF_SORT as StaffSortState;
+
+function resolveStaffSortForMode(sort: StaffSortState | null | undefined, by: string): StaffSortState {
+  const keys = by === "company" ? COMPANY_TABLE_SORT_KEYS : STAFF_TABLE_SORT_KEYS;
+  return sort && (keys as readonly string[]).includes(sort.key) ? sort : { ...DEFAULT_REPORT_STAFF_SORT };
+}
+
+function writeStaffViewParams(
+  search: string,
+  state: { q: string; team: string; by: string; sort: StaffSortState },
+) {
+  let next = writeQueryParam(search, "q", serializeStaffQuery(state.q));
+  next = writeQueryParam(next, "team", serializeStaffTeam(state.team));
+  next = writeQueryParam(next, "by", serializeStaffBy(state.by));
+  next = writeQueryParam(next, "sort", serializeStaffSort(state.sort));
+  return next;
+}
+
 export default function ReportViewer({
   canExport = true,
   currentUser = null,
@@ -95,14 +127,7 @@ export default function ReportViewer({
     setSelectedStaff,
     selectedTeam,
     setSelectedTeam,
-    staffViewMode,
-    setStaffViewMode,
-    teamViewMode,
-    setTeamViewMode,
     staffSortKey,
-    setStaffSortKey,
-    teamSortKey,
-    setTeamSortKey,
     topStaffMetric,
     setTopStaffMetric,
     topStaffVisibleCount,
@@ -125,10 +150,6 @@ export default function ReportViewer({
     detailPageSizeMode,
     detailPageSizeCustomInput,
     templatePayload,
-    staffDetailPage,
-    setStaffDetailPage,
-    teamDetailPage,
-    setTeamDetailPage,
     applyTemplateFilters,
     handleQuickRangeChange,
     handleDetailPageSizeChange,
@@ -170,6 +191,54 @@ export default function ReportViewer({
     parseTeamsDisplayParam(new URLSearchParams(window.location.search).get("display")),
   );
 
+  // Task 2.8a — view Theo nhân viên: q/team/by/sort đều giữ trên URL.
+  const [staffQuery, setStaffQuery] = useState(() =>
+    parseStaffQueryParam(new URLSearchParams(window.location.search).get("q")),
+  );
+  const [staffTeam, setStaffTeam] = useState(() =>
+    parseStaffTeamParam(new URLSearchParams(window.location.search).get("team")),
+  );
+  const [staffBy, setStaffBy] = useState(() =>
+    parseStaffByParam(new URLSearchParams(window.location.search).get("by")),
+  );
+  const [staffSort, setStaffSort] = useState<StaffSortState>(() =>
+    parseStaffSortParam(new URLSearchParams(window.location.search).get("sort")) as StaffSortState,
+  );
+
+  const pushStaffViewParams = (
+    nextState: { q: string; team: string; by: string; sort: StaffSortState },
+    { replace = false }: { replace?: boolean } = {},
+  ) => {
+    const search = writeStaffViewParams(window.location.search, nextState);
+    window.history[replace ? "replaceState" : "pushState"]({}, "", window.location.pathname + search);
+  };
+
+  const handleStaffQueryChange = (nextQuery) => {
+    const query = typeof nextQuery === "string" ? nextQuery : "";
+    setStaffQuery(query);
+    pushStaffViewParams({ q: query, team: staffTeam, by: staffBy, sort: staffSort }, { replace: true });
+  };
+
+  const handleStaffTeamChange = (nextTeam) => {
+    const team = typeof nextTeam === "string" ? nextTeam : "all";
+    setStaffTeam(team);
+    pushStaffViewParams({ q: staffQuery, team, by: staffBy, sort: staffSort });
+  };
+
+  const handleStaffByChange = (nextBy) => {
+    const by = nextBy === "company" ? "company" : "staff";
+    const sort = resolveStaffSortForMode(staffSort, by);
+    setStaffBy(by);
+    setStaffSort(sort);
+    pushStaffViewParams({ q: staffQuery, team: staffTeam, by, sort });
+  };
+
+  const handleStaffSortChange = (nextSort: StaffSortState | null | undefined) => {
+    if (!nextSort) return;
+    setStaffSort(nextSort);
+    pushStaffViewParams({ q: staffQuery, team: staffTeam, by: staffBy, sort: nextSort });
+  };
+
   const pushTeamsViewParams = (nextSort, nextDisplay) => {
     let search = writeQueryParam(window.location.search, "sort", serializeTeamsSort(nextSort));
     search = writeQueryParam(search, "display", serializeTeamsDisplay(nextDisplay));
@@ -195,6 +264,10 @@ export default function ReportViewer({
       );
       setTeamsSort(parseTeamsSortParam(params.get("sort")));
       setTeamsDisplay(parseTeamsDisplayParam(params.get("display")));
+      setStaffQuery(parseStaffQueryParam(params.get("q")));
+      setStaffTeam(parseStaffTeamParam(params.get("team")));
+      setStaffBy(parseStaffByParam(params.get("by")));
+      setStaffSort(parseStaffSortParam(params.get("sort")) as StaffSortState);
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
@@ -209,20 +282,50 @@ export default function ReportViewer({
 
   const handleReportViewChange = (nextView) => {
     const resolved = resolveReportView(nextView, { isGuest: !isAdmin });
-    const nextSearch = writeReportViewParam(
+    let nextSearch = writeReportViewParam(
       window.location.search,
       resolved === "overview" ? undefined : resolved,
     );
+    // Param sort là chung cho teams/staff nhưng keys hợp lệ khác nhau. Khi đổi view,
+    // ghi lại sort của đúng view đích để URL không lệch với trạng thái đang render.
+    if (resolved === "staff") {
+      const canonicalStaffSort = resolveStaffSortForMode(staffSort, staffBy);
+      if (canonicalStaffSort !== staffSort) setStaffSort(canonicalStaffSort);
+      nextSearch = writeStaffViewParams(nextSearch, {
+        q: staffQuery,
+        team: staffTeam,
+        by: staffBy,
+        sort: canonicalStaffSort,
+      });
+    } else if (resolved === "teams") {
+      nextSearch = writeQueryParam(nextSearch, "sort", serializeTeamsSort(teamsSort));
+      nextSearch = writeQueryParam(nextSearch, "display", serializeTeamsDisplay(teamsDisplay));
+    }
     window.history.pushState({}, "", window.location.pathname + nextSearch);
     setActiveView(resolved);
+  };
+
+  // Click-through vào view staff: filter thật của 2.8a là q/team/by/sort trên URL.
+  // selectedStaff vẫn được cập nhật để giữ contract dữ liệu hiện có cho các hook/panel khác.
+  const openStaffViewWithParams = ({ query, by, staffKey }) => {
+    const nextBy = by === "company" ? "company" : "staff";
+    const nextSort = resolveStaffSortForMode(null, nextBy);
+    setStaffQuery(query);
+    setStaffTeam("all");
+    setStaffBy(nextBy);
+    setStaffSort(nextSort);
+    setSelectedStaff(staffKey || "all");
+    let search = writeReportViewParam(window.location.search, "staff");
+    search = writeStaffViewParams(search, { q: query, team: "all", by: nextBy, sort: nextSort });
+    window.history.pushState({}, "", window.location.pathname + search);
+    setActiveView("staff");
   };
 
   // Task 2.4: click một dòng trong bảng xếp hạng ở view Tổng quan thì mở
   // view chi tiết tương ứng với nhân viên/tổ đội đó đang được chọn.
   const handleSelectStaffFromOverview = (staff) => {
     if (!staff?.key) return;
-    setSelectedStaff(staff.key);
-    handleReportViewChange("staff");
+    openStaffViewWithParams({ query: staff?.name || staff.key, by: "staff", staffKey: staff.key });
   };
 
   const handleSelectTeamFromOverview = (team) => {
@@ -239,23 +342,14 @@ export default function ReportViewer({
   // của đúng người đó (cùng keyspace staff với members của tổ).
   const handleSelectMemberFromTeam = (member) => {
     if (!member?.key) return;
-    setSelectedStaff(member.key);
-    handleReportViewChange("staff");
+    openStaffViewWithParams({ query: member?.name || member.key, by: "staff", staffKey: member.key });
   };
 
-  // Task 2.5: MST đang được lọc trong bảng "Theo doanh nghiệp" (view staff, chế độ Tổng quan)
-  // sau khi click một doanh nghiệp ở trang Tổng quan. Null nghĩa là không lọc.
-  const [selectedMst, setSelectedMst] = useState<string | null>(null);
-
+  // Task 2.5/2.8a: click doanh nghiệp ở overview -> staff view, chế độ công ty,
+  // q=MST. Người dùng xoá ô search là khôi phục đủ các công ty.
   const handleSelectCompanyFromOverview = (company) => {
     if (!company?.mst) return;
-    setSelectedMst(company.mst);
-    setStaffViewMode("summary");
-    handleReportViewChange("staff");
-  };
-
-  const handleClearMstFilter = () => {
-    setSelectedMst(null);
+    openStaffViewWithParams({ query: company.mst, by: "company", staffKey: "all" });
   };
 
   const [ruleCollection, setRuleCollection] = useState(() => loadRuleSets());
@@ -569,29 +663,6 @@ export default function ReportViewer({
 
   const adjustmentsReport = report.adjustments;
 
-
-
-  const staffOptions = useMemo(() => {
-    const base = [{ value: "all", label: t('report.filter.allStaff', { count: report.staff.list.length }) }];
-
-    return base.concat(
-      report.staff.list.map((item) => ({
-        value: item.key,
-
-        label:
-          item.teamLabel && item.teamLabel !== t('report.status.noTeamAssigned')
-            ? `${item.name} — ${item.teamLabel}`
-            : item.name,
-      })),
-    );
-  }, [report.staff.list]);
-
-  const teamOptions = useMemo(() => {
-    const base = [{ value: "all", label: t('report.filter.allTeams', { count: report.teams.list.length }) }];
-
-    return base.concat(report.teams.list.map((item) => ({ value: item.key, label: item.name })));
-  }, [report.teams.list]);
-
   const sortedStaffList = useMemo(() => {
     return sortStatsCollection(report.staff.list, staffSortKey, (item) => item?.name || "");
   }, [report.staff.list, staffSortKey]);
@@ -599,11 +670,6 @@ export default function ReportViewer({
   const sortedTeamList = useMemo(() => {
     return sortStatsCollection(report.teams.list, staffSortKey, (item) => item?.name || "");
   }, [report.teams.list, staffSortKey]);
-
-  const companySummaryAllStaff = useMemo(() => {
-    return sortStatsCollection((report.companies as unknown as Record<string, unknown>).rows as Array<{ name?: string }>, staffSortKey, (item) => item?.name || "");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [(report.companies as unknown as Record<string, unknown>).rows, staffSortKey]);
 
   const companySummaryAllTeams = useMemo(() => {
     return sortStatsCollection((report.companies as unknown as Record<string, unknown>).groups as Array<{ name?: string }>, staffSortKey, (item) => item?.name || "");
@@ -614,61 +680,7 @@ export default function ReportViewer({
 
   const filteredTeamList = sortedTeamList;
 
-  // Task 2.5: lọc bảng doanh nghiệp theo MST sau khi click-through từ Tổng quan.
-  const filteredCompanySummaryStaff = useMemo(() => {
-    if (!selectedMst) return companySummaryAllStaff;
-    return (companySummaryAllStaff as Array<{ mst?: string }>).filter(
-      (row) => normalizeStr(row?.mst) === normalizeStr(selectedMst),
-    );
-  }, [companySummaryAllStaff, selectedMst]);
-
   const filteredCompanySummaryTeam = companySummaryAllTeams;
-
-  useEffect(() => {
-    if (selectedStaff !== "all" || staffViewMode !== "detail") {
-      if (staffDetailPage !== 0) {
-        setStaffDetailPage(0);
-      }
-
-      return;
-    }
-
-    const totalPages = Math.max(1, Math.ceil(filteredStaffList.length / detailPageSize)) || 1;
-
-    if (staffDetailPage > totalPages - 1) {
-      setStaffDetailPage(totalPages - 1);
-    }
-  }, [
-    detailPageSize,
-    filteredStaffList.length,
-    selectedStaff,
-    setStaffDetailPage,
-    staffDetailPage,
-    staffViewMode,
-  ]);
-
-  useEffect(() => {
-    if (selectedTeam !== "all" || teamViewMode !== "detail") {
-      if (teamDetailPage !== 0) {
-        setTeamDetailPage(0);
-      }
-
-      return;
-    }
-
-    const totalPages = Math.max(1, Math.ceil(filteredTeamList.length / detailPageSize)) || 1;
-
-    if (teamDetailPage > totalPages - 1) {
-      setTeamDetailPage(totalPages - 1);
-    }
-  }, [
-    detailPageSize,
-    filteredTeamList.length,
-    selectedTeam,
-    setTeamDetailPage,
-    teamDetailPage,
-    teamViewMode,
-  ]);
 
   // Dong bo scope explorer theo view dang hien thi tren URL.
   useEffect(() => {
@@ -678,15 +690,6 @@ export default function ReportViewer({
       setScope("staff");
     }
   }, [activeView, scope, setScope]);
-
-  const handleExplorerScopeChange = (nextScope) => {
-    setScope(nextScope);
-    if (nextScope === "team" && activeView !== "teams") {
-      handleReportViewChange("teams");
-    } else if (nextScope !== "team" && activeView !== "staff") {
-      handleReportViewChange("staff");
-    }
-  };
 
   const activeStaff = selectedStaff !== "all" ? report.staff.byKey.get(selectedStaff) : null;
 
@@ -703,8 +706,6 @@ export default function ReportViewer({
     handleResetScheduleForm,
     handleSaveSchedule,
     handleDeleteSchedule,
-    handleExportStaffAll,
-    handleExportStaffDetail,
     handleExportTeamAll,
     handleExportTeamDetail,
   } = useReportViewerActions({
@@ -877,65 +878,20 @@ export default function ReportViewer({
             titleAs="h3"
             info={t('report.section.explorerDesc')}
           />
-          {activeView === "staff" && selectedMst ? (
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-muted)] px-3 py-1 text-[color:var(--ds-text-primary)]">
-                <span className="text-xs text-[color:var(--ds-text-secondary)]">Đang lọc theo MST:</span>
-                <span className="font-semibold tabular-nums">{selectedMst}</span>
-                <button
-                  type="button"
-                  aria-label="Xoá lọc doanh nghiệp"
-                  onClick={handleClearMstFilter}
-                  className="rounded-full px-1.5 py-0.5 text-xs font-semibold text-[color:var(--ds-accent-text,var(--ds-accent))] hover:bg-[color:var(--ds-surface-hover,rgba(0,0,0,0.06))]"
-                >
-                  Xoá lọc
-                </button>
-              </span>
-            </div>
-          ) : null}
-          <ReportingScopeExplorerPanel
-            scope="staff"
-            onScopeChange={handleExplorerScopeChange}
-            selectedStaff={selectedStaff}
-            onSelectedStaffChange={setSelectedStaff}
-            selectedTeam={selectedTeam}
-            onSelectedTeamChange={setSelectedTeam}
-            staffOptions={staffOptions}
-            teamOptions={teamOptions}
-            columnVisibility={columnVisibility}
-            onToggleColumnVisibility={handleToggleColumnVisibility}
+          <ReportStaffView
             reportLoading={reportLoading}
             reportError={reportError}
-            summary={summary}
-            staffViewMode={staffViewMode}
-            setStaffViewMode={setStaffViewMode}
-            staffSortKey={staffSortKey}
-            setStaffSortKey={setStaffSortKey}
-            staffDetailPage={staffDetailPage}
-            setStaffDetailPage={setStaffDetailPage}
-            filteredStaffList={filteredStaffList}
-            filteredCompanySummaryStaff={filteredCompanySummaryStaff}
-            activeStaff={activeStaff}
-            handleExportStaffAll={handleExportStaffAll}
-            handleExportStaffDetail={handleExportStaffDetail}
-            teamViewMode={teamViewMode}
-            setTeamViewMode={setTeamViewMode}
-            teamSortKey={teamSortKey}
-            setTeamSortKey={setTeamSortKey}
-            teamDetailPage={teamDetailPage}
-            setTeamDetailPage={setTeamDetailPage}
-            filteredTeamList={filteredTeamList}
-            filteredCompanySummaryTeam={filteredCompanySummaryTeam}
-            activeTeam={activeTeam}
-            handleExportTeamAll={handleExportTeamAll}
-            handleExportTeamDetail={handleExportTeamDetail}
-            canExport={canExport}
-            exporting={exporting}
-            detailPageSize={detailPageSize}
-            detailPageSizeMode={detailPageSizeMode}
-            detailPageSizeCustomInput={detailPageSizeCustomInput}
-            handleDetailPageSizeChange={handleDetailPageSizeChange}
-            handleDetailPageSizeCustomInputChange={handleDetailPageSizeCustomInputChange}
+            staff={report.staff.list}
+            teams={report.teams.list}
+            companyInsights={companyInsights}
+            query={staffQuery}
+            team={staffTeam}
+            by={staffBy}
+            sort={staffSort}
+            onQueryChange={handleStaffQueryChange}
+            onTeamChange={handleStaffTeamChange}
+            onByChange={handleStaffByChange}
+            onSortChange={handleStaffSortChange}
             formatInt={formatInt}
             formatDecimal={formatDecimal}
           />

@@ -85,9 +85,8 @@ vi.mock("@/components/reporting/ReportingPanels.tsx", () => ({
 }));
 
 vi.mock("@/components/reporting/ReportingScopeExplorerPanel.jsx", () => ({
-  // Mock-seam trung thực: hiển thị đúng dữ liệu bảng doanh nghiệp mà ReportViewer
-  // truyền xuống, để test kiểm chứng logic lọc/dead-mode ở tầng ReportViewer
-  // mà không re-test rendering bên trong section.
+  // Sentinel: teams đã thay ở 2.7 và staff thay ở 2.8a. Nếu explorer legacy
+  // bị render lại, testid này làm các regression test phát hiện ngay.
   ReportingScopeExplorerPanel: (props) => (
     <div data-testid="explorer-panel" data-scope={props.scope}>
       {(props.filteredCompanySummaryStaff || []).map((row) => (
@@ -161,9 +160,10 @@ describe("ReportViewer — 5 view theo URL", () => {
     expect(screen.queryByTestId("report-view-overview")).toBeNull();
   });
 
-  it("view=staff -> hien thi explorer voi scope staff", () => {
+  it("view=staff -> hien thi view Theo nhân viên mới, không qua explorer cũ", () => {
     renderWithUrl("&view=staff");
-    expect(screen.getByTestId("explorer-panel").getAttribute("data-scope")).toBe("staff");
+    expect(screen.queryByTestId("explorer-panel")).toBeNull();
+    expect(screen.getByPlaceholderText(/Tìm nhân viên, MST, công ty/)).toBeTruthy();
   });
 
   it("view=adjustments -> hien thi panel diem cong tru", () => {
@@ -221,6 +221,43 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
     { cong_ty: "Công ty Bình Minh", mst: "0107654321", staff: "Bình", team: "Team Y", decls: 5, kpi: 25, loai_hinh: "B11" },
   ];
 
+  function seedStaffForCompanies() {
+    const staffList = [
+      {
+        key: "staff-an",
+        name: "An",
+        teamLabel: "Team X",
+        teamNames: ["Team X"],
+        stats: { decls: 2, items: 2, kpi: 40, import: 1, export: 1 },
+        adjustmentMetrics: { totalPoints: 0 },
+        rows: [
+          { so_tk: "TK1", date: "2026-11-05", mst: "0101234567", cong_ty: "Công ty An Phát", nhan_vien: "An", team: "Team X", kpi: 40, num_items: 2 },
+          { so_tk: "TK2", date: "2026-11-06", mst: "0107654321", cong_ty: "Công ty Bình Minh", nhan_vien: "An", team: "Team X", kpi: 10, num_items: 1 },
+        ],
+        companies: [],
+      },
+      {
+        key: "staff-binh",
+        name: "Bình",
+        teamLabel: "Team Y",
+        teamNames: ["Team Y"],
+        stats: { decls: 1, items: 1, kpi: 25, import: 1, export: 0 },
+        adjustmentMetrics: { totalPoints: 0 },
+        rows: [
+          { so_tk: "TK3", date: "2026-11-07", mst: "0101234567", cong_ty: "Công ty An Phát", nhan_vien: "Bình", team: "Team Y", kpi: 25, num_items: 1 },
+        ],
+        companies: [],
+      },
+    ];
+    mockReport.staff.list = staffList;
+    mockReport.staff.byKey = new Map(staffList.map((item) => [item.key, item]));
+    mockReport.teams.list = [
+      { key: "team x", name: "Team X", stats: { decls: 2, kpi: 40 }, members: [], rows: [], companies: [] },
+      { key: "team y", name: "Team Y", stats: { decls: 1, kpi: 25 }, members: [], rows: [], companies: [] },
+    ];
+    mockReport.teams.byKey = new Map(mockReport.teams.list.map((item) => [item.key, item]));
+  }
+
   // Server-side insights: overview đọc companyInsights do read model server trả về
   // (khách cũng nhận được), KHÔNG tính từ rows tờ khai thô trong trình duyệt —
   // vì vậy các test dưới đây cố tình để mockDeclRows rỗng.
@@ -243,12 +280,17 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
     window.history.replaceState({}, "", "/");
     mockReport.companies.rows = COMPANY_ROWS.map((row) => ({ ...row }));
     mockReport.companies.groups = [];
+    seedStaffForCompanies();
     mockDeclRows.rows = [];
     mockRefreshDeclRows.mockClear();
   });
 
   afterEach(() => {
     mockReport.companies.rows = [];
+    mockReport.staff.list = [];
+    mockReport.staff.byKey = new Map();
+    mockReport.teams.list = [];
+    mockReport.teams.byKey = new Map();
     mockDeclRows.rows = [];
     delete mockReport.companyInsights;
   });
@@ -267,36 +309,42 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
     expect(names.some((text) => text.includes("Bình Minh"))).toBe(true);
   });
 
-  it("view staff summary hiển thị bảng doanh nghiệp có dữ liệu (regression mode company chết)", () => {
-    renderWithUrl("&view=staff");
+  it("view staff ở chế độ doanh nghiệp hiển thị bảng có dữ liệu", () => {
+    renderWithUrl("&view=staff&by=company");
     expect(screen.getByText("Công ty An Phát")).toBeTruthy();
     expect(screen.getByText("Công ty Bình Minh")).toBeTruthy();
   });
 
-  it("click công ty ở overview chuyển sang view staff, chỉ còn dòng của MST đó", () => {
+  it("click công ty ở overview chuyển sang view staff chế độ doanh nghiệp, chỉ còn dòng của MST đó", () => {
     seedCompanyInsightsInPeriod();
     renderWithUrl("");
     const row = screen
       .getAllByTestId("ranked-row-name")
       .find((el) => el.textContent.includes("An Phát"));
     fireEvent.click(row);
-    expect(screen.getByTestId("explorer-panel").getAttribute("data-scope")).toBe("staff");
+    expect(screen.queryByTestId("explorer-panel")).toBeNull();
+    expect(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty")).toHaveValue("0101234567");
     expect(screen.getByText("Công ty An Phát")).toBeTruthy();
     expect(screen.queryByText("Công ty Bình Minh")).toBeNull();
+    const search = decodeURIComponent(window.location.search);
+    expect(search.includes("view=staff")).toBe(true);
+    expect(search.includes("by=company")).toBe(true);
+    expect(search.includes("q=0101234567")).toBe(true);
   });
 
-  it("sau click-through có chip lọc MST; bấm xoá khôi phục đủ các dòng", () => {
+  it("sau click-through, xoá search khôi phục đủ các dòng doanh nghiệp", () => {
     seedCompanyInsightsInPeriod();
     renderWithUrl("");
     const row = screen
       .getAllByTestId("ranked-row-name")
       .find((el) => el.textContent.includes("An Phát"));
     fireEvent.click(row);
-    const clearButton = screen.getByRole("button", { name: /xoá lọc doanh nghiệp/i });
-    expect(clearButton).toBeTruthy();
-    fireEvent.click(clearButton);
+    const input = screen.getByLabelText("Tìm nhân viên, MST hoặc công ty");
+    expect(input).toHaveValue("0101234567");
+    fireEvent.change(input, { target: { value: "" } });
     expect(screen.getByText("Công ty An Phát")).toBeTruthy();
     expect(screen.getByText("Công ty Bình Minh")).toBeTruthy();
+    expect(window.location.search.includes("q=")).toBe(false);
   });
 });
 
@@ -385,12 +433,15 @@ describe("ReportViewer — task 2.7 view Theo tổ đội", () => {
     expect(screen.getByText("An")).toBeTruthy();
   });
 
-  it("click member trong chi tiết tổ -> chuyển sang view staff chọn đúng người đó", () => {
+  it("click member trong chi tiết tổ -> chuyển sang view staff với q là người đó", () => {
     renderWithUrl("&view=teams");
     fireEvent.click(screen.getByText("Tổ 1"));
     fireEvent.click(screen.getByText("An"));
-    expect(screen.getByTestId("explorer-panel").getAttribute("data-scope")).toBe("staff");
-    expect(decodeURIComponent(window.location.search).includes("view=staff")).toBe(true);
+    expect(screen.queryByTestId("explorer-panel")).toBeNull();
+    expect(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty")).toHaveValue("An");
+    const search = decodeURIComponent(window.location.search);
+    expect(search.includes("view=staff")).toBe(true);
+    expect(search.includes("q=An")).toBe(true);
   });
 
   it("có baseline kỳ trước -> cột So với kỳ trước hiển thị phần trăm", () => {
@@ -408,5 +459,110 @@ describe("ReportViewer — task 2.7 view Theo tổ đội", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bảng" }));
     expect(screen.getByRole("columnheader", { name: /Tổng điểm/ })).toBeTruthy();
     expect(window.location.search.includes("display=")).toBe(false);
+  });
+});
+
+describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
+  function seedStaff() {
+    const staffList = [
+      {
+        key: "staff-an",
+        name: "An",
+        teamLabel: "Team X",
+        teamNames: ["Team X"],
+        stats: { decls: 2, items: 3, kpi: 50, import: 1, export: 1 },
+        adjustmentMetrics: { totalPoints: 0 },
+        rows: [
+          { so_tk: "TK1", date: "2026-11-05", mst: "0101234567", cong_ty: "Công ty An Phát", nhan_vien: "An", team: "Team X", kpi: 40, num_items: 2 },
+          { so_tk: "TK2", date: "2026-11-06", mst: "0107654321", cong_ty: "Công ty Bình Minh", nhan_vien: "An", team: "Team X", kpi: 10, num_items: 1 },
+        ],
+        companies: [],
+      },
+      {
+        key: "staff-binh",
+        name: "Bình",
+        teamLabel: "Team Y",
+        teamNames: ["Team Y"],
+        stats: { decls: 1, items: 1, kpi: 25, import: 1, export: 0 },
+        adjustmentMetrics: { totalPoints: 0 },
+        rows: [
+          { so_tk: "TK3", date: "2026-11-07", mst: "0101234567", cong_ty: "Công ty An Phát", nhan_vien: "Bình", team: "Team Y", kpi: 25, num_items: 1 },
+        ],
+        companies: [],
+      },
+    ];
+    mockReport.staff.list = staffList;
+    mockReport.staff.byKey = new Map(staffList.map((item) => [item.key, item]));
+    mockReport.teams.list = [
+      { key: "team x", name: "Team X", stats: { decls: 2, kpi: 50 }, members: [], rows: [], companies: [] },
+      { key: "team y", name: "Team Y", stats: { decls: 1, kpi: 25 }, members: [], rows: [], companies: [] },
+    ];
+    mockReport.teams.byKey = new Map(mockReport.teams.list.map((item) => [item.key, item]));
+  }
+
+  beforeEach(() => {
+    window.history.replaceState({}, "", "/");
+    seedStaff();
+  });
+
+  afterEach(() => {
+    mockReport.staff.list = [];
+    mockReport.staff.byKey = new Map();
+    mockReport.teams.list = [];
+    mockReport.teams.byKey = new Map();
+  });
+
+  it("q/team/by/sort trên URL khôi phục đúng trạng thái sau reload", () => {
+    renderWithUrl("&view=staff&q=0101234567&team=team%20y&by=company&sort=cong_ty:asc");
+    expect(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty")).toHaveValue("0101234567");
+    expect(screen.getByLabelText("Lọc theo tổ đội")).toHaveValue("team y");
+    const table = screen.getByRole("table", { name: "Bảng doanh nghiệp" });
+    expect(within(table).getByRole("columnheader", { name: /Doanh nghiệp/ })).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getByText("Công ty An Phát")).toBeTruthy();
+    expect(screen.queryByText("Công ty Bình Minh")).toBeNull();
+  });
+
+  it("click header sort cập nhật URL và giữ q/team hiện có", () => {
+    renderWithUrl("&view=staff&q=An&team=team%20x");
+    const table = screen.getByRole("table", { name: "Bảng nhân viên" });
+    const totalHeader = within(table).getByRole("columnheader", { name: /Tổng điểm/ });
+    fireEvent.click(within(totalHeader).getByRole("button"));
+    const search = decodeURIComponent(window.location.search);
+    expect(search.includes("sort=total:desc")).toBe(true);
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("q")).toBe("An");
+    expect(params.get("team")).toBe("team x");
+    expect(params.get("view")).toBe("staff");
+  });
+
+  it("chuyển qua lại teams/staff canonical hoá sort theo view đang mở", () => {
+    renderWithUrl("&view=teams");
+    const teamNameHeader = screen.getByRole("columnheader", { name: /^Tổ đội/ });
+    fireEvent.click(within(teamNameHeader).getByRole("button"));
+    expect(new URLSearchParams(window.location.search).get("sort")).toBe("name:asc");
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Theo nhân viên" }), { button: 0 });
+    let params = new URLSearchParams(window.location.search);
+    expect(params.get("view")).toBe("staff");
+    expect(params.get("sort")).toBeNull();
+    const staffTable = screen.getByRole("table", { name: "Bảng nhân viên" });
+    expect(within(staffTable).getByRole("columnheader", { name: /Điểm KPI/ })).toHaveAttribute("aria-sort", "descending");
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Theo tổ đội" }), { button: 0 });
+    params = new URLSearchParams(window.location.search);
+    expect(params.get("view")).toBe("teams");
+    expect(params.get("sort")).toBe("name:asc");
+    expect(screen.getByRole("columnheader", { name: /^Tổ đội/ })).toHaveAttribute("aria-sort", "ascending");
+  });
+
+  it("popstate khôi phục q/by/sort của view staff", () => {
+    renderWithUrl("&view=staff");
+    window.history.pushState({}, "", "/?tab=reports&view=staff&by=company&q=0101234567&sort=cong_ty:asc");
+    fireEvent.popState(window);
+    expect(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty")).toHaveValue("0101234567");
+    const table = screen.getByRole("table", { name: "Bảng doanh nghiệp" });
+    expect(within(table).getByRole("columnheader", { name: /Doanh nghiệp/ })).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getByText("Công ty An Phát")).toBeTruthy();
+    expect(screen.queryByText("Công ty Bình Minh")).toBeNull();
   });
 });
