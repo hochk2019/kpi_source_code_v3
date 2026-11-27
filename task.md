@@ -73,10 +73,10 @@
 
 ## Active Slice
 
--- Bead: cng-7ft6.6 (P2) — ui-refresh Pha 1 den 4, huong C "Ben cang". Task 2.4 xong 2026-02-03 (bead con cng-iwo9 da dong), cho commit cung lo.
--- Title: UI refresh 2026 — task 2.4 xong, tiep theo task 2.5 (Tong quan companies)
--- Status: hai bang xep hang RankedList thay pie/bar cu tren view Tong quan; click dong dieu huong sang view chi tiet; preferences 5/10/20/Tat ca luu local.
--- Last updated: 2026-02-03 (task 2.4 ranked lists)
+-- Bead: cng-7ft6.6 (P2) — ui-refresh Pha 1 den 4, huong C "Ben cang". Task 2.4 commit 42f3a98, slice 2.4b xong 2026-02-03 (bead cng-fl3d), tiep theo task 2.5.
+-- Title: UI refresh 2026 — 2.4b toggle pie xong, tiep theo task 2.5 (Tong quan companies)
+-- Status: panel to doi co toggle Xep hang/Ty trong (donut + legend click); preference teamPanelView persist; 2.4 commit 42f3a98.
+-- Last updated: 2026-02-03 (slice 2.4b pie toggle)
 -- Handoff (ui-refresh task 2.4):
    - Done: RankedList.jsx + rankStaff (overviewMath.js) + LeadingStaffPanel.jsx + TeamKpiPanel.jsx; ReportOverviewView grid 2 cot; ReportViewer wire preferences (topStaffMetric/topStaffVisibleCount) va handleSelectStaff/TeamFromOverview; sanitizer count moi 5/10/20/'all' mac dinh 5 (migrate gia tri cu ve 5); xoa ReportingOverviewWidgets.jsx + test cu. Task 2.3 (strip+trend chart, o so 5 la "To khai co C/O" theo quyet dinh Lan) da commit e21eb31.
    - Verify: overviewMath 14/14; rankedList 17/17; reportOverviewView composition 5/5; reportViewer.views 10/10; preferences+templates 6/6; typecheck xanh; lint 0 loi/22 warnings baseline. Full test:safe + build:safe chay truoc commit.

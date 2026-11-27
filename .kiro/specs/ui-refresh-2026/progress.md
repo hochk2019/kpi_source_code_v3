@@ -248,3 +248,12 @@ continue from the first unticked task.
 - Verify: overviewMath 14/14 (5 ca rankStaff theo bang test spec); rankedList.test.jsx 17/17 (metric reorder, count doi so dong, click onSelect, tooltip, empty state, bar ti le); reportOverviewView.test.jsx 5/5 (composition voi shape read model that, callback dieu huong, preferences callback, tooltip doanh nghiep); reportViewer.views 10/10; preferences+templates 6/6; typecheck frontend xanh; lint 0 loi/22 warnings baseline.
 - Risk: tooltip CSS-only dat top-full — dong cuoi danh sach dai (count=all) co the bi che khuat boi panel ke tiep tren man hinh nho; danh dau xem lai o checkpoint 2.10. Bar mau --ds-chart-1 dung chung cho ca hai panel.
 - Next: task 2.5 — Tong quan companies (buildCompanyInsights, badge moi, popover doanh nghiep moi, co cau to khai).
+
+### 2.4b — Toggle Xep hang/Ty trong cho panel to doi (2026-02-03, yeu cau Lan)
+
+- Lan yeu cau khong bo han pie ma cho chuyen doi linh hoat: TeamKpiPanel them toggle Xep hang/Ty trong;
+  che do Ty trong = donut conic-gradient (var --ds-chart-1..5) + tong diem o tam + legend click dieu huong view teams.
+- Preference moi teamPanelView (rank|share, mac dinh rank) luu localStorage qua useReportViewerPreferences; gia tri la ve rank.
+- Panel nhan vien KHONG co pie (ban cu cung khong co; pie ca nhan vo nghia vi duoi dai) — quyet dinh ky thuat, da bao Lan.
+- Verify: rankedList 22/22; preferences 6/6; 44/44 nhom 5 file; typecheck xanh; lint 0 loi/22 warnings baseline;
+  build:safe PASS 3/3; nghiem thu trinh duyet that 6/6 (donut hien/an dung, legend click -> view=teams, reload giu che do, mobile khong tran) — anh .tmp/ui-refresh/2.4b/.

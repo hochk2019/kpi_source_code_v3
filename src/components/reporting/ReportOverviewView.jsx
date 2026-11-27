@@ -20,6 +20,8 @@ export function ReportOverviewView({
   onTopStaffMetricChange,
   topStaffVisibleCount = 5,
   onTopStaffVisibleCountChange,
+  teamPanelView = "rank",
+  onTeamPanelViewChange,
   onSelectStaff,
   onSelectTeam,
 }) {
@@ -51,6 +53,8 @@ export function ReportOverviewView({
         <TeamKpiPanel
           teamList={report?.teams?.list || []}
           onSelectTeam={onSelectTeam}
+          viewMode={teamPanelView}
+          onViewModeChange={onTeamPanelViewChange}
         />
       </div>
     </section>

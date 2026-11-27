@@ -191,4 +191,28 @@ describe("useReportViewerPreferences", () => {
     expect(sanitizeTopStaffVisibleCount(12)).toBe(5);
     expect(sanitizeTopStaffVisibleCount(undefined)).toBe(5);
   });
+
+  it("teamPanelView: mặc định rank, đọc share đã lưu, giá trị lạ về rank, đổi thì persist", async () => {
+    const first = renderHook(() => useReportViewerPreferences());
+    expect(first.result.current.teamPanelView).toBe("rank");
+    first.unmount();
+
+    window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ teamPanelView: "share" }));
+    const second = renderHook(() => useReportViewerPreferences());
+    expect(second.result.current.teamPanelView).toBe("share");
+    second.unmount();
+
+    window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ teamPanelView: "pie" }));
+    const third = renderHook(() => useReportViewerPreferences());
+    expect(third.result.current.teamPanelView).toBe("rank");
+
+    act(() => {
+      third.result.current.setTeamPanelView("share");
+    });
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem(REPORT_PREFS_STORAGE_KEY) || "{}");
+      expect(saved.teamPanelView).toBe("share");
+    });
+    third.unmount();
+  });
 });

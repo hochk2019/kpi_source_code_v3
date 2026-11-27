@@ -70,6 +70,15 @@ export function sanitizeTopStaffMetric(value) {
 }
 
 /**
+ * Sanitizes team panel view mode (slice 2.4b): ranked list vs share donut
+ * @param {string} value - Input value
+ * @returns {string} Valid view mode (rank | share)
+ */
+export function sanitizeTeamPanelView(value) {
+  return value === "share" ? "share" : "rank";
+}
+
+/**
  * Sanitizes visible count for top staff display
  * @param {string|number} value - Input value
  * @returns {number|string} Valid count or "auto"
@@ -349,6 +358,9 @@ export function useReportViewerPreferences() {
   const [topStaffVisibleCount, setTopStaffVisibleCount] = useState(() =>
     sanitizeTopStaffVisibleCount(storedPrefs.topStaffVisibleCount),
   );
+  const [teamPanelView, setTeamPanelView] = useState(() =>
+    sanitizeTeamPanelView(storedPrefs.teamPanelView),
+  );
 
   const storedColumnPrefs = useMemo(
     () => sanitizeColumnVisibility(storedPrefs.columns),
@@ -398,6 +410,7 @@ export function useReportViewerPreferences() {
       teamSortKey,
       topStaffMetric,
       topStaffVisibleCount,
+      teamPanelView,
       columns: exportColumns,
       ruleId: selectedRuleId,
       adjustmentPageSize,
@@ -423,6 +436,7 @@ export function useReportViewerPreferences() {
     teamSortKey,
     topStaffMetric,
     topStaffVisibleCount,
+    teamPanelView,
     exportColumns,
     selectedRuleId,
     adjustmentPageSize,
@@ -605,6 +619,8 @@ export function useReportViewerPreferences() {
     setTeamSortKey,
     topStaffVisibleCount,
     setTopStaffVisibleCount,
+    teamPanelView,
+    setTeamPanelView,
     columnVisibility,
     exportColumns,
     handleToggleColumnVisibility,

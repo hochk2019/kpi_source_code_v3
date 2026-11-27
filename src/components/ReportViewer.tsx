@@ -97,6 +97,8 @@ export default function ReportViewer({
     setTopStaffMetric,
     topStaffVisibleCount,
     setTopStaffVisibleCount,
+    teamPanelView,
+    setTeamPanelView,
     columnVisibility,
     exportColumns,
     handleToggleColumnVisibility,
@@ -647,6 +649,8 @@ export default function ReportViewer({
             onTopStaffMetricChange={setTopStaffMetric}
             topStaffVisibleCount={topStaffVisibleCount}
             onTopStaffVisibleCountChange={setTopStaffVisibleCount}
+            teamPanelView={teamPanelView}
+            onTeamPanelViewChange={setTeamPanelView}
             onSelectStaff={handleSelectStaffFromOverview}
             onSelectTeam={handleSelectTeamFromOverview}
           />

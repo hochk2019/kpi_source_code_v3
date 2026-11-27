@@ -159,4 +159,43 @@ describe("TeamKpiPanel", () => {
     fireEvent.click(screen.getAllByTestId("ranked-row-name").find((el) => el.textContent === "Team X").closest("button"));
     expect(onSelectTeam.mock.calls[0][0].key).toBe("team x");
   });
+
+  it("mặc định viewMode rank: không có donut, có ranked rows", () => {
+    render(<TeamKpiPanel teamList={teamList} onSelectTeam={vi.fn()} />);
+    expect(screen.queryByTestId("team-share-donut")).toBeNull();
+    expect(screen.getAllByTestId("ranked-row-name").length).toBe(2);
+  });
+
+  it("bấm nút Tỷ trọng gọi onViewModeChange với share", () => {
+    const onViewModeChange = vi.fn();
+    render(<TeamKpiPanel teamList={teamList} onSelectTeam={vi.fn()} viewMode="rank" onViewModeChange={onViewModeChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Tỷ trọng" }));
+    expect(onViewModeChange).toHaveBeenCalledWith("share");
+  });
+
+  it("viewMode share: hiển thị donut + legend với tỷ trọng, không có ranked rows", () => {
+    render(<TeamKpiPanel teamList={teamList} onSelectTeam={vi.fn()} viewMode="share" />);
+    expect(screen.getByTestId("team-share-donut")).toBeTruthy();
+    expect(screen.queryAllByTestId("ranked-row-name").length).toBe(0);
+    const legendNames = screen.getAllByTestId("team-share-legend-name").map((el) => el.textContent);
+    expect(legendNames).toEqual(["Team X", "Team Y"]);
+    expect(screen.getByText("57,1%")).toBeTruthy();
+    expect(screen.getByText("42,9%")).toBeTruthy();
+  });
+
+  it("viewMode share: click legend row gọi onSelectTeam với team đó", () => {
+    const onSelectTeam = vi.fn();
+    render(<TeamKpiPanel teamList={teamList} onSelectTeam={onSelectTeam} viewMode="share" />);
+    fireEvent.click(screen.getAllByTestId("team-share-legend-name").find((el) => el.textContent === "Team Y").closest("button"));
+    expect(onSelectTeam.mock.calls[0][0].key).toBe("team y");
+  });
+
+  it("viewMode share: tổng KPI = 0 hiển thị trạng thái trống", () => {
+    const zeroTeams = [
+      { key: "team x", name: "Team X", stats: { kpi: 0, decls: 3 }, members: [] },
+    ];
+    render(<TeamKpiPanel teamList={zeroTeams} onSelectTeam={vi.fn()} viewMode="share" />);
+    expect(screen.queryByTestId("team-share-donut")).toBeNull();
+    expect(screen.getByText(/Chưa có điểm KPI/)).toBeTruthy();
+  });
 });
