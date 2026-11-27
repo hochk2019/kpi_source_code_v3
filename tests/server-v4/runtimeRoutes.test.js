@@ -813,6 +813,15 @@ describe('server-v4 runtime routes', () => {
             appliedCount: 0,
             totalsByCategory: expect.any(Object),
           }),
+          companyInsights: {
+            companies: [],
+            companyCount: 0,
+            newCompanyCount: 0,
+            newCompanies: [],
+            loaiHinh: [],
+            importCount: 0,
+            exportCount: 0,
+          },
           companies: {
             staff: [
               expect.objectContaining({

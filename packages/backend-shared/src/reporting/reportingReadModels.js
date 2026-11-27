@@ -1,4 +1,5 @@
 import { aggregateLegacyCompanies, buildLegacyReportData } from './legacyReportingBridge.js';
+import { buildCompanyInsights } from '../../../../shared/companyInsights.js';
 
 const DEFAULT_SCHEDULE_TIME = '08:00';
 const VALID_SCHEDULE_FORMATS = new Set(['excel', 'pdf']);
@@ -27,6 +28,10 @@ export function buildReportingReadModels(rowsInput, options = {}) {
       trend: report?.trend || { series: [], teamSeries: [], comparison: null, topTeams: [] },
       adjustments: normalizeAdjustments(report?.adjustments),
       companies: buildSummaryCompanyGroups(report),
+      companyInsights: buildCompanyInsights(normalizeRowList(rowsInput), {
+        from: normalizeText(report?.range?.from) || normalizeText(options.from),
+        to: normalizeText(report?.range?.to) || normalizeText(options.to),
+      }),
     },
     staff: {
       range: report?.range || { from: '', to: '' },

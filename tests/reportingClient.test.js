@@ -368,10 +368,51 @@ describe("reportingClient", () => {
     expect("serverOnly" in report.teams.byKey.get("blue-team")).toBe(false);
   });
 
+  it("whitelists server-side companyInsights into the reporting view model", () => {
+    const report = buildReportingViewModel({
+      summary: {
+        range: { from: "2026-02-01", to: "2026-02-28" },
+        companyInsights: {
+          companies: [
+            { mst: "0101234567", name: "Cong ty A", decls: 3, isNew: true, kpi: 4.5, serverSecret: "drop" },
+          ],
+          companyCount: 1,
+          newCompanyCount: 1,
+          newCompanies: [
+            { mst: "0101234567", name: "Cong ty A", firstDate: "2026-02-10", decls: 3, extra: "drop" },
+          ],
+          loaiHinh: [{ code: "B11", decls: 2, extra: "drop" }],
+          importCount: 2,
+          exportCount: 1,
+          unexpectedTopLevel: "drop",
+        },
+      },
+    });
+
+    expect(report.companyInsights).toEqual({
+      companies: [{ mst: "0101234567", name: "Cong ty A", decls: 3, isNew: true, kpi: 4.5 }],
+      companyCount: 1,
+      newCompanyCount: 1,
+      newCompanies: [{ mst: "0101234567", name: "Cong ty A", firstDate: "2026-02-10", decls: 3 }],
+      loaiHinh: [{ code: "B11", decls: 2 }],
+      importCount: 2,
+      exportCount: 1,
+    });
+  });
+
   it("creates an empty safe fallback model", () => {
     const report = createEmptyReportingViewModel({ from: "2026-03-01", to: "2026-03-31" }, null);
 
     expect(report.range).toEqual({ from: "2026-03-01", to: "2026-03-31" });
+    expect(report.companyInsights).toEqual({
+      companies: [],
+      companyCount: 0,
+      newCompanyCount: 0,
+      newCompanies: [],
+      loaiHinh: [],
+      importCount: 0,
+      exportCount: 0,
+    });
     expect("rows" in report).toBe(false);
     expect("keysHash" in report.staff).toBe(false);
     expect("keysHash" in report.teams).toBe(false);

@@ -103,9 +103,15 @@ vi.mock("@/components/ExportAuditReport", () => ({
   default: () => <div data-testid="export-audit-report" />,
 }));
 
+const mockRefreshDeclRows = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+
 vi.mock("@/lib/storeRuntime.js", async (importOriginal) => {
   const actual = await importOriginal();
-  return { ...actual, getDeclRows: () => mockDeclRows.rows };
+  return {
+    ...actual,
+    getDeclRows: () => mockDeclRows.rows,
+    refreshDeclRowsFromServer: mockRefreshDeclRows,
+  };
 });
 
 vi.mock("@/designSystem/hooks.js", () => ({
@@ -208,14 +214,22 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
     { cong_ty: "Công ty Bình Minh", mst: "0107654321", staff: "Bình", team: "Team Y", decls: 5, kpi: 25, loai_hinh: "B11" },
   ];
 
-  function seedDeclRowsInPeriod() {
-    const now = new Date();
-    const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-15`;
-    mockDeclRows.rows = [
-      { mst: "0101234567", cong_ty: "Công ty An Phát", date: iso, loai_hinh: "E31" },
-      { mst: "0101234567", cong_ty: "Công ty An Phát", date: iso, loai_hinh: "E31" },
-      { mst: "0107654321", cong_ty: "Công ty Bình Minh", date: iso, loai_hinh: "B11" },
-    ];
+  // Server-side insights: overview đọc companyInsights do read model server trả về
+  // (khách cũng nhận được), KHÔNG tính từ rows tờ khai thô trong trình duyệt —
+  // vì vậy các test dưới đây cố tình để mockDeclRows rỗng.
+  function seedCompanyInsightsInPeriod() {
+    mockReport.companyInsights = {
+      companies: [
+        { mst: "0101234567", name: "Công ty An Phát", decls: 2, isNew: false, kpi: 40 },
+        { mst: "0107654321", name: "Công ty Bình Minh", decls: 1, isNew: false, kpi: 25 },
+      ],
+      companyCount: 2,
+      newCompanyCount: 0,
+      newCompanies: [],
+      loaiHinh: [{ code: "E31", decls: 2 }, { code: "B11", decls: 1 }],
+      importCount: 1,
+      exportCount: 2,
+    };
   }
 
   beforeEach(() => {
@@ -223,11 +237,27 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
     mockReport.companies.rows = COMPANY_ROWS.map((row) => ({ ...row }));
     mockReport.companies.groups = [];
     mockDeclRows.rows = [];
+    mockRefreshDeclRows.mockClear();
   });
 
   afterEach(() => {
     mockReport.companies.rows = [];
     mockDeclRows.rows = [];
+    delete mockReport.companyInsights;
+  });
+
+  it("không tải rows tờ khai thô về trình duyệt khi mở báo cáo (insights do server tính)", () => {
+    seedCompanyInsightsInPeriod();
+    renderWithUrl("");
+    expect(mockRefreshDeclRows).not.toHaveBeenCalled();
+  });
+
+  it("overview hiển thị panel doanh nghiệp từ server insights kể cả khi browser không có rows thô", () => {
+    seedCompanyInsightsInPeriod();
+    renderWithUrl("");
+    const names = screen.getAllByTestId("ranked-row-name").map((el) => el.textContent);
+    expect(names.some((text) => text.includes("An Phát"))).toBe(true);
+    expect(names.some((text) => text.includes("Bình Minh"))).toBe(true);
   });
 
   it("view staff summary hiển thị bảng doanh nghiệp có dữ liệu (regression mode company chết)", () => {
@@ -237,7 +267,7 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
   });
 
   it("click công ty ở overview chuyển sang view staff, chỉ còn dòng của MST đó", () => {
-    seedDeclRowsInPeriod();
+    seedCompanyInsightsInPeriod();
     renderWithUrl("");
     const row = screen
       .getAllByTestId("ranked-row-name")
@@ -249,7 +279,7 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
   });
 
   it("sau click-through có chip lọc MST; bấm xoá khôi phục đủ các dòng", () => {
-    seedDeclRowsInPeriod();
+    seedCompanyInsightsInPeriod();
     renderWithUrl("");
     const row = screen
       .getAllByTestId("ranked-row-name")

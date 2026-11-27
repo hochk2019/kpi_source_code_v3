@@ -347,6 +347,51 @@ function toCompanyGroups(input) {
   };
 }
 
+function toCompanyInsightRow(input) {
+  const source = isRecord(input) ? input : {};
+  const row = {
+    mst: normalizeText(source.mst),
+    name: normalizeText(source.name),
+    decls: Number(source.decls) || 0,
+    isNew: source.isNew === true,
+  };
+  if (Number.isFinite(Number(source.kpi))) {
+    row.kpi = Number(source.kpi);
+  }
+  return row;
+}
+
+function toNewCompanyInsight(input) {
+  const source = isRecord(input) ? input : {};
+
+  return {
+    mst: normalizeText(source.mst),
+    name: normalizeText(source.name),
+    firstDate: normalizeText(source.firstDate),
+    decls: Number(source.decls) || 0,
+  };
+}
+
+function toCompanyInsights(input) {
+  const source = isRecord(input) ? input : {};
+
+  return {
+    companies: (Array.isArray(source.companies) ? source.companies : []).map(toCompanyInsightRow),
+    companyCount: Number(source.companyCount) || 0,
+    newCompanyCount: Number(source.newCompanyCount) || 0,
+    newCompanies: (Array.isArray(source.newCompanies) ? source.newCompanies : []).map(toNewCompanyInsight),
+    loaiHinh: (Array.isArray(source.loaiHinh) ? source.loaiHinh : []).map((item) => {
+      const itemSource = isRecord(item) ? item : {};
+      return {
+        code: normalizeText(itemSource.code),
+        decls: Number(itemSource.decls) || 0,
+      };
+    }),
+    importCount: Number(source.importCount) || 0,
+    exportCount: Number(source.exportCount) || 0,
+  };
+}
+
 function toLicenseSummary(stats) {
   if (!isRecord(stats) || !Array.isArray(stats.licenseCodes)) {
     return "";
@@ -482,6 +527,7 @@ export function createEmptyReportingViewModel(range = {}, currentRules = null) {
     range: toRange(range),
     rules: toRuleReference(null, currentRules),
     companies: toCompanyGroups(null),
+    companyInsights: toCompanyInsights(null),
     staff: createKeyedCollection([]),
     teams: createKeyedCollection([]),
   };
@@ -569,6 +615,7 @@ export function buildReportingViewModel({ meta, summary, staff, teams, currentRu
     range: toRange(summaryData.range),
     rules: toRuleReference(summaryData.ruleSet, currentRules),
     companies: toCompanyGroups(summaryData.companies),
+    companyInsights: toCompanyInsights(summaryData.companyInsights),
     staff: createKeyedCollection(staffItems),
     teams: createKeyedCollection(teamItems),
   };

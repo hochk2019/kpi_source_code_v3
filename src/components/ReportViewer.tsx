@@ -5,8 +5,6 @@ import "../print.css";
 
 import {
   normalizeStr,
-  getDeclRows,
-  refreshDeclRowsFromServer,
   KPI_ADJUSTMENTS_KEY,
   DECL_KEY,
   MST_KEY,
@@ -40,7 +38,6 @@ import { ReportViewerExportMenu } from "@/components/reporting/ReportViewerExpor
 import { ReportViewTabs } from "@/components/reporting/ReportViewTabs.jsx";
 import { resolveReportView, readReportViewParam, writeReportViewParam } from "@/components/reporting/reportViews.js";
 import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
-import { buildCompanyInsights } from "@/components/reporting/companyInsights.js";
 
 const ExportAuditReportEmbedded = React.lazy(() => import("@/components/ExportAuditReport"));
 
@@ -243,22 +240,10 @@ export default function ReportViewer({
     schedulesEnabled: currentUser?.username !== 'guest',
   });
 
-  // Task 2.5: company insights tính trong trình duyệt từ chính rows mà báo cáo đã đọc.
-  // Memo theo `report`: mỗi lần read model refetch (kể cả khi DECL_KEY đổi qua
-  // debouncedRefresh → bumpVersion) thì rows browser cũng đã được refreshSharedKeys
-  // cập nhật trước đó, nên insights luôn đi cùng nhịp với báo cáo.
-  const companyInsights = useMemo(() => {
-    const rows = getDeclRows();
-    const companyKpi: Record<string, number> = {};
-    const companyRows = (report.companies as unknown as Record<string, unknown>).rows;
-    if (Array.isArray(companyRows)) {
-      for (const row of companyRows as Array<{ mst?: string; kpi?: number }>) {
-        const mst = normalizeStr(row?.mst);
-        if (mst && Number.isFinite(row?.kpi)) companyKpi[mst] = row.kpi as number;
-      }
-    }
-    return buildCompanyInsights(rows, { from, to, companyKpi });
-  }, [report, from, to]);
+  // Task 2.5 (server-side): company insights do server tính trong read model —
+  // khách read-only cũng nhận được mà không cần tải rows tờ khai thô về trình duyệt.
+  // `report.companyInsights` luôn có trong view model (empty shape khi chưa tải).
+  const companyInsights = (report as unknown as Record<string, unknown>).companyInsights ?? null;
 
   useEffect(() => {
     setRuleCollection(loadRuleSets());
@@ -281,15 +266,8 @@ export default function ReportViewer({
     };
   }, []);
 
-  // Task 2.5: trang báo cáo cần rows tờ khai thô cho company insights (+ fallback
-  // assignmentCoverage). Theo kiến trúc shared-sync, khóa nặng do từng trang tự nạp
-  // khi mở — không có lệnh nạp này thì cache browser rỗng và panel doanh nghiệp trống.
-  // Nạp xong, subscription DECL_KEY (bên dưới) bắn debouncedRefresh → bumpVersion →
-  // memo companyInsights tính lại. Lỗi mạng bị nuốt: báo cáo server vẫn hoạt động.
-  useEffect(() => {
-    refreshDeclRowsFromServer().catch(() => {});
-  }, []);
-
+  // Subscription DECL_KEY: khi dữ liệu tờ khai đổi (tab khác import), cache browser
+  // cập nhật → refetch read model server (server tự tính lại cả company insights).
   useEffect(() => {
     const unsubscribeDeclarations = subscribeStorage(DECL_KEY, debouncedRefresh);
 

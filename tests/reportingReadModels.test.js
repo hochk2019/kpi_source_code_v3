@@ -120,4 +120,52 @@ describe('reportingReadModels shared bridge', () => {
     expect(result.items[0]).toEqual(expect.objectContaining({ period: '2026-02' }));
     expect(result.items[1]).toEqual(expect.objectContaining({ period: '2026-01' }));
   });
+
+  it('tinh companyInsights phia server tu toan bo rows dau vao trong ky', async () => {
+    buildLegacyReportDataMock.mockImplementation((rows, options = {}) => ({
+      summary: { decls: rows.length, kpi: 0 },
+      staff: { list: [], keysHash: '' },
+      teams: { list: [], keysHash: '' },
+      range: { from: options.from || '', to: options.to || '' },
+      rules: options.rules || { id: 'default', name: 'Default KPI' },
+      trend: { series: [], teamSeries: [], comparison: null, topTeams: [] },
+      adjustments: {},
+    }));
+    aggregateLegacyCompaniesMock.mockReturnValue([]);
+
+    const { buildReportingReadModels } = await import('../packages/backend-shared/src/reporting/reportingReadModels.js');
+
+    const result = buildReportingReadModels(
+      [
+        { mst: 'MST1', cong_ty: 'Cong ty A', date: '2026-02-10', loai_hinh: 'B11', so_tk: '100', kpi: 1 },
+        { mst: 'MST1', cong_ty: 'Cong ty A', date: '2026-02-12', loai_hinh: 'A12', so_tk: '101', kpi: 1 },
+        { mst: 'MST2', cong_ty: 'Cong ty B', date: '2025-12-05', loai_hinh: 'B11', so_tk: '102', kpi: 1 },
+        { mst: 'MST2', cong_ty: 'Cong ty B', date: '2026-02-03', loai_hinh: 'B11', so_tk: '103', kpi: 1 },
+      ],
+      {
+        roster: { version: 1, teams: [] },
+        rules: { id: 'legacy-kpi', name: 'Legacy KPI' },
+        from: '2026-02-01',
+        to: '2026-02-28',
+        adjustments: [],
+      }
+    );
+
+    const insights = result.summary.companyInsights;
+    expect(insights).toBeDefined();
+    expect(insights.companyCount).toBe(2);
+    // MST1 xuat hien dau tien trong ky => moi; MST2 da co tu 2025 => khong moi
+    expect(insights.newCompanyCount).toBe(1);
+    expect(insights.newCompanies[0]).toEqual(expect.objectContaining({ mst: 'MST1', firstDate: '2026-02-10', decls: 2 }));
+    // sap xep theo so to khai giam dan: MST1 (2) truoc MST2 (1)
+    expect(insights.companies.map((row) => row.mst)).toEqual(['MST1', 'MST2']);
+    expect(insights.companies[0]).toEqual(expect.objectContaining({ isNew: true, decls: 2, kpi: 2 }));
+    expect(insights.companies[1]).toEqual(expect.objectContaining({ isNew: false, decls: 1 }));
+    // loai hinh trong ky: B11 x2, A12 x1 (row MST2 truoc ky khong tinh)
+    expect(insights.loaiHinh).toEqual([
+      { code: 'B11', decls: 2 },
+      { code: 'A12', decls: 1 },
+    ]);
+    expect(insights.importCount + insights.exportCount).toBe(3);
+  });
 });
