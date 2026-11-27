@@ -103,10 +103,10 @@ function normalizeNote(value: unknown): string {
 }
 
 const CONTROL_CLASS =
-  "w-full rounded-xl border border-ds-border-subtle bg-ds-surface-base px-3 py-2 text-sm text-ds-text-primary shadow-sm placeholder-ds-text-muted focus:border-primary/50 focus:bg-ds-surface-card focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all";
+  "w-full rounded-xl border border-ds-border-subtle bg-ds-surface-base px-3 py-2 text-sm text-ds-text-primary shadow-sm placeholder-ds-text-muted focus:border-primary/50 focus:bg-ds-surface-card focus:outline-none focus:ring-2 focus:ring-primary/20 transition-colors";
 
 const CONTROL_CLASS_COMPACT =
-  "w-full rounded-xl border border-ds-border-subtle bg-ds-surface-base px-2 py-1.5 text-sm text-ds-text-primary shadow-sm placeholder-ds-text-muted focus:border-primary/50 focus:bg-ds-surface-card focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all";
+  "w-full rounded-xl border border-ds-border-subtle bg-ds-surface-base px-2 py-1.5 text-sm text-ds-text-primary shadow-sm placeholder-ds-text-muted focus:border-primary/50 focus:bg-ds-surface-card focus:outline-none focus:ring-2 focus:ring-primary/20 transition-colors";
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
@@ -559,7 +559,7 @@ export default function AuditLog({ currentUser }: AuditLogProps) {
     <div className="audit-log-view space-y-6">
       {/* Master Header */}
       <div className="group/hq-header relative mb-6">
-        <div className="relative overflow-hidden rounded-2xl border border-ds-border-subtle bg-ds-surface-card p-6 shadow-sm backdrop-blur-md transition-all duration-300 hover:border-ds-accent/20 hover:bg-ds-surface-card">
+        <div className="relative overflow-hidden rounded-2xl border border-ds-border-subtle bg-ds-surface-card p-6 shadow-sm backdrop-blur-md transition-colors duration-300 hover:border-ds-accent/20 hover:bg-ds-surface-card">
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-ds-surface-base via-transparent to-primary/5" />
           <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex flex-col gap-1.5 max-w-2xl">

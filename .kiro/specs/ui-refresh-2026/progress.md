@@ -1,3 +1,16 @@
+## Task 1.4 — Primitives va motion (xong)
+
+- Button: transition-all -> transition tuong minh [background-color,border-color,color,transform] voi duration token --ds-duration-press (120ms), them active:scale-[0.97] press feedback; focus ring focus-visible giu nguyen.
+- Popover/dropdown/select: enter zoom tu scale(0.96) + opacity 0 (zoom-in-95 -> zoom-in-96 chi o trang thai open), duration theo trang thai — open 200ms (--ds-duration-md) voi ease --ds-ease-out, closed 150ms (--ds-duration-fast). Transform-origin radix giu nguyen co san.
+- Tooltip: giu duration-150 ca hai chieu; provider mac dinh delayDuration 300 + skipDelayDuration 300 (truoc la 0 — tooltip hien ngay lap tuc, kho chiu khi di chuot qua hang loat icon); caller van override duoc qua props.
+- Dialog: giu centered translate; duration tach theo trang thai — enter 200ms, exit 150ms (truoc la duration-200 khong phan biet chieu); overlay cung open 200/closed 150.
+- transition-all: thay het 35 cho con lai trong src + 1 cho `transition: all 0.25s ease` cua .ds-tab-trigger trong App.css. Quy tac thay: chi doi mau -> transition-colors; doi shadow/ring -> transition-[color,background-color,border-color,box-shadow]; progress bar -> transition-[width]; tab trigger -> danh sach 3 thuoc tinh mau tuong minh.
+- Reduced-motion theo spec: khong diet animation bang 0.01ms nhu khoi cu ma bo transform cua enter/exit radix qua 8 bien --tw-enter/exit-{translate-x,translate-y,scale,rotate}, giu opacity fade; transition van rut ve 0.01ms, scroll-behavior auto. Drawer da co xu ly reduced-motion rieng (animation: none) tu task 1.2c nen khong bi anh huong.
+- Phat hien ky thuat: tw-animate-css doc --tw-duration/--tw-ease lam fallback cho animation duration/easing, nen class duration-*/ease-* cua Tailwind v4 dieu khien duoc ca animation — khong can viet utility rieng.
+- Doi chieu bang motion muc 7 cua kpi-ui-craft: press 120ms trong nguong 100-160; tooltip 150 trong 125-200; dropdown/select 200/150 trong 150-250; dialog 200/150 trong 200-350; exit nhanh hon enter dung quy tac; reduced-motion bo movement giu opacity — khong con hang nao mo.
+- Nghiem thu: grep gate `git grep -n -E "transition-all|transition:\s*all" -- src` khong con ket qua; vitest 13/13 file nguoi dung primitives (shellPrimitives, appShellFrame, commandCenter, ExportAuditReport, hqAgency x3, accountManager x2, InfoTooltip, ExportDropdown, accountDialogs x2) 54/54 test xanh + 4 file module khac 20/20; typecheck xanh; lint 0 loi (44 warning co san, khong phat sinh).
+- test:safe (20261127-123518): 2232 pass / 5 fail / 9 skip — 5 fail thuoc dung 3 file co san da theo doi (v4SavePaths x2 bead cng-flxh, importWorkspace.contrast bead cng-zoxx), khong phat sinh loi moi nao so voi baseline 1.3 (2230/7: 2 test stale da xanh lai tu task 1.3, gio con dung 5 fail co san).
+
 ## Task 1.3 — Khung trang phang + mot ten moi trang (xong)
 
 - Slice A: `.ds-panel` phang (khong vien/radius/shadow/nen), `.ds-app-shell__content` nhan `padding-inline: var(--ds-page-gutter)`, bo gap grid thua. `PageLayout` trong shell: khong header, khong padding main; actions+meta mot hang `page-layout__subhead` (actions ben phai, chi render khi co); meta render o ca hai che do shell/ngoai shell (lo hong Slice A phat hien nho test).

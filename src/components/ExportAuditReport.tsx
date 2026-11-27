@@ -309,7 +309,7 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
               type="date"
               value={formState.from}
               onChange={handleFormChange('from')}
-              className="rounded-lg border border-ds-border-subtle bg-ds-surface-base px-3 py-2 text-sm transition-all focus:border-ds-accent focus:bg-ds-surface-card focus:ring-2 focus:ring-ds-accent/20 outline-none"
+              className="rounded-lg border border-ds-border-subtle bg-ds-surface-base px-3 py-2 text-sm transition-colors focus:border-ds-accent focus:bg-ds-surface-card focus:ring-2 focus:ring-ds-accent/20 outline-none"
             />
           </div>
           <div className="flex flex-col gap-1.5 pt-2">
@@ -318,7 +318,7 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
               type="date"
               value={formState.to}
               onChange={handleFormChange('to')}
-              className="rounded-lg border border-ds-border-subtle bg-ds-surface-base px-3 py-2 text-sm transition-all focus:border-ds-accent focus:bg-ds-surface-card focus:ring-2 focus:ring-ds-accent/20 outline-none"
+              className="rounded-lg border border-ds-border-subtle bg-ds-surface-base px-3 py-2 text-sm transition-colors focus:border-ds-accent focus:bg-ds-surface-card focus:ring-2 focus:ring-ds-accent/20 outline-none"
             />
           </div>
           <div className="flex flex-col gap-1.5 pt-2">
@@ -327,7 +327,7 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
               <select
                 value={formState.kind}
                 onChange={handleFormChange('kind')}
-                className="w-full appearance-none rounded-lg border border-ds-border-subtle bg-ds-surface-base px-3 py-2 pr-8 text-sm transition-all focus:border-ds-accent focus:bg-ds-surface-card focus:ring-2 focus:ring-ds-accent/20 outline-none"
+                className="w-full appearance-none rounded-lg border border-ds-border-subtle bg-ds-surface-base px-3 py-2 pr-8 text-sm transition-colors focus:border-ds-accent focus:bg-ds-surface-card focus:ring-2 focus:ring-ds-accent/20 outline-none"
               >
                 {availableKinds.map((kind) => (
                   <option key={kind} value={kind}>{kind === 'all' ? t('export.filter.allReports') : kind}</option>
@@ -344,7 +344,7 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
                 placeholder={t('export.filter.searchPlaceholder')}
                 value={formState.search}
                 onChange={handleFormChange('search')}
-                className="w-full rounded-lg border border-ds-border-subtle bg-ds-surface-base pl-9 pr-3 py-2 text-sm transition-all focus:border-ds-accent focus:bg-ds-surface-card focus:ring-2 focus:ring-ds-accent/20 outline-none"
+                className="w-full rounded-lg border border-ds-border-subtle bg-ds-surface-base pl-9 pr-3 py-2 text-sm transition-colors focus:border-ds-accent focus:bg-ds-surface-card focus:ring-2 focus:ring-ds-accent/20 outline-none"
               />
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ds-text-muted" />
             </div>
@@ -353,7 +353,7 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-ds-accent px-5 py-2 text-sm font-semibold text-ds-text-inverse shadow-sm shadow-ds-accent/20 transition-all hover:bg-ds-accent-strong hover:shadow disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-ds-accent px-5 py-2 text-sm font-semibold text-ds-text-inverse shadow-sm shadow-ds-accent/20 transition-[color,background-color,border-color,box-shadow] hover:bg-ds-accent-strong hover:shadow disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <span className="inline-block h-4 w-4 rounded-full border-2 border-ds-text-inverse/20 border-t-ds-text-inverse animate-spin mr-1" />
@@ -363,7 +363,7 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-ds-border-subtle bg-ds-surface-card px-5 py-2 text-sm font-medium text-ds-text-secondary shadow-sm transition-all hover:bg-ds-surface-muted hover:text-ds-text-primary"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-ds-border-subtle bg-ds-surface-card px-5 py-2 text-sm font-medium text-ds-text-secondary shadow-sm transition-colors hover:bg-ds-surface-muted hover:text-ds-text-primary"
             >
               <RotateCcw className="h-4 w-4" />
               {t('export.filter.reset')}
@@ -381,7 +381,7 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
       {/* Analytics Dashboard Grid */}
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
         {/* Metric Card 1 */}
-        <div className="group relative overflow-hidden rounded-xl border border-ds-border-subtle bg-ds-surface-card p-5 shadow-sm transition-all hover:border-ds-accent/30 hover:shadow-md">
+        <div className="group relative overflow-hidden rounded-xl border border-ds-border-subtle bg-ds-surface-card p-5 shadow-sm transition-[color,background-color,border-color,box-shadow] hover:border-ds-accent/30 hover:shadow-md">
           <div className="absolute -right-6 -top-6 text-ds-surface-muted group-hover:text-ds-accent/10 transition-colors">
             <Download className="h-24 w-24" strokeWidth={1} />
           </div>
@@ -400,7 +400,7 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
         </div>
 
         {/* Metric Card 2 */}
-        <div className="group relative overflow-hidden rounded-xl border border-ds-border-subtle bg-ds-surface-card p-5 shadow-sm transition-all hover:border-ds-accent/30 hover:shadow-md">
+        <div className="group relative overflow-hidden rounded-xl border border-ds-border-subtle bg-ds-surface-card p-5 shadow-sm transition-[color,background-color,border-color,box-shadow] hover:border-ds-accent/30 hover:shadow-md">
           <div className="absolute -right-6 -top-6 text-ds-surface-muted group-hover:text-ds-accent/10 transition-colors">
             <Globe className="h-24 w-24" strokeWidth={1} />
           </div>

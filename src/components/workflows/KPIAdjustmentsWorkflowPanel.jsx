@@ -24,14 +24,14 @@ export default function KPIAdjustmentsWorkflowPanel({ currentUser = null, onNavi
           <button
             type="button"
             onClick={() => onNavigate?.("reports", "dashboard")}
-            className="px-4 py-2 rounded-xl border border-gray-200 bg-white/80 hover:bg-teal-50 text-sm font-medium text-gray-700 transition-all shadow-sm"
+            className="px-4 py-2 rounded-xl border border-gray-200 bg-white/80 hover:bg-teal-50 text-sm font-medium text-gray-700 transition-colors shadow-sm"
           >
             Tác động KPI
           </button>
           <button
             type="button"
             onClick={() => onNavigate?.("reports", "export")}
-            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-sm font-medium text-white transition-all shadow-sm shadow-teal-500/20"
+            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-sm font-medium text-white transition-colors shadow-sm shadow-teal-500/20"
           >
             Mở Report Center
           </button>

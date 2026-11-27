@@ -171,7 +171,7 @@ export default function AccountCreateFormPanel({
         <div className="md:col-span-2 flex flex-wrap gap-3 mt-4 pt-4 border-t border-slate-200/40 dark:border-slate-700/40">
           <button
             type="submit"
-            className="rounded-xl bg-gradient-to-r from-teal-600 to-teal-500 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:from-teal-700 hover:to-teal-600 focus:ring-2 focus:ring-teal-500/50"
+            className="rounded-xl bg-gradient-to-r from-teal-600 to-teal-500 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:from-teal-700 hover:to-teal-600 focus:ring-2 focus:ring-teal-500/50"
             data-tooltip={t('account.createTooltip')}
           >
             {t('common.create')}
@@ -179,7 +179,7 @@ export default function AccountCreateFormPanel({
           <button
             type="button"
             onClick={onReset}
-            className="rounded-xl border border-slate-200/60 bg-white/50 px-5 py-2 text-sm font-medium text-slate-700 shadow-sm transition-all hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-800/50 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded-xl border border-slate-200/60 bg-white/50 px-5 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-800/50 dark:text-slate-300 dark:hover:bg-slate-800"
             data-tooltip={t('account.resetTooltip')}
           >
             {t('common.reset')}

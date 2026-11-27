@@ -34,7 +34,7 @@ export default function HQAgencyManagerControls({
 }) {
   return (
     <div className="hq-agency-controls mb-6 group/hq-header relative">
-      <div className="relative overflow-hidden rounded-2xl border border-teal-700/10 bg-white/60 p-5 shadow-sm backdrop-blur-md transition-all duration-300 hover:border-teal-700/20 hover:bg-white/80 dark:border-teal-400/20 dark:bg-slate-900/60 dark:hover:bg-slate-900/80">
+      <div className="relative overflow-hidden rounded-2xl border border-teal-700/10 bg-white/60 p-5 shadow-sm backdrop-blur-md transition-colors duration-300 hover:border-teal-700/20 hover:bg-white/80 dark:border-teal-400/20 dark:bg-slate-900/60 dark:hover:bg-slate-900/80">
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-teal-50/40 via-transparent to-primary/5 dark:from-teal-900/20 dark:to-transparent" />
 
         <div className="relative z-10 flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
@@ -109,7 +109,7 @@ export default function HQAgencyManagerControls({
                 <button
                   type="button"
                   onClick={onAddRow}
-                  className="rounded-xl border border-slate-200/60 px-4 py-1.5 text-sm font-medium text-slate-700 bg-white/50 hover:bg-slate-50 transition-all shadow-sm dark:border-slate-700/60 dark:text-slate-200 dark:bg-slate-800/50 dark:hover:bg-slate-800"
+                  className="rounded-xl border border-slate-200/60 px-4 py-1.5 text-sm font-medium text-slate-700 bg-white/50 hover:bg-slate-50 transition-colors shadow-sm dark:border-slate-700/60 dark:text-slate-200 dark:bg-slate-800/50 dark:hover:bg-slate-800"
                 >
                   + Thêm dòng
                 </button>
@@ -118,7 +118,7 @@ export default function HQAgencyManagerControls({
               <button
                 type="button"
                 onClick={onReload}
-                className="rounded-xl border border-slate-200/60 px-4 py-1.5 text-sm font-medium text-slate-700 bg-white/50 hover:bg-slate-50 transition-all shadow-sm dark:border-slate-700/60 dark:text-slate-200 dark:bg-slate-800/50 dark:hover:bg-slate-800"
+                className="rounded-xl border border-slate-200/60 px-4 py-1.5 text-sm font-medium text-slate-700 bg-white/50 hover:bg-slate-50 transition-colors shadow-sm dark:border-slate-700/60 dark:text-slate-200 dark:bg-slate-800/50 dark:hover:bg-slate-800"
               >
                 Tải lại
               </button>
@@ -127,7 +127,7 @@ export default function HQAgencyManagerControls({
                 <button
                   type="button"
                   onClick={onSave}
-                  className="rounded-xl bg-gradient-to-r from-teal-600 to-teal-500 px-5 py-1.5 text-sm font-semibold text-white shadow-sm hover:from-teal-700 hover:to-teal-600 focus:ring-2 focus:ring-teal-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rounded-xl bg-gradient-to-r from-teal-600 to-teal-500 px-5 py-1.5 text-sm font-semibold text-white shadow-sm hover:from-teal-700 hover:to-teal-600 focus:ring-2 focus:ring-teal-500/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   disabled={!hasRows}
                 >
                   Lưu cấu hình
@@ -149,7 +149,7 @@ export default function HQAgencyManagerControls({
           <div className="flex-1 min-w-[200px]">
             <div className="relative">
               <input
-                className="w-full rounded-xl border border-slate-200/60 bg-white/40 px-3 py-1.5 pl-9 text-sm text-slate-800 placeholder-slate-400 focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-800/40 dark:text-slate-200 dark:focus:bg-slate-800 transition-all"
+                className="w-full rounded-xl border border-slate-200/60 bg-white/40 px-3 py-1.5 pl-9 text-sm text-slate-800 placeholder-slate-400 focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-800/40 dark:text-slate-200 dark:focus:bg-slate-800 transition-colors"
                 placeholder="Tìm MST, Công ty..."
                 value={search}
                 onChange={(event) => onSearchChange(event.target.value)}

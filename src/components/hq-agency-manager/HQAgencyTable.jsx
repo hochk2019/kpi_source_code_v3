@@ -138,7 +138,7 @@ export default function HQAgencyTable({
                         <span className="block whitespace-nowrap font-medium">{row.mst}</span>
                       ) : (
                         <input
-                          className="w-full min-w-0 rounded-xl border border-slate-200/60 bg-white/40 px-3 py-1.5 focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-800/40 dark:focus:bg-slate-800 transition-all"
+                          className="w-full min-w-0 rounded-xl border border-slate-200/60 bg-white/40 px-3 py-1.5 focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-800/40 dark:focus:bg-slate-800 transition-colors"
                           value={row.mst}
                           onChange={(event) => onChangeField(rowIndex, "mst", event.target.value)}
                         />
@@ -161,7 +161,7 @@ export default function HQAgencyTable({
                         </span>
                       ) : (
                         <input
-                          className="w-full min-w-0 rounded-xl border border-slate-200/60 bg-white/40 px-3 py-1.5 focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-800/40 dark:focus:bg-slate-800 transition-all"
+                          className="w-full min-w-0 rounded-xl border border-slate-200/60 bg-white/40 px-3 py-1.5 focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-800/40 dark:focus:bg-slate-800 transition-colors"
                           value={row.company}
                           onChange={(event) =>
                             onChangeField(rowIndex, "company", event.target.value)
@@ -179,7 +179,7 @@ export default function HQAgencyTable({
                             </span>
                           ) : (
                             <input
-                              className="w-full min-w-0 rounded-xl border border-slate-200/60 bg-white/40 px-3 py-1.5 focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-800/40 dark:focus:bg-slate-800 transition-all text-sm"
+                              className="w-full min-w-0 rounded-xl border border-slate-200/60 bg-white/40 px-3 py-1.5 focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-800/40 dark:focus:bg-slate-800 transition-colors text-sm"
                               value={row.agent}
                               onChange={(event) =>
                                 onChangeField(rowIndex, "agent", event.target.value)

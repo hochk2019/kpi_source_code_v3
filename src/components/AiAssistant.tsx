@@ -250,11 +250,11 @@ const ASSISTANT_MODES = [
 ];
 
 const CONTROL_CLASS =
-  'rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-sm text-slate-800 shadow-sm transition-all focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-100 dark:focus:bg-slate-800';
+  'rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-sm text-slate-800 shadow-sm transition-colors focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-100 dark:focus:bg-slate-800';
 const CONTROL_CLASS_COMPACT =
-  'rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1 text-sm text-slate-800 shadow-sm transition-all focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-100 dark:focus:bg-slate-800';
+  'rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1 text-sm text-slate-800 shadow-sm transition-colors focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-100 dark:focus:bg-slate-800';
 const SECONDARY_BUTTON_CLASS =
-  'rounded-lg border border-slate-200/60 bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700';
+  'rounded-lg border border-slate-200/60 bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700';
 const SUMMARY_RANGE_OPTIONS = [
   { value: 'this_month', label: t('ai.range.thisMonth') },
   { value: 'last_month', label: t('ai.range.lastMonth') },

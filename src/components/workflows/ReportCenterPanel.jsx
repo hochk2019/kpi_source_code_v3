@@ -47,7 +47,7 @@ export default function ReportCenterPanel({
           <button
             type="button"
             onClick={() => onNavigate?.("adjustments", "publish")}
-            className="px-4 py-2 rounded-xl border border-gray-200 bg-white/80 hover:bg-indigo-50 text-sm font-medium text-gray-700 transition-all shadow-sm"
+            className="px-4 py-2 rounded-xl border border-gray-200 bg-white/80 hover:bg-indigo-50 text-sm font-medium text-gray-700 transition-colors shadow-sm"
           >
             Đối chiếu Điều chỉnh
           </button>
@@ -55,7 +55,7 @@ export default function ReportCenterPanel({
             <button
               type="button"
               onClick={() => onNavigate?.("audit")}
-              className="px-4 py-2 flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-sm font-medium text-white transition-all shadow-sm shadow-indigo-500/20"
+              className="px-4 py-2 flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-sm font-medium text-white transition-colors shadow-sm shadow-indigo-500/20"
             >
               <Download size={14} /> Audit Trail
             </button>

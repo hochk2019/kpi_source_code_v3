@@ -413,7 +413,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
   `pnpm run typecheck:frontend`, `pnpm lint`, `pnpm test:safe`, `pnpm run build:safe`,
   `node .cutover/measure-shell.mjs --phase 1`, screenshots of 4 pages at 1440.
 
-- [ ] **1.4 Primitives and motion** (R7). Difficulty MEDIUM.
+- [x] **1.4 Primitives and motion** (R7). Difficulty MEDIUM.
 
   Files: `src/components/ui/button-variants.js`, `button.tsx`, `popover.tsx`,
   `dropdown-menu.tsx`, `tooltip.tsx`, `select.tsx`, `dialog.tsx`, `tabs.tsx`, `src/App.css`.

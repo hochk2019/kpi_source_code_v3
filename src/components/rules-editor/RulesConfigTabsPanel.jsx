@@ -14,7 +14,7 @@ function ConfigGroupCard({ groupKey, groupConfig, typeOptions, isReadOnly, onGro
   const [isEditing, setIsEditing] = useState(false);
 
   return (
-    <div className={`transition-all rounded-xl border p-4 ${isEditing ? "bg-white shadow-md ring-1 ring-blue-500" : "bg-white/60 backdrop-blur-md shadow-sm"}`}>
+    <div className={`transition-[color,background-color,border-color,box-shadow] rounded-xl border p-4 ${isEditing ? "bg-white shadow-md ring-1 ring-blue-500" : "bg-white/60 backdrop-blur-md shadow-sm"}`}>
       <div className="flex items-start justify-between">
         <div>
           <div className="font-semibold text-gray-900">{groupConfig.title || groupKey}</div>
@@ -87,7 +87,7 @@ function ConfigLicenseCard({ licenseConfig, onLicenseChange, licenseOptions, age
   const [isEditing, setIsEditing] = useState(false);
 
   return (
-    <div className={`transition-all rounded-xl border p-4 ${isEditing ? "bg-white shadow-md ring-1 ring-blue-500" : "bg-white/60 backdrop-blur-md shadow-sm"}`}>
+    <div className={`transition-[color,background-color,border-color,box-shadow] rounded-xl border p-4 ${isEditing ? "bg-white shadow-md ring-1 ring-blue-500" : "bg-white/60 backdrop-blur-md shadow-sm"}`}>
       <div className="flex items-start justify-between">
         <div className="font-semibold text-gray-900">Giấy phép & loại trừ</div>
         {!isReadOnly && (
@@ -146,7 +146,7 @@ function ConfigBonusCard({ rule, handleBonusCoChange, isReadOnly, bonusCoEnabled
   const [isEditing, setIsEditing] = useState(false);
 
   return (
-    <div className={`transition-all rounded-xl border p-4 ${isEditing ? "bg-white shadow-md ring-1 ring-blue-500" : "bg-white/60 backdrop-blur-md shadow-sm"}`}>
+    <div className={`transition-[color,background-color,border-color,box-shadow] rounded-xl border p-4 ${isEditing ? "bg-white shadow-md ring-1 ring-blue-500" : "bg-white/60 backdrop-blur-md shadow-sm"}`}>
       <div className="flex items-start justify-between">
         <div className="font-semibold text-gray-900">Điểm cộng bù C/O</div>
         {!isReadOnly && (

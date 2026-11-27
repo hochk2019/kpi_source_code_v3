@@ -171,7 +171,7 @@ export default function DataHealthStorageOverviewPanel({
           </div>
           <div className="mt-2 h-2 w-full rounded-full bg-gray-200 dark:bg-slate-700">
             <div
-              className="h-2 rounded-full bg-emerald-500 transition-all dark:bg-emerald-400"
+              className="h-2 rounded-full bg-emerald-500 transition-[width] dark:bg-emerald-400"
               style={{ width: `${database.diskUsedPercentWidth ?? 0}%` }}
             />
           </div>
