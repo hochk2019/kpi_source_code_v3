@@ -3,6 +3,17 @@
 Append one block per finished task. After a context reset, read this file and `tasks.md`, then
 continue from the first unticked task.
 
+## Task 1.2c — Drawer navigation duoi 1024px (xong)
+
+- Nut menu 44px o dau top bar (chi hien duoi 1024px): aria-label "Mo menu", aria-expanded theo trang thai.
+- Drawer xay tren primitive Dialog (radix): ghim trai toan chieu cao, rong min(320px, 85vw), nen nav, vach chia nhom, muc nav icon + ten day du cao toi thieu 44px.
+- Dong khi: Escape, cham nen mo, chon mot muc; focus bay vao trong drawer va quay ve nut menu khi dong (radix xu ly).
+- Animation: translateX(-100%) -> 0 bang --ds-duration-slow/--ds-ease-drawer, dong nhanh hon (140ms), tat chuyen dong voi prefers-reduced-motion. overscroll-behavior: contain.
+- Go bo hoan toan accordion compact cu: xoa state expandedSectionId, helper getInitialExpandedSectionId, navPanelIdPrefix; aside chi render o man hinh lon.
+- Quyet dinh: giu nguyen prop currentSection trong interface (callers van truyen) nhung khong destructure vi khong dung.
+- Test: 3 test drawer moi (nut menu + khong accordion, mo/chon/dong, full mode khong nut). Test accordion cu bi thay the dung spec ("remove the old compact accordion code").
+- Nghiem thu: vitest 8/8 shell file, 18/18 nhom shell, typecheck xanh, lint 0 loi, probe trinh duyet 390/768 (xem anh .tmp/ui-refresh/1.2c/).
+
 ## Baseline (2026-11-26, before task 0.1)
 
 - Branch `feat/system-redesign-2026`. Last commits before this spec's work: `289bb27`, `8bc2c32`,

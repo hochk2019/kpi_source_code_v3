@@ -7,7 +7,8 @@ import { BackgroundStatusIndicator } from '@/components/appShell/BackgroundStatu
 import AccountMenu from '@/components/appShell/AccountMenu.tsx';
 
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { Info } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Menu } from 'lucide-react';
 import { t } from '@/lib/i18n.js';
 import { buildAppRailGroups } from '@/lib/appShellNavigation.ts';
 import type { NavSection, TabDefinition } from '@/lib/appShellNavigation.ts';
@@ -31,10 +32,6 @@ interface AppShellFrameProps {
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
-
-function getInitialExpandedSectionId(sections: NavSection[], currentSectionId: string | null): string | null {
-  return currentSectionId || sections[0]?.id || null;
-}
 
 function useCompactShellLayout(query = '(max-width: 1023px)'): boolean {
   const getMatches = React.useCallback(() => {
@@ -76,7 +73,6 @@ export default function AppShellFrame({
   value,
   onValueChange,
   currentTab,
-  currentSection,
   accountAuth = null,
   onLogin,
   onLogout,
@@ -85,34 +81,21 @@ export default function AppShellFrame({
   onOpenCommandCenter,
   children,
 }: AppShellFrameProps) {
-  const currentSectionId = currentSection?.id || null;
   const currentTabLabel = currentTab?.label || t('shell.defaultTabLabel');
   const isCompactLayout = useCompactShellLayout();
-  const navPanelIdPrefix = React.useId();
   const railGroups = React.useMemo(() => buildAppRailGroups(sections.flatMap((section) => section.tabs)), [sections]);
-  const [expandedSectionId, setExpandedSectionId] = React.useState(() =>
-    getInitialExpandedSectionId(sections, currentSectionId),
-  );
+  const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const menuButtonRef = React.useRef(null);
+  const drawerWasOpenRef = React.useRef(false);
 
+  // ui-refresh-2026 task 1.2c: radix khong quan ly focus vi trigger nam ngoai Dialog root;
+  // tu tra focus ve nut menu khi drawer vua dong.
   React.useEffect(() => {
-    if (!sections.length) {
-      setExpandedSectionId(null);
-      return;
+    if (drawerWasOpenRef.current && !drawerOpen) {
+      menuButtonRef.current?.focus();
     }
-
-    const hasExpandedSection = sections.some((section) => section.id === expandedSectionId);
-    if (!hasExpandedSection) {
-      setExpandedSectionId(getInitialExpandedSectionId(sections, currentSectionId));
-    }
-  }, [currentSectionId, expandedSectionId, sections]);
-
-  React.useEffect(() => {
-    if (!isCompactLayout || !currentSectionId) {
-      return;
-    }
-
-    setExpandedSectionId(currentSectionId);
-  }, [currentSectionId, isCompactLayout]);
+    drawerWasOpenRef.current = drawerOpen;
+  }, [drawerOpen]);
 
   return (
     <Tabs
@@ -125,83 +108,8 @@ export default function AppShellFrame({
         className="ds-app-shell__layout"
         data-shell-layout={isCompactLayout ? 'compact' : 'full'}
       >
-        <aside className="ds-app-shell__sidebar" aria-label={t('shell.nav.ariaLabel')}>
-          {isCompactLayout ? (
-            <>
-
-          <div className="ds-app-shell__brand flex items-center justify-between">
-            <div className="flex flex-col">
-              <p className="ds-app-shell__eyebrow">{t('shell.brand.eyebrow')}</p>
-              {/* Tên sản phẩm, không phải tiêu đề trang: h1 duy nhất là tên tab ở thanh trên (cng-6u2). */}
-              <p className="ds-app-shell__brand-title">KPI Command</p>
-            </div>
-            <button
-              className="text-ds-text-muted hover:text-ds-accent transition-colors"
-              title={t('shell.brand.infoTooltip')}
-            >
-              <Info className="w-5 h-5" />
-            </button>
-          </div>
-
-          <div className="ds-app-shell__nav-groups">
-            {sections.map((section) => {
-              const panelId = `${navPanelIdPrefix}-${section.id}`;
-              const isActiveSection = currentSectionId === section.id;
-              const isExpanded = !isCompactLayout || expandedSectionId === section.id;
-              const sectionSummary =
-                isActiveSection && currentTab?.label
-                  ? currentTab.label
-                  : `${section.tabs.length} module`;
-
-              return (
-                <section
-                  key={section.id}
-                  className="ds-app-shell__nav-group"
-                  data-active={isActiveSection ? 'true' : 'false'}
-                  data-expanded={isExpanded ? 'true' : 'false'}
-                >
-                  <button
-                    type="button"
-                    className="ds-app-shell__group-toggle"
-                    onClick={() => setExpandedSectionId(section.id)}
-                    aria-controls={panelId}
-                    aria-expanded={isCompactLayout ? isExpanded : undefined}
-                    disabled={!isCompactLayout}
-                  >
-                    <span className="ds-app-shell__group-copy">
-                      <span className="ds-app-shell__group-title">{section.label}</span>
-                    </span>
-                    <span className="ds-app-shell__group-toggle-meta">{sectionSummary}</span>
-                  </button>
-
-                  <div id={panelId} hidden={isCompactLayout && !isExpanded}>
-                    <TabsList
-                      unstyled
-                      aria-label={section.label}
-                      className="ds-app-shell__nav-list"
-                    >
-                      {section.tabs.map((tab) => (
-                        <Tooltip key={tab.id} delayDuration={300}>
-                          <TooltipTrigger asChild>
-                            <TabsTrigger
-                              unstyled
-                              value={tab.id}
-                              className="ds-app-shell__nav-trigger"
-                            >
-                              <span className="ds-app-shell__nav-label">{tab.label}</span>
-                            </TabsTrigger>
-                          </TooltipTrigger>
-                          <TooltipContent side="right">{tab.tooltip}</TooltipContent>
-                        </Tooltip>
-                      ))}
-                    </TabsList>
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-            </>
-          ) : (
+        {!isCompactLayout ? (
+          <aside className="ds-app-shell__sidebar" aria-label={t('shell.nav.ariaLabel')}>
             <nav className="ds-app-shell__rail">
               <div className="ds-app-shell__brand-mark" role="img" aria-label="KPI Command">GL</div>
               {railGroups.map((group, groupIndex) => {
@@ -237,11 +145,23 @@ export default function AppShellFrame({
                 );
               })}
             </nav>
-          )}
-        </aside>
+          </aside>
+        ) : null}
 
         <div className="ds-app-shell__main">
           <header className="ds-app-shell__topbar">
+            {isCompactLayout ? (
+              <button
+                type="button"
+                ref={menuButtonRef}
+                className="ds-app-shell__menu-button"
+                aria-label={t('shell.nav.openMenu')}
+                aria-expanded={drawerOpen}
+                onClick={() => setDrawerOpen(true)}
+              >
+                <Menu size={20} aria-hidden="true" />
+              </button>
+            ) : null}
             <h1 className="ds-app-shell__topbar-title">{currentTabLabel}</h1>
             <div className="ds-app-shell__topbar-end">
               {typeof onOpenCommandCenter === 'function' ? (
@@ -281,6 +201,41 @@ export default function AppShellFrame({
           </div>
         </div>
       </div>
+
+      {isCompactLayout ? (
+        <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
+          <DialogContent className="ds-app-shell__drawer" aria-label={t('shell.nav.ariaLabel')}>
+            <DialogTitle className="ds-app-shell__drawer-title">
+              <span className="ds-app-shell__brand-mark ds-app-shell__brand-mark--drawer" role="img" aria-label="KPI Command">GL</span>
+              {t('shell.nav.ariaLabel')}
+            </DialogTitle>
+            <nav className="ds-app-shell__drawer-nav" aria-label={t('shell.nav.ariaLabel')}>
+              {railGroups.filter((group) => group.length > 0).map((group, groupIndex) => (
+                <React.Fragment key={groupIndex}>
+                  {groupIndex > 0 ? <hr className="ds-app-shell__rail-separator" aria-hidden="true" /> : null}
+                  <TabsList unstyled className="ds-app-shell__drawer-list">
+                    {group.map((tab) => {
+                      const Icon = tab.icon;
+                      return (
+                        <TabsTrigger
+                          key={tab.id}
+                          unstyled
+                          value={tab.id}
+                          className="ds-app-shell__drawer-trigger"
+                          onClick={() => setDrawerOpen(false)}
+                        >
+                          {Icon ? <Icon size={20} aria-hidden="true" /> : null}
+                          <span className="ds-app-shell__drawer-label">{tab.label}</span>
+                        </TabsTrigger>
+                      );
+                    })}
+                  </TabsList>
+                </React.Fragment>
+              ))}
+            </nav>
+          </DialogContent>
+        </Dialog>
+      ) : null}
 
       {/* Persistent, non-blocking background operation indicator (Req 4.5) */}
       <BackgroundStatusIndicator />

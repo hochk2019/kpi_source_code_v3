@@ -1,10 +1,10 @@
-# Handoff 27/11/2026 — ui-refresh-2026 task 1.2b xong
+# Handoff 27/11/2026 — ui-refresh-2026 task 1.2c xong
 
-- Done: navigation rail 76px theo design muc 2 (GL vang, icon + nhan ngan, tooltip phai, nhom 3 day xuong day, bo group accordion o layout day du). Shell tests 16/16, probe rail 20/20, measure-shell 60/60, build PASS.
-- Verify: xem .kiro/specs/ui-refresh-2026/progress.md muc 1.2b; anh chup .tmp/ui-refresh/1.2b/.
-- Risk: compact <1024px van dung accordion cu (task 1.2c se thay bang drawer); test active dung aria-selected thay data-state do xung dot radix Tooltip/Tabs (da ghi lech thiet ke).
-- Decision: dashboard tam dau nhom 1; day nhom xuong day theo groupIndex >= 2.
-- Next: task 1.2c drawer navigation duoi 1024px (dialog primitive, focus trap, Escape/overlay, 44px targets, khong cuon ngang 390/768).
+- Done: drawer navigation duoi 1024px thay accordion cu — nut menu 44px tren top bar (aria-label "Mo menu", aria-expanded), drawer ghim trai tren primitive Dialog, muc nav icon + ten day du >= 44px, dong bang Escape/cham nen/chon muc, focus trap va focus quay ve nut menu, animation translateX theo token, tat chuyen dong voi reduced-motion. Shell tests 8/8 file + 18/18 nhom, probe trinh duyet 20/20 o 390 va 768 (keyboard-only, khong cuon ngang), measure-shell 60/60, build PASS, lint 0 loi.
+- Verify: xem .kiro/specs/ui-refresh-2026/progress.md muc 1.2c; anh chup .tmp/ui-refresh/1.2c/.
+- Risk: radix Dialog trong jsdom khong render children khi dong nen khong the boc Dialog root quanh layout — nut menu dieu khien thu cong va focus khoi phuc bang effect rieng (da test regression). Day la phat hien can nho cho moi viec dung Dialog sau nay.
+- Decision: giu prop currentSection trong interface nhung khong destructure; bo nhom rong khoi drawer cho khach; align-content start de tranh khe ho luoi mac dinh.
+- Next: task 1.3 khung trang phang va mot ten cho moi trang (pha 1 con lai), roi sang pha 2 gop Bao cao KPI tuong tac.
 
 ---
 # Task Tracker

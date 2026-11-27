@@ -591,6 +591,7 @@ const translations = {
     'shell.defaultTabLabel': 'Bảng điều hành KPI',
     'shell.defaultDescription': 'Chọn một module để bắt đầu thao tác.',
     'shell.nav.ariaLabel': 'Điều hướng ứng dụng',
+    'shell.nav.openMenu': 'Mở menu',
     'shell.brand.eyebrow': 'Hệ thống Điều hành',
     'shell.brand.infoTooltip': 'Điều hướng theo domain để giữ shell gọn, rõ ngữ cảnh và giảm thời gian tìm đúng workflow.',
     'shell.compact.ariaLabel': 'Tổng quan compact shell',

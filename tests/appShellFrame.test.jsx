@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { TabsContent } from '@/components/ui/tabs';
@@ -143,8 +143,8 @@ describe('AppShellFrame', () => {
     expect(onValueChange).toHaveBeenCalledWith('adjustments');
   });
 
-  it('collapses navigation groups into compact mode on small viewports', async () => {
-    const user = userEvent.setup();
+  // ui-refresh-2026 task 1.2c: drawer navigation thay accordion compact duoi 1024px.
+  it('compact mode co nut Mo menu voi aria-expanded, khong con accordion', () => {
     stubMatchMedia(true);
 
     render(
@@ -157,21 +157,70 @@ describe('AppShellFrame', () => {
         accountAuth={{ username: 'admin', role: 'admin', name: 'Admin' }}
       >
         <TabsContent value="reports">Dashboard KPI</TabsContent>
-        <TabsContent value="adjustments">Adjustment Panel</TabsContent>
-        <TabsContent value="import">Import Panel</TabsContent>
       </AppShellFrame>,
     );
 
     const shell = document.querySelector('.ds-app-shell__layout');
     expect(shell).toHaveAttribute('data-shell-layout', 'compact');
-    expect(screen.getAllByText((content) => /\d+ module/.test(content)).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('tab', { name: /Import Data/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Bao cao KPI/i })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Van hanh/i }));
+    const menuButton = screen.getByRole('button', { name: 'Mở menu' });
+    expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelector('.ds-app-shell__group-toggle')).toBeNull();
+    expect(screen.queryByText((content) => /\d+ module/.test(content))).toBeNull();
+  });
 
-    expect(screen.getByRole('tab', { name: /Import Data/i })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /Bao cao KPI/i })).not.toBeInTheDocument();
+  it('mo drawer bang nut menu, chon muc dieu huong goi onValueChange va dong drawer', async () => {
+    const user = userEvent.setup();
+    stubMatchMedia(true);
+    const onValueChange = vi.fn();
+
+    render(
+      <AppShellFrame
+        sections={sections}
+        value="reports"
+        onValueChange={onValueChange}
+        currentTab={sections[1].tabs[0]}
+        currentSection={sections[1]}
+        accountAuth={{ username: 'admin', role: 'admin', name: 'Admin' }}
+      >
+        <TabsContent value="reports">Dashboard KPI</TabsContent>
+      </AppShellFrame>,
+    );
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Mở menu' }));
+
+    expect(screen.getByRole('button', { name: 'Mở menu' })).toHaveAttribute('aria-expanded', 'true');
+    const drawer = await screen.findByRole('dialog');
+    expect(drawer).toBeInTheDocument();
+
+    const navItem = await within(drawer).findByRole('tab', { name: /Diem KPI \+\/- Them/i });
+    await user.click(navItem);
+
+    expect(onValueChange).toHaveBeenCalledWith('adjustments');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('full mode khong hien nut Mo menu', () => {
+    stubMatchMedia(false);
+
+    render(
+      <AppShellFrame
+        sections={sections}
+        value="reports"
+        onValueChange={vi.fn()}
+        currentTab={sections[1].tabs[0]}
+        currentSection={sections[1]}
+        accountAuth={{ username: 'admin', role: 'admin', name: 'Admin' }}
+      >
+        <TabsContent value="reports">Dashboard KPI</TabsContent>
+      </AppShellFrame>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Mở menu' })).toBeNull();
   });
   // ui-refresh-2026 task 1.2b: navigation rail 76px.
   it('render rail voi nhan ngan nhung ten day du lam accessible name', () => {

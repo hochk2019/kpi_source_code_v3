@@ -369,7 +369,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
   Verify: shell tests, `pnpm run typecheck:frontend`, `pnpm lint`, `pnpm run build:safe`, the
   measure command, screenshots at 1440 and 1920 compared by eye with `mockups/c-list.png`.
 
-- [ ] **1.2c Drawer navigation below 1024px** (R4.3). Difficulty MEDIUM.
+- [x] **1.2c Drawer navigation below 1024px** (R4.3). Difficulty MEDIUM.
 
   Steps: a menu button (`aria-label="Mở menu"`, `aria-expanded`) at the left of the top bar opens
   the navigation in a side sheet built on `src/components/ui/dialog.tsx`; it traps focus, closes

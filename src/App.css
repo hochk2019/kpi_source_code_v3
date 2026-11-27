@@ -1898,3 +1898,138 @@
   max-width: 100%;
   overflow-wrap: break-word;
 }
+
+
+/* ui-refresh-2026 task 1.2c: drawer navigation duoi 1024px */
+.ds-app-shell__menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-right: 0.5rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ds-text);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ds-app-shell__menu-button:hover {
+    background: var(--ds-nav-active-bg);
+    color: var(--ds-nav-active-text);
+  }
+}
+
+.ds-app-shell__drawer {
+  align-content: start;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(320px, 85vw);
+  max-width: none;
+  height: 100%;
+  translate: none;
+  border-radius: 0;
+  border: none;
+  border-right: 1px solid var(--ds-nav-border);
+  padding: 0;
+  gap: 0;
+  background: var(--ds-nav-bg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ds-app-shell__drawer[data-state='open'] {
+  animation: ds-drawer-in var(--ds-duration-slow) var(--ds-ease-drawer);
+}
+
+.ds-app-shell__drawer[data-state='closed'] {
+  animation: ds-drawer-out 140ms ease-in forwards;
+}
+
+@keyframes ds-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes ds-drawer-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-app-shell__drawer[data-state='open'],
+  .ds-app-shell__drawer[data-state='closed'] {
+    animation: none;
+  }
+}
+
+.ds-app-shell__drawer-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ds-nav-text);
+  border-bottom: 1px solid var(--ds-nav-border);
+}
+
+.ds-app-shell__brand-mark--drawer {
+  width: 34px;
+  height: 34px;
+  font-size: 0.8rem;
+}
+
+.ds-app-shell__drawer-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0 1rem;
+}
+
+.ds-app-shell__drawer-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ds-app-shell__drawer-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border: none;
+  background: transparent;
+  color: var(--ds-nav-text);
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ds-app-shell__drawer-trigger[aria-selected='true'] {
+  background: var(--ds-nav-active-bg);
+  color: var(--ds-nav-active-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ds-app-shell__drawer-trigger:hover {
+    background: var(--ds-nav-active-bg);
+    color: var(--ds-nav-active-text);
+  }
+}
+
+.ds-app-shell__drawer-trigger:active {
+  transform: scale(0.98);
+  transition: transform var(--ds-duration-press, 90ms) ease-out;
+}
+
+/* nut close mac dinh cua dialog trong drawer: canh cho de thu */
+.ds-app-shell__drawer [data-slot='dialog-close'],
+.ds-app-shell__drawer > button {
+  color: var(--ds-nav-text);
+}
+
