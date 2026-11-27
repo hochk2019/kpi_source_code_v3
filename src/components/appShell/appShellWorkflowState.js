@@ -278,7 +278,7 @@ function buildReportWorkflowState({ onNavigate, onOpenCommandCenter, canViewAudi
 function buildHealthWorkflowState({ onNavigate, onOpenCommandCenter }) {
   return createWorkflowGuideState(
     'health',
-    "Health & sync",
+    "Sức khoẻ dữ liệu",
     "Điểm vào cho vận hành sync và cảnh báo dữ liệu được gom thành một workflow triage thay vì chỉ là màn hình theo dõi.",
     [
       createAction("Kiểm tra sync", () => onNavigate?.("health", "sync"), "primary"),

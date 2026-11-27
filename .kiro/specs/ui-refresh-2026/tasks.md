@@ -382,7 +382,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
   only, every nav target is at least 44px tall.
   Verify: shell tests, `node .cutover/measure-shell.mjs --phase 1`, screenshots at 390 and 768.
 
-- [ ] **1.3 Flat page frame and one name per page** (R5, M6). Difficulty HIGH.
+- [x] **1.3 Flat page frame and one name per page** (R5, M6). Difficulty HIGH.
 
   Files: `src/App.css` (`.ds-panel`, `.ds-panel__inner`, `.ds-app-shell__content`),
   `src/components/layout/PageLayout.tsx`, and every page module that renders `<PageLayout` or

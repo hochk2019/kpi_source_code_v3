@@ -2,7 +2,6 @@ import React, { Suspense, useCallback, useEffect, useMemo, useState } from "reac
 import { useAppDialog } from '@/hooks/useAppDialog';
 
 import { t } from '@/lib/i18n.js';
-import { PageHeader } from '@/components/designSystem/PageHeader';
 import { PageLayout } from '@/components/layout/PageLayout';
 import { PermissionBanner, FilterBar } from '@/components/designSystem/primitives';
 import { Settings, BarChart3, List } from "lucide-react";
@@ -492,7 +491,17 @@ export default function KPIAdjustments({ currentUser }: KPIAdjustmentsProps) {
   const detailLabel = detailIntent === "approve" ? "Duyệt điểm" : detailIntent === "reject" ? "Từ chối điểm" : "Chi tiết mục điểm";
 
   return (
-    <PageLayout title="Điểm KPI +/- Thêm">
+    <PageLayout title="Điểm KPI +/- Thêm" actions={
+          canSubmit || canApprove ? (
+          <button
+            onClick={() => openSettingsDialog()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-ds-text-primary bg-ds-surface-card border border-ds-border-subtle rounded-md hover:bg-ds-surface-muted transition-colors"
+          >
+            <Settings size={14} />
+            Cài đặt
+          </button>
+          ) : null
+        }>
     <div className="space-y-6">
       {detailEntry ? (
         <Suspense fallback={null}>
@@ -554,23 +563,6 @@ export default function KPIAdjustments({ currentUser }: KPIAdjustmentsProps) {
           />
         </Suspense>
       ) : null}
-
-      <PageHeader
-        eyebrow="HIỆU SUẤT"
-        title="Điểm KPI +/- Thêm"
-        info="Quản lý điểm KPI bổ sung, cộng/trừ điểm theo tháng"
-        actions={
-          canSubmit || canApprove ? (
-          <button
-            onClick={() => openSettingsDialog()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-ds-text-primary bg-ds-surface-card border border-ds-border-subtle rounded-md hover:bg-ds-surface-muted transition-colors"
-          >
-            <Settings size={14} />
-            Cài đặt
-          </button>
-          ) : null
-        }
-      />
 
       {/* Permission Banner */}
       {!canApprove && !canSubmit && (

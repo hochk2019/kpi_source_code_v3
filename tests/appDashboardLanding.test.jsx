@@ -47,7 +47,7 @@ const sections = [
 ];
 
 describe('AppDashboardLanding', () => {
-  it('hiển thị tổng quan KPI và thông tin operator', () => {
+  it('hiển thị tổng quan KPI và kỳ hiện tại ở vùng meta', () => {
     render(
       <AppDashboardLanding
         currentUser={{ username: 'ops.lead', name: 'Trưởng nhóm Ops', role: 'manager' }}
@@ -59,7 +59,8 @@ describe('AppDashboardLanding', () => {
     );
 
     expect(screen.getAllByText(/Tổng quan KPI/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Trưởng nhóm Ops/i)).toBeInTheDocument();
+    // Tên người dùng hiện ở menu tài khoản của shell (task 1.2a), trang không lặp lại.
+    expect(screen.getByText(/Kỳ hiện tại/i)).toBeInTheDocument();
     expect(screen.getByText(/Tổng tờ khai/i)).toBeInTheDocument();
     expect(screen.getByText(/Tổng điểm KPI/i)).toBeInTheDocument();
   });

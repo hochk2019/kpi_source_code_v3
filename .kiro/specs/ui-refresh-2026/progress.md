@@ -1,3 +1,18 @@
+## Task 1.3 — Khung trang phang + mot ten moi trang (xong)
+
+- Slice A: `.ds-panel` phang (khong vien/radius/shadow/nen), `.ds-app-shell__content` nhan `padding-inline: var(--ds-page-gutter)`, bo gap grid thua. `PageLayout` trong shell: khong header, khong padding main; actions+meta mot hang `page-layout__subhead` (actions ben phai, chi render khi co); meta render o ca hai che do shell/ngoai shell (lo hong Slice A phat hien nho test).
+- Slice B: ten chuan — nav "Gan MST va Dai ly", "Suc khoe du lieu"; go SectionHeader long trong tab health cua KPICalculator (giu cau huong dan dang chu phang); nhan tab trong KPICalculator dong bo.
+- Slice C: go PageHeader long o 10 module trang; actions/meta chuyen len PageLayout; khong trang nao con dung designSystem/PageHeader (grep xac nhan).
+- Bang giu actions truoc/sau: AccountManager 0/0, AiAssistant 0/0, MstHqContainer 0/0, RulesEditor 0/0, TeamManager 0/0, DataHealthDashboard 1/1, KPIAdjustments 1/1, ReportViewer 1/1, AppDashboardLanding 2/2 — khong roi nut nao. Meta co y nghia giu lai dang chu phang (vd "Che do khach" o dashboard, tieu de muc "Lich su Export" + thong ke o ExportAuditReport embedded).
+- Sua nho trong luc lam: khung vien trung gian quanh channel-card lich gui bao cao (ReportingPanels) lam reports sau 3 lop hop — go border/bg wrapper, giu nguyen chu va control.
+- Quyet dinh metric R5.1: dem hop co vien TU 3 PHIA tro len bao quanh control; vach ke 1 phia (border-t/border-b) la duong chia, khong phai lop hop (dung tinh than "nested boxes" design.md dong 21).
+- Phat hien ngoai le muc: deep-link `?tab=<id can quyen>` roi ve fallback vi luc parse URL user chua hydrate — co san truoc spec, da ghi nhan, khong sua trong slice nay.
+- May nghiem thu can forwarder 5000->5001 chay cung (.cutover/start-forward.ps1) vi vite proxy /api ve localhost:5000 — da ghi vao day de lan sau khong mat time chan doan lai.
+- Nghiem thu: probe trinh duyet that (dang nhap qua form UI, dieu huong rail click, 1440px) 18/18 PASS — thead import bat dau 176px tu dinh content (<190), dung 1 h1/trang dung ten chuan, khong heading lap ten, toi da 2 lop hop vien ca 4 trang. Anh: .tmp/ui-refresh/1.3/{import,mst-hq,health,reports}-1440.png.
+- Verify: typecheck xanh, lint 0 loi (44 warning co san), build:safe PASS, measure-shell --phase 1: 60/60 PASS, test module da cham xanh (xem dong test:safe ben duoi).
+- Test e2e.admin-flows "Cong ty Da Gan" fail — xac nhan loi co san tu 7b77b35 (bead cng-7ft6.7), fail ca voi file truoc task 0.5, khong phai regression cua task nay.
+- test:safe cuoi task (20261127-120619): 2230 pass / 7 fail. Phan tich tung cai: (1) commandCenter doi ten cu "Gan MST & HQ" — he qua dung spec buoc 4, da cap nhat test, xanh lai 7/7 cung errorBoundary; (2) kpiCalculator.errorBoundary tim chu "KPI Command" — stale tu task 1.2b (nhan hieu nay la GL, chu chi con trong aria-label), da cap nhat sang getByRole img theo dung y do test; (3) BC-B7/BC-B8 + PR-H7 logic rules muc hook — diff khong cham src/hooks (`git diff HEAD` rong), co san, bead cng-flxh; (4) 2 test importWorkspace.contrast doi `--ds-success: #059669` — HEAD cung khong co hex cu, mau thuan direction C tu task 1.1, bead cng-zoxx.
+
 # Progress ledger: UI refresh 2026
 
 Append one block per finished task. After a context reset, read this file and `tasks.md`, then

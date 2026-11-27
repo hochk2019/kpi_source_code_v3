@@ -13,7 +13,7 @@ import AppShellFrame from '@/components/appShell/AppShellFrame';
 import useKpiShellState from '@/components/appShell/useKpiShellState.js';
 import { useNavigationState } from '@/hooks/useNavigationState';
 import { emitCommand } from '@/lib/commandBus.js';
-import { SectionHeader, SectionSurface } from '@/components/designSystem/shellPrimitives.tsx';
+import { SectionSurface } from '@/components/designSystem/shellPrimitives.tsx';
 import RuntimeErrorBoundary from '@/components/errorBoundaries/RuntimeErrorBoundary.jsx';
 import PageSkeleton from '@/components/PageSkeleton';
 import {
@@ -244,7 +244,7 @@ const KPICalculator = ({
         <TabsContent value="mst-hq" className="ds-panel">
 
           {loadedTabs.has('mst-hq') ? (
-            <TabPanel panelRootId={getAppTabRootId('mst-hq')} tabLabel="Gán MST & HQ">
+            <TabPanel panelRootId={getAppTabRootId('mst-hq')} tabLabel="Gán MST và Đại lý">
 
               <PAGE_MODULES.MSTAssignment
                 currentUser={effectiveAuth}
@@ -351,14 +351,11 @@ const KPICalculator = ({
               <TabPanel
                 panelClassName="ds-panel__inner space-y-4"
                 panelRootId={getAppTabRootId('health')}
-                tabLabel="Health & sync"
+                tabLabel="Sức khoẻ dữ liệu"
               >
 
                 <SectionSurface id="app-workflow-health-sync" tabIndex={-1}>
-                  <SectionHeader
-                    title="Health & sync triage"
-                    info="Kiểm tra đồng bộ, cảnh báo dữ liệu và backlog trước khi chuyển sang module xử lý tương ứng."
-                  />
+                  <p className="text-sm text-ds-text-secondary">Kiểm tra đồng bộ, cảnh báo dữ liệu và backlog trước khi chuyển sang module xử lý tương ứng.</p>
                   <PAGE_MODULES.DataHealthDashboard currentUser={effectiveAuth} canManage={canManageDataHealth} />
                 </SectionSurface>
 

@@ -32,7 +32,6 @@ import useReportViewerPreferences from "@/components/reporting/useReportViewerPr
 import useReportViewerReadModel from "@/components/reporting/useReportViewerReadModel.js";
 import useReportViewerTemplates from "@/components/reporting/useReportViewerTemplates.js";
 import { SectionHeader, SectionSurface } from "@/components/designSystem/shellPrimitives.tsx";
-import { PageHeader } from "@/components/designSystem/PageHeader";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { FilterBar } from "@/components/designSystem/primitives";
 import { ReportViewerExportMenu } from "@/components/reporting/ReportViewerExportMenu";
@@ -505,27 +504,7 @@ export default function ReportViewer({
       : `${t('report.rule.activeLabel')} ${activeRule?.name || "—"}`;
 
   return (
-    <PageLayout title="Báo cáo KPI">
-    <div className="space-y-4" data-report-print-root="">
-      <PageHeader
-        eyebrow="HIỆU SUẤT"
-        title="Báo cáo KPI"
-        info="Xem và xuất báo cáo KPI tổng hợp theo nhân viên và tổ đội"
-        meta={[
-          backTarget && (
-            <button
-              key="back"
-              type="button"
-              onClick={() => onNavigate?.(backTarget)}
-              className="inline-flex items-center gap-1 text-sm text-ds-text-secondary hover:text-ds-accent transition-colors"
-            >
-              <ChevronLeft size={14} />
-              {backLabel}
-            </button>
-          )
-        ].filter(Boolean)}
-        actions={
-          <div className="flex items-center gap-2">
+    <PageLayout title="Báo cáo KPI" actions={<>{backTarget && (<button type="button" onClick={() => onNavigate?.(backTarget)} className="inline-flex items-center gap-1 text-sm text-ds-text-secondary hover:text-ds-accent transition-colors"><ChevronLeft size={14} />{backLabel}</button>)}<div className="flex items-center gap-2">
             <ReportViewerExportMenu
               canExport={canExport}
               busy={exporting}
@@ -539,10 +518,8 @@ export default function ReportViewer({
               activeTeam={activeTeam}
               columnVisibility={columnVisibility}
             />
-          </div>
-        }
-      />
-
+          </div></>}>
+    <div className="space-y-4" data-report-print-root="">
       {/* Reporting Controls */}
       <ReportingControlsPanel
         reloading={reloading}

@@ -1,10 +1,10 @@
-# Handoff 27/11/2026 — ui-refresh-2026 task 1.2c xong
+# Handoff 27/11/2026 — ui-refresh-2026 task 1.3 xong (pha 1 con 1.4 + 1.5)
 
-- Done: drawer navigation duoi 1024px thay accordion cu — nut menu 44px tren top bar (aria-label "Mo menu", aria-expanded), drawer ghim trai tren primitive Dialog, muc nav icon + ten day du >= 44px, dong bang Escape/cham nen/chon muc, focus trap va focus quay ve nut menu, animation translateX theo token, tat chuyen dong voi reduced-motion. Shell tests 8/8 file + 18/18 nhom, probe trinh duyet 20/20 o 390 va 768 (keyboard-only, khong cuon ngang), measure-shell 60/60, build PASS, lint 0 loi.
-- Verify: xem .kiro/specs/ui-refresh-2026/progress.md muc 1.2c; anh chup .tmp/ui-refresh/1.2c/.
-- Risk: radix Dialog trong jsdom khong render children khi dong nen khong the boc Dialog root quanh layout — nut menu dieu khien thu cong va focus khoi phuc bang effect rieng (da test regression). Day la phat hien can nho cho moi viec dung Dialog sau nay.
-- Decision: giu prop currentSection trong interface nhung khong destructure; bo nhom rong khoi drawer cho khach; align-content start de tranh khe ho luoi mac dinh.
-- Next: task 1.3 khung trang phang va mot ten cho moi trang (pha 1 con lai), roi sang pha 2 gop Bao cao KPI tuong tac.
+- Done: khung trang phang — .ds-panel khong vien/nen, gutter 24px mot noi duy nhat, PageLayout trong shell khong header long (actions/meta mot hang subhead); go PageHeader long o 10 module trang; ten chuan "Gan MST va Dai ly" + "Suc khoe du lieu" dong bo nav/page; bang audit xac nhan khong roi nut/action nao. Probe trinh duyet that (dang nhap qua form UI) 18/18 PASS: thead import 176px (<190), 1 h1/trang, khong trung ten, <=2 lop hop vien 4 trang. measure-shell 60/60, build PASS, lint 0 loi, typecheck xanh.
+- Verify: .kiro/specs/ui-refresh-2026/progress.md muc 1.3; anh .tmp/ui-refresh/1.3/{import,mst-hq,health,reports}-1440.png; probe .tmp/probe-1-3.mjs.
+- Risk: (1) metric R5.1 da chot — hop vien tu 3 phia tro len moi tinh la lop, vach ke 1 phia la duong chia; (2) deep-link ?tab=<id can quyen> roi ve fallback vi luc parse URL user chua hydrate — loi co san truoc spec, bead cng-agoy; (3) may nghiem thu can forwarder 5000->5001 (.cutover/start-forward.ps1) vi vite proxy /api ve localhost:5000; (4) test:safe con 5 test fail co san KHONG do task 1.3: BC-B7/BC-B8 + PR-H7 logic rules hook (cng-flxh, diff khong cham src/hooks) va 2 test contrast doi token hex cu tu task 1.1 (cng-zoxx); 2 test stale theo spec da cap nhat xanh lai (commandCenter ten moi, errorBoundary nhan hieu GL qua role img).
+- Decision: ExportAuditReport giu prop embedded (con dung boi KPICalculator/ReportCenterPanel), tieu de muc giu dang chu phang; ReportingPanels go khung vien trung gian kenh gui bao cao; e2e.admin-flows fail la regression co san 7b77b35 (cng-7ft6.7), khong chan task.
+- Next: task 1.4 primitives + motion (go transition-all, duration/easing tokens, radix transform-origin, reduced-motion) roi 1.5 checkpoint pha 1 (test:safe:all + measure-shell 0 FAIL + anh light/dark 1440/390).
 
 ---
 # Task Tracker

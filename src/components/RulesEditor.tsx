@@ -15,7 +15,6 @@ import useRulesConfigState from "@/components/rules-editor/hooks/useRulesConfigS
 import useRulesEditorWorkflow from "@/components/rules-editor/hooks/useRulesEditorWorkflow.js";
 import useRulesTestWorkspace from "@/components/rules-editor/hooks/useRulesTestWorkspace.js";
 import type { AuthAccountView } from '@/types';
-import { PageHeader } from "@/components/designSystem/PageHeader";
 import { PermissionBanner } from "@/components/designSystem/primitives";
 import { FileText, History, TestTube } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
@@ -108,18 +107,8 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
 
   return (
     <PageLayout title="Quy tắc KPI">
-    <div className="p-6 space-y-4">
+    <div className="space-y-4">
       {/* Page Header */}
-      <PageHeader
-        eyebrow="CẤU HÌNH"
-        title="Quy tắc KPI"
-        info="Cấu hình và quản lý quy tắc tính điểm KPI cho tờ khai"
-        meta={[
-          `${collection.sets.length} quy tắc`,
-          isDefaultRule ? "Đang dùng mặc định" : `Quy tắc: ${rule.name}`,
-        ]}
-      />
-
       {/* Permission Banner */}
       {isReadOnly && (
         <PermissionBanner

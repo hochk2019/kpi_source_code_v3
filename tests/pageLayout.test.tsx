@@ -113,3 +113,65 @@ describe('PageLayout trong app shell (ShellPageTitleContext)', () => {
     expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
   });
 });
+
+
+// task 1.3: khung trang phang — trong shell khong con <header>, actions o hang subhead, main khong padding
+describe('PageLayout trong shell — khung phang (task 1.3)', () => {
+  it('khong render the header nao ca khi co actions', () => {
+    const { container } = render(
+      <ShellPageTitleContext.Provider value>
+        <PageLayout title="Bao cao KPI" actions={<button>Xuat Excel</button>}>
+          Noi dung
+        </PageLayout>
+      </ShellPageTitleContext.Provider>
+    );
+    expect(container.querySelector('header')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xuat Excel' })).toBeInTheDocument();
+  });
+
+  it('actions nam trong hang page-layout__subhead', () => {
+    const { container } = render(
+      <ShellPageTitleContext.Provider value>
+        <PageLayout title="Bao cao KPI" actions={<button>Lam moi</button>}>
+          Noi dung
+        </PageLayout>
+      </ShellPageTitleContext.Provider>
+    );
+    const subhead = container.querySelector('.page-layout__subhead');
+    expect(subhead).not.toBeNull();
+    expect(within(subhead).getByRole('button', { name: 'Lam moi' })).toBeInTheDocument();
+  });
+
+  it('khong co subhead khi khong co actions lan meta', () => {
+    const { container } = render(
+      <ShellPageTitleContext.Provider value>
+        <PageLayout title="Trang">Noi dung</PageLayout>
+      </ShellPageTitleContext.Provider>
+    );
+    expect(container.querySelector('.page-layout__subhead')).toBeNull();
+  });
+
+  it('meta hien thi dang text thuan trong subhead', () => {
+    const { container } = render(
+      <ShellPageTitleContext.Provider value>
+        <PageLayout title="Trang" meta={<span>Ky hien tai: 01/11/2026 - 27/11/2026</span>}>
+          Noi dung
+        </PageLayout>
+      </ShellPageTitleContext.Provider>
+    );
+    const subhead = container.querySelector('.page-layout__subhead');
+    expect(subhead).not.toBeNull();
+    expect(within(subhead).getByText(/Ky hien tai/)).toBeInTheDocument();
+  });
+
+  it('vung main khong con lop dem p-6 trong shell', () => {
+    const { container } = render(
+      <ShellPageTitleContext.Provider value>
+        <PageLayout title="Trang">Noi dung</PageLayout>
+      </ShellPageTitleContext.Provider>
+    );
+    const main = container.querySelector('.page-layout__content');
+    expect(main).not.toBeNull();
+    expect(main.className).not.toMatch(/\bp-6\b/);
+  });
+});

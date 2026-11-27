@@ -30,7 +30,7 @@ describe('KPICalculator tab error boundary', () => {
       />,
     );
 
-    expect(screen.getByText('KPI Command')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'KPI Command' })).toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /Không thể hiển thị nội dung trang\.|Không thể hiển thị Báo cáo KPI/i,
     );

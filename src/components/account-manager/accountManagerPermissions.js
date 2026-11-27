@@ -76,12 +76,12 @@ export const PERMISSION_DETAILS = Object.freeze({
     category: "Trợ lý AI",
   },
   dataHealthView: {
-    label: "Sức khỏe dữ liệu – xem dashboard",
+    label: "Sức khoẻ dữ liệu – xem dashboard",
     description: "Theo dõi dữ liệu trùng, cảnh báo và chất lượng đồng bộ.",
     category: "Giám sát dữ liệu",
   },
   dataHealthManage: {
-    label: "Sức khỏe dữ liệu – cấu hình & khóa nguồn",
+    label: "Sức khoẻ dữ liệu – cấu hình & khóa nguồn",
     description: "Chỉnh ngưỡng cảnh báo, khóa/mở khóa nguồn và lưu chính sách.",
     category: "Giám sát dữ liệu",
   },

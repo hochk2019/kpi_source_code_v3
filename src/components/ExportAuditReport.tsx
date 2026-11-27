@@ -22,7 +22,6 @@ import { API_V4_ROUTES } from '@/lib/apiRoutes.js';
 import { toast } from '@/shared/toast.js';
 import { formatDateTime } from '../../packages/domain/src/format.js';
 import { t } from '@/lib/i18n.js';
-import { PageHeader } from "@/components/designSystem/PageHeader";
 import { FilterBar } from "@/components/designSystem/primitives.jsx";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -284,16 +283,22 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
   ];
 
   return (
-    <div className="p-6 space-y-4">
-      {/* Page Header */}
-      <PageHeader
-        variant={embedded ? "section" : "page"}
-        eyebrow="BÁO CÁO"
-        title={t('export.title') || "Lịch sử Export"}
-        info={t('export.description') || "Xem lịch sử xuất báo cáo và tìm kiếm theo nhiều tiêu chí"}
-        meta={summaryStats.map(s => `${s.label}: ${s.value}`)}
-      />
-
+    <div className="space-y-4">
+      {/* Tiêu đề mục (chế độ nhúng) + thống kê tóm tắt: chữ phẳng, không khung — trang chính đã có h1 do shell quản. */}
+      {embedded ? (
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h2 className="text-base font-semibold text-ds-text-primary">
+            {t('export.title') || "Lịch sử Export"}
+          </h2>
+          <span className="text-xs text-ds-text-secondary">
+            {summaryStats.map(s => `${s.label}: ${s.value}`).join(' · ')}
+          </span>
+        </div>
+      ) : (
+        <div className="text-xs text-ds-text-secondary">
+          {summaryStats.map(s => `${s.label}: ${s.value}`).join(' · ')}
+        </div>
+      )}
       {/* Filters */}
       <section className="@container rounded-xl border border-ds-border-subtle bg-ds-surface-card/70 backdrop-blur-xl p-5 shadow-sm">
         {/* Theo bề rộng khung (container query): trong report center khung chỉ ~600px nên 5 cột làm ô ngày bị cắt. */}

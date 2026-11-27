@@ -25,7 +25,6 @@ import TeamManagerToolbar from "@/components/team-manager/TeamManagerToolbar.jsx
 import EmptyState from "@/components/shared/EmptyState.tsx";
 import { loadXlsx } from "@/lib/loadXlsx.js";
 import type { AuthAccountView, TeamRecord, TeamRoster } from '@/types';
-import { PageHeader } from "@/components/designSystem/PageHeader";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PermissionBanner } from "@/components/designSystem/primitives";
 import { Users, Building2, History } from "lucide-react";
@@ -597,15 +596,8 @@ function TeamManager({ canEdit = true, currentUser = null }: TeamManagerProps) {
 
   return (
     <PageLayout title="Quản lý Tổ đội">
-    <div className="p-6 space-y-4">
+    <div className="space-y-4">
       {/* Page Header */}
-      <PageHeader
-        eyebrow="CẤU HÌNH"
-        title="Quản lý Tổ đội"
-        info="Thiết lập tổ đội, phân bổ nhân sự và quản lý doanh nghiệp"
-        meta={[`${roster.teams.length} tổ đội`, `${totalMembers} thành viên`]}
-      />
-
       {/* Permission Banner */}
       {isReadOnly && (
         <PermissionBanner

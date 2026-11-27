@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Building2, FileSpreadsheet, History } from "lucide-react";
-import { PageHeader } from "@/components/designSystem/PageHeader";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PermissionBanner } from "@/components/designSystem/primitives";
 import { t } from "@/lib/i18n.js";
@@ -58,15 +57,8 @@ export default function MstHqContainer({
   }
 
   return (
-    <PageLayout title="Gán MST & Đại lý HQ">
+    <PageLayout title="Gán MST và Đại lý">
     <div className="mst-hq-container space-y-3">
-      <PageHeader
-        eyebrow="VẬN HÀNH"
-        title="Gán MST & Đại lý HQ"
-        info="Quản lý gán MST cho doanh nghiệp và đại lý hải quan"
-        meta={[activeTab === "mst" ? "Quản lý MST" : activeTab === "hq" ? "Đại lý HQ" : "Lịch sử"]}
-      />
-
       {permissionBanner && (
         <PermissionBanner
           level={permissionBanner.level}

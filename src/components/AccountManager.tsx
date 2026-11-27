@@ -56,7 +56,6 @@ import {
   AppDialogTitle,
 
 } from "@/components/designSystem/primitives.jsx";
-import { PageHeader } from "@/components/designSystem/PageHeader";
 import { PageLayout } from "@/components/layout/PageLayout";
 import {
   SearchField,
@@ -1237,18 +1236,8 @@ export default function AccountManager(_props: AccountManagerProps) {
 
   return (
     <PageLayout title={t('account.title') || "Quản lý Tài khoản"}>
-    <div className="p-6 space-y-4">
+    <div className="space-y-4">
       {/* Page Header */}
-      <PageHeader
-        eyebrow="QUẢN TRỊ"
-        title={t('account.title') || "Quản lý Tài khoản"}
-        info={t('account.description') || "Quản lý tài khoản người dùng, phân quyền và giám sát hoạt động"}
-        meta={[
-          `${accounts.length} tài khoản`,
-          `${roster?.teams?.length || 0} tổ đội`,
-        ]}
-      />
-
       {/* Account Creation Form Container */}
       <div className="relative overflow-hidden rounded-2xl border border-ds-warning/10 bg-ds-surface-card/40 p-6 shadow-sm backdrop-blur-md dark:border-ds-warning/10 dark:bg-ds-surface-base/40">
         <AccountCreateFormPanel

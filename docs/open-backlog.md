@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-11-20
+Last reconciled: 2026-11-27
 
 This file is the canonical source of truth for unfinished work in this repo.
 
@@ -296,3 +296,8 @@ Source set: `docs/ux-improvement-backlog.md`
 - If an item is intentionally deferred or removed, note that explicitly in the source doc instead of leaving an orphan unchecked line.
 
 - [ui-refresh, pha 3] Trang Tong quan o theme toi con mot so tam nen sang (component hardcode mau, khong di qua token) — phat hien khi chup anh task 1.1 ngay 27/11/2026; ra khi pha 3 review tung man hinh.
+- `cng-agoy` (P2, bug, OPEN) - Deep-link `?tab=<id can quyen>` roi ve fallback tab khi quyen user chua hydrate xong (`src/lib/appShellNavigation.ts` — `resolveVisibleAppTab`/`parseAppShellLocation`); phat hien trong nghiem thu task 1.3 ngay 27/11/2026.
+- `cng-flxh` (P2, bug, OPEN) - Test v4SavePaths hooks fail co san: BC-B7/BC-B8 (`v4SavePaths.bugCondition.hooks`) va PR-H7 (`v4SavePaths.preservation.hooks`) — logic rules o muc hook, diff task 1.3 khong cham vao (xac nhan bang `git diff HEAD -- src/hooks` rong); can dieu tra rieng theo spec v4-save-paths.
+- `cng-zoxx` (P2, bug, OPEN) - Test `importWorkspace.contrast` fail co san tu task 1.1: test doi hoi token hex cu (`--ds-success: #059669`) trong khi direction C da thay bang token moi — test can cap nhat ky vong theo token hien hanh (xac nhan HEAD cung khong co hex cu).
+
+Reconciliation note 2026-11-27: them 3 bead tren sau luot `pnpm test:safe` cuoi task ui-refresh 1.3; 2 test stale theo thay doi dung spec (`commandCenter` ten moi, `kpiCalculator.errorBoundary` nhan hieu GL) da duoc cap nhat va xanh lai trong cung phien.

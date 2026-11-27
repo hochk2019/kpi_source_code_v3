@@ -7,7 +7,6 @@ import { useDashboardKpiOverview } from '@/hooks/useDashboardKpiOverview.js';
 import { useChartPalette } from '@/designSystem/hooks.js';
 import { SummaryCard, TeamPieWidget, TopStaffWidget, TrendLineChart } from '@/components/reporting/ReportingOverviewWidgets.jsx';
 import { formatInt, formatDecimal } from '@/components/reporting/reportingDetailUtils.js';
-import { PageHeader } from '@/components/designSystem/PageHeader';
 import { PageLayout } from '@/components/layout/PageLayout';
 import { EmptyState } from '@/components/designSystem/primitives';
 import { t } from '@/lib/i18n.js';
@@ -74,7 +73,6 @@ export default function AppDashboardLanding({
 }: AppDashboardLandingProps) {
   const {
     isGuest,
-    operatorName,
     quickActions,
   } = buildAppDashboardSummaryState({
     currentUser,
@@ -131,32 +129,20 @@ export default function AppDashboardLanding({
   ];
 
   return (
-    <PageLayout title={t('dashboard.title') || "Dashboard"}>
-    <section
-      id="app-workflow-dashboard-landing"
-      tabIndex={-1}
-      className="ds-dashboard w-full space-y-4"
-      aria-label={t('dashboard.ariaLabel')}
-    >
-      <PageHeader
-        eyebrow={t('dashboard.overview')}
-        title={isGuest ? t('dashboard.guestMode') : `${operatorName || 'Operator'}`}
-        info={t('dashboard.infoTooltip')}
-        meta={[
-          <span key="period">{t('dashboard.currentPeriod', { from: dateRange.from, to: dateRange.to })}</span>,
-        ]}
-        actions={
-          <button
+    <PageLayout title={t('dashboard.title') || "Dashboard"} meta={<>{isGuest ? <span className="font-medium text-ds-text-secondary">{t('dashboard.guestMode')}</span> : null}<span>{t('dashboard.currentPeriod', { from: dateRange.from, to: dateRange.to })}</span></>} actions={<button
             onClick={reload}
             disabled={loading}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-ds-text-primary bg-ds-surface-card border border-ds-border-subtle rounded-md hover:bg-ds-surface-muted disabled:opacity-50 transition-colors"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             {t('dashboard.refresh')}
-          </button>
-        }
-      />
-
+          </button>}>
+    <section
+      id="app-workflow-dashboard-landing"
+      tabIndex={-1}
+      className="ds-dashboard w-full space-y-4"
+      aria-label={t('dashboard.ariaLabel')}
+    >
       {error && (
         <div className="p-3 bg-ds-destructive/10 text-ds-destructive rounded-lg border border-ds-destructive/20 flex items-start gap-2">
           <AlertCircle size={16} className="shrink-0 mt-0.5" />

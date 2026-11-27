@@ -21,7 +21,6 @@ import {
   subscribePerformanceTelemetry,
 } from '@/lib/frontendPerformanceTelemetry.js';
 import type { AuthAccountView } from '@/types';
-import { PageHeader } from "@/components/designSystem/PageHeader";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PermissionBanner } from "@/components/designSystem/primitives";
 import { LayoutDashboard, AlertTriangle, Database, Server, Bell } from "lucide-react";
@@ -1535,17 +1534,7 @@ export default function DataHealthDashboard({ currentUser, canManage = false }: 
   ];
 
   return (
-    <PageLayout title="Sức khỏe Dữ liệu">
-    <div className="p-6 space-y-4">
-      {/* Page Header */}
-      <PageHeader
-        eyebrow="GIÁM SÁT"
-        title="Sức khỏe Dữ liệu"
-        info="Theo dõi chất lượng dữ liệu tờ khai và trạng thái đồng bộ hệ thống"
-        meta={[
-          summaryLoading || rolloutLoading ? "Đang tải..." : "Đã cập nhật",
-        ]}
-        actions={
+    <PageLayout title="Sức khoẻ dữ liệu" actions={
           <button
             onClick={handleRefresh}
             disabled={summaryLoading || rolloutLoading}
@@ -1553,9 +1542,9 @@ export default function DataHealthDashboard({ currentUser, canManage = false }: 
           >
             {summaryLoading || rolloutLoading ? 'Đang tải…' : 'Làm mới'}
           </button>
-        }
-      />
-
+        }>
+    <div className="space-y-4">
+      {/* Page Header */}
       {/* Permission Banner */}
       {!canManage && (
         <PermissionBanner

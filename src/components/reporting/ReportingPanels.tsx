@@ -729,7 +729,7 @@ export const ReportingSchedulePanel = React.memo(function ReportingSchedulePanel
             </div>
 
             <div className="md:col-span-2 xl:col-span-4">
-              <div className="rounded-xl border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] p-3">
+              <div>
                 <div className="space-y-1">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--ds-text-muted)]">
                     Kênh giao báo cáo

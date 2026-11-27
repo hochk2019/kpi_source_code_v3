@@ -123,7 +123,7 @@ describe('CommandCenter navigation coverage', () => {
     });
     await user.type(searchInput, 'đại lý');
 
-    const agencyCommand = within(dialog).getByText(/Gán MST\s*&\s*HQ/i).closest('[role="button"]');
+    const agencyCommand = within(dialog).getByText(/Gán MST và Đại lý/i).closest('[role="button"]');
     expect(agencyCommand).toBeTruthy();
     await user.click(agencyCommand);
 

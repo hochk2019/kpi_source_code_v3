@@ -199,11 +199,10 @@ describe('ExportAuditReport', () => {
 
   });
 
-  it('meta tiêu đề dùng nhãn đã dịch, không hiện key thô hay dấu "::"', async () => {
+  it('thẻ thống kê dùng nhãn đã dịch, không hiện key thô hay dấu "::"', async () => {
     const { container } = render(<ExportAuditReport />);
     await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled());
     const text = container.textContent || '';
-    expect(text).toContain('Tổng: ');
     expect(text).toContain('Mới nhất: ');
     expect(text).not.toContain('export.metrics.total');
     expect(text).not.toContain('Mới nhất::');

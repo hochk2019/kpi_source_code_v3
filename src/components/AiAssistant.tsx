@@ -10,7 +10,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { AuthAccountView, AccountPermissions } from '@/types';
-import { PageHeader } from "@/components/designSystem/PageHeader";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PermissionBanner } from "@/components/designSystem/primitives";
 
@@ -304,19 +303,9 @@ export default function AiAssistant({ currentUser }: AiAssistantProps) {
   );
 
   return (
-    <PageLayout title="AI Assistant">
-    <div className="p-6 space-y-4">
+    <PageLayout title="Trợ lý AI">
+    <div className="space-y-4">
       {/* Page Header */}
-      <PageHeader
-        eyebrow="TRỢ LÝ"
-        title="AI Assistant"
-        info="Trợ lý AI thông minh giúp phân tích dữ liệu KPI và trả lời câu hỏi về tờ khai"
-        meta={[
-          canManage ? "Quản lý" : "Người dùng",
-          configState.profile?.defaultProvider ? configState.profile.defaultProvider : "Chưa cấu hình",
-        ]}
-      />
-
       {/* Permission Banner for No Access */}
       {!canUse && (
         <PermissionBanner
