@@ -2,7 +2,7 @@
 
 > Single instruction file for every AI coding agent in this repo (Kiro, Devin, Codex; Claude Code reads it through `CLAUDE.md` = `@AGENTS.md`).
 > Keep it under 16 KiB (Devin loads only the first 16 KiB). Rules for every task live here; playbooks for one kind of task live in skills (§12).
-> Tools must not rewrite this file: GitNexus runs with `--skip-agents-md` (§2).
+> Tools must not rewrite this file.
 
 ## 0. Role: who you work for
 
@@ -48,7 +48,8 @@ pnpm run build:server-v4                    # compile the server to dist/server-
 pnpm run build:safe                         # full build (server, vite, server again), low memory
 pnpm exec playwright test <spec>            # browser tests (1 worker locally)
 pnpm bd:check                               # task.md and backlog vs beads (pre-commit runs it too)
-pnpm run gitnexus:refresh                   # refresh the GitNexus index; leaves AGENTS.md and CLAUDE.md alone
+pnpm codegraph:sync                         # sync the CodeGraph index (post-commit/post-merge hooks run it too)
+pnpm exec codegraph init                    # first-time index build (.codegraph/, gitignored); status/query/callers/explore for reads
 ```
 
 Do not run `pnpm test:watch`, plain `vitest` (watch mode), `pnpm test:all`, or `pnpm build` while tests run. If a command here stops existing, fix this file. Never invent commands.
@@ -85,7 +86,7 @@ Several big test or build jobs at once have frozen this PC and closed the IDE.
 
 | Trigger | Do first |
 |---|---|
-| Edit an existing function, class or method | Run `gitnexus_impact({target, direction: "upstream"})` and note the blast radius. GitNexus currently fails on this machine (native module `ERR_DLOPEN_FAILED`): then list callers with the grep tool and write "GitNexus offline, static inventory" in the report. HIGH or CRITICAL risk: explain the risk to Lan in plain words and wait. |
+| Edit an existing function, class or method | Run `pnpm codegraph:sync` (fast when nothing changed), then `pnpm exec codegraph callers <symbol>` for the blast radius — or the `codegraph_explore` MCP tool in Devin sessions. If the answer looks wrong, cross-check with the grep tool and say so in the report. HIGH or CRITICAL risk: explain the risk to Lan in plain words and wait. |
 | Change a signature (sync to async, params, return type) | List 100% of callers and of tests that call or mock it, and update all of them in the same change. Ask Lan first only if it touches more than about 10 files, stored data, or an API contract. |
 | A test fails after your edit | Decide pre-existing or regression from `git show HEAD:<file>` and the diff (no stash). Regression: fix it. Pre-existing: fix it if small (§0), otherwise open a bead. |
 
@@ -132,11 +133,11 @@ Global agents (in `~/.kiro/agents/` and `~/.claude/agents/`): `planner` (read-on
 | Executing a task from a spec, fixing a bug, before saying "done" | `.devin/skills/kpi-delivery-workflow/SKILL.md` |
 | UI or UX design, UI code, UI review (project rulebook, read first) | `.devin/skills/kpi-ui-craft/SKILL.md` |
 | Extra palette, font and chart lookups for UI work | `~/.claude/skills/ui-ux-pro-max/SKILL.md` |
-| GitNexus deep dive (explore, debug, refactor, CLI) | `.claude/skills/gitnexus/<task>/SKILL.md` |
+| Code intelligence: impact analysis, call graphs, exploration | `codegraph` CLI (§2, §6); `codegraph_explore`/`codegraph_node` MCP tools in Devin sessions |
 
 - Load a skill when Lan names it or the request matches it; read only the files it needs. Never paste a skill into this file.
-- Skills come from GitHub and go stale. Update them with `pwsh -NoProfile -File $HOME\.claude\scripts\update-skills.ps1` (`-Check` only reports, `-Only <name>` updates one skill). It backs up the old copy to `~/.claude/skills-backup/` and writes `.skill-source.json` (repo, commit, date) into each skill. Sources: `ui-ux-pro-max` = github.com/nextlevelbuilder/ui-ux-pro-max-skill; Superpowers = github.com/obra/superpowers (through `sync-superpowers.ps1`); GitNexus skills in `.claude/skills/gitnexus/` come with the pinned `gitnexus` package (`pnpm run gitnexus:analyze`).
-- When to update: before a task that relies on a skill whose `.skill-source.json` is older than about 30 days or missing, or when a skill's script fails. Never in the middle of a slice. Smoke-test the skill after updating and mention the update in the report. Adding a new skill or upgrading the `gitnexus` package version: ask Lan first.
+- Skills come from GitHub and go stale. Update them with `pwsh -NoProfile -File $HOME\.claude\scripts\update-skills.ps1` (`-Check` only reports, `-Only <name>` updates one skill). It backs up the old copy to `~/.claude/skills-backup/` and writes `.skill-source.json` (repo, commit, date) into each skill. Sources: `ui-ux-pro-max` = github.com/nextlevelbuilder/ui-ux-pro-max-skill; Superpowers = github.com/obra/superpowers (through `sync-superpowers.ps1`).
+- When to update: before a task that relies on a skill whose `.skill-source.json` is older than about 30 days or missing, or when a skill's script fails. Never in the middle of a slice. Smoke-test the skill after updating and mention the update in the report. Adding a new skill or upgrading the `@colbymchenry/codegraph` package version: ask Lan first.
 - UI rules: reuse the `--ds-*` tokens in `src/App.css`; text colours use the `--ds-*-text` tokens (contrast at least 4.5:1); Lucide icons, no emoji; one `h1` per page (the shell renders it); Vietnamese copy; dates dd/mm/yyyy; toasts from `@/shared/toast` with `{ prefix: false }` (the default adds an emoji).
 
 ## 13. Context and shell (Windows + pwsh)

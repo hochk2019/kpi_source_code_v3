@@ -14,11 +14,10 @@ server/data/rules-history/
 test-results/
 .codex_tmp/
 .codex_tmp_*
-.gitnexus
+.codegraph/
 .tmp/
 /node
 .claude/
-!.claude/skills/gitnexus/
 reports/contract-report.json
 
 # v4-production-write-cutover local operator artifacts (never commit)

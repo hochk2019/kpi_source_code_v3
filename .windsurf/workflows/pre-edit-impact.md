@@ -6,15 +6,17 @@ description: Run blast-radius analysis before editing any function/class/method
 
 ## Steps
 
-1. Run impact analysis on the target symbol:
-```
-gitnexus_impact({target: "<symbol_name>", direction: "upstream"})
+1. Sync the index, then run impact analysis on the target symbol:
+```bash
+pnpm codegraph:sync
+pnpm exec codegraph callers "<symbol_name>"
 ```
 
-2. Run context analysis to see all callers and callees:
+2. Run context analysis to see the symbol's source plus caller/callee trail:
+```bash
+pnpm exec codegraph node "<symbol_name>"
 ```
-gitnexus_context({name: "<symbol_name>"})
-```
+(In Devin sessions the `codegraph_explore` / `codegraph_node` MCP tools answer the same questions.)
 
 3. Output a **blast radius table** to the user:
 

@@ -42,7 +42,7 @@ export default defineConfig({
         '**/.kiro/**',
         '**/.tmp/**',
         '**/.beads/**',
-        '**/.gitnexus/**',
+        '**/.codegraph/**',
         '**/.super-agents/**',
         '**/docs/**',
         '**/reports/**',

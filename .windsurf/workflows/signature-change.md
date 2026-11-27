@@ -8,7 +8,7 @@ description: Checklist for changing function signatures (sync→async, rename, p
 
 1. **Run /pre-edit-impact** on the symbol first.
 
-2. **List ALL callers** from gitnexus_context incoming_refs:
+2. **List ALL callers** from `pnpm exec codegraph callers <symbol_name>`:
    - Output as table: `| # | Caller | File:Line | Currently awaited? |`
    - Count total callers that need updating.
 
@@ -37,7 +37,7 @@ description: Checklist for changing function signatures (sync→async, rename, p
 
 ## Post-flight
 
-11. Run `gitnexus_detect_changes({scope: "staged"})` to verify scope matches plan.
+11. Run `git diff --cached --name-only` to verify scope matches plan.
 12. If scope exceeds plan → explain why to user before committing.
 
 ## Anti-pattern this prevents

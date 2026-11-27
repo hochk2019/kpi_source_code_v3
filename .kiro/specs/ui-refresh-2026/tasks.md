@@ -10,9 +10,9 @@ none is open.
 1. One task = one bead = one local commit. Follow the dependency graph at the end. Finish a task
    completely (rule 6) before starting the next. Then continue with the next task without
    waiting, until every task is ticked or a stop condition is hit.
-2. Before editing: list every caller and every test of what you change with `git grep -n`
-   (GitNexus is offline on this machine; write "GitNexus offline, static inventory" in the
-   ledger).
+2. Before editing: list every caller and every test of what you change. Prefer
+   `pnpm exec codegraph callers <symbol>` (run `pnpm codegraph:sync` first; it is fast when
+   nothing changed) and cross-check with `git grep -n` when the answer looks wrong.
 3. Test first, one slice at a time (workflow skill section 3). Where a task has a test table,
    each row is one red-then-green cycle.
 4. Never: push; `--no-verify`; `--amend` after a failed hook; `git stash`, `git worktree`,
@@ -36,9 +36,9 @@ none is open.
    `data/storage.sqlite`, `.devin/config.local.json`, `.tmp/`. Message in the style of
    `git log --oneline -8`, why not what, ending with the two trailer lines from the existing
    commits (`Generated with [Devin](https://devin.ai)` and the `Co-Authored-By` line) only if
-   you are Devin; otherwise no trailer. The post-commit hook prints an `ERR_DLOPEN_FAILED` error
-   from GitNexus: that is known and does not mean the commit failed; check with
-   `git log --oneline -1`.
+   you are Devin; otherwise no trailer. The post-commit hook runs `pnpm codegraph:sync` and may
+   print a few lines of sync output: that is normal and does not mean the commit failed; check
+   with `git log --oneline -1`.
 8. Heavy runs: one at a time; `pnpm run build:safe`; `pnpm test:safe:all` only at checkpoints and
    where a task says so. Playwright 1 worker. Windows + pwsh; `rg` is not installed, use
    `git grep`. In PowerShell, text with backticks or `$` inside double quotes gets mangled: put

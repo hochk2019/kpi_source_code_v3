@@ -18,7 +18,7 @@ Next:     <next suggested slice>
 
 Answer each with evidence (command output, link, or "N/A"):
 
-- [ ] **Impact analysis**: Ran `gitnexus_impact` before editing symbols? → <evidence>
+- [ ] **Impact analysis**: Ran `codegraph callers` before editing symbols? → <evidence>
 - [ ] **Pre-existing vs regression**: Verified failing tests existed before changes? → <evidence>
 - [ ] **Scope discipline**: Only touched files in declared scope? → <diff file list>
 - [ ] **No drive-by refactors**: Did NOT "improve" adjacent code? → <yes/no>
@@ -29,8 +29,8 @@ Answer each with evidence (command output, link, or "N/A"):
 ## 3. Detect Changes Verification
 
 Run before committing:
-```
-gitnexus_detect_changes({scope: "staged"})
+```bash
+git diff --cached --name-only
 ```
 
 Verify output matches expected scope. If unexpected files appear, explain or unstage.
