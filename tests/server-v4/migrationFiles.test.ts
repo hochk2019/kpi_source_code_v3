@@ -117,6 +117,19 @@ describe('Migration SQL Content', () => {
     expect(m.down).not.toContain('DROP COLUMN');
   });
 
+  it('migration 016 adds assignment origins and rejects overlapping periods', () => {
+    const m = allMigrations.find((m) => m.name === 'mst_assignment_periods')!;
+    expect(m.version).toBe(16);
+    expect(m.checksum).toBe('2c1bc596c65d6892');
+    expect(m.up).toContain("ALTER TABLE mst_assignments ADD COLUMN IF NOT EXISTS origin TEXT NOT NULL DEFAULT 'manual';");
+    expect(m.up).toContain('CREATE OR REPLACE FUNCTION mst_assignments_reject_overlap()');
+    expect(m.up).toContain('DROP TRIGGER IF EXISTS trg_mst_assignments_no_overlap ON mst_assignments;');
+    expect(m.up).toContain('CREATE CONSTRAINT TRIGGER trg_mst_assignments_no_overlap');
+    expect(m.down).toContain('DROP TRIGGER IF EXISTS trg_mst_assignments_no_overlap ON mst_assignments;');
+    expect(m.down).toContain('DROP FUNCTION IF EXISTS mst_assignments_reject_overlap();');
+    expect(m.down).not.toContain('DROP COLUMN');
+  });
+
   it('all entity tables have updated_at triggers', () => {
     const triggerMigrations = allMigrations.filter(
       (m) =>
@@ -125,7 +138,8 @@ describe('Migration SQL Content', () => {
         m.name !== 'declaration_events_audit_no_fk' &&
         m.name !== 'kpi_adjustments_soft_delete' &&
         m.name !== 'kpi_rule_sets_history' &&
-        m.name !== 'mst_assignments_write_path',
+        m.name !== 'mst_assignments_write_path' &&
+        m.name !== 'mst_assignment_periods',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');
