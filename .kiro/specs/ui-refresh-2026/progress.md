@@ -1,3 +1,12 @@
+## Slice A4 — cng-s0fn: lam moi ReportCenterPanel (khung bao khu vuc bao cao) — xong 28/11/2026
+
+- Done: ReportCenterPanel chuyen tu theme Lumina Ivory cu sang direction C phang: bo bg-white/60 + backdrop-blur + blob indigo trang tri, bo khung card long quanh ReportViewer; subhead phang (mo ta + 2 loi tat); copy tieng Viet dung tu vung chung ("Báo cáo KPI", "Xét duyệt điểm cộng trừ", "Lịch sử xuất"); nut loi tat dung vien ds-border-strong + surface-card, khong accent (accent nam trong view). Mobile 390px: flex-wrap tu xuong dong, khong vo layout. Ride-along nho: "Mở Report Center" -> "Mở Báo cáo KPI" o KPIAdjustmentsWorkflowPanel (phan palette cua panel do thuoc task 3.6).
+- Verify: tests/operatorWorkflowPanels.test.jsx + tests/reportCenterPanel.surface.test.js (guard tinh moi, chan raw palette quay lai) 13/13 xanh; regression kpiCalculator + reportViewer 46/46 xanh; typecheck 0 loi; lint 0 loi (22 warnings co san cng-i16w khong doi); build:safe PASS 3/3; nghiem thu trinh duyet tai 127.0.0.1:4180: 9/9 PASS (copy Viet hien dien, khong con Audit Trail/Drill-down/Report Center, khong tran ngang light+dark x 1440+390).
+- Evidence: .tmp/ui-refresh/a4/report-center-{light,dark}-{1440,390}.png (4 anh, da xem bang mat: dark khong con 2 dai xam sang, mobile gon).
+- Risk: khong — chi doi lop trinh bay, khong dong logic dieu huong (id anchor workflow giu nguyen).
+- Decision: bo khung card long quanh ReportViewer (view ben trong da co be mat rieng — long card la thua); ca 2 nut loi tat deu kieu vien phang, khong dung accent (quy tac toi da 2 diem nhan/man, accent thuoc view ben trong).
+- Next: Phase 3 tiep — task 3.1 To khai (ImportListTab) theo thu tu spec, hoac xu ly nhom cho quyet dinh cua Lan (cng-lr2, cng-wmn).
+
 ## Phase 3 (phương án A) — Slice A1+A2+A3 xong 28/11/2026: suite xanh lại + lỗi 401 đã fix tại gốc
 
 ### A1 — cng-9gs4: 2 test reportViewer.test.jsx (xong)

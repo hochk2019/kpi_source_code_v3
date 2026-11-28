@@ -1,3 +1,11 @@
+## Handoff 28/11/2026 — Slice A4 (cng-s0fn) xong: khung ReportCenterPanel theo direction C
+
+- Done: ReportCenterPanel het theme Lumina Ivory — subhead phang ds-* tokens, copy tieng Viet, mobile 390px khong vo; ride-along copy "Mở Báo cáo KPI" o panel dieu chinh. Da dong bead cng-s0fn. Ledger chi tiet: .kiro/specs/ui-refresh-2026/progress.md muc "Slice A4".
+- Verify: tests 13/13 + regression 46/46 xanh; typecheck/lint 0 loi; build PASS 3/3; nghiem thu trinh duyet 9/9 (light+dark x 1440+390); 4 anh .tmp/ui-refresh/a4/.
+- Risk: khong — chi lop trinh bay. Panel KPIAdjustmentsWorkflowPanel con raw palette nguyen trang — da co san trong task 3.6 cua spec, khong can bead moi.
+- Decision: khung card long quanh ReportViewer bi loai bo (thua); nut loi tat trang dung vien phang, khong accent. Task 1.1 trong tasks.md da tick bo sung (xong 27/11 nhung chua tick).
+- Next: Phase 3 tiep theo spec — task 3.1 To khai (ImportListTab + DataImporter), hoac uu tien nhom cho quyet dinh cua Lan: cng-lr2 (QD-02..06 import), cng-wmn (reviewLocked), cng-7ft6.8 (kenh email/Zalo).
+
 # Handoff 28/11/2026 (moi nhat) — PHASE 3 phuong an A: slice A1-A3 XONG (test suite xanh lai + loi 401 da fix tai goc) — tiep slice A4 ReportCenterPanel
 
 ## Cap nhat cuoi phien 28/11 (uu tien doc truoc)

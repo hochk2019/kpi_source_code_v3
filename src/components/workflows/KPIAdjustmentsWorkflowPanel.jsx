@@ -33,7 +33,7 @@ export default function KPIAdjustmentsWorkflowPanel({ currentUser = null, onNavi
             onClick={() => onNavigate?.("reports", "export")}
             className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-sm font-medium text-white transition-colors shadow-sm shadow-teal-500/20"
           >
-            Mở Report Center
+            Mở Báo cáo KPI
           </button>
         </div>
       </div>

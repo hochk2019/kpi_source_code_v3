@@ -255,7 +255,7 @@ every caller, smaller commits inside the task are fine, review the diff line by 
 
 ## Phase 1. Foundation (direction C)
 
-- [ ] **1.1 Tokens and font of direction C** (R6, R4.5, M7). Difficulty MEDIUM.
+- [x] **1.1 Tokens and font of direction C** (R6, R4.5, M7). Difficulty MEDIUM.
 
   Files: `src/App.css`; `index.html`; `src/components/ThemeToggle.tsx` and whatever sets the
   `dark` class at startup; `public/fonts/` (files already there, do not download anything).

@@ -5,17 +5,25 @@ import {
 import {
   APP_SHELL_WORKFLOW_TARGETS,
 } from "@/components/appShell/appShellWorkflowState.js";
-import { Download } from "lucide-react";
+import { History } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 
 const ReportViewer = React.lazy(() => import("@/components/ReportViewer"));
 
-function ReportSurfaceFallback({ label }) {
+// Nut loi tat dieu huong cap trang: huong C dung be mat phang, khong accent o day —
+// accent nam ben trong cac view bao cao (toi da 2 diem nhan moi man hinh).
+const SHORTCUT_BUTTON_CLASS =
+  "inline-flex items-center gap-2 rounded-full border border-[color:var(--ds-border-strong)] " +
+  "bg-[color:var(--ds-surface-card)] px-3 py-1.5 text-xs font-semibold text-[color:var(--ds-text-primary)] " +
+  "transition-colors hover:bg-[color:var(--ds-surface-muted)] " +
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]";
+
+function ReportSurfaceFallback() {
   return (
-    <div className="flex items-center justify-center h-48 bg-white/40 backdrop-blur-md rounded-2xl border border-gray-100">
+    <div className="flex h-48 items-center justify-center rounded-2xl border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)]">
       <AppShellLoadingState
-        title={`Đang tải ${label}`}
-        description="Report center đang chuẩn bị bề mặt báo cáo cho workflow hiện tại."
+        title="Đang tải báo cáo"
+        description="Bề mặt báo cáo đang được chuẩn bị."
       />
     </div>
   );
@@ -28,42 +36,43 @@ export default function ReportCenterPanel({
   onNavigate,
 }) {
   return (
-    <PageLayout title="Report Center">
+    <PageLayout title="Báo cáo KPI">
     <div className="space-y-6">
 
-      {/* Lumina Ivory Master Header */}
-      <div className="flex items-center justify-between p-6 rounded-2xl bg-white/60 backdrop-blur-md border border-gray-200/50 shadow-sm relative overflow-hidden" id={APP_SHELL_WORKFLOW_TARGETS.reports.scope} tabIndex={-1}>
-        <div className="absolute top-0 left-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl -ml-20 -mt-20 pointer-events-none"></div>
-        {/* Tên trang "Báo cáo KPI" là h1 ở thanh trên của shell; khối này chỉ giữ mô tả + lối tắt (cng-6u2). */}
-        <div className="relative z-10">
-          <p className="text-sm text-gray-500">
-            Theo dõi Drill-down, Insights và quản lý lịch gửi báo cáo.
-          </p>
-        </div>
+      {/* Hang subhead phang trong shell (task 1.3): mo ta + loi tat, khong khung card —
+          ten trang "Báo cáo KPI" la h1 o thanh tren cua shell (cng-6u2). */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+        id={APP_SHELL_WORKFLOW_TARGETS.reports.scope}
+        tabIndex={-1}
+      >
+        <p className="text-sm text-[color:var(--ds-text-secondary)]">
+          Xem chi tiết KPI theo nhân viên và tổ đội, theo dõi điểm cộng trừ và lịch gửi báo cáo.
+        </p>
 
-        <div className="flex gap-3 relative z-10">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onNavigate?.("adjustments", "publish")}
-            className="px-4 py-2 rounded-xl border border-gray-200 bg-white/80 hover:bg-indigo-50 text-sm font-medium text-gray-700 transition-colors shadow-sm"
+            className={SHORTCUT_BUTTON_CLASS}
           >
-            Đối chiếu Điều chỉnh
+            Xét duyệt điểm cộng trừ
           </button>
           {canViewAudit && (
             <button
               type="button"
               onClick={() => onNavigate?.("audit")}
-              className="px-4 py-2 flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-sm font-medium text-white transition-colors shadow-sm shadow-indigo-500/20"
+              className={SHORTCUT_BUTTON_CLASS}
             >
-              <Download size={14} /> Audit Trail
+              <History size={14} aria-hidden="true" /> Lịch sử xuất
             </button>
           )}
         </div>
       </div>
 
-      {/* Report Viewer Embed */}
-      <div id={APP_SHELL_WORKFLOW_TARGETS.reports.dashboard} tabIndex={-1} className="rounded-2xl bg-white/40 ring-1 ring-gray-200/50 p-2 shadow-sm">
-        <Suspense fallback={<ReportSurfaceFallback label="report center" />}>
+      {/* Report Viewer nhúng: các view bên trong đã có bề mặt riêng, không bọc card lồng. */}
+      <div id={APP_SHELL_WORKFLOW_TARGETS.reports.dashboard} tabIndex={-1}>
+        <Suspense fallback={<ReportSurfaceFallback />}>
           <ReportViewer canExport={canExport} currentUser={currentUser} onNavigate={onNavigate} />
         </Suspense>
       </div>
