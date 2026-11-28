@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản mẫu: Gán MST theo giai đoạn</title>
+<!-- Bản vẽ tĩnh cho spec mst-assignment-periods (R7, R8, R9). Dữ liệu là minh họa. Không chép code này vào ứng dụng:
+     ứng dụng dùng token --ds-* trong src/App.css và các primitive có sẵn. -->
+<style>
+:root {
+  --font: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --bg: #eef2f6; --surface: #ffffff; --surface-2: #e8eef4;
+  --text: #0f2233; --text-2: #3c4d5e; --muted: #5f6d81; --line: #dbe3ec; --line-strong: #bccad8;
+  --accent: #0b6591; --on-accent: #ffffff; --accent-soft: #e2f0f7;
+  --nav-bg: #0f2a43; --nav-text: #b9c9d9; --nav-active-bg: #1c4266;
+  --ok: #17703b; --ok-soft: #e6f4ea; --warn: #9a5b00; --warn-soft: #fdf1dc; --bad: #b3261e; --bad-soft: #fbe9e7;
+  --radius: 8px; --gutter: 24px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); font-size: 14px; color: var(--text); background: var(--bg); }
+button { font: inherit; color: inherit; cursor: pointer; }
+.app { display: grid; grid-template-columns: 76px 1fr; min-height: 100vh; }
+.rail { background: var(--nav-bg); color: var(--nav-text); padding: 12px 6px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; text-align: center; }
+.rail .logo { width: 32px; height: 32px; margin: 4px auto 14px; border-radius: 8px; background: #d99a1c; color: #1c1500; font-weight: 600; display: grid; place-items: center; }
+.rail div.item { padding: 9px 2px; border-radius: 8px; }
+.rail div.item.on { background: var(--nav-active-bg); color: #fff; }
+.main { min-width: 0; display: flex; flex-direction: column; }
+.top { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 var(--gutter); }
+.top h1 { font-size: 20px; font-weight: 600; margin: 0; flex: 1; }
+.top .pill { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; color: var(--text-2); }
+.content { padding: 0 var(--gutter) var(--gutter); min-width: 0; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs button { border: 0; background: none; padding: 9px 12px; border-bottom: 2px solid transparent; color: var(--text-2); font-weight: 500; }
+.tabs button.on { border-color: var(--accent); color: var(--accent); }
+.strip { display: flex; align-items: stretch; margin-top: 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.strip button { border: 0; background: none; text-align: left; padding: 8px 20px 8px 0; margin-right: 20px; border-right: 1px solid var(--line); }
+.strip button:last-of-type { border-right: 0; }
+.strip .n { display: block; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.strip .l { color: var(--muted); font-size: 12px; }
+.strip button.on .l { color: var(--accent); font-weight: 600; }
+.strip button.on .n { color: var(--accent); }
+.strip a { margin-left: auto; align-self: center; color: var(--accent); text-decoration: none; text-align: right; }
+.notice { margin-top: 10px; padding: 8px 12px; border-radius: var(--radius); background: var(--warn-soft); color: var(--warn); display: flex; align-items: center; gap: 12px; }
+.notice button { margin-left: auto; border: 1px solid currentColor; background: none; border-radius: 6px; padding: 4px 10px; color: inherit; font-weight: 500; }
+.toolbar { display: flex; align-items: center; gap: 8px; margin: 12px 0 8px; }
+.search { flex: 0 1 320px; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 7px 10px; background: var(--surface); color: var(--muted); }
+.btn { border: 1px solid var(--line-strong); background: var(--surface); border-radius: var(--radius); padding: 7px 12px; font-weight: 500; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.spacer { flex: 1; }
+.bulk { display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin-bottom: 8px; background: var(--surface-2); border-radius: var(--radius); }
+.tablewrap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font-weight: 500; color: var(--text-2); padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; background: var(--surface); }
+td { padding: 0 10px; height: 40px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tr.sel td { background: var(--accent-soft); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.co { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+td .sub { color: var(--warn); font-size: 12px; margin-left: 6px; }
+.muted { color: var(--muted); }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+.badge.ok { background: var(--ok-soft); color: var(--ok); }
+.badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.bad { background: var(--bad-soft); color: var(--bad); }
+.badge.off { background: var(--surface-2); color: var(--text-2); }
+.foot { display: flex; align-items: center; gap: 12px; padding: 10px 2px 0; color: var(--text-2); }
+.panel { position: fixed; top: 0; right: 0; bottom: 0; width: 480px; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -12px 0 24px rgba(15, 23, 42, 0.08); padding: 18px 20px; overflow-y: auto; }
+.panel h2 { font-size: 16px; font-weight: 600; margin: 0; }
+.panel .head { display: flex; align-items: flex-start; gap: 10px; }
+.panel .head .x { margin-left: auto; border: 0; background: none; font-size: 18px; color: var(--muted); }
+.panel h3 { font-size: 14px; font-weight: 600; margin: 20px 0 8px; display: flex; align-items: center; }
+.panel h3 .btn { margin-left: auto; padding: 5px 10px; font-size: 13px; }
+.tl { border-left: 2px solid var(--line-strong); margin-left: 6px; padding-left: 16px; display: flex; flex-direction: column; gap: 12px; }
+.tl .p { position: relative; }
+.tl .p::before { content: ""; position: absolute; left: -22px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--line-strong); }
+.tl .p.now::before { background: var(--ok); }
+.tl .p .r { font-weight: 600; }
+.tl .p .who { color: var(--text-2); margin-top: 2px; line-height: 1.5; }
+.tl .p .acts { margin-top: 4px; display: flex; gap: 12px; color: var(--accent); font-size: 13px; }
+.tl .gap { color: var(--warn); font-size: 13px; position: relative; }
+.tl .gap::before { content: ""; position: absolute; left: -21px; top: 6px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--warn); background: var(--surface); }
+.hist { list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--text-2); }
+.hist li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.hist li b { color: var(--text); font-weight: 500; }
+.scrim { position: fixed; inset: 0; background: rgba(15, 34, 51, 0.35); display: none; place-items: center; }
+.scrim.show { display: grid; }
+.dialog { width: 460px; background: var(--surface); border-radius: 12px; padding: 20px; box-shadow: 0 12px 24px rgba(15, 23, 42, 0.18); }
+.dialog h2 { margin: 0 0 14px; font-size: 16px; font-weight: 600; }
+.field { display: block; margin-bottom: 12px; }
+.field span { display: block; font-weight: 500; margin-bottom: 4px; }
+.field .inp { border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 8px 10px; }
+.note { background: var(--surface-2); border-radius: var(--radius); padding: 8px 10px; color: var(--text-2); margin-bottom: 14px; }
+.dialog .row { display: flex; justify-content: flex-end; gap: 8px; }
+.cap { position: fixed; left: 88px; bottom: 6px; font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Điều hướng">
+    <div class="logo">GL</div>
+    <div class="item">Báo cáo KPI</div>
+    <div class="item">Tờ khai</div>
+    <div class="item on">Gán MST và Đại lý</div>
+    <div class="item">Tổ đội</div>
+    <div class="item">Quy tắc KPI</div>
+    <div class="item">Điểm cộng trừ</div>
+  </nav>
+  <div class="main">
+    <header class="top">
+      <h1>Gán MST và Đại lý</h1>
+      <span class="pill">Tìm kiếm… Ctrl K</span>
+      <span class="pill">Quản trị viên</span>
+    </header>
+    <div class="content">
+      <div class="tabs" role="tablist">
+        <button class="on" role="tab" aria-selected="true">Gán MST</button>
+        <button role="tab" aria-selected="false">Đại lý HQ</button>
+      </div>
+
+      <div class="strip">
+        <button class="on" aria-pressed="true" aria-label="Lọc: Tất cả, 93 MST"><span class="n">93</span><span class="l">Tất cả</span></button>
+        <button aria-pressed="false" aria-label="Lọc: Chờ gán, 24 MST"><span class="n">24</span><span class="l">Chờ gán</span></button>
+        <button aria-pressed="false" aria-label="Lọc: Thiếu người, 2 MST"><span class="n">2</span><span class="l">Thiếu người</span></button>
+        <button aria-pressed="false" aria-label="Lọc: Hết giai đoạn, 1 MST"><span class="n">1</span><span class="l">Hết giai đoạn</span></button>
+        <button aria-pressed="false" aria-label="Lọc: Xung đột, 0 MST"><span class="n">0</span><span class="l">Xung đột</span></button>
+        <a href="#"><span class="n" style="display:block;font-size:22px;font-weight:600">24</span><span class="l">Tờ khai chưa có người phụ trách</span></a>
+      </div>
+
+      <div class="toolbar">
+        <div class="search">Tìm MST, công ty, nhân viên</div>
+        <button class="btn">Bộ lọc</button>
+        <button class="btn">Hiển thị</button>
+        <button class="btn">Công cụ</button>
+        <span class="spacer"></span>
+        <button class="btn primary">Thêm MST</button>
+      </div>
+
+      <div class="bulk"><b>Đã chọn 2 MST</b><button class="btn" id="open-assign">Gán nhân viên</button><button class="btn">Bỏ chọn</button></div>
+
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:36px"><input type="checkbox" aria-label="Chọn tất cả"></th>
+              <th>MST</th><th>Công ty</th><th>Phụ trách nhập</th><th>Phụ trách xuất</th><th>Tổ</th>
+              <th>Đại lý HQ</th><th>Trạng thái</th><th>Áp dụng từ</th><th class="num">Giai đoạn</th><th class="num">Tờ khai</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="sel"><td><input type="checkbox" checked aria-label="Chọn 0109988776"></td><td>0109988776</td><td class="co">CÔNG TY TNHH DỆT MAY HOÀNG GIA</td><td class="muted">—</td><td class="muted">—</td><td class="muted">—</td><td class="muted">Chưa có đại lý</td><td><span class="badge warn">Chờ gán</span></td><td class="muted">Từ đầu</td><td class="num">1</td><td class="num">3<span class="sub">3 chưa gán</span></td></tr>
+            <tr class="sel"><td><input type="checkbox" checked aria-label="Chọn 0313551122"></td><td>0313551122</td><td class="co">CÔNG TY CỔ PHẦN LOGI NAM VIỆT</td><td class="muted">—</td><td class="muted">—</td><td class="muted">—</td><td class="muted">Chưa có đại lý</td><td><span class="badge warn">Chờ gán</span></td><td class="muted">Từ đầu</td><td class="num">1</td><td class="num">1<span class="sub">1 chưa gán</span></td></tr>
+            <tr><td><input type="checkbox" aria-label="Chọn 0101234567"></td><td>0101234567</td><td class="co">Công ty Playwright</td><td>Nguyễn Thị Hương</td><td>Trần Văn Minh</td><td>Tổ 1</td><td>Đại lý Hoàng Long</td><td><span class="badge ok">Đã gán</span></td><td>01/01/2026</td><td class="num">1</td><td class="num">12</td></tr>
+            <tr><td><input type="checkbox" aria-label="Chọn 0104498189"></td><td>0104498189</td><td class="co">CÔNG TY TNHH AK SPECIALTY VINA</td><td>Lê Thị Mai</td><td class="muted">—</td><td>Tổ 2</td><td class="muted">Chưa có đại lý</td><td><span class="badge warn">Thiếu người xuất</span></td><td>15/07/2026</td><td class="num">2</td><td class="num">9<span class="sub">1 chưa gán</span></td></tr>
+            <tr><td><input type="checkbox" aria-label="Chọn 0105817335001"></td><td>0105817335001</td><td class="co">CÔNG TY CỔ PHẦN CÔNG NGHỆ TASK APPAREL VIỆT NAM - CHI NHÁNH BẮC NINH</td><td>Lê Thị Mai</td><td>Phạm Quốc Bảo</td><td>Tổ 2</td><td>Đại lý Hoàng Long, Đại lý Sao Mai</td><td><span class="badge ok">Đã gán</span></td><td>01/03/2026</td><td class="num">3</td><td class="num">41</td></tr>
+            <tr><td><input type="checkbox" aria-label="Chọn 0106923505"></td><td>0106923505</td><td class="co">Công Ty TNHH Sunwoo Tech Việt Nam</td><td class="muted">Vũ Đức Thắng</td><td class="muted">Đỗ Thị Lan</td><td class="muted">Tổ 3</td><td>Đại lý Sao Mai</td><td><span class="badge off">Hết giai đoạn</span></td><td class="muted">01/01/2026</td><td class="num">1</td><td class="num">7<span class="sub">2 chưa gán</span></td></tr>
+            <tr><td><input type="checkbox" aria-label="Chọn 0108334914"></td><td>0108334914</td><td class="co">CÔNG TY TNHH YUBI VINA</td><td>Nguyễn Thị Hương</td><td>Trần Văn Minh</td><td>Tổ 1</td><td class="muted">Chưa có đại lý</td><td><span class="badge ok">Đã gán</span></td><td>01/01/2026</td><td class="num">1</td><td class="num">18</td></tr>
+            <tr><td><input type="checkbox" aria-label="Chọn 0108495943"></td><td>0108495943</td><td class="co">CÔNG TY TNHH PB GLOBAL</td><td>Vũ Đức Thắng</td><td>Đỗ Thị Lan</td><td>Tổ 3</td><td>Đại lý Hoàng Long</td><td><span class="badge ok">Đã gán</span></td><td>01/01/2026</td><td class="num">1</td><td class="num">6</td></tr>
+            <tr><td><input type="checkbox" aria-label="Chọn 0109174893"></td><td>0109174893</td><td class="co">CÔNG TY TNHH TOTRA</td><td>Trần Văn Minh</td><td>Nguyễn Thị Hương</td><td>Tổ 1</td><td>Đại lý Sao Mai</td><td><span class="badge ok">Đã gán</span></td><td>01/01/2026</td><td class="num">1</td><td class="num">22</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="foot"><span>93 MST</span><span class="spacer"></span><span>25 dòng mỗi trang</span><button class="btn">Trước</button><span>Trang 1/4</span><button class="btn">Sau</button></div>
+    </div>
+  </div>
+</div>
+
+<aside class="panel" aria-label="Chi tiết MST 0104498189">
+  <div class="head">
+    <div>
+      <h2>0104498189</h2>
+      <div class="muted">CÔNG TY TNHH AK SPECIALTY VINA</div>
+      <div style="margin-top:6px"><span class="badge warn">Thiếu người xuất</span></div>
+    </div>
+    <button class="x" aria-label="Đóng">×</button>
+  </div>
+
+  <h3>Đại lý HQ</h3>
+  <div class="p" style="margin-bottom:14px">
+    <div class="who"><span class="muted">Chưa có đại lý</span><br>Công ty trong tờ khai: CÔNG TY TNHH AK SPECIALTY VINA</div>
+    <div class="acts"><span id="open-assign-panel">Gán đại lý…</span></div>
+  </div>
+
+  <h3>Giai đoạn <button class="btn" id="open-handover">Chuyển giao</button></h3>
+  <div class="tl">
+    <div class="p now">
+      <div class="r">15/07/2026 → nay</div>
+      <div class="who">Nhập: Lê Thị Mai<br>Xuất: —<br>Tổ: Tổ 2 · 4 tờ khai, <span style="color:var(--warn)">1 chưa gán</span></div>
+      <div class="acts"><span>Sửa giai đoạn</span><span>Kết thúc giai đoạn</span><span>Xóa giai đoạn</span></div>
+    </div>
+    <div class="gap">Không có người phụ trách: 01/07/2026 → 14/07/2026, 3 tờ khai</div>
+    <div class="p">
+      <div class="r">01/01/2026 → 30/06/2026</div>
+      <div class="who">Nhập: Nguyễn Thị Hương<br>Xuất: Trần Văn Minh<br>Tổ: Tổ 1 · 2 tờ khai</div>
+      <div class="acts"><span>Sửa giai đoạn</span><span>Xóa giai đoạn</span></div>
+    </div>
+  </div>
+  <div style="margin-top:14px"><button class="btn">Áp dụng lại cho tờ khai</button></div>
+
+  <h3>Lịch sử thay đổi</h3>
+  <ul class="hist">
+    <li><b>20/07/2026 09:12</b>, admin: Phụ trách nhập đổi từ trống thành Lê Thị Mai (giai đoạn 15/07/2026 → nay)</li>
+    <li><b>20/07/2026 09:12</b>, admin: Đến hết ngày đổi từ trống thành 30/06/2026 (giai đoạn 01/01/2026 → 30/06/2026)</li>
+    <li><b>05/01/2026 14:40</b>, admin: Phụ trách nhập đổi từ trống thành Nguyễn Thị Hương</li>
+    <li><b>03/01/2026 02:00</b>, ecus-sync: Nguồn: Tự thêm từ import ECUS</li>
+  </ul>
+</aside>
+
+<div class="scrim" id="handover">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="h-title">
+    <h2 id="h-title">Chuyển giao MST 0104498189</h2>
+    <label class="field"><span>Phụ trách nhập</span><div class="inp">Phạm Quốc Bảo</div></label>
+    <label class="field"><span>Phụ trách xuất</span><div class="inp">Trần Văn Minh</div></label>
+    <label class="field"><span>Áp dụng từ</span><div class="inp">01/12/2026</div></label>
+    <div class="note">Giai đoạn hiện tại (Lê Thị Mai) kết thúc ngày 30/11/2026. Giai đoạn mới bắt đầu ngày 01/12/2026.</div>
+    <div class="row"><button class="btn" data-close>Hủy</button><button class="btn primary">Chuyển giao</button></div>
+  </div>
+</div>
+
+<div class="scrim" id="assign">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="a-title" style="width:520px">
+    <h2 id="a-title">Gán cho MST 0109988776</h2>
+    <p class="muted" style="margin:0 0 12px">CÔNG TY TNHH DỆT MAY HOÀNG GIA · 3 tờ khai đang chờ</p>
+    <h3 style="margin:0 0 8px;font-size:13px">Nhân viên phụ trách <span style="color:var(--warn)">(bắt buộc)</span></h3>
+    <label class="field"><span>Phụ trách nhập</span><div class="inp">Chọn nhân viên…</div></label>
+    <label class="field"><span>Phụ trách xuất</span><div class="inp">Chọn nhân viên…</div></label>
+    <label class="field"><span>Áp dụng từ</span><div class="inp">Từ tờ khai đầu tiên 03/01/2026</div></label>
+    <h3 style="margin:14px 0 8px;font-size:13px">Đại lý HQ <span class="muted">(không bắt buộc)</span></h3>
+    <label class="field"><span>Đại lý</span><div class="inp">ĐẠI LÝ HOÀNG LONG<span class="muted" style="float:right;font-size:12px">gợi ý từ tờ khai</span></div></label>
+    <label class="field"><span>Công ty</span><div class="inp">CÔNG TY TNHH DỆT MAY HOÀNG GIA</div></label>
+    <div class="note">MST hết trạng thái "Chờ gán" khi đã có nhân viên. Có thể để trống đại lý và bổ sung sau.</div>
+    <div class="row"><button class="btn" data-close>Hủy</button><button class="btn primary">Lưu</button></div>
+  </div>
+</div>
+
+<div class="scrim" id="reapply">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="r-title" style="width:560px">
+    <h2 id="r-title">Áp dụng lại cho tờ khai</h2>
+    <p style="margin:0 0 6px">6 tờ khai đang ghi người phụ trách khác với giai đoạn.</p>
+    <p class="muted" style="margin:0 0 12px">Không đổi: 1 đã duyệt, 1 đã sửa tay, 2 ngoài giai đoạn.</p>
+    <div class="tablewrap" style="margin-bottom:14px">
+      <table>
+        <thead><tr><th>Số tờ khai</th><th>Ngày</th><th>Đang ghi</th><th>Sẽ đổi thành</th></tr></thead>
+        <tbody>
+          <tr><td>105123456780</td><td>03/12/2026</td><td>Lê Thị Mai</td><td>Phạm Quốc Bảo</td></tr>
+          <tr><td>105123456791</td><td>04/12/2026</td><td>Lê Thị Mai</td><td>Phạm Quốc Bảo</td></tr>
+          <tr><td>305987654321</td><td>04/12/2026</td><td class="muted">—</td><td>Trần Văn Minh</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="row"><button class="btn" data-close>Để nguyên</button><button class="btn primary">Áp dụng lại cho 6 tờ khai</button></div>
+  </div>
+</div>
+
+<div class="cap">Bản mẫu tĩnh, dữ liệu minh họa. Mở hộp thoại: thêm ?dialog=assign, ?dialog=handover hoặc ?dialog=reapply vào địa chỉ.</div>
+<script>
+  var which = new URLSearchParams(location.search).get('dialog');
+  if (which) { var el = document.getElementById(which); if (el) el.classList.add('show'); }
+  document.getElementById('open-handover').addEventListener('click', function () { document.getElementById('handover').classList.add('show'); });
+  var opa = document.getElementById('open-assign-panel'); if (opa) opa.addEventListener('click', function () { document.getElementById('assign').classList.add('show'); });
+  document.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', function () { b.closest('.scrim').classList.remove('show'); }); });
+</script>
+</body>
+</html>

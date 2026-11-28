@@ -1,3 +1,23 @@
+## Handoff — 30/11/2026 — Spec mst-assignment-periods v2 ĐÃ ĐƯỢC LAN DUYỆT — sẵn sàng implement task A1 (chưa implement gì)
+
+**LAN ĐÃ DUYỆT spec ngày 30/11/2026** (sau khi cập nhật v2 gán kết hợp nhân viên + đại lý HQ). Phiên implement: đọc `.kiro/specs/mst-assignment-periods/tasks.md` từ đầu (phần rules bắt buộc), bắt đầu task A1 theo đúng thứ tự phụ thuộc A→B→C→D→E. Mỗi task một commit nếu Lan cho phép commit. Khi xong E2 thì tick task 3.3 trong `.kiro/specs/ui-refresh-2026/tasks.md` và đi tiếp Phase 3: 3.4 Tổ đội → 3.5 Quy tắc KPI → 3.6 Điểm cộng trừ → 3.7 Sức khoẻ dữ liệu và Quản trị → 3.8 Shell leftovers → Phase 4 nghiệm thu toàn app.
+
+*Chi tiết phiên authoring v2 (đã ghi đầy đủ, giữ lại làm căn cứ):*
+
+- Done: Lan yêu cầu khi thêm MST mới thì gán cả nhân viên và đại lý HQ cùng một chỗ/một lần lưu; Lan đồng ý khuyến nghị: nhân viên bắt buộc, đại lý không bắt buộc, thiếu đại lý chỉ hiện nhãn nhẹ "Chưa có đại lý"; đại lý không cần giai đoạn (giá trị hiện tại). Đã cập nhật nhất quán 4 file spec: requirements (quyết định L5, T9/T10/T11 + R7.8, R8.6, R9.1/R9.2 viết lại cho unified dialog), design (API overview/detail có `agency` join phía server, detail có `suggested` gợi ý từ tờ khai; section 6.2 sequential write T10: đại lý trước qua write path hq-agencies hiện có rồi periods qua /batch, retry an toàn từng phần), tasks (D2 step 4, D4 viết lại + 6 test case mới + file mới `dialogs/assignSave.js`/`tests/mstPeriodsAssignSave.test.js`), mockup.html (cột Đại lý HQ, mục đại lý trong panel, dialog mới ?dialog=assign hai phần).
+- Verify: chụp bằng mắt `.tmp/mockup-list.png` + `.tmp/mockup-assign.png` — đạt; grep cross-check L5/T9/T10/T11 khớp bảng quyết định. Chi tiết: `.kiro/specs/mst-assignment-periods/progress.md` mục đầu tiên.
+- Risk: như cũ (spec lớn 23 task); T10 chấp nhận "nửa thành công" có retry an toàn thay vì transaction xuyên hai module — đánh đổi có chủ đích vì đơn giản hơn nhiều.
+- Decision: KHÔNG implement trong phiên authoring — spec chờ Lan duyệt. Đại lý không giai đoạn là default, Lan có thể đổi sau.
+- Next: Lan duyệt spec (đọc requirements.md + xem mockup.html?dialog=assign trong trình duyệt). Nếu duyệt: mở phiên mới nói "bắt đầu mst-assignment-periods — task A1". Việc nghiệp vụ treo khác giữ nguyên: cng-lr2, cng-wmn, cng-7ft6.8.
+
+## Handoff — 29/11/2026 — Spec mst-assignment-periods SẴN SÀNG chờ Lan duyệt (chưa implement gì)
+
+- Done: hoàn tất spec `.kiro/specs/mst-assignment-periods/` (requirements R1–R13, design, tasks 23 task A1–E2, mockup.html 3 trạng thái, progress.md, .config.kiro) — tiếp nối phiên Fable bị cạn hạn mức. Kiểm tra chéo toàn bộ tham chiếu file/symbol với code thật: mọi ref khớp hoặc là file mới đúng dự kiến; đã sửa 3 điểm lệch nhỏ trong tasks.md (đường dẫn workspace hooks trong D6, nguồn import normalizePersonName trong A1, stop-if B3 trỏ đúng tests/dataImporter.test.js+hqIntegration.test.js). Mockup 3 ảnh đã xem bằng mắt — đạt. Lan đã chốt cả 4 phương án khuyến nghị: (1) resolver server duy nhất cho ECUS+Excel, (2) MST mới tự vào hàng chờ gán, (3) giai đoạn là thao tác chính có chuyển giao tự đóng giai đoạn cũ, (4) áp dụng lại cho tờ khai cũ có xem trước. Mặc định đã ghi trong spec: quyền giữ nguyên, không ghi đè tờ khai sửa tay/đã duyệt, gợi ý nhân viên cho MST mới giai đoạn sau.
+- Verify: script scan ref `.tmp/check-spec-refs.mjs` — các ref "missing" đều là file mới sẽ tạo hoặc glob pattern (đúng); mockup tự chụp `.tmp/mst-review/mockup-{list,handover,reapply}.png` firstRowTop~263px, overflowX false, 0 error.
+- Risk: spec lớn (23 task) — rủi ro chính là model thực thi trôi scope; tasks.md có rules chặt ở đầu (một task một commit, stop-if rõ ràng, không chạm file ngoài danh sách).
+- Decision: KHÔNG implement trong phiên authoring — spec chờ Lan duyệt. Trigger chống overlap thay exclusion constraint (không cần btree_gist); đăng ký MST mới đồng bộ sau commit tờ khai nhưng lỗi đăng ký không rollback tờ khai; HQ đại lý chỉ refresh token. Task 3.3 trong ui-refresh-2026/tasks.md đã đánh dấu mở rộng sang spec này — tick khi spec mới xong E2.
+- Next: Lan duyệt spec (đọc requirements.md + xem mockup.html trong trình duyệt). Nếu duyệt: mở phiên mới nói "bắt đầu mst-assignment-periods — task A1". Việc nghiệp vụ treo khác giữ nguyên: cng-lr2, cng-wmn, cng-7ft6.8.
+
 ## Handoff — 28/11/2026 — Hotfix combobox gán nhân viên không cập nhật (fix trong phiên, ngoài spec)
 
 - Done: sửa root cause bug Lan báo — chọn nhân viên/tổ đội/đại lý trong Danh sách tờ khai không nhảy theo. sanitizeRowUpdates (useDataImporterEditAccess.js) là async nhưng applyEdit tiêu thụ đồng bộ trong React state updater -> Promise rỗng -> mọi inline edit im lặng no-op cho mọi vai trò. Fix: bỏ async, void alert. Cập nhật 1 test pin hợp đồng sai (.resolves) + thêm 2 test hợp đồng đồng bộ. Bug 1 Lan báo (card chọn nguồn trắng trong wizard dark): probe mọi trạng thái trên build hiện tại — luôn render tối đúng, kết luận bundle cũ trong tab trình duyệt Lan, hướng dẫn Ctrl+Shift+R; nếu vẫn trắng sau hard refresh thì mở lại điều tra trực tiếp.
@@ -2345,3 +2365,16 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 - Done: sửa brandTokens HC pha white → transparent; test mới 13/13; probe 4 theme + ảnh xác nhận.
 - Verify: Lan Ctrl+Shift+R rồi vào wizard chọn Excel/ECUS ở mọi theme — card chọn là tối ấm, không trắng.
 - Next: task 3.3 Gán MST và Đại lý theo spec.
+
+
+### Khảo sát sẵn cho task 3.3 — Gán MST và Đại lý (chuẩn bị 28/11, chưa thực thi)
+- Phạm vi theo spec: MstHqContainer.tsx, MSTAssignment.tsx, HQAgencyManager.tsx, mst-assignment/*, hq-agency-manager/*
+- Quy mô đo thật: **47 file, 328 raw palette hits trong 16 file** — lớn hơn gấp đôi task 3.1 (142 hits/14 file).
+- Điểm nóng: HQAgencyManagerControls.jsx (105), HQAgencyTable.jsx (74), MstAssignmentDataTablePanel.jsx (37),
+  MstAssignmentStaffFilterPanel.jsx (26), StageTimelineGroups.jsx (17), MstAssignmentHistoryFilterPanel (13),
+  HistoryDetails (12), MstAssignmentAddFormPanel (12).
+- Đề xuất chia 2 slice vì quy mô: (a) HQ agency manager (105+74+1=180 hits), (b) MST assignment (148 hits còn lại).
+- Quy trình y hệt 3.1: guard test RED -> codemod surgical (xóa dark: variants, thay light palette bằng tokens,
+  giữ nguyên text-white trên nút màu) -> GREEN -> review diff thủ công -> build -> chụp before/after có dữ liệu thật
+  (nhớ chờ dữ liệu nạp xong, tránh bẫy hàng "Không có dữ liệu") -> measure-shell 0 FAIL -> ledger + commit.
+- Lưu ý phiên chụp: điều hướng URL trực tiếp sau login (đã chứng minh đáng tin cậy); tab Gán MST trong nav sidebar.
