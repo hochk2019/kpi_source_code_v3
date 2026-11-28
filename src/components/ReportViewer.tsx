@@ -39,6 +39,7 @@ import { resolveReportView, readReportViewParam, writeReportViewParam, writeQuer
 import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
 import { ReportTeamsView } from "@/components/reporting/ReportTeamsView.jsx";
 import { ReportStaffView } from "@/components/reporting/ReportStaffView.jsx";
+import { resolveReportingExportState } from "@/components/reporting/reportingExportState.js";
 import {
   COMPANY_TABLE_SORT_KEYS,
   DEFAULT_STAFF_SORT,
@@ -204,6 +205,15 @@ export default function ReportViewer({
   const [staffSort, setStaffSort] = useState<StaffSortState>(() =>
     parseStaffSortParam(new URLSearchParams(window.location.search).get("sort")) as StaffSortState,
   );
+  // Panel chi tiết là state local của màn hình; không serialize lên URL (task 2.8b).
+  const [staffDetailPanelKey, setStaffDetailPanelKey] = useState<string | null>(null);
+
+  const handleSelectStaffForDetail = (nextKey: string | null | undefined) => {
+    const trimmedKey = typeof nextKey === "string" ? nextKey.trim() : "";
+    const key = trimmedKey && trimmedKey !== "all" ? trimmedKey : null;
+    setStaffDetailPanelKey(key);
+    setSelectedStaff(key || "all");
+  };
 
   const pushStaffViewParams = (
     nextState: { q: string; team: string; by: string; sort: StaffSortState },
@@ -310,11 +320,14 @@ export default function ReportViewer({
   const openStaffViewWithParams = ({ query, by, staffKey }) => {
     const nextBy = by === "company" ? "company" : "staff";
     const nextSort = resolveStaffSortForMode(null, nextBy);
+    const trimmedStaffKey = typeof staffKey === "string" ? staffKey.trim() : "";
+    const nextStaffKey = trimmedStaffKey && trimmedStaffKey !== "all" ? trimmedStaffKey : null;
     setStaffQuery(query);
     setStaffTeam("all");
     setStaffBy(nextBy);
     setStaffSort(nextSort);
-    setSelectedStaff(staffKey || "all");
+    setSelectedStaff(nextStaffKey || "all");
+    setStaffDetailPanelKey(nextBy === "staff" ? nextStaffKey : null);
     let search = writeReportViewParam(window.location.search, "staff");
     search = writeStaffViewParams(search, { q: query, team: "all", by: nextBy, sort: nextSort });
     window.history.pushState({}, "", window.location.pathname + search);
@@ -691,7 +704,10 @@ export default function ReportViewer({
     }
   }, [activeView, scope, setScope]);
 
-  const activeStaff = selectedStaff !== "all" ? report.staff.byKey.get(selectedStaff) : null;
+  // activeStaff phải đi cùng panel đang thật sự mở. Không lấy trực tiếp từ
+  // selectedStaff preference để tránh export nhầm một nhân viên cũ sau reload,
+  // khi panel local đã đóng (task 2.8b).
+  const activeStaff = staffDetailPanelKey ? report.staff.byKey.get(staffDetailPanelKey) : null;
 
   const activeTeam = selectedTeam !== "all" ? report.teams.byKey.get(selectedTeam) : null;
 
@@ -706,6 +722,8 @@ export default function ReportViewer({
     handleResetScheduleForm,
     handleSaveSchedule,
     handleDeleteSchedule,
+    handleExportStaffAll,
+    handleExportStaffDetail,
     handleExportTeamAll,
     handleExportTeamDetail,
   } = useReportViewerActions({
@@ -715,6 +733,14 @@ export default function ReportViewer({
     exportColumns,
     reportLoading,
     reportError,
+  });
+
+  const staffExportState = resolveReportingExportState({
+    canExport,
+    exporting,
+    reportLoading,
+    reportError,
+    summary,
   });
 
   const excludeCodes = report.rules?.licenseExcludedSummary || t('report.status.none');
@@ -882,16 +908,31 @@ export default function ReportViewer({
             reportLoading={reportLoading}
             reportError={reportError}
             staff={report.staff.list}
+            staffByKey={report.staff.byKey}
             teams={report.teams.list}
             companyInsights={companyInsights}
             query={staffQuery}
             team={staffTeam}
             by={staffBy}
             sort={staffSort}
+            selectedStaffKey={staffDetailPanelKey}
             onQueryChange={handleStaffQueryChange}
             onTeamChange={handleStaffTeamChange}
             onByChange={handleStaffByChange}
             onSortChange={handleStaffSortChange}
+            onSelectStaff={handleSelectStaffForDetail}
+            canExport={staffExportState.canExport}
+            exportDisabledReason={staffExportState.disabledReason}
+            exporting={exporting}
+            onExportStaffDetail={handleExportStaffDetail}
+            onExportStaffAll={handleExportStaffAll}
+            columnVisibility={columnVisibility}
+            onToggleColumnVisibility={handleToggleColumnVisibility}
+            detailPageSize={detailPageSize}
+            detailPageSizeMode={detailPageSizeMode}
+            detailPageSizeCustomInput={detailPageSizeCustomInput}
+            onDetailPageSizeChange={handleDetailPageSizeChange}
+            onDetailPageSizeCustomInputChange={handleDetailPageSizeCustomInputChange}
             formatInt={formatInt}
             formatDecimal={formatDecimal}
           />

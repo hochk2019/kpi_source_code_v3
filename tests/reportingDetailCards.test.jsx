@@ -86,6 +86,38 @@ describe("reporting detail cards", () => {
     expect(nextButton).toBeDisabled();
   });
 
+  it("staff company summary respects visibleColumns for optional report columns", () => {
+    render(
+      <StaffDetailCard
+        staff={{
+          key: "alice",
+          name: "Alice",
+          teamLabel: "Team 1",
+          stats: { kpi: 9.5, decls: 3, import: 2, export: 1, co: 1, coLines: 2, licenseCount: 2 },
+          rows: [createDetailRow(1)],
+          companies: [createCompanyRow("Công ty Alpha", 9.5)],
+          licenseSummary: "GP-1",
+          adjustmentTotals: [],
+          adjustmentMetrics: {},
+        }}
+        canExport
+        onExport={vi.fn()}
+        exporting={false}
+        visibleColumns={{ items: false, licenses: false, co: false, coLines: false, licenseCodes: false }}
+        detailPageSize={20}
+        detailPageSizeMode="preset"
+        detailPageSizeCustomInput=""
+        onDetailPageSizeChange={vi.fn()}
+        onDetailPageSizeCustomInputChange={vi.fn()}
+      />,
+    );
+
+    const companyTable = screen.getByRole("table");
+    for (const label of ["Mục hàng", "Số GP", "Tờ khai C/O", "Dòng C/O", "Mã giấy phép"]) {
+      expect(within(companyTable).queryByRole("columnheader", { name: label })).toBeNull();
+    }
+  });
+
   it("sorts team members by metric and pages declaration details", () => {
     render(
       <TeamDetailCard

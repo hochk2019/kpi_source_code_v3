@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
 import { normalizeName } from "@/lib/store.js";
@@ -9,6 +9,7 @@ import {
   getSegmentedButtonClass,
 } from "@/components/reporting/reportingDetailUtils.js";
 import { sortRows } from "@/components/reporting/sortRows.js";
+import { ReportStaffDetailPanel } from "@/components/reporting/ReportStaffDetailPanel.jsx";
 import {
   COMPANY_TABLE_SORT_KEYS,
   DEFAULT_STAFF_SORT,
@@ -223,7 +224,16 @@ function PaginationControls({ pagination, formatInt, selectLabel }) {
   );
 }
 
-function StaffTable({ totals, pagination, sort, onSortChange, formatInt, formatDecimal }) {
+function StaffTable({
+  totals,
+  pagination,
+  sort,
+  onSortChange,
+  selectedStaffKey = null,
+  onSelectStaff,
+  formatInt,
+  formatDecimal,
+}) {
   return (
     <div className="space-y-2">
       <div className="overflow-x-auto border border-[color:var(--ds-border-subtle)]">
@@ -236,26 +246,42 @@ function StaffTable({ totals, pagination, sort, onSortChange, formatInt, formatD
             </tr>
           </thead>
           <tbody>
-            {pagination.chunk.map((row) => (
-              <tr
-                key={row.key || row.name}
-                className="border-b border-[color:var(--ds-border-subtle)] last:border-0 hover:bg-[color:var(--ds-surface-hover,var(--ds-surface-muted))]"
-              >
-                <td className="px-3 py-2 font-medium text-[color:var(--ds-text-primary)]">{row.name}</td>
-                <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{row.team}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.decls)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.items)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatDecimal(row.kpi)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatDecimal(row.adjust)}</td>
-                <td className="px-3 py-2 text-right font-medium tabular-nums">{formatDecimal(row.total)}</td>
-                <td
-                  className="px-3 py-2 text-right tabular-nums"
-                  title={row.companyNames.length ? row.companyNames.join(", ") : undefined}
+            {pagination.chunk.map((row) => {
+              const selected = !!row.key && row.key === selectedStaffKey;
+              const toggleSelected = () => onSelectStaff?.(selected ? null : row.key);
+              return (
+                <tr
+                  key={row.key || row.name}
+                  tabIndex={0}
+                  aria-current={selected ? "true" : undefined}
+                  onClick={toggleSelected}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      toggleSelected();
+                    }
+                  }}
+                  title={selected ? "Đóng chi tiết nhân viên" : "Mở chi tiết nhân viên"}
+                  className={`cursor-pointer border-b border-[color:var(--ds-border-subtle)] last:border-0 hover:bg-[color:var(--ds-surface-hover,var(--ds-surface-muted))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))] ${
+                    selected ? "bg-[color:var(--ds-surface-muted)]" : ""
+                  }`}
                 >
-                  {formatInt(row.companies)}
-                </td>
-              </tr>
-            ))}
+                  <td className="px-3 py-2 font-medium text-[color:var(--ds-text-primary)]">{row.name}</td>
+                  <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{row.team}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.decls)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.items)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatDecimal(row.kpi)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatDecimal(row.adjust)}</td>
+                  <td className="px-3 py-2 text-right font-medium tabular-nums">{formatDecimal(row.total)}</td>
+                  <td
+                    className="px-3 py-2 text-right tabular-nums"
+                    title={row.companyNames.length ? row.companyNames.join(", ") : undefined}
+                  >
+                    {formatInt(row.companies)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
           <tfoot>
             <tr className="border-t border-[color:var(--ds-border-strong)] bg-[color:var(--ds-surface-muted)] font-medium text-[color:var(--ds-text-primary)]">
@@ -338,6 +364,11 @@ function effectiveSortForMode(sort, by) {
   return keys.includes(sort?.key) ? sort : { ...DEFAULT_STAFF_SORT };
 }
 
+function normalizePanelKey(value) {
+  const key = String(value ?? "").trim();
+  return key && key !== "all" ? key : null;
+}
+
 function buildTeamOptions(teams, staff) {
   const options = [];
   const seen = new Set();
@@ -369,16 +400,31 @@ export function ReportStaffView({
   reportLoading,
   reportError,
   staff = [],
+  staffByKey = null,
   teams = [],
   companyInsights = null,
   query = "",
   team = "all",
   by = "staff",
   sort = DEFAULT_STAFF_SORT,
+  selectedStaffKey = null,
   onQueryChange,
   onTeamChange,
   onByChange,
   onSortChange,
+  onSelectStaff,
+  canExport = true,
+  exportDisabledReason = "",
+  exporting = false,
+  onExportStaffDetail,
+  onExportStaffAll,
+  columnVisibility = {},
+  onToggleColumnVisibility,
+  detailPageSize,
+  detailPageSizeMode,
+  detailPageSizeCustomInput,
+  onDetailPageSizeChange,
+  onDetailPageSizeCustomInputChange,
   formatInt = fallbackFormatInt,
   formatDecimal = fallbackFormatDecimal,
 }) {
@@ -415,6 +461,31 @@ export function ReportStaffView({
   const staffPagination = useTablePagination(sortedStaffRows, `staff|${query}|${team}`);
   const companyPagination = useTablePagination(sortedCompanyRows, `company|${query}|${team}`);
 
+  const panelStaffKey = normalizePanelKey(selectedStaffKey);
+
+  const selectStaffForPanel = useCallback(
+    (nextKey) => {
+      onSelectStaff?.(normalizePanelKey(nextKey) || "all");
+    },
+    [onSelectStaff],
+  );
+
+  const panelStaff = useMemo(() => {
+    if (!panelStaffKey || by !== "staff") return null;
+    const keyMatches = (item) => String(item?.key ?? "") === panelStaffKey;
+    if (!filteredStaff.some(keyMatches)) return null;
+    const fromLookup = typeof staffByKey?.get === "function" ? staffByKey.get(panelStaffKey) : null;
+    return fromLookup || filteredStaff.find(keyMatches) || null;
+  }, [panelStaffKey, by, filteredStaff, staffByKey]);
+
+  // Filter/search/team/mode làm nhân viên biến mất khỏi kết quả thì panel không còn
+  // ngữ cảnh nữa và phải đóng. Sort không đổi filteredStaff nên không chạy nhánh này.
+  useEffect(() => {
+    if (panelStaffKey && !panelStaff) {
+      selectStaffForPanel(null);
+    }
+  }, [panelStaffKey, panelStaff, selectStaffForPanel]);
+
   if (reportLoading) {
     return <p className="px-2 py-8 text-center text-sm text-[color:var(--ds-text-secondary)]">Đang tải dữ liệu báo cáo…</p>;
   }
@@ -436,7 +507,7 @@ export function ReportStaffView({
             onChange={(event) => onQueryChange?.(event.target.value)}
             placeholder="Tìm nhân viên, MST, công ty..."
             aria-label="Tìm nhân viên, MST hoặc công ty"
-            className="w-72 rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] py-1.5 pl-8 pr-2 text-sm text-[color:var(--ds-text-primary)] focus:border-[color:var(--ds-border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
+            className="w-72 max-w-full rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] py-1.5 pl-8 pr-2 text-sm text-[color:var(--ds-text-primary)] focus:border-[color:var(--ds-border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
           />
         </div>
 
@@ -454,7 +525,7 @@ export function ReportStaffView({
           ))}
         </select>
 
-        <div className="ml-auto flex items-center gap-1 rounded-full bg-[color:var(--ds-surface-muted)] px-1 py-1" role="group" aria-label="Chế độ xem theo nhân viên hoặc doanh nghiệp">
+        <div className="flex items-center gap-1 rounded-full bg-[color:var(--ds-surface-muted)] px-1 py-1" role="group" aria-label="Chế độ xem theo nhân viên hoặc doanh nghiệp">
           <button
             type="button"
             aria-pressed={by === "staff"}
@@ -472,18 +543,52 @@ export function ReportStaffView({
             Theo doanh nghiệp
           </button>
         </div>
+
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onExportStaffAll?.()}
+            disabled={!canExport || exporting}
+            className="inline-flex items-center rounded-full border border-[color:var(--ds-border-strong)] bg-[color:var(--ds-accent)] px-3 py-1.5 text-xs font-semibold text-[color:var(--ds-text-inverse)] transition-colors hover:bg-[color:var(--ds-accent-strong)] disabled:cursor-not-allowed disabled:border-[color:var(--ds-border-subtle)] disabled:bg-[color:var(--ds-surface-muted)] disabled:text-[color:var(--ds-text-disabled)]"
+          >
+            {exporting ? "Đang xuất..." : "Xuất Excel"}
+          </button>
+        </div>
       </div>
 
       {by === "staff" ? (
         sortedStaffRows.length ? (
-          <StaffTable
-            totals={staffTotals}
-            pagination={staffPagination}
-            sort={effectiveSort}
-            onSortChange={onSortChange}
-            formatInt={formatInt}
-            formatDecimal={formatDecimal}
-          />
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+            <div className="min-w-0 flex-1">
+              <StaffTable
+                totals={staffTotals}
+                pagination={staffPagination}
+                sort={effectiveSort}
+                onSortChange={onSortChange}
+                selectedStaffKey={panelStaffKey}
+                onSelectStaff={selectStaffForPanel}
+                formatInt={formatInt}
+                formatDecimal={formatDecimal}
+              />
+            </div>
+            {panelStaff ? (
+              <ReportStaffDetailPanel
+                staff={panelStaff}
+                onClose={() => selectStaffForPanel(null)}
+                canExport={canExport}
+                exportDisabledReason={exportDisabledReason}
+                onExport={() => onExportStaffDetail?.(panelStaff)}
+                exporting={exporting}
+                columnVisibility={columnVisibility}
+                onToggleColumnVisibility={onToggleColumnVisibility}
+                detailPageSize={detailPageSize}
+                detailPageSizeMode={detailPageSizeMode}
+                detailPageSizeCustomInput={detailPageSizeCustomInput}
+                onDetailPageSizeChange={onDetailPageSizeChange}
+                onDetailPageSizeCustomInputChange={onDetailPageSizeCustomInputChange}
+              />
+            ) : null}
+          </div>
         ) : (
           <EmptyState
             message={hasStaffData

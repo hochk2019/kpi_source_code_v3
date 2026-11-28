@@ -664,7 +664,7 @@ controls and the hover).
   list them before and after in the ledger. No nested cards.
   Verify: tests of the section, typecheck, lint, build, screenshots (table, detail open).
 
-- [ ] **2.8 View "Theo nhân viên"** (R8.12; `design.md` 4.3). Difficulty MEDIUM.
+- [x] **2.8 View "Theo nhân viên"** (R8.12; `design.md` 4.3). Difficulty MEDIUM.
 
   Steps: toolbar (search, team filter, switch "Theo nhân viên / Theo doanh nghiệp"), sortable
   tables with the columns of 4.3 (reuse `sortRows`), totals in the footer, pagination or

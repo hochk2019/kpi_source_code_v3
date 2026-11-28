@@ -18,6 +18,10 @@ const mockReport = {
 const mockDeclRows = vi.hoisted(() => ({ rows: [] }));
 const mockReadModelCalls = vi.hoisted(() => []);
 const mockPreviousReport = vi.hoisted(() => ({ current: null }));
+const mockViewerActionHandlers = vi.hoisted(() => ({
+  handleExportStaffAll: vi.fn(),
+  handleExportStaffDetail: vi.fn(),
+}));
 
 vi.mock("@/components/reporting/useReportViewerReadModel.js", () => ({
   default: (args) => {
@@ -49,8 +53,8 @@ vi.mock("@/components/reporting/useReportViewerActions.js", () => ({
     handleResetScheduleForm: vi.fn(),
     handleSaveSchedule: vi.fn(),
     handleDeleteSchedule: vi.fn(),
-    handleExportStaffAll: vi.fn(),
-    handleExportStaffDetail: vi.fn(),
+    handleExportStaffAll: mockViewerActionHandlers.handleExportStaffAll,
+    handleExportStaffDetail: mockViewerActionHandlers.handleExportStaffDetail,
     handleExportTeamAll: vi.fn(),
     handleExportTeamDetail: vi.fn(),
   }),
@@ -101,7 +105,9 @@ vi.mock("@/components/reporting/ReportingAdjustmentsPanel.jsx", () => ({
 }));
 
 vi.mock("@/components/reporting/ReportViewerExportMenu", () => ({
-  ReportViewerExportMenu: () => <div data-testid="export-menu" />,
+  ReportViewerExportMenu: (props) => (
+    <div data-testid="export-menu" data-active-staff={props.activeStaff?.key || ""} />
+  ),
 }));
 
 vi.mock("@/components/ExportAuditReport", () => ({
@@ -134,6 +140,7 @@ vi.mock("@/lib/rules.js", () => ({
 }));
 
 import ReportViewer from "@/components/ReportViewer.tsx";
+import { REPORT_PREFS_STORAGE_KEY } from "@/components/reporting/useReportViewerPreferences.js";
 
 afterEach(cleanup);
 
@@ -433,12 +440,14 @@ describe("ReportViewer — task 2.7 view Theo tổ đội", () => {
     expect(screen.getByText("An")).toBeTruthy();
   });
 
-  it("click member trong chi tiết tổ -> chuyển sang view staff với q là người đó", () => {
+  it("click member trong chi tiết tổ -> chuyển sang view staff với q là người đó và tự mở panel", () => {
     renderWithUrl("&view=teams");
     fireEvent.click(screen.getByText("Tổ 1"));
     fireEvent.click(screen.getByText("An"));
     expect(screen.queryByTestId("explorer-panel")).toBeNull();
     expect(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty")).toHaveValue("An");
+    const panel = screen.getByRole("complementary", { name: "Chi tiết nhân viên" });
+    expect(within(panel).getByText(/Nhân viên: An/)).toBeTruthy();
     const search = decodeURIComponent(window.location.search);
     expect(search.includes("view=staff")).toBe(true);
     expect(search.includes("q=An")).toBe(true);
@@ -502,6 +511,8 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
 
   beforeEach(() => {
     window.history.replaceState({}, "", "/");
+    mockViewerActionHandlers.handleExportStaffAll.mockClear();
+    mockViewerActionHandlers.handleExportStaffDetail.mockClear();
     seedStaff();
   });
 
@@ -553,6 +564,75 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
     expect(params.get("view")).toBe("teams");
     expect(params.get("sort")).toBe("name:asc");
     expect(screen.getByRole("columnheader", { name: /^Tổ đội/ })).toHaveAttribute("aria-sort", "ascending");
+  });
+
+  it("click dòng nhân viên mở panel, wire activeStaff cho export menu và không đưa selection lên URL", () => {
+    renderWithUrl("&view=staff");
+    const table = screen.getByRole("table", { name: "Bảng nhân viên" });
+    fireEvent.click(within(table).getByText("An").closest("tr"));
+
+    const panel = screen.getByRole("complementary", { name: "Chi tiết nhân viên" });
+    expect(within(panel).getByText(/Nhân viên: An/)).toBeTruthy();
+    expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("staff-an");
+    expect(decodeURIComponent(window.location.search)).not.toContain("staff-an");
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Đóng panel chi tiết" }));
+    expect(screen.queryByRole("complementary", { name: "Chi tiết nhân viên" })).toBeNull();
+    expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("");
+  });
+
+  it("selection cũ trong preferences không tự mở panel và không đổi phạm vi activeStaff khi chưa click", () => {
+    vi.useFakeTimers();
+    try {
+      window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ selectedStaff: "staff-an" }));
+      renderWithUrl("&view=staff");
+
+      expect(screen.queryByRole("complementary", { name: "Chi tiết nhân viên" })).toBeNull();
+      expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("");
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      window.localStorage.removeItem(REPORT_PREFS_STORAGE_KEY);
+    }
+  });
+
+  it("view staff wire export Excel toàn bộ và chi tiết qua handler legacy", () => {
+    renderWithUrl("&view=staff");
+    fireEvent.click(screen.getByRole("button", { name: "Xuất Excel" }));
+    expect(mockViewerActionHandlers.handleExportStaffAll).toHaveBeenCalledTimes(1);
+
+    const table = screen.getByRole("table", { name: "Bảng nhân viên" });
+    fireEvent.click(within(table).getByText("An").closest("tr"));
+    const panel = screen.getByRole("complementary", { name: "Chi tiết nhân viên" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Xuất Excel" }));
+    expect(mockViewerActionHandlers.handleExportStaffDetail).toHaveBeenCalledWith(
+      mockReport.staff.byKey.get("staff-an"),
+    );
+  });
+
+  it("đổi sort/search nhưng nhân viên vẫn còn trong kết quả thì panel vẫn mở", () => {
+    renderWithUrl("&view=staff");
+    const table = screen.getByRole("table", { name: "Bảng nhân viên" });
+    fireEvent.click(within(table).getByText("An").closest("tr"));
+
+    const totalHeader = within(table).getByRole("columnheader", { name: /Tổng điểm/ });
+    fireEvent.click(within(totalHeader).getByRole("button"));
+    expect(screen.getByRole("complementary", { name: "Chi tiết nhân viên" })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty"), { target: { value: "0107654321" } });
+    expect(screen.getByRole("complementary", { name: "Chi tiết nhân viên" })).toBeTruthy();
+    expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("staff-an");
+  });
+
+  it("đổi search làm nhân viên đang chọn bị lọc mất thì panel đóng và export menu quay về tất cả", () => {
+    renderWithUrl("&view=staff");
+    const table = screen.getByRole("table", { name: "Bảng nhân viên" });
+    fireEvent.click(within(table).getByText("An").closest("tr"));
+    expect(screen.getByRole("complementary", { name: "Chi tiết nhân viên" })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty"), { target: { value: "khong-ton-tai" } });
+    expect(screen.queryByRole("complementary", { name: "Chi tiết nhân viên" })).toBeNull();
+    expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("");
   });
 
   it("popstate khôi phục q/by/sort của view staff", () => {
