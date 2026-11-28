@@ -1,10 +1,10 @@
-## Handoff — 30/11/2026 — mst-assignment-periods A1 XONG (period rules thuần hàm) — tiếp task A2
+## Handoff — 30/11/2026 — mst-assignment-periods A2 XONG (migration 016 chống overlap) — tiếp task A3
 
-- Done: A1 xong — `server-v4/src/modules/mst-assignments/mstPeriodRules.ts` + `tests/server-v4/mstPeriodRules.test.js` (33 test đủ bảng 3.1/3.2 + explicit rows), thuần hàm không DB không đồng hồ. Triển khai bằng coder sub-agent, phiên chính re-verify độc lập đầy đủ. Bead `cng-itgs.1` đã đóng. Spec đã commit baseline riêng trước đó trong cùng phiên.
-- Verify: vitest file test `Tests 33 passed (33)` exit 0; `typecheck:server-v4` exit 0; `pnpm lint` 0 errors (22 warnings cũ có sẵn); eslint riêng 2 file mới sạch; chi tiết trong `.kiro/specs/mst-assignment-periods/progress.md` mục đầu tiên.
-- Risk: không có — module mới tinh chưa có caller production (A3/B1 mới dùng). 3 điểm design im lặng đã quyết + ghi doc-comment trong module (xem progress.md).
-- Decision: commit theo quy trình một-task-một-commit của spec (tiền lệ Lan đã chấp nhận xuyên suốt ui-refresh) — nếu Lan muốn khác thì nói mình. Việc nghiệp vụ treo giữ nguyên: cng-lr2, cng-wmn, cng-7ft6.8.
-- Next: task A2 — migration 016 trigger chống overlap giai đoạn (đọc tasks.md A2; xác nhận migration cuối hiện có). Sau A2 → A3 → nhóm B/C/D/E theo đồ thị cuối tasks.md; xong E2 mới tick task 3.3 trong ui-refresh và đi tiếp 3.4 Tổ đội.
+- Done: A2 xong — migration 016 đã apply trên test stack: cột `origin` (69 row hiện có đều manual) + constraint trigger `trg_mst_assignments_no_overlap` chống hai giai đoạn overlap cùng MST tại commit (deferred, cho phép chuyển giao trong 1 transaction). Functional proof: insert overlap bị `ERROR: mst_period_overlap`, không overlap thì qua, dọn sạch test data. 3 file: `016_mst_assignment_periods.ts` mới + `index.ts` + `migrationFiles.test.ts`. Bead `cng-itgs.2` đóng sau commit.
+- Verify: vitest `Tests 43 passed (43)` (migrationFiles + migrationEngine) exit 0; `typecheck:server-v4` exit 0; `build:server-v4` exit 0; migration chạy 2 lần idempotent (lần 2 appliedCount 0); SELECT origin chỉ manual; trigger tồn tại. Chi tiết paste trong `.kiro/specs/mst-assignment-periods/progress.md` mục đầu tiên.
+- Risk: không có — trigger chỉ chặn write mới, không validate 69 row cũ (đúng R4.4). Chưa có gì thay đổi trên UI cho Lan thấy (nền móng).
+- Decision: commit theo quy trình một-task-một-commit Lan đã chấp nhận. Việc nghiệp vụ treo giữ nguyên: cng-lr2, cng-wmn, cng-7ft6.8.
+- Next: task A3 — `POST /batch` từ chối overlap ở tầng server với message tiếng Việt thân thiện (đọc tasks.md A3 + design mục 4). Sau A3 → nhóm B (import) → C (reapply) → D (UI) → E (nghiệm thu); xong E2 mới tick task 3.3 trong ui-refresh và đi tiếp 3.4 Tổ đội.
 
 ## Handoff — 30/11/2026 — Spec mst-assignment-periods v2 ĐÃ ĐƯỢC LAN DUYỆT — sẵn sàng implement task A1 (chưa implement gì)
 

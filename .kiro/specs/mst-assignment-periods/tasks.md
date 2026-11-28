@@ -88,7 +88,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/server-v4/mstPeriodRules.test.js --environment node --maxWorkers=2`;
     `pnpm run typecheck:server-v4`.
 
-- [ ] **A2 Migration 016** (R4.2, R4.4, T5). Difficulty MEDIUM.
+- [x] **A2 Migration 016** (R4.2, R4.4, T5). Difficulty MEDIUM.
   - Files: create `server-v4/src/migration/files/016_mst_assignment_periods.ts`; edit
     `server-v4/src/migration/files/index.ts`; edit `tests/server-v4/migrationFiles.test.ts`.
   - Steps:

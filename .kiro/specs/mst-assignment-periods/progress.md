@@ -2,6 +2,23 @@
 
 Entries are newest first. Each finished task pastes the last lines of its verify commands here.
 
+## A2 — Migration 016 overlap protection — xong 30/11/2026 (bead cng-itgs.2, commit `b1cb2ed`)
+
+- Done: tạo `server-v4/src/migration/files/016_mst_assignment_periods.ts` (52 dòng, SQL verbatim từ design.md mục 2, version 16 name `mst_assignment_periods`); đăng ký trong `index.ts` (+2 dòng); mở rộng `tests/server-v4/migrationFiles.test.ts` (+15 dòng: test 016 checksum `2c1bc596c65d6892` + idempotent wording, loại 016 khỏi test updated_at theo đúng pattern 015 vì không phải entity-table migration). Migration đã apply trên test stack: thêm cột `origin` (default 'manual') + function `mst_assignments_reject_overlap()` + constraint trigger `trg_mst_assignments_no_overlap` (DEFERRABLE INITIALLY DEFERRED — chống overlap cùng tax_code tại commit). Triển khai qua coder sub-agent, phiên chính re-verify độc lập. TDD: test viết trước — RED đúng `Cannot read properties of undefined (reading 'version')` — rồi GREEN.
+- Verify (phiên chính chạy lại độc lập):
+  - `pnpm exec vitest run tests/server-v4/migrationFiles.test.ts tests/server-v4/migrationEngine.test.js --environment node --maxWorkers=2` → `Test Files 2 passed (2)` / `Tests 43 passed (43)`, exit 0.
+  - `pnpm run typecheck:server-v4` → exit 0.
+  - `pnpm lint` (sub-agent) → 0 errors; `pnpm run build:server-v4` → exit 0.
+  - `git status --short` → đúng 3 file của task.
+- Done-when outputs trên test stack (bắt buộc theo spec):
+  - `node .cutover/run-migration.mjs` lần 1 → `MIGRATION_RESULT {"appliedCount":1,"actualVersion":16,"compatible":true,...}`; lần 2 → `{"appliedCount":0,"actualVersion":16,...}` không lỗi.
+  - `SELECT origin, count(*) FROM mst_assignments GROUP BY origin` → chỉ `manual | 69` (1 row).
+  - `SELECT tgname FROM pg_trigger WHERE tgname = 'trg_mst_assignments_no_overlap'` → 1 row đúng tên trigger.
+  - Functional proof: insert 2 giai đoạn overlap cùng tax_code trong 1 transaction → commit fail `ERROR: mst_period_overlap 9999999999` (PL/pgSQL line 15 RAISE), rollback sạch (count 0); 2 giai đoạn không overlap → COMMIT thành công, dọn sạch `DELETE 2`, count sau = 0.
+- Risk: không có — trigger chỉ chặn write mới, không validate row cũ (đúng R4.4); 69 row hiện có đều origin manual. Lưu ý nhỏ: warning `there is no transaction in progress` trong proof là hệ quả bình thường của deferred trigger (lỗi tại COMMIT, transaction đã kết thúc trước ROLLBACK).
+- Decision: giữ LF line endings cho file migration mới theo layout 015; down giữ cột origin (theo 015, ghi lý do trong comment).
+- Next: task A3 — `POST /batch` từ chối overlap ở tầng server với message tiếng Việt. Đọc tasks.md A3 + design mục 4 trước.
+
 ## A1 — Period rules as pure functions — xong 30/11/2026 (bead cng-itgs.1, commit `ebbe72a`; spec baseline commit `06e3e14`)
 
 - Done: tạo `server-v4/src/modules/mst-assignments/mstPeriodRules.ts` (135 dòng) + `tests/server-v4/mstPeriodRules.test.js` (245 dòng, 33 test) — đủ 8 hàm theo design mục 3, chỉ import `normalizePersonName` từ `./mstAssignmentChanges.js`, không DB không đồng hồ (`today` là tham số; không `Date.now`, không `new Date()` trống — chỉ `new Date(Date.UTC(...) ± n*86400000)`). Test bao phủ đủ 14/14 dòng bảng 3.1 + 7/7 dòng bảng 3.2 (today = 2026-11-28 truyền làm tham số) + các dòng explicit dayBefore/dayAfter/periodsOverlap/containsDate/findOverlappingPairs/isRegistrableTaxCode theo tasks.md. Triển khai giao cho coder sub-agent theo đúng tinh thần Lan yêu cầu; phiên chính re-verify độc lập (chạy lại mọi lệnh, đọc review 2 file) theo AGENTS.md mục 10. TDD: test file viết trước — RED đúng lỗi module-not-found — rồi implement theo 3 slice (helpers 10 pass / +resolveAssignee 24 pass / +summarize+isRegistrable 33 pass), mỗi slice chạy test xác nhận đỏ-đúng-chỗ trước khi xanh.
