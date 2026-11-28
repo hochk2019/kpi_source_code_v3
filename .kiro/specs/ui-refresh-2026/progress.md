@@ -1,3 +1,29 @@
+## Phase 3 (phương án A) — Slice A1+A2+A3 xong 28/11/2026: suite xanh lại + lỗi 401 đã fix tại gốc
+
+### A1 — cng-9gs4: 2 test reportViewer.test.jsx (xong)
+
+- Done: viết lại 2 test stale theo đúng contract accessibility của thiết mới 2.9b (sub-tabs có nhãn + dialog modal thay form inline, nút "thu gọn" đã bỏ by design). Quyết định: giữ nguyên component (label "Lịch gửi báo cáo KPI" là tiếng Việt đúng, nhất quán), chỉ cập nhật test — không khôi phục landmark cũ.
+- Verify: 4/4 pass; regression vùng lân cận xanh.
+
+### A2 — cng-3y71: 2 test e2e.admin-flows.test.jsx (xong)
+
+- Phân loại: cả hai STALE theo thay đổi thiết kế có chủ đích, KHÔNG phải regression — commit `4c273c8` cố ý xóa tiêu đề "Khám phá phạm vi báo cáo" mà test assert; test tìm "Khoảng thời gian" trong khi redesign dùng "Kỳ".
+- Done: viết lại theo flow UI thật hiện tại. MST test: seed rows qua `mstServer.reset()` (component refreshSharedKeys từ server lúc mount — seed chỉ vào cache bị server overwrite) + mirror snapshot vào cache đồng bộ cho history hook. Report test: chọn Kỳ all_time/this_month, mở tab Theo nhân viên/doanh nghiệp, click dòng nhân viên mở dialog chi tiết, toggle checkbox cột "Số giấy phép".
+- Verify: 5/5 pass — sub-agent 3 lần + phiên chính kiểm chứng độc lập 1 lần.
+- Bug mới phát hiện trong quá trình làm (đã mở bead, chưa fix): `cng-wqrd` P2 — MST cold-open history filter không hoạt động khi cache trống: `useMSTAssignmentHistoryWorkspace` khởi tạo từ cache, refresh một lần, không có refreshHistory/subscription sau khi bootstrap refreshSharedKeys xong.
+
+### A3 — cng-khhb (P1): lỗi 401 đã đăng nhập — fix tại gốc
+
+- Root cause (xác nhận 100% bằng thí nghiệm trình duyệt thật): build bake `VITE_API_BASE=http://127.0.0.1:5000` nhưng trình duyệt thường mở ở `localhost:4180` — khác site theo nghĩa cookie SameSite nên trình duyệt TỪ CHỐI lưu cookie `kpi_session` (SameSite=Lax). Login trả 200 nhưng cookie không tồn tại → mọi strict endpoint 401, còn endpoint public-viewer "trông như chạy" nên che mất hiện tượng. Backend auth hoàn toàn đúng (probe trực tiếp qua 5001/4180 đều 200). Bảng thí nghiệm quyết định: trang localhost → strict 401, không cookie; trang 127.0.0.1 → strict 200, cookie lưu bình thường.
+- Fix (`src/auth/localAuth.js`): thêm `isCrossSiteHost` + `shouldPreferSameOriginApi` (exported); `resolveApiBase` fallback same-origin khi baked base cross-site so với page origin — app đi qua proxy của server phục vụ trang, cookie hoạt động ở mọi hostname. So sánh site xấp xỉ eTLD+1 bằng 2 nhãn cuối, bảo thủ: false-negative chỉ giữ hành vi cũ, không tệ hơn. Topology cross-site với SameSite=Lax không thể hoạt động nên fallback không thể phá cấu hình nào đang đúng. Dev mode không đổi (`shouldPreferDevProxy` chạy trước). SSE notifications stream dùng relative path nên tự đúng theo khi login/cookie đi same-origin.
+- Verify TDD: `tests/apiBaseCrossSite.test.js` mới — RED 15/15 fail → GREEN 15/15 pass. Regression: apiBaseSingleSource + storageClient + v4SavePathsWriteGuard 19/19; e2e.admin-flows + reportViewer 9/9. typecheck PASS, lint 0 errors. build:safe PASS 3/3.
+- Verify browser thật (sau build + restart preview): script `.tmp/verify-401-fix.mjs` **7/7 PASS** — localhost:4180 strict endpoint 200 (trước: 401), cookie lưu domain=localhost, app không còn request nào tới 127.0.0.1:5000 (0 cross-site), 127.0.0.1:4180 vẫn hoạt động như cũ. SSE stream tại localhost xác thực OPEN thành công.
+- Không làm (quyết định có chủ đích): không đổi SameSite=None;Secure phía server (stack local là http; production nên same-origin reverse proxy); không đổi VITE_API_BASE trong .env (check-server-core bắt buộc non-empty, dev proxy vẫn cần).
+
+### Trạng thái suite sau 3 slice
+
+4/9 fail của checkpoint 2.10 đã xanh lại (2 reportViewer + 2 e2e). Còn 5 fail pre-existing đã có bead: cng-flxh ×3, cng-zoxx ×2. Hẹn full suite kiểm chứng ở cuối Phase 3 hoặc checkpoint tiếp theo.
+
 ## Checkpoint 2.10 — Khép Phase 2 (xong 28/11/2026)
 
 - Done: chạy full suite, measure script, chụp đủ 12+1 ảnh 5 view, rà soát UI skill protocol trên `src/components/reporting`, mở 4 bead mới từ findings, ghi ledger. Không sửa production code trong checkpoint này (đúng tinh thần verification checkpoint); mọi finding đều có bead + disposition rõ ràng.

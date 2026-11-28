@@ -202,6 +202,77 @@ function shouldPreferDevProxy(base) {
   }
 }
 
+function isIpLiteralHost(hostname) {
+  if (!hostname) {
+    return false;
+  }
+
+  if (hostname.includes(":")) {
+    return true;
+  }
+
+  return /^\d+(\.\d+){3}$/.test(hostname);
+}
+
+// So sánh "site" theo nghĩa cookie SameSite: hai hostname là same-site khi
+// trùng nhau hoặc chia sẻ registrable domain. Xấp xỉ eTLD+1 bằng 2 nhãn cuối —
+// bảo thủ theo hướng không bao giờ làm hỏng topology đang chạy: các tên miền
+// nhiều nhãn kiểu co.uk có thể bị coi là same-site dù thực tế khác site, khi
+// đó hành vi giữ nguyên như trước (dùng baked base), không tệ hơn.
+export function isCrossSiteHost(apiHostname, pageHostname) {
+  const api = (apiHostname || "").toLowerCase();
+  const page = (pageHostname || "").toLowerCase();
+
+  if (!api || !page) {
+    return true;
+  }
+
+  if (api === page) {
+    return false;
+  }
+
+  if (isIpLiteralHost(api) || isIpLiteralHost(page)) {
+    return true;
+  }
+
+  const apiLabels = api.split(".");
+  const pageLabels = page.split(".");
+
+  if (apiLabels.length < 2 || pageLabels.length < 2) {
+    return true;
+  }
+
+  return apiLabels.slice(-2).join(".") !== pageLabels.slice(-2).join(".");
+}
+
+// Vé cng-khhb: server set cookie session với SameSite=Lax, nên một baked API
+// base cross-site so với origin của trang không bao giờ gửi/nhận được cookie —
+// mọi endpoint xác thực trả 401 dù đăng nhập thành công. Trong tình huống đó
+// client phải ưu tiên đi same-origin (qua proxy của chính server phục vụ
+// trang). Topology cross-site không thể nào hoạt động đúng với SameSite=Lax,
+// nên fallback này không thể làm hỏng một cấu hình vốn đã hỏng.
+export function shouldPreferSameOriginApi(base, pageOrigin) {
+  if (!base || !pageOrigin) {
+    return false;
+  }
+
+  let apiUrl;
+  let pageUrl;
+
+  try {
+    apiUrl = new URL(base);
+    pageUrl = new URL(pageOrigin);
+  } catch {
+    return false;
+  }
+
+  if (apiUrl.origin === pageUrl.origin) {
+    return false;
+  }
+
+  return isCrossSiteHost(apiUrl.hostname, pageUrl.hostname);
+}
+
 
 
 function resolveApiBase() {
@@ -221,7 +292,10 @@ function resolveApiBase() {
   }
 
   const normalizedBase = normalizeApiBase(base);
-  apiBaseCache = shouldPreferDevProxy(normalizedBase) ? "" : normalizedBase;
+  const pageOrigin = typeof window !== "undefined" ? window.location?.origin : undefined;
+  apiBaseCache = shouldPreferDevProxy(normalizedBase) || shouldPreferSameOriginApi(normalizedBase, pageOrigin)
+    ? ""
+    : normalizedBase;
 
   return apiBaseCache;
 

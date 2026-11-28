@@ -192,9 +192,18 @@ describe("ReportViewer", () => {
     // Panel lich gui chi render o view "Lich gui bao cao" (spec ui-refresh-2026 task 2.2)
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Lịch gửi báo cáo" }), { button: 0 });
 
-    expect((await screen.findAllByRole("region", { name: /lập lịch gửi báo cáo kpi/i })).length).toBeGreaterThan(0);
-    expect(screen.getByRole("form", { name: /biểu mẫu lịch gửi báo cáo kpi/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /thu gọn/i })).toHaveAttribute("aria-expanded", "true");
+    // Landmark region cho khu vuc lich gui (design 4.5 task 2.9b: sub-tabs + dialog, khong con form inline)
+    expect((await screen.findAllByRole("region", { name: /lịch gửi báo cáo kpi/i })).length).toBeGreaterThan(0);
+
+    // Ba sub-tab nam trong mot tablist co ten truy cap
+    const subTabList = screen.getByRole("tablist", { name: /khu vực lịch gửi báo cáo/i });
+    expect(within(subTabList).getByRole("tab", { name: "Lịch gửi" })).toBeTruthy();
+    expect(within(subTabList).getByRole("tab", { name: "Mẫu báo cáo" })).toBeTruthy();
+    expect(within(subTabList).getByRole("tab", { name: "Lịch sử xuất" })).toBeTruthy();
+
+    // Form tao lich mo trong dialog modal co ten truy cap (thay form inline + nut thu gon cu)
+    fireEvent.click(screen.getByRole("button", { name: /tạo lịch gửi/i }));
+    expect(await screen.findByRole("dialog", { name: /tạo lịch gửi/i })).toBeTruthy();
   });
 
   it("tách report workspace thành insight, drill-down và lịch gửi theo thứ tự đọc mobile-first", async () => {
@@ -232,7 +241,7 @@ describe("ReportViewer", () => {
 
     // View Lich gui: schedule region + anchor
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Lịch gửi báo cáo" }), { button: 0 });
-    expect((await screen.findAllByRole("region", { name: /lập lịch gửi báo cáo kpi/i })).length).toBeGreaterThan(0);
+    expect((await screen.findAllByRole("region", { name: /lịch gửi báo cáo kpi/i })).length).toBeGreaterThan(0);
     expect(document.getElementById("report-viewer-schedule")).toBeTruthy();
     expect(document.getElementById("report-viewer-explorer")).toBeNull();
   });

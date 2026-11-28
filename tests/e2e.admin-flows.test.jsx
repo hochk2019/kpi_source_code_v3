@@ -392,47 +392,48 @@ describe('Luồng quản trị – Gán MST', () => {
 
     const user = userEvent.setup();
 
-    sharedSetItem(
-      MST_KEY,
-      JSON.stringify([
-        { mst: '0101010101', company: 'Công ty Đã Gán', person_import: 'Ngọc Trâm', person_export: 'Anh Khoa', team: 'Tổ A', effective_from: '2024-01-01' },
-        { mst: '0202020202', company: 'Công ty Chưa Gán', person_import: '', person_export: '', team: '', effective_from: '2024-01-01' },
-      ]),
-    );
+    // Trang Gán MST nạp lại dữ liệu từ máy chủ khi mở, nên seed trực tiếp vào máy chủ giả;
+    // seed chỉ vào cache sẽ bị bản đọc từ máy chủ ghi đè trước khi render có dữ liệu.
+    mstServer.reset([
+      { mst: '0101010101', company: 'Công ty Đã Gán', person_import: 'Ngọc Trâm', person_export: 'Anh Khoa', team: 'Tổ A', effective_from: '2024-01-01' },
+      { mst: '0202020202', company: 'Công ty Chưa Gán', person_import: '', person_export: '', team: '', effective_from: '2024-01-01' },
+    ]);
 
     // Seed history entries so the status-based history filter has data to work with.
     // rowKey format: `${mst}__${effective_from}__${effective_to}`
-    sharedSetItem(
-      MST_HISTORY_KEY,
-      JSON.stringify([
-        {
-          id: 'hist-1',
-          mst: '0101010101',
-          field: 'status',
-          from: 'Chưa gán nhân viên',
-          to: 'Đã gán nhân viên',
-          actor: 'admin',
-          timestamp: '2024-01-02T00:00:00.000Z',
-          rowKey: '0101010101__2024-01-01__',
-          type: 'update',
-          effective_from: '2024-01-01',
-          effective_to: '',
-        },
-        {
-          id: 'hist-2',
-          mst: '0202020202',
-          field: 'status',
-          from: 'Đã gán nhân viên',
-          to: 'Chưa gán nhân viên',
-          actor: 'admin',
-          timestamp: '2024-01-02T01:00:00.000Z',
-          rowKey: '0202020202__2024-01-01__',
-          type: 'update',
-          effective_from: '2024-01-01',
-          effective_to: '',
-        },
-      ]),
-    );
+    mstServer.state.history = [
+      {
+        id: 'hist-1',
+        mst: '0101010101',
+        field: 'status',
+        from: 'Chưa gán nhân viên',
+        to: 'Đã gán nhân viên',
+        actor: 'admin',
+        timestamp: '2024-01-02T00:00:00.000Z',
+        rowKey: '0101010101__2024-01-01__',
+        type: 'update',
+        effective_from: '2024-01-01',
+        effective_to: '',
+      },
+      {
+        id: 'hist-2',
+        mst: '0202020202',
+        field: 'status',
+        from: 'Đã gán nhân viên',
+        to: 'Chưa gán nhân viên',
+        actor: 'admin',
+        timestamp: '2024-01-02T01:00:00.000Z',
+        rowKey: '0202020202__2024-01-01__',
+        type: 'update',
+        effective_from: '2024-01-01',
+        effective_to: '',
+      },
+    ];
+
+    // Hook lịch sử đọc store đồng bộ ngay khi mount; seed cùng một snapshot vào cache
+    // để mô phỏng phiên đã có dữ liệu trước khi mở trang. Server vẫn là nguồn khi trang refresh.
+    sharedSetItem(MST_KEY, JSON.stringify(mstServer.state.rows));
+    sharedSetItem(MST_HISTORY_KEY, JSON.stringify(mstServer.state.history));
 
     render(<AppDialogProvider><MSTAssignment canEdit currentUser={{ username: 'admin' }} /></AppDialogProvider>);
 
@@ -642,27 +643,32 @@ describe('Luồng quản trị – Báo Cáo KPI', () => {
 
 
 
-    await screen.findByText(/Khám phá phạm vi báo cáo/i);
+    // Redesign hiện dùng nhãn "Kỳ" cho quick-range; đổi sang một kỳ cụ thể rồi
+    // quay lại "Tất cả" để kiểm chứng control thật sự cập nhật khoảng ngày.
+    const periodSelect = await screen.findByLabelText('Kỳ');
 
-    const rangeLabel = screen.getByText('Khoảng thời gian');
+    await waitFor(() => expect(periodSelect.value).toBe('all_time'));
 
-    const rangeSelect = rangeLabel.parentElement?.querySelector('select');
+    await user.selectOptions(periodSelect, 'this_month');
 
-    if (rangeSelect) {
+    await waitFor(() => expect(screen.getByLabelText('Từ').value).not.toBe(''));
 
-      fireEvent.change(rangeSelect, { target: { value: 'all_time' } });
+    await user.selectOptions(periodSelect, 'all_time');
 
-    }
-
-
-
-    const reportPanel = screen.getAllByRole('tabpanel')[0];
+    await waitFor(() => expect(screen.getByLabelText('Từ').value).toBe(''));
 
 
+
+    // Bảng doanh nghiệp tổng hợp nằm ở view Theo nhân viên, chế độ Theo doanh nghiệp.
+    await user.click(screen.getByRole('tab', { name: 'Theo nhân viên' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Theo doanh nghiệp' }));
+
+    const companyTable = await screen.findByRole('table', { name: 'Bảng doanh nghiệp' });
 
     await waitFor(() => {
 
-      const companyCells = within(reportPanel ?? document.body).getAllByText('Công ty Ánh Dương');
+      const companyCells = within(companyTable).getAllByText('Công ty Ánh Dương');
 
       expect(companyCells.length).toBeGreaterThan(0);
 
@@ -670,19 +676,31 @@ describe('Luồng quản trị – Báo Cáo KPI', () => {
 
 
 
-    const toggleContainer = within(reportPanel ?? document.body).getByText('Cột báo cáo').closest('div');
+    // Tuỳ chọn "Cột báo cáo" nằm trong dialog chi tiết nhân viên, không còn nằm
+    // trực tiếp trong view tổng quan sau redesign. Mở một dòng nhân viên thật để kiểm tra.
+    await user.click(screen.getByRole('button', { name: 'Theo nhân viên' }));
 
-    const checkbox = within(toggleContainer ?? reportPanel ?? document.body).getByRole('checkbox', { name: 'Số giấy phép' });
+    const staffTable = await screen.findByRole('table', { name: 'Bảng nhân viên' });
 
-    expect(checkbox).toBeDefined();
+    const firstStaffRow = within(staffTable).getAllByRole('row')[1];
 
-    if (checkbox) {
+    expect(firstStaffRow).toBeTruthy();
 
-      await user.click(checkbox);
+    await user.click(firstStaffRow);
 
-      await user.click(checkbox);
+    const detailDialog = await screen.findByRole('dialog', { name: /Chi tiết nhân viên:/ });
 
-    }
+    expect(within(detailDialog).getByText('Cột báo cáo')).toBeTruthy();
+
+    expect(within(detailDialog).getByRole('checkbox', { name: 'Số giấy phép' }).checked).toBe(true);
+
+    await user.click(within(detailDialog).getByRole('checkbox', { name: 'Số giấy phép' }));
+
+    await waitFor(() => expect(within(detailDialog).getByRole('checkbox', { name: 'Số giấy phép' }).checked).toBe(false));
+
+    await user.click(within(detailDialog).getByRole('checkbox', { name: 'Số giấy phép' }));
+
+    await waitFor(() => expect(within(detailDialog).getByRole('checkbox', { name: 'Số giấy phép' }).checked).toBe(true));
 
   }, 30000);
 
