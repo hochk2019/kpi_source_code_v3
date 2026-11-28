@@ -93,7 +93,11 @@ export function DeclarationAlertConfigForm({ api, onDirtyChange }: DeclarationAl
         </div>
         <div className="space-y-1.5">
           <Label className="min-w-0" htmlFor="alert-channel">{COPY.alerts.channel}</Label>
-          <Input id="alert-channel" value={draft.channel} readOnly />
+          <Input
+            id="alert-channel"
+            value={draft.channel === 'audit' ? COPY.alerts.channelAudit : draft.channel}
+            readOnly
+          />
         </div>
       </div>
       <div className="flex items-center gap-2">

@@ -67,11 +67,25 @@ describe('useImportWorkspaceTab', () => {
     expect(window.location.hash).toBe('#h');
   });
 
-  it('tab không được phép → list', () => {
+  it('tab hợp lệ nhưng chưa có quyền → activeTab fallback, URL giữ nguyên deep-link', () => {
     window.history.replaceState(null, '', '/?importTab=settings');
+    replaceSpy.mockClear();
     const { result } = renderHook(() => useImportWorkspaceTab(STAFF));
     expect(result.current.activeTab).toBe('list');
-    expect(new URLSearchParams(window.location.search).get('importTab')).toBe('list');
+    expect(replaceSpy).not.toHaveBeenCalled();
+    expect(new URLSearchParams(window.location.search).get('importTab')).toBe('settings');
+  });
+
+  it('quyền nâng từ hạn chế lên đầy đủ → deep-link sống lại', () => {
+    window.history.replaceState(null, '', '/?importTab=import');
+    const LIMITED: ImportWorkspaceTabId[] = ['list'];
+    const { result, rerender } = renderHook(({ tabs }) => useImportWorkspaceTab(tabs), {
+      initialProps: { tabs: LIMITED },
+    });
+    expect(result.current.activeTab).toBe('list');
+    expect(new URLSearchParams(window.location.search).get('importTab')).toBe('import');
+    rerender({ tabs: ALL });
+    expect(result.current.activeTab).toBe('import');
   });
 
   it('setActiveTab pushState giữ section, tab; bỏ qua tab không hợp lệ', () => {

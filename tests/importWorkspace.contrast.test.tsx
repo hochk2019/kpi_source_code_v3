@@ -114,17 +114,17 @@ describe('token màu trạng thái import (ĐC-04)', () => {
   });
 
   it('giữ nguyên token cũ', () => {
-    expect(block(':root')).toContain('--ds-success: #059669;');
-    expect(block(':root')).toContain('--ds-warning: #d97706;');
-    expect(block(':root')).toContain('--ds-info: #2563eb;');
+    expect(block(':root')).toContain('--ds-success: #1f8a4c;');
+    expect(block(':root')).toContain('--ds-warning: #c27a00;');
+    expect(block(':root')).toContain('--ds-info: #0b6591;');
   });
 
   it('bộ chuyển oklch khớp giá trị hex trong design', () => {
     const root = block(':root');
     // Giá trị oklch (Tailwind v4) nằm hơi ngoài gamut sRGB; sau khi cắt gamut lệch ~10/kênh so với hex Tailwind v3.
     const near = (a: Rgb, b: Rgb) => a.every((v, i) => Math.abs(v - b[i]) <= 10);
-    expect(near(color(root, 'ds-success-text'), [4, 120, 87])).toBe(true); // #047857
-    expect(near(color(root, 'ds-warning-text'), [180, 83, 9])).toBe(true); // #b45309
+    expect(near(color(root, 'ds-success-text'), [23, 112, 59])).toBe(true); // #17703b
+    expect(near(color(root, 'ds-warning-text'), [154, 91, 0])).toBe(true); // #9a5b00
   });
 
   describe('chế độ sáng', () => {

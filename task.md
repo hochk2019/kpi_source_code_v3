@@ -1,3 +1,11 @@
+## Handoff — 28/11/2026 — Task 3.2 Nhập dữ liệu + Cài đặt nguồn xong, commit cuối phiên
+
+- Done: wizard/settings vốn đã đạt direction C nên không redesign — 3 fix nhắm đúng: (1) bug deep-link importTab bị rewrite mất trong lúc bootstrap quyền (F5/bookmark văng về Danh sách) — giờ tab id hợp lệ giữ nguyên trong URL; (2) trạng thái đối soát C/O hiển thị enum thô idle/ok/error -> Chưa chạy/Thành công/Có lỗi; (3) kênh gửi cảnh báo audit thô -> Nhật ký hệ thống. Ride-along: sửa 2 stale contrast test theo palette Bến cảng hiện tại. Chi tiết: .kiro/specs/ui-refresh-2026/progress.md (mục đầu tiên).
+- Verify: hook 11/11, copy 6/6, regression vùng import 421/421 (gồm contrast 24/24), typecheck/lint xanh, build:safe PASS 3/3, gates 0 hits trên file đã chạm, browser verify 14/14 PASS light+dark, 4 ảnh after đã xem bằng mắt, measure-shell 60 PASS 0 FAIL.
+- Risk: thấp — copy thuần hiển thị, hook chỉ nới điều kiện normalize. Lan thử: gõ localhost:4180/?tab=import&importTab=import rồi F5 — phải ở nguyên trình hướng dẫn nhập.
+- Decision: không redesign wizard/settings (đã đạt chuẩn, nguyên tắc surgical). Việc nghiệp vụ treo theo yêu cầu Lan: cng-lr2, cng-wmn, cng-7ft6.8 — để sau.
+- Next: task 3.3 — Gán MST và Đại lý. Mở phiên mới: "tiếp tục Phase 3 — task 3.3".
+
 ## Handoff — 28/11/2026 — Task 3.1 Tờ khai Danh sách xong, commit cuối phiên
 
 - Done: làm mới toàn bộ surface Tờ khai Danh sách (ImportListTab + 14 file dataImporter) theo direction C — 142 lớp màu cứng -> token ds-*, xóa dark: overrides thủ công, badge semantic, shadow token hóa. Guard tĩnh mới chặn regression. Chi tiết: .kiro/specs/ui-refresh-2026/progress.md (mục đầu tiên).

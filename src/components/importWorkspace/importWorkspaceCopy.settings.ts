@@ -69,12 +69,19 @@ export const SETTINGS_COPY = {
       lastRun: 'Lần chạy gần nhất: {time} · kiểm tra {checked} tờ khai · chênh lệch {mismatch}',
       never: 'Chưa chạy lần nào',
       runDone: 'Đã chạy đối soát C/O.',
+      statusLabel: 'Trạng thái: {status}',
+      status: {
+        idle: 'Chưa chạy',
+        ok: 'Thành công',
+        error: 'Có lỗi',
+      },
     },
     alerts: {
       enabled: 'Bật cảnh báo tờ khai thiếu thông tin',
       thresholdDays: 'Cảnh báo sau (ngày)',
       autoResolve: 'Tự đóng cảnh báo khi tờ khai đã rà soát',
       channel: 'Kênh gửi',
+      channelAudit: 'Nhật ký hệ thống',
     },
   },
 } as const;

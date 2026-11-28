@@ -135,6 +135,11 @@ export function CoDiscrepancyMonitorForm({ api, onDirtyChange }: CoDiscrepancyMo
       })
     : COPY.coMonitor.never;
 
+  const STATUS_COPY: Record<string, string> = COPY.coMonitor.status;
+  const statusText = state?.status
+    ? formatCopy(COPY.coMonitor.statusLabel, { status: STATUS_COPY[state.status] ?? state.status })
+    : null;
+
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4" aria-label={COPY.sections.coMonitor}>
       {error ? <ImportErrorSummary tone="destructive" title={error.message} items={[]} /> : null}
@@ -169,7 +174,7 @@ export function CoDiscrepancyMonitorForm({ api, onDirtyChange }: CoDiscrepancyMo
 
       <div className="space-y-1 rounded-md border border-ds-border bg-ds-surface-muted p-3 text-sm" aria-live="polite">
         <p>{lastRun}</p>
-        {state?.status ? <p className="text-ds-text-muted">{state.status}</p> : null}
+        {statusText ? <p className="text-ds-text-muted">{statusText}</p> : null}
         {state?.error ? <p className="text-ds-destructive">{state.error}</p> : null}
         {runError ? <p role="alert" className="text-ds-destructive">{runError}</p> : null}
         <Button type="button" variant="outline" size="sm" onClick={handleRun} disabled={running}>

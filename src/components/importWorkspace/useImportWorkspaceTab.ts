@@ -3,6 +3,12 @@ import type { ImportWorkspaceTabId } from './importWorkspaceAccess';
 
 export const IMPORT_TAB_QUERY_PARAM = 'importTab';
 
+const ALL_IMPORT_TAB_IDS: readonly string[] = ['list', 'import', 'history', 'settings'];
+
+export function isImportTabId(raw: string | null): boolean {
+  return raw != null && ALL_IMPORT_TAB_IDS.includes(raw);
+}
+
 export function resolveImportTab(
   search: string,
   visibleTabs: ImportWorkspaceTabId[],
@@ -42,7 +48,10 @@ export function useImportWorkspaceTab(visibleTabs: ImportWorkspaceTabId[]): {
     if (tabsRef.current.length === 0) return;
     const resolved = resolveImportTab(window.location.search, tabsRef.current);
     const current = new URLSearchParams(window.location.search).get(IMPORT_TAB_QUERY_PARAM);
-    if (current !== resolved) {
+    // Id hợp lệ (list/import/history/settings) không bao giờ bị rewrite khỏi URL:
+    // quyền có thể tải theo giai đoạn (ví dụ lúc đầu chỉ thấy 'list'), và deep-link
+    // phải sống sót để resolve đúng khi quyền đầy đủ. Chỉ normalize giá trị rác.
+    if (current !== resolved && !isImportTabId(current)) {
       window.history.replaceState(window.history.state, '', currentUrlFor(resolved));
     }
     setActiveTabState(resolved);

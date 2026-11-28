@@ -717,7 +717,7 @@ Same recipe for each task, Difficulty MEDIUM, one screen per commit:
 6. Guest check: open the screen logged out; data shows, the read-only line shows, no enabled write control, no failed request.
 
 - [x] 3.1 Tờ khai: Danh sách (`src/components/importWorkspace/ImportListTab.tsx`, `src/components/dataImporter/*`)
-- [ ] 3.2 Tờ khai: Nhập dữ liệu and Cài đặt (`src/components/importWorkspace/importWizard/*`, `settings/*`)
+- [x] 3.2 Tờ khai: Nhập dữ liệu and Cài đặt (`src/components/importWorkspace/importWizard/*`, `settings/*`)
 - [ ] 3.3 Gán MST và Đại lý (`MstHqContainer.tsx`, `MSTAssignment.tsx`, `HQAgencyManager.tsx`, `mst-assignment/*`, `hq-agency-manager/*`)
 - [ ] 3.4 Tổ đội (`TeamManager.tsx`, `team-manager/*`)
 - [ ] 3.5 Quy tắc KPI (`RulesEditor.tsx`, `rules-editor/*`)
