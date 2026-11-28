@@ -109,7 +109,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/server-v4/migrationFiles.test.ts tests/server-v4/migrationEngine.test.js --environment node --maxWorkers=2`;
     `pnpm run typecheck:server-v4`.
 
-- [ ] **A3 `POST /batch` refuses overlaps** (R4.1, R4.4, R4.5). Difficulty MEDIUM.
+- [x] **A3 `POST /batch` refuses overlaps** (R4.1, R4.4, R4.5). Difficulty MEDIUM.
   - Files: edit `server-v4/src/modules/mst-assignments/mstAssignmentChanges.ts`,
     `postgresMstAssignmentsStore.ts`; edit `tests/server-v4/mstAssignmentChanges.test.js`,
     `tests/server-v4/postgresMstAssignmentsStore.test.js`.

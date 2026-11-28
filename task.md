@@ -1,10 +1,10 @@
-## Handoff — 30/11/2026 — mst-assignment-periods A2 XONG (migration 016 chống overlap) — tiếp task A3
+## Handoff — 30/11/2026 — mst-assignment-periods A3 XONG (batch từ chối overlap) — tiếp task A4
 
-- Done: A2 xong — migration 016 đã apply trên test stack: cột `origin` (69 row hiện có đều manual) + constraint trigger `trg_mst_assignments_no_overlap` chống hai giai đoạn overlap cùng MST tại commit (deferred, cho phép chuyển giao trong 1 transaction). Functional proof: insert overlap bị `ERROR: mst_period_overlap`, không overlap thì qua, dọn sạch test data. 3 file: `016_mst_assignment_periods.ts` mới + `index.ts` + `migrationFiles.test.ts`. Bead `cng-itgs.2` đóng sau commit.
-- Verify: vitest `Tests 43 passed (43)` (migrationFiles + migrationEngine) exit 0; `typecheck:server-v4` exit 0; `build:server-v4` exit 0; migration chạy 2 lần idempotent (lần 2 appliedCount 0); SELECT origin chỉ manual; trigger tồn tại. Chi tiết paste trong `.kiro/specs/mst-assignment-periods/progress.md` mục đầu tiên.
-- Risk: không có — trigger chỉ chặn write mới, không validate 69 row cũ (đúng R4.4). Chưa có gì thay đổi trên UI cho Lan thấy (nền móng).
+- Done: A3 xong (commit `a0a3941`) — hai lớp chống chồng giai đoạn: `planChanges` kiểm thuần trước khi ghi (chỉ dòng bị chạm mới bị kiểm — sửa người phụ trách trên giai đoạn chồng-sẵn vẫn lưu được theo R4.4) + store map lỗi DB `23P01` của trigger → 409 `mst_period_overlap` message tiếng Việt có MST và ngày dd/mm/yyyy. Đủ 9 dòng bảng test A3. 5 file: `mstAssignmentChanges.ts`, `postgresMstAssignmentsStore.ts` + 2 file test A3 (124 insertions, 0 deletions — không động test cũ) + `mstAssignmentHistoryParity.property.test.js` siết generator chỉ sinh bảng không-overlap (fix fixture theo luật mới, KHÔNG nới luật production — chi tiết progress.md). Bead `cng-itgs.3` đóng sau commit.
+- Verify: vitest 5 file `Tests 56 passed (56)` exit 0; `typecheck:server-v4` exit 0; eslint 4 file exit 0; **full pre-commit hook (toàn bộ server suite) xanh ở commit `a0a3941`**. Chi tiết trong `.kiro/specs/mst-assignment-periods/progress.md` mục đầu tiên.
+- Risk: circular import mới `mstAssignmentChanges ↔ mstPeriodRules` (theo spec reuse `periodsOverlap`) — an toàn ESM hoisted functions, đã chứng minh bằng test xanh; chú ý nếu sau này thêm eval-time side effect. Vẫn chưa có gì trên UI.
 - Decision: commit theo quy trình một-task-một-commit Lan đã chấp nhận. Việc nghiệp vụ treo giữ nguyên: cng-lr2, cng-wmn, cng-7ft6.8.
-- Next: task A3 — `POST /batch` từ chối overlap ở tầng server với message tiếng Việt thân thiện (đọc tasks.md A3 + design mục 4). Sau A3 → nhóm B (import) → C (reapply) → D (UI) → E (nghiệm thu); xong E2 mới tick task 3.3 trong ui-refresh và đi tiếp 3.4 Tổ đội.
+- Next: task A4 — `GET /resolve` và `GET /history?mst=` theo luật giai đoạn mới (đọc tasks.md A4 + design mục 4). Sau A4 → nhóm B (import) → C (reapply) → D (UI) → E (nghiệm thu); xong E2 mới tick task 3.3 trong ui-refresh và đi tiếp 3.4 Tổ đội.
 
 ## Handoff — 30/11/2026 — Spec mst-assignment-periods v2 ĐÃ ĐƯỢC LAN DUYỆT — sẵn sàng implement task A1 (chưa implement gì)
 
