@@ -2339,3 +2339,9 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 - Decision: dung `auth` that thay `effectiveAuth`; quyen khong khai bao = duoc xem (khop template hien tai).
 - Next: task 0.2 go Ho tro & Dao tao khoi frontend.
 - Da reconcile tiep ngay 2026-11-27 sau khi xong task 1.2a cua spec ui-refresh-2026: mot top bar duy nhat gom tieu de trang, tim kiem Ctrl K, nut giao dien, chuong thong bao va menu tai khoan (AccountMenu moi, dang nhap/doi mat khau/dang xuat); test accountMenu 6/6, appShellFrame 4/4, e2e login-import 2/2, probe trinh duyet 8/8; next la task 1.2b navigation rail 76px.
+
+
+### Hotfix HC trắng card (2026-11-28 14:33)
+- Done: sửa brandTokens HC pha white → transparent; test mới 13/13; probe 4 theme + ảnh xác nhận.
+- Verify: Lan Ctrl+Shift+R rồi vào wizard chọn Excel/ECUS ở mọi theme — card chọn là tối ấm, không trắng.
+- Next: task 3.3 Gán MST và Đại lý theo spec.

@@ -274,9 +274,9 @@ function createThemeOverrides(preset) {
 
       '--ds-accent-strong': palette[100],
 
-      '--ds-accent-soft': `color-mix(in srgb, ${palette[100]} 35%, white)`,
+      '--ds-accent-soft': `color-mix(in srgb, ${palette[400]} 32%, transparent)`,
 
-      '--ds-accent-muted': `color-mix(in srgb, ${palette[200]} 45%, white)`,
+      '--ds-accent-muted': `color-mix(in srgb, ${palette[400]} 48%, transparent)`,
 
       '--ds-accent-ring': palette[50],
 

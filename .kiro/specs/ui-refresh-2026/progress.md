@@ -851,3 +851,18 @@ Da xac nhan tren trinh duyet that: toolbar (tim kiem + Bang/Bieu do + Xuat Excel
 - Fix: bỏ async, void alert (hộp thoại vẫn hiện, không cần chờ). Cập nhật test cũ + thêm 2 test hợp đồng đồng bộ.
 - Verify: 17/17 test vùng + 51/51 regression; nghiệm thu trình duyệt thật sau build: chọn nhân viên/tổ đội cập nhật ngay, nhãn Chưa lưu + nút Lưu chỉnh sửa hiện đúng.
 - Bug 1 (card trắng trong wizard): probe mọi trạng thái với đúng URL của Lan trên build hiện tại — card luôn tối, không có đường code nào sinh nền trắng -> kết luận bundle cũ trong trình duyệt Lan; hướng dẫn Ctrl+Shift+R.
+
+
+## Hotfix: card trắng trong theme tương phản cao (2026-11-28 14:33)
+
+**Bug Lan báo**: chọn nguồn Excel/ECUS trong wizard hiển thị trắng chóe khi ở giao diện tối/tương phản cao.
+**Root cause**: brandTokens.js override high-contrast pha --ds-accent-soft/muted với WHITE
+  (color-mix 35-45% white) sinh nền gần trắng tinh trên nền tối. Theme tương phản cao nhìn giống
+  theme tối nên dễ tưởng dark cũng hỏng — probe chứng minh dark/light/system đều đúng, chỉ HC lỗi.
+**Fix**: pha transparent thay white (palette[400] 32%/48%) — composite thành nền tối ấm trên surface tối.
+**Test**: tests/brandTokens.test.js mới (13/13, RED->GREEN): cấm pha white cho soft/muted trong theme tối,
+  cả 3 brand x dark/high-contrast. Regression contrast+resolveInitialTheme 31/31. Typecheck/lint/build PASS.
+**Verify browser**: probe 4 theme (dark/HC/light/system) — card chọn trong HC đổi từ rgb(254,250,235) trắng
+  thành amber trong suốt composite tối; ảnh chụp xác nhận bằng mắt. Chụp: .tmp/theme-*.png
+**Phạm vi ảnh hưởng**: mọi surface dùng bg-ds-accent-soft/muted trong HC (badge, sidebar active, tab active...)
+  đều hết trắng — không chỉ wizard import.
