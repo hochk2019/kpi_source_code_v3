@@ -842,3 +842,12 @@ Da xac nhan tren trinh duyet that: toolbar (tim kiem + Bang/Bieu do + Xuat Excel
 - Hành vi lọc: đổi search/team/sort giữ panel nếu nhân viên vẫn còn trong kết quả; nếu filter/search/team/mode làm nhân viên biến mất thì panel đóng và export menu quay về phạm vi tất cả.
 - Deviation: không có deviation chức năng đã biết. Chưa làm browser acceptance/screenshot vì brief giới hạn chỉ chạy test/typecheck/lint; không chạy full suite, không build, không Playwright, không commit.
 - TDD: test đỏ trước implement (`tests/reportStaffView.test.jsx` + `tests/reportViewer.views.test.jsx`: 2 file fail, 6/61 tests fail ở các seam panel/export/filter); regression selection cũ trong preferences cũng đỏ trước khi chỉnh nguồn `activeStaff`. Verify xanh cuối: `pnpm exec vitest run tests/reportStaffView.test.jsx tests/reportingDetailCards.test.jsx tests/reportViewer.views.test.jsx --maxWorkers=2` → 3/3 file, 70/70 tests xanh; `pnpm exec vitest run tests/reportingStaffViewModel.test.js tests/reportTeamsView.test.jsx tests/reportViewer.test.jsx --maxWorkers=2` → 3/3 file, 45/45 tests xanh; `pnpm run typecheck:frontend` xanh; `pnpm lint` 0 lỗi/22 cảnh báo react-refresh baseline đã biết.
+
+## 2026-11-28 — Hotfix: combobox gán nhân viên/tổ đội/đại lý không cập nhật (ngoài spec)
+
+- Lan báo: chọn nhân viên khác trong Danh sách tờ khai nhưng giá trị không nhảy theo.
+- Root cause: sanitizeRowUpdates trong useDataImporterEditAccess.js là async (vì await alert ở nhánh hạn chế nhân viên) nhưng applyEdit tiêu thụ đồng bộ trong state updater -> Promise rỗng -> mọi edit im lặng no-op, mọi vai trò, mọi combobox.
+- Test cũ pin hợp đồng sai (.resolves) nên không bắt được; mock đồng bộ trong test rowEditing che mất bug.
+- Fix: bỏ async, void alert (hộp thoại vẫn hiện, không cần chờ). Cập nhật test cũ + thêm 2 test hợp đồng đồng bộ.
+- Verify: 17/17 test vùng + 51/51 regression; nghiệm thu trình duyệt thật sau build: chọn nhân viên/tổ đội cập nhật ngay, nhãn Chưa lưu + nút Lưu chỉnh sửa hiện đúng.
+- Bug 1 (card trắng trong wizard): probe mọi trạng thái với đúng URL của Lan trên build hiện tại — card luôn tối, không có đường code nào sinh nền trắng -> kết luận bundle cũ trong trình duyệt Lan; hướng dẫn Ctrl+Shift+R.

@@ -147,12 +147,12 @@ describe("useDataImporterEditAccess", () => {
     expect(
       result.current.isRowEditable({ team: "Team B", nhan_vien: "Binh" }),
     ).toBe(false);
-    await expect(
+    expect(
       result.current.sanitizeRowUpdates(
         { team: "Team A", nhan_vien: "An" },
         { team: "Team B" },
       ),
-    ).resolves.toBeNull();
+    ).toBeNull();
     expect(dialogMocks.alert).toHaveBeenCalledWith("Bạn chỉ được gán tổ đội Team A.");
 
     act(() => {
@@ -215,5 +215,34 @@ describe("useDataImporterEditAccess", () => {
     expect(
       result.current.isRowEditable({ team: "Team B", nhan_vien: "Binh" }),
     ).toBe(false);
+  });
+
+  it("sanitizeRowUpdates returns synchronously (applyEdit consumes it inside a sync state updater)", () => {
+    const props = createProps({
+      currentUser: { role: ADMIN_ROLE, name: "Admin", username: "admin" },
+    });
+    const { result } = renderHook(() => useDataImporterEditAccess(props));
+
+    const updates = { nhan_vien: "Binh" };
+    const returned = result.current.sanitizeRowUpdates({ id: "r1" }, updates);
+
+    expect(returned).not.toBeInstanceOf(Promise);
+    expect(returned).toEqual(updates);
+  });
+
+  it("sanitizeRowUpdates returns null synchronously when staff picks a foreign team", () => {
+    const props = createProps({
+      currentUser: { role: DEFAULT_ROLE, name: "An", username: "an" },
+    });
+    const { result } = renderHook(() => useDataImporterEditAccess(props));
+
+    const returned = result.current.sanitizeRowUpdates(
+      { id: "r1" },
+      { team: "Team B" },
+    );
+
+    expect(returned).not.toBeInstanceOf(Promise);
+    expect(returned).toBeNull();
+    expect(dialogMocks.alert).toHaveBeenCalled();
   });
 });

@@ -198,7 +198,7 @@ export default function useDataImporterEditAccess({
   );
 
   const sanitizeRowUpdates = useCallback(
-    async (_row, updates) => {
+    (_row, updates) => {
       if (!updates || typeof updates !== "object") return updates;
       if (!isStaffRole) return updates;
       if (!Object.prototype.hasOwnProperty.call(updates, "team")) {
@@ -212,7 +212,7 @@ export default function useDataImporterEditAccess({
       }
       if (nextTeamKey && nextTeamKey !== assignedTeamKey) {
         if (teamChangeRestrictionMessage) {
-          await alert(teamChangeRestrictionMessage);
+          void alert(teamChangeRestrictionMessage);
         }
         return null;
       }

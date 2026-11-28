@@ -1,3 +1,11 @@
+## Handoff — 28/11/2026 — Hotfix combobox gán nhân viên không cập nhật (fix trong phiên, ngoài spec)
+
+- Done: sửa root cause bug Lan báo — chọn nhân viên/tổ đội/đại lý trong Danh sách tờ khai không nhảy theo. sanitizeRowUpdates (useDataImporterEditAccess.js) là async nhưng applyEdit tiêu thụ đồng bộ trong React state updater -> Promise rỗng -> mọi inline edit im lặng no-op cho mọi vai trò. Fix: bỏ async, void alert. Cập nhật 1 test pin hợp đồng sai (.resolves) + thêm 2 test hợp đồng đồng bộ. Bug 1 Lan báo (card chọn nguồn trắng trong wizard dark): probe mọi trạng thái trên build hiện tại — luôn render tối đúng, kết luận bundle cũ trong tab trình duyệt Lan, hướng dẫn Ctrl+Shift+R; nếu vẫn trắng sau hard refresh thì mở lại điều tra trực tiếp.
+- Verify: 17/17 test vùng (editAccess/rowEditing/assignments/comboboxes) + 51/51 regression controller/session/surface, typecheck xanh, build:safe PASS 3/3, nghiệm thu trình duyệt thật: chọn nhân viên "Trần Văn Minh"->"Bảo" và tổ "Team 1"->"Team 2" cập nhật ngay, nhãn Chưa lưu + nút Lưu chỉnh sửa hiện đúng (ảnh .tmp/bug2-verify.png đã xem bằng mắt). Probe không bấm Lưu nên không ghi dữ liệu thật.
+- Risk: thấp — hàm sanitize 99% đồng bộ sẵn, chỉ nhánh alert hạn chế nhân viên là async vô nghĩa (không ai chờ kết quả hộp thoại). Lan thử: vào Danh sách tờ khai -> Dữ liệu đã lưu -> chọn nhân viên khác -> giá trị nhảy ngay + nút Lưu chỉnh sửa hiện; bấm Lưu để ghi xuống máy chủ.
+- Decision: giữ nguyên luồng "sửa cục bộ rồi Lưu" (thiết kế hiện có). Việc nghiệp vụ treo: cng-lr2, cng-wmn, cng-7ft6.8 — để sau theo yêu cầu Lan.
+- Next: task 3.3 — làm mới màn Gán MST và Đại lý (xem .kiro/specs/ui-refresh-2026/tasks.md).
+
 ## Handoff — 28/11/2026 — Task 3.2 Nhập dữ liệu + Cài đặt nguồn xong, commit cuối phiên
 
 - Done: wizard/settings vốn đã đạt direction C nên không redesign — 3 fix nhắm đúng: (1) bug deep-link importTab bị rewrite mất trong lúc bootstrap quyền (F5/bookmark văng về Danh sách) — giờ tab id hợp lệ giữ nguyên trong URL; (2) trạng thái đối soát C/O hiển thị enum thô idle/ok/error -> Chưa chạy/Thành công/Có lỗi; (3) kênh gửi cảnh báo audit thô -> Nhật ký hệ thống. Ride-along: sửa 2 stale contrast test theo palette Bến cảng hiện tại. Chi tiết: .kiro/specs/ui-refresh-2026/progress.md (mục đầu tiên).
