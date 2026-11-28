@@ -38,6 +38,8 @@ export function useImportWorkspaceTab(visibleTabs: ImportWorkspaceTabId[]): {
 
   // Mount / visibleTabs đổi: resolve lại, chuẩn hóa URL bằng replaceState nếu lệch.
   useEffect(() => {
+    // Quyền chưa load xong (visibleTabs rỗng): giữ nguyên deep-link, chờ resolve khi quyền có.
+    if (tabsRef.current.length === 0) return;
     const resolved = resolveImportTab(window.location.search, tabsRef.current);
     const current = new URLSearchParams(window.location.search).get(IMPORT_TAB_QUERY_PARAM);
     if (current !== resolved) {

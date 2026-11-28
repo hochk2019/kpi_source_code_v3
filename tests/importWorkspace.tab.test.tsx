@@ -100,6 +100,20 @@ describe('useImportWorkspaceTab', () => {
     expect(result.current.activeTab).toBe('import');
   });
 
+  it('bootstrap race: mount visibleTabs rỗng → không ghi đè deep-link, resolve đúng khi quyền load xong', () => {
+    window.history.replaceState(null, '', '/?tab=import&importTab=settings');
+    replaceSpy.mockClear();
+    const { result, rerender } = renderHook(({ tabs }) => useImportWorkspaceTab(tabs), {
+      initialProps: { tabs: [] as ImportWorkspaceTabId[] },
+    });
+    // Trong lúc quyền chưa load: URL deep-link phải được giữ nguyên.
+    expect(replaceSpy).not.toHaveBeenCalled();
+    expect(new URLSearchParams(window.location.search).get('importTab')).toBe('settings');
+    rerender({ tabs: ALL });
+    expect(result.current.activeTab).toBe('settings');
+    expect(new URLSearchParams(window.location.search).get('importTab')).toBe('settings');
+  });
+
   it('visibleTabs đổi → resolve lại', () => {
     window.history.replaceState(null, '', '/?importTab=settings');
     const { result, rerender } = renderHook(({ tabs }) => useImportWorkspaceTab(tabs), {
