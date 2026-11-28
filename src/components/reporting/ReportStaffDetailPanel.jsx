@@ -1,6 +1,10 @@
 import React from "react";
-import { X } from "lucide-react";
 
+import {
+  AppDialogDescription,
+  AppDialogHeader,
+  AppDialogTitle,
+} from "@/components/designSystem/primitives.jsx";
 import { StaffDetailCard } from "@/components/reporting/StaffDetailCard.jsx";
 import { DEFAULT_DETAIL_PAGE_SIZE } from "@/components/reporting/reportingDetailUtils.js";
 
@@ -42,7 +46,6 @@ function ColumnVisibilityControls({ visibleColumns, onToggleColumnVisibility }) 
 
 export function ReportStaffDetailPanel({
   staff,
-  onClose,
   canExport = true,
   exportDisabledReason = "",
   onExport,
@@ -58,46 +61,35 @@ export function ReportStaffDetailPanel({
   if (!staff) return null;
 
   return (
-    <aside
-      aria-label="Chi tiết nhân viên"
-      className="min-w-0 shrink-0 border-t border-[color:var(--ds-border-subtle)] pt-4 lg:w-[24rem] lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0 xl:w-[28rem]"
-    >
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-[color:var(--ds-text-primary)]">Chi tiết nhân viên</p>
-          <p className="truncate text-xs text-[color:var(--ds-text-muted)]" title={`${staff.name || ""} — ${staff.teamLabel || ""}`}>
-            {staff.name || "—"} — {staff.teamLabel || "Chưa gán tổ đội"}
-          </p>
-        </div>
-        <button
-          type="button"
-          aria-label="Đóng panel chi tiết"
-          onClick={onClose}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded border border-[color:var(--ds-border-subtle)] text-[color:var(--ds-text-secondary)] transition-colors hover:bg-[color:var(--ds-surface-muted)] hover:text-[color:var(--ds-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))] lg:h-8 lg:w-8"
-        >
-          <X size={16} aria-hidden="true" />
-        </button>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <AppDialogHeader className="px-6 pb-3 pr-14 pt-6">
+        <AppDialogTitle>{`Chi tiết nhân viên: ${staff.name || "—"}`}</AppDialogTitle>
+        <AppDialogDescription>
+          {`Tổ đội: ${staff.teamLabel || "Chưa gán tổ đội"}`}
+        </AppDialogDescription>
+      </AppDialogHeader>
+
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6 pt-2">
+        <ColumnVisibilityControls
+          visibleColumns={columnVisibility}
+          onToggleColumnVisibility={onToggleColumnVisibility}
+        />
+
+        <StaffDetailCard
+          staff={staff}
+          canExport={canExport}
+          exportDisabledReason={exportDisabledReason}
+          onExport={onExport}
+          exporting={exporting}
+          visibleColumns={columnVisibility}
+          detailPageSize={detailPageSize}
+          detailPageSizeMode={detailPageSizeMode}
+          detailPageSizeCustomInput={detailPageSizeCustomInput}
+          onDetailPageSizeChange={onDetailPageSizeChange}
+          onDetailPageSizeCustomInputChange={onDetailPageSizeCustomInputChange}
+        />
       </div>
-
-      <ColumnVisibilityControls
-        visibleColumns={columnVisibility}
-        onToggleColumnVisibility={onToggleColumnVisibility}
-      />
-
-      <StaffDetailCard
-        staff={staff}
-        canExport={canExport}
-        exportDisabledReason={exportDisabledReason}
-        onExport={onExport}
-        exporting={exporting}
-        visibleColumns={columnVisibility}
-        detailPageSize={detailPageSize}
-        detailPageSizeMode={detailPageSizeMode}
-        detailPageSizeCustomInput={detailPageSizeCustomInput}
-        onDetailPageSizeChange={onDetailPageSizeChange}
-        onDetailPageSizeCustomInputChange={onDetailPageSizeCustomInputChange}
-      />
-    </aside>
+    </div>
   );
 }
 

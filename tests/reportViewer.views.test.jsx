@@ -149,6 +149,14 @@ function renderWithUrl(search, props = {}) {
   return render(<ReportViewer currentUser={{ role: "admin" }} {...props} />);
 }
 
+function getStaffDetailDialog() {
+  return screen.getByRole("dialog", { name: /Chi tiết nhân viên:/ });
+}
+
+function queryStaffDetailDialog() {
+  return screen.queryByRole("dialog", { name: /Chi tiết nhân viên:/ });
+}
+
 describe("ReportViewer — 5 view theo URL", () => {
   beforeEach(() => {
     window.history.replaceState({}, "", "/");
@@ -440,14 +448,14 @@ describe("ReportViewer — task 2.7 view Theo tổ đội", () => {
     expect(screen.getByText("An")).toBeTruthy();
   });
 
-  it("click member trong chi tiết tổ -> chuyển sang view staff với q là người đó và tự mở panel", () => {
+  it("click member trong chi tiết tổ -> chuyển sang view staff với q là người đó và tự mở modal", () => {
     renderWithUrl("&view=teams");
     fireEvent.click(screen.getByText("Tổ 1"));
     fireEvent.click(screen.getByText("An"));
     expect(screen.queryByTestId("explorer-panel")).toBeNull();
     expect(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty")).toHaveValue("An");
-    const panel = screen.getByRole("complementary", { name: "Chi tiết nhân viên" });
-    expect(within(panel).getByText(/Nhân viên: An/)).toBeTruthy();
+    const dialog = screen.getByRole("dialog", { name: /Chi tiết nhân viên: An/ });
+    expect(within(dialog).getByText(/Nhân viên: An/)).toBeTruthy();
     const search = decodeURIComponent(window.location.search);
     expect(search.includes("view=staff")).toBe(true);
     expect(search.includes("q=An")).toBe(true);
@@ -566,28 +574,28 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
     expect(screen.getByRole("columnheader", { name: /^Tổ đội/ })).toHaveAttribute("aria-sort", "ascending");
   });
 
-  it("click dòng nhân viên mở panel, wire activeStaff cho export menu và không đưa selection lên URL", () => {
+  it("click dòng nhân viên mở modal, wire activeStaff cho export menu và không đưa selection lên URL", () => {
     renderWithUrl("&view=staff");
     const table = screen.getByRole("table", { name: "Bảng nhân viên" });
     fireEvent.click(within(table).getByText("An").closest("tr"));
 
-    const panel = screen.getByRole("complementary", { name: "Chi tiết nhân viên" });
-    expect(within(panel).getByText(/Nhân viên: An/)).toBeTruthy();
+    const dialog = getStaffDetailDialog();
+    expect(within(dialog).getByText(/Nhân viên: An/)).toBeTruthy();
     expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("staff-an");
     expect(decodeURIComponent(window.location.search)).not.toContain("staff-an");
 
-    fireEvent.click(within(panel).getByRole("button", { name: "Đóng panel chi tiết" }));
-    expect(screen.queryByRole("complementary", { name: "Chi tiết nhân viên" })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(queryStaffDetailDialog()).toBeNull();
     expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("");
   });
 
-  it("selection cũ trong preferences không tự mở panel và không đổi phạm vi activeStaff khi chưa click", () => {
+  it("selection cũ trong preferences không tự mở modal và không đổi phạm vi activeStaff khi chưa click", () => {
     vi.useFakeTimers();
     try {
       window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ selectedStaff: "staff-an" }));
       renderWithUrl("&view=staff");
 
-      expect(screen.queryByRole("complementary", { name: "Chi tiết nhân viên" })).toBeNull();
+      expect(queryStaffDetailDialog()).toBeNull();
       expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("");
     } finally {
       vi.clearAllTimers();
@@ -603,35 +611,35 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
 
     const table = screen.getByRole("table", { name: "Bảng nhân viên" });
     fireEvent.click(within(table).getByText("An").closest("tr"));
-    const panel = screen.getByRole("complementary", { name: "Chi tiết nhân viên" });
-    fireEvent.click(within(panel).getByRole("button", { name: "Xuất Excel" }));
+    const dialog = getStaffDetailDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xuất Excel" }));
     expect(mockViewerActionHandlers.handleExportStaffDetail).toHaveBeenCalledWith(
       mockReport.staff.byKey.get("staff-an"),
     );
   });
 
-  it("đổi sort/search nhưng nhân viên vẫn còn trong kết quả thì panel vẫn mở", () => {
+  it("đổi sort/search nhưng nhân viên vẫn còn trong kết quả thì modal vẫn mở", () => {
     renderWithUrl("&view=staff");
     const table = screen.getByRole("table", { name: "Bảng nhân viên" });
     fireEvent.click(within(table).getByText("An").closest("tr"));
 
     const totalHeader = within(table).getByRole("columnheader", { name: /Tổng điểm/ });
     fireEvent.click(within(totalHeader).getByRole("button"));
-    expect(screen.getByRole("complementary", { name: "Chi tiết nhân viên" })).toBeTruthy();
+    expect(getStaffDetailDialog()).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty"), { target: { value: "0107654321" } });
-    expect(screen.getByRole("complementary", { name: "Chi tiết nhân viên" })).toBeTruthy();
+    expect(getStaffDetailDialog()).toBeTruthy();
     expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("staff-an");
   });
 
-  it("đổi search làm nhân viên đang chọn bị lọc mất thì panel đóng và export menu quay về tất cả", () => {
+  it("đổi search làm nhân viên đang chọn bị lọc mất thì modal đóng và export menu quay về tất cả", () => {
     renderWithUrl("&view=staff");
     const table = screen.getByRole("table", { name: "Bảng nhân viên" });
     fireEvent.click(within(table).getByText("An").closest("tr"));
-    expect(screen.getByRole("complementary", { name: "Chi tiết nhân viên" })).toBeTruthy();
+    expect(getStaffDetailDialog()).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty"), { target: { value: "khong-ton-tai" } });
-    expect(screen.queryByRole("complementary", { name: "Chi tiết nhân viên" })).toBeNull();
+    expect(queryStaffDetailDialog()).toBeNull();
     expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("");
   });
 

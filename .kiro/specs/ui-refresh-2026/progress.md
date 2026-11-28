@@ -1,3 +1,19 @@
+## Slice 2.8c — Chi tiet nhan vien thanh modal giua man hinh (xong 28/11/2026)
+
+- Ly do: Lan test UI that bao panel chi tiet inline ben phai hep (~400px) bop noi dung, keo trang dai hon 2000px, bang cong ty cuon ngang, lam hong ca ban in PDF (bang chung PDF image-only Lan gui). Spec 4.3 chi ghi "side panel" mot dong van xuoi, mockup chua bao gio ve chi tiet — implementation cu la dien giai dau tay chua qua thiet ke voi data that. Lan duyet huong modal sau khi phan bien 3 phuong an (panel rong hon / drawer / modal) — pattern Notion/Airtable cho row-detail giau noi dung.
+- Ledger truoc/sau:
+  | Truoc (2.8b) | Sau (2.8c) |
+  |---|---|
+  | Click row -> aside inline lg:w-[24rem] ben phai bang, flex-row split | Click row -> role=dialog giua man hinh, bang full-width khong co lai |
+  | Trang dai them khi mo chi tiet | Trang khong dai them (delta 0px do tren browser that) |
+  | Header/nut dong panel tu xay | AppDialogHeader/Title/Description + close chuan Radix |
+  | Panel cuon cung trang | Noi dung cuon trong dialog max-h 85vh |
+  | Focus ve dau do mac dinh Radix khong co DialogTrigger | Focus tra ve dung dong tr da mo qua ref tracking, fallback o tim kiem |
+- GIU NGUYEN: contract props ReportStaffView/ReportViewer; selection qua onSelectStaff("all"); aria-current; toggle click lai; tu dong khi filter/search/team/mode loai nguoi dang xem; column visibility/export/pagination preset+custom/empty states; quyen guest; data-testid.
+- Thay doi ky thuat: them size xl=max-w-5xl (override responsive vi base dialog hard-code sm:max-w-lg, tailwind-merge gom max-w khong responsive) vao dialogSizeClass packages/ui/src/primitives.tsx; them aria-modal=true trong AppDialogContent cho ro rang (Radix von da co).
+- KHONG lam: prev/next nhan vien trong modal (YAGNI — so sanh von o bang chinh), khong redesign print stylesheet, khong dung internals StaffDetailCard/CompanySummaryTable, khong doi teams view.
+- Verify: tests 73/73 (reportStaffView 37 voi Radix that qua vi.unmock thay mock, reportViewer.views 33, reportingDetailCards 3) — main session chay lai doc lap khop sub-agent; typecheck PASS; lint 0 errors; build:safe PASS 3/3. Nghiem thu browser that 25/25 PASS — script .tmp/accept-task28c-modal.mjs, anh .tmp/task28c-shots/: trang delta 0px khi mo dialog, dialog 1024px giua man hinh, ESC/backdrop/nut X dong, focus ve dung dong TR, mobile 390px fit viewport khong tran ngang.
+- Bay quy trinh da biet: port 4180 la vite preview serve dist TINH — nghiem thu browser bat buoc build:safe + restart preview truoc, khong thi browser chay code cu (lan dau acceptance FAIL 3/6 vi quen build, khong phai loi code).
 ## Task 2.2 — Mot trang Bao cao KPI nam view (xong 27/11/2026)
 
 - Done: REPORT_VIEWS [overview, teams, staff, adjustments, schedule] + labels tieng Viet trong src/components/reporting/reportViews.js; URL ?tab=reports&view=<id> giu nguyen moi tham so khac (writeReportViewParam merge query, view=overview co y xoa param vi la mac dinh); unknown/missing view -> overview; guest view=schedule -> overview. ReportViewTabs (radix Tabs, aria-label "Che do xem bao cao", arrow-key navigation, mousedown dau tien danh thuc roving focus dung hanh vi nguoi dung that). Sub-header mot hang: tabs trai, controls ky/tuy chon phai; control thu cap (template, cot hien thi, thong tin bao cao gom ca ten quy tac KPI dang ap dung) vao popover "Tuy chon" — khong bo tinh nang nao.

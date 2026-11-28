@@ -1,6 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
+import {
+  AppDialog,
+  AppDialogContent,
+} from "@/components/designSystem/primitives.jsx";
 import { normalizeName } from "@/lib/store.js";
 import {
   DETAIL_PAGE_SIZE_OPTIONS,
@@ -248,7 +252,7 @@ function StaffTable({
           <tbody>
             {pagination.chunk.map((row) => {
               const selected = !!row.key && row.key === selectedStaffKey;
-              const toggleSelected = () => onSelectStaff?.(selected ? null : row.key);
+              const toggleSelected = (event) => onSelectStaff?.(selected ? null : row.key, event?.currentTarget);
               return (
                 <tr
                   key={row.key || row.name}
@@ -258,7 +262,7 @@ function StaffTable({
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      toggleSelected();
+                      toggleSelected(event);
                     }
                   }}
                   title={selected ? "Đóng chi tiết nhân viên" : "Mở chi tiết nhân viên"}
@@ -462,12 +466,27 @@ export function ReportStaffView({
   const companyPagination = useTablePagination(sortedCompanyRows, `company|${query}|${team}`);
 
   const panelStaffKey = normalizePanelKey(selectedStaffKey);
+  const searchInputRef = useRef(null);
+  const detailOpenerRowRef = useRef(null);
+  const detailDialogWasOpenRef = useRef(false);
 
   const selectStaffForPanel = useCallback(
-    (nextKey) => {
+    (nextKey, sourceElement) => {
+      if (sourceElement) {
+        detailOpenerRowRef.current = sourceElement;
+      }
       onSelectStaff?.(normalizePanelKey(nextKey) || "all");
     },
     [onSelectStaff],
+  );
+
+  const handleDetailDialogOpenChange = useCallback(
+    (open) => {
+      if (!open) {
+        selectStaffForPanel(null);
+      }
+    },
+    [selectStaffForPanel],
   );
 
   const panelStaff = useMemo(() => {
@@ -486,6 +505,25 @@ export function ReportStaffView({
     }
   }, [panelStaffKey, panelStaff, selectStaffForPanel]);
 
+  // Dialog không có DialogTrigger vì trigger thật là từng dòng <tr>. Radix thực hiện
+  // khôi phục focus mặc định trong một macrotask, nên focus lại sau một tick để luôn
+  // về đúng dòng đã mở; nếu dòng đã bị lọc mất thì về ô tìm kiếm gần nhất.
+  useEffect(() => {
+    if (panelStaff) {
+      detailDialogWasOpenRef.current = true;
+      return undefined;
+    }
+    if (!detailDialogWasOpenRef.current) return undefined;
+    detailDialogWasOpenRef.current = false;
+
+    const timeoutId = window.setTimeout(() => {
+      const openerRow = detailOpenerRowRef.current;
+      const focusTarget = openerRow?.isConnected ? openerRow : searchInputRef.current;
+      focusTarget?.focus();
+    }, 0);
+    return () => window.clearTimeout(timeoutId);
+  }, [panelStaff]);
+
   if (reportLoading) {
     return <p className="px-2 py-8 text-center text-sm text-[color:var(--ds-text-secondary)]">Đang tải dữ liệu báo cáo…</p>;
   }
@@ -502,6 +540,7 @@ export function ReportStaffView({
         <div className="relative">
           <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[color:var(--ds-text-muted)]" aria-hidden="true" />
           <input
+            ref={searchInputRef}
             type="search"
             value={query}
             onChange={(event) => onQueryChange?.(event.target.value)}
@@ -558,37 +597,16 @@ export function ReportStaffView({
 
       {by === "staff" ? (
         sortedStaffRows.length ? (
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-            <div className="min-w-0 flex-1">
-              <StaffTable
-                totals={staffTotals}
-                pagination={staffPagination}
-                sort={effectiveSort}
-                onSortChange={onSortChange}
-                selectedStaffKey={panelStaffKey}
-                onSelectStaff={selectStaffForPanel}
-                formatInt={formatInt}
-                formatDecimal={formatDecimal}
-              />
-            </div>
-            {panelStaff ? (
-              <ReportStaffDetailPanel
-                staff={panelStaff}
-                onClose={() => selectStaffForPanel(null)}
-                canExport={canExport}
-                exportDisabledReason={exportDisabledReason}
-                onExport={() => onExportStaffDetail?.(panelStaff)}
-                exporting={exporting}
-                columnVisibility={columnVisibility}
-                onToggleColumnVisibility={onToggleColumnVisibility}
-                detailPageSize={detailPageSize}
-                detailPageSizeMode={detailPageSizeMode}
-                detailPageSizeCustomInput={detailPageSizeCustomInput}
-                onDetailPageSizeChange={onDetailPageSizeChange}
-                onDetailPageSizeCustomInputChange={onDetailPageSizeCustomInputChange}
-              />
-            ) : null}
-          </div>
+          <StaffTable
+            totals={staffTotals}
+            pagination={staffPagination}
+            sort={effectiveSort}
+            onSortChange={onSortChange}
+            selectedStaffKey={panelStaffKey}
+            onSelectStaff={selectStaffForPanel}
+            formatInt={formatInt}
+            formatDecimal={formatDecimal}
+          />
         ) : (
           <EmptyState
             message={hasStaffData
@@ -612,6 +630,30 @@ export function ReportStaffView({
             : "Chưa có dữ liệu nhân viên trong giai đoạn được chọn."}
         />
       )}
+
+      <AppDialog open={!!panelStaff} onOpenChange={handleDetailDialogOpenChange}>
+        <AppDialogContent
+          size="xl"
+          className="flex max-h-[calc(100vh-2rem)] flex-col overflow-hidden p-0 sm:max-h-[85vh]"
+        >
+          {panelStaff ? (
+            <ReportStaffDetailPanel
+              staff={panelStaff}
+              canExport={canExport}
+              exportDisabledReason={exportDisabledReason}
+              onExport={() => onExportStaffDetail?.(panelStaff)}
+              exporting={exporting}
+              columnVisibility={columnVisibility}
+              onToggleColumnVisibility={onToggleColumnVisibility}
+              detailPageSize={detailPageSize}
+              detailPageSizeMode={detailPageSizeMode}
+              detailPageSizeCustomInput={detailPageSizeCustomInput}
+              onDetailPageSizeChange={onDetailPageSizeChange}
+              onDetailPageSizeCustomInputChange={onDetailPageSizeCustomInputChange}
+            />
+          ) : null}
+        </AppDialogContent>
+      </AppDialog>
     </div>
   );
 }

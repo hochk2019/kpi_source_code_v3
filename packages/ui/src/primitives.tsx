@@ -526,12 +526,16 @@ export function FilterSelect({
 
 export const AppDialog = BaseDialog;
 
-type DialogSize = "sm" | "md" | "lg";
+type DialogSize = "sm" | "md" | "lg" | "xl";
 
 const dialogSizeClass: Record<DialogSize, string> = {
   sm: "max-w-md",
   md: "max-w-xl",
   lg: "max-w-3xl",
+  // Base dialog hard-codes sm:max-w-lg và đã có max-w-[calc(100%-2rem)] cho mobile.
+  // xl cần override riêng từ sm trở lên, đồng thời giữ lại giới hạn mobile đó sau
+  // khi tailwind-merge gom các utility max-w-* không responsive.
+  xl: "max-w-5xl max-sm:max-w-[calc(100%-2rem)] sm:max-w-5xl",
 };
 
 interface AppDialogContentProps extends React.ComponentPropsWithoutRef<typeof BaseDialogContent> {
@@ -547,6 +551,7 @@ export const AppDialogContent = React.forwardRef<
     <BaseDialogContent
       className={cn("ds-dialog", sizeClass, className)}
       {...props}
+      aria-modal="true"
     />
   );
 });

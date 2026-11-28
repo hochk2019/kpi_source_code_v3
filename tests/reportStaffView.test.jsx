@@ -1,8 +1,10 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ReportStaffView } from "@/components/reporting/ReportStaffView.jsx";
+
+vi.unmock("@/components/ui/dialog.tsx");
 
 const COMPANY_INSIGHTS = {
   companies: [
@@ -117,8 +119,16 @@ function headerTexts(table) {
 }
 
 function staffTableRow(name) {
-  const table = screen.getByRole("table", { name: "Bảng nhân viên" });
+  const table = screen.getByRole("table", { name: "Bảng nhân viên", hidden: true });
   return within(table).getByText(name).closest("tr");
+}
+
+function getStaffDetailDialog() {
+  return screen.getByRole("dialog", { name: /Chi tiết nhân viên:/ });
+}
+
+function queryStaffDetailDialog() {
+  return screen.queryByRole("dialog", { name: /Chi tiết nhân viên:/ });
 }
 
 describe("ReportStaffView", () => {
@@ -292,71 +302,103 @@ describe("ReportStaffView", () => {
     expect(within(select).getByRole("option", { name: "100" })).toBeInTheDocument();
   });
 
-  it("click dòng nhân viên mở panel chi tiết đúng người và đánh dấu aria-current", () => {
+  it("click dòng nhân viên mở modal chi tiết đúng người, giữ bảng chính trong DOM và đánh dấu aria-current", () => {
     const { props } = renderView();
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
 
     expect(props.onSelectStaff).toHaveBeenCalledWith("staff-an");
-    const panel = screen.getByRole("complementary", { name: "Chi tiết nhân viên" });
-    expect(within(panel).getByText(/Nhân viên: Nguyễn Văn An/)).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: /Chi tiết nhân viên: Nguyễn Văn An/ });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog).toHaveClass("max-w-5xl");
+    expect(dialog.className).toContain("max-sm:max-w-[calc(100%-2rem)]");
+    expect(dialog).toHaveClass("sm:max-w-5xl");
+    expect(within(dialog).getByText(/Nhân viên: Nguyễn Văn An/)).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Bảng nhân viên", hidden: true })).toBeInTheDocument();
     expect(staffTableRow("Nguyễn Văn An")).toHaveAttribute("aria-current", "true");
   });
 
-  it("click lại dòng đang chọn đóng panel", () => {
+  it("click lại dòng đang chọn đóng modal", async () => {
     const { props } = renderView();
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
-    expect(screen.getByRole("complementary", { name: "Chi tiết nhân viên" })).toBeInTheDocument();
+    expect(getStaffDetailDialog()).toBeInTheDocument();
 
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
-    expect(screen.queryByRole("complementary", { name: "Chi tiết nhân viên" })).not.toBeInTheDocument();
+    await waitFor(() => expect(queryStaffDetailDialog()).not.toBeInTheDocument());
     expect(props.onSelectStaff).toHaveBeenLastCalledWith("all");
   });
 
-  it("nút đóng trong panel đóng panel", () => {
+  it("ESC đóng modal", async () => {
     const { props } = renderView();
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
-    const panel = screen.getByRole("complementary", { name: "Chi tiết nhân viên" });
+    const dialog = getStaffDetailDialog();
 
-    fireEvent.click(within(panel).getByRole("button", { name: "Đóng panel chi tiết" }));
-    expect(screen.queryByRole("complementary", { name: "Chi tiết nhân viên" })).not.toBeInTheDocument();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(queryStaffDetailDialog()).not.toBeInTheDocument());
     expect(props.onSelectStaff).toHaveBeenLastCalledWith("all");
   });
 
-  it("Enter và Space trên dòng nhân viên cũng mở/đóng panel", () => {
+  it("click backdrop đóng modal", async () => {
+    const { props } = renderView();
+    fireEvent.click(staffTableRow("Nguyễn Văn An"));
+    expect(getStaffDetailDialog()).toBeInTheDocument();
+
+    const overlay = document.querySelector('[data-slot="dialog-overlay"]');
+    expect(overlay).not.toBeNull();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    fireEvent.pointerDown(overlay);
+    await waitFor(() => expect(queryStaffDetailDialog()).not.toBeInTheDocument());
+    expect(props.onSelectStaff).toHaveBeenLastCalledWith("all");
+  });
+
+  it("đóng modal trả focus về dòng nhân viên đã mở", async () => {
+    renderView();
+    const row = staffTableRow("Nguyễn Văn An");
+    row.focus();
+    fireEvent.click(row);
+    const dialog = getStaffDetailDialog();
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(queryStaffDetailDialog()).not.toBeInTheDocument());
+    await waitFor(() => expect(row).toHaveFocus());
+  });
+
+  it("Enter và Space trên dòng nhân viên cũng mở/đóng modal", async () => {
     const { props } = renderView();
     fireEvent.keyDown(staffTableRow("Nguyễn Văn An"), { key: "Enter" });
-    expect(screen.getByRole("complementary", { name: "Chi tiết nhân viên" })).toBeInTheDocument();
+    expect(getStaffDetailDialog()).toBeInTheDocument();
     expect(props.onSelectStaff).toHaveBeenLastCalledWith("staff-an");
 
     fireEvent.keyDown(staffTableRow("Nguyễn Văn An"), { key: " " });
-    expect(screen.queryByRole("complementary", { name: "Chi tiết nhân viên" })).not.toBeInTheDocument();
+    await waitFor(() => expect(queryStaffDetailDialog()).not.toBeInTheDocument());
     expect(props.onSelectStaff).toHaveBeenLastCalledWith("all");
   });
 
-  it("filter làm nhân viên đang chọn bị loại khỏi kết quả thì panel đóng", () => {
+  it("filter làm nhân viên đang chọn bị loại khỏi kết quả thì modal đóng", async () => {
     const { props, rerender } = renderView();
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
-    expect(screen.getByRole("complementary", { name: "Chi tiết nhân viên" })).toBeInTheDocument();
+    expect(getStaffDetailDialog()).toBeInTheDocument();
 
     rerender(<StatefulReportStaffView {...props} query="Trần Thị Bình" />);
-    expect(screen.queryByRole("complementary", { name: "Chi tiết nhân viên" })).not.toBeInTheDocument();
+    await waitFor(() => expect(queryStaffDetailDialog()).not.toBeInTheDocument());
     expect(props.onSelectStaff).toHaveBeenLastCalledWith("all");
   });
 
-  it("đổi sang chế độ doanh nghiệp thì panel nhân viên đóng", () => {
+  it("đổi sang chế độ doanh nghiệp thì modal nhân viên đóng", async () => {
     const { props, rerender } = renderView();
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
-    expect(screen.getByRole("complementary", { name: "Chi tiết nhân viên" })).toBeInTheDocument();
+    expect(getStaffDetailDialog()).toBeInTheDocument();
 
     rerender(<StatefulReportStaffView {...props} by="company" />);
-    expect(screen.queryByRole("complementary", { name: "Chi tiết nhân viên" })).not.toBeInTheDocument();
+    await waitFor(() => expect(queryStaffDetailDialog()).not.toBeInTheDocument());
     expect(props.onSelectStaff).toHaveBeenLastCalledWith("all");
   });
 
-  it("đổi search/sort nhưng nhân viên vẫn còn trong kết quả thì panel không đóng", () => {
+  it("đổi search/sort nhưng nhân viên vẫn còn trong kết quả thì modal không đóng", () => {
     const { props, rerender } = renderView();
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
-    expect(screen.getByRole("complementary", { name: "Chi tiết nhân viên" })).toBeInTheDocument();
+    expect(getStaffDetailDialog()).toBeInTheDocument();
 
     rerender(
       <StatefulReportStaffView
@@ -365,38 +407,70 @@ describe("ReportStaffView", () => {
         sort={{ key: "name", direction: "asc" }}
       />,
     );
-    expect(screen.getByRole("complementary", { name: "Chi tiết nhân viên" })).toBeInTheDocument();
+    expect(getStaffDetailDialog()).toBeInTheDocument();
     expect(props.onSelectStaff).not.toHaveBeenCalledWith("all");
     expect(staffTableRow("Nguyễn Văn An")).toHaveAttribute("aria-current", "true");
   });
 
-  it("panel render StaffDetailCard với export, chọn cột và phân trang chi tiết được wire", () => {
+  it("modal giữ checkbox Cột báo cáo, nút xuất và bảng công ty", () => {
+    const staffWithCompanies = [
+      makeStaffAn({
+        companies: [
+          {
+            cong_ty: "Công ty An Phát",
+            mst: "0101234567",
+            loai_hinh: "E31",
+            modes: "Xuất",
+            decls: 2,
+            kpi: 60,
+            items: 6,
+            licenses: 0,
+            co: 0,
+            coLines: 0,
+            licenseSummary: "",
+          },
+        ],
+      }),
+      makeStaffBinh(),
+    ];
+    renderView({ staff: staffWithCompanies });
+    fireEvent.click(staffTableRow("Nguyễn Văn An"));
+    const dialog = getStaffDetailDialog();
+
+    expect(within(dialog).getByText("Cột báo cáo")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Xuất Excel" })).toBeInTheDocument();
+    const companyTable = within(dialog).getByRole("table");
+    expect(within(companyTable).getByRole("columnheader", { name: "Công ty" })).toBeInTheDocument();
+    expect(within(companyTable).getByText("Công ty An Phát")).toBeInTheDocument();
+  });
+
+  it("modal render StaffDetailCard với export, chọn cột và phân trang chi tiết được wire", () => {
     const { props } = renderView();
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
-    const panel = screen.getByRole("complementary", { name: "Chi tiết nhân viên" });
+    const dialog = getStaffDetailDialog();
 
-    fireEvent.click(within(panel).getByRole("button", { name: "Xuất Excel" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xuất Excel" }));
     expect(props.onExportStaffDetail).toHaveBeenCalledWith(props.staffByKey.get("staff-an"));
 
-    fireEvent.click(within(panel).getByRole("checkbox", { name: "Mục hàng" }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Mục hàng" }));
     expect(props.onToggleColumnVisibility).toHaveBeenCalledWith("items");
 
-    fireEvent.click(within(panel).getByRole("button", { name: "Chi tiết" }));
-    expect(within(panel).getByText("Loai hinh")).toBeInTheDocument();
-    const detailPageSizeSelect = within(panel).getByRole("combobox");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Chi tiết" }));
+    expect(within(dialog).getByText("Loai hinh")).toBeInTheDocument();
+    const detailPageSizeSelect = within(dialog).getByRole("combobox");
     expect(detailPageSizeSelect).toHaveValue("20");
     fireEvent.change(detailPageSizeSelect, { target: { value: "50" } });
     expect(props.onDetailPageSizeChange).toHaveBeenCalled();
   });
 
-  it("selectedStaffKey truyền sẵn tự mở panel cho click-through nếu người đó có trong kết quả", () => {
+  it("selectedStaffKey truyền sẵn tự mở modal cho click-through nếu người đó có trong kết quả", () => {
     renderView({ selectedStaffKey: "staff-an", query: "Nguyễn Văn An" });
-    const panel = screen.getByRole("complementary", { name: "Chi tiết nhân viên" });
-    expect(within(panel).getByText(/Nhân viên: Nguyễn Văn An/)).toBeInTheDocument();
+    const dialog = getStaffDetailDialog();
+    expect(within(dialog).getByText(/Nhân viên: Nguyễn Văn An/)).toBeInTheDocument();
     expect(staffTableRow("Nguyễn Văn An")).toHaveAttribute("aria-current", "true");
   });
 
-  it("panel lấy object chi tiết từ staffByKey theo đúng key thay vì object row trong list", () => {
+  it("modal lấy object chi tiết từ staffByKey theo đúng key thay vì object row trong list", () => {
     const listStaff = makeStaffAn();
     const lookupStaff = { ...makeStaffAn(), name: "Nguyễn Văn An từ lookup" };
     renderView({
@@ -405,16 +479,16 @@ describe("ReportStaffView", () => {
     });
 
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
-    const panel = screen.getByRole("complementary", { name: "Chi tiết nhân viên" });
-    expect(within(panel).getByText(/Nhân viên: Nguyễn Văn An từ lookup/)).toBeInTheDocument();
+    const dialog = getStaffDetailDialog();
+    expect(within(dialog).getByText(/Nhân viên: Nguyễn Văn An từ lookup/)).toBeInTheDocument();
   });
 
-  it("dòng trong bảng doanh nghiệp không mở panel chi tiết", () => {
+  it("dòng trong bảng doanh nghiệp không mở modal chi tiết nhân viên", () => {
     const { props } = renderView({ by: "company" });
     const table = screen.getByRole("table", { name: "Bảng doanh nghiệp" });
     fireEvent.click(within(table).getByText("Công ty An Phát").closest("tr"));
     expect(props.onSelectStaff).not.toHaveBeenCalled();
-    expect(screen.queryByRole("complementary", { name: "Chi tiết nhân viên" })).not.toBeInTheDocument();
+    expect(queryStaffDetailDialog()).not.toBeInTheDocument();
   });
 
   it("empty state khi chưa có dữ liệu vẫn giữ toolbar và chỉ thay vùng bảng", () => {
