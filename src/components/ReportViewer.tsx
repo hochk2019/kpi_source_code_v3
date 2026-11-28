@@ -860,11 +860,6 @@ export default function ReportViewer({
 
       {activeView === "teams" ? (
         <SectionSurface id={REPORT_VIEWER_SECTION_IDS.explorer} aria-label={t('report.section.explorerAria')}>
-          <SectionHeader
-            title={t('report.section.explorerTitle')}
-            titleAs="h3"
-            info={t('report.section.explorerDesc')}
-          />
           <ReportTeamsView
             reportLoading={reportLoading}
             reportError={reportError}
@@ -899,11 +894,6 @@ export default function ReportViewer({
 
       {activeView === "staff" ? (
         <SectionSurface id={REPORT_VIEWER_SECTION_IDS.explorer} aria-label={t('report.section.explorerAria')}>
-          <SectionHeader
-            title={t('report.section.explorerTitle')}
-            titleAs="h3"
-            info={t('report.section.explorerDesc')}
-          />
           <ReportStaffView
             reportLoading={reportLoading}
             reportError={reportError}

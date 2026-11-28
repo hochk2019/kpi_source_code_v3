@@ -437,8 +437,6 @@ const translations = {
     'report.status.noTeamAssigned': 'Chưa gán tổ đội',
     'report.status.none': 'Không có',
     'report.section.explorerAria': 'Khám phá phạm vi báo cáo KPI',
-    'report.section.explorerTitle': 'Khám phá phạm vi báo cáo',
-    'report.section.explorerDesc': 'Đổi lát cắt theo nhân viên hoặc tổ đội, tinh chỉnh cột hiển thị và xuất đúng phần dữ liệu đang cần kiểm tra.',
     'report.section.notesTitle': 'Ghi chú báo cáo KPI',
     'report.section.notesDesc': 'Giữ lại các quy tắc tính điểm và lưu ý export ở cuối workspace để phần đọc insight không bị chìm giữa nội dung vận hành.',
     'report.notes.kpiCalculation': 'Điểm KPI được tính tự động dựa trên quy tắc trong mục "Quy tắc KPI". Khi bạn import tờ khai hợp lệ từ Excel, hệ thống sẽ áp dụng quy tắc hiện hành để tính điểm cho từng bản ghi và cộng dồn theo nhân viên, tổ đội.',
