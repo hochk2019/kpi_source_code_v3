@@ -45,6 +45,7 @@ vi.mock("@/components/reporting/useReportViewerActions.js", () => ({
   default: () => ({
     scheduleDraft: {},
     editingScheduleId: null,
+    scheduleSaving: false,
     exporting: false,
     handleScheduleFieldChange: vi.fn(),
     handleToggleScheduleFormat: vi.fn(),
@@ -69,9 +70,13 @@ vi.mock("@/components/reporting/useReportViewerTemplates.js", () => ({
     templateBusy: false,
     templateSaving: false,
     handleSelectTemplate: vi.fn(),
+    handleApplyTemplate: vi.fn(),
     handleApplySelectedTemplate: vi.fn(),
     handleSaveTemplateAsNew: vi.fn(),
+    handleOverwriteTemplate: vi.fn(),
     handleOverwriteSelectedTemplate: vi.fn(),
+    handleRenameTemplate: vi.fn(),
+    handleDeleteTemplate: vi.fn(),
     handleDeleteSelectedTemplate: vi.fn(),
     handleRefreshTemplates: vi.fn(),
   }),
@@ -85,7 +90,10 @@ vi.mock("@/components/reporting/ReportingPanels.tsx", () => ({
       <span data-testid="controls-from">{props.from}</span>
     </div>
   ),
-  ReportingSchedulePanel: () => <div data-testid="schedule-panel" />,
+}));
+
+vi.mock("@/components/reporting/schedule/ScheduleView.jsx", () => ({
+  ScheduleView: () => <div data-testid="schedule-view" />,
 }));
 
 vi.mock("@/components/reporting/ReportingScopeExplorerPanel.jsx", () => ({
@@ -188,17 +196,16 @@ describe("ReportViewer — 5 view theo URL", () => {
     expect(onNavigate).toHaveBeenCalledWith("adjustments");
   });
 
-  it("view=schedule voi admin -> hien thi panel lich va export audit nhung", async () => {
+  it("view=schedule voi admin -> hien thi schedule view moi", () => {
     renderWithUrl("&view=schedule");
-    expect(screen.getByTestId("schedule-panel")).toBeTruthy();
-    expect(await screen.findByTestId("export-audit-report")).toBeTruthy();
+    expect(screen.getByTestId("schedule-view")).toBeTruthy();
   });
 
   it("view=schedule voi khach -> fallback ve overview", () => {
     window.history.replaceState({}, "", "/?tab=reports&view=schedule");
     render(<ReportViewer currentUser={null} />);
     expect(screen.getByTestId("report-view-overview")).toBeTruthy();
-    expect(screen.queryByTestId("schedule-panel")).toBeNull();
+    expect(screen.queryByTestId("schedule-view")).toBeNull();
   });
 
   it("view khong hop le -> fallback ve overview", () => {

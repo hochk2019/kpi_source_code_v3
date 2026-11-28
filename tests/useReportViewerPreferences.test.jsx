@@ -68,7 +68,7 @@ describe("useReportViewerPreferences", () => {
     expect(result.current.adjustmentPageSize).toBeUndefined();
     expect(result.current.adjustmentPage).toBeUndefined();
     expect(result.current.detailPageSize).toBe(300);
-    expect(result.current.scheduleCollapsed).toBe(true);
+    expect(result.current.scheduleCollapsed).toBeUndefined();
   });
 
   it("persists sanitized updates for quick range and detail page size without stale adjustment pagination", async () => {
@@ -86,6 +86,7 @@ describe("useReportViewerPreferences", () => {
       const saved = JSON.parse(window.localStorage.getItem(REPORT_PREFS_STORAGE_KEY) || "{}");
       expect(saved.quickRange).toBe("all_time");
       expect(saved).not.toHaveProperty("adjustmentPageSize");
+      expect(saved).not.toHaveProperty("scheduleCollapsed");
       expect(saved.detailPageSize).toBe(500);
     });
 

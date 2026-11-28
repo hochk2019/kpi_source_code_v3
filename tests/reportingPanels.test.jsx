@@ -1,12 +1,9 @@
 import React from "react";
 
-import { describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 
-import {
-  ReportingControlsPanel,
-  ReportingSchedulePanel,
-} from "@/components/reporting/ReportingPanels.tsx";
+import { ReportingControlsPanel } from "@/components/reporting/ReportingPanels.tsx";
 import {
   createScheduleDraft,
   toSchedulePayload,
@@ -107,116 +104,5 @@ describe("ReportingPanels", () => {
     expect(screen.getByText(/mẫu báo cáo/i)).toBeTruthy();
     expect(screen.getByText(/^đang áp dụng:/i)).toBeTruthy();
     expect(screen.getByText(/quy tắc đang áp dụng:/i)).toBeTruthy();
-  });
-
-  it("renders the schedule panel form semantics and schedule list", () => {
-    const draft = createScheduleDraft({
-      name: "KPI tuần",
-      recipients: ["ceo@company.vn"],
-    });
-
-    render(
-      <ReportingSchedulePanel
-        collapsed={false}
-        onToggleCollapsed={() => {}}
-        nextScheduleRun={{ nextRun: "2024-08-31T01:00:00.000Z" }}
-        scheduleAggregateStatus={{ available: true }}
-        scheduleDraft={draft}
-        editingScheduleId=""
-        onSubmit={(event) => event.preventDefault()}
-        onFieldChange={() => {}}
-        onToggleFormat={() => {}}
-        onToggleDeliveryChannel={() => {}}
-        onReset={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        schedules={[
-          {
-            id: "weekly-kpi",
-            name: "KPI tuần",
-            frequency: "weekly",
-            dayOfWeek: 1,
-            time: "08:00",
-            active: true,
-            nextRun: "2024-08-31T01:00:00.000Z",
-            deliveryChannels: ["email", "report_center"],
-            deliveryStatus: "success",
-            lastDeliveryAt: "2024-08-30T01:00:00.000Z",
-            formatsSummary: "EXCEL",
-            recipientsSummary: "ceo@company.vn",
-          },
-        ]}
-      />
-    );
-
-    expect(screen.getByRole("region", { name: /lập lịch gửi báo cáo kpi/i })).toBeTruthy();
-    expect(screen.getByRole("form", { name: /biểu mẫu lịch gửi báo cáo kpi/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /thu gọn/i })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("list", { name: /danh sách lịch gửi báo cáo kpi/i })).toBeTruthy();
-    expect(screen.getAllByText("KPI tuần").length).toBeGreaterThan(0);
-    expect(screen.getByText(/kênh giao báo cáo/i)).toBeTruthy();
-    expect(screen.getByText(/đã giao thành công/i)).toBeTruthy();
-  });
-
-  it("renders draft preview output and estimated next run before saving", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-03-28T12:00:00.000Z"));
-
-    const draft = createScheduleDraft({
-      name: "Lịch điều hành tháng",
-      recipients: ["ceo@company.vn", "ops@company.vn", "audit@company.vn"],
-      formats: ["excel", "pdf"],
-      deliveryChannels: ["report_center", "download_bundle"],
-      frequency: "monthly",
-      dayOfMonth: 31,
-      time: "09:45",
-      active: false,
-    });
-
-    try {
-      cleanup();
-
-      render(
-        <ReportingSchedulePanel
-          collapsed={false}
-          onToggleCollapsed={() => {}}
-          nextScheduleRun={null}
-          scheduleAggregateStatus={{
-            available: true,
-            range: { from: "2026-03-01", to: "2026-03-31" },
-          }}
-          scheduleDraft={draft}
-          editingScheduleId=""
-          onSubmit={(event) => event.preventDefault()}
-          onFieldChange={() => {}}
-          onToggleFormat={() => {}}
-          onToggleDeliveryChannel={() => {}}
-          onReset={vi.fn()}
-          onEdit={vi.fn()}
-          onDelete={vi.fn()}
-          schedules={[]}
-        />
-      );
-
-      const scheduleRegion = screen.getByRole("region", { name: /lập lịch gửi báo cáo kpi/i });
-
-      expect(within(scheduleRegion).getByText(/xem trước lần gửi kế tiếp/i)).toBeTruthy();
-      expect(within(scheduleRegion).getByText(/Lịch điều hành tháng/i)).toBeTruthy();
-      expect(within(scheduleRegion).getByText(/ngày 31 hàng tháng lúc 09:45/i)).toBeTruthy();
-      expect(within(scheduleRegion).getByText(/Lịch đang tạm tắt/i)).toBeTruthy();
-      expect(within(scheduleRegion).getByText("Excel + PDF")).toBeTruthy();
-      expect(within(scheduleRegion).getByText(/Không dùng email/i)).toBeTruthy();
-      expect(
-        within(scheduleRegion).getAllByText(
-          (_, element) =>
-            (element?.textContent || '').includes('Trung tâm báo cáo') &&
-            (element?.textContent || '').includes('Gói tải xuống')
-        ).length
-      ).toBeGreaterThan(0);
-      expect(within(scheduleRegion).getByText(/read model tháng mặc định 2026-03-01 → 2026-03-31/i)).toBeTruthy();
-      expect(within(scheduleRegion).getByText(/09:45 31\/03\/2026/)).toBeTruthy();
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });

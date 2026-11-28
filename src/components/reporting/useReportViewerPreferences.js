@@ -379,9 +379,6 @@ export function useReportViewerPreferences() {
   );
 
   const prefsSnapshotRef = useRef("");
-  const [scheduleCollapsed, setScheduleCollapsed] = useState(
-    () => storedPrefs.scheduleCollapsed === true,
-  );
   const [selectedRuleId, setSelectedRuleId] = useState(storedRuleId);
 
   const initialDetailPageSize = useMemo(
@@ -415,7 +412,6 @@ export function useReportViewerPreferences() {
       columns: exportColumns,
       ruleId: selectedRuleId,
       detailPageSize,
-      scheduleCollapsed,
     };
 
     const snapshot = JSON.stringify(payload);
@@ -441,7 +437,6 @@ export function useReportViewerPreferences() {
     exportColumns,
     selectedRuleId,
     detailPageSize,
-    scheduleCollapsed,
   ]);
 
   useEffect(() => {
@@ -618,8 +613,6 @@ export function useReportViewerPreferences() {
     columnVisibility,
     exportColumns,
     handleToggleColumnVisibility,
-    scheduleCollapsed,
-    setScheduleCollapsed,
     selectedRuleId,
     setSelectedRuleId,
     detailPageSize,

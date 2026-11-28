@@ -160,18 +160,22 @@ export default function useReportViewerTemplates({
     setSelectedTemplateId(templateId);
   }, []);
 
-  const handleApplySelectedTemplate = useCallback(async () => {
-    if (!selectedTemplate) {
+  const handleApplyTemplate = useCallback(async (template) => {
+    if (!template) {
       await alert("Vui lòng chọn mẫu báo cáo cần áp dụng.");
       return;
     }
 
-    onApplyTemplateFilters?.(selectedTemplate.filters);
-    setSelectedTemplateId(selectedTemplate.id);
-    setAppliedTemplateId(selectedTemplate.id);
-    writeLastTemplateId(selectedTemplate.id);
-    await alert(`Đã áp dụng mẫu báo cáo "${selectedTemplate.name}".`);
-  }, [onApplyTemplateFilters, selectedTemplate, alert]);
+    onApplyTemplateFilters?.(template.filters);
+    setSelectedTemplateId(template.id);
+    setAppliedTemplateId(template.id);
+    writeLastTemplateId(template.id);
+    await alert(`Đã áp dụng mẫu báo cáo "${template.name}".`);
+  }, [onApplyTemplateFilters, alert]);
+
+  const handleApplySelectedTemplate = useCallback(async () => {
+    await handleApplyTemplate(selectedTemplate);
+  }, [handleApplyTemplate, selectedTemplate]);
 
   const handleSaveTemplateAsNew = useCallback(async () => {
     let nextName = selectedTemplate ? `${selectedTemplate.name} (bản sao)` : "Mẫu báo cáo mới";
@@ -221,15 +225,18 @@ export default function useReportViewerTemplates({
     }
   }, [selectedTemplate, templatePayload, templates, alert]);
 
-  const handleOverwriteSelectedTemplate = useCallback(async () => {
-    if (!selectedTemplate) {
+  const handleOverwriteTemplate = useCallback(async (templateToOverwrite) => {
+    if (!templateToOverwrite) {
       await alert("Vui lòng chọn mẫu báo cáo cần ghi đè.");
       return;
     }
 
     if (
       typeof window !== "undefined" &&
-      !await confirm(`Ghi đè mẫu báo cáo "${selectedTemplate.name}" bằng cấu hình hiện tại?`)
+      !await confirm(
+        `Ghi đè mẫu báo cáo "${templateToOverwrite.name}" bằng cấu hình hiện tại?`,
+        { variant: "destructive", confirmLabel: "Ghi đè" },
+      )
     ) {
       return;
     }
@@ -240,7 +247,7 @@ export default function useReportViewerTemplates({
       const now = new Date().toISOString();
       const template = sanitizeTemplateRecord(
         {
-          ...selectedTemplate,
+          ...templateToOverwrite,
           filters: templatePayload,
           updatedAt: now,
         },
@@ -253,6 +260,7 @@ export default function useReportViewerTemplates({
 
       const nextTemplates = buildUpdatedTemplateList(templates, template, template.id);
       setTemplates(nextTemplates);
+      setSelectedTemplateId(template.id);
       setAppliedTemplateId(template.id);
       writeTemplateStore(nextTemplates);
       writeLastTemplateId(template.id);
@@ -262,17 +270,21 @@ export default function useReportViewerTemplates({
     } finally {
       setTemplateSaving(false);
     }
-  }, [selectedTemplate, templatePayload, templates, alert, confirm]);
+  }, [templatePayload, templates, alert, confirm]);
 
-  const handleDeleteSelectedTemplate = useCallback(async () => {
-    if (!selectedTemplate) {
+  const handleOverwriteSelectedTemplate = useCallback(async () => {
+    await handleOverwriteTemplate(selectedTemplate);
+  }, [handleOverwriteTemplate, selectedTemplate]);
+
+  const handleDeleteTemplate = useCallback(async (templateToDelete) => {
+    if (!templateToDelete) {
       await alert("Vui lòng chọn mẫu báo cáo cần xoá.");
       return;
     }
 
     if (
       typeof window !== "undefined" &&
-      !await confirm(`Xoá mẫu báo cáo "${selectedTemplate.name}"?`, { variant: "destructive", confirmLabel: "Xóa" })
+      !await confirm(`Xoá mẫu báo cáo "${templateToDelete.name}"?`, { variant: "destructive", confirmLabel: "Xóa" })
     ) {
       return;
     }
@@ -280,23 +292,78 @@ export default function useReportViewerTemplates({
     setTemplateSaving(true);
 
     try {
-      const nextTemplates = buildUpdatedTemplateList(templates, null, selectedTemplate.id);
+      const nextTemplates = buildUpdatedTemplateList(templates, null, templateToDelete.id);
       setTemplates(nextTemplates);
-      setSelectedTemplateId("");
 
-      if (appliedTemplateId === selectedTemplate.id) {
+      if (selectedTemplateId === templateToDelete.id) {
+        setSelectedTemplateId("");
+      }
+
+      if (appliedTemplateId === templateToDelete.id) {
         setAppliedTemplateId("");
         writeLastTemplateId("");
       }
 
       writeTemplateStore(nextTemplates);
-      await alert(`Đã xoá mẫu báo cáo "${selectedTemplate.name}".`);
+      await alert(`Đã xoá mẫu báo cáo "${templateToDelete.name}".`);
     } catch (error) {
       await alert(error?.message || "Không thể xoá mẫu báo cáo.");
     } finally {
       setTemplateSaving(false);
     }
-  }, [appliedTemplateId, selectedTemplate, templates, alert, confirm]);
+  }, [appliedTemplateId, selectedTemplateId, templates, alert, confirm]);
+
+  const handleDeleteSelectedTemplate = useCallback(async () => {
+    await handleDeleteTemplate(selectedTemplate);
+  }, [handleDeleteTemplate, selectedTemplate]);
+
+  const handleRenameTemplate = useCallback(async (templateToRename) => {
+    if (!templateToRename) {
+      await alert("Vui lòng chọn mẫu báo cáo cần đổi tên.");
+      return;
+    }
+
+    let nextName = templateToRename.name;
+    if (typeof window !== "undefined") {
+      const input = window.prompt("Đổi tên mẫu báo cáo", templateToRename.name);
+      if (input === null) {
+        return;
+      }
+
+      nextName = input.trim();
+      if (!nextName) {
+        await alert("Tên mẫu báo cáo không được bỏ trống.");
+        return;
+      }
+    }
+
+    setTemplateSaving(true);
+
+    try {
+      const now = new Date().toISOString();
+      const template = sanitizeTemplateRecord(
+        {
+          ...templateToRename,
+          name: nextName,
+          updatedAt: now,
+        },
+        now,
+      );
+
+      if (!template) {
+        throw new Error("Tên mẫu báo cáo không hợp lệ.");
+      }
+
+      const nextTemplates = buildUpdatedTemplateList(templates, template, template.id);
+      setTemplates(nextTemplates);
+      writeTemplateStore(nextTemplates);
+      await alert(`Đã đổi tên mẫu báo cáo thành "${template.name}".`);
+    } catch (error) {
+      await alert(error?.message || "Không thể đổi tên mẫu báo cáo.");
+    } finally {
+      setTemplateSaving(false);
+    }
+  }, [templates, alert]);
 
   return {
     templates,
@@ -307,9 +374,13 @@ export default function useReportViewerTemplates({
     templateBusy: templateSaving,
     templateSaving,
     handleSelectTemplate,
+    handleApplyTemplate,
     handleApplySelectedTemplate,
     handleSaveTemplateAsNew,
+    handleOverwriteTemplate,
     handleOverwriteSelectedTemplate,
+    handleRenameTemplate,
+    handleDeleteTemplate,
     handleDeleteSelectedTemplate,
     handleRefreshTemplates: refreshTemplates,
   };

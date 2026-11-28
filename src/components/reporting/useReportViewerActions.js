@@ -40,6 +40,7 @@ export function useReportViewerActions({
   const { alert, confirm } = useAppDialog();
   const [scheduleDraft, setScheduleDraft] = useState(() => createScheduleDraft());
   const [editingScheduleId, setEditingScheduleId] = useState("");
+  const [scheduleSaving, setScheduleSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   const handleScheduleFieldChange = (field, value) => {
@@ -95,30 +96,41 @@ export function useReportViewerActions({
 
     const payload = toSchedulePayload({ ...scheduleDraft, id: editingScheduleId });
     if (!payload.name || !payload.name.trim()) {
-      toast.warning?.("Dat ten cho lich gui bao cao de de quan ly.");
-      return;
+      toast.warning?.("Đặt tên cho lịch gửi báo cáo để dễ quản lý.", { prefix: false });
+      return false;
     }
 
     if (!Array.isArray(payload.deliveryChannels) || !payload.deliveryChannels.length) {
-      toast.warning?.("Chon it nhat mot kenh giao bao cao truoc khi luu.");
-      return;
+      toast.warning?.("Chọn ít nhất một kênh giao báo cáo trước khi lưu.", { prefix: false });
+      return false;
     }
 
     if (payload.deliveryChannels.includes("email") && !String(payload.recipients || "").trim()) {
       toast.warning?.(
-        "Nhap danh sach email nhan bao cao (ngan cach boi dau phay hoac xuong dong).",
+        "Nhập danh sách email nhận báo cáo (ngăn cách bởi dấu phẩy hoặc xuống dòng).",
+        { prefix: false },
       );
-      return;
+      return false;
     }
 
+    setScheduleSaving(true);
     try {
       const saved = await saveReportingSchedule(payload, { actor: "ui.report" });
       setEditingScheduleId(saved.id);
       setScheduleDraft(createScheduleDraft(saved));
-      toast.success?.("Da luu lich gui bao cao KPI.");
+      toast.success?.("Đã lưu lịch gửi", { prefix: false });
+      return true;
     } catch (error) {
       console.error(error);
-      toast.error?.(error?.message || "Khong the luu lich gui bao cao.");
+      toast.error?.(
+        error?.message
+          ? `${error.message} Kiểm tra lại thông tin lịch gửi rồi thử lại.`
+          : "Không lưu được lịch gửi. Kiểm tra lại email nhận và kênh giao rồi thử lại.",
+        { prefix: false },
+      );
+      return false;
+    } finally {
+      setScheduleSaving(false);
     }
   };
 
@@ -127,7 +139,7 @@ export function useReportViewerActions({
       return;
     }
 
-    const confirmed = await confirm(`Xoa lich gui "${schedule.name || "Bao cao KPI"}"?`, { variant: "destructive", confirmLabel: "Xóa" });
+    const confirmed = await confirm(`Xoá lịch gửi "${schedule.name || "Báo cáo KPI"}"?`, { variant: "destructive", confirmLabel: "Xóa" });
     if (!confirmed) {
       return;
     }
@@ -139,13 +151,13 @@ export function useReportViewerActions({
           handleResetScheduleForm();
         }
 
-        toast.success?.("Da xoa lich gui bao cao.");
+        toast.success?.("Đã xoá lịch gửi báo cáo.", { prefix: false });
       } else {
-        toast.error?.("Khong the xoa lich gui bao cao da chon.");
+        toast.error?.("Không thể xoá lịch gửi báo cáo đã chọn.", { prefix: false });
       }
     } catch (error) {
       console.error(error);
-      toast.error?.(error?.message || "Khong the xoa lich gui bao cao.");
+      toast.error?.(error?.message || "Không thể xoá lịch gửi báo cáo.", { prefix: false });
     }
   };
 
@@ -263,6 +275,7 @@ export function useReportViewerActions({
   return {
     scheduleDraft,
     editingScheduleId,
+    scheduleSaving,
     exporting,
     handleScheduleFieldChange,
     handleToggleScheduleFormat,

@@ -138,10 +138,12 @@ describe("useReportViewerActions", () => {
       result.current.handleToggleScheduleFormat("csv");
     });
 
+    let saveOutcome;
     await act(async () => {
-      await result.current.handleSaveSchedule({ preventDefault: vi.fn() });
+      saveOutcome = await result.current.handleSaveSchedule({ preventDefault: vi.fn() });
     });
 
+    expect(saveOutcome).toBe(true);
     expect(saveReportingScheduleMock).toHaveBeenCalledWith(
       expect.objectContaining({
         name: "Bao cao thu 2",
@@ -155,7 +157,7 @@ describe("useReportViewerActions", () => {
     expect(result.current.scheduleDraft.recipientsInput).toBe("ops@example.com");
     expect(result.current.scheduleDraft.formats).toEqual(["excel", "csv"]);
     expect(result.current.scheduleDraft.deliveryChannels).toEqual(["email", "report_center"]);
-    expect(toastMock.success).toHaveBeenCalledWith(expect.stringMatching(/da luu lich gui/i));
+    expect(toastMock.success).toHaveBeenCalledWith("Đã lưu lịch gửi", { prefix: false });
   });
 
   it("allows non-email delivery channels without requiring recipients", async () => {
@@ -202,6 +204,58 @@ describe("useReportViewerActions", () => {
     expect(toastMock.warning).not.toHaveBeenCalled();
   });
 
+  it("returns false and keeps the editor open when schedule validation fails", async () => {
+    const { result } = renderHook(() =>
+      useReportViewerActions({
+        canExport: true,
+        summary: { decls: 10 },
+        report: { range: {}, rules: {} },
+        exportColumns: {},
+      }),
+      { wrapper: ({ children }) => <AppDialogProvider>{children}</AppDialogProvider> },
+    );
+
+    let saveOutcome;
+    await act(async () => {
+      saveOutcome = await result.current.handleSaveSchedule({ preventDefault: vi.fn() });
+    });
+
+    expect(saveOutcome).toBe(false);
+    expect(saveReportingScheduleMock).not.toHaveBeenCalled();
+    expect(toastMock.warning).toHaveBeenCalledWith(
+      expect.stringMatching(/Đặt tên cho lịch gửi/i),
+      { prefix: false },
+    );
+    expect(result.current.scheduleSaving).toBe(false);
+  });
+
+  it("does not delete a schedule when the destructive confirm is cancelled", async () => {
+    appDialogConfirmMock.mockResolvedValue(false);
+
+    const { result } = renderHook(() =>
+      useReportViewerActions({
+        canExport: true,
+        summary: { decls: 10 },
+        report: { range: {}, rules: {} },
+        exportColumns: {},
+      }),
+      { wrapper: ({ children }) => <AppDialogProvider>{children}</AppDialogProvider> },
+    );
+
+    await act(async () => {
+      await result.current.handleDeleteSchedule({
+        id: "schedule-2",
+        name: "Bao cao toi",
+      });
+    });
+
+    expect(appDialogConfirmMock).toHaveBeenCalledWith(
+      expect.stringContaining("Bao cao toi"),
+      expect.objectContaining({ variant: "destructive" }),
+    );
+    expect(deleteReportingScheduleMock).not.toHaveBeenCalled();
+  });
+
   it("deletes the active schedule and resets the editor when the record is removed", async () => {
     deleteReportingScheduleMock.mockResolvedValue(true);
 
@@ -233,6 +287,6 @@ describe("useReportViewerActions", () => {
     expect(deleteReportingScheduleMock).toHaveBeenCalledWith("schedule-2", { actor: "ui.report" });
     expect(result.current.editingScheduleId).toBe("");
     expect(result.current.scheduleDraft.name).toBe("");
-    expect(toastMock.success).toHaveBeenCalledWith(expect.stringMatching(/da xoa lich gui/i));
+    expect(toastMock.success).toHaveBeenCalledWith(expect.stringMatching(/đã xoá lịch gửi/i), { prefix: false });
   });
 });

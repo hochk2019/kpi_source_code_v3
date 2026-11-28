@@ -16,10 +16,8 @@ import { subscribe as subscribeStorage } from "@/lib/storageClient.js";
 
 import { loadRules, loadRuleSets } from "@/lib/rules.js";
 
-import {
-  ReportingControlsPanel,
-  ReportingSchedulePanel,
-} from "@/components/reporting/ReportingPanels.tsx";
+import { ReportingControlsPanel } from "@/components/reporting/ReportingPanels.tsx";
+import { ScheduleView } from "@/components/reporting/schedule/ScheduleView.jsx";
 import { ArrowLeft } from "lucide-react";
 import {
   formatDecimal,
@@ -144,8 +142,6 @@ export default function ReportViewer({
     columnVisibility,
     exportColumns,
     handleToggleColumnVisibility,
-    scheduleCollapsed,
-    setScheduleCollapsed,
     selectedRuleId,
     setSelectedRuleId,
     detailPageSize,
@@ -166,9 +162,13 @@ export default function ReportViewer({
     templateBusy,
     templateSaving,
     handleSelectTemplate,
+    handleApplyTemplate,
     handleApplySelectedTemplate,
     handleSaveTemplateAsNew,
+    handleOverwriteTemplate,
     handleOverwriteSelectedTemplate,
+    handleRenameTemplate,
+    handleDeleteTemplate,
     handleDeleteSelectedTemplate,
     handleRefreshTemplates,
   } = useReportViewerTemplates({
@@ -777,6 +777,7 @@ export default function ReportViewer({
   const {
     scheduleDraft,
     editingScheduleId,
+    scheduleSaving,
     exporting,
     handleScheduleFieldChange,
     handleToggleScheduleFormat,
@@ -1012,27 +1013,39 @@ export default function ReportViewer({
       ) : null}
 
       {activeView === "schedule" && isAdmin ? (
-        <div id={REPORT_VIEWER_SECTION_IDS.schedule} className="space-y-6">
-          <ReportingSchedulePanel
-            collapsed={scheduleCollapsed}
-            onToggleCollapsed={() => setScheduleCollapsed((value) => !value)}
+        <div id={REPORT_VIEWER_SECTION_IDS.schedule}>
+          <ScheduleView
             nextScheduleRun={nextScheduleRun}
             scheduleAggregateStatus={scheduleAggregateStatus}
             scheduleDraft={scheduleDraft}
             editingScheduleId={editingScheduleId}
-            onSubmit={handleSaveSchedule}
-            onFieldChange={handleScheduleFieldChange}
-            onToggleFormat={handleToggleScheduleFormat}
+            scheduleSaving={scheduleSaving}
+            onSubmitSchedule={handleSaveSchedule}
+            onScheduleFieldChange={handleScheduleFieldChange}
+            onToggleScheduleFormat={handleToggleScheduleFormat}
             onToggleDeliveryChannel={handleToggleDeliveryChannel}
-            onReset={handleResetScheduleForm}
-            onEdit={handleEditSchedule}
-            onDelete={handleDeleteSchedule}
+            onResetScheduleForm={handleResetScheduleForm}
+            onEditSchedule={handleEditSchedule}
+            onDeleteSchedule={handleDeleteSchedule}
             schedules={displayReportSchedules}
+            templates={templates}
+            appliedTemplate={appliedTemplate}
+            appliedTemplateUpdatedAt={appliedTemplateUpdatedAt}
+            templateBusy={templateBusy}
+            templateSaving={templateSaving}
+            onApplyTemplate={handleApplyTemplate}
+            onOverwriteTemplate={handleOverwriteTemplate}
+            onRenameTemplate={handleRenameTemplate}
+            onDeleteTemplate={handleDeleteTemplate}
+            onSaveTemplateAsNew={handleSaveTemplateAsNew}
+            onRefreshTemplates={handleRefreshTemplates}
+            exportAuditContent={(
+              <React.Suspense fallback={null}>
+                {/* @ts-expect-error ExportAuditReport is .jsx without TS types */}
+                <ExportAuditReportEmbedded currentUser={currentUser} embedded />
+              </React.Suspense>
+            )}
           />
-          <React.Suspense fallback={null}>
-            {/* @ts-expect-error ExportAuditReport is .jsx without TS types */}
-            <ExportAuditReportEmbedded currentUser={currentUser} embedded />
-          </React.Suspense>
         </div>
       ) : null}
     </div>

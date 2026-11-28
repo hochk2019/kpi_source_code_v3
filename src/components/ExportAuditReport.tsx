@@ -300,10 +300,10 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
         </div>
       )}
       {/* Filters */}
-      <section className="@container rounded-xl border border-ds-border-subtle bg-ds-surface-card/70 backdrop-blur-xl p-5 shadow-sm">
-        {/* Theo bề rộng khung (container query): trong report center khung chỉ ~600px nên 5 cột làm ô ngày bị cắt. */}
-        <form onSubmit={handleSubmit} className="grid gap-5 @lg:grid-cols-3 @4xl:grid-cols-5 items-end">
-          <div className="flex flex-col gap-1.5 pt-2">
+      <section className="rounded-xl border border-ds-border-subtle bg-ds-surface-card/70 backdrop-blur-xl p-3 shadow-sm">
+        {/* Toolbar một hàng trên màn rộng; flex-wrap chỉ xuống hàng ở khung hẹp. */}
+        <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3">
+          <div className="flex w-36 flex-col gap-1.5">
             <label className="text-xs font-semibold text-ds-text-secondary uppercase tracking-wider">{t('export.filter.fromDate')}</label>
             <input
               type="date"
@@ -312,7 +312,7 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
               className="rounded-lg border border-ds-border-subtle bg-ds-surface-base px-3 py-2 text-sm transition-colors focus:border-ds-accent focus:bg-ds-surface-card focus:ring-2 focus:ring-ds-accent/20 outline-none"
             />
           </div>
-          <div className="flex flex-col gap-1.5 pt-2">
+          <div className="flex w-36 flex-col gap-1.5">
             <label className="text-xs font-semibold text-ds-text-secondary uppercase tracking-wider">{t('export.filter.toDate')}</label>
             <input
               type="date"
@@ -321,7 +321,7 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
               className="rounded-lg border border-ds-border-subtle bg-ds-surface-base px-3 py-2 text-sm transition-colors focus:border-ds-accent focus:bg-ds-surface-card focus:ring-2 focus:ring-ds-accent/20 outline-none"
             />
           </div>
-          <div className="flex flex-col gap-1.5 pt-2">
+          <div className="flex w-44 flex-col gap-1.5">
             <label className="text-xs font-semibold text-ds-text-secondary uppercase tracking-wider">{t('export.filter.reportType')}</label>
             <div className="relative">
               <select
@@ -336,7 +336,7 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
               <Filter className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ds-text-muted pointer-events-none" />
             </div>
           </div>
-          <div className="flex flex-col gap-1.5 pt-2 @lg:col-span-3 @4xl:col-span-2">
+          <div className="flex min-w-[14rem] flex-1 flex-col gap-1.5">
             <label className="text-xs font-semibold text-ds-text-secondary uppercase tracking-wider">{t('export.filter.advancedSearch')}</label>
             <div className="relative">
               <input
@@ -349,7 +349,7 @@ export default function ExportAuditReport({ embedded = false }: ExportAuditRepor
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ds-text-muted" />
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3 pt-4 @lg:col-span-3 @4xl:col-span-5 border-t border-ds-border-subtle mt-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <button
               type="submit"
               disabled={loading}
