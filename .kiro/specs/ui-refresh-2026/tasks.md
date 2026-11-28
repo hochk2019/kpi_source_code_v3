@@ -693,10 +693,12 @@ controls and the hover).
 
   Verify: tests of both panels, `pnpm test:safe`, typecheck, lint, build, screenshots.
 
-- [ ] **2.10 Phase 2 checkpoint.** `pnpm test:safe:all`; measure script `0 FAIL`; screenshots of
+- [x] **2.10 Phase 2 checkpoint.** `pnpm test:safe:all`; measure script `0 FAIL`; screenshots of
   the five views in light and dark at 1440 and of Tổng quan at 390 in `.tmp/ui-refresh/2.10/`;
   run the UI skill review protocol over `src/components/reporting`. Record in the ledger.
   Continue with Phase 3.
+
+  Status 28/11/2026: DONE — full suite 4021/4040 pass (9 fail đều disposition bằng bead: 5 pre-existing `cng-flxh`/`cng-zoxx`, 2 stale theo spec 2.9b `cng-9gs4`, 2 e2e chưa phân loại `cng-3y71`); measure script **88 PASS 0 FAIL** trên 6 tab guest-visible; 12/12 ảnh bắt buộc + 1 ảnh modal dark trong `.tmp/ui-refresh/2.10/` đã xem bằng mắt — 5 view redesign thích nghi dark đúng, một khuyếm khuyết nhất quán duy nhất là wrapper `ReportCenterPanel.jsx` thời Lumina Ivory (bead `cng-s0fn` P2, đúng phạm vi Phase 3); review protocol trên `src/components/reporting` pass với nợ token live trong `StaffDetailCard`/`TeamDetailCard` (bead `cng-k5xz` P3) và raw palette legacy defer `cng-mtl8`. Ledger đầy đủ đầu `progress.md`. Khuyến nghị Phase 3 mở đầu bằng `cng-9gs4` + `cng-3y71` + `cng-khhb` để suite xanh trở lại.
 
 ---
 

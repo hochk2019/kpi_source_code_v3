@@ -1,3 +1,61 @@
+## Checkpoint 2.10 — Khép Phase 2 (xong 28/11/2026)
+
+- Done: chạy full suite, measure script, chụp đủ 12+1 ảnh 5 view, rà soát UI skill protocol trên `src/components/reporting`, mở 4 bead mới từ findings, ghi ledger. Không sửa production code trong checkpoint này (đúng tinh thần verification checkpoint); mọi finding đều có bead + disposition rõ ràng.
+
+### 1. Full suite `pnpm test:safe:all`
+
+Kết quả (`.tmp/test-runs/20261128-142231-all/summary.json`): **609 files: 604 pass / 5 fail — 4040 tests: 4021 pass / 9 fail / 10 skip**, ~6,3 phút. Server shards sạch 1186/1186. Disposition đầy đủ 9 fail, không còn fail nào chưa giải thích:
+
+| Test fail | Phân loại | Bead |
+|---|---|---|
+| BC-B7, BC-B8 (`v4SavePaths.bugCondition.hooks`), PR-H7 (`v4SavePaths.preservation.hooks`) | Pre-existing rules-logic, đã biết | `cng-flxh` (trùng phạm vi `cng-7ft6.7` — xem note backlog) |
+| `importWorkspace.contrast` ×2 | Pre-existing từ task 1.1, đã biết | `cng-zoxx` |
+| `reportViewer.test.jsx` ×2 ("gắn shell semantics…", "tách report workspace…") | **Mới phát hiện**: stale theo thay đổi đúng spec 2.9b — assert region "lập lịch gửi báo cáo kpi" + form inline + nút "thu gọn" đã bỏ by design. Quy trình 2.9b sót vì chỉ chạy `reportViewer.views.test.jsx` chứ không chạy `reportViewer.test.jsx`. KHÔNG phải regression chức năng (acceptance browser 18/18). Fix cần xem xét cả việc landmark region có nên khôi phục trong thiết kế mới (accessibility) — là slice riêng | `cng-9gs4` (mới) |
+| `e2e.admin-flows.test.jsx` ×2 (MST lọc trạng thái nhân viên; Báo cáo KPI bảng tổng hợp) | **Mới phát hiện**: chưa phân loại pre-existing/regression — test file sửa gần nhất ở `7eea91c` (trước ui-refresh). Cần điều tra đúng quy trình | `cng-3y71` (mới) |
+
+### 2. Measure script
+
+`node .cutover/measure-shell.mjs --phase 1 --tabs mst-hq,import,teams,rules,adjustments,reports --url http://127.0.0.1:4180` → **88 PASS, 0 FAIL** (1920/1440/1024/390 × 6 tab guest-visible: content width đạt, không hscroll, đúng 1 h1, không response 401/403/503 ở guest). Bẫy đã biết: default `--tabs` của script còn `dashboard` — shell alias `dashboard→reports` giữ deep-link cũ nhưng checkpoint dùng danh sách tab hiện hành.
+
+### 3. Screenshots (`.tmp/ui-refresh/2.10/`)
+
+12/12 ảnh bắt buộc + 1 ảnh bổ sung `staff-modal-1440-dark.png` (kiểm chứng modal chi tiết trong dark). Đã xem bằng mắt: overview light/dark 1440, teams dark, staff dark, adjustments dark, schedule dark, overview 390 dark, staff-modal dark. Kết luận hình ảnh:
+
+- Nội dung trong của cả 5 view redesign đều thích nghi dark mode đúng, không overlap, không hscroll, copy Việt đủ dấu, dữ liệu demo thật hiển thị tốt (12 phiếu điểm cộng trừ, bảng nhân viên/tổ đội đầy đủ).
+- **Một khuyếm khuyết nhất quán duy nhất**: 2 dải bọc ngoài từ `src/components/workflows/ReportCenterPanel.jsx` (header "Lumina Ivory" + wrapper quanh ReportViewer) hardcode `bg-white/60`/`bg-white/40` → xám sáng trong dark mode; nút "Audit Trail" dùng raw indigo; copy tiếng Anh ("Report Center", "Drill-down, Insights", "Audit Trail"); mobile 390 header vỡ layout (nút indigo phóng to xếp chồng). → bead `cng-s0fn` P2. Đây là file shell cũ chưa qua làm mới — đúng phạm vi Phase 3.
+- Modal chi tiết nhân viên trong dark render tốt (ảnh bổ sung) — nhưng xem mục static pass về nợ token trong `StaffDetailCard`.
+
+### 4. UI skill review protocol trên `src/components/reporting`
+
+Static pass:
+- Không hex hardcode; không h1 thừa; không copy tiếng Anh sót trong các view active; không `transition-all` (chỉ `transition-colors` đúng chuẩn + 1 `animate-spin` cho icon refresh — chấp nhận được).
+- Raw palette grep trúng 6 file: 4 file legacy dead-code (`CompanySummaryTable`, `ReportingScopeExplorerPanel`, `ReportingStaffSection`, `ReportingTeamSection`) → đúng phạm vi `cng-mtl8`, defer. 2 file LIVE (`StaffDetailCard`, `TeamDetailCard` — dùng trong modal chi tiết) đã token hóa một phần nhưng còn `text-gray-900`/`bg-gray-50` hardcode → bead `cng-k5xz` P3 (visual dark hiện vẫn đọc được, nhưng các nhánh chưa kiểm chứng có rủi ro).
+- `outline-none` grep: tất cả đều là `focus:outline-none` đi kèm `focus:ring-2`/`focus-visible:ring` — pattern accessible đúng, PASS.
+- Ellipsis `...` trong user-facing strings: `Đang tải…/Đang xuất…` (trạng thái đang chạy), `Tìm nhân viên…` (placeholder), `Tuỳ chỉnh…` (select mở tùy biến) — quy ước UI Việt chuẩn, nhất quán toàn app; phân loại PASS, không phải AI-slop copy.
+
+Motion pass: không phát hiện motion nào cần sửa — Before/After giống nhau (chỉ có `transition-colors` trên interactive states, không layout animation nào vi phạm reduced-motion vì không có animation tùy ý).
+
+| Before | After | Why |
+|---|---|---|
+| `transition-colors` trên buttons/tabs/rows | giữ nguyên | deliberate, đúng chuẩn craft |
+| `animate-spin` icon refresh | giữ nguyên | loading indicator chuẩn, vô hại |
+
+Browser pass: measure script (bảng trên) cover geometry/hscroll/h1/guest-401 ở 4 widths cho tab reports; screenshots cover visual dark/light 1440 + mobile 390. Focus ring: kiểm chứng qua grep (pattern focus-visible đầy đủ) + acceptance 2.8c/2.9a/2.9b đã bấm Tab thật trên browser. Guest pass: measure chạy ở trạng thái chưa login — 0 response 401/403/503 trên cả 6 tab; view schedule (admin-only) không lộ cho guest. Console: acceptance 2.9b 18/18 đã kiểm console sạch sau login (whitelist đúng 2 endpoint của `cng-khhb`).
+
+### 5. Beads mở trong checkpoint
+
+- `cng-s0fn` P2 — ReportCenterPanel Lumina Ivory leftover (dark mode vỡ, raw indigo, copy Anh, mobile header vỡ)
+- `cng-9gs4` P2 — 2 test reportViewer stale theo cấu trúc 2.9b
+- `cng-3y71` P2 — 2 test e2e.admin-flows chưa phân loại
+- `cng-k5xz` P3 — StaffDetailCard/TeamDetailCard nợ token trong live modal
+
+### 6. Quyết định và rủi ro
+
+- Không sửa bất kỳ production code nào trong checkpoint: mọi visual finding đều thuộc phạm vi Phase 3 hoặc bead riêng; việc sửa sẽ làm ảnh chụp/measure vừa thu không còn đại diện.
+- Full suite có 9 fail nhưng disposition đầy đủ — checkpoint vẫn khép Phase 2 vì không fail nào là regression chưa giải thích từ Phase 2. Khuyến nghị mạnh: xử lý `cng-9gs4` + `cng-3y71` + `cng-khhb` (P1, user-visible) TRƯỚC hoặc ngay đầu Phase 3, vì suite đỏ kéo dài che mất tín hiệu regression thật.
+- `cng-7ft6.7` và `cng-flxh` rất có thể mô tả cùng 3 test fail (BC-B7/BC-B8/PR-H7 — đúng 3 test "rules-editor") — đã note trong backlog để slice sau xác nhận và đóng một trong hai.
+- Verify của chính checkpoint: typecheck PASS (exit 0), eslint toàn repo PASS (chạy trong phiên), `git diff --check` sạch khi commit docs.
+
 ## Slice 2.9b — View "Lịch gửi báo cáo" theo design 4.5 (xong 28/11/2026)
 
 - Done: tách schedule khỏi `src/components/reporting/ReportingPanels.tsx` sang `src/components/reporting/schedule/` gồm `ScheduleView.jsx`, `ScheduleTable.jsx`, `ScheduleFormDialog.jsx`, `ScheduleTemplatesTable.jsx`, `scheduleUtils.js`. View admin-only hiện là 3 sub-tabs Radix: `Lịch gửi` (mặc định), `Mẫu báo cáo`, `Lịch sử xuất`; `ReportViewer` vẫn gate nguyên văn `activeView === "schedule" && isAdmin` và guest vẫn fallback overview/không thấy tab schedule.

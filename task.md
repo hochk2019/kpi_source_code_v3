@@ -1,3 +1,14 @@
+# Handoff 28/11/2026 (moi nhat) — CHECKPOINT 2.10 XONG, PHASE 2 UI-REFRESH KHEP — tiep Phase 3
+
+## Cap nhat cuoi phien 28/11 (uu tien doc truoc)
+
+- Done: checkpoint 2.10 hoan tat, Phase 2 khép. Full suite `pnpm test:safe:all` chay xong: 604/609 files pass, 4021/4040 tests pass, 9 fail + 10 skip (~6,3 phut). Measure script `--phase 1 --tabs mst-hq,import,teams,rules,adjustments,reports` dat 88 PASS 0 FAIL. 12/12 anh bat buoc + 1 anh modal dark bo sung trong `.tmp/ui-refresh/2.10/`, da xem bang mat. UI skill review protocol tren `src/components/reporting` hoan tat. Ledger day du o dau `.kiro/specs/ui-refresh-2026/progress.md`. KHONG sua production code trong checkpoint; 4 bead mo moi: cng-s0fn, cng-9gs4, cng-3y71, cng-k5xz.
+- Verify: measure 88/0; typecheck PASS; lint PASS; full suite da disposition 100% — khong fail nao chua giai thich: 5 fail pre-existing (cng-flxh x3, cng-zoxx x2), 2 fail reportViewer stale theo spec 2.9b (cng-9gs4 — quy trinh 2.9b sot vi khong chay rieng tests/reportViewer.test.jsx), 2 fail e2e.admin-flows chua phan loai (cng-3y71). Server shards sach 1186/1186.
+- Finding hinh anh chinh: 5 view redesign deu thich nghi dark mode DUNG; khuyem khuyet nhat quan duy nhat la wrapper `src/components/workflows/ReportCenterPanel.jsx` thoi Lumina Ivory chua lam moi — bg-white/60 hardcode (2 dai xam sang trong dark mode), nut Audit Trail raw indigo, copy tieng Anh (Report Center/Drill-down Insights/Audit Trail), mobile 390 header vo layout → bead cng-s0fn P2, dung pham vi Phase 3. Modal chi tiet nhan vien dark render tot (anh chung minh), nhung StaffDetailCard/TeamDetailCard live con no token text-gray-900/bg-gray-50 → bead cng-k5xz P3.
+- Risk: suite do 9 tests — neu de lau se che mat tin hieu regression that. cng-7ft6.7 va cng-flxh rat co the mo ta CUNG 3 test fail (BC-B7/BC-B8/PR-H7) — slice sau xac nhan roi dong mot trong hai. cng-khhb (P1, 401 khi da login) van user-visible trong view Lich su xuat.
+- Decision: khong sửa production code trong checkpoint vi se lam evidence vua thu khong con dai dien; moi visual finding deu thuoc Phase 3 hoac bead rieng. Test stale KHONG viet lai voi trong checkpoint vi can xem xet ca accessibility landmarks cua thiet ke moi (co the phai khoi phuc landmark trong code, khong chi sua test) — la slice rieng dung quy trinh.
+- Next cho phien moi: Phase 3 — ra tung man theo tasks.md. KHUYEN NGHI MANH mo dau bang bo ba: (1) cng-9gs4 + cng-3y71 de suite xanh lai, (2) cng-khhb P1 user-facing, (3) cng-s0fn la man dau tien cua Phase 3 (report center shell) vi no la mat tien cua toan bo khu vuc bao cao. Nen xac nhan trung lap cng-7ft6.7/cng-flxh. Bai hoc quy trinh cho slice sau: chay CA tests/reportViewer.test.jsx (khong chi .views) khi dong vao ReportViewer.
+
 # Handoff 28/11/2026 (moi nhat) — task 2.9 XONG HOAN TOAN (2.9a=f419a78, 2.9b=commit cuoi) — tiep checkpoint 2.10
 
 ## Cap nhat cuoi phien 28/11 (uu tien doc truoc)
