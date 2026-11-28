@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { buildHistoryEvents, makeRowKey, planChanges } from '../../server-v4/src/modules/mst-assignments/mstAssignmentChanges.ts';
+import { periodsOverlap } from '../../server-v4/src/modules/mst-assignments/mstPeriodRules.ts';
 
 // Property 2 (spec v4-save-paths-data-loss-fix, task 8.4): lịch sử gán MST tính ở máy chủ giống hệt cách tính cũ ở
 // giao diện. "Đáp án" dưới đây chép nguyên `diffMSTRows` và `makeMSTRowKey` từ src/lib/mstAssignments.js tại commit
@@ -70,7 +71,18 @@ const rowArb = fc.record({
   status: fc.constantFrom('Đã gán nhân viên', 'Chưa gán nhân viên'),
 });
 // Mỗi bảng không có hai dòng trùng khóa (luật 3.11): giữ dòng đầu tiên của mỗi khóa.
-const tableArb = fc.array(rowArb, { maxLength: 50 }).map((rows) => [...new Map(rows.map((row) => [makeRowKey(row), row]).reverse()).values()].reverse());
+// Từ A3 (mst-assignment-periods): bảng hợp lệ còn không được có hai giai đoạn chồng ngày cùng MST —
+// hệ thống thật không bao giờ sinh trạng thái đó (planChanges/DB trigger từ chối), nên generator cũng
+// chỉ sinh input hợp lệ: bỏ dòng chồng ngày với dòng đã giữ, cùng tinh thần "giữ dòng đầu tiên".
+const tableArb = fc.array(rowArb, { maxLength: 50 }).map((rows) => {
+  const kept = [];
+  for (const row of rows) {
+    if (kept.some((keptRow) => makeRowKey(keptRow) === makeRowKey(row))) continue;
+    if (kept.some((keptRow) => keptRow.mst === row.mst && periodsOverlap(keptRow, row))) continue;
+    kept.push(row);
+  }
+  return kept;
+});
 
 const sameRow = (a, b) => Object.keys(a).every((field) => a[field] === b[field]);
 const tuples = (list) => list.map((entry) => [entry.rowKey, entry.field, entry.from, entry.to, entry.type].join('|')).sort();

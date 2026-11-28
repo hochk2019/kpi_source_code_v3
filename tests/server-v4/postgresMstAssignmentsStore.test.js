@@ -110,6 +110,16 @@ describe('PostgresMstAssignmentsStore.applyChanges', () => {
     await expect(new PostgresMstAssignmentsStore(pool).applyChanges({ changes: [{ op: 'create', row: row() }], actor: 'admin', now: NOW })).rejects.toMatchObject({ statusCode: 409, code: 'mst_row_conflict' });
     expect(heads(pool).at(-1)).toBe('ROLLBACK');
   });
+
+  it('trigger của DB báo chồng ngày (23P01): 409 mst_period_overlap', async () => {
+    const pool = createPool({ rows: [], fail: (sql) => (/^INSERT INTO mst_assignments/.test(sql) ? Object.assign(new Error('mst_period_overlap 0999000011'), { code: '23P01' }) : null) });
+    await expect(new PostgresMstAssignmentsStore(pool).applyChanges({ changes: [{ op: 'create', row: row() }], actor: 'admin', now: NOW })).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'mst_period_overlap',
+      message: 'Giai đoạn chồng ngày với giai đoạn khác của cùng MST. Tải lại trang và thử lại.',
+    });
+    expect(heads(pool).at(-1)).toBe('ROLLBACK');
+  });
 });
 
 describe('PostgresMstAssignmentsStore.syncCompanyNames', () => {

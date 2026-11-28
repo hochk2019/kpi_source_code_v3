@@ -176,6 +176,11 @@ export class PostgresMstAssignmentsStore implements MstAssignmentsStore {
       if ((error as { code?: unknown } | null)?.code === '23505') {
         throw new MstAssignmentsHttpError(409, 'mst_row_conflict', 'MST và ngày áp dụng trùng với dòng khác. Vui lòng tải lại trang và thử lại.');
       }
+      // Trigger trg_mst_assignments_no_overlap (migration 016) là phòng tuyến cuối: lô đã qua kiểm tra
+      // của planChanges mà DB vẫn báo chồng ngày thì dữ liệu đã đổi giữa hai lần đọc.
+      if ((error as { code?: unknown } | null)?.code === '23P01') {
+        throw new MstAssignmentsHttpError(409, 'mst_period_overlap', 'Giai đoạn chồng ngày với giai đoạn khác của cùng MST. Tải lại trang và thử lại.');
+      }
       throw error;
     }
   }

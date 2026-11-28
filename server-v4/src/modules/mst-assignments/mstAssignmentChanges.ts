@@ -1,5 +1,6 @@
 import { stripDiacritics } from '../../legacy/legacy-normalizers.js';
 import type { MstChange, MstRow, MstRowKey } from './mstAssignmentSchemas.js';
+import { periodsOverlap } from './mstPeriodRules.js';
 
 // Luật ghi lô thay đổi gán MST dưới dạng hàm thuần (design C.1, C.4): không gọi DB.
 
@@ -54,6 +55,10 @@ export function makeRowKey(row: MstRowKey): string {
 
 const displayDate = (value: string) => (value ? value.split('-').reverse().join('/') : 'không giới hạn');
 const rowDetails = (index: number, row: MstRowKey) => ({ index, mst: row.mst, effective_from: row.effective_from, effective_to: row.effective_to });
+
+// Khoảng ngày trong câu báo chồng giai đoạn (design 4.1): dd/mm/yyyy, đầu rỗng là "từ đầu", cuối rỗng là "nay".
+const displayBoundary = (value: string, emptyText: string) => (value ? value.split('-').reverse().join('/') : emptyText);
+const displayRange = (row: MstRowKey) => `${displayBoundary(row.effective_from, 'từ đầu')}–${displayBoundary(row.effective_to, 'nay')}`;
 
 const conflictError = (index: number, row: MstRowKey) =>
   new MstAssignmentsHttpError(
@@ -124,6 +129,30 @@ export function planChanges(currentRows: readonly StoredMstRow[], changes: reado
     if (change.op === 'delete') return;
     if (byKey.has(makeRowKey(change.row))) throw conflictError(index, change.row);
     if (change.op === 'create') plan.inserts.push({ row: change.row });
+  });
+
+  // Chồng ngày (design 4.1, R4.1): tập kết quả = dòng lưu không bị xóa/sửa + dòng mới của bản sửa + dòng tạo.
+  // Chỉ dòng "bị chạm" (tạo mới, hoặc sửa đổi khóa ngày) bị kiểm: sửa chỉ người phụ trách của giai đoạn
+  // đang chồng sẵn trong kho vẫn được lưu (R4.4), nhưng dời ngày mà vẫn chồng thì bị từ chối.
+  const resultRows: MstRow[] = [
+    ...[...byKey.values()].map(stripId),
+    ...plan.updates.map((entry) => entry.row),
+    ...plan.inserts.map((entry) => entry.row),
+  ];
+  changes.forEach((change, index) => {
+    if (change.op === 'delete') return;
+    if (change.op === 'update' && makeRowKey(change.key) === makeRowKey(change.row)) return;
+    const other = resultRows.find(
+      (candidate) => candidate !== change.row && candidate.mst === change.row.mst && periodsOverlap(change.row, candidate),
+    );
+    if (other) {
+      throw new MstAssignmentsHttpError(
+        409,
+        'mst_period_overlap',
+        `MST ${change.row.mst}: giai đoạn ${displayRange(change.row)} chồng ngày với giai đoạn ${displayRange(other)}. Sửa ngày hoặc kết thúc giai đoạn kia trước.`,
+        rowDetails(index, change.row),
+      );
+    }
   });
   return plan;
 }

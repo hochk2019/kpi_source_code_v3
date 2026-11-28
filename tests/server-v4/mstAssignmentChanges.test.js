@@ -124,6 +124,86 @@ describe('planChanges', () => {
   });
 });
 
+describe('planChanges — chồng ngày giai đoạn (mst-assignment-periods A3)', () => {
+  // Dòng đang lưu của MST 0999000011: S1 = 2026-01-01..2026-06-30, S2 = 2026-07-01..'' (bảng test của A3).
+  const periodRow = (overrides = {}) => ({
+    mst: '0999000011', company: 'Công ty X', person_import: 'Hương', person_export: 'Minh', team: 'Tổ 1',
+    effective_from: '2026-01-01', effective_to: '2026-06-30', status: 'Đã gán nhân viên', ...overrides,
+  });
+  const storedPeriod = (id, overrides = {}) => ({ id, ...periodRow(overrides) });
+  const s1 = () => storedPeriod('s1');
+  const s2 = () => storedPeriod('s2', { effective_from: '2026-07-01', effective_to: '' });
+  const storedPair = () => [s1(), s2()];
+  const updateOf = (storedRow, next) => ({ op: 'update', key: storedRow, expected: storedRow, row: next });
+
+  it('tạo giai đoạn chồng với giai đoạn đang lưu: 409 mst_period_overlap, câu có MST và ngày hai đầu', () => {
+    const result = caught(() => planChanges(storedPair(), [
+      { op: 'create', row: periodRow({ effective_from: '2026-06-01', effective_to: '2026-06-15' }) },
+    ]));
+    expect(result).toMatchObject({ status: 409, code: 'mst_period_overlap' });
+    expect(result.message).toContain('0999000011');
+    expect(result.message).toContain('01/06/2026');
+    expect(result.message).toContain('01/01/2026');
+  });
+
+  it('tạo giai đoạn trước mọi giai đoạn đang lưu: không chồng, kế hoạch có 1 insert', () => {
+    const plan = planChanges(storedPair(), [
+      { op: 'create', row: periodRow({ effective_from: '2025-01-01', effective_to: '2025-12-31' }) },
+    ]);
+    expect(plan.inserts).toHaveLength(1);
+  });
+
+  it('sửa ngày kết thúc của S1 chồng sang S2: 409 mst_period_overlap', () => {
+    const result = caught(() => planChanges(storedPair(), [
+      updateOf(s1(), periodRow({ effective_to: '2026-07-01' })),
+    ]));
+    expect(result).toMatchObject({ status: 409, code: 'mst_period_overlap' });
+  });
+
+  it('dời S2 sang 01/08 và tạo giai đoạn tháng 7 ở giữa: không chồng, 1 update + 1 insert', () => {
+    const plan = planChanges(storedPair(), [
+      updateOf(s2(), periodRow({ effective_from: '2026-08-01', effective_to: '' })),
+      { op: 'create', row: periodRow({ effective_from: '2026-07-01', effective_to: '2026-07-31' }) },
+    ]);
+    expect(plan.updates).toHaveLength(1);
+    expect(plan.inserts).toHaveLength(1);
+  });
+
+  it('chuyển giao bên trong S1 (kết thúc 31/03, tạo 01/04..30/06): không chồng, 1 update + 1 insert', () => {
+    const plan = planChanges(storedPair(), [
+      updateOf(s1(), periodRow({ effective_to: '2026-03-31' })),
+      { op: 'create', row: periodRow({ effective_from: '2026-04-01', effective_to: '2026-06-30' }) },
+    ]);
+    expect(plan.updates).toHaveLength(1);
+    expect(plan.inserts).toHaveLength(1);
+  });
+
+  it('xóa S2 rồi tạo lại cùng khoảng trong một lô: không chồng, 1 delete + 1 insert', () => {
+    const plan = planChanges(storedPair(), [
+      { op: 'delete', key: s2(), expected: s2() },
+      { op: 'create', row: periodRow({ effective_from: '2026-07-01', effective_to: '' }) },
+    ]);
+    expect(plan.deletes).toHaveLength(1);
+    expect(plan.inserts).toHaveLength(1);
+  });
+
+  it('dòng đang lưu đã chồng nhau sẵn: sửa chỉ người phụ trách (không đổi ngày) vẫn được, 1 update (R4.4)', () => {
+    const overlapping = [s1(), storedPeriod('x', { effective_from: '2026-03-01', effective_to: '' })];
+    const plan = planChanges(overlapping, [
+      updateOf(s1(), periodRow({ person_import: 'Bảo' })),
+    ]);
+    expect(plan.updates).toHaveLength(1);
+  });
+
+  it('dòng đang lưu đã chồng nhau sẵn: sửa ngày của S1 mà vẫn chồng thì 409 mst_period_overlap', () => {
+    const overlapping = [s1(), storedPeriod('x', { effective_from: '2026-03-01', effective_to: '' })];
+    const result = caught(() => planChanges(overlapping, [
+      updateOf(s1(), periodRow({ effective_to: '2026-12-31' })),
+    ]));
+    expect(result).toMatchObject({ status: 409, code: 'mst_period_overlap' });
+  });
+});
+
 describe('resolveMembers', () => {
   const members = [
     { id: 'm-phuong', team_id: 't-1', team_name: 'Team 1', full_name: 'Phương' },
