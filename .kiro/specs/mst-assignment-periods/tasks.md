@@ -135,7 +135,7 @@ create; print row counts before and after.
     unchanged.
   - Verify: `pnpm exec vitest run tests/server-v4/mstAssignmentChanges.test.js tests/server-v4/postgresMstAssignmentsStore.test.js tests/server-v4/mstAssignmentsService.test.js tests/server-v4/mstRosterSync.test.js tests/server-v4/postgresMstAssignmentsRoute.test.js --environment node --maxWorkers=2`.
 
-- [ ] **A4 `GET /resolve` and `GET /history?mst=` follow the rules** (R1.5, R6). Difficulty MEDIUM.
+- [x] **A4 `GET /resolve` and `GET /history?mst=` follow the rules** (R1.5, R6). Difficulty MEDIUM.
   - Files: edit `MstAssignmentsRepository.ts`, `mstAssignmentsService.ts`,
     `MstAssignmentsController.ts`, `mstAssignmentAsyncReader.ts`,
     `postgresMstAssignmentAsyncReader.ts`; edit `tests/server-v4/mstAssignmentsService.test.js`,
