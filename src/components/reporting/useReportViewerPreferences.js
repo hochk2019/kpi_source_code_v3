@@ -7,8 +7,6 @@ import {
 } from "@/components/reporting/reportingDetailUtils.js";
 
 const METRIC_SORT_KEYS = ["kpi", "decls", "licenses"];
-const ADJUSTMENT_PAGE_SIZE_OPTIONS = [5, 10, 20];
-const DEFAULT_ADJUSTMENT_PAGE_SIZE = 10;
 
 // Spec ui-refresh-2026 task 2.4: bảng Nhân viên dẫn đầu chỉ còn 5/10/20/Tất cả,
 // mặc định 5. Giá trị cũ ("auto", 7/8/9/12/15) trong storage được migrate về 5.
@@ -132,20 +130,6 @@ export function sanitizeSelection(value) {
 }
 
 /**
- * Sanitizes adjustment page size
- * @param {number} value - Input value
- * @returns {number} Valid page size
- */
-export function sanitizeAdjustmentPageSize(value) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) {
-    return DEFAULT_ADJUSTMENT_PAGE_SIZE;
-  }
-
-  return ADJUSTMENT_PAGE_SIZE_OPTIONS.includes(num) ? num : DEFAULT_ADJUSTMENT_PAGE_SIZE;
-}
-
-/**
  * Sanitizes detail page size with clamp
  * @param {number} value - Input value
  * @returns {number} Valid page size (1-500)
@@ -206,7 +190,6 @@ export function buildReportTemplatePayload({
   topStaffVisibleCount,
   columns,
   ruleId,
-  adjustmentPageSize,
   detailPageSize,
 } = {}) {
   return {
@@ -222,7 +205,6 @@ export function buildReportTemplatePayload({
     topStaffVisibleCount: sanitizeTopStaffVisibleCount(topStaffVisibleCount),
     columns: sanitizeColumnVisibility(columns),
     ruleId: sanitizeRulePreference(ruleId),
-    adjustmentPageSize: sanitizeAdjustmentPageSize(adjustmentPageSize),
     detailPageSize: sanitizeDetailPageSize(detailPageSize),
   };
 }
@@ -250,7 +232,6 @@ export function sanitizeReportTemplateFilters(input = {}) {
     topStaffVisibleCount: input.topStaffVisibleCount,
     columns: input.columns,
     ruleId: input.ruleId,
-    adjustmentPageSize: input.adjustmentPageSize,
     detailPageSize: input.detailPageSize,
   });
 }
@@ -402,10 +383,6 @@ export function useReportViewerPreferences() {
     () => storedPrefs.scheduleCollapsed === true,
   );
   const [selectedRuleId, setSelectedRuleId] = useState(storedRuleId);
-  const [adjustmentPageSize, setAdjustmentPageSize] = useState(() =>
-    sanitizeAdjustmentPageSize(storedPrefs.adjustmentPageSize),
-  );
-  const [adjustmentPage, setAdjustmentPage] = useState(0);
 
   const initialDetailPageSize = useMemo(
     () => sanitizeDetailPageSize(storedPrefs.detailPageSize),
@@ -437,7 +414,6 @@ export function useReportViewerPreferences() {
       companyCount,
       columns: exportColumns,
       ruleId: selectedRuleId,
-      adjustmentPageSize,
       detailPageSize,
       scheduleCollapsed,
     };
@@ -464,7 +440,6 @@ export function useReportViewerPreferences() {
     companyCount,
     exportColumns,
     selectedRuleId,
-    adjustmentPageSize,
     detailPageSize,
     scheduleCollapsed,
   ]);
@@ -548,10 +523,6 @@ export function useReportViewerPreferences() {
     }
   };
 
-  const handleAdjustmentPageSizeChange = (value) => {
-    setAdjustmentPageSize(sanitizeAdjustmentPageSize(value));
-  };
-
   const templatePayload = useMemo(
     () =>
       buildReportTemplatePayload({
@@ -567,11 +538,9 @@ export function useReportViewerPreferences() {
         topStaffVisibleCount,
         columns: exportColumns,
         ruleId: selectedRuleId,
-        adjustmentPageSize,
         detailPageSize,
       }),
     [
-      adjustmentPageSize,
       detailPageSize,
       exportColumns,
       from,
@@ -605,8 +574,6 @@ export function useReportViewerPreferences() {
     setTopStaffVisibleCount(nextFilters.topStaffVisibleCount);
     setColumnVisibility(buildColumnVisibilityState(nextColumnPrefs));
     setSelectedRuleId(nextFilters.ruleId);
-    setAdjustmentPageSize(nextFilters.adjustmentPageSize);
-    setAdjustmentPage(0);
     setDetailPageSize(nextDetailPageSize);
     setDetailPageSizeMode(
       DETAIL_PAGE_SIZE_OPTIONS.includes(nextDetailPageSize) ? "preset" : "custom",
@@ -655,9 +622,6 @@ export function useReportViewerPreferences() {
     setScheduleCollapsed,
     selectedRuleId,
     setSelectedRuleId,
-    adjustmentPageSize,
-    adjustmentPage,
-    setAdjustmentPage,
     detailPageSize,
     detailPageSizeMode,
     detailPageSizeCustomInput,
@@ -670,7 +634,6 @@ export function useReportViewerPreferences() {
     handleQuickRangeChange,
     handleDetailPageSizeChange,
     handleDetailPageSizeCustomInputChange,
-    handleAdjustmentPageSizeChange,
   };
 }
 

@@ -2,8 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
+const mockReportViewerProps = vi.hoisted(() => []);
+
 vi.mock('@/components/ReportViewer', () => ({
-  default: function MockReportViewer() {
+  default: function MockReportViewer(props) {
+    mockReportViewerProps.push(props);
     return <div>Mock Report Viewer</div>;
   },
 }));
@@ -25,6 +28,7 @@ describe('ReportCenterPanel', () => {
     );
 
     expect(await screen.findByText('Mock Report Viewer')).toBeInTheDocument();
+    expect(mockReportViewerProps.at(-1)?.onNavigate).toBe(onNavigate);
     expect(screen.queryByRole('button', { name: /Audit Trail/i })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Đối chiếu Điều chỉnh/i }));

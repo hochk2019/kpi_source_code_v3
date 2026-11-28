@@ -100,10 +100,6 @@ vi.mock("@/components/reporting/ReportingScopeExplorerPanel.jsx", () => ({
   ),
 }));
 
-vi.mock("@/components/reporting/ReportingAdjustmentsPanel.jsx", () => ({
-  ReportingAdjustmentsPanel: () => <div data-testid="adjustments-panel" />,
-}));
-
 vi.mock("@/components/reporting/ReportViewerExportMenu", () => ({
   ReportViewerExportMenu: (props) => (
     <div data-testid="export-menu" data-active-staff={props.activeStaff?.key || ""} />
@@ -181,10 +177,15 @@ describe("ReportViewer — 5 view theo URL", () => {
     expect(screen.getByPlaceholderText(/Tìm nhân viên, MST, công ty/)).toBeTruthy();
   });
 
-  it("view=adjustments -> hien thi panel diem cong tru", () => {
-    renderWithUrl("&view=adjustments");
-    expect(screen.getByTestId("adjustments-panel")).toBeTruthy();
+  it("view=adjustments -> hien thi view diem cong tru moi read-only", () => {
+    const onNavigate = vi.fn();
+    renderWithUrl("&view=adjustments", { onNavigate });
+    expect(screen.getByRole("table", { name: "Bảng điểm cộng trừ" })).toBeTruthy();
+    expect(screen.getByTestId("adjustments-strip-total-positive")).toBeTruthy();
     expect(screen.queryByTestId("explorer-panel")).toBeNull();
+
+    fireEvent.click(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }));
+    expect(onNavigate).toHaveBeenCalledWith("adjustments");
   });
 
   it("view=schedule voi admin -> hien thi panel lich va export audit nhung", async () => {
@@ -652,5 +653,109 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
     expect(within(table).getByRole("columnheader", { name: /Doanh nghiệp/ })).toHaveAttribute("aria-sort", "ascending");
     expect(screen.getByText("Công ty An Phát")).toBeTruthy();
     expect(screen.queryByText("Công ty Bình Minh")).toBeNull();
+  });
+});
+
+describe("ReportViewer — task 2.9a URL của view Điểm cộng trừ", () => {
+  function createAdjustment(overrides = {}) {
+    return {
+      id: "adj-1",
+      category: "support_misc",
+      categoryLabel: "Hỗ trợ khách hàng",
+      month: "2026-11",
+      status: "approved",
+      staffName: "Đào Lan",
+      teamName: "Tổ 1",
+      totalPoints: 2,
+      quantity: 1,
+      companyName: "Công ty Ánh Dương",
+      taxCode: "0101234567",
+      note: "Hỗ trợ thông quan đêm",
+      createdAt: "2026-11-05T10:30:00.000Z",
+      updatedAt: "2026-11-05T11:00:00.000Z",
+      approvedBy: "tp.minh",
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    window.history.replaceState({}, "", "/");
+    mockReport.adjustments.list = [
+      createAdjustment(),
+      createAdjustment({
+        id: "adj-2",
+        staffName: "Lan Anh",
+        totalPoints: 1,
+        note: "Hỗ trợ xử lý hồ sơ",
+        createdAt: "2026-11-04T10:30:00.000Z",
+      }),
+      createAdjustment({
+        id: "adj-3",
+        staffName: "Trần Bình",
+        teamName: "Tổ 2",
+        totalPoints: 4,
+        status: "pending",
+        approvedBy: "",
+        createdAt: "2026-11-03T10:30:00.000Z",
+      }),
+    ];
+  });
+
+  afterEach(() => {
+    mockReport.adjustments.list = [];
+  });
+
+  it("q/status/team/sort trên URL khôi phục đúng trạng thái sau reload", () => {
+    renderWithUrl("&view=adjustments&q=lan&status=approved&team=T%E1%BB%95%201&sort=points:asc");
+
+    expect(screen.getByLabelText("Tìm nhân viên, lý do hoặc công ty")).toHaveValue("lan");
+    expect(screen.getByLabelText("Lọc theo trạng thái")).toHaveValue("approved");
+    expect(screen.getByLabelText("Lọc theo tổ đội")).toHaveValue("Tổ 1");
+    const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
+    expect(within(table).getByRole("columnheader", { name: /Điểm/ })).toHaveAttribute("aria-sort", "ascending");
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(within(rows[0]).getByText("Lan Anh")).toBeTruthy();
+    expect(within(rows[1]).getByText("Đào Lan")).toBeTruthy();
+    expect(within(table).queryByText("Trần Bình")).toBeNull();
+  });
+
+  it("search/filter/sort cập nhật URL và giữ view=adjustments", () => {
+    renderWithUrl("&view=adjustments");
+
+    fireEvent.change(screen.getByLabelText("Tìm nhân viên, lý do hoặc công ty"), { target: { value: "lan" } });
+    fireEvent.change(screen.getByLabelText("Lọc theo trạng thái"), { target: { value: "approved" } });
+    fireEvent.change(screen.getByLabelText("Lọc theo tổ đội"), { target: { value: "Tổ 1" } });
+    const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
+    fireEvent.click(within(within(table).getByRole("columnheader", { name: /Điểm/ })).getByRole("button"));
+
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("view")).toBe("adjustments");
+    expect(params.get("q")).toBe("lan");
+    expect(params.get("status")).toBe("approved");
+    expect(params.get("team")).toBe("Tổ 1");
+    expect(params.get("sort")).toBe("points:desc");
+  });
+
+  it("popstate khôi phục q/status/team/sort của view adjustments", () => {
+    renderWithUrl("&view=adjustments");
+    window.history.pushState({}, "", "/?tab=reports&view=adjustments&q=lan&status=approved&team=T%E1%BB%95%201&sort=points:asc");
+    fireEvent.popState(window);
+
+    expect(screen.getByLabelText("Tìm nhân viên, lý do hoặc công ty")).toHaveValue("lan");
+    expect(screen.getByLabelText("Lọc theo trạng thái")).toHaveValue("approved");
+    expect(screen.getByLabelText("Lọc theo tổ đội")).toHaveValue("Tổ 1");
+    const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
+    expect(within(table).getByRole("columnheader", { name: /Điểm/ })).toHaveAttribute("aria-sort", "ascending");
+  });
+
+  it("chuyển từ staff sang adjustments canonical hoá sort theo view đích", () => {
+    renderWithUrl("&view=staff&sort=total:desc");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Điểm cộng trừ" }), { button: 0 });
+
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("view")).toBe("adjustments");
+    expect(params.get("sort")).toBeNull();
+    const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
+    expect(within(table).getByRole("columnheader", { name: /Ngày/ })).toHaveAttribute("aria-sort", "descending");
   });
 });

@@ -45,7 +45,6 @@ describe("useReportViewerTemplates", () => {
       topStaffVisibleCount: 20,
       columns: { items: false },
       ruleId: "rule-9",
-      adjustmentPageSize: 20,
       detailPageSize: 180,
     };
 

@@ -39,6 +39,7 @@ import { resolveReportView, readReportViewParam, writeReportViewParam, writeQuer
 import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
 import { ReportTeamsView } from "@/components/reporting/ReportTeamsView.jsx";
 import { ReportStaffView } from "@/components/reporting/ReportStaffView.jsx";
+import { ReportAdjustmentsView } from "@/components/reporting/ReportAdjustmentsView.jsx";
 import { resolveReportingExportState } from "@/components/reporting/reportingExportState.js";
 import {
   COMPANY_TABLE_SORT_KEYS,
@@ -59,6 +60,10 @@ import {
   serializeTeamsDisplay,
   serializeTeamsSort,
 } from "@/components/reporting/teamsViewModel.js";
+import {
+  parseAdjustmentsParams,
+  writeAdjustmentsParams,
+} from "@/components/reporting/adjustmentsViewModel.js";
 import { buildTodoRows } from "@/components/reporting/overview/todoRows.js";
 import { emitCommand } from "@/lib/commandBus.js";
 import { fetchWithAuth } from "@/auth/localAuth.js";
@@ -66,8 +71,6 @@ import { fetchWithAuth } from "@/auth/localAuth.js";
 const ExportAuditReportEmbedded = React.lazy(() => import("@/components/ExportAuditReport"));
 
 import { isAdminRole } from "../../packages/domain/src/accountRoles.js";
-
-import { ReportingAdjustmentsPanel } from "@/components/reporting/ReportingAdjustmentsPanel.jsx";
 
 import type { AuthAccountView } from '@/types';
 import { ChevronLeft } from "lucide-react";
@@ -89,6 +92,7 @@ const REPORT_VIEWER_SECTION_IDS = {
 };
 
 type StaffSortState = { key: string; direction: "asc" | "desc" };
+type AdjustmentsSortState = { key: string; direction: "asc" | "desc" };
 const DEFAULT_REPORT_STAFF_SORT = DEFAULT_STAFF_SORT as StaffSortState;
 
 function resolveStaffSortForMode(sort: StaffSortState | null | undefined, by: string): StaffSortState {
@@ -144,9 +148,6 @@ export default function ReportViewer({
     setScheduleCollapsed,
     selectedRuleId,
     setSelectedRuleId,
-    adjustmentPageSize,
-    adjustmentPage,
-    setAdjustmentPage,
     detailPageSize,
     detailPageSizeMode,
     detailPageSizeCustomInput,
@@ -155,7 +156,6 @@ export default function ReportViewer({
     handleQuickRangeChange,
     handleDetailPageSizeChange,
     handleDetailPageSizeCustomInputChange,
-    handleAdjustmentPageSizeChange,
   } = useReportViewerPreferences();
 
   const {
@@ -205,6 +205,22 @@ export default function ReportViewer({
   const [staffSort, setStaffSort] = useState<StaffSortState>(() =>
     parseStaffSortParam(new URLSearchParams(window.location.search).get("sort")) as StaffSortState,
   );
+
+  // Task 2.9a — view Điểm cộng trừ: q/status/team/sort giữ trên URL theo
+  // cùng pattern 2.8. Vì param sort dùng chung tên giữa các view, mỗi view tự
+  // canonical hoá key khi được mở.
+  const [adjustmentsQuery, setAdjustmentsQuery] = useState(() =>
+    parseAdjustmentsParams(window.location.search).query,
+  );
+  const [adjustmentsStatus, setAdjustmentsStatus] = useState(() =>
+    parseAdjustmentsParams(window.location.search).status,
+  );
+  const [adjustmentsTeam, setAdjustmentsTeam] = useState(() =>
+    parseAdjustmentsParams(window.location.search).team,
+  );
+  const [adjustmentsSort, setAdjustmentsSort] = useState<AdjustmentsSortState>(() =>
+    parseAdjustmentsParams(window.location.search).sort as AdjustmentsSortState,
+  );
   // Panel chi tiết là state local của màn hình; không serialize lên URL (task 2.8b).
   const [staffDetailPanelKey, setStaffDetailPanelKey] = useState<string | null>(null);
 
@@ -249,6 +265,41 @@ export default function ReportViewer({
     pushStaffViewParams({ q: staffQuery, team: staffTeam, by: staffBy, sort: nextSort });
   };
 
+  const pushAdjustmentsViewParams = (
+    nextState: { query: string; status: string; team: string; sort: AdjustmentsSortState },
+    { replace = false }: { replace?: boolean } = {},
+  ) => {
+    const search = writeAdjustmentsParams(window.location.search, nextState);
+    window.history[replace ? "replaceState" : "pushState"]({}, "", window.location.pathname + search);
+  };
+
+  const handleAdjustmentsQueryChange = (nextQuery) => {
+    const query = typeof nextQuery === "string" ? nextQuery : "";
+    setAdjustmentsQuery(query);
+    pushAdjustmentsViewParams(
+      { query, status: adjustmentsStatus, team: adjustmentsTeam, sort: adjustmentsSort },
+      { replace: true },
+    );
+  };
+
+  const handleAdjustmentsStatusChange = (nextStatus) => {
+    const status = typeof nextStatus === "string" ? nextStatus : "all";
+    setAdjustmentsStatus(status);
+    pushAdjustmentsViewParams({ query: adjustmentsQuery, status, team: adjustmentsTeam, sort: adjustmentsSort });
+  };
+
+  const handleAdjustmentsTeamChange = (nextTeam) => {
+    const team = typeof nextTeam === "string" && nextTeam.trim() ? nextTeam : "all";
+    setAdjustmentsTeam(team);
+    pushAdjustmentsViewParams({ query: adjustmentsQuery, status: adjustmentsStatus, team, sort: adjustmentsSort });
+  };
+
+  const handleAdjustmentsSortChange = (nextSort: AdjustmentsSortState | null | undefined) => {
+    if (!nextSort) return;
+    setAdjustmentsSort(nextSort);
+    pushAdjustmentsViewParams({ query: adjustmentsQuery, status: adjustmentsStatus, team: adjustmentsTeam, sort: nextSort });
+  };
+
   const pushTeamsViewParams = (nextSort, nextDisplay) => {
     let search = writeQueryParam(window.location.search, "sort", serializeTeamsSort(nextSort));
     search = writeQueryParam(search, "display", serializeTeamsDisplay(nextDisplay));
@@ -278,6 +329,11 @@ export default function ReportViewer({
       setStaffTeam(parseStaffTeamParam(params.get("team")));
       setStaffBy(parseStaffByParam(params.get("by")));
       setStaffSort(parseStaffSortParam(params.get("sort")) as StaffSortState);
+      const adjustmentsParams = parseAdjustmentsParams(window.location.search);
+      setAdjustmentsQuery(adjustmentsParams.query);
+      setAdjustmentsStatus(adjustmentsParams.status);
+      setAdjustmentsTeam(adjustmentsParams.team);
+      setAdjustmentsSort(adjustmentsParams.sort as AdjustmentsSortState);
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
@@ -310,6 +366,13 @@ export default function ReportViewer({
     } else if (resolved === "teams") {
       nextSearch = writeQueryParam(nextSearch, "sort", serializeTeamsSort(teamsSort));
       nextSearch = writeQueryParam(nextSearch, "display", serializeTeamsDisplay(teamsDisplay));
+    } else if (resolved === "adjustments") {
+      nextSearch = writeAdjustmentsParams(nextSearch, {
+        query: adjustmentsQuery,
+        status: adjustmentsStatus,
+        team: adjustmentsTeam,
+        sort: adjustmentsSort,
+      });
     }
     window.history.pushState({}, "", window.location.pathname + nextSearch);
     setActiveView(resolved);
@@ -931,12 +994,17 @@ export default function ReportViewer({
 
       {activeView === "adjustments" ? (
         <div id="report-viewer-adjustments">
-          <ReportingAdjustmentsPanel
+          <ReportAdjustmentsView
             adjustmentsReport={adjustmentsReport}
-            adjustmentPageSize={adjustmentPageSize}
-            adjustmentPage={adjustmentPage}
-            onAdjustmentPageChange={setAdjustmentPage}
-            onAdjustmentPageSizeChange={handleAdjustmentPageSizeChange}
+            query={adjustmentsQuery}
+            status={adjustmentsStatus}
+            team={adjustmentsTeam}
+            sort={adjustmentsSort}
+            onQueryChange={handleAdjustmentsQueryChange}
+            onStatusChange={handleAdjustmentsStatusChange}
+            onTeamChange={handleAdjustmentsTeamChange}
+            onSortChange={handleAdjustmentsSortChange}
+            onNavigate={onNavigate}
             formatInt={formatInt}
             formatDecimal={formatDecimal}
           />

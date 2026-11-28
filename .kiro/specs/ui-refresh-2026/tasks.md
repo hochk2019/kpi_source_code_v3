@@ -676,6 +676,7 @@ controls and the hover).
 
 - [ ] **2.9 Views "Điểm cộng trừ" and "Lịch gửi báo cáo"** (R8.12; `design.md` 4.4, 4.5).
   Difficulty MEDIUM. Two commits are fine (one per view).
+  Status 28/11/2026: step 1 (view `adjustments`, design 4.4) is implemented and verified in the working tree but not committed; this task remains open until step 2 (view `schedule`, design 4.5) is done.
 
   Steps:
   1. Điểm cộng trừ: strip (Tổng cộng, Tổng trừ, Đã duyệt, Chờ duyệt), toolbar (search, status,

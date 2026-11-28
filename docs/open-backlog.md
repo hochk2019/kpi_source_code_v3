@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-11-27
+Last reconciled: 2026-11-28
 
 This file is the canonical source of truth for unfinished work in this repo.
 
@@ -303,6 +303,8 @@ Source set: `docs/ux-improvement-backlog.md`
 - `cng-i16w` (P3, chore, OPEN) - 22 lint warnings react-refresh/only-export-components: cac file export lan component va helper/hang (vd Breadcrumbs.tsx) can tach file de Fast Refresh sach hoan toan; defer tu checkpoint ui-refresh 1.5 ngay 27/11/2026 vi can refactor kien truc rieng, khong phai loi runtime.
 - `cng-9yzd` (P3, task, OPEN) - ui-refresh 2.7 follow-up: Lan quyet dinh xuat Excel cho khach (hien canExportReports mac dinh true trong useKpiPermissions, xuyen suot he thong); phat hien trong nghiem thu task 2.7 ngay 28/11/2026.
 - `cng-mtl8` (P3, chore, OPEN) - ui-refresh 2.7 cleanup: go ReportingTeamSection.jsx va team branch cu trong ReportingScopeExplorerPanel.jsx sau khi ReportTeamsView thay the; defer vi staff view con dung explorer, can tach ro truoc khi xoa.
+
+Reconciliation note 2026-11-28 (slice 2.9a): view Bao cao "Diem cong tru" da xong trong working tree nhung CHUA commit; `cng-7ft6.6` van in_progress vi task 2.9b Lich gui bao cao chua lam. Khong mo bead moi: hai diem con lai (rows that tren browser, nen dark cua shell bao cao) lan luot la gioi han du lieu test va van de pha 3 da biet. Ledger cu the o `.kiro/specs/ui-refresh-2026/progress.md` muc 2.9a.
 
 Reconciliation note 2026-11-28: dong `cng-7ft6.10` (task 2.7 Theo to doi xong, acceptance 15/15); them 2 bead tren tu nghiem thu. Active slice tiep theo: task 2.8 Theo nhan vien.
 

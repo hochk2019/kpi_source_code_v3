@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import ReportViewer from "@/components/ReportViewer.tsx";
 
@@ -118,10 +118,11 @@ describe("ReportViewer", () => {
     expect((await screen.findAllByText("Phương")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Team 1").length).toBeGreaterThan(0);
 
-    // Chuyen sang view Diem cong tru de kiem panel dieu chinh
+    // Chuyen sang view Diem cong tru de kiem view read-only moi theo design 4.4
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Điểm cộng trừ" }), { button: 0 });
-    expect((await screen.findAllByText("Điểm KPI +/- bổ sung")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Điểm đã áp dụng/).length).toBeGreaterThan(0);
+    const adjustmentsTable = await screen.findByRole("table", { name: "Bảng điểm cộng trừ" });
+    expect(within(adjustmentsTable).getByText("Hỗ trợ thông quan")).toBeTruthy();
+    expect(screen.getByTestId("adjustments-strip-approved-count")).toHaveTextContent("1");
   });
 
   it("dùng reporting view cho cả baseline khi người dùng chọn rule khác rule đang áp dụng", async () => {

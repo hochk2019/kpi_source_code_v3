@@ -65,17 +65,17 @@ describe("useReportViewerPreferences", () => {
     expect(result.current.columnVisibility.co).toBe(false);
     expect(result.current.exportColumns).toEqual({ items: false, co: false });
     expect(result.current.selectedRuleId).toBe("boosted-kpi");
-    expect(result.current.adjustmentPageSize).toBe(20);
+    expect(result.current.adjustmentPageSize).toBeUndefined();
+    expect(result.current.adjustmentPage).toBeUndefined();
     expect(result.current.detailPageSize).toBe(300);
     expect(result.current.scheduleCollapsed).toBe(true);
   });
 
-  it("persists sanitized updates for quick range, adjustment page size, and detail page size", async () => {
+  it("persists sanitized updates for quick range and detail page size without stale adjustment pagination", async () => {
     const { result } = renderHook(() => useReportViewerPreferences());
 
     act(() => {
       result.current.handleQuickRangeChange("all_time");
-      result.current.handleAdjustmentPageSizeChange(999);
     });
 
     act(() => {
@@ -85,7 +85,7 @@ describe("useReportViewerPreferences", () => {
     await waitFor(() => {
       const saved = JSON.parse(window.localStorage.getItem(REPORT_PREFS_STORAGE_KEY) || "{}");
       expect(saved.quickRange).toBe("all_time");
-      expect(saved.adjustmentPageSize).toBe(10);
+      expect(saved).not.toHaveProperty("adjustmentPageSize");
       expect(saved.detailPageSize).toBe(500);
     });
 
@@ -148,8 +148,9 @@ describe("useReportViewerPreferences", () => {
     expect(result.current.topStaffVisibleCount).toBe(20);
     expect(result.current.columnVisibility.items).toBe(false);
     expect(result.current.columnVisibility.licenseCodes).toBe(false);
-    expect(result.current.adjustmentPageSize).toBe(20);
+    expect(result.current.adjustmentPageSize).toBeUndefined();
     expect(result.current.detailPageSize).toBe(180);
+    expect(result.current.templatePayload).not.toHaveProperty("adjustmentPageSize");
     expect(result.current.templatePayload).toEqual(
       buildReportTemplatePayload({
         quickRange: "custom",
@@ -164,7 +165,6 @@ describe("useReportViewerPreferences", () => {
         topStaffVisibleCount: 20,
         columns: { items: false, licenseCodes: false },
         ruleId: "custom-rule",
-        adjustmentPageSize: 20,
         detailPageSize: 180,
       }),
     );

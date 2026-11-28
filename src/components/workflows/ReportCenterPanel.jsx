@@ -64,7 +64,7 @@ export default function ReportCenterPanel({
       {/* Report Viewer Embed */}
       <div id={APP_SHELL_WORKFLOW_TARGETS.reports.dashboard} tabIndex={-1} className="rounded-2xl bg-white/40 ring-1 ring-gray-200/50 p-2 shadow-sm">
         <Suspense fallback={<ReportSurfaceFallback label="report center" />}>
-          <ReportViewer canExport={canExport} currentUser={currentUser} />
+          <ReportViewer canExport={canExport} currentUser={currentUser} onNavigate={onNavigate} />
         </Suspense>
       </div>
 

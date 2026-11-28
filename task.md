@@ -1,4 +1,14 @@
-# Handoff 28/11/2026 (moi nhat) — slice 2.8c XONG: chi tiet nhan vien thanh MODAL giua man hinh — tiep task 2.9
+# Handoff 28/11/2026 (moi nhat) — slice 2.9a XONG TRONG WORKING TREE: view Bao cao "Diem cong tru" read-only — tiep 2.9b Lich gui bao cao
+
+## Cap nhat cuoi phien 28/11 (uu tien doc truoc)
+
+- Done: view `adjustments` trong Bao cao KPI da thay `ReportingAdjustmentsPanel` cu bang `ReportAdjustmentsView.jsx` + pure `adjustmentsViewModel.js`: strip 4 chi so, search khong dau, select trang thai/to doi, link mo tab chuyen dung, bang 7 cot sortable `aria-sort`, empty state, phan trang 50 dong. URL giu `q/status/team/sort`, restore `popstate`; `ReportCenterPanel` truyen `onNavigate`; panel/test cu da xoa; state pagination 5/10/20 cu da xoa khoi preferences/templates. Ledger before/after day du o `.kiro/specs/ui-refresh-2026/progress.md` muc 2.9a. KHONG commit, KHONG push.
+- Verify: combined brief 54/54 (`reportAdjustmentsView` 8, `adjustmentsViewModel` 9, `reportViewer.views` 37); bo sung preferences/templates/reportViewer 12/12; reportCenterPanel 2/2; regression detail+todo bang file that `.js` 11/11; typecheck PASS; eslint targeted PASS; browser guest 5 scenario (1440 light/dark, 1024, 768, 375) khong console/page error, khong horizontal scroll toan trang, mobile table scroll noi bo. Luu y brief viet `tests/reportingTodoRows.test.jsx` nhung file that la `.js`; lenh nguyen van chi chay detailCards 3/3, da chay dung file `.js` 8/8.
+- Risk: DB test ky hien tai co 0 phieu nen browser moi nghiem thu layout/empty state; rows/badge/point/approver cover bang fixtures. Nen xam-sang hardcode cua report center shell trong dark mode van la van de da biet cua pha 3, khong thuoc slice. Chua build/full suite theo dung gioi han Lan cho slice nay.
+- Decision: khi chi co `month` thi hien `mm/yyyy` thay vi gia ngay 01; strip tinh tu toan bo rows ky khong theo filter; `totalNegative` la tri tuyet doi va UI them dau tru; neu `onNavigate` vang thi an link; bang mobile min-width 720px va cuon ngang noi bo. Nguon approver khong thieu: server/client co `approvedBy/rejectedBy`; fallback reviewer chi phong thu du lieu cu.
+- Next: task 2.9b — redesign view `schedule` theo design 4.5 (chi user dang nhap; sub-tabs Lich gui/Mau bao cao/Lich su xuat; tai cau truc ReportingSchedulePanel + ReportingTemplateControls + ExportAuditReport; split schedule files khoi `ReportingPanels.tsx`; destructive confirm). Truoc khi nghiem thu browser bang preview port 4180 can build:safe + restart preview; slice 2.9a chua commit nen can cung commit cung khi Lan yeu cau.
+
+# Handoff 28/11/2026 — slice 2.8c XONG: chi tiet nhan vien thanh MODAL giua man hinh — tiep task 2.9
 
 ## Cap nhat cuoi phien 28/11 (uu tien doc truoc)
 
