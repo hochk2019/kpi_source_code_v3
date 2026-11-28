@@ -16,28 +16,28 @@ export default function DataImporterUpdatedRowsBanner({
   }
 
   return (
-    <div className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">
+    <div className="rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-success-soft)] p-3 text-sm text-[color:var(--ds-success-text)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="font-semibold">
             Cap nhat {lastSyncUpdated.toLocaleString("vi-VN")} to khai trong lan dong bo gan nhat
           </div>
           {lastSyncRunAtLabel ? (
-            <div className="text-xs text-emerald-800/80">Thoi diem: {lastSyncRunAtLabel}</div>
+            <div className="text-xs text-[color:var(--ds-success-text)]">Thoi diem: {lastSyncRunAtLabel}</div>
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={onSelectUpdated}
-            className="rounded border border-emerald-500 px-3 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+            className="rounded border border-[color:var(--ds-success)] px-3 py-1 text-xs font-medium text-[color:var(--ds-success-text)] hover:bg-[color:var(--ds-success-soft)]"
           >
             Chon tren bang
           </button>
           <button
             type="button"
             onClick={onClearSelection}
-            className="rounded border px-3 py-1 text-xs text-gray-600 hover:bg-gray-50"
+            className="rounded border px-3 py-1 text-xs text-[color:var(--ds-text-secondary)] hover:bg-[color:var(--ds-surface-muted)]"
           >
             Bo chon
           </button>
@@ -48,13 +48,13 @@ export default function DataImporterUpdatedRowsBanner({
           {updatedPreview.map((entry) => (
             <span
               key={`${entry.so_tk}_${entry.nhanh || entry.branch || "main"}`}
-              className="rounded bg-[color:var(--ds-surface-card)] px-2 py-0.5 text-emerald-700 shadow-sm"
+              className="rounded bg-[color:var(--ds-surface-card)] px-2 py-0.5 text-[color:var(--ds-success-text)] shadow-sm"
             >
               {formatDeclarationLabel(entry)}
             </span>
           ))}
           {updatedDeclarations.length > updatedPreview.length ? (
-            <span className="text-emerald-700">
+            <span className="text-[color:var(--ds-success-text)]">
               +{updatedDeclarations.length - updatedPreview.length} khac
             </span>
           ) : null}

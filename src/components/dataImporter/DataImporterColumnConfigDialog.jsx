@@ -34,7 +34,7 @@ export default function DataImporterColumnConfigDialog({
         </DialogHeader>
 
         <div className="space-y-3">
-          <p className="text-xs text-gray-600">
+          <p className="text-xs text-[color:var(--ds-text-secondary)]">
             Đang giữ {visibleCount}/{totalCount} mục hiển thị (bao gồm cột dữ liệu và thao tác).
           </p>
 
@@ -54,7 +54,7 @@ export default function DataImporterColumnConfigDialog({
                   <span className="flex flex-col">
                     <span>{column.label}</span>
                     {isSensitive ? (
-                      <span className="text-[11px] text-gray-500">Chỉ admin có thể bật/tắt.</span>
+                      <span className="text-[11px] text-[color:var(--ds-text-secondary)]">Chỉ admin có thể bật/tắt.</span>
                     ) : null}
                   </span>
                   <input
@@ -68,28 +68,28 @@ export default function DataImporterColumnConfigDialog({
             })}
           </div>
 
-          {errorMessage ? <p className="text-xs text-red-600">{errorMessage}</p> : null}
+          {errorMessage ? <p className="text-xs text-[color:var(--ds-destructive)]">{errorMessage}</p> : null}
         </div>
 
         <DialogFooter>
           <button
             type="button"
             onClick={onReset}
-            className="mr-auto rounded border px-3 py-1 text-sm text-gray-600 hover:bg-gray-50"
+            className="mr-auto rounded border px-3 py-1 text-sm text-[color:var(--ds-text-secondary)] hover:bg-[color:var(--ds-surface-muted)]"
           >
             Đặt lại mặc định
           </button>
           <button
             type="button"
             onClick={() => onOpenChange?.(false)}
-            className="rounded border px-3 py-1 text-sm text-gray-600 hover:bg-gray-50"
+            className="rounded border px-3 py-1 text-sm text-[color:var(--ds-text-secondary)] hover:bg-[color:var(--ds-surface-muted)]"
           >
             Hủy
           </button>
           <button
             type="button"
             onClick={onApply}
-            className="rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-700"
+            className="rounded bg-[color:var(--ds-accent)] px-3 py-1 text-sm font-medium text-white hover:bg-[color:var(--ds-accent-strong)]"
           >
             Lưu cấu hình
           </button>

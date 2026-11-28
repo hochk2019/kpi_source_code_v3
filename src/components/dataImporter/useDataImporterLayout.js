@@ -149,8 +149,8 @@ export default function useDataImporterLayout({
     cardGridStyle,
     totalColumns,
     frozenHeaderClass:
-      "sticky top-0 z-40 bg-gray-50 shadow-[4px_0_8px_rgba(148,163,184,0.18)] dark:bg-slate-900",
+      "sticky top-0 z-40 bg-[color:var(--ds-surface-muted)] shadow-[4px_0_8px_rgb(var(--ds-shadow-color)_/_0.18)]",
     frozenCellClass:
-      "sticky z-30 bg-inherit shadow-[4px_0_6px_rgba(148,163,184,0.12)] dark:bg-inherit",
+      "sticky z-30 bg-inherit shadow-[4px_0_6px_rgb(var(--ds-shadow-color)_/_0.12)]",
   };
 }

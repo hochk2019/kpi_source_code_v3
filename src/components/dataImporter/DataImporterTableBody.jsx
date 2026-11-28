@@ -126,32 +126,32 @@ export default function DataImporterTableBody({
                     </span>
                     {row.so_tk_suffix ? <span className="text-[10px] uppercase text-[color:var(--ds-text-muted)]">{row.so_tk_suffix}</span> : null}
                     {updatedKeySet.has(rowKey) ? (
-                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                      <span className="rounded bg-[color:var(--ds-success-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[color:var(--ds-success-text)]">
                         Cập nhật
                       </span>
                     ) : null}
                     {coMismatchKeySet.has(rowKey) ? (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                      <span className="rounded bg-[color:var(--ds-warning-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[color:var(--ds-warning-text)]">
                         CO lệch
                       </span>
                     ) : null}
                     {duplicate11KeeperSet.has(rowKey) ? (
-                      <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-700">
+                      <span className="rounded bg-[color:var(--ds-info-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[color:var(--ds-info)]">
                         Giữ mới nhất
                       </span>
                     ) : null}
                     {duplicate11DuplicatesSet.has(rowKey) ? (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                      <span className="rounded bg-[color:var(--ds-warning-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[color:var(--ds-warning-text)]">
                         Trùng 11 số
                       </span>
                     ) : null}
                     {row.duplicate_review_pending ? (
-                      <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700">
+                      <span className="rounded bg-[color:var(--ds-destructive-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[color:var(--ds-destructive)]">
                         Cần xem lại
                       </span>
                     ) : null}
                     {rowDeleted ? (
-                      <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700">
+                      <span className="rounded bg-[color:var(--ds-destructive-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[color:var(--ds-destructive)]">
                         Đã xóa mềm
                       </span>
                     ) : null}
@@ -163,7 +163,7 @@ export default function DataImporterTableBody({
                       </span>
                     ) : null}
                     {hasPendingDiff && !rowReadOnly ? (
-                      <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
+                      <span className="rounded bg-[color:var(--ds-info-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[color:var(--ds-info)]">
                         Chưa lưu
                       </span>
                     ) : null}
@@ -199,7 +199,7 @@ export default function DataImporterTableBody({
 
               {!hiddenColumns.has("co") ? (
                 <td className="px-2 py-1 align-top" style={getColumnStyle("co")}>
-                  <span className={getCoDisplay(row) ? "font-medium text-emerald-600" : "text-[color:var(--ds-text-muted)]"}>
+                  <span className={getCoDisplay(row) ? "font-medium text-[color:var(--ds-success)]" : "text-[color:var(--ds-text-muted)]"}>
                     {getCoDisplay(row) || ""}
                   </span>
                 </td>
@@ -296,8 +296,8 @@ export default function DataImporterTableBody({
                     className={cx(
                       "rounded px-2 py-0.5 text-xs",
                       historyExpanded
-                        ? "border border-blue-500 bg-blue-50 text-blue-700"
-                        : "border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] text-[color:var(--ds-text-primary)] hover:border-blue-400 hover:text-blue-700",
+                        ? "border border-[color:var(--ds-accent)] bg-[color:var(--ds-info-soft)] text-[color:var(--ds-info)]"
+                        : "border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] text-[color:var(--ds-text-primary)] hover:border-[color:var(--ds-accent)] hover:text-[color:var(--ds-accent-strong)]",
                     )}
                   >
                     {historyExpanded ? "Thu gọn" : "Nhật ký"}
@@ -320,12 +320,12 @@ export default function DataImporterTableBody({
                         disabled={rowSaving}
                         className={cx(
                           "rounded px-2 py-0.5 text-xs font-medium text-white transition",
-                          rowSaving ? "cursor-not-allowed bg-blue-300" : "bg-blue-600 hover:bg-blue-700",
+                          rowSaving ? "cursor-not-allowed bg-[color:var(--ds-accent-muted)]" : "bg-[color:var(--ds-accent)] hover:bg-[color:var(--ds-accent-strong)]",
                         )}
                       >
                         {rowSaving ? "Đang lưu…" : "Cập nhật"}
                       </button>
-                      {rowError ? <span className="text-[11px] text-red-600">{rowError}</span> : null}
+                      {rowError ? <span className="text-[11px] text-[color:var(--ds-destructive)]">{rowError}</span> : null}
                     </div>
                   ) : (
                     <span className="text-[11px] text-[color:var(--ds-text-muted)]">Đã đồng bộ</span>
@@ -340,14 +340,14 @@ export default function DataImporterTableBody({
                       <button
                         type="button"
                         onClick={() => onRestoreSingle(row)}
-                        className="rounded bg-emerald-500 px-2 py-0.5 text-xs text-white hover:bg-emerald-600"
+                        className="rounded bg-[color:var(--ds-success)] px-2 py-0.5 text-xs text-white hover:opacity-90"
                       >
                         Khôi phục
                       </button>
                       <button
                         type="button"
                         onClick={() => onHardDeleteSingle(row)}
-                        className="rounded bg-red-500 px-2 py-0.5 text-xs text-white hover:bg-red-600"
+                        className="rounded bg-[color:var(--ds-destructive)] px-2 py-0.5 text-xs text-white hover:opacity-90"
                       >
                         Xóa vĩnh viễn
                       </button>
@@ -360,14 +360,14 @@ export default function DataImporterTableBody({
                       <button
                         type="button"
                         onClick={() => onDeleteSingle(row)}
-                        className="rounded bg-red-500 px-2 py-0.5 text-xs text-white hover:bg-red-600"
+                        className="rounded bg-[color:var(--ds-destructive)] px-2 py-0.5 text-xs text-white hover:opacity-90"
                       >
                         Đánh dấu xóa
                       </button>
                       <button
                         type="button"
                         onClick={() => onHardDeleteSingle(row)}
-                        className="rounded bg-red-700 px-2 py-0.5 text-xs text-white hover:bg-red-800"
+                        className="rounded bg-[color:var(--ds-destructive)] px-2 py-0.5 text-xs text-white hover:opacity-90"
                       >
                         Xóa vĩnh viễn
                       </button>
@@ -378,7 +378,7 @@ export default function DataImporterTableBody({
             </tr>
 
             {historyEnabled && historyExpanded ? (
-              <tr className="bg-blue-50/40">
+              <tr className="bg-[color:var(--ds-info-soft)]">
                 {selectionEnabled ? (
                   <td
                     className={cx("px-2 py-1", frozenOffsets.selection ? frozenCellClass : "")}
@@ -396,7 +396,7 @@ export default function DataImporterTableBody({
                         const timestampLabel = formatHistoryTimestamp(entry.ts);
                         const actorLabel = entry.actor || "system";
                         return (
-                          <div key={entry.id} className="rounded border border-blue-100 bg-[color:var(--ds-surface-card)] p-2 shadow-sm">
+                          <div key={entry.id} className="rounded border border-[color:var(--ds-callout-info-border)] bg-[color:var(--ds-surface-card)] p-2 shadow-sm">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[color:var(--ds-text-muted)]">
                               <span className="font-medium text-[color:var(--ds-text-primary)]">{timestampLabel}</span>
                               <span className="text-[color:var(--ds-text-muted)]">{`Bởi: ${actorLabel}`}</span>
@@ -409,10 +409,10 @@ export default function DataImporterTableBody({
                                 const afterLabel = isEmptyValue(change.after) ? "Trống" : change.after;
                                 const beforeClass = isEmptyValue(change.before)
                                   ? "italic text-[color:var(--ds-text-muted)]"
-                                  : "text-red-600 line-through decoration-red-400";
+                                  : "text-[color:var(--ds-destructive)] line-through decoration-[color:var(--ds-destructive)]";
                                 const afterClass = isEmptyValue(change.after)
                                   ? "italic text-[color:var(--ds-text-muted)]"
-                                  : "font-medium text-emerald-700";
+                                  : "font-medium text-[color:var(--ds-success-text)]";
                                 return (
                                   <li key={`${entry.id}-${changeIndex}`} className="flex flex-wrap items-start gap-2">
                                     <span className="min-w-[8rem] shrink-0 text-[color:var(--ds-text-muted)]">{label}</span>

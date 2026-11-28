@@ -51,7 +51,7 @@ export default function DataImporterTableResults({
 }) {
   return (
     <div
-      className="relative overflow-x-auto overflow-y-hidden rounded border bg-white dark:border-slate-700 dark:bg-slate-900/40"
+      className="relative overflow-x-auto overflow-y-hidden rounded border bg-[color:var(--ds-surface-card)]"
       tabIndex={0}
       aria-label="Vùng cuộn ngang của bảng danh sách tờ khai import"
     >

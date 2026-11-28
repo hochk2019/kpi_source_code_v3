@@ -176,7 +176,7 @@ export default function useDataImporterColumnConfig({ actor, isAdminRole }) {
       return (
         <span
           role="presentation"
-          className="absolute right-0 top-0 h-full w-2 cursor-col-resize select-none bg-transparent transition-colors hover:bg-blue-500/10"
+          className="absolute right-0 top-0 h-full w-2 cursor-col-resize select-none bg-transparent transition-colors hover:bg-[color:var(--ds-accent-soft)]"
           onMouseDown={(event) => handleColumnResizeStart(event, key)}
         />
       );

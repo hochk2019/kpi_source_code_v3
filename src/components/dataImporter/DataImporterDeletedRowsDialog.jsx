@@ -35,12 +35,12 @@ export default function DataImporterDeletedRowsDialog({
               </DialogDescription>
             </DialogHeader>
 
-            <div className="mt-2 text-sm text-gray-600">
+            <div className="mt-2 text-sm text-[color:var(--ds-text-secondary)]">
               Khoảng thời gian: {rangeLabel}
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium text-gray-700">
+              <span className="font-medium text-[color:var(--ds-text-primary)]">
                 Tổng số: {totalCount.toLocaleString("vi-VN")}
               </span>
               <StatusBadge tone="warning">
@@ -50,16 +50,16 @@ export default function DataImporterDeletedRowsDialog({
                 Xóa vĩnh viễn: {hardDeletedCount.toLocaleString("vi-VN")}
               </StatusBadge>
               {hardDeletedLoading ? (
-                <span className="text-xs text-gray-500">Đang tải danh sách xóa vĩnh viễn...</span>
+                <span className="text-xs text-[color:var(--ds-text-secondary)]">Đang tải danh sách xóa vĩnh viễn...</span>
               ) : null}
             </div>
 
             {hardDeletedError ? (
-              <div className="mt-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              <div className="mt-3 rounded border border-[color:var(--ds-destructive)] bg-[color:var(--ds-destructive-soft)] p-3 text-sm text-[color:var(--ds-destructive)]">
                 <p>{hardDeletedError}</p>
                 <button
                   type="button"
-                  className="mt-2 inline-flex items-center rounded border border-red-200 bg-white px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                  className="mt-2 inline-flex items-center rounded border border-[color:var(--ds-destructive)] bg-[color:var(--ds-surface-card)] px-3 py-1 text-xs font-medium text-[color:var(--ds-destructive)] hover:bg-[color:var(--ds-destructive-soft)]"
                   onClick={onRetry}
                   disabled={hardDeletedLoading}
                 >
@@ -77,7 +77,7 @@ export default function DataImporterDeletedRowsDialog({
             >
               <div className="mt-4 rounded border">
                 <table className={`min-w-full text-sm ${tableClassName}`.trim()}>
-                  <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+                  <thead className="bg-[color:var(--ds-surface-muted)] text-left text-xs uppercase tracking-wide text-[color:var(--ds-text-secondary)]">
                     <tr>
                       <th className="px-3 py-2">Số tờ khai</th>
                       <th className="px-3 py-2">Nhánh</th>
@@ -91,19 +91,19 @@ export default function DataImporterDeletedRowsDialog({
                   </thead>
                   <tbody>
                     {entries.map((entry) => (
-                      <tr key={entry.key} className="border-b border-gray-100 last:border-b-0">
-                        <td className="whitespace-nowrap px-3 py-2 font-medium text-gray-900">
+                      <tr key={entry.key} className="border-b border-[color:var(--ds-border-subtle)] last:border-b-0">
+                        <td className="whitespace-nowrap px-3 py-2 font-medium text-[color:var(--ds-text-primary)]">
                           {entry.soTk || "Không rõ"}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-gray-700">{entry.branch || "-"}</td>
-                        <td className="whitespace-nowrap px-3 py-2 text-gray-700">{entry.mst || "-"}</td>
-                        <td className="px-3 py-2 text-gray-700">{entry.company || "-"}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-[color:var(--ds-text-primary)]">{entry.branch || "-"}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-[color:var(--ds-text-primary)]">{entry.mst || "-"}</td>
+                        <td className="px-3 py-2 text-[color:var(--ds-text-primary)]">{entry.company || "-"}</td>
                         <td className="whitespace-nowrap px-3 py-2">
                           <StatusBadge tone={entry.tone}>{entry.typeLabel}</StatusBadge>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-gray-700">{entry.dateLabel || "-"}</td>
-                        <td className="whitespace-nowrap px-3 py-2 text-gray-700">{entry.deletedAtLabel || "-"}</td>
-                        <td className="whitespace-nowrap px-3 py-2 text-gray-700">{entry.deletedByLabel}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-[color:var(--ds-text-primary)]">{entry.dateLabel || "-"}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-[color:var(--ds-text-primary)]">{entry.deletedAtLabel || "-"}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-[color:var(--ds-text-primary)]">{entry.deletedByLabel}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -111,7 +111,7 @@ export default function DataImporterDeletedRowsDialog({
               </div>
             </ScrollArea>
           ) : (
-            <p className="mt-4 px-6 pb-6 text-sm text-gray-500">
+            <p className="mt-4 px-6 pb-6 text-sm text-[color:var(--ds-text-secondary)]">
               {hardDeletedLoading
                 ? "Đang tải dữ liệu tờ khai đã xóa..."
                 : "Không có tờ khai nào phù hợp với điều kiện lọc hiện tại."}

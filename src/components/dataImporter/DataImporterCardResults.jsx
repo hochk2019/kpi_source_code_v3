@@ -83,61 +83,61 @@ export default function DataImporterCardResults({
           return (
             <div
               key={`${rowKey}_${index}`}
-              className="flex flex-col gap-3 rounded border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-900/70"
+              className="flex flex-col gap-3 rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] p-4 shadow-sm transition hover:shadow-md"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
                   {!hiddenColumns.has("date") ? (
-                    <div className="text-xs text-gray-500 dark:text-gray-300">
+                    <div className="text-xs text-[color:var(--ds-text-secondary)]">
                       {formatDisplayDate(row.date || row.raw_date || "")}
                     </div>
                   ) : null}
 
-                  <div className="flex flex-wrap items-center gap-1 text-sm font-semibold text-gray-800 dark:text-gray-100">
+                  <div className="flex flex-wrap items-center gap-1 text-sm font-semibold text-[color:var(--ds-text-primary)]">
                     <span>{row.so_tk_full || row.so_tk || ""}</span>
                     {row.so_tk_suffix ? (
-                      <span className="text-[10px] uppercase text-gray-400">{row.so_tk_suffix}</span>
+                      <span className="text-[10px] uppercase text-[color:var(--ds-text-muted)]">{row.so_tk_suffix}</span>
                     ) : null}
                     {hasPendingDiff && !rowReadOnly ? (
-                      <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
+                      <span className="rounded bg-[color:var(--ds-info-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[color:var(--ds-info)]">
                         Chưa lưu
                       </span>
                     ) : null}
                     {row.reviewed ? (
-                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                      <span className="rounded bg-[color:var(--ds-success-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[color:var(--ds-success-text)]">
                         Đã rà soát
                       </span>
                     ) : null}
                   </div>
 
-                  <div className="flex flex-wrap gap-1 text-[10px] text-gray-500 dark:text-gray-400">
+                  <div className="flex flex-wrap gap-1 text-[10px] text-[color:var(--ds-text-secondary)]">
                     {updatedKeySet.has(rowKey) ? (
-                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-medium text-emerald-700">Cập nhật</span>
+                      <span className="rounded bg-[color:var(--ds-success-soft)] px-1.5 py-0.5 font-medium text-[color:var(--ds-success-text)]">Cập nhật</span>
                     ) : null}
                     {coMismatchKeySet.has(rowKey) ? (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-700">CO lệch</span>
+                      <span className="rounded bg-[color:var(--ds-warning-soft)] px-1.5 py-0.5 font-medium text-[color:var(--ds-warning-text)]">CO lệch</span>
                     ) : null}
                     {duplicate11KeeperSet.has(rowKey) ? (
-                      <span className="rounded bg-sky-100 px-1.5 py-0.5 font-medium text-sky-700">Giữ mới nhất</span>
+                      <span className="rounded bg-[color:var(--ds-info-soft)] px-1.5 py-0.5 font-medium text-[color:var(--ds-info)]">Giữ mới nhất</span>
                     ) : null}
                     {duplicate11DuplicatesSet.has(rowKey) ? (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-700">Trùng 11 số</span>
+                      <span className="rounded bg-[color:var(--ds-warning-soft)] px-1.5 py-0.5 font-medium text-[color:var(--ds-warning-text)]">Trùng 11 số</span>
                     ) : null}
                     {row.duplicate_review_pending ? (
-                      <span className="rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-700">Cần xem lại</span>
+                      <span className="rounded bg-[color:var(--ds-destructive-soft)] px-1.5 py-0.5 font-medium text-[color:var(--ds-destructive)]">Cần xem lại</span>
                     ) : null}
                     {rowReadOnly ? (
-                      <span className="rounded bg-gray-200 px-1.5 py-0.5 font-medium text-gray-600">{readOnlyLabel}</span>
+                      <span className="rounded bg-[color:var(--ds-surface-muted)] px-1.5 py-0.5 font-medium text-[color:var(--ds-text-secondary)]">{readOnlyLabel}</span>
                     ) : null}
                   </div>
 
                   {!hiddenColumns.has("mst") ? (
-                    <div className="text-sm text-gray-600 dark:text-gray-200">{row.mst || "Chưa có MST"}</div>
+                    <div className="text-sm text-[color:var(--ds-text-secondary)]">{row.mst || "Chưa có MST"}</div>
                   ) : null}
                 </div>
 
                 {selectionEnabled ? (
-                  <label className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-300">
+                  <label className="flex items-center gap-2 text-xs text-[color:var(--ds-text-secondary)]">
                     <input
                       type="checkbox"
                       checked={selectedKeys.includes(rowKey)}
@@ -149,10 +149,10 @@ export default function DataImporterCardResults({
                 ) : null}
               </div>
 
-              <div className="grid gap-2 text-sm text-gray-700 dark:text-gray-200 sm:grid-cols-2">
+              <div className="grid gap-2 text-sm text-[color:var(--ds-text-primary)] sm:grid-cols-2">
                 {!hiddenColumns.has("company") ? (
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-secondary)]">
                       Công ty
                     </div>
                     <div>{row.cong_ty || "—"}</div>
@@ -161,7 +161,7 @@ export default function DataImporterCardResults({
 
                 {!hiddenColumns.has("type") ? (
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-secondary)]">
                       Loại hình
                     </div>
                     <div>{row.loai_hinh || "—"}</div>
@@ -170,7 +170,7 @@ export default function DataImporterCardResults({
 
                 {!hiddenColumns.has("items") ? (
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-secondary)]">
                       Mục hàng
                     </div>
                     <div>{row.muc_hang ?? "—"}</div>
@@ -179,16 +179,16 @@ export default function DataImporterCardResults({
 
                 {!hiddenColumns.has("co") ? (
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-secondary)]">
                       C/O
                     </div>
-                    <div className="font-medium text-emerald-600">{getCoDisplay?.(row) ?? "—"}</div>
+                    <div className="font-medium text-[color:var(--ds-success)]">{getCoDisplay?.(row) ?? "—"}</div>
                   </div>
                 ) : null}
 
                 {!hiddenColumns.has("staff") ? (
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-secondary)]">
                       Nhân viên
                     </div>
                     {rowReadOnly || !StaffComboboxComponent ? (
@@ -206,7 +206,7 @@ export default function DataImporterCardResults({
 
                 {!hiddenColumns.has("team") ? (
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-secondary)]">
                       Tổ đội
                     </div>
                     {rowReadOnly || !TeamComboboxComponent ? (
@@ -223,7 +223,7 @@ export default function DataImporterCardResults({
 
                 {!hiddenColumns.has("agency") ? (
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-secondary)]">
                       Đại lý
                     </div>
                     {rowReadOnly || !AgencyComboboxComponent ? (
@@ -244,7 +244,7 @@ export default function DataImporterCardResults({
 
                 {!hiddenColumns.has("licenses") ? (
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-secondary)]">
                       Số lượng GP
                     </div>
                     {rowReadOnly ? (
@@ -264,7 +264,7 @@ export default function DataImporterCardResults({
 
                 {!hiddenColumns.has("kpi") ? (
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-secondary)]">
                       KPI
                     </div>
                     <div>{getKpiDisplay?.(row) ?? "-"}</div>
@@ -273,7 +273,7 @@ export default function DataImporterCardResults({
 
                 {!hiddenColumns.has("status") ? (
                   <div className="sm:col-span-2">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-secondary)]">
                       Trạng thái
                     </div>
                     {renderStatusDisplay(row)}
@@ -281,7 +281,7 @@ export default function DataImporterCardResults({
                 ) : null}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[color:var(--ds-text-secondary)]">
                 {historyEnabled ? (
                   renderButton(
                     {
@@ -300,7 +300,7 @@ export default function DataImporterCardResults({
 
                 {updateEnabled ? (
                   rowReadOnly ? (
-                    <span className="text-[11px] text-gray-400" title={readOnlyLabel || undefined}>
+                    <span className="text-[11px] text-[color:var(--ds-text-muted)]" title={readOnlyLabel || undefined}>
                       {readOnlyStatus}
                     </span>
                   ) : canSaveRow ? (
@@ -315,7 +315,7 @@ export default function DataImporterCardResults({
                       rowSaving ? "Đang lưu…" : "Cập nhật",
                     )
                   ) : (
-                    <span className="text-[11px] text-gray-400">Đã đồng bộ</span>
+                    <span className="text-[11px] text-[color:var(--ds-text-muted)]">Đã đồng bộ</span>
                   )
                 ) : null}
 
@@ -333,16 +333,16 @@ export default function DataImporterCardResults({
                 ) : null}
 
                 {hasPendingDiff && !rowReadOnly ? (
-                  <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                  <span className="rounded-full bg-[color:var(--ds-info-soft)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--ds-info)]">
                     Có chỉnh sửa chờ lưu
                   </span>
                 ) : null}
 
-                {rowError ? <span className="text-[11px] text-red-600">{rowError}</span> : null}
+                {rowError ? <span className="text-[11px] text-[color:var(--ds-destructive)]">{rowError}</span> : null}
               </div>
 
               {historyEnabled && historyExpanded ? (
-                <div className="space-y-2 rounded border border-blue-100 bg-blue-50/60 p-3 text-xs text-gray-700 dark:border-blue-500/40 dark:bg-slate-900/60 dark:text-gray-200">
+                <div className="space-y-2 rounded border border-[color:var(--ds-callout-info-border)] bg-[color:var(--ds-info-soft)] p-3 text-xs text-[color:var(--ds-text-primary)]">
                   {historyList.length > 0 ? (
                     historyList.map((entry) => {
                       const timestampLabel = formatHistoryTimestamp?.(entry.ts);
@@ -351,10 +351,10 @@ export default function DataImporterCardResults({
                       return (
                         <div
                           key={entry.id}
-                          className="rounded border border-blue-200 bg-white p-2 shadow-sm dark:border-blue-500/30 dark:bg-slate-900/80"
+                          className="rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] p-2 shadow-sm"
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-300">
-                            <span className="font-medium text-gray-700 dark:text-gray-200">{timestampLabel}</span>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[color:var(--ds-text-secondary)]">
+                            <span className="font-medium text-[color:var(--ds-text-primary)]">{timestampLabel}</span>
                             <span>{`Bởi: ${actorLabel}`}</span>
                           </div>
                           <ul className="mt-2 space-y-1">
@@ -367,20 +367,20 @@ export default function DataImporterCardResults({
                               const beforeLabel = beforeEmpty ? "Trống" : change.before;
                               const afterLabel = afterEmpty ? "Trống" : change.after;
                               const beforeClass = beforeEmpty
-                                ? "text-gray-400 italic"
-                                : "text-red-600 line-through decoration-red-400";
+                                ? "text-[color:var(--ds-text-muted)] italic"
+                                : "text-[color:var(--ds-destructive)] line-through decoration-[color:var(--ds-destructive)]";
                               const afterClass = afterEmpty
-                                ? "text-gray-500 italic"
-                                : "text-emerald-700 font-medium";
+                                ? "text-[color:var(--ds-text-secondary)] italic"
+                                : "text-[color:var(--ds-success-text)] font-medium";
 
                               return (
                                 <li key={`${entry.id}-${idx}`} className="flex flex-wrap items-start gap-2">
-                                  <span className="min-w-[8rem] shrink-0 text-gray-500 dark:text-gray-300">
+                                  <span className="min-w-[8rem] shrink-0 text-[color:var(--ds-text-secondary)]">
                                     {label}
                                   </span>
                                   <span className="flex flex-wrap items-center gap-1">
                                     <span className={beforeClass}>{beforeLabel}</span>
-                                    <span className="text-gray-400">→</span>
+                                    <span className="text-[color:var(--ds-text-muted)]">→</span>
                                     <span className={afterClass}>{afterLabel}</span>
                                   </span>
                                 </li>
@@ -391,7 +391,7 @@ export default function DataImporterCardResults({
                       );
                     })
                   ) : (
-                    <div className="rounded border border-dashed border-gray-300 bg-white p-3 text-center text-gray-500 dark:border-slate-700 dark:bg-slate-900/80">
+                    <div className="rounded border border-dashed border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] p-3 text-center text-[color:var(--ds-text-secondary)]">
                       Chưa có nhật ký chỉnh sửa.
                     </div>
                   )}
@@ -401,7 +401,7 @@ export default function DataImporterCardResults({
           );
         })
       ) : (
-        <div className="col-span-full rounded border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-500 dark:border-slate-700 dark:bg-slate-900/40 dark:text-gray-300">
+        <div className="col-span-full rounded border border-dashed border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] p-6 text-center text-sm text-[color:var(--ds-text-secondary)]">
           Không có dữ liệu
         </div>
       )}

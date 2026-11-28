@@ -5,27 +5,27 @@ function cx(...classes) {
 }
 
 const DATA_COLUMNS = [
-  { key: "date", frozen: true, className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300" },
+  { key: "date", frozen: true, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
   {
     key: "declaration",
     frozen: true,
-    className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap",
+    className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)] whitespace-nowrap",
   },
   {
     key: "mst",
     frozen: true,
-    className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap",
+    className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)] whitespace-nowrap",
   },
-  { key: "company", frozen: false, className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300" },
-  { key: "type", frozen: false, className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300" },
-  { key: "co", frozen: false, className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300" },
-  { key: "items", frozen: false, className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300" },
-  { key: "staff", frozen: false, className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300" },
-  { key: "team", frozen: false, className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300" },
-  { key: "agency", frozen: false, className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300" },
-  { key: "status", frozen: false, className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300" },
-  { key: "licenses", frozen: false, className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300" },
-  { key: "kpi", frozen: false, className: "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300" },
+  { key: "company", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
+  { key: "type", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
+  { key: "co", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
+  { key: "items", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
+  { key: "staff", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
+  { key: "team", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
+  { key: "agency", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
+  { key: "status", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
+  { key: "licenses", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
+  { key: "kpi", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
 ];
 
 export default function DataImporterTableHeader({
@@ -46,12 +46,12 @@ export default function DataImporterTableHeader({
     column.frozen ? getFrozenStyle(column.key) || getColumnStyle(column.key) : getColumnStyle(column.key);
 
   return (
-    <thead className="bg-gray-50 text-left dark:bg-slate-900">
+    <thead className="bg-[color:var(--ds-surface-muted)] text-left">
       <tr>
         {selectionEnabled ? (
           <th
             className={cx(
-              "relative px-2 py-1 font-semibold text-gray-600 dark:text-gray-300",
+              "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]",
               frozenOffsets.selection ? frozenHeaderClass : "",
             )}
             style={getFrozenStyle("selection") || getColumnStyle("selection")}
@@ -77,7 +77,7 @@ export default function DataImporterTableHeader({
         {historyEnabled ? (
           <th
             ref={(node) => registerHeaderRef("history", node)}
-            className="relative px-2 py-1 text-left font-semibold text-gray-600 dark:text-gray-300"
+            className="relative px-2 py-1 text-left font-semibold text-[color:var(--ds-text-secondary)]"
             style={getColumnStyle("history")}
           >
             <div className="flex items-center justify-between gap-2 pr-3">
@@ -90,7 +90,7 @@ export default function DataImporterTableHeader({
         {updateEnabled ? (
           <th
             ref={(node) => registerHeaderRef("update", node)}
-            className="relative px-2 py-1 text-left font-semibold text-gray-600 dark:text-gray-300"
+            className="relative px-2 py-1 text-left font-semibold text-[color:var(--ds-text-secondary)]"
             style={getColumnStyle("update")}
           >
             <div className="flex items-center justify-between gap-2 pr-3">
@@ -101,7 +101,7 @@ export default function DataImporterTableHeader({
         ) : null}
 
         {deleteEnabled ? (
-          <th className="px-2 py-1 text-left font-semibold text-gray-600 dark:text-gray-300">Xóa / Khôi phục</th>
+          <th className="px-2 py-1 text-left font-semibold text-[color:var(--ds-text-secondary)]">Xóa / Khôi phục</th>
         ) : null}
       </tr>
     </thead>

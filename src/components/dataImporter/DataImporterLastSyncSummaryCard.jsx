@@ -36,18 +36,17 @@ export default function DataImporterLastSyncSummaryCard({
     return null;
   }
 
-  const borderColor = stale ? "border-amber-300" : "border-emerald-200";
-  const bgColor = stale ? "bg-amber-50" : "bg-emerald-50";
-  const textColor = stale ? "text-amber-700" : "text-emerald-700";
-  const headingColor = stale ? "text-amber-800" : "text-emerald-800";
+  const bgColor = stale ? "bg-[color:var(--ds-warning-soft)]" : "bg-[color:var(--ds-success-soft)]";
+  const textColor = stale ? "text-[color:var(--ds-warning-text)]" : "text-[color:var(--ds-success-text)]";
+  const headingColor = stale ? "text-[color:var(--ds-warning-text)]" : "text-[color:var(--ds-success-text)]";
 
   return (
-    <div className={`rounded border p-2 text-xs ${borderColor} ${bgColor} ${textColor}`}>
+    <div className={`rounded border border-[color:var(--ds-border-subtle)] p-2 text-xs ${bgColor} ${textColor}`}>
       <div className={`font-medium ${headingColor}`}>
         {stale ? "Cảnh báo: dữ liệu đồng bộ đã cũ" : "Kết quả đồng bộ gần nhất"}
       </div>
       {stale && (
-        <div className="mt-1 text-amber-600">
+        <div className="mt-1 text-[color:var(--ds-warning)]">
           Dữ liệu được đồng bộ cách đây {staleDuration}. Hãy đồng bộ lại để đảm bảo dữ liệu mới nhất.
         </div>
       )}

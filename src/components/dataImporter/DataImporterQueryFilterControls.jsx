@@ -188,7 +188,7 @@ export default function DataImporterQueryFilterControls({
               </label>
             ) : null}
             {coFilterActive ? (
-              <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+              <p className="text-xs font-medium text-[color:var(--ds-success-text)]">
                 Đáp ứng C/O: {coFilterMatches} tờ khai
               </p>
             ) : null}

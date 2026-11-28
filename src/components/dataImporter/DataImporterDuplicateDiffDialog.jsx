@@ -42,7 +42,7 @@ export default function DataImporterDuplicateDiffDialog({
           <div className="space-y-3 text-sm">
             <div className="grid gap-3 text-xs md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
               <label className="flex flex-col gap-1">
-                <span className="font-medium text-gray-600 dark:text-gray-300">Bản tham chiếu</span>
+                <span className="font-medium text-[color:var(--ds-text-secondary)]">Bản tham chiếu</span>
                 <select
                   className="rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-2 py-1 text-sm"
                   value={duplicateDiffBaseItem?.key || ""}
@@ -57,7 +57,7 @@ export default function DataImporterDuplicateDiffDialog({
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="font-medium text-gray-600 dark:text-gray-300">Bản so sánh</span>
+                <span className="font-medium text-[color:var(--ds-text-secondary)]">Bản so sánh</span>
                 <select
                   className="rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-2 py-1 text-sm"
                   value={duplicateDiffCompareItem?.key || ""}
@@ -89,7 +89,7 @@ export default function DataImporterDuplicateDiffDialog({
                   Nhóm: <strong className="text-[color:var(--ds-text-primary)]">{duplicateDiffGroupLabel}</strong> • Tổng{" "}
                   {duplicateDiffGroup?.total?.toLocaleString?.("vi-VN") || duplicateDiffGroup?.items?.length || 0} bản ghi
                 </span>
-                <span className="font-medium text-emerald-600 dark:text-emerald-300">
+                <span className="font-medium text-[color:var(--ds-success)]">
                   {duplicateDiffChangedCount.toLocaleString("vi-VN") || 0} trường khác nhau
                 </span>
               </div>
@@ -113,7 +113,7 @@ export default function DataImporterDuplicateDiffDialog({
                               <tr
                                 key={`diff-row-${group.title}-${row.key}`}
                                 className={`border-b border-[color:var(--ds-border-subtle)] last:border-b-0 ${
-                                  row.changed ? "bg-amber-50 dark:bg-amber-500/10" : "bg-[color:var(--ds-surface-card)]"
+                                  row.changed ? "bg-[color:var(--ds-warning-soft)]" : "bg-[color:var(--ds-surface-card)]"
                                 }`}
                               >
                                 <td className="whitespace-nowrap px-2 py-1 font-medium text-[color:var(--ds-text-secondary)]">

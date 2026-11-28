@@ -1,3 +1,11 @@
+## Handoff — 28/11/2026 — Task 3.1 Tờ khai Danh sách xong, commit cuối phiên
+
+- Done: làm mới toàn bộ surface Tờ khai Danh sách (ImportListTab + 14 file dataImporter) theo direction C — 142 lớp màu cứng -> token ds-*, xóa dark: overrides thủ công, badge semantic, shadow token hóa. Guard tĩnh mới chặn regression. Chi tiết: .kiro/specs/ui-refresh-2026/progress.md (mục đầu tiên).
+- Verify: guard 821/821, suite dataImporter 972/972, typecheck/lint xanh, build:safe PASS 3/3, grep gates 0 hits/83 files, measure-shell 60 PASS 0 FAIL, 4 ảnh after đã xem bằng mắt (light+dark x 1440+390, không tràn ngang).
+- Risk: thấp, chỉ lớp trình bày. Màu badge trong bảng dịu hơn trước — Lan xem thực tế khi dùng.
+- Decision: công việc nghiệp vụ treo theo yêu cầu Lan: cng-lr2, cng-wmn, cng-7ft6.8 — để sau.
+- Next: task 3.2 — Tờ khai Nhập dữ liệu + Cài đặt (importWizard/*, settings/*). Mở phiên mới: "tiếp tục Phase 3 — task 3.2".
+
 ## Handoff 28/11/2026 — Slice A4 (cng-s0fn) xong: khung ReportCenterPanel theo direction C
 
 - Done: ReportCenterPanel het theme Lumina Ivory — subhead phang ds-* tokens, copy tieng Viet, mobile 390px khong vo; ride-along copy "Mở Báo cáo KPI" o panel dieu chinh. Da dong bead cng-s0fn. Ledger chi tiet: .kiro/specs/ui-refresh-2026/progress.md muc "Slice A4".

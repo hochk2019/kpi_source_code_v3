@@ -31,7 +31,7 @@ export function DeclarationStatusDisplay({
         {status.label}
       </StatusBadge>
       {withDetail && status.detail ? (
-        <span className="text-[11px] text-gray-500 dark:text-gray-400">{status.detail}</span>
+        <span className="text-[11px] text-[color:var(--ds-text-secondary)]">{status.detail}</span>
       ) : null}
     </div>
   );
