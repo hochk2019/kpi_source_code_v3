@@ -2,7 +2,7 @@
 
 Entries are newest first. Each finished task pastes the last lines of its verify commands here.
 
-## A1 — Period rules as pure functions — xong 30/11/2026 (bead cng-itgs.1)
+## A1 — Period rules as pure functions — xong 30/11/2026 (bead cng-itgs.1, commit `ebbe72a`; spec baseline commit `06e3e14`)
 
 - Done: tạo `server-v4/src/modules/mst-assignments/mstPeriodRules.ts` (135 dòng) + `tests/server-v4/mstPeriodRules.test.js` (245 dòng, 33 test) — đủ 8 hàm theo design mục 3, chỉ import `normalizePersonName` từ `./mstAssignmentChanges.js`, không DB không đồng hồ (`today` là tham số; không `Date.now`, không `new Date()` trống — chỉ `new Date(Date.UTC(...) ± n*86400000)`). Test bao phủ đủ 14/14 dòng bảng 3.1 + 7/7 dòng bảng 3.2 (today = 2026-11-28 truyền làm tham số) + các dòng explicit dayBefore/dayAfter/periodsOverlap/containsDate/findOverlappingPairs/isRegistrableTaxCode theo tasks.md. Triển khai giao cho coder sub-agent theo đúng tinh thần Lan yêu cầu; phiên chính re-verify độc lập (chạy lại mọi lệnh, đọc review 2 file) theo AGENTS.md mục 10. TDD: test file viết trước — RED đúng lỗi module-not-found — rồi implement theo 3 slice (helpers 10 pass / +resolveAssignee 24 pass / +summarize+isRegistrable 33 pass), mỗi slice chạy test xác nhận đỏ-đúng-chỗ trước khi xanh.
 - Verify (chạy lại độc lập trong phiên chính):
