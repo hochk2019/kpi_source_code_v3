@@ -27,6 +27,11 @@ const READ_MST_HISTORY_SQL =
   'SELECT id, tax_code, event_type, payload, actor_username, occurred_at ' +
   'FROM mst_assignment_events ORDER BY occurred_at DESC, id DESC LIMIT $1';
 
+// Lịch sử của một MST lọc ngay trong SQL (design 4.3): tránh đọc 500 sự kiện mới nhất của cả bảng rồi lọc trong bộ nhớ.
+const READ_MST_HISTORY_FOR_TAX_CODE_SQL =
+  'SELECT id, tax_code, event_type, payload, actor_username, occurred_at ' +
+  'FROM mst_assignment_events WHERE tax_code = $1 ORDER BY occurred_at DESC, id DESC LIMIT $2';
+
 type MstEventRow = {
   id?: unknown;
   tax_code?: unknown;
@@ -87,25 +92,38 @@ export class PostgresMstAssignmentAsyncReader implements MstAssignmentAsyncReade
   async readHistoryEntries(limit = 500): Promise<unknown[]> {
     try {
       const result = await this.pool.query<MstEventRow>(READ_MST_HISTORY_SQL, [limit]);
-      return (result.rows ?? []).map((row) => {
-        const payload = (row.payload && typeof row.payload === 'object' ? row.payload : {}) as Record<string, unknown>;
-        return {
-          id: `mst-evt-${row.id}`,
-          mst: normalizeText(row.tax_code),
-          field: normalizeText(payload.field),
-          from: normalizeText(payload.from),
-          to: normalizeText(payload.to),
-          actor: normalizeText(row.actor_username),
-          timestamp: row.occurred_at instanceof Date ? row.occurred_at.toISOString() : normalizeText(row.occurred_at),
-          rowKey: normalizeText(payload.rowKey),
-          type: normalizeText(row.event_type),
-        };
-      });
+      return (result.rows ?? []).map(mapHistoryEventRow);
     } catch (error) {
       console.error('[mst-assignments] history read failed', error instanceof Error ? error.message : error);
       return [];
     }
   }
+
+  async readHistoryEntriesForTaxCode(taxCode: string, limit = 500): Promise<unknown[]> {
+    try {
+      const result = await this.pool.query<MstEventRow>(READ_MST_HISTORY_FOR_TAX_CODE_SQL, [taxCode, limit]);
+      return (result.rows ?? []).map(mapHistoryEventRow);
+    } catch (error) {
+      console.error('[mst-assignments] history read failed', error instanceof Error ? error.message : error);
+      return [];
+    }
+  }
+}
+
+// Phép chiếu một dòng sự kiện sang dạng `mst_history_v1` — dùng chung cho đường đọc toàn bảng và đọc theo MST.
+function mapHistoryEventRow(row: MstEventRow): unknown {
+  const payload = (row.payload && typeof row.payload === 'object' ? row.payload : {}) as Record<string, unknown>;
+  return {
+    id: `mst-evt-${row.id}`,
+    mst: normalizeText(row.tax_code),
+    field: normalizeText(payload.field),
+    from: normalizeText(payload.from),
+    to: normalizeText(payload.to),
+    actor: normalizeText(row.actor_username),
+    timestamp: row.occurred_at instanceof Date ? row.occurred_at.toISOString() : normalizeText(row.occurred_at),
+    rowKey: normalizeText(payload.rowKey),
+    type: normalizeText(row.event_type),
+  };
 }
 
 function normalizeText(value: unknown): string {

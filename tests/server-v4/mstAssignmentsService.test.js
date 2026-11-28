@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { MstAssignmentsRepository } from '../../server-v4/src/modules/mst-assignments/MstAssignmentsRepository.ts';
 import { MstAssignmentsService } from '../../server-v4/src/modules/mst-assignments/mstAssignmentsService.ts';
 
 // v4-save-paths 8.11: quyền và luồng ghi gán MST ở tầng service (store và bộ đọc giả).
@@ -87,5 +88,88 @@ describe('MstAssignmentsService.listHistory', () => {
   it('bộ đọc không có lịch sử (chế độ lưu dự phòng): danh sách rỗng', async () => {
     const { service } = createService({ withHistory: false });
     expect(await service.listHistory(STAFF, {})).toEqual({ history: [] });
+  });
+});
+
+// mst-assignment-periods A4 (design 4.2): /resolve đi theo luật giai đoạn — roster chưa có nên tổ lấy theo giai đoạn.
+describe('MstAssignmentsService.resolveAssignment (mst-assignment-periods A4)', () => {
+  const ENDED_ROW = {
+    mst: '0999000011', company: 'Công ty Test', person_import: 'Nguyễn Thị Hương', person_export: 'Trần Văn Minh',
+    team: 'Tổ 1', effective_from: '2026-01-01', effective_to: '2026-06-30', status: 'assigned',
+  };
+  const createResolveService = (rows) => {
+    const reader = { readMstAssignmentRows: vi.fn(async () => rows) };
+    return new MstAssignmentsService(new MstAssignmentsRepository(reader));
+  };
+
+  it('ngày nằm trong một giai đoạn đã kết thúc: trả về giai đoạn đó, assignee.reason ok, mặc định hướng import', async () => {
+    const service = createResolveService([ENDED_ROW]);
+
+    const result = await service.resolveAssignment({ mst: '0999000011', date: '2026-03-10' });
+
+    expect(result).toEqual({
+      assignment: ENDED_ROW,
+      assignee: { staff: 'Nguyễn Thị Hương', team: 'Tổ 1', reason: 'ok' },
+    });
+  });
+
+  it('ngày sau một giai đoạn đã kết thúc, không có giai đoạn khác: assignment null, assignee.reason no_period', async () => {
+    const service = createResolveService([ENDED_ROW]);
+
+    const result = await service.resolveAssignment({ mst: '0999000011', date: '2026-07-15' });
+
+    expect(result).toEqual({
+      assignment: null,
+      assignee: { staff: '', team: '', reason: 'no_period' },
+    });
+  });
+
+  it('direction export trên giai đoạn không có người export: assignee.staff rỗng, reason no_person', async () => {
+    const service = createResolveService([{ ...ENDED_ROW, person_export: '' }]);
+
+    const result = await service.resolveAssignment({ mst: '0999000011', date: '2026-03-10', direction: 'export' });
+
+    expect(result.assignment).toEqual({ ...ENDED_ROW, person_export: '' });
+    expect(result.assignee).toEqual({ staff: '', team: '', reason: 'no_person' });
+  });
+
+  it('direction export trên giai đoạn có người export: lấy người export', async () => {
+    const service = createResolveService([ENDED_ROW]);
+
+    const result = await service.resolveAssignment({ mst: '0999000011', date: '2026-03-10', direction: 'export' });
+
+    expect(result.assignee).toEqual({ staff: 'Trần Văn Minh', team: 'Tổ 1', reason: 'ok' });
+  });
+});
+
+// mst-assignment-periods A4 (design 4.3): /history?mst= đọc theo MST ngay trong SQL khi bộ đọc hỗ trợ.
+describe('MstAssignmentsService.listHistory theo MST (mst-assignment-periods A4)', () => {
+  const createHistoryService = () => {
+    const reader = {
+      readMstAssignmentRows: vi.fn(async () => []),
+      readHistoryEntries: vi.fn(async () => HISTORY),
+      readHistoryEntriesForTaxCode: vi.fn(async () => [HISTORY[1]]),
+    };
+    const repository = { listAssignments: vi.fn(async () => []), resolveAssignment: vi.fn(async () => null) };
+    return { reader, service: new MstAssignmentsService(repository, undefined, reader) };
+  };
+
+  it('có mst và bộ đọc hỗ trợ: gọi readHistoryEntriesForTaxCode với MST đã chuẩn hóa, không gọi readHistoryEntries', async () => {
+    const { service, reader } = createHistoryService();
+
+    expect(await service.listHistory(STAFF, { mst: '0999000011' })).toEqual({ history: [HISTORY[1]] });
+    expect(reader.readHistoryEntriesForTaxCode).toHaveBeenCalledWith('0999000011', 500);
+    expect(reader.readHistoryEntries).not.toHaveBeenCalled();
+
+    await service.listHistory(STAFF, { mst: '0101-234567', limit: '20' });
+    expect(reader.readHistoryEntriesForTaxCode).toHaveBeenLastCalledWith('0101234567', 20);
+  });
+
+  it('không có mst: vẫn gọi readHistoryEntries như cũ, không gọi readHistoryEntriesForTaxCode', async () => {
+    const { service, reader } = createHistoryService();
+
+    expect(await service.listHistory(STAFF, {})).toEqual({ history: HISTORY });
+    expect(reader.readHistoryEntries).toHaveBeenCalledWith(500);
+    expect(reader.readHistoryEntriesForTaxCode).not.toHaveBeenCalled();
   });
 });

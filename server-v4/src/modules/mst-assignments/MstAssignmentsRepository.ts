@@ -1,4 +1,5 @@
 import type { MstAssignmentAsyncReader } from './mstAssignmentAsyncReader.js';
+import { containsDate, resolveAssignee, type Assignee } from './mstPeriodRules.js';
 import { normalizeMst, normalizeStr, toIsoDate } from '../../legacy/legacy-normalizers.js';
 
 export type MstAssignment = {
@@ -33,32 +34,36 @@ export class MstAssignmentsRepository {
     return sanitized.filter((row) => row.mst === targetMst);
   }
 
-  async resolveAssignment(mst: string, date?: string): Promise<MstAssignment | null> {
+  /**
+   * Giai đoạn phụ trách một MST tại ngày khai theo luật giai đoạn (design 4.2): `assignment` là giai đoạn
+   * chứa ngày đó (bắt đầu muộn nhất thắng khi chồng lấn, R1.4) hoặc null; `assignee` do `resolveAssignee`
+   * quyết định. Roster chưa có trong module này nên truyền rỗng — tổ lấy theo giai đoạn.
+   */
+  async resolveAssignment(
+    mst: string,
+    date?: string,
+    isExport = false,
+  ): Promise<{ assignment: MstAssignment | null; assignee: Assignee }> {
     const targetMst = normalizeMst(mst);
-    if (!targetMst) {
-      return null;
-    }
-
-    const matches = await this.listAssignments({ mst: targetMst });
-    if (!matches.length) {
-      return null;
-    }
-
-    const targetTime = date ? new Date(date).getTime() : Number.POSITIVE_INFINITY;
-    const ranked = matches
-      .map((row) => {
-        const effectiveFrom = row.effective_from ? new Date(row.effective_from).getTime() : Number.NEGATIVE_INFINITY;
-        const rank =
-          effectiveFrom <= targetTime
-            ? targetTime - effectiveFrom
-            : Number.POSITIVE_INFINITY - effectiveFrom;
-
-        return { row, rank };
-      })
-      .sort((left, right) => left.rank - right.rank);
-
-    return ranked[0]?.row ?? null;
+    const rows = targetMst ? await this.listAssignments({ mst: targetMst }) : [];
+    const declaredAt = (date ?? '').slice(0, 10);
+    const assignee = resolveAssignee(rows, [], { declaredAt, isExport });
+    // `resolveAssignee` chỉ tìm thấy giai đoạn chứa ngày ở hai reason này; các reason khác (no_date,
+    // no_period, unknown_mst) bảo đảm không có giai đoạn nào chứa ngày nên assignment phải là null.
+    const assignment = assignee.reason === 'ok' || assignee.reason === 'no_person' ? pickContainingPeriod(rows, declaredAt) : null;
+    return { assignment, assignee };
   }
+}
+
+// Giai đoạn chứa `isoDate` mà bắt đầu muộn nhất — cùng luật chọn bên trong `resolveAssignee` (R1.4);
+// chỉ gọi khi ngày đã hợp lệ và chắc chắn có giai đoạn chứa.
+function pickContainingPeriod(rows: readonly MstAssignment[], isoDate: string): MstAssignment | null {
+  const containing = rows.filter((row) => containsDate(row, isoDate));
+  if (containing.length === 0) {
+    return null;
+  }
+  const lowerBoundOf = (row: MstAssignment): string => row.effective_from || '0000-00-00';
+  return containing.reduce((latest, row) => (lowerBoundOf(latest) >= lowerBoundOf(row) ? latest : row));
 }
 
 function sanitizeAssignment(input: unknown): MstAssignment | null {

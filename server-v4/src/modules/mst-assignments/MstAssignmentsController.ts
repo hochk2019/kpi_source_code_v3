@@ -14,6 +14,7 @@ const listAssignmentsQuerySchema = z.object({
 const resolveAssignmentQuerySchema = z.object({
   mst: z.string().trim().min(1),
   date: z.string().trim().optional(),
+  direction: z.enum(['import', 'export']).default('import'),
 });
 
 export class MstAssignmentsController extends BaseController {

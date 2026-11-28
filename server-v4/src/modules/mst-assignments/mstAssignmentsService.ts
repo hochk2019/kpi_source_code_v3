@@ -6,6 +6,7 @@ import type { MstAssignmentAsyncReader } from './mstAssignmentAsyncReader.js';
 import { MstAssignmentsHttpError, validateChanges } from './mstAssignmentChanges.js';
 import { mstBatchBodySchema, mstCompanySyncBodySchema, mstHistoryQuerySchema, type MstRow } from './mstAssignmentSchemas.js';
 import { MstAssignmentsRepository, type MstAssignment } from './MstAssignmentsRepository.js';
+import type { Assignee } from './mstPeriodRules.js';
 import { createUnsupportedMstAssignmentsStore, type MstAssignmentsStore, type MstBatchResult } from './mstAssignmentsStore.js';
 
 export type ListMstAssignmentsInput = {
@@ -15,6 +16,7 @@ export type ListMstAssignmentsInput = {
 export type ResolveMstAssignmentInput = {
   mst: string;
   date?: string;
+  direction?: 'import' | 'export';
 };
 
 /** Người đang đăng nhập (null khi chưa đăng nhập). */
@@ -34,7 +36,7 @@ export class MstAssignmentsService {
   constructor(
     private readonly repository: MstAssignmentsRepository,
     private readonly store: MstAssignmentsStore = createUnsupportedMstAssignmentsStore(),
-    private readonly reader?: Pick<MstAssignmentAsyncReader, 'readHistoryEntries'>,
+    private readonly reader?: Pick<MstAssignmentAsyncReader, 'readHistoryEntries' | 'readHistoryEntriesForTaxCode'>,
   ) {}
 
   async listAssignments(input: ListMstAssignmentsInput): Promise<{ items: MstAssignment[] }> {
@@ -45,10 +47,8 @@ export class MstAssignmentsService {
 
   async resolveAssignment(
     input: ResolveMstAssignmentInput,
-  ): Promise<{ assignment: MstAssignment | null }> {
-    return {
-      assignment: await this.repository.resolveAssignment(input.mst, input.date),
-    };
+  ): Promise<{ assignment: MstAssignment | null; assignee: Assignee }> {
+    return this.repository.resolveAssignment(input.mst, input.date, input.direction === 'export');
   }
 
   /** Ghi một lô thay đổi gán MST (lưu bảng, lưu từng dòng, lưu sau import). */
@@ -70,8 +70,14 @@ export class MstAssignmentsService {
   async listHistory(actor: MstAssignmentsActor, query: unknown): Promise<{ history: unknown[] }> {
     this.requireLogin(actor);
     const { mst, limit } = parseBody(mstHistoryQuerySchema, query);
-    const entries = this.reader?.readHistoryEntries ? await this.reader.readHistoryEntries(HISTORY_READ_LIMIT) : [];
     const taxCode = (mst ?? '').replace(/\D/g, '');
+    // Design 4.3: bộ đọc lọc được theo MST trong SQL thì đọc riêng theo MST; bộ đọc thiếu method đó
+    // (lưu dự phòng, bộ đọc test cũ) thì đọc cả bảng rồi lọc trong bộ nhớ như trước.
+    if (taxCode && this.reader?.readHistoryEntriesForTaxCode) {
+      const entries = await this.reader.readHistoryEntriesForTaxCode(taxCode, limit);
+      return { history: entries.slice(0, limit) };
+    }
+    const entries = this.reader?.readHistoryEntries ? await this.reader.readHistoryEntries(HISTORY_READ_LIMIT) : [];
     const filtered = taxCode ? entries.filter((entry) => (entry as { mst?: unknown } | null)?.mst === taxCode) : entries;
     return { history: filtered.slice(0, limit) };
   }

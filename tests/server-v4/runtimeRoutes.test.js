@@ -528,6 +528,9 @@ describe('server-v4 runtime routes', () => {
           status: 'assigned',
           team: 'Blue Team',
         },
+        // mst-assignment-periods A4 (design 4.2): response thêm `assignee` — hướng import mặc định,
+        // roster chưa có trong module nên tổ lấy theo giai đoạn.
+        assignee: { staff: 'Minh', team: 'Blue Team', reason: 'ok' },
       },
     });
   });

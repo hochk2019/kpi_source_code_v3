@@ -134,4 +134,30 @@ describe("server-v4 postgres MST assignment async reader (v4-save-paths 8.10)", 
     expect(errorSpy).toHaveBeenCalledWith("[mst-assignments] history read failed", "boom");
     errorSpy.mockRestore();
   });
+
+  // mst-assignment-periods A4 (design 4.3): lịch sử của một MST lọc ngay trong SQL, cùng phép chiếu mst_history_v1.
+  it("readHistoryEntriesForTaxCode lọc theo MST trong SQL và chiếu giống readHistoryEntries", async () => {
+    const pool = { query: vi.fn(async () => ({ rows: [EVENT] })) };
+    const reader = new PostgresMstAssignmentAsyncReader(createFallbackReader([]), pool);
+
+    await expect(reader.readHistoryEntriesForTaxCode("0999000011", 120)).resolves.toEqual([
+      {
+        id: "mst-evt-7", mst: "0101234567", field: "person_import", from: "A", to: "B", actor: "admin",
+        timestamp: "2026-11-24T03:10:00.000Z", rowKey: "0101234567__2026-01-01__", type: "update",
+      },
+    ]);
+    const [sql, params] = pool.query.mock.calls[0];
+    expect(sql).toContain("WHERE tax_code = $1");
+    expect(sql).toContain("ORDER BY occurred_at DESC, id DESC");
+    expect(sql).toContain("LIMIT $2");
+    expect(params).toEqual(["0999000011", 120]);
+  });
+
+  it("readHistoryEntriesForTaxCode lỗi: trả danh sách rỗng và ghi log", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const pool = { query: vi.fn(async () => { throw new Error("boom"); }) };
+    await expect(new PostgresMstAssignmentAsyncReader(createFallbackReader([]), pool).readHistoryEntriesForTaxCode("0999000011")).resolves.toEqual([]);
+    expect(errorSpy).toHaveBeenCalledWith("[mst-assignments] history read failed", "boom");
+    errorSpy.mockRestore();
+  });
 });
