@@ -272,7 +272,7 @@ Source set: `docs/ux-improvement-backlog.md`
 
 ### MST Assignment And Staffing
 
-- `cng-itgs` (P1, epic, OPEN) - Implement spec `.kiro/specs/mst-assignment-periods/` (29/11/2026): giai doan gan MST co chuyen giao tu dong dong giai doan cu, MST moi tu dang ky tu import, resolver server dung chung cho ECUS+Excel, ap dung lai cho to khai cu co xem truoc, workspace UI moi. 23 task A1-E2; spec cho Lan duyet, chua implement. Thay the pham vi task 3.3 cua ui-refresh-2026 cho MST (HQ agency chi refresh token).
+- `cng-itgs` (P1, epic, OPEN) - Implement spec `.kiro/specs/mst-assignment-periods/` (29/11/2026): giai doan gan MST co chuyen giao tu dong dong giai doan cu, MST moi tu dang ky tu import, resolver server dung chung cho ECUS+Excel, ap dung lai cho to khai cu co xem truoc, workspace UI moi. 23 task A1-E2; Lan duyet spec 30/11/2026, A1 xong cung ngay (bead cng-itgs.1 closed), dang implement theo thu tu A2 tro di. Thay the pham vi task 3.3 cua ui-refresh-2026 cho MST (HQ agency chi refresh token).
 - `cng-wqrd` (P2, bug, OPEN) - MST cold-open: bo loc lich su khong hoat dong khi cache trong (useMSTAssignmentHistoryWorkspace khong subscribe sau bootstrap). Se duoc xu ly trong spec mst-assignment-periods (workspace thay the), kiem chung lai khi E2.
 
 ### Navigation And Notifications

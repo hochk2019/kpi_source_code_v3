@@ -1,8 +1,8 @@
 # Tasks: MST assignment periods
 
-> **Status 29/11/2026: SPEC READY — chưa implement gì.** Epic bead: `cng-itgs`.
-> Next task: **A1**. Handoff đầy đủ: mục đầu tiên của `progress.md` và `task.md` (repo root).
-> Khi Lan duyệt spec, bắt đầu theo thứ tự đồ thị ở cuối file này.
+> **Status 30/11/2026: ĐANG IMPLEMENT — A1 xong.** Epic bead: `cng-itgs`.
+> Next task: **A2**. Handoff đầy đủ: mục đầu tiên của `progress.md` và `task.md` (repo root).
+> Làm theo thứ tự đồ thị ở cuối file này.
 
 Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-workflow/SKILL.md`,
 `requirements.md`, `design.md`, `progress.md`, then the task. For tasks of group D also read
@@ -57,7 +57,7 @@ create; print row counts before and after.
 
 ## Group A: rules and database
 
-- [ ] **A1 Period rules as pure functions** (R1, R7.3, T4). Difficulty LOW.
+- [x] **A1 Period rules as pure functions** (R1, R7.3, T4). Difficulty LOW. — xong 30/11/2026, bead `cng-itgs.1`
   - Files: create `server-v4/src/modules/mst-assignments/mstPeriodRules.ts`; create
     `tests/server-v4/mstPeriodRules.test.js` (copy the import style of
     `tests/server-v4/mstAssignmentChanges.test.js`).

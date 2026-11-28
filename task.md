@@ -1,3 +1,11 @@
+## Handoff — 30/11/2026 — mst-assignment-periods A1 XONG (period rules thuần hàm) — tiếp task A2
+
+- Done: A1 xong — `server-v4/src/modules/mst-assignments/mstPeriodRules.ts` + `tests/server-v4/mstPeriodRules.test.js` (33 test đủ bảng 3.1/3.2 + explicit rows), thuần hàm không DB không đồng hồ. Triển khai bằng coder sub-agent, phiên chính re-verify độc lập đầy đủ. Bead `cng-itgs.1` đã đóng. Spec đã commit baseline riêng trước đó trong cùng phiên.
+- Verify: vitest file test `Tests 33 passed (33)` exit 0; `typecheck:server-v4` exit 0; `pnpm lint` 0 errors (22 warnings cũ có sẵn); eslint riêng 2 file mới sạch; chi tiết trong `.kiro/specs/mst-assignment-periods/progress.md` mục đầu tiên.
+- Risk: không có — module mới tinh chưa có caller production (A3/B1 mới dùng). 3 điểm design im lặng đã quyết + ghi doc-comment trong module (xem progress.md).
+- Decision: commit theo quy trình một-task-một-commit của spec (tiền lệ Lan đã chấp nhận xuyên suốt ui-refresh) — nếu Lan muốn khác thì nói mình. Việc nghiệp vụ treo giữ nguyên: cng-lr2, cng-wmn, cng-7ft6.8.
+- Next: task A2 — migration 016 trigger chống overlap giai đoạn (đọc tasks.md A2; xác nhận migration cuối hiện có). Sau A2 → A3 → nhóm B/C/D/E theo đồ thị cuối tasks.md; xong E2 mới tick task 3.3 trong ui-refresh và đi tiếp 3.4 Tổ đội.
+
 ## Handoff — 30/11/2026 — Spec mst-assignment-periods v2 ĐÃ ĐƯỢC LAN DUYỆT — sẵn sàng implement task A1 (chưa implement gì)
 
 **LAN ĐÃ DUYỆT spec ngày 30/11/2026** (sau khi cập nhật v2 gán kết hợp nhân viên + đại lý HQ). Phiên implement: đọc `.kiro/specs/mst-assignment-periods/tasks.md` từ đầu (phần rules bắt buộc), bắt đầu task A1 theo đúng thứ tự phụ thuộc A→B→C→D→E. Mỗi task một commit nếu Lan cho phép commit. Khi xong E2 thì tick task 3.3 trong `.kiro/specs/ui-refresh-2026/tasks.md` và đi tiếp Phase 3: 3.4 Tổ đội → 3.5 Quy tắc KPI → 3.6 Điểm cộng trừ → 3.7 Sức khoẻ dữ liệu và Quản trị → 3.8 Shell leftovers → Phase 4 nghiệm thu toàn app.

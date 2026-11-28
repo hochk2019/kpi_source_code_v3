@@ -2,6 +2,18 @@
 
 Entries are newest first. Each finished task pastes the last lines of its verify commands here.
 
+## A1 — Period rules as pure functions — xong 30/11/2026 (bead cng-itgs.1)
+
+- Done: tạo `server-v4/src/modules/mst-assignments/mstPeriodRules.ts` (135 dòng) + `tests/server-v4/mstPeriodRules.test.js` (245 dòng, 33 test) — đủ 8 hàm theo design mục 3, chỉ import `normalizePersonName` từ `./mstAssignmentChanges.js`, không DB không đồng hồ (`today` là tham số; không `Date.now`, không `new Date()` trống — chỉ `new Date(Date.UTC(...) ± n*86400000)`). Test bao phủ đủ 14/14 dòng bảng 3.1 + 7/7 dòng bảng 3.2 (today = 2026-11-28 truyền làm tham số) + các dòng explicit dayBefore/dayAfter/periodsOverlap/containsDate/findOverlappingPairs/isRegistrableTaxCode theo tasks.md. Triển khai giao cho coder sub-agent theo đúng tinh thần Lan yêu cầu; phiên chính re-verify độc lập (chạy lại mọi lệnh, đọc review 2 file) theo AGENTS.md mục 10. TDD: test file viết trước — RED đúng lỗi module-not-found — rồi implement theo 3 slice (helpers 10 pass / +resolveAssignee 24 pass / +summarize+isRegistrable 33 pass), mỗi slice chạy test xác nhận đỏ-đúng-chỗ trước khi xanh.
+- Verify (chạy lại độc lập trong phiên chính):
+  - `pnpm exec vitest run tests/server-v4/mstPeriodRules.test.js --environment node --maxWorkers=2` → `Test Files 1 passed (1)` / `Tests 33 passed (33)`, exit 0.
+  - `pnpm run typecheck:server-v4` → `tsc -p tsconfig.server-v4.json --noEmit`, exit 0.
+  - `pnpm lint` → 0 errors (22 warnings đều là react-refresh có sẵn ở file khác); `pnpm exec eslint` riêng 2 file mới → exit 0 sạch.
+  - `git status --short` → chỉ đúng 2 file mới của task, không chạm file nào khác.
+- Risk: không có — module mới tinh, chưa có caller production nào (A3/B1 mới bắt đầu dùng). Ba điểm design im lặng đã quyết và ghi trong doc-comment của module: (1) nhiều giai đoạn chồng nhau cùng chứa today thì `current` theo luật bắt đầu-muộn-nhất-thắng giống resolveAssignee; (2) validate ngày theo shape yyyy-mm-dd + tháng 01–12 ngày 01–31, không kiểm lịch thực sâu hơn (vd 2026-02-31 qua được shape — chấp nhận vì chuỗi so sánh vẫn đúng thứ tự); (3) khi cả hai người đều trống ở giai đoạn hiện tại (nhưng có giai đoạn khác có người) thì `missing` báo 'import' (người nhập đứng trước trong luồng).
+- Decision: dùng sub-agent cho phần triển khai (Lan đề xuất, hiệu quả cho 23 task phía trước — phiên chính giữ vai trò kiểm chứng/bookkeeping); commit theo quy trình chuẩn một-task-một-commit của spec (tiền lệ xuyên suốt ui-refresh Lan đã chấp nhận). Commit spec-approval riêng trước (spec chưa từng được commit).
+- Next: task A2 — migration 016 chống overlap bằng trigger. Đọc tasks.md A2 trước; xác nhận migration cuối cùng hiện có là 015.
+
 ## Spec v2 — gán kết hợp nhân viên + đại lý HQ — xong 30/11/2026 (vẫn chưa implement gì)
 
 - Done: Lan chốt thêm yêu cầu — khi một MST được thêm vào, gán cả nhân viên và đại lý HQ trong cùng một chỗ/một lần lưu. Lan đồng ý khuyến nghị: nhân viên bắt buộc, đại lý không bắt buộc; MST chỉ hết "Chờ gán" khi có nhân viên; thiếu đại lý hiện nhãn nhẹ "Chưa có đại lý". Đại lý giữ một giá trị hiện tại (không giai đoạn — T9), nâng cấp sau nếu thực tế cần. Đã cập nhật spec nhất quán cả 4 file:
