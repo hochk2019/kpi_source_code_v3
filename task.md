@@ -1,4 +1,15 @@
-# Handoff 28/11/2026 (moi nhat) — slice 2.9a XONG TRONG WORKING TREE: view Bao cao "Diem cong tru" read-only — tiep 2.9b Lich gui bao cao
+# Handoff 28/11/2026 (moi nhat) — task 2.9 XONG HOAN TOAN (2.9a=f419a78, 2.9b=commit cuoi) — tiep checkpoint 2.10
+
+## Cap nhat cuoi phien 28/11 (uu tien doc truoc)
+
+- Done: ca hai view cua task 2.9. 2.9a "Diem cong tru" read-only (commit f419a78): strip 4 chi so, bang 7 cot, search khong dau, URL state. 2.9b "Lich gui bao cao" admin-only: 3 sub-tab Lich gui/Mau bao cao/Lich su xuat, bang lich 6 cot dung spec, dialog tao/sua chi dong khi luu thanh cong (handleSaveSchedule tra boolean + scheduleSaving), template table day du Dung/Ghi de/Doi ten/Xoa, ExportAuditReport nhung nguyen trang vao Lich su xuat, ReportingPanels.tsx giam 957→237 dong. Ledger before/after day du o progress.md muc 2.9a/2.9b. Demo data diem cong tru da seed qua API that: 12 phieu (8 approved/3 pending/1 rejected) tao boi user demo.creator, duyet boi admin — script .cutover/seed-demo-adjustments.mjs.
+- Verify: phien chinh kiem chung doc lap — 71/71 tests loi (50 schedule/view + 21 actions/templates/prefs/export), typecheck/lint/diff-check sach, build:safe PASS 3/3. NGHIEM THU TRINH DUYET THAT: 2.9a 26/26, 2.9b 18/18 (script .tmp/accept-task29b-schedule.mjs, anh .tmp/task29b-shots/). Da xem anh bang mat: dung design.
+- BAY DIEU HUONG moi phat hien (quan trong cho nghiem thu sau): sau login app da o SAN trang bao cao (?section=performance&tab=reports) — KHONG goto deep-link lai vi race hydration auth lam mat view; click thang view tab nhu nguoi dung that. BAY SELECTOR: shell nav co muc "Lich su xuat" TRUNG TEN sub-tab trong view schedule — phai neo selector vao tablist cua view (qua tab "Mau bao cao" la ten duy nhat), neu khong click nham vao menu sidebar.
+- Risk/bug tim thay: (1) BUG CO SAN P1 — GET /api/v4/reporting/exports/audit va /api/v4/alerts/notifications/stream tra 401 du da dang nhap admin; trang Lich su xuat doc lap cung hien banner "Ban can dang nhap" — hong tu truoc, KHONG phai do 2.9b (chi nhung component nguyen trang). Bead cng-khhb. Hinh anh: banner do hien trong view schedule sau khi mo tab Lich su xuat — Lan se thay. Server chi doc session tu cookie; can dieu tra tai sao rieng 2 endpoint nay 401 trong khi schedules/view hoat dong. (2) rename template dung window.prompt — ngoai pham vi, da ghi nhan.
+- Decision: script nghiem thu whitelist dung 2 endpoint 401 cua ve cng-khhb (comment tham chieu bead) — moi 401/loi console khac van FAIL; console error resource-load khong mang URL nen tru mot-doi-mot theo so response 401 da whitelist. Full suite test:safe:all de danh checkpoint 2.10 dung thiet ke.
+- Next cho phien moi: checkpoint 2.10 — pnpm test:safe:all, measure script 0 FAIL, screenshots 5 view light/dark 1440 + Tong quan 390 vao .tmp/ui-refresh/2.10/, UI skill review protocol tren src/components/reporting, ghi ledger. Sau do Phase 3. Nen can nhac xu ly bead cng-khhb (P1, user-facing) truoc hoac ngay trong 2.10.
+
+# Handoff 28/11/2026 — slice 2.9a XONG TRONG WORKING TREE: view Bao cao "Diem cong tru" read-only — tiep 2.9b Lich gui bao cao
 
 ## Cap nhat cuoi phien 28/11 (uu tien doc truoc)
 

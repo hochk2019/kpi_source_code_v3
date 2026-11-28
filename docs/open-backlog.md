@@ -303,8 +303,13 @@ Source set: `docs/ux-improvement-backlog.md`
 - `cng-i16w` (P3, chore, OPEN) - 22 lint warnings react-refresh/only-export-components: cac file export lan component va helper/hang (vd Breadcrumbs.tsx) can tach file de Fast Refresh sach hoan toan; defer tu checkpoint ui-refresh 1.5 ngay 27/11/2026 vi can refactor kien truc rieng, khong phai loi runtime.
 - `cng-9yzd` (P3, task, OPEN) - ui-refresh 2.7 follow-up: Lan quyet dinh xuat Excel cho khach (hien canExportReports mac dinh true trong useKpiPermissions, xuyen suot he thong); phat hien trong nghiem thu task 2.7 ngay 28/11/2026.
 - `cng-mtl8` (P3, chore, OPEN) - ui-refresh 2.7 cleanup: go ReportingTeamSection.jsx va team branch cu trong ReportingScopeExplorerPanel.jsx sau khi ReportTeamsView thay the; defer vi staff view con dung explorer, can tach ro truoc khi xoa.
+- `cng-khhb` (P1, bug, OPEN) - GET /api/v4/reporting/exports/audit va /api/v4/alerts/notifications/stream tra 401 du da dang nhap admin: tinh nang lich su export khong dung duoc (trang doc lap hien banner "Ban can dang nhap") va banner do lo hien trong view schedule moi; server chi doc session tu cookie, can dieu tra tai sao rieng 2 endpoint nay 401. Phat hien trong nghiem thu 2.9b ngay 28/11/2026 — bug co san, khong phai do 2.9b.
+- `cng-dezs` (P3, bug, OPEN) - GET mst-assignments tra status viet thuong gay 409 stale khi doc-roi-ghi; frontend song nho sanitizeMSTStatus. Phat hien khi seed demo data ngay 28/11/2026.
+- ui-refresh 2.9 follow-up (chua mo bead): rename/save-as-new template dung window.prompt — nen thay bang dialog design-system; va 3 test hydration regression giu lai tu commit 7b77b35 cho xu ly sau.
 
-Reconciliation note 2026-11-28 (slice 2.9a): view Bao cao "Diem cong tru" da xong trong working tree nhung CHUA commit; `cng-7ft6.6` van in_progress vi task 2.9b Lich gui bao cao chua lam. Khong mo bead moi: hai diem con lai (rows that tren browser, nen dark cua shell bao cao) lan luot la gioi han du lieu test va van de pha 3 da biet. Ledger cu the o `.kiro/specs/ui-refresh-2026/progress.md` muc 2.9a.
+Reconciliation note 2026-11-28 (task 2.9 XONG): ca 2.9a (commit f419a78) va 2.9b da xong, nghiem thu trinh duyet 26/26 va 18/18; them bead cng-khhb va bo sung cng-dezs vao danh sach (da co bead tu truoc nhung chua ghi o day). Active slice tiep theo: checkpoint 2.10. Ledger cu the o `.kiro/specs/ui-refresh-2026/progress.md` muc 2.9a/2.9b.
+
+Reconciliation note 2026-11-28 (slice 2.9a): view Bao cao "Diem cong tru" da xong; `cng-7ft6.6` cap nhat theo task 2.9 hoan tat o note tren. Ledger cu the o `.kiro/specs/ui-refresh-2026/progress.md` muc 2.9a.
 
 Reconciliation note 2026-11-28: dong `cng-7ft6.10` (task 2.7 Theo to doi xong, acceptance 15/15); them 2 bead tren tu nghiem thu. Active slice tiep theo: task 2.8 Theo nhan vien.
 

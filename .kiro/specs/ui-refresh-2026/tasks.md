@@ -674,9 +674,9 @@ controls and the hover).
   functions become these filters; nothing is dropped (before and after list in the ledger).
   Verify: tests, typecheck, lint, build, screenshots (both tables, panel open).
 
-- [ ] **2.9 Views "Điểm cộng trừ" and "Lịch gửi báo cáo"** (R8.12; `design.md` 4.4, 4.5).
+- [x] **2.9 Views "Điểm cộng trừ" and "Lịch gửi báo cáo"** (R8.12; `design.md` 4.4, 4.5).
   Difficulty MEDIUM. Two commits are fine (one per view).
-  Status 28/11/2026: step 1 (view `adjustments`, design 4.4) is implemented and verified in the working tree but not committed; this task remains open until step 2 (view `schedule`, design 4.5) is done.
+  Status 28/11/2026: DONE — step 1 view `adjustments` committed `f419a78` (browser acceptance 26/26), step 2 view `schedule` committed in the follow-up commit (browser acceptance 18/18). Ledgers in `progress.md`. Full-suite (`pnpm test:safe:all`) deferred to checkpoint 2.10 as designed; targeted suites (91 tests), typecheck, lint, build 3/3 all green. Known pre-existing bug found during acceptance (not caused by this task): export-audit + notifications-stream 401 when logged in — bead `cng-khhb` P1.
 
   Steps:
   1. Điểm cộng trừ: strip (Tổng cộng, Tổng trừ, Đã duyệt, Chờ duyệt), toolbar (search, status,
