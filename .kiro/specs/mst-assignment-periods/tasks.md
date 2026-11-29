@@ -158,7 +158,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/server-v4/mstAssignmentsService.test.js tests/server-v4/postgresMstAssignmentAsyncReader.test.js tests/server-v4/postgresMstAssignmentsRoute.test.js --environment node --maxWorkers=2`;
     `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`.
 
-- [ ] **A5 `GET /overview`** (R7, R12, T8). Difficulty HIGH.
+- [x] **A5 `GET /overview`** (R7, R12, T8). Difficulty HIGH.
   - Files: create `server-v4/src/modules/mst-assignments/postgresMstPeriodsReader.ts`,
     `mstOverview.ts` (pure: builds the response from the three query results and `today`); edit
     `mstAssignmentsService.ts`, `MstAssignmentsController.ts`, `mstAssignmentsRoutes.ts`,
