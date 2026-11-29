@@ -17,6 +17,10 @@ export type ImportPreviewSummary = {
   filteredByTaxCode: number;
   /** Số dòng vẫn nhập nhưng có cảnh báo; không thuộc công thức `received`. */
   warnings: number;
+  /** R2.5: số dòng xem trước cuối cùng không có nhân viên phụ trách. */
+  unassigned: number;
+  /** R2.5: số MST mới (chưa có trong bảng gán); mã mẫu nằm ở `newTaxCodeSamples`. */
+  newTaxCodes: number;
 };
 
 export type ImportPreviewPayloadRow = DeclarationsImportPreviewRow & { action: ImportPreviewAction };
@@ -32,6 +36,8 @@ export type ImportPreviewPayload = {
   fetched: number;
   range: DeclarationImportRange;
   previewHash: string;
+  /** R2.5: tối đa 50 MST mới đầu tiên để hiển thị ở bước xem lại. */
+  newTaxCodeSamples: string[];
 };
 
 export type ImportPreviewPayloadOptions = {
@@ -103,6 +109,8 @@ export function toImportPreviewPayload(
       invalid: plan.invalid,
       filteredByTaxCode: plan.filteredByTaxCode,
       warnings: plan.warnings ?? 0,
+      unassigned: plan.assignment.unassigned,
+      newTaxCodes: plan.assignment.newTaxCodes.length,
     },
     rows: sorted.slice(0, limit),
     rowsTruncated: sorted.length > limit,
@@ -112,5 +120,6 @@ export function toImportPreviewPayload(
     fetched: options.fetched,
     range: options.range,
     previewHash: computeRawRowsHash(options.rawRows),
+    newTaxCodeSamples: plan.assignment.newTaxCodes.slice(0, 50),
   };
 }

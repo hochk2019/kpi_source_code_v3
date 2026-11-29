@@ -3,6 +3,7 @@ import {
   normalizeMst,
   normalizeStr,
 } from '../../legacy/legacy-normalizers.js';
+import { isRegistrableTaxCode, type Assignee } from '../mst-assignments/mstPeriodRules.js';
 import type { DeclarationsRepository } from './DeclarationsRepository.js';
 import { findBranchAliasCandidate, rebindToCandidate, soTksFromKeys } from './declarationsImportBranchAlias.js';
 import {
@@ -61,6 +62,22 @@ export type ImportPlan = {
   warnings: number;
   issues: ImportPlanIssue[];
   range: DeclarationImportRange;
+  /** R2.5: số dòng xem trước cuối cùng không có nhân viên; MST mới (chưa có giai đoạn nào, hợp lệ theo T4). */
+  assignment: {
+    unassigned: number;
+    newTaxCodes: string[];
+  };
+};
+
+/**
+ * Bảng tra người phụ trách theo MST cho kế hoạch nhập (design 5.1): `load()` đọc một lần
+ * trước vòng lặp dòng; lỗi của `load()` không được nuốt — kế hoạch phải thất bại theo.
+ */
+export type ImportAssigneeLookup = {
+  load(): Promise<{
+    resolve(input: { mst: string; declaredAt: string; isExport: boolean }): Assignee;
+    isKnown(mst: string): boolean;
+  }>;
 };
 
 export type DeclarationImportPlanDeps = {
@@ -69,6 +86,7 @@ export type DeclarationImportPlanDeps = {
     DeclarationsRepository,
     'listDeclarationsByKeys' | 'listDeclarations' | 'coerceDeclarationRecord'
   > & Partial<Pick<DeclarationsRepository, 'listDeclarationsBySoTk'>>;
+  assignees?: ImportAssigneeLookup;
 };
 
 const ISSUE_MESSAGES: Record<ImportPlanIssueCode, string> = {
@@ -151,9 +169,12 @@ export async function buildDeclarationImportPlan(
       if (!workingByKey.has(row.key)) workingByKey.set(row.key, cloneRecord(row));
     }
   }
+  // R2.1: nạp bảng tra một lần trước vòng lặp; lỗi nạp không bị nuốt — kế hoạch thất bại theo (design 5.1).
+  const lookup = deps.assignees && payload.autoAssignStaff !== false ? await deps.assignees.load() : null;
   const previewRows: DeclarationsImportPreviewRow[] = [];
   const commitEntries: DeclarationImportCommitEntry[] = [];
   const issues: ImportPlanIssue[] = [];
+  const mappedMsts = new Set<string>();
   let invalid = 0;
   let filteredByTaxCode = 0;
   let unchanged = 0;
@@ -192,6 +213,27 @@ export async function buildDeclarationImportPlan(
       if (rowWarnings.length > 0) {
         warnings += 1;
         issues.push(...rowWarnings);
+      }
+    }
+
+    const mappedMst = String(mapped.mst ?? '');
+    if (mappedMst) {
+      mappedMsts.add(mappedMst);
+    }
+    // R2.1/R2.2: chỉ gán khi dòng chưa có nhân viên; merge sau đó giữ R2.3 (fillIfBlank).
+    if (lookup && !normalizeStr(mapped.nhan_vien)) {
+      const hit = lookup.resolve({
+        mst: mappedMst,
+        declaredAt: String(mapped.date ?? ''),
+        isExport: mapped.is_export === true,
+      });
+      if (hit.staff) {
+        mapped.nhan_vien = hit.staff;
+        mapped.staff_name_snapshot = hit.staff;
+        if (!normalizeStr(mapped.team)) {
+          mapped.team = hit.team;
+          mapped.team_name_snapshot = hit.team;
+        }
       }
     }
 
@@ -266,6 +308,12 @@ export async function buildDeclarationImportPlan(
     warnings,
     issues,
     range,
+    assignment: {
+      unassigned: previewRows.filter((row) => !normalizeStr(row.nhan_vien)).length,
+      newTaxCodes: lookup
+        ? Array.from(mappedMsts).filter((mst) => isRegistrableTaxCode(mst) && !lookup.isKnown(mst))
+        : [],
+    },
   };
 }
 

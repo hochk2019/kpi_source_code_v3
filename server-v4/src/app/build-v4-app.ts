@@ -308,6 +308,8 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
             ...options.declarations,
             jobStore: persistence.declarationsImportJobStore,
             lifecycleStore: persistence.declarationLifecycleStore,
+            mstAssignmentsReader: persistence.mstAssignmentsReader,
+            teamsReader: persistence.teamsReader,
           },
         ),
       );

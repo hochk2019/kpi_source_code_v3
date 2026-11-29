@@ -22,6 +22,7 @@ function makePlan(previewRows, overrides = {}) {
     unchanged: 0,
     issues: [],
     range,
+    assignment: { unassigned: 0, newTaxCodes: [] },
     ...overrides,
   };
 }
@@ -58,6 +59,8 @@ describe("toImportPreviewPayload", () => {
       invalid: 0,
       filteredByTaxCode: 0,
       warnings: 0,
+      unassigned: 0,
+      newTaxCodes: 0,
     });
     expect(payload.source).toBe("ecus");
     expect(payload.rowsTruncated).toBe(false);
@@ -129,5 +132,22 @@ describe("toImportPreviewPayload", () => {
     expect(computeRawRowsHash(rawRows)).toBe(computeRawRowsHash([{ a: 1 }, { b: "2" }]));
     expect(computeRawRowsHash(rawRows)).toMatch(/^[a-f0-9]{32}$/);
     expect(computeRawRowsHash(rawRows)).not.toBe(computeRawRowsHash([{ a: 2 }]));
+  });
+
+  it("exposes summary.unassigned, summary.newTaxCodes as a count and at most 50 newTaxCodeSamples", () => {
+    const newTaxCodes = Array.from({ length: 60 }, (_, index) => `0999000${String(index).padStart(3, "0")}`);
+    const plan = makePlan([], { assignment: { unassigned: 3, newTaxCodes } });
+    const payload = toImportPreviewPayload(plan, { ...baseOptions, rawRows: [] });
+
+    expect(payload.summary.unassigned).toBe(3);
+    expect(payload.summary.newTaxCodes).toBe(60);
+    expect(payload.newTaxCodeSamples).toHaveLength(50);
+    expect(payload.newTaxCodeSamples).toEqual(newTaxCodes.slice(0, 50));
+  });
+
+  it("defaults newTaxCodeSamples to an empty list when the plan has no new tax codes", () => {
+    const payload = toImportPreviewPayload(makePlan([]), { ...baseOptions, rawRows: [] });
+    expect(payload.summary.newTaxCodes).toBe(0);
+    expect(payload.newTaxCodeSamples).toEqual([]);
   });
 });

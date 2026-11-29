@@ -476,6 +476,7 @@ describe("server-v4 postgres declarations route wiring", () => {
         issues: [],
         issuesTruncated: false,
         previewHash: expect.any(String),
+        newTaxCodeSamples: [],
       },
     });
 
@@ -680,6 +681,7 @@ describe("server-v4 postgres declarations route wiring", () => {
         issues: [],
         issuesTruncated: false,
         previewHash: expect.any(String),
+        newTaxCodeSamples: [],
       },
     });
 

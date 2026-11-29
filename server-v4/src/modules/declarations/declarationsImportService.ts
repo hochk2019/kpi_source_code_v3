@@ -10,6 +10,7 @@ import {
   buildDeclarationImportPlan,
   normalizeRangeInput,
   normalizeTaxCodeList,
+  type ImportAssigneeLookup,
   type ImportPlan,
 } from './declarationsImportPlan.js';
 import {
@@ -57,6 +58,8 @@ export type ImportPayload = {
   requestTimeout?: number;
   /** Chỉ Nguồn Excel: kiểm và chuẩn hóa số tờ khai (QĐ-5), hiểu ô ngày số serial là ngày Excel (cng-q2t); ECUS giữ hành vi cũ. */
   strictDeclarationNumber?: boolean;
+  /** R2.4: checkbox "Tự gán nhân viên theo bảng gán MST" của wizard Excel; `false` tắt gán, mặc định (và ECUS) luôn gán. */
+  autoAssignStaff?: boolean;
 };
 
 export type DeclarationsImportPreviewRow = Record<string, unknown> & {
@@ -117,6 +120,7 @@ export class DeclarationsImportService {
     private readonly repository: DeclarationsRepository,
     private readonly store: DeclarationsStore,
     private readonly ecusImportRunner: EcusImportRunner | null = null,
+    private readonly assignees?: ImportAssigneeLookup,
   ) {}
 
   async previewEcusImport(
@@ -245,7 +249,10 @@ export class DeclarationsImportService {
 
   /** Shared read-only planning step; callers MUST enforce permissions before committing. */
   buildImportPlan(payload: ImportPayload): Promise<ImportPlan> {
-    return buildDeclarationImportPlan({ store: this.store, repository: this.repository }, payload);
+    return buildDeclarationImportPlan(
+      { store: this.store, repository: this.repository, assignees: this.assignees },
+      payload,
+    );
   }
 
   private requireSyncManage(actor: DeclarationActor): void {

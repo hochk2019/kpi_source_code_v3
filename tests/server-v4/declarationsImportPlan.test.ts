@@ -4,8 +4,14 @@ import {
   buildDeclarationImportPlan,
   describeInvalidImportRow,
   type DeclarationImportPlanDeps,
+  type ImportAssigneeLookup,
 } from '../../server-v4/src/modules/declarations/declarationsImportPlan.ts';
 import { mapImportedDeclaration } from '../../server-v4/src/modules/declarations/declarationsImportService.ts';
+import {
+  resolveAssignee,
+  type Period,
+  type RosterMember,
+} from '../../server-v4/src/modules/mst-assignments/mstPeriodRules.ts';
 
 type Existing = Record<string, unknown> & { key: string };
 
@@ -264,5 +270,205 @@ describe('buildDeclarationImportPlan conservation property', () => {
       ),
       { numRuns: 200 },
     );
+  });
+});
+
+describe('buildDeclarationImportPlan assignee lookup (R2)', () => {
+  // Lookup giả theo bảng của tasks.md B1: MST 0999000011 có giai đoạn 2026-01-01..2026-06-30
+  // Hương (nhập) / Minh (xuất) thuộc "Tổ 1"; MST 0999000012 không có trong bảng gán.
+  const PERIODS: Period[] = [
+    {
+      mst: '0999000011',
+      effective_from: '2026-01-01',
+      effective_to: '2026-06-30',
+      person_import: 'Nguyễn Thị Hương',
+      person_export: 'Trần Văn Minh',
+      team: 'Tổ 1',
+    },
+  ];
+  const ROSTER: RosterMember[] = [
+    { full_name: 'Nguyễn Thị Hương', team_name: 'Tổ 1' },
+    { full_name: 'Trần Văn Minh', team_name: 'Tổ 1' },
+  ];
+
+  function makeLookupFake() {
+    const state = { loadCalls: 0 };
+    const lookup: ImportAssigneeLookup = {
+      async load() {
+        state.loadCalls += 1;
+        return {
+          resolve: (input: { mst: string; declaredAt: string; isExport: boolean }) =>
+            resolveAssignee(PERIODS.filter((period) => period.mst === input.mst), ROSTER, input),
+          isKnown: (mst: string) => PERIODS.some((period) => period.mst === mst),
+        };
+      },
+    };
+    return { lookup, state };
+  }
+
+  const mstRow = (soTk: string, extra: Record<string, unknown> = {}) => ({
+    so_tk: soTk,
+    nhanh: '1',
+    date: '2026-03-01',
+    mst: '0999000011',
+    ...extra,
+  });
+
+  const depsWithLookup = (existing: Existing[] = []) => {
+    const fake = makeLookupFake();
+    return { deps: { ...makeDeps(existing), assignees: fake.lookup }, fake };
+  };
+
+  it('resolves staff and team of an import row inside the period (R2.1)', async () => {
+    const { deps, fake } = depsWithLookup();
+    const plan = await buildDeclarationImportPlan(deps, { rawRows: [mstRow('10512345678')] });
+    expect(plan.previewRows[0]).toMatchObject({
+      nhan_vien: 'Nguyễn Thị Hương',
+      staff_name_snapshot: 'Nguyễn Thị Hương',
+      team: 'Tổ 1',
+      team_name_snapshot: 'Tổ 1',
+    });
+    expect(fake.state.loadCalls).toBe(1);
+  });
+
+  it('resolves the export person of an export declaration', async () => {
+    const { deps } = depsWithLookup();
+    const plan = await buildDeclarationImportPlan(deps, { rawRows: [mstRow('10512345678', { is_export: true })] });
+    expect(plan.previewRows[0]).toMatchObject({ nhan_vien: 'Trần Văn Minh', team: 'Tổ 1' });
+  });
+
+  it('calls load() once for several rows', async () => {
+    const { deps, fake } = depsWithLookup();
+    await buildDeclarationImportPlan(deps, {
+      rawRows: [mstRow('10512345678'), mstRow('10512345679'), mstRow('10512345680')],
+    });
+    expect(fake.state.loadCalls).toBe(1);
+  });
+
+  it('leaves staff empty outside every period (L2)', async () => {
+    const { deps } = depsWithLookup();
+    const plan = await buildDeclarationImportPlan(deps, { rawRows: [mstRow('10512345678', { date: '2026-09-01' })] });
+    expect(plan.previewRows[0].nhan_vien).toBe('');
+    expect(plan.previewRows[0].team).toBe('');
+  });
+
+  it('keeps the staff name the file already carries (R2.2)', async () => {
+    const { deps } = depsWithLookup();
+    const plan = await buildDeclarationImportPlan(deps, {
+      rawRows: [mstRow('10512345678', { nhan_vien: 'Người Khác' })],
+    });
+    expect(plan.previewRows[0].nhan_vien).toBe('Người Khác');
+  });
+
+  it('never changes the staff of an existing declaration (R2.3)', async () => {
+    const raw = mstRow('10512345678');
+    const existing = {
+      ...(mapImportedDeclaration(raw) as unknown as Existing),
+      nhan_vien: 'Cũ',
+      staff_name_snapshot: 'Cũ',
+      team: 'Tổ Cũ',
+      team_name_snapshot: 'Tổ Cũ',
+    };
+    const { deps } = depsWithLookup([existing]);
+    const plan = await buildDeclarationImportPlan(deps, { rawRows: [raw] });
+    expect(plan.previewRows[0].nhan_vien).toBe('Cũ');
+    expect(plan.commitEntries).toEqual([]);
+    expect(plan.unchanged).toBe(1);
+  });
+
+  it('fills the staff of an existing declaration whose staff is empty', async () => {
+    const raw = mstRow('10512345678');
+    const existing = mapImportedDeclaration(raw) as unknown as Existing;
+    const { deps } = depsWithLookup([existing]);
+    const plan = await buildDeclarationImportPlan(deps, { rawRows: [raw] });
+    expect(plan.updated).toBe(1);
+    const [entry] = plan.commitEntries;
+    expect(entry.kind).toBe('update');
+    expect(entry.nextRecord).toMatchObject({ nhan_vien: 'Nguyễn Thị Hương', team: 'Tổ 1' });
+  });
+
+  it('leaves a reviewed declaration untouched and counts it as reviewLocked', async () => {
+    const raw = mstRow('10512345678');
+    const existing = { ...(mapImportedDeclaration(raw) as unknown as Existing), reviewed: true };
+    const { deps } = depsWithLookup([existing]);
+    const plan = await buildDeclarationImportPlan(deps, { rawRows: [raw] });
+    expect(plan.reviewLocked).toBe(1);
+    expect(plan.commitEntries).toEqual([]);
+    expect(plan.previewRows[0].nhan_vien).toBe('');
+  });
+
+  it('reports an unknown MST in assignment.newTaxCodes and leaves staff empty', async () => {
+    const { deps } = depsWithLookup();
+    const plan = await buildDeclarationImportPlan(deps, {
+      rawRows: [mstRow('10512345678', { mst: '0999000012' })],
+    });
+    expect(plan.previewRows[0].nhan_vien).toBe('');
+    expect(plan.assignment.newTaxCodes).toEqual(['0999000012']);
+  });
+
+  it('never reports the trial tax code 9999999999998 as new (T4)', async () => {
+    const { deps } = depsWithLookup();
+    const plan = await buildDeclarationImportPlan(deps, {
+      rawRows: [
+        mstRow('10512345678', { mst: '0999000012' }),
+        mstRow('10512345679', { mst: '9999999999998' }),
+      ],
+    });
+    expect(plan.assignment.newTaxCodes).toEqual(['0999000012']);
+  });
+
+  it('does not report the known MST or invalid/filtered rows in newTaxCodes', async () => {
+    const { deps } = depsWithLookup();
+    const plan = await buildDeclarationImportPlan(deps, {
+      rawRows: [
+        mstRow('10512345678'),
+        mstRow('10512345679', { mst: '0999000012' }),
+        mstRow('10512345680', { mst: '0300000003' }),
+        { nhanh: '1', mst: '0400000004' },
+      ],
+      includeTaxCodes: ['0999000011', '0999000012', '0400000004'],
+    });
+    // 0300000003 bị lọc (không thuộc includeTaxCodes); 0400000004 thiếu số tờ khai (invalid).
+    expect(plan.assignment.newTaxCodes).toEqual(['0999000012']);
+  });
+
+  it('counts preview rows left without staff in assignment.unassigned', async () => {
+    const { deps } = depsWithLookup();
+    const plan = await buildDeclarationImportPlan(deps, {
+      rawRows: [
+        mstRow('10512345678', { mst: '0999000012' }),
+        mstRow('10512345679', { mst: '0999000012' }),
+        mstRow('10512345680', { date: '2026-09-01' }),
+        mstRow('10512345681'),
+      ],
+    });
+    expect(plan.assignment.unassigned).toBe(3);
+  });
+
+  it('does not call load() and keeps staff empty when autoAssignStaff is false', async () => {
+    const { deps, fake } = depsWithLookup();
+    const plan = await buildDeclarationImportPlan(deps, { rawRows: [mstRow('10512345678')], autoAssignStaff: false });
+    expect(fake.state.loadCalls).toBe(0);
+    expect(plan.previewRows[0].nhan_vien).toBe('');
+    expect(plan.assignment.newTaxCodes).toEqual([]);
+  });
+
+  it('without a lookup in deps the plan is the plan before this task plus assignment', async () => {
+    const plan = await buildDeclarationImportPlan(makeDeps(), { rawRows: [mstRow('10512345678')] });
+    expect(plan.previewRows[0].nhan_vien).toBe('');
+    expect(plan.imported).toBe(1);
+    expect(plan.assignment).toEqual({ unassigned: 1, newTaxCodes: [] });
+  });
+
+  it('rejects with the same error when load() rejects', async () => {
+    const failure = new Error('assignments store down');
+    const lookup: ImportAssigneeLookup = {
+      load: async () => {
+        throw failure;
+      },
+    };
+    await expect(
+      buildDeclarationImportPlan({ ...makeDeps(), assignees: lookup }, { rawRows: [mstRow('10512345678')] }),
+    ).rejects.toBe(failure);
   });
 });

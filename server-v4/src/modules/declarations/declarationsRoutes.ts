@@ -29,6 +29,9 @@ import { DeclarationsService } from './declarationsService.js';
 import type { DeclarationsStore } from './declarationsStore.js';
 import type { DeclarationsImportJobStore } from './declarationsImportJobStore.js';
 import type { SyncActivityLogStore } from './ecusSyncActivityLog.js';
+import { createImportAssigneeLookup } from './importAssigneeLookup.js';
+import type { MstAssignmentAsyncReader } from '../mst-assignments/mstAssignmentAsyncReader.js';
+import type { TeamRosterAsyncReader } from '../teams/teamRosterAsyncReader.js';
 import {
   createDefaultCoDiscrepancyRunner,
   type CoDiscrepancyRunner,
@@ -137,6 +140,8 @@ export function buildDeclarationsRouter(
     jobStore?: DeclarationsImportJobStore;
     lifecycleStore?: DeclarationLifecycleStore;
     activityLogStore?: SyncActivityLogStore;
+    mstAssignmentsReader?: MstAssignmentAsyncReader;
+    teamsReader?: TeamRosterAsyncReader;
   } = {},
 ): Router {
   const router = express.Router();
@@ -145,7 +150,12 @@ export function buildDeclarationsRouter(
   const service = new DeclarationsService(repository, store);
   const ecusFetchRunner =
     options.ecusImportRunner ?? options.coDiscrepancyRunner ?? createDefaultCoDiscrepancyRunner(reader);
-  const importService = new DeclarationsImportService(repository, store, ecusFetchRunner);
+  // R2: bảng tra người phụ trách theo MST cho kế hoạch nhập; thiếu một trong hai reader thì không gán.
+  const assignees =
+    options.mstAssignmentsReader && options.teamsReader
+      ? createImportAssigneeLookup(options.mstAssignmentsReader, options.teamsReader)
+      : undefined;
+  const importService = new DeclarationsImportService(repository, store, ecusFetchRunner, assignees);
   const importJobService = new DeclarationsImportJobService(importService, options.jobStore, options.activityLogStore);
   const fileImportService = new DeclarationsFileImportService(importService, store, importJobService);
   const alertsService = new DeclarationsAlertsService(repository, store);

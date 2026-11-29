@@ -22,6 +22,8 @@ export const fileImportCommitBodySchema = z.object({
   fileName: z.string().trim().max(260).optional(),
   reason: z.string().trim().max(200).optional(),
   previewHash: z.string().trim().regex(/^[a-f0-9]{32}$/).optional(),
+  // R2.4: checkbox "Tự gán nhân viên theo bảng gán MST" của wizard; vắng mặt = bật.
+  autoAssignStaff: z.boolean().optional(),
 });
 
 const emptyToUndefined = (value: unknown): unknown =>
@@ -36,12 +38,15 @@ export const fileImportPreviewBodySchema = z.object({
     emptyToUndefined,
     z.coerce.number().int().min(1).max(FILE_IMPORT_MAX_ROWS).optional(),
   ),
+  // R2.4: checkbox "Tự gán nhân viên theo bảng gán MST" của wizard; vắng mặt = bật.
+  autoAssignStaff: z.boolean().optional(),
 });
 
 export type DeclarationsFilePreviewRequest = {
   rows: unknown[];
   fileName?: string;
   rowsLimit?: number;
+  autoAssignStaff?: boolean;
 };
 
 export type DeclarationsFileImportRequest = {
@@ -49,6 +54,7 @@ export type DeclarationsFileImportRequest = {
   fileName?: string;
   reason?: string;
   previewHash?: string;
+  autoAssignStaff?: boolean;
 };
 
 export type DeclarationsFileImportResponse = {
@@ -87,7 +93,11 @@ export class DeclarationsFileImportService {
     requireFileImportPermission(actor);
 
     const rows = Array.isArray(request.rows) ? request.rows : [];
-    const plan = await this.importService.buildImportPlan({ rawRows: rows, strictDeclarationNumber: true });
+    const plan = await this.importService.buildImportPlan({
+      rawRows: rows,
+      strictDeclarationNumber: true,
+      autoAssignStaff: request.autoAssignStaff,
+    });
     return toImportPreviewPayload(plan, {
       source: 'file',
       fetched: rows.length,
@@ -133,7 +143,11 @@ export class DeclarationsFileImportService {
     });
 
     try {
-      const plan = await this.importService.buildImportPlan({ rawRows: rows, strictDeclarationNumber: true });
+      const plan = await this.importService.buildImportPlan({
+        rawRows: rows,
+        strictDeclarationNumber: true,
+        autoAssignStaff: request.autoAssignStaff,
+      });
       const runAt = new Date().toISOString();
       await this.store.commitImportedDeclarations({
         entries: plan.commitEntries,
