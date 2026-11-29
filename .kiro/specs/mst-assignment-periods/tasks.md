@@ -346,7 +346,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/mstAssignmentsStore.test.js --maxWorkers=2`, the wizard
     test files you touched, `pnpm run typecheck:frontend`, `pnpm lint`.
 
-- [ ] **B4 Checkpoint B on the real database.** Difficulty MEDIUM.
+- [x] **B4 Checkpoint B on the real database.** Difficulty MEDIUM.
   - Files: edit `.cutover/accept-mst-periods-api.mjs` (phase `b`).
   - Steps: rebuild and restart (rule 9). Phase `b` (after phase `a`, which left `0999000011`
     with two periods):
