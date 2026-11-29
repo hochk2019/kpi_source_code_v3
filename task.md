@@ -1,3 +1,11 @@
+## Handoff — 30/11/2026 — mst-assignment-periods HẾT NHÓM A (A7 checkpoint xong) — tiếp task B1 nhóm B (import thông minh)
+
+- Done: A7 xong — `.cutover/accept-mst-periods-api.mjs` checkpoint nhóm A trên PostgreSQL thật: phase a 9/9 PASS (counts, tạo period 200, overlap 409 tiếng Việt, insert trực tiếp 23P01 đúng COMMIT, handover 200, detail 2 periods newest-first, overview state assigned, history 13 entries), cleanup khôi phục chính xác baseline 69/414/370/1512. **Phiên chính tự chạy lại cả hai phase kiểm chứng** — script PASS ngay lần đầu, không phải sửa production code nào: toàn bộ A1–A6 hoạt động đúng trên kho thật. `.cutover/` gitignored nên A7 chỉ commit bookkeeping. Bead `cng-kh3k` đóng. NHÓM A (nền móng dữ liệu) HOÀN TẤT 7/7 task.
+- Verify: `node .cutover/accept-mst-periods-api.mjs --phase a` 9/9 PASS exit 0; `--phase cleanup` 2/2 PASS counts khôi phục chính xác exit 0 (cả hai do phiên chính chạy). Chi tiết paste trong `.kiro/specs/mst-assignment-periods/progress.md` mục đầu tiên.
+- Risk: không có production code thay đổi trong A7. API test port 5001 đã dừng; Docker kpi-cutover-db nguyên trạng.
+- Decision: `.cutover/` giữ untracked như hiện trạng repo. Việc nghiệp vụ treo giữ nguyên: cng-lr2, cng-wmn, cng-7ft6.8.
+- Next: **task B1** — import plan resolves the assignee (HIGH difficulty, design mục 5.1; files trong tasks.md; tạo `importAssigneeLookup.ts`; ĐỌC KỸ "Not allowed": không sửa `mapImportedDeclaration`, `mergeDeclarationRows`, preview hash, commit SQL; STOP nếu `buildImportPlan` không phải caller duy nhất). Đây là task đầu tiên người dùng thấy hiệu quả: máy chủ tự gán nhân viên cho tờ khai khi import. Sau B1→B4 là nhóm C (reapply) → D (UI) → E (nghiệm thu); xong E2 mới tick task 3.3 ui-refresh và đi tiếp 3.4.
+
 ## Handoff — 30/11/2026 — mst-assignment-periods A6 XONG (GET /detail) — tiếp task A7 — còn A7 là hết nhóm A
 
 - Done: A6 xong trên working tree — `GET /api/v4/mst-assignments/detail?mst=` theo design 4.5: pure builder `mstDetail.ts`, reader thêm `readPeriodsForTaxCode`/`readDeclarationsForTaxCode`, service nạp history limit 200 + roster từ `teamsReader`, route `allowPublicViewer`, auth trước 501, 404 `mst_not_found`, gaps/declarations/agency suggestions/history đầy đủ; module catalog có `/overview` + `/detail` và hai route tĩnh đăng ký trước `/`. Commit riêng implementation và bookkeeping theo yêu cầu Lan.

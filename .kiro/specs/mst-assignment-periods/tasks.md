@@ -216,7 +216,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/server-v4/mstDetail.test.js tests/server-v4/postgresMstAssignmentsRoute.test.js --environment node --maxWorkers=2`;
     `pnpm run typecheck:server-v4`.
 
-- [ ] **A7 Checkpoint A on the real database.** Difficulty MEDIUM.
+- [x] **A7 Checkpoint A on the real database.** Difficulty MEDIUM. — xong 30/11/2026, bead cng-kh3k
   - Files: create `.cutover/accept-mst-periods-api.mjs` (model:
     `.cutover/accept-save-paths-c2-api.mjs`; helpers from `.cutover/accept-save-paths-lib.mjs`).
   - Steps: build the server, apply migrations, restart the API (rule 9). The script takes
