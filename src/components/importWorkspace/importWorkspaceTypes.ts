@@ -13,6 +13,15 @@ export interface ImportPreviewSummary {
   filteredByTaxCode: number;
   /** Số dòng có cảnh báo, vẫn được nhập (không cộng vào `received`). Job cũ không có trường này. */
   warnings?: number;
+  /** R2.5: số dòng xem trước cuối cùng không có người phụ trách. */
+  unassigned: number;
+  /** R2.5: số MST mới chưa có trong danh sách gán. */
+  newTaxCodes: number;
+}
+
+export interface MstRegistrationSummary {
+  added: number;
+  failed: boolean;
 }
 
 export interface ImportPreviewRow {
@@ -63,6 +72,8 @@ export interface ImportCommitResult {
   actor: string;
   reason: string;
   jobId?: string;
+  /** R3.5: kết quả đăng ký MST mới sau commit; job cũ có thể không có trường này. */
+  mstRegistration?: MstRegistrationSummary;
   /** Có trong job đọc qua `GET /imports/jobs/:jobId`; danh sách chỉ có `updatesCount`. */
   updates?: ImportUpdateDetail[];
   updatesCount?: number;

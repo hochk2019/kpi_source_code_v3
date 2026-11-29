@@ -88,7 +88,13 @@ export function useImportWizardCommitEffects(
     const previewHash = s.preview?.previewHash ?? '';
 
     if (s.source === 'file' && s.file) {
-      const body = { rows: s.file.rows.map(toFileImportPayloadRow), fileName: s.file.fileName, reason, previewHash };
+      const body = {
+        rows: s.file.rows.map(toFileImportPayloadRow),
+        fileName: s.file.fileName,
+        reason,
+        previewHash,
+        autoAssignStaff: s.options.autoAssignStaff,
+      };
       depsRef.current.api.commitFile(body, signal).then(
         (result) => {
           if (!signal.aborted) dispatch({ type: 'COMMIT_SUCCEEDED', result });

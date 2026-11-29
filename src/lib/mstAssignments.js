@@ -348,54 +348,18 @@ export function createMSTAssignmentStore({
     const rows = getMSTMap().filter((row) => normalizeMST(row.mst) === normalizedTarget);
     if (rows.length === 0) return null;
 
-    if (!isoDate) {
-      return rows[rows.length - 1];
-    }
+    const declaredAt = String(isoDate ?? "").slice(0, 10);
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(declaredAt);
+    const month = dateMatch ? Number(dateMatch[2]) : 0;
+    const day = dateMatch ? Number(dateMatch[3]) : 0;
+    if (!dateMatch || month < 1 || month > 12 || day < 1 || day > 31) return null;
 
-    const target = new Date(isoDate);
-    const targetTime = Number.isNaN(target.getTime()) ? null : target.getTime();
-    if (targetTime == null) {
-      return rows[rows.length - 1];
-    }
+    const lowerBound = (row) => row.effective_from || "0000-00-00";
+    const upperBound = (row) => row.effective_to || "9999-12-31";
+    const containing = rows.filter((row) => lowerBound(row) <= declaredAt && declaredAt <= upperBound(row));
+    if (containing.length === 0) return null;
 
-    const resolveTime = (value, fallbackInfinity = false) => {
-      if (!value) {
-        return fallbackInfinity ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
-      }
-      const date = new Date(value);
-      const time = date.getTime();
-      if (Number.isNaN(time)) {
-        return fallbackInfinity ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
-      }
-      return time;
-    };
-
-    const candidates = rows
-      .map((row) => {
-        const from = resolveTime(row.effective_from);
-        const to = resolveTime(row.effective_to, true);
-        const isWithin = targetTime >= from && targetTime <= to;
-        const distance = targetTime - from;
-        return { row, from, to, isWithin, distance };
-      })
-      .sort((a, b) => {
-        if (a.from !== b.from) {
-          return a.from - b.from;
-        }
-        return a.to - b.to;
-      });
-
-    const active = candidates.filter((entry) => entry.isWithin);
-    if (active.length) {
-      return active.sort((a, b) => b.from - a.from)[0]?.row ?? rows[0];
-    }
-
-    const before = candidates.filter((entry) => entry.from <= targetTime);
-    if (before.length) {
-      return before.sort((a, b) => b.from - a.from)[0]?.row ?? rows[0];
-    }
-
-    return candidates[0]?.row ?? rows[0];
+    return containing.reduce((latest, row) => (lowerBound(latest) >= lowerBound(row) ? latest : row));
   }
 
   return {

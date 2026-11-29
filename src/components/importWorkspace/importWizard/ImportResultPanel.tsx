@@ -32,6 +32,8 @@ const EMPTY_SUMMARY: Summary = {
   reviewLocked: 0,
   invalid: 0,
   filteredByTaxCode: 0,
+  unassigned: 0,
+  newTaxCodes: 0,
 };
 
 const BTN = 'h-11 sm:h-9';
@@ -53,6 +55,7 @@ export function ImportResultPanel({
   // Không bao giờ báo thành công khi server chưa trả `result` (nghiệm thu 7.15).
   const succeeded = status === 'done' && result !== null;
   const stale = error?.code === 'preview_stale';
+  const registration = result?.mstRegistration;
 
   const importAnother = (
     <Button type="button" variant="outline" className={BTN} onClick={onReset}>
@@ -76,6 +79,23 @@ export function ImportResultPanel({
               actor: result.actor || '—',
             })}
           </p>
+          {registration && (registration.added > 0 || registration.failed) ? (
+            <div className="space-y-1">
+              {registration.added > 0 ? (
+                <>
+                  <p className="text-sm text-ds-text-primary">
+                    {formatCopy(copy.mstRegistered, { count: registration.added })}
+                  </p>
+                  <a href="?tab=mst-hq&mstTab=mst&state=pending" className="inline-block text-sm underline underline-offset-2">
+                    {copy.openPendingMst}
+                  </a>
+                </>
+              ) : null}
+              {registration.failed ? (
+                <p className="text-sm text-ds-text-secondary">{copy.mstRegistrationFailed}</p>
+              ) : null}
+            </div>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             {listReady ? (
               <Button type="button" className={BTN} onClick={onOpenList}>

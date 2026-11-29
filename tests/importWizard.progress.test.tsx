@@ -129,6 +129,20 @@ describe('ImportResultPanel', () => {
     expect(props.onReset).toHaveBeenCalledTimes(1);
   });
 
+  it('mstRegistration.added = 2: hiện câu đã thêm và link mở danh sách chờ gán', () => {
+    render(<ImportResultPanel {...resultProps({ result: { ...RESULT, mstRegistration: { added: 2, failed: false } } })} />);
+
+    expect(screen.getByText('Đã thêm 2 MST mới vào danh sách chờ gán')).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Mở danh sách chờ gán' });
+    expect(link.getAttribute('href')).toBe('?tab=mst-hq&mstTab=mst&state=pending');
+  });
+
+  it('mstRegistration.failed = true: hiện hướng dẫn quét MST thủ công', () => {
+    render(<ImportResultPanel {...resultProps({ result: { ...RESULT, mstRegistration: { added: 0, failed: true } } })} />);
+
+    expect(screen.getByText('Chưa thêm được MST mới vào danh sách gán. Vào Gán MST, mở Công cụ, chọn Quét MST từ tờ khai.')).toBeTruthy();
+  });
+
   it('không hiển thị thành công khi result là null', () => {
     render(<ImportResultPanel {...resultProps({ result: null })} />);
     expect(screen.queryByText('Nhập dữ liệu hoàn tất')).toBeNull();

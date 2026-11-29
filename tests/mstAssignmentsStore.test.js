@@ -236,30 +236,65 @@ describe('createMSTAssignmentStore', () => {
     expect(storage.has('mst_rows_v1')).toBe(true);
   });
 
-  it('resolves the effective row for a target date', async () => {
-    const { store } = createHarness();
+  describe('getMSTFor theo R1', () => {
+    const P1 = {
+      mst: '2301158516',
+      company: 'Future Logistics',
+      person_import: 'Nguyễn Thị Hương',
+      person_export: 'Trần Văn Minh',
+      team: 'Tổ 1',
+      effective_from: '2026-01-01',
+      effective_to: '2026-06-30',
+      status: MST_ASSIGNMENT_STATUS.ASSIGNED,
+    };
+    const P2 = {
+      mst: '2301158516',
+      company: 'Future Logistics',
+      person_import: 'Lê Thị Mai',
+      person_export: '',
+      team: 'Tổ 2',
+      effective_from: '2026-07-15',
+      effective_to: '',
+      status: MST_ASSIGNMENT_STATUS.PENDING,
+    };
 
-    await store.upsertMSTRows(
-      [
-        {
-          mst: '2301158516',
-          company: 'Future Logistics',
-          person_import: 'Old Owner',
-          effective_from: '2024-01-01',
-          effective_to: '2024-08-31',
-        },
-        {
-          mst: '2301158516',
-          company: 'Future Logistics',
-          person_import: 'Current Owner',
-          effective_from: '2024-09-01',
-        },
-      ],
-      { actor: 'seed' },
-    );
+    it.each([
+      ['2026-01-01', P1],
+      ['2026-06-30', P1],
+      ['2026-07-15', P2],
+    ])('ngày %s nằm trong đúng một giai đoạn', (date, expected) => {
+      const { store } = createHarness([P1, P2]);
 
-    expect(store.getMSTFor('2301158516', '2024-08-31')?.person_import).toBe('Old Owner');
-    expect(store.getMSTFor('2301158516', '2024-09-15')?.person_import).toBe('Current Owner');
-    expect(store.getMSTFor('2301158516')?.person_import).toBe('Current Owner');
+      expect(store.getMSTFor('2301158516', date)).toEqual(expected);
+    });
+
+    it.each(['2026-07-01', '2025-12-31'])('ngày %s ngoài mọi giai đoạn → null, không fallback', (date) => {
+      const { store } = createHarness([P1, P2]);
+
+      expect(store.getMSTFor('2301158516', date)).toBeNull();
+    });
+
+    it.each([undefined, '', 'không-phải-ngày'])('không có ngày hợp lệ (%s) → null', (date) => {
+      const { store } = createHarness([P1, P2]);
+
+      expect(store.getMSTFor('2301158516', date)).toBeNull();
+    });
+
+    it('nhiều giai đoạn cũ chứa cùng một ngày: giai đoạn bắt đầu muộn nhất thắng', () => {
+      const P3 = {
+        ...P2,
+        person_import: 'Phạm Quốc Bảo',
+        effective_from: '2026-05-01',
+      };
+      const { store } = createHarness([P1, P3]);
+
+      expect(store.getMSTFor('2301158516', '2026-06-01')).toEqual(P3);
+    });
+
+    it('ngày có giờ vẫn so theo 10 ký tự ngày đầu tiên', () => {
+      const { store } = createHarness([P1, P2]);
+
+      expect(store.getMSTFor('2301158516', '2026-03-10T08:00:00.000Z')).toEqual(P1);
+    });
   });
 });

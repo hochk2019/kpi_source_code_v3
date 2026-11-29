@@ -40,6 +40,21 @@ export interface EcusCommitBody {
   async?: boolean;
 }
 
+export interface FilePreviewBody {
+  rows: FileImportRow[];
+  fileName: string;
+  rowsLimit: number;
+  autoAssignStaff?: boolean;
+}
+
+export interface FileCommitBody {
+  rows: FileImportRow[];
+  fileName: string;
+  reason?: string;
+  previewHash: string;
+  autoAssignStaff?: boolean;
+}
+
 export interface ImportJobsQuery {
   source: 'all' | 'ecus' | 'file';
   /** `running` ở UI được gửi lên server thành `active` (queued + running). */
@@ -48,8 +63,8 @@ export interface ImportJobsQuery {
 }
 
 export interface ImportWorkspaceApi {
-  previewFile(body: { rows: FileImportRow[]; fileName: string; rowsLimit: number }, signal?: AbortSignal): Promise<ImportPreview>;
-  commitFile(body: { rows: FileImportRow[]; fileName: string; reason?: string; previewHash: string }, signal?: AbortSignal): Promise<ImportCommitResult>;
+  previewFile(body: FilePreviewBody, signal?: AbortSignal): Promise<ImportPreview>;
+  commitFile(body: FileCommitBody, signal?: AbortSignal): Promise<ImportCommitResult>;
   previewEcus(body: EcusPreviewBody, signal?: AbortSignal): Promise<ImportPreview>;
   commitEcus(body: EcusCommitBody, signal?: AbortSignal): Promise<ImportJob>;
   readJob(jobId: string, signal?: AbortSignal): Promise<ImportJob>;

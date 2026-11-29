@@ -10,6 +10,8 @@ export const REVIEW_COPY = {
       reviewLockedHint: 'Tờ khai đã rà soát, không bị ghi đè',
       invalid: 'Dòng lỗi',
       warnings: 'Cảnh báo',
+      unassigned: 'Chưa có người phụ trách',
+      newTaxCodes: 'MST mới',
     },
     filteredByTaxCode: '{count} dòng bị lọc theo danh sách MST.',
     rowsTruncated: 'Đang hiển thị {shown}/{total} dòng đầu. Số liệu tổng tính trên toàn bộ dữ liệu.',

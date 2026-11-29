@@ -30,7 +30,7 @@ const STAFF = resolveImportWorkspaceAccess({ role: 'staff', permissions: { impor
 
 const preview = (source: 'file' | 'ecus') => ({
   source,
-  summary: { received: 4, toInsert: 3, toUpdate: 1, unchanged: 0, reviewLocked: 0, invalid: 0, filteredByTaxCode: 0 },
+  summary: { received: 4, toInsert: 3, toUpdate: 1, unchanged: 0, reviewLocked: 0, invalid: 0, filteredByTaxCode: 0, unassigned: 0, newTaxCodes: 0 },
   rows: [], rowsTruncated: false, limited: false, issues: [], issuesTruncated: false,
   fetched: 4, range: { from: '', to: '' }, previewHash: 'hash-1',
 });

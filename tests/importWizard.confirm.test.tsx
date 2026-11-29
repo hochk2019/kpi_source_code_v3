@@ -12,7 +12,7 @@ import type { ImportPreview, ImportPreviewSummary } from '@/components/importWor
 afterEach(cleanup);
 
 const summary: ImportPreviewSummary = {
-  received: 10, toInsert: 3, toUpdate: 2, unchanged: 3, reviewLocked: 1, invalid: 1, filteredByTaxCode: 0,
+  received: 10, toInsert: 3, toUpdate: 2, unchanged: 3, reviewLocked: 1, invalid: 1, filteredByTaxCode: 0, unassigned: 0, newTaxCodes: 0,
 };
 
 function makeState(over: Partial<ImportWizardState> = {}): ImportWizardState {

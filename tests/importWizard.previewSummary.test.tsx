@@ -5,9 +5,29 @@ import type { ImportPreviewSummary as Summary } from '@/components/importWorkspa
 
 afterEach(cleanup);
 
-const BASE: Summary = { received: 9, toInsert: 4, toUpdate: 1, unchanged: 1, reviewLocked: 1, invalid: 2, filteredByTaxCode: 0 };
+const BASE: Summary = { received: 9, toInsert: 4, toUpdate: 1, unchanged: 1, reviewLocked: 1, invalid: 2, filteredByTaxCode: 0, unassigned: 0, newTaxCodes: 0 };
 
 const renderPreview = (summary: Summary) => render(<ImportPreviewSummary mode="preview" summary={summary} />);
+
+describe('ImportPreviewSummary số liệu gán MST (R2.5)', () => {
+  it('unassigned = 3 và newTaxCodes = 2: hiện "Chưa có người phụ trách" 3 và "MST mới" 2', () => {
+    renderPreview({ ...BASE, unassigned: 3, newTaxCodes: 2 });
+
+    const unassigned = screen.getByText('Chưa có người phụ trách');
+    expect(unassigned.tagName).toBe('DT');
+    expect(unassigned.nextElementSibling?.textContent).toBe('3');
+    const newTaxCodes = screen.getByText('MST mới');
+    expect(newTaxCodes.tagName).toBe('DT');
+    expect(newTaxCodes.nextElementSibling?.textContent).toBe('2');
+  });
+
+  it('unassigned = 0 và newTaxCodes = 0: không hiện hai thẻ đó', () => {
+    renderPreview({ ...BASE, unassigned: 0, newTaxCodes: 0 });
+
+    expect(screen.queryByText('Chưa có người phụ trách')).toBeNull();
+    expect(screen.queryByText('MST mới')).toBeNull();
+  });
+});
 
 describe('ImportPreviewSummary thẻ Cảnh báo (Req 9.6)', () => {
   it('warnings = 2: thêm thẻ "Cảnh báo" cuối hàng và lưới 7 cột', () => {

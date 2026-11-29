@@ -36,7 +36,7 @@ function makePreview(over: Partial<ImportPreview> = {}): ImportPreview {
   const rows = [makeRow(1, 'insert'), makeRow(2, 'update'), makeRow(3, 'unchanged'), makeRow(4, 'locked')];
   return {
     source: 'file',
-    summary: { received: 4, toInsert: 1, toUpdate: 1, unchanged: 1, reviewLocked: 1, invalid: 0, filteredByTaxCode: 0 },
+    summary: { received: 4, toInsert: 1, toUpdate: 1, unchanged: 1, reviewLocked: 1, invalid: 0, filteredByTaxCode: 0, unassigned: 0, newTaxCodes: 0 },
     rows,
     rowsTruncated: false,
     limited: false,
@@ -65,7 +65,7 @@ function Harness({ preview, onContinue }: { preview: ImportPreview; onContinue?:
 describe('ImportReviewStep', () => {
   it('hiện 6 thẻ số liệu đúng số và meta lọc MST', () => {
     const preview = makePreview({
-      summary: { received: 10, toInsert: 3, toUpdate: 2, unchanged: 1, reviewLocked: 1, invalid: 3, filteredByTaxCode: 7 },
+      summary: { received: 10, toInsert: 3, toUpdate: 2, unchanged: 1, reviewLocked: 1, invalid: 3, filteredByTaxCode: 7, unassigned: 0, newTaxCodes: 0 },
     });
     const { container } = render(<Harness preview={preview} />);
     const values = Array.from(container.querySelectorAll('dd')).map((n) => n.textContent);
@@ -77,7 +77,7 @@ describe('ImportReviewStep', () => {
   it('lọc đổi bảng và bảng rỗng sau lọc hiện filterEmpty', () => {
     const preview = makePreview({
       rows: [makeRow(1, 'insert')],
-      summary: { received: 1, toInsert: 1, toUpdate: 0, unchanged: 0, reviewLocked: 0, invalid: 0, filteredByTaxCode: 0 },
+      summary: { received: 1, toInsert: 1, toUpdate: 0, unchanged: 0, reviewLocked: 0, invalid: 0, filteredByTaxCode: 0, unassigned: 0, newTaxCodes: 0 },
     });
     render(<Harness preview={preview} />);
     expect(screen.getAllByRole('row')).toHaveLength(2);
@@ -111,7 +111,7 @@ describe('ImportReviewStep', () => {
   it('0 hàng thêm/cập nhật: nút Tiếp tục disabled và aria-describedby trỏ tới đoạn giải thích', () => {
     const onContinue = vi.fn();
     const preview = makePreview({
-      summary: { received: 1, toInsert: 0, toUpdate: 0, unchanged: 1, reviewLocked: 0, invalid: 0, filteredByTaxCode: 0 },
+      summary: { received: 1, toInsert: 0, toUpdate: 0, unchanged: 1, reviewLocked: 0, invalid: 0, filteredByTaxCode: 0, unassigned: 0, newTaxCodes: 0 },
     });
     render(<Harness preview={preview} onContinue={onContinue} />);
     const btn = screen.getByRole('button', { name: 'Tiếp tục' }) as HTMLButtonElement;
@@ -145,7 +145,7 @@ describe('ImportIssuesList', () => {
     const revokeObjectURL = vi.fn();
     Object.assign(URL, { createObjectURL, revokeObjectURL });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    const summary = { received: 9, toInsert: 2, toUpdate: 0, unchanged: 0, reviewLocked: 0, invalid: 7, filteredByTaxCode: 0 };
+    const summary = { received: 9, toInsert: 2, toUpdate: 0, unchanged: 0, reviewLocked: 0, invalid: 7, filteredByTaxCode: 0, unassigned: 0, newTaxCodes: 0 };
     render(<Harness preview={makePreview({ issues, issuesTruncated: true, summary })} />);
     expect(screen.getByText('7 dòng lỗi sẽ bị bỏ qua')).toBeTruthy();
     const alert = screen.getByRole('alert');
@@ -180,7 +180,7 @@ describe('ImportIssuesList tách Dòng lỗi và Cảnh báo (Req 9.4, 9.5, 9.7)
     rowNumber, code: 'so_tk_normalized' as const, severity: 'warning' as const, message: NORMALIZED,
   }));
   const summary = (over: Partial<ImportPreview['summary']> = {}) => ({
-    received: 6, toInsert: 4, toUpdate: 0, unchanged: 0, reviewLocked: 0, invalid: 2, filteredByTaxCode: 0, warnings: 3, ...over,
+    received: 6, toInsert: 4, toUpdate: 0, unchanged: 0, reviewLocked: 0, invalid: 2, filteredByTaxCode: 0, unassigned: 0, newTaxCodes: 0, warnings: 3, ...over,
   });
 
   it('hai mục có heading riêng; chỉ mục lỗi là alert; axe không vi phạm', async () => {

@@ -32,7 +32,7 @@ vi.mock('@/components/importWorkspace/importWizard/excelImportParsing', async ()
 
 const preview = (over: Partial<ImportPreview> = {}): ImportPreview => ({
   source: 'file',
-  summary: { received: 5000, toInsert: 3, toUpdate: 1, unchanged: 0, reviewLocked: 0, invalid: 0, filteredByTaxCode: 0 },
+  summary: { received: 5000, toInsert: 3, toUpdate: 1, unchanged: 0, reviewLocked: 0, invalid: 0, filteredByTaxCode: 0, unassigned: 0, newTaxCodes: 0 },
   rows: [], rowsTruncated: false, limited: false, issues: [], issuesTruncated: false,
   fetched: 320, range: { from: '', to: '' }, previewHash: 'hash-1', ...over,
 });
@@ -129,7 +129,7 @@ describe('useImportWizardEffects: nguồn Excel', () => {
     await h.send({ type: 'OPEN_CONFIRM_DIALOG' });
     await h.send({ type: 'COMMIT_START', now: Date.now() });
     expect(h.api.commitFile).toHaveBeenCalledTimes(1);
-    expect((h.api.commitFile.mock.calls[0] as unknown[])[0]).toMatchObject({ previewHash: 'hash-1', fileName: 'a.xlsx' });
+    expect((h.api.commitFile.mock.calls[0] as unknown[])[0]).toMatchObject({ previewHash: 'hash-1', fileName: 'a.xlsx', autoAssignStaff: true });
     expect(h.result.current.state.status).toBe('done');
     expect(h.onCommitted).toHaveBeenCalledTimes(1);
     expect(mocks.toast.success).toHaveBeenCalledTimes(1);
@@ -138,16 +138,35 @@ describe('useImportWizardEffects: nguồn Excel', () => {
     expect(h.api.previewFile).toHaveBeenCalledTimes(1);
   });
 
-  it('đổi "Tự gán" ở bước xác nhận map lại và gọi lại file-preview', async () => {
+  it('wizard map sheet với autoAssignStaff: false dù checkbox mặc định đang bật', async () => {
+    const h = setup({ canUploadFile: true, canSyncEcus: false });
+
+    await loadFile(h);
+
+    expect(h.result.current.state.options.autoAssignStaff).toBe(true);
+    expect(mocks.mapSheetRows).toHaveBeenCalledTimes(1);
+    expect(mocks.mapSheetRows).toHaveBeenCalledWith(bigRows, { autoAssignStaff: false });
+  });
+
+  it('đổi "Tự gán" ở bước xác nhận map lại sheet với autoAssignStaff: false, gọi lại file-preview và gửi option trong preview/commit', async () => {
     const h = setup({ canUploadFile: true, canSyncEcus: false });
     await loadFile(h);
     await h.send({ type: 'SUBMIT_SOURCE' });
+    expect((h.api.previewFile.mock.calls[0] as unknown[])[0]).toMatchObject({ autoAssignStaff: true });
     await h.send({ type: 'GO_CONFIRM' });
+
     mocks.mapSheetRows.mockClear();
     await h.send({ type: 'OPTIONS_CHANGED', options: { autoAssignStaff: false } });
-    expect(mocks.mapSheetRows).toHaveBeenCalledWith(expect.anything(), { autoAssignStaff: false });
+
+    expect(mocks.mapSheetRows).toHaveBeenCalledTimes(1);
+    expect(mocks.mapSheetRows).toHaveBeenCalledWith(bigRows, { autoAssignStaff: false });
     expect(h.api.previewFile).toHaveBeenCalledTimes(2);
+    expect((h.api.previewFile.mock.calls[1] as unknown[])[0]).toMatchObject({ autoAssignStaff: false });
     expect(h.result.current.state.status).toBe('confirm');
+
+    await h.send({ type: 'OPEN_CONFIRM_DIALOG' });
+    await h.send({ type: 'COMMIT_START', now: Date.now() });
+    expect((h.api.commitFile.mock.calls[0] as unknown[])[0]).toMatchObject({ autoAssignStaff: false });
   });
 
   it('file bị từ chối khi parse → FILE_REJECTED với lỗi parse', async () => {

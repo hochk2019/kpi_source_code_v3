@@ -47,7 +47,7 @@ export function useImportWizardEffects(
   // parsing: đọc file Excel
   useEffect(() => {
     if (state.status !== 'parsing') return undefined;
-    const { requestId, options } = stateRef.current;
+    const { requestId } = stateRef.current;
     const file = pendingFileRef.current;
     const controller = new AbortController();
     const { signal } = controller;
@@ -56,7 +56,7 @@ export function useImportWizardEffects(
         if (!file) throw new Error('missing_file');
         const { sheetRows, ...workbook } = await readImportWorkbook(file);
         if (signal.aborted) return;
-        const rows = mapSheetRows(sheetRows, { autoAssignStaff: options.autoAssignStaff });
+        const rows = mapSheetRows(sheetRows, { autoAssignStaff: false });
         if (signal.aborted) return;
         pendingFileRef.current = null;
         dispatch({ type: 'FILE_PARSED', requestId, workbook: { ...workbook, sheetRows }, rows });
@@ -90,13 +90,18 @@ export function useImportWizardEffects(
       let rows = s.file.rows;
       const remapped = s.revalidateTarget === 'confirm';
       try {
-        if (remapped) rows = mapSheetRows(s.file.sheetRows, { autoAssignStaff: s.options.autoAssignStaff });
+        if (remapped) rows = mapSheetRows(s.file.sheetRows, { autoAssignStaff: false });
       } catch (error) {
         fail(error);
         return () => controller.abort();
       }
       api
-        .previewFile({ rows: rows.map(toFileImportPayloadRow), fileName: s.file.fileName, rowsLimit: PREVIEW_ROWS_LIMIT }, signal)
+        .previewFile({
+          rows: rows.map(toFileImportPayloadRow),
+          fileName: s.file.fileName,
+          rowsLimit: PREVIEW_ROWS_LIMIT,
+          autoAssignStaff: s.options.autoAssignStaff,
+        }, signal)
         .then((preview) => {
           if (!signal.aborted) dispatch({ type: 'PREVIEW_SUCCEEDED', requestId, preview, rows: remapped ? rows : undefined });
         }, fail);

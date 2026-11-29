@@ -38,7 +38,7 @@ import { IMPORT_COPY } from '@/components/importWorkspace/importWorkspaceCopy';
 const MANAGER = { role: 'manager', permissions: { importUpload: true, syncManage: true, alertsManage: true } };
 const preview = (source: string) => ({
   source,
-  summary: { received: 4, toInsert: 3, toUpdate: 1, unchanged: 0, reviewLocked: 0, invalid: 0, filteredByTaxCode: 0 },
+  summary: { received: 4, toInsert: 3, toUpdate: 1, unchanged: 0, reviewLocked: 0, invalid: 0, filteredByTaxCode: 0, unassigned: 0, newTaxCodes: 0 },
   rows: [], rowsTruncated: false, limited: false, issues: [], issuesTruncated: false,
   fetched: 4, range: { from: '', to: '' }, previewHash: 'h1',
 });

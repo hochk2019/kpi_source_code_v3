@@ -2475,7 +2475,7 @@ describe('getMSTFor', () => {
 
 
 
-  it('fallback về dòng đầu tiên khi ngày tờ khai trước mọi mốc hiệu lực', async () => {
+  it('trả null khi ngày tờ khai trước mọi mốc hiệu lực (luật giai đoạn R1)', async () => {
 
     await upsertMSTRows(
 
@@ -2523,7 +2523,7 @@ describe('getMSTFor', () => {
 
     const picked = getMSTFor('9999999999', '2024-04-15');
 
-    expect(picked?.effective_from).toBe('2024-05-01');
+    expect(picked).toBeNull();
 
   });
 

@@ -33,6 +33,8 @@ function buildCards(props: ImportPreviewSummaryProps): Card[] {
     { label: stats.unchanged, value: summary.unchanged },
     { label: stats.reviewLocked, value: summary.reviewLocked, hint: stats.reviewLockedHint },
     { label: stats.invalid, value: summary.invalid },
+    ...(summary.unassigned > 0 ? [{ label: stats.unassigned, value: summary.unassigned }] : []),
+    ...(summary.newTaxCodes > 0 ? [{ label: stats.newTaxCodes, value: summary.newTaxCodes }] : []),
     ...(warnings > 0 ? [{ label: stats.warnings, value: warnings }] : []),
   ];
 }
