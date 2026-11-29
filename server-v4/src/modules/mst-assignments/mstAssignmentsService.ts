@@ -1,10 +1,13 @@
+import type { Request } from 'express';
 import type { ZodType, ZodTypeDef } from 'zod';
 
 import { firstZodIssueMessage } from '../../http/zodErrorMessage.js';
 import type { AuthPermissionMap } from '../auth/authTypes.js';
+import { isPublicViewerRequest } from '../auth/publicViewer.js';
 import type { MstAssignmentAsyncReader } from './mstAssignmentAsyncReader.js';
 import { MstAssignmentsHttpError, validateChanges } from './mstAssignmentChanges.js';
 import { mstBatchBodySchema, mstCompanySyncBodySchema, mstHistoryQuerySchema, type MstRow } from './mstAssignmentSchemas.js';
+import { buildOverview, type MstOverview, type MstOverviewInputs } from './mstOverview.js';
 import { MstAssignmentsRepository, type MstAssignment } from './MstAssignmentsRepository.js';
 import type { Assignee } from './mstPeriodRules.js';
 import { createUnsupportedMstAssignmentsStore, type MstAssignmentsStore, type MstBatchResult } from './mstAssignmentsStore.js';
@@ -24,6 +27,18 @@ export type MstAssignmentsActor = { username: string; permissions: AuthPermissio
 
 const HISTORY_READ_LIMIT = 500;
 
+/** Bộ đọc đầu vào của GET /overview — chỉ có ở chế độ PostgreSQL (design 4.4). */
+export type MstPeriodsOverviewReader = {
+  readOverviewInputs(): Promise<MstOverviewInputs>;
+};
+
+// Ngày của máy chủ dạng yyyy-mm-dd theo giờ ĐỊA PHƯƠNG (design 4.4: `today` là server local date).
+const localDateString = (date: Date): string => {
+  const month = `${date.getMonth() + 1}`.padStart(2, '0');
+  const day = `${date.getDate()}`.padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+};
+
 function parseBody<T>(schema: ZodType<T, ZodTypeDef, unknown>, value: unknown): T {
   const result = schema.safeParse(value ?? {});
   if (!result.success) {
@@ -37,6 +52,7 @@ export class MstAssignmentsService {
     private readonly repository: MstAssignmentsRepository,
     private readonly store: MstAssignmentsStore = createUnsupportedMstAssignmentsStore(),
     private readonly reader?: Pick<MstAssignmentAsyncReader, 'readHistoryEntries' | 'readHistoryEntriesForTaxCode'>,
+    private readonly options: { periodsReader?: MstPeriodsOverviewReader; now?: () => Date } = {},
   ) {}
 
   async listAssignments(input: ListMstAssignmentsInput): Promise<{ items: MstAssignment[] }> {
@@ -80,6 +96,22 @@ export class MstAssignmentsService {
     const entries = this.reader?.readHistoryEntries ? await this.reader.readHistoryEntries(HISTORY_READ_LIMIT) : [];
     const filtered = taxCode ? entries.filter((entry) => (entry as { mst?: unknown } | null)?.mst === taxCode) : entries;
     return { history: filtered.slice(0, limit) };
+  }
+
+  /**
+   * Tổng quan gán MST theo giai đoạn (design 4.4): đọc được khi đã đăng nhập hoặc là khách
+   * chỉ-xem (cờ KPI_V4_PUBLIC_VIEWER). Không có bộ đọc giai đoạn (SQLite) thì 501 thay vì số liệu giả.
+   */
+  async getOverview(actor: MstAssignmentsActor, req: Request): Promise<MstOverview> {
+    if (!actor && !isPublicViewerRequest(req)) {
+      throw new MstAssignmentsHttpError(401, 'auth_required', 'Bạn cần đăng nhập để thao tác gán MST.');
+    }
+    if (!this.options.periodsReader) {
+      throw new MstAssignmentsHttpError(501, 'not_supported', 'Chức năng này cần cơ sở dữ liệu PostgreSQL.');
+    }
+    const inputs = await this.options.periodsReader.readOverviewInputs();
+    const now = this.options.now ?? (() => new Date());
+    return buildOverview({ ...inputs, today: localDateString(now()) });
   }
 
   private requireLogin(actor: MstAssignmentsActor): NonNullable<MstAssignmentsActor> {

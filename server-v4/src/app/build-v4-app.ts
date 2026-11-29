@@ -335,6 +335,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           persistence.mstAssignmentsReader,
           persistence.mstAssignmentsStore,
           persistence.authStore,
+          persistence.mstPeriodsReader,
         ),
       );
       continue;

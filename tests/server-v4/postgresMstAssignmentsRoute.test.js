@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 
 import { DEFAULT_ROLE, MANAGER_ROLE, getPermissionTemplate } from "../../packages/domain/src/accountRoles.js";
 import { buildV4App } from "../../server-v4/src/index.ts";
+import { PUBLIC_VIEWER_ENV } from "../../server-v4/src/modules/auth/publicViewer.ts";
 import { MstAssignmentsHttpError } from "../../server-v4/src/modules/mst-assignments/mstAssignmentChanges.ts";
 import { mstAssignmentsModule } from "../../server-v4/src/modules/mst-assignments/mst-assignments.module.ts";
 import { LEGACY_BUSINESS_HOT_PATH_KEYS } from "../../server-v4/src/persistence/businessSnapshotReader.ts";
@@ -271,5 +272,132 @@ describe("server-v4 MST assignment write routes (v4-save-paths 8.12)", () => {
   it("catalog module khai báo đúng các route ghi", () => {
     const routes = mstAssignmentsModule.routeGroups.flatMap((group) => group.routes.map((route) => `${route.method} ${route.path}`));
     expect(routes).toEqual(["GET /", "GET /resolve", "POST /batch", "POST /company-sync", "GET /history"]);
+  });
+});
+
+// mst-assignment-periods A5 (design 4.4): GET /overview — phiên đăng nhập hoặc khách chỉ-xem; không có reader thì 501.
+describe("server-v4 MST assignment GET /overview (mst-assignment-periods A5)", () => {
+  const CSRF = "test-csrf-token";
+  const headers = (session) => ({ Cookie: `kpi_session=${session}; kpi_csrf=${CSRF}`, "X-CSRF-Token": CSRF });
+  // Giai đoạn mở cả hai đầu nên state "assigned" đúng với mọi ngày chạy test.
+  const OVERVIEW_INPUTS = {
+    periods: [
+      {
+        mst: "0101234567", company: "Công ty A", person_import: "Hương", person_export: "Minh", team: "Tổ 1",
+        effective_from: "", effective_to: "", status: "assigned",
+        origin: "manual", created_at: "2026-01-01 08:00:00+00",
+        agency: { agents: ["Đại lý A"], company: "Công ty binding" },
+      },
+    ],
+    declarationStats: [{ mst: "0101234567", total: 12, unassigned: 0, first_date: "2026-01-05", last_date: "2026-11-20" }],
+    lastEvents: [{ mst: "0101234567", occurred_at: "2026-11-20T08:00:00.000Z", actor_username: "admin" }],
+    unassignedDeclarations: 24,
+    unknownTaxCodes: 7,
+  };
+
+  const originalEnv = process.env[PUBLIC_VIEWER_ENV];
+  afterEach(() => {
+    if (originalEnv === undefined) {
+      delete process.env[PUBLIC_VIEWER_ENV];
+    } else {
+      process.env[PUBLIC_VIEWER_ENV] = originalEnv;
+    }
+  });
+
+  function createOverviewApp({ withReader = true } = {}) {
+    const periodsReader = { readOverviewInputs: vi.fn(async () => JSON.parse(JSON.stringify(OVERVIEW_INPUTS))) };
+    const account = (username, role) => ({
+      username, passwordHash: "unused", role, name: username, permissions: getPermissionTemplate(role),
+      memberId: null, memberName: null, teamId: null, teamName: null, updatedAt: "2026-03-14T00:00:00.000Z",
+    });
+    const accounts = [account("manager", MANAGER_ROLE), account("staff", DEFAULT_ROLE)];
+    const authStore = {
+      listAccounts: async () => JSON.parse(JSON.stringify(accounts)),
+      saveAccounts: async () => {},
+      readSession: async (token) => (token?.startsWith("session-") ? { token, username: token.slice(8), createdAt: Date.now(), expiresAt: Date.now() + 60_000 } : null),
+      createSession: async () => null,
+      deleteSession: async () => {},
+      deleteSessionsForUser: async () => {},
+    };
+    const app = buildV4App({
+      dbFile: ":memory:",
+      modules: [mstAssignmentsModule],
+      persistence: {
+        mode: "postgres",
+        sourceKind: "relational-store",
+        declarationsReader: createDeclarationsReader(),
+        kpiRulesReader: createKpiRulesReader(),
+        mstAssignmentsReader: {
+          getSourceKind: () => "relational-store", getHotPathKeys: () => [], getLegacyDbFile: () => null,
+          readMstAssignmentRows: vi.fn(async () => []),
+          readHistoryEntries: vi.fn(async () => []),
+        },
+        teamsReader: createTeamsReader(),
+        authStore,
+        projections: createProjectionPersistence(),
+        dispose: async () => {},
+        ...(withReader ? { mstPeriodsReader: periodsReader } : {}),
+      },
+    });
+    return { app, periodsReader };
+  }
+
+  it("đã đăng nhập: 200, payload đúng shape design 4.4", async () => {
+    delete process.env[PUBLIC_VIEWER_ENV];
+    const { app, periodsReader } = createOverviewApp();
+    const response = await request(app).get("/api/v4/mst-assignments/overview").set(headers("session-staff"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.ok).toBe(true);
+    expect(response.body.data.items).toEqual([
+      {
+        mst: "0101234567",
+        company: "Công ty A",
+        state: "assigned",
+        missing: null,
+        current: { effective_from: "", effective_to: "", person_import: "Hương", person_export: "Minh", team: "Tổ 1" },
+        latest: { effective_from: "", effective_to: "", person_import: "Hương", person_export: "Minh", team: "Tổ 1" },
+        periodCount: 1,
+        origin: "manual",
+        lastChangedAt: "2026-11-20T08:00:00.000Z",
+        lastChangedBy: "admin",
+        agency: { agents: ["Đại lý A"], company: "Công ty binding" },
+        declarations: { total: 12, unassigned: 0, firstDate: "2026-01-05", lastDate: "2026-11-20" },
+      },
+    ]);
+    expect(response.body.data.counts).toEqual({ total: 1, assigned: 1, partial: 0, pending: 0, expired: 0, conflict: 0 });
+    expect(response.body.data.unassignedDeclarations).toBe(24);
+    expect(response.body.data.unknownTaxCodes).toBe(7);
+    expect(response.body.data.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(periodsReader.readOverviewInputs).toHaveBeenCalledTimes(1);
+  });
+
+  it("chưa đăng nhập, public viewer tắt: 401 auth_required", async () => {
+    delete process.env[PUBLIC_VIEWER_ENV];
+    const { app, periodsReader } = createOverviewApp();
+    const response = await request(app).get("/api/v4/mst-assignments/overview");
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("auth_required");
+    expect(periodsReader.readOverviewInputs).not.toHaveBeenCalled();
+  });
+
+  it("chưa đăng nhập, public viewer bật: 200", async () => {
+    process.env[PUBLIC_VIEWER_ENV] = "true";
+    const { app } = createOverviewApp();
+    const response = await request(app).get("/api/v4/mst-assignments/overview");
+
+    expect(response.status).toBe(200);
+    expect(response.body.ok).toBe(true);
+    expect(response.body.data.items).toHaveLength(1);
+  });
+
+  it("không có reader (chế độ SQLite): 501 not_supported kèm câu tiếng Việt", async () => {
+    delete process.env[PUBLIC_VIEWER_ENV];
+    const { app } = createOverviewApp({ withReader: false });
+    const response = await request(app).get("/api/v4/mst-assignments/overview").set(headers("session-manager"));
+
+    expect(response.status).toBe(501);
+    expect(response.body.error).toEqual({ code: "not_supported", message: "Chức năng này cần cơ sở dữ liệu PostgreSQL." });
   });
 });

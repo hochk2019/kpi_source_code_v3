@@ -69,6 +69,14 @@ export class MstAssignmentsController extends BaseController {
     }
   }
 
+  async getOverview(req: Request, res: Response): Promise<void> {
+    try {
+      this.handleSuccess(res, await this.mstAssignmentsService.getOverview(await this.readActor(req), req));
+    } catch (error) {
+      this.handleMstError(error, res, 'read mst assignments overview');
+    }
+  }
+
   /** Người đang đăng nhập, hoặc null; service quyết định 401/403. */
   private async readActor(req: Request): Promise<MstAssignmentsActor> {
     const account = await readSessionAccount(this.authStore, readSessionTokenFromRequest(req));
