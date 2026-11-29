@@ -1,12 +1,15 @@
-import { useState } from "react";
-import { Building2, FileSpreadsheet, History } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Building2, FileSpreadsheet } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PermissionBanner } from "@/components/designSystem/primitives";
 import { t } from "@/lib/i18n.js";
 import type { AuthAccountView } from "@/types";
+import {
+  readMstPeriodsUrlState,
+  writeMstPeriodsUrlState,
+} from "@/components/mst-periods/model/urlState.js";
+import MstPeriodsTab from "@/components/mst-periods/MstPeriodsTab.jsx";
 
-// Lazy load the heavy components
-import MSTAssignment from "./MSTAssignment";
 import HQAgencyManager from "./HQAgencyManager";
 
 interface MstHqContainerProps {
@@ -15,18 +18,39 @@ interface MstHqContainerProps {
   canManageHq?: boolean;
 }
 
+// Tab con của trang "Gán MST và Đại lý" (design 6.3): điều khiển bằng tham số URL `mstTab`
+// (mặc định `mst`). Tab "Lịch sử" đã bị xoá — lịch sử nằm trong panel của từng MST (R8.4).
+// MSTAssignment.tsx cũ vẫn còn trên disk nhưng không còn được render (xoá file ở task D7).
 const tabs = [
   { id: "mst", label: "Gán MST", icon: FileSpreadsheet },
-  { id: "hq", label: "Đại Lý HQ", icon: Building2 },
-  { id: "history", label: "Lịch sử", icon: History },
-];
+  { id: "hq", label: "Đại lý HQ", icon: Building2 },
+] as const;
+
+type MstHqTabId = (typeof tabs)[number]["id"];
 
 export default function MstHqContainer({
   currentUser,
   canManageMst = true,
   canManageHq = true,
 }: MstHqContainerProps) {
-  const [activeTab, setActiveTab] = useState("mst");
+  const [activeTab, setActiveTab] = useState<MstHqTabId>(() => {
+    const state = readMstPeriodsUrlState(window.location.search);
+    return state.mstTab === "hq" ? "hq" : "mst";
+  });
+
+  useEffect(() => {
+    const onPopState = () => {
+      const state = readMstPeriodsUrlState(window.location.search);
+      setActiveTab(state.mstTab === "hq" ? "hq" : "mst");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const selectTab = useCallback((tabId: MstHqTabId) => {
+    writeMstPeriodsUrlState({ mstTab: tabId });
+    setActiveTab(tabId);
+  }, []);
 
   // Determine permission message
   let permissionBanner = null;
@@ -58,7 +82,7 @@ export default function MstHqContainer({
 
   return (
     <PageLayout title="Gán MST và Đại lý">
-    <div className="mst-hq-container space-y-3">
+    <div className="mst-hq-container space-y-2">
       {permissionBanner && (
         <PermissionBanner
           level={permissionBanner.level}
@@ -69,20 +93,23 @@ export default function MstHqContainer({
 
       {/* Page Tabs */}
       <div className="border-b border-ds-border-subtle">
-        <div className="flex gap-1">
+        <div className="flex gap-1" role="tablist" aria-label="Gán MST và Đại lý">
           {tabs.map((tab) => {
             const Icon = tab.icon;
+            const selected = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors border-b-2 ${
-                  activeTab === tab.id
+                role="tab"
+                aria-selected={selected}
+                onClick={() => selectTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 text-sm font-medium transition-colors border-b-2 ${
+                  selected
                     ? "border-ds-accent text-ds-accent"
                     : "border-transparent text-ds-text-secondary hover:text-ds-text-primary"
                 }`}
               >
-                <Icon size={14} />
+                <Icon size={14} aria-hidden="true" />
                 {tab.label}
               </button>
             );
@@ -91,20 +118,13 @@ export default function MstHqContainer({
       </div>
 
       {/* Tab Content */}
-      <div className="space-y-3">
+      <div>
         {activeTab === "mst" && (
-          <MSTAssignment currentUser={currentUser} canEdit={canManageMst} />
+          <MstPeriodsTab currentUser={currentUser} canEdit={canManageMst} />
         )}
 
         {activeTab === "hq" && (
           <HQAgencyManager currentUser={currentUser} canEdit={canManageHq} />
-        )}
-
-        {activeTab === "history" && (
-          <div className="text-sm text-ds-text-muted">
-            {t("mstHq.history.comingSoon") ||
-              "Lịch sử thay đổi MST và Đại lý HQ sẽ hiển thị tại đây."}
-          </div>
         )}
       </div>
     </div>

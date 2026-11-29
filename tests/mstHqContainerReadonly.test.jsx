@@ -1,15 +1,15 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, beforeEach } from "vitest";
 import { describe, expect, it, vi } from "vitest";
 
 const mstProps = vi.fn();
 const hqProps = vi.fn();
 
-vi.mock("@/components/MSTAssignment", () => ({
+vi.mock("@/components/mst-periods/MstPeriodsTab.jsx", () => ({
   default: (props) => {
     mstProps(props);
-    return <div data-testid="mst-assignment-stub" />;
+    return <div data-testid="mst-periods-tab-stub" />;
   },
 }));
 
@@ -34,13 +34,17 @@ vi.mock("@/components/designSystem/primitives", () => ({
 
 import MstHqContainer from "@/components/MstHqContainer";
 
+beforeEach(() => {
+  window.history.replaceState({}, "", "/?tab=mst-hq");
+});
+
 afterEach(cleanup);
 
 describe("MstHqContainer chế độ chỉ-đọc (khách)", () => {
-  it("truyền canEdit=false xuống MSTAssignment khi canManageMst=false", () => {
+  it("truyền canEdit=false xuống MstPeriodsTab khi canManageMst=false", () => {
     mstProps.mockClear();
     render(<MstHqContainer currentUser={null} canManageMst={false} canManageHq={false} />);
-    expect(screen.getByTestId("mst-assignment-stub")).toBeTruthy();
+    expect(screen.getByTestId("mst-periods-tab-stub")).toBeTruthy();
     expect(mstProps).toHaveBeenCalled();
     expect(mstProps.mock.calls.at(-1)[0].canEdit).toBe(false);
   });
@@ -49,10 +53,19 @@ describe("MstHqContainer chế độ chỉ-đọc (khách)", () => {
     hqProps.mockClear();
     render(<MstHqContainer currentUser={null} canManageMst={true} canManageHq={false} />);
     // chuyển sang tab Đại lý HQ
-    const tabBtn = screen.getByRole("button", { name: /Đại Lý HQ/ });
+    const tabBtn = screen.getByRole("tab", { name: /Đại lý HQ/ });
     fireEvent.click(tabBtn);
     expect(screen.getByTestId("hq-agency-stub")).toBeTruthy();
     expect(hqProps).toHaveBeenCalled();
     expect(hqProps.mock.calls.at(-1)[0].canEdit).toBe(false);
+  });
+
+  it("bấm tab Đại lý HQ ghi mstTab=hq vào URL và ngược lại", () => {
+    render(<MstHqContainer currentUser={null} canManageMst canManageHq />);
+    fireEvent.click(screen.getByRole("tab", { name: /Đại lý HQ/ }));
+    expect(new URLSearchParams(window.location.search).get("mstTab")).toBe("hq");
+    fireEvent.click(screen.getByRole("tab", { name: /Gán MST/ }));
+    // mst là mặc định nên không xuất hiện trong URL (design 6.3)
+    expect(new URLSearchParams(window.location.search).get("mstTab")).toBeNull();
   });
 });

@@ -1,0 +1,142 @@
+import React from "react";
+
+import { cn } from "@/lib/utils";
+import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
+import { stateLabel, stateTone } from "./model/periodDisplay.js";
+
+const copy = MST_PERIODS_COPY;
+
+// Bảng một hàng mỗi MST (R7.1), read-only ở D2: không checkbox, không control ghi.
+// Hàng là nút mở panel (Enter/Space) — ở D2 chỉ đặt mst= vào URL, panel đến ở D3.
+
+const TONE_CLASSES = {
+  success: "bg-ds-success-soft text-ds-success-text border-ds-success/30",
+  warning: "bg-ds-warning-soft text-ds-warning-text border-ds-warning/40",
+  destructive: "bg-ds-destructive-soft text-ds-destructive border-ds-destructive/30",
+  neutral: "bg-ds-surface-muted text-ds-text-secondary border-ds-border-subtle",
+};
+
+const displayDate = (isoDate) => (isoDate ? String(isoDate).slice(0, 10).split("-").reverse().join("/") : "");
+
+const periodForDisplay = (item) => item?.current ?? item?.latest ?? null;
+
+const EMPTY_MARK = copy.panel.periodLines.empty;
+
+function PersonCell({ value }) {
+  if (!value) {
+    return <span className="text-ds-text-muted">{EMPTY_MARK}</span>;
+  }
+  return <span>{value}</span>;
+}
+
+function StateBadge({ item }) {
+  const tone = stateTone(item.state);
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+        TONE_CLASSES[tone] ?? TONE_CLASSES.neutral,
+      )}
+    >
+      {stateLabel(item)}
+    </span>
+  );
+}
+
+function MstTableRow({ item, onOpenMst }) {
+  const period = periodForDisplay(item);
+  const declarations = item.declarations ?? { total: 0, unassigned: 0 };
+  const agency = item.agency;
+
+  const open = () => onOpenMst?.(item.mst);
+  const handleKeyDown = (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      open();
+    }
+  };
+
+  return (
+    <tr
+      tabIndex={0}
+      onClick={open}
+      onKeyDown={handleKeyDown}
+      className={cn(
+        "cursor-pointer transition-colors duration-(--ds-duration-fast)",
+        "hover:bg-ds-surface-muted/60",
+        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ds-accent-ring",
+      )}
+    >
+      <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap">{item.mst}</td>
+      <td className="h-10 max-w-64 truncate border-b border-ds-border-subtle px-2.5" title={item.company ?? ""}>
+        {item.company ?? <span className="text-ds-text-muted">{EMPTY_MARK}</span>}
+      </td>
+      <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap">
+        <PersonCell value={period?.person_import} />
+      </td>
+      <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap">
+        <PersonCell value={period?.person_export} />
+      </td>
+      <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap">
+        <PersonCell value={period?.team} />
+      </td>
+      <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap">
+        <StateBadge item={item} />
+      </td>
+      <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap tabular-nums">
+        {period?.effective_from ? (
+          displayDate(period.effective_from)
+        ) : (
+          <span className="text-ds-text-muted">{copy.panel.range.fromStart}</span>
+        )}
+      </td>
+      <td className="h-10 border-b border-ds-border-subtle px-2.5 text-right whitespace-nowrap tabular-nums">
+        {(Number(item.periodCount) || 0).toLocaleString("vi-VN")}
+      </td>
+      <td className="h-10 border-b border-ds-border-subtle px-2.5 text-right whitespace-nowrap tabular-nums">
+        {(Number(declarations.total) || 0).toLocaleString("vi-VN")}
+        {declarations.unassigned > 0 ? (
+          <span className="ml-1.5 text-xs text-ds-warning-text">
+            {fillCopyTemplate(copy.declarationsCell.unassigned, { n: declarations.unassigned })}
+          </span>
+        ) : null}
+      </td>
+      <td className="h-10 max-w-52 truncate border-b border-ds-border-subtle px-2.5" title={agency ? agency.agents.join(", ") : copy.agency.empty}>
+        {agency ? (
+          agency.agents.join(", ")
+        ) : (
+          <span className="text-ds-text-muted">{copy.agency.empty}</span>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+export default function MstTable({ rows, onOpenMst }) {
+  const columns = copy.columns;
+  return (
+    <div className="overflow-x-auto rounded-md border border-ds-border-subtle bg-ds-surface-card">
+      <table className="w-full border-collapse text-sm">
+        <thead>
+          <tr>
+            <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.mst}</th>
+            <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.company}</th>
+            <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.personImport}</th>
+            <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.personExport}</th>
+            <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.team}</th>
+            <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.state}</th>
+            <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.effectiveFrom}</th>
+            <th className="border-b border-ds-border-subtle px-2.5 py-1 text-right font-medium text-ds-text-secondary whitespace-nowrap">{columns.period}</th>
+            <th className="border-b border-ds-border-subtle px-2.5 py-1 text-right font-medium text-ds-text-secondary whitespace-nowrap">{columns.declarations}</th>
+            <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.agency}</th>
+          </tr>
+        </thead>
+        <tbody className="[&>tr:last-child>td]:border-b-0">
+          {rows.map((item) => (
+            <MstTableRow key={item.mst} item={item} onOpenMst={onOpenMst} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

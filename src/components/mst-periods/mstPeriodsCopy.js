@@ -41,6 +41,21 @@ export const MST_PERIODS_COPY = deepFreeze({
       7: "7 ngày",
       30: "30 ngày",
     },
+    all: "Tất cả",
+  },
+  display: {
+    pageSizeLabel: "Dòng mỗi trang",
+    rowsOption: "{n} dòng",
+  },
+  footer: {
+    total: "{n} MST",
+    perPage: "{n} dòng mỗi trang",
+    prev: "Trước",
+    next: "Sau",
+    pageOf: "Trang {page}/{pages}",
+  },
+  agency: {
+    empty: "Chưa có đại lý",
   },
   bulkBar: {
     selected: "Đã chọn {n} MST",

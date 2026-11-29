@@ -1,0 +1,144 @@
+import React from "react";
+
+import { ChevronDown, ListFilter, Rows3 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
+import { SearchField } from "@/components/designSystem/shellPrimitives.tsx";
+import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
+
+const copy = MST_PERIODS_COPY;
+
+// Thanh công cụ một hàng (design 6.5): tìm kiếm trước, bộ lọc trong popover, tuỳ chọn hiển thị;
+// không card bao quanh. "Công cụ" và "Thêm MST" xuất hiện ở task D4/D6 — chưa có trong D2.
+
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
+
+const SELECT_CLASS =
+  "h-9 w-full rounded-md border border-ds-border-strong bg-ds-surface-card px-2 text-sm text-ds-text-primary";
+
+const LABEL_CLASS = "flex flex-col gap-1 text-xs font-medium text-ds-text-secondary";
+
+function FilterSelect({ id, label, value, onChange, options }) {
+  return (
+    <label htmlFor={id} className={LABEL_CLASS}>
+      <span>{label}</span>
+      <select id={id} className={SELECT_CLASS} value={value} onChange={(event) => onChange(event.target.value)}>
+        {options.map((option) => (
+          <option key={option.value || "__all"} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export default function MstToolbar({
+  query,
+  onQueryChange,
+  filters,
+  onFilterChange,
+  staffOptions = [],
+  teamOptions = [],
+  pageSize,
+  onPageSizeChange,
+}) {
+  const activeFilterCount = [filters.staff, filters.team, filters.origin, filters.changed].filter(Boolean).length;
+
+  const allOption = { value: "", label: copy.filters.all };
+  const staffSelectOptions = [allOption, ...staffOptions.map((name) => ({ value: name, label: name }))];
+  const teamSelectOptions = [allOption, ...teamOptions.map((name) => ({ value: name, label: name }))];
+  const originOptions = [
+    allOption,
+    { value: "import", label: copy.filters.originValues.import },
+    { value: "manual", label: copy.filters.originValues.manual },
+  ];
+  const changedOptions = [
+    allOption,
+    { value: "7", label: copy.filters.changedValues[7] },
+    { value: "30", label: copy.filters.changedValues[30] },
+  ];
+
+  return (
+    <div className="mt-1 mb-1 flex flex-wrap items-center gap-2" data-testid="mst-toolbar">
+      <SearchField
+        label={copy.search.placeholder}
+        hideLabel
+        value={query}
+        onChange={(event) => onQueryChange(event.target.value)}
+        onClear={() => onQueryChange("")}
+        placeholder={copy.search.placeholder}
+        className="w-full max-w-xs"
+      />
+
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="outline" className="h-9 px-3">
+            <ListFilter className="h-4 w-4" aria-hidden />
+            {copy.toolbar.filters}
+            {activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+            <ChevronDown className="h-4 w-4 opacity-60" aria-hidden />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-72 space-y-3 p-3">
+          <FilterSelect
+            id="mst-filter-staff"
+            label={copy.filters.staff}
+            value={filters.staff}
+            onChange={(value) => onFilterChange({ staff: value })}
+            options={staffSelectOptions}
+          />
+          <FilterSelect
+            id="mst-filter-team"
+            label={copy.filters.team}
+            value={filters.team}
+            onChange={(value) => onFilterChange({ team: value })}
+            options={teamSelectOptions}
+          />
+          <FilterSelect
+            id="mst-filter-origin"
+            label={copy.filters.origin}
+            value={filters.origin}
+            onChange={(value) => onFilterChange({ origin: value })}
+            options={originOptions}
+          />
+          <FilterSelect
+            id="mst-filter-changed"
+            label={copy.filters.changedWithin}
+            value={filters.changed}
+            onChange={(value) => onFilterChange({ changed: value })}
+            options={changedOptions}
+          />
+        </PopoverContent>
+      </Popover>
+
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="outline" className="h-9 px-3">
+            <Rows3 className="h-4 w-4" aria-hidden />
+            {copy.toolbar.display}
+            <ChevronDown className="h-4 w-4 opacity-60" aria-hidden />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-56 p-3">
+          <fieldset>
+            <legend className="mb-2 text-xs font-medium text-ds-text-secondary">{copy.display.pageSizeLabel}</legend>
+            <div className="flex flex-col gap-1.5">
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <label key={size} className="flex items-center gap-2 text-sm text-ds-text-primary">
+                  <input
+                    type="radio"
+                    name="mst-page-size"
+                    checked={pageSize === size}
+                    onChange={() => onPageSizeChange(size)}
+                  />
+                  <span>{fillCopyTemplate(copy.display.rowsOption, { n: size })}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
