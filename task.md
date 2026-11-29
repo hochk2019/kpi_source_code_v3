@@ -1,3 +1,11 @@
+## Handoff — 30/11/2026 — mst-assignment-periods A6 XONG (GET /detail) — tiếp task A7 — còn A7 là hết nhóm A
+
+- Done: A6 xong trên working tree — `GET /api/v4/mst-assignments/detail?mst=` theo design 4.5: pure builder `mstDetail.ts`, reader thêm `readPeriodsForTaxCode`/`readDeclarationsForTaxCode`, service nạp history limit 200 + roster từ `teamsReader`, route `allowPublicViewer`, auth trước 501, 404 `mst_not_found`, gaps/declarations/agency suggestions/history đầy đủ; module catalog có `/overview` + `/detail` và hai route tĩnh đăng ký trước `/`. Commit riêng implementation và bookkeeping theo yêu cầu Lan.
+- Verify: vitest mục tiêu `Tests 26 passed (26)` exit 0 (2 file); regression `Tests 34 passed (34)` exit 0 (3 file); `pnpm run typecheck:server-v4` exit 0; `pnpm run lint:server-v4` exit 0. Chi tiết trong `.kiro/specs/mst-assignment-periods/progress.md` mục đầu tiên.
+- Risk: chưa nghiệm thu PostgreSQL thật — đúng việc của A7; `resolveAssignee` chỉ khớp nguyên chuỗi đã normalize nên fixture test theo luật design, không phải first-name-only; fallback history của reader cũ vẫn qua ngưỡng 500 entry toàn bảng trước khi lọc.
+- Decision: không sửa `mstPeriodRules.ts`; test catalog exact được bổ sung hai route mới vì spec yêu cầu catalog khớp thực tế, không xóa/nới assertion cũ; bead trùng `cng-sl63` đã đóng là duplicate, bead chính là `cng-itgs.6`.
+- Next: task A7 — checkpoint nhóm A trên database thật: tạo `.cutover/accept-mst-periods-api.mjs`, build server, apply migrations, restart API, chạy phase `a` rồi `cleanup` với MST `0999000011`-`0999000019`; xong A7 là hết nhóm A → nhóm B import thông minh.
+
 ## Handoff — 30/11/2026 — mst-assignment-periods A5 XONG (GET /overview) — tiếp task A6 — còn A6+A7 là hết nhóm A
 
 - Done: A5 xong (commit `eb1d6b5`) — `GET /api/v4/mst-assignments/overview` theo design 4.4: pure builder `mstOverview.ts` (buildOverview) + reader `postgresMstPeriodsReader.ts` (6 query cố định, KHÔNG query-per-MST — test 50 MST chứng minh) + wiring runtimePersistence/build-v4-app/routes. Auth: session hoặc public-viewer; không cả hai → 401; SQLite không reader → 501 "Chức năng này cần cơ sở dữ liệu PostgreSQL.". Items sort theo MST, state từ summarizeTaxCode, agency theo binding order, counts đủ 5 trạng thái. 10 file đúng phạm vi spec. Bead `cng-itgs.5` đóng sau commit.

@@ -1,7 +1,7 @@
 # Tasks: MST assignment periods
 
-> **Status 30/11/2026: ĐANG IMPLEMENT — A1 xong.** Epic bead: `cng-itgs`.
-> Next task: **A2**. Handoff đầy đủ: mục đầu tiên của `progress.md` và `task.md` (repo root).
+> **Status 30/11/2026: ĐANG IMPLEMENT — A1-A6 xong.** Epic bead: `cng-itgs`.
+> Next task: **A7**. Handoff đầy đủ: mục đầu tiên của `progress.md` và `task.md` (repo root).
 > Làm theo thứ tự đồ thị ở cuối file này.
 
 Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-workflow/SKILL.md`,
@@ -193,7 +193,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/server-v4/mstOverview.test.js tests/server-v4/postgresMstPeriodsReader.test.js tests/server-v4/postgresMstAssignmentsRoute.test.js --environment node --maxWorkers=2`;
     `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`.
 
-- [ ] **A6 `GET /detail`** (R6, R8). Difficulty MEDIUM.
+- [x] **A6 `GET /detail`** (R6, R8). Difficulty MEDIUM. — xong 30/11/2026, bead `cng-itgs.6`
   - Files: create `mstDetail.ts` (pure); edit `postgresMstPeriodsReader.ts`,
     `mstAssignmentsService.ts`, `MstAssignmentsController.ts`, `mstAssignmentsRoutes.ts`; create
     `tests/server-v4/mstDetail.test.js`; edit the route test.

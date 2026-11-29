@@ -1,10 +1,11 @@
 # Open Backlog
 
-Last reconciled: 2026-11-28
+Last reconciled: 2026-11-30
 
 This file is the canonical source of truth for unfinished work in this repo.
 
 Reconciliation note:
+- Reconciled again on 2026-11-30 after completing `cng-itgs.6` (A6 `GET /detail` of spec `.kiro/specs/mst-assignment-periods/`, left uncommitted by request); duplicate in-progress bead `cng-sl63` was closed as a duplicate, and the next implementation slice is A7 checkpoint on the real test database.
 - Reconciled again on 2026-11-29 after opening epic `cng-itgs` for spec `.kiro/specs/mst-assignment-periods/` (spec authoring complete, awaiting Lan approval; supersedes ui-refresh-2026 task 3.3 scope for MST).
 - Reconciled after completing `cng-7z0.29`, `cng-7z0.1`, `cng-7z0.2`, `cng-7z0.3`, `cng-7z0.4`, and `cng-7z0.5`.
 - Reconciled again on 2026-03-29 after closing stale beads `cng-7z0.1`, `cng-7z0.2`, `cng-7z0.3`, `cng-7z0.4`, `cng-7z0.5`, `cng-7z0.29`, `cng-2k4.19`, and `cng-2k4.20`, and removing stale open-list entries already reflected in code and `task.md`.
@@ -147,6 +148,7 @@ Rule:
 Current open epics:
 - `cng-sr1` - Server Dependency Retirement Program
 - `cng-0jr` - Import Area Redesign (spec `.kiro/specs/import-area-redesign` xong muc 1-14; con follow-up `cng-0jr.7`, `cng-0jr.10`, `cng-0jr.11`)
+- `cng-itgs` - MST Assignment Periods (A1-A6 xong; tiep theo A7 checkpoint tren database test that)
 
 Current highest-priority ready items:
 - `cng-sr1.6` - server-entrypoint-retirement-and-delete (active wave to remove the temporary `@kpi/backend-shared/testing` quarantine and delete `server/`)
@@ -272,7 +274,7 @@ Source set: `docs/ux-improvement-backlog.md`
 
 ### MST Assignment And Staffing
 
-- `cng-itgs` (P1, epic, OPEN) - Implement spec `.kiro/specs/mst-assignment-periods/` (29/11/2026): giai doan gan MST co chuyen giao tu dong dong giai doan cu, MST moi tu dang ky tu import, resolver server dung chung cho ECUS+Excel, ap dung lai cho to khai cu co xem truoc, workspace UI moi. 23 task A1-E2; Lan duyet spec 30/11/2026, A1 xong cung ngay (bead cng-itgs.1 closed), dang implement theo thu tu A2 tro di. Thay the pham vi task 3.3 cua ui-refresh-2026 cho MST (HQ agency chi refresh token).
+- `cng-itgs` (P1, epic, OPEN) - Implement spec `.kiro/specs/mst-assignment-periods/` (29/11/2026): giai doan gan MST co chuyen giao tu dong dong giai doan cu, MST moi tu dang ky tu import, resolver server dung chung cho ECUS+Excel, ap dung lai cho to khai cu co xem truoc, workspace UI moi. 23 task A1-E2; Lan duyet spec 30/11/2026. A1-A6 da xong (`cng-itgs.1` den `cng-itgs.6` closed; A6 dang de uncommitted theo yeu cau), slice tiep theo la A7 checkpoint tren database test that. Thay the pham vi task 3.3 cua ui-refresh-2026 cho MST (HQ agency chi refresh token).
 - `cng-wqrd` (P2, bug, OPEN) - MST cold-open: bo loc lich su khong hoat dong khi cache trong (useMSTAssignmentHistoryWorkspace khong subscribe sau bootstrap). Se duoc xu ly trong spec mst-assignment-periods (workspace thay the), kiem chung lai khi E2.
 
 ### Navigation And Notifications
