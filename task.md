@@ -1,3 +1,23 @@
+# Handoff 2026-05-13 — D2 xong: danh sách MST read-only đã thay màn hình cũ trên tab "Gán MST" — NHÓM D xong 2/7
+
+**Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D3** — panel chi tiết MST (`MstDetailPanel.jsx`, `PeriodTimeline.jsx`, `MstHistoryList.jsx`): row click/Enter đặt `mst=` (D2 đã làm sẵn), panel load `GET /detail`, Esc/close xóa param + trả focus về row. Đọc `tasks.md` mục D3 + design 6.1 panel + 4.5 trước.
+
+## 5 dòng tóm tắt D2
+
+- Done: màn hình list mới đã LIVE trên tab "Gán MST" — strip số liệu, notice 24 MST lạ, toolbar search+Bộ lọc+Hiển thị, bảng 10 cột dense, phân trang browser; container chỉ còn 2 tab (xóa Lịch sử); `MSTAssignment.tsx` không còn render (file còn cho D7). Lan có thể xem ngay tại test stack `http://127.0.0.1:4180/?tab=mst-hq` (UI+API đang chạy nền).
+- Verify: phiên chính chạy lại — 17/17 test pass, typecheck+lint exit 0, build:safe PASS; đo browser first row **216px ≤ 220px ĐẠT**; screenshots before/after light+dark 1440+390 đã xem bằng mắt, console 0 lỗi.
+- Risk: deviation nhỏ bead `cng-bsed` — link strip tới trang Tờ khai đúng route nhưng filter "chưa có nhân viên" chưa áp sẵn (filterNoStaff là state nội bộ); TODO trong `MstNumbersStrip.jsx`. Không chặn vận hành.
+- Decision: state lấy từ server (`item.state`); nút Quét MST disabled đến D6; row click chỉ đặt `mst=` (panel D3); lần đo đầu 234px fail — đã cắt spacing đạt 216px.
+- Next: D3 panel chi tiết. Test table + verify command trong tasks.md mục D3.
+
+## Nhắc lại cho phiên sau
+
+- Test stack: Docker `kpi-cutover-db` healthy; API 5001 + UI 4180 **đang chạy nền** (bản build mới nhất có D2 — sub-agent đã build:safe). Evidence `.tmp/mst-periods/` (before/after screenshots + shoot.mjs, gitignored).
+- Beads mở ngoài slice: `cng-nef1` (review nhánh rỗng — mốc chậm nhất trước D5), `cng-oeqt`, `cng-bsed` (filter URL trang Tờ khai), `cng-0jr`, `cng-sr1.6`, `cng-lr2`, `cng-wmn`, `cng-7ft6.8`.
+- Không push. Không `--no-verify`. Sub-agent không commit. Phiên chính tự verify.
+- PowerShell: single-quoted here-string `@'...'@` cho văn bản có backtick.
+
+---
 # Handoff 2026-05-13 — D1 xong: nền móng frontend nhóm D (model/API client/save function) — NHÓM D bắt đầu 1/7
 
 **Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D2** — danh sách MST read-only (bảng một dòng = một MST, strip số liệu, tìm kiếm, bộ lọc, phân trang). Đọc `tasks.md` mục D2 + design 6.1/7 trước. **UI nặng — load skill `kpi-ui-craft` trước khi viết UI code.**

@@ -5,7 +5,8 @@ Last reconciled: 2026-11-30
 This file is the canonical source of truth for unfinished work in this repo.
 
 Reconciliation note:
-- Reconciled again on 2026-11-30 after completing `cng-itgs.6` (A6 `GET /detail` of spec `.kiro/specs/mst-assignment-periods/`, left uncommitted by request); duplicate in-progress bead `cng-sl63` was closed as a duplicate, and the next implementation slice is A7 checkpoint on the real test database.
+- - `cng-bsed` (P3, enhancement, OPEN) - trang To khai chua doc filter "chua co nhan vien" tu URL. Link "To khai chua co nguoi phu trach" trong strip MST (D2) dan dung route `?tab=import&importTab=list` nhung filter chua ap san vi `filterNoStaff` la state noi bo cua `useDataImporterQueryFilters`. Can: doc param URL (vd `noStaff=1`) khi mount trang To khai roi bo sung vao href trong `MstNumbersStrip.jsx` (xoa TODO dong 24-26). Phat hien trong D2 ngay 13/5/2026; nho, khong chan van hanh.
+Reconciled again on 2026-11-30 after completing `cng-itgs.6` (A6 `GET /detail` of spec `.kiro/specs/mst-assignment-periods/`, left uncommitted by request); duplicate in-progress bead `cng-sl63` was closed as a duplicate, and the next implementation slice is A7 checkpoint on the real test database.
 - Reconciled again on 2026-11-29 after opening epic `cng-itgs` for spec `.kiro/specs/mst-assignment-periods/` (spec authoring complete, awaiting Lan approval; supersedes ui-refresh-2026 task 3.3 scope for MST).
 - Reconciled after completing `cng-7z0.29`, `cng-7z0.1`, `cng-7z0.2`, `cng-7z0.3`, `cng-7z0.4`, and `cng-7z0.5`.
 - Reconciled again on 2026-03-29 after closing stale beads `cng-7z0.1`, `cng-7z0.2`, `cng-7z0.3`, `cng-7z0.4`, `cng-7z0.5`, `cng-7z0.29`, `cng-2k4.19`, and `cng-2k4.20`, and removing stale open-list entries already reflected in code and `task.md`.

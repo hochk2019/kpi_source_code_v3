@@ -448,7 +448,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/mstPeriods.periodChanges.test.js tests/mstPeriods.periodDisplay.test.js tests/mstPeriods.urlState.test.js tests/mstPeriodsApi.test.js tests/mstAssignmentsStore.test.js --maxWorkers=2`;
     `pnpm run typecheck:frontend`; `pnpm lint`.
 
-- [ ] **D2 The list** (R7, R12, R13). Difficulty HIGH.
+- [x] **D2 The list** (R7, R12, R13). Difficulty HIGH.
   - Files: create `src/components/mst-periods/useMstOverview.js`, `MstPeriodsTab.jsx`,
     `MstNumbersStrip.jsx`, `MstToolbar.jsx`, `MstTable.jsx`; edit `src/components/MstHqContainer.tsx`;
     create `tests/mstPeriodsTab.test.jsx`; edit `tests/mstHqContainerReadonly.test.jsx`.
