@@ -281,7 +281,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/server-v4/declarationsImportPlan.test.ts tests/server-v4/importAssigneeLookup.test.js tests/server-v4/declarationsImportPreviewPayload.test.js tests/server-v4/declarationsImportMergeBlank.test.ts tests/server-v4/declarationsFileImportRoute.test.js tests/server-v4/declarationsFilePreviewRoute.test.js tests/server-v4/declarationsEcusPreviewContract.test.js --environment node --maxWorkers=2`;
     `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`.
 
-- [ ] **B2 New MSTs are registered; `POST /discover`** (R3). Difficulty HIGH.
+- [x] **B2 New MSTs are registered; `POST /discover`** (R3). Difficulty HIGH.
   - Files: edit `mstAssignmentsStore.ts`, `postgresMstAssignmentsStore.ts`,
     `mstAssignmentsService.ts`, `MstAssignmentsController.ts`, `mstAssignmentsRoutes.ts`,
     `mstAssignmentSchemas.ts`, `postgresMstPeriodsReader.ts` (query of the MSTs of declarations

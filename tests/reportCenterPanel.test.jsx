@@ -29,13 +29,13 @@ describe('ReportCenterPanel', () => {
 
     expect(await screen.findByText('Mock Report Viewer')).toBeInTheDocument();
     expect(mockReportViewerProps.at(-1)?.onNavigate).toBe(onNavigate);
-    expect(screen.queryByRole('button', { name: /Audit Trail/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Lịch sử xuất/i })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /Đối chiếu Điều chỉnh/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xét duyệt điểm cộng trừ/i }));
     expect(onNavigate).toHaveBeenCalledWith('adjustments', 'publish');
   });
 
-  it('hiển thị nút Audit Trail khi có quyền audit', () => {
+  it('hiển thị nút Lịch sử xuất khi có quyền audit', () => {
     const onNavigate = vi.fn();
     render(
       <ReportCenterPanel
@@ -46,7 +46,7 @@ describe('ReportCenterPanel', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Audit Trail/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Lịch sử xuất/i }));
     expect(onNavigate).toHaveBeenCalledWith('audit');
   });
 });
