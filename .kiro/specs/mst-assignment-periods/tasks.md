@@ -367,7 +367,7 @@ create; print row counts before and after.
 
 ## Group C: re-apply
 
-- [ ] **C1 Re-apply preview and apply** (R5). Difficulty HIGH.
+- [x] **C1 Re-apply preview and apply** (R5). Difficulty HIGH.
   - Files: create `server-v4/src/modules/mst-assignments/mstReapplyPlan.ts` (pure),
     `postgresMstReapplyStore.ts`; edit `mstAssignmentSchemas.ts`, `mstAssignmentsService.ts`,
     `MstAssignmentsController.ts`, `mstAssignmentsRoutes.ts`,

@@ -1,3 +1,23 @@
+# Handoff 2026-05-13 — C1 xong: re-apply preview/apply server-v4, NHÓM C bắt đầu 1/4
+
+**Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task C2** — checkpoint nhóm C trên PostgreSQL thật (phase `c` của accept script). Đọc `tasks.md` mục C2 + design 4.7 trước.
+
+## 5 dòng tóm tắt C1
+
+- Done: re-apply preview/apply đúng design 4.7 — pure `classifyReapply` (first-match unchanged→noAssignee→reviewed→manual→willChange), store apply trong 1 transaction (lock → re-read → re-classify → 409 `reapply_stale` nếu lệch expectedWillChange → UPDATE chỉ willChange ids + 1 event `mst_reapply`/id). Routes: preview cho logged-in reader bất kỳ, apply requireManage. Commit implementation + bookkeeping.
+- Verify: phiên chính chạy lại verify command của spec → 48/48 pass (3 file). Pre-commit hook xanh trên commit implementation.
+- Risk: deviation nhỏ 1 — `mst-assignments.module.ts` +2 dòng catalog (theo pattern A5/A6). Deviation 2 — guest public-viewer KHÔNG preview được vì `isPublicViewerRequest` hard-code GET (spec test table chỉ đòi logged-in reader nên vẫn thỏa spec; nếu muốn guest preview thì là việc riêng).
+- Decision: STOP IF của C1 không xảy ra — declaration reader PG mode không cache. Không đụng `server-v4/src/modules/declarations/`.
+- Next: C2 (checkpoint). Lưu ý `Stop if` của C2: nếu hand edit không đếm vào skippedManual thì DỪNG, báo shape thật, không vá.
+
+## Nhắc lại cho phiên sau
+
+- Test stack đang chạy sẵn hoặc không — kiểm tra Docker `kpi-cutover-db` trước C2.
+- Beads mở ngoài slice: `cng-oeqt` (nghi bug resolveIsExport fallback), `cng-0jr`, `cng-sr1.6`, `cng-lr2`, `cng-wmn`, `cng-7ft6.8`.
+- Không push. Không `--no-verify`. Sub-agent không commit.
+- Server test (API 5001, UI 4180) có thể vẫn đang chạy từ phiên B4 — Lan chưa bảo tắt.
+
+---
 ## Handoff — 13/5/2026 — mst-assignment-periods HẾT NHÓM B (B4 checkpoint xong) — tiếp task C1 nhóm C (re-apply)
 
 - Done: B4 xong — .cutover/accept-mst-periods-api.mjs thêm phase `b`: import 4 dòng qua file-preview/file-commit thật trên PostgreSQL — `summary.unassigned=2`/`newTaxCodes=1` đúng spec; commit `mstRegistration={added:1,failed:false}`; 4 tờ khai đọc lại đúng người theo giai đoạn (ngày ngoài giai đoạn trống người — luật R1 chạy thật); MST lạ `0999000012` xuất hiện overview state `pending` origin `import` + detail 1 giai đoạn mở + history origin; `/discover` dryRun `found=24` không ghi gì. Lan đã kiểm thử thủ công wizard trước đó (checkbox ở bước Xác nhận; "Kiểm tra" = xem trước) và CHƯA bấm "Bắt đầu nhập" nên kho không dính tờ khai test thủ công. Bead `cng-wiet` đóng. NHÓM B HOÀN TẤT 4/4. `.cutover/` gitignored nên B4 không có implementation commit — chỉ commit bookkeeping.
