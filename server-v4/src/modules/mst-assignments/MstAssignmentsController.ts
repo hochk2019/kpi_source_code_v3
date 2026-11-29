@@ -73,6 +73,22 @@ export class MstAssignmentsController extends BaseController {
     }
   }
 
+  async previewReapply(req: Request, res: Response): Promise<void> {
+    try {
+      this.handleSuccess(res, await this.mstAssignmentsService.previewReapply(await this.readActor(req), req, req.body));
+    } catch (error) {
+      this.handleMstError(error, res, 'preview mst reapply');
+    }
+  }
+
+  async applyReapply(req: Request, res: Response): Promise<void> {
+    try {
+      this.handleSuccess(res, await this.mstAssignmentsService.applyReapply(await this.readActor(req), req.body));
+    } catch (error) {
+      this.handleMstError(error, res, 'apply mst reapply');
+    }
+  }
+
   async listHistory(req: Request, res: Response): Promise<void> {
     try {
       this.handleSuccess(res, await this.mstAssignmentsService.listHistory(await this.readActor(req), req.query));

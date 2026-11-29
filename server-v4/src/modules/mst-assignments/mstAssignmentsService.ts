@@ -13,10 +13,13 @@ import {
   mstCompanySyncBodySchema,
   mstDiscoverBodySchema,
   mstHistoryQuerySchema,
+  mstReapplyBodySchema,
+  mstReapplyPreviewBodySchema,
   type MstRow,
 } from './mstAssignmentSchemas.js';
 import { buildDetail, type DetailDeclarationRow, type DetailPeriodRow, type MstDetail } from './mstDetail.js';
 import { buildOverview, type MstOverview, type MstOverviewInputs } from './mstOverview.js';
+import type { ReapplyPlan, ReapplySample } from './mstReapplyPlan.js';
 import { MstAssignmentsRepository, type MstAssignment } from './MstAssignmentsRepository.js';
 import { isRegistrableTaxCode, type Assignee, type RosterMember } from './mstPeriodRules.js';
 import { createUnsupportedMstAssignmentsStore, type MstAssignmentsStore, type MstBatchResult } from './mstAssignmentsStore.js';
@@ -46,6 +49,30 @@ export type MstPeriodsOverviewReader = {
 export type MstPeriodsDetailReader = MstPeriodsOverviewReader & {
   readPeriodsForTaxCode(mst: string): Promise<DetailPeriodRow[]>;
   readDeclarationsForTaxCode(mst: string): Promise<DetailDeclarationRow[]>;
+};
+
+/** Đường re-apply (design 4.7) — chỉ có ở chế độ PostgreSQL; thiếu thì các route reapply trả 501. */
+export type MstReapplyStore = {
+  previewReapply(input: { msts: string[]; from: string | null; to: string | null }): Promise<ReapplyPlan>;
+  applyReapply(input: {
+    msts: string[];
+    from: string | null;
+    to: string | null;
+    expectedWillChange: number;
+    actor: string;
+    now: string;
+  }): Promise<{ changed: number }>;
+};
+
+/** Response xem trước re-apply: sáu con số và tối đa 50 dòng mẫu — không trả id tờ khai cho browser. */
+export type MstReapplyPreviewResult = {
+  total: number;
+  willChange: number;
+  unchanged: number;
+  skippedNoAssignee: number;
+  skippedReviewed: number;
+  skippedManual: number;
+  samples: ReapplySample[];
 };
 
 export type MstDiscoveredTaxCodeCandidate = { mst: string; company: string };
@@ -97,6 +124,7 @@ export class MstAssignmentsService {
     private readonly options: {
       periodsReader?: MstPeriodsOverviewReader;
       teamsReader?: Pick<TeamRosterAsyncReader, 'readTeamRoster'>;
+      reapplyStore?: MstReapplyStore;
       now?: () => Date;
     } = {},
   ) {}
@@ -157,6 +185,47 @@ export class MstAssignmentsService {
       now: new Date().toISOString(),
     });
     return { found: valid.length, added: registered.added.length, skippedInvalid, dryRun: false, rows: registered.rows };
+  }
+
+  /**
+   * Xem trước re-apply (design 4.7): cùng quyền đọc với overview/detail — phiên đăng nhập bất kỳ
+   * hoặc khách chỉ-xem. Response chỉ gồm sáu con số và tối đa 50 dòng mẫu; id tờ khai không rời
+   * khỏi server vì apply tính lại mọi thứ trong transaction.
+   */
+  async previewReapply(actor: MstAssignmentsActor, req: Request, body: unknown): Promise<MstReapplyPreviewResult> {
+    if (!actor && !isPublicViewerRequest(req)) {
+      throw new MstAssignmentsHttpError(401, 'auth_required', 'Bạn cần đăng nhập để thao tác gán MST.');
+    }
+    const payload = parseBody(mstReapplyPreviewBodySchema, body);
+    const store = this.requireReapplyStore();
+    const plan = await store.previewReapply({ msts: payload.msts, from: payload.from || null, to: payload.to || null });
+    return {
+      total: plan.total,
+      willChange: plan.willChange,
+      unchanged: plan.unchanged,
+      skippedNoAssignee: plan.skippedNoAssignee,
+      skippedReviewed: plan.skippedReviewed,
+      skippedManual: plan.skippedManual,
+      samples: plan.samples,
+    };
+  }
+
+  /**
+   * Áp dụng lại gán MST cho tờ khai (design 4.7): cần quyền quản lý. Store tự đọc lại và classify
+   * lại trong transaction — `expectedWillChange` chỉ là chốt chặn dữ liệu đổi từ lúc xem trước.
+   */
+  async applyReapply(actor: MstAssignmentsActor, body: unknown): Promise<{ changed: number }> {
+    const username = this.requireManage(actor);
+    const payload = parseBody(mstReapplyBodySchema, body);
+    const store = this.requireReapplyStore();
+    return store.applyReapply({
+      msts: payload.msts,
+      from: payload.from || null,
+      to: payload.to || null,
+      expectedWillChange: payload.expectedWillChange,
+      actor: username,
+      now: new Date().toISOString(),
+    });
   }
 
   /** Lịch sử gán MST, mới nhất trước; ai đã đăng nhập cũng đọc được. */
@@ -236,6 +305,13 @@ export class MstAssignmentsService {
     return roster.teams.flatMap((team) =>
       team.members.map((member) => ({ full_name: member.name, team_name: team.name })),
     );
+  }
+
+  private requireReapplyStore(): MstReapplyStore {
+    if (!this.options.reapplyStore) {
+      throw new MstAssignmentsHttpError(501, 'not_supported', 'Chức năng này cần cơ sở dữ liệu PostgreSQL.');
+    }
+    return this.options.reapplyStore;
   }
 
   private requireLogin(actor: MstAssignmentsActor): NonNullable<MstAssignmentsActor> {

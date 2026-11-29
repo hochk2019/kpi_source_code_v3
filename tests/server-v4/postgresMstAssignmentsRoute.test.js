@@ -326,7 +326,7 @@ describe("server-v4 MST assignment write routes (v4-save-paths 8.12)", () => {
 
   it("catalog module khai báo đúng các route ghi", () => {
     const routes = mstAssignmentsModule.routeGroups.flatMap((group) => group.routes.map((route) => `${route.method} ${route.path}`));
-    expect(routes).toEqual(["GET /", "GET /resolve", "GET /overview", "GET /detail", "POST /batch", "POST /company-sync", "POST /discover", "GET /history"]);
+    expect(routes).toEqual(["GET /", "GET /resolve", "GET /overview", "GET /detail", "POST /batch", "POST /company-sync", "POST /discover", "POST /reapply/preview", "POST /reapply", "GET /history"]);
   });
 
   it("catalog module khai báo các route đọc overview và detail", () => {
@@ -615,5 +615,181 @@ describe("server-v4 MST assignment GET /detail (mst-assignment-periods A6)", () 
 
     expect(response.status).toBe(501);
     expect(response.body.error).toEqual({ code: "not_supported", message: "Chức năng này cần cơ sở dữ liệu PostgreSQL." });
+  });
+});
+
+// mst-assignment-periods C1 (design 4.7): POST /reapply/preview ai đăng nhập cũng xem được;
+// POST /reapply cần quyền quản lý; body 1–500 MST.
+describe("server-v4 MST assignment reapply routes (mst-assignment-periods C1)", () => {
+  const CSRF = "test-csrf-token";
+  const headers = (session) => ({ Cookie: `kpi_session=${session}; kpi_csrf=${CSRF}`, "X-CSRF-Token": CSRF });
+  const PLAN = {
+    total: 6,
+    willChange: 2,
+    unchanged: 3,
+    skippedNoAssignee: 1,
+    skippedReviewed: 0,
+    skippedManual: 0,
+    changes: [
+      { id: "d-1", key: "10512345678_01", mst: "0999000011", beforeStaff: "Nguyễn Thị Hương", afterStaff: "Lê Thị Mai", beforeTeam: "Tổ 1", afterTeam: "Tổ 2" },
+    ],
+    samples: [
+      { so_tk: "10512345678", date: "2026-07-20", isExport: false, currentStaff: "Nguyễn Thị Hương", nextStaff: "Lê Thị Mai", currentTeam: "Tổ 1", nextTeam: "Tổ 2" },
+    ],
+  };
+
+  function createReapplyApp({ withStore = true } = {}) {
+    const reapplyStore = {
+      previewReapply: vi.fn(async () => JSON.parse(JSON.stringify(PLAN))),
+      applyReapply: vi.fn(async () => ({ changed: 2 })),
+    };
+    const account = (username, role) => ({
+      username, passwordHash: "unused", role, name: username, permissions: getPermissionTemplate(role),
+      memberId: null, memberName: null, teamId: null, teamName: null, updatedAt: "2026-03-14T00:00:00.000Z",
+    });
+    const accounts = [account("manager", MANAGER_ROLE), account("staff", DEFAULT_ROLE)];
+    const authStore = {
+      listAccounts: async () => JSON.parse(JSON.stringify(accounts)),
+      saveAccounts: async () => {},
+      readSession: async (token) => (token?.startsWith("session-") ? { token, username: token.slice(8), createdAt: Date.now(), expiresAt: Date.now() + 60_000 } : null),
+      createSession: async () => null,
+      deleteSession: async () => {},
+      deleteSessionsForUser: async () => {},
+    };
+    const app = buildV4App({
+      dbFile: ":memory:",
+      modules: [mstAssignmentsModule],
+      persistence: {
+        mode: "postgres",
+        sourceKind: "relational-store",
+        declarationsReader: createDeclarationsReader(),
+        kpiRulesReader: createKpiRulesReader(),
+        mstAssignmentsReader: {
+          getSourceKind: () => "relational-store", getHotPathKeys: () => [], getLegacyDbFile: () => null,
+          readMstAssignmentRows: vi.fn(async () => []),
+          readHistoryEntries: vi.fn(async () => []),
+        },
+        teamsReader: createTeamsReader(),
+        authStore,
+        projections: createProjectionPersistence(),
+        dispose: async () => {},
+        ...(withStore ? { mstReapplyStore: reapplyStore } : {}),
+      },
+    });
+    return { app, reapplyStore };
+  }
+
+  const preview = (app, session, body) => {
+    const call = request(app).post("/api/v4/mst-assignments/reapply/preview");
+    return (session ? call.set(headers(session)) : call).send(body);
+  };
+  const apply = (app, session, body) => {
+    const call = request(app).post("/api/v4/mst-assignments/reapply");
+    return (session ? call.set(headers(session)) : call).send(body);
+  };
+
+  it("POST /reapply/preview: đăng nhập không cần mstEdit vẫn 200; response không lộ id tờ khai", async () => {
+    const { app, reapplyStore } = createReapplyApp();
+    const response = await preview(app, "session-staff", { msts: ["0999000011"], from: "2026-07-01", to: "2026-07-31" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      ok: true,
+      data: {
+        total: 6,
+        willChange: 2,
+        unchanged: 3,
+        skippedNoAssignee: 1,
+        skippedReviewed: 0,
+        skippedManual: 0,
+        samples: PLAN.samples,
+      },
+    });
+    expect(response.body.data).not.toHaveProperty("changes");
+    expect(reapplyStore.previewReapply).toHaveBeenCalledWith({ msts: ["0999000011"], from: "2026-07-01", to: "2026-07-31" });
+  });
+
+  it("POST /reapply/preview: bỏ trống khoảng ngày thì from/to là null", async () => {
+    const { app, reapplyStore } = createReapplyApp();
+    const response = await preview(app, "session-staff", { msts: ["0999000011"] });
+
+    expect(response.status).toBe(200);
+    expect(reapplyStore.previewReapply).toHaveBeenCalledWith({ msts: ["0999000011"], from: null, to: null });
+  });
+
+  it("POST /reapply/preview: chưa đăng nhập 401 (isPublicViewerRequest chỉ áp cho GET nên khách không xem trước được)", async () => {
+    const { app, reapplyStore } = createReapplyApp();
+    const response = await preview(app, null, { msts: ["0999000011"] });
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("auth_required");
+    expect(reapplyStore.previewReapply).not.toHaveBeenCalled();
+  });
+
+  it("POST /reapply: người có quyền lưu được, store nhận expectedWillChange và actor", async () => {
+    const { app, reapplyStore } = createReapplyApp();
+    const response = await apply(app, "session-manager", { msts: ["0999000011"], expectedWillChange: 2 });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ok: true, data: { changed: 2 } });
+    expect(reapplyStore.applyReapply).toHaveBeenCalledWith({
+      msts: ["0999000011"],
+      from: null,
+      to: null,
+      expectedWillChange: 2,
+      actor: "manager",
+      now: expect.any(String),
+    });
+  });
+
+  it("POST /reapply: thiếu quyền mstEdit 403, store không được gọi", async () => {
+    const { app, reapplyStore } = createReapplyApp();
+    const response = await apply(app, "session-staff", { msts: ["0999000011"], expectedWillChange: 2 });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toEqual({ code: "forbidden", message: "Bạn không có quyền cập nhật gán MST." });
+    expect(reapplyStore.applyReapply).not.toHaveBeenCalled();
+  });
+
+  it("POST /reapply: dữ liệu đã đổi từ lúc xem trước thì 409 reapply_stale giữ nguyên câu tiếng Việt", async () => {
+    const { app, reapplyStore } = createReapplyApp();
+    reapplyStore.applyReapply.mockRejectedValueOnce(
+      new MstAssignmentsHttpError(409, "reapply_stale", "Dữ liệu đã thay đổi từ lúc xem trước. Xem lại rồi áp dụng."),
+    );
+    const response = await apply(app, "session-manager", { msts: ["0999000011"], expectedWillChange: 2 });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      ok: false,
+      error: { code: "reapply_stale", message: "Dữ liệu đã thay đổi từ lúc xem trước. Xem lại rồi áp dụng." },
+    });
+  });
+
+  it("body 0 hoặc 501 MST: 400 ở cả preview lẫn apply", async () => {
+    const { app, reapplyStore } = createReapplyApp();
+    const tooMany = Array.from({ length: 501 }, (_, index) => `0999000${`${index}`.padStart(4, "0")}`);
+
+    for (const msts of [[], tooMany]) {
+      const previewResponse = await preview(app, "session-staff", { msts });
+      expect(previewResponse.status).toBe(400);
+      expect(previewResponse.body.error.code).toBe("invalid_request");
+
+      const applyResponse = await apply(app, "session-manager", { msts, expectedWillChange: 0 });
+      expect(applyResponse.status).toBe(400);
+      expect(applyResponse.body.error.code).toBe("invalid_request");
+    }
+    expect(reapplyStore.previewReapply).not.toHaveBeenCalled();
+    expect(reapplyStore.applyReapply).not.toHaveBeenCalled();
+  });
+
+  it("không có reapplyStore (chế độ SQLite): 501 not_supported kèm câu tiếng Việt", async () => {
+    const { app } = createReapplyApp({ withStore: false });
+    const previewResponse = await preview(app, "session-staff", { msts: ["0999000011"] });
+    expect(previewResponse.status).toBe(501);
+    expect(previewResponse.body.error).toEqual({ code: "not_supported", message: "Chức năng này cần cơ sở dữ liệu PostgreSQL." });
+
+    const applyResponse = await apply(app, "session-manager", { msts: ["0999000011"], expectedWillChange: 0 });
+    expect(applyResponse.status).toBe(501);
+    expect(applyResponse.body.error).toEqual({ code: "not_supported", message: "Chức năng này cần cơ sở dữ liệu PostgreSQL." });
   });
 });

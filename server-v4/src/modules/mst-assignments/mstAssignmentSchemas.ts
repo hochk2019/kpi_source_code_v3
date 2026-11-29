@@ -56,6 +56,26 @@ export const mstDiscoverBodySchema = z.object({
   dryRun: z.boolean().optional().default(false),
 });
 
+// Re-apply (design 4.7): 1–500 MST mỗi lần; khoảng ngày tùy chọn, rỗng nghĩa là không lọc.
+export const mstReapplyPreviewBodySchema = z.object({
+  msts: z
+    .array(
+      z
+        .string()
+        .trim()
+        .transform((value) => value.replace(/\D/g, ''))
+        .refine((value) => value.length >= 1 && value.length <= 20, 'MST không hợp lệ.'),
+    )
+    .min(1, 'Chọn ít nhất một MST.')
+    .max(500, 'Mỗi lần áp dụng lại tối đa 500 MST.'),
+  from: isoDateOrEmpty,
+  to: isoDateOrEmpty,
+});
+
+export const mstReapplyBodySchema = mstReapplyPreviewBodySchema.extend({
+  expectedWillChange: z.number().int().min(0),
+});
+
 export type MstRow = z.infer<typeof mstRowSchema>;
 export type MstRowKey = z.infer<typeof mstRowKeySchema>;
 export type MstChange = z.infer<typeof mstChangeSchema>;

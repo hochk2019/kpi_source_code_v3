@@ -50,10 +50,11 @@ import {
   type MstAssignmentAsyncReader,
 } from '../modules/mst-assignments/mstAssignmentAsyncReader.js';
 import { createUnsupportedMstAssignmentsStore, type MstAssignmentsStore } from '../modules/mst-assignments/mstAssignmentsStore.js';
-import type { MstPeriodsDetailReader } from '../modules/mst-assignments/mstAssignmentsService.js';
+import type { MstPeriodsDetailReader, MstReapplyStore } from '../modules/mst-assignments/mstAssignmentsService.js';
 import { PostgresMstAssignmentAsyncReader } from '../modules/mst-assignments/postgresMstAssignmentAsyncReader.js';
 import { PostgresMstAssignmentsStore } from '../modules/mst-assignments/postgresMstAssignmentsStore.js';
 import { PostgresMstPeriodsReader } from '../modules/mst-assignments/postgresMstPeriodsReader.js';
+import { PostgresMstReapplyStore } from '../modules/mst-assignments/postgresMstReapplyStore.js';
 import {
   createTeamRosterAsyncReader,
   type TeamRosterAsyncReader,
@@ -92,6 +93,8 @@ export interface RuntimePersistence {
   mstAssignmentsStore: MstAssignmentsStore;
   /** Bộ đọc giai đoạn cho GET /overview và /detail — chỉ có ở chế độ PostgreSQL; SQLite để trống (route trả 501). */
   mstPeriodsReader?: MstPeriodsDetailReader;
+  /** Đường re-apply gán MST cho tờ khai — chỉ có ở chế độ PostgreSQL; SQLite để trống (route trả 501). */
+  mstReapplyStore?: MstReapplyStore;
   teamsReader: TeamRosterAsyncReader;
   teamsStore: TeamsStore;
   uiPreferencesStore: UiPreferencesStore;
@@ -188,6 +191,7 @@ export function createRuntimePersistence(
       mstAssignmentsReader: postgresMstAssignmentsReader,
       mstAssignmentsStore: new PostgresMstAssignmentsStore(pool),
       mstPeriodsReader: new PostgresMstPeriodsReader(pool),
+      mstReapplyStore: new PostgresMstReapplyStore(pool),
       teamsReader: postgresTeamsReader,
       teamsStore,
       uiPreferencesStore: new PostgresUiPreferencesStore(pool),

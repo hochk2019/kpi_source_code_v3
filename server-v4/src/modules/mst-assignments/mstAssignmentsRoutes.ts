@@ -7,7 +7,7 @@ import type { TeamRosterAsyncReader } from '../teams/teamRosterAsyncReader.js';
 import type { MstAssignmentAsyncReader } from './mstAssignmentAsyncReader.js';
 import { MstAssignmentsController } from './MstAssignmentsController.js';
 import { MstAssignmentsRepository } from './MstAssignmentsRepository.js';
-import { MstAssignmentsService, type MstPeriodsOverviewReader } from './mstAssignmentsService.js';
+import { MstAssignmentsService, type MstPeriodsOverviewReader, type MstReapplyStore } from './mstAssignmentsService.js';
 import { createUnsupportedMstAssignmentsStore, type MstAssignmentsStore } from './mstAssignmentsStore.js';
 
 export function buildMstAssignmentsRouter(
@@ -17,11 +17,12 @@ export function buildMstAssignmentsRouter(
   authStore?: AuthStore,
   periodsReader?: MstPeriodsOverviewReader,
   teamsReader?: Pick<TeamRosterAsyncReader, 'readTeamRoster'>,
+  reapplyStore?: MstReapplyStore,
 ): Router {
   const router = express.Router();
   const repository = new MstAssignmentsRepository(reader);
   // Không có store ghi (chế độ lưu dự phòng, test cũ): lệnh ghi trả 501 thay vì báo thành công giả.
-  const service = new MstAssignmentsService(repository, store ?? createUnsupportedMstAssignmentsStore(), reader, { periodsReader, teamsReader });
+  const service = new MstAssignmentsService(repository, store ?? createUnsupportedMstAssignmentsStore(), reader, { periodsReader, teamsReader, reapplyStore });
   const controller = new MstAssignmentsController(service, authStore);
 
   router.get('/__meta', (_req, res) => {
@@ -37,6 +38,10 @@ export function buildMstAssignmentsRouter(
   router.post('/batch', (req, res) => void controller.applyChanges(req, res));
   router.post('/company-sync', (req, res) => void controller.syncCompanyNames(req, res));
   router.post('/discover', (req, res) => void controller.discover(req, res));
+  // Re-apply (design 4.7): preview là thao tác đọc nên ai đọc được module cũng xem trước được;
+  // apply là thao tác ghi nên service bắt quyền quản lý như các route ghi khác.
+  router.post('/reapply/preview', allowPublicViewer, (req, res) => void controller.previewReapply(req, res));
+  router.post('/reapply', (req, res) => void controller.applyReapply(req, res));
 
   return router;
 }

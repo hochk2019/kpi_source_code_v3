@@ -16,6 +16,8 @@ export const mstAssignmentsModule = createDomainModule({
         { method: 'POST', path: '/batch', purpose: 'Apply a batch of MST assignment changes (create, update, delete) in one transaction.' },
         { method: 'POST', path: '/company-sync', purpose: 'Rename the company of every assignment row of the given tax codes.' },
         { method: 'POST', path: '/discover', purpose: 'Discover declaration tax codes without assignment periods and optionally register them.' },
+        { method: 'POST', path: '/reapply/preview', purpose: 'Preview how many declarations would be re-assigned from the assignment periods.' },
+        { method: 'POST', path: '/reapply', purpose: 'Re-apply assignment periods to declarations in one transaction with a stale check.' },
       ],
     },
     {
