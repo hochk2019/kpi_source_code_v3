@@ -404,7 +404,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/server-v4/mstReapplyPlan.test.js tests/server-v4/postgresMstReapplyStore.test.js tests/server-v4/postgresMstAssignmentsRoute.test.js --environment node --maxWorkers=2`;
     `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`.
 
-- [ ] **C2 Checkpoint C on the real database.** Difficulty MEDIUM.
+- [x] **C2 Checkpoint C on the real database.** Difficulty MEDIUM.
   - Files: edit `.cutover/accept-mst-periods-api.mjs` (phase `c`).
   - Steps: rebuild and restart. Phase `c` (after `a` and `b`): import 3 more declarations of
     `0999000011` dated 2026-07-11, 2026-07-12, 2026-07-13 (import; they get the import person of

@@ -1,3 +1,23 @@
+# Handoff 2026-05-13 — C2 xong: NHÓM C HOÀN TẤT, re-apply chứng minh end-to-end trên PostgreSQL thật
+
+**Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D1** — model/API client/save function cho màn hình giai đoạn MST mới (nhóm D, interface). Đọc `tasks.md` mục D1 + design 3.3, 6.2-6.4 trước. Nhóm D là frontend nặng — cân nhắc mở phiên mới.
+
+## 5 dòng tóm tắt C2
+
+- Done: phase `c` của accept script chứng minh end-to-end trên PostgreSQL thật — import 3 tờ (tự gán đúng người giai đoạn 2), đánh dấu 1 reviewed qua API màn hình, sửa tay 1 qua API màn hình (manual_patch đúng shape), edit giai đoạn 2 qua /batch; preview đúng `willChange=1/skippedReviewed=1/skippedManual=1`; apply sai số → 409 `reapply_stale` không ghi gì; apply đúng → chỉ tờ thứ 3 đổi người/team mới, event `mst_reapply` đầy đủ trong lịch sử. Cleanup khôi phục counts chính xác `91/474/375/1512`.
+- Verify: phiên chính chạy lại độc lập — a 9/9, b 7/7, c 13/13, cleanup 2/2 PASS; `git status` sạch (không production code bị sửa để qua test).
+- Risk: **bug mới phát hiện** — `normalizeDeclarationReviewTargets` bỏ qua key nhánh rỗng → tờ khai `branch_code=''` (đa số dữ liệu thật) không đánh dấu reviewed được qua API màn hình. Đã mở bead `cng-nef1`, chưa sửa (ngoài phạm vi C2, module declarations).
+- Decision: 2 bug production đang chờ ngoài slice: `cng-nef1` (review nhánh rỗng), `cng-oeqt` (resolveIsExport fallback chết). Cân nhắc xử lý trước hoặc sau nhóm D — hỏi Lan nếu cần ưu tiên.
+- Next: D1 model/API client/save function. Đây là task frontend đầu tiên của nhóm D — design 3.3 bảng H1-H9, 6.2-6.4. Verify command trong tasks.md.
+
+## Nhắc lại cho phiên sau
+
+- Test stack: Docker `kpi-cutover-db` healthy; API port 5001 đang chạy bản build mới nhất (có C1); UI 4180 có thể còn chạy từ phiên trước — Lan chưa bảo tắt.
+- Beads mở ngoài slice: `cng-nef1`, `cng-oeqt` (2 bug production), `cng-0jr`, `cng-sr1.6`, `cng-lr2`, `cng-wmn`, `cng-7ft6.8`.
+- Không push. Không `--no-verify`. Sub-agent không commit. Phiên chính tự verify trước khi tin sub-agent.
+- Nhóm D là UI — load skill `kpi-ui-craft` trước khi code.
+
+---
 # Handoff 2026-05-13 — C1 xong: re-apply preview/apply server-v4, NHÓM C bắt đầu 1/4
 
 **Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task C2** — checkpoint nhóm C trên PostgreSQL thật (phase `c` của accept script). Đọc `tasks.md` mục C2 + design 4.7 trước.
