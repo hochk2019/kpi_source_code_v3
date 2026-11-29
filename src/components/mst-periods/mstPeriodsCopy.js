@@ -1,0 +1,223 @@
+// Mọi câu tiếng Việt của tab Gán MST (design 6.4). Placeholder giữ nguyên dạng `{n}`, `{mst}`...;
+// điền qua `fillCopyTemplate` hoặc hàm riêng cho mẫu có hai placeholder cùng tên.
+
+const deepFreeze = (value) => {
+  if (value && typeof value === "object") {
+    for (const key of Object.keys(value)) deepFreeze(value[key]);
+    Object.freeze(value);
+  }
+  return value;
+};
+
+export const MST_PERIODS_COPY = deepFreeze({
+  strip: {
+    all: "Tất cả",
+    pending: "Chờ gán",
+    partial: "Thiếu người",
+    expired: "Hết giai đoạn",
+    conflict: "Xung đột",
+    unassignedDeclarations: "Tờ khai chưa có người phụ trách",
+    buttonName: "Lọc: {label}, {n} MST",
+  },
+  search: {
+    placeholder: "Tìm MST, công ty, nhân viên",
+  },
+  toolbar: {
+    filters: "Bộ lọc",
+    display: "Hiển thị",
+    tools: "Công cụ",
+    addMst: "Thêm MST",
+  },
+  filters: {
+    staff: "Nhân viên",
+    team: "Tổ",
+    origin: "Nguồn",
+    originValues: {
+      import: "Tự thêm từ import",
+      manual: "Thêm tay",
+    },
+    changedWithin: "Thay đổi trong",
+    changedValues: {
+      7: "7 ngày",
+      30: "30 ngày",
+    },
+  },
+  bulkBar: {
+    selected: "Đã chọn {n} MST",
+    assign: "Gán nhân viên",
+    clear: "Bỏ chọn",
+  },
+  columns: {
+    mst: "MST",
+    company: "Công ty",
+    personImport: "Phụ trách nhập",
+    personExport: "Phụ trách xuất",
+    team: "Tổ",
+    state: "Trạng thái",
+    effectiveFrom: "Áp dụng từ",
+    period: "Giai đoạn",
+    declarations: "Tờ khai",
+    agency: "Đại lý HQ",
+  },
+  declarationsCell: {
+    total: "{total}",
+    unassigned: "{n} chưa gán",
+  },
+  states: {
+    assigned: "Đã gán",
+    pending: "Chờ gán",
+    partialImport: "Thiếu người nhập",
+    partialExport: "Thiếu người xuất",
+    expired: "Hết giai đoạn",
+    conflict: "Xung đột",
+  },
+  notice: {
+    unknownTaxCodes: "{n} MST trong tờ khai chưa có trong danh sách.",
+    scan: "Quét MST từ tờ khai",
+  },
+  empty: {
+    title: "Chưa có MST nào.",
+    action: "Thêm MST",
+    filteredTitle: "Không có MST khớp bộ lọc.",
+    filteredAction: "Xóa bộ lọc",
+  },
+  loading: "Đang tải…",
+  error: {
+    text: "Không tải được danh sách gán MST. Kiểm tra mạng rồi bấm Tải lại.",
+    retry: "Tải lại",
+  },
+  panel: {
+    sections: {
+      periods: "Giai đoạn",
+      history: "Lịch sử thay đổi",
+    },
+    range: {
+      pattern: "{from} → {to}",
+      fromStart: "Từ đầu",
+      toNow: "nay",
+    },
+    gap: "Không có người phụ trách: {range}, {n} tờ khai",
+    periodLines: {
+      importPerson: "Nhập: {name}",
+      exportPerson: "Xuất: {name}",
+      team: "Tổ: {team}",
+      declarations: "{n} tờ khai",
+      unassigned: "{n} chưa gán",
+      empty: "—",
+    },
+    actions: {
+      handover: "Chuyển giao",
+      edit: "Sửa giai đoạn",
+      end: "Kết thúc giai đoạn",
+      delete: "Xóa giai đoạn",
+      reapply: "Áp dụng lại cho tờ khai",
+    },
+  },
+  assignDialog: {
+    titles: {
+      add: "Thêm MST",
+      assign: "Gán nhân viên cho {n} MST",
+      handover: "Chuyển giao MST {mst}",
+    },
+    fields: {
+      mst: "MST",
+      company: "Tên công ty",
+      personImport: "Phụ trách nhập",
+      personExport: "Phụ trách xuất",
+      effectiveFrom: "Áp dụng từ",
+    },
+    fromChoices: {
+      beginning: "Từ đầu",
+      firstDeclaration: "Từ tờ khai đầu tiên {date}",
+      pickDate: "Chọn ngày",
+    },
+    handoverNote: "Giai đoạn hiện tại ({names}) kết thúc ngày {date}. Giai đoạn mới bắt đầu ngày {date}.",
+    retryAgency: "Thử lại phần đại lý",
+  },
+  saveButtons: {
+    add: "Thêm MST",
+    assign: "Gán nhân viên",
+    handover: "Chuyển giao",
+    editPeriod: "Lưu giai đoạn",
+    endPeriod: "Kết thúc giai đoạn",
+  },
+  toasts: {
+    added: "Đã thêm MST {mst}",
+    assigned: "Đã gán nhân viên cho {n} MST",
+    handedOver: "Đã chuyển giao MST {mst}",
+    periodSaved: "Đã lưu giai đoạn",
+    periodEnded: "Đã kết thúc giai đoạn",
+    periodDeleted: "Đã xóa giai đoạn",
+  },
+  deleteConfirm: {
+    text: "Xóa giai đoạn {range} của MST {mst}? Lịch sử thay đổi vẫn được giữ.",
+    confirm: "Xóa giai đoạn",
+  },
+  reapply: {
+    title: "Áp dụng lại cho tờ khai",
+    willChange: "{n} tờ khai đang ghi người phụ trách khác với giai đoạn.",
+    skipped: "Không đổi: {a} đã duyệt, {b} đã sửa tay, {c} ngoài giai đoạn.",
+    columns: {
+      declaration: "Số tờ khai",
+      date: "Ngày",
+      current: "Đang ghi",
+      next: "Sẽ đổi thành",
+    },
+    apply: "Áp dụng lại cho {n} tờ khai",
+    keep: "Để nguyên",
+    toast: "Đã áp dụng lại cho {n} tờ khai",
+    nothingToDo: "Tờ khai đã khớp với giai đoạn.",
+  },
+  tools: {
+    importExcel: "Nhập danh sách từ Excel",
+    exportExcelFiltered: "Xuất Excel (đang lọc)",
+    exportExcelAll: "Xuất Excel (tất cả)",
+    exportCsvFiltered: "Xuất CSV (đang lọc)",
+    exportCsvAll: "Xuất CSV (tất cả)",
+    scan: "Quét MST từ tờ khai",
+  },
+  scan: {
+    confirm: "Thêm {n} MST có trong tờ khai vào danh sách chờ gán?",
+    confirmButton: "Thêm {n} MST",
+    toast: "Đã thêm {n} MST vào danh sách chờ gán",
+    none: "Mọi MST trong tờ khai đã có trong danh sách.",
+  },
+  importErrors: {
+    badDate: "Dòng {line}: không đọc được ngày \"{text}\"",
+    endBeforeStart: "Dòng {line}: ngày kết thúc trước ngày bắt đầu",
+    missingMst: "Dòng {line}: thiếu MST",
+    heading: "{n} dòng không nhập được",
+    saveValid: "Tiếp tục với {n} dòng hợp lệ",
+    saveAll: "Nhập {n} dòng",
+    allInvalid: "Không có dòng nào hợp lệ — chưa ghi gì.",
+  },
+  historyFields: {
+    person_import: "Phụ trách nhập",
+    person_export: "Phụ trách xuất",
+    effective_from: "Áp dụng từ",
+    effective_to: "Đến hết ngày",
+    origin: "Nguồn",
+    originValues: {
+      "import:ecus": "Tự thêm từ import ECUS",
+      "import:file": "Tự thêm từ import Excel",
+      scan: "Tự thêm khi quét tờ khai",
+    },
+  },
+});
+
+/** Thay `{name}` bằng giá trị; số định dạng vi-VN; placeholder thiếu giữ nguyên. */
+export function fillCopyTemplate(template, vars = {}) {
+  return String(template ?? "").replace(/\{(\w+)\}/g, (match, key) => {
+    if (!Object.prototype.hasOwnProperty.call(vars, key)) return match;
+    const value = vars[key];
+    return typeof value === "number" ? value.toLocaleString("vi-VN") : String(value);
+  });
+}
+
+/** Mẫu ghi chú chuyển giao có hai placeholder cùng tên `{date}`: ngày đầu là ngày kết thúc giai đoạn cũ, ngày sau là ngày bắt đầu giai đoạn mới. */
+export function handoverNoteText(names, endDate, startDate) {
+  return MST_PERIODS_COPY.assignDialog.handoverNote
+    .replace("{names}", names)
+    .replace("{date}", endDate)
+    .replace("{date}", startDate);
+}

@@ -44,6 +44,13 @@ export const API_V4_ROUTES = Object.freeze({
   mstAssignments: Object.freeze({
     batch: '/api/v4/mst-assignments/batch',
     companySync: '/api/v4/mst-assignments/company-sync',
+    overview: '/api/v4/mst-assignments/overview',
+    detail: '/api/v4/mst-assignments/detail',
+    history: '/api/v4/mst-assignments/history',
+    resolve: '/api/v4/mst-assignments/resolve',
+    discover: '/api/v4/mst-assignments/discover',
+    reapplyPreview: '/api/v4/mst-assignments/reapply/preview',
+    reapply: '/api/v4/mst-assignments/reapply',
   }),
   backups: Object.freeze({
     summary: '/api/v4/backups/summary',

@@ -945,6 +945,11 @@ export async function saveMSTRow(rowInput, options) {
   return mstSaveFlow.saveMstRowWithAgency(rowInput, options);
 }
 
+/** Áp dụng lô thay đổi giai đoạn gán MST (chuyển giao/sửa/kết thúc/xóa) qua máy chủ; cache thay bằng danh sách máy chủ trả về. */
+export async function applyMstChanges(changes, options) {
+  return mstAssignmentStore.applyMstChanges(changes, options);
+}
+
 export function getMSTHistoryEntries(limit) {
   return mstAssignmentStore.getMSTHistoryEntries(limit);
 }
@@ -1726,7 +1731,7 @@ export default {
 
   isExportDecl, isExportByNumber, isImportByNumber, isExportByType, isImportByType,
 
-  getMSTRowsRaw, getMSTMap, getMSTFor, upsertMSTRows,
+  getMSTRowsRaw, getMSTMap, getMSTFor, upsertMSTRows, applyMstChanges,
 
   getDeclRows, saveDeclRows, saveDeclRowDiffs, softDeleteDeclRows, hardDeleteDeclRows, restoreDeclRows, markDeclRowsReviewed, unmarkDeclRowsReviewed, sortDeclRows, getRecentDeclRows,
 

@@ -368,6 +368,7 @@ export function createMSTAssignmentStore({
     getMSTMap,
     upsertMSTRows,
     saveMSTRow,
+    applyMstChanges: sendChanges,
     getMSTHistoryEntries,
     getMSTHistoryFor,
     getMSTFor,

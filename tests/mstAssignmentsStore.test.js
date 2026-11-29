@@ -227,6 +227,70 @@ describe('createMSTAssignmentStore', () => {
     expect(storage.get('mst_rows_v2')).toBe(before);
   });
 
+  describe('applyMstChanges', () => {
+    const handoverChanges = () => [
+      {
+        op: 'update',
+        key: { mst: '0101234567', effective_from: '2024-09-01', effective_to: '' },
+        expected: row(),
+        row: row({ effective_to: '2024-11-30' }),
+      },
+      {
+        op: 'create',
+        row: row({ person_import: 'Nguyễn Văn A', effective_from: '2024-12-01', effective_to: '' }),
+      },
+    ];
+
+    it('gửi đúng lô thay đổi tới /batch, cache = danh sách máy chủ trả về, tải lại lịch sử', async () => {
+      const { store, mstApi, server, storage, refreshSharedKeys } = createHarness([row()]);
+      const changes = handoverChanges();
+
+      const data = await store.applyMstChanges(changes, { source: 'row', detail: 'Chuyển giao MST 0101234567' });
+
+      expect(mstApi.saveMstChanges).toHaveBeenCalledTimes(1);
+      expect(mstApi.saveMstChanges.mock.calls[0][0]).toEqual({
+        changes,
+        source: 'row',
+        detail: 'Chuyển giao MST 0101234567',
+      });
+      expect(Array.isArray(data.rows)).toBe(true);
+      expect(JSON.parse(storage.get('mst_rows_v2'))).toEqual(server.state.rows);
+      expect(server.state.rows.some((entry) => entry.effective_from === '2024-12-01')).toBe(true);
+      expect(refreshSharedKeys).toHaveBeenCalledWith(['mst_history_v1']);
+    });
+
+    it('không truyền detail thì gửi detail undefined', async () => {
+      const { store, mstApi } = createHarness([row()]);
+
+      await store.applyMstChanges(handoverChanges(), { source: 'table' });
+
+      expect(mstApi.saveMstChanges.mock.calls[0][0]).toEqual({ changes: handoverChanges(), source: 'table', detail: undefined });
+    });
+
+    it('máy chủ từ chối: ném lỗi máy chủ, cache không đổi', async () => {
+      const { store, server, storage, updateCachedItem } = createHarness([row()]);
+      const before = storage.get('mst_rows_v2');
+      server.state.failWith = { status: 409, code: 'mst_row_stale', message: 'Dòng MST 0101234567 đã được người khác chỉnh sửa. Vui lòng tải lại trang và thử lại.' };
+
+      await expect(store.applyMstChanges(handoverChanges(), { source: 'row' })).rejects.toMatchObject({
+        code: 'mst_row_stale',
+        message: 'Dòng MST 0101234567 đã được người khác chỉnh sửa. Vui lòng tải lại trang và thử lại.',
+      });
+      expect(storage.get('mst_rows_v2')).toBe(before);
+      expect(updateCachedItem).not.toHaveBeenCalled();
+    });
+
+    it('máy chủ trả thiếu rows: ném lỗi, cache không đổi', async () => {
+      const { store, mstApi, storage, updateCachedItem } = createHarness([row()]);
+      const before = storage.get('mst_rows_v2');
+      mstApi.saveMstChanges.mockImplementationOnce(async () => ({ created: 1 }));
+
+      await expect(store.applyMstChanges(handoverChanges(), { source: 'row' })).rejects.toThrow('Máy chủ không trả về danh sách gán MST đã lưu. Vui lòng tải lại trang.');
+      expect(storage.get('mst_rows_v2')).toBe(before);
+      expect(updateCachedItem).not.toHaveBeenCalled();
+    });
+  });
+
   it('đọc gán MST không gửi lệnh nào và không còn chuyển đổi khóa cũ mst_rows_v1', () => {
     const { store, storage, mstApi, updateCachedItem } = createHarness([row()]);
     storage.set('mst_rows_v1', JSON.stringify([row({ mst: '0100000009' })]));
