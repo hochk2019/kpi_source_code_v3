@@ -313,7 +313,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/server-v4/postgresMstAssignmentsStore.test.js tests/server-v4/mstAssignmentsService.test.js tests/server-v4/declarationsImportMstRegistration.test.js tests/server-v4/declarationsFileImportRoute.test.js --environment node --maxWorkers=2`;
     `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`.
 
-- [ ] **B3 The wizard sends the option and shows the result; `getMSTFor` follows R1** (R1.5,
+- [x] **B3 The wizard sends the option and shows the result; `getMSTFor` follows R1** (R1.5,
   R2.4, R2.5, R3.5). Difficulty MEDIUM.
   - Files: edit `src/lib/mstAssignments.js`;
     `src/components/importWorkspace/importWizard/useImportWizardEffects.ts`,
