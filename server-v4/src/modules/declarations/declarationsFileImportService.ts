@@ -3,7 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import { normalizeStr } from '../../legacy/legacy-normalizers.js';
-import type { DeclarationsImportService } from './declarationsImportService.js';
+import {
+  registerMstDiscoveryAfterCommit,
+  type DeclarationsImportService,
+  type MstDiscoveryPort,
+  type MstRegistrationSummary,
+} from './declarationsImportService.js';
 import type { DeclarationsImportJobService } from './declarationsImportJobService.js';
 import {
   computeRawRowsHash,
@@ -66,6 +71,7 @@ export type DeclarationsFileImportResponse = {
   runAt: string;
   actor: string;
   reason: string;
+  mstRegistration: MstRegistrationSummary;
   /** Số tờ khai đã có bị cập nhật; chi tiết đọc qua `GET /imports/jobs/:jobId`. */
   updatesCount?: number;
   jobId?: string;
@@ -83,6 +89,7 @@ export class DeclarationsFileImportService {
     private readonly importService: DeclarationsImportService,
     private readonly store: DeclarationsStore,
     private readonly jobService?: DeclarationsImportJobService,
+    private readonly mstDiscovery?: MstDiscoveryPort,
   ) {}
 
   /** Dry-run: builds the import plan without writing to the store or recording a job. */
@@ -156,6 +163,12 @@ export class DeclarationsFileImportService {
         runAt,
         range: plan.range,
       });
+      const mstRegistration = await registerMstDiscoveryAfterCommit({
+        port: this.mstDiscovery,
+        entries: plan.commitEntries,
+        actor: commitActor,
+        source: 'file',
+      });
 
       const response: DeclarationsFileImportResponse = {
         fetched: rows.length,
@@ -166,6 +179,7 @@ export class DeclarationsFileImportService {
         runAt,
         actor: commitActor,
         reason,
+        mstRegistration,
       };
       const updateSummary = buildImportUpdateSummary(plan.commitEntries);
       response.updatesCount = updateSummary.updatesCount;

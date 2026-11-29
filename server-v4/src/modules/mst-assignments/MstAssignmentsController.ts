@@ -65,6 +65,14 @@ export class MstAssignmentsController extends BaseController {
     }
   }
 
+  async discover(req: Request, res: Response): Promise<void> {
+    try {
+      this.handleSuccess(res, await this.mstAssignmentsService.discover(await this.readActor(req), req.body));
+    } catch (error) {
+      this.handleMstError(error, res, 'discover mst assignments');
+    }
+  }
+
   async listHistory(req: Request, res: Response): Promise<void> {
     try {
       this.handleSuccess(res, await this.mstAssignmentsService.listHistory(await this.readActor(req), req.query));

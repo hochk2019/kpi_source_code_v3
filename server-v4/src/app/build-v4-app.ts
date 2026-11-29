@@ -309,6 +309,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
             jobStore: persistence.declarationsImportJobStore,
             lifecycleStore: persistence.declarationLifecycleStore,
             mstAssignmentsReader: persistence.mstAssignmentsReader,
+            mstAssignmentsStore: persistence.mstAssignmentsStore,
             teamsReader: persistence.teamsReader,
           },
         ),

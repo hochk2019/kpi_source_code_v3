@@ -16,7 +16,14 @@ import {
   type StoredMstRow,
 } from './mstAssignmentChanges.js';
 import type { MstChange, MstRow } from './mstAssignmentSchemas.js';
-import type { MstAssignmentsStore, MstBatchResult } from './mstAssignmentsStore.js';
+import { isRegistrableTaxCode } from './mstPeriodRules.js';
+import type {
+  MstAssignmentsStore,
+  MstBatchResult,
+  MstDiscoveredTaxCodeItem,
+  MstDiscoveryRegistrationResult,
+  MstDiscoverySource,
+} from './mstAssignmentsStore.js';
 
 type PoolLike = Pick<Pool, 'query'> & Partial<Pick<Pool, 'connect'>>;
 
@@ -74,6 +81,15 @@ const SYNC_COMPANY_NAMES_SQL =
   'FROM unnest($1::text[], $2::text[]) AS u(tax_code, company) ' +
   'WHERE ma.tax_code = u.tax_code AND ma.company_name <> u.company';
 
+// Registration is idempotent: the NOT EXISTS guard never inserts an MST that already has any period.
+const INSERT_DISCOVERED_ROWS_SQL =
+  'INSERT INTO mst_assignments (id, tax_code, company_name, person_import_name, person_export_name, team_name, ' +
+  'valid_during, status, origin, created_by_username, updated_by_username) ' +
+  "SELECT u.id, u.tax_code, u.company, '', '', '', daterange(NULL, NULL), 'Chưa gán nhân viên', 'import', $4, $4 " +
+  'FROM unnest($1::text[], $2::text[], $3::text[]) AS u(id, tax_code, company) ' +
+  'WHERE NOT EXISTS (SELECT 1 FROM mst_assignments m WHERE m.tax_code = u.tax_code) ' +
+  'RETURNING id, tax_code';
+
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 function toMstRow(row: Record<string, unknown>): MstRow {
@@ -105,6 +121,22 @@ export async function insertMstEvents(client: PgTransactionClient, events: reado
     events[0].actor,
     events[0].occurredAt,
   ]);
+}
+
+function dedupeRegistrableItems(items: readonly MstDiscoveredTaxCodeItem[]): MstDiscoveredTaxCodeItem[] {
+  const seen = new Set<string>();
+  const result: MstDiscoveredTaxCodeItem[] = [];
+  for (const item of items) {
+    const mst = text(item.mst);
+    if (!isRegistrableTaxCode(mst) || seen.has(mst)) continue;
+    seen.add(mst);
+    result.push({ mst, company: text(item.company) });
+  }
+  return result;
+}
+
+function registrationHistoryDestination(source: MstDiscoverySource): string {
+  return source === 'scan' ? 'scan' : `import:${source}`;
 }
 
 /** Tham số của một lô dòng cho câu INSERT/UPDATE dùng unnest: mỗi cột một mảng. */
@@ -183,6 +215,54 @@ export class PostgresMstAssignmentsStore implements MstAssignmentsStore {
       }
       throw error;
     }
+  }
+
+  async registerDiscoveredTaxCodes(input: {
+    items: MstDiscoveredTaxCodeItem[];
+    actor: string;
+    source: MstDiscoverySource;
+    now: string;
+  }): Promise<MstDiscoveryRegistrationResult> {
+    const items = dedupeRegistrableItems(input.items);
+    return withPgTransaction(this.pool, async (client) => {
+      await client.query(LOCK_MST_ASSIGNMENTS_SQL);
+
+      let insertedRows: Array<{ id?: unknown; tax_code?: unknown }> = [];
+      if (items.length > 0) {
+        const inserted = await client.query<{ id?: unknown; tax_code?: unknown }>(INSERT_DISCOVERED_ROWS_SQL, [
+          items.map(() => randomUUID()),
+          items.map((item) => item.mst),
+          items.map((item) => item.company),
+          input.actor,
+        ]);
+        insertedRows = inserted.rows ?? [];
+      }
+
+      const destination = registrationHistoryDestination(input.source);
+      const events: MstHistoryEvent[] = insertedRows.map((inserted) => {
+        const mst = text(inserted.tax_code);
+        return {
+          assignmentId: text(inserted.id),
+          taxCode: mst,
+          eventType: 'create' as const,
+          payload: {
+            field: 'origin',
+            from: '',
+            to: destination,
+            rowKey: makeRowKey({ mst, effective_from: '', effective_to: '' }),
+            mst,
+          },
+          actor: input.actor,
+          occurredAt: input.now,
+        };
+      });
+      await insertMstEvents(client, events);
+
+      return {
+        added: insertedRows.map((row) => text(row.tax_code)),
+        rows: await readAllMstRows(client),
+      };
+    });
   }
 
   async syncCompanyNames(input: {

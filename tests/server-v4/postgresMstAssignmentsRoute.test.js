@@ -146,11 +146,16 @@ describe("server-v4 MST assignment write routes (v4-save-paths 8.12)", () => {
     { id: "mst-evt-1", mst: "0101234567", field: "person_import", from: "A", to: "B", actor: "manager", timestamp: "2026-11-24T03:10:00.000Z", rowKey: "0101234567__2026-01-01__", type: "update" },
   ];
 
-  function createApp({ withStore = true } = {}) {
+  function createApp({ withStore = true, discoveryCandidates = null } = {}) {
+    const registeredRows = [row({ mst: "0999000012", company: "Công ty mới", person_import: "", person_export: "", team: "", effective_from: "", effective_to: "", status: "Chưa gán nhân viên" })];
     const store = {
       applyChanges: vi.fn(async () => ({ created: 1, updated: 0, deleted: 0, historyCount: 3, rows: [row()] })),
       syncCompanyNames: vi.fn(async () => ({ updated: 2, rows: [row({ company: "Tên mới" })] })),
+      registerDiscoveredTaxCodes: vi.fn(async () => ({ added: ["0999000012"], rows: registeredRows })),
     };
+    const periodsReader = discoveryCandidates
+      ? { readDiscoveredTaxCodes: vi.fn(async () => JSON.parse(JSON.stringify(discoveryCandidates))) }
+      : null;
     const account = (username, role) => ({
       username, passwordHash: "unused", role, name: username, permissions: getPermissionTemplate(role),
       memberId: null, memberName: null, teamId: null, teamName: null, updatedAt: "2026-03-14T00:00:00.000Z",
@@ -178,13 +183,14 @@ describe("server-v4 MST assignment write routes (v4-save-paths 8.12)", () => {
           readHistoryEntries: vi.fn(async () => HISTORY),
         },
         ...(withStore ? { mstAssignmentsStore: store } : {}),
+        ...(periodsReader ? { mstPeriodsReader: periodsReader } : {}),
         teamsReader: createTeamsReader(),
         authStore,
         projections: createProjectionPersistence(),
         dispose: async () => {},
       },
     });
-    return { app, store };
+    return { app, store, periodsReader, registeredRows };
   }
   const batch = (app, session, body) => {
     const call = request(app).post("/api/v4/mst-assignments/batch");
@@ -256,6 +262,55 @@ describe("server-v4 MST assignment write routes (v4-save-paths 8.12)", () => {
     expect(forbidden.status).toBe(403);
   });
 
+  it("POST /discover dryRun counts valid and invalid candidates without calling the store", async () => {
+    const candidates = [
+      { mst: "0999000012", company: "Công ty mới" },
+      { mst: "9999999999998", company: "Công ty dùng thử" },
+    ];
+    const { app, store, periodsReader } = createApp({ discoveryCandidates: candidates });
+
+    const response = await request(app).post("/api/v4/mst-assignments/discover").set(headers("session-manager")).send({ dryRun: true });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ok: true, data: { found: 1, added: 0, skippedInvalid: 1, dryRun: true } });
+    expect(periodsReader.readDiscoveredTaxCodes).toHaveBeenCalledTimes(1);
+    expect(store.registerDiscoveredTaxCodes).not.toHaveBeenCalled();
+  });
+
+  it("POST /discover rejects users without manage permission", async () => {
+    const candidates = [{ mst: "0999000012", company: "Công ty mới" }];
+    const { app, store, periodsReader } = createApp({ discoveryCandidates: candidates });
+
+    const response = await request(app).post("/api/v4/mst-assignments/discover").set(headers("session-staff")).send({ dryRun: true });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toEqual({ code: "forbidden", message: "Bạn không có quyền cập nhật gán MST." });
+    expect(periodsReader.readDiscoveredTaxCodes).not.toHaveBeenCalled();
+    expect(store.registerDiscoveredTaxCodes).not.toHaveBeenCalled();
+  });
+
+  it("POST /discover registers candidates with source scan and returns refreshed rows", async () => {
+    const candidates = [
+      { mst: "0999000012", company: "Công ty mới" },
+      { mst: "9999999999998", company: "Công ty dùng thử" },
+    ];
+    const { app, store, registeredRows } = createApp({ discoveryCandidates: candidates });
+
+    const response = await request(app).post("/api/v4/mst-assignments/discover").set(headers("session-manager")).send({});
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      ok: true,
+      data: { found: 1, added: 1, skippedInvalid: 1, dryRun: false, rows: registeredRows },
+    });
+    expect(store.registerDiscoveredTaxCodes).toHaveBeenCalledWith({
+      items: [{ mst: "0999000012", company: "Công ty mới" }],
+      actor: "manager",
+      source: "scan",
+      now: expect.any(String),
+    });
+  });
+
   it("GET /history: ai đã đăng nhập cũng đọc được, lọc theo MST", async () => {
     const { app } = createApp();
     const all = await request(app).get("/api/v4/mst-assignments/history").set(headers("session-staff"));
@@ -271,7 +326,7 @@ describe("server-v4 MST assignment write routes (v4-save-paths 8.12)", () => {
 
   it("catalog module khai báo đúng các route ghi", () => {
     const routes = mstAssignmentsModule.routeGroups.flatMap((group) => group.routes.map((route) => `${route.method} ${route.path}`));
-    expect(routes).toEqual(["GET /", "GET /resolve", "GET /overview", "GET /detail", "POST /batch", "POST /company-sync", "GET /history"]);
+    expect(routes).toEqual(["GET /", "GET /resolve", "GET /overview", "GET /detail", "POST /batch", "POST /company-sync", "POST /discover", "GET /history"]);
   });
 
   it("catalog module khai báo các route đọc overview và detail", () => {

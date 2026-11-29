@@ -123,6 +123,7 @@ describe("server-v4 declarations file import route", () => {
         actor: "uploader",
         reason: "file-import:imports.xlsx",
         updatesCount: 1,
+        mstRegistration: { added: 0, failed: false },
         jobId: expect.stringMatching(/^file-import-job-/),
       },
     });
@@ -182,6 +183,29 @@ describe("server-v4 declarations file import route", () => {
         expect.objectContaining({ so_tk: "00000012345", agency: "Agency B", nhan_vien: "Tran Thi Lan" }),
       ]),
     );
+  });
+
+  it("wires persistence.mstAssignmentsStore into the file commit registration port", async () => {
+    const runtime = createRuntimeStub([]);
+    const mstAssignmentsStore = {
+      registerDiscoveredTaxCodes: vi.fn(async () => ({ added: ["0999000012"], rows: [] })),
+    };
+    const app = createApp(runtime, createInMemoryJobStore(), { mstAssignmentsStore });
+    const rows = [toFileImportRow(createMappedImporterRow({ mst: "0999000012" }))];
+
+    const response = await request(app)
+      .post(FILE_COMMIT_ROUTE)
+      .set(sessionHeaders("session-uploader"))
+      .send({ rows, fileName: "mst.xlsx" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.result.mstRegistration).toEqual({ added: 1, failed: false });
+    expect(mstAssignmentsStore.registerDiscoveredTaxCodes).toHaveBeenCalledWith({
+      items: [{ mst: "0999000012", company: "Công ty A" }],
+      actor: "uploader",
+      source: "file",
+      now: expect.any(String),
+    });
   });
 
   it("accepts syncManage-only accounts and rejects accounts without importUpload or syncManage", async () => {
@@ -354,7 +378,7 @@ describe("server-v4 declarations file import route", () => {
   });
 });
 
-function createApp(runtime, jobStore = createInMemoryJobStore()) {
+function createApp(runtime, jobStore = createInMemoryJobStore(), { mstAssignmentsStore } = {}) {
   return buildV4App({
     modules: [declarationsModule],
     persistence: {
@@ -363,6 +387,7 @@ function createApp(runtime, jobStore = createInMemoryJobStore()) {
       declarationsReader: runtime.reader,
       declarationsStore: runtime.store,
       declarationsImportJobStore: jobStore,
+      ...(mstAssignmentsStore ? { mstAssignmentsStore } : {}),
       authStore: createAuthStore([
         createAccount("uploader", { importUpload: true, syncManage: false }),
         createAccount("syncer", { importUpload: false, syncManage: true }),

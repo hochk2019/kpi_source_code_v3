@@ -280,3 +280,32 @@ describe("PostgresMstPeriodsReader detail reads (mst-assignment-periods A6)", ()
     expect(params).toEqual(["0101234567"]);
   });
 });
+
+describe("PostgresMstPeriodsReader.readDiscoveredTaxCodes", () => {
+  it("reads distinct undeleted declaration tax codes without any assignment period, with the newest company name", async () => {
+    const pool = createPool([
+      {
+        match: "DISTINCT ON (d.tax_code)",
+        rows: [
+          { mst: " 0999000012 ", company: " Công ty mới " },
+          { mst: "9999999999998", company: "Công ty dùng thử" },
+        ],
+      },
+    ]);
+
+    const rows = await new PostgresMstPeriodsReader(pool).readDiscoveredTaxCodes();
+
+    expect(rows).toEqual([
+      { mst: "0999000012", company: "Công ty mới" },
+      { mst: "9999999999998", company: "Công ty dùng thử" },
+    ]);
+    expect(pool.query).toHaveBeenCalledTimes(1);
+    const [sql] = pool.query.mock.calls[0];
+    expect(sql).toContain("SELECT DISTINCT ON (d.tax_code)");
+    expect(sql).toContain("FROM declarations d");
+    expect(sql).toContain("d.deleted_at IS NULL");
+    expect(sql).toContain("NOT EXISTS");
+    expect(sql).toContain("mst_assignments");
+    expect(sql).toContain("ORDER BY d.tax_code, d.declared_at DESC");
+  });
+});

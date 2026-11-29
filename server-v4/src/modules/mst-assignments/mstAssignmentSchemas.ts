@@ -52,6 +52,10 @@ export const mstHistoryQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(500),
 });
 
+export const mstDiscoverBodySchema = z.object({
+  dryRun: z.boolean().optional().default(false),
+});
+
 export type MstRow = z.infer<typeof mstRowSchema>;
 export type MstRowKey = z.infer<typeof mstRowKeySchema>;
 export type MstChange = z.infer<typeof mstChangeSchema>;

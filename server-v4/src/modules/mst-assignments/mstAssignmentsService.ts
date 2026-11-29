@@ -8,11 +8,17 @@ import type { TeamRosterAsyncReader } from '../teams/teamRosterAsyncReader.js';
 import { normalizeTeamRoster } from '../teams/teamRosterDocument.js';
 import type { MstAssignmentAsyncReader } from './mstAssignmentAsyncReader.js';
 import { MstAssignmentsHttpError, validateChanges } from './mstAssignmentChanges.js';
-import { mstBatchBodySchema, mstCompanySyncBodySchema, mstHistoryQuerySchema, type MstRow } from './mstAssignmentSchemas.js';
+import {
+  mstBatchBodySchema,
+  mstCompanySyncBodySchema,
+  mstDiscoverBodySchema,
+  mstHistoryQuerySchema,
+  type MstRow,
+} from './mstAssignmentSchemas.js';
 import { buildDetail, type DetailDeclarationRow, type DetailPeriodRow, type MstDetail } from './mstDetail.js';
 import { buildOverview, type MstOverview, type MstOverviewInputs } from './mstOverview.js';
 import { MstAssignmentsRepository, type MstAssignment } from './MstAssignmentsRepository.js';
-import type { Assignee, RosterMember } from './mstPeriodRules.js';
+import { isRegistrableTaxCode, type Assignee, type RosterMember } from './mstPeriodRules.js';
 import { createUnsupportedMstAssignmentsStore, type MstAssignmentsStore, type MstBatchResult } from './mstAssignmentsStore.js';
 
 export type ListMstAssignmentsInput = {
@@ -42,6 +48,18 @@ export type MstPeriodsDetailReader = MstPeriodsOverviewReader & {
   readDeclarationsForTaxCode(mst: string): Promise<DetailDeclarationRow[]>;
 };
 
+export type MstDiscoveredTaxCodeCandidate = { mst: string; company: string };
+export type MstPeriodsDiscoveryReader = {
+  readDiscoveredTaxCodes(): Promise<MstDiscoveredTaxCodeCandidate[]>;
+};
+export type MstDiscoverResult = {
+  found: number;
+  added: number;
+  skippedInvalid: number;
+  dryRun: boolean;
+  rows?: MstRow[];
+};
+
 const asDetailReader = (reader: MstPeriodsOverviewReader | undefined): MstPeriodsDetailReader | null => {
   const candidate = reader as Partial<MstPeriodsDetailReader> | undefined;
   return candidate &&
@@ -49,6 +67,11 @@ const asDetailReader = (reader: MstPeriodsOverviewReader | undefined): MstPeriod
     typeof candidate.readDeclarationsForTaxCode === 'function'
     ? (candidate as MstPeriodsDetailReader)
     : null;
+};
+
+const asDiscoveryReader = (reader: MstPeriodsOverviewReader | undefined): MstPeriodsDiscoveryReader | null => {
+  const candidate = reader as Partial<MstPeriodsDiscoveryReader> | undefined;
+  return candidate && typeof candidate.readDiscoveredTaxCodes === 'function' ? (candidate as MstPeriodsDiscoveryReader) : null;
 };
 
 // Ngày của máy chủ dạng yyyy-mm-dd theo giờ ĐỊA PHƯƠNG (design 4.4: `today` là server local date).
@@ -103,6 +126,37 @@ export class MstAssignmentsService {
     const username = this.requireManage(actor);
     const payload = parseBody(mstCompanySyncBodySchema, body);
     return this.store.syncCompanyNames({ items: payload.items, actor: username });
+  }
+
+  /** Scan stored declarations and register valid MSTs that do not have any assignment period yet. */
+  async discover(actor: MstAssignmentsActor, body: unknown): Promise<MstDiscoverResult> {
+    const username = this.requireManage(actor);
+    const payload = parseBody(mstDiscoverBodySchema, body);
+    const discoveryReader = asDiscoveryReader(this.options.periodsReader);
+    if (!discoveryReader) {
+      throw new MstAssignmentsHttpError(501, 'not_supported', 'Chức năng này cần cơ sở dữ liệu PostgreSQL.');
+    }
+
+    const candidates = await discoveryReader.readDiscoveredTaxCodes();
+    const valid: MstDiscoveredTaxCodeCandidate[] = [];
+    let skippedInvalid = 0;
+    for (const candidate of candidates) {
+      const item = { mst: candidate.mst.trim(), company: candidate.company.trim() };
+      if (isRegistrableTaxCode(item.mst)) valid.push(item);
+      else skippedInvalid += 1;
+    }
+
+    if (payload.dryRun) {
+      return { found: valid.length, added: 0, skippedInvalid, dryRun: true };
+    }
+
+    const registered = await this.store.registerDiscoveredTaxCodes({
+      items: valid,
+      actor: username,
+      source: 'scan',
+      now: new Date().toISOString(),
+    });
+    return { found: valid.length, added: registered.added.length, skippedInvalid, dryRun: false, rows: registered.rows };
   }
 
   /** Lịch sử gán MST, mới nhất trước; ai đã đăng nhập cũng đọc được. */

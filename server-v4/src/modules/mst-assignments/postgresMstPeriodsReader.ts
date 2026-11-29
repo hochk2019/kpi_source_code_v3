@@ -80,6 +80,14 @@ const COUNT_UNKNOWN_TAX_CODES_SQL =
   "WHERE d.deleted_at IS NULL AND d.tax_code <> '' " +
   'AND NOT EXISTS (SELECT 1 FROM mst_assignments ma WHERE ma.tax_code = d.tax_code)';
 
+// DISTINCT ON picks the company of the newest declaration for each tax code that has no assignment period.
+const READ_DISCOVERED_TAX_CODES_SQL =
+  "SELECT DISTINCT ON (d.tax_code) d.tax_code AS mst, COALESCE(d.company_name, '') AS company " +
+  'FROM declarations d ' +
+  "WHERE d.deleted_at IS NULL AND d.tax_code <> '' " +
+  'AND NOT EXISTS (SELECT 1 FROM mst_assignments ma WHERE ma.tax_code = d.tax_code) ' +
+  'ORDER BY d.tax_code, d.declared_at DESC NULLS LAST, d.id DESC';
+
 type PeriodRow = {
   mst?: unknown;
   company?: unknown;
@@ -120,6 +128,16 @@ type DeclarationRow = {
   staff?: unknown;
   agency?: unknown;
   company?: unknown;
+};
+
+type DiscoveredTaxCodeRow = {
+  mst?: unknown;
+  company?: unknown;
+};
+
+export type MstDiscoveredTaxCodeCandidate = {
+  mst: string;
+  company: string;
 };
 
 export class PostgresMstPeriodsReader {
@@ -163,6 +181,16 @@ export class PostgresMstPeriodsReader {
       return (result.rows ?? []).map(mapDeclarationRow);
     } catch (error) {
       console.error('[mst-assignments] detail declarations read failed', error instanceof Error ? error.message : error);
+      throw error;
+    }
+  }
+
+  async readDiscoveredTaxCodes(): Promise<MstDiscoveredTaxCodeCandidate[]> {
+    try {
+      const result = await this.pool.query<DiscoveredTaxCodeRow>(READ_DISCOVERED_TAX_CODES_SQL);
+      return (result.rows ?? []).map((row) => ({ mst: normalizeText(row.mst), company: normalizeText(row.company) }));
+    } catch (error) {
+      console.error('[mst-assignments] discovered tax codes read failed', error instanceof Error ? error.message : error);
       throw error;
     }
   }

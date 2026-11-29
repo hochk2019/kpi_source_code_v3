@@ -136,11 +136,124 @@ describe('PostgresMstAssignmentsStore.syncCompanyNames', () => {
   });
 });
 
+describe('PostgresMstAssignmentsStore.registerDiscoveredTaxCodes', () => {
+  const pendingRow = (overrides = {}) => ({
+    mst: '0999000012',
+    company: 'Công ty mới',
+    person_import: '',
+    person_export: '',
+    team: '',
+    effective_from: '',
+    effective_to: '',
+    status: 'Chưa gán nhân viên',
+    ...overrides,
+  });
+
+  function createRegistrationPool({ inserted = [{ id: 'new-row-1', tax_code: '0999000012' }], rows = [{ id: 'new-row-1', ...pendingRow() }] } = {}) {
+    const log = [];
+    const query = async (sql, params) => {
+      log.push({ sql: `${sql}`, params });
+      if (/^INSERT INTO mst_assignments/.test(sql) && `${sql}`.includes('WHERE NOT EXISTS')) {
+        return { rows: inserted.map((entry) => ({ ...entry })), rowCount: inserted.length };
+      }
+      if (/^SELECT .* FROM mst_assignments ma/.test(sql)) return { rows: rows.map((entry) => ({ ...entry })) };
+      return { rows: [], rowCount: 1 };
+    };
+    return { log, query, connect: async () => ({ query, release() {} }) };
+  }
+
+  it('de-duplicates items by MST and filters invalid tax codes before the INSERT query', async () => {
+    const pool = createRegistrationPool();
+    await new PostgresMstAssignmentsStore(pool).registerDiscoveredTaxCodes({
+      items: [
+        { mst: '0999000012', company: 'Công ty mới' },
+        { mst: '0999000012', company: 'Tên khác của cùng MST' },
+        { mst: '9999999999998', company: 'Công ty dùng thử' },
+      ],
+      actor: 'admin',
+      source: 'file',
+      now: NOW,
+    });
+
+    const insert = find(pool, /^INSERT INTO mst_assignments/);
+    expect(insert.sql).toContain('WHERE NOT EXISTS');
+    expect(insert.sql).toContain("'import'");
+    expect(insert.params[0]).toHaveLength(1);
+    expect(insert.params[1]).toEqual(['0999000012']);
+    expect(insert.params[2]).toEqual(['Công ty mới']);
+    expect(insert.params[3]).toBe('admin');
+    expect(JSON.stringify(insert.params)).not.toContain('9999999999998');
+  });
+
+  it('writes one create event per returned row and returns added tax codes plus all rows after the write', async () => {
+    const pool = createRegistrationPool();
+    const result = await new PostgresMstAssignmentsStore(pool).registerDiscoveredTaxCodes({
+      items: [{ mst: '0999000012', company: 'Công ty mới' }],
+      actor: 'admin',
+      source: 'file',
+      now: NOW,
+    });
+
+    const events = find(pool, /^INSERT INTO mst_assignment_events/);
+    expect(events.params[0]).toEqual(['new-row-1']);
+    expect(events.params[1]).toEqual(['0999000012']);
+    expect(events.params[2]).toEqual(['create']);
+    expect(JSON.parse(events.params[3][0])).toEqual({
+      field: 'origin',
+      from: '',
+      to: 'import:file',
+      rowKey: '0999000012____',
+      mst: '0999000012',
+    });
+    expect(events.params[4]).toBe('admin');
+    expect(events.params[5]).toBe(NOW);
+    expect(result).toEqual({ added: ['0999000012'], rows: [pendingRow()] });
+    expect(heads(pool)).toEqual([
+      'BEGIN',
+      LOCK,
+      'INSERT INTO mst_assignments',
+      'INSERT INTO mst_assignment_events',
+      'SELECT ma.id AS',
+      'COMMIT',
+    ]);
+  });
+
+  it('returns no added tax code and writes no event when the database guard returns no row', async () => {
+    const pool = createRegistrationPool({ inserted: [] });
+    const result = await new PostgresMstAssignmentsStore(pool).registerDiscoveredTaxCodes({
+      items: [{ mst: '0999000012', company: 'Công ty mới' }],
+      actor: 'admin',
+      source: 'scan',
+      now: NOW,
+    });
+
+    expect(result.added).toEqual([]);
+    expect(find(pool, /^INSERT INTO mst_assignment_events/)).toBeUndefined();
+  });
+
+  it.each([
+    ['ecus', 'import:ecus'],
+    ['scan', 'scan'],
+  ])('maps registration source %s to history destination %s', async (source, destination) => {
+    const pool = createRegistrationPool();
+    await new PostgresMstAssignmentsStore(pool).registerDiscoveredTaxCodes({
+      items: [{ mst: '0999000012', company: 'Công ty mới' }],
+      actor: 'admin',
+      source,
+      now: NOW,
+    });
+
+    const events = find(pool, /^INSERT INTO mst_assignment_events/);
+    expect(JSON.parse(events.params[3][0]).to).toBe(destination);
+  });
+});
+
 describe('createUnsupportedMstAssignmentsStore', () => {
   it('chế độ lưu dự phòng báo 501 thay vì báo thành công giả', async () => {
     const store = createUnsupportedMstAssignmentsStore();
     const expected = { statusCode: 501, code: 'persistence_unsupported', message: 'Chế độ lưu dự phòng (SQLite) chưa hỗ trợ lưu gán MST.' };
     await expect(store.applyChanges({ changes: [], actor: 'admin', now: NOW })).rejects.toMatchObject(expected);
     await expect(store.syncCompanyNames({ items: [], actor: 'admin' })).rejects.toMatchObject(expected);
+    await expect(store.registerDiscoveredTaxCodes({ items: [], actor: 'admin', source: 'scan', now: NOW })).rejects.toMatchObject(expected);
   });
 });

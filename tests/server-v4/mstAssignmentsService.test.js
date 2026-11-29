@@ -173,3 +173,73 @@ describe('MstAssignmentsService.listHistory theo MST (mst-assignment-periods A4)
     expect(reader.readHistoryEntriesForTaxCode).not.toHaveBeenCalled();
   });
 });
+
+describe('MstAssignmentsService.discover', () => {
+  const candidates = [
+    { mst: '0999000012', company: 'Công ty mới' },
+    { mst: '9999999999998', company: 'Công ty dùng thử' },
+    { mst: 'abc', company: 'Công ty sai mã' },
+  ];
+  const rows = [row({ mst: '0999000012', company: 'Công ty mới', person_import: '', person_export: '', team: '', effective_from: '', effective_to: '', status: 'Chưa gán nhân viên' })];
+
+  function createDiscoveryService({ withReader = true } = {}) {
+    const store = {
+      registerDiscoveredTaxCodes: vi.fn(async () => ({ added: ['0999000012'], rows })),
+    };
+    const periodsReader = {
+      readDiscoveredTaxCodes: vi.fn(async () => candidates.map((entry) => ({ ...entry }))),
+    };
+    const repository = { listAssignments: vi.fn(async () => []), resolveAssignment: vi.fn(async () => null) };
+    const service = new MstAssignmentsService(repository, store, undefined, {
+      ...(withReader ? { periodsReader } : {}),
+    });
+    return { service, store, periodsReader };
+  }
+
+  it('dryRun reports valid and invalid candidates without calling the store or returning rows', async () => {
+    const { service, store, periodsReader } = createDiscoveryService();
+
+    const result = await service.discover(LEAD, { dryRun: true });
+
+    expect(result).toEqual({ found: 1, added: 0, skippedInvalid: 2, dryRun: true });
+    expect(result).not.toHaveProperty('rows');
+    expect(periodsReader.readDiscoveredTaxCodes).toHaveBeenCalledTimes(1);
+    expect(store.registerDiscoveredTaxCodes).not.toHaveBeenCalled();
+  });
+
+  it('requires manage permission before scanning or registering', async () => {
+    const { service, store, periodsReader } = createDiscoveryService();
+
+    expect(await failure(service.discover(STAFF, { dryRun: true }))).toEqual({
+      status: 403,
+      code: 'forbidden',
+      message: 'Bạn không có quyền cập nhật gán MST.',
+    });
+    expect(periodsReader.readDiscoveredTaxCodes).not.toHaveBeenCalled();
+    expect(store.registerDiscoveredTaxCodes).not.toHaveBeenCalled();
+  });
+
+  it('registers valid candidates with source scan as the signed-in actor and returns refreshed rows', async () => {
+    const { service, store } = createDiscoveryService();
+
+    const result = await service.discover(LEAD, {});
+
+    expect(store.registerDiscoveredTaxCodes).toHaveBeenCalledWith({
+      items: [{ mst: '0999000012', company: 'Công ty mới' }],
+      actor: 'lead',
+      source: 'scan',
+      now: expect.any(String),
+    });
+    expect(result).toEqual({ found: 1, added: 1, skippedInvalid: 2, dryRun: false, rows });
+  });
+
+  it('returns 501 when the PostgreSQL discovery reader is unavailable', async () => {
+    const { service } = createDiscoveryService({ withReader: false });
+
+    expect(await failure(service.discover(LEAD, {}))).toEqual({
+      status: 501,
+      code: 'not_supported',
+      message: 'Chức năng này cần cơ sở dữ liệu PostgreSQL.',
+    });
+  });
+});

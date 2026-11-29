@@ -31,6 +31,7 @@ import type { DeclarationsImportJobStore } from './declarationsImportJobStore.js
 import type { SyncActivityLogStore } from './ecusSyncActivityLog.js';
 import { createImportAssigneeLookup } from './importAssigneeLookup.js';
 import type { MstAssignmentAsyncReader } from '../mst-assignments/mstAssignmentAsyncReader.js';
+import type { MstAssignmentsStore } from '../mst-assignments/mstAssignmentsStore.js';
 import type { TeamRosterAsyncReader } from '../teams/teamRosterAsyncReader.js';
 import {
   createDefaultCoDiscrepancyRunner,
@@ -141,6 +142,7 @@ export function buildDeclarationsRouter(
     lifecycleStore?: DeclarationLifecycleStore;
     activityLogStore?: SyncActivityLogStore;
     mstAssignmentsReader?: MstAssignmentAsyncReader;
+    mstAssignmentsStore?: MstAssignmentsStore;
     teamsReader?: TeamRosterAsyncReader;
   } = {},
 ): Router {
@@ -155,9 +157,23 @@ export function buildDeclarationsRouter(
     options.mstAssignmentsReader && options.teamsReader
       ? createImportAssigneeLookup(options.mstAssignmentsReader, options.teamsReader)
       : undefined;
-  const importService = new DeclarationsImportService(repository, store, ecusFetchRunner, assignees);
+  const mstAssignmentsStore = options.mstAssignmentsStore;
+  const mstDiscovery = mstAssignmentsStore
+    ? {
+        register: async (items: Array<{ mst: string; company: string }>, actor: string, source: 'ecus' | 'file') => {
+          const result = await mstAssignmentsStore.registerDiscoveredTaxCodes({
+            items,
+            actor,
+            source,
+            now: new Date().toISOString(),
+          });
+          return result.added.length;
+        },
+      }
+    : undefined;
+  const importService = new DeclarationsImportService(repository, store, ecusFetchRunner, assignees, mstDiscovery);
   const importJobService = new DeclarationsImportJobService(importService, options.jobStore, options.activityLogStore);
-  const fileImportService = new DeclarationsFileImportService(importService, store, importJobService);
+  const fileImportService = new DeclarationsFileImportService(importService, store, importJobService, mstDiscovery);
   const alertsService = new DeclarationsAlertsService(repository, store);
   const coMonitoringService = new DeclarationsCoMonitoringService(
     repository,

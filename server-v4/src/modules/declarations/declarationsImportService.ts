@@ -23,6 +23,7 @@ import { buildImportUpdateSummary, type ImportUpdateDetail } from './declaration
 import { DeclarationsHttpError } from './declarationsService.js';
 import type {
   DeclarationActor,
+  DeclarationImportCommitEntry,
   DeclarationImportRange,
   DeclarationsStore,
 } from './declarationsStore.js';
@@ -85,6 +86,12 @@ export type DeclarationsImportCommitRequest = ImportPayload & {
   previewHash?: string;
 };
 
+export type MstRegistrationSummary = { added: number; failed: boolean };
+
+export type MstDiscoveryPort = {
+  register(items: Array<{ mst: string; company: string }>, actor: string, source: 'ecus' | 'file'): Promise<number>;
+};
+
 export type DeclarationsImportCommitResponse = {
   fetched: number;
   imported: number;
@@ -95,11 +102,43 @@ export type DeclarationsImportCommitResponse = {
   actor: string;
   reason: string;
   range: DeclarationImportRange;
+  mstRegistration: MstRegistrationSummary;
   /** Chi tiết tờ khai đã có bị cập nhật (task 14.3); danh sách job chỉ giữ `updatesCount`. */
   updates?: ImportUpdateDetail[];
   updatesCount?: number;
   updatesTruncated?: boolean;
 };
+
+function collectMstDiscoveryItems(entries: readonly DeclarationImportCommitEntry[]): Array<{ mst: string; company: string }> {
+  const seen = new Set<string>();
+  const items: Array<{ mst: string; company: string }> = [];
+  for (const entry of entries) {
+    const mst = normalizeStr(entry.nextRecord?.mst);
+    const company = normalizeStr(entry.nextRecord?.cong_ty);
+    if (!mst) continue;
+    const key = `${mst}\u0000${company}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push({ mst, company });
+  }
+  return items;
+}
+
+export async function registerMstDiscoveryAfterCommit(input: {
+  port?: MstDiscoveryPort;
+  entries: readonly DeclarationImportCommitEntry[];
+  actor: string;
+  source: 'ecus' | 'file';
+}): Promise<MstRegistrationSummary> {
+  const items = collectMstDiscoveryItems(input.entries);
+  if (!input.port || items.length === 0) return { added: 0, failed: false };
+  try {
+    return { added: await input.port.register(items, input.actor, input.source), failed: false };
+  } catch (error) {
+    console.warn('[mst-register]', error);
+    return { added: 0, failed: true };
+  }
+}
 
 type ResolvedImportSource = {
   rawRows: unknown[];
@@ -121,6 +160,7 @@ export class DeclarationsImportService {
     private readonly store: DeclarationsStore,
     private readonly ecusImportRunner: EcusImportRunner | null = null,
     private readonly assignees?: ImportAssigneeLookup,
+    private readonly mstDiscovery?: MstDiscoveryPort,
   ) {}
 
   async previewEcusImport(
@@ -191,6 +231,12 @@ export class DeclarationsImportService {
       runAt,
       range: plan.range,
     });
+    const mstRegistration = await registerMstDiscoveryAfterCommit({
+      port: this.mstDiscovery,
+      entries: plan.commitEntries,
+      actor: commitActor,
+      source: 'ecus',
+    });
 
     return {
       fetched: fetchedTotal,
@@ -202,6 +248,7 @@ export class DeclarationsImportService {
       actor: commitActor,
       reason,
       range: source.range,
+      mstRegistration,
       ...buildImportUpdateSummary(plan.commitEntries),
     };
   }

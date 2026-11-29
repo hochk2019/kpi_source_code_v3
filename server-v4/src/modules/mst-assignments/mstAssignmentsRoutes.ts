@@ -36,6 +36,7 @@ export function buildMstAssignmentsRouter(
   router.get('/history', (req, res) => void controller.listHistory(req, res));
   router.post('/batch', (req, res) => void controller.applyChanges(req, res));
   router.post('/company-sync', (req, res) => void controller.syncCompanyNames(req, res));
+  router.post('/discover', (req, res) => void controller.discover(req, res));
 
   return router;
 }
