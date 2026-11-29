@@ -4,12 +4,15 @@ import type { ZodType, ZodTypeDef } from 'zod';
 import { firstZodIssueMessage } from '../../http/zodErrorMessage.js';
 import type { AuthPermissionMap } from '../auth/authTypes.js';
 import { isPublicViewerRequest } from '../auth/publicViewer.js';
+import type { TeamRosterAsyncReader } from '../teams/teamRosterAsyncReader.js';
+import { normalizeTeamRoster } from '../teams/teamRosterDocument.js';
 import type { MstAssignmentAsyncReader } from './mstAssignmentAsyncReader.js';
 import { MstAssignmentsHttpError, validateChanges } from './mstAssignmentChanges.js';
 import { mstBatchBodySchema, mstCompanySyncBodySchema, mstHistoryQuerySchema, type MstRow } from './mstAssignmentSchemas.js';
+import { buildDetail, type DetailDeclarationRow, type DetailPeriodRow, type MstDetail } from './mstDetail.js';
 import { buildOverview, type MstOverview, type MstOverviewInputs } from './mstOverview.js';
 import { MstAssignmentsRepository, type MstAssignment } from './MstAssignmentsRepository.js';
-import type { Assignee } from './mstPeriodRules.js';
+import type { Assignee, RosterMember } from './mstPeriodRules.js';
 import { createUnsupportedMstAssignmentsStore, type MstAssignmentsStore, type MstBatchResult } from './mstAssignmentsStore.js';
 
 export type ListMstAssignmentsInput = {
@@ -26,10 +29,26 @@ export type ResolveMstAssignmentInput = {
 export type MstAssignmentsActor = { username: string; permissions: AuthPermissionMap } | null;
 
 const HISTORY_READ_LIMIT = 500;
+const DETAIL_HISTORY_READ_LIMIT = 200;
 
 /** Bộ đọc đầu vào của GET /overview — chỉ có ở chế độ PostgreSQL (design 4.4). */
 export type MstPeriodsOverviewReader = {
   readOverviewInputs(): Promise<MstOverviewInputs>;
+};
+
+/** Bộ đọc đầy đủ của GET /detail (design 4.5); bản cũ chỉ có overview thì detail vẫn trả 501. */
+export type MstPeriodsDetailReader = MstPeriodsOverviewReader & {
+  readPeriodsForTaxCode(mst: string): Promise<DetailPeriodRow[]>;
+  readDeclarationsForTaxCode(mst: string): Promise<DetailDeclarationRow[]>;
+};
+
+const asDetailReader = (reader: MstPeriodsOverviewReader | undefined): MstPeriodsDetailReader | null => {
+  const candidate = reader as Partial<MstPeriodsDetailReader> | undefined;
+  return candidate &&
+    typeof candidate.readPeriodsForTaxCode === 'function' &&
+    typeof candidate.readDeclarationsForTaxCode === 'function'
+    ? (candidate as MstPeriodsDetailReader)
+    : null;
 };
 
 // Ngày của máy chủ dạng yyyy-mm-dd theo giờ ĐỊA PHƯƠNG (design 4.4: `today` là server local date).
@@ -52,7 +71,11 @@ export class MstAssignmentsService {
     private readonly repository: MstAssignmentsRepository,
     private readonly store: MstAssignmentsStore = createUnsupportedMstAssignmentsStore(),
     private readonly reader?: Pick<MstAssignmentAsyncReader, 'readHistoryEntries' | 'readHistoryEntriesForTaxCode'>,
-    private readonly options: { periodsReader?: MstPeriodsOverviewReader; now?: () => Date } = {},
+    private readonly options: {
+      periodsReader?: MstPeriodsOverviewReader;
+      teamsReader?: Pick<TeamRosterAsyncReader, 'readTeamRoster'>;
+      now?: () => Date;
+    } = {},
   ) {}
 
   async listAssignments(input: ListMstAssignmentsInput): Promise<{ items: MstAssignment[] }> {
@@ -112,6 +135,53 @@ export class MstAssignmentsService {
     const inputs = await this.options.periodsReader.readOverviewInputs();
     const now = this.options.now ?? (() => new Date());
     return buildOverview({ ...inputs, today: localDateString(now()) });
+  }
+
+  /**
+   * Chi tiết một MST theo giai đoạn (design 4.5): cùng quyền đọc với overview; MST không có
+   * giai đoạn nào là 404 vì màn hình chi tiết không có gì để hiển thị.
+   */
+  async getDetail(actor: MstAssignmentsActor, req: Request, query: { mst: string }): Promise<MstDetail> {
+    if (!actor && !isPublicViewerRequest(req)) {
+      throw new MstAssignmentsHttpError(401, 'auth_required', 'Bạn cần đăng nhập để thao tác gán MST.');
+    }
+    const periodsReader = asDetailReader(this.options.periodsReader);
+    if (!periodsReader) {
+      throw new MstAssignmentsHttpError(501, 'not_supported', 'Chức năng này cần cơ sở dữ liệu PostgreSQL.');
+    }
+
+    const taxCode = query.mst.replace(/\D/g, '');
+    const periods = await periodsReader.readPeriodsForTaxCode(taxCode);
+    if (periods.length === 0) {
+      throw new MstAssignmentsHttpError(404, 'mst_not_found', `Không tìm thấy MST ${taxCode}.`);
+    }
+
+    const [declarations, history, roster] = await Promise.all([
+      periodsReader.readDeclarationsForTaxCode(taxCode),
+      this.readDetailHistory(taxCode),
+      this.readDetailRoster(),
+    ]);
+    const now = this.options.now ?? (() => new Date());
+    return buildDetail({ periods, declarations, history, roster, today: localDateString(now()) });
+  }
+
+  private async readDetailHistory(taxCode: string): Promise<unknown[]> {
+    if (this.reader?.readHistoryEntriesForTaxCode) {
+      const entries = await this.reader.readHistoryEntriesForTaxCode(taxCode, DETAIL_HISTORY_READ_LIMIT);
+      return entries.slice(0, DETAIL_HISTORY_READ_LIMIT);
+    }
+    const entries = this.reader?.readHistoryEntries ? await this.reader.readHistoryEntries(HISTORY_READ_LIMIT) : [];
+    return entries
+      .filter((entry) => (entry as { mst?: unknown } | null)?.mst === taxCode)
+      .slice(0, DETAIL_HISTORY_READ_LIMIT);
+  }
+
+  private async readDetailRoster(): Promise<RosterMember[]> {
+    if (!this.options.teamsReader) return [];
+    const roster = normalizeTeamRoster(await this.options.teamsReader.readTeamRoster());
+    return roster.teams.flatMap((team) =>
+      team.members.map((member) => ({ full_name: member.name, team_name: team.name })),
+    );
   }
 
   private requireLogin(actor: MstAssignmentsActor): NonNullable<MstAssignmentsActor> {

@@ -213,3 +213,70 @@ describe("PostgresMstPeriodsReader.readOverviewInputs (mst-assignment-periods A5
     errorSpy.mockRestore();
   });
 });
+
+// mst-assignment-periods A6 (design 4.5): đọc giai đoạn và tờ khai của MỘT MST cho GET /detail.
+describe("PostgresMstPeriodsReader detail reads (mst-assignment-periods A6)", () => {
+  it("readPeriodsForTaxCode dùng projection mở rộng của overview kèm WHERE theo MST và agency đã gom", async () => {
+    const pool = createPool([
+      { match: "ma.origin AS origin", rows: [PERIOD_ROW] },
+      {
+        match: "tax_code_agency_binding_agents",
+        rows: [
+          { binding_id: BINDING_ID, agent_name: "Đại lý A" },
+          { binding_id: BINDING_ID, agent_name: "Đại lý B" },
+        ],
+      },
+    ]);
+
+    const rows = await new PostgresMstPeriodsReader(pool).readPeriodsForTaxCode("0101234567");
+
+    expect(rows).toEqual([
+      {
+        mst: "0101234567",
+        company: "Công ty A",
+        person_import: "Hương",
+        person_export: "Minh",
+        team: "Tổ 1",
+        effective_from: "2026-01-01",
+        effective_to: "",
+        status: "assigned",
+        origin: "manual",
+        created_at: "2026-01-01 08:00:00+00",
+        agency: { agents: ["Đại lý A", "Đại lý B"], company: "Công ty binding" },
+      },
+    ]);
+    const periodCall = pool.query.mock.calls.find((call) => call[0].includes("FROM mst_assignments ma"));
+    expect(periodCall[0]).toContain("WHERE ma.tax_code = $1");
+    expect(periodCall[0]).toContain("LEFT JOIN tax_code_agency_bindings");
+    expect(periodCall[1]).toEqual(["0101234567"]);
+  });
+
+  it("readDeclarationsForTaxCode đọc một lần các trường đếm số và gợi ý đại lý/công ty", async () => {
+    const pool = createPool([
+      {
+        match: "FROM declarations",
+        rows: [
+          { declared_at: "2026-02-01", is_export: false, staff: " Hương ", agency: " Đại lý A ", company: " Công ty A " },
+          { declared_at: "2026-08-01", is_export: true, staff: "Ai đó", agency: "", company: "" },
+        ],
+      },
+    ]);
+
+    const rows = await new PostgresMstPeriodsReader(pool).readDeclarationsForTaxCode("0101234567");
+
+    expect(rows).toEqual([
+      { declared_at: "2026-02-01", is_export: false, staff: "Hương", agency: "Đại lý A", company: "Công ty A" },
+      { declared_at: "2026-08-01", is_export: true, staff: "Ai đó", agency: "", company: "" },
+    ]);
+    expect(pool.query).toHaveBeenCalledTimes(1);
+    const [sql, params] = pool.query.mock.calls[0];
+    expect(sql).toContain("declared_at::text");
+    expect(sql).toContain("is_export");
+    expect(sql).toContain("staff_name_snapshot");
+    expect(sql).toContain("agency_text");
+    expect(sql).toContain("company_name");
+    expect(sql).toContain("deleted_at IS NULL");
+    expect(sql).toContain("tax_code = $1");
+    expect(params).toEqual(["0101234567"]);
+  });
+});

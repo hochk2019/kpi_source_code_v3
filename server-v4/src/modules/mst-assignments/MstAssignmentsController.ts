@@ -17,6 +17,10 @@ const resolveAssignmentQuerySchema = z.object({
   direction: z.enum(['import', 'export']).default('import'),
 });
 
+const detailQuerySchema = z.object({
+  mst: z.string().trim().min(1),
+});
+
 export class MstAssignmentsController extends BaseController {
   constructor(
     private readonly mstAssignmentsService: MstAssignmentsService,
@@ -74,6 +78,15 @@ export class MstAssignmentsController extends BaseController {
       this.handleSuccess(res, await this.mstAssignmentsService.getOverview(await this.readActor(req), req));
     } catch (error) {
       this.handleMstError(error, res, 'read mst assignments overview');
+    }
+  }
+
+  async getDetail(req: Request, res: Response): Promise<void> {
+    try {
+      const query = detailQuerySchema.parse(req.query);
+      this.handleSuccess(res, await this.mstAssignmentsService.getDetail(await this.readActor(req), req, query));
+    } catch (error) {
+      this.handleMstError(error, res, 'read mst assignment detail');
     }
   }
 

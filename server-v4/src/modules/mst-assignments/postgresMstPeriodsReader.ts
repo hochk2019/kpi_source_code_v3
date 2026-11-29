@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 
+import type { DetailDeclarationRow, DetailPeriodRow } from './mstDetail.js';
 import type {
   MstOverviewInputs,
   OverviewDeclarationStatsRow,
@@ -32,6 +33,22 @@ const READ_OVERVIEW_PERIODS_SQL =
   'LEFT JOIN team_members em ON em.id = ma.export_member_id ' +
   'LEFT JOIN teams t ON t.id = ma.team_id ' +
   'LEFT JOIN tax_code_agency_bindings b ON b.tax_code = ma.tax_code';
+
+// Chi tiết một MST dùng đúng projection mở rộng của overview để agency đi cùng từng giai đoạn.
+const READ_PERIODS_FOR_TAX_CODE_SQL =
+  `${READ_OVERVIEW_PERIODS_SQL} ` +
+  'WHERE ma.tax_code = $1 ' +
+  'ORDER BY lower(ma.valid_during) ASC NULLS FIRST, upper(ma.valid_during) ASC NULLS LAST';
+
+// Tờ khai của một MST đọc một lần rồi đếm trong JavaScript (design 4.5). Tên cột thật:
+// agency_text và company_name của bảng declarations (migration 005).
+const READ_DECLARATIONS_FOR_TAX_CODE_SQL =
+  'SELECT declared_at::text AS declared_at, is_export, ' +
+  "COALESCE(staff_name_snapshot, '') AS staff, " +
+  "COALESCE(agency_text, '') AS agency, " +
+  "COALESCE(company_name, '') AS company " +
+  'FROM declarations ' +
+  'WHERE deleted_at IS NULL AND tax_code = $1';
 
 const READ_DECLARATION_STATS_SQL =
   'SELECT d.tax_code AS mst, count(*)::int AS total, ' +
@@ -97,6 +114,14 @@ type AgentRow = {
   agent_name?: unknown;
 };
 
+type DeclarationRow = {
+  declared_at?: unknown;
+  is_export?: unknown;
+  staff?: unknown;
+  agency?: unknown;
+  company?: unknown;
+};
+
 export class PostgresMstPeriodsReader {
   constructor(private readonly pool: PoolLike) {}
 
@@ -105,20 +130,12 @@ export class PostgresMstPeriodsReader {
       const periodsResult = await this.pool.query<PeriodRow>(READ_OVERVIEW_PERIODS_SQL);
       const statsResult = await this.pool.query<StatsRow>(READ_DECLARATION_STATS_SQL);
       const eventsResult = await this.pool.query<EventRow>(READ_LAST_EVENTS_SQL);
-
-      const rawPeriods = periodsResult.rows ?? [];
-      // Một câu đọc gom đại lý cho mọi binding của trang (khử trùng binding id) — không query theo MST.
-      const bindingIds = [
-        ...new Set(rawPeriods.map((row) => normalizeText(row.agency_binding_id)).filter((id) => id !== '')),
-      ];
-      const agentsResult = await this.pool.query<AgentRow>(READ_BINDING_AGENTS_SQL, [bindingIds]);
-      const agentsByBinding = groupAgentsByBinding(agentsResult.rows ?? []);
-
+      const periods = await this.mapPeriodsWithAgencies(periodsResult.rows ?? []);
       const unassignedResult = await this.pool.query<{ count?: unknown }>(COUNT_UNASSIGNED_DECLARATIONS_SQL);
       const unknownResult = await this.pool.query<{ count?: unknown }>(COUNT_UNKNOWN_TAX_CODES_SQL);
 
       return {
-        periods: rawPeriods.map((row) => mapPeriodRow(row, agentsByBinding)),
+        periods,
         declarationStats: (statsResult.rows ?? []).map(mapStatsRow),
         lastEvents: (eventsResult.rows ?? []).map(mapEventRow),
         unassignedDeclarations: toCount(unassignedResult.rows?.[0]?.count),
@@ -128,6 +145,36 @@ export class PostgresMstPeriodsReader {
       console.error('[mst-assignments] overview read failed', error instanceof Error ? error.message : error);
       throw error;
     }
+  }
+
+  async readPeriodsForTaxCode(mst: string): Promise<DetailPeriodRow[]> {
+    try {
+      const periodsResult = await this.pool.query<PeriodRow>(READ_PERIODS_FOR_TAX_CODE_SQL, [mst]);
+      return await this.mapPeriodsWithAgencies(periodsResult.rows ?? []);
+    } catch (error) {
+      console.error('[mst-assignments] detail periods read failed', error instanceof Error ? error.message : error);
+      throw error;
+    }
+  }
+
+  async readDeclarationsForTaxCode(mst: string): Promise<DetailDeclarationRow[]> {
+    try {
+      const result = await this.pool.query<DeclarationRow>(READ_DECLARATIONS_FOR_TAX_CODE_SQL, [mst]);
+      return (result.rows ?? []).map(mapDeclarationRow);
+    } catch (error) {
+      console.error('[mst-assignments] detail declarations read failed', error instanceof Error ? error.message : error);
+      throw error;
+    }
+  }
+
+  private async mapPeriodsWithAgencies(rawPeriods: readonly PeriodRow[]): Promise<OverviewPeriodRow[]> {
+    // Một câu đọc gom đại lý cho mọi binding của tập kết quả (khử trùng binding id) — không query theo MST.
+    const bindingIds = [
+      ...new Set(rawPeriods.map((row) => normalizeText(row.agency_binding_id)).filter((id) => id !== '')),
+    ];
+    const agentsResult = await this.pool.query<AgentRow>(READ_BINDING_AGENTS_SQL, [bindingIds]);
+    const agentsByBinding = groupAgentsByBinding(agentsResult.rows ?? []);
+    return rawPeriods.map((row) => mapPeriodRow(row, agentsByBinding));
   }
 }
 
@@ -164,6 +211,16 @@ function mapPeriodRow(row: PeriodRow, agentsByBinding: Map<string, string[]>): O
   };
 }
 
+function mapDeclarationRow(row: DeclarationRow): DetailDeclarationRow {
+  return {
+    declared_at: normalizeText(row.declared_at),
+    is_export: toBoolean(row.is_export),
+    staff: normalizeText(row.staff),
+    agency: normalizeText(row.agency),
+    company: normalizeText(row.company),
+  };
+}
+
 function mapStatsRow(row: StatsRow): OverviewDeclarationStatsRow {
   return {
     mst: normalizeText(row.mst),
@@ -192,6 +249,16 @@ function normalizeTimestamp(value: unknown): string {
 function toCount(value: unknown): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function toBoolean(value: unknown): boolean {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return value !== 0;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    return normalized === 'true' || normalized === '1' || normalized === 't';
+  }
+  return false;
 }
 
 function normalizeNullableText(value: unknown): string | null {
