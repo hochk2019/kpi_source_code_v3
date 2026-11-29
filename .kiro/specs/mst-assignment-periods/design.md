@@ -686,6 +686,7 @@ drops the "Lịch sử" tab, and labels the tabs "Gán MST" and "Đại lý HQ".
 | Re-apply dialog | title "Áp dụng lại cho tờ khai"; "{n} tờ khai đang ghi người phụ trách khác với giai đoạn."; "Không đổi: {a} đã duyệt, {b} đã sửa tay, {c} ngoài giai đoạn."; columns "Số tờ khai", "Ngày", "Đang ghi", "Sẽ đổi thành"; buttons "Áp dụng lại cho {n} tờ khai", "Để nguyên"; toast "Đã áp dụng lại cho {n} tờ khai"; nothing to do: "Tờ khai đã khớp với giai đoạn." |
 | Tools | "Nhập danh sách từ Excel", "Xuất Excel (đang lọc)", "Xuất Excel (tất cả)", "Xuất CSV (đang lọc)", "Xuất CSV (tất cả)", "Quét MST từ tờ khai" |
 | Scan | confirm "Thêm {n} MST có trong tờ khai vào danh sách chờ gán?" + "Thêm {n} MST"; toast "Đã thêm {n} MST vào danh sách chờ gán"; none: "Mọi MST trong tờ khai đã có trong danh sách." |
+| Import row errors (R10.4) | "Dòng {line}: không đọc được ngày \"{text}\"", "Dòng {line}: ngày kết thúc trước ngày bắt đầu", "Dòng {line}: thiếu MST"; heading "{n} dòng không nhập được"; save button "Tiếp tục với {n} dòng hợp lệ" ("Nhập {n} dòng" when there is no error); all-invalid: "Không có dòng nào hợp lệ — chưa ghi gì." |
 | History fields | `person_import` "Phụ trách nhập", `person_export` "Phụ trách xuất", `effective_from` "Áp dụng từ", `effective_to` "Đến hết ngày", `origin` "Nguồn"; origin values "Tự thêm từ import ECUS", "Tự thêm từ import Excel", "Tự thêm khi quét tờ khai" |
 
 ### 6.5 Layout notes
@@ -714,6 +715,23 @@ by `src/components/KPIAdjustments.tsx`), `model/importSheet.js`, `model/exportDa
 have a "Gán MST" block built on two deleted hooks: that block is rewritten against the new tab
 (same guarantees: the cache changes only after a 2xx, a failed save keeps the typed values, a
 read-only user sends nothing), never deleted.
+
+### 6.7 Import validation (R10.4)
+
+`ImportListDialog` parses with `model/importSheet.js` but does not inherit the silent fallbacks
+of the old hook: `toISO` returning empty for a non-empty cell is a row error, never a reason to
+use the chosen "Áp dụng từ" date or an empty end. After parsing, and before any write, the
+dialog shows two groups: rows that will be applied (new, handover, unchanged) and rows that
+cannot be (unparseable date, end before start, missing MST) with the line number, the original
+text and the reason of the copy table. The save button applies only the valid rows; cancelling
+closes the dialog so the user can fix the file. A file whose every row is invalid writes
+nothing and says so. Date cells formatted as real Excel dates are read by their value through
+`normalizeWorkbookCellText` (already locale-proof), so this validation only concerns text
+cells. Text dates are day-first (`dd/mm/yyyy`, also `-` and `.`); `dd/mm/yy` maps years below
+70 to 20xx, otherwise 19xx; `yyyy/mm/dd` is recognised because the four-digit year cannot be a
+day. A day-first/month-first ambiguity (`05/06/2026` in a file written month-first) cannot be
+detected by machine; the mitigation is the pre-save summary showing the parsed dates for the
+user to eyeball before saving.
 
 ## 7. Tab "Đại lý HQ" (R11)
 

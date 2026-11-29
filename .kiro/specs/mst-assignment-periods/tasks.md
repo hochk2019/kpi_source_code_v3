@@ -591,7 +591,9 @@ create; print row counts before and after.
     1. "Công cụ" menu with the entries of the copy table.
     2. Excel list: parse with `src/components/mst-assignment/model/importSheet.js` exactly as
        `src/components/mst-assignment/hooks/useMSTAssignmentImportSaveWorkspace.js` does (read it;
-       reuse its validation messages); for each MST call `buildHandoverChanges` with the chosen
+       reuse its validation messages) — except the date handling, which follows design 6.7 /
+       R10.4: no silent fallback for unparseable dates, invalid rows are listed per line in the
+       summary and never written; for each valid MST call `buildHandoverChanges` with the chosen
        date; show the summary of R10.1;
        save with `applyMstChanges(changes, { source: 'import' })`.
     3. Exports: `src/components/mst-assignment/model/exportDataset.js` as
@@ -608,6 +610,9 @@ create; print row counts before and after.
     |---|---|
     | file with a new MST, an MST whose running period has other persons, an MST equal to its running period | summary "1 mới, 1 chuyển giao, 1 không đổi" (wording from the copy file); 3 changes at most; the unchanged one sends nothing |
     | file row refused by H5 | listed with its reason; nothing is sent until the user confirms the rest |
+    | text date `abc` in a non-empty cell; text date `15/13/2026`; end before start | each row listed with line number, original text and reason; the valid rows alone are sent after "Tiếp tục với {n} dòng hợp lệ"; no silent substitution |
+    | every row invalid | nothing is written; message "Không có dòng nào hợp lệ — chưa ghi gì." |
+    | text dates `15/03/2026`, `15/03/26`, `2026/03/15` | all parse to `2026-03-15` |
     | export "đang lọc" with 2 MSTs on screen | the dataset holds only periods of those 2 MSTs |
     | scan, dry run `found: 24` | confirmation "Thêm 24 MST có trong tờ khai vào danh sách chờ gán?" |
     | scan confirmed | `discover({ dryRun: false })`; toast "Đã thêm 24 MST vào danh sách chờ gán" |

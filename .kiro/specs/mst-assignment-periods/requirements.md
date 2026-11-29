@@ -258,6 +258,14 @@ buttons). The export lists periods, one line per period, with the columns of tod
 
 10.3 "Quét MST từ tờ khai" (R3.6), with the count before confirming.
 
+10.4 Dates in the import file (the lesson of bead `cng-bud4`). A real Excel date cell always
+reads correctly. Text reads as `dd/mm/yyyy` (also `-` and `.` separators), `dd/mm/yy` (a year
+below 70 means 20xx, otherwise 19xx) and `yyyy/mm/dd`. A date cell that does not parse is never
+silently replaced by the chosen date or by an empty value, and a row whose end is before its
+start is never silently dropped: the pre-save summary lists every such row with its line
+number, the original text and the reason, those rows are never written, and the user either
+cancels to fix the file or explicitly continues with the valid rows only.
+
 ### R11 Tab "Đại lý HQ"
 
 11.1 Behaviour and `data-testid` values do not change. Raw palette classes, `dark:` variants,
