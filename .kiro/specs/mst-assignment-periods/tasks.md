@@ -241,7 +241,7 @@ create; print row counts before and after.
 
 ## Group B: import
 
-- [ ] **B1 The import plan resolves the assignee** (R2.1, R2.2, R2.3, R2.5). Difficulty HIGH.
+- [x] **B1 The import plan resolves the assignee** (R2.1, R2.2, R2.3, R2.5). Difficulty HIGH.
   - Files: edit `server-v4/src/modules/declarations/declarationsImportPlan.ts`,
     `declarationsImportService.ts`, `declarationsImportPreviewPayload.ts`,
     `declarationsFileImportService.ts`, `declarationsRoutes.ts`, `server-v4/src/app/build-v4-app.ts`;
