@@ -1,3 +1,23 @@
+# Handoff 2026-05-13 — D1 xong: nền móng frontend nhóm D (model/API client/save function) — NHÓM D bắt đầu 1/7
+
+**Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D2** — danh sách MST read-only (bảng một dòng = một MST, strip số liệu, tìm kiếm, bộ lọc, phân trang). Đọc `tasks.md` mục D2 + design 6.1/7 trước. **UI nặng — load skill `kpi-ui-craft` trước khi viết UI code.**
+
+## 5 dòng tóm tắt D1
+
+- Done: tạo `src/components/mst-periods/` — `model/periodChanges.js` (pure, bảng H1-H9 design 3.3, key/expected 8 trường cho stale-check), `model/periodDisplay.js` (`filterItems` 6 chiều + `rangeText`), `model/urlState.js` (9 tham số URL qua replaceState), `mstPeriodsApi.js` (8 endpoint), `mstPeriodsCopy.js` (toàn bộ copy 6.4). Edit tối thiểu `apiRoutes.js`/`mstAssignments.js`/`storeRuntime.js` — expose `applyMstChanges` (= sendChanges sẵn có, đã đúng contract cache-chỉ-thay-sau-2xx); `store.js` không cần sửa vì đã là shim. Chưa có gì trên màn hình — đây là tầng dữ liệu cho D2+.
+- Verify: phiên chính chạy lại — 5 file test 112/112 pass (30+25+20+11+26), typecheck exit 0, lint exit 0 (22 warnings react-refresh pre-existing không liên quan).
+- Risk: không có. Ambiguity thứ tự H3/H4 trước H5 đã quyết + ghi doc-comment trong `buildHandoverChanges` (design không pin; dễ đảo ngược nếu Lan muốn).
+- Decision: apply endpoint server là `/reapply` (không phải `/reapply/apply`). Bug `cng-nef1` Lan quyết định làm nhóm D trước — **mốc xử lý chậm nhất trước task D5**; câu hỏi mở cho Lan: nhân viên có dùng nút "Đánh dấu đã rà soát" hàng ngày không (nếu không, cân nhắc ẩn nút thay vì sửa).
+- Next: D2 — read-only list. Tasks.md D2 có bảng test + verify command. URL state của D1 (`readMstPeriodsUrlState`/`writeMstPeriodsUrlState`) là điểm nối.
+
+## Nhắc lại cho phiên sau
+
+- Test stack: Docker `kpi-cutover-db` healthy; API port 5001 đang chạy bản build có C1 (D1 là frontend thuần — không cần rebuild server); UI 4180 có thể còn chạy.
+- Beads mở ngoài slice: `cng-nef1`, `cng-oeqt` (2 bug production), `cng-0jr`, `cng-sr1.6`, `cng-lr2`, `cng-wmn`, `cng-7ft6.8`.
+- Không push. Không `--no-verify`. Sub-agent không commit. Phiên chính tự verify trước khi tin sub-agent.
+- PowerShell: dùng single-quoted here-string `@'...'@` cho văn bản có backtick.
+
+---
 # Handoff 2026-05-13 — C2 xong: NHÓM C HOÀN TẤT, re-apply chứng minh end-to-end trên PostgreSQL thật
 
 **Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D1** — model/API client/save function cho màn hình giai đoạn MST mới (nhóm D, interface). Đọc `tasks.md` mục D1 + design 3.3, 6.2-6.4 trước. Nhóm D là frontend nặng — cân nhắc mở phiên mới.

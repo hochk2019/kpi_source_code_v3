@@ -422,7 +422,7 @@ create; print row counts before and after.
 
 ## Group D: interface
 
-- [ ] **D1 Model, API client, save function** (R4.3, R9.5). Difficulty MEDIUM.
+- [x] **D1 Model, API client, save function** (R4.3, R9.5). Difficulty MEDIUM.
   - Files: create `src/components/mst-periods/model/periodChanges.js`, `model/periodDisplay.js`,
     `model/urlState.js`, `mstPeriodsApi.js`, `mstPeriodsCopy.js`; edit `src/lib/mstAssignments.js`,
     `src/lib/storeRuntime.js`, `src/lib/store.js`, `src/lib/apiRoutes.js`; create
