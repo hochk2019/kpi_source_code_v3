@@ -10,7 +10,7 @@ import {
 } from "@/components/mst-periods/model/urlState.js";
 import MstPeriodsTab from "@/components/mst-periods/MstPeriodsTab.jsx";
 
-import HQAgencyManager from "./HQAgencyManager";
+import HqAgencyCatalogTab from "@/components/hq-agency-catalog/HqAgencyCatalogTab.jsx";
 
 interface MstHqContainerProps {
   currentUser: AuthAccountView | null;
@@ -123,7 +123,7 @@ export default function MstHqContainer({
         )}
 
         {activeTab === "hq" && (
-          <HQAgencyManager currentUser={currentUser} canEdit={canManageHq} />
+          <HqAgencyCatalogTab currentUser={currentUser} canEdit={canManageHq} />
         )}
       </div>
     </div>

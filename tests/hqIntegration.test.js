@@ -141,9 +141,9 @@ describe('Tích hợp dữ liệu Đại lý HQ & import', () => {
 
       cong_ty: 'CÔNG TY VÀNG ÁNH DƯƠNG',
 
-      agency: 'DL, GOLD',
+      agency: 'DL GOLD',
 
-      dai_ly: 'DL, GOLD',
+      dai_ly: 'DL GOLD',
 
     });
 

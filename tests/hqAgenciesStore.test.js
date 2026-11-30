@@ -93,6 +93,12 @@ function createHarness() {
 }
 
 describe('createHQAgencyStore (ghi qua /api/v4/hq-agencies)', () => {
+  it('parseAgencyList giữ nguyên nhãn có khoảng trắng và chỉ tách bằng dấu phẩy/chấm phẩy/gạch đứng/xuống dòng', () => {
+    const harness = createHarness();
+
+    expect(harness.store.parseAgencyList('FC LOGISTICS, G&B')).toEqual(['FC LOGISTICS', 'G&B']);
+  });
+
   it('chuẩn hoá, gộp theo MST và POST từng binding thay vì ghi cục bộ', async () => {
     const harness = createHarness();
 

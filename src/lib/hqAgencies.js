@@ -1,7 +1,7 @@
 export const HQ_HISTORY_LIMIT = 500;
 
 const DECL_PATCH_BATCH_SIZE = 200;
-const AGENCY_SPLIT_REGEX = /[\s,;|\n]+/;
+const AGENCY_SPLIT_REGEX = /[,;|\n]+/;
 
 const HQ_SAVE_STEP_LABELS = Object.freeze({
   "mst-company": "tên công ty ở Gán MST",

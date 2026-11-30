@@ -13,7 +13,7 @@ vi.mock("@/components/mst-periods/MstPeriodsTab.jsx", () => ({
   },
 }));
 
-vi.mock("@/components/HQAgencyManager", () => ({
+vi.mock("@/components/hq-agency-catalog/HqAgencyCatalogTab.jsx", () => ({
   default: (props) => {
     hqProps(props);
     return <div data-testid="hq-agency-stub" />;
@@ -49,7 +49,7 @@ describe("MstHqContainer chế độ chỉ-đọc (khách)", () => {
     expect(mstProps.mock.calls.at(-1)[0].canEdit).toBe(false);
   });
 
-  it("truyền canEdit=false xuống HQAgencyManager khi canManageHq=false", () => {
+  it("truyền canEdit=false xuống HqAgencyCatalogTab khi canManageHq=false", () => {
     hqProps.mockClear();
     render(<MstHqContainer currentUser={null} canManageMst={true} canManageHq={false} />);
     // chuyển sang tab Đại lý HQ

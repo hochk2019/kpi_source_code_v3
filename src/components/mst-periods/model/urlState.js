@@ -7,7 +7,7 @@ const STATE_VALUES = new Set(["pending", "partial", "expired", "conflict", "assi
 const ORIGIN_VALUES = new Set(["import", "manual"]);
 const CHANGED_VALUES = new Set(["7", "30"]);
 
-const MANAGED_PARAMS = ["mstTab", "q", "state", "staff", "team", "origin", "changed", "page", "mst"];
+const MANAGED_PARAMS = ["mstTab", "q", "state", "staff", "team", "origin", "changed", "page", "mst", "agency"];
 
 const oneOf = (value, allowed) => (allowed.has(value) ? value : "");
 
@@ -26,6 +26,7 @@ const normalizeState = (state) => ({
   changed: oneOf(state?.changed, CHANGED_VALUES),
   page: pageOf(state?.page),
   mst: typeof state?.mst === "string" ? state.mst : "",
+  agency: state?.agency === "new" ? "new" : "",
 });
 
 /** Đọc trạng thái từ chuỗi query; tham số thiếu/giá trị lạ nhận mặc định (state lạ bị loại). */
@@ -41,6 +42,7 @@ export function readMstPeriodsUrlState(search) {
     changed: params.get("changed") ?? "",
     page: params.get("page") ?? "1",
     mst: params.get("mst") ?? "",
+    agency: params.get("agency") ?? "",
   });
 }
 
@@ -56,6 +58,7 @@ const serialize = (search, state) => {
   if (state.changed) params.set("changed", state.changed);
   if (state.page > 1) params.set("page", String(state.page));
   if (state.mst) params.set("mst", state.mst);
+  if (state.agency) params.set("agency", state.agency);
   const query = params.toString();
   return query ? `?${query}` : "";
 };
