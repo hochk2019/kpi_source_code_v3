@@ -56,3 +56,32 @@ describe('shared/reportingKpiComputation: bậc "từ X trở lên"', () => {
     expect(computeKPI(row(5), rulesWith(openTier))).toBe(points(1));
   });
 });
+
+// mst-assignment-periods R14.10 (O1): loại trừ giấy phép khi bất kỳ đại lý nào của tờ khai loại trừ mã đó.
+describe('shared/reportingKpiComputation: tờ khai nhiều đại lý (R14.10)', () => {
+  const rules = {
+    ...DEFAULT_RULES,
+    license: {
+      ...DEFAULT_RULES.license,
+      exclude: {
+        codes: [],
+        agencies: [
+          { agency: 'AAA', codes: ['ZB02'] },
+          { agency: 'BBB LOGISTICS', codes: ['ZB03'] },
+        ],
+      },
+    },
+  };
+  const row = (agency) => ({ loaiHinh: 'E11', num_items: 3, licenseCodes: ['ZB02', 'ZB03', 'ZC01'], agency });
+
+  it.each([
+    ['AAA', 1.0],
+    ['AAA, BBB LOGISTICS', 0.8],
+    ['bbb logistics; aaa', 0.8],
+    ['AAA, CCC', 1.0],
+    ['CCC', 1.4],
+    ['', 1.4],
+  ])('đại lý "%s" → %s điểm', (agency, expected) => {
+    expect(computeKPI(row(agency), rules)).toBe(expected);
+  });
+});

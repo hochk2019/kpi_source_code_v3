@@ -366,3 +366,33 @@ describe('lệnh ghi quy tắc đi qua API (v4-save-paths 6.12)', () => {
     expect(getItem(RULES_KEY)).toBe(before);
   });
 });
+
+// mst-assignment-periods R14.10 (O1, Lan chốt 01/12/2026): tờ khai có nhiều đại lý thì loại trừ
+// giấy phép khi BẤT KỲ đại lý nào của tờ khai loại trừ mã đó.
+describe('computeKPI: tờ khai nhiều đại lý (R14.10)', () => {
+  const rules = {
+    ...DEFAULT_RULES,
+    license: {
+      ...DEFAULT_RULES.license,
+      exclude: {
+        codes: [],
+        agencies: [
+          { agency: 'AAA', codes: ['ZB02'] },
+          { agency: 'BBB LOGISTICS', codes: ['ZB03'] },
+        ],
+      },
+    },
+  };
+  const row = (agency) => ({ loaiHinh: 'E11', num_items: 3, licenseCodes: ['ZB02', 'ZB03', 'ZC01'], agency });
+
+  it.each([
+    ['AAA', 1.0, 'một đại lý: như trước, chỉ loại ZB02'],
+    ['AAA, BBB LOGISTICS', 0.8, 'hai đại lý: gộp loại trừ ZB02 và ZB03'],
+    ['bbb logistics; aaa', 0.8, 'dấu chấm phẩy, khác hoa thường, đảo thứ tự'],
+    ['AAA, CCC', 1.0, 'đại lý lạ trong danh sách không loại thêm gì'],
+    ['CCC', 1.4, 'đại lý lạ: không loại gì'],
+    ['', 1.4, 'không có đại lý: không loại gì'],
+  ])('đại lý "%s" → %s điểm (%s)', (agency, expected) => {
+    expect(computeKPI(row(agency), rules)).toBe(expected);
+  });
+});

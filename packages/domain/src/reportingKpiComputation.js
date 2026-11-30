@@ -1,5 +1,6 @@
 import { DEFAULT_RULES } from "./defaultRules.js";
 import { coLineCount } from "./co.js";
+import { splitAgencyList } from "./agencyLabel.js";
 
 const DIRECT_LICENSE_COUNT_FIELDS = [
   'Số lượng GP',
@@ -210,8 +211,11 @@ export function computeKPI(row, rulesInput, cachedMaps) {
   const licenseConfig = rules?.license || {};
   const { excludeCodes, codePointMap, agencyMap } = cachedMaps || buildLicenseConfigMaps(licenseConfig);
   const source = resolveLicenseSource(row);
-  const agencyKey = norm(row?.agency || row?.dai_ly || row?.hqAgency || row?.agent);
-  const agencyExcluded = agencyMap.get(agencyKey) || new Set();
+  const agencyText = row?.agency || row?.dai_ly || row?.hqAgency || row?.agent;
+  const agencyExcluded = new Set();
+  for (const agencyKey of [agencyText, ...splitAgencyList(agencyText)]) {
+    for (const codeValue of agencyMap.get(norm(agencyKey)) || []) agencyExcluded.add(codeValue);
+  }
 
   let licensePoints = 0;
   if (source.codes.length) {

@@ -42,6 +42,8 @@ import {
 
 import { coLineCount } from '../../packages/domain/src/co.js';
 
+import { splitAgencyList } from '../../packages/domain/src/agencyLabel.js';
+
 export { DEFAULT_RULES } from '../../packages/domain/src/defaultRules.js';
 
 // Lệnh ghi (gọi API v4, chờ máy chủ xác nhận) nằm ở rulesMutations.js; file này chỉ đọc, chuẩn hóa và tính điểm.
@@ -1176,9 +1178,15 @@ export function computeKPI(row, rulesInput) {
 
   const source = resolveLicenseSource(row);
 
-  const agencyKey = norm(row?.agency || row?.dai_ly || row?.hqAgency || row?.agent);
+  const agencyText = row?.agency || row?.dai_ly || row?.hqAgency || row?.agent;
 
-  const agencyExcluded = agencyMap.get(agencyKey) || new Set();
+  const agencyExcluded = new Set();
+
+  for (const agencyKey of [agencyText, ...splitAgencyList(agencyText)]) {
+
+    for (const codeValue of agencyMap.get(norm(agencyKey)) || []) agencyExcluded.add(codeValue);
+
+  }
 
 
 

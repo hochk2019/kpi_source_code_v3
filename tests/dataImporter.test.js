@@ -676,3 +676,45 @@ describe('detectDateOrder', () => {
 
 });
 
+
+// mst-assignment-periods R14.10 (O1): import đếm giấy phép sau khi gộp loại trừ của mọi đại lý của tờ khai.
+describe('mapRow: tờ khai nhiều đại lý (R14.10)', () => {
+  const rules = {
+    ...DEFAULT_RULES,
+    license: {
+      ...DEFAULT_RULES.license,
+      exclude: {
+        codes: [],
+        agencies: [
+          { agency: 'AAA', codes: ['ZB02'] },
+          { agency: 'BBB LOGISTICS', codes: ['ZB03'] },
+        ],
+      },
+    },
+  };
+  const raw = (agency) => ({
+    'Số tờ khai': '1024000000000',
+    'Ngày': '05/09/2024',
+    MST: '0101234567',
+    'Loại hình': 'E11',
+    'Đại lý': agency,
+    'Mã giấy phép': 'ZB02',
+    'Số giấy phép': '001',
+    'Mã giấy phép 1': 'ZB03',
+    'Số giấy phép 1': '002',
+    'Mã giấy phép 2': 'ZC01',
+    'Số giấy phép 2': '003',
+  });
+
+  it.each([
+    ['AAA', ['ZB03', 'ZC01']],
+    ['AAA, BBB LOGISTICS', ['ZC01']],
+    ['bbb logistics; aaa', ['ZC01']],
+    ['AAA, CCC', ['ZB03', 'ZC01']],
+    ['CCC', ['ZB02', 'ZB03', 'ZC01']],
+  ])('đại lý "%s" → giấy phép tính điểm %j', (agency, expectedCodes) => {
+    const mapped = mapRow(raw(agency), { autoAssignStaff: false, rules, licenseExcludes: [] });
+    expect(mapped.licenseCodes).toEqual(expectedCodes);
+    expect(mapped.licenses).toBe(expectedCodes.length);
+  });
+});

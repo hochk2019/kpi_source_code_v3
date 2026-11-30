@@ -22,6 +22,8 @@ import { deriveCOStatus, parseCoLineCount } from "../../packages/domain/src/co.j
 
 import { excelSerialToIsoDate } from "../../packages/domain/src/excelSerialDate.js";
 
+import { splitAgencyList } from "../../packages/domain/src/agencyLabel.js";
+
 
 
 const normalizeCodeValue = (value) => String(value ?? "").trim().toUpperCase();
@@ -488,13 +490,13 @@ export function mapRow(row, opts = {}) {
 
 
 
-  const agencyKeyNormalized = normalizeCodeValue(agency);
+  const combinedExcludeSet = new Set(excludeSet);
 
-  const combinedExcludeSet = agencyKeyNormalized && agencyExcludeMap.has(agencyKeyNormalized)
+  for (const agencyKey of [agency, ...splitAgencyList(agency)]) {
 
-    ? new Set([...excludeSet, ...agencyExcludeMap.get(agencyKeyNormalized)])
+    for (const code of agencyExcludeMap.get(normalizeCodeValue(agencyKey)) || []) combinedExcludeSet.add(code);
 
-    : excludeSet;
+  }
 
 
 
