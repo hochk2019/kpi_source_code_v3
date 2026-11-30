@@ -1,3 +1,23 @@
+# Handoff 2026-11-30 — FIX bug D4 user-reported: Them MST/Chuyen giao da ghi duoc that — contract test xuyen tang moi
+
+**Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D5** — `ReapplyDialog` theo design 6.2 đoạn cuối/copy 6.4: preview sau khi save đổi người/ngày, dialog counts/sample, apply với `expectedWillChange`, xử lý `reapply_stale`. Đọc `tasks.md` mục D5 trước. **Trước D5 cần Lan trả lời câu nghiệp vụ `cng-nef1`: nhân viên có thực sự dùng nút "Đánh dấu đã rà soát" hàng ngày không — có thì fix, không thì ẩn nút.**
+
+## 5 dòng tóm tắt FIX D4
+
+- Done: bug Lan báo ("Dữ liệu gán MST không hợp lệ" khi Thêm MST/Chuyển giao) — root cause: client gửi `source: "mst-periods*"` nhưng schema server chỉ nhận `table|row|import`; server validate xong không dùng trường này. Fix tối thiểu phía client: hằng `MST_PERIODS_WRITE_SOURCE="row"` trong `src/components/mst-periods/model/writeSource.js` dùng chung 5 call sites. Regression test xuyên tầng `tests/mstPeriodsWriteContract.test.js` validate payload client thật bằng schema zod thật của server. Bead `cng-1zg0` đã đóng.
+- Verify: contract 7/7; suite D4 92/92; typecheck+lint exit 0; `build:safe` PASS; API thật handover update+create → 200; **browser thật 12/12 PASS** (Thêm MST toast+DB, Chuyển giao batch `["update","create"]` source `row` → 200, DB 2 giai đoạn đúng, console 0 lỗi, dọn sạch). Bài học đã ghi progress.md: test mock không bắt được contract mismatch; vite preview phải restart sau build.
+- Risk: không có. Nhân viên test phụ trong verify cho thấy H-rule client chặn handover trùng ngày bắt đầu hoạt động đúng.
+- Decision: không mở rộng enum server; không sửa server. `cng-nef1` vẫn chờ quyết định nghiệp vụ của Lan.
+- Next: D5 re-apply (xem mục D5 trong tasks.md). Nhắc: bead `cng-bsed` (link filter tờ khai) và `cng-nef1` vẫn mở.
+
+## Nhắc lại cho phiên sau
+
+- Test stack: API 5001 + UI 4180 **đang chạy nền** bản build mới nhất có fix D4 (vite preview đã restart). Lan có thể test ngay `http://127.0.0.1:4180/?tab=mst-hq`.
+- Beads mở ngoài slice: `cng-nef1` (**mốc chậm nhất trước D5**), `cng-oeqt`, `cng-bsed`, `cng-0jr`, `cng-sr1.6`, `cng-lr2`, `cng-wmn`, `cng-7ft6.8`.
+- Không push. Không `--no-verify`. Sub-agent không commit. Phiên chính tự verify.
+- PowerShell: single-quoted here-string `@'...'@` cho văn bản có backtick. `rg`/`grep` không có trên PATH — dùng grep tool.
+
+---
 # Handoff 2026-11-30 — D4 xong: actions MST live (assign/handover/edit/end/delete + unified agency save) — NHÓM D xong 4/7
 
 **Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D5** — `ReapplyDialog` theo design 6.2 đoạn cuối/copy 6.4: preview sau khi save đổi người/ngày, dialog counts/sample, apply với `expectedWillChange`, xử lý `reapply_stale`. Đọc `tasks.md` mục D5 trước. **Trước D5 cân nhắc xử lý bead `cng-nef1` theo nhắc đã ghi từ D1.**
