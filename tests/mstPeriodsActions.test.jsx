@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   applyReapply: vi.fn(),
   applyMstChanges: vi.fn(),
   saveHQAgencyRow: vi.fn(),
+  deleteHQAgencyRow: vi.fn(),
+  reloadAgencyCatalog: vi.fn(),
   getTeamRoster: vi.fn(),
   subscribeTeamRoster: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -29,10 +31,28 @@ vi.mock("@/components/mst-periods/mstPeriodsApi.js", () => ({
 vi.mock("@/lib/store.js", () => ({
   applyMstChanges: mocks.applyMstChanges,
   saveHQAgencyRow: mocks.saveHQAgencyRow,
+  deleteHQAgencyRow: mocks.deleteHQAgencyRow,
   getTeamRoster: mocks.getTeamRoster,
   subscribeTeamRoster: mocks.subscribeTeamRoster,
   MST_KEY: "mst_rows_v2",
   MST_HISTORY_KEY: "mst_history_v1",
+}));
+
+
+vi.mock("@/components/hq-agency-catalog/useAgencyCatalog.js", () => ({
+  useAgencyCatalog: () => ({
+    items: [
+      { id: "agency-a", label: "Đại lý A", shortName: "Đại lý A", fullName: "Công ty Đại lý A", taxCode: "0100000011", usageCount: 1 },
+      { id: "agency-suggest", label: "Đại lý Gợi Ý", shortName: "Đại lý Gợi Ý", fullName: "Công ty Đại lý Gợi Ý", taxCode: "0100000012", usageCount: 0 },
+      { id: "agency-hoang-long", label: "Đại lý Hoàng Long", shortName: "Đại lý Hoàng Long", fullName: "Công ty Đại lý Hoàng Long", taxCode: "0100000013", usageCount: 0 },
+      { id: "agency-new", label: "Đại lý Mới", shortName: "Đại lý Mới", fullName: "Công ty Đại lý Mới", taxCode: "0100000014", usageCount: 0 },
+      { id: "agency-fcl", label: "FCL", shortName: "FCL", fullName: "Công ty FCL", taxCode: "0100000015", usageCount: 0 },
+      { id: "agency-gb", label: "G&B", shortName: "G&B", fullName: "Công ty G&B", taxCode: "0100000016", usageCount: 0 },
+    ],
+    loading: false,
+    error: null,
+    reload: mocks.reloadAgencyCatalog,
+  }),
 }));
 
 vi.mock("@/shared/toast", () => ({ toast: mocks.toast }));
@@ -194,6 +214,8 @@ beforeEach(() => {
   });
   mocks.applyMstChanges.mockResolvedValue({ rows: [] });
   mocks.saveHQAgencyRow.mockResolvedValue({ ok: true });
+  mocks.deleteHQAgencyRow.mockResolvedValue(1);
+  mocks.reloadAgencyCatalog.mockResolvedValue([]);
   mocks.getTeamRoster.mockReturnValue(ROSTER);
   mocks.subscribeTeamRoster.mockReturnValue(() => {});
   // D5: sau khi lưu, tab xem trước áp dụng lại — mặc định không có gì để đổi nên không mở dialog.
@@ -229,6 +251,19 @@ const chooseStaff = async (user, dialog, label, name) => {
   await user.click(await screen.findByRole("option", { name: new RegExp(name) }));
 };
 
+
+const chooseAgency = async (user, dialog, label) => {
+  await user.click(within(dialog).getByRole("combobox", { name: "Đại lý" }));
+  await user.click(await screen.findByRole("option", { name: new RegExp(label) }));
+};
+
+const openAgencyDialog = async (user, item) => {
+  await user.click(screen.getByRole("row", { name: new RegExp(item.mst) }));
+  const panel = await screen.findByRole("dialog", { name: new RegExp(item.mst) });
+  await user.click(within(panel).getByRole("button", { name: "Gán đại lý…" }));
+  return screen.findByRole("dialog", { name: `Gán đại lý cho MST ${item.mst}` });
+};
+
 describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
   it("Thêm MST mới với hai người, ngày và đại lý → lưu đại lý trước rồi một create, toast và tải lại overview", async () => {
     const user = userEvent.setup();
@@ -244,7 +279,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     await chooseStaff(user, dialog, "Phụ trách xuất", "Trần Văn Minh");
     await user.click(within(dialog).getByRole("radio", { name: "Chọn ngày" }));
     fireEvent.change(within(dialog).getByLabelText("Ngày áp dụng"), { target: { value: "2026-07-01" } });
-    await user.type(within(dialog).getByLabelText("Đại lý"), "Đại lý Hoàng Long");
+    await chooseAgency(user, dialog, "Đại lý Hoàng Long");
 
     await user.click(within(dialog).getByRole("button", { name: "Thêm MST" }));
 
@@ -379,7 +414,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     const companyInput = within(dialog).getByLabelText("Tên công ty");
     const personsHeading = within(dialog).getByRole("heading", { name: /Nhân viên phụ trách/ });
     const effectiveFromLegend = within(dialog).getByText("Áp dụng từ");
-    const agencyInput = within(dialog).getByLabelText("Đại lý");
+    const agencyInput = within(dialog).getByRole("combobox", { name: "Đại lý" });
 
     const follows = (before, after) =>
       Boolean(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -416,7 +451,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 1 MST" });
 
     expect(within(dialog).queryByLabelText("MST")).toBeNull();
-    expect(within(dialog).getByLabelText("Đại lý")).toHaveValue("Đại lý Gợi Ý");
+    expect(within(dialog).getByRole("button", { name: "Bỏ Đại lý Gợi Ý" })).toBeTruthy();
     expect(within(dialog).getByRole("radio", { name: "Từ tờ khai đầu tiên 03/01/2026" })).toBeTruthy();
     await chooseStaff(user, dialog, "Phụ trách nhập", "Lê Thị Mai");
     await user.click(within(dialog).getByRole("radio", { name: "Từ đầu" }));
@@ -484,6 +519,29 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     expect(mocks.toast.success).toHaveBeenCalledWith("Đã gán nhân viên cho 1 MST", { prefix: false });
   });
 
+  it("retry agency trả hq_agency_unknown → giữ dialog, hiện lỗi server và reload danh mục", async () => {
+    const user = userEvent.setup();
+    mocks.saveHQAgencyRow
+      .mockRejectedValueOnce(new Error("Không ghi được đại lý"))
+      .mockRejectedValueOnce(Object.assign(new Error("Đại lý không còn trong danh mục."), { code: "hq_agency_unknown", status: 409 }));
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(PENDING_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Gán cho MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 1 MST" });
+    await chooseStaff(user, dialog, "Phụ trách xuất", "Trần Văn Minh");
+    await user.click(within(dialog).getByRole("button", { name: "Gán nhân viên" }));
+    expect(await within(dialog).findByText("Không ghi được đại lý")).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("button", { name: "Thử lại phần đại lý" }));
+
+    expect(await within(dialog).findByText("Đại lý không còn trong danh mục.")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Gán nhân viên cho 1 MST" })).toBeTruthy();
+    await waitFor(() => expect(mocks.reloadAgencyCatalog).toHaveBeenCalledTimes(1));
+    expect(mocks.saveHQAgencyRow).toHaveBeenCalledTimes(2);
+  });
+
   it("agency và persons cùng lỗi → không hiện retry riêng phần đại lý vì persons chưa được lưu", async () => {
     const user = userEvent.setup();
     mocks.saveHQAgencyRow.mockRejectedValueOnce(new Error("Không ghi được đại lý"));
@@ -527,7 +585,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     expect(mocks.toast.success).not.toHaveBeenCalled();
     await waitFor(() => expect(mocks.getOverview).toHaveBeenCalledTimes(2));
     expect(mocks.getDetail.mock.calls.length).toBeGreaterThanOrEqual(2);
-    expect(within(dialog).getByLabelText("Đại lý")).toHaveValue("Đại lý Gợi Ý");
+    expect(within(dialog).getByRole("button", { name: "Bỏ Đại lý Gợi Ý" })).toBeTruthy();
 
     await user.click(within(dialog).getByRole("button", { name: "Gán nhân viên" }));
 
@@ -549,11 +607,11 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     const dialog = await screen.findByRole("dialog", { name: `Gán đại lý cho MST ${ASSIGNED_ITEM.mst}` });
     expect(within(dialog).queryByRole("combobox", { name: "Phụ trách nhập" })).toBeNull();
     expect(within(dialog).queryByRole("radio", { name: "Từ đầu" })).toBeNull();
-    expect(within(dialog).getByLabelText("Đại lý")).toHaveValue("Đại lý A");
+    expect(within(dialog).getByRole("button", { name: "Bỏ Đại lý A" })).toBeTruthy();
     expect(within(dialog).getByText(/Phần nhân viên phụ trách không thay đổi/)).toBeTruthy();
 
-    await user.clear(within(dialog).getByLabelText("Đại lý"));
-    await user.type(within(dialog).getByLabelText("Đại lý"), "Đại lý Mới");
+    await user.click(within(dialog).getByRole("button", { name: "Bỏ Đại lý A" }));
+    await chooseAgency(user, dialog, "Đại lý Mới");
     await user.click(within(dialog).getByRole("button", { name: "Lưu đại lý" }));
 
     await waitFor(() => expect(mocks.saveHQAgencyRow).toHaveBeenCalledTimes(1));
@@ -563,6 +621,120 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     );
     expect(mocks.applyMstChanges).not.toHaveBeenCalled();
     expect(mocks.toast.success).toHaveBeenCalledWith(`Đã lưu đại lý cho MST ${ASSIGNED_ITEM.mst}`, { prefix: false });
+  });
+
+  it("chọn hai đại lý trong Gán đại lý → một agency write với đúng hai label", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openAgencyDialog(user, ASSIGNED_ITEM);
+    await user.click(within(dialog).getByRole("button", { name: "Bỏ Đại lý A" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Đại lý" }));
+    await user.click(await screen.findByRole("option", { name: /FCL/ }));
+    await user.click(await screen.findByRole("option", { name: /G&B/ }));
+    expect(within(dialog).getByRole("button", { name: "Bỏ FCL" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Bỏ G&B" })).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Lưu đại lý" }));
+
+    await waitFor(() => expect(mocks.saveHQAgencyRow).toHaveBeenCalledTimes(1));
+    expect(mocks.saveHQAgencyRow).toHaveBeenCalledWith(
+      expect.objectContaining({ mst: ASSIGNED_ITEM.mst, agents: ["FCL", "G&B"] }),
+      expect.objectContaining({ actor: "admin" }),
+    );
+  });
+
+  it("gợi ý viết thường được resolve theo canonical label trong danh mục", async () => {
+    const user = userEvent.setup();
+    mocks.getDetail.mockImplementation(async (mst) => {
+      const detail = structuredClone(DETAILS[mst]);
+      if (mst === PENDING_ITEM.mst) detail.suggested.agency = "đại lý gợi ý";
+      return detail;
+    });
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(PENDING_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Gán cho MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 1 MST" });
+
+    expect(within(dialog).getByRole("button", { name: "Bỏ Đại lý Gợi Ý" })).toBeTruthy();
+    expect(within(dialog).queryByText(/chưa có trong danh mục/)).toBeNull();
+  });
+
+  it("gợi ý không có trong danh mục → không chọn và hiện đúng câu cảnh báo", async () => {
+    const user = userEvent.setup();
+    mocks.getDetail.mockImplementation(async (mst) => {
+      const detail = structuredClone(DETAILS[mst]);
+      if (mst === PENDING_ITEM.mst) detail.suggested.agency = "XYZ";
+      return detail;
+    });
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(PENDING_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Gán cho MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 1 MST" });
+
+    expect(within(dialog).getByText('Tờ khai ghi đại lý "XYZ" — chưa có trong danh mục.')).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Bỏ XYZ" })).toBeNull();
+  });
+
+  it("Gán đại lý bỏ hết lựa chọn của MST đang có đại lý → nút Gỡ đại lý gọi remove binding", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openAgencyDialog(user, ASSIGNED_ITEM);
+    await user.click(within(dialog).getByRole("button", { name: "Bỏ Đại lý A" }));
+    const removeButton = within(dialog).getByRole("button", { name: "Gỡ đại lý" });
+    await user.click(removeButton);
+
+    await waitFor(() => expect(mocks.deleteHQAgencyRow).toHaveBeenCalledTimes(1));
+    expect(mocks.deleteHQAgencyRow).toHaveBeenCalledWith(
+      ASSIGNED_ITEM.mst,
+      expect.objectContaining({ actor: "admin" }),
+    );
+    expect(mocks.saveHQAgencyRow).not.toHaveBeenCalled();
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(mocks.toast.success).toHaveBeenCalledWith(`Đã gỡ đại lý của MST ${ASSIGNED_ITEM.mst}`, { prefix: false });
+  });
+
+  it("Gán đại lý để trống cho MST chưa có đại lý → lỗi inline và không request", async () => {
+    const user = userEvent.setup();
+    mocks.getDetail.mockImplementation(async (mst) => {
+      const detail = structuredClone(DETAILS[mst]);
+      if (mst === PENDING_ITEM.mst) detail.suggested.agency = null;
+      return detail;
+    });
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openAgencyDialog(user, PENDING_ITEM);
+    await user.click(within(dialog).getByRole("button", { name: "Lưu đại lý" }));
+
+    expect(await within(dialog).findByText("Chọn đại lý hoặc bấm Hủy.")).toBeTruthy();
+    expect(mocks.saveHQAgencyRow).not.toHaveBeenCalled();
+    expect(mocks.deleteHQAgencyRow).not.toHaveBeenCalled();
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+  });
+
+  it("server trả hq_agency_unknown → dialog mở lại với server message và reload danh mục", async () => {
+    const user = userEvent.setup();
+    mocks.saveHQAgencyRow.mockRejectedValueOnce(
+      Object.assign(new Error("Đại lý không còn trong danh mục."), { code: "hq_agency_unknown", status: 409 }),
+    );
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openAgencyDialog(user, ASSIGNED_ITEM);
+    await user.click(within(dialog).getByRole("button", { name: "Bỏ Đại lý A" }));
+    await chooseAgency(user, dialog, "Đại lý Mới");
+    await user.click(within(dialog).getByRole("button", { name: "Lưu đại lý" }));
+
+    expect(await within(dialog).findByText("Đại lý không còn trong danh mục.")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: `Gán đại lý cho MST ${ASSIGNED_ITEM.mst}` })).toBeTruthy();
+    await waitFor(() => expect(mocks.reloadAgencyCatalog).toHaveBeenCalledTimes(1));
   });
 
   it("Gán nhân viên bulk cho 2 MST chờ → một batch 2 update, không agency write, toast đúng số", async () => {
@@ -575,7 +747,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     await user.click(screen.getByRole("button", { name: "Gán nhân viên" }));
     const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 2 MST" });
 
-    expect(within(dialog).queryByLabelText("Đại lý")).toBeNull();
+    expect(within(dialog).queryByRole("combobox", { name: "Đại lý" })).toBeNull();
     expect(within(dialog).queryByLabelText("Tên công ty")).toBeNull();
     await chooseStaff(user, dialog, "Phụ trách nhập", "Nguyễn Thị Hương");
     await user.click(within(dialog).getByRole("button", { name: "Gán nhân viên" }));
@@ -617,7 +789,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     const dialog = await screen.findByRole("dialog", { name: `Chuyển giao MST ${ASSIGNED_ITEM.mst}` });
 
     expect(within(dialog).queryByLabelText("Tên công ty")).toBeNull();
-    expect(within(dialog).queryByLabelText("Đại lý")).toBeNull();
+    expect(within(dialog).queryByRole("combobox", { name: "Đại lý" })).toBeNull();
     expect(within(dialog).queryByRole("radio", { name: "Từ đầu" })).toBeNull();
     expect(within(dialog).queryByRole("radio", { name: /Từ tờ khai đầu tiên/ })).toBeNull();
     fireEvent.change(within(dialog).getByLabelText("Ngày áp dụng"), { target: { value: "2026-07-01" } });

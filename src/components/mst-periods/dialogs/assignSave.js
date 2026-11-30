@@ -1,9 +1,9 @@
-import { applyMstChanges, saveHQAgencyRow } from "@/lib/store.js";
+import { applyMstChanges, deleteHQAgencyRow, saveHQAgencyRow } from "@/lib/store.js";
+import { splitAgencyList } from "../../../../packages/domain/src/agencyLabel.js";
 import { MST_PERIODS_WRITE_SOURCE } from "../model/writeSource.js";
 
-// Ghi tuần tự của unified assign dialog (design 6.2/T10): đại lý HQ trước qua write path
-// hq-agencies đang có (`saveHQAgencyRow`), rồi các thay đổi giai đoạn qua `applyMstChanges`.
-// Hàm không ném lỗi của hai phần; cả hai outcome được thu thập để dialog xử lý retry an toàn.
+// Ghi tuần tự của unified assign dialog: đại lý HQ trước qua write path hq-agencies đang có,
+// rồi các thay đổi giai đoạn qua `applyMstChanges`. Lỗi hai phần được thu thập để retry an toàn.
 
 const text = (value) => String(value ?? "").trim();
 
@@ -11,13 +11,18 @@ const okOutcome = (result, extra = {}) => ({ attempted: true, skipped: false, ok
 const failedOutcome = (error, extra = {}) => ({ attempted: true, skipped: false, ok: false, result: null, error, ...extra });
 const skippedOutcome = () => ({ attempted: false, skipped: true, ok: true, result: null, error: null });
 
-const agencyNames = (value) =>
-  Array.from(new Set(text(value).split(/[;,\n]/).map((item) => text(item)).filter(Boolean)));
+export function normalizeAgenciesInput({ agencies, agency } = {}) {
+  if (Array.isArray(agencies)) {
+    return Array.from(new Set(agencies.map((item) => text(item)).filter(Boolean)));
+  }
+  return splitAgencyList(agency);
+}
 
-/** Ghi tên đại lý free-text qua write path hq-agencies sẵn có; dấu phẩy/chấm phẩy tách nhiều agent như bảng Đại lý HQ. */
+/** Ghi các đại lý đã chọn từ danh mục qua write path hq-agencies sẵn có. */
 export async function saveAgencyBinding({
   mst,
   company = "",
+  agencies,
   agency,
   actor = "system",
   detail = "",
@@ -27,13 +32,26 @@ export async function saveAgencyBinding({
     {
       mst: text(mst),
       company: text(company),
-      agents: agencyNames(agency),
+      agents: normalizeAgenciesInput({ agencies, agency }),
     },
     {
       actor,
       detail: detail || `Cập nhật đại lý HQ cho MST ${text(mst)}`,
     },
   );
+}
+
+/** Gỡ toàn bộ đại lý khỏi một MST qua cùng write path hq-agencies. */
+export async function removeAgencyBinding({
+  mst,
+  actor = "system",
+  detail = "",
+  removeAgency = deleteHQAgencyRow,
+} = {}) {
+  return removeAgency(text(mst), {
+    actor,
+    detail: detail || `Gỡ đại lý HQ cho MST ${text(mst)}`,
+  });
 }
 
 /**
@@ -43,6 +61,7 @@ export async function saveAgencyBinding({
 export async function saveUnifiedAssignment({
   mst,
   company = "",
+  agencies,
   agency = "",
   skipAgency = false,
   skipPersons = false,
@@ -53,15 +72,15 @@ export async function saveUnifiedAssignment({
   saveAgency = saveHQAgencyRow,
   applyChanges = applyMstChanges,
 } = {}) {
-  const agencyName = text(agency);
+  const agencyList = normalizeAgenciesInput({ agencies, agency });
   let agencyOutcome = skippedOutcome();
 
-  if (agencyName && !skipAgency) {
+  if (agencyList.length > 0 && !skipAgency) {
     try {
       const result = await saveAgencyBinding({
         mst,
         company,
-        agency: agencyName,
+        agencies: agencyList,
         actor,
         detail,
         saveAgency,
@@ -70,8 +89,6 @@ export async function saveUnifiedAssignment({
     } catch (error) {
       agencyOutcome = failedOutcome(error);
     }
-  } else if (agencyName && skipAgency) {
-    agencyOutcome = { ...skippedOutcome(), skipped: true };
   }
 
   let personsOutcome = skippedOutcome();

@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import SharedStaffCombobox from "@/components/shared/StaffCombobox.tsx";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,9 @@ import { toast } from "@/shared/toast";
 import { buildHandoverChanges, dayBefore } from "../model/periodChanges.js";
 import { MST_PERIODS_WRITE_SOURCE } from "../model/writeSource.js";
 import { MST_PERIODS_COPY, fillCopyTemplate, handoverNoteText } from "../mstPeriodsCopy.js";
-import { isPeriodServerRefusal, saveAgencyBinding, saveUnifiedAssignment } from "./assignSave.js";
+import { resolveAgencyToken } from "@/components/hq-agency-catalog/model/agencyCatalogModel.js";
+import AgencyMultiSelect from "./AgencyMultiSelect.jsx";
+import { isPeriodServerRefusal, removeAgencyBinding, saveAgencyBinding, saveUnifiedAssignment } from "./assignSave.js";
 
 const copy = MST_PERIODS_COPY;
 
@@ -74,7 +76,10 @@ export default function AssignDialog({
   detail = null,
   bulkItems = [],
   roster = null,
-  agencyOptions = [],
+  agencyItems = [],
+  agencyLoading = false,
+  agencyCatalogError = null,
+  onAgencyCatalogReload = null,
   existingMsts = [],
   actor = "system",
   loadDetail = null,
@@ -119,16 +124,23 @@ export default function AssignDialog({
 
   const firstDate = !isBulk ? text(overviewItem?.declarations?.firstDate) : "";
   const initialFromMode = isHandover ? "custom" : mode === "assign" && firstDate ? "first" : "beginning";
-  const currentAgencyText = Array.isArray(detail?.agency?.agents) ? detail.agency.agents.join(", ") : "";
+  const currentAgencies = Array.isArray(detail?.agency?.agents) ? detail.agency.agents.filter(Boolean) : [];
   const currentAgencyCompany = text(detail?.agency?.company);
   const suggestedAgency = text(detail?.suggested?.agency);
   const suggestedCompany = text(detail?.suggested?.company) || text(detail?.company) || text(overviewItem?.company);
   const initialCompany = isAgency ? currentAgencyCompany || suggestedCompany : suggestedCompany;
-  const initialAgency = isAgency ? currentAgencyText || suggestedAgency : suggestedAgency;
+  const suggestedCatalogItem = suggestedAgency ? resolveAgencyToken(suggestedAgency, agencyItems) : null;
+  const initialAgencies = isAgency && currentAgencies.length > 0
+    ? currentAgencies
+    : suggestedCatalogItem
+      ? [suggestedCatalogItem.label]
+      : [];
 
   const [mst, setMst] = useState(initialMst);
   const [company, setCompany] = useState(showUnifiedPart ? initialCompany : "");
-  const [agency, setAgency] = useState(showUnifiedPart ? initialAgency : "");
+  const [agencies, setAgencies] = useState(showUnifiedPart ? initialAgencies : []);
+  const agencyTouchedRef = useRef(false);
+  const suggestionAppliedRef = useRef(Boolean(suggestedCatalogItem) || !suggestedAgency);
   const [personImport, setPersonImport] = useState({ name: "", team: "" });
   const [personExport, setPersonExport] = useState({ name: "", team: "" });
   const [fromMode, setFromMode] = useState(initialFromMode);
@@ -142,12 +154,28 @@ export default function AssignDialog({
   const [savedAgencyKey, setSavedAgencyKey] = useState("");
 
   const existingMstSet = useMemo(() => new Set((existingMsts || []).map((item) => normalizeMST(item))), [existingMsts]);
+  useEffect(() => {
+    if (!showUnifiedPart || !suggestedAgency || suggestionAppliedRef.current || agencyTouchedRef.current || agencyLoading) return;
+    const item = resolveAgencyToken(suggestedAgency, agencyItems);
+    if (!item) return;
+    suggestionAppliedRef.current = true;
+    setAgencies((current) => (current.length === 0 ? [item.label] : current));
+  }, [agencyItems, agencyLoading, showUnifiedPart, suggestedAgency]);
+
+  const unresolvedSuggestedAgency = suggestedAgency
+    && !agencyLoading
+    && currentAgencies.length === 0
+    && !resolveAgencyToken(suggestedAgency, agencyItems)
+    ? suggestedAgency
+    : "";
+
   const team = personImport.team || personExport.team;
   const busy = saving || retryingAgency;
   const periods = Array.isArray(detail?.periods) ? detail.periods : [];
   const fromValue = resolveFromValue(fromMode, firstDate, customDate);
   const handoverContainer = isHandover ? findContainerPeriod(periods, fromValue) : null;
-  const agencyKey = `${text(agency)}\n${text(company)}`;
+  const agencyKey = `${[...agencies].sort().join("\u001f")}\n${text(company)}`;
+  const canRemoveAgencies = isAgency && currentAgencies.length > 0 && agencies.length === 0;
 
   const handleMstChange = (event) => {
     setMst(normalizeMST(event.target.value));
@@ -178,7 +206,7 @@ export default function AssignDialog({
       setFormError(copy.assignDialog.errors.fromRequired);
       return false;
     }
-    if (isAgency && !text(agency)) {
+    if (isAgency && agencies.length === 0 && currentAgencies.length === 0) {
       setFormError(copy.assignDialog.errors.agencyRequired);
       return false;
     }
@@ -242,6 +270,15 @@ export default function AssignDialog({
 
     setSaving(true);
     try {
+      if (canRemoveAgencies) {
+        const targetMst = normalizeMST(mst || initialMst);
+        await removeAgencyBinding({ mst: targetMst, actor, detail: title });
+        await notifyDataChanged([targetMst]);
+        toast.success(fillCopyTemplate(copy.toasts.agencyRemoved, { mst: targetMst }), { prefix: false });
+        onClose?.();
+        return;
+      }
+
       const composed = isBulk ? await composeBulkChanges() : composeSingleChanges();
       if (!composed.ok) {
         if (Array.isArray(composed.refusals) && composed.refusals.length > 0) setRefusals(composed.refusals);
@@ -253,7 +290,7 @@ export default function AssignDialog({
       const outcome = await saveUnifiedAssignment({
         mst: targetMsts[0],
         company,
-        agency: showUnifiedPart ? agency : "",
+        agencies: showUnifiedPart ? agencies : [],
         skipAgency: savedAgencyKey === agencyKey,
         skipPersons: isAgency,
         changes: composed.changes,
@@ -275,11 +312,13 @@ export default function AssignDialog({
         }
         setPersonsSavedForRetry(true);
         setAgencyError(errorText(outcome.agency.error));
+        if (outcome.agency.error?.code === "hq_agency_unknown") onAgencyCatalogReload?.().catch?.(() => {});
         return;
       }
 
       if (outcome.agency.attempted && !outcome.agency.ok) {
         setAgencyError(errorText(outcome.agency.error));
+        if (outcome.agency.error?.code === "hq_agency_unknown") onAgencyCatalogReload?.().catch?.(() => {});
       }
 
       const personsError = outcome.persons.error;
@@ -304,7 +343,7 @@ export default function AssignDialog({
       await saveAgencyBinding({
         mst: normalizeMST(mst || initialMst),
         company,
-        agency,
+        agencies,
         actor,
         detail: title,
       });
@@ -314,6 +353,7 @@ export default function AssignDialog({
       onClose?.();
     } catch (error) {
       setAgencyError(errorText(error));
+      if (error?.code === "hq_agency_unknown") onAgencyCatalogReload?.().catch?.(() => {});
     } finally {
       setRetryingAgency(false);
     }
@@ -507,20 +547,25 @@ export default function AssignDialog({
                     <span className="text-xs text-ds-text-muted">{copy.assignDialog.agencyHint}</span>
                   ) : null}
                 </div>
-                <Input
-                  id={inputId("agency")}
-                  list={`${ids}-agency-options`}
-                  value={agency}
-                  onChange={(event) => setAgency(event.target.value)}
+                <AgencyMultiSelect
+                  value={agencies}
+                  onChange={(next) => {
+                    agencyTouchedRef.current = true;
+                    setAgencies(next);
+                  }}
+                  items={agencyItems}
+                  loading={agencyLoading}
+                  error={agencyCatalogError}
                   disabled={busy}
-                  autoComplete="off"
-                  className="border-ds-border-strong bg-ds-surface-card text-ds-text-primary"
+                  addHref="?tab=mst-hq&mstTab=hq&agency=new"
+                  inputId={inputId("agency")}
+                  labelledBy={inputId("agency-label")}
                 />
-                <datalist id={`${ids}-agency-options`}>
-                  {agencyOptions.map((option) => (
-                    <option key={option} value={option} />
-                  ))}
-                </datalist>
+                {unresolvedSuggestedAgency ? (
+                  <p className="text-sm text-ds-text-secondary">
+                    {fillCopyTemplate(copy.assignDialog.errors.unknownSuggestedAgency, { name: unresolvedSuggestedAgency })}
+                  </p>
+                ) : null}
               </div>
               <p className={NOTE_CLASS}>{isAgency ? copy.assignDialog.agencyOnlyNote : copy.assignDialog.agencyNote}</p>
             </section>
@@ -573,7 +618,7 @@ export default function AssignDialog({
               {copy.assignDialog.cancel}
             </Button>
             <Button type="submit" disabled={busy || mstExists}>
-              {busy ? copy.assignDialog.saving : saveText}
+              {busy ? copy.assignDialog.saving : canRemoveAgencies ? copy.saveButtons.agencyRemove : saveText}
             </Button>
           </DialogFooter>
         </form>

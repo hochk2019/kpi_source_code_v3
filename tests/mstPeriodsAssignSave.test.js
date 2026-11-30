@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { saveUnifiedAssignment } from "@/components/mst-periods/dialogs/assignSave.js";
+import { normalizeAgenciesInput, saveAgencyBinding, saveUnifiedAssignment } from "@/components/mst-periods/dialogs/assignSave.js";
 
 const CHANGES = [{ op: "create", row: { mst: "0109999999" } }];
 
@@ -114,6 +114,23 @@ describe("assignSave — unified assignment T10", () => {
     expect(saveAgency).toHaveBeenCalledWith(
       expect.objectContaining({ agents: ["Đại lý Hoàng Long", "Đại lý Sao Mai"] }),
       expect.anything(),
+    );
+  });
+});
+
+
+describe("assignSave — catalog agencies F4", () => {
+  it("normalizeAgenciesInput nhận mảng label, trim và khử trùng giữ thứ tự", () => {
+    expect(normalizeAgenciesInput({ agencies: [" ZZ-TEST-2 ", "ZZ-TEST Một", "ZZ-TEST-2", ""] })).toEqual(["ZZ-TEST-2", "ZZ-TEST Một"]);
+    expect(normalizeAgenciesInput({ agency: "Đại lý Hoàng Long, Đại lý Sao Mai" })).toEqual(["Đại lý Hoàng Long", "Đại lý Sao Mai"]);
+  });
+
+  it("saveAgencyBinding ghi đúng mảng agencies mà không split thêm tên có khoảng trắng", async () => {
+    const saveAgency = vi.fn().mockResolvedValue({ ok: true });
+    await saveAgencyBinding({ mst: "0999000032", company: "Công ty ZZ", agencies: ["ZZ-TEST Một", "ZZ-TEST-2"], actor: "admin", saveAgency });
+    expect(saveAgency).toHaveBeenCalledWith(
+      { mst: "0999000032", company: "Công ty ZZ", agents: ["ZZ-TEST Một", "ZZ-TEST-2"] },
+      expect.objectContaining({ actor: "admin" }),
     );
   });
 });

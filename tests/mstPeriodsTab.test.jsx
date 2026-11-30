@@ -12,7 +12,7 @@ vi.mock("@/components/mst-periods/mstPeriodsApi.js", () => ({
   }),
 }));
 
-vi.mock("@/components/HQAgencyManager", () => ({
+vi.mock("@/components/hq-agency-catalog/HqAgencyCatalogTab.jsx", () => ({
   default: () => <div data-testid="hq-agency-stub" />,
 }));
 

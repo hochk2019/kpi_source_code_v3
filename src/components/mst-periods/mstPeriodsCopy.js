@@ -154,6 +154,17 @@ export const MST_PERIODS_COPY = deepFreeze({
     },
     close: "Đóng",
   },
+  agencyMultiSelect: {
+    placeholder: "Chọn đại lý…",
+    selectedCount: "{n} đại lý đã chọn",
+    removeChip: "Bỏ {label}",
+    searchPlaceholder: "Tìm đại lý",
+    searchAriaLabel: "Tìm đại lý trong danh mục",
+    empty: "Không có đại lý phù hợp.",
+    loading: "Đang tải danh mục đại lý…",
+    loadError: "Không tải được danh mục đại lý.",
+    addLink: "Thêm đại lý trong tab Đại lý HQ",
+  },
   assignDialog: {
     titles: {
       add: "Thêm MST",
@@ -194,7 +205,8 @@ export const MST_PERIODS_COPY = deepFreeze({
     errors: {
       invalidMst: "Nhập MST gồm 10 hoặc 13 chữ số.",
       fromRequired: "Chọn ngày bắt đầu áp dụng.",
-      agencyRequired: "Nhập tên đại lý hoặc bấm Hủy.",
+      agencyRequired: "Chọn đại lý hoặc bấm Hủy.",
+      unknownSuggestedAgency: "Tờ khai ghi đại lý \"{name}\" — chưa có trong danh mục.",
       refusalsHeading: "Không gán được {n} MST",
     },
   },
@@ -213,6 +225,7 @@ export const MST_PERIODS_COPY = deepFreeze({
     assign: "Gán nhân viên",
     handover: "Chuyển giao",
     agency: "Lưu đại lý",
+    agencyRemove: "Gỡ đại lý",
     editPeriod: "Lưu giai đoạn",
     endPeriod: "Kết thúc giai đoạn",
   },
@@ -221,6 +234,7 @@ export const MST_PERIODS_COPY = deepFreeze({
     assigned: "Đã gán nhân viên cho {n} MST",
     handedOver: "Đã chuyển giao MST {mst}",
     agencySaved: "Đã lưu đại lý cho MST {mst}",
+    agencyRemoved: "Đã gỡ đại lý của MST {mst}",
     periodSaved: "Đã lưu giai đoạn",
     periodEnded: "Đã kết thúc giai đoạn",
     periodDeleted: "Đã xóa giai đoạn",

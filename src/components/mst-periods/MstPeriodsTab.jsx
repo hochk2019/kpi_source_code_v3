@@ -22,6 +22,7 @@ import MstNumbersStrip from "./MstNumbersStrip.jsx";
 import MstToolbar from "./MstToolbar.jsx";
 import MstTable from "./MstTable.jsx";
 import MstDetailPanel from "./MstDetailPanel.jsx";
+import { useAgencyCatalog } from "@/components/hq-agency-catalog/useAgencyCatalog.js";
 import AssignDialog from "./dialogs/AssignDialog.jsx";
 import ReapplyDialog from "./dialogs/ReapplyDialog.jsx";
 import ImportListDialog from "./dialogs/ImportListDialog.jsx";
@@ -65,6 +66,7 @@ const createExportTimestamp = (now) =>
 export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   // Bản thân object error không cần hiện: câu lỗi cố định của copy đã nói đủ việc và cách xử lý.
   const { status, data, reload } = useMstOverview();
+  const agencyCatalog = useAgencyCatalog();
   const apiRef = useRef(null);
   if (apiRef.current === null) apiRef.current = createMstPeriodsApi();
 
@@ -121,15 +123,6 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
     [items],
   );
   const teamOptions = useMemo(() => buildOptions(items, (period) => [period.team]), [items]);
-  const agencyOptions = useMemo(() => {
-    const values = new Set();
-    for (const item of items) {
-      for (const agent of Array.isArray(item?.agency?.agents) ? item.agency.agents : []) {
-        if (agent) values.add(agent);
-      }
-    }
-    return [...values].sort((a, b) => a.localeCompare(b, "vi"));
-  }, [items]);
 
   const handleOpenAddMst = useCallback(() => {
     setAssignDialogState({ mode: "add" });
@@ -578,7 +571,10 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
           detail={assignDialogState.detail || null}
           bulkItems={assignDialogState.bulkItems || []}
           roster={roster}
-          agencyOptions={agencyOptions}
+          agencyItems={agencyCatalog.items}
+          agencyLoading={agencyCatalog.loading}
+          agencyCatalogError={agencyCatalog.error}
+          onAgencyCatalogReload={agencyCatalog.reload}
           existingMsts={items.map((item) => item.mst)}
           actor={currentUser?.username || "system"}
           loadDetail={(mst) => apiRef.current.getDetail(mst)}
