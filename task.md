@@ -1,6 +1,14 @@
-# Handoff 2026-11-30 — D8 XONG (nhom D xong 8/8) — tiep theo: task E1 (browser acceptance, MEDIUM)
+# Handoff 2026-11-30 — Spec nhom F (danh muc dai ly HQ) xong — tiep theo: task F1 (server, HIGH)
 
-**Active slice**: mst-assignment-periods. Phien toi: **task E1** — browser acceptance theo tasks.md nhom E (tao `.cutover/accept-mst-periods-ui.mjs`, Playwright 1 worker, port 4180), roi E2 final gates la xong spec. **Cho Lan quyet (bead cng-03yw)**: vai tro tab "Dai ly HQ" — A giu lam cong cu nhap/xuat/ra soat hang loat + them dong huong dan cua design muc 7 (khuyen nghi), B gop vao menu "Cong cu" cua Gan MST, C xay danh muc dai ly co khu vuc quan ly (spec moi).
+**Active slice**: mst-assignment-periods. Phien toi: **task F1** trong `.kiro/specs/mst-assignment-periods/tasks.md` nhom F — doc requirements L6-L11, T12-T16, R14 va design muc 7A truoc. Thu tu: F1 -> F2 -> F3 -> F4 -> F5 -> F6 -> E1 -> E2. **Cho Lan tra loi O1 (R14.10)**: to khai co nhieu dai ly thi quy tac KPI "loai tru giay phep theo dai ly" — de xuat loai tru khi bat ky dai ly nao cua to khai loai tru ma do; chi chan buoc 2 cua F6.
+
+## 5 dong tom tat spec nhom F
+
+- Done: Lan chot L6-L11 (tab Dai ly HQ = danh muc; mot MST nhieu dai ly; nhan = ten viet tat, khong co thi ten rut gon; khoa ten viet tat va chan xoa khi dang gan; MST bat buoc voi dai ly moi; Gan MST chon tu danh muc + import Excel theo MST dai ly/ten viet tat). Spec: requirements R14, design 7A, tasks F1-F6.
+- Verify: doc code that truoc khi viet (bindings chu tu do, split regex client tach khoang trang, relabel to khai khi luu binding, quy tac KPI khop ca chuoi); DB thu 1 binding "FCL".
+- Risk: 6 task, 3 cai HIGH; man hinh D8 se bi thay; du lieu that chua xem — migration seed moi ten cu, khong mat du lieu.
+- Decision: lien ket bang label (T12), PostgreSQL only (T15), periods truoc roi dai ly khi import (T16). Bead cng-03yw dong; cng-ksb7 (tuong phan ds-on-accent) van mo.
+- Next: F1. Test stack (API 5001, UI 4180, DB kpi-cutover-db) dang chay ban build D8.
 
 ## 5 dong tom tat D8
 

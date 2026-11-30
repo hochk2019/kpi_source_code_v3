@@ -38,6 +38,12 @@ Decided by Lan on 2026-11-28:
 | L3 | After a period changes, stored declarations change only when the user confirms, after seeing how many are affected. Declarations edited by hand or already reviewed are never changed. |
 | L4 | Periods of one MST never overlap. A handover from day X ends the running period on day X-1. |
 | L5 | Adding or assigning an MST is one dialog that assigns the person(s) and the agency together (2026-11-29). The person is required — an MST leaves "Chờ gán" only when it has a person. The agency is optional; a missing one shows the light label "Chưa có đại lý" so it can be filled in later. |
+| L6 | (2026-11-30, after D8) The tab "Đại lý HQ" is the catalog of customs agencies: add, edit, delete, import. An agency has a tax code, a full name and a short name. Assigning agencies to customer MSTs happens only in the tab "Gán MST". This replaces the "behaviour does not change" part of R11. |
+| L7 | (2026-11-30) A customer MST may have several agencies. |
+| L8 | (2026-11-30) The text shown on declarations, in reports and in KPI rules is the short name; without one, the shortened full name ("Công ty TNHH FC LOGISTICS Việt Nam" gives "FC LOGISTICS"). |
+| L9 | (2026-11-30) While an agency is assigned to an MST its short name is locked; full name and tax code stay editable. Deleting an assigned agency is refused, with the number of MSTs. |
+| L10 | (2026-11-30) The tax code is required for a new agency. Old names moved into the catalog are marked for review until completed. |
+| L11 | (2026-11-30) The Excel import of "Gán MST" also imports agencies, given by agency tax code or by short name. In the dialog the agency is picked from a list; a link leads to "Đại lý HQ" to add a missing one first. |
 
 Decided by the spec author (technical or low-risk defaults; Lan may overrule any of them):
 
@@ -53,7 +59,12 @@ Decided by the spec author (technical or low-risk defaults; Lan may overrule any
 | T8 | New endpoints work in PostgreSQL mode only. In SQLite fallback mode writes answer 501 as today and the new reads answer 501 with a Vietnamese message. |
 | T9 | Agencies have no periods in this spec: one current value per MST through the existing hq-agencies mechanism (`tax_code_agency_bindings`). Period-based agency history is future work if practice demands it. |
 | T10 | The unified assign dialog writes sequentially: the agency binding first (idempotent save through the existing hq-agencies write path), then the person periods through `/batch`. Both outcomes are reported inside the dialog; a failed part is retried without re-entering the other. Retries are safe because the agency save is idempotent and period changes are recomposed from fresh data. |
-| T11 | The agency field of the dialog is pre-filled from the agency names seen in the MST's declarations as a suggestion only — never registered automatically, because declaration agency names are free text. The company field is pre-filled the same way. |
+| T11 | The agency field of the dialog is pre-filled from the agency names seen in the MST's declarations as a suggestion only — never registered automatically, because declaration agency names are free text. The company field is pre-filled the same way. Since L6 the suggestion is pre-selected only when it is a label of the catalog. |
+| T12 | The catalog is one new table, `customs_agencies`. The link to the agencies of an MST stays text: `tax_code_agency_binding_agents.agent_name_normalized` equals `customs_agencies.label_normalized`. No id column is added to the bindings: declarations (`agency_text`) and KPI rules already key on the text, and L9 keeps that text stable while it is used. |
+| T13 | The server computes the label when an agency is created or, while unassigned, edited. The browser shows the same computation as a preview (one shared pure function). |
+| T14 | The server refuses an agency name on an MST that is not a label of the catalog (`hq_agency_unknown`) and stores the catalog's spelling. |
+| T15 | Catalog endpoints follow T8 (PostgreSQL only; 501 with a Vietnamese message in SQLite fallback mode, where T14 is not enforced). |
+| T16 | Import in "Gán MST" writes periods first (one atomic batch, as before), then the changed agencies in one `upsertHQAgencies` call; a failed agency part is reported and retried without re-importing periods. |
 
 Interface features removed on purpose (Lan may ask to keep any of them):
 
@@ -270,7 +281,10 @@ cancels to fix the file or explicitly continues with the valid rows only.
 
 11.1 Behaviour and `data-testid` values do not change. Raw palette classes, `dark:` variants,
 `transition-all` and `backdrop-blur` are replaced by `--ds-*` tokens (the method of task 3.1 of
-ui-refresh-2026, commit `47bf988`).
+ui-refresh-2026, commit `47bf988`). Done in task D8 (commit `bdd7fa8`).
+
+11.2 Since L6 (2026-11-30) the behaviour of this tab is defined by R14; 11.1 keeps applying to
+its styling only.
 
 ### R12 Read-only users and guests
 
@@ -302,7 +316,56 @@ typechecks pass; `pnpm test:safe:all` passes.
 13.7 Other screens that read MST rows (Tổ đội, Điểm cộng trừ, Đại lý HQ, the declaration list)
 keep working without change: the `mst_rows_v2` shape does not change.
 
+### R14 Agency catalog (L6 to L11)
+
+14.1 The tab "Đại lý HQ" lists the agencies of the catalog: the label used on declarations, the
+full name, the tax code, and how many MSTs the agency is assigned to. A user with the write
+permission adds, edits, deletes and imports agencies there. The tab no longer edits the agencies
+of a customer MST.
+
+14.2 An agency has a tax code (10 or 13 digits; required for a new agency; unique when present),
+a full name (required for a new agency), a short name (optional) and a label. The label is the
+short name when there is one, otherwise the full name without its legal form and country suffix
+(table in `design.md` 7A.1). Labels are unique ignoring case and diacritics and contain no
+`,` `;` `|` and no line break.
+
+14.3 The label is the text written to declarations and matched by KPI rules. While an agency is
+assigned to at least one MST the short name and the label cannot change; full name and tax code
+stay editable. Deleting an assigned agency is refused and the message gives the number of MSTs.
+
+14.4 Every agency name that exists on an MST today becomes a catalog entry (label = that name)
+with no data loss. An entry without tax code or without full name is marked "Cần bổ sung"; a
+notice counts them and filters to them.
+
+14.5 An MST may have several agencies. Each one is a label of the catalog; the server refuses
+any other name and names the unknown ones.
+
+14.6 In the dialogs of "Gán MST" the agency field is a searchable multi-select over the catalog.
+A link "Thêm đại lý trong tab Đại lý HQ" opens the catalog in a new browser tab with the add
+dialog open, so the half-filled dialog is kept; back in the first tab the list is reloaded. In
+"Gán đại lý" mode, saving with nothing selected removes the agencies of the MST (needed by 14.3).
+
+14.7 The Excel import of "Gán MST" reads a column "Đại lý": per cell one or several agencies
+separated by `,` `;` `|`, each written as agency tax code or as label or short name (case and
+diacritics ignored). An agency that is not in the catalog makes the row an error row of R10.4
+(line number, the text, the reason) and nothing of that row is written. An empty cell leaves the
+agencies of the MST as they are. The export of the list has the same column.
+
+14.8 Read-only users and guests see the catalog, no write control, and cause no 401 or 403.
+
+14.9 A label with spaces is one agency everywhere: the browser splits agency lists on `,` `;`
+`|` and line breaks only, like the server.
+
+14.10 Open decision O1 (asked 2026-11-30): a declaration with several agencies and the KPI rule
+"loại trừ giấy phép theo đại lý". Today the joined text "A, B" matches no rule, so nothing is
+excluded. Proposed: a code is excluded when any agency of the declaration excludes it. The step
+of task F6 that changes this waits for Lan's answer; no other task depends on it.
+
 ## 4. Out of scope
+
+A screen for the history of agency changes of an MST (the events are still recorded; bead to be
+opened in F6); a history of catalog edits; moving declarations to another label when a label is
+renamed (L9 forbids the rename instead); registering agencies automatically from declarations.
 
 Suggesting assignees (T7); period-based agency history (T9); a company registry table;
 notifications for new MSTs; changes to KPI formulas or reports; fixing old overlaps

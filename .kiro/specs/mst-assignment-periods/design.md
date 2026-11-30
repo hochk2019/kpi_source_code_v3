@@ -751,6 +751,286 @@ amber and yellow to `ds-warning-soft` with `ds-warning-text`; red and rose to
 `ds-accent-strong`; `bg-white` to `bg-ds-surface-card`; `text-white` on a filled button stays.
 A guard test like `tests/dataImporter.surface.test.js` covers the three files.
 
+## 7A. Agency catalog (R14, group F)
+
+Added 2026-11-30 after D8 (decisions L6 to L11, T12 to T16). It replaces the first paragraph of
+section 7: the tab "Đại lý HQ" becomes the catalog; the agencies of an MST are edited only in
+"Gán MST". The hint line of section 7 is no longer needed.
+
+What exists today (checked in the code, 2026-11-30):
+
+- `tax_code_agency_bindings` (one row per customer MST) and `tax_code_agency_binding_agents`
+  (its agency names, free text, `agent_name_normalized` = `stripDiacritics(trim).toLowerCase()`,
+  function `normalizeAgentName` in `postgresHqAgenciesStore.ts`). Writes go through
+  `POST /api/v4/hq-agencies` (`HqAgenciesService.upsertBinding`); SQLite mode keeps a JSON
+  document in `kv_store`.
+- Browser: `upsertHQAgencies` / `saveHQAgencyRow` / `deleteHQAgencyRow` in `src/lib/hqAgencies.js`
+  (exported by `@/lib/store.js`) post only the changed bindings, update the cache `hq_agencies_v1`
+  after every call succeeded, then relabel stored declarations of those MSTs
+  (`syncDeclarationsWithAgencies`). A declaration with several agencies carries the joined text
+  `"A, B"`.
+- `AGENCY_SPLIT_REGEX` in `src/lib/hqAgencies.js` is `/[\s,;|\n]+/`: it splits on spaces, the
+  server (`hqAgenciesStore.ts`) does not. With labels like "FC LOGISTICS" this must be fixed
+  first (R14.9).
+- KPI rules (`src/lib/rules.js`, `src/lib/importer.js`) look up the exclusion list by the whole
+  normalized agency text of the declaration.
+
+### 7A.1 Label rule (one pure module, used by server and browser)
+
+`packages/domain/src/agencyLabel.js` with `agencyLabel.d.ts`, imported by relative path the way
+`excelSerialDate.js` is (`src/lib/importer.js` line 23,
+`server-v4/src/modules/declarations/declarationsImportFieldParsing.ts` line 1).
+
+```
+normalizeAgencyLabel(text)        -> strip diacritics (đ -> d), trim, lower case
+shortenAgencyName(fullName)       -> full name without legal form and country suffix
+computeAgencyLabel({ shortName, fullName }) -> trim(shortName) || shortenAgencyName(fullName)
+agencyLabelProblem(label)         -> null | "empty" | "separator"
+splitAgencyList(text)             -> split on , ; | and line breaks; trim; drop empty; dedupe
+```
+
+`shortenAgencyName`: compare ignoring case and diacritics, keep the original spelling of what
+stays. Remove at the start, longest first: "công ty trách nhiệm hữu hạn một thành viên", "công
+ty trách nhiệm hữu hạn", "công ty tnhh một thành viên", "công ty tnhh mtv", "công ty tnhh",
+"công ty cổ phần", "công ty cp", "cty tnhh", "cty cp", "công ty", "cty", "chi nhánh". Remove at
+the end, with or without brackets: "việt nam", "viet nam", "vietnam", "vn". Collapse spaces. If
+nothing is left, return the trimmed full name.
+
+| Full name | Short name | Label |
+|---|---|---|
+| Công ty TNHH FC LOGISTICS Việt Nam | (empty) | FC LOGISTICS |
+| CÔNG TY TNHH FC LOGISTICS (VIETNAM) | (empty) | FC LOGISTICS |
+| Công ty TNHH FC LOGISTICS Việt Nam | FCL | FCL |
+| Công ty Cổ phần Giao nhận G&B | (empty) | Giao nhận G&B |
+| CTY CP ABC | (empty) | ABC |
+| Công ty TNHH Việt Nam | (empty) | Công ty TNHH Việt Nam |
+| (empty) | FCL | FCL |
+| (empty) | (empty) | problem "empty" |
+| any | A, B | problem "separator" |
+
+`normalizeAgencyLabel` must give the same result as the server's `normalizeAgentName` for the
+samples "FCL", " G&B ", "Đại Lý Á Châu", "FC LOGISTICS" (one server test compares the two).
+
+### 7A.2 Table (migration `017_customs_agencies.ts`)
+
+```sql
+CREATE TABLE IF NOT EXISTS customs_agencies (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tax_code TEXT NOT NULL DEFAULT '',
+  full_name TEXT NOT NULL DEFAULT '',
+  short_name TEXT NOT NULL DEFAULT '',
+  label TEXT NOT NULL,
+  label_normalized TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_customs_agencies_label
+  ON customs_agencies(label_normalized);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_customs_agencies_tax_code
+  ON customs_agencies(tax_code) WHERE tax_code <> '';
+-- updated_at trigger the way migration 002 does it
+
+INSERT INTO customs_agencies (short_name, label, label_normalized)
+SELECT MIN(agent_name), MIN(agent_name), agent_name_normalized
+FROM tax_code_agency_binding_agents
+WHERE agent_name_normalized <> ''
+GROUP BY agent_name_normalized
+ON CONFLICT (label_normalized) DO NOTHING;
+```
+
+The seed keeps every existing name usable (R14.4); such rows have no tax code and no full name,
+so they show "Cần bổ sung". `down` drops the table. Bindings are not touched.
+
+### 7A.3 API (module hq-agencies, base `/api/v4/hq-agencies`)
+
+Item: `{ id, taxCode, fullName, shortName, label, usageCount, needsReview, updatedAt }`.
+`usageCount` = number of bindings having an agent whose `agent_name_normalized` equals
+`label_normalized` (one grouped sub-query, no query per row). `needsReview` = tax code or full
+name empty.
+
+| Route | Who | Answer |
+|---|---|---|
+| `GET /catalog` | same readers as `GET /` (guest when the public viewer is on) | 200 `{ items }` sorted by label |
+| `POST /catalog` body `{ taxCode, fullName, shortName }` | `mstEdit` or `accountManage` | 201 `{ item }` |
+| `PUT /catalog/:id` same body | same | 200 `{ item }` |
+| `DELETE /catalog/:id` | same | 200 `{ ok: true }` |
+
+Rules of the writes (pure function `planAgencyWrite` in `agencyCatalog.ts`, table-tested):
+
+| Case | Result |
+|---|---|
+| create, tax code not 10 or 13 digits (spaces and dashes removed first) | 400 `invalid_request` "MST đại lý phải có 10 hoặc 13 chữ số." |
+| create, full name empty | 400 `invalid_request` "Nhập tên đại lý." |
+| label problem "separator" | 400 `invalid_request` "Tên trên tờ khai không được chứa dấu phẩy, chấm phẩy hoặc gạch đứng." |
+| label equals another agency's label (normalized) | 409 `hq_agency_duplicate_label` "Đã có đại lý dùng tên \"{label}\" trên tờ khai." |
+| tax code equals another agency's | 409 `hq_agency_duplicate_tax_code` "MST {taxCode} đã thuộc đại lý {label}." |
+| update, agency unassigned | label recomputed with 7A.1; the checks above |
+| update, agency assigned, short name sent differs from the stored one | 409 `hq_agency_label_locked` "Đại lý đang gán cho {n} MST nên không đổi được tên trên tờ khai." |
+| update, agency assigned, short name unchanged | label kept as stored (not recomputed, even when the full name changes) |
+| update, stored tax code empty (old entry) | tax code may stay empty; when given it must be valid |
+| update, stored tax code not empty | tax code required and valid |
+| update, full name: required when the stored full name is not empty | same message as create |
+| delete, `usageCount > 0` | 409 `hq_agency_in_use` "Đại lý đang gán cho {n} MST. Gỡ đại lý khỏi các MST đó rồi mới xóa được." with `details.usageCount` |
+| unknown id | 404 `not_found` |
+| SQLite fallback mode | 501 `not_supported` "Danh mục đại lý chỉ dùng được khi máy chủ chạy PostgreSQL." |
+
+Error envelope and 401/403 exactly as the existing routes of the module. The unique indexes are
+the last guard: a unique violation maps to the matching 409.
+
+Binding write (T14): `HqAgenciesService.upsertBinding`, PostgreSQL mode only, resolves every
+agent of the body against the catalog by normalized label. Unknown names: 409
+`hq_agency_unknown`, message "Đại lý \"{names}\" chưa có trong danh mục Đại lý HQ.",
+`details.unknown: string[]`, nothing written. Known names are stored with the catalog's
+spelling. An empty agent list is still allowed (it clears the agencies of that MST).
+
+### 7A.4 Tab "Đại lý HQ" (files under `src/components/hq-agency-catalog/`)
+
+| File | Purpose |
+|---|---|
+| `src/lib/hqAgencyCatalogApi.js` | `createHqAgencyCatalogApi({ request })` with `list`, `create`, `update`, `remove`; model `src/components/mst-periods/mstPeriodsApi.js` |
+| `useAgencyCatalog.js` | loads the list, `reload()`, loading and error state, reload when the window gets focus again |
+| `model/agencyCatalogModel.js` | pure: filter by text and by "needs review", sort, `resolveAgencyToken(token, items)`, `resolveAgencyCell(text, items)` |
+| `HqAgencyCatalogTab.jsx` | toolbar, notice, table, dialogs |
+| `AgencyTable.jsx` | the table |
+| `AgencyFormDialog.jsx` | add and edit |
+| `DeleteAgencyDialog.jsx` | confirm or "blocked" message |
+| `ImportAgenciesDialog.jsx` | Excel import of the catalog (task F3) |
+| `hqAgencyCatalogCopy.js` | all copy |
+
+`resolveAgencyToken`: token without spaces and dashes is 10 or 13 digits: match `taxCode`;
+otherwise match `normalizeAgencyLabel(token)` against the label, then against the short name.
+Returns the item or null. `resolveAgencyCell` splits with `splitAgencyList` and returns
+`{ labels: string[], unknown: string[] }`.
+
+Layout (UI skill: data-dense, tokens only, Lucide icons, one primary action): toolbar with the
+search field, the primary button "Thêm đại lý" and a menu "Công cụ" ("Nhập danh sách từ Excel",
+"Xuất Excel"); a notice line when some entries need review; the table; pagination with the kept
+`PageSizeControl`. Table header uses `bg-ds-surface-muted` like `MstTable.jsx`. Columns: "Tên
+trên tờ khai" (label, with the badge "Cần bổ sung"), "Tên đại lý", "MST đại lý", "Đang gán"
+("{n} MST" or "Chưa gán"), actions "Sửa" and "Xóa" (write permission only).
+
+`MstHqContainer.tsx` renders `HqAgencyCatalogTab` for `mstTab=hq`. URL: `agency=new` opens the
+add dialog (param added to `urlState.js`, removed from the URL when the dialog closes). Link
+target used by "Gán MST": `?tab=mst-hq&mstTab=hq&agency=new`.
+
+Copy:
+
+| Key | Text |
+|---|---|
+| search | Tìm theo tên, tên viết tắt hoặc MST |
+| add | Thêm đại lý |
+| tools | Công cụ / Nhập danh sách từ Excel / Xuất Excel |
+| notice | {n} đại lý cần bổ sung MST hoặc tên đầy đủ. — actions "Chỉ xem các đại lý này" / "Xem tất cả" |
+| columns | Tên trên tờ khai / Tên đại lý / MST đại lý / Đang gán |
+| usage | {n} MST / Chưa gán |
+| badge | Cần bổ sung |
+| empty | Chưa có đại lý nào. Thêm đại lý hoặc nhập danh sách từ Excel. |
+| noMatch | Không có đại lý phù hợp. |
+| dialog titles | Thêm đại lý / Sửa đại lý {label} |
+| fields | MST đại lý / Tên đại lý / Tên viết tắt |
+| shortNameHint | Để trống thì dùng tên rút gọn của tên đại lý. |
+| labelPreview | Tên trên tờ khai: {label} |
+| lockedNote | Đại lý đang gán cho {n} MST nên không đổi được tên trên tờ khai. |
+| buttons | Thêm đại lý / Lưu / Hủy / Đang lưu… |
+| toasts | Đã thêm đại lý {label} / Đã lưu đại lý {label} / Đã xóa đại lý {label} |
+| delete | title "Xóa đại lý {label}?", body "Đại lý này chưa gán cho MST nào.", buttons "Xóa đại lý" / "Hủy" |
+| deleteBlocked | Đại lý đang gán cho {n} MST. Gỡ đại lý khỏi các MST đó trong tab Gán MST rồi mới xóa được. — button "Đóng" |
+| loadError | Không tải được danh mục đại lý. — button "Thử lại" |
+
+Field errors of the form use the server messages of 7A.3 word for word (checked in the browser
+first, then again by the server). The form shows `labelPreview` live from `computeAgencyLabel`.
+When `usageCount > 0` the short-name field is disabled and `lockedNote` shows.
+
+Saving follows section 6.2: the dialog stays open and keeps its values on an error; the toast and
+the reload happen only after the server answered 2xx; toasts from `@/shared/toast` with
+`{ prefix: false }`.
+
+Catalog import (F3): columns "MST", "Tên đại lý", "Tên viết tắt" (aliases without diacritics
+accepted). Each row is checked in the browser with the same rules as 7A.3 against the catalog
+and against earlier rows of the file: "mới", "cập nhật" (matched by tax code, else by label),
+"không đổi", or an error row with line number and reason. Preview table, summary line
+"{a} mới, {b} cập nhật, {c} không đổi", button "Tiếp tục với {n} dòng hợp lệ"; with no valid row:
+"Không có dòng nào hợp lệ — chưa ghi gì." Writes go one by one through `create` / `update`;
+a row refused by the server is listed with its line and the server message; the rest continues.
+End toast "Đã nhập {n} đại lý". Export: the filtered list with the three columns plus "Tên trên
+tờ khai" and "Đang gán", through the kept `exportDataset.js`.
+
+### 7A.5 "Gán MST": picking agencies (F4)
+
+`src/components/mst-periods/dialogs/AgencyMultiSelect.jsx`: the selected labels as removable
+chips; a popover with a search field over the catalog (label, then full name and tax code as
+secondary text); the empty result text "Không có đại lý phù hợp."; at the bottom of the popover,
+always, the link "Thêm đại lý trong tab Đại lý HQ" (`target="_blank"`, `rel="noreferrer"`, icon
+`ExternalLink`, href of 7A.4). Built from the same `Popover` + `Command` primitives as
+`src/components/shared/StaffCombobox.tsx`. Disabled while saving.
+
+`AssignDialog.jsx`: state `agencies: string[]` instead of the free text. Initial value: the
+agencies of the MST (`detail.agency.agents`) in "Gán đại lý" mode; in add and assign mode the
+suggestion `detail.suggested.agency` only when `resolveAgencyToken` finds it. A suggestion that
+is not in the catalog shows the line "Tờ khai ghi đại lý \"{name}\" — chưa có trong danh mục."
+above the link. The `<datalist>` goes away. `MstPeriodsTab.jsx` gets the catalog from
+`useAgencyCatalog` (it reloads on window focus) and passes it down; the agency filter of the
+list keeps its options from the overview items.
+
+`assignSave.js`: `saveAgencyBinding` and `saveUnifiedAssignment` take `agencies: string[]`
+(`agency` text stays accepted for the retry path of old callers and is split with
+`splitAgencyList`). New `removeAgencyBinding({ mst, actor })` calling `deleteHQAgencyRow`.
+"Gán đại lý" mode with nothing selected: when the MST has agencies, the save button reads "Gỡ đại
+lý", calls `removeAgencyBinding`, toast "Đã gỡ đại lý của MST {mst}"; when it has none, the
+existing error text changes to "Chọn đại lý hoặc bấm Hủy.". A 409 `hq_agency_unknown` shows the
+server message inline and reloads the catalog.
+
+### 7A.6 "Gán MST": Excel import and export with agencies (F5)
+
+`importSheet.js` (kept file): alias key `agency` = "đại lý", "đại lý hq", "đại lý hải quan",
+"dai ly", "dai ly hq", "agency". `ImportListDialog.jsx`:
+
+1. parse adds `agencyText`; `resolveAgencyCell(agencyText, catalog)`;
+2. any unknown token: error row "Dòng {line}: không tìm thấy đại lý \"{text}\" trong danh mục"
+   (R10.4 rules: never written, listed, user cancels or continues with the valid rows);
+3. empty cell: `agencyChange = false`; otherwise `agencyChange` = the resolved label set differs
+   from the current agencies of that MST (compared normalized, order ignored);
+4. a row whose period part is "không đổi" but with `agencyChange` is still a valid row; the
+   preview gets a column "Đại lý" and the summary line gets ", {k} cập nhật đại lý" when k > 0;
+5. save (T16): `applyMstChanges` for the period changes exactly as today (skipped when there is
+   none); when it succeeded and some rows have `agencyChange`, one `upsertHQAgencies(nextRows)`
+   where `nextRows` = the current bindings (`getHQAgencies()`) with those MSTs replaced
+   (`company` = sheet value, else the binding's, else the MST row's);
+6. agency part failed: the dialog stays open with "Đã nhập giai đoạn. Chưa lưu được đại lý:
+   {message}" and the button "Lưu lại đại lý" that first calls
+   `refreshSharedKeys(["hq_agencies_v1"])` and then repeats step 5's agency call only.
+
+The dialog needs the bindings cache: `refreshSharedKeys` at open already loads `MST_KEY`; add
+`hq_agencies_v1`. Export (menu "Công cụ"): add the column "Đại lý" (labels joined with ", ") to
+both exports, so an exported file can be imported back.
+
+### 7A.7 Downstream and removal (F6)
+
+- `src/lib/hqAgencies.js`: `AGENCY_SPLIT_REGEX` becomes `/[,;|\n]+/` (done first, in F2, before
+  any label with a space can exist).
+- Rules editor (`useRulesConfigState.js`): the agency options also contain every catalog label.
+- O1 (R14.10), only after Lan answered: `src/lib/rules.js` (license points) and
+  `src/lib/importer.js` (`agencyExcludeMap` lookup) split the declaration's agency text with
+  `splitAgencyList` and union the exclusion sets of its agencies.
+- Deleted: `src/components/HQAgencyManager.tsx`, `src/components/hq-agency-manager/`, their tests
+  (`tests/hqAgencyManager*.test.*`, `tests/hqAgencyTable.test.jsx`,
+  `tests/hqAgencyManagerControls.test.jsx`, `tests/hqAgencyManagerModel.test.js`,
+  `tests/hqAgencyManager.surface.test.js`); the guard moves to
+  `tests/hqAgencyCatalog.surface.test.js` over `src/components/hq-agency-catalog/`. Kept:
+  `src/lib/hqAgencies.js`, `src/lib/hqHistoryClient.js` and the server history route (the events
+  are still written; a screen for them is out of scope).
+
+### 7A.8 Risks of group F
+
+| Risk | Guard |
+|---|---|
+| An existing agency name is refused after T14 | migration 017 seeds every existing name; the acceptance script saves an existing binding unchanged and expects 2xx |
+| A label with a space is split into two agencies in the browser | R14.9 fix lands in F2 with a test before the catalog can create such a label |
+| Renaming a label breaks old declarations and KPI rules | L9: the server refuses the change while assigned (table 7A.3) |
+| Import writes periods but not agencies | T16: reported in the dialog, retried alone; nothing is silently dropped |
+| Another server path writes bindings without the catalog check | F1 step 1 lists every writer of `tax_code_agency_bindings`; stop if one bypasses `HqAgenciesService` |
+
 ## 8. Tests and acceptance
 
 | Level | What |

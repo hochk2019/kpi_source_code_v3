@@ -1,13 +1,15 @@
 # Tasks: MST assignment periods
 
-> **Status 30/11/2026: ĐANG IMPLEMENT — A1-A6 xong.** Epic bead: `cng-itgs`.
-> Next task: **A7**. Handoff đầy đủ: mục đầu tiên của `progress.md` và `task.md` (repo root).
+> **Status 30/11/2026: ĐANG IMPLEMENT — nhóm A, B, C, D xong (D8 commit `bdd7fa8`).** Epic bead:
+> `cng-itgs`. Nhóm F (danh mục đại lý, R14) thêm ngày 30/11/2026 theo quyết định L6-L11 của Lan,
+> chạy trước nhóm E. Next task: **F1**. Handoff đầy đủ: mục đầu tiên của `progress.md` và
+> `task.md` (repo root).
 > Làm theo thứ tự đồ thị ở cuối file này.
 
 Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-workflow/SKILL.md`,
 `requirements.md`, `design.md`, `progress.md`, then the task. For tasks of group D also read
 `.devin/skills/kpi-ui-craft/SKILL.md` and open `mockup.html` in a browser. All decisions are in
-`requirements.md` section 2; none is open.
+`requirements.md` section 2; the only open one is O1 (R14.10), which blocks one step of F6.
 
 ## Rules for every task
 
@@ -21,7 +23,7 @@ Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-wor
    values come from the tables of `design.md`, never from the code under test.
 4. Never: push; `--no-verify`; `--amend` after a failed hook; `git stash`, `git worktree`,
    `git reset --hard`, `git clean`; edit a file under `server-v4/src/migration/files/` other than
-   the new `016_*` and `index.ts`; touch `data/storage.sqlite`, production, or the Docker stack
+   the new `016_*`, the new `017_*` of task F1 and `index.ts`; touch `data/storage.sqlite`, production, or the Docker stack
    `congno-*`; add a dependency; skip or delete a test to get green (the tests of deleted code,
    named in task D7, are the only exception); change the shape of `mst_rows_v2`; print secrets.
 5. Stop and ask Lan (in Vietnamese, 2-3 options, a recommendation) only when: a "Stop if" is hit;
@@ -689,6 +691,232 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/hqAgencyManager.surface.test.js tests/hqAgencyManager.test.jsx tests/hqAgencyManagerControls.test.jsx tests/hqAgencyTable.test.jsx tests/hqAgencyManagerModel.test.js --maxWorkers=2`;
     `pnpm lint`.
 
+## Group F: agency catalog (R14, design 7A) — added 2026-11-30, runs before group E
+
+Read `requirements.md` L6 to L11, T12 to T16, R14 and `design.md` section 7A before any task of
+this group. Expected texts, status codes and the label table come from design 7A, never from the
+code under test.
+
+- [ ] **F1 Server: catalog table, label rule, API, binding check** (R14.2 to R14.5, R14.8).
+  Difficulty HIGH.
+  - Files: create `packages/domain/src/agencyLabel.js`, `agencyLabel.d.ts`;
+    `server-v4/src/migration/files/017_customs_agencies.ts` (register in `index.ts`);
+    in `server-v4/src/modules/hq-agencies/`: `agencyCatalog.ts` (types, `planAgencyWrite`),
+    `agencyCatalogStore.ts` (interface), `postgresAgencyCatalogStore.ts`,
+    `agencyCatalogService.ts`, `AgencyCatalogController.ts`; edit `hqAgenciesRoutes.ts`,
+    `hqAgenciesService.ts` (binding check), `hq-agencies.module.ts`,
+    `server-v4/src/app/build-v4-app.ts` (wiring). Tests: `tests/server-v4/agencyLabel.test.js`,
+    `agencyCatalogRules.test.js`, `postgresAgencyCatalogStore.test.js`,
+    `postgresAgencyCatalogRoute.test.js`; extend `tests/server-v4/migrationFiles.test.ts`;
+    create `.cutover/accept-agency-catalog-api.mjs`.
+  - Steps:
+    1. List every writer of `tax_code_agency_bindings` / `tax_code_agency_binding_agents` and of
+       the key `hq_agencies_v1` on the server (grep `server-v4/src`). **Stop if** a writer other
+       than `HqAgenciesService` (through its stores) is still reachable by a request.
+    2. `agencyLabel.js` from design 7A.1, one test per table row, plus the agreement test with
+       `normalizeAgentName` (export it from `postgresHqAgenciesStore.ts`).
+    3. Migration 017 exactly as design 7A.2; `migrationFiles.test.ts` covers it like 016.
+    4. `planAgencyWrite` (pure) from the table of 7A.3, one test per row.
+    5. Store, service, controller, routes of 7A.3. Reads follow `listBindings` for who may read
+       (guest included when the public viewer is on); writes follow `assertCanManage`. In
+       SQLite fallback mode the four routes answer 501 (T15) — follow how module
+       mst-assignments answers 501 for its PostgreSQL-only routes.
+    6. Binding check T14 in `upsertBinding` (PostgreSQL mode only). Existing tests that post
+       bindings get a catalog fixture; none is deleted or skipped.
+    7. `pnpm run build:server-v4`, restart the API (`.cutover/start-api.ps1`), run the
+       acceptance script against the test stack. It uses the tax codes `0999000021` to
+       `0999000023` and labels starting with `ZZ-TEST`, prints counts of `customs_agencies` and
+       of bindings before and after, and deletes everything it created.
+  - Not allowed: an id column on the bindings (T12); changing the shape of `GET /` or of
+    `hq_agencies_v1`; a SQLite implementation of the catalog; editing migrations 001 to 016.
+  - Test table (route level, fake pool; and again in the acceptance script on the real DB):
+
+    | Input | Expected |
+    |---|---|
+    | `GET /catalog` after 017 on a DB holding agent "FCL" | item `{ label: "FCL", shortName: "FCL", taxCode: "", fullName: "", needsReview: true, usageCount: 1 }` |
+    | `GET /catalog` as guest, public viewer on | 200 |
+    | `POST /catalog` without session | 401; without `mstEdit`/`accountManage` 403 |
+    | `POST` `{ taxCode: "0999000021", fullName: "Công ty TNHH ZZ-TEST Một Việt Nam", shortName: "" }` | 201, label "ZZ-TEST Một" |
+    | `POST` same label again with tax code `0999000022` | 409 `hq_agency_duplicate_label` |
+    | `POST` tax code `0999000021` again with another name | 409 `hq_agency_duplicate_tax_code` |
+    | `POST` tax code "123" | 400 `invalid_request`, message of 7A.3 |
+    | `POST` short name "A, B" | 400 `invalid_request` |
+    | `PUT` unassigned agency, short name "ZZ-TEST-1" | 200, label "ZZ-TEST-1" |
+    | binding `POST /` for MST `0999000023` with agents `["zz-test-1"]` | 2xx, stored agent "ZZ-TEST-1"; catalog `usageCount` 1 |
+    | binding `POST /` with agents `["ZZ-TEST-1", "Không Có"]` | 409 `hq_agency_unknown`, `details.unknown = ["Không Có"]`, binding unchanged |
+    | `PUT` assigned agency with short name "ZZ-TEST-2" | 409 `hq_agency_label_locked` |
+    | `PUT` assigned agency, same short name, new full name and tax code | 200, label unchanged |
+    | `DELETE` assigned agency | 409 `hq_agency_in_use`, `details.usageCount = 1` |
+    | binding `POST /` for `0999000023` with agents `[]`, then `DELETE` the agency | 2xx then 200 |
+    | `DELETE` unknown id | 404 |
+    | saving an existing real binding unchanged (acceptance script only) | 2xx |
+
+  - Done when: tests green; acceptance script prints only PASS and equal counts before/after.
+  - Verify: `pnpm exec vitest run tests/server-v4/agencyLabel.test.js tests/server-v4/agencyCatalogRules.test.js tests/server-v4/postgresAgencyCatalogStore.test.js tests/server-v4/postgresAgencyCatalogRoute.test.js tests/server-v4/migrationFiles.test.ts tests/server-v4/postgresHqAgenciesRoute.test.js --environment node --maxWorkers=2`;
+    `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`;
+    `node .cutover/accept-agency-catalog-api.mjs`.
+
+- [ ] **F2 Tab "Đại lý HQ" becomes the catalog: list, add, edit, delete** (R14.1 to R14.4,
+  R14.8, R14.9, R13). Difficulty HIGH.
+  - Files: edit `src/lib/hqAgencies.js` (split regex); create `src/lib/hqAgencyCatalogApi.js`;
+    create under `src/components/hq-agency-catalog/`: `useAgencyCatalog.js`,
+    `model/agencyCatalogModel.js`, `HqAgencyCatalogTab.jsx`, `AgencyTable.jsx`,
+    `AgencyFormDialog.jsx`, `DeleteAgencyDialog.jsx`, `hqAgencyCatalogCopy.js`; edit
+    `src/components/MstHqContainer.tsx`, `src/components/mst-periods/model/urlState.js`.
+    Tests: `tests/hqAgencyCatalogModel.test.js`, `tests/hqAgencyCatalogApi.test.js`,
+    `tests/hqAgencyCatalogTab.test.jsx`, `tests/hqAgencyCatalog.surface.test.js` (guard, model
+    `tests/hqAgencyManager.surface.test.js`, scanning the new folder recursively); extend
+    `tests/hqAgenciesStore.test.js`.
+  - Steps:
+    1. R14.9 first: failing test "`parseAgencyList('FC LOGISTICS, G&B')` gives
+       `['FC LOGISTICS', 'G&B']`", then the regex. List the callers of `parseAgencyList` and
+       run their tests.
+    2. API client and hook (design 7A.4). The hook exposes `{ items, loading, error, reload }`.
+    3. Model: filter, sort, `resolveAgencyToken`, `resolveAgencyCell`.
+    4. Tab, table, form dialog, delete dialog with the copy table of 7A.4. The form checks with
+       `planAgencyWrite`'s messages before sending and shows the live label preview.
+    5. `MstHqContainer` renders the new tab for `mstTab=hq`; `agency=new` in the URL opens the
+       add dialog. The old `HQAgencyManager` is no longer imported there (its files are deleted
+       in F6).
+    6. `pnpm run build:safe`, restart the preview, then in the browser on the test stack: add
+       `ZZ-TEST` agency, edit it, delete it; screenshots light, dark, high contrast at 1440 and
+       light at 390 into `.tmp/hq-agency-catalog/`; guest: list visible, no write control, no
+       401/403. Look at each screenshot. Leave no test agency behind (count before = after).
+  - Not allowed: editing bindings from this tab; a new dependency; raw palette classes, `dark:`,
+    `transition-all`, `backdrop-blur`, hex colours; emoji.
+  - Test table (`HqAgencyCatalogTab` rendered with a fake API):
+
+    | Input | Expected |
+    |---|---|
+    | 3 items, one `needsReview` | 3 rows; badge "Cần bổ sung" on one; notice "1 đại lý cần bổ sung MST hoặc tên đầy đủ." |
+    | click "Chỉ xem các đại lý này" | 1 row; action text becomes "Xem tất cả" |
+    | search "fc logis" | only the matching row |
+    | `canEdit=false` | no "Thêm đại lý", no "Sửa", no "Xóa", no import entry; export stays |
+    | add: full name "Công ty TNHH FC LOGISTICS Việt Nam", no short name | preview "Tên trên tờ khai: FC LOGISTICS" |
+    | add with tax code "123" | inline error "MST đại lý phải có 10 hoặc 13 chữ số.", no request |
+    | add valid, API answers 201 | one `create` call, toast "Đã thêm đại lý FC LOGISTICS", `reload` called, dialog closed |
+    | add valid, API answers 409 `hq_agency_duplicate_label` | dialog open, values kept, server message shown, no toast |
+    | edit an item with `usageCount: 2` | short-name field disabled; `lockedNote` with 2 |
+    | delete an item with `usageCount: 0`, confirm | one `remove` call, toast "Đã xóa đại lý {label}" |
+    | delete an item with `usageCount: 2` | blocked text with 2, no "Xóa đại lý" button, no request |
+    | list request fails | "Không tải được danh mục đại lý." and "Thử lại" calls `reload` |
+    | URL `agency=new`, `canEdit=true` | add dialog open |
+
+  - Done when: tests and guard green; screenshots looked at; no test data left.
+  - Verify: `pnpm exec vitest run tests/hqAgencyCatalogModel.test.js tests/hqAgencyCatalogApi.test.js tests/hqAgencyCatalogTab.test.jsx tests/hqAgencyCatalog.surface.test.js tests/hqAgenciesStore.test.js tests/hqIntegration.test.js --maxWorkers=2`;
+    `pnpm lint`; `pnpm run typecheck:frontend`.
+
+- [ ] **F3 Catalog: Excel import and export** (R14.1). Difficulty MEDIUM.
+  - Files: create `src/components/hq-agency-catalog/ImportAgenciesDialog.jsx`,
+    `model/agencyImport.js` (pure classification); edit `HqAgencyCatalogTab.jsx`,
+    `hqAgencyCatalogCopy.js`. Tests: `tests/hqAgencyCatalogImport.test.js`,
+    `tests/hqAgencyCatalogImportDialog.test.jsx`.
+  - Steps: design 7A.4 "Catalog import". Parse the workbook the way
+    `src/components/mst-periods/dialogs/ImportListDialog.jsx` does (`loadXlsx`,
+    `normalizeWorkbookCellText`). Classification is the pure function
+    `classifyAgencyImportRows(rows, items)`. Export through
+    `src/components/mst-assignment/model/exportDataset.js`.
+  - Test table (`classifyAgencyImportRows`, catalog = one assigned agency "FCL" with tax code
+    `0100000001` and one unassigned "G&B" without tax code):
+
+    | Row | Expected |
+    |---|---|
+    | MST `0100000002`, name "Công ty TNHH ABC Việt Nam", no short name | "mới", label "ABC" |
+    | MST `0100000001`, name changed, short name "FCL" | "cập nhật" |
+    | MST `0100000001`, same name, short name "FCL" | "không đổi" |
+    | MST `0100000001`, short name "FC" | error: the locked message of 7A.3 with the MST count |
+    | no MST, short name "G&B", name "Công ty G&B" | error "MST đại lý phải có 10 hoặc 13 chữ số." |
+    | MST "12", name "X" | same error |
+    | MST `0100000003`, no name | error "Nhập tên đại lý." |
+    | two rows giving the same label | the second is an error: duplicate label message |
+    | MST `0100000004`, short name "G&B" (label of another agency) | error: duplicate label message |
+    | all rows invalid | no write; text "Không có dòng nào hợp lệ — chưa ghi gì." |
+
+    Dialog: with 2 valid and 1 invalid row the button reads "Tiếp tục với 2 dòng hợp lệ"; after
+    it, exactly 2 API calls; one of them refused: its line and the server message are listed,
+    the toast counts only the saved ones.
+  - Not allowed: writing any row before the user pressed the button; guessing a tax code.
+  - Verify: `pnpm exec vitest run tests/hqAgencyCatalogImport.test.js tests/hqAgencyCatalogImportDialog.test.jsx tests/hqAgencyCatalogTab.test.jsx tests/hqAgencyCatalog.surface.test.js --maxWorkers=2`;
+    `pnpm lint`; `pnpm run typecheck:frontend`.
+
+- [ ] **F4 "Gán MST": agencies picked from the catalog** (R14.5, R14.6). Difficulty MEDIUM.
+  - Files: create `src/components/mst-periods/dialogs/AgencyMultiSelect.jsx`; edit
+    `AssignDialog.jsx`, `assignSave.js`, `MstPeriodsTab.jsx`, `mstPeriodsCopy.js`. Tests: extend
+    `tests/mstPeriodsAssignSave.test.js` and the dialog tests of D4 (find them with the grep
+    tool: files rendering `AssignDialog`); create `tests/mstPeriodsAgencyMultiSelect.test.jsx`.
+  - Steps: design 7A.5. Before editing `saveAgencyBinding` / `saveUnifiedAssignment`, list their
+    callers and mocks (rule 2) and update all of them in this task.
+  - Test table:
+
+    | Input | Expected |
+    |---|---|
+    | catalog "FCL", "G&B"; type "g&" | only "G&B" listed; choosing it adds a chip |
+    | two chips, save in assign mode | `saveAgency` called once with `agents: ["FCL", "G&B"]` |
+    | search with no match | "Không có đại lý phù hợp." and the link "Thêm đại lý trong tab Đại lý HQ" with href `?tab=mst-hq&mstTab=hq&agency=new`, `target="_blank"` |
+    | add mode, `detail.suggested.agency = "fcl"` | chip "FCL" pre-selected |
+    | add mode, suggestion "XYZ" not in the catalog | no chip; line "Tờ khai ghi đại lý \"XYZ\" — chưa có trong danh mục." |
+    | add mode, nothing selected | no agency write (as before) |
+    | "Gán đại lý" mode, MST has "FCL", remove the chip | button "Gỡ đại lý"; save calls `removeAgencyBinding` once; toast "Đã gỡ đại lý của MST {mst}" |
+    | "Gán đại lý" mode, MST has none, nothing selected | error "Chọn đại lý hoặc bấm Hủy.", no request |
+    | server answers 409 `hq_agency_unknown` | message inline, dialog open, catalog `reload` called |
+    | window gets focus again | catalog `reload` called |
+    | `canEdit=false` | unchanged from D4: no write action |
+
+  - Not allowed: free-text agency input; registering an agency from this dialog.
+  - Verify: the D4 verify command of this file plus
+    `tests/mstPeriodsAgencyMultiSelect.test.jsx`; `pnpm lint`; `pnpm run typecheck:frontend`.
+
+- [ ] **F5 "Gán MST": Excel import and export with the column "Đại lý"** (R14.7, T16).
+  Difficulty HIGH.
+  - Files: edit `src/components/mst-assignment/model/importSheet.js` (alias key),
+    `src/components/mst-periods/dialogs/ImportListDialog.jsx`, the export code of the menu
+    "Công cụ" (find it from `MstToolbar.jsx`), `mstPeriodsCopy.js`. Tests: extend
+    `tests/mstPeriodsTools.test.jsx` and the import tests of D6.
+  - Steps: design 7A.6, in its order. The nine cases of D6 must stay green unchanged.
+  - Test table (catalog: "FCL" tax code `0100000001`, "FC LOGISTICS" no tax code; MST
+    `0999000031` has agencies ["FCL"]):
+
+    | Row | Expected |
+    |---|---|
+    | cell "Đại lý" empty | no agency change; classification as in D6 |
+    | cell "fcl" for an MST without agency | valid; `agencyChange`; binding gets ["FCL"] |
+    | cell "0100000001" | resolved to "FCL" |
+    | cell "FCL; FC LOGISTICS" | two agencies, in this order |
+    | cell "FCL" for `0999000031`, same persons | "không đổi", no request at all |
+    | cell "FC LOGISTICS" for `0999000031`, same persons | valid; summary "…, 1 cập nhật đại lý"; no period request; one `upsertHQAgencies` call |
+    | cell "ABC" (unknown) | error row "Dòng {line}: không tìm thấy đại lý \"ABC\" trong danh mục"; nothing of the row written |
+    | cell "FCL, ABC" | error row naming "ABC" |
+    | period batch refused by the server | no agency write |
+    | period batch ok, `upsertHQAgencies` rejects | text "Đã nhập giai đoạn. Chưa lưu được đại lý: …"; button "Lưu lại đại lý" repeats only the agency call |
+    | export | a column "Đại lý" with "FCL, FC LOGISTICS" for an MST having both |
+
+  - Not allowed: creating an agency from the import; clearing agencies on an empty cell;
+    changing the period classification of D6.
+  - Verify: `pnpm exec vitest run tests/mstPeriodsTools.test.jsx <the D6 import test files> --maxWorkers=2`;
+    `pnpm lint`; `pnpm run typecheck:frontend`.
+
+- [ ] **F6 Downstream, removal of the old screen, real-stack check** (R14.9, R14.10, design
+  7A.7). Difficulty MEDIUM.
+  - Steps:
+    1. Rules editor options include the catalog labels (test first).
+    2. O1 only if Lan answered "yes" (see `progress.md`): union of exclusions for a declaration
+       with several agencies in `src/lib/rules.js` and `src/lib/importer.js`, table-tested
+       ("A, B" with A excluding code X and B excluding Y excludes X and Y; a single agency
+       behaves as before; unknown agency text excludes nothing). Otherwise skip and leave R14.10
+       open.
+    3. Delete the old screen and its tests (list in 7A.7) after the grep tool shows no importer
+       left. **Stop if** an importer outside that list exists.
+    4. Open a bead for "history of agency changes in the MST panel" (out of scope note of
+       requirements section 4) and record it in `docs/open-backlog.md`.
+    5. `pnpm run build:safe`, restart API and preview; on the test stack, through the browser:
+       add an agency `ZZ-TEST` in "Đại lý HQ", assign it to test MST `0999000032` in "Gán MST",
+       check the list shows it, try to delete the agency (blocked message), remove it from the
+       MST, delete the agency. Counts of `customs_agencies`, bindings and periods before =
+       after.
+  - Verify: `pnpm exec vitest run tests/hqAgencyCatalog.surface.test.js tests/hqAgencyCatalogTab.test.jsx tests/mstPeriodsTools.test.jsx tests/hqAgenciesStore.test.js tests/hqIntegration.test.js --maxWorkers=2`
+    plus the rules tests touched; `pnpm lint`; `pnpm run typecheck:frontend`;
+    `pnpm run typecheck:server-v4`.
+
 ## Group E: acceptance
 
 - [ ] **E1 Browser acceptance** (R7.6, R8, R9, R12, R13). Difficulty MEDIUM.
@@ -701,7 +929,8 @@ create; print row counts before and after.
     3. handover of `0999000013` from 2026-07-01 through the dialog: toast text, two periods in
        the panel, range "01/01/2026 → 30/06/2026";
     4. handover again from 2026-07-01: the H4 message, no request sent;
-    5. guest context: list and panel visible, no write control, no response 401 or 403;
+    5. guest context: list and panel visible, no write control, no response 401 or 403; the
+       same on `mstTab=hq` (the catalog of group F);
     6. no horizontal scroll of the page at 390; no English label among "Import", "Lead", "XLSX
        (lọc)";
     7. screenshots light, dark, high contrast at 1440 and light at 390 into
@@ -728,8 +957,10 @@ A1 -> B1 -> B2 -> B3 -> B4        (B1 needs A1; B2 needs A2; B4 needs A7)
 A6 -> C1 -> C2                    (C2 needs B4)
 A5, A6 -> D1 -> D2 -> D3 -> D4 -> D5 (needs C1) -> D6 (needs B2) -> D7
 D8 any time after A7 (independent of the rest)
-D7, D8, C2 -> E1 -> E2
+D8 -> F1 -> F2 -> F3              (group F added 2026-11-30)
+F2 -> F4 -> F5 -> F6              (F4 needs D4; F5 needs D6)
+D7, C2, F6 -> E1 -> E2
 ```
 
 Run it in this single order: A1, A2, A3, A4, A5, A6, A7, B1, B2, B3, B4, C1, C2, D1, D2, D3, D4,
-D5, D6, D7, D8, E1, E2.
+D5, D6, D7, D8, F1, F2, F3, F4, F5, F6, E1, E2.
