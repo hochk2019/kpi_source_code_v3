@@ -32,9 +32,9 @@ export default function HQAgencyTable({
 }) {
   return (
     <>
-      <div className="overflow-auto rounded-xl border border-slate-200/60 bg-white/40 shadow-sm backdrop-blur-md dark:border-slate-700/60 dark:bg-slate-900/40">
+      <div className="overflow-auto rounded-xl border border-ds-border-subtle bg-ds-surface-card shadow-sm">
         <table className="min-w-full text-sm">
-          <thead className="border-b border-slate-200/60 bg-slate-50/50 text-slate-500 dark:border-slate-700/60 dark:bg-slate-800/50 dark:text-slate-400">
+          <thead className="border-b border-ds-border-subtle bg-ds-surface-muted text-ds-text-muted">
             <tr>
               <th
                 className="group relative px-4 py-3 text-left font-medium tracking-wide"
@@ -63,7 +63,7 @@ export default function HQAgencyTable({
               >
                 Đại lý hải quan
                 <span
-                  className="ml-1 text-xs text-slate-400"
+                  className="ml-1 text-xs text-ds-text-muted"
                   title="Nhập nhiều đại lý và ngăn cách bằng dấu phẩy (,) hoặc xuống dòng khi cần."
                 >
                   ⓘ
@@ -83,7 +83,7 @@ export default function HQAgencyTable({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-slate-100/50 dark:divide-slate-800/50">
+          <tbody className="divide-y divide-ds-border-subtle">
             {pageRows.map((row, idx) => {
               const rowIndex = rows.indexOf(row);
               const globalIndex = (safePage - 1) * PAGE_SIZE + idx + 1;
@@ -128,27 +128,27 @@ export default function HQAgencyTable({
 
               return (
                 <React.Fragment key={rowKey}>
-                  <tr className="hover:bg-slate-50/50 transition-colors dark:hover:bg-slate-800/50">
+                  <tr className="hover:bg-ds-surface-muted transition-colors">
                     <td className="px-4 py-3 align-top" style={getColumnStyle("index")}>
-                      <div className="min-h-[24px] text-slate-500 font-medium">{globalIndex}</div>
+                      <div className="min-h-[24px] text-ds-text-muted font-medium">{globalIndex}</div>
                     </td>
 
-                    <td className="px-4 py-3 align-top text-slate-700 dark:text-slate-300" style={getColumnStyle("mst")}>
+                    <td className="px-4 py-3 align-top text-ds-text-primary" style={getColumnStyle("mst")}>
                       {isReadOnly ? (
                         <span className="block whitespace-nowrap font-medium">{row.mst}</span>
                       ) : (
                         <input
-                          className="w-full min-w-0 rounded-xl border border-slate-200/60 bg-white/40 px-3 py-1.5 focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-800/40 dark:focus:bg-slate-800 transition-colors"
+                          className="w-full min-w-0 rounded-xl border border-ds-border-subtle bg-ds-surface-card px-3 py-1.5 focus:border-ds-accent focus:bg-ds-surface-card focus:outline-none focus:ring-2 focus:ring-ds-accent-ring transition-colors"
                           value={row.mst}
                           onChange={(event) => onChangeField(rowIndex, "mst", event.target.value)}
                         />
                       )}
                       {getMstDisplayLabel(row.mst) ? (
-                        <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{getMstDisplayLabel(row.mst)}</span>
+                        <span className="mt-1 block text-xs text-ds-text-muted">{getMstDisplayLabel(row.mst)}</span>
                       ) : null}
                     </td>
 
-                    <td className="px-4 py-3 align-top text-slate-700 dark:text-slate-300" style={getColumnStyle("company")}>
+                    <td className="px-4 py-3 align-top text-ds-text-primary" style={getColumnStyle("company")}>
                       {isReadOnly ? (
                         <span
                           className={
@@ -161,7 +161,7 @@ export default function HQAgencyTable({
                         </span>
                       ) : (
                         <input
-                          className="w-full min-w-0 rounded-xl border border-slate-200/60 bg-white/40 px-3 py-1.5 focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-800/40 dark:focus:bg-slate-800 transition-colors"
+                          className="w-full min-w-0 rounded-xl border border-ds-border-subtle bg-ds-surface-card px-3 py-1.5 focus:border-ds-accent focus:bg-ds-surface-card focus:outline-none focus:ring-2 focus:ring-ds-accent-ring transition-colors"
                           value={row.company}
                           onChange={(event) =>
                             onChangeField(rowIndex, "company", event.target.value)
@@ -179,7 +179,7 @@ export default function HQAgencyTable({
                             </span>
                           ) : (
                             <input
-                              className="w-full min-w-0 rounded-xl border border-slate-200/60 bg-white/40 px-3 py-1.5 focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-800/40 dark:focus:bg-slate-800 transition-colors text-sm"
+                              className="w-full min-w-0 rounded-xl border border-ds-border-subtle bg-ds-surface-card px-3 py-1.5 focus:border-ds-accent focus:bg-ds-surface-card focus:outline-none focus:ring-2 focus:ring-ds-accent-ring transition-colors text-sm"
                               value={row.agent}
                               onChange={(event) =>
                                 onChangeField(rowIndex, "agent", event.target.value)
@@ -191,7 +191,7 @@ export default function HQAgencyTable({
 
                           {canEdit && agencyOptions.length > 0 && (
                             <select
-                              className="rounded-xl border border-slate-200/60 bg-slate-50/50 px-2 py-1 text-xs text-slate-600 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-800/50 dark:text-slate-400"
+                              className="rounded-xl border border-ds-border-subtle bg-ds-surface-muted px-2 py-1 text-xs text-ds-text-secondary focus:border-ds-accent focus:ring-2 focus:ring-ds-accent-ring"
                               value=""
                               onChange={(event) => {
                                 onQuickAddAgent(rowIndex, event.target.value);
@@ -208,7 +208,7 @@ export default function HQAgencyTable({
                           )}
 
                           <span
-                            className="pt-1 text-xs text-gray-400"
+                            className="pt-1 text-xs text-ds-text-muted"
                             title="Nhập nhiều đại lý và ngăn cách bằng dấu phẩy (,) hoặc xuống dòng khi cần."
                           >
                             ⓘ
@@ -217,7 +217,7 @@ export default function HQAgencyTable({
                           <button
                             type="button"
                             onClick={() => historyKey && onToggleHistory(historyKey)}
-                            className="rounded-xl border border-slate-200/60 bg-white/40 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700/60 dark:bg-slate-800/40 dark:text-slate-400 dark:hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-xl border border-ds-border-subtle bg-ds-surface-card px-2.5 py-1 text-xs font-medium text-ds-text-secondary transition-colors hover:bg-ds-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
                             disabled={historyButtonDisabled}
                             title={historyButtonTitle}
                           >
@@ -225,7 +225,7 @@ export default function HQAgencyTable({
                           </button>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-ds-text-muted">
                           {statusBadges.map((badge) => (
                             <StatusBadge
                               key={`${rowKey}-badge-${badge.label}`}
@@ -240,7 +240,7 @@ export default function HQAgencyTable({
                             <button
                               type="button"
                               onClick={() => onSaveRow(rowIndex)}
-                              className="rounded-xl bg-gradient-to-r from-teal-500 to-teal-400 px-3 py-1 text-xs font-semibold text-white shadow-sm transition hover:from-teal-600 hover:to-teal-500 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 dark:disabled:from-slate-700 dark:disabled:to-slate-700"
+                              className="rounded-xl bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-ds-surface-muted disabled:text-ds-text-muted"
                               disabled={!canCommitRow}
                               title={
                                 !state.draft.mst
@@ -262,7 +262,7 @@ export default function HQAgencyTable({
                         <button
                           type="button"
                           onClick={() => onDeleteRow(rowIndex)}
-                          className="inline-flex w-full items-center justify-center rounded-xl bg-red-50/50 px-2 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-100 hover:text-red-700 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40 dark:hover:text-red-300"
+                          className="inline-flex w-full items-center justify-center rounded-xl bg-ds-destructive-soft px-2 py-1.5 text-xs font-medium text-ds-destructive transition-colors hover:ring-1 hover:ring-ds-destructive"
                         >
                           Xóa
                         </button>
@@ -271,9 +271,9 @@ export default function HQAgencyTable({
                   </tr>
 
                   {isHistoryOpen && historyEntriesToShow.length > 0 && (
-                    <tr className="bg-slate-50">
+                    <tr className="bg-ds-surface-muted">
                       <td colSpan={canEdit ? 5 : 4} className="px-4 pb-4 pt-2">
-                        <div className="space-y-2 text-xs text-slate-600">
+                        <div className="space-y-2 text-xs text-ds-text-secondary">
                           {historyEntriesToShow.map((entry) => {
                             const fieldLabel = entry.field === "company" ? "Công ty" : "Đại lý HQ";
                             const typeLabel =
@@ -285,25 +285,25 @@ export default function HQAgencyTable({
 
                             return (
                               <div key={entry.id} className={`${CARD_SURFACE_CLASS} p-2`}>
-                                <div className="flex flex-wrap items-center justify-between gap-2 text-slate-500">
-                                  <span className="font-medium text-slate-700">{fieldLabel}</span>
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-ds-text-muted">
+                                  <span className="font-medium text-ds-text-primary">{fieldLabel}</span>
                                   <span>
                                     {typeLabel} • {formatHistoryTimestamp(entry.timestamp)}
                                   </span>
                                 </div>
 
-                                <div className="mt-1 grid gap-1 text-slate-600 sm:grid-cols-2">
+                                <div className="mt-1 grid gap-1 text-ds-text-secondary sm:grid-cols-2">
                                   <div>
-                                    <span className="font-medium text-slate-700">Từ:</span>{" "}
+                                    <span className="font-medium text-ds-text-primary">Từ:</span>{" "}
                                     {entry.from || "—"}
                                   </div>
                                   <div>
-                                    <span className="font-medium text-slate-700">Đến:</span>{" "}
+                                    <span className="font-medium text-ds-text-primary">Đến:</span>{" "}
                                     {entry.to || "—"}
                                   </div>
                                 </div>
 
-                                <div className="mt-1 text-slate-500">
+                                <div className="mt-1 text-ds-text-muted">
                                   Bởi: {entry.actor || "system"}
                                 </div>
                               </div>
@@ -311,7 +311,7 @@ export default function HQAgencyTable({
                           })}
 
                           {historyForRow.length > historyEntriesToShow.length && (
-                            <p className="text-[11px] text-slate-500">
+                            <p className="text-[11px] text-ds-text-muted">
                               Chỉ hiển thị 10 dòng gần nhất.
                             </p>
                           )}
@@ -325,7 +325,7 @@ export default function HQAgencyTable({
 
             {pageRows.length === 0 && (
               <tr>
-                <td className="px-2 py-6 text-center text-gray-500" colSpan={canEdit ? 5 : 4}>
+                <td className="px-2 py-6 text-center text-ds-text-muted" colSpan={canEdit ? 5 : 4}>
                   Không có dữ liệu phù hợp.
                 </td>
               </tr>

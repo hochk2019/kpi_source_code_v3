@@ -252,7 +252,7 @@ export default function HQAgencyManager({ canEdit = true, currentUser = null }: 
         onMouseDown={(event) => handleResizeStart(key, event)}
         className="absolute right-0 top-0 flex h-full w-2 cursor-col-resize select-none items-center justify-center"
       >
-        <span className="pointer-events-none h-3/4 w-[1px] rounded bg-slate-400 opacity-25 transition-opacity group-hover:opacity-80" />
+        <span className="pointer-events-none h-3/4 w-[1px] rounded bg-ds-border-strong opacity-25 transition-opacity group-hover:opacity-80" />
       </span>
     ),
     [handleResizeStart],
