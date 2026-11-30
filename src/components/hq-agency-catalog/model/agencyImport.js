@@ -41,11 +41,12 @@ const withNormalizedLabel = (item) => item && !item.labelNormalized
 
 function matchExisting(input, existing) {
   if (input.taxCode) {
-    return existing.find((item) => item.taxCode === input.taxCode) ?? null;
+    const byTaxCode = existing.find((item) => item.taxCode === input.taxCode);
+    if (byTaxCode) return byTaxCode;
   }
   const label = computeAgencyLabel(input);
   const normalized = normalizeAgencyLabel(label);
-  return existing.find((item) => item.labelNormalized === normalized) ?? null;
+  return existing.find((item) => item.labelNormalized === normalized && !trim(item.taxCode)) ?? null;
 }
 
 function unchanged(input, current) {

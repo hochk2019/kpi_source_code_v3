@@ -45,6 +45,42 @@ describe("agency import model", () => {
     expect(row).toMatchObject({ status: "update", matched: expect.objectContaining({ id: "existing-fcl" }) });
   });
 
+  it("không trùng MST thì bắt theo label khi bản ghi hiện có chưa có MST", () => {
+    const legacyOnly = [{ id: "legacy-fcl", taxCode: "", fullName: "", shortName: "FCL", label: "FCL", usageCount: 1 }];
+    const [row] = classifyAgencyImportRows([
+      { line: 2, taxCode: "0100000009", fullName: "Công ty TNHH FCL Việt Nam", shortName: "FCL" },
+    ], legacyOnly);
+    expect(row).toMatchObject({ status: "update", matched: expect.objectContaining({ id: "legacy-fcl" }) });
+  });
+
+  it("file xuất ra rồi điền MST và tên cho bản ghi label cũ import lại là cập nhật", () => {
+    const legacyOnly = [{ id: "legacy-fcl", taxCode: "", fullName: "", shortName: "FCL", label: "FCL", usageCount: 1 }];
+    const exportedRow = {
+      __rowNum__: 1,
+      MST: "0100000009",
+      "Tên đại lý": "Công ty TNHH FCL Việt Nam",
+      "Tên viết tắt": "FCL",
+      "Tên trên tờ khai": "FCL",
+      "Đang gán": 1,
+    };
+    const extracted = extractAgencyImportRows([exportedRow]);
+    const rows = classifyAgencyImportRows(extracted, legacyOnly);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe("update");
+    expect(summarizeAgencyImport(rows).update).toBe(1);
+  });
+
+  it("trùng label nhưng bản ghi hiện có đã có MST khác vẫn là tạo mới rồi lỗi trùng label", () => {
+    const [row] = classifyAgencyImportRows([
+      { line: 2, taxCode: "0100000009", fullName: "Công ty TNHH FCL Việt Nam", shortName: "FCL" },
+    ], catalog);
+    expect(row).toMatchObject({
+      status: "error",
+      error: "Đã có đại lý dùng tên \"FCL\" trên tờ khai.",
+    });
+    expect(row.matched).toBeNull();
+  });
+
   it("trùng MST và cả ba trường giống nhau sau trim là không đổi", () => {
     const [row] = classifyAgencyImportRows([
       { line: 2, taxCode: "0100000001", fullName: "Công ty TNHH FC Logistics Việt Nam", shortName: "FCL" },
@@ -89,13 +125,13 @@ describe("agency import model", () => {
     });
   });
 
-  it("MST khác nhưng tên viết tắt trùng label của đại lý khác là lỗi trùng label", () => {
+  it("MST khác nhưng tên viết tắt trùng label của đại lý đã có MST là lỗi trùng label", () => {
     const [row] = classifyAgencyImportRows([
-      { line: 2, taxCode: "0100000004", fullName: "Công ty cổ phần vận tải khác", shortName: "G&B" },
+      { line: 2, taxCode: "0100000004", fullName: "Công ty cổ phần vận tải khác", shortName: "FCL" },
     ], catalog);
     expect(row).toMatchObject({
       status: "error",
-      error: "Đã có đại lý dùng tên \"G&B\" trên tờ khai.",
+      error: "Đã có đại lý dùng tên \"FCL\" trên tờ khai.",
     });
   });
 

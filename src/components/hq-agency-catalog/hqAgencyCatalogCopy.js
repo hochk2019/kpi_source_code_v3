@@ -59,6 +59,7 @@ export const HQ_AGENCY_CATALOG_COPY = Object.freeze({
   importDialog: Object.freeze({
     title: "Nhập danh mục đại lý từ Excel",
     chooseFile: "Chọn file Excel",
+    fileLabel: "Chọn file Excel",
     fileHint: "Cột MST, Tên đại lý là bắt buộc. Tên viết tắt có thể để trống.",
     readError: "Không đọc được file Excel.",
     empty: "Không có dòng nào hợp lệ — chưa ghi gì.",

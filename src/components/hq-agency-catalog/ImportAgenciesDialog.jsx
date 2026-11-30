@@ -105,7 +105,7 @@ export default function ImportAgenciesDialog({ open, items = [], api, onClose, r
         <div className="flex flex-col gap-3">
           <label className="flex flex-col gap-1.5 text-sm font-medium text-ds-text-primary">
             <span>{copy.importDialog.chooseFile}</span>
-            <input type="file" accept=".xlsx,.xls" onChange={handleFile} disabled={saving} className="text-sm text-ds-text-primary" data-testid="agency-import-file" />
+            <input type="file" accept=".xlsx,.xls" aria-label={copy.importDialog.fileLabel} onChange={handleFile} disabled={saving} className="h-9 w-64 rounded-md border border-ds-border-strong bg-ds-surface-card px-2 py-1 text-sm text-ds-text-primary" data-testid="agency-import-file" />
           </label>
           {parseError ? <div className="rounded-md border border-ds-destructive/30 bg-ds-destructive-soft px-3 py-2 text-sm text-ds-destructive" role="alert">{parseError}</div> : null}
 
