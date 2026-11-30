@@ -16,6 +16,11 @@ const mocks = vi.hoisted(() => ({
   reloadAgencyCatalog: vi.fn(),
   getTeamRoster: vi.fn(),
   subscribeTeamRoster: vi.fn(),
+  getHQAgencies: vi.fn(),
+  getMSTMap: vi.fn(),
+  getMSTHistoryEntries: vi.fn(),
+  replaceMstRowsFromServer: vi.fn(),
+  upsertHQAgencies: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
@@ -34,8 +39,14 @@ vi.mock("@/lib/store.js", () => ({
   deleteHQAgencyRow: mocks.deleteHQAgencyRow,
   getTeamRoster: mocks.getTeamRoster,
   subscribeTeamRoster: mocks.subscribeTeamRoster,
+  getHQAgencies: mocks.getHQAgencies,
+  getMSTMap: mocks.getMSTMap,
+  getMSTHistoryEntries: mocks.getMSTHistoryEntries,
+  replaceMstRowsFromServer: mocks.replaceMstRowsFromServer,
+  upsertHQAgencies: mocks.upsertHQAgencies,
   MST_KEY: "mst_rows_v2",
   MST_HISTORY_KEY: "mst_history_v1",
+  HQ_KEY: "hq_agencies_v1",
 }));
 
 
@@ -218,6 +229,11 @@ beforeEach(() => {
   mocks.reloadAgencyCatalog.mockResolvedValue([]);
   mocks.getTeamRoster.mockReturnValue(ROSTER);
   mocks.subscribeTeamRoster.mockReturnValue(() => {});
+  mocks.getHQAgencies.mockReturnValue([]);
+  mocks.getMSTMap.mockReturnValue([]);
+  mocks.getMSTHistoryEntries.mockReturnValue([]);
+  mocks.replaceMstRowsFromServer.mockResolvedValue(undefined);
+  mocks.upsertHQAgencies.mockResolvedValue({ ok: true });
   // D5: sau khi lưu, tab xem trước áp dụng lại — mặc định không có gì để đổi nên không mở dialog.
   mocks.previewReapply.mockResolvedValue({
     total: 0,
@@ -659,6 +675,28 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 1 MST" });
 
     expect(within(dialog).getByRole("button", { name: "Bỏ Đại lý Gợi Ý" })).toBeTruthy();
+    expect(within(dialog).queryByText(/chưa có trong danh mục/)).toBeNull();
+  });
+
+  it("MST đã có nhiều đại lý thì gợi ý từ khai không thay thế các đại lý hiện có", async () => {
+    const user = userEvent.setup();
+    mocks.getDetail.mockImplementation(async (mst) => {
+      const detail = structuredClone(DETAILS[mst]);
+      if (mst === PENDING_ITEM.mst) {
+        detail.agency = { agents: ["FCL", "G&B"], company: detail.company };
+        detail.suggested.agency = "fcl";
+      }
+      return detail;
+    });
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(PENDING_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Gán cho MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 1 MST" });
+
+    expect(within(dialog).getByRole("button", { name: "Bỏ FCL" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Bỏ G&B" })).toBeTruthy();
     expect(within(dialog).queryByText(/chưa có trong danh mục/)).toBeNull();
   });
 

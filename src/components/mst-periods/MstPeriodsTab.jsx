@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button";
 import {
+  getHQAgencies,
   getMSTHistoryEntries,
   getMSTMap,
   getTeamRoster,
+  HQ_KEY,
   MST_HISTORY_KEY,
   MST_KEY,
   replaceMstRowsFromServer,
@@ -86,7 +88,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   // hoặc cũ. Không cần setState sau nạp — công cụ đọc cache đồng bộ đúng lúc chạy (cùng cách
   // TeamManager nạp MST_KEY/MST_HISTORY_KEY).
   useEffect(() => {
-    refreshSharedKeys([MST_KEY, MST_HISTORY_KEY]).catch((error) =>
+    refreshSharedKeys([MST_KEY, MST_HISTORY_KEY, HQ_KEY]).catch((error) =>
       console.warn("Không thể nạp dữ liệu gán MST từ máy chủ", error),
     );
   }, []);
@@ -295,8 +297,9 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
           return;
         }
         const xlsx = await loadXlsx();
+        const bindingsByMst = new Map(getHQAgencies().map((row) => [row.mst, row]));
         const data = buildMSTAssignmentExportRows({
-          rows,
+          rows: rows.map((row) => ({ ...row, agency: { agents: bindingsByMst.get(row.mst)?.agents || [] } })),
           computeStatusDisplay,
           historyEntries: getMSTHistoryEntries(),
         });
@@ -545,7 +548,16 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
       ) : null}
 
       {importDialogOpen ? (
-        <ImportListDialog open onClose={closeImportDialog} onSaved={handleImportSaved} />
+        <ImportListDialog
+          open
+          onClose={closeImportDialog}
+          onSaved={handleImportSaved}
+          actor={currentUser?.username || "system"}
+          agencyItems={agencyCatalog.items}
+          agencyCatalogLoading={agencyCatalog.loading}
+          agencyCatalogError={agencyCatalog.error}
+          onAgencyCatalogReload={agencyCatalog.reload}
+        />
       ) : null}
 
       {reapplyState ? (

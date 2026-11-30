@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -10,9 +10,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { loadXlsx } from "@/lib/loadXlsx.js";
-import { applyMstChanges, getMSTMap, MST_KEY } from "@/lib/store.js";
+import { applyMstChanges, getHQAgencies, getMSTMap, HQ_KEY, MST_KEY, upsertHQAgencies } from "@/lib/store.js";
+import { formatHqSaveStepError } from "@/lib/hqAgencies.js";
 import { refreshSharedKeys } from "@/lib/storageClient.js";
 import { classifyMst } from "@/lib/mstValidation.js";
+import { normalizeAgencyLabel } from "../../../../packages/domain/src/agencyLabel.js";
+import { resolveAgencyCell } from "@/components/hq-agency-catalog/model/agencyCatalogModel.js";
 import { toast } from "@/shared/toast";
 import { normalizeWorkbookCellText } from "@/components/dataImporter/workbookCellText.js";
 import { findCell, toISO } from "@/components/mst-assignment/model/importSheet.js";
@@ -46,6 +49,17 @@ const samePersons = (period, input) =>
   text(period?.person_export) === text(input.person_export) &&
   text(period?.team) === text(input.team);
 
+const sameAgencyLabels = (left = [], right = []) => {
+  const normalizeSet = (values) => new Set(
+    (Array.isArray(values) ? values : [])
+      .map((value) => normalizeAgencyLabel(value))
+      .filter(Boolean),
+  );
+  const a = normalizeSet(left);
+  const b = normalizeSet(right);
+  return a.size === b.size && Array.from(a).every((value) => b.has(value));
+};
+
 /** Tách các dòng sheet thành bản ghi thô: trường chữ + ngày đã phân tích + cờ lỗi ngày/MST. */
 function parseImportSheetRows(jsonRows) {
   return (Array.isArray(jsonRows) ? jsonRows : [])
@@ -57,12 +71,13 @@ function parseImportSheetRows(jsonRows) {
       const personImport = text(findCell(row, "person_import"));
       const personExport = text(findCell(row, "person_export"));
       const team = text(findCell(row, "team"));
+      const agencyText = text(findCell(row, "agency"));
       const fromCell = findCell(row, "effective_from");
       const toCell = findCell(row, "effective_to");
       const fromText = text(fromCell);
       const toText = text(toCell);
       const blank =
-        !text(mstCell) && !company && !personImport && !personExport && !team && !fromText && !toText;
+        !text(mstCell) && !company && !personImport && !personExport && !team && !agencyText && !fromText && !toText;
       return {
         line,
         blank,
@@ -73,6 +88,7 @@ function parseImportSheetRows(jsonRows) {
         person_import: personImport,
         person_export: personExport,
         team,
+        agencyText,
         fromText,
         toText,
         fromISO: toISO(fromCell),
@@ -87,7 +103,7 @@ function parseImportSheetRows(jsonRows) {
  * `fallbackFrom` là ngày "Áp dụng từ" chọn trong dialog — chỉ dùng cho dòng có ô ngày TRỐNG.
  * Dòng bằng giai đoạn chứa ngày áp dụng (cùng người nhập/xuất/tổ) là không đổi, không gửi gì.
  */
-function classifyImportRows(rawRows, { fallbackFrom = "", periodsByMst = new Map() } = {}) {
+function classifyImportRows(rawRows, { fallbackFrom = "", periodsByMst = new Map(), bindingsByMst = new Map(), agencyItems = [] } = {}) {
   const valid = [];
   const invalid = [];
 
@@ -133,6 +149,20 @@ function classifyImportRows(rawRows, { fallbackFrom = "", periodsByMst = new Map
       continue;
     }
 
+    let agencyLabels = null;
+    if (row.agencyText) {
+      const resolved = resolveAgencyCell(row.agencyText, agencyItems);
+      if (resolved.unknown.length > 0) {
+        invalid.push({
+          line: row.line,
+          text: fillCopyTemplate(copy.importErrors.unknownAgency, { line: row.line, text: resolved.unknown[0] }),
+        });
+        continue;
+      }
+      agencyLabels = Array.from(new Set(resolved.labels));
+    }
+    const agencyChange = agencyLabels !== null && !sameAgencyLabels(agencyLabels, bindingsByMst.get(row.mst)?.agents || []);
+
     const input = {
       mst: row.mst,
       company: row.company,
@@ -144,7 +174,7 @@ function classifyImportRows(rawRows, { fallbackFrom = "", periodsByMst = new Map
     const periods = periodsByMst.get(row.mst) || [];
     const container = periods.find((period) => containsDate(period, from));
     if (container && samePersons(container, input)) {
-      valid.push({ ...row, from, resolution: "unchanged", changes: [] });
+      valid.push({ ...row, from, resolution: "unchanged", changes: [], agencyLabels, agencyChange });
       continue;
     }
 
@@ -156,7 +186,7 @@ function classifyImportRows(rawRows, { fallbackFrom = "", periodsByMst = new Map
       });
       continue;
     }
-    valid.push({ ...row, from, resolution: periods.length > 0 ? "handover" : "new", changes: result.changes });
+    valid.push({ ...row, from, resolution: periods.length > 0 ? "handover" : "new", changes: result.changes, agencyLabels, agencyChange });
   }
 
   return { valid, invalid };
@@ -172,30 +202,65 @@ const groupPeriodsByMst = (rows) => {
   return map;
 };
 
+const mapBindingsByMst = (rows) => new Map(
+  (Array.isArray(rows) ? rows : []).filter((row) => row?.mst).map((row) => [row.mst, row]),
+);
+
+const buildAgencyRows = (agencyRows) => {
+  const rowsByMst = new Map(getHQAgencies().map((row) => [row.mst, row]));
+  const periods = groupPeriodsByMst(getMSTMap());
+  for (const row of Array.isArray(agencyRows) ? agencyRows : []) {
+    if (!row?.agencyChange || !Array.isArray(row.agencyLabels)) continue;
+    const existing = rowsByMst.get(row.mst);
+    rowsByMst.set(row.mst, {
+      mst: row.mst,
+      company: text(row.company) || text(existing?.company) || text(periods.get(row.mst)?.[0]?.company),
+      agents: row.agencyLabels,
+    });
+  }
+  return Array.from(rowsByMst.values());
+};
+
 const personsText = (row) => [row.person_import, row.person_export].filter(Boolean).join(" / ") || copy.panel.periodLines.empty;
 
 const SERVER_ROW_ERROR_CODES = new Set(["mst_row_stale", "mst_row_conflict", "mst_row_not_found", "mst_period_overlap"]);
 
-export default function ImportListDialog({ open, onClose, onSaved }) {
+export default function ImportListDialog({ open, onClose, onSaved, actor = "", agencyItems = [], agencyCatalogLoading = false, agencyCatalogError = null, onAgencyCatalogReload = null }) {
   const [rawRows, setRawRows] = useState(null);
   const [applyFrom, setApplyFrom] = useState("");
   const [parseError, setParseError] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [agencySaveError, setAgencySaveError] = useState("");
+  const [pendingAgencyRows, setPendingAgencyRows] = useState(null);
   const [saving, setSaving] = useState(false);
   // Snapshot giai đoạn trong cache lúc phân tích file; nạp lại sau khi server từ chối vì dữ liệu
   // đổi (design 6.2: dữ liệu phía sau tải lại, dialog giữ nguyên giá trị) rồi phân loại lại.
   const [periodsByMst, setPeriodsByMst] = useState(() => new Map());
+  const [bindingsByMst, setBindingsByMst] = useState(() => new Map());
+
+  useEffect(() => {
+    if (!open) return;
+    refreshSharedKeys([MST_KEY, HQ_KEY])
+      .catch((error) => console.warn("Không nạp được dữ liệu nhập MST", error))
+      .then(() => {
+        setPeriodsByMst(groupPeriodsByMst(getMSTMap()));
+        setBindingsByMst(mapBindingsByMst(getHQAgencies()));
+      });
+  }, [open]);
+
+  const catalogGateNeeded = Boolean(rawRows?.some((row) => row.agencyText)) && (agencyCatalogLoading || agencyCatalogError);
 
   const { valid, invalid } = useMemo(() => {
-    if (!rawRows) return { valid: [], invalid: [] };
-    return classifyImportRows(rawRows, { fallbackFrom: applyFrom, periodsByMst });
-  }, [rawRows, applyFrom, periodsByMst]);
+    if (!rawRows || catalogGateNeeded) return { valid: [], invalid: [] };
+    return classifyImportRows(rawRows, { fallbackFrom: applyFrom, periodsByMst, bindingsByMst, agencyItems });
+  }, [rawRows, applyFrom, periodsByMst, bindingsByMst, agencyItems, catalogGateNeeded]);
 
   const counts = useMemo(() => {
     const result = { new: 0, handover: 0, unchanged: 0 };
     for (const row of valid) result[row.resolution] += 1;
     return result;
   }, [valid]);
+  const agencyUpdateCount = useMemo(() => valid.filter((row) => row.agencyChange).length, [valid]);
 
   const handleFileChange = async (event) => {
     const input = event.target;
@@ -211,6 +276,7 @@ export default function ImportListDialog({ open, onClose, onSaved }) {
       normalizeWorkbookCellText(sheet, xlsx);
       const jsonRows = xlsx.utils.sheet_to_json(sheet, { defval: "", raw: false });
       setPeriodsByMst(groupPeriodsByMst(getMSTMap()));
+      setBindingsByMst(mapBindingsByMst(getHQAgencies()));
       setRawRows(parseImportSheetRows(jsonRows));
     } catch (error) {
       console.error(error);
@@ -223,21 +289,80 @@ export default function ImportListDialog({ open, onClose, onSaved }) {
 
   const writtenRows = valid.filter((row) => row.resolution !== "unchanged");
 
+  const writeAgencyRows = async (rows) => {
+    await upsertHQAgencies(buildAgencyRows(rows), {
+      actor: actor || "system",
+      detail: "Nhập danh sách MST từ Excel",
+    });
+  };
+
+  const finishSaved = () => {
+    if (writtenRows.length > 0) {
+      toast.success(fillCopyTemplate(copy.importDialog.toast, { n: writtenRows.length }), { prefix: false });
+    } else if (agencyUpdateCount > 0) {
+      toast.success(fillCopyTemplate(copy.importDialog.agencyToast, { n: agencyUpdateCount }), { prefix: false });
+    }
+    onSaved?.({ msts: writtenRows.map((row) => row.mst) });
+    onClose?.();
+  };
+
+  // Đại lý đã lưu xong nhưng bước kéo theo lỗi (HqSaveStepError, cờ agenciesSaved) thì câu lỗi
+  // không được nói "Chưa lưu được đại lý" — formatHqSaveStepError đã nêu đúng bước nào chưa xong.
+  const agencyErrorText = (error) =>
+    error?.agenciesSaved
+      ? fillCopyTemplate(copy.importDialog.agencyStepsFailed, { message: formatHqSaveStepError(error) })
+      : fillCopyTemplate(copy.importDialog.agencySaveFailed, { message: errorText(error) });
+
+  // Server báo đại lý không còn trong danh mục: nạp lại danh mục — useMemo phân loại lại sẽ đưa
+  // dòng dùng đại lý đó về lỗi "không tìm thấy đại lý" để người dùng sửa file (design 7A-F5).
+  const reloadCatalogOnUnknown = (error) => {
+    if (error?.code === "hq_agency_unknown") onAgencyCatalogReload?.()?.catch?.(() => {});
+  };
+
+  const handleAgencyRetry = async () => {
+    if (saving || !pendingAgencyRows) return;
+    setSaving(true);
+    setAgencySaveError("");
+    try {
+      await refreshSharedKeys([HQ_KEY]);
+      await writeAgencyRows(pendingAgencyRows);
+      setPendingAgencyRows(null);
+      finishSaved();
+    } catch (error) {
+      setAgencySaveError(agencyErrorText(error));
+      reloadCatalogOnUnknown(error);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSave = async () => {
     if (saving || valid.length === 0) return;
     const changes = valid.flatMap((row) => row.changes);
-    if (changes.length === 0) {
+    const agencyRows = valid.filter((row) => row.agencyChange);
+    if (changes.length === 0 && agencyRows.length === 0) {
       toast.info(copy.importDialog.allUnchanged, { prefix: false });
       onClose?.();
       return;
     }
     setSaving(true);
     setSaveError("");
+    setAgencySaveError("");
     try {
-      await applyMstChanges(changes, { source: "import", detail: "Nhập danh sách MST từ Excel" });
-      toast.success(fillCopyTemplate(copy.importDialog.toast, { n: writtenRows.length }), { prefix: false });
-      onSaved?.({ msts: writtenRows.map((row) => row.mst) });
-      onClose?.();
+      if (changes.length > 0) {
+        await applyMstChanges(changes, { source: "import", detail: "Nhập danh sách MST từ Excel" });
+      }
+      if (agencyRows.length > 0) {
+        try {
+          await writeAgencyRows(agencyRows);
+        } catch (agencyError) {
+          setPendingAgencyRows(agencyRows);
+          setAgencySaveError(agencyErrorText(agencyError));
+          reloadCatalogOnUnknown(agencyError);
+          return;
+        }
+      }
+      finishSaved();
     } catch (error) {
       if (SERVER_ROW_ERROR_CODES.has(error?.code)) {
         // Lô ghi là nguyên tử: chưa có gì được lưu. Lỗi dòng của server nghĩa là cache đã cũ —
@@ -307,7 +432,13 @@ export default function ImportListDialog({ open, onClose, onSaved }) {
             <p className="text-sm text-ds-text-primary">{copy.importDialog.emptyFile}</p>
           ) : null}
 
-          {rawRows !== null && rawRows.length > 0 ? (
+          {catalogGateNeeded ? (
+            <p className="text-sm font-medium text-ds-text-primary" role="alert">
+              {copy.importDialog.catalogLoadError}
+            </p>
+          ) : null}
+
+          {!catalogGateNeeded && rawRows !== null && rawRows.length > 0 ? (
             <>
               <p className="text-sm font-medium text-ds-text-primary">
                 <span>{fillCopyTemplate(copy.importDialog.validHeading, { n: valid.length })}</span>
@@ -318,6 +449,7 @@ export default function ImportListDialog({ open, onClose, onSaved }) {
                     handoverCount: counts.handover,
                     unchangedCount: counts.unchanged,
                   })}
+                  {agencyUpdateCount > 0 ? fillCopyTemplate(copy.importDialog.agencyCount, { count: agencyUpdateCount }) : ""}
                 </span>
               </p>
 
@@ -326,7 +458,7 @@ export default function ImportListDialog({ open, onClose, onSaved }) {
                   <table className="w-full border-collapse text-sm">
                     <thead>
                       <tr>
-                        {[copy.importDialog.columns.line, copy.importDialog.columns.mst, copy.importDialog.columns.persons, copy.importDialog.columns.from, copy.importDialog.columns.result].map(
+                        {[copy.importDialog.columns.line, copy.importDialog.columns.mst, copy.importDialog.columns.persons, copy.importDialog.columns.agency, copy.importDialog.columns.from, copy.importDialog.columns.result].map(
                           (column) => (
                             <th
                               key={column}
@@ -346,6 +478,9 @@ export default function ImportListDialog({ open, onClose, onSaved }) {
                             {row.mst}
                           </td>
                           <td className="border-b border-ds-border-subtle px-2.5 py-1">{personsText(row)}</td>
+                          <td className="border-b border-ds-border-subtle px-2.5 py-1">
+                            {Array.isArray(row.agencyLabels) ? row.agencyLabels.join(", ") : ""}
+                          </td>
                           <td className="border-b border-ds-border-subtle px-2.5 py-1 whitespace-nowrap tabular-nums">
                             {row.from ? displayDate(row.from) : copy.panel.range.fromStart}
                           </td>
@@ -388,13 +523,26 @@ export default function ImportListDialog({ open, onClose, onSaved }) {
               {saveError}
             </div>
           ) : null}
+
+          {agencySaveError ? (
+            <div
+              className="rounded-md border border-ds-destructive/40 bg-ds-destructive-soft px-3 py-2 text-sm text-ds-destructive"
+              role="alert"
+            >
+              {agencySaveError}
+            </div>
+          ) : null}
         </div>
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onClose?.()} disabled={saving}>
             {copy.importDialog.cancel}
           </Button>
-          {rawRows !== null && valid.length > 0 ? (
+          {pendingAgencyRows ? (
+            <Button type="button" onClick={handleAgencyRetry} disabled={saving}>
+              {saving ? copy.importDialog.saving : copy.importDialog.retryAgency}
+            </Button>
+          ) : rawRows !== null && valid.length > 0 ? (
             <Button type="button" onClick={handleSave} disabled={saving}>
               {saving ? copy.importDialog.saving : saveLabel}
             </Button>

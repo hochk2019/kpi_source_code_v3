@@ -54,6 +54,7 @@ export function buildMSTAssignmentExportRows({
       STT: index + 1,
       MST: item?.mst || "",
       "Công ty": item?.company || "",
+      "Đại lý": Array.isArray(item?.agency?.agents) ? item.agency.agents.join(", ") : "",
       "Người phụ trách Nhập": item?.person_import || "",
       "Người phụ trách Xuất": item?.person_export || "",
       "Tổ đội": item?.team || "",

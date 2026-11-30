@@ -11,6 +11,7 @@ describe("headerAliases", () => {
     expect(headerAliases.mst).toContain("mã số thuế");
     expect(headerAliases.effective_from).toContain("áp dụng từ ngày");
     expect(headerAliases.status).toContain("trạng thái");
+    expect(headerAliases.agency).toEqual(expect.arrayContaining(["đại lý", "đại lý hq", "đại lý hải quan", "dai ly", "dai ly hq", "agency"]));
   });
 });
 

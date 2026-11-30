@@ -50,6 +50,7 @@ export const headerAliases = {
   ],
   effective_to: ["effective_to", "đến hết ngày", "den het ngay", "apply_to", "effective to"],
   status: ["status", "trạng thái", "trang thai", "ghi chu trang thai", "tinh trang"],
+  agency: ["đại lý", "dai ly", "agency", "đại lý hq", "dai ly hq", "đại lý hải quan", "dai ly hai quan"],
 };
 
 export const toISO = (value) => {

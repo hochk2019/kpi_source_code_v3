@@ -18,7 +18,10 @@ const mocks = vi.hoisted(() => ({
   getTeamRoster: vi.fn(),
   subscribeTeamRoster: vi.fn(),
   getMSTMap: vi.fn(),
+  getHQAgencies: vi.fn(),
+  upsertHQAgencies: vi.fn(),
   getMSTHistoryEntries: vi.fn(),
+  agencyCatalog: { items: [], loading: false, error: null, reload: vi.fn() },
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
   xlsx: {
     read: vi.fn(() => ({ SheetNames: ["Sheet1"], Sheets: { Sheet1: {} } })),
@@ -50,19 +53,27 @@ vi.mock("@/lib/store.js", () => ({
   getTeamRoster: mocks.getTeamRoster,
   subscribeTeamRoster: mocks.subscribeTeamRoster,
   getMSTMap: mocks.getMSTMap,
+  getHQAgencies: mocks.getHQAgencies,
+  upsertHQAgencies: mocks.upsertHQAgencies,
   getMSTHistoryEntries: mocks.getMSTHistoryEntries,
   MST_KEY: "mst_rows_v2",
   MST_HISTORY_KEY: "mst_history_v1",
+  HQ_KEY: "hq_agencies_v1",
 }));
 
 vi.mock("@/lib/loadXlsx.js", () => ({
   loadXlsx: vi.fn(async () => mocks.xlsx),
 }));
 
+vi.mock("@/components/hq-agency-catalog/useAgencyCatalog.js", () => ({
+  useAgencyCatalog: () => mocks.agencyCatalog,
+}));
+
 vi.mock("@/shared/toast", () => ({ toast: mocks.toast }));
 // Xác nhận quét MST phải đi qua dialog thật để kiểm copy và nhánh xác nhận/hủy.
 vi.unmock("@/hooks/useAppDialog.tsx");
 
+import { HqSaveStepError } from "@/lib/hqAgencies.js";
 import { AppDialogProvider } from "@/hooks/useAppDialog";
 import MstPeriodsTab from "@/components/mst-periods/MstPeriodsTab.jsx";
 
@@ -168,6 +179,12 @@ const setUrl = (url) => {
 beforeEach(() => {
   setUrl("/?tab=mst-hq");
   vi.clearAllMocks();
+  mocks.agencyCatalog.items = [
+    { id: "agency-fcl", taxCode: "0100000001", fullName: "Công ty TNHH FCL Việt Nam", shortName: "FCL", label: "FCL" },
+    { id: "agency-fc-logistics", taxCode: "", fullName: "Công ty FC Logistics", shortName: "FC LOGISTICS", label: "FC LOGISTICS" },
+  ];
+  mocks.agencyCatalog.loading = false;
+  mocks.agencyCatalog.error = null;
   mocks.getOverview.mockResolvedValue(buildOverview([makeItem()]));
   mocks.getDetail.mockResolvedValue({ mst: MST_HANDOVER, periods: [], gaps: [], history: [] });
   mocks.discover.mockResolvedValue({ found: 0, added: 0, skippedInvalid: 0, dryRun: true });
@@ -191,6 +208,8 @@ beforeEach(() => {
     cacheRow({ mst: MST_UNCHANGED, company: "Công ty Không Đổi" }),
   ]);
   mocks.getMSTHistoryEntries.mockReturnValue([]);
+  mocks.getHQAgencies.mockReturnValue([]);
+  mocks.upsertHQAgencies.mockResolvedValue({ rows: [] });
   mocks.xlsx.utils.sheet_to_json.mockReturnValue([]);
 });
 
@@ -445,6 +464,200 @@ describe("D6 Tools — nhập danh sách từ Excel", () => {
       expect(change.row.effective_from).toBe("2026-03-15");
     }
   });
+
+  it("ô Đại lý nhận MST và tên viết tắt, preview hiện nhãn chuẩn, lưu một lần upsert đúng thứ tự", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openImportDialog(user);
+    await uploadRows(user, dialog, [
+      sheetRow({ "Đại lý HQ": "0100000001; FC LOGISTICS" }),
+    ]);
+
+    await within(dialog).findByText("1 mới, 0 chuyển giao, 0 không đổi, 1 cập nhật đại lý");
+    expect(within(dialog).getByRole("columnheader", { name: "Đại lý" })).toBeTruthy();
+    expect(within(dialog).getByText("FCL, FC LOGISTICS")).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("button", { name: "Nhập 1 dòng" }));
+
+    await waitFor(() => expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.upsertHQAgencies).toHaveBeenCalledTimes(1));
+    const [rows, options] = mocks.upsertHQAgencies.mock.calls[0];
+    expect(options).toEqual(
+      expect.objectContaining({ detail: "Nhập danh sách MST từ Excel" }),
+    );
+    expect(options.actor).toBe("admin");
+    const added = rows.find((row) => row.mst === MST_NEW);
+    expect(added).toEqual(
+      expect.objectContaining({
+        company: "Công ty Từ File",
+        agents: ["FCL", "FC LOGISTICS"],
+      }),
+    );
+  });
+
+  it("cùng giai đoạn và cùng đại lý hiện có → không đổi, không ghi giai đoạn lẫn đại lý", async () => {
+    const user = userEvent.setup();
+    mocks.getHQAgencies.mockReturnValue([
+      { mst: MST_HANDOVER, company: "Công ty Playwright", agents: ["FCL"] },
+    ]);
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openImportDialog(user);
+    await uploadRows(user, dialog, [
+      sheetRow({
+        MST: MST_HANDOVER,
+        "Công ty": "Công ty Playwright",
+        "Người phụ trách Nhập": "Nguyễn Thị Hương",
+        "Người phụ trách Xuất": "Trần Văn Minh",
+        "Tổ đội": "Tổ 1",
+        "Áp dụng từ ngày": "01/01/2026",
+        "Đại lý": "fcl",
+      }),
+    ]);
+
+    await within(dialog).findByText("0 mới, 0 chuyển giao, 1 không đổi");
+    expect(within(dialog).queryByText(/cập nhật đại lý/)).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Nhập 1 dòng" }));
+
+    await waitFor(() => expect(mocks.toast.info).toHaveBeenCalledWith("Mọi dòng đều khớp giai đoạn hiện tại — chưa ghi gì.", { prefix: false }));
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(mocks.upsertHQAgencies).not.toHaveBeenCalled();
+  });
+
+  it("giai đoạn không đổi nhưng đại lý đổi → chỉ ghi đại lý, không gọi batch giai đoạn", async () => {
+    const user = userEvent.setup();
+    mocks.getHQAgencies.mockReturnValue([
+      { mst: MST_HANDOVER, company: "Công ty Playwright", agents: ["FCL"] },
+    ]);
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openImportDialog(user);
+    await uploadRows(user, dialog, [
+      sheetRow({
+        MST: MST_HANDOVER,
+        "Công ty": "Công ty Playwright",
+        "Người phụ trách Nhập": "Nguyễn Thị Hương",
+        "Người phụ trách Xuất": "Trần Văn Minh",
+        "Tổ đội": "Tổ 1",
+        "Áp dụng từ ngày": "01/01/2026",
+        "Đại lý": "FC LOGISTICS",
+      }),
+    ]);
+
+    await within(dialog).findByText("0 mới, 0 chuyển giao, 1 không đổi, 1 cập nhật đại lý");
+    await user.click(within(dialog).getByRole("button", { name: "Nhập 1 dòng" }));
+
+    await waitFor(() => expect(mocks.upsertHQAgencies).toHaveBeenCalledTimes(1));
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    const [rows] = mocks.upsertHQAgencies.mock.calls[0];
+    expect(rows.find((row) => row.mst === MST_HANDOVER)?.agents).toEqual(["FC LOGISTICS"]);
+    await waitFor(() =>
+      expect(mocks.toast.success).toHaveBeenCalledWith("Đã cập nhật đại lý cho 1 MST", { prefix: false }),
+    );
+  });
+
+  it("đại lý lạ trong cụm nhiều giá trị → chỉ dòng đó lỗi và nêu đúng token lạ", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openImportDialog(user);
+    await uploadRows(user, dialog, [
+      sheetRow({ MST: "0999000015", "Đại lý": "FCL, ABC" }),
+      sheetRow({ MST: "0999000016", "Đại lý": "FCL" }),
+    ]);
+
+    await within(dialog).findByText("1 dòng không nhập được");
+    expect(within(dialog).getByText('Dòng 2: không tìm thấy đại lý "ABC" trong danh mục')).toBeTruthy();
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(mocks.upsertHQAgencies).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole("button", { name: "Tiếp tục với 1 dòng hợp lệ" }));
+    await waitFor(() => expect(mocks.upsertHQAgencies).toHaveBeenCalledTimes(1));
+    const [rows] = mocks.upsertHQAgencies.mock.calls[0];
+    expect(rows.some((row) => row.mst === "0999000015")).toBe(false);
+    expect(rows.find((row) => row.mst === "0999000016")?.agents).toEqual(["FCL"]);
+  });
+
+  it("batch giai đoạn thành công nhưng upsert đại lý lỗi → giữ dialog và nút Lưu lại chỉ gọi lại phần đại lý", async () => {
+    const user = userEvent.setup();
+    mocks.upsertHQAgencies
+      .mockRejectedValueOnce(new Error("server bận"))
+      .mockResolvedValueOnce({ rows: [] });
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openImportDialog(user);
+    await uploadRows(user, dialog, [sheetRow({ "Đại lý": "fcl" })]);
+    await within(dialog).findByText("1 mới, 0 chuyển giao, 0 không đổi, 1 cập nhật đại lý");
+    await user.click(within(dialog).getByRole("button", { name: "Nhập 1 dòng" }));
+
+    await within(dialog).findByText("Đã nhập giai đoạn. Chưa lưu được đại lý: server bận");
+    expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1);
+    expect(mocks.upsertHQAgencies).toHaveBeenCalledTimes(1);
+
+    await user.click(within(dialog).getByRole("button", { name: "Lưu lại đại lý" }));
+    await waitFor(() => expect(mocks.upsertHQAgencies).toHaveBeenCalledTimes(2));
+    expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nhập danh sách từ Excel" })).toBeNull());
+  });
+
+  it("upsert đại lý bị từ chối hq_agency_unknown → giữ dialog, hiện lỗi server và nạp lại danh mục", async () => {
+    const user = userEvent.setup();
+    const unknownError = new Error('Đại lý "FCL" không còn trong danh mục');
+    unknownError.code = "hq_agency_unknown";
+    mocks.upsertHQAgencies.mockRejectedValueOnce(unknownError);
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openImportDialog(user);
+    await uploadRows(user, dialog, [sheetRow({ "Đại lý": "fcl" })]);
+    await within(dialog).findByText("1 mới, 0 chuyển giao, 0 không đổi, 1 cập nhật đại lý");
+    await user.click(within(dialog).getByRole("button", { name: "Nhập 1 dòng" }));
+
+    await within(dialog).findByText(/không còn trong danh mục/);
+    expect(screen.getByRole("dialog", { name: "Nhập danh sách từ Excel" })).toBeTruthy();
+    await waitFor(() => expect(mocks.agencyCatalog.reload).toHaveBeenCalled());
+  });
+
+  it("đại lý đã lưu nhưng bước kéo theo lỗi → thông báo không mâu thuẫn và vẫn cho lưu lại", async () => {
+    const user = userEvent.setup();
+    mocks.upsertHQAgencies
+      .mockRejectedValueOnce(new HqSaveStepError([{ step: "declarations", message: "server bận" }]))
+      .mockResolvedValueOnce({ rows: [] });
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openImportDialog(user);
+    await uploadRows(user, dialog, [sheetRow({ "Đại lý": "fcl" })]);
+    await within(dialog).findByText("1 mới, 0 chuyển giao, 0 không đổi, 1 cập nhật đại lý");
+    await user.click(within(dialog).getByRole("button", { name: "Nhập 1 dòng" }));
+
+    await within(dialog).findByText(/Đã lưu Đại lý HQ\. Chưa cập nhật được: Đại lý HQ trên tờ khai \(server bận\)/);
+    expect(within(dialog).queryByText(/Chưa lưu được đại lý/)).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Lưu lại đại lý" }));
+    await waitFor(() => expect(mocks.upsertHQAgencies).toHaveBeenCalledTimes(2));
+    expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1);
+  });
+
+  it("catalog chưa tải được mà file có ô đại lý → từ chối toàn bộ preview, không ghi gì", async () => {
+    const user = userEvent.setup();
+    mocks.agencyCatalog.loading = true;
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openImportDialog(user);
+    await uploadRows(user, dialog, [sheetRow({ "Đại lý": "fcl" })]);
+
+    await within(dialog).findByText("Không tải được danh mục đại lý. Thử lại sau.");
+    expect(within(dialog).queryByRole("button", { name: /Nhập \d+ dòng/ })).toBeNull();
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(mocks.upsertHQAgencies).not.toHaveBeenCalled();
+  });
 });
 
 describe("D6 Tools — xuất Excel/CSV", () => {
@@ -516,6 +729,29 @@ describe("D6 Tools — xuất Excel/CSV", () => {
     const dataset = mocks.xlsx.utils.json_to_sheet.mock.calls[0][0];
     const msts = [...new Set(dataset.map((row) => row.MST))].sort();
     expect(msts).toEqual([MST_HANDOVER, "0999000020"].sort());
+  });
+
+  it('xuất có cột "Đại lý" sau công ty với các nhãn binding nối bằng dấu phẩy', async () => {
+    const user = userEvent.setup();
+    mocks.getHQAgencies.mockReturnValue([
+      { mst: MST_HANDOVER, company: "Công ty binding", agents: ["FCL", "FC LOGISTICS"] },
+    ]);
+    mocks.getOverview.mockResolvedValue(
+      buildOverview([
+        makeItem({ agency: { agents: ["NHẦM-OVERVIEW"], company: "Công ty Playwright" } }),
+      ]),
+    );
+    renderTab();
+    await waitForRows();
+
+    await openToolsMenu(user);
+    await user.click(await screen.findByRole("menuitem", { name: "Xuất Excel (tất cả)" }));
+
+    await waitFor(() => expect(mocks.xlsx.writeFile).toHaveBeenCalledTimes(1));
+    const dataset = mocks.xlsx.utils.json_to_sheet.mock.calls[0][0];
+    const exported = dataset.find((row) => row.MST === MST_HANDOVER);
+    expect(exported["Đại lý"]).toBe("FCL, FC LOGISTICS");
+    expect(Object.keys(exported).slice(1, 4)).toEqual(["MST", "Công ty", "Đại lý"]);
   });
 });
 

@@ -130,7 +130,7 @@ export default function AssignDialog({
   const suggestedCompany = text(detail?.suggested?.company) || text(detail?.company) || text(overviewItem?.company);
   const initialCompany = isAgency ? currentAgencyCompany || suggestedCompany : suggestedCompany;
   const suggestedCatalogItem = suggestedAgency ? resolveAgencyToken(suggestedAgency, agencyItems) : null;
-  const initialAgencies = isAgency && currentAgencies.length > 0
+  const initialAgencies = currentAgencies.length > 0
     ? currentAgencies
     : suggestedCatalogItem
       ? [suggestedCatalogItem.label]
@@ -140,7 +140,7 @@ export default function AssignDialog({
   const [company, setCompany] = useState(showUnifiedPart ? initialCompany : "");
   const [agencies, setAgencies] = useState(showUnifiedPart ? initialAgencies : []);
   const agencyTouchedRef = useRef(false);
-  const suggestionAppliedRef = useRef(Boolean(suggestedCatalogItem) || !suggestedAgency);
+  const suggestionAppliedRef = useRef(Boolean(suggestedCatalogItem) || !suggestedAgency || currentAgencies.length > 0);
   const [personImport, setPersonImport] = useState({ name: "", team: "" });
   const [personExport, setPersonExport] = useState({ name: "", team: "" });
   const [fromMode, setFromMode] = useState(initialFromMode);
