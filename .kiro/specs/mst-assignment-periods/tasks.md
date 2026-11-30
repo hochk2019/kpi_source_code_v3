@@ -2,7 +2,7 @@
 
 > **Status 30/11/2026: ĐANG IMPLEMENT — nhóm A, B, C, D xong (D8 commit `bdd7fa8`).** Epic bead:
 > `cng-itgs`. Nhóm F (danh mục đại lý, R14) thêm ngày 30/11/2026 theo quyết định L6-L11 của Lan,
-> chạy trước nhóm E. F1-F4 xong. Next task: **F5**. Handoff đầy đủ: mục đầu tiên của `progress.md` và
+> chạy trước nhóm E. F1-F6 xong. Next task: **E1**. Handoff đầy đủ: mục đầu tiên của `progress.md` và
 > `task.md` (repo root).
 > Làm theo thứ tự đồ thị ở cuối file này.
 
@@ -866,7 +866,7 @@ code under test.
   - Verify: the D4 verify command of this file plus
     `tests/mstPeriodsAgencyMultiSelect.test.jsx`; `pnpm lint`; `pnpm run typecheck:frontend`.
 
-- [ ] **F5 "Gán MST": Excel import and export with the column "Đại lý"** (R14.7, T16).
+- [x] **F5 "Gán MST": Excel import and export with the column "Đại lý"** (R14.7, T16).
   Difficulty HIGH.
   - Files: edit `src/components/mst-assignment/model/importSheet.js` (alias key),
     `src/components/mst-periods/dialogs/ImportListDialog.jsx`, the export code of the menu
@@ -895,7 +895,7 @@ code under test.
   - Verify: `pnpm exec vitest run tests/mstPeriodsTools.test.jsx <the D6 import test files> --maxWorkers=2`;
     `pnpm lint`; `pnpm run typecheck:frontend`.
 
-- [ ] **F6 Downstream, removal of the old screen, real-stack check** (R14.9, R14.10, design
+- [x] **F6 Downstream, removal of the old screen, real-stack check** (R14.9, R14.10, design
   7A.7). Difficulty MEDIUM.
   - Steps:
     1. Rules editor options include the catalog labels (test first).

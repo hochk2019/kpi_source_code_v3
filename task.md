@@ -1,6 +1,14 @@
-# Handoff 2026-11-30 — F1-F4 xong (danh muc dai ly + chon dai ly o Gan MST) — tiep theo: F5, F6
+# Handoff 2026-12-01 — nhom F xong tron ven (F1-F6: danh muc dai ly + gan dai ly o Gan MST) — tiep theo: E1, E2
 
-**Active slice**: mst-assignment-periods nhom F. Con lai: F5 (import/export Gan MST co cot Dai ly) -> F6 (rules editor lay nhan tu danh muc, xoa man hinh cu, kiem tra stack that) -> E1 -> E2. Doc requirements R14 + design 7A truoc. **Cho Lan tra loi O1 (R14.10)**: to khai nhieu dai ly va quy tac KPI "loai tru giay phep theo dai ly" — de xuat loai tru khi bat ky dai ly nao cua to khai loai tru ma do; chi chan buoc 2 cua F6.
+**Active slice**: mst-assignment-periods nhom E. Con lai: E1 (nghiem thu trinh duyet — tao .cutover/accept-mst-periods-ui.mjs theo spec, build:safe roi chay tren test stack) -> E2 (cong cuoi + so sach, dong cng-wqrd). Doc lai muc E1/E2 trong tasks.md truoc khi lam. **Cho Lan tra loi O1 (R14.10)**: to khai nhieu dai ly va quy tac KPI "loai tru giay phep theo dai ly" — de xuat loai tru khi bat ky dai ly nao cua to khai loai tru ma do; hien chua lam (chi la buoc 2 cua F6, da bo qua dung spec). Test stack can chay du 3 thu: API 5001, UI 4180, forwarder 5000->5001 (pwsh .cutover/start-forward.ps1 — thieu no ung dung khong goi duoc API).
+
+## 5 dong tom tat F5 + F6
+
+- Done: F5 import/export Excel cot Dai ly trong Gan MST (commit 480114b); F6 rules editor goi y tu danh muc + xoa man hinh HQAgencyManager cu (commit f146d34); fix nho import danh muc (commit 3b64717).
+- Verify: nghiem thu stack that 4 script deu PASS (agency-catalog-api, mst-periods-api a/b/c, mst-import-agency-f5 11/11, hq-agency-catalog-ui 11/11); typecheck + lint exit 0; build:safe PASS; count DB truoc = sau.
+- Risk: check b.discoverDryRun da doi thanh data-driven (khong hardcode 24 nua); forwarder 5000 phai chay cung stack; migration 017 chay tay tren moi moi truong.
+- Decision: commit fix catalog tach rieng khoi F5/F6. Bead cng-itgs.11, cng-itgs.12 dong; cng-5tqo mo cho lich su gan dai ly trong panel.
+- Next: E1. Sau E2 con cac viec khac ngoai spec (bao cao Lan).
 
 ## 5 dong tom tat F3 + F4
 
