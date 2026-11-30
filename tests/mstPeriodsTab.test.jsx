@@ -149,6 +149,9 @@ describe("MstPeriodsTab — danh sách read-only (D2)", () => {
       "Thao tác",
     ]);
 
+    const thead = screen.getByRole("table").querySelector("thead");
+    expect(thead.className).toContain("bg-ds-surface-muted");
+
     const assignedRow = screen.getByRole("row", { name: /0101234567/ });
     expect(within(assignedRow).getByText("Công ty Playwright")).toBeTruthy();
     expect(within(assignedRow).getByText("Nguyễn Thị Hương")).toBeTruthy();

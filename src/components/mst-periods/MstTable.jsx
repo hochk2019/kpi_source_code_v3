@@ -168,7 +168,7 @@ export default function MstTable({
   return (
     <div className="overflow-x-auto rounded-md border border-ds-border-subtle bg-ds-surface-card">
       <table className="w-full border-collapse text-sm">
-        <thead>
+        <thead className="bg-ds-surface-muted">
           <tr>
             {canEdit ? (
               <th className="w-8 border-b border-ds-border-subtle px-2 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">
