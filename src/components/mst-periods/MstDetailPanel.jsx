@@ -15,6 +15,7 @@ import EditPeriodDialog from "./dialogs/EditPeriodDialog.jsx";
 import EndPeriodDialog from "./dialogs/EndPeriodDialog.jsx";
 import { rangeText, stateLabel, stateTone } from "./model/periodDisplay.js";
 import { buildDeleteChange } from "./model/periodChanges.js";
+import { MST_PERIODS_WRITE_SOURCE } from "./model/writeSource.js";
 import { isPeriodServerRefusal } from "./dialogs/assignSave.js";
 
 const copy = MST_PERIODS_COPY;
@@ -149,7 +150,7 @@ export default function MstDetailPanel({
       setDeleting(true);
       try {
         const built = buildDeleteChange(period);
-        await applyMstChanges(built.changes, { source: "mst-periods-delete" });
+        await applyMstChanges(built.changes, { source: MST_PERIODS_WRITE_SOURCE });
         await reloadAfterWrite();
         toast.success(copy.toasts.periodDeleted, { prefix: false });
       } catch (error) {

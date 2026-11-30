@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { applyMstChanges } from "@/lib/store.js";
 import { toast } from "@/shared/toast";
 import { buildEndChange } from "../model/periodChanges.js";
+import { MST_PERIODS_WRITE_SOURCE } from "../model/writeSource.js";
 import { MST_PERIODS_COPY } from "../mstPeriodsCopy.js";
 import { isPeriodServerRefusal } from "./assignSave.js";
 
@@ -38,7 +39,7 @@ export default function EndPeriodDialog({ open, period, onClose, onSaved, onRelo
 
     setSaving(true);
     try {
-      await applyMstChanges(built.changes, { source: "mst-periods-end" });
+      await applyMstChanges(built.changes, { source: MST_PERIODS_WRITE_SOURCE });
       await onSaved?.();
       toast.success(copy.toasts.periodEnded, { prefix: false });
       onClose?.();

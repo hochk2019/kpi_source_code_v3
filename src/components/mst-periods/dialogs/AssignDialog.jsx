@@ -15,6 +15,7 @@ import { classifyMst } from "@/lib/mstValidation.js";
 import { normalizeMST } from "@/lib/storeCoreHelpers.js";
 import { toast } from "@/shared/toast";
 import { buildHandoverChanges, dayBefore } from "../model/periodChanges.js";
+import { MST_PERIODS_WRITE_SOURCE } from "../model/writeSource.js";
 import { MST_PERIODS_COPY, fillCopyTemplate, handoverNoteText } from "../mstPeriodsCopy.js";
 import { isPeriodServerRefusal, saveAgencyBinding, saveUnifiedAssignment } from "./assignSave.js";
 
@@ -254,7 +255,7 @@ export default function AssignDialog({
         skipPersons: isAgency,
         changes: composed.changes,
         actor,
-        source: `mst-periods-${mode}`,
+        source: MST_PERIODS_WRITE_SOURCE,
         detail: title,
       });
 

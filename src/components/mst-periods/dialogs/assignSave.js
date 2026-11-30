@@ -1,4 +1,5 @@
 import { applyMstChanges, saveHQAgencyRow } from "@/lib/store.js";
+import { MST_PERIODS_WRITE_SOURCE } from "../model/writeSource.js";
 
 // Ghi tuần tự của unified assign dialog (design 6.2/T10): đại lý HQ trước qua write path
 // hq-agencies đang có (`saveHQAgencyRow`), rồi các thay đổi giai đoạn qua `applyMstChanges`.
@@ -47,7 +48,7 @@ export async function saveUnifiedAssignment({
   skipPersons = false,
   changes = [],
   actor = "system",
-  source = "mst-periods",
+  source = MST_PERIODS_WRITE_SOURCE,
   detail = "",
   saveAgency = saveHQAgencyRow,
   applyChanges = applyMstChanges,
