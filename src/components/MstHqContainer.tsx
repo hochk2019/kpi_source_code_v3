@@ -20,7 +20,6 @@ interface MstHqContainerProps {
 
 // Tab con của trang "Gán MST và Đại lý" (design 6.3): điều khiển bằng tham số URL `mstTab`
 // (mặc định `mst`). Tab "Lịch sử" đã bị xoá — lịch sử nằm trong panel của từng MST (R8.4).
-// MSTAssignment.tsx cũ vẫn còn trên disk nhưng không còn được render (xoá file ở task D7).
 const tabs = [
   { id: "mst", label: "Gán MST", icon: FileSpreadsheet },
   { id: "hq", label: "Đại lý HQ", icon: Building2 },

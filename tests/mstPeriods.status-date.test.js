@@ -6,7 +6,7 @@ import {
   computeStoredStatus,
   formatISODate,
   normalizeStatusLabel,
-} from "@/components/mst-assignment/model/statusDate.js";
+} from "@/components/mst-periods/model/statusDate.js";
 
 afterEach(() => {
   vi.restoreAllMocks();

@@ -32,6 +32,10 @@ const personSelection = (selection) => ({
   team: text(selection?.staffName) ? text(selection?.teamName) : "",
 });
 
+const PERIOD_COMPARE_FIELDS = ["mst", "company", "person_import", "person_export", "team", "effective_from", "effective_to", "status"];
+const samePeriodValues = (before, after) =>
+  PERIOD_COMPARE_FIELDS.every((field) => text(before?.[field]) === text(after?.[field]));
+
 /** Sửa nguyên một giai đoạn. Không optimistic update; khi 409 stale/conflict giữ nguyên giá trị người dùng đang nhập. */
 export default function EditPeriodDialog({ open, period, roster = null, onClose, onSaved, onReloadContext }) {
   const [personImport, setPersonImport] = useState({ name: period?.person_import || "", team: period?.team || "" });
@@ -46,14 +50,19 @@ export default function EditPeriodDialog({ open, period, roster = null, onClose,
     event.preventDefault();
     if (saving) return;
     setFormError("");
-    const built = buildEditChange(period, {
+    const nextPeriod = {
       ...period,
       person_import: personImport.name,
       person_export: personExport.name,
       team,
       effective_from: effectiveFrom,
       effective_to: effectiveTo,
-    });
+    };
+    if (samePeriodValues(period, nextPeriod)) {
+      onClose?.();
+      return;
+    }
+    const built = buildEditChange(period, nextPeriod);
     if (!built.ok) {
       setFormError(built.message);
       return;

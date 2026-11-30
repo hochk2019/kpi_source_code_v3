@@ -16,19 +16,19 @@
  * - BC-C2c: lưu một dòng thành công: alert ["Không thể lưu dòng này. Vui lòng thử lại sau."] (1.14).
  * - BC-C2d: lưu bảng lỗi: alert ["Lưu thành công!"] (1.13).
  */
-import { useState } from 'react';
-import { act, fireEvent, renderHook } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
 import { clearStorageCache, getItem, updateCachedItem } from '@/lib/storageClient.js';
 import useDataImporterColumnConfig from '@/components/dataImporter/useDataImporterColumnConfig.jsx';
 import { useKpiAdjustmentForm } from '@/components/kpi-adjustments/hooks/useKpiAdjustmentForm.js';
 import useRulesEditorWorkflow from '@/components/rules-editor/hooks/useRulesEditorWorkflow.js';
-import useMSTAssignmentRowCommitWorkspace from '@/components/mst-assignment/hooks/useMSTAssignmentRowCommitWorkspace.js';
-import useMSTAssignmentImportSaveWorkspace from '@/components/mst-assignment/hooks/useMSTAssignmentImportSaveWorkspace.js';
+import MstPeriodsTab from '@/components/mst-periods/MstPeriodsTab.jsx';
 import { createDefaultRuleSetV2 } from '../packages/domain/src/defaultRules.js';
 import { captureUnhandledRejections, flushAsync, preHandledReject } from './helpers/v4SavePathsHarness.js';
 import { bugIt } from './helpers/v4SavePathsFixedGroups.js';
+import { createMstAssignmentsFakeServer } from './helpers/mstAssignmentsFakeServer.js';
 
 const mocks = vi.hoisted(() => ({
   ...Object.fromEntries(
@@ -36,6 +36,16 @@ const mocks = vi.hoisted(() => ({
       'saveImportColumnConfig', 'getImportColumnConfig', 'subscribeImportColumnConfig', 'alert', 'confirm'].map((name) => [name, vi.fn()]),
   ),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+  mstPeriodsApi: {
+    getOverview: vi.fn(),
+    getDetail: vi.fn(),
+    previewReapply: vi.fn(),
+    applyReapply: vi.fn(),
+  },
+}));
+
+vi.mock('@/components/mst-periods/mstPeriodsApi.js', () => ({
+  createMstPeriodsApi: () => mocks.mstPeriodsApi,
 }));
 
 vi.mock('@/lib/store.js', async () => {
@@ -252,94 +262,138 @@ describe('BC-B Quy tắc KPI (mức hook)', () => {
   });
 });
 
-describe('BC-C2 Gán MST và Đại lý (mức hook)', () => {
-  const makeRowKey = (row) => `${row?.mst || ''}__${row?.effective_from || ''}__${row?.effective_to || ''}`;
-  const createRowState = (row, meta = {}) => ({
-    mst: String(row?.mst || '').replace(/\D/g, ''),
-    company: String(row?.company || '').trim(),
-    person_import: String(row?.person_import || '').trim(),
-    person_export: String(row?.person_export || '').trim(),
-    team: String(row?.team || '').trim(),
-    effective_from: row?.effective_from || '',
-    effective_to: row?.effective_to || '',
-    status: String(row?.status || '').trim(),
-    __originalKey: meta.originalKey ?? null,
-    __isNew: Boolean(meta.isNew),
-  });
+describe('BC-C2 Gán MST và Đại lý (mức màn hình MstPeriodsTab)', () => {
   const BASE_ROW = {
     mst: '0101234567', company: 'Công ty A', person_import: 'Phương', person_export: '', team: 'Team 1',
     effective_from: '2026-01-01', effective_to: '', status: 'Chưa gán nhân viên',
   };
-  const ORIGINAL_KEY = '0101234567__2026-01-01__';
+  const OVERVIEW_ITEM = {
+    mst: BASE_ROW.mst,
+    company: BASE_ROW.company,
+    state: 'partial',
+    missing: 'export',
+    current: {
+      effective_from: BASE_ROW.effective_from,
+      effective_to: BASE_ROW.effective_to,
+      person_import: BASE_ROW.person_import,
+      person_export: BASE_ROW.person_export,
+      team: BASE_ROW.team,
+    },
+    latest: {
+      effective_from: BASE_ROW.effective_from,
+      effective_to: BASE_ROW.effective_to,
+      person_import: BASE_ROW.person_import,
+      person_export: BASE_ROW.person_export,
+      team: BASE_ROW.team,
+    },
+    periodCount: 1,
+    origin: 'manual',
+    lastChangedAt: null,
+    lastChangedBy: null,
+    agency: null,
+    declarations: { total: 0, unassigned: 0, firstDate: null, lastDate: null },
+  };
+  const OVERVIEW = {
+    items: [OVERVIEW_ITEM],
+    counts: { total: 1, assigned: 0, partial: 1, pending: 0, expired: 0, conflict: 0 },
+    unassignedDeclarations: 0,
+    unknownTaxCodes: 0,
+    today: '2026-11-28',
+  };
+  const NO_REAPPLY_PREVIEW = {
+    total: 0,
+    willChange: 0,
+    unchanged: 0,
+    skippedNoAssignee: 0,
+    skippedReviewed: 0,
+    skippedManual: 0,
+    samples: [],
+  };
 
-  bugIt('C2')('BC-C2c Lưu một dòng: chờ kết quả, báo đã lưu khi máy chủ xác nhận', async () => {
-    const baseline = createRowState(BASE_ROW, { originalKey: ORIGINAL_KEY });
-    const changed = { ...baseline, person_export: 'Hạnh', status: 'Đã gán nhân viên' };
-    mocks.saveMSTRow.mockImplementation(async (row) => ({ ok: true, row, key: ORIGINAL_KEY, previousKey: ORIGINAL_KEY }));
-    const alertFn = vi.fn();
-    const { result } = renderHook(() => {
-      const [rows, setRows] = useState([changed]);
-      const [originalRows, setOriginalRows] = useState([baseline]);
-      const [, setRecentlyImportedKeys] = useState(new Set());
-      return {
-        rows,
-        ...useMSTAssignmentRowCommitWorkspace({
-          actor: 'admin',
-          createRowState,
-          isReadOnly: false,
-          makeRowKey,
-          normalizeStatusLabel: (value) => String(value || '').trim(),
-          normalizeStr: (value) => String(value || '').trim(),
-          originalRows,
-          refreshHistory: vi.fn(),
-          setOriginalRows,
-          setRecentlyImportedKeys,
-          setRows,
-          tidyMST: (value) => String(value || '').replace(/\D/g, ''),
-          alertFn,
-        }),
-      };
-    });
-    await act(async () => {
-      await result.current.commitRow(result.current.rows[0]);
-      await flushAsync();
-    });
+  const mstServer = createMstAssignmentsFakeServer();
+  let fetchSpy = null;
 
-    expect(mocks.saveMSTRow).toHaveBeenCalledTimes(1);
-    expect(texts(alertFn), JSON.stringify(texts(alertFn))).toContain('Đã lưu thay đổi cho dòng này.');
+  const readMstCache = () => JSON.parse(getItem('mst_rows_v2') || '[]');
+  const renderMstTab = (props = {}) => render(<MstPeriodsTab currentUser={{ username: 'admin' }} canEdit {...props} />);
+  const chooseStaff = async (user, dialog, label, name) => {
+    await user.click(within(dialog).getByRole('combobox', { name: label }));
+    await user.click(await screen.findByRole('option', { name: new RegExp(name) }));
+  };
+  const fillNewMstForm = async (user, dialog) => {
+    await user.type(within(dialog).getByLabelText('MST'), '0109999999');
+    await user.type(within(dialog).getByLabelText('Tên công ty'), 'Công ty Mới');
+    await chooseStaff(user, dialog, 'Phụ trách nhập', 'Phương');
+    await chooseStaff(user, dialog, 'Phụ trách xuất', 'Hạnh');
+    await user.click(within(dialog).getByRole('radio', { name: 'Chọn ngày' }));
+    fireEvent.change(within(dialog).getByLabelText('Ngày áp dụng'), { target: { value: '2026-07-01' } });
+  };
+
+  beforeEach(() => {
+    window.history.replaceState({}, '', '/?tab=mst-hq');
+    mstServer.reset([BASE_ROW]);
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init = {}) =>
+      mstServer.respond(url, init) ?? { ok: true, status: 200, json: async () => ({ ok: true }) },
+    );
+    mocks.mstPeriodsApi.getOverview.mockReset().mockResolvedValue(structuredClone(OVERVIEW));
+    mocks.mstPeriodsApi.getDetail.mockReset().mockRejectedValue(new Error('Không có chi tiết trong test này'));
+    mocks.mstPeriodsApi.previewReapply.mockReset().mockResolvedValue(structuredClone(NO_REAPPLY_PREVIEW));
+    mocks.mstPeriodsApi.applyReapply.mockReset().mockResolvedValue({ changed: 0 });
   });
 
-  bugIt('C2')('BC-C2d Lưu bảng lỗi: không báo "Lưu thành công!", báo "Lưu thất bại" kèm lý do', async () => {
-    const message = 'Bạn không có quyền cập nhật gán MST.';
-    const persistRows = vi.fn(() => preHandledReject(new Error(message)));
-    const alertFn = vi.fn();
-    const { result } = renderHook(() => {
-      const [rows, setRows] = useState([createRowState(BASE_ROW, { originalKey: ORIGINAL_KEY })]);
-      return useMSTAssignmentImportSaveWorkspace({
-        actor: 'admin',
-        applyFrom: '',
-        helpers: { createRowState, makeRowKey, findCell: (row, key) => row?.[key], normalizeStatusLabel: (v) => v, toISO: (v) => v },
-        isReadOnly: false,
-        refreshHistory: vi.fn(),
-        rows,
-        setOriginalRows: vi.fn(),
-        setRecentlyImportedKeys: vi.fn(),
-        setRows,
-        goToFirstPage: vi.fn(),
-        alertFn,
-        confirmFn: vi.fn(async () => true),
-        loadRows: () => [],
-        persistRows,
-      });
-    });
-    await act(async () => {
-      await result.current.onSave();
-      await flushAsync();
-    });
+  afterEach(() => {
+    cleanup();
+    fetchSpy?.mockRestore();
+    fetchSpy = null;
+  });
 
-    const alerts = texts(alertFn);
-    expect(persistRows).toHaveBeenCalledTimes(1);
-    expect(alerts).not.toContain('Lưu thành công!');
-    expect(alerts.some((text) => text.startsWith('Lưu thất bại') && text.includes(message))).toBe(true);
+  bugIt('C2')('BC-C2c Lưu MST qua dialog mới: chờ 2xx rồi cache mới đổi và báo đã thêm', async () => {
+    const user = userEvent.setup();
+    renderMstTab();
+    await screen.findByRole('button', { name: 'Thêm MST' });
+    await waitFor(() => expect(readMstCache()).toEqual(mstServer.state.rows));
+
+    await user.click(screen.getByRole('button', { name: 'Thêm MST' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm MST' });
+    await fillNewMstForm(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Thêm MST' }));
+
+    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Đã thêm MST 0109999999', { prefix: false }));
+    expect(mstServer.state.calls).toHaveLength(1);
+    expect(mstServer.state.calls[0]).toMatchObject({ method: 'POST', path: '/api/v4/mst-assignments/batch' });
+    expect(readMstCache()).toEqual(mstServer.state.rows);
+    expect(readMstCache()).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        mst: '0109999999',
+        company: 'Công ty Mới',
+        person_import: 'Phương',
+        person_export: 'Hạnh',
+        team: 'Team 1',
+        effective_from: '2026-07-01',
+      }),
+    ]));
+    expect(mocks.toast.error).not.toHaveBeenCalled();
+  });
+
+  bugIt('C2')('BC-C2d Lưu MST lỗi: cache giữ nguyên, giữ giá trị đã nhập và hiện lỗi tiếng Việt', async () => {
+    const user = userEvent.setup();
+    renderMstTab();
+    await screen.findByRole('button', { name: 'Thêm MST' });
+    await waitFor(() => expect(readMstCache()).toEqual(mstServer.state.rows));
+    const before = readMstCache();
+    mstServer.state.failWith = { status: 500, code: 'internal_error', message: 'boom' };
+
+    await user.click(screen.getByRole('button', { name: 'Thêm MST' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm MST' });
+    await fillNewMstForm(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Thêm MST' }));
+
+    await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith(MSG_500, { prefix: false }));
+    expect(mstServer.state.calls).toHaveLength(1);
+    expect(readMstCache()).toEqual(before);
+    expect(screen.getByRole('dialog', { name: 'Thêm MST' })).toBeTruthy();
+    expect(within(dialog).getByLabelText('MST')).toHaveValue('0109999999');
+    expect(within(dialog).getByLabelText('Tên công ty')).toHaveValue('Công ty Mới');
+    expect(within(dialog).getByLabelText('Ngày áp dụng')).toHaveValue('2026-07-01');
+    expect(mocks.toast.success).not.toHaveBeenCalled();
   });
 });

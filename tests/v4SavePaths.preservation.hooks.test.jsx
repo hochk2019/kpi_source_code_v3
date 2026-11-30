@@ -4,8 +4,8 @@
  *
  * Giả hàm ghi của lib bằng vi.fn; không import cờ nhóm. Mọi câu thông báo lấy từ lần chạy trên mã chưa sửa (HEAD e3e5e05).
  */
-import { useState } from 'react';
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clearStorageCache, updateCachedItem } from '@/lib/storageClient.js';
@@ -13,10 +13,10 @@ import { IMPORT_COLUMN_IDS } from '@/lib/importColumnConfig.js';
 import useDataImporterColumnConfig from '@/components/dataImporter/useDataImporterColumnConfig.jsx';
 import { useKpiAdjustmentForm } from '@/components/kpi-adjustments/hooks/useKpiAdjustmentForm.js';
 import useRulesEditorWorkflow from '@/components/rules-editor/hooks/useRulesEditorWorkflow.js';
-import useMSTAssignmentRowCommitWorkspace from '@/components/mst-assignment/hooks/useMSTAssignmentRowCommitWorkspace.js';
-import useMSTAssignmentImportSaveWorkspace from '@/components/mst-assignment/hooks/useMSTAssignmentImportSaveWorkspace.js';
+import MstPeriodsTab from '@/components/mst-periods/MstPeriodsTab.jsx';
 import { createDefaultRuleSetV2 } from '../packages/domain/src/defaultRules.js';
 import { flushAsync } from './helpers/v4SavePathsHarness.js';
+import { createMstAssignmentsFakeServer } from './helpers/mstAssignmentsFakeServer.js';
 
 const mocks = vi.hoisted(() => ({
   ...Object.fromEntries(
@@ -24,6 +24,16 @@ const mocks = vi.hoisted(() => ({
       'saveImportColumnConfig', 'getImportColumnConfig', 'subscribeImportColumnConfig', 'alert', 'confirm'].map((name) => [name, vi.fn()]),
   ),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+  mstPeriodsApi: {
+    getOverview: vi.fn(),
+    getDetail: vi.fn(),
+    previewReapply: vi.fn(),
+    applyReapply: vi.fn(),
+  },
+}));
+
+vi.mock('@/components/mst-periods/mstPeriodsApi.js', () => ({
+  createMstPeriodsApi: () => mocks.mstPeriodsApi,
 }));
 
 vi.mock('@/lib/store.js', async () => {
@@ -118,90 +128,133 @@ describe('PR-H Điểm KPI +/- (mức hook)', () => {
   });
 });
 
-describe('PR-H Gán MST và Đại lý (mức hook)', () => {
-  const makeRowKey = (row) => `${row?.mst || ''}__${row?.effective_from || ''}__${row?.effective_to || ''}`;
-  const createRowState = (row, meta = {}) => ({
-    mst: String(row?.mst || '').replace(/\D/g, ''),
-    company: String(row?.company || '').trim(),
-    person_import: String(row?.person_import || '').trim(),
-    person_export: String(row?.person_export || '').trim(),
-    team: String(row?.team || '').trim(),
-    effective_from: row?.effective_from || '',
-    effective_to: row?.effective_to || '',
-    status: String(row?.status || '').trim(),
-    __originalKey: meta.originalKey ?? null,
-    __isNew: Boolean(meta.isNew),
-  });
+describe('PR-H Gán MST và Đại lý (mức màn hình MstPeriodsTab)', () => {
   const BASE_ROW = {
     mst: '0101234567', company: 'Công ty A', person_import: 'Phương', person_export: 'Hạnh', team: 'Team 1',
     effective_from: '2026-01-01', effective_to: '', status: 'Đã gán nhân viên',
   };
-  const ORIGINAL_KEY = '0101234567__2026-01-01__';
+  const OVERVIEW_ITEM = {
+    mst: BASE_ROW.mst,
+    company: BASE_ROW.company,
+    state: 'assigned',
+    missing: null,
+    current: {
+      effective_from: BASE_ROW.effective_from,
+      effective_to: BASE_ROW.effective_to,
+      person_import: BASE_ROW.person_import,
+      person_export: BASE_ROW.person_export,
+      team: BASE_ROW.team,
+    },
+    latest: {
+      effective_from: BASE_ROW.effective_from,
+      effective_to: BASE_ROW.effective_to,
+      person_import: BASE_ROW.person_import,
+      person_export: BASE_ROW.person_export,
+      team: BASE_ROW.team,
+    },
+    periodCount: 1,
+    origin: 'manual',
+    lastChangedAt: null,
+    lastChangedBy: null,
+    agency: null,
+    declarations: { total: 0, unassigned: 0, firstDate: null, lastDate: null },
+  };
+  const DETAIL = {
+    mst: BASE_ROW.mst,
+    company: BASE_ROW.company,
+    state: 'assigned',
+    missing: null,
+    periods: [{
+      ...BASE_ROW,
+      origin: 'manual',
+      declarations: { total: 0, unassigned: 0, mismatch: 0 },
+    }],
+    gaps: [],
+    agency: null,
+    suggested: { agency: null, company: BASE_ROW.company },
+    history: [],
+  };
+  const OVERVIEW = {
+    items: [OVERVIEW_ITEM],
+    counts: { total: 1, assigned: 1, partial: 0, pending: 0, expired: 0, conflict: 0 },
+    unassignedDeclarations: 0,
+    unknownTaxCodes: 0,
+    today: '2026-11-28',
+  };
+  const NO_REAPPLY_PREVIEW = {
+    total: 0,
+    willChange: 0,
+    unchanged: 0,
+    skippedNoAssignee: 0,
+    skippedReviewed: 0,
+    skippedManual: 0,
+    samples: [],
+  };
 
-  function renderRowCommit({ isReadOnly, row }) {
-    const alertFn = vi.fn();
-    const baseline = createRowState(BASE_ROW, { originalKey: ORIGINAL_KEY });
-    const view = renderHook(() => {
-      const [rows, setRows] = useState([row(baseline)]);
-      const [originalRows, setOriginalRows] = useState([baseline]);
-      const [, setRecentlyImportedKeys] = useState(new Set());
-      return {
-        rows,
-        ...useMSTAssignmentRowCommitWorkspace({
-          actor: 'admin', createRowState, isReadOnly, makeRowKey,
-          normalizeStatusLabel: (value) => String(value || '').trim(),
-          normalizeStr: (value) => String(value || '').trim(),
-          originalRows, refreshHistory: vi.fn(), setOriginalRows, setRecentlyImportedKeys, setRows,
-          tidyMST: (value) => String(value || '').replace(/\D/g, ''),
-          alertFn,
-        }),
-      };
-    });
-    return { ...view, alertFn };
-  }
+  const mstServer = createMstAssignmentsFakeServer();
+  let fetchSpy = null;
 
-  it('PR-H3 chỉ đọc hoặc dòng không đổi: báo chặn, không gọi saveMSTRow', async () => {
-    const readOnly = renderRowCommit({ isReadOnly: true, row: (baseline) => ({ ...baseline, person_export: 'Lan' }) });
-    const unchanged = renderRowCommit({ isReadOnly: false, row: (baseline) => ({ ...baseline }) });
-    await act(async () => {
-      await readOnly.result.current.commitRow(readOnly.result.current.rows[0]);
-      await unchanged.result.current.commitRow(unchanged.result.current.rows[0]);
-      await flushAsync();
-    });
+  const renderMstTab = (props = {}) => render(<MstPeriodsTab currentUser={{ username: 'admin' }} canEdit {...props} />);
+  const waitForRow = async () => {
+    await waitFor(() => expect(screen.getByRole('row', { name: new RegExp(BASE_ROW.mst) })).toBeTruthy());
+  };
+  const openEditDialog = async (user) => {
+    await waitForRow();
+    await user.click(screen.getByRole('row', { name: new RegExp(BASE_ROW.mst) }));
+    const panel = await screen.findByRole('dialog', { name: new RegExp(BASE_ROW.mst) });
+    await within(panel).findByText('01/01/2026 → nay');
+    await user.click(within(panel).getByRole('button', { name: 'Sửa giai đoạn' }));
+    return screen.findByRole('dialog', { name: 'Sửa giai đoạn' });
+  };
 
-    expect(texts(readOnly.alertFn)).toEqual(['Bạn không có quyền cập nhật dòng này.']);
-    expect(texts(unchanged.alertFn)).toEqual(['Không có thay đổi mới để lưu.']);
-    expect(mocks.saveMSTRow).not.toHaveBeenCalled();
+  beforeEach(() => {
+    window.history.replaceState({}, '', '/?tab=mst-hq');
+    mstServer.reset([BASE_ROW]);
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init = {}) =>
+      mstServer.respond(url, init) ?? { ok: true, status: 200, json: async () => ({ ok: true }) },
+    );
+    mocks.mstPeriodsApi.getOverview.mockReset().mockResolvedValue(structuredClone(OVERVIEW));
+    mocks.mstPeriodsApi.getDetail.mockReset().mockImplementation(async () => structuredClone(DETAIL));
+    mocks.mstPeriodsApi.previewReapply.mockReset().mockResolvedValue(structuredClone(NO_REAPPLY_PREVIEW));
+    mocks.mstPeriodsApi.applyReapply.mockReset().mockResolvedValue({ changed: 0 });
   });
 
-  it('PR-H4 chỉ đọc: Lưu bảng bị chặn, không gọi persistRows', async () => {
-    const persistRows = vi.fn();
-    const alertFn = vi.fn();
-    const { result } = renderHook(() => {
-      const [rows, setRows] = useState([createRowState(BASE_ROW, { originalKey: ORIGINAL_KEY })]);
-      return useMSTAssignmentImportSaveWorkspace({
-        actor: 'nv.lan',
-        applyFrom: '',
-        helpers: { createRowState, makeRowKey, findCell: (row, key) => row?.[key], normalizeStatusLabel: (v) => v, toISO: (v) => v },
-        isReadOnly: true,
-        refreshHistory: vi.fn(),
-        rows,
-        setOriginalRows: vi.fn(),
-        setRecentlyImportedKeys: vi.fn(),
-        setRows,
-        goToFirstPage: vi.fn(),
-        alertFn,
-        confirmFn: vi.fn(async () => true),
-        loadRows: () => [],
-        persistRows,
-      });
-    });
-    await act(async () => {
-      await result.current.onSave();
-    });
+  afterEach(() => {
+    cleanup();
+    fetchSpy?.mockRestore();
+    fetchSpy = null;
+  });
 
-    expect(texts(alertFn)).toEqual(['Bạn không có quyền lưu bảng MST.']);
-    expect(persistRows).not.toHaveBeenCalled();
+  it('PR-H3 form sửa giai đoạn không đổi: đóng form mà không gửi request ghi', async () => {
+    const user = userEvent.setup();
+    renderMstTab();
+    const dialog = await openEditDialog(user);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu giai đoạn' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sửa giai đoạn' })).toBeNull());
+    expect(mstServer.state.calls).toHaveLength(0);
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+    expect(mocks.toast.error).not.toHaveBeenCalled();
+  });
+
+  it('PR-H4 người chỉ đọc: không có điều khiển ghi và không gửi request ghi', async () => {
+    const user = userEvent.setup();
+    renderMstTab({ canEdit: false });
+    await waitForRow();
+
+    expect(screen.queryByRole('button', { name: 'Thêm MST' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Gán cho MST' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Chuyển giao' })).toBeNull();
+
+    await user.click(screen.getByRole('row', { name: new RegExp(BASE_ROW.mst) }));
+    const panel = await screen.findByRole('dialog', { name: new RegExp(BASE_ROW.mst) });
+    await within(panel).findByText('01/01/2026 → nay');
+    expect(within(panel).queryByRole('button', { name: 'Sửa giai đoạn' })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Kết thúc giai đoạn' })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Xóa giai đoạn' })).toBeNull();
+    await flushAsync();
+    expect(mstServer.state.calls).toHaveLength(0);
   });
 });
 

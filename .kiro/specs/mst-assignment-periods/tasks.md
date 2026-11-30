@@ -640,7 +640,13 @@ create; print row counts before and after.
     4. Delete `src/components/MSTAssignment.tsx`, `src/hooks/useMSTQuickFilters.js` and its test
        if one exists, and under `src/components/mst-assignment/` everything except
        `table/PageSizeControl.jsx`, `model/importSheet.js`, `model/exportDataset.js`,
-       `model/rowIdentity.js`.
+       `model/rowIdentity.js`,
+       `hooks/useMSTAssignmentPageSize.js` (dependency of the kept PageSizeControl).
+       Exception clarified after the step-1 stop condition fired: `model/statusDate.js` is not kept
+       in place — MOVE it to `src/components/mst-periods/model/` (the new screen is its only
+       post-D7 consumer), update importers, and move its test `mstAssignment.status-date.test.js`
+       along under a fitting new name instead of deleting it; keep `mstAssignment.pagination.test.jsx`
+       since it tests the kept PageSizeControl+hook.
     5. Delete only these tests: `tests/mstAssignment.column-visibility.test.jsx`,
        `mstAssignment.column-widths.test.jsx`, `mstAssignment.company-name.test.jsx`,
        `mstAssignment.create-row-state.test.js`, `mstAssignment.displaySelectors.test.js`,

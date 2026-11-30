@@ -8,7 +8,7 @@ import React from 'react';
 
 
 
-import MSTAssignment from '@/components/MSTAssignment.tsx';
+import MstPeriodsTab from '@/components/mst-periods/MstPeriodsTab.jsx';
 
 import HQAgencyManager from '@/components/HQAgencyManager.tsx';
 
@@ -17,7 +17,7 @@ import ReportViewer from '@/components/ReportViewer.tsx';
 import AccountManager from '@/components/AccountManager.tsx';
 import { AppDialogProvider } from '@/hooks/useAppDialog.tsx';
 
-import { clearStorageCache, getItem as sharedGetItem, setItem as sharedSetItem } from '@/lib/storageClient.js';
+import { clearStorageCache, getItem as sharedGetItem, setItem as sharedSetItem, updateCachedItem } from '@/lib/storageClient.js';
 
 import { MST_KEY, MST_HISTORY_KEY, HQ_KEY, HQ_HISTORY_KEY, DECL_KEY, getMSTMap, getHQAgencies } from '@/lib/store.js';
 
@@ -180,9 +180,19 @@ vi.mock('@/components/shared/StaffCombobox.tsx', () => ({
   },
 }));
 
-const { mockAlert, mockConfirm } = vi.hoisted(() => ({
+const { mockAlert, mockConfirm, mstPeriodsApiMock } = vi.hoisted(() => ({
   mockAlert: vi.fn().mockResolvedValue(undefined),
-  mockConfirm: vi.fn().mockResolvedValue(true)
+  mockConfirm: vi.fn().mockResolvedValue(true),
+  mstPeriodsApiMock: {
+    getOverview: vi.fn(),
+    getDetail: vi.fn(),
+    previewReapply: vi.fn(),
+    applyReapply: vi.fn(),
+  },
+}));
+
+vi.mock('@/components/mst-periods/mstPeriodsApi.js', () => ({
+  createMstPeriodsApi: () => mstPeriodsApiMock,
 }));
 
 vi.mock('@/hooks/useAppDialog', () => ({
@@ -267,6 +277,71 @@ function ensureTestGlobals() {
 
 describe('Luồng quản trị – Gán MST', () => {
 
+  const assignedPeriod = {
+    effective_from: '2026-01-01',
+    effective_to: '',
+    person_import: 'Phương',
+    person_export: 'Hạnh',
+    team: 'Team 1',
+  };
+  const pendingPeriod = { effective_from: '', effective_to: '', person_import: '', person_export: '', team: '' };
+  const makeItem = (mst, company, state, period, overrides = {}) => ({
+    mst,
+    company,
+    state,
+    missing: null,
+    current: period,
+    latest: period,
+    periodCount: 1,
+    origin: 'manual',
+    lastChangedAt: null,
+    lastChangedBy: null,
+    agency: null,
+    declarations: { total: 0, unassigned: 0, firstDate: null, lastDate: null },
+    ...overrides,
+  });
+  const ASSIGNED_ITEM = makeItem('0101234567', 'Công ty Đã Gán', 'assigned', assignedPeriod);
+  const PENDING_ITEM = makeItem('0202020202', 'Công ty Chờ Gán', 'pending', pendingPeriod, { origin: 'import' });
+  const rowOf = (item) => ({
+    mst: item.mst,
+    company: item.company,
+    person_import: item.current.person_import,
+    person_export: item.current.person_export,
+    team: item.current.team,
+    effective_from: item.current.effective_from,
+    effective_to: item.current.effective_to,
+    status: item.state === 'assigned' ? 'Đã gán nhân viên' : 'Chưa gán nhân viên',
+  });
+  const makeOverview = (items) => ({
+    items,
+    counts: {
+      total: items.length,
+      assigned: items.filter((item) => item.state === 'assigned').length,
+      partial: items.filter((item) => item.state === 'partial').length,
+      pending: items.filter((item) => item.state === 'pending').length,
+      expired: 0,
+      conflict: 0,
+    },
+    unassignedDeclarations: 0,
+    unknownTaxCodes: 0,
+    today: '2026-11-28',
+  });
+  const NO_REAPPLY_PREVIEW = {
+    total: 0,
+    willChange: 0,
+    unchanged: 0,
+    skippedNoAssignee: 0,
+    skippedReviewed: 0,
+    skippedManual: 0,
+    samples: [],
+  };
+  const renderTab = (props = {}) =>
+    render(<AppDialogProvider><MstPeriodsTab canEdit currentUser={{ username: 'admin' }} {...props} /></AppDialogProvider>);
+  const chooseStaff = async (user, dialog, label, name) => {
+    await user.click(within(dialog).getByRole('combobox', { name: label }));
+    await user.click(await within(dialog).findByRole('option', { name: new RegExp(name) }));
+  };
+
   let alertMock;
   // đổi có chủ đích: v4-save-paths 8.22. Lưu gán MST đi qua API /api/v4/mst-assignments (máy chủ giả, lấy dữ liệu đang
   // lưu theo cache như khi chỉ có một trình duyệt làm việc), không còn PUT shared-sync.
@@ -281,14 +356,19 @@ describe('Luồng quản trị – Gán MST', () => {
 
     clearStorageCache();
 
-    sharedSetItem(MST_KEY, JSON.stringify([]));
+    mstServer.reset([rowOf(ASSIGNED_ITEM)]);
+    updateCachedItem(MST_KEY, mstServer.state.rows);
 
-    sharedSetItem(MST_HISTORY_KEY, JSON.stringify([]));
+    updateCachedItem(MST_HISTORY_KEY, []);
 
     alertMock = vi.fn();
 
     vi.stubGlobal('alert', alertMock);
-    mstServer.reset([]);
+    mstPeriodsApiMock.getOverview.mockReset().mockResolvedValue(makeOverview([ASSIGNED_ITEM]));
+    mstPeriodsApiMock.getDetail.mockReset().mockRejectedValue(new Error('Không có chi tiết trong test này'));
+    mstPeriodsApiMock.previewReapply.mockReset().mockResolvedValue(structuredClone(NO_REAPPLY_PREVIEW));
+    mstPeriodsApiMock.applyReapply.mockReset().mockResolvedValue({ changed: 0 });
+    window.history.replaceState({}, '', '/?tab=mst-hq');
     fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init = {}) => {
       if (/\/api\/v4\/mst-assignments\//.test(String(url))) mstServer.setRows(JSON.parse(sharedGetItem(MST_KEY) || '[]'));
       return mstServer.respond(url, init) ?? { ok: true, status: 200, json: async () => ({}), text: async () => '' };
@@ -308,166 +388,81 @@ describe('Luồng quản trị – Gán MST', () => {
 
 
 
-  it('thêm dòng mới và lưu vào bảng MST', async () => {
-
+  it('thêm MST mới qua dialog của tab mới và lưu qua API batch', async () => {
     const user = userEvent.setup();
+    renderTab();
 
-    render(<AppDialogProvider><MSTAssignment canEdit currentUser={{ username: 'admin' }} /></AppDialogProvider>);
+    await screen.findByRole('row', { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await user.click(screen.getByRole('button', { name: 'Thêm MST' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm MST' });
 
+    await user.type(within(dialog).getByLabelText('MST'), '0312345678');
+    await user.type(within(dialog).getByLabelText('Tên công ty'), 'Công ty Kim Liên');
+    await chooseStaff(user, dialog, 'Phụ trách nhập', 'Phương');
+    await chooseStaff(user, dialog, 'Phụ trách xuất', 'Hạnh');
+    await user.click(within(dialog).getByRole('radio', { name: 'Chọn ngày' }));
+    fireEvent.change(within(dialog).getByLabelText('Ngày áp dụng'), { target: { value: '2025-01-01' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Thêm MST' }));
 
-
-    await user.click(screen.getByRole('button', { name: /thêm mới/i }));
-    const addFormSubmit = await screen.findByRole('button', { name: /thêm vào danh sách/i });
-    const addForm = addFormSubmit.closest('form');
-    const addFormScope = within(addForm ?? document.body);
-
-    await user.type(addFormScope.getByLabelText('Mã số thuế'), '0312345678');
-
-    await user.type(addFormScope.getByLabelText('Tên công ty'), 'Công ty Kim Liên');
-
-    await user.type(addFormScope.getByLabelText('Tổ đội (tuỳ chọn)'), 'Tổ 1');
-
-    const importStaffCombobox = addFormScope.getByRole('combobox', { name: 'Người phụ trách Nhập' });
-    await user.click(importStaffCombobox);
-
-    await user.type(addFormScope.getByPlaceholderText('Tìm nhân viên Nhập'), 'Minh Trí');
-    await user.click(await addFormScope.findByText('Dùng giá trị "Minh Trí"'));
-
-    // Wait for import combobox to close before opening export combobox
-    await waitFor(() => expect(addFormScope.queryByText('Dùng giá trị "Minh Trí"')).not.toBeInTheDocument());
-
-    const exportStaffCombobox = addFormScope.getByRole('combobox', { name: 'Người phụ trách Xuất' });
-    await user.click(exportStaffCombobox);
-
-    await user.type(addFormScope.getByPlaceholderText('Tìm nhân viên Xuất'), 'Ngọc Hà');
-    await user.click(await addFormScope.findByText('Dùng giá trị "Ngọc Hà"'));
-
-    fireEvent.change(addFormScope.getByLabelText('Áp dụng từ ngày'), {
-      target: { value: '2025-01-01' },
-    });
-
-
-
-    await user.click(addFormSubmit);
-
-    await waitFor(() => expect(mockAlert).toHaveBeenCalledWith('Đã thêm vào danh sách. Bấm Lưu để ghi vào hệ thống.'));
-
-
-
-    await user.click(screen.getByRole('button', { name: /^lưu$/i }));
-
-    await waitFor(() => expect(mockAlert).toHaveBeenCalledWith('Lưu thành công!'));
-
-
-
-    const savedRows = getMSTMap();
-
-    expect(savedRows).toEqual(
-
-      expect.arrayContaining([
-
+    await waitFor(() => {
+      expect(getMSTMap()).toEqual(expect.arrayContaining([
         expect.objectContaining({
-
           mst: '0312345678',
-
           company: 'Công ty Kim Liên',
-
-          person_import: 'Minh Trí',
-
-          person_export: 'Ngọc Hà',
-
-          team: 'Tổ 1',
-
+          person_import: 'Phương',
+          person_export: 'Hạnh',
+          team: 'Team 1',
           effective_from: '2025-01-01',
-
         }),
+      ]));
+    });
 
-      ]),
-
-    );
-
-  }, 30000);
-
-  it('lọc danh sách theo trạng thái nhân viên từ bộ lọc lịch sử', async () => {
-
-    const user = userEvent.setup();
-
-    // Trang Gán MST nạp lại dữ liệu từ máy chủ khi mở, nên seed trực tiếp vào máy chủ giả;
-    // seed chỉ vào cache sẽ bị bản đọc từ máy chủ ghi đè trước khi render có dữ liệu.
-    mstServer.reset([
-      { mst: '0101010101', company: 'Công ty Đã Gán', person_import: 'Ngọc Trâm', person_export: 'Anh Khoa', team: 'Tổ A', effective_from: '2024-01-01' },
-      { mst: '0202020202', company: 'Công ty Chưa Gán', person_import: '', person_export: '', team: '', effective_from: '2024-01-01' },
+    const batchCalls = mstServer.state.calls.filter((call) => call.path === '/api/v4/mst-assignments/batch');
+    expect(batchCalls).toHaveLength(1);
+    expect(batchCalls[0].body.changes).toEqual([
+      {
+        op: 'create',
+        row: {
+          mst: '0312345678',
+          company: 'Công ty Kim Liên',
+          person_import: 'Phương',
+          person_export: 'Hạnh',
+          team: 'Team 1',
+          effective_from: '2025-01-01',
+          effective_to: '',
+          status: '',
+        },
+      },
     ]);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thêm MST' })).toBeNull());
+  }, 30000);
+  it('lọc danh sách theo trạng thái bằng strip số liệu của tab mới', async () => {
+    const user = userEvent.setup();
+    mstServer.reset([rowOf(ASSIGNED_ITEM), rowOf(PENDING_ITEM)]);
+    updateCachedItem(MST_KEY, mstServer.state.rows);
+    mstPeriodsApiMock.getOverview.mockResolvedValue(makeOverview([ASSIGNED_ITEM, PENDING_ITEM]));
 
-    // Seed history entries so the status-based history filter has data to work with.
-    // rowKey format: `${mst}__${effective_from}__${effective_to}`
-    mstServer.state.history = [
-      {
-        id: 'hist-1',
-        mst: '0101010101',
-        field: 'status',
-        from: 'Chưa gán nhân viên',
-        to: 'Đã gán nhân viên',
-        actor: 'admin',
-        timestamp: '2024-01-02T00:00:00.000Z',
-        rowKey: '0101010101__2024-01-01__',
-        type: 'update',
-        effective_from: '2024-01-01',
-        effective_to: '',
-      },
-      {
-        id: 'hist-2',
-        mst: '0202020202',
-        field: 'status',
-        from: 'Đã gán nhân viên',
-        to: 'Chưa gán nhân viên',
-        actor: 'admin',
-        timestamp: '2024-01-02T01:00:00.000Z',
-        rowKey: '0202020202__2024-01-01__',
-        type: 'update',
-        effective_from: '2024-01-01',
-        effective_to: '',
-      },
-    ];
-
-    // Hook lịch sử đọc store đồng bộ ngay khi mount; seed cùng một snapshot vào cache
-    // để mô phỏng phiên đã có dữ liệu trước khi mở trang. Server vẫn là nguồn khi trang refresh.
-    sharedSetItem(MST_KEY, JSON.stringify(mstServer.state.rows));
-    sharedSetItem(MST_HISTORY_KEY, JSON.stringify(mstServer.state.history));
-
-    render(<AppDialogProvider><MSTAssignment canEdit currentUser={{ username: 'admin' }} /></AppDialogProvider>);
+    renderTab();
 
     await waitFor(() => {
-
       expect(screen.getByText('Công ty Đã Gán')).toBeInTheDocument();
-
-      expect(screen.getByText('Công ty Chưa Gán')).toBeInTheDocument();
-
+      expect(screen.getByText('Công ty Chờ Gán')).toBeInTheDocument();
     });
 
-    const historyFilterSection = screen.getByText('Bộ lọc lịch sử thay đổi').closest('section');
-    const typeSelect = within(historyFilterSection ?? document.body).getByLabelText('Thao tác / Chuyển trạng thái');
-
-    await user.selectOptions(typeSelect, 'status:assigned');
+    await user.click(screen.getByRole('button', { name: /Lọc: Chờ gán/ }));
 
     await waitFor(() => {
-
-      expect(screen.getByText('Công ty Đã Gán')).toBeInTheDocument();
-
-      expect(screen.queryByText('Công ty Chưa Gán')).not.toBeInTheDocument();
-
-    });
-
-    await user.selectOptions(typeSelect, 'status:pending');
-
-    await waitFor(() => {
-
-      expect(screen.getByText('Công ty Chưa Gán')).toBeInTheDocument();
-
+      expect(screen.getByText('Công ty Chờ Gán')).toBeInTheDocument();
       expect(screen.queryByText('Công ty Đã Gán')).not.toBeInTheDocument();
-
     });
+    expect(new URLSearchParams(window.location.search).get('state')).toBe('pending');
 
+    await user.click(screen.getByRole('button', { name: /Lọc: Tất cả/ }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Công ty Đã Gán')).toBeInTheDocument();
+      expect(screen.getByText('Công ty Chờ Gán')).toBeInTheDocument();
+    });
   });
 
 });

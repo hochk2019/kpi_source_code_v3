@@ -15,7 +15,7 @@ import { loadXlsx } from "@/lib/loadXlsx.js";
 import { useAppDialog } from "@/hooks/useAppDialog";
 import { toast } from "@/shared/toast";
 import { buildMSTAssignmentExportRows } from "@/components/mst-assignment/model/exportDataset.js";
-import { computeStatusDisplay } from "@/components/mst-assignment/model/statusDate.js";
+import { computeStatusDisplay } from "./model/statusDate.js";
 import useMstOverview from "./useMstOverview.js";
 import { createMstPeriodsApi } from "./mstPeriodsApi.js";
 import MstNumbersStrip from "./MstNumbersStrip.jsx";
