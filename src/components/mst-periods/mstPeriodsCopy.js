@@ -62,6 +62,14 @@ export const MST_PERIODS_COPY = deepFreeze({
     assign: "Gán nhân viên",
     clear: "Bỏ chọn",
   },
+  rowActions: {
+    assign: "Gán cho MST",
+    handover: "Chuyển giao",
+  },
+  selection: {
+    row: "Chọn {mst}",
+    all: "Chọn tất cả",
+  },
   columns: {
     mst: "MST",
     company: "Công ty",
@@ -73,6 +81,7 @@ export const MST_PERIODS_COPY = deepFreeze({
     period: "Giai đoạn",
     declarations: "Tờ khai",
     agency: "Đại lý HQ",
+    actions: "Thao tác",
   },
   declarationsCell: {
     total: "{total}",
@@ -150,6 +159,7 @@ export const MST_PERIODS_COPY = deepFreeze({
       add: "Thêm MST",
       assign: "Gán nhân viên cho {n} MST",
       handover: "Chuyển giao MST {mst}",
+      agency: "Gán đại lý cho MST {mst}",
     },
     fields: {
       mst: "MST",
@@ -157,7 +167,18 @@ export const MST_PERIODS_COPY = deepFreeze({
       personImport: "Phụ trách nhập",
       personExport: "Phụ trách xuất",
       effectiveFrom: "Áp dụng từ",
+      agency: "Đại lý",
+      dateInput: "Ngày áp dụng",
     },
+    sections: {
+      persons: "Nhân viên phụ trách",
+      agency: "Đại lý HQ",
+      required: "(bắt buộc)",
+      optional: "(không bắt buộc)",
+    },
+    agencyHint: "gợi ý từ tờ khai",
+    agencyNote: "MST hết trạng thái \"Chờ gán\" khi đã có nhân viên. Có thể để trống đại lý và bổ sung sau.",
+    agencyOnlyNote: "Phần nhân viên phụ trách không thay đổi.",
     fromChoices: {
       beginning: "Từ đầu",
       firstDeclaration: "Từ tờ khai đầu tiên {date}",
@@ -165,11 +186,30 @@ export const MST_PERIODS_COPY = deepFreeze({
     },
     handoverNote: "Giai đoạn hiện tại ({names}) kết thúc ngày {date}. Giai đoạn mới bắt đầu ngày {date}.",
     retryAgency: "Thử lại phần đại lý",
+    cancel: "Hủy",
+    saving: "Đang lưu…",
+    errors: {
+      invalidMst: "Nhập MST gồm 10 hoặc 13 chữ số.",
+      fromRequired: "Chọn ngày bắt đầu áp dụng.",
+      agencyRequired: "Nhập tên đại lý hoặc bấm Hủy.",
+      refusalsHeading: "Không gán được {n} MST",
+    },
+  },
+  editPeriodDialog: {
+    title: "Sửa giai đoạn",
+    effectiveFrom: "Áp dụng từ",
+    effectiveTo: "Đến hết ngày",
+    emptyEnd: "Để trống nếu giai đoạn đang chạy.",
+  },
+  endPeriodDialog: {
+    title: "Kết thúc giai đoạn",
+    endDate: "Ngày kết thúc",
   },
   saveButtons: {
     add: "Thêm MST",
     assign: "Gán nhân viên",
     handover: "Chuyển giao",
+    agency: "Lưu đại lý",
     editPeriod: "Lưu giai đoạn",
     endPeriod: "Kết thúc giai đoạn",
   },
@@ -177,6 +217,7 @@ export const MST_PERIODS_COPY = deepFreeze({
     added: "Đã thêm MST {mst}",
     assigned: "Đã gán nhân viên cho {n} MST",
     handedOver: "Đã chuyển giao MST {mst}",
+    agencySaved: "Đã lưu đại lý cho MST {mst}",
     periodSaved: "Đã lưu giai đoạn",
     periodEnded: "Đã kết thúc giai đoạn",
     periodDeleted: "Đã xóa giai đoạn",

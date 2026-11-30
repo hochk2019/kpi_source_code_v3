@@ -6,8 +6,8 @@ import { stateLabel, stateTone } from "./model/periodDisplay.js";
 
 const copy = MST_PERIODS_COPY;
 
-// Bảng một hàng mỗi MST (R7.1), read-only ở D2/D3: không checkbox, không control ghi.
-// Hàng là nút mở panel (Enter/Space) qua param mst=; ref hàng được giữ để panel trả focus khi đóng.
+// Bảng một hàng mỗi MST (R7.1). Hàng là nút mở panel (Enter/Space) qua param mst=;
+// checkbox/action con tự xử lý keyboard/click nên keydown của chúng không được nổi thành mở panel.
 
 const TONE_CLASSES = {
   success: "bg-ds-success-soft text-ds-success-text border-ds-success/30",
@@ -43,13 +43,24 @@ function StateBadge({ item }) {
   );
 }
 
-function MstTableRow({ item, onOpenMst, registerRow }) {
+function MstTableRow({
+  item,
+  onOpenMst,
+  registerRow,
+  canEdit = true,
+  selected = false,
+  onToggleRow,
+  onAssignMst,
+  onHandoverMst,
+}) {
   const period = periodForDisplay(item);
   const declarations = item.declarations ?? { total: 0, unassigned: 0 };
   const agency = item.agency;
+  const hasPerson = Boolean(period?.person_import || period?.person_export);
 
   const open = () => onOpenMst?.(item.mst);
   const handleKeyDown = (event) => {
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       open();
@@ -68,6 +79,18 @@ function MstTableRow({ item, onOpenMst, registerRow }) {
         "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ds-accent-ring",
       )}
     >
+      {canEdit ? (
+        <td className="h-10 w-8 border-b border-ds-border-subtle px-2 whitespace-nowrap">
+          <input
+            type="checkbox"
+            aria-label={fillCopyTemplate(copy.selection.row, { mst: item.mst })}
+            checked={selected}
+            onClick={(event) => event.stopPropagation()}
+            onChange={(event) => onToggleRow?.(item.mst, event.target.checked)}
+            className="size-4 accent-ds-accent"
+          />
+        </td>
+      ) : null}
       <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap">{item.mst}</td>
       <td className="h-10 max-w-64 truncate border-b border-ds-border-subtle px-2.5" title={item.company ?? ""}>
         {item.company ?? <span className="text-ds-text-muted">{EMPTY_MARK}</span>}
@@ -109,17 +132,55 @@ function MstTableRow({ item, onOpenMst, registerRow }) {
           <span className="text-ds-text-muted">{copy.agency.empty}</span>
         )}
       </td>
+      {canEdit ? (
+        <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap">
+          <button
+            type="button"
+            className="text-sm font-medium text-ds-text-secondary hover:text-ds-text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring"
+            onClick={(event) => {
+              event.stopPropagation();
+              if (hasPerson) onHandoverMst?.(item);
+              else onAssignMst?.(item);
+            }}
+          >
+            {hasPerson ? copy.rowActions.handover : copy.rowActions.assign}
+          </button>
+        </td>
+      ) : null}
     </tr>
   );
 }
 
-export default function MstTable({ rows, onOpenMst, registerRow }) {
+export default function MstTable({
+  rows,
+  onOpenMst,
+  registerRow,
+  canEdit = true,
+  selectedMsts = [],
+  onToggleRow,
+  onToggleAll,
+  onAssignMst,
+  onHandoverMst,
+}) {
   const columns = copy.columns;
+  const selectedSet = new Set(selectedMsts);
+  const allSelected = rows.length > 0 && rows.every((item) => selectedSet.has(item.mst));
   return (
     <div className="overflow-x-auto rounded-md border border-ds-border-subtle bg-ds-surface-card">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr>
+            {canEdit ? (
+              <th className="w-8 border-b border-ds-border-subtle px-2 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">
+                <input
+                  type="checkbox"
+                  aria-label={copy.selection.all}
+                  checked={allSelected}
+                  onChange={(event) => onToggleAll?.(rows.map((item) => item.mst), event.target.checked)}
+                  className="size-4 accent-ds-accent"
+                />
+              </th>
+            ) : null}
             <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.mst}</th>
             <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.company}</th>
             <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.personImport}</th>
@@ -130,11 +191,24 @@ export default function MstTable({ rows, onOpenMst, registerRow }) {
             <th className="border-b border-ds-border-subtle px-2.5 py-1 text-right font-medium text-ds-text-secondary whitespace-nowrap">{columns.period}</th>
             <th className="border-b border-ds-border-subtle px-2.5 py-1 text-right font-medium text-ds-text-secondary whitespace-nowrap">{columns.declarations}</th>
             <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.agency}</th>
+            {canEdit ? (
+              <th className="border-b border-ds-border-subtle px-2.5 py-1 text-left font-medium text-ds-text-secondary whitespace-nowrap">{columns.actions}</th>
+            ) : null}
           </tr>
         </thead>
         <tbody className="[&>tr:last-child>td]:border-b-0">
           {rows.map((item) => (
-            <MstTableRow key={item.mst} item={item} onOpenMst={onOpenMst} registerRow={registerRow} />
+            <MstTableRow
+              key={item.mst}
+              item={item}
+              onOpenMst={onOpenMst}
+              registerRow={registerRow}
+              canEdit={canEdit}
+              selected={selectedSet.has(item.mst)}
+              onToggleRow={onToggleRow}
+              onAssignMst={onAssignMst}
+              onHandoverMst={onHandoverMst}
+            />
           ))}
         </tbody>
       </table>

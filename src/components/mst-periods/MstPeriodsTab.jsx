@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { getTeamRoster, subscribeTeamRoster } from "@/lib/store.js";
+import { toast } from "@/shared/toast";
 import useMstOverview from "./useMstOverview.js";
+import { createMstPeriodsApi } from "./mstPeriodsApi.js";
 import MstNumbersStrip from "./MstNumbersStrip.jsx";
 import MstToolbar from "./MstToolbar.jsx";
 import MstTable from "./MstTable.jsx";
 import MstDetailPanel from "./MstDetailPanel.jsx";
+import AssignDialog from "./dialogs/AssignDialog.jsx";
 import { filterItems } from "./model/periodDisplay.js";
 import { readMstPeriodsUrlState, writeMstPeriodsUrlState } from "./model/urlState.js";
 import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
@@ -13,9 +17,10 @@ import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
 const copy = MST_PERIODS_COPY;
 
 const DEFAULT_PAGE_SIZE = 25;
+const errorText = (error) => error?.message || String(error || "");
 
 // Tab Gán MST (design 6.1/6.5): strip số liệu, notice quét MST, toolbar, bảng, footer phân trang.
-// D3 thêm panel chi tiết read-only mở theo param `mst`; mọi control ghi vẫn disabled tới D4/D5/D6.
+// D3 thêm panel chi tiết mở theo param `mst`; D4 nối các dialog ghi, còn reapply/scan tới D5/D6.
 // Trạng thái lọc/panel sống trong URL (design 6.3); lọc và phân trang chạy trên trình duyệt qua filterItems của D1.
 
 const collectPeriods = (item) => [item?.current, item?.latest].filter(Boolean);
@@ -33,13 +38,20 @@ const buildOptions = (items, pick) => {
 };
 
 export default function MstPeriodsTab({ currentUser, canEdit = true }) {
-  void currentUser;
   // Bản thân object error không cần hiện: câu lỗi cố định của copy đã nói đủ việc và cách xử lý.
   const { status, data, reload } = useMstOverview();
+  const apiRef = useRef(null);
+  if (apiRef.current === null) apiRef.current = createMstPeriodsApi();
 
   const [urlState, setUrlState] = useState(() => readMstPeriodsUrlState(window.location.search));
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [assignDialogState, setAssignDialogState] = useState(null);
+  const [selectedMsts, setSelectedMsts] = useState([]);
+  const [panelReloadToken, setPanelReloadToken] = useState(0);
+  const [roster, setRoster] = useState(() => getTeamRoster());
   const rowRefs = useRef(new Map());
+
+  useEffect(() => subscribeTeamRoster((nextRoster) => setRoster(nextRoster)), []);
 
   useEffect(() => {
     const onPopState = () => setUrlState(readMstPeriodsUrlState(window.location.search));
@@ -73,6 +85,91 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
     [items],
   );
   const teamOptions = useMemo(() => buildOptions(items, (period) => [period.team]), [items]);
+  const agencyOptions = useMemo(() => {
+    const values = new Set();
+    for (const item of items) {
+      for (const agent of Array.isArray(item?.agency?.agents) ? item.agency.agents : []) {
+        if (agent) values.add(agent);
+      }
+    }
+    return [...values].sort((a, b) => a.localeCompare(b, "vi"));
+  }, [items]);
+
+  const handleOpenAddMst = useCallback(() => {
+    setAssignDialogState({ mode: "add" });
+  }, []);
+  const closeAssignDialog = useCallback(() => setAssignDialogState(null), []);
+  const handleExistingMst = useCallback(
+    (mst) => {
+      setAssignDialogState(null);
+      applyPatch({ mst });
+    },
+    [applyPatch],
+  );
+
+  const openAssignForMst = useCallback(
+    async (mst, mode) => {
+      try {
+        const detail = await apiRef.current.getDetail(mst);
+        const overviewItem = items.find((item) => item.mst === mst) ?? {
+          mst,
+          company: detail?.company || "",
+          declarations: { total: 0, unassigned: 0, firstDate: null },
+        };
+        setAssignDialogState({ mode, mst, overviewItem, detail });
+      } catch (error) {
+        toast.error(errorText(error), { prefix: false });
+      }
+    },
+    [items],
+  );
+
+  const handleRowAssign = useCallback((item) => openAssignForMst(item.mst, "assign"), [openAssignForMst]);
+  const handleRowHandover = useCallback((item) => openAssignForMst(item.mst, "handover"), [openAssignForMst]);
+
+  const toggleRowSelection = useCallback((mst, checked) => {
+    setSelectedMsts((current) => {
+      const next = new Set(current);
+      if (checked) next.add(mst);
+      else next.delete(mst);
+      return [...next];
+    });
+  }, []);
+  const toggleAllRows = useCallback((msts, checked) => {
+    setSelectedMsts((current) => {
+      const next = new Set(current);
+      for (const mst of msts) {
+        if (checked) next.add(mst);
+        else next.delete(mst);
+      }
+      return [...next];
+    });
+  }, []);
+  const clearSelection = useCallback(() => setSelectedMsts([]), []);
+  const openBulkAssign = useCallback(() => {
+    const selectedSet = new Set(selectedMsts);
+    const bulkItems = items.filter((item) => selectedSet.has(item.mst));
+    if (bulkItems.length > 0) setAssignDialogState({ mode: "bulk", bulkItems });
+  }, [items, selectedMsts]);
+
+  const handleAssignmentDataChanged = useCallback(async () => {
+    await reload();
+    if (urlState.mst) setPanelReloadToken((value) => value + 1);
+    clearSelection();
+  }, [reload, urlState.mst, clearSelection]);
+
+  const handleAssignmentReloadContext = useCallback(async () => {
+    await reload();
+    if (urlState.mst) setPanelReloadToken((value) => value + 1);
+    if (assignDialogState?.mst) {
+      const detail = await apiRef.current.getDetail(assignDialogState.mst);
+      setAssignDialogState((current) => (current ? { ...current, detail } : current));
+    }
+  }, [reload, urlState.mst, assignDialogState?.mst]);
+
+  const handlePanelDataChanged = useCallback(async () => {
+    await reload();
+  }, [reload]);
 
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize));
   const currentPage = Math.min(Math.max(1, urlState.page), pageCount);
@@ -148,8 +245,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
       <div className="rounded-md border border-ds-border-subtle bg-ds-surface-card px-4 py-10 text-center">
         <p className="text-sm text-ds-text-primary">{copy.empty.title}</p>
         {canEdit ? (
-          // TODO(D4/D6): mở dialog Thêm MST — hành động đến ở task sau, D2 chỉ read-only.
-          <Button type="button" disabled className="mt-3">
+          <Button type="button" className="mt-3" onClick={handleOpenAddMst}>
             {copy.empty.action}
           </Button>
         ) : null}
@@ -167,7 +263,28 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   } else {
     content = (
       <>
-        <MstTable rows={pageRows} onOpenMst={handleOpenMst} registerRow={registerMstRow} />
+        {canEdit && selectedMsts.length > 0 ? (
+          <div className="mb-2 flex flex-wrap items-center gap-3 rounded-md border border-ds-border-subtle bg-ds-surface-card px-3 py-2 text-sm text-ds-text-primary">
+            <span>{fillCopyTemplate(copy.bulkBar.selected, { n: selectedMsts.length })}</span>
+            <Button type="button" size="sm" className="ml-auto" onClick={openBulkAssign}>
+              {copy.bulkBar.assign}
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={clearSelection}>
+              {copy.bulkBar.clear}
+            </Button>
+          </div>
+        ) : null}
+        <MstTable
+          rows={pageRows}
+          onOpenMst={handleOpenMst}
+          registerRow={registerMstRow}
+          canEdit={canEdit}
+          selectedMsts={selectedMsts}
+          onToggleRow={toggleRowSelection}
+          onToggleAll={toggleAllRows}
+          onAssignMst={handleRowAssign}
+          onHandoverMst={handleRowHandover}
+        />
         <div className="flex flex-wrap items-center gap-3 pt-2.5 text-sm text-ds-text-secondary">
           <span className="tabular-nums">{fillCopyTemplate(copy.footer.total, { n: filteredItems.length })}</span>
           <span className="ml-auto tabular-nums">{fillCopyTemplate(copy.footer.perPage, { n: pageSize })}</span>
@@ -231,6 +348,8 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
         teamOptions={teamOptions}
         pageSize={pageSize}
         onPageSizeChange={handlePageSizeChange}
+        canEdit={canEdit}
+        onAddMst={handleOpenAddMst}
       />
 
       {content}
@@ -240,7 +359,32 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
           mst={urlState.mst}
           open
           canEdit={canEdit}
+          roster={roster}
+          reloadToken={panelReloadToken}
           onClose={handleClosePanel}
+          onDataChanged={handlePanelDataChanged}
+          onRequestAssign={openAssignForMst}
+        />
+      ) : null}
+
+      {assignDialogState ? (
+        <AssignDialog
+          key={`${assignDialogState.mode}-${assignDialogState.mst || "new"}`}
+          open
+          mode={assignDialogState.mode}
+          initialMst={assignDialogState.mst || ""}
+          overviewItem={assignDialogState.overviewItem || null}
+          detail={assignDialogState.detail || null}
+          bulkItems={assignDialogState.bulkItems || []}
+          roster={roster}
+          agencyOptions={agencyOptions}
+          existingMsts={items.map((item) => item.mst)}
+          actor={currentUser?.username || "system"}
+          loadDetail={(mst) => apiRef.current.getDetail(mst)}
+          onClose={closeAssignDialog}
+          onExistingMst={handleExistingMst}
+          onDataChanged={handleAssignmentDataChanged}
+          onReloadContext={handleAssignmentReloadContext}
         />
       ) : null}
     </div>

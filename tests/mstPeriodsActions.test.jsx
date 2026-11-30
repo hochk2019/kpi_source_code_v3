@@ -1,0 +1,826 @@
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+// Mock đúng boundary: đọc overview/detail qua API của tab, ghi qua store/shared toast.
+// Không mock component con để luồng dialog, roster combobox và confirm chạy như thật.
+const mocks = vi.hoisted(() => ({
+  getOverview: vi.fn(),
+  getDetail: vi.fn(),
+  applyMstChanges: vi.fn(),
+  saveHQAgencyRow: vi.fn(),
+  getTeamRoster: vi.fn(),
+  subscribeTeamRoster: vi.fn(),
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+}));
+
+vi.mock("@/components/mst-periods/mstPeriodsApi.js", () => ({
+  createMstPeriodsApi: () => ({
+    getOverview: mocks.getOverview,
+    getDetail: mocks.getDetail,
+  }),
+}));
+
+vi.mock("@/lib/store.js", () => ({
+  applyMstChanges: mocks.applyMstChanges,
+  saveHQAgencyRow: mocks.saveHQAgencyRow,
+  getTeamRoster: mocks.getTeamRoster,
+  subscribeTeamRoster: mocks.subscribeTeamRoster,
+}));
+
+vi.mock("@/shared/toast", () => ({ toast: mocks.toast }));
+// Test delete phải đi qua confirm thật để kiểm copy và nhánh hủy; setup chung mock hook này thành auto-confirm.
+vi.unmock("@/hooks/useAppDialog.tsx");
+
+import { AppDialogProvider } from "@/hooks/useAppDialog";
+import MstPeriodsTab from "@/components/mst-periods/MstPeriodsTab.jsx";
+
+const ROSTER = {
+  version: 1,
+  teams: [
+    {
+      id: "team-1",
+      name: "Tổ 1",
+      members: [
+        { id: "mem-1", name: "Nguyễn Thị Hương" },
+        { id: "mem-2", name: "Trần Văn Minh" },
+      ],
+    },
+    {
+      id: "team-2",
+      name: "Tổ 2",
+      members: [
+        { id: "mem-3", name: "Lê Thị Mai" },
+        { id: "mem-4", name: "Phạm Quốc Bảo" },
+      ],
+    },
+  ],
+};
+
+const ASSIGNED_ITEM = {
+  mst: "0101234567",
+  company: "Công ty Playwright",
+  state: "assigned",
+  missing: null,
+  current: {
+    effective_from: "2026-01-01",
+    effective_to: "",
+    person_import: "Nguyễn Thị Hương",
+    person_export: "Trần Văn Minh",
+    team: "Tổ 1",
+  },
+  latest: {
+    effective_from: "2026-01-01",
+    effective_to: "",
+    person_import: "Nguyễn Thị Hương",
+    person_export: "Trần Văn Minh",
+    team: "Tổ 1",
+  },
+  periodCount: 1,
+  origin: "manual",
+  lastChangedAt: "2026-11-20T08:00:00.000Z",
+  lastChangedBy: "admin",
+  agency: { agents: ["Đại lý A"], company: "Công ty Playwright" },
+  declarations: { total: 12, unassigned: 0, firstDate: "2026-01-05", lastDate: "2026-11-20" },
+};
+
+const PENDING_ITEM = {
+  mst: "0999000012",
+  company: "Công ty Chờ Gán",
+  state: "pending",
+  missing: null,
+  current: { effective_from: "", effective_to: "", person_import: "", person_export: "", team: "" },
+  latest: { effective_from: "", effective_to: "", person_import: "", person_export: "", team: "" },
+  periodCount: 1,
+  origin: "import",
+  lastChangedAt: null,
+  lastChangedBy: null,
+  agency: null,
+  declarations: { total: 3, unassigned: 3, firstDate: "2026-01-03", lastDate: "2026-02-01" },
+};
+
+const PENDING_ITEM_2 = {
+  ...PENDING_ITEM,
+  mst: "0999000013",
+  company: "Công ty Chờ Gán Hai",
+};
+
+const ASSIGNED_DETAIL = {
+  mst: ASSIGNED_ITEM.mst,
+  company: ASSIGNED_ITEM.company,
+  state: "assigned",
+  missing: null,
+  periods: [
+    {
+      mst: ASSIGNED_ITEM.mst,
+      company: ASSIGNED_ITEM.company,
+      person_import: "Nguyễn Thị Hương",
+      person_export: "Trần Văn Minh",
+      team: "Tổ 1",
+      effective_from: "2026-01-01",
+      effective_to: "",
+      status: "assigned",
+      origin: "manual",
+      declarations: { total: 12, unassigned: 0, mismatch: 0 },
+    },
+  ],
+  gaps: [],
+  agency: ASSIGNED_ITEM.agency,
+  suggested: { agency: null, company: ASSIGNED_ITEM.company },
+  history: [],
+};
+
+const makePendingDetail = (item) => ({
+  mst: item.mst,
+  company: item.company,
+  state: "pending",
+  missing: null,
+  periods: [
+    {
+      mst: item.mst,
+      company: item.company,
+      person_import: "",
+      person_export: "",
+      team: "",
+      effective_from: "",
+      effective_to: "",
+      status: "",
+      origin: "import",
+      declarations: { total: 3, unassigned: 3, mismatch: 0 },
+    },
+  ],
+  gaps: [],
+  agency: null,
+  suggested: { agency: "Đại lý Gợi Ý", company: item.company },
+  history: [],
+});
+
+const DETAILS = {
+  [ASSIGNED_ITEM.mst]: ASSIGNED_DETAIL,
+  [PENDING_ITEM.mst]: makePendingDetail(PENDING_ITEM),
+  [PENDING_ITEM_2.mst]: makePendingDetail(PENDING_ITEM_2),
+};
+
+const buildOverview = (overrides = {}) => ({
+  items: [ASSIGNED_ITEM, PENDING_ITEM, PENDING_ITEM_2],
+  counts: { total: 3, assigned: 1, partial: 0, pending: 2, expired: 0, conflict: 0 },
+  unassignedDeclarations: 6,
+  unknownTaxCodes: 0,
+  today: "2026-11-28",
+  ...overrides,
+});
+
+const setUrl = (url) => {
+  window.history.replaceState({}, "", url);
+};
+
+const searchParams = () => new URLSearchParams(window.location.search);
+
+beforeEach(() => {
+  setUrl("/?tab=mst-hq");
+  vi.clearAllMocks();
+  mocks.getOverview.mockResolvedValue(buildOverview());
+  mocks.getDetail.mockImplementation(async (mst) => {
+    const detail = DETAILS[mst];
+    if (!detail) throw new Error(`Không có chi tiết test cho ${mst}`);
+    return structuredClone(detail);
+  });
+  mocks.applyMstChanges.mockResolvedValue({ rows: [] });
+  mocks.saveHQAgencyRow.mockResolvedValue({ ok: true });
+  mocks.getTeamRoster.mockReturnValue(ROSTER);
+  mocks.subscribeTeamRoster.mockReturnValue(() => {});
+});
+
+afterEach(cleanup);
+
+const renderTab = (props = {}) =>
+  render(
+    <AppDialogProvider>
+      <MstPeriodsTab currentUser={{ username: "admin" }} canEdit {...props} />
+    </AppDialogProvider>,
+  );
+
+const waitForRows = async () => {
+  await waitFor(() => {
+    expect(screen.getByRole("row", { name: /0101234567/ })).toBeTruthy();
+  });
+};
+
+const chooseStaff = async (user, dialog, label, name) => {
+  await user.click(within(dialog).getByRole("combobox", { name: label }));
+  await user.click(await screen.findByRole("option", { name: new RegExp(name) }));
+};
+
+describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
+  it("Thêm MST mới với hai người, ngày và đại lý → lưu đại lý trước rồi một create, toast và tải lại overview", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("button", { name: "Thêm MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Thêm MST" });
+
+    await user.type(within(dialog).getByLabelText("MST"), "0109999999");
+    await user.type(within(dialog).getByLabelText("Tên công ty"), "Công ty Mới");
+    await chooseStaff(user, dialog, "Phụ trách nhập", "Nguyễn Thị Hương");
+    await chooseStaff(user, dialog, "Phụ trách xuất", "Trần Văn Minh");
+    await user.click(within(dialog).getByRole("radio", { name: "Chọn ngày" }));
+    fireEvent.change(within(dialog).getByLabelText("Ngày áp dụng"), { target: { value: "2026-07-01" } });
+    await user.type(within(dialog).getByLabelText("Đại lý"), "Đại lý Hoàng Long");
+
+    await user.click(within(dialog).getByRole("button", { name: "Thêm MST" }));
+
+    await waitFor(() => {
+      expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.saveHQAgencyRow).toHaveBeenCalledTimes(1);
+    expect(mocks.saveHQAgencyRow).toHaveBeenCalledWith(
+      {
+        mst: "0109999999",
+        company: "Công ty Mới",
+        agents: ["Đại lý Hoàng Long"],
+      },
+      expect.objectContaining({ actor: "admin" }),
+    );
+    expect(mocks.saveHQAgencyRow.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.applyMstChanges.mock.invocationCallOrder[0],
+    );
+
+    const [changes] = mocks.applyMstChanges.mock.calls[0];
+    expect(changes).toEqual([
+      {
+        op: "create",
+        row: {
+          mst: "0109999999",
+          company: "Công ty Mới",
+          person_import: "Nguyễn Thị Hương",
+          person_export: "Trần Văn Minh",
+          team: "Tổ 1",
+          effective_from: "2026-07-01",
+          effective_to: "",
+          status: "",
+        },
+      },
+    ]);
+    expect(mocks.toast.success).toHaveBeenCalledWith("Đã thêm MST 0109999999", { prefix: false });
+    expect(mocks.getOverview).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Thêm MST" })).toBeNull();
+    });
+  });
+
+  it("Thêm MST với đại lý để trống → không ghi agency, chỉ applyMstChanges", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("button", { name: "Thêm MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Thêm MST" });
+    await user.type(within(dialog).getByLabelText("MST"), "0109999998");
+    await user.type(within(dialog).getByLabelText("Tên công ty"), "Công ty Không Đại Lý");
+    await chooseStaff(user, dialog, "Phụ trách nhập", "Nguyễn Thị Hương");
+    await user.click(within(dialog).getByRole("button", { name: "Thêm MST" }));
+
+    await waitFor(() => expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1));
+    expect(mocks.saveHQAgencyRow).not.toHaveBeenCalled();
+    const [changes] = mocks.applyMstChanges.mock.calls[0];
+    expect(changes).toHaveLength(1);
+    expect(changes[0].op).toBe("create");
+    expect(changes[0].row.person_import).toBe("Nguyễn Thị Hương");
+  });
+
+  it("Thêm MST đã có trong danh sách → không request, đóng dialog và mở panel của MST đó", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("button", { name: "Thêm MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Thêm MST" });
+    await user.type(within(dialog).getByLabelText("MST"), ASSIGNED_ITEM.mst);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Thêm MST" })).toBeNull();
+    });
+    expect(searchParams().get("mst")).toBe(ASSIGNED_ITEM.mst);
+    expect(await screen.findByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) })).toBeTruthy();
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(mocks.saveHQAgencyRow).not.toHaveBeenCalled();
+  });
+
+  it("Gán cho MST chờ từ row action, chọn Từ đầu → update giai đoạn chờ H3 và ghi agency gợi ý", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(PENDING_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Gán cho MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 1 MST" });
+
+    expect(within(dialog).queryByLabelText("MST")).toBeNull();
+    expect(within(dialog).getByLabelText("Đại lý")).toHaveValue("Đại lý Gợi Ý");
+    expect(within(dialog).getByRole("radio", { name: "Từ tờ khai đầu tiên 03/01/2026" })).toBeTruthy();
+    await chooseStaff(user, dialog, "Phụ trách nhập", "Lê Thị Mai");
+    await user.click(within(dialog).getByRole("radio", { name: "Từ đầu" }));
+    await user.click(within(dialog).getByRole("button", { name: "Gán nhân viên" }));
+
+    await waitFor(() => expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1));
+    expect(mocks.saveHQAgencyRow).toHaveBeenCalledWith(
+      expect.objectContaining({ mst: PENDING_ITEM.mst, agents: ["Đại lý Gợi Ý"] }),
+      expect.objectContaining({ actor: "admin" }),
+    );
+    const [changes] = mocks.applyMstChanges.mock.calls[0];
+    expect(changes).toHaveLength(1);
+    expect(changes[0].op).toBe("update");
+    expect(changes[0].key).toEqual({ mst: PENDING_ITEM.mst, effective_from: "", effective_to: "" });
+    expect(changes[0].row).toMatchObject({
+      person_import: "Lê Thị Mai",
+      person_export: "",
+      team: "Tổ 2",
+      effective_from: "",
+    });
+    expect(mocks.toast.success).toHaveBeenCalledWith("Đã gán nhân viên cho 1 MST", { prefix: false });
+  });
+
+  it("agency save lỗi nhưng persons save thành công → inline lỗi, retry chỉ gọi lại agency", async () => {
+    const user = userEvent.setup();
+    mocks.saveHQAgencyRow.mockRejectedValueOnce(new Error("Không ghi được đại lý"));
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(PENDING_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Gán cho MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 1 MST" });
+    await chooseStaff(user, dialog, "Phụ trách xuất", "Trần Văn Minh");
+    await user.click(within(dialog).getByRole("button", { name: "Gán nhân viên" }));
+
+    expect(await within(dialog).findByText("Không ghi được đại lý")).toBeTruthy();
+    expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1);
+    expect(mocks.saveHQAgencyRow).toHaveBeenCalledTimes(1);
+
+    await user.click(within(dialog).getByRole("button", { name: "Thử lại phần đại lý" }));
+
+    await waitFor(() => expect(mocks.saveHQAgencyRow).toHaveBeenCalledTimes(2));
+    expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Gán nhân viên cho 1 MST" })).toBeNull();
+    });
+    expect(mocks.toast.success).toHaveBeenCalledWith("Đã gán nhân viên cho 1 MST", { prefix: false });
+  });
+
+  it("agency và persons cùng lỗi → không hiện retry riêng phần đại lý vì persons chưa được lưu", async () => {
+    const user = userEvent.setup();
+    mocks.saveHQAgencyRow.mockRejectedValueOnce(new Error("Không ghi được đại lý"));
+    mocks.applyMstChanges.mockRejectedValueOnce(
+      Object.assign(new Error("Giai đoạn bị chồng ngày"), { code: "mst_period_overlap", status: 409 }),
+    );
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(PENDING_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Gán cho MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 1 MST" });
+    await chooseStaff(user, dialog, "Phụ trách xuất", "Trần Văn Minh");
+    await user.click(within(dialog).getByRole("button", { name: "Gán nhân viên" }));
+
+    expect(await within(dialog).findByText("Không ghi được đại lý")).toBeTruthy();
+    expect(await within(dialog).findByText("Giai đoạn bị chồng ngày")).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Thử lại phần đại lý" })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Gán nhân viên" })).toBeEnabled();
+  });
+
+  it("agency đã lưu nhưng persons bị 409 overlap → inline server message, retry không ghi lại agency", async () => {
+    const user = userEvent.setup();
+    const overlap = Object.assign(new Error("Giai đoạn bị chồng ngày"), {
+      code: "mst_period_overlap",
+      status: 409,
+    });
+    mocks.applyMstChanges.mockRejectedValueOnce(overlap).mockResolvedValueOnce({ rows: [] });
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(PENDING_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Gán cho MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 1 MST" });
+    await chooseStaff(user, dialog, "Phụ trách nhập", "Lê Thị Mai");
+    await user.click(within(dialog).getByRole("button", { name: "Gán nhân viên" }));
+
+    expect(await within(dialog).findByText("Giai đoạn bị chồng ngày")).toBeTruthy();
+    expect(mocks.saveHQAgencyRow).toHaveBeenCalledTimes(1);
+    expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1);
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.getOverview).toHaveBeenCalledTimes(2));
+    expect(mocks.getDetail.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(within(dialog).getByLabelText("Đại lý")).toHaveValue("Đại lý Gợi Ý");
+
+    await user.click(within(dialog).getByRole("button", { name: "Gán nhân viên" }));
+
+    await waitFor(() => expect(mocks.applyMstChanges).toHaveBeenCalledTimes(2));
+    expect(mocks.saveHQAgencyRow).toHaveBeenCalledTimes(1);
+    expect(mocks.toast.success).toHaveBeenCalledWith("Đã gán nhân viên cho 1 MST", { prefix: false });
+  });
+
+  it("Gán đại lý từ panel của MST đã có người → chỉ ghi agency, không đụng phần nhân viên", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) }));
+    const panel = await screen.findByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await within(panel).findByText("01/01/2026 → nay");
+    await user.click(within(panel).getByRole("button", { name: "Gán đại lý…" }));
+
+    const dialog = await screen.findByRole("dialog", { name: `Gán đại lý cho MST ${ASSIGNED_ITEM.mst}` });
+    expect(within(dialog).queryByRole("combobox", { name: "Phụ trách nhập" })).toBeNull();
+    expect(within(dialog).queryByRole("radio", { name: "Từ đầu" })).toBeNull();
+    expect(within(dialog).getByLabelText("Đại lý")).toHaveValue("Đại lý A");
+    expect(within(dialog).getByText(/Phần nhân viên phụ trách không thay đổi/)).toBeTruthy();
+
+    await user.clear(within(dialog).getByLabelText("Đại lý"));
+    await user.type(within(dialog).getByLabelText("Đại lý"), "Đại lý Mới");
+    await user.click(within(dialog).getByRole("button", { name: "Lưu đại lý" }));
+
+    await waitFor(() => expect(mocks.saveHQAgencyRow).toHaveBeenCalledTimes(1));
+    expect(mocks.saveHQAgencyRow).toHaveBeenCalledWith(
+      expect.objectContaining({ mst: ASSIGNED_ITEM.mst, agents: ["Đại lý Mới"] }),
+      expect.objectContaining({ actor: "admin" }),
+    );
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(mocks.toast.success).toHaveBeenCalledWith(`Đã lưu đại lý cho MST ${ASSIGNED_ITEM.mst}`, { prefix: false });
+  });
+
+  it("Gán nhân viên bulk cho 2 MST chờ → một batch 2 update, không agency write, toast đúng số", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("checkbox", { name: `Chọn ${PENDING_ITEM.mst}` }));
+    await user.click(screen.getByRole("checkbox", { name: `Chọn ${PENDING_ITEM_2.mst}` }));
+    await user.click(screen.getByRole("button", { name: "Gán nhân viên" }));
+    const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 2 MST" });
+
+    expect(within(dialog).queryByLabelText("Đại lý")).toBeNull();
+    expect(within(dialog).queryByLabelText("Tên công ty")).toBeNull();
+    await chooseStaff(user, dialog, "Phụ trách nhập", "Nguyễn Thị Hương");
+    await user.click(within(dialog).getByRole("button", { name: "Gán nhân viên" }));
+
+    await waitFor(() => expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1));
+    expect(mocks.saveHQAgencyRow).not.toHaveBeenCalled();
+    const [changes] = mocks.applyMstChanges.mock.calls[0];
+    expect(changes).toHaveLength(2);
+    expect(changes.map((change) => change.op)).toEqual(["update", "update"]);
+    expect(changes.map((change) => change.row.mst)).toEqual([PENDING_ITEM.mst, PENDING_ITEM_2.mst]);
+    expect(mocks.toast.success).toHaveBeenCalledWith("Đã gán nhân viên cho 2 MST", { prefix: false });
+  });
+
+  it("bulk có một MST bị từ chối → liệt kê refusal trong dialog và không gửi batch nào", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("checkbox", { name: `Chọn ${ASSIGNED_ITEM.mst}` }));
+    await user.click(screen.getByRole("checkbox", { name: `Chọn ${PENDING_ITEM.mst}` }));
+    await user.click(screen.getByRole("button", { name: "Gán nhân viên" }));
+    const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 2 MST" });
+    await chooseStaff(user, dialog, "Phụ trách nhập", "Nguyễn Thị Hương");
+    await user.click(within(dialog).getByRole("button", { name: "Gán nhân viên" }));
+
+    expect(await within(dialog).findByText("Không gán được 1 MST")).toBeTruthy();
+    expect(within(dialog).getByText(new RegExp(`${ASSIGNED_ITEM.mst}: Chọn ngày bắt đầu áp dụng`))).toBeTruthy();
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(mocks.saveHQAgencyRow).not.toHaveBeenCalled();
+  });
+
+  it("Chuyển giao từ 01/07/2026 → note đúng người và 30/06/2026, request update rồi create H2, ẩn công ty/đại lý", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Chuyển giao" }));
+    const dialog = await screen.findByRole("dialog", { name: `Chuyển giao MST ${ASSIGNED_ITEM.mst}` });
+
+    expect(within(dialog).queryByLabelText("Tên công ty")).toBeNull();
+    expect(within(dialog).queryByLabelText("Đại lý")).toBeNull();
+    expect(within(dialog).queryByRole("radio", { name: "Từ đầu" })).toBeNull();
+    expect(within(dialog).queryByRole("radio", { name: /Từ tờ khai đầu tiên/ })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("Ngày áp dụng"), { target: { value: "2026-07-01" } });
+    await chooseStaff(user, dialog, "Phụ trách nhập", "Lê Thị Mai");
+
+    expect(
+      within(dialog).getByText(/Giai đoạn hiện tại \(Nguyễn Thị Hương, Trần Văn Minh\) kết thúc ngày 30\/06\/2026/),
+    ).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Chuyển giao" }));
+
+    await waitFor(() => expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1));
+    const [changes] = mocks.applyMstChanges.mock.calls[0];
+    expect(changes.map((change) => change.op)).toEqual(["update", "create"]);
+    expect(changes[0].row.effective_to).toBe("2026-06-30");
+    expect(changes[1].row).toMatchObject({
+      mst: ASSIGNED_ITEM.mst,
+      company: ASSIGNED_ITEM.company,
+      person_import: "Lê Thị Mai",
+      team: "Tổ 2",
+      effective_from: "2026-07-01",
+    });
+    expect(mocks.saveHQAgencyRow).not.toHaveBeenCalled();
+    expect(mocks.toast.success).toHaveBeenCalledWith(`Đã chuyển giao MST ${ASSIGNED_ITEM.mst}`, { prefix: false });
+  });
+
+  it("Chuyển giao đúng ngày bắt đầu giai đoạn đang chạy → H4 trong dialog và không request", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Chuyển giao" }));
+    const dialog = await screen.findByRole("dialog", { name: `Chuyển giao MST ${ASSIGNED_ITEM.mst}` });
+    fireEvent.change(within(dialog).getByLabelText("Ngày áp dụng"), { target: { value: "2026-01-01" } });
+    await chooseStaff(user, dialog, "Phụ trách nhập", "Lê Thị Mai");
+    await user.click(within(dialog).getByRole("button", { name: "Chuyển giao" }));
+
+    expect(
+      await within(dialog).findByText(/Giai đoạn hiện tại cũng bắt đầu ngày 01\/01\/2026/),
+    ).toBeTruthy();
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole("button", { name: "Chuyển giao" })).toBeEnabled();
+  });
+
+  it("server trả 409 mst_period_overlap → inline message, giữ fields, tải lại overview và không toast", async () => {
+    const user = userEvent.setup();
+    const overlap = Object.assign(new Error("Giai đoạn mới chồng với giai đoạn hiện có"), {
+      code: "mst_period_overlap",
+      status: 409,
+    });
+    mocks.applyMstChanges.mockRejectedValueOnce(overlap);
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Chuyển giao" }));
+    const dialog = await screen.findByRole("dialog", { name: `Chuyển giao MST ${ASSIGNED_ITEM.mst}` });
+    fireEvent.change(within(dialog).getByLabelText("Ngày áp dụng"), { target: { value: "2026-07-01" } });
+    await chooseStaff(user, dialog, "Phụ trách nhập", "Lê Thị Mai");
+    await user.click(within(dialog).getByRole("button", { name: "Chuyển giao" }));
+
+    expect(await within(dialog).findByText("Giai đoạn mới chồng với giai đoạn hiện có")).toBeTruthy();
+    expect(within(dialog).getByLabelText("Ngày áp dụng")).toHaveValue("2026-07-01");
+    await waitFor(() => expect(mocks.getOverview).toHaveBeenCalledTimes(2));
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+    expect(mocks.toast.error).not.toHaveBeenCalled();
+  });
+
+  it("server trả 409 mst_row_stale → inline message, giữ giá trị fields, tải lại overview, không toast", async () => {
+    const user = userEvent.setup();
+    const stale = Object.assign(new Error("Dòng đã bị người khác sửa"), {
+      code: "mst_row_stale",
+      status: 409,
+    });
+    mocks.applyMstChanges.mockRejectedValueOnce(stale);
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Chuyển giao" }));
+    const dialog = await screen.findByRole("dialog", { name: `Chuyển giao MST ${ASSIGNED_ITEM.mst}` });
+    fireEvent.change(within(dialog).getByLabelText("Ngày áp dụng"), { target: { value: "2026-07-01" } });
+    await chooseStaff(user, dialog, "Phụ trách nhập", "Lê Thị Mai");
+    await user.click(within(dialog).getByRole("button", { name: "Chuyển giao" }));
+
+    expect(await within(dialog).findByText("Dòng đã bị người khác sửa")).toBeTruthy();
+    expect(within(dialog).getByLabelText("Ngày áp dụng")).toHaveValue("2026-07-01");
+    await waitFor(() => expect(mocks.getOverview).toHaveBeenCalledTimes(2));
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+    expect(mocks.toast.error).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: `Chuyển giao MST ${ASSIGNED_ITEM.mst}` })).toBeTruthy();
+  });
+
+  it("network error khi lưu → toast lỗi và dialog vẫn mở", async () => {
+    const user = userEvent.setup();
+    mocks.applyMstChanges.mockRejectedValueOnce(new Error("network down"));
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Chuyển giao" }));
+    const dialog = await screen.findByRole("dialog", { name: `Chuyển giao MST ${ASSIGNED_ITEM.mst}` });
+    fireEvent.change(within(dialog).getByLabelText("Ngày áp dụng"), { target: { value: "2026-07-01" } });
+    await chooseStaff(user, dialog, "Phụ trách nhập", "Lê Thị Mai");
+    await user.click(within(dialog).getByRole("button", { name: "Chuyển giao" }));
+
+    await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith("network down", { prefix: false }));
+    expect(screen.getByRole("dialog", { name: `Chuyển giao MST ${ASSIGNED_ITEM.mst}` })).toBeTruthy();
+    expect(mocks.getOverview).toHaveBeenCalledTimes(1);
+  });
+
+  it("Sửa giai đoạn đổi người xuất → update đúng row và toast Đã lưu giai đoạn", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) }));
+    const panel = await screen.findByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await within(panel).findByText("01/01/2026 → nay");
+    fireEvent.click(within(panel).getByRole("button", { name: "Sửa giai đoạn" }));
+    const dialog = await screen.findByRole("dialog", { name: "Sửa giai đoạn" });
+
+    await chooseStaff(user, dialog, "Phụ trách xuất", "Lê Thị Mai");
+    await user.click(within(dialog).getByRole("button", { name: "Lưu giai đoạn" }));
+
+    await waitFor(() => expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1));
+    const [changes] = mocks.applyMstChanges.mock.calls[0];
+    expect(changes).toHaveLength(1);
+    expect(changes[0].op).toBe("update");
+    expect(changes[0].row).toMatchObject({
+      mst: ASSIGNED_ITEM.mst,
+      person_import: "Nguyễn Thị Hương",
+      person_export: "Lê Thị Mai",
+      team: "Tổ 1",
+      effective_from: "2026-01-01",
+      effective_to: "",
+    });
+    expect(mocks.toast.success).toHaveBeenCalledWith("Đã lưu giai đoạn", { prefix: false });
+  });
+
+  it("Sửa giai đoạn bị 409 stale → inline message, giữ giá trị đã nhập và tải lại detail/overview", async () => {
+    const user = userEvent.setup();
+    const stale = Object.assign(new Error("Dòng đã bị người khác sửa"), {
+      code: "mst_row_stale",
+      status: 409,
+    });
+    mocks.applyMstChanges.mockRejectedValueOnce(stale);
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) }));
+    const panel = await screen.findByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await within(panel).findByText("01/01/2026 → nay");
+    fireEvent.click(within(panel).getByRole("button", { name: "Sửa giai đoạn" }));
+    const dialog = await screen.findByRole("dialog", { name: "Sửa giai đoạn" });
+
+    await chooseStaff(user, dialog, "Phụ trách xuất", "Lê Thị Mai");
+    await user.click(within(dialog).getByRole("button", { name: "Lưu giai đoạn" }));
+
+    expect(await within(dialog).findByText("Dòng đã bị người khác sửa")).toBeTruthy();
+    expect(within(dialog).getByRole("combobox", { name: "Phụ trách xuất" }).textContent).toContain("Lê Thị Mai");
+    await waitFor(() => expect(mocks.getDetail).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.getOverview).toHaveBeenCalledTimes(2));
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+    expect(mocks.toast.error).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Sửa giai đoạn" })).toBeTruthy();
+  });
+
+  it("Kết thúc giai đoạn với một ngày → update effective_to và toast Đã kết thúc giai đoạn", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) }));
+    const panel = await screen.findByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await within(panel).findByText("01/01/2026 → nay");
+    fireEvent.click(within(panel).getByRole("button", { name: "Kết thúc giai đoạn" }));
+    const dialog = await screen.findByRole("dialog", { name: "Kết thúc giai đoạn" });
+
+    fireEvent.change(within(dialog).getByLabelText("Ngày kết thúc"), { target: { value: "2026-11-30" } });
+    await user.click(within(dialog).getByRole("button", { name: "Kết thúc giai đoạn" }));
+
+    await waitFor(() => expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1));
+    const [changes] = mocks.applyMstChanges.mock.calls[0];
+    expect(changes).toHaveLength(1);
+    expect(changes[0].op).toBe("update");
+    expect(changes[0].row.effective_to).toBe("2026-11-30");
+    expect(mocks.toast.success).toHaveBeenCalledWith("Đã kết thúc giai đoạn", { prefix: false });
+  });
+
+  it("Kết thúc giai đoạn để trống ngày → báo phải chọn ngày và không gửi request", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) }));
+    const panel = await screen.findByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await within(panel).findByText("01/01/2026 → nay");
+    fireEvent.click(within(panel).getByRole("button", { name: "Kết thúc giai đoạn" }));
+    const dialog = await screen.findByRole("dialog", { name: "Kết thúc giai đoạn" });
+
+    await user.click(within(dialog).getByRole("button", { name: "Kết thúc giai đoạn" }));
+
+    expect(await within(dialog).findByText("Chọn ngày kết thúc.")).toBeTruthy();
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole("button", { name: "Kết thúc giai đoạn" })).toBeEnabled();
+  });
+
+  it("Xóa giai đoạn được xác nhận → gửi delete change và toast Đã xóa giai đoạn", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) }));
+    const panel = await screen.findByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    fireEvent.click(within(panel).getByRole("button", { name: "Xóa giai đoạn" }));
+
+    const confirmDialog = await screen.findByRole("alertdialog");
+    expect(confirmDialog.textContent).toContain(`Xóa giai đoạn 01/01/2026 → nay của MST ${ASSIGNED_ITEM.mst}?`);
+    expect(confirmDialog.textContent).toContain("Lịch sử thay đổi vẫn được giữ.");
+    await user.click(within(confirmDialog).getByRole("button", { name: "Xóa giai đoạn" }));
+
+    await waitFor(() => expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1));
+    const [changes] = mocks.applyMstChanges.mock.calls[0];
+    expect(changes).toHaveLength(1);
+    expect(changes[0].op).toBe("delete");
+    expect(changes[0].key).toEqual({ mst: ASSIGNED_ITEM.mst, effective_from: "2026-01-01", effective_to: "" });
+    expect(mocks.toast.success).toHaveBeenCalledWith("Đã xóa giai đoạn", { prefix: false });
+  });
+
+  it("Xóa giai đoạn bị 409 stale → toast lỗi và tải lại detail/overview", async () => {
+    const user = userEvent.setup();
+    const stale = Object.assign(new Error("Dòng đã bị người khác sửa"), {
+      code: "mst_row_stale",
+      status: 409,
+    });
+    mocks.applyMstChanges.mockRejectedValueOnce(stale);
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) }));
+    const panel = await screen.findByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await within(panel).findByText("01/01/2026 → nay");
+    fireEvent.click(within(panel).getByRole("button", { name: "Xóa giai đoạn" }));
+    const confirmDialog = await screen.findByRole("alertdialog");
+    await user.click(within(confirmDialog).getByRole("button", { name: "Xóa giai đoạn" }));
+
+    await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith("Dòng đã bị người khác sửa", { prefix: false }));
+    await waitFor(() => expect(mocks.getDetail).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.getOverview).toHaveBeenCalledTimes(2));
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+  });
+
+  it("Xóa giai đoạn bị hủy trong confirm → không gửi request", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) }));
+    const panel = await screen.findByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    fireEvent.click(within(panel).getByRole("button", { name: "Xóa giai đoạn" }));
+    const confirmDialog = await screen.findByRole("alertdialog");
+    await user.click(within(confirmDialog).getByRole("button", { name: "Hủy" }));
+
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+  });
+
+  it("canEdit=false → không có Thêm MST, checkbox, row action, bulk control hay panel action ghi", async () => {
+    const user = userEvent.setup();
+    renderTab({ canEdit: false });
+    await waitForRows();
+
+    expect(screen.queryByRole("button", { name: "Thêm MST" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: `Chọn ${PENDING_ITEM.mst}` })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gán cho MST" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Chuyển giao" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gán nhân viên" })).toBeNull();
+
+    await user.click(screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) }));
+    const panel = await screen.findByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) });
+    await within(panel).findByText("01/01/2026 → nay");
+    expect(within(panel).queryByRole("button", { name: "Sửa giai đoạn" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Kết thúc giai đoạn" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Xóa giai đoạn" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Áp dụng lại cho tờ khai" })).toBeNull();
+  });
+
+  it("keyboard trên checkbox/row action không kích hoạt mở panel của hàng", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    const checkbox = screen.getByRole("checkbox", { name: `Chọn ${PENDING_ITEM.mst}` });
+    checkbox.focus();
+    await user.keyboard(" ");
+    expect(searchParams().get("mst")).toBeNull();
+
+    const row = screen.getByRole("row", { name: new RegExp(PENDING_ITEM.mst) });
+    within(row).getByRole("button", { name: "Gán cho MST" }).focus();
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByRole("dialog", { name: "Gán nhân viên cho 1 MST" })).toBeTruthy();
+    expect(searchParams().get("mst")).toBeNull();
+  });
+
+  it("không chọn người nào → H9 trong dialog, không request và nút lưu vẫn dùng được", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("button", { name: "Thêm MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Thêm MST" });
+    await user.type(within(dialog).getByLabelText("MST"), "0109999997");
+    await user.click(within(dialog).getByRole("button", { name: "Thêm MST" }));
+
+    expect(await within(dialog).findByText("Chọn ít nhất một người phụ trách.")).toBeTruthy();
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(mocks.saveHQAgencyRow).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole("button", { name: "Thêm MST" })).toBeEnabled();
+  });
+});

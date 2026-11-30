@@ -170,8 +170,8 @@ describe("MstDetailPanel — panel chi tiết MST (D3)", () => {
     expect(blocks[0].textContent).toContain("15/07/2026 → nay");
     expect(blocks[1].textContent).toContain("01/01/2026 → 30/06/2026");
 
-    // D3 render đủ hành động của mockup nhưng chưa mở dialog ghi (D4/D5) nên các nút disabled.
-    expect(within(dialog).getByRole("button", { name: "Chuyển giao" })).toBeDisabled();
+    // D4 đã nối các action ghi; chỉ action re-apply vẫn disabled chờ D5.
+    expect(within(dialog).getByRole("button", { name: "Chuyển giao" })).toBeEnabled();
     expect(within(dialog).getAllByRole("button", { name: "Sửa giai đoạn" })).toHaveLength(2);
     expect(within(dialog).getAllByRole("button", { name: "Kết thúc giai đoạn" })).toHaveLength(1);
     expect(within(dialog).getAllByRole("button", { name: "Xóa giai đoạn" })).toHaveLength(2);

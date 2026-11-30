@@ -101,11 +101,12 @@ vi.mock("recharts", async () => {
 // Mock dialog.tsx to avoid Radix Portal/composeRefs issues in JSDOM while
 // preserving the accessible dialog contract used by tests.
 vi.mock("@/components/ui/dialog.tsx", () => {
-  const titleId = "mock-dialog-title";
-  const DialogContext = React.createContext({ onOpenChange: null });
+  const DialogContext = React.createContext({ onOpenChange: null, titleId: "mock-dialog-title" });
 
   return {
     Dialog: function MockDialog({ children, open, onOpenChange }) {
+      const reactId = React.useId();
+      const titleId = `mock-dialog-title-${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
       React.useEffect(() => {
         if (!open) return undefined;
         const handleKeyDown = (event) => {
@@ -120,14 +121,15 @@ vi.mock("@/components/ui/dialog.tsx", () => {
       return open
         ? React.createElement(
             DialogContext.Provider,
-            { value: { onOpenChange } },
+            { value: { onOpenChange, titleId } },
             React.createElement("div", { "data-testid": "mock-dialog" }, children),
           )
         : null;
     },
     DialogTrigger: ({ children, onClick }) => React.createElement("div", { "data-testid": "mock-dialog-trigger", onClick }, children),
-    DialogContent: ({ children, ...props }) =>
-      React.createElement(
+    DialogContent: ({ children, ...props }) => {
+      const { titleId } = React.useContext(DialogContext);
+      return React.createElement(
         "div",
         {
           ...props,
@@ -137,9 +139,13 @@ vi.mock("@/components/ui/dialog.tsx", () => {
           role: "dialog",
         },
         children,
-      ),
+      );
+    },
     DialogHeader: ({ children }) => React.createElement("div", null, children),
-    DialogTitle: ({ children }) => React.createElement("div", { id: titleId }, children),
+    DialogTitle: ({ children }) => {
+      const { titleId } = React.useContext(DialogContext);
+      return React.createElement("div", { id: titleId }, children);
+    },
     DialogDescription: ({ children }) => React.createElement("div", null, children),
     DialogFooter: ({ children }) => React.createElement("div", null, children),
     DialogClose: ({ children }) => {

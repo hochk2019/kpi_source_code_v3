@@ -9,13 +9,12 @@ const EMPTY_MARK = copy.panel.periodLines.empty;
 const FAR_FUTURE = "9999-12-31";
 const FAR_PAST = "0000-00-00";
 
-// TODO(D4/D5): các nút giai đoạn đang disabled ở D3; dialog ghi sẽ được nối ở task sau.
-function PeriodAction({ children }) {
+function PeriodAction({ children, onClick }) {
   return (
     <button
       type="button"
-      disabled
-      className="text-left text-sm font-medium text-ds-text-secondary opacity-60"
+      onClick={onClick}
+      className="text-left text-sm font-medium text-ds-text-secondary hover:text-ds-text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring"
     >
       {children}
     </button>
@@ -50,7 +49,7 @@ function buildTimelineItems(periods, gaps) {
   return items;
 }
 
-function PeriodBlock({ period, canEdit }) {
+function PeriodBlock({ period, canEdit, onEditPeriod, onEndPeriod, onDeletePeriod }) {
   const declarations = period.declarations ?? { total: 0, unassigned: 0 };
   const isOpenEnded = !period.effective_to;
 
@@ -79,9 +78,11 @@ function PeriodBlock({ period, canEdit }) {
       </div>
       {canEdit ? (
         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
-          <PeriodAction>{copy.panel.actions.edit}</PeriodAction>
-          {isOpenEnded ? <PeriodAction>{copy.panel.actions.end}</PeriodAction> : null}
-          <PeriodAction>{copy.panel.actions.delete}</PeriodAction>
+          <PeriodAction onClick={() => onEditPeriod?.(period)}>{copy.panel.actions.edit}</PeriodAction>
+          {isOpenEnded ? (
+            <PeriodAction onClick={() => onEndPeriod?.(period)}>{copy.panel.actions.end}</PeriodAction>
+          ) : null}
+          <PeriodAction onClick={() => onDeletePeriod?.(period)}>{copy.panel.actions.delete}</PeriodAction>
         </div>
       ) : null}
     </li>
@@ -105,7 +106,14 @@ function GapItem({ gap }) {
   );
 }
 
-export default function PeriodTimeline({ periods = [], gaps = [], canEdit = true }) {
+export default function PeriodTimeline({
+  periods = [],
+  gaps = [],
+  canEdit = true,
+  onEditPeriod,
+  onEndPeriod,
+  onDeletePeriod,
+}) {
   const items = buildTimelineItems(
     Array.isArray(periods) ? periods : [],
     Array.isArray(gaps) ? gaps : [],
@@ -119,6 +127,9 @@ export default function PeriodTimeline({ periods = [], gaps = [], canEdit = true
             key={`period-${item.period.effective_from}-${item.period.effective_to}-${item.index}`}
             period={item.period}
             canEdit={canEdit}
+            onEditPeriod={onEditPeriod}
+            onEndPeriod={onEndPeriod}
+            onDeletePeriod={onDeletePeriod}
           />
         ) : (
           <GapItem key={`gap-${item.gap.from}-${item.gap.to}-${item.index}`} gap={item.gap} />

@@ -3,14 +3,22 @@ import { XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useAppDialog } from "@/hooks/useAppDialog";
+import { applyMstChanges } from "@/lib/store.js";
 import { cn } from "@/lib/utils";
+import { toast } from "@/shared/toast";
 import { createMstPeriodsApi } from "./mstPeriodsApi.js";
 import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
 import PeriodTimeline from "./PeriodTimeline.jsx";
 import MstHistoryList from "./MstHistoryList.jsx";
-import { stateLabel, stateTone } from "./model/periodDisplay.js";
+import EditPeriodDialog from "./dialogs/EditPeriodDialog.jsx";
+import EndPeriodDialog from "./dialogs/EndPeriodDialog.jsx";
+import { rangeText, stateLabel, stateTone } from "./model/periodDisplay.js";
+import { buildDeleteChange } from "./model/periodChanges.js";
+import { isPeriodServerRefusal } from "./dialogs/assignSave.js";
 
 const copy = MST_PERIODS_COPY;
+const errorText = (error) => error?.message || String(error || "");
 
 const TONE_CLASSES = {
   success: "bg-ds-success-soft text-ds-success-text border-ds-success/30",
@@ -33,7 +41,7 @@ function DetailStateBadge({ detail }) {
   );
 }
 
-function AgencySection({ detail, canEdit }) {
+function AgencySection({ detail, canEdit, onAssignAgency }) {
   const agency = detail.agency;
   const suggestedCompany = detail.suggested?.company;
 
@@ -64,8 +72,11 @@ function AgencySection({ detail, canEdit }) {
         )}
         {canEdit ? (
           <div className="mt-1">
-            {/* TODO(D4): mở unified dialog ở agency mode; D3 chỉ render disabled theo mockup. */}
-            <button type="button" disabled className="text-sm font-medium text-ds-text-secondary opacity-60">
+            <button
+              type="button"
+              onClick={onAssignAgency}
+              className="text-sm font-medium text-ds-text-secondary hover:text-ds-text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring"
+            >
               {copy.panel.agency.assign}
             </button>
           </div>
@@ -77,12 +88,24 @@ function AgencySection({ detail, canEdit }) {
 
 // Panel chi tiết một MST (R8): Radix dialog ghép thành drawer phải 480px theo design 6.1.
 // GET /detail là lượt đọc duy nhất; lịch sử, giai đoạn và khoảng trống đều do server tính sẵn.
-export default function MstDetailPanel({ mst, open, canEdit = true, onClose }) {
+export default function MstDetailPanel({
+  mst,
+  open,
+  canEdit = true,
+  roster = null,
+  reloadToken = 0,
+  onClose,
+  onDataChanged,
+  onRequestAssign,
+}) {
   const apiRef = useRef(null);
   if (apiRef.current === null) apiRef.current = createMstPeriodsApi();
 
   const requestIdRef = useRef(0);
   const [result, setResult] = useState({ status: "loading", data: null, error: null });
+  const [periodDialog, setPeriodDialog] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const appDialog = useAppDialog();
 
   const load = useCallback(async () => {
     if (!mst) return;
@@ -106,12 +129,44 @@ export default function MstDetailPanel({ mst, open, canEdit = true, onClose }) {
 
   useEffect(() => {
     if (open) load();
-  }, [open, load]);
+  }, [open, load, reloadToken]);
+
+  const reloadAfterWrite = useCallback(async () => {
+    await load();
+    await onDataChanged?.();
+  }, [load, onDataChanged]);
+
+  const closePeriodDialog = useCallback(() => setPeriodDialog(null), []);
+
+  const handleDeletePeriod = useCallback(
+    async (period) => {
+      if (deleting) return;
+      const confirmed = await appDialog.confirm(
+        fillCopyTemplate(copy.deleteConfirm.text, { range: rangeText(period), mst }),
+        { confirmLabel: copy.deleteConfirm.confirm, variant: "destructive" },
+      );
+      if (!confirmed) return;
+      setDeleting(true);
+      try {
+        const built = buildDeleteChange(period);
+        await applyMstChanges(built.changes, { source: "mst-periods-delete" });
+        await reloadAfterWrite();
+        toast.success(copy.toasts.periodDeleted, { prefix: false });
+      } catch (error) {
+        if (isPeriodServerRefusal(error)) await reloadAfterWrite();
+        toast.error(errorText(error), { prefix: false });
+      } finally {
+        setDeleting(false);
+      }
+    },
+    [appDialog, deleting, mst, reloadAfterWrite],
+  );
 
   const detail = result.data?.mst === mst ? result.data : null;
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose?.(); }}>
+    <>
+      <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose?.(); }}>
       <DialogContent
         className={cn(
           "top-0 right-0 bottom-0 left-auto flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 border-l border-ds-border-subtle bg-ds-surface-overlay p-0 text-ds-text-primary shadow-[var(--ds-shadow-lg)] lg:w-[480px] [&>button]:hidden",
@@ -158,7 +213,11 @@ export default function MstDetailPanel({ mst, open, canEdit = true, onClose }) {
 
             {detail ? (
               <>
-                <AgencySection detail={detail} canEdit={canEdit} />
+                <AgencySection
+                  detail={detail}
+                  canEdit={canEdit}
+                  onAssignAgency={() => onRequestAssign?.(mst, "agency")}
+                />
 
                 <section aria-labelledby="mst-periods-heading">
                   <div className="flex items-center gap-3">
@@ -166,16 +225,41 @@ export default function MstDetailPanel({ mst, open, canEdit = true, onClose }) {
                       {copy.panel.sections.periods}
                     </h3>
                     {canEdit ? (
-                      // TODO(D4): mở dialog Chuyển giao; D3 chỉ render disabled theo mockup.
-                      <Button type="button" variant="outline" size="sm" disabled className="ml-auto h-7 px-2.5">
-                        {copy.panel.actions.handover}
-                      </Button>
+                      <div className="ml-auto flex items-center gap-2">
+                        {detail.state === "pending" ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2.5"
+                            onClick={() => onRequestAssign?.(mst, "assign")}
+                          >
+                            {copy.rowActions.assign}
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2.5"
+                          onClick={() => onRequestAssign?.(mst, "handover")}
+                        >
+                          {copy.panel.actions.handover}
+                        </Button>
+                      </div>
                     ) : null}
                   </div>
-                  <PeriodTimeline periods={detail.periods} gaps={detail.gaps} canEdit={canEdit} />
+                  <PeriodTimeline
+                    periods={detail.periods}
+                    gaps={detail.gaps}
+                    canEdit={canEdit}
+                    onEditPeriod={(period) => setPeriodDialog({ type: "edit", period })}
+                    onEndPeriod={(period) => setPeriodDialog({ type: "end", period })}
+                    onDeletePeriod={handleDeletePeriod}
+                  />
                   {canEdit ? (
                     <div className="mt-3">
-                      {/* TODO(D5): mở ReapplyDialog; D3 chỉ render disabled theo mockup. */}
+                      {/* TODO(D5): mở ReapplyDialog; D4 vẫn giữ disabled theo phạm vi task. */}
                       <Button type="button" variant="outline" size="sm" disabled>
                         {copy.panel.actions.reapply}
                       </Button>
@@ -194,6 +278,27 @@ export default function MstDetailPanel({ mst, open, canEdit = true, onClose }) {
           </div>
         </div>
       </DialogContent>
-    </Dialog>
+      </Dialog>
+
+      {periodDialog?.type === "edit" ? (
+        <EditPeriodDialog
+          open
+          period={periodDialog.period}
+          roster={roster}
+          onClose={closePeriodDialog}
+          onSaved={reloadAfterWrite}
+          onReloadContext={reloadAfterWrite}
+        />
+      ) : null}
+      {periodDialog?.type === "end" ? (
+        <EndPeriodDialog
+          open
+          period={periodDialog.period}
+          onClose={closePeriodDialog}
+          onSaved={reloadAfterWrite}
+          onReloadContext={reloadAfterWrite}
+        />
+      ) : null}
+    </>
   );
 }

@@ -9,7 +9,7 @@ import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
 const copy = MST_PERIODS_COPY;
 
 // Thanh công cụ một hàng (design 6.5): tìm kiếm trước, bộ lọc trong popover, tuỳ chọn hiển thị;
-// không card bao quanh. "Công cụ" và "Thêm MST" xuất hiện ở task D4/D6 — chưa có trong D2.
+// không card bao quanh. "Thêm MST" đã sống ở D4; menu "Công cụ" đến ở D6.
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -42,6 +42,8 @@ export default function MstToolbar({
   teamOptions = [],
   pageSize,
   onPageSizeChange,
+  canEdit = true,
+  onAddMst,
 }) {
   const activeFilterCount = [filters.staff, filters.team, filters.origin, filters.changed].filter(Boolean).length;
 
@@ -139,6 +141,12 @@ export default function MstToolbar({
           </fieldset>
         </PopoverContent>
       </Popover>
+
+      {canEdit ? (
+        <Button type="button" className="ml-auto h-9 px-3" onClick={() => onAddMst?.()}>
+          {copy.toolbar.addMst}
+        </Button>
+      ) : null}
     </div>
   );
 }

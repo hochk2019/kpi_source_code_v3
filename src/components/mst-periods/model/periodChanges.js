@@ -137,6 +137,9 @@ export function buildEditChange(period, next) {
 export function buildEndChange(period, endDate) {
   const end = text(endDate);
   const stored = pickWireRow(period);
+  if (!end) {
+    return refuse("end_required", "Chọn ngày kết thúc.");
+  }
   if (end < stored.effective_from) {
     return refuse("end_before_start", END_BEFORE_START);
   }

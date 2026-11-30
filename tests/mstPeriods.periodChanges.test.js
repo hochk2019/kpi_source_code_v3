@@ -386,6 +386,17 @@ describe('buildEndChange', () => {
     });
   });
 
+  it('ngày kết thúc để trống → từ chối vì không có ngày kết thúc', () => {
+    const stored = storedRow({ effective_from: '2026-01-01' });
+    const result = buildEndChange(stored, '');
+
+    expect(result).toEqual({
+      ok: false,
+      reason: 'end_required',
+      message: 'Chọn ngày kết thúc.',
+    });
+  });
+
   it('ngày kết thúc trước ngày bắt đầu → từ chối', () => {
     const stored = storedRow({ effective_from: '2026-01-01' });
     const result = buildEndChange(stored, '2025-12-31');
