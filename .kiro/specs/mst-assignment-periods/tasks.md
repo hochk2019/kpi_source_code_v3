@@ -508,7 +508,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/mstDetailPanel.test.jsx tests/mstPeriodsTab.test.jsx --maxWorkers=2`;
     `pnpm run typecheck:frontend`; `pnpm lint`.
 
-- [ ] **D4 Actions** (R9, R4.3, L5, T10, T11). Difficulty HIGH.
+- [x] **D4 Actions** (R9, R4.3, L5, T10, T11). Difficulty HIGH.
   - Files: create `dialogs/AssignDialog.jsx`, `dialogs/assignSave.js`, `dialogs/EditPeriodDialog.jsx`,
     `dialogs/EndPeriodDialog.jsx`; edit `MstPeriodsTab.jsx`, `MstToolbar.jsx`, `MstTable.jsx`,
     `MstDetailPanel.jsx`, `PeriodTimeline.jsx`; create `tests/mstPeriodsActions.test.jsx`,

@@ -1,3 +1,24 @@
+# Handoff 2026-11-30 — D4 xong: actions MST live (assign/handover/edit/end/delete + unified agency save) — NHÓM D xong 4/7
+
+**Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D5** — `ReapplyDialog` theo design 6.2 đoạn cuối/copy 6.4: preview sau khi save đổi người/ngày, dialog counts/sample, apply với `expectedWillChange`, xử lý `reapply_stale`. Đọc `tasks.md` mục D5 trước. **Trước D5 cân nhắc xử lý bead `cng-nef1` theo nhắc đã ghi từ D1.**
+
+## 5 dòng tóm tắt D4
+
+- Done: `AssignDialog` unified Thêm/Gán/Chuyển giao + agency mode của panel; `assignSave.js` ghi agency trước qua `saveHQAgencyRow` rồi periods qua `applyMstChanges`, retry đúng phần và không duplicate; Edit/End/Delete period; bulk assign một `/batch`; không optimistic update; 409 inline + reload context; `Áp dụng lại` vẫn disabled đúng phạm vi D5. Re-verify đã sửa thêm: handover chỉ có persons + ngày; keyboard trong checkbox/row action không mở panel ngoài ý muốn; End period bắt buộc ngày; edit/end/delete stale đều reload context.
+- Verify: phiên chính đã re-verify — **85/85 pass** trên 5 file (actions 25, tab 14, panel 9, assignSave 6, periodChanges 31), typecheck+lint exit 0 (22 warnings react-refresh pre-existing), `build:safe` PASS cả 3 bước sau cùng; browser `api:200 ui:200`, Playwright mở 2 dialog không lưu thật và smoke action từ panel, `consoleErrors=0`, screenshots `.tmp/mst-periods/after-d4/` đã xem bằng mắt sau build cuối.
+- Risk: chưa commit. Copy/semantics agency mode được quyết trong implementation: prefill binding hiện tại trước, fallback `detail.suggested`; nhiều đại lý tách bằng dấu phẩy/chấm phẩy thành các agent riêng.
+- Decision: không sửa server, không tạo hq-agencies write client thứ hai. Nếu agency và persons cùng fail thì không cho retry riêng agency vì persons chưa lưu; người dùng submit lại form sau khi sửa. MST đã tồn tại trong Thêm MST mở panel hiện có, không request.
+- Next: D5 re-apply. `mstPeriodsApi.js` đã có `previewReapply`/`applyReapply` từ D1; nút panel hiện disabled trong `MstDetailPanel.jsx`. Kiểm tra bead `cng-nef1` trước vì mốc “chậm nhất trước D5”.
+
+## Nhắc lại cho phiên sau
+
+- Test stack: Docker `kpi-cutover-db` healthy; API 5001 + UI 4180 **đang chạy nền**. Evidence `.tmp/mst-periods/after-d4/` (2 screenshots, gitignored) + helper `shoot-d4-dialogs.mjs`.
+- Beads mở ngoài slice: `cng-nef1` (**mốc chậm nhất trước D5**), `cng-oeqt`, `cng-bsed`, `cng-0jr`, `cng-sr1.6`, `cng-lr2`, `cng-wmn`, `cng-7ft6.8`.
+- Không push. Không `--no-verify`. Sub-agent không commit. Phiên chính tự verify.
+- PowerShell: single-quoted here-string `@'...'@` cho văn bản có backtick.
+
+---
+
 # Handoff 2026-11-30 — D3 xong: panel chi tiết MST live (timeline giai đoạn, lịch sử, focus restoration) — NHÓM D xong 3/7
 
 **Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D4** — các hành động bắt đầu sống: `AssignDialog` unified 3 mode (Thêm MST / Gán cho MST / Chuyển giao, phần agency+company cho 2 mode đầu theo L5/T10/T11), `assignSave.js` ghi tuần tự agency→periods theo design 6.2, `EditPeriodDialog`, `EndPeriodDialog`, bulk bar "Gán nhân viên". Đọc `tasks.md` mục D4 + design 6.2/6.4 + mockup phần dialogs trước. **HIGH difficulty — UI nặng, load kpi-ui-craft trước khi viết UI code.**
@@ -17,7 +38,9 @@
 - Không push. Không `--no-verify`. Sub-agent không commit. Phiên chính tự verify.
 - PowerShell: single-quoted here-string `@'...'@` cho văn bản có backtick.
 
----# Handoff 2026-05-13 — D2 xong: danh sách MST read-only đã thay màn hình cũ trên tab "Gán MST" — NHÓM D xong 2/7
+---
+
+# Handoff 2026-05-13 — D2 xong: danh sách MST read-only đã thay màn hình cũ trên tab "Gán MST" — NHÓM D xong 2/7
 
 **Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D3** — panel chi tiết MST (`MstDetailPanel.jsx`, `PeriodTimeline.jsx`, `MstHistoryList.jsx`): row click/Enter đặt `mst=` (D2 đã làm sẵn), panel load `GET /detail`, Esc/close xóa param + trả focus về row. Đọc `tasks.md` mục D3 + design 6.1 panel + 4.5 trước.
 
