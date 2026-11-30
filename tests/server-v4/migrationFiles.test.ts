@@ -130,6 +130,23 @@ describe('Migration SQL Content', () => {
     expect(m.down).not.toContain('DROP COLUMN');
   });
 
+  it('migration 017 creates the customs agency catalog and seeds existing binding names', () => {
+    const m = allMigrations.find((m) => m.name === 'customs_agencies')!;
+    expect(m.version).toBe(17);
+    expect(m.up).toContain('CREATE TABLE IF NOT EXISTS customs_agencies');
+    expect(m.up).toContain('label_normalized TEXT NOT NULL');
+    expect(m.up).toContain('CREATE UNIQUE INDEX IF NOT EXISTS idx_customs_agencies_label');
+    expect(m.up).toContain('CREATE UNIQUE INDEX IF NOT EXISTS idx_customs_agencies_tax_code');
+    expect(m.up).toContain("ON customs_agencies(tax_code) WHERE tax_code <> '';");
+    expect(m.up).toContain('CREATE TRIGGER trg_customs_agencies_updated_at');
+    expect(m.up).toContain('INSERT INTO customs_agencies (short_name, label, label_normalized)');
+    expect(m.up).toContain('FROM tax_code_agency_binding_agents');
+    expect(m.up).toContain('GROUP BY agent_name_normalized');
+    expect(m.up).toContain('ON CONFLICT (label_normalized) DO NOTHING;');
+    expect(m.up).not.toContain('ALTER TABLE tax_code_agency_bindings');
+    expect(m.down).toContain('DROP TABLE IF EXISTS customs_agencies');
+  });
+
   it('all entity tables have updated_at triggers', () => {
     const triggerMigrations = allMigrations.filter(
       (m) =>

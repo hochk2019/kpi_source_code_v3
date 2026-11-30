@@ -325,6 +325,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           persistence.hqAgenciesReader,
           persistence.hqAgenciesStore,
           persistence.authStore,
+          persistence.agencyCatalogStore,
         ),
       );
       continue;

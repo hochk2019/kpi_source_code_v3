@@ -189,6 +189,6 @@ async function initializeHqAgenciesStorage(pool: PoolLike): Promise<void> {
   await pool.query(CREATE_EVENTS_TAX_CODE_INDEX_SQL);
 }
 
-function normalizeAgentName(value: string): string {
+export function normalizeAgentName(value: string): string {
   return stripDiacritics(value.trim()).toLowerCase();
 }

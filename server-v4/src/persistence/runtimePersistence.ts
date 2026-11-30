@@ -30,10 +30,12 @@ import { SqliteDeclarationsImportJobStore } from '../modules/declarations/sqlite
 import type { FilterPresetsStore } from '../modules/filter-presets/filterPresetsStore.js';
 import { PostgresFilterPresetsStore } from '../modules/filter-presets/postgresFilterPresetsStore.js';
 import { SqliteFilterPresetsStore } from '../modules/filter-presets/sqliteFilterPresetsStore.js';
+import type { AgencyCatalogStore } from '../modules/hq-agencies/agencyCatalogStore.js';
 import type { HqAgenciesAsyncReader } from '../modules/hq-agencies/hqAgenciesAsyncReader.js';
 import { NoopHqAgenciesAsyncReader } from '../modules/hq-agencies/noopHqAgenciesAsyncReader.js';
 import { PostgresHqAgenciesAsyncReader } from '../modules/hq-agencies/postgresHqAgenciesAsyncReader.js';
 import type { HqAgenciesStore } from '../modules/hq-agencies/hqAgenciesStore.js';
+import { PostgresAgencyCatalogStore } from '../modules/hq-agencies/postgresAgencyCatalogStore.js';
 import { PostgresHqAgenciesStore } from '../modules/hq-agencies/postgresHqAgenciesStore.js';
 import { SqliteHqAgenciesAsyncReader } from '../modules/hq-agencies/sqliteHqAgenciesAsyncReader.js';
 import { SqliteHqAgenciesStore } from '../modules/hq-agencies/sqliteHqAgenciesStore.js';
@@ -87,6 +89,8 @@ export interface RuntimePersistence {
   filterPresetsStore: FilterPresetsStore;
   hqAgenciesReader: HqAgenciesAsyncReader;
   hqAgenciesStore: HqAgenciesStore;
+  /** Danh mục đại lý hải quan — chỉ có ở chế độ PostgreSQL; SQLite để trống (route trả 501). */
+  agencyCatalogStore?: AgencyCatalogStore;
   kpiRulesReader: KpiRulesAsyncReader;
   kpiRulesStore: KpiRulesStore;
   mstAssignmentsReader: MstAssignmentAsyncReader;
@@ -129,6 +133,7 @@ export function createRuntimePersistence(
     const declarationLifecycleStore = new PostgresDeclarationLifecycleStore(pool);
     const declarationsImportJobStore = new PostgresDeclarationsImportJobStore(pool);
     const hqAgenciesStore = new PostgresHqAgenciesStore(pool);
+    const agencyCatalogStore = new PostgresAgencyCatalogStore(pool);
     const kpiRulesStore = new PostgresKpiRulesStore(pool);
     const teamsStore = new PostgresTeamsStore(pool);
     const adjustmentsReader = createAdjustmentAsyncReader(reader);
@@ -186,6 +191,7 @@ export function createRuntimePersistence(
       filterPresetsStore: new PostgresFilterPresetsStore(pool),
       hqAgenciesReader: postgresHqAgenciesReader,
       hqAgenciesStore,
+      agencyCatalogStore,
       kpiRulesReader: postgresKpiRulesReader,
       kpiRulesStore,
       mstAssignmentsReader: postgresMstAssignmentsReader,

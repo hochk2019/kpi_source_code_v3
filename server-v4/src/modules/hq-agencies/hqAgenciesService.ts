@@ -5,6 +5,7 @@ import {
   type HqAgencyHistoryFilters,
   type HqAgencyHistoryRecord,
 } from './HqAgenciesRepository.js';
+import type { AgencyCatalogStore } from './agencyCatalogStore.js';
 import {
   buildHqBindingDocument,
   cloneHqBindingDocument,
@@ -13,6 +14,7 @@ import {
   type HqAgencyHistoryMutationEntry,
   type HqAgenciesStore,
 } from './hqAgenciesStore.js';
+import { normalizeAgentName } from './postgresHqAgenciesStore.js';
 
 export type HqAgenciesBindingsQuery = HqAgencyBindingFilters & {
   limit?: number;
@@ -49,6 +51,7 @@ export class HqAgenciesHttpError extends Error {
     readonly statusCode: number,
     readonly code: string,
     message: string,
+    readonly details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'HqAgenciesHttpError';
@@ -59,6 +62,7 @@ export class HqAgenciesService {
   constructor(
     private readonly repository: HqAgenciesRepository,
     private readonly store: HqAgenciesStore,
+    private readonly agencyCatalogStore?: AgencyCatalogStore,
   ) {}
 
   async listBindings(query: HqAgenciesBindingsQuery = {}): Promise<HqAgenciesBindingsResponse> {
@@ -96,6 +100,8 @@ export class HqAgenciesService {
       throw new HqAgenciesHttpError(400, 'invalid_request', 'Mã số thuế Đại lý HQ không hợp lệ.');
     }
 
+    await this.validateCatalogAgents(binding);
+
     const current = await this.readBindingByMst(binding.mst);
     const historyEntries = current
       ? buildUpdateHistoryEntries(current, binding, actor.username)
@@ -130,6 +136,34 @@ export class HqAgenciesService {
       mst: normalizedMst,
       historyCount: historyEntries.length,
     };
+  }
+
+  private async validateCatalogAgents(binding: HqAgencyBindingDocument): Promise<void> {
+    if (!this.agencyCatalogStore || binding.agents.length === 0) {
+      return;
+    }
+
+    const normalizedNames = binding.agents.map((agent) => normalizeAgentName(agent));
+    const catalogItems = await this.agencyCatalogStore.findByNormalizedLabels(normalizedNames);
+    const byNormalizedLabel = new Map(catalogItems.map((item) => [item.labelNormalized, item.label]));
+    const unknown = binding.agents.filter((_agent, index) => !byNormalizedLabel.has(normalizedNames[index]));
+    if (unknown.length > 0) {
+      throw new HqAgenciesHttpError(
+        409,
+        'hq_agency_unknown',
+        `Đại lý "${unknown.join(', ')}" chưa có trong danh mục Đại lý HQ.`,
+        { unknown },
+      );
+    }
+
+    const seen = new Set<string>();
+    binding.agents = [];
+    for (const normalized of normalizedNames) {
+      if (seen.has(normalized)) continue;
+      seen.add(normalized);
+      binding.agents.push(byNormalizedLabel.get(normalized) ?? '');
+    }
+    binding.agent = binding.agents.join(', ');
   }
 
   private async readBindingByMst(mst: string): Promise<HqAgencyBindingRecord | null> {

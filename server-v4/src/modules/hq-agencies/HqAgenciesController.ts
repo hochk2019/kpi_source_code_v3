@@ -109,6 +109,7 @@ export class HqAgenciesController extends BaseController {
         error: {
           code: error.code,
           message: error.message,
+          ...(error.details ? { details: error.details } : {}),
         },
       });
       return;

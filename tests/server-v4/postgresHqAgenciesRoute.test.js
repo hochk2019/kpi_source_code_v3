@@ -143,6 +143,7 @@ describe('server-v4 HQ agencies route', () => {
         sourceKind: 'relational-store',
         hqAgenciesReader: runtime.reader,
         hqAgenciesStore: runtime.store,
+        agencyCatalogStore: createCatalogFixture(),
         authStore: createAuthStore([]),
         dispose: async () => {},
       },
@@ -183,6 +184,7 @@ describe('server-v4 HQ agencies route', () => {
         sourceKind: 'relational-store',
         hqAgenciesReader: runtime.reader,
         hqAgenciesStore: runtime.store,
+        agencyCatalogStore: createCatalogFixture(),
         authStore,
         dispose: async () => {},
       },
@@ -355,6 +357,17 @@ function createHqRuntimeStub() {
           });
         }
       }),
+    },
+  };
+}
+
+function createCatalogFixture() {
+  const labels = ['Agent One', 'Agent Two', 'Agent Three'];
+  return {
+    async findByNormalizedLabels(normalizedLabels) {
+      return labels
+        .filter((label) => normalizedLabels.includes(label.toLowerCase()))
+        .map((label, index) => ({ id: `catalog-${index}`, label, labelNormalized: label.toLowerCase() }));
     },
   };
 }
