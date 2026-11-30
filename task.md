@@ -1,3 +1,24 @@
+# Handoff 2026-11-30 — D5 xong: ReapplyDialog live (preview counts/sample, expectedWillChange, reapply_stale) — NHÓM D xong 5/7
+
+**Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D6** — Tools: menu "Công cụ" (import Excel danh sách MST, export, quét MST từ tờ khai) theo tasks.md mục D6 + design 6.7/R10. Đọc kỹ mục D6 trước khi làm — có test table 9 case bắt buộc.
+
+## 5 dòng tóm tắt D5
+
+- Done: `dialogs/ReapplyDialog.jsx` mới — counts + bảng mẫu + nút "Áp dụng lại cho {n} tờ khai" (gửi expectedWillChange) + "Để nguyên"; auto-preview sau save đổi người/ngày (chỉ mở khi willChange>0); nút panel "Áp dụng lại cho tờ khai" đã sống (luôn mở dialog, kể cả zero-change); 409 reapply_stale → auto re-preview + câu cảnh báo bắt xác nhận lại; canEdit=false không thấy action. Server endpoints đã có sẵn từ C1 — client reuse D1 api.
+- Verify: main session độc lập 61/61 test (4 file) exit 0; typecheck+lint exit 0 (0 errors); build:safe PASS; browser thật trên test stack: manual+auto dialog đúng câu copy, bảng mẫu dd/mm/yyyy, zero-write, cleanup count-verified, console 0 lỗi. Screenshots đã xem bằng mắt.
+- Risk: không có. Bead cng-twq4 đã đóng.
+- Decision: auto-preview im lặng khi lỗi/không có gì đổi (không làm phiền sau mỗi lưu); manual action luôn mở + toast lỗi; dialog unmount khi đóng để reset stale state.
+- Next: D6 Tools (xem mục D6 trong tasks.md — cần importSheet/exportDataset từ mst-assignment cũ). Beads mở ngoài slice: cng-oeqt, cng-bsed, cng-0jr, cng-sr1.6, cng-lr2, cng-wmn, cng-7ft6.8.
+
+## Nhắc lại cho phiên sau
+
+- Test stack: API 5001 + UI 4180 đang chạy nền — cần rebuild + restart vite preview trước khi test browser bản D5 (vite preview cache dist trong RAM).
+- Không push. Không --no-verify. Sub-agent không commit. Phiên chính tự verify.
+- PowerShell: single-quoted here-string `@'...'@` cho văn bản có backtick. rg/grep không có trên PATH — dùng grep tool.
+- progress.md entries newest-first — entry mới chèn lên ĐẦU file.
+
+---
+
 # Handoff 2026-11-30 — UX fixes truoc D5 xong: dialog Them MST lien mach + canh bao MST trung + an nut ra soat — cng-nef1 da dong
 
 **Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D5** — `ReapplyDialog` theo design 6.2 đoạn cuối/copy 6.4: preview sau khi save đổi người/ngày, dialog counts/sample, apply với `expectedWillChange`, xử lý `reapply_stale`. Đọc `tasks.md` mục D5 trước. **`cng-nef1` đã xử lý xong (ẩn nút theo quyết định Lan) — không còn vật cản trước D5.**

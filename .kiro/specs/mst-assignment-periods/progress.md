@@ -1,3 +1,15 @@
+## 30/11/2026 — D5 Re-apply dialog — XONG (bead cng-twq4)
+
+**Done:** theo tasks D5 + design 6.2 doan cuoi/copy 6.4 + R5.1/R5.5. Tao `dialogs/ReapplyDialog.jsx` (159 dong): cau dem willChange, cau skipped (da duyet/da sua tay/ngoai giai doan), bang mau scroll (So to khai/Ngay dd-mm-yyyy/Dang ghi/Se doi thanh), nut xac nhan "Ap dung lai cho {n} to khai" gui expectedWillChange bang so da preview, nut "De nguyen" khong apply, trang thai zero-change "To khai da khop voi giai doan." khong co nut apply, xu ly 409 reapply_stale bang auto re-preview + warning role=alert bat xac nhan lai tren preview moi. Wiring trong MstPeriodsTab: auto-preview sau save assignment/handover/edit-period (mode khac "agency") — chi mo dialog khi willChange>0, im lang khi loi; nut panel (da enable tu placeholder D4, van duoi canEdit gate) luon mo dialog ke ca khi willChange=0, loi thi toast. Apply xong reload overview + panel reload token. Copy them 2 key reapply.applying/reapply.stale vao mstPeriodsCopy.js. Server endpoints /reapply/preview + /reapply da ton tai tu C1 — client reuse previewReapply/applyReapply cua D1, khong duplicate.
+
+**Verify (main session doc lap):** vitest 4 file (mstReapplyDialog+mstPeriodsActions+mstPeriodsTab+mstDetailPanel) **61/61 PASS exit 0** (fresh, main session tu chay); typecheck exit 0; lint exit 0 (0 errors, 22 warnings pre-existing — khong phat sinh). build:safe PASS 3/3 (sub-agent). Sub-agent browser verification tren test stack that voi MST test 0999000011: manual dialog mo dung "2 to khai dang ghi nguoi phu trach khac voi giai doan." + cau skipped chinh xac + bang mau dd/mm/yyyy; auto-preview sau edit-save mo dialog voi nguoi moi trong cot "Se doi thanh"; zero-write (chi bam De nguyen); cleanup count-verified (bang dem truoc=sau); console 0 loi. Screenshots .tmp/mst-periods/after-d5/ da xem bang mat — chuan mockup. Server-side /reapply xac nhan da co san trong mstAssignmentsRoutes.ts + mstReapplyPlan.ts + postgresMstReapplyStore.ts.
+
+**Risk:** khong co risk moi. TDD evidence RED->GREEN day du trong bao cao sub-agent (8 failed -> 9 pass). Test mstDetailPanel cap nhat assertion nut reapply tu disabled sang enabled (hanh vi moi dung spec).
+
+**Decision:** auto-preview chi mo dialog khi willChange>0 va im lang khi loi (tranh lam phien sau moi luu) — manual action thi luon mo + toast loi; dialog unmount khi dong de reset stale state sach; khong viet lai server endpoints vi da co tu C1.
+
+**Next:** task D6 — Tools (menu Cong cu: import Excel danh sach MST, export, quet MST tu to khai) theo tasks.md muc D6. Nhom D xong 5/7.
+
 ## 30/11/2026 — UX fixes giua nhom D (truoc D5): dialog Them MST + an nut ra soat — XONG
 
 Pham vi ngoai tasks.md, theo yeu cau truc tiep cua Lan sau khi test D4 tren browser that.

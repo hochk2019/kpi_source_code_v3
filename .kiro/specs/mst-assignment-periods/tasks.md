@@ -562,7 +562,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/mstPeriodsActions.test.jsx tests/mstPeriodsTab.test.jsx tests/mstDetailPanel.test.jsx --maxWorkers=2`;
     `pnpm run typecheck:frontend`; `pnpm lint`.
 
-- [ ] **D5 Re-apply dialog** (R5.1, R5.5). Difficulty MEDIUM.
+- [x] **D5 Re-apply dialog** (R5.1, R5.5). Difficulty MEDIUM.
   - Files: create `dialogs/ReapplyDialog.jsx`; edit `MstPeriodsTab.jsx`, `MstDetailPanel.jsx`;
     create `tests/mstReapplyDialog.test.jsx`.
   - Steps: `design.md` 6.2 last paragraph and the copy of 6.4. The dialog shows the counts, the
