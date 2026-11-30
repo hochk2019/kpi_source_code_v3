@@ -135,6 +135,7 @@ describe("MstPeriodsTab — danh sách read-only (D2)", () => {
 
     const headerCells = within(screen.getByRole("table")).getAllByRole("columnheader");
     expect(headerCells.map((cell) => cell.textContent)).toEqual([
+      "",
       "MST",
       "Công ty",
       "Phụ trách nhập",
@@ -145,6 +146,7 @@ describe("MstPeriodsTab — danh sách read-only (D2)", () => {
       "Giai đoạn",
       "Tờ khai",
       "Đại lý HQ",
+      "Thao tác",
     ]);
 
     const assignedRow = screen.getByRole("row", { name: /0101234567/ });
