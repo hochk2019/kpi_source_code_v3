@@ -1,3 +1,17 @@
+# Handoff 2026-11-30 — D6 xong: Tools menu (import Excel, export, quet MST) + header bang 3 theme — NHÓM D xong 6/7
+
+**Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phien toi: **task D7** — doc ky muc D7 trong tasks.md truoc khi lam. TRUOC/ trong D7 can quyet dinh cua Lan: pham vi reapply A (gioi han theo giai doan — khuyen nghi) hay B (giu nguyen tat ca); chi tiet trong progress.md entry D6. Neu Lan chon A: UI reapply can truyen from/to vao preview+apply, server da ho tro san.
+
+## 5 dong tom tat D6 + header
+
+- Done D6: menu "Cong cu" 6 muc; ImportListDialog voi bao cao loi ngay tung dong (khong silent fallback); export Excel/CSV dang loc/tat ca tu cache; scan dry-run -> confirm -> discover that + replace cache; nut notice strip D2 chay cung flow; canEdit=false chi thay export. Fix them: mount-time refreshSharedKeys cho cache memory-only, tu choi MST khong hop le trong file import, xu ly loi server atomic inline.
+- Done header: thead bg-ds-surface-muted theo pattern DataImporterTableHeader; verify browser that 3 theme (sang/tok/tuong phan cao) do computed style + xem screenshot bang mat — tuong phan chu 7.4-7.8. Commit b57201a.
+- Verify: main session doc lap 70/70 test 4 file exit 0; regression 176/176; typecheck+lint exit 0; build:safe PASS. bd:check OK (2 warnings cu cng-0jr, cng-sr1.6).
+- Risk: parser toISO legacy khong validate ngay-theo-thang — han che co san, ngoai pham vi; chua verify browser that cho D6 (unit-level du theo spec).
+- Decision: Lan chon A/B pham vi reapply. Next: task D7.
+
+---
+
 # Handoff 2026-11-30 — D5 xong: ReapplyDialog live (preview counts/sample, expectedWillChange, reapply_stale) — NHÓM D xong 5/7
 
 **Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D6** — Tools: menu "Công cụ" (import Excel danh sách MST, export, quét MST từ tờ khai) theo tasks.md mục D6 + design 6.7/R10. Đọc kỹ mục D6 trước khi làm — có test table 9 case bắt buộc.

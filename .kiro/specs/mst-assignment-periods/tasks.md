@@ -584,7 +584,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/mstReapplyDialog.test.jsx tests/mstPeriodsActions.test.jsx --maxWorkers=2`;
     `pnpm run typecheck:frontend`; `pnpm lint`.
 
-- [ ] **D6 Tools** (R10, R3.6, R7.7). Difficulty MEDIUM.
+- [x] **D6 Tools** (R10, R3.6, R7.7). Difficulty MEDIUM.
   - Files: create `dialogs/ImportListDialog.jsx`; edit `MstToolbar.jsx`, `MstPeriodsTab.jsx`;
     create `tests/mstPeriodsTools.test.jsx`.
   - Steps:
