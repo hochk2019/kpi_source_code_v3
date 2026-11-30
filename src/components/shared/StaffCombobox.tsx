@@ -12,7 +12,7 @@ import {
   CommandList,
 } from "@/components/ui/command.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
-import { Check, ChevronsUpDown, CircleX, Plus } from "lucide-react";
+import { Check, ChevronsUpDown, CircleX, ExternalLink, Plus } from "lucide-react";
 
 interface TeamMember {
   id: string;
@@ -64,6 +64,8 @@ interface StaffComboboxProps {
   popoverClassName?: string;
   groupHeadingFormatter?: (team: NormalizedTeam) => string;
   dataTestId?: string;
+  emptyActionLabel?: string;
+  emptyActionHref?: string;
 }
 
 export default function StaffCombobox({
@@ -88,6 +90,8 @@ export default function StaffCombobox({
   popoverClassName = "w-64 p-0",
   groupHeadingFormatter,
   dataTestId,
+  emptyActionLabel,
+  emptyActionHref,
 }: StaffComboboxProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -244,7 +248,20 @@ export default function StaffCombobox({
             autoFocus
           />
           <CommandList className="max-h-64 overflow-y-auto">
-            <CommandEmpty>{emptyMessage}</CommandEmpty>
+            <CommandEmpty>
+              <span className="block">{emptyMessage}</span>
+              {emptyActionLabel && emptyActionHref ? (
+                <a
+                  href={emptyActionHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 inline-flex items-center gap-1 text-sm text-ds-accent underline-offset-2 hover:underline"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                  {emptyActionLabel}
+                </a>
+              ) : null}
+            </CommandEmpty>
             {shouldShowClear ? (
               <CommandGroup heading={clearGroupLabel}>
                 <CommandItem

@@ -179,6 +179,9 @@ export const MST_PERIODS_COPY = deepFreeze({
     agencyHint: "gợi ý từ tờ khai",
     agencyNote: "MST hết trạng thái \"Chờ gán\" khi đã có nhân viên. Có thể để trống đại lý và bổ sung sau.",
     agencyOnlyNote: "Phần nhân viên phụ trách không thay đổi.",
+    mstExistsWarning: "MST này đã có trong danh sách. Kiểm tra lại mã, hoặc mở MST hiện có để xem và chỉnh sửa.",
+    mstExistsAction: "Xem MST hiện có",
+    staffEmptyActionLabel: "Thêm nhân viên trong Quản lý tổ đội",
     fromChoices: {
       beginning: "Từ đầu",
       firstDeclaration: "Từ tờ khai đầu tiên {date}",

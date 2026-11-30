@@ -11,13 +11,9 @@ export default function DataImporterSelectionActions({
   filteredKeysLength = 0,
   filteredSelected: _filteredSelected = false,
   shouldUseServerSearch: _shouldUseServerSearch = false,
-  canReview = false,
-  canUnreview = false,
   canEdit = false,
   canDelete = false,
   onSelectFiltered: _onSelectFiltered,
-  onMarkReviewed,
-  onUnmarkReviewed,
   onDeleteSelected,
   onHardDeleteSelected,
   onApplyLicenseExclusion,
@@ -25,20 +21,6 @@ export default function DataImporterSelectionActions({
   onClearSelection,
 }) {
   const actions = [
-    {
-      id: "reviewed",
-      label: "Đánh dấu đã rà soát",
-      variant: "primary",
-      onClick: onMarkReviewed,
-      disabled: !canReview,
-    },
-    {
-      id: "unreviewed",
-      label: "Bỏ đánh dấu đã rà soát",
-      variant: "secondary",
-      onClick: onUnmarkReviewed,
-      disabled: !canUnreview,
-    },
     {
       id: "license-check",
       label: "Đối chiếu giấy phép",

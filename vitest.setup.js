@@ -179,6 +179,10 @@ vi.mock("@/components/shared/StaffCombobox.tsx", () => ({
     selectionMode = "assignment",
     clearLabel = "Bỏ chọn nhân viên",
     showClearWhenEmpty = false,
+    emptyMessage = "Không có nhân viên phù hợp.",
+    allowCustom,
+    emptyActionLabel,
+    emptyActionHref,
   }) {
     const [open, setOpen] = React.useState(false);
     const [search, setSearch] = React.useState("");
@@ -221,11 +225,20 @@ vi.mock("@/components/shared/StaffCombobox.tsx", () => ({
         )
       : allMembers;
 
+    // Bám sát logic thật: không bao giờ có tuỳ chọn "Dùng giá trị" ở member mode,
+    // và trong assignment mode chỉ hiện khi allowCustom không bị tắt (mặc định bật).
+    const isMemberMode = selectionMode === "member";
+    const customEnabled = allowCustom ?? !isMemberMode;
     const showCustom =
+      !isMemberMode &&
+      customEnabled &&
       searchTrimmed &&
       !allMembers.some(
         (m) => m.name.toLowerCase() === searchTrimmed.toLowerCase()
       );
+
+    const clearVisible = Boolean(showClearWhenEmpty || value);
+    const showEmpty = filteredMembers.length === 0 && !showCustom && !clearVisible;
 
     function handleToggle() {
       if (disabled) return;
@@ -288,7 +301,21 @@ vi.mock("@/components/shared/StaffCombobox.tsx", () => ({
               autoFocus: true,
               onChange: (e) => setSearch(e.target.value),
             }),
-            (showClearWhenEmpty || value)
+            showEmpty
+              ? React.createElement(
+                  "div",
+                  { "data-testid": "mock-command-empty" },
+                  emptyMessage,
+                  emptyActionLabel && emptyActionHref
+                    ? React.createElement(
+                        "a",
+                        { href: emptyActionHref, target: "_blank", rel: "noreferrer" },
+                        emptyActionLabel
+                      )
+                    : null
+                )
+              : null,
+            clearVisible
               ? React.createElement(
                   "div",
                   {

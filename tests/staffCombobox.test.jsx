@@ -1,6 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
+// File này kiểm tra component thật (vitest.setup.js mock StaffCombobox toàn cục
+// cho các test phía trên chỉ cần hành vi chọn nhân viên).
+vi.unmock("@/components/shared/StaffCombobox.tsx");
+
 import StaffCombobox from "@/components/shared/StaffCombobox.tsx";
 
 afterEach(() => {
@@ -85,5 +89,50 @@ describe("StaffCombobox", () => {
       teamName: "",
       isCustom: true,
     });
+  });
+
+  it("shows the empty-action link when nothing matches and both empty-action props are provided", async () => {
+    render(
+      <StaffCombobox
+        value=""
+        teams={teams}
+        onSelect={vi.fn()}
+        ariaLabel="Phụ trách nhập"
+        allowCustom={false}
+        emptyActionLabel="Thêm nhân viên trong Quản lý tổ đội"
+        emptyActionHref="?tab=teams"
+      />,
+    );
+
+    openCombobox("Phụ trách nhập");
+    fireEvent.change(screen.getByPlaceholderText("Tìm nhân viên"), {
+      target: { value: "Tên không tồn tại" },
+    });
+
+    expect(await screen.findByText("Không có nhân viên phù hợp.")).toBeTruthy();
+    const link = await screen.findByRole("link", { name: /Thêm nhân viên trong Quản lý tổ đội/ });
+    expect(link.getAttribute("href")).toBe("?tab=teams");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noreferrer");
+  });
+
+  it("does not render the empty-action link when the props are absent", async () => {
+    render(
+      <StaffCombobox
+        value=""
+        teams={teams}
+        onSelect={vi.fn()}
+        ariaLabel="Phụ trách nhập"
+        allowCustom={false}
+      />,
+    );
+
+    openCombobox("Phụ trách nhập");
+    fireEvent.change(screen.getByPlaceholderText("Tìm nhân viên"), {
+      target: { value: "Tên không tồn tại" },
+    });
+
+    expect(await screen.findByText("Không có nhân viên phù hợp.")).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });

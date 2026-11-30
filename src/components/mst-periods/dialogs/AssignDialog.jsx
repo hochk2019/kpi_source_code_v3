@@ -21,6 +21,9 @@ import { isPeriodServerRefusal, saveAgencyBinding, saveUnifiedAssignment } from 
 
 const copy = MST_PERIODS_COPY;
 
+// Tab Quản lý tổ đội trong app shell (tham số `tab`, xem src/lib/appShellNavigation.ts).
+const TEAMS_TAB_HREF = "?tab=teams";
+
 const text = (value) => String(value ?? "").trim();
 const displayDate = (isoDate) => (isoDate ? String(isoDate).slice(0, 10).split("-").reverse().join("/") : "");
 const errorText = (error) => error?.message || String(error || "");
@@ -147,12 +150,12 @@ export default function AssignDialog({
   const agencyKey = `${text(agency)}\n${text(company)}`;
 
   const handleMstChange = (event) => {
-    const nextMst = normalizeMST(event.target.value);
-    setMst(nextMst);
-    if (isAdd && nextMst && existingMstSet.has(nextMst)) {
-      onExistingMst?.(nextMst);
-    }
+    setMst(normalizeMST(event.target.value));
   };
+
+  // MST đã có trong danh sách: chỉ cảnh báo inline và khóa nút lưu —
+  // việc mở panel của MST hiện có chỉ xảy ra khi người dùng chủ động bấm "Xem MST hiện có".
+  const mstExists = isAdd && mst.length > 0 && existingMstSet.has(mst);
 
   const handleImportSelect = (selection) => {
     setPersonImport(personSelection(selection));
@@ -343,6 +346,38 @@ export default function AssignDialog({
                 disabled={busy}
                 className="border-ds-border-strong bg-ds-surface-card text-ds-text-primary"
               />
+              {mstExists ? (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center gap-2 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text"
+                >
+                  <span className="min-w-0 flex-1">{copy.assignDialog.mstExistsWarning}</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onExistingMst?.(normalizeMST(mst))}
+                  >
+                    {copy.assignDialog.mstExistsAction}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {showUnifiedPart ? (
+            <div className={FIELD_WRAP_CLASS}>
+              <label htmlFor={inputId("company")} className={FIELD_LABEL_CLASS}>
+                {copy.assignDialog.fields.company}
+              </label>
+              <Input
+                id={inputId("company")}
+                value={company}
+                onChange={(event) => setCompany(event.target.value)}
+                disabled={busy}
+                autoComplete="organization"
+                className="border-ds-border-strong bg-ds-surface-card text-ds-text-primary"
+              />
             </div>
           ) : null}
 
@@ -367,6 +402,8 @@ export default function AssignDialog({
                   searchAriaLabel={`${copy.assignDialog.fields.personImport}: tìm nhân viên`}
                   buttonClassName={STAFF_BUTTON_CLASS}
                   dataTestId="assign-person-import"
+                  emptyActionLabel={copy.assignDialog.staffEmptyActionLabel}
+                  emptyActionHref={TEAMS_TAB_HREF}
                 />
               </div>
               <div className={FIELD_WRAP_CLASS}>
@@ -383,6 +420,8 @@ export default function AssignDialog({
                   searchAriaLabel={`${copy.assignDialog.fields.personExport}: tìm nhân viên`}
                   buttonClassName={STAFF_BUTTON_CLASS}
                   dataTestId="assign-person-export"
+                  emptyActionLabel={copy.assignDialog.staffEmptyActionLabel}
+                  emptyActionHref={TEAMS_TAB_HREF}
                 />
               </div>
             </div>
@@ -483,19 +522,6 @@ export default function AssignDialog({
                   ))}
                 </datalist>
               </div>
-              <div className={FIELD_WRAP_CLASS}>
-                <label htmlFor={inputId("company")} className={FIELD_LABEL_CLASS}>
-                  {copy.assignDialog.fields.company}
-                </label>
-                <Input
-                  id={inputId("company")}
-                  value={company}
-                  onChange={(event) => setCompany(event.target.value)}
-                  disabled={busy}
-                  autoComplete="organization"
-                  className="border-ds-border-strong bg-ds-surface-card text-ds-text-primary"
-                />
-              </div>
               <p className={NOTE_CLASS}>{isAgency ? copy.assignDialog.agencyOnlyNote : copy.assignDialog.agencyNote}</p>
             </section>
           ) : null}
@@ -546,7 +572,7 @@ export default function AssignDialog({
             <Button type="button" variant="outline" onClick={() => onClose?.()} disabled={busy}>
               {copy.assignDialog.cancel}
             </Button>
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || mstExists}>
               {busy ? copy.assignDialog.saving : saveText}
             </Button>
           </DialogFooter>

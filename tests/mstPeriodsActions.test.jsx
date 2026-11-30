@@ -290,7 +290,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     expect(changes[0].row.person_import).toBe("Nguyễn Thị Hương");
   });
 
-  it("Thêm MST đã có trong danh sách → không request, đóng dialog và mở panel của MST đó", async () => {
+  it("Thêm MST đã có trong danh sách → cảnh báo inline, khóa nút lưu, không tự chuyển hướng", async () => {
     const user = userEvent.setup();
     renderTab();
     await waitForRows();
@@ -299,6 +299,48 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Thêm MST" });
     await user.type(within(dialog).getByLabelText("MST"), ASSIGNED_ITEM.mst);
 
+    // Không tự chuyển hướng: dialog vẫn mở, panel của MST hiện có chưa xuất hiện.
+    expect(screen.getByRole("dialog", { name: "Thêm MST" })).toBeTruthy();
+    expect(searchParams().get("mst")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) })).toBeNull();
+
+    // Cảnh báo inline hiện ngay dưới ô MST và nút lưu bị khóa.
+    expect(within(dialog).getByText(/MST này đã có trong danh sách/)).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Xem MST hiện có" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Thêm MST" })).toBeDisabled();
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(mocks.saveHQAgencyRow).not.toHaveBeenCalled();
+  });
+
+  it("cảnh báo MST trùng biến mất khi sửa thành MST chưa có → nút lưu dùng được lại", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("button", { name: "Thêm MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Thêm MST" });
+    await user.type(within(dialog).getByLabelText("MST"), ASSIGNED_ITEM.mst);
+    expect(within(dialog).getByText(/MST này đã có trong danh sách/)).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Thêm MST" })).toBeDisabled();
+
+    await user.clear(within(dialog).getByLabelText("MST"));
+    await user.type(within(dialog).getByLabelText("MST"), "0109999990");
+
+    expect(within(dialog).queryByText(/MST này đã có trong danh sách/)).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Xem MST hiện có" })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Thêm MST" })).toBeEnabled();
+  });
+
+  it("bấm Xem MST hiện có trong cảnh báo → đóng dialog và mở panel của MST đó, không request ghi", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("button", { name: "Thêm MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Thêm MST" });
+    await user.type(within(dialog).getByLabelText("MST"), ASSIGNED_ITEM.mst);
+    await user.click(within(dialog).getByRole("button", { name: "Xem MST hiện có" }));
+
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Thêm MST" })).toBeNull();
     });
@@ -306,6 +348,45 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     expect(await screen.findByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) })).toBeTruthy();
     expect(mocks.applyMstChanges).not.toHaveBeenCalled();
     expect(mocks.saveHQAgencyRow).not.toHaveBeenCalled();
+  });
+
+  it("bố cục Thêm MST: Tên công ty ngay dưới MST, trước phần nhân viên phụ trách và đại lý", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("button", { name: "Thêm MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Thêm MST" });
+
+    const mstInput = within(dialog).getByLabelText("MST");
+    const companyInput = within(dialog).getByLabelText("Tên công ty");
+    const personsHeading = within(dialog).getByRole("heading", { name: /Nhân viên phụ trách/ });
+    const effectiveFromLegend = within(dialog).getByText("Áp dụng từ");
+    const agencyInput = within(dialog).getByLabelText("Đại lý");
+
+    const follows = (before, after) =>
+      Boolean(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(mstInput, companyInput)).toBe(true);
+    expect(follows(companyInput, personsHeading)).toBe(true);
+    expect(follows(personsHeading, effectiveFromLegend)).toBe(true);
+    expect(follows(effectiveFromLegend, agencyInput)).toBe(true);
+  });
+
+  it("combobox phụ trách không tìm thấy nhân viên → hiện link mở Quản lý tổ đội ở thẻ mới", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    await user.click(screen.getByRole("button", { name: "Thêm MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Thêm MST" });
+
+    await user.click(within(dialog).getByRole("combobox", { name: "Phụ trách nhập" }));
+    await user.type(screen.getByPlaceholderText("Tìm nhân viên"), "Tên Không Tồn Tại");
+
+    const link = await screen.findByRole("link", { name: /Thêm nhân viên trong Quản lý tổ đội/ });
+    expect(link.getAttribute("href")).toBe("?tab=teams");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noreferrer");
   });
 
   it("Gán cho MST chờ từ row action, chọn Từ đầu → update giai đoạn chờ H3 và ghi agency gợi ý", async () => {

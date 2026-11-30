@@ -7,8 +7,6 @@ import DataImporterSelectionActions from "@/components/dataImporter/DataImporter
 function renderActions(props = {}) {
   const handlers = {
     onSelectFiltered: vi.fn(),
-    onMarkReviewed: vi.fn(),
-    onUnmarkReviewed: vi.fn(),
     onDeleteSelected: vi.fn(),
     onHardDeleteSelected: vi.fn(),
     onApplyLicenseExclusion: vi.fn(),
@@ -23,8 +21,6 @@ function renderActions(props = {}) {
       filteredKeysLength={8}
       filteredSelected={false}
       shouldUseServerSearch={false}
-      canReview
-      canUnreview
       canEdit
       canDelete
       {...handlers}
@@ -47,16 +43,16 @@ describe("DataImporterSelectionActions", () => {
     expect(screen.getByText(/đã chọn/i)).toBeInTheDocument();
     expect(screen.getByText("3/8")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Đánh dấu đã rà soát" }));
-    await user.click(screen.getByRole("button", { name: "Bỏ đánh dấu đã rà soát" }));
+    // Thao tác đánh dấu rà soát đã bị ẩn khỏi thanh hành động hàng loạt.
+    expect(screen.queryByRole("button", { name: "Đánh dấu đã rà soát" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Bỏ đánh dấu đã rà soát" })).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Đối chiếu giấy phép" }));
     await user.click(screen.getByRole("button", { name: "Xuất Excel" }));
     await user.click(screen.getByRole("button", { name: "Đánh dấu xóa" }));
     await user.click(screen.getByRole("button", { name: "Xóa vĩnh viễn" }));
     await user.click(screen.getByRole("button", { name: "Bỏ chọn tất cả" }));
 
-    expect(handlers.onMarkReviewed).toHaveBeenCalledTimes(1);
-    expect(handlers.onUnmarkReviewed).toHaveBeenCalledTimes(1);
     expect(handlers.onApplyLicenseExclusion).toHaveBeenCalledTimes(1);
     expect(handlers.onExportSelected).toHaveBeenCalledTimes(1);
     expect(handlers.onDeleteSelected).toHaveBeenCalledTimes(1);
@@ -84,17 +80,15 @@ describe("DataImporterSelectionActions", () => {
       <DataImporterSelectionActions
         selectedCount={2}
         filteredKeysLength={4}
-        canReview
         canEdit={false}
         canDelete={false}
-        onMarkReviewed={vi.fn()}
       />,
     );
 
     expect(screen.getByRole("region", { name: "Hành động hàng loạt" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Đánh dấu xóa" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Xóa vĩnh viễn" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Đánh dấu đã rà soát" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Đánh dấu đã rà soát" })).not.toBeInTheDocument();
   });
 
   it("khoá thao tác khi không đủ quyền", () => {
@@ -102,15 +96,13 @@ describe("DataImporterSelectionActions", () => {
       <DataImporterSelectionActions
         selectedCount={2}
         filteredKeysLength={4}
-        canReview={false}
-        canUnreview={false}
         canEdit
         canDelete={false}
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Đánh dấu đã rà soát" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Bỏ đánh dấu đã rà soát" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Đánh dấu đã rà soát" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Bỏ đánh dấu đã rà soát" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Đánh dấu xóa" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Xóa vĩnh viễn" })).toBeDisabled();
   });

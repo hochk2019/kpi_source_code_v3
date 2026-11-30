@@ -212,6 +212,8 @@ describe('Luồng đăng nhập và import thực tế', () => {
   it('khóa tờ khai đã rà soát đối với tài khoản nhân viên', async () => {
 
     // Seed vào mock server (PUT shared-sync); saveDeclRows đã bị chặn (W12).
+    // Cờ reviewed vẫn còn trong dữ liệu lịch sử: hàng đã rà soát bị khóa với nhân viên,
+    // hàng chưa rà soát vẫn sửa được. UI không còn nút đánh dấu/bỏ đánh dấu rà soát.
     await setItem('decl_rows_v1', JSON.stringify([
         {
           so_tk: '00000007001',
@@ -221,6 +223,21 @@ describe('Luồng đăng nhập và import thực tế', () => {
           raw_date: '15/08/2025',
           mst: '0107777333',
           cong_ty: 'Công ty Khoá Rà Soát',
+          loai_hinh: 'A11',
+          nhan_vien: 'Nhân viên',
+          team: 'Team 1',
+          reviewed: true,
+          reviewed_by: 'truongnhom',
+          reviewed_at: '2025-08-16T09:00:00.000Z',
+        },
+        {
+          so_tk: '00000007002',
+          so_tk_full: 'TK-OPEN-002',
+          nhanh: '',
+          date: '2025-08-15',
+          raw_date: '15/08/2025',
+          mst: '0107777333',
+          cong_ty: 'Công ty Chưa Rà Soát',
           loai_hinh: 'A11',
           nhan_vien: 'Nhân viên',
           team: 'Team 1',
@@ -243,38 +260,25 @@ describe('Luồng đăng nhập và import thực tế', () => {
 
     await waitFor(() => expect(screen.getAllByText('TK-LOCK-001').length).toBeGreaterThan(0));
 
-    const rowLabel = screen.getAllByText('TK-LOCK-001')[0];
-    const rowElement = rowLabel.closest('tr');
-    expect(rowElement).not.toBeNull();
+    // Hàng đã rà soát bị khóa ngay từ đầu: checkbox khoá, không có nút Đánh dấu xóa.
+    const lockedRow = screen.getAllByText('TK-LOCK-001')[0].closest('tr');
+    expect(lockedRow).not.toBeNull();
+    const lockedScope = within(lockedRow);
+    expect(lockedScope.getByText('Khóa rà soát')).toBeInTheDocument();
+    expect(lockedScope.getByRole('checkbox')).toBeDisabled();
+    expect(lockedScope.queryByRole('button', { name: 'Đánh dấu xóa' })).toBeNull();
 
-    const rowScope = within(rowElement);
-    const selectBox = rowScope.getByRole('checkbox');
-    expect(selectBox).not.toBeDisabled();
+    // Hàng chưa rà soát vẫn chỉnh sửa được như trước.
+    const openRow = screen.getAllByText('TK-OPEN-002')[0].closest('tr');
+    expect(openRow).not.toBeNull();
+    const openScope = within(openRow);
+    expect(openScope.getByRole('checkbox')).not.toBeDisabled();
+    expect(openScope.getByRole('button', { name: 'Đánh dấu xóa' })).toBeEnabled();
 
-    const deleteButton = rowScope.getByRole('button', { name: 'Đánh dấu xóa' });
-    expect(deleteButton).toBeEnabled();
-
-    await user.click(selectBox);
-
-    const reviewButton = screen.getByRole('button', { name: 'Đánh dấu đã rà soát' });
-    await user.click(reviewButton);
-
-    await waitFor(() => {
-      const lockedRow = screen.getAllByText('TK-LOCK-001')[0].closest('tr');
-      expect(lockedRow).not.toBeNull();
-      const lockedScope = within(lockedRow);
-      expect(lockedScope.getByText('Khóa rà soát')).toBeInTheDocument();
-      const lockedCheckbox = lockedScope.getByRole('checkbox');
-      expect(lockedCheckbox).toBeDisabled();
-      expect(lockedScope.queryByRole('button', { name: 'Đánh dấu xóa' })).toBeNull();
-    });
-
-    const reviewCall = fetchMock.mock.calls.find(
-      ([url]) => String(url).endsWith('/api/v4/declarations/imports/alerts/review')
-    );
-    expect(reviewCall).toBeTruthy();
-    const body = JSON.parse(reviewCall[1]?.body || '{}');
-    expect(body.keys).toEqual(['00000000001_']);
+    // Thanh thao tác hàng loạt không còn nút đánh dấu/bỏ đánh dấu rà soát.
+    await user.click(openScope.getByRole('checkbox'));
+    expect(screen.queryByRole('button', { name: 'Đánh dấu đã rà soát' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bỏ đánh dấu đã rà soát' })).not.toBeInTheDocument();
   });
 
 });
