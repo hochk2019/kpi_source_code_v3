@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +12,7 @@ import {
 import { toast } from "@/shared/toast";
 import { createMstPeriodsApi } from "../mstPeriodsApi.js";
 import { MST_PERIODS_COPY, fillCopyTemplate } from "../mstPeriodsCopy.js";
+import { periodKey, rangeText, reapplyScopeOfPeriod, sortPeriodsNewestFirst } from "../model/periodDisplay.js";
 
 const copy = MST_PERIODS_COPY;
 const errorText = (error) => error?.message || String(error || "");
@@ -20,6 +21,16 @@ const EMPTY_MARK = copy.panel.periodLines.empty;
 
 const WARNING_CLASS =
   "rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text";
+const FIELD_LABEL_CLASS = "text-sm font-medium text-ds-text-primary";
+const SELECT_CLASS =
+  "h-9 w-full rounded-md border border-ds-border-strong bg-ds-surface-card px-2 text-sm text-ds-text-primary";
+
+const cleanScope = (scope) => {
+  const cleaned = {};
+  if (scope?.from) cleaned.from = String(scope.from).slice(0, 10);
+  if (scope?.to) cleaned.to = String(scope.to).slice(0, 10);
+  return cleaned;
+};
 
 function PersonValue({ value }) {
   if (!value) return <span className="text-ds-text-muted">{EMPTY_MARK}</span>;
@@ -31,13 +42,28 @@ function PersonValue({ value }) {
  * xác nhận gửi `expectedWillChange` đúng bằng số của preview đang hiện. Khi máy chủ trả 409
  * `reapply_stale`, dialog tự xem trước lại và người dùng xác nhận trên số liệu mới.
  */
-export default function ReapplyDialog({ open, msts = [], preview, onClose, onApplied }) {
+export default function ReapplyDialog({
+  open,
+  msts = [],
+  preview,
+  scope = null,
+  periods = null,
+  selectedPeriodKey = "",
+  onClose,
+  onApplied,
+}) {
   const apiRef = useRef(null);
   if (apiRef.current === null) apiRef.current = createMstPeriodsApi();
 
+  const orderedPeriods = useMemo(() => sortPeriodsNewestFirst(periods), [periods]);
+  const initialPeriodKey = selectedPeriodKey || (orderedPeriods[0] ? periodKey(orderedPeriods[0]) : "");
+  const [selectedKey, setSelectedKey] = useState(initialPeriodKey);
+  const [activeScope, setActiveScope] = useState(() => cleanScope(scope));
   const [refreshedPreview, setRefreshedPreview] = useState(null);
   const [stale, setStale] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const showPeriodSelector = orderedPeriods.length > 1;
 
   const current = refreshedPreview ?? preview ?? {};
   const willChange = Number(current.willChange) || 0;
@@ -50,11 +76,32 @@ export default function ReapplyDialog({ open, msts = [], preview, onClose, onApp
   const leadText =
     willChange > 0 ? fillCopyTemplate(copy.reapply.willChange, { n: willChange }) : copy.reapply.nothingToDo;
 
+  const handlePeriodChange = async (event) => {
+    const nextKey = event.target.value;
+    const period = orderedPeriods.find((item) => periodKey(item) === nextKey);
+    if (!period || previewing || applying) return;
+    const previousKey = selectedKey;
+    const nextScope = reapplyScopeOfPeriod(period);
+    setSelectedKey(nextKey);
+    setPreviewing(true);
+    try {
+      const fresh = await apiRef.current.previewReapply({ msts, ...nextScope });
+      setRefreshedPreview(fresh);
+      setActiveScope(nextScope);
+      setStale(false);
+    } catch (error) {
+      setSelectedKey(previousKey);
+      toast.error(errorText(error), { prefix: false });
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
   const handleApply = async () => {
-    if (applying || willChange <= 0) return;
+    if (applying || previewing || willChange <= 0) return;
     setApplying(true);
     try {
-      const result = await apiRef.current.applyReapply({ msts, expectedWillChange: willChange });
+      const result = await apiRef.current.applyReapply({ msts, ...activeScope, expectedWillChange: willChange });
       const changed = Number(result?.changed) || 0;
       toast.success(fillCopyTemplate(copy.reapply.toast, { n: changed }), { prefix: false });
       await onApplied?.();
@@ -62,7 +109,7 @@ export default function ReapplyDialog({ open, msts = [], preview, onClose, onApp
     } catch (error) {
       if (error?.code === "reapply_stale") {
         try {
-          const fresh = await apiRef.current.previewReapply({ msts });
+          const fresh = await apiRef.current.previewReapply({ msts, ...activeScope });
           setRefreshedPreview(fresh);
           setStale(true);
         } catch (previewError) {
@@ -85,6 +132,32 @@ export default function ReapplyDialog({ open, msts = [], preview, onClose, onApp
         </DialogHeader>
 
         <div className="flex flex-col gap-3">
+          {showPeriodSelector ? (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="reapply-period" className={FIELD_LABEL_CLASS}>
+                {copy.reapply.periodLabel}
+              </label>
+              <select
+                id="reapply-period"
+                className={SELECT_CLASS}
+                value={selectedKey}
+                disabled={previewing || applying}
+                onChange={(event) => void handlePeriodChange(event)}
+              >
+                {orderedPeriods.map((period) => {
+                  const key = periodKey(period);
+                  return (
+                    <option key={key} value={key}>
+                      {rangeText(period)}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          ) : null}
+
+          {previewing ? <p className="text-sm text-ds-text-secondary">{copy.loading}</p> : null}
+
           {hasSkipped ? (
             <p className="text-sm text-ds-text-secondary">
               {fillCopyTemplate(copy.reapply.skipped, {
@@ -148,7 +221,7 @@ export default function ReapplyDialog({ open, msts = [], preview, onClose, onApp
             {copy.reapply.keep}
           </Button>
           {willChange > 0 ? (
-            <Button type="button" onClick={handleApply} disabled={applying}>
+            <Button type="button" onClick={handleApply} disabled={applying || previewing}>
               {applying ? copy.reapply.applying : fillCopyTemplate(copy.reapply.apply, { n: willChange })}
             </Button>
           ) : null}

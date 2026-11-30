@@ -440,6 +440,24 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     expect(mocks.toast.success).toHaveBeenCalledWith("Đã gán nhân viên cho 1 MST", { prefix: false });
   });
 
+  it("Gán cho MST chờ theo ngày tờ khai đầu tiên → auto-preview trong khoảng giai đoạn vừa gán", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+
+    const row = screen.getByRole("row", { name: new RegExp(PENDING_ITEM.mst) });
+    await user.click(within(row).getByRole("button", { name: "Gán cho MST" }));
+    const dialog = await screen.findByRole("dialog", { name: "Gán nhân viên cho 1 MST" });
+    await chooseStaff(user, dialog, "Phụ trách nhập", "Lê Thị Mai");
+    await user.click(within(dialog).getByRole("button", { name: "Gán nhân viên" }));
+
+    await waitFor(() => expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.previewReapply).toHaveBeenCalledTimes(1));
+    const previewInput = mocks.previewReapply.mock.calls[0][0];
+    expect(previewInput).toMatchObject({ msts: [PENDING_ITEM.mst], from: "2026-01-03" });
+    expect(previewInput).not.toHaveProperty("to");
+  });
+
   it("agency save lỗi nhưng persons save thành công → inline lỗi, retry chỉ gọi lại agency", async () => {
     const user = userEvent.setup();
     mocks.saveHQAgencyRow.mockRejectedValueOnce(new Error("Không ghi được đại lý"));
@@ -788,6 +806,12 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     expect(changes[0].op).toBe("update");
     expect(changes[0].row.effective_to).toBe("2026-11-30");
     expect(mocks.toast.success).toHaveBeenCalledWith("Đã kết thúc giai đoạn", { prefix: false });
+    await waitFor(() => expect(mocks.previewReapply).toHaveBeenCalledTimes(1));
+    expect(mocks.previewReapply.mock.calls[0][0]).toMatchObject({
+      msts: [ASSIGNED_ITEM.mst],
+      from: "2026-01-01",
+      to: "2026-11-30",
+    });
   });
 
   it("Kết thúc giai đoạn để trống ngày → báo phải chọn ngày và không gửi request", async () => {
@@ -828,6 +852,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     expect(changes[0].op).toBe("delete");
     expect(changes[0].key).toEqual({ mst: ASSIGNED_ITEM.mst, effective_from: "2026-01-01", effective_to: "" });
     expect(mocks.toast.success).toHaveBeenCalledWith("Đã xóa giai đoạn", { prefix: false });
+    expect(mocks.previewReapply).not.toHaveBeenCalled();
   });
 
   it("Xóa giai đoạn bị 409 stale → toast lỗi và tải lại detail/overview", async () => {

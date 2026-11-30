@@ -219,8 +219,8 @@ export default function AssignDialog({
     return refused.length > 0 ? { ok: false, refusals: refused } : { ok: true, changes };
   };
 
-  const notifyDataChanged = async (msts) => {
-    await onDataChanged?.({ mode, msts });
+  const notifyDataChanged = async (msts, changes = null) => {
+    await onDataChanged?.({ mode, msts, ...(Array.isArray(changes) ? { changes } : {}) });
   };
 
   const reloadContext = async (msts) => {
@@ -267,7 +267,7 @@ export default function AssignDialog({
       }
 
       if (outcome.persons.ok) {
-        await notifyDataChanged(targetMsts);
+        await notifyDataChanged(targetMsts, composed.changes);
         if (outcome.agency.ok) {
           toast.success(successTextFor(targetMsts[0]), { prefix: false });
           onClose?.();

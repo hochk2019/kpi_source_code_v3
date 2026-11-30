@@ -40,7 +40,7 @@ export default function EndPeriodDialog({ open, period, onClose, onSaved, onRelo
     setSaving(true);
     try {
       await applyMstChanges(built.changes, { source: MST_PERIODS_WRITE_SOURCE });
-      await onSaved?.();
+      await onSaved?.({ period: built.changes[0]?.row });
       toast.success(copy.toasts.periodEnded, { prefix: false });
       onClose?.();
     } catch (error) {

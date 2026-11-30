@@ -1,3 +1,17 @@
+# Handoff 2026-11-30 — Reapply-theo-giai-doan + header toi XONG — tiep theo: task D7 (xoa man hinh cu, do kho HIGH)
+
+**Active slice**: mst-assignment-periods. Phien toi/dang chay: **task D7** — Remove the old screen (tasks.md muc D7, do kho HIGH). D7 la xoa MSTAssignment.tsx + hooks/components cu, rewrite test v4SavePaths/e2e theo MstPeriodsTab. Doc ky 7 buoc trong spec; co dieu kien DUNG neu step 1 tim thay importer ngoai danh sach du kien. Neu phien truoc da giao D7 cho sub-agent thi kiem tra ket qua trong progress.md truoc khi lam lai.
+
+## 5 dong tom tat reapply-A + header
+
+- Done: reapply gioi han theo giai doan (bo chon trong dialog + auto-preview theo giai doan vua tac dong; delete/bulk-hon-hop bo qua); header theme toi sang hon mot nac (--ds-surface-muted #24394e, tuong phan cao oklch 0.23) — Lan da duyet ca hai.
+- Verify: 74/74 test exit 0 doc lap; browser that 2 bang deu tach header ro, zero write; build PASS.
+- Risk: khong dang ke; zebra/badge/hover theme toi sang hon nhe la tac dong phu co chu dich.
+- Decision: Lan da chot A cho reapply va tang tuong phan header — khong con treo.
+- Next: D7 roi D8 (D8 la tokens cho tab Dai ly HQ — nho chup before/after 3 theme nhu spec).
+
+---
+
 # Handoff 2026-11-30 — D6 xong: Tools menu (import Excel, export, quet MST) + header bang 3 theme — NHÓM D xong 6/7
 
 **Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phien toi: **task D7** — doc ky muc D7 trong tasks.md truoc khi lam. TRUOC/ trong D7 can quyet dinh cua Lan: pham vi reapply A (gioi han theo giai doan — khuyen nghi) hay B (giu nguyen tat ca); chi tiet trong progress.md entry D6. Neu Lan chon A: UI reapply can truyen from/to vao preview+apply, server da ho tro san.

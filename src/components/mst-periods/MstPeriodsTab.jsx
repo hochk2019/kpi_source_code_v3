@@ -25,7 +25,14 @@ import MstDetailPanel from "./MstDetailPanel.jsx";
 import AssignDialog from "./dialogs/AssignDialog.jsx";
 import ReapplyDialog from "./dialogs/ReapplyDialog.jsx";
 import ImportListDialog from "./dialogs/ImportListDialog.jsx";
-import { filterItems } from "./model/periodDisplay.js";
+import {
+  defaultReapplyPeriod,
+  filterItems,
+  periodKey,
+  reapplyScopeOfPeriod,
+  sortPeriodsNewestFirst,
+} from "./model/periodDisplay.js";
+import { affectedReapplyScopeFromChanges } from "./model/periodChanges.js";
 import { readMstPeriodsUrlState, writeMstPeriodsUrlState } from "./model/urlState.js";
 import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
 
@@ -184,21 +191,38 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   // D5/R5.1: xem trước áp dụng lại cho các MST vừa lưu. Tự động sau khi lưu thì chỉ mở dialog
   // khi có tờ khai sẽ đổi (willChange > 0) và im lặng khi lỗi; người dùng bấm tay trong panel
   // (alwaysOpen) thì luôn mở — kể cả khi không có gì để đổi — và báo lỗi bằng toast.
-  const runReapplyPreview = useCallback(async (msts, { alwaysOpen = false } = {}) => {
-    try {
-      const preview = await apiRef.current.previewReapply({ msts });
-      if (alwaysOpen || Number(preview?.willChange) > 0) {
-        setReapplyState({ msts, preview });
+  const runReapplyPreview = useCallback(
+    async (msts, { alwaysOpen = false, scope = null, periods = null, selectedPeriodKey = "" } = {}) => {
+      const requestScope = scope && typeof scope === "object" ? scope : {};
+      try {
+        const preview = await apiRef.current.previewReapply({ msts, ...requestScope });
+        if (alwaysOpen || Number(preview?.willChange) > 0) {
+          setReapplyState({ msts, preview, scope: requestScope, periods, selectedPeriodKey });
+        }
+      } catch (error) {
+        if (alwaysOpen) toast.error(errorText(error), { prefix: false });
+        else console.warn("Không xem trước được áp dụng lại cho tờ khai", error);
       }
-    } catch (error) {
-      if (alwaysOpen) toast.error(errorText(error), { prefix: false });
-      else console.warn("Không xem trước được áp dụng lại cho tờ khai", error);
-    }
-  }, []);
+    },
+    [],
+  );
 
   const handlePanelReapplyPreview = useCallback(
-    (mst, { alwaysOpen = false } = {}) => runReapplyPreview([mst], { alwaysOpen }),
-    [runReapplyPreview],
+    (mst, { alwaysOpen = false, scope = null, periods = null } = {}) => {
+      if (!Array.isArray(periods)) {
+        return runReapplyPreview([mst], { alwaysOpen, scope });
+      }
+      const orderedPeriods = sortPeriodsNewestFirst(periods);
+      const defaultPeriod = defaultReapplyPeriod(orderedPeriods, today);
+      const defaultScope = scope ?? (defaultPeriod ? reapplyScopeOfPeriod(defaultPeriod) : {});
+      return runReapplyPreview([mst], {
+        alwaysOpen,
+        scope: defaultScope,
+        periods: orderedPeriods,
+        selectedPeriodKey: defaultPeriod ? periodKey(defaultPeriod) : "",
+      });
+    },
+    [runReapplyPreview, today],
   );
 
   const handleReapplyApplied = useCallback(async () => {
@@ -212,10 +236,16 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
     await reload();
     if (urlState.mst) setPanelReloadToken((value) => value + 1);
     clearSelection();
-    // Lưu đổi người/ngày giai đoạn (mọi mode trừ "agency" chỉ ghi đại lý) → xem trước áp dụng lại.
+    // Lưu đổi người/ngày giai đoạn (mọi mode trừ "agency" chỉ ghi đại lý) → xem trước áp dụng lại
+    // trong đúng khoảng của giai đoạn vừa bị đụng tới. Nếu một lô bulk có nhiều khoảng khác nhau,
+    // không đoán một khoảng chung sai; người dùng vẫn có thể chạy tay từ panel từng MST.
     const msts = Array.isArray(payload?.msts) ? payload.msts : [];
-    if (payload?.mode && payload.mode !== "agency" && msts.length > 0) {
-      await runReapplyPreview(msts);
+    if (payload?.mode && payload.mode !== "agency" && msts.length > 0 && Array.isArray(payload?.changes)) {
+      const affected = affectedReapplyScopeFromChanges(payload.changes);
+      if (affected.status === "ok") await runReapplyPreview(msts, { scope: affected.scope });
+      else if (affected.status === "mixed") {
+        console.warn("Bỏ qua xem trước áp dụng lại vì các MST vừa lưu có phạm vi giai đoạn khác nhau", msts);
+      }
     }
   }, [reload, urlState.mst, clearSelection, runReapplyPreview]);
 
@@ -530,6 +560,9 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
           open
           msts={reapplyState.msts}
           preview={reapplyState.preview}
+          scope={reapplyState.scope}
+          periods={reapplyState.periods}
+          selectedPeriodKey={reapplyState.selectedPeriodKey}
           onClose={closeReapplyDialog}
           onApplied={handleReapplyApplied}
         />

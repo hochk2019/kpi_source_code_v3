@@ -2,6 +2,8 @@
 // Hàm thuần: không đọc cache, không gọi API. Dòng đụng tới giai đoạn đang lưu kèm `key` + `expected`
 // đúng nguyên văn máy chủ trả về (đủ 8 trường) để máy chủ nhận ra dòng đã bị người khác sửa.
 
+import { reapplyScopeOfPeriod } from "./periodDisplay.js";
+
 const ROW_FIELDS = ["mst", "company", "person_import", "person_export", "team", "effective_from", "effective_to", "status"];
 
 const DAY_MS = 86400000;
@@ -150,4 +152,31 @@ export function buildEndChange(period, endDate) {
 export function buildDeleteChange(period) {
   const stored = pickWireRow(period);
   return ok([{ op: "delete", key: keyOf(stored), expected: stored }]);
+}
+
+/**
+ * Suy ra phạm vi re-apply sau một lô lưu giai đoạn. Với chuyển giao có update giai đoạn cũ + create
+ * giai đoạn mới, create thắng vì re-apply nhắm vào giai đoạn mới. Nếu một lô nhiều MST tạo ra các
+ * khoảng khác nhau, trả `mixed` để nơi gọi bỏ auto-preview thay vì áp một khoảng sai cho mọi MST.
+ */
+export function affectedReapplyScopeFromChanges(changes) {
+  const affectedByMst = new Map();
+  for (const change of Array.isArray(changes) ? changes : []) {
+    const row = change?.row;
+    const mst = text(row?.mst);
+    if (!mst || (change.op !== "create" && change.op !== "update")) continue;
+    const current = affectedByMst.get(mst);
+    if (change.op === "create" || current?.op !== "create") {
+      affectedByMst.set(mst, { op: change.op, row });
+    }
+  }
+
+  const rows = [...affectedByMst.values()].map((entry) => entry.row);
+  if (rows.length === 0) return { status: "none", scope: null };
+  const firstScope = reapplyScopeOfPeriod(rows[0]);
+  const sameScope = rows.every((row) => {
+    const scope = reapplyScopeOfPeriod(row);
+    return scope.from === firstScope.from && scope.to === firstScope.to;
+  });
+  return sameScope ? { status: "ok", scope: firstScope } : { status: "mixed", scope: null };
 }

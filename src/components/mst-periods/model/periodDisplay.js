@@ -22,6 +22,44 @@ export function rangeText(period) {
     .replace("{to}", to ? displayDate(to) : range.toNow);
 }
 
+const lowerBound = (period) => text(period?.effective_from) || "0000-00-00";
+const upperBound = (period) => text(period?.effective_to) || "9999-12-31";
+
+/** Khóa ổn định của một giai đoạn trong danh sách chọn; hai giai đoạn không chồng nhau không trùng cặp ngày này. */
+export function periodKey(period) {
+  return `${text(period?.effective_from)}|${text(period?.effective_to)}`;
+}
+
+/** Giai đoạn mới nhất trước; mốc bắt đầu rỗng là xa nhất về quá khứ, mốc kết thúc rỗng là xa nhất về sau. */
+export function sortPeriodsNewestFirst(periods) {
+  return [...(Array.isArray(periods) ? periods : [])].sort(
+    (a, b) => upperBound(b).localeCompare(upperBound(a)) || lowerBound(b).localeCompare(lowerBound(a)),
+  );
+}
+
+/** Giai đoạn đang chạy tại `today` (yyyy-mm-dd); biên rỗng là mở về một phía. */
+export function isPeriodRunningOn(period, today) {
+  const day = text(today);
+  if (!day) return false;
+  return lowerBound(period) <= day && day <= upperBound(period);
+}
+
+/** Giai đoạn mặc định khi người dùng mở áp dụng lại tay: đang chạy nếu có, không thì giai đoạn mới nhất. */
+export function defaultReapplyPeriod(periods, today) {
+  const ordered = sortPeriodsNewestFirst(periods);
+  return ordered.find((period) => isPeriodRunningOn(period, today)) ?? ordered[0] ?? null;
+}
+
+/** Khoảng lọc re-apply của một giai đoạn; biên mở được bỏ khỏi request thay vì bịa một ngày. */
+export function reapplyScopeOfPeriod(period) {
+  const scope = {};
+  const from = text(period?.effective_from);
+  const to = text(period?.effective_to);
+  if (from) scope.from = from;
+  if (to) scope.to = to;
+  return scope;
+}
+
 /** Nhãn trạng thái của một mục tổng quan; partial tách theo chiều thiếu người. */
 export function stateLabel({ state, missing } = {}) {
   if (state === "partial") {

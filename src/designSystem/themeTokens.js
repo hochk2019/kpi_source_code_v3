@@ -92,7 +92,7 @@ const THEME_PALETTES = {
 
     "surface-base": "#0e1822",
 
-    "surface-muted": "#1b2c3d",
+    "surface-muted": "#24394e",
 
     "surface-card": "#142230",
 
@@ -140,7 +140,7 @@ const THEME_PALETTES = {
 
     "surface-base": "oklch(0.12 0.03 255)",
 
-    "surface-muted": "oklch(0.18 0.04 255)",
+    "surface-muted": "oklch(0.23 0.04 255)",
 
     "surface-card": "oklch(0.15 0.03 255)",
 

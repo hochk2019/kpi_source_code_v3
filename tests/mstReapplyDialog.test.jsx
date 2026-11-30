@@ -117,6 +117,25 @@ const ASSIGNED_DETAIL = {
   history: [],
 };
 
+const MULTI_PERIOD_DETAIL = {
+  ...ASSIGNED_DETAIL,
+  periods: [
+    ASSIGNED_DETAIL.periods[0],
+    {
+      ...ASSIGNED_DETAIL.periods[0],
+      effective_from: "2025-06-01",
+      effective_to: "2025-12-31",
+      person_import: "Lê Thị Mai",
+    },
+    {
+      ...ASSIGNED_DETAIL.periods[0],
+      effective_from: "",
+      effective_to: "2025-05-31",
+      person_import: "Phạm Quốc Bảo",
+    },
+  ],
+};
+
 const PREVIEW_6 = {
   total: 40,
   willChange: 6,
@@ -240,6 +259,9 @@ describe("ReapplyDialog — áp dụng lại cho tờ khai (D5)", () => {
 
     const dialog = await findReapplyDialog();
     expect(mocks.previewReapply).toHaveBeenCalledWith(expect.objectContaining({ msts: [MST] }));
+    const handoverPreviewInput = mocks.previewReapply.mock.calls[0][0];
+    expect(handoverPreviewInput).toMatchObject({ msts: [MST], from: "2026-07-01" });
+    expect(handoverPreviewInput).not.toHaveProperty("to");
     expect(
       within(dialog).getByText("6 tờ khai đang ghi người phụ trách khác với giai đoạn."),
     ).toBeTruthy();
@@ -282,6 +304,7 @@ describe("ReapplyDialog — áp dụng lại cho tờ khai (D5)", () => {
     fireEvent.click(within(panel).getByRole("button", { name: "Sửa giai đoạn" }));
     const editDialog = await screen.findByRole("dialog", { name: "Sửa giai đoạn" });
     await chooseStaff(user, editDialog, "Phụ trách xuất", "Lê Thị Mai");
+    fireEvent.change(within(editDialog).getByLabelText("Đến hết ngày"), { target: { value: "2026-10-31" } });
     await user.click(within(editDialog).getByRole("button", { name: "Lưu giai đoạn" }));
 
     await waitFor(() => expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1));
@@ -289,7 +312,9 @@ describe("ReapplyDialog — áp dụng lại cho tờ khai (D5)", () => {
     expect(
       within(dialog).getByText("6 tờ khai đang ghi người phụ trách khác với giai đoạn."),
     ).toBeTruthy();
-    expect(mocks.previewReapply).toHaveBeenCalledWith(expect.objectContaining({ msts: [MST] }));
+    expect(mocks.previewReapply).toHaveBeenCalledWith(
+      expect.objectContaining({ msts: [MST], from: "2026-01-01", to: "2026-10-31" }),
+    );
   });
 
   it("action trong panel với willChange 0 → dialog nói tờ khai đã khớp, không nút áp dụng", async () => {
@@ -303,6 +328,79 @@ describe("ReapplyDialog — áp dụng lại cho tờ khai (D5)", () => {
     expect(within(dialog).getByText("Tờ khai đã khớp với giai đoạn.")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Để nguyên" })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: /Áp dụng lại cho \d+ tờ khai/ })).toBeNull();
+  });
+
+  it("action tay hiện chọn giai đoạn mới nhất trước và mặc định giai đoạn đang chạy", async () => {
+    const user = userEvent.setup();
+    mocks.getDetail.mockResolvedValue(structuredClone(MULTI_PERIOD_DETAIL));
+    mocks.previewReapply.mockResolvedValue(structuredClone(PREVIEW_0));
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openReapplyFromPanel(user);
+
+    const select = within(dialog).getByLabelText("Giai đoạn áp dụng");
+    const options = Array.from(select.querySelectorAll("option"));
+    expect(options.map((option) => option.textContent)).toEqual([
+      "01/01/2026 → nay",
+      "01/06/2025 → 31/12/2025",
+      "Từ đầu → 31/05/2025",
+    ]);
+    expect(options[0].selected).toBe(true);
+    const previewInput = mocks.previewReapply.mock.calls[0][0];
+    expect(previewInput).toMatchObject({ msts: [MST], from: "2026-01-01" });
+    expect(previewInput).not.toHaveProperty("to");
+  });
+
+  it("đổi giai đoạn trong dialog → xem trước lại đúng biên và áp dụng cùng biên đó", async () => {
+    const user = userEvent.setup();
+    mocks.getDetail.mockResolvedValue(structuredClone(MULTI_PERIOD_DETAIL));
+    mocks.previewReapply
+      .mockResolvedValueOnce(structuredClone(PREVIEW_6))
+      .mockResolvedValueOnce({ ...structuredClone(PREVIEW_6), willChange: 2 });
+    mocks.applyReapply.mockResolvedValue({ changed: 2 });
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openReapplyFromPanel(user);
+    const select = within(dialog).getByLabelText("Giai đoạn áp dụng");
+    const options = Array.from(select.querySelectorAll("option"));
+    fireEvent.change(select, { target: { value: options[1].value } });
+
+    await waitFor(() => expect(mocks.previewReapply).toHaveBeenCalledTimes(2));
+    expect(mocks.previewReapply.mock.calls[1][0]).toMatchObject({
+      msts: [MST],
+      from: "2025-06-01",
+      to: "2025-12-31",
+    });
+    const applyButton = await within(dialog).findByRole("button", { name: "Áp dụng lại cho 2 tờ khai" });
+    await user.click(applyButton);
+
+    await waitFor(() => expect(mocks.applyReapply).toHaveBeenCalledTimes(1));
+    expect(mocks.applyReapply.mock.calls[0][0]).toMatchObject({
+      msts: [MST],
+      from: "2025-06-01",
+      to: "2025-12-31",
+      expectedWillChange: 2,
+    });
+  });
+
+  it("giai đoạn mở đầu bỏ biên from khi xem trước lại", async () => {
+    const user = userEvent.setup();
+    mocks.getDetail.mockResolvedValue(structuredClone(MULTI_PERIOD_DETAIL));
+    mocks.previewReapply.mockResolvedValue(structuredClone(PREVIEW_0));
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openReapplyFromPanel(user);
+    const select = within(dialog).getByLabelText("Giai đoạn áp dụng");
+    const options = Array.from(select.querySelectorAll("option"));
+    fireEvent.change(select, { target: { value: options[2].value } });
+
+    await waitFor(() => expect(mocks.previewReapply).toHaveBeenCalledTimes(2));
+    const previewInput = mocks.previewReapply.mock.calls[1][0];
+    expect(previewInput).toMatchObject({ msts: [MST], to: "2025-05-31" });
+    expect(previewInput).not.toHaveProperty("from");
   });
 
   it("skipped counts 1, 2, 3 → câu Không đổi đúng thứ tự đã duyệt/đã sửa tay/ngoài giai đoạn", async () => {
@@ -361,9 +459,11 @@ describe("ReapplyDialog — áp dụng lại cho tờ khai (D5)", () => {
     expect(mocks.toast.success).not.toHaveBeenCalled();
   });
 
-  it("apply trả 409 reapply_stale → xem trước lại, hiện câu stale và nút theo preview mới", async () => {
+  it("apply trả 409 reapply_stale → xem trước lại cùng biên giai đoạn, hiện câu stale và nút theo preview mới", async () => {
     const user = userEvent.setup();
+    mocks.getDetail.mockResolvedValue(structuredClone(MULTI_PERIOD_DETAIL));
     mocks.previewReapply
+      .mockResolvedValueOnce(structuredClone(PREVIEW_6))
       .mockResolvedValueOnce(structuredClone(PREVIEW_6))
       .mockResolvedValueOnce({ ...structuredClone(PREVIEW_6), willChange: 4 });
     mocks.applyReapply.mockRejectedValue(
@@ -376,9 +476,27 @@ describe("ReapplyDialog — áp dụng lại cho tờ khai (D5)", () => {
     await waitForRows();
 
     const dialog = await openReapplyFromPanel(user);
+    const select = within(dialog).getByLabelText("Giai đoạn áp dụng");
+    const options = Array.from(select.querySelectorAll("option"));
+    fireEvent.change(select, { target: { value: options[1].value } });
+    await waitFor(() => expect(mocks.previewReapply).toHaveBeenCalledTimes(2));
+
     await user.click(within(dialog).getByRole("button", { name: "Áp dụng lại cho 6 tờ khai" }));
 
-    await waitFor(() => expect(mocks.previewReapply).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.previewReapply).toHaveBeenCalledTimes(3));
+    expect(mocks.applyReapply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msts: [MST],
+        from: "2025-06-01",
+        to: "2025-12-31",
+        expectedWillChange: 6,
+      }),
+    );
+    expect(mocks.previewReapply.mock.calls[2][0]).toMatchObject({
+      msts: [MST],
+      from: "2025-06-01",
+      to: "2025-12-31",
+    });
     expect(
       within(dialog).getByText("Dữ liệu đã thay đổi từ lúc xem trước. Xem lại rồi áp dụng."),
     ).toBeTruthy();

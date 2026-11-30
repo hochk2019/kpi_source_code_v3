@@ -13,7 +13,7 @@ import PeriodTimeline from "./PeriodTimeline.jsx";
 import MstHistoryList from "./MstHistoryList.jsx";
 import EditPeriodDialog from "./dialogs/EditPeriodDialog.jsx";
 import EndPeriodDialog from "./dialogs/EndPeriodDialog.jsx";
-import { rangeText, stateLabel, stateTone } from "./model/periodDisplay.js";
+import { rangeText, reapplyScopeOfPeriod, stateLabel, stateTone } from "./model/periodDisplay.js";
 import { buildDeleteChange } from "./model/periodChanges.js";
 import { MST_PERIODS_WRITE_SOURCE } from "./model/writeSource.js";
 import { isPeriodServerRefusal } from "./dialogs/assignSave.js";
@@ -139,6 +139,8 @@ export default function MstDetailPanel({
     await onDataChanged?.();
   }, [load, onDataChanged]);
 
+  const detail = result.data?.mst === mst ? result.data : null;
+
   const closePeriodDialog = useCallback(() => setPeriodDialog(null), []);
 
   const handleDeletePeriod = useCallback(
@@ -171,19 +173,24 @@ export default function MstDetailPanel({
     if (reapplyPreviewing || typeof onPreviewReapply !== "function") return;
     setReapplyPreviewing(true);
     try {
-      await onPreviewReapply(mst, { alwaysOpen: true });
+      await onPreviewReapply(mst, { alwaysOpen: true, periods: detail?.periods });
     } finally {
       setReapplyPreviewing(false);
     }
-  }, [reapplyPreviewing, onPreviewReapply, mst]);
+  }, [reapplyPreviewing, onPreviewReapply, mst, detail]);
 
-  // D5/R5.1: lưu Sửa giai đoạn đổi người/ngày → xem trước lặng lẽ, chỉ mở dialog khi willChange > 0.
-  const handleEditPeriodSaved = useCallback(async () => {
+  // D5/R5.1: lưu Sửa/Kết thúc giai đoạn đổi người/ngày → xem trước lặng lẽ trong đúng khoảng
+  // của giai đoạn sau khi lưu, chỉ mở dialog khi willChange > 0. Xóa giai đoạn không xem trước
+  // vì giai đoạn đó không còn tồn tại để chọn làm phạm vi.
+  const handleEditPeriodSaved = useCallback(async ({ period } = {}) => {
     await reloadAfterWrite();
-    await onPreviewReapply?.(mst);
+    await onPreviewReapply?.(mst, { scope: reapplyScopeOfPeriod(period) });
   }, [reloadAfterWrite, onPreviewReapply, mst]);
 
-  const detail = result.data?.mst === mst ? result.data : null;
+  const handleEndPeriodSaved = useCallback(async ({ period } = {}) => {
+    await reloadAfterWrite();
+    await onPreviewReapply?.(mst, { scope: reapplyScopeOfPeriod(period) });
+  }, [reloadAfterWrite, onPreviewReapply, mst]);
 
   return (
     <>
@@ -321,7 +328,7 @@ export default function MstDetailPanel({
           open
           period={periodDialog.period}
           onClose={closePeriodDialog}
-          onSaved={reloadAfterWrite}
+          onSaved={handleEndPeriodSaved}
           onReloadContext={reloadAfterWrite}
         />
       ) : null}

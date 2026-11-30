@@ -231,6 +231,7 @@ export const MST_PERIODS_COPY = deepFreeze({
   },
   reapply: {
     title: "Áp dụng lại cho tờ khai",
+    periodLabel: "Giai đoạn áp dụng",
     willChange: "{n} tờ khai đang ghi người phụ trách khác với giai đoạn.",
     skipped: "Không đổi: {a} đã duyệt, {b} đã sửa tay, {c} ngoài giai đoạn.",
     columns: {
