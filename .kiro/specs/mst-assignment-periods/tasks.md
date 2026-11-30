@@ -672,7 +672,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/v4SavePaths.bugCondition.hooks.test.jsx tests/v4SavePaths.preservation.hooks.test.jsx tests/e2e.admin-flows.test.jsx tests/mstPeriods.surface.test.js --maxWorkers=2`;
     `pnpm run typecheck:frontend`; `pnpm lint`; `pnpm test:safe`.
 
-- [ ] **D8 Tab "Đại lý HQ": tokens** (R11). Difficulty MEDIUM.
+- [x] **D8 Tab "Đại lý HQ": tokens** (R11). Difficulty MEDIUM.
   - Files: edit `src/components/HQAgencyManager.tsx`,
     `src/components/hq-agency-manager/HQAgencyManagerControls.jsx`, `HQAgencyTable.jsx`; create
     `tests/hqAgencyManager.surface.test.js`.

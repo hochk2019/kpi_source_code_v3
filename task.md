@@ -1,6 +1,14 @@
-# Handoff 2026-11-30 — D7 XONG (nhom D con D8) — tiep theo: task D8 (Dai ly HQ tokens, MEDIUM)
+# Handoff 2026-11-30 — D8 XONG (nhom D xong 8/8) — tiep theo: task E1 (browser acceptance, MEDIUM)
 
-**Active slice**: mst-assignment-periods. Phien toi: **task D8** — tab "Dai ly HQ" thay raw styling bang design tokens trong HQAgencyManager.tsx/HQAgencyManagerControls.jsx/HQAgencyTable.jsx + them tests/hqAgencyManager.surface.test.js + screenshot 3 theme desktop/mobile (tasks.md muc D8). Sau D8 con E1 browser acceptance va E2 final gates la xong spec.
+**Active slice**: mst-assignment-periods. Phien toi: **task E1** — browser acceptance theo tasks.md nhom E (tao `.cutover/accept-mst-periods-ui.mjs`, Playwright 1 worker, port 4180), roi E2 final gates la xong spec. **Cho Lan quyet (bead cng-03yw)**: vai tro tab "Dai ly HQ" — A giu lam cong cu nhap/xuat/ra soat hang loat + them dong huong dan cua design muc 7 (khuyen nghi), B gop vao menu "Cong cu" cua Gan MST, C xay danh muc dai ly co khu vuc quan ly (spec moi).
+
+## 5 dong tom tat D8
+
+- Done: 3 file tab Dai ly HQ dung ds-* tokens thay raw palette/dark:/blur/gradient; guard test `tests/hqAgencyManager.surface.test.js` (24 case); commit bdd7fa8; bead cng-0ane da dong.
+- Verify: main session doc lap 47/47 test 5 file exit 0, doc toan bo diff (chi className), xem 12 anh before/after 3 theme x 1440/390; lint 0 error, typecheck exit 0, build:safe PASS; tuong phan nut chinh 14.4-19.1, nut Xoa 5.6-6.3.
+- Risk: nut chinh doi tu gradient teal sang primary (navy) — thay doi nhin thay duoc; 1 loi console 404 co san o ca before/after.
+- Decision: nut filled dung bg-primary/text-primary-foreground, khong dung ds-accent + ds-on-accent (amber + chu trang 2.15:1) — bead cng-ksb7 cho loi token; dong huong dan design muc 7 hoan lai cho cng-03yw.
+- Next: E1 roi E2. Test stack (API 5001, UI 4180, DB kpi-cutover-db) dang chay ban build D8.
 
 ## 5 dong tom tat D7
 
