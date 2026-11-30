@@ -98,6 +98,7 @@ export default function MstDetailPanel({
   onClose,
   onDataChanged,
   onRequestAssign,
+  onPreviewReapply,
 }) {
   const apiRef = useRef(null);
   if (apiRef.current === null) apiRef.current = createMstPeriodsApi();
@@ -106,6 +107,7 @@ export default function MstDetailPanel({
   const [result, setResult] = useState({ status: "loading", data: null, error: null });
   const [periodDialog, setPeriodDialog] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [reapplyPreviewing, setReapplyPreviewing] = useState(false);
   const appDialog = useAppDialog();
 
   const load = useCallback(async () => {
@@ -162,6 +164,24 @@ export default function MstDetailPanel({
     },
     [appDialog, deleting, mst, reloadAfterWrite],
   );
+
+  // D5: action tay "Áp dụng lại cho tờ khai" — luôn mở dialog kể cả khi không có gì để đổi;
+  // nút bận trong lúc chờ xem trước. Lỗi xem trước do tab báo toast (alwaysOpen).
+  const handleRequestReapply = useCallback(async () => {
+    if (reapplyPreviewing || typeof onPreviewReapply !== "function") return;
+    setReapplyPreviewing(true);
+    try {
+      await onPreviewReapply(mst, { alwaysOpen: true });
+    } finally {
+      setReapplyPreviewing(false);
+    }
+  }, [reapplyPreviewing, onPreviewReapply, mst]);
+
+  // D5/R5.1: lưu Sửa giai đoạn đổi người/ngày → xem trước lặng lẽ, chỉ mở dialog khi willChange > 0.
+  const handleEditPeriodSaved = useCallback(async () => {
+    await reloadAfterWrite();
+    await onPreviewReapply?.(mst);
+  }, [reloadAfterWrite, onPreviewReapply, mst]);
 
   const detail = result.data?.mst === mst ? result.data : null;
 
@@ -260,8 +280,13 @@ export default function MstDetailPanel({
                   />
                   {canEdit ? (
                     <div className="mt-3">
-                      {/* TODO(D5): mở ReapplyDialog; D4 vẫn giữ disabled theo phạm vi task. */}
-                      <Button type="button" variant="outline" size="sm" disabled>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={reapplyPreviewing}
+                        onClick={handleRequestReapply}
+                      >
                         {copy.panel.actions.reapply}
                       </Button>
                     </div>
@@ -287,7 +312,7 @@ export default function MstDetailPanel({
           period={periodDialog.period}
           roster={roster}
           onClose={closePeriodDialog}
-          onSaved={reloadAfterWrite}
+          onSaved={handleEditPeriodSaved}
           onReloadContext={reloadAfterWrite}
         />
       ) : null}

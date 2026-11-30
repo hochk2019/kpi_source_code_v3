@@ -170,12 +170,12 @@ describe("MstDetailPanel — panel chi tiết MST (D3)", () => {
     expect(blocks[0].textContent).toContain("15/07/2026 → nay");
     expect(blocks[1].textContent).toContain("01/01/2026 → 30/06/2026");
 
-    // D4 đã nối các action ghi; chỉ action re-apply vẫn disabled chờ D5.
+    // D4/D5 đã nối các action ghi; action re-apply của D5 dùng được ngay (luồng của nó ở tests/mstReapplyDialog.test.jsx).
     expect(within(dialog).getByRole("button", { name: "Chuyển giao" })).toBeEnabled();
     expect(within(dialog).getAllByRole("button", { name: "Sửa giai đoạn" })).toHaveLength(2);
     expect(within(dialog).getAllByRole("button", { name: "Kết thúc giai đoạn" })).toHaveLength(1);
     expect(within(dialog).getAllByRole("button", { name: "Xóa giai đoạn" })).toHaveLength(2);
-    expect(within(dialog).getByRole("button", { name: "Áp dụng lại cho tờ khai" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Áp dụng lại cho tờ khai" })).toBeEnabled();
   });
 
   it("detail có gap → hiện đúng câu khoảng trống do server tính", async () => {

@@ -10,6 +10,7 @@ import MstToolbar from "./MstToolbar.jsx";
 import MstTable from "./MstTable.jsx";
 import MstDetailPanel from "./MstDetailPanel.jsx";
 import AssignDialog from "./dialogs/AssignDialog.jsx";
+import ReapplyDialog from "./dialogs/ReapplyDialog.jsx";
 import { filterItems } from "./model/periodDisplay.js";
 import { readMstPeriodsUrlState, writeMstPeriodsUrlState } from "./model/urlState.js";
 import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
@@ -20,7 +21,7 @@ const DEFAULT_PAGE_SIZE = 25;
 const errorText = (error) => error?.message || String(error || "");
 
 // Tab Gán MST (design 6.1/6.5): strip số liệu, notice quét MST, toolbar, bảng, footer phân trang.
-// D3 thêm panel chi tiết mở theo param `mst`; D4 nối các dialog ghi, còn reapply/scan tới D5/D6.
+// D3 thêm panel chi tiết mở theo param `mst`; D4 nối các dialog ghi; D5 nối áp dụng lại cho tờ khai.
 // Trạng thái lọc/panel sống trong URL (design 6.3); lọc và phân trang chạy trên trình duyệt qua filterItems của D1.
 
 const collectPeriods = (item) => [item?.current, item?.latest].filter(Boolean);
@@ -46,6 +47,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   const [urlState, setUrlState] = useState(() => readMstPeriodsUrlState(window.location.search));
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [assignDialogState, setAssignDialogState] = useState(null);
+  const [reapplyState, setReapplyState] = useState(null);
   const [selectedMsts, setSelectedMsts] = useState([]);
   const [panelReloadToken, setPanelReloadToken] = useState(0);
   const [roster, setRoster] = useState(() => getTeamRoster());
@@ -152,11 +154,43 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
     if (bulkItems.length > 0) setAssignDialogState({ mode: "bulk", bulkItems });
   }, [items, selectedMsts]);
 
-  const handleAssignmentDataChanged = useCallback(async () => {
+  // D5/R5.1: xem trước áp dụng lại cho các MST vừa lưu. Tự động sau khi lưu thì chỉ mở dialog
+  // khi có tờ khai sẽ đổi (willChange > 0) và im lặng khi lỗi; người dùng bấm tay trong panel
+  // (alwaysOpen) thì luôn mở — kể cả khi không có gì để đổi — và báo lỗi bằng toast.
+  const runReapplyPreview = useCallback(async (msts, { alwaysOpen = false } = {}) => {
+    try {
+      const preview = await apiRef.current.previewReapply({ msts });
+      if (alwaysOpen || Number(preview?.willChange) > 0) {
+        setReapplyState({ msts, preview });
+      }
+    } catch (error) {
+      if (alwaysOpen) toast.error(errorText(error), { prefix: false });
+      else console.warn("Không xem trước được áp dụng lại cho tờ khai", error);
+    }
+  }, []);
+
+  const handlePanelReapplyPreview = useCallback(
+    (mst, { alwaysOpen = false } = {}) => runReapplyPreview([mst], { alwaysOpen }),
+    [runReapplyPreview],
+  );
+
+  const handleReapplyApplied = useCallback(async () => {
+    await reload();
+    if (urlState.mst) setPanelReloadToken((value) => value + 1);
+  }, [reload, urlState.mst]);
+
+  const closeReapplyDialog = useCallback(() => setReapplyState(null), []);
+
+  const handleAssignmentDataChanged = useCallback(async (payload = {}) => {
     await reload();
     if (urlState.mst) setPanelReloadToken((value) => value + 1);
     clearSelection();
-  }, [reload, urlState.mst, clearSelection]);
+    // Lưu đổi người/ngày giai đoạn (mọi mode trừ "agency" chỉ ghi đại lý) → xem trước áp dụng lại.
+    const msts = Array.isArray(payload?.msts) ? payload.msts : [];
+    if (payload?.mode && payload.mode !== "agency" && msts.length > 0) {
+      await runReapplyPreview(msts);
+    }
+  }, [reload, urlState.mst, clearSelection, runReapplyPreview]);
 
   const handleAssignmentReloadContext = useCallback(async () => {
     await reload();
@@ -364,6 +398,17 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
           onClose={handleClosePanel}
           onDataChanged={handlePanelDataChanged}
           onRequestAssign={openAssignForMst}
+          onPreviewReapply={handlePanelReapplyPreview}
+        />
+      ) : null}
+
+      {reapplyState ? (
+        <ReapplyDialog
+          open
+          msts={reapplyState.msts}
+          preview={reapplyState.preview}
+          onClose={closeReapplyDialog}
+          onApplied={handleReapplyApplied}
         />
       ) : null}
 

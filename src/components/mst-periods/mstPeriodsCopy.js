@@ -240,9 +240,11 @@ export const MST_PERIODS_COPY = deepFreeze({
       next: "Sẽ đổi thành",
     },
     apply: "Áp dụng lại cho {n} tờ khai",
+    applying: "Đang áp dụng…",
     keep: "Để nguyên",
     toast: "Đã áp dụng lại cho {n} tờ khai",
     nothingToDo: "Tờ khai đã khớp với giai đoạn.",
+    stale: "Dữ liệu đã thay đổi từ lúc xem trước. Xem lại rồi áp dụng.",
   },
   tools: {
     importExcel: "Nhập danh sách từ Excel",

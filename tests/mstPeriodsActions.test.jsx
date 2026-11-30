@@ -8,6 +8,8 @@ import userEvent from "@testing-library/user-event";
 const mocks = vi.hoisted(() => ({
   getOverview: vi.fn(),
   getDetail: vi.fn(),
+  previewReapply: vi.fn(),
+  applyReapply: vi.fn(),
   applyMstChanges: vi.fn(),
   saveHQAgencyRow: vi.fn(),
   getTeamRoster: vi.fn(),
@@ -19,6 +21,8 @@ vi.mock("@/components/mst-periods/mstPeriodsApi.js", () => ({
   createMstPeriodsApi: () => ({
     getOverview: mocks.getOverview,
     getDetail: mocks.getDetail,
+    previewReapply: mocks.previewReapply,
+    applyReapply: mocks.applyReapply,
   }),
 }));
 
@@ -190,6 +194,17 @@ beforeEach(() => {
   mocks.saveHQAgencyRow.mockResolvedValue({ ok: true });
   mocks.getTeamRoster.mockReturnValue(ROSTER);
   mocks.subscribeTeamRoster.mockReturnValue(() => {});
+  // D5: sau khi lưu, tab xem trước áp dụng lại — mặc định không có gì để đổi nên không mở dialog.
+  mocks.previewReapply.mockResolvedValue({
+    total: 0,
+    willChange: 0,
+    unchanged: 0,
+    skippedNoAssignee: 0,
+    skippedReviewed: 0,
+    skippedManual: 0,
+    samples: [],
+  });
+  mocks.applyReapply.mockResolvedValue({ changed: 0 });
 });
 
 afterEach(cleanup);
