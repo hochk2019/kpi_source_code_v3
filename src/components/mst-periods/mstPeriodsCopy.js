@@ -295,7 +295,9 @@ export const MST_PERIODS_COPY = deepFreeze({
     fileLabel: "File Excel",
     applyFromLabel: "Áp dụng từ",
     applyFromHint: "Dùng cho dòng thiếu ngày trong file; để trống nghĩa là từ đầu.",
-    pickFileHint: "Chọn file Excel có các cột MST, Công ty, Người phụ trách, Áp dụng từ ngày.",
+    pickFileHint: "Chọn file Excel có các cột MST, Công ty, Đại lý, Người phụ trách, Áp dụng từ ngày.",
+    downloadTemplate: "Tải file mẫu",
+    templateError: "Không tạo được file mẫu. Thử lại sau.",
     summaryCounts: "{newCount} mới, {handoverCount} chuyển giao, {unchangedCount} không đổi",
     validHeading: "{n} dòng hợp lệ",
     columns: {

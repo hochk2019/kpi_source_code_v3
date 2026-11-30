@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +20,10 @@ import { resolveAgencyCell } from "@/components/hq-agency-catalog/model/agencyCa
 import { toast } from "@/shared/toast";
 import { normalizeWorkbookCellText } from "@/components/dataImporter/workbookCellText.js";
 import { findCell, toISO } from "@/components/mst-assignment/model/importSheet.js";
+import {
+  MST_IMPORT_TEMPLATE_FILE_NAME,
+  buildMstImportTemplateSheets,
+} from "@/components/mst-assignment/model/importTemplate.js";
 import { buildHandoverChanges } from "../model/periodChanges.js";
 import { MST_PERIODS_COPY, fillCopyTemplate } from "../mstPeriodsCopy.js";
 
@@ -262,6 +267,20 @@ export default function ImportListDialog({ open, onClose, onSaved, actor = "", a
   }, [valid]);
   const agencyUpdateCount = useMemo(() => valid.filter((row) => row.agencyChange).length, [valid]);
 
+  const handleDownloadTemplate = async () => {
+    try {
+      const xlsx = await loadXlsx();
+      const { dataRows, guideRows } = buildMstImportTemplateSheets();
+      const workbook = xlsx.utils.book_new();
+      xlsx.utils.book_append_sheet(workbook, xlsx.utils.aoa_to_sheet(dataRows), "Gan MST");
+      xlsx.utils.book_append_sheet(workbook, xlsx.utils.aoa_to_sheet(guideRows), "Huong dan");
+      xlsx.writeFile(workbook, MST_IMPORT_TEMPLATE_FILE_NAME);
+    } catch (error) {
+      console.error(error);
+      toast.error(copy.importDialog.templateError, { prefix: false });
+    }
+  };
+
   const handleFileChange = async (event) => {
     const input = event.target;
     const file = input.files?.[0];
@@ -417,6 +436,12 @@ export default function ImportListDialog({ open, onClose, onSaved, actor = "", a
               />
             </label>
             <p className="text-xs text-ds-text-muted">{copy.importDialog.applyFromHint}</p>
+          </div>
+          <div>
+            <Button type="button" variant="outline" size="sm" onClick={handleDownloadTemplate}>
+              <Download className="size-4" aria-hidden="true" />
+              {copy.importDialog.downloadTemplate}
+            </Button>
           </div>
 
           {parseError ? (

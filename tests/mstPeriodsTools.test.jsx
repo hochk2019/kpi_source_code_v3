@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
     utils: {
       sheet_to_json: vi.fn(() => []),
       json_to_sheet: vi.fn((data) => ({ data })),
+      aoa_to_sheet: vi.fn((rows) => ({ rows })),
       book_new: vi.fn(() => ({})),
       book_append_sheet: vi.fn(),
     },
@@ -655,6 +656,28 @@ describe("D6 Tools — nhập danh sách từ Excel", () => {
 
     await within(dialog).findByText("Không tải được danh mục đại lý. Thử lại sau.");
     expect(within(dialog).queryByRole("button", { name: /Nhập \d+ dòng/ })).toBeNull();
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+    expect(mocks.upsertHQAgencies).not.toHaveBeenCalled();
+  });
+});
+
+describe("Nhập danh sách — file mẫu", () => {
+  it('nút "Tải file mẫu" trong hộp thoại nhập ghi file có sheet tiêu đề và sheet hướng dẫn, không gọi máy chủ', async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+    const dialog = await openImportDialog(user);
+
+    await user.click(within(dialog).getByRole("button", { name: "Tải file mẫu" }));
+
+    await waitFor(() => expect(mocks.xlsx.writeFile).toHaveBeenCalledTimes(1));
+    expect(mocks.xlsx.writeFile.mock.calls[0][1]).toBe("mau-nhap-gan-mst.xlsx");
+    const sheets = mocks.xlsx.utils.aoa_to_sheet.mock.calls.map((call) => call[0]);
+    expect(sheets[0]).toEqual([
+      ["MST", "Công ty", "Đại lý", "Người phụ trách Nhập", "Người phụ trách Xuất", "Tổ đội", "Áp dụng từ ngày", "Đến hết ngày"],
+    ]);
+    expect(sheets[1][0]).toEqual(["Cột", "Bắt buộc", "Cách điền", "Ví dụ"]);
+    expect(mocks.xlsx.utils.book_append_sheet.mock.calls.map((call) => call[2])).toEqual(["Gan MST", "Huong dan"]);
     expect(mocks.applyMstChanges).not.toHaveBeenCalled();
     expect(mocks.upsertHQAgencies).not.toHaveBeenCalled();
   });
