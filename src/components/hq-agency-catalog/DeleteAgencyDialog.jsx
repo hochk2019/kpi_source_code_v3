@@ -25,7 +25,7 @@ export default function DeleteAgencyDialog({ open, item, api, onClose, onDeleted
       await api.remove(item.id);
       onDeleted?.(item);
     } catch (caught) {
-      setError(caught?.message || "Không xóa được đại lý.");
+      setError(caught?.message || copy.deleteError);
     } finally {
       setSaving(false);
     }

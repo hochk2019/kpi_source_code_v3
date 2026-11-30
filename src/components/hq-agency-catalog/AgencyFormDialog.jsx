@@ -61,7 +61,7 @@ export default function AgencyFormDialog({ open, mode = "add", item = null, item
         : await api.create(plan.value);
       onSaved?.(saved?.item ?? plan.value, isEdit ? "edit" : "add");
     } catch (caught) {
-      setError(caught?.message || "Không lưu được đại lý.");
+      setError(caught?.message || copy.formSaveError);
     } finally {
       setSaving(false);
     }

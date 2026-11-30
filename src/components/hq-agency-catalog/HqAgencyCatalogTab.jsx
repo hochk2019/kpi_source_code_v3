@@ -1,10 +1,18 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { ChevronDown, Plus, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu.tsx";
 import { SearchField } from "@/components/designSystem/shellPrimitives.tsx";
 import PageSizeControl from "@/components/mst-assignment/table/PageSizeControl.jsx";
 import { toast } from "@/shared/toast";
 import { createHqAgencyCatalogApi } from "@/lib/hqAgencyCatalogApi.js";
+import { loadXlsx } from "@/lib/loadXlsx.js";
 import {
   readMstPeriodsUrlState,
   writeMstPeriodsUrlState,
@@ -12,6 +20,7 @@ import {
 import AgencyTable from "./AgencyTable.jsx";
 import AgencyFormDialog from "./AgencyFormDialog.jsx";
 import DeleteAgencyDialog from "./DeleteAgencyDialog.jsx";
+import ImportAgenciesDialog from "./ImportAgenciesDialog.jsx";
 import { useAgencyCatalog } from "./useAgencyCatalog.js";
 import { filterAgencies, sortAgencies } from "./model/agencyCatalogModel.js";
 import { HQ_AGENCY_CATALOG_COPY, fillAgencyCopy } from "./hqAgencyCatalogCopy.js";
@@ -33,6 +42,7 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
     return canEdit && state.agency === "new" ? { mode: "add", item: null } : null;
   });
   const [deleteItem, setDeleteItem] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const filtered = useMemo(
     () => sortAgencies(filterAgencies(items, { query, needsReviewOnly })),
@@ -43,6 +53,33 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
   const safePage = Math.min(page, pageCount);
   const pageRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
   const emptyText = items.length === 0 ? copy.empty : copy.noMatch;
+
+
+  const exportExcel = useCallback(async () => {
+    try {
+      const xlsx = await loadXlsx();
+      const rows = filtered.map((item) => ({
+        MST: item.taxCode || "",
+        "Tên đại lý": item.fullName || "",
+        "Tên viết tắt": item.shortName || "",
+        "Tên trên tờ khai": item.label || "",
+        "Đang gán": Number(item.usageCount || 0),
+      }));
+      const worksheet = xlsx.utils.json_to_sheet(rows);
+      const workbook = xlsx.utils.book_new();
+      xlsx.utils.book_append_sheet(workbook, worksheet, "Dai ly HQ");
+      const stamp = new Date().toISOString().slice(0, 10);
+      xlsx.writeFile(workbook, `danh-muc-dai-ly-hq_${stamp}.xlsx`);
+    } catch (error) {
+      console.error(error);
+      toast.error(copy.exportError, { prefix: false });
+    }
+  }, [filtered]);
+
+  const handleToolAction = useCallback((action) => {
+    if (action === "import") setImportOpen(true);
+    if (action === "export") exportExcel();
+  }, [exportExcel]);
 
   const updateQuery = useCallback((value) => {
     setQuery(value);
@@ -80,6 +117,23 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
           placeholder={copy.search}
           className="w-full max-w-xs"
         />
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" className="h-9 px-3">
+              <Wrench className="h-4 w-4" aria-hidden="true" />
+              {copy.tools}
+              <ChevronDown className="h-4 w-4 opacity-60" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {canEdit ? (
+              <DropdownMenuItem onSelect={() => handleToolAction("import")}>{copy.importExcel}</DropdownMenuItem>
+            ) : null}
+            {canEdit ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem onSelect={() => handleToolAction("export")}>{copy.exportExcel}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         {canEdit ? (
           <Button type="button" className="ml-auto h-9 px-3" onClick={() => setFormState({ mode: "add", item: null })}>
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -113,22 +167,28 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
         </div>
       ) : (
         <>
+          {loading && items.length === 0 ? (
+            <div className="py-8 text-center text-ds-text-muted" aria-live="polite">
+              {copy.loading}
+            </div>
+          ) : (
           <AgencyTable rows={pageRows} canEdit={canEdit} onEdit={(item) => setFormState({ mode: "edit", item })} onDelete={setDeleteItem} emptyText={emptyText} />
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ds-text-secondary">
             <PageSizeControl value={pageSize} onChange={(value) => { setPageSize(value); setPage(1); }} />
             <div className="flex items-center gap-2">
               <Button type="button" variant="outline" className="h-8 px-2" disabled={safePage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>
-                Trước
+                {copy.previousPage}
               </Button>
               <span className="tabular-nums">{safePage}/{pageCount}</span>
               <Button type="button" variant="outline" className="h-8 px-2" disabled={safePage >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>
-                Sau
+                {copy.nextPage}
               </Button>
             </div>
           </div>
         </>
       )}
-      {loading ? <span className="sr-only">Đang tải…</span> : null}
+      {loading ? <span className="sr-only">{copy.loadingShort}</span> : null}
 
       {formState ? (
         <AgencyFormDialog
@@ -141,6 +201,9 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
           onClose={closeForm}
           onSaved={handleSaved}
         />
+      ) : null}
+      {importOpen ? (
+        <ImportAgenciesDialog open items={items} api={api} reload={reload} onClose={() => setImportOpen(false)} />
       ) : null}
       {deleteItem ? (
         <DeleteAgencyDialog open item={deleteItem} api={api} onClose={() => setDeleteItem(null)} onDeleted={handleDeleted} />
