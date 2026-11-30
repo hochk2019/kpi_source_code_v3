@@ -1,6 +1,14 @@
-# Handoff 2026-11-30 — F1 + F2 xong (danh muc dai ly: may chu + tab moi) — tiep theo: F3, F4
+# Handoff 2026-11-30 — F1-F4 xong (danh muc dai ly + chon dai ly o Gan MST) — tiep theo: F5, F6
 
-**Active slice**: mst-assignment-periods nhom F. Thu tu con lai: F3 (nhap/xuat Excel danh muc) -> F4 (Gan MST chon dai ly tu danh muc) -> F5 (import/export Gan MST co cot Dai ly) -> F6 (downstream + xoa man hinh cu) -> E1 -> E2. Doc requirements R14 + design 7A truoc. **Cho Lan tra loi O1 (R14.10)**: to khai nhieu dai ly va quy tac KPI "loai tru giay phep theo dai ly" — de xuat loai tru khi bat ky dai ly nao cua to khai loai tru ma do; chi chan buoc 2 cua F6.
+**Active slice**: mst-assignment-periods nhom F. Con lai: F5 (import/export Gan MST co cot Dai ly) -> F6 (rules editor lay nhan tu danh muc, xoa man hinh cu, kiem tra stack that) -> E1 -> E2. Doc requirements R14 + design 7A truoc. **Cho Lan tra loi O1 (R14.10)**: to khai nhieu dai ly va quy tac KPI "loai tru giay phep theo dai ly" — de xuat loai tru khi bat ky dai ly nao cua to khai loai tru ma do; chi chan buoc 2 cua F6.
+
+## 5 dong tom tat F3 + F4
+
+- Done: F3 nhap/xuat Excel danh muc (commit b7c5ae7); F4 o Dai ly trong Gan MST la multi-select tren danh muc, co link them moi va nut "Go dai ly" (commit 551e861).
+- Verify: main session tu chay 408/408 test 9 file, doc diff, xem anh; browser tren DB that toan PASS, count truoc = sau.
+- Risk: 2 diem review da giao sua cung F5: (1) o dai ly phai khoi dau tu dai ly hien co cua MST (tranh ghi de mat dai ly), (2) import danh muc phai khop duoc muc cu chua co MST theo nhan. DB thu co binding la 0100100512 -> FCL tao 14:55 UTC — dang hoi lai nguon goc, chua dung vao.
+- Decision: link them moi mo cua so moi de giu du lieu dang nhap do. Bead cng-itgs.9, cng-itgs.10 dong.
+- Next: F5 + F6 (dang lam), roi E1, E2. Test stack (API 5001, UI 4180, DB kpi-cutover-db) dang chay.
 
 ## 5 dong tom tat F1 + F2
 

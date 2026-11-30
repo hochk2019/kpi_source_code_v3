@@ -2,7 +2,7 @@
 
 > **Status 30/11/2026: ĐANG IMPLEMENT — nhóm A, B, C, D xong (D8 commit `bdd7fa8`).** Epic bead:
 > `cng-itgs`. Nhóm F (danh mục đại lý, R14) thêm ngày 30/11/2026 theo quyết định L6-L11 của Lan,
-> chạy trước nhóm E. F1, F2 xong. Next task: **F3**. Handoff đầy đủ: mục đầu tiên của `progress.md` và
+> chạy trước nhóm E. F1-F4 xong. Next task: **F5**. Handoff đầy đủ: mục đầu tiên của `progress.md` và
 > `task.md` (repo root).
 > Làm theo thứ tự đồ thị ở cuối file này.
 
@@ -806,7 +806,7 @@ code under test.
   - Verify: `pnpm exec vitest run tests/hqAgencyCatalogModel.test.js tests/hqAgencyCatalogApi.test.js tests/hqAgencyCatalogTab.test.jsx tests/hqAgencyCatalog.surface.test.js tests/hqAgenciesStore.test.js tests/hqIntegration.test.js --maxWorkers=2`;
     `pnpm lint`; `pnpm run typecheck:frontend`.
 
-- [ ] **F3 Catalog: Excel import and export** (R14.1). Difficulty MEDIUM.
+- [x] **F3 Catalog: Excel import and export** (R14.1). Difficulty MEDIUM.
   - Files: create `src/components/hq-agency-catalog/ImportAgenciesDialog.jsx`,
     `model/agencyImport.js` (pure classification); edit `HqAgencyCatalogTab.jsx`,
     `hqAgencyCatalogCopy.js`. Tests: `tests/hqAgencyCatalogImport.test.js`,
@@ -839,7 +839,7 @@ code under test.
   - Verify: `pnpm exec vitest run tests/hqAgencyCatalogImport.test.js tests/hqAgencyCatalogImportDialog.test.jsx tests/hqAgencyCatalogTab.test.jsx tests/hqAgencyCatalog.surface.test.js --maxWorkers=2`;
     `pnpm lint`; `pnpm run typecheck:frontend`.
 
-- [ ] **F4 "Gán MST": agencies picked from the catalog** (R14.5, R14.6). Difficulty MEDIUM.
+- [x] **F4 "Gán MST": agencies picked from the catalog** (R14.5, R14.6). Difficulty MEDIUM.
   - Files: create `src/components/mst-periods/dialogs/AgencyMultiSelect.jsx`; edit
     `AssignDialog.jsx`, `assignSave.js`, `MstPeriodsTab.jsx`, `mstPeriodsCopy.js`. Tests: extend
     `tests/mstPeriodsAssignSave.test.js` and the dialog tests of D4 (find them with the grep

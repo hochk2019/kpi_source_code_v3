@@ -1,3 +1,19 @@
+## 30/11/2026 — F4 Gan MST chon dai ly tu danh muc — XONG (bead cng-itgs.10, commit 551e861)
+
+**Done:** `AgencyMultiSelect.jsx` (chip bo duoc, popover tim khong dau theo nhan/ten/MST, link "Them dai ly trong tab Dai ly HQ" mo cua so moi) thay o chu tu do trong `AssignDialog`; `assignSave.js` nhan `agencies: string[]` + `removeAgencyBinding`; che do "Gan dai ly" bo het lua chon -> nut "Go dai ly"; 409 `hq_agency_unknown` hien loi tai cho va tai lai danh muc (ca o nhanh retry — sidekick tu phat hien, co regression test); goi y tu to khai chi duoc chon san khi co trong danh muc.
+**Verify:** main session tu chay 9 file test F3+F4 408/408 exit 0, doc toan bo diff; sidekick: lint 0 error, typecheck exit 0, build:safe PASS; browser tren test stack: gan 2 dai ly cho MST thu 0999000032, panel + dong hien ca hai, usageCount = 1, go dai ly, count 4 bang truoc = sau. Da xem anh popover (sang + toi) va anh sau khi luu.
+**Risk:** review thay 1 loi mat du lieu co san tu D4: o che do them/gan, o dai ly khoi dau tu goi y to khai ke ca khi MST da co dai ly -> luu se thay the danh sach cu. Da giao sua trong luot F5 (khoi dau = dai ly hien co cua MST).
+**Decision:** mau chu link dung `text-ds-accent` giong link "Them nhan vien" cua StaffCombobox (tuong phan thap o theme sang — thuoc bead cng-ksb7, khong sua rieng o day).
+**Next:** F5.
+
+## 30/11/2026 — F3 Nhap va xuat Excel danh muc dai ly — XONG (bead cng-itgs.9, commit b7c5ae7)
+
+**Done:** menu "Cong cu" o tab Dai ly HQ: "Nhap danh sach tu Excel" (chi nguoi co quyen ghi) va "Xuat Excel". `model/agencyImport.js` phan loai thuan tung dong bang `planAgencyWrite` dung chung (moi / cap nhat / khong doi / loi, dong truoc trong file tinh vao kiem tra trung cua dong sau); xem truoc + "Tiep tuc voi {n} dong hop le"; ghi tuan tu, dong bi may chu tu choi hien "Dong {line}: {message}", cac dong sau van ghi. Kem polish F2: trang thai dang tai, gom chuoi vao copy file.
+**Verify:** nhu F4 (cung luot chay 408/408); browser: file 3 dong -> xem truoc 2 moi + 1 loi, tao 2 dai ly, tai file xuat `danh-muc-dai-ly-hq_2026-11-30.xlsx`. Da xem anh xem truoc.
+**Risk:** review thay muc cu chua co MST (vd "FCL") khong bo sung duoc bang import vi chi khop theo MST -> thanh "moi" va bi bao trung nhan. Da giao sua trong luot F5 (khong co MST khop thi khop theo nhan voi muc chua co MST).
+**Decision:** import khong tu doan MST, khong ghi gi truoc khi nguoi dung bam tiep tuc.
+**Next:** F4.
+
 ## 30/11/2026 — F2 Tab "Dai ly HQ" thanh danh muc (xem/them/sua/xoa) — XONG (bead cng-itgs.8, commit 38bcdc9)
 
 **Done:** `src/components/hq-agency-catalog/` (tab, bang, dialog them/sua, dialog xoa, hook, model, copy) + `src/lib/hqAgencyCatalogApi.js`; `MstHqContainer` render tab moi cho `mstTab=hq`; URL `agency=new` mo dialog them. Form dung chung `planAgencyWrite` (packages/domain) voi may chu, xem truoc "Ten tren to khai" bang `computeAgencyLabel`. R14.9: `AGENCY_SPLIT_REGEX` o `src/lib/hqAgencies.js` chi tach theo , ; | va xuong dong.
