@@ -485,7 +485,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/mstPeriodsTab.test.jsx tests/mstHqContainerReadonly.test.jsx --maxWorkers=2`;
     `pnpm run typecheck:frontend`; `pnpm lint`.
 
-- [ ] **D3 The MST panel** (R8). Difficulty MEDIUM.
+- [x] **D3 The MST panel** (R8). Difficulty MEDIUM.
   - Files: create `MstDetailPanel.jsx`, `PeriodTimeline.jsx`, `MstHistoryList.jsx`; edit
     `MstPeriodsTab.jsx`, `MstTable.jsx`; create `tests/mstDetailPanel.test.jsx`.
   - Steps: `design.md` 6.1 (panel paragraph), 4.5 for the data, 6.4 for the copy. Row click or

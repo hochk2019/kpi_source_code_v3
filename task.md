@@ -1,4 +1,23 @@
-# Handoff 2026-05-13 — D2 xong: danh sách MST read-only đã thay màn hình cũ trên tab "Gán MST" — NHÓM D xong 2/7
+# Handoff 2026-11-30 — D3 xong: panel chi tiết MST live (timeline giai đoạn, lịch sử, focus restoration) — NHÓM D xong 3/7
+
+**Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D4** — các hành động bắt đầu sống: `AssignDialog` unified 3 mode (Thêm MST / Gán cho MST / Chuyển giao, phần agency+company cho 2 mode đầu theo L5/T10/T11), `assignSave.js` ghi tuần tự agency→periods theo design 6.2, `EditPeriodDialog`, `EndPeriodDialog`, bulk bar "Gán nhân viên". Đọc `tasks.md` mục D4 + design 6.2/6.4 + mockup phần dialogs trước. **HIGH difficulty — UI nặng, load kpi-ui-craft trước khi viết UI code.**
+
+## 5 dòng tóm tắt D3
+
+- Done: panel chi tiết live — click/Enter row hoặc mở thẳng `?mst=` đều mở panel dock phải 480px (full width dưới 1024px); header MST+công ty+badge trạng thái; section Đại lý HQ; timeline giai đoạn giữ thứ tự server + gaps server tính sẵn; lịch sử mới nhất trước với copy tiếng Việt đúng ("Tự thêm từ import Excel"); Esc/nút Đóng xóa `mst` khỏi URL + trả focus về đúng row; error có nút Tải lại; action buttons D4/D5 render disabled khi canEdit, không render khi read-only.
+- Verify: phiên chính chạy lại — 23/23 test pass (D3 9 + D2 14), readonly regression 3/3, typecheck+lint exit 0, build PASS. Browser thật: Esc/Đóng đều xóa param + focus về `<tr>` đúng MST; public read detail 200 không 401/403; screenshots light+dark 1440 + 390 đã xem bằng mắt.
+- Risk: không có. Dữ liệu test chưa có MST nhiều giai đoạn/gap để chụp browser giống mockup — đã kiểm chứng bằng fixture unit test.
+- Decision: không sửa shared `dialog.tsx` — override bằng className; nút close Radix mặc định bị ẩn vì sr-only tiếng Anh, render DialogClose riêng aria-label "Đóng"; gaps/periods/history không tính/sort lại client.
+- Next: D4 actions. Test table + verify command trong tasks.md mục D4. `buildHandoverChanges` của D1 + `applyMstChanges` là điểm nối; hq-agencies write path tái dùng từ `hqAgencyManagerModel.js` (T10).
+
+## Nhắc lại cho phiên sau
+
+- Test stack: Docker `kpi-cutover-db` healthy; API 5001 + UI 4180 **đang chạy nền** bản build có D3. Evidence `.tmp/mst-periods/after-d3/` (screenshots + results.json, gitignored).
+- Beads mở ngoài slice: `cng-nef1` (**mốc chậm nhất trước D5 — D4 xong là tới D5, cân nhắc xử lý xen giữa**), `cng-oeqt`, `cng-bsed`, `cng-0jr`, `cng-sr1.6`, `cng-lr2`, `cng-wmn`, `cng-7ft6.8`.
+- Không push. Không `--no-verify`. Sub-agent không commit. Phiên chính tự verify.
+- PowerShell: single-quoted here-string `@'...'@` cho văn bản có backtick.
+
+---# Handoff 2026-05-13 — D2 xong: danh sách MST read-only đã thay màn hình cũ trên tab "Gán MST" — NHÓM D xong 2/7
 
 **Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D3** — panel chi tiết MST (`MstDetailPanel.jsx`, `PeriodTimeline.jsx`, `MstHistoryList.jsx`): row click/Enter đặt `mst=` (D2 đã làm sẵn), panel load `GET /detail`, Esc/close xóa param + trả focus về row. Đọc `tasks.md` mục D3 + design 6.1 panel + 4.5 trước.
 
