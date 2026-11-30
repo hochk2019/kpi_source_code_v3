@@ -244,6 +244,23 @@ export function createMSTAssignmentStore({
   }
 
   /**
+   * Thay cache gán MST bằng danh sách máy chủ trả về từ một thao tác không qua /batch
+   * (hiện tại: quét MST từ tờ khai — POST /discover không phải lô create/update/delete).
+   * Cũng tải lại lịch sử vì máy chủ ghi sự kiện đăng ký mới.
+   */
+  async function replaceRowsFromServer(rows) {
+    if (!Array.isArray(rows)) {
+      throw new Error("Máy chủ không trả về danh sách gán MST đã lưu. Vui lòng tải lại trang.");
+    }
+    updateCachedItem(mstKey, rows);
+    try {
+      await refreshSharedKeys([mstHistoryKey]);
+    } catch (error) {
+      console.warn("Đã cập nhật gán MST nhưng chưa tải lại được lịch sử", error);
+    }
+  }
+
+  /**
    * Lưu bảng gán MST: chỉ gửi các dòng khác với `baseline` (mặc định là dữ liệu đang có trong cache; trang Gán MST
    * truyền dữ liệu lúc tải trang để dòng người khác vừa thêm không bị coi là đã xóa).
    */
@@ -369,6 +386,7 @@ export function createMSTAssignmentStore({
     upsertMSTRows,
     saveMSTRow,
     applyMstChanges: sendChanges,
+    replaceMstRowsFromServer: replaceRowsFromServer,
     getMSTHistoryEntries,
     getMSTHistoryFor,
     getMSTFor,

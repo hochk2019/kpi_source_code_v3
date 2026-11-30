@@ -1,8 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { getTeamRoster, subscribeTeamRoster } from "@/lib/store.js";
+import {
+  getMSTHistoryEntries,
+  getMSTMap,
+  getTeamRoster,
+  MST_HISTORY_KEY,
+  MST_KEY,
+  replaceMstRowsFromServer,
+  subscribeTeamRoster,
+} from "@/lib/store.js";
+import { refreshSharedKeys } from "@/lib/storageClient.js";
+import { loadXlsx } from "@/lib/loadXlsx.js";
+import { useAppDialog } from "@/hooks/useAppDialog";
 import { toast } from "@/shared/toast";
+import { buildMSTAssignmentExportRows } from "@/components/mst-assignment/model/exportDataset.js";
+import { computeStatusDisplay } from "@/components/mst-assignment/model/statusDate.js";
 import useMstOverview from "./useMstOverview.js";
 import { createMstPeriodsApi } from "./mstPeriodsApi.js";
 import MstNumbersStrip from "./MstNumbersStrip.jsx";
@@ -11,6 +24,7 @@ import MstTable from "./MstTable.jsx";
 import MstDetailPanel from "./MstDetailPanel.jsx";
 import AssignDialog from "./dialogs/AssignDialog.jsx";
 import ReapplyDialog from "./dialogs/ReapplyDialog.jsx";
+import ImportListDialog from "./dialogs/ImportListDialog.jsx";
 import { filterItems } from "./model/periodDisplay.js";
 import { readMstPeriodsUrlState, writeMstPeriodsUrlState } from "./model/urlState.js";
 import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
@@ -38,6 +52,9 @@ const buildOptions = (items, pick) => {
   return [...values].sort((a, b) => a.localeCompare(b, "vi"));
 };
 
+const createExportTimestamp = (now) =>
+  `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}_${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
+
 export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   // Bản thân object error không cần hiện: câu lỗi cố định của copy đã nói đủ việc và cách xử lý.
   const { status, data, reload } = useMstOverview();
@@ -54,6 +71,16 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   const rowRefs = useRef(new Map());
 
   useEffect(() => subscribeTeamRoster((nextRoster) => setRoster(nextRoster)), []);
+
+  // Cache gán MST chỉ ở trong bộ nhớ và không nạp lúc khởi động app (DEFERRED_BOOTSTRAP_STORAGE_KEYS):
+  // mở trang phải nạp lại từ máy chủ, không thì xuất/nhập Excel của menu Công cụ đọc dữ liệu rỗng
+  // hoặc cũ. Không cần setState sau nạp — công cụ đọc cache đồng bộ đúng lúc chạy (cùng cách
+  // TeamManager nạp MST_KEY/MST_HISTORY_KEY).
+  useEffect(() => {
+    refreshSharedKeys([MST_KEY, MST_HISTORY_KEY]).catch((error) =>
+      console.warn("Không thể nạp dữ liệu gán MST từ máy chủ", error),
+    );
+  }, []);
 
   useEffect(() => {
     const onPopState = () => setUrlState(readMstPeriodsUrlState(window.location.search));
@@ -204,6 +231,96 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   const handlePanelDataChanged = useCallback(async () => {
     await reload();
   }, [reload]);
+
+  // ===== D6: menu Công cụ (R10) — nhập Excel, xuất Excel/CSV, quét MST từ tờ khai =====
+  const appDialog = useAppDialog();
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+
+  // Quét MST (R3.6/R7.7): dry run trước; 0 thì báo đã đủ và dừng; có thì hỏi xác nhận kèm số
+  // lượng rồi mới gọi thật. Cache thay bằng rows máy chủ trả về, rồi tải lại overview.
+  const runScan = useCallback(async () => {
+    try {
+      const dry = await apiRef.current.discover({ dryRun: true });
+      const found = Number(dry?.found) || 0;
+      if (found <= 0) {
+        toast.info(copy.scan.none, { prefix: false });
+        return;
+      }
+      const confirmed = await appDialog.confirm(fillCopyTemplate(copy.scan.confirm, { n: found }), {
+        confirmLabel: fillCopyTemplate(copy.scan.confirmButton, { n: found }),
+      });
+      if (!confirmed) return;
+      const result = await apiRef.current.discover({ dryRun: false });
+      await replaceMstRowsFromServer(result?.rows);
+      toast.success(fillCopyTemplate(copy.scan.toast, { n: Number(result?.added) || 0 }), { prefix: false });
+      await reload();
+    } catch (error) {
+      toast.error(errorText(error), { prefix: false });
+    }
+  }, [appDialog, reload]);
+
+  // Xuất (R10.2): một dòng mỗi giai đoạn, cột của file xuất hiện nay. Nguồn là cache giai đoạn
+  // (getMSTMap); "đang lọc" giữ các giai đoạn của những MST đang hiện trên màn hình sau lọc.
+  const runExport = useCallback(
+    async (scope, format) => {
+      try {
+        const visibleMsts = new Set(filteredItems.map((item) => item.mst));
+        const allRows = getMSTMap();
+        const rows = scope === "all" ? allRows : allRows.filter((row) => visibleMsts.has(row.mst));
+        if (!rows.length) {
+          toast.info(copy.tools.exportEmpty, { prefix: false });
+          return;
+        }
+        const xlsx = await loadXlsx();
+        const data = buildMSTAssignmentExportRows({
+          rows,
+          computeStatusDisplay,
+          historyEntries: getMSTHistoryEntries(),
+        });
+        const worksheet = xlsx.utils.json_to_sheet(data);
+        const workbook = xlsx.utils.book_new();
+        xlsx.utils.book_append_sheet(workbook, worksheet, "Gan MST");
+        const fileName = `gan-mst-${scope === "all" ? "toan-bo" : "loc"}-${createExportTimestamp(new Date())}.${format}`;
+        if (format === "csv") {
+          xlsx.writeFile(workbook, fileName, { bookType: "csv" });
+        } else {
+          xlsx.writeFile(workbook, fileName);
+        }
+      } catch (error) {
+        console.error(error);
+        toast.error(copy.tools.exportError, { prefix: false });
+      }
+    },
+    [filteredItems],
+  );
+
+  const handleToolAction = useCallback(
+    (action) => {
+      if (action === "import") {
+        setImportDialogOpen(true);
+        return;
+      }
+      if (action === "scan") {
+        void runScan();
+        return;
+      }
+      const match = /^export-(xlsx|csv)-(filtered|all)$/.exec(String(action));
+      if (match) void runExport(match[2] === "all" ? "all" : "filtered", match[1]);
+    },
+    [runScan, runExport],
+  );
+
+  const closeImportDialog = useCallback(() => setImportDialogOpen(false), []);
+
+  // Nhập xong danh sách: tải lại overview rồi xem trước áp dụng lại cho các MST vừa ghi
+  // (cùng quy tắc sau-khi-lưu của tab ở design 6.2 — chỉ mở dialog khi willChange > 0).
+  const handleImportSaved = useCallback(
+    async ({ msts = [] } = {}) => {
+      await reload();
+      if (msts.length > 0) await runReapplyPreview(msts);
+    },
+    [reload, runReapplyPreview],
+  );
 
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize));
   const currentPage = Math.min(Math.max(1, urlState.page), pageCount);
@@ -362,14 +479,15 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
       {unknownTaxCodes > 0 ? (
         <div className="mt-1 flex items-center gap-3 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-1 text-sm text-ds-warning-text">
           <span>{fillCopyTemplate(copy.notice.unknownTaxCodes, { n: unknownTaxCodes })}</span>
-          {/* TODO(D6): nút quét chưa có hành động ở D2 — POST /discover đến ở task D6. */}
-          <button
-            type="button"
-            disabled
-            className="ml-auto rounded-md border border-current px-2.5 py-1 text-sm font-medium opacity-60"
-          >
-            {copy.notice.scan}
-          </button>
+          {canEdit ? (
+            <button
+              type="button"
+              onClick={() => void runScan()}
+              className="ml-auto rounded-md border border-current px-2.5 py-1 text-sm font-medium transition-colors hover:bg-ds-warning/10"
+            >
+              {copy.notice.scan}
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -384,6 +502,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
         onPageSizeChange={handlePageSizeChange}
         canEdit={canEdit}
         onAddMst={handleOpenAddMst}
+        onToolAction={handleToolAction}
       />
 
       {content}
@@ -400,6 +519,10 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
           onRequestAssign={openAssignForMst}
           onPreviewReapply={handlePanelReapplyPreview}
         />
+      ) : null}
+
+      {importDialogOpen ? (
+        <ImportListDialog open onClose={closeImportDialog} onSaved={handleImportSaved} />
       ) : null}
 
       {reapplyState ? (

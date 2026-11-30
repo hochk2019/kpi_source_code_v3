@@ -950,6 +950,11 @@ export async function applyMstChanges(changes, options) {
   return mstAssignmentStore.applyMstChanges(changes, options);
 }
 
+/** Thay cache gán MST bằng danh sách máy chủ trả về sau quét MST từ tờ khai (POST /discover). */
+export async function replaceMstRowsFromServer(rows) {
+  return mstAssignmentStore.replaceMstRowsFromServer(rows);
+}
+
 export function getMSTHistoryEntries(limit) {
   return mstAssignmentStore.getMSTHistoryEntries(limit);
 }
@@ -1731,7 +1736,7 @@ export default {
 
   isExportDecl, isExportByNumber, isImportByNumber, isExportByType, isImportByType,
 
-  getMSTRowsRaw, getMSTMap, getMSTFor, upsertMSTRows, applyMstChanges,
+  getMSTRowsRaw, getMSTMap, getMSTFor, upsertMSTRows, applyMstChanges, replaceMstRowsFromServer,
 
   getDeclRows, saveDeclRows, saveDeclRowDiffs, softDeleteDeclRows, hardDeleteDeclRows, restoreDeclRows, markDeclRowsReviewed, unmarkDeclRowsReviewed, sortDeclRows, getRecentDeclRows,
 

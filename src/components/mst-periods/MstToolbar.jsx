@@ -1,8 +1,15 @@
 import React from "react";
 
-import { ChevronDown, ListFilter, Rows3 } from "lucide-react";
+import { ChevronDown, ListFilter, Rows3, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu.tsx";
 import { SearchField } from "@/components/designSystem/shellPrimitives.tsx";
 import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
 
@@ -44,6 +51,7 @@ export default function MstToolbar({
   onPageSizeChange,
   canEdit = true,
   onAddMst,
+  onToolAction,
 }) {
   const activeFilterCount = [filters.staff, filters.team, filters.origin, filters.changed].filter(Boolean).length;
 
@@ -141,6 +149,38 @@ export default function MstToolbar({
           </fieldset>
         </PopoverContent>
       </Popover>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="outline" className="h-9 px-3">
+            <Wrench className="h-4 w-4" aria-hidden />
+            {copy.toolbar.tools}
+            <ChevronDown className="h-4 w-4 opacity-60" aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {canEdit ? (
+            <DropdownMenuItem onSelect={() => onToolAction?.("import")}>{copy.tools.importExcel}</DropdownMenuItem>
+          ) : null}
+          {canEdit ? <DropdownMenuSeparator /> : null}
+          <DropdownMenuItem onSelect={() => onToolAction?.("export-xlsx-filtered")}>
+            {copy.tools.exportExcelFiltered}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onToolAction?.("export-xlsx-all")}>
+            {copy.tools.exportExcelAll}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onToolAction?.("export-csv-filtered")}>
+            {copy.tools.exportCsvFiltered}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onToolAction?.("export-csv-all")}>
+            {copy.tools.exportCsvAll}
+          </DropdownMenuItem>
+          {canEdit ? <DropdownMenuSeparator /> : null}
+          {canEdit ? (
+            <DropdownMenuItem onSelect={() => onToolAction?.("scan")}>{copy.tools.scan}</DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       {canEdit ? (
         <Button type="button" className="ml-auto h-9 px-3" onClick={() => onAddMst?.()}>

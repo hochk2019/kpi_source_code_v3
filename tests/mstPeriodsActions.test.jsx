@@ -31,6 +31,8 @@ vi.mock("@/lib/store.js", () => ({
   saveHQAgencyRow: mocks.saveHQAgencyRow,
   getTeamRoster: mocks.getTeamRoster,
   subscribeTeamRoster: mocks.subscribeTeamRoster,
+  MST_KEY: "mst_rows_v2",
+  MST_HISTORY_KEY: "mst_history_v1",
 }));
 
 vi.mock("@/shared/toast", () => ({ toast: mocks.toast }));
