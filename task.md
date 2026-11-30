@@ -1,6 +1,14 @@
-# Handoff 2026-11-30 — Spec nhom F (danh muc dai ly HQ) xong — tiep theo: task F1 (server, HIGH)
+# Handoff 2026-11-30 — F1 + F2 xong (danh muc dai ly: may chu + tab moi) — tiep theo: F3, F4
 
-**Active slice**: mst-assignment-periods. Phien toi: **task F1** trong `.kiro/specs/mst-assignment-periods/tasks.md` nhom F — doc requirements L6-L11, T12-T16, R14 va design muc 7A truoc. Thu tu: F1 -> F2 -> F3 -> F4 -> F5 -> F6 -> E1 -> E2. **Cho Lan tra loi O1 (R14.10)**: to khai co nhieu dai ly thi quy tac KPI "loai tru giay phep theo dai ly" — de xuat loai tru khi bat ky dai ly nao cua to khai loai tru ma do; chi chan buoc 2 cua F6.
+**Active slice**: mst-assignment-periods nhom F. Thu tu con lai: F3 (nhap/xuat Excel danh muc) -> F4 (Gan MST chon dai ly tu danh muc) -> F5 (import/export Gan MST co cot Dai ly) -> F6 (downstream + xoa man hinh cu) -> E1 -> E2. Doc requirements R14 + design 7A truoc. **Cho Lan tra loi O1 (R14.10)**: to khai nhieu dai ly va quy tac KPI "loai tru giay phep theo dai ly" — de xuat loai tru khi bat ky dai ly nao cua to khai loai tru ma do; chi chan buoc 2 cua F6.
+
+## 5 dong tom tat F1 + F2
+
+- Done: F1 may chu (migration 017 customs_agencies + seed, API /catalog, binding chi nhan dai ly trong danh muc) commit 3db7494; F2 tab "Dai ly HQ" moi (xem/them/sua/xoa, xem truoc ten tren to khai, khoa ten viet tat + chan xoa khi dang gan) commit 38bcdc9.
+- Verify: main session tu chay 71/71 test server va 99/99 test frontend, doc toan bo code; acceptance API + browser tren DB that toan PASS, count truoc = sau; da xem anh chup.
+- Risk: migration 017 phai chay tay (`node .cutover/run-migration.mjs`) tren moi moi truong; GET /catalog doc cong khai nhu GET / cu; ten dai ly co dau cach trong du lieu that se hien thanh mot dai ly (dung theo may chu).
+- Decision: luat ghi dung chung o packages/domain; lien ket binding-danh muc bang nhan (T12). Bead cng-itgs.7, cng-itgs.8 dong; cng-ksb7 van mo.
+- Next: F3, F4 (dang lam), roi F5, F6, E1, E2. Test stack (API 5001, UI 4180, DB kpi-cutover-db) dang chay.
 
 ## 5 dong tom tat spec nhom F
 

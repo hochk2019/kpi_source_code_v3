@@ -2,7 +2,7 @@
 
 > **Status 30/11/2026: ĐANG IMPLEMENT — nhóm A, B, C, D xong (D8 commit `bdd7fa8`).** Epic bead:
 > `cng-itgs`. Nhóm F (danh mục đại lý, R14) thêm ngày 30/11/2026 theo quyết định L6-L11 của Lan,
-> chạy trước nhóm E. Next task: **F1**. Handoff đầy đủ: mục đầu tiên của `progress.md` và
+> chạy trước nhóm E. F1, F2 xong. Next task: **F3**. Handoff đầy đủ: mục đầu tiên của `progress.md` và
 > `task.md` (repo root).
 > Làm theo thứ tự đồ thị ở cuối file này.
 
@@ -697,7 +697,7 @@ Read `requirements.md` L6 to L11, T12 to T16, R14 and `design.md` section 7A bef
 this group. Expected texts, status codes and the label table come from design 7A, never from the
 code under test.
 
-- [ ] **F1 Server: catalog table, label rule, API, binding check** (R14.2 to R14.5, R14.8).
+- [x] **F1 Server: catalog table, label rule, API, binding check** (R14.2 to R14.5, R14.8).
   Difficulty HIGH.
   - Files: create `packages/domain/src/agencyLabel.js`, `agencyLabel.d.ts`;
     `server-v4/src/migration/files/017_customs_agencies.ts` (register in `index.ts`);
@@ -756,7 +756,7 @@ code under test.
     `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`;
     `node .cutover/accept-agency-catalog-api.mjs`.
 
-- [ ] **F2 Tab "Đại lý HQ" becomes the catalog: list, add, edit, delete** (R14.1 to R14.4,
+- [x] **F2 Tab "Đại lý HQ" becomes the catalog: list, add, edit, delete** (R14.1 to R14.4,
   R14.8, R14.9, R13). Difficulty HIGH.
   - Files: edit `src/lib/hqAgencies.js` (split regex); create `src/lib/hqAgencyCatalogApi.js`;
     create under `src/components/hq-agency-catalog/`: `useAgencyCatalog.js`,

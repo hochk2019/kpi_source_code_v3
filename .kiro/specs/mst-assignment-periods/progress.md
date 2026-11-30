@@ -1,3 +1,19 @@
+## 30/11/2026 — F2 Tab "Dai ly HQ" thanh danh muc (xem/them/sua/xoa) — XONG (bead cng-itgs.8, commit 38bcdc9)
+
+**Done:** `src/components/hq-agency-catalog/` (tab, bang, dialog them/sua, dialog xoa, hook, model, copy) + `src/lib/hqAgencyCatalogApi.js`; `MstHqContainer` render tab moi cho `mstTab=hq`; URL `agency=new` mo dialog them. Form dung chung `planAgencyWrite` (packages/domain) voi may chu, xem truoc "Ten tren to khai" bang `computeAgencyLabel`. R14.9: `AGENCY_SPLIT_REGEX` o `src/lib/hqAgencies.js` chi tach theo , ; | va xuong dong.
+**Verify:** main session tu chay 7 file test 99/99 exit 0 va doc toan bo code moi; sidekick: lint 0 error, typecheck:frontend exit 0, build:safe PASS; browser tren test stack (`.cutover/accept-hq-agency-catalog-ui.mjs`): them/sua/xoa dai ly ZZ-TEST, chan xoa FCL dang gan 1 MST, khach xem duoc khong co nut ghi, 0 response 401/403, 0 console error, count customs_agencies truoc = sau = 1. Da xem bang mat 1440-light, 390-light, dialog them (preview "ZZ-TEST Mot"), dialog chan xoa.
+**Risk:** test `tests/hqIntegration.test.js` doi ky vong 'DL, GOLD' -> 'DL GOLD' — dung chu dich R14.9 (may chu chua bao gio tach theo dau cach); neu du lieu that co ten dai ly chua dau cach thi to khai tung bi client ghi nhan "A, B" se duoc ghi lai thanh "A B" o lan luu binding ke tiep. Man hinh cu `HQAgencyManager` con nam trong repo (khong con duoc import) den F6.
+**Decision:** menu "Cong cu" (nhap/xuat) de sang F3; mobile dung bang cuon ngang nhu MstTable; polish nho (trang thai dang tai, gom chuoi vao copy file) lam cung F3.
+**Next:** F3 (nhap/xuat Excel danh muc), F4 (Gan MST chon dai ly tu danh muc).
+
+## 30/11/2026 — F1 Server danh muc dai ly — XONG (bead cng-itgs.7, commit 3db7494)
+
+**Done:** `packages/domain/src/agencyLabel.js` (nhan = ten viet tat || ten rut gon; tach danh sach; chuan hoa) va `agencyCatalogRules.js` (`planAgencyWrite` — luat ghi dung chung server/browser); migration 017 `customs_agencies` + seed tu ten dai ly dang co; API `GET/POST /catalog`, `PUT/DELETE /catalog/:id` trong module hq-agencies; `upsertBinding` chi nhan dai ly co trong danh muc (409 `hq_agency_unknown`), luu theo chinh ta cua danh muc, bo trung sau chuan hoa; xoa co guard nguyen tu `NOT EXISTS`; id khong phai UUID -> 404; che do SQLite tra 501.
+**Verify:** main session tu chay 6 file test server 71/71 exit 0 va doc toan bo code; sidekick: typecheck:server-v4 exit 0, lint:server-v4 exit 0; migration 017 da ap vao DB thu bang `node .cutover/run-migration.mjs` (actualVersion 17); `node .cutover/accept-agency-catalog-api.mjs` toan PASS tren DB that (seed FCL needsReview/usageCount 1, trung nhan/MST 409, khoa nhan 409, chan xoa 409, binding la 409 khong ghi do, luu lai binding that 2xx), count 3 bang truoc = sau.
+**Risk:** `GET /catalog` doc cong khai giong `GET /` hien co cua module (controller khong doi hoi session) — giu nguyen hanh vi cu, chua siet theo co public viewer. Migration can chay tay bang run-migration tren moi moi truong (API khong tu chay).
+**Decision:** khong them cot id vao binding (T12); luat ghi dat o packages/domain de F2/F3 dung lai thay vi viet lan hai.
+**Next:** F2.
+
 ## 30/11/2026 — Spec v3 — danh muc dai ly HQ (nhom F, R14) — spec xong, chua implement
 
 **Done:** Lan chot huong moi sau D8: tab "Dai ly HQ" la danh muc dai ly (them/sua/xoa/import; MST, ten dai ly, ten viet tat); gan dai ly cho MST khach hang chi lam o tab "Gan MST" (chon tu danh sach, co link sang "Dai ly HQ" de them moi; import Excel nhan dai ly theo MST dai ly hoac ten viet tat). Quyet dinh L6-L11 + T12-T16 ghi trong requirements muc 2; yeu cau moi R14 (R11.2 tro sang R14); design muc 7A (label rule, bang customs_agencies + migration 017, API /catalog, tab moi, multi-select, import, downstream, rui ro); tasks nhom F (F1-F6) chay truoc nhom E; E1 them buoc khach xem danh muc.
