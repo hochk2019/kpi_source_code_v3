@@ -622,7 +622,7 @@ create; print row counts before and after.
   - Verify: `pnpm exec vitest run tests/mstPeriodsTools.test.jsx --maxWorkers=2`;
     `pnpm run typecheck:frontend`; `pnpm lint`.
 
-- [ ] **D7 Remove the old screen** (design 6.6, R13.7). Difficulty HIGH.
+- [x] **D7 Remove the old screen** (design 6.6, R13.7). Difficulty HIGH.
   - Steps:
     1. With the grep tool list every importer of `src/components/MSTAssignment.tsx`,
        `src/hooks/useMSTQuickFilters.js` and of each file under `src/components/mst-assignment/`.

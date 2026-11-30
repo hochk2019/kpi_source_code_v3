@@ -1,6 +1,14 @@
-# Handoff 2026-11-30 — Reapply-theo-giai-doan + header toi XONG — tiep theo: task D7 (xoa man hinh cu, do kho HIGH)
+# Handoff 2026-11-30 — D7 XONG (nhom D con D8) — tiep theo: task D8 (Dai ly HQ tokens, MEDIUM)
 
-**Active slice**: mst-assignment-periods. Phien toi/dang chay: **task D7** — Remove the old screen (tasks.md muc D7, do kho HIGH). D7 la xoa MSTAssignment.tsx + hooks/components cu, rewrite test v4SavePaths/e2e theo MstPeriodsTab. Doc ky 7 buoc trong spec; co dieu kien DUNG neu step 1 tim thay importer ngoai danh sach du kien. Neu phien truoc da giao D7 cho sub-agent thi kiem tra ket qua trong progress.md truoc khi lam lai.
+**Active slice**: mst-assignment-periods. Phien toi: **task D8** — tab "Dai ly HQ" thay raw styling bang design tokens trong HQAgencyManager.tsx/HQAgencyManagerControls.jsx/HQAgencyTable.jsx + them tests/hqAgencyManager.surface.test.js + screenshot 3 theme desktop/mobile (tasks.md muc D8). Sau D8 con E1 browser acceptance va E2 final gates la xong spec.
+
+## 5 dong tom tat D7
+
+- Done: xoa man hinh Gan MST cu hoan toan (MSTAssignment.tsx + 33 file + 30 test), giu 5 keeper, test rewrite theo MstPeriodsTab, commit 3062292; fix nho test importWorkspace.copy (e853511).
+- Verify: verify-command 251 pass / 3 fail la BC-B7/BC-B8/PR-H7 hydration co san (bead cng-7ft6.7/cng-flxh); typecheck+lint exit 0; grep sach reference cu. Main session tu kiem chung doc lap.
+- Risk: 3 test hydration do san — can slice rieng; neu de lau che mat regression that.
+- Decision: useMSTAssignmentPageSize la keeper thu 5 (dependency cua PageSizeControl); statusDate.js move sang mst-periods/model; spec tasks.md da amend cho khop.
+- Next: D8 roi E1/E2 la xong spec mst-assignment-periods. Bead D7: tao+dong trong phien nay.
 
 ## 5 dong tom tat reapply-A + header
 
