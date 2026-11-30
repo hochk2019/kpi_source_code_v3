@@ -1,3 +1,23 @@
+## 30/11/2026 — UX fixes giua nhom D (truoc D5): dialog Them MST + an nut ra soat — XONG
+
+Pham vi ngoai tasks.md, theo yeu cau truc tiep cua Lan sau khi test D4 tren browser that.
+
+**Done:**
+1. Dialog Them/Gan MST: o "Ten cong ty" chuyen len ngay duoi "MST" (lien mach nhap lieu); section Dai ly HQ chi con o Dai ly (cng-jw4o)
+2. Combobox nhan vien (ca 2 picker nhap/xuat): khi tim kiem khong khop ai, empty state hien link "Them nhan vien trong Quan ly to doi" -> `?tab=teams` mo TAB MOI (khong mat du lieu dang nhap). StaffCombobox them props optional `emptyActionLabel`/`emptyActionHref` — backward compatible, caller khac khong doi (cng-r2wq)
+3. Go MST da ton tai: KHONG con tu nhay trang. Canh bao vang inline duoi o MST + nut "Xem MST hien co" chu dong; nut luu bi khoa trong luc canh bao; sua ma khac la canh bao tu mat (cng-hrvt, user-reported P1)
+4. An nut "Danh dau da ra soat" + "Bo danh dau da ra soat" khoi thanh bulk-action trang To khai theo quyet dinh cua Lan (tinh nang khong can thiet). Badge "Da ra soat" (passive) va bao ve phia server/edit-access giu nguyen — e2e test khoa reviewed viet lai: seed truc tiep reviewed row, khong qua nut da xoa. Tinh nang DANH DAU CAN RA SOAT (duplicate review) la tinh nang khac, khong bi dung vao. cng-nef1 dong: bug khong con doi tuong vi nut khong con ton tai
+
+**Verify (main session doc lap):** vitest 3 file trong tam 37/37 PASS exit 0 (fresh); sub-agent batch 6 file 62/62; typecheck+lint exit 0; build:safe 3 buoc pass; browser that tren cutover stack 18/18 PASS: thu tu DOM MST->Cong ty->Nhan vien->Ap dung tu->Dai ly; go MST 0100100512 dialog khong dong, canh bao hien, submit disable, panel khong tu mo; bam "Xem MST hien co" -> panel mo dung `?mst=0100100512`; link combobox href="?tab=teams" target=_blank rel=noreferrer; console 0 loi; screenshots da xem bang mat. Khong ghi gi vao DB.
+
+**Risk:** vitest.setup.js mock StaffCombobox cap nhat theo props moi (ha tang test, khong phai production); e2e.login-import test viet lai — kiem chung lai pass.
+
+**Decision:** link mo tab moi (khong mat form state); token link dung --ds-accent; khong lam dropdown goi y MST vi canh bao da giai quyet goc van de (theo loi Lan); reviewed feature: an nut hanh dong, giu passive display + bao ve server (du lieu lich su con co).
+
+**Commits:** xem git log gan nhat (implementation + bookkeeping).
+
+**Next:** task D5 — ReapplyDialog theo design 6.2 doan cuoi/copy 6.4 (mstPeriodsApi da co previewReapply/applyReapply tu D1). Bead cng-nef1 da xu ly xong — khong con vat can truoc D5.
+
 ## FIX — Bug D4 user-reported: source khong hop le, may chu 400 — xong 30/11/2026 (bead cng-1zg0)
 
 - Done: Lan test that tren browser bao "Du lieu gan MST khong hop le" khi Them MST va Chuyen giao. Dien tra theo dung quy trinh: reproduce tren API that (`source=mst-periods` -> HTTP 400 dung thong bao Lan thay; `source=row` -> HTTP 200). Root cause: client D4 gui `source` dong kieu `mst-periods`/`mst-periods-${mode}`/-edit/-end/-delete nhung `mstBatchBodySchema` server chi chap nhan enum `table|row|import`; server validate xong khong dung truong nay nen sua toi thieu phia client. Unit test D4 (85/85) khong bat duoc vi mock ranh gioi API. Fix: tao `src/components/mst-periods/model/writeSource.js` export hang `MST_PERIODS_WRITE_SOURCE = "row"` dung chung cho ca 5 call sites (assignSave default, AssignDialog, EditPeriodDialog, EndPeriodDialog, MstDetailPanel xoa giai doan). Regression test xuyen tang `tests/mstPeriodsWriteContract.test.js` (7 test): import schema zod THAT cua server, validate payload that cua client (create/update/delete/handover update+create) qua `safeParse`, kiem chung source khong con la gia tri `mst-periods*` cu.

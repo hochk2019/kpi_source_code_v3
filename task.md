@@ -1,3 +1,23 @@
+# Handoff 2026-11-30 — UX fixes truoc D5 xong: dialog Them MST lien mach + canh bao MST trung + an nut ra soat — cng-nef1 da dong
+
+**Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D5** — `ReapplyDialog` theo design 6.2 đoạn cuối/copy 6.4: preview sau khi save đổi người/ngày, dialog counts/sample, apply với `expectedWillChange`, xử lý `reapply_stale`. Đọc `tasks.md` mục D5 trước. **`cng-nef1` đã xử lý xong (ẩn nút theo quyết định Lan) — không còn vật cản trước D5.**
+
+## 5 dòng tóm tắt UX fixes
+
+- Done: (1) ô "Tên công ty" nằm ngay dưới "MST" trong dialog Thêm/Gán; (2) combobox nhân viên có link "Thêm nhân viên trong Quản lý tổ đội" (`?tab=teams`, mở tab mới) khi tìm không khớp — StaffCombobox thêm props optional, backward compatible; (3) gõ MST đã tồn tại: cảnh báo vàng inline + nút "Xem MST hiện có" chủ động, không còn tự nhảy trang, nút lưu khóa trong lúc cảnh báo; (4) ẩn 2 nút "Đánh dấu/Bỏ đánh dấu đã rà soát" theo quyết định Lan — badge passive + bảo vệ server giữ nguyên, tính năng "cần rà soát" (duplicate review) là tính năng khác, không đụng vào.
+- Verify: main session chạy độc lập 37/37 test (3 file trọng tâm) exit 0; sub-agent batch 6 file 62/62; typecheck+lint exit 0; `build:safe` PASS; browser thật 18/18 PASS (thứ tự DOM đúng, dialog không tự đóng, panel mở khi bấm chủ động, link đúng href/target, console 0 lỗi); screenshots `.tmp/mst-periods/ux-fixes/` đã xem bằng mắt. Không ghi gì vào DB.
+- Risk: `vitest.setup.js` mock StaffCombobox cập nhật theo props mới (hạ tầng test); `tests/e2e.login-import.test.jsx` viết lại — seed reviewed trực tiếp thay vì qua nút đã xóa, vẫn xanh.
+- Decision: link mở tab mới để không mất form state; không làm dropdown gợi ý MST vì cảnh báo đã giải quyết gốc vấn đề (theo lựa chọn của Lan); reviewed feature chỉ ẩn action, giữ passive display vì dữ liệu lịch sử còn flag.
+- Next: D5 ReapplyDialog. Beads mở ngoài slice: `cng-oeqt`, `cng-bsed`, `cng-0jr`, `cng-sr1.6`, `cng-lr2`, `cng-wmn`, `cng-7ft6.8`.
+
+## Nhắc lại cho phiên sau
+
+- Test stack: API 5001 + UI 4180 đang chạy nền bản build mới nhất (có cả fix D4 + UX fixes). Lan test ngay `http://127.0.0.1:4180/?tab=mst-hq`.
+- Không push. Không `--no-verify`. Sub-agent không commit. Phiên chính tự verify.
+- PowerShell: single-quoted here-string `@'...'@` cho văn bản có backtick. `rg`/`grep` không có trên PATH — dùng grep tool.
+- progress.md entries newest-first — entry mới phải chèn lên ĐẦU file, không append cuối.
+
+---
 # Handoff 2026-11-30 — FIX bug D4 user-reported: Them MST/Chuyen giao da ghi duoc that — contract test xuyen tang moi
 
 **Active slice**: mst-assignment-periods (spec `.kiro/specs/mst-assignment-periods/`). Phiên tới: **task D5** — `ReapplyDialog` theo design 6.2 đoạn cuối/copy 6.4: preview sau khi save đổi người/ngày, dialog counts/sample, apply với `expectedWillChange`, xử lý `reapply_stale`. Đọc `tasks.md` mục D5 trước. **Trước D5 cần Lan trả lời câu nghiệp vụ `cng-nef1`: nhân viên có thực sự dùng nút "Đánh dấu đã rà soát" hàng ngày không — có thì fix, không thì ẩn nút.**
