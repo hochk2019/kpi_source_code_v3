@@ -1,0 +1,199 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { XIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { createMstPeriodsApi } from "./mstPeriodsApi.js";
+import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
+import PeriodTimeline from "./PeriodTimeline.jsx";
+import MstHistoryList from "./MstHistoryList.jsx";
+import { stateLabel, stateTone } from "./model/periodDisplay.js";
+
+const copy = MST_PERIODS_COPY;
+
+const TONE_CLASSES = {
+  success: "bg-ds-success-soft text-ds-success-text border-ds-success/30",
+  warning: "bg-ds-warning-soft text-ds-warning-text border-ds-warning/40",
+  destructive: "bg-ds-destructive-soft text-ds-destructive border-ds-destructive/30",
+  neutral: "bg-ds-surface-muted text-ds-text-secondary border-ds-border-subtle",
+};
+
+function DetailStateBadge({ detail }) {
+  const tone = stateTone(detail.state);
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+        TONE_CLASSES[tone] ?? TONE_CLASSES.neutral,
+      )}
+    >
+      {stateLabel(detail)}
+    </span>
+  );
+}
+
+function AgencySection({ detail, canEdit }) {
+  const agency = detail.agency;
+  const suggestedCompany = detail.suggested?.company;
+
+  return (
+    <section aria-labelledby="mst-agency-heading" className="mb-5">
+      <h3 id="mst-agency-heading" className="text-sm font-semibold text-ds-text-primary">
+        {copy.panel.agency.title}
+      </h3>
+      <div className="mt-1 text-sm leading-5">
+        {agency ? (
+          <>
+            <div className="font-medium text-ds-text-primary">{agency.agents.join(", ")}</div>
+            {agency.company ? (
+              <div className="text-ds-text-secondary">
+                {fillCopyTemplate(copy.panel.agency.bindingCompany, { company: agency.company })}
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <div className="text-ds-text-muted">{copy.agency.empty}</div>
+            {suggestedCompany ? (
+              <div className="text-ds-text-secondary">
+                {fillCopyTemplate(copy.panel.agency.suggestedCompany, { company: suggestedCompany })}
+              </div>
+            ) : null}
+          </>
+        )}
+        {canEdit ? (
+          <div className="mt-1">
+            {/* TODO(D4): mở unified dialog ở agency mode; D3 chỉ render disabled theo mockup. */}
+            <button type="button" disabled className="text-sm font-medium text-ds-text-secondary opacity-60">
+              {copy.panel.agency.assign}
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+// Panel chi tiết một MST (R8): Radix dialog ghép thành drawer phải 480px theo design 6.1.
+// GET /detail là lượt đọc duy nhất; lịch sử, giai đoạn và khoảng trống đều do server tính sẵn.
+export default function MstDetailPanel({ mst, open, canEdit = true, onClose }) {
+  const apiRef = useRef(null);
+  if (apiRef.current === null) apiRef.current = createMstPeriodsApi();
+
+  const requestIdRef = useRef(0);
+  const [result, setResult] = useState({ status: "loading", data: null, error: null });
+
+  const load = useCallback(async () => {
+    if (!mst) return;
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
+    setResult({ status: "loading", data: null, error: null });
+    try {
+      if (typeof apiRef.current.getDetail !== "function") {
+        throw new Error("Thiếu hàm đọc chi tiết MST");
+      }
+      const data = await apiRef.current.getDetail(mst);
+      if (requestIdRef.current === requestId) {
+        setResult({ status: "ready", data, error: null });
+      }
+    } catch (error) {
+      if (requestIdRef.current === requestId) {
+        setResult({ status: "error", data: null, error });
+      }
+    }
+  }, [mst]);
+
+  useEffect(() => {
+    if (open) load();
+  }, [open, load]);
+
+  const detail = result.data?.mst === mst ? result.data : null;
+
+  return (
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose?.(); }}>
+      <DialogContent
+        className={cn(
+          "top-0 right-0 bottom-0 left-auto flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 border-l border-ds-border-subtle bg-ds-surface-overlay p-0 text-ds-text-primary shadow-[var(--ds-shadow-lg)] lg:w-[480px] [&>button]:hidden",
+          "data-[state=open]:slide-in-from-right-6 data-[state=closed]:slide-out-to-right-6 data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 data-[state=open]:duration-200 data-[state=closed]:duration-150 motion-reduce:animate-none",
+        )}
+      >
+        <div className="flex min-h-0 flex-1 flex-col">
+          <DialogClose asChild>
+            <button
+              type="button"
+              aria-label={copy.panel.close}
+              className="absolute top-3.5 right-4 inline-flex h-8 w-8 items-center justify-center rounded-md text-ds-text-muted opacity-80 transition-opacity hover:bg-ds-surface-muted hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring"
+            >
+              <XIcon className="size-4" aria-hidden="true" />
+            </button>
+          </DialogClose>
+          <div className="border-b border-ds-border-subtle px-5 py-4 pr-14">
+            <DialogTitle className="text-base font-semibold text-ds-text-primary">{mst}</DialogTitle>
+            {detail?.company ? (
+              <DialogDescription className="mt-1 text-sm text-ds-text-secondary">
+                {detail.company}
+              </DialogDescription>
+            ) : null}
+            {detail ? (
+              <div className="mt-2">
+                <DetailStateBadge detail={detail} />
+              </div>
+            ) : null}
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+            {result.status === "loading" ? (
+              <p className="text-sm text-ds-text-secondary">{copy.loading}</p>
+            ) : null}
+
+            {result.status === "error" ? (
+              <div className="py-4" role="alert">
+                <p className="text-sm text-ds-text-primary">{copy.panel.error.text}</p>
+                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => load()}>
+                  {copy.panel.error.retry}
+                </Button>
+              </div>
+            ) : null}
+
+            {detail ? (
+              <>
+                <AgencySection detail={detail} canEdit={canEdit} />
+
+                <section aria-labelledby="mst-periods-heading">
+                  <div className="flex items-center gap-3">
+                    <h3 id="mst-periods-heading" className="text-sm font-semibold text-ds-text-primary">
+                      {copy.panel.sections.periods}
+                    </h3>
+                    {canEdit ? (
+                      // TODO(D4): mở dialog Chuyển giao; D3 chỉ render disabled theo mockup.
+                      <Button type="button" variant="outline" size="sm" disabled className="ml-auto h-7 px-2.5">
+                        {copy.panel.actions.handover}
+                      </Button>
+                    ) : null}
+                  </div>
+                  <PeriodTimeline periods={detail.periods} gaps={detail.gaps} canEdit={canEdit} />
+                  {canEdit ? (
+                    <div className="mt-3">
+                      {/* TODO(D5): mở ReapplyDialog; D3 chỉ render disabled theo mockup. */}
+                      <Button type="button" variant="outline" size="sm" disabled>
+                        {copy.panel.actions.reapply}
+                      </Button>
+                    </div>
+                  ) : null}
+                </section>
+
+                <section aria-labelledby="mst-history-heading" className="mt-5">
+                  <h3 id="mst-history-heading" className="text-sm font-semibold text-ds-text-primary">
+                    {copy.panel.sections.history}
+                  </h3>
+                  <MstHistoryList entries={detail.history} />
+                </section>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

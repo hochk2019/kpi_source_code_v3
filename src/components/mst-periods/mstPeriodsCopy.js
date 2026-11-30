@@ -127,6 +127,23 @@ export const MST_PERIODS_COPY = deepFreeze({
       delete: "Xóa giai đoạn",
       reapply: "Áp dụng lại cho tờ khai",
     },
+    history: {
+      emptyValue: "trống",
+      changeLine: "{label} đổi từ {from} thành {to}",
+      originLine: "{label}: {value}",
+      periodSuffix: "(giai đoạn {range})",
+    },
+    error: {
+      text: "Không tải được chi tiết MST. Kiểm tra mạng rồi bấm Tải lại.",
+      retry: "Tải lại",
+    },
+    agency: {
+      title: "Đại lý HQ",
+      bindingCompany: "Công ty: {company}",
+      suggestedCompany: "Công ty trong tờ khai: {company}",
+      assign: "Gán đại lý…",
+    },
+    close: "Đóng",
   },
   assignDialog: {
     titles: {

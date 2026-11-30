@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import useMstOverview from "./useMstOverview.js";
 import MstNumbersStrip from "./MstNumbersStrip.jsx";
 import MstToolbar from "./MstToolbar.jsx";
 import MstTable from "./MstTable.jsx";
+import MstDetailPanel from "./MstDetailPanel.jsx";
 import { filterItems } from "./model/periodDisplay.js";
 import { readMstPeriodsUrlState, writeMstPeriodsUrlState } from "./model/urlState.js";
 import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
@@ -14,8 +15,8 @@ const copy = MST_PERIODS_COPY;
 const DEFAULT_PAGE_SIZE = 25;
 
 // Tab Gán MST (design 6.1/6.5): strip số liệu, notice quét MST, toolbar, bảng, footer phân trang.
-// D2 là read-only: không checkbox, không control ghi. Trạng thái lọc sống trong URL (design 6.3);
-// lọc và phân trang chạy trên trình duyệt qua filterItems của D1.
+// D3 thêm panel chi tiết read-only mở theo param `mst`; mọi control ghi vẫn disabled tới D4/D5/D6.
+// Trạng thái lọc/panel sống trong URL (design 6.3); lọc và phân trang chạy trên trình duyệt qua filterItems của D1.
 
 const collectPeriods = (item) => [item?.current, item?.latest].filter(Boolean);
 
@@ -38,6 +39,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
 
   const [urlState, setUrlState] = useState(() => readMstPeriodsUrlState(window.location.search));
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const rowRefs = useRef(new Map());
 
   useEffect(() => {
     const onPopState = () => setUrlState(readMstPeriodsUrlState(window.location.search));
@@ -106,6 +108,20 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
     (mst) => applyPatch({ mst }),
     [applyPatch],
   );
+  const registerMstRow = useCallback((mst, node) => {
+    if (node) rowRefs.current.set(mst, node);
+    else rowRefs.current.delete(mst);
+  }, []);
+
+  const handleClosePanel = useCallback(() => {
+    const closedMst = urlState.mst;
+    applyPatch({ mst: "" });
+    if (!closedMst) return;
+    // Đợi panel unmount khỏi cây rồi trả focus về đúng hàng; Radix đang giữ focus trong dialog.
+    window.setTimeout(() => {
+      rowRefs.current.get(closedMst)?.focus();
+    }, 0);
+  }, [applyPatch, urlState.mst]);
   const handleClearFilters = useCallback(
     () => applyPatch({ q: "", state: "", staff: "", team: "", origin: "", changed: "", page: 1 }),
     [applyPatch],
@@ -151,7 +167,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   } else {
     content = (
       <>
-        <MstTable rows={pageRows} onOpenMst={handleOpenMst} />
+        <MstTable rows={pageRows} onOpenMst={handleOpenMst} registerRow={registerMstRow} />
         <div className="flex flex-wrap items-center gap-3 pt-2.5 text-sm text-ds-text-secondary">
           <span className="tabular-nums">{fillCopyTemplate(copy.footer.total, { n: filteredItems.length })}</span>
           <span className="ml-auto tabular-nums">{fillCopyTemplate(copy.footer.perPage, { n: pageSize })}</span>
@@ -218,6 +234,15 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
       />
 
       {content}
+
+      {urlState.mst ? (
+        <MstDetailPanel
+          mst={urlState.mst}
+          open
+          canEdit={canEdit}
+          onClose={handleClosePanel}
+        />
+      ) : null}
     </div>
   );
 }

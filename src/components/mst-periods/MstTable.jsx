@@ -6,8 +6,8 @@ import { stateLabel, stateTone } from "./model/periodDisplay.js";
 
 const copy = MST_PERIODS_COPY;
 
-// Bảng một hàng mỗi MST (R7.1), read-only ở D2: không checkbox, không control ghi.
-// Hàng là nút mở panel (Enter/Space) — ở D2 chỉ đặt mst= vào URL, panel đến ở D3.
+// Bảng một hàng mỗi MST (R7.1), read-only ở D2/D3: không checkbox, không control ghi.
+// Hàng là nút mở panel (Enter/Space) qua param mst=; ref hàng được giữ để panel trả focus khi đóng.
 
 const TONE_CLASSES = {
   success: "bg-ds-success-soft text-ds-success-text border-ds-success/30",
@@ -43,7 +43,7 @@ function StateBadge({ item }) {
   );
 }
 
-function MstTableRow({ item, onOpenMst }) {
+function MstTableRow({ item, onOpenMst, registerRow }) {
   const period = periodForDisplay(item);
   const declarations = item.declarations ?? { total: 0, unassigned: 0 };
   const agency = item.agency;
@@ -58,6 +58,7 @@ function MstTableRow({ item, onOpenMst }) {
 
   return (
     <tr
+      ref={(node) => registerRow?.(item.mst, node)}
       tabIndex={0}
       onClick={open}
       onKeyDown={handleKeyDown}
@@ -112,7 +113,7 @@ function MstTableRow({ item, onOpenMst }) {
   );
 }
 
-export default function MstTable({ rows, onOpenMst }) {
+export default function MstTable({ rows, onOpenMst, registerRow }) {
   const columns = copy.columns;
   return (
     <div className="overflow-x-auto rounded-md border border-ds-border-subtle bg-ds-surface-card">
@@ -133,7 +134,7 @@ export default function MstTable({ rows, onOpenMst }) {
         </thead>
         <tbody className="[&>tr:last-child>td]:border-b-0">
           {rows.map((item) => (
-            <MstTableRow key={item.mst} item={item} onOpenMst={onOpenMst} />
+            <MstTableRow key={item.mst} item={item} onOpenMst={onOpenMst} registerRow={registerRow} />
           ))}
         </tbody>
       </table>
