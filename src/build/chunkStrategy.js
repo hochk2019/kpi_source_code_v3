@@ -130,7 +130,6 @@ const PAGE_MODULE_MARKERS = [
   'MstHqContainer',
   'KPIAdjustmentsWorkflowPanel',
   'AccountManager',
-  'HQAgencyManager',
   'DataHealthDashboard',
   'AuditLog',
   'AiAssistant',

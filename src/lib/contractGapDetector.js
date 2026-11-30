@@ -118,7 +118,6 @@ export function inferPageModule(filePath) {
     { pattern: /components\/mst-assignment\b|Mst.*Container|MSTAssignment/i, module: 'MSTAssignment' },
     { pattern: /components\/kpi-adjustments\b|KPIAdjustments/i, module: 'KPIAdjustments' },
     { pattern: /components\/account-manager\b|AccountManager/i, module: 'AccountManager' },
-    { pattern: /components\/hq-agency-manager\b|HQAgencyManager/i, module: 'HQAgencyManager' },
     { pattern: /components\/data-health-dashboard\b|DataHealthDashboard/i, module: 'DataHealthDashboard' },
     { pattern: /components\/audit-log\b|components\/auditLog\b|AuditLog/i, module: 'AuditLog' },
     { pattern: /components\/ai-assistant\b|AiAssistant/i, module: 'AiAssistant' },

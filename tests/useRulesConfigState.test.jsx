@@ -38,6 +38,7 @@ function UseRulesConfigStateHarness() {
     ],
     rule,
     hqAgencies: [{ agent: "HQ", company: "Tổng công ty", agents: ["G&B"] }],
+    agencyCatalogItems: [{ label: "FCL" }],
     updateRule: (updater) =>
       setRule((prev) => (typeof updater === "function" ? updater(prev) : updater)),
   });
@@ -90,6 +91,8 @@ describe("useRulesConfigState", () => {
     expect(screen.getByTestId("license-options").textContent).toContain('"value":"ZB04"');
     expect(screen.getByTestId("agency-options").textContent).toContain('"value":"G&B"');
     expect(screen.getByTestId("agency-options").textContent).toContain('"value":"HQ"');
+    expect(screen.getByTestId("agency-options").textContent).toContain('"value":"FCL"');
+    expect(screen.getByTestId("agency-options").textContent).toContain('"hint":"Danh mục đại lý"');
   });
 
   it("cap nhat groups va license thong qua cac handler da tach", () => {

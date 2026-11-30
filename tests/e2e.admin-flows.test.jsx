@@ -10,16 +10,15 @@ import React from 'react';
 
 import MstPeriodsTab from '@/components/mst-periods/MstPeriodsTab.jsx';
 
-import HQAgencyManager from '@/components/HQAgencyManager.tsx';
 
 import ReportViewer from '@/components/ReportViewer.tsx';
 
 import AccountManager from '@/components/AccountManager.tsx';
 import { AppDialogProvider } from '@/hooks/useAppDialog.tsx';
 
-import { clearStorageCache, getItem as sharedGetItem, setItem as sharedSetItem, updateCachedItem } from '@/lib/storageClient.js';
+import { clearStorageCache, getItem as sharedGetItem, updateCachedItem } from '@/lib/storageClient.js';
 
-import { MST_KEY, MST_HISTORY_KEY, HQ_KEY, HQ_HISTORY_KEY, DECL_KEY, getMSTMap, getHQAgencies } from '@/lib/store.js';
+import { MST_KEY, MST_HISTORY_KEY, getMSTMap } from '@/lib/store.js';
 
 import { seedSampleDeclarations } from '../packages/domain/src/sampleDeclarations.js';
 
@@ -467,125 +466,6 @@ describe('Luồng quản trị – Gán MST', () => {
 
 });
 
-
-
-describe('Luồng quản trị – Đại Lý HQ', () => {
-
-  beforeEach(() => {
-
-    ensureTestGlobals();
-
-    clearStorageCache();
-
-    sharedSetItem(HQ_KEY, JSON.stringify([]));
-
-    sharedSetItem(HQ_HISTORY_KEY, JSON.stringify([]));
-
-    sharedSetItem(DECL_KEY, JSON.stringify([]));
-    
-    mockAlert.mockClear();
-
-  });
-
-
-
-  afterEach(() => {
-
-    vi.unstubAllGlobals();
-    cleanup();
-
-  });
-
-
-
-  it('thêm dòng đại lý và lưu cấu hình', async () => {
-
-    const user = userEvent.setup();
-
-    render(<AppDialogProvider><HQAgencyManager canEdit currentUser={{ username: 'admin' }} /></AppDialogProvider>);
-
-    await user.click(screen.getByRole('button', { name: /\+ thêm dòng/i }));
-
-    const hqSection = screen.getByText('Danh sách Đại lý Hải quan').closest('section');
-    const resolveDraftRowControls = () => {
-      const agentInput = within(hqSection ?? document.body).queryByPlaceholderText('Ví dụ: Đại lý A, Đại lý B');
-      const draftRow = agentInput?.closest('tr');
-      if (!agentInput || !draftRow) {
-        throw new Error('Không tìm thấy dòng đại lý có thể chỉnh sửa');
-      }
-
-      const textboxes = within(draftRow).queryAllByRole('textbox');
-      if (textboxes.length < 2) {
-        throw new Error('Không tìm thấy đầy đủ ô nhập MST và công ty');
-      }
-
-      const [mstInput, companyInput] = textboxes;
-      return { mstInput, companyInput, agentInput };
-    };
-
-    await waitFor(() => {
-      expect(resolveDraftRowControls().agentInput).toBeInTheDocument();
-    });
-
-    let { mstInput } = resolveDraftRowControls();
-
-    fireEvent.change(mstInput, { target: { value: '0312345678' } });
-
-    await waitFor(() => {
-      ({ mstInput } = resolveDraftRowControls());
-      expect(mstInput).toHaveValue('0312345678');
-    });
-
-    let { companyInput } = resolveDraftRowControls();
-
-    fireEvent.change(companyInput, { target: { value: 'Công ty Hợp Tác' } });
-
-    await waitFor(() => {
-      ({ companyInput } = resolveDraftRowControls());
-      expect(companyInput).toHaveValue('Công ty Hợp Tác');
-    });
-
-    let { agentInput } = resolveDraftRowControls();
-
-    fireEvent.change(agentInput, { target: { value: 'AnExpress, BLogistics' } });
-
-    await waitFor(() => {
-      ({ agentInput } = resolveDraftRowControls());
-      expect(agentInput).toHaveValue('AnExpress, BLogistics');
-    });
-
-    const saveBtn = screen.getByRole('button', { name: /lưu cấu hình/i });
-    await user.click(saveBtn);
-
-    await waitFor(() => expect(mockAlert).toHaveBeenCalledWith('Đã lưu cấu hình Đại lý HQ.'));
-
-
-
-    await waitFor(() =>
-
-      expect(getHQAgencies()).toEqual(
-
-        expect.arrayContaining([
-
-          expect.objectContaining({
-
-            mst: '0312345678',
-
-            company: 'Công ty Hợp Tác',
-
-            agent: 'AnExpress, BLogistics',
-
-          }),
-
-        ]),
-
-      ),
-
-    );
-
-  }, 30000);
-
-});
 
 
 

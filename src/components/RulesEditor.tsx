@@ -12,6 +12,7 @@ import RulesTestWorkspacePanel from "@/components/rules-editor/RulesTestWorkspac
 
 import { getData, getHQAgencies } from "@/lib/store.js";
 import useRulesConfigState from "@/components/rules-editor/hooks/useRulesConfigState.js";
+import { useAgencyCatalog } from "@/components/hq-agency-catalog/useAgencyCatalog.js";
 import useRulesEditorWorkflow from "@/components/rules-editor/hooks/useRulesEditorWorkflow.js";
 import useRulesTestWorkspace from "@/components/rules-editor/hooks/useRulesTestWorkspace.js";
 import type { AuthAccountView } from '@/types';
@@ -37,6 +38,7 @@ interface RulesEditorProps {
 export default function RulesEditor({ canEdit = true, currentUser = null }: RulesEditorProps) {
   const hqAgencies = useMemo(() => getHQAgencies(), []);
   const data = useMemo(() => getData(), []);
+  const agencyCatalog = useAgencyCatalog();
   const {
     activeTab,
     applyNow,
@@ -96,6 +98,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     data,
     rule,
     hqAgencies,
+    agencyCatalogItems: agencyCatalog.items,
     updateRule,
   });
 

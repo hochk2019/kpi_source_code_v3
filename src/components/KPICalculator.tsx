@@ -32,7 +32,6 @@ export const PAGE_MODULES = {
   MSTAssignment: React.lazy(() => import('./MstHqContainer')),
   KPIAdjustments: React.lazy(() => import('@/components/workflows/KPIAdjustmentsWorkflowPanel.jsx')),
   AccountManager: React.lazy(() => import('./AccountManager.tsx')),
-  HQAgencyManager: React.lazy(() => import('./HQAgencyManager')),
   DataHealthDashboard: React.lazy(() => import('./DataHealthDashboard.tsx')),
   AuditLog: React.lazy(() => import('./AuditLog.tsx')),
   AiAssistant: React.lazy(() => import('./AiAssistant')),

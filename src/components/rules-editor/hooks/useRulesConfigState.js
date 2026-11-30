@@ -9,7 +9,7 @@ const DEFAULT_LICENSE_CONFIG = Object.freeze({
   exclude: { codes: [], agencies: [] },
 });
 
-export default function useRulesConfigState({ data, rule, hqAgencies, updateRule }) {
+export default function useRulesConfigState({ data, rule, hqAgencies, agencyCatalogItems = [], updateRule }) {
   const groups = useMemo(() => {
     if (rule?.groups && typeof rule.groups === "object") {
       return rule.groups;
@@ -150,6 +150,10 @@ export default function useRulesConfigState({ data, rule, hqAgencies, updateRule
       recordList(entry?.agents, hint);
     });
 
+    (Array.isArray(agencyCatalogItems) ? agencyCatalogItems : []).forEach((entry) => {
+      record(entry?.label, "Danh mục đại lý");
+    });
+
     (licenseConfig.exclude?.agencies || []).forEach((entry) => record(entry?.agency));
 
     return Array.from(counter.values())
@@ -163,7 +167,7 @@ export default function useRulesConfigState({ data, rule, hqAgencies, updateRule
         if (b.count !== a.count) return b.count - a.count;
         return a.value.localeCompare(b.value, "vi", { sensitivity: "base" });
       });
-  }, [data, hqAgencies, licenseConfig.exclude?.agencies]);
+  }, [data, hqAgencies, agencyCatalogItems, licenseConfig.exclude?.agencies]);
 
   const updateGroup = (groupKey, updater) => {
     updateRule((prev) => {
