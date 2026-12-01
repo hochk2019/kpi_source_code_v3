@@ -704,7 +704,7 @@ export function computeLicenseSnapshot(row, rules) {
 
     includedCount = manualCount;
 
-  } else if (includedCodes.length > 0) {
+  } else if (sourceCodes.length > 0) {
 
     includedCount = includedCodes.length;
 
