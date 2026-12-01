@@ -356,7 +356,10 @@ agencies of the MST as they are. The export of the list has the same column.
 14.9 A label with spaces is one agency everywhere: the browser splits agency lists on `,` `;`
 `|` and line breaks only, like the server.
 
-14.10 Open decision O1 (asked 2026-11-30): a declaration with several agencies and the KPI rule
+14.10 Decided by Lan on 2026-12-01 (O1, option 1): a code is excluded when ANY agency of the
+declaration excludes it. Implemented in commit 0820216 (src/lib/rules.js, src/lib/importer.js,
+packages/domain/src/reportingKpiComputation.js; licenseSummary.js already behaved this way).
+Original question, kept for the record: a declaration with several agencies and the KPI rule
 "loại trừ giấy phép theo đại lý". Today the joined text "A, B" matches no rule, so nothing is
 excluded. Proposed: a code is excluded when any agency of the declaration excludes it. The step
 of task F6 that changes this waits for Lan's answer; no other task depends on it.

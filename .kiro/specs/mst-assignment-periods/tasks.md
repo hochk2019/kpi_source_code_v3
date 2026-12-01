@@ -2,14 +2,14 @@
 
 > **Status 30/11/2026: ĐANG IMPLEMENT — nhóm A, B, C, D xong (D8 commit `bdd7fa8`).** Epic bead:
 > `cng-itgs`. Nhóm F (danh mục đại lý, R14) thêm ngày 30/11/2026 theo quyết định L6-L11 của Lan,
-> chạy trước nhóm E. F1-F6 xong. Next task: **E1**. Handoff đầy đủ: mục đầu tiên của `progress.md` và
+> chạy trước nhóm E. F1-F6 va E1 xong. Next task: **E2**. Handoff đầy đủ: mục đầu tiên của `progress.md` và
 > `task.md` (repo root).
 > Làm theo thứ tự đồ thị ở cuối file này.
 
 Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-workflow/SKILL.md`,
 `requirements.md`, `design.md`, `progress.md`, then the task. For tasks of group D also read
 `.devin/skills/kpi-ui-craft/SKILL.md` and open `mockup.html` in a browser. All decisions are in
-`requirements.md` section 2; the only open one is O1 (R14.10), which blocks one step of F6.
+`requirements.md` section 2; O1 (R14.10) was decided on 2026-12-01 and is implemented.
 
 ## Rules for every task
 
@@ -919,7 +919,7 @@ code under test.
 
 ## Group E: acceptance
 
-- [ ] **E1 Browser acceptance** (R7.6, R8, R9, R12, R13). Difficulty MEDIUM.
+- [x] **E1 Browser acceptance** (R7.6, R8, R9, R12, R13). Difficulty MEDIUM.
   - Files: create `.cutover/accept-mst-periods-ui.mjs` (Playwright, 1 worker, port 4180;
     `openSession` from `.cutover/accept-save-paths-lib.mjs`).
   - Steps: `pnpm run build:safe`, restart API and preview (rule 9). The script:

@@ -1,6 +1,14 @@
-# Handoff 2026-12-01 — nhom F xong tron ven (F1-F6: danh muc dai ly + gan dai ly o Gan MST) — tiep theo: E1, E2
+# Handoff 2026-12-01 — E1 xong (nghiem thu trinh duyet 16/16), O1 da lam, file mau nhap, reapply theo giai doan da test DB that — tiep theo: E2
 
-**Active slice**: mst-assignment-periods nhom E. Con lai: E1 (nghiem thu trinh duyet — tao .cutover/accept-mst-periods-ui.mjs theo spec, build:safe roi chay tren test stack) -> E2 (cong cuoi + so sach, dong cng-wqrd). Doc lai muc E1/E2 trong tasks.md truoc khi lam. **Cho Lan tra loi O1 (R14.10)**: to khai nhieu dai ly va quy tac KPI "loai tru giay phep theo dai ly" — de xuat loai tru khi bat ky dai ly nao cua to khai loai tru ma do; hien chua lam (chi la buoc 2 cua F6, da bo qua dung spec). Test stack can chay du 3 thu: API 5001, UI 4180, forwarder 5000->5001 (pwsh .cutover/start-forward.ps1 — thieu no ung dung khong goi duoc API).
+**Active slice**: mst-assignment-periods E2 (cong cuoi): pnpm test:safe:all, lint, typecheck 2 phia, build:safe, accept-mst-periods-api a/b/c/cleanup, tick task 3.3 trong ui-refresh-2026, dong cng-wqrd, UI skill review section 11 cho file nhom D, bao cao Lan. Test stack can du 3 thu: API 5001, UI 4180, forwarder 5000 (pwsh .cutover/start-forward.ps1).
+
+## 5 dong tom tat E1 + O1 + file mau
+
+- Done: O1 loai tru giay phep theo bat ky dai ly nao (0820216); nut Tai file mau (e1f9b4f); banner khach "Che do xem" (fix); script E1 accept-mst-periods-ui.mjs; 4 check reapply theo giai doan trong accept-mst-periods-api phase c.
+- Verify: E1 16/16 PASS, API a/b/c PASS, measure-shell 18/0, typecheck + lint exit 0, build:safe PASS, count DB truoc = sau.
+- Risk: chua chay test:safe:all sau cac thay doi nay (viec cua E2).
+- Decision: file mau khong co dong vi du o sheet nhap. Bead cng-itgs.13 dong.
+- Next: E2.
 
 ## 5 dong tom tat F5 + F6
 
