@@ -26,6 +26,7 @@ describe('readMstPeriodsUrlState', () => {
       changed: '',
       page: 3,
       mst: '0101234567',
+      agency: '',
     });
   });
 
@@ -40,7 +41,13 @@ describe('readMstPeriodsUrlState', () => {
       changed: '',
       page: 1,
       mst: '',
+      agency: '',
     });
+  });
+
+  it('agency=new được giữ, giá trị khác bị loại', () => {
+    expect(readMstPeriodsUrlState('?agency=new').agency).toBe('new');
+    expect(readMstPeriodsUrlState('?agency=bogus').agency).toBe('');
   });
 
   it('state lạ bị loại (tính như không có)', () => {

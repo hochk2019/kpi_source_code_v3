@@ -12,6 +12,13 @@ const mocks = vi.hoisted(() => ({
   applyReapply: vi.fn(),
   applyMstChanges: vi.fn(),
   saveHQAgencyRow: vi.fn(),
+  deleteHQAgencyRow: vi.fn(),
+  reloadAgencyCatalog: vi.fn(),
+  getHQAgencies: vi.fn(),
+  getMSTMap: vi.fn(),
+  getMSTHistoryEntries: vi.fn(),
+  replaceMstRowsFromServer: vi.fn(),
+  upsertHQAgencies: vi.fn(),
   getTeamRoster: vi.fn(),
   subscribeTeamRoster: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -29,10 +36,28 @@ vi.mock("@/components/mst-periods/mstPeriodsApi.js", () => ({
 vi.mock("@/lib/store.js", () => ({
   applyMstChanges: mocks.applyMstChanges,
   saveHQAgencyRow: mocks.saveHQAgencyRow,
+  deleteHQAgencyRow: mocks.deleteHQAgencyRow,
+  getHQAgencies: mocks.getHQAgencies,
+  getMSTMap: mocks.getMSTMap,
+  getMSTHistoryEntries: mocks.getMSTHistoryEntries,
+  replaceMstRowsFromServer: mocks.replaceMstRowsFromServer,
+  upsertHQAgencies: mocks.upsertHQAgencies,
   getTeamRoster: mocks.getTeamRoster,
   subscribeTeamRoster: mocks.subscribeTeamRoster,
   MST_KEY: "mst_rows_v2",
   MST_HISTORY_KEY: "mst_history_v1",
+  HQ_KEY: "hq_agencies_v1",
+}));
+
+vi.mock("@/components/hq-agency-catalog/useAgencyCatalog.js", () => ({
+  useAgencyCatalog: () => ({
+    items: [
+      { id: "agency-a", label: "Đại lý A", shortName: "Đại lý A", fullName: "Công ty Đại lý A", taxCode: "0100000011", usageCount: 1 },
+    ],
+    loading: false,
+    error: null,
+    reload: mocks.reloadAgencyCatalog,
+  }),
 }));
 
 vi.mock("@/shared/toast", () => ({ toast: mocks.toast }));
@@ -196,6 +221,11 @@ beforeEach(() => {
   mocks.applyReapply.mockResolvedValue({ changed: 0 });
   mocks.applyMstChanges.mockResolvedValue({ rows: [] });
   mocks.saveHQAgencyRow.mockResolvedValue({ ok: true });
+  mocks.getHQAgencies.mockReturnValue([]);
+  mocks.getMSTMap.mockReturnValue({});
+  mocks.getMSTHistoryEntries.mockReturnValue([]);
+  mocks.replaceMstRowsFromServer.mockResolvedValue(undefined);
+  mocks.upsertHQAgencies.mockResolvedValue({ ok: true });
   mocks.getTeamRoster.mockReturnValue(ROSTER);
   mocks.subscribeTeamRoster.mockReturnValue(() => {});
 });

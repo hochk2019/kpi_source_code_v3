@@ -47,6 +47,7 @@ describe("mstAssignment exportDataset", () => {
         effective_from: "2025-03-01",
         effective_to: "",
         status: "assigned",
+        agency: { agents: ["FCL", "G&B"] },
       },
       {
         mst: "0999999999",
@@ -74,6 +75,7 @@ describe("mstAssignment exportDataset", () => {
         STT: 1,
         MST: "0312345678",
         "Công ty": "Công ty A",
+        "Đại lý": "FCL, G&B",
         "Người phụ trách Nhập": "An",
         "Người phụ trách Xuất": "Bình",
         "Tổ đội": "Alpha",
@@ -87,6 +89,7 @@ describe("mstAssignment exportDataset", () => {
         STT: 2,
         MST: "0999999999",
         "Công ty": "Công ty B",
+        "Đại lý": "",
         "Người phụ trách Nhập": "",
         "Người phụ trách Xuất": "",
         "Tổ đội": "",
