@@ -68,4 +68,11 @@ describe("MstHqContainer chế độ chỉ-đọc (khách)", () => {
     // mst là mặc định nên không xuất hiện trong URL (design 6.3)
     expect(new URLSearchParams(window.location.search).get("mstTab")).toBeNull();
   });
+  it("khách không có quyền sửa cả hai tab vẫn xem được: báo chế độ chỉ xem theo tab, không báo 'Không có quyền truy cập'", () => {
+    render(<MstHqContainer currentUser={null} canManageMst={false} canManageHq={false} />);
+    expect(screen.getByTestId("permission-banner").textContent).toBe("Chế độ xem MST");
+    fireEvent.click(screen.getByRole("tab", { name: /Đại lý HQ/ }));
+    expect(screen.getByTestId("permission-banner").textContent).toBe("Chế độ xem Đại lý HQ");
+    expect(screen.queryByText("Không có quyền truy cập")).toBeNull();
+  });
 });

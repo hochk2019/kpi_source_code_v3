@@ -53,15 +53,7 @@ export default function MstHqContainer({
 
   // Determine permission message
   let permissionBanner = null;
-  if (!canManageMst && !canManageHq) {
-    permissionBanner = {
-      level: "warning" as const,
-      title: t("mstHq.noPermission.title") || "Không có quyền truy cập",
-      description:
-        t("mstHq.noPermission.desc") ||
-        "Bạn không có quyền quản lý MST và Đại lý HQ.",
-    };
-  } else if (!canManageMst && activeTab === "mst") {
+  if (!canManageMst && activeTab === "mst") {
     permissionBanner = {
       level: "info" as const,
       title: t("mstHq.readonly.mst") || "Chế độ xem MST",
