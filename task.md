@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec 1 kpi-reconcile-and-rules: task A1 + A2 xong (cng-6y3v.1, cng-6y3v.2)
+
+- Done: A1 (commit c468631) module luật đối chiếu thuần túy packages/domain/src/licenseReconcile.js (+.d.ts, export, 25 test). A2 (commit 257b33f) dòng đã đóng dấu licenseReconciled === true được tin trong cả 3 đường KPI: computeLicenseSnapshot bỏ qua loại trừ theo quy tắc hiện tại cho dòng đóng dấu (loại trừ lưu sẵn vẫn áp dụng); resolveLicenseSource ở cả reportingKpiComputation.js và src/lib/rules.js không fallback về số thô cho dòng đóng dấu đã mất hết mã; vòng tính điểm bỏ qua loại trừ hiện tại với dòng đóng dấu. Sửa kèm lỗi thật phát hiện nhờ test đỏ: extractCodesFromStructuredRow biến boolean licenseReconciled thành mã giả "TRUE" — giờ chỉ chuỗi mới được tách thành mã. tests/licenseStampedRows.test.js 23 test.
+- Verify: 84/84 test ở 5 file kiểm chứng; test:safe frontend PASS 423 file / 3.982 test; test:safe:server PASS 149 file / 1.400 test; đo thật measure-license-fallback trên stack thử: TONG dong dem thua: 0; lint 0 errors (22 warnings như nền); typecheck hai phía đã qua ở A1. Chi tiết trong progress.md của spec.
+- Risk: dòng 6 bảng 3.4 (CC03 bị loại trừ từ cũ) xanh ngay trước khi implement vì logic hiện tại đã tôn trọng licenseExcludedCodes lưu sẵn — dự đoán của spec "dòng 6 phải đỏ" không chính xác ở điểm này, đã ghi nhận trong progress.md.
+- Decision: không có quyết định mới; migration 018 (task A3) phải chạy ở từng môi trường thật trước khi triển khai.
+- Next: task A3 — migration 018 + đọc dấu đối chiếu (cột license_reconciled và license_rule_stamp). Phiên sau nên bắt đầu context mới, đọc tasks.md theo thứ tự quy định rồi làm A3.
+
 ## 2026-12-01 (khuya) — Sửa lỗi báo cáo đếm thừa số giấy phép (cng-i2du) + đính chính
 
 - Done: computeLicenseSnapshot (packages/domain/src/licenseSummary.js) — tờ khai có mã giấy phép gốc thì số giấy phép = số mã còn lại sau loại trừ (0 khi mọi mã bị loại trừ), không lấy lại con số gốc đã lưu. Sửa 1 dòng, test hồi quy tests/licenseSnapshotAllExcluded.test.js (6 test, có ca chạy qua buildReportData thật). Spec 1 cập nhật: F3 đã sửa, O1 đóng, task A2 chỉ còn phần "tờ đã có dấu đối chiếu".
