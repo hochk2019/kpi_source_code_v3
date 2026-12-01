@@ -97,7 +97,18 @@ export async function patchDeclRows(updates, options = {}) {
   });
 
   if (!response.ok) {
-    throw new Error(`Ghi nhận dữ liệu khai báo thất bại: HTTP ${response.status}`);
+    let body = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    const error = new Error(
+      body?.error?.message || 'Không lưu được tờ khai lên máy chủ (HTTP ' + response.status + '). Vui lòng thử lại.',
+    );
+    error.status = response.status;
+    error.code = body?.error?.code || '';
+    throw error;
   }
   return await response.json();
 }

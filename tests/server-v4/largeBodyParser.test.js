@@ -66,10 +66,13 @@ describe("largeBodyParser", () => {
     expect(res.body.error.message).toBe("Bạn cần đăng nhập để import tờ khai từ file Excel.");
   });
 
-  it("keeps the default 100KB limit on other routes", async () => {
+  it("keeps the default 100KB limit on other routes and names that limit (not 8 MB)", async () => {
     const res = await post(createApp(), OTHER_ROUTE, jsonOfSize(200 * 1024));
     expect(res.status).toBe(413);
     expect(res.body.error.code).toBe("payload_too_large");
+    expect(res.body.error.message).toBe(
+      "Dữ liệu gửi lên vượt giới hạn 100 KB. Vui lòng chia thành nhiều lần lưu nhỏ hơn rồi thử lại.",
+    );
   });
 
   it("returns 400 invalid_json for malformed JSON", async () => {

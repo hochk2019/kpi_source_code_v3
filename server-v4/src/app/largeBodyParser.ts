@@ -3,6 +3,7 @@ import type { ErrorRequestHandler, NextFunction, Request, Response } from 'expre
 import { getSessionTokenFromRequest } from '../modules/auth/authShared.js';
 
 export const FILE_IMPORT_BODY_LIMIT = '8mb';
+const DEFAULT_JSON_BODY_LIMIT_BYTES = 100 * 1024;
 
 export const FILE_IMPORT_BODY_PATHS: string[] = [
   '/api/v4/declarations/imports/file-preview',
@@ -44,11 +45,16 @@ export const bodyParseErrorHandler: ErrorRequestHandler = (err, _req, res, next)
   const type = (err as { type?: unknown } | null | undefined)?.type;
 
   if (type === 'entity.too.large') {
+    // Giới hạn thật nằm trong lỗi của body-parser: 100 KB cho đường ghi thường, 8 MB cho các đường nhập file.
+    const limitBytes = Number((err as { limit?: unknown } | null | undefined)?.limit);
+    const isLargeBodyRoute = Number.isFinite(limitBytes) && limitBytes > DEFAULT_JSON_BODY_LIMIT_BYTES;
     res.status(413).json({
       ok: false,
       error: {
         code: 'payload_too_large',
-        message: 'Dữ liệu gửi lên vượt giới hạn 8 MB. Vui lòng tách file thành nhiều phần nhỏ hơn.',
+        message: isLargeBodyRoute
+          ? 'Dữ liệu gửi lên vượt giới hạn 8 MB. Vui lòng tách file thành nhiều phần nhỏ hơn.'
+          : 'Dữ liệu gửi lên vượt giới hạn 100 KB. Vui lòng chia thành nhiều lần lưu nhỏ hơn rồi thử lại.',
       },
     });
     return;

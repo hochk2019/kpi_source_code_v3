@@ -154,4 +154,36 @@ describe('storageClient Direct Connection Mode', () => {
     const ok = await loadSharedBootstrap();
     expect(ok).toBe(false);
   });
+
+  it('patchDeclRows: lỗi máy chủ được báo bằng câu tiếng Việt của máy chủ, kèm status và code', async () => {
+    const { patchDeclRows } = await import('@/lib/storageClient.js');
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: false,
+      status: 413,
+      json: async () => ({ ok: false, error: { code: 'payload_too_large', message: 'Dữ liệu gửi lên vượt giới hạn 100 KB.' } }),
+    })));
+
+    const error = await patchDeclRows([{ key: 'TK1_', updates: { team: 'A' } }]).catch((err) => err);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe('Dữ liệu gửi lên vượt giới hạn 100 KB.');
+    expect(error.status).toBe(413);
+    expect(error.code).toBe('payload_too_large');
+  });
+
+  it('patchDeclRows: lỗi không có nội dung JSON thì báo câu tiếng Việt mặc định kèm mã HTTP', async () => {
+    const { patchDeclRows } = await import('@/lib/storageClient.js');
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: false,
+      status: 502,
+      json: async () => {
+        throw new Error('not json');
+      },
+    })));
+
+    const error = await patchDeclRows([{ key: 'TK1_', updates: { team: 'A' } }]).catch((err) => err);
+
+    expect(error.message).toBe('Không lưu được tờ khai lên máy chủ (HTTP 502). Vui lòng thử lại.');
+    expect(error.status).toBe(502);
+  });
 });

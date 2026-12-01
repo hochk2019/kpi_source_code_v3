@@ -15,6 +15,32 @@ const PATCHABLE_FIELDS = new Set([
   "licenseExcludedCodes", "license_excluded_codes",
 ]);
 
+// Máy chủ chỉ nhận body JSON tối đa 100 KB cho đường ghi thường; giữ mỗi lô dưới 60 KB và 200 tờ khai.
+const DECL_PATCH_MAX_BATCH_BYTES = 60_000;
+const DECL_PATCH_MAX_BATCH_ROWS = 200;
+const PATCH_ENVELOPE_BYTES = 16;
+
+function splitDeclPatchBatches(records) {
+  const encoder = new TextEncoder();
+  const batches = [];
+  let current = [];
+  let currentBytes = PATCH_ENVELOPE_BYTES;
+  for (const record of records) {
+    const bytes = encoder.encode(JSON.stringify({ key: record.key, updates: record.updates })).length + 1;
+    const full =
+      current.length >= DECL_PATCH_MAX_BATCH_ROWS || currentBytes + bytes > DECL_PATCH_MAX_BATCH_BYTES;
+    if (current.length > 0 && full) {
+      batches.push(current);
+      current = [];
+      currentBytes = PATCH_ENVELOPE_BYTES;
+    }
+    current.push(record);
+    currentBytes += bytes;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
+}
+
 export function createDeclMutationStore({
   declarationsWriteApi = null,
   normalizeStr = defaultNormalizeStr,
@@ -146,60 +172,89 @@ export function createDeclMutationStore({
       };
     }
 
-    const nextRows = rows.slice();
-    for (const record of changeRecords) {
-      nextRows[record.index] = record.nextRow;
-    }
-
-    const annotatedRows = applyAgenciesToDeclRows(nextRows);
-    const patchPayload = [];
-    const historyQueue = [];
-
-    for (const record of changeRecords) {
-      const finalRow = annotatedRows[record.index] || record.nextRow;
-      patchPayload.push({ key: record.key, updates: record.updates, row: finalRow });
-      const historyChanges = buildDeclHistoryChanges(record.previous, finalRow, record.changedFields);
-      if (historyChanges.length) {
-        historyQueue.push({ key: record.key, changes: historyChanges });
-      }
-    }
-
     const summaryDetail =
       detail && detail.trim().length > 0
         ? detail.trim()
         : `Cập nhật ${changeRecords.length.toLocaleString("vi-VN")} tờ khai (patch)`;
 
-    await patchDeclRows(patchPayload, {
-      actor: actorName,
-      detail: summaryDetail,
-    });
+    // Gửi từng lô nhỏ, chỉ gồm phần thay đổi; cache chỉ nhận những tờ máy chủ đã xác nhận.
+    const savedRecords = [];
+    let failure = null;
+    for (const batch of splitDeclPatchBatches(changeRecords)) {
+      let response;
+      try {
+        response = await patchDeclRows(
+          batch.map((record) => ({ key: record.key, updates: record.updates })),
+          { actor: actorName, detail: summaryDetail },
+        );
+      } catch (error) {
+        if (savedRecords.length === 0) throw error;
+        failure = error;
+        break;
+      }
+      const skipped = new Set(
+        (Array.isArray(response?.skippedKeys) ? response.skippedKeys : []).map((key) => String(key)),
+      );
+      for (const record of batch) {
+        if (skipped.has(record.key)) missingKeys.push(record.key);
+        else savedRecords.push(record);
+      }
+    }
 
-    for (const entry of historyQueue) {
-      appendDeclHistoryEntry(entry.key, {
+    const nextRows = rows.slice();
+    for (const record of savedRecords) {
+      nextRows[record.index] = record.nextRow;
+    }
+    const annotatedRows = savedRecords.length ? applyAgenciesToDeclRows(nextRows) : nextRows;
+
+    if (savedRecords.length) {
+      for (const record of savedRecords) {
+        const finalRow = annotatedRows[record.index] || record.nextRow;
+        const historyChanges = buildDeclHistoryChanges(record.previous, finalRow, record.changedFields);
+        if (historyChanges.length) {
+          appendDeclHistoryEntry(record.key, {
+            actor: actorName,
+            ts: new Date().toISOString(),
+            changes: historyChanges,
+          });
+        }
+      }
+
+      updateCachedItem(declKey, JSON.stringify(annotatedRows));
+
+      pushAuditLog({
         actor: actorName,
-        ts: new Date().toISOString(),
-        changes: entry.changes,
+        action: "decl.patch",
+        detail: summaryDetail,
+        meta: {
+          total,
+          updated: savedRecords.length,
+          locked: lockedKeys.length,
+          missing: missingKeys.length,
+        },
       });
     }
 
-    updateCachedItem(declKey, JSON.stringify(annotatedRows));
-
-    pushAuditLog({
-      actor: actorName,
-      action: "decl.patch",
-      detail: summaryDetail,
-      meta: {
-        total,
-        updated: changeRecords.length,
-        locked: lockedKeys.length,
-        missing: missingKeys.length,
-      },
-    });
+    if (failure) {
+      const reason = String(failure?.message || "lỗi không xác định").replace(/[.\s]+$/, "");
+      const partial = new Error(
+        `Đã lưu ${savedRecords.length}/${changeRecords.length} tờ khai. Phần còn lại chưa lưu được: ${reason}. ` +
+          'Bấm "Lưu chỉnh sửa" lần nữa để lưu tiếp.',
+      );
+      partial.cause = failure;
+      partial.status = failure?.status;
+      partial.code = failure?.code;
+      partial.savedRows = savedRecords.map((record) => ({
+        key: record.key,
+        row: annotatedRows[record.index] || record.nextRow,
+      }));
+      throw partial;
+    }
 
     return {
-      success: true,
+      success: savedRecords.length > 0,
       total,
-      updated: changeRecords.length,
+      updated: savedRecords.length,
       locked: lockedKeys.length,
       missing: missingKeys.length,
       noChange: noChangeKeys.length,

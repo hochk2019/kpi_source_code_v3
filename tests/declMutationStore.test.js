@@ -6,7 +6,7 @@ function cloneRows(rows) {
   return rows.map((row) => ({ ...row }));
 }
 
-function createHarness({ currentRows = [] } = {}) {
+function createHarness({ currentRows = [], patchImpl = null } = {}) {
   const state = {
     currentRows: cloneRows(currentRows),
     cache: new Map(),
@@ -49,6 +49,7 @@ function createHarness({ currentRows = [] } = {}) {
   });
   const patchDeclRows = vi.fn(async (payload, options) => {
     state.patchCalls.push({ payload, options });
+    return patchImpl ? patchImpl(payload, state.patchCalls.length) : undefined;
   });
   const applyAgenciesToDeclRows = vi.fn((rows) =>
     cloneRows(rows).map((row) => ({
@@ -164,14 +165,8 @@ describe("createDeclMutationStore", () => {
     });
     expect(spies.patchDeclRows).toHaveBeenCalledWith(
       [
-        {
-          key: "TK001_",
-          updates: { loai_hinh: "B11" },
-          row: expect.objectContaining({
-            loai_hinh: "B11",
-            agencyApplied: "agency:0101234567",
-          }),
-        },
+        // Chỉ gửi phần thay đổi; không gửi kèm cả dòng tờ khai (máy chủ không dùng, làm phình gói tin).
+        { key: "TK001_", updates: { loai_hinh: "B11" } },
       ],
       { actor: "tester", detail: "Patch thủ công" },
     );
@@ -186,6 +181,98 @@ describe("createDeclMutationStore", () => {
         actor: "tester",
       }),
     );
+  });
+
+  // Hồi quy lỗi 413: lưu 94 tờ sau "Đối chiếu KPI tự động" gửi một gói 105 KB, vượt giới hạn 100 KB của máy chủ.
+  describe("saveDeclRowDiffs chia lô", () => {
+    const BYTES = (value) => new TextEncoder().encode(JSON.stringify(value)).length;
+    const LICENSE_CODES = Array.from({ length: 12 }, (_, i) => "GIẤY-PHÉP-" + String(i).padStart(4, "0"));
+    const makeRows = (count) =>
+      Array.from({ length: count }, (_, i) => ({
+        so_tk: "TK" + String(i).padStart(4, "0"),
+        nhanh: "",
+        mst: "0101234567",
+        licenses: 12,
+      }));
+    const makeDeltas = (count) =>
+      Array.from({ length: count }, (_, i) => ({
+        key: "TK" + String(i).padStart(4, "0") + "_",
+        updates: {
+          licenses: 10,
+          licenseSourceCodes: LICENSE_CODES,
+          licenseCodes: LICENSE_CODES.slice(2),
+          licenseExcludedCodes: LICENSE_CODES.slice(0, 2),
+        },
+      }));
+
+    it("300 tờ khai: mỗi lô tối đa 60 KB và 200 dòng, gửi tuần tự, tổng đủ 300", async () => {
+      const { state, store } = createHarness({ currentRows: makeRows(300) });
+
+      const result = await store.saveDeclRowDiffs(makeDeltas(300), { actor: "tester" });
+
+      expect(result).toMatchObject({ success: true, updated: 300, missing: 0 });
+      expect(state.patchCalls.length).toBeGreaterThan(1);
+      for (const call of state.patchCalls) {
+        expect(BYTES({ updates: call.payload })).toBeLessThanOrEqual(60_000);
+        expect(call.payload.length).toBeLessThanOrEqual(200);
+      }
+      const sentKeys = state.patchCalls.flatMap((call) => call.payload.map((entry) => entry.key));
+      expect(sentKeys).toEqual(makeDeltas(300).map((entry) => entry.key));
+      expect(JSON.parse(state.cache.get("decl_rows_v1")).filter((row) => row.licenses === 10)).toHaveLength(300);
+    });
+
+    it("lô thứ hai lỗi: cache chỉ nhận tờ đã lưu, lỗi nêu rõ số đã lưu và mang danh sách tờ đã lưu", async () => {
+      const { state, store, spies } = createHarness({
+        currentRows: makeRows(300),
+        patchImpl: (_payload, callNumber) => {
+          if (callNumber === 2) throw new Error("Mất kết nối máy chủ");
+        },
+      });
+
+      const error = await store.saveDeclRowDiffs(makeDeltas(300), { actor: "tester" }).catch((err) => err);
+
+      const firstBatch = state.patchCalls[0].payload;
+      expect(error).toBeInstanceOf(Error);
+      expect(error.message).toBe(
+        "Đã lưu " + firstBatch.length + "/300 tờ khai. Phần còn lại chưa lưu được: Mất kết nối máy chủ. " +
+          'Bấm "Lưu chỉnh sửa" lần nữa để lưu tiếp.',
+      );
+      expect(error.savedRows.map((entry) => entry.key)).toEqual(firstBatch.map((entry) => entry.key));
+      expect(error.savedRows[0].row).toMatchObject({ so_tk: "TK0000", licenses: 10 });
+      expect(state.patchCalls).toHaveLength(2);
+      const cached = JSON.parse(state.cache.get("decl_rows_v1"));
+      expect(cached.filter((row) => row.licenses === 10)).toHaveLength(firstBatch.length);
+      expect(cached.filter((row) => row.licenses === 12)).toHaveLength(300 - firstBatch.length);
+      expect(spies.appendDeclHistoryEntry).toHaveBeenCalledTimes(firstBatch.length);
+    });
+
+    it("lô đầu tiên lỗi: ném nguyên lỗi gốc, không đụng cache, không ghi lịch sử", async () => {
+      const original = new Error("Dữ liệu gửi lên vượt giới hạn 100 KB.");
+      const { state, store, spies } = createHarness({
+        currentRows: makeRows(3),
+        patchImpl: () => {
+          throw original;
+        },
+      });
+
+      await expect(store.saveDeclRowDiffs(makeDeltas(3), { actor: "tester" })).rejects.toBe(original);
+      expect(state.cache.has("decl_rows_v1")).toBe(false);
+      expect(spies.appendDeclHistoryEntry).not.toHaveBeenCalled();
+      expect(spies.pushAuditLog).not.toHaveBeenCalled();
+    });
+
+    it("máy chủ bỏ qua một tờ (skippedKeys): tờ đó tính là không tìm thấy và không vào cache", async () => {
+      const { state, store } = createHarness({
+        currentRows: makeRows(3),
+        patchImpl: () => ({ ok: true, updated: 2, skippedKeys: ["TK0001_"] }),
+      });
+
+      const result = await store.saveDeclRowDiffs(makeDeltas(3), { actor: "tester" });
+
+      expect(result).toMatchObject({ success: true, updated: 2, missing: 1, missingKeys: ["TK0001_"] });
+      const cached = JSON.parse(state.cache.get("decl_rows_v1"));
+      expect(cached.map((row) => row.licenses)).toEqual([10, 12, 10]);
+    });
   });
 
   it("blocks partial updates on reviewed rows unless override is allowed", async () => {

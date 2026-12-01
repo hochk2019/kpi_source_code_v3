@@ -94,11 +94,16 @@ export default function useDataImporterSavedEdits({
       }
     } catch (error) {
       console.error("Không thể lưu cập nhật hàng loạt", error);
+      // Lưu dở dang: tờ nào máy chủ đã nhận thì không còn là thay đổi chờ lưu.
+      for (const saved of Array.isArray(error?.savedRows) ? error.savedRows : []) {
+        commitRowToBaseline?.(saved.key, saved.row);
+      }
       toast?.error?.(error?.message || "Không thể lưu cập nhật hàng loạt. Vui lòng thử lại.");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     actor,
+    commitRowToBaseline,
     fetchAlerts,
     isAdminRole,
     isReadOnlyForEdits,

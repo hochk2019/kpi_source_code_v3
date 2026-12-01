@@ -271,4 +271,30 @@ describe("useDataImporterSavedEdits", () => {
 
     expect(props.toast.error).toHaveBeenCalled();
   });
+
+  it("lưu dở dang: các tờ đã lưu được ghi vào baseline, báo lỗi nêu số đã lưu, không báo thành công", async () => {
+    const partial = new Error('Đã lưu 1/2 tờ khai. Phần còn lại chưa lưu được: Mất kết nối. Bấm "Lưu chỉnh sửa" lần nữa để lưu tiếp.');
+    partial.savedRows = [{ key: "row-1", row: { rowKey: "row-1", team: "OPS" } }];
+    const props = createProps({
+      rowDiffMap: new Map([
+        ["row-1", { team: "OPS" }],
+        ["row-2", { team: "OPS" }],
+      ]),
+      saveDeclRowDiffs: vi.fn(async () => {
+        throw partial;
+      }),
+    });
+    const { result } = renderHook(() => useDataImporterSavedEdits(props));
+
+    await act(async () => {
+      await result.current.handleSaveAll();
+    });
+
+    expect(props.commitRowToBaseline).toHaveBeenCalledTimes(1);
+    expect(props.commitRowToBaseline).toHaveBeenCalledWith("row-1", { rowKey: "row-1", team: "OPS" });
+    expect(props.toast.error).toHaveBeenCalledWith(partial.message);
+    expect(dialogMocks.alert).not.toHaveBeenCalled();
+    expect(props.setHasUnsaved).not.toHaveBeenCalledWith(false);
+    expect(props.loadSavedRows).not.toHaveBeenCalled();
+  });
 });
