@@ -373,12 +373,19 @@ export default function useDataImporterFilterPresets({
       const preset = savedPresets.find((item) => item.id === targetId);
       if (preset) {
         applyPresetFilters(preset, { notify: false });
+        // Deep-link noStaff=1 là ý định rõ ràng của người dùng: thắng preset tự áp cho riêng lọc này.
+        if (
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("noStaff") === "1"
+        ) {
+          setFilterNoStaff(true);
+        }
         return;
       }
     }
 
     presetAutoAppliedRef.current = true;
-  }, [applyPresetFilters, savedPresets]);
+  }, [applyPresetFilters, savedPresets, setFilterNoStaff]);
 
   useEffect(() => {
     if (selectedPresetId && !savedPresets.some((item) => item.id === selectedPresetId)) {

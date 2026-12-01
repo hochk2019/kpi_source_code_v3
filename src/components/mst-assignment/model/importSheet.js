@@ -32,6 +32,11 @@ function joinISO(year, month, day) {
   const d = Number(day);
   if (m < 1 || m > 12 || d < 1 || d > 31) return "";
 
+  // Kiểm cả ngày không có thật trên lịch (29/02 năm không nhuận, 31/04...): Date tự cuộn
+  // sang tháng sau, nên so khớp từng phần — lệch nghĩa là ngày không tồn tại.
+  const date = new Date(Date.UTC(Number(year), m - 1, d));
+  if (date.getUTCFullYear() !== Number(year) || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return "";
+
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
@@ -83,6 +88,24 @@ export const toISO = (value) => {
   }
 
   return "";
+};
+
+/**
+ * Gợi ý sửa cho chuỗi ngày KHÔNG đọc được theo kiểu Việt dd/mm/yyyy nhưng đọc được khi
+ * hoán đổi ngày-tháng (kiểu Mỹ mm/dd/yyyy), ví dụ "02/13/2026" → "13/02/2026".
+ * Trả null khi chuỗi không đúng hình dạng đó — trường hợp mơ hồ (cả hai số ≤ 12) đã đọc
+ * được theo kiểu Việt nên không bao giờ chạm nhánh này.
+ */
+export const suggestUsDateSwap = (value) => {
+  if (!value) return null;
+
+  const raw = value.toString().trim();
+  const match = raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/);
+  if (!match) return null;
+  if (toISO(raw)) return null;
+
+  const swapped = `${match[2]}/${match[1]}/${match[3]}`;
+  return toISO(swapped) ? swapped : null;
 };
 
 export const findCell = (row, key) => {

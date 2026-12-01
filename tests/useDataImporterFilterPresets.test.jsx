@@ -288,4 +288,22 @@ describe("useDataImporterFilterPresets", () => {
 
     expect(clearError).toHaveBeenCalledTimes(1);
   });
+
+  it("giữ filterNoStaff bật khi URL có noStaff=1 dù preset tự áp không chứa lọc đó (cng-bsed)", async () => {
+    window.history.replaceState(null, "", "/?tab=import&importTab=list&noStaff=1");
+    window.localStorage.setItem(LAST_FILTER_PRESET_KEY, "preset-1");
+    const presetWithoutNoStaff = createPreset({
+      filters: { ...createPreset().filters, filterNoStaff: false },
+    });
+    const props = createProps({ savedPresets: [presetWithoutNoStaff] });
+
+    renderHook(() => useDataImporterFilterPresets(props));
+
+    await waitFor(() => {
+      expect(props.setFilterNoStaff).toHaveBeenCalled();
+    });
+    const calls = props.setFilterNoStaff.mock.calls.map((call) => call[0]);
+    expect(calls[calls.length - 1]).toBe(true);
+    window.history.replaceState(null, "", "/");
+  });
 });

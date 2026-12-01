@@ -98,6 +98,21 @@ describe('storageClient Direct Connection Mode', () => {
     expect(sharedGetItem('test_key_null')).toBe(null);
   });
 
+  // Hồi quy BC-B7/BC-B8/PR-H7: máy chủ chưa có dữ liệu (raw null) không được xóa cache cục bộ,
+  // nếu không mở trang là mất hết quy tắc/dữ liệu đang hiển thị.
+  it('refreshSharedKeys giữ nguyên cache cục bộ khi máy chủ trả raw null', async () => {
+    const fetchMock = vi.fn(async () => createSuccessResponse({ raw: null, value: null }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const seed = JSON.stringify({ sets: [{ id: 'rule-x' }], activeId: 'rule-x' });
+    const { updateCachedItem } = await import('@/lib/storageClient.js');
+    updateCachedItem('kpi_rules_v2', seed);
+
+    const results = await refreshSharedKeys(['kpi_rules_v2']);
+    expect(results['kpi_rules_v2']).toBe(null);
+    expect(sharedGetItem('kpi_rules_v2')).toBe(seed);
+  });
+
   it('loadSharedBootstrap nạp snapshot nhẹ từ máy chủ vào cache và báo đúng', async () => {
     const fetchMock = vi.fn(async () => createSuccessResponse({
       mode: 'shared-light',

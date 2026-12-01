@@ -19,7 +19,7 @@ import { normalizeAgencyLabel } from "../../../../packages/domain/src/agencyLabe
 import { resolveAgencyCell } from "@/components/hq-agency-catalog/model/agencyCatalogModel.js";
 import { toast } from "@/shared/toast";
 import { normalizeWorkbookCellText } from "@/components/dataImporter/workbookCellText.js";
-import { findCell, toISO } from "@/components/mst-assignment/model/importSheet.js";
+import { findCell, suggestUsDateSwap, toISO } from "@/components/mst-assignment/model/importSheet.js";
 import {
   MST_IMPORT_TEMPLATE_FILE_NAME,
   buildMstImportTemplateSheets,
@@ -103,6 +103,14 @@ function parseImportSheetRows(jsonRows) {
     .filter((row) => !row.blank);
 }
 
+/** Câu lỗi ngày không đọc được; khi có vẻ là kiểu Mỹ tháng/ngày thì gợi ý luôn cách viết lại. */
+const badDateText = (line, text) => {
+  const fixed = suggestUsDateSwap(text);
+  return fixed
+    ? fillCopyTemplate(copy.importErrors.usDate, { line, text, fixed })
+    : fillCopyTemplate(copy.importErrors.badDate, { line, text });
+};
+
 /**
  * Phân loại dòng nhập (design 6.7): hợp lệ (mới/chuyển giao/không đổi) hay không nhập được.
  * `fallbackFrom` là ngày "Áp dụng từ" chọn trong dialog — chỉ dùng cho dòng có ô ngày TRỐNG.
@@ -134,17 +142,11 @@ function classifyImportRows(rawRows, { fallbackFrom = "", periodsByMst = new Map
       continue;
     }
     if (row.fromText && !row.fromISO) {
-      invalid.push({
-        line: row.line,
-        text: fillCopyTemplate(copy.importErrors.badDate, { line: row.line, text: row.fromText }),
-      });
+      invalid.push({ line: row.line, text: badDateText(row.line, row.fromText) });
       continue;
     }
     if (row.toText && !row.toISO) {
-      invalid.push({
-        line: row.line,
-        text: fillCopyTemplate(copy.importErrors.badDate, { line: row.line, text: row.toText }),
-      });
+      invalid.push({ line: row.line, text: badDateText(row.line, row.toText) });
       continue;
     }
 

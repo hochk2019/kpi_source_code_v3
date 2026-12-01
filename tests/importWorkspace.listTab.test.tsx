@@ -73,7 +73,7 @@ describe('ImportListTab', () => {
     await waitFor(() => expect(load).toHaveBeenCalledTimes(1)); // lần tải khi mount
     rerender(<ImportListTab legacyProps={{}} refreshToken={1} />);
     expect(load).toHaveBeenCalledTimes(2);
-    expect(load).toHaveBeenLastCalledWith({ bypassConfirm: true });
+    expect(load).toHaveBeenLastCalledWith({ bypassConfirm: true, preserveFilters: true });
     rerender(<ImportListTab legacyProps={{}} refreshToken={1} />);
     expect(load).toHaveBeenCalledTimes(2);
   });
@@ -92,7 +92,14 @@ describe('ImportListTab', () => {
     });
     render(<ImportListTab legacyProps={{}} refreshToken={0} />);
     await waitFor(() => expect(order).toEqual(['refresh', 'load']));
-    expect(hoisted.container.loadSavedRows).toHaveBeenCalledWith({ bypassConfirm: true });
+    expect(hoisted.container.loadSavedRows).toHaveBeenCalledWith({ bypassConfirm: true, preserveFilters: true });
+  });
+
+  it('mount: tải danh sách với preserveFilters để không xoá filter từ deep-link (cng-bsed)', async () => {
+    render(<ImportListTab legacyProps={{}} refreshToken={0} />);
+    const load = hoisted.container.loadSavedRows as ReturnType<typeof vi.fn>;
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    expect(load).toHaveBeenCalledWith({ bypassConfirm: true, preserveFilters: true });
   });
 
   it('nạp từ máy chủ lỗi vẫn tải danh sách từ cache', async () => {
@@ -131,7 +138,8 @@ describe('ImportListTab', () => {
     render(<ImportListTab legacyProps={{}} refreshToken={0} />);
     const load = hoisted.container.loadSavedRows as ReturnType<typeof vi.fn>;
     await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
-    expect(load).toHaveBeenCalledWith({ bypassConfirm: true });
+    // Quay lại từ preview import: reset phiên như cũ, không giữ filter.
+    expect(load).toHaveBeenCalledWith({ bypassConfirm: true, preserveFilters: false });
   });
 
   it('không có tờ khai: EmptyState, có hành động mở tab import khi có quyền', async () => {

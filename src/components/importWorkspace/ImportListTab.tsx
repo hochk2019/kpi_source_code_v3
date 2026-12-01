@@ -26,7 +26,7 @@ export interface ImportListTabProps {
   refreshRows?: () => unknown;
 }
 
-type LoadSavedRows = (opts?: { bypassConfirm?: boolean }) => unknown;
+type LoadSavedRows = (opts?: { bypassConfirm?: boolean; preserveFilters?: boolean }) => unknown;
 type RefreshFn = () => unknown;
 
 /**
@@ -45,6 +45,8 @@ export default function ImportListTab({
   const loadSavedRows: LoadSavedRows | undefined = containerProps?.loadSavedRows;
   const loadRef = useRef<LoadSavedRows | undefined>(loadSavedRows);
   loadRef.current = loadSavedRows;
+  const modeRef = useRef<string | undefined>(containerProps?.mode);
+  modeRef.current = containerProps?.mode;
   const alertsRef = useRef<RefreshFn | undefined>(containerProps?.fetchAlerts);
   alertsRef.current = containerProps?.fetchAlerts;
   const syncConfigRef = useRef<RefreshFn | undefined>(containerProps?.fetchSyncConfig);
@@ -71,7 +73,10 @@ export default function ImportListTab({
       .catch((error) => console.warn('Không thể tải danh sách tờ khai từ máy chủ', error))
       .then(async () => {
         if (cancelled) return;
-        await loadRef.current?.({ bypassConfirm: true });
+        // Chế độ xem trước import quay lại thì reset phiên như cũ; còn nạp danh sách
+        // thường (mode saved) phải giữ filter — deep-link noStaff=1 và preset tự áp (cng-bsed).
+        const keepFilters = modeRef.current === 'saved';
+        await loadRef.current?.({ bypassConfirm: true, preserveFilters: keepFilters });
         if (!cancelled) setInitialLoaded(true);
       });
     return () => {
@@ -84,7 +89,7 @@ export default function ImportListTab({
     if (lastTokenRef.current === refreshToken) return;
     lastTokenRef.current = refreshToken;
     if (refreshToken > 0) {
-      loadRef.current?.({ bypassConfirm: true });
+      loadRef.current?.({ bypassConfirm: true, preserveFilters: true });
       void alertsRef.current?.();
       void syncConfigRef.current?.();
     }

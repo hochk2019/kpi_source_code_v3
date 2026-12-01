@@ -1,5 +1,5 @@
 import { renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/useFilterPresets.js", () => ({
   default: vi.fn(),
@@ -335,5 +335,31 @@ describe("useDataImporterSessionController", () => {
     expect(result.current.reviewLockMessage).toContain("rà soát");
     expect(result.current.isRowReviewLocked({ reviewed: true })).toBe(true);
     expect(result.current.isRowReviewLocked({ reviewed: false })).toBe(false);
+  });
+
+  describe("tham số noStaff trên URL (cng-bsed)", () => {
+    afterEach(() => {
+      window.history.replaceState(null, "", "/");
+    });
+
+    it("khởi tạo filterNoStaff = true khi URL có noStaff=1", () => {
+      window.history.replaceState(null, "", "/?tab=import&importTab=list&noStaff=1");
+
+      renderHook(() => useDataImporterSessionController(createProps()));
+
+      expect(useDataImporterQueryFilters).toHaveBeenCalledWith(
+        expect.objectContaining({ filterNoStaff: true }),
+      );
+    });
+
+    it("khởi tạo filterNoStaff = false khi URL không có tham số noStaff", () => {
+      window.history.replaceState(null, "", "/?tab=import&importTab=list");
+
+      renderHook(() => useDataImporterSessionController(createProps()));
+
+      expect(useDataImporterQueryFilters).toHaveBeenCalledWith(
+        expect.objectContaining({ filterNoStaff: false }),
+      );
+    });
   });
 });

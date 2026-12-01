@@ -137,4 +137,32 @@ describe("useDataImporterSavedSession", () => {
       expect(props.setFilterDuplicate11).toHaveBeenCalledWith(false);
     });
   });
+
+  it("giữ nguyên các filter khi tự nạp dữ liệu lúc mới mở trang (cng-bsed)", async () => {
+    const props = createProps({ rawRowsLength: 0 });
+    renderHook(() => useDataImporterSavedSession(props));
+
+    await waitFor(() => {
+      expect(props.setRawRows).toHaveBeenCalled();
+    });
+
+    expect(props.setFilterNoStaff).not.toHaveBeenCalled();
+    expect(props.setFilterNoTeam).not.toHaveBeenCalled();
+    expect(props.setFilterDuplicate11).not.toHaveBeenCalled();
+    expect(props.setCoFilterMode).not.toHaveBeenCalled();
+    expect(props.setCoFilterMin).not.toHaveBeenCalled();
+  });
+
+  it("vẫn reset filter khi người dùng chủ động nạp lại danh sách đã lưu", async () => {
+    const props = createProps();
+    const { result } = renderHook(() => useDataImporterSavedSession(props));
+
+    await act(async () => {
+      await result.current.loadSavedRows();
+    });
+
+    expect(props.setFilterNoStaff).toHaveBeenCalledWith(false);
+    expect(props.setFilterNoTeam).toHaveBeenCalledWith(false);
+    expect(props.setCoFilterMode).toHaveBeenCalledWith("all");
+  });
 });

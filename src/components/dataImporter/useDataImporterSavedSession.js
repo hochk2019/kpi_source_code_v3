@@ -35,7 +35,7 @@ export default function useDataImporterSavedSession({
   const { confirm } = useAppDialog();
 
   const loadSavedRows = useCallback(async (opts = {}) => {
-    const { bypassConfirm = false } = opts;
+    const { bypassConfirm = false, preserveFilters = false } = opts;
 
     if (!bypassConfirm && hasUnsaved && mode === "saved") {
       const shouldDiscard = await confirm(
@@ -64,11 +64,13 @@ export default function useDataImporterSavedSession({
     setSelectedFile("");
     setPreviewSource?.(null);
     setSyncPreviewMeta?.(null);
-    setFilterNoStaff(false);
-    setFilterNoTeam(false);
-    setFilterDuplicate11(false);
-    setCoFilterMode("all");
-    setCoFilterMin(defaultCoFilterMin);
+    if (!preserveFilters) {
+      setFilterNoStaff(false);
+      setFilterNoTeam(false);
+      setFilterDuplicate11(false);
+      setCoFilterMode("all");
+      setCoFilterMin(defaultCoFilterMin);
+    }
     setSelectedKeys([]);
     setHasUnsaved(false);
 
@@ -110,7 +112,7 @@ export default function useDataImporterSavedSession({
     if (mode !== "saved") return;
     if (hasUnsaved) return;
     if (rawRowsLength > 0) return;
-    loadSavedRows({ bypassConfirm: true });
+    loadSavedRows({ bypassConfirm: true, preserveFilters: true });
   }, [hasUnsaved, loadSavedRows, mode, rawRowsLength]);
 
   useEffect(() => {

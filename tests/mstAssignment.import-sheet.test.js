@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   findCell,
   headerAliases,
+  suggestUsDateSwap,
   toISO,
 } from "@/components/mst-assignment/model/importSheet.js";
 
@@ -46,6 +47,43 @@ describe("toISO", () => {
     [46208, "2026-07-05"],
   ])("toISO(%j) → %j (dd.mm.yyyy, năm 2 chữ số, ngày/tháng ngoài khoảng)", (input, expected) => {
     expect(toISO(input)).toBe(expected);
+  });
+});
+
+describe("toISO - ngày không tồn tại trên lịch", () => {
+  it.each([
+    ["29/02/2026"],
+    ["31/04/2026"],
+    ["31/11/2026"],
+    ["2026-02-29"],
+    ["2026.04.31"],
+  ])("toISO(%j) trả về rỗng vì ngày không có thật", (input) => {
+    expect(toISO(input)).toBe("");
+  });
+
+  it("vẫn nhận ngày nhuận hợp lệ", () => {
+    expect(toISO("29/02/2028")).toBe("2028-02-29");
+    expect(toISO("2028-02-29")).toBe("2028-02-29");
+  });
+});
+
+describe("suggestUsDateSwap", () => {
+  it("gợi ý hoán đổi khi chuỗi chỉ đọc được theo kiểu Mỹ tháng/ngày/năm", () => {
+    expect(suggestUsDateSwap("02/13/2026")).toBe("13/02/2026");
+    expect(suggestUsDateSwap("02/29/2028")).toBe("29/02/2028");
+  });
+
+  it.each([
+    ["13/13/2026"],
+    ["32/01/2026"],
+    ["02/29/2026"],
+    ["05/07/2026"],
+    ["khong-hop-le"],
+    ["2026-02-29"],
+    [""],
+    [null],
+  ])("suggestUsDateSwap(%j) trả null", (input) => {
+    expect(suggestUsDateSwap(input)).toBeNull();
   });
 });
 

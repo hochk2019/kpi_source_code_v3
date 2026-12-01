@@ -21,10 +21,8 @@ const countOf = (counts, key) => {
   return Number(counts?.[key]) || 0;
 };
 
-// TODO(D-to-khai-filter): trang Tờ khai chưa đọc tham số lọc "chưa có người phụ trách" từ URL
-// (filterNoStaff là state nội bộ), nên link chỉ mở được danh sách Tờ khai. Khi trang Tờ khai
-// hỗ trợ tham số (ví dụ noStaff=1) thì thêm vào href.
-const DECLARATIONS_LIST_HREF = "?tab=import&importTab=list";
+// Trang Tờ khai đọc tham số noStaff=1 từ URL khi khởi tạo (xem useDataImporterSessionController).
+const DECLARATIONS_LIST_HREF = "?tab=import&importTab=list&noStaff=1";
 
 export default function MstNumbersStrip({ counts, unassignedDeclarations = 0, activeState = "", onSelectState }) {
   return (

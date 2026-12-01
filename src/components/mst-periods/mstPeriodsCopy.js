@@ -283,6 +283,7 @@ export const MST_PERIODS_COPY = deepFreeze({
   },
   importErrors: {
     badDate: "Dòng {line}: không đọc được ngày \"{text}\"",
+    usDate: "Dòng {line}: không đọc được ngày \"{text}\" theo kiểu ngày/tháng/năm. Nếu đây là kiểu Mỹ (tháng trước ngày), hãy viết lại là \"{fixed}\".",
     endBeforeStart: "Dòng {line}: ngày kết thúc trước ngày bắt đầu",
     missingMst: "Dòng {line}: thiếu MST",
     invalidMst: "Dòng {line}: MST \"{text}\" không hợp lệ (cần 10 hoặc 13 chữ số)",

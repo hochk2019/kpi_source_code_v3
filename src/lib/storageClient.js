@@ -127,7 +127,10 @@ export async function loadSharedBootstrap(options = {}) {
   const data = payload?.data;
   if (data && typeof data === 'object') {
     for (const [key, raw] of Object.entries(data)) {
-      updateCachedItem(key, raw ?? null);
+      // Máy chủ chưa có dữ liệu (null) thì bỏ qua: không xóa cache cục bộ,
+      // tránh mất dữ liệu đang hiển thị khi khóa chưa từng được đồng bộ lên.
+      if (raw === null || raw === undefined) continue;
+      updateCachedItem(key, raw);
     }
   }
   return true;
@@ -147,7 +150,8 @@ export async function refreshSharedKeys(keys) {
       const raw = payload?.raw;
 
       if (raw === null || raw === undefined) {
-        updateCachedItem(key, null);
+        // Máy chủ chưa có dữ liệu cho khóa này: không xóa cache cục bộ (BC-B7/BC-B8/PR-H7),
+        // chỉ báo về null để nơi gọi biết là không có gì để nạp.
         results[key] = null;
       } else {
         updateCachedItem(key, raw);

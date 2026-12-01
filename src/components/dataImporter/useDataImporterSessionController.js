@@ -125,7 +125,11 @@ export default function useDataImporterSessionController({
   } = useFilterPresets(FILTER_PRESET_SCOPE, { enabled: !isViewer });
 
   const [datePreset, setDatePreset] = useState("none");
-  const [filterNoStaff, setFilterNoStaff] = useState(false);
+  const [filterNoStaff, setFilterNoStaff] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("noStaff") === "1",
+  );
   const [filterNoTeam, setFilterNoTeam] = useState(false);
   const [filterDuplicate11, setFilterDuplicate11] = useState(false);
   const [coFilterMode, setCoFilterMode] = useState("all");
