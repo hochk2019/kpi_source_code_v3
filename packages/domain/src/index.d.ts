@@ -5,6 +5,7 @@ export * from './declSearch.js';
 export * from './defaultRules.js';
 export * from './format.js';
 export * from './kpiAdjustments.js';
+export * from './licenseReconcile.js';
 export * from './licenseSummary.js';
 export * from './reportingCompanyAggregation.js';
 export * from './reportingDateRanges.js';

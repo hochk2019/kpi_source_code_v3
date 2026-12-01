@@ -3,6 +3,22 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - A1 done (bead cng-6y3v.1)
+
+- Goal: module luat doi chieu thuan tuy packages/domain/src/licenseReconcile.js + licenseReconcile.d.ts,
+  export qua index.js/index.d.ts; tests/licenseReconcile.test.js (25 tests: 9 dong bang 3.1,
+  11 dong bang 3.3, ruleStampOf, applyLicenseReconcileToRecord, tinh chat R1.2 voi seed co dinh).
+- Khong sua licenseSummary.js; chi import tu ./licenseSummary.js; khong doc dong ho.
+- Verify output:
+  - pnpm exec vitest run tests/licenseReconcile.test.js --maxWorkers=2 -> Test Files 1 passed (1), Tests 25 passed (25), exit 0.
+  - Select-String 'Date\.now|new Date\(\)' trong licenseReconcile.js -> khong tim thay.
+  - pnpm run typecheck:frontend -> exit 0.
+  - pnpm run typecheck:server-v4 -> exit 0.
+  - pnpm lint -> 0 errors, 22 warnings (bang baseline).
+- normalizeAgencyKey('HQ Bac Ninh') da duoc doc trong ma nguon: normalizeStr + viet hoa ->
+  'HQ BAC NINH', khop agency cua bo quy tac trong bang 3.1; khong can scratch test rieng.
+- Left open: khong co. Next: task A2 (difficulty HIGH).
+
 ## 2026-12-01 (late) - F3 fixed before the spec starts (bead cng-i2du, closed)
 
 - Correction of an earlier note: the KPI POINTS of a declaration with all licence codes excluded

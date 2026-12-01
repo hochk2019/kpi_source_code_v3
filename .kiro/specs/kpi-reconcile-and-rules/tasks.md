@@ -60,7 +60,7 @@ counts before and after.
 
 ## Group A: rules and database
 
-- [ ] **A1 Pure reconcile rules** (R1.1, R1.2, T1). Difficulty LOW.
+- [x] **A1ure reconcile rules** (R1.1, R1.2, T1). Difficulty LOW.
   - Files: create `packages/domain/src/licenseReconcile.js` and `licenseReconcile.d.ts`; edit
     `packages/domain/src/index.js` and `index.d.ts` (add the export line like the neighbours);
     create `tests/licenseReconcile.test.js`.
