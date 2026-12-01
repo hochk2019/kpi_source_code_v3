@@ -990,6 +990,19 @@ function resolveLicenseSource(row) {
 
 
 
+  // A stamped row whose codes were all reconciled away earns 0 licence points:
+  // it must not fall through to the raw import or the stored count.
+  if (
+    row?.licenseReconciled === true
+    && Array.isArray(row.licenseSourceCodes)
+    && row.licenseSourceCodes.length > 0
+    && (!Array.isArray(row.licenseCodes) || row.licenseCodes.length === 0)
+  ) {
+    return { codes: [], directCount: null };
+  }
+
+
+
   if (Array.isArray(row?.licenseCodes) && row.licenseCodes.length) {
 
     return {
@@ -1192,13 +1205,19 @@ export function computeKPI(row, rulesInput) {
 
   let licensePoints = 0;
 
+
+
+  // Stamped rows are trusted: row.licenseCodes already holds the included codes only,
+  // so the current rule exclusions are not applied again.
+  const stampedRow = row?.licenseReconciled === true;
+
   if (source.codes.length) {
 
     for (const codeValue of source.codes) {
 
-      if (excludeCodes.has(codeValue)) continue;
+      if (!stampedRow && excludeCodes.has(codeValue)) continue;
 
-      if (agencyExcluded.has(codeValue)) continue;
+      if (!stampedRow && agencyExcluded.has(codeValue)) continue;
 
       const points = codePointMap.get(codeValue) ?? Number(licenseConfig.defaultPoints || 0);
 

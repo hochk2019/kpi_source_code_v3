@@ -432,6 +432,10 @@ function extractCodesFromStructuredRow(row) {
 
       if (normalizedKey.startsWith('__')) return false;
 
+      // Reconciliation metadata is not a licence code: a boolean `licenseReconciled`
+      // would otherwise stringify to the fake code "TRUE".
+      if (/^license_?(reconciled|rulestamp)/.test(normalizedKey)) return false;
+
       return (
 
         normalizedKey.includes('license') ||
@@ -471,6 +475,10 @@ function extractCodesFromStructuredRow(row) {
       continue;
 
     }
+
+    // Only strings can hold licence codes; booleans, numbers and objects never can
+    // (a boolean would stringify to the fake codes "TRUE"/"FALSE").
+    if (typeof candidate !== 'string') continue;
 
     const parts = String(candidate)
 
@@ -680,9 +688,13 @@ export function computeLicenseSnapshot(row, rules) {
 
   const excludedSet = new Set(explicitExcludedCodes.map((code) => normalizeLicenseCode(code)).filter(Boolean));
 
+  // Stamped rows (licenseReconciled === true) are trusted: their stored exclusions were
+  // written by a past reconciliation, so the current rule set is not applied again.
+  const skipRuleExclusions = row.licenseReconciled === true;
+
   for (const code of sourceCodes) {
 
-    if (globalExclude.has(code)) {
+    if (!skipRuleExclusions && globalExclude.has(code)) {
 
       excludedSet.add(code);
 

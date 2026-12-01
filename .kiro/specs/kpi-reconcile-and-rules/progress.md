@@ -48,6 +48,44 @@ lines of every Verify command, and anything left open.
 - O1 closed (see the entry above).
 - Next: task A1.
 
+## 2026-12-02 - Task A2 done: stamped rows trusted in all three KPI paths
+
+- Goal: dong da dong dau (licenseReconciled === true) duoc tin trong computeLicenseSnapshot va
+  ca hai computeKPI (packages/domain/src/reportingKpiComputation.js, src/lib/rules.js).
+- Phat hien quan trong nho test do: extractCodesFromStructuredRow quet moi key co chu "license"
+  va bien boolean licenseReconciled: true thanh ma gia "TRUE" (probe: sourceCodes cua dong 4/5
+  thanh ["AA01","TRUE"]). Da sua tai goc: chi gia tri kieu chuoi moi duoc tach thanh ma giay phep.
+- Ba thay doi:
+  1. licenseSummary.js: bo gia tri khong phai chuoi trong extractCodesFromStructuredRow;
+     dong dong dau bo qua loai tru theo quy tac trong computeLicenseSnapshot (loai tru luu san
+     van ap dung). Khong doi quy tac dem cuoi cung (F3 da sua).
+  2. reportingKpiComputation.js + rules.js: resolveLicenseSource tra { codes: [], directCount: null }
+     cho dong dong dau co licenseSourceCodes nhung licenseCodes rong (khong fallback ve so tho);
+     vong tinh diem giay phep bo qua loai tru hien tai voi dong dong dau.
+- reportingLegacyMath.js khong can sua: sanitizeRow spread {...row} nen licenseReconciled di qua.
+- Dong 6 (CC03 bi loai tru tu cu, hom nay khong loai) da xanh ngay truoc khi implement vi logic
+  hien tai da ton trong licenseExcludedCodes luu san - du doan cua spec "dong 6 phai do" khong
+  chinh xac o diem nay, ghi nhan lai.
+- Verify output:
+  - pnpm exec vitest run tests/licenseStampedRows.test.js tests/licenseSnapshotAllExcluded.test.js
+    tests/licenseReconcile.test.js tests/rules.test.js tests/reportingRuleSelection.test.js
+    --maxWorkers=2 -> Test Files 5 passed (5), Tests 84 passed (84), exit 0.
+  - pnpm test:safe (frontend) -> PASS, 423 file, 3982 test, 0 fail (9 skip san co).
+  - pnpm test:safe:server -> PASS, 149 file, 1400 test, 0 fail (1 skip san co).
+  - Khong test nao ngoai task bi vo -> dong chua dong dau tinh dung nhu truoc.
+  - node .cutover/measure-license-fallback.mjs tren stack thu (API port 5001, build moi):
+
+    ```
+    bo quy tac: Rule v2 | ma loai tru: 2 | tong to khai: 375
+    2026-09 | co ma: 1 | dem thua: 0 | so giay phep thua: 0
+    2026-11 | co ma: 103 | dem thua: 0 | so giay phep thua: 0
+    TONG dong dem thua: 0
+    ```
+
+  - pnpm lint -> 0 errors, 22 warnings (bang baseline).
+- Da don server thu sau khi do.
+- Left open: khong co. Next: task A3 (migration 018 + doc dau doi chieu).
+
 ## Checklist of design 7.1 (fill "before" before D1 and "after" in D5)
 
 | Feature | Before | After |

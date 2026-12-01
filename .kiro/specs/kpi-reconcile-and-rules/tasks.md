@@ -60,7 +60,7 @@ counts before and after.
 
 ## Group A: rules and database
 
-- [x] **A1ure reconcile rules** (R1.1, R1.2, T1). Difficulty LOW.
+- [x] **A1 Pure reconcile rules** (R1.1, R1.2, T1). Difficulty LOW.
   - Files: create `packages/domain/src/licenseReconcile.js` and `licenseReconcile.d.ts`; edit
     `packages/domain/src/index.js` and `index.d.ts` (add the export line like the neighbours);
     create `tests/licenseReconcile.test.js`.
@@ -85,7 +85,7 @@ counts before and after.
   - Verify: `pnpm exec vitest run tests/licenseReconcile.test.js --maxWorkers=2`;
     `pnpm run typecheck:frontend`; `pnpm run typecheck:server-v4`.
 
-- [ ] **A2 Stamped rows are trusted, in all three KPI paths** (R1.4, R1.5). Difficulty HIGH: this
+- [x] **A2 Stamped rows are trusted, in all three KPI paths** (R1.4, R1.5). Difficulty HIGH: this
   touches the KPI math; go slowly. The fallback bug F3 is **already fixed** (2026-12-01,
   `tests/licenseSnapshotAllExcluded.test.js`); do not redo it and do not change that test.
   - Files: edit `packages/domain/src/licenseSummary.js`,
