@@ -259,6 +259,10 @@ export const MST_PERIODS_COPY = deepFreeze({
     keep: "Để nguyên",
     toast: "Đã áp dụng lại cho {n} tờ khai",
     nothingToDo: "Tờ khai đã khớp với giai đoạn.",
+    nothingChanged: "Chưa có tờ khai nào được đổi.",
+    overrideManual: "Ghi đè cả {n} tờ khai đã sửa tay",
+    overrideManualHint: "Tờ khai đã duyệt luôn được giữ nguyên.",
+    editedByHand: "đã sửa tay",
     stale: "Dữ liệu đã thay đổi từ lúc xem trước. Xem lại rồi áp dụng.",
   },
   tools: {

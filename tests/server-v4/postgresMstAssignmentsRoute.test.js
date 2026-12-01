@@ -630,6 +630,7 @@ describe("server-v4 MST assignment reapply routes (mst-assignment-periods C1)", 
     skippedNoAssignee: 1,
     skippedReviewed: 0,
     skippedManual: 0,
+    manualOverridden: 0,
     changes: [
       { id: "d-1", key: "10512345678_01", mst: "0999000011", beforeStaff: "Nguyễn Thị Hương", afterStaff: "Lê Thị Mai", beforeTeam: "Tổ 1", afterTeam: "Tổ 2" },
     ],
@@ -702,11 +703,17 @@ describe("server-v4 MST assignment reapply routes (mst-assignment-periods C1)", 
         skippedNoAssignee: 1,
         skippedReviewed: 0,
         skippedManual: 0,
+        manualOverridden: 0,
         samples: PLAN.samples,
       },
     });
     expect(response.body.data).not.toHaveProperty("changes");
-    expect(reapplyStore.previewReapply).toHaveBeenCalledWith({ msts: ["0999000011"], from: "2026-07-01", to: "2026-07-31" });
+    expect(reapplyStore.previewReapply).toHaveBeenCalledWith({
+      msts: ["0999000011"],
+      from: "2026-07-01",
+      to: "2026-07-31",
+      includeManual: false,
+    });
   });
 
   it("POST /reapply/preview: bỏ trống khoảng ngày thì from/to là null", async () => {
@@ -714,7 +721,7 @@ describe("server-v4 MST assignment reapply routes (mst-assignment-periods C1)", 
     const response = await preview(app, "session-staff", { msts: ["0999000011"] });
 
     expect(response.status).toBe(200);
-    expect(reapplyStore.previewReapply).toHaveBeenCalledWith({ msts: ["0999000011"], from: null, to: null });
+    expect(reapplyStore.previewReapply).toHaveBeenCalledWith({ msts: ["0999000011"], from: null, to: null, includeManual: false });
   });
 
   it("POST /reapply/preview: chưa đăng nhập 401 (isPublicViewerRequest chỉ áp cho GET nên khách không xem trước được)", async () => {
@@ -736,10 +743,27 @@ describe("server-v4 MST assignment reapply routes (mst-assignment-periods C1)", 
       msts: ["0999000011"],
       from: null,
       to: null,
+      includeManual: false,
       expectedWillChange: 2,
       actor: "manager",
       now: expect.any(String),
     });
+  });
+
+  it("includeManual true đi qua cả preview lẫn apply tới store; giá trị không phải boolean bị từ chối 400", async () => {
+    const { app, reapplyStore } = createReapplyApp();
+
+    const previewed = await preview(app, "session-staff", { msts: ["0999000011"], includeManual: true });
+    expect(previewed.status).toBe(200);
+    expect(reapplyStore.previewReapply).toHaveBeenCalledWith({ msts: ["0999000011"], from: null, to: null, includeManual: true });
+
+    const applied = await apply(app, "session-manager", { msts: ["0999000011"], expectedWillChange: 2, includeManual: true });
+    expect(applied.status).toBe(200);
+    expect(reapplyStore.applyReapply).toHaveBeenCalledWith(expect.objectContaining({ includeManual: true, expectedWillChange: 2 }));
+
+    const rejected = await apply(app, "session-manager", { msts: ["0999000011"], expectedWillChange: 2, includeManual: "yes" });
+    expect(rejected.status).toBe(400);
+    expect(reapplyStore.applyReapply).toHaveBeenCalledTimes(1);
   });
 
   it("POST /reapply: thiếu quyền mstEdit 403, store không được gọi", async () => {

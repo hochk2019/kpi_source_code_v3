@@ -81,6 +81,7 @@ describe('PostgresMstReapplyStore.previewReapply', () => {
       nextStaff: 'Lê Thị Mai',
       currentTeam: 'Tổ 1',
       nextTeam: 'Tổ 2',
+      editedByHand: false,
     });
     expect(heads(pool)).toEqual(['SELECT ma.id AS', 'SELECT tm.id, tm.full_name,', 'SELECT d.id::text AS']);
   });
@@ -187,5 +188,57 @@ describe('PostgresMstReapplyStore.applyReapply', () => {
     expect(find(pool, /^UPDATE declarations/)).toBeUndefined();
     expect(find(pool, /^INSERT INTO declaration_events/)).toBeUndefined();
     expect(heads(pool).at(-1)).toBe('COMMIT');
+  });
+});
+
+describe('PostgresMstReapplyStore với includeManual (ghi đè tờ đã sửa tay)', () => {
+  it('preview includeManual: d-5 (sửa tay) vào willChange, manualOverridden = 1; d-4 đã duyệt vẫn bị bỏ qua', async () => {
+    const pool = createPool();
+    const plan = await new PostgresMstReapplyStore(pool).previewReapply({
+      msts: ['0999000011'],
+      from: null,
+      to: null,
+      includeManual: true,
+    });
+
+    expect(plan).toMatchObject({ willChange: 3, skippedManual: 0, manualOverridden: 1, skippedReviewed: 1 });
+  });
+
+  it('apply includeManual: UPDATE cả id sửa tay, event của nó ghi overrodeManual; id đã duyệt không có trong lô', async () => {
+    const pool = createPool();
+    const result = await new PostgresMstReapplyStore(pool).applyReapply({
+      msts: ['0999000011'],
+      from: null,
+      to: null,
+      includeManual: true,
+      expectedWillChange: 3,
+      actor: 'admin',
+      now: NOW,
+    });
+
+    const update = find(pool, /^UPDATE declarations d SET/);
+    expect(update.params[0]).toEqual(['d-1', 'd-3', 'd-5']);
+    expect(update.sql).toContain('d.reviewed = FALSE');
+
+    const events = find(pool, /^INSERT INTO declaration_events/);
+    const payloads = events.params[1].map((payload) => JSON.parse(payload));
+    expect(payloads[0]).not.toHaveProperty('overrodeManual');
+    expect(payloads[2]).toMatchObject({ source: 'mst_reapply', overrodeManual: true });
+    expect(result).toEqual({ changed: 3 });
+  });
+
+  it('apply KHÔNG includeManual mà expectedWillChange tính cả tờ sửa tay: 409 reapply_stale, không ghi gì', async () => {
+    const pool = createPool();
+    await expect(
+      new PostgresMstReapplyStore(pool).applyReapply({
+        msts: ['0999000011'],
+        from: null,
+        to: null,
+        expectedWillChange: 3,
+        actor: 'admin',
+        now: NOW,
+      }),
+    ).rejects.toMatchObject({ code: 'reapply_stale' });
+    expect(find(pool, /^UPDATE declarations/)).toBeUndefined();
   });
 });

@@ -31,6 +31,8 @@ export type ReapplyChange = {
   afterStaff: string;
   beforeTeam: string;
   afterTeam: string;
+  /** Tờ khai từng bị sửa tay nhân viên và đang được ghi đè theo lựa chọn includeManual. */
+  editedByHand: boolean;
 };
 
 /** Dòng mẫu của xem trước (design 4.7): tối đa 50 dòng đầu của willChange. */
@@ -42,6 +44,7 @@ export type ReapplySample = {
   nextStaff: string;
   currentTeam: string;
   nextTeam: string;
+  editedByHand: boolean;
 };
 
 export type ReapplyPlan = {
@@ -51,9 +54,14 @@ export type ReapplyPlan = {
   skippedNoAssignee: number;
   skippedReviewed: number;
   skippedManual: number;
+  /** Số tờ đã sửa tay nằm trong willChange (chỉ khác 0 khi includeManual). */
+  manualOverridden: number;
   changes: ReapplyChange[];
   samples: ReapplySample[];
 };
+
+/** includeManual: người dùng chủ động chọn ghi đè cả tờ khai đã sửa tay nhân viên (mặc định không). */
+export type ReapplyOptions = { includeManual?: boolean };
 
 const SAMPLES_LIMIT = 50;
 
@@ -62,14 +70,16 @@ const SAMPLES_LIMIT = 50;
  * 1. unchanged — người của giai đoạn bằng người đang ghi (so qua normalizePersonName, cả hai rỗng tính bằng);
  * 2. skippedNoAssignee — giai đoạn không quyết định được người (ngoài giai đoạn, thiếu người, MST lạ, thiếu ngày);
  * 3. skippedReviewed — tờ khai đã duyệt;
- * 4. skippedManual — nhân viên đã từng bị sửa tay;
+ * 4. skippedManual — nhân viên đã từng bị sửa tay (trừ khi includeManual: khi đó vào willChange);
  * 5. willChange — còn lại.
  */
 export function classifyReapply(
   candidates: readonly ReapplyCandidate[],
   periodsByMst: ReadonlyMap<string, readonly Period[]>,
   roster: readonly RosterMember[],
+  options: ReapplyOptions = {},
 ): ReapplyPlan {
+  const includeManual = options.includeManual === true;
   const plan: ReapplyPlan = {
     total: candidates.length,
     willChange: 0,
@@ -77,6 +87,7 @@ export function classifyReapply(
     skippedNoAssignee: 0,
     skippedReviewed: 0,
     skippedManual: 0,
+    manualOverridden: 0,
     changes: [],
     samples: [],
   };
@@ -100,10 +111,11 @@ export function classifyReapply(
       plan.skippedReviewed += 1;
       continue;
     }
-    if (candidate.staff_edited_by_hand) {
+    if (candidate.staff_edited_by_hand && !includeManual) {
       plan.skippedManual += 1;
       continue;
     }
+    if (candidate.staff_edited_by_hand) plan.manualOverridden += 1;
 
     plan.willChange += 1;
     const change: ReapplyChange = {
@@ -117,6 +129,7 @@ export function classifyReapply(
       afterStaff: assignee.staff,
       beforeTeam: candidate.team,
       afterTeam: assignee.team,
+      editedByHand: candidate.staff_edited_by_hand,
     };
     plan.changes.push(change);
     if (plan.samples.length < SAMPLES_LIMIT) {
@@ -128,6 +141,7 @@ export function classifyReapply(
         nextStaff: change.afterStaff,
         currentTeam: change.beforeTeam,
         nextTeam: change.afterTeam,
+        editedByHand: change.editedByHand,
       });
     }
   }

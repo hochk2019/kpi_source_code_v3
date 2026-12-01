@@ -1,3 +1,11 @@
+## 2026-12-02 — cng-wa0z: Áp dụng lại cho tờ khai — ô ghi đè tờ đã sửa tay (Lan chọn phương án 1)
+
+- Done: thêm `includeManual` (mặc định false) cho preview/apply reapply ở server (schema, service, store, classifyReapply) và ô chọn "Ghi đè cả N tờ khai đã sửa tay" trong ReapplyDialog; plan có `manualOverridden`, sample có `editedByHand`, event `mst_reapply` ghi `overrodeManual`; câu "đã khớp" chỉ hiện khi thật sự khớp, còn lại "Chưa có tờ khai nào được đổi."; tờ đã duyệt vẫn không bao giờ đổi.
+- Verify: vitest 3 file server (57 pass) + 5 file frontend (105 pass); lint 0 errors; typecheck 2 phía exit 0; build:safe PASS; accept-mst-periods-api a/b/c/cleanup PASS (có check mới c.reapplyPreviewIncludeManual); preview thật MST 2301030548: mặc định willChange 0/skippedManual 20, includeManual willChange 20.
+- Risk: tờ khai từng được màn hình Gán MST cũ gán hàng loạt đều mang cờ "đã sửa tay" (ghi qua manual_patch) — không phân biệt được với sửa tay thật; người dùng phải tự tích ô ghi đè. Chưa chạy lại full suite sau thay đổi này.
+- Decision: Lan tự bấm áp dụng trên dữ liệu thử; có nên tự mở dialog sau khi lưu giai đoạn khi chỉ có tờ sửa tay bị bỏ qua hay không — chờ Lan.
+- Next: Lan thử lại MST 2301030548 tại ?tab=mst-hq; sau đó chọn việc tiếp theo từ docs/open-backlog.md.
+
 ## 2026-12-02 — E2 chốt cuối spec mst-assignment-periods xong
 
 - Done: toàn bộ cổng E2 pass (test 5571 pass/3 lỗi hydration cũ có bead, lint 0 errors, typecheck 2 phía exit 0, build PASS 3/3, nghiệm thu API a/b/c/cleanup PASS, count DB trước = sau); rà soát UI nhóm D xong; sổ sách cập nhật; đóng cng-wqrd; tick 3.3 ui-refresh. Spec mst-assignment-periods HOÀN THÀNH.

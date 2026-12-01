@@ -37,13 +37,24 @@ export function createMstPeriodsApi({ request = requestV4Json } = {}) {
     discover({ dryRun = false } = {}) {
       return request("POST", API_V4_ROUTES.mstAssignments.discover, { dryRun });
     },
-    /** Xem trước áp dụng lại giai đoạn cho tờ khai: { msts, from?, to? }. */
-    previewReapply({ msts, from, to } = {}) {
-      return request("POST", API_V4_ROUTES.mstAssignments.reapplyPreview, { msts, from, to });
+    /** Xem trước áp dụng lại giai đoạn cho tờ khai: { msts, from?, to?, includeManual? }. */
+    previewReapply({ msts, from, to, includeManual } = {}) {
+      return request("POST", API_V4_ROUTES.mstAssignments.reapplyPreview, {
+        msts,
+        from,
+        to,
+        ...(includeManual ? { includeManual: true } : {}),
+      });
     },
     /** Áp dụng lại cho tờ khai: thêm expectedWillChange khớp lượt xem trước. */
-    applyReapply({ msts, from, to, expectedWillChange } = {}) {
-      return request("POST", API_V4_ROUTES.mstAssignments.reapply, { msts, from, to, expectedWillChange });
+    applyReapply({ msts, from, to, expectedWillChange, includeManual } = {}) {
+      return request("POST", API_V4_ROUTES.mstAssignments.reapply, {
+        msts,
+        from,
+        to,
+        expectedWillChange,
+        ...(includeManual ? { includeManual: true } : {}),
+      });
     },
   };
 }

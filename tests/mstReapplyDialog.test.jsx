@@ -545,3 +545,134 @@ describe("ReapplyDialog — áp dụng lại cho tờ khai (D5)", () => {
     expect(within(panel).queryByRole("button", { name: REAPPLY_DIALOG_NAME })).toBeNull();
   });
 });
+
+// Ca MST 2301030548: cả 20 tờ khai bị coi là "đã sửa tay" (màn hình gán cũ ghi manual_patch) nên
+// dialog chỉ có "Để nguyên" và nói sai "đã khớp". Người dùng phải chủ động chọn ghi đè được.
+describe("ReapplyDialog — ghi đè tờ khai đã sửa tay", () => {
+  const PREVIEW_ALL_MANUAL = {
+    total: 20,
+    willChange: 0,
+    unchanged: 0,
+    skippedNoAssignee: 0,
+    skippedReviewed: 0,
+    skippedManual: 20,
+    manualOverridden: 0,
+    samples: [],
+  };
+  const PREVIEW_MANUAL_INCLUDED = {
+    total: 20,
+    willChange: 20,
+    unchanged: 0,
+    skippedNoAssignee: 0,
+    skippedReviewed: 0,
+    skippedManual: 0,
+    manualOverridden: 20,
+    samples: [
+      {
+        so_tk: "107000000010",
+        date: "2026-11-20",
+        isExport: false,
+        currentStaff: "Nguyễn Thị Hương",
+        nextStaff: "Lê Thị Mai",
+        currentTeam: "Tổ 1",
+        nextTeam: "Tổ 2",
+        editedByHand: true,
+      },
+    ],
+  };
+  const OVERRIDE_LABEL = "Ghi đè cả 20 tờ khai đã sửa tay";
+
+  it("willChange 0 nhưng có tờ bị bỏ qua → không nói 'đã khớp', nói rõ không có tờ nào được đổi", async () => {
+    const user = userEvent.setup();
+    mocks.previewReapply.mockResolvedValue(structuredClone(PREVIEW_ALL_MANUAL));
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openReapplyFromPanel(user);
+
+    expect(within(dialog).queryByText("Tờ khai đã khớp với giai đoạn.")).toBeNull();
+    expect(within(dialog).getByText("Chưa có tờ khai nào được đổi.")).toBeTruthy();
+    expect(within(dialog).getByRole("checkbox", { name: OVERRIDE_LABEL }).checked).toBe(false);
+  });
+
+  it("không có tờ sửa tay → không hiện ô ghi đè", async () => {
+    const user = userEvent.setup();
+    mocks.previewReapply.mockResolvedValue({ ...structuredClone(PREVIEW_6), skippedManual: 0 });
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openReapplyFromPanel(user);
+
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+  });
+
+  it("tích ô ghi đè → xem trước lại với includeManual, hiện bảng mẫu có nhãn 'đã sửa tay' và nút áp dụng 20 tờ", async () => {
+    const user = userEvent.setup();
+    mocks.previewReapply.mockResolvedValue(structuredClone(PREVIEW_ALL_MANUAL));
+    renderTab();
+    await waitForRows();
+    const dialog = await openReapplyFromPanel(user);
+
+    mocks.previewReapply.mockResolvedValue(structuredClone(PREVIEW_MANUAL_INCLUDED));
+    await user.click(within(dialog).getByRole("checkbox", { name: OVERRIDE_LABEL }));
+
+    await within(dialog).findByRole("button", { name: "Áp dụng lại cho 20 tờ khai" });
+    expect(mocks.previewReapply).toHaveBeenLastCalledWith(expect.objectContaining({ msts: [MST], includeManual: true }));
+    expect(within(dialog).getByRole("checkbox", { name: OVERRIDE_LABEL }).checked).toBe(true);
+    const sampleRow = within(dialog).getByRole("row", { name: /107000000010/ });
+    expect(sampleRow.textContent).toContain("đã sửa tay");
+    expect(mocks.applyReapply).not.toHaveBeenCalled();
+  });
+
+  it("tích ô rồi áp dụng → applyReapply gửi includeManual true và expectedWillChange 20", async () => {
+    const user = userEvent.setup();
+    mocks.previewReapply.mockResolvedValue(structuredClone(PREVIEW_ALL_MANUAL));
+    mocks.applyReapply.mockResolvedValue({ changed: 20 });
+    renderTab();
+    await waitForRows();
+    const dialog = await openReapplyFromPanel(user);
+
+    mocks.previewReapply.mockResolvedValue(structuredClone(PREVIEW_MANUAL_INCLUDED));
+    await user.click(within(dialog).getByRole("checkbox", { name: OVERRIDE_LABEL }));
+    await user.click(await within(dialog).findByRole("button", { name: "Áp dụng lại cho 20 tờ khai" }));
+
+    await waitFor(() => expect(mocks.applyReapply).toHaveBeenCalledTimes(1));
+    expect(mocks.applyReapply).toHaveBeenCalledWith(
+      expect.objectContaining({ msts: [MST], includeManual: true, expectedWillChange: 20 }),
+    );
+    await waitFor(() =>
+      expect(mocks.toast.success).toHaveBeenCalledWith("Đã áp dụng lại cho 20 tờ khai", { prefix: false }),
+    );
+  });
+
+  it("không tích ô → áp dụng không gửi includeManual true", async () => {
+    const user = userEvent.setup();
+    mocks.previewReapply.mockResolvedValue(structuredClone(PREVIEW_6));
+    mocks.applyReapply.mockResolvedValue({ changed: 6 });
+    renderTab();
+    await waitForRows();
+    const dialog = await openReapplyFromPanel(user);
+
+    await user.click(within(dialog).getByRole("button", { name: "Áp dụng lại cho 6 tờ khai" }));
+
+    await waitFor(() => expect(mocks.applyReapply).toHaveBeenCalledTimes(1));
+    expect(mocks.applyReapply.mock.calls[0][0].includeManual).not.toBe(true);
+  });
+
+  it("xem trước lại lỗi khi tích ô → ô trở về chưa tích, báo lỗi, không đổi số liệu", async () => {
+    const user = userEvent.setup();
+    mocks.previewReapply.mockResolvedValue(structuredClone(PREVIEW_ALL_MANUAL));
+    renderTab();
+    await waitForRows();
+    const dialog = await openReapplyFromPanel(user);
+
+    mocks.previewReapply.mockRejectedValue(new Error("Không kết nối được máy chủ."));
+    await user.click(within(dialog).getByRole("checkbox", { name: OVERRIDE_LABEL }));
+
+    await waitFor(() =>
+      expect(mocks.toast.error).toHaveBeenCalledWith("Không kết nối được máy chủ.", { prefix: false }),
+    );
+    expect(within(dialog).getByRole("checkbox", { name: OVERRIDE_LABEL }).checked).toBe(false);
+    expect(within(dialog).queryByRole("button", { name: /Áp dụng lại cho \d+ tờ khai/ })).toBeNull();
+  });
+});

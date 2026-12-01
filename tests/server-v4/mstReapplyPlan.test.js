@@ -138,6 +138,7 @@ describe('classifyReapply (mst-assignment-periods C1)', () => {
       nextStaff: 'Lê Thị Mai',
       currentTeam: 'Tổ 1',
       nextTeam: 'Tổ 2',
+      editedByHand: false,
     });
     expect(plan.samples[49].so_tk).toBe('10512345649');
   });
@@ -156,5 +157,51 @@ describe('classifyReapply (mst-assignment-periods C1)', () => {
     );
 
     expect(plan).toMatchObject({ total: 5, willChange: 1, unchanged: 1, skippedNoAssignee: 1, skippedReviewed: 1, skippedManual: 1 });
+  });
+});
+
+// Ca MST 2301030548 (cng: reapply bỏ qua 20 tờ "đã sửa tay" do màn hình gán cũ ghi manual_patch):
+// người dùng chủ động chọn ghi đè thì tờ đã sửa tay vào willChange; tờ đã duyệt vẫn không bao giờ đổi.
+describe('classifyReapply với includeManual (ghi đè tờ đã sửa tay)', () => {
+  it('mặc định (không truyền tùy chọn): tờ sửa tay vẫn bị bỏ qua, manualOverridden = 0', () => {
+    const plan = classifyReapply([candidate({ staff_edited_by_hand: true })], periodsByMst, ROSTER);
+
+    expect(plan).toMatchObject({ willChange: 0, skippedManual: 1, manualOverridden: 0 });
+  });
+
+  it('includeManual: tờ sửa tay vào willChange, đếm ở manualOverridden, skippedManual = 0', () => {
+    const plan = classifyReapply([candidate({ staff_edited_by_hand: true })], periodsByMst, ROSTER, {
+      includeManual: true,
+    });
+
+    expect(plan).toMatchObject({ willChange: 1, skippedManual: 0, manualOverridden: 1 });
+    expect(plan.changes[0]).toMatchObject({ id: 'd-1', afterStaff: 'Lê Thị Mai', editedByHand: true });
+    expect(plan.samples[0].editedByHand).toBe(true);
+  });
+
+  it('includeManual: tờ thường trong willChange có editedByHand = false và không tính vào manualOverridden', () => {
+    const plan = classifyReapply([candidate()], periodsByMst, ROSTER, { includeManual: true });
+
+    expect(plan).toMatchObject({ willChange: 1, manualOverridden: 0 });
+    expect(plan.samples[0].editedByHand).toBe(false);
+  });
+
+  it('includeManual: tờ vừa đã duyệt vừa sửa tay vẫn là skippedReviewed', () => {
+    const plan = classifyReapply([candidate({ reviewed: true, staff_edited_by_hand: true })], periodsByMst, ROSTER, {
+      includeManual: true,
+    });
+
+    expect(plan).toMatchObject({ willChange: 0, skippedReviewed: 1, manualOverridden: 0 });
+  });
+
+  it('includeManual: tờ sửa tay mà giai đoạn không có người vẫn là skippedNoAssignee (không bao giờ xóa tên)', () => {
+    const plan = classifyReapply(
+      [candidate({ is_export: true, staff: 'Bảo', staff_edited_by_hand: true })],
+      periodsByMst,
+      ROSTER,
+      { includeManual: true },
+    );
+
+    expect(plan).toMatchObject({ willChange: 0, skippedNoAssignee: 1, manualOverridden: 0 });
   });
 });

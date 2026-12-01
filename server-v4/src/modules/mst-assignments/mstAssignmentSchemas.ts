@@ -70,6 +70,8 @@ export const mstReapplyPreviewBodySchema = z.object({
     .max(500, 'Mỗi lần áp dụng lại tối đa 500 MST.'),
   from: isoDateOrEmpty,
   to: isoDateOrEmpty,
+  // Người dùng chủ động chọn ghi đè cả tờ khai đã sửa tay nhân viên; mặc định giữ nguyên các tờ đó.
+  includeManual: z.boolean().optional().default(false),
 });
 
 export const mstReapplyBodySchema = mstReapplyPreviewBodySchema.extend({

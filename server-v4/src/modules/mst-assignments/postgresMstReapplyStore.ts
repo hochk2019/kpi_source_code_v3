@@ -42,7 +42,7 @@ const INSERT_REAPPLY_EVENTS_SQL =
   'SELECT u.id, \'mst_reapply\', u.payload::jsonb, $3, $4::timestamptz ' +
   'FROM unnest($1::text[], $2::text[]) AS u(id, payload)';
 
-export type MstReapplyInput = { msts: string[]; from: string | null; to: string | null };
+export type MstReapplyInput = { msts: string[]; from: string | null; to: string | null; includeManual?: boolean };
 export type MstReapplyApplyInput = MstReapplyInput & { expectedWillChange: number; actor: string; now: string };
 
 type CandidateRow = {
@@ -87,7 +87,9 @@ function buildReapplyEventPayload(change: ReapplyChange): Record<string, unknown
   if (change.beforeTeam !== change.afterTeam) {
     changes.push({ field: 'team', before: change.beforeTeam, after: change.afterTeam });
   }
-  return { key: change.key, source: 'mst_reapply', mst: change.mst, changes };
+  const payload: Record<string, unknown> = { key: change.key, source: 'mst_reapply', mst: change.mst, changes };
+  if (change.editedByHand) payload.overrodeManual = true;
+  return payload;
 }
 
 /**
@@ -100,14 +102,14 @@ export class PostgresMstReapplyStore {
 
   async previewReapply(input: MstReapplyInput): Promise<ReapplyPlan> {
     const { periodsByMst, roster, candidates } = await this.readInputs(this.pool, input);
-    return classifyReapply(candidates, periodsByMst, roster);
+    return classifyReapply(candidates, periodsByMst, roster, { includeManual: input.includeManual });
   }
 
   async applyReapply(input: MstReapplyApplyInput): Promise<{ changed: number }> {
     return withPgTransaction(this.pool, async (client) => {
       await client.query(LOCK_MST_ASSIGNMENTS_SQL);
       const { periodsByMst, roster, candidates } = await this.readInputs(client, input);
-      const plan = classifyReapply(candidates, periodsByMst, roster);
+      const plan = classifyReapply(candidates, periodsByMst, roster, { includeManual: input.includeManual });
 
       if (plan.willChange !== input.expectedWillChange) {
         throw new MstAssignmentsHttpError(409, 'reapply_stale', 'Dữ liệu đã thay đổi từ lúc xem trước. Xem lại rồi áp dụng.');

@@ -63,6 +63,7 @@ export default function ReapplyDialog({
   const [stale, setStale] = useState(false);
   const [applying, setApplying] = useState(false);
   const [previewing, setPreviewing] = useState(false);
+  const [includeManual, setIncludeManual] = useState(false);
   const showPeriodSelector = orderedPeriods.length > 1;
 
   const current = refreshedPreview ?? preview ?? {};
@@ -72,9 +73,13 @@ export default function ReapplyDialog({
   const skippedManual = Number(current.skippedManual) || 0;
   const skippedNoAssignee = Number(current.skippedNoAssignee) || 0;
   const hasSkipped = skippedReviewed + skippedManual + skippedNoAssignee > 0;
+  // Số tờ đã sửa tay trong phạm vi: đang bị bỏ qua hoặc đang được ghi đè theo ô chọn.
+  const manualCount = skippedManual + (Number(current.manualOverridden) || 0);
+  const manualOption = includeManual ? { includeManual: true } : {};
 
-  const leadText =
-    willChange > 0 ? fillCopyTemplate(copy.reapply.willChange, { n: willChange }) : copy.reapply.nothingToDo;
+  let leadText = copy.reapply.nothingToDo;
+  if (willChange > 0) leadText = fillCopyTemplate(copy.reapply.willChange, { n: willChange });
+  else if (hasSkipped) leadText = copy.reapply.nothingChanged;
 
   const handlePeriodChange = async (event) => {
     const nextKey = event.target.value;
@@ -85,7 +90,7 @@ export default function ReapplyDialog({
     setSelectedKey(nextKey);
     setPreviewing(true);
     try {
-      const fresh = await apiRef.current.previewReapply({ msts, ...nextScope });
+      const fresh = await apiRef.current.previewReapply({ msts, ...nextScope, ...manualOption });
       setRefreshedPreview(fresh);
       setActiveScope(nextScope);
       setStale(false);
@@ -97,11 +102,37 @@ export default function ReapplyDialog({
     }
   };
 
+  // Ô chọn chỉ đổi trạng thái sau khi xem trước lại thành công, để số trên nút luôn khớp máy chủ.
+  const handleToggleManual = async (event) => {
+    const next = event.target.checked;
+    if (previewing || applying) return;
+    setPreviewing(true);
+    try {
+      const fresh = await apiRef.current.previewReapply({
+        msts,
+        ...activeScope,
+        ...(next ? { includeManual: true } : {}),
+      });
+      setRefreshedPreview(fresh);
+      setIncludeManual(next);
+      setStale(false);
+    } catch (error) {
+      toast.error(errorText(error), { prefix: false });
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
   const handleApply = async () => {
     if (applying || previewing || willChange <= 0) return;
     setApplying(true);
     try {
-      const result = await apiRef.current.applyReapply({ msts, ...activeScope, expectedWillChange: willChange });
+      const result = await apiRef.current.applyReapply({
+        msts,
+        ...activeScope,
+        ...manualOption,
+        expectedWillChange: willChange,
+      });
       const changed = Number(result?.changed) || 0;
       toast.success(fillCopyTemplate(copy.reapply.toast, { n: changed }), { prefix: false });
       await onApplied?.();
@@ -109,7 +140,7 @@ export default function ReapplyDialog({
     } catch (error) {
       if (error?.code === "reapply_stale") {
         try {
-          const fresh = await apiRef.current.previewReapply({ msts, ...activeScope });
+          const fresh = await apiRef.current.previewReapply({ msts, ...activeScope, ...manualOption });
           setRefreshedPreview(fresh);
           setStale(true);
         } catch (previewError) {
@@ -168,6 +199,23 @@ export default function ReapplyDialog({
             </p>
           ) : null}
 
+          {manualCount > 0 ? (
+            <div className="flex flex-col gap-0.5">
+              <label htmlFor="reapply-include-manual" className="flex items-center gap-2 text-sm text-ds-text-primary">
+                <input
+                  id="reapply-include-manual"
+                  type="checkbox"
+                  checked={includeManual}
+                  disabled={previewing || applying}
+                  onChange={(event) => void handleToggleManual(event)}
+                  className="size-4 accent-ds-accent"
+                />
+                {fillCopyTemplate(copy.reapply.overrideManual, { n: manualCount })}
+              </label>
+              <p className="pl-6 text-sm text-ds-text-secondary">{copy.reapply.overrideManualHint}</p>
+            </div>
+          ) : null}
+
           {stale ? (
             <div className={WARNING_CLASS} role="alert">
               {copy.reapply.stale}
@@ -204,6 +252,9 @@ export default function ReapplyDialog({
                       </td>
                       <td className="border-b border-ds-border-subtle px-2.5 py-1">
                         <PersonValue value={sample.currentStaff} />
+                        {sample.editedByHand ? (
+                          <span className="ml-1.5 text-ds-text-secondary">({copy.reapply.editedByHand})</span>
+                        ) : null}
                       </td>
                       <td className="border-b border-ds-border-subtle px-2.5 py-1">
                         <PersonValue value={sample.nextStaff} />

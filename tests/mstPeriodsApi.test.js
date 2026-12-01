@@ -63,6 +63,27 @@ describe('createMstPeriodsApi', () => {
     expect(request).toHaveBeenCalledWith('POST', '/api/v4/mst-assignments/reapply', body);
   });
 
+  it('includeManual true được gửi kèm ở cả preview lẫn apply; false hoặc thiếu thì không gửi', async () => {
+    const { api, request } = setup();
+    await api.previewReapply({ msts: ['0101234567'], includeManual: true });
+    expect(request).toHaveBeenLastCalledWith('POST', '/api/v4/mst-assignments/reapply/preview', {
+      msts: ['0101234567'],
+      from: undefined,
+      to: undefined,
+      includeManual: true,
+    });
+    await api.applyReapply({ msts: ['0101234567'], expectedWillChange: 20, includeManual: true });
+    expect(request).toHaveBeenLastCalledWith('POST', '/api/v4/mst-assignments/reapply', {
+      msts: ['0101234567'],
+      from: undefined,
+      to: undefined,
+      expectedWillChange: 20,
+      includeManual: true,
+    });
+    await api.previewReapply({ msts: ['0101234567'], includeManual: false });
+    expect(request.mock.calls.at(-1)[2]).not.toHaveProperty('includeManual');
+  });
+
   it('lỗi máy chủ truyền nguyên cho nơi gọi', async () => {
     const failure = Object.assign(new Error('Dòng MST đã được người khác chỉnh sửa.'), { status: 409, code: 'mst_row_stale' });
     const request = vi.fn(async () => {

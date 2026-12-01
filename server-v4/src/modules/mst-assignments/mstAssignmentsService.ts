@@ -53,11 +53,17 @@ export type MstPeriodsDetailReader = MstPeriodsOverviewReader & {
 
 /** Đường re-apply (design 4.7) — chỉ có ở chế độ PostgreSQL; thiếu thì các route reapply trả 501. */
 export type MstReapplyStore = {
-  previewReapply(input: { msts: string[]; from: string | null; to: string | null }): Promise<ReapplyPlan>;
+  previewReapply(input: {
+    msts: string[];
+    from: string | null;
+    to: string | null;
+    includeManual?: boolean;
+  }): Promise<ReapplyPlan>;
   applyReapply(input: {
     msts: string[];
     from: string | null;
     to: string | null;
+    includeManual?: boolean;
     expectedWillChange: number;
     actor: string;
     now: string;
@@ -72,6 +78,7 @@ export type MstReapplyPreviewResult = {
   skippedNoAssignee: number;
   skippedReviewed: number;
   skippedManual: number;
+  manualOverridden: number;
   samples: ReapplySample[];
 };
 
@@ -198,7 +205,12 @@ export class MstAssignmentsService {
     }
     const payload = parseBody(mstReapplyPreviewBodySchema, body);
     const store = this.requireReapplyStore();
-    const plan = await store.previewReapply({ msts: payload.msts, from: payload.from || null, to: payload.to || null });
+    const plan = await store.previewReapply({
+      msts: payload.msts,
+      from: payload.from || null,
+      to: payload.to || null,
+      includeManual: payload.includeManual,
+    });
     return {
       total: plan.total,
       willChange: plan.willChange,
@@ -206,6 +218,7 @@ export class MstAssignmentsService {
       skippedNoAssignee: plan.skippedNoAssignee,
       skippedReviewed: plan.skippedReviewed,
       skippedManual: plan.skippedManual,
+      manualOverridden: plan.manualOverridden,
       samples: plan.samples,
     };
   }
@@ -222,6 +235,7 @@ export class MstAssignmentsService {
       msts: payload.msts,
       from: payload.from || null,
       to: payload.to || null,
+      includeManual: payload.includeManual,
       expectedWillChange: payload.expectedWillChange,
       actor: username,
       now: new Date().toISOString(),
