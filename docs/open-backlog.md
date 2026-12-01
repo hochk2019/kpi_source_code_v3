@@ -275,8 +275,8 @@ Source set: `docs/ux-improvement-backlog.md`
 
 ### MST Assignment And Staffing
 
-- `cng-itgs` (P1, epic, OPEN) - Implement spec `.kiro/specs/mst-assignment-periods/` (29/11/2026): giai doan gan MST co chuyen giao tu dong dong giai doan cu, MST moi tu dang ky tu import, resolver server dung chung cho ECUS+Excel, ap dung lai cho to khai cu co xem truoc, workspace UI moi. 23 task A1-E2; Lan duyet spec 30/11/2026. A1-D8 va F1-F6 da xong (chi tiet progress.md cua spec), slice tiep theo la E1 nghiem thu trinh duyet roi E2. Thay the pham vi task 3.3 cua ui-refresh-2026 cho MST (HQ agency chi refresh token).
-- `cng-wqrd` (P2, bug, OPEN) - MST cold-open: bo loc lich su khong hoat dong khi cache trong (useMSTAssignmentHistoryWorkspace khong subscribe sau bootstrap). Se duoc xu ly trong spec mst-assignment-periods (workspace thay the), kiem chung lai khi E2.
+- `cng-itgs` (P1, epic, OPEN) - Implement spec `.kiro/specs/mst-assignment-periods/` (29/11/2026): giai doan gan MST co chuyen giao tu dong dong giai doan cu, MST moi tu dang ky tu import, resolver server dung chung cho ECUS+Excel, ap dung lai cho to khai cu co xem truoc, workspace UI moi. 23 task A1-E2; Lan duyet spec 30/11/2026. A1-D8 va F1-F6 da xong (chi tiet progress.md cua spec), spec da xong toan bo A1-E2 (2026-12-02). Thay the pham vi task 3.3 cua ui-refresh-2026 cho MST (HQ agency chi refresh token).
+- `cng-wqrd` (P2, bug, DONE 2026-12-02) - MST cold-open: bo loc lich su khong hoat dong khi cache trong (useMSTAssignmentHistoryWorkspace khong subscribe sau bootstrap). Hook useMSTAssignmentHistoryWorkspace da bi xoa cung workspace cu trong spec mst-assignment-periods; man hinh moi dung useMstPeriods (khong con bug). Dong khi E2 xong.
 - `cng-5tqo` (P3, enhancement, OPEN) - MST panel: hien thi lich su gan/go dai ly HQ trong panel chi tiet MST (spec mst-assignment-periods 7A.7). Su kien da ghi trong tax_code_agency_binding_events, UI panel chua co muc lich su; man hinh cu HQAgencyManager da xoa o F6.
 
 ### Navigation And Notifications

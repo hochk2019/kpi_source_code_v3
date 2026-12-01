@@ -1,3 +1,11 @@
+## 2026-12-02 — E2 chốt cuối spec mst-assignment-periods xong
+
+- Done: toàn bộ cổng E2 pass (test 5571 pass/3 lỗi hydration cũ có bead, lint 0 errors, typecheck 2 phía exit 0, build PASS 3/3, nghiệm thu API a/b/c/cleanup PASS, count DB trước = sau); rà soát UI nhóm D xong; sổ sách cập nhật; đóng cng-wqrd; tick 3.3 ui-refresh. Spec mst-assignment-periods HOÀN THÀNH.
+- Verify: pnpm test:safe:all; pnpm run build:safe; node .cutover/accept-mst-periods-api.mjs --phase cleanup.
+- Risk: migration phải apply thủ công từng môi trường (cng-9tac, cng-0jr.7); 3 lỗi hydration BC-B7/BC-B8/PR-H7 còn mở (cng-flxh).
+- Decision: Lan chọn thời điểm quét 24 MST lạ bằng "Quét MST từ tờ khai"; việc tiếp theo lấy từ docs/open-backlog.md.
+- Next: backlog mở — 3 lỗi hydration, cng-nmdd (shell focus reset), cng-ksb7 (tương phản amber), báo cáo email/Zalo.
+
 # Handoff 2026-12-01 — E1 xong (nghiem thu trinh duyet 16/16), O1 da lam, file mau nhap, reapply theo giai doan da test DB that — tiep theo: E2
 
 **Active slice**: mst-assignment-periods E2 (cong cuoi): pnpm test:safe:all, lint, typecheck 2 phia, build:safe, accept-mst-periods-api a/b/c/cleanup, tick task 3.3 trong ui-refresh-2026, dong cng-wqrd, UI skill review section 11 cho file nhom D, bao cao Lan. Test stack can du 3 thu: API 5001, UI 4180, forwarder 5000 (pwsh .cutover/start-forward.ps1).

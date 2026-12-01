@@ -718,7 +718,7 @@ Same recipe for each task, Difficulty MEDIUM, one screen per commit:
 
 - [x] 3.1 Tờ khai: Danh sách (`src/components/importWorkspace/ImportListTab.tsx`, `src/components/dataImporter/*`)
 - [x] 3.2 Tờ khai: Nhập dữ liệu and Cài đặt (`src/components/importWorkspace/importWizard/*`, `settings/*`)
-- [ ] 3.3 Gán MST và Đại lý (`MstHqContainer.tsx`, `MSTAssignment.tsx`, `HQAgencyManager.tsx`, `mst-assignment/*`, `hq-agency-manager/*`) — **MỞ RỘNG thành spec riêng `.kiro/specs/mst-assignment-periods/` (29/11/2026)**: Lan yêu cầu không chỉ refresh UI mà làm lại cả backend — giai đoạn gán MST, MST mới tự đăng ký từ import, resolver server dùng chung cho ECUS+Excel, áp dụng lại cho tờ khai cũ. Task này được thực hiện qua spec đó (23 task A1–E2); phần UI thuần túy là task D1–D5 trong spec mới, phần HQ agency token-refresh là D6. Tick ở đây khi spec mới xong E2.
+- [x] 3.3 Gán MST và Đại lý (`MstHqContainer.tsx`, `MSTAssignment.tsx`, `HQAgencyManager.tsx`, `mst-assignment/*`, `hq-agency-manager/*`) — **MỞ RỘNG thành spec riêng `.kiro/specs/mst-assignment-periods/` (29/11/2026)**: Lan yêu cầu không chỉ refresh UI mà làm lại cả backend — giai đoạn gán MST, MST mới tự đăng ký từ import, resolver server dùng chung cho ECUS+Excel, áp dụng lại cho tờ khai cũ. Task này được thực hiện qua spec đó (23 task A1–E2); phần UI thuần túy là task D1–D5 trong spec mới, phần HQ agency token-refresh là D6. Tick ở đây khi spec mới xong E2.
 - [ ] 3.4 Tổ đội (`TeamManager.tsx`, `team-manager/*`)
 - [ ] 3.5 Quy tắc KPI (`RulesEditor.tsx`, `rules-editor/*`)
 - [ ] 3.6 Điểm cộng trừ (`KPIAdjustments.tsx`, `kpi-adjustments/*`)

@@ -2,7 +2,7 @@
 
 > **Status 30/11/2026: ĐANG IMPLEMENT — nhóm A, B, C, D xong (D8 commit `bdd7fa8`).** Epic bead:
 > `cng-itgs`. Nhóm F (danh mục đại lý, R14) thêm ngày 30/11/2026 theo quyết định L6-L11 của Lan,
-> chạy trước nhóm E. F1-F6 va E1 xong. Next task: **E2**. Handoff đầy đủ: mục đầu tiên của `progress.md` và
+> chạy trước nhóm E. F1-F6, E1 va E2 xong. **SPEC HOAN THANH 2026-12-02**. Handoff đầy đủ: mục đầu tiên của `progress.md` và
 > `task.md` (repo root).
 > Làm theo thứ tự đồ thị ở cuối file này.
 
@@ -939,7 +939,7 @@ code under test.
   - Done when: only PASS lines; `node .cutover/measure-shell.mjs --tabs mst-hq` reports 0 FAIL;
     the UI skill review (section 11) run on the files of group D, findings fixed.
 
-- [ ] **E2 Final gates and bookkeeping.** Difficulty LOW.
+- [x] **E2 Final gates and bookkeeping.** Difficulty LOW.
   - Steps: `pnpm test:safe:all`; `pnpm lint`; `pnpm run typecheck:frontend`;
     `pnpm run typecheck:server-v4`; `pnpm run build:safe`;
     `node .cutover/accept-mst-periods-api.mjs` phases `a`, `b`, `c`, `cleanup`. Tick task 3.3 in
