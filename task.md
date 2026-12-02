@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec kpi-reconcile-and-rules: task D9 xong
+
+- Done: tab "Thử tính điểm" làm lại — chọn tờ khai bằng combobox gõ-lọc, bảng tách điểm 4 dòng (cơ bản+mục hàng / giấy phép / C/O / tổng) so 2 cột "Bản đã lưu" vs "Bản đang sửa"; sửa luôn lỗi có sẵn khiến ô chọn tờ khai luôn rỗng (cache decl_rows_v1 không bao giờ được nạp trong luồng quy tắc) bằng hook useDeclRowsData; không còn datalist.
+- Verify: test:safe PASS 440 file / 4.153 test / 0 fail; typecheck + lint exit 0 (22 cảnh báo baseline); probe stack thử: combobox 50 mục, bảng đủ 2 cột, 0 lỗi console; ảnh .tmp/kpi-rules/d9/.
+- Risk: thấp — tính điểm dùng phương pháp hiệu số qua chính computeKPI, không copy công thức; hook mới chỉ thêm nạp cache khi rỗng.
+- Decision: ô giấy phép nhập tay là text thuần (bỏ datalist theo spec); vẫn chờ Lan quyết đổi tên/ghi chú nhóm hay thêm nhóm (hỏi từ phiên D8c).
+- Next: E1 — nghiệm thu API trên stack thử (.cutover/accept-kpi-reconcile-api.mjs).
+
 ## 2026-12-02 — Polish sau feedback D7: khu vuc de phan biet hon (khong phai task spec)
 
 - Done: D8c tooltip giai thich cong thuc tinh diem o cac tieu de cot (Cơ bản, Mỗi mục hàng, Bậc, Điểm mặc định, Điểm theo mã GP, Mỗi tờ khai C/O) - test 41/41, probe stack thu dung, commit local

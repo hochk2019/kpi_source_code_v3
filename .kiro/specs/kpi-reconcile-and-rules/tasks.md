@@ -536,7 +536,16 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
     Nhóm 2 (draft, not saved) and check the message and that Nhóm 3 lost G12; hover a picker;
     screenshots into `.tmp/kpi-rules/d8b/`.
 
-- [ ] **D9 "Thử tính điểm": saved against draft, split into parts** (R8.7, F14). Difficulty MEDIUM.
+- [x] **D8c Info hints on the scoring column headers** (Lan's pick, 2026-12). Difficulty LOW.
+  Small info buttons next to the column headers (Base, Per item, Tiers, Default points, Per-code
+  points, C/O per declaration) with one-line explanations written from the real scoring formula
+  in computeKPI. Component InfoHint shared; wired into the groups table, the licence section and
+  the bonus section. Guests can use the hints (they are not write controls). Also fixed the hint
+  wrapping under "Mỗi mục hàng" in narrow columns.
+  - Verify: tests of the touched files; typecheck; lint; probe on the test stack
+    (.tmp/kpi-rules/d8c-hints.png).
+
+- [x] **D9 "Thử tính điểm": saved against draft, split into parts** (R8.7, F14). Difficulty MEDIUM.
   Default of the open decision of R8 (option A). If Lan chose B: tick this task with the note
   "skipped, option B". If C: delete the panel, the hook and their tests instead, and remove the
   tab; adjust R6.9 and R6.11 in `requirements.md`.
@@ -641,9 +650,9 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
 A1 -> A2 -> A3
 A1 -> B1 -> B2 (needs A3) -> B3 -> B4 -> B5
 B2 -> C1 (needs A3) -> C2 -> C3 (needs B3)
-D1 -> D2 -> D3 -> D4 (needs B4) -> D5 -> D6 -> D7 -> D8 -> D8b -> D9
+D1 -> D2 -> D3 -> D4 (needs B4) -> D5 -> D6 -> D7 -> D8 -> D8b -> D8c -> D9
 C3, D9, B5 -> E1 -> E2 -> E3
 ```
 
-Run it in this single order: A1, A2, A3, B1, B2, B3, B4, B5, C1, C2, C3, D1, D2, D3, D4, D5, D6, D7, D8, D8b, D9, E1,
+Run it in this single order: A1, A2, A3, B1, B2, B3, B4, B5, C1, C2, C3, D1, D2, D3, D4, D5, D6, D7, D8, D8b, D8c, D9, E1,
 E2, E3.

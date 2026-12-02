@@ -1,67 +1,55 @@
-import { useCallback, useMemo, useState } from "react";
-import { useAppDialog } from "@/hooks/useAppDialog";
+import { useMemo, useState } from "react";
 
 import { computeKPI } from "@/lib/rules.js";
+import { breakdownScore } from "@/components/rules-editor/model/ruleScoreBreakdown.js";
 
-export default function useRulesTestWorkspace({ data = [], rule = null }) {
-  const { alert } = useAppDialog();
+const MAX_DECLARATION_OPTIONS = 50;
+
+// Du lieu cho tab "Thu tinh diem": chon mot to khai da luu hoac nhap tay,
+// roi so diem giua ban quy tac da luu (savedRule) va ban dang soan (rule).
+export default function useRulesTestWorkspace({ data = [], rule = null, savedRule = null }) {
+  const effectiveSavedRule = savedRule || rule;
 
   const testList = useMemo(() => {
     return data.map((row, index) => {
       const soTkRaw = row?.so_tk ?? row?.soToKhai ?? row?.soTK ?? row?.so_to_khai ?? "";
       const soTk = soTkRaw ? String(soTkRaw).trim() : "";
       const date = row?.date || row?.ngay || "";
-      const company = row?.cong_ty || row?.company || row?.customer || "";
-      const mst = row?.mst || "";
-      const loai = row?.loai_hinh || row?.loaiHinh || "";
-
-      const label =
-        [date, soTk, mst, company, loai].filter(Boolean).join(" | ") || `Tờ khai ${index + 1}`;
 
       return {
         key: `${index}-${soTk}-${date}`,
         soTk,
-        label,
-        labelLower: label.toLowerCase(),
-        soTkLower: soTk.toLowerCase(),
         row,
       };
     });
   }, [data]);
 
-  const [testSearch, setTestSearch] = useState("");
+  // OptionCombobox tu loc theo keywords: so tk, cong ty, loai hinh, MST.
+  const declarationOptions = useMemo(() => {
+    const options = [];
+    for (const item of testList) {
+      if (!item.soTk) continue;
+      const row = item.row;
+      const company = row?.cong_ty || row?.company || row?.customer || "";
+      const loai = row?.loai_hinh || row?.loaiHinh || "";
+      const mst = row?.mst || "";
+      const hint = [company, loai].filter(Boolean).join(" · ");
+      options.push({
+        value: item.soTk,
+        hint,
+        keywords: [item.soTk, company, loai, mst].filter(Boolean).join(" "),
+      });
+      if (options.length >= MAX_DECLARATION_OPTIONS) break;
+    }
+    return options;
+  }, [testList]);
+
   const [pickedKey, setPickedKey] = useState("");
 
-  const filteredTestList = useMemo(() => {
-    const keyword = testSearch.trim().toLowerCase();
-    const base = keyword
-      ? testList.filter(
-          (item) => item.soTkLower.includes(keyword) || item.labelLower.includes(keyword)
-        )
-      : testList;
-
-    return base.slice(0, 400);
-  }, [testList, testSearch]);
-
-  const firstMatch = useMemo(() => {
-    const keyword = testSearch.trim().toLowerCase();
-    if (!keyword) return null;
-
-    return testList.find((item) => item.soTkLower.includes(keyword)) || null;
-  }, [testList, testSearch]);
-
-  const handleSearchSubmit = useCallback(
-    async (event) => {
-      event.preventDefault();
-
-      if (firstMatch) {
-        setPickedKey(firstMatch.key);
-      } else if (testSearch.trim()) {
-        await alert("Không tìm thấy tờ khai khớp với số đã nhập.");
-      }
-    },
-    [firstMatch, testSearch, alert]
-  );
+  const handlePickDeclaration = (soTk) => {
+    const entry = testList.find((item) => item.soTk === soTk);
+    setPickedKey(entry ? entry.key : "");
+  };
 
   const pickedEntry = useMemo(
     () => testList.find((item) => item.key === pickedKey) || null,
@@ -69,7 +57,14 @@ export default function useRulesTestWorkspace({ data = [], rule = null }) {
   );
 
   const pickedRow = pickedEntry?.row || null;
-  const kpiPicked = pickedRow ? computeKPI(pickedRow, rule) : 0;
+
+  const breakdownPicked = useMemo(() => {
+    if (!pickedRow) return null;
+    return {
+      saved: breakdownScore(pickedRow, effectiveSavedRule, computeKPI),
+      draft: breakdownScore(pickedRow, rule, computeKPI),
+    };
+  }, [pickedRow, effectiveSavedRule, rule]);
 
   const [manualType, setManualType] = useState("A11");
   const [manualItems, setManualItems] = useState(10);
@@ -98,13 +93,19 @@ export default function useRulesTestWorkspace({ data = [], rule = null }) {
     };
   }, [manualAgency, manualCoLines, manualHasCO, manualItems, manualLicenses, manualType]);
 
-  const kpiManual = computeKPI(manualRow, rule);
+  const breakdownManual = useMemo(
+    () => ({
+      saved: breakdownScore(manualRow, effectiveSavedRule, computeKPI),
+      draft: breakdownScore(manualRow, rule, computeKPI),
+    }),
+    [manualRow, effectiveSavedRule, rule]
+  );
 
   return {
-    filteredTestList,
-    handleSearchSubmit,
-    kpiManual,
-    kpiPicked,
+    breakdownManual,
+    breakdownPicked,
+    declarationOptions,
+    handlePickDeclaration,
     manualAgency,
     manualCoLines,
     manualHasCO,
@@ -112,7 +113,6 @@ export default function useRulesTestWorkspace({ data = [], rule = null }) {
     manualLicenses,
     manualRow,
     manualType,
-    pickedEntry,
     pickedKey,
     pickedRow,
     setManualAgency,
@@ -121,9 +121,5 @@ export default function useRulesTestWorkspace({ data = [], rule = null }) {
     setManualItems,
     setManualLicenses,
     setManualType,
-    setPickedKey,
-    setTestSearch,
-    testList,
-    testSearch,
   };
 }

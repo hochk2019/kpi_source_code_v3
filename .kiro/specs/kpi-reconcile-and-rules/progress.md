@@ -842,3 +842,28 @@ Lan chon phuong an C (tu chuyen nhom) va them tooltip danh sach ma => task D8b (
 - Ghi chu ky thuat: mock tooltip trong vitest.setup.js dang nam trong khoi comment => test chay Radix that, mo tooltip bang focus.
 - Probe `.cutover/probe-d8b-move-tooltip.mjs` (ban nhap, khong luu): option "G12 Dang o Nhom 3"; chon xong toast "Da chuyen G12 tu Nhom 3 sang Nhom 2.", Nhom 3 con 7 ma, 0 canh bao "nam o ca"; tooltip dai ly "G&B: ZB02, ZB03"; 0 loi console. Anh: .tmp/kpi-rules/d8b/.
 - Left open: khong. Next: D9.
+
+
+## D9 — cac truong computeKPI doc (ghi truoc khi viet code, theo spec)
+
+**Truong giay phep** (resolveLicenseSource/parseLicenseInfoFromRow trong src/lib/rules.js): licenseManualCount, manual_license_count (override thu cong, uu tien cao nhat); licenseReconciled (co dau da reconcile — anh huong cach ap dung loai tru); licenseSourceCodes, licenseCodes; licenses, so_luong_gp, soLuongGiayPhep (fallback dem truc tiep); __raw (row import tho — chi dung de fallback parse giay phep, computeKPI khong doc __raw cho muc dich nao khac, nen rowWithoutLicences bo luon __raw); ngoai ra design liet ke them license_count, licenseExcludedCodes, licensesList (khong doc truc tiep nhung bo cho chac).
+
+**Truong C/O** (hasCOFlag + coLineCount trong packages/domain/src/co.js): has_co; co (text: co/có/yes/x); co_codes (mang ma uu dai); cac khoa dem dong theo pattern: colinecount, colines, coline, co_lines, coitems, coitem, co_count, cocount, co_dong, codong, donghangapco, donghangco, so_dong_co, sodongco, so_dong_ap_co, sodongapco (readCoLineCount quet khoa cua row theo dang chuan hoa); design them hasCO, coLines, co_line_count (bien the ten).
+
+## D9 — ket qua (2026-12-02)
+
+- ruleScoreBreakdown: phuong phap hieu so — tinh dong gop tung phan bang cach bat/tat dau vao qua
+  chinh computeKPI, khong copy cong thuc. 7/7 test xanh (viet do truoc).
+- Panel viet lai: mot the; chon to khai bang OptionCombobox (go de loc, cho phep nhap tu do);
+  bang tach diem 4 dong (Co ban va muc hang / Giay phep / C/O / Tong) x 2 cot "Ban da luu" va
+  "Ban dang sua"; nhap tay giu o giay phep text thuong; khong con datalist nao trong rules-editor.
+- Loi phat hien va sua trong cung phien (theo chi thi standing): o chon to khai luon rong vi
+  RulesEditor dong bang data bang useMemo luc mount, trong khi khong buoc nao cua luong quy tac
+  nap cache decl_rows_v1 trong bo nho. Hook moi useDeclRowsData (subscribe + refresh khi cache
+  rong, cung mau report viewer); test hoi quy tests/useDeclRowsData.test.jsx (2 ca). Panel cu
+  cung mac loi nay — ly do workspace chua bao gio hien to khai.
+- Test: ruleScoreBreakdown 7/7, hook 6/6, panel 7/7 (deu viet do truoc), useDeclRowsData 2/2.
+  Probe tren stack thu: combobox 50 muc (dung tran thiet ke), muc dau 30921364824, bang du 2 cot
+  4 dong, 0 loi console; anh .tmp/kpi-rules/d9/.
+- Gates: pnpm test:safe PASS 440 file / 4153 test / 0 fail; typecheck:frontend exit 0;
+  pnpm lint exit 0 (dung 22 canh bao baseline); build:safe xem ket qua trong commit message.

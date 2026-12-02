@@ -5,41 +5,35 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import useRulesTestWorkspace from "@/components/rules-editor/hooks/useRulesTestWorkspace.js";
 import { DEFAULT_RULES } from "@/lib/rules.js";
 
-function UseRulesTestWorkspaceHarness() {
-  const state = useRulesTestWorkspace({
-    data: [
-      {
-        so_tk: "TK001",
-        date: "2025-01-01",
-        mst: "0101234567",
-        cong_ty: "Công ty A",
-        loai_hinh: "A11",
-        num_items: 3,
-        licenseCodes: [],
-      },
-      {
-        so_tk: "TK002",
-        date: "2025-01-02",
-        mst: "0107654321",
-        cong_ty: "Công ty B",
-        loai_hinh: "B11",
-        num_items: 2,
-        licenseCodes: ["ZB02"],
-      },
-    ],
-    rule: DEFAULT_RULES,
-  });
+const DATA = [
+  {
+    so_tk: "TK001",
+    date: "2025-01-01",
+    mst: "0101234567",
+    cong_ty: "Công ty A",
+    loai_hinh: "A11",
+    num_items: 3,
+    licenseCodes: [],
+  },
+  {
+    so_tk: "TK002",
+    date: "2025-01-02",
+    mst: "0107654321",
+    cong_ty: "Công ty B",
+    loai_hinh: "B11",
+    num_items: 2,
+    licenseCodes: ["ZB02"],
+  },
+];
+
+function Harness({ savedRule }) {
+  const state = useRulesTestWorkspace({ data: DATA, rule: DEFAULT_RULES, savedRule });
 
   return (
     <>
-      <form onSubmit={state.handleSearchSubmit}>
-        <input
-          aria-label="search-declaration"
-          value={state.testSearch}
-          onChange={(event) => state.setTestSearch(event.target.value)}
-        />
-        <button type="submit">submit-search</button>
-      </form>
+      <button type="button" onClick={() => state.handlePickDeclaration("TK002")}>
+        pick-tk002
+      </button>
       <input
         aria-label="manual-type"
         value={state.manualType}
@@ -63,15 +57,20 @@ function UseRulesTestWorkspaceHarness() {
       />
       <pre data-testid="workspace-state">
         {JSON.stringify({
-          filteredCount: state.filteredTestList.length,
+          optionCount: state.declarationOptions.length,
+          firstOption: state.declarationOptions[0] || null,
           pickedRow: state.pickedRow?.so_tk || null,
-          kpiPicked: state.kpiPicked,
+          breakdownPicked: state.breakdownPicked,
+          breakdownManual: state.breakdownManual,
           manualRow: state.manualRow,
-          kpiManual: state.kpiManual,
         })}
       </pre>
     </>
   );
+}
+
+function readState() {
+  return JSON.parse(screen.getByTestId("workspace-state").textContent);
 }
 
 describe("useRulesTestWorkspace", () => {
@@ -80,40 +79,82 @@ describe("useRulesTestWorkspace", () => {
     vi.restoreAllMocks();
   });
 
-  it("loc va chon to khai theo so tim nhanh", () => {
-    render(<UseRulesTestWorkspaceHarness />);
-
-    fireEvent.change(screen.getByLabelText("search-declaration"), {
-      target: { value: "TK002" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "submit-search" }));
-
-    expect(screen.getByTestId("workspace-state").textContent).toContain('"filteredCount":1');
-    expect(screen.getByTestId("workspace-state").textContent).toContain('"pickedRow":"TK002"');
+  it("declarationOptions: co so tk, tim duoc theo cong ty, hien thi loai hinh trong hint", () => {
+    render(<Harness />);
+    const state = readState();
+    expect(state.optionCount).toBe(2);
+    expect(state.firstOption.value).toBe("TK001");
+    expect(state.firstOption.keywords).toContain("Công ty A");
+    expect(state.firstOption.keywords).toContain("A11");
+    expect(state.firstOption.hint).toContain("Công ty A");
   });
 
-  it("cap nhat manual scenario va tinh lai KPI", () => {
-    render(<UseRulesTestWorkspaceHarness />);
+  it("declarationOptions gioi han 50 muc dau tien", () => {
+    const big = Array.from({ length: 60 }, (_, index) => ({
+      so_tk: `TK${String(index).padStart(3, "0")}`,
+      loai_hinh: "A11",
+    }));
+    function BigHarness() {
+      const state = useRulesTestWorkspace({ data: big, rule: DEFAULT_RULES });
+      return <pre data-testid="workspace-state">{JSON.stringify({ count: state.declarationOptions.length })}</pre>;
+    }
+    render(<BigHarness />);
+    expect(readState().count).toBe(50);
+  });
 
-    const before = JSON.parse(screen.getByTestId("workspace-state").textContent);
+  it("chon to khai bang so: breakdownPicked co 2 cot saved/draft, moi cot 4 phan", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "pick-tk002" }));
+    const state = readState();
+    expect(state.pickedRow).toBe("TK002");
+    for (const column of ["saved", "draft"]) {
+      expect(state.breakdownPicked[column]).toHaveProperty("total");
+      expect(state.breakdownPicked[column]).toHaveProperty("licenses");
+      expect(state.breakdownPicked[column]).toHaveProperty("co");
+      expect(state.breakdownPicked[column]).toHaveProperty("baseAndItems");
+    }
+    // TK002 co 1 ma ZB02: phan giay phep phai lon hon 0
+    expect(state.breakdownPicked.draft.licenses).toBeGreaterThan(0);
+  });
 
-    fireEvent.change(screen.getByLabelText("manual-type"), {
-      target: { value: "b11" },
-    });
-    fireEvent.change(screen.getByLabelText("manual-items"), {
-      target: { value: "2" },
-    });
-    fireEvent.change(screen.getByLabelText("manual-licenses"), {
-      target: { value: "" },
-    });
+  it("khong truyen savedRule: hai cot bang nhau", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "pick-tk002" }));
+    const state = readState();
+    expect(state.breakdownPicked.saved).toEqual(state.breakdownPicked.draft);
+    expect(state.breakdownManual.saved).toEqual(state.breakdownManual.draft);
+  });
+
+  it("savedRule khac draft: cot saved tinh theo savedRule, cot draft theo rule hien tai", () => {
+    const savedRule = {
+      ...DEFAULT_RULES,
+      groups: {
+        ...DEFAULT_RULES.groups,
+        group3: { ...DEFAULT_RULES.groups.group3, base: 99 },
+      },
+    };
+    render(<Harness savedRule={savedRule} />);
+    const state = readState();
+    // manualType mac dinh A11 thuoc nhom 1: baseAndItems cua saved phai khac draft
+    expect(state.breakdownManual.saved.baseAndItems).not.toBe(state.breakdownManual.draft.baseAndItems);
+  });
+
+  it("cap nhat manual scenario va tinh lai breakdown", () => {
+    render(<Harness />);
+    const before = readState();
+
+    fireEvent.change(screen.getByLabelText("manual-type"), { target: { value: "b11" } });
+    fireEvent.change(screen.getByLabelText("manual-items"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("manual-licenses"), { target: { value: "" } });
     fireEvent.click(screen.getByLabelText("manual-hasco"));
 
-    const after = JSON.parse(screen.getByTestId("workspace-state").textContent);
-
+    const after = readState();
     expect(after.manualRow.loaiHinh).toBe("B11");
     expect(after.manualRow.num_items).toBe(2);
     expect(after.manualRow.licenseCodes).toEqual([]);
     expect(after.manualRow.has_co).toBe(false);
-    expect(after.kpiManual).not.toBe(before.kpiManual);
+    expect(after.breakdownManual.draft.total).not.toBe(before.breakdownManual.draft.total);
+    expect(after.breakdownManual.draft.licenses).toBe(0);
+    expect(after.breakdownManual.draft.co).toBe(0);
   });
 });

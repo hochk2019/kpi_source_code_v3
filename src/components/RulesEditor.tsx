@@ -13,7 +13,8 @@ import RuleGroupsTable from "@/components/rules-editor/RuleGroupsTable.jsx";
 import RuleLicenseSection from "@/components/rules-editor/RuleLicenseSection.jsx";
 import RuleSetList from "@/components/rules-editor/RuleSetList.jsx";
 
-import { getData, getHQAgencies } from "@/lib/store.js";
+import { getHQAgencies } from "@/lib/store.js";
+import useDeclRowsData from "@/components/rules-editor/hooks/useDeclRowsData.js";
 import useRulesConfigState from "@/components/rules-editor/hooks/useRulesConfigState.js";
 import { useAgencyCatalog } from "@/components/hq-agency-catalog/useAgencyCatalog.js";
 import useRulesEditorWorkflow from "@/components/rules-editor/hooks/useRulesEditorWorkflow.js";
@@ -42,7 +43,7 @@ interface RulesEditorProps {
 
 export default function RulesEditor({ canEdit = true, currentUser = null }: RulesEditorProps) {
   const hqAgencies = useMemo(() => getHQAgencies(), []);
-  const data = useMemo(() => getData(), []);
+  const data = useDeclRowsData();
   const agencyCatalog = useAgencyCatalog();
   const {
     activeTab,
@@ -73,6 +74,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     isReadOnly,
     restoringId,
     rule,
+    savedSnapshot,
     savedVersion,
     updateRule,
   } = useRulesEditorWorkflow({
@@ -80,7 +82,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     currentUser,
     data,
   });
-  const testWorkspace = useRulesTestWorkspace({ data, rule });
+  const testWorkspace = useRulesTestWorkspace({ data, rule, savedRule: savedSnapshot });
 
 
 
@@ -271,11 +273,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
         {mainTab === "test" && (
           <Card className="border-ds-border-subtle">
             <CardContent className="p-6">
-              <RulesTestWorkspacePanel
-                workspace={testWorkspace}
-                licenseOptions={licenseOptions}
-                agencyOptions={agencyOptions}
-              />
+              <RulesTestWorkspacePanel workspace={testWorkspace} agencyOptions={agencyOptions} />
             </CardContent>
           </Card>
         )}

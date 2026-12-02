@@ -1,29 +1,58 @@
-import React, { useId } from "react";
+import React from "react";
 
-import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import RuleNumberInput from "@/components/rules-editor/controls/RuleNumberInput.jsx";
+import OptionCombobox from "@/components/rules-editor/controls/OptionCombobox.jsx";
+import { RULE_TEST_WORKSPACE as COPY } from "@/components/rules-editor/rulesEditorCopy.js";
 
-export default function RulesTestWorkspacePanel({
-  workspace,
-  licenseOptions = [],
-  agencyOptions = [],
-}) {
-  const manualLicenseListId = useId();
-  const manualAgencyListId = useId();
+function formatPoint(value) {
+  return Number(value ?? 0).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+}
 
+// Bang tach diem theo phuong phap hieu so: moi phan = tong - tong khi bo phan do.
+// Hai cot: bo quy tac da luu (server) va ban dang soan tren man hinh.
+function BreakdownTable({ breakdown }) {
+  if (!breakdown) return null;
+  const rows = [
+    { key: "baseAndItems", label: COPY.rowBase },
+    { key: "licenses", label: COPY.rowLicenses },
+    { key: "co", label: COPY.rowCo },
+    { key: "total", label: COPY.rowTotal, strong: true },
+  ];
+  return (
+    <table className="w-full text-sm">
+      <thead>
+        <tr className="border-b border-ds-border text-left text-ds-text-secondary">
+          <th className="py-1 font-medium" />
+          <th className="py-1 text-right font-medium">{COPY.colSaved}</th>
+          <th className="py-1 text-right font-medium">{COPY.colDraft}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key} className={row.strong ? "border-t border-ds-border font-semibold" : ""}>
+            <td className="py-1">{row.label}</td>
+            <td className="py-1 text-right tabular-nums">{formatPoint(breakdown.saved[row.key])}</td>
+            <td className="py-1 text-right tabular-nums">{formatPoint(breakdown.draft[row.key])}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export default function RulesTestWorkspacePanel({ workspace, agencyOptions = [] }) {
   const {
-    filteredTestList,
-    handleSearchSubmit,
-    kpiManual,
-    kpiPicked,
+    breakdownManual,
+    breakdownPicked,
+    declarationOptions,
+    handlePickDeclaration,
     manualAgency,
     manualCoLines,
     manualHasCO,
     manualItems,
     manualLicenses,
     manualType,
-    pickedKey,
     pickedRow,
     setManualAgency,
     setManualCoLines,
@@ -31,72 +60,45 @@ export default function RulesTestWorkspacePanel({
     setManualItems,
     setManualLicenses,
     setManualType,
-    setPickedKey,
-    setTestSearch,
-    testList,
-    testSearch,
   } = workspace;
 
   return (
-    <>
-      <div className="space-y-4 rounded border p-3">
-        <div className="font-semibold">Test nhanh 1 tờ khai đã import</div>
+    <div className="space-y-6 rounded border p-3">
+      <section className="space-y-3">
+        <div className="font-semibold">{COPY.pickedTitle}</div>
 
-        <form className="flex flex-col gap-2 sm:flex-row" onSubmit={handleSearchSubmit}>
-          <Input
-            placeholder="Nhập số tờ khai để tìm"
-            value={testSearch}
-            onChange={(event) => setTestSearch(event.target.value)}
-          />
-          <Button type="submit" variant="outline">
-            Tìm theo số tờ khai
-          </Button>
-        </form>
+        <OptionCombobox
+          value={pickedRow?.so_tk || pickedRow?.soToKhai || ""}
+          onChange={handlePickDeclaration}
+          options={declarationOptions}
+          placeholder={COPY.pickPlaceholder}
+          searchPlaceholder={COPY.pickSearch}
+          emptyLabel={COPY.pickEmpty}
+          listHeading={COPY.pickHeading}
+          allowCustom={false}
+        />
 
-        <div className="text-xs text-ds-text-secondary">
-          Hiển thị {filteredTestList.length} / {testList.length} tờ khai đã lưu
-        </div>
+        {pickedRow ? (
+          <div className="space-y-2">
+            <div className="text-sm text-ds-text-secondary">
+              <b>Loại hình:</b> {pickedRow.loai_hinh || pickedRow.loaiHinh || ""} &nbsp;
+              <b>Mục hàng:</b> {pickedRow.num_items ?? pickedRow.muc_hang ?? 0} &nbsp;
+              <b>MST:</b> {pickedRow.mst || ""} &nbsp;
+              <b>Cty:</b> {pickedRow.cong_ty || pickedRow.company || ""}
+            </div>
+            <BreakdownTable breakdown={breakdownPicked} />
+          </div>
+        ) : (
+          <div className="text-sm text-ds-text-secondary italic">{COPY.pickOne}</div>
+        )}
+      </section>
 
-        <select
-          className="h-40 w-full rounded border p-2"
-          size={8}
-          value={pickedKey}
-          onChange={(event) => setPickedKey(event.target.value)}
-        >
-          <option value="">-- Chọn 1 tờ khai --</option>
-          {filteredTestList.map((item) => (
-            <option key={item.key} value={item.key}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-
-        <div className="text-sm">
-          {pickedRow ? (
-            <>
-              <div>
-                <b>Số tờ khai:</b> {pickedRow.so_tk || pickedRow.soToKhai || ""} &nbsp;
-                <b>Loại hình:</b> {pickedRow.loai_hinh || pickedRow.loaiHinh || ""} &nbsp;
-                <b>Mục hàng:</b> {pickedRow.num_items ?? pickedRow.muc_hang ?? 0} &nbsp;
-                <b>MST:</b> {pickedRow.mst || ""} &nbsp;
-                <b>Cty:</b> {pickedRow.cong_ty || pickedRow.company || ""}
-              </div>
-              <div className="mt-1">
-                <b>KẾT QUẢ:</b> {kpiPicked.toFixed(1)}
-              </div>
-            </>
-          ) : (
-            <i>Chọn 1 dòng để test…</i>
-          )}
-        </div>
-      </div>
-
-      <div className="space-y-4 rounded border p-3">
-        <div className="font-semibold">Test nhập tay</div>
+      <section className="space-y-3 border-t border-ds-border-strong pt-4">
+        <div className="font-semibold">{COPY.manualTitle}</div>
 
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <label className="text-sm text-ds-text-secondary">Loại hình</label>
+            <label className="text-sm text-ds-text-secondary">{COPY.labelType}</label>
             <Input
               value={manualType}
               onChange={(event) => setManualType(event.target.value.toUpperCase())}
@@ -104,50 +106,29 @@ export default function RulesTestWorkspacePanel({
           </div>
 
           <div>
-            <label className="text-sm text-ds-text-secondary">Tổng số mục hàng</label>
+            <label className="text-sm text-ds-text-secondary">{COPY.labelItems}</label>
             <RuleNumberInput step="1" value={manualItems} onChange={setManualItems} />
           </div>
 
           <div>
-            <label className="text-sm text-ds-text-secondary">Mã giấy phép (phẩy)</label>
+            <label className="text-sm text-ds-text-secondary">{COPY.labelLicenses}</label>
             <Input
               value={manualLicenses}
               onChange={(event) => setManualLicenses(event.target.value)}
-              list={manualLicenseListId}
-              placeholder="Ví dụ: ZB02,ZB03"
+              placeholder={COPY.licensesPlaceholder}
             />
-            <datalist id={manualLicenseListId}>
-              {licenseOptions.map((item) => (
-                <option
-                  key={`manual-license-${item.value}`}
-                  value={item.value}
-                  label={
-                    item.count
-                      ? `${item.value} (${item.count.toLocaleString("vi-VN")})`
-                      : item.value
-                  }
-                />
-              ))}
-            </datalist>
           </div>
 
           <div>
-            <label className="text-sm text-ds-text-secondary">Đại lý HQ</label>
-            <Input
+            <label className="text-sm text-ds-text-secondary">{COPY.labelAgency}</label>
+            <OptionCombobox
               value={manualAgency}
-              onChange={(event) => setManualAgency(event.target.value)}
-              list={manualAgencyListId}
-              placeholder="Nhập hoặc chọn đại lý"
+              onChange={setManualAgency}
+              options={agencyOptions}
+              placeholder={COPY.labelAgency}
+              searchPlaceholder={COPY.agencySearch}
+              transformCustom={(text) => text.toUpperCase()}
             />
-            <datalist id={manualAgencyListId}>
-              {agencyOptions.map((item) => (
-                <option
-                  key={`manual-agency-${item.value}`}
-                  value={item.value}
-                  label={item.hint ? `${item.value} – ${item.hint}` : item.value}
-                />
-              ))}
-            </datalist>
           </div>
 
           <div className="flex items-center gap-2 text-sm">
@@ -157,12 +138,12 @@ export default function RulesTestWorkspacePanel({
                 checked={manualHasCO}
                 onChange={(event) => setManualHasCO(event.target.checked)}
               />
-              Có C/O
+              {COPY.labelHasCo}
             </label>
           </div>
 
           <div>
-            <label className="text-sm text-ds-text-secondary">Số dòng áp C/O</label>
+            <label className="text-sm text-ds-text-secondary">{COPY.labelCoLines}</label>
             <RuleNumberInput step="1" value={manualCoLines} onChange={setManualCoLines} />
             <div className="text-xs text-ds-text-secondary mt-1">
               Điểm C/O theo dòng = số dòng × điểm mỗi dòng.
@@ -170,15 +151,8 @@ export default function RulesTestWorkspacePanel({
           </div>
         </div>
 
-        <div>
-          <b>KẾT QUẢ:</b> {kpiManual.toFixed(1)}
-        </div>
-
-        <div className="text-xs text-ds-text-secondary">
-          * Kết quả = Điểm cơ bản + (số mục hàng × điểm mỗi mục) + điểm giấy phép (áp dụng loại
-          trừ) + điểm C/O (nếu bật).
-        </div>
-      </div>
-    </>
+        <BreakdownTable breakdown={breakdownManual} />
+      </section>
+    </div>
   );
 }

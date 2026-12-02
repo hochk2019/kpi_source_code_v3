@@ -139,3 +139,26 @@ export function formatRuleDateOnly(value) {
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}/${date.getFullYear()}`;
 }
+export const RULE_TEST_WORKSPACE = {
+  pickedTitle: "Thử với tờ khai đã lưu",
+  manualTitle: "Thử nhập tay",
+  pickPlaceholder: "Chọn tờ khai",
+  pickSearch: "Nhập số tờ khai hoặc công ty",
+  pickEmpty: "Không tìm thấy tờ khai.",
+  pickHeading: "Tờ khai đã lưu",
+  colSaved: "Bản đã lưu",
+  colDraft: "Bản đang sửa",
+  rowBase: "Cơ bản và mục hàng",
+  rowLicenses: "Giấy phép",
+  rowCo: "C/O",
+  rowTotal: "Tổng",
+  pickOne: "Chọn một tờ khai để xem điểm.",
+  labelType: "Loại hình",
+  labelItems: "Tổng số mục hàng",
+  labelLicenses: "Mã giấy phép (phẩy)",
+  labelAgency: "Đại lý HQ",
+  labelHasCo: "Có C/O",
+  labelCoLines: "Số dòng áp C/O",
+  licensesPlaceholder: "Ví dụ: ZB02,ZB03",
+  agencySearch: "Tìm đại lý",
+};
