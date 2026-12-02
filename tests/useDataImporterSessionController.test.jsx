@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/useFilterPresets.js", () => ({
@@ -386,6 +386,24 @@ describe("useDataImporterSessionController", () => {
       expect(useDataImporterQueryFilters).toHaveBeenCalledWith(
         expect.objectContaining({ filterNeedsReconcile: false }),
       );
+    });
+
+    it("bat loc ghi needsReconcile=1 len URL, tat loc xoa tham so (E2)", () => {
+      window.history.replaceState(null, "", "/?tab=import&importTab=list");
+      renderHook(() => useDataImporterSessionController(createProps()));
+      const { setFilterNeedsReconcile } = useDataImporterQueryFilters.mock.calls[0][0];
+      expect(typeof setFilterNeedsReconcile).toBe("function");
+
+      act(() => setFilterNeedsReconcile(true));
+
+      expect(new URLSearchParams(window.location.search).get("needsReconcile")).toBe("1");
+      expect(new URLSearchParams(window.location.search).get("tab")).toBe("import");
+      expect(new URLSearchParams(window.location.search).get("importTab")).toBe("list");
+
+      act(() => setFilterNeedsReconcile(false));
+
+      expect(new URLSearchParams(window.location.search).get("needsReconcile")).toBeNull();
+      expect(new URLSearchParams(window.location.search).get("tab")).toBe("import");
     });
   });
 

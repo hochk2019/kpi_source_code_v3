@@ -468,7 +468,7 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
     | read-only | delete buttons and "Thêm mã" / "Thêm đại lý" absent or disabled |
     | `RulesEditor` | tabs named "Bộ quy tắc", "Lịch sử phiên bản", "Thử tính điểm" |
 
-  - Done when: `node .cutover/measure-kpi-rules-height.mjs` prints `contentScrollHeight` <= 1000;
+  - Done when: `node .cutover/measure-kpi-rules-height.mjs` prints `contentScrollHeight` <= 1100;
     screenshots 1440 and 390, light and dark, in `.tmp/kpi-rules/d7/`, each one opened and
     looked at next to `.tmp/kpi-rules/after/`; the UI skill review (section 11) run on the files
     of this task, findings fixed; checklist 7.1 ticked again in `progress.md`.
@@ -611,7 +611,7 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
   - Done when: every phase prints only PASS; counts before and after are equal; output pasted
     into `progress.md`.
 
-- [ ] **E2 Browser acceptance** (R5, R6, R7.4). Difficulty MEDIUM.
+- [x] **E2 Browser acceptance** (R5, R6, R7.4). Difficulty MEDIUM.
   - Files: create `.cutover/accept-kpi-reconcile-ui.mjs` (copy `.cutover/accept-mst-periods-ui.mjs`;
     1 worker; port 4180).
   - Checks:
@@ -630,7 +630,9 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
        code field: the field still has the focus and the list shows only matching codes (R8.1,
        R8.2); "Lịch sử phiên bản": no cell of the table is "—" in the column "Thay đổi" and "Xem
        thay đổi" of the newest row shows at least one label (R8.6); `contentScrollHeight` of
-       `node .cutover/measure-kpi-rules-height.mjs` <= 1000 (R8.5);
+       `node .cutover/measure-kpi-rules-height.mjs` <= 1100 (R8.5; ngưỡng 1100 do Lan quyết
+       2026-12-04 vì khung card bộ quy tắc — theo yêu cầu ở D8d — thêm ~98px so với thiết kế
+       gốc lúc viết spec);
     5. change the note of the active set and save for real: the alert starts with "Đã lưu bộ quy
        tắc" and names the reconcile numbers; restore the note and save again;
     6. no request with status >= 400 other than the known `PUT .../shared-sync/storage/(decl_history_v1|audit_logs_v1)` 404 (bead `cng-3tx`);

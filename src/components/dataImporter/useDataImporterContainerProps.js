@@ -2,7 +2,7 @@
 
 import React, { useCallback, useRef, useState } from "react";
 
-import { pushAuditLog, IMPORT_AUX_COLUMN_IDS } from "@/lib/store.js";
+import { pushAuditLog, IMPORT_AUX_COLUMN_IDS, refreshDeclRowsFromServer } from "@/lib/store.js";
 import useDataImporterBaselineSnapshot from "@/components/dataImporter/useDataImporterBaselineSnapshot.js";
 import useDataImporterContainerWidth from "@/components/dataImporter/useDataImporterContainerWidth.js";
 import useDataImporterDuplicateWorkflow from "@/components/dataImporter/useDataImporterDuplicateWorkflow.js";
@@ -420,6 +420,10 @@ export default function useDataImporterContainerProps({
   });
 
   const handleReconcileApplied = useCallback(async () => {
+    // Đối chiếu ghi dấu trên máy chủ: phải nạp lại `decl_rows_v1` vào cache
+    // trước khi đọc lại danh sách, không thì thẻ "Cần đối chiếu lại" vẫn đếm
+    // theo dấu cũ trong bộ nhớ cho đến khi người dùng tự tải lại trang.
+    await refreshDeclRowsFromServer?.();
     await loadSavedRows?.({ bypassConfirm: true, preserveFilters: true });
   }, [loadSavedRows]);
 

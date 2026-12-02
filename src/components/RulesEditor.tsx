@@ -168,7 +168,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
       <div className="space-y-6">
         {mainTab === "active" && (
           <Card className="border-ds-border-subtle">
-            <CardContent className="p-6">
+            <CardContent>
           <div className="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
             <RuleSetList
               collection={collection}
@@ -257,7 +257,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
 
         {mainTab === "history" && (
           <Card className="border-ds-border-subtle">
-            <CardContent className="p-6">
+            <CardContent>
               <RulesHistoryPanel
                 entries={historyEntries}
                 loading={historyLoading}
@@ -276,7 +276,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
 
         {mainTab === "test" && (
           <Card className="border-ds-border-subtle">
-            <CardContent className="p-6">
+            <CardContent>
               <RulesTestWorkspacePanel workspace={testWorkspace} agencyOptions={agencyOptions} />
             </CardContent>
           </Card>

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   getDeclHistoryForRow,
@@ -142,6 +142,20 @@ export default function useDataImporterSessionController({
   const [searchRange, setSearchRange] = useState({ from: "", to: "" });
   const [rules, setRules] = useState(() => loadRules());
   const [rowSaveStatus, setRowSaveStatus] = useState({});
+
+  // Ghi lọc "Cần đối chiếu lại" lên URL để tải lại trang vẫn giữ lọc (R5.1, nghiệm thu E2).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    const onUrl = url.searchParams.get("needsReconcile") === "1";
+    if (filterNeedsReconcile === onUrl) return;
+    if (filterNeedsReconcile) {
+      url.searchParams.set("needsReconcile", "1");
+    } else {
+      url.searchParams.delete("needsReconcile");
+    }
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [filterNeedsReconcile]);
 
   const {
     rowHistoryExpanded,

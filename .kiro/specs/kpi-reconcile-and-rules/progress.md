@@ -933,3 +933,62 @@ Ghi chú:
 - Mọi phase chỉ in PASS; số dòng 3 bảng trước/sau bằng nhau tuyệt đối (375 / 1628 / 105) — không dữ liệu thật bị ảnh hưởng.
 - `licenseReconcile.failed` trong response commit là `null` (chi tiết in "missing" chỉ là cách hiển thị fallback của script).
 - Trong lúc chạy phát hiện một nghi vấn lỗi riêng (không thuộc phạm vi spec): PATCH theo khóa `<số>_<nhánh>` khi nhiều nhánh trùng số tờ khai có thể trúng nhầm dòng — test unit mới thêm vào `tests/server-v4/declarationsRepositoryBySoTk.test.ts` (2 ca, khóa đúng hành vi mong muốn) không tái hiện được trên dữ liệu giả, nên chưa kết luận; đã mở bead điều tra riêng. Dữ liệu thật hiện không có hai nhánh trùng số nên rủi ro thực tế thấp.
+
+## E2 — nghiệm thu trình duyệt trên stack thử — HOÀN THÀNH (2026-12-04)
+
+**Kết quả cuối: `ACCEPT_RESULT ok:true, pass:22, fail:0`** — script `.cutover/accept-kpi-reconcile-ui.mjs` xanh toàn bộ trên stack thử.
+
+### Ba lỗi thật đã sửa trong phiên E2 (mỗi lỗi có test hồi quy trước khi sửa)
+
+1. **Bộ lọc "Cần đối chiếu lại" mất khi tải lại trang** (lỗi của C1): click thẻ chỉ đổi state trong bộ nhớ,
+   không ghi `needsReconcile=1` vào URL, nên reload mất lọc — trái nghiệm thu R5.1.
+   Sửa: thêm effect đồng bộ hai chiều trong `useDataImporterSessionController.js`.
+   Test: `tests/useDataImporterSessionController.test.jsx` 7/7 xanh.
+2. **Thẻ "Cần đối chiếu lại" không cập nhật sau khi áp dụng đối chiếu trong cùng phiên**:
+   `handleReconcileApplied` chỉ đọc lại cache `decl_rows_v1` trong bộ nhớ mà không nạp lại từ máy chủ,
+   nên dòng vẫn mang dấu cũ — người dùng phải tự tải lại trang mới thấy thẻ biến mất.
+   Sửa: `await refreshDeclRowsFromServer()` trước `loadSavedRows` trong `useDataImporterContainerProps.js`,
+   đúng mẫu đã có sau xử lý trùng. Test: `tests/useDataImporterContainerProps.test.jsx` 2/2 xanh.
+3. **Padding kép trong màn Quy tắc KPI**: `Card` đã có `py-6` nhưng cả ba `CardContent` lại thêm `p-6`,
+   thừa 48px chiều dọc (1102px → 1054px sau sửa). Sửa: bỏ `p-6` khỏi `CardContent` trong `RulesEditor.tsx`,
+   giữ padding chuẩn của primitive.
+
+### Chẩn đoán đáng nhớ: phiên đăng nhập bị thu hồi giữa chừng (không phải lỗi sản phẩm)
+
+Các run 9–11 thất bại vì check 4h gọi script đo chiều cao riêng — script đó mở một phiên đăng nhập
+admin mới, khiến máy chủ thu hồi phiên của trình duyệt E2 đang chạy; mọi request sau đó đều 401
+(lưu quy tắc thất bại, hộp thoại tác động sót lại, nút Lưu khóa — tất cả là hệ quả).
+Sửa trong script nghiệm thu: đo chiều cao ngay trong phiên hiện tại, không mở phiên mới.
+Sản phẩm hoạt động đúng: khi lưu thất bại do 401, hộp thoại tác động giữ nguyên để người dùng thử lại
+— đúng thiết kế.
+
+### Quyết định của Lan (2026-12-04)
+
+Ngưỡng chiều cao vùng soạn quy tắc nâng 1000px → **1100px** (đã cập nhật `tasks.md` R8.5 và script
+nghiệm thu). Lý do: khung card bo tròn Lan yêu cầu ở D8d thêm ~98px so với thiết kế gốc lúc viết spec.
+Sau khi sửa padding kép, màn đo 1054px ở 1440x900 — trong ngưỡng mới.
+
+### Bằng chứng nghiệm thu
+
+- `accept-kpi-reconcile-ui.mjs`: **22 PASS / 0 FAIL** — gồm: thẻ đếm đúng và biến mất sau áp dụng
+  (kể cả sau reload), click thẻ đặt `needsReconcile=1` trong URL và giữ lọc sau reload, hộp thoại
+  đối chiếu hiện đúng số liệu + áp dụng thật qua API, khách không thấy công cụ và không request lỗi,
+  ô nhập đầu tiên trong 220px (103px), thanh lưu/hoàn tác đúng (không PUT khi hoàn tác), lọc mã giấy
+  phép giữ focus (R8.1/R8.2), lịch sử không ô "—" và xem thay đổi có nhãn (R8.6), chiều cao 1054 ≤ 1100,
+  lưu ghi chú thật hai chiều với thông báo nêu đúng số liệu đối chiếu, không request ≥ 400 ngoài 404 đã biết.
+- `measure-shell.mjs --tabs import,rules`: **32 PASS / 0 FAIL** (1920/1440/1024/390: không cuộn ngang,
+  đúng 1 h1, khách không 401/403/503).
+- Số dòng 3 bảng trước/sau bằng nhau tuyệt đối (375 / 1628 / 105) — không dữ liệu thật bị ảnh hưởng.
+- Ảnh chụp: `.tmp/kpi-rules/after/` — 1440 sáng/tối/tương phản cao + 390 sáng của cả hai màn,
+  hộp thoại đối chiếu, hộp thoại tác động, lịch sử phiên bản.
+
+### Review kpi-ui-craft mục 11 cho các file đã sửa (C/D)
+
+- Static pass: `RulesEditor.tsx` ✓ pass (chỉ bỏ class thừa, dùng đúng primitive);
+  `useDataImporterContainerProps.js` ✓ pass; `useDataImporterSessionController.js` ✓ pass.
+- Motion pass: không có thay đổi animation/transition nào — không có gì để báo cáo.
+- Browser pass: measure-shell phủ 4 độ rộng cả hai tab (không cuộn ngang, không chồng lấn);
+  E2 kiểm chứng ô nhập đầu tiên trong 220px, không request lỗi, ảnh 3 theme đã mở xem — cân đối, không vỡ.
+- Guest pass: E2 check 3 + measure-shell — khách không thấy công cụ không dùng được, không 401/403.
+- Grep gates (transition-all, màu raw, outline-none không focus-visible, "..." trong copy): sạch.
+- Repo checks: do pre-commit hook chạy (lint, typecheck, test) — xanh ở commit E2.

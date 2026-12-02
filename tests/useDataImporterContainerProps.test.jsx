@@ -12,6 +12,15 @@ vi.mock("@/lib/store.js", async (importOriginal) => {
   };
 });
 
+vi.mock("@/lib/storageClient.js", async (importOriginal) => {
+  const actual = await importOriginal();
+
+  return {
+    ...actual,
+    refreshSharedKeys: vi.fn(() => Promise.resolve()),
+  };
+});
+
 vi.mock("@/components/dataImporter/useDataImporterBaselineSnapshot.js", () => ({
   default: vi.fn(),
 }));
@@ -49,6 +58,7 @@ import createDataImporterDialogProps from "@/components/dataImporter/dataImporte
 import createDataImporterListProps from "@/components/dataImporter/dataImporterListProps.js";
 import useDataImporterBaselineSnapshot from "@/components/dataImporter/useDataImporterBaselineSnapshot.js";
 import useDataImporterContainerProps from "@/components/dataImporter/useDataImporterContainerProps.js";
+import { refreshSharedKeys } from "@/lib/storageClient.js";
 import useDataImporterContainerWidth from "@/components/dataImporter/useDataImporterContainerWidth.js";
 import useDataImporterDuplicateWorkflow from "@/components/dataImporter/useDataImporterDuplicateWorkflow.js";
 import useDataImporterResultsSurface from "@/components/dataImporter/useDataImporterResultsSurface.jsx";
@@ -352,5 +362,28 @@ describe("useDataImporterContainerProps", () => {
       hasRows: false,
       resultsPanelProps: { section: "results" },
     });
+  });
+
+  it("reconcile xong phai nap lai decl_rows_v1 tu may chu truoc khi doc lai dong", async () => {
+    const props = createProps();
+    renderHook(() => useDataImporterContainerProps(props));
+
+    const listArgs = createDataImporterListProps.mock.calls[0][0];
+    const loadSavedRows = useDataImporterSessionController.mock.results[0].value.loadSavedRows;
+    const calls = [];
+    refreshSharedKeys.mockImplementation(() => {
+      calls.push("refreshSharedKeys");
+      return Promise.resolve();
+    });
+    loadSavedRows.mockImplementation(() => {
+      calls.push("loadSavedRows");
+      return Promise.resolve(true);
+    });
+
+    await listArgs.onReconcileApplied();
+
+    expect(refreshSharedKeys.mock.calls[0]?.[0]).toEqual(["decl_rows_v1"]);
+    expect(loadSavedRows).toHaveBeenCalled();
+    expect(calls).toEqual(["refreshSharedKeys", "loadSavedRows"]);
   });
 });
