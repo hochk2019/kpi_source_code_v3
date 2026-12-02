@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-12-02 (D2 spec kpi-reconcile-and-rules dong: bo cuc moi man Quy tac KPI — danh sach bo quy tac, thong tin chung, bang nhom, bead cng-6y3v.13)
+Last reconciled: 2026-12-02 (D3 spec kpi-reconcile-and-rules dong: muc Giay phep va Thuong C/O sua truc tiep kem dong dem to khai bi loai tru, bead cng-6y3v.14)
 
 This file is the canonical source of truth for unfinished work in this repo.
 

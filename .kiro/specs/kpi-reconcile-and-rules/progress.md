@@ -3,6 +3,36 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - D3 done (bead cng-6y3v.14)
+
+- Goal: hai khu vuc moi "Giay phep" va "Thuong C/O" luon sua duoc truc tiep (bo nut but chi),
+  kem dong dem to khai dang co ma bi loai tru (R6.1, R6.7, design 7.2).
+- Cai dat:
+  - RuleLicenseSection.jsx (moi): diem mac dinh, ma loai tru (CodeMultiSelect giu nguyen
+    agencies khi doi codes), LicensePointTable, AgencyExcludeEditor, dong dem
+    "N to khai dang co ma bi loai tru · Xem trong To khai" (link ?tab=import&importTab=list)
+    chi hien khi N > 0.
+  - RuleBonusSection.jsx (moi): checkbox "Bat" (goi onRuleChange voi bonuses.co.enabled), o
+    diem moi to khai va moi dong, tooltip chu thich dong C/O.
+  - RulesEditor.tsx: bo render ConfigTabsPanel (phan cua no da nam o RuleGroupsTable + hai
+    section); tinh excludedDeclarationsCount tu getData() (licenseExcludedCodes.length > 0).
+  - rulesEditorCopy.js: chu moi cho hai section; controls token refresh: AgencyExcludeEditor,
+    LicensePointTable, CodeMultiSelect (text-gray-* -> text-ds-text-secondary,
+    hover:bg-white/text-red-600 -> ds tokens).
+- Verify:
+  - 8 file test lien quan: Tests 32 passed (32) — truoc do do dung (2 file moi chua ton tai).
+  - pnpm run typecheck:frontend: exit 0.
+  - pnpm lint: exit 0 — 0 loi, 22 canh bao fast-refresh co san tu truoc.
+  - grep mau tho/backdrop-blur tren 5 file cua task (2 section + 3 controls): trong (GREP=1).
+- Quyet dinh ky thuat:
+  - ConfigTabsPanel va test cua no duoc giu nguyen (khong render nua) cho den D5 xoa — tranh
+    sua test chet; viec "chuyen" la chuyen UI soan thao sang section moi, controls dung chung.
+  - Dong dem luon hien cho moi bo quy tac dang mo (khong phan biet active set) vi no dem theo
+    du lieu to khai, khong theo bo quy tac — ghi nhan khac nhe so voi cau chu R6.7; bang test
+    cua task chi doi so va link.
+  - customPoints cua card cu khong co trong bang mau 7.2 va khong co test nao trong task —
+    LicensePointTable chi quan ly codePoints (nhu truoc), khong them UI moi cho customPoints.
+
 ## 2026-12-02 - D2 done (bead cng-6y3v.13)
 
 - Goal: bo cuc moi cua man Quy tac KPI — danh sach bo quy tac ben trai (o man hep la mot o chon),

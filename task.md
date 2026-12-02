@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec kpi-reconcile-and-rules: task D3 xong (cng-6y3v.14)
+
+- Done: khu vực Giấy phép và Thưởng C/O luôn sửa được trực tiếp (không nút bút chì), gồm dòng đếm tờ khai đang có mã bị loại trừ kèm link sang màn Tờ khai; RulesEditor thôi dùng ConfigTabsPanel (chờ D5 xóa).
+- Verify: 8 file test 32/32 xanh (đỏ đúng trước cài đặt); typecheck:frontend exit 0; lint exit 0 (0 lỗi, 22 cảnh báo có sẵn); grep màu thô/backdrop-blur trên 5 file của task rỗng.
+- Risk: thấp — ConfigTabsPanel còn file và test cũ vẫn xanh nhưng không được render; dòng đếm hiện cho mọi bộ đang mở (đếm theo dữ liệu, không theo bộ quy tắc).
+- Decision: giữ nguyên ConfigTabsPanel đến D5; đếm theo licenseExcludedCodes của dữ liệu đúng bảng test task; token refresh 3 control theo yêu cầu. Chi tiết ở progress.md.
+- Next: task D4 — thanh lưu, hộp thoại thay đổi/tác động và thông báo lưu thật (design 7.4, HIGH).
+
 ## 2026-12-02 — Spec kpi-reconcile-and-rules: task D2 xong (cng-6y3v.13)
 
 - Done: bố cục mới màn Quy tắc KPI — danh sách bộ quy tắc bên trái (màn hẹp thành ô chọn), thông tin chung gọn (tên, ghi chú, ngày áp dụng dạng chọn ngày, dòng phiên bản), bảng nhóm loại hình sửa trực tiếp với bảng chọn mã và hộp bậc; toàn bộ chữ mới trong rulesEditorCopy.js.

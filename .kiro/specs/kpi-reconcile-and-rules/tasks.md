@@ -333,7 +333,7 @@ Before D1: open the screen at 1440 and 390, light and dark, and save "before" sc
     `git grep -nE "bg-(white|gray|blue|slate)|text-(gray|blue|slate)|backdrop-blur|transition-all" -- src/components/RulesEditor.tsx src/components/rules-editor/RuleSetList.jsx src/components/rules-editor/RulesGeneralInfoPanel.jsx src/components/rules-editor/RuleGroupsTable.jsx`
     prints nothing.
 
-- [ ] **D3 Licence and C/O sections** (R6.1, R6.7). Difficulty MEDIUM.
+- [x] **D3 Licence and C/O sections** (R6.1, R6.7). Difficulty MEDIUM.
   - Files: `RuleLicenseSection.jsx`, `RuleBonusSection.jsx`, `controls/LicensePointTable.jsx`,
     `controls/AgencyExcludeEditor.jsx`, `controls/CodeMultiSelect.jsx` (tokens); tests.
   - Steps: move the editing parts of `ConfigLicenseCard` and `ConfigBonusCard`
