@@ -41,6 +41,10 @@ export const API_V4_ROUTES = Object.freeze({
   hqAgencies: Object.freeze({
     history: '/api/v4/hq-agencies/history',
   }),
+  declarations: Object.freeze({
+    reconcilePreview: '/api/v4/declarations/reconcile/preview',
+    reconcile: '/api/v4/declarations/reconcile',
+  }),
   mstAssignments: Object.freeze({
     batch: '/api/v4/mst-assignments/batch',
     companySync: '/api/v4/mst-assignments/company-sync',
