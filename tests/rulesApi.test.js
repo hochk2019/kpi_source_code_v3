@@ -49,6 +49,12 @@ describe('createRulesApi', () => {
     expect(request).toHaveBeenLastCalledWith('POST', '/api/v4/kpi-rules/collection/restore', { collection });
   });
 
+  it('xem trước đối chiếu theo bản nháp: POST reconcile-preview kèm bộ quy tắc nháp (design 7.4)', async () => {
+    const { api, request } = setup();
+    await api.previewReconcile('rule x', ruleSet);
+    expect(request).toHaveBeenCalledWith('POST', '/api/v4/kpi-rules/sets/rule%20x/reconcile-preview', { ruleSet });
+  });
+
   it('không bắt lỗi của request', async () => {
     const request = vi.fn(async () => { throw new Error('Máy chủ gặp lỗi khi lưu. Vui lòng thử lại sau.'); });
     await expect(createRulesApi({ request }).activateRuleSet('rule-x')).rejects.toThrow('Máy chủ gặp lỗi khi lưu. Vui lòng thử lại sau.');

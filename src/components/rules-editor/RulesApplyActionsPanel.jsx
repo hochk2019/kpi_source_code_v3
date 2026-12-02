@@ -4,10 +4,8 @@ import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 
 export default function RulesApplyActionsPanel({
-  applyNow,
   isReadOnly,
   canDeleteRule,
-  onApplyNowChange,
   onSave,
   onReset,
   onExportCurrentRule,
@@ -22,18 +20,6 @@ export default function RulesApplyActionsPanel({
   return (
     <div className="space-y-3 rounded border p-3">
       <div className="font-semibold">Áp dụng</div>
-
-      <div className="grid gap-4 md:grid-cols-3">
-        <label className="mt-6 inline-flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={applyNow}
-            onChange={(event) => onApplyNowChange(event.target.checked)}
-            disabled={isReadOnly}
-          />
-          Tính lại KPI cho dữ liệu từ ngày này sau khi lưu
-        </label>
-      </div>
 
       <div className="flex flex-wrap gap-2">
         <Button onClick={onSave} disabled={isReadOnly}>

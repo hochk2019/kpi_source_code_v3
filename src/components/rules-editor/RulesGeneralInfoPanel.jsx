@@ -53,7 +53,7 @@ export default function RulesGeneralInfoPanel({
             value={rule.applyFrom || ""}
             onChange={(event) => onRuleChange({ ...rule, applyFrom: event.target.value })}
             disabled={isReadOnly}
-            className="rounded-md border border-ds-border-strong bg-ds-surface px-2 py-1.5 text-sm text-ds-text-primary"
+            className="rounded-md border border-ds-border-strong bg-ds-surface-card px-2 py-1.5 text-sm text-ds-text-primary"
           />
         </div>
         <div className="text-xs text-ds-text-secondary">

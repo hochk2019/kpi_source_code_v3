@@ -48,6 +48,55 @@ export const RULE_BONUS_SECTION = {
   perLine: "Mỗi dòng",
 };
 
+export const RULE_SAVE_BAR = {
+  noChanges: "Chưa có thay đổi",
+  changesCount: (n) => `${n} thay đổi chưa lưu`,
+  viewChanges: "Xem thay đổi",
+  undo: "Hoàn tác",
+  save: "Lưu",
+  more: "Thao tác khác",
+  exportCurrent: "Xuất bộ đang mở",
+  importCurrent: "Nhập vào bộ đang mở",
+  exportAll: "Xuất quy tắc (sao lưu)",
+  importAll: "Khôi phục từ file sao lưu",
+  delete: "Xóa bộ quy tắc",
+};
+
+export const RULE_CHANGES_DIALOG = {
+  title: "Thay đổi chưa lưu",
+  colField: "Mục",
+  colBefore: "Trước",
+  colAfter: "Sau",
+  empty: "Không có thay đổi nào.",
+  close: "Đóng",
+};
+
+export const RULE_IMPACT_DIALOG = {
+  title: "Xem tác động trước khi lưu",
+  description: "KPI tính trên các tờ khai đang có trong trình duyệt, theo bộ đã lưu và bản đang sửa.",
+  byStaff: "Theo nhân viên",
+  byTeam: "Theo tổ",
+  colName: "Nhân viên",
+  colTeam: "Tổ",
+  colCount: "Số tờ",
+  colBefore: "Trước",
+  colAfter: "Sau",
+  colDiff: "Chênh lệch",
+  noRows: "Chưa có tờ khai nào trong trình duyệt.",
+  previewLoading: "Đang xem trước phần đối chiếu giấy phép…",
+  back: "Quay lại",
+  confirm: "Lưu và áp dụng",
+};
+
+export function formatRuleNumber(value) {
+  return String(value ?? 0).replace(".", ",");
+}
+
+export function formatRuleDiff(value) {
+  const text = formatRuleNumber(value);
+  return value > 0 ? `+${text}` : text;
+}
+
 export function formatRuleDateOnly(value) {
   if (!value) return "—";
   const date = new Date(value);

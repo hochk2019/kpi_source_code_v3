@@ -405,3 +405,164 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
     });
   });
 });
+
+// spec kpi-reconcile-and-rules task D4 (design 7.4): luồng Lưu mới — hộp thoại tác động cho bộ đang áp dụng,
+// thông báo dựng từ kết quả đối chiếu máy chủ trả về, hỏi trước khi bỏ thay đổi chưa lưu.
+describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
+  const RULES_KEY = "kpi_rules_v2";
+  const ruleSet = (id, name, version) => ({ ...rulesModule.DEFAULT_RULES, id, name, version });
+  const seedCollection = () => ({ version: 2, activeId: "rule-v2", sets: [ruleSet("rule-v2", "Rule v2", 3), ruleSet("rule-x", "Rule X", 1)] });
+  const alerts = () => appDialogAlertMock.mock.calls.map(([text]) => String(text));
+  const RECONCILED = { changed: 4, stamped: 6, alreadyCurrent: 20, failed: null };
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    clearStorageCache();
+    updateCachedItem(RULES_KEY, seedCollection());
+    vi.stubGlobal("fetch", vi.fn(async (url) => {
+      if (String(url).includes(`/api/v4/shared-sync/storage/${RULES_KEY}`)) {
+        const raw = getItem(RULES_KEY);
+        return { ok: true, json: async () => ({ raw, value: raw ? JSON.parse(raw) : null }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    }));
+    appDialogAlertMock.mockReset().mockResolvedValue(undefined);
+    appDialogConfirmMock.mockReset().mockResolvedValue(true);
+    vi.spyOn(rulesModule, "fetchRulesHistoryFromServer").mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    clearStorageCache();
+  });
+
+  async function renderWorkflow(data = []) {
+    const view = renderHook(() => useRulesEditorWorkflow({ canEdit: true, currentUser: { username: "admin" }, data }));
+    await act(async () => {});
+    return view;
+  }
+
+  // Máy chủ giả: lưu xong thì cache có phiên bản mới (như applyServerCollection), trả kèm licenseReconcile.
+  function mockSave(licenseReconcile) {
+    return vi.spyOn(rulesModule, "saveRules").mockImplementation(async (rule) => {
+      const current = JSON.parse(getItem(RULES_KEY));
+      const saved = { ...rule, version: (rule.version ?? 0) + 1 };
+      updateCachedItem(RULES_KEY, { ...current, sets: current.sets.map((entry) => (entry.id === rule.id ? saved : entry)) });
+      return { ruleSet: saved, licenseReconcile };
+    });
+  }
+
+  it("chưa sửa gì: 0 thay đổi; sửa 3 trường: 3 thay đổi; lưu xong về 0", async () => {
+    mockSave(null);
+    const { result } = await renderWorkflow();
+    expect(result.current.changeCount).toBe(0);
+
+    act(() => result.current.updateRule((prev) => ({ ...prev, name: "Rule v2 mới", description: "Ghi chú mới", applyFrom: "2026-11-01" })));
+    expect(result.current.changeCount).toBe(3);
+    expect(result.current.changes.map((entry) => entry.label)).toEqual(["Tên", "Ghi chú", "Áp dụng từ ngày"]);
+
+    await act(async () => { await result.current.handleSave(); });
+    expect(result.current.changeCount).toBe(0);
+  });
+
+  it("Lưu bộ đang áp dụng: mở hộp thoại tác động, xem trước đối chiếu với bản nháp, chưa gọi saveRules", async () => {
+    const saveRules = mockSave(RECONCILED);
+    const preview = vi.spyOn(rulesModule, "previewRuleReconcile").mockResolvedValue({ summary: RECONCILED, sample: [], willChange: 4 });
+    const { result } = await renderWorkflow([{ loai_hinh: "A11", num_items: 2, nhan_vien: "An", team: "T1" }]);
+    act(() => result.current.updateRule((prev) => ({ ...prev, applyFrom: "2026-11-01" })));
+
+    await act(async () => { await result.current.requestSave(); });
+
+    expect(result.current.impactDialog.open).toBe(true);
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect(preview).toHaveBeenCalledWith(expect.objectContaining({ id: "rule-v2", applyFrom: "2026-11-01" }));
+    expect(result.current.impactDialog.preview).toEqual({ status: "ready", data: { summary: RECONCILED, sample: [], willChange: 4 }, error: "" });
+    expect(result.current.impactDialog.impact.byStaff[0]).toMatchObject({ name: "An", team: "T1", count: 1 });
+    expect(saveRules).not.toHaveBeenCalled();
+
+    await act(async () => { await result.current.handleSave(); });
+    expect(saveRules).toHaveBeenCalledTimes(1);
+    expect(saveRules).toHaveBeenCalledWith(expect.objectContaining({ id: "rule-v2" }), expect.objectContaining({ actor: "admin", setAsDefault: true, returnResult: true }));
+    expect(result.current.impactDialog.open).toBe(false);
+  });
+
+  it("xem trước lỗi: hộp thoại giữ câu lý do và vẫn lưu được", async () => {
+    const saveRules = mockSave(RECONCILED);
+    vi.spyOn(rulesModule, "previewRuleReconcile").mockRejectedValue(new Error("Máy chủ đang bận."));
+    const { result } = await renderWorkflow();
+    act(() => result.current.updateRule((prev) => ({ ...prev, applyFrom: "2026-11-01" })));
+
+    await act(async () => { await result.current.requestSave(); });
+    expect(result.current.impactDialog.open).toBe(true);
+    expect(result.current.impactDialog.preview).toEqual({ status: "error", data: null, error: "Máy chủ đang bận." });
+
+    await act(async () => { await result.current.handleSave(); });
+    expect(saveRules).toHaveBeenCalledTimes(1);
+  });
+
+  it("máy chủ đối chiếu xong: báo số tờ đã đối chiếu từ ngày áp dụng và số tờ đổi giấy phép", async () => {
+    mockSave(RECONCILED);
+    const { result } = await renderWorkflow();
+    act(() => result.current.updateRule((prev) => ({ ...prev, applyFrom: "2026-11-01" })));
+    await act(async () => { await result.current.handleSave(); });
+    expect(alerts()).toEqual(["Đã lưu bộ quy tắc Rule v2. Đã đối chiếu lại 30 tờ khai từ 01/11/2026, 4 tờ đổi số giấy phép."]);
+  });
+
+  it("không có ngày áp dụng: câu bỏ phần từ ngày", async () => {
+    mockSave(RECONCILED);
+    const { result } = await renderWorkflow();
+    act(() => result.current.updateRule((prev) => ({ ...prev, applyFrom: "", description: "x" })));
+    await act(async () => { await result.current.handleSave(); });
+    expect(alerts()).toEqual(["Đã lưu bộ quy tắc Rule v2. Đã đối chiếu lại 30 tờ khai, 4 tờ đổi số giấy phép."]);
+  });
+
+  it("đối chiếu lỗi: câu nói rõ và chỉ công cụ Đối chiếu lại kỳ này", async () => {
+    mockSave({ changed: 0, stamped: 0, alreadyCurrent: 0, failed: "Mất kết nối cơ sở dữ liệu." });
+    const { result } = await renderWorkflow();
+    act(() => result.current.updateRule((prev) => ({ ...prev, description: "x" })));
+    await act(async () => { await result.current.handleSave(); });
+    expect(alerts()).toEqual([
+      "Đã lưu bộ quy tắc Rule v2, nhưng chưa đối chiếu lại được giấy phép: Mất kết nối cơ sở dữ liệu. Vào Tờ khai › Công cụ › Đối chiếu lại kỳ này.",
+    ]);
+  });
+
+  it("bộ không đang áp dụng: lưu thẳng không mở hộp thoại, câu chỉ báo đã lưu", async () => {
+    const saveRules = mockSave(null);
+    const preview = vi.spyOn(rulesModule, "previewRuleReconcile");
+    const { result } = await renderWorkflow();
+    await act(async () => { await result.current.handleSelectTab("rule-x"); });
+    act(() => result.current.updateRule((prev) => ({ ...prev, description: "x" })));
+
+    await act(async () => { await result.current.requestSave(); });
+
+    expect(result.current.impactDialog.open).toBe(false);
+    expect(preview).not.toHaveBeenCalled();
+    expect(saveRules).toHaveBeenCalledWith(expect.objectContaining({ id: "rule-x" }), expect.objectContaining({ setAsDefault: false }));
+    expect(alerts()).toEqual(["Đã lưu bộ quy tắc Rule X."]);
+  });
+
+  it("đổi sang bộ khác khi còn 3 thay đổi chưa lưu: hỏi Bỏ 3 thay đổi chưa lưu?, chọn Ở lại thì giữ nguyên", async () => {
+    const { result } = await renderWorkflow();
+    act(() => result.current.updateRule((prev) => ({ ...prev, name: "Tên mới", description: "Ghi chú", applyFrom: "2026-11-01" })));
+    appDialogConfirmMock.mockResolvedValueOnce(false);
+
+    await act(async () => { await result.current.handleSelectTab("rule-x"); });
+
+    expect(appDialogConfirmMock).toHaveBeenCalledWith(
+      "Bỏ 3 thay đổi chưa lưu?",
+      expect.objectContaining({ confirmLabel: "Bỏ thay đổi", cancelLabel: "Ở lại" }),
+    );
+    expect(result.current.activeTab).toBe("rule-v2");
+    expect(result.current.changeCount).toBe(3);
+  });
+
+  it("rời trang khi còn thay đổi chưa lưu: chặn beforeunload", async () => {
+    const { result } = await renderWorkflow();
+    act(() => result.current.updateRule((prev) => ({ ...prev, description: "x" })));
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+});

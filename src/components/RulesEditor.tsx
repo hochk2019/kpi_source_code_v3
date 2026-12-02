@@ -3,7 +3,8 @@ import { t } from '@/lib/i18n.js';
 
 import { Card, CardContent } from "@/components/ui/card.tsx";
 
-import RulesApplyActionsPanel from "@/components/rules-editor/RulesApplyActionsPanel.jsx";
+import RuleImpactDialog from "@/components/rules-editor/RuleImpactDialog.jsx";
+import RuleSaveBar from "@/components/rules-editor/RuleSaveBar.jsx";
 import RulesGeneralInfoPanel from "@/components/rules-editor/RulesGeneralInfoPanel.jsx";
 import RulesHistoryPanel from "@/components/rules-editor/RulesHistoryPanel.jsx";
 import RulesSimulationPanel from "@/components/rules-editor/RulesSimulationPanel.jsx";
@@ -44,10 +45,14 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
   const agencyCatalog = useAgencyCatalog();
   const {
     activeTab,
-    applyNow,
+    changeCount,
+    changes,
+    closeImpactDialog,
     collection,
     currentVersion,
-    dirty,
+    impactDialog,
+    requestSave,
+    saving,
     expandedHistoryId,
     exportAllRules,
     exportCurrentRule,
@@ -71,7 +76,6 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     rule,
     runSimulation,
     savedVersion,
-    setApplyNow,
     setExpandedHistoryId,
     simError,
     simResult,
@@ -156,7 +160,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
             <RuleSetList
               collection={collection}
               activeTab={activeTab}
-              unsaved={dirty || savedVersion === null}
+              unsaved={changeCount > 0 || savedVersion === null}
               isReadOnly={isReadOnly}
               isDefaultRule={isDefaultRule}
               onSelectTab={handleSelectTab}
@@ -208,18 +212,27 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 onRunSimulation={runSimulation}
               />
 
-              <RulesApplyActionsPanel
-                applyNow={applyNow}
+              <RuleSaveBar
+                changes={changes}
                 isReadOnly={isReadOnly}
+                saving={saving}
                 canDeleteRule={collection.sets.length > 1}
-                onApplyNowChange={setApplyNow}
-                onSave={handleSave}
+                onSave={requestSave}
                 onReset={handleReset}
                 onExportCurrentRule={exportCurrentRule}
                 onImportCurrentRule={importCurrentRule}
                 onExportAllRules={exportAllRules}
                 onImportAllRules={importAllRules}
                 onDeleteRule={handleDeleteRule}
+              />
+              <RuleImpactDialog
+                open={impactDialog.open}
+                saving={saving}
+                impact={impactDialog.impact}
+                preview={impactDialog.preview}
+                applyFrom={rule.applyFrom}
+                onClose={closeImpactDialog}
+                onConfirm={handleSave}
               />
             </div>
           </div>

@@ -42,7 +42,10 @@ export function createKpiRulesFakeServer({ initial = createDefaultRuleCollection
     state.collection.sets = state.collection.sets.map((entry) => (entry.id === id ? ruleSet : entry));
     if (body.setAsDefault) state.collection.activeId = id;
     record(ruleSet, body.action ?? 'save');
-    return result(ruleSet);
+    const response = result(ruleSet);
+    // licenseReconcile chỉ có khi test đặt state.licenseReconcile (B4: PUT bộ đang áp dụng trả kết quả đối chiếu).
+    if (state.licenseReconcile !== undefined) response.body.data.licenseReconcile = clone(state.licenseReconcile);
+    return response;
   }
 
   function remove(id, expectedVersion) {

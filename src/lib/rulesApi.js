@@ -23,5 +23,9 @@ export function createRulesApi({ request = requestV4Json } = {}) {
     restoreRuleCollection(collection) {
       return request('POST', API_V4_ROUTES.rules.collectionRestore, { collection });
     },
+    // Chỉ đọc: máy chủ tính phần đối chiếu giấy phép nếu lưu bản nháp này (design 7.4, route của B4).
+    previewReconcile(ruleId, ruleSet) {
+      return request('POST', `${setPath(ruleId)}/reconcile-preview`, { ruleSet });
+    },
   };
 }

@@ -16,7 +16,6 @@ describe("RulesApplyActionsPanel", () => {
 
   it("updates apply inputs and forwards action callbacks", () => {
     const handleRuleChange = vi.fn();
-    const handleApplyNowChange = vi.fn();
     const handleSave = vi.fn();
     const handleReset = vi.fn();
     const handleExportCurrentRule = vi.fn();
@@ -26,11 +25,9 @@ describe("RulesApplyActionsPanel", () => {
     render(
       <RulesApplyActionsPanel
         rule={{ applyFrom: "2026-03-01" }}
-        applyNow={false}
         isReadOnly={false}
         canDeleteRule={true}
         onRuleChange={handleRuleChange}
-        onApplyNowChange={handleApplyNowChange}
         onSave={handleSave}
         onReset={handleReset}
         onExportCurrentRule={handleExportCurrentRule}
@@ -41,14 +38,12 @@ describe("RulesApplyActionsPanel", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
     fireEvent.click(screen.getByRole("button", { name: "Khôi phục bản đã lưu" }));
     fireEvent.click(screen.getByRole("button", { name: "Xuất bộ đang mở" }));
     fireEvent.click(screen.getByRole("button", { name: "Xuất quy tắc (sao lưu)" }));
     fireEvent.click(screen.getByRole("button", { name: "Xóa bộ quy tắc" }));
 
-    expect(handleApplyNowChange).toHaveBeenCalledWith(true);
     expect(handleSave).toHaveBeenCalledTimes(1);
     expect(handleReset).toHaveBeenCalledTimes(1);
     expect(handleExportCurrentRule).toHaveBeenCalledTimes(1);
@@ -63,11 +58,9 @@ describe("RulesApplyActionsPanel", () => {
     const { rerender } = render(
       <RulesApplyActionsPanel
         rule={{ applyFrom: "" }}
-        applyNow={false}
         isReadOnly={false}
         canDeleteRule={false}
         onRuleChange={vi.fn()}
-        onApplyNowChange={vi.fn()}
         onSave={vi.fn()}
         onReset={vi.fn()}
         onExportCurrentRule={vi.fn()}
@@ -94,11 +87,9 @@ describe("RulesApplyActionsPanel", () => {
     rerender(
       <RulesApplyActionsPanel
         rule={{ applyFrom: "" }}
-        applyNow={false}
         isReadOnly={true}
         canDeleteRule={true}
         onRuleChange={vi.fn()}
-        onApplyNowChange={vi.fn()}
         onSave={vi.fn()}
         onReset={vi.fn()}
         onExportCurrentRule={vi.fn()}

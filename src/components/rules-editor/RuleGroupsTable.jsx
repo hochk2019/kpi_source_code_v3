@@ -98,7 +98,7 @@ export default function RuleGroupsTable({
                       </PopoverContent>
                     </Popover>
                   ) : (
-                    <span className="text-ds-text-tertiary">—</span>
+                    <span className="text-ds-text-muted">—</span>
                   )}
                 </td>
               </tr>

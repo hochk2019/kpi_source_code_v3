@@ -16,9 +16,17 @@ import {
   saveRules,
   setDefaultRule,
   computeKPI,
+  previewRuleReconcile,
 } from "@/lib/rules.js";
 import { RULES_KEY } from "@/lib/store.js";
 import { refreshSharedKeys } from "@/lib/storageClient.js";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
+import { diffRuleSets } from "@/components/rules-editor/model/ruleDiff.js";
+import { summarizeRuleImpact } from "@/components/rules-editor/model/ruleImpact.js";
+import {
+  buildDiscardChangesQuestion,
+  buildRuleSaveMessage,
+} from "@/components/rules-editor/model/ruleSaveMessage.js";
 
 function downloadJson(filename, payload) {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -38,7 +46,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   const [collection, setCollection] = useState(() => loadRuleSets());
   const [activeTab, setActiveTab] = useState(collection.activeId);
   const [rule, setRule] = useState(() => loadRules(collection.activeId));
-  const [applyNow, setApplyNow] = useState(false);
   const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(false);
   useEffect(() => {
@@ -114,7 +121,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     }
 
     setRule(loadRules(tabId));
-    setApplyNow(false);
     setDirty(false);
   }, [version, activeTab]);
 
@@ -158,6 +164,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     setHistoryReloadToken((token) => token + 1);
   }, []);
 
+  // `version` đổi sau mỗi lần lưu/nạp lại: bản đã lưu phải đọc lại từ cache, nếu không số thay đổi sẽ sai sau khi lưu.
   const savedSnapshot = useMemo(() => {
     try {
       return rule?.id ? loadRules(rule.id) : null;
@@ -165,7 +172,25 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
       console.warn("Không thể đọc snapshot bộ quy tắc hiện tại", error);
       return null;
     }
-  }, [rule?.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- version đánh dấu cache đã đổi sau khi lưu/nạp lại, phải đọc lại
+  }, [rule?.id, version]);
+
+  const changes = useMemo(() => (savedSnapshot ? diffRuleSets(savedSnapshot, rule) : []), [savedSnapshot, rule]);
+  const changeCount = changes.length;
+  // Rời trang (tải lại, đóng tab) khi còn thay đổi chưa lưu: trình duyệt hỏi lại.
+  useUnsavedChangesGuard({ dirty: changeCount > 0 && !isReadOnly });
+
+  const [impactOpen, setImpactOpen] = useState(false);
+  const [impactPreview, setImpactPreview] = useState({ status: "idle", data: null, error: "" });
+  const previewRequestRef = useRef(0);
+  const impact = useMemo(
+    () => (impactOpen ? summarizeRuleImpact(data, savedSnapshot, rule, computeKPI) : null),
+    [impactOpen, data, savedSnapshot, rule]
+  );
+  const impactDialog = useMemo(
+    () => ({ open: impactOpen, impact, preview: impactPreview }),
+    [impactOpen, impact, impactPreview]
+  );
 
   const currentVersion = Number.isFinite(Number(rule?.version)) ? Number(rule.version) : null;
   const savedVersion = Number.isFinite(Number(savedSnapshot?.version))
@@ -256,7 +281,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
 
     const restored = outcome.value;
     setVersion((prev) => prev + 1);
-    setApplyNow(false);
     setDirty(false);
     setExpandedHistoryId(null);
     toast.success(`Đã khôi phục phiên bản ${restored.version} của ${restored.name}.`);
@@ -265,18 +289,19 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   const handleSelectTab = useCallback(async (ruleId) => {
     if (ruleId === activeTab) return;
 
-    if (dirty && !isReadOnly) {
-      const proceed = await confirm(
-        "Bạn có thay đổi chưa lưu. Chuyển sang bộ quy tắc khác sẽ bỏ các thay đổi này. Bạn có chắc chắn?"
-      );
+    if (changeCount > 0 && !isReadOnly) {
+      const proceed = await confirm(buildDiscardChangesQuestion(changeCount), {
+        confirmLabel: "Bỏ thay đổi",
+        cancelLabel: "Ở lại",
+        variant: "destructive",
+      });
       if (!proceed) return;
     }
 
     setActiveTab(ruleId);
     setRule(loadRules(ruleId));
-    setApplyNow(false);
     setDirty(false);
-  }, [activeTab, dirty, isReadOnly, confirm]);
+  }, [activeTab, changeCount, isReadOnly, confirm]);
 
   const updateRule = useCallback((updater) => {
     setRule((prev) => {
@@ -286,18 +311,18 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     setDirty(true);
   }, []);
 
+  // Ghi thật lên máy chủ ("Lưu và áp dụng" của hộp thoại tác động, hoặc "Lưu" của bộ không đang áp dụng).
   const handleSave = useCallback(async () => {
     if (isReadOnly) {
       await alert("Bạn không có quyền chỉnh sửa quy tắc KPI.");
       return;
     }
 
-    const recalcFrom = applyNow && rule.applyFrom ? rule.applyFrom : "";
     const outcome = await runWrite(() =>
       saveRules(rule, {
         actor,
-        recalcFrom,
         setAsDefault: collection.activeId === rule.id,
+        returnResult: true,
       })
     );
     if (!outcome) return;
@@ -307,17 +332,50 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
       return;
     }
 
+    setImpactOpen(false);
     setExpandedHistoryId(null);
     setVersion((prev) => prev + 1);
     await alert(
-      `Đã lưu bộ quy tắc ${rule.name}${recalcFrom ? ` và tính lại KPI từ ${recalcFrom}` : ""}.`
+      buildRuleSaveMessage({
+        name: rule.name,
+        licenseReconcile: outcome.value?.licenseReconcile ?? null,
+        applyFrom: rule.applyFrom,
+      })
     );
-  }, [actor, applyNow, collection.activeId, isReadOnly, rule, alert, runWrite]);
+  }, [actor, collection.activeId, isReadOnly, rule, alert, runWrite]);
+
+  // Nút "Lưu": bộ đang áp dụng thì mở hộp thoại tác động và xem trước đối chiếu trên máy chủ; bộ khác thì lưu thẳng.
+  const requestSave = useCallback(async () => {
+    if (isReadOnly) {
+      await alert("Bạn không có quyền chỉnh sửa quy tắc KPI.");
+      return;
+    }
+    if (collection.activeId !== rule.id) {
+      await handleSave();
+      return;
+    }
+
+    const requestId = ++previewRequestRef.current;
+    setImpactOpen(true);
+    setImpactPreview({ status: "loading", data: null, error: "" });
+    try {
+      const data = await previewRuleReconcile(rule);
+      if (previewRequestRef.current !== requestId) return;
+      setImpactPreview({ status: "ready", data, error: "" });
+    } catch (error) {
+      if (previewRequestRef.current !== requestId) return;
+      setImpactPreview({ status: "error", data: null, error: error?.message || "Máy chủ không trả lời." });
+    }
+  }, [collection.activeId, isReadOnly, rule, alert, handleSave]);
+
+  const closeImpactDialog = useCallback(() => {
+    previewRequestRef.current += 1;
+    setImpactOpen(false);
+  }, []);
 
   const handleReset = useCallback(() => {
     if (isReadOnly) return;
     setRule(loadRules(activeTab));
-    setApplyNow(false);
     setDirty(false);
   }, [activeTab, isReadOnly]);
 
@@ -334,7 +392,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     setCollection(outcome.value);
     setActiveTab(nextId);
     setRule(loadRules(nextId));
-    setApplyNow(false);
     setDirty(false);
   }, [actor, alert, runWrite]);
 
@@ -380,7 +437,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     } else {
       setRule(loadRules());
     }
-    setApplyNow(false);
     setDirty(false);
     setVersion((prev) => prev + 1);
     await alert(`Đã xóa bộ quy tắc ${removedName}.`);
@@ -483,7 +539,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
         setCollection(restored);
         setActiveTab(restored.activeId);
         setRule(loadRules(restored.activeId));
-        setApplyNow(false);
         setDirty(false);
         setVersion((prev) => prev + 1);
         setExpandedHistoryId(null);
@@ -520,7 +575,11 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
 
   return {
     activeTab,
-    applyNow,
+    changeCount,
+    changes,
+    closeImpactDialog,
+    impactDialog,
+    requestSave,
     collection,
     configTab,
     currentVersion,
@@ -549,7 +608,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     savedSnapshot,
     savedVersion,
     setActiveTab,
-    setApplyNow,
     setConfigTab,
     setExpandedHistoryId,
     simError,

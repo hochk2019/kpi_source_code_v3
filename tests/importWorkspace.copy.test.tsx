@@ -195,6 +195,9 @@ const EXPECTED_KEYS = [
   'result.openPendingMst',
   'result.mstRegistered',
   'result.mstRegistrationFailed',
+  // spec kpi-reconcile-and-rules task C3: dòng tổng kết đối chiếu giấy phép trong màn kết quả.
+  'result.licenseReconciled',
+  'result.licenseReconcileFailed',
   'result.importAnother',
   'result.retry',
   'result.backToReview',

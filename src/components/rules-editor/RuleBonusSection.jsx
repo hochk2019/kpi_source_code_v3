@@ -57,7 +57,7 @@ export default function RuleBonusSection({ rule, isReadOnly, onRuleChange }) {
             </label>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button type="button" disabled={isReadOnly} className="inline-flex size-4 text-ds-text-tertiary">
+                <button type="button" disabled={isReadOnly} className="inline-flex size-4 text-ds-text-muted">
                   <InfoIcon className="size-4" />
                 </button>
               </TooltipTrigger>

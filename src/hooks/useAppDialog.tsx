@@ -22,6 +22,7 @@ interface ConfirmDialogState {
   title?: string
   message: string
   confirmLabel: string
+  cancelLabel: string
   variant: 'default' | 'destructive'
 }
 
@@ -35,6 +36,7 @@ interface AppDialogContextValue {
 interface ConfirmOptions {
   title?: string
   confirmLabel?: string
+  cancelLabel?: string
   variant?: 'default' | 'destructive'
 }
 
@@ -59,6 +61,7 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
         message,
         title: options?.title,
         confirmLabel: options?.confirmLabel ?? 'Xác nhận',
+        cancelLabel: options?.cancelLabel ?? 'Hủy',
         variant: options?.variant ?? 'default',
       })
     })
@@ -105,7 +108,7 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel onClick={() => handleConfirm(false)}>
-                Hủy
+                {dialog.cancelLabel}
               </AlertDialogCancel>
               <AlertDialogAction
                 className={dialog.variant === 'destructive' ? 'bg-ds-destructive text-ds-text-inverse hover:bg-ds-destructive/90' : undefined}

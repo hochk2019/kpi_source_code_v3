@@ -4,7 +4,7 @@
 import { RULES_KEY, pushAuditLog } from './store.js';
 import { updateCachedItem } from './storageClient.js';
 import { createRulesApi } from './rulesApi.js';
-import { loadRuleCollection, normalizeCollection, normalizeRule, recalcKPIFrom } from './rules.js';
+import { loadRuleCollection, normalizeCollection, normalizeRule } from './rules.js';
 
 const LEGACY_KEY_ACTIVE = 'kpi_rules';
 const rulesApi = createRulesApi();
@@ -44,7 +44,7 @@ function applyServerCollection(data) {
   return normalized;
 }
 
-async function writeRuleSet(normalizedRule, { actor, setAsDefault, action = 'save', checkVersion = true, restoredFromVersion, recalcFrom, detail }) {
+async function writeRuleSet(normalizedRule, { actor, setAsDefault, action = 'save', checkVersion = true, restoredFromVersion, detail, returnResult = false }) {
   const stored = loadRuleCollection().sets.find((entry) => entry.id === normalizedRule.id);
   const ruleSet = toWireRuleSet(normalizedRule);
   const data = stored
@@ -60,18 +60,16 @@ async function writeRuleSet(normalizedRule, { actor, setAsDefault, action = 'sav
   const collection = applyServerCollection(data);
   const saved = collection.sets.find((entry) => entry.id === (data?.ruleSet?.id || ruleSet.id)) || normalizeRule(data?.ruleSet || ruleSet);
 
-  // "Tính lại KPI từ ngày" chỉ chạy sau khi máy chủ đã lưu bộ quy tắc.
-  const recalcDate = recalcFrom && collection.activeId === saved.id ? normText(recalcFrom) : '';
-  if (recalcDate) {
-    recalcKPIFrom(recalcDate, saved);
-  }
-
   pushAuditLog({
     actor,
     action: 'rules.save',
     detail: detail || `Lưu bộ quy tắc ${saved.name}`,
-    meta: { ruleId: saved.id, recalcFrom: recalcDate, version: saved.version },
+    meta: { ruleId: saved.id, version: saved.version },
   });
+  // returnResult: nơi gọi cần cả kết quả đối chiếu giấy phép máy chủ đã làm (design 7.4); null khi máy chủ không gửi.
+  if (returnResult) {
+    return { ruleSet: clone(saved), licenseReconcile: data?.licenseReconcile ?? null };
+  }
   return clone(saved);
 }
 
@@ -86,9 +84,15 @@ export async function saveRules(ruleInput, opts = {}) {
     actor: opts.actor || 'system',
     setAsDefault: opts.setAsDefault,
     action: opts.action,
-    recalcFrom: opts.recalcFrom,
     detail: opts.detail,
+    returnResult: opts.returnResult,
   });
+}
+
+/** Xem trước phần đối chiếu giấy phép nếu lưu bản nháp (chỉ đọc, không đổi cache). */
+export async function previewRuleReconcile(ruleInput) {
+  const normalizedRule = normalizeRule(clone(ruleInput));
+  return rulesApi.previewReconcile(normalizedRule.id, toWireRuleSet(normalizedRule));
 }
 
 /** Thêm bộ quy tắc mới; trả bộ máy chủ đã lưu (có mã và phiên bản). */

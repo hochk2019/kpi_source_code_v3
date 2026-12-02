@@ -281,16 +281,31 @@ describe('lệnh ghi quy tắc đi qua API (v4-save-paths 6.12)', () => {
     const declBefore = getItem(DECL_KEY);
     rulesServer.state.failWith = { status: 409, code: 'version_conflict', message: 'Bộ quy tắc "Rule v2" đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.' };
 
-    await expect(saveRules(loadRules('rule-v2'), { actor: 'admin', recalcFrom: '2026-11-01' })).rejects.toThrow('đã được chỉnh sửa bởi người khác');
+    await expect(saveRules(loadRules('rule-v2'), { actor: 'admin' })).rejects.toThrow('đã được chỉnh sửa bởi người khác');
     expect(getItem(RULES_KEY)).toBe(rulesBefore);
     expect(getItem(DECL_KEY)).toBe(declBefore);
   });
 
-  it('saveRules thành công với recalcFrom: tính lại KPI sau khi máy chủ xác nhận (3.10)', async () => {
+  // design 7.4 (kpi-reconcile-and-rules): trình duyệt không còn tự tính lại KPI khi lưu; việc đối chiếu do máy chủ làm.
+  it('saveRules thành công: không tự tính lại KPI trên trình duyệt, cache tờ khai giữ nguyên', async () => {
     seed();
     updateCachedItem(DECL_KEY, [{ so_tk: 'TK1', date: '2026-11-10', loaiHinh: 'A11', num_items: 5, kpi: 999 }]);
-    await saveRules(loadRules('rule-v2'), { actor: 'admin', recalcFrom: '2026-11-01' });
-    expect(JSON.parse(getItem(DECL_KEY))[0].kpi).toBe(computeKPI({ loaiHinh: 'A11', num_items: 5 }, loadRules('rule-v2')));
+    const declBefore = getItem(DECL_KEY);
+    await saveRules(loadRules('rule-v2'), { actor: 'admin', setAsDefault: true });
+    expect(getItem(DECL_KEY)).toBe(declBefore);
+  });
+
+  it('saveRules với returnResult: trả bộ đã lưu kèm licenseReconcile của máy chủ (null khi máy chủ không gửi)', async () => {
+    seed();
+    const summary = { changed: 4, stamped: 6, alreadyCurrent: 20, failed: null };
+    rulesServer.state.licenseReconcile = summary;
+    const result = await saveRules(loadRules('rule-v2'), { actor: 'admin', setAsDefault: true, returnResult: true });
+    expect(result.ruleSet).toMatchObject({ id: 'rule-v2', version: 4 });
+    expect(result.licenseReconcile).toEqual(summary);
+
+    rulesServer.state.licenseReconcile = undefined;
+    const plain = await saveRules(loadRules('rule-v2'), { actor: 'admin', returnResult: true });
+    expect(plain.licenseReconcile).toBeNull();
   });
 
   it('saveRules bộ chưa có và addRuleSet: tạo bộ mới, trả bộ có mã của máy chủ', async () => {
