@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec kpi-reconcile-and-rules: task D4 xong (cng-6y3v.15)
+
+- Done: thanh lưu cố định (số thay đổi, Xem thay đổi, Hoàn tác, Lưu, menu ⋯ xuất/nhập/xóa); hộp thoại tác động trước khi lưu bộ đang áp dụng (theo nhân viên/tổ + xem trước đối chiếu của máy chủ); thông báo lưu nói đúng số tờ máy chủ đã đối chiếu; bỏ hẳn "Tính lại khi lưu"; hỏi "Bỏ N thay đổi chưa lưu?" khi đổi bộ, chặn tải lại trang.
+- Verify: 13 file test 105/105 xanh (file mới đỏ đúng trước); grep recalcFrom/applyNow trong src+tests rỗng; typecheck exit 0; lint exit 0 (0 lỗi); test:safe PASS - 4 lo, file 437 pass 0 fail (437), test 4088 pass 0 fail 9 skip (4097), 257.5 s, EXIT=0.
+- Risk: trung bình-thấp — chạm luồng lưu quy tắc; saveRules giữ hợp đồng cũ, chỉ thêm option returnResult; panel Mô phỏng và file ApplyActionsPanel còn đến D5.
+- Decision: returnResult thay vì đổi kiểu trả về của saveRules; N xem trước cùng công thức với câu sau lưu; sửa luôn 4 lớp màu không có token của D2/D3. Chi tiết ở progress.md.
+- Next: task D5 — cảnh báo cấu hình, so sánh lịch sử, xóa các panel cũ (design 7.5, MEDIUM).
+
 ## 2026-12-02 — Spec kpi-reconcile-and-rules: task D3 xong (cng-6y3v.14)
 
 - Done: khu vực Giấy phép và Thưởng C/O luôn sửa được trực tiếp (không nút bút chì), gồm dòng đếm tờ khai đang có mã bị loại trừ kèm link sang màn Tờ khai; RulesEditor thôi dùng ConfigTabsPanel (chờ D5 xóa).

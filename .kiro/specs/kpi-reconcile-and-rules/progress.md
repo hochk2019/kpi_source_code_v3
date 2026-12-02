@@ -3,6 +3,65 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - D4 done (bead cng-6y3v.15)
+
+- Goal: thanh luu co dinh, hop thoai "Xem thay doi", hop thoai tac dong truoc khi luu bo dang
+  ap dung, thong bao luu dung theo nhung gi may chu da lam; go "Tinh lai khi luu" (R6.3, R6.4,
+  R6.5, F5, design 7.4).
+- Caller inventory (truoc khi sua, rule 2):
+  - saveRules: useRulesEditorWorkflow.js (handleSave, import bo dang mo), rules.js re-export;
+    test: rules.test.js, automation.flows.test.js, useRulesEditorWorkflow.test.jsx,
+    v4SavePaths.bugCondition(.hooks).test, v4SavePathsWriteGuard.property.test.
+  - option recalcFrom: chi useRulesEditorWorkflow.handleSave (tu applyNow) va
+    rules.test.js (2 test); applyNow: RulesEditor.tsx, RulesApplyActionsPanel.jsx(+test), hook.
+- Cai dat:
+  - src/lib/rulesApi.js: previewReconcile(ruleId, ruleSet) -> POST
+    /api/v4/kpi-rules/sets/:ruleId/reconcile-preview { ruleSet }.
+  - src/lib/rulesMutations.js: bo recalcFrom va recalcKPIFrom (audit giu, meta bo recalcFrom);
+    them option returnResult (tra { ruleSet, licenseReconcile }, null khi may chu khong gui);
+    them previewRuleReconcile(rule) (dung toWireRuleSet nhu luc luu); rules.js re-export.
+  - model/ruleSaveMessage.js (moi): buildRuleSaveMessage (4 dong cua bang 7.4),
+    buildReconcilePreviewText, buildReconcilePreviewError, buildDiscardChangesQuestion.
+  - hooks/useRulesEditorWorkflow.js: bo applyNow; savedSnapshot doc lai theo version (truoc
+    day stale sau khi luu); changes = diffRuleSets(savedSnapshot, rule), changeCount; requestSave
+    (bo dang ap dung -> mo hop thoai tac dong + previewRuleReconcile; bo khac -> luu thang);
+    handleSave dung returnResult va dung cau tu licenseReconcile; doi bo khi con thay doi hoi
+    "Bo N thay doi chua luu?" (O lai / Bo thay doi); useUnsavedChangesGuard chan beforeunload.
+  - RuleSaveBar.jsx, RuleChangesDialog.jsx, RuleImpactDialog.jsx (moi); RulesEditor.tsx thay
+    RulesApplyActionsPanel bang thanh luu + hop thoai tac dong.
+  - useAppDialog.tsx: them option cancelLabel (mac dinh "Huy", khong doi caller cu).
+  - RulesApplyActionsPanel.jsx: bo checkbox applyNow (khong con render, D5 xoa file).
+  - Sua loi cua chinh D2/D3: 4 lop mau khong co token that (text-ds-text-tertiary,
+    hover:bg-ds-surface-hover, text-ds-destructive-text, bg-ds-surface) -> text-ds-text-muted,
+    bg-ds-surface-muted, text-ds-destructive, bg-ds-surface-card. Phat hien khi kiem token cho
+    thanh luu dinh day (bg trong suot se de len noi dung).
+- Verify:
+  - Bang test cua task (9 dong): ruleSaveBar 6/6 (dong 1, 2), ruleImpactDialog 5/5 (dong 3, 4),
+    useRulesEditorWorkflow 20/20 (dong 3-9: mo hop thoai + preview voi ban nhap + saveRules mot
+    lan; preview loi van luu duoc; 30 to tu 01/11/2026, 4 to doi; cau failed; bo khong active
+    luu thang; luu loi giu nhap (test cu); "Bo 3 thay doi chua luu?"; beforeunload).
+    Cac file moi do dung truoc khi cai dat.
+  - rulesApi.test + rules.test: previewReconcile va returnResult do dung truoc, xanh sau.
+  - Batch 13 file lien quan: Tests 105 passed (105).
+  - git grep -n "recalcFrom|applyNow|tinh lai KPI tu" -- src tests: trong (GREP_EXIT=1).
+  - pnpm run typecheck:frontend: exit 0.
+  - pnpm lint: exit 0, 0 loi, 22 canh bao co san (canh bao moi exhaustive-deps cho version da
+    giai thich bang eslint-disable-next-line co ly do).
+  - pnpm test:safe: PASS - 4 lo, file 437 pass 0 fail (437), test 4088 pass 0 fail 9 skip (4097), 257.5 s, EXIT=0
+  - Lan chay test:safe dau tien bat 1 hoi quy cua chinh task C3: tests/importWorkspace.copy.test.tsx
+    ghim danh sach khoa copy, C3 them result.licenseReconciled va result.licenseReconcileFailed ma
+    khong cap nhat (C3 chi chay test ten file, khong chay full suite). Da bo sung 2 khoa kem chu
+    thich, chay lai 3/3 xanh roi chay lai test:safe tren cay cuoi.
+- Quyet dinh ky thuat:
+  - saveRules giu kieu tra ve cu cho moi caller; ket qua doi chieu chi tra khi returnResult —
+    tranh doi hop dong cua ~10 test/caller va tranh dua truong licenseReconcile vao bo quy tac.
+  - N cua cau xem truoc = changed + stamped + alreadyCurrent, cung cong thuc cau sau khi luu (C3,
+    bang test D4) de hai con so khop nhau.
+  - "Roi trang" = tai lai/dong tab (beforeunload qua useUnsavedChangesGuard co san); chuyen tab
+    trong app khong mat du lieu vi KPICalculator giu tab Quy tac da mo (loadedTabs).
+  - Hop thoai tac dong dong khi luu thanh cong; luu loi thi hop thoai giu nguyen kem cau may chu.
+  - Panel Mo phong cu van render den D5 (D5 xoa, impact dialog da thay the).
+
 ## 2026-12-02 - D3 done (bead cng-6y3v.14)
 
 - Goal: hai khu vuc moi "Giay phep" va "Thuong C/O" luon sua duoc truc tiep (bo nut but chi),

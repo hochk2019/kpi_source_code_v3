@@ -345,7 +345,7 @@ Before D1: open the screen at 1440 and 390, light and dark, and save "before" sc
     number and the link.
   - Verify: tests; typecheck; lint; the grep of D2 on the files of this task.
 
-- [ ] **D4 Save bar, changes dialog, impact dialog, real save message** (R6.3, R6.4, R6.5, F5).
+- [x] **D4 Save bar, changes dialog, impact dialog, real save message** (R6.3, R6.4, R6.5, F5).
   Difficulty HIGH.
   - Files: `RuleSaveBar.jsx`, `RuleChangesDialog.jsx`, `RuleImpactDialog.jsx`,
     `hooks/useRulesEditorWorkflow.js`, `src/lib/rulesMutations.js`, `src/lib/rulesApi.js`; tests
