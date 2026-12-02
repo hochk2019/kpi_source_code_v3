@@ -137,7 +137,7 @@ counts before and after.
 
 ## Group B: the server reconciles
 
-- [ ] **B1 Classification** (R2.4, L3, T4, T6). Difficulty LOW.
+- [x] **B1 Classification** (R2.4, L3, T4, T6). Difficulty LOW.
   - Files: create `server-v4/src/modules/declarations/licenseReconcilePlan.ts`,
     `tests/server-v4/licenseReconcilePlan.test.js`.
   - Steps: types and `classifyLicenseReconcile` of design 4.1. Import the pure functions with the

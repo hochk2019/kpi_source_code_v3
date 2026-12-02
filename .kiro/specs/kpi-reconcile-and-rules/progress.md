@@ -3,6 +3,25 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-03 - B1 done (bead cng-6y3v.4)
+
+- Goal: module phan lop thuan server-v4/src/modules/declarations/licenseReconcilePlan.ts —
+  classifyLicenseReconcile theo bang 6 luat cua design 4.1 (types ReconcileCandidate/ReconcileOptions/
+  ReconcileChange/ReconcilePlan).
+- Files: tao licenseReconcilePlan.ts + tests/server-v4/licenseReconcilePlan.test.js. Khong sua
+  file nao co san (thay doi hoan toan moi, khong co rui ro hoi quy nen khong chay test:safe:all).
+- RED->GREEN dung: test do truoc (module chua ton tai, no tests collected), xanh 15/15 sau khi
+  viet implementation.
+- Verify output:
+  - pnpm exec vitest run tests/server-v4/licenseReconcilePlan.test.js --environment node
+    --maxWorkers=2 -> Test Files 1 passed (1), Tests 15 passed (15), exit 0.
+    (13 dong bang 4.1 + tong cac lop = 20 ung vien + willChange giu thu tu dau vao.)
+  - pnpm run typecheck:server-v4 -> exit 0.
+  - pnpm run lint:server-v4 -> exit 0.
+- Import theo dung style authService.ts: '../../../../packages/domain/src/licenseReconcile.js';
+  type KpiRuleSet lay tu ../kpi-rules/kpiRuleDefaults.js.
+- Left open: khong co. Next: task B2 (difficulty HIGH — store/service/routes).
+
 ## 2026-12-03 - A3 done (bead cng-6y3v.3)
 
 - Goal: migration 018 them cot license_reconciled_at + license_rule_stamp vao bang declarations;
