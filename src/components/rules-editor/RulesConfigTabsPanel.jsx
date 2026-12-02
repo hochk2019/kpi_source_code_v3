@@ -228,6 +228,7 @@ export default function RulesConfigTabsPanel({
   agencyOptions,
   rule,
   onRuleChange,
+  hideGroupsTab = false,
 }) {
   const handleBonusCoChange = (patch) => {
     onRuleChange({
@@ -246,27 +247,29 @@ export default function RulesConfigTabsPanel({
 
   return (
     <Tabs value={configTab} onValueChange={onConfigTabChange} className="space-y-4">
-      <TabsList className="grid gap-2 sm:w-auto sm:grid-cols-3">
-        <TabsTrigger value="groups">Nhóm loại hình</TabsTrigger>
+      <TabsList className={`grid gap-2 sm:w-auto ${hideGroupsTab ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+        {!hideGroupsTab && <TabsTrigger value="groups">Nhóm loại hình</TabsTrigger>}
         <TabsTrigger value="license">Giấy phép &amp; loại trừ</TabsTrigger>
         <TabsTrigger value="bonus">Điểm cộng thêm</TabsTrigger>
       </TabsList>
 
-      <TabsContent value="groups">
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {Object.entries(groups).map(([groupKey, groupConfig]) => (
-            <ConfigGroupCard
-              key={groupKey}
-              groupKey={groupKey}
-              groupConfig={groupConfig}
-              typeOptions={typeOptions}
-              isReadOnly={isReadOnly}
-              onGroupCodesChange={onGroupCodesChange}
-              onGroupNumberChange={onGroupNumberChange}
-            />
-          ))}
-        </div>
-      </TabsContent>
+      {!hideGroupsTab && (
+        <TabsContent value="groups">
+          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {Object.entries(groups).map(([groupKey, groupConfig]) => (
+              <ConfigGroupCard
+                key={groupKey}
+                groupKey={groupKey}
+                groupConfig={groupConfig}
+                typeOptions={typeOptions}
+                isReadOnly={isReadOnly}
+                onGroupCodesChange={onGroupCodesChange}
+                onGroupNumberChange={onGroupNumberChange}
+              />
+            ))}
+          </div>
+        </TabsContent>
+      )}
 
       <TabsContent value="license">
         <ConfigLicenseCard

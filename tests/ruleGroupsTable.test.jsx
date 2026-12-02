@@ -1,0 +1,119 @@
+import React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+import RuleGroupsTable from "@/components/rules-editor/RuleGroupsTable.jsx";
+
+const GROUPS = {
+  group1: {
+    key: "group1",
+    title: "Nhóm 1",
+    description: "Luồng xanh",
+    codes: ["A11", "A12", "A21", "A31", "A41"],
+    base: 1,
+    perItem: 0.1,
+    tiers: [],
+  },
+  group2: {
+    key: "group2",
+    title: "Nhóm 2",
+    description: "",
+    codes: ["E21", "E31"],
+    base: 1.5,
+    perItem: 0,
+    tiers: [{ from: 11, to: 20, add: 0.5 }],
+  },
+};
+
+const TYPE_OPTIONS = [
+  { value: "A11", count: 3 },
+  { value: "A12", count: 2 },
+  { value: "A21", count: 1 },
+  { value: "A31", count: 1 },
+  { value: "A41", count: 1 },
+  { value: "E21", count: 4 },
+  { value: "E31", count: 5 },
+];
+
+function renderTable(overrides = {}) {
+  const props = {
+    groups: GROUPS,
+    typeOptions: TYPE_OPTIONS,
+    isReadOnly: false,
+    onGroupCodesChange: vi.fn(),
+    onGroupNumberChange: vi.fn(),
+    ...overrides,
+  };
+  render(<RuleGroupsTable {...props} />);
+  return props;
+}
+
+describe("RuleGroupsTable", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("đổi ô điểm cơ bản gọi onGroupNumberChange(groupKey, 'base', giá trị)", () => {
+    const props = renderTable();
+    // Hai nhóm => hai ô Cơ bản; ô của Nhóm 1 có displayValue "1".
+    const baseInputs = screen.getAllByRole("spinbutton").filter((el) => el.getAttribute("aria-label") === "Điểm cơ bản");
+    expect(baseInputs).toHaveLength(2);
+
+    fireEvent.change(baseInputs[0], { target: { value: "2.5" } });
+    expect(props.onGroupNumberChange).toHaveBeenCalledWith("group1", "base", 2.5);
+  });
+
+  it("đổi ô điểm mỗi mục hàng gọi đúng khóa perItem", () => {
+    const props = renderTable();
+    const perItemInputs = screen.getAllByRole("spinbutton").filter((el) => el.getAttribute("aria-label") === "Điểm mỗi mục hàng");
+    fireEvent.change(perItemInputs[1], { target: { value: "0.2" } });
+    expect(props.onGroupNumberChange).toHaveBeenCalledWith("group2", "perItem", 0.2);
+  });
+
+  it("ô mã loại hình tóm tắt hai mã đầu và đếm số mã còn lại", () => {
+    renderTable();
+    expect(screen.getByText("A11, A12, +3 mã")).toBeInTheDocument();
+    expect(screen.getByText("E21, E31")).toBeInTheDocument();
+  });
+
+  it("mở bảng chọn mã từ ô mã loại hình và đổi mã gọi onGroupCodesChange", async () => {
+    const props = renderTable();
+    fireEvent.click(screen.getAllByRole("button", { name: /A11, A12, \+3 mã/i })[0]);
+    // Các mã đang chọn hiện trong bảng chọn; bấm mục A12 đầu tiên (mục trong danh sách).
+    const matches = await screen.findAllByText("A12");
+    fireEvent.click(matches[0]);
+    expect(props.onGroupCodesChange).toHaveBeenCalled();
+    const lastCall = props.onGroupCodesChange.mock.calls.at(-1);
+    expect(lastCall[0]).toBe("group1");
+    expect(lastCall[1]).not.toContain("A12");
+  });
+
+  it("nhóm dùng bậc: ô Bậc hiện số bậc và mở TierEditor trong popover", () => {
+    renderTable();
+    fireEvent.click(screen.getByRole("button", { name: /sửa bậc/i }));
+    expect(screen.getByText(/Các bậc cộng thêm/i)).toBeInTheDocument();
+  });
+
+  it("nhóm không dùng bậc: ô Bậc hiện gạch ngang", () => {
+    renderTable();
+    // Nhóm 1 không có bậc — ô của nó là dấu gạch ngang (chỉ một ô bậc là nút).
+    expect(screen.getByText("—")).toBeInTheDocument();
+  });
+
+  it("chỉ đọc: mọi ô nhập và nút sửa đều tắt", () => {
+    renderTable({ isReadOnly: true });
+    screen.getAllByRole("spinbutton").forEach((el) => {
+      expect(el).toBeDisabled();
+    });
+    screen.getAllByRole("button", { name: /A11, A12, \+3 mã/i }).forEach((el) => {
+      expect(el).toBeDisabled();
+    });
+    screen.getAllByRole("button", { name: /E21, E31/i }).forEach((el) => {
+      expect(el).toBeDisabled();
+    });
+    screen.getAllByRole("button", { name: /sửa bậc/i }).forEach((el) => {
+      expect(el).toBeDisabled();
+    });
+  });
+});

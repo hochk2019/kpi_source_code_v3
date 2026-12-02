@@ -1,0 +1,111 @@
+import React from "react";
+
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover.tsx";
+import CodeMultiSelect from "@/components/rules-editor/controls/CodeMultiSelect.jsx";
+import RuleNumberInput from "@/components/rules-editor/controls/RuleNumberInput.jsx";
+import TierEditor from "@/components/rules-editor/controls/TierEditor.jsx";
+import { RULE_GROUPS_TABLE } from "@/components/rules-editor/rulesEditorCopy.js";
+
+function codesSummary(codes) {
+  if (!codes || codes.length === 0) return RULE_GROUPS_TABLE.noCodes;
+  const shown = codes.slice(0, 2).join(", ");
+  if (codes.length > 2) return `${shown}, ${RULE_GROUPS_TABLE.moreCodes(codes.length - 2)}`;
+  return shown;
+}
+
+export default function RuleGroupsTable({
+  groups,
+  typeOptions,
+  isReadOnly,
+  onGroupCodesChange,
+  onGroupNumberChange,
+}) {
+  const entries = Object.values(groups || {});
+  if (entries.length === 0) return null;
+
+  return (
+    <section aria-label={RULE_GROUPS_TABLE.sectionTitle} className="space-y-2">
+      <h2 className="text-sm font-semibold text-ds-text-primary">{RULE_GROUPS_TABLE.sectionTitle}</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-ds-border-subtle text-left text-xs text-ds-text-secondary">
+              <th className="py-2 pr-3 font-medium">{RULE_GROUPS_TABLE.colGroup}</th>
+              <th className="py-2 pr-3 font-medium">{RULE_GROUPS_TABLE.colCodes}</th>
+              <th className="py-2 pr-3 font-medium">{RULE_GROUPS_TABLE.colBase}</th>
+              <th className="py-2 pr-3 font-medium">{RULE_GROUPS_TABLE.colPerItem}</th>
+              <th className="py-2 font-medium">{RULE_GROUPS_TABLE.colTiers}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map((group) => (
+              <tr key={group.key || group.title} className="border-b border-ds-border-subtle align-top">
+                <td className="py-3 pr-3">
+                  <div className="font-medium text-ds-text-primary">{group.title || group.key}</div>
+                  {group.description ? (
+                    <div className="mt-0.5 text-xs text-ds-text-secondary">{group.description}</div>
+                  ) : null}
+                </td>
+                <td className="py-3 pr-3">
+                  <CodeMultiSelect
+                    value={group.codes || []}
+                    onChange={(codes) => onGroupCodesChange(group.key, codes)}
+                    options={typeOptions}
+                    disabled={isReadOnly}
+                    triggerLabel={codesSummary(group.codes)}
+                  />
+                </td>
+                <td className="w-24 py-3 pr-3">
+                  <RuleNumberInput
+                    value={group.base}
+                    onChange={(value) => onGroupNumberChange(group.key, "base", value)}
+                    disabled={isReadOnly}
+                    ariaLabel={RULE_GROUPS_TABLE.baseAria}
+                  />
+                </td>
+                <td className="w-24 py-3 pr-3">
+                  <RuleNumberInput
+                    value={group.perItem}
+                    onChange={(value) => onGroupNumberChange(group.key, "perItem", value)}
+                    disabled={isReadOnly}
+                    ariaLabel={RULE_GROUPS_TABLE.perItemAria}
+                  />
+                </td>
+                <td className="py-3">
+                  {group.perItem === 0 && group.tiers?.length ? (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          disabled={isReadOnly}
+                          aria-label={`${RULE_GROUPS_TABLE.editTiers}: ${group.title || group.key}`}
+                          className="rounded-md border border-ds-border-subtle px-2 py-1 text-sm text-ds-text-primary hover:border-ds-accent disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {RULE_GROUPS_TABLE.tiersCount(group.tiers.length)}
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent align="start" className="w-80">
+                        <TierEditor
+                          tiers={group.tiers}
+                          onChange={(nextTiers) => onGroupNumberChange(group.key, "tiers", nextTiers)}
+                          disabled={isReadOnly}
+                          title="Các bậc cộng thêm"
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  ) : (
+                    <span className="text-ds-text-tertiary">—</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

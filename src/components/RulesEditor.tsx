@@ -9,6 +9,8 @@ import RulesGeneralInfoPanel from "@/components/rules-editor/RulesGeneralInfoPan
 import RulesHistoryPanel from "@/components/rules-editor/RulesHistoryPanel.jsx";
 import RulesSimulationPanel from "@/components/rules-editor/RulesSimulationPanel.jsx";
 import RulesTestWorkspacePanel from "@/components/rules-editor/RulesTestWorkspacePanel.jsx";
+import RuleGroupsTable from "@/components/rules-editor/RuleGroupsTable.jsx";
+import RuleSetList from "@/components/rules-editor/RuleSetList.jsx";
 
 import { getData, getHQAgencies } from "@/lib/store.js";
 import useRulesConfigState from "@/components/rules-editor/hooks/useRulesConfigState.js";
@@ -45,6 +47,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     collection,
     configTab,
     currentVersion,
+    dirty,
     expandedHistoryId,
     exportAllRules,
     exportCurrentRule,
@@ -150,26 +153,38 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
       {/* Tab Content */}
       <div className="space-y-6">
         {mainTab === "active" && (
-          <Card className="border-ds-border-subtle">
-            <CardContent className="space-y-6 p-6">
+          <div className="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
+            <RuleSetList
+              collection={collection}
+              activeTab={activeTab}
+              unsaved={dirty || savedVersion === null}
+              isReadOnly={isReadOnly}
+              isDefaultRule={isDefaultRule}
+              onSelectTab={handleSelectTab}
+              onAddRule={handleAddRule}
+              onSetDefault={handleSetDefault}
+              onSetDefaultButton={handleSetDefaultButton}
+            />
+
+            <div className="space-y-6">
               <RulesGeneralInfoPanel
-                collection={collection}
-                activeTab={activeTab}
+                rule={rule}
                 isReadOnly={isReadOnly}
-                isDefaultRule={isDefaultRule}
                 currentVersion={currentVersion}
                 savedVersion={savedVersion}
-                rule={rule}
-                formatTimestamp={formatHistoryTimestamp}
-                onSelectTab={handleSelectTab}
-                onAddRule={handleAddRule}
-                onSetDefault={handleSetDefault}
-                onSetDefaultButton={handleSetDefaultButton}
                 onRuleChange={updateRule}
               />
 
+              <RuleGroupsTable
+                groups={groups}
+                typeOptions={typeOptions}
+                isReadOnly={isReadOnly}
+                onGroupCodesChange={handleCodesChange}
+                onGroupNumberChange={handleGroupNumber}
+              />
+
               <RulesConfigTabsPanel
-                configTab={configTab}
+                configTab={configTab === "groups" ? "license" : configTab}
                 onConfigTabChange={setConfigTab}
                 groups={groups}
                 typeOptions={typeOptions}
@@ -183,6 +198,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 agencyOptions={agencyOptions}
                 rule={rule}
                 onRuleChange={updateRule}
+                hideGroupsTab
               />
 
               <RulesSimulationPanel
@@ -194,11 +210,9 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
               />
 
               <RulesApplyActionsPanel
-                rule={rule}
                 applyNow={applyNow}
                 isReadOnly={isReadOnly}
                 canDeleteRule={collection.sets.length > 1}
-                onRuleChange={updateRule}
                 onApplyNowChange={setApplyNow}
                 onSave={handleSave}
                 onReset={handleReset}
@@ -208,8 +222,8 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 onImportAllRules={importAllRules}
                 onDeleteRule={handleDeleteRule}
               />
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         )}
 
         {mainTab === "history" && (

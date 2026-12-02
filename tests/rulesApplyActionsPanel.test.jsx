@@ -41,9 +41,6 @@ describe("RulesApplyActionsPanel", () => {
       />
     );
 
-    fireEvent.change(screen.getByDisplayValue("2026-03-01"), {
-      target: { value: "2026-04-01" },
-    });
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
     fireEvent.click(screen.getByRole("button", { name: "Khôi phục bản đã lưu" }));
@@ -51,7 +48,6 @@ describe("RulesApplyActionsPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xuất quy tắc (sao lưu)" }));
     fireEvent.click(screen.getByRole("button", { name: "Xóa bộ quy tắc" }));
 
-    expect(handleRuleChange).toHaveBeenCalledWith(expect.objectContaining({ applyFrom: "2026-04-01" }));
     expect(handleApplyNowChange).toHaveBeenCalledWith(true);
     expect(handleSave).toHaveBeenCalledTimes(1);
     expect(handleReset).toHaveBeenCalledTimes(1);

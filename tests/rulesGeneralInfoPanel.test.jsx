@@ -10,74 +10,15 @@ describe("RulesGeneralInfoPanel", () => {
     vi.restoreAllMocks();
   });
 
-  it("render metadata and forwards tab/default actions", () => {
-    const handleSelectTab = vi.fn();
-    const handleAddRule = vi.fn();
-    const handleSetDefault = vi.fn();
-    const handleSetDefaultButton = vi.fn();
-
-    render(
-      <RulesGeneralInfoPanel
-        collection={{
-          activeId: "rule-1",
-          sets: [
-            { id: "rule-1", name: "Bộ A" },
-            { id: "rule-2", name: "Bộ B" },
-          ],
-        }}
-        activeTab="rule-2"
-        isReadOnly={false}
-        isDefaultRule={false}
-        currentVersion={5}
-        savedVersion={4}
-        rule={{
-          id: "rule-2",
-          name: "Bộ B",
-          description: "Mô tả",
-          updatedAt: "2026-03-26T01:00:00.000Z",
-        }}
-        formatTimestamp={() => "26/03/2026 08:00:00"}
-        onSelectTab={handleSelectTab}
-        onAddRule={handleAddRule}
-        onSetDefault={handleSetDefault}
-        onSetDefaultButton={handleSetDefaultButton}
-        onRuleChange={vi.fn()}
-      />
-    );
-
-    expect(screen.getByText(/Phiên bản đang chỉnh:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Thông tin chung/i).parentElement?.textContent).toContain(
-      "26/03/2026 08:00:00"
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /bộ b/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Thêm bộ quy tắc" }));
-    fireEvent.change(screen.getByDisplayValue("Bộ A"), { target: { value: "rule-2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Đặt bộ đang mở làm mặc định" }));
-
-    expect(handleSelectTab).toHaveBeenCalledWith("rule-2");
-    expect(handleAddRule).toHaveBeenCalledTimes(1);
-    expect(handleSetDefault).toHaveBeenCalledTimes(1);
-    expect(handleSetDefaultButton).toHaveBeenCalledTimes(1);
-  });
-
-  it("updates name and description through onRuleChange", () => {
+  it("cập nhật tên và ghi chú qua onRuleChange", () => {
     const handleRuleChange = vi.fn();
-
     render(
       <RulesGeneralInfoPanel
-        collection={{ activeId: "rule-1", sets: [{ id: "rule-1", name: "Bộ A" }] }}
-        activeTab="rule-1"
+        rule={{ id: "rule-1", name: "Bộ A", description: "", applyFrom: "" }}
         isReadOnly={false}
-        isDefaultRule={true}
-        currentVersion={1}
-        savedVersion={1}
-        rule={{ id: "rule-1", name: "Bộ A", description: "" }}
-        formatTimestamp={() => "now"}
-        onSelectTab={vi.fn()}
-        onAddRule={vi.fn()}
-        onSetDefault={vi.fn()}
-        onSetDefaultButton={vi.fn()}
+        currentVersion={7}
+        savedVersion={7}
+        formatTimestamp={() => "01/12/2026"}
         onRuleChange={handleRuleChange}
       />
     );
@@ -89,13 +30,70 @@ describe("RulesGeneralInfoPanel", () => {
       target: { value: "Ghi chú mới" },
     });
 
-    expect(handleRuleChange).toHaveBeenNthCalledWith(
-      1,
+    expect(handleRuleChange).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Bộ mới" })
     );
-    expect(handleRuleChange).toHaveBeenNthCalledWith(
-      2,
+    expect(handleRuleChange).toHaveBeenCalledWith(
       expect.objectContaining({ description: "Ghi chú mới" })
     );
+  });
+
+  it("Áp dụng từ ngày là ô chọn ngày lưu yyyy-mm-dd", () => {
+    const handleRuleChange = vi.fn();
+    render(
+      <RulesGeneralInfoPanel
+        rule={{ id: "rule-1", name: "Bộ A", description: "", applyFrom: "2026-11-01" }}
+        isReadOnly={false}
+        currentVersion={7}
+        savedVersion={7}
+        onRuleChange={handleRuleChange}
+      />
+    );
+
+    const dateInput = screen.getByDisplayValue("2026-11-01");
+    expect(dateInput).toHaveAttribute("type", "date");
+    fireEvent.change(dateInput, { target: { value: "2026-12-05" } });
+    expect(handleRuleChange).toHaveBeenCalledWith(
+      expect.objectContaining({ applyFrom: "2026-12-05" })
+    );
+  });
+
+  it("hiện dòng phiên bản: Phiên bản N · lưu ngày", () => {
+    render(
+      <RulesGeneralInfoPanel
+        rule={{
+          id: "rule-1",
+          name: "Bộ A",
+          description: "",
+          applyFrom: "",
+          updatedAt: "2026-12-01T08:00:00.000Z",
+        }}
+        isReadOnly={false}
+        currentVersion={7}
+        savedVersion={7}
+        onRuleChange={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/Phiên bản 7/i)).toBeInTheDocument();
+    expect(screen.getByText(/01\/12\/2026/)).toBeInTheDocument();
+  });
+
+  it("chỉ đọc: mọi ô nhập đều tắt", () => {
+    render(
+      <RulesGeneralInfoPanel
+        rule={{ id: "rule-1", name: "Bộ A", description: "", applyFrom: "" }}
+        isReadOnly
+        currentVersion={7}
+        savedVersion={7}
+        onRuleChange={vi.fn()}
+      />
+    );
+
+    screen.getAllByRole("textbox").forEach((el) => {
+      expect(el).toBeDisabled();
+    });
+    const dateInput = document.querySelector('input[type="date"]');
+    expect(dateInput).toBeDisabled();
   });
 });

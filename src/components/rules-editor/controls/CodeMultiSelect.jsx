@@ -25,6 +25,7 @@ export default function CodeMultiSelect({
   listHeading = "Mã loại hình đã đồng bộ",
   emptyLabel = "Không tìm thấy mã phù hợp.",
   addLabel = "Thêm mã",
+  triggerLabel = undefined,
 }) {
   const selected = useMemo(() => {
     if (!Array.isArray(value)) {
@@ -105,7 +106,7 @@ export default function CodeMultiSelect({
             disabled={disabled}
           >
             <span className="truncate text-left">
-              {selected.length ? `${selected.length} mã đã chọn` : placeholder}
+              {triggerLabel != null ? triggerLabel : selected.length ? `${selected.length} mã đã chọn` : placeholder}
             </span>
             <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
           </Button>

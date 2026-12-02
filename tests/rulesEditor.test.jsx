@@ -121,7 +121,7 @@ describe("RulesEditor", () => {
     await screen.findAllByText(/Quy tắc KPI/i);
 
     fireEvent.click(screen.getByRole("button", { name: "Chạy mô phỏng" }));
-    const elements = await screen.findAllByText(/Phiên bản đang chỉnh/i);
+    const elements = await screen.findAllByText(/Phiên bản \d+/i);
     expect(elements.length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Lịch sử phiên bản" }));

@@ -4,11 +4,9 @@ import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 
 export default function RulesApplyActionsPanel({
-  rule,
   applyNow,
   isReadOnly,
   canDeleteRule,
-  onRuleChange,
   onApplyNowChange,
   onSave,
   onReset,
@@ -26,16 +24,6 @@ export default function RulesApplyActionsPanel({
       <div className="font-semibold">Áp dụng</div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <div>
-          <label className="text-sm text-gray-600">Áp dụng từ ngày (yyyy-mm-dd)</label>
-          <Input
-            value={rule.applyFrom || ""}
-            onChange={(event) => onRuleChange({ ...rule, applyFrom: event.target.value })}
-            placeholder="yyyy-mm-dd"
-            disabled={isReadOnly}
-          />
-        </div>
-
         <label className="mt-6 inline-flex items-center gap-2 text-sm">
           <input
             type="checkbox"
