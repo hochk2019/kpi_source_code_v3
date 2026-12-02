@@ -992,3 +992,26 @@ Sau khi sửa padding kép, màn đo 1054px ở 1440x900 — trong ngưỡng m�
 - Guest pass: E2 check 3 + measure-shell — khách không thấy công cụ không dùng được, không 401/403.
 - Grep gates (transition-all, màu raw, outline-none không focus-visible, "..." trong copy): sạch.
 - Repo checks: do pre-commit hook chạy (lint, typecheck, test) — xanh ở commit E2.
+
+## E3 — 2026-12-04 (task cuoi, spec hoan thanh)
+
+Backfill tren stack thu (admin):
+- preview: {"checked":375,"changed":0,"stamped":104,"skippedNoSource":271,"ruleStamp":"rule-v2@2026-12-02T20:49:42.545Z"} — 200
+- backfill mode=backfill expectedWillChange=0: cung summary — 200
+- node .cutover/measure-license-fallback.mjs: TONG dong dem thua: 0 (dat nguong bat buoc)
+
+Cong cuoi (chay tuan tu, mot heavy run mot luc):
+- pnpm lint: exit 0
+- pnpm run typecheck:frontend: exit 0
+- pnpm run typecheck:server-v4: exit 0
+- pnpm test:safe:all: PASS — 8 lo, 639 file pass 0 fail, 5.949 test pass / 0 fail / 10 skip, 362s (log .tmp/test-runs/20261203-063000-all)
+- pnpm run build:safe: PASS (3/3 buoc)
+- E1 tat ca phase: a 5/5, b 8/8, c 9/9, d 5/5, e 5/5, f 1/1, cleanup 4/4 — ACCEPT_RESULT PASS tung phase
+- E2 .cutover/accept-kpi-reconcile-ui.mjs: ACCEPT_RESULT ok:true, pass:22, fail:0
+
+Bookkeeping:
+- task 3.5 ui-refresh-2026 da tick voi con tro sang spec nay
+- bead cng-ot2n mo cho "date-effective scoring" (requirements muc 4)
+- task.md + docs/open-backlog.md cap nhat; epic cng-6y3v dong
+
+Bai hoc: script accept-kpi-reconcile-api.mjs can chay tung phase qua --phase a..cleanup; chay khong tham so chi in huong dan (exit 2) — khong phai loi san pham.

@@ -643,7 +643,7 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
     ids the script lists with `--help`) reports 0 FAIL; the UI skill review (section 11) run on
     the files of groups C and D, findings fixed; output pasted into `progress.md`.
 
-- [ ] **E3 Backfill, final gates, bookkeeping** (L5). Difficulty LOW.
+- [x] **E3 Backfill, final gates, bookkeeping** (L5). Difficulty LOW.
   - Steps:
     1. On the test stack, as admin: `POST /api/v4/declarations/reconcile/preview` with `{}` then
        `POST /api/v4/declarations/reconcile` with `{ mode: 'backfill', expectedWillChange }`. Paste

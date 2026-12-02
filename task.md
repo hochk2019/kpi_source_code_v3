@@ -1,3 +1,19 @@
+## 2026-12-04 — Spec kpi-reconcile-and-rules: task E3 xong — SPEC HOAN THANH TOAN BO (A1-E3)
+
+- Done: backfill đối chiếu trên stack thử (preview + apply đều 200, 104 tờ được đóng dấu, 0 thay đổi nội dung vì dữ liệu đã đúng rule-v2); đo license-fallback TONG dong dem thua = 0 đạt ngưỡng bắt buộc; mở bead cng-ot2n (date-effective scoring); tick task 3.5 ui-refresh-2026.
+- Verify: lint + typecheck:frontend + typecheck:server-v4 exit 0; test:safe:all PASS 5.949 test / 0 fail / 10 skip (639 file, 362s); build:safe PASS 3/3; E1 đủ 7 phase PASS; E2 ACCEPT_RESULT ok:true pass:22 fail:0.
+- Risk: thấp — backfill là thao tác một lần trên stack thử, đã xem trước bằng preview; production cần chạy migration 018 rồi backfill một lần theo thứ tự go-live trong spec.
+- Decision: không đổi gì thêm; ngưỡng chiều cao 1100px đã chốt ở E2.
+- Next: triển khai production theo thứ tự go-live (migration 018 → deploy → backfill một lần bằng "Đối chiếu lại kỳ này"); spec ecus-operator-attribution (cng-ubvz) là epic lớn tiếp theo khi Lan muốn.
+
+## 2026-12-04 — Spec kpi-reconcile-and-rules: task E2 xong
+
+- Done: nghiệm thu trình duyệt xanh toàn bộ trên stack thử (22/22 PASS); sửa 3 lỗi thật — bộ lọc "Cần đối chiếu lại" ghi lên URL nên reload không mất lọc (lỗi C1), thẻ cảnh báo cập nhật ngay sau khi áp dụng đối chiếu trong cùng phiên (trước đây phải tự F5), padding kép màn Quy tắc KPI (1102→1054px). Mỗi lỗi có test hồi quy trước khi sửa.
+- Verify: ACCEPT_RESULT ok:true pass:22 fail:0; measure-shell --tabs import,rules 32 PASS 0 FAIL; pre-commit hook (lint+typecheck+test) xanh ở commit 55e3412.
+- Risk: thấp — cả 3 sửa đều nhỏ, có test khóa; chẩn đoán 401 trong các run giữa chừng hóa ra là script nghiệm thu tự mở phiên đăng nhập mới làm server thu hồi phiên đang chạy (không phải lỗi sản phẩm).
+- Decision: Lan quyết nâng ngưỡng chiều cao vùng soạn 1000→1100px (khung card D8d thêm ~98px so với thiết kế gốc lúc viết spec) — đã cập nhật tasks.md và script nghiệm thu.
+- Next: E3 — backfill, cổng cuối, bookkeeping.
+
 ## 2026-12-02 — Spec kpi-reconcile-and-rules: task E1 xong
 
 - Done: script nghiệm thu API .cutover/accept-kpi-reconcile-api.mjs — đủ 7 phase (setup, import, manual+reviewed, công cụ đối chiếu, quyền, số báo cáo, cleanup) chạy xanh toàn bộ trên stack thử; số dòng 3 bảng trước/sau bằng nhau tuyệt đối.
