@@ -441,7 +441,7 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
     type `zn` in a code field of "Điểm theo mã" and `g` in an agency field, screenshot both open
     lists into `.tmp/kpi-rules/d6/` and look at them.
 
-- [ ] **D7 Compact layout** (R8.5, F12). Difficulty MEDIUM.
+- [x] **D7 Compact layout** (R8.5, F12). Difficulty MEDIUM.
   - Files: `RulesEditor.tsx`, `RuleSetList.jsx`, `RuleGroupsTable.jsx`, `RuleLicenseSection.jsx`,
     `RuleBonusSection.jsx`, `controls/CodeMultiSelect.jsx`, `controls/LicensePointTable.jsx`,
     `controls/AgencyExcludeEditor.jsx`, `hooks/useRulesEditorWorkflow.js`, `rulesEditorCopy.js`;

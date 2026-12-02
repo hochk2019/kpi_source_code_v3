@@ -3,6 +3,40 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - D7 done (bead cng-6y3v.18)
+
+- Goal: bo cuc gon theo design 7.6 — moi nhom mot dong, hai bang giay phep canh nhau, bo o
+  chon mac dinh trung, ten tab moi, vung soan <= 1000 px o 1440x900 (R8.5, F12).
+- Caller inventory: handleSetDefault chi dung o RulesEditor -> RuleSetList (select mac dinh) va
+  test hook; onSetDefault chi trong RuleSetList + tests/ruleSetList.test.jsx. Da xoa ca hai.
+- Cai dat: CodeMultiSelect them showChips (mac dinh true; RuleGroupsTable va AgencyExcludeEditor
+  truyen false, o ma loai tru cua giay phep giu chips); LicensePointTable va AgencyExcludeEditor
+  thanh bang thuc (header, nut xoa icon X voi aria-label "Xoa ma ZB02"/"Xoa dai ly G&B"), dat
+  canh nhau trong grid xl:grid-cols-2 cua RuleLicenseSection; RuleSetList bo select mac dinh va
+  prop onSetDefault, nut doi thanh "Dat lam mac dinh" (copy); hook bo handleSetDefault;
+  RulesEditor: tab "Bo quy tac"/"Thu tinh diem", cot editor max-w-5xl; sections co
+  border-t pt; GeneralInfoPanel gop mot hang; siet padding bang nhom; bo cau chu thich dai ly.
+- Su co trong qua trinh: script xoa handleSetDefault (PowerShell/node) xoa nham mot phan hook
+  (mat handleSetDefaultButton/handleDeleteRule/exportCurrentRule va dau importCurrentRule) — da
+  khoi phuc 4 khoi tu git HEAD va test lai; bai hoc: khong cat hook bang regex rong.
+- Verify:
+  - 17 file test lien quan: Tests 134 passed (134) (bang test D7: chips nhom an/ma loai tru hien,
+    bang co header + nut xoa co ten ro, list khong con combobox wide + "Dat lam mac dinh", tab
+    ten moi — do dung truoc khi cai dat).
+  - node .cutover/measure-kpi-rules-height.mjs: {"contentScrollHeight":964,"viewport":900,
+    "groupsHeight":235,"licenseHeight":343} — tu 1372 (truoc D7) va 1182 (sau vong dau) xuong
+    964 <= 1000, dat Done-when.
+  - Anh: .tmp/kpi-rules/d7/rules-{1440,390}-{light,dark}.png — 4/4, consoleErr=0, scrollW ==
+    clientW ca hai do rong; da mo xem tung anh doi voi anh after (d6) va before.
+  - typecheck:frontend exit 0; lint exit 0 (0 loi, 22 canh bao co san).
+  - grep D2 tren RulesEditor.tsx + rules-editor: trong (G=1).
+  - pnpm test:safe: PASS - === Tổng frontend: PASS | 4 lô | file 437 pass, 0 fail, 0 skip (437) | test 4108 pass, 0 fail, 9 skip (4117) | 307.4 s | RAM trống thấp nhất 10.3 GB
+- UI skill review (muc 11): token ds-* dung, khong mau tho (grep); text mau dung token
+  -ds-text (contrast >= 4.5:1); icon lucide (X, ChevronsUpDown), khong emoji; copy tieng Viet;
+  nguoi dung ban phim: moi control la button/input that, popover Radix co focus; khong su dung
+  animation/backdrop-blur moi. Tat ca chu moi cua man nam trong rulesEditorCopy (cac nhan nho
+  cua bang giay phep la ten truong, giu nguyen vi chung la chu cu cua control).
+
 ## 2026-12-02 - D6 done (bead cng-6y3v.17)
 
 - Goal: o ma giay phep va dai ly tim duoc ngay khi go, con tro khong nhay (R8.1-R8.4, F10, F11).

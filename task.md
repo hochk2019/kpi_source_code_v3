@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec kpi-reconcile-and-rules: task D7 xong (cng-6y3v.18)
+
+- Done: màn Quy tắc KPI gọn lại — mỗi nhóm một dòng không bày thẻ mã, hai bảng giấy phép đặt cạnh nhau có tiêu đề và nút xóa rõ tên, bỏ ô chọn mặc định trùng (nút "Đặt làm mặc định" thay thế), tab đổi tên "Bộ quy tắc"/"Thử tính điểm", vùng soạn cao 964 px ở 1440x900 (mốc trước: 1.372).
+- Verify: 17 file test 134/134 xanh (đỏ đúng trước); chiều cao đo thật 964 <= 1000; ảnh 4/4 không lỗi console, không cuộn ngang; typecheck + lint exit 0; grep token sạch; test:safe PASS - === Tổng frontend: PASS | 4 lô | file 437 pass, 0 fail, 0 skip (437) | test 4108 pass, 0 fail, 9 skip (4117) | 307.4 s | RAM trống thấp nhất 10.3 GB
+- Risk: thấp — có sự cố script xóa nhầm 4 hàm trong hook khi gỡ handleSetDefault, đã khôi phục từ git HEAD và test lại toàn bộ; ghi bài học vào progress.md.
+- Decision: giữ thẻ mã cho ô mã loại trừ của giấy phép (thấy rõ đang loại trừ gì), ẩn thẻ trong bảng nhóm và bảng đại lý (trigger đã tóm tắt). Chi tiết ở progress.md.
+- Next: task D8 — Lịch sử phiên bản hiện ai lưu, thao tác và số thay đổi (design 7.6).
+
 ## 2026-12-02 — Spec kpi-reconcile-and-rules: task D6 xong (cng-6y3v.17)
 
 - Done: ô mã giấy phép (Điểm theo mã) và ô đại lý (Loại trừ theo đại lý) thành ô tìm kiếm — gõ là lọc ngay, không cần dấu, tìm đại lý theo tên tắt/tên đầy đủ/MST, kèm số tờ khai; vẫn nhập được giá trị mới; sửa lỗi con trỏ nhảy khỏi ô khi gõ (key dòng theo chỉ số); thêm cảnh báo khi tên đại lý không khớp đại lý nào trong hệ thống.
