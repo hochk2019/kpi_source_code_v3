@@ -2923,3 +2923,10 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
   giữ nguyên text-white trên nút màu) -> GREEN -> review diff thủ công -> build -> chụp before/after có dữ liệu thật
   (nhớ chờ dữ liệu nạp xong, tránh bẫy hàng "Không có dữ liệu") -> measure-shell 0 FAIL -> ledger + commit.
 - Lưu ý phiên chụp: điều hướng URL trực tiếp sau login (đã chứng minh đáng tin cậy); tab Gán MST trong nav sidebar.
+
+### D8 — Lịch sử phiên bản: ai lưu, thao tác gì, bao nhiêu thay đổi (xong 2026-12-02)
+- Done: panel lịch sử viết lại theo design 7.6 (7 cột, lọc theo bộ đang mở, Xem thay đổi inline); mapping server giữ id/ruleId/version/actor/action; module ruleHistory.js mới; RuleChangesTable tách dùng chung; expandedHistoryId gỡ khỏi hook.
+- Verify: 5 file test xanh (ruleHistory 6/6, rulesHistoryPanel 8/8, rules 31/31 +2 ca mới, rulesEditor +1 ca D8); typecheck+lint exit 0; grep done-when rỗng; probe stack thử: 13 rows lọc / 14 Tất cả, actor demo.creator hiện, mở rộng inline đúng, 0 lỗi console; ảnh .tmp/kpi-rules/d8/.
+- Risk: xóa tests/rulesEditorHistoryPanel.test.jsx (props cũ) — hành vi đã cover ở file mới.
+- Decision: bộ lọc là state cục bộ panel; chưa chạm thì theo bộ đang mở.
+- Next: task D9 — tab Thử tính điểm tách điểm đã lưu / bản nháp.

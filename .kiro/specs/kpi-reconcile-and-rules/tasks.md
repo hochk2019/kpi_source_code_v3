@@ -475,7 +475,7 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
   - Verify: the tests; `pnpm test:safe`; `pnpm run typecheck:frontend`; `pnpm lint`; the grep of D2
     on `src/components/RulesEditor.tsx src/components/rules-editor`.
 
-- [ ] **D8 History shows who, what and how much changed** (R8.6, F13). Difficulty MEDIUM.
+- [x] **D8 History shows who, what and how much changed** (R8.6, F13). Difficulty MEDIUM.
   - Files: create `src/components/rules-editor/model/ruleHistory.js`,
     `src/components/rules-editor/RuleChangesTable.jsx`; edit `src/lib/rules.js`
     (`fetchRulesHistoryFromServer` only), `RulesHistoryPanel.jsx`, `RuleChangesDialog.jsx`,
