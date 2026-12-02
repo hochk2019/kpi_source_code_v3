@@ -30,6 +30,10 @@ import type { DeclarationsStore } from './declarationsStore.js';
 import type { DeclarationsImportJobStore } from './declarationsImportJobStore.js';
 import type { SyncActivityLogStore } from './ecusSyncActivityLog.js';
 import { createImportAssigneeLookup } from './importAssigneeLookup.js';
+import { createImportLicenseRules } from './importLicenseRules.js';
+import { registerLicenseReconcileRoutes } from './licenseReconcileRoutes.js';
+import { LicenseReconcileService, type LicenseReconcileStore } from './licenseReconcileService.js';
+import type { KpiRulesAsyncReader } from '../kpi-rules/kpiRulesAsyncReader.js';
 import type { MstAssignmentAsyncReader } from '../mst-assignments/mstAssignmentAsyncReader.js';
 import type { MstAssignmentsStore } from '../mst-assignments/mstAssignmentsStore.js';
 import type { TeamRosterAsyncReader } from '../teams/teamRosterAsyncReader.js';
@@ -144,6 +148,8 @@ export function buildDeclarationsRouter(
     mstAssignmentsReader?: MstAssignmentAsyncReader;
     mstAssignmentsStore?: MstAssignmentsStore;
     teamsReader?: TeamRosterAsyncReader;
+    licenseReconcileStore?: LicenseReconcileStore;
+    kpiRulesReader?: KpiRulesAsyncReader;
   } = {},
 ): Router {
   const router = express.Router();
@@ -197,6 +203,12 @@ export function buildDeclarationsRouter(
     fileImportService,
   );
 
+  // Đối chiếu giấy phép trên máy chủ chỉ có ở chế độ PostgreSQL (T5); thiếu store thì hai route trả 501.
+  const licenseReconcileService =
+    options.licenseReconcileStore && options.kpiRulesReader
+      ? new LicenseReconcileService(options.licenseReconcileStore, createImportLicenseRules(options.kpiRulesReader))
+      : undefined;
+
   const importJobsController = new DeclarationsImportJobsController(importJobService, authStore);
   const lifecycleController = new DeclarationsLifecycleController(
     new DeclarationsLifecycleService(repository, lifecycleStore),
@@ -243,6 +255,8 @@ export function buildDeclarationsRouter(
   router.post('/imports/alerts/review', validateBody(alertKeysSchema), (req, res) => void controller.markImportAlertsReviewed(req, res));
   router.post('/imports/alerts/unreview', validateBody(alertKeysSchema), (req, res) => void controller.unmarkImportAlertsReviewed(req, res));
   router.get('/', (req, res) => void controller.list(req, res));
+  // Phải đứng trước các route có :declarationId để "reconcile" không bị đọc thành một id.
+  registerLicenseReconcileRoutes(router, { service: licenseReconcileService, authStore });
   router.get('/:declarationId/events', (req, res) => void controller.listEvents(req, res));
   router.patch('/:declarationId', validateBody(declarationPatchSchema), (req, res) => void controller.update(req, res));
 

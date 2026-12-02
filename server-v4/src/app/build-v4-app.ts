@@ -311,6 +311,9 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
             mstAssignmentsReader: persistence.mstAssignmentsReader,
             mstAssignmentsStore: persistence.mstAssignmentsStore,
             teamsReader: persistence.teamsReader,
+            ...(persistence.licenseReconcileStore
+              ? { licenseReconcileStore: persistence.licenseReconcileStore, kpiRulesReader: persistence.kpiRulesReader }
+              : {}),
           },
         ),
       );

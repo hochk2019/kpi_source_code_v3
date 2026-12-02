@@ -3,6 +3,62 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - B2 done (bead cng-6y3v.5)
+
+(Ngay theo dong ho may hom nay; hai muc A3 va B1 ben duoi ghi 12-03 tu cac phien truoc.)
+
+- Goal: may chu doi chieu giay phep theo yeu cau: store PostgreSQL (doc ung vien theo trang, ghi trong mot
+  transaction), service (preview / apply / reconcileKeys / reconcileForRuleChange / markManual), hai route
+  POST /api/v4/declarations/reconcile/preview va /reconcile.
+- Files: tao postgresLicenseReconcileStore.ts, licenseReconcileService.ts, licenseReconcileRoutes.ts,
+  importLicenseRules.ts (server-v4/src/modules/declarations/) + 3 file test; sua declarationsRoutes.ts,
+  build-v4-app.ts va server-v4/src/persistence/runtimePersistence.ts.
+- RED->GREEN tung lat: store (do: chua co module -> 14/14), service (do -> 22/22), routes (do 16/16 vi
+  route chua ton tai -> xanh 16/16).
+- Quyet dinh ky thuat (khac chu cua design/task, kem ly do):
+  1. runtimePersistence.ts KHONG co trong danh sach file cua task nhung bat buoc phai sua: build-v4-app.ts
+     khong co pool. Them truong tuy chon licenseReconcileStore vao RuntimePersistence va tao
+     PostgresLicenseReconcileStore(pool) o che do PostgreSQL, dung mau cua mstReapplyStore. SQLite de trong.
+  2. applyChanges doi thu tu: UPDATE declarations chay TRUOC va co RETURNING id; UPDATE co loai tru va INSERT
+     su kien chi lam tren cac id tra ve. Ly do: chot chan reviewed/deleted duoc danh gia dung mot lan, mot to
+     vua duoc ra soat giua luc phan lop va luc ghi se khong bi doi nua chung (R2.4). Van la 3 cau lenh moi lo,
+     mot transaction; includeReviewed suy ra tu mode backfill.
+  3. Ma giay phep doc ra va so khi ghi deu qua upper(btrim(code)). Ly do: reconcileLicenseCodes tra ma da
+     chuan hoa; neu so ma tho thi mot ma luu chu thuong se bi coi la "can doi" moi lan chay, khong bao gio hoi tu.
+  4. Payload su kien: mang changes chi ghi truong thuc su doi (ma loai tru va/hoac license_count).
+  5. Route: /reconcile bat buoc co expectedWillChange (so nguyen >= 0); vua keys vua khoang ngay -> 400;
+     from sau to -> 400; ngay bo trong ('' hoac null) = khong chan; kiem tra ngay co that tren lich vi rieng
+     regex cua design van nhan 2026-13-01. Thu tu kiem tra: 401 -> 403 quyen -> 501 -> 400 -> 403 backfill.
+  6. Cau failed khi store loi: "May chu gap loi khi doi chieu giay phep." (co dau trong code); bo doc quy tac
+     nem loi o hai duong tu dong thi dung cau cua R3.5.
+  7. createImportLicenseRules tra null khi bo quy tac khong co id (dau rong thi khong dong dau duoc).
+- Verify output:
+  - pnpm exec vitest run tests/server-v4/licenseReconcileRoutes.test.js tests/server-v4/licenseReconcileService.test.js
+    tests/server-v4/postgresLicenseReconcileStore.test.js --environment node --maxWorkers=2
+    -> Test Files 3 passed (3), Tests 52 passed (52), exit 0.
+  - pnpm run typecheck:server-v4 -> exit 0. pnpm run lint:server-v4 -> exit 0.
+  - pnpm test:safe:server (vi da sua 3 file dung chung) -> Tong server: PASS | 2 lo | file 153 pass, 0 fail |
+    test 1469 pass, 0 fail, 1 skip (skip co san cua cutoverIntegrationSmoke).
+  - pnpm run build:server-v4 -> exit 0; node .cutover/run-migration.mjs -> appliedCount 0, actualVersion 18.
+- Done when (stack thu, admin, probe tam da xoa):
+  - POST /api/v4/declarations/reconcile/preview voi {} -> 200; summary: checked 375, changed 0, stamped 104,
+    skippedNoSource 271, cac lop con lai 0; tong = 375.
+  - SELECT count(*) FROM declarations WHERE deleted_at IS NULL -> 375. Hai con so bang nhau.
+- Kiem them SQL ghi tren PostgreSQL that (fake pool khong kiem duoc cu phap): tao 2 to thu 999000000011/012
+  (MST 0999000021, ma ZZT1/ZZT2) -> preview keys: 1 doi + 1 ghi dau; apply sai expectedWillChange -> 409
+  preview_stale; apply dung -> 200; DB: license_count 2 va 1, ca hai mang dau rule-v2@..., co thoi diem, co loai
+  tru cua ZZT1 ve FALSE, dung 1 su kien license_reconcile (mode keys, actor admin); preview lan hai:
+  alreadyCurrent 2. Da xoa du lieu thu; so dong truoc = sau: declarations 375, license_codes 105, events 1627.
+  Khach/chua dang nhap -> 401.
+- Su co nho trong phien: ghi file bang heredoc qua WSL bash da nuot 4 doan nam giua dau backtick trong chu
+  thich cua licenseReconcileService.ts (dung nhu quy tac 10); code khong anh huong, da sua lai bang cong cu
+  sua file. Bai hoc: file co backtick hoac dau do-la thi chi dung cong cu ghi/sua file.
+- Luu y cho B3/B4: LicenseReconcileService dang duoc tao ben trong buildDeclarationsRouter. B3 dung lai ngay
+  tai do (reconcileKeys). B4 can service o build-v4-app.ts cho kpi-rules (reconcileForRuleChange) va can them
+  tuy chon "bo quy tac nhap" cho preview (design 5.3) - chua co trong ReconcileRequestOptions.
+- Left open: khong co. 104 to tren stack thu dang o lop "chi ghi dau" (ket qua luu da dung, chua co dau);
+  E3 (backfill) se dong dau. Next: task B3 (difficulty MEDIUM).
+
 ## 2026-12-03 - B1 done (bead cng-6y3v.4)
 
 - Goal: module phan lop thuan server-v4/src/modules/declarations/licenseReconcilePlan.ts —

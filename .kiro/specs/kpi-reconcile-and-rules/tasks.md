@@ -148,7 +148,7 @@ counts before and after.
   - Verify: `pnpm exec vitest run tests/server-v4/licenseReconcilePlan.test.js --environment node --maxWorkers=2`;
     `pnpm run typecheck:server-v4`.
 
-- [ ] **B2 Store, service, routes** (R2.3, R4, T5). Difficulty HIGH.
+- [x] **B2 Store, service, routes** (R2.3, R4, T5). Difficulty HIGH.
   - Files: create `postgresLicenseReconcileStore.ts`, `licenseReconcileService.ts`,
     `licenseReconcileRoutes.ts`, `importLicenseRules.ts` in `server-v4/src/modules/declarations/`;
     edit `declarationsRoutes.ts`, `server-v4/src/app/build-v4-app.ts`; create
