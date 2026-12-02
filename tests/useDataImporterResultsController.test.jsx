@@ -79,7 +79,6 @@ function createProps(overrides = {}) {
     summarizeLicenseSnapshot: vi.fn(() => ({ includedCodes: [], excludedCodes: [] })),
     handleMarkReviewed: vi.fn(),
     handleUnmarkReviewed: vi.fn(),
-    handleApplyLicenseExclusion: vi.fn(),
     keyOfRow: vi.fn((row) => row?.id ?? ""),
     normalizeStr: vi.fn((value) => value),
     normalizeName: vi.fn((value) => value),

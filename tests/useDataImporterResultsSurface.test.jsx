@@ -9,10 +9,6 @@ vi.mock("@/components/dataImporter/useDataImporterSavedEdits.js", () => ({
   default: vi.fn(),
 }));
 
-vi.mock("@/components/dataImporter/useDataImporterLicenseExclusions.js", () => ({
-  default: vi.fn(),
-}));
-
 vi.mock("@/components/dataImporter/useDataImporterResultsController.js", () => ({
   default: vi.fn(),
 }));
@@ -21,7 +17,6 @@ vi.mock("@/hooks/useTooltipTitles.js", () => ({
   default: vi.fn(),
 }));
 
-import useDataImporterLicenseExclusions from "@/components/dataImporter/useDataImporterLicenseExclusions.js";
 import useDataImporterResultRows from "@/components/dataImporter/useDataImporterResultRows.js";
 import useDataImporterResultsController from "@/components/dataImporter/useDataImporterResultsController.js";
 import useDataImporterResultsSurface from "@/components/dataImporter/useDataImporterResultsSurface.jsx";
@@ -128,11 +123,6 @@ describe("useDataImporterResultsSurface", () => {
       handleSaveRowChanges: vi.fn(),
     });
 
-    useDataImporterLicenseExclusions.mockReturnValue({
-      handleApplyLicenseExclusion: vi.fn(),
-      handleAutoApplyLicenseExclusion: vi.fn(),
-    });
-
     useDataImporterResultsController.mockReturnValue({
       selectionEnabled: true,
       deleteEnabled: true,
@@ -161,12 +151,6 @@ describe("useDataImporterResultsSurface", () => {
         rowDiffMap: props.rowDiffMap,
         loadSavedRows: props.loadSavedRows,
         fetchAlerts: props.fetchAlerts,
-      }),
-    );
-    expect(useDataImporterLicenseExclusions).toHaveBeenCalledWith(
-      expect.objectContaining({
-        filteredKeys: ["row-1"],
-        selectedKeys: props.selectedKeys,
       }),
     );
     expect(useDataImporterResultsController).toHaveBeenCalledWith(

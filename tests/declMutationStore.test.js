@@ -183,7 +183,7 @@ describe("createDeclMutationStore", () => {
     );
   });
 
-  // Hồi quy lỗi 413: lưu 94 tờ sau "Đối chiếu KPI tự động" gửi một gói 105 KB, vượt giới hạn 100 KB của máy chủ.
+  // Hồi quy lỗi 413: lưu 94 tờ sau đợt đối chiếu tự động gửi một gói 105 KB, vượt giới hạn 100 KB của máy chủ.
   describe("saveDeclRowDiffs chia lô", () => {
     const BYTES = (value) => new TextEncoder().encode(JSON.stringify(value)).length;
     const LICENSE_CODES = Array.from({ length: 12 }, (_, i) => "GIẤY-PHÉP-" + String(i).padStart(4, "0"));

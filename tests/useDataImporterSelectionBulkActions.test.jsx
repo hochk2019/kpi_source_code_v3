@@ -58,7 +58,6 @@ function createProps(overrides = {}) {
     handleUnmarkReviewed: vi.fn(),
     handleDeleteSelected: vi.fn(),
     handleHardDeleteSelected: vi.fn(),
-    handleApplyLicenseExclusion: vi.fn(),
     handleClearSelection: vi.fn(),
     ...overrides,
   };

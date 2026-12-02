@@ -9,7 +9,6 @@ function renderActions(props = {}) {
     onSelectFiltered: vi.fn(),
     onDeleteSelected: vi.fn(),
     onHardDeleteSelected: vi.fn(),
-    onApplyLicenseExclusion: vi.fn(),
     onExportSelected: vi.fn(),
     onClearSelection: vi.fn(),
     ...props,
@@ -47,13 +46,14 @@ describe("DataImporterSelectionActions", () => {
     expect(screen.queryByRole("button", { name: "Đánh dấu đã rà soát" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Bỏ đánh dấu đã rà soát" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Đối chiếu giấy phép" }));
+    // Đối chiếu giấy phép browser-side đã bị xoá (design 6.4): không còn nút trên thanh hành động.
+    expect(screen.queryByRole("button", { name: "Đối chiếu giấy phép" })).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Xuất Excel" }));
     await user.click(screen.getByRole("button", { name: "Đánh dấu xóa" }));
     await user.click(screen.getByRole("button", { name: "Xóa vĩnh viễn" }));
     await user.click(screen.getByRole("button", { name: "Bỏ chọn tất cả" }));
 
-    expect(handlers.onApplyLicenseExclusion).toHaveBeenCalledTimes(1);
     expect(handlers.onExportSelected).toHaveBeenCalledTimes(1);
     expect(handlers.onDeleteSelected).toHaveBeenCalledTimes(1);
     expect(handlers.onHardDeleteSelected).toHaveBeenCalledTimes(1);

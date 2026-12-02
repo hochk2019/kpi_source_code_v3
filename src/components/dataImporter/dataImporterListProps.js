@@ -9,7 +9,6 @@ export default function createDataImporterListProps({
   mode = "saved",
   previewSource = null,
   canEdit = false,
-  rawRowsLength = 0,
   selectedPresetId = "",
   savedPresets = [],
   presetBusy = false,
@@ -35,7 +34,10 @@ export default function createDataImporterListProps({
   canAutoReconcile = false,
   onToggleDuplicateFilter,
   onDeleteDuplicates11,
-  onAutoApplyLicenseExclusion,
+  reconcileFrom = "",
+  reconcileTo = "",
+  onReconcileApplied,
+  rowDiffMap,
   deleteEnabled = false,
   shouldUseServerSearch = false,
   serverSearchState = null,
@@ -75,7 +77,9 @@ export default function createDataImporterListProps({
     1,
     totalConfigColumns - Math.min(columnDraftHidden.size, totalConfigColumns),
   );
-  const derivedCanSave = canSave ?? (!isReadOnlyForEdits && mode === "saved" && rawRowsLength > 0);
+  // F9: chi bat "Luu chinh sua" khi thuc su co thay doi dang cho (rowDiffMap), khong phai cu co dong la bat.
+  const pendingEditCount = rowDiffMap instanceof Map ? rowDiffMap.size : Object.keys(rowDiffMap || {}).length;
+  const derivedCanSave = canSave ?? (!isReadOnlyForEdits && mode === "saved" && pendingEditCount > 0);
   const canResolveDuplicates11 = deleteEnabled && hasDuplicate11Rows;
 
   // Bộ lọc đã lưu là dữ liệu riêng từng tài khoản — khách chỉ-xem không có mục này.
@@ -113,7 +117,9 @@ export default function createDataImporterListProps({
     canAutoReconcile,
     onToggleDuplicateFilter,
     onDeleteDuplicates11,
-    onAutoApplyLicenseExclusion,
+    reconcileFrom,
+    reconcileTo,
+    onReconcileApplied,
   };
 
   const gridToolbarControlsProps = {

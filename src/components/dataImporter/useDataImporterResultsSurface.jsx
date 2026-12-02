@@ -10,10 +10,8 @@ import {
   softDeleteDeclRows,
   updateDeclRowFields,
 } from "@/lib/store.js";
-import { computeKPI, extractLicenseCodesFromRowObj } from "@/lib/rules.js";
 import { fetchWithAuth } from "@/auth/localAuth.js";
 import DataImporterLastSyncSummaryCard from "@/components/dataImporter/DataImporterLastSyncSummaryCard.jsx";
-import useDataImporterLicenseExclusions from "@/components/dataImporter/useDataImporterLicenseExclusions.js";
 import useDataImporterResultRows from "@/components/dataImporter/useDataImporterResultRows.js";
 import useDataImporterResultsController from "@/components/dataImporter/useDataImporterResultsController.js";
 import useDataImporterSavedEdits from "@/components/dataImporter/useDataImporterSavedEdits.js";
@@ -24,13 +22,9 @@ import {
 import {
   ensureCOFields,
   ensureLicenseFields,
-  extractAgencyKeys,
-  normalizeAgencyKey,
-  normalizeLicenseCode,
 } from "@/components/dataImporter/dataImporterLicenseUtils.js";
 import useTooltipTitles from "@/hooks/useTooltipTitles.js";
 import { filterDeclRows } from "../../../packages/domain/src/declSearch.js";
-import { computeLicenseSnapshot } from "../../../shared/licenseSummary.js";
 import { toast } from "@/shared/toast.js";
 import { loadXlsx } from "@/lib/loadXlsx.js";
 
@@ -38,7 +32,6 @@ export default function useDataImporterResultsSurface({
   actor,
   agencyOptions,
   blockedEditNoticeRef,
-  canAutoReconcile,
   canEdit,
   canManageAlerts,
   canReviewAlerts,
@@ -58,7 +51,6 @@ export default function useDataImporterResultsSurface({
   filterEditableKeys,
   filterHardDeleteKeys,
   freezeColumnsEnabled,
-  getLicenseExcludeSetForRow,
   handleMarkReviewed,
   handleToggleHistory,
   handleUnmarkReviewed,
@@ -67,8 +59,6 @@ export default function useDataImporterResultsSurface({
   isRowEditable,
   isRowReviewLocked,
   keyOfRow,
-  licenseAgencyExcludeMap,
-  licenseExcludeSet,
   loadSavedRows,
   memberTeamMap,
   mode,
@@ -182,32 +172,6 @@ export default function useDataImporterResultsSurface({
     toast,
   });
 
-  const { handleApplyLicenseExclusion, handleAutoApplyLicenseExclusion } =
-    useDataImporterLicenseExclusions({
-      mode,
-      rawRows,
-      rules,
-      selectedKeys,
-      filteredKeys,
-      canEdit,
-      canAutoReconcile,
-      editingRestrictionMessage,
-      ensureEditableKeys,
-      filterEditableKeys,
-      keyOfRow,
-      getLicenseExcludeSetForRow,
-      licenseExcludeSet,
-      licenseAgencyExcludeMap,
-      setRawRows,
-      setHasUnsaved,
-      normalizeLicenseCode,
-      normalizeAgencyKey,
-      extractAgencyKeys,
-      extractLicenseCodesFromRowObj,
-      computeLicenseSnapshot,
-      computeKPI,
-    });
-
   useTooltipTitles(rootRef, [
     rawRows,
     filteredKeys,
@@ -259,7 +223,6 @@ export default function useDataImporterResultsSurface({
     summarizeLicenseSnapshot,
     handleMarkReviewed,
     handleUnmarkReviewed,
-    handleApplyLicenseExclusion,
     keyOfRow,
     normalizeStr,
     normalizeName,
@@ -298,7 +261,6 @@ export default function useDataImporterResultsSurface({
     deleteEnabled,
     effectiveCardColumns,
     filteredKeys,
-    handleAutoApplyLicenseExclusion,
     handleSaveAll,
     lastSyncSummaryCard,
     maxPage,

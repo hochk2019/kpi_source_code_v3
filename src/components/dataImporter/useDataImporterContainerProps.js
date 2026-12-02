@@ -203,6 +203,7 @@ export default function useDataImporterContainerProps({
     summarizeLicenseSnapshot,
     coMismatchKeySet,
     loadSavedRows,
+    searchRange,
     syncConfig,
     fetchSyncConfig,
     fetchAlerts,
@@ -332,7 +333,6 @@ export default function useDataImporterContainerProps({
     deleteEnabled,
     effectiveCardColumns,
     filteredKeys,
-    handleAutoApplyLicenseExclusion,
     handleSaveAll,
     maxPage,
     safePage,
@@ -419,6 +419,10 @@ export default function useDataImporterContainerProps({
     lastSyncUpdated,
   });
 
+  const handleReconcileApplied = useCallback(async () => {
+    await loadSavedRows?.({ bypassConfirm: true, preserveFilters: true });
+  }, [loadSavedRows]);
+
   const { columnDraftVisibleCount, listControlsPanelProps } =
     createDataImporterListProps({
       columnDraftHidden,
@@ -453,7 +457,10 @@ export default function useDataImporterContainerProps({
       canAutoReconcile,
       onToggleDuplicateFilter: handleToggleDuplicateFilter,
       onDeleteDuplicates11: handleDeleteDuplicates11,
-      onAutoApplyLicenseExclusion: handleAutoApplyLicenseExclusion,
+      reconcileFrom: searchRange?.from || "",
+      reconcileTo: searchRange?.to || "",
+      onReconcileApplied: handleReconcileApplied,
+      rowDiffMap,
       deleteEnabled,
       shouldUseServerSearch,
       serverSearchState,

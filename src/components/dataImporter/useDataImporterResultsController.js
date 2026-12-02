@@ -57,7 +57,6 @@ export default function useDataImporterResultsController({
   summarizeLicenseSnapshot,
   handleMarkReviewed,
   handleUnmarkReviewed,
-  handleApplyLicenseExclusion,
   keyOfRow,
   normalizeStr,
   normalizeName,
@@ -292,8 +291,7 @@ export default function useDataImporterResultsController({
     handleUnmarkReviewed,
     handleDeleteSelected,
     handleHardDeleteSelected,
-    handleApplyLicenseExclusion,
-    handleClearSelection,
+      handleClearSelection,
   });
 
   return {

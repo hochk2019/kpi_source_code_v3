@@ -16,19 +16,10 @@ export default function DataImporterSelectionActions({
   onSelectFiltered: _onSelectFiltered,
   onDeleteSelected,
   onHardDeleteSelected,
-  onApplyLicenseExclusion,
   onExportSelected,
   onClearSelection,
 }) {
   const actions = [
-    {
-      id: "license-check",
-      label: "Đối chiếu giấy phép",
-      variant: "secondary",
-      onClick: onApplyLicenseExclusion,
-      disabled: selectedCount === 0,
-      disabledReason: "Đối chiếu lại giấy phép theo bộ quy tắc và loại bỏ mã bị loại trừ",
-    },
     {
       id: "export",
       label: "Xuất Excel",

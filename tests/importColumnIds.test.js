@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import * as clientConfig from '@/lib/importColumnConfig.js';
 import * as shared from '../packages/domain/src/importColumnIds.js';
 
-// Giá trị chép từ `git show HEAD:src/lib/importColumnConfig.js` (trước khi chuyển sang packages/domain).
+// Giá trị chép từ `git show HEAD:src/lib/importColumnConfig.js` (trước khi chuyển sang packages/domain),
+// cộng thêm 'reconcile' sau 'licenses' — cột trạng thái đối chiếu thêm ở task C1 của spec
+// kpi-reconcile-and-rules (cập nhật snapshot có chủ đích, vì thứ tự id là hợp đồng với cấu hình đã lưu).
 const HEAD_IMPORT_COLUMN_IDS = [
-  'date', 'declaration', 'mst', 'company', 'type', 'co', 'items', 'staff', 'team', 'agency', 'status', 'licenses', 'kpi',
+  'date', 'declaration', 'mst', 'company', 'type', 'co', 'items', 'staff', 'team', 'agency', 'status', 'licenses', 'reconcile', 'kpi',
 ];
 const HEAD_IMPORT_AUX_COLUMN_IDS = ['history', 'update'];
 const HEAD_IMPORT_SENSITIVE_COLUMNS = ['status', 'history', 'update'];

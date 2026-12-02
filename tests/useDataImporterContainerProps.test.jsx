@@ -246,7 +246,6 @@ describe("useDataImporterContainerProps", () => {
       deleteEnabled: true,
       effectiveCardColumns: 3,
       filteredKeys: ["row-1"],
-      handleAutoApplyLicenseExclusion: vi.fn(),
       handleSaveAll: vi.fn(),
       lastSyncSummaryCard: { label: "Đồng bộ gần nhất" },
       maxPage: 2,

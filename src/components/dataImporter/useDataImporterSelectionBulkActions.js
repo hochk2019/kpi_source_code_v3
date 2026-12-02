@@ -26,7 +26,6 @@ export default function useDataImporterSelectionBulkActions({
   handleUnmarkReviewed,
   handleDeleteSelected,
   handleHardDeleteSelected,
-  handleApplyLicenseExclusion,
   handleClearSelection,
 }) {
   const { alert } = useAppDialog();
@@ -101,7 +100,6 @@ export default function useDataImporterSelectionBulkActions({
     onUnmarkReviewed: handleUnmarkReviewed,
     onDeleteSelected: handleDeleteSelected,
     onHardDeleteSelected: handleHardDeleteSelected,
-    onApplyLicenseExclusion: handleApplyLicenseExclusion,
     onExportSelected: handleExportSelected,
     onClearSelection: handleClearSelection,
   };
