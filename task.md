@@ -392,6 +392,15 @@
 - Server test (API 5001, UI 4180) có thể vẫn đang chạy từ phiên B4 — Lan chưa bảo tắt.
 
 ---
+
+## Handoff — kpi-reconcile-and-rules task C2 — 2026-12-02
+
+- Done: cong cu "Doi chieu lai ky nay" trong menu Cong cu (xem truoc tren may chu -> xac nhan -> reload giu bo loc); xoa toan bo duong doi chieu browser cu (hook + 4 mat xich + nut Doi chieu giay phep); fix F9 nut "Luu chinh sua" chi bat khi co thay doi dang cho.
+- Verify: 6/6 test dialog + 4/4 api client + menu 6/6 + listProps 4/4; batch chuoi 58/58; pnpm test:safe PASS 428 file / 4008 test; typecheck + lint exit 0 (lint 0 loi, canh bao fast-refresh co san).
+- Risk: test pinning importColumnIds va test uiPreferencesRoutes lo sot tu C1 (chi full suite moi bat) — da cap nhat snapshot co chu dich trong cung task.
+- Decision: design 6.4 viet thieu 2 mat xich trung gian (resultsController, selectionBulkActions) — bat buoc go de grep Done-when sach; canAutoReconcile van giu vi no gate quyen manager; state licenseExcludeSet van giu vi phuc vu workflow trung-11 va hien thi, khong thuoc duong xoa.
+- Next: task C3 dong ket qua wizard import (licenceReconcile trong commit result).
+
 ## Handoff — 13/5/2026 — mst-assignment-periods HẾT NHÓM B (B4 checkpoint xong) — tiếp task C1 nhóm C (re-apply)
 
 - Done: B4 xong — .cutover/accept-mst-periods-api.mjs thêm phase `b`: import 4 dòng qua file-preview/file-commit thật trên PostgreSQL — `summary.unassigned=2`/`newTaxCodes=1` đúng spec; commit `mstRegistration={added:1,failed:false}`; 4 tờ khai đọc lại đúng người theo giai đoạn (ngày ngoài giai đoạn trống người — luật R1 chạy thật); MST lạ `0999000012` xuất hiện overview state `pending` origin `import` + detail 1 giai đoạn mở + history origin; `/discover` dryRun `found=24` không ghi gì. Lan đã kiểm thử thủ công wizard trước đó (checkbox ở bước Xác nhận; "Kiểm tra" = xem trước) và CHƯA bấm "Bắt đầu nhập" nên kho không dính tờ khai test thủ công. Bead `cng-wiet` đóng. NHÓM B HOÀN TẤT 4/4. `.cutover/` gitignored nên B4 không có implementation commit — chỉ commit bookkeeping.

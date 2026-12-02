@@ -3,6 +3,82 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - C2 done (bead cng-6y3v.10)
+
+- Goal: menu Cong cu co muc "Doi chieu lai ky nay" mo dialog xem truoc/xac nhan tren may chu; xoa
+  toan bo co che doi chieu cu phia browser; nut "Luu chinh sua" chi bat khi thuc su co thay doi
+  (R5.2, R5.4, T8, F9; design 6.2 + 6.4).
+- Reader inventory cua duong xoa (design 6.4 yeu cau danh sach truoc khi xoa — da khao sat day du
+  truoc khi xoa trong phien, paste lai day du tai day):
+  - src/components/dataImporter/useDataImporterLicenseExclusions.js — hook goc cua co che cu,
+    dinh nghia handleApplyLicenseExclusion + handleAutoApplyLicenseExclusion (da xoa cung test cua no
+    tests/useDataImporterLicenseExclusions.test.jsx).
+  - src/components/dataImporter/useDataImporterResultsSurface.jsx — import hook o dong 16, goi o
+    dong 185-209, truyen handleApplyLicenseExclusion xuong resultsController (dong 262 cu), tra
+    handleAutoApplyLicenseExclusion trong object ket qua (dong 301 cu).
+  - src/components/dataImporter/useDataImporterResultsController.js — nhan param o dong 60 cu,
+    chuyen tiep xuong selectionBulkActions o dong 295 cu. (Design 6.4 viet thieu mat xich nay.)
+  - src/components/dataImporter/useDataImporterSelectionBulkActions.js — nhan param o dong 29 cu,
+    map thanh onApplyLicenseExclusion o dong 104 cu. (Design 6.4 cung viet thieu mat xich nay.)
+  - src/components/dataImporter/DataImporterSelectionActions.jsx — consumer cuoi cung: nut
+    "Doi chieu giay phep" trong mang actions o dong 24-31 cu.
+  - src/components/dataImporter/useDataImporterContainerProps.js — dong 456 cu truyen
+    onAutoApplyLicenseExclusion vao createDataImporterListProps.
+  - src/components/dataImporter/dataImporterListProps.js — nhan param va chuyen vao
+    duplicateWorkflowControlsProps.
+  - src/components/dataImporter/DataImporterDuplicateWorkflowControls.jsx — muc menu
+    "Doi chieu KPI tu dong" o dong 44-58 cu.
+  - Test readers: tests/useDataImporterContainerProps.test.jsx, tests/useDataImporterResultsController.test.jsx,
+    tests/useDataImporterSelectionBulkActions.test.jsx (mock key chet), tests/dataImporterSelectionActions.test.jsx
+    (ky vong nut cu), tests/dataImporterDuplicateWorkflowControls.test.jsx (nhan cu).
+- Cai dat:
+  - Slice 1 (checkpoint e61c032): licenseReconcileApi.js (previewReconcile/applyReconcile qua
+    requestV4Json, route constants moi trong apiRoutes.js) + test 4/4.
+  - Slice 2 (checkpoint e61c032): ReconcileDialog.jsx theo mau ReapplyDialog cua mst-periods, moi
+    trang thai cua design 6.2 (xem truoc -> xac nhan -> 409 preview_stale xem lai -> 500 Thu lai),
+    toan bo chu trong reconcileCopy.js; test 6/6 phu 6 dong dau bang test cua task.
+  - Slice 3+4: menu moi render ReconcileDialog voi scope tu searchRange cua sessionController;
+    onApplied = loadSavedRows({ bypassConfirm: true, preserveFilters: true }) qua
+    handleReconcileApplied trong containerProps; popover dieu khien thu cong de dong khi mo dialog.
+    Xoa toan bo chuoi cu trong inventory tren; don tiep phan lint danh dau unused (import computeKPI/
+    extractLicenseCodesFromRowObj/extractAgencyKeys/normalizeAgencyKey/normalizeLicenseCode/
+    computeLicenseSnapshot, param canAutoReconcile/getLicenseExcludeSetForRow/licenseAgencyExcludeMap/
+    licenseExcludeSet trong resultsSurface, param rawRowsLength trong listProps).
+  - Slice 5 F9: derivedCanSave trong dataImporterListProps gio tinh theo pendingEditCount tu
+    rowDiffMap (thay vi rawRowsLength) — nut chi bat khi co it nhat mot dong dang sua do.
+- Verify:
+  - tests/reconcileDialog.test.jsx 6/6 — mo dialog xem truoc 1 lan dung range; willChange 0 chi hien
+    cau thong bao + nut Dong; tick checkbox xem truoc lai voi includeManual; apply thanh cong dung
+    expectedWillChange + toast sau khi xong + reload + dong; 409 preview_stale hien cau may chu +
+    xem truoc lai + khong dong; 500 hien cau + Thu lai + khong toast khong reload.
+  - tests/licenseReconcileApi.test.js 4/4 (URL, method, body, error shape).
+  - tests/dataImporterDuplicateWorkflowControls.test.jsx 6/6 — mo dialog dung scope; muc an khi
+    canAutoReconcile false / canEdit false (read-only, dong 7 bang test) / mode khac saved.
+  - tests/dataImporterListProps.test.js 4/4 — F9: khong co rowDiffMap hoac rowDiffMap rong thi
+    canSave false du rawRowsLength 10; co 1 dong diff thi true (dong 8 bang test).
+  - Batch chuoi bi anh huong 58/58 (containerProps, resultsController, resultsSurface,
+    selectionBulkActions, sessionController, editAccess, declMutationStore, listTab...).
+  - git grep "useDataImporterLicenseExclusions|handleAutoApplyLicenseExclusion|Doi chieu KPI tu dong"
+    -- src tests: khong con ket qua (Done when dat).
+  - pnpm run typecheck:frontend exit 0.
+  - pnpm lint exit 0 (0 loi; 22 canh bao fast-refresh co san tu truoc, khong con canh bao unused moi).
+  - pnpm test:safe: PASS 428 file / 4008 test / 0 fail (luot xac nhan cuoi tren cay final, log
+    .tmp/test-runs/20261202-144128-frontend). Luot dau 4006/4008 voi dung 2 fail da biet — xem duoi.
+- Quyet dinh ky thuat:
+  - Design 6.4 viet thieu 2 mat xich trung gian (resultsController, selectionBulkActions) trong danh
+    sach xoa — bat buoc phai go thi grep Done-when moi sach; da ghi nhan va lam dung y do thiet ke.
+  - Hai test lo sot tu C1 chi full suite moi bat duoc: (a) tests/importColumnIds.test.js pinning
+    snapshot thieu cot reconcile — da cap nhat snapshot co chu dich kem chu thich ly do; (b) test
+    uiPreferencesRoutes da sua tu phien C1. Day la bang chung gia tri cua viec Done-when doi
+    pnpm test:safe day du thay vi batch ten-file.
+  - canAutoReconcile van giu nguyen chuoi truyen vi no la co quyen manager gate muc menu moi, khong
+    thuoc co che xoa; state licenseExcludeSet/licenseAgencyExcludeMap van giu vi phuc vu workflow
+    trung-11 va hien thi snapshot giay phep, khong phai duong ghi doi chieu cu.
+  - Popover menu dieu khien bang state thu cong (toolsOpen) de dong popover khi mo dialog — tranh
+    hai lop noi chong nhau.
+- Mo: khong con gi trong pham vi task. Viec nghiem thu tren stack that (UI preview) deffered theo
+  thong le cua nhom C — Lan co the thu bang cach mo ky da luu, menu Cong cu -> Doi chieu lai ky nay.
+
 ## 2026-12-02 - C1 done (bead cng-6y3v.9)
 
 - Goal: danh sach to khai co cot trang thai doi chieu, bo loc "Can doi chieu lai" va the tom tat;

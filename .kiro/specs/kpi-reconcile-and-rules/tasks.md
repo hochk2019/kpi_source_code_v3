@@ -270,7 +270,7 @@ counts before and after.
   - Verify: the test files; `pnpm run typecheck:frontend`; `pnpm lint`; the declSearch and
     controller tests with their environments.
 
-- [ ] **C2 Tool "Đối chiếu lại kỳ này"; the browser reconcile is removed** (R5.2, R5.4, T8, F9).
+- [x] **C2 Tool "Đối chiếu lại kỳ này"; the browser reconcile is removed** (R5.2, R5.4, T8, F9).
   Difficulty MEDIUM.
   - Files: design 6.2 and 6.4.
   - Steps:

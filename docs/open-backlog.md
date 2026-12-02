@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-12-02 (C1 spec kpi-reconcile-and-rules dong: cot trang thai doi chieu + bo loc Can doi chieu lai + the tom tat, bead cng-6y3v.9)
+Last reconciled: 2026-12-02 (C2 spec kpi-reconcile-and-rules dong: cong cu Doi chieu lai ky nay tren menu Cong cu, xoa toan bo duong doi chieu browser cu, fix F9 nut Luu chi bat khi co thay doi, bead cng-6y3v.10)
 
 This file is the canonical source of truth for unfinished work in this repo.
 
