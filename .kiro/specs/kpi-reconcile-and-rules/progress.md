@@ -3,6 +3,45 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - B3 done (bead cng-6y3v.6)
+
+- Goal: nhap Excel va dong bo ECUS tu doi chieu giay phep — dong moi da dung ngay trong preview,
+  sau commit cac to them/cap nhat duoc doi chieu tren may chu (design 5.1, 5.2).
+- Files: sua declarationsImportPlan.ts, declarationsImportService.ts, declarationsFileImportService.ts,
+  declarationsRoutes.ts + 4 file test (declarationsImportPlan.test.ts, declarationsImportMstRegistration.test.js,
+  declarationsFileImportRoute.test.js, postgresDeclarationsRoute.test.js).
+  legacyCompatRoutes.ts KHONG can sua (constructor goi positional chi 3 tham so dau, hai tham so moi deu optional o cuoi).
+  build-v4-app.ts KHONG can sua: tu B2 da truyen licenseReconcileStore + kpiRulesReader vao buildDeclarationsRouter,
+  chi can noi lai ben trong router.
+- RED->GREEN: 5 test do dau phien (response chua co licenseReconcile, plan chua ap dung luat) -> xanh sau implementation.
+  Them test thu 6 (reconcileKeys nem loi bat ngo): do 1 ca -> xanh sau khi co helper bat loi.
+- Quyet dinh ky thuat:
+  1. Tham so moi cua DeclarationsImportService theo thu tu (assignees, mstDiscovery, licenseRules, licenseReconcile)
+     — licenseReconcile dung cuoi dung design 5.2; licenseRules (design 5.1) dung truoc no.
+  2. buildDeclarationImportPlan nap bo quy tac mot lan truoc vong lap; loi nap bi nuot thanh null (import khong hong, R3.5);
+     chi dong MOI (khong co existing) duoc ap dung reconcileLicenseCodes + applyLicenseReconcileToRecord —
+     tuyet doi khong doi mergeDeclarationRows va khong doi chieu dong cu trong plan (dung "not allowed").
+  3. Helper reconcileLicenseKeysAfterCommit (dung chung cho ECUS va file): khong co port -> null;
+     port nem loi bat ngo -> bat, log, tra summary failed voi cau "May chu gap loi khi doi chieu giay phep."
+     de loi doi chieu khong bao gio lam hong commit (R3.2). Ban than LicenseReconcileService.reconcileKeys da khong nem.
+  4. Trong buildDeclarationsRouter tao mot licenseReconcileService va mot importLicenseRules (createImportLicenseRules)
+     roi truyen vao ca DeclarationsImportService lan DeclarationsFileImportService.
+  5. Response commit (ECUS + file) co them truong licenseReconcile (summary hoac null). Ba test exact-match cu
+     duoc cap nhat them "licenseReconcile: null" — thay doi hop dong co chu dich cua task, khong phai che loi.
+- Verify output:
+  - pnpm exec vitest run tests/server-v4/declarationsImportPlan.test.ts tests/server-v4/declarationsImportMstRegistration.test.js
+    --environment node --maxWorkers=2 -> Test Files 2 passed (2), Tests 51 passed (51), exit 0.
+  - tests/server-v4/declarationsFileImportRoute.test.js + postgresDeclarationsRoute.test.js -> 25/25 passed, exit 0.
+  - pnpm run typecheck:server-v4 -> exit 0. pnpm run lint:server-v4 -> exit 0. pnpm run build:server-v4 -> exit 0.
+  - pnpm test:safe:server -> Tong server: PASS | 2 lo | file 153 pass, 0 fail | test 1478 pass, 0 fail, 1 skip.
+- Done when (stack thu, admin, probe tam da xoa): them ZZT1 vao ma loai tru cua bo quy tac active roi commit Excel
+  to 999000000011 (nhanh TST, MST 0999000021, ma ZZT1,ZZT2):
+  - preview: licenseCodes [ZZT2], licenseExcludedCodes [ZZT1], license_count 1 (dong moi da dung tu preview).
+  - commit 200; licenseReconcile: checked 1, changed 0, stamped 1, failed null, ruleStamp rule-v2@2026-12-01T03:41:44.164Z.
+  - DB sau commit: license_count = 1, ZZT1 is_excluded = true, ZZT2 is_excluded = false, stamp rule-v2@2026-12-01T03:41:44.164Z.
+  - Da xoa to thu va khoi phuc rules_jsonb goc; so dong declarations truoc = sau: 375 = 375.
+- Left open: khong co. Next: task B4 — luu bo quy tac active thi tu doi chieu (design 5.3).
+
 ## 2026-12-02 - B2 done (bead cng-6y3v.5)
 
 (Ngay theo dong ho may hom nay; hai muc A3 va B1 ben duoi ghi 12-03 tu cac phien truoc.)

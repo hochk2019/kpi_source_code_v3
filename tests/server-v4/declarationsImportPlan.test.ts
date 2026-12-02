@@ -472,3 +472,65 @@ describe('buildDeclarationImportPlan assignee lookup (R2)', () => {
     ).rejects.toBe(failure);
   });
 });
+
+describe('buildDeclarationImportPlan license reconcile (B3)', () => {
+  const licenseRuleSet = {
+    license: {
+      defaultPoints: 1,
+      codePoints: [],
+      exclude: { codes: ['AA01'], agencies: [] },
+    },
+  };
+  const licenseRow = () => goodRow('10512345678', { license_codes: ['AA01', 'CC03'] });
+  const depsWithLicenseRules = (load: () => Promise<{ ruleSet: unknown } | null>, existing: Existing[] = []) => ({
+    ...makeDeps(existing),
+    licenseRules: { load },
+  });
+
+  it('reconciles a new row in the preview row and the commit entry', async () => {
+    const plan = await buildDeclarationImportPlan(
+      depsWithLicenseRules(async () => ({ ruleSet: licenseRuleSet })) as unknown as DeclarationImportPlanDeps,
+      { rawRows: [licenseRow()] },
+    );
+
+    for (const row of [plan.previewRows[0], plan.commitEntries[0].nextRecord]) {
+      expect(row.licenseExcludedCodes).toEqual(['AA01']);
+      expect(row.licenseCodes).toEqual(['CC03']);
+      expect(row.license_count).toBe(1);
+      expect(row.licenseSourceCodes).toEqual(['AA01', 'CC03']);
+    }
+  });
+
+  it('keeps the current mapping when deps have no licenseRules lookup', async () => {
+    const plan = await buildDeclarationImportPlan(makeDeps(), { rawRows: [licenseRow()] });
+
+    expect(plan.previewRows[0].licenseExcludedCodes).toEqual([]);
+    expect(plan.previewRows[0].licenseCodes).toEqual(['AA01', 'CC03']);
+    expect(plan.previewRows[0].license_count).toBe(2);
+  });
+
+  it('keeps the current mapping and does not throw when licenseRules.load() rejects', async () => {
+    const plan = await buildDeclarationImportPlan(
+      depsWithLicenseRules(async () => {
+        throw new Error('rules store down');
+      }) as unknown as DeclarationImportPlanDeps,
+      { rawRows: [licenseRow()] },
+    );
+
+    expect(plan.previewRows[0].licenseExcludedCodes).toEqual([]);
+    expect(plan.previewRows[0].licenseCodes).toEqual(['AA01', 'CC03']);
+    expect(plan.previewRows[0].license_count).toBe(2);
+  });
+
+  it('does not reconcile an existing row inside the plan', async () => {
+    const raw = licenseRow();
+    const existing = mapImportedDeclaration(raw) as unknown as Existing;
+    const plan = await buildDeclarationImportPlan(
+      depsWithLicenseRules(async () => ({ ruleSet: licenseRuleSet }), [existing]) as unknown as DeclarationImportPlanDeps,
+      { rawRows: [raw] },
+    );
+
+    expect(plan.unchanged).toBe(1);
+    expect(plan.commitEntries).toEqual([]);
+  });
+});

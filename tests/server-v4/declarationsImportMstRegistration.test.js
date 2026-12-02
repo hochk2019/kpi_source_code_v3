@@ -34,7 +34,7 @@ function distinctRows() {
   ];
 }
 
-function createHarness({ port } = {}) {
+function createHarness({ port, licenseRules, licenseReconcile } = {}) {
   const store = {
     readEcusSyncConfig: vi.fn(async () => null),
     commitImportedDeclarations: vi.fn(async () => {}),
@@ -45,8 +45,8 @@ function createHarness({ port } = {}) {
     listDeclarationsBySoTk: vi.fn(async () => []),
     coerceDeclarationRecord: vi.fn((row) => row),
   };
-  const importService = new DeclarationsImportService(repository, store, null, undefined, port);
-  const fileImportService = new DeclarationsFileImportService(importService, store, undefined, port);
+  const importService = new DeclarationsImportService(repository, store, null, undefined, port, licenseRules, licenseReconcile);
+  const fileImportService = new DeclarationsFileImportService(importService, store, undefined, port, licenseReconcile);
   return { store, repository, importService, fileImportService };
 }
 
@@ -127,5 +127,80 @@ describe('MST registration after declaration import commits', () => {
     expect(events).toEqual(['commit:start', 'commit:resolve', 'register']);
     expect(port.register).toHaveBeenCalledWith([{ mst: '0999000012', company: 'Công ty mới' }], 'importer', 'ecus');
     expect(result.mstRegistration).toEqual({ added: 1, failed: false });
+  });
+});
+
+describe('license reconcile after declaration import commits (B3)', () => {
+  const makeSummary = (overrides = {}) => ({
+    checked: 3,
+    changed: 3,
+    stamped: 0,
+    skippedNoSource: 0,
+    skippedReviewed: 0,
+    skippedManual: 0,
+    skippedBeforeApplyFrom: 0,
+    alreadyCurrent: 0,
+    ruleStamp: 'rule-v2@2026-01-01',
+    ruleSetName: 'Rule v2',
+    failed: null,
+    ...overrides,
+  });
+  const rows3 = () => ['10512345681', '10512345682', '10512345683'].map((so_tk) => rawRow({ so_tk, nhanh: 'HN' }));
+  const keys3 = ['10512345681_HN', '10512345682_HN', '10512345683_HN'];
+  const makeReconcilePort = (summary = makeSummary()) => ({ reconcileKeys: vi.fn(async () => summary) });
+
+  it('ECUS commit calls reconcileKeys once with the three committed keys and returns the summary', async () => {
+    const summary = makeSummary();
+    const licenseReconcile = makeReconcilePort(summary);
+    const { importService } = createHarness({ licenseReconcile });
+
+    const result = await importService.commitEcusImport(ACTOR, { rawRows: rows3() });
+
+    expect(licenseReconcile.reconcileKeys).toHaveBeenCalledTimes(1);
+    expect(licenseReconcile.reconcileKeys).toHaveBeenCalledWith(keys3, { mode: 'import', actor: 'importer' });
+    expect(result.licenseReconcile).toEqual(summary);
+  });
+
+  it('ECUS commit still succeeds when the reconcile summary carries failed', async () => {
+    const summary = makeSummary({ failed: 'Máy chủ gặp lỗi khi đối chiếu giấy phép.' });
+    const licenseReconcile = makeReconcilePort(summary);
+    const { importService } = createHarness({ licenseReconcile });
+
+    const result = await importService.commitEcusImport(ACTOR, { rawRows: rows3() });
+
+    expect(result).toMatchObject({ imported: 3, updated: 0 });
+    expect(result.licenseReconcile).toEqual(summary);
+  });
+
+  it('ECUS commit without the dependency returns licenseReconcile null', async () => {
+    const { importService } = createHarness();
+
+    const result = await importService.commitEcusImport(ACTOR, { rawRows: rows3() });
+
+    expect(result.licenseReconcile).toBeNull();
+  });
+
+  it('ECUS commit still succeeds when reconcileKeys rejects unexpectedly', async () => {
+    const error = new Error('reconcile store down');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const licenseReconcile = { reconcileKeys: vi.fn(async () => { throw error; }) };
+    const { importService } = createHarness({ licenseReconcile });
+
+    const result = await importService.commitEcusImport(ACTOR, { rawRows: rows3() });
+
+    expect(result).toMatchObject({ imported: 3, updated: 0 });
+    expect(result.licenseReconcile.failed).toBe('Máy chủ gặp lỗi khi đối chiếu giấy phép.');
+  });
+
+  it('file commit reconciles the committed keys and returns the summary', async () => {
+    const summary = makeSummary();
+    const licenseReconcile = makeReconcilePort(summary);
+    const { fileImportService } = createHarness({ licenseReconcile });
+
+    const result = await fileImportService.commitFileImport(ACTOR, { rows: rows3(), fileName: 'licenses.xlsx' });
+
+    expect(licenseReconcile.reconcileKeys).toHaveBeenCalledTimes(1);
+    expect(licenseReconcile.reconcileKeys).toHaveBeenCalledWith(keys3, { mode: 'import', actor: 'importer' });
+    expect(result.licenseReconcile).toEqual(summary);
   });
 });

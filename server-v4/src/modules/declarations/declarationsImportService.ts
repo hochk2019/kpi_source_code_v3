@@ -11,6 +11,7 @@ import {
   normalizeRangeInput,
   normalizeTaxCodeList,
   type ImportAssigneeLookup,
+  type ImportLicenseRulesLookup,
   type ImportPlan,
 } from './declarationsImportPlan.js';
 import {
@@ -21,6 +22,7 @@ import {
 } from './declarationsImportPreviewPayload.js';
 import { buildImportUpdateSummary, type ImportUpdateDetail } from './declarationsImportUpdates.js';
 import { DeclarationsHttpError } from './declarationsService.js';
+import type { ReconcileSummary } from './licenseReconcileService.js';
 import type {
   DeclarationActor,
   DeclarationImportCommitEntry,
@@ -92,6 +94,11 @@ export type MstDiscoveryPort = {
   register(items: Array<{ mst: string; company: string }>, actor: string, source: 'ecus' | 'file'): Promise<number>;
 };
 
+/** Cổng đối chiếu giấy phép sau khi ghi nhập; lỗi nằm trong `failed`, không ném (design 5.2). */
+export type ImportLicenseReconcilePort = {
+  reconcileKeys(keys: string[], input: { mode: 'import' | 'keys'; actor: string }): Promise<ReconcileSummary>;
+};
+
 export type DeclarationsImportCommitResponse = {
   fetched: number;
   imported: number;
@@ -103,6 +110,8 @@ export type DeclarationsImportCommitResponse = {
   reason: string;
   range: DeclarationImportRange;
   mstRegistration: MstRegistrationSummary;
+  /** Tổng kết đối chiếu giấy phép sau commit; null khi máy chủ không nối phần này. */
+  licenseReconcile?: ReconcileSummary | null;
   /** Chi tiết tờ khai đã có bị cập nhật (task 14.3); danh sách job chỉ giữ `updatesCount`. */
   updates?: ImportUpdateDetail[];
   updatesCount?: number;
@@ -140,6 +149,42 @@ export async function registerMstDiscoveryAfterCommit(input: {
   }
 }
 
+const IMPORT_RECONCILE_FAILURE = 'Máy chủ gặp lỗi khi đối chiếu giấy phép.';
+
+function failedImportReconcileSummary(): ReconcileSummary {
+  return {
+    checked: 0,
+    changed: 0,
+    stamped: 0,
+    skippedNoSource: 0,
+    skippedReviewed: 0,
+    skippedManual: 0,
+    skippedBeforeApplyFrom: 0,
+    alreadyCurrent: 0,
+    ruleStamp: '',
+    ruleSetName: '',
+    failed: IMPORT_RECONCILE_FAILURE,
+  };
+}
+
+/** Đối chiếu sau khi ghi nhập không bao giờ được làm hỏng chính việc nhập (R3.2). */
+export async function reconcileLicenseKeysAfterCommit(input: {
+  port?: ImportLicenseReconcilePort;
+  entries: readonly DeclarationImportCommitEntry[];
+  actor: string;
+}): Promise<ReconcileSummary | null> {
+  if (!input.port) return null;
+  try {
+    return await input.port.reconcileKeys(
+      input.entries.map((entry) => entry.key),
+      { mode: 'import', actor: input.actor },
+    );
+  } catch (error) {
+    console.error('[license-reconcile] import reconcile failed', error instanceof Error ? error.message : error);
+    return failedImportReconcileSummary();
+  }
+}
+
 type ResolvedImportSource = {
   rawRows: unknown[];
   fetched: number;
@@ -161,6 +206,8 @@ export class DeclarationsImportService {
     private readonly ecusImportRunner: EcusImportRunner | null = null,
     private readonly assignees?: ImportAssigneeLookup,
     private readonly mstDiscovery?: MstDiscoveryPort,
+    private readonly licenseRules?: ImportLicenseRulesLookup,
+    private readonly licenseReconcile?: ImportLicenseReconcilePort,
   ) {}
 
   async previewEcusImport(
@@ -237,6 +284,11 @@ export class DeclarationsImportService {
       actor: commitActor,
       source: 'ecus',
     });
+    const licenseReconcile = await reconcileLicenseKeysAfterCommit({
+      port: this.licenseReconcile,
+      entries: plan.commitEntries,
+      actor: commitActor,
+    });
 
     return {
       fetched: fetchedTotal,
@@ -249,6 +301,7 @@ export class DeclarationsImportService {
       reason,
       range: source.range,
       mstRegistration,
+      licenseReconcile,
       ...buildImportUpdateSummary(plan.commitEntries),
     };
   }
@@ -297,7 +350,7 @@ export class DeclarationsImportService {
   /** Shared read-only planning step; callers MUST enforce permissions before committing. */
   buildImportPlan(payload: ImportPayload): Promise<ImportPlan> {
     return buildDeclarationImportPlan(
-      { store: this.store, repository: this.repository, assignees: this.assignees },
+      { store: this.store, repository: this.repository, assignees: this.assignees, licenseRules: this.licenseRules },
       payload,
     );
   }

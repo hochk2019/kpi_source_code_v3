@@ -4,8 +4,10 @@ import { z } from 'zod';
 
 import { normalizeStr } from '../../legacy/legacy-normalizers.js';
 import {
+  reconcileLicenseKeysAfterCommit,
   registerMstDiscoveryAfterCommit,
   type DeclarationsImportService,
+  type ImportLicenseReconcilePort,
   type MstDiscoveryPort,
   type MstRegistrationSummary,
 } from './declarationsImportService.js';
@@ -18,6 +20,7 @@ import {
 import { buildImportUpdateSummary } from './declarationsImportUpdates.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import type { DeclarationActor, DeclarationsStore } from './declarationsStore.js';
+import type { ReconcileSummary } from './licenseReconcileService.js';
 
 export const FILE_IMPORT_MAX_ROWS = 5000;
 const DEFAULT_FILE_IMPORT_REASON = 'file-import';
@@ -72,6 +75,8 @@ export type DeclarationsFileImportResponse = {
   actor: string;
   reason: string;
   mstRegistration: MstRegistrationSummary;
+  /** Tổng kết đối chiếu giấy phép sau commit; null khi máy chủ không nối phần này. */
+  licenseReconcile?: ReconcileSummary | null;
   /** Số tờ khai đã có bị cập nhật; chi tiết đọc qua `GET /imports/jobs/:jobId`. */
   updatesCount?: number;
   jobId?: string;
@@ -90,6 +95,7 @@ export class DeclarationsFileImportService {
     private readonly store: DeclarationsStore,
     private readonly jobService?: DeclarationsImportJobService,
     private readonly mstDiscovery?: MstDiscoveryPort,
+    private readonly licenseReconcile?: ImportLicenseReconcilePort,
   ) {}
 
   /** Dry-run: builds the import plan without writing to the store or recording a job. */
@@ -169,6 +175,11 @@ export class DeclarationsFileImportService {
         actor: commitActor,
         source: 'file',
       });
+      const licenseReconcile = await reconcileLicenseKeysAfterCommit({
+        port: this.licenseReconcile,
+        entries: plan.commitEntries,
+        actor: commitActor,
+      });
 
       const response: DeclarationsFileImportResponse = {
         fetched: rows.length,
@@ -180,6 +191,7 @@ export class DeclarationsFileImportService {
         actor: commitActor,
         reason,
         mstRegistration,
+        licenseReconcile,
       };
       const updateSummary = buildImportUpdateSummary(plan.commitEntries);
       response.updatesCount = updateSummary.updatesCount;

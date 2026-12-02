@@ -185,7 +185,7 @@ counts before and after.
   - Verify: the three test files with `--environment node`; `pnpm run typecheck:server-v4`;
     `pnpm run lint:server-v4`.
 
-- [ ] **B3 Imports reconcile by themselves** (R3.1, R3.2, R3.5). Difficulty MEDIUM.
+- [x] **B3 Imports reconcile by themselves** (R3.1, R3.2, R3.5). Difficulty MEDIUM.
   - Files: edit `declarationsImportPlan.ts`, `declarationsImportService.ts`,
     `declarationsFileImportService.ts`, `declarationsRoutes.ts`,
     `server-v4/src/app/legacyCompatRoutes.ts` (only if it constructs the service positionally and

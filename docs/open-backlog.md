@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-12-02
+Last reconciled: 2026-12-02 (B3 spec kpi-reconcile-and-rules dong: nhap Excel/ECUS tu doi chieu giay phep, bead cng-6y3v.6 closed; backlog ky thuat khong doi)
 
 This file is the canonical source of truth for unfinished work in this repo.
 

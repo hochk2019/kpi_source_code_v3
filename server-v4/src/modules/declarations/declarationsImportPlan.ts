@@ -1,10 +1,15 @@
 import {
+  applyLicenseReconcileToRecord,
+  reconcileLicenseCodes,
+} from '../../../../packages/domain/src/licenseReconcile.js';
+import {
   normalizeDeclarationNumber,
   normalizeMst,
   normalizeStr,
 } from '../../legacy/legacy-normalizers.js';
+import type { KpiRuleSet } from '../kpi-rules/kpiRuleDefaults.js';
 import { isRegistrableTaxCode, type Assignee } from '../mst-assignments/mstPeriodRules.js';
-import type { DeclarationsRepository } from './DeclarationsRepository.js';
+import type { DeclarationRecord, DeclarationsRepository } from './DeclarationsRepository.js';
 import { findBranchAliasCandidate, rebindToCandidate, soTksFromKeys } from './declarationsImportBranchAlias.js';
 import {
   checkImportDeclarationNumber,
@@ -80,6 +85,14 @@ export type ImportAssigneeLookup = {
   }>;
 };
 
+/**
+ * Bộ quy tắc giấy phép cho kế hoạch nhập (design 5.1): nạp một lần trước vòng lặp;
+ * khác bảng tra nhân viên, lỗi nạp bị nuốt thành null để việc nhập không hỏng theo (R3.5).
+ */
+export type ImportLicenseRulesLookup = {
+  load(): Promise<{ ruleSet: KpiRuleSet } | null>;
+};
+
 export type DeclarationImportPlanDeps = {
   store: Pick<DeclarationsStore, 'readEcusSyncConfig'>;
   repository: Pick<
@@ -87,6 +100,7 @@ export type DeclarationImportPlanDeps = {
     'listDeclarationsByKeys' | 'listDeclarations' | 'coerceDeclarationRecord'
   > & Partial<Pick<DeclarationsRepository, 'listDeclarationsBySoTk'>>;
   assignees?: ImportAssigneeLookup;
+  licenseRules?: ImportLicenseRulesLookup;
 };
 
 const ISSUE_MESSAGES: Record<ImportPlanIssueCode, string> = {
@@ -171,6 +185,10 @@ export async function buildDeclarationImportPlan(
   }
   // R2.1: nạp bảng tra một lần trước vòng lặp; lỗi nạp không bị nuốt — kế hoạch thất bại theo (design 5.1).
   const lookup = deps.assignees && payload.autoAssignStaff !== false ? await deps.assignees.load() : null;
+  // R3.5: không đọc được quy tắc giấy phép thì nhập vẫn tiếp tục như trước; phần đối chiếu sau commit tự báo lỗi.
+  const licenseRuleSet = deps.licenseRules
+    ? await deps.licenseRules.load().then((loaded) => loaded?.ruleSet ?? null).catch(() => null)
+    : null;
   const previewRows: DeclarationsImportPreviewRow[] = [];
   const commitEntries: DeclarationImportCommitEntry[] = [];
   const issues: ImportPlanIssue[] = [];
@@ -245,6 +263,13 @@ export async function buildDeclarationImportPlan(
       existing = alias;
     }
     if (!existing) {
+      if (licenseRuleSet) {
+        const reconciled = reconcileLicenseCodes(
+          { sourceCodes: mapped.licenseSourceCodes, agencyText: String(mapped.agency_text ?? '') },
+          licenseRuleSet,
+        );
+        mapped = applyLicenseReconcileToRecord(mapped, reconciled) as DeclarationRecord;
+      }
       const previewRow = {
         ...cloneRecord(mapped),
         status: 'new' as const,

@@ -177,9 +177,23 @@ export function buildDeclarationsRouter(
         },
       }
     : undefined;
-  const importService = new DeclarationsImportService(repository, store, ecusFetchRunner, assignees, mstDiscovery);
+  // Đối chiếu giấy phép trên máy chủ chỉ có ở chế độ PostgreSQL (T5); thiếu store thì không nối vào nhập liệu.
+  const licenseReconcileService =
+    options.licenseReconcileStore && options.kpiRulesReader
+      ? new LicenseReconcileService(options.licenseReconcileStore, createImportLicenseRules(options.kpiRulesReader))
+      : undefined;
+  const importLicenseRules = options.kpiRulesReader ? createImportLicenseRules(options.kpiRulesReader) : undefined;
+  const importService = new DeclarationsImportService(
+    repository,
+    store,
+    ecusFetchRunner,
+    assignees,
+    mstDiscovery,
+    importLicenseRules,
+    licenseReconcileService,
+  );
   const importJobService = new DeclarationsImportJobService(importService, options.jobStore, options.activityLogStore);
-  const fileImportService = new DeclarationsFileImportService(importService, store, importJobService, mstDiscovery);
+  const fileImportService = new DeclarationsFileImportService(importService, store, importJobService, mstDiscovery, licenseReconcileService);
   const alertsService = new DeclarationsAlertsService(repository, store);
   const coMonitoringService = new DeclarationsCoMonitoringService(
     repository,
@@ -202,12 +216,6 @@ export function buildDeclarationsRouter(
     options.activityLogStore,
     fileImportService,
   );
-
-  // Đối chiếu giấy phép trên máy chủ chỉ có ở chế độ PostgreSQL (T5); thiếu store thì hai route trả 501.
-  const licenseReconcileService =
-    options.licenseReconcileStore && options.kpiRulesReader
-      ? new LicenseReconcileService(options.licenseReconcileStore, createImportLicenseRules(options.kpiRulesReader))
-      : undefined;
 
   const importJobsController = new DeclarationsImportJobsController(importJobService, authStore);
   const lifecycleController = new DeclarationsLifecycleController(

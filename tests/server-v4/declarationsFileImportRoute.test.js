@@ -124,6 +124,7 @@ describe("server-v4 declarations file import route", () => {
         reason: "file-import:imports.xlsx",
         updatesCount: 1,
         mstRegistration: { added: 0, failed: false },
+        licenseReconcile: null,
         jobId: expect.stringMatching(/^file-import-job-/),
       },
     });
