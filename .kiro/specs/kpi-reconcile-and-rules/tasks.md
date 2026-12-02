@@ -296,7 +296,7 @@ counts before and after.
     prints nothing.
   - Verify: the new tests; `pnpm test:safe`; `pnpm run typecheck:frontend`; `pnpm lint`.
 
-- [ ] **C3 Wizard result line** (R5.3). Difficulty LOW.
+- [x] **C3 Wizard result line** (R5.3). Difficulty LOW.
   - Files: `src/components/importWorkspace/importWizard/ImportResultPanel.tsx`, its test; the type
     of the commit result in `src/components/importWorkspace/` (find with
     `git grep -n "mstRegistration" src`: add `licenseReconcile` beside it).

@@ -3,6 +3,35 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - C3 done (bead cng-6y3v.11)
+
+- Goal: wizard import (Excel va ECUS) hien mot dong tong ket doi chieu giay phep trong man ket qua
+  (R5.3, design 6.3).
+- Cai dat:
+  - src/components/importWorkspace/importWorkspaceTypes.ts: them LicenseReconcileSummary (mirror
+    ReconcileSummary cua server) va truong licenseReconcile? trong ImportCommitResult, dat canh
+    mstRegistration dung nhu task chi dan.
+  - src/components/importWorkspace/importWorkspaceCopy.wizard.ts: hai cau copy moi trong result.
+  - src/components/importWorkspace/importWizard/ImportResultPanel.tsx: khi result co
+    licenseReconcile — co failed thi cau canh bao voi text-ds-warning-text kem huong dan vao
+    Cong cu > Doi chieu lai ky nay; binh thuong thi cau tong ket voi
+    total = changed + stamped + alreadyCurrent.
+- Verify:
+  - tests/importWizard.progress.test.tsx 16/16 xanh — 2 test moi do dung truoc khi cai dat:
+    changed 4 + stamped 6 + alreadyCurrent 0 -> "Giay phep: da doi chieu 10 to khai, 4 to doi so
+    giay phep."; failed -> cau canh bao dung nguyen van kem class text-ds-warning-text; test thu 3
+    (khong truong licenseReconcile -> khong dong nao) la regression guard xanh san.
+  - tests/importWorkspace.updatesDialog.test.tsx: Test Files 1 passed (1) — khong hoi quy.
+  - pnpm run typecheck:frontend: exit 0 (tsc -p tsconfig.json --noEmit).
+  - pnpm lint: exit 0 — 0 loi, 22 canh bao fast-refresh co san tu truoc, khong them canh bao moi.
+- Quyet dinh ky thuat:
+  - total = changed + stamped + alreadyCurrent theo dung so hoc cua bang test task (4+6+0=10) va
+    khop cong thuc da xac nhan o bang test D4 (4+6+20=30): alreadyCurrent van la to khai da duoc
+    doi chieu nen tinh vao so da doi chieu.
+  - Khong them nhanh an dong khi total = 0 vi spec khong yeu cau (YAGNI); khi failed co mat thi
+    nhanh canh bao thay the hoan toan cau tong ket, dung chu "or" cua design 6.3.
+- Mo: khong.
+
 ## 2026-12-02 - C2 done (bead cng-6y3v.10)
 
 - Goal: menu Cong cu co muc "Doi chieu lai ky nay" mo dialog xem truoc/xac nhan tren may chu; xoa

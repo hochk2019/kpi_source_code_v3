@@ -393,6 +393,14 @@
 
 ---
 
+## Handoff — kpi-reconcile-and-rules task C3 — 2026-12-02
+
+- Done: wizard import (Excel + ECUS) hien mot dong tong ket doi chieu giay phep trong man ket qua — dem so to da doi chieu va so to doi so giay phep; khi doi chieu loi hien cau canh bao vang kem huong dan mo cong cu doi chieu tay.
+- Verify: tests/importWizard.progress.test.tsx 16/16 (2 test moi do truoc roi xanh); updatesDialog 1 file pass; typecheck:frontend exit 0; lint exit 0 khong them canh bao.
+- Risk: khong — chi them mot dong chi tiet trong man ket qua, job cu khong co truong thi khong hien gi.
+- Decision: total = changed + stamped + alreadyCurrent theo dung so hoc bang test task; khong them nhanh an khi total = 0 (YAGNI, spec khong yeu cau).
+- Next: task D1 pure models cua man Quy tac KPI (ruleDiff/ruleImpact/ruleWarnings). Nhom C da xong tron ven.
+
 ## Handoff — kpi-reconcile-and-rules task C2 — 2026-12-02
 
 - Done: cong cu "Doi chieu lai ky nay" trong menu Cong cu (xem truoc tren may chu -> xac nhan -> reload giu bo loc); xoa toan bo duong doi chieu browser cu (hook + 4 mat xich + nut Doi chieu giay phep); fix F9 nut "Luu chinh sua" chi bat khi co thay doi dang cho.
