@@ -112,7 +112,7 @@ counts before and after.
   - Verify: `pnpm exec vitest run tests/licenseStampedRows.test.js tests/licenseSnapshotAllExcluded.test.js tests/licenseReconcile.test.js tests/rules.test.js tests/reportingRuleSelection.test.js --maxWorkers=2`;
     `pnpm test:safe` (frontend group) and `pnpm test:safe:server`; `pnpm lint`.
 
-- [ ] **A3 Migration 018 and reading the stamp** (R2.1, R2.2). Difficulty MEDIUM.
+- [x] **A3 Migration 018 and reading the stamp** (R2.1, R2.2). Difficulty MEDIUM.
   - Files: create `server-v4/src/migration/files/018_declaration_license_reconcile.ts`; edit
     `server-v4/src/migration/files/index.ts`, `tests/server-v4/migrationFiles.test.ts`,
     `server-v4/src/modules/declarations/postgresDeclarationAsyncReader.ts`, its test

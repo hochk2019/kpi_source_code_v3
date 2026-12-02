@@ -78,10 +78,47 @@ describe("server-v4 postgres declaration async reader", () => {
         licenseCodes: ["GP01"],
         licenseSourceCodes: ["GP01", "ZN02"],
         licenseExcludedCodes: ["ZN02"],
+        licenseRuleStamp: "",
+        licenseReconciledAt: "",
+        licenseReconciled: false,
       },
     ]);
     expect(pool.query).toHaveBeenCalledTimes(1);
     expect(fallbackReader.readDeclarationRows).not.toHaveBeenCalled();
+  });
+
+  it("maps a stamped licence reconcile row to licenseRuleStamp and licenseReconciled", async () => {
+    const fallbackReader = createFallbackReader([]);
+    const pool = {
+      query: vi.fn(async () => ({
+        rows: [
+          {
+            declaration_id: "decl-stamped",
+            declaration_no: "00000012346",
+            branch_code: "",
+            license_rule_stamp: "r@1",
+            license_reconciled_at: "2026-12-01T03:00:00+00:00",
+          },
+          {
+            declaration_id: "decl-null",
+            declaration_no: "00000012347",
+            branch_code: "",
+            license_rule_stamp: null,
+            license_reconciled_at: null,
+          },
+        ],
+      })),
+    };
+    const reader = new PostgresDeclarationAsyncReader(fallbackReader, pool);
+
+    const rows = await reader.readDeclarationRows();
+
+    expect(rows[0].licenseRuleStamp).toBe("r@1");
+    expect(rows[0].licenseReconciledAt).toBe("2026-12-01T03:00:00+00:00");
+    expect(rows[0].licenseReconciled).toBe(true);
+    expect(rows[1].licenseRuleStamp).toBe("");
+    expect(rows[1].licenseReconciledAt).toBe("");
+    expect(rows[1].licenseReconciled).toBe(false);
   });
 
   it("falls back to the compatibility reader when canonical declarations are not materialized yet", async () => {

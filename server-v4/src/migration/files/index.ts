@@ -22,6 +22,7 @@ import { migration014 } from './014_kpi_rule_sets_history.js';
 import { migration015 } from './015_mst_assignments_write_path.js';
 import { migration016 } from './016_mst_assignment_periods.js';
 import { migration017 } from './017_customs_agencies.js';
+import { migration018 } from './018_declaration_license_reconcile.js';
 
 export const allMigrations: MigrationFile[] = [
   migration001,
@@ -41,6 +42,7 @@ export const allMigrations: MigrationFile[] = [
   migration015,
   migration016,
   migration017,
+  migration018,
 ].sort((a, b) => a.version - b.version);
 
 /**

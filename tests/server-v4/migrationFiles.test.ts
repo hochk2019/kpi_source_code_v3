@@ -147,6 +147,19 @@ describe('Migration SQL Content', () => {
     expect(m.down).toContain('DROP TABLE IF EXISTS customs_agencies');
   });
 
+  it('migration 018 adds the licence reconcile stamp columns to declarations', () => {
+    const m = allMigrations.find((m) => m.name === 'declaration_license_reconcile')!;
+    expect(m.version).toBe(18);
+    expect(m.up).toContain('ALTER TABLE declarations ADD COLUMN IF NOT EXISTS license_reconciled_at TIMESTAMPTZ NULL;');
+    expect(m.up).toContain('ALTER TABLE declarations ADD COLUMN IF NOT EXISTS license_rule_stamp TEXT NULL;');
+    expect(m.up).toContain('CREATE INDEX IF NOT EXISTS idx_declarations_license_rule_stamp');
+    expect(m.up).toContain('ON declarations (license_rule_stamp) WHERE deleted_at IS NULL;');
+    expect(m.up).not.toContain('UPDATE declarations');
+    expect(m.down).toContain('DROP INDEX IF EXISTS idx_declarations_license_rule_stamp;');
+    expect(m.down).toContain('ALTER TABLE declarations DROP COLUMN IF EXISTS license_rule_stamp;');
+    expect(m.down).toContain('ALTER TABLE declarations DROP COLUMN IF EXISTS license_reconciled_at;');
+  });
+
   it('all entity tables have updated_at triggers', () => {
     const triggerMigrations = allMigrations.filter(
       (m) =>
@@ -156,7 +169,8 @@ describe('Migration SQL Content', () => {
         m.name !== 'kpi_adjustments_soft_delete' &&
         m.name !== 'kpi_rule_sets_history' &&
         m.name !== 'mst_assignments_write_path' &&
-        m.name !== 'mst_assignment_periods',
+        m.name !== 'mst_assignment_periods' &&
+        m.name !== 'declaration_license_reconcile',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');

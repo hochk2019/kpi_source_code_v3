@@ -27,6 +27,8 @@ type CanonicalDeclarationRow = {
   license_codes?: unknown;
   license_source_codes?: unknown;
   license_excluded_codes?: unknown;
+  license_rule_stamp?: unknown;
+  license_reconciled_at?: unknown;
 };
 
 const READ_CANONICAL_DECLARATION_ROWS_SQL =
@@ -60,11 +62,13 @@ const READ_CANONICAL_DECLARATION_ROWS_SQL =
   `COALESCE(
      array_agg(DISTINCT dlc.code) FILTER (WHERE dlc.code IS NOT NULL AND dlc.code <> '' AND dlc.is_excluded),
      ARRAY[]::text[]
-   ) AS license_excluded_codes ` +
+   ) AS license_excluded_codes, ` +
+  "COALESCE(d.license_rule_stamp, '') AS license_rule_stamp, " +
+  'd.license_reconciled_at::text AS license_reconciled_at ' +
   'FROM declarations d ' +
   'LEFT JOIN declaration_license_codes dlc ON dlc.declaration_id = d.id ' +
   'WHERE d.deleted_at IS NULL ' +
-  'GROUP BY d.id, d.declaration_no, d.declaration_no_raw, d.branch_code, d.declared_at, d.tax_code, d.company_name, d.customs_type_code, d.item_count, d.license_count, d.staff_name_snapshot, d.team_name_snapshot, d.agency_text, d.is_export, d.co_line_count, d.reviewed, d.reviewed_at, d.reviewed_by ' +
+  'GROUP BY d.id, d.declaration_no, d.declaration_no_raw, d.branch_code, d.declared_at, d.tax_code, d.company_name, d.customs_type_code, d.item_count, d.license_count, d.staff_name_snapshot, d.team_name_snapshot, d.agency_text, d.is_export, d.co_line_count, d.reviewed, d.reviewed_at, d.reviewed_by, d.license_rule_stamp, d.license_reconciled_at ' +
   'ORDER BY d.declared_at DESC, d.declaration_no DESC, d.branch_code DESC';
 
 const SO_TK_QUERY_BATCH_SIZE = 500;
@@ -184,6 +188,7 @@ function buildCanonicalDeclaration(row: CanonicalDeclarationRow): Record<string,
   const companyName = normalizeText(row?.company_name);
   const agencyText = normalizeText(row?.agency_text);
   const coLineCount = toFiniteNumber(row?.co_line_count);
+  const licenseRuleStamp = normalizeText(row?.license_rule_stamp);
 
   return {
     declaration_id: normalizeText(row?.declaration_id),
@@ -226,6 +231,9 @@ function buildCanonicalDeclaration(row: CanonicalDeclarationRow): Record<string,
     licenseCodes: normalizeStringArray(row?.license_codes),
     licenseSourceCodes: normalizeStringArray(row?.license_source_codes),
     licenseExcludedCodes: normalizeStringArray(row?.license_excluded_codes),
+    licenseRuleStamp,
+    licenseReconciledAt: normalizeText(row?.license_reconciled_at),
+    licenseReconciled: licenseRuleStamp.length > 0,
   };
 }
 

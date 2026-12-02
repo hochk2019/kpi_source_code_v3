@@ -3,6 +3,36 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-03 - A3 done (bead cng-6y3v.3)
+
+- Goal: migration 018 them cot license_reconciled_at + license_rule_stamp vao bang declarations;
+  reader doc va map ra licenseRuleStamp/licenseReconciledAt/licenseReconciled.
+- Files: tao server-v4/src/migration/files/018_declaration_license_reconcile.ts; sua
+  migration/files/index.ts, tests/server-v4/migrationFiles.test.ts (test 018 + them ten vao danh
+  sach loai tru cua test trigger updated_at), postgresDeclarationAsyncReader.ts + test.
+- RED->GREEN dung: test migration do truoc (chua co file), xanh sau khi viet migration; test reader
+  do 2/7 truoc khi sua, xanh 7/7 sau khi sua.
+- Verify output:
+  - pnpm exec vitest run tests/server-v4/migrationFiles.test.ts tests/server-v4/migrationEngine.test.js
+    --environment node --maxWorkers=2 -> Tests 45 passed (45), exit 0.
+  - pnpm exec vitest run tests/server-v4/postgresDeclarationAsyncReader.test.js --environment node
+    --maxWorkers=2 -> Tests 7 passed (7), exit 0.
+  - pnpm run typecheck:server-v4 -> exit 0. pnpm run lint:server-v4 -> exit 0.
+  - node .cutover/run-migration.mjs lan 1 -> MIGRATION_RESULT {"appliedCount":1,"actualVersion":18,...};
+    lan 2 -> {"appliedCount":0,"actualVersion":18,...} (idempotent, khong loi).
+  - Probe information_schema tren stack thu: license_r columns: ["license_reconciled_at","license_rule_stamp"];
+    index: ["idx_declarations_license_rule_stamp"].
+  - GET /api/v4/declarations/imports/search?page=1&pageSize=1 (sau khi build + restart API):
+    status 200, total 375, co key licenseRuleStamp: true; gia tri hien tai ""/false vi chua co
+    dong nao duoc dong dau (B2 moi ghi dau).
+- Follow-through theo design 4.5: chuoi doc (sanitizeDeclaration -> service -> route) toan spread
+  ...row nen khong can sua them file nao ngoai reader; schema chi dong cho PATCH (duong ghi).
+- Su co trong phien: tasks.md bi hong dinh dang do lenh PowerShell -replace + Set-Content -NoNewline
+  (noi het ve 1 dong); da khoi phuc byte-perfect tu git show HEAD bang node, sau do tick lai bang
+  cong cu sua file. Bai hoc: khong dung Set-Content -NoNewline cho file markdown.
+- Left open: khong co. Migration 018 PHAI chay o moi truong that truoc khi trien khai ban moi.
+  Next: task B1 (difficulty LOW).
+
 ## 2026-12-02 - A1 done (bead cng-6y3v.1)
 
 - Goal: module luat doi chieu thuan tuy packages/domain/src/licenseReconcile.js + licenseReconcile.d.ts,
