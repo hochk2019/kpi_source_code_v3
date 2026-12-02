@@ -749,13 +749,21 @@ export async function fetchRulesHistoryFromServer({ signal } = {}) {
 
         return {
 
-          id: snapshot.id,
+          id: String(entry.id ?? snapshot.id),
 
-          name: snapshot.name,
+          ruleId: entry.ruleId || snapshot.id,
+
+          version: entry.version ?? snapshot.version ?? null,
+
+          name: entry.name || snapshot.name,
 
           updatedAt,
 
           applyFrom: snapshot.applyFrom || '',
+
+          actor: entry.actor,
+
+          action: entry.action,
 
           snapshot,
 

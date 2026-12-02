@@ -35,6 +35,7 @@ import {
 
   addRuleSet,
   restoreRuleVersion,
+  fetchRulesHistoryFromServer,
   setDefaultRule,
 } from '@/lib/rules.js';
 import { fetchWithAuth } from '@/auth/localAuth.js';
@@ -409,5 +410,38 @@ describe('computeKPI: tờ khai nhiều đại lý (R14.10)', () => {
     ['', 1.4, 'không có đại lý: không loại gì'],
   ])('đại lý "%s" → %s điểm (%s)', (agency, expected) => {
     expect(computeKPI(row(agency), rules)).toBe(expected);
+  });
+});
+
+describe('fetchRulesHistoryFromServer (design 7.6)', () => {
+  it('giu nguyen truong may chu gui: id chuoi cua hang lich su, ruleId, version, actor, action, snapshot', async () => {
+    const rules = {
+      id: 'rule-v2', name: 'Rule v2', version: 4, applyFrom: '',
+      groups: { group1: { key: 'group1', title: 'Nhóm 1', codes: ['A11'], base: 1, perItem: 0.1, tiers: [] } },
+      license: { defaultPoints: 0.3, codePoints: [], exclude: { codes: [], agencies: [] } },
+      bonuses: { co: { enabled: false, points: 0, perLine: 0 } },
+    };
+    rulesServer.state.history.unshift({
+      id: 7, ruleId: 'rule-v2', version: 4, name: 'Rule v2',
+      action: 'import', actor: 'lan', savedAt: '2026-12-01T10:00:00.000Z', rules,
+    });
+
+    const entries = await fetchRulesHistoryFromServer();
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0].id).toBe('7');
+    expect(entries[0].ruleId).toBe('rule-v2');
+    expect(entries[0].version).toBe(4);
+    expect(entries[0].action).toBe('import');
+    expect(entries[0].actor).toBe('lan');
+    expect(entries[0].snapshot).toBeTruthy();
+    expect(entries[0].snapshot.name).toBe('Rule v2');
+    expect(entries[0].updatedAt).toBe('2026-12-01T10:00:00.000Z');
+  });
+
+  it('entry khong co rules hop le bi loai bo', async () => {
+    rulesServer.state.history.unshift({ id: 8, ruleId: 'x', version: 1, action: 'save', actor: 'a', savedAt: '2026-12-01T10:00:00.000Z', rules: null });
+    const entries = await fetchRulesHistoryFromServer();
+    expect(entries.find((entry) => entry.id === '8')).toBeUndefined();
   });
 });

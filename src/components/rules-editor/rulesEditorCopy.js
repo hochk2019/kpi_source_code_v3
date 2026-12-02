@@ -66,6 +66,28 @@ export const RULE_SAVE_BAR = {
   delete: "Xóa bộ quy tắc",
 };
 
+export const RULE_HISTORY_PANEL = {
+  title: "Lịch sử phiên bản",
+  filterAria: "Lọc theo bộ quy tắc",
+  filterAll: "Tất cả",
+  colTime: "Thời điểm",
+  colRuleSet: "Bộ quy tắc",
+  colVersion: "Phiên bản",
+  colActor: "Người lưu",
+  colAction: "Thao tác",
+  colChanges: "Thay đổi",
+  changesCount: (n) => `${n} thay đổi`,
+  noChanges: "Không đổi",
+  firstVersion: "Bản đầu tiên",
+  viewChanges: "Xem thay đổi",
+  hideChanges: "Thu gọn",
+  restore: "Khôi phục",
+  restoring: "Đang khôi phục…",
+  refresh: "Làm mới",
+  loading: "Đang tải…",
+  empty: "Chưa có ghi nhận lịch sử nào.",
+};
+
 export const RULE_CHANGES_DIALOG = {
   title: "Thay đổi chưa lưu",
   colField: "Mục",

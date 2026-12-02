@@ -144,6 +144,46 @@ describe("RulesEditor", () => {
     });
   });
 
+  it("D8: tab lich su mac dinh chi hien rows cua bo dang mo", async () => {
+    const currentRule = rulesModule.loadRules();
+    const ownEntry = {
+      id: "h-own",
+      ruleId: currentRule.id,
+      version: 2,
+      name: "Bản của bộ đang mở",
+      updatedAt: "2026-03-25T10:00:00.000Z",
+      applyFrom: "",
+      actor: "lan",
+      action: "save",
+      snapshot: { ...currentRule, name: "Bản của bộ đang mở", version: 2 },
+    };
+    const otherEntry = {
+      id: "h-other",
+      ruleId: "bo-khac",
+      version: 5,
+      name: "Bộ khác xa lạ",
+      updatedAt: "2026-03-24T10:00:00.000Z",
+      applyFrom: "",
+      actor: "lan",
+      action: "save",
+      snapshot: { ...currentRule, id: "bo-khac", name: "Bộ khác xa lạ", version: 5 },
+    };
+    vi.spyOn(rulesModule, "fetchRulesHistoryFromServer").mockResolvedValue([ownEntry, otherEntry]);
+    vi.spyOn(rulesModule, "getRulesHistory").mockReturnValue([ownEntry, otherEntry]);
+
+    render(
+      <AppDialogProvider>
+        <RulesEditor currentUser={{ username: "admin" }} />
+      </AppDialogProvider>
+    );
+
+    await screen.findAllByText(/Quy tắc KPI/i);
+    fireEvent.click(screen.getByRole("button", { name: "Lịch sử phiên bản" }));
+
+    expect(await screen.findByText("Bản của bộ đang mở")).toBeInTheDocument();
+    expect(screen.queryByText("Bộ khác xa lạ")).not.toBeInTheDocument();
+  });
+
   it("D7: tab mang ten moi Bo quy tac, Lich su phien ban, Thu tinh diem", async () => {
     render(
       <AppDialogProvider>

@@ -60,7 +60,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [historyReloadToken, setHistoryReloadToken] = useState(0);
-  const [expandedHistoryId, setExpandedHistoryId] = useState(null);
   const [restoringId, setRestoringId] = useState("");
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -136,7 +135,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
         const list = Array.isArray(entries) && entries.length > 0 ? entries : getRulesHistory();
         setHistoryEntries(list);
         setHistoryError("");
-        setExpandedHistoryId(null);
       })
       .catch((error) => {
         if (cancelled) return;
@@ -160,7 +158,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   }, [historyReloadToken, version]);
 
   const handleHistoryRefresh = useCallback(() => {
-    setExpandedHistoryId(null);
     setHistoryReloadToken((token) => token + 1);
   }, []);
 
@@ -282,7 +279,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     const restored = outcome.value;
     setVersion((prev) => prev + 1);
     setDirty(false);
-    setExpandedHistoryId(null);
     toast.success(`Đã khôi phục phiên bản ${restored.version} của ${restored.name}.`);
   }, [actor, collection.activeId, isReadOnly, alert, confirm, runWrite]);
 
@@ -333,7 +329,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     }
 
     setImpactOpen(false);
-    setExpandedHistoryId(null);
     setVersion((prev) => prev + 1);
     await alert(
       buildRuleSaveMessage({
@@ -526,7 +521,6 @@ const exportAllRules = useCallback(() => {
         setRule(loadRules(restored.activeId));
         setDirty(false);
         setVersion((prev) => prev + 1);
-        setExpandedHistoryId(null);
         toast.success("Đã khôi phục toàn bộ bộ quy tắc từ file sao lưu.");
       } finally {
         input.value = "";
@@ -569,7 +563,6 @@ const exportAllRules = useCallback(() => {
     configTab,
     currentVersion,
     dirty,
-    expandedHistoryId,
     handleAddRule,
     handleDeleteRule,
     handleHistoryRefresh,
@@ -593,7 +586,6 @@ const exportAllRules = useCallback(() => {
     savedVersion,
     setActiveTab,
     setConfigTab,
-    setExpandedHistoryId,
     simError,
     simResult,
     simRunning,

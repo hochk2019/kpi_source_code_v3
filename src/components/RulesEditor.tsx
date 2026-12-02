@@ -54,7 +54,6 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     impactDialog,
     requestSave,
     saving,
-    expandedHistoryId,
     exportAllRules,
     exportCurrentRule,
     handleAddRule,
@@ -75,7 +74,6 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     restoringId,
     rule,
     savedVersion,
-    setExpandedHistoryId,
     updateRule,
   } = useRulesEditorWorkflow({
     canEdit,
@@ -258,13 +256,11 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 entries={historyEntries}
                 loading={historyLoading}
                 error={historyError}
-                collapsed={false}
-                expandedId={expandedHistoryId}
                 isReadOnly={isReadOnly}
                 restoringId={restoringId}
-                onToggleCollapsed={() => {}}
+                ruleSets={collection.sets}
+                activeRuleId={activeTab}
                 onRefresh={handleHistoryRefresh}
-                onToggleExpanded={setExpandedHistoryId}
                 onRestoreEntry={handleRestoreEntry}
                 formatTimestamp={formatHistoryTimestamp}
               />
