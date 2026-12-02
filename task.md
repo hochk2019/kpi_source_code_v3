@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec 1 kpi-reconcile-and-rules: task B2 xong (cng-6y3v.5)
+
+- Done: máy chủ có đường đối chiếu giấy phép theo yêu cầu — store PostgreSQL (đọc ứng viên theo trang 500, ghi một lô trong một transaction, ghi sự kiện license_reconcile), service (preview / apply / reconcileKeys / reconcileForRuleChange / markManual) và hai route POST /api/v4/declarations/reconcile/preview, /reconcile; nối qua declarationsRoutes.ts, build-v4-app.ts, runtimePersistence.ts. Chưa có gì tự chạy (B3, B4 mới nối vào nhập liệu và lưu quy tắc) và chưa có giao diện (nhóm C).
+- Verify: 3 file test mới 52/52; typecheck:server-v4 và lint:server-v4 exit 0; test:safe:server PASS 153 file / 1469 test / 0 fail; stack thử: preview {} trả 200, tổng các con số 375 = 375 tờ khai chưa xóa; chạy SQL ghi thật trên 2 tờ thử rồi dọn, số dòng trước = sau.
+- Risk: thấp — hai route mới chỉ chạy khi người có quyền gọi; route và dữ liệu cũ không đổi. Chế độ SQLite trả 501.
+- Decision: (1) sửa thêm runtimePersistence.ts ngoài danh sách file của task vì build-v4-app không có pool; (2) UPDATE tờ khai chạy trước và trả id, cờ loại trừ + sự kiện chỉ ghi cho id trả về để tờ vừa được rà soát không bị đổi nửa chừng; (3) mã giấy phép được chuẩn hóa viết hoa khi đọc và khi ghi để kết quả hội tụ; (4) /reconcile bắt buộc expectedWillChange, kiểm tra ngày có thật trên lịch. Chi tiết ở progress.md của spec.
+- Next: task B3 (MEDIUM) — nhập Excel và đồng bộ ECUS tự đối chiếu (design 5.1, 5.2).
+
 ## 2026-12-03 — Spec 1 kpi-reconcile-and-rules: task B1 xong (cng-6y3v.4)
 
 - Done: module phân lớp thuần licenseReconcilePlan.ts — classifyLicenseReconcile phân mỗi tờ khai ứng viên vào đúng 1 lớp (willChange / willStamp / skippedNoSource / skippedReviewed / skippedManual / skippedBeforeApplyFrom / alreadyCurrent) theo bảng 6 luật design 4.1; test 15 ca xanh (đủ 13 dòng bảng 4.1 + tổng các lớp = số ứng viên trong danh sách hỗn hợp 20 tờ + willChange giữ thứ tự đầu vào).
