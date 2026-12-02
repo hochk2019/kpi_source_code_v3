@@ -72,7 +72,7 @@ describe("RuleLicenseSection", () => {
     screen.getAllByRole("spinbutton").forEach((el) => {
       expect(el).toBeDisabled();
     });
-    const buttons = screen.getAllByRole("button");
+    const buttons = screen.getAllByRole("button").filter((el) => !el.getAttribute("aria-label")?.startsWith("Giải thích:"));
     expect(buttons.length).toBeGreaterThan(0);
     buttons.forEach((el) => {
       expect(el).toBeDisabled();

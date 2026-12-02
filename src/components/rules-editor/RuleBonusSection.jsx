@@ -41,7 +41,15 @@ export default function RuleBonusSection({ rule, isReadOnly, onRuleChange }) {
         </label>
         <div>
           <label className="text-sm text-ds-text-secondary" htmlFor="co-per-declaration">
-            {RULE_BONUS_SECTION.perDeclaration}
+            {RULE_BONUS_SECTION.perDeclaration}{" "}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button type="button" aria-label={`Giải thích: ${RULE_BONUS_SECTION.perDeclaration}`} className="inline-flex size-4 align-middle text-ds-text-muted">
+                  <InfoIcon className="size-4" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs text-xs">{RULE_BONUS_SECTION.hintPerDeclaration}</TooltipContent>
+            </Tooltip>
           </label>
           <RuleNumberInput
             value={co.points ?? 0}

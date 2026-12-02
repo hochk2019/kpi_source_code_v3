@@ -31,6 +31,9 @@ export const RULE_GROUPS_TABLE = {
   editTiers: "Sửa bậc",
   baseAria: "Điểm cơ bản",
   perItemAria: "Điểm mỗi mục hàng",
+  hintBase: "Cộng một lần cho mỗi tờ khai thuộc nhóm này.",
+  hintPerItem: "Nhân với số mục hàng của tờ khai. Để 0 khi nhóm tính theo bậc.",
+  hintTiers: "Điểm cộng theo số mục hàng; chỉ áp dụng khi ô Mỗi mục hàng là 0.",
   ownedBy: (title) => "Đang ở " + title,
 };
 
@@ -39,6 +42,8 @@ export const RULE_LICENSE_SECTION = {
   defaultPoints: "Điểm mặc định",
   excludedCodes: "Các mã giấy phép bị loại trừ",
   excludedCodesTooltip: "Mã bị loại trừ",
+  hintDefaultPoints: "Điểm cho mỗi mã giấy phép được tính; không áp dụng cho mã có điểm riêng hoặc mã bị loại trừ.",
+  hintCodePoints: "Điểm riêng của mã này, thay cho điểm mặc định.",
   countLine: (n) => `${n} tờ khai đang có mã bị loại trừ`,
   viewLink: "Xem trong Tờ khai",
 };
@@ -48,6 +53,7 @@ export const RULE_BONUS_SECTION = {
   enabled: "Bật",
   perDeclaration: "Mỗi tờ khai",
   perLine: "Mỗi dòng",
+  hintPerDeclaration: "Cộng một lần cho mỗi tờ khai có C/O hợp lệ.",
 };
 
 export const RULES_WARNINGS = {

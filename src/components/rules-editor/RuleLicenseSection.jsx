@@ -1,6 +1,7 @@
 import React from "react";
 
 import CodeMultiSelect from "@/components/rules-editor/controls/CodeMultiSelect.jsx";
+import InfoHint from "@/components/rules-editor/controls/InfoHint.jsx";
 import AgencyExcludeEditor from "@/components/rules-editor/controls/AgencyExcludeEditor.jsx";
 import LicensePointTable from "@/components/rules-editor/controls/LicensePointTable.jsx";
 import RuleNumberInput from "@/components/rules-editor/controls/RuleNumberInput.jsx";
@@ -22,7 +23,8 @@ export default function RuleLicenseSection({
       <div className="grid gap-3 md:grid-cols-3">
         <div>
           <label className="text-sm text-ds-text-secondary" htmlFor="license-default-points">
-            {RULE_LICENSE_SECTION.defaultPoints}
+            {RULE_LICENSE_SECTION.defaultPoints}{" "}
+            <InfoHint label={RULE_LICENSE_SECTION.defaultPoints} text={RULE_LICENSE_SECTION.hintDefaultPoints} />
           </label>
           <RuleNumberInput
             value={licenseConfig.defaultPoints}

@@ -2,6 +2,8 @@ import { Button } from "@/components/ui/button.tsx";
 import { X } from "lucide-react";
 import LicenseCodeInput from "@/components/rules-editor/controls/LicenseCodeInput.jsx";
 import RuleNumberInput from "@/components/rules-editor/controls/RuleNumberInput.jsx";
+import InfoHint from "@/components/rules-editor/controls/InfoHint.jsx";
+import { RULE_LICENSE_SECTION } from "@/components/rules-editor/rulesEditorCopy.js";
 
 export default function LicensePointTable({
   config,
@@ -54,7 +56,7 @@ export default function LicensePointTable({
           <thead>
             <tr className="border-b border-ds-border-subtle text-left text-xs text-ds-text-secondary">
               <th className="py-1.5 pr-3 font-medium">Mã giấy phép</th>
-              <th className="w-28 py-1.5 pr-3 font-medium">Điểm</th>
+              <th className="w-28 py-1.5 pr-3 font-medium">Điểm <InfoHint label="Điểm theo mã giấy phép" text={RULE_LICENSE_SECTION.hintCodePoints} /></th>
               <th className="w-10 py-1.5" aria-label="Thao tác" />
             </tr>
           </thead>

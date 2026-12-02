@@ -121,6 +121,16 @@ describe("RuleGroupsTable", () => {
     expect(own?.textContent).not.toContain("Đang ở");
   });
 
+  it("D8c: tiêu đề cột điểm có giải thích công thức khi trỏ vào", async () => {
+    renderTable();
+    act(() => screen.getByRole("button", { name: "Giải thích: Cơ bản" }).focus());
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Cộng một lần cho mỗi tờ khai thuộc nhóm này.");
+    act(() => screen.getByRole("button", { name: "Giải thích: Mỗi mục hàng" }).focus());
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Nhân với số mục hàng của tờ khai. Để 0 khi nhóm tính theo bậc."));
+    act(() => screen.getByRole("button", { name: "Giải thích: Bậc" }).focus());
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Điểm cộng theo số mục hàng; chỉ áp dụng khi ô Mỗi mục hàng là 0."));
+  });
+
   it("nhóm dùng bậc: ô Bậc hiện số bậc và mở TierEditor trong popover", () => {
     renderTable();
     fireEvent.click(screen.getByRole("button", { name: /sửa bậc/i }));

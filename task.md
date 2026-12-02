@@ -1,6 +1,6 @@
 ## 2026-12-02 — Polish sau feedback D7: khu vuc de phan biet hon (khong phai task spec)
 
-- Done: tieu de 3 khu vuc cua man Quy tac KPI len 16px dung chuan type scale, duong phan tach chuyen sang border-strong — Lan phan hoi "kho phan biet giua cac khu vuc" sau khi thu D7.
+- Done: D8c tooltip giai thich cong thuc tinh diem o cac tieu de cot (Cơ bản, Mỗi mục hàng, Bậc, Điểm mặc định, Điểm theo mã GP, Mỗi tờ khai C/O) - test 41/41, probe stack thu dung, commit local
 - Verify: 5 file test 31/31 xanh; typecheck + lint exit 0; grep mau tho rong; anh 1440 sang + toi ro rang; chieu cao 976 px van <= 1.000.
 - Risk: rat thap — chi doi class CSS o 3 file section.
 - Decision: khong boc the card cho tung khu vuc vi rulebook bat tach bang space + hairline truoc; 16px la chuan "section title" cua kpi-ui-craft.
