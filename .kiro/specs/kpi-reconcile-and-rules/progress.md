@@ -3,6 +3,65 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - D1 done (bead cng-6y3v.12)
+
+- Goal: ba model thuan cua man Quy tac KPI — ruleDiff (so sanh hai bo quy tac), ruleImpact (tac
+  dong len KPI theo nhan vien/to), ruleWarnings (canh bao cau hinh) — theo design 7.3 (R6.3, R6.4,
+  R6.8). Kem buoc dau nhom D: chup anh before cua man hinh o 1440 va 390 px, sang va toi, vao
+  .tmp/kpi-rules/before/ de D5 so sanh after.
+- Cai dat:
+  - src/components/rules-editor/model/ruleDiff.js: diffRuleSets(before, after) — moi truong cua
+    design 7.3 (ten, ghi chu, ngay ap dung, tung truong nhom, giay phep, thuong C/O); so hien dau
+    phay thap phan; ma loai hinh sap xep nen xep lai thu tu khong tao dong; nhom them/xoa thi phia
+    thieu hien chuoi rong.
+  - src/components/rules-editor/model/ruleImpact.js: summarizeRuleImpact(rows, savedRule,
+    draftRule, computeKPI) — gop theo nhan vien va theo to, xep theo |diff| giam dan roi ten
+    localeCompare('vi'), lam tron mot chu so thap phan chi o cuoi.
+  - src/components/rules-editor/model/ruleWarnings.js: findRuleWarnings(rule,
+    declarationTypeCodeCounts) — bon loai canh bao dung nguyen van cau cua design 7.3.
+- Verify:
+  - pnpm exec vitest run tests/ruleDiff.test.js tests/ruleImpact.test.js tests/ruleWarnings.test.js
+    --maxWorkers=2: luc dau "3 failed (3), no tests" (module chua ton tai — do dung); sau cai dat
+    "Test Files 3 passed (3), Tests 31 passed (31)".
+  - pnpm lint: exit 0 — 0 loi, 22 canh bao fast-refresh co san tu truoc, khong them canh bao moi.
+  - Probe before: node .cutover/shoot-kpi-rules-before.mjs — 4/4 anh chup duoc
+    (.tmp/kpi-rules/before/rules-{1440,390}-{light,dark}.png), consoleErr=0 moi trang,
+    scrollW == clientW o ca hai do rong (khong cuon ngang). Da xem anh 1440-light: man hinh hien
+    tai render dung (tab Đang ap dung / Lich su phien ban / Kiem thu, the nhom 1-3, mo phong).
+- Quyet dinh ky thuat:
+  - Shape byTeam cua ruleImpact (design khong noi): [{ team, count, before, after, diff }] — cung
+    truong voi byStaff nhung khoa la team; ghim bang test. Tie-break xep theo ten to.
+  - Nhom duoc them/xoa: van sinh mot dong moi truong so sanh, phia thieu hien chuoi rong '' —
+    design chi doi test them/xoa nhom chu khong noi dang hien thi; cach nay giu nguyen tac mot
+    truong mot dong, de doc trong hop thoai thay doi.
+  - Dau noi danh sach: ma loai hinh dung ", "; bac va diem-theo-ma dung "; " — theo dung vi du
+    cua design; dai ly dung "<ten>: <ma1, ma2>".
+  - Ma lap trong cung mot nhom khong tinh la "nam o hai nhom" (guard dedupe trong ruleWarnings).
+  - Chup anh before dung cong cu accept hien co (openSession + theme qua localStorage
+    kpi_theme_preference_v1) thay vi viet harness moi.
+
+### Checklist design 7.1 — BEFORE (truoc khi nhom D viet lai man hinh)
+
+Bang chung: anh .tmp/kpi-rules/before/rules-1440-light.png + ma nguon hien tai
+(RulesGeneralInfoPanel, RulesConfigTabsPanel, RulesHistoryPanel, RulesTestWorkspacePanel,
+RulesApplyActionsPanel, RulesSimulationPanel).
+
+- [x] Rule sets: select, add ("Them bo quy tac"), delete (khong phai cai cuoi), set active
+  ("Dat lam mac dinh"), name, note — co trong anh (select "Rule v2 / Mac dinh", nut Them) va
+  RulesGeneralInfoPanel.
+- [x] Groups: title, description, type codes multi-select, base points, points per item, tiers —
+  cac the Nhom 1-3 trong anh; edit qua but chi mo editor trong RulesConfigTabsPanel.
+- [x] Licence: default points, excluded codes, points per code table, exclusions per agency — tab
+  "Giay phep & loai tru" cua RulesConfigTabsPanel (LicensePointTable, AgencyExcludeEditor).
+- [x] C/O bonus: on/off, points per declaration, points per line — tab "Diem cong them".
+- [x] Apply: "Ap dung tu ngay", checkbox "Tinh lai khi luu" (se xoa o 7.4), save, reset, export
+  this set, import this set (data-testid="import-rule-json"), export all, import all
+  (data-testid="import-rules-collection"), delete — RulesApplyActionsPanel.
+- [x] Simulation — RulesSimulationPanel ("Mo phong KPI Thu" trong anh; se thay bang impact dialog).
+- [x] History tab: list, expand details, refresh, restore — RulesHistoryPanel.
+- [x] Test tab: test stored declaration, test typed values — RulesTestWorkspacePanel.
+- [x] Read-only banner — co o RulesEditor cho khach.
+
 ## 2026-12-02 - C3 done (bead cng-6y3v.11)
 
 - Goal: wizard import (Excel va ECUS) hien mot dong tong ket doi chieu giay phep trong man ket qua

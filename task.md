@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec kpi-reconcile-and-rules: task D1 xong (cng-6y3v.12)
+
+- Done: ba model thuần của màn Quy tắc KPI (ruleDiff/ruleImpact/ruleWarnings theo design 7.3) + ảnh "before" của màn hình ở 1440/390 px sáng/tối trong .tmp/kpi-rules/before/ và checklist 7.1 "before" đã tick trong progress.md.
+- Verify: 3 file test 31/31 xanh (lúc đầu đỏ đúng "no tests" vì module chưa tồn tại); pnpm lint exit 0 (0 lỗi, 22 cảnh báo fast-refresh có sẵn); probe chụp đủ 4 ảnh, consoleErr=0, không cuộn ngang.
+- Risk: rất thấp — code mới hoàn toàn, chưa ai gọi; shape byTeam và cách hiển thị nhóm thêm/xóa do mình ghim (design không nói), đã ghi trong progress.md.
+- Decision: byTeam dùng khóa team với cùng trường như byStaff; nhóm thêm/xóa hiện chuỗi rỗng phía thiếu; mã lặp trong cùng một nhóm không cảnh báo code_in_two_groups. Chi tiết ở progress.md của spec.
+- Next: task D2 — layout màn Quy tắc KPI: danh sách bộ quy tắc, thông tin chung, bảng nhóm (design 7.2, MEDIUM).
+
 ## 2026-12-02 — Spec 1 kpi-reconcile-and-rules: task C1 xong (cng-6y3v.9)
 
 - Done: danh sách tờ khai có cột trạng thái đối chiếu (badge 5 trạng thái), chip lọc "Cần đối chiếu lại" với state khởi tạo từ URL needsReconcile=1, và thẻ tóm tắt đếm số tờ stale (ẩn khi không có, bấm để lọc); server search hiểu needsReconcile và gắn licenseReconcileState lên từng dòng kết quả; loadSavedRows không preserveFilters thì reset filter này cùng các filter khác.

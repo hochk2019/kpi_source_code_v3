@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-12-02 (C3 spec kpi-reconcile-and-rules dong: wizard import hien dong tong ket doi chieu giay phep trong man ket qua, bead cng-6y3v.11)
+Last reconciled: 2026-12-02 (D1 spec kpi-reconcile-and-rules dong: ba model thuan ruleDiff/ruleImpact/ruleWarnings cho man Quy tac KPI + anh before, bead cng-6y3v.12)
 
 This file is the canonical source of truth for unfinished work in this repo.
 

@@ -310,7 +310,7 @@ counts before and after.
 Before D1: open the screen at 1440 and 390, light and dark, and save "before" screenshots into
 `.tmp/kpi-rules/before/`. Tick the checklist of design 7.1 ("before") in `progress.md`.
 
-- [ ] **D1 Pure models** (R6.3, R6.4, R6.8). Difficulty LOW.
+- [x] **D1 Pure models** (R6.3, R6.4, R6.8). Difficulty LOW.
   - Files: create `src/components/rules-editor/model/ruleDiff.js`, `ruleImpact.js`,
     `ruleWarnings.js`; tests `tests/ruleDiff.test.js`, `tests/ruleImpact.test.js`,
     `tests/ruleWarnings.test.js`.
