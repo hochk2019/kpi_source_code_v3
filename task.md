@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec 1 kpi-reconcile-and-rules: task B5 xong (cng-6y3v.8)
+
+- Done: sửa tay giấy phép (số lượng hoặc mã) thì tờ khai được đóng dấu license_rule_stamp = 'manual' + license_reconciled_at trong cùng transaction của patch — đối chiếu tự động sau này không ghi đè chỉnh tay; đường batch của shared-sync tự được lo trọn vì không có patchDeclarationsBatch riêng nên rơi về patchDeclaration từng dòng.
+- Verify: test store 9/9 (2 test dấu manual đỏ đúng trước khi cài đặt); route test + sharedSyncDeclarationPatch test 19/19; typecheck + lint:server-v4 exit 0.
+- Risk: thấp — thêm đúng 1 lệnh UPDATE có điều kiện trong transaction hiện có; SQLite store không động vào (fallback, không có 2 cột mới) — nếu cần ở chế độ SQLite thì mở bead riêng.
+- Decision: điều kiện ghi dấu mở rộng có chủ đích so với câu chữ design 5.4: shouldSyncLicenseCodes HOẶC requestedFields có 'licenses', vì patch sửa tay số giấy phép đánh dấu field 'licenses' không nằm trong shouldSyncLicenseCodes — đúng test của task và ý nghĩa R3.4; chọn lệnh UPDATE thứ hai thay vì extend UPDATE_DECLARATION_SQL. Chi tiết ở progress.md của spec.
+- Next: task C1 — cột trạng thái đối chiếu, lọc và thẻ tóm tắt trên danh sách tờ khai (design 6.1, MEDIUM, chạm cả server lẫn browser).
+
 ## 2026-12-02 — Spec 1 kpi-reconcile-and-rules: task B4 xong (cng-6y3v.7)
 
 - Done: lưu/kích hoạt/khôi phục bộ quy tắc đang áp dụng tự động đối chiếu giấy phép sau khi giao dịch commit (kết quả trong response qua trường licenseReconcile, null khi không gọi; lỗi đối chiếu không bao giờ làm hỏng việc lưu); thêm route chỉ-đọc POST /api/v4/kpi-rules/sets/:ruleId/reconcile-preview xem trước đối chiếu theo bản nháp (dấu 'draft', phạm vi từ applyFrom của nháp, quyền như sửa quy tắc, SQLite trả 501).
