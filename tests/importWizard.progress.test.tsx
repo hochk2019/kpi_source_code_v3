@@ -195,4 +195,51 @@ describe('ImportResultPanel', () => {
     render(<Host />);
     expect(screen.getByRole('heading').getAttribute('tabindex')).toBe('-1');
   });
+
+  it('licenseReconcile changed 4 + stamped 6: hiện một dòng tổng kết đối chiếu giấy phép', () => {
+    render(
+      <ImportResultPanel
+        {...resultProps({
+          result: {
+            ...RESULT,
+            licenseReconcile: {
+              checked: 10, changed: 4, stamped: 6, skippedNoSource: 0, skippedReviewed: 0,
+              skippedManual: 0, skippedBeforeApplyFrom: 0, alreadyCurrent: 0,
+              ruleStamp: 'rv2@2026-11-01', ruleSetName: 'Rule v2', failed: null,
+            },
+          },
+        })}
+      />,
+    );
+
+    expect(screen.getByText('Giấy phép: đã đối chiếu 10 tờ khai, 4 tờ đổi số giấy phép.')).toBeTruthy();
+  });
+
+  it('licenseReconcile.failed: hiện câu cảnh báo kèm hướng dẫn với token warning', () => {
+    render(
+      <ImportResultPanel
+        {...resultProps({
+          result: {
+            ...RESULT,
+            licenseReconcile: {
+              checked: 0, changed: 0, stamped: 0, skippedNoSource: 0, skippedReviewed: 0,
+              skippedManual: 0, skippedBeforeApplyFrom: 0, alreadyCurrent: 0,
+              ruleStamp: '', ruleSetName: '', failed: 'Chưa đọc được bộ quy tắc KPI nên chưa đối chiếu giấy phép.',
+            },
+          },
+        })}
+      />,
+    );
+
+    const line = screen.getByText(/Giấy phép: chưa đối chiếu được/);
+    expect(line.textContent).toBe(
+      'Giấy phép: chưa đối chiếu được (Chưa đọc được bộ quy tắc KPI nên chưa đối chiếu giấy phép.). Vào Tờ khai › Công cụ › Đối chiếu lại kỳ này.',
+    );
+    expect(line.className).toContain('text-ds-warning-text');
+  });
+
+  it('không có licenseReconcile (job cũ): không hiện dòng giấy phép nào', () => {
+    render(<ImportResultPanel {...resultProps()} />);
+    expect(screen.queryByText(/Giấy phép:/)).toBeNull();
+  });
 });

@@ -96,6 +96,8 @@ export const WIZARD_COPY = {
     mstRegistered: 'Đã thêm {count} MST mới vào danh sách chờ gán',
     openPendingMst: 'Mở danh sách chờ gán',
     mstRegistrationFailed: 'Chưa thêm được MST mới vào danh sách gán. Vào Gán MST, mở Công cụ, chọn Quét MST từ tờ khai.',
+    licenseReconciled: 'Giấy phép: đã đối chiếu {total} tờ khai, {changed} tờ đổi số giấy phép.',
+    licenseReconcileFailed: 'Giấy phép: chưa đối chiếu được ({reason}). Vào Tờ khai › Công cụ › Đối chiếu lại kỳ này.',
     importAnother: 'Nhập lô khác',
     retry: 'Thử lại',
     backToReview: 'Quay lại xác nhận',

@@ -56,6 +56,7 @@ export function ImportResultPanel({
   const succeeded = status === 'done' && result !== null;
   const stale = error?.code === 'preview_stale';
   const registration = result?.mstRegistration;
+  const licenseReconcile = result?.licenseReconcile;
 
   const importAnother = (
     <Button type="button" variant="outline" className={BTN} onClick={onReset}>
@@ -95,6 +96,20 @@ export function ImportResultPanel({
                 <p className="text-sm text-ds-text-secondary">{copy.mstRegistrationFailed}</p>
               ) : null}
             </div>
+          ) : null}
+          {licenseReconcile ? (
+            licenseReconcile.failed ? (
+              <p className="text-sm text-ds-warning-text">
+                {formatCopy(copy.licenseReconcileFailed, { reason: licenseReconcile.failed })}
+              </p>
+            ) : (
+              <p className="text-sm text-ds-text-primary">
+                {formatCopy(copy.licenseReconciled, {
+                  total: licenseReconcile.changed + licenseReconcile.stamped + licenseReconcile.alreadyCurrent,
+                  changed: licenseReconcile.changed,
+                })}
+              </p>
+            )
           ) : null}
           <div className="flex flex-wrap gap-2">
             {listReady ? (

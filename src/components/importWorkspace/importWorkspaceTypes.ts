@@ -24,6 +24,21 @@ export interface MstRegistrationSummary {
   failed: boolean;
 }
 
+/** R5.3: tổng kết đối chiếu giấy phép sau commit import (mirror ReconcileSummary của server). */
+export interface LicenseReconcileSummary {
+  checked: number;
+  changed: number;
+  stamped: number;
+  skippedNoSource: number;
+  skippedReviewed: number;
+  skippedManual: number;
+  skippedBeforeApplyFrom: number;
+  alreadyCurrent: number;
+  ruleStamp: string;
+  ruleSetName: string;
+  failed: string | null;
+}
+
 export interface ImportPreviewRow {
   key: string;
   so_tk: string;
@@ -74,6 +89,8 @@ export interface ImportCommitResult {
   jobId?: string;
   /** R3.5: kết quả đăng ký MST mới sau commit; job cũ có thể không có trường này. */
   mstRegistration?: MstRegistrationSummary;
+  /** R5.3: kết quả đối chiếu giấy phép sau commit; job cũ có thể không có trường này. */
+  licenseReconcile?: LicenseReconcileSummary | null;
   /** Có trong job đọc qua `GET /imports/jobs/:jobId`; danh sách chỉ có `updatesCount`. */
   updates?: ImportUpdateDetail[];
   updatesCount?: number;
