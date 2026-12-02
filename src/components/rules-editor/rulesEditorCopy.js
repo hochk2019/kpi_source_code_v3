@@ -6,7 +6,7 @@ export const RULE_SET_LIST = {
   activeBadge: "Đang áp dụng",
   unsavedBadge: "Chưa lưu",
   defaultLabel: "Bộ quy tắc mặc định:",
-  setDefaultButton: "Đặt bộ đang mở làm mặc định",
+  setDefaultButton: "Đặt làm mặc định",
   selectAria: "Chọn bộ quy tắc",
 };
 

@@ -26,6 +26,7 @@ export default function CodeMultiSelect({
   emptyLabel = "Không tìm thấy mã phù hợp.",
   addLabel = "Thêm mã",
   triggerLabel = undefined,
+  showChips = true,
 }) {
   const selected = useMemo(() => {
     if (!Array.isArray(value)) {
@@ -164,7 +165,7 @@ export default function CodeMultiSelect({
           </Command>
         </PopoverContent>
       </Popover>
-      {selected.length ? (
+      {showChips && selected.length ? (
         <div className="flex flex-wrap gap-2">
           {selected.map((code) => (
             <Badge
@@ -189,9 +190,9 @@ export default function CodeMultiSelect({
             </Badge>
           ))}
         </div>
-      ) : (
+      ) : showChips ? (
         <div className="text-xs text-muted-foreground">Chưa chọn mã nào.</div>
-      )}
+      ) : null}
     </div>
   );
 }

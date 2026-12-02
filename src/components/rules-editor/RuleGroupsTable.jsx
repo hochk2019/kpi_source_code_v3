@@ -28,7 +28,7 @@ export default function RuleGroupsTable({
   if (entries.length === 0) return null;
 
   return (
-    <section aria-label={RULE_GROUPS_TABLE.sectionTitle} className="space-y-2">
+    <section aria-label={RULE_GROUPS_TABLE.sectionTitle} className="space-y-2 border-t border-ds-border-subtle pt-5">
       <h2 className="text-sm font-semibold text-ds-text-primary">{RULE_GROUPS_TABLE.sectionTitle}</h2>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
@@ -44,22 +44,23 @@ export default function RuleGroupsTable({
           <tbody>
             {entries.map((group) => (
               <tr key={group.key || group.title} className="border-b border-ds-border-subtle align-top">
-                <td className="py-3 pr-3">
+                <td className="py-1.5 pr-3">
                   <div className="font-medium text-ds-text-primary">{group.title || group.key}</div>
                   {group.description ? (
                     <div className="mt-0.5 text-xs text-ds-text-secondary">{group.description}</div>
                   ) : null}
                 </td>
-                <td className="py-3 pr-3">
+                <td className="py-1.5 pr-3">
                   <CodeMultiSelect
                     value={group.codes || []}
                     onChange={(codes) => onGroupCodesChange(group.key, codes)}
                     options={typeOptions}
                     disabled={isReadOnly}
                     triggerLabel={codesSummary(group.codes)}
+                    showChips={false}
                   />
                 </td>
-                <td className="w-24 py-3 pr-3">
+                <td className="w-24 py-1.5 pr-3">
                   <RuleNumberInput
                     value={group.base}
                     onChange={(value) => onGroupNumberChange(group.key, "base", value)}
@@ -67,7 +68,7 @@ export default function RuleGroupsTable({
                     ariaLabel={RULE_GROUPS_TABLE.baseAria}
                   />
                 </td>
-                <td className="w-24 py-3 pr-3">
+                <td className="w-24 py-1.5 pr-3">
                   <RuleNumberInput
                     value={group.perItem}
                     onChange={(value) => onGroupNumberChange(group.key, "perItem", value)}
@@ -75,7 +76,7 @@ export default function RuleGroupsTable({
                     ariaLabel={RULE_GROUPS_TABLE.perItemAria}
                   />
                 </td>
-                <td className="py-3">
+                <td className="py-1.5">
                   {group.perItem === 0 && group.tiers?.length ? (
                     <Popover>
                       <PopoverTrigger asChild>

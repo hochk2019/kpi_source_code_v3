@@ -17,7 +17,7 @@ export default function RulesGeneralInfoPanel({
 
   return (
     <section aria-label={RULES_GENERAL_INFO.name} className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
         <div>
           <label className="text-sm text-ds-text-secondary" htmlFor="rule-name-input">
             {RULES_GENERAL_INFO.name}
@@ -40,9 +40,7 @@ export default function RulesGeneralInfoPanel({
             disabled={isReadOnly}
           />
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex items-center gap-3">
         <div>
           <label className="text-sm text-ds-text-secondary" htmlFor="rule-apply-from-input">
             {RULES_GENERAL_INFO.applyFrom}
@@ -62,6 +60,7 @@ export default function RulesGeneralInfoPanel({
             formatRuleDateOnly(rule.updatedAt)
           )}
         </div>
+      </div>
       </div>
     </section>
   );

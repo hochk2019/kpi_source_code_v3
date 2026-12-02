@@ -284,19 +284,17 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
     expect(result.current.activeTab).toBe("rule-new");
   });
 
-  it("Đặt mặc định: lỗi thì ô chọn giữ bộ cũ và hiện câu lỗi; thành công thì đổi và báo sau khi máy chủ xác nhận", async () => {
+  it("Đặt mặc định: lỗi thì giữ bộ cũ và hiện câu lỗi; thành công thì đổi và báo sau khi máy chủ xác nhận", async () => {
     const setDefaultRule = vi.spyOn(rulesModule, "setDefaultRule").mockRejectedValue(new Error(SERVER_ERROR));
     const { result } = await renderWorkflow();
 
-    await act(async () => { await result.current.handleSetDefault({ target: { value: "rule-x" } }); });
-    expect(alerts()).toEqual([SERVER_ERROR]);
-    expect(result.current.collection.activeId).toBe("rule-v2");
-    expect(result.current.activeTab).toBe("rule-v2");
-
+    // D7: ô chọn mặc định đã bỏ — chỉ còn nút "Đặt làm mặc định" cho bộ đang mở.
+    expect(result.current.handleSetDefault).toBeUndefined();
     await act(async () => { await result.current.handleSelectTab("rule-x"); });
     await act(async () => { await result.current.handleSetDefaultButton(); });
-    expect(alerts()).toEqual([SERVER_ERROR, SERVER_ERROR]);
+    expect(alerts()).toEqual([SERVER_ERROR]);
     expect(result.current.isDefaultRule).toBe(false);
+    expect(result.current.collection.activeId).toBe("rule-v2");
 
     setDefaultRule.mockImplementation(async (ruleId) => {
       const next = { ...seedCollection(), activeId: ruleId };

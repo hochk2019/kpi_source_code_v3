@@ -77,6 +77,13 @@ describe("RuleGroupsTable", () => {
     expect(screen.getByText("E21, E31")).toBeInTheDocument();
   });
 
+  it("D7: không bày các thẻ mã dưới bảng; mã chỉ hiện khi mở bảng chọn", async () => {
+    renderTable();
+    expect(screen.queryByText("A21")).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: /A11, A12, \+3 mã/i })[0]);
+    expect(await screen.findByText("A21")).toBeInTheDocument();
+  });
+
   it("mở bảng chọn mã từ ô mã loại hình và đổi mã gọi onGroupCodesChange", async () => {
     const props = renderTable();
     fireEvent.click(screen.getAllByRole("button", { name: /A11, A12, \+3 mã/i })[0]);

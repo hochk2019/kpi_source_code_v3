@@ -16,10 +16,10 @@ export default function RuleLicenseSection({
   excludedDeclarationsCount,
 }) {
   return (
-    <section aria-label={RULE_LICENSE_SECTION.title} className="space-y-4">
+    <section aria-label={RULE_LICENSE_SECTION.title} className="space-y-2 border-t border-ds-border-subtle pt-4">
       <h2 className="text-sm font-semibold text-ds-text-primary">{RULE_LICENSE_SECTION.title}</h2>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-3">
         <div>
           <label className="text-sm text-ds-text-secondary" htmlFor="license-default-points">
             {RULE_LICENSE_SECTION.defaultPoints}
@@ -58,19 +58,21 @@ export default function RuleLicenseSection({
         </div>
       </div>
 
-      <LicensePointTable
-        config={licenseConfig}
-        onChange={onLicenseChange}
-        disabled={isReadOnly}
-        options={licenseOptions}
-      />
-      <AgencyExcludeEditor
-        agencies={licenseConfig.exclude?.agencies || []}
-        onChange={onAgencyChange}
-        disabled={isReadOnly}
-        agencyOptions={agencyOptions}
-        codeOptions={licenseOptions}
-      />
+      <div className="grid gap-6 xl:grid-cols-2">
+        <LicensePointTable
+          config={licenseConfig}
+          onChange={onLicenseChange}
+          disabled={isReadOnly}
+          options={licenseOptions}
+        />
+        <AgencyExcludeEditor
+          agencies={licenseConfig.exclude?.agencies || []}
+          onChange={onAgencyChange}
+          disabled={isReadOnly}
+          agencyOptions={agencyOptions}
+          codeOptions={licenseOptions}
+        />
+      </div>
 
       {excludedDeclarationsCount > 0 && (
         <div className="text-sm text-ds-text-secondary">

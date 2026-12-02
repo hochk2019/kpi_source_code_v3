@@ -64,7 +64,6 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     handleRestoreEntry,
     handleSave,
     handleSelectTab,
-    handleSetDefault,
     handleSetDefaultButton,
     historyEntries,
     historyError,
@@ -121,9 +120,9 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
   const warnings = useMemo(() => findRuleWarnings(rule, typeCodeCounts, systemAgencyKeys), [rule, typeCodeCounts, systemAgencyKeys]);
 
   const tabs = [
-    { id: "active", label: "Đang áp dụng", icon: FileText },
+    { id: "active", label: "Bộ quy tắc", icon: FileText },
     { id: "history", label: "Lịch sử phiên bản", icon: History },
-    { id: "test", label: "Kiểm thử", icon: TestTube },
+    { id: "test", label: "Thử tính điểm", icon: TestTube },
   ];
 
   return (
@@ -177,11 +176,10 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
               isDefaultRule={isDefaultRule}
               onSelectTab={handleSelectTab}
               onAddRule={handleAddRule}
-              onSetDefault={handleSetDefault}
               onSetDefaultButton={handleSetDefaultButton}
             />
 
-            <div className="space-y-6">
+            <div className="max-w-5xl space-y-2">
               <RulesGeneralInfoPanel
                 rule={rule}
                 isReadOnly={isReadOnly}

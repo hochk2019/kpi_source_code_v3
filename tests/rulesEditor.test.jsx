@@ -144,6 +144,19 @@ describe("RulesEditor", () => {
     });
   });
 
+  it("D7: tab mang ten moi Bo quy tac, Lich su phien ban, Thu tinh diem", async () => {
+    render(
+      <AppDialogProvider>
+        <RulesEditor currentUser={{ username: "admin" }} />
+      </AppDialogProvider>
+    );
+
+    await screen.findAllByText(/Quy tắc KPI/i);
+    expect(screen.getByRole("button", { name: /Bộ quy tắc/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lịch sử phiên bản" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Thử tính điểm" })).toBeInTheDocument();
+  });
+
   it("hien bon canh bao cau hinh cua design 7.3 phia tren thanh luu (R6.8)", async () => {
     const badRule = {
       ...rulesModule.DEFAULT_RULES,

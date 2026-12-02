@@ -379,22 +379,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     setDirty(false);
   }, [activeTab, isReadOnly]);
 
-  const handleSetDefault = useCallback(async (event) => {
-    const nextId = event.target.value;
-    const outcome = await runWrite(() => setDefaultRule(nextId, { actor }));
-    if (!outcome) return;
-    if (!outcome.ok) {
-      // Ô chọn hiển thị theo collection.activeId nên tự trở lại bộ mặc định cũ.
-      await alert(outcome.error?.message || "Không thể đặt bộ quy tắc mặc định.");
-      return;
-    }
-
-    setCollection(outcome.value);
-    setActiveTab(nextId);
-    setRule(loadRules(nextId));
-    setDirty(false);
-  }, [actor, alert, runWrite]);
-
   const handleSetDefaultButton = useCallback(async () => {
     if (collection.activeId === rule.id) return;
     const outcome = await runWrite(() => setDefaultRule(rule.id, { actor }));
@@ -489,7 +473,8 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     reader.readAsText(file);
   }, [actor, isReadOnly, rule.id, runWrite]);
 
-  const exportAllRules = useCallback(() => {
+
+const exportAllRules = useCallback(() => {
     const exportedCollection = exportRuleCollection();
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     downloadJson(`kpi-rules-backup-${timestamp}.json`, exportedCollection);
@@ -592,7 +577,6 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     handleRestoreEntry,
     handleSave,
     handleSelectTab,
-    handleSetDefault,
     handleSetDefaultButton,
     historyEntries,
     historyError,

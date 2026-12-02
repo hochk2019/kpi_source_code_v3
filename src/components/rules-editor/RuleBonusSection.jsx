@@ -26,7 +26,7 @@ export default function RuleBonusSection({ rule, isReadOnly, onRuleChange }) {
   const co = rule?.bonuses?.co || {};
 
   return (
-    <section aria-label={RULE_BONUS_SECTION.title} className="space-y-3">
+    <section aria-label={RULE_BONUS_SECTION.title} className="space-y-2 border-t border-ds-border-subtle pt-4">
       <h2 className="text-sm font-semibold text-ds-text-primary">{RULE_BONUS_SECTION.title}</h2>
 
       <div className="flex flex-wrap items-center gap-6">

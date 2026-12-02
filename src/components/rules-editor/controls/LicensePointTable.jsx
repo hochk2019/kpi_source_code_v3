@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button.tsx";
+import { X } from "lucide-react";
 import LicenseCodeInput from "@/components/rules-editor/controls/LicenseCodeInput.jsx";
 import RuleNumberInput from "@/components/rules-editor/controls/RuleNumberInput.jsx";
 
@@ -43,46 +44,57 @@ export default function LicensePointTable({
 
   return (
     <div className="space-y-2">
-      <div className="font-medium">Điểm theo từng mã giấy phép</div>
+      <div className="font-medium">Điểm theo mã</div>
       {entries.length === 0 && disabled ? (
         <div className="text-sm text-ds-text-secondary">
           Không có cấu hình riêng cho mã giấy phép.
         </div>
       ) : (
-        <div className="space-y-2">
-          {entries.map((entry, index) => (
-            // Key theo chỉ số: nếu key chứa chữ đang gõ thì mỗi ký tự dựng lại dòng và mất con trỏ (F10).
-            <div
-              key={index}
-              className="grid grid-cols-12 gap-2 items-center"
-            >
-              <div className="col-span-6">
-                <LicenseCodeInput
-                  value={entry.code || ""}
-                  onChange={(nextValue) => updateEntry(index, "code", nextValue)}
-                  options={options}
-                  placeholder="Ví dụ: ZB02"
-                  disabled={disabled}
-                  excludeValues={excludeValues}
-                />
-              </div>
-              <div className="col-span-4">
-                <RuleNumberInput
-                  value={entry.points}
-                  onChange={(val) => updateEntry(index, "points", val)}
-                  disabled={disabled}
-                />
-              </div>
-              <div className="col-span-2">
-                {!disabled && (
-                  <Button variant="outline" onClick={() => deleteEntry(index)}>
-                    Xóa
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+        <table aria-label="Điểm theo mã" className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-ds-border-subtle text-left text-xs text-ds-text-secondary">
+              <th className="py-1.5 pr-3 font-medium">Mã giấy phép</th>
+              <th className="w-28 py-1.5 pr-3 font-medium">Điểm</th>
+              <th className="w-10 py-1.5" aria-label="Thao tác" />
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map((entry, index) => (
+              // Key theo chỉ số: nếu key chứa chữ đang gõ thì mỗi ký tự dựng lại dòng và mất con trỏ (F10).
+              <tr key={index} className="border-b border-ds-border-subtle align-middle">
+                <td className="py-1.5 pr-3">
+                  <LicenseCodeInput
+                    value={entry.code || ""}
+                    onChange={(nextValue) => updateEntry(index, "code", nextValue)}
+                    options={options}
+                    placeholder="Ví dụ: ZB02"
+                    disabled={disabled}
+                    excludeValues={excludeValues}
+                  />
+                </td>
+                <td className="py-1.5 pr-3">
+                  <RuleNumberInput
+                    value={entry.points}
+                    onChange={(val) => updateEntry(index, "points", val)}
+                    disabled={disabled}
+                  />
+                </td>
+                <td className="py-1.5">
+                  {!disabled && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Xóa mã ${entry.code || ""}`}
+                      onClick={() => deleteEntry(index)}
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
       {!disabled && (
         <Button variant="outline" onClick={addEntry}>

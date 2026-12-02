@@ -69,7 +69,6 @@ describe("RuleSetList", () => {
         isDefaultRule={true}
         onSelectTab={handleSelectTab}
         onAddRule={vi.fn()}
-        onSetDefault={vi.fn()}
         onSetDefaultButton={vi.fn()}
       />
     );
@@ -89,7 +88,6 @@ describe("RuleSetList", () => {
         isDefaultRule={true}
         onSelectTab={vi.fn()}
         onAddRule={handleAddRule}
-        onSetDefault={vi.fn()}
         onSetDefaultButton={vi.fn()}
       />
     );
@@ -108,7 +106,6 @@ describe("RuleSetList", () => {
         isDefaultRule={false}
         onSelectTab={vi.fn()}
         onAddRule={vi.fn()}
-        onSetDefault={vi.fn()}
         onSetDefaultButton={vi.fn()}
       />
     );
@@ -129,7 +126,6 @@ describe("RuleSetList", () => {
         isDefaultRule={false}
         onSelectTab={vi.fn()}
         onAddRule={vi.fn()}
-        onSetDefault={vi.fn()}
         onSetDefaultButton={vi.fn()}
       />
     );
@@ -148,7 +144,6 @@ describe("RuleSetList", () => {
         isDefaultRule={true}
         onSelectTab={vi.fn()}
         onAddRule={vi.fn()}
-        onSetDefault={vi.fn()}
         onSetDefaultButton={vi.fn()}
       />
     );
@@ -156,10 +151,8 @@ describe("RuleSetList", () => {
     // Không có nút "Thêm bộ quy tắc"; nút chọn bộ vẫn bấm được (xem là quyền đọc);
     // các điều khiển ghi: select đặt mặc định và nút đặt mặc định bị tắt hoặc ẩn.
     expect(screen.queryByRole("button", { name: "Thêm bộ quy tắc" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Đặt bộ đang mở làm mặc định" })).not.toBeInTheDocument();
-    const select = screen.getByRole("combobox");
-    expect(select).toBeDisabled();
-  });
+    expect(screen.queryByRole("button", { name: "Đặt làm mặc định" })).not.toBeInTheDocument();
+      });
 
   it("ở màn hẹp 390px danh sách trở thành một ô chọn phía trên", () => {
     narrowMatchMedia();
@@ -173,7 +166,6 @@ describe("RuleSetList", () => {
         isDefaultRule={false}
         onSelectTab={handleSelectTab}
         onAddRule={vi.fn()}
-        onSetDefault={vi.fn()}
         onSetDefaultButton={vi.fn()}
       />
     );
@@ -197,12 +189,11 @@ describe("RuleSetList", () => {
         isDefaultRule={false}
         onSelectTab={vi.fn()}
         onAddRule={vi.fn()}
-        onSetDefault={vi.fn()}
         onSetDefaultButton={handleSetDefaultButton}
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Đặt bộ đang mở làm mặc định" }));
+    fireEvent.click(screen.getByRole("button", { name: "Đặt làm mặc định" }));
     expect(handleSetDefaultButton).toHaveBeenCalledTimes(1);
   });
 });

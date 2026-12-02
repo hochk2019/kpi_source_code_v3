@@ -26,7 +26,6 @@ export default function RuleSetList({
   isDefaultRule,
   onSelectTab,
   onAddRule,
-  onSetDefault,
   onSetDefaultButton,
 }) {
   const narrow = useNarrowScreen();
@@ -51,21 +50,6 @@ export default function RuleSetList({
             {RULE_SET_LIST.add}
           </Button>
         )}
-        <label className="flex items-center gap-2 text-sm text-ds-text-secondary">
-          {RULE_SET_LIST.defaultLabel}
-          <select
-            className="rounded-md border border-ds-border-strong bg-ds-surface-card px-2 py-1 text-sm text-ds-text-primary"
-            value={collection.activeId}
-            onChange={onSetDefault}
-            disabled={isReadOnly}
-          >
-            {collection.sets.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name || RULE_SET_LIST.title}
-              </option>
-            ))}
-          </select>
-        </label>
         {!isDefaultRule && !isReadOnly && (
           <Button variant="outline" onClick={onSetDefaultButton}>
             {RULE_SET_LIST.setDefaultButton}
@@ -110,21 +94,6 @@ export default function RuleSetList({
           {RULE_SET_LIST.add}
         </Button>
       )}
-      <label className="flex items-center gap-2 text-sm text-ds-text-secondary">
-        {RULE_SET_LIST.defaultLabel}
-        <select
-          className="rounded-md border border-ds-border-strong bg-ds-surface-card px-2 py-1 text-sm text-ds-text-primary"
-          value={collection.activeId}
-          onChange={onSetDefault}
-          disabled={isReadOnly}
-        >
-          {collection.sets.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name || RULE_SET_LIST.title}
-            </option>
-          ))}
-        </select>
-      </label>
       {!isDefaultRule && !isReadOnly && (
         <Button variant="outline" onClick={onSetDefaultButton}>
           {RULE_SET_LIST.setDefaultButton}

@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import RuleLicenseSection from "@/components/rules-editor/RuleLicenseSection.jsx";
 
@@ -77,5 +77,33 @@ describe("RuleLicenseSection", () => {
     buttons.forEach((el) => {
       expect(el).toBeDisabled();
     });
+  });
+
+  it("D7: Điểm theo mã là bảng có tiêu đề và nút xóa có tên rõ", () => {
+    const props = renderSection();
+    const table = screen.getByRole("table", { name: "Điểm theo mã" });
+    expect(within(table).getByText("Mã giấy phép")).toBeInTheDocument();
+    expect(within(table).getByText("Điểm")).toBeInTheDocument();
+    fireEvent.click(within(table).getByRole("button", { name: "Xóa mã ZB02" }));
+    expect(props.onLicenseChange).toHaveBeenCalled();
+    const arg = props.onLicenseChange.mock.calls.at(-1)[0];
+    expect(arg.codePoints).toEqual([]);
+  });
+
+  it("D7: Loại trừ theo đại lý là bảng có tiêu đề và nút xóa có tên rõ", () => {
+    const props = renderSection();
+    const table = screen.getByRole("table", { name: "Loại trừ theo đại lý" });
+    expect(within(table).getByText("Đại lý")).toBeInTheDocument();
+    expect(within(table).getByText("Mã giấy phép")).toBeInTheDocument();
+    fireEvent.click(within(table).getByRole("button", { name: "Xóa đại lý G&B" }));
+    expect(props.onAgencyChange).toHaveBeenCalled();
+    const arg = props.onAgencyChange.mock.calls.at(-1)[0];
+    expect(arg).toEqual([]);
+  });
+
+  it("D7: ô mã loại trừ vẫn bày các thẻ mã đã chọn", () => {
+    renderSection();
+    // Mã loại trừ ZN02 hiện dưới dạng thẻ (badge), không cần mở bảng chọn.
+    expect(screen.getByText("ZN02")).toBeInTheDocument();
   });
 });
