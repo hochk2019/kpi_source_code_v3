@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec 1 kpi-reconcile-and-rules: task B4 xong (cng-6y3v.7)
+
+- Done: lưu/kích hoạt/khôi phục bộ quy tắc đang áp dụng tự động đối chiếu giấy phép sau khi giao dịch commit (kết quả trong response qua trường licenseReconcile, null khi không gọi; lỗi đối chiếu không bao giờ làm hỏng việc lưu); thêm route chỉ-đọc POST /api/v4/kpi-rules/sets/:ruleId/reconcile-preview xem trước đối chiếu theo bản nháp (dấu 'draft', phạm vi từ applyFrom của nháp, quyền như sửa quy tắc, SQLite trả 501).
+- Verify: test hai file 32/32 (6 test service + 2 test route đều đỏ trước rồi xanh); typecheck + lint:server-v4 exit 0; test:safe:server PASS 153 file / 1.486 test / 0 fail.
+- Risk: thấp — createSet/deleteSet không đối chiếu đúng design; response các đường ghi quy tắc có thêm trường licenseReconcile; chưa có nút UI (việc của nhóm C/D).
+- Decision: mọi nối dây tập trung ở build-v4-app (module kpi-rules không import code declarations); preview nháp dùng service tạm với loader tĩnh nên không phải sửa licenseReconcileService.ts; schema nháp lỏng (passthrough) — chi tiết ở progress.md của spec.
+- Next: task B5 — các nút đối chiếu thủ công còn lại trên server (xem tasks.md).
+
 ## 2026-12-02 — Spec 1 kpi-reconcile-and-rules: task B3 xong (cng-6y3v.6)
 
 - Done: nhập Excel và đồng bộ ECUS tự đối chiếu giấy phép — dòng mới trong preview đã có licenseCodes/licenseExcludedCodes/license_count đúng theo bộ quy tắc active (lỗi nạp quy tắc bị nuốt, import vẫn chạy); sau commit, các tờ thêm/cập nhật được LicenseReconcileService.reconcileKeys đối chiếu server-side với mode import, kết quả trả trong response qua trường licenseReconcile (null khi chưa nối); lỗi đối chiếu không bao giờ làm hỏng commit (helper bat lỗi, trả summary failed).
