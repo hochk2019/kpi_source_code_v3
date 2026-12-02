@@ -53,7 +53,7 @@ export default function RulesTestWorkspacePanel({
           </Button>
         </form>
 
-        <div className="text-xs text-gray-500">
+        <div className="text-xs text-ds-text-secondary">
           Hiển thị {filteredTestList.length} / {testList.length} tờ khai đã lưu
         </div>
 
@@ -96,7 +96,7 @@ export default function RulesTestWorkspacePanel({
 
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <label className="text-sm text-gray-600">Loại hình</label>
+            <label className="text-sm text-ds-text-secondary">Loại hình</label>
             <Input
               value={manualType}
               onChange={(event) => setManualType(event.target.value.toUpperCase())}
@@ -104,12 +104,12 @@ export default function RulesTestWorkspacePanel({
           </div>
 
           <div>
-            <label className="text-sm text-gray-600">Tổng số mục hàng</label>
+            <label className="text-sm text-ds-text-secondary">Tổng số mục hàng</label>
             <RuleNumberInput step="1" value={manualItems} onChange={setManualItems} />
           </div>
 
           <div>
-            <label className="text-sm text-gray-600">Mã giấy phép (phẩy)</label>
+            <label className="text-sm text-ds-text-secondary">Mã giấy phép (phẩy)</label>
             <Input
               value={manualLicenses}
               onChange={(event) => setManualLicenses(event.target.value)}
@@ -132,7 +132,7 @@ export default function RulesTestWorkspacePanel({
           </div>
 
           <div>
-            <label className="text-sm text-gray-600">Đại lý HQ</label>
+            <label className="text-sm text-ds-text-secondary">Đại lý HQ</label>
             <Input
               value={manualAgency}
               onChange={(event) => setManualAgency(event.target.value)}
@@ -162,9 +162,9 @@ export default function RulesTestWorkspacePanel({
           </div>
 
           <div>
-            <label className="text-sm text-gray-600">Số dòng áp C/O</label>
+            <label className="text-sm text-ds-text-secondary">Số dòng áp C/O</label>
             <RuleNumberInput step="1" value={manualCoLines} onChange={setManualCoLines} />
-            <div className="text-xs text-gray-500 mt-1">
+            <div className="text-xs text-ds-text-secondary mt-1">
               Điểm C/O theo dòng = số dòng × điểm mỗi dòng.
             </div>
           </div>
@@ -174,7 +174,7 @@ export default function RulesTestWorkspacePanel({
           <b>KẾT QUẢ:</b> {kpiManual.toFixed(1)}
         </div>
 
-        <div className="text-xs text-gray-500">
+        <div className="text-xs text-ds-text-secondary">
           * Kết quả = Điểm cơ bản + (số mục hàng × điểm mỗi mục) + điểm giấy phép (áp dụng loại
           trừ) + điểm C/O (nếu bật).
         </div>

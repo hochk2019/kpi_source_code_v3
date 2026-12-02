@@ -48,6 +48,10 @@ export const RULE_BONUS_SECTION = {
   perLine: "Mỗi dòng",
 };
 
+export const RULES_WARNINGS = {
+  title: "Cảnh báo cấu hình",
+};
+
 export const RULE_SAVE_BAR = {
   noChanges: "Chưa có thay đổi",
   changesCount: (n) => `${n} thay đổi chưa lưu`,

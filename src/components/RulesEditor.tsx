@@ -7,7 +7,6 @@ import RuleImpactDialog from "@/components/rules-editor/RuleImpactDialog.jsx";
 import RuleSaveBar from "@/components/rules-editor/RuleSaveBar.jsx";
 import RulesGeneralInfoPanel from "@/components/rules-editor/RulesGeneralInfoPanel.jsx";
 import RulesHistoryPanel from "@/components/rules-editor/RulesHistoryPanel.jsx";
-import RulesSimulationPanel from "@/components/rules-editor/RulesSimulationPanel.jsx";
 import RulesTestWorkspacePanel from "@/components/rules-editor/RulesTestWorkspacePanel.jsx";
 import RuleBonusSection from "@/components/rules-editor/RuleBonusSection.jsx";
 import RuleGroupsTable from "@/components/rules-editor/RuleGroupsTable.jsx";
@@ -21,8 +20,10 @@ import useRulesEditorWorkflow from "@/components/rules-editor/hooks/useRulesEdit
 import useRulesTestWorkspace from "@/components/rules-editor/hooks/useRulesTestWorkspace.js";
 import type { AuthAccountView } from '@/types';
 import { PermissionBanner } from "@/components/designSystem/primitives";
-import { FileText, History, TestTube } from "lucide-react";
+import { AlertTriangle, FileText, History, TestTube } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
+import { findRuleWarnings } from "@/components/rules-editor/model/ruleWarnings.js";
+import { RULES_WARNINGS } from "@/components/rules-editor/rulesEditorCopy.js";
 
 function formatHistoryTimestamp(value: string | null | undefined): string {
   if (!value) return "—";
@@ -74,12 +75,8 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     isReadOnly,
     restoringId,
     rule,
-    runSimulation,
     savedVersion,
     setExpandedHistoryId,
-    simError,
-    simResult,
-    simRunning,
     updateRule,
   } = useRulesEditorWorkflow({
     canEdit,
@@ -87,6 +84,19 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     data,
   });
   const testWorkspace = useRulesTestWorkspace({ data, rule });
+
+  // Cảnh báo cấu hình (R6.8): đếm mã loại hình đang dùng trong dữ liệu, không chặn việc lưu.
+  const typeCodeCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of data) {
+      const raw = row?.loai_hinh || row?.loaiHinh || row?.ma_loai_hinh || row?.maLoaiHinh || "";
+      const code = String(raw || "").trim().toUpperCase();
+      if (!code) continue;
+      counts.set(code, (counts.get(code) || 0) + 1);
+    }
+    return counts;
+  }, [data]);
+  const warnings = useMemo(() => findRuleWarnings(rule, typeCodeCounts), [rule, typeCodeCounts]);
 
   const [mainTab, setMainTab] = useState<"active" | "history" | "test">("active");
 
@@ -204,13 +214,16 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 onRuleChange={updateRule}
               />
 
-              <RulesSimulationPanel
-                declarationCount={data.length}
-                simRunning={simRunning}
-                simError={simError}
-                simResult={simResult}
-                onRunSimulation={runSimulation}
-              />
+              {warnings.length > 0 && (
+                <section aria-label={RULES_WARNINGS.title} className="space-y-1 rounded-md border border-ds-warning-soft bg-ds-warning-soft p-3">
+                  {warnings.map((warning) => (
+                    <p key={warning.message} className="flex items-start gap-2 text-sm text-ds-warning-text">
+                      <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                      {warning.message}
+                    </p>
+                  ))}
+                </section>
+              )}
 
               <RuleSaveBar
                 changes={changes}

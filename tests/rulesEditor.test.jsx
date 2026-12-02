@@ -4,8 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 import RulesEditor from "@/components/RulesEditor.tsx";
 import * as rulesModule from "@/lib/rules.js";
-import { DECL_KEY, HQ_KEY } from "@/lib/store.js";
-import { clearStorageCache, setItem as sharedSetItem } from "@/lib/storageClient.js";
+import { DECL_KEY, HQ_KEY, RULES_KEY } from "@/lib/store.js";
+import { clearStorageCache, setItem as sharedSetItem, updateCachedItem } from "@/lib/storageClient.js";
 import { toast } from "@/shared/toast";
 import { AppDialogProvider } from "@/hooks/useAppDialog.tsx";
 
@@ -111,7 +111,7 @@ describe("RulesEditor", () => {
     clearStorageCache();
   });
 
-  it("giu duoc flow mo phong, refresh lich su va khoi phuc phien ban", async () => {
+  it("giu duoc flow refresh lich su va khoi phuc phien ban", async () => {
     render(
       <AppDialogProvider>
         <RulesEditor currentUser={{ username: "admin" }} />
@@ -120,7 +120,6 @@ describe("RulesEditor", () => {
 
     await screen.findAllByText(/Quy tắc KPI/i);
 
-    fireEvent.click(screen.getByRole("button", { name: "Chạy mô phỏng" }));
     const elements = await screen.findAllByText(/Phiên bản \d+/i);
     expect(elements.length).toBeGreaterThan(0);
 
@@ -143,5 +142,81 @@ describe("RulesEditor", () => {
         expect.objectContaining({ actor: "admin", setAsDefault: true })
       );
     });
+  });
+
+  it("hien bon canh bao cau hinh cua design 7.3 phia tren thanh luu (R6.8)", async () => {
+    const badRule = {
+      ...rulesModule.DEFAULT_RULES,
+      id: "rule-v2",
+      name: "Rule v2",
+      version: 3,
+      groups: {
+        group1: { key: "group1", title: "Nhóm 1", codes: ["A11"], base: 1, perItem: 0.1, tiers: [] },
+        group2: { key: "group2", title: "Nhóm 2", codes: ["A11", "G13"], base: 1, perItem: 0.1, tiers: [] },
+      },
+      license: {
+        defaultPoints: 0.3,
+        codePoints: [{ code: "ZB02", points: 0.4 }],
+        exclude: {
+          codes: ["ZB02"],
+          agencies: [{ agency: "HQ BAC NINH", codes: ["ZB02"] }],
+        },
+      },
+    };
+    updateCachedItem(RULES_KEY, { version: 2, activeId: "rule-v2", sets: [badRule] });
+    sharedSetItem(
+      DECL_KEY,
+      JSON.stringify([
+        { so_tk: "TK001", date: "2025-01-01", mst: "0101234567", cong_ty: "Công ty A", loai_hinh: "X99", num_items: 3, licenseCodes: [] },
+      ])
+    );
+
+    render(
+      <AppDialogProvider>
+        <RulesEditor currentUser={{ username: "admin" }} />
+      </AppDialogProvider>
+    );
+
+    expect(await screen.findByText(/Mã loại hình A11 nằm ở cả Nhóm 1/)).toBeInTheDocument();
+    // Chuẩn hóa bộ quy tắc gộp thêm nhóm mặc định (A11 cũng nằm trong Nhóm 3 của bộ mẫu),
+    // nên chỉ ghim phần đầu câu: loại mã nằm ở nhiều nhóm.
+    expect(await screen.findByText(/Mã loại hình A11 nằm ở cả Nhóm 1/)).toBeInTheDocument();
+    expect(screen.getByText("Mã loại hình X99 có trong 1 tờ khai nhưng chưa thuộc nhóm nào (0 điểm).")).toBeInTheDocument();
+    expect(screen.getByText("Mã giấy phép ZB02 vừa bị loại trừ vừa có điểm riêng; mã này sẽ không được tính điểm.")).toBeInTheDocument();
+    // Cảnh báo đại lý: chuẩn hóa bỏ mục đại lý không còn mã khi nạp, nên sinh tình huống
+    // bằng cách gỡ mã của đại lý ngay trên bản nháp (giống người dùng xóa mã trong UI).
+    fireEvent.click(screen.getAllByRole("button", { name: /1 mã đã chọn/i }).at(-1));
+    const zMatches = await screen.findAllByText("ZB02");
+    const zItem = zMatches.find((el) => el.closest('[data-testid="mock-command-item"]'));
+    fireEvent.click(zItem);
+    expect(await screen.findByText("Đại lý HQ BAC NINH chưa có mã giấy phép loại trừ nào.")).toBeInTheDocument();
+  });
+
+  it("khach chi xem: khong co dieu khien ghi nao bat (R6.11)", async () => {
+    render(
+      <AppDialogProvider>
+        <RulesEditor canEdit={false} currentUser={{ username: "viewer" }} />
+      </AppDialogProvider>
+    );
+
+    await screen.findAllByText(/Quy tắc KPI/i);
+
+    // Huy hiệu cảnh báo chỉ đọc, không có nút ghi.
+    expect(screen.getByText(/Chế độ chỉ đọc|chỉ xem/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Thêm bộ quy tắc" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lưu" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Hoàn tác" })).toBeDisabled();
+
+    screen.getAllByRole("textbox").forEach((el) => {
+      expect(el).toBeDisabled();
+    });
+    screen.getAllByRole("spinbutton").forEach((el) => {
+      expect(el).toBeDisabled();
+    });
+    screen.getAllByRole("checkbox").forEach((el) => {
+      expect(el).toBeDisabled();
+    });
+    expect(document.querySelector('input[type="date"]')).toBeDisabled();
+    expect(screen.getByTestId("import-rule-json")).toBeDisabled();
   });
 });
