@@ -44,12 +44,12 @@ export default function AgencyExcludeEditor({
   return (
     <div className="space-y-2">
       <div className="font-medium">Loại trừ theo đại lý hải quan</div>
-      <div className="text-xs text-gray-500">
+      <div className="text-xs text-ds-text-secondary">
         Khi đại lý khớp với tên trong danh sách, các mã giấy phép tương ứng sẽ
         không được cộng điểm.
       </div>
       {list.length === 0 && disabled ? (
-        <div className="text-sm text-gray-500">Không có đại lý bị loại trừ.</div>
+        <div className="text-sm text-ds-text-secondary">Không có đại lý bị loại trừ.</div>
       ) : (
         <div className="space-y-3">
           {list.map((entry, index) => (
@@ -58,7 +58,7 @@ export default function AgencyExcludeEditor({
               className="grid gap-2 md:grid-cols-6"
             >
               <div className="md:col-span-2">
-                <label className="text-sm text-gray-600">Tên đại lý</label>
+                <label className="text-sm text-ds-text-secondary">Tên đại lý</label>
                 <AgencyInput
                   value={entry.agency || ""}
                   onChange={(val) => updateEntry(index, "agency", val)}
@@ -68,7 +68,7 @@ export default function AgencyExcludeEditor({
                 />
               </div>
               <div className="md:col-span-3">
-                <label className="text-sm text-gray-600">
+                <label className="text-sm text-ds-text-secondary">
                   Mã giấy phép áp dụng
                 </label>
                 <CodeMultiSelect

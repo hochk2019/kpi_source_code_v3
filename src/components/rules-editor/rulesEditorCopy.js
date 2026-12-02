@@ -33,6 +33,21 @@ export const RULE_GROUPS_TABLE = {
   perItemAria: "Điểm mỗi mục hàng",
 };
 
+export const RULE_LICENSE_SECTION = {
+  title: "Giấy phép",
+  defaultPoints: "Điểm mặc định",
+  excludedCodes: "Các mã giấy phép bị loại trừ",
+  countLine: (n) => `${n} tờ khai đang có mã bị loại trừ`,
+  viewLink: "Xem trong Tờ khai",
+};
+
+export const RULE_BONUS_SECTION = {
+  title: "Thưởng C/O",
+  enabled: "Bật",
+  perDeclaration: "Mỗi tờ khai",
+  perLine: "Mỗi dòng",
+};
+
 export function formatRuleDateOnly(value) {
   if (!value) return "—";
   const date = new Date(value);

@@ -4,12 +4,13 @@ import { t } from '@/lib/i18n.js';
 import { Card, CardContent } from "@/components/ui/card.tsx";
 
 import RulesApplyActionsPanel from "@/components/rules-editor/RulesApplyActionsPanel.jsx";
-import RulesConfigTabsPanel from "@/components/rules-editor/RulesConfigTabsPanel.jsx";
 import RulesGeneralInfoPanel from "@/components/rules-editor/RulesGeneralInfoPanel.jsx";
 import RulesHistoryPanel from "@/components/rules-editor/RulesHistoryPanel.jsx";
 import RulesSimulationPanel from "@/components/rules-editor/RulesSimulationPanel.jsx";
 import RulesTestWorkspacePanel from "@/components/rules-editor/RulesTestWorkspacePanel.jsx";
+import RuleBonusSection from "@/components/rules-editor/RuleBonusSection.jsx";
 import RuleGroupsTable from "@/components/rules-editor/RuleGroupsTable.jsx";
+import RuleLicenseSection from "@/components/rules-editor/RuleLicenseSection.jsx";
 import RuleSetList from "@/components/rules-editor/RuleSetList.jsx";
 
 import { getData, getHQAgencies } from "@/lib/store.js";
@@ -45,7 +46,6 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     activeTab,
     applyNow,
     collection,
-    configTab,
     currentVersion,
     dirty,
     expandedHistoryId,
@@ -72,7 +72,6 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     runSimulation,
     savedVersion,
     setApplyNow,
-    setConfigTab,
     setExpandedHistoryId,
     simError,
     simResult,
@@ -183,22 +182,22 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 onGroupNumberChange={handleGroupNumber}
               />
 
-              <RulesConfigTabsPanel
-                configTab={configTab === "groups" ? "license" : configTab}
-                onConfigTabChange={setConfigTab}
-                groups={groups}
-                typeOptions={typeOptions}
-                isReadOnly={isReadOnly}
-                onGroupCodesChange={handleCodesChange}
-                onGroupNumberChange={handleGroupNumber}
+              <RuleLicenseSection
                 licenseConfig={licenseConfig}
+                isReadOnly={isReadOnly}
                 onLicenseChange={handleLicenseChange}
                 licenseOptions={licenseOptions}
-                onAgencyChange={handleAgencyChange}
                 agencyOptions={agencyOptions}
+                onAgencyChange={handleAgencyChange}
+                excludedDeclarationsCount={data.filter(
+                  (row) => (row?.licenseExcludedCodes?.length ?? 0) > 0
+                ).length}
+              />
+
+              <RuleBonusSection
                 rule={rule}
+                isReadOnly={isReadOnly}
                 onRuleChange={updateRule}
-                hideGroupsTab
               />
 
               <RulesSimulationPanel

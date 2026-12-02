@@ -176,7 +176,7 @@ export default function CodeMultiSelect({
               {!disabled && (
                 <button
                   type="button"
-                  className="rounded-full p-0.5 text-muted-foreground transition hover:bg-white hover:text-red-600"
+                  className="rounded-full p-0.5 text-muted-foreground transition hover:bg-ds-surface-hover hover:text-ds-destructive-text"
                   onClick={(event) => {
                     event.preventDefault();
                     event.stopPropagation();

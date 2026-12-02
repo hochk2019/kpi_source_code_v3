@@ -1,0 +1,81 @@
+import React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+import RuleLicenseSection from "@/components/rules-editor/RuleLicenseSection.jsx";
+
+const LICENSE_CONFIG = {
+  defaultPoints: 0.5,
+  codePoints: [{ code: "ZB02", points: 0.4 }],
+  exclude: {
+    codes: ["ZN02"],
+    agencies: [{ agency: "G&B", codes: ["ZB02"] }],
+  },
+};
+
+const LICENSE_OPTIONS = [
+  { value: "ZB02", count: 3 },
+  { value: "ZN02", count: 2 },
+  { value: "HDGC", count: 1 },
+];
+
+function renderSection(overrides = {}) {
+  const props = {
+    licenseConfig: LICENSE_CONFIG,
+    isReadOnly: false,
+    onLicenseChange: vi.fn(),
+    licenseOptions: LICENSE_OPTIONS,
+    agencyOptions: [],
+    onAgencyChange: vi.fn(),
+    excludedDeclarationsCount: 412,
+    ...overrides,
+  };
+  render(<RuleLicenseSection {...props} />);
+  return props;
+}
+
+describe("RuleLicenseSection", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("đổi mã loại trừ gọi handleLicenseChange với danh sách mới và giữ đại lý", () => {
+    const props = renderSection();
+    // Có hai CodeMultiSelect cùng nhãn "1 mã đã chọn" (mã loại trừ và mã của đại lý) — ô đầu là mã loại trừ.
+    fireEvent.click(screen.getAllByRole("button", { name: /1 mã đã chọn/i })[0]);
+    const matches = screen.getAllByText("ZN02");
+    fireEvent.click(matches[0]);
+    expect(props.onLicenseChange).toHaveBeenCalled();
+    const arg = props.onLicenseChange.mock.calls.at(-1)[0];
+    expect(arg.exclude.codes).toEqual([]);
+    expect(arg.exclude.agencies).toEqual([{ agency: "G&B", codes: ["ZB02"] }]);
+  });
+
+  it("đổi điểm mặc định gọi handleLicenseChange với defaultPoints mới", () => {
+    const props = renderSection();
+    fireEvent.change(screen.getAllByRole("spinbutton")[0], { target: { value: "0.7" } });
+    expect(props.onLicenseChange).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultPoints: 0.7 })
+    );
+  });
+
+  it("hiện dòng đếm số tờ khai có mã bị loại trừ kèm đường dẫn Tờ khai", () => {
+    renderSection({ excludedDeclarationsCount: 412 });
+    expect(screen.getByText(/412 tờ khai đang có mã bị loại trừ/i)).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /Xem trong Tờ khai/i });
+    expect(link).toHaveAttribute("href", "?tab=import&importTab=list");
+  });
+
+  it("chỉ đọc: mọi ô nhập và nút đều tắt", () => {
+    renderSection({ isReadOnly: true });
+    screen.getAllByRole("spinbutton").forEach((el) => {
+      expect(el).toBeDisabled();
+    });
+    const buttons = screen.getAllByRole("button");
+    expect(buttons.length).toBeGreaterThan(0);
+    buttons.forEach((el) => {
+      expect(el).toBeDisabled();
+    });
+  });
+});
