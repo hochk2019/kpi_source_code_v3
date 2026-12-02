@@ -3,6 +3,41 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - D2 done (bead cng-6y3v.13)
+
+- Goal: bo cuc moi cua man Quy tac KPI — danh sach bo quy tac ben trai (o man hep la mot o chon),
+  thong tin chung (ten, ghi chu, ngay ap dung, dong phien ban), bang nhom loai hinh sua truc tiep
+  (R6.1, R6.2, R6.6, R6.10, design 7.2).
+- Cai dat:
+  - src/components/rules-editor/RuleSetList.jsx (moi): danh sach ben trai, huy hieu "Dang ap dung"
+    va "Chua luu", nut them + o chon bo mac dinh + nut dat mac dinh (chuyen tu GeneralInfoPanel cu);
+    duoi 640px thanh o chon (useNarrowScreen theo matchMedia).
+  - src/components/rules-editor/RuleGroupsTable.jsx (moi): bang mot dong moi nhom, sua truc tiep
+    diem co ban/moi muc hang qua RuleNumberInput, ma loai hinh qua CodeMultiSelect (triggerLabel
+    "A11, A12, +3 ma"), bac qua TierEditor trong popover khi perItem=0 va co tiers.
+  - RulesGeneralInfoPanel.jsx: chi con ten, ghi chu, ngay ap dung (input type=date, luu
+    yyyy-mm-dd) va dong "Phien ban N · luu dd/mm/yyyy"; go bo set picker cu.
+  - RulesEditor.tsx: luoi trai 240px + cot phai; dung <300 dong; ConfigTabsPanel them prop
+    hideGroupsTab (mac dinh false, khong anh huong test cu); ApplyActionsPanel go bo o ngay ap
+    dung (da chuyen ve GeneralInfoPanel, tranh hai o cung gia tri); rulesEditorCopy.js chua moi
+    chu moi; RuleNumberInput them ariaLabel + token; CodeMultiSelect them triggerLabel (mac dinh
+    nhu cu).
+- Verify:
+  - 6 file test lien quan: Test Files 6 passed (6), Tests 24 passed (24) — truoc do do dung:
+    ruleSetList/ruleGroupsTable chua ton tai, generalInfo hop dong cu sai.
+  - pnpm run typecheck:frontend: exit 0.
+  - pnpm lint: exit 0 — 0 loi, 22 canh bao fast-refresh co san tu truoc.
+  - grep mau tho va backdrop-blur tren 4 file cua task: khong co ket qua (GREP_EXIT=1).
+- Quyet dinh ky thuat:
+  - O ma loai hinh nhung truc tiep CodeMultiSelect (ban than la popover) thay vi popover boc ngoai:
+    popover long popover gay loi jsdom va UX xau.
+  - Huy hieu "Chua luu" chi cho bo dang mo khi dirty || savedVersion === null (chi bo dang mo sua
+    duoc nen du de nhan dien).
+  - Tests cap nhat ngoai danh sach task: rulesApplyActionsPanel (bo assertion ngay ap dung — tinh
+    nang da chuyen nha, test moi o rulesGeneralInfoPanel) va rulesEditor (van ban phien ban moi).
+  - "Dang ap dung" thay cho chu "Mac dinh" cu (R6.1); chuc nang dat mac dinh van con o danh sach.
+  - Kiem tra "first editable control trong 220px dau" (R6.1) danh cho acceptance E1 bang do that.
+
 ## 2026-12-02 - D1 done (bead cng-6y3v.12)
 
 - Goal: ba model thuan cua man Quy tac KPI — ruleDiff (so sanh hai bo quy tac), ruleImpact (tac

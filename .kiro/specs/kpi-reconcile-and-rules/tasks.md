@@ -317,7 +317,7 @@ Before D1: open the screen at 1440 and 390, light and dark, and save "before" sc
   - Steps and tests: design 7.3 (every bullet named there is a test).
   - Verify: the three test files; lint.
 
-- [ ] **D2 Layout: rule set list, general info, groups table** (R6.1, R6.2, R6.6, R6.10).
+- [x] **D2 Layout: rule set list, general info, groups table** (R6.1, R6.2, R6.6, R6.10).
   Difficulty MEDIUM.
   - Files: `RulesEditor.tsx`, `RuleSetList.jsx`, `RulesGeneralInfoPanel.jsx`,
     `RuleGroupsTable.jsx`, `rulesEditorCopy.js`, `controls/*` (tokens); tests for the new parts;

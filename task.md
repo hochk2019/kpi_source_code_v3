@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec kpi-reconcile-and-rules: task D2 xong (cng-6y3v.13)
+
+- Done: bố cục mới màn Quy tắc KPI — danh sách bộ quy tắc bên trái (màn hẹp thành ô chọn), thông tin chung gọn (tên, ghi chú, ngày áp dụng dạng chọn ngày, dòng phiên bản), bảng nhóm loại hình sửa trực tiếp với bảng chọn mã và hộp bậc; toàn bộ chữ mới trong rulesEditorCopy.js.
+- Verify: 6 file test 24/24 xanh (đỏ đúng trước khi cài đặt); typecheck:frontend exit 0; lint exit 0 (0 lỗi, 22 cảnh báo có sẵn); grep màu thô/backdrop-blur trên 4 file của task trả rỗng.
+- Risk: thấp — phần Giấy phép/Thưởng C/O/Áp dụng vẫn là panel cũ tạm thời (D3, D4 thay); tab nhóm của ConfigTabsPanel bị ẩn bằng prop mới, test cũ không đổi vì mặc định false.
+- Decision: CodeMultiSelect nhúng trực tiếp trong ô (không popover lồng popover); huy hiệu Chưa lưu chỉ cho bộ đang mở; "Đang áp dụng" thay "Mặc định" theo R6.1. Chi tiết ở progress.md.
+- Next: task D3 — mục Giấy phép và Thưởng C/O (design 7.2, MEDIUM).
+
 ## 2026-12-02 — Spec kpi-reconcile-and-rules: task D1 xong (cng-6y3v.12)
 
 - Done: ba model thuần của màn Quy tắc KPI (ruleDiff/ruleImpact/ruleWarnings theo design 7.3) + ảnh "before" của màn hình ở 1440/390 px sáng/tối trong .tmp/kpi-rules/before/ và checklist 7.1 "before" đã tick trong progress.md.
