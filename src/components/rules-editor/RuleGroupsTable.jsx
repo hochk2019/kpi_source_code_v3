@@ -47,9 +47,9 @@ export default function RuleGroupsTable({
             <tr className="border-b border-ds-border-subtle text-left text-xs text-ds-text-secondary">
               <th className="py-2 pr-3 font-medium">{RULE_GROUPS_TABLE.colGroup}</th>
               <th className="py-2 pr-3 font-medium">{RULE_GROUPS_TABLE.colCodes}</th>
-              <th className="py-2 pr-3 font-medium">{RULE_GROUPS_TABLE.colBase} <InfoHint label={RULE_GROUPS_TABLE.colBase} text={RULE_GROUPS_TABLE.hintBase} /></th>
-              <th className="py-2 pr-3 font-medium">{RULE_GROUPS_TABLE.colPerItem} <InfoHint label={RULE_GROUPS_TABLE.colPerItem} text={RULE_GROUPS_TABLE.hintPerItem} /></th>
-              <th className="py-2 font-medium">{RULE_GROUPS_TABLE.colTiers} <InfoHint label={RULE_GROUPS_TABLE.colTiers} text={RULE_GROUPS_TABLE.hintTiers} /></th>
+              <th className="whitespace-nowrap py-2 pr-3 font-medium">{RULE_GROUPS_TABLE.colBase} <InfoHint label={RULE_GROUPS_TABLE.colBase} text={RULE_GROUPS_TABLE.hintBase} /></th>
+              <th className="whitespace-nowrap py-2 pr-3 font-medium">{RULE_GROUPS_TABLE.colPerItem} <InfoHint label={RULE_GROUPS_TABLE.colPerItem} text={RULE_GROUPS_TABLE.hintPerItem} /></th>
+              <th className="whitespace-nowrap py-2 font-medium">{RULE_GROUPS_TABLE.colTiers} <InfoHint label={RULE_GROUPS_TABLE.colTiers} text={RULE_GROUPS_TABLE.hintTiers} /></th>
             </tr>
           </thead>
           <tbody>
