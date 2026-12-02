@@ -1,5 +1,8 @@
 import React, { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const toastMock = vi.hoisted(() => ({ success: vi.fn() }));
+vi.mock("@/shared/toast", () => ({ toast: toastMock }));
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import useRulesConfigState from "@/components/rules-editor/hooks/useRulesConfigState.js";
@@ -77,9 +80,50 @@ function UseRulesConfigStateHarness() {
   );
 }
 
+function MoveCodeHarness() {
+  const [rule, setRule] = useState({
+    groups: {
+      group2: { key: "group2", title: "Nhóm 2", codes: ["B13"] },
+      group3: { key: "group3", title: "Nhóm 3", codes: ["H11", "G12"] },
+    },
+    license: { defaultPoints: 0, codePoints: [], exclude: { codes: [], agencies: [] } },
+  });
+  const state = useRulesConfigState({
+    data: [],
+    rule,
+    hqAgencies: [],
+    updateRule: (updater) => setRule((prev) => (typeof updater === "function" ? updater(prev) : updater)),
+  });
+  return (
+    <>
+      <button type="button" onClick={() => state.handleCodesChange("group2", ["B13", "g12"])}>
+        move-g12
+      </button>
+      <pre data-testid="groups-state">{JSON.stringify(state.groups)}</pre>
+    </>
+  );
+}
+
 describe("useRulesConfigState", () => {
   afterEach(() => {
     cleanup();
+    toastMock.success.mockClear();
+  });
+
+  it("D8b: chọn G12 ở Nhóm 2 thì G12 rời Nhóm 3 và báo đã chuyển", () => {
+    render(<MoveCodeHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "move-g12" }));
+    const groups = JSON.parse(screen.getByTestId("groups-state").textContent);
+    expect(groups.group2.codes).toEqual(["B13", "G12"]);
+    expect(groups.group3.codes).toEqual(["H11"]);
+    expect(toastMock.success).toHaveBeenCalledTimes(1);
+    expect(toastMock.success).toHaveBeenCalledWith("Đã chuyển G12 từ Nhóm 3 sang Nhóm 2.", { prefix: false });
+  });
+
+  it("D8b: đổi mã không chuyển nhóm nào thì không báo", () => {
+    render(<UseRulesConfigStateHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "update-codes" }));
+    expect(toastMock.success).not.toHaveBeenCalled();
   });
 
   it("tong hop options tu data va rule hien tai", () => {

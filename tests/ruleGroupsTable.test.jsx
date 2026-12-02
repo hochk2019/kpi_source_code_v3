@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import RuleGroupsTable from "@/components/rules-editor/RuleGroupsTable.jsx";
 
@@ -94,6 +94,31 @@ describe("RuleGroupsTable", () => {
     const lastCall = props.onGroupCodesChange.mock.calls.at(-1);
     expect(lastCall[0]).toBe("group1");
     expect(lastCall[1]).not.toContain("A12");
+  });
+
+  it("D8b: trỏ vào ô mã hiện tooltip đủ danh sách mã của nhóm", async () => {
+    renderTable();
+    act(() => screen.getByRole("button", { name: /A11, A12, \+3 mã/i }).focus());
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Nhóm 1: A11, A12, A21, A31, A41");
+    act(() => screen.getByRole("button", { name: "E21, E31" }).focus());
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Nhóm 2: E21, E31"));
+  });
+
+  it("D8b: chỉ đọc (nút bị khóa) vẫn mở được tooltip danh sách mã", async () => {
+    renderTable({ isReadOnly: true });
+    const button = screen.getByRole("button", { name: /A11, A12, \+3 mã/i });
+    expect(button).toBeDisabled();
+    act(() => button.parentElement.focus());
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Nhóm 1: A11, A12, A21, A31, A41");
+  });
+
+  it("D8b: trong bảng chọn của Nhóm 1, mã của Nhóm 2 ghi 'Đang ở Nhóm 2'", async () => {
+    renderTable();
+    fireEvent.click(screen.getAllByRole("button", { name: /A11, A12, \+3 mã/i })[0]);
+    const option = (await screen.findAllByRole("option")).find((node) => node.getAttribute("data-value")?.startsWith("E21"));
+    expect(option?.textContent).toContain("Đang ở Nhóm 2");
+    const own = (await screen.findAllByRole("option")).find((node) => node.getAttribute("data-value")?.startsWith("A11"));
+    expect(own?.textContent).not.toContain("Đang ở");
   });
 
   it("nhóm dùng bậc: ô Bậc hiện số bậc và mở TierEditor trong popover", () => {

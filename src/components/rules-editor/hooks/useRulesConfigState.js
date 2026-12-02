@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 
+import { assignGroupCodes, movedCodesMessage } from "@/components/rules-editor/model/groupCodes.js";
 import { parseAgencyList } from "@/lib/store.js";
+import { toast } from "@/shared/toast";
 import { normalizeAgencyKey } from "../../../../packages/domain/src/licenseSummary.js";
 
 const EMPTY_GROUP_MAP = Object.freeze({});
@@ -227,7 +229,12 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
       : [];
     const unique = Array.from(new Set(normalized));
 
-    updateGroup(groupKey, (group) => ({ ...group, codes: unique }));
+    const { moved } = assignGroupCodes(rule?.groups, groupKey, unique);
+    updateRule((prev) => ({ ...prev, groups: assignGroupCodes(prev.groups, groupKey, unique).groups }));
+    if (moved.length > 0) {
+      const targetTitle = rule?.groups?.[groupKey]?.title || groupKey;
+      toast.success(movedCodesMessage(moved, targetTitle), { prefix: false });
+    }
   };
 
   const handleGroupNumber = (groupKey, key, value) => {

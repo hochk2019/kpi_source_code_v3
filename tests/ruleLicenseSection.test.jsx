@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import RuleLicenseSection from "@/components/rules-editor/RuleLicenseSection.jsx";
 
@@ -99,6 +99,27 @@ describe("RuleLicenseSection", () => {
     expect(props.onAgencyChange).toHaveBeenCalled();
     const arg = props.onAgencyChange.mock.calls.at(-1)[0];
     expect(arg).toEqual([]);
+  });
+
+  it("D8b: tooltip hiện đủ mã bị loại trừ và mã loại trừ của từng đại lý", async () => {
+    renderSection({
+      licenseConfig: {
+        ...LICENSE_CONFIG,
+        exclude: { codes: ["ZN02", "HDGC"], agencies: [{ agency: "G&B", codes: ["ZN02", "HDGC"] }] },
+      },
+    });
+    const [excludedTrigger, agencyTrigger] = screen.getAllByRole("button", { name: "2 mã đã chọn" });
+    act(() => excludedTrigger.focus());
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Mã bị loại trừ: ZN02, HDGC");
+    act(() => agencyTrigger.focus());
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("G&B: ZN02, HDGC"));
+  });
+
+  it("D8b: chưa chọn mã nào thì không có tooltip danh sách", async () => {
+    renderSection({ licenseConfig: { ...LICENSE_CONFIG, exclude: { codes: [], agencies: [] } } });
+    act(() => screen.getByRole("button", { name: "Chọn giấy phép" }).focus());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
   it("D7: ô mã loại trừ vẫn bày các thẻ mã đã chọn", () => {

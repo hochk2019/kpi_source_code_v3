@@ -54,6 +54,7 @@ export default function RuleLicenseSection({
             listHeading="Mã đã ghi nhận"
             emptyLabel="Không có."
             addLabel="Thêm"
+            tooltipTitle={RULE_LICENSE_SECTION.excludedCodesTooltip}
           />
         </div>
       </div>

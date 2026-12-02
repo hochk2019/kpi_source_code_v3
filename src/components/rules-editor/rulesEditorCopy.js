@@ -31,12 +31,14 @@ export const RULE_GROUPS_TABLE = {
   editTiers: "Sửa bậc",
   baseAria: "Điểm cơ bản",
   perItemAria: "Điểm mỗi mục hàng",
+  ownedBy: (title) => "Đang ở " + title,
 };
 
 export const RULE_LICENSE_SECTION = {
   title: "Giấy phép",
   defaultPoints: "Điểm mặc định",
   excludedCodes: "Các mã giấy phép bị loại trừ",
+  excludedCodesTooltip: "Mã bị loại trừ",
   countLine: (n) => `${n} tờ khai đang có mã bị loại trừ`,
   viewLink: "Xem trong Tờ khai",
 };

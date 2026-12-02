@@ -11,6 +11,7 @@ import {
   CommandList,
 } from "@/components/ui/command.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
 import { cn } from "@/lib/utils.js";
 
 import { Check, ChevronsUpDown, Plus, X } from "lucide-react";
@@ -27,6 +28,7 @@ export default function CodeMultiSelect({
   addLabel = "Thêm mã",
   triggerLabel = undefined,
   showChips = true,
+  tooltipTitle = undefined,
 }) {
   const selected = useMemo(() => {
     if (!Array.isArray(value)) {
@@ -96,22 +98,37 @@ export default function CodeMultiSelect({
     return !normalizedOptions.some((item) => item.value === upper);
   }, [normalizedOptions, search, selected]);
 
+  const trigger = (
+    <PopoverTrigger asChild>
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full justify-between disabled:pointer-events-none"
+        disabled={disabled}
+      >
+        <span className="truncate text-left">
+          {triggerLabel != null ? triggerLabel : selected.length ? `${selected.length} mã đã chọn` : placeholder}
+        </span>
+        <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+      </Button>
+    </PopoverTrigger>
+  );
+
   return (
     <div className="space-y-2">
       <Popover open={open} onOpenChange={disabled ? undefined : setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full justify-between"
-            disabled={disabled}
-          >
-            <span className="truncate text-left">
-              {triggerLabel != null ? triggerLabel : selected.length ? `${selected.length} mã đã chọn` : placeholder}
-            </span>
-            <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
+        {tooltipTitle && selected.length ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="block w-full" tabIndex={disabled ? 0 : undefined}>
+                {trigger}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs text-xs">{`${tooltipTitle}: ${selected.join(", ")}`}</TooltipContent>
+          </Tooltip>
+        ) : (
+          trigger
+        )}
         <PopoverContent className="w-80 p-0" align="start">
           <Command>
             <CommandInput

@@ -27,6 +27,16 @@ export default function RuleGroupsTable({
   const entries = Object.values(groups || {});
   if (entries.length === 0) return null;
 
+  // R8.9: trong bảng chọn của một nhóm, mã đang thuộc nhóm khác ghi "Đang ở Nhóm X".
+  const optionsForGroup = (groupKey) =>
+    (typeOptions || []).map((option) => {
+      const code = String(option?.value || "").trim().toUpperCase();
+      const owners = entries
+        .filter((other) => other.key !== groupKey && (other.codes || []).includes(code))
+        .map((other) => other.title || other.key);
+      return owners.length ? { ...option, label: RULE_GROUPS_TABLE.ownedBy(owners.join(", ")) } : option;
+    });
+
   return (
     <section aria-label={RULE_GROUPS_TABLE.sectionTitle} className="space-y-2 border-t border-ds-border-strong pt-5">
       <h2 className="text-base font-semibold text-ds-text-primary">{RULE_GROUPS_TABLE.sectionTitle}</h2>
@@ -54,10 +64,11 @@ export default function RuleGroupsTable({
                   <CodeMultiSelect
                     value={group.codes || []}
                     onChange={(codes) => onGroupCodesChange(group.key, codes)}
-                    options={typeOptions}
+                    options={optionsForGroup(group.key)}
                     disabled={isReadOnly}
                     triggerLabel={codesSummary(group.codes)}
                     showChips={false}
+                    tooltipTitle={group.title || group.key}
                   />
                 </td>
                 <td className="w-24 py-1.5 pr-3">

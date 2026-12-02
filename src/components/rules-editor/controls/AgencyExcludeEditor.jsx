@@ -81,6 +81,7 @@ export default function AgencyExcludeEditor({
                     emptyLabel="Không tìm thấy mã giấy phép phù hợp."
                     addLabel="Thêm mã giấy phép"
                     showChips={false}
+                    tooltipTitle={entry.agency || "Đại lý"}
                   />
                 </td>
                 <td className="py-1.5">
