@@ -368,7 +368,7 @@ Before D1: open the screen at 1440 and 390, light and dark, and save "before" sc
   - Done when: `git grep -n "recalcFrom\|applyNow\|tính lại KPI từ" -- src tests` prints nothing.
   - Verify: tests; `pnpm test:safe`; typecheck; lint.
 
-- [ ] **D5 Warnings, history comparison, removal of the old panels** (R6.8, R6.9, R6.10, R6.11).
+- [x] **D5 Warnings, history comparison, removal of the old panels** (R6.8, R6.9, R6.10, R6.11).
   Difficulty MEDIUM.
   - Files: `RulesEditor.tsx` (warnings list), `RulesHistoryPanel.jsx`,
     `RulesTestWorkspacePanel.jsx` (tokens only); delete `RulesConfigTabsPanel.jsx`,

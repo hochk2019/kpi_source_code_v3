@@ -3,6 +3,63 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - D5 done (bead cng-6y3v.16)
+
+- Goal: danh sach canh bao cau hinh phia tren thanh luu (R6.8), "So voi ban truoc" trong lich su
+  (R6.9), token cho panel Kiem thu, xoa ba panel cu va test cua chung (R6.10, R6.11, design 7.5).
+- Cai dat:
+  - RulesEditor.tsx: typeCodeCounts (Map ma loai hinh -> so to khai tu getData()) +
+    findRuleWarnings(rule, counts) -> danh sach canh bao khong chan luu, style warning
+    (bg-ds-warning-soft, text-ds-warning-text, icon AlertTriangle); bo render RulesSimulationPanel.
+  - RulesHistoryPanel.jsx: viet lai — nut "So voi ban truoc" tren moi ban tru ban cuoi danh sach
+    (moi nhat truoc), mo RuleChangesDialog voi diffRuleSets(banTruoc.snapshot, banHien.snapshot);
+    khach chi doc van so sanh duoc; token day du.
+  - RulesTestWorkspacePanel.jsx: token (text-gray-* -> ds).
+  - Xoa RulesConfigTabsPanel.jsx, RulesSimulationPanel.jsx, RulesApplyActionsPanel.jsx va 3 file
+    test tuong ung.
+- Mapping test cu -> test moi (yeu cau cua task):
+  - rulesEditorConfigTabsPanel.test.jsx: cap nhat nhom loai hinh -> tests/ruleGroupsTable.test.jsx
+    (D2); cau hinh giay phep (them ma, them dai ly) -> tests/ruleLicenseSection.test.jsx (D3);
+    cong diem C/O -> tests/ruleBonusSection.test.jsx (D3).
+  - rulesEditorSimulationPanel.test.jsx: mo phong KPI -> tests/ruleImpactDialog.test.jsx (D4) +
+    useRulesEditorWorkflow luong luu (D4) — design 7.2 thay mo phong bang hop thoai tac dong.
+  - rulesApplyActionsPanel.test.jsx: Luu/Khoi phuc/Xuat/Nhap/Xoa -> tests/ruleSaveBar.test.jsx
+    (D4, ke data-testid import-rule-json / import-rules-collection); applyNow -> xoa theo
+    design 7.4 (grep recalcFrom|applyNow trong).
+- Verify:
+  - tests/rulesHistoryPanel.test.jsx 4/4 va tests/rulesEditor.test.jsx 3/3 (canh bao 4 loai: ca
+    canh bao dai ly sinh bang cach go ma dai ly ngay tren giao vi chuan hoa bo muc dai ly trong
+    khi nap; khach chi doc khong co dieu khien ghi nao bat) — do dung truoc khi cai dat.
+  - pnpm test:safe: PASS — 4 lo, file 435 pass 0 fail (435), test 4087 pass 0 fail 9 skip (4096),
+    303.8 s, EXIT=0 (437 - 3 test file xoa + 1 file moi = 435).
+  - pnpm run build:safe: PASS ca 3 buoc (build:server-v4, vite build, build:server-v4 lai).
+  - pnpm run typecheck:frontend: exit 0; pnpm lint: exit 0 — 0 loi, 22 canh bao co san.
+  - grep D2 tren src/components/RulesEditor.tsx + src/components/rules-editor: trong (GREP=1).
+  - data-testid cua rules-editor truoc khi xoa (import-rule-json, import-rules-collection) van
+    con trong RuleSaveBar.
+  - Anh "after": .tmp/kpi-rules/after/rules-{1440,390}-{light,dark}.png — 4/4 anh, consoleErr=0,
+    scrollW == clientW ca hai do rong; da xem anh 1440-light: bo cuc dung design 7.2.
+
+### Checklist design 7.1 — AFTER (sau khi nhom D viet lai man hinh)
+
+Bang chung: anh .tmp/kpi-rules/after/rules-1440-light.png so voi before (truoc D1).
+
+- [x] Rule sets: select (danh sach trai / o chon o man hep), add ("Them bo quy tac"), delete
+  (menu ⋯, khong phai cai cuoi), set active ("Dat bo dang mo lam mac dinh"), name, note.
+- [x] Groups: title, description (cot Nhom), type codes multi-select (triggerLabel "A11, A12,
+  +3 ma"), base points, points per item, tiers khi perItem=0 (nut "3 bac" mo TierEditor).
+- [x] Licence: default points, excluded codes, points per code (LicensePointTable), exclusions
+  per agency (AgencyExcludeEditor) + dong dem "371 to khai dang co ma bi loai tru · Xem trong
+  To khai".
+- [x] C/O bonus: on/off (checkbox "Bat"), points per declaration, points per line.
+- [x] Apply: "Ap dung tu ngay" (o chon ngay), "Tinh lai khi luu" DA XOA dung design 7.4,
+  save (Luu), reset (Hoan tac), export this set, import this set (import-rule-json),
+  export all, import all (import-rules-collection), delete — tat ca trong thanh luu/menu ⋯.
+- [x] Simulation: DA THAY BANG hop thoai tac dong (7.4) — dung y chinh sua cua checklist.
+- [x] History tab: list, expand details, refresh, restore + MOI "So voi ban truoc" (7.5).
+- [x] Test tab: test a stored declaration, test typed values (giu nguyen, chi token).
+- [x] Read-only banner (PermissionBanner) + khach khong co dieu khien ghi nao bat (R6.11).
+
 ## 2026-12-02 - D4 done (bead cng-6y3v.15)
 
 - Goal: thanh luu co dinh, hop thoai "Xem thay doi", hop thoai tac dong truoc khi luu bo dang

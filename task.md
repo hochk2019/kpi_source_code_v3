@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec kpi-reconcile-and-rules: task D5 xong (cng-6y3v.16)
+
+- Done: bốn cảnh báo cấu hình (mã trùng nhóm, mã chưa có nhóm, mã giấy phép vừa loại trừ vừa có điểm, đại lý chưa có mã) hiện trên thanh lưu; nút "So với bản trước" trong Lịch sử phiên bản mở hộp thoại khác biệt giữa hai bản (bản cũ nhất không có nút); xóa hẳn 3 panel cũ (Cấu hình thẻ / Mô phỏng / Áp dụng) và test của chúng — mọi chức năng đã có chỗ mới.
+- Verify: rulesHistoryPanel 4/4 + rulesEditor 3/3 (đỏ đúng trước); test:safe PASS 435 file / 4.087 test / 0 fail; build:safe PASS 3 bước; typecheck + lint exit 0; grep token trên toàn màn quy tắc rỗng; 2 data-testid cũ vẫn còn; ảnh after 4/4 không lỗi console.
+- Risk: thấp — code xóa đều đã có test thay thế theo bảng mapping trong progress.md; hook useRulesEditorWorkflow còn hàm mô phỏng không còn UI (test hook vẫn dùng).
+- Decision: cảnh báo đại lý sinh từ bản nháp trên giao diện vì chuẩn hóa bỏ mục đại lý trống khi nạp — đúng cách người dùng gặp cảnh báo thật; mapping test cũ → mới ghi trong progress.md. Chi tiết ở progress.md.
+- Next: nhóm E — E1 API acceptance trên stack thử (tasks.md).
+
 ## 2026-12-02 — Spec kpi-reconcile-and-rules: task D4 xong (cng-6y3v.15)
 
 - Done: thanh lưu cố định (số thay đổi, Xem thay đổi, Hoàn tác, Lưu, menu ⋯ xuất/nhập/xóa); hộp thoại tác động trước khi lưu bộ đang áp dụng (theo nhân viên/tổ + xem trước đối chiếu của máy chủ); thông báo lưu nói đúng số tờ máy chủ đã đối chiếu; bỏ hẳn "Tính lại khi lưu"; hỏi "Bỏ N thay đổi chưa lưu?" khi đổi bộ, chặn tải lại trang.
