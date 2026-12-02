@@ -508,6 +508,34 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
   - Verify: the tests; `pnpm run typecheck:frontend`; `pnpm lint`; on the test stack (12 stored
     versions): screenshot of the tab into `.tmp/kpi-rules/d8/`, look at it.
 
+- [x] **D8b One group per type code; tooltips with the full code lists** (R8.9, R8.10).
+  Difficulty LOW. Added 2026-12-02 (Lan chose option C after the G12 check).
+  - Files: create `src/components/rules-editor/model/groupCodes.js`; edit
+    `hooks/useRulesConfigState.js` (`handleCodesChange` only), `RuleGroupsTable.jsx`,
+    `controls/CodeMultiSelect.jsx`, `controls/AgencyExcludeEditor.jsx`, `RuleLicenseSection.jsx`,
+    `rulesEditorCopy.js`; tests: create `tests/groupCodes.test.js`; update
+    `tests/useRulesConfigState.test.jsx`, `tests/ruleGroupsTable.test.jsx`,
+    `tests/ruleLicenseSection.test.jsx`.
+  - Steps: design 7.6 "One group per type code". List the callers of `handleCodesChange` and of
+    `CodeMultiSelect` first.
+  - Not allowed: changing `computeKPI` or the server; removing the "nằm ở cả" warning.
+  - Tests:
+
+    | Case | Expected |
+    |---|---|
+    | add G12 to group2, group3 has G12 | group3 without G12; `moved` = `[{ code: 'G12', fromKey: 'group3', fromTitle: 'Nhóm 3' }]` |
+    | X already in group2 and group3, add Y to group2 | X stays in both; only Y considered |
+    | remove a code from group2 | no change elsewhere; `moved` empty |
+    | `movedCodesMessage` one code / two codes / two sources | "Đã chuyển G12 từ Nhóm 3 sang Nhóm 2." / "Đã chuyển G12, H11 từ Nhóm 3 sang Nhóm 2." / two sentences |
+    | hook `handleCodesChange` moving G12 | groups updated; toast with the message and `{ prefix: false }` |
+    | groups table | tooltip "Nhóm 1: A11, A12, …"; option E21 in the picker of Nhóm 1 has "Đang ở Nhóm 2" |
+    | licence section | tooltip of the excluded codes; tooltip "G&B: ZN02, HDGC" of an agency |
+    | read-only | tooltips still rendered |
+
+  - Verify: the tests; `pnpm run typecheck:frontend`; `pnpm lint`; on the test stack: pick G12 in
+    Nhóm 2 (draft, not saved) and check the message and that Nhóm 3 lost G12; hover a picker;
+    screenshots into `.tmp/kpi-rules/d8b/`.
+
 - [ ] **D9 "Thử tính điểm": saved against draft, split into parts** (R8.7, F14). Difficulty MEDIUM.
   Default of the open decision of R8 (option A). If Lan chose B: tick this task with the note
   "skipped, option B". If C: delete the panel, the hook and their tests instead, and remove the
@@ -613,9 +641,9 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
 A1 -> A2 -> A3
 A1 -> B1 -> B2 (needs A3) -> B3 -> B4 -> B5
 B2 -> C1 (needs A3) -> C2 -> C3 (needs B3)
-D1 -> D2 -> D3 -> D4 (needs B4) -> D5 -> D6 -> D7 -> D8 -> D9
+D1 -> D2 -> D3 -> D4 (needs B4) -> D5 -> D6 -> D7 -> D8 -> D8b -> D9
 C3, D9, B5 -> E1 -> E2 -> E3
 ```
 
-Run it in this single order: A1, A2, A3, B1, B2, B3, B4, B5, C1, C2, C3, D1, D2, D3, D4, D5, D6, D7, D8, D9, E1,
+Run it in this single order: A1, A2, A3, B1, B2, B3, B4, B5, C1, C2, C3, D1, D2, D3, D4, D5, D6, D7, D8, D8b, D9, E1,
 E2, E3.

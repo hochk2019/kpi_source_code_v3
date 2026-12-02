@@ -825,3 +825,20 @@ Lan thu tren stack that va nhan xet: cac khu vuc da gon nhung kho phan biet ranh
 - Verify: 5 file test 100% xanh; typecheck:frontend exit 0; lint exit 0 (22 canh bao cu); git grep "points?\.base|snapshot?\.points" trong src/components/rules-editor rong (0 file khop); probe tren stack thu (12+ versions that): 7 cot dung thiet ke, actor demo.creator/admin hien ro, 13 rows loc theo bo dang mo / 14 rows Tat ca, mo rong inline hien "Nhom 1 - Diem moi muc hang 0,1 -> 0,15", 0 loi console. Anh: .tmp/kpi-rules/d8/ (history-default, history-expanded, history-all).
 - Quyet dinh: bo loc la state cuc bo — chua cham vao thi di theo bo dang mo, da chon thi giu lua chon; doi bo loc thu gon hang dang mo. Loi test tu viet sai 2 lan (regex nhan "Ten bo quy tac" vs nhan thuc "Ten"; getByRole("table") trung 2 bang long nhau) — sua test, khong sua code. Mot lan heredoc bash thuc thi backtick lam hong phan ghi chep nay — viet lai bang script file, bai hoc: khong dan noi dung co backtick qua heredoc.
 - Left open: khong co. Next: task D9 (tab "Thu tinh diem" tach diem da luu / ban nhap).
+
+## 2026-12-02 — Kiem thu G12 o hai nhom + D8b (xong)
+
+Lan hoi: G12 o ca Nhom 2 va Nhom 3 co hop le khong, tinh diem the nao. Probe `.cutover/probe-g12-two-groups.mjs` (tren stack thu):
+- May chu luu duoc (201), giu ca hai cho; computeKPI lay nhom dau tien theo thu tu Nhom 1, 2, 3 => G12 tinh theo Nhom 2. G12 10 muc hang: 2,2 -> 1,7 diem; 5 muc: 1,2 -> 1,0; 1 muc: 0,4 (bang nhau do lam tron).
+- Giao dien chi canh bao vang "Ma loai hinh G12 nam o ca Nhom 2 va Nhom 3."; nut Luu van bam duoc.
+- Bo quy tac tam da xoa (3 bo, khong dong lich su). Lan xoa dau that bai vi script gui expectedVersion=undefined; xoa lai thanh cong.
+
+Lan chon phuong an C (tu chuyen nhom) va them tooltip danh sach ma => task D8b (R8.9, R8.10, design 7.6):
+- `model/groupCodes.js` moi: `assignGroupCodes` (chi ma VUA THEM vao nhom dich moi bi go khoi nhom khac; ma trung tu truoc giu nguyen de canh bao "nam o ca" van hien) + `movedCodesMessage`.
+- `useRulesConfigState.handleCodesChange`: tinh viec chuyen tu rule hien tai, ap trong mot updateRule, toast.success("Da chuyen G12 tu Nhom 3 sang Nhom 2.", { prefix: false }).
+- `RuleGroupsTable`: bang chon cua moi nhom ghi "Dang o Nhom X" duoi ma thuoc nhom khac.
+- `CodeMultiSelect` them `tooltipTitle`: khi co ma, tooltip "Tieu de: A, B, C". Trigger tooltip la span boc ngoai, nut co disabled:pointer-events-none => khach (chi doc) van xem duoc. Dung o: ma loai hinh tung nhom, ma giay phep bi loai tru ("Ma bi loai tru"), ma cua tung dai ly ("G&B: ...").
+- Tests: groupCodes 8/8 moi; useRulesConfigState +2; ruleGroupsTable +3 (tooltip, chi doc, "Dang o"); ruleLicenseSection +2. Batch 10 file 70/70; typecheck exit 0; lint 0 loi (22 canh bao cu).
+- Ghi chu ky thuat: mock tooltip trong vitest.setup.js dang nam trong khoi comment => test chay Radix that, mo tooltip bang focus.
+- Probe `.cutover/probe-d8b-move-tooltip.mjs` (ban nhap, khong luu): option "G12 Dang o Nhom 3"; chon xong toast "Da chuyen G12 tu Nhom 3 sang Nhom 2.", Nhom 3 con 7 ma, 0 canh bao "nam o ca"; tooltip dai ly "G&B: ZB02, ZB03"; 0 loi console. Anh: .tmp/kpi-rules/d8b/.
+- Left open: khong. Next: D9.

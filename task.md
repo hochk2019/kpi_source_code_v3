@@ -2930,3 +2930,10 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 - Risk: xóa tests/rulesEditorHistoryPanel.test.jsx (props cũ) — hành vi đã cover ở file mới.
 - Decision: bộ lọc là state cục bộ panel; chưa chạm thì theo bộ đang mở.
 - Next: task D9 — tab Thử tính điểm tách điểm đã lưu / bản nháp.
+
+### D8b — Một mã loại hình một nhóm + tooltip danh sách mã (xong 2026-12-02)
+- Done: chọn mã đã thuộc nhóm khác thì tự chuyển + thông báo; bảng chọn ghi "Đang ở Nhóm X"; tooltip đủ danh sách mã ở nhóm, mã loại trừ, mã từng đại lý (khách vẫn xem được).
+- Verify: 10 file test 70/70; typecheck + lint exit 0; test:safe; probe stack thử đúng toàn bộ (bản nháp, không lưu); ảnh .tmp/kpi-rules/d8b/.
+- Risk: mã đã trùng từ file nhập không tự chuyển — vẫn chỉ cảnh báo (đúng thiết kế).
+- Decision: Lan chọn phương án C sau kiểm thử G12 (10 mục hàng 2,2 -> 1,7 điểm nếu trùng).
+- Next: task D9 — tab Thử tính điểm.

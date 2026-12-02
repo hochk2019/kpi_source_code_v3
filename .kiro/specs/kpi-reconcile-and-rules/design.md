@@ -791,6 +791,20 @@ form stays; the result is a small table with the columns "Bản đã lưu" and "
 rows "Cơ bản và mục hàng", "Giấy phép", "C/O", "Tổng". `useRulesTestWorkspace.js` additionally
 takes `savedRule`.
 
+**One group per type code, code tooltips (R8.9, R8.10; task D8b).** New pure module
+`model/groupCodes.js`: `assignGroupCodes(groups, groupKey, codes)` returns
+`{ groups, moved: [{ code, fromKey, fromTitle }] }`; only the codes **added** to `groupKey` by
+this change are removed from the other groups (a duplicate that existed before is left, so the
+"nằm ở cả" warning still shows it). `movedCodesMessage(moved, targetTitle)` groups by source:
+"Đã chuyển G12 từ Nhóm 3 sang Nhóm 2." (several codes: "G12, H11"; several sources: one sentence
+each). `useRulesConfigState.handleCodesChange` computes the move from the current rule, applies
+it in one `updateRule`, and shows the message with `toast.success(msg, { prefix: false })`.
+`RuleGroupsTable` gives each picker options whose `label` is "Đang ở Nhóm 3" for codes owned by
+another group. `CodeMultiSelect` gets an optional `tooltipTitle`; when at least one code is
+selected the trigger is wrapped in `Tooltip` with "`tooltipTitle`: A, B, C". The tooltip trigger
+is a wrapper `span` and the button gets `disabled:pointer-events-none`, so the tooltip still opens
+when the picker is disabled (guests).
+
 ## 8. Tests and acceptance
 
 | Level | What |

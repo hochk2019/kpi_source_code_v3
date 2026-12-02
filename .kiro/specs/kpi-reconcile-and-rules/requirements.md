@@ -219,6 +219,17 @@ Requirements:
    and of the draft side by side, split into: base and items, licences, C/O. The three parts
    SHALL add up to the total. Guests can still use it (R6.11).
 8. Quality as R7 and R6.10: tokens only, Vietnamese copy in `rulesEditorCopy.js`, no dependency.
+9. (Added 2026-12-02, Lan chose option C after the G12 check: today a type code in two groups is
+   saved, and only the first group in order Nhóm 1, 2, 3 scores it, so G12 with 10 items drops
+   from 2.2 to 1.7 points when it is also put in Nhóm 2.) Picking a type code in a group that
+   already belongs to another group SHALL move it: it leaves the other group and a message says
+   "Đã chuyển G12 từ Nhóm 3 sang Nhóm 2." The picker of a group SHALL show, next to such a code,
+   "Đang ở Nhóm 3". Codes that were already in two groups before (imported file) are not moved
+   silently; the warning "nằm ở cả" of R6.8 stays for them.
+10. Hovering (or focusing) a collapsed code picker SHALL show the full list of its codes in a
+   tooltip: the type codes of each group ("Nhóm 2: B13, E13, E41, G13, G22, G23"), the excluded
+   licence codes, and the licence codes of each excluded agency ("G&B: ZN02, HDGC"). The tooltip
+   also works for guests (read-only).
 
 Open decision for Lan (default already written into the tasks, change it before D9 starts):
 the tab "Kiểm thử". A (default): keep and improve as requirement 7. B: keep as it is, tokens
