@@ -89,22 +89,24 @@ export default function RuleGroupsTable({
                   />
                 </td>
                 <td className="py-1.5">
-                  {group.perItem === 0 && group.tiers?.length ? (
+                  {!isReadOnly || group.tiers?.length ? (
                     <Popover>
                       <PopoverTrigger asChild>
                         <button
                           type="button"
                           disabled={isReadOnly}
-                          aria-label={`${RULE_GROUPS_TABLE.editTiers}: ${group.title || group.key}`}
+                          aria-label={`${group.tiers?.length ? RULE_GROUPS_TABLE.editTiers : RULE_GROUPS_TABLE.addTier}: ${group.title || group.key}`}
                           className="rounded-md border border-ds-border-subtle px-2 py-1 text-sm text-ds-text-primary hover:border-ds-accent disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          {RULE_GROUPS_TABLE.tiersCount(group.tiers.length)}
+                          {group.tiers?.length ? RULE_GROUPS_TABLE.tiersCount(group.tiers.length) : RULE_GROUPS_TABLE.addTier}
                         </button>
                       </PopoverTrigger>
                       <PopoverContent align="start" className="w-80">
                         <TierEditor
                           tiers={group.tiers}
                           onChange={(nextTiers) => onGroupNumberChange(group.key, "tiers", nextTiers)}
+                          tierMode={group.tierMode}
+                          onTierModeChange={(mode) => onGroupNumberChange(group.key, "tierMode", mode)}
                           disabled={isReadOnly}
                           title="Các bậc cộng thêm"
                         />

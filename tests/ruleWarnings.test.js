@@ -88,4 +88,25 @@ describe("findRuleWarnings", () => {
     ]);
     expect(findRuleWarnings(baseRule(), counts)).toEqual([]);
   });
+
+  it("nhóm có bậc nhưng Mỗi mục hàng khác 0: cảnh báo tiers_ignored", () => {
+    const rule = baseRule();
+    rule.groups.group1.perItem = 0.2;
+    rule.groups.group1.tiers = [{ from: 1, to: 5, add: 0.5 }];
+    const warnings = findRuleWarnings(rule, new Map());
+    expect(warnings).toEqual([
+      {
+        kind: "tiers_ignored",
+        message: 'Nhóm 1 có bậc cộng điểm nhưng "Mỗi mục hàng" khác 0 — bậc sẽ bị bỏ qua.',
+      },
+    ]);
+  });
+
+  it("nhóm có bậc và Mỗi mục hàng bằng 0: không cảnh báo tiers_ignored", () => {
+    const rule = baseRule();
+    rule.groups.group1.perItem = 0;
+    rule.groups.group1.tiers = [{ from: 1, to: 5, add: 0.5 }];
+    const warnings = findRuleWarnings(rule, new Map());
+    expect(warnings.some((warning) => warning.kind === "tiers_ignored")).toBe(false);
+  });
 });

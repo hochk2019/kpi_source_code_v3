@@ -27,6 +27,7 @@ export const RULE_GROUPS_TABLE = {
   noCodes: "Chưa có mã",
   moreCodes: (n) => `+${n} mã`,
   tiersCount: (n) => `${n} bậc`,
+  addTier: "Thêm bậc",
   editCodes: "Sửa mã loại hình",
   editTiers: "Sửa bậc",
   baseAria: "Điểm cơ bản",

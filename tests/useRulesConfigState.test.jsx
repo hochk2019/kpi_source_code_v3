@@ -54,6 +54,15 @@ function UseRulesConfigStateHarness() {
       <button type="button" onClick={() => state.handleGroupNumber("business", "base", 3.2)}>
         update-base
       </button>
+      <button type="button" onClick={() => state.handleGroupNumber("business", "perItem", 0)}>
+        zero-peritem
+      </button>
+      <button
+        type="button"
+        onClick={() => state.handleGroupNumber("business", "tiers", [{ from: 1, to: 5, add: 0.5 }])}
+      >
+        update-tiers
+      </button>
       <button
         type="button"
         onClick={() =>
@@ -151,5 +160,29 @@ describe("useRulesConfigState", () => {
     expect(screen.getByTestId("groups-state").textContent).toContain('"base":3.2');
     expect(screen.getByTestId("license-config").textContent).toContain('"defaultPoints":4.5');
     expect(screen.getByTestId("license-config").textContent).toContain('"agency":"G&B"');
+  });
+
+  it("D8d: thêm bậc khi Mỗi mục hàng khác 0 thì tự về 0 và thông báo", () => {
+    render(<UseRulesConfigStateHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "update-tiers" }));
+    const groups = JSON.parse(screen.getByTestId("groups-state").textContent);
+    expect(groups.business.tiers).toHaveLength(1);
+    expect(groups.business.perItem).toBe(0);
+    expect(toastMock.success).toHaveBeenCalledTimes(1);
+    expect(toastMock.success).toHaveBeenCalledWith(
+      'Đã đưa điểm "Mỗi mục hàng" của Nhập kinh doanh về 0 để tính theo bậc.',
+      { prefix: false }
+    );
+  });
+
+  it("D8d: thêm bậc khi Mỗi mục hàng đã là 0 thì không thông báo", () => {
+    render(<UseRulesConfigStateHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "zero-peritem" }));
+    toastMock.success.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "update-tiers" }));
+    const groups = JSON.parse(screen.getByTestId("groups-state").textContent);
+    expect(groups.business.tiers).toHaveLength(1);
+    expect(groups.business.perItem).toBe(0);
+    expect(toastMock.success).not.toHaveBeenCalled();
   });
 });

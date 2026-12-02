@@ -545,6 +545,18 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
   - Verify: tests of the touched files; typecheck; lint; probe on the test stack
     (.tmp/kpi-rules/d8c-hints.png).
 
+- [x] **D8d Tier editing reachable + conflict auto-zero + card frame** (Lan's picks, 2026-12). Difficulty LOW.
+  The tier editor existed but could never be opened for a group without tiers (chicken-and-egg).
+  Now the Bậc cell always shows a button for editors: "Thêm bậc" when empty, "N bậc" when set;
+  read-only still shows a dash when empty. TierEditor gained a tierMode select (highest/cumulative).
+  Adding tiers while "Mỗi mục hàng" is non-zero auto-zeroes it in the same update and toasts
+  'Đã đưa điểm "Mỗi mục hàng" của <nhóm> về 0 để tính theo bậc.' Imported/legacy conflicts keep a
+  new non-blocking warning kind tiers_ignored. The active "Bộ quy tắc" tab content is wrapped in
+  the same Card frame as the history and test-workspace tabs.
+  - Verify: tests of the touched files (47/47); typecheck; lint (22 baseline warnings); probe on
+    the test stack (.tmp/kpi-rules/d8d-*.png): card frame present, 3 add buttons, mode select works,
+    auto-zero toast exact, 0 console errors.
+
 - [x] **D9 "Thử tính điểm": saved against draft, split into parts** (R8.7, F14). Difficulty MEDIUM.
   Default of the open decision of R8 (option A). If Lan chose B: tick this task with the note
   "skipped, option B". If C: delete the panel, the hook and their tests instead, and remove the
@@ -650,9 +662,9 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
 A1 -> A2 -> A3
 A1 -> B1 -> B2 (needs A3) -> B3 -> B4 -> B5
 B2 -> C1 (needs A3) -> C2 -> C3 (needs B3)
-D1 -> D2 -> D3 -> D4 (needs B4) -> D5 -> D6 -> D7 -> D8 -> D8b -> D8c -> D9
+D1 -> D2 -> D3 -> D4 (needs B4) -> D5 -> D6 -> D7 -> D8 -> D8b -> D8c -> D8d -> D9
 C3, D9, B5 -> E1 -> E2 -> E3
 ```
 
-Run it in this single order: A1, A2, A3, B1, B2, B3, B4, B5, C1, C2, C3, D1, D2, D3, D4, D5, D6, D7, D8, D8b, D8c, D9, E1,
+Run it in this single order: A1, A2, A3, B1, B2, B3, B4, B5, C1, C2, C3, D1, D2, D3, D4, D5, D6, D7, D8, D8b, D8c, D8d, D9, E1,
 E2, E3.

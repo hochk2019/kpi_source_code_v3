@@ -5,6 +5,8 @@ import RuleNumberInput from "@/components/rules-editor/controls/RuleNumberInput.
 export default function TierEditor({
   tiers = [],
   onChange,
+  tierMode,
+  onTierModeChange,
   disabled = false,
   title = "Bậc cộng thêm",
 }) {
@@ -33,6 +35,20 @@ export default function TierEditor({
   return (
     <div className="space-y-2">
       <div className="font-medium">{title}</div>
+      <div className="flex items-center gap-2 text-sm">
+        <label htmlFor="tier-mode-select" className="text-ds-text-secondary">Kiểu tính bậc</label>
+        <select
+          id="tier-mode-select"
+          aria-label="Kiểu tính bậc"
+          value={tierMode === "cumulative" ? "cumulative" : "highest"}
+          onChange={(event) => onTierModeChange?.(event.target.value)}
+          disabled={disabled}
+          className="rounded-md border border-ds-border-subtle bg-ds-surface px-2 py-1 text-sm text-ds-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <option value="highest">Chỉ lấy bậc cao nhất</option>
+          <option value="cumulative">Cộng dồn các bậc</option>
+        </select>
+      </div>
       <div className="grid grid-cols-12 gap-2 items-center text-sm font-medium">
         <div className="col-span-3">Từ</div>
         <div className="col-span-3">Đến</div>

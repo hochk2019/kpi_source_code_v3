@@ -8,6 +8,15 @@
 
 ## 2026-12-02 — Polish sau feedback D7: khu vuc de phan biet hon (khong phai task spec)
 
+
+## D8d — 2026-12-02
+
+- Done: ô Bậc mở được cho mọi nhóm (nút "Thêm bậc"), ô chọn kiểu tính bậc, tự về 0 + toast khi xung đột, cảnh báo tiers_ignored, tab Bộ quy tắc có khung card.
+- Verify: 47/47 test liên quan, typecheck+lint exit 0, probe stack thử đạt (ảnh .tmp/kpi-rules/d8d-*.png).
+- Risk: thấp — chỉ UI quy tắc + model cảnh báo; công thức tính điểm không đổi.
+- Decision: Lan chọn "Tự về 0 + cảnh báo" và "Có, thêm ô chọn" (kiểu tính bậc).
+- Next: E1 theo spec.
+
 - Done: D8c tooltip giai thich cong thuc tinh diem o cac tieu de cot (Cơ bản, Mỗi mục hàng, Bậc, Điểm mặc định, Điểm theo mã GP, Mỗi tờ khai C/O) - test 41/41, probe stack thu dung, commit local
 - Verify: 5 file test 31/31 xanh; typecheck + lint exit 0; grep mau tho rong; anh 1440 sang + toi ro rang; chieu cao 976 px van <= 1.000.
 - Risk: rat thap — chi doi class CSS o 3 file section.

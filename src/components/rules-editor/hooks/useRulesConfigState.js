@@ -238,6 +238,14 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
   };
 
   const handleGroupNumber = (groupKey, key, value) => {
+    if (key === "tiers" && Array.isArray(value) && value.length > 0) {
+      const current = rule?.groups?.[groupKey];
+      if ((Number(current?.perItem) || 0) !== 0) {
+        updateGroup(groupKey, (group) => ({ ...group, tiers: value, perItem: 0 }));
+        toast.success(`Đã đưa điểm "Mỗi mục hàng" của ${current?.title || groupKey} về 0 để tính theo bậc.`, { prefix: false });
+        return;
+      }
+    }
     updateGroup(groupKey, (group) => ({ ...group, [key]: value }));
   };
 

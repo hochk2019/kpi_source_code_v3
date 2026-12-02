@@ -167,6 +167,8 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
       {/* Tab Content */}
       <div className="space-y-6">
         {mainTab === "active" && (
+          <Card className="border-ds-border-subtle">
+            <CardContent className="p-6">
           <div className="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
             <RuleSetList
               collection={collection}
@@ -249,6 +251,8 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
               />
             </div>
           </div>
+            </CardContent>
+          </Card>
         )}
 
         {mainTab === "history" && (

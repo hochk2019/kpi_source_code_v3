@@ -137,10 +137,28 @@ describe("RuleGroupsTable", () => {
     expect(screen.getByText(/Các bậc cộng thêm/i)).toBeInTheDocument();
   });
 
-  it("nhóm không dùng bậc: ô Bậc hiện gạch ngang", () => {
+  it("nhóm chưa có bậc: ô Bậc hiện nút Thêm bậc và mở được TierEditor", () => {
     renderTable();
-    // Nhóm 1 không có bậc — ô của nó là dấu gạch ngang (chỉ một ô bậc là nút).
+    // Nhóm 1 chưa có bậc — người sửa vẫn thêm được bậc đầu tiên (D8d).
+    const addButtons = screen.getAllByRole("button", { name: /thêm bậc: nhóm 1/i });
+    expect(addButtons.length).toBeGreaterThan(0);
+    fireEvent.click(addButtons[0]);
+    expect(screen.getByText(/Các bậc cộng thêm/i)).toBeInTheDocument();
+  });
+
+  it("chỉ đọc và nhóm chưa có bậc: ô Bậc vẫn hiện gạch ngang", () => {
+    renderTable({ isReadOnly: true });
     expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /thêm bậc/i })).toBeNull();
+  });
+
+  it("trong TierEditor có ô chọn kiểu tính bậc và đổi kiểu gọi onGroupNumberChange", () => {
+    const props = renderTable();
+    fireEvent.click(screen.getByRole("button", { name: /sửa bậc/i }));
+    const modeSelect = screen.getByRole("combobox", { name: /kiểu tính bậc/i });
+    expect(modeSelect).toBeInTheDocument();
+    fireEvent.change(modeSelect, { target: { value: "cumulative" } });
+    expect(props.onGroupNumberChange).toHaveBeenCalledWith("group2", "tierMode", "cumulative");
   });
 
   it("chỉ đọc: mọi ô nhập và nút sửa đều tắt", () => {

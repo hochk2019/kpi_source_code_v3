@@ -32,6 +32,15 @@ export function findRuleWarnings(rule, declarationTypeCodeCounts, systemAgencyKe
     }
   }
 
+  for (const group of groups) {
+    if ((group.tiers || []).length > 0 && (Number(group.perItem) || 0) !== 0) {
+      warnings.push({
+        kind: "tiers_ignored",
+        message: `${group.title || group.key} có bậc cộng điểm nhưng "Mỗi mục hàng" khác 0 — bậc sẽ bị bỏ qua.`,
+      });
+    }
+  }
+
   const groupedCodes = new Set(groupsOfCode.keys());
   for (const [code, count] of declarationTypeCodeCounts || new Map()) {
     if (!groupedCodes.has(code)) {

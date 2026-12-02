@@ -867,3 +867,11 @@ Lan chon phuong an C (tu chuyen nhom) va them tooltip danh sach ma => task D8b (
   4 dong, 0 loi console; anh .tmp/kpi-rules/d9/.
 - Gates: pnpm test:safe PASS 440 file / 4153 test / 0 fail; typecheck:frontend exit 0;
   pnpm lint exit 0 (dung 22 canh bao baseline); build:safe xem ket qua trong commit message.
+
+## D8d (2026-12-02) — nhập bậc mở được + tự về 0 + khung card
+
+- Ô Bậc của nhóm chưa có bậc hiện nút "Thêm bậc" (trước: không có đường thêm bậc đầu tiên — chức năng chết).
+- TierEditor có ô chọn kiểu tính bậc: "Chỉ lấy bậc cao nhất" / "Cộng dồn các bậc" (ghi tierMode).
+- Thêm bậc khi "Mỗi mục hàng" khác 0: tự đưa về 0 trong cùng một lần cập nhật + toast báo rõ; xung đột cũ (nhập file) có cảnh báo tiers_ignored không chặn lưu.
+- Tab "Bộ quy tắc" bọc khung Card giống hai tab còn lại.
+- Verify: 47/47 test các file liên quan; typecheck exit 0; lint 22 cảnh báo baseline; probe stack thử: khung card đúng, 3 nút thêm bậc, ô chọn kiểu đổi được, toast đúng chữ, 0 lỗi console. Ảnh .tmp/kpi-rules/d8d-*.png.
