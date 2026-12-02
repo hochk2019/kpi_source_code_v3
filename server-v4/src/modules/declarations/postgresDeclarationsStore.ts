@@ -101,6 +101,12 @@ const UPDATE_DECLARATION_SQL =
   'license_count = $5 ' +
   'WHERE id::text = $1 AND deleted_at IS NULL';
 
+const UPDATE_DECLARATION_LICENSE_STAMP_SQL =
+  'UPDATE declarations SET ' +
+  "license_rule_stamp = 'manual', " +
+  'license_reconciled_at = $2::timestamptz ' +
+  'WHERE id::text = $1 AND deleted_at IS NULL';
+
 const DELETE_DECLARATION_LICENSE_CODES_SQL =
   'DELETE FROM declaration_license_codes ' +
   'WHERE declaration_id::text = $1';
@@ -194,6 +200,10 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
         `${nextRecord.agency_text ?? nextRecord.agency ?? nextRecord.dai_ly ?? ''}`,
         normalizeLicenseCount(nextRecord),
       ]);
+
+      if (shouldMarkLicenseManual(normalizedPatch)) {
+        await client.query(UPDATE_DECLARATION_LICENSE_STAMP_SQL, [declarationId, timestamp]);
+      }
 
       if (shouldSyncLicenseCodes(normalizedPatch)) {
         await client.query(DELETE_DECLARATION_LICENSE_CODES_SQL, [declarationId]);
@@ -534,6 +544,12 @@ function shouldSyncLicenseCodes(normalizedPatch: NormalizedDeclarationPatch): bo
     normalizedPatch.requestedFields.includes('licenseCodes') ||
     normalizedPatch.requestedFields.includes('licenseSourceCodes') ||
     normalizedPatch.requestedFields.includes('licenseExcludedCodes')
+  );
+}
+
+function shouldMarkLicenseManual(normalizedPatch: NormalizedDeclarationPatch): boolean {
+  return (
+    shouldSyncLicenseCodes(normalizedPatch) || normalizedPatch.requestedFields.includes('licenses')
   );
 }
 

@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-12-02 (B4 spec kpi-reconcile-and-rules dong: luu bo quy tac active tu doi chieu giay phep, bead cng-6y3v.7 closed; backlog ky thuat khong doi)
+Last reconciled: 2026-12-02 (B5 spec kpi-reconcile-and-rules dong: sua tay giay phep dong dau manual, bead cng-6y3v.8 closed; backlog ky thuat khong doi)
 
 This file is the canonical source of truth for unfinished work in this repo.
 
@@ -153,7 +153,7 @@ Current open epics:
 - `cng-sr1` - Server Dependency Retirement Program
 - `cng-0jr` - Import Area Redesign (spec `.kiro/specs/import-area-redesign` xong muc 1-14; con follow-up `cng-0jr.7`, `cng-0jr.10`, `cng-0jr.11`)
 - `cng-itgs` - MST Assignment Periods (A1-A6 xong; tiep theo A7 checkpoint tren database test that)
-- `cng-6y3v` - Spec `.kiro/specs/kpi-reconcile-and-rules/` (P1, viet xong 2026-12-01, dang thuc thi: A1-A3, B1-B4 xong den 2026-12-02): may chu tu doi chieu loai tru giay phep khi nhap Excel, dong bo ECUS va khi luu quy tac; sua loi tinh thua diem giay phep khi moi ma deu bi loai tru; trang To khai co trang thai doi chieu va cong cu "Doi chieu lai ky nay"; man Quy tac KPI moi (dong task 3.5 ui-refresh-2026). 19 task A1-E3. Loi F3 (bao cao dem thua SO GIAY PHEP khi moi ma bi loai tru; diem KPI khong sai) da sua truoc o bead cng-i2du.
+- `cng-6y3v` - Spec `.kiro/specs/kpi-reconcile-and-rules/` (P1, viet xong 2026-12-01, dang thuc thi: A1-A3, B1-B5 xong den 2026-12-02): may chu tu doi chieu loai tru giay phep khi nhap Excel, dong bo ECUS va khi luu quy tac; sua loi tinh thua diem giay phep khi moi ma deu bi loai tru; trang To khai co trang thai doi chieu va cong cu "Doi chieu lai ky nay"; man Quy tac KPI moi (dong task 3.5 ui-refresh-2026). 19 task A1-E3. Loi F3 (bao cao dem thua SO GIAY PHEP khi moi ma bi loai tru; diem KPI khong sai) da sua truoc o bead cng-i2du.
 - `cng-ubvz` - Spec `.kiro/specs/ecus-operator-attribution/` (P2, viet xong 2026-12-01, chua thuc thi, lam SAU `cng-6y3v`): doc may truyen/khai tam/nhap nhap va co nhap XML tu ECUS (chi doc), danh muc may tinh o tab "May tinh" cua trang Gan MST, danh sach to khai lech nguoi lam voi xu ly hang loat. 15 task A1-E3.
 
 Current highest-priority ready items:

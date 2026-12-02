@@ -232,7 +232,7 @@ counts before and after.
 
   - Verify: the two test files with `--environment node`; `pnpm run typecheck:server-v4`.
 
-- [ ] **B5 Edits by hand are marked** (R3.4, T4). Difficulty LOW.
+- [x] **B5 Edits by hand are marked** (R3.4, T4). Difficulty LOW.
   - Files: edit `server-v4/src/modules/declarations/postgresDeclarationsStore.ts`,
     `tests/server-v4/postgresDeclarationsStore.test.js` (find the real name with `git grep`).
   - Steps: design 5.4.

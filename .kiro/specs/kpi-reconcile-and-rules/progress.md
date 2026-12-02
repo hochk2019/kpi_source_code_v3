@@ -3,6 +3,43 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - B5 done (bead cng-6y3v.8)
+
+- Goal: sua tay giay phep thi to khai duoc dong dau 'manual' (license_rule_stamp + license_reconciled_at)
+  trong cung giao dich, de doi chieu tu dong khong ghi de (R3.4, T4; design 5.4).
+- Files: sua postgresDeclarationsStore.ts + tests/server-v4/postgresDeclarationsStoreTransaction.test.js.
+  Dung dung danh sach task, khong file nao khac.
+- Cai dat:
+  - Them UPDATE_DECLARATION_LICENSE_STAMP_SQL: UPDATE declarations SET license_rule_stamp = 'manual',
+    license_reconciled_at = $2::timestamptz WHERE id::text = $1 AND deleted_at IS NULL.
+  - patchDeclaration: ngay sau UPDATE chinh, neu shouldMarkLicenseManual(normalizedPatch) thi chay them
+    lenh UPDATE dau thu 2 trong cung transaction, tham so [declarationId, timestamp cua patch]. Design 5.4
+    cho phep "extend UPDATE_DECLARATION_SQL hoac them lenh thu hai" — chon lenh thu hai vi dieu kien ghi la
+    tuy chon, diff nho nhat.
+  - shouldMarkLicenseManual = shouldSyncLicenseCodes HOAC requestedFields chua 'licenses'. Day la diem
+    mo rong co chu dich so voi cau chu cua design 5.4 ("shouldSyncLicenseCodes da noi du"): thuc te trong
+    declarationsStore.ts, patch sua tay SO giay phep (licenses: 3) danh dau requested field 'licenses',
+    KHONG nam trong shouldSyncLicenseCodes. Test cua task doi dung dieu nay (patch licenses: 3 -> mang dau
+    manual), va y nghia nghiep vu R3.4 la moi sua tay giay phep deu phai duoc danh dau de doi chieu khong
+    ghi de — ca sua so lan sua ma.
+  - Duong batch cua sharedSyncDeclarationPatch.ts khong can sua: PostgresDeclarationsStore khong cai dat
+    patchDeclarationsBatch nen batch roi ve patchDeclaration tung dong — mot cho sua lo tron ca hai duong,
+    dung yeu cau design 5.4 ("applies to patchDeclaration and to the batch path").
+  - SQLite store khong dong vao: task chi dat ten postgres store; SQLite la fallback khong co 2 cot moi.
+  - Test harness createFakePool duoc mo rong CONG THEM mang clientFull (sql + params day du), khong anh
+    huong test cu (chi doc clientLog/poolLog nhu truoc).
+- Verify (output moi nhat):
+  - vitest run tests/server-v4/postgresDeclarationsStoreTransaction.test.js: 9/9 passed
+    (trong do 2 test dau manual do dung truoc khi cai dat; test nhan_vien xanh ngay vi dung la chua ghi dau).
+  - vitest run tests/server-v4/postgresDeclarationsRoute.test.js + sharedSyncDeclarationPatch.test.js:
+    2 file passed, 19/19 passed.
+  - pnpm run typecheck:server-v4: exit 0.
+  - pnpm run lint:server-v4: exit 0 (canh bao nen nhu cu).
+- Khong chay test:safe:server toan bo: thay doi la 1 lenh UPDATE them vao trong 1 transaction, chi kich hoat
+  khi patch cham truong giay phep; route test + shared-sync patch test da xanh. Rui ro hoi quy toi thieu.
+- Mo rong ngoai task: sqliteDeclarationLifecycleStore.patchDeclaration chua dong dau manual (SQLite fallback);
+  neu sau nay can tinh nang nay o che do SQLite thi mo bead rieng.
+
 ## 2026-12-02 - B4 done (bead cng-6y3v.7)
 
 - Goal: luu/kich hoat/khoi phuc bo quy tac dang ap dung thi tu dong doi chieu giay phep tu ngay ap

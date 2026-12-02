@@ -5,11 +5,13 @@ const WRITE_OR_TX = /^\s*(BEGIN|COMMIT|ROLLBACK|INSERT|UPDATE|DELETE)\b/i;
 
 function createFakePool({ failOnClientQuery = null } = {}) {
   const clientLog = [];
+  const clientFull = [];
   const poolLog = [];
   const state = { released: 0, connects: 0, clientQueries: 0 };
   const client = {
-    query: async (sql) => {
+    query: async (sql, params) => {
       clientLog.push(`${sql}`.trim().split(/\s+/)[0].toUpperCase());
+      clientFull.push({ sql: `${sql}`, params: Array.isArray(params) ? params.slice() : [] });
       state.clientQueries += 1;
       if (failOnClientQuery !== null && state.clientQueries === failOnClientQuery) {
         throw new Error('client boom');
@@ -30,7 +32,7 @@ function createFakePool({ failOnClientQuery = null } = {}) {
       return client;
     },
   };
-  return { pool, clientLog, poolLog, state };
+  return { pool, clientLog, clientFull, poolLog, state };
 }
 
 function makeEntries(count) {
@@ -157,5 +159,66 @@ describe('PostgresDeclarationsStore transactions (RV-28)', () => {
     ).rejects.toThrow('client boom');
     expect(clientLog).toEqual(['BEGIN', 'UPDATE', 'INSERT', 'ROLLBACK']);
     expect(state.released).toBe(1);
+  });
+});
+
+describe('patchDeclaration đóng dấu sửa tay (spec kpi-reconcile-and-rules B5)', () => {
+  const makeTarget = () => ({
+    id: '1001_N1',
+    key: '1001_N1',
+    declarationId: 'decl-1',
+    soTk: '1001',
+    nhanh: 'N1',
+    current: { so_tk: '1001', nhanh: 'N1', nhan_vien: 'A' },
+  });
+
+  const stampUpdates = (clientFull) =>
+    clientFull.filter((entry) => entry.sql.includes('license_rule_stamp'));
+
+  it('patch licenses: 3 → UPDATE mang license_rule_stamp = manual kèm dấu thời gian của patch', async () => {
+    const { pool, clientFull } = createFakePool();
+    const store = new PostgresDeclarationsStore(pool);
+
+    const record = await store.patchDeclaration(
+      makeTarget(),
+      { patch: { licenses: 3 }, requestedFields: ['licenses'] },
+      { username: 'tester' },
+    );
+
+    const stamped = stampUpdates(clientFull);
+    expect(stamped).toHaveLength(1);
+    expect(stamped[0].sql).toContain("license_rule_stamp = 'manual'");
+    expect(stamped[0].sql).toContain('license_reconciled_at');
+    expect(stamped[0].params[0]).toBe('decl-1');
+    expect(stamped[0].params[1]).toBe(record.updatedAt);
+  });
+
+  it('patch licenseSourceCodes → dấu manual cũng được ghi', async () => {
+    const { pool, clientFull } = createFakePool();
+    const store = new PostgresDeclarationsStore(pool);
+
+    await store.patchDeclaration(
+      makeTarget(),
+      {
+        patch: { licenseSourceCodes: ['ABC123'] },
+        requestedFields: ['licenseSourceCodes'],
+      },
+      { username: 'tester' },
+    );
+
+    expect(stampUpdates(clientFull)).toHaveLength(1);
+  });
+
+  it('patch chỉ nhan_vien → không UPDATE nào mang license_rule_stamp', async () => {
+    const { pool, clientFull } = createFakePool();
+    const store = new PostgresDeclarationsStore(pool);
+
+    await store.patchDeclaration(
+      makeTarget(),
+      { patch: { nhan_vien: 'B' }, requestedFields: ['nhan_vien'] },
+      { username: 'tester' },
+    );
+
+    expect(stampUpdates(clientFull)).toHaveLength(0);
   });
 });
