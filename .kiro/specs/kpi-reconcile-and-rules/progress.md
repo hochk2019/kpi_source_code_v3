@@ -875,3 +875,61 @@ Lan chon phuong an C (tu chuyen nhom) va them tooltip danh sach ma => task D8b (
 - Thêm bậc khi "Mỗi mục hàng" khác 0: tự đưa về 0 trong cùng một lần cập nhật + toast báo rõ; xung đột cũ (nhập file) có cảnh báo tiers_ignored không chặn lưu.
 - Tab "Bộ quy tắc" bọc khung Card giống hai tab còn lại.
 - Verify: 47/47 test các file liên quan; typecheck exit 0; lint 22 cảnh báo baseline; probe stack thử: khung card đúng, 3 nút thêm bậc, ô chọn kiểu đổi được, toast đúng chữ, 0 lỗi console. Ảnh .tmp/kpi-rules/d8d-*.png.
+
+## E1 — nghiệm thu API trên stack thử (2026-12-02)
+
+Script `.cutover/accept-kpi-reconcile-api.mjs` mới, theo mẫu `accept-mst-periods-api.mjs`. Lệch spec có chủ đích, đã ghi trong đầu script: ba số tờ khai spec `999000000011/12/13` cùng chuẩn hóa thành 11 số `99900000001` (kho cắt số kiểm cuối) nên trùng nhau — script dùng `999000000011 / 999100000012 / 999200000013` (thành `99900000001 / 99910000001 / 99920000001`) kèm nhánh N1/N2/N3 để khóa phân biệt và endpoint rà soát không bỏ qua khóa nhánh rỗng. Ngày thử 2026-12-05 (sau applyFrom 2026-12-02, không trùng dữ liệu thật — phase a kiểm chứng 0 dòng ngoài ngày này).
+
+Output đầy đủ các phase (lần chạy cuối, sau cleanup tự động của lượt thất bại trước):
+
+```
+PASS a.counts {"declarations":375,"declaration_events":1628,"declaration_license_codes":105}
+PASS a.readActiveSet {"http":200,"id":"rule-v2","name":"Rule v2"}
+PASS a.addZZT1 {"http":200,"savedHasZZT1":true}
+PASS a.applyFromCoversTestDate {"applyFrom":"2026-12-02","testDate":"2026-12-05"}
+PASS a.noForeignRowsOnTestDate {"n":0}
+ACCEPT_RESULT kpi-reconcile/a: PASS (5/5)
+PASS b.commit200 {"http":200}
+PASS b.licenseReconcileNotFailed {"failed":"missing","checked":3,"changed":0}
+PASS b.threeRowsStored {"found":3,"branches":["N1","N2","N3"]}
+PASS b.r11excludedAndCount {"count":1,"excluded":["ZZT1"],"codes":["ZZT1","ZZT2"]}
+PASS b.r12excludedAndCount {"count":0,"excluded":["ZZT1"]}
+PASS b.r13noCodes {"count":0,"codes":[]}
+PASS b.stampsWritten {"r11":"rule-v2@...","r12":"rule-v2@...","r13":""}
+PASS b.searchStates {"r11":"current","r12":"current","r13":"none","http":[200,200,200]}
+ACCEPT_RESULT kpi-reconcile/b: PASS (8/8)
+PASS c.patchManual200 {"http":200}
+PASS c.stampManualInDb {"stamp":"manual","count":5}
+PASS c.stateManual {"state":"manual"}
+PASS c.markReviewed200 {"http":200}
+PASS c.reviewedInDb {"reviewed":true}
+PASS c.saveRule200 {"http":200}
+PASS c.reconcileSkips {"skippedManual":1,"skippedReviewed":1,"failed":null}
+PASS c.manualAndReviewedRowsUntouched {"r11":{"before":[5,"manual"],"after":[5,"manual"]},"r12":{"before":[0,"rule-v2@..."],"after":[0,"rule-v2@..."]}}
+PASS c.previewIncludeManualListsR11 {"http":200,"willChange":1,"sampleKeys":["99900000001_N1"]}
+ACCEPT_RESULT kpi-reconcile/c: PASS (9/9)
+PASS d.previewCounts {"http":200,"willChange":1,"summary":{"checked":3,"changed":1,"skippedManual":0,"skippedReviewed":1,"skippedNoSource":1}}
+PASS d.staleConflict {"status":409,"code":"preview_stale"}
+PASS d.apply200 {"http":200,"summary":{"checked":3,"changed":1}}
+PASS d.r11ReconciledValues {"count":2,"excluded":[],"stamp":"rule-v2@..."}
+PASS d.secondPreviewZero {"http":200,"willChange":0}
+ACCEPT_RESULT kpi-reconcile/d: PASS (5/5)
+PASS e.guest401 {"status":401}
+PASS e.tempAccountReady {"http":201}
+PASS e.noImportEdit403 {"status":403,"code":"forbidden"}
+PASS e.backfillForbidden {"status":403,"code":"forbidden"}
+PASS e.periodPreviewAllowed {"status":200}
+ACCEPT_RESULT kpi-reconcile/e: PASS (5/5)
+PASS f.reportLicenseCountZero {"http":200,"licenses":0,"found":true}
+ACCEPT_RESULT kpi-reconcile/f: PASS (1/1)
+PASS cleanup.testDataDeleted {"licenseCodes":3,"declarationEvents":2,"declarations":3,"importJobs":1}
+PASS cleanup.ruleSetRestored {"http":200,"hasZZT1":false}
+PASS cleanup.tempAccountDeleted {"http":200}
+PASS cleanup.countsEqual {"before":{"declarations":375,"declaration_events":1628,"declaration_license_codes":105},"after":{"declarations":375,"declaration_events":1628,"declaration_license_codes":105}}
+ACCEPT_RESULT kpi-reconcile/cleanup: PASS (4/4)
+```
+
+Ghi chú:
+- Mọi phase chỉ in PASS; số dòng 3 bảng trước/sau bằng nhau tuyệt đối (375 / 1628 / 105) — không dữ liệu thật bị ảnh hưởng.
+- `licenseReconcile.failed` trong response commit là `null` (chi tiết in "missing" chỉ là cách hiển thị fallback của script).
+- Trong lúc chạy phát hiện một nghi vấn lỗi riêng (không thuộc phạm vi spec): PATCH theo khóa `<số>_<nhánh>` khi nhiều nhánh trùng số tờ khai có thể trúng nhầm dòng — test unit mới thêm vào `tests/server-v4/declarationsRepositoryBySoTk.test.ts` (2 ca, khóa đúng hành vi mong muốn) không tái hiện được trên dữ liệu giả, nên chưa kết luận; đã mở bead điều tra riêng. Dữ liệu thật hiện không có hai nhánh trùng số nên rủi ro thực tế thấp.

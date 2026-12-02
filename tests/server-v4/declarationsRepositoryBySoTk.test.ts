@@ -51,3 +51,20 @@ describe('DeclarationsRepository.listDeclarationsBySoTk', () => {
     expect(keysOf(filtered)).toEqual(['10512345678_', '10512345678_1', '10599999999_']);
   });
 });
+
+describe('DeclarationsRepository.readDeclarationByIdentifier', () => {
+  it('prefers the exact key over the bare-number fallback of another branch', async () => {
+    const { repository } = createRepository();
+    const row = await repository.readDeclarationByIdentifier('10512345678_1');
+    // Hai dòng cùng số 10512345678 (nhánh '' và '1'): khóa đúng phải thắng fallback so_tk,
+    // dù dòng nhánh '' đứng trước trong danh sách.
+    expect(row?.key).toBe('10512345678_1');
+    expect(row?.nhanh).toBe('1');
+  });
+
+  it('still resolves a bare declaration number through the fallback', async () => {
+    const { repository } = createRepository();
+    const row = await repository.readDeclarationByIdentifier('10599999999');
+    expect(row?.key).toBe('10599999999_');
+  });
+});

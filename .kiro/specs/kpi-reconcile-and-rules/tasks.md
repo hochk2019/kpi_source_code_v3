@@ -586,7 +586,7 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
 
 ## Group E: real acceptance
 
-- [ ] **E1 API acceptance on the test stack** (R7.4). Difficulty MEDIUM.
+- [x] **E1 API acceptance on the test stack** (R7.4). Difficulty MEDIUM.
   - Files: create `.cutover/accept-kpi-reconcile-api.mjs` (copy the structure, the `--phase`
     argument and the PASS/FAIL printing of `.cutover/accept-mst-periods-api.mjs`).
   - Phases (each prints PASS or FAIL per check and exits 1 on any FAIL):

@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec kpi-reconcile-and-rules: task E1 xong
+
+- Done: script nghiệm thu API .cutover/accept-kpi-reconcile-api.mjs — đủ 7 phase (setup, import, manual+reviewed, công cụ đối chiếu, quyền, số báo cáo, cleanup) chạy xanh toàn bộ trên stack thử; số dòng 3 bảng trước/sau bằng nhau tuyệt đối.
+- Verify: ACCEPT_RESULT PASS mọi phase (a 5/5, b 8/8, c 9/9, d 5/5, e 5/5, f 1/1, cleanup 4/4); output đã dán vào progress.md của spec.
+- Risk: thấp — script tự dọn dữ liệu thử đầu phase a và đối chiếu số dòng khi cleanup; dữ liệu thật không bị đụng (kiểm chứng 0 dòng ngoài ở ngày thử).
+- Decision: đổi số tờ khai thử sang 3 tiền tố 11 số khác nhau (spec gốc trùng nhau sau chuẩn hóa) — ghi rõ trong progress.md; nghi vấn lỗi khớp nhầm nhánh khi PATCH theo khóa đã mở bead riêng, chưa sửa vì chưa tái hiện được trong test unit.
+- Next: E2 — nghiệm thu trình duyệt (.cutover/accept-kpi-reconcile-ui.mjs).
+
 ## 2026-12-02 — Spec kpi-reconcile-and-rules: task D9 xong
 
 - Done: tab "Thử tính điểm" làm lại — chọn tờ khai bằng combobox gõ-lọc, bảng tách điểm 4 dòng (cơ bản+mục hàng / giấy phép / C/O / tổng) so 2 cột "Bản đã lưu" vs "Bản đang sửa"; sửa luôn lỗi có sẵn khiến ô chọn tờ khai luôn rỗng (cache decl_rows_v1 không bao giờ được nạp trong luồng quy tắc) bằng hook useDeclRowsData; không còn datalist.
