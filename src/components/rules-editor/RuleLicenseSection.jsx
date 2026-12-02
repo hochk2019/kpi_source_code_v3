@@ -16,8 +16,8 @@ export default function RuleLicenseSection({
   excludedDeclarationsCount,
 }) {
   return (
-    <section aria-label={RULE_LICENSE_SECTION.title} className="space-y-2 border-t border-ds-border-subtle pt-4">
-      <h2 className="text-sm font-semibold text-ds-text-primary">{RULE_LICENSE_SECTION.title}</h2>
+    <section aria-label={RULE_LICENSE_SECTION.title} className="space-y-2 border-t border-ds-border-strong pt-4">
+      <h2 className="text-base font-semibold text-ds-text-primary">{RULE_LICENSE_SECTION.title}</h2>
 
       <div className="grid gap-3 md:grid-cols-3">
         <div>

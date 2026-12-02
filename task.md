@@ -1,3 +1,10 @@
+## 2026-12-02 — Polish sau feedback D7: khu vuc de phan biet hon (khong phai task spec)
+
+- Done: tieu de 3 khu vuc cua man Quy tac KPI len 16px dung chuan type scale, duong phan tach chuyen sang border-strong — Lan phan hoi "kho phan biet giua cac khu vuc" sau khi thu D7.
+- Verify: 5 file test 31/31 xanh; typecheck + lint exit 0; grep mau tho rong; anh 1440 sang + toi ro rang; chieu cao 976 px van <= 1.000.
+- Risk: rat thap — chi doi class CSS o 3 file section.
+- Decision: khong boc the card cho tung khu vuc vi rulebook bat tach bang space + hairline truoc; 16px la chuan "section title" cua kpi-ui-craft.
+- Next: task D8 — Lich su phien ban hien ai luu, thao tac va so thay doi (design 7.6).
 ## 2026-12-02 — Spec kpi-reconcile-and-rules: task D7 xong (cng-6y3v.18)
 
 - Done: màn Quy tắc KPI gọn lại — mỗi nhóm một dòng không bày thẻ mã, hai bảng giấy phép đặt cạnh nhau có tiêu đề và nút xóa rõ tên, bỏ ô chọn mặc định trùng (nút "Đặt làm mặc định" thay thế), tab đổi tên "Bộ quy tắc"/"Thử tính điểm", vùng soạn cao 964 px ở 1440x900 (mốc trước: 1.372).

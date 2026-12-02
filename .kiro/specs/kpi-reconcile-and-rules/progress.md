@@ -804,3 +804,12 @@ RulesApplyActionsPanel, RulesSimulationPanel).
 | history: list, expand, refresh, restore | | |
 | test tab: stored declaration, typed values | | |
 | read-only banner | | |
+
+## 2026-12-02 — Polish sau khi Lan thu D7: phan biet khu vuc ro hon
+
+Lan thu tren stack that va nhan xet: cac khu vuc da gon nhung kho phan biet ranh gioi giua chung. Sua nho theo dung kpi-ui-craft (khong phai task moi trong spec):
+
+- Tieu de 3 khu vuc (Nhom loai hinh, Giay phep, Thuong C/O): 14px -> 16px font-semibold — dung type scale "16 section title" cua rulebook (truoc do sai chuan nen chiu khong noi).
+- Duong phan tach tren moi khu vuc: border-ds-border-subtle (#dbe3ec) -> border-ds-border-strong (#bccad8) — van la hairline, khong boc the (rulebook: space + hairline truoc khi nghi den box).
+- Chieu cao vung soan: 964 -> 976 px, van <= 1.000.
+- Verify: 5 file test lien quan 31/31 xanh; typecheck exit 0; lint exit 0 (22 canh bao cu); grep mau tho rong; anh 1440 sang/toi: 3 tieu de khu vuc noi bat ro, khong loi console, khong cuon ngang.

@@ -28,8 +28,8 @@ export default function RuleGroupsTable({
   if (entries.length === 0) return null;
 
   return (
-    <section aria-label={RULE_GROUPS_TABLE.sectionTitle} className="space-y-2 border-t border-ds-border-subtle pt-5">
-      <h2 className="text-sm font-semibold text-ds-text-primary">{RULE_GROUPS_TABLE.sectionTitle}</h2>
+    <section aria-label={RULE_GROUPS_TABLE.sectionTitle} className="space-y-2 border-t border-ds-border-strong pt-5">
+      <h2 className="text-base font-semibold text-ds-text-primary">{RULE_GROUPS_TABLE.sectionTitle}</h2>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead>
