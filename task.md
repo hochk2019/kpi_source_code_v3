@@ -1,3 +1,11 @@
+## 2026-12-03 — Spec 1 kpi-reconcile-and-rules: task A3 xong (cng-6y3v.3)
+
+- Done: migration 018 thêm cột license_reconciled_at + license_rule_stamp (kèm index partial) vào bảng declarations; reader postgresDeclarationAsyncReader đọc 2 cột và map ra licenseRuleStamp / licenseReconciledAt / licenseReconciled (true khi stamp khác rỗng); test migration (45/45) và test reader (7/7) đều xanh; migration chạy 2 lần trên stack thử không lỗi (lần 2 appliedCount 0); API trả dòng có key licenseRuleStamp. Chuỗi đọc toàn spread nên không phải sửa thêm file nào khác.
+- Verify: vitest migrationFiles+migrationEngine 45/45; reader 7/7; typecheck:server-v4 exit 0; lint:server-v4 exit 0; probe information_schema thấy đủ 2 cột + index; GET imports/search status 200, hasOwnProperty licenseRuleStamp = true. Chi tiết trong progress.md của spec.
+- Risk: chưa có dòng nào mang dấu thật (B2 mới ghi dấu) nên giá trị API hiện toàn ""/false — đúng kỳ vọng; migration 018 PHẢI chạy ở từng môi trường thật trước khi triển khai bản mới.
+- Decision: không có quyết định mới. Sự cố trong phiên: tasks.md bị hỏng định dạng do lệnh PowerShell Set-Content -NoNewline, đã khôi phục byte-perfect từ git show HEAD — bài học ghi vào progress.md.
+- Next: task B1 — licenseReconcilePlan.ts + classifyLicenseReconcile theo design 4.1 (difficulty LOW). Sau đó B2 (HIGH) mới ghi dấu đối chiếu xuống DB.
+
 ## 2026-12-02 — Spec 1 kpi-reconcile-and-rules: task A1 + A2 xong (cng-6y3v.1, cng-6y3v.2)
 
 - Done: A1 (commit c468631) module luật đối chiếu thuần túy packages/domain/src/licenseReconcile.js (+.d.ts, export, 25 test). A2 (commit 257b33f) dòng đã đóng dấu licenseReconciled === true được tin trong cả 3 đường KPI: computeLicenseSnapshot bỏ qua loại trừ theo quy tắc hiện tại cho dòng đóng dấu (loại trừ lưu sẵn vẫn áp dụng); resolveLicenseSource ở cả reportingKpiComputation.js và src/lib/rules.js không fallback về số thô cho dòng đóng dấu đã mất hết mã; vòng tính điểm bỏ qua loại trừ hiện tại với dòng đóng dấu. Sửa kèm lỗi thật phát hiện nhờ test đỏ: extractCodesFromStructuredRow biến boolean licenseReconciled thành mã giả "TRUE" — giờ chỉ chuỗi mới được tách thành mã. tests/licenseStampedRows.test.js 23 test.
