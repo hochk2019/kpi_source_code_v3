@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec 1 kpi-reconcile-and-rules: task B3 xong (cng-6y3v.6)
+
+- Done: nhập Excel và đồng bộ ECUS tự đối chiếu giấy phép — dòng mới trong preview đã có licenseCodes/licenseExcludedCodes/license_count đúng theo bộ quy tắc active (lỗi nạp quy tắc bị nuốt, import vẫn chạy); sau commit, các tờ thêm/cập nhật được LicenseReconcileService.reconcileKeys đối chiếu server-side với mode import, kết quả trả trong response qua trường licenseReconcile (null khi chưa nối); lỗi đối chiếu không bao giờ làm hỏng commit (helper bat lỗi, trả summary failed).
+- Verify: test hai file chính 51/51 và hai file route 25/25; typecheck + lint:server-v4 + build:server-v4 exit 0; test:safe:server PASS 153 file / 1.478 test / 0 fail; nghiệm thu stack thử: commit 999000000011 mã ZZT1,ZZT2 → license_count 1, ZZT1 is_excluded true, ZZT2 false, stamp rule-v2@2026-12-01T03:41:44.164Z; đã xóa tờ thử + khôi phục quy tắc, số dòng 375 = 375.
+- Risk: thấp — không đổi mergeDeclarationRows, không đối chiếu dòng cũ trong plan; response commit có thêm trường licenseReconcile (3 test exact-match cũ đã cập nhật theo hợp đồng mới của task).
+- Decision: tham số constructor mới xếp (licenseRules, licenseReconcile) cuối cùng; legacyCompatRoutes.ts và build-v4-app.ts không cần sửa vì B2 đã truyền đủ qua buildDeclarationsRouter. Chi tiết ở progress.md của spec.
+- Next: task B4 — lưu bộ quy tắc active thì tự đối chiếu (design 5.3).
+
 ## 2026-12-02 — Spec 1 kpi-reconcile-and-rules: task B2 xong (cng-6y3v.5)
 
 - Done: máy chủ có đường đối chiếu giấy phép theo yêu cầu — store PostgreSQL (đọc ứng viên theo trang 500, ghi một lô trong một transaction, ghi sự kiện license_reconcile), service (preview / apply / reconcileKeys / reconcileForRuleChange / markManual) và hai route POST /api/v4/declarations/reconcile/preview, /reconcile; nối qua declarationsRoutes.ts, build-v4-app.ts, runtimePersistence.ts. Chưa có gì tự chạy (B3, B4 mới nối vào nhập liệu và lưu quy tắc) và chưa có giao diện (nhóm C).
