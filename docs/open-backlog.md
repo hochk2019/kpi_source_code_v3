@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-12-02 (D5 spec kpi-reconcile-and-rules dong: canh bao cau hinh, So voi ban truoc, xoa 3 panel cu — nhom D hoan tat, bead cng-6y3v.16)
+Last reconciled: 2026-12-02 (spec kpi-reconcile-and-rules bo sung R8: task D6-D9 cho man Quy tac KPI sau khi Lan thu, epic cng-6y3v van mo; chua code)
 
 This file is the canonical source of truth for unfinished work in this repo.
 

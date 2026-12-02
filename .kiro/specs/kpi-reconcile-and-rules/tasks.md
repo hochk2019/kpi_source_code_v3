@@ -1,6 +1,7 @@
 # Tasks: KPI reconcile on the server and the "Quy tắc KPI" screen
 
-> **Status 2026-12-01: WRITTEN, not started.** Epic bead `cng-6y3v`. Bug `cng-elb1` (413 on
+> **Status 2026-12-02: A1 to D5 done; D6 to D9 added after Lan tried the screen (R8).**
+> Written 2026-12-01. Epic bead `cng-6y3v`. Bug `cng-elb1` (413 on
 > "Lưu chỉnh sửa") is already fixed and is not part of these tasks.
 
 Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-workflow/SKILL.md`,
@@ -383,6 +384,157 @@ Before D1: open the screen at 1440 and 390, light and dark, and save "before" sc
     of `git show HEAD~N:src/components/rules-editor/` (list them before deleting) still exists.
   - Verify: `pnpm test:safe`; typecheck; lint; `pnpm run build:safe`.
 
+## Group D, second pass (R8, design 7.6)
+
+Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the table F10 to F14) and
+`design.md` 7.6 first. Rules for every task apply. Before D6: run
+`node .cutover/measure-kpi-rules-height.mjs` and note the numbers in `progress.md` (reference
+2026-12-02: `contentScrollHeight` 1372, `groupsHeight` 364, `licenseHeight` 599).
+
+- [ ] **D6 Licence codes and agencies can be searched; the cursor stays** (R8.1 to R8.4, F10, F11).
+  Difficulty MEDIUM.
+  - Files: create `src/components/rules-editor/model/optionSearch.js`,
+    `src/components/rules-editor/controls/OptionCombobox.jsx`; edit `controls/LicenseCodeInput.jsx`,
+    `controls/AgencyInput.jsx`, `controls/LicensePointTable.jsx`, `controls/AgencyExcludeEditor.jsx`,
+    `hooks/useRulesConfigState.js`, `model/ruleWarnings.js`, `RulesEditor.tsx`,
+    `RuleLicenseSection.jsx`; tests: create `tests/optionSearch.test.js`,
+    `tests/optionCombobox.test.jsx`; update `tests/rulesEditor.controls.test.jsx` (the two tests
+    that look for `datalist`), `tests/ruleWarnings.test.js`, `tests/ruleLicenseSection.test.jsx`.
+  - Steps:
+    1. Bug first (rule 3): a test in `tests/rulesEditor.controls.test.jsx` that renders
+       `LicensePointTable` with one row in a stateful wrapper, keeps a reference to the points
+       input, changes the code of the row, and expects the points input to be the same DOM node;
+       the same for `AgencyExcludeEditor` (reference: the trigger of the codes picker, change the
+       agency). Both fail today. Fix: `key={index}`.
+    2. `optionSearch.js` with its test table.
+    3. `OptionCombobox.jsx` (design 7.6), then `LicenseCodeInput` and `AgencyInput` on top of it.
+       `LicensePointTable` passes `excludeValues` = the codes of the other rows.
+    4. `useRulesConfigState.js`: `keywords` and `hint` on catalogue entries; `systemAgencyKeys`.
+       List the callers of the hook first; its other return values do not change.
+    5. `ruleWarnings.js`: third argument and kind `agency_unknown`; `RulesEditor.tsx` passes
+       `systemAgencyKeys`.
+  - Not allowed: a new server route; a dependency; changing how the rule matches agencies;
+    removing free text.
+  - Tests:
+
+    | Case | Expected |
+    |---|---|
+    | `filterOptions([ZB02, ZN02, HDGC], 'zb')` | `[ZB02]` |
+    | `filterOptions(options, '')` | all options, same order |
+    | agency `{ value: 'G&B', keywords: ['Công ty Giao nhận G&B', '0101234567'] }`, query `'giao nhan'` | matches |
+    | same, query `'0101'` | matches |
+    | query `'xyz'` | `[]` |
+    | `foldText('Đại Lý Hải Quan')` | `'dai ly hai quan'` |
+    | combobox: open, type `zn` | only `ZN02` is listed, with "2 tờ" when `count` is 2 |
+    | click `ZN02` | `onChange('ZN02')`, list closed |
+    | type `zz99`, no match | first row `Thêm mã "ZZ99"`; click → `onChange('ZZ99')` |
+    | `excludeValues: ['ZB02']` | `ZB02` is not listed |
+    | agency combobox: type `giao nhan` | row "G&B" with the full name under it; click → `onChange('G&B')` |
+    | `disabled` | the trigger is disabled |
+    | step 1, both controls | same DOM node after the change |
+    | `findRuleWarnings(rule, counts, new Set(['JNB']))`, agencies `G&B` (codes) and `JNB` (codes) | one `agency_unknown` for `G&B`, with the sentence of R8.4 |
+    | same without the third argument | no `agency_unknown` |
+
+  - Done when: all rows green; `git grep -n "datalist" -- src/components/rules-editor` prints only
+    lines of `RulesTestWorkspacePanel.jsx` (D9 removes them).
+  - Verify: the test files above; `pnpm run typecheck:frontend`; `pnpm lint`; on the test stack:
+    type `zn` in a code field of "Điểm theo mã" and `g` in an agency field, screenshot both open
+    lists into `.tmp/kpi-rules/d6/` and look at them.
+
+- [ ] **D7 Compact layout** (R8.5, F12). Difficulty MEDIUM.
+  - Files: `RulesEditor.tsx`, `RuleSetList.jsx`, `RuleGroupsTable.jsx`, `RuleLicenseSection.jsx`,
+    `RuleBonusSection.jsx`, `controls/CodeMultiSelect.jsx`, `controls/LicensePointTable.jsx`,
+    `controls/AgencyExcludeEditor.jsx`, `hooks/useRulesEditorWorkflow.js`, `rulesEditorCopy.js`;
+    tests: `tests/ruleSetList.test.jsx`, `tests/ruleGroupsTable.test.jsx`,
+    `tests/ruleLicenseSection.test.jsx`, `tests/rulesEditor.controls.test.jsx`,
+    `tests/rulesEditor.test.jsx`, `tests/useRulesEditorWorkflow.test.jsx`.
+  - Steps: design 7.6 "Layout", in this order: `showChips`; the two tables; `RuleSetList` without
+    the default `select` (list the callers of `handleSetDefault` and of the prop `onSetDefault`
+    first; the test "Đặt mặc định" of `useRulesEditorWorkflow.test.jsx` keeps its
+    `handleSetDefaultButton` half); tab labels; spacing.
+  - Not allowed: removing a feature of design 7.1 or a `data-testid`; raw palette classes; a class
+    `*-ds-*` whose token is not in `src/App.css` (check with
+    `git grep -ohE "(bg|text|border)-ds-[a-z-]+" -- src/components/rules-editor src/components/RulesEditor.tsx | sort -u`
+    against the `--color-ds-*` names of `src/App.css`).
+  - Tests:
+
+    | Case | Expected |
+    |---|---|
+    | groups table, group with 5 codes | the trigger reads "A11, A12, +3 mã"; no chip `A21` in the document until the picker is open |
+    | excluded-codes picker of the licence section | chips still shown |
+    | "Điểm theo mã" | a `table` with the headers "Mã giấy phép", "Điểm"; the delete button of row ZB02 has the name "Xóa mã ZB02" and calls `onChange` without that row |
+    | "Loại trừ theo đại lý" | a `table` with the headers "Đại lý", "Mã giấy phép"; "Xóa đại lý G&B" removes the row |
+    | rule set list | no `combobox` at wide width; "Đặt làm mặc định" only on a set that is not active; calls `onSetDefaultButton` |
+    | read-only | delete buttons and "Thêm mã" / "Thêm đại lý" absent or disabled |
+    | `RulesEditor` | tabs named "Bộ quy tắc", "Lịch sử phiên bản", "Thử tính điểm" |
+
+  - Done when: `node .cutover/measure-kpi-rules-height.mjs` prints `contentScrollHeight` <= 1000;
+    screenshots 1440 and 390, light and dark, in `.tmp/kpi-rules/d7/`, each one opened and
+    looked at next to `.tmp/kpi-rules/after/`; the UI skill review (section 11) run on the files
+    of this task, findings fixed; checklist 7.1 ticked again in `progress.md`.
+  - Verify: the tests; `pnpm test:safe`; `pnpm run typecheck:frontend`; `pnpm lint`; the grep of D2
+    on `src/components/RulesEditor.tsx src/components/rules-editor`.
+
+- [ ] **D8 History shows who, what and how much changed** (R8.6, F13). Difficulty MEDIUM.
+  - Files: create `src/components/rules-editor/model/ruleHistory.js`,
+    `src/components/rules-editor/RuleChangesTable.jsx`; edit `src/lib/rules.js`
+    (`fetchRulesHistoryFromServer` only), `RulesHistoryPanel.jsx`, `RuleChangesDialog.jsx`,
+    `RulesEditor.tsx`, `hooks/useRulesEditorWorkflow.js` (drop `expandedHistoryId` and its
+    setter after listing their readers), `rulesEditorCopy.js`; tests: create
+    `tests/ruleHistory.test.js`; update `tests/rulesHistoryPanel.test.jsx`, `tests/rules.test.js`
+    (history mapping), `tests/rulesEditor.test.jsx`, `tests/useRulesEditorWorkflow.test.jsx`.
+  - Steps: design 7.6 "History". List the readers of the history entry fields first
+    (`git grep -n "historyEntries\|entry\.id\|entry\.snapshot" -- src tests`): `handleRestoreEntry`
+    uses `entry.id` as the row identifier and `entry.snapshot` for the restore; keep both working.
+  - Not allowed: changing the server; changing what "Khôi phục" sends.
+  - Tests:
+
+    | Case | Expected |
+    |---|---|
+    | entries (newest first) A v3, B v2, A v2, A v1; `ruleId: 'A'` | 3 rows; `previous` of A v3 is A v2 (not B v2); A v1 has `previous: null`, `changes: null` |
+    | `ruleId: null` | 4 rows, each `previous` of its own set |
+    | A v3 and A v2 differ in name and one base point | `changes.length` 2 |
+    | identical snapshots | `changes` is `[]` |
+    | `historyActionLabel` | the four labels of design 7.6; `undefined` → "—" |
+    | server entry `{ id: 7, ruleId: 'rule-v2', version: 4, action: 'import', actor: 'lan', savedAt, rules }` | mapped entry has `id: '7'`, `ruleId`, `version: 4`, `action`, `actor`, `snapshot` |
+    | panel, filter default | the open rule set is selected; rows of other sets hidden; "Tất cả" shows them |
+    | row with 2 changes | cell "2 thay đổi"; "Xem thay đổi" shows both labels with before and after in the row below |
+    | oldest row of a set | cell "Bản đầu tiên"; no "Xem thay đổi" |
+    | row of a local fallback entry | "Người lưu" and "Thao tác" show "—" |
+    | read-only | no "Khôi phục"; "Xem thay đổi" still works |
+
+  - Done when: no cell reads `snapshot.points`
+    (`git grep -n "points?\.base\|snapshot?\.points" -- src/components/rules-editor` prints nothing).
+  - Verify: the tests; `pnpm run typecheck:frontend`; `pnpm lint`; on the test stack (12 stored
+    versions): screenshot of the tab into `.tmp/kpi-rules/d8/`, look at it.
+
+- [ ] **D9 "Thử tính điểm": saved against draft, split into parts** (R8.7, F14). Difficulty MEDIUM.
+  Default of the open decision of R8 (option A). If Lan chose B: tick this task with the note
+  "skipped, option B". If C: delete the panel, the hook and their tests instead, and remove the
+  tab; adjust R6.9 and R6.11 in `requirements.md`.
+  - Files: create `src/components/rules-editor/model/ruleScoreBreakdown.js`; edit
+    `RulesTestWorkspacePanel.jsx`, `hooks/useRulesTestWorkspace.js`, `RulesEditor.tsx`,
+    `rulesEditorCopy.js`; tests: create `tests/ruleScoreBreakdown.test.js`; update the tests of
+    the panel and of the hook (`git grep -ln "useRulesTestWorkspace\|RulesTestWorkspacePanel" -- tests`).
+  - Steps: design 7.6 "Thử tính điểm". Read `computeKPI` in `src/lib/rules.js` and write in
+    `progress.md` the licence fields and the C/O fields it reads, before writing the code.
+  - Not allowed: copying a scoring formula; changing `computeKPI`.
+  - Tests (fake `computeKPI`: `(row, rule) => rule.base + (row.licenseCodes?.length || 0) * rule.lic + (row.has_co ? rule.co : 0)`):
+
+    | Case | Expected |
+    |---|---|
+    | row with 2 licence codes and C/O, rule `{ base: 1, lic: 0.3, co: 0.5 }` | `{ total: 2.1, licenses: 0.6, co: 0.5, baseAndItems: 1 }` |
+    | no licence, no C/O | `licenses: 0`, `co: 0`, `baseAndItems` equals `total` |
+    | any row | `baseAndItems + licenses + co` equals `total` (to 2 decimals) |
+    | real `computeKPI`, the default rule set, a row with one counted licence code | `licenses` equals the licence points of that code in the rule set |
+    | panel, declaration chosen by typing its number | table with the four rows and the two columns "Bản đã lưu", "Bản đang sửa" |
+    | draft equals saved | both columns equal |
+    | guest (read-only) | the form works; no write control |
+
+  - Done when: `git grep -n "datalist" -- src/components/rules-editor` prints nothing.
+  - Verify: the tests; `pnpm test:safe`; `pnpm run typecheck:frontend`; `pnpm lint`;
+    `pnpm run build:safe`; screenshot of the tab into `.tmp/kpi-rules/d9/`, look at it.
+
 ## Group E: real acceptance
 
 - [ ] **E1 API acceptance on the test stack** (R7.4). Difficulty MEDIUM.
@@ -425,7 +577,11 @@ Before D1: open the screen at 1440 and 390, light and dark, and save "before" sc
     4. "Quy tắc KPI" at 1440x900: the first editable control is within 220px of the top; change a
        base point: the bar says "1 thay đổi chưa lưu"; "Xem thay đổi" lists it; "Lưu" opens the
        impact dialog with at least one staff row; "Quay lại"; "Hoàn tác" → bar back to no changes
-       (nothing was saved: assert no PUT was sent);
+       (nothing was saved: assert no PUT was sent); in "Điểm theo mã" type two characters in a
+       code field: the field still has the focus and the list shows only matching codes (R8.1,
+       R8.2); "Lịch sử phiên bản": no cell of the table is "—" in the column "Thay đổi" and "Xem
+       thay đổi" of the newest row shows at least one label (R8.6); `contentScrollHeight` of
+       `node .cutover/measure-kpi-rules-height.mjs` <= 1000 (R8.5);
     5. change the note of the active set and save for real: the alert starts with "Đã lưu bộ quy
        tắc" and names the reconcile numbers; restore the note and save again;
     6. no request with status >= 400 other than the known `PUT .../shared-sync/storage/(decl_history_v1|audit_logs_v1)` 404 (bead `cng-3tx`);
@@ -457,9 +613,9 @@ Before D1: open the screen at 1440 and 390, light and dark, and save "before" sc
 A1 -> A2 -> A3
 A1 -> B1 -> B2 (needs A3) -> B3 -> B4 -> B5
 B2 -> C1 (needs A3) -> C2 -> C3 (needs B3)
-D1 -> D2 -> D3 -> D4 (needs B4) -> D5
-C3, D5, B5 -> E1 -> E2 -> E3
+D1 -> D2 -> D3 -> D4 (needs B4) -> D5 -> D6 -> D7 -> D8 -> D9
+C3, D9, B5 -> E1 -> E2 -> E3
 ```
 
-Run it in this single order: A1, A2, A3, B1, B2, B3, B4, B5, C1, C2, C3, D1, D2, D3, D4, D5, E1,
+Run it in this single order: A1, A2, A3, B1, B2, B3, B4, B5, C1, C2, C3, D1, D2, D3, D4, D5, D6, D7, D8, D9, E1,
 E2, E3.

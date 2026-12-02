@@ -174,6 +174,57 @@ Each requirement has an id used by `tasks.md`. "SHALL" is mandatory.
 4. Real acceptance (group E) runs against the test stack and in a real browser, prints the row
    counts before and after, deletes what it created, and its output is pasted into `progress.md`.
 
+### R8 The "Quy tắc KPI" screen, second pass (L6)
+
+Added 2026-12-02 after Lan tried the screen on the test stack once D5 was done. What Lan saw and
+what the check found (test stack, `http://127.0.0.1:4180/?tab=rules`):
+
+| # | Seen by Lan | Cause found |
+|---|---|---|
+| F10 | Typing a licence code or an agency name gives no usable suggestion | Both fields are a plain input with a native `datalist`. Worse: the row key of `LicensePointTable` and `AgencyExcludeEditor` contains the typed text, so every keystroke rebuilds the row and the cursor leaves the field (probe: after one character the input is a different DOM node and has lost focus). The bug is older than group D; D3 kept the controls as they were |
+| F11 | "Liên kết với Tờ khai và Gán MST và Đại lý" is not visible | The options do come from the system (`useRulesConfigState`: licence codes of the declarations, agencies of the catalogue, of the MST assignments and of the declarations), but the `datalist` hides them, shows no count, and cannot search by full name or tax code. On the test stack there are 8 licence codes, 1 catalogue agency, 1 MST assignment and no agency text on declarations |
+| F12 | The screen is not tidy | Every group shows all its code chips all the time (12 chips for Nhóm 1); the licence tables are stacked label-over-input blocks; "Bộ quy tắc mặc định" repeats what the badge "Đang áp dụng" says; the first tab is still called "Đang áp dụng" (design 7.2 says "Bộ quy tắc"). Measured at 1440x900: editor content 1,372 px high, groups 364 px, licence 599 px |
+| F13 | "Lịch sử phiên bản" was not improved | Column "Điểm cơ bản" is always "—" and "Xem" opens an empty box: both read `snapshot.points`, a field the rule sets no longer have (12 of 12 stored versions). The server sends who saved and which action (`actor`, `action`, `ruleId`, `version`); the client drops them. D5's "So với bản trước" compares with the next row of the list, which is wrong when that row belongs to another rule set |
+| F14 | Is the tab "Kiểm thử" still needed | The impact dialog (D4) answers "what changes in total"; it cannot answer "why does this declaration get 1.3 points". The tab does, but only as one number, with an 8-line native list to pick a declaration |
+
+Requirements:
+
+1. Typing in any field of the licence section SHALL never move the cursor out of the field (F10).
+2. The licence-code field of "Điểm theo mã" SHALL be a searchable list of the codes found in the
+   system: every code of the declarations (source, counted, excluded) and of the open rule set,
+   each with the number of declarations that carry it. A code that is not in the list can still
+   be added ("Thêm mã ZZ99"). A code that already has its own row is not offered again.
+3. The agency field of "Loại trừ theo đại lý" SHALL be a searchable list of the agencies of the
+   system: the catalogue of "Gán MST và Đại lý" (short name, full name, tax code), the agents of
+   the MST assignments, and the agency text of the declarations. Search SHALL match the short
+   name, the full name and the tax code, ignoring case and Vietnamese accents. A name that is not
+   in the list can still be entered, because the rule matches agencies by name.
+4. A warning (not blocking, with the warnings of R6.8) SHALL be listed when an agency of the
+   exclusion list matches no agency known to the system: "Đại lý G&B chưa khớp đại lý nào trong
+   hệ thống. Kiểm tra lại tên ở Gán MST và Đại lý."
+5. Layout: one line per group in "Nhóm loại hình" (the chips are inside the picker, not under
+   it); "Điểm theo mã" and "Loại trừ theo đại lý" are two compact tables side by side at 1280px
+   and wider; the selector "Bộ quy tắc mặc định" is removed (the badge and the button "Đặt làm
+   mặc định" stay); the first tab is named "Bộ quy tắc". At 1440x900 with the default rule set
+   the editor content SHALL be at most 1,000 px high (1,372 px today). No feature of design 7.1
+   is lost; every `data-testid` stays.
+6. "Lịch sử phiên bản" SHALL show, per stored version: time (dd/mm/yyyy hh:mm), rule set, version,
+   who saved, the action ("Lưu", "Nhập từ file", "Khôi phục", "Khôi phục toàn bộ"), and the
+   number of changes against the previous version **of the same rule set**. A filter chooses the
+   rule set (default: the open one; "Tất cả" available). Opening a row shows the change list
+   (same table as "Xem thay đổi"); no column and no box may be permanently empty. "Khôi phục"
+   keeps its behaviour.
+7. The tab "Kiểm thử" is kept and renamed "Thử tính điểm". It SHALL show, for a stored
+   declaration found by typing its number or for typed values, the points of the saved rule set
+   and of the draft side by side, split into: base and items, licences, C/O. The three parts
+   SHALL add up to the total. Guests can still use it (R6.11).
+8. Quality as R7 and R6.10: tokens only, Vietnamese copy in `rulesEditorCopy.js`, no dependency.
+
+Open decision for Lan (default already written into the tasks, change it before D9 starts):
+the tab "Kiểm thử". A (default): keep and improve as requirement 7. B: keep as it is, tokens
+only (skip D9). C: remove the tab; then R6.9 and R6.11 lose their sentence about it and D9
+becomes "delete `RulesTestWorkspacePanel.jsx`, `useRulesTestWorkspace.js` and their tests".
+
 ## 4. Out of scope
 
 - Date-effective scoring (choosing base, item and licence points by the declaration date).

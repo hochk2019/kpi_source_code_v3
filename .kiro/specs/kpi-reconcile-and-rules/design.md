@@ -665,6 +665,132 @@ Each history entry gets "So với bản trước": opens `RuleChangesDialog` wit
 `diffRuleSets(previousEntry.snapshot, entry.snapshot)`; for the oldest entry the button is absent.
 Check in `RulesHistoryPanel.jsx` how an entry exposes its stored rule set and use that field.
 
+### 7.6 Second pass (R8, tasks D6 to D9)
+
+Added 2026-12-02. Nothing here changes the server or the rule format.
+
+**Searchable fields (R8.1 to R8.3).** New pure module `model/optionSearch.js`:
+
+```js
+export function foldText(value)            // lower case, NFD, combining marks removed, 'đ' -> 'd'
+export function filterOptions(options, query)
+// options: [{ value, label?, hint?, count?, keywords?: string[] }]; query '' -> all, same order;
+// a row matches when foldText of value, label, hint or any keyword contains foldText(query).
+```
+
+New control `controls/OptionCombobox.jsx`: one value, built like `CodeMultiSelect.jsx` (`Popover`
++ `Command`), props `{ value, onChange, options, placeholder, searchPlaceholder, emptyLabel,
+addLabel, allowCustom = true, excludeValues = [], disabled, transformCustom }`. It filters with
+`filterOptions` itself and passes `shouldFilter={false}` to `Command` (the test setup replaces
+`@/components/ui/command.tsx` with a mock that does not filter: see `vitest.setup.js`). The
+trigger shows the value or the placeholder; each row shows the label, the hint under it and
+"N tờ" on the right when `count > 0`; when the typed text matches no value and `allowCustom`,
+the first row is `${addLabel} "TEXT"`. `LicenseCodeInput.jsx` and `AgencyInput.jsx` keep their
+names and props and render `OptionCombobox` (licence: `transformCustom` upper-cases; agency:
+free text kept as typed). The `datalist` elements go away.
+
+Cursor bug: in `LicensePointTable.jsx` and `AgencyExcludeEditor.jsx` the row key becomes the row
+index (`key={index}`), never the typed text. Rows are controlled, so deleting a row with index
+keys is correct.
+
+`useRulesConfigState.js` (interface kept, two additions): each catalogue entry of
+`agencyOptions` gets `keywords: [fullName, shortName, taxCode]` and `hint: fullName`; a new
+value `systemAgencyKeys` (a `Set` of `normalizeAgencyKey(name)` from the catalogue, the MST
+assignments and the declarations, **without** the names that only come from the rule set).
+`normalizeAgencyKey` is exported by `packages/domain/src/licenseSummary.js`; it is the
+normalisation the exclusion rule uses, so the warning and the rule agree.
+
+`ruleWarnings.js`: `findRuleWarnings(rule, declarationTypeCodeCounts, systemAgencyKeys)`; the
+third argument is optional (no argument: no such warning, the tests of D1 stay). New kind
+`agency_unknown`, message "Đại lý G&B chưa khớp đại lý nào trong hệ thống. Kiểm tra lại tên ở
+Gán MST và Đại lý.". An entry can raise both `agency_unknown` and `agency_without_codes`:
+they say different things.
+
+**Layout (R8.5).**
+
+```
+[Bộ quy tắc] [Lịch sử phiên bản] [Thử tính điểm]
+┌──────────────┬───────────────────────────────────────────────────────────────┐
+│ Bộ quy tắc   │ Tên [Rule v2        ] Ghi chú [                          ]    │
+│ ● Rule v2    │ Áp dụng từ ngày [dd/mm/yyyy]      Phiên bản 12 · lưu 01/12/2026│
+│   Đang áp dụng│ Nhóm loại hình                                                │
+│ ○ Thử nghiệm │  Nhóm 1  Loại hình miễn…   [E11, E15, +10 mã ▾]  [0,2] [0,15] —│
+│ [Đặt làm     │  Nhóm 2  Luồng đỏ…         [E41, B13, +4 mã ▾]   [0,2] [0,15] —│
+│  mặc định]   │  Nhóm 3  Các tờ khai có…   [H11, A11, +6 mã ▾]   [0,2] [0,2]  —│
+│ [+ Thêm]     │ Giấy phép   Điểm mặc định [0,3]  Mã loại trừ [2 mã ▾] ZN02 HDGC│
+│              │ ┌ Điểm theo mã ────────┐ ┌ Loại trừ theo đại lý ─────────────┐│
+│              │ │ ZB02 ▾   [0,4]   ✕   │ │ G&B ▾    [ZB02, ZB03 ▾]       ✕  ││
+│              │ │ ZB03 ▾   [0,2]   ✕   │ │ JNB ▾    [ZB02, ZB03 ▾]       ✕  ││
+│              │ │ + Thêm mã            │ │ + Thêm đại lý                     ││
+│              │ └──────────────────────┘ └───────────────────────────────────┘│
+│              │ 94 tờ khai đang có mã bị loại trừ · Xem trong Tờ khai         │
+│              │ Thưởng C/O [x] Bật   Mỗi tờ khai [0,3]   Mỗi dòng [0,05]      │
+├──────────────┴───────────────────────────────────────────────────────────────┤
+│ Chưa có thay đổi   Xem thay đổi   Hoàn tác                       ⋯   [Lưu]   │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+- `CodeMultiSelect.jsx` gets `showChips = true`. `RuleGroupsTable.jsx` and
+  `AgencyExcludeEditor.jsx` pass `showChips={false}` (the trigger text already lists the codes:
+  "ZB02, ZB03" or "E11, E15, +10 mã"); the excluded-codes picker keeps its chips.
+- `LicensePointTable.jsx` and `AgencyExcludeEditor.jsx` render real tables with a header row and
+  a delete button that is an icon (`X` of lucide, `aria-label="Xóa mã ZB02"` /
+  `aria-label="Xóa đại lý G&B"`); the two sit in `grid xl:grid-cols-2 gap-6` inside
+  `RuleLicenseSection.jsx`.
+- `RuleSetList.jsx`: the `select` "Bộ quy tắc mặc định" and its prop `onSetDefault` go away
+  (`handleSetDefault` leaves `useRulesEditorWorkflow.js`; `handleSetDefaultButton` stays); the
+  button reads "Đặt làm mặc định". The narrow-screen `select` that chooses the open set stays.
+- `RulesEditor.tsx`: tab labels "Bộ quy tắc" and "Thử tính điểm"; the editor column gets
+  `max-w-5xl`; sections are separated by `border-t border-ds-border-subtle pt-5`.
+- Numbers stay `type="number"` inputs (the browser decides comma or point); not in scope.
+
+**History (R8.6).** `fetchRulesHistoryFromServer` (`src/lib/rules.js`) keeps what the server
+sends: each entry becomes `{ id, ruleId, version, name, updatedAt, applyFrom, actor, action,
+snapshot }` (`id` is the id of the history row, no longer the rule-set id; entries read from the
+local fallback have no `actor`/`action` and show "—"). New pure module `model/ruleHistory.js`:
+
+```js
+export function buildHistoryRows(entries, { ruleId = null } = {})
+// entries newest first. -> [{ entry, previous, changes }] for the entries of ruleId (all when null);
+// previous = the next entry in the list with the same ruleId (null for the oldest of that set);
+// changes = previous ? diffRuleSets(previous.snapshot, entry.snapshot) : null.
+export function historyActionLabel(action)
+// 'save' -> 'Lưu', 'import' -> 'Nhập từ file', 'restore' -> 'Khôi phục',
+// 'restore_collection' -> 'Khôi phục toàn bộ', anything else -> '—'.
+```
+
+`RulesHistoryPanel.jsx`: props `entries, loading, error, isReadOnly, restoringId, ruleSets
+(collection.sets), activeRuleId, onRefresh, onRestoreEntry, formatTimestamp`; the props
+`collapsed`, `onToggleCollapsed`, `expandedId`, `onToggleExpanded` go away (the collapse button
+did nothing; the open row is local state). Columns: "Thời điểm", "Bộ quy tắc", "Phiên bản",
+"Người lưu", "Thao tác", "Thay đổi" ("3 thay đổi", "Không đổi", "Bản đầu tiên"), actions ("Xem
+thay đổi" when `changes` has rows, "Khôi phục"). "Xem thay đổi" opens the change table in the
+row below (reuse the table of `RuleChangesDialog.jsx`: move it to `RuleChangesTable.jsx` and use
+it in both). The button "So với bản trước" of D5 is replaced by this; the dialog is no longer
+used by the history tab.
+
+**"Thử tính điểm" (R8.7).** New pure module `model/ruleScoreBreakdown.js`:
+
+```js
+export function breakdownScore(row, rule, computeKPI)
+// -> { total, licenses, co, baseAndItems }, by difference, so the parts always add up:
+// total = computeKPI(row, rule)
+// licenses = total - computeKPI(rowWithoutLicences, rule)
+// co = total - computeKPI(rowWithoutCo, rule)
+// baseAndItems = total - licenses - co          (each rounded to 2 decimals at the end)
+```
+
+`rowWithoutLicences` and `rowWithoutCo` are copies of the row with every licence field
+(`licenseCodes`, `licenseSourceCodes`, `licenseExcludedCodes`, `licenses`, `license_count`,
+`so_luong_gp`, `licenseManualCount`, `licensesList`) or every C/O field (`has_co`, `hasCO`,
+`co_line_count`, `coLines`) emptied; read `computeKPI` in `src/lib/rules.js` first and empty
+exactly the fields it reads (list them in `progress.md`). No scoring formula is copied.
+`RulesTestWorkspacePanel.jsx`: one card; the declaration is chosen with `OptionCombobox`
+(options: number, company, type; search by number or company; first 50 matches); the typed-values
+form stays; the result is a small table with the columns "Bản đã lưu" and "Bản đang sửa" and the
+rows "Cơ bản và mục hàng", "Giấy phép", "C/O", "Tổng". `useRulesTestWorkspace.js` additionally
+takes `savedRule`.
+
 ## 8. Tests and acceptance
 
 | Level | What |

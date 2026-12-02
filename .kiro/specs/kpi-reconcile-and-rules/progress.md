@@ -3,6 +3,31 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - Spec bo sung R8 sau khi Lan thu man Quy tac KPI (chua code)
+
+- Lan thu tren stack thu sau D5 va bao: giao dien chua gon; go ma giay phep / dai ly khong
+  tim duoc; hoi Lich su phien ban co duoc toi uu khong va tab Kiem thu co con can khong.
+- Kiem tra thuc te (khong sua code):
+  - F10: probe vitest tam (da xoa) — sau khi go 1 ky tu vao o ma giay phep cua
+    LicensePointTable va o ten dai ly cua AgencyExcludeEditor, input la DOM node khac va mat
+    focus ("same node: false | focus: false" ca hai). Nguyen nhan: key cua dong chua chinh
+    chu dang go. Loi co tu truoc nhom D; D3 giu nguyen control theo design 7.2.
+  - F11: nguon goi y da lay tu he thong (useRulesConfigState) nhung hien qua datalist. Stack
+    thu: decl_rows_v1 375 dong, 8 ma giay phep khac nhau, 0 to khai co truong dai ly;
+    hq_agencies_v1 1 dong; danh muc dai ly 1 muc.
+  - F12: node .cutover/measure-kpi-rules-height.mjs (1440x900):
+    {"contentScrollHeight":1372,"viewport":900,"groupsHeight":364,"licenseHeight":599}.
+    Tab dau van ten "Dang ap dung" (design 7.2 ghi "Bo quy tac") — sot cua D2.
+  - F13: GET /api/v4/rules/history tra 12 ban, moi ban co id, ruleId, version, name, action,
+    actor, savedAt, rules; rules.points khong ton tai o ca 5 ban moi nhat -> cot "Diem co ban"
+    luon "—" va o "Xem" rong. Client bo actor/action/ruleId/version. "So voi ban truoc" cua D5
+    so voi dong ke tiep, sai khi dong do thuoc bo quy tac khac.
+- Da viet them: requirements.md R8 (bang F10-F14, 8 yeu cau, 1 quyet dinh mo ve tab Kiem thu),
+  design.md 7.6, tasks.md nhom "Group D, second pass" (D6, D7, D8, D9), thu tu chay moi
+  (… D5, D6, D7, D8, D9, E1, E2, E3) va bo sung kiem tra 4 cua E2.
+- Quyet dinh mo cho Lan: tab Kiem thu — A giu va nang cap thanh "Thu tinh diem" (mac dinh, D9),
+  B giu nguyen, C xoa.
+
 ## 2026-12-02 - D5 done (bead cng-6y3v.16)
 
 - Goal: danh sach canh bao cau hinh phia tren thanh luu (R6.8), "So voi ban truoc" trong lich su

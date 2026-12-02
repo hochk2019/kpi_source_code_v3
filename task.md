@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec kpi-reconcile-and-rules: bổ sung R8 (D6–D9) sau khi Lan thử màn Quy tắc KPI
+
+- Done: chỉ viết spec, chưa sửa code — requirements R8 (F10–F14), design 7.6, tasks D6 (ô mã giấy phép/đại lý tìm được, sửa lỗi mất con trỏ), D7 (bố cục gọn), D8 (lịch sử: ai lưu, thao tác, số thay đổi), D9 (tab Thử tính điểm); thứ tự chạy mới chèn D6–D9 trước E1.
+- Verify: probe tạm xác nhận lỗi mất focus ở cả hai ô (đã xóa probe); đo chiều cao vùng soạn 1.372 px ở 1440x900; đọc API lịch sử (12 bản, có actor/action, không có rules.points).
+- Risk: D6–D9 chưa làm nên màn Quy tắc KPI vẫn như Lan thấy; E2 đã thêm kiểm tra cho R8 nên phải xong D6–D9 trước nhóm E.
+- Decision: tab Kiểm thử mặc định giữ và nâng cấp (phương án A); Lan có thể đổi sang B (giữ nguyên) hoặc C (xóa) trước khi D9 bắt đầu.
+- Next: task D6 — ô mã giấy phép và đại lý tìm được, con trỏ không nhảy (design 7.6).
+
 ## 2026-12-02 — Spec kpi-reconcile-and-rules: task D5 xong (cng-6y3v.16)
 
 - Done: bốn cảnh báo cấu hình (mã trùng nhóm, mã chưa có nhóm, mã giấy phép vừa loại trừ vừa có điểm, đại lý chưa có mã) hiện trên thanh lưu; nút "So với bản trước" trong Lịch sử phiên bản mở hộp thoại khác biệt giữa hai bản (bản cũ nhất không có nút); xóa hẳn 3 panel cũ (Cấu hình thẻ / Mô phỏng / Áp dụng) và test của chúng — mọi chức năng đã có chỗ mới.
