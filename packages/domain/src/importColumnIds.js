@@ -14,6 +14,7 @@ export const IMPORT_COLUMN_IDS = Object.freeze([
   'agency',
   'status',
   'licenses',
+  'reconcile',
   'kpi',
 ]);
 

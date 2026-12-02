@@ -26,6 +26,7 @@ export default function useDataImporterSavedSession({
   setSyncPreviewMeta,
   setFilterNoStaff,
   setFilterNoTeam,
+  setFilterNeedsReconcile,
   setFilterDuplicate11,
   setCoFilterMode,
   setCoFilterMin,
@@ -67,6 +68,7 @@ export default function useDataImporterSavedSession({
     if (!preserveFilters) {
       setFilterNoStaff(false);
       setFilterNoTeam(false);
+      setFilterNeedsReconcile?.(false);
       setFilterDuplicate11(false);
       setCoFilterMode("all");
       setCoFilterMin(defaultCoFilterMin);
@@ -91,6 +93,7 @@ export default function useDataImporterSavedSession({
     setFilterDuplicate11,
     setFilterNoStaff,
     setFilterNoTeam,
+    setFilterNeedsReconcile,
     setHasUnsaved,
     setMode,
     setPage,

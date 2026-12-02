@@ -12,6 +12,7 @@ export default function useDataImporterWorkflowSession({
   rawRows = [],
   selectedKeys = [],
   showDeletedRows = false,
+  activeRules = null,
   fileRef,
   loadRules,
   getDeclRows,
@@ -32,6 +33,7 @@ export default function useDataImporterWorkflowSession({
   setSyncPreviewMeta,
   setFilterNoStaff,
   setFilterNoTeam,
+  setFilterNeedsReconcile,
   setFilterDuplicate11,
   setCoFilterMode,
   setCoFilterMin,
@@ -69,6 +71,7 @@ export default function useDataImporterWorkflowSession({
     setSyncPreviewMeta,
     setFilterNoStaff,
     setFilterNoTeam,
+    setFilterNeedsReconcile,
     setFilterDuplicate11,
     setCoFilterMode,
     setCoFilterMin,
@@ -116,6 +119,7 @@ export default function useDataImporterWorkflowSession({
     syncConfig,
     formatDateRangeLabel,
     formatDisplayDate,
+    activeRule: activeRules,
   });
 
   return {

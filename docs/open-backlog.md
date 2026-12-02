@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-12-02 (B5 spec kpi-reconcile-and-rules dong: sua tay giay phep dong dau manual, bead cng-6y3v.8 closed; backlog ky thuat khong doi)
+Last reconciled: 2026-12-02 (C1 spec kpi-reconcile-and-rules dong: cot trang thai doi chieu + bo loc Can doi chieu lai + the tom tat, bead cng-6y3v.9)
 
 This file is the canonical source of truth for unfinished work in this repo.
 

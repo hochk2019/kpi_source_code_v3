@@ -149,6 +149,7 @@ export default function useDataImporterResultsSurface({
     keyOfRow,
     setSelectedKeys,
     showDeletedRows,
+    activeRule: rules,
   });
 
   useEffect(() => {

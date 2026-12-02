@@ -40,6 +40,7 @@ describe("useDataImporterOverview", () => {
       missingStaff: 1,
       missingTeam: 0,
       reviewed: 1,
+      needsReconcile: 0,
     });
     expect(result.current.summaryCards).toEqual([
       { label: "Tổng tờ khai (đang xem)", value: 2 },
@@ -85,6 +86,7 @@ describe("useDataImporterOverview", () => {
       missingStaff: 0,
       missingTeam: 0,
       reviewed: 0,
+      needsReconcile: 0,
     });
     expect(result.current.lastAlertEvaluated).toBe("khong-hop-le");
     expect(result.current.syncLastRunLabel).toBe("invalid-run-at");

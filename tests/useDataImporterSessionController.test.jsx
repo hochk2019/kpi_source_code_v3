@@ -362,4 +362,31 @@ describe("useDataImporterSessionController", () => {
       );
     });
   });
+
+  describe("tham so needsReconcile tren URL (C1)", () => {
+    afterEach(() => {
+      window.history.replaceState(null, "", "/");
+    });
+
+    it("khoi tao filterNeedsReconcile = true khi URL co needsReconcile=1", () => {
+      window.history.replaceState(null, "", "/?tab=import&importTab=list&needsReconcile=1");
+
+      renderHook(() => useDataImporterSessionController(createProps()));
+
+      expect(useDataImporterQueryFilters).toHaveBeenCalledWith(
+        expect.objectContaining({ filterNeedsReconcile: true }),
+      );
+    });
+
+    it("khoi tao filterNeedsReconcile = false khi URL khong co tham so", () => {
+      window.history.replaceState(null, "", "/?tab=import&importTab=list");
+
+      renderHook(() => useDataImporterSessionController(createProps()));
+
+      expect(useDataImporterQueryFilters).toHaveBeenCalledWith(
+        expect.objectContaining({ filterNeedsReconcile: false }),
+      );
+    });
+  });
+
 });

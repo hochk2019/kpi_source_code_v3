@@ -8,6 +8,7 @@ export default function useDataImporterQueryFilters({
   searchRange = { from: "", to: "" },
   filterNoStaff = false,
   filterNoTeam = false,
+  filterNeedsReconcile = false,
   coFilterMode = "all",
   coFilterMin = 0,
   coFilterActive = false,
@@ -19,6 +20,7 @@ export default function useDataImporterQueryFilters({
   setSearchRange,
   setFilterNoStaff,
   setFilterNoTeam,
+  setFilterNeedsReconcile,
   setCoFilterMode,
   setCoFilterMin,
 }) {
@@ -53,6 +55,7 @@ export default function useDataImporterQueryFilters({
     searchRange,
     filterNoStaff,
     filterNoTeam,
+    filterNeedsReconcile,
     coFilterMode,
     coFilterMin,
     coFilterActive,
@@ -84,6 +87,7 @@ export default function useDataImporterQueryFilters({
     onClearSearchRange: handleClearSearchRange,
     onFilterNoStaffChange: setFilterNoStaff,
     onFilterNoTeamChange: setFilterNoTeam,
+    onFilterNeedsReconcileChange: setFilterNeedsReconcile,
     onCoFilterModeChange: setCoFilterMode,
     onCoFilterMinChange: (value) => {
       const raw = Number(value);

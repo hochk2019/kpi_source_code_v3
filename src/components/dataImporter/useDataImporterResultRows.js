@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { rowReconcileState } from "@/components/dataImporter/reconcile/reconcileState.js";
+
 export default function useDataImporterResultRows({
   defaultPageSize = 50,
   serverSearchMaxPageSize = 200,
@@ -16,6 +18,7 @@ export default function useDataImporterResultRows({
   keyOfRow,
   setSelectedKeys,
   showDeletedRows = false,
+  activeRule = null,
 }) {
   const [serverSearchState, setServerSearchState] = useState({
     rows: [],
@@ -74,6 +77,7 @@ export default function useDataImporterResultRows({
     if (normalizedFilters?.range?.from) params.set("from", normalizedFilters.range.from);
     if (normalizedFilters?.range?.to) params.set("to", normalizedFilters.range.to);
     if (normalizedFilters?.noStaff) params.set("noStaff", "1");
+    if (normalizedFilters?.needsReconcile) params.set("needsReconcile", "1");
     if (normalizedFilters?.noTeam) params.set("noTeam", "1");
     if (normalizedFilters?.duplicate) params.set("duplicate", "1");
     if (normalizedFilters?.includeDeleted) params.set("includeDeleted", "1");
@@ -179,13 +183,17 @@ export default function useDataImporterResultRows({
       return [];
     }
 
-    const context =
-      normalizedFilters?.duplicate && duplicateCounts
-        ? { duplicateCounts }
-        : undefined;
+    const needsContext =
+      (normalizedFilters?.duplicate && duplicateCounts) || normalizedFilters?.needsReconcile;
+    const context = needsContext
+      ? {
+          duplicateCounts,
+          reconcileStateOf: (row) => rowReconcileState(row, activeRule),
+        }
+      : undefined;
 
     return filterDeclRows(rawRows, normalizedFilters, context);
-  }, [duplicateCounts, filterDeclRows, normalizedFilters, rawRows, shouldUseServerSearch]);
+  }, [activeRule, duplicateCounts, filterDeclRows, normalizedFilters, rawRows, shouldUseServerSearch]);
 
   const effectivePageSize = shouldUseServerSearch ? serverSearchState.pageSize || pageSize : pageSize;
   const total = shouldUseServerSearch ? serverSearchState.total : clientFiltered.length;

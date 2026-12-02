@@ -242,7 +242,7 @@ counts before and after.
 
 ## Group C: the declarations list
 
-- [ ] **C1 State column, filter, card** (R5.1, R5.5). Difficulty MEDIUM.
+- [x] **C1 State column, filter, card** (R5.1, R5.5). Difficulty MEDIUM.
   - Files: design section 6.1 (new `reconcile/reconcileState.js`, `ReconcileStateBadge.jsx`,
     `reconcileCopy.js`; edits named there); `packages/domain/src/declSearch.js` and
     `server-v4/src/modules/declarations/declarationsController.ts` (design 4.5, last two

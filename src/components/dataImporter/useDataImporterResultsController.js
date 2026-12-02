@@ -221,6 +221,7 @@ export default function useDataImporterResultsController({
 
   const { tableResultsProps, cardResultsProps } = createDataImporterResultsProps({
     pageRows,
+    activeRule: rules,
     hiddenColumns: columnHiddenSet,
     selectionEnabled,
     selectedKeys,

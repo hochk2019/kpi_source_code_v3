@@ -1,5 +1,8 @@
 import { useMemo } from "react";
 
+import { rowReconcileState } from "@/components/dataImporter/reconcile/reconcileState.js";
+import { RECONCILE_COPY } from "@/components/dataImporter/reconcile/reconcileCopy.js";
+
 function formatLocaleDateTime(value, fallbackLabel) {
   const parsedDate = new Date(value);
   if (Number.isNaN(parsedDate.getTime())) {
@@ -17,18 +20,20 @@ export default function useDataImporterOverview({
   syncConfig,
   formatDateRangeLabel,
   formatDisplayDate,
+  activeRule = null,
 }) {
   const summaryStats = useMemo(() => {
     const rows = Array.isArray(rawRows) ? rawRows : [];
 
     if (rows.length === 0 || mode !== "saved") {
-      return { total: rows.length, missingStaff: 0, missingTeam: 0, reviewed: 0 };
+      return { total: rows.length, missingStaff: 0, missingTeam: 0, reviewed: 0, needsReconcile: 0 };
     }
 
     let totalCount = 0;
     let missingStaff = 0;
     let missingTeam = 0;
     let reviewed = 0;
+    let needsReconcile = 0;
 
     for (const row of rows) {
       if (!row) continue;
@@ -42,10 +47,11 @@ export default function useDataImporterOverview({
       if (!hasStaff) missingStaff += 1;
       if (!hasTeam) missingTeam += 1;
       if (row.reviewed) reviewed += 1;
+      if (rowReconcileState(row, activeRule) === "stale") needsReconcile += 1;
     }
 
-    return { total: totalCount, missingStaff, missingTeam, reviewed };
-  }, [mode, rawRows, showDeletedRows]);
+    return { total: totalCount, missingStaff, missingTeam, reviewed, needsReconcile };
+  }, [activeRule, mode, rawRows, showDeletedRows]);
 
   const outstandingAlerts = useMemo(
     () => (Array.isArray(alertEntries) ? alertEntries : []).filter((entry) => !entry?.resolved).slice(0, 5),
@@ -54,16 +60,21 @@ export default function useDataImporterOverview({
 
   const outstandingCount = alertSummary?.outstanding || 0;
 
-  const summaryCards = useMemo(
-    () => [
+  const summaryCards = useMemo(() => {
+    const cards = [
       { label: "Tổng tờ khai (đang xem)", value: summaryStats.total },
       { label: "Chưa gán nhân viên", value: summaryStats.missingStaff, actionKey: "missingStaff" },
       { label: "Chưa gán tổ đội", value: summaryStats.missingTeam, actionKey: "missingTeam" },
+    ];
+    if (summaryStats.needsReconcile > 0) {
+      cards.push({ label: RECONCILE_COPY.cardLabel, value: summaryStats.needsReconcile, actionKey: "needsReconcile" });
+    }
+    cards.push(
       { label: "Đã rà soát", value: summaryStats.reviewed },
       { label: "Cảnh báo chờ xử lý", value: outstandingCount },
-    ],
-    [outstandingCount, summaryStats],
-  );
+    );
+    return cards;
+  }, [outstandingCount, summaryStats]);
 
   const lastAlertEvaluated = useMemo(() => {
     if (!alertSummary?.lastEvaluatedAt) return "Chưa tính";

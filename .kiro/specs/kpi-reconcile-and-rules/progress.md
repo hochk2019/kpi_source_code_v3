@@ -3,6 +3,51 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - C1 done (bead cng-6y3v.9)
+
+- Goal: danh sach to khai co cot trang thai doi chieu, bo loc "Can doi chieu lai" va the tom tat;
+  server search hieu needsReconcile (R5.1, R5.5; design 4.5 + 6.1).
+- Files: dung danh sach task — declSearch.js, declarationsController.ts (+ DeclarationsRepository.ts,
+  declarationsRoutes.ts de noi state tinh toan vao search), 3 module browser moi trong reconcile/,
+  chuoi wiring useDataImporter* (controller, sessionFilters, derivedState, queryFilters, resultRows,
+  resultsSurface, workflowSession, savedSession, overview, resultsProps, resultsController,
+  TableResults/Header/Body, ListControlsPanel, importColumnIds, dataImporterConfig) va ImportListTab.
+- Cai dat:
+  - Server slice (da commit checkpoint truoc): filterDeclRows hieu needsReconcile qua context.reconcileStateOf
+    hoac row.licenseReconcileState; repository tim kiem gan licenseReconcileState len tung dong bang
+    licenseReconcileState() thuan tuy voi bo quy tac active; zod schema nhan needsReconcile.
+  - Cot reconcile (id moi append sau licenses trong IMPORT_COLUMN_IDS — khong xep lai vi cau hinh nguoi
+    dung tham chieu id): header + body render ReconcileStateBadge voi row + activeRule.
+  - Bo loc: state filterNeedsReconcile khoi tao tu URL needsReconcile=1; chay qua sessionFilters vao
+    baseFilterInputs/pageResetKey; server search them param needsReconcile=1; client filter dung context
+    reconcileStateOf dong goi rowReconcileState(row, activeRule); chip "Can doi chieu lai" trong panel.
+  - The tom tat: overview dem so to stale (bo qua hang xoa mem khi khong xem), chi hien the khi count > 0,
+    actionKey needsReconcile; ImportListTab noi onToggle vao onFilterNeedsReconcileChange.
+  - activeRule di tu controller (rules) qua sync bundle (spread props, khong can sua bundle) xuong
+    workflowSession roi overview (activeRule) va qua resultsSurface xuong resultRows + resultsController.
+  - loadSavedRows khong co preserveFilters thi reset filterNeedsReconcile cung cac filter khac.
+- Verify:
+  - tests/useDataImporterSessionController.test.jsx 6/6 (2 test URL needsReconcile).
+  - tests/useDataImporterSavedSession.test.jsx 7/7 (preserveFilters giu filter / khong co thi reset).
+  - tests/useDataImporterOverview.reconcile.test.jsx 3/3 (an the khi khong stale / hien count dung /
+    khong dem hang xoa mem).
+  - tests/importWorkspace.listTab.test.tsx 14/14 (toggle filter qua cardActions; khach chi xem van thay).
+  - tests/reconcileState.test.js + reconcileStateBadge.test.jsx 16/16 (tu checkpoint).
+  - tests/declSearch.test.js + server-v4 declarationSearchNeedsReconcile 10/10 (tu checkpoint).
+  - Regression batch 120 file / 1531 test: luc dau 3 fail do exact-match contract moi (needsReconcile
+    trong summaryStats, normalizedFilters, pageResetKey) — da cap nhat 2 file test cu theo hop dong moi,
+    sau do 7/7 xanh khi chay lai; 1528 test con lai xanh nguyen.
+  - pnpm run typecheck:frontend exit 0.
+  - pnpm lint exit 0 (0 error, 22 warning fast-refresh co san tu truoc o file khac).
+- Quyet dinh ky thuat:
+  - Test wiring viet sau cai dat (vi wiring da hoan tat trong cung luot truoc khi test duoc bo sung) —
+    khac voi thu tu red-first cua cac slice truoc; bu lai bang regression batch rong 120 file.
+  - importLicenseRules tai dung trong declarationsRoutes de tinh state server-side; neu sau nay nhieu
+    noi can thi tach loader dung chung.
+  - Cot reconcile hien mac dinh voi moi vai tro (khong gate) dung test row 8 cua bang test.
+- Mo: chua co cong cu "Doi chieu lai ky nay" tren UI (task C2); filter preset chua luu needsReconcile
+  (presets van hoat dong nhu cu, khong regression).
+
 ## 2026-12-02 - B5 done (bead cng-6y3v.8)
 
 - Goal: sua tay giay phep thi to khai duoc dong dau 'manual' (license_rule_stamp + license_reconciled_at)

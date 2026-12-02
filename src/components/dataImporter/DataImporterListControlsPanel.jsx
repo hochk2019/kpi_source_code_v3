@@ -94,6 +94,13 @@ export default function DataImporterListControlsPanel({
       onRemove: () => qf.onFilterNoTeamChange?.(false),
     });
   }
+  if (qf.filterNeedsReconcile) {
+    chips.push({
+      id: "needsReconcile",
+      label: "Cần đối chiếu lại",
+      onRemove: () => qf.onFilterNeedsReconcileChange?.(false),
+    });
+  }
   if (qf.coFilterActive) {
     chips.push({
       id: "co",

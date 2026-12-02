@@ -1,5 +1,6 @@
 export default function createDataImporterResultsProps({
   pageRows = [],
+  activeRule = null,
   hiddenColumns = new Set(),
   selectionEnabled = false,
   selectedKeys = [],
@@ -48,6 +49,7 @@ export default function createDataImporterResultsProps({
 }) {
   const sharedResultsProps = {
     pageRows,
+    activeRule,
     hiddenColumns,
     selectionEnabled,
     selectedKeys,

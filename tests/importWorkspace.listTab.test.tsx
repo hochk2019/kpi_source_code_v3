@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const hoisted = vi.hoisted(() => ({
   container: {} as Record<string, unknown>,
   refresh: vi.fn(),
+  summaryCardsProps: null as Record<string, unknown> | null,
 }));
 
 vi.mock('@/lib/store.js', () => ({
@@ -18,7 +19,12 @@ vi.mock('@/components/dataImporter/DataImporterColumnConfigDialog.jsx', () => ({
 vi.mock('@/components/dataImporter/DataImporterDeletedRowsDialog.jsx', () => ({ default: () => null }));
 vi.mock('@/components/dataImporter/DataImporterDuplicateDiffDialog.jsx', () => ({ default: () => null }));
 vi.mock('@/components/dataImporter/DataImporterDuplicateReviewDialog.jsx', () => ({ default: () => null }));
-vi.mock('@/components/dataImporter/DataImporterSummaryCards.jsx', () => ({ default: () => null }));
+vi.mock('@/components/dataImporter/DataImporterSummaryCards.jsx', () => ({
+  default: (props: Record<string, unknown>) => {
+    hoisted.summaryCardsProps = props;
+    return null;
+  },
+}));
 vi.mock('@/components/dataImporter/DataImporterUpdatedRowsBanner.jsx', () => ({ default: () => null }));
 vi.mock('@/components/dataImporter/DataImporterResultsPanel.jsx', () => ({ default: () => null }));
 vi.mock('@/components/dataImporter/DataImporterDuplicateWorkflowControls.jsx', () => ({
@@ -172,5 +178,44 @@ describe('ImportListTab', () => {
     hoisted.container = makeContainer({ canViewSavedRows: false, onOpenDeletedList: vi.fn() });
     render(<ImportListTab legacyProps={{}} refreshToken={0} />);
     expect(screen.queryByTestId('deleted-list-trigger')).toBeNull();
+  });
+
+  describe('the Can doi chieu lai (C1)', () => {
+    it('needsReconcile bat/tat filter qua cardActions', () => {
+      const onFilterNeedsReconcileChange = vi.fn();
+      hoisted.container = makeContainer({
+        listControlsPanelProps: {
+          mode: 'saved',
+          total: 3,
+          queryFilterControlsProps: { filterNeedsReconcile: true, onFilterNeedsReconcileChange },
+        },
+      });
+      render(<ImportListTab legacyProps={{}} refreshToken={0} />);
+      const props = hoisted.summaryCardsProps as {
+        cardActions?: { needsReconcile?: { active: boolean; onToggle: (v: boolean) => void } };
+      } | null;
+      expect(props?.cardActions?.needsReconcile?.active).toBe(true);
+      props?.cardActions?.needsReconcile?.onToggle(false);
+      expect(onFilterNeedsReconcileChange).toHaveBeenCalledWith(false);
+    });
+
+    it('khach chi xem: cot va bo loc van hien, khong co cong cu doi chieu', () => {
+      const onFilterNeedsReconcileChange = vi.fn();
+      hoisted.container = makeContainer({
+        isReadOnlyForEdits: true,
+        listControlsPanelProps: {
+          mode: 'saved',
+          total: 3,
+          queryFilterControlsProps: { onFilterNeedsReconcileChange },
+        },
+      });
+      render(<ImportListTab legacyProps={{}} refreshToken={0} />);
+      const props = hoisted.summaryCardsProps as {
+        cardActions?: { needsReconcile?: { active: boolean; onToggle: (v: boolean) => void } };
+      } | null;
+      expect(props?.cardActions?.needsReconcile?.active).toBe(false);
+      props?.cardActions?.needsReconcile?.onToggle(true);
+      expect(onFilterNeedsReconcileChange).toHaveBeenCalledWith(true);
+    });
   });
 });

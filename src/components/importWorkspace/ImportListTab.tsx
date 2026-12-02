@@ -110,6 +110,10 @@ export default function ImportListTab({
       active: Boolean(queryFilter?.filterNoTeam),
       onToggle: (value: boolean) => queryFilter?.onFilterNoTeamChange?.(value),
     },
+    needsReconcile: {
+      active: Boolean(queryFilter?.filterNeedsReconcile),
+      onToggle: (value: boolean) => queryFilter?.onFilterNeedsReconcileChange?.(value),
+    },
   };
 
   // "Danh sách tờ khai đã xóa" nằm trong menu Công cụ của panel điều khiển.

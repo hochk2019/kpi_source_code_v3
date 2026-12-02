@@ -115,7 +115,7 @@ describe('server-v4 /api/v4/ui-preferences/import-columns', () => {
 
     const admin = await login(app, 'admin');
     const hideAll = await admin.put({
-      hidden: ['date', 'declaration', 'mst', 'company', 'type', 'co', 'items', 'staff', 'team', 'agency', 'status', 'licenses', 'kpi'],
+      hidden: ['date', 'declaration', 'mst', 'company', 'type', 'co', 'items', 'staff', 'team', 'agency', 'status', 'licenses', 'reconcile', 'kpi'],
     });
     expect(hideAll.status).toBe(400);
     expect(hideAll.body.error.code).toBe('at_least_one_column');

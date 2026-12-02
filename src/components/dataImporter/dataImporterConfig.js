@@ -29,6 +29,7 @@ export const IMPORT_TABLE_COLUMN_LABELS = Object.freeze({
   agency: "Đại lý",
   status: "Trạng thái",
   licenses: "Số lượng GP",
+  reconcile: "Đối chiếu",
   kpi: "KPI",
 });
 

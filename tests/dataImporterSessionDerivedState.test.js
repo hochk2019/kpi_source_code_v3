@@ -79,6 +79,7 @@ describe("buildDataImporterSessionDerivedState", () => {
       range: { from: "2026-03-01", to: "2026-03-31" },
       noStaff: true,
       noTeam: false,
+      needsReconcile: false,
       duplicate: true,
       coMode: "all",
       coMin: 5,
@@ -87,7 +88,7 @@ describe("buildDataImporterSessionDerivedState", () => {
     expect(derived.softDeletedRows).toEqual([rows[1]]);
     expect(derived.shouldUseServerSearch).toBe(true);
     expect(derived.pageResetKey).toBe(
-      "50::true::false::true::gte::5::2026-03-01::2026-03-31::0101::company a::new|reviewed::true::true",
+      "50::true::false::false::true::gte::5::2026-03-01::2026-03-31::0101::company a::new|reviewed::true::true",
     );
   });
 

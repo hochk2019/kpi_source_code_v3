@@ -1,5 +1,7 @@
 import React from "react";
 
+import ReconcileStateBadge from "@/components/dataImporter/reconcile/ReconcileStateBadge.jsx";
+
 function cx(...classes) {
   return classes.filter(Boolean).join(" ");
 }
@@ -10,6 +12,7 @@ function isEmptyValue(value) {
 
 export default function DataImporterTableBody({
   pageRows,
+  activeRule,
   totalColumns,
   hiddenColumns,
   selectionEnabled,
@@ -279,6 +282,12 @@ export default function DataImporterTableBody({
                       onChange={(event) => onChangeLicenseCount(rowKey, event.target.value)}
                     />
                   )}
+                </td>
+              ) : null}
+
+              {!hiddenColumns.has("reconcile") ? (
+                <td className="px-2 py-1 align-top" style={getColumnStyle("reconcile")}>
+                  <ReconcileStateBadge row={row} activeRule={activeRule} />
                 </td>
               ) : null}
 

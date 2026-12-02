@@ -5,6 +5,7 @@ import DataImporterTableHeader from "@/components/dataImporter/DataImporterTable
 
 export default function DataImporterTableResults({
   hiddenColumns,
+  activeRule,
   selectionEnabled,
   historyEnabled,
   updateEnabled,
@@ -73,6 +74,7 @@ export default function DataImporterTableResults({
         />
         <DataImporterTableBody
           pageRows={pageRows}
+          activeRule={activeRule}
           totalColumns={totalColumns}
           hiddenColumns={hiddenColumns}
           selectionEnabled={selectionEnabled}

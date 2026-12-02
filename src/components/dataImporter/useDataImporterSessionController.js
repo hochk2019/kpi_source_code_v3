@@ -131,6 +131,11 @@ export default function useDataImporterSessionController({
       new URLSearchParams(window.location.search).get("noStaff") === "1",
   );
   const [filterNoTeam, setFilterNoTeam] = useState(false);
+  const [filterNeedsReconcile, setFilterNeedsReconcile] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("needsReconcile") === "1",
+  );
   const [filterDuplicate11, setFilterDuplicate11] = useState(false);
   const [coFilterMode, setCoFilterMode] = useState("all");
   const [coFilterMin, setCoFilterMin] = useState(5);
@@ -235,6 +240,7 @@ export default function useDataImporterSessionController({
     searchRange,
     filterNoStaff,
     filterNoTeam,
+    filterNeedsReconcile,
     filterDuplicate11,
     coFilterMode,
     coFilterMin,
@@ -254,6 +260,7 @@ export default function useDataImporterSessionController({
     setSearchRange,
     setFilterNoStaff,
     setFilterNoTeam,
+    setFilterNeedsReconcile,
     setCoFilterMode,
     setCoFilterMin,
   });
@@ -336,6 +343,7 @@ export default function useDataImporterSessionController({
     searchRange,
     filterNoStaff,
     filterNoTeam,
+    filterNeedsReconcile,
     filterDuplicate11,
     coFilterMode,
     coFilterMin,
@@ -347,6 +355,7 @@ export default function useDataImporterSessionController({
     setSearchRange,
     setFilterNoStaff,
     setFilterNoTeam,
+    setFilterNeedsReconcile,
     setFilterDuplicate11,
     setCoFilterMode,
     setCoFilterMin,
@@ -380,6 +389,7 @@ export default function useDataImporterSessionController({
     lastSyncRunAtLabel,
   } = useDataImporterSessionSyncBundle({
     actor,
+    activeRules: rules,
     canReviewAlerts,
     canManageSync,
     hasUnsaved,
@@ -407,6 +417,7 @@ export default function useDataImporterSessionController({
     setSyncPreviewMeta,
     setFilterNoStaff,
     setFilterNoTeam,
+    setFilterNeedsReconcile,
     setFilterDuplicate11,
     setCoFilterMode,
     setCoFilterMin,

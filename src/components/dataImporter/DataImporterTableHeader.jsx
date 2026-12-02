@@ -25,6 +25,7 @@ const DATA_COLUMNS = [
   { key: "agency", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
   { key: "status", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
   { key: "licenses", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
+  { key: "reconcile", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
   { key: "kpi", frozen: false, className: "relative px-2 py-1 font-semibold text-[color:var(--ds-text-secondary)]" },
 ];
 

@@ -165,4 +165,31 @@ describe("useDataImporterSavedSession", () => {
     expect(props.setFilterNoTeam).toHaveBeenCalledWith(false);
     expect(props.setCoFilterMode).toHaveBeenCalledWith("all");
   });
+
+  describe("bo loc can doi chieu lai (C1)", () => {
+    it("khong co preserveFilters: reset filterNeedsReconcile ve false", async () => {
+      const setFilterNeedsReconcile = vi.fn();
+      const props = createProps({ setFilterNeedsReconcile });
+      const { result } = renderHook(() => useDataImporterSavedSession(props));
+
+      await act(async () => {
+        await result.current.loadSavedRows();
+      });
+
+      expect(setFilterNeedsReconcile).toHaveBeenCalledWith(false);
+    });
+
+    it("preserveFilters=true: khong reset filterNeedsReconcile", async () => {
+      const setFilterNeedsReconcile = vi.fn();
+      const props = createProps({ setFilterNeedsReconcile });
+      const { result } = renderHook(() => useDataImporterSavedSession(props));
+
+      await act(async () => {
+        await result.current.loadSavedRows({ preserveFilters: true });
+      });
+
+      expect(setFilterNeedsReconcile).not.toHaveBeenCalled();
+    });
+  });
+
 });
