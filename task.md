@@ -1,3 +1,11 @@
+## 2026-12-03 — Spec 1 kpi-reconcile-and-rules: task B1 xong (cng-6y3v.4)
+
+- Done: module phân lớp thuần licenseReconcilePlan.ts — classifyLicenseReconcile phân mỗi tờ khai ứng viên vào đúng 1 lớp (willChange / willStamp / skippedNoSource / skippedReviewed / skippedManual / skippedBeforeApplyFrom / alreadyCurrent) theo bảng 6 luật design 4.1; test 15 ca xanh (đủ 13 dòng bảng 4.1 + tổng các lớp = số ứng viên trong danh sách hỗn hợp 20 tờ + willChange giữ thứ tự đầu vào).
+- Verify: vitest 15/15 (đỏ đúng trước khi implement); typecheck:server-v4 exit 0; lint:server-v4 exit 0. Không sửa file có sẵn nên không cần test:safe:all.
+- Risk: không có — module mới hoàn toàn, chưa có ai gọi (B2 mới nối vào store/service/routes).
+- Decision: không có quyết định mới; so mã loại trừ "như tập hợp" theo đúng chữ design (không chuẩn hóa lại mã đã lưu vì cả hai phía đều ra từ cùng đường chuẩn hóa).
+- Next: task B2 (HIGH) — postgresLicenseReconcileStore + licenseReconcileService + licenseReconcileRoutes theo design 4.2/4.3/4.4; nên mở phiên mới vì đây là task nặng nhất nhóm B.
+
 ## 2026-12-03 — Spec 1 kpi-reconcile-and-rules: task A3 xong (cng-6y3v.3)
 
 - Done: migration 018 thêm cột license_reconciled_at + license_rule_stamp (kèm index partial) vào bảng declarations; reader postgresDeclarationAsyncReader đọc 2 cột và map ra licenseRuleStamp / licenseReconciledAt / licenseReconciled (true khi stamp khác rỗng); test migration (45/45) và test reader (7/7) đều xanh; migration chạy 2 lần trên stack thử không lỗi (lần 2 appliedCount 0); API trả dòng có key licenseRuleStamp. Chuỗi đọc toàn spread nên không phải sửa thêm file nào khác.
