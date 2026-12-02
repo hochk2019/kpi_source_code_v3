@@ -57,6 +57,8 @@ const importSearchFilterSchema = z.object({
   range: z.object({ from: z.string().optional(), to: z.string().optional() }).optional(),
   noStaff: z.union([z.boolean(), z.string()]).optional(),
   filterNoStaff: z.union([z.boolean(), z.string()]).optional(),
+  needsReconcile: z.union([z.boolean(), z.string()]).optional(),
+  filterNeedsReconcile: z.union([z.boolean(), z.string()]).optional(),
   noTeam: z.union([z.boolean(), z.string()]).optional(),
   filterNoTeam: z.union([z.boolean(), z.string()]).optional(),
   duplicate: z.union([z.boolean(), z.string()]).optional(),

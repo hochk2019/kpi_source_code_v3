@@ -286,6 +286,12 @@ function prepareFilters(rawFilters = {}) {
 
       parseBooleanInput(rawFilters.filterNoStaff),
 
+    needsReconcile:
+
+      parseBooleanInput(rawFilters.needsReconcile) ||
+
+      parseBooleanInput(rawFilters.filterNeedsReconcile),
+
     noTeam:
 
       parseBooleanInput(rawFilters.noTeam) ||
@@ -392,6 +398,8 @@ export function normalizeDeclSearchFilters(rawFilters = {}) {
     },
 
     noStaff: normalized.noStaff,
+
+    needsReconcile: normalized.needsReconcile,
 
     noTeam: normalized.noTeam,
 
@@ -562,6 +570,23 @@ export function filterDeclRows(rows, rawFilters = {}, context = {}) {
       const staff = normalizeWhitespace(row.nhan_vien ?? "");
 
       if (staff) {
+
+        continue;
+
+      }
+
+    }
+
+
+    if (filters.needsReconcile) {
+
+      const reconcileState = context.reconcileStateOf
+
+        ? context.reconcileStateOf(row)
+
+        : row.licenseReconcileState;
+
+      if (reconcileState !== "stale") {
 
         continue;
 

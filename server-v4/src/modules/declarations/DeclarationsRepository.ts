@@ -1,4 +1,5 @@
 import type { DeclarationAsyncReader } from './declarationAsyncReader.js';
+import { licenseReconcileState } from '../../../../packages/domain/src/licenseReconcile.js';
 import {
   normalizeDeclarationNumber,
   normalizeMst,
@@ -36,6 +37,7 @@ type DeclarationSearchFilters = {
   rangeFrom: string;
   rangeTo: string;
   noStaff: boolean;
+  needsReconcile: boolean;
   noTeam: boolean;
   duplicate: boolean;
   coMode: 'all' | 'has' | 'min';
@@ -43,8 +45,43 @@ type DeclarationSearchFilters = {
   includeDeleted: boolean;
 };
 
+export type DeclarationLicenseRulesLookup = {
+  load(): Promise<{ stamp: string; applyFrom?: string | null } | null>;
+};
+
 export class DeclarationsRepository {
-  constructor(private readonly reader: DeclarationAsyncReader) {}
+  constructor(
+    private readonly reader: DeclarationAsyncReader,
+    private readonly licenseRules?: DeclarationLicenseRulesLookup,
+  ) {}
+
+  // Gắn trạng thái đối chiếu lên từng dòng một lần mỗi lượt search (design 4.5);
+  // không có bộ nạp quy tắc (SQLite) thì bỏ qua — dòng không mang trường trạng thái.
+  private async attachLicenseReconcileState(rows: DeclarationRecord[]): Promise<DeclarationRecord[]> {
+    if (!this.licenseRules) {
+      return rows;
+    }
+    let activeStamp = '';
+    let activeApplyFrom = '';
+    try {
+      const active = await this.licenseRules.load();
+      activeStamp = active?.stamp ?? '';
+      activeApplyFrom = active?.applyFrom ?? '';
+    } catch {
+      // Bộ quy tắc không đọc được: xem như không có quy tắc áp dụng (design 4.5, null → activeStamp '').
+    }
+    return rows.map((row) => ({
+      ...row,
+      licenseReconcileState: licenseReconcileState({
+        sourceCount: Array.isArray(row.licenseSourceCodes) ? row.licenseSourceCodes.length : 0,
+        stamp: typeof row.licenseRuleStamp === 'string' ? row.licenseRuleStamp : '',
+        activeStamp,
+        activeApplyFrom,
+        reviewed: row.reviewed === true,
+        declaredAt: typeof row.date === 'string' ? row.date : '',
+      }),
+    }));
+  }
 
   async listDeclarations(filters: DeclarationFilters = {}): Promise<DeclarationRecord[]> {
     const raw = await this.reader.readDeclarationRows();
@@ -97,7 +134,8 @@ export class DeclarationsRepository {
       ? raw.map((row, index) => sanitizeDeclaration(row, index)).filter((row): row is DeclarationRecord => Boolean(row))
       : [];
 
-    return filterDeclRows(sanitized, rawFilters) as DeclarationRecord[];
+    const withState = await this.attachLicenseReconcileState(sanitized);
+    return filterDeclRows(withState, rawFilters) as DeclarationRecord[];
   }
 
   async readDeclarationByIdentifier(identifier: string): Promise<DeclarationRecord | null> {
@@ -343,6 +381,11 @@ function filterDeclRows(rows: DeclarationRecord[], rawFilters: unknown): Declara
       return false;
     }
 
+    // C1: trạng thái được gắn trong searchDeclarations trước khi lọc; dòng không mang trường (SQLite) không khớp.
+    if (filters.needsReconcile && row.licenseReconcileState !== 'stale') {
+      return false;
+    }
+
     if (filters.noTeam && normalizeStr(row.team ?? row.to_doi ?? row.bo_phan)) {
       return false;
     }
@@ -393,6 +436,7 @@ function prepareSearchFilters(rawFilters: unknown): DeclarationSearchFilters {
     rangeFrom: normalizeDateInput(range.from ?? filters.from),
     rangeTo: normalizeDateInput(range.to ?? filters.to),
     noStaff: parseBooleanInput(filters.noStaff) || parseBooleanInput(filters.filterNoStaff),
+    needsReconcile: parseBooleanInput(filters.needsReconcile) || parseBooleanInput(filters.filterNeedsReconcile),
     noTeam: parseBooleanInput(filters.noTeam) || parseBooleanInput(filters.filterNoTeam),
     duplicate: parseBooleanInput(filters.duplicate) || parseBooleanInput(filters.filterDuplicate11),
     coMode,

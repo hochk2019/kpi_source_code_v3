@@ -154,7 +154,10 @@ export function buildDeclarationsRouter(
 ): Router {
   const router = express.Router();
   const lifecycleStore = options.lifecycleStore ?? createNoopDeclarationLifecycleStore();
-  const repository = new DeclarationsRepository(reader);
+  // C1: bộ nạp quy tắc áp dụng — repository dùng để gắn licenseReconcileState lên dòng search (design 4.5);
+  // không có reader (SQLite) thì dòng không mang trường trạng thái.
+  const importLicenseRules = options.kpiRulesReader ? createImportLicenseRules(options.kpiRulesReader) : undefined;
+  const repository = new DeclarationsRepository(reader, importLicenseRules);
   const service = new DeclarationsService(repository, store);
   const ecusFetchRunner =
     options.ecusImportRunner ?? options.coDiscrepancyRunner ?? createDefaultCoDiscrepancyRunner(reader);
@@ -182,7 +185,6 @@ export function buildDeclarationsRouter(
     options.licenseReconcileStore && options.kpiRulesReader
       ? new LicenseReconcileService(options.licenseReconcileStore, createImportLicenseRules(options.kpiRulesReader))
       : undefined;
-  const importLicenseRules = options.kpiRulesReader ? createImportLicenseRules(options.kpiRulesReader) : undefined;
   const importService = new DeclarationsImportService(
     repository,
     store,
