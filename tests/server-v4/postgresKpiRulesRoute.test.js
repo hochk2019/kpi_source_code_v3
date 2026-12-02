@@ -479,3 +479,77 @@ describe("KPI rules catalog (v4-save-paths 6.8)", () => {
     expect(routes).toEqual(expect.arrayContaining(["POST /sets", "PUT /sets/:ruleId", "DELETE /sets/:ruleId", "POST /collection/restore"]));
   });
 });
+
+// spec kpi-reconcile-and-rules B4 (design 5.3): xem trước đối chiếu theo bản nháp bộ quy tắc — chỉ đọc,
+// dùng chính nháp làm bộ quy tắc với dấu 'draft', phạm vi từ ngày áp dụng của nháp.
+describe("reconcile-preview route (spec kpi-reconcile-and-rules B4)", () => {
+  function buildAppWithReconcile() {
+    const store = createMemoryKpiRulesStore({ version: 2, activeId: "rule-v2", sets: [{ id: "rule-v2", name: "Rule v2" }] });
+    const reader = { ...createKpiRulesReaderStub(), readRuleCollection: vi.fn(async () => clone(store.state.collection)) };
+    const licenseReconcileStore = {
+      readCandidates: vi.fn(async () => []),
+      applyChanges: vi.fn(async () => ({ changed: 0, stamped: 0 })),
+      markManual: vi.fn(async () => 0),
+    };
+    const authStore = createAuthStore([
+      createAccount({ username: "manager", role: MANAGER_ROLE, name: "Manager User" }),
+      createAccount({ username: "staff", role: DEFAULT_ROLE, name: "Staff User" }),
+    ]);
+    const app = buildV4App({
+      modules: [kpiRulesModule],
+      persistence: {
+        mode: "postgres",
+        sourceKind: "relational-store",
+        kpiRulesReader: reader,
+        kpiRulesStore: store,
+        authStore,
+        licenseReconcileStore,
+        dispose: async () => {},
+      },
+    });
+    return { app, licenseReconcileStore };
+  }
+
+  const draftBody = {
+    ruleSet: {
+      id: "rule-v2",
+      name: "Nháp thử",
+      applyFrom: "2026-11-01",
+      groups: {},
+      license: { defaultPoints: 1, codePoints: [], exclude: { codes: ["ZZT1"], agencies: [] } },
+      bonuses: {},
+    },
+  };
+
+  it("POST reconcile-preview với bản nháp: 200, dùng applyFrom của nháp, không ghi gì", async () => {
+    const { app, licenseReconcileStore } = buildAppWithReconcile();
+
+    const response = await request(app)
+      .post("/api/v4/kpi-rules/sets/rule-v2/reconcile-preview")
+      .set(sessionHeaders("session-manager"))
+      .send(draftBody);
+
+    expect(response.status).toBe(200);
+    expect(licenseReconcileStore.readCandidates).toHaveBeenCalledWith(
+      { kind: "from", from: "2026-11-01" },
+      expect.objectContaining({ limit: expect.any(Number) }),
+    );
+    expect(licenseReconcileStore.applyChanges).not.toHaveBeenCalled();
+    expect(response.body.data).toMatchObject({
+      willChange: 0,
+      summary: expect.objectContaining({ ruleStamp: "draft", failed: null }),
+    });
+  });
+
+  it("không có quyền sửa quy tắc: 403 và không đọc ứng viên", async () => {
+    const { app, licenseReconcileStore } = buildAppWithReconcile();
+
+    const response = await request(app)
+      .post("/api/v4/kpi-rules/sets/rule-v2/reconcile-preview")
+      .set(sessionHeaders("session-staff"))
+      .send(draftBody);
+
+    expect(response.status).toBe(403);
+    expect(licenseReconcileStore.readCandidates).not.toHaveBeenCalled();
+  });
+});

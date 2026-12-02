@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { KpiRulesService } from '../../server-v4/src/modules/kpi-rules/kpiRulesService.ts';
 import { createMemoryKpiRulesStore } from '../helpers/kpiRulesMemoryStore.js';
@@ -104,5 +104,94 @@ describe('KpiRulesService ghi bộ quy tắc', () => {
     await expect(setup({ withHistory: false }).service.listHistory({ limit: 20 })).rejects.toMatchObject({
       statusCode: 501, code: 'persistence_unsupported', message: 'Chế độ lưu dự phòng (SQLite) chưa lưu lịch sử quy tắc.',
     });
+  });
+});
+
+// spec kpi-reconcile-and-rules B4 (design 5.3): lưu/kích hoạt/khôi phục bộ đang áp dụng thì gọi callback
+// đối chiếu sau khi giao dịch đã ghi xong; kết quả nằm trong trường licenseReconcile của phản hồi.
+describe('KpiRulesService afterActiveRuleChange (B4)', () => {
+  const SUMMARY = {
+    checked: 10, changed: 2, stamped: 3, skippedNoSource: 4, skippedReviewed: 1,
+    skippedManual: 0, skippedBeforeApplyFrom: 0, alreadyCurrent: 0,
+    ruleStamp: 'rule-v2@2026-12-01', ruleSetName: 'Rule v2', failed: null,
+  };
+
+  function setupWithCallback(callback) {
+    const store = createMemoryKpiRulesStore(seed());
+    const repository = { getRuleCollection: async () => store.state.collection };
+    const service = new KpiRulesService(repository, store, callback);
+    return { store, service };
+  }
+
+  it('lưu bộ đang áp dụng: callback gọi đúng một lần sau khi ghi, licenseReconcile là kết quả của nó', async () => {
+    const seen = [];
+    const afterActiveRuleChange = vi.fn(async ({ actor }) => {
+      seen.push({ actor, versionNow: store.state.collection.sets.find((entry) => entry.id === 'rule-v2').version });
+      return SUMMARY;
+    });
+    const { store, service } = setupWithCallback(afterActiveRuleChange);
+
+    const result = await service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2') });
+
+    expect(afterActiveRuleChange).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual([{ actor: 'admin', versionNow: 4 }]);
+    expect(result.licenseReconcile).toEqual(SUMMARY);
+    expect(result.ruleSet).toMatchObject({ id: 'rule-v2', version: 4 });
+  });
+
+  it('lưu bộ KHÔNG áp dụng: callback không gọi, licenseReconcile null', async () => {
+    const afterActiveRuleChange = vi.fn(async () => SUMMARY);
+    const { service } = setupWithCallback(afterActiveRuleChange);
+
+    const result = await service.saveRuleSet(MANAGER, 'rule-x', { ruleSet: set('rule-x', 'Rule X') });
+
+    expect(afterActiveRuleChange).not.toHaveBeenCalled();
+    expect(result.licenseReconcile).toBeNull();
+  });
+
+  it('kích hoạt: callback gọi đúng một lần', async () => {
+    const afterActiveRuleChange = vi.fn(async () => SUMMARY);
+    const { service } = setupWithCallback(afterActiveRuleChange);
+
+    const result = await service.activateRuleSet(MANAGER, 'rule-x');
+
+    expect(afterActiveRuleChange).toHaveBeenCalledTimes(1);
+    expect(afterActiveRuleChange).toHaveBeenCalledWith({ actor: 'admin' });
+    expect(result.licenseReconcile).toEqual(SUMMARY);
+  });
+
+  it('callback ném lỗi: việc lưu vẫn thành công, licenseReconcile.failed là câu tiếng Việt', async () => {
+    const afterActiveRuleChange = vi.fn(async () => { throw new Error('reconcile store down'); });
+    const { store, service } = setupWithCallback(afterActiveRuleChange);
+
+    const result = await service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2') });
+
+    expect(result.ruleSet).toMatchObject({ id: 'rule-v2', version: 4 });
+    expect(store.state.collection.sets.find((entry) => entry.id === 'rule-v2').version).toBe(4);
+    expect(typeof result.licenseReconcile.failed).toBe('string');
+    expect(result.licenseReconcile.failed.length).toBeGreaterThan(0);
+    expect(result.licenseReconcile.failed).not.toBe('reconcile store down');
+  });
+
+  it('khôi phục toàn bộ: callback gọi đúng một lần', async () => {
+    const afterActiveRuleChange = vi.fn(async () => SUMMARY);
+    const { service } = setupWithCallback(afterActiveRuleChange);
+
+    const result = await service.restoreCollection(MANAGER, { collection: { activeId: 'a', sets: [set('a', 'A')] } });
+
+    expect(afterActiveRuleChange).toHaveBeenCalledTimes(1);
+    expect(result.licenseReconcile).toEqual(SUMMARY);
+  });
+
+  it('thêm bộ mới và xóa bộ: callback không gọi', async () => {
+    const afterActiveRuleChange = vi.fn(async () => SUMMARY);
+    const { service } = setupWithCallback(afterActiveRuleChange);
+
+    const created = await service.createRuleSet(MANAGER, { ruleSet: set('rule-new', 'Mới'), setAsDefault: true });
+    const deleted = await service.deleteRuleSet(MANAGER, 'rule-v2', {});
+
+    expect(afterActiveRuleChange).not.toHaveBeenCalled();
+    expect(created.licenseReconcile).toBeNull();
+    expect(deleted.licenseReconcile).toBeNull();
   });
 });

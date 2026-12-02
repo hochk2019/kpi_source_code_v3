@@ -6,7 +6,7 @@ import { firstZodIssueMessage } from '../../http/zodErrorMessage.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
 import { isPublicViewerRequest, publicViewerActor } from '../auth/publicViewer.js';
-import { KpiRulesHttpError, KpiRulesService } from './kpiRulesService.js';
+import { KpiRulesHttpError, KpiRulesService, type KpiRulesLicenseReconcileDeps } from './kpiRulesService.js';
 import type { KpiRulesActor } from './kpiRulesStore.js';
 import {
   createRuleSetBodySchema as createRuleSetWriteBodySchema,
@@ -92,10 +92,15 @@ const createRuleSetBodySchema = z.object({
     .optional(),
 });
 
+const reconcilePreviewBodySchema = z.object({
+  ruleSet: z.object({}).passthrough(),
+});
+
 export class KpiRulesController extends BaseController {
   constructor(
     private readonly kpiRulesService: KpiRulesService,
     private readonly authStore?: AuthStore,
+    private readonly licenseReconcile?: Pick<KpiRulesLicenseReconcileDeps, 'previewDraftRuleSet'>,
   ) {
     super();
   }
@@ -169,6 +174,23 @@ export class KpiRulesController extends BaseController {
       this.handleSuccess(res, await this.kpiRulesService.restoreCollection(actor, body as never));
     } catch (error) {
       this.handleRulesError(error, res, 'restore KPI rule collection');
+    }
+  }
+
+  /** design 5.3: xem trước đối chiếu theo bản nháp — chỉ đọc, nhưng cần cùng quyền với sửa quy tắc. */
+  async reconcilePreview(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      if (!actor.permissions.rulesEdit && !actor.permissions.accountManage) {
+        throw new KpiRulesHttpError(403, 'forbidden', 'Bạn không có quyền quản lý bộ quy tắc KPI.');
+      }
+      if (!this.licenseReconcile) {
+        throw new KpiRulesHttpError(501, 'not_supported', 'Chế độ lưu dự phòng (SQLite) chưa đối chiếu giấy phép trên máy chủ.');
+      }
+      const body = parseOrInvalidRequest(reconcilePreviewBodySchema, req.body ?? {});
+      this.handleSuccess(res, await this.licenseReconcile.previewDraftRuleSet(body.ruleSet as never));
+    } catch (error) {
+      this.handleRulesError(error, res, 'preview license reconcile');
     }
   }
 

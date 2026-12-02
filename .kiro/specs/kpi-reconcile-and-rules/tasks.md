@@ -214,7 +214,7 @@ counts before and after.
   - Verify: `pnpm exec vitest run tests/server-v4/declarationsImportPlan.test.ts <service test files> --environment node --maxWorkers=2`;
     `pnpm run typecheck:server-v4`; `pnpm test:safe:server`.
 
-- [ ] **B4 Saving the active rule set reconciles** (R3.3, F5). Difficulty MEDIUM.
+- [x] **B4 Saving the active rule set reconciles** (R3.3, F5). Difficulty MEDIUM.
   - Files: edit `server-v4/src/modules/kpi-rules/kpiRulesService.ts`, `kpiRulesRoutes.ts`,
     `KpiRulesController.ts`, `server-v4/src/app/build-v4-app.ts`; edit
     `tests/server-v4/kpiRulesService.test.js`, `tests/server-v4/postgresKpiRulesRoute.test.js`.

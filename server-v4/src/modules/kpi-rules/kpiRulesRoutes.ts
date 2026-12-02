@@ -9,7 +9,7 @@ import { KpiRulesController } from './KpiRulesController.js';
 import { KpiRulesRepository } from './KpiRulesRepository.js';
 import type { KpiRulesAsyncReader } from './kpiRulesAsyncReader.js';
 import { createNoopKpiRulesStore } from './noopKpiRulesStore.js';
-import { KpiRulesService } from './kpiRulesService.js';
+import { KpiRulesService, type KpiRulesLicenseReconcileDeps } from './kpiRulesService.js';
 import type { KpiRulesStore } from './kpiRulesStore.js';
 
 export type KpiRulesRuntime = {
@@ -31,11 +31,12 @@ export function buildKpiRulesRouter(
   store?: KpiRulesStore,
   authStore?: AuthStore,
   runtime?: KpiRulesRuntime,
+  licenseReconcile?: KpiRulesLicenseReconcileDeps,
 ): Router {
   const router = express.Router();
   const repository = new KpiRulesRepository(reader);
-  const service = new KpiRulesService(repository, store ?? createNoopKpiRulesStore());
-  const controller = new KpiRulesController(service, authStore);
+  const service = new KpiRulesService(repository, store ?? createNoopKpiRulesStore(), licenseReconcile?.afterActiveRuleChange);
+  const controller = new KpiRulesController(service, authStore, licenseReconcile);
 
   router.get('/__meta', (_req, res) => {
     res.json({ ok: true, module: domainModule });
@@ -57,6 +58,8 @@ export function buildKpiRulesRouter(
 
   // Các đường cố định khai báo trước `/:ruleSetId/...`.
   router.post('/sets', (req, res) => void controller.createSet(req, res));
+  // design 5.3: xem trước đối chiếu theo bản nháp; đăng ký trước PUT /sets/:ruleId.
+  router.post('/sets/:ruleId/reconcile-preview', (req, res) => void controller.reconcilePreview(req, res));
   router.put('/sets/:ruleId', (req, res) => void controller.saveSet(req, res));
   router.delete('/sets/:ruleId', (req, res) => void controller.deleteSet(req, res));
   router.post('/collection/restore', (req, res) => void controller.restoreCollection(req, res));

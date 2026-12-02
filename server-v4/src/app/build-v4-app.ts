@@ -16,6 +16,9 @@ import {
 import { buildSharedSyncRouter } from './shared-sync/sharedSyncRoutes.js';
 import { buildDataHealthRouter } from '../modules/data-health/dataHealthRoutes.js';
 import { buildDeclarationsRouter } from '../modules/declarations/declarationsRoutes.js';
+import { createImportLicenseRules } from '../modules/declarations/importLicenseRules.js';
+import { LicenseReconcileService } from '../modules/declarations/licenseReconcileService.js';
+import type { KpiRuleSet } from '../modules/kpi-rules/kpiRuleDefaults.js';
 import { buildDuplicatePolicyRouter } from '../modules/duplicate-policy/duplicatePolicyRoutes.js';
 import {
   buildFilterPresetsRouter,
@@ -257,12 +260,30 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     }
 
     if (domainModule.id === 'kpi-rules') {
+      // design 5.3 (spec kpi-reconcile-and-rules B4): khi chạy PostgreSQL, lưu/kích hoạt/khôi phục bộ quy tắc
+      // đang áp dụng tự đối chiếu giấy phép, và route reconcile-preview xem trước theo bản nháp.
+      let licenseReconcile;
+      if (persistence.licenseReconcileStore) {
+        const reconcileStore = persistence.licenseReconcileStore;
+        const reconcileService = new LicenseReconcileService(reconcileStore, createImportLicenseRules(persistence.kpiRulesReader));
+        licenseReconcile = {
+          afterActiveRuleChange: (input: { actor: string }) => reconcileService.reconcileForRuleChange(input),
+          previewDraftRuleSet: async (draft: KpiRuleSet) => {
+            const applyFrom = typeof draft?.applyFrom === 'string' ? draft.applyFrom : '';
+            const draftService = new LicenseReconcileService(reconcileStore, {
+              load: async () => ({ ruleSet: draft, stamp: 'draft', applyFrom }),
+            });
+            return draftService.preview({ kind: 'from', from: applyFrom || null }, { mode: 'rule_change' });
+          },
+        };
+      }
       const kpiRulesRouter = buildKpiRulesRouter(
         domainModule,
         persistence.kpiRulesReader,
         persistence.kpiRulesStore,
         persistence.authStore,
         options.kpiRules,
+        licenseReconcile,
       );
       app.use(domainModule.basePath, kpiRulesRouter);
       // Legacy alias: frontend calls /api/v4/rules/history (basePath mismatch)

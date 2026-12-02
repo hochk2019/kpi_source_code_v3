@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import type { ReconcileSummary } from '../declarations/licenseReconcileService.js';
 import { toIsoDate } from '../../legacy/legacy-normalizers.js';
 import { KpiRulesRepository } from './KpiRulesRepository.js';
 import {
@@ -41,7 +42,39 @@ export class KpiRulesHttpError extends Error {
   }
 }
 
-export type KpiRulesWriteResponse = { collection: StoredRuleCollection; ruleSet?: StoredRuleSet };
+export type KpiRulesWriteResponse = {
+  collection: StoredRuleCollection;
+  ruleSet?: StoredRuleSet;
+  licenseReconcile?: ReconcileSummary | null;
+};
+
+export type AfterActiveRuleChange = (input: { actor: string }) => Promise<ReconcileSummary>;
+
+// design 5.3: hai khả năng mà tầng nối dây (build-v4-app) cấp cho module kpi-rules khi chạy PostgreSQL.
+export type LicenseReconcilePreviewResult = { summary: ReconcileSummary; sample: unknown[]; willChange: number };
+export type KpiRulesLicenseReconcileDeps = {
+  afterActiveRuleChange: AfterActiveRuleChange;
+  previewDraftRuleSet: (draft: KpiRuleSet) => Promise<LicenseReconcilePreviewResult>;
+};
+
+// design 5.3: callback đối chiếu tự ném lỗi (không bao giờ) vẫn được bọc — việc lưu quy tắc không bao giờ hỏng vì đối chiếu.
+const RECONCILE_AFTER_SAVE_FAILURE = 'Máy chủ gặp lỗi khi đối chiếu giấy phép.';
+
+function failedReconcileSummary(): ReconcileSummary {
+  return {
+    checked: 0,
+    changed: 0,
+    stamped: 0,
+    skippedNoSource: 0,
+    skippedReviewed: 0,
+    skippedManual: 0,
+    skippedBeforeApplyFrom: 0,
+    alreadyCurrent: 0,
+    ruleStamp: '',
+    ruleSetName: '',
+    failed: RECONCILE_AFTER_SAVE_FAILURE,
+  };
+}
 
 // Mọi lệnh ghi chạy trong một giao dịch của store (khóa, ghi trọn vẹn hoặc không ghi gì). Service không giữ
 // bản sao tập quy tắc trong bộ nhớ: đọc luôn qua nguồn đọc để khớp với GET shared-sync và chạy nhiều tiến trình.
@@ -49,7 +82,21 @@ export class KpiRulesService {
   constructor(
     private readonly repository: KpiRulesRepository,
     private readonly store: KpiRulesStore,
+    private readonly afterActiveRuleChange?: AfterActiveRuleChange,
   ) {}
+
+  /** Gọi callback đối chiếu sau khi giao dịch đã ghi xong; null khi bộ vừa ghi không phải bộ đang áp dụng. */
+  private async runReconcileAfterSave(shouldRun: boolean, actor: KpiRulesActor): Promise<ReconcileSummary | null> {
+    if (!shouldRun || !this.afterActiveRuleChange) {
+      return null;
+    }
+    try {
+      return await this.afterActiveRuleChange({ actor: actor.username });
+    } catch (error) {
+      console.error('[kpi-rules] reconcile after rule change failed', error instanceof Error ? error.message : error);
+      return failedReconcileSummary();
+    }
+  }
 
   async getRuleCollection(): Promise<KpiRulesListResponse> {
     return summarizeCollection(await this.repository.getRuleCollection());
@@ -75,14 +122,14 @@ export class KpiRulesService {
   async activateRuleSet(
     actor: KpiRulesActor,
     ruleSetId: string,
-  ): Promise<KpiRulesListResponse & { collection: StoredRuleCollection }> {
+  ): Promise<KpiRulesListResponse & { collection: StoredRuleCollection; licenseReconcile?: ReconcileSummary | null }> {
     this.requireRulesManage(actor);
     const normalizedId = `${ruleSetId ?? ''}`.trim();
     if (!normalizedId) {
       throw new KpiRulesHttpError(400, 'invalid_request', 'Thiếu bộ quy tắc KPI cần kích hoạt.');
     }
 
-    return this.store.runInTransaction(async (uow) => {
+    const result = await this.store.runInTransaction(async (uow) => {
       if (!uow.collection.sets.some((entry) => entry.id === normalizedId)) {
         throw new KpiRulesHttpError(404, 'not_found', 'Không tìm thấy bộ quy tắc KPI.');
       }
@@ -92,6 +139,9 @@ export class KpiRulesService {
       const collection = await uow.readCollection();
       return { ...summarizeCollection(collection as unknown as KpiRuleCollection), collection };
     });
+    // Kích hoạt thành công nghĩa là bộ đó đang áp dụng: đối chiếu lại theo design 5.3.
+    const licenseReconcile = await this.runReconcileAfterSave(true, actor);
+    return { ...result, licenseReconcile };
   }
 
   /** Nút "Thêm bộ mới": chèn một bộ, không ghi lịch sử. */
@@ -107,7 +157,8 @@ export class KpiRulesService {
       if (input.setAsDefault) {
         await uow.setActive(plan.ruleSet.id);
       }
-      return { collection: await uow.readCollection(), ruleSet: plan.ruleSet };
+      // design 5.3: thêm bộ mới không đối chiếu, kể cả khi setAsDefault — licenseReconcile luôn null.
+      return { collection: await uow.readCollection(), ruleSet: plan.ruleSet, licenseReconcile: null };
     });
   }
 
@@ -119,7 +170,7 @@ export class KpiRulesService {
   ): Promise<KpiRulesWriteResponse> {
     this.requireRulesManage(actor);
     const now = new Date().toISOString();
-    return this.store.runInTransaction(async (uow) => {
+    const result = await this.store.runInTransaction(async (uow) => {
       const plan = planSave(uow.collection, ruleId, body, now);
       await uow.updateRuleSet(plan.ruleSet);
       if (body.setAsDefault && uow.collection.activeId !== ruleId) {
@@ -135,6 +186,10 @@ export class KpiRulesService {
       });
       return { collection: await uow.readCollection(), ruleSet: plan.ruleSet };
     });
+    // Chỉ đối chiếu khi bộ vừa lưu là bộ đang áp dụng sau ghi (kể cả khi setAsDefault vừa bật nó lên).
+    const isActive = (result.collection as unknown as KpiRuleCollection).activeId === ruleId;
+    const licenseReconcile = await this.runReconcileAfterSave(isActive, actor);
+    return { ...result, licenseReconcile };
   }
 
   async deleteRuleSet(
@@ -149,7 +204,8 @@ export class KpiRulesService {
       if (plan.nextActiveId) {
         await uow.setActive(plan.nextActiveId);
       }
-      return { collection: await uow.readCollection() };
+      // design 5.3: xóa bộ không đối chiếu — licenseReconcile luôn null.
+      return { collection: await uow.readCollection(), licenseReconcile: null };
     });
   }
 
@@ -159,7 +215,7 @@ export class KpiRulesService {
     input: { collection: { activeId: string; sets: StoredRuleSet[] } },
   ): Promise<KpiRulesWriteResponse> {
     this.requireRulesManage(actor);
-    return this.store.runInTransaction(async (uow) => {
+    const result = await this.store.runInTransaction(async (uow) => {
       const next = planRestore(input.collection);
       await uow.replaceAll(next);
       for (const entry of next.sets) {
@@ -174,6 +230,10 @@ export class KpiRulesService {
       }
       return { collection: await uow.readCollection() };
     });
+    // Khôi phục toàn bộ luôn thay bộ đang áp dụng: đối chiếu lại khi tập mới có bộ mặc định.
+    const hasActive = Boolean((result.collection as unknown as KpiRuleCollection).activeId);
+    const licenseReconcile = await this.runReconcileAfterSave(hasActive, actor);
+    return { ...result, licenseReconcile };
   }
 
   async listHistory(query: { limit: number; ruleId?: string }): Promise<RuleHistoryEntry[]> {

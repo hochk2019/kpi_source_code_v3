@@ -3,6 +3,49 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - B4 done (bead cng-6y3v.7)
+
+- Goal: luu/kich hoat/khoi phuc bo quy tac dang ap dung thi tu dong doi chieu giay phep tu ngay ap
+  dung, ket qua nam trong response; them route chi-doc xem truoc doi chieu theo ban nhap (design 5.3).
+- Files: sua kpiRulesService.ts, KpiRulesController.ts, kpiRulesRoutes.ts, build-v4-app.ts
+  + 2 file test (kpiRulesService.test.js, postgresKpiRulesRoute.test.js). Dung dung danh sach task.
+- Cai dat:
+  - KpiRulesService nhan tham so constructor thu 3 tuy chon afterActiveRuleChange. saveRuleSet goi no
+    sau khi giao dich commit, chi khi collection.activeId sau ghi trung ruleId vua luu (ke ca khi
+    setAsDefault vua bat); activateRuleSet goi mot lan sau commit; restoreCollection goi khi tap moi
+    co activeId. createRuleSet/deleteRuleSet khong goi (dung design) nhung van tra licenseReconcile:
+    null cho hop dong nhat quan. Ket qua dat trong response truong licenseReconcile; null khi khong goi.
+  - Callback duoc boc try/catch: neu no tu ném loi (ly thuyet — reconcileForRuleChange von khong nem),
+    viec luu van thanh cong va licenseReconcile.failed la cau 'May chu gap loi khi doi chieu giay phep.'
+    kem summary toan 0.
+  - Route moi POST /api/v4/kpi-rules/sets/:ruleId/reconcile-preview, body { ruleSet: <nhap> }, dang ky
+    truoc PUT /sets/:ruleId. Quyen: rulesEdit hoac accountManage (giong sua quy tac); thieu phien 401;
+    che do SQLite (khong co licenseReconcileStore) tra 501 not_supported.
+  - build-v4-app.ts: khi persistence.licenseReconcileStore ton tai, tao mot LicenseReconcileService
+    (loader quy tac active) cho afterActiveRuleChange = reconcileForRuleChange; previewDraftRuleSet tao
+    mot service tam voi loader tinh tra chinh ban nhap, dau 'draft' (khong dong nao alreadyCurrent),
+    pham vi { kind: 'from', from: draft.applyFrom || null }, mode rule_change. Module kpi-rules khong
+    import code declarations — moi noi dau tap trung o composition root.
+  - Schema body nhap long leo (z.object({}).passthrough()): nhap do UI gui la bo quy tac day du, khong
+    chat hon de tranh tu choi nhap hop le khi them truong moi. Ghi nhan: khong validate noi dung nhap.
+- Test (TDD):
+  - Service: 6 test moi do truoc (chua co constructor tham so 3) roi xanh 16/16. Phat hien them hop dong
+    thieu: create/delete tra undefined thay vi null — da sra trong cung task (null khi khong goi).
+  - Route: 2 test moi do truoc (404) roi xanh. Test 200 chung minh readCandidates nhan scope
+    { kind: 'from', from: '2026-11-01' } tu applyFrom cua nhap, ruleStamp 'draft', applyChanges khong
+    bao gio duoc goi (chi doc); test 403 chung minh staff bi tu choi va khong doc ung vien.
+- Verify (output moi nhat):
+  - pnpm exec vitest run tests/server-v4/postgresKpiRulesRoute.test.js tests/server-v4/kpiRulesService.test.js
+    --environment node --maxWorkers=2 → Tests 32 passed (32).
+  - pnpm run typecheck:server-v4 → exit 0 (loi duy nhat gap luc dau: kieu tra ve activateRuleSet thieu
+    licenseReconcile — da sra ngay).
+  - pnpm run lint:server-v4 → exit 0.
+  - pnpm test:safe:server → PASS | file 153 pass, 0 fail | test 1486 pass, 0 fail, 1 skip | 71.4 s.
+- Con mo / cho task sau:
+  - Gia tri 'from' truyen nguyen dang draft.applyFrom (yyyy-mm-dd hoac ISO); design 5.3 viet dung nhu vay.
+    Neu thuc te thay lech so sanh ngay khi nghiem thu nhom E thi xu ly o do.
+  - Chua co nut UI goi reconcile-preview — viec cua nhom C/D.
+
 ## 2026-12-02 - B3 done (bead cng-6y3v.6)
 
 - Goal: nhap Excel va dong bo ECUS tu doi chieu giay phep — dong moi da dung ngay trong preview,
