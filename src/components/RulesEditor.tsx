@@ -85,18 +85,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
   });
   const testWorkspace = useRulesTestWorkspace({ data, rule });
 
-  // Cảnh báo cấu hình (R6.8): đếm mã loại hình đang dùng trong dữ liệu, không chặn việc lưu.
-  const typeCodeCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const row of data) {
-      const raw = row?.loai_hinh || row?.loaiHinh || row?.ma_loai_hinh || row?.maLoaiHinh || "";
-      const code = String(raw || "").trim().toUpperCase();
-      if (!code) continue;
-      counts.set(code, (counts.get(code) || 0) + 1);
-    }
-    return counts;
-  }, [data]);
-  const warnings = useMemo(() => findRuleWarnings(rule, typeCodeCounts), [rule, typeCodeCounts]);
+
 
   const [mainTab, setMainTab] = useState<"active" | "history" | "test">("active");
 
@@ -106,6 +95,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     licenseConfig,
     licenseOptions,
     agencyOptions,
+    systemAgencyKeys,
     handleCodesChange,
     handleGroupNumber,
     handleLicenseChange,
@@ -117,6 +107,18 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     agencyCatalogItems: agencyCatalog.items,
     updateRule,
   });
+  // Cảnh báo cấu hình (R6.8): đếm mã loại hình đang dùng trong dữ liệu, không chặn việc lưu.
+  const typeCodeCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of data) {
+      const raw = row?.loai_hinh || row?.loaiHinh || row?.ma_loai_hinh || row?.maLoaiHinh || "";
+      const code = String(raw || "").trim().toUpperCase();
+      if (!code) continue;
+      counts.set(code, (counts.get(code) || 0) + 1);
+    }
+    return counts;
+  }, [data]);
+  const warnings = useMemo(() => findRuleWarnings(rule, typeCodeCounts, systemAgencyKeys), [rule, typeCodeCounts, systemAgencyKeys]);
 
   const tabs = [
     { id: "active", label: "Đang áp dụng", icon: FileText },

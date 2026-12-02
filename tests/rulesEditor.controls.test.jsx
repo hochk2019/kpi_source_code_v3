@@ -143,24 +143,26 @@ describe("RulesEditor controls", () => {
     });
   });
 
-  it("uppercase ma trong LicenseCodeInput va hien goi y tu datalist", () => {
+  it("uppercase ma trong LicenseCodeInput: go ma chua co roi chon Them ma", async () => {
     const handleChange = vi.fn();
     render(
       <LicenseCodeInput
-        value="zb"
+        value=""
         onChange={handleChange}
         options={[{ value: "ZB02", count: 3 }]}
       />
     );
 
-    const input = screen.getByDisplayValue("zb");
-    fireEvent.change(input, { target: { value: "zb02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ví dụ: ZB02" }));
+    fireEvent.change(screen.getByPlaceholderText("Tìm mã giấy phép"), {
+      target: { value: "zb02" },
+    });
+    fireEvent.click(await screen.findByText("ZB02"));
 
     expect(handleChange).toHaveBeenCalledWith("ZB02");
-    expect(document.querySelector('datalist option[value="ZB02"]')).not.toBeNull();
   });
 
-  it("giu text tu do va khong lap goi y trong AgencyInput", () => {
+  it("AgencyInput giu text tu do: go ten roi chon tu danh sach", async () => {
     const handleChange = vi.fn();
     render(
       <AgencyInput
@@ -173,21 +175,24 @@ describe("RulesEditor controls", () => {
       />
     );
 
-    fireEvent.change(screen.getByPlaceholderText("Ví dụ: G&B"), {
+    fireEvent.click(screen.getByRole("button", { name: "Ví dụ: G&B" }));
+    fireEvent.change(screen.getByPlaceholderText("Tìm đại lý"), {
       target: { value: "G&B" },
     });
+    fireEvent.click(await screen.findByText("G&B"));
 
     expect(handleChange).toHaveBeenCalledWith("G&B");
-    expect(document.querySelectorAll('datalist option[value="G&B"]')).toHaveLength(1);
   });
 
   it("them dong diem ma giay phep va chuan hoa code", async () => {
     render(<LicensePointTableHarness />);
 
     fireEvent.click(screen.getByRole("button", { name: "Thêm mã giấy phép" }));
-    fireEvent.change(screen.getByPlaceholderText("Ví dụ: ZB02"), {
+    fireEvent.click(screen.getByRole("button", { name: "Ví dụ: ZB02" }));
+    fireEvent.change(screen.getByPlaceholderText("Tìm mã giấy phép"), {
       target: { value: "zb02" },
     });
+    fireEvent.click(await screen.findByText("ZB02"));
 
     await waitFor(() => {
       expect(screen.getByTestId("license-state").textContent).toContain('"code":"ZB02"');
@@ -199,9 +204,11 @@ describe("RulesEditor controls", () => {
     render(<AgencyExcludeEditorHarness />);
 
     fireEvent.click(screen.getByRole("button", { name: "Thêm đại lý loại trừ" }));
-    fireEvent.change(screen.getByPlaceholderText("Ví dụ: G&B"), {
+    fireEvent.click(screen.getByRole("button", { name: "Ví dụ: G&B" }));
+    fireEvent.change(screen.getByPlaceholderText("Tìm đại lý"), {
       target: { value: "G&B" },
     });
+    fireEvent.click(await screen.findByText("G&B"));
 
     fireEvent.click(screen.getByRole("button", { name: "Chọn mã giấy phép" }));
     fireEvent.click(await screen.findByText("ZB02"));
@@ -210,5 +217,39 @@ describe("RulesEditor controls", () => {
       expect(screen.getByTestId("agency-state").textContent).toContain('"agency":"G&B"');
       expect(screen.getByTestId("agency-state").textContent).toContain('"codes":["ZB02"]');
     });
+  });
+
+  // D6 bước 1: gõ vào ô này không được làm mất con trỏ / không được dựng lại ô khác.
+  it("D6: gõ mã giấy phép giữ nguyên ô nhập điểm (cùng DOM node, còn focus)", async () => {
+    render(<LicensePointTableHarness />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Thêm mã giấy phép" }));
+    const pointsBefore = screen.getByRole("spinbutton");
+    pointsBefore.focus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ví dụ: ZB02" }));
+    fireEvent.change(screen.getByPlaceholderText("Tìm mã giấy phép"), {
+      target: { value: "zb02" },
+    });
+    fireEvent.click(await screen.findByText("ZB02"));
+
+    const pointsAfter = screen.getByRole("spinbutton");
+    expect(pointsAfter).toBe(pointsBefore);
+  });
+
+  it("D6: gõ tên đại lý giữ nguyên ô chọn mã giấy phép (cùng DOM node)", async () => {
+    render(<AgencyExcludeEditorHarness />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Thêm đại lý loại trừ" }));
+    const codesBefore = screen.getByRole("button", { name: "Chọn mã giấy phép" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Ví dụ: G&B" }));
+    fireEvent.change(screen.getByPlaceholderText("Tìm đại lý"), {
+      target: { value: "G&B" },
+    });
+    fireEvent.click(await screen.findByText("G&B"));
+
+    const codesAfter = screen.getByRole("button", { name: "Chọn mã giấy phép" });
+    expect(codesAfter).toBe(codesBefore);
   });
 });

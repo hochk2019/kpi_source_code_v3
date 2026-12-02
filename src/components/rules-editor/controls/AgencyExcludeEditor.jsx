@@ -53,8 +53,9 @@ export default function AgencyExcludeEditor({
       ) : (
         <div className="space-y-3">
           {list.map((entry, index) => (
+            // Key theo chỉ số: nếu key chứa chữ đang gõ thì mỗi ký tự dựng lại dòng và mất con trỏ (F10).
             <div
-              key={`${entry.agency || "agency"}-${index}`}
+              key={index}
               className="grid gap-2 md:grid-cols-6"
             >
               <div className="md:col-span-2">

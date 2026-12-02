@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { parseAgencyList } from "@/lib/store.js";
+import { normalizeAgencyKey } from "../../../../packages/domain/src/licenseSummary.js";
 
 const EMPTY_GROUP_MAP = Object.freeze({});
 const DEFAULT_LICENSE_CONFIG = Object.freeze({
@@ -115,14 +116,18 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
   const agencyOptions = useMemo(() => {
     const counter = new Map();
 
-    const record = (value, hint = "") => {
+    const record = (value, hint = "", keywords = []) => {
       const key = String(value || "").trim();
       if (!key) return;
 
-      const current = counter.get(key) || { value: key, count: 0, hint: "" };
+      const current = counter.get(key) || { value: key, count: 0, hint: "", keywords: [] };
       current.count += 1;
       if (!current.hint && hint) {
         current.hint = hint;
+      }
+      for (const keyword of keywords) {
+        const text = String(keyword || "").trim();
+        if (text && !current.keywords.includes(text)) current.keywords.push(text);
       }
       counter.set(key, current);
     };
@@ -150,8 +155,13 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
       recordList(entry?.agents, hint);
     });
 
+    // Danh mục "Gán MST và Đại lý": tìm được theo tên tắt, tên đầy đủ và MST (R8.3).
     (Array.isArray(agencyCatalogItems) ? agencyCatalogItems : []).forEach((entry) => {
-      record(entry?.label, "Danh mục đại lý");
+      record(
+        entry?.label,
+        entry?.fullName || "Danh mục đại lý",
+        [entry?.fullName, entry?.shortName, entry?.taxCode].filter(Boolean)
+      );
     });
 
     (licenseConfig.exclude?.agencies || []).forEach((entry) => record(entry?.agency));
@@ -162,12 +172,39 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
         label: item.value,
         hint: item.hint,
         count: item.count,
+        keywords: item.keywords,
       }))
       .sort((a, b) => {
         if (b.count !== a.count) return b.count - a.count;
         return a.value.localeCompare(b.value, "vi", { sensitivity: "base" });
       });
   }, [data, hqAgencies, agencyCatalogItems, licenseConfig.exclude?.agencies]);
+
+  // Các đại lý hệ thống thật sự biết (danh mục + gán MST + tờ khai), KHÔNG gồm tên chỉ có trong
+  // bộ quy tắc — dùng cho cảnh báo agency_unknown (R8.4), cùng kiểu chuẩn hóa với luật khớp.
+  const systemAgencyKeys = useMemo(() => {
+    const keys = new Set();
+    const add = (value) => {
+      const key = normalizeAgencyKey(value);
+      if (key) keys.add(key);
+    };
+    (Array.isArray(agencyCatalogItems) ? agencyCatalogItems : []).forEach((entry) => {
+      add(entry?.label);
+      add(entry?.shortName);
+      add(entry?.fullName);
+    });
+    hqAgencies.forEach((entry) => {
+      add(entry?.agent);
+      (Array.isArray(entry?.agents) ? entry.agents : parseAgencyList(entry?.agents)).forEach(add);
+    });
+    data.forEach((row) => {
+      add(row?.agency);
+      add(row?.dai_ly);
+      add(row?.hqAgency);
+      add(row?.agent);
+    });
+    return keys;
+  }, [agencyCatalogItems, hqAgencies, data]);
 
   const updateGroup = (groupKey, updater) => {
     updateRule((prev) => {
@@ -220,6 +257,7 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
     licenseConfig,
     licenseOptions,
     agencyOptions,
+    systemAgencyKeys,
     handleCodesChange,
     handleGroupNumber,
     handleLicenseChange,

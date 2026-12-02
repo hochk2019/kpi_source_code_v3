@@ -63,6 +63,24 @@ describe("findRuleWarnings", () => {
     ]);
   });
 
+  it("đại lý không khớp đại lý nào trong hệ thống: cảnh báo agency_unknown (R8.4)", () => {
+    const rule = baseRule();
+    // baseRule có G&B (có mã); hệ thống chỉ biết JNB.
+    const warnings = findRuleWarnings(rule, new Map(), new Set(["JNB"]));
+    expect(warnings).toEqual([
+      {
+        kind: "agency_unknown",
+        message: "Đại lý G&B chưa khớp đại lý nào trong hệ thống. Kiểm tra lại tên ở Gán MST và Đại lý.",
+      },
+    ]);
+  });
+
+  it("không truyền danh sách đại lý hệ thống: không có cảnh báo agency_unknown (tương thích D1)", () => {
+    const rule = baseRule();
+    const warnings = findRuleWarnings(rule, new Map());
+    expect(warnings.some((warning) => warning.kind === "agency_unknown")).toBe(false);
+  });
+
   it("bộ quy tắc hợp lệ: không có cảnh báo nào", () => {
     const counts = new Map([
       ["A11", 20],

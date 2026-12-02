@@ -1,12 +1,16 @@
-// Model thuần tìm các cảnh báo cấu hình của một bộ quy tắc KPI (design 7.3).
+// Model thuần tìm các cảnh báo cấu hình của một bộ quy tắc KPI (design 7.3 + R8.4).
 // declarationTypeCodeCounts: Map mã loại hình -> số tờ khai đang dùng mã đó.
+// systemAgencyKeys: Set tên đại lý hệ thống biết (đã chuẩn hóa bằng normalizeAgencyKey);
+// không truyền thì không cảnh báo agency_unknown (tương thích D1).
+
+import { normalizeAgencyKey } from "../../../../packages/domain/src/licenseSummary.js";
 
 function joinVietnameseList(items) {
   if (items.length <= 2) return items.join(" và ");
   return `${items.slice(0, -1).join(", ")} và ${items[items.length - 1]}`;
 }
 
-export function findRuleWarnings(rule, declarationTypeCodeCounts) {
+export function findRuleWarnings(rule, declarationTypeCodeCounts, systemAgencyKeys) {
   const warnings = [];
   const groups = Object.values(rule?.groups || {});
 
@@ -54,6 +58,18 @@ export function findRuleWarnings(rule, declarationTypeCodeCounts) {
       warnings.push({
         kind: "agency_without_codes",
         message: `Đại lý ${agencyEntry.agency} chưa có mã giấy phép loại trừ nào.`,
+      });
+    }
+  }
+
+  // R8.4: tên đại lý trong danh sách loại trừ không khớp đại lý nào hệ thống biết.
+  if (systemAgencyKeys) {
+    for (const agencyEntry of license.exclude?.agencies || []) {
+      const name = String(agencyEntry?.agency || "").trim();
+      if (!name || systemAgencyKeys.has(normalizeAgencyKey(name))) continue;
+      warnings.push({
+        kind: "agency_unknown",
+        message: `Đại lý ${name} chưa khớp đại lý nào trong hệ thống. Kiểm tra lại tên ở Gán MST và Đại lý.`,
       });
     }
   }

@@ -1,6 +1,6 @@
-import React, { useId, useMemo } from "react";
+import React from "react";
 
-import { Input } from "@/components/ui/input.tsx";
+import OptionCombobox from "@/components/rules-editor/controls/OptionCombobox.jsx";
 
 export default function LicenseCodeInput({
   value,
@@ -8,39 +8,21 @@ export default function LicenseCodeInput({
   options = [],
   placeholder = "Ví dụ: ZB02",
   disabled = false,
+  excludeValues = [],
 }) {
-  const listId = useId();
-  const normalizedOptions = useMemo(() => {
-    return options
-      .map((item) => ({
-        value: String(item?.value || "").trim().toUpperCase(),
-        count: Number.isFinite(item?.count) ? Number(item.count) : 0,
-      }))
-      .filter((item) => item.value);
-  }, [options]);
-
   return (
-    <>
-      <Input
-        value={value || ""}
-        onChange={(event) => onChange?.(event.target.value.toUpperCase())}
-        placeholder={placeholder}
-        list={listId}
-        disabled={disabled}
-      />
-      <datalist id={listId}>
-        {normalizedOptions.map((item) => (
-          <option
-            key={item.value}
-            value={item.value}
-            label={
-              item.count
-                ? `${item.value} (${item.count.toLocaleString("vi-VN")})`
-                : item.value
-            }
-          />
-        ))}
-      </datalist>
-    </>
+    <OptionCombobox
+      value={value || ""}
+      onChange={(next) => onChange?.(String(next ?? "").trim().toUpperCase())}
+      options={options}
+      placeholder={placeholder}
+      searchPlaceholder="Tìm mã giấy phép"
+      emptyLabel="Không tìm thấy mã giấy phép phù hợp."
+      addLabel="Thêm mã"
+      listHeading="Mã giấy phép đã ghi nhận"
+      allowCustom
+      excludeValues={excludeValues}
+      disabled={disabled}
+    />
   );
 }

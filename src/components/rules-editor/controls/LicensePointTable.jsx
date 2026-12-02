@@ -9,6 +9,8 @@ export default function LicensePointTable({
   options = [],
 }) {
   const entries = Array.isArray(config?.codePoints) ? config.codePoints : [];
+  // Các mã đã có dòng riêng không xuất hiện lại trong gợi ý của các dòng khác (R8.2).
+  const excludeValues = entries.map((entry) => entry?.code).filter(Boolean);
 
   const updateEntry = (index, key, value) => {
     const next = entries.map((entry, idx) =>
@@ -49,8 +51,9 @@ export default function LicensePointTable({
       ) : (
         <div className="space-y-2">
           {entries.map((entry, index) => (
+            // Key theo chỉ số: nếu key chứa chữ đang gõ thì mỗi ký tự dựng lại dòng và mất con trỏ (F10).
             <div
-              key={`${entry.code}-${index}`}
+              key={index}
               className="grid grid-cols-12 gap-2 items-center"
             >
               <div className="col-span-6">
@@ -60,6 +63,7 @@ export default function LicensePointTable({
                   options={options}
                   placeholder="Ví dụ: ZB02"
                   disabled={disabled}
+                  excludeValues={excludeValues}
                 />
               </div>
               <div className="col-span-4">
