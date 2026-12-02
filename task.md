@@ -1,3 +1,10 @@
+## 2026-12-02 — Spec 1 kpi-reconcile-and-rules: task C1 xong (cng-6y3v.9)
+
+- Done: danh sách tờ khai có cột trạng thái đối chiếu (badge 5 trạng thái), chip lọc "Cần đối chiếu lại" với state khởi tạo từ URL needsReconcile=1, và thẻ tóm tắt đếm số tờ stale (ẩn khi không có, bấm để lọc); server search hiểu needsReconcile và gắn licenseReconcileState lên từng dòng kết quả; loadSavedRows không preserveFilters thì reset filter này cùng các filter khác.
+- Verify: sessionController 6/6, savedSession 7/7, overview.reconcile 3/3, listTab 14/14, reconcileState+Badge 16/16, declSearch+server 10/10; regression batch 120 file/1531 test (3 fail exact-match contract mới đã cập nhật → xanh); typecheck:frontend exit 0; pnpm lint exit 0 (0 error).
+- Risk: thấp — cột reconcile hiện mặc định mọi vai trò (đúng test row 8); filter preset chưa lưu needsReconcile nhưng preset vẫn hoạt động như cũ; chưa có công cụ "Đối chiếu lại kỳ này" (task C2).
+- Decision: test wiring viết sau cài đặt trong cùng lượt (khác thứ tự red-first), bù bằng regression batch rộng 120 file; cột append sau licenses trong IMPORT_COLUMN_IDS không xếp lại vì cấu hình người dùng tham chiếu id; activeRule đi từ controller qua sync bundle (spread, không sửa bundle) xuống overview/resultRows. Chi tiết ở progress.md của spec.
+- Next: task C2 — công cụ "Đối chiếu lại kỳ này" trên browser + gỡ reconcile cũ (xem tasks.md).
 ## 2026-12-02 — Spec 1 kpi-reconcile-and-rules: task B5 xong (cng-6y3v.8)
 
 - Done: sửa tay giấy phép (số lượng hoặc mã) thì tờ khai được đóng dấu license_rule_stamp = 'manual' + license_reconciled_at trong cùng transaction của patch — đối chiếu tự động sau này không ghi đè chỉnh tay; đường batch của shared-sync tự được lo trọn vì không có patchDeclarationsBatch riêng nên rơi về patchDeclaration từng dòng.
