@@ -3,6 +3,36 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-02 - D6 done (bead cng-6y3v.17)
+
+- Goal: o ma giay phep va dai ly tim duoc ngay khi go, con tro khong nhay (R8.1-R8.4, F10, F11).
+- Caller inventory: useRulesConfigState (RulesEditor + tests/useRulesConfigState.test.jsx);
+  findRuleWarnings (RulesEditor + tests/ruleWarnings.test.js); LicenseCodeInput/AgencyInput chi dung trong
+  LicensePointTable/AgencyExcludeEditor + tests/rulesEditor.controls.test.jsx. Giao dien giu nguyen nen
+  khong phai sua caller khac.
+- Cai dat: model/optionSearch.js (foldText + filterOptions, khong dau, khong phan biet hoa thuong);
+  controls/OptionCombobox.jsx (chon 1 gia tri, loc ngay khi go, cho phep them moi, excludeValues, dedupe);
+  LicenseCodeInput/AgencyInput viet lai tren nền OptionCombobox (props giu nguyen, LicenseCodeInput them
+  excludeValues); LicensePointTable truyen excludeValues = cac ma da co dong rieng + key={index};
+  AgencyExcludeEditor key={index}; useRulesConfigState them keywords (fullName, shortName, taxCode) + hint
+  cho danh muc dai ly va them systemAgencyKeys (normalizeAgencyKey cua licenseSummary.js — cung kieu chuan
+  hoa voi luat khop); ruleWarnings them tham so 3 tuy chon + kind agency_unknown (R8.4); RulesEditor truyen
+  systemAgencyKeys (da chuyen block canh bao xuong sau destructure de het loi TDZ).
+- Verify:
+  - test: optionSearch 6/6, optionCombobox 6/6, ruleWarnings 7/7, rulesEditor.controls 14/14 (do dung truoc,
+    gom 2 test focus moi dung cho buoc 1: truoc khi sua, input la DOM node khac va mat focus),
+    rulesEditor 3/3; batch 17 file lien quan 129/129 xanh.
+  - typecheck:frontend exit 0; lint exit 0 (0 loi, 22 canh bao co san).
+  - git grep datalist -- src/components/rules-editor: chi con 4 dong cua RulesTestWorkspacePanel.jsx (dung Done-when; D9 xoa).
+  - Nghiem thu UI tren stack thu: seed 2 dai ly demo vao danh muc (POST /api/v4/hq-agencies/catalog 201;
+    lan dau 403 csrf_invalid vi thieu x-csrf-token, da them token). Probe Playwright: o ma go "z" ->
+    danh sach chi con ZN02 (1 to); o dai ly go "g" -> G&B, G&B DEMO (kem ten day du), JNB DEMO. Anh:
+    .tmp/kpi-rules/d6/d6-code-search.png va d6-agency-search.png. Da xoa 2 dai ly demo (200, 200) va file
+    tam; so danh muc tra ve nhu ban dau.
+- Quyet dinh: OptionCombobox tu loc (shouldFilter=false) vi mock command cua vitest.setup khong loc; dedupe
+  gợi ý trong combobox giu hop dong cu cua AgencyInput; canAdd chi khi ma chua co trong gợi ý (neu da co
+  thi chon tu danh sach); transformCustom cua LicenseCodeInput viet hoa nhu cu.
+
 ## 2026-12-02 - Spec bo sung R8 sau khi Lan thu man Quy tac KPI (chua code)
 
 - Lan thu tren stack thu sau D5 va bao: giao dien chua gon; go ma giay phep / dai ly khong

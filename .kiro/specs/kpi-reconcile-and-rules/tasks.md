@@ -391,7 +391,7 @@ Added 2026-12-02 after Lan tried the screen. Read `requirements.md` R8 (the tabl
 `node .cutover/measure-kpi-rules-height.mjs` and note the numbers in `progress.md` (reference
 2026-12-02: `contentScrollHeight` 1372, `groupsHeight` 364, `licenseHeight` 599).
 
-- [ ] **D6 Licence codes and agencies can be searched; the cursor stays** (R8.1 to R8.4, F10, F11).
+- [x] **D6 Licence codes and agencies can be searched; the cursor stays** (R8.1 to R8.4, F10, F11).
   Difficulty MEDIUM.
   - Files: create `src/components/rules-editor/model/optionSearch.js`,
     `src/components/rules-editor/controls/OptionCombobox.jsx`; edit `controls/LicenseCodeInput.jsx`,

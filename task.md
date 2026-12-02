@@ -1,3 +1,11 @@
+## 2026-12-02 — Spec kpi-reconcile-and-rules: task D6 xong (cng-6y3v.17)
+
+- Done: ô mã giấy phép (Điểm theo mã) và ô đại lý (Loại trừ theo đại lý) thành ô tìm kiếm — gõ là lọc ngay, không cần dấu, tìm đại lý theo tên tắt/tên đầy đủ/MST, kèm số tờ khai; vẫn nhập được giá trị mới; sửa lỗi con trỏ nhảy khỏi ô khi gõ (key dòng theo chỉ số); thêm cảnh báo khi tên đại lý không khớp đại lý nào trong hệ thống.
+- Verify: 17 file test 129/129 xanh (đỏ đúng trước, kể cả 2 test focus của bước 1); typecheck + lint exit 0; grep datalist chỉ còn file Kiểm thử (D9 xóa); nghiệm thu UI trên stack thử: gõ "z" chỉ còn ZN02, gõ "g" hiện 2 đại lý demo kèm tên đầy đủ — đã chụp ảnh và dọn dữ liệu demo.
+- Risk: thấp — giao diện hai control giữ nguyên props nên không đụng caller; systemAgencyKeys cùng kiểu chuẩn hóa với luật khớp đại lý.
+- Decision: combobox tự lọc vì mock test không lọc; dedupe gợi ý giữ hợp đồng cũ; mã đã có dòng riêng bị loại khỏi gợi ý (excludeValues). Chi tiết ở progress.md.
+- Next: task D7 — bố cục gọn (design 7.6).
+
 ## 2026-12-02 — Spec kpi-reconcile-and-rules: bổ sung R8 (D6–D9) sau khi Lan thử màn Quy tắc KPI
 
 - Done: chỉ viết spec, chưa sửa code — requirements R8 (F10–F14), design 7.6, tasks D6 (ô mã giấy phép/đại lý tìm được, sửa lỗi mất con trỏ), D7 (bố cục gọn), D8 (lịch sử: ai lưu, thao tác, số thay đổi), D9 (tab Thử tính điểm); thứ tự chạy mới chèn D6–D9 trước E1.
