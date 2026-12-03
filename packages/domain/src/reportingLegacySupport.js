@@ -157,19 +157,51 @@ export function isExportDecl(soTk, loaiHinh) {
   return false;
 }
 
+function copyRosterExtras(source, target) {
+  if (!source || typeof source !== 'object') return target;
+  if (typeof source.revision === 'number') target.revision = source.revision;
+  if (Array.isArray(source.departed)) target.departed = structuredClone(source.departed);
+  if (Array.isArray(source.formerTeams)) target.formerTeams = structuredClone(source.formerTeams);
+  if (Array.isArray(source.memberships)) target.memberships = structuredClone(source.memberships);
+  return target;
+}
+
+function sanitizeAliasList(rawAliases, ownNameKey) {
+  if (!Array.isArray(rawAliases)) return [];
+  const seen = new Set();
+  const aliases = [];
+  for (const raw of rawAliases) {
+    const alias = normalizeStr(raw);
+    const key = normalizeName(alias);
+    if (!key || key === ownNameKey || seen.has(key)) continue;
+    seen.add(key);
+    aliases.push(alias);
+  }
+  return aliases;
+}
+
 function deepCloneRoster(roster) {
-  return {
+  const clone = {
     version: roster?.version ?? 1,
     teams: Array.isArray(roster?.teams)
-      ? roster.teams.map((team) => ({
-          id: team.id,
-          name: team.name,
-          members: Array.isArray(team.members)
-            ? team.members.map((member) => ({ id: member.id, name: member.name, notes: member.notes ?? '' }))
-            : [],
-        }))
+      ? roster.teams.map((team) => {
+          const teamClone = {
+            id: team.id,
+            name: team.name,
+            members: Array.isArray(team.members)
+              ? team.members.map((member) => {
+                  const memberClone = { id: member.id, name: member.name, notes: member.notes ?? '' };
+                  if (Array.isArray(member.aliases) && member.aliases.length) memberClone.aliases = [...member.aliases];
+                  return memberClone;
+                })
+              : [],
+          };
+          if (typeof team.leadMemberId === 'string' && team.leadMemberId) teamClone.leadMemberId = team.leadMemberId;
+          return teamClone;
+        })
       : [],
   };
+  return copyRosterExtras(roster, clone);
 }
 
 function slugify(value, fallback = '') {
@@ -200,7 +232,10 @@ function sanitizeMember(member, teamId, usedMemberIds, index) {
   usedMemberIds.add(finalId);
 
   const notes = normalizeStr(member?.notes);
-  return notes ? { id: finalId, name, notes } : { id: finalId, name };
+  const aliases = sanitizeAliasList(member?.aliases, normalizeName(name));
+  const result = notes ? { id: finalId, name, notes } : { id: finalId, name };
+  if (aliases.length) result.aliases = aliases;
+  return result;
 }
 
 function sanitizeTeam(team, fallbackName, usedTeamIds, index) {
@@ -229,7 +264,10 @@ function sanitizeTeam(team, fallbackName, usedTeamIds, index) {
     .filter(Boolean)
     .sort((a, b) => a.name.localeCompare(b.name, 'vi', { sensitivity: 'base' }));
 
-  return { id: finalId, name, members };
+  const result = { id: finalId, name, members };
+  const leadMemberId = normalizeStr(team?.leadMemberId);
+  if (leadMemberId) result.leadMemberId = leadMemberId;
+  return result;
 }
 
 function sanitizeRoster(data) {
@@ -256,7 +294,7 @@ function sanitizeRoster(data) {
     return deepCloneRoster(DEFAULT_ROSTER);
   }
 
-  return { version: 1, teams };
+  return copyRosterExtras(data, { version: 1, teams });
 }
 
 export function mapMemberNamesToTeams(source) {
@@ -278,6 +316,22 @@ export function mapMemberNamesToTeams(source) {
         team: teamName,
         name: memberName,
       });
+    }
+  }
+  for (const team of roster.teams) {
+    const teamName = normalizeStr(team?.name);
+    if (!teamName) continue;
+    for (const member of team.members || []) {
+      const memberName = normalizeStr(member?.name);
+      if (!memberName) continue;
+      for (const alias of Array.isArray(member?.aliases) ? member.aliases : []) {
+        const aliasKey = normalizeName(alias);
+        if (!aliasKey || map.has(aliasKey)) continue;
+        map.set(aliasKey, {
+          team: teamName,
+          name: memberName,
+        });
+      }
     }
   }
   return map;

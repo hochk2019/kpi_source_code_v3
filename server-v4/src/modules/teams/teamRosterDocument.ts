@@ -1,20 +1,49 @@
 import { normalizeStr, slugify } from '../../legacy/legacy-normalizers.js';
+import { isYmd } from '../../../../packages/domain/src/ruleTimeline.js';
+import { normalizeName } from '../../../../packages/domain/src/reportingLegacySupport.js';
 
 export type TeamMember = {
   id: string;
   name: string;
   notes?: string;
+  aliases?: string[];
 };
 
 export type TeamRecord = {
   id: string;
   name: string;
+  leadMemberId?: string;
   members: TeamMember[];
+};
+
+export type DepartedMember = {
+  id: string;
+  name: string;
+  notes?: string;
+  aliases?: string[];
+  leftOn: string;
+  lastTeamId: string;
+};
+
+export type FormerTeam = {
+  id: string;
+  name: string;
+};
+
+export type TeamMembership = {
+  memberId: string;
+  teamId: string;
+  from: string | null;
+  to: string | null;
 };
 
 export type TeamRoster = {
   version: 1;
+  revision?: number;
   teams: TeamRecord[];
+  departed?: DepartedMember[];
+  formerTeams?: FormerTeam[];
+  memberships?: TeamMembership[];
 };
 
 const EMPTY_ROSTER: TeamRoster = Object.freeze({
@@ -50,10 +79,98 @@ export function normalizeTeamRoster(input: unknown): TeamRoster {
     .map((team, index) => normalizeTeamRecord(team, usedTeamIds, index))
     .filter((team): team is TeamRecord => Boolean(team));
 
-  return {
+  const result: TeamRoster = {
     version: 1,
     teams,
   };
+
+  const source = input as {
+    revision?: unknown;
+    departed?: unknown;
+    formerTeams?: unknown;
+    memberships?: unknown;
+  };
+  if (typeof source.revision === 'number' && Number.isInteger(source.revision) && source.revision >= 0) {
+    result.revision = source.revision;
+  }
+  if (Array.isArray(source.departed)) {
+    result.departed = source.departed
+      .map((entry) => normalizeDepartedMember(entry))
+      .filter((entry): entry is DepartedMember => Boolean(entry));
+  }
+  if (Array.isArray(source.formerTeams)) {
+    result.formerTeams = source.formerTeams
+      .map((entry) => normalizeFormerTeam(entry))
+      .filter((entry): entry is FormerTeam => Boolean(entry));
+  }
+  if (Array.isArray(source.memberships)) {
+    result.memberships = source.memberships
+      .map((entry) => normalizeMembership(entry))
+      .filter((entry): entry is TeamMembership => Boolean(entry));
+  }
+
+  return result;
+}
+
+function normalizeAliasList(rawAliases: unknown, ownNameKey: string): string[] {
+  if (!Array.isArray(rawAliases)) return [];
+  const seen = new Set<string>();
+  const aliases: string[] = [];
+  for (const raw of rawAliases) {
+    const alias = normalizeStr(raw);
+    const key = normalizeName(alias);
+    if (!key || key === ownNameKey || seen.has(key)) continue;
+    seen.add(key);
+    aliases.push(alias);
+  }
+  return aliases;
+}
+
+function normalizeDepartedMember(input: unknown): DepartedMember | null {
+  if (!input || typeof input !== 'object') return null;
+  const raw = input as { id?: unknown; name?: unknown; notes?: unknown; aliases?: unknown; leftOn?: unknown; lastTeamId?: unknown };
+  const id = normalizeStr(raw.id);
+  const name = normalizeStr(raw.name);
+  if (!id || !name) return null;
+  const result: DepartedMember = {
+    id,
+    name,
+    leftOn: normalizeStr(raw.leftOn),
+    lastTeamId: normalizeStr(raw.lastTeamId),
+  };
+  const notes = normalizeStr(raw.notes);
+  if (notes) result.notes = notes;
+  const aliases = normalizeAliasList(raw.aliases, normalizeName(name));
+  if (aliases.length) result.aliases = aliases;
+  return result;
+}
+
+function normalizeFormerTeam(input: unknown): FormerTeam | null {
+  if (!input || typeof input !== 'object') return null;
+  const raw = input as { id?: unknown; name?: unknown };
+  const id = normalizeStr(raw.id);
+  const name = normalizeStr(raw.name);
+  if (!id || !name) return null;
+  return { id, name };
+}
+
+function normalizeMembership(input: unknown): TeamMembership | null {
+  if (!input || typeof input !== 'object') return null;
+  const raw = input as { memberId?: unknown; teamId?: unknown; from?: unknown; to?: unknown };
+  const memberId = normalizeStr(raw.memberId);
+  const teamId = normalizeStr(raw.teamId);
+  if (!memberId || !teamId) return null;
+  const from = normalizeMembershipDay(raw.from);
+  const to = normalizeMembershipDay(raw.to);
+  if (from === undefined || to === undefined) return null;
+  return { memberId, teamId, from, to };
+}
+
+function normalizeMembershipDay(raw: unknown): string | null | undefined {
+  if (raw === null || raw === undefined) return null;
+  const day = normalizeStr(raw);
+  if (!day) return null;
+  return isYmd(day) ? day : undefined;
 }
 
 function normalizeTeamRecord(
@@ -65,7 +182,7 @@ function normalizeTeamRecord(
     return null;
   }
 
-  const rawTeam = input as { id?: unknown; name?: unknown; members?: unknown[] };
+  const rawTeam = input as { id?: unknown; name?: unknown; leadMemberId?: unknown; members?: unknown[] };
   const name = normalizeStr(rawTeam.name) || `Team ${index + 1}`;
   const teamId = dedupeId(normalizeTeamId(rawTeam.id, name, index), usedTeamIds);
   const usedMemberIds = new Set<string>();
@@ -75,11 +192,14 @@ function normalizeTeamRecord(
     .filter((member): member is TeamMember => Boolean(member))
     .sort((left, right) => left.name.localeCompare(right.name, 'vi', { sensitivity: 'base' }));
 
-  return {
+  const result: TeamRecord = {
     id: teamId,
     name,
     members,
   };
+  const leadMemberId = normalizeStr(rawTeam.leadMemberId);
+  if (leadMemberId) result.leadMemberId = leadMemberId;
+  return result;
 }
 
 function normalizeTeamMember(
@@ -92,7 +212,7 @@ function normalizeTeamMember(
     return null;
   }
 
-  const rawMember = input as { id?: unknown; name?: unknown; notes?: unknown };
+  const rawMember = input as { id?: unknown; name?: unknown; notes?: unknown; aliases?: unknown };
   const name = normalizeStr(rawMember.name);
   if (!name) {
     return null;
@@ -100,12 +220,11 @@ function normalizeTeamMember(
 
   const id = dedupeId(normalizeMemberId(rawMember.id, teamId, name, index), usedMemberIds);
   const notes = normalizeStr(rawMember.notes);
+  const aliases = normalizeAliasList(rawMember.aliases, normalizeName(name));
 
-  if (notes) {
-    return { id, name, notes };
-  }
-
-  return { id, name };
+  const result: TeamMember = notes ? { id, name, notes } : { id, name };
+  if (aliases.length) result.aliases = aliases;
+  return result;
 }
 
 function normalizeTeamId(rawId: unknown, name: string, index: number): string {

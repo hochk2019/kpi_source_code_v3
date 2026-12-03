@@ -59,7 +59,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
 
 ## Group A: rules and database
 
-### [ ] A1 Aliases in the roster sanitizers and in `mapMemberNamesToTeams`
+### [x] A1 Aliases in the roster sanitizers and in `mapMemberNamesToTeams`
 
 - Requirements: R6.3, R2.2 (document part). Design: 5.7, 5.1 (first paragraph), section 2 (wire shape).
 - Files: `packages/domain/src/reportingLegacySupport.js` (+ `.d.ts`), `src/lib/teamRoster.js`,

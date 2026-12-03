@@ -19,17 +19,39 @@ export interface RosterMember {
   id: string;
   name: string;
   notes?: string;
+  aliases?: string[];
 }
 
 export interface RosterTeam {
   id: string;
   name: string;
+  leadMemberId?: string;
   members: RosterMember[];
+}
+
+export interface RosterDepartedMember {
+  id: string;
+  name: string;
+  notes?: string;
+  aliases?: string[];
+  leftOn: string;
+  lastTeamId: string;
+}
+
+export interface RosterMembership {
+  memberId: string;
+  teamId: string;
+  from: string | null;
+  to: string | null;
 }
 
 export interface Roster {
   version: number;
+  revision?: number;
   teams: RosterTeam[];
+  departed?: RosterDepartedMember[];
+  formerTeams?: Array<{ id: string; name: string }>;
+  memberships?: RosterMembership[];
 }
 
 export function mapMemberNamesToTeams(

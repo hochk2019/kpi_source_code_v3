@@ -246,3 +246,46 @@ describe('teamRosterStore.saveTeamRoster (v4-save-paths 8.21)', () => {
     expect(auditEntries).toEqual([]);
   });
 });
+
+describe('teamRosterStore.mapMemberNamesToTeams voi ten goi khac (team-roster-upgrade 5.7)', () => {
+  const store = createTeamRosterStore({});
+  const rosterCoAlias = () => JSON.parse(JSON.stringify({
+    version: 1,
+    teams: [
+      { id: 't1', name: 'Tổ 1', members: [{ id: 'minh', name: 'Trần Văn Minh' }] },
+      {
+        id: 't2', name: 'Tổ 2', members: [
+          { id: 'huong', name: 'Nguyễn Thị Hương', aliases: ['Huong NT'] },
+          { id: 'lan', name: 'Lan' },
+        ],
+      },
+    ],
+  }));
+
+  it('ten chinh va ten goi khac tro ve cung mot nguoi', () => {
+    const map = store.mapMemberNamesToTeams(rosterCoAlias());
+    expect(map.get('nguyen thi huong')).toEqual({ team: 'Tổ 2', name: 'Nguyễn Thị Hương' });
+    expect(map.get('huong nt')).toEqual({ team: 'Tổ 2', name: 'Nguyễn Thị Hương' });
+    expect(map.size).toBe(4);
+  });
+
+  it('ten goi khac trung ten chinh cua nguoi khac: ten chinh thang', () => {
+    const map = store.mapMemberNamesToTeams({
+      version: 1,
+      teams: [
+        { id: 'tx', name: 'Tổ X', members: [{ id: 'an', name: 'An', aliases: ['Lan'] }] },
+        { id: 'ty', name: 'Tổ Y', members: [{ id: 'lan', name: 'Lan' }] },
+      ],
+    });
+    expect(map.get('lan')).toEqual({ team: 'Tổ Y', name: 'Lan' });
+  });
+
+  it('roster khong co aliases: map dung nhu hien nay', () => {
+    const map = store.mapMemberNamesToTeams({
+      version: 1,
+      teams: [{ id: 'tx', name: 'Tổ X', members: [{ id: 'an', name: 'An' }] }],
+    });
+    expect(map.size).toBe(1);
+    expect(map.get('an')).toEqual({ team: 'Tổ X', name: 'An' });
+  });
+});

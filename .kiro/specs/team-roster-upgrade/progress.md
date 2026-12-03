@@ -4,6 +4,23 @@ Epic bead: `cng-2kqj`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-04 - task A1 xong (bead cng-2ldw, commit: ban commit task nay, xem git log)
+
+- Done: aliases, leadMemberId, revision/departed/formerTeams/memberships di qua duoc ca hai ban sanitize JS
+  (`packages/domain/src/reportingLegacySupport.js`, `src/lib/teamRoster.js` - giu song song) va `normalizeTeamRoster`
+  (TS). `mapMemberNamesToTeams` hai luot: ten chinh truoc, ten goi khac sau (ten chinh luon thang). Tai lieu cua
+  hom nay (khong truong mo rong) ra y nhu cu - khong them khoa rong.
+- Verify: 3 file test moi/sua 23/23 xanh (viet truoc, do dung ly do 'huong nt' chua co trong map); lenh verify cua
+  spec (4 file gom teamManagerMemberPanel) 25/25 xanh; hoi quy reportingLegacyMath, adjustments, teamManager,
+  teamRosterSaveFlow, postgres stores xanh het; typecheck:server-v4 sach; lint 0 loi (22 canh bao cu nguyen ven).
+  Mot test JSX luc dau do do chay nham `--environment node` - loi harness, khong phai hoi quy; chay lai dung
+  jsdom thi xanh.
+- Risk: khong co. Test expectation ban dau cua minh sai mot cho (id cho san duoc giu nguyen, khong them tien to
+  team) - da sua test, khong phai loi code.
+- Decision: khong quyet them gi ngoai spec.
+- Next: task A2 - teamTimeline.js thuan (buildTeamTimeline/resolveTeamMember/periodsOfMember/lastDayOfMonth),
+  bang test design muc 3.
+
 ## 2026-12-03 - spec written (not started, waiting for Lan's approval)
 
 - Files: `requirements.md`, `design.md`, `tasks.md`, `mockup.html` (open it in a browser; a
