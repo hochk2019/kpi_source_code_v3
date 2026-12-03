@@ -1,0 +1,187 @@
+// Mọi câu tiếng Việt người dùng nhìn thấy trên trang Tổ đội (design 6.1 đến 6.6). Component chỉ
+// lấy chữ từ đây, không viết câu trong JSX. Chỗ cần chèn giá trị dùng <tên> rồi fillCopy.
+
+/** Thay <khoá> trong template bằng values[khoá]; khoá thiếu thì thành chuỗi rỗng. */
+export function fillCopy(template, values = {}) {
+  return String(template).replace(/<([a-zA-Z]+)>/g, (_, key) => (values[key] ?? "").toString());
+}
+
+export const NUMBERS_LINE = {
+  teams: "Tổ",
+  members: "Nhân viên",
+  mstHeld: "MST đang giữ",
+  declsPrev: "Tờ khai tháng <p>",
+  kpiPrev: "Điểm tháng <p>",
+  declsCur: "Tờ khai tháng <m>",
+  kpiCur: "Điểm tháng <m>",
+  attention: "Cần xử lý",
+  loadingDash: "—",
+};
+
+export const TOOLBAR = {
+  searchPlaceholder: "Tìm nhân viên…",
+  showDeparted: "Hiện người đã nghỉ (<n>)",
+  history: "Lịch sử",
+  exportExcel: "Xuất Excel",
+  addTeam: "Thêm tổ",
+  addMember: "Thêm nhân viên",
+  statsFailed: "Chưa tải được số liệu tờ khai và điểm.",
+  reloadStats: "Tải lại",
+};
+
+export const TABLE = {
+  colMember: "Nhân viên",
+  colJoined: "Vào tổ từ",
+  colMst: "MST đang giữ",
+  colAccount: "Tài khoản",
+  colNotes: "Ghi chú",
+  monthHeader: "Tháng <m>",
+  colDecls: "Tờ khai",
+  colKpi: "Điểm",
+  leadBadge: "Trưởng tổ",
+  fromStart: "Từ đầu",
+  noAccount: "Chưa có",
+  leadOfTeam: "Trưởng tổ: <name>",
+  chooseLead: "Chọn trưởng tổ",
+  memberCount: "<n> nhân viên",
+  rowActionsLabel: "Thao tác với <name>",
+  departedGroup: "Đã nghỉ",
+  leftSince: "Nghỉ từ <date>",
+  lastTeamNote: "Tổ cuối: <team>",
+  searchEmpty: "Không tìm thấy nhân viên nào khớp “<q>”.",
+  clearSearch: "Xóa tìm kiếm",
+  noTeams: "Chưa có tổ nào.",
+  reportLink: "Mở báo cáo",
+};
+
+export const TEAM_MENU = {
+  addMember: "Thêm nhân viên vào tổ này",
+  rename: "Đổi tên tổ",
+  chooseLead: "Chọn trưởng tổ",
+  moveUp: "Đưa lên",
+  moveDown: "Đưa xuống",
+  remove: "Xóa tổ",
+};
+
+export const MEMBER_MENU = {
+  edit: "Sửa thông tin",
+  move: "Chuyển tổ",
+  setLead: "Đặt làm trưởng tổ",
+  unsetLead: "Bỏ trưởng tổ",
+  leave: "Cho nghỉ",
+  remove: "Xóa",
+  return: "Cho đi làm lại",
+};
+
+export const MEMBER_PANEL = {
+  secInfo: "Thông tin",
+  secTeams: "Các tổ đã qua",
+  secMonths: "Hai tháng gần nhất",
+  secMst: "MST đang giữ",
+  teamPeriod: "<team>: từ <from> đến <to>",
+  toNow: "đến nay",
+  fromStart: "Từ đầu",
+  monthLine: "Tháng <m>: <n> tờ khai, <x> điểm",
+  openReport: "Mở báo cáo",
+  viewInMst: "Xem ở Gán MST",
+  edit: "Sửa thông tin",
+  move: "Chuyển tổ",
+  leave: "Cho nghỉ",
+  return: "Cho đi làm lại",
+};
+
+export const ATTENTION = {
+  empty: "Không có gì cần xử lý.",
+  secDeclarations: "Tên trên tờ khai chưa thuộc tổ nào",
+  declarationLine: "<name>: <n> tờ khai, gần nhất <date>",
+  secDepartedMst: "MST của người đã nghỉ",
+  departedMstLine: "<name>: <n> MST",
+  handoverInMst: "Chuyển giao ở Gán MST",
+  secUnassignedMst: "Tên trên Gán MST chưa thuộc tổ nào",
+  unassignedMstLine: "<name>: <n> MST",
+  addToTeam: "Thêm vào tổ",
+  mergeToMember: "Gộp vào nhân viên",
+  secNoLead: "Tổ chưa có trưởng tổ",
+  chooseLead: "Chọn trưởng tổ",
+  secNoAccount: "Nhân viên chưa có tài khoản",
+  openAccounts: "Mở trang Tài khoản",
+};
+
+export const HISTORY_PANEL = {
+  showMore: "Xem thêm",
+  eventMeta: "<actor>, <at>",
+};
+
+export const DIALOGS = {
+  saving: "Đang lưu…",
+  reloadData: "Tải lại",
+  addTeam: { fieldName: "Tên tổ", submit: "Thêm tổ", toast: "Đã thêm <name>." },
+  renameTeam: {
+    fieldName: "Tên tổ",
+    note: "Tên mới sẽ thay tên cũ trên tờ khai, điểm cộng trừ và gán MST.",
+    submit: "Đổi tên tổ",
+    toast: "Đã đổi tên tổ thành <name>.",
+  },
+  chooseLead: {
+    noLeadOption: "Không có trưởng tổ",
+    note: "Trưởng tổ chỉ để hiển thị, không đổi quyền của tài khoản.",
+    submit: "Lưu trưởng tổ",
+    toast: "Đã lưu trưởng tổ của <team>.",
+  },
+  removeTeam: {
+    confirm: "Xóa <name>? Lịch sử của tổ vẫn được giữ.",
+    submit: "Xóa tổ",
+    toast: "Đã xóa <name>.",
+  },
+  addMember: {
+    fieldName: "Họ tên",
+    fieldTeam: "Tổ",
+    fieldAliases: "Tên gọi khác",
+    addAlias: "Thêm tên gọi khác",
+    fieldNotes: "Ghi chú",
+    aliasNote: "Cách viết khác của tên này trên tờ khai hoặc file Excel. Hệ thống coi là cùng một người.",
+    submit: "Thêm nhân viên",
+    toast: "Đã thêm <name> vào <team>.",
+  },
+  editMember: {
+    fieldName: "Họ tên",
+    fieldAliases: "Tên gọi khác",
+    addAlias: "Thêm tên gọi khác",
+    fieldNotes: "Ghi chú",
+    renameNote: "Tên cũ được giữ làm tên gọi khác để tờ khai cũ vẫn tính cho người này.",
+    submit: "Lưu thông tin",
+    toast: "Đã lưu thông tin <name>.",
+  },
+  moveMember: {
+    fieldTeam: "Tổ mới",
+    fieldFrom: "Chuyển từ ngày",
+    updateDeclarations: "Cập nhật tổ trên <n> tờ khai từ ngày này",
+    note: "Tờ khai trước ngày <date> vẫn tính cho <fromTeam>. Từ ngày này tính cho <toTeam>.",
+    keepReviewed: "Giữ nguyên <m> tờ khai đã rà soát.",
+    leadWarning: "<name> đang là trưởng tổ của <fromTeam>; tổ này sẽ chưa có trưởng tổ.",
+    submit: "Chuyển tổ",
+    toast: "Đã chuyển <name> sang <toTeam> từ <date>.",
+  },
+  leaveMember: {
+    fieldLeftOn: "Nghỉ từ ngày",
+    note: "<name> sẽ không còn trong các danh sách chọn nhân viên. Lịch sử và điểm KPI cũ được giữ.",
+    mstWarning: "Đang giữ <n> MST.",
+    handoverInMst: "Chuyển giao ở Gán MST",
+    accountNote: "Tài khoản <username> vẫn đăng nhập được. Khóa ở trang Tài khoản nếu cần.",
+    submit: "Cho nghỉ",
+    toast: "Đã ghi nhận <name> nghỉ từ <date>.",
+  },
+  returnMember: {
+    fieldTeam: "Tổ",
+    fieldReturnedOn: "Đi làm lại từ ngày",
+    submit: "Cho đi làm lại",
+    toast: "Đã ghi nhận <name> đi làm lại ở <team>.",
+  },
+  removeMember: {
+    confirm: "Xóa hẳn <name>? Chỉ xóa được người chưa có tờ khai, MST hay tài khoản. Người đã có dữ liệu thì dùng “Cho nghỉ”.",
+    submit: "Xóa nhân viên",
+    toast: "Đã xóa <name>.",
+  },
+};
+
+export const EXCEL = { fileName: "to-doi_<date>.xlsx" };

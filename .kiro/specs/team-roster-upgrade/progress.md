@@ -271,3 +271,36 @@ Commit: ebfe90f
 - Bay da bat: normalizeTeamRoster doi team id thanh dang team-<slug> nhung giu nguyen teamId trong memberships — du lieu that luon nhat quan vi ca hai cung duoc ghi qua cung mot normalize; fixture test phai dung id da normalize (team-t1/team-t2). Ghi nhan day la cho de gay nham khi viet test moi.
 - Verify: 54/54 test xanh (2 file), typecheck:server-v4 exit 0.
 
+## C1 — API client, copy va cac model thuan (xong)
+
+Commit: <hash se dien sau>
+
+- Test viet truoc tung file, do dung ly do truoc khi implement. 47/47 xanh tren 5 file:
+  teamRosterApi 4/4, teamRosterView 13/13, teamRosterEventText 18/18, teamRosterUrlState 6/6,
+  teamRosterExportWorkbook 6/6.
+- `model/rosterView.js`: monthRanges (nam nhuan 2028-02-29), buildRosterGroups dung bang 6.9
+  (fixture R + lead minh; stats/prevStats null lan truyen null; departed group; accountByMember
+  null thi khong co khoa account). Mot loi bat duoc khi implement: statOf cua dong nhan vien chi
+  duoc tra byStaff, khong rot xuong byTeam — da sua kem test.
+- `model/eventText.js`: 18 test, moi dong bang 6.5 mot test. Payload that cua server da doi chieu
+  truoc khi viet ky vong: team_renamed co declarations/adjustments dem tiem boi store;
+  member_moved co declarations chi khi restamp; roster_replaced payload { teams, members }.
+- `model/urlState.js`: q, left=1, panel, member; replaceState; mac dinh khong ghi; tham so ngoai giu nguyen.
+- `model/exportWorkbook.js`: 4 builder thuan cho 4 sheet cua design 6.7. Cong_ty chuyen nguyen logic
+  handleExportExcel hom nay (row.team truoc, roi ten/alias nguoi phu trach qua mapMemberNamesToTeams;
+  xep theo cong ty roi MST; to khong co MST van mot dong giu cho).
+- `teamRosterApi.js`: createTeamRosterApi({ request }) voi getOverview/getHistory({before})/previewMove/
+  runCommand(expectedRevision, command); routes them vao API_V4_ROUTES.teams (overview, history,
+  movePreview, commands).
+- `teamRosterCopy.js`: toan bo cau chu cua 6.1-6.6 thanh hang so + fillCopy(template, values)
+  thay <khoa>. Chu Viet doc lai sau khi ghi: nguyen ven.
+- Chenh lech so voi ke hoach ban dau da ghi trong phien: danh sach file cua task C1 trong tasks.md
+  KHONG gom useTeamOverview.js/useMonthStats.js — hai hook do thuoc task sau (C2); chi lam dung file task neu.
+- Khong mo duoc mockup.html bang trinh duyet o buoc 0 (file:// khong mo duoc, server trong WSL khong
+  voi toi trinh duyet Windows): da doc truc tiep ma nguon mockup thay vi bam thu — ghi nhan sai lech
+  quy trinh o day theo dung luat.
+- Verify (chay dung lenh cua task):
+  pnpm exec vitest run tests/teamRosterApi.test.js tests/teamRosterView.test.js tests/teamRosterEventText.test.js tests/teamRosterUrlState.test.js tests/teamRosterExportWorkbook.test.js --maxWorkers=2
+    ->  Test Files 5 passed (5) / Tests 47 passed (47)
+  pnpm run typecheck:frontend  ->  exit 0, khong loi
+  pnpm lint  ->  0 errors (23 warnings cu o file khong lien quan)

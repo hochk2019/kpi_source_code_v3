@@ -259,7 +259,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
 Every task of this group ends with the review protocol of the UI skill (section 11) on the files it
 touched, pasted into `progress.md`.
 
-### [ ] C1 API client, copy and pure models
+### [x] C1 API client, copy and pure models
 
 - Requirements: R8 (foundation). Design: 6.9, 6.5, 6.7, 6.8.
 - Files: `src/lib/apiRoutes.js`; new `src/components/team-roster/teamRosterApi.js`,

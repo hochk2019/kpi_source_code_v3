@@ -56,6 +56,12 @@ export const API_V4_ROUTES = Object.freeze({
     reapplyPreview: '/api/v4/mst-assignments/reapply/preview',
     reapply: '/api/v4/mst-assignments/reapply',
   }),
+  teams: Object.freeze({
+    overview: '/api/v4/teams/overview',
+    history: '/api/v4/teams/history',
+    movePreview: '/api/v4/teams/move-preview',
+    commands: '/api/v4/teams/commands',
+  }),
   backups: Object.freeze({
     summary: '/api/v4/backups/summary',
     files: '/api/v4/backups/files',
