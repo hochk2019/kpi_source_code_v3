@@ -1,3 +1,11 @@
+## 2026-12-04 — Spec kpi-date-effective-scoring: task A1 xong (cng-ot2n.1)
+
+- Done: module thuần packages/domain/src/ruleTimeline.js (+ .d.ts): isYmd, vietnamYmd, normalizeRuleTimeline, resolveRuleEntry, resolveRuleForDate, planSupersede, applyPlannedEntry, ruleTimelineKey, timelinePeriods; tests/ruleTimeline.test.js theo bảng design mục 3.
+- Verify: vitest tests/ruleTimeline.test.js 26/26 pass; import được từ Node (9 export); lint exit 0 (0 lỗi, 22 cảnh báo cũ); typecheck:frontend và typecheck:server-v4 exit 0.
+- Risk: thấp — module mới, chưa nơi nào gọi; chưa đổi hành vi người dùng.
+- Decision: resolveRuleEntry không phụ thuộc thứ tự đầu vào; mốc xem trước có ngày sai bị bỏ.
+- Next: task A2 (migration 019 + store).
+
 ## 2026-12-04 — Viết spec date-effective scoring (cng-ot2n) theo quyết định 1A 2A 3A của Lan
 
 - Done: spec .kiro/specs/kpi-date-effective-scoring/ (requirements, design, tasks, progress): 13 task A1-D3; lịch áp dụng quy tắc (bảng kpi_rule_timeline, migration 019), mốc gốc ghi ở lần lưu đầu sau go-live, báo cáo/đối chiếu/danh sách tờ khai chọn quy tắc theo ngày tờ khai, hộp thoại lưu hỏi "Áp dụng từ ngày".

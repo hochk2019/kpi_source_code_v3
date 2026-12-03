@@ -59,7 +59,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
 
 ## Group A: the timeline
 
-### [ ] A1 Pure module `ruleTimeline.js`
+### [x] A1 Pure module `ruleTimeline.js`
 
 - Requirements: R1. Design: section 3.
 - Files: new `packages/domain/src/ruleTimeline.js`, new `packages/domain/src/ruleTimeline.d.ts`,
