@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bản phác: trang Tổ đội mới</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Bản phác để Lan duyệt bố cục và câu chữ. Màu và cỡ chữ chỉ gần đúng; khi làm thật dùng token --ds-* của ứng dụng. */
+  :root { --nav:#12263f; --bg:#f3f5f8; --surface:#fff; --line:#dfe4ea; --text:#17212b; --muted:#667382;
+          --accent:#b7791f; --accent-soft:#fbf3e2; --warn:#9a5b00; --danger:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 "Segoe UI", system-ui, sans-serif; color:var(--text); background:var(--bg); }
+  .note { background:#fffbe6; border-bottom:1px solid #ecd98a; padding:8px 20px; font-size:13px; }
+  .app { display:grid; grid-template-columns:72px 1fr; min-height:620px; }
+  .nav { background:var(--nav); color:#c9d3df; font-size:11px; text-align:center; padding-top:14px; }
+  .nav div { padding:10px 4px; } .nav .on { background:#1f3a5c; color:#fff; border-radius:8px; margin:0 6px; }
+  .main { padding:0 20px 24px; }
+  .top { display:flex; align-items:center; justify-content:space-between; height:56px; }
+  h1 { font-size:20px; margin:0; font-weight:600; }
+  .strip { display:flex; border-top:1px solid var(--line); border-bottom:1px solid var(--line); background:var(--surface); }
+  .strip > * { padding:8px 18px; border-left:1px solid var(--line); } .strip > *:first-child { border-left:0; }
+  .strip b { display:block; font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .strip span { font-size:12px; color:var(--muted); }
+  .strip .attention { margin-left:auto; border-left:0; text-align:right; color:var(--warn); }
+  .strip .attention b { color:var(--warn); }
+  .toolbar { display:flex; gap:8px; align-items:center; padding:12px 0; }
+  .toolbar input[type=search] { width:260px; height:34px; padding:0 10px; border:1px solid var(--line); border-radius:6px; }
+  .btn { height:34px; padding:0 12px; border:1px solid var(--line); border-radius:6px; background:var(--surface); font:inherit; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .btn.danger { color:var(--danger); border-color:#f0c3bd; }
+  .spacer { flex:1; }
+  table { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--line); }
+  th, td { padding:8px 12px; text-align:left; border-top:1px solid var(--line); height:38px; }
+  thead th { font-size:12px; font-weight:500; color:var(--muted); border-top:0; background:#fafbfc; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.group th { background:#f5f7fa; font-size:13px; font-weight:400; color:var(--muted); }
+  tr.group th strong { font-size:16px; font-weight:600; color:var(--text); margin-right:12px; }
+  .badge { font-size:11px; border:1px solid var(--line); border-radius:10px; padding:1px 7px; color:var(--muted); margin-left:6px; }
+  .alias { color:var(--muted); }
+  a { color:var(--accent); text-decoration:none; } .menu { color:var(--muted); text-align:center; width:40px; }
+  .warn { color:var(--warn); }
+  .more { display:grid; grid-template-columns:repeat(3, 1fr); gap:20px; padding:24px 20px 40px 92px; }
+  .more h2 { font-size:13px; font-weight:600; color:var(--muted); margin:0 0 8px; }
+  .dialog { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:18px; box-shadow:0 8px 24px rgba(16,24,40,.12); }
+  .dialog h3 { margin:0 0 12px; font-size:16px; }
+  .dialog label { display:block; font-size:12px; font-weight:500; margin:10px 0 4px; }
+  .dialog select, .dialog input[type=date] { width:100%; height:34px; border:1px solid var(--line); border-radius:6px; padding:0 8px; font:inherit; }
+  .dialog p { margin:10px 0 0; font-size:13px; color:var(--muted); }
+  .dialog .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  .panel h4 { margin:14px 0 4px; font-size:13px; } .panel li { margin:4px 0; } .panel ul { margin:0; padding-left:18px; }
+</style>
+</head>
+<body>
+<div class="note">Bản phác bố cục trang <b>Tổ đội</b> mới (màn hình 1440). Số liệu là ví dụ. Mỗi thao tác là một hộp thoại nhỏ và lưu ngay, không còn nút “Lưu thay đổi” cho cả trang.</div>
+
+<div class="app">
+  <div class="nav">
+    <div>Báo cáo KPI</div><div>Tờ khai</div><div>Gán MST và Đại lý</div><div class="on">Tổ đội</div><div>Quy tắc KPI</div><div>Điểm cộng trừ</div>
+  </div>
+  <div class="main">
+    <div class="top"><h1>Tổ đội</h1><span style="color:var(--muted)">Quản trị viên</span></div>
+
+    <div class="strip">
+      <div><b>3</b><span>Tổ</span></div>
+      <div><b>16</b><span>Nhân viên</span></div>
+      <div><b>119</b><span>MST đang giữ</span></div>
+      <div><b><a href="#">1.240</a></b><span>Tờ khai tháng 12</span></div>
+      <div><b><a href="#">1.530,5</a></b><span>Điểm tháng 12</span></div>
+      <div class="attention"><b>4</b><span class="warn">Cần xử lý</span></div>
+    </div>
+
+    <div class="toolbar">
+      <input type="search" placeholder="Tìm nhân viên…">
+      <label><input type="checkbox"> Hiện người đã nghỉ (2)</label>
+      <button class="btn">Lịch sử</button>
+      <button class="btn">Xuất Excel</button>
+      <span class="spacer"></span>
+      <button class="btn">Thêm tổ</button>
+      <button class="btn primary">Thêm nhân viên</button>
+    </div>
+
+    <table>
+      <thead><tr>
+        <th>Nhân viên</th><th>Vào tổ từ</th><th class="num">MST đang giữ</th><th class="num">Tờ khai tháng này</th>
+        <th class="num">Điểm tháng này</th><th>Tài khoản</th><th>Ghi chú</th><th></th>
+      </tr></thead>
+      <tbody>
+        <tr class="group"><th colspan="2"><strong>Tổ 1</strong>Trưởng tổ: Nguyễn Thị Hương <span style="margin-left:16px">5 nhân viên</span></th>
+          <th class="num">44</th><th class="num">452</th><th class="num">561,0</th><th colspan="2"></th><th class="menu">⋯</th></tr>
+        <tr><td><a href="#">Nguyễn Thị Hương</a> <span class="alias">(Huong NT)</span><span class="badge">Trưởng tổ</span></td><td>Từ đầu</td>
+          <td class="num"><a href="#">27</a></td><td class="num"><a href="#">138</a></td><td class="num">171,5</td><td>huong.nt</td><td></td><td class="menu">⋯</td></tr>
+        <tr><td><a href="#">Trần Văn Minh</a></td><td>Từ đầu</td>
+          <td class="num"><a href="#">17</a></td><td class="num"><a href="#">96</a></td><td class="num">118,0</td><td class="alias">Chưa có</td><td>Phụ trách hàng xuất</td><td class="menu">⋯</td></tr>
+
+        <tr class="group"><th colspan="2"><strong>Tổ 2</strong><a href="#">Chọn trưởng tổ</a> <span style="margin-left:16px">5 nhân viên</span></th>
+          <th class="num">40</th><th class="num">410</th><th class="num">498,5</th><th colspan="2"></th><th class="menu">⋯</th></tr>
+        <tr><td><a href="#">Lê Thu Hằng</a></td><td>01/12/2026</td>
+          <td class="num"><a href="#">12</a></td><td class="num"><a href="#">61</a></td><td class="num">74,0</td><td>hang.lt</td><td></td><td class="menu">⋯</td></tr>
+        <tr><td><a href="#">Phạm Quốc Tuấn</a></td><td>Từ đầu</td>
+          <td class="num"><a href="#">21</a></td><td class="num"><a href="#">120</a></td><td class="num">149,5</td><td>tuan.pq</td><td></td><td class="menu">⋯</td></tr>
+
+        <tr class="group"><th colspan="2"><strong>Đã nghỉ</strong>2 người</th><th colspan="6"></th></tr>
+        <tr><td><a href="#">Vũ Bảo</a></td><td>Nghỉ từ 01/10/2026</td>
+          <td class="num warn">3</td><td class="num">0</td><td class="num">0,0</td><td class="alias">Chưa có</td><td>Tổ cuối: Tổ 1</td><td class="menu">⋯</td></tr>
+      </tbody>
+    </table>
+    <p style="color:var(--muted);font-size:12px">Bấm tên để mở chi tiết (các tổ đã qua, MST đang giữ, số liệu tháng). Bấm ⋯ ở dòng nhân viên: Sửa thông tin, Chuyển tổ, Đặt làm trưởng tổ, Cho nghỉ, Xóa. Bấm ⋯ ở dòng tổ: Thêm nhân viên vào tổ này, Đổi tên tổ, Chọn trưởng tổ, Đưa lên, Đưa xuống, Xóa tổ.</p>
+  </div>
+</div>
+
+<div class="more">
+  <div>
+    <h2>Hộp thoại “Chuyển tổ”</h2>
+    <div class="dialog">
+      <h3>Chuyển tổ: Lê Thu Hằng</h3>
+      <label>Tổ mới</label><select><option>Tổ 2</option></select>
+      <label>Chuyển từ ngày</label><input type="date" value="2026-12-01">
+      <p>Tờ khai trước ngày 01/12/2026 vẫn tính cho Tổ 1. Từ ngày này tính cho Tổ 2.</p>
+      <p><label style="display:inline;font-weight:400"><input type="checkbox" checked> Cập nhật tổ trên 7 tờ khai từ ngày này</label></p>
+      <p>Giữ nguyên 2 tờ khai đã rà soát.</p>
+      <div class="actions"><button class="btn">Hủy</button><button class="btn primary">Chuyển tổ</button></div>
+    </div>
+  </div>
+  <div>
+    <h2>Hộp thoại “Cho nghỉ”</h2>
+    <div class="dialog">
+      <h3>Cho nghỉ: Vũ Bảo</h3>
+      <label>Nghỉ từ ngày</label><input type="date" value="2026-10-01">
+      <p>Vũ Bảo sẽ không còn trong các danh sách chọn nhân viên. Lịch sử và điểm KPI cũ được giữ.</p>
+      <p class="warn">Đang giữ 3 MST. <a href="#">Chuyển giao ở Gán MST</a></p>
+      <div class="actions"><button class="btn">Hủy</button><button class="btn danger">Cho nghỉ</button></div>
+    </div>
+  </div>
+  <div>
+    <h2>Bảng bên “Cần xử lý”</h2>
+    <div class="dialog panel">
+      <h3>Cần xử lý</h3>
+      <h4>Tên trên tờ khai chưa thuộc tổ nào</h4>
+      <ul><li>Linh: 5 tờ khai, gần nhất 20/11/2026<br><a href="#">Thêm vào tổ</a> <a href="#" style="margin-left:12px">Gộp vào nhân viên</a></li>
+          <li>Hà Bé: 1 tờ khai, gần nhất 12/11/2026<br><a href="#">Thêm vào tổ</a> <a href="#" style="margin-left:12px">Gộp vào nhân viên</a></li></ul>
+      <h4>MST của người đã nghỉ</h4>
+      <ul><li>Vũ Bảo: 3 MST<br><a href="#">Chuyển giao ở Gán MST</a></li></ul>
+      <h4>Tổ chưa có trưởng tổ</h4>
+      <ul><li>Tổ 2<br><a href="#">Chọn trưởng tổ</a></li></ul>
+    </div>
+  </div>
+</div>
+</body>
+</html>
