@@ -42,4 +42,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
   names are never prefixed with the word "tổ" (design 4.3).
 - Execution is handed to a lower model with `handoff-prompt.md`. Tasks A4 and B2 are the hard
   ones; if the run gets stuck there, Lan calls the spec author back.
+- 2026-12-03, last change before the handoff: Lan chose a header of two levels for the month
+  columns ("Tháng 11" / "Tháng 12" above "Tờ khai" / "Điểm") instead of four long labels.
+  Requirements R8.10, design 6.2, task C2 and the mockup were updated.
 - Next: task A1.

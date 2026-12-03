@@ -285,8 +285,9 @@ touched, pasted into `progress.md`.
   `tests/teamRosterPage.test.jsx`, `tests/teamRosterTable.test.jsx`.
 - Steps: 1. Component tests with a stub API and stub stats: groups and rows of roster `R`; lead
   badge; aliases in brackets; links of 6.2 have the exact `href`; search hides rows; the switch
-  shows the group "Đã nghỉ"; the four month columns carry the month numbers in their headers
-  (previous month first); the previous month failing alone shows "—" only in its two columns
+  shows the group "Đã nghỉ"; the header has two levels, "Tháng <p>" and "Tháng <m>" above
+  "Tờ khai" and "Điểm", previous month first, and with `today` in January it reads "Tháng 12" and
+  "Tháng 1"; the previous month failing alone shows "—" only in its two columns
   and the line with "Tải lại"; with
   `canEdit: false` no menu button and no "Thêm" button exists; empty roster shows the empty state.
   2. Hooks. 3. Components. 4. Wire `TeamManager.tsx`. Menus are rendered but their items only call

@@ -644,12 +644,19 @@ shell already shows the read-only line.
 ### 6.2 Table (`TeamRosterTable.jsx`, semantic `<table>`)
 
 Columns: "Nhân viên" (tên chính; aliases after it in muted text between brackets; neutral badge
-"Trưởng tổ" for the lead), "Vào tổ từ" (dd/mm/yyyy or "Từ đầu"), "MST đang giữ", "Tờ khai tháng
-<p>", "Điểm tháng <p>", "Tờ khai tháng <m>", "Điểm tháng <m>" (previous month first, then the
-current month, L7; numbers right-aligned, `tabular-nums`, `Intl` `vi-VN`, points with one
-decimal), "Tài khoản" (only when `accountByMember` is not null: the user name or "Chưa có"),
+"Trưởng tổ" for the lead), "Vào tổ từ" (dd/mm/yyyy or "Từ đầu"), "MST đang giữ", then the two
+months (L7), "Tài khoản" (only when `accountByMember` is not null: the user name or "Chưa có"),
 "Ghi chú" (truncated, full text in `title`), actions (icon button `MoreHorizontal`,
 `aria-label` "Thao tác với <tên>").
+
+The two months use a header of two levels (chosen by Lan on 2026-12-03, shorter than four long
+labels): first header row "Tháng <p>" and "Tháng <m>" (`<th colSpan={2} scope="colgroup">`,
+centred; `<p>` = number of the previous month, `<m>` = number of the current month, previous
+month first); second header row "Tờ khai" and "Điểm" under each (`<th scope="col">`). Every
+other column header spans both rows (`rowSpan={2}`). A hairline on the left of each month group
+separates the two months. Numbers are right-aligned, `tabular-nums`, `Intl` `vi-VN`, points
+with one decimal. The month numbers come from `monthRanges(today)`; nothing is stored, so the
+labels move on by themselves when a new month starts.
 
 Rows:
 

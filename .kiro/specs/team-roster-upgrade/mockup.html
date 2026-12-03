@@ -39,7 +39,9 @@
   .tablewrap { overflow-x:auto; border:1px solid var(--line); background:var(--surface); }
   table { width:100%; border-collapse:collapse; min-width:1120px; }
   th, td { padding:7px 12px; text-align:left; border-top:1px solid var(--line); height:38px; }
-  thead th { font-size:12px; font-weight:500; color:var(--muted); border-top:0; background:#fafbfc; white-space:nowrap; }
+  thead th { font-size:12px; font-weight:500; color:var(--muted); border-top:0; background:#fafbfc; white-space:nowrap; height:auto; padding:6px 12px; }
+  thead th.mgroup { text-align:center; color:var(--text); border-bottom:1px solid var(--line); border-left:1px solid var(--line); }
+  thead th.msub { border-left:1px solid var(--line); }
   .num { text-align:right; font-variant-numeric:tabular-nums; }
   tr.group th { background:#f5f7fa; font-size:13px; font-weight:400; color:var(--muted); }
   tr.group th strong { font-size:16px; font-weight:600; color:var(--text); margin-right:14px; }
@@ -104,10 +106,16 @@
       <button class="btn primary" id="btnAddMember">Thêm nhân viên</button>
     </div>
     <div class="tablewrap"><table>
-      <thead><tr>
-        <th>Nhân viên</th><th>Vào tổ từ</th><th class="num">MST đang giữ</th><th class="num" id="hPD"></th><th class="num" id="hPK"></th><th class="num" id="hD"></th>
-        <th class="num" id="hK"></th><th>Tài khoản</th><th>Ghi chú</th><th><span class="muted" style="font-weight:400">Thao tác</span></th>
-      </tr></thead>
+      <thead>
+        <tr>
+          <th rowspan="2">Nhân viên</th><th rowspan="2">Vào tổ từ</th><th rowspan="2" class="num">MST đang giữ</th>
+          <th colspan="2" scope="colgroup" class="mgroup" id="hP"></th><th colspan="2" scope="colgroup" class="mgroup" id="hM"></th>
+          <th rowspan="2">Tài khoản</th><th rowspan="2">Ghi chú</th><th rowspan="2"><span class="muted" style="font-weight:400">Thao tác</span></th>
+        </tr>
+        <tr>
+          <th class="num msub">Tờ khai</th><th class="num">Điểm</th><th class="num msub">Tờ khai</th><th class="num">Điểm</th>
+        </tr>
+      </thead>
       <tbody id="rows"></tbody>
     </table></div>
     <p class="statline">Bấm tên nhân viên để xem chi tiết. Bấm “⋯” ở dòng nhân viên hoặc dòng tổ để thao tác.</p>
@@ -522,8 +530,7 @@ document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return;
   if (document.querySelector('.panel')) { panelKind = null; closePanel(); } });
 document.getElementById('q').addEventListener('input', (e) => { state.q = e.target.value; render(); });
 document.getElementById('showLeft').addEventListener('change', (e) => { state.showLeft = e.target.checked; render(); });
-document.getElementById('hPD').textContent = 'Tờ khai tháng ' + PREV; document.getElementById('hPK').textContent = 'Điểm tháng ' + PREV;
-document.getElementById('hD').textContent = 'Tờ khai tháng ' + MONTH; document.getElementById('hK').textContent = 'Điểm tháng ' + MONTH;
+document.getElementById('hP').textContent = 'Tháng ' + PREV; document.getElementById('hM').textContent = 'Tháng ' + MONTH;
 render();
 </script>
 </body>
