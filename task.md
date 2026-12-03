@@ -1,3 +1,27 @@
+## 2026-12-04 — Viết spec date-effective scoring (cng-ot2n) theo quyết định 1A 2A 3A của Lan
+
+- Done: spec .kiro/specs/kpi-date-effective-scoring/ (requirements, design, tasks, progress): 13 task A1-D3; lịch áp dụng quy tắc (bảng kpi_rule_timeline, migration 019), mốc gốc ghi ở lần lưu đầu sau go-live, báo cáo/đối chiếu/danh sách tờ khai chọn quy tắc theo ngày tờ khai, hộp thoại lưu hỏi "Áp dụng từ ngày".
+- Verify: tài liệu, không có code; đối chiếu tên file/hàm trong spec với repo (ls/grep), probe chỉ đọc stack thử: 1 bộ quy tắc 1,3 KB, 79 snapshot lịch sử, 375 tờ khai đều có ngày.
+- Risk: lưu lùi ngày làm đổi KPI tháng đã chốt — có cảnh báo số tờ khai; đề xuất ngày khóa sổ làm follow-up.
+- Decision: T2 lưu từ ngày D thay mọi mốc bắt đầu từ D trở đi; T9 không cho xóa bộ đang áp dụng (báo Lan cùng spec).
+- Next: thực thi spec từ task A1 khi Lan bảo.
+
+## 2026-12-04 — Màn Quy tắc KPI mặc định chỉ xem, phải bấm "Chỉnh sửa" (commit 895a7a9)
+
+- Done: editMode + enterEditMode/exitEditMode trong useRulesEditorWorkflow; thanh "Chỉnh sửa"/"Xong" trong RulesEditor; lưu xong tự về chế độ xem; thoát khi còn thay đổi thì hỏi bỏ; khách không thấy nút.
+- Verify: rulesEditor + useRulesEditorWorkflow 33/33, rulesEditor.controls 8/8, v4SavePaths hooks 17/17; lint 0 lỗi; typecheck:frontend exit 0; hook pre-commit đạt.
+- Risk: thấp — chỉ thêm tầng khóa giao diện; test ghi cũ cập nhật để bấm "Chỉnh sửa" trước.
+- Decision: đổi tab bộ quy tắc cũng thoát chế độ chỉnh sửa.
+- Next: spec date-effective scoring.
+
+## 2026-12-04 — Nhóm loại hình động (Nhóm 4+), sửa tên/mô tả nhóm (commit 293d4d5)
+
+- Done: normalizeRule giữ mọi nhóm (trước đây xóa lặng nhóm 4); nút "Thêm nhóm"; ô sửa tên và mô tả nhóm.
+- Verify: 58/58 test các file liên quan; lint 0 lỗi; typecheck:frontend exit 0.
+- Risk: chuyển mã sang nhóm mới đổi điểm KPI — Lan xem tác động trước khi lưu.
+- Decision: nhóm mới mặc định rỗng, điểm 0.
+- Next: Lan tự thêm Nhóm 4 trong màn Quy tắc KPI.
+
 ## 2026-12-04 — Spec kpi-reconcile-and-rules: task E3 xong — SPEC HOAN THANH TOAN BO (A1-E3)
 
 - Done: backfill đối chiếu trên stack thử (preview + apply đều 200, 104 tờ được đóng dấu, 0 thay đổi nội dung vì dữ liệu đã đúng rule-v2); đo license-fallback TONG dong dem thua = 0 đạt ngưỡng bắt buộc; mở bead cng-ot2n (date-effective scoring); tick task 3.5 ui-refresh-2026.
