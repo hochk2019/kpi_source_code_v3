@@ -4,6 +4,7 @@ export default function useDataImporterRowEditing({
   isReadOnlyForEdits = false,
   mode = "source",
   rules,
+  rulesForRow,
   editingRestrictionMessage = "",
   isRowEditable,
   blockedEditNoticeRef,
@@ -55,7 +56,9 @@ export default function useDataImporterRowEditing({
       if (!changed) return prev;
 
       nextRow.updatedAt = new Date().toISOString();
-      const recalculated = computeKPI(nextRow, rules);
+      // rulesForRow (design 6.1 spec kpi-date-effective-scoring): bộ quy tắc theo ngày của dòng;
+      // không truyền thì dùng bộ cố định như trước.
+      const recalculated = computeKPI(nextRow, rulesForRow ? rulesForRow(nextRow) : rules);
       if (Number.isFinite(recalculated)) {
         nextRow.kpi = Math.round(recalculated * 10) / 10;
       }
@@ -131,6 +134,7 @@ export default function useDataImporterRowEditing({
     keyOfRow,
     mode,
     rules,
+    rulesForRow,
     sanitizeRowUpdates,
     setHasUnsaved,
     setRawRows,

@@ -44,6 +44,16 @@ import { coLineCount } from '../../packages/domain/src/co.js';
 
 import { splitAgencyList } from '../../packages/domain/src/agencyLabel.js';
 
+import {
+
+  isYmd,
+
+  normalizeRuleTimeline,
+
+  resolveRuleForDate,
+
+} from '../../packages/domain/src/ruleTimeline.js';
+
 export { DEFAULT_RULES } from '../../packages/domain/src/defaultRules.js';
 
 // Lệnh ghi (gọi API v4, chờ máy chủ xác nhận) nằm ở rulesMutations.js; file này chỉ đọc, chuẩn hóa và tính điểm.
@@ -507,6 +517,23 @@ export function normalizeCollection(rawCollection) {
 
 
 
+  // Lịch áp dụng (design 6.1 spec kpi-date-effective-scoring): bản chụp rules của mỗi mốc qua
+  // normalizeRule như một bộ quy tắc thường, rồi normalizeRuleTimeline lọc mốc hỏng và sắp xếp.
+  // Mốc thiếu rules giữ nguyên để validate loại bỏ, không được fabricate thành bộ mặc định.
+  const timeline = normalizeRuleTimeline(
+
+    (Array.isArray(input.timeline) ? input.timeline : []).map((entry) => {
+
+      if (!entry || typeof entry !== 'object' || !entry.rules || typeof entry.rules !== 'object') return entry;
+
+      return { ...entry, rules: normalizeRule(entry.rules) };
+
+    })
+
+  );
+
+
+
   return {
 
     version: 2,
@@ -514,6 +541,8 @@ export function normalizeCollection(rawCollection) {
     activeId,
 
     sets: normalizedSets,
+
+    timeline,
 
   };
 
@@ -654,6 +683,29 @@ export function rollbackLegacyRules() {
 export function loadRuleSets() {
 
   return clone(loadRuleCollection());
+
+}
+
+
+
+/** Lịch áp dụng của collection đang lưu (design 6.1): rỗng khi chưa có mốc nào. */
+export function loadRuleTimeline() {
+
+  return clone(loadRuleCollection().timeline || []);
+
+}
+
+
+
+/**
+ * Bộ quy tắc áp dụng cho một dòng tờ khai (design 6.1): theo ngày của dòng khi hợp lệ,
+ * không thì theo hôm nay; lịch rỗng hoặc không mốc nào khớp thì về fallback (bộ đang áp dụng).
+ */
+export function rulesForRow(row, { timeline = [], fallback = null, today = '' } = {}) {
+
+  const ymd = isYmd(row?.date) ? row.date : today;
+
+  return resolveRuleForDate(timeline, ymd, fallback);
 
 }
 
@@ -843,7 +895,11 @@ export function createRuleTemplate(baseRule = null, overrides = {}) {
 
 export function exportRuleCollection() {
 
-  return clone(loadRuleCollection());
+  // File xuất không kèm lịch áp dụng (design 6.1): lịch thuộc về máy chủ, do các lệnh lưu ghi;
+  // nhập file vào nơi khác không được phép mang theo lịch của nơi xuất.
+  const { timeline: _omitted, ...collection } = loadRuleCollection();
+
+  return clone(collection);
 
 }
 

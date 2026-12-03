@@ -104,3 +104,12 @@ Verify command, decisions taken under rule 5 of `tasks.md`, and anything left op
 - Dau ghi len moi to la dau cua snapshot da doi chieu to do (R4.1): `ReconcileChange` mang `ruleStamp`; service.write gom lo theo dau trong cung mot trang — khong lich thi moi to cung mot dau nen van dung mot loi goi moi trang nhu truoc, khong can doi store Postgres. To khong co ngay: du phong ve bo dang ap dung.
 - Hoi quy co chu dinh: `licenseReconcileService.test.js` cap nhat ky vong loader (them `timeline: []`); `licenseReconcileRoutes.test.js` cap nhat sample (them truong `ruleStamp`). Ca hai deu la bo sung truong, khong pha vo.
 - Kiem chung: test moi 10/10 xanh (do 10/10 truoc khi cai); hoi quy 7 file (plan/service/routes/store/search/import/kpiRulesService) xanh het; typecheck server 0 loi; lint server 0 loi.
+
+
+## C1 xong (2026-01): client giu lich ap dung, danh sach to khai tinh theo ngay
+
+- `normalizeCollection` giu `timeline`: ban chup rules cua moi moc qua `normalizeRule` (moc thieu rules giu nguyen de validate loai bo, khong fabricate thanh bo mac dinh), roi `normalizeRuleTimeline` sap xep. Export moi `loadRuleTimeline()` va `rulesForRow(row, { timeline, fallback, today })` = `resolveRuleForDate` theo ngay dong, khong hop le thi theo hom nay.
+- `exportRuleCollection` khong kem timeline trong file JSON (lich thuoc may chu). `restoreRuleCollection` khong can doi: payload von chi gom version/activeId/sets.
+- Hai hook `useDataImporterRowPresentation`/`useDataImporterRowEditing` nhan them param `rulesForRow` (ham, optional — khong truyen thi dung bo co dinh nhu truoc); controller `useDataImporterResultsController` doc lich + hom nay mot lan moi render roi truyen closure xuong ca hai hook. Khong memo: doc storage dong bo re, render lai von xay ra khi rows doi.
+- Kiem chung: test moi 8/8 xanh trong tong 46/46 (do 7/7 truoc khi cai); hoi quy 2 hook + rules.test.js xanh; typecheck frontend 0 loi; lint 0 loi (22 canh bao cu).
+- Chua co tac dung nhin thay: lich trong cache client chi xuat hien sau khi co lenh luu ghi moc (server tu A3 da ghi) VA collection tai lai tu server — ngay ca vay, dong nao cung can moc thi moi khac. Man hinh thay doi ro tu C2.

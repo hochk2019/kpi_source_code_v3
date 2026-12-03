@@ -204,7 +204,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
 
 ## Group C: the browser
 
-### [ ] C1 Client collection keeps the timeline; the declarations list uses it
+### [x] C1 Client collection keeps the timeline; the declarations list uses it
 
 - Requirements: R5.1, R5.2, T16. Design: section 6.1.
 - Files: `src/lib/rules.js` (`normalizeCollection`, new `loadRuleTimeline`, new `rulesForRow`),

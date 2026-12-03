@@ -19,9 +19,10 @@ import {
 import createDataImporterResultsProps from "@/components/dataImporter/dataImporterResultsProps.js";
 import { humanizeDiffKey } from "@/components/dataImporter/dataImporterDuplicateDiffUtils.js";
 import { formatHistoryTimestamp } from "@/components/dataImporter/dataImporterDuplicateReviewUtils.js";
-import { computeKPI } from "@/lib/rules.js";
+import { computeKPI, loadRuleTimeline, rulesForRow as resolveRulesForRow } from "@/lib/rules.js";
 import { coLabel, coLineCount } from "../../../packages/domain/src/co.js";
 import { formatDisplayDate } from "../../../packages/domain/src/format.js";
+import { vietnamYmd } from "../../../packages/domain/src/ruleTimeline.js";
 
 export default function useDataImporterResultsController({
   actor = "system",
@@ -89,10 +90,18 @@ export default function useDataImporterResultsController({
   registerHeaderRef,
   renderResizeHandle,
 }) {
+  // Lịch áp dụng + hôm nay tính một lần mỗi render (design 6.1 spec kpi-date-effective-scoring):
+  // mỗi dòng tờ khai được tính bằng bộ quy tắc có hiệu lực ở ngày của dòng đó; lịch rỗng thì về bộ đang áp dụng.
+  const ruleTimeline = loadRuleTimeline();
+  const todayYmd = vietnamYmd(new Date());
+  const rulesForRowResolver = (row) =>
+    resolveRulesForRow(row, { timeline: ruleTimeline, fallback: rules, today: todayYmd });
+
   const { applyEdit } = useDataImporterRowEditing({
     isReadOnlyForEdits,
     mode,
     rules,
+    rulesForRow: rulesForRowResolver,
     editingRestrictionMessage,
     isRowEditable,
     blockedEditNoticeRef,
@@ -192,6 +201,7 @@ export default function useDataImporterResultsController({
     coLabel,
     computeKPI,
     rules,
+    rulesForRow: rulesForRowResolver,
   });
 
   const {

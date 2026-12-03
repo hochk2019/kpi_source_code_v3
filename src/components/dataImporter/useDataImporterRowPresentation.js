@@ -17,6 +17,7 @@ export default function useDataImporterRowPresentation({
   coLabel,
   computeKPI,
   rules,
+  rulesForRow,
 }) {
   const buildRowState = useCallback(
     (row, index = 0) => {
@@ -113,14 +114,16 @@ export default function useDataImporterRowPresentation({
 
   const getCardKpiDisplay = useCallback(
     (row) => {
-      const kpi = computeKPI(row, rules);
+      // rulesForRow (design 6.1 spec kpi-date-effective-scoring): bộ quy tắc theo ngày của dòng;
+      // không truyền thì dùng bộ cố định như trước.
+      const kpi = computeKPI(row, rulesForRow ? rulesForRow(row) : rules);
       if (!Number.isFinite(kpi)) {
         return "-";
       }
 
       return kpi.toFixed(1);
     },
-    [computeKPI, rules]
+    [computeKPI, rules, rulesForRow]
   );
 
   return {

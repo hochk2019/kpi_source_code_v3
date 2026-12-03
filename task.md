@@ -1,3 +1,11 @@
+## 2026-12-04 — Spec kpi-date-effective-scoring: task C1 xong (cng-ot2n.9)
+
+- Done: client collection giu lich ap dung; danh sach to khai tinh KPI moi dong bang bo quy tac cua ngay dong do (the hien qua getCardKpiDisplay va tinh lai khi sua dong); export JSON khong kem lich.
+- Verify: test moi xanh trong tong 46/46 (do truoc khi cai); hoi quy hook + rules xanh; typecheck frontend 0 loi; lint 0 loi.
+- Risk: thap — lich rong thi hook dung bo co dinh y nhu cu; resolver chi doc storage mot lan moi render.
+- Decision: truyen ham rulesForRow xuong hook thay vi timeline (giu nguyen mau DI san co, hook khong import rules.js); khong memo vi doc storage dong bo re.
+- Next: task C2 — hop thoai luu hoi "Ap dung tu ngay" (thay doi dau tien Lan nhin thay tren man hinh).
+
 ## 2026-12-04 — Spec kpi-date-effective-scoring: task B3 xong (cng-ot2n.8)
 
 - Done: doi chieu giay phep dung bo quy tac cua ngay to khai cho import/keys/period/backfill va dong dau moi to bang dau cua snapshot da doi chieu to do (R4.1); loader dien timeline tu collection; rule_change co y khong dung lich; lich rong thi he thong y nhu truoc.
