@@ -1,3 +1,11 @@
+## 2026-12-04 — Spec kpi-date-effective-scoring: task A2 xong (cng-ot2n.2)
+
+- Done: migration 019 bang kpi_rule_timeline + store doc/ghi lich ap dung (postgres, sqlite tra rong); bo doc async tra kem timeline.
+- Verify: 86/86 test 8 file kpi-rules+migration; typecheck+lint server exit 0; test stack ap 019 lan 1 (appliedCount 1), lan 2 khong con gi ap (luy dang).
+- Risk: thap — chua dong ghi nao dung bang moi (A3 moi ghi); sqlite/noop khong co timeline theo thiet ke.
+- Decision: tap mo dau giao dich khong doc timeline (tranh query thua); module chung postgresKpiRuleTimeline.ts tranh import vong.
+- Next: task A3 — ghi moc cho moi lenh thay bo dang ap dung.
+
 ## 2026-12-04 — Spec kpi-date-effective-scoring: task A1 xong (cng-ot2n.1)
 
 - Done: module thuần packages/domain/src/ruleTimeline.js (+ .d.ts): isYmd, vietnamYmd, normalizeRuleTimeline, resolveRuleEntry, resolveRuleForDate, planSupersede, applyPlannedEntry, ruleTimelineKey, timelinePeriods; tests/ruleTimeline.test.js theo bảng design mục 3.

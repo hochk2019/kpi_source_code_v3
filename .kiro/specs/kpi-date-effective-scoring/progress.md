@@ -31,3 +31,23 @@ Verify command, decisions taken under rule 5 of `tasks.md`, and anything left op
   by `normalizeRuleTimeline`). Extra tests beyond the design tables: `isYmd`, `resolveRuleForDate`,
   `applyPlannedEntry`, `ruleTimelineKey`, no mutation of the input.
 - Open: nothing.
+
+## A2 — migration 019 + store (2026-12-04)
+
+- Done: migration 019 (bang kpi_rule_timeline + 2 chi muc unique mot phan) da dang ky; module chung
+  postgresKpiRuleTimeline.ts; uow them readTimeline/appendTimelineEntry; readCollection cua uow va
+  bo doc async tra kem timeline; SQLite/noop: timeline []; tests/server-v4/kpiRuleTimeline.store.test.js (7 ca);
+  registry test 019; cap nhat postgresKpiRulesAsyncReader.test.js theo hanh vi moi (co timeline).
+- Verify (chay luc hoan thanh):
+  - vitest 8 file kpi-rules + migration: Test Files 8 passed (8), Tests 86 passed (86)
+  - typecheck:server-v4 exit 0; lint:server-v4 exit 0
+  - test stack: build exit 0; migration lan 1: MIGRATION_RESULT {"appliedCount":1,"actualVersion":19,"compatible":true,"allowsDataMigration":true,"runtimeRW":"verified"};
+    lan 2: {"appliedCount":0,"actualVersion":19,...} — luy dang, khong con gi de ap
+- Decision: tap mo dau giao dich chi doc bo quy tac (khong doc timeline) de khoi phat sinh query thua;
+  timeline doc rieng qua readTimeline/readCollection cua uow. noop store khong doi: runInTransaction
+  cua no luon nem loi nen khong bao gio co uow. parseSnapshot/toIsoString dung chung trong postgresKpiRuleTimeline.ts
+  de tranh import vong store <-> reader. Bo nho trong tests/helpers/kpiRulesMemoryStore.js se bo sung timeline o A3 khi service can.
+- Regression fix (truoc commit): kpiRuleSetRoundTrip.property + v4SavePaths.preservation do bo gia pool
+  chua biet bang kpi_rule_timeline (hoi quy do hanh vi moi co chu dinh: collection mang timeline). Da day
+  mock tra [] cho cau timeline + cap nhat ky vong PR-S4 them timeline: []. Sau va: 9/9 test 2 file xanh.
+- Next: A3 — moi lenh ghi doi bo dang ap dung deu ghi mot moc.

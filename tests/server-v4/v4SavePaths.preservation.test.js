@@ -18,7 +18,8 @@ import { PostgresMstAssignmentAsyncReader } from '../../server-v4/src/modules/ms
 import { LEGACY_BUSINESS_HOT_PATH_KEYS } from '../../server-v4/src/persistence/businessSnapshotReader.ts';
 
 const clone = (value) => (value === null || value === undefined ? value : JSON.parse(JSON.stringify(value)));
-const poolReturning = (rows) => ({ query: vi.fn(async () => ({ rows: clone(rows) })) });
+// date-effective A2: collection gio mang kem timeline; mock tra [] cho bang kpi_rule_timeline.
+const poolReturning = (rows) => ({ query: vi.fn(async (sql) => ({ rows: /kpi_rule_timeline/.test(sql) ? [] : clone(rows) })) });
 const fallbackReader = () => ({
   getSourceKind: () => 'dual-write',
   getHotPathKeys: () => LEGACY_BUSINESS_HOT_PATH_KEYS,
@@ -135,7 +136,7 @@ describe('PR-S đường đọc Postgres giữ định dạng (mức máy chủ)
     // nên chỉ so phần ngày); updatedAt lấy từ rules_jsonb.updatedAt, thiếu thì activated_at rồi created_at; bộ có
     // is_active = true là bộ mặc định; phần còn lại của rules_jsonb giữ nguyên văn.
     const { sets, ...rest } = collection;
-    expect(rest).toEqual({ version: 2, activeId: 'rule-x' });
+    expect(rest).toEqual({ version: 2, activeId: 'rule-x', timeline: [] });
     expect(sets.map((set) => set.applyFrom.slice(0, 10))).toEqual(['2099-12-31', '2026-12-01']);
     expect(sets.map(({ applyFrom: _applyFrom, ...set }) => set)).toMatchObject([
       { id: 'rule-v2', name: 'Rule v2', version: 4, groups: { group1: { base: 0.2, tiers: [{ from: 1, to: 5, add: 0.1 }] } }, license: { defaultPoints: 0.3 }, updatedAt: '2026-11-01T00:00:00.000Z' },

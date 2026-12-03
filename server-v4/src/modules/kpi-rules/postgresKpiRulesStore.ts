@@ -14,6 +14,13 @@ import type {
   StoredRuleSet,
 } from './kpiRulesStore.js';
 import { buildRuleCollection, type KpiRuleSetRow } from './postgresKpiRulesAsyncReader.js';
+import {
+  INSERT_RULE_TIMELINE_SQL,
+  SUPERSEDE_RULE_TIMELINE_SQL,
+  parseSnapshot,
+  readTimelineEntries,
+  toIsoString,
+} from './postgresKpiRuleTimeline.js';
 
 type PoolLike = Pick<Pool, 'query'> & Partial<Pick<Pool, 'connect'>>;
 
@@ -141,12 +148,34 @@ function createUnitOfWork(client: PgTransactionClient, collection: StoredRuleCol
         entry.actor,
       ]);
     },
+    async readTimeline() {
+      return readTimelineEntries(client);
+    },
+    async appendTimelineEntry(entry, supersededIds) {
+      if (supersededIds.length) {
+        await client.query(SUPERSEDE_RULE_TIMELINE_SQL, [supersededIds]);
+      }
+      await client.query(INSERT_RULE_TIMELINE_SQL, [
+        entry.effectiveFrom,
+        entry.ruleSetId,
+        entry.ruleVersion,
+        entry.ruleName,
+        JSON.stringify(entry.rules),
+        entry.action,
+        entry.actor,
+      ]);
+    },
     async readCollection() {
-      return (await readCollection(client)) ?? { version: 2, activeId: '', sets: [] };
+      const collection = await readCollection(client);
+      if (!collection) {
+        return { version: 2, activeId: '', sets: [], timeline: [] };
+      }
+      return { ...collection, timeline: await readTimelineEntries(client) };
     },
   };
 }
 
+// Tập mở đầu giao dịch chỉ cần các bộ quy tắc; lịch áp dụng đọc riêng qua readTimeline/readCollection của uow.
 async function readCollection(client: PgTransactionClient): Promise<StoredRuleCollection | null> {
   const result = await client.query<KpiRuleSetRow>(READ_RULE_SETS_SQL);
   return buildRuleCollection(result.rows) as StoredRuleCollection | null;
@@ -165,18 +194,4 @@ async function insertAll(client: PgTransactionClient, collection: StoredRuleColl
   }
 }
 
-function parseSnapshot(value: unknown): StoredRuleSet {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    return value as StoredRuleSet;
-  }
-  try {
-    return JSON.parse(`${value ?? ''}`) as StoredRuleSet;
-  } catch {
-    return { id: '', name: '' };
-  }
-}
 
-function toIsoString(value: unknown): string {
-  const parsed = value instanceof Date ? value : new Date(`${value ?? ''}`);
-  return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString();
-}

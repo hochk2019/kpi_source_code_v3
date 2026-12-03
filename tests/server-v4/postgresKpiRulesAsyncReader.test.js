@@ -10,44 +10,59 @@ describe("server-v4 postgres KPI rules async reader", () => {
       activeId: "blob-kpi",
       sets: [{ id: "blob-kpi", name: "Blob KPI", groups: {} }],
     });
-    const pool = {
-      query: vi.fn(async () => ({
-        rows: [
-          {
-            id: "rule-1",
-            name: "Rule 1",
-            rules_jsonb: JSON.stringify({
-              description: "First rule",
-              groups: {
-                group1: {
-                  key: "group1",
-                  title: "Nhom 1",
-                  codes: ["A11"],
-                },
-              },
-            }),
-            is_active: false,
-            created_at: "2026-03-01T00:00:00.000Z",
-            activated_at: null,
-          },
-          {
-            id: "rule-2",
-            name: "Rule 2",
-            rules_jsonb: {
-              description: "Second rule",
-              groups: {
-                group2: {
-                  key: "group2",
-                  title: "Nhom 2",
-                  codes: ["B11"],
-                },
-              },
+    const setRows = [
+      {
+        id: "rule-1",
+        name: "Rule 1",
+        rules_jsonb: JSON.stringify({
+          description: "First rule",
+          groups: {
+            group1: {
+              key: "group1",
+              title: "Nhom 1",
+              codes: ["A11"],
             },
-            is_active: true,
-            created_at: "2026-03-05T00:00:00.000Z",
-            activated_at: "2026-03-06T00:00:00.000Z",
           },
-        ],
+        }),
+        is_active: false,
+        created_at: "2026-03-01T00:00:00.000Z",
+        activated_at: null,
+      },
+      {
+        id: "rule-2",
+        name: "Rule 2",
+        rules_jsonb: {
+          description: "Second rule",
+          groups: {
+            group2: {
+              key: "group2",
+              title: "Nhom 2",
+              codes: ["B11"],
+            },
+          },
+        },
+        is_active: true,
+        created_at: "2026-03-05T00:00:00.000Z",
+        activated_at: "2026-03-06T00:00:00.000Z",
+      },
+    ];
+    // date-effective A2: bộ đọc trả kèm lịch áp dụng từ kpi_rule_timeline.
+    const timelineRows = [
+      {
+        id: "7",
+        effective_from: null,
+        rule_key: "rule-2",
+        rule_version: 4,
+        rule_name: "Rule 2",
+        snapshot: { id: "rule-2", name: "Rule 2" },
+        action: "baseline",
+        actor_username: "admin",
+        saved_at: new Date("2026-12-01T02:00:00.000Z"),
+      },
+    ];
+    const pool = {
+      query: vi.fn(async (sql) => ({
+        rows: /kpi_rule_timeline/.test(sql) ? timelineRows : setRows,
       })),
     };
     const reader = new PostgresKpiRulesAsyncReader(fallbackReader, pool, {
@@ -79,8 +94,17 @@ describe("server-v4 postgres KPI rules async reader", () => {
           }),
         }),
       ],
+      timeline: [
+        expect.objectContaining({
+          id: "7",
+          effectiveFrom: null,
+          ruleSetId: "rule-2",
+          action: "baseline",
+          actor: "admin",
+        }),
+      ],
     });
-    expect(pool.query).toHaveBeenCalledTimes(1);
+    expect(pool.query).toHaveBeenCalledTimes(2);
     expect(fallbackReader.readRuleCollection).not.toHaveBeenCalled();
   });
 

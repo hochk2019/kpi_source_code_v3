@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 
 import type { BusinessSnapshotSourceKind } from '../../persistence/businessSnapshotReader.js';
 import type { KpiRulesAsyncReader } from './kpiRulesAsyncReader.js';
+import { readTimelineEntries } from './postgresKpiRuleTimeline.js';
 
 type PoolLike = Pick<Pool, 'query'>;
 
@@ -55,7 +56,7 @@ export class PostgresKpiRulesAsyncReader implements KpiRulesAsyncReader {
       const result = await this.pool.query<KpiRuleSetRow>(READ_KPI_RULE_SETS_SQL);
       const collection = buildRuleCollection(result.rows);
       if (collection) {
-        return collection;
+        return { ...collection, timeline: await readTimelineEntries(this.pool) };
       }
     } catch (error) {
       // Fall back to the SQLite compatibility reader while Postgres rule-set materialization is incomplete.

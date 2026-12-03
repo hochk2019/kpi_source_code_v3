@@ -48,6 +48,8 @@ function createMemoryPool() {
     if (sql === 'DELETE FROM kpi_rule_sets') { db.rows = []; return { rows: [] }; }
     if (sql.startsWith('DELETE FROM kpi_rule_sets WHERE rule_key')) { db.rows = db.rows.filter((row) => row.rule_key !== params[0]); return { rows: [] }; }
     if (sql.startsWith('INSERT INTO kpi_rule_set_history')) { db.history.push(params.slice()); return { rows: [] }; }
+    // date-effective A2: cac test round-trip chua dung timeline; bang timeline luon rong.
+    if (/kpi_rule_timeline/.test(sql)) { return { rows: [] }; }
     throw new Error(`pool giả không hiểu câu: ${sql.slice(0, 60)}`);
   };
   return { db, control, query, connect: async () => ({ query, release() {} }) };

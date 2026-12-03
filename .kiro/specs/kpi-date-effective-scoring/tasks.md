@@ -78,7 +78,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
 - Difficulty: easy. Watch the tie rule of `normalizeRuleTimeline` and invalid dates such as
   2026-02-30.
 
-### [ ] A2 Migration 019 and the store
+### [x] A2 Migration 019 and the store
 
 - Requirements: R2.1, R2.4, R2.6. Design: sections 2 and 4.1.
 - Files: new `server-v4/src/migration/files/019_kpi_rule_timeline.ts`,

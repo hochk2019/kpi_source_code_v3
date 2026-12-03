@@ -160,6 +160,21 @@ describe('Migration SQL Content', () => {
     expect(m.down).toContain('ALTER TABLE declarations DROP COLUMN IF EXISTS license_reconciled_at;');
   });
 
+  it('migration 019 creates the rule timeline with one current entry per start date and one baseline', () => {
+    const m = allMigrations.find((m) => m.name === 'kpi_rule_timeline')!;
+    expect(m.version).toBe(19);
+    expect(m.up).toContain('CREATE TABLE IF NOT EXISTS kpi_rule_timeline');
+    expect(m.up).toContain('effective_from DATE NULL');
+    expect(m.up).toContain('snapshot JSONB NOT NULL');
+    expect(m.up).toContain('superseded_at TIMESTAMPTZ NULL');
+    expect(m.up).toContain('CREATE UNIQUE INDEX IF NOT EXISTS uq_kpi_rule_timeline_current_from');
+    expect(m.up).toContain('WHERE superseded_at IS NULL AND effective_from IS NOT NULL');
+    expect(m.up).toContain('CREATE UNIQUE INDEX IF NOT EXISTS uq_kpi_rule_timeline_current_baseline');
+    expect(m.up).toContain('WHERE superseded_at IS NULL AND effective_from IS NULL');
+    expect(m.up).not.toContain('REFERENCES kpi_rule_sets');
+    expect(m.down).toContain('DROP TABLE IF EXISTS kpi_rule_timeline');
+  });
+
   it('all entity tables have updated_at triggers', () => {
     const triggerMigrations = allMigrations.filter(
       (m) =>
@@ -170,7 +185,8 @@ describe('Migration SQL Content', () => {
         m.name !== 'kpi_rule_sets_history' &&
         m.name !== 'mst_assignments_write_path' &&
         m.name !== 'mst_assignment_periods' &&
-        m.name !== 'declaration_license_reconcile',
+        m.name !== 'declaration_license_reconcile' &&
+        m.name !== 'kpi_rule_timeline',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');

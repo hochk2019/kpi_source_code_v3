@@ -63,8 +63,13 @@ export class SqliteKpiRulesStore implements KpiRulesStore {
         draft = clone(next);
       },
       async appendHistory() {},
+      // Chế độ dự phòng không có bảng lịch áp dụng: đọc luôn rỗng, ghi bỏ qua (điểm vẫn theo bộ đang áp dụng).
+      async readTimeline() {
+        return [];
+      },
+      async appendTimelineEntry() {},
       async readCollection() {
-        return clone(draft);
+        return { ...clone(draft), timeline: [] };
       },
     };
 

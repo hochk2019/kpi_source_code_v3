@@ -1,5 +1,8 @@
 import type { AuthPermissionMap } from '../auth/authTypes.js';
 import type { KpiRuleCollection } from './kpiRuleDefaults.js';
+import type { RuleTimelineEntry } from '../../../../packages/domain/src/ruleTimeline.js';
+
+export type { RuleTimelineEntry } from '../../../../packages/domain/src/ruleTimeline.js';
 
 export type KpiRulesActor = {
   username: string;
@@ -14,7 +17,7 @@ export type KpiRulesActor = {
 
 // Bộ quy tắc lưu nguyên văn như giao diện gửi (KT-03): chỉ `id`, `name`, `version` có kiểu cố định.
 export type StoredRuleSet = Record<string, unknown> & { id: string; name: string; version?: number };
-export type StoredRuleCollection = { version: 2; activeId: string; sets: StoredRuleSet[] };
+export type StoredRuleCollection = { version: 2; activeId: string; sets: StoredRuleSet[]; timeline?: RuleTimelineEntry[] };
 export type RuleHistoryAction = 'save' | 'import' | 'restore' | 'restore_collection';
 export type RuleHistoryEntry = {
   id: string;
@@ -37,6 +40,10 @@ export interface KpiRulesUnitOfWork {
   setActive(ruleId: string): Promise<void>;
   replaceAll(collection: StoredRuleCollection): Promise<void>;
   appendHistory(entry: Omit<RuleHistoryEntry, 'id' | 'savedAt'>): Promise<void>;
+  /** Lịch áp dụng đang hiệu lực (chưa bị thay), đã chuẩn hoá; chế độ dự phòng trả []. */
+  readTimeline(): Promise<RuleTimelineEntry[]>;
+  /** Đóng các mốc bị thay rồi chèn mốc mới, trong cùng giao dịch; chế độ dự phòng không làm gì. */
+  appendTimelineEntry(entry: Omit<RuleTimelineEntry, 'id' | 'savedAt'>, supersededIds: string[]): Promise<void>;
   /** Đọc lại tập sau khi áp thay đổi, trong cùng giao dịch. */
   readCollection(): Promise<StoredRuleCollection>;
 }
