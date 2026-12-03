@@ -69,3 +69,19 @@ Verify command, decisions taken under rule 5 of `tasks.md`, and anything left op
 - Verify: 66/66 (7 file kpi-rules) + route 16/16 + schemas/history/store/sqlite 29/29; typecheck server exit 0;
   lint server exit 0.
 - Next: A4 hoac B1 theo tasks.md.
+
+## B1 — done (commit pending)
+- Test viet truoc: tests/reportingTimeline.test.js, 5 ca theo dung bang test cua tasks.md (4 ca bang +
+  1 ca hieu nang 2000 dong x 2 moc, cau hinh giay phep 2000 ma de tin hieu thang nhieu). RED 4/5 dung
+  ly do (chua co ruleMode, dong nao cung tinh theo bo hien hanh), GREEN 5/5 sau cai dat.
+- Cai dat trong packages/domain/src/reportingLegacyMath.js: buildReportData nhan them ruleTimeline;
+  chuan hoa bang normalizeRuleTimeline; moi dong resolve entry theo ngay dong do (resolveRuleEntry),
+  rule thi du bang entry.rules, khong thi bo hien hanh; ban do giay phep dung lai theo tung entry id
+  (Map, dung mot lan moi moc — khong tao lai moi dong). Output them ruleMode ("single"/"timeline")
+  va rulePeriodsInRange (so khoang hieu luc cham vao [from,to], khong ky thi dem tat ca).
+  computeKPI/computeLicenseSnapshot khong doi chu ky (T15). .d.ts cap nhat.
+- Verify: 5/5 test moi; hoi quy reporting frontend 73/73 (11 file); server 22/22 (5 file dung
+  buildReportData); lint exit 0; typecheck frontend + server exit 0.
+- Quyet dinh: test hieu nang viet theo co che so sanh absent vs timeline voi nguong 1.5x+50ms —
+  khong flake nho cau hinh giay phep lon khien duong khong cache cham gap hang chuc lan.
+- Next: B2 — reporting service truyen timeline vao buildReportData, khoa freshness co ruleTimelineKey.

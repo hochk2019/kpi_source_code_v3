@@ -1,3 +1,11 @@
+## 2026-12-04 — Spec kpi-date-effective-scoring: task B1 xong (cng-ot2n.5)
+
+- Done: buildReportData tinh moi dong to khai theo bo quy tac co hieu luc o ngay dong do khi co lich ap dung; ban do giay phep dung lai theo moc (khong tao lai moi dong); output them ruleMode va rulePeriodsInRange. Chua co noi nao truyen timeline vao — B2 moi noi day.
+- Verify: 5/5 test moi (RED truoc GREEN sau); hoi quy reporting 73/73 frontend + 22/22 server; lint + 2 typecheck exit 0.
+- Risk: thap — timeline rong thi hanh vi y nhu cu (ruleMode single); chu ky computeKPI/computeLicenseSnapshot khong doi.
+- Decision: test hieu nang dung cau hinh giay phep 2000 ma de duong khong cache cham ro ret, nguong 1.5x+50ms.
+- Next: task B2 — reporting service truyen timeline, freshness key co ruleTimelineKey.
+
 ## 2026-12-04 — Spec kpi-date-effective-scoring: task A3 xong (cng-ot2n.3)
 
 - Done: moi lenh thay bo quy tac dang ap dung (luu, dat mac dinh, xoa, khoi phuc) ghi mot moc vao lich ap dung trong cung transaction; ngay ap dung tu body hoac mac dinh hom nay gio Viet; ngay sai dinh dang bi 400; loi ghi lich thi huy toan bo. 11 test moi + cap nhat test hoi quy theo T8/T9.

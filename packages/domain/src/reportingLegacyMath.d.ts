@@ -111,6 +111,8 @@ export interface ReportData {
   };
   range: { from: string; to: string };
   rules: Record<string, unknown>;
+  ruleMode: "single" | "timeline";
+  rulePeriodsInRange: number;
   trend: {
     series: TrendDataPoint[];
     teamSeries: TrendDataPoint[];
@@ -139,6 +141,7 @@ export function buildReportData(
     from?: string;
     to?: string;
     adjustments?: readonly Record<string, unknown>[];
+    ruleTimeline?: readonly Record<string, unknown>[];
   },
 ): ReportData;
 

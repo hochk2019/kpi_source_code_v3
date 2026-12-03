@@ -28,6 +28,8 @@ import { formatDisplayDate } from "./format.js";
 
 import { computeLicenseSnapshot } from "./licenseSummary.js";
 
+import { normalizeRuleTimeline, resolveRuleEntry, timelinePeriods } from "./ruleTimeline.js";
+
 
 
 const UNASSIGNED_STAFF_KEY = "__unassigned_staff__";
@@ -780,12 +782,22 @@ function detectPreferredMonthFirst(rows) {
 
 
 
-export function buildReportData(rowsInput, { roster, rules, from, to, adjustments = [] } = {}) {
+export function buildReportData(rowsInput, { roster, rules, from, to, adjustments = [], ruleTimeline } = {}) {
 
   const rows = Array.isArray(rowsInput) ? rowsInput : [];
 
   const effectiveRules = rules && rules.groups ? rules : DEFAULT_RULES;
   const cachedLicenseMaps = buildLicenseConfigMaps(effectiveRules?.license || {});
+
+  const timeline = normalizeRuleTimeline(ruleTimeline);
+  const licenseMapsByEntry = new Map();
+  function licenseMapsForEntry(timelineEntry) {
+    const key = String(timelineEntry.id);
+    if (!licenseMapsByEntry.has(key)) {
+      licenseMapsByEntry.set(key, buildLicenseConfigMaps(timelineEntry.rules?.license || {}));
+    }
+    return licenseMapsByEntry.get(key);
+  }
 
 
 
@@ -988,7 +1000,15 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
     // Always recompute so the report reflects the currently selected rules.
 
-    const baseKpi = computeKPI(sanitized, effectiveRules, cachedLicenseMaps);
+    // date-effective scoring (R3.1): co lich ap dung thi moi dong tinh theo bo quy tac
+    // co hieu luc o ngay cua dong do; khong co lich thi nhu cu (bo quy tac hien hanh).
+    const rowEntry = timeline.length ? resolveRuleEntry(timeline, date) : null;
+
+    const rowRules = rowEntry ? rowEntry.rules : effectiveRules;
+
+    const rowLicenseMaps = rowEntry ? licenseMapsForEntry(rowEntry) : cachedLicenseMaps;
+
+    const baseKpi = computeKPI(sanitized, rowRules, rowLicenseMaps);
 
     const kpiValue = baseKpi;
 
@@ -996,7 +1016,7 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
 
 
-    const licenseSnapshot = computeLicenseSnapshot(sanitized, effectiveRules);
+    const licenseSnapshot = computeLicenseSnapshot(sanitized, rowRules);
 
     const normalizedLicenseCount = Number.isFinite(licenseSnapshot.includedCount)
 
@@ -1839,6 +1859,24 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
 
 
+  let rulePeriodsInRange = 0;
+
+  for (const period of timelinePeriods(timeline)) {
+
+    const periodStart = period.from || "";
+
+    const periodEnd = period.to || "";
+
+    if (start && periodEnd && periodEnd < start) continue;
+
+    if (end && periodStart && periodStart > end) continue;
+
+    rulePeriodsInRange += 1;
+
+  }
+
+
+
   return {
 
     rows: sortedRows,
@@ -1876,6 +1914,10 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
     range: { from: start || "", to: end || "" },
 
     rules: effectiveRules,
+
+    ruleMode: timeline.length ? "timeline" : "single",
+
+    rulePeriodsInRange,
 
     trend: {
 

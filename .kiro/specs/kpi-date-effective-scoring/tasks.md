@@ -140,7 +140,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
 
 ## Group B: reading on the server
 
-### [ ] B1 `buildReportData` scores each row with the rules of its date
+### [x] B1 `buildReportData` scores each row with the rules of its date
 
 - Requirements: R3.1, R3.4 (output fields). Design: section 5.2, example section 7.
 - Files: `packages/domain/src/reportingLegacyMath.js`, `reportingLegacyMath.d.ts`, new
