@@ -137,4 +137,45 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
   khang dinh pool.query duoc goi dung 2 lan — khong the giu nguyen vi design 5.1 bat buoc 4 truy
   van phu (tong 6 lan). Da doi dung mot con so 2 -> 6 o test dau tien kem chu thich; moi khang
   dinh khac cua cac test cu nguyen ven va xanh.
-- Commit: B1_COMMIT_HASH
+- Commit: 4db7454
+
+## B2 — command store (xong)
+
+- postgresTeamCommandsStore.ts mo rong: hang SQL ghi/doc cua design 5.2 + class
+  PostgresTeamCommandsStore voi 4 phuong thuc (applyCommand, previewMove, readHistory,
+  readOverviewFacts). File ~515 dong, duoi nguong 800 nen khong can tach teamCommandsSql.ts.
+- applyCommand trong mot transaction: lock -> revision (khac thi 409 roster_stale tieng Viet
+  dung design) -> doc 3 bo dong -> applyTeamCommand -> guardUnused dem MST/tokhai/auth (co tham
+  chieu thi member_in_use) -> restampDeclarations dem lai ung vien, lech expected thi 409
+  preview_stale -> upsert teams/members theo row id cu (khop legacy id, khong thi randomUUID),
+  xoa dong member bi xoa, xoa+insert lai memberships (daterange nua mo, doi xung cau doc 5.1)
+  -> effects ghi: renameTeam 3 bang + count vao payload team_renamed; renameMember cap nhat
+  auth_accounts.member_name; restamp chi UPDATE tokhai chua xoa/chua ra soat + INSERT
+  declaration_events team_move tung dong -> insert team_events -> syncMstAssignmentsWithRoster
+  -> doc lai document voi revision moi.
+- Xac minh rui ro lon nhat cua task (ghi trong so phien truoc): mst_assignments.import_member_id
+  va auth_accounts.member_id/team_id deu luu LEGACY id (client chon tu roster document,
+  mstRosterSync ghi member.id cua roster) — khop voi cau SQL cua implementation.
+- teamsStore.ts: 4 phuong thuc optional moi tren interface (sqlite store khong phai doi).
+  postgresTeamsStore.ts: export LOCK_TEAM_ROSTER_SQL + uy quyen 4 phuong thuc.
+- Test viet truoc theo 7 buoc cua task, do dung ly do. 14 test: happy path createTeam (thu tu
+  lock/revision/reads/upserts/memberships/events/sync tren mot client giua BEGIN-COMMIT), stale
+  revision rollback khong ghi, renameTeam 3 UPDATE + count trong payload, moveMember restamp
+  (preview_stale khi lech count; match thi UPDATE + declaration_events + count member_moved),
+  removeMember guard member_in_use va xoa dong khi sach, loi plan thuan team_name_taken rollback,
+  previewMove/readHistory (phan trang before/nextBefore)/readOverviewFacts (camelCase).
+- Bay may tinh da gap VA SUA TRIET DE: viet hang SQL qua python heredoc trong WSL bash lam cac
+  placeholder $1..$n bi shell nuot sach (SQL hong nhung van qua duoc 10 test vi fake pool khong
+  kiem soat placeholder). Phat hien nho test readHistory/readOverviewFacts do. Da viet lai bang
+  write tool + ghep bang python doc file. Bai hoc: KHONG BAO GIO dua noi dung chua $ hay backtick
+  qua shell — dung write tool.
+- Quyet dinh nho: test previewMove phai dung ngay qua khu co dinh 2020-01-01 vi previewMove lay
+  ngay hom nay that cua may chu (fixture 2026-12-04 bi coi la tuong lai tren may that).
+- Verify: pnpm exec vitest run tests/server-v4/postgresTeamCommandsStore.test.js tests/server-v4/postgresTeamsHqAgenciesStoreTransaction.test.js tests/server-v4/postgresTeamsStoreStableIds.property.test.js tests/server-v4/mstRosterSync.test.js --environment node --maxWorkers=2
+  -> "Test Files 4 passed (4)", "Tests 37 passed (37)".
+  Chay them cung luc 4 file gan nhat (gom postgresTeamRosterAsyncReader.test.js cua B1): 41/41 xanh.
+  pnpm run typecheck:server-v4 -> exit 0, khong dong loi.
+  pnpm run lint:server-v4 -> exit 0, khong dong loi.
+- Dieu kien dung cua task da kiem: kpi_adjustments.team_name_snapshot (008), declaration_events
+  (010/012), declarations.reviewed/staff_name_snapshot/team_name_snapshot (005) deu ton tai.
+- Commit: B2_COMMIT_HASH

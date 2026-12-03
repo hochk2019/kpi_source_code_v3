@@ -1,5 +1,6 @@
 import type { AuthPermissionMap } from '../auth/authTypes.js';
 import type { MstRosterSyncResult } from '../mst-assignments/mstRosterSync.js';
+import type { ApplyTeamCommandInput, ApplyTeamCommandResult, TeamEventRecord } from './postgresTeamCommandsStore.js';
 import type { TeamRoster } from './teamRosterDocument.js';
 
 export type TeamsActor = {
@@ -20,4 +21,15 @@ export interface TeamsStore {
   writeRoster(roster: TeamRoster): Promise<TeamRoster>;
   /** Lưu Tổ đội và đồng bộ gán MST trong cùng một giao dịch; `mstSync` cho biết bao nhiêu dòng gán MST đổi theo. */
   writeRosterWithSync(roster: TeamRoster, options?: { actor?: string }): Promise<TeamRosterWriteResult>;
+  /** Áp một lệnh Tổ đội trong một transaction (design 5.2); không có nghĩa là store không hỗ trợ lệnh. */
+  applyCommand?(input: ApplyTeamCommandInput): Promise<ApplyTeamCommandResult>;
+  /** Xem trước chuyển tổ: đếm tờ khai sẽ đổi và tờ khai đã rà soát bị bỏ qua. */
+  previewMove?(input: { memberId: string; toTeamId: string; from: string }): Promise<{ willChange: number; skippedReviewed: number }>;
+  /** Lịch sử lệnh Tổ đội, mới nhất trước. */
+  readHistory?(input: { limit: number; before: number | null }): Promise<{ events: TeamEventRecord[]; nextBefore: number | null }>;
+  /** Số liệu thô cho trang tổng quan: MST đang chạy và đếm tờ khai theo tên nhân viên. */
+  readOverviewFacts?(today: string): Promise<{
+    runningMst: Array<{ taxCode: string; personImport: string; personExport: string }>;
+    staffCounts: Array<{ name: string; declarations: number; lastDate: string }>;
+  }>;
 }

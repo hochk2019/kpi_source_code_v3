@@ -161,7 +161,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
   `pnpm run typecheck:server-v4`.
 - Difficulty: MEDIUM.
 
-### [ ] B2 Command store
+### [x] B2 Command store
 
 - Requirements: R3, R4, R7 (facts and history). Design: 5.2.
 - Files: `postgresTeamCommandsStore.ts`, `teamsStore.ts`, `postgresTeamsStore.ts` (export

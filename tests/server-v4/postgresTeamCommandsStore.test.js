@@ -1,0 +1,407 @@
+import { describe, expect, it } from 'vitest';
+
+import { PostgresTeamCommandsStore } from '../../server-v4/src/modules/teams/postgresTeamCommandsStore.ts';
+
+// team-roster-upgrade B2 (design 5.2): command store qua fake pool — applyCommand chạy trong MỘT
+// transaction: khóa roster, so revision, đọc 3 bộ dòng, applyTeamCommand thuần, ghi state mới,
+// ghi effects, insert team_events, sync MST, đọc lại document với revision mới.
+const NOW = '2026-12-04T03:10:00.000Z';
+const TODAY = '2026-12-04';
+const LOCK = 'pg_advisory_xact_lock';
+
+const TEAM_ROWS = [
+  { id: 'tr1', legacy_team_id: 'team-one', lead_member_key: 'mem-lan', active: 1, name: 'Tổ 1' },
+];
+const MEMBER_ROWS = [
+  { id: 'mr1', legacy_member_id: 'mem-lan', team_id: 'tr1', full_name: 'Lan', notes: '', aliases: [], active: 1, left_on: null },
+];
+const MEMBERSHIP_ROWS = [{ member_id: 'mr1', team_id: 'tr1', from_day: null, to_day: null }];
+
+function createPool({ revision = 3, teamRows = TEAM_ROWS, memberRows = MEMBER_ROWS, membershipRows = MEMBERSHIP_ROWS, guardCounts = {}, candidateRows = [] } = {}) {
+  const log = [];
+  let currentRevision = revision;
+  const query = async (sql, params) => {
+    const text = `${sql}`;
+    log.push({ sql: text, params });
+    if (text === 'BEGIN' || text === 'COMMIT' || text === 'ROLLBACK') return { rows: [] };
+    if (text.includes('pg_advisory_xact_lock')) return { rows: [] };
+    if (text.includes('FROM team_events') && text.includes('MAX(id)')) return { rows: [{ revision: currentRevision }] };
+    if (text.includes('lead_member_key') && text.includes('FROM teams')) return { rows: teamRows.map((row) => ({ ...row })) };
+    if (text.includes('aliases') && text.includes('FROM team_members') && !text.includes('UPDATE')) return { rows: memberRows.map((row) => ({ ...row })) };
+    if (text.includes('FROM team_memberships') && text.includes('SELECT')) return { rows: membershipRows.map((row) => ({ ...row })) };
+    if (text.includes('INSERT INTO team_events')) {
+      currentRevision += 1;
+      return { rows: [], rowCount: 1 };
+    }
+    if (text.includes('FROM mst_assignments') && text.includes('COUNT')) return { rows: [{ count: guardCounts.mst ?? 0 }] };
+    if (text.includes('FROM declarations') && text.includes('COUNT')) return { rows: [{ count: guardCounts.declarations ?? 0 }] };
+    if (text.includes('FROM auth_accounts') && text.includes('COUNT')) return { rows: [{ count: guardCounts.accounts ?? 0 }] };
+    if (/^SELECT d\.id::text AS id/.test(text.trim())) return { rows: candidateRows.map((row) => ({ ...row })) };
+    return { rows: [], rowCount: 1 };
+  };
+  return { log, query, connect: async () => ({ query, release() {} }) };
+}
+
+const idx = (pool, pattern) => pool.log.findIndex(({ sql }) => pattern.test(sql));
+const positions = (pool, pattern) => pool.log.map(({ sql }, i) => (pattern.test(sql) ? i : -1)).filter((i) => i >= 0);
+
+describe('postgresTeamCommandsStore applyCommand — createTeam happy path', () => {
+  it('thứ tự câu lệnh: khóa, revision, ba câu đọc, upsert, xóa+chèn periods, chèn events, sync MST, đọc lại — tất cả trong một transaction', async () => {
+    const pool = createPool();
+    const result = await new PostgresTeamCommandsStore(pool).applyCommand({
+      command: { type: 'createTeam', name: 'Tổ 2' },
+      expectedRevision: 3,
+      actor: 'admin',
+      today: TODAY,
+      now: NOW,
+    });
+
+    const begin = idx(pool, /^BEGIN$/);
+    const lock = idx(pool, /pg_advisory_xact_lock/);
+    const revision = idx(pool, /FROM team_events/);
+    const readTeams = idx(pool, /lead_member_key/);
+    const readMembers = idx(pool, /aliases/);
+    const readMemberships = idx(pool, /FROM team_memberships/);
+    const upsertTeam = positions(pool, /INSERT INTO teams/);
+    const deletePeriods = idx(pool, /DELETE FROM team_memberships/);
+    const insertPeriods = idx(pool, /INSERT INTO team_memberships/);
+    const insertEvents = idx(pool, /INSERT INTO team_events/);
+    const commit = idx(pool, /^COMMIT$/);
+    const rollback = idx(pool, /^ROLLBACK$/);
+
+    expect(begin).toBe(0);
+    expect(lock).toBeGreaterThan(begin);
+    expect(revision).toBeGreaterThan(lock);
+    expect(readTeams).toBeGreaterThan(revision);
+    expect(readMembers).toBeGreaterThan(readTeams);
+    expect(readMemberships).toBeGreaterThan(readMembers);
+    expect(upsertTeam.length).toBeGreaterThanOrEqual(2);
+    expect(upsertTeam[0]).toBeGreaterThan(readMemberships);
+    expect(deletePeriods).toBeGreaterThan(upsertTeam[0]);
+    expect(insertPeriods).toBeGreaterThan(deletePeriods);
+    expect(insertEvents).toBeGreaterThan(insertPeriods);
+    // sync MST chạy sau khi chèn events, trước khi đọc lại
+    const secondRevisionRead = positions(pool, /FROM team_events/)[1];
+    expect(secondRevisionRead).toBeGreaterThan(insertEvents);
+    expect(commit).toBeGreaterThan(secondRevisionRead);
+    expect(rollback).toBe(-1);
+
+    // upsert tổ mới dùng row id mới, tổ cũ giữ row id tr1
+    const teamUpserts = pool.log.filter(({ sql }) => /INSERT INTO teams/.test(sql));
+    const upsertedRowIds = teamUpserts.map(({ params }) => params[0]);
+    expect(upsertedRowIds).toContain('tr1');
+    expect(upsertedRowIds.some((id) => id !== 'tr1' && typeof id === 'string' && id.length > 0)).toBe(true);
+    // cột lead_member_key của tổ 1 giữ mem-lan
+    const teamOneUpsert = teamUpserts.find(({ params }) => params[0] === 'tr1');
+    expect(teamOneUpsert.params).toContain('mem-lan');
+
+    expect(result.roster).toMatchObject({ version: 1 });
+    expect(typeof result.roster.revision).toBe('number');
+    expect(result).toHaveProperty('mstSync');
+    expect(result).toHaveProperty('declarations');
+  });
+});
+
+describe('postgresTeamCommandsStore applyCommand — stale revision', () => {
+  it('revision khác expectedRevision: 409 roster_stale, ROLLBACK, không câu ghi nào', async () => {
+    const pool = createPool({ revision: 9 });
+    await expect(
+      new PostgresTeamCommandsStore(pool).applyCommand({
+        command: { type: 'createTeam', name: 'Tổ 2' },
+        expectedRevision: 3,
+        actor: 'admin',
+        today: TODAY,
+        now: NOW,
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'roster_stale',
+      message: 'Tổ đội vừa được người khác sửa. Tải lại rồi thực hiện lại.',
+    });
+
+    expect(idx(pool, /^ROLLBACK$/)).toBeGreaterThan(-1);
+    expect(idx(pool, /^COMMIT$/)).toBe(-1);
+    expect(positions(pool, /INSERT INTO teams/)).toEqual([]);
+    expect(positions(pool, /INSERT INTO team_events/)).toEqual([]);
+    expect(positions(pool, /DELETE FROM team_memberships/)).toEqual([]);
+  });
+});
+
+// Fixture hai tổ cho các test chuyển tổ / đổi tên / xóa người.
+const TWO_TEAM_ROWS = [
+  { id: 'tr1', legacy_team_id: 'team-one', lead_member_key: '', active: 1, name: 'Tổ 1' },
+  { id: 'tr2', legacy_team_id: 'team-two', lead_member_key: '', active: 1, name: 'Tổ 2' },
+];
+const TWO_MEMBER_ROWS = [
+  { id: 'mr1', legacy_member_id: 'mem-lan', team_id: 'tr1', full_name: 'Lan', notes: '', aliases: [], active: 1, left_on: null },
+];
+const TWO_MEMBERSHIP_ROWS = [{ member_id: 'mr1', team_id: 'tr1', from_day: null, to_day: null }];
+
+const moveCandidate = (overrides = {}) => ({
+  id: 'd-1',
+  declaration_no: '10512345678',
+  branch_code: '01',
+  team: 'Tổ 1',
+  reviewed: false,
+  ...overrides,
+});
+
+const moveCommand = (overrides = {}) => ({
+  type: 'moveMember',
+  memberId: 'mem-lan',
+  toTeamId: 'team-two',
+  from: '2026-12-04',
+  updateDeclarations: true,
+  expectedDeclarations: 0,
+  ...overrides,
+});
+
+const applyInput = (command) => ({ command, expectedRevision: 3, actor: 'admin', today: TODAY, now: NOW });
+
+const queries = (pool, pattern) => pool.log.filter(({ sql }) => pattern.test(sql));
+
+describe('postgresTeamCommandsStore applyCommand — renameTeam', () => {
+  it('ba câu update hiệu ứng chạy trước khi chèn event; team_renamed kèm số dòng tờ khai và điểm cộng trừ', async () => {
+    const pool = createPool({ teamRows: TWO_TEAM_ROWS, memberRows: TWO_MEMBER_ROWS, membershipRows: TWO_MEMBERSHIP_ROWS });
+    await new PostgresTeamCommandsStore(pool).applyCommand(applyInput({ type: 'renameTeam', teamId: 'team-one', name: 'Tổ Một' }));
+
+    const declUpdate = idx(pool, /UPDATE declarations SET team_name_snapshot/);
+    const adjUpdate = idx(pool, /UPDATE kpi_adjustments SET team_name_snapshot/);
+    const accUpdate = idx(pool, /UPDATE auth_accounts SET team_name/);
+    const insertEvent = idx(pool, /INSERT INTO team_events/);
+    expect(declUpdate).toBeGreaterThan(-1);
+    expect(adjUpdate).toBeGreaterThan(-1);
+    expect(accUpdate).toBeGreaterThan(-1);
+    expect(declUpdate).toBeLessThan(insertEvent);
+    expect(adjUpdate).toBeLessThan(insertEvent);
+    expect(accUpdate).toBeLessThan(insertEvent);
+
+    const decl = queries(pool, /UPDATE declarations SET team_name_snapshot/)[0];
+    expect(decl.params).toEqual(['Tổ 1', 'Tổ Một']);
+    const acc = queries(pool, /UPDATE auth_accounts SET team_name/)[0];
+    expect(acc.params).toEqual(['Tổ Một', 'team-one']);
+
+    const event = queries(pool, /INSERT INTO team_events/)[0];
+    expect(event.params[0]).toBe('team_renamed');
+    const payload = JSON.parse(event.params[1]);
+    expect(payload).toMatchObject({ teamId: 'team-one', from: 'Tổ 1', to: 'Tổ Một', declarations: 1, adjustments: 1 });
+    expect(event.params[2]).toBe('admin');
+    expect(event.params[3]).toBe(NOW);
+  });
+});
+
+describe('postgresTeamCommandsStore applyCommand — moveMember restamp', () => {
+  it('expected lệch willChange: 409 preview_stale, ROLLBACK, không câu ghi nào', async () => {
+    const pool = createPool({
+      teamRows: TWO_TEAM_ROWS,
+      memberRows: TWO_MEMBER_ROWS,
+      membershipRows: TWO_MEMBERSHIP_ROWS,
+      candidateRows: [moveCandidate()],
+    });
+    await expect(
+      new PostgresTeamCommandsStore(pool).applyCommand(applyInput(moveCommand({ expectedDeclarations: 99 }))),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'preview_stale',
+      message: 'Dữ liệu đã thay đổi từ lúc xem trước. Xem lại rồi thực hiện.',
+    });
+
+    expect(idx(pool, /^ROLLBACK$/)).toBeGreaterThan(-1);
+    expect(idx(pool, /^COMMIT$/)).toBe(-1);
+    expect(positions(pool, /INSERT INTO teams/)).toEqual([]);
+    expect(positions(pool, /UPDATE declarations d SET/)).toEqual([]);
+    expect(positions(pool, /INSERT INTO team_events/)).toEqual([]);
+  });
+
+  it('expected khớp: update đúng id willChange, event team_move đúng payload, member_moved kèm số tờ khai', async () => {
+    const candidates = [
+      moveCandidate({ id: 'd-1' }),
+      moveCandidate({ id: 'd-2', declaration_no: '10599999999' }),
+      moveCandidate({ id: 'd-3', reviewed: true }),
+      moveCandidate({ id: 'd-4', team: 'Tổ 2' }),
+    ];
+    const pool = createPool({
+      teamRows: TWO_TEAM_ROWS,
+      memberRows: TWO_MEMBER_ROWS,
+      membershipRows: TWO_MEMBERSHIP_ROWS,
+      candidateRows: candidates,
+    });
+    const result = await new PostgresTeamCommandsStore(pool).applyCommand(applyInput(moveCommand({ expectedDeclarations: 2 })));
+
+    expect(result.declarations).toBe(2);
+    const update = queries(pool, /UPDATE declarations d SET/)[0];
+    expect(update.params[0]).toEqual(['d-1', 'd-2']);
+    expect(update.params[1]).toBe('Tổ 2');
+    expect(update.sql).toContain('d.reviewed = FALSE');
+    expect(update.sql).toContain('d.deleted_at IS NULL');
+
+    const declEvents = queries(pool, /INSERT INTO declaration_events/)[0];
+    expect(declEvents.params[0]).toEqual(['d-1', 'd-2']);
+    const payloads = declEvents.params[1].map((entry) => JSON.parse(entry));
+    expect(payloads[0]).toEqual({
+      key: '10512345678_01',
+      source: 'team_move',
+      changes: [{ field: 'team', before: 'Tổ 1', after: 'Tổ 2' }],
+    });
+    expect(payloads[1].key).toBe('10599999999_01');
+
+    const teamEvent = queries(pool, /INSERT INTO team_events/)[0];
+    expect(teamEvent.params[0]).toBe('member_moved');
+    expect(JSON.parse(teamEvent.params[1])).toMatchObject({ memberId: 'mem-lan', toTeam: 'Tổ 2', declarations: 2 });
+
+    // d-3 reviewed và d-4 đã đúng tổ không bị đụng vào
+    expect(update.params[0]).not.toContain('d-3');
+    expect(update.params[0]).not.toContain('d-4');
+  });
+});
+
+describe('postgresTeamCommandsStore applyCommand — removeMember guard', () => {
+  it('còn tham chiếu MST: 409 member_in_use, ROLLBACK, không xóa dòng nhân viên', async () => {
+    const pool = createPool({ guardCounts: { mst: 2 } });
+    await expect(
+      new PostgresTeamCommandsStore(pool).applyCommand(applyInput({ type: 'removeMember', memberId: 'mem-lan' })),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'member_in_use' });
+
+    expect(idx(pool, /^ROLLBACK$/)).toBeGreaterThan(-1);
+    expect(positions(pool, /DELETE FROM team_members WHERE id/)).toEqual([]);
+    expect(positions(pool, /INSERT INTO team_events/)).toEqual([]);
+  });
+
+  it('tờ khai hoặc tài khoản còn tham chiếu cũng member_in_use', async () => {
+    const byDeclarations = createPool({ guardCounts: { declarations: 1 } });
+    await expect(
+      new PostgresTeamCommandsStore(byDeclarations).applyCommand(applyInput({ type: 'removeMember', memberId: 'mem-lan' })),
+    ).rejects.toMatchObject({ code: 'member_in_use' });
+
+    const byAccounts = createPool({ guardCounts: { accounts: 1 } });
+    await expect(
+      new PostgresTeamCommandsStore(byAccounts).applyCommand(applyInput({ type: 'removeMember', memberId: 'mem-lan' })),
+    ).rejects.toMatchObject({ code: 'member_in_use' });
+  });
+
+  it('mọi đếm bằng 0: xóa đúng dòng nhân viên và ghi event member_removed', async () => {
+    const pool = createPool();
+    await new PostgresTeamCommandsStore(pool).applyCommand(applyInput({ type: 'removeMember', memberId: 'mem-lan' }));
+
+    const deletion = queries(pool, /DELETE FROM team_members WHERE id/)[0];
+    expect(deletion).toBeDefined();
+    expect(deletion.params).toEqual(['mr1']);
+    const event = queries(pool, /INSERT INTO team_events/)[0];
+    expect(event.params[0]).toBe('member_removed');
+    expect(idx(pool, /^COMMIT$/)).toBeGreaterThan(-1);
+  });
+});
+
+describe('postgresTeamCommandsStore applyCommand — lỗi plan thuần', () => {
+  it('team_name_taken: lỗi nguyên vẹn, ROLLBACK, không câu ghi nào', async () => {
+    const pool = createPool();
+    await expect(
+      new PostgresTeamCommandsStore(pool).applyCommand(applyInput({ type: 'createTeam', name: 'Tổ 1' })),
+    ).rejects.toMatchObject({ code: 'team_name_taken' });
+
+    expect(idx(pool, /^ROLLBACK$/)).toBeGreaterThan(-1);
+    expect(positions(pool, /INSERT INTO teams/)).toEqual([]);
+    expect(positions(pool, /INSERT INTO team_events/)).toEqual([]);
+    expect(positions(pool, /DELETE FROM team_memberships/)).toEqual([]);
+  });
+});
+
+describe('postgresTeamCommandsStore previewMove', () => {
+  it('đếm willChange/skippedReviewed từ ứng viên, không transaction không ghi', async () => {
+    const candidates = [
+      moveCandidate({ id: 'd-1' }),
+      moveCandidate({ id: 'd-2' }),
+      moveCandidate({ id: 'd-3', reviewed: true }),
+      moveCandidate({ id: 'd-4', team: 'Tổ 2' }),
+    ];
+    const pool = createPool({
+      teamRows: TWO_TEAM_ROWS,
+      memberRows: TWO_MEMBER_ROWS,
+      membershipRows: TWO_MEMBERSHIP_ROWS,
+      candidateRows: candidates,
+    });
+    const result = await new PostgresTeamCommandsStore(pool).previewMove({ memberId: 'mem-lan', toTeamId: 'team-two', from: '2020-01-01' });
+
+    expect(result).toEqual({ willChange: 2, skippedReviewed: 1 });
+    expect(positions(pool, /^BEGIN$/)).toEqual([]);
+    expect(positions(pool, /INSERT INTO teams/)).toEqual([]);
+    expect(positions(pool, /UPDATE declarations/)).toEqual([]);
+    // câu ứng viên lọc từ ngày chuyển và theo tên chữ thường
+    const candidateQuery = queries(pool, /^SELECT d\.id::text AS id/)[0];
+    expect(candidateQuery.params[0]).toBe('2020-01-01');
+    expect(candidateQuery.params[1]).toEqual(['lan']);
+  });
+
+  it('lỗi plan (same_team) trả nguyên vẹn', async () => {
+    const memberRows = [
+      { id: 'mr1', legacy_member_id: 'mem-lan', team_id: 'tr2', full_name: 'Lan', notes: '', aliases: [], active: 1, left_on: null },
+    ];
+    const membershipRows = [{ member_id: 'mr1', team_id: 'tr2', from_day: null, to_day: null }];
+    const pool = createPool({ teamRows: TWO_TEAM_ROWS, memberRows, membershipRows });
+    await expect(
+      new PostgresTeamCommandsStore(pool).previewMove({ memberId: 'mem-lan', toTeamId: 'team-two', from: '2020-01-01' }),
+    ).rejects.toMatchObject({ code: 'same_team' });
+  });
+});
+
+describe('postgresTeamCommandsStore readHistory', () => {
+  const historyRows = [
+    { id: 9, event_type: 'member_moved', payload: { memberId: 'mem-lan' }, actor_username: 'admin', occurred_at: new Date('2026-12-04T03:00:00Z') },
+    { id: 7, event_type: 'team_created', payload: { name: 'Tổ 2' }, actor_username: 'admin', occurred_at: new Date('2026-12-03T03:00:00Z') },
+  ];
+
+  function historyPool(rows) {
+    const log = [];
+    const query = async (sql, params) => {
+      log.push({ sql: `${sql}`, params });
+      return { rows: rows.map((row) => ({ ...row })) };
+    };
+    return { log, query };
+  }
+
+  it('trang đầy: nextBefore là id nhỏ nhất của trang; before có mặt thì lọc id < before', async () => {
+    const pool = historyPool(historyRows);
+    const result = await new PostgresTeamCommandsStore(pool).readHistory({ limit: 2, before: 10 });
+
+    expect(result.events).toHaveLength(2);
+    expect(result.events[0]).toMatchObject({ id: 9, type: 'member_moved', actor: 'admin' });
+    expect(result.events[0].payload).toEqual({ memberId: 'mem-lan' });
+    expect(result.events[0].at).toBe('2026-12-04T03:00:00.000Z');
+    expect(result.nextBefore).toBe(7);
+    expect(pool.log[0].sql).toContain('id < $2');
+    expect(pool.log[0].sql).toContain('ORDER BY id DESC');
+    expect(pool.log[0].params).toEqual([2, 10]);
+  });
+
+  it('trang không đầy: nextBefore null', async () => {
+    const pool = historyPool([historyRows[0]]);
+    const result = await new PostgresTeamCommandsStore(pool).readHistory({ limit: 50, before: null });
+    expect(result.nextBefore).toBeNull();
+    expect(pool.log[0].params).toEqual([50, null]);
+  });
+});
+
+describe('postgresTeamCommandsStore readOverviewFacts', () => {
+  it('đọc MST đang chạy và đếm tờ khai theo tên, map sang camelCase', async () => {
+    const log = [];
+    const query = async (sql, params) => {
+      const text = `${sql}`;
+      log.push({ sql: text, params });
+      if (text.includes('FROM mst_assignments')) {
+        return { rows: [{ tax_code: '0999000011', person_import_name: 'Lan', person_export_name: '' }] };
+      }
+      if (text.includes('GROUP BY staff_name_snapshot')) {
+        return { rows: [{ name: 'Lan', declarations: 5, last_date: '2026-11-30' }] };
+      }
+      return { rows: [] };
+    };
+    const result = await new PostgresTeamCommandsStore({ query }).readOverviewFacts('2026-12-04');
+
+    expect(result.runningMst).toEqual([{ taxCode: '0999000011', personImport: 'Lan', personExport: '' }]);
+    expect(result.staffCounts).toEqual([{ name: 'Lan', declarations: 5, lastDate: '2026-11-30' }]);
+    expect(log[0].sql).toContain('valid_during @> $1::date');
+    expect(log[1].sql).toContain('declared_at >= ($1::date - 365)');
+    expect(log[0].params).toEqual(['2026-12-04']);
+    expect(log[1].params).toEqual(['2026-12-04']);
+  });
+});

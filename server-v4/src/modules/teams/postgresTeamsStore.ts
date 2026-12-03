@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 import { stripDiacritics } from '../../legacy/legacy-normalizers.js';
 import { withPgTransaction } from '../../persistence/postgresTransaction.js';
 import { syncMstAssignmentsWithRoster } from '../mst-assignments/mstRosterSync.js';
+import { PostgresTeamCommandsStore, type ApplyTeamCommandInput, type ApplyTeamCommandResult, type TeamEventRecord } from './postgresTeamCommandsStore.js';
 import { cloneTeamRoster, normalizeTeamRoster, type TeamRoster } from './teamRosterDocument.js';
 import type { TeamRosterWriteResult, TeamsStore } from './teamsStore.js';
 
@@ -48,7 +49,7 @@ const CREATE_TEAM_MEMBERS_SNAPSHOT_INDEX_SQL =
 
 // Lưu Tổ đội giữ nguyên mã dòng (`id`) của tổ và nhân viên còn trong roster: các bảng khác (gán MST) tham chiếu
 // mã dòng này, nên xóa hết rồi chèn lại với mã mới làm đứt liên kết (lỗi 1.19).
-const LOCK_TEAM_ROSTER_SQL = "SELECT pg_advisory_xact_lock(hashtext('team_roster'))";
+export const LOCK_TEAM_ROSTER_SQL = "SELECT pg_advisory_xact_lock(hashtext('team_roster'))";
 
 const READ_TEAM_ROW_IDS_SQL = 'SELECT id, legacy_team_id FROM teams WHERE snapshot_key = $1';
 
@@ -144,6 +145,26 @@ export class PostgresTeamsStore implements TeamsStore {
   private initializationPromise: Promise<void> | null = null;
 
   constructor(private readonly pool: PoolLike) {}
+
+  /** Bốn phương thức lệnh của design 5.2: uỷ quyền cho PostgresTeamCommandsStore trên cùng pool. */
+  applyCommand(input: ApplyTeamCommandInput): Promise<ApplyTeamCommandResult> {
+    return new PostgresTeamCommandsStore(this.pool).applyCommand(input);
+  }
+
+  previewMove(input: { memberId: string; toTeamId: string; from: string }): Promise<{ willChange: number; skippedReviewed: number }> {
+    return new PostgresTeamCommandsStore(this.pool).previewMove(input);
+  }
+
+  readHistory(input: { limit: number; before: number | null }): Promise<{ events: TeamEventRecord[]; nextBefore: number | null }> {
+    return new PostgresTeamCommandsStore(this.pool).readHistory(input);
+  }
+
+  readOverviewFacts(today: string): Promise<{
+    runningMst: Array<{ taxCode: string; personImport: string; personExport: string }>;
+    staffCounts: Array<{ name: string; declarations: number; lastDate: string }>;
+  }> {
+    return new PostgresTeamCommandsStore(this.pool).readOverviewFacts(today);
+  }
 
   async writeRoster(roster: TeamRoster): Promise<TeamRoster> {
     return (await this.writeRosterWithSync(roster, { actor: 'system' })).roster;
