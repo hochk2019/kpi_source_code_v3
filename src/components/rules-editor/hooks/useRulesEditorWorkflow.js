@@ -40,7 +40,10 @@ function downloadJson(filename, payload) {
 export default function useRulesEditorWorkflow({ canEdit = true, currentUser = null, data = [] }) {
   const { alert, confirm } = useAppDialog();
   const actor = currentUser?.username || "guest";
-  const isReadOnly = !canEdit;
+  // Chế độ chỉnh sửa: dù có quyền, mặc định trang ở dạng chỉ xem;
+  // người dùng phải bấm "Chỉnh sửa" mới mở khóa form (tránh sửa nhầm).
+  const [editMode, setEditMode] = useState(false);
+  const isReadOnly = !canEdit || !editMode;
 
   const [version, setVersion] = useState(0);
   const [collection, setCollection] = useState(() => loadRuleSets());
@@ -239,6 +242,27 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     }
   }, [data, rule, savedSnapshot]);
 
+  const enterEditMode = useCallback(() => {
+    if (!canEdit) return;
+    setEditMode(true);
+  }, [canEdit]);
+
+  // Thoát chế độ chỉnh sửa: có thay đổi chưa lưu thì hỏi xác nhận, đồng ý là hủy bản nháp.
+  const exitEditMode = useCallback(async () => {
+    if (!editMode) return;
+    if (changeCount > 0) {
+      const proceed = await confirm(buildDiscardChangesQuestion(changeCount), {
+        confirmLabel: "Bỏ thay đổi",
+        cancelLabel: "Ở lại",
+        variant: "destructive",
+      });
+      if (!proceed) return;
+    }
+    setRule(loadRules(activeTab));
+    setDirty(false);
+    setEditMode(false);
+  }, [editMode, changeCount, confirm, activeTab]);
+
   const handleRestoreEntry = useCallback(async (entry) => {
     if (isReadOnly) {
       await alert("Bạn không có quyền khôi phục phiên bản quy tắc.");
@@ -330,6 +354,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
 
     setImpactOpen(false);
     setVersion((prev) => prev + 1);
+    setEditMode(false);
     await alert(
       buildRuleSaveMessage({
         name: rule.name,
@@ -557,6 +582,9 @@ const exportAllRules = useCallback(() => {
     changeCount,
     changes,
     closeImpactDialog,
+    editMode,
+    enterEditMode,
+    exitEditMode,
     impactDialog,
     requestSave,
     collection,

@@ -24,7 +24,7 @@ import { PermissionBanner } from "@/components/designSystem/primitives";
 import { AlertTriangle, FileText, History, TestTube } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { findRuleWarnings } from "@/components/rules-editor/model/ruleWarnings.js";
-import { RULES_WARNINGS } from "@/components/rules-editor/rulesEditorCopy.js";
+import { RULES_WARNINGS, EDIT_MODE } from "@/components/rules-editor/rulesEditorCopy.js";
 
 function formatHistoryTimestamp(value: string | null | undefined): string {
   if (!value) return "—";
@@ -72,6 +72,9 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     importCurrentRule,
     isDefaultRule,
     isReadOnly,
+    editMode,
+    enterEditMode,
+    exitEditMode,
     restoringId,
     rule,
     savedSnapshot,
@@ -130,8 +133,8 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     <PageLayout title="Quy tắc KPI">
     <div className="space-y-4">
       {/* Page Header */}
-      {/* Permission Banner */}
-      {isReadOnly && (
+      {/* Permission Banner — chỉ hiện khi thật sự không có quyền */}
+      {!canEdit && (
         <PermissionBanner
           level="warning"
           title={t('rules.readOnly.title') || "Chế độ chỉ đọc"}
@@ -142,26 +145,52 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
         />
       )}
 
-      {/* Main Tabs */}
+      {/* Main Tabs + nút chuyển chế độ xem/chỉnh sửa */}
       <div className="border-b border-ds-border-subtle">
-        <div className="flex gap-1">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setMainTab(tab.id as typeof mainTab)}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors border-b-2 ${
-                  mainTab === tab.id
-                    ? 'border-ds-accent text-ds-accent'
-                    : 'border-transparent text-ds-text-secondary hover:text-ds-text-primary'
-                }`}
-              >
-                <Icon size={14} />
-                {tab.label}
-              </button>
-            );
-          })}
+        <div className="flex items-end justify-between gap-3">
+          <div className="flex gap-1">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setMainTab(tab.id as typeof mainTab)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors border-b-2 ${
+                    mainTab === tab.id
+                      ? 'border-ds-accent text-ds-accent'
+                      : 'border-transparent text-ds-text-secondary hover:text-ds-text-primary'
+                  }`}
+                >
+                  <Icon size={14} />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+          {canEdit ? (
+            <div className="flex items-center gap-2 pb-1.5">
+              <span className="text-xs text-ds-text-secondary">
+                {editMode ? EDIT_MODE.editingHint : EDIT_MODE.viewingHint}
+              </span>
+              {editMode ? (
+                <button
+                  type="button"
+                  onClick={() => void exitEditMode()}
+                  className="rounded-md border border-ds-border-subtle px-3 py-1.5 text-sm font-medium text-ds-text-primary hover:border-ds-accent"
+                >
+                  {EDIT_MODE.exit}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={enterEditMode}
+                  className="rounded-md bg-ds-accent px-3 py-1.5 text-sm font-medium text-ds-text-inverse hover:bg-ds-accent-strong"
+                >
+                  {EDIT_MODE.enter}
+                </button>
+              )}
+            </div>
+          ) : null}
         </div>
       </div>
 

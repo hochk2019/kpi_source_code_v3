@@ -74,6 +74,18 @@ function UseRulesEditorWorkflowHarness({
       >
         restore-history
       </button>
+      <button type="button" onClick={state.enterEditMode}>
+        enter-edit
+      </button>
+      <button type="button" onClick={state.exitEditMode}>
+        exit-edit
+      </button>
+      <button type="button" onClick={state.handleSave}>
+        save-rule
+      </button>
+      <pre data-testid="editmode-state">
+        {JSON.stringify({ editMode: state.editMode, isReadOnly: state.isReadOnly })}
+      </pre>
       <pre data-testid="sim-result">{JSON.stringify(state.simResult)}</pre>
       <pre data-testid="history-state">
         {JSON.stringify({
@@ -168,6 +180,7 @@ describe("useRulesEditorWorkflow", () => {
       expect(rulesModule.fetchRulesHistoryFromServer).toHaveBeenCalledTimes(2);
     });
 
+    fireEvent.click(screen.getByRole("button", { name: "enter-edit" }));
     fireEvent.click(screen.getByRole("button", { name: "restore-history" }));
 
     expect(appDialogConfirmMock).toHaveBeenCalledWith(expect.stringContaining("Khôi phục phiên bản 3"));
@@ -225,6 +238,7 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
   async function renderWorkflow() {
     const view = renderHook(() => useRulesEditorWorkflow({ canEdit: true, currentUser: { username: "admin" } }));
     await act(async () => {});
+    await act(async () => { view.result.current.enterEditMode(); });
     return view;
   }
 
@@ -439,6 +453,7 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
   async function renderWorkflow(data = []) {
     const view = renderHook(() => useRulesEditorWorkflow({ canEdit: true, currentUser: { username: "admin" }, data }));
     await act(async () => {});
+    await act(async () => { view.result.current.enterEditMode(); });
     return view;
   }
 
@@ -562,5 +577,66 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("E1: mac dinh che do xem — canEdit=true nhung isReadOnly=true", () => {
+    render(
+      <AppDialogProvider>
+        <UseRulesEditorWorkflowHarness data={[]} />
+      </AppDialogProvider>
+    );
+    expect(screen.getByTestId("editmode-state").textContent).toContain('"isReadOnly":true');
+    expect(screen.getByTestId("editmode-state").textContent).toContain('"editMode":false');
+  });
+
+  it("E1: enterEditMode mo khoa form — isReadOnly chuyen false", () => {
+    render(
+      <AppDialogProvider>
+        <UseRulesEditorWorkflowHarness data={[]} />
+      </AppDialogProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "enter-edit" }));
+    expect(screen.getByTestId("editmode-state").textContent).toContain('"isReadOnly":false');
+    expect(screen.getByTestId("editmode-state").textContent).toContain('"editMode":true');
+  });
+
+  it("E1: khach khong quyen (canEdit=false) bam enterEditMode van khong mo duoc", () => {
+    render(
+      <AppDialogProvider>
+        <UseRulesEditorWorkflowHarness data={[]} canEdit={false} />
+      </AppDialogProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "enter-edit" }));
+    expect(screen.getByTestId("editmode-state").textContent).toContain('"isReadOnly":true');
+  });
+
+  it("E1: sau khi luu thanh cong thi tu quay ve che do xem", async () => {
+    vi.spyOn(rulesModule, "saveRules").mockResolvedValue({ licenseReconcile: null });
+    render(
+      <AppDialogProvider>
+        <UseRulesEditorWorkflowHarness data={[]} />
+      </AppDialogProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "enter-edit" }));
+    expect(screen.getByTestId("editmode-state").textContent).toContain('"editMode":true');
+
+    fireEvent.click(screen.getByRole("button", { name: "save-rule" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("editmode-state").textContent).toContain('"editMode":false');
+    });
+    expect(screen.getByTestId("editmode-state").textContent).toContain('"isReadOnly":true');
+  });
+
+  it("E1: exitEditMode khi khong co thay doi thi ve che do xem ngay, khong hoi", async () => {
+    render(
+      <AppDialogProvider>
+        <UseRulesEditorWorkflowHarness data={[]} />
+      </AppDialogProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "enter-edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "exit-edit" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("editmode-state").textContent).toContain('"editMode":false');
+    });
   });
 });

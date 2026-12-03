@@ -204,6 +204,7 @@ describe('BC-B Quy tắc KPI (mức hook)', () => {
     await act(async () => {
       await flushAsync();
     });
+    await act(async () => { view.result.current.enterEditMode(); });
     return view;
   }
 

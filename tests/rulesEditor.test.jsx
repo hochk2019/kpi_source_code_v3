@@ -131,6 +131,7 @@ describe("RulesEditor", () => {
       expect(rulesModule.fetchRulesHistoryFromServer).toHaveBeenCalledTimes(2);
     });
 
+    fireEvent.click(screen.getByRole("button", { name: "Chỉnh sửa" }));
     fireEvent.click(screen.getByRole("button", { name: "Khôi phục" }));
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalled();
@@ -238,6 +239,8 @@ describe("RulesEditor", () => {
     expect(screen.getByText("Mã giấy phép ZB02 vừa bị loại trừ vừa có điểm riêng; mã này sẽ không được tính điểm.")).toBeInTheDocument();
     // Cảnh báo đại lý: chuẩn hóa bỏ mục đại lý không còn mã khi nạp, nên sinh tình huống
     // bằng cách gỡ mã của đại lý ngay trên bản nháp (giống người dùng xóa mã trong UI).
+    // Thao tác ghi nên phải vào chế độ chỉnh sửa trước (mặc định màn chỉ xem).
+    fireEvent.click(screen.getByRole("button", { name: "Chỉnh sửa" }));
     fireEvent.click(screen.getAllByRole("button", { name: /1 mã đã chọn/i }).at(-1));
     const zMatches = await screen.findAllByText("ZB02");
     const zItem = zMatches.find((el) => el.closest('[data-testid="mock-command-item"]'));
@@ -271,5 +274,48 @@ describe("RulesEditor", () => {
     });
     expect(document.querySelector('input[type="date"]')).toBeDisabled();
     expect(screen.getByTestId("import-rule-json")).toBeDisabled();
+  });
+
+  it("E1: mac dinh trang o che do xem — hien nut Chinh sua, khong co o nhap ten nhom", async () => {
+    render(
+      <AppDialogProvider>
+        <RulesEditor currentUser={{ username: "admin" }} />
+      </AppDialogProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Chỉnh sửa" })).toBeTruthy();
+    });
+    expect(screen.queryByDisplayValue("Nhóm 1")).toBeNull();
+  });
+
+  it("E1: bam Chinh sua thi form mo — xuat hien o nhap ten nhom va nut Xong", async () => {
+    render(
+      <AppDialogProvider>
+        <RulesEditor currentUser={{ username: "admin" }} />
+      </AppDialogProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Chỉnh sửa" })).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Chỉnh sửa" }));
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("Nhóm 1")).toBeTruthy();
+    });
+    expect(screen.getByRole("button", { name: "Xong" })).toBeTruthy();
+  });
+
+  it("E1: khach khong quyen khong thay nut Chinh sua", async () => {
+    render(
+      <AppDialogProvider>
+        <RulesEditor currentUser={{ username: "admin" }} canEdit={false} />
+      </AppDialogProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Quy tắc KPI" })).toBeTruthy();
+    });
+    expect(screen.queryByRole("button", { name: "Chỉnh sửa" })).toBeNull();
   });
 });

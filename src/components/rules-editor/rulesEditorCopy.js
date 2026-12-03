@@ -67,6 +67,13 @@ export const RULES_WARNINGS = {
   title: "Cảnh báo cấu hình",
 };
 
+export const EDIT_MODE = {
+  enter: "Chỉnh sửa",
+  exit: "Xong",
+  viewingHint: "Đang ở chế độ xem. Bấm Chỉnh sửa để thay đổi.",
+  editingHint: "Đang chỉnh sửa bộ quy tắc.",
+};
+
 export const RULE_SAVE_BAR = {
   noChanges: "Chưa có thay đổi",
   changesCount: (n) => `${n} thay đổi chưa lưu`,
