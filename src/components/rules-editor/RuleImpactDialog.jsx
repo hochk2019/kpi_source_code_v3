@@ -57,10 +57,25 @@ function PreviewLine({ preview, applyFrom }) {
   return <p className="text-sm text-ds-text-secondary">{RULE_IMPACT_DIALOG.previewLoading}</p>;
 }
 
-// Hộp thoại trước khi lưu bộ đang áp dụng (design 7.4, R6.4): tác động KPI theo nhân viên/tổ + xem trước đối chiếu của máy chủ.
-export default function RuleImpactDialog({ open, saving, impact, preview, applyFrom, onClose, onConfirm }) {
+// Hộp thoại trước khi lưu bộ đang áp dụng (design 7.4, R6.4 + design 6.2 spec kpi-date-effective-scoring):
+// tác động KPI theo nhân viên/tổ + xem trước đối chiếu của máy chủ + ô "Áp dụng từ ngày" và cảnh báo theo lịch.
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export default function RuleImpactDialog({
+  open,
+  saving,
+  impact,
+  preview,
+  applyFrom,
+  effectiveFrom,
+  warnings = [],
+  onEffectiveFromChange,
+  onClose,
+  onConfirm,
+}) {
   const byStaff = impact?.byStaff || [];
   const byTeam = impact?.byTeam || [];
+  const dateValid = YMD_RE.test(String(effectiveFrom || ""));
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
@@ -69,6 +84,23 @@ export default function RuleImpactDialog({ open, saving, impact, preview, applyF
           <DialogTitle className="text-base font-semibold text-ds-text-primary">{RULE_IMPACT_DIALOG.title}</DialogTitle>
           <DialogDescription className="text-sm text-ds-text-secondary">{RULE_IMPACT_DIALOG.description}</DialogDescription>
         </DialogHeader>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="rule-impact-effective-from" className="text-sm font-medium text-ds-text-primary">
+            {RULE_IMPACT_DIALOG.dateLabel}
+          </label>
+          <input
+            id="rule-impact-effective-from"
+            type="date"
+            value={effectiveFrom || ""}
+            onChange={(event) => onEffectiveFromChange?.(event.target.value)}
+            className="h-9 rounded-ds-md border border-ds-border-subtle bg-ds-surface px-2 text-sm text-ds-text-primary"
+          />
+        </div>
+
+        {(warnings || []).map((warning) => (
+          <p key={warning} className="text-sm text-ds-warning-text">{warning}</p>
+        ))}
 
         {byStaff.length === 0 ? (
           <p className="text-sm text-ds-text-secondary">{RULE_IMPACT_DIALOG.noRows}</p>
@@ -85,7 +117,7 @@ export default function RuleImpactDialog({ open, saving, impact, preview, applyF
           <Button variant="outline" onClick={onClose}>
             {RULE_IMPACT_DIALOG.back}
           </Button>
-          <Button onClick={onConfirm} disabled={saving}>
+          <Button onClick={onConfirm} disabled={saving || !dateValid}>
             {RULE_IMPACT_DIALOG.confirm}
           </Button>
         </DialogFooter>

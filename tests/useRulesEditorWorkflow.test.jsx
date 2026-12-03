@@ -4,6 +4,15 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@t
 
 import useRulesEditorWorkflow from "@/components/rules-editor/hooks/useRulesEditorWorkflow.js";
 import * as rulesModule from "@/lib/rules.js";
+import { vietnamYmd } from "../packages/domain/src/ruleTimeline.js";
+
+// Ngay hieu luc mac dinh cua lan luu bo dang ap dung la hom nay gio Viet (design 6.2 spec kpi-date-effective-scoring).
+function expectedApplyEnding() {
+  const ymd = vietnamYmd(new Date());
+  const [y, m, d] = ymd.split("-");
+  return ` Áp dụng từ ${d}/${m}/${y}.`;
+}
+
 import { clearStorageCache, getItem, updateCachedItem } from "@/lib/storageClient.js";
 import { toast } from "@/shared/toast";
 import { AppDialogProvider } from "@/hooks/useAppDialog.tsx";
@@ -260,7 +269,7 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
       await first;
     });
     expect(saveRules).toHaveBeenCalledWith(expect.objectContaining({ id: "rule-v2", applyFrom: "2099-12-31" }), expect.objectContaining({ actor: "admin", setAsDefault: true }));
-    expect(alerts()).toEqual(["Đã lưu bộ quy tắc Rule v2."]);
+    expect(alerts()).toEqual([`Đã lưu bộ quy tắc Rule v2.${expectedApplyEnding()}`]);
     expect(result.current.dirty).toBe(false);
     expect(result.current.saving).toBe(false);
   });
@@ -520,7 +529,8 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
     const { result } = await renderWorkflow();
     act(() => result.current.updateRule((prev) => ({ ...prev, applyFrom: "2026-11-01" })));
     await act(async () => { await result.current.handleSave(); });
-    expect(alerts()).toEqual(["Đã lưu bộ quy tắc Rule v2. Đã đối chiếu lại 30 tờ khai từ 01/11/2026, 4 tờ đổi số giấy phép."]);
+    // design 6.2: ngay ap dung do may chu dong dau = effectiveFrom (hom nay), cau ket thuc bang "Ap dung tu".
+    expect(alerts()).toEqual([`Đã lưu bộ quy tắc Rule v2. Đã đối chiếu lại 30 tờ khai, 4 tờ đổi số giấy phép.${expectedApplyEnding()}`]);
   });
 
   it("không có ngày áp dụng: câu bỏ phần từ ngày", async () => {
@@ -528,7 +538,7 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
     const { result } = await renderWorkflow();
     act(() => result.current.updateRule((prev) => ({ ...prev, applyFrom: "", description: "x" })));
     await act(async () => { await result.current.handleSave(); });
-    expect(alerts()).toEqual(["Đã lưu bộ quy tắc Rule v2. Đã đối chiếu lại 30 tờ khai, 4 tờ đổi số giấy phép."]);
+    expect(alerts()).toEqual([`Đã lưu bộ quy tắc Rule v2. Đã đối chiếu lại 30 tờ khai, 4 tờ đổi số giấy phép.${expectedApplyEnding()}`]);
   });
 
   it("đối chiếu lỗi: câu nói rõ và chỉ công cụ Đối chiếu lại kỳ này", async () => {
@@ -537,7 +547,7 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
     act(() => result.current.updateRule((prev) => ({ ...prev, description: "x" })));
     await act(async () => { await result.current.handleSave(); });
     expect(alerts()).toEqual([
-      "Đã lưu bộ quy tắc Rule v2, nhưng chưa đối chiếu lại được giấy phép: Mất kết nối cơ sở dữ liệu. Vào Tờ khai › Công cụ › Đối chiếu lại kỳ này.",
+      `Đã lưu bộ quy tắc Rule v2, nhưng chưa đối chiếu lại được giấy phép: Mất kết nối cơ sở dữ liệu. Vào Tờ khai › Công cụ › Đối chiếu lại kỳ này.${expectedApplyEnding()}`,
     ]);
   });
 

@@ -6,11 +6,14 @@ import {
   formatRuleDateOnly,
 } from "@/components/rules-editor/rulesEditorCopy.js";
 
+// design 6.4 spec kpi-date-effective-scoring: bo o nhap ngay; bo dang ap dung hien nhan "Dang ap dung tu…"
+// (ngay do may chu dong dau theo lich ap dung, khong cho sua tay nua).
 export default function RulesGeneralInfoPanel({
   rule,
   isReadOnly,
   currentVersion,
   savedVersion,
+  inForceApplyLabel = null,
   onRuleChange,
 }) {
   const versionNumber = savedVersion !== null && savedVersion !== undefined ? savedVersion : currentVersion;
@@ -41,19 +44,9 @@ export default function RulesGeneralInfoPanel({
           />
         </div>
       <div className="flex items-center gap-3">
-        <div>
-          <label className="text-sm text-ds-text-secondary" htmlFor="rule-apply-from-input">
-            {RULES_GENERAL_INFO.applyFrom}
-          </label>
-          <input
-            id="rule-apply-from-input"
-            type="date"
-            value={rule.applyFrom || ""}
-            onChange={(event) => onRuleChange({ ...rule, applyFrom: event.target.value })}
-            disabled={isReadOnly}
-            className="rounded-md border border-ds-border-strong bg-ds-surface-card px-2 py-1.5 text-sm text-ds-text-primary"
-          />
-        </div>
+        {inForceApplyLabel ? (
+          <p className="text-sm font-medium text-ds-text-primary">{inForceApplyLabel}</p>
+        ) : null}
         <div className="text-xs text-ds-text-secondary">
           {RULES_GENERAL_INFO.version(
             versionNumber !== null && versionNumber !== undefined ? versionNumber : "—",

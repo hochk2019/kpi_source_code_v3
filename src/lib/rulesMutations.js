@@ -44,7 +44,7 @@ function applyServerCollection(data) {
   return normalized;
 }
 
-async function writeRuleSet(normalizedRule, { actor, setAsDefault, action = 'save', checkVersion = true, restoredFromVersion, detail, returnResult = false }) {
+async function writeRuleSet(normalizedRule, { actor, setAsDefault, action = 'save', checkVersion = true, restoredFromVersion, detail, returnResult = false, effectiveFrom }) {
   const stored = loadRuleCollection().sets.find((entry) => entry.id === normalizedRule.id);
   const ruleSet = toWireRuleSet(normalizedRule);
   const data = stored
@@ -54,6 +54,7 @@ async function writeRuleSet(normalizedRule, { actor, setAsDefault, action = 'sav
       setAsDefault: setAsDefault ? true : undefined,
       action,
       restoredFromVersion,
+      effectiveFrom: effectiveFrom || undefined,
     })
     : await rulesApi.createRuleSet({ ruleSet, setAsDefault: setAsDefault ? true : undefined });
 
@@ -77,15 +78,13 @@ export async function saveRules(ruleInput, opts = {}) {
   const collection = loadRuleCollection();
   const ruleId = normText(ruleInput?.id || ruleInput?.key) || opts.ruleId || collection.activeId;
   const normalizedRule = normalizeRule({ ...clone(ruleInput), id: ruleId });
-  if (opts.applyFrom !== undefined) {
-    normalizedRule.applyFrom = normText(opts.applyFrom);
-  }
   return writeRuleSet(normalizedRule, {
     actor: opts.actor || 'system',
     setAsDefault: opts.setAsDefault,
     action: opts.action,
     detail: opts.detail,
     returnResult: opts.returnResult,
+    effectiveFrom: opts.effectiveFrom,
   });
 }
 

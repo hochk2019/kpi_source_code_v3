@@ -12,6 +12,12 @@ function compareEntries(a, b) {
   return a.name.localeCompare(b.name, "vi");
 }
 
+// design 6.2 spec kpi-date-effective-scoring: moi phia nhan mot bo quy tac HOAC mot ham
+// (row) => rule de tinh theo ngay tung dong; truyen object thi y nhu truoc.
+function ruleOf(side, row) {
+  return typeof side === "function" ? side(row) : side;
+}
+
 export function summarizeRuleImpact(rows, savedRule, draftRule, computeKPI) {
   const staffMap = new Map();
   const teamMap = new Map();
@@ -19,8 +25,8 @@ export function summarizeRuleImpact(rows, savedRule, draftRule, computeKPI) {
   let totalAfter = 0;
 
   for (const row of rows || []) {
-    const before = computeKPI(row, savedRule);
-    const after = computeKPI(row, draftRule);
+    const before = computeKPI(row, ruleOf(savedRule, row));
+    const after = computeKPI(row, ruleOf(draftRule, row));
     totalBefore += before;
     totalAfter += after;
 

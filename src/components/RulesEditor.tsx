@@ -53,8 +53,10 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     collection,
     currentVersion,
     impactDialog,
+    inForceApplyLabel,
     requestSave,
     saving,
+    setEffectiveFrom,
     exportAllRules,
     exportCurrentRule,
     handleAddRule,
@@ -217,6 +219,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 isReadOnly={isReadOnly}
                 currentVersion={currentVersion}
                 savedVersion={savedVersion}
+                inForceApplyLabel={inForceApplyLabel}
                 onRuleChange={updateRule}
               />
 
@@ -276,7 +279,10 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 saving={saving}
                 impact={impactDialog.impact}
                 preview={impactDialog.preview}
-                applyFrom={rule.applyFrom}
+                applyFrom={impactDialog.effectiveFrom}
+                effectiveFrom={impactDialog.effectiveFrom}
+                warnings={impactDialog.warnings}
+                onEffectiveFromChange={setEffectiveFrom}
                 onClose={closeImpactDialog}
                 onConfirm={handleSave}
               />

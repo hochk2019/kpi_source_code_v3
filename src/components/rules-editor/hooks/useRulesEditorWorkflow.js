@@ -17,7 +17,12 @@ import {
   setDefaultRule,
   computeKPI,
   previewRuleReconcile,
+  buildInForceApplyLabel,
+  loadRuleTimeline,
+  rulesForRow,
 } from "@/lib/rules.js";
+import { applyPlannedEntry, isYmd, planSupersede, vietnamYmd } from "../../../../packages/domain/src/ruleTimeline.js";
+import { RULE_IMPACT_WARNINGS } from "@/components/rules-editor/rulesEditorCopy.js";
 import { RULES_KEY } from "@/lib/store.js";
 import { refreshSharedKeys } from "@/lib/storageClient.js";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
@@ -183,14 +188,81 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   const [impactOpen, setImpactOpen] = useState(false);
   const [impactPreview, setImpactPreview] = useState({ status: "idle", data: null, error: "" });
   const previewRequestRef = useRef(0);
+  // Ngày hiệu lực của lần lưu (design 6.2 spec kpi-date-effective-scoring): mặc định hôm nay giờ Việt,
+  // reset mỗi lần mở hộp thoại. Máy chủ ghi mốc lịch theo ngày này.
+  const [effectiveFrom, setEffectiveFrom] = useState(() => vietnamYmd(new Date()));
+
+  // Bản xem trước tác động theo lịch: mỗi tờ khai chấm bằng bộ quy tắc của ngày tờ khai,
+  // trước và sau khi áp bản nháp từ effectiveFrom. Lịch rỗng thì tự tổng hợp mốc gốc từ bản đã lưu
+  // — y hệt máy chủ làm trong giao dịch lưu đầu tiên (T4), nếu không các tờ trước ngày áp dụng bị tính sai.
+  const impactPlan = useMemo(() => {
+    if (!impactOpen) return null;
+    const today = vietnamYmd(new Date());
+    const timeline = loadRuleTimeline();
+    const baseTimeline = timeline.length > 0
+      ? timeline
+      : savedSnapshot
+        ? [{ id: "baseline-preview", effectiveFrom: null, rules: savedSnapshot, savedAt: "z" }]
+        : [];
+    const planned = applyPlannedEntry(baseTimeline, {
+      id: "draft",
+      effectiveFrom,
+      rules: rule,
+      savedAt: "z",
+    });
+    const before = (row) => rulesForRow(row, { timeline: baseTimeline, fallback: savedSnapshot, today });
+    const after = (row) => rulesForRow(row, { timeline: planned, fallback: rule, today });
+    return { baseTimeline, before, after, today };
+  }, [impactOpen, effectiveFrom, rule, savedSnapshot]);
+
   const impact = useMemo(
-    () => (impactOpen ? summarizeRuleImpact(data, savedSnapshot, rule, computeKPI) : null),
-    [impactOpen, data, savedSnapshot, rule]
+    () => (impactPlan ? summarizeRuleImpact(data, impactPlan.before, impactPlan.after, computeKPI) : null),
+    [impactPlan, data]
   );
+
+  // Cảnh báo (design 6.2): thay thế mốc đang áp dụng; ngày quá khứ làm N tờ đổi điểm; ngày tương lai.
+  const impactWarnings = useMemo(() => {
+    if (!impactPlan || !isYmd(effectiveFrom)) return [];
+    const { baseTimeline, before, after, today } = impactPlan;
+    const warnings = [];
+    const supersededIds = planSupersede(baseTimeline, effectiveFrom);
+    if (supersededIds.length > 0) {
+      const earliest = baseTimeline
+        .filter((entry) => supersededIds.includes(entry.id) && isYmd(entry.effectiveFrom))
+        .map((entry) => entry.effectiveFrom)
+        .sort()[0];
+      if (earliest) warnings.push(RULE_IMPACT_WARNINGS.supersede(earliest));
+    }
+    if (effectiveFrom < today) {
+      let changed = 0;
+      for (const row of data || []) {
+        const beforePoint = computeKPI(row, before(row));
+        const afterPoint = computeKPI(row, after(row));
+        if (Math.round(afterPoint * 10) / 10 !== Math.round(beforePoint * 10) / 10) changed += 1;
+      }
+      if (changed > 0) warnings.push(RULE_IMPACT_WARNINGS.rowsChanged(changed, effectiveFrom));
+    }
+    if (effectiveFrom > today) {
+      warnings.push(RULE_IMPACT_WARNINGS.future(effectiveFrom));
+    }
+    return warnings;
+  }, [impactPlan, effectiveFrom, data]);
+
   const impactDialog = useMemo(
-    () => ({ open: impactOpen, impact, preview: impactPreview }),
-    [impactOpen, impact, impactPreview]
+    () => ({ open: impactOpen, impact, preview: impactPreview, effectiveFrom, warnings: impactWarnings }),
+    [impactOpen, impact, impactPreview, effectiveFrom, impactWarnings]
   );
+
+  // Nhãn "Đang áp dụng từ…" của bộ đang áp dụng (design 6.4): theo mốc lịch phủ hôm nay; bộ khác thì không hiển thị.
+  const inForceApplyLabel = useMemo(() => {
+    if (collection.activeId !== rule?.id) return null;
+    return buildInForceApplyLabel({
+      timeline: loadRuleTimeline(),
+      applyFrom: savedSnapshot?.applyFrom || rule?.applyFrom || "",
+      today: vietnamYmd(new Date()),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- version đổi sau khi lưu/nạp lại thì lịch đã đổi, phải tính lại nhãn
+  }, [collection.activeId, rule?.id, savedSnapshot?.applyFrom, rule?.applyFrom, version]);
 
   const currentVersion = Number.isFinite(Number(rule?.version)) ? Number(rule.version) : null;
   const savedVersion = Number.isFinite(Number(savedSnapshot?.version))
@@ -343,6 +415,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
         actor,
         setAsDefault: collection.activeId === rule.id,
         returnResult: true,
+        effectiveFrom: collection.activeId === rule.id ? effectiveFrom : undefined,
       })
     );
     if (!outcome) return;
@@ -360,9 +433,10 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
         name: rule.name,
         licenseReconcile: outcome.value?.licenseReconcile ?? null,
         applyFrom: rule.applyFrom,
+        effectiveFrom: collection.activeId === rule.id ? effectiveFrom : undefined,
       })
     );
-  }, [actor, collection.activeId, isReadOnly, rule, alert, runWrite]);
+  }, [actor, collection.activeId, isReadOnly, rule, alert, runWrite, effectiveFrom]);
 
   // Nút "Lưu": bộ đang áp dụng thì mở hộp thoại tác động và xem trước đối chiếu trên máy chủ; bộ khác thì lưu thẳng.
   const requestSave = useCallback(async () => {
@@ -376,6 +450,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     }
 
     const requestId = ++previewRequestRef.current;
+    setEffectiveFrom(vietnamYmd(new Date()));
     setImpactOpen(true);
     setImpactPreview({ status: "loading", data: null, error: "" });
     try {
@@ -602,8 +677,10 @@ const exportAllRules = useCallback(() => {
     historyEntries,
     historyError,
     historyLoading,
+    impactWarnings,
     importAllRules,
     importCurrentRule,
+    inForceApplyLabel,
     isDefaultRule,
     isReadOnly,
     restoringId,
@@ -611,6 +688,7 @@ const exportAllRules = useCallback(() => {
     runSimulation,
     saving,
     savedSnapshot,
+    setEffectiveFrom,
     savedVersion,
     setActiveTab,
     setConfigTab,

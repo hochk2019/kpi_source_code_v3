@@ -272,7 +272,8 @@ describe("RulesEditor", () => {
     screen.getAllByRole("checkbox").forEach((el) => {
       expect(el).toBeDisabled();
     });
-    expect(document.querySelector('input[type="date"]')).toBeDisabled();
+    // design 6.4 spec kpi-date-effective-scoring: o nhap ngay da bi bo — khong con input date nao trong panel.
+    expect(document.querySelector('input[type="date"]')).toBeNull();
     expect(screen.getByTestId("import-rule-json")).toBeDisabled();
   });
 

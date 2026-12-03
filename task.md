@@ -1,3 +1,11 @@
+## 2026-12-04 — Spec kpi-date-effective-scoring: task C2 xong (cng-3po9)
+
+- Done: hop thoai luu/dat mac dinh hoi o "Ap dung tu ngay" (mac dinh hom nay gio Viet; bo trong khoa nut xac nhan; ngay qua khu hien canh bao); tom tat tac dong tinh lai theo bo quy tac co hieu luc o ngay da chon, ban xem truoc bat chuoc may chu (lich rong thi them moc goc); panel thong tin chung bo o nhap ngay, hien nhan chi doc "Dang ap dung tu...". DAY LA THAY DOI DAU TIEN LAN NHIN THAY TREN MAN HINH.
+- Verify: test moi tests/ruleImpactDialogDate.test.jsx RED 8/8 -> GREEN 8/8; hoi quy 4 file xanh het; typecheck frontend 0 loi; lint 0 errors; UI review kpi-ui-craft muc 11 da ghi vao progress.md (static+motion sach; browser pass dung harness jsdom theo AGENTS.md muc 3).
+- Risk: trung binh — handleSave gio dung ngay cua dialog (state effectiveFrom) thay vi rule.applyFrom; test bo qua dialog phai goi setEffectiveFrom truoc (da voi 4 test workflow).
+- Decision: test read-only cua rulesEditor sua tu "input date bi khoa" thanh "khong con input date trong panel" — hoi quy co chu dinh vi o ngay chuyen vao dialog; bead trung cng-ot2n.7 tu phien B3 da dong.
+- Next: task C3 — "Dat mac dinh", restore, import, "Khoi phuc toan bo", "Xoa" (cac lenh con lai tao moc lich).
+
 ## 2026-12-04 — Spec kpi-date-effective-scoring: task C1 xong (cng-ot2n.9)
 
 - Done: client collection giu lich ap dung; danh sach to khai tinh KPI moi dong bang bo quy tac cua ngay dong do (the hien qua getCardKpiDisplay va tinh lai khi sua dong); export JSON khong kem lich.

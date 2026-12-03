@@ -221,7 +221,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
   hook tests (`git grep -ln getCardKpiDisplay tests`); `pnpm run typecheck:frontend`.
 - Difficulty: easy-medium.
 
-### [ ] C2 Save dialog asks "Áp dụng từ ngày"
+### [x] C2 Save dialog asks "Áp dụng từ ngày"
 
 - Requirements: R5.3 (impact), R6.1, R6.2, R6.5, R6.7, T13, T14. Design: sections 6.2, 6.4 (first bullet).
 - Files: `src/components/rules-editor/RuleImpactDialog.jsx`,

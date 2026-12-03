@@ -10,15 +10,18 @@ function reconciledTotal(summary) {
   return (summary.changed || 0) + (summary.stamped || 0) + (summary.alreadyCurrent || 0);
 }
 
-export function buildRuleSaveMessage({ name, licenseReconcile, applyFrom }) {
+export function buildRuleSaveMessage({ name, licenseReconcile, applyFrom, effectiveFrom }) {
   const saved = `Đã lưu bộ quy tắc ${name}`;
-  if (!licenseReconcile) return `${saved}.`;
+  // design 6.2 spec kpi-date-effective-scoring: co ngay hieu luc thi cau ket thuc bang "Ap dung tu dd/mm/yyyy."
+  const effectiveDate = formatYmd(effectiveFrom);
+  const ending = effectiveDate ? ` Áp dụng từ ${effectiveDate}.` : "";
+  if (!licenseReconcile) return `${saved}.${ending}`;
   if (licenseReconcile.failed) {
-    return `${saved}, nhưng chưa đối chiếu lại được giấy phép: ${licenseReconcile.failed} Vào Tờ khai › Công cụ › Đối chiếu lại kỳ này.`;
+    return `${saved}, nhưng chưa đối chiếu lại được giấy phép: ${licenseReconcile.failed} Vào Tờ khai › Công cụ › Đối chiếu lại kỳ này.${ending}`;
   }
   const date = formatYmd(applyFrom);
-  const from = date ? ` từ ${date}` : "";
-  return `${saved}. Đã đối chiếu lại ${reconciledTotal(licenseReconcile)} tờ khai${from}, ${licenseReconcile.changed || 0} tờ đổi số giấy phép.`;
+  const from = date && !effectiveDate ? ` từ ${date}` : "";
+  return `${saved}. Đã đối chiếu lại ${reconciledTotal(licenseReconcile)} tờ khai${from}, ${licenseReconcile.changed || 0} tờ đổi số giấy phép.${ending}`;
 }
 
 export function buildReconcilePreviewText(summary, applyFrom) {

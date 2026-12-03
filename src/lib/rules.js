@@ -50,6 +50,8 @@ import {
 
   normalizeRuleTimeline,
 
+  resolveRuleEntry,
+
   resolveRuleForDate,
 
 } from '../../packages/domain/src/ruleTimeline.js';
@@ -706,6 +708,45 @@ export function rulesForRow(row, { timeline = [], fallback = null, today = '' } 
   const ymd = isYmd(row?.date) ? row.date : today;
 
   return resolveRuleForDate(timeline, ymd, fallback);
+
+}
+
+
+
+function formatYmdDmY(value) {
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
+
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+
+}
+
+
+
+/**
+ * Nhãn "Đang áp dụng từ…" cho bộ quy tắc đang có hiệu lực (design 6.4 spec kpi-date-effective-scoring):
+ * lịch có mốc thì theo ngày bắt đầu của mốc phủ hôm nay (mốc gốc → "từ đầu"); lịch rỗng thì theo
+ * applyFrom cũ; không có gì thì null (không hiển thị). Bộ không đang áp dụng: nơi gọi không truyền nhãn.
+ */
+export function buildInForceApplyLabel({ timeline = [], applyFrom = '', today = '' } = {}) {
+
+  if (Array.isArray(timeline) && timeline.length > 0) {
+
+    const entry = resolveRuleEntry(timeline, today);
+
+    if (!entry) return null;
+
+    if (entry.effectiveFrom === null) return 'Đang áp dụng từ đầu';
+
+    const date = formatYmdDmY(entry.effectiveFrom);
+
+    return date ? `Đang áp dụng từ ${date}` : null;
+
+  }
+
+  const fallbackDate = formatYmdDmY(applyFrom);
+
+  return fallbackDate ? `Đang áp dụng từ ${fallbackDate}` : null;
 
 }
 

@@ -121,6 +121,7 @@ export const RULE_CHANGES_DIALOG = {
 
 export const RULE_IMPACT_DIALOG = {
   title: "Xem tác động trước khi lưu",
+  dateLabel: "Áp dụng từ ngày",
   description: "KPI tính trên các tờ khai đang có trong trình duyệt, theo bộ đã lưu và bản đang sửa.",
   byStaff: "Theo nhân viên",
   byTeam: "Theo tổ",
@@ -153,6 +154,19 @@ export function formatRuleDateOnly(value) {
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}/${date.getFullYear()}`;
 }
+
+// Ngày yyyy-mm-dd (ô type=date) sang dd/mm/yyyy cho câu cảnh báo (design 6.2).
+export function formatYmdDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ""));
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "";
+}
+
+// Cảnh báo của hộp thoại lưu bộ đang áp dụng (design 6.2 spec kpi-date-effective-scoring).
+export const RULE_IMPACT_WARNINGS = {
+  rowsChanged: (count, ymd) => `Điểm KPI của ${count} tờ khai từ ${formatYmdDate(ymd)} đến nay sẽ thay đổi.`,
+  supersede: (ymd) => `Lần lưu này thay quy tắc đang áp dụng từ ${formatYmdDate(ymd)}.`,
+  future: (ymd) => `Quy tắc mới bắt đầu tính từ ${formatYmdDate(ymd)}; trước ngày đó giữ quy tắc hiện tại.`,
+};
 export const RULE_TEST_WORKSPACE = {
   pickedTitle: "Thử với tờ khai đã lưu",
   manualTitle: "Thử nhập tay",

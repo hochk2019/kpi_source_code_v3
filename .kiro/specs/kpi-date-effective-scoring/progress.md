@@ -113,3 +113,19 @@ Verify command, decisions taken under rule 5 of `tasks.md`, and anything left op
 - Hai hook `useDataImporterRowPresentation`/`useDataImporterRowEditing` nhan them param `rulesForRow` (ham, optional — khong truyen thi dung bo co dinh nhu truoc); controller `useDataImporterResultsController` doc lich + hom nay mot lan moi render roi truyen closure xuong ca hai hook. Khong memo: doc storage dong bo re, render lai von xay ra khi rows doi.
 - Kiem chung: test moi 8/8 xanh trong tong 46/46 (do 7/7 truoc khi cai); hoi quy 2 hook + rules.test.js xanh; typecheck frontend 0 loi; lint 0 loi (22 canh bao cu).
 - Chua co tac dung nhin thay: lich trong cache client chi xuat hien sau khi co lenh luu ghi moc (server tu A3 da ghi) VA collection tai lai tu server — ngay ca vay, dong nao cung can moc thi moi khac. Man hinh thay doi ro tu C2.
+
+
+## C2 dang lam do (bead cng-3po9) — ghi chu thiet ke da chot
+
+- Server T4 da kiem chung: lich rong thi lan luu dau ghi MOC GOC (rules cua bo dang ap dung TRUOC giao dich, effectiveFrom null). Xem truoc phia client phai lam y het: khi timeline rong, tu tong hop moc baseline {id:'baseline-preview', effectiveFrom:null, rules: savedSnapshot, savedAt:'z'} roi moi applyPlannedEntry. Nho do dong A (truoc ngay ap dung) khong doi diem — dung bang test spec (chi 1 dong doi).
+- before resolver: rulesForRow(row, {timeline: baseTimeline, fallback: savedSnapshot, today}); after: rulesForRow(row, {timeline: planned, fallback: rule(draft), today}).
+- summarizeRuleImpact nhan rule HOAC ham (row)=>rule cho moi phia — thay doi duy nhat, test cu nguyen.
+- N (so dong doi diem) = dem dong co round1(after) != round1(before), tinh rieng trong hook.
+- Warnings thu tu: (1) thay the: planSupersede khong rong -> "Lan luu nay thay quy tac dang ap dung tu dd/mm/yyyy." (ngay bat dau SOM NHAT trong cac moc bi thay); (2) qua khu: effectiveFrom < today VA N>0 -> "Diem KPI cua N to khai tu dd/mm/yyyy den nay se thay doi."; (3) tuong lai: effectiveFrom > today -> "Quy tac moi bat dau tinh tu dd/mm/yyyy; truoc ngay do giu quy tac hien tai."
+- effectiveFrom state thuoc hook, reset = vietnamYmd(new Date()) moi lan requestSave mo dialog; khoi tao cung hom nay. Confirm disabled khi rong/khong hop le (isYmd false).
+- handleSave truyen effectiveFrom CHI KHI collection.activeId === rule.id; rulesMutations.saveRules them effectiveFrom vao BODY POST (writeRuleSet), BO opts.applyFrom cu.
+- buildRuleSaveMessage them effectiveFrom: co thi bo "tu dd/mm/yyyy" o ve doi chieu va KET THUC bang "Ap dung tu dd/mm/yyyy." — test cu ky vong "Da luu bo quy tac Rule v2." SE DO (hoi quy co chu dinh, can cap nhat ky vong theo ngay that hoac fake timers).
+- RulesGeneralInfoPanel: bo input ngay; prop moi inForceApplyLabel (string|null). Derivation (dat trong src/lib/rules.js, ten buildInForceApplyLabel({timeline, applyFrom, today})): timeline khong rong -> entry phu hom nay: co ngay -> "Dang ap dung tu dd/mm/yyyy", baseline -> "Dang ap dung tu dau"; timeline rong -> applyFrom co thi "Dang ap dung tu <applyFrom>", khong thi null. Hook truyen null khi bo khong phai dang ap dung.
+- RulesEditor.tsx phai noi day: dialog props effectiveFrom/onEffectiveFromChange/warnings + applyFrom cho PreviewLine dung effectiveFrom; panel prop inForceApplyLabel.
+- Luu y da biet: previewReconcile server van dung applyFrom cu cua draft (chua theo effectiveFrom) — ngoai pham vi C2, ghi follow-up.
+- Test hien co dang mock rulesModule.saveRules (spy tren rules.js — rules.js RE-EXPORT saveRules; hook import tu rules.js). Test case 6 mock tuong tu va kiem args.
