@@ -3091,3 +3091,12 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 - Risk: khong — khong sua code san pham, chi them script nghiem thu; DB sach nhu cu.
 - Decision: dung ZB02 (0.4 san co) thay ZZT1 cua design — giu nguyen ngu nghia kich ban muc 7; so to khai tach o chu so 11 do import cat 11 so dau.
 - Next: D2 — nghiem thu trinh duyet (walk flow tren man hinh, chup anh tung buoc); dung probe-c4-timeline-section.mjs lam harness mau.
+
+
+## D2 xong — nghiem thu trinh duyet date-effective scoring
+
+- Done: D2 xanh 17/17 (`.cutover/accept-rule-timeline-ui.mjs`, ok:true, counts truoc=sau); tasks.md da tick; anh chup trong .tmp/test-runs/d2-*.png da mo xem bang mat.
+- Verify: node .cutover/accept-rule-timeline-ui.mjs (can test stack 4180/5001 + kpi-cutover-db).
+- Risk: khong — khong sua code san pham; DB sach nhu cu. Ghi nhan nhe: danh sach to khai dung dau cham thap phan trong khi bao cao dung dau phay.
+- Decision: "Dang ap dung tu dau" la hien thi DUNG khi moc ap dung nam trong tuong lai (dong ho test 03/12 < 10/12) — khong phai loi.
+- Next: D3 — cong cuoi: lint + typecheck + test:safe:all + build:safe + chay lai D1 + mo bead lock date + dong cng-ot2n + viet thu tu go-live.

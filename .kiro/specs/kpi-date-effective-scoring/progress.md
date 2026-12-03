@@ -210,3 +210,33 @@ PASS cleanup.pointsRestored 0.4 | PASS counts.sameBeforeAfter (375/1628/105/0 ca
 ### Bẫy mới ghi nhận
 - `kpi_rule_timeline.id` là **bigint** — pg trả về string; cleanup `id = any($1::bigint[])` (không phải text[]). Mảng rỗng vẫn đúng (xóa hết) nên không cần fallback.
 - Baseline KPI của tờ 1 item + 1 license ZB02 là 1 (không phải 0.4) — điểm license chỉ là một thành phần; đây là lý do assert theo delta.
+
+
+---
+
+## D2 — nghiệm thu trình duyệt (xong)
+
+**Kết quả: `ok: true` — 17/17 PASS, counts trước = sau tuyệt đối.** Script: `.cutover/accept-rule-timeline-ui.mjs` (Playwright 1 worker, một phiên admin; tự dọn sạch, chạy lại được).
+
+Output chính:
+```
+PASS ui.editButtonVisible | PASS ui.zb02Edited
+PASS ui.dialogDateVisible + dialogDateDefaultToday (mac dinh hom nay)
+PASS ui.dialogHasImpactText — "Quy tac moi bat dau tinh tu 10/12/2026; truoc ngay do giu quy tac hien tai."
+PASS ui.successMessage — "Da luu bo quy tac Rule v2. Da doi chieu lai 1 to khai, 0 to doi so giay phep. Ap dung tu 10/12/2026."
+PASS ui.inForceApplyLine — "Dang ap dung tu dau" (dung voi dong ho test 03/12, truoc moc)
+PASS ui.timelineSection + timelineRows — day du 2 dong trong tab Lich su phien ban
+PASS ui.declListKpiMatchesReport — danh sach to khai: A=1.0, B=1.1
+PASS api.reportKpiAfterSave — bao cao: kpiA=1, kpiB=1.1 (khop danh sach)
+PASS counts.sameBeforeAfter (375/1628/105/0 ca truoc lan sau)
+```
+
+Anh chup kiem chung bang mat (`.tmp/test-runs/d2-*.png`): dialog tac dong hien dung bang
+ACCEPT-TL-B Truoc 1 / Sau 1,1 / +0,1 con ACCEPT-TL-A giu nguyen; man hinh To khai co dung dong 999400000032.
+
+### Quyet dinh & phat hien trong phien
+1. **Modal "Thong bao" sau khi luu chan moi dieu huong** — phai bam OK truoc khi di tiep; day chinh la buoc "message" cua spec nen da them check noi dung modal.
+2. **"Dang ap dung tu dau" la dung** cho dong ho test 03/12/2026 (truoc moc 10/12) — luat dang ap luc do van la baseline; design viet "tu dd/mm/yyyy" theo gia dinh hom nay sau moc.
+3. **URL danh sach to khai la `?tab=import`** (khong phai `?section=import`) — theo mau accept-kpi-reconcile-ui.
+4. **Danh sach to khai hien dau cham thap phan ("1.1") trong khi man bao cao dung dau phay ("1,1")** — khong nhat quan nhe ve dinh dang so Viet Nam; khong sửa trong pham vi spec nay, ghi nhan de Lan quyet co can chinh hay khong.
+5. Nhan xac nhan dialog la "Luu va ap dung" (khong phai "Xac nhan").

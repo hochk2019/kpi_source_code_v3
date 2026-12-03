@@ -300,7 +300,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
 - Verify: `node .cutover/accept-rule-timeline-api.mjs` (paste the last 20 lines).
 - Difficulty: medium.
 
-### [ ] D2 Browser acceptance
+### [x] D2 Browser acceptance
 
 - Requirements: R8.3, R6, R7. Design: section 7.
 - Files: new `.cutover/accept-rule-timeline-ui.mjs` (pattern: `.cutover/accept-kpi-reconcile-ui.mjs`).
