@@ -342,7 +342,7 @@ touched, pasted into `progress.md`.
 - Verify: `pnpm exec vitest run tests/teamRosterMoveDialog.test.jsx --maxWorkers=2`; typecheck; lint.
 - Difficulty: MEDIUM.
 
-### [ ] C6 Leave and return
+### [x] C6 Leave and return
 
 - Requirements: R8.4, L2. Design: 6.6 (rows Cho nghỉ, Cho đi làm lại).
 - Files: new `dialogs/LeaveMemberDialog.jsx`, `dialogs/ReturnMemberDialog.jsx`; `TeamRosterPage.jsx`;

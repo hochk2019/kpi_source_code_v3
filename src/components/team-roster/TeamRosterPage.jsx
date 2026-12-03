@@ -16,6 +16,8 @@ import TeamDialog from "./dialogs/TeamDialog.jsx";
 import LeadDialog from "./dialogs/LeadDialog.jsx";
 import MemberDialog from "./dialogs/MemberDialog.jsx";
 import MoveMemberDialog from "./dialogs/MoveMemberDialog.jsx";
+import LeaveMemberDialog from "./dialogs/LeaveMemberDialog.jsx";
+import ReturnMemberDialog from "./dialogs/ReturnMemberDialog.jsx";
 import { formatDisplayDate } from "../../../packages/domain/src/format.js";
 import { DIALOGS, TEAM_MENU, TOOLBAR, fillCopy } from "./teamRosterCopy.js";
 
@@ -209,6 +211,29 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
       if (team) setDialog({ type: "moveMember", member: target, fromTeam: team });
     }
     if (type === "memberRemove") void removeMember(target);
+    if (type === "memberLeave") setDialog({ type: "leaveMember", member: target });
+    if (type === "memberReturn") {
+      const departed = (roster?.departed ?? []).find((entry) => entry.id === target.id);
+      setDialog({ type: "returnMember", member: { ...target, leftOn: departed?.leftOn ?? null } });
+    }
+  };
+
+  const submitLeaveDialog = async ({ from }) => {
+    const member = dialog?.member;
+    if (!member) return;
+    await runCommand({ type: "leaveMember", memberId: member.id, from });
+    toast.success(
+      fillCopy(DIALOGS.leaveMember.toast, { name: member.name, date: from ? formatDisplayDate(from) : "" }),
+      { prefix: false },
+    );
+  };
+
+  const submitReturnDialog = async ({ teamId, from }) => {
+    const member = dialog?.member;
+    if (!member) return;
+    await runCommand({ type: "returnMember", memberId: member.id, teamId, from });
+    const teamName = roster?.teams?.find((team) => team.id === teamId)?.name ?? "";
+    toast.success(fillCopy(DIALOGS.returnMember.toast, { name: member.name, team: teamName }), { prefix: false });
   };
 
   if (overview.error && !overview.data) {
@@ -303,6 +328,29 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           previewMove={(body) => apiRef.current.previewMove(body)}
           onClose={() => setDialog(null)}
           onSubmit={submitMoveDialog}
+          onReload={overview.reload}
+        />
+      ) : null}
+      {dialog?.type === "leaveMember" ? (
+        <LeaveMemberDialog
+          open
+          member={dialog.member}
+          today={today}
+          mstCount={overview.data?.mstByMember?.[dialog.member.id] ?? 0}
+          username={overview.data?.accountByMember?.[dialog.member.id] ?? null}
+          onClose={() => setDialog(null)}
+          onSubmit={submitLeaveDialog}
+          onReload={overview.reload}
+        />
+      ) : null}
+      {dialog?.type === "returnMember" ? (
+        <ReturnMemberDialog
+          open
+          member={dialog.member}
+          teams={roster?.teams ?? []}
+          today={today}
+          onClose={() => setDialog(null)}
+          onSubmit={submitReturnDialog}
           onReload={overview.reload}
         />
       ) : null}

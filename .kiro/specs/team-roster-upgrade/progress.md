@@ -354,3 +354,15 @@ Commit: 4441649
 **Decision:** (1) previewMove truyen vao dialog nhu prop de test mock de dang va dialog khong phu thuoc api client. (2) preview_stale dung co che nonce kich lai effect thay vi goi truc tiep — mot duong preview duy nhat, khoi risk race. (3) import format bang relative path nhu moi file frontend khac (khong co alias @packages).
 
 **Next:** C6 Cho nghi / di lam lai.
+
+## C6 — Cho nghi / di lam lai
+
+**Done:** LeaveMemberDialog (ngay mac dinh today/max today; cau luu y luon hien; cau MST + link Chuyen giao dung href `?tab=mst-hq&mstTab=mst&staff=<ten>` chi khi mstByMember > 0; cau tai khoan chi khi accountByMember co nguoi; nut destructive) va ReturnMemberDialog (select To, ngay min = leftOn cua nguoi nghi, max today). Wiring memberLeave/memberReturn; return tra cuu leftOn tho tu roster.departed.
+
+**Verify:** vitest tests/teamRosterLeaveReturn.test.jsx — 6/6 pass; hoi quy 5 file 55/55. typecheck:frontend sach. eslint team-roster 0 loi.
+
+**Risk:** luong ghi chua nghiem thu trinh duyet (de D2). Bead c5 khong tao duoc do loi quoting shell — da ghi nhan, khong anh huong code.
+
+**Decision:** (1) return dialog tra cuu leftOn tu roster.departed tai trang vi dong bang chi mang ban da format dd/mm/yyyy. (2) tieu de dialog dung copy.submit nhu cac dialog khac.
+
+**Next:** C7 Member panel.
