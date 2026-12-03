@@ -402,7 +402,7 @@ touched, pasted into `progress.md`.
 
 ## Group D: acceptance
 
-### [ ] D1 API acceptance
+### [x] D1 API acceptance
 
 - Requirements: R9.3 and every server requirement. Design: section 8.
 - Files: new `.cutover/accept-team-roster-api.mjs` (pattern `.cutover/accept-rule-timeline-api.mjs`;

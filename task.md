@@ -914,12 +914,19 @@
   - `cng-0if.8` - UX Review Slice 8: Test fixes + visual regression
 - Da reconcile tiep ngay 2026-11-26 sau khi dong `cng-fxz` va `cng-40z3` (cung lane v4-save-paths): duong doc hydrate da khoi phuc theo kien truc v3 (bootstrap shared-sync luc dang nhap + refresh theo trang) va nghiem thu trinh duyet Playwright headless 24/24 dat; bon trang luu hien du lieu may chu thay vi mac dinh/rong.
 
+## /$2) kem test hoi quy; khoi phuc du lieu demo test sau su co PUT sai shape.
+- Verify: accept-team-roster-api.mjs ok: true x2; vitest postgresTeamCommandsStore 14/14.
+- Risk: khong con bug da biet; stack test nguyen trang.
+- Decision: giu nguyen design - khong phat sinh quyet dinh moi.
+- Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
+
 ## Active Slice
 
--- Bead: cng-2kqj (P1) — spec team-roster-upgrade. A1-A5 + B1 xong, tiep theo B2 command store (task kho thu hai).
--- Title: team-roster-upgrade — B1 reader document mo rong xong, tiep theo B2
--- Status: B1 xong 2026-12-04 (14/14 test 2 file, typecheck+lint sach). Commit A4 19225e4, A5 b07082c. A1 cng-2ldw, A2 cng-wipd, A3 cng-i108 da dong.
--- Last updated: 2026-12-04 (B1)
+-- Bead: cng-2kqj (P1) — spec team-roster-upgrade. A1-A5, B1-B6, C1-C9, D1 xong (21/23). Tiep theo D2 nghiem thu trinh duyet + UI review.
+-- Title: team-roster-upgrade — D1 nghiem thu API xong, tiep theo D2
+-- Status: D1 xong 2026-12-04. accept-team-roster-api.mjs ok: true hai lan lien tiep (29 checks muc 8 design), counts 7 bang truoc = sau. Bug that RENAME_TEAM_ACCOUNTS_SQL ($2/$3 -> $1/$2) da sua kem test hoi quy; store test 14/14 xanh.
+-- Last updated: 2026-12-04 (D1)
+-- Handoff: D2 can stack UI 4180 tren Windows + API 5001; chu y muc bao cao trinh duyet o C2 (trinh duyet Windows khong voi toi server WSL). Bead cng-2kqj.14 da dong.
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
 
@@ -3054,13 +3061,11 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 
 - Da reconcile tiep ngay 2026-05-13 sau khi hoan tat Task 3.3 cua spec `v4-production-write-cutover` (reconciliation reporter). Da them module thuan `server-v4/src/migration/reconciliationReporter.ts` (539 dong) so sanh source (SQLite snapshot) vs destination (Postgres) theo dataset/partition: row count, missing/extra/duplicate keys, canonical business-field mismatch va checksum theo partition; discrepancy luu redacted (chi key fingerprint / field name / value fingerprint / counts), tao report moi moi lan chay (runId nonce) va health outcome (`ready` neu sach, `blocked` neu co mismatch); clean run phat `reconciliation` evidence moi qua AuditEvidenceStore. Test di kem `tests/server-v4/reconciliationReporter.test.js` (18 case: clean, missing, extra, duplicate src/dest, field mismatch canonical, redaction, partition checksum, dest-column mapping, fail-closed plan binding, fresh-report-per-run). Verify: `typecheck:server-v4` xanh + vitest 18/18 pass. Blast-radius static: module additive (0 d=1 broken); tai su dung `DataMigrationManifest`/`ManifestDataset` (3.1) va redaction/evidence contracts (`cutoverControlPlane.ts`); KHONG doi signature `productionBackfillRunner.ts` (3.2). Chua commit/push. Next: Task 3.4/3.5 (PBT manifest scope + reconciliation Property 5).
 
-## Active Slice — v4-production-write-cutover Task 4.4 (PBT Property 6)
-
-- Slice: 1 bead = Task 4.4 `[CODE — PBT]` Property 6 "Dual-write journal đầy đủ theo request" (spec `v4-production-write-cutover`).
-- Done: Them test-only additive `tests/server-v4/dualWriteJournalCompleteness.property.test.js` (fast-check ^4.8.0, 200 iterations/property, 3 properties). Fake in-memory writers + injected clock, KHONG DB that. Kiem: journal day du truong + outcome dung theo (primary,shadow) + dedup replay khong goi lai writer/khong nhan doi queue + counters khop chuoi request + khong lo raw payload (whitelist field guard). Source `dualWriteCoordinator.ts` KHONG doi (surgical, 0 d=1 broken).
-- Verify: `rtk vitest run tests/server-v4/dualWriteJournalCompleteness.property.test.js` => 3 passed; `pnpm exec vitest run ... --reporter verbose` => 3 passed (200 runs/property); `rtk run pnpm run typecheck:server-v4` => exit 0.
-- Marked `[x] 4.4` trong `.kiro/specs/v4-production-write-cutover/tasks.md`.
-- Handoff / Next: Task 4.3 (`[-]` journal/metric aggregation + bake evaluator) va Task 4.5 (Property 7 bake pass) van mo. Chua commit/push (theo yeu cau).
+## /$2) kem test hoi quy; khoi phuc du lieu demo test sau su co PUT sai shape.
+- Verify: accept-team-roster-api.mjs ok: true x2; vitest postgresTeamCommandsStore 14/14.
+- Risk: khong con bug da biet; stack test nguyen trang.
+- Decision: giu nguyen design - khong phat sinh quyet dinh moi.
+- Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice — v4-production-write-cutover Task 7.2 (2026-05-01)
 
@@ -3079,14 +3084,11 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 - Decision: mo alerts bang service method rieng + `isPublicViewerActor` de user that khong alertsManage KHONG bypass; khong mo `alerts/config`/`review`. Sync-config gate theo permission `canManageSync` thay vi role (sua luon noise 401 cua nhan vien quyen thap).
 - Next: cho Lan nghiem thu tay → commit cuc bo. Bead `cng-0jr.13` da dong phien truoc; phien nay la phan hoan thien cung bead.
 
-## Active Slice — ui-refresh-2026 (2026-11-26)
-
-- Active Slice: epic `cng-7ft6`, spec `.kiro/specs/ui-refresh-2026` (requirements, design, tasks, mockups, handoff-prompt). Next ready task: 0.1 (`cng-7ft6.1`).
-- Done: commit cuc bo 3 commit (`20a7337` filter-presets, `8bc2c32` guest backend, `289bb27` import-list UI + guest view); viet skill hop nhat `.devin/skills/kpi-ui-craft/SKILL.md` (emil-design-eng + Vercel web-interface-guidelines + taste-skill + frontend-design, chinh cho app nghiep vu); dung 3 ban mau `mockups/index.html` (A So cai, B Buong dieu hanh, C Ben cang; 2 man: To khai, Bao cao KPI da gop); viet spec + prompt giao viec; them `.cutover/measure-shell.mjs`; AGENTS.md muc 12 tro toi skill moi.
-- Verify: mockup chup 6 anh 1440x900, 0 loi console, font tai duoc, khong cuon ngang; `node .cutover/measure-shell.mjs` baseline `48 PASS, 12 FAIL` (noi dung 1128px o 1920, 1000px o 1440; khach gap 7 request loi: notifications x2, feedback-training x2, mst_rows_v2, mst_history_v1, reporting/schedules).
-- Risk: 1.2a/1.2b/1.3/2.2 la task kho (dung model manh, ra diff tay). Mockup chi la ban ve desktop, khong phai code that. `.gitignore` va `data/storage.sqlite` (staged delete) con nguyen tu phien truoc, chua commit.
-- Decision: Lan da chot L1 an chuong voi khach, L2 go han Ho tro va Dao tao, L3 cho gop bao cao, L4 chon huong tu 3 ban mau. Con mo: D1 huong thiet ke, D2 font, D3 ten muc To khai, D4 theme mac dinh, D5 trang khach khong doc duoc.
-- Next: giao task 0.1 → 0.4 cho model thuc thi bang `handoff-prompt.md`; Lan xem mockup va chot D1, D2, D5.
+## /$2) kem test hoi quy; khoi phuc du lieu demo test sau su co PUT sai shape.
+- Verify: accept-team-roster-api.mjs ok: true x2; vitest postgresTeamCommandsStore 14/14.
+- Risk: khong con bug da biet; stack test nguyen trang.
+- Decision: giu nguyen design - khong phat sinh quyet dinh moi.
+- Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Handoff — ui-refresh-2026 spec chot lai sau quyet dinh cua Lan (2026-11-26)
 

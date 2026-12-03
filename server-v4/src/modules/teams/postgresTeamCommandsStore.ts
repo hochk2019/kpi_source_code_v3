@@ -100,7 +100,7 @@ const INSERT_MOVE_DECLARATION_EVENTS_SQL =
 
 const RENAME_TEAM_DECLARATIONS_SQL = 'UPDATE declarations SET team_name_snapshot = $2 WHERE lower(team_name_snapshot) = lower($1)';
 const RENAME_TEAM_ADJUSTMENTS_SQL = 'UPDATE kpi_adjustments SET team_name_snapshot = $2 WHERE lower(team_name_snapshot) = lower($1)';
-const RENAME_TEAM_ACCOUNTS_SQL = 'UPDATE auth_accounts SET team_name = $2 WHERE team_id = $3';
+const RENAME_TEAM_ACCOUNTS_SQL = 'UPDATE auth_accounts SET team_name = $1 WHERE team_id = $2';
 const RENAME_MEMBER_ACCOUNTS_SQL = 'UPDATE auth_accounts SET member_name = $2 WHERE member_id = $1';
 
 const READ_TEAM_HISTORY_SQL =

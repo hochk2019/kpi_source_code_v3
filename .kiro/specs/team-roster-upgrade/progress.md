@@ -4,6 +4,15 @@ Epic bead: `cng-2kqj`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## D1 - Nghiem thu API (commit se backfill)
+
+- Script: .cutover/accept-team-roster-api.mjs theo dung bang nghiem thu design muc 8 (29 checks).
+- Ket qua: ok: true HAI LAN lien tiep; counts truoc = sau tren 7 bang (teams/team_members/team_memberships/team_events/declarations/declaration_events/kpi_adjustments).
+- BUG THAT tim duoc nho nghiem thu: RENAME_TEAM_ACCOUNTS_SQL dung $2/$3 nhung chi truyen 2 tham so -> postgres loi "could not determine data type of parameter $1" -> rename team luon 500 tren stack that. Da sua thanh $1/$2 trong postgresTeamCommandsStore.ts va them kiem chung hoi quy vao tests/server-v4/postgresTeamCommandsStore.test.js (test cu dung pool gia nen khong bao gio thuc thi SQL that -> loi nay tron qua duoc B-nhom).
+- Unit test store: 14/14 xanh sau khi sua.
+- Luu y moi truong: PUT /api/v4/teams nhan truc tiep document (khong boc {document}); overview revision nam o data.roster.revision; bang declarations dung cot declaration_no/declaration_no_raw/declared_at/staff_name_snapshot/team_name_snapshot; team_events dung event_type.
+- Su co va xu ly minh bach: lan chay dau script gui PUT sai shape (boc wrapper) lam xoa sach 3 to demo trong DB TEST. Da khoi phuc nguyen trang bang .cutover/seed-demo-report-data.mjs + don team_events (xac nhan counts ve dung 3/6/6/0/375 nhu ban dau) truoc khi tiep tuc. Khong du lieu that nao bi anh huong - chi stack test.
+- Verify: node .cutover/accept-team-roster-api.mjs (can API test 5001 + kpi-cutover-db) -> ok: true x2.
 ## 2026-12-04 - task A3 xong (bead cng-i108, commit: ban commit task nay, xem git log)
 
 - Done: migration 020 `team_roster_periods` - 3 cot mo rong (lead_member_key, aliases, left_on), bang

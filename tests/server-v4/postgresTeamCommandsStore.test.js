@@ -180,6 +180,11 @@ describe('postgresTeamCommandsStore applyCommand — renameTeam', () => {
     expect(decl.params).toEqual(['Tổ 1', 'Tổ Một']);
     const acc = queries(pool, /UPDATE auth_accounts SET team_name/)[0];
     expect(acc.params).toEqual(['Tổ Một', 'team-one']);
+    // Hồi quy D1: chỉ số tham số trong câu SQL phải liên tục từ $1 — postgres từ chối
+    // "could not determine data type" khi $1 không xuất hiện trong câu (lỗi thật trên stack test).
+    expect(acc.sql).toContain('$1');
+    expect(acc.sql).toContain('$2');
+    expect(acc.sql).not.toContain('$3');
 
     const event = queries(pool, /INSERT INTO team_events/)[0];
     expect(event.params[0]).toBe('team_renamed');
