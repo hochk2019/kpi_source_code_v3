@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PostgresHqAgenciesStore } from '../../server-v4/src/modules/hq-agencies/postgresHqAgenciesStore.ts';
 import { matchRosterRowIds, PostgresTeamsStore } from '../../server-v4/src/modules/teams/postgresTeamsStore.ts';
 
@@ -192,9 +192,9 @@ describe('PostgresTeamsStore.writeRoster giữ mã dòng (v4-save-paths 7.1)', (
 
     const deleteMembers = calls.find((call) => /^DELETE FROM team_members\b/.test(call.sql));
     const deleteTeams = calls.find((call) => /^DELETE FROM teams\b/.test(call.sql));
-    expect(deleteMembers.sql).toBe('DELETE FROM team_members WHERE snapshot_key = $2 AND NOT (id = ANY($1::text[]))');
+    expect(deleteMembers.sql).toBe('DELETE FROM team_members WHERE snapshot_key = $2 AND active = 1 AND NOT (id = ANY($1::text[]))');
     expect(deleteMembers.params).toEqual([['row-m1', newMemberId], 'active']);
-    expect(deleteTeams.sql).toBe('DELETE FROM teams WHERE snapshot_key = $2 AND NOT (id = ANY($1::text[]))');
+    expect(deleteTeams.sql).toBe('DELETE FROM teams WHERE snapshot_key = $2 AND active = 1 AND NOT (id = ANY($1::text[]))');
     expect(deleteTeams.params).toEqual([['row-t1'], 'active']);
     // Nhân viên phải được chuyển tổ trước khi xóa tổ thừa (khóa ngoại ON DELETE CASCADE).
     expect(calls.indexOf(memberUpserts.at(-1))).toBeLessThan(calls.indexOf(deleteMembers));
@@ -325,5 +325,199 @@ describe('PostgresTeamsStore.writeRosterWithSync (v4-save-paths 8.7)', () => {
 
     expect(written).toEqual({ version: 1, teams: [{ id: 'team-a', name: 'Team A', members: [{ id: 'm-1', name: 'An Mới' }, { id: 'm-2', name: 'Binh' }] }] });
     expect(log.find((call) => /^UPDATE mst_assignments\b/.test(call.sql)).params[7]).toBe('system');
+  });
+});
+
+// team-roster-upgrade B3 (design 5.2 khối cuối + 4.5): sau migration 020, đường ghi roster cũ còn phải
+// chỉnh team_memberships cho khớp người đang làm, xóa lead lạc tổ và ghi đúng một event roster_replaced;
+// khi bảng chưa có (chưa chạy migration) thì bỏ qua toàn bộ phần này.
+describe('PostgresTeamsStore.writeRoster sau migration 020 (team-roster-upgrade B3)', () => {
+  const MEMBERSHIP_ROSTER = {
+    version: 1,
+    teams: [{ id: 'team-a', name: 'Team A', members: [{ id: 'm-1', name: 'An' }, { id: 'm-2', name: 'Binh' }] }],
+  };
+
+  function createMembershipPool({ ready = true, activeMembers = [], periods = [], leadRows = [] } = {}) {
+    const log = [];
+    const query = async (sql, params) => {
+      log.push({ sql: `${sql}`, params });
+      if (/to_regclass\('team_memberships'\)/.test(sql)) {
+        return ready === null ? { rows: [] } : { rows: [{ ready }] };
+      }
+      if (/^SELECT id, team_id, legacy_member_id FROM team_members\b[\s\S]*active = 1/.test(sql)) return { rows: activeMembers };
+      if (/^SELECT id, member_id, team_id, lower\(valid_during\)::text AS from_day/.test(sql)) return { rows: periods };
+      if (/^SELECT id, lead_member_key FROM teams\b/.test(sql)) return { rows: leadRows };
+      if (/^SELECT id, legacy_team_id FROM teams\b/.test(sql)) return { rows: [] };
+      if (/^SELECT id, team_id, legacy_member_id, full_name FROM team_members\b/.test(sql)) return { rows: [] };
+      if (/^SELECT tm\.id/.test(sql)) return { rows: [] };
+      if (/^SELECT ma\.id/.test(sql)) return { rows: [] };
+      return { rows: [], rowCount: 1 };
+    };
+    return { log, pool: { query, connect: async () => ({ query, release() {} }) } };
+  }
+  const indexOf = (log, pattern) => log.findIndex((call) => pattern.test(call.sql));
+
+  // Giờ hệ thống đóng băng ở 03:00 UTC = 10:00 Việt Nam ngày 2026-12-04 → today là 2026-12-04.
+  function freezeAt20261204() {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-04T03:00:00.000Z'));
+  }
+
+  it('người chưa có khoảng nào: chèn khoảng mở vô hạn; ghi đúng một event roster_replaced với số tổ và người', async () => {
+    freezeAt20261204();
+    try {
+      const { pool, log } = createMembershipPool({
+        activeMembers: [
+          { id: 'row-m1', team_id: 'row-t1', legacy_member_id: 'm-1' },
+          { id: 'row-m2', team_id: 'row-t1', legacy_member_id: 'm-2' },
+        ],
+        periods: [],
+      });
+
+      await new PostgresTeamsStore(pool).writeRoster(MEMBERSHIP_ROSTER);
+
+      const inserts = log.filter((call) => /^INSERT INTO team_memberships\b/.test(call.sql));
+      expect(inserts.map((call) => call.params)).toEqual([
+        ['row-m1', 'row-t1', null],
+        ['row-m2', 'row-t1', null],
+      ]);
+      const events = log.filter((call) => /^INSERT INTO team_events\b/.test(call.sql));
+      expect(events).toHaveLength(1);
+      expect(events[0].sql).toContain('roster_replaced');
+      expect(JSON.parse(events[0].params[0])).toEqual({ teams: 1, members: 2 });
+      expect(events[0].params[1]).toBe('system');
+      expect(events[0].params[2]).toBe('2026-12-04T03:00:00.000Z');
+      // Phần reconcile chạy sau khi xóa dòng thừa và trước khi đồng bộ gán MST.
+      expect(indexOf(log, /^INSERT INTO team_memberships\b/)).toBeGreaterThan(indexOf(log, /^DELETE FROM teams\b/));
+      expect(indexOf(log, /^INSERT INTO team_events\b/)).toBeLessThan(indexOf(log, /pg_advisory_xact_lock\(hashtext\('mst_assignments'\)\)/));
+      expect(log.at(-1).sql).toBe('COMMIT');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('khoảng mở ở tổ khác bắt đầu trước hôm nay: đóng ở hôm qua rồi mở khoảng mới từ hôm nay', async () => {
+    freezeAt20261204();
+    try {
+      const { pool, log } = createMembershipPool({
+        activeMembers: [{ id: 'row-m1', team_id: 'row-t2', legacy_member_id: 'm-1' }],
+        periods: [{ id: '7', member_id: 'row-m1', team_id: 'row-t1', from_day: '2026-01-01', to_day: null }],
+      });
+
+      await new PostgresTeamsStore(pool).writeRoster(MEMBERSHIP_ROSTER);
+
+      const closes = log.filter((call) => /^UPDATE team_memberships\b/.test(call.sql));
+      // Đóng hết ngày 2026-12-03 = lưu đầu-cuối nửa mở 2026-12-04.
+      expect(closes.map((call) => call.params)).toEqual([['7', '2026-12-04']]);
+      const inserts = log.filter((call) => /^INSERT INTO team_memberships\b/.test(call.sql));
+      expect(inserts.map((call) => call.params)).toEqual([['row-m1', 'row-t2', '2026-12-04']]);
+      expect(log.some((call) => /^DELETE FROM team_memberships\b/.test(call.sql))).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('khoảng mở ở tổ khác bắt đầu từ hôm nay: xóa khoảng mở đó rồi chèn lại từ hôm nay', async () => {
+    freezeAt20261204();
+    try {
+      const { pool, log } = createMembershipPool({
+        activeMembers: [{ id: 'row-m1', team_id: 'row-t2', legacy_member_id: 'm-1' }],
+        periods: [{ id: '8', member_id: 'row-m1', team_id: 'row-t1', from_day: '2026-12-04', to_day: null }],
+      });
+
+      await new PostgresTeamsStore(pool).writeRoster(MEMBERSHIP_ROSTER);
+
+      const removes = log.filter((call) => /^DELETE FROM team_memberships\b/.test(call.sql));
+      expect(removes.map((call) => call.params)).toEqual([['8']]);
+      const inserts = log.filter((call) => /^INSERT INTO team_memberships\b/.test(call.sql));
+      expect(inserts.map((call) => call.params)).toEqual([['row-m1', 'row-t2', '2026-12-04']]);
+      expect(log.some((call) => /^UPDATE team_memberships\b/.test(call.sql))).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('khoảng mở đã đúng tổ: không động vào team_memberships nhưng vẫn ghi event', async () => {
+    freezeAt20261204();
+    try {
+      const { pool, log } = createMembershipPool({
+        activeMembers: [{ id: 'row-m1', team_id: 'row-t1', legacy_member_id: 'm-1' }],
+        periods: [{ id: '9', member_id: 'row-m1', team_id: 'row-t1', from_day: null, to_day: null }],
+      });
+
+      await new PostgresTeamsStore(pool).writeRoster(MEMBERSHIP_ROSTER);
+
+      expect(log.some((call) => /^UPDATE team_memberships\b/.test(call.sql))).toBe(false);
+      expect(log.some((call) => /^DELETE FROM team_memberships\b/.test(call.sql))).toBe(false);
+      expect(log.some((call) => /^INSERT INTO team_memberships\b/.test(call.sql))).toBe(false);
+      expect(log.filter((call) => /^INSERT INTO team_events\b/.test(call.sql))).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lead không còn là người đang làm của tổ: xóa lead_member_key của tổ đó', async () => {
+    freezeAt20261204();
+    try {
+      const { pool, log } = createMembershipPool({
+        activeMembers: [{ id: 'row-m1', team_id: 'row-t1', legacy_member_id: 'm-1' }],
+        periods: [{ id: '9', member_id: 'row-m1', team_id: 'row-t1', from_day: null, to_day: null }],
+        leadRows: [
+          { id: 'row-t1', lead_member_key: 'm-9' },
+          { id: 'row-t2', lead_member_key: 'm-1' },
+        ],
+      });
+
+      await new PostgresTeamsStore(pool).writeRoster(MEMBERSHIP_ROSTER);
+
+      const clears = log.filter((call) => /^UPDATE teams SET lead_member_key/.test(call.sql));
+      // row-t1 mất lead (m-9 không làm ở tổ); row-t2 giữ lead vì m-1 không làm ở tổ đó — cả hai đều lạc → xóa cả hai.
+      expect(clears).toHaveLength(1);
+      expect(clears[0].params[0]).toEqual(['row-t1', 'row-t2']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lead vẫn là người đang làm của tổ: không xóa lead_member_key', async () => {
+    freezeAt20261204();
+    try {
+      const { pool, log } = createMembershipPool({
+        activeMembers: [{ id: 'row-m1', team_id: 'row-t1', legacy_member_id: 'm-1' }],
+        periods: [{ id: '9', member_id: 'row-m1', team_id: 'row-t1', from_day: null, to_day: null }],
+        leadRows: [{ id: 'row-t1', lead_member_key: 'm-1' }],
+      });
+
+      await new PostgresTeamsStore(pool).writeRoster(MEMBERSHIP_ROSTER);
+
+      expect(log.some((call) => /^UPDATE teams SET lead_member_key/.test(call.sql))).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('bảng team_memberships chưa sẵn sàng (to_regclass không trả dòng): bỏ qua toàn bộ phần mới, roster vẫn lưu', async () => {
+    freezeAt20261204();
+    try {
+      const { pool, log } = createMembershipPool({
+        ready: null,
+        activeMembers: [{ id: 'row-m1', team_id: 'row-t1', legacy_member_id: 'm-1' }],
+        periods: [{ id: '7', member_id: 'row-m1', team_id: 'row-t9', from_day: null, to_day: null }],
+        leadRows: [{ id: 'row-t1', lead_member_key: 'm-9' }],
+      });
+
+      await new PostgresTeamsStore(pool).writeRoster(MEMBERSHIP_ROSTER);
+
+      expect(log.some((call) => /^INSERT INTO team_memberships\b/.test(call.sql))).toBe(false);
+      expect(log.some((call) => /^UPDATE team_memberships\b/.test(call.sql))).toBe(false);
+      expect(log.some((call) => /^DELETE FROM team_memberships\b/.test(call.sql))).toBe(false);
+      expect(log.some((call) => /^INSERT INTO team_events\b/.test(call.sql))).toBe(false);
+      expect(log.some((call) => /^UPDATE teams SET lead_member_key/.test(call.sql))).toBe(false);
+      // Roster vẫn ghi bình thường và giao dịch vẫn commit.
+      expect(log.some((call) => /^INSERT INTO teams\b/.test(call.sql))).toBe(true);
+      expect(log.at(-1).sql).toBe('COMMIT');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

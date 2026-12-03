@@ -178,4 +178,43 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
   pnpm run lint:server-v4 -> exit 0, khong dong loi.
 - Dieu kien dung cua task da kiem: kpi_adjustments.team_name_snapshot (008), declaration_events
   (010/012), declarations.reviewed/staff_name_snapshot/team_name_snapshot (005) deu ton tai.
-- Commit: B2_COMMIT_HASH
+- Commit: 8d280f8
+
+## B3 — duong ghi roster cu van an toan (xong)
+
+- postgresTeamsStore.ts: hai cau DELETE_STALE them AND active = 1 (dong da bi xoa mem truoc do
+  khong bao gio bi cuong ep xoa lai hay dinh vao dot xoa moi).
+- Sau upsert/xoa dong thua va truoc syncMstAssignmentsWithRoster, chi khi team_memberships san sang:
+  doc active members + toan bo periods -> planMembershipReconcile(members, periods, today) voi
+  today = vietnamYmd(new Date(updatedAt)) -> ap dung close (daterange nua mo, upper = dayAfter(to)),
+  remove, insert (daterange($3::date, NULL), from null nghia la vo han) -> doc teams co lead_member_key,
+  xoa lead cua cac to ma lead khong con la nguoi dang lam cua to do (mot UPDATE teams ... ANY) ->
+  insert dung mot team_events roster_replaced payload {teams, members} dem tu roster vua ghi.
+- Quyet dinh ky thuat quan trong (tu quyet, da kiem chung bang test): tham do
+  SELECT to_regclass('team_memberships') IS NOT NULL AS ready chay TREN POOL, TRUOC transaction.
+  Ly do: test giao dich cu (khong duoc sua) assert chinh xac chuoi cau lenh tren client trong
+  transaction; SELECT ngoai transaction khong xuat hien trong chuoi do va cung khong bi poolWrites
+  bat (chi loc BEGIN/COMMIT/ROLLBACK/INSERT/UPDATE/DELETE). Tinh dung dan khong doi vi su ton tai
+  cua bang khong dao giua mot transaction ghi.
+- Quyet dinh ky thuat thu hai: probe loi hoac tra khong dong nao => tinh la CHUA san sang, bo qua
+  toan bo phan moi (fail-safe ve hanh vi cu, dung tinh than R5). Bat buoc vi property test
+  postgresTeamsStoreStableIds (file hoi quy khong duoc sua) co pool gia throw voi moi cau SQL la;
+  khong catch thi writeRoster vo. Loi ket noi that khong bi che: cac cau trong transaction ngay sau
+  do van that bai nhu cu.
+- Test viet truoc, do dung: 5/7 test moi do truoc khi implement (2 test am tinh xanh vacuously nhu
+  du kien). 7 test moi: insert vo han khi chua co period + mot event roster_replaced dung payload
+  {teams:1, members:2} + thu tu sau DELETE teams truoc mst lock; close o hom qua khi khoang mo tu
+  qua khu o to khac (upper = dayAfter); remove khi khoang mo bat dau dung hom nay; khong dong
+  memberships khi khoang mo da dung to nhung van ghi event; xoa lead lac to (hai to cung bi xoa
+  trong mot UPDATE) va giu lead hop le; guard khong dong (rows rong) thi khong cau moi nao chay
+  nhung roster van luu va COMMIT.
+- Ky vong cu duoc phep sua theo task: dung 2 dong assert text hai cau DELETE them 'active = 1'.
+  Khong ky vong cu nao khac bi dung: 14/14 test cu trong file transaction van xanh nguyen ven,
+  property test khong doi ket qua.
+- Fake timers dong bang 2026-12-04T03:00:00Z (= 10h VN cung ngay) cho moi test moi vi
+  vietnamYmd(new Date(updatedAt)) phu thuoc ngay that.
+- Verify: pnpm exec vitest run tests/server-v4/postgresTeamCommandsStore.test.js tests/server-v4/postgresTeamsHqAgenciesStoreTransaction.test.js tests/server-v4/postgresTeamsStoreStableIds.property.test.js tests/server-v4/mstRosterSync.test.js --environment node --maxWorkers=2
+  -> "Tests 44 passed (44)".
+  pnpm run typecheck:server-v4 -> exit 0, khong dong loi.
+  pnpm run lint:server-v4 -> exit 0, khong dong loi.
+- Commit: B3_HASH

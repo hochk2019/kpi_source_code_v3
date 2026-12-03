@@ -4,8 +4,11 @@ import type { Pool } from 'pg';
 
 import { stripDiacritics } from '../../legacy/legacy-normalizers.js';
 import { withPgTransaction } from '../../persistence/postgresTransaction.js';
+import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
+import { dayAfter } from '../mst-assignments/mstPeriodRules.js';
 import { syncMstAssignmentsWithRoster } from '../mst-assignments/mstRosterSync.js';
 import { PostgresTeamCommandsStore, type ApplyTeamCommandInput, type ApplyTeamCommandResult, type TeamEventRecord } from './postgresTeamCommandsStore.js';
+import { planMembershipReconcile } from './teamMembershipReconcile.js';
 import { cloneTeamRoster, normalizeTeamRoster, type TeamRoster } from './teamRosterDocument.js';
 import type { TeamRosterWriteResult, TeamsStore } from './teamsStore.js';
 
@@ -69,8 +72,25 @@ const UPSERT_TEAM_MEMBER_SQL =
   'full_name = EXCLUDED.full_name, notes = EXCLUDED.notes, sort_order = EXCLUDED.sort_order, active = 1, ' +
   'updated_at = EXCLUDED.updated_at';
 
-const DELETE_STALE_TEAM_MEMBERS_SQL = 'DELETE FROM team_members WHERE snapshot_key = $2 AND NOT (id = ANY($1::text[]))';
-const DELETE_STALE_TEAMS_SQL = 'DELETE FROM teams WHERE snapshot_key = $2 AND NOT (id = ANY($1::text[]))';
+const DELETE_STALE_TEAM_MEMBERS_SQL = 'DELETE FROM team_members WHERE snapshot_key = $2 AND active = 1 AND NOT (id = ANY($1::text[]))';
+const DELETE_STALE_TEAMS_SQL = 'DELETE FROM teams WHERE snapshot_key = $2 AND active = 1 AND NOT (id = ANY($1::text[]))';
+
+// team-roster-upgrade B3 (design 5.2 khối cuối): sau khi upsert/xóa xong, đường ghi cũ chỉnh lại
+// team_memberships, xóa lead lạc tổ và ghi một event roster_replaced — chỉ khi bảng đã có (migration 020).
+const TEAM_MEMBERSHIPS_READY_SQL = "SELECT to_regclass('team_memberships') IS NOT NULL AS ready";
+const READ_ACTIVE_MEMBER_ROWS_SQL = 'SELECT id, team_id, legacy_member_id FROM team_members WHERE snapshot_key = $1 AND active = 1';
+const READ_ALL_MEMBERSHIP_PERIODS_SQL =
+  'SELECT id, member_id, team_id, lower(valid_during)::text AS from_day, ' +
+  'CASE WHEN upper_inf(valid_during) THEN NULL ELSE (upper(valid_during) - 1)::text END AS to_day ' +
+  'FROM team_memberships';
+// Period [from, to] gồm cả hai đầu; lưu daterange nửa mở nên đầu-cuối truyền vào đã cộng một ngày.
+const CLOSE_MEMBERSHIP_SQL = 'UPDATE team_memberships SET valid_during = daterange(lower(valid_during), $2::date) WHERE id = $1';
+const REMOVE_MEMBERSHIP_SQL = 'DELETE FROM team_memberships WHERE id = $1';
+const INSERT_OPEN_MEMBERSHIP_SQL = 'INSERT INTO team_memberships (member_id, team_id, valid_during) VALUES ($1, $2, daterange($3::date, NULL))';
+const READ_TEAMS_WITH_LEAD_SQL = "SELECT id, lead_member_key FROM teams WHERE snapshot_key = $1 AND lead_member_key <> ''";
+const CLEAR_STALE_TEAM_LEADS_SQL = "UPDATE teams SET lead_member_key = '' WHERE id = ANY($1::text[])";
+const INSERT_ROSTER_REPLACED_EVENT_SQL =
+  "INSERT INTO team_events (event_type, payload, actor_username, occurred_at) VALUES ('roster_replaced', $1::jsonb, $2, $3::timestamptz)";
 
 type ExistingTeamRow = { id: string; legacy_team_id: string };
 type ExistingTeamMemberRow = { id: string; team_id: string; legacy_member_id: string; full_name: string };
@@ -175,6 +195,9 @@ export class PostgresTeamsStore implements TeamsStore {
 
     const normalized = normalizeTeamRoster(roster);
     const updatedAt = new Date().toISOString();
+    // Thăm dò ngoài giao dịch: bảng team_memberships chỉ có sau migration 020; database cũ thì bỏ qua
+    // toàn bộ phần chỉnh memberships/lead/event mà đường ghi roster vẫn chạy như trước (design 5.2 khối cuối).
+    const membershipsReady = await this.probeTeamMembershipsReady();
 
     return withPgTransaction(this.pool, async (client) => {
       await client.query(LOCK_TEAM_ROSTER_SQL);
@@ -218,6 +241,55 @@ export class PostgresTeamsStore implements TeamsStore {
       await client.query(DELETE_STALE_TEAM_MEMBERS_SQL, [keptMemberIds, ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
       await client.query(DELETE_STALE_TEAMS_SQL, [teamRows.map((team) => team.rowId), ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
 
+      if (membershipsReady) {
+        // Sau khi ghi nguyên roster: chỉnh các khoảng team_memberships cho khớp người đang làm (design 4.5),
+        // xóa lead không còn là người của tổ, rồi ghi đúng một event roster_replaced.
+        const today = vietnamYmd(new Date(updatedAt));
+        const activeMemberRows = await client.query<{ id: string; team_id: string; legacy_member_id: string }>(
+          READ_ACTIVE_MEMBER_ROWS_SQL,
+          [ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY],
+        );
+        const periodRows = await client.query<{ id: string | number; member_id: string; team_id: string; from_day: string | null; to_day: string | null }>(
+          READ_ALL_MEMBERSHIP_PERIODS_SQL,
+        );
+        const activeRows = activeMemberRows.rows ?? [];
+        const ops = planMembershipReconcile(
+          activeRows.map((row) => ({ rowId: row.id, teamRowId: row.team_id })),
+          (periodRows.rows ?? []).map((row) => ({
+            id: `${row.id}`,
+            memberRowId: row.member_id,
+            teamRowId: row.team_id,
+            from: row.from_day ?? null,
+            to: row.to_day ?? null,
+          })),
+          today,
+        );
+        for (const op of ops.close) {
+          await client.query(CLOSE_MEMBERSHIP_SQL, [op.id, dayAfter(op.to)]);
+        }
+        for (const id of ops.remove) {
+          await client.query(REMOVE_MEMBERSHIP_SQL, [id]);
+        }
+        for (const op of ops.insert) {
+          await client.query(INSERT_OPEN_MEMBERSHIP_SQL, [op.memberRowId, op.teamRowId, op.from]);
+        }
+
+        const leadRows = await client.query<{ id: string; lead_member_key: string }>(READ_TEAMS_WITH_LEAD_SQL, [ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY]);
+        const staleLeadTeamIds = (leadRows.rows ?? [])
+          .filter((row) => !activeRows.some((member) => member.team_id === row.id && member.legacy_member_id === row.lead_member_key))
+          .map((row) => row.id);
+        if (staleLeadTeamIds.length > 0) {
+          await client.query(CLEAR_STALE_TEAM_LEADS_SQL, [staleLeadTeamIds]);
+        }
+
+        const memberCount = teamRows.reduce((count, team) => count + team.members.length, 0);
+        await client.query(INSERT_ROSTER_REPLACED_EVENT_SQL, [
+          JSON.stringify({ teams: teamRows.length, members: memberCount }),
+          options.actor ?? 'system',
+          updatedAt,
+        ]);
+      }
+
       // Đồng bộ gán MST trong cùng giao dịch (đã giữ khóa `team_roster`, giờ mới lấy khóa `mst_assignments`):
       // nhân viên đổi tên hoặc chuyển tổ thì dòng gán MST đổi theo; đồng bộ lỗi thì Tổ đội cũng không lưu.
       const mstSync = await syncMstAssignmentsWithRoster(client, { actor: options.actor ?? 'system', now: updatedAt });
@@ -235,6 +307,19 @@ export class PostgresTeamsStore implements TeamsStore {
     }
 
     await this.initializationPromise;
+  }
+
+  // Chỉ coi là sẵn sàng khi nhận được đúng một dòng ready = true; database cũ, fake pool trả rỗng
+  // hoặc chính câu thăm dò lỗi đều tính là chưa sẵn sàng và phần reconcile bị bỏ qua — hướng an toàn là
+  // giữ nguyên hành vi cũ của đường ghi roster (R5). Lỗi kết nối thật vẫn làm các câu trong giao dịch
+  // ngay sau đó thất bại như trước, không bị che.
+  private async probeTeamMembershipsReady(): Promise<boolean> {
+    try {
+      const result = await this.pool.query(TEAM_MEMBERSHIPS_READY_SQL);
+      return result.rows?.[0]?.ready === true;
+    } catch {
+      return false;
+    }
   }
 }
 

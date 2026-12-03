@@ -191,7 +191,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
 - Difficulty: HIGH. Stop if `kpi_adjustments`, `auth_accounts` or `declaration_events` do not have
   the columns named in design 5.2 (check with `git grep -n` in `server-v4/src/migration/files`).
 
-### [ ] B3 The old whole-roster write stays safe
+### [x] B3 The old whole-roster write stays safe
 
 - Requirements: R5. Design: 5.2 (last block), 4.5.
 - Files: `server-v4/src/modules/teams/postgresTeamsStore.ts`;
