@@ -175,6 +175,38 @@ describe('Migration SQL Content', () => {
     expect(m.down).toContain('DROP TABLE IF EXISTS kpi_rule_timeline');
   });
 
+
+  it('migration 020 creates roster periods, the overlap guard, the event log and go-live periods', () => {
+    const m = allMigrations.find((m) => m.name === 'team_roster_periods')!;
+    expect(m.version).toBe(20);
+    expect(m.up).toContain("ALTER TABLE teams ADD COLUMN IF NOT EXISTS lead_member_key TEXT NOT NULL DEFAULT '';");
+    expect(m.up).toContain("ALTER TABLE team_members ADD COLUMN IF NOT EXISTS aliases JSONB NOT NULL DEFAULT '[]'::jsonb;");
+    expect(m.up).toContain('ALTER TABLE team_members ADD COLUMN IF NOT EXISTS left_on DATE NULL;');
+    expect(m.up).toContain("UPDATE teams SET legacy_team_id = 'team-' || id WHERE legacy_team_id = '';");
+    expect(m.up).toContain("UPDATE team_members SET legacy_member_id = id WHERE legacy_member_id = '';");
+    expect(m.up).toContain('CREATE TABLE IF NOT EXISTS team_memberships');
+    expect(m.up).toContain('valid_during DATERANGE NOT NULL');
+    expect(m.up).toContain('member_id TEXT NOT NULL REFERENCES team_members(id) ON DELETE CASCADE');
+    expect(m.up).toContain('team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE');
+    expect(m.up).toContain('CREATE INDEX IF NOT EXISTS idx_team_memberships_member');
+    expect(m.up).toContain('CREATE OR REPLACE FUNCTION team_memberships_reject_overlap()');
+    expect(m.up).toContain('o.member_id = NEW.member_id');
+    expect(m.up).toContain('team_membership_overlap %');
+    expect(m.up).toContain('trg_team_memberships_no_overlap');
+    expect(m.up).toContain('DEFERRABLE INITIALLY DEFERRED');
+    expect(m.up).toContain('CREATE TABLE IF NOT EXISTS team_events');
+    expect(m.up).toContain('event_type TEXT NOT NULL');
+    expect(m.up).toContain('INSERT INTO team_memberships (member_id, team_id, valid_during)');
+    expect(m.up).toContain("tm.snapshot_key = 'active' AND tm.active = 1");
+    expect(m.up).toContain('NOT EXISTS');
+    expect(m.up).not.toContain('CREATE EXTENSION');
+    expect(m.down).toContain('DROP TRIGGER IF EXISTS trg_team_memberships_no_overlap');
+    expect(m.down).toContain('DROP FUNCTION IF EXISTS team_memberships_reject_overlap');
+    expect(m.down).toContain('DROP TABLE IF EXISTS team_memberships');
+    expect(m.down).toContain('DROP TABLE IF EXISTS team_events');
+    expect(m.down).not.toContain('DROP COLUMN');
+  });
+
   it('all entity tables have updated_at triggers', () => {
     const triggerMigrations = allMigrations.filter(
       (m) =>
@@ -186,7 +218,8 @@ describe('Migration SQL Content', () => {
         m.name !== 'mst_assignments_write_path' &&
         m.name !== 'mst_assignment_periods' &&
         m.name !== 'declaration_license_reconcile' &&
-        m.name !== 'kpi_rule_timeline',
+        m.name !== 'kpi_rule_timeline' &&
+        m.name !== 'team_roster_periods',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');

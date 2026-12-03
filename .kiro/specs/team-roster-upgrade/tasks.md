@@ -96,7 +96,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
 - Verify: `pnpm exec vitest run tests/teamTimeline.test.js --maxWorkers=2`; both typechecks; `pnpm lint`.
 - Difficulty: LOW.
 
-### [ ] A3 Migration 020
+### [x] A3 Migration 020
 
 - Requirements: R2.1. Design: section 2.
 - Files: new `server-v4/src/migration/files/020_team_roster_periods.ts`; `index.ts` of that folder;

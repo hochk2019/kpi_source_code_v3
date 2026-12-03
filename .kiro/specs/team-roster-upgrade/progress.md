@@ -4,6 +4,23 @@ Epic bead: `cng-2kqj`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-04 - task A3 xong (bead cng-i108, commit: ban commit task nay, xem git log)
+
+- Done: migration 020 `team_roster_periods` - 3 cot mo rong (lead_member_key, aliases, left_on), bang
+  team_memberships + trigger tu choi period chong lan (copy 016, so member_id), bang team_events, moc go-live
+  "tu dau" cho nguoi dang lam. Dang ky vao index.ts.
+- Verify: tests/server-v4/migrationFiles.test.ts + migrationEngine.test.js 47/47 xanh (test viet truoc, do dung
+  ly do migration chua ton tai). Tren test stack: truoc migration team_memberships chua ton tai; sau lan 1
+  (appliedCount 1, version 20): team_memberships = 6 = team_members_active = 6, distinct member = 6, khong dong
+  nao legacy_member_id/legacy_team_id rong; lan 2 appliedCount 0 va moi so lieu nguyen ven - dung "khong doi gi".
+  build:server-v4 PASS, lint 0 loi.
+- Risk: khong co; du lieu that khi go-live se nhan moc "tu dau" cho moi nguoi dang lam - dung quyet dinh T21
+  Lan da duyet. Mot loi cu phap minh tu tao khi viet test (dau phay thay cho && trong filter) - da sua ngay,
+  khong anh huong.
+- Decision: khong quyet them gi ngoai spec.
+- Next: task A4 - teamRosterPlan.ts thuan (applyTeamCommand, 34 truong hop bang design muc 5) - TASK KHO NHAT,
+  can than trong.
+
 ## 2026-12-04 - task A2 xong (bead cng-wipd, commit: ban commit task nay, xem git log)
 
 - Done: `packages/domain/src/teamTimeline.js` thuan - lastDayOfMonth, buildTeamTimeline, resolveTeamMember,
