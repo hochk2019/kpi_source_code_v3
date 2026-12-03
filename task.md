@@ -1,10 +1,14 @@
-## Handoff — C4 xong (spec kpi-date-effective-scoring)
+## Handoff — SPEC kpi-date-effective-scoring HOAN THANH (13/13, commit cuoi 2026-12-03)
 
-- Done: C4 man "Lich ap dung" — model + panel + nhan report, anh chup nghiem thu tren test stack xac nhan dung design 6.5; bead cng-pqne da dong.
-- Verify: ruleTimelineRows 5/5, hoi quy 87/87, typecheck+lint 0 loi, anh .tmp/test-runs/c4-history-panel.png da doc bang mat.
-- Risk: API test 5001 nap dist vao bo nho — restart process sau moi lan build server, khong thi save khong ghi timeline (bay da gap).
-- Decision: dinh dang gio trong dong nguoi luu theo mau san co cua panel (time-first vi-VN), khong theo chu thich design — cho Lan quyet neu muon doi.
-- Next: D1 nghiem thu API (.cutover/accept-rule-timeline-api.mjs — 2 to khai A/B + 2 lan luu cua design muc 7), tan dung probe-c4-timeline-section.mjs.
+- Done: D3 cong cuoi xanh toan bo — lint 0 loi, 2 typecheck sach, test:safe:all 649/649 file (6060 pass 0 fail),
+  build:safe PASS 3/3, D1 chay lai ok:true 19/19. Phien nay bat duoc BUG THAT cua C3: hai hop thoai chi mount
+  trong nhanh tab active nen khoi phuc phien ban o tab lich su chet yen — da sua (dialog ra cap goc) kem test hoi quy.
+- Verify: output tung cong paste day du trong .kiro/specs/kpi-date-effective-scoring/progress.md muc cuoi.
+- Risk: khong con rui ro ky thuat da biet; thu tu go-live: apply migration 019, deploy, khong gi khac
+  (baseline do LAN LUU DAU TIEN ghi — khong can backfill).
+- Decision: trong luc sua test con bat duoc 2 bai hoc test hook: tach act() cho tung buoc stateful;
+  test component can within(dialog) vi nut "Khoi phuc" trung ten panel.
+- Next: Lan quyet ngay go-live. Bead mo con lai cua spec: cng-1bj5 (chot so, P3, follow-up).
 
 ## 2026-12-04 — Spec kpi-date-effective-scoring: task C2 xong (cng-3po9)
 

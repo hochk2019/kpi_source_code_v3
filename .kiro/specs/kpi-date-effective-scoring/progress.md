@@ -297,3 +297,96 @@ Component test that: click "Khoi phuc" xong cho restoreRuleVersion duoc goi. Gio
 5. Dong bead `cng-ot2n`; cap nhat task.md + docs/open-backlog.md; `pnpm bd:check`
 6. Viet thu tu go-live vao progress.md: apply migration 019, deploy, khong gi khac (baseline do lan luu dau tien ghi — T4)
 7. Bao cao Lan; commit; KHONG push.
+
+
+---
+
+## D3 — phan 2/2 (phien tiep tuc): va xong 3 file test con lai + BAT DUOC BUG THAT
+
+### Bug that trong san pham (da sua cung phien, co test hoi quy)
+
+Cua test `rulesEditor.test.jsx` bat ra bug that cua C3: **hai hộp thoại (tác động + ngày áp dụng) chỉ được
+mount bên trong nhánh `mainTab === "active"` của RulesEditor.tsx**, trong khi nút "Khôi phục" nằm ở tab
+"Lịch sử phiên bản". Hệ quả: Lan bấm "Khôi phục" một phiên bản của bộ đang áp dụng ở tab lịch sử thì state
+hộp thoại bật nhưng component không render — **không có gì xảy ra trên màn hình**, lệnh khôi phục chết yên.
+D2 không bắt được vì D2 chỉ đi flow lưu (xảy ra trên tab active). Sửa: đưa cả hai dialog ra cấp gốc của vùng
+tab content — modal không phụ thuộc tab nào (Radix portal ra body sẵn, không đổi layout). Test component đã
+vá chính là test hồi quy cho bug này.
+
+### Ba file test đã vá (hồi quy có chủ định C2/C3)
+
+1. `tests/v4SavePaths.preservation.hooks.test.jsx` — PR-H7 viết lại thành 2 ca theo hành vi mới: xóa bộ đang
+   áp dụng bị chặn thầm lặng (không hỏi, không mutation); khôi phục phiên bản bộ đang áp dụng mở hộp thoại
+   ngày, chưa xác nhận thì không mutation. Thêm ca bộ không áp dụng: bấm Hủy thì không xóa.
+2. `tests/v4SavePaths.bugCondition.hooks.test.jsx` — BC-B8: `handleSetDefaultButton` đã đổi tên thành
+   `requestSetDefault` ở C3; flow giờ qua hộp thoại tác động nên phải `requestSetDefault()` rồi
+   `confirmImpactDialog()` trong **hai act() riêng** (state hộp thoại cần flush giữa hai bước — dính closure
+   cũ nếu gom chung một act, lỗi này đã tốn một vòng chạy).
+3. `tests/rulesEditor.test.jsx` — click "Khôi phục" xong phải xác nhận hộp thoại ngày ( nút "Khôi phục" trong
+   dialog, scope bằng within(dialog) vì trùng tên nút ngoài panel ).
+
+### Kiểm chứng trước cổng full
+
+- 6 file cụm rules-editor: **60/60 xanh** (vitest run 6 file, exit 0).
+- `pnpm lint`: 0 lỗi, 22 cảnh báo cũ nguyên vẹn.
+- `pnpm run typecheck:frontend`: exit 0.
+
+### Bẫy ghi thêm
+
+- Khi gọi nhiều bước stateful của cùng một hook trong test, **mỗi bước một act() riêng** — gom chung một act
+  khiến closure useCallback đọc state cũ (impactMode chưa kịp là "setDefault" nên confirmImpactDialog chạy
+  nhầm nhánh lưu). Mẫu chuẩn đã có sẵn trong useRulesEditorWorkflow.test.jsx — nên nhìn mẫu đó trước.
+
+
+---
+
+## D3 — CONG CUOI: TAT CA XANH (2026-12-03, commit cuoi cua spec)
+
+### Output tung cong (yeu cau "Done when")
+
+**`pnpm lint`**: 0 errors, 22 warnings (canh bao co san tu truoc spec, nguyen ven).
+
+**`pnpm run typecheck:frontend`**: exit 0, khong loi. **`pnpm run typecheck:server-v4`**: exit 0, khong loi.
+
+**`pnpm test:safe:all`** — exit 0:
+
+```
+[server 1/2] PASS | test 712 pass, 0 fail, 1 skip
+[server 2/2] PASS | test 819 pass, 0 fail, 0 skip
+[frontend 1/4] PASS | test 1164 pass, 0 fail, 0 skip
+[frontend 2/4] PASS | test 1522 pass, 0 fail, 0 skip
+[frontend 3/4] PASS | test 770 pass, 0 fail, 0 skip
+[frontend 4/4] PASS | test 781 pass, 0 fail, 9 skip
+[rest 1/2] PASS | test 145 pass, 0 fail, 0 skip
+[rest 2/2] PASS | test 147 pass, 0 fail, 0 skip
+=== Tong tat ca: PASS | 8 lo | file 649 pass, 0 fail (649) | test 6060 pass, 0 fail, 10 skip (6070) | 369.6 s
+```
+
+**`pnpm run build:safe`** — exit 0:
+
+```
+[build 1/3 build:server-v4] PASS | 4.5 s
+[build 2/3 vite build] PASS | 10.4 s
+[build 3/3 build:server-v4 (lai)] PASS | 5.0 s
+=== Build: PASS
+```
+
+**Chay lai D1** (`node .cutover/accept-rule-timeline-api.mjs`, API test da restart voi dist moi):
+
+```
+"ok": true, "passed": 19, "failed": []
+counts before/after bang nhau tuyet doi: declarations 375, declaration_events 1628, declaration_license_codes 105, timeline 0
+```
+
+### Thu tu go-live (ghi theo dung tasks.md D3)
+
+**Apply migration 019 (`server-v4/src/migration/files/019_kpi_rule_timeline.ts`), deploy, khong gi khac.**
+
+Baseline cua lich ap dung KHONG can backfill: moc goc duoc ghi mot lan duy nhat boi LAN LUU DAU TIEN
+co ngay ap dung (logic applyPlannedEntry, kiem chung D1: baseline ghi dung mot lan, cac lan sau chi them
+moc moi). Truoc lan luu dau tien, he thong cham diem nhu cu (quy tac hien tai cho moi ngay) — dung y thiet ke.
+
+### Ket thuc spec
+
+- Bead `cng-ot2n` dong. Bead follow-up `cng-1bj5` (chot so — lock date requirements muc 4, P3) da mo tu truoc.
+- 13/13 task A1-D3 xong. Spec hoan thanh.

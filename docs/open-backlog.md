@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-12-04 (viet spec .kiro/specs/kpi-date-effective-scoring/ cho cng-ot2n theo quyet dinh 1A 2A 3A cua Lan; them nhom loai hinh dong 293d4d5; man Quy tac KPI mac dinh chi xem 895a7a9)
+Last reconciled: 2026-12-03 (spec kpi-date-effective-scoring HOAN THANH 13/13, dong cng-ot2n; con bead follow-up chot so cng-1bj5 P3)
 
 This file is the canonical source of truth for unfinished work in this repo.
 

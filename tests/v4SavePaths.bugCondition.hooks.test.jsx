@@ -248,8 +248,15 @@ describe('BC-B Quy tắc KPI (mức hook)', () => {
     });
     let renderError = null;
     try {
+      // doi co chu dinh (C3 design 6.3): dat mac dinh mo hop thoai tac dong co ngay truoc —
+      // phai xac nhan qua dialog thi lenh dat mac dinh (va loi may chu) moi xay ra.
+      // Tach tung act() de state hoi thoai flush giua cac buoc.
       await act(async () => {
-        await result.current.handleSetDefaultButton();
+        await result.current.requestSetDefault();
+      });
+      expect(result.current.impactDialog.open).toBe(true);
+      await act(async () => {
+        await result.current.confirmImpactDialog();
         await flushAsync();
       });
     } catch (error) {

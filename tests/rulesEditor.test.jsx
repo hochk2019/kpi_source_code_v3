@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import RulesEditor from "@/components/RulesEditor.tsx";
 import * as rulesModule from "@/lib/rules.js";
@@ -133,6 +133,10 @@ describe("RulesEditor", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Chỉnh sửa" }));
     fireEvent.click(screen.getByRole("button", { name: "Khôi phục" }));
+    // doi co chu dinh (C3 design 6.3): khoi phuc phien ban cua bo dang ap dung hoi "Ap dung tu ngay"
+    // trong hop thoai truoc khi chay — ngay mac dinh hom nay hop le nen chi can xac nhan.
+    const dateDialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dateDialog).getByRole("button", { name: "Khôi phục" }));
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalled();
     });

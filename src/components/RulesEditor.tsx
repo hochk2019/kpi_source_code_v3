@@ -203,6 +203,27 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
 
       {/* Tab Content */}
       <div className="space-y-6">
+        <RuleImpactDialog
+          open={impactDialog.open}
+          saving={saving}
+          impact={impactDialog.impact}
+          preview={impactDialog.preview}
+          applyFrom={impactDialog.effectiveFrom}
+          effectiveFrom={impactDialog.effectiveFrom}
+          warnings={impactDialog.warnings}
+          confirmLabel={impactDialog.confirmLabel}
+          onEffectiveFromChange={setEffectiveFrom}
+          onClose={closeImpactDialog}
+          onConfirm={confirmImpactDialog}
+        />
+        <RuleEffectiveDateDialog
+          open={effectiveDateDialog.open}
+          title={effectiveDateDialog.title}
+          description={effectiveDateDialog.description}
+          confirmLabel={effectiveDateDialog.confirmLabel}
+          onConfirm={confirmEffectiveDateDialog}
+          onClose={closeEffectiveDateDialog}
+        />
         {mainTab === "active" && (
           <Card className="border-ds-border-subtle">
             <CardContent>
@@ -279,27 +300,6 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 onExportAllRules={exportAllRules}
                 onImportAllRules={importAllRules}
                 onDeleteRule={handleDeleteRule}
-              />
-              <RuleImpactDialog
-                open={impactDialog.open}
-                saving={saving}
-                impact={impactDialog.impact}
-                preview={impactDialog.preview}
-                applyFrom={impactDialog.effectiveFrom}
-                effectiveFrom={impactDialog.effectiveFrom}
-                warnings={impactDialog.warnings}
-                confirmLabel={impactDialog.confirmLabel}
-                onEffectiveFromChange={setEffectiveFrom}
-                onClose={closeImpactDialog}
-                onConfirm={confirmImpactDialog}
-              />
-              <RuleEffectiveDateDialog
-                open={effectiveDateDialog.open}
-                title={effectiveDateDialog.title}
-                description={effectiveDateDialog.description}
-                confirmLabel={effectiveDateDialog.confirmLabel}
-                onConfirm={confirmEffectiveDateDialog}
-                onClose={closeEffectiveDateDialog}
               />
             </div>
           </div>

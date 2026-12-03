@@ -318,8 +318,7 @@ describe('PR-H Quy tắc KPI (mức hook)', () => {
     return view;
   }
 
-  it('PR-H7 bấm Hủy ở hộp xác nhận xóa bộ hoặc khôi phục phiên bản: không gọi deleteRule, restoreRuleVersion', async () => {
-    mocks.confirm.mockResolvedValue(false);
+  it('PR-H7 bộ đang áp dụng: xóa bị chặn ngay từ đầu; khôi phục mở hộp thoại ngày — chưa xác nhận thì không gọi mutation', async () => {
     const { result } = await renderRules([ruleSet('rule-v2', 'Rule v2'), ruleSet('rule-x', 'Rule X')]);
     await act(async () => {
       await result.current.handleDeleteRule();
@@ -327,10 +326,29 @@ describe('PR-H Quy tắc KPI (mức hook)', () => {
       await flushAsync();
     });
 
-    expect(texts(mocks.confirm)).toEqual(['Bạn chắc chắn muốn xóa bộ quy tắc "Rule v2"?', 'Khôi phục phiên bản 3 của Rule v2?']);
+    // doi co chu dich (C3 design 6.3): xoa bo dang ap dung bi chan tham lang — khong hoi xac nhan, khong mutation.
+    expect(mocks.confirm).not.toHaveBeenCalled();
     expect(mocks.deleteRule).not.toHaveBeenCalled();
+    // khoi phuc phien ban cua bo dang ap dung mo hop thoai "Ap dung tu ngay" thay cho xac nhan chung.
+    expect(result.current.effectiveDateDialog.open).toBe(true);
     expect(mocks.restoreRuleVersion).not.toHaveBeenCalled();
     expect(texts(mocks.alert)).toEqual([]);
+  });
+
+  it('PR-H7 bộ không áp dụng: bấm Hủy ở hộp xác nhận xóa thì không gọi deleteRule', async () => {
+    mocks.confirm.mockResolvedValue(false);
+    const { result } = await renderRules([ruleSet('rule-v2', 'Rule v2'), ruleSet('rule-x', 'Rule X')]);
+    await act(async () => {
+      await result.current.handleSelectTab('rule-x');
+      await flushAsync();
+    });
+    await act(async () => {
+      await result.current.handleDeleteRule();
+      await flushAsync();
+    });
+
+    expect(texts(mocks.confirm)).toEqual(['Bạn chắc chắn muốn xóa bộ quy tắc "Rule X"?']);
+    expect(mocks.deleteRule).not.toHaveBeenCalled();
   });
 
   it('PR-H7 chỉ còn một bộ quy tắc: báo không xóa được, không hỏi xác nhận, không gọi deleteRule (3.9)', async () => {

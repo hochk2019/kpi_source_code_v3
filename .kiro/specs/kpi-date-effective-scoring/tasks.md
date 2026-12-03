@@ -312,7 +312,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
 - Verify: `node .cutover/accept-rule-timeline-ui.mjs`.
 - Difficulty: medium (timing of dialogs; reuse the waits of the previous spec's script).
 
-### [ ] D3 Final gates and bookkeeping
+### [x] D3 Final gates and bookkeeping
 
 - Steps: `pnpm lint`; both typechecks; `pnpm test:safe:all`; then `pnpm run build:safe` (never at the
   same time); D1 again; open a bead for the lock date of requirements section 4 (P3); close
