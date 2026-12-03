@@ -1,0 +1,63 @@
+import React, { useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button.tsx";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog.tsx";
+import { RULE_EFFECTIVE_DATE_DIALOG as COPY } from "@/components/rules-editor/rulesEditorCopy.js";
+import { vietnamYmd } from "../../../packages/domain/src/ruleTimeline.js";
+
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Hộp thoại hỏi "Áp dụng từ ngày" cho các lệnh ghi của bộ đang áp dụng không qua hộp thoại tác động
+// (design 6.3 spec kpi-date-effective-scoring): khôi phục phiên bản, nhập JSON vào bộ đang áp dụng,
+// khôi phục toàn bộ. Ngày mặc định hôm nay theo giờ Việt, đặt lại mỗi lần mở; xác nhận trả về yyyy-mm-dd.
+export default function RuleEffectiveDateDialog({ open, title, description, confirmLabel, onConfirm, onClose }) {
+  const [effectiveFrom, setEffectiveFrom] = useState(() => vietnamYmd(new Date()));
+
+  useEffect(() => {
+    if (open) {
+      setEffectiveFrom(vietnamYmd(new Date()));
+    }
+  }, [open]);
+
+  const dateValid = YMD_RE.test(effectiveFrom);
+
+  return (
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose?.(); }}>
+      <DialogContent className="border-ds-border-subtle bg-ds-surface-overlay text-ds-text-primary sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-base font-semibold text-ds-text-primary">{title}</DialogTitle>
+          <DialogDescription className="text-sm text-ds-text-secondary">{description}</DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="rule-effective-date-input" className="text-sm font-medium text-ds-text-primary">
+            {COPY.dateLabel}
+          </label>
+          <input
+            id="rule-effective-date-input"
+            type="date"
+            value={effectiveFrom}
+            onChange={(event) => setEffectiveFrom(event.target.value)}
+            className="h-9 rounded-ds-md border border-ds-border-subtle bg-ds-surface px-2 text-sm text-ds-text-primary"
+          />
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onClose?.()}>
+            {COPY.cancel}
+          </Button>
+          <Button onClick={() => onConfirm?.(effectiveFrom)} disabled={!dateValid}>
+            {confirmLabel || "Xác nhận"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

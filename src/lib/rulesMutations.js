@@ -113,6 +113,7 @@ export async function restoreRuleVersion(snapshotInput, opts = {}) {
     action: 'restore',
     checkVersion: false,
     restoredFromVersion: normalizedSnapshot.version || 0,
+    effectiveFrom: opts.effectiveFrom,
     detail: opts.detail || `Khôi phục phiên bản ${normalizedSnapshot.version || ''} của ${normalizedSnapshot.name}`,
   });
 
@@ -125,14 +126,14 @@ export async function restoreRuleVersion(snapshotInput, opts = {}) {
   return restored;
 }
 
-export async function setDefaultRule(ruleId, { actor = 'system' } = {}) {
+export async function setDefaultRule(ruleId, { actor = 'system', effectiveFrom } = {}) {
   const collection = loadRuleCollection();
   const normalizedId = normText(ruleId);
   if (!normalizedId || collection.activeId === normalizedId || !collection.sets.some((rule) => rule.id === normalizedId)) {
     return clone(collection);
   }
 
-  const persisted = applyServerCollection(await rulesApi.activateRuleSet(normalizedId));
+  const persisted = applyServerCollection(await rulesApi.activateRuleSet(normalizedId, { effectiveFrom: effectiveFrom || undefined }));
   const activeRule = persisted.sets.find((rule) => rule.id === persisted.activeId) || null;
   pushAuditLog({
     actor,
@@ -168,14 +169,17 @@ export async function deleteRule(ruleId, { actor = 'system' } = {}) {
 }
 
 /** Khôi phục toàn bộ từ file sao lưu: thay tập quy tắc trên máy chủ bằng tập trong file. */
-export async function restoreRuleCollection(collectionInput, { actor = 'system' } = {}) {
+export async function restoreRuleCollection(collectionInput, { actor = 'system', effectiveFrom } = {}) {
   const normalized = normalizeCollection(collectionInput);
   const persisted = applyServerCollection(
-    await rulesApi.restoreRuleCollection({
-      version: 2,
-      activeId: normalized.activeId,
-      sets: normalized.sets.map(toWireRuleSet),
-    }),
+    await rulesApi.restoreRuleCollection(
+      {
+        version: 2,
+        activeId: normalized.activeId,
+        sets: normalized.sets.map(toWireRuleSet),
+      },
+      { effectiveFrom: effectiveFrom || undefined },
+    ),
   );
   const activeRule = persisted.sets.find((entry) => entry.id === persisted.activeId);
   pushAuditLog({

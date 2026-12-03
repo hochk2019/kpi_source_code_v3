@@ -4,6 +4,7 @@ import { t } from '@/lib/i18n.js';
 import { Card, CardContent } from "@/components/ui/card.tsx";
 
 import RuleImpactDialog from "@/components/rules-editor/RuleImpactDialog.jsx";
+import RuleEffectiveDateDialog from "@/components/rules-editor/RuleEffectiveDateDialog.jsx";
 import RuleSaveBar from "@/components/rules-editor/RuleSaveBar.jsx";
 import RulesGeneralInfoPanel from "@/components/rules-editor/RulesGeneralInfoPanel.jsx";
 import RulesHistoryPanel from "@/components/rules-editor/RulesHistoryPanel.jsx";
@@ -49,12 +50,17 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     activeTab,
     changeCount,
     changes,
+    closeEffectiveDateDialog,
     closeImpactDialog,
     collection,
+    confirmEffectiveDateDialog,
+    confirmImpactDialog,
     currentVersion,
     impactDialog,
     inForceApplyLabel,
     requestSave,
+    requestSetDefault,
+    savedRuleForRow,
     saving,
     setEffectiveFrom,
     exportAllRules,
@@ -64,9 +70,8 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     handleHistoryRefresh,
     handleReset,
     handleRestoreEntry,
-    handleSave,
     handleSelectTab,
-    handleSetDefaultButton,
+    effectiveDateDialog,
     historyEntries,
     historyError,
     historyLoading,
@@ -87,7 +92,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     currentUser,
     data,
   });
-  const testWorkspace = useRulesTestWorkspace({ data, rule, savedRule: savedSnapshot });
+  const testWorkspace = useRulesTestWorkspace({ data, rule, savedRule: savedSnapshot, resolveSavedRule: savedRuleForRow });
 
 
 
@@ -210,7 +215,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
               isDefaultRule={isDefaultRule}
               onSelectTab={handleSelectTab}
               onAddRule={handleAddRule}
-              onSetDefaultButton={handleSetDefaultButton}
+              onSetDefaultButton={requestSetDefault}
             />
 
             <div className="max-w-5xl space-y-2">
@@ -266,6 +271,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 isReadOnly={isReadOnly}
                 saving={saving}
                 canDeleteRule={collection.sets.length > 1}
+                isDefaultRule={isDefaultRule}
                 onSave={requestSave}
                 onReset={handleReset}
                 onExportCurrentRule={exportCurrentRule}
@@ -282,9 +288,18 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 applyFrom={impactDialog.effectiveFrom}
                 effectiveFrom={impactDialog.effectiveFrom}
                 warnings={impactDialog.warnings}
+                confirmLabel={impactDialog.confirmLabel}
                 onEffectiveFromChange={setEffectiveFrom}
                 onClose={closeImpactDialog}
-                onConfirm={handleSave}
+                onConfirm={confirmImpactDialog}
+              />
+              <RuleEffectiveDateDialog
+                open={effectiveDateDialog.open}
+                title={effectiveDateDialog.title}
+                description={effectiveDateDialog.description}
+                confirmLabel={effectiveDateDialog.confirmLabel}
+                onConfirm={confirmEffectiveDateDialog}
+                onClose={closeEffectiveDateDialog}
               />
             </div>
           </div>

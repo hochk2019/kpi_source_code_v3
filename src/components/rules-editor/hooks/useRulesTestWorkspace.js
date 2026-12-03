@@ -2,12 +2,15 @@ import { useMemo, useState } from "react";
 
 import { computeKPI } from "@/lib/rules.js";
 import { breakdownScore } from "@/components/rules-editor/model/ruleScoreBreakdown.js";
+import { RULE_TEST_WORKSPACE as COPY } from "@/components/rules-editor/rulesEditorCopy.js";
 
 const MAX_DECLARATION_OPTIONS = 50;
 
 // Du lieu cho tab "Thu tinh diem": chon mot to khai da luu hoac nhap tay,
 // roi so diem giua ban quy tac da luu (savedRule) va ban dang soan (rule).
-export default function useRulesTestWorkspace({ data = [], rule = null, savedRule = null }) {
+// resolveSavedRule (design 6.4 spec kpi-date-effective-scoring): bo dang sua la bo dang ap dung
+// thi phia "hien tai" cham theo quy tac cua ngay to khai; null thi mot bo tinh cho moi to.
+export default function useRulesTestWorkspace({ data = [], rule = null, savedRule = null, resolveSavedRule = null }) {
   const effectiveSavedRule = savedRule || rule;
 
   const testList = useMemo(() => {
@@ -60,11 +63,12 @@ export default function useRulesTestWorkspace({ data = [], rule = null, savedRul
 
   const breakdownPicked = useMemo(() => {
     if (!pickedRow) return null;
+    const savedForRow = resolveSavedRule ? resolveSavedRule(pickedRow) : effectiveSavedRule;
     return {
-      saved: breakdownScore(pickedRow, effectiveSavedRule, computeKPI),
+      saved: breakdownScore(pickedRow, savedForRow, computeKPI),
       draft: breakdownScore(pickedRow, rule, computeKPI),
     };
-  }, [pickedRow, effectiveSavedRule, rule]);
+  }, [pickedRow, effectiveSavedRule, rule, resolveSavedRule]);
 
   const [manualType, setManualType] = useState("A11");
   const [manualItems, setManualItems] = useState(10);
@@ -95,17 +99,23 @@ export default function useRulesTestWorkspace({ data = [], rule = null, savedRul
 
   const breakdownManual = useMemo(
     () => ({
-      saved: breakdownScore(manualRow, effectiveSavedRule, computeKPI),
+      saved: breakdownScore(manualRow, resolveSavedRule ? resolveSavedRule(manualRow) : effectiveSavedRule, computeKPI),
       draft: breakdownScore(manualRow, rule, computeKPI),
     }),
-    [manualRow, effectiveSavedRule, rule]
+    [manualRow, effectiveSavedRule, rule, resolveSavedRule]
   );
+
+  // Nhan hai cot (design 6.4): cham theo ngay to khai thi noi ro "theo ngay to khai".
+  const labels = resolveSavedRule
+    ? { saved: COPY.colSavedInForce, draft: COPY.colDraftInForce }
+    : { saved: COPY.colSaved, draft: COPY.colDraft };
 
   return {
     breakdownManual,
     breakdownPicked,
     declarationOptions,
     handlePickDeclaration,
+    labels,
     manualAgency,
     manualCoLines,
     manualHasCO,

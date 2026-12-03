@@ -6,6 +6,14 @@
 - Decision: test read-only cua rulesEditor sua tu "input date bi khoa" thanh "khong con input date trong panel" — hoi quy co chu dinh vi o ngay chuyen vao dialog; bead trung cng-ot2n.7 tu phien B3 da dong.
 - Next: task C3 — "Dat mac dinh", restore, import, "Khoi phuc toan bo", "Xoa" (cac lenh con lai tao moc lich).
 
+## 2026-12-03 14:23 — C3 xong: moi lenh ghi quy tac deu qua ngay ap dung
+
+- **Done**: Dat mac dinh / khoi phuc phien ban bo dang ap dung / import vao bo dang ap dung / Khoi phuc toan bo deu hoi 'Ap dung tu ngay' (hop thoai tac dong hoac hop thoai ngay moi RuleEffectiveDateDialog); nut Xoa khoa tren bo dang ap dung kem giai thich; mo phong + khong gian thu cham 'diem hien tai' theo ngay to khai. Sua loi that cua C2: effectiveFrom bay gio toi duoc may chu (truoc do bi roi giua duong trong rulesApi).
+- **Verify**: test moi 7/7 xanh (viet truoc, do truoc); hoi quy useRulesEditorWorkflow 25/25 sau khi cap nhat 5 ky vong co chu dinh; typecheck frontend 0 loi; lint 0 loi (22 canh bao cu); static pass UI sach; wire shape restore-collection khop schema may chu.
+- **Risk**: importCurrentRule/importAllRules gio cho them 1 buoc xac nhan ngay — nguoi dung cu quen luong cu co the bat ngo, nhung dung thiet ke Lan duyet.
+- **Decision**: bo quy tac KHAC (khong phai bo dang ap dung) khi import/khoi phuc khong hoi ngay vi khong tao moc lich — dung design 6.3.
+- **Next**: C4 — man 'Lich ap dung' cho Lan tra cuu toan bo lich su moc.
+
 ## 2026-12-04 — Spec kpi-date-effective-scoring: task C1 xong (cng-ot2n.9)
 
 - Done: client collection giu lich ap dung; danh sach to khai tinh KPI moi dong bang bo quy tac cua ngay dong do (the hien qua getCardKpiDisplay va tinh lai khi sua dong); export JSON khong kem lich.

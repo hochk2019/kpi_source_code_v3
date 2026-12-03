@@ -86,6 +86,7 @@ export const RULE_SAVE_BAR = {
   exportAll: "Xuất quy tắc (sao lưu)",
   importAll: "Khôi phục từ file sao lưu",
   delete: "Xóa bộ quy tắc",
+  deleteInForceTitle: "Hãy đặt bộ khác làm mặc định trước khi xóa bộ đang áp dụng.",
 };
 
 export const RULE_HISTORY_PANEL = {
@@ -135,6 +136,7 @@ export const RULE_IMPACT_DIALOG = {
   previewLoading: "Đang xem trước phần đối chiếu giấy phép…",
   back: "Quay lại",
   confirm: "Lưu và áp dụng",
+  setDefaultConfirm: "Đặt làm mặc định",
 };
 
 export function formatRuleNumber(value) {
@@ -167,6 +169,28 @@ export const RULE_IMPACT_WARNINGS = {
   supersede: (ymd) => `Lần lưu này thay quy tắc đang áp dụng từ ${formatYmdDate(ymd)}.`,
   future: (ymd) => `Quy tắc mới bắt đầu tính từ ${formatYmdDate(ymd)}; trước ngày đó giữ quy tắc hiện tại.`,
 };
+
+// Hộp thoại hỏi "Áp dụng từ ngày" cho các lệnh ghi khác của bộ đang áp dụng
+// (design 6.3 spec kpi-date-effective-scoring): khôi phục phiên bản, nhập JSON, khôi phục toàn bộ.
+export const RULE_EFFECTIVE_DATE_DIALOG = {
+  dateLabel: "Áp dụng từ ngày",
+  cancel: "Hủy",
+  restoreVersion: {
+    title: "Khôi phục phiên bản của bộ đang áp dụng",
+    description: (name, version) => `Khôi phục phiên bản ${version} của ${name}. Tờ khai từ ngày áp dụng trở đi sẽ tính theo phiên bản này.`,
+    confirm: "Khôi phục",
+  },
+  importCurrent: {
+    title: "Nhập vào bộ đang áp dụng",
+    description: "Dữ liệu trong file sẽ thay thế nội dung bộ đang áp dụng. Tờ khai từ ngày áp dụng trở đi sẽ tính theo nội dung mới.",
+    confirm: "Nhập",
+  },
+  restoreCollection: {
+    title: "Khôi phục toàn bộ bộ quy tắc",
+    description: "Khôi phục toàn bộ bộ quy tắc từ file sẽ ghi đè dữ liệu hiện tại. Tờ khai từ ngày áp dụng trở đi sẽ tính theo bộ trong file.",
+    confirm: "Khôi phục",
+  },
+};
 export const RULE_TEST_WORKSPACE = {
   pickedTitle: "Thử với tờ khai đã lưu",
   manualTitle: "Thử nhập tay",
@@ -176,6 +200,8 @@ export const RULE_TEST_WORKSPACE = {
   pickHeading: "Tờ khai đã lưu",
   colSaved: "Bản đã lưu",
   colDraft: "Bản đang sửa",
+  colSavedInForce: "Điểm hiện tại (theo ngày tờ khai)",
+  colDraftInForce: "Điểm theo bản đang sửa",
   rowBase: "Cơ bản và mục hàng",
   rowLicenses: "Giấy phép",
   rowCo: "C/O",

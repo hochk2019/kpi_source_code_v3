@@ -69,6 +69,7 @@ export default function RuleImpactDialog({
   applyFrom,
   effectiveFrom,
   warnings = [],
+  confirmLabel,
   onEffectiveFromChange,
   onClose,
   onConfirm,
@@ -111,14 +112,14 @@ export default function RuleImpactDialog({
           </div>
         )}
 
-        <PreviewLine preview={preview} applyFrom={applyFrom} />
+        {preview && preview.status !== "idle" ? <PreviewLine preview={preview} applyFrom={applyFrom} /> : null}
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             {RULE_IMPACT_DIALOG.back}
           </Button>
           <Button onClick={onConfirm} disabled={saving || !dateValid}>
-            {RULE_IMPACT_DIALOG.confirm}
+            {confirmLabel || RULE_IMPACT_DIALOG.confirm}
           </Button>
         </DialogFooter>
       </DialogContent>

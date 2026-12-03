@@ -129,3 +129,30 @@ Verify command, decisions taken under rule 5 of `tasks.md`, and anything left op
 - RulesEditor.tsx phai noi day: dialog props effectiveFrom/onEffectiveFromChange/warnings + applyFrom cho PreviewLine dung effectiveFrom; panel prop inForceApplyLabel.
 - Luu y da biet: previewReconcile server van dung applyFrom cu cua draft (chua theo effectiveFrom) — ngoai pham vi C2, ghi follow-up.
 - Test hien co dang mock rulesModule.saveRules (spy tren rules.js — rules.js RE-EXPORT saveRules; hook import tu rules.js). Test case 6 mock tuong tu va kiem args.
+
+## 2026-12-03 14:17 — C3 GREEN: day chuyen effectiveFrom cho moi lenh ghi (dang lam do)
+
+### Trang thai: TEST MOI 7/7 XANH. Hoi quy useRulesEditorWorkflow 5 test vo CO CHU DINH (importAllRules gio mo hop thoai ngay thay vi confirm+restore thang) — dang cap nhat ky vong. CHUA COMMIT.
+
+### Da xong trong phien nay
+- **Sua loi day chuyen that (C2 bug)**: `rulesApi.js` gio chuyen tiep `effectiveFrom` trong body cua `saveRuleSet`/`activateRuleSet`/`restoreRuleCollection` — truoc do ngay tu hop thoai C2 KHONG BAO GIO toi may chu.
+- `rulesMutations.js`: `setDefaultRule`/`restoreRuleVersion`/`restoreRuleCollection` nhan va chuyen tiep `effectiveFrom`.
+- Component moi `src/components/rules-editor/RuleEffectiveDateDialog.jsx`: props open/title/description/confirmLabel/onConfirm(ymd)/onClose, ngay mac dinh hom nay gio Viet, reset moi lan mo, xac nhan khoa khi ngay khong hop le.
+- `RuleImpactDialog.jsx`: them prop `confirmLabel` (mac dinh "Lưu và áp dụng"); khong hien PreviewLine khi preview idle/null (che do dat mac dinh khong xem truoc doi chieu).
+- `RuleSaveBar.jsx`: prop `isDefaultRule` — nut Xoa khoa kem title "Hãy đặt bộ khác làm mặc định trước khi xóa bộ đang áp dụng." (design 6.3).
+- `useRulesEditorWorkflow.js`: may trang thai `effectiveDateRequest` (hoi ngay cho restore-in-force/import-into-in-force/restore-collection); `impactMode` save|setDefault; `requestSetDefault` mo hop thoai tac dong (before=lich hien tai, moc goc tu noi dung bo DANG ap dung; after=lich+moc bo nay cham theo ban DA LUU); `confirmImpactDialog` phan phoi save/activate; xoa `handleSetDefaultButton`; `handleDeleteRule` chan bo dang ap dung; `runSimulation` baseline theo ngay to khai qua `savedRuleForRow` (design 6.4); import bo khac khong hoi ngay.
+- `useRulesTestWorkspace.js` + panel: `resolveSavedRule` cham theo ngay to khai + nhan "Điểm hiện tại (theo ngày tờ khai)"/"Điểm theo bản đang sửa" khi bo dang ap dung.
+- `RulesEditor.tsx`: noi day day du, bo handleSave khong dung.
+- Copy keys moi: RULE_EFFECTIVE_DATE_DIALOG (restoreVersion/importCurrent/restoreCollection), RULE_SAVE_BAR.deleteInForceTitle, RULE_IMPACT_DIALOG.setDefaultConfirm ("Đặt làm mặc định"), RULE_TEST_WORKSPACE.colSavedInForce/colDraftInForce.
+
+### Bay da gap (quan trong)
+1. **Script cat chuoi bang indexOf("};")** cat nham vao giua template literal tieng Viet (chuoi chua `${fn()};` — co `};` ben trong). Da sua tay. Khong bao gio cat bang indexOf vao file co template literal — dung replace chuoi day du.
+2. **`vi.restoreAllMocks()` xoa ca implementation cua vi.fn() thuong** (khong chi spyOn) — beforeEach phai `mockReset().mockResolvedValue(...)` dat lai implementation, neu khong test sau test dau bi confirm tra undefined.
+3. File test C3 da viet lai hoan chinh: harness co nut select-tab-v2 (can thiet vi Dat mac dinh chi hien tren bo KHONG mac dinh), nut import-all dung fileEvent gia (mau cua useRulesEditorWorkflow.test.jsx), confirm label theo tung lenh, aria menu la "Thao tác khác".
+
+### CON LAI de xong C3
+1. Cap nhat 5 test hoi quy trong tests/useRulesEditorWorkflow.test.jsx (importAllRules gio can them buoc confirmEffectiveDateDialog sau khi mo hop thoai).
+2. typecheck frontend + lint.
+3. UI review muc 11 kpi-ui-craft (static pass).
+4. So sach: tasks.md tick C3, task.md, bead C3 (CHUA TAO — kiem tra bd ready), bd:check.
+5. Commit `git commit -F` — NHO kem theo loi lint 1 dong trong tests/ruleImpactDialogDate.test.jsx (bo import act thua, tu C2, da co san trong working tree).

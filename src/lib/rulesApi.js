@@ -10,18 +10,18 @@ export function createRulesApi({ request = requestV4Json } = {}) {
     createRuleSet({ ruleSet, setAsDefault } = {}) {
       return request('POST', API_V4_ROUTES.rules.sets, { ruleSet, setAsDefault });
     },
-    saveRuleSet(ruleId, { ruleSet, expectedVersion, setAsDefault, action, restoredFromVersion } = {}) {
-      return request('PUT', setPath(ruleId), { ruleSet, expectedVersion, setAsDefault, action, restoredFromVersion });
+    saveRuleSet(ruleId, { ruleSet, expectedVersion, setAsDefault, action, restoredFromVersion, effectiveFrom } = {}) {
+      return request('PUT', setPath(ruleId), { ruleSet, expectedVersion, setAsDefault, action, restoredFromVersion, effectiveFrom });
     },
     deleteRuleSet(ruleId, { expectedVersion } = {}) {
       const query = expectedVersion === undefined || expectedVersion === null ? '' : `?expectedVersion=${encodeURIComponent(expectedVersion)}`;
       return request('DELETE', `${setPath(ruleId)}${query}`, undefined);
     },
-    activateRuleSet(ruleId) {
-      return request('POST', API_V4_ROUTES.rules.activate(ruleId), {});
+    activateRuleSet(ruleId, { effectiveFrom } = {}) {
+      return request('POST', API_V4_ROUTES.rules.activate(ruleId), { effectiveFrom });
     },
-    restoreRuleCollection(collection) {
-      return request('POST', API_V4_ROUTES.rules.collectionRestore, { collection });
+    restoreRuleCollection(collection, { effectiveFrom } = {}) {
+      return request('POST', API_V4_ROUTES.rules.collectionRestore, { collection, effectiveFrom });
     },
     // Chỉ đọc: máy chủ tính phần đối chiếu giấy phép nếu lưu bản nháp này (design 7.4, route của B4).
     previewReconcile(ruleId, ruleSet) {

@@ -86,6 +86,9 @@ function UseRulesEditorWorkflowHarness({
       <button type="button" onClick={state.enterEditMode}>
         enter-edit
       </button>
+      <button type="button" onClick={() => state.confirmEffectiveDateDialog("2026-12-20")}>
+        confirm-effective-date
+      </button>
       <button type="button" onClick={state.exitEditMode}>
         exit-edit
       </button>
@@ -192,7 +195,10 @@ describe("useRulesEditorWorkflow", () => {
     fireEvent.click(screen.getByRole("button", { name: "enter-edit" }));
     fireEvent.click(screen.getByRole("button", { name: "restore-history" }));
 
-    expect(appDialogConfirmMock).toHaveBeenCalledWith(expect.stringContaining("Khôi phục phiên bản 3"));
+    // đổi có chủ đích (kpi-date-effective-scoring C3, design 6.3): khôi phục phiên bản của bộ đang áp dụng
+    // hỏi "Áp dụng từ ngày" thay vì xác nhận chung — xác nhận ngày rồi mới gọi máy chủ.
+    expect(appDialogConfirmMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "confirm-effective-date" }));
     await waitFor(() => {
       expect(rulesModule.restoreRuleVersion).toHaveBeenCalledWith(
         expect.objectContaining({ version: 3, name: "Bộ lịch sử test" }),
@@ -314,7 +320,11 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
     // D7: ô chọn mặc định đã bỏ — chỉ còn nút "Đặt làm mặc định" cho bộ đang mở.
     expect(result.current.handleSetDefault).toBeUndefined();
     await act(async () => { await result.current.handleSelectTab("rule-x"); });
-    await act(async () => { await result.current.handleSetDefaultButton(); });
+    // đổi có chủ đích (kpi-date-effective-scoring C3, design 6.3): "Đặt mặc định" mở hộp thoại tác động
+    // hỏi "Áp dụng từ ngày"; xác nhận hộp thoại mới gọi máy chủ.
+    await act(async () => { await result.current.requestSetDefault(); });
+    expect(result.current.impactDialog.open).toBe(true);
+    await act(async () => { await result.current.confirmImpactDialog(); });
     expect(alerts()).toEqual([SERVER_ERROR]);
     expect(result.current.isDefaultRule).toBe(false);
     expect(result.current.collection.activeId).toBe("rule-v2");
@@ -324,7 +334,8 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
       updateCachedItem(RULES_KEY, next);
       return next;
     });
-    await act(async () => { await result.current.handleSetDefaultButton(); });
+    await act(async () => { await result.current.requestSetDefault(); });
+    await act(async () => { await result.current.confirmImpactDialog(); });
     expect(result.current.collection.activeId).toBe("rule-x");
     expect(alerts().at(-1)).toBe('Đã đặt "Rule X" làm bộ quy tắc mặc định.');
   });
@@ -354,6 +365,9 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
     const { result } = await renderWorkflow();
 
     await act(async () => { await result.current.handleRestoreEntry({ id: "h1", snapshot: ruleSet("rule-v2", "Rule v2", 2) }); });
+    // đổi có chủ đích (C3 design 6.3): bộ đang áp dụng hỏi ngày áp dụng trước khi khôi phục.
+    expect(result.current.effectiveDateDialog.open).toBe(true);
+    await act(async () => { await result.current.confirmEffectiveDateDialog("2026-12-20"); });
 
     expect(toast.success).toHaveBeenCalledWith("Đã khôi phục phiên bản 7 của Rule v2.");
     expect(String(toast.success.mock.calls[0][0])).not.toContain("undefined");
@@ -369,11 +383,19 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
     expect(saveRules).not.toHaveBeenCalled();
 
     act(() => result.current.importCurrentRule(fileEvent(JSON.stringify(ruleSet("khac", "Tên trong file", 9)))));
+    // đổi có chủ đích (C3 design 6.3): import vào bộ đang áp dụng hỏi ngày áp dụng trước khi ghi.
+    await waitFor(() => expect(result.current.effectiveDateDialog.open).toBe(true));
+    await act(async () => { await result.current.confirmEffectiveDateDialog("2026-12-20"); });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã import và áp dụng dữ liệu cho bộ quy tắc hiện tại."));
-    expect(saveRules).toHaveBeenCalledWith(expect.objectContaining({ id: "rule-v2", name: "Tên trong file" }), { actor: "admin", action: "import" });
+    expect(saveRules).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "rule-v2", name: "Tên trong file" }),
+      expect.objectContaining({ actor: "admin", action: "import", effectiveFrom: "2026-12-20" })
+    );
 
     saveRules.mockRejectedValue(new Error(SERVER_ERROR));
     act(() => result.current.importCurrentRule(fileEvent(JSON.stringify(ruleSet("khac", "Tên trong file", 9)))));
+    await waitFor(() => expect(result.current.effectiveDateDialog.open).toBe(true));
+    await act(async () => { await result.current.confirmEffectiveDateDialog("2026-12-20"); });
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(SERVER_ERROR, { prefix: false }));
   });
 
@@ -386,6 +408,9 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
     expect(restoreRuleCollection).not.toHaveBeenCalled();
 
     act(() => result.current.importAllRules(fileEvent(JSON.stringify(seedCollection()))));
+    // đổi có chủ đích (C3 design 6.3): "Khôi phục toàn bộ" hỏi ngày áp dụng trước khi ghi.
+    await waitFor(() => expect(result.current.effectiveDateDialog.open).toBe(true));
+    await act(async () => { await result.current.confirmEffectiveDateDialog("2026-12-20"); });
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(SERVER_ERROR, { prefix: false }));
     expect(toast.success).not.toHaveBeenCalled();
 
@@ -395,6 +420,8 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
       return restored;
     });
     act(() => result.current.importAllRules(fileEvent(JSON.stringify(restored))));
+    await waitFor(() => expect(result.current.effectiveDateDialog.open).toBe(true));
+    await act(async () => { await result.current.confirmEffectiveDateDialog("2026-12-20"); });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã khôi phục toàn bộ bộ quy tắc từ file sao lưu."));
     expect(result.current.collection.activeId).toBe("rule-x");
   });

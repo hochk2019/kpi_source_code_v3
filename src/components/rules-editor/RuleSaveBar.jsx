@@ -12,6 +12,7 @@ export default function RuleSaveBar({
   isReadOnly,
   saving,
   canDeleteRule,
+  isDefaultRule = false,
   onSave,
   onReset,
   onExportCurrentRule,
@@ -95,7 +96,8 @@ export default function RuleSaveBar({
             <Button
               variant="ghost"
               className="justify-start text-ds-destructive"
-              disabled={isReadOnly || !canDeleteRule}
+              disabled={isReadOnly || !canDeleteRule || isDefaultRule}
+              title={isDefaultRule ? RULE_SAVE_BAR.deleteInForceTitle : undefined}
               onClick={runMenuAction(onDeleteRule)}
             >
               {RULE_SAVE_BAR.delete}

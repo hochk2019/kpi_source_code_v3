@@ -11,8 +11,10 @@ function formatPoint(value) {
 
 // Bang tach diem theo phuong phap hieu so: moi phan = tong - tong khi bo phan do.
 // Hai cot: bo quy tac da luu (server) va ban dang soan tren man hinh.
-function BreakdownTable({ breakdown }) {
+function BreakdownTable({ breakdown, labels }) {
   if (!breakdown) return null;
+  const colSaved = labels?.saved || COPY.colSaved;
+  const colDraft = labels?.draft || COPY.colDraft;
   const rows = [
     { key: "baseAndItems", label: COPY.rowBase },
     { key: "licenses", label: COPY.rowLicenses },
@@ -24,8 +26,8 @@ function BreakdownTable({ breakdown }) {
       <thead>
         <tr className="border-b border-ds-border text-left text-ds-text-secondary">
           <th className="py-1 font-medium" />
-          <th className="py-1 text-right font-medium">{COPY.colSaved}</th>
-          <th className="py-1 text-right font-medium">{COPY.colDraft}</th>
+          <th className="py-1 text-right font-medium">{colSaved}</th>
+          <th className="py-1 text-right font-medium">{colDraft}</th>
         </tr>
       </thead>
       <tbody>
@@ -47,6 +49,7 @@ export default function RulesTestWorkspacePanel({ workspace, agencyOptions = [] 
     breakdownPicked,
     declarationOptions,
     handlePickDeclaration,
+    labels,
     manualAgency,
     manualCoLines,
     manualHasCO,
@@ -86,7 +89,7 @@ export default function RulesTestWorkspacePanel({ workspace, agencyOptions = [] 
               <b>MST:</b> {pickedRow.mst || ""} &nbsp;
               <b>Cty:</b> {pickedRow.cong_ty || pickedRow.company || ""}
             </div>
-            <BreakdownTable breakdown={breakdownPicked} />
+            <BreakdownTable breakdown={breakdownPicked} labels={labels} />
           </div>
         ) : (
           <div className="text-sm text-ds-text-secondary italic">{COPY.pickOne}</div>
@@ -151,7 +154,7 @@ export default function RulesTestWorkspacePanel({ workspace, agencyOptions = [] 
           </div>
         </div>
 
-        <BreakdownTable breakdown={breakdownManual} />
+        <BreakdownTable breakdown={breakdownManual} labels={labels} />
       </section>
     </div>
   );

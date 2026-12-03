@@ -250,7 +250,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
   `pnpm lint`; `pnpm run typecheck:frontend`.
 - Difficulty: medium-hard (state of the dialog, derived impact).
 
-### [ ] C3 "Đặt mặc định", restore, import, "Khôi phục toàn bộ", "Xóa"
+### [x] C3 "Đặt mặc định", restore, import, "Khôi phục toàn bộ", "Xóa"
 
 - Requirements: R6.3, R6.4, R6.6, R5.3 (simulation, "Thử tính điểm"). Design: sections 6.3, 6.4.
 - Files: `useRulesEditorWorkflow.js`, new `src/components/rules-editor/RuleEffectiveDateDialog.jsx`,
