@@ -378,3 +378,15 @@ Commit: 4441649
 **Decision:** (1) nhan muc Thong tin them vao copy (infoTeam/infoAliases/infoNotes/infoAccount/leadSuffix/noAliases/emptyNotes/departedInfo) lay nguyen van tu mockup vi design 6.3 khong cho cau chu chi tiet. (2) dong panel khi mo dialog footer (tranh chong dialog Radix). (3) dong period khong dung template teamPeriod ma ghep tu fromStart/toNow vi hai cach thay the khac nhau ve hinh thai.
 
 **Next:** C8 Can xu ly + lich su.
+
+## C8 — Can xu ly + lich su
+
+**Done:** AttentionPanel (design 6.4): 5 muc an/hien theo dong, trong het thi cau trong; link dung href; viewer thay dong+link khong thay nut; Them vao to mo member dialog dien san ten; Gop vao nhan vien co dialog chon nhan vien dang lam (sap xep vi), gui updateMember aliases cu + ten; Chon truong to mo lead dialog. HistoryPanel (design 6.5): moi nhat truoc, cau eventText + dong meta gio:phut ngay/thang, Xem them noi trang voi before, het trang an nut. Ca hai mo qua panel= tren URL, tai lai mo lai.
+
+**Verify:** vitest attention+history — 13/13 pass; hoi quy 9 file 74/74. typecheck:frontend sach. eslint team-roster 0 loi.
+
+**Risk:** dialog gop long trong panel (hai lop Radix) chua nghiem thu tren trinh duyet that (de D2); chuoi thoi gian su kien hien theo gio may khach.
+
+**Decision:** (1) copy dialog gop lay nguyen van tu mockup vi design 6.4 khong cho cau chu; tu don vi tham so hoa ("to khai"/"MST") vi mockup chi co nhanh to khai. (2) toast gop dung lai editMember.toast nhu mockup. (3) MemberDialog them prop initialName thay vi truyen member gia. (4) dong side panel khi mo dialog hanh dong, nhat quan voi C7.
+
+**Next:** C9 lead trong bao cao, Excel, go trang cu.

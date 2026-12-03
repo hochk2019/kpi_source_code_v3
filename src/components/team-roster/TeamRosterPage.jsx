@@ -14,6 +14,8 @@ import { createTeamRosterApi } from "./teamRosterApi.js";
 import TeamNumbersStrip from "./TeamNumbersStrip.jsx";
 import TeamRosterTable from "./TeamRosterTable.jsx";
 import MemberPanel from "./MemberPanel.jsx";
+import AttentionPanel from "./AttentionPanel.jsx";
+import HistoryPanel from "./HistoryPanel.jsx";
 import TeamToolbar from "./TeamToolbar.jsx";
 import TeamDialog from "./dialogs/TeamDialog.jsx";
 import LeadDialog from "./dialogs/LeadDialog.jsx";
@@ -270,6 +272,26 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
     handleAction(action, target);
   };
 
+  // C8: panel Cần xử lý — các hành động ghi đóng panel rồi mở dialog tương ứng (cùng quyết định
+  // với footer member panel). Gộp vào nhân viên gửi updateMember với aliases cũ cộng tên lạ.
+  const closeSidePanel = () => patchUrl({ panel: "" });
+
+  const attentionAddToTeam = (name) => {
+    closeSidePanel();
+    setDialog({ type: "addMember", initialName: name });
+  };
+
+  const attentionMergeSubmit = async ({ member, name }) => {
+    const aliases = [...(member.aliases ?? []), name];
+    await runCommand({ type: "updateMember", memberId: member.id, aliases });
+    toast.success(fillCopy(DIALOGS.editMember.toast, { name: member.name }), { prefix: false });
+  };
+
+  const attentionChooseLead = (team) => {
+    closeSidePanel();
+    if (team?.id) setDialog({ type: "leadTeam", team });
+  };
+
   if (overview.error && !overview.data) {
     return (
       <div className="px-1 py-10 text-center">
@@ -347,6 +369,7 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           member={dialog.type === "editMember" ? dialog.member : null}
           teams={roster?.teams ?? []}
           initialTeamId={dialog.type === "addMember" ? (dialog.teamId ?? "") : ""}
+          initialName={dialog.type === "addMember" ? (dialog.initialName ?? "") : ""}
           onClose={() => setDialog(null)}
           onSubmit={submitMemberDialog}
           onReload={overview.reload}
@@ -408,6 +431,21 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           onLeave={() => panelAction("memberLeave")}
           onReturn={() => panelAction("memberReturn")}
         />
+      ) : null}
+      {url.panel === "attention" ? (
+        <AttentionPanel
+          open
+          attention={overview.data?.attention ?? null}
+          teams={roster?.teams ?? []}
+          canEdit={editAllowed}
+          onClose={closeSidePanel}
+          onAddToTeam={attentionAddToTeam}
+          onMergeSubmit={attentionMergeSubmit}
+          onChooseLead={attentionChooseLead}
+        />
+      ) : null}
+      {url.panel === "history" ? (
+        <HistoryPanel open api={apiRef.current} onClose={closeSidePanel} />
       ) : null}
       {dialog?.type === "leadTeam" ? (
         <LeadDialog

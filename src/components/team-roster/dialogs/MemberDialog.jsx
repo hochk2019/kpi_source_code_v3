@@ -21,9 +21,9 @@ const LABEL_CLASS = "text-sm font-medium text-ds-text-primary";
 const INPUT_CLASS = "border-ds-border-strong bg-ds-surface-card text-ds-text-primary";
 const errorText = (error) => error?.message || String(error || "");
 
-export default function MemberDialog({ open, mode, member = null, teams = [], initialTeamId = "", onClose, onSubmit, onReload }) {
+export default function MemberDialog({ open, mode, member = null, teams = [], initialTeamId = "", initialName = "", onClose, onSubmit, onReload }) {
   const copyFor = mode === "edit" ? DIALOGS.editMember : DIALOGS.addMember;
-  const [name, setName] = useState(member?.name ?? "");
+  const [name, setName] = useState(member?.name ?? initialName ?? "");
   const [teamId, setTeamId] = useState(initialTeamId || teams[0]?.id || "");
   const [aliases, setAliases] = useState(() => (member?.aliases?.length ? [...member.aliases] : [""]));
   const [notes, setNotes] = useState(member?.notes ?? "");

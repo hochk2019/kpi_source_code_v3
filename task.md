@@ -1760,6 +1760,12 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 
 ## Handoff
 
+- Done: C8 team-roster-upgrade — panel Can xu ly va Lich su (URL panel=, merge alias, phan trang before).
+- Verify: vitest 74/74 (13 C8 moi + 61 hoi quy); typecheck sach; eslint team-roster 0 loi.
+- Risk: dialog gop long trong panel chua nghiem thu trinh duyet (de D2).
+- Decision: copy dialog gop lay tu mockup (design khong co); tu don vi tham so hoa; toast gop dung editMember.toast.
+- Next: C9 lead trong bao cao, Excel, go trang cu.
+
 - Done: C7 team-roster-upgrade — member panel (drawer 480px, URL member param, focus restore).
 - Verify: vitest 61/61 (6 C7 moi + 55 hoi quy); typecheck sach; eslint team-roster 0 loi.
 - Risk: luong panel chua nghiem thu trinh duyet (de D2).

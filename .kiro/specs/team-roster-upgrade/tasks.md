@@ -365,7 +365,7 @@ touched, pasted into `progress.md`.
 - Verify: `pnpm exec vitest run tests/teamRosterMemberPanel.test.jsx --maxWorkers=2`; typecheck; lint.
 - Difficulty: LOW.
 
-### [ ] C8 "Cần xử lý" and history
+### [x] C8 "Cần xử lý" and history
 
 - Requirements: R8.5, L5, R7.2 (interface). Design: 6.4, 6.5.
 - Files: new `AttentionPanel.jsx`, `HistoryPanel.jsx`; `TeamRosterPage.jsx`; new
