@@ -917,10 +917,10 @@
 
 ## Active Slice
 
--- Bead: cng-2kqj (P1) — spec team-roster-upgrade. A1-A4 xong, tiep theo A5 teamMembershipReconcile + teamsOverview.
--- Title: team-roster-upgrade — A4 teamRosterPlan xong, tiep theo A5
--- Status: A4 xong 2026-12-04 (36/36 test bang 4.4, typecheck server sach, lint 0 loi). A1 cng-2ldw, A2 cng-wipd, A3 cng-i108 da dong.
--- Last updated: 2026-12-04 (A4)
+-- Bead: cng-2kqj (P1) — spec team-roster-upgrade. A1-A5 xong, tiep theo B1 reader tra ve document mo rong.
+-- Title: team-roster-upgrade — A5 reconcile+overview xong, tiep theo B1
+-- Status: A5 xong 2026-12-04 (17/17 test, typecheck+lint sach). A4 commit 19225e4. A1 cng-2ldw, A2 cng-wipd, A3 cng-i108 da dong.
+-- Last updated: 2026-12-04 (A5)
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
 

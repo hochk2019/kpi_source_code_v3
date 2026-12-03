@@ -105,4 +105,14 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
   updateMember cung chan ten trung nguoi da nghi (member_departed) nhat quan voi addMember;
   alias moi deu qua kiem tra member_name_taken; to lenh tham chieu to da xoa mem coi nhu khong ton tai;
   removeMember go lead khong kem event lead_changed (dung nguyen van design).
+- Commit: 19225e4
+
+## A5 — teamMembershipReconcile + teamsOverview (xong)
+
+- teamMembershipReconcile.ts: planMembershipReconcile thuan theo bang 4.5; 10/10 test xanh
+  (5 tinh huong + nguoi ngoai danh sach + nhieu nguoi + bat bien).
+- teamsOverview.ts: buildTeamsOverview thuan theo bang 5.3; 7/7 test xanh. Quyet diem mo cua design:
+  teamTimeline chi gan memberId khi co dong memberships, nen teamsOverview bu id theo ten chuan
+  tu roster (memberIdsByName) — KHONG sua teamTimeline.js vi task cam.
+- Verify: 17/17 test xanh; typecheck:server-v4 sach; lint:server-v4 0 loi.
 - Commit: (dien sau khi commit)

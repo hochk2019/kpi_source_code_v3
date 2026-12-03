@@ -130,7 +130,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
   Stop if `slugify` does not give `team-to-3` for row 1 or `team-to-2-le-van-an` for row 11: report
   what it gives.
 
-### [ ] A5 `teamMembershipReconcile.ts` and `teamsOverview.ts` (pure)
+### [x] A5 `teamMembershipReconcile.ts` and `teamsOverview.ts` (pure)
 
 - Requirements: R5.1 (plan part), R7.1 (plan part). Design: 4.5, 5.3.
 - Files: new `server-v4/src/modules/teams/teamMembershipReconcile.ts`, `teamsOverview.ts`; new
