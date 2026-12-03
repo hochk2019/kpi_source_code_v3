@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { DomainModule } from '../../app/domain-module.js';
 import { validateBody } from '../../middleware/validateBody.js';
 import type { AuthStore } from '../auth/authStore.js';
+import { allowPublicViewer } from '../auth/publicViewer.js';
 import type { TeamRosterAsyncReader } from './teamRosterAsyncReader.js';
 import { TeamsController } from './TeamsController.js';
 import { TeamsRepository } from './TeamsRepository.js';
@@ -29,12 +30,18 @@ export function buildTeamsRouter(
 ): Router {
   const router = express.Router();
   const repository = new TeamsRepository(reader);
-  const service = new TeamsService(repository, store);
+  const service = new TeamsService(repository, store, authStore);
   const controller = new TeamsController(service, authStore);
 
   router.get('/__meta', (_req, res) => {
     res.json({ ok: true, module: domainModule });
   });
+
+  // Design 5.4: hai route đọc mở cho khách chỉ-xem (service quyết định 401 khi cờ tắt).
+  router.get('/overview', allowPublicViewer, (req, res) => void controller.getOverview(req, res));
+  router.get('/history', allowPublicViewer, (req, res) => void controller.getHistory(req, res));
+  router.post('/move-preview', (req, res) => void controller.postMovePreview(req, res));
+  router.post('/commands', (req, res) => void controller.postCommands(req, res));
 
   router.get('/', (req, res) => controller.list(req, res));
   router.put('/', validateBody(replaceRosterBodySchema), (req, res) => controller.replace(req, res));

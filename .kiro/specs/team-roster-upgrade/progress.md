@@ -217,4 +217,35 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
   -> "Tests 44 passed (44)".
   pnpm run typecheck:server-v4 -> exit 0, khong dong loi.
   pnpm run lint:server-v4 -> exit 0, khong dong loi.
-- Commit: B3_HASH
+- Commit: 27a972e
+
+## B4 — service, controller, routes (xong)
+
+- teamsService.ts: them getOverview, getHistory, previewMove, runCommand; constructor them tham so
+  tuy chon authStore (khong pha chu ky cu). today = vietnamYmd(new Date()) va now = new Date().toISOString()
+  tinh trong service dung design 5.4. Store thieu phuong thuc lenh -> TeamsHttpError(501, not_supported,
+  'Tinh nang To doi moi chi dung duoc khi may chu chay PostgreSQL.'); GET /overview o che do do van tra
+  roster voi mstByMember rong va moi danh sach attention rong (dung nguyen van design).
+- accounts chi lay tu authStore.listAccounts() khi caller co accountManage (map xuong {username, memberId});
+  khach va tai khoan thuong nhan accountByMember null. canEdit = co phien + (teamsEdit hoac accountManage).
+- TeamsController.ts: them getOverview/getHistory/postMovePreview/postCommands; readActorOrNull (tra null
+  thay vi nem 401 — service quyet dinh, dung mau MST); handleTeamsError anh xa TeamPlanError giong
+  TeamsHttpError (statusCode + {code, message}); zod parse trong controller (schema discriminated union
+  dung 11 kieu lenh cua teamRosterPlan) nen loi zod ra {ok:false, error:{code:validation_error}} 400.
+- teamsRoutes.ts: GET /overview va GET /history co allowPublicViewer; POST /move-preview va /commands;
+  service nhan authStore. Khong dung validateBody cho hai POST moi vi middleware do tra shape khac
+  (khong co truong ok) — zod chay trong controller de loi ra dung shape {ok:false} nhu phan con lai
+  cua module. Quyet dinh ky thuat tu chon, da ghi.
+- Test viet truoc, do dung 13/13 (teamsCommandsRoute.test.js moi) truoc khi implement; 5 test overview
+  them vao postgresTeamsRoute.test.js. Mot lan sua ky vong test sau khi chay that: normalizeTeamRoster
+  luon suy ra id to dang team-<slug> (hanh vi co san cua he thong, khong phai loi moi) nen fixture 't1'
+  thanh 'team-t1' — cap nhat dung 2 assert hinh dang id trong test overview, khong dung logic.
+- Mot lan sua fixture khac truoc khi chay lan dau: ApplyTeamCommandResult.declarations la NUMBER
+  (so to khai doi) chu khong phai object — mock va ky vong ban dau viet sai hinh, da sua test cho khop
+  kieu that truoc khi implement chay.
+- Verify (chay dung lenh cua task):
+  pnpm exec vitest run tests/server-v4/postgresTeamsRoute.test.js tests/server-v4/teamsCommandsRoute.test.js
+    --environment node --maxWorkers=2  ->  Test Files 2 passed (2) / Tests 21 passed (21)
+  pnpm run typecheck:server-v4  ->  exit 0, khong loi
+  pnpm run lint:server-v4  ->  exit 0, khong loi
+- Commit: B4_HASH

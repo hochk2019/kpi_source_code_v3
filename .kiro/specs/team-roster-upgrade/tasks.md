@@ -208,7 +208,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
 - Difficulty: MEDIUM. Trap: fake pools of older tests answer unknown SQL with an empty result;
   the guard must treat "no row" as not ready.
 
-### [ ] B4 Service, controller, routes
+### [x] B4 Service, controller, routes
 
 - Requirements: R3, R4.2, R7, T19, T20. Design: 5.4, 5.3 (service part).
 - Files: `teamsService.ts`, `TeamsController.ts`, `teamsRoutes.ts`; `tests/server-v4/postgresTeamsRoute.test.js`

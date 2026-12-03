@@ -1,12 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 
 import {
+  ADMIN_ROLE,
   DEFAULT_ROLE,
   MANAGER_ROLE,
   getPermissionTemplate,
 } from "../../packages/domain/src/accountRoles.js";
 import { buildV4App } from "../../server-v4/src/index.ts";
+import { PUBLIC_VIEWER_ENV } from "../../server-v4/src/modules/auth/publicViewer.ts";
 import { teamsModule } from "../../server-v4/src/modules/teams/teams.module.ts";
 import { LEGACY_BUSINESS_HOT_PATH_KEYS } from "../../server-v4/src/persistence/businessSnapshotReader.ts";
 
@@ -216,6 +218,176 @@ describe("server-v4 postgres teams route wiring", () => {
     expect(runtime.reader.readTeamRoster).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("server-v4 teams overview route", () => {
+  const originalViewerEnv = process.env[PUBLIC_VIEWER_ENV];
+
+  afterEach(() => {
+    if (originalViewerEnv === undefined) {
+      delete process.env[PUBLIC_VIEWER_ENV];
+    } else {
+      process.env[PUBLIC_VIEWER_ENV] = originalViewerEnv;
+    }
+  });
+
+  it("khách chỉ-xem đọc được overview: canEdit false và accountByMember null", async () => {
+    process.env[PUBLIC_VIEWER_ENV] = "true";
+    const app = buildOverviewApp();
+
+    const response = await request(app).get("/api/v4/teams/overview");
+
+    expect(response.status).toBe(200);
+    expect(response.body.ok).toBe(true);
+    expect(response.body.data.canEdit).toBe(false);
+    expect(response.body.data.accountByMember).toBeNull();
+    expect(response.body.data.roster.teams[0].id).toBe("team-t1");
+    expect(response.body.data.mstByMember).toEqual({});
+    expect(response.body.data.attention).toBeDefined();
+    expect(response.body.data.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("trả 401 khi chưa đăng nhập và cờ public viewer tắt", async () => {
+    delete process.env[PUBLIC_VIEWER_ENV];
+    const app = buildOverviewApp();
+
+    const response = await request(app).get("/api/v4/teams/overview");
+
+    expect(response.status).toBe(401);
+    expect(response.body.error).toMatchObject({ code: "auth_required" });
+  });
+
+  it("tài khoản có accountManage nhận được accountByMember và membersWithoutAccount", async () => {
+    const app = buildOverviewApp();
+
+    const response = await request(app)
+      .get("/api/v4/teams/overview")
+      .set(sessionHeaders("session-admin"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.canEdit).toBe(true);
+    expect(response.body.data.accountByMember).toEqual({ m1: "minh.tv" });
+    expect(response.body.data.attention.membersWithoutAccount).toEqual([
+      { memberId: "m2", name: "Lan" },
+    ]);
+  });
+
+  it("tài khoản teamsEdit nhưng không accountManage: canEdit true, accountByMember null", async () => {
+    const app = buildOverviewApp();
+
+    const response = await request(app)
+      .get("/api/v4/teams/overview")
+      .set(sessionHeaders("session-manager"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.canEdit).toBe(true);
+    expect(response.body.data.accountByMember).toBeNull();
+  });
+
+  it("store thiếu readOverviewFacts: vẫn 200 với mstByMember và các danh sách attention rỗng", async () => {
+    process.env[PUBLIC_VIEWER_ENV] = "true";
+    const app = buildOverviewApp({ stripFacts: true });
+
+    const response = await request(app).get("/api/v4/teams/overview");
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.roster.teams[0].id).toBe("team-t1");
+    expect(response.body.data.mstByMember).toEqual({});
+    expect(response.body.data.attention).toEqual({
+      unknownStaff: [],
+      departedWithMst: [],
+      unknownMstStaff: [],
+      teamsWithoutLead: [],
+      membersWithoutAccount: [],
+    });
+  });
+});
+
+const OVERVIEW_ROSTER = {
+  version: 1,
+  teams: [
+    {
+      id: "t1",
+      name: "Tổ 1",
+      lead: "m1",
+      members: [
+        { id: "m1", name: "Minh", aliases: [] },
+        { id: "m2", name: "Lan" },
+      ],
+    },
+  ],
+  departed: [],
+};
+
+function buildOverviewApp({ stripFacts = false } = {}) {
+  const store = {
+    writeRoster: vi.fn(async (roster) => clone(roster)),
+    writeRosterWithSync: vi.fn(async (roster) => ({ roster: clone(roster), mstSync: { status: "synced", updatedRows: 0, historyCount: 0 } })),
+    readOverviewFacts: vi.fn(async () => ({ runningMst: [], staffCounts: [] })),
+  };
+  if (stripFacts) {
+    delete store.readOverviewFacts;
+  }
+  return buildV4App({
+    modules: [teamsModule],
+    persistence: {
+      mode: "postgres",
+      sourceKind: "relational-store",
+      teamsReader: {
+        getSourceKind: () => "relational-store",
+        getHotPathKeys: () => [],
+        getLegacyDbFile: () => null,
+        readTeamRoster: vi.fn(async () => clone(OVERVIEW_ROSTER)),
+      },
+      teamsStore: store,
+      authStore: createOverviewAuthStore(),
+      dispose: async () => {},
+    },
+  });
+}
+
+function createOverviewAuthStore() {
+  const accounts = [
+    {
+      ...createAccount({ username: "admin", role: ADMIN_ROLE, name: "Admin User" }),
+      memberId: null,
+    },
+    {
+      ...createAccount({ username: "manager", role: MANAGER_ROLE, name: "Manager User" }),
+      memberId: null,
+    },
+    {
+      ...createAccount({ username: "minh.tv", role: DEFAULT_ROLE, name: "Minh" }),
+      memberId: "m1",
+    },
+  ];
+  const sessions = new Map([
+    ["session-admin", { token: "session-admin", username: "admin", createdAt: Date.now(), expiresAt: Date.now() + 60_000 }],
+    ["session-manager", { token: "session-manager", username: "manager", createdAt: Date.now(), expiresAt: Date.now() + 60_000 }],
+  ]);
+
+  return {
+    async listAccounts() {
+      return clone(accounts);
+    },
+    async saveAccounts() {},
+    async readSession(token) {
+      return clone(sessions.get(token) ?? null);
+    },
+    async createSession(username) {
+      const session = { token: `session-${username}`, username, createdAt: Date.now(), expiresAt: Date.now() + 60_000 };
+      sessions.set(session.token, session);
+      return clone(session);
+    },
+    async deleteSession(token) {
+      sessions.delete(token);
+    },
+    async deleteSessionsForUser(username) {
+      for (const [token, session] of sessions.entries()) {
+        if (session.username === username) sessions.delete(token);
+      }
+    },
+  };
+}
 
 const TEST_CSRF_TOKEN = "test-csrf-token";
 
