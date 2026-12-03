@@ -534,3 +534,63 @@ describe('buildDeclarationImportPlan license reconcile (B3)', () => {
     expect(plan.commitEntries).toEqual([]);
   });
 });
+
+
+describe('buildDeclarationImportPlan — canonicalStaff theo timeline (design 5.6)', () => {
+  // Stub lookup co canonicalStaff: 'huong nt' la alias cua Nguyen Thi Huong o To 2;
+  // nguoi la tra rong (unknown).
+  function makeCanonicalLookupStub() {
+    const lookup: ImportAssigneeLookup = {
+      async load() {
+        return {
+          resolve: () => ({ staff: '', team: '', reason: 'no_period' }),
+          isKnown: () => false,
+          canonicalStaff: (name: string) =>
+            name.toLowerCase() === 'huong nt'
+              ? { name: 'Nguyễn Thị Hương', team: 'Tổ 2' }
+              : { name: '', team: '' },
+        };
+      },
+    };
+    return lookup;
+  }
+
+  it("staff 'huong nt' khong team, ngay 2026-12-05: ten chuan 'Nguyễn Thị Hương', team 'Tổ 2'", async () => {
+    const raw = {
+      so_tk: '10512345678',
+      nhanh: '1',
+      date: '2026-12-05',
+      mst: '0100000001',
+      nhan_vien: 'huong nt',
+    };
+    const plan = await buildDeclarationImportPlan(
+      { ...makeDeps(), assignees: makeCanonicalLookupStub() },
+      { rawRows: [raw] },
+    );
+    expect(plan.previewRows[0]).toMatchObject({
+      nhan_vien: 'Nguyễn Thị Hương',
+      staff_name_snapshot: 'Nguyễn Thị Hương',
+      team: 'Tổ 2',
+      team_name_snapshot: 'Tổ 2',
+    });
+  });
+
+  it("staff 'Người lạ' team 'Tổ X': giu nguyen, khong ghi de", async () => {
+    const raw = {
+      so_tk: '10512345679',
+      nhanh: '1',
+      date: '2026-12-05',
+      mst: '0100000001',
+      nhan_vien: 'Người lạ',
+      team: 'Tổ X',
+    };
+    const plan = await buildDeclarationImportPlan(
+      { ...makeDeps(), assignees: makeCanonicalLookupStub() },
+      { rawRows: [raw] },
+    );
+    expect(plan.previewRows[0]).toMatchObject({
+      nhan_vien: 'Người lạ',
+      team: 'Tổ X',
+    });
+  });
+});

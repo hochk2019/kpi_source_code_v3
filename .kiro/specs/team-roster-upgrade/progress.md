@@ -252,7 +252,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 
 ## B5 — bao cao chon nguoi va to theo timeline (xong)
 
-Commit: B5_HASH
+Commit: 7501a4b
 
 - Test moi `tests/reportTeamTimeline.test.js` (4 test) qua `buildReportData` voi roster R cua design muc 3: to khai chia theo to cua ngay to khai (To 1 co 1, To 2 co 2); mot entry nhan vien duy nhat "Nguyen Thi Huong" gom ca alias "Huong NT" du 3 to khai; diem bo sung thang 11 roi vao To 1; diem bo sung thang 12 co team san "To 1" thi to da luu thang.
 - Implement dung 2 khoi cua design 5.5 trong `packages/domain/src/reportingLegacyMath.js`: them `buildTeamTimeline` ngay sau `memberTeamMap`; khoi declarations resolve qua `resolveTeamMember(teamTimeline, sanitized.nhan_vien, date)`; khoi adjustments resolve voi `lastDayOfMonth(candidateMonth)`.
@@ -260,4 +260,14 @@ Commit: B5_HASH
 - Verify sau khi sua: 23/23 xanh (19 test cu giu nguyen + 4 test moi) va 12/12 server xanh — baseline khong doi mot test nao.
 - eslint 0 loi; 1 warning: `memberTeamMap` khong con ai doc (hai khoi vua sua la noi doc duy nhat). Design bao giu vi tuong code khac doc; giu nguyen theo dung chu task ("khong doi dong nao khac"), ghi nhan o day de task don dep sau quyet dinh.
 - Fixture adjustment trong test can `status: "approved"` — dung hanh vi that cua bao cao (chi adjustment da duyet moi tinh).
+
+## B6 — import dong dau to theo ngay to khai, resolve alias (xong)
+
+Commit: B6_HASH
+
+- 4 hang cua bang design 5.6 xanh: ngay 2026-11-20 Huong o To 1, ngay 2026-12-05 o To 2 (lookup test); staff "huong nt" khong team duoc chuan hoa thanh "Nguyen Thi Huong" + To 2, staff "Nguoi la" team "To X" giu nguyen (plan test voi lookup stub co canonicalStaff).
+- `importAssigneeLookup.ts`: build timeline mot lan trong load(); resolve() sau resolveAssignee thay team bang team theo ngay khi resolveTeamMember biet nguoi do; them canonicalStaff(name, declaredAt) tra { name, team } (nguoi la tra rong).
+- `declarationsImportPlan.ts`: type canonicalStaff optional; khoi moi canh khoi gan cu — dong co san nhan vien thi chuan hoa ten qua alias va dong dau to cua ngay, khong bao gio ghi de to dong da mang san.
+- Bay da bat: normalizeTeamRoster doi team id thanh dang team-<slug> nhung giu nguyen teamId trong memberships — du lieu that luon nhat quan vi ca hai cung duoc ghi qua cung mot normalize; fixture test phai dung id da normalize (team-t1/team-t2). Ghi nhan day la cho de gay nham khi viet test moi.
+- Verify: 54/54 test xanh (2 file), typecheck:server-v4 exit 0.
 

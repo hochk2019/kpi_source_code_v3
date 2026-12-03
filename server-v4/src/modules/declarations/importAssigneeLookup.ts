@@ -1,3 +1,4 @@
+import { buildTeamTimeline, resolveTeamMember } from '../../../../packages/domain/src/teamTimeline.js';
 import { normalizeMst } from '../../legacy/legacy-normalizers.js';
 import { MstAssignmentsRepository } from '../mst-assignments/MstAssignmentsRepository.js';
 import type { MstAssignmentAsyncReader } from '../mst-assignments/mstAssignmentAsyncReader.js';
@@ -34,19 +35,35 @@ export function createImportAssigneeLookup(
         periods.push(row);
         periodsByMst.set(row.mst, periods);
       }
+      const timeline = buildTeamTimeline(roster);
 
       return {
         resolve(input) {
           const mst = normalizeMst(input.mst);
           const periods = (mst && periodsByMst.get(mst)) || [];
-          return resolveAssignee(periods, rosterMembers, {
+          const hit = resolveAssignee(periods, rosterMembers, {
             declaredAt: input.declaredAt,
             isExport: input.isExport,
           });
+          if (!hit.staff) {
+            return hit;
+          }
+          const resolved = resolveTeamMember(timeline, hit.staff, input.declaredAt);
+          if (resolved.known && resolved.team) {
+            return { ...hit, team: resolved.team };
+          }
+          return hit;
         },
         isKnown(mst) {
           const normalized = normalizeMst(mst);
           return Boolean(normalized && periodsByMst.has(normalized));
+        },
+        canonicalStaff(name, declaredAt) {
+          const resolved = resolveTeamMember(timeline, name, declaredAt);
+          if (!resolved.known) {
+            return { name: '', team: '' };
+          }
+          return { name: resolved.name, team: resolved.team };
         },
       };
     },

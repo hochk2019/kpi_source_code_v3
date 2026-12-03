@@ -82,6 +82,7 @@ export type ImportAssigneeLookup = {
   load(): Promise<{
     resolve(input: { mst: string; declaredAt: string; isExport: boolean }): Assignee;
     isKnown(mst: string): boolean;
+    canonicalStaff?(name: string, declaredAt: string): { name: string; team: string };
   }>;
 };
 
@@ -252,6 +253,19 @@ export async function buildDeclarationImportPlan(
           mapped.team = hit.team;
           mapped.team_name_snapshot = hit.team;
         }
+      }
+    }
+    // R6.2 (design 5.6): dòng đã có nhân viên thì chuẩn hóa tên qua alias và đóng dấu tổ
+    // của ngày tờ khai; không bao giờ ghi đè tổ dòng đã mang sẵn.
+    if (lookup && normalizeStr(mapped.nhan_vien) && lookup.canonicalStaff) {
+      const canonical = lookup.canonicalStaff(normalizeStr(mapped.nhan_vien), String(mapped.date ?? ''));
+      if (canonical.name && canonical.name !== normalizeStr(mapped.nhan_vien)) {
+        mapped.nhan_vien = canonical.name;
+        mapped.staff_name_snapshot = canonical.name;
+      }
+      if (canonical.name && !normalizeStr(mapped.team)) {
+        mapped.team = canonical.team;
+        mapped.team_name_snapshot = canonical.team;
       }
     }
 

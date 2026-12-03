@@ -242,7 +242,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
   `pnpm exec vitest run tests/server-v4/reportingService.test.js tests/server-v4/reportingTimeline.service.test.ts tests/server-v4/reportingRuntime.test.js --environment node --maxWorkers=2`.
 - Difficulty: MEDIUM. Stop if a baseline test changes: paste the diff of the assertion.
 
-### [ ] B6 Import stamps the team of the day and resolves aliases
+### [x] B6 Import stamps the team of the day and resolves aliases
 
 - Requirements: R6.2. Design: 5.6.
 - Files: `server-v4/src/modules/declarations/importAssigneeLookup.ts`, `declarationsImportPlan.ts`;

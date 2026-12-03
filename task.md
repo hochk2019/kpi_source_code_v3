@@ -1,10 +1,10 @@
-## Handoff — SPEC team-roster-upgrade DANG TRIEN KHAI: A1-A5 + B1-B5 xong, dang den B6 (epic cng-2kqj)
+## Handoff — SPEC team-roster-upgrade DANG TRIEN KHAI: A1-A5 + B1-B6 xong (het nhom B), dang den C1 (epic cng-2kqj)
 
-- Done: B5 bao cao chon nguoi va to theo timeline — to khai va diem bo sung resolve qua teamTimeline theo ngay thay vi ban do tinh; 4 test moi trong tests/reportTeamTimeline.test.js xanh, baseline bao cao giu nguyen tung test.
-- Verify: 23/23 test frontend bao cao (19 baseline giu nguyen + 4 moi), 12/12 test server bao cao, eslint 0 loi cho file da sua.
-- Risk: memberTeamMap trong reportingLegacyMath.js gio la dead code (eslint warning, khong vuong cong vi 0 errors) — design bao giu vi tuong code khac doc, thuc te khong con ai doc; giu nguyen theo dung chu task, cho task don dep sau quyet dinh.
-- Decision: fixture adjustment cua test can status "approved" (bao cao chi tinh adjustment da duyet) — dung hanh vi that; baseline bao cao duoc chot bang cach chay truoc khi sua va doi chieu sau khi sua, khong test nao doi ket qua.
-- Next: task B6 - import dong dau to theo ngay. A1 xong (cng-2ldw), A2 xong (teamTimeline, cng-wipd), A3 xong (migration 020, cng-i108), A4 xong (teamRosterPlan, 19225e4), A5 xong (reconcile+overview, b07082c), B1 xong (reader document mo rong, 4db7454), B2 xong 2026-12-04 (command store, 8d280f8), B3 xong 2026-12-04 (duong ghi cu an toan, 27a972e), B4 xong 2026-12-04 (service+controller+routes, 76e4ce4), B5 xong 2026-12-04 (bao cao theo timeline, B5_HASH).
+- Done: B6 import dong dau to theo ngay to khai va resolve alias — 4 hang bang 5.6 xanh; toan bo nhom B (may chu) da xong: reader mo rong, command store, duong ghi cu an toan, service/controller/routes, bao cao theo timeline, import theo timeline.
+- Verify: 54/54 test hai file B6 xanh, typecheck:server-v4 exit 0.
+- Risk: normalizeTeamRoster tien to team- cho team id nhung khong anh xa lai memberships.teamId — du lieu that nhat quan vi ghi qua cung normalize; test viet moi de mac bay neu dung id tho (t1) trong fixture. memberTeamMap trong reportingLegacyMath.js van la dead code (dead theo design, cho don dep sau).
+- Decision: canonicalStaff khai bao optional trong type de stub test cu khong vo; dong co team san thi tuyet doi khong ghi de (ca khi canonical biet team khac).
+- Next: task C1 - API client, copy, pure models (bat dau nhom C giao dien; can kpi-ui-craft). A1 xong (cng-2ldw), A2 xong (cng-wipd), A3 xong (cng-i108), A4 xong (19225e4), A5 xong (b07082c), B1 xong (4db7454), B2 xong (8d280f8), B3 xong (27a972e), B4 xong (76e4ce4), B5 xong (7501a4b), B6 xong (B6_HASH).
 
 ## Handoff — SPEC kpi-date-effective-scoring HOAN THANH (13/13, commit cuoi 2026-12-03)
 
