@@ -273,7 +273,7 @@ Commit: ebfe90f
 
 ## C1 — API client, copy va cac model thuan (xong)
 
-Commit: <hash se dien sau>
+Commit: 4441649
 
 - Test viet truoc tung file, do dung ly do truoc khi implement. 47/47 xanh tren 5 file:
   teamRosterApi 4/4, teamRosterView 13/13, teamRosterEventText 18/18, teamRosterUrlState 6/6,

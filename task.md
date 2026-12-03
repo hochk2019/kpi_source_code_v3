@@ -4,7 +4,7 @@
 - Verify: 47/47 test tren 5 file xanh; typecheck:frontend exit 0; lint 0 errors.
 - Risk: normalizeTeamRoster tien to team- cho team id nhung khong anh xa lai memberships.teamId — test viet moi de mac bay neu dung id tho trong fixture. memberTeamMap trong reportingLegacyMath.js van la dead code (cho don dep sau). Mockup chua bam thu duoc tren trinh duyet (doc ma nguon thay the) — truoc D2 can mo duoc bang cach khac.
 - Decision: danh sach file C1 trong tasks.md khong gom useTeamOverview/useMonthStats — hai hook do thuoc C2; lam dung file task neu. statOf cua dong nhan vien chi tra byStaff, khong rot xuong byTeam.
-- Next: task C2 - trang read-only: numbers strip, toolbar, bang (TeamRosterPage/TeamNumbersStrip/TeamToolbar/TeamRosterTable + useTeamOverview + useMonthStats). A1 xong (cng-2ldw), A2 xong (cng-wipd), A3 xong (cng-i108), A4 xong (19225e4), A5 xong (b07082c), B1 xong (4db7454), B2 xong (8d280f8), B3 xong (27a972e), B4 xong (76e4ce4), B5 xong (7501a4b), B6 xong (ebfe90f), C1 xong (<hash se dien sau>).
+- Next: task C2 - trang read-only: numbers strip, toolbar, bang (TeamRosterPage/TeamNumbersStrip/TeamToolbar/TeamRosterTable + useTeamOverview + useMonthStats). A1 xong (cng-2ldw), A2 xong (cng-wipd), A3 xong (cng-i108), A4 xong (19225e4), A5 xong (b07082c), B1 xong (4db7454), B2 xong (8d280f8), B3 xong (27a972e), B4 xong (76e4ce4), B5 xong (7501a4b), B6 xong (ebfe90f), C1 xong (4441649).
 
 ## Handoff — SPEC kpi-date-effective-scoring HOAN THANH (13/13, commit cuoi 2026-12-03)
 
