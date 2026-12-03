@@ -48,6 +48,7 @@ Decided by Lan (2026-12-03):
 | L4 | The page shows, per team and per member: MSTs held today, declarations and points of the current month; the numbers lead to the report. |
 | L5 | The page has a list "Cần xử lý": names on declarations that belong to nobody, MSTs of people who left, teams without a lead, members without an account. Each item has an action. |
 | L6 | A member may have other spellings of the name ("tên gọi khác"). Imports and reports treat them as the same person. |
+| L7 | (2026-12-03, after reading the spec) Next to the current month the page also shows declarations and points of the previous month. Reason: the data of a month is often complete only after the month ends, so early in a month the current numbers say little. |
 
 Decided by the spec author (technical, or the direct reading of L1 to L6; change one only with a
 reason written in `progress.md`):
@@ -71,7 +72,7 @@ reason written in `progress.md`):
 | T15 | A move may also rewrite the team stored on declarations dated on or after the day (the list and the filters read that column): only when the user keeps the checkbox ticked, after seeing the count; reviewed and deleted declarations are never changed; each changed declaration gets an event. Reports do not depend on it (T6). |
 | T16 | A leave does not touch MST periods (they keep the name, as today) or accounts; the dialog and the attention list show them. |
 | T17 | A team can be removed only when nobody is in it today; it is kept inactive for its past periods. A member can be deleted for good only when never used (one period, no MST, no declaration, no account); otherwise "Cho nghỉ". |
-| T18 | Numbers of the current month come from the existing report API, so they equal the report. No new computation on the server. |
+| T18 | Numbers of the current month and of the previous month come from the existing report API (one request per month), so they equal the report. No new computation on the server. The sums of a team for a month are the team totals of that month's report: a person who moved counts in the team of that time (L1), so a team sum may differ from the sum of the rows under it. |
 | T19 | Permissions do not change: `teamsEdit` or `accountManage` to write; any signed-in user and guests (`KPI_V4_PUBLIC_VIEWER=true`) read. Account information is sent only to callers with `accountManage`. |
 | T20 | PostgreSQL only. In SQLite mode commands answer 501 `not_supported` "Tính năng Tổ đội mới chỉ dùng được khi máy chủ chạy PostgreSQL.", the document has no periods and reports behave as today. |
 | T21 | The page is one table grouped by team (about 16 people), not a master-detail layout. Detail, attention list and history open in a side panel. State lives in the URL. |
@@ -152,6 +153,9 @@ reason written in `progress.md`):
    answers 401 or 403.
 8. Search, "Hiện người đã nghỉ", the open panel and the open member are in the URL.
 9. "Xuất Excel" stays, with the sheets of design 6.7.
+10. The numbers line, the table and the member panel SHALL show declarations and points of the
+    previous month next to those of the current month (L7, T18), with the month number in the
+    label ("Tờ khai tháng 11", "Điểm tháng 11", "Tờ khai tháng 12", "Điểm tháng 12").
 
 ### R9 Quality
 

@@ -35,4 +35,11 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
   3.6 of ui-refresh-2026); `ecus-operator-attribution` waits and its spec must be updated before it
   starts (it names migration 019, which is taken; this spec takes 020, so it becomes 021); the
   lock-date bead `cng-1bj5` is paused.
-- Next: Lan reads the report and `mockup.html`; after approval, task A1.
+- 2026-12-03, later the same day: Lan read the clickable `mockup.html` and approved the spec, with
+  one addition, L7: show the previous month next to the current month (the data of a month is
+  often complete only after it ends). Requirements L7, T18, R8.10; design 6.1, 6.2, 6.3, 6.9;
+  tasks C1, C2, C7 and the mockup were updated. Copy fix found while clicking the mockup: team
+  names are never prefixed with the word "tổ" (design 4.3).
+- Execution is handed to a lower model with `handoff-prompt.md`. Tasks A4 and B2 are the hard
+  ones; if the run gets stuck there, Lan calls the spec author back.
+- Next: task A1.

@@ -1,6 +1,7 @@
 # Tasks: team roster upgrade
 
-> Written 2026-12-03 from Lan's decisions L1 to L6. Epic bead: see `progress.md`. Not started.
+> Written 2026-12-03 from Lan's decisions L1 to L7; approved by Lan the same day. Epic bead: see
+> `progress.md`. Not started. Prompt for the executing model: `handoff-prompt.md`.
 > This spec is task 3.4 of `.kiro/specs/ui-refresh-2026`; tick 3.4 there when D3 is done.
 
 Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-workflow/SKILL.md`,
@@ -266,7 +267,7 @@ touched, pasted into `progress.md`.
   `model/exportWorkbook.js`; new tests `tests/teamRosterApi.test.js`, `tests/teamRosterView.test.js`,
   `tests/teamRosterEventText.test.js`, `tests/teamRosterUrlState.test.js`,
   `tests/teamRosterExportWorkbook.test.js`.
-- Steps: 1. `rosterView`: every row of the table of 6.9 and `leadNamesByTeam`. 2. `eventText`:
+- Steps: 1. `rosterView`: every row of the tables of 6.9 (`monthRanges`, `buildRosterGroups`) and `leadNamesByTeam`. 2. `eventText`:
   every row of 6.5. 3. `urlState`: read defaults, write keeps `tab` and unknown params, defaults not
   written. 4. `exportWorkbook`: row builders of 6.7 for roster `R`. 5. API client (pattern
   `mstPeriodsApi.js`; tests with an injected `request`). 6. Copy file: every sentence of 6.1 to 6.6.
@@ -284,7 +285,9 @@ touched, pasted into `progress.md`.
   `tests/teamRosterPage.test.jsx`, `tests/teamRosterTable.test.jsx`.
 - Steps: 1. Component tests with a stub API and stub stats: groups and rows of roster `R`; lead
   badge; aliases in brackets; links of 6.2 have the exact `href`; search hides rows; the switch
-  shows the group "Đã nghỉ"; stats error shows "—" and the line with "Tải lại"; with
+  shows the group "Đã nghỉ"; the four month columns carry the month numbers in their headers
+  (previous month first); the previous month failing alone shows "—" only in its two columns
+  and the line with "Tải lại"; with
   `canEdit: false` no menu button and no "Thêm" button exists; empty roster shows the empty state.
   2. Hooks. 3. Components. 4. Wire `TeamManager.tsx`. Menus are rendered but their items only call
   `onAction(type, target)`; the page ignores them until C3.
@@ -354,7 +357,8 @@ touched, pasted into `progress.md`.
 - Requirements: R8.1, R8.8. Design: 6.3.
 - Files: new `MemberPanel.jsx`; `TeamRosterPage.jsx`; new `tests/teamRosterMemberPanel.test.jsx`.
 - Steps: 1. Tests: opening by click sets `member` in the URL and a reload with that param opens
-  it; periods newest first with the texts of 6.3; links; footer buttons only for editors and they
+  it; periods newest first with the texts of 6.3; the two lines of "Hai tháng gần nhất"; links;
+  footer buttons only for editors and they
   open the dialogs of C4 to C6; Escape closes and returns focus to the name button. 2. Panel
   (pattern `MstDetailPanel.jsx`).
 - Verify: `pnpm exec vitest run tests/teamRosterMemberPanel.test.jsx --maxWorkers=2`; typecheck; lint.

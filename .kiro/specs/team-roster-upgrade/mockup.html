@@ -37,7 +37,7 @@
   :focus-visible { outline:2px solid #2f6fed; outline-offset:2px; }
   .spacer { flex:1; }
   .tablewrap { overflow-x:auto; border:1px solid var(--line); background:var(--surface); }
-  table { width:100%; border-collapse:collapse; min-width:980px; }
+  table { width:100%; border-collapse:collapse; min-width:1120px; }
   th, td { padding:7px 12px; text-align:left; border-top:1px solid var(--line); height:38px; }
   thead th { font-size:12px; font-weight:500; color:var(--muted); border-top:0; background:#fafbfc; white-space:nowrap; }
   .num { text-align:right; font-variant-numeric:tabular-nums; }
@@ -105,8 +105,8 @@
     </div>
     <div class="tablewrap"><table>
       <thead><tr>
-        <th>Nhân viên</th><th>Vào tổ từ</th><th class="num">MST đang giữ</th><th class="num">Tờ khai tháng này</th>
-        <th class="num">Điểm tháng này</th><th>Tài khoản</th><th>Ghi chú</th><th><span class="muted" style="font-weight:400">Thao tác</span></th>
+        <th>Nhân viên</th><th>Vào tổ từ</th><th class="num">MST đang giữ</th><th class="num" id="hPD"></th><th class="num" id="hPK"></th><th class="num" id="hD"></th>
+        <th class="num" id="hK"></th><th>Tài khoản</th><th>Ghi chú</th><th><span class="muted" style="font-weight:400">Thao tác</span></th>
       </tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
@@ -121,6 +121,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const now = new Date();
 const TODAY = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
 const MONTH = now.getMonth() + 1;
+const PREV = MONTH === 1 ? 12 : MONTH - 1;
 const fmt = (ymd) => (ymd ? ymd.slice(8, 10) + '/' + ymd.slice(5, 7) + '/' + ymd.slice(0, 4) : '');
 const nf = (n) => Number(n).toLocaleString('vi-VN');
 const nf1 = (n) => Number(n).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -128,7 +129,9 @@ const keyOf = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dayBefore = (ymd) => { const d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 let seq = 100;
-const M = (name, teamId, mst, decls, kpi, extra = {}) => ({ id: 'm' + (seq++), name, teamId, mst, decls, kpi, aliases: [], notes: '', account: '', active: true, leftOn: null,
+// Số liệu ví dụ: tháng trước đã đủ, tháng này mới chạy vài ngày nên còn ít.
+const M = (name, teamId, mst, pDecls, pKpi, extra = {}) => ({ id: 'm' + (seq++), name, teamId, mst, pDecls, pKpi,
+  decls: Math.round(pDecls * 0.1), kpi: Math.round(pKpi) / 10, aliases: [], notes: '', account: '', active: true, leftOn: null,
   periods: [{ teamId, from: null, to: null }], ...extra });
 
 const state = {
@@ -178,6 +181,8 @@ function render() {
     '<div><b>' + state.teams.length + '</b><span>Tổ</span></div>' +
     '<div><b>' + act.length + '</b><span>Nhân viên</span></div>' +
     '<div><b>' + nf(sum((m) => m.mst)) + '</b><span>MST đang giữ</span></div>' +
+    '<div><b>' + nf(sum((m) => m.pDecls)) + '</b><span>Tờ khai tháng ' + PREV + '</span></div>' +
+    '<div><b>' + nf1(sum((m) => m.pKpi)) + '</b><span>Điểm tháng ' + PREV + '</span></div>' +
     '<button class="link" data-go="báo cáo Theo tổ đội"><b>' + nf(sum((m) => m.decls)) + '</b><span>Tờ khai tháng ' + MONTH + '</span></button>' +
     '<button class="link" data-go="báo cáo Theo tổ đội"><b>' + nf1(sum((m) => m.kpi)) + '</b><span>Điểm tháng ' + MONTH + '</span></button>' +
     (attention ? '<button class="attention" id="btnAttention"><b>' + attention + '</b><span>Cần xử lý</span></button>' : '');
@@ -194,7 +199,8 @@ function render() {
     html += '<tr class="group"><th colspan="2"><strong>' + esc(t.name) + '</strong>' +
       (lead ? 'Trưởng tổ: ' + esc(lead.name) : '<button class="linkbtn" data-act="lead" data-team="' + t.id + '">Chọn trưởng tổ</button>') +
       '<span class="gap">' + all.length + ' nhân viên</span></th>' +
-      '<th class="num">' + nf(all.reduce((s, m) => s + m.mst, 0)) + '</th><th class="num">' + nf(all.reduce((s, m) => s + m.decls, 0)) + '</th>' +
+      '<th class="num">' + nf(all.reduce((s, m) => s + m.mst, 0)) + '</th><th class="num">' + nf(all.reduce((s, m) => s + m.pDecls, 0)) + '</th>' +
+      '<th class="num">' + nf1(all.reduce((s, m) => s + m.pKpi, 0)) + '</th><th class="num">' + nf(all.reduce((s, m) => s + m.decls, 0)) + '</th>' +
       '<th class="num">' + nf1(all.reduce((s, m) => s + m.kpi, 0)) + '</th><th colspan="2"></th>' +
       '<th><button class="iconbtn" data-teammenu="' + t.id + '" aria-label="Thao tác với ' + esc(t.name) + '">⋯</button></th></tr>';
     for (const m of rows) html += memberRow(m, t);
@@ -202,16 +208,16 @@ function render() {
   if (state.showLeft) {
     const rows = left.filter(match);
     if (rows.length) {
-      html += '<tr class="group"><th colspan="8"><strong>Đã nghỉ</strong>' + rows.length + ' người</th></tr>';
+      html += '<tr class="group"><th colspan="10"><strong>Đã nghỉ</strong>' + rows.length + ' người</th></tr>';
       for (const m of rows) html += '<tr><td><button class="linkbtn" data-open="' + m.id + '">' + esc(m.name) + '</button></td>' +
-        '<td>Nghỉ từ ' + fmt(m.leftOn) + '</td><td class="num ' + (m.mst ? 'warn' : '') + '">' + nf(m.mst) + '</td><td class="num">0</td><td class="num">0,0</td>' +
+        '<td>Nghỉ từ ' + fmt(m.leftOn) + '</td><td class="num ' + (m.mst ? 'warn' : '') + '">' + nf(m.mst) + '</td><td class="num">' + nf(m.pDecls) + '</td><td class="num">' + nf1(m.pKpi) + '</td><td class="num">0</td><td class="num">0,0</td>' +
         '<td class="muted">' + (m.account || 'Chưa có') + '</td><td>Tổ cuối: ' + esc(team(m.teamId)?.name || '') + '</td>' +
         '<td><button class="iconbtn" data-leftmenu="' + m.id + '" aria-label="Thao tác với ' + esc(m.name) + '">⋯</button></td></tr>';
     }
   }
   if (!html) html = state.teams.length
-    ? '<tr><td colspan="8" class="empty">Không tìm thấy nhân viên nào khớp “' + esc(state.q) + '”.<br><br><button class="btn" id="clearQ">Xóa tìm kiếm</button></td></tr>'
-    : '<tr><td colspan="8" class="empty">Chưa có tổ nào.<br><br><button class="btn primary" data-act="addTeam">Thêm tổ</button></td></tr>';
+    ? '<tr><td colspan="10" class="empty">Không tìm thấy nhân viên nào khớp “' + esc(state.q) + '”.<br><br><button class="btn" id="clearQ">Xóa tìm kiếm</button></td></tr>'
+    : '<tr><td colspan="10" class="empty">Chưa có tổ nào.<br><br><button class="btn primary" data-act="addTeam">Thêm tổ</button></td></tr>';
   document.getElementById('rows').innerHTML = html;
 }
 function memberRow(m, t) {
@@ -220,6 +226,7 @@ function memberRow(m, t) {
     (t.leadId === m.id ? '<span class="badge">Trưởng tổ</span>' : '') + '</td>' +
     '<td>' + joined(m) + '</td>' +
     '<td class="num"><button class="linkbtn" data-go="trang Gán MST, lọc theo ' + esc(m.name) + '">' + nf(m.mst) + '</button></td>' +
+    '<td class="num">' + nf(m.pDecls) + '</td><td class="num">' + nf1(m.pKpi) + '</td>' +
     '<td class="num"><button class="linkbtn" data-go="báo cáo Theo nhân viên của ' + esc(m.name) + '">' + nf(m.decls) + '</button></td>' +
     '<td class="num">' + nf1(m.kpi) + '</td>' +
     '<td>' + (m.account ? esc(m.account) : '<span class="muted">Chưa có</span>') + '</td>' +
@@ -294,7 +301,7 @@ const readAliases = (form, name) => { const seen = new Set([keyOf(name)]); const
   form.querySelectorAll('[name=alias]').forEach((i) => { const v = i.value.replace(/\s+/g, ' ').trim(); const k = keyOf(v); if (v && !seen.has(k)) { seen.add(k); out.push(v); } }); return out.slice(0, 5); };
 function clearLeadOf(m) { for (const t of state.teams) if (t.leadId === m.id) { t.leadId = null; log(t.name + ' không còn trưởng tổ (trước là ' + m.name + ').'); } }
 // Số tờ khai ví dụ cho phần xem trước của hộp thoại Chuyển tổ.
-function sampleDecls(m, from) { const days = Math.max(0, Math.round((new Date(TODAY) - new Date(from)) / 864e5) + 1); return Math.round(m.decls * days / 30); }
+function sampleDecls(m, from) { const days = Math.max(0, Math.round((new Date(TODAY) - new Date(from)) / 864e5) + 1); return Math.round(m.pDecls * days / 30); }
 
 // ---------- hộp thoại ----------
 function teamDialog(t) {
@@ -441,7 +448,7 @@ function mergeDialog(u) {
       '<p>“' + esc(u.name) + '” sẽ thành tên gọi khác của người này. ' + u.decls + ' tờ khai đang ghi tên đó sẽ được tính cho họ.</p>',
     onSubmit(form) {
       const m = member(form.m.value); if (m.aliases.length >= 5) return 'Mỗi nhân viên có tối đa 5 tên gọi khác.';
-      m.aliases.push(u.name); m.decls += u.decls; state.unknown = state.unknown.filter((x) => x !== u);
+      m.aliases.push(u.name); m.pDecls += u.decls; state.unknown = state.unknown.filter((x) => x !== u);
       log(m.name + ': thêm tên gọi khác ' + u.name + '.'); toast('Đã lưu thông tin ' + m.name + '.'); render(); refreshPanel(); return null;
     } });
 }
@@ -458,7 +465,8 @@ function memberPanel(m) {
     '<dt>Ghi chú</dt><dd>' + (m.notes ? esc(m.notes) : '<span class="muted">Trống</span>') + '</dd>' +
     '<dt>Tài khoản</dt><dd>' + (m.account ? esc(m.account) : '<span class="muted">Chưa có</span>') + '</dd></dl>' +
     '<h3>Các tổ đã qua</h3><ul>' + periods + '</ul>' +
-    '<h3>Tháng này</h3><dl><dt>Tờ khai</dt><dd>' + nf(m.decls) + '</dd><dt>Điểm</dt><dd>' + nf1(m.kpi) + '</dd></dl>' +
+    '<h3>Hai tháng gần nhất</h3><ul><li>Tháng ' + PREV + ': ' + nf(m.pDecls) + ' tờ khai, ' + nf1(m.pKpi) + ' điểm</li>' +
+    '<li>Tháng ' + MONTH + ': ' + nf(m.decls) + ' tờ khai, ' + nf1(m.kpi) + ' điểm</li></ul>' +
     '<div class="acts"><button class="linkbtn" data-go="báo cáo Theo nhân viên của ' + esc(m.name) + '">Mở báo cáo</button></div>' +
     '<h3>MST đang giữ</h3><p style="margin:0">' + nf(m.mst) + ' MST</p><div class="acts"><button class="linkbtn" data-go="trang Gán MST, lọc theo ' + esc(m.name) + '">Xem ở Gán MST</button></div>',
     m.active ? '<button class="btn" data-pact="edit">Sửa thông tin</button><button class="btn" data-pact="move">Chuyển tổ</button><button class="btn" data-pact="leave">Cho nghỉ</button>'
@@ -514,6 +522,8 @@ document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return;
   if (document.querySelector('.panel')) { panelKind = null; closePanel(); } });
 document.getElementById('q').addEventListener('input', (e) => { state.q = e.target.value; render(); });
 document.getElementById('showLeft').addEventListener('change', (e) => { state.showLeft = e.target.checked; render(); });
+document.getElementById('hPD').textContent = 'Tờ khai tháng ' + PREV; document.getElementById('hPK').textContent = 'Điểm tháng ' + PREV;
+document.getElementById('hD').textContent = 'Tờ khai tháng ' + MONTH; document.getElementById('hK').textContent = 'Điểm tháng ' + MONTH;
 render();
 </script>
 </body>

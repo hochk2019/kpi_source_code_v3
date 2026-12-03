@@ -628,9 +628,11 @@ mockup's own CSS is only an approximation and must not be copied. The mockup is 
 ### 6.1 Layout, top to bottom (UI skill section 3)
 
 1. Numbers line (one strip with hairline dividers, pattern `MstNumbersStrip.jsx`): "Tổ",
-   "Nhân viên", "MST đang giữ", "Tờ khai tháng <m>", "Điểm tháng <m>" (the last two are links to
-   `?tab=reports&view=teams`; "—" while loading or when the report fails); at the right end the
-   button "Cần xử lý" with its count (warning text colour when above 0, hidden at 0).
+   "Nhân viên", "MST đang giữ", "Tờ khai tháng <p>", "Điểm tháng <p>", "Tờ khai tháng <m>",
+   "Điểm tháng <m>" (`<p>` = number of the previous month, `<m>` = number of the current month,
+   L7; the two of the current month are links to `?tab=reports&view=teams`; "—" while loading or
+   when the report fails); at the right end the button "Cần xử lý" with its count (warning text
+   colour when above 0, hidden at 0).
 2. Toolbar (one row): search "Tìm nhân viên…"; switch "Hiện người đã nghỉ (<n>)"; "Lịch sử";
    "Xuất Excel"; at the right end "Thêm tổ" (secondary) and "Thêm nhân viên" (primary, the only
    accent button). Without write permission the two right buttons are not rendered.
@@ -643,7 +645,8 @@ shell already shows the read-only line.
 
 Columns: "Nhân viên" (tên chính; aliases after it in muted text between brackets; neutral badge
 "Trưởng tổ" for the lead), "Vào tổ từ" (dd/mm/yyyy or "Từ đầu"), "MST đang giữ", "Tờ khai tháng
-này", "Điểm tháng này" (numbers right-aligned, `tabular-nums`, `Intl` `vi-VN`, points with one
+<p>", "Điểm tháng <p>", "Tờ khai tháng <m>", "Điểm tháng <m>" (previous month first, then the
+current month, L7; numbers right-aligned, `tabular-nums`, `Intl` `vi-VN`, points with one
 decimal), "Tài khoản" (only when `accountByMember` is not null: the user name or "Chưa có"),
 "Ghi chú" (truncated, full text in `title`), actions (icon button `MoreHorizontal`,
 `aria-label` "Thao tác với <tên>").
@@ -666,18 +669,25 @@ Rows:
   points of a member: `?tab=reports&view=staff&q=<tên chính>`. The report opens on its own period
   (the period is not in the URL today); the link text in the panel says "Mở báo cáo".
 
-The month: first day of the current month to `today` of the overview. Numbers come from
-`fetchReportingViewModel({ from, to }, null)` of `packages/api-client/src/reportingClient.js`:
-team row = `teams.items[]` matched by `normalizeName(name)`; member = `staff.items[]` matched the
-same way; "Tờ khai" = `stats.decls`; "Điểm" = `stats.kpi` (it already includes adjustments, the
-same as "Tổng điểm" of the report). Loading: skeleton text; error: "—" in the cells and one line
-under the toolbar "Chưa tải được số liệu tháng này." with the button "Tải lại".
+The two months (L7, T18): `monthRanges(today)` of `model/rosterView.js` gives the current month
+(first day of the month to `today` of the overview) and the previous month (its first to its
+last day). Each month is one call of `fetchReportingViewModel({ from, to }, null)` of
+`packages/api-client/src/reportingClient.js`, both started together. For a month: team header =
+`teams.items[]` matched by `normalizeName(name)`; member = `staff.items[]` matched the same way
+(people who left are matched too); "Tờ khai" = `stats.decls`; "Điểm" = `stats.kpi` (it already
+includes adjustments, the same as "Tổng điểm" of the report). A team header shows the team total
+of the report, not the sum of the rows under it: a person who moved in between counts in the
+team of that time. Numbers of the previous month are plain text (the report period is not in
+the URL, so a link could not open that month); numbers of the current month of a member are the
+links above. Loading: skeleton text. A month that fails shows "—" in its own cells only, and one
+line under the toolbar says "Chưa tải được số liệu tờ khai và điểm." with the button "Tải lại"
+(it reloads both months).
 
 ### 6.3 Member panel (`MemberPanel.jsx`, side panel, pattern `MstDetailPanel.jsx`)
 
 Title: tên chính. Sections: "Thông tin" (team, lead or not, aliases, notes, account when visible);
 "Các tổ đã qua" (from `periodsOfMember`, newest first: "<tổ>: từ dd/mm/yyyy đến dd/mm/yyyy", "Từ
-đầu", "đến nay"); "Tháng này" (declarations, points, "Mở báo cáo"); "MST đang giữ" (the count and
+đầu", "đến nay"); "Hai tháng gần nhất" (two lines, "Tháng <p>: <n> tờ khai, <x> điểm" then "Tháng <m>: <n> tờ khai, <x> điểm"; "Mở báo cáo"); "MST đang giữ" (the count and
 "Xem ở Gán MST"). Footer buttons for editors: "Sửa thông tin", "Chuyển tổ", "Cho nghỉ" (or "Cho đi
 làm lại").
 
@@ -768,8 +778,8 @@ default values are not written; other params are kept.
 | `teamRosterApi.js` | `createTeamRosterApi({ request })`: `getOverview`, `getHistory({ before })`, `previewMove`, `runCommand(expectedRevision, command)`; routes added to `API_V4_ROUTES.teams` (`overview`, `history`, `movePreview`, `commands`) | 60 lines |
 | `teamRosterCopy.js` | every sentence of §6 as constants; `fillCopy(template, values)` | |
 | `useTeamOverview.js` | loads the overview; `reload()`; state `{ data, loading, error }` (pattern `useMstOverview.js`) | 40 lines |
-| `useMonthStats.js` | loads the report of the month; `{ byTeam, byStaff, loading, error, reload }` keyed by `normalizeName` | 60 lines |
-| `model/rosterView.js` | pure: `buildRosterGroups({ roster, mstByMember, stats, accountByMember, query, showDeparted })`, `stripNumbers(...)`, `joinedLabel(period)`, `leadNamesByTeam(roster)` | |
+| `useMonthStats.js` | loads the report of the current and of the previous month (two requests started together); `{ current, previous, loading, error, reload }`, each month `{ byTeam, byStaff }` keyed by `normalizeName`, or `null` when that month failed | 80 lines |
+| `model/rosterView.js` | pure: `monthRanges(today)`, `buildRosterGroups({ roster, mstByMember, stats, prevStats, accountByMember, query, showDeparted })`, `stripNumbers(groups)` (sums of the team groups), `joinedLabel(period)`, `leadNamesByTeam(roster)` | |
 | `model/eventText.js`, `model/urlState.js`, `model/exportWorkbook.js` | §6.5, §6.8, §6.7 | |
 | `TeamRosterPage.jsx` | state, loading, which dialog or panel is open, `runCommand` helper | 400 lines |
 | `TeamNumbersStrip.jsx`, `TeamToolbar.jsx`, `TeamRosterTable.jsx`, `MemberPanel.jsx`, `AttentionPanel.jsx`, `HistoryPanel.jsx` | §6.1 to §6.5 | 300 lines each |
@@ -779,17 +789,28 @@ default values are not written; other params are kept.
 `<PageLayout title="Tổ đội"><TeamRosterPage canEdit={canEdit} currentUser={currentUser} /></PageLayout>`
 (the lazy import and the chunk name in `src/build/chunkStrategy.js` stay).
 
+`monthRanges` test table:
+
+| today | Expected |
+|---|---|
+| `'2026-12-03'` | current `{ from:'2026-12-01', to:'2026-12-03', month:12 }`, previous `{ from:'2026-11-01', to:'2026-11-30', month:11 }` |
+| `'2027-01-05'` | current `{ from:'2027-01-01', to:'2027-01-05', month:1 }`, previous `{ from:'2026-12-01', to:'2026-12-31', month:12 }` |
+| `'2028-03-31'` | previous `{ from:'2028-02-01', to:'2028-02-29', month:2 }` |
+
 `buildRosterGroups` test table (roster `R` of §3 with lead `'minh'` on `t1`,
 `mstByMember {minh: 2}`, stats `byStaff {'tran van minh': {decls: 10, kpi: 12.5}}`,
-`byTeam {'to 1': {decls: 10, kpi: 12.5}}`):
+`byTeam {'to 1': {decls: 10, kpi: 12.5}}`, prevStats
+`byStaff {'tran van minh': {decls: 40, kpi: 51}, 'nguyen thi huong': {decls: 30, kpi: 36.5}}`,
+`byTeam {'to 1': {decls: 70, kpi: 87.5}}` (Hương was in Tổ 1 that month)):
 
 | Input | Expected |
 |---|---|
-| defaults | 2 groups in document order; group 1 `{ name:'Tổ 1', leadName:'Trần Văn Minh', memberCount:1, mst:2, decls:10, kpi:12.5 }`, its row `{ id:'minh', isLead:true, joined:'Từ đầu', mst:2, decls:10, kpi:12.5 }`; group 2 rows Lan then Hương (sorted by name), Hương `joined:'01/12/2026'`, `aliases:['Huong NT']`, numbers 0 |
+| defaults | 2 groups in document order; group 1 `{ name:'Tổ 1', leadName:'Trần Văn Minh', memberCount:1, mst:2, decls:10, kpi:12.5, prevDecls:70, prevKpi:87.5 }`, its row `{ id:'minh', isLead:true, joined:'Từ đầu', mst:2, decls:10, kpi:12.5, prevDecls:40, prevKpi:51 }`; group 2 `{ prevDecls:0, prevKpi:0 }` with rows Lan then Hương (sorted by name), Hương `joined:'01/12/2026'`, `aliases:['Huong NT']`, `decls:0, kpi:0, prevDecls:30, prevKpi:36.5` |
 | `query: 'huong nt'` | only group 2 with only Hương |
 | `query: 'zzz'` | no group |
 | `showDeparted: true` | a last group `{ departed: true }` with Bảo `{ leftOn:'01/10/2026', lastTeam:'Tổ 1' }` |
-| `stats: null` | `decls` and `kpi` are `null` everywhere |
+| `stats: null` | `decls` and `kpi` are `null` everywhere; the `prev…` fields keep their values |
+| `prevStats: null` | `prevDecls` and `prevKpi` are `null` everywhere; `decls` and `kpi` keep their values |
 | `accountByMember: {minh:'minh.tv'}` | row minh `account:'minh.tv'`, others `account:''`; with `null`: no `account` key |
 
 `leadNamesByTeam(R with lead)`: `{ 'to 1': 'Trần Văn Minh' }` (keys through `normalizeName`).
