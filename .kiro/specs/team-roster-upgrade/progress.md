@@ -304,3 +304,17 @@ Commit: 4441649
     ->  Test Files 5 passed (5) / Tests 47 passed (47)
   pnpm run typecheck:frontend  ->  exit 0, khong loi
   pnpm lint  ->  0 errors (23 warnings cu o file khong lien quan)
+
+## C2 — Trang read-only: numbers, toolbar, table
+
+**Done:** TeamManager.tsx thay bang thin wrapper (PageLayout + TeamRosterPage) dung design 6.9. Trang read-only hien ra that tren test stack: TeamNumbersStrip (7 muc + Can xu ly), TeamToolbar (tim kiem, hien nguoi da nghi, lich su, xuat Excel, them to/nhan vien), TeamRosterTable (hai tang header Thang truoc/Thang nay, dong to bao tron, dong thanh vien long ben duoi, link bao cao). Hooks useTeamOverview + useMonthStats; urlState q/left/panel/member. Test: tests/teamRosterTable.test.jsx (12) + tests/teamRosterPage.test.jsx (12) viet truoc, do dung ly do roi xanh.
+
+**Verify:** vitest 2 file 24/24 pass (3.86s). typecheck:frontend sach. eslint 7 file cham: 0 loi 0 warning (lint ca repo: 0 errors, 23 warnings cu nguyen). Review protocol: 4 grep gates sach (transition-all, raw palette, outline-none, "..." trong copy). Test stack that (build server moi, migration v20, API 5001 + UI 4180): accept-team-roster-c2.mjs 7/7 PASS — bang hien dung hinh moi, hai header thang ["Thang 11","Thang 12"], dong dau cach dinh noi dung 164px (<=220), khong cuon ngang trang 1440/390, khong console error.
+
+**Screenshot 1440 da mo xem** (.tmp/team-roster-c2/teams-1440.png): dai so dau trang mot dong co gach toc, toolbar mot hang, bang 6 cot so hai thang voi dong to dam bao tron, ten nhan vien cam, so MST trong o vien cam, cot thang 12 toan 0 vi chua co du lieu thang — dung mockup. Anh 390: strip xuong dong gon, toolbar wrap, bang cuon ngang trong khung rieng.
+
+**Risk:** (1) Phat hien quirk Chromium: nested horizontal scroller lam document scrollWidth phinh ra va trang cuon ngang ao du noi dung bi clip dung; overflow hidden o moi cap ke ca html KHONG chan duoc — chi contain: layout inline-size chan duoc (da ap dung len khung cuon bang). Ghi nho cho moi bang cuon ngang sau nay. (2) Tien trinh API cu cua phien truoc con sot lai chiem cong 5001 chay dist truoc B4 → 404 teams/overview; da tat va chay lai. Bai hoc: truoc khi nghiem thu can kiem tra tien trinh dang chiem cong la ban moi.
+
+**Decision:** (1) Thin wrapper giu nguyen lazy import + chunk hien co cua TeamManager.tsx, khong doi chien luoc code-split. (2) currentUser them vao props TeamRosterPage theo design 6.9 du C2 chua dung toi (C3+ se dung). (3) Khach xem trang read-only duoc vi overview endpoint cho phep guest — dung thiet ke, se kiem chung o D2.
+
+**Next:** C3 Team actions (dialog them/doi ten/xoa to + chon truong to).

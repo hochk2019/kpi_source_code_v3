@@ -1760,6 +1760,12 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 
 ## Handoff
 
+- Done: C2 team-roster-upgrade — trang To doi read-only hien that tren test stack (strip/toolbar/bang hai thang), thin wrapper TeamManager.
+- Verify: vitest 24/24; typecheck sach; lint 0 loi; accept-team-roster-c2.mjs 7/7 PASS (164px<=220, khong cuon ngang, khong console error).
+- Risk: quirk Chromium nested scroller cuon ngang ao — chan bang contain: layout inline-size (da ap dung).
+- Decision: giu nguyen lazy import TeamManager; them currentUser vao props du C2 chua dung.
+- Next: C3 Team actions.
+
 - Done: code/test cho `cng-1se` da hoan tat; `src/lib/kpiAdjustments.js` gio chi con facade mong, implementation noi bo da tach sang `src/lib/kpiAdjustments/{constants,settings,entries,createStore}.js`, va 2 regression test moi da duoc them.
 - Verify:
   - `pnpm exec eslint src/lib/kpiAdjustments.js src/lib/kpiAdjustments/*.js tests/kpiAdjustmentsStore.test.js tests/kpiAdjustments.settings.test.js tests/kpiAdjustments.entries.test.js`
@@ -1846,6 +1852,7 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 - Risk: proof hien tai la engineering/local gate; van can governance van hanh cho cutover thuc te (preflight non-dry-run, checkpoint Day0-Day7, final hypercare report).
 - Decision: close `cng-mbu` va dong trang thai Big-bang execution lane trong backlog.
 - Next: chuyen sang post-bigbang BAU roadmap theo cac track o `Next Suggested Slice`.
+
 ## Recent Completed Slices
 
 - `cng-yn6.1` / `cng-yn6.2` / `cng-yn6.3` da hoan tat baseline sync lane:

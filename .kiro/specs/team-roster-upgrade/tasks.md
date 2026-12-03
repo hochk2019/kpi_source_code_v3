@@ -277,7 +277,7 @@ touched, pasted into `progress.md`.
   `pnpm run typecheck:frontend`; `pnpm lint`.
 - Difficulty: LOW.
 
-### [ ] C2 The page, read-only: numbers line, toolbar, table
+### [x] C2 The page, read-only: numbers line, toolbar, table
 
 - Requirements: R8.1, R8.7, R8.8, R8.9, L4. Design: 6.1, 6.2, 6.8, 6.9.
 - Files: new `TeamRosterPage.jsx`, `TeamNumbersStrip.jsx`, `TeamToolbar.jsx`, `TeamRosterTable.jsx`,
