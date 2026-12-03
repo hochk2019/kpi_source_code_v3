@@ -23,6 +23,7 @@ export const ruleSetPayloadSchema = z
 export const createRuleSetBodySchema = z.object({
   ruleSet: ruleSetPayloadSchema,
   setAsDefault: z.boolean().optional(),
+  effectiveFrom: z.string().trim().max(30).optional(),
 });
 
 export const saveRuleSetBodySchema = z.object({
@@ -31,6 +32,7 @@ export const saveRuleSetBodySchema = z.object({
   setAsDefault: z.boolean().optional(),
   action: z.enum(['save', 'import', 'restore']).default('save'),
   restoredFromVersion: z.coerce.number().int().min(0).optional(),
+  effectiveFrom: z.string().trim().max(30).optional(),
 });
 
 export const restoreCollectionBodySchema = z.object({
@@ -39,6 +41,7 @@ export const restoreCollectionBodySchema = z.object({
     activeId: z.string().trim().min(1, 'File sao lưu thiếu bộ quy tắc mặc định.'),
     sets: z.array(ruleSetPayloadSchema).min(1, 'File sao lưu không có bộ quy tắc nào.').max(50),
   }),
+  effectiveFrom: z.string().trim().max(30).optional(),
 });
 
 export const ruleHistoryQuerySchema = z.object({

@@ -52,14 +52,17 @@ export function planDelete(
   collection: StoredRuleCollection,
   ruleId: string,
   expectedVersion?: number,
-): { nextActiveId: string | null } {
+): void {
   const stored = requireSet(collection, ruleId);
   if (collection.sets.length <= 1) {
     throw new KpiRulesHttpError(409, 'last_rule_set', 'Không thể xóa bộ quy tắc cuối cùng.');
   }
+  // spec kpi-date-effective-scoring T9: xóa bộ đang áp dụng sẽ lặng lẽ đổi quy tắc theo ngày,
+  // nên chặn — người dùng phải đặt bộ khác làm mặc định (có chọn ngày áp dụng) trước.
+  if (collection.activeId === ruleId) {
+    throw new KpiRulesHttpError(409, 'active_rule_set', 'Hãy đặt bộ khác làm mặc định trước khi xóa bộ đang áp dụng.');
+  }
   assertExpectedVersion(stored, expectedVersion);
-  const remaining = collection.sets.filter((entry) => entry.id !== ruleId);
-  return { nextActiveId: collection.activeId === ruleId ? (remaining[0]?.id ?? null) : null };
 }
 
 /** Khôi phục toàn bộ từ file sao lưu: giữ phiên bản theo file; bộ mặc định không có trong file thì dùng bộ đầu tiên. */

@@ -59,12 +59,15 @@ describe('planSave', () => {
 });
 
 describe('planDelete', () => {
-  it('xóa bộ không phải mặc định: không đổi bộ mặc định', () => {
-    expect(planDelete(collection(), 'rule-x', 3)).toEqual({ nextActiveId: null });
+  it('xóa bộ không phải mặc định: được phép, không ném lỗi', () => {
+    expect(planDelete(collection(), 'rule-x', 3)).toBeUndefined();
   });
 
-  it('xóa bộ mặc định: bộ đầu tiên còn lại thành mặc định', () => {
-    expect(planDelete(collection(), 'rule-v2')).toEqual({ nextActiveId: 'rule-x' });
+  // spec kpi-date-effective-scoring T9: xóa bộ đang áp dụng bị chặn — phải đặt bộ khác làm mặc định trước.
+  it('xóa bộ mặc định: 409 active_rule_set', () => {
+    expect(caught(() => planDelete(collection(), 'rule-v2'))).toEqual({
+      status: 409, code: 'active_rule_set', message: 'Hãy đặt bộ khác làm mặc định trước khi xóa bộ đang áp dụng.',
+    });
   });
 
   it('không xóa bộ cuối cùng', () => {

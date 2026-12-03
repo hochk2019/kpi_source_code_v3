@@ -31,11 +31,14 @@ describe('KpiRulesService ghi bộ quy tắc', () => {
     const { service, store } = setup();
     const result = await service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2', { applyFrom: '2099-12-31', la: 1 }), expectedVersion: 3 });
 
-    expect(result.ruleSet).toMatchObject({ id: 'rule-v2', version: 4, applyFrom: '2099-12-31', la: 1, groups: { g: { tiers: [{ from: 1, to: 5, add: 2 }] } } });
+    expect(result.ruleSet).toMatchObject({ id: 'rule-v2', version: 4, la: 1, groups: { g: { tiers: [{ from: 1, to: 5, add: 2 }] } } });
+    // T8: bộ đang áp dụng thì applyFrom do máy chủ đóng dấu theo ngày áp dụng (mặc định hôm nay), không giữ giá trị gửi lên.
+    expect(result.ruleSet.applyFrom).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(result.ruleSet.applyFrom).not.toBe('2099-12-31');
     expect(result.collection.sets.find((entry) => entry.id === 'rule-v2').version).toBe(4);
     expect(store.state.history).toHaveLength(1);
     expect(store.state.history[0]).toMatchObject({ ruleId: 'rule-v2', version: 4, name: 'Rule v2', action: 'save', actor: 'admin' });
-    expect(store.state.history[0].rules.applyFrom).toBe('2099-12-31');
+    expect(store.state.history[0].rules.applyFrom).toBe(result.ruleSet.applyFrom);
     expect(store.calls.setActive).toBe(0);
   });
 
@@ -63,12 +66,14 @@ describe('KpiRulesService ghi bộ quy tắc', () => {
     expect(store.calls).toMatchObject({ insertRuleSet: 1, replaceAll: 0, appendHistory: 0 });
   });
 
-  it('xóa bộ mặc định: bộ đầu tiên còn lại thành mặc định', async () => {
+  it('xóa bộ đang áp dụng: 409 active_rule_set; xóa bộ thường được, bộ cuối cùng không xóa được', async () => {
     const { service, store } = setup();
-    const result = await service.deleteRuleSet(MANAGER, 'rule-v2', { expectedVersion: 3 });
-    expect(result.collection).toMatchObject({ activeId: 'rule-x' });
-    expect(result.collection.sets.map((entry) => entry.id)).toEqual(['rule-x']);
-    await expect(service.deleteRuleSet(MANAGER, 'rule-x', {})).rejects.toMatchObject({ statusCode: 409, code: 'last_rule_set' });
+    await expect(service.deleteRuleSet(MANAGER, 'rule-v2', { expectedVersion: 3 })).rejects.toMatchObject({ statusCode: 409, code: 'active_rule_set' });
+    expect(store.state.collection.sets).toHaveLength(2);
+    const result = await service.deleteRuleSet(MANAGER, 'rule-x', { expectedVersion: 3 });
+    expect(result.collection).toMatchObject({ activeId: 'rule-v2' });
+    expect(result.collection.sets.map((entry) => entry.id)).toEqual(['rule-v2']);
+    await expect(service.deleteRuleSet(MANAGER, 'rule-v2', {})).rejects.toMatchObject({ statusCode: 409, code: 'last_rule_set' });
     expect(store.state.collection.sets).toHaveLength(1);
   });
 

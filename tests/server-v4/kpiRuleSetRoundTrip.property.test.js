@@ -84,12 +84,14 @@ describe('Property 3: bộ quy tắc KPI ghi trọn vẹn và đọc lại nguy�
         const pool = createMemoryPool();
         const service = createService(pool);
 
-        const saved1 = await service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: first });
-        const saved2 = await service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: second, expectedVersion: saved1.ruleSet.version });
+        // date-effective T8: rule-v2 là bộ đang áp dụng nên applyFrom do máy chủ đóng dấu theo effectiveFrom.
+        const effectiveFrom = '2030-06-15';
+        const saved1 = await service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: first, effectiveFrom });
+        const saved2 = await service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: second, expectedVersion: saved1.ruleSet.version, effectiveFrom });
 
         const stored = buildRuleCollection(pool.db.rows).sets.find((entry) => entry.id === 'rule-v2');
         expect(saved2.ruleSet.version).toBe(saved1.ruleSet.version + 1);
-        expect(stored).toEqual({ ...second, version: saved2.ruleSet.version, updatedAt: saved2.ruleSet.updatedAt });
+        expect(stored).toEqual({ ...second, applyFrom: effectiveFrom, version: saved2.ruleSet.version, updatedAt: saved2.ruleSet.updatedAt });
         expect(saved2.collection.sets.find((entry) => entry.id === 'rule-v2')).toEqual(stored);
         expect(pool.db.history).toHaveLength(2);
       }),
@@ -110,7 +112,7 @@ describe('Property 3: bộ quy tắc KPI ghi trọn vẹn và đọc lại nguy�
         const run = {
           save: () => service.saveRuleSet(MANAGER, 'rule-x', { ruleSet: { ...b, name: `${b.name} sửa` } }),
           create: () => service.createRuleSet(MANAGER, { ruleSet: extra, setAsDefault: true }),
-          delete: () => service.deleteRuleSet(MANAGER, 'rule-v2', {}),
+          delete: () => service.deleteRuleSet(MANAGER, 'rule-x', {}),
           activate: () => service.activateRuleSet(MANAGER, 'rule-x'),
           restore: () => service.restoreCollection(MANAGER, { collection: { activeId: 'rule-new', sets: [extra] } }),
         }[kind];

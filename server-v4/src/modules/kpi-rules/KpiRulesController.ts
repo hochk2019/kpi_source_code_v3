@@ -129,7 +129,10 @@ export class KpiRulesController extends BaseController {
   async activate(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req);
-      const result = await this.kpiRulesService.activateRuleSet(actor, `${req.params.ruleSetId ?? ''}`);
+      const body = (req.body ?? {}) as { effectiveFrom?: unknown };
+      const result = await this.kpiRulesService.activateRuleSet(actor, `${req.params.ruleSetId ?? ''}`, {
+        effectiveFrom: typeof body.effectiveFrom === 'string' ? body.effectiveFrom : undefined,
+      });
       this.handleSuccess(res, result);
     } catch (error) {
       this.handleRulesError(error, res, 'activate KPI rule set');

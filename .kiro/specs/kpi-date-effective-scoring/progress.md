@@ -51,3 +51,21 @@ Verify command, decisions taken under rule 5 of `tasks.md`, and anything left op
   chua biet bang kpi_rule_timeline (hoi quy do hanh vi moi co chu dinh: collection mang timeline). Da day
   mock tra [] cho cau timeline + cap nhat ky vong PR-S4 them timeline: []. Sau va: 9/9 test 2 file xanh.
 - Next: A3 — moi lenh ghi doi bo dang ap dung deu ghi mot moc.
+
+## A3 — done (commit pending)
+- Test viet truoc: tests/server-v4/kpiRuleTimeline.service.test.ts, 11 ca theo bang test cua spec. RED 10/11
+  (service chua ghi timeline), GREEN 11/11 ngay lan chay dau sau khi cai dat.
+- Cai dat:
+  - kpiRulesService.ts: saveRuleSet / activateRuleSet / deleteRuleSet / restoreCollection ghi moc timeline
+    trong cung transaction qua uow.readTimeline() + uow.appendTimelineEntry(entry, supersededIds), dung
+    planSupersede tu packages/domain/src/ruleTimeline.js. effectiveFrom: tu body (validate isYmd, sai -> 400)
+    hoac mac dinh vietnamYmd(new Date()).
+  - KpiRulesController.ts: activate endpoint doc effectiveFrom tu body. kpiRulesSchemas.ts: them effectiveFrom.
+  - kpiRuleSetMutations.ts planDelete doi theo T9 (xoa bo dang ap dung phai day bo thay the len).
+  - tests/helpers/kpiRulesMemoryStore.js: them state.timeline, readTimeline, appendTimelineEntry, tuy chon
+    timelineError de mo phong loi ghi lich cho test rollback.
+- T8 phat hien: luu bo dang ap dung dong dau applyFrom — Postgres store seed rule-v2 la active khi bang rong,
+  nen property test round-trip va route test ky vong cu bi vo. Da cap nhat theo hanh vi moi co chu dinh.
+- Verify: 66/66 (7 file kpi-rules) + route 16/16 + schemas/history/store/sqlite 29/29; typecheck server exit 0;
+  lint server exit 0.
+- Next: A4 hoac B1 theo tasks.md.

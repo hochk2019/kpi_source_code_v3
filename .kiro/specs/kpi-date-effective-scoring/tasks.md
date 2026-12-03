@@ -104,7 +104,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
 - Difficulty: medium. The `DATE` column comes back from `pg` as a JS `Date` at local midnight: format
   it with its local year, month and day, not `toISOString()`.
 
-### [ ] A3 Every write that changes the rules in force records an entry
+### [x] A3 Every write that changes the rules in force records an entry
 
 - Requirements: R2.2, R2.3, R2.5, T7, T8, T9. Design: section 4.2.
 - Files: `server-v4/src/modules/kpi-rules/kpiRulesService.ts`, `kpiRuleSetMutations.ts`

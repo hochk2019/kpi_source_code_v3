@@ -1,3 +1,11 @@
+## 2026-12-04 — Spec kpi-date-effective-scoring: task A3 xong (cng-ot2n.3)
+
+- Done: moi lenh thay bo quy tac dang ap dung (luu, dat mac dinh, xoa, khoi phuc) ghi mot moc vao lich ap dung trong cung transaction; ngay ap dung tu body hoac mac dinh hom nay gio Viet; ngay sai dinh dang bi 400; loi ghi lich thi huy toan bo. 11 test moi + cap nhat test hoi quy theo T8/T9.
+- Verify: 66/66 + 16/16 route + 29/29 schemas/history/store xanh; typecheck + lint server exit 0.
+- Risk: trung binh — day la lenh ghi nghiep vu that dau tien len bang timeline; hanh vi luu bo dang ap dung gio dong dau applyFrom theo ngay hieu luc (T8) va xoa bo dang ap dung day bo thay the len (T9) thay doi so voi truoc.
+- Decision: giu nguyen thiet ke — moc bi thay chi dong dau, khong mat, tra cuu duoc trong lich su.
+- Next: task B1 — doc quy tac theo ngay to khai trong bao cao/doi chieu.
+
 ## 2026-12-04 — Spec kpi-date-effective-scoring: task A2 xong (cng-ot2n.2)
 
 - Done: migration 019 bang kpi_rule_timeline + store doc/ghi lich ap dung (postgres, sqlite tra rong); bo doc async tra kem timeline.

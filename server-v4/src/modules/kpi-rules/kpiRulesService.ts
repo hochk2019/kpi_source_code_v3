@@ -15,9 +15,11 @@ import {
   type KpiRuleTier,
 } from './kpiRuleDefaults.js';
 import { planCreate, planDelete, planRestore, planSave } from './kpiRuleSetMutations.js';
+import { isYmd, planSupersede, vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 import type {
   KpiRulesActor,
   KpiRulesStore,
+  KpiRulesUnitOfWork,
   RuleHistoryEntry,
   StoredRuleCollection,
   StoredRuleSet,
@@ -83,7 +85,70 @@ export class KpiRulesService {
     private readonly repository: KpiRulesRepository,
     private readonly store: KpiRulesStore,
     private readonly afterActiveRuleChange?: AfterActiveRuleChange,
+    private readonly clock: () => Date = () => new Date(),
   ) {}
+
+  // spec kpi-date-effective-scoring T7: ngày áp dụng từ body; trống thì hôm nay theo giờ Việt Nam;
+  // sai ngày thật (2026-02-30) thì 400 trước khi mở giao dịch.
+  private resolveEffectiveFrom(input: unknown): string {
+    const raw = typeof input === 'string' ? input.trim() : '';
+    if (!raw) {
+      return vietnamYmd(this.clock());
+    }
+    if (!isYmd(raw)) {
+      throw new KpiRulesHttpError(400, 'invalid_effective_from', 'Ngày áp dụng không hợp lệ.');
+    }
+    return raw;
+  }
+
+  /** Đóng dấu ngày áp dụng lên bộ đang áp dụng, giữ nguyên phiên bản và thời điểm cập nhật (T8). */
+  private async stampInForceApplyFrom(uow: KpiRulesUnitOfWork, applyFrom: string): Promise<void> {
+    const after = await uow.readCollection();
+    const inForce = after.sets.find((entry) => entry.id === after.activeId);
+    if (inForce && inForce.applyFrom !== applyFrom) {
+      await uow.updateRuleSet({ ...inForce, applyFrom });
+    }
+  }
+
+  // design 4.2: ghi mốc cho bộ đang áp dụng sau ghi. Lịch rỗng thì ghi mốc gốc là bộ đang áp dụng
+  // TRƯỚC giao dịch (T4) rồi đọc lại; mọi mốc từ ngày áp dụng trở đi bị thay. Lỗi ghi thì ném ra
+  // để hoàn tác toàn bộ giao dịch — không bao giờ ghi mốc ngoài giao dịch.
+  private async recordInForce(
+    uow: KpiRulesUnitOfWork,
+    input: { before: StoredRuleCollection; effectiveFrom: string; action: string; actor: string },
+  ): Promise<void> {
+    const after = await uow.readCollection();
+    const inForce = after.sets.find((entry) => entry.id === after.activeId);
+    if (!inForce) {
+      return;
+    }
+    let timeline = await uow.readTimeline();
+    if (timeline.length === 0) {
+      const beforeActive = input.before.sets.find((entry) => entry.id === input.before.activeId);
+      if (beforeActive) {
+        await uow.appendTimelineEntry({
+          effectiveFrom: null,
+          ruleSetId: beforeActive.id,
+          ruleVersion: typeof beforeActive.version === 'number' ? beforeActive.version : 0,
+          ruleName: beforeActive.name,
+          action: 'baseline',
+          actor: input.actor,
+          rules: beforeActive as Record<string, unknown>,
+        }, []);
+        timeline = await uow.readTimeline();
+      }
+    }
+    const supersededIds = planSupersede(timeline, input.effectiveFrom);
+    await uow.appendTimelineEntry({
+      effectiveFrom: input.effectiveFrom,
+      ruleSetId: inForce.id,
+      ruleVersion: typeof inForce.version === 'number' ? inForce.version : 0,
+      ruleName: inForce.name,
+      action: input.action,
+      actor: input.actor,
+      rules: inForce as Record<string, unknown>,
+    }, supersededIds);
+  }
 
   /** Gọi callback đối chiếu sau khi giao dịch đã ghi xong; null khi bộ vừa ghi không phải bộ đang áp dụng. */
   private async runReconcileAfterSave(shouldRun: boolean, actor: KpiRulesActor): Promise<ReconcileSummary | null> {
@@ -122,12 +187,14 @@ export class KpiRulesService {
   async activateRuleSet(
     actor: KpiRulesActor,
     ruleSetId: string,
+    input: { effectiveFrom?: string } = {},
   ): Promise<KpiRulesListResponse & { collection: StoredRuleCollection; licenseReconcile?: ReconcileSummary | null }> {
     this.requireRulesManage(actor);
     const normalizedId = `${ruleSetId ?? ''}`.trim();
     if (!normalizedId) {
       throw new KpiRulesHttpError(400, 'invalid_request', 'Thiếu bộ quy tắc KPI cần kích hoạt.');
     }
+    const effectiveFrom = this.resolveEffectiveFrom(input.effectiveFrom);
 
     const result = await this.store.runInTransaction(async (uow) => {
       if (!uow.collection.sets.some((entry) => entry.id === normalizedId)) {
@@ -136,6 +203,9 @@ export class KpiRulesService {
       if (uow.collection.activeId !== normalizedId) {
         await uow.setActive(normalizedId);
       }
+      // Đặt mặc định luôn ghi mốc (kể cả khi bộ đã mặc định sẵn): ngày áp dụng có thể đổi.
+      await this.stampInForceApplyFrom(uow, effectiveFrom);
+      await this.recordInForce(uow, { before: uow.collection, effectiveFrom, action: 'activate', actor: actor.username });
       const collection = await uow.readCollection();
       return { ...summarizeCollection(collection as unknown as KpiRuleCollection), collection };
     });
@@ -147,18 +217,21 @@ export class KpiRulesService {
   /** Nút "Thêm bộ mới": chèn một bộ, không ghi lịch sử. */
   async createRuleSet(
     actor: KpiRulesActor,
-    input: { ruleSet: StoredRuleSet; setAsDefault?: boolean },
+    input: { ruleSet: StoredRuleSet; setAsDefault?: boolean; effectiveFrom?: string },
   ): Promise<KpiRulesWriteResponse> {
     this.requireRulesManage(actor);
     const now = new Date().toISOString();
+    const effectiveFrom = this.resolveEffectiveFrom(input.effectiveFrom);
     return this.store.runInTransaction(async (uow) => {
       const plan = planCreate(uow.collection, input.ruleSet, now);
-      await uow.insertRuleSet(plan.ruleSet);
+      const ruleSetToInsert = input.setAsDefault ? { ...plan.ruleSet, applyFrom: effectiveFrom } : plan.ruleSet;
+      await uow.insertRuleSet(ruleSetToInsert);
       if (input.setAsDefault) {
         await uow.setActive(plan.ruleSet.id);
+        await this.recordInForce(uow, { before: uow.collection, effectiveFrom, action: 'create', actor: actor.username });
       }
       // design 5.3: thêm bộ mới không đối chiếu, kể cả khi setAsDefault — licenseReconcile luôn null.
-      return { collection: await uow.readCollection(), ruleSet: plan.ruleSet, licenseReconcile: null };
+      return { collection: await uow.readCollection(), ruleSet: ruleSetToInsert, licenseReconcile: null };
     });
   }
 
@@ -166,25 +239,32 @@ export class KpiRulesService {
   async saveRuleSet(
     actor: KpiRulesActor,
     ruleId: string,
-    body: { ruleSet: StoredRuleSet; expectedVersion?: number; setAsDefault?: boolean; action?: 'save' | 'import' | 'restore' },
+    body: { ruleSet: StoredRuleSet; expectedVersion?: number; setAsDefault?: boolean; action?: 'save' | 'import' | 'restore'; effectiveFrom?: string },
   ): Promise<KpiRulesWriteResponse> {
     this.requireRulesManage(actor);
     const now = new Date().toISOString();
+    const effectiveFrom = this.resolveEffectiveFrom(body.effectiveFrom);
     const result = await this.store.runInTransaction(async (uow) => {
       const plan = planSave(uow.collection, ruleId, body, now);
-      await uow.updateRuleSet(plan.ruleSet);
+      const willBeInForce = Boolean(body.setAsDefault) || uow.collection.activeId === ruleId;
+      // T8: lưu bộ đang áp dụng thì ngày áp dụng do máy chủ đóng dấu, giá trị giao diện gửi bị ghi đè.
+      const ruleSetToSave = willBeInForce ? { ...plan.ruleSet, applyFrom: effectiveFrom } : plan.ruleSet;
+      await uow.updateRuleSet(ruleSetToSave);
       if (body.setAsDefault && uow.collection.activeId !== ruleId) {
         await uow.setActive(ruleId);
       }
       await uow.appendHistory({
         ruleId,
-        version: plan.ruleSet.version ?? 0,
-        name: plan.ruleSet.name,
+        version: ruleSetToSave.version ?? 0,
+        name: ruleSetToSave.name,
         action: body.action ?? 'save',
         actor: actor.username,
-        rules: plan.ruleSet,
+        rules: ruleSetToSave,
       });
-      return { collection: await uow.readCollection(), ruleSet: plan.ruleSet };
+      if (willBeInForce) {
+        await this.recordInForce(uow, { before: uow.collection, effectiveFrom, action: body.action ?? 'save', actor: actor.username });
+      }
+      return { collection: await uow.readCollection(), ruleSet: ruleSetToSave };
     });
     // Chỉ đối chiếu khi bộ vừa lưu là bộ đang áp dụng sau ghi (kể cả khi setAsDefault vừa bật nó lên).
     const isActive = (result.collection as unknown as KpiRuleCollection).activeId === ruleId;
@@ -199,11 +279,8 @@ export class KpiRulesService {
   ): Promise<KpiRulesWriteResponse> {
     this.requireRulesManage(actor);
     return this.store.runInTransaction(async (uow) => {
-      const plan = planDelete(uow.collection, ruleId, input.expectedVersion);
+      planDelete(uow.collection, ruleId, input.expectedVersion);
       await uow.deleteRuleSet(ruleId);
-      if (plan.nextActiveId) {
-        await uow.setActive(plan.nextActiveId);
-      }
       // design 5.3: xóa bộ không đối chiếu — licenseReconcile luôn null.
       return { collection: await uow.readCollection(), licenseReconcile: null };
     });
@@ -212,9 +289,10 @@ export class KpiRulesService {
   /** Khôi phục toàn bộ từ file sao lưu: thay tập quy tắc, ghi lịch sử cho từng bộ. */
   async restoreCollection(
     actor: KpiRulesActor,
-    input: { collection: { activeId: string; sets: StoredRuleSet[] } },
+    input: { collection: { activeId: string; sets: StoredRuleSet[] }; effectiveFrom?: string },
   ): Promise<KpiRulesWriteResponse> {
     this.requireRulesManage(actor);
+    const effectiveFrom = this.resolveEffectiveFrom(input.effectiveFrom);
     const result = await this.store.runInTransaction(async (uow) => {
       const next = planRestore(input.collection);
       await uow.replaceAll(next);
@@ -228,6 +306,8 @@ export class KpiRulesService {
           rules: entry,
         });
       }
+      await this.stampInForceApplyFrom(uow, effectiveFrom);
+      await this.recordInForce(uow, { before: uow.collection, effectiveFrom, action: 'restore_collection', actor: actor.username });
       return { collection: await uow.readCollection() };
     });
     // Khôi phục toàn bộ luôn thay bộ đang áp dụng: đối chiếu lại khi tập mới có bộ mặc định.

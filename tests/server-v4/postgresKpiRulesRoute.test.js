@@ -386,7 +386,8 @@ describe.each(["/api/v4/kpi-rules", "/api/v4/rules"])("KPI rule-set write routes
 
   it("lưu bộ quy tắc: giữ ngày áp dụng và bậc điểm, phiên bản +1; lần hai cùng expectedVersion bị 409", async () => {
     const { manager, staff } = buildApp();
-    const body = { ruleSet: ruleSet("rule-v2", "Rule v2", { applyFrom: "2099-12-31" }), expectedVersion: 3 };
+    // date-effective T8: rule-v2 là bộ đang áp dụng nên máy chủ đóng dấu applyFrom theo effectiveFrom.
+    const body = { ruleSet: ruleSet("rule-v2", "Rule v2", { applyFrom: "2099-12-31" }), expectedVersion: 3, effectiveFrom: "2030-06-15" };
 
     const forbidden = await staff.put("/sets/rule-v2", body);
     expect(forbidden.status).toBe(403);
@@ -394,7 +395,7 @@ describe.each(["/api/v4/kpi-rules", "/api/v4/rules"])("KPI rule-set write routes
 
     const saved = await manager.put("/sets/rule-v2", body);
     expect(saved.status).toBe(200);
-    expect(saved.body.data.collection.sets[0]).toMatchObject({ id: "rule-v2", applyFrom: "2099-12-31", version: 4, groups: { group1: { tiers: [{ from: 1, to: 5, add: 2 }] } } });
+    expect(saved.body.data.collection.sets[0]).toMatchObject({ id: "rule-v2", applyFrom: "2030-06-15", version: 4, groups: { group1: { tiers: [{ from: 1, to: 5, add: 2 }] } } });
     expect(saved.body.data.ruleSet).toMatchObject({ id: "rule-v2", version: 4 });
 
     const stale = await manager.put("/sets/rule-v2", body);
