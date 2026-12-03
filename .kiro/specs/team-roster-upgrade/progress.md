@@ -319,7 +319,7 @@ Commit: 4441649
 
 **Next:** C3 Team actions (dialog them/doi ten/xoa to + chon truong to).
 
-## C3 — Team actions
+## C3 — Team actions — commit eacf273
 
 **Done:** TeamDialog (them/doi ten to), LeadDialog (chon truong to, radio thanh vien + Khong co truong to), xoa to qua confirm destructive, Dua len/Dua xuong va Dat/Bo truong to luu ngay khong dialog. runCommand helper duy nhat trong trang: gui kem revision cua overview, thanh cong thi toast cau 6.6 + tai lai overview + refreshSharedKeys([TEAM_KEY, MST_KEY, MST_HISTORY_KEY]); loi server o lai trong dialog role="alert"; roster_stale hien nut "Tai lai" tai overview giu dialog mo. Dua len vo hieu o to dau, Dua xuong o to cuoi. Khong draft, khong optimistic.
 
@@ -330,3 +330,15 @@ Commit: 4441649
 **Decision:** (1) Sua TeamRosterTable.jsx du task chi liet ke 3 file — bat buoc vi "Dua len o to dau bi vo hieu" la trang thai cua menu trong bang; ghi nhan day la thay doi toi thieu (them disabled vao RowMenu + tinh vi tri to). (2) Cau toast reorder: design 6.6 noi "show a toast" nhung khong cho cau chu; mockup cung khong co. Tu chon "Da sap lai thu tu to." theo mau chung "Da + dong tu" cua moi toast khac, dat trong TEAM_MENU.reorderedToast kem chu thich — Lan doi duoc mot cho duy nhat. (3) Trang tao instance api rieng cho lenh ghi (factory re) thay vi doi chu ky useTeamOverview — hook doc giu nguyen nhu C2. (4) Hanh dong tuc thi (reorder/setLead/removeTeam) loi thi toast.error vi khong co dialog de chua loi.
 
 **Next:** C4 Them/sua/xoa nhan vien.
+
+## C4 — Them/sua/xoa nhan vien
+
+**Done:** MemberDialog (them/sua) theo design 6.6: them co select To (menu to chon san), toi da 5 o ten goi khac, alias trim va bo rong; sua khong co truong To, doi ten hien cau luu y ten cu; chi gui truong thay doi trong updateMember. Xoa nhan vien qua confirm destructive roi removeMember; member_in_use hien dung cau server qua toast.error. Loi server o lai trong dialog role="alert", roster_stale co nut "Tai lai".
+
+**Verify:** vitest 4 file — 40/40 pass; 7 test C4 viet truoc, do dung 7/7 roi xanh ngay lan implement dau. typecheck:frontend sach. eslint team-roster 0 loi.
+
+**Risk:** luong ghi chua nghiem thu trinh duyet (de D2); select To dung native select thay vi Radix — deu don gian mot cot, test bang userEvent.selectOptions.
+
+**Decision:** (1) Dialog gui day du gia tri form, trang diff de chi gui truong thay doi — tach trach nhiem sach, khong can truyen diff logic vao dialog. (2) Toast sua thong tin dung ten dang o trong form (ten moi neu vua doi). (3) Alias bat dau bang mot o trong (mode them) hoac alias hien co (mode sua); nut them bien mat khi du 5 o.
+
+**Next:** C5 Chuyen to.

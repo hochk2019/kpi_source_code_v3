@@ -1760,6 +1760,12 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 
 ## Handoff
 
+- Done: C4 team-roster-upgrade — them/sua/xoa nhan vien (MemberDialog, diff updateMember, member_in_use qua toast).
+- Verify: vitest 40/40 (7 C4 moi + 33 hoi quy); typecheck sach; eslint team-roster 0 loi.
+- Risk: luong ghi chua nghiem thu trinh duyet (de D2).
+- Decision: trang diff truong thay doi; native select cho To; toi da 5 alias.
+- Next: C5 Chuyen to (dialog phuc tap nhat: move-preview debounce 300ms).
+
 - Done: C3 team-roster-upgrade — team actions day du (them/doi ten/xoa to, truong to, reorder), runCommand helper.
 - Verify: vitest 21/21 (9 C3 + 12 C2); typecheck sach; eslint team-roster 0 loi.
 - Risk: luong ghi chua nghiem thu trinh duyet (de D2).

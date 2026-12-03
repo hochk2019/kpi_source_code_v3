@@ -14,6 +14,7 @@ import TeamRosterTable from "./TeamRosterTable.jsx";
 import TeamToolbar from "./TeamToolbar.jsx";
 import TeamDialog from "./dialogs/TeamDialog.jsx";
 import LeadDialog from "./dialogs/LeadDialog.jsx";
+import MemberDialog from "./dialogs/MemberDialog.jsx";
 import { DIALOGS, TEAM_MENU, TOOLBAR, fillCopy } from "./teamRosterCopy.js";
 
 // Trang Tổ đội (design 6.1-6.3, hành động tổ của 6.6). runCommand là đường duy nhất chạy lệnh:
@@ -118,6 +119,38 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
     toast.success(fillCopy(DIALOGS.chooseLead.toast, { team: team.name }), { prefix: false });
   };
 
+  // Lenh addMember/updateMember: chi gui truong co gia tri (them) hoac truong thay doi (sua),
+  // theo dung hop dong design 4.1; dialog gui day du gia tri form, trang quyet dinh diff.
+  const submitMemberDialog = async (values) => {
+    if (dialog?.type === "editMember") {
+      const member = dialog.member;
+      const command = { type: "updateMember", memberId: member.id };
+      if (values.name !== member.name) command.name = values.name;
+      if (JSON.stringify(values.aliases) !== JSON.stringify((member.aliases ?? []).map((alias) => alias.trim()).filter(Boolean))) {
+        command.aliases = values.aliases;
+      }
+      if (values.notes !== (member.notes ?? "")) command.notes = values.notes;
+      await runCommand(command);
+      toast.success(fillCopy(DIALOGS.editMember.toast, { name: values.name || member.name }), { prefix: false });
+      return;
+    }
+    const command = { type: "addMember", teamId: values.teamId, name: values.name };
+    if (values.aliases.length > 0) command.aliases = values.aliases;
+    if (values.notes) command.notes = values.notes;
+    await runCommand(command);
+    const teamName = roster?.teams?.find((team) => team.id === values.teamId)?.name ?? "";
+    toast.success(fillCopy(DIALOGS.addMember.toast, { name: values.name, team: teamName }), { prefix: false });
+  };
+
+  const removeMember = async (row) => {
+    const confirmed = await appDialog.confirm(fillCopy(DIALOGS.removeMember.confirm, { name: row.name }), {
+      confirmLabel: DIALOGS.removeMember.submit,
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+    void runImmediate({ type: "removeMember", memberId: row.id }, fillCopy(DIALOGS.removeMember.toast, { name: row.name }));
+  };
+
   const removeTeam = async (group) => {
     const confirmed = await appDialog.confirm(fillCopy(DIALOGS.removeTeam.confirm, { name: group.name }), {
       confirmLabel: DIALOGS.removeTeam.submit,
@@ -153,6 +186,9 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
     if (type === "teamMoveDown") reorder(target, 1);
     if (type === "memberSetLead") setLeadFromRow(target, true);
     if (type === "memberUnsetLead") setLeadFromRow(target, false);
+    if (type === "teamAddMember") setDialog({ type: "addMember", teamId: target.teamId });
+    if (type === "memberEdit") setDialog({ type: "editMember", member: target });
+    if (type === "memberRemove") void removeMember(target);
   };
 
   if (overview.error && !overview.data) {
@@ -186,7 +222,7 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           onExport={() => {}}
           canEdit={editAllowed}
           onAddTeam={() => setDialog({ type: "addTeam" })}
-          onAddMember={() => {}}
+          onAddMember={() => setDialog({ type: "addMember" })}
         />
         {stats.error && !stats.loading ? (
           <p className="mt-1.5 flex items-center gap-2 text-xs text-ds-text-secondary">
@@ -222,6 +258,18 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           teamName={dialog.type === "renameTeam" ? dialog.team.name : ""}
           onClose={() => setDialog(null)}
           onSubmit={submitTeamDialog}
+          onReload={overview.reload}
+        />
+      ) : null}
+      {dialog?.type === "addMember" || dialog?.type === "editMember" ? (
+        <MemberDialog
+          open
+          mode={dialog.type === "editMember" ? "edit" : "add"}
+          member={dialog.type === "editMember" ? dialog.member : null}
+          teams={roster?.teams ?? []}
+          initialTeamId={dialog.type === "addMember" ? (dialog.teamId ?? "") : ""}
+          onClose={() => setDialog(null)}
+          onSubmit={submitMemberDialog}
           onReload={overview.reload}
         />
       ) : null}

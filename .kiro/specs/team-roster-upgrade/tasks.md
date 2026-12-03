@@ -317,7 +317,7 @@ touched, pasted into `progress.md`.
   `pnpm run typecheck:frontend`; `pnpm lint`.
 - Difficulty: MEDIUM.
 
-### [ ] C4 Add, edit and delete a member
+### [x] C4 Add, edit and delete a member
 
 - Requirements: R8.2, L6. Design: 6.6 (rows Thêm nhân viên, Sửa thông tin, Xóa nhân viên).
 - Files: new `dialogs/MemberDialog.jsx`; `TeamRosterPage.jsx`; new `tests/teamRosterMemberDialog.test.jsx`.
