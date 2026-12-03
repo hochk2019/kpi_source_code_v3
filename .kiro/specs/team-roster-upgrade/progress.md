@@ -343,7 +343,7 @@ Commit: 4441649
 
 **Next:** C5 Chuyen to.
 
-## C5 — Chuyen to
+## C5 — Chuyen to — commit 141e912
 
 **Done:** MoveMemberDialog theo design 6.6: select To moi loai tru to hien tai, ngay mac dinh today va max today; doi to/ngay goi previewMove mot lan sau debounce 300ms; checkbox chi hien khi willChange > 0 va tich san, bo tich thi lenh khong mang updateDeclarations/expectedDeclarations; skippedReviewed va lead warning hien dung cau; nut gui khoa khi preview dang chay; preview_stale tang nonce de chay lai preview va giu dialog mo.
 
@@ -355,7 +355,7 @@ Commit: 4441649
 
 **Next:** C6 Cho nghi / di lam lai.
 
-## C6 — Cho nghi / di lam lai
+## C6 — Cho nghi / di lam lai — commit 191d343
 
 **Done:** LeaveMemberDialog (ngay mac dinh today/max today; cau luu y luon hien; cau MST + link Chuyen giao dung href `?tab=mst-hq&mstTab=mst&staff=<ten>` chi khi mstByMember > 0; cau tai khoan chi khi accountByMember co nguoi; nut destructive) va ReturnMemberDialog (select To, ngay min = leftOn cua nguoi nghi, max today). Wiring memberLeave/memberReturn; return tra cuu leftOn tho tu roster.departed.
 
@@ -367,7 +367,7 @@ Commit: 4441649
 
 **Next:** C7 Member panel.
 
-## C7 — Member panel
+## C7 — Member panel — commit e539e5f
 
 **Done:** MemberPanel (design 6.3, mau MstDetailPanel): drawer phai 480px; muc Thong tin (to + hau to truong to, ten goi khac, ghi chu, tai khoan khi nhin thay); Cac to da qua moi nhat truoc tu periodsOfMember dao; Hai thang gan nhat hai dong dung cau; MST dang giu + hai link dung href; footer chi cho editor. Mo bang click ten dat member vao URL, tai lai voi param mo lai; Escape dong va tra focus ve nut ten (data-member-button).
 
