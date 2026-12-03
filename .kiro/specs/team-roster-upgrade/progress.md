@@ -4,6 +4,19 @@ Epic bead: `cng-2kqj`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-04 - task A2 xong (bead cng-wipd, commit: ban commit task nay, xem git log)
+
+- Done: `packages/domain/src/teamTimeline.js` thuan - lastDayOfMonth, buildTeamTimeline, resolveTeamMember,
+  periodsOfMember dung design muc 3; export tu index.js; teamTimeline.d.ts theo mau ruleTimeline.d.ts.
+- Verify: tests/teamTimeline.test.js 23/23 xanh (viet truoc, do dung ly do module chua ton tai; du 14 hang bang
+  design + 2 truong hop phu + periodsOfMember + lastDayOfMonth); node import index.js liet ke du 4 ten;
+  typecheck:frontend va typecheck:server-v4 sach; lint 0 loi (22 canh bao cu).
+- Risk: khong co. Bai hoc cu tai hien mot lan: backtick trong heredoc python bi shell thuc thi - comment d.ts
+  mat chu, da viet lai bang write tool. KHONG bao gio dung backtick trong heredoc.
+- Decision: buildTeamTimeline tra ve { byKey: Map } la doi tuong mo (opaque) cho resolveTeamMember - design chi
+  noi "an object for resolveTeamMember".
+- Next: task A3 - migration 020 (bang team_roster_events + moc memberships tu roster hien co), theo design muc 4.
+
 ## 2026-12-04 - task A1 xong (bead cng-2ldw, commit: ban commit task nay, xem git log)
 
 - Done: aliases, leadMemberId, revision/departed/formerTeams/memberships di qua duoc ca hai ban sanitize JS

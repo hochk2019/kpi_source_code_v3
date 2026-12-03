@@ -82,7 +82,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
   both typechecks; `pnpm lint`.
 - Difficulty: LOW. Trap: existing tests compare whole objects, so never add a key with an empty value.
 
-### [ ] A2 `teamTimeline.js` (pure)
+### [x] A2 `teamTimeline.js` (pure)
 
 - Requirements: R1. Design: section 3.
 - Files: new `packages/domain/src/teamTimeline.js`, `teamTimeline.d.ts`; `packages/domain/src/index.js`;

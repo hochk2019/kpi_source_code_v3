@@ -1,11 +1,11 @@
-## Handoff — SPEC team-roster-upgrade DANG TRIEN KHAI: A1 xong, dang den A2 (epic cng-2kqj)
+## Handoff — SPEC team-roster-upgrade DANG TRIEN KHAI: A1-A2 xong, dang den A3 (epic cng-2kqj)
 
 - Done: viet spec `.kiro/specs/team-roster-upgrade/` (requirements, design, tasks 23 task A1-D3, mockup.html, progress.md) thay task 3.4 ui-refresh-2026. Lan da quyet L1-L6: chuyen to theo ngay, cho nghi thay vi xoa, truong to chi hien thi, so lieu thang, muc Can xu ly, ten goi khac. Truoc do trong phien: danh sach to khai dung dau phay thap phan (commit b07bcc9, bead cng-jsj7 dong).
 - Verify: khong co code moi; mockup da mo bang trinh duyet va xem anh (.tmp/team-before/mockup-1440.png); cac file/duong dan spec nhac toi da kiem ton tai; `pnpm bd:check` OK.
 - Risk: spec dung migration 020; spec ecus-operator-attribution (dang tam dung) van ghi 019 — phai doi thanh 021 truoc khi lam. Bao cao theo to se doi cach chon to (theo ngay to khai) — co cong chan: test bao cao hien co phai giu nguyen ket qua.
 - Decision: Lan chon thu tu: To doi (spec nay) -> Diem cong tru (3.6) ; ECUS va chot so (cng-1bj5) tam dung. Tu quyet ky thuat T1-T21 trong requirements muc 2; 6 quyet dinh co anh huong nguoi dung da bao Lan (T4, T13, T14, T15, T17, T21).
 - Cap nhat cung ngay: Lan duyet sau khi bam thu mockup.html (da thanh ban bam thu duoc), them L7: hien so lieu thang truoc canh thang nay. Prompt giao viec: .kiro/specs/team-roster-upgrade/handoff-prompt.md.
-- Next: task A2 - teamTimeline.js thuan theo design muc 3 (bang test co san). A1 xong 2026-12-04: aliases/truong mo rong qua ca hai sanitizer JS + normalizeTeamRoster TS, 23/23 test xanh, hoi quy nguyen ven (bead cng-2ldw).
+- Next: task A3 - migration 020 theo design muc 4. A1 xong (sanitizers, bead cng-2ldw); A2 xong 2026-12-04 (teamTimeline.js thuan, 23/23 test xanh, typecheck+lint sach, bead cng-wipd).
 
 ## Handoff — SPEC kpi-date-effective-scoring HOAN THANH (13/13, commit cuoi 2026-12-03)
 
