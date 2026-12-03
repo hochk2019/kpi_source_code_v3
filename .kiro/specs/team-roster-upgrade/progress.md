@@ -93,3 +93,16 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
   columns ("Tháng 11" / "Tháng 12" above "Tờ khai" / "Điểm") instead of four long labels.
   Requirements R8.10, design 6.2, task C2 and the mockup were updated.
 - Next: task A1.
+
+## A4 — teamRosterPlan.ts thuan (xong)
+
+-  moi: applyTeamCommand + 11 lenh + toRosterDocument,
+  thuan tuy (khong dong ho/database/randomUUID), khong bao gio sua state dau vao (structuredClone).
+- Test viet truoc tu bang 34 hang cua design 4.4: do dung ly do (module chua co), sau do xanh 36/36
+  (34 hang + toRosterDocument + bat bien deep-freeze). Loi kieu duy nhat: cmpPeriods qua hep — da nong.
+- Verify: typecheck:server-v4 sach; lint:server-v4 0 loi.
+- Quyet dinh ky thuat trong phan design de mo (ghi de model sau biet):
+  updateMember cung chan ten trung nguoi da nghi (member_departed) nhat quan voi addMember;
+  alias moi deu qua kiem tra member_name_taken; to lenh tham chieu to da xoa mem coi nhu khong ton tai;
+  removeMember go lead khong kem event lead_changed (dung nguyen van design).
+- Commit: (dien sau khi commit)

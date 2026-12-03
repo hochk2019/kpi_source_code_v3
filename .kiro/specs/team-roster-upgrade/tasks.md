@@ -113,7 +113,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
   the output of step 4.
 - Difficulty: MEDIUM. Stop if the first run fails on existing data.
 
-### [ ] A4 `teamRosterPlan.ts` (pure commands)
+### [x] A4 `teamRosterPlan.ts` (pure commands)
 
 - Requirements: R3.1, R3.4. Design: section 4 (4.1 to 4.4).
 - Files: new `server-v4/src/modules/teams/teamRosterPlan.ts`; new `tests/server-v4/teamRosterPlan.test.js`.

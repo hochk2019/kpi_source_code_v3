@@ -917,16 +917,10 @@
 
 ## Active Slice
 
--- Bead: cng-7ft6.6 (P2) — ui-refresh Pha 1 den 4, huong C "Ben cang". Task 2.4 commit 42f3a98, slice 2.4b xong 2026-02-03 (bead cng-fl3d), tiep theo task 2.5.
--- Title: UI refresh 2026 — 2.4b toggle pie xong, tiep theo task 2.5 (Tong quan companies)
--- Status: panel to doi co toggle Xep hang/Ty trong (donut + legend click); preference teamPanelView persist; 2.4 commit 42f3a98.
--- Last updated: 2026-02-03 (slice 2.4b pie toggle)
--- Handoff (ui-refresh task 2.4):
-   - Done: RankedList.jsx + rankStaff (overviewMath.js) + LeadingStaffPanel.jsx + TeamKpiPanel.jsx; ReportOverviewView grid 2 cot; ReportViewer wire preferences (topStaffMetric/topStaffVisibleCount) va handleSelectStaff/TeamFromOverview; sanitizer count moi 5/10/20/'all' mac dinh 5 (migrate gia tri cu ve 5); xoa ReportingOverviewWidgets.jsx + test cu. Task 2.3 (strip+trend chart, o so 5 la "To khai co C/O" theo quyet dinh Lan) da commit e21eb31.
-   - Verify: overviewMath 14/14; rankedList 17/17; reportOverviewView composition 5/5; reportViewer.views 10/10; preferences+templates 6/6; typecheck xanh; lint 0 loi/22 warnings baseline. Full test:safe + build:safe chay truoc commit.
-   - Risk: tooltip CSS-only top-full co the che khuat o dong cuoi khi count=all tren man hinh nho — xem lai o checkpoint 2.10; so doanh nghiep/nhan vien suy tu rows read model (khong co san tren item).
-   - Decision: tu quyet — click dong dung co che SELECTION san co (selectedStaff/selectedTeam) thay vi "search param" nhu chu spec (spec viet chung, he thong khong co search param tren URL); so doanh nghiep suy ra distinct mst||cong_ty tu staff.rows.
-   - Next: task 2.5 — Tong quan companies: doc .kiro/specs/ui-refresh-2026/tasks.md muc 2.5 truoc khi lam.
+-- Bead: cng-2kqj (P1) — spec team-roster-upgrade. A1-A4 xong, tiep theo A5 teamMembershipReconcile + teamsOverview.
+-- Title: team-roster-upgrade — A4 teamRosterPlan xong, tiep theo A5
+-- Status: A4 xong 2026-12-04 (36/36 test bang 4.4, typecheck server sach, lint 0 loi). A1 cng-2ldw, A2 cng-wipd, A3 cng-i108 da dong.
+-- Last updated: 2026-12-04 (A4)
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
 
