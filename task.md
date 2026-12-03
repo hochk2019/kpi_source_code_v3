@@ -1,11 +1,11 @@
-## Handoff — SPEC team-roster-upgrade DANG TRIEN KHAI: A1-A3 xong, dang den A4 (epic cng-2kqj)
+## Handoff — SPEC team-roster-upgrade DANG TRIEN KHAI: A1-A5 + B1 xong, dang den B2 (epic cng-2kqj)
 
 - Done: viet spec `.kiro/specs/team-roster-upgrade/` (requirements, design, tasks 23 task A1-D3, mockup.html, progress.md) thay task 3.4 ui-refresh-2026. Lan da quyet L1-L6: chuyen to theo ngay, cho nghi thay vi xoa, truong to chi hien thi, so lieu thang, muc Can xu ly, ten goi khac. Truoc do trong phien: danh sach to khai dung dau phay thap phan (commit b07bcc9, bead cng-jsj7 dong).
 - Verify: khong co code moi; mockup da mo bang trinh duyet va xem anh (.tmp/team-before/mockup-1440.png); cac file/duong dan spec nhac toi da kiem ton tai; `pnpm bd:check` OK.
 - Risk: spec dung migration 020; spec ecus-operator-attribution (dang tam dung) van ghi 019 — phai doi thanh 021 truoc khi lam. Bao cao theo to se doi cach chon to (theo ngay to khai) — co cong chan: test bao cao hien co phai giu nguyen ket qua.
 - Decision: Lan chon thu tu: To doi (spec nay) -> Diem cong tru (3.6) ; ECUS va chot so (cng-1bj5) tam dung. Tu quyet ky thuat T1-T21 trong requirements muc 2; 6 quyet dinh co anh huong nguoi dung da bao Lan (T4, T13, T14, T15, T17, T21).
 - Cap nhat cung ngay: Lan duyet sau khi bam thu mockup.html (da thanh ban bam thu duoc), them L7: hien so lieu thang truoc canh thang nay. Prompt giao viec: .kiro/specs/team-roster-upgrade/handoff-prompt.md.
-- Next: task A4 - teamRosterPlan.ts thuan (applyTeamCommand) theo design muc 5, TASK KHO NHAT. A1 xong (cng-2ldw), A2 xong (teamTimeline, cng-wipd), A3 xong 2026-12-04 (migration 020: test stack 6/6 memberships, lan 2 khong doi, bead cng-i108).
+- Next: task B2 - command store (ghi du lieu, task kho thu hai sau A4) theo design 5.2. A1 xong (cng-2ldw), A2 xong (teamTimeline, cng-wipd), A3 xong (migration 020, cng-i108), A4 xong (teamRosterPlan, commit 19225e4), A5 xong (reconcile+overview, b07082c), B1 xong 2026-12-04 (reader document mo rong: 14/14 test, typecheck+lint sach).
 
 ## Handoff — SPEC kpi-date-effective-scoring HOAN THANH (13/13, commit cuoi 2026-12-03)
 
@@ -917,10 +917,10 @@
 
 ## Active Slice
 
--- Bead: cng-2kqj (P1) — spec team-roster-upgrade. A1-A5 xong, tiep theo B1 reader tra ve document mo rong.
--- Title: team-roster-upgrade — A5 reconcile+overview xong, tiep theo B1
--- Status: A5 xong 2026-12-04 (17/17 test, typecheck+lint sach). A4 commit 19225e4. A1 cng-2ldw, A2 cng-wipd, A3 cng-i108 da dong.
--- Last updated: 2026-12-04 (A5)
+-- Bead: cng-2kqj (P1) — spec team-roster-upgrade. A1-A5 + B1 xong, tiep theo B2 command store (task kho thu hai).
+-- Title: team-roster-upgrade — B1 reader document mo rong xong, tiep theo B2
+-- Status: B1 xong 2026-12-04 (14/14 test 2 file, typecheck+lint sach). Commit A4 19225e4, A5 b07082c. A1 cng-2ldw, A2 cng-wipd, A3 cng-i108 da dong.
+-- Last updated: 2026-12-04 (B1)
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
 

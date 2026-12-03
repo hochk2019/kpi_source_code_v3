@@ -144,7 +144,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
 
 ## Group B: server
 
-### [ ] B1 Reader returns the extended document
+### [x] B1 Reader returns the extended document
 
 - Requirements: R2.2. Design: 5.1.
 - Files: `server-v4/src/modules/teams/postgresTeamRosterAsyncReader.ts`; new

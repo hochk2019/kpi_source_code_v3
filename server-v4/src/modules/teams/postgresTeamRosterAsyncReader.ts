@@ -2,6 +2,14 @@ import type { Pool } from 'pg';
 
 import type { BusinessSnapshotSourceKind } from '../../persistence/businessSnapshotReader.js';
 import type { TeamRosterAsyncReader } from './teamRosterAsyncReader.js';
+import {
+  READ_TEAM_MEMBERSHIP_ROWS_SQL,
+  READ_TEAM_MEMBER_ROWS_SQL,
+  READ_TEAM_REVISION_SQL,
+  READ_TEAM_ROWS_SQL,
+  rowsToRosterState,
+} from './postgresTeamCommandsStore.js';
+import { toRosterDocument } from './teamRosterPlan.js';
 
 type PoolLike = Pick<Pool, 'query'>;
 
@@ -65,6 +73,25 @@ export class PostgresTeamRosterAsyncReader implements TeamRosterAsyncReader {
       ]);
 
       if (teamsResult.rows.length > 0 || membersResult.rows.length > 0) {
+        try {
+          const [teamRows, memberRows, membershipRows, revisionRows] = await Promise.all([
+            this.pool.query(READ_TEAM_ROWS_SQL),
+            this.pool.query(READ_TEAM_MEMBER_ROWS_SQL),
+            this.pool.query(READ_TEAM_MEMBERSHIP_ROWS_SQL),
+            this.pool.query(READ_TEAM_REVISION_SQL),
+          ]);
+          const state = rowsToRosterState({
+            teams: teamRows.rows,
+            members: memberRows.rows,
+            memberships: membershipRows.rows,
+          });
+          const revisionRow = Array.isArray(revisionRows.rows) ? revisionRows.rows[0] : null;
+          const revision = Number((revisionRow as { revision?: unknown } | null)?.revision) || 0;
+          return toRosterDocument(state, revision);
+        } catch {
+          // A server deployed before migration 020 has no extras columns or tables:
+          // fall through to the document without extras, never to the caller.
+        }
         return buildRosterSnapshot(teamsResult.rows, membersResult.rows);
       }
 

@@ -115,4 +115,26 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
   teamTimeline chi gan memberId khi co dong memberships, nen teamsOverview bu id theo ten chuan
   tu roster (memberIdsByName) — KHONG sua teamTimeline.js vi task cam.
 - Verify: 17/17 test xanh; typecheck:server-v4 sach; lint:server-v4 0 loi.
-- Commit: (dien sau khi commit)
+- Commit: b07082c
+## B1 — reader tra ve document mo rong (xong)
+
+- postgresTeamCommandsStore.ts moi: 4 hang SQL doc cua design 5.1 + rowsToRosterState thuan.
+  Quyet dinh ky thuat trong phan design de mo: id trong state la legacy id, row id chi de noi
+  cac bang voi nhau va lam du phong khi legacy trong; dong membership/member khong noi duoc bi
+  bo qua; aliases khong phai mang thi coi nhu []; input nhan object {teams, members, memberships}.
+- postgresTeamRosterAsyncReader.ts: hai truy van cu va buildRosterSnapshot nguyen ven. Sau khi co
+  base rows, chay 4 truy van phu trong try rieng: thanh cong thi tra toRosterDocument(state,
+  revision); loi bat ky thi tra document khong extras (server truoc migration 020 van doc duoc,
+  dung R2.2). Extras khong chay khi base rows trong (duong empty/fallback khong can).
+- Test viet truoc, do dung ly do (module chua ton tai): 3 test reader (extras day du -> document
+  co revision/leadMemberId/aliases/departed/formerTeams/memberships; mot truy van phu nem loi ->
+  dung document hom nay; member inactive khong nam trong teams[].members) + 4 test rowsToRosterState.
+- Verify: pnpm exec vitest run tests/server-v4/postgresTeamRosterAsyncReader.test.js tests/server-v4/postgresTeamsRoute.test.js --environment node --maxWorkers=2
+  -> "Test Files 2 passed (2)", "Tests 14 passed (14)".
+  pnpm run typecheck:server-v4 -> exit 0, khong dong loi.
+  pnpm run lint:server-v4 -> exit 0, khong dong loi.
+- Lech spec nho (luat 5 tasks.md, tu quyet vi khong phai lua chon nguoi dung): test cu cua file
+  khang dinh pool.query duoc goi dung 2 lan — khong the giu nguyen vi design 5.1 bat buoc 4 truy
+  van phu (tong 6 lan). Da doi dung mot con so 2 -> 6 o test dau tien kem chu thich; moi khang
+  dinh khac cua cac test cu nguyen ven va xanh.
+- Commit: B1_COMMIT_HASH
