@@ -1,23 +1,32 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 
+import { TEAM_KEY, MST_KEY, MST_HISTORY_KEY } from "@/lib/storeRuntime.js";
+import { refreshSharedKeys } from "@/lib/storageClient.js";
+import { toast } from "@/shared/toast";
+import { useAppDialog } from "@/hooks/useAppDialog";
 import { buildRosterGroups, monthRanges, stripNumbers } from "./model/rosterView.js";
 import { readTeamRosterUrlState, writeTeamRosterUrlState } from "./model/urlState.js";
 import { useMonthStats } from "./useMonthStats.js";
 import { useTeamOverview } from "./useTeamOverview.js";
+import { createTeamRosterApi } from "./teamRosterApi.js";
 import TeamNumbersStrip from "./TeamNumbersStrip.jsx";
 import TeamRosterTable from "./TeamRosterTable.jsx";
 import TeamToolbar from "./TeamToolbar.jsx";
-import { TOOLBAR } from "./teamRosterCopy.js";
+import TeamDialog from "./dialogs/TeamDialog.jsx";
+import LeadDialog from "./dialogs/LeadDialog.jsx";
+import { DIALOGS, TEAM_MENU, TOOLBAR, fillCopy } from "./teamRosterCopy.js";
 
-// Trang Tổ đội (design 6.1-6.3): dải số, toolbar, bảng hai tháng. Ở C2 trang chỉ đọc: menu
-// phát onAction nhưng trang bỏ qua mọi hành động ghi cho tới C3 — chỉ xử lý trạng thái xem
-// (tìm kiếm, người đã nghỉ, xóa tìm kiếm) vì chúng không đụng dữ liệu.
+// Trang Tổ đội (design 6.1-6.3, hành động tổ của 6.6). runCommand là đường duy nhất chạy lệnh:
+// gửi kèm revision của overview, thành công thì toast + tải lại overview + refresh shared keys;
+// lỗi ném ra cho hộp thoại hiện trong role="alert". Không draft, không optimistic (design 6.9).
 
 const attentionTotal = (attention) =>
   ["unknownStaff", "departedWithMst", "unknownMstStaff", "teamsWithoutLead", "membersWithoutAccount"].reduce(
     (sum, key) => sum + (Array.isArray(attention?.[key]) ? attention[key].length : 0),
     0,
   );
+
+const errorText = (error) => error?.message || String(error || "");
 
 export default function TeamRosterPage({ canEdit = false, currentUser = null }) {
   void currentUser; // giữ interface của design 6.9; đến C7 mới dùng cho quyền tài khoản.
@@ -26,6 +35,10 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
   const stats = useMonthStats(today);
   const { current: statsCurrent, previous: statsPrev } = stats;
   const [url, setUrl] = useState(() => readTeamRosterUrlState(window.location.search));
+  const [dialog, setDialog] = useState(null);
+  const apiRef = useRef(null);
+  if (!apiRef.current) apiRef.current = createTeamRosterApi();
+  const appDialog = useAppDialog();
 
   const patchUrl = (patch) => setUrl(writeTeamRosterUrlState(patch));
 
@@ -55,9 +68,91 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
   const editAllowed = Boolean(canEdit) && overview.data?.canEdit !== false;
   const attentionCount = attentionTotal(overview.data?.attention);
 
-  const handleAction = (type) => {
+  // Lệnh ghi duy nhất của trang: mọi hành động C3-C6 đi qua đây. Ném lỗi ra nguyên trạng để
+  // hộp thoại tự hiện câu máy chủ; caller không bắt (hành động tức thì) thì toast lỗi.
+  const runCommand = async (command) => {
+    const revision = overview.data?.roster?.revision ?? 0;
+    await apiRef.current.runCommand(revision, command);
+    overview.reload();
+    await refreshSharedKeys([TEAM_KEY, MST_KEY, MST_HISTORY_KEY]);
+  };
+
+  // Hành động tức thì không hộp thoại (design 6.6): lưu ngay, toast thành công; lỗi toast.
+  const runImmediate = async (command, toastText) => {
+    try {
+      await runCommand(command);
+      toast.success(toastText, { prefix: false });
+    } catch (error) {
+      toast.error(errorText(error), { prefix: false });
+    }
+  };
+
+  const teamOf = (teamId) => roster?.teams?.find((team) => team.id === teamId) ?? null;
+  const teamOfMember = (memberId) =>
+    roster?.teams?.find((team) => (team.members ?? []).some((member) => member.id === memberId)) ?? null;
+
+  const reorder = (group, direction) => {
+    const ids = (roster?.teams ?? []).map((team) => team.id);
+    const index = ids.indexOf(group.teamId);
+    const swapWith = index + direction;
+    if (index < 0 || swapWith < 0 || swapWith >= ids.length) return;
+    const next = [...ids];
+    [next[index], next[swapWith]] = [next[swapWith], next[index]];
+    void runImmediate({ type: "reorderTeams", teamIds: next }, TEAM_MENU.reorderedToast);
+  };
+
+  const submitTeamDialog = async (name) => {
+    if (dialog?.type === "renameTeam") {
+      await runCommand({ type: "renameTeam", teamId: dialog.team.id, name });
+      toast.success(fillCopy(DIALOGS.renameTeam.toast, { name }), { prefix: false });
+    } else {
+      await runCommand({ type: "createTeam", name });
+      toast.success(fillCopy(DIALOGS.addTeam.toast, { name }), { prefix: false });
+    }
+  };
+
+  const submitLeadDialog = async (memberId) => {
+    const team = dialog?.team;
+    if (!team) return;
+    await runCommand({ type: "setTeamLead", teamId: team.id, memberId });
+    toast.success(fillCopy(DIALOGS.chooseLead.toast, { team: team.name }), { prefix: false });
+  };
+
+  const removeTeam = async (group) => {
+    const confirmed = await appDialog.confirm(fillCopy(DIALOGS.removeTeam.confirm, { name: group.name }), {
+      confirmLabel: DIALOGS.removeTeam.submit,
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+    void runImmediate({ type: "removeTeam", teamId: group.teamId }, fillCopy(DIALOGS.removeTeam.toast, { name: group.name }));
+  };
+
+  const setLeadFromRow = (row, makeLead) => {
+    const team = teamOfMember(row.id);
+    if (!team) return;
+    void runImmediate(
+      { type: "setTeamLead", teamId: team.id, memberId: makeLead ? row.id : null },
+      fillCopy(DIALOGS.chooseLead.toast, { team: team.name }),
+    );
+  };
+
+  const handleAction = (type, target) => {
     if (type === "clearSearch") patchUrl({ q: "" });
-    // Mọi hành động ghi (menu, thêm, chuyển tổ...) được nối từ C3 trở đi.
+    if (!editAllowed) return;
+    if (type === "addTeam") setDialog({ type: "addTeam" });
+    if (type === "teamRename") {
+      const team = teamOf(target.teamId);
+      if (team) setDialog({ type: "renameTeam", team });
+    }
+    if (type === "teamChooseLead") {
+      const team = teamOf(target.teamId);
+      if (team) setDialog({ type: "leadTeam", team });
+    }
+    if (type === "teamRemove") void removeTeam(target);
+    if (type === "teamMoveUp") reorder(target, -1);
+    if (type === "teamMoveDown") reorder(target, 1);
+    if (type === "memberSetLead") setLeadFromRow(target, true);
+    if (type === "memberUnsetLead") setLeadFromRow(target, false);
   };
 
   if (overview.error && !overview.data) {
@@ -90,7 +185,7 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           onOpenHistory={() => patchUrl({ panel: "history" })}
           onExport={() => {}}
           canEdit={editAllowed}
-          onAddTeam={() => {}}
+          onAddTeam={() => setDialog({ type: "addTeam" })}
           onAddMember={() => {}}
         />
         {stats.error && !stats.loading ? (
@@ -119,6 +214,26 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           onAction={handleAction}
         />
       )}
+      {dialog?.type === "addTeam" || dialog?.type === "renameTeam" ? (
+        <TeamDialog
+          open
+          mode={dialog.type === "renameTeam" ? "rename" : "create"}
+          initialName={dialog.type === "renameTeam" ? dialog.team.name : ""}
+          teamName={dialog.type === "renameTeam" ? dialog.team.name : ""}
+          onClose={() => setDialog(null)}
+          onSubmit={submitTeamDialog}
+          onReload={overview.reload}
+        />
+      ) : null}
+      {dialog?.type === "leadTeam" ? (
+        <LeadDialog
+          open
+          team={dialog.team}
+          onClose={() => setDialog(null)}
+          onSubmit={submitLeadDialog}
+          onReload={overview.reload}
+        />
+      ) : null}
     </div>
   );
 }

@@ -72,7 +72,7 @@ function RowMenu({ label, items }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {items.map((item) => (
-          <DropdownMenuItem key={item.type} onSelect={() => item.onSelect()}>
+          <DropdownMenuItem key={item.type} disabled={Boolean(item.disabled)} onSelect={() => item.onSelect()}>
             {item.label}
           </DropdownMenuItem>
         ))}
@@ -84,14 +84,19 @@ function RowMenu({ label, items }) {
 export default function TeamRosterTable({ groups, months, accountVisible = false, canEdit = false, statsLoading = false, query = "", onAction = () => {} }) {
   const columnCount = accountVisible ? 9 : 8;
 
-  const teamMenuItems = (group) => [
-    { type: "teamAddMember", label: TEAM_MENU.addMember, onSelect: () => onAction("teamAddMember", group) },
-    { type: "teamRename", label: TEAM_MENU.rename, onSelect: () => onAction("teamRename", group) },
-    { type: "teamChooseLead", label: TEAM_MENU.chooseLead, onSelect: () => onAction("teamChooseLead", group) },
-    { type: "teamMoveUp", label: TEAM_MENU.moveUp, onSelect: () => onAction("teamMoveUp", group) },
-    { type: "teamMoveDown", label: TEAM_MENU.moveDown, onSelect: () => onAction("teamMoveDown", group) },
-    { type: "teamRemove", label: TEAM_MENU.remove, onSelect: () => onAction("teamRemove", group) },
-  ];
+  // Thu tu to tinh theo cac nhom to (bo nhom Da nghi): Dua len vo hieu o to dau, Dua xuong o to cuoi.
+  const teamGroups = groups.filter((group) => !group.departed);
+  const teamMenuItems = (group) => {
+    const position = teamGroups.findIndex((entry) => entry.teamId === group.teamId);
+    return [
+      { type: "teamAddMember", label: TEAM_MENU.addMember, onSelect: () => onAction("teamAddMember", group) },
+      { type: "teamRename", label: TEAM_MENU.rename, onSelect: () => onAction("teamRename", group) },
+      { type: "teamChooseLead", label: TEAM_MENU.chooseLead, onSelect: () => onAction("teamChooseLead", group) },
+      { type: "teamMoveUp", label: TEAM_MENU.moveUp, disabled: position <= 0, onSelect: () => onAction("teamMoveUp", group) },
+      { type: "teamMoveDown", label: TEAM_MENU.moveDown, disabled: position < 0 || position >= teamGroups.length - 1, onSelect: () => onAction("teamMoveDown", group) },
+      { type: "teamRemove", label: TEAM_MENU.remove, onSelect: () => onAction("teamRemove", group) },
+    ];
+  };
 
   const memberMenuItems = (row) => [
     { type: "memberEdit", label: MEMBER_MENU.edit, onSelect: () => onAction("memberEdit", row) },

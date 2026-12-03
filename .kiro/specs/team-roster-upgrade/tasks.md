@@ -301,7 +301,7 @@ touched, pasted into `progress.md`.
   `pnpm run typecheck:frontend`; `pnpm lint`; one screenshot at 1440 opened and described in `progress.md`.
 - Difficulty: MEDIUM.
 
-### [ ] C3 Team actions
+### [x] C3 Team actions
 
 - Requirements: R8.2, R8.6 (page part), R3.2 (interface part). Design: 6.6 (rows Thêm tổ, Đổi tên
   tổ, Chọn trưởng tổ, Xóa tổ; "Đưa lên" / "Đưa xuống"; lead from the row menu).

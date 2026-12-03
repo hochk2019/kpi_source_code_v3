@@ -55,6 +55,9 @@ export const TABLE = {
 };
 
 export const TEAM_MENU = {
+  // Toast reorder: design 6.6 chi noi "show a toast" ma khong cho cau chu — cau nay theo mau
+  // chung "Da + dong tu" cua moi toast khac; de o day de Lan doi mot cho neu muon.
+  reorderedToast: "Đã sắp lại thứ tự tổ.",
   addMember: "Thêm nhân viên vào tổ này",
   rename: "Đổi tên tổ",
   chooseLead: "Chọn trưởng tổ",

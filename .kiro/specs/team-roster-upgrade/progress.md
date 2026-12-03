@@ -318,3 +318,15 @@ Commit: 4441649
 **Decision:** (1) Thin wrapper giu nguyen lazy import + chunk hien co cua TeamManager.tsx, khong doi chien luoc code-split. (2) currentUser them vao props TeamRosterPage theo design 6.9 du C2 chua dung toi (C3+ se dung). (3) Khach xem trang read-only duoc vi overview endpoint cho phep guest — dung thiet ke, se kiem chung o D2.
 
 **Next:** C3 Team actions (dialog them/doi ten/xoa to + chon truong to).
+
+## C3 — Team actions
+
+**Done:** TeamDialog (them/doi ten to), LeadDialog (chon truong to, radio thanh vien + Khong co truong to), xoa to qua confirm destructive, Dua len/Dua xuong va Dat/Bo truong to luu ngay khong dialog. runCommand helper duy nhat trong trang: gui kem revision cua overview, thanh cong thi toast cau 6.6 + tai lai overview + refreshSharedKeys([TEAM_KEY, MST_KEY, MST_HISTORY_KEY]); loi server o lai trong dialog role="alert"; roster_stale hien nut "Tai lai" tai overview giu dialog mo. Dua len vo hieu o to dau, Dua xuong o to cuoi. Khong draft, khong optimistic.
+
+**Verify:** vitest tests/teamRosterTeamActions.test.jsx tests/teamRosterPage.test.jsx — 21/21 pass (6.04s); 9 test C3 viet truoc, do dung 9/9 khi chua co code roi xanh ngay lan implement dau. typecheck:frontend sach. eslint src/components/team-roster + file test: 0 loi 0 warning.
+
+**Risk:** chua nghiem thu trinh duyet cho luong ghi — se kiem chung tong o D2.
+
+**Decision:** (1) Sua TeamRosterTable.jsx du task chi liet ke 3 file — bat buoc vi "Dua len o to dau bi vo hieu" la trang thai cua menu trong bang; ghi nhan day la thay doi toi thieu (them disabled vao RowMenu + tinh vi tri to). (2) Cau toast reorder: design 6.6 noi "show a toast" nhung khong cho cau chu; mockup cung khong co. Tu chon "Da sap lai thu tu to." theo mau chung "Da + dong tu" cua moi toast khac, dat trong TEAM_MENU.reorderedToast kem chu thich — Lan doi duoc mot cho duy nhat. (3) Trang tao instance api rieng cho lenh ghi (factory re) thay vi doi chu ky useTeamOverview — hook doc giu nguyen nhu C2. (4) Hanh dong tuc thi (reorder/setLead/removeTeam) loi thi toast.error vi khong co dialog de chua loi.
+
+**Next:** C4 Them/sua/xoa nhan vien.

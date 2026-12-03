@@ -1760,6 +1760,12 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 
 ## Handoff
 
+- Done: C3 team-roster-upgrade — team actions day du (them/doi ten/xoa to, truong to, reorder), runCommand helper.
+- Verify: vitest 21/21 (9 C3 + 12 C2); typecheck sach; eslint team-roster 0 loi.
+- Risk: luong ghi chua nghiem thu trinh duyet (de D2).
+- Decision: sua TeamRosterTable cho disabled (bat buoc); toast reorder tu chon "Da sap lai thu tu to." — cho Lan duyet.
+- Next: C4 Them/sua/xoa nhan vien.
+
 - Done: C2 team-roster-upgrade — trang To doi read-only hien that tren test stack (strip/toolbar/bang hai thang), thin wrapper TeamManager.
 - Verify: vitest 24/24; typecheck sach; lint 0 loi; accept-team-roster-c2.mjs 7/7 PASS (164px<=220, khong cuon ngang, khong console error).
 - Risk: quirk Chromium nested scroller cuon ngang ao — chan bang contain: layout inline-size (da ap dung).
