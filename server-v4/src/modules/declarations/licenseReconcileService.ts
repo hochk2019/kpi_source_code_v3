@@ -1,3 +1,5 @@
+import { resolveRuleEntry } from '../../../../packages/domain/src/ruleTimeline.js';
+import type { RuleTimelineEntry } from '../kpi-rules/kpiRulesStore.js';
 import type { KpiRuleSet } from '../kpi-rules/kpiRuleDefaults.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import {
@@ -24,7 +26,16 @@ export type ReconcileSummary = {
   failed: string | null;
 };
 
-export type ActiveLicenseRules = { ruleSet: KpiRuleSet; stamp: string; applyFrom: string };
+export type ActiveLicenseRules = {
+  ruleSet: KpiRuleSet;
+  stamp: string;
+  applyFrom: string;
+  /**
+   * Lịch áp dụng (design 5.4 spec kpi-date-effective-scoring): mỗi mốc gồm bản chụp quy tắc của mốc
+   * và dấu của bản chụp đó. Rỗng ở chế độ SQLite hoặc khi chưa có mốc nào — đối chiếu như trước.
+   */
+  timeline?: Array<{ entry: RuleTimelineEntry; ruleSet: KpiRuleSet; stamp: string }>;
+};
 
 export type LicenseReconcileRules = { load(): Promise<ActiveLicenseRules | null> };
 
@@ -73,10 +84,25 @@ function addPage(summary: ReconcileSummary, plan: ReconcilePlan, checked: number
   summary.alreadyCurrent += plan.alreadyCurrent;
 }
 
+/**
+ * Closure quy tắc theo ngày tờ khai (design 5.4): mốc thắng là mốc của resolveRuleEntry, không có
+ * mốc nào khớp (ngày rỗng/không hợp lệ) thì dự phòng về bộ đang áp dụng.
+ */
+function buildRulesForDate(rules: ActiveLicenseRules): (ymd: string) => { ruleSet: KpiRuleSet; stamp: string } {
+  const timeline = Array.isArray(rules.timeline) ? rules.timeline : [];
+  const entries = timeline.map((item) => item.entry);
+  const fallback = { ruleSet: rules.ruleSet, stamp: rules.stamp };
+  return (ymd) => {
+    const hit = resolveRuleEntry(entries, ymd);
+    const found = hit ? timeline.find((item) => item.entry === hit) : null;
+    return found ? { ruleSet: found.ruleSet, stamp: found.stamp } : fallback;
+  };
+}
+
 /** Backfill là mode duy nhất ghi tờ đã rà soát, và không bao giờ ghi đè tờ sửa tay (design 4.3). */
 function toClassifyOptions(rules: ActiveLicenseRules, options: ReconcileRequestOptions): ReconcileOptions {
   const backfill = options.mode === 'backfill';
-  return {
+  const result: ReconcileOptions = {
     mode: options.mode,
     ruleSet: rules.ruleSet,
     activeStamp: rules.stamp,
@@ -84,6 +110,12 @@ function toClassifyOptions(rules: ActiveLicenseRules, options: ReconcileRequestO
     includeManual: !backfill && options.includeManual === true,
     includeReviewed: backfill,
   };
+  // rule_change không dùng lịch: tờ trước ngày áp dụng đã bị L3 bỏ qua, tờ từ ngày đó trở đi luôn
+  // thuộc mốc mới nhất vì các mốc sau đã bị thay khi lưu (T2). Lịch rỗng thì như trước.
+  if (options.mode !== 'rule_change' && Array.isArray(rules.timeline) && rules.timeline.length > 0) {
+    result.rulesForDate = buildRulesForDate(rules);
+  }
+  return result;
 }
 
 /**
@@ -192,11 +224,24 @@ export class LicenseReconcileService {
     summary: ReconcileSummary,
   ): Promise<void> {
     await this.forEachPage(scope, toClassifyOptions(rules, options), async (plan, checked) => {
-      if (plan.willChange.length > 0 || plan.willStamp.length > 0) {
+      // Mỗi tờ phải được ghi dấu của snapshot đã đối chiếu nó (R4.1): gom lô theo dấu —
+      // không có lịch thì mọi tờ cùng một dấu nên vẫn đúng một lời gọi mỗi trang như trước.
+      const groups = new Map<string, { changes: typeof plan.willChange; stamps: typeof plan.willStamp }>();
+      for (const change of plan.willChange) {
+        const group = groups.get(change.ruleStamp) ?? { changes: [], stamps: [] };
+        group.changes.push(change);
+        groups.set(change.ruleStamp, group);
+      }
+      for (const stamp of plan.willStamp) {
+        const group = groups.get(stamp.ruleStamp) ?? { changes: [], stamps: [] };
+        group.stamps.push(stamp);
+        groups.set(stamp.ruleStamp, group);
+      }
+      for (const [ruleStamp, group] of groups) {
         const written = await this.store.applyChanges({
-          changes: plan.willChange,
-          stamps: plan.willStamp,
-          ruleStamp: rules.stamp,
+          changes: group.changes,
+          stamps: group.stamps,
+          ruleStamp,
           mode: options.mode,
           actor,
           now: this.clock(),

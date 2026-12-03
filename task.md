@@ -1,3 +1,11 @@
+## 2026-12-04 — Spec kpi-date-effective-scoring: task B3 xong (cng-ot2n.8)
+
+- Done: doi chieu giay phep dung bo quy tac cua ngay to khai cho import/keys/period/backfill va dong dau moi to bang dau cua snapshot da doi chieu to do (R4.1); loader dien timeline tu collection; rule_change co y khong dung lich; lich rong thi he thong y nhu truoc.
+- Verify: test moi 10/10 xanh (do 10/10 truoc); hoi quy 7 file doi chieu xanh het; typecheck server 0 loi; lint server 0 loi.
+- Risk: trung binh — day la lan ghi du lieu that vao cot rule_stamp theo nhieu gia tri; da kiem chung gom lo theo dau trong test.
+- Decision: KHONG doi postgresLicenseReconcileStore — service gom lo theo dau trong cung mot trang nen moi lan ghi van mot dau; to khong co ngay du phong ve bo dang ap dung.
+- Next: task C1 — o "Ap dung tu ngay" trong hop thoai luu quy tac (phan giao dien dau tien Lan nhin thay).
+
 ## 2026-12-04 — Spec kpi-date-effective-scoring: task B2 xong (cng-ot2n.6)
 
 - Done: reporting service truyen lich ap dung vao buildReportData theo bang 5.3 (khong ruleId hoac ruleId=active thi kem lich; bo khac xem thu thi khong); snapshot ngay thang co khoa freshness theo ruleTimelineKey; repository chuan hoa rules trong tung moc thanh KpiRuleSet day du. TU DAY BAO CAO TINH THEO NGAY TO KHAI THAT.

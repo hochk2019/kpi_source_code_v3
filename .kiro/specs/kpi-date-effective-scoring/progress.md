@@ -95,3 +95,12 @@ Verify command, decisions taken under rule 5 of `tasks.md`, and anything left op
 - Quyết định kỹ thuật: ruleId không tồn tại rơi về bộ active (fallback sẵn có) nên vẫn kèm timeline — khớp nghĩa "xem theo bộ đang áp dụng".
 - Hồi quy có chủ định: `postgresKpiRulesRoute.test.js` cập nhật kỳ vọng vì GET /api/v4/kpi-rules giờ trả kèm `timeline` (bổ sung, không phá vỡ).
 - Kiểm chứng: test mới 6/6 xanh (đỏ 6/6 trước khi cài); hồi quy reporting 20/20 + projection 5/5 + kpi-rules 85/85 xanh; typecheck server + frontend 0 lỗi; lint server 0 lỗi.
+
+
+## B3 xong (2026-01): licence reconcile dung quy tac cua ngay to khai
+
+- `ActiveLicenseRules` co them `timeline` (optional): moi moc gom `{ entry, ruleSet la snapshot cua moc, stamp la <id>@<updatedAt> cua snapshot }`. Loader `createImportLicenseRules` dien tu `collection.timeline`; SQLite/khong co lich thi mang rong — he thong nhu truoc.
+- `ReconcileOptions` co them `rulesForDate(ymd)`; `classifyLicenseReconcile` chon ruleSet + stamp theo ngay tung to khai khi co, nguoc lai dung bo dang ap dung nhu cu. `toClassifyOptions` chi bat cho import/keys/period/backfill khi timeline khac rong; `rule_change` co y KHONG dung lich (to truoc ngay ap dung da bi L3 bo qua, to sau do luon thuoc moc moi nhat).
+- Dau ghi len moi to la dau cua snapshot da doi chieu to do (R4.1): `ReconcileChange` mang `ruleStamp`; service.write gom lo theo dau trong cung mot trang — khong lich thi moi to cung mot dau nen van dung mot loi goi moi trang nhu truoc, khong can doi store Postgres. To khong co ngay: du phong ve bo dang ap dung.
+- Hoi quy co chu dinh: `licenseReconcileService.test.js` cap nhat ky vong loader (them `timeline: []`); `licenseReconcileRoutes.test.js` cap nhat sample (them truong `ruleStamp`). Ca hai deu la bo sung truong, khong pha vo.
+- Kiem chung: test moi 10/10 xanh (do 10/10 truoc khi cai); hoi quy 7 file (plan/service/routes/store/search/import/kpiRulesService) xanh het; typecheck server 0 loi; lint server 0 loi.

@@ -31,6 +31,12 @@ export type ReconcileOptions = {
   includeManual: boolean;
   /** Chỉ true cho mode 'backfill' (tờ đã duyệt vẫn không đổi trừ khi cờ này bật). */
   includeReviewed: boolean;
+  /**
+   * Quy tắc theo ngày tờ khai (design 5.4 spec kpi-date-effective-scoring): khi có, mỗi ứng viên
+   * được đối chiếu bằng bộ quy tắc của ngày nó và đóng dấu bằng dấu của snapshot đó.
+   * Không có thì mọi ứng viên dùng ruleSet/activeStamp như trước.
+   */
+  rulesForDate?: (ymd: string) => { ruleSet: KpiRuleSet; stamp: string };
 };
 
 /** Một tờ khai sẽ đổi mã loại trừ/số giấy phép, hoặc chỉ cần ghi lại dấu đối chiếu (stampOnly). */
@@ -47,6 +53,8 @@ export type ReconcileChange = {
   stampOnly: boolean;
   /** Tờ khai từng bị sửa tay giấy phép và đang được ghi đè theo lựa chọn includeManual. */
   overrodeManual: boolean;
+  /** Dấu của snapshot quy tắc đã dùng để đối chiếu tờ này — là dấu sẽ ghi lên tờ khai (R4.1). */
+  ruleStamp: string;
 };
 
 export type ReconcilePlan = {
@@ -72,6 +80,7 @@ function toChange(
   afterExcluded: string[],
   afterCount: number,
   stampOnly: boolean,
+  ruleStamp: string,
 ): ReconcileChange {
   return {
     id: candidate.id,
@@ -84,6 +93,7 @@ function toChange(
     afterCount,
     stampOnly,
     overrodeManual: candidate.rule_stamp === 'manual',
+    ruleStamp,
   };
 }
 
@@ -133,24 +143,29 @@ export function classifyLicenseReconcile(
       continue;
     }
 
+    // Quy tắc của ngày tờ khai khi có rulesForDate, ngược lại bộ đang áp dụng như trước (design 5.4).
+    const applicable = options.rulesForDate?.(candidate.declared_at) ?? {
+      ruleSet: options.ruleSet,
+      stamp: options.activeStamp,
+    };
     const result = reconcileLicenseCodes(
       { sourceCodes: candidate.source_codes, agencyText: candidate.agency_text },
-      options.ruleSet,
+      applicable.ruleSet,
     );
     const afterCount = result.includedCodes.length;
     const alreadyAligned =
       sameCodeSet(result.excludedCodes, candidate.excluded_codes) && candidate.license_count === afterCount;
 
     if (alreadyAligned) {
-      if (candidate.rule_stamp === options.activeStamp) {
+      if (candidate.rule_stamp === applicable.stamp) {
         plan.alreadyCurrent += 1;
       } else {
-        plan.willStamp.push(toChange(candidate, result.excludedCodes, afterCount, true));
+        plan.willStamp.push(toChange(candidate, result.excludedCodes, afterCount, true, applicable.stamp));
       }
       continue;
     }
 
-    plan.willChange.push(toChange(candidate, result.excludedCodes, afterCount, false));
+    plan.willChange.push(toChange(candidate, result.excludedCodes, afterCount, false, applicable.stamp));
   }
 
   return plan;

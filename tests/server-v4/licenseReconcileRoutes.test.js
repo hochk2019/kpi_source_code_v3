@@ -80,6 +80,8 @@ describe("server-v4 POST /declarations/reconcile/preview", () => {
           afterCount: 1,
           stampOnly: false,
           overrodeManual: false,
+          // B3 (spec kpi-date-effective-scoring): mỗi thay đổi mang dấu của snapshot đã đối chiếu nó.
+          ruleStamp: STAMP,
         },
       ],
       willChange: 1,

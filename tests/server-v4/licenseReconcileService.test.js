@@ -317,7 +317,8 @@ describe('createImportLicenseRules', () => {
     const active = set('rule-v2', { applyFrom: '2026-11-01' });
     const rules = await createImportLicenseRules(reader({ version: 2, activeId: 'rule-v2', sets: [set('rule-v1'), active] })).load();
 
-    expect(rules).toEqual({ ruleSet: active, stamp: 'rule-v2@2026-12-01T03:00:00.000Z', applyFrom: '2026-11-01' });
+    // B3 (spec kpi-date-effective-scoring): loader trả kèm timeline — rỗng khi collection không có.
+    expect(rules).toEqual({ ruleSet: active, stamp: 'rule-v2@2026-12-01T03:00:00.000Z', applyFrom: '2026-11-01', timeline: [] });
   });
 
   it('activeId không khớp bộ nào: lấy bộ đầu tiên; applyFrom thiếu thì là chuỗi rỗng', async () => {

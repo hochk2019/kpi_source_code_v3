@@ -23,10 +23,20 @@ export function createImportLicenseRules(reader: Pick<KpiRulesAsyncReader, 'read
       if (!picked || !stamp) {
         return null;
       }
+      // Lịch áp dụng (design 5.4 spec kpi-date-effective-scoring): mỗi mốc gồm bản chụp quy tắc
+      // và dấu "<id>@<updatedAt>" của bản chụp. SQLite không ghi lịch nên mảng rỗng — như trước.
+      const timeline = (Array.isArray(collection.timeline) ? collection.timeline : [])
+        .filter((entry) => isRecord(entry) && isRecord(entry.rules))
+        .map((entry) => ({
+          entry: entry as unknown as import('../kpi-rules/kpiRulesStore.js').RuleTimelineEntry,
+          ruleSet: entry.rules as unknown as KpiRuleSet,
+          stamp: ruleStampOf(entry.rules),
+        }));
       return {
         ruleSet: picked as unknown as KpiRuleSet,
         stamp,
         applyFrom: typeof picked.applyFrom === 'string' ? picked.applyFrom : '',
+        timeline,
       };
     },
   };

@@ -179,7 +179,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
   `pnpm run typecheck:server-v4`.
 - Difficulty: medium.
 
-### [ ] B3 Licence reconcile picks the rules of the declaration date
+### [x] B3 Licence reconcile picks the rules of the declaration date
 
 - Requirements: R4, T11. Design: section 5.4.
 - Files: `server-v4/src/modules/declarations/licenseReconcileService.ts`, `licenseReconcilePlan.ts`,
