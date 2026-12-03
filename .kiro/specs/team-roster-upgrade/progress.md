@@ -4,7 +4,7 @@ Epic bead: `cng-2kqj`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## D1 - Nghiem thu API (commit se backfill)
+## D1 - Nghiem thu API (805954d)
 
 - Script: .cutover/accept-team-roster-api.mjs theo dung bang nghiem thu design muc 8 (29 checks).
 - Ket qua: ok: true HAI LAN lien tiep; counts truoc = sau tren 7 bang (teams/team_members/team_memberships/team_events/declarations/declaration_events/kpi_adjustments).
@@ -412,7 +412,7 @@ Commit: 4441649
 
 **Next:** D1 nghiem thu API.
 
-## D2 — Nghiem thu trinh duyet + UI review
+## D2 — Nghiem thu trinh duyet + UI review (af6c12e)
 
 **Done:** script `.cutover/accept-team-roster-ui.mjs` walk admin day du (them to, them nhan vien kem alias, chon truong to, chuyen to co preview, cho nghi, di lam lai, Can xu ly, Lich su, search, reload URL, nut Excel) + khach chi xem khong nut ghi, khong 401/403. Chup 18 anh 1440/1024/768/390 light+dark vao `.tmp/test-runs/d2-tr-*.png`, da mo xem tung anh. Review protocol skill UI section 11: 4 grep gates sach, focus-visible day du, khong duration>300ms ngoai dialog, Tailwind 4 tu boc hover trong media query.
 
