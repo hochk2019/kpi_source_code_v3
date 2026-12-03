@@ -225,7 +225,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
   `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`.
 - Difficulty: MEDIUM.
 
-### [ ] B5 Reports take person and team from the timeline
+### [x] B5 Reports take person and team from the timeline
 
 - Requirements: R6.1. Design: 5.5.
 - Files: `packages/domain/src/reportingLegacyMath.js`; new `tests/reportTeamTimeline.test.js`.

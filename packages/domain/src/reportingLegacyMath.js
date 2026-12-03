@@ -30,6 +30,8 @@ import { computeLicenseSnapshot } from "./licenseSummary.js";
 
 import { normalizeRuleTimeline, resolveRuleEntry, timelinePeriods } from "./ruleTimeline.js";
 
+import { buildTeamTimeline, lastDayOfMonth, resolveTeamMember } from "./teamTimeline.js";
+
 
 
 const UNASSIGNED_STAFF_KEY = "__unassigned_staff__";
@@ -805,6 +807,8 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
   const memberTeamMap = mapMemberNamesToTeams(sanitizedRoster);
 
+  const teamTimeline = buildTeamTimeline(sanitizedRoster);
+
 
 
   const preferMonthFirst = detectPreferredMonthFirst(rows);
@@ -1052,13 +1056,13 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
 
 
-    const staffKey = normalizeName(sanitized.nhan_vien);
+    const resolved = resolveTeamMember(teamTimeline, sanitized.nhan_vien, date);
 
-    const staffInfo = staffKey ? memberTeamMap.get(staffKey) : null;
+    const staffKey = resolved.known ? normalizeName(resolved.name) : normalizeName(sanitized.nhan_vien);
 
-    const staffName = staffInfo?.name || sanitized.nhan_vien || "Chưa gán";
+    const staffName = resolved.known ? resolved.name : (sanitized.nhan_vien || "Chưa gán");
 
-    const rosterTeam = staffInfo?.team;
+    const rosterTeam = resolved.known ? resolved.team : "";
 
     let teamName = sanitized.team;
 
@@ -1219,13 +1223,13 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
       const staffNameRaw = normalizeStr(adj.staffName) || 'Chưa gán';
 
-      const staffKey = normalizeName(staffNameRaw);
+      const resolved = resolveTeamMember(teamTimeline, staffNameRaw, lastDayOfMonth(candidateMonth));
 
-      const staffInfo = staffKey ? memberTeamMap.get(staffKey) : null;
+      const staffKey = resolved.known ? normalizeName(resolved.name) : normalizeName(staffNameRaw);
 
-      const staffName = staffInfo?.name || staffNameRaw;
+      const staffName = resolved.known ? resolved.name : staffNameRaw;
 
-      const rosterTeam = staffInfo?.team;
+      const rosterTeam = resolved.known ? resolved.team : "";
 
       let teamName = normalizeStr(adj.teamName) || '';
 

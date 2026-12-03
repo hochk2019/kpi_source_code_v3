@@ -248,4 +248,16 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
     --environment node --maxWorkers=2  ->  Test Files 2 passed (2) / Tests 21 passed (21)
   pnpm run typecheck:server-v4  ->  exit 0, khong loi
   pnpm run lint:server-v4  ->  exit 0, khong loi
-- Commit: B4_HASH
+- Commit: 76e4ce4
+
+## B5 — bao cao chon nguoi va to theo timeline (xong)
+
+Commit: B5_HASH
+
+- Test moi `tests/reportTeamTimeline.test.js` (4 test) qua `buildReportData` voi roster R cua design muc 3: to khai chia theo to cua ngay to khai (To 1 co 1, To 2 co 2); mot entry nhan vien duy nhat "Nguyen Thi Huong" gom ca alias "Huong NT" du 3 to khai; diem bo sung thang 11 roi vao To 1; diem bo sung thang 12 co team san "To 1" thi to da luu thang.
+- Implement dung 2 khoi cua design 5.5 trong `packages/domain/src/reportingLegacyMath.js`: them `buildTeamTimeline` ngay sau `memberTeamMap`; khoi declarations resolve qua `resolveTeamMember(teamTimeline, sanitized.nhan_vien, date)`; khoi adjustments resolve voi `lastDayOfMonth(candidateMonth)`.
+- Baseline truoc khi sua: 19/19 frontend (4 file) + 12/12 server (3 file) xanh.
+- Verify sau khi sua: 23/23 xanh (19 test cu giu nguyen + 4 test moi) va 12/12 server xanh — baseline khong doi mot test nao.
+- eslint 0 loi; 1 warning: `memberTeamMap` khong con ai doc (hai khoi vua sua la noi doc duy nhat). Design bao giu vi tuong code khac doc; giu nguyen theo dung chu task ("khong doi dong nao khac"), ghi nhan o day de task don dep sau quyet dinh.
+- Fixture adjustment trong test can `status: "approved"` — dung hanh vi that cua bao cao (chi adjustment da duyet moi tinh).
+

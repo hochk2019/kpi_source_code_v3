@@ -1,11 +1,10 @@
-## Handoff — SPEC team-roster-upgrade DANG TRIEN KHAI: A1-A5 + B1-B4 xong, dang den B5 (epic cng-2kqj)
+## Handoff — SPEC team-roster-upgrade DANG TRIEN KHAI: A1-A5 + B1-B5 xong, dang den B6 (epic cng-2kqj)
 
-- Done: viet spec `.kiro/specs/team-roster-upgrade/` (requirements, design, tasks 23 task A1-D3, mockup.html, progress.md) thay task 3.4 ui-refresh-2026. Lan da quyet L1-L6: chuyen to theo ngay, cho nghi thay vi xoa, truong to chi hien thi, so lieu thang, muc Can xu ly, ten goi khac. Truoc do trong phien: danh sach to khai dung dau phay thap phan (commit b07bcc9, bead cng-jsj7 dong).
-- Verify: khong co code moi; mockup da mo bang trinh duyet va xem anh (.tmp/team-before/mockup-1440.png); cac file/duong dan spec nhac toi da kiem ton tai; `pnpm bd:check` OK.
-- Risk: spec dung migration 020; spec ecus-operator-attribution (dang tam dung) van ghi 019 — phai doi thanh 021 truoc khi lam. Bao cao theo to se doi cach chon to (theo ngay to khai) — co cong chan: test bao cao hien co phai giu nguyen ket qua.
-- Decision: Lan chon thu tu: To doi (spec nay) -> Diem cong tru (3.6) ; ECUS va chot so (cng-1bj5) tam dung. Tu quyet ky thuat T1-T21 trong requirements muc 2; 6 quyet dinh co anh huong nguoi dung da bao Lan (T4, T13, T14, T15, T17, T21).
-- Cap nhat cung ngay: Lan duyet sau khi bam thu mockup.html (da thanh ban bam thu duoc), them L7: hien so lieu thang truoc canh thang nay. Prompt giao viec: .kiro/specs/team-roster-upgrade/handoff-prompt.md.
-- Next: task B5 - bao cao theo timeline. A1 xong (cng-2ldw), A2 xong (teamTimeline, cng-wipd), A3 xong (migration 020, cng-i108), A4 xong (teamRosterPlan, 19225e4), A5 xong (reconcile+overview, b07082c), B1 xong (reader document mo rong, 4db7454), B2 xong 2026-12-04 (command store: 37/37 test theo verify, typecheck+lint sach; da xac minh MST/auth tham chieu legacy id), B3 xong 2026-12-04 (duong ghi cu an toan: 44/44 test theo verify, typecheck+lint sach; probe to_regclass tren pool truoc transaction + catch loi = chua san sang), B4 xong 2026-12-04 (service+controller+routes: 21/21 test theo verify, typecheck+lint sach; zod parse trong controller de loi ra shape {ok:false}).
+- Done: B5 bao cao chon nguoi va to theo timeline — to khai va diem bo sung resolve qua teamTimeline theo ngay thay vi ban do tinh; 4 test moi trong tests/reportTeamTimeline.test.js xanh, baseline bao cao giu nguyen tung test.
+- Verify: 23/23 test frontend bao cao (19 baseline giu nguyen + 4 moi), 12/12 test server bao cao, eslint 0 loi cho file da sua.
+- Risk: memberTeamMap trong reportingLegacyMath.js gio la dead code (eslint warning, khong vuong cong vi 0 errors) — design bao giu vi tuong code khac doc, thuc te khong con ai doc; giu nguyen theo dung chu task, cho task don dep sau quyet dinh.
+- Decision: fixture adjustment cua test can status "approved" (bao cao chi tinh adjustment da duyet) — dung hanh vi that; baseline bao cao duoc chot bang cach chay truoc khi sua va doi chieu sau khi sua, khong test nao doi ket qua.
+- Next: task B6 - import dong dau to theo ngay. A1 xong (cng-2ldw), A2 xong (teamTimeline, cng-wipd), A3 xong (migration 020, cng-i108), A4 xong (teamRosterPlan, 19225e4), A5 xong (reconcile+overview, b07082c), B1 xong (reader document mo rong, 4db7454), B2 xong 2026-12-04 (command store, 8d280f8), B3 xong 2026-12-04 (duong ghi cu an toan, 27a972e), B4 xong 2026-12-04 (service+controller+routes, 76e4ce4), B5 xong 2026-12-04 (bao cao theo timeline, B5_HASH).
 
 ## Handoff — SPEC kpi-date-effective-scoring HOAN THANH (13/13, commit cuoi 2026-12-03)
 
