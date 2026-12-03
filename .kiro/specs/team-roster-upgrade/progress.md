@@ -263,7 +263,7 @@ Commit: 7501a4b
 
 ## B6 — import dong dau to theo ngay to khai, resolve alias (xong)
 
-Commit: B6_HASH
+Commit: ebfe90f
 
 - 4 hang cua bang design 5.6 xanh: ngay 2026-11-20 Huong o To 1, ngay 2026-12-05 o To 2 (lookup test); staff "huong nt" khong team duoc chuan hoa thanh "Nguyen Thi Huong" + To 2, staff "Nguoi la" team "To X" giu nguyen (plan test voi lookup stub co canonicalStaff).
 - `importAssigneeLookup.ts`: build timeline mot lan trong load(); resolve() sau resolveAssignee thay team bang team theo ngay khi resolveTeamMember biet nguoi do; them canonicalStaff(name, declaredAt) tra { name, team } (nguoi la tra rong).

@@ -4,7 +4,7 @@
 - Verify: 54/54 test hai file B6 xanh, typecheck:server-v4 exit 0.
 - Risk: normalizeTeamRoster tien to team- cho team id nhung khong anh xa lai memberships.teamId — du lieu that nhat quan vi ghi qua cung normalize; test viet moi de mac bay neu dung id tho (t1) trong fixture. memberTeamMap trong reportingLegacyMath.js van la dead code (dead theo design, cho don dep sau).
 - Decision: canonicalStaff khai bao optional trong type de stub test cu khong vo; dong co team san thi tuyet doi khong ghi de (ca khi canonical biet team khac).
-- Next: task C1 - API client, copy, pure models (bat dau nhom C giao dien; can kpi-ui-craft). A1 xong (cng-2ldw), A2 xong (cng-wipd), A3 xong (cng-i108), A4 xong (19225e4), A5 xong (b07082c), B1 xong (4db7454), B2 xong (8d280f8), B3 xong (27a972e), B4 xong (76e4ce4), B5 xong (7501a4b), B6 xong (B6_HASH).
+- Next: task C1 - API client, copy, pure models (bat dau nhom C giao dien; can kpi-ui-craft). A1 xong (cng-2ldw), A2 xong (cng-wipd), A3 xong (cng-i108), A4 xong (19225e4), A5 xong (b07082c), B1 xong (4db7454), B2 xong (8d280f8), B3 xong (27a972e), B4 xong (76e4ce4), B5 xong (7501a4b), B6 xong (ebfe90f).
 
 ## Handoff — SPEC kpi-date-effective-scoring HOAN THANH (13/13, commit cuoi 2026-12-03)
 
