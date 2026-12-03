@@ -292,16 +292,16 @@ export type TeamCommand =
 | `team_name_taken` | 409 | "Đã có tổ tên <tên>." |
 | `member_name_taken` | 409 | "Tên <tên> đang được dùng cho <tên chính> (<tổ>)." |
 | `member_departed` | 409 | "<tên> là nhân viên đã nghỉ từ dd/mm/yyyy. Hãy dùng “Cho đi làm lại”." |
-| `team_not_empty` | 409 | "Tổ <tên> còn <n> nhân viên. Chuyển họ sang tổ khác trước." |
-| `lead_not_in_team` | 409 | "Trưởng tổ phải là nhân viên đang ở tổ <tên>." |
-| `same_team` | 409 | "<tên> đã ở tổ <tổ> từ ngày đó." |
+| `team_not_empty` | 409 | "<tên tổ> còn <n> nhân viên. Chuyển họ sang tổ khác trước." |
+| `lead_not_in_team` | 409 | "Trưởng tổ phải là nhân viên đang ở <tên tổ>." |
+| `same_team` | 409 | "<tên> đã ở <tổ> từ ngày đó." |
 | `member_inactive` | 409 | "<tên> đã nghỉ. Hãy dùng “Cho đi làm lại”." |
 | `member_active` | 409 | "<tên> đang làm việc." |
 | `member_in_use` | 409 | "<tên> đã có dữ liệu trong hệ thống. Hãy dùng “Cho nghỉ”." |
 | `invalid_order` | 400 | "Danh sách tổ không khớp. Tải lại trang rồi thử lại." |
 | `no_change` | 409 | "Không có gì thay đổi." |
 
-Dates inside messages are dd/mm/yyyy.
+Dates inside messages are dd/mm/yyyy. Team names are written as stored and never prefixed with the word "tổ" (a team is usually called "Tổ 1", and "Xóa tổ Tổ 1" reads badly). In the message of the code for a taken team name, <tên> is the name of the existing team, not the text typed.
 
 ### 4.4 Events (`team_events.event_type`, payload)
 
@@ -623,7 +623,7 @@ the entry of the name key, for each alias key not yet in the map set the same `{
 
 Open `mockup.html` in a browser first; it is the target at 1440. Direction, tokens and primitives
 are those of the app (`src/App.css`, `src/components/ui`, `src/components/designSystem`); the
-mockup's own CSS is only an approximation and must not be copied.
+mockup's own CSS is only an approximation and must not be copied. The mockup is clickable with sample data (menus, dialogs, side panels); its JavaScript only illustrates the flows and must not be copied either: the rules are sections 4 and 6.
 
 ### 6.1 Layout, top to bottom (UI skill section 3)
 
@@ -702,11 +702,11 @@ Sentences come from `model/eventText.js` (pure):
 
 | Event | Sentence |
 |---|---|
-| `team_created` | "Thêm tổ <name>." |
-| `team_renamed` | "Đổi tên tổ <from> thành <to>." plus, when counts above 0, " Cập nhật <n> tờ khai, <m> điểm cộng trừ." |
-| `team_removed` | "Xóa tổ <name>." |
+| `team_created` | "Thêm tổ mới: <name>." |
+| `team_renamed` | "Đổi tên tổ: <from> thành <to>." plus, when counts above 0, " Cập nhật <n> tờ khai, <m> điểm cộng trừ." |
+| `team_removed` | "Xóa tổ: <name>." |
 | `teams_reordered` | "Sắp lại thứ tự tổ: <names joined with ', '>." |
-| `lead_changed` | to set: "<to> làm trưởng tổ <teamName>." / cleared: "<teamName> không còn trưởng tổ (trước là <from>)." |
+| `lead_changed` | to set: "<to> làm trưởng tổ của <teamName>." / cleared: "<teamName> không còn trưởng tổ (trước là <from>)." |
 | `member_added` | "Thêm <name> vào <teamName>." |
 | `member_updated` | one clause per change: "Đổi tên <from> thành <to>", "Tên gọi khác: <to or 'không có'>", "Ghi chú: <to or 'trống'>"; joined with "; ", ending "." and starting with "<name>: " when the name did not change |
 | `member_moved` | "Chuyển <name> từ <fromTeam> sang <toTeam> từ dd/mm/yyyy." plus " Cập nhật tổ trên <n> tờ khai." when above 0 |
@@ -729,13 +729,13 @@ button "Tải lại" that reloads the overview and keeps the dialog open.
 
 | Dialog | Fields | Text in the dialog | Submit / toast |
 |---|---|---|---|
-| Thêm tổ | "Tên tổ" | | "Thêm tổ" / "Đã thêm tổ <tên>." |
+| Thêm tổ | "Tên tổ" | | "Thêm tổ" / "Đã thêm <tên>." |
 | Đổi tên tổ | "Tên tổ" | "Tên mới sẽ thay tên cũ trên tờ khai, điểm cộng trừ và gán MST." | "Đổi tên tổ" / "Đã đổi tên tổ thành <tên>." |
-| Chọn trưởng tổ | radio list of the team's members and "Không có trưởng tổ" | "Trưởng tổ chỉ để hiển thị, không đổi quyền của tài khoản." | "Lưu trưởng tổ" / "Đã lưu trưởng tổ <tổ>." |
-| Xóa tổ | confirm (`useAppDialog().confirm`, destructive) | "Xóa tổ <tên>? Lịch sử của tổ vẫn được giữ." | "Xóa tổ" / "Đã xóa tổ <tên>." |
+| Chọn trưởng tổ | radio list of the team's members and "Không có trưởng tổ" | "Trưởng tổ chỉ để hiển thị, không đổi quyền của tài khoản." | "Lưu trưởng tổ" / "Đã lưu trưởng tổ của <tổ>." |
+| Xóa tổ | confirm (`useAppDialog().confirm`, destructive) | "Xóa <tên>? Lịch sử của tổ vẫn được giữ." | "Xóa tổ" / "Đã xóa <tên>." |
 | Thêm nhân viên | "Họ tên", "Tổ" (select), "Tên gọi khác" (up to 5 inputs, "Thêm tên gọi khác"), "Ghi chú" | under the alias field: "Cách viết khác của tên này trên tờ khai hoặc file Excel. Hệ thống coi là cùng một người." | "Thêm nhân viên" / "Đã thêm <tên> vào <tổ>." |
 | Sửa thông tin | the same without "Tổ" | when the name changes: "Tên cũ được giữ làm tên gọi khác để tờ khai cũ vẫn tính cho người này." | "Lưu thông tin" / "Đã lưu thông tin <tên>." |
-| Chuyển tổ | "Tổ mới" (select without the present team), "Chuyển từ ngày" (date, default today, max today), checkbox "Cập nhật tổ trên <n> tờ khai từ ngày này" (ticked; hidden when n is 0) | "Tờ khai trước ngày dd/mm/yyyy vẫn tính cho <tổ cũ>. Từ ngày này tính cho <tổ mới>."; when reviewed rows are skipped: "Giữ nguyên <m> tờ khai đã rà soát."; when the member is lead: "<tên> đang là trưởng tổ <tổ cũ>; tổ này sẽ chưa có trưởng tổ." | "Chuyển tổ" / "Đã chuyển <tên> sang <tổ mới> từ dd/mm/yyyy." |
+| Chuyển tổ | "Tổ mới" (select without the present team), "Chuyển từ ngày" (date, default today, max today), checkbox "Cập nhật tổ trên <n> tờ khai từ ngày này" (ticked; hidden when n is 0) | "Tờ khai trước ngày dd/mm/yyyy vẫn tính cho <tổ cũ>. Từ ngày này tính cho <tổ mới>."; when reviewed rows are skipped: "Giữ nguyên <m> tờ khai đã rà soát."; when the member is lead: "<tên> đang là trưởng tổ của <tổ cũ>; tổ này sẽ chưa có trưởng tổ." | "Chuyển tổ" / "Đã chuyển <tên> sang <tổ mới> từ dd/mm/yyyy." |
 | Cho nghỉ | "Nghỉ từ ngày" (date, default today, max today) | "<tên> sẽ không còn trong các danh sách chọn nhân viên. Lịch sử và điểm KPI cũ được giữ."; when MSTs are held: "Đang giữ <n> MST." with the link "Chuyển giao ở Gán MST"; when an account is visible: "Tài khoản <username> vẫn đăng nhập được. Khóa ở trang Tài khoản nếu cần." | "Cho nghỉ" (destructive style) / "Đã ghi nhận <tên> nghỉ từ dd/mm/yyyy." |
 | Cho đi làm lại | "Tổ" (select), "Đi làm lại từ ngày" (date, default today, min the leave day, max today) | | "Cho đi làm lại" / "Đã ghi nhận <tên> đi làm lại ở <tổ>." |
 | Xóa nhân viên | confirm, destructive | "Xóa hẳn <tên>? Chỉ xóa được người chưa có tờ khai, MST hay tài khoản. Người đã có dữ liệu thì dùng “Cho nghỉ”." | "Xóa nhân viên" / "Đã xóa <tên>." |

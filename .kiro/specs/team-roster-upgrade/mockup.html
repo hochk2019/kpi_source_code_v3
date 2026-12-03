@@ -2,148 +2,519 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>Bản phác: trang Tổ đội mới</title>
+<title>Bản xem trước: trang Tổ đội mới</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  /* Bản phác để Lan duyệt bố cục và câu chữ. Màu và cỡ chữ chỉ gần đúng; khi làm thật dùng token --ds-* của ứng dụng. */
+  /* Bản xem trước để Lan duyệt bố cục, câu chữ và luồng thao tác. Dữ liệu là ví dụ, không lưu.
+     Màu và cỡ chữ chỉ gần đúng; khi làm thật dùng token --ds-* và primitive của ứng dụng (design mục 6). */
   :root { --nav:#12263f; --bg:#f3f5f8; --surface:#fff; --line:#dfe4ea; --text:#17212b; --muted:#667382;
-          --accent:#b7791f; --accent-soft:#fbf3e2; --warn:#9a5b00; --danger:#b42318; }
+          --accent:#b7791f; --warn:#9a5b00; --danger:#b42318; --danger-soft:#fdecea; }
   * { box-sizing: border-box; }
   body { margin:0; font:14px/1.45 "Segoe UI", system-ui, sans-serif; color:var(--text); background:var(--bg); }
+  button, input, select, textarea { font:inherit; color:inherit; }
   .note { background:#fffbe6; border-bottom:1px solid #ecd98a; padding:8px 20px; font-size:13px; }
-  .app { display:grid; grid-template-columns:72px 1fr; min-height:620px; }
+  .app { display:grid; grid-template-columns:76px 1fr; min-height:calc(100vh - 38px); }
   .nav { background:var(--nav); color:#c9d3df; font-size:11px; text-align:center; padding-top:14px; }
   .nav div { padding:10px 4px; } .nav .on { background:#1f3a5c; color:#fff; border-radius:8px; margin:0 6px; }
-  .main { padding:0 20px 24px; }
+  .main { padding:0 20px 32px; min-width:0; }
   .top { display:flex; align-items:center; justify-content:space-between; height:56px; }
   h1 { font-size:20px; margin:0; font-weight:600; }
-  .strip { display:flex; border-top:1px solid var(--line); border-bottom:1px solid var(--line); background:var(--surface); }
-  .strip > * { padding:8px 18px; border-left:1px solid var(--line); } .strip > *:first-child { border-left:0; }
+  .strip { display:flex; flex-wrap:wrap; border-top:1px solid var(--line); border-bottom:1px solid var(--line); background:var(--surface); }
+  .strip > * { padding:8px 18px; border:0; border-left:1px solid var(--line); background:none; text-align:left; }
+  .strip > *:first-child { border-left:0; }
   .strip b { display:block; font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
   .strip span { font-size:12px; color:var(--muted); }
-  .strip .attention { margin-left:auto; border-left:0; text-align:right; color:var(--warn); }
-  .strip .attention b { color:var(--warn); }
-  .toolbar { display:flex; gap:8px; align-items:center; padding:12px 0; }
-  .toolbar input[type=search] { width:260px; height:34px; padding:0 10px; border:1px solid var(--line); border-radius:6px; }
-  .btn { height:34px; padding:0 12px; border:1px solid var(--line); border-radius:6px; background:var(--surface); font:inherit; }
+  .strip .link b { color:var(--accent); } .strip button { cursor:pointer; }
+  .strip .attention { margin-left:auto; border-left:0; text-align:right; }
+  .strip .attention b, .strip .attention span { color:var(--warn); }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 0; }
+  .toolbar input[type=search] { width:260px; height:34px; padding:0 10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); }
+  .btn { height:34px; padding:0 12px; border:1px solid var(--line); border-radius:6px; background:var(--surface); cursor:pointer; }
+  .btn:active { transform:scale(.97); }
   .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
-  .btn.danger { color:var(--danger); border-color:#f0c3bd; }
+  .btn.danger { background:var(--danger); border-color:var(--danger); color:#fff; font-weight:600; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  :focus-visible { outline:2px solid #2f6fed; outline-offset:2px; }
   .spacer { flex:1; }
-  table { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--line); }
-  th, td { padding:8px 12px; text-align:left; border-top:1px solid var(--line); height:38px; }
-  thead th { font-size:12px; font-weight:500; color:var(--muted); border-top:0; background:#fafbfc; }
+  .tablewrap { overflow-x:auto; border:1px solid var(--line); background:var(--surface); }
+  table { width:100%; border-collapse:collapse; min-width:980px; }
+  th, td { padding:7px 12px; text-align:left; border-top:1px solid var(--line); height:38px; }
+  thead th { font-size:12px; font-weight:500; color:var(--muted); border-top:0; background:#fafbfc; white-space:nowrap; }
   .num { text-align:right; font-variant-numeric:tabular-nums; }
   tr.group th { background:#f5f7fa; font-size:13px; font-weight:400; color:var(--muted); }
-  tr.group th strong { font-size:16px; font-weight:600; color:var(--text); margin-right:12px; }
-  .badge { font-size:11px; border:1px solid var(--line); border-radius:10px; padding:1px 7px; color:var(--muted); margin-left:6px; }
-  .alias { color:var(--muted); }
-  a { color:var(--accent); text-decoration:none; } .menu { color:var(--muted); text-align:center; width:40px; }
-  .warn { color:var(--warn); }
-  .more { display:grid; grid-template-columns:repeat(3, 1fr); gap:20px; padding:24px 20px 40px 92px; }
-  .more h2 { font-size:13px; font-weight:600; color:var(--muted); margin:0 0 8px; }
-  .dialog { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:18px; box-shadow:0 8px 24px rgba(16,24,40,.12); }
-  .dialog h3 { margin:0 0 12px; font-size:16px; }
-  .dialog label { display:block; font-size:12px; font-weight:500; margin:10px 0 4px; }
-  .dialog select, .dialog input[type=date] { width:100%; height:34px; border:1px solid var(--line); border-radius:6px; padding:0 8px; font:inherit; }
+  tr.group th strong { font-size:16px; font-weight:600; color:var(--text); margin-right:14px; }
+  tr.group th .gap { margin-left:16px; }
+  tbody tr:not(.group):hover td { background:#fafbfd; }
+  .badge { font-size:11px; border:1px solid var(--line); border-radius:10px; padding:1px 7px; color:var(--muted); margin-left:6px; white-space:nowrap; }
+  .muted { color:var(--muted); } .warn { color:var(--warn); }
+  .linkbtn { border:0; background:none; padding:0; color:var(--accent); cursor:pointer; text-align:inherit; }
+  .linkbtn:hover { text-decoration:underline; }
+  .iconbtn { width:30px; height:28px; border:0; background:none; border-radius:6px; cursor:pointer; color:var(--muted); font-size:18px; line-height:1; }
+  .iconbtn:hover { background:#eef1f5; }
+  .empty { padding:36px; text-align:center; color:var(--muted); }
+  .menu { position:absolute; z-index:40; min-width:210px; background:var(--surface); border:1px solid var(--line); border-radius:8px;
+          box-shadow:0 8px 24px rgba(16,24,40,.14); padding:4px; }
+  .menu button { display:block; width:100%; text-align:left; border:0; background:none; padding:7px 10px; border-radius:6px; cursor:pointer; }
+  .menu button:hover:not(:disabled) { background:#f1f4f8; } .menu button:disabled { color:#a9b2bd; cursor:not-allowed; }
+  .menu button.danger { color:var(--danger); } .menu hr { border:0; border-top:1px solid var(--line); margin:4px 0; }
+  .overlay { position:fixed; inset:0; background:rgba(16,24,40,.38); z-index:50; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .dialog { width:460px; max-width:100%; max-height:92vh; overflow:auto; background:var(--surface); border-radius:10px; padding:20px;
+            box-shadow:0 16px 40px rgba(16,24,40,.25); }
+  .dialog h2 { margin:0 0 4px; font-size:17px; }
+  .dialog label { display:block; font-size:12px; font-weight:500; margin:12px 0 4px; }
+  .dialog input[type=text], .dialog input[type=date], .dialog select, .dialog textarea {
+    width:100%; min-height:34px; border:1px solid var(--line); border-radius:6px; padding:5px 8px; background:#fff; }
   .dialog p { margin:10px 0 0; font-size:13px; color:var(--muted); }
-  .dialog .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
-  .panel h4 { margin:14px 0 4px; font-size:13px; } .panel li { margin:4px 0; } .panel ul { margin:0; padding-left:18px; }
+  .dialog .check { display:flex; gap:8px; align-items:flex-start; margin-top:12px; font-size:13px; font-weight:400; }
+  .dialog .radio { display:flex; gap:8px; align-items:center; font-weight:400; font-size:14px; margin:6px 0; }
+  .dialog .error { margin-top:12px; padding:8px 10px; border-radius:6px; background:var(--danger-soft); color:var(--danger); font-size:13px; }
+  .dialog .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; }
+  .panel { position:fixed; top:0; right:0; bottom:0; width:420px; max-width:100%; background:var(--surface); z-index:45;
+           box-shadow:-8px 0 30px rgba(16,24,40,.18); display:flex; flex-direction:column; }
+  .panel header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--line); }
+  .panel header h2 { margin:0; font-size:17px; } .panel .body { padding:6px 18px 18px; overflow:auto; flex:1; }
+  .panel footer { padding:12px 18px; border-top:1px solid var(--line); display:flex; gap:8px; flex-wrap:wrap; }
+  .panel h3 { font-size:13px; margin:16px 0 6px; } .panel ul { margin:0; padding-left:18px; } .panel li { margin:6px 0; }
+  .panel dl { margin:0; display:grid; grid-template-columns:120px 1fr; gap:4px 8px; } .panel dt { color:var(--muted); } .panel dd { margin:0; }
+  .panel .acts { display:flex; gap:14px; margin-top:2px; }
+  .history li { list-style:none; margin:0; padding:9px 0; border-bottom:1px solid var(--line); } .history { padding:0; }
+  .history small { color:var(--muted); display:block; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#17212b; color:#fff; padding:10px 16px;
+           border-radius:8px; z-index:60; font-size:13px; max-width:80vw; box-shadow:0 8px 24px rgba(16,24,40,.3); }
+  .statline { font-size:12px; color:var(--muted); margin-top:10px; }
 </style>
 </head>
 <body>
-<div class="note">Bản phác bố cục trang <b>Tổ đội</b> mới (màn hình 1440). Số liệu là ví dụ. Mỗi thao tác là một hộp thoại nhỏ và lưu ngay, không còn nút “Lưu thay đổi” cho cả trang.</div>
+<div class="note"><b>Bản xem trước trang Tổ đội mới.</b> Dữ liệu là ví dụ. Bấm thử được mọi nút, menu “⋯” và tên nhân viên; thay đổi chỉ nằm trên trang này, không lưu vào hệ thống. Tải lại trang để về ban đầu.</div>
 
 <div class="app">
-  <div class="nav">
+  <div class="nav" aria-hidden="true">
     <div>Báo cáo KPI</div><div>Tờ khai</div><div>Gán MST và Đại lý</div><div class="on">Tổ đội</div><div>Quy tắc KPI</div><div>Điểm cộng trừ</div>
   </div>
   <div class="main">
-    <div class="top"><h1>Tổ đội</h1><span style="color:var(--muted)">Quản trị viên</span></div>
-
-    <div class="strip">
-      <div><b>3</b><span>Tổ</span></div>
-      <div><b>16</b><span>Nhân viên</span></div>
-      <div><b>119</b><span>MST đang giữ</span></div>
-      <div><b><a href="#">1.240</a></b><span>Tờ khai tháng 12</span></div>
-      <div><b><a href="#">1.530,5</a></b><span>Điểm tháng 12</span></div>
-      <div class="attention"><b>4</b><span class="warn">Cần xử lý</span></div>
-    </div>
-
+    <div class="top"><h1>Tổ đội</h1><span class="muted">Quản trị viên</span></div>
+    <div class="strip" id="strip"></div>
     <div class="toolbar">
-      <input type="search" placeholder="Tìm nhân viên…">
-      <label><input type="checkbox"> Hiện người đã nghỉ (2)</label>
-      <button class="btn">Lịch sử</button>
-      <button class="btn">Xuất Excel</button>
+      <input type="search" id="q" placeholder="Tìm nhân viên…" aria-label="Tìm nhân viên">
+      <label><input type="checkbox" id="showLeft"> <span id="showLeftLabel"></span></label>
+      <button class="btn" id="btnHistory">Lịch sử</button>
+      <button class="btn" id="btnExcel">Xuất Excel</button>
       <span class="spacer"></span>
-      <button class="btn">Thêm tổ</button>
-      <button class="btn primary">Thêm nhân viên</button>
+      <button class="btn" id="btnAddTeam">Thêm tổ</button>
+      <button class="btn primary" id="btnAddMember">Thêm nhân viên</button>
     </div>
-
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr>
         <th>Nhân viên</th><th>Vào tổ từ</th><th class="num">MST đang giữ</th><th class="num">Tờ khai tháng này</th>
-        <th class="num">Điểm tháng này</th><th>Tài khoản</th><th>Ghi chú</th><th></th>
+        <th class="num">Điểm tháng này</th><th>Tài khoản</th><th>Ghi chú</th><th><span class="muted" style="font-weight:400">Thao tác</span></th>
       </tr></thead>
-      <tbody>
-        <tr class="group"><th colspan="2"><strong>Tổ 1</strong>Trưởng tổ: Nguyễn Thị Hương <span style="margin-left:16px">5 nhân viên</span></th>
-          <th class="num">44</th><th class="num">452</th><th class="num">561,0</th><th colspan="2"></th><th class="menu">⋯</th></tr>
-        <tr><td><a href="#">Nguyễn Thị Hương</a> <span class="alias">(Huong NT)</span><span class="badge">Trưởng tổ</span></td><td>Từ đầu</td>
-          <td class="num"><a href="#">27</a></td><td class="num"><a href="#">138</a></td><td class="num">171,5</td><td>huong.nt</td><td></td><td class="menu">⋯</td></tr>
-        <tr><td><a href="#">Trần Văn Minh</a></td><td>Từ đầu</td>
-          <td class="num"><a href="#">17</a></td><td class="num"><a href="#">96</a></td><td class="num">118,0</td><td class="alias">Chưa có</td><td>Phụ trách hàng xuất</td><td class="menu">⋯</td></tr>
-
-        <tr class="group"><th colspan="2"><strong>Tổ 2</strong><a href="#">Chọn trưởng tổ</a> <span style="margin-left:16px">5 nhân viên</span></th>
-          <th class="num">40</th><th class="num">410</th><th class="num">498,5</th><th colspan="2"></th><th class="menu">⋯</th></tr>
-        <tr><td><a href="#">Lê Thu Hằng</a></td><td>01/12/2026</td>
-          <td class="num"><a href="#">12</a></td><td class="num"><a href="#">61</a></td><td class="num">74,0</td><td>hang.lt</td><td></td><td class="menu">⋯</td></tr>
-        <tr><td><a href="#">Phạm Quốc Tuấn</a></td><td>Từ đầu</td>
-          <td class="num"><a href="#">21</a></td><td class="num"><a href="#">120</a></td><td class="num">149,5</td><td>tuan.pq</td><td></td><td class="menu">⋯</td></tr>
-
-        <tr class="group"><th colspan="2"><strong>Đã nghỉ</strong>2 người</th><th colspan="6"></th></tr>
-        <tr><td><a href="#">Vũ Bảo</a></td><td>Nghỉ từ 01/10/2026</td>
-          <td class="num warn">3</td><td class="num">0</td><td class="num">0,0</td><td class="alias">Chưa có</td><td>Tổ cuối: Tổ 1</td><td class="menu">⋯</td></tr>
-      </tbody>
-    </table>
-    <p style="color:var(--muted);font-size:12px">Bấm tên để mở chi tiết (các tổ đã qua, MST đang giữ, số liệu tháng). Bấm ⋯ ở dòng nhân viên: Sửa thông tin, Chuyển tổ, Đặt làm trưởng tổ, Cho nghỉ, Xóa. Bấm ⋯ ở dòng tổ: Thêm nhân viên vào tổ này, Đổi tên tổ, Chọn trưởng tổ, Đưa lên, Đưa xuống, Xóa tổ.</p>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <p class="statline">Bấm tên nhân viên để xem chi tiết. Bấm “⋯” ở dòng nhân viên hoặc dòng tổ để thao tác.</p>
   </div>
 </div>
+<div id="layer"></div>
 
-<div class="more">
-  <div>
-    <h2>Hộp thoại “Chuyển tổ”</h2>
-    <div class="dialog">
-      <h3>Chuyển tổ: Lê Thu Hằng</h3>
-      <label>Tổ mới</label><select><option>Tổ 2</option></select>
-      <label>Chuyển từ ngày</label><input type="date" value="2026-12-01">
-      <p>Tờ khai trước ngày 01/12/2026 vẫn tính cho Tổ 1. Từ ngày này tính cho Tổ 2.</p>
-      <p><label style="display:inline;font-weight:400"><input type="checkbox" checked> Cập nhật tổ trên 7 tờ khai từ ngày này</label></p>
-      <p>Giữ nguyên 2 tờ khai đã rà soát.</p>
-      <div class="actions"><button class="btn">Hủy</button><button class="btn primary">Chuyển tổ</button></div>
-    </div>
-  </div>
-  <div>
-    <h2>Hộp thoại “Cho nghỉ”</h2>
-    <div class="dialog">
-      <h3>Cho nghỉ: Vũ Bảo</h3>
-      <label>Nghỉ từ ngày</label><input type="date" value="2026-10-01">
-      <p>Vũ Bảo sẽ không còn trong các danh sách chọn nhân viên. Lịch sử và điểm KPI cũ được giữ.</p>
-      <p class="warn">Đang giữ 3 MST. <a href="#">Chuyển giao ở Gán MST</a></p>
-      <div class="actions"><button class="btn">Hủy</button><button class="btn danger">Cho nghỉ</button></div>
-    </div>
-  </div>
-  <div>
-    <h2>Bảng bên “Cần xử lý”</h2>
-    <div class="dialog panel">
-      <h3>Cần xử lý</h3>
-      <h4>Tên trên tờ khai chưa thuộc tổ nào</h4>
-      <ul><li>Linh: 5 tờ khai, gần nhất 20/11/2026<br><a href="#">Thêm vào tổ</a> <a href="#" style="margin-left:12px">Gộp vào nhân viên</a></li>
-          <li>Hà Bé: 1 tờ khai, gần nhất 12/11/2026<br><a href="#">Thêm vào tổ</a> <a href="#" style="margin-left:12px">Gộp vào nhân viên</a></li></ul>
-      <h4>MST của người đã nghỉ</h4>
-      <ul><li>Vũ Bảo: 3 MST<br><a href="#">Chuyển giao ở Gán MST</a></li></ul>
-      <h4>Tổ chưa có trưởng tổ</h4>
-      <ul><li>Tổ 2<br><a href="#">Chọn trưởng tổ</a></li></ul>
-    </div>
-  </div>
-</div>
+<script>
+// ---------- dữ liệu ví dụ ----------
+const pad = (n) => String(n).padStart(2, '0');
+const now = new Date();
+const TODAY = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+const MONTH = now.getMonth() + 1;
+const fmt = (ymd) => (ymd ? ymd.slice(8, 10) + '/' + ymd.slice(5, 7) + '/' + ymd.slice(0, 4) : '');
+const nf = (n) => Number(n).toLocaleString('vi-VN');
+const nf1 = (n) => Number(n).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const keyOf = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const dayBefore = (ymd) => { const d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+let seq = 100;
+const M = (name, teamId, mst, decls, kpi, extra = {}) => ({ id: 'm' + (seq++), name, teamId, mst, decls, kpi, aliases: [], notes: '', account: '', active: true, leftOn: null,
+  periods: [{ teamId, from: null, to: null }], ...extra });
+
+const state = {
+  teams: [ { id: 't1', name: 'Tổ 1', leadId: null }, { id: 't2', name: 'Tổ 2', leadId: null }, { id: 't3', name: 'Tổ 3', leadId: null } ],
+  members: [
+    M('Nguyễn Thị Hương', 't1', 27, 138, 171.5, { aliases: ['Huong NT'], account: 'huong.nt' }),
+    M('Trần Văn Minh', 't1', 17, 96, 118, { notes: 'Phụ trách hàng xuất' }),
+    M('Phạm Thị Hạnh', 't1', 12, 88, 104.5, { account: 'hanh.pt' }),
+    M('Đỗ Quốc Bảo', 't1', 9, 70, 92, { account: 'bao.dq' }),
+    M('Hà Thị Bé', 't1', 8, 60, 75, { aliases: ['Hà Bé'], account: 'be.ht' }),
+    M('Phạm Quốc Tuấn', 't2', 21, 120, 149.5, { account: 'tuan.pq' }),
+    M('Lê Thu Hằng', 't2', 12, 61, 74, { account: 'hang.lt', periods: [{ teamId: 't1', from: null, to: '2026-10-31' }, { teamId: 't2', from: '2026-11-01', to: null }] }),
+    M('Nguyễn Văn Hòa', 't2', 10, 95, 110, { account: 'hoa.nv' }),
+    M('Trần Thị Thu', 't2', 9, 80, 95.5, { account: 'thu.tt' }),
+    M('Vũ Thị Huyền', 't2', 7, 54, 69.5),
+    M('Nguyễn Văn Học', 't3', 22, 130, 160, { account: 'hoc.nv' }),
+    M('Lê Văn Thanh', 't3', 11, 85, 99, { account: 'thanh.lv' }),
+    M('Phạm Gia Huy', 't3', 9, 72, 88.5, { account: 'huy.pg' }),
+    M('Đặng Thùy Linh', 't3', 8, 66, 80, { account: 'linh.dt' }),
+    M('Hoàng Thị Thảo', 't3', 6, 50, 61.5, { account: 'thao.ht' }),
+    M('Bùi Việt Hưng', 't3', 5, 43, 55),
+    M('Vũ Bảo', 't1', 3, 0, 0, { active: false, leftOn: '2026-10-01', periods: [{ teamId: 't1', from: null, to: '2026-09-30' }] }),
+    M('Ngô Thị Lan', 't3', 0, 0, 0, { active: false, leftOn: '2026-08-15', periods: [{ teamId: 't3', from: null, to: '2026-08-14' }] }),
+  ],
+  unknown: [ { name: 'Linh', decls: 5, last: '2026-11-20' }, { name: 'Thanh Tú', decls: 2, last: '2026-11-12' } ],
+  events: [
+    { text: 'Chuyển Lê Thu Hằng từ Tổ 1 sang Tổ 2 từ 01/11/2026. Cập nhật tổ trên 58 tờ khai.', who: 'admin', at: '09:12 01/11/2026' },
+    { text: 'Vũ Bảo (Tổ 1) nghỉ từ 01/10/2026.', who: 'admin', at: '16:40 30/09/2026' },
+  ],
+  q: '', showLeft: false,
+};
+state.teams[0].leadId = state.members[0].id; state.teams[2].leadId = state.members[10].id;
+
+const team = (id) => state.teams.find((t) => t.id === id);
+const member = (id) => state.members.find((m) => m.id === id);
+const activeOf = (teamId) => state.members.filter((m) => m.active && m.teamId === teamId).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+const stamp = () => pad(new Date().getHours()) + ':' + pad(new Date().getMinutes()) + ' ' + fmt(TODAY);
+const log = (text) => state.events.unshift({ text, who: 'admin', at: stamp() });
+const joined = (m) => { const p = m.periods[m.periods.length - 1]; return p && p.from ? fmt(p.from) : 'Từ đầu'; };
+
+// ---------- vẽ trang ----------
+function render() {
+  const act = state.members.filter((m) => m.active);
+  const sum = (f) => act.reduce((s, m) => s + f(m), 0);
+  const attention = attentionCount();
+  document.getElementById('strip').innerHTML =
+    '<div><b>' + state.teams.length + '</b><span>Tổ</span></div>' +
+    '<div><b>' + act.length + '</b><span>Nhân viên</span></div>' +
+    '<div><b>' + nf(sum((m) => m.mst)) + '</b><span>MST đang giữ</span></div>' +
+    '<button class="link" data-go="báo cáo Theo tổ đội"><b>' + nf(sum((m) => m.decls)) + '</b><span>Tờ khai tháng ' + MONTH + '</span></button>' +
+    '<button class="link" data-go="báo cáo Theo tổ đội"><b>' + nf1(sum((m) => m.kpi)) + '</b><span>Điểm tháng ' + MONTH + '</span></button>' +
+    (attention ? '<button class="attention" id="btnAttention"><b>' + attention + '</b><span>Cần xử lý</span></button>' : '');
+  const left = state.members.filter((m) => !m.active);
+  document.getElementById('showLeftLabel').textContent = 'Hiện người đã nghỉ (' + left.length + ')';
+
+  const q = keyOf(state.q);
+  const match = (m) => !q || keyOf(m.name).includes(q) || m.aliases.some((a) => keyOf(a).includes(q));
+  let html = '';
+  for (const t of state.teams) {
+    const all = activeOf(t.id); const rows = all.filter(match);
+    if (q && !rows.length) continue;
+    const lead = t.leadId ? member(t.leadId) : null;
+    html += '<tr class="group"><th colspan="2"><strong>' + esc(t.name) + '</strong>' +
+      (lead ? 'Trưởng tổ: ' + esc(lead.name) : '<button class="linkbtn" data-act="lead" data-team="' + t.id + '">Chọn trưởng tổ</button>') +
+      '<span class="gap">' + all.length + ' nhân viên</span></th>' +
+      '<th class="num">' + nf(all.reduce((s, m) => s + m.mst, 0)) + '</th><th class="num">' + nf(all.reduce((s, m) => s + m.decls, 0)) + '</th>' +
+      '<th class="num">' + nf1(all.reduce((s, m) => s + m.kpi, 0)) + '</th><th colspan="2"></th>' +
+      '<th><button class="iconbtn" data-teammenu="' + t.id + '" aria-label="Thao tác với ' + esc(t.name) + '">⋯</button></th></tr>';
+    for (const m of rows) html += memberRow(m, t);
+  }
+  if (state.showLeft) {
+    const rows = left.filter(match);
+    if (rows.length) {
+      html += '<tr class="group"><th colspan="8"><strong>Đã nghỉ</strong>' + rows.length + ' người</th></tr>';
+      for (const m of rows) html += '<tr><td><button class="linkbtn" data-open="' + m.id + '">' + esc(m.name) + '</button></td>' +
+        '<td>Nghỉ từ ' + fmt(m.leftOn) + '</td><td class="num ' + (m.mst ? 'warn' : '') + '">' + nf(m.mst) + '</td><td class="num">0</td><td class="num">0,0</td>' +
+        '<td class="muted">' + (m.account || 'Chưa có') + '</td><td>Tổ cuối: ' + esc(team(m.teamId)?.name || '') + '</td>' +
+        '<td><button class="iconbtn" data-leftmenu="' + m.id + '" aria-label="Thao tác với ' + esc(m.name) + '">⋯</button></td></tr>';
+    }
+  }
+  if (!html) html = state.teams.length
+    ? '<tr><td colspan="8" class="empty">Không tìm thấy nhân viên nào khớp “' + esc(state.q) + '”.<br><br><button class="btn" id="clearQ">Xóa tìm kiếm</button></td></tr>'
+    : '<tr><td colspan="8" class="empty">Chưa có tổ nào.<br><br><button class="btn primary" data-act="addTeam">Thêm tổ</button></td></tr>';
+  document.getElementById('rows').innerHTML = html;
+}
+function memberRow(m, t) {
+  return '<tr><td><button class="linkbtn" data-open="' + m.id + '">' + esc(m.name) + '</button>' +
+    (m.aliases.length ? ' <span class="muted">(' + esc(m.aliases.join(', ')) + ')</span>' : '') +
+    (t.leadId === m.id ? '<span class="badge">Trưởng tổ</span>' : '') + '</td>' +
+    '<td>' + joined(m) + '</td>' +
+    '<td class="num"><button class="linkbtn" data-go="trang Gán MST, lọc theo ' + esc(m.name) + '">' + nf(m.mst) + '</button></td>' +
+    '<td class="num"><button class="linkbtn" data-go="báo cáo Theo nhân viên của ' + esc(m.name) + '">' + nf(m.decls) + '</button></td>' +
+    '<td class="num">' + nf1(m.kpi) + '</td>' +
+    '<td>' + (m.account ? esc(m.account) : '<span class="muted">Chưa có</span>') + '</td>' +
+    '<td title="' + esc(m.notes) + '">' + esc(m.notes) + '</td>' +
+    '<td><button class="iconbtn" data-membermenu="' + m.id + '" aria-label="Thao tác với ' + esc(m.name) + '">⋯</button></td></tr>';
+}
+
+// ---------- lớp nổi: thông báo, menu, hộp thoại, bảng bên ----------
+const layer = document.getElementById('layer');
+let toastTimer;
+function toast(text) {
+  document.querySelector('.toast')?.remove();
+  const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = text;
+  document.body.appendChild(el); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.remove(), 4200);
+}
+function closeMenu() { document.querySelector('.menu')?.remove(); }
+function openMenu(anchor, items) {
+  closeMenu();
+  const el = document.createElement('div'); el.className = 'menu'; el.setAttribute('role', 'menu');
+  for (const it of items) {
+    if (it === '-') { el.appendChild(document.createElement('hr')); continue; }
+    const b = document.createElement('button'); b.textContent = it.label; b.setAttribute('role', 'menuitem');
+    if (it.danger) b.className = 'danger'; if (it.disabled) b.disabled = true;
+    b.onclick = () => { closeMenu(); it.run(); }; el.appendChild(b);
+  }
+  document.body.appendChild(el);
+  const r = anchor.getBoundingClientRect();
+  el.style.top = (window.scrollY + r.bottom + 4) + 'px';
+  el.style.left = Math.max(8, window.scrollX + r.right - el.offsetWidth) + 'px';
+  el.querySelector('button:not(:disabled)')?.focus();
+}
+function closeDialog() { document.querySelector('.overlay')?.remove(); }
+// onSubmit trả về câu lỗi (chuỗi) để hiện trong hộp thoại, hoặc null khi xong.
+function openDialog({ title, body, submit, danger, onSubmit, onReady }) {
+  closeDialog();
+  const ov = document.createElement('div'); ov.className = 'overlay';
+  ov.innerHTML = '<form class="dialog" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><h2>' + esc(title) + '</h2>' + body +
+    '<div class="error" role="alert" hidden></div><div class="actions"><button type="button" class="btn" data-cancel>Hủy</button>' +
+    '<button type="submit" class="btn ' + (danger ? 'danger' : 'primary') + '">' + esc(submit) + '</button></div></form>';
+  layer.appendChild(ov);
+  const form = ov.querySelector('form'); const err = ov.querySelector('.error');
+  ov.querySelector('[data-cancel]').onclick = closeDialog;
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) closeDialog(); });
+  form.onsubmit = (e) => { e.preventDefault(); const msg = onSubmit(form); if (msg) { err.textContent = msg; err.hidden = false; } else closeDialog(); };
+  onReady?.(form);
+  (form.querySelector('input:not([type=checkbox]):not([type=radio]), select, textarea') || form.querySelector('button[type=submit]')).focus();
+}
+function closePanel() { document.querySelector('.panel')?.remove(); }
+function openPanel(title, bodyHtml, footerHtml) {
+  closePanel();
+  const el = document.createElement('aside'); el.className = 'panel'; el.setAttribute('aria-label', title);
+  el.innerHTML = '<header><h2>' + esc(title) + '</h2><button class="iconbtn" data-closepanel aria-label="Đóng">×</button></header>' +
+    '<div class="body">' + bodyHtml + '</div>' + (footerHtml ? '<footer>' + footerHtml + '</footer>' : '');
+  layer.appendChild(el); el.querySelector('[data-closepanel]').focus();
+}
+
+// ---------- luật kiểm tra (rút gọn từ design mục 4) ----------
+function nameTaken(name, exceptId) {
+  const k = keyOf(name);
+  for (const m of state.members) {
+    if (m.id === exceptId) continue;
+    if (m.active && (keyOf(m.name) === k || m.aliases.some((a) => keyOf(a) === k)))
+      return 'Tên ' + name + ' đang được dùng cho ' + m.name + ' (' + team(m.teamId).name + ').';
+    if (!m.active && keyOf(m.name) === k) return name + ' là nhân viên đã nghỉ từ ' + fmt(m.leftOn) + '. Hãy dùng “Cho đi làm lại”.';
+  }
+  return null;
+}
+const teamOptions = (selected, exceptId) => state.teams.filter((t) => t.id !== exceptId)
+  .map((t) => '<option value="' + t.id + '"' + (t.id === selected ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('');
+const aliasInputs = (list) => { let h = ''; for (let i = 0; i < Math.max(1, list.length); i++) h += '<input type="text" name="alias" value="' + esc(list[i] || '') + '" style="margin-bottom:6px" aria-label="Tên gọi khác">'; return h; };
+const readAliases = (form, name) => { const seen = new Set([keyOf(name)]); const out = [];
+  form.querySelectorAll('[name=alias]').forEach((i) => { const v = i.value.replace(/\s+/g, ' ').trim(); const k = keyOf(v); if (v && !seen.has(k)) { seen.add(k); out.push(v); } }); return out.slice(0, 5); };
+function clearLeadOf(m) { for (const t of state.teams) if (t.leadId === m.id) { t.leadId = null; log(t.name + ' không còn trưởng tổ (trước là ' + m.name + ').'); } }
+// Số tờ khai ví dụ cho phần xem trước của hộp thoại Chuyển tổ.
+function sampleDecls(m, from) { const days = Math.max(0, Math.round((new Date(TODAY) - new Date(from)) / 864e5) + 1); return Math.round(m.decls * days / 30); }
+
+// ---------- hộp thoại ----------
+function teamDialog(t) {
+  openDialog({ title: t ? 'Đổi tên tổ' : 'Thêm tổ', submit: t ? 'Đổi tên tổ' : 'Thêm tổ',
+    body: '<label for="tn">Tên tổ</label><input type="text" id="tn" name="name" value="' + esc(t?.name || '') + '">' +
+      (t ? '<p>Tên mới sẽ thay tên cũ trên tờ khai, điểm cộng trừ và gán MST.</p>' : ''),
+    onSubmit(form) {
+      const name = form.name.value.replace(/\s+/g, ' ').trim();
+      if (!name || name.length > 80) return 'Tên không được để trống và dài tối đa 80 ký tự.';
+      if (state.teams.some((x) => x !== t && keyOf(x.name) === keyOf(name))) { const dup = state.teams.find((x) => x !== t && keyOf(x.name) === keyOf(name)); return 'Đã có tổ tên ' + dup.name + '.'; }
+      if (t) { if (t.name === name) return 'Không có gì thay đổi.'; log('Đổi tên tổ: ' + t.name + ' thành ' + name + '.'); t.name = name; toast('Đã đổi tên tổ thành ' + name + '.'); }
+      else { state.teams.push({ id: 't' + (seq++), name, leadId: null }); log('Thêm tổ mới: ' + name + '.'); toast('Đã thêm ' + name + '.'); }
+      render(); return null;
+    } });
+}
+function leadDialog(t) {
+  const list = activeOf(t.id);
+  openDialog({ title: 'Chọn trưởng tổ: ' + t.name, submit: 'Lưu trưởng tổ',
+    body: list.map((m) => '<label class="radio"><input type="radio" name="lead" value="' + m.id + '"' + (t.leadId === m.id ? ' checked' : '') + '> ' + esc(m.name) + '</label>').join('') +
+      '<label class="radio"><input type="radio" name="lead" value=""' + (t.leadId ? '' : ' checked') + '> Không có trưởng tổ</label>' +
+      '<p>Trưởng tổ chỉ để hiển thị, không đổi quyền của tài khoản.</p>',
+    onSubmit(form) { setLead(t, form.lead.value || null); return null; } });
+}
+function setLead(t, id) {
+  const before = t.leadId ? member(t.leadId).name : ''; t.leadId = id;
+  log(id ? member(id).name + ' làm trưởng tổ của ' + t.name + '.' : t.name + ' không còn trưởng tổ (trước là ' + before + ').');
+  toast('Đã lưu trưởng tổ của ' + t.name + '.'); render();
+}
+function memberDialog(m, preset = {}) {
+  const editing = Boolean(m);
+  openDialog({ title: editing ? 'Sửa thông tin: ' + m.name : 'Thêm nhân viên', submit: editing ? 'Lưu thông tin' : 'Thêm nhân viên',
+    body: '<label for="mn">Họ tên</label><input type="text" id="mn" name="name" value="' + esc(m?.name || preset.name || '') + '">' +
+      (editing ? '<p id="renameNote" hidden>Tên cũ được giữ làm tên gọi khác để tờ khai cũ vẫn tính cho người này.</p>'
+               : '<label for="mt">Tổ</label><select id="mt" name="team">' + teamOptions(preset.teamId || state.teams[0]?.id) + '</select>') +
+      '<label>Tên gọi khác</label><div id="aliases">' + aliasInputs(m?.aliases || []) + '</div>' +
+      '<button type="button" class="linkbtn" id="addAlias">Thêm tên gọi khác</button>' +
+      '<p>Cách viết khác của tên này trên tờ khai hoặc file Excel. Hệ thống coi là cùng một người.</p>' +
+      '<label for="mo">Ghi chú</label><textarea id="mo" name="notes" rows="2">' + esc(m?.notes || '') + '</textarea>',
+    onReady(form) {
+      form.querySelector('#addAlias').onclick = () => { const box = form.querySelector('#aliases');
+        if (box.children.length >= 5) return; box.insertAdjacentHTML('beforeend', aliasInputs([''])); box.lastElementChild.focus();
+        if (box.children.length >= 5) form.querySelector('#addAlias').hidden = true; };
+      if (editing) form.name.oninput = () => { form.querySelector('#renameNote').hidden = keyOf(form.name.value) === keyOf(m.name); };
+    },
+    onSubmit(form) {
+      const name = form.name.value.replace(/\s+/g, ' ').trim();
+      if (!name || name.length > 80) return 'Tên không được để trống và dài tối đa 80 ký tự.';
+      if (form.notes.value.length > 300) return 'Ghi chú dài tối đa 300 ký tự.';
+      const taken = nameTaken(name, m?.id); if (taken) return taken;
+      let aliases = readAliases(form, name);
+      for (const a of aliases) { const t2 = nameTaken(a, m?.id); if (t2) return t2; }
+      if (editing) {
+        if (keyOf(name) !== keyOf(m.name) && !aliases.some((a) => keyOf(a) === keyOf(m.name))) aliases = [m.name, ...aliases].slice(0, 5);
+        if (name !== m.name) log('Đổi tên ' + m.name + ' thành ' + name + '.'); else log(name + ': cập nhật tên gọi khác, ghi chú.');
+        m.name = name; m.aliases = aliases; m.notes = form.notes.value.trim(); toast('Đã lưu thông tin ' + name + '.');
+      } else {
+        if (!state.teams.length) return 'Chưa có tổ nào. Hãy thêm tổ trước.';
+        const t = team(form.team.value);
+        state.members.push(M(name, t.id, 0, preset.decls || 0, 0, { aliases, notes: form.notes.value.trim() }));
+        log('Thêm ' + name + ' vào ' + t.name + '.'); toast('Đã thêm ' + name + ' vào ' + t.name + '.');
+        if (preset.unknown) state.unknown = state.unknown.filter((u) => u !== preset.unknown);
+      }
+      render(); refreshPanel(); return null;
+    } });
+}
+function moveDialog(m) {
+  const from = team(m.teamId); const isLead = state.teams.some((t) => t.leadId === m.id);
+  if (state.teams.length < 2) { toast('Cần có ít nhất hai tổ để chuyển.'); return; }
+  openDialog({ title: 'Chuyển tổ: ' + m.name, submit: 'Chuyển tổ',
+    body: '<label for="mvt">Tổ mới</label><select id="mvt" name="team">' + teamOptions(null, m.teamId) + '</select>' +
+      '<label for="mvd">Chuyển từ ngày</label><input type="date" id="mvd" name="from" value="' + TODAY + '" max="' + TODAY + '">' +
+      '<p id="mvText"></p><label class="check" id="mvCheckWrap"><input type="checkbox" name="restamp" checked> <span id="mvCheck"></span></label>' +
+      '<p id="mvSkip"></p>' + (isLead ? '<p class="warn">' + esc(m.name) + ' đang là trưởng tổ của ' + esc(from.name) + '; tổ này sẽ chưa có trưởng tổ.</p>' : ''),
+    onReady(form) {
+      const update = () => { const to = team(form.team.value); const d = form.from.value; const n = d ? sampleDecls(m, d) : 0;
+        form.querySelector('#mvText').textContent = d ? 'Tờ khai trước ngày ' + fmt(d) + ' vẫn tính cho ' + from.name + '. Từ ngày này tính cho ' + to.name + '.' : '';
+        form.querySelector('#mvCheckWrap').hidden = n === 0; form.querySelector('#mvCheck').textContent = 'Cập nhật tổ trên ' + n + ' tờ khai từ ngày này';
+        form.querySelector('#mvSkip').textContent = n > 5 ? 'Giữ nguyên 2 tờ khai đã rà soát.' : ''; form.dataset.n = n; };
+      form.team.onchange = update; form.from.oninput = update; update();
+    },
+    onSubmit(form) {
+      const d = form.from.value; if (!d) return 'Ngày không hợp lệ.';
+      if (d > TODAY) return 'Chưa hỗ trợ ngày trong tương lai. Hãy thực hiện vào đúng ngày đó.';
+      const to = team(form.team.value); const n = Number(form.dataset.n) || 0; const restamp = form.restamp.checked && n > 0;
+      m.periods = m.periods.filter((p) => !(p.from && p.from >= d));
+      const last = m.periods[m.periods.length - 1]; if (last && (!last.to || last.to >= d)) last.to = dayBefore(d);
+      m.periods.push({ teamId: to.id, from: d, to: null });
+      clearLeadOf(m); m.teamId = to.id;
+      log('Chuyển ' + m.name + ' từ ' + from.name + ' sang ' + to.name + ' từ ' + fmt(d) + '.' + (restamp ? ' Cập nhật tổ trên ' + n + ' tờ khai.' : ''));
+      toast('Đã chuyển ' + m.name + ' sang ' + to.name + ' từ ' + fmt(d) + '.'); render(); refreshPanel(); return null;
+    } });
+}
+function leaveDialog(m) {
+  openDialog({ title: 'Cho nghỉ: ' + m.name, submit: 'Cho nghỉ', danger: true,
+    body: '<label for="lvd">Nghỉ từ ngày</label><input type="date" id="lvd" name="from" value="' + TODAY + '" max="' + TODAY + '">' +
+      '<p>' + esc(m.name) + ' sẽ không còn trong các danh sách chọn nhân viên. Lịch sử và điểm KPI cũ được giữ.</p>' +
+      (m.mst ? '<p class="warn">Đang giữ ' + m.mst + ' MST. <button type="button" class="linkbtn" data-go="trang Gán MST, lọc theo ' + esc(m.name) + '">Chuyển giao ở Gán MST</button></p>' : '') +
+      (m.account ? '<p>Tài khoản ' + esc(m.account) + ' vẫn đăng nhập được. Khóa ở trang Tài khoản nếu cần.</p>' : ''),
+    onSubmit(form) {
+      const d = form.from.value; if (!d) return 'Ngày không hợp lệ.';
+      if (d > TODAY) return 'Chưa hỗ trợ ngày trong tương lai. Hãy thực hiện vào đúng ngày đó.';
+      const open = m.periods[m.periods.length - 1];
+      if (open.from && d <= open.from) return 'Ngày nghỉ phải sau ngày vào tổ (' + fmt(open.from) + ').';
+      open.to = dayBefore(d); const t = team(m.teamId); clearLeadOf(m); m.active = false; m.leftOn = d; m.decls = 0; m.kpi = 0;
+      log(m.name + ' (' + t.name + ') nghỉ từ ' + fmt(d) + '.'); toast('Đã ghi nhận ' + m.name + ' nghỉ từ ' + fmt(d) + '.');
+      state.showLeft = true; document.getElementById('showLeft').checked = true; render(); refreshPanel(); return null;
+    } });
+}
+function returnDialog(m) {
+  if (!state.teams.length) { toast('Chưa có tổ nào. Hãy thêm tổ trước.'); return; }
+  openDialog({ title: 'Cho đi làm lại: ' + m.name, submit: 'Cho đi làm lại',
+    body: '<label for="rtt">Tổ</label><select id="rtt" name="team">' + teamOptions(m.teamId) + '</select>' +
+      '<label for="rtd">Đi làm lại từ ngày</label><input type="date" id="rtd" name="from" value="' + TODAY + '" min="' + m.leftOn + '" max="' + TODAY + '">',
+    onSubmit(form) {
+      const d = form.from.value; if (!d) return 'Ngày không hợp lệ.';
+      if (d > TODAY) return 'Chưa hỗ trợ ngày trong tương lai. Hãy thực hiện vào đúng ngày đó.';
+      if (d < m.leftOn) return 'Ngày đi làm lại không được trước ngày nghỉ (' + fmt(m.leftOn) + ').';
+      const taken = nameTaken(m.name, m.id); if (taken) return taken;
+      const t = team(form.team.value); m.periods.push({ teamId: t.id, from: d, to: null }); m.active = true; m.leftOn = null; m.teamId = t.id;
+      log(m.name + ' đi làm lại ở ' + t.name + ' từ ' + fmt(d) + '.'); toast('Đã ghi nhận ' + m.name + ' đi làm lại ở ' + t.name + '.'); render(); refreshPanel(); return null;
+    } });
+}
+function removeMemberDialog(m) {
+  openDialog({ title: 'Xóa nhân viên', submit: 'Xóa nhân viên', danger: true,
+    body: '<p>Xóa hẳn ' + esc(m.name) + '? Chỉ xóa được người chưa có tờ khai, MST hay tài khoản. Người đã có dữ liệu thì dùng “Cho nghỉ”.</p>',
+    onSubmit() {
+      if (m.mst || m.decls || m.account || m.periods.length > 1) return m.name + ' đã có dữ liệu trong hệ thống. Hãy dùng “Cho nghỉ”.';
+      const t = team(m.teamId); clearLeadOf(m); state.members = state.members.filter((x) => x !== m);
+      log('Xóa ' + m.name + ' khỏi ' + t.name + '.'); toast('Đã xóa ' + m.name + '.'); closePanel(); render(); return null;
+    } });
+}
+function removeTeamDialog(t) {
+  openDialog({ title: 'Xóa tổ', submit: 'Xóa tổ', danger: true,
+    body: '<p>Xóa ' + esc(t.name) + '? Lịch sử của tổ vẫn được giữ.</p>',
+    onSubmit() {
+      const n = activeOf(t.id).length; if (n) return t.name + ' còn ' + n + ' nhân viên. Chuyển họ sang tổ khác trước.';
+      state.teams = state.teams.filter((x) => x !== t); log('Xóa tổ: ' + t.name + '.'); toast('Đã xóa ' + t.name + '.'); render(); return null;
+    } });
+}
+function mergeDialog(u) {
+  const act = state.members.filter((m) => m.active).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  openDialog({ title: 'Gộp “' + u.name + '” vào nhân viên', submit: 'Gộp vào nhân viên',
+    body: '<label for="mg">Nhân viên</label><select id="mg" name="m">' + act.map((m) => '<option value="' + m.id + '">' + esc(m.name) + ' (' + esc(team(m.teamId).name) + ')</option>').join('') + '</select>' +
+      '<p>“' + esc(u.name) + '” sẽ thành tên gọi khác của người này. ' + u.decls + ' tờ khai đang ghi tên đó sẽ được tính cho họ.</p>',
+    onSubmit(form) {
+      const m = member(form.m.value); if (m.aliases.length >= 5) return 'Mỗi nhân viên có tối đa 5 tên gọi khác.';
+      m.aliases.push(u.name); m.decls += u.decls; state.unknown = state.unknown.filter((x) => x !== u);
+      log(m.name + ': thêm tên gọi khác ' + u.name + '.'); toast('Đã lưu thông tin ' + m.name + '.'); render(); refreshPanel(); return null;
+    } });
+}
+
+// ---------- bảng bên ----------
+let panelKind = null, panelMember = null;
+function refreshPanel() { if (panelKind === 'member' && member(panelMember)) memberPanel(member(panelMember)); else if (panelKind === 'attention') attentionPanel(); else if (panelKind === 'history') historyPanel(); }
+function memberPanel(m) {
+  panelKind = 'member'; panelMember = m.id; const t = team(m.teamId);
+  const periods = [...m.periods].reverse().map((p) => '<li>' + esc(team(p.teamId)?.name || 'Tổ đã xóa') + ': ' + (p.from ? 'từ ' + fmt(p.from) : 'từ đầu') + (p.to ? ' đến ' + fmt(p.to) : ' đến nay') + '</li>').join('');
+  openPanel(m.name,
+    '<h3>Thông tin</h3><dl><dt>Tổ</dt><dd>' + (m.active ? esc(t?.name || '') + (t?.leadId === m.id ? ' (trưởng tổ)' : '') : 'Đã nghỉ từ ' + fmt(m.leftOn)) + '</dd>' +
+    '<dt>Tên gọi khác</dt><dd>' + (m.aliases.length ? esc(m.aliases.join(', ')) : '<span class="muted">Không có</span>') + '</dd>' +
+    '<dt>Ghi chú</dt><dd>' + (m.notes ? esc(m.notes) : '<span class="muted">Trống</span>') + '</dd>' +
+    '<dt>Tài khoản</dt><dd>' + (m.account ? esc(m.account) : '<span class="muted">Chưa có</span>') + '</dd></dl>' +
+    '<h3>Các tổ đã qua</h3><ul>' + periods + '</ul>' +
+    '<h3>Tháng này</h3><dl><dt>Tờ khai</dt><dd>' + nf(m.decls) + '</dd><dt>Điểm</dt><dd>' + nf1(m.kpi) + '</dd></dl>' +
+    '<div class="acts"><button class="linkbtn" data-go="báo cáo Theo nhân viên của ' + esc(m.name) + '">Mở báo cáo</button></div>' +
+    '<h3>MST đang giữ</h3><p style="margin:0">' + nf(m.mst) + ' MST</p><div class="acts"><button class="linkbtn" data-go="trang Gán MST, lọc theo ' + esc(m.name) + '">Xem ở Gán MST</button></div>',
+    m.active ? '<button class="btn" data-pact="edit">Sửa thông tin</button><button class="btn" data-pact="move">Chuyển tổ</button><button class="btn" data-pact="leave">Cho nghỉ</button>'
+             : '<button class="btn primary" data-pact="return">Cho đi làm lại</button>');
+}
+function attentionItems() {
+  return { unknown: state.unknown, departed: state.members.filter((m) => !m.active && m.mst > 0),
+    noLead: state.teams.filter((t) => !t.leadId && activeOf(t.id).length), noAccount: state.members.filter((m) => m.active && !m.account) };
+}
+function attentionCount() { const a = attentionItems(); return a.unknown.length + a.departed.length + a.noLead.length + a.noAccount.length; }
+function attentionPanel() {
+  panelKind = 'attention'; const a = attentionItems(); let h = '';
+  if (a.unknown.length) h += '<h3>Tên trên tờ khai chưa thuộc tổ nào</h3><ul>' + a.unknown.map((u, i) => '<li>' + esc(u.name) + ': ' + u.decls + ' tờ khai, gần nhất ' + fmt(u.last) +
+    '<div class="acts"><button class="linkbtn" data-unk="add" data-i="' + i + '">Thêm vào tổ</button><button class="linkbtn" data-unk="merge" data-i="' + i + '">Gộp vào nhân viên</button></div></li>').join('') + '</ul>';
+  if (a.departed.length) h += '<h3>MST của người đã nghỉ</h3><ul>' + a.departed.map((m) => '<li>' + esc(m.name) + ': ' + m.mst + ' MST<div class="acts"><button class="linkbtn" data-go="trang Gán MST, lọc theo ' + esc(m.name) + '">Chuyển giao ở Gán MST</button></div></li>').join('') + '</ul>';
+  if (a.noLead.length) h += '<h3>Tổ chưa có trưởng tổ</h3><ul>' + a.noLead.map((t) => '<li>' + esc(t.name) + '<div class="acts"><button class="linkbtn" data-act="lead" data-team="' + t.id + '">Chọn trưởng tổ</button></div></li>').join('') + '</ul>';
+  if (a.noAccount.length) h += '<h3>Nhân viên chưa có tài khoản</h3><ul>' + a.noAccount.map((m) => '<li>' + esc(m.name) + '</li>').join('') + '</ul><div class="acts"><button class="linkbtn" data-go="trang Tài khoản">Mở trang Tài khoản</button></div>';
+  openPanel('Cần xử lý', h || '<p class="muted">Không có gì cần xử lý.</p>');
+}
+function historyPanel() {
+  panelKind = 'history';
+  openPanel('Lịch sử', '<ul class="history">' + state.events.map((e) => '<li>' + esc(e.text) + '<small>' + esc(e.who) + ', ' + esc(e.at) + '</small></li>').join('') + '</ul>');
+}
+
+// ---------- sự kiện ----------
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('button, a'); if (!e.target.closest('.menu')) closeMenu(); if (!el) return;
+  if (el.dataset.go) { toast('Bản xem trước: ở hệ thống thật, chỗ này mở ' + el.dataset.go + '.'); return; }
+  if (el.id === 'btnAttention') return attentionPanel();
+  if (el.id === 'btnHistory') return historyPanel();
+  if (el.id === 'btnExcel') return toast('Bản xem trước: ở hệ thống thật, nút này tải file Excel danh sách tổ đội.');
+  if (el.id === 'btnAddTeam' || el.dataset.act === 'addTeam') return teamDialog(null);
+  if (el.id === 'btnAddMember') return memberDialog(null);
+  if (el.id === 'clearQ') { state.q = ''; document.getElementById('q').value = ''; return render(); }
+  if (el.hasAttribute('data-closepanel')) { panelKind = null; return closePanel(); }
+  if (el.dataset.act === 'lead') return leadDialog(team(el.dataset.team));
+  if (el.dataset.open) return memberPanel(member(el.dataset.open));
+  if (el.dataset.unk) { const u = state.unknown[Number(el.dataset.i)]; return el.dataset.unk === 'add' ? memberDialog(null, { name: u.name, decls: u.decls, unknown: u }) : mergeDialog(u); }
+  if (el.dataset.pact) { const m = member(panelMember); return ({ edit: memberDialog, move: moveDialog, leave: leaveDialog, return: returnDialog })[el.dataset.pact](m); }
+  if (el.dataset.membermenu) { const m = member(el.dataset.membermenu); const t = team(m.teamId); const isLead = t.leadId === m.id;
+    return openMenu(el, [ { label: 'Sửa thông tin', run: () => memberDialog(m) }, { label: 'Chuyển tổ', run: () => moveDialog(m) },
+      { label: isLead ? 'Bỏ trưởng tổ' : 'Đặt làm trưởng tổ', run: () => setLead(t, isLead ? null : m.id) }, '-',
+      { label: 'Cho nghỉ', run: () => leaveDialog(m) }, { label: 'Xóa', danger: true, run: () => removeMemberDialog(m) } ]); }
+  if (el.dataset.leftmenu) { const m = member(el.dataset.leftmenu); return openMenu(el, [ { label: 'Cho đi làm lại', run: () => returnDialog(m) } ]); }
+  if (el.dataset.teammenu) { const t = team(el.dataset.teammenu); const i = state.teams.indexOf(t);
+    const swap = (j) => { [state.teams[i], state.teams[j]] = [state.teams[j], state.teams[i]]; log('Sắp lại thứ tự tổ: ' + state.teams.map((x) => x.name).join(', ') + '.'); toast('Đã sắp lại thứ tự tổ.'); render(); };
+    return openMenu(el, [ { label: 'Thêm nhân viên vào tổ này', run: () => memberDialog(null, { teamId: t.id }) }, { label: 'Đổi tên tổ', run: () => teamDialog(t) },
+      { label: 'Chọn trưởng tổ', run: () => leadDialog(t) }, '-', { label: 'Đưa lên', disabled: i === 0, run: () => swap(i - 1) },
+      { label: 'Đưa xuống', disabled: i === state.teams.length - 1, run: () => swap(i + 1) }, '-', { label: 'Xóa tổ', danger: true, run: () => removeTeamDialog(t) } ]); }
+});
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return;
+  if (document.querySelector('.menu')) return closeMenu(); if (document.querySelector('.overlay')) return closeDialog();
+  if (document.querySelector('.panel')) { panelKind = null; closePanel(); } });
+document.getElementById('q').addEventListener('input', (e) => { state.q = e.target.value; render(); });
+document.getElementById('showLeft').addEventListener('change', (e) => { state.showLeft = e.target.checked; render(); });
+render();
+</script>
 </body>
 </html>
