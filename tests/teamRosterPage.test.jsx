@@ -26,6 +26,30 @@ vi.mock("../packages/api-client/src/reportingClient.js", () => ({
   fetchReportingViewModel,
 }));
 
+const { xlsxStub } = vi.hoisted(() => {
+  const calls = { sheets: [], file: null };
+  const stub = {
+    utils: {
+      book_new: () => ({ SheetNames: [], Sheets: {} }),
+      json_to_sheet: (rows) => ({ rows, isSheet: true }),
+      book_append_sheet: (book, sheet, name) => {
+        book.SheetNames.push(name);
+        book.Sheets[name] = sheet;
+        calls.sheets.push({ name, rows: sheet.rows });
+      },
+    },
+    writeFile: (book, filename) => {
+      calls.file = { filename, sheetNames: [...book.SheetNames] };
+    },
+    calls,
+  };
+  return { xlsxStub: stub };
+});
+
+vi.mock("../src/lib/loadXlsx.js", () => ({
+  loadXlsx: () => Promise.resolve(xlsxStub),
+}));
+
 // Roster R của design §3 (lead 'minh' trên t1), ngày hôm nay 03/12/2026.
 const R = {
   version: 1,
@@ -229,3 +253,18 @@ describe("TeamRosterPage — khung trang read-only (C2)", () => {
     expect((await screen.findByRole("button", { name: /Cần xử lý/ })).textContent).toContain("1");
   });
 });
+
+describe("C9 xuat Excel", () => {
+  it("Xuất Excel dung workbook 4 sheet theo design 6.7", async () => {
+    xlsxStub.calls.sheets.length = 0;
+    xlsxStub.calls.file = null;
+    const user = userEvent.setup();
+    render(<TeamRosterPage canEdit />);
+    await screen.findByRole("button", { name: "Trần Văn Minh" });
+    await user.click(screen.getByRole("button", { name: "Xuất Excel" }));
+    await waitFor(() => expect(xlsxStub.calls.file).not.toBeNull());
+    expect(xlsxStub.calls.file.sheetNames).toEqual(["Thanh_vien", "Da_nghi", "Lich_su_to", "Cong_ty"]);
+    expect(xlsxStub.calls.file.filename).toMatch(/^to-doi_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  });
+});
+

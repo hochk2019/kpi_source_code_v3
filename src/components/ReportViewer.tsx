@@ -36,6 +36,8 @@ import { ReportViewTabs } from "@/components/reporting/ReportViewTabs.jsx";
 import { resolveReportView, readReportViewParam, writeReportViewParam, writeQueryParam } from "@/components/reporting/reportViews.js";
 import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
 import { ReportTeamsView } from "@/components/reporting/ReportTeamsView.jsx";
+import { leadNamesByTeam } from "@/components/team-roster/model/rosterView.js";
+import { getTeamRoster } from "@/lib/storeRuntime.js";
 import { ReportStaffView } from "@/components/reporting/ReportStaffView.jsx";
 import { ReportAdjustmentsView } from "@/components/reporting/ReportAdjustmentsView.jsx";
 import { resolveReportingExportState } from "@/components/reporting/reportingExportState.js";
@@ -819,6 +821,7 @@ export default function ReportViewer({
       ? t('report.rule.activeMessage')
       : `${t('report.rule.activeLabel')} ${activeRule?.name || "—"}`;
 
+  const teamLeads = leadNamesByTeam(getTeamRoster() ?? {});
   return (
     <PageLayout title="Báo cáo KPI" actions={<>{backTarget && (<button type="button" onClick={() => onNavigate?.(backTarget)} className="inline-flex items-center gap-1 text-sm text-ds-text-secondary hover:text-ds-accent transition-colors"><ChevronLeft size={14} />{backLabel}</button>)}</>}>
     <div className="space-y-4" data-report-print-root="">
@@ -926,6 +929,7 @@ export default function ReportViewer({
       {activeView === "teams" ? (
         <SectionSurface id={REPORT_VIEWER_SECTION_IDS.explorer} aria-label={t('report.section.explorerAria')}>
           <ReportTeamsView
+            teamLeads={teamLeads}
             reportLoading={reportLoading}
             reportError={reportError}
             teams={report.teams.list}

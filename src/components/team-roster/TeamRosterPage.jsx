@@ -8,6 +8,9 @@ import { buildRosterGroups, monthRanges, stripNumbers } from "./model/rosterView
 import { periodsOfMember } from "../../../packages/domain/src/teamTimeline.js";
 import { normalizeName } from "@/lib/storeCoreHelpers.js";
 import { readTeamRosterUrlState, writeTeamRosterUrlState } from "./model/urlState.js";
+import { buildCompanyRows, buildDepartedRows, buildHistoryRows, buildMemberRows } from "./model/exportWorkbook.js";
+import { loadXlsx } from "@/lib/loadXlsx.js";
+import { getMSTMap } from "@/lib/storeRuntime.js";
 import { useMonthStats } from "./useMonthStats.js";
 import { useTeamOverview } from "./useTeamOverview.js";
 import { createTeamRosterApi } from "./teamRosterApi.js";
@@ -292,6 +295,24 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
     if (team?.id) setDialog({ type: "leadTeam", team });
   };
 
+  // C9: Xuất Excel đúng design 6.7 — 4 sheet, file to-doi_<yyyy-mm-dd>.xlsx. Component gọi
+  // loadXlsx (lazy), các builder thuần của C1 dựng dòng; Cong_ty dùng đúng dòng getMSTMap.
+  const handleExportExcel = async () => {
+    if (!roster) return;
+    const XLSX = await loadXlsx();
+    const book = XLSX.utils.book_new();
+    const sheets = [
+      ["Thanh_vien", buildMemberRows(roster)],
+      ["Da_nghi", buildDepartedRows(roster)],
+      ["Lich_su_to", buildHistoryRows(roster)],
+      ["Cong_ty", buildCompanyRows({ roster, mstRows: getMSTMap() ?? [] })],
+    ];
+    for (const [name, rows] of sheets) {
+      XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows), name);
+    }
+    XLSX.writeFile(book, "to-doi_" + (today ?? new Date().toISOString().slice(0, 10)) + ".xlsx");
+  };
+
   if (overview.error && !overview.data) {
     return (
       <div className="px-1 py-10 text-center">
@@ -320,7 +341,7 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           showDeparted={url.left}
           onToggleDeparted={(on) => patchUrl({ left: on })}
           onOpenHistory={() => patchUrl({ panel: "history" })}
-          onExport={() => {}}
+          onExport={() => { void handleExportExcel(); }}
           canEdit={editAllowed}
           onAddTeam={() => setDialog({ type: "addTeam" })}
           onAddMember={() => setDialog({ type: "addMember" })}

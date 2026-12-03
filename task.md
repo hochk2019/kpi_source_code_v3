@@ -1760,6 +1760,12 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 
 ## Handoff
 
+- Done: C9 team-roster-upgrade — truong to trong bao cao, xuat Excel 4 sheet, go trang team-manager cu va 71 key i18n chet.
+- Verify: vitest 31/31; typecheck sach; lint 0 loi; 4 grep gates sach.
+- Risk: key i18n xoa theo quet tinh; hook pre-commit full suite se bat neu sot.
+- Decision: giu regex TeamManager trong contractGapDetector (wrapper con); ngay file Excel theo gio may khach.
+- Next: D1 nghiem thu API.
+
 - Done: C8 team-roster-upgrade — panel Can xu ly va Lich su (URL panel=, merge alias, phan trang before).
 - Verify: vitest 74/74 (13 C8 moi + 61 hoi quy); typecheck sach; eslint team-roster 0 loi.
 - Risk: dialog gop long trong panel chua nghiem thu trinh duyet (de D2).

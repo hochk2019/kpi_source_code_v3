@@ -390,3 +390,15 @@ Commit: 4441649
 **Decision:** (1) copy dialog gop lay nguyen van tu mockup vi design 6.4 khong cho cau chu; tu don vi tham so hoa ("to khai"/"MST") vi mockup chi co nhanh to khai. (2) toast gop dung lai editMember.toast nhu mockup. (3) MemberDialog them prop initialName thay vi truyen member gia. (4) dong side panel khi mo dialog hanh dong, nhat quan voi C7.
 
 **Next:** C9 lead trong bao cao, Excel, go trang cu.
+
+## C9 — Lead trong bao cao, Excel, go trang cu
+
+**Done:** ReportTeamsView hien "Truong to: <ten>" trong khoi chi tiet khi to co truong to (ReportViewer tinh leadNamesByTeam(getTeamRoster()) truyen xuong). Nut Xuat Excel tren trang To doi dung workbook 4 sheet Thanh_vien/Da_nghi/Lich_su_to/Cong_ty qua loadXlsx + builder C1, file to-doi_<yyyy-mm-dd>.xlsx. Xoa 6 file team-manager/ va 6 file test cu, go 71 key team.* chet khoi i18n.js (khong con noi nao doc).
+
+**Verify:** vitest reportTeamsView+teamRosterPage 31/31 pass; typecheck:frontend sach; pnpm lint 0 loi (23 warning cu nguyen); 4 grep gates sach. Kiem chung truoc xoa: khong file nao ngoai tap xoa import 6 module (chi contractGapDetector dung chuoi regex suy luan duong dan, van dung vi TeamManager.tsx con lai).
+
+**Risk:** key i18n team.* xoa theo quet chuoi tinh — neu co noi nao ghep key dong thi se roi vao fallback key (khong crash); hook pre-commit chay full suite se bat neu co.
+
+**Decision:** giu nguyen regex TeamManager trong contractGapDetector vi wrapper TeamManager.tsx con ton tai; ngay ten file Excel dung hom nay theo gio may khach.
+
+**Next:** D1 nghiem thu API.

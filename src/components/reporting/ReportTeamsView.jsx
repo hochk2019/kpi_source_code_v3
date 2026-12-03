@@ -354,6 +354,7 @@ function TeamDeclarationTable({
 
 function TeamDetailExpansion({
   team,
+  teamLeads,
   from,
   to,
   formatInt,
@@ -371,11 +372,15 @@ function TeamDetailExpansion({
   onSelectMember,
 }) {
   const members = Array.isArray(team.members) ? team.members : [];
+  const leadName = teamLeads?.[normalizeName(team?.name ?? "")] ?? "";
   return (
     <div className="space-y-4 px-4 py-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-[color:var(--ds-text-primary)]">Tổ đội: {team.name}</p>
+          {leadName ? (
+            <p className="text-xs text-[color:var(--ds-text-muted)]">Trưởng tổ: {leadName}</p>
+          ) : null}
           <p className="text-xs text-[color:var(--ds-text-muted)]">
             Thành viên: {members.length ? members.map((m) => m.name).filter(Boolean).join(", ") : "Chưa có"}
           </p>
@@ -443,6 +448,7 @@ function TeamDetailExpansion({
 }
 
 export function ReportTeamsView({
+  teamLeads,
   reportLoading,
   reportError,
   teams,
@@ -625,6 +631,7 @@ export function ReportTeamsView({
                           <td colSpan={SORTABLE_COLUMNS.length} className="bg-[color:var(--ds-surface-card)] p-0">
                             <TeamDetailExpansion
                               team={team}
+                              teamLeads={teamLeads}
                               from={from}
                               to={to}
                               formatInt={formatInt}

@@ -170,6 +170,14 @@ describe("ReportTeamsView", () => {
     expect(props.onToggleColumnVisibility).toHaveBeenCalledWith("co");
   });
 
+  it("C9: detail hien 'Trưởng tổ: <ten>' khi teamLeads co, khong hien khi khong co", () => {
+    renderView({ expandedTeamKey: "team-1", teamLeads: { "to 1": "Trần Văn Minh" } });
+    expect(screen.getByText(/Trưởng tổ: Trần Văn Minh/)).toBeInTheDocument();
+    cleanup();
+    renderView({ expandedTeamKey: "team-2", teamLeads: { "to 1": "Trần Văn Minh" } });
+    expect(screen.queryByText(/Trưởng tổ:/)).toBeNull();
+  });
+
   it("search lọc tổ theo tên", () => {
     renderView();
     fireEvent.change(screen.getByPlaceholderText(/Tìm tổ đội/), { target: { value: "tổ 2" } });

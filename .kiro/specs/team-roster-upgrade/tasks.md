@@ -379,7 +379,7 @@ touched, pasted into `progress.md`.
   typecheck; lint.
 - Difficulty: MEDIUM.
 
-### [ ] C9 Lead in the report, Excel, removal of the old page
+### [x] C9 Lead in the report, Excel, removal of the old page
 
 - Requirements: R8.6, R8.9, R9. Design: 6.7, last paragraph of 6.9, section 1 (deleted files).
 - Files: `src/components/ReportViewer.tsx`, `src/components/reporting/ReportTeamsView.jsx`;
