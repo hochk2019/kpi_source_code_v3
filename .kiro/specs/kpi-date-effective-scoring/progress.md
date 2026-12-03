@@ -240,3 +240,60 @@ ACCEPT-TL-B Truoc 1 / Sau 1,1 / +0,1 con ACCEPT-TL-A giu nguyen; man hinh To kha
 3. **URL danh sach to khai la `?tab=import`** (khong phai `?section=import`) — theo mau accept-kpi-reconcile-ui.
 4. **Danh sach to khai hien dau cham thap phan ("1.1") trong khi man bao cao dung dau phay ("1,1")** — khong nhat quan nhe ve dinh dang so Viet Nam; khong sửa trong pham vi spec nay, ghi nhan de Lan quyet co can chinh hay khong.
 5. Nhan xac nhan dialog la "Luu va ap dung" (khong phai "Xac nhan").
+
+
+---
+
+## D3 — cong cuoi (DANG LAM, checkpoint giua chung)
+
+Gate 1+2 xanh: lint 0 loi (22 canh bao cu nguyen ven); typecheck frontend + server-v4 sach exit 0.
+Bead chot so (P3) da mo: cng-1bj5.
+
+Gate 3 test:safe:all: FAIL 7 test / 5 file — TOAN BO la hoi quy co chu dinh cua C2/C3 ma cac phien truoc chua cap nhat (chung chi chay hoi quy 4 file, bo sot 5 file nay; hook pre-commit cung khong bat duoc):
+1. v4SavePaths.preservation.hooks.test.jsx PR-H7 — ky vong confirm() xoa/khoi phuc; C3 da chuyen restore sang dialog ngay
+2. rulesEditor.test.jsx 'giu duoc flow refresh lich su va khoi phuc phien ban' — cung flow restore moi
+3. ruleImpactDialog.test.jsx x2 — nut xac nhan gio khoa khi chua co ngay (C2); harness render truc tiep chua dien ngay
+4. rulesGeneralInfoPanel.test.jsx x2 — ky vong o input date trong panel; C2 da xoa co chu dich, thay bang dong chu read-only
+5. v4SavePaths.bugCondition.hooks.test.jsx BC-B8 — dat mac dinh gio mo dialog tac dong truoc (C3)
+
+Khong phai loi san pham — can cap nhat ky vong test dung nhu C2/C3 da lam voi cac file khac.
+Log: .tmp/test-runs/20261203-171223-all (rest 292/292 PASS; server PASS; chi frontend shard co fail).
+CON LAI cua D3: va 5 file test -> chay lai -> build:safe -> D1 lai -> dong cng-ot2n -> backlog/task.md -> bd:check -> go-live order.
+
+
+---
+
+## D3 — handoff giua chung (het ngữ cảnh phiên, state sach tren dia)
+
+### Da xong trong phien nay
+- Gate 1+2 xanh: lint 0 loi / 22 canh bao cu; typecheck frontend + server-v4 exit 0.
+- Bead chot so P3 da mo: **cng-1bj5**.
+- test:safe:all lan 1: 7 test do / 5 file — TOAN BO hoi quy co chu dinh cua C2/C3 chua cap nhat. rest 292/292 PASS, server PASS.
+- **Da va xanh 2/5 file (9/9 test PASS, verify bang vitest chay that):**
+  - `tests/ruleImpactDialog.test.jsx` — them prop `effectiveFrom: "2026-12-20"` + `onEffectiveFromChange: vi.fn()` vao harness renderDialog (dialog C2 khoa nut xac nhan khi ngay rong).
+  - `tests/rulesGeneralInfoPanel.test.jsx` — 2 test viet lai: panel khong con input date (C2 design 6.4); assert `document.querySelector('input[type="date"]')` la null + dong read-only `inForceApplyLabel` hien dung.
+
+### 3 file con lai — PHAN TICH XONG, chi can va theo huong dan
+
+**Hanh vi hook hien tai (da doc useRulesEditorWorkflow.js):**
+- `handleDeleteRule`: bo dang ap dung (`collection.activeId === rule.id`) thi RETURN THAM LANG — khong confirm, khong alert (nut Xoa tren UI da khoa kem giai thích). Bo KHONG ap dung van hoi window.confirm nhu cu. <=1 bo: alert "Khong the xoa bo quy tac cuoi cung."
+- `handleRestoreEntry`: snapshot cua bo DANG AP DUNG → mo `effectiveDateDialog` (state `setEffectiveDateRequest`, copy `EFFECTIVE_DATE_COPY.restoreVersion`) THAY cho window.confirm; snapshot bo khac van confirm cu. Hook expose `effectiveDateDialog.open` + `confirmEffectiveDateDialog(date)` (mau dung: tests/useRulesEditorWorkflow.test.jsx da xanh 25/25 — COPY PATTERN TU FILE NAY).
+
+**1. tests/v4SavePaths.preservation.hooks.test.jsx — test PR-H7:**
+Harness: `renderRules(sets)` luon dat activeId='rule-v2'. Test cu goi handleDeleteRule (tren rule-v2 = ACTIVE → gio bi chan tham lang, khong confirm) + handleRestoreEntry(snapshot rule-v2 = active → gio mo date dialog, khong confirm). Vi vay confirm texts = [].
+Cach va: viet lai test theo thuc te moi — (a) xoa bo dang ap dung: assert `mocks.confirm` KHONG duoc goi va `mocks.deleteRule` khong goi (day la hanh vi chan moi — dang assert); (b) restore phien ban bo dang ap dung: assert `result.current.effectiveDateDialog.open === true` va khi KHONG xac nhan thi `restoreRuleVersion` khong goi. Nen doi ten test cho dung (vd: "bo dang ap dung: xoa bi chan, khoi phuc hoi ngay — huy khong goi mutation"). Neu muon giu ca test cancel-confirm cu thi can xoa bo KHONG active (phuc tap hon, khong can thiet).
+
+**2. tests/v4SavePaths.bugCondition.hooks.test.jsx — test BC-B8 (dong 261):**
+Test ky vong sau khi dat mac dinh loi thi alert chua MSG_500. Gio "Dat mac dinh" mo dialog tac dong co ngay truoc (C3) nen luu khong he duoc goi. Can doc body test (probe bang file script — PowerShell an quote; tim `BC-B8` khong phai comment) roi them buoc xac nhan qua dialog: sau lenh dat mac dinh, cho `effectiveDateDialog.open===true` roi goi confirmEffectiveDateDialog(date) — xem harness cua file co expose nut do chua (chua — can them y nhu tests/useRulesEditorWorkflow.test.jsx dong 'confirm-effective-date').
+
+**3. tests/rulesEditor.test.jsx — test "giu duoc flow refresh lich su va khoi phuc phien ban":**
+Component test that: click "Khoi phuc" xong cho restoreRuleVersion duoc goi. Gio mo date dialog (RuleEffectiveDateDialog render that trong AppDialogProvider). Va: sau click "Khoi phuc", tim dialog ngay (input[type=date] hoac title tu EFFECTIVE_DATE_COPY.restoreVersion trong rulesEditorCopy.js — DOC COPY FILE DE BIET LABEL CHINH XAC), dien ngay/nhan nut xac nhan cua dialog, roi assertions cu chay tiep. Luu y test mock rulesModule — dialog la component that nen can tuong tac UI that.
+
+### CON LAI cua D3 sau khi 3 file xanh
+1. `pnpm exec vitest run tests/v4SavePaths.preservation.hooks.test.jsx tests/v4SavePaths.bugCondition.hooks.test.jsx tests/rulesEditor.test.jsx --maxWorkers=2` — phai xanh
+2. Chay lai `pnpm test:safe:all` — paste output vao progress.md
+3. `pnpm run build:safe` (KHONG bao gio dong thoi test) — paste output
+4. Chay lai D1: `node .cutover/accept-rule-timeline-api.mjs` — can ok:true (test stack 5001/4180 + kpi-cutover-db dang chay)
+5. Dong bead `cng-ot2n`; cap nhat task.md + docs/open-backlog.md; `pnpm bd:check`
+6. Viet thu tu go-live vao progress.md: apply migration 019, deploy, khong gi khac (baseline do lan luu dau tien ghi — T4)
+7. Bao cao Lan; commit; KHONG push.

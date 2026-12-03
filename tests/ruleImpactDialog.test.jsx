@@ -31,6 +31,8 @@ function renderDialog(overrides = {}) {
     impact: IMPACT,
     preview: { status: "ready", data: { summary: SUMMARY, sample: [], willChange: 4 }, error: "" },
     applyFrom: "2026-11-01",
+    effectiveFrom: "2026-12-20",
+    onEffectiveFromChange: vi.fn(),
     onClose: vi.fn(),
     onConfirm: vi.fn(),
     ...overrides,

@@ -3100,3 +3100,12 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 - Risk: khong — khong sua code san pham; DB sach nhu cu. Ghi nhan nhe: danh sach to khai dung dau cham thap phan trong khi bao cao dung dau phay.
 - Decision: "Dang ap dung tu dau" la hien thi DUNG khi moc ap dung nam trong tuong lai (dong ho test 03/12 < 10/12) — khong phai loi.
 - Next: D3 — cong cuoi: lint + typecheck + test:safe:all + build:safe + chay lai D1 + mo bead lock date + dong cng-ot2n + viet thu tu go-live.
+
+
+## D3 giua chung — 2/5 file test da xanh, 3 file con lai da phan tich xong
+
+- Done: D2 hoan tat (commit 51250af). D3: lint+typecheck xanh; bead chot so cng-1bj5 da mo; va xanh ruleImpactDialog + rulesGeneralInfoPanel (9/9 PASS that).
+- Verify: pnpm exec vitest run tests/ruleImpactDialog.test.jsx tests/rulesGeneralInfoPanel.test.jsx --maxWorkers=2 → 9/9 pass.
+- Risk: khong co rui ro san pham — chi sua ky vong test cho thay doi co chu dinh C2/C3. 3 file test con do chua va.
+- Decision: doc huong dan va chi tiet trong .kiro/specs/kpi-date-effective-scoring/progress.md muc 'D3 handoff giua chung' — co phan tich hanh vi hook + cach va tung file.
+- Next: va 3 file hooks/rulesEditor theo handoff -> test:safe:all -> build:safe -> D1 lai -> dong cng-ot2n -> go-live order.

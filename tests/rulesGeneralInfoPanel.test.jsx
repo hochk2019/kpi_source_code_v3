@@ -38,7 +38,7 @@ describe("RulesGeneralInfoPanel", () => {
     );
   });
 
-  it("Áp dụng từ ngày là ô chọn ngày lưu yyyy-mm-dd", () => {
+  it("không còn ô nhập ngày; hiện dòng đọc-only Đang áp dụng theo nhãn máy chủ đóng dấu", () => {
     const handleRuleChange = vi.fn();
     render(
       <RulesGeneralInfoPanel
@@ -46,16 +46,13 @@ describe("RulesGeneralInfoPanel", () => {
         isReadOnly={false}
         currentVersion={7}
         savedVersion={7}
+        inForceApplyLabel="Đang áp dụng từ 01/11/2026"
         onRuleChange={handleRuleChange}
       />
     );
 
-    const dateInput = screen.getByDisplayValue("2026-11-01");
-    expect(dateInput).toHaveAttribute("type", "date");
-    fireEvent.change(dateInput, { target: { value: "2026-12-05" } });
-    expect(handleRuleChange).toHaveBeenCalledWith(
-      expect.objectContaining({ applyFrom: "2026-12-05" })
-    );
+    expect(document.querySelector('input[type="date"]')).toBeNull();
+    expect(screen.getByText("Đang áp dụng từ 01/11/2026")).toBeInTheDocument();
   });
 
   it("hiện dòng phiên bản: Phiên bản N · lưu ngày", () => {
@@ -93,7 +90,6 @@ describe("RulesGeneralInfoPanel", () => {
     screen.getAllByRole("textbox").forEach((el) => {
       expect(el).toBeDisabled();
     });
-    const dateInput = document.querySelector('input[type="date"]');
-    expect(dateInput).toBeDisabled();
+    expect(document.querySelector('input[type="date"]')).toBeNull();
   });
 });
