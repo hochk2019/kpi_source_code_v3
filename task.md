@@ -1,3 +1,11 @@
+## 2026-12-04 — Spec kpi-date-effective-scoring: task B2 xong (cng-ot2n.6)
+
+- Done: reporting service truyen lich ap dung vao buildReportData theo bang 5.3 (khong ruleId hoac ruleId=active thi kem lich; bo khac xem thu thi khong); snapshot ngay thang co khoa freshness theo ruleTimelineKey; repository chuan hoa rules trong tung moc thanh KpiRuleSet day du. TU DAY BAO CAO TINH THEO NGAY TO KHAI THAT.
+- Verify: test moi 6/6 xanh (do 6/6 truoc); hoi quy reporting 20/20 + projection 5/5 + kpi-rules 85/85; typecheck server+frontend 0 loi; lint server 0 loi.
+- Risk: trung binh — day la diem tinh nang co tac dung that tren bao cao; snapshot thang cu tu tao lai mot lan do khoa freshness moi.
+- Decision: ruleId khong ton tai roi ve bo active (fallback san co) nen van kem lich; API GET kpi-rules tra kem timeline (bo sung, khong pha vo).
+- Next: task B3 — doi chieu giay phep theo ngay to khai.
+
 ## 2026-12-04 — Spec kpi-date-effective-scoring: task B1 xong (cng-ot2n.5)
 
 - Done: buildReportData tinh moi dong to khai theo bo quy tac co hieu luc o ngay dong do khi co lich ap dung; ban do giay phep dung lai theo moc (khong tao lai moi dong); output them ruleMode va rulePeriodsInRange. Chua co noi nao truyen timeline vao — B2 moi noi day.

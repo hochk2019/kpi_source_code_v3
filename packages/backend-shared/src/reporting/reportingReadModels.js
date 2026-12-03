@@ -11,6 +11,7 @@ export function buildReportingReadModels(rowsInput, options = {}) {
   const report = buildLegacyReportData(normalizeRowList(rowsInput), {
     roster: normalizeRoster(options.roster),
     rules: options.rules,
+    ruleTimeline: options.ruleTimeline,
     from: normalizeText(options.from),
     to: normalizeText(options.to),
     adjustments: normalizeRecordList(options.adjustments),
@@ -24,6 +25,8 @@ export function buildReportingReadModels(rowsInput, options = {}) {
     summary: {
       range: report?.range || { from: '', to: '' },
       ruleSet,
+      ruleMode: report?.ruleMode || 'single',
+      rulePeriodsInRange: Number.isFinite(report?.rulePeriodsInRange) ? report.rulePeriodsInRange : 0,
       summary: report?.summary || {},
       trend: report?.trend || { series: [], teamSeries: [], comparison: null, topTeams: [] },
       adjustments: normalizeAdjustments(report?.adjustments),
@@ -67,6 +70,7 @@ export function buildMonthlyReportingAggregates(rowsInput, options = {}) {
     const report = buildLegacyReportData(monthRows, {
       roster: normalizeRoster(options.roster),
       rules: options.rules,
+      ruleTimeline: options.ruleTimeline,
       from: monthRange.from,
       to: monthRange.to,
       adjustments: normalizeRecordList(options.adjustments),

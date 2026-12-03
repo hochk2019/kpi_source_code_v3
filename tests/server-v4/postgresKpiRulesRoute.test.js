@@ -66,6 +66,8 @@ describe("server-v4 postgres KPI rules route wiring", () => {
             name: "Postgres KPI",
           }),
         ],
+        // B2: collection tra kem lich ap dung (rong khi chua co moc nao).
+        timeline: [],
       },
     });
     expect(kpiRulesReader.readRuleCollection).toHaveBeenCalledTimes(1);

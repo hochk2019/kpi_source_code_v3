@@ -163,7 +163,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
   tests (`git grep -ln buildReportData tests`).
 - Difficulty: medium.
 
-### [ ] B2 Reporting service passes the timeline
+### [x] B2 Reporting service passes the timeline
 
 - Requirements: R3.2, R3.3, R3.4, T10. Design: sections 5.1, 5.3.
 - Files: `server-v4/src/modules/kpi-rules/KpiRulesRepository.ts`,

@@ -17,6 +17,7 @@ export async function buildLegacyReportData(
   options: {
     roster: TeamRoster;
     rules: KpiRuleSet;
+    ruleTimeline?: readonly import('../../../packages/domain/src/ruleTimeline.js').RuleTimelineEntry[];
     from?: string;
     to?: string;
     adjustments?: readonly Record<string, unknown>[];

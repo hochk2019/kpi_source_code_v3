@@ -57,7 +57,10 @@ export type KpiRuleCollection = {
   version: 2;
   activeId: string;
   sets: KpiRuleSet[];
+  timeline?: RuleTimelineEntry[];
 };
+
+import type { RuleTimelineEntry } from '../../../../packages/domain/src/ruleTimeline.js';
 
 const DEFAULT_UPDATED_AT = '2024-01-01T00:00:00.000Z';
 

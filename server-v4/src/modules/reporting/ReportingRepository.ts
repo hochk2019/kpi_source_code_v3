@@ -19,6 +19,7 @@ export type ReportingSourceSnapshot = {
   ruleCollection: KpiRuleCollection;
   activeRuleSet: KpiRuleSet;
   adjustments: Record<string, unknown>[];
+  ruleTimeline: import('../../../../packages/domain/src/ruleTimeline.js').RuleTimelineEntry[];
 };
 
 export type ReportingRepositoryReaders = {
@@ -58,6 +59,7 @@ export class ReportingRepository {
       ruleCollection,
       activeRuleSet: resolveActiveRuleSet(ruleCollection),
       adjustments: normalizeAdjustmentList(adjustments),
+      ruleTimeline: Array.isArray(ruleCollection.timeline) ? ruleCollection.timeline : [],
     };
   }
 

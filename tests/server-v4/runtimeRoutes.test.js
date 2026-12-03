@@ -683,6 +683,8 @@ describe('server-v4 runtime routes', () => {
         version: 2,
         activeId: 'legacy-kpi',
         ruleSetCount: 1,
+        // B2: collection tra kem lich ap dung (rong khi chua co moc nao).
+        timeline: [],
         sets: [
           expect.objectContaining({
             id: 'legacy-kpi',
@@ -766,6 +768,8 @@ describe('server-v4 runtime routes', () => {
             from: '2026-02-01',
             to: '2026-02-28',
           },
+          ruleMode: 'single',
+          rulePeriodsInRange: 0,
           ruleSet: {
             id: 'legacy-kpi',
             name: 'Legacy KPI',

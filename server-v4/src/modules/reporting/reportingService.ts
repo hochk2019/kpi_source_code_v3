@@ -9,6 +9,7 @@ import {
   type LegacyReportData,
   type ReportingMonthlyAggregateCollection,
 } from '@kpi/backend-shared/reporting';
+import { ruleTimelineKey } from '../../../../packages/domain/src/ruleTimeline.js';
 import { ReportingRepository, type ReportingSourceSnapshot } from './ReportingRepository.js';
 import {
   normalizeReportingScheduleEntry,
@@ -213,9 +214,11 @@ export class ReportingService {
     const metaPromise = this.buildViewMeta(query);
     const snapshot = await this.repository.readReportingSnapshot();
     const selectedRuleSet = resolveRequestedRuleSet(snapshot, query.ruleId);
+    const isActiveSelection = normalizeText(selectedRuleSet?.id) === normalizeText(snapshot.activeRuleSet?.id);
     const readModels = buildReportingReadModels(snapshot.declarations, {
       roster: snapshot.roster,
       rules: selectedRuleSet,
+      ruleTimeline: isActiveSelection ? snapshot.ruleTimeline : undefined,
       from: query.from,
       to: query.to,
       adjustments: snapshot.adjustments,
@@ -449,6 +452,7 @@ export class ReportingService {
         rows: sourceSnapshot.declarations,
         roster: sourceSnapshot.roster,
         rules: sourceSnapshot.activeRuleSet,
+        ruleTimeline: sourceSnapshot.ruleTimeline,
         adjustments: sourceSnapshot.adjustments,
         from: query.from,
         to: query.to,
@@ -699,6 +703,7 @@ function attachStoredMonthlyAggregateProjectionState(
       owner: {
         ruleSetId: normalizeText(sourceSnapshot.activeRuleSet?.id) || 'default',
         ruleUpdatedAt: normalizeText(sourceSnapshot.activeRuleSet?.updatedAt),
+        ruleTimelineKey: ruleTimelineKey(sourceSnapshot.ruleTimeline),
       },
       sourceCounts: {
         declarations: Array.isArray(sourceSnapshot.declarations) ? sourceSnapshot.declarations.length : 0,
@@ -754,6 +759,7 @@ function buildStoredMonthlyAggregateFreshnessKey(
     queryKey: buildMonthlyAggregateQueryKey(query),
     ruleSetId: normalizeText(sourceSnapshot.activeRuleSet?.id) || 'default',
     ruleUpdatedAt: normalizeText(sourceSnapshot.activeRuleSet?.updatedAt),
+    ruleTimelineKey: ruleTimelineKey(sourceSnapshot.ruleTimeline),
     declarationCount: Array.isArray(sourceSnapshot.declarations) ? sourceSnapshot.declarations.length : 0,
     teamCount: Array.isArray(sourceSnapshot.roster?.teams) ? sourceSnapshot.roster.teams.length : 0,
     adjustmentCount: Array.isArray(sourceSnapshot.adjustments) ? sourceSnapshot.adjustments.length : 0,

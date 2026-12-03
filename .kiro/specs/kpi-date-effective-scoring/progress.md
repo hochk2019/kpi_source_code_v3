@@ -85,3 +85,13 @@ Verify command, decisions taken under rule 5 of `tasks.md`, and anything left op
 - Quyet dinh: test hieu nang viet theo co che so sanh absent vs timeline voi nguong 1.5x+50ms —
   khong flake nho cau hinh giay phep lon khien duong khong cache cham gap hang chuc lan.
 - Next: B2 — reporting service truyen timeline vao buildReportData, khoa freshness co ruleTimelineKey.
+
+## B2 — reporting service truyền timeline (xong)
+
+- `KpiRulesRepository.getRuleCollection()` giờ trả kèm `timeline`: rules trong từng mốc được chuẩn hóa bằng cùng `normalizeRuleSet` của sets (points chuỗi '0.5' -> số 0.5), rồi qua `normalizeRuleTimeline`; không có timeline thì trả mảng rỗng.
+- `ReportingSourceSnapshot` có thêm `ruleTimeline`; `getView` truyền timeline chỉ khi bộ được chọn trùng bộ đang áp dụng (không truyền ruleId hoặc ruleId = active id); chọn bộ khác để "xem thử" thì không kèm timeline — đúng bảng 5.3.
+- `materializeMonthlyAggregateSnapshot` truyền timeline; `reportingAggregateBuilder` forward vào từng `buildLegacyReportData` của tháng; backend-shared `reportingReadModels` forward cả hai đường và lộ `ruleMode` + `rulePeriodsInRange` trong summary read model.
+- Khóa freshness của snapshot tháng và `projectionState.owner` có thêm `ruleTimelineKey`: đổi lịch => snapshot cũ bị coi là cũ, materialize lại. Snapshot lưu trước B2 (không có khóa) tự mismatch một lần rồi tái tạo — hành vi mong muốn.
+- Quyết định kỹ thuật: ruleId không tồn tại rơi về bộ active (fallback sẵn có) nên vẫn kèm timeline — khớp nghĩa "xem theo bộ đang áp dụng".
+- Hồi quy có chủ định: `postgresKpiRulesRoute.test.js` cập nhật kỳ vọng vì GET /api/v4/kpi-rules giờ trả kèm `timeline` (bổ sung, không phá vỡ).
+- Kiểm chứng: test mới 6/6 xanh (đỏ 6/6 trước khi cài); hồi quy reporting 20/20 + projection 5/5 + kpi-rules 85/85 xanh; typecheck server + frontend 0 lỗi; lint server 0 lỗi.

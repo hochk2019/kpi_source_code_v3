@@ -50,6 +50,7 @@ export async function buildMonthlyReportingAggregates(options: {
   rows: readonly DeclarationRecord[];
   roster: TeamRoster;
   rules: KpiRuleSet;
+  ruleTimeline?: readonly import('../../../../packages/domain/src/ruleTimeline.js').RuleTimelineEntry[];
   adjustments: readonly Record<string, unknown>[];
   from?: string;
   to?: string;
@@ -70,6 +71,7 @@ export async function buildMonthlyReportingAggregates(options: {
     const report = await buildLegacyReportData(monthRows, {
       roster: options.roster,
       rules: options.rules,
+      ruleTimeline: options.ruleTimeline,
       from: monthRange.from,
       to: monthRange.to,
       adjustments: options.adjustments,

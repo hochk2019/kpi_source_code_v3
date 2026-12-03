@@ -1,4 +1,5 @@
 import { normalizeStr, toIsoDate } from '../../legacy/legacy-normalizers.js';
+import { normalizeRuleTimeline, type RuleTimelineEntry } from '../../../../packages/domain/src/ruleTimeline.js';
 import {
   createDefaultKpiRuleCollection,
   createDefaultKpiRuleSet,
@@ -30,20 +31,45 @@ function normalizeRuleCollection(input: unknown): KpiRuleCollection {
 
   const raw = input as Record<string, unknown>;
 
+  const timeline = normalizeCollectionTimeline(raw.timeline);
+
   if (Array.isArray(raw.sets)) {
     const sets = raw.sets
       .map((entry, index) => normalizeRuleSet(entry, index))
       .filter((entry): entry is KpiRuleSet => Boolean(entry));
 
-    return finalizeRuleCollection(sets, raw.activeId ?? raw.active);
+    return { ...finalizeRuleCollection(sets, raw.activeId ?? raw.active), timeline };
   }
 
   if (looksLikeRuleSet(raw)) {
     const singleRule = normalizeRuleSet(raw, 0);
-    return finalizeRuleCollection(singleRule ? [singleRule] : [], raw.id);
+    return { ...finalizeRuleCollection(singleRule ? [singleRule] : [], raw.id), timeline };
   }
 
-  return createDefaultKpiRuleCollection();
+  return { ...createDefaultKpiRuleCollection(), timeline };
+}
+
+function normalizeCollectionTimeline(input: unknown): RuleTimelineEntry[] {
+  if (!Array.isArray(input)) {
+    return [];
+  }
+
+  const entries: Record<string, unknown>[] = [];
+  for (const entry of input) {
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
+
+    const raw = entry as Record<string, unknown>;
+    const rules = normalizeRuleSet(raw.rules, entries.length);
+    if (!rules) {
+      continue;
+    }
+
+    entries.push({ ...raw, rules });
+  }
+
+  return normalizeRuleTimeline(entries);
 }
 
 function finalizeRuleCollection(sets: KpiRuleSet[], requestedActiveId: unknown): KpiRuleCollection {
