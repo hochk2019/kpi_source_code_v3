@@ -97,6 +97,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     systemAgencyKeys,
     handleCodesChange,
     handleGroupNumber,
+    handleAddGroup,
     handleLicenseChange,
     handleAgencyChange,
   } = useRulesConfigState({
@@ -196,6 +197,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 isReadOnly={isReadOnly}
                 onGroupCodesChange={handleCodesChange}
                 onGroupNumberChange={handleGroupNumber}
+                onAddGroup={handleAddGroup}
               />
 
               <RuleLicenseSection

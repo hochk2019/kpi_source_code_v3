@@ -417,17 +417,29 @@ export function normalizeRule(rawRule) {
 
   const baseGroups = skeleton.groups || {};
 
-  const rawGroups = input.groups || {};
+  const rawGroups = { ...(input.groups || {}) };
 
-  next.groups = {
+  if (!rawGroups.group3 && rawGroups.group34) {
 
-    group1: normalizeGroup(rawGroups.group1, baseGroups.group1),
+    rawGroups.group3 = rawGroups.group34;
 
-    group2: normalizeGroup(rawGroups.group2, baseGroups.group2),
+  }
 
-    group3: normalizeGroup(rawGroups.group3 || rawGroups.group34, baseGroups.group3),
+  delete rawGroups.group34;
 
-  };
+  next.groups = {};
+
+  const groupKeys = [...new Set([...Object.keys(baseGroups), ...Object.keys(rawGroups)])];
+
+  for (const key of groupKeys) {
+
+    const normalizedGroup = normalizeGroup(rawGroups[key], baseGroups[key]);
+
+    if (!normalizedGroup.key) normalizedGroup.key = key;
+
+    next.groups[key] = normalizedGroup;
+
+  }
 
 
 

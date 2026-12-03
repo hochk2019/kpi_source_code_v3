@@ -445,3 +445,36 @@ describe('fetchRulesHistoryFromServer (design 7.6)', () => {
     expect(entries.find((entry) => entry.id === '8')).toBeUndefined();
   });
 });
+
+describe('normalizeRule: nhom dong (them Nhom 4+)', () => {
+  it('giu nguyen group4 khi chuan hoa thay vi xoa lang', async () => {
+    const { normalizeRule } = await import('@/lib/rules.js');
+    const input = {
+      id: 'rule-v2',
+      groups: {
+        group1: { key: 'group1', title: 'Nhóm 1', codes: ['E11'], base: 0.2, perItem: 0.1, tierMode: 'per_item', tiers: [] },
+        group4: { key: 'group4', title: 'Nhóm 4', description: 'Phức tạp cao', codes: ['C11'], base: 0.5, perItem: 0.3, tierMode: 'per_item', tiers: [] },
+      },
+    };
+    const out = normalizeRule(input);
+    expect(out.groups.group4).toBeDefined();
+    expect(out.groups.group4.title).toBe('Nhóm 4');
+    expect(out.groups.group4.codes).toEqual(['C11']);
+    expect(out.groups.group4.base).toBe(0.5);
+    expect(out.groups.group1).toBeDefined();
+  });
+
+  it('bi danh cu group34 van xep vao group3, khong sinh nhom group34 rieng', async () => {
+    const { normalizeRule } = await import('@/lib/rules.js');
+    const input = {
+      id: 'rule-v2',
+      groups: {
+        group34: { key: 'group34', title: 'Nhóm 3 cũ', codes: ['H11'], base: 0.2, perItem: 0.2, tierMode: 'per_item', tiers: [] },
+      },
+    };
+    const out = normalizeRule(input);
+    expect(out.groups.group34).toBeUndefined();
+    expect(out.groups.group3.codes).toEqual(['H11']);
+  });
+});
+

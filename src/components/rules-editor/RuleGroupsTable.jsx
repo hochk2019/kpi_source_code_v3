@@ -24,6 +24,7 @@ export default function RuleGroupsTable({
   isReadOnly,
   onGroupCodesChange,
   onGroupNumberChange,
+  onAddGroup,
 }) {
   const entries = Object.values(groups || {});
   if (entries.length === 0) return null;
@@ -56,10 +57,33 @@ export default function RuleGroupsTable({
             {entries.map((group) => (
               <tr key={group.key || group.title} className="border-b border-ds-border-subtle align-top">
                 <td className="py-1.5 pr-3">
-                  <div className="font-medium text-ds-text-primary">{group.title || group.key}</div>
-                  {group.description ? (
-                    <div className="mt-0.5 text-xs text-ds-text-secondary">{group.description}</div>
-                  ) : null}
+                  {isReadOnly ? (
+                    <>
+                      <div className="font-medium text-ds-text-primary">{group.title || group.key}</div>
+                      {group.description ? (
+                        <div className="mt-0.5 text-xs text-ds-text-secondary">{group.description}</div>
+                      ) : null}
+                    </>
+                  ) : (
+                    <div className="space-y-1">
+                      <input
+                        type="text"
+                        value={group.title || ""}
+                        onChange={(event) => onGroupNumberChange(group.key, "title", event.target.value)}
+                        aria-label={`${RULE_GROUPS_TABLE.titleAria}: ${group.key}`}
+                        placeholder={RULE_GROUPS_TABLE.titlePlaceholder}
+                        className="w-36 rounded-md border border-ds-border-subtle bg-transparent px-2 py-1 text-sm font-medium text-ds-text-primary"
+                      />
+                      <input
+                        type="text"
+                        value={group.description || ""}
+                        onChange={(event) => onGroupNumberChange(group.key, "description", event.target.value)}
+                        aria-label={`${RULE_GROUPS_TABLE.descriptionAria}: ${group.key}`}
+                        placeholder={RULE_GROUPS_TABLE.descriptionPlaceholder}
+                        className="w-36 rounded-md border border-ds-border-subtle bg-transparent px-2 py-1 text-xs text-ds-text-secondary"
+                      />
+                    </div>
+                  )}
                 </td>
                 <td className="py-1.5 pr-3">
                   <CodeMultiSelect
@@ -121,6 +145,16 @@ export default function RuleGroupsTable({
           </tbody>
         </table>
       </div>
+      {!isReadOnly && typeof onAddGroup === "function" ? (
+        <button
+          type="button"
+          aria-label={RULE_GROUPS_TABLE.addGroupAria}
+          onClick={onAddGroup}
+          className="rounded-md border border-ds-border-subtle px-2 py-1 text-sm text-ds-text-primary hover:border-ds-accent"
+        >
+          {RULE_GROUPS_TABLE.addGroup}
+        </button>
+      ) : null}
     </section>
   );
 }

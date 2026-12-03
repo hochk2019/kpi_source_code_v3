@@ -42,6 +42,7 @@ function renderTable(overrides = {}) {
     isReadOnly: false,
     onGroupCodesChange: vi.fn(),
     onGroupNumberChange: vi.fn(),
+    onAddGroup: vi.fn(),
     ...overrides,
   };
   render(<RuleGroupsTable {...props} />);
@@ -175,5 +176,32 @@ describe("RuleGroupsTable", () => {
     screen.getAllByRole("button", { name: /sửa bậc/i }).forEach((el) => {
       expect(el).toBeDisabled();
     });
+  });
+
+
+  it("co nut 'Thêm nhóm' khi duoc sua, bam thi goi onAddGroup", () => {
+    const props = renderTable();
+    const btn = screen.getByRole("button", { name: "Thêm nhóm loại hình" });
+    fireEvent.click(btn);
+    expect(props.onAddGroup).toHaveBeenCalledTimes(1);
+  });
+
+  it("khong hien nut 'Thêm nhóm' khi chi doc", () => {
+    renderTable({ isReadOnly: true });
+    expect(screen.queryByRole("button", { name: "Thêm nhóm loại hình" })).toBeNull();
+  });
+
+  it("sua tieu de nhom goi onGroupNumberChange voi khoa title", () => {
+    const props = renderTable();
+    const titleInput = screen.getByDisplayValue("Nhóm 1");
+    fireEvent.change(titleInput, { target: { value: "Nhóm đơn giản" } });
+    expect(props.onGroupNumberChange).toHaveBeenCalledWith("group1", "title", "Nhóm đơn giản");
+  });
+
+  it("sua mo ta nhom goi onGroupNumberChange voi khoa description", () => {
+    const props = renderTable();
+    const descInput = screen.getByDisplayValue("Luồng xanh");
+    fireEvent.change(descInput, { target: { value: "Mô tả mới" } });
+    expect(props.onGroupNumberChange).toHaveBeenCalledWith("group1", "description", "Mô tả mới");
   });
 });

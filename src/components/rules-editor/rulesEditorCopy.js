@@ -36,6 +36,12 @@ export const RULE_GROUPS_TABLE = {
   hintPerItem: "Nhân với số mục hàng của tờ khai. Để 0 khi nhóm tính theo bậc.",
   hintTiers: "Điểm cộng theo số mục hàng; chỉ áp dụng khi ô Mỗi mục hàng là 0.",
   ownedBy: (title) => "Đang ở " + title,
+  addGroup: "Thêm nhóm",
+  addGroupAria: "Thêm nhóm loại hình",
+  titleAria: "Tên nhóm",
+  descriptionAria: "Mô tả nhóm",
+  titlePlaceholder: "Tên nhóm",
+  descriptionPlaceholder: "Mô tả ngắn",
 };
 
 export const RULE_LICENSE_SECTION = {

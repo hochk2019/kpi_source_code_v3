@@ -108,6 +108,9 @@ function MoveCodeHarness() {
       <button type="button" onClick={() => state.handleCodesChange("group2", ["B13", "g12"])}>
         move-g12
       </button>
+      <button type="button" onClick={() => state.handleAddGroup()}>
+        add-group
+      </button>
       <pre data-testid="groups-state">{JSON.stringify(state.groups)}</pre>
     </>
   );
@@ -184,5 +187,18 @@ describe("useRulesConfigState", () => {
     expect(groups.business.tiers).toHaveLength(1);
     expect(groups.business.perItem).toBe(0);
     expect(toastMock.success).not.toHaveBeenCalled();
+  });
+
+
+  it("them nhom moi: handleAddGroup tao group tiep theo voi khung rong", () => {
+    render(<MoveCodeHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "add-group" }));
+    const groups = JSON.parse(screen.getByTestId("groups-state").textContent);
+    expect(groups.group4).toBeDefined();
+    expect(groups.group4.title).toBe("Nhóm 4");
+    expect(groups.group4.codes).toEqual([]);
+    expect(groups.group4.base).toBe(0);
+    expect(groups.group4.perItem).toBe(0);
+    expect(groups.group2).toBeDefined();
   });
 });

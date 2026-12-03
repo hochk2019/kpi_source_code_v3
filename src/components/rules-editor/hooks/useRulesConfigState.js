@@ -249,6 +249,31 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
     updateGroup(groupKey, (group) => ({ ...group, [key]: value }));
   };
 
+  const handleAddGroup = () => {
+    updateRule((prev) => {
+      const existing = Object.keys(prev.groups || {});
+      let n = existing.length + 1;
+      while (existing.includes(`group${n}`)) n += 1;
+      const key = `group${n}`;
+      return {
+        ...prev,
+        groups: {
+          ...prev.groups,
+          [key]: {
+            key,
+            title: `Nhóm ${n}`,
+            description: "",
+            codes: [],
+            base: 0,
+            perItem: 0,
+            tierMode: "per_item",
+            tiers: [],
+          },
+        },
+      };
+    });
+  };
+
   const handleLicenseChange = (updater) => {
     updateRule((prev) => ({
       ...prev,
@@ -275,6 +300,7 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
     systemAgencyKeys,
     handleCodesChange,
     handleGroupNumber,
+    handleAddGroup,
     handleLicenseChange,
     handleAgencyChange,
   };
