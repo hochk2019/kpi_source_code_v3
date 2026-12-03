@@ -78,6 +78,14 @@ export const MEMBER_MENU = {
 
 export const MEMBER_PANEL = {
   secInfo: "Thông tin",
+  infoTeam: "Tổ",
+  infoAliases: "Tên gọi khác",
+  infoNotes: "Ghi chú",
+  infoAccount: "Tài khoản",
+  leadSuffix: "(trưởng tổ)",
+  noAliases: "Không có",
+  emptyNotes: "Trống",
+  departedInfo: "Đã nghỉ từ <date>",
   secTeams: "Các tổ đã qua",
   secMonths: "Hai tháng gần nhất",
   secMst: "MST đang giữ",

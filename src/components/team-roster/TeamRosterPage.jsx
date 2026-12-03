@@ -5,12 +5,15 @@ import { refreshSharedKeys } from "@/lib/storageClient.js";
 import { toast } from "@/shared/toast";
 import { useAppDialog } from "@/hooks/useAppDialog";
 import { buildRosterGroups, monthRanges, stripNumbers } from "./model/rosterView.js";
+import { periodsOfMember } from "../../../packages/domain/src/teamTimeline.js";
+import { normalizeName } from "@/lib/storeCoreHelpers.js";
 import { readTeamRosterUrlState, writeTeamRosterUrlState } from "./model/urlState.js";
 import { useMonthStats } from "./useMonthStats.js";
 import { useTeamOverview } from "./useTeamOverview.js";
 import { createTeamRosterApi } from "./teamRosterApi.js";
 import TeamNumbersStrip from "./TeamNumbersStrip.jsx";
 import TeamRosterTable from "./TeamRosterTable.jsx";
+import MemberPanel from "./MemberPanel.jsx";
 import TeamToolbar from "./TeamToolbar.jsx";
 import TeamDialog from "./dialogs/TeamDialog.jsx";
 import LeadDialog from "./dialogs/LeadDialog.jsx";
@@ -189,6 +192,7 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
 
   const handleAction = (type, target) => {
     if (type === "clearSearch") patchUrl({ q: "" });
+    if (type === "openMember") patchUrl({ member: target.id });
     if (!editAllowed) return;
     if (type === "addTeam") setDialog({ type: "addTeam" });
     if (type === "teamRename") {
@@ -234,6 +238,36 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
     await runCommand({ type: "returnMember", memberId: member.id, teamId, from });
     const teamName = roster?.teams?.find((team) => team.id === teamId)?.name ?? "";
     toast.success(fillCopy(DIALOGS.returnMember.toast, { name: member.name, team: teamName }), { prefix: false });
+  };
+
+  // Panel nhân viên (design 6.3): mở qua param member trên URL, tra trong danh sách đang làm
+  // lẫn đã nghỉ. Đóng thì gỡ param và trả focus về nút tên trong bảng (design: Escape).
+  const panelMember = useMemo(() => {
+    if (!url.member || !roster) return null;
+    for (const team of roster.teams ?? []) {
+      const found = (team.members ?? []).find((member) => member.id === url.member);
+      if (found) return { member: found, team, active: true };
+    }
+    const gone = (roster.departed ?? []).find((entry) => entry.id === url.member);
+    if (gone) return { member: gone, team: null, active: false };
+    return null;
+  }, [url.member, roster]);
+
+  const closePanel = () => {
+    const memberId = url.member;
+    patchUrl({ member: "" });
+    if (memberId) {
+      requestAnimationFrame(() => {
+        document.querySelector(`[data-member-button="${memberId}"]`)?.focus();
+      });
+    }
+  };
+
+  const panelAction = (action) => {
+    const target = panelMember?.member;
+    if (!target) return;
+    closePanel();
+    handleAction(action, target);
   };
 
   if (overview.error && !overview.data) {
@@ -352,6 +386,27 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           onClose={() => setDialog(null)}
           onSubmit={submitReturnDialog}
           onReload={overview.reload}
+        />
+      ) : null}
+      {panelMember ? (
+        <MemberPanel
+          open
+          member={panelMember.member}
+          team={panelMember.team}
+          isLead={Boolean(panelMember.team?.leadMemberId === panelMember.member.id)}
+          account={overview.data?.accountByMember?.[panelMember.member.id] ?? null}
+          accountVisible={overview.data?.accountByMember != null}
+          periods={[...periodsOfMember(roster, panelMember.member.id)].reverse()}
+          months={months}
+          statsCurrent={statsCurrent?.byStaff?.[normalizeName(panelMember.member.name)] ?? null}
+          statsPrevious={statsPrev?.byStaff?.[normalizeName(panelMember.member.name)] ?? null}
+          mstCount={overview.data?.mstByMember?.[panelMember.member.id] ?? 0}
+          canEdit={editAllowed}
+          onClose={closePanel}
+          onEdit={() => panelAction("memberEdit")}
+          onMove={() => panelAction("memberMove")}
+          onLeave={() => panelAction("memberLeave")}
+          onReturn={() => panelAction("memberReturn")}
         />
       ) : null}
       {dialog?.type === "leadTeam" ? (

@@ -353,7 +353,7 @@ touched, pasted into `progress.md`.
 - Verify: `pnpm exec vitest run tests/teamRosterLeaveReturn.test.jsx --maxWorkers=2`; typecheck; lint.
 - Difficulty: LOW.
 
-### [ ] C7 Member panel
+### [x] C7 Member panel
 
 - Requirements: R8.1, R8.8. Design: 6.3.
 - Files: new `MemberPanel.jsx`; `TeamRosterPage.jsx`; new `tests/teamRosterMemberPanel.test.jsx`.

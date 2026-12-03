@@ -114,6 +114,7 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
+            data-member-button={row.id}
             onClick={() => onAction("openMember", row)}
             className="truncate text-left text-[13px] font-medium text-ds-text-primary transition-colors hover:text-ds-accent focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
           >

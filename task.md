@@ -1760,6 +1760,12 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 
 ## Handoff
 
+- Done: C7 team-roster-upgrade — member panel (drawer 480px, URL member param, focus restore).
+- Verify: vitest 61/61 (6 C7 moi + 55 hoi quy); typecheck sach; eslint team-roster 0 loi.
+- Risk: luong panel chua nghiem thu trinh duyet (de D2).
+- Decision: nhan muc Thong tin them vao copy tu mockup; dong panel khi mo dialog footer.
+- Next: C8 Can xu ly + lich su.
+
 - Done: C6 team-roster-upgrade — cho nghi / di lam lai (LeaveMemberDialog, ReturnMemberDialog).
 - Verify: vitest 55/55 (6 C6 moi + 49 hoi quy); typecheck sach; eslint team-roster 0 loi.
 - Risk: luong ghi chua nghiem thu trinh duyet (de D2); bead C5 khong tao duoc (loi quoting shell).

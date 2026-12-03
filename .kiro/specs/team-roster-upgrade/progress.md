@@ -366,3 +366,15 @@ Commit: 4441649
 **Decision:** (1) return dialog tra cuu leftOn tu roster.departed tai trang vi dong bang chi mang ban da format dd/mm/yyyy. (2) tieu de dialog dung copy.submit nhu cac dialog khac.
 
 **Next:** C7 Member panel.
+
+## C7 — Member panel
+
+**Done:** MemberPanel (design 6.3, mau MstDetailPanel): drawer phai 480px; muc Thong tin (to + hau to truong to, ten goi khac, ghi chu, tai khoan khi nhin thay); Cac to da qua moi nhat truoc tu periodsOfMember dao; Hai thang gan nhat hai dong dung cau; MST dang giu + hai link dung href; footer chi cho editor. Mo bang click ten dat member vao URL, tai lai voi param mo lai; Escape dong va tra focus ve nut ten (data-member-button).
+
+**Verify:** vitest tests/teamRosterMemberPanel.test.jsx — 6/6 pass; hoi quy 6 file 61/61. typecheck:frontend sach. eslint team-roster 0 loi.
+
+**Risk:** luong panel chua nghiem thu trinh duyet (de D2). Chuyen to cho nguoi da nghi tu panel khong mo duoc dialog (khong con trong to) — han che nho, design khong noi.
+
+**Decision:** (1) nhan muc Thong tin them vao copy (infoTeam/infoAliases/infoNotes/infoAccount/leadSuffix/noAliases/emptyNotes/departedInfo) lay nguyen van tu mockup vi design 6.3 khong cho cau chu chi tiet. (2) dong panel khi mo dialog footer (tranh chong dialog Radix). (3) dong period khong dung template teamPeriod ma ghep tu fromStart/toNow vi hai cach thay the khac nhau ve hinh thai.
+
+**Next:** C8 Can xu ly + lich su.
