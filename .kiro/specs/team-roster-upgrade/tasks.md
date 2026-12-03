@@ -417,7 +417,7 @@ touched, pasted into `progress.md`.
 - Difficulty: MEDIUM. Trap: the import cuts declaration numbers to 11 digits; make them differ
   within the first 11.
 
-### [ ] D2 Browser acceptance and UI review
+### [x] D2 Browser acceptance and UI review
 
 - Requirements: R8, R9.2. Design: section 6.
 - Files: new `.cutover/accept-team-roster-ui.mjs` (pattern `.cutover/accept-rule-timeline-ui.mjs`).

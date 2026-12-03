@@ -411,3 +411,15 @@ Commit: 4441649
 **Decision:** giu nguyen regex TeamManager trong contractGapDetector vi wrapper TeamManager.tsx con ton tai; ngay ten file Excel dung hom nay theo gio may khach.
 
 **Next:** D1 nghiem thu API.
+
+## D2 — Nghiem thu trinh duyet + UI review
+
+**Done:** script `.cutover/accept-team-roster-ui.mjs` walk admin day du (them to, them nhan vien kem alias, chon truong to, chuyen to co preview, cho nghi, di lam lai, Can xu ly, Lich su, search, reload URL, nut Excel) + khach chi xem khong nut ghi, khong 401/403. Chup 18 anh 1440/1024/768/390 light+dark vao `.tmp/test-runs/d2-tr-*.png`, da mo xem tung anh. Review protocol skill UI section 11: 4 grep gates sach, focus-visible day du, khong duration>300ms ngoai dialog, Tailwind 4 tu boc hover trong media query.
+
+**Verify:** `node .cutover/accept-team-roster-ui.mjs` — ok: true HAI LAN lien tiep (run10, run11), moi lan 36 PASS 0 FAIL, counts 7 bang deu bang nhau truoc/sau. Khong scroll ngang trang o moi viewport; hang nhan vien dau trong 220px o 1440x900; khong console/page error.
+
+**Risk:** bang o 390px cu ngang ben trong vung chua (overflow-x-auto) — dung thiet ke C2, trang khong scroll ngang; da kiem bang mat ca light lan dark.
+
+**Decision:** (1) dark mode trong script phai di qua co che that (localStorage kpi_theme_preference_v1 + reload) vi ThemeProvider set CSS variables inline — them class 'dark' thu cong khong co tac dung (loi script, khong phai loi app; app dark render dung). (2) ngay nghiep vu trong walk: chuyen 02/12, nghi 03/12, lam lai 04/12 vi server tu choi ngay tuong lai va ngay nghi phai sau ngay vao to. (3) cleanup xoa theo cot full_name (schema that), khong phai name.
+
+**Next:** D3 cong cuoi + so sach — phien moi vi context phien nay gan het.

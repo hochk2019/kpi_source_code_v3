@@ -922,7 +922,7 @@
 
 ## Active Slice
 
--- Bead: cng-2kqj (P1) — spec team-roster-upgrade. A1-A5, B1-B6, C1-C9, D1 xong (21/23). Tiep theo D2 nghiem thu trinh duyet + UI review.
+-- Bead: cng-2kqj (P1) — spec team-roster-upgrade. A1-A5, B1-B6, C1-C9, D1, D2 xong (22/23). Tiep theo D3 cong cuoi + so sach — nen mo phien moi vi context phien truoc da gan het.
 -- Title: team-roster-upgrade — D1 nghiem thu API xong, tiep theo D2
 -- Status: D1 xong 2026-12-04. accept-team-roster-api.mjs ok: true hai lan lien tiep (29 checks muc 8 design), counts 7 bang truoc = sau. Bug that RENAME_TEAM_ACCOUNTS_SQL ($2/$3 -> $1/$2) da sua kem test hoi quy; store test 14/14 xanh.
 -- Last updated: 2026-12-04 (D1)
