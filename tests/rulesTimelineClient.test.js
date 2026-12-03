@@ -112,7 +112,7 @@ describe("C1: the KPI tren danh sach to khai theo ngay dong (vi du muc 7 thiet k
       })
     );
 
-  it("dong A (20/11) hien 0.4, dong B (15/12) hien 0.5 qua gia tri tra ve cua hook", () => {
+  it("dong A (20/11) hien 0,4, dong B (15/12) hien 0,5 qua gia tri tra ve cua hook", () => {
     const timeline = [B, E2];
     const resolver = (row) => rulesForRow(row, { timeline, fallback: ENTRY3, today: "2026-12-20" });
     const { result } = createHook(resolver);
@@ -120,14 +120,14 @@ describe("C1: the KPI tren danh sach to khai theo ngay dong (vi du muc 7 thiet k
     const rowA = { rowKey: "a", date: "2026-11-20", licenseCodes: ["ZZT1"] };
     const rowB = { rowKey: "b", date: "2026-12-15", licenseCodes: ["ZZT1"] };
 
-    expect(result.current.getCardKpiDisplay(rowA)).toBe("0.4");
-    expect(result.current.getCardKpiDisplay(rowB)).toBe("0.5");
+    expect(result.current.getCardKpiDisplay(rowA)).toBe("0,4");
+    expect(result.current.getCardKpiDisplay(rowB)).toBe("0,5");
   });
 
   it("khong truyen rulesForRow: hook dung bo rules co dinh nhu truoc", () => {
     const { result } = createHook(undefined);
     const rowA = { rowKey: "a", date: "2026-11-20", licenseCodes: ["ZZT1"] };
     // ENTRY3 co ZZT1 = 0.6 cho moi dong bat ke ngay.
-    expect(result.current.getCardKpiDisplay(rowA)).toBe("0.6");
+    expect(result.current.getCardKpiDisplay(rowA)).toBe("0,6");
   });
 });

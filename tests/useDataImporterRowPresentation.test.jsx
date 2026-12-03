@@ -106,6 +106,6 @@ describe("useDataImporterRowPresentation", () => {
     });
 
     expect(second.result.current.getCardCoDisplay({})).toBe("Thiếu C/O");
-    expect(second.result.current.getCardKpiDisplay({})).toBe("9.2");
+    expect(second.result.current.getCardKpiDisplay({})).toBe("9,2");
   });
 });

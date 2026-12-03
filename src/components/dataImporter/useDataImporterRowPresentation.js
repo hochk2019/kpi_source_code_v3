@@ -121,7 +121,7 @@ export default function useDataImporterRowPresentation({
         return "-";
       }
 
-      return kpi.toFixed(1);
+      return kpi.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     },
     [computeKPI, rules, rulesForRow]
   );
