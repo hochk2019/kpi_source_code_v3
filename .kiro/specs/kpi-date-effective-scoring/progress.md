@@ -181,3 +181,32 @@ Verify command, decisions taken under rule 5 of `tasks.md`, and anything left op
 4. App khach (chua login) khong co gi trong localStorage — rules chi song trong cache bo moi tu shared-sync. Khong the seed localStorage cho probe.
 
 **Nhan chung moi truong:** probe `.cutover/probe-c4-timeline-section.mjs` la harness nghiem thu hoan chinh (seed that -> chup -> don sach sach) — D2 nen tan dung lai thay vi viet tu dau.
+
+
+---
+
+## D1 — nghiệm thu API trên test stack (xong)
+
+**Kết quả: `ok: true` — 19/19 PASS, counts trước = sau tuyệt đối.** Script: `.cutover/accept-rule-timeline-api.mjs` (chạy lại được, tự dọn sạch).
+
+Output chính:
+```
+PASS baseline.staffRowsFound kpiA=1 kpiB=1
+PASS save1.baselineOnce baselineCount=1 totalRows=2
+PASS save1.Aunchanged 1 -> 1 | PASS save1.BplusPoint1 1 -> 1.1
+PASS save2.supersededFlag row1210 sup=true, row1201 sup=false
+PASS save2.Aunchanged 1 -> 1 | PASS save2.BplusPoint2 1 -> 1.2
+PASS deleteInForce.409 code=last_rule_set
+PASS cleanup.pointsRestored 0.4 | PASS counts.sameBeforeAfter (375/1628/105/0 ca truoc lan sau)
+```
+
+### Quyết định & thích nghi so với design mục 7
+1. **Dùng ZB02 (giá 0.4 sẵn có) thay vì ZZT1** — bộ quy tắc thật trên test DB không có ZZT1; ZB02 có đúng giá trị khởi đầu 0.4 của design nên giữ nguyên được ngữ nghĩa kịch bản mà không cần save setup làm bẩn timeline.
+2. **Số tờ khai A=999300000031, B=999400000032** — import cắt còn 11 số đầu (đã biết từ accept-reconcile); hai số của design cắt xuống trùng nhau nên phải tách ở chữ số thứ 11.
+3. **KPI đọc qua `data.staff.items[].stats.kpi`** (không phải `staff.list`); mỗi tờ khai thử gán một `nhan_vien` duy nhất (ACCEPT-TL-A/B) nên KPI mức staff = KPI của đúng tờ khai đó. Import map `nhan_vien` → `staff_name_snapshot` hoạt động đúng.
+4. **Assert theo delta (+0.1, +0.2)** thay vì giá trị tuyệt đối — chỉ có điểm license đổi giữa các save, cách này bền với mọi thành phần KPI khác.
+5. 409 khi xóa bộ đang áp trên test DB bắn mã `last_rule_set` (test DB chỉ có 1 bộ nên guard "bộ cuối cùng" nổ trước) — đúng hành vi người dùng: không xóa được.
+
+### Bẫy mới ghi nhận
+- `kpi_rule_timeline.id` là **bigint** — pg trả về string; cleanup `id = any($1::bigint[])` (không phải text[]). Mảng rỗng vẫn đúng (xóa hết) nên không cần fallback.
+- Baseline KPI của tờ 1 item + 1 license ZB02 là 1 (không phải 0.4) — điểm license chỉ là một thành phần; đây là lý do assert theo delta.

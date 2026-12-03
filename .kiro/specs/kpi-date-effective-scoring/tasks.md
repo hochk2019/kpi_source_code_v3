@@ -286,7 +286,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
 
 ## Group D: acceptance and finish
 
-### [ ] D1 API acceptance on the test stack
+### [x] D1 API acceptance on the test stack
 
 - Requirements: R8.3. Design: section 7.
 - Files: new `.cutover/accept-rule-timeline-api.mjs` (pattern: `.cutover/accept-kpi-reconcile-api.mjs`).

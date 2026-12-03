@@ -3082,3 +3082,12 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 - Risk: mã đã trùng từ file nhập không tự chuyển — vẫn chỉ cảnh báo (đúng thiết kế).
 - Decision: Lan chọn phương án C sau kiểm thử G12 (10 mục hàng 2,2 -> 1,7 điểm nếu trùng).
 - Next: task D9 — tab Thử tính điểm.
+
+
+## D1 xong — nghiệm thu API date-effective scoring (session tiep)
+
+- Done: D1 xanh 19/19 tren test stack (`.cutover/accept-rule-timeline-api.mjs`, ok:true, counts truoc=sau); tasks.md da tick; script tu don sach tuyet doi, chay lai duoc.
+- Verify: node .cutover/accept-rule-timeline-api.mjs (can test stack 5001 + kpi-cutover-db dang chay).
+- Risk: khong — khong sua code san pham, chi them script nghiem thu; DB sach nhu cu.
+- Decision: dung ZB02 (0.4 san co) thay ZZT1 cua design — giu nguyen ngu nghia kich ban muc 7; so to khai tach o chu so 11 do import cat 11 so dau.
+- Next: D2 — nghiem thu trinh duyet (walk flow tren man hinh, chup anh tung buoc); dung probe-c4-timeline-section.mjs lam harness mau.
