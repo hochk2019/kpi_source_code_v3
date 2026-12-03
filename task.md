@@ -1,3 +1,11 @@
+## Handoff — C4 xong (spec kpi-date-effective-scoring)
+
+- Done: C4 man "Lich ap dung" — model + panel + nhan report, anh chup nghiem thu tren test stack xac nhan dung design 6.5; bead cng-pqne da dong.
+- Verify: ruleTimelineRows 5/5, hoi quy 87/87, typecheck+lint 0 loi, anh .tmp/test-runs/c4-history-panel.png da doc bang mat.
+- Risk: API test 5001 nap dist vao bo nho — restart process sau moi lan build server, khong thi save khong ghi timeline (bay da gap).
+- Decision: dinh dang gio trong dong nguoi luu theo mau san co cua panel (time-first vi-VN), khong theo chu thich design — cho Lan quyet neu muon doi.
+- Next: D1 nghiem thu API (.cutover/accept-rule-timeline-api.mjs — 2 to khai A/B + 2 lan luu cua design muc 7), tan dung probe-c4-timeline-section.mjs.
+
 ## 2026-12-04 — Spec kpi-date-effective-scoring: task C2 xong (cng-3po9)
 
 - Done: hop thoai luu/dat mac dinh hoi o "Ap dung tu ngay" (mac dinh hom nay gio Viet; bo trong khoa nut xac nhan; ngay qua khu hien canh bao); tom tat tac dong tinh lai theo bo quy tac co hieu luc o ngay da chon, ban xem truoc bat chuoc may chu (lich rong thi them moc goc); panel thong tin chung bo o nhap ngay, hien nhan chi doc "Dang ap dung tu...". DAY LA THAY DOI DAU TIEN LAN NHIN THAY TREN MAN HINH.

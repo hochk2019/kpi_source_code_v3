@@ -89,6 +89,10 @@ export const RULE_SAVE_BAR = {
   deleteInForceTitle: "Hãy đặt bộ khác làm mặc định trước khi xóa bộ đang áp dụng.",
 };
 
+export const RULE_TIMELINE_SECTION = {
+  title: "Lịch áp dụng",
+};
+
 export const RULE_HISTORY_PANEL = {
   title: "Lịch sử phiên bản",
   filterAria: "Lọc theo bộ quy tắc",

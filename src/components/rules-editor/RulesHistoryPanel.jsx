@@ -2,7 +2,9 @@ import React, { useMemo, useState } from "react";
 
 import RuleChangesTable from "@/components/rules-editor/RuleChangesTable.jsx";
 import { buildHistoryRows, historyActionLabel } from "@/components/rules-editor/model/ruleHistory.js";
-import { RULE_HISTORY_PANEL } from "@/components/rules-editor/rulesEditorCopy.js";
+import { buildTimelineRows } from "@/components/rules-editor/model/ruleTimelineRows.js";
+import { RULE_HISTORY_PANEL, RULE_TIMELINE_SECTION } from "@/components/rules-editor/rulesEditorCopy.js";
+import { loadRuleTimeline } from "@/lib/rules.js";
 
 // Tab Lich su phien ban (design 7.6 cua spec kpi-reconcile-and-rules): moi ban ghi hien
 // thoi diem, bo quy tac, phien ban, nguoi luu, thao tac va so thay doi so voi ban truoc
@@ -29,6 +31,10 @@ export default function RulesHistoryPanel({
     () => buildHistoryRows(entries, { ruleId: effectiveFilter === "" ? null : effectiveFilter }),
     [entries, effectiveFilter],
   );
+
+  // Muc "Lich ap dung" (design 6.5): tinh lai moi lan render (du lieu rat nho) de luon tuoi
+  // sau ca lenh khoi phuc ngay trong tab nay; an khi lich rong.
+  const timelineRows = buildTimelineRows(loadRuleTimeline());
 
   return (
     <div className="space-y-2 rounded-md border border-ds-border-subtle bg-ds-surface-card p-3">
@@ -63,6 +69,22 @@ export default function RulesHistoryPanel({
           </button>
         </div>
       </div>
+      {timelineRows.length > 0 ? (
+        <div className="rounded-md border border-ds-border-subtle bg-ds-surface-muted p-3">
+          <h4 className="text-sm font-semibold text-ds-text-primary">{RULE_TIMELINE_SECTION.title}</h4>
+          <ul className="mt-2 space-y-2">
+            {timelineRows.map((row) => (
+              <li key={row.id} className="border-t border-ds-border-subtle pt-2 first:border-t-0 first:pt-0">
+                <p className="text-sm font-medium text-ds-text-primary">{row.periodLabel}</p>
+                <p className="text-xs text-ds-text-secondary">{row.ruleLabel}</p>
+                <p className="text-xs text-ds-text-muted">
+                  {row.actor} · {formatTimestamp(row.savedAt)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {rows.length === 0 ? (
         <p className="text-xs text-ds-text-muted">{RULE_HISTORY_PANEL.empty}</p>
       ) : (

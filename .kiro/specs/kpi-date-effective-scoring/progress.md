@@ -156,3 +156,28 @@ Verify command, decisions taken under rule 5 of `tasks.md`, and anything left op
 3. UI review muc 11 kpi-ui-craft (static pass).
 4. So sach: tasks.md tick C3, task.md, bead C3 (CHUA TAO — kiem tra bd ready), bd:check.
 5. Commit `git commit -F` — NHO kem theo loi lint 1 dong trong tests/ruleImpactDialogDate.test.jsx (bo import act thua, tu C2, da co san trong working tree).
+
+
+---
+
+## C4 — Man "Lich ap dung" trong panel lich su phien ban (xong, bead cng-pqne)
+
+**Verify:**
+- `pnpm exec vitest run tests/ruleTimelineRows.test.js --maxWorkers=2` — 5/5 xanh (RED truoc, dung ly do).
+- Hoi quy 6 file (ruleTimelineRows, reportViewer, reportingRuleSelection, useRulesEditorWorkflow, ruleImpactDialogDate, rulesTimelineClient) — 87/87 xanh.
+- `pnpm run typecheck:frontend` — 0 loi. `pnpm lint` — 0 loi, 22 canh bao cu y nguyen.
+- ANH CHUP NGHIEM THU tren test stack (yeu cau Done-when): seed that qua API (luu rule voi effectiveFrom 2026-12-10, timeline tu 0 thanh 2 dong: baseline + moc), mo tab Lich su phien ban tren UI 4180, chup `.tmp/test-runs/c4-history-panel.png` va DOC ANH — muc "Lich ap dung" hien tren dau panel, hang moi nhat truoc: "Từ 10/12/2026 · nay / Rule v2 · phiên bản 80", hang goc "Từ đầu đến 09/12/2026 / phiên bản 79". Don sach xong: timeline ve 0 dong, noi dung rule khoi phuc nguyen trang (probe in ok:true).
+
+**Quyet dinh ky thuat:**
+1. `buildTimelineRows` la model thuan (ruleTimelineRows.js): timelinePeriods -> dong hien thi (periodLabel/ruleLabel/savedByLabel), moi nhat truoc. Panel chi mount khi mo tab history nen loadRuleTimeline() luon tuoi, khong can cache.
+2. Dinh dang dong nguoi luu theo mau SAN CO cua panel (formatHistoryTimestamp, toLocaleString vi-VN: "15:26:27 3/12/2026") thay vi "dd/mm/yyyy HH:mm" nhu chu thich design 6.5 — chu dong chon nhat quan trong cung mot panel; neu Lan muon dung y design thi doi ca panel theo.
+3. Nhan bo dang ap dung trong report them hau to "(theo ngay to khai)" — i18n key report.rule.activeSuffix, ap o ReportViewer.tsx (noi dung options), selector render o ReportingPanels.tsx.
+4. File xuat/nhap quy tac JSON khong kem timeline — lich thuoc may chu (da co tu C1, xac nhan lai).
+
+**Bay da gap (quan trong cho D1/D2):**
+1. API test tren cong 5001 chay dist CU trong bo nho — save 200 nhung khong ghi timeline. Phai restart process API sau moi lan build lai server. Dau hieu nhan biet: kpi_rule_timeline van 0 dong sau save thanh cong.
+2. expectedVersion cua PUT save la version LOGIC trong collection shared-sync (vi du 79), KHONG phai version_no cua bang kpi_rule_sets (la 1). Doc tu GET /api/v4/shared-sync/storage/kpi_rules_v2.
+3. Login UI khong can form: ctx.request.post den /api/v4/auth/login qua UI origin (cookie) — mau openSession trong accept-save-paths-lib.mjs. Sau openSession phai login() lai cho api().
+4. App khach (chua login) khong co gi trong localStorage — rules chi song trong cache bo moi tu shared-sync. Khong the seed localStorage cho probe.
+
+**Nhan chung moi truong:** probe `.cutover/probe-c4-timeline-section.mjs` la harness nghiem thu hoan chinh (seed that -> chup -> don sach sach) — D2 nen tan dung lai thay vi viet tu dau.

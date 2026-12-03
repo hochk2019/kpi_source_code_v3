@@ -659,7 +659,8 @@ export default function ReportViewer({
     return sets.map((set) => {
       const versionLabel = Number.isFinite(Number(set.version)) ? `v${Number(set.version)}` : "";
 
-      const activeBadge = ruleCollection?.activeId === set.id ? ` • ${t('report.rule.activeBadge')}` : "";
+      const isActive = ruleCollection?.activeId === set.id;
+      const activeBadge = isActive ? ` • ${t('report.rule.activeBadge')} (${t('report.rule.perDeclaration')})` : "";
 
       const name = set.name || set.id || t('report.rule.defaultName');
 

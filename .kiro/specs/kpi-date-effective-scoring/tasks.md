@@ -269,7 +269,7 @@ counts before and after (declarations, `kpi_rule_timeline`, `kpi_rule_set_histor
   the v4 save-path hook tests (`tests/v4SavePaths.*.hooks.test.jsx`); `pnpm lint`; `pnpm run typecheck:frontend`.
 - Difficulty: medium.
 
-### [ ] C4 "Lịch áp dụng" and the report viewer label
+### [x] C4 "Lịch áp dụng" and the report viewer label
 
 - Requirements: R7. Design: section 6.5.
 - Files: new `src/components/rules-editor/model/ruleTimelineRows.js`,

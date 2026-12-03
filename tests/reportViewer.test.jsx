@@ -125,6 +125,37 @@ describe("ReportViewer", () => {
     expect(screen.getByTestId("adjustments-strip-approved-count")).toHaveTextContent("1");
   });
 
+  it('nhãn bộ đang áp dụng trong ô chọn quy tắc kết thúc bằng (theo ngày tờ khai)', async () => {
+    const legacyRules = JSON.parse(JSON.stringify(DEFAULT_RULES));
+    legacyRules.id = "legacy-kpi";
+    legacyRules.name = "Legacy KPI";
+    legacyRules.version = 3;
+
+    const otherRules = JSON.parse(JSON.stringify(DEFAULT_RULES));
+    otherRules.id = "other-kpi";
+    otherRules.name = "Other KPI";
+    otherRules.version = 1;
+
+    await sharedSetItem(
+      RULES_KEY,
+      JSON.stringify({
+        version: 2,
+        activeId: "legacy-kpi",
+        sets: [legacyRules, otherRules],
+      })
+    );
+
+    render(<ReportViewer />);
+
+    fireEvent.click(screen.getByRole("button", { name: /tuỳ chọn/i }));
+    const ruleSelect = await screen.findByLabelText(/bộ quy tắc kpi/i);
+    const options = Array.from(ruleSelect.querySelectorAll("option"));
+    const active = options.find((o) => o.value === "legacy-kpi");
+    const inactive = options.find((o) => o.value === "other-kpi");
+    expect(active.textContent).toMatch(/ \(theo ngày tờ khai\)$/);
+    expect(inactive.textContent).not.toContain("theo ngày tờ khai");
+  });
+
   it("dùng reporting view cho cả baseline khi người dùng chọn rule khác rule đang áp dụng", async () => {
     const legacyRules = JSON.parse(JSON.stringify(DEFAULT_RULES));
     legacyRules.id = "legacy-kpi";

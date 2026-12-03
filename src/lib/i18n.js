@@ -426,6 +426,7 @@ const translations = {
 
     // Report Viewer
     'report.rule.activeBadge': 'Đang áp dụng',
+    'report.rule.perDeclaration': 'theo ngày tờ khai',
     'report.rule.defaultName': 'Bộ quy tắc',
     'report.rule.systemDefault': 'Cấu hình chuẩn hệ thống',
     'report.rule.activeMessage': 'Đang xem đúng bộ quy tắc đang áp dụng.',
