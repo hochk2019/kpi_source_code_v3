@@ -328,7 +328,7 @@ touched, pasted into `progress.md`.
 - Verify: `pnpm exec vitest run tests/teamRosterMemberDialog.test.jsx --maxWorkers=2`; typecheck; lint.
 - Difficulty: LOW.
 
-### [ ] C5 Move a member
+### [x] C5 Move a member
 
 - Requirements: R8.3, L1. Design: 6.6 (row Chuyển tổ and the paragraph under the table).
 - Files: new `dialogs/MoveMemberDialog.jsx`; `TeamRosterPage.jsx`; new `tests/teamRosterMoveDialog.test.jsx`.

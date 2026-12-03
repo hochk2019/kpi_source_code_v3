@@ -331,7 +331,7 @@ Commit: 4441649
 
 **Next:** C4 Them/sua/xoa nhan vien.
 
-## C4 — Them/sua/xoa nhan vien
+## C4 — Them/sua/xoa nhan vien — commit 045245d
 
 **Done:** MemberDialog (them/sua) theo design 6.6: them co select To (menu to chon san), toi da 5 o ten goi khac, alias trim va bo rong; sua khong co truong To, doi ten hien cau luu y ten cu; chi gui truong thay doi trong updateMember. Xoa nhan vien qua confirm destructive roi removeMember; member_in_use hien dung cau server qua toast.error. Loi server o lai trong dialog role="alert", roster_stale co nut "Tai lai".
 
@@ -342,3 +342,15 @@ Commit: 4441649
 **Decision:** (1) Dialog gui day du gia tri form, trang diff de chi gui truong thay doi — tach trach nhiem sach, khong can truyen diff logic vao dialog. (2) Toast sua thong tin dung ten dang o trong form (ten moi neu vua doi). (3) Alias bat dau bang mot o trong (mode them) hoac alias hien co (mode sua); nut them bien mat khi du 5 o.
 
 **Next:** C5 Chuyen to.
+
+## C5 — Chuyen to
+
+**Done:** MoveMemberDialog theo design 6.6: select To moi loai tru to hien tai, ngay mac dinh today va max today; doi to/ngay goi previewMove mot lan sau debounce 300ms; checkbox chi hien khi willChange > 0 va tich san, bo tich thi lenh khong mang updateDeclarations/expectedDeclarations; skippedReviewed va lead warning hien dung cau; nut gui khoa khi preview dang chay; preview_stale tang nonce de chay lai preview va giu dialog mo.
+
+**Verify:** vitest tests/teamRosterMoveDialog.test.jsx — 9/9 pass; 5 file (move+member+team+page+table) 49/49. typecheck:frontend sach. eslint team-roster 0 loi.
+
+**Risk:** test dung real timers cho debounce 300ms (waitFor timeout 1500ms) thay vi fake timers vi userEvent mo menu Radix khong tuong thich fake timers; hanh vi debounce van duoc kiem chung xac dinh, chi cham hon vai giay. Luong ghi chua nghiem thu trinh duyet (de D2).
+
+**Decision:** (1) previewMove truyen vao dialog nhu prop de test mock de dang va dialog khong phu thuoc api client. (2) preview_stale dung co che nonce kich lai effect thay vi goi truc tiep — mot duong preview duy nhat, khoi risk race. (3) import format bang relative path nhu moi file frontend khac (khong co alias @packages).
+
+**Next:** C6 Cho nghi / di lam lai.

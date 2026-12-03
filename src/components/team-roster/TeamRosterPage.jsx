@@ -15,6 +15,8 @@ import TeamToolbar from "./TeamToolbar.jsx";
 import TeamDialog from "./dialogs/TeamDialog.jsx";
 import LeadDialog from "./dialogs/LeadDialog.jsx";
 import MemberDialog from "./dialogs/MemberDialog.jsx";
+import MoveMemberDialog from "./dialogs/MoveMemberDialog.jsx";
+import { formatDisplayDate } from "../../../packages/domain/src/format.js";
 import { DIALOGS, TEAM_MENU, TOOLBAR, fillCopy } from "./teamRosterCopy.js";
 
 // Trang Tổ đội (design 6.1-6.3, hành động tổ của 6.6). runCommand là đường duy nhất chạy lệnh:
@@ -119,6 +121,20 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
     toast.success(fillCopy(DIALOGS.chooseLead.toast, { team: team.name }), { prefix: false });
   };
 
+  const submitMoveDialog = async (command) => {
+    const team = roster?.teams?.find((entry) => entry.id === command.toTeamId);
+    const memberName = dialog?.member?.name ?? "";
+    await runCommand(command);
+    toast.success(
+      fillCopy(DIALOGS.moveMember.toast, {
+        name: memberName,
+        toTeam: team?.name ?? "",
+        date: command.from ? formatDisplayDate(command.from) : "",
+      }),
+      { prefix: false },
+    );
+  };
+
   // Lenh addMember/updateMember: chi gui truong co gia tri (them) hoac truong thay doi (sua),
   // theo dung hop dong design 4.1; dialog gui day du gia tri form, trang quyet dinh diff.
   const submitMemberDialog = async (values) => {
@@ -188,6 +204,10 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
     if (type === "memberUnsetLead") setLeadFromRow(target, false);
     if (type === "teamAddMember") setDialog({ type: "addMember", teamId: target.teamId });
     if (type === "memberEdit") setDialog({ type: "editMember", member: target });
+    if (type === "memberMove") {
+      const team = teamOfMember(target.id);
+      if (team) setDialog({ type: "moveMember", member: target, fromTeam: team });
+    }
     if (type === "memberRemove") void removeMember(target);
   };
 
@@ -270,6 +290,19 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           initialTeamId={dialog.type === "addMember" ? (dialog.teamId ?? "") : ""}
           onClose={() => setDialog(null)}
           onSubmit={submitMemberDialog}
+          onReload={overview.reload}
+        />
+      ) : null}
+      {dialog?.type === "moveMember" ? (
+        <MoveMemberDialog
+          open
+          member={dialog.member}
+          fromTeam={dialog.fromTeam}
+          teams={roster?.teams ?? []}
+          today={today}
+          previewMove={(body) => apiRef.current.previewMove(body)}
+          onClose={() => setDialog(null)}
+          onSubmit={submitMoveDialog}
           onReload={overview.reload}
         />
       ) : null}

@@ -1760,6 +1760,12 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 
 ## Handoff
 
+- Done: C5 team-roster-upgrade — chuyen to (MoveMemberDialog, preview debounce 300ms, preview_stale nonce).
+- Verify: vitest 49/49 (9 C5 moi + 40 hoi quy); typecheck sach; eslint team-roster 0 loi.
+- Risk: debounce test bang real timers; luong ghi chua nghiem thu trinh duyet (de D2).
+- Decision: previewMove la prop; nonce thay vi goi truc tiep; relative import cho domain format.
+- Next: C6 Cho nghi / di lam lai.
+
 - Done: C4 team-roster-upgrade — them/sua/xoa nhan vien (MemberDialog, diff updateMember, member_in_use qua toast).
 - Verify: vitest 40/40 (7 C4 moi + 33 hoi quy); typecheck sach; eslint team-roster 0 loi.
 - Risk: luong ghi chua nghiem thu trinh duyet (de D2).
