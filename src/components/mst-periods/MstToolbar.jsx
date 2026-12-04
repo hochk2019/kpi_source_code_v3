@@ -1,6 +1,6 @@
 import React from "react";
 
-import { ChevronDown, ListFilter, Rows3, Wrench } from "lucide-react";
+import { ChevronDown, ListFilter, Rows3, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
 import {
@@ -56,7 +56,14 @@ export default function MstToolbar({
   const activeFilterCount = [filters.staff, filters.team, filters.origin, filters.changed].filter(Boolean).length;
 
   const allOption = { value: "", label: copy.filters.all };
-  const staffSelectOptions = [allOption, ...staffOptions.map((name) => ({ value: name, label: name }))];
+  // Nếu giá trị staff đang lọc không nằm trong danh sách tên từ dữ liệu (vd: tên chính từ link
+  // Tổ đội trong khi MST lưu tên gọi khác), vẫn đưa vào options để select hiển thị đúng thay vì
+  // rơi về "Tất cả" gây hiểu nhầm là không có lọc.
+  const staffSelectOptions = [
+    allOption,
+    ...(filters.staff && !staffOptions.includes(filters.staff) ? [{ value: filters.staff, label: filters.staff }] : []),
+    ...staffOptions.map((name) => ({ value: name, label: name })),
+  ];
   const teamSelectOptions = [allOption, ...teamOptions.map((name) => ({ value: name, label: name }))];
   const originOptions = [
     allOption,
@@ -121,6 +128,23 @@ export default function MstToolbar({
           />
         </PopoverContent>
       </Popover>
+
+      {filters.staff ? (
+        <span
+          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-ds-accent bg-ds-accent-soft px-2.5 text-sm text-ds-text-primary"
+          data-testid="mst-staff-filter-chip"
+        >
+          {copy.filters.staff}: <strong className="font-semibold">{filters.staff}</strong>
+          <button
+            type="button"
+            className="ml-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full text-current opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-accent-ring"
+            aria-label={`Xóa lọc nhân viên ${filters.staff}`}
+            onClick={() => onFilterChange({ staff: "" })}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        </span>
+      ) : null}
 
       <Popover>
         <PopoverTrigger asChild>

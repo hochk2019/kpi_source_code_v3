@@ -209,6 +209,7 @@ const KPICalculator = ({
         sections={navigationSections}
         value={tabValue}
         onValueChange={handleTabChange}
+        onTabReselect={onTabChange}
         currentTab={currentTab}
         currentSection={currentSection}
         accountAuth={accountAuth ?? null}

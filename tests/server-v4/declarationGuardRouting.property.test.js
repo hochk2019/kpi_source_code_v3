@@ -169,6 +169,14 @@ const RESERVED_TOKENS = new Set([
   GROUP_ID,
 ]);
 
+// Khoa sinh ngau nhien co the la mot doan cua token cau truc (vd. "key" nam trong "declaration-key",
+// seed -612224311): do khong phai lo du lieu, bo qua phep so cho cac khoa nhu vay.
+const isStructuralFragment = (rawKey, details) => {
+  const needle = rawKey.trim();
+  const words = [...RESERVED_TOKENS, 'details', String(details?.reasonCode ?? '')];
+  return words.some((word) => word.includes(needle));
+};
+
 // ---------------------------------------------------------------------------
 // Property 10a — readiness iff policy approved + guard block-migrated.
 // ---------------------------------------------------------------------------
@@ -412,7 +420,7 @@ describe('Property 10 — guard decision matrix', () => {
           if ('migratedMarkerReference' in maskedDetails) maskedDetails.migratedMarkerReference = '<markerReference>';
           const serialized = JSON.stringify({ ...ev.payload, details: maskedDetails });
           const rawKey = candidate.scopeKey;
-          if (rawKey.trim().length >= 3 && !RESERVED_TOKENS.has(rawKey.trim())) {
+          if (rawKey.trim().length >= 3 && !isStructuralFragment(rawKey, maskedDetails)) {
             expect(serialized).not.toContain(rawKey);
           }
         },

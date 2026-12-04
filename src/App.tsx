@@ -15,8 +15,32 @@ import './App.css';
 import {
   APP_SHELL_FALLBACK_TAB,
   parseAppShellLocation,
-  serializeAppShellLocation,
+  planTabReselect,
+  planTabShellWrite,
 } from './lib/appShellNavigation';
+
+// Bộ nhớ tham số URL theo tab (Lan chọn 2026-12-05): mỗi tab giữ tham số lọc của riêng mình,
+// chuyển tab không lẫn tham số sang nhau. sessionStorage để link deep-link (mở tab mới) không
+// bị ảnh hưởng, còn F5 trong cùng phiên vẫn nhớ.
+const TAB_PARAM_MEMORY_KEY = 'kpi_tab_url_memory_v1';
+
+function readTabParamMemory(): Record<string, string> {
+  try {
+    const raw = window.sessionStorage.getItem(TAB_PARAM_MEMORY_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeTabParamMemory(memory: Record<string, string>): void {
+  try {
+    window.sessionStorage.setItem(TAB_PARAM_MEMORY_KEY, JSON.stringify(memory));
+  } catch {
+    // đầy bộ nhớ hoặc chế độ riêng tư: thôi không nhớ, điều hướng vẫn hoạt động
+  }
+}
 
 import useTooltipTitles from './hooks/useTooltipTitles.js';
 
@@ -87,6 +111,7 @@ export default function App() {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const effectiveAuthRef = useRef<AuthAccountView | null | undefined>(null);
+  const lastShellTabRef = useRef<string | null>(null);
 
 
 
@@ -179,18 +204,22 @@ export default function App() {
       return;
     }
 
-    const nextSearch = serializeAppShellLocation({
-      search: window.location.search,
-      tab: activeTab,
+    const plan = planTabShellWrite({
+      currentSearch: window.location.search,
+      activeTab,
+      previousTab: lastShellTabRef.current,
+      memory: readTabParamMemory(),
       currentUser: effectiveAuth,
       fallbackTab: APP_SHELL_FALLBACK_TAB,
     });
+    lastShellTabRef.current = activeTab;
+    writeTabParamMemory(plan.memory);
 
-    if (nextSearch === window.location.search) {
+    if (plan.nextSearch === window.location.search) {
       return;
     }
 
-    const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash || ''}`;
+    const nextUrl = `${window.location.pathname}${plan.nextSearch}${window.location.hash || ''}`;
     window.history.replaceState(window.history.state, '', nextUrl);
   }, [activeTab, effectiveAuth]);
 
@@ -209,6 +238,29 @@ export default function App() {
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth?.username]);
+
+  // Click lại đúng mục sidebar của tab đang mở = "về trang gốc" (Lan 2026-12-05): xóa bộ nhớ
+  // tham số của tab đó và cắt mọi tham số nội dung khỏi URL, chỉ giữ tab/section. Click mục
+  // khác vẫn điều hướng bình thường (khôi phục trạng thái đã nhớ của tab đích).
+  const handleSidebarTabChange = useCallback((target: string) => {
+    if (target !== activeTab) {
+      setActiveTab(target);
+      return;
+    }
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const plan = planTabReselect({
+      currentSearch: window.location.search,
+      tab: target,
+      memory: readTabParamMemory(),
+    });
+    writeTabParamMemory(plan.memory);
+    if (plan.nextSearch !== window.location.search) {
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${plan.nextSearch}${window.location.hash || ''}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
+  }, [activeTab]);
 
   const handleSkipToContent = useCallback((event: React.MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
@@ -324,7 +376,7 @@ export default function App() {
             onLogoutRequest={handleLogout}
             onChangePasswordRequest={() => setShowChangePassword(true)}
             activeTab={activeTab}
-            onTabChange={setActiveTab}
+            onTabChange={handleSidebarTabChange}
             navigationIntent={navigationIntent}
           />
 

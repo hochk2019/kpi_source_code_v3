@@ -92,8 +92,19 @@ const searchBlobOf = (item) =>
     [item?.mst, item?.company, ...periodsOf(item).flatMap((period) => personsOf(period))].filter(Boolean).join(" "),
   );
 
-const matchesPerson = (item, staff) =>
-  periodsOf(item).some((period) => personsOf(period).some((name) => name === staff));
+// Khớp người: đúng chuỗi như trước; khi có memberKeyOf (bản đồ tên/bí danh -> khóa nhân viên chuẩn)
+// thì hai tên khác nhau vẫn khớp nếu cùng trỏ về một nhân viên — vd tờ khai ghi "Hà bé" còn nhân
+// viên là "Đặng Thu Hà". Chỉ khớp khi cả hai phía cùng phân giải được, tránh khớp bừa tên lạ.
+const matchesPerson = (item, staff, memberKeyOf) =>
+  periodsOf(item).some((period) =>
+    personsOf(period).some((name) => {
+      if (name === staff) return true;
+      if (!memberKeyOf) return false;
+      const personKey = memberKeyOf(name);
+      const staffKey = memberKeyOf(staff);
+      return Boolean(personKey) && personKey === staffKey;
+    }),
+  );
 
 const matchesTeam = (item, team) => periodsOf(item).some((period) => period.team === team);
 
@@ -108,7 +119,7 @@ const utcDay = (isoText) => {
  * `staff`/`team` khớp chính xác theo người/tổ của giai đoạn hiện tại hoặc mới nhất; `changed` ('7'/'30')
  * giữ mục có lastChangedAt trong N ngày tính tới `today` (yyyy-mm-dd), kể cả mốc đúng N ngày trước.
  */
-export function filterItems(items, filters = {}, today = "") {
+export function filterItems(items, filters = {}, today = "", memberKeyOf = null) {
   const list = Array.isArray(items) ? items : [];
   const state = text(filters.state);
   const query = normalizeName(filters.q ?? "");
@@ -122,7 +133,7 @@ export function filterItems(items, filters = {}, today = "") {
   return list.filter((item) => {
     if (state && item?.state !== state) return false;
     if (query && !searchBlobOf(item).includes(query)) return false;
-    if (staff && !matchesPerson(item, staff)) return false;
+    if (staff && !matchesPerson(item, staff, memberKeyOf)) return false;
     if (team && !matchesTeam(item, team)) return false;
     if (origin && item?.origin !== origin) return false;
     if (hasChanged) {

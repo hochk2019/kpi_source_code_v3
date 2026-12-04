@@ -20,6 +20,9 @@ interface AppShellFrameProps {
   sections: NavSection[];
   value: string;
   onValueChange: (value: string) => void;
+  // Bắn khi click lại đúng tab đang active (Radix Tabs không bắn onValueChange cho trường hợp này)
+  // — shell dùng để "về trang gốc": xóa tham số lọc của tab.
+  onTabReselect?: (value: string) => void;
   currentTab: TabDefinition | null;
   currentSection: NavSection | null;
   accountAuth?: AuthAccountView | null;
@@ -72,6 +75,7 @@ export default function AppShellFrame({
   sections,
   value,
   onValueChange,
+  onTabReselect,
   currentTab,
   accountAuth = null,
   onLogin,
@@ -87,6 +91,7 @@ export default function AppShellFrame({
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const menuButtonRef = React.useRef(null);
   const drawerWasOpenRef = React.useRef(false);
+  const activeAtPressRef = React.useRef<string | null>(null);
 
   // ui-refresh-2026 task 1.2c: radix khong quan ly focus vi trigger nam ngoai Dialog root;
   // tu tra focus ve nut menu khi drawer vua dong.
@@ -131,6 +136,17 @@ export default function AppShellFrame({
                                 value={tab.id}
                                 aria-label={tab.label}
                                 className="ds-app-shell__rail-trigger"
+                                onPointerDownCapture={() => {
+                                  activeAtPressRef.current = value;
+                                }}
+                                onClick={() => {
+                                  // Radix Tabs kích hoạt ở mousedown — tới lúc click thì state đã đổi,
+                                  // nên phải so với tab active đã ghi ở pointerdown (trước kích hoạt).
+                                  if (activeAtPressRef.current === tab.id) {
+                                    onTabReselect?.(tab.id);
+                                  }
+                                  activeAtPressRef.current = null;
+                                }}
                               >
                                 {Icon ? <Icon size={20} aria-hidden="true" /> : null}
                                 <span className="ds-app-shell__rail-label">{tab.railLabel || tab.label}</span>

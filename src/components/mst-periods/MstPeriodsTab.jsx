@@ -20,6 +20,8 @@ import { buildMSTAssignmentExportRows } from "@/components/mst-assignment/model/
 import { computeStatusDisplay } from "./model/statusDate.js";
 import useMstOverview from "./useMstOverview.js";
 import { createMstPeriodsApi } from "./mstPeriodsApi.js";
+import { createTeamRosterApi } from "@/components/team-roster/teamRosterApi.js";
+import { normalizeName } from "@/lib/storeCoreHelpers.js";
 import MstNumbersStrip from "./MstNumbersStrip.jsx";
 import MstToolbar from "./MstToolbar.jsx";
 import MstTable from "./MstTable.jsx";
@@ -71,6 +73,40 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   const agencyCatalog = useAgencyCatalog();
   const apiRef = useRef(null);
   if (apiRef.current === null) apiRef.current = createMstPeriodsApi();
+  const rosterApiRef = useRef(null);
+  if (rosterApiRef.current === null) rosterApiRef.current = createTeamRosterApi();
+
+  // Roster v4 (canonical + tên gọi khác) để bộ lọc nhân viên khớp cả khi MST ghi bí danh —
+  // vd link "Xem ở Gán MST" từ trang Tổ đội gửi tên đầy đủ còn MST lưu "Hà bé".
+  const [rosterDoc, setRosterDoc] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    rosterApiRef.current
+      .getOverview()
+      .then((data) => { if (!cancelled) setRosterDoc(data?.roster ?? null); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const memberKeyOf = useMemo(() => {
+    if (!rosterDoc) return null;
+    const canon = (value) => normalizeName(String(value ?? "").replace(/\s+/g, " "));
+    const map = new Map();
+    const addName = (raw, id) => {
+      const key = canon(raw);
+      if (key && id && !map.has(key)) map.set(key, id);
+    };
+    const members = [
+      ...(rosterDoc.teams ?? []).flatMap((team) => team.members ?? []),
+      ...(rosterDoc.departed ?? []),
+    ];
+    for (const member of members) {
+      addName(member.name, member.id);
+      for (const alias of member.aliases ?? []) addName(alias, member.id);
+    }
+    if (!map.size) return null;
+    return (name) => map.get(canon(name)) ?? null;
+  }, [rosterDoc]);
 
   const [urlState, setUrlState] = useState(() => readMstPeriodsUrlState(window.location.search));
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -118,7 +154,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
     [urlState],
   );
 
-  const filteredItems = useMemo(() => filterItems(items, filters, today), [items, filters, today]);
+  const filteredItems = useMemo(() => filterItems(items, filters, today, memberKeyOf), [items, filters, today, memberKeyOf]);
 
   const staffOptions = useMemo(
     () => buildOptions(items, (period) => [period.person_import, period.person_export]),

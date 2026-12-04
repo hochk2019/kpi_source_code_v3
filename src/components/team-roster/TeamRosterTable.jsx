@@ -42,14 +42,14 @@ function NumberCells({ row, loading }) {
       <td className={NUMBER_CELL}>{num(row.prevKpi, true)}</td>
       <td className={cn(NUMBER_CELL, MONTH_EDGE)}>
         {row.decls === null || row.decls === undefined ? "—" : row.linkName ? (
-          <a className="text-ds-accent hover:underline underline-offset-2" href={reportHref(row.linkName)}>{num(row.decls)}</a>
+          <a className="text-inherit hover:text-ds-accent hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring" href={reportHref(row.linkName)}>{num(row.decls)}</a>
         ) : (
           num(row.decls)
         )}
       </td>
       <td className={NUMBER_CELL}>
         {row.kpi === null || row.kpi === undefined ? "—" : row.linkName ? (
-          <a className="text-ds-accent hover:underline underline-offset-2" href={reportHref(row.linkName)}>{num(row.kpi, true)}</a>
+          <a className="text-inherit hover:text-ds-accent hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring" href={reportHref(row.linkName)}>{num(row.kpi, true)}</a>
         ) : (
           num(row.kpi, true)
         )}
@@ -131,7 +131,7 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
       </td>
       <td className={cn(NUMBER_CELL, departed && row.mst > 0 && "text-ds-warning-text")}>
         {row.mst > 0 ? (
-          <a className="text-ds-accent hover:underline underline-offset-2" href={staffHref(row.name)}>{num(row.mst)}</a>
+          <a className="text-inherit hover:text-ds-accent hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring" href={staffHref(row.name)}>{num(row.mst)}</a>
         ) : (
           num(row.mst)
         )}
@@ -162,7 +162,22 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
 
   return (
     <div className="overflow-x-auto [contain:layout_inline-size]" data-testid="team-roster-table">
-      <table className="w-full border-collapse text-left">
+      <table className="w-full min-w-[920px] table-fixed border-collapse text-left">
+        {/* Bố cục cố định: cột số/ngày hẹp đúng nội dung, cột tên nhận phần rộng còn lại.
+            Không có colgroup trình duyệt tự chia đều theo chữ trong tiêu đề — cột "MST đang giữ"
+            rộng tới 211px cho một chữ số trong khi tên nhân viên bị chật (Lan góp ý 2026-12-05). */}
+        <colgroup>
+          <col />
+          <col className="w-24" />
+          <col className="w-24" />
+          <col className="w-20" />
+          <col className="w-20" />
+          <col className="w-20" />
+          <col className="w-20" />
+          {accountVisible ? <col className="w-28" /> : null}
+          <col className="w-40" />
+          <col className="w-10" />
+        </colgroup>
         <thead>
           <tr className="border-b border-ds-border-strong">
             <th rowSpan={2} scope="col" className="px-3 py-1.5 text-xs font-medium text-ds-text-secondary">{copy.colMember}</th>
@@ -191,8 +206,8 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
           {groups.map((group) =>
             group.departed ? (
               <React.Fragment key="departed">
-                <tr className="border-t border-ds-border-strong bg-ds-surface-muted/40">
-                  <th scope="rowgroup" colSpan={columnCount} className="px-3 py-1.5 text-left align-middle">
+                <tr className="border-y-2 border-ds-border-strong bg-ds-surface-muted">
+                  <th scope="rowgroup" colSpan={columnCount} className="px-3 py-2 text-left align-middle">
                     <span className="text-base font-semibold text-ds-text-primary">{copy.departedGroup}</span>
                   </th>
                 </tr>
@@ -200,8 +215,8 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
               </React.Fragment>
             ) : (
               <React.Fragment key={group.teamId}>
-                <tr className="border-t border-ds-border-strong bg-ds-surface-muted/40" aria-label={group.name}>
-                  <th scope="rowgroup" colSpan={3} className="px-3 py-1.5 text-left align-middle">
+                <tr className="border-y-2 border-ds-border-strong bg-ds-surface-muted" aria-label={group.name}>
+                  <th scope="rowgroup" colSpan={3} className="px-3 py-2 text-left align-middle">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                       <span className="text-base font-semibold text-ds-text-primary">{group.name}</span>
                       {group.leadName ? (

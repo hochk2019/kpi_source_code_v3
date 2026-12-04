@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
 import {
@@ -19,12 +19,16 @@ const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 // khôi phục toàn bộ. Ngày mặc định hôm nay theo giờ Việt, đặt lại mỗi lần mở; xác nhận trả về yyyy-mm-dd.
 export default function RuleEffectiveDateDialog({ open, title, description, confirmLabel, onConfirm, onClose }) {
   const [effectiveFrom, setEffectiveFrom] = useState(() => vietnamYmd(new Date()));
+  const [wasOpen, setWasOpen] = useState(open);
 
-  useEffect(() => {
+  // Đặt lại ngày ngay trong lượt render khi hộp thoại vừa mở. Dùng effect thì lệnh đặt lại chạy trễ,
+  // có thể xếp sau thao tác nhập của người dùng và ghi đè ngày vừa nhập.
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setEffectiveFrom(vietnamYmd(new Date()));
     }
-  }, [open]);
+  }
 
   const dateValid = YMD_RE.test(effectiveFrom);
 

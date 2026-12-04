@@ -391,3 +391,97 @@ export function serializeAppShellLocation({
   return nextSearch ? `?${nextSearch}` : '';
 }
 
+
+/** Phần tham số thuộc nội dung một tab (mọi tham số trừ tab/section của shell), giữ nguyên thứ tự. */
+export function extractTabContentParams(search: string | URLSearchParams | Record<string, string> | undefined): string {
+  const params = createSearchParams(search);
+  params.delete(APP_SHELL_TAB_QUERY_PARAM);
+  params.delete(APP_SHELL_SECTION_QUERY_PARAM);
+  return params.toString();
+}
+
+export interface TabShellWritePlan {
+  memory: Record<string, string>;
+  nextSearch: string;
+}
+
+export interface PlanTabShellWriteOptions {
+  /** Search hiện tại trên URL trước khi viết lại. */
+  currentSearch: string;
+  /** Tab shell đang active (đã resolve theo quyền). */
+  activeTab: string;
+  /** Tab active ngay trước đó; null khi vừa mở trang. */
+  previousTab?: string | null;
+  /** Bộ nhớ tham số theo tab: nội dung search (không tab/section) của từng tab. */
+  memory?: Record<string, string>;
+  currentUser?: AuthAccountView | null;
+  fallbackTab?: string;
+}
+
+/**
+ * Quyết định chuỗi search mới khi shell đồng bộ URL theo tab active — cơ chế "mỗi tab giữ tham số
+ * của riêng mình" (Lan chọn 2026-12-05): tham số đang trên URL được coi là của tab cũ và cất vào bộ
+ * nhớ; tab mới hiện với tham số đã nhớ của chính nó. Khi tab trên URL đã khớp tab active (popstate,
+ * deep link, mount đầu) thì giữ nguyên URL và chỉ làm mới bộ nhớ — không bao giờ xoá tham số.
+ */
+export function planTabShellWrite({
+  currentSearch,
+  activeTab,
+  previousTab = null,
+  memory = {},
+  currentUser,
+  fallbackTab = APP_SHELL_FALLBACK_TAB,
+}: PlanTabShellWriteOptions): TabShellWritePlan {
+  const nextMemory: Record<string, string> = { ...memory };
+  const contentParams = extractTabContentParams(currentSearch);
+  const urlTab = createSearchParams(currentSearch).get(APP_SHELL_TAB_QUERY_PARAM);
+
+  if (urlTab === activeTab) {
+    nextMemory[activeTab] = contentParams;
+    return {
+      memory: nextMemory,
+      nextSearch: serializeAppShellLocation({ search: currentSearch, tab: activeTab, currentUser, fallbackTab }),
+    };
+  }
+
+  if (previousTab) {
+    nextMemory[previousTab] = contentParams;
+  }
+  const restored = nextMemory[activeTab] || '';
+  return {
+    memory: nextMemory,
+    nextSearch: serializeAppShellLocation({
+      search: restored ? `?${restored}` : '',
+      tab: activeTab,
+      currentUser,
+      fallbackTab,
+    }),
+  };
+}
+
+export interface PlanTabReselectOptions {
+  /** Search hiện tại trên URL. */
+  currentSearch: string;
+  /** Tab đang mở vừa được click lại trên thanh điều hướng. */
+  tab: string;
+  memory?: Record<string, string>;
+}
+
+/**
+ * Click lại mục điều hướng của tab đang mở = về trang gốc của tab đó: quên tham số đã nhớ của
+ * tab và chỉ giữ tab/section trên URL. Bộ nhớ của các tab khác không đổi.
+ */
+export function planTabReselect({ currentSearch, tab, memory = {} }: PlanTabReselectOptions): TabShellWritePlan {
+  const nextMemory: Record<string, string> = { ...memory };
+  delete nextMemory[tab];
+
+  const current = createSearchParams(currentSearch);
+  const bare = new URLSearchParams();
+  for (const key of [APP_SHELL_TAB_QUERY_PARAM, APP_SHELL_SECTION_QUERY_PARAM]) {
+    const value = current.get(key);
+    if (value) {
+      bare.set(key, value);
+    }
+  }
+  return { memory: nextMemory, nextSearch: '?' + bare.toString() };
+}

@@ -61,8 +61,16 @@ const ITEMS = [
     latest: periodRef('Đỗ Thị Lan', 'Vũ Đức Thắng', 'Tổ 3'),
     lastChangedAt: '2026-11-21T08:00:00.000Z',
   },
+  {
+    mst: '0107777777',
+    company: 'Công ty Alias',
+    state: 'assigned',
+    origin: 'import',
+    current: periodRef('Hà bé', '', 'Tổ 1'),
+    latest: periodRef('Hà bé', '', 'Tổ 1'),
+    lastChangedAt: '2026-11-20T08:00:00.000Z',
+  },
 ];
-
 const mstsOf = (items) => items.map((item) => item.mst);
 
 describe('rangeText', () => {
@@ -85,6 +93,7 @@ describe('filterItems', () => {
       '0104444444',
       '0105555555',
       '0106666666',
+      '0107777777',
     ]);
   });
 
@@ -120,12 +129,32 @@ describe('filterItems', () => {
     expect(mstsOf(filterItems(ITEMS, { staff: 'Nguyễn Hương' }, TODAY))).toEqual([]);
   });
 
+  it('lọc theo staff qua resolver: tên đầy đủ khớp hàng lưu bí danh', () => {
+    const keyOf = (name) => ({ 'Đặng Thu Hà': 'Đặng Thu Hà', 'Hà bé': 'Đặng Thu Hà' })[name] ?? null;
+    expect(mstsOf(filterItems(ITEMS, { staff: 'Đặng Thu Hà' }, TODAY, keyOf))).toEqual(['0107777777']);
+  });
+
+  it('lọc theo staff qua resolver: góc nhìn ngược (nhập bí danh khớp hàng tên đầy đủ)', () => {
+    const keyOf = (name) => ({ 'Nguyễn Thị Hương': 'Nguyễn Thị Hương', 'Hương': 'Nguyễn Thị Hương' })[name] ?? null;
+    expect(mstsOf(filterItems(ITEMS, { staff: 'Hương' }, TODAY, keyOf))).toEqual(['0101111111', '0105555555']);
+  });
+
+  it('không resolver: bí danh không khớp tên đầy đủ (giữ nguyên hành vi cũ)', () => {
+    expect(mstsOf(filterItems(ITEMS, { staff: 'Hà bé' }, TODAY))).toEqual(['0107777777']);
+    expect(mstsOf(filterItems(ITEMS, { staff: 'Đặng Thu Hà' }, TODAY))).toEqual([]);
+  });
+
+  it('resolver không làm tên gần giống khớp bừa', () => {
+    const keyOf = (name) => ({ 'Nguyễn Thị Hương': 'k1' })[name] ?? null;
+    expect(mstsOf(filterItems(ITEMS, { staff: 'Nguyễn Hương' }, TODAY, keyOf))).toEqual([]);
+  });
+
   it('lọc theo team khớp cả team của latest', () => {
     expect(mstsOf(filterItems(ITEMS, { team: 'Tổ 3' }, TODAY))).toEqual(['0104444444', '0106666666']);
   });
 
   it('lọc theo origin import', () => {
-    expect(mstsOf(filterItems(ITEMS, { origin: 'import' }, TODAY))).toEqual(['0102222222', '0105555555']);
+    expect(mstsOf(filterItems(ITEMS, { origin: 'import' }, TODAY))).toEqual(['0102222222', '0105555555', '0107777777']);
   });
 
   it('lọc theo changed 7 ngày: gồm cả mốc đúng 7 ngày trước, loại mốc cũ hơn và mục không có ngày', () => {
@@ -138,6 +167,7 @@ describe('filterItems', () => {
       '0102222222',
       '0103333333',
       '0106666666',
+      '0107777777',
     ]);
   });
 

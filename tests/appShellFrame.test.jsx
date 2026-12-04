@@ -143,6 +143,39 @@ describe('AppShellFrame', () => {
     expect(onValueChange).toHaveBeenCalledWith('adjustments');
   });
 
+  // Radix Tabs khong ban onValueChange khi click lai tab dang active; shell can su kien rieng de
+  // dua tab ve trang goc (xoa tham so loc).
+  it('click lai tab dang active goi onTabReselect; click tab khac thi khong', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    const onTabReselect = vi.fn();
+
+    render(
+      <AppShellFrame
+        sections={sections}
+        value="reports"
+        onValueChange={onValueChange}
+        onTabReselect={onTabReselect}
+        currentTab={sections[1].tabs[0]}
+        currentSection={sections[1]}
+        accountAuth={{ username: 'admin', role: 'admin', name: 'Admin' }}
+      >
+        <TabsContent value="reports">Dashboard KPI</TabsContent>
+        <TabsContent value="adjustments">Adjustment Panel</TabsContent>
+      </AppShellFrame>,
+    );
+
+    const [adjustmentsTab] = screen.getAllByRole('tab', { name: /Diem KPI \+\/- Them/i });
+    await user.click(adjustmentsTab);
+    expect(onValueChange).toHaveBeenCalledWith('adjustments');
+    expect(onTabReselect).not.toHaveBeenCalled();
+
+    const [reportsTab] = screen.getAllByRole('tab', { name: /Bao cao KPI/i });
+    await user.click(reportsTab);
+    expect(onTabReselect).toHaveBeenCalledTimes(1);
+    expect(onTabReselect).toHaveBeenCalledWith('reports');
+  });
+
   // ui-refresh-2026 task 1.2c: drawer navigation thay accordion compact duoi 1024px.
   it('compact mode co nut Mo menu voi aria-expanded, khong con accordion', () => {
     stubMatchMedia(true);

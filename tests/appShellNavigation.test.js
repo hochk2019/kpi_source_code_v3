@@ -148,3 +148,94 @@ describe('appShellNavigation', () => {
   });
 });
 
+
+describe('planTabShellWrite — bộ nhớ tham số theo tab (Lan chọn phương án B)', () => {
+  const guest = { username: 'guest', role: 'viewer', permissions: {} };
+
+  it('chuyển tab bằng click: lưu tham số tab cũ, URL mới chỉ còn tab/section', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const plan = planTabShellWrite({
+      currentSearch: '?tab=mst-hq&mstTab=mst&staff=H%C3%A0&section=operations',
+      activeTab: 'import',
+      previousTab: 'mst-hq',
+      memory: {},
+      currentUser: guest,
+    });
+    expect(plan.memory['mst-hq']).toBe('mstTab=mst&staff=H%C3%A0');
+    expect(plan.nextSearch).not.toContain('staff');
+    expect(plan.nextSearch).toContain('tab=import');
+  });
+
+  it('quay lại tab đã ghé: khôi phục đúng tham số đã lưu của tab đó', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const plan = planTabShellWrite({
+      currentSearch: '?tab=import&section=operations',
+      activeTab: 'mst-hq',
+      previousTab: 'import',
+      memory: { 'mst-hq': 'mstTab=mst&staff=H%C3%A0' },
+      currentUser: guest,
+    });
+    expect(plan.nextSearch).toContain('staff=H%C3%A0');
+    expect(plan.nextSearch).toContain('tab=mst-hq');
+    expect(plan.nextSearch).not.toContain('importTab');
+  });
+
+  it('popstate/deep link (tab trong URL khớp tab active): giữ nguyên tham số, chỉ ghi nhớ', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const plan = planTabShellWrite({
+      currentSearch: '?tab=mst-hq&mstTab=mst&staff=H%C3%A0&section=operations',
+      activeTab: 'mst-hq',
+      previousTab: null,
+      memory: {},
+      currentUser: guest,
+    });
+    expect(plan.memory['mst-hq']).toBe('mstTab=mst&staff=H%C3%A0');
+    expect(plan.nextSearch).toContain('staff=H%C3%A0');
+  });
+
+  it('mount lần đầu với deep link: không xoá tham số dù bộ nhớ trống', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const plan = planTabShellWrite({
+      currentSearch: '?tab=mst-hq&staff=X&section=operations',
+      activeTab: 'mst-hq',
+      previousTab: null,
+      memory: {},
+      currentUser: guest,
+    });
+    expect(plan.nextSearch).toContain('staff=X');
+  });
+
+  it('extractTabContentParams bỏ tab/section, giữ thứ tự tham số còn lại', async () => {
+    const { extractTabContentParams } = await import('@/lib/appShellNavigation');
+    expect(extractTabContentParams('?tab=a&section=s&q=1&staff=2')).toBe('q=1&staff=2');
+    expect(extractTabContentParams('?q=1')).toBe('q=1');
+    expect(extractTabContentParams('?tab=a&section=s')).toBe('');
+  });
+});
+
+describe('planTabReselect — click lại mục sidebar của tab đang mở = về trang gốc', () => {
+  it('xoá bộ nhớ của đúng tab đó và chỉ giữ tab/section trên URL', async () => {
+    const { planTabReselect } = await import('@/lib/appShellNavigation');
+    const plan = planTabReselect({
+      currentSearch: '?mstTab=mst&staff=H%C3%A0&section=operations&tab=mst-hq',
+      tab: 'mst-hq',
+      memory: { 'mst-hq': 'mstTab=mst&staff=H%C3%A0', import: 'importTab=list' },
+    });
+    expect(plan.nextSearch).toBe('?tab=mst-hq&section=operations');
+    expect(plan.memory).toEqual({ import: 'importTab=list' });
+  });
+
+  it('URL đã sạch: nextSearch giữ nguyên để nơi gọi không ghi lịch sử thừa', async () => {
+    const { planTabReselect } = await import('@/lib/appShellNavigation');
+    const plan = planTabReselect({ currentSearch: '?tab=teams&section=config', tab: 'teams', memory: {} });
+    expect(plan.nextSearch).toBe('?tab=teams&section=config');
+    expect(plan.memory).toEqual({});
+  });
+
+  it('không sửa object bộ nhớ truyền vào', async () => {
+    const { planTabReselect } = await import('@/lib/appShellNavigation');
+    const memory = { teams: 'q=1' };
+    planTabReselect({ currentSearch: '?tab=teams&q=1', tab: 'teams', memory });
+    expect(memory).toEqual({ teams: 'q=1' });
+  });
+});
