@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bản xem trước: trang Điểm cộng trừ mới</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Bản xem trước để Lan duyệt bố cục, câu chữ và luồng thao tác. Dữ liệu là ví dụ, không lưu.
+     Màu và cỡ chữ chỉ gần đúng; khi làm thật dùng token --ds-* và primitive của ứng dụng. */
+  :root { --nav:#12263f; --bg:#f3f5f8; --surface:#fff; --line:#dfe4ea; --text:#17212b; --muted:#667382;
+          --accent:#b7791f; --warn:#9a5b00; --warn-soft:#fff6e0; --danger:#b42318; --danger-soft:#fdecea; --ok:#1b7a4b; --ok-soft:#e6f4ec; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 "Segoe UI", system-ui, sans-serif; color:var(--text); background:var(--bg); }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  .note { background:#fffbe6; border-bottom:1px solid #ecd98a; padding:8px 20px; font-size:13px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .note select { height:28px; border:1px solid #d9c26a; border-radius:6px; background:#fff; padding:0 6px; }
+  .app { display:grid; grid-template-columns:76px 1fr; min-height:calc(100vh - 45px); }
+  .nav { background:var(--nav); color:#c9d3df; font-size:11px; text-align:center; padding-top:14px; }
+  .nav div { padding:10px 4px; } .nav .on { background:#1f3a5c; color:#fff; border-radius:8px; margin:0 6px; }
+  .main { padding:0 20px 32px; min-width:0; }
+  .top { display:flex; align-items:center; justify-content:space-between; height:56px; gap:12px; }
+  .top .right { display:flex; align-items:center; gap:12px; position:relative; }
+  h1 { font-size:20px; margin:0; font-weight:600; }
+  .bell { position:relative; height:34px; padding:0 12px; border:1px solid var(--line); border-radius:17px; background:var(--surface); cursor:pointer; }
+  .bell i { font-style:normal; display:inline-block; min-width:18px; margin-left:6px; padding:0 5px; border-radius:9px; background:var(--danger); color:#fff; font-size:11px; font-weight:600; }
+  .readonly { padding:8px 12px; margin-bottom:10px; border:1px solid var(--line); background:var(--surface); border-radius:6px; font-size:13px; color:var(--muted); }
+  .autoline { padding:8px 12px; margin-top:10px; border:1px solid #ecd98a; background:var(--warn-soft); border-radius:6px; font-size:13px; display:flex; gap:12px; align-items:center; }
+  .autoline[hidden] { display:none; }
+  .strip { display:flex; flex-wrap:wrap; border-top:1px solid var(--line); border-bottom:1px solid var(--line); background:var(--surface); }
+  .strip > * { padding:8px 18px; border:0; border-left:1px solid var(--line); background:none; text-align:left; }
+  .strip > *:first-child { border-left:0; }
+  .strip b { display:block; font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .strip span { font-size:12px; color:var(--muted); }
+  .strip button { cursor:pointer; } .strip button:hover { background:#fafbfd; }
+  .strip .pending b, .strip .pending span { color:var(--warn); }
+  .strip .on { box-shadow:inset 0 -2px 0 var(--accent); }
+  .month { display:flex; align-items:center; gap:6px; }
+  .month strong { font-size:16px; font-weight:600; min-width:118px; text-align:center; }
+  .strip .report { margin-left:auto; border-left:0; align-self:center; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 0; }
+  .toolbar input[type=search] { width:250px; height:34px; padding:0 10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); }
+  .toolbar select { height:34px; border:1px solid var(--line); border-radius:6px; background:var(--surface); padding:0 8px; }
+  .btn { height:34px; padding:0 12px; border:1px solid var(--line); border-radius:6px; background:var(--surface); cursor:pointer; white-space:nowrap; }
+  .btn:active { transform:scale(.97); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .btn.danger { background:var(--danger); border-color:var(--danger); color:#fff; font-weight:600; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  :focus-visible { outline:2px solid #2f6fed; outline-offset:2px; }
+  .spacer { flex:1; }
+  .chip { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 10px; border:1px solid var(--accent); border-radius:6px; background:#fff8ea; font-size:13px; }
+  .chip button { border:0; background:none; cursor:pointer; padding:0 2px; font-size:16px; line-height:1; color:var(--muted); }
+  .bulk { display:flex; align-items:center; gap:8px; padding:8px 12px; margin-bottom:8px; border:1px solid var(--line); background:var(--surface); border-radius:6px; }
+  .tablewrap { overflow-x:auto; border:1px solid var(--line); background:var(--surface); }
+  table { width:100%; border-collapse:collapse; }
+  .tablewrap > table { min-width:1040px; table-layout:fixed; }
+  th, td { padding:7px 12px; text-align:left; border-top:1px solid var(--line); height:38px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  thead th { font-size:12px; font-weight:500; color:var(--muted); border-top:0; background:#fafbfc; height:auto; padding:6px 12px; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .tablewrap th:first-child, .tablewrap td:first-child { padding:7px 0 7px 12px; text-overflow:clip; }
+  .neg { color:var(--danger); }
+  tbody tr.row { cursor:pointer; } tbody tr.row:hover td { background:#fafbfd; }
+  .st { font-size:12px; border-radius:10px; padding:2px 8px; white-space:nowrap; }
+  .st.approved { background:var(--ok-soft); color:var(--ok); } .st.pending { background:var(--warn-soft); color:var(--warn); } .st.rejected { background:var(--danger-soft); color:var(--danger); }
+  .muted { color:var(--muted); } .small { font-size:12px; }
+  .linkbtn { border:0; background:none; padding:0; color:var(--accent); cursor:pointer; text-align:inherit; }
+  .linkbtn:hover { text-decoration:underline; }
+  .mono { font-family:Consolas, monospace; font-size:13px; }
+  .empty { padding:36px; text-align:center; color:var(--muted); } .empty .btn { margin:10px 4px 0; }
+  .foot { display:flex; justify-content:space-between; padding:10px 2px; font-size:13px; color:var(--muted); }
+  .menu { position:absolute; z-index:40; min-width:230px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(16,24,40,.14); padding:4px; }
+  .menu button { display:block; width:100%; text-align:left; border:0; background:none; padding:7px 10px; border-radius:6px; cursor:pointer; }
+  .menu button:hover { background:#f1f4f8; } .menu .item { padding:8px 10px; border-bottom:1px solid var(--line); font-size:13px; } .menu .item:last-child { border-bottom:0; }
+  .overlay { position:fixed; inset:0; background:rgba(16,24,40,.38); z-index:50; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .dialog { width:460px; max-width:100%; max-height:92vh; overflow:auto; background:var(--surface); border-radius:10px; padding:20px; box-shadow:0 16px 40px rgba(16,24,40,.25); }
+  .dialog.wide { width:900px; }
+  .dialog h2 { margin:0 0 4px; font-size:17px; }
+  .dialog p { margin:8px 0 0; font-size:13px; color:var(--muted); }
+  .dialog .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; align-items:center; }
+  .dialog .row { display:flex; gap:10px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+  .dialog table { margin-top:12px; border:1px solid var(--line); } .dialog td select { height:30px; width:100%; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  .dialog td.changed select { border-color:var(--accent); background:#fff8ea; }
+  .dialog textarea, .field input:not([type=radio]):not([type=checkbox]), .field select, .field textarea { width:100%; min-height:34px; border:1px solid var(--line); border-radius:6px; padding:5px 8px; background:#fff; }
+  .error { margin-top:10px; padding:8px 10px; border-radius:6px; background:var(--danger-soft); color:var(--danger); font-size:13px; }
+  .warnbox { margin-top:10px; padding:8px 10px; border-radius:6px; background:var(--warn-soft); color:var(--warn); font-size:13px; }
+  .panel { position:fixed; top:0; right:0; bottom:0; width:460px; max-width:100%; background:var(--surface); z-index:45; box-shadow:-8px 0 30px rgba(16,24,40,.18); display:flex; flex-direction:column; }
+  .panel header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--line); }
+  .panel header h2 { margin:0; font-size:17px; } .panel .body { padding:6px 18px 18px; overflow:auto; flex:1; }
+  .panel footer { padding:12px 18px; border-top:1px solid var(--line); display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .panel h3 { font-size:13px; margin:18px 0 6px; }
+  .panel dl { margin:0; display:grid; grid-template-columns:120px 1fr; gap:6px 8px; } .panel dt { color:var(--muted); } .panel dd { margin:0; }
+  .iconbtn { width:30px; height:28px; border:0; background:none; border-radius:6px; cursor:pointer; color:var(--muted); font-size:18px; line-height:1; }
+  .iconbtn:hover { background:#eef1f5; }
+  .field { margin-top:12px; } .field > label { display:block; font-size:12px; font-weight:500; margin-bottom:4px; }
+  .groups { display:flex; flex-wrap:wrap; gap:6px; }
+  .groups button { height:32px; padding:0 12px; border:1px solid var(--line); border-radius:16px; background:#fff; cursor:pointer; }
+  .groups button.on { border-color:var(--text); background:var(--text); color:#fff; }
+  .opts label { display:flex; gap:8px; align-items:center; padding:5px 0; cursor:pointer; } .opts .pts { margin-left:auto; font-variant-numeric:tabular-nums; }
+  .results { border:1px solid var(--line); border-radius:6px; margin-top:6px; max-height:170px; overflow:auto; }
+  .results button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); background:none; padding:6px 10px; cursor:pointer; }
+  .results button:last-child { border-bottom:0; } .results button:hover { background:#f6f8fb; }
+  .picked { border:1px solid var(--line); border-radius:6px; padding:8px 10px; margin-top:6px; display:flex; justify-content:space-between; gap:8px; }
+  .calc { margin-top:14px; padding:10px 12px; border:1px solid var(--line); border-radius:6px; background:#fafbfc; }
+  .calc b { font-size:20px; font-variant-numeric:tabular-nums; }
+  .history { padding:0; margin:0; } .history li { list-style:none; padding:8px 0; border-bottom:1px solid var(--line); } .history small { color:var(--muted); display:block; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#17212b; color:#fff; padding:10px 16px; border-radius:8px; z-index:60; font-size:13px; max-width:80vw; box-shadow:0 8px 24px rgba(16,24,40,.3); }
+</style>
+</head>
+<body>
+<div class="note">
+  <span><b>Bản xem trước trang Điểm cộng trừ mới.</b> Dữ liệu là ví dụ, không lưu vào hệ thống. Bấm thử được mọi nút và mọi dòng. Tải lại trang để về ban đầu.</span>
+  <label>Xem với vai: <select id="role"><option value="manager">Quản lý (được duyệt)</option><option value="staff">Nhân viên (Đặng Thu Hà)</option><option value="guest">Khách (chưa đăng nhập)</option></select></label>
+</div>
+
+<div class="app">
+  <div class="nav" aria-hidden="true">
+    <div>Báo cáo KPI</div><div>Tờ khai</div><div>Gán MST và Đại lý</div><div>Tổ đội</div><div>Quy tắc KPI</div><div class="on">Điểm cộng trừ</div>
+  </div>
+  <div class="main">
+    <div class="top">
+      <h1>Điểm cộng trừ</h1>
+      <div class="right"><button class="bell" id="bell" aria-label="Thông báo">Thông báo<i id="bellCount"></i></button><span class="muted" id="who"></span></div>
+    </div>
+    <div class="readonly" id="readonly" hidden>Bạn đang xem ở chế độ chỉ đọc. Đăng nhập để thêm hoặc duyệt phiếu điểm.</div>
+    <div class="strip" id="strip"></div>
+    <div class="autoline" id="autoLine" hidden></div>
+    <div class="toolbar" id="toolbar"></div>
+    <div id="bulk"></div>
+    <div class="tablewrap"><table>
+      <colgroup><col style="width:40px"><col style="width:190px"><col style="width:230px"><col><col style="width:90px"><col style="width:110px"><col style="width:170px"></colgroup>
+      <thead><tr><th><input type="checkbox" id="all" aria-label="Chọn tất cả phiếu đang hiện"></th><th>Nhân viên</th><th>Loại phiếu</th><th>Tờ khai, công ty</th><th class="num">Điểm</th><th>Trạng thái</th><th>Người tạo</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="foot" id="foot"></div>
+  </div>
+</div>
+<div id="layer"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = (n) => Math.abs(n).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+const pts = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + num(n);
+const ptsHtml = (n) => '<span class="' + (n < 0 ? 'neg' : '') + '">' + pts(n) + '</span>';
+const monthLabel = (m) => 'Tháng ' + Number(m.slice(5)) + '/' + m.slice(0, 4);
+const shiftMonth = (m, d) => { const x = new Date(Number(m.slice(0, 4)), Number(m.slice(5)) - 1 + d, 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); };
+
+const ME = 'Đặng Thu Hà';
+const MEMBERS = [
+  { name: 'Đặng Thu Hà', team: 'Team 1' }, { name: 'Nguyễn Xuân Hòa', team: 'Team 1' }, { name: 'Trần Thị Huyền', team: 'Team 1' }, { name: 'Lê Minh Tuấn', team: 'Team 1' },
+  { name: 'Phạm Thu Trang', team: 'Team 2' }, { name: 'Vũ Đức Anh', team: 'Team 2' }, { name: 'Hoàng Thị Mai', team: 'Team 2' },
+  { name: 'Bùi Văn Long', team: 'Team 3' }, { name: 'Đỗ Thị Lan Anh', team: 'Team 3' },
+];
+const teamOf = (name) => MEMBERS.find((m) => m.name === name)?.team || '';
+const GRADES = [[10, 'Rất tốt'], [5, 'Tốt'], [0, 'Trung bình'], [-5, 'Yếu'], [-10, 'Kém']];
+const GROUPS = [
+  { g: 'Huỷ tờ khai', items: [{ k: 'cancel_staff', l: 'Do lỗi nhân viên', u: -1.5 }, { k: 'cancel_customer', l: 'Do lỗi khách hàng', u: 1.5 }] },
+  { g: 'Sửa tờ khai', items: [{ k: 'correction_staff', l: 'Do lỗi nhân viên', u: -1.5 }, { k: 'correction_customer', l: 'Do lỗi khách hàng', u: 1.5 }, { k: 'co_correction', l: 'Bổ sung C/O', u: 1.5 }] },
+  { g: 'Hỗ trợ', items: [{ k: 'support_fixed', l: 'Thông quan luồng xanh', u: 0.05 }, { k: 'support_dynamic', l: 'Thông quan luồng vàng, đỏ', u: 0.25 }, { k: 'license_zb02', l: 'Xin giấy phép ZB02', u: 2 }, { k: 'license_zb03', l: 'Xin giấy phép ZB03', u: 1.5 }, { k: 'support_misc', l: 'Hỗ trợ khác', u: 0.1 }] },
+  { g: 'Hoàn thuế', items: [{ k: 'tax_refund_staff', l: 'Do lỗi nhân viên', u: -2 }, { k: 'tax_refund_customer', l: 'Theo yêu cầu khách hàng', u: 2 }] },
+  { g: 'Thái độ', items: [{ k: 'teamwork', l: 'Tinh thần hoạt động nhóm', grade: true }, { k: 'coworker_attitude', l: 'Thái độ với đồng nghiệp', grade: true }, { k: 'customer_attitude', l: 'Thái độ với khách hàng', grade: true }] },
+];
+const CAT = {}; GROUPS.forEach((gr) => gr.items.forEach((it) => { CAT[it.k] = { ...it, g: gr.g, full: gr.g === 'Thái độ' ? it.l : gr.g + ' (' + it.l.charAt(0).toLowerCase() + it.l.slice(1) + ')' }; }));
+const GRADE_CATS = GROUPS[4].items;
+const DECLS = [
+  { no: '106712345670', date: '12/11/2026', month: '2026-11', company: 'Công ty TNHH Nhựa An Lập', mst: '0106031470', alias: 'Hà bé', staff: 'Đặng Thu Hà' },
+  { no: '106712345681', date: '14/11/2026', month: '2026-11', company: 'Công ty TNHH Thương mại Bliss Tech', mst: '2300853764', alias: 'Hà bé', staff: 'Đặng Thu Hà' },
+  { no: '106712399012', date: '18/11/2026', month: '2026-11', company: 'Công ty CP Dệt may Sông Hồng', mst: '0600333307', alias: 'Hòa', staff: 'Nguyễn Xuân Hòa' },
+  { no: '106712401555', date: '20/11/2026', month: '2026-11', company: 'Công ty TNHH PS Aunics Ninh Bình', mst: '2700714010', alias: 'Huyền', staff: 'Trần Thị Huyền' },
+  { no: '106712455903', date: '25/11/2026', month: '2026-11', company: 'Công ty TNHH Điện tử Vina Star', mst: '0108822145', alias: 'Trang', staff: 'Phạm Thu Trang' },
+  { no: '106712500218', date: '02/12/2026', month: '2026-12', company: 'Công ty TNHH Nhựa An Lập', mst: '0106031470', alias: 'Hà bé', staff: 'Đặng Thu Hà' },
+];
+let seq = 100;
+const mk = (o) => ({ id: 'P' + (seq += 1), month: '2026-11', decls: [], qty: 1, note: '', by: 'quanly', at: '28/11/2026 09:10', history: [], ...o, team: teamOf(o.staff) });
+let slips = [
+  mk({ staff: 'Đặng Thu Hà', cat: 'cancel_staff', decls: ['106712345670'], points: -1.5, status: 'approved', note: 'Khai sai mã loại hình, phải huỷ khai lại.', history: ['28/11/2026 09:10 — quanly nhập, có hiệu lực ngay'] }),
+  mk({ staff: 'Đặng Thu Hà', cat: 'support_dynamic', decls: ['106712345681'], qty: 4, points: 1, status: 'pending', by: 'ha.dt', at: '29/11/2026 14:02', note: 'Hỗ trợ kiểm hoá 4 tờ khai luồng đỏ.', history: ['29/11/2026 14:02 — ha.dt gửi duyệt'] }),
+  mk({ staff: 'Đặng Thu Hà', cat: 'co_correction', decls: [], qty: 2, points: 3, status: 'rejected', by: 'ha.dt', at: '26/11/2026 10:40', reason: 'Chưa ghi số tờ khai. Bổ sung rồi gửi lại.', history: ['26/11/2026 10:40 — ha.dt gửi duyệt', '27/11/2026 08:15 — quanly từ chối: Chưa ghi số tờ khai. Bổ sung rồi gửi lại.'] }),
+  mk({ staff: 'Nguyễn Xuân Hòa', cat: 'correction_customer', decls: ['106712399012'], points: 1.5, status: 'approved', history: ['28/11/2026 09:12 — quanly nhập, có hiệu lực ngay'] }),
+  mk({ staff: 'Nguyễn Xuân Hòa', cat: 'tax_refund_customer', decls: [], qty: 1, points: 2, status: 'pending', by: 'hoa.nx', at: '30/11/2026 08:30', note: 'Hoàn thuế cho Dệt may Sông Hồng.', history: ['30/11/2026 08:30 — hoa.nx gửi duyệt'] }),
+  mk({ staff: 'Trần Thị Huyền', cat: 'license_zb02', decls: ['106712401555'], points: 2, status: 'approved', history: ['28/11/2026 09:20 — quanly nhập, có hiệu lực ngay'] }),
+  mk({ staff: 'Trần Thị Huyền', cat: 'teamwork', grade: 10, points: 10, status: 'approved', history: ['30/11/2026 16:00 — quanly chấm điểm cả tổ'] }),
+  mk({ staff: 'Đặng Thu Hà', cat: 'teamwork', grade: 5, points: 5, status: 'approved', history: ['30/11/2026 16:00 — quanly chấm điểm cả tổ'] }),
+  mk({ staff: 'Lê Minh Tuấn', cat: 'tax_refund_staff', decls: [], points: -2, status: 'approved', note: 'Khai sai thuế suất, phải làm hoàn thuế.', history: ['25/11/2026 11:05 — quanly nhập, có hiệu lực ngay'] }),
+  mk({ staff: 'Phạm Thu Trang', cat: 'cancel_customer', decls: ['106712455903'], points: 1.5, status: 'pending', by: 'trang.pt', at: '30/11/2026 15:45', history: ['30/11/2026 15:45 — trang.pt gửi duyệt'] }),
+  mk({ staff: 'Vũ Đức Anh', cat: 'support_misc', qty: 20, points: 2, status: 'approved', note: 'Hỗ trợ đào tạo nhân viên mới 2 buổi.', history: ['27/11/2026 17:00 — quanly nhập, có hiệu lực ngay'] }),
+  mk({ staff: 'Bùi Văn Long', cat: 'customer_attitude', grade: -5, points: -5, status: 'approved', note: 'Khách phản ánh trả lời chậm 2 lần.', history: ['30/11/2026 16:20 — quanly nhập, có hiệu lực ngay'] }),
+  mk({ staff: 'Đặng Thu Hà', month: '2026-12', cat: 'support_fixed', decls: ['106712500218'], qty: 10, points: 0.5, status: 'approved', at: '03/12/2026 10:00', history: ['03/12/2026 10:00 — quanly nhập, có hiệu lực ngay'] }),
+];
+
+const state = { role: 'manager', month: '2026-11', q: '', status: 'all', team: 'all', group: 'all', staff: '', mine: false, selected: new Set(), auto: false, autoBy: '' };
+const canWrite = () => state.role !== 'guest';
+const canApprove = () => state.role === 'manager';
+const effective = () => canApprove() || state.auto;
+const actor = () => (state.role === 'manager' ? 'quanly' : 'ha.dt');
+const now = () => '04/12/2026 ' + new Date().toTimeString().slice(0, 5);
+
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
+function closeLayer() { $('#layer').innerHTML = ''; }
+function visible() {
+  const q = state.q.trim().toLowerCase();
+  return slips.filter((s) => s.month === state.month
+    && (state.status === 'all' || s.status === state.status)
+    && (state.team === 'all' || s.team === state.team)
+    && (state.group === 'all' || CAT[s.cat].g === state.group)
+    && (!state.staff || s.staff === state.staff)
+    && (!state.mine || s.staff === ME)
+    && (!q || [s.staff, CAT[s.cat].full, s.decls.join(' '), companyOf(s), s.note].join(' ').toLowerCase().includes(q)));
+}
+const companyOf = (s) => DECLS.find((d) => d.no === s.decls[0])?.company || '';
+
+function render() {
+  $('#who').textContent = state.role === 'manager' ? 'Quản lý' : state.role === 'staff' ? ME : 'Khách';
+  $('#readonly').hidden = canWrite();
+  $('#bell').hidden = !canWrite();
+  $('#autoLine').hidden = !(state.auto && canWrite());
+  $('#autoLine').innerHTML = '<span>Duyệt tự động đang bật (' + esc(state.autoBy) + '): phiếu nhân viên tự đề xuất có hiệu lực ngay, không qua bước duyệt.</span>' + (canApprove() ? '<span class="spacer"></span><button class="btn" id="autoOff">Tắt duyệt tự động</button>' : '');
+  if ($('#autoOff')) $('#autoOff').onclick = openAuto;
+  const inMonth = slips.filter((s) => s.month === state.month);
+  const ok = inMonth.filter((s) => s.status === 'approved');
+  const plus = ok.filter((s) => s.points > 0).reduce((a, s) => a + s.points, 0);
+  const minus = ok.filter((s) => s.points < 0).reduce((a, s) => a + s.points, 0);
+  const pending = inMonth.filter((s) => s.status === 'pending').length;
+  $('#bellCount').textContent = canApprove() ? slips.filter((s) => s.status === 'pending').length : slips.filter((s) => s.status === 'rejected' && s.staff === ME).length;
+  $('#strip').innerHTML =
+    '<div class="month"><button class="iconbtn" id="prev" aria-label="Tháng trước">‹</button><strong>' + monthLabel(state.month) + '</strong><button class="iconbtn" id="next" aria-label="Tháng sau">›</button></div>'
+    + '<div><b>' + inMonth.length + '</b><span>Phiếu trong tháng</span></div>'
+    + '<button class="pending' + (state.status === 'pending' ? ' on' : '') + '" id="fPending" aria-label="Lọc ' + pending + ' phiếu chờ duyệt"><b>' + pending + '</b><span>Chờ duyệt</span></button>'
+    + '<div><b>' + pts(plus) + '</b><span>Điểm cộng đã duyệt</span></div>'
+    + '<div><b class="neg">' + pts(minus) + '</b><span>Điểm trừ đã duyệt</span></div>'
+    + '<div><b>' + pts(plus + minus) + '</b><span>Cộng trừ ròng</span></div>'
+    + '<div class="report"><button class="linkbtn" id="toReport">Xem trong Báo cáo KPI</button></div>';
+  $('#prev').onclick = () => { state.month = shiftMonth(state.month, -1); state.selected.clear(); render(); };
+  $('#next').onclick = () => { state.month = shiftMonth(state.month, 1); state.selected.clear(); render(); };
+  $('#fPending').onclick = () => { state.status = state.status === 'pending' ? 'all' : 'pending'; render(); };
+  $('#toReport').onclick = () => toast('Sẽ mở Báo cáo KPI, mục Điểm cộng trừ.');
+
+  const opt = (v, l, cur) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>';
+  $('#toolbar').innerHTML =
+    '<input type="search" id="q" placeholder="Tìm nhân viên, số tờ khai, công ty…" aria-label="Tìm phiếu điểm" value="' + esc(state.q) + '">'
+    + '<select id="fStatus" aria-label="Lọc theo trạng thái">' + opt('all', 'Mọi trạng thái', state.status) + opt('pending', 'Chờ duyệt', state.status) + opt('approved', 'Đã duyệt', state.status) + opt('rejected', 'Từ chối', state.status) + '</select>'
+    + '<select id="fTeam" aria-label="Lọc theo tổ">' + opt('all', 'Mọi tổ', state.team) + ['Team 1', 'Team 2', 'Team 3'].map((t) => opt(t, t, state.team)).join('') + '</select>'
+    + '<select id="fGroup" aria-label="Lọc theo loại phiếu">' + opt('all', 'Mọi loại phiếu', state.group) + GROUPS.map((g) => opt(g.g, g.g, state.group)).join('') + '</select>'
+    + (state.staff ? '<span class="chip">Nhân viên: <b>' + esc(state.staff) + '</b><button id="clrStaff" aria-label="Bỏ lọc nhân viên">×</button></span>' : '')
+    + (state.role === 'staff' ? '<label><input type="checkbox" id="mine"' + (state.mine ? ' checked' : '') + '> Chỉ phiếu của tôi</label>' : '')
+    + '<span class="spacer"></span>'
+    + '<button class="btn" id="tools">Công cụ ▾</button>'
+    + (canApprove() ? '<button class="btn" id="grade">Chấm điểm cả tổ</button>' : '')
+    + (canWrite() ? '<button class="btn primary" id="add">Thêm phiếu</button>' : '');
+  $('#q').oninput = (e) => { state.q = e.target.value; renderRows(); };
+  $('#fStatus').onchange = (e) => { state.status = e.target.value; render(); };
+  $('#fTeam').onchange = (e) => { state.team = e.target.value; render(); };
+  $('#fGroup').onchange = (e) => { state.group = e.target.value; render(); };
+  if ($('#clrStaff')) $('#clrStaff').onclick = () => { state.staff = ''; render(); };
+  if ($('#mine')) $('#mine').onchange = (e) => { state.mine = e.target.checked; render(); };
+  if ($('#add')) $('#add').onclick = () => openForm();
+  if ($('#grade')) $('#grade').onclick = () => openGrade();
+  $('#tools').onclick = (e) => openTools(e.currentTarget);
+  renderRows();
+}
+
+function renderRows() {
+  const list = visible();
+  const all = slips.filter((s) => s.month === state.month).length;
+  $('#all').parentElement.style.visibility = canApprove() ? 'visible' : 'hidden';
+  if (!list.length) {
+    const prev = [1, 2, 3].map((d) => shiftMonth(state.month, -d)).find((m) => slips.some((s) => s.month === m));
+    $('#rows').innerHTML = '<tr><td colspan="7"><div class="empty">' + (all
+      ? 'Không có phiếu nào khớp bộ lọc. <br><button class="btn" id="clr">Xoá bộ lọc</button>'
+      : monthLabel(state.month) + ' chưa có phiếu điểm nào.<br>'
+        + (canWrite() ? '<button class="btn primary" id="emptyAdd">Thêm phiếu</button>' : '')
+        + (prev ? '<button class="btn" id="goPrev">Xem ' + monthLabel(prev) + ' (' + slips.filter((s) => s.month === prev).length + ' phiếu)</button>' : '')) + '</div></td></tr>';
+    if ($('#clr')) $('#clr').onclick = () => { Object.assign(state, { q: '', status: 'all', team: 'all', group: 'all', staff: '', mine: false }); render(); };
+    if ($('#emptyAdd')) $('#emptyAdd').onclick = () => openForm();
+    if ($('#goPrev')) $('#goPrev').onclick = () => { state.month = prev; render(); };
+  } else {
+    $('#rows').innerHTML = list.map((s) => '<tr class="row" data-id="' + s.id + '">'
+      + '<td>' + (canApprove() && s.status === 'pending' ? '<input type="checkbox" data-sel="' + s.id + '"' + (state.selected.has(s.id) ? ' checked' : '') + ' aria-label="Chọn phiếu của ' + esc(s.staff) + '">' : '') + '</td>'
+      + '<td>' + esc(s.staff) + ' <span class="muted small">' + esc(s.team) + '</span></td>'
+      + '<td title="' + esc(CAT[s.cat].full) + '">' + esc(CAT[s.cat].full) + '</td>'
+      + '<td>' + (s.decls.length ? '<span class="mono">' + esc(s.decls[0]) + '</span>' + (s.decls.length > 1 ? ' <span class="muted small">và ' + (s.decls.length - 1) + ' tờ khai khác</span>' : '') + ' <span class="muted small">' + esc(companyOf(s)) + '</span>' : '<span class="muted">' + esc(CAT[s.cat].grade ? 'Mức ' + (GRADES.find((g) => g[0] === s.grade)?.[1] || '').toLowerCase() + (s.note ? '. ' + s.note : '') : s.note || 'Không gắn tờ khai') + '</span>') + '</td>'
+      + '<td class="num">' + ptsHtml(s.points) + '</td>'
+      + '<td><span class="st ' + s.status + '">' + ({ approved: 'Đã duyệt', pending: 'Chờ duyệt', rejected: 'Từ chối' })[s.status] + '</span></td>'
+      + '<td class="muted small">' + esc(s.by) + ', ' + esc(s.at.slice(0, 10)) + '</td></tr>').join('');
+    document.querySelectorAll('#rows tr.row').forEach((tr) => { tr.onclick = (e) => { if (e.target.matches('input')) return; openDetail(tr.dataset.id); }; });
+    document.querySelectorAll('[data-sel]').forEach((c) => { c.onchange = () => { c.checked ? state.selected.add(c.dataset.sel) : state.selected.delete(c.dataset.sel); renderBulk(); }; });
+  }
+  $('#foot').innerHTML = '<span>' + list.length + ' phiếu' + (list.length !== all ? ' trong ' + all + ' phiếu của tháng' : '') + '</span><span>25 dòng mỗi trang · Trang 1/1</span>';
+  renderBulk();
+}
+$('#all').onchange = (e) => { state.selected.clear(); if (e.target.checked) visible().filter((s) => s.status === 'pending').forEach((s) => state.selected.add(s.id)); renderRows(); };
+
+function renderBulk() {
+  const n = state.selected.size;
+  $('#bulk').innerHTML = n && canApprove() ? '<div class="bulk"><span>Đã chọn ' + n + ' phiếu chờ duyệt</span><span class="spacer"></span><button class="btn" id="bNone">Bỏ chọn</button><button class="btn" id="bReject">Từ chối ' + n + ' phiếu</button><button class="btn primary" id="bApprove">Duyệt ' + n + ' phiếu</button></div>' : '';
+  if (!n || !canApprove()) return;
+  $('#bNone').onclick = () => { state.selected.clear(); renderRows(); };
+  $('#bApprove').onclick = () => { [...state.selected].forEach((id) => decide(id, 'approved')); toast('Đã duyệt ' + n + ' phiếu điểm.'); state.selected.clear(); render(); };
+  $('#bReject').onclick = () => openReject([...state.selected]);
+}
+function decide(id, status, reason) {
+  const s = slips.find((x) => x.id === id); if (!s) return;
+  s.status = status; s.reason = reason || '';
+  s.history.push(now() + ' — ' + actor() + (status === 'approved' ? ' duyệt' : ' từ chối: ' + reason));
+}
+
+function openTools(anchor) {
+  const r = anchor.getBoundingClientRect();
+  $('#layer').innerHTML = '<div class="overlay" style="background:none" id="ov"></div><div class="menu" style="top:' + (r.bottom + window.scrollY + 4) + 'px;left:' + (r.left - 60) + 'px;z-index:55">'
+    + (canWrite() ? '<button id="mImport">Nhập phiếu từ Excel</button>' : '') + (canApprove() ? '<button id="mAuto">' + (state.auto ? 'Tắt duyệt tự động' : 'Bật duyệt tự động') + '</button>' : '') + '<button id="mExport">Xuất Excel tháng này</button><button id="mRates">Xem mức điểm từng loại phiếu</button></div>';
+  $('#ov').onclick = closeLayer;
+  if ($('#mImport')) $('#mImport').onclick = openImport;
+  if ($('#mAuto')) $('#mAuto').onclick = openAuto;
+  $('#mExport').onclick = () => { closeLayer(); toast('Đã xuất ' + visible().length + ' phiếu của ' + monthLabel(state.month) + ' ra Excel.'); };
+  $('#mRates').onclick = openRates;
+}
+function openAuto() {
+  const on = !state.auto;
+  $('#layer').innerHTML = '<div class="overlay"><div class="dialog" role="alertdialog" aria-modal="true"><h2>' + (on ? 'Bật duyệt tự động?' : 'Tắt duyệt tự động?') + '</h2><p>' + (on ? 'Từ lúc bật, phiếu nhân viên tự đề xuất có hiệu lực ngay và được tính vào KPI mà không cần ai duyệt. Các phiếu đang chờ duyệt không đổi: vẫn cần duyệt từng phiếu.' : 'Từ lúc tắt, phiếu nhân viên tự đề xuất sẽ ở trạng thái chờ duyệt. Các phiếu đã được duyệt tự động trước đó giữ nguyên.') + '</p><div class="actions"><button class="btn" id="x">' + (on ? 'Không bật' : 'Không tắt') + '</button><button class="btn primary" id="ok">' + (on ? 'Bật duyệt tự động' : 'Tắt duyệt tự động') + '</button></div></div></div>';
+  $('#x').onclick = closeLayer;
+  $('#ok').onclick = () => { state.auto = on; state.autoBy = actor() + ', ' + now(); closeLayer(); render(); toast(on ? 'Đã bật duyệt tự động.' : 'Đã tắt duyệt tự động.'); };
+}
+function openRates() {
+  $('#layer').innerHTML = '<div class="overlay"><div class="dialog" role="dialog" aria-modal="true"><h2>Mức điểm từng loại phiếu</h2><p>Mức mặc định khi thêm phiếu.' + (canApprove() ? ' Quản lý sửa được ở đây.' : '') + '</p><table>'
+    + Object.values(CAT).map((c) => '<tr><td style="white-space:normal">' + esc(c.full) + '</td><td class="num" style="width:150px">' + (c.grade ? 'Từ −10 đến +10' : ptsHtml(c.u) + ' mỗi lần') + '</td></tr>').join('')
+    + '</table><div class="actions"><button class="btn" id="x">Đóng</button></div></div></div>';
+  $('#x').onclick = closeLayer;
+}
+
+$('#bell').onclick = (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const items = canApprove()
+    ? slips.filter((s) => s.status === 'pending').map((s) => ({ id: s.id, m: s.month, t: esc(s.by) + ' gửi phiếu ' + esc(CAT[s.cat].full) + ' cho ' + esc(s.staff) + ' (' + pts(s.points) + ' điểm), chờ bạn duyệt.' }))
+    : slips.filter((s) => s.status === 'rejected' && s.staff === ME).map((s) => ({ id: s.id, m: s.month, t: 'Phiếu ' + esc(CAT[s.cat].full) + ' của bạn bị từ chối: ' + esc(s.reason) }));
+  $('#layer').innerHTML = '<div class="overlay" style="background:none" id="ov"></div><div class="menu" style="top:' + (r.bottom + window.scrollY + 4) + 'px;left:' + (r.right - 340) + 'px;width:340px;z-index:55">'
+    + (items.length ? items.map((i) => '<div class="item">' + i.t + '<br><button class="linkbtn" data-open="' + i.id + '" data-m="' + i.m + '">Mở phiếu</button></div>').join('') : '<div class="item muted">Không có thông báo mới.</div>') + '</div>';
+  $('#ov').onclick = closeLayer;
+  document.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => { state.month = b.dataset.m; render(); openDetail(b.dataset.open); }; });
+};
+
+function openDetail(id) {
+  const s = slips.find((x) => x.id === id); if (!s) return;
+  const c = CAT[s.cat]; const own = s.by === actor();
+  const calc = c.grade ? GRADES.find((g) => g[0] === s.grade)?.[1] + ' (' + pts(s.points) + ')' : num(s.qty) + ' × ' + pts(c.u) + ' = ' + pts(s.points) + ' điểm';
+  const acts = [];
+  if (canApprove() && s.status === 'pending') acts.push('<button class="btn primary" id="dApprove">Duyệt phiếu</button>', '<button class="btn" id="dReject">Từ chối phiếu</button>');
+  if ((canApprove() && s.status !== 'pending') || (state.role === 'staff' && own && s.status !== 'approved')) acts.push('<button class="btn" id="dEdit">' + (s.status === 'rejected' && !canApprove() ? 'Sửa và gửi lại' : 'Sửa phiếu') + '</button>', '<button class="btn" id="dDelete">Xoá phiếu</button>');
+  $('#layer').innerHTML = '<aside class="panel" role="dialog" aria-label="Chi tiết phiếu điểm"><header><h2>Phiếu điểm</h2><button class="iconbtn" id="x" aria-label="Đóng">×</button></header><div class="body">'
+    + '<div class="calc"><b>' + ptsHtml(s.points) + '</b> điểm <span class="st ' + s.status + '" style="margin-left:8px">' + ({ approved: 'Đã duyệt', pending: 'Chờ duyệt', rejected: 'Từ chối' })[s.status] + '</span><div class="muted small">' + esc(calc) + '</div></div>'
+    + (s.status === 'rejected' ? '<div class="error">Lý do từ chối: ' + esc(s.reason) + '</div>' : '')
+    + (s.status === 'pending' ? '<div class="warnbox">Phiếu chưa được tính vào KPI cho tới khi được duyệt.</div>' : '')
+    + '<h3>Nội dung</h3><dl><dt>Loại phiếu</dt><dd>' + esc(c.full) + '</dd><dt>Nhân viên</dt><dd><button class="linkbtn" id="dStaff">' + esc(s.staff) + '</button></dd><dt>Tổ</dt><dd>' + esc(s.team) + ' <span class="muted small">(theo trang Tổ đội, tại tháng tính điểm)</span></dd><dt>Tháng tính điểm</dt><dd>' + monthLabel(s.month) + '</dd>'
+    + '<dt>Tờ khai</dt><dd>' + (s.decls.length ? s.decls.map((n) => '<button class="linkbtn mono" data-decl="' + n + '">' + n + '</button>').join(', ') + '<div class="muted small">' + esc(companyOf(s)) + '</div>' : '<span class="muted">Không gắn tờ khai</span>') + '</dd>'
+    + '<dt>Ghi chú</dt><dd>' + (esc(s.note) || '<span class="muted">Không có</span>') + '</dd></dl>'
+    + '<h3>Lịch sử</h3><ul class="history">' + s.history.slice().reverse().map((h) => '<li>' + esc(h.slice(19)) + '<small>' + esc(h.slice(0, 16)) + '</small></li>').join('') + '</ul>'
+    + '</div>' + (acts.length ? '<footer>' + acts.join('') + '</footer>' : '') + '</aside>';
+  $('#x').onclick = closeLayer;
+  $('#dStaff').onclick = () => { state.staff = s.staff; closeLayer(); render(); toast('Đang lọc phiếu của ' + s.staff + '. Bấm × trên thẻ lọc để bỏ.'); };
+  document.querySelectorAll('[data-decl]').forEach((b) => { b.onclick = () => toast('Sẽ mở trang Tờ khai, lọc đúng tờ khai ' + b.dataset.decl + '.'); });
+  if ($('#dApprove')) $('#dApprove').onclick = () => { decide(id, 'approved'); closeLayer(); render(); toast('Đã duyệt phiếu điểm.'); };
+  if ($('#dReject')) $('#dReject').onclick = () => openReject([id]);
+  if ($('#dEdit')) $('#dEdit').onclick = () => openForm(s);
+  if ($('#dDelete')) $('#dDelete').onclick = () => {
+    $('#layer').insertAdjacentHTML('beforeend', '<div class="overlay" style="z-index:70"><div class="dialog" role="alertdialog" aria-modal="true"><h2>Xoá phiếu điểm này?</h2><p>' + esc(c.full) + ' của ' + esc(s.staff) + ', ' + pts(s.points) + ' điểm. ' + (s.status === 'approved' ? 'Điểm KPI ' + monthLabel(s.month) + ' của ' + esc(s.staff) + ' sẽ thay đổi.' : '') + ' Phiếu đã xoá vẫn được lưu trong nhật ký.</p><div class="actions"><button class="btn" id="cNo">Không xoá</button><button class="btn danger" id="cYes">Xoá phiếu</button></div></div></div>');
+    $('#cNo').onclick = () => openDetail(id);
+    $('#cYes').onclick = () => { slips = slips.filter((x) => x.id !== id); closeLayer(); render(); toast('Đã xoá phiếu điểm.'); };
+  };
+}
+function openReject(ids) {
+  $('#layer').innerHTML = '<div class="overlay"><div class="dialog" role="dialog" aria-modal="true"><h2>Từ chối ' + (ids.length > 1 ? ids.length + ' phiếu' : 'phiếu điểm') + '</h2><p>Người tạo sẽ nhận thông báo kèm lý do này và có thể sửa rồi gửi lại.</p><div class="field"><label for="reason">Lý do từ chối</label><textarea id="reason" rows="3" placeholder="Ví dụ: chưa ghi số tờ khai…"></textarea></div><div class="error" id="rErr" hidden>Nhập lý do để người tạo biết cần sửa gì.</div><div class="actions"><button class="btn" id="x">Quay lại</button><button class="btn danger" id="ok">Từ chối phiếu</button></div></div></div>';
+  $('#x').onclick = closeLayer;
+  $('#ok').onclick = () => { const r = $('#reason').value.trim(); if (!r) { $('#rErr').hidden = false; $('#reason').focus(); return; } ids.forEach((id) => decide(id, 'rejected', r)); state.selected.clear(); closeLayer(); render(); toast('Đã từ chối ' + ids.length + ' phiếu điểm.'); };
+}
+
+function openForm(edit) {
+  const f = edit ? { id: edit.id, group: CAT[edit.cat].g, cat: edit.cat, decls: edit.decls.slice(), staff: edit.staff, month: edit.month, qty: edit.qty, grade: edit.grade ?? 5, note: edit.note, dq: '' }
+    : { group: '', cat: '', decls: [], staff: state.role === 'staff' ? ME : state.staff || '', month: state.month, qty: 1, grade: 5, note: '', dq: '' };
+  const draw = () => {
+    const c = CAT[f.cat]; const needDecl = c && !c.grade && c.k !== 'support_misc';
+    const qty = c && !c.grade ? (f.decls.length || Number(f.qty) || 0) : 1;
+    const points = !c ? 0 : c.grade ? Number(f.grade) : Math.round(qty * c.u * 100) / 100;
+    const before = slips.filter((s) => s.staff === f.staff && s.month === f.month && s.status === 'approved' && s.id !== f.id).reduce((a, s) => a + s.points, 0);
+    const dup = c ? slips.find((s) => s.id !== f.id && s.cat === f.cat && s.status !== 'rejected' && s.decls.some((n) => f.decls.includes(n))) : null;
+    const hits = f.dq.trim().length >= 3 ? DECLS.filter((d) => !f.decls.includes(d.no) && (d.no.includes(f.dq.trim()) || d.company.toLowerCase().includes(f.dq.trim().toLowerCase()) || d.mst.includes(f.dq.trim()))) : [];
+    $('#fBody').innerHTML =
+      '<div class="field"><label>Phiếu này về việc gì?</label><div class="groups">' + GROUPS.map((g) => '<button type="button" data-g="' + g.g + '" class="' + (f.group === g.g ? 'on' : '') + '">' + g.g + '</button>').join('') + '</div></div>'
+      + (f.group ? '<div class="field opts">' + GROUPS.find((g) => g.g === f.group).items.map((it) => '<label><input type="radio" name="cat" value="' + it.k + '"' + (f.cat === it.k ? ' checked' : '') + '> ' + esc(it.l) + '<span class="pts muted small">' + (it.grade ? 'chấm mức' : pts(it.u) + ' mỗi lần') + '</span></label>').join('') + '</div>' : '')
+      + (c && !c.grade ? '<div class="field"><label for="dq">Tờ khai liên quan' + (needDecl ? '' : ' (không bắt buộc)') + '</label><input id="dq" type="search" placeholder="Gõ số tờ khai, MST hoặc tên công ty…" value="' + esc(f.dq) + '">'
+        + (hits.length ? '<div class="results">' + hits.map((d) => '<button type="button" data-pick="' + d.no + '"><span class="mono">' + d.no + '</span> <span class="muted small">' + d.date + '</span><br><span class="small">' + esc(d.company) + ', phụ trách ' + esc(d.staff) + '</span></button>').join('') + '</div>' : f.dq.trim().length >= 3 ? '<div class="muted small" style="margin-top:6px">Không tìm thấy tờ khai nào.</div>' : '')
+        + f.decls.map((n) => { const d = DECLS.find((x) => x.no === n); return '<div class="picked"><div><span class="mono">' + n + '</span> <span class="muted small">' + (d?.date || '') + '</span><div class="small">' + esc(d?.company || '') + ' (MST ' + (d?.mst || '') + ')</div><div class="muted small">Người phụ trách trên tờ khai: ' + esc(d?.alias || '') + ' = ' + esc(d?.staff || '') + '</div></div><button type="button" class="iconbtn" data-unpick="' + n + '" aria-label="Bỏ tờ khai ' + n + '">×</button></div>'; }).join('')
+        + (dup ? '<div class="warnbox">Tờ khai này đã có phiếu cùng loại của ' + esc(dup.staff) + ' (' + ({ approved: 'đã duyệt', pending: 'chờ duyệt' })[dup.status] + '). Kiểm tra để không cộng trừ hai lần.</div>' : '') + '</div>' : '')
+      + (c ? '<div class="field"><label for="fStaff">Nhân viên</label><select id="fStaff"' + (state.role === 'staff' ? ' disabled' : '') + '><option value="">Chọn nhân viên…</option>' + MEMBERS.map((m) => '<option' + (m.name === f.staff ? ' selected' : '') + ' value="' + esc(m.name) + '">' + esc(m.name) + ' (' + m.team + ')</option>').join('') + '</select>'
+        + (f.staff ? '<div class="muted small" style="margin-top:4px">Tổ: ' + teamOf(f.staff) + ', lấy tự động từ trang Tổ đội theo tháng tính điểm.</div>' : '') + '</div>'
+        + '<div class="field"><label for="fMonth">Tháng tính điểm</label><input id="fMonth" type="month" value="' + f.month + '">' + (f.decls.length ? '<div class="muted small" style="margin-top:4px">Lấy theo ngày của tờ khai đầu tiên. Đổi được nếu cần.</div>' : '') + '</div>'
+        + (c.grade ? '<div class="field"><label for="fGrade">Mức đánh giá</label><select id="fGrade">' + GRADES.map((g) => '<option value="' + g[0] + '"' + (Number(f.grade) === g[0] ? ' selected' : '') + '>' + g[1] + ' (' + pts(g[0]) + ')</option>').join('') + '</select></div>'
+          : f.decls.length ? '' : '<div class="field"><label for="fQty">Số lượng</label><input id="fQty" type="number" min="1" step="1" value="' + esc(f.qty) + '"></div>')
+        + '<div class="field"><label for="fNote">Ghi chú' + (points < 0 || c.k === 'support_misc' ? ' (bắt buộc với phiếu trừ điểm và Hỗ trợ khác)' : '') + '</label><textarea id="fNote" rows="2" placeholder="Ví dụ: khai sai mã loại hình, phải huỷ khai lại…">' + esc(f.note) + '</textarea></div>'
+        + '<div class="calc">' + (c.grade ? '' : '<div class="muted small">' + num(qty) + (f.decls.length ? ' tờ khai' : ' lần') + ' × ' + pts(c.u) + '</div>') + '<b>' + ptsHtml(points) + '</b> điểm'
+        + (f.staff ? '<div class="small" style="margin-top:6px">Điểm cộng trừ ' + monthLabel(f.month).toLowerCase() + ' của ' + esc(f.staff) + ': <b style="font-size:14px">' + pts(before) + '</b> thành <b style="font-size:14px">' + pts(before + points) + '</b>' + (effective() ? '.' : ' sau khi phiếu được duyệt.') + '</div>' : '') + '</div>'
+        + '<div class="error" id="fErr" hidden></div>' : '<p class="muted" style="margin-top:14px">Chọn loại việc ở trên để tiếp tục.</p>');
+    document.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { f.group = b.dataset.g; f.cat = ''; draw(); }; });
+    document.querySelectorAll('input[name=cat]').forEach((r) => { r.onchange = () => { f.cat = r.value; draw(); }; });
+    if ($('#dq')) $('#dq').oninput = (e) => { f.dq = e.target.value; const pos = e.target.selectionStart; draw(); $('#dq').focus(); $('#dq').setSelectionRange(pos, pos); };
+    document.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => { const d = DECLS.find((x) => x.no === b.dataset.pick); f.decls.push(d.no); f.dq = ''; if (f.decls.length === 1) { if (state.role !== 'staff') f.staff = d.staff; f.month = d.month; } draw(); }; });
+    document.querySelectorAll('[data-unpick]').forEach((b) => { b.onclick = () => { f.decls = f.decls.filter((n) => n !== b.dataset.unpick); draw(); }; });
+    if ($('#fStaff')) $('#fStaff').onchange = (e) => { f.staff = e.target.value; draw(); };
+    if ($('#fMonth')) $('#fMonth').onchange = (e) => { f.month = e.target.value || f.month; draw(); };
+    if ($('#fGrade')) $('#fGrade').onchange = (e) => { f.grade = Number(e.target.value); draw(); };
+    if ($('#fQty')) $('#fQty').onchange = (e) => { f.qty = e.target.value; draw(); };
+    if ($('#fNote')) $('#fNote').oninput = (e) => { f.note = e.target.value; };
+    $('#fSave').disabled = !c;
+    $('#fSave').onclick = () => {
+      const fail = (m) => { $('#fErr').textContent = m; $('#fErr').hidden = false; };
+      if (!f.staff) return fail('Chọn nhân viên được cộng hoặc trừ điểm.');
+      if (needDecl && !f.decls.length && c.g !== 'Hoàn thuế' && c.g !== 'Hỗ trợ') return fail('Chọn ít nhất một tờ khai liên quan.');
+      if ((points < 0 || c.k === 'support_misc') && !f.note.trim()) return fail('Nhập ghi chú: phiếu trừ điểm và Hỗ trợ khác cần ghi rõ lý do.');
+      const status = effective() ? 'approved' : 'pending';
+      const line = now() + ' — ' + actor() + (f.id ? ' sửa phiếu' + (status === 'pending' ? ' và gửi lại' : '') : status === 'approved' ? (canApprove() ? ' nhập, có hiệu lực ngay' : ' gửi, được duyệt tự động') : ' gửi duyệt');
+      const data = { staff: f.staff, team: teamOf(f.staff), month: f.month, cat: f.cat, decls: f.decls, qty, grade: c.grade ? Number(f.grade) : undefined, points, note: f.note.trim(), status, reason: '' };
+      if (f.id) { const s = slips.find((x) => x.id === f.id); Object.assign(s, data); s.history.push(line); }
+      else slips.unshift(mk({ ...data, by: actor(), at: now(), history: [line] }));
+      state.month = f.month; closeLayer(); render();
+      toast(status === 'approved' ? 'Đã lưu phiếu điểm, có hiệu lực ngay.' : 'Đã gửi phiếu điểm, chờ quản lý duyệt.');
+    };
+  };
+  $('#layer').innerHTML = '<aside class="panel" role="dialog" aria-label="Thêm phiếu điểm"><header><h2>' + (edit ? 'Sửa phiếu điểm' : 'Thêm phiếu điểm') + '</h2><button class="iconbtn" id="x" aria-label="Đóng">×</button></header><div class="body" id="fBody"></div><footer><button class="btn primary" id="fSave">' + (effective() ? 'Lưu phiếu' : 'Gửi duyệt') + '</button><button class="btn" id="fCancel">Huỷ</button><span class="muted small">' + (canApprove() ? 'Phiếu do quản lý nhập có hiệu lực ngay.' : state.auto ? 'Duyệt tự động đang bật: phiếu có hiệu lực ngay.' : 'Phiếu được tính vào KPI sau khi quản lý duyệt.') + '</span></footer></aside>';
+  $('#x').onclick = closeLayer; $('#fCancel').onclick = closeLayer;
+  draw();
+}
+
+function openGrade() {
+  const g = { team: state.team !== 'all' ? state.team : 'Team 1', month: state.month, cell: {} };
+  const current = (name, k) => slips.find((s) => s.staff === name && s.month === g.month && s.cat === k && s.status !== 'rejected');
+  const draw = () => {
+    const members = MEMBERS.filter((m) => m.team === g.team);
+    let changes = 0, added = 0;
+    const body = members.map((m) => '<tr><td>' + esc(m.name) + '</td>' + GRADE_CATS.map((c) => {
+      const cur = current(m.name, c.k); const key = m.name + '|' + c.k; const val = key in g.cell ? g.cell[key] : (cur ? String(cur.grade) : '');
+      const changed = val !== (cur ? String(cur.grade) : ''); if (changed) { changes += 1; if (!cur) added += 1; }
+      return '<td class="' + (changed ? 'changed' : '') + '"><select data-cell="' + esc(key) + '" aria-label="' + esc(c.l + ' của ' + m.name) + '"><option value="">Chưa chấm</option>' + GRADES.map((x) => '<option value="' + x[0] + '"' + (val === String(x[0]) ? ' selected' : '') + '>' + x[1] + ' (' + pts(x[0]) + ')</option>').join('') + '</select></td>';
+    }).join('') + '<td class="num">' + pts(GRADE_CATS.reduce((a, c) => { const key = m.name + '|' + c.k; const cur = current(m.name, c.k); const v = key in g.cell ? g.cell[key] : (cur ? String(cur.grade) : ''); return a + (v === '' ? 0 : Number(v)); }, 0)) + '</td></tr>').join('');
+    $('#gBody').innerHTML = '<div class="row"><label>Tổ <select id="gTeam">' + ['Team 1', 'Team 2', 'Team 3'].map((t) => '<option' + (t === g.team ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label><span class="muted">' + monthLabel(g.month) + ', ' + members.length + ' nhân viên đang thuộc tổ trong tháng</span><span class="spacer"></span><button class="btn" id="gFill">Đặt mọi ô chưa chấm thành Tốt</button></div>'
+      + '<table><thead><tr><th>Nhân viên</th>' + GRADE_CATS.map((c) => '<th>' + esc(c.l) + '</th>').join('') + '<th class="num" style="width:90px">Tổng</th></tr></thead><tbody>' + body + '</tbody></table>'
+      + '<p>Ô có viền vàng là ô vừa đổi. Ô đã chấm từ trước hiện sẵn mức cũ; đổi mức sẽ sửa phiếu cũ, không tạo phiếu trùng.</p>';
+    $('#gSave').textContent = changes ? 'Lưu ' + changes + ' thay đổi' : 'Chưa có thay đổi'; $('#gSave').disabled = !changes;
+    $('#gSum').textContent = changes ? added + ' phiếu mới, ' + (changes - added) + ' phiếu sửa' : '';
+    $('#gTeam').onchange = (e) => { g.team = e.target.value; g.cell = {}; draw(); };
+    $('#gFill').onclick = () => { members.forEach((m) => GRADE_CATS.forEach((c) => { const key = m.name + '|' + c.k; if (!current(m.name, c.k) && !(key in g.cell && g.cell[key] !== '')) g.cell[key] = '5'; })); draw(); };
+    document.querySelectorAll('[data-cell]').forEach((s) => { s.onchange = () => { g.cell[s.dataset.cell] = s.value; draw(); }; });
+    $('#gSave').onclick = () => {
+      Object.entries(g.cell).forEach(([key, v]) => { const [name, k] = key.split('|'); const cur = current(name, k);
+        if (cur && v === '') slips = slips.filter((s) => s.id !== cur.id);
+        else if (cur) { if (String(cur.grade) !== v) { cur.grade = Number(v); cur.points = Number(v); cur.history.push(now() + ' — ' + actor() + ' sửa mức khi chấm điểm cả tổ'); } }
+        else if (v !== '') slips.unshift(mk({ staff: name, month: g.month, cat: k, grade: Number(v), points: Number(v), status: 'approved', by: actor(), at: now(), history: [now() + ' — ' + actor() + ' chấm điểm cả tổ'] })); });
+      closeLayer(); state.group = 'Thái độ'; state.team = g.team; render(); toast('Đã lưu ' + changes + ' thay đổi cho ' + g.team + '.');
+    };
+  };
+  $('#layer').innerHTML = '<div class="overlay"><div class="dialog wide" role="dialog" aria-modal="true"><h2>Chấm điểm thái độ cho cả tổ</h2><div id="gBody"></div><div class="actions"><span class="muted small" id="gSum"></span><span class="spacer"></span><button class="btn" id="x">Huỷ</button><button class="btn primary" id="gSave"></button></div></div></div>';
+  $('#x').onclick = closeLayer; draw();
+}
+
+function openImport() {
+  const sample = [
+    { r: 2, staff: 'Phạm Thu Trang', cat: 'support_dynamic', decl: '106712455903', qty: 3, ok: true },
+    { r: 3, staff: 'Vũ Đức Anh', cat: 'correction_customer', decl: '', qty: 1, ok: true },
+    { r: 4, staff: 'Hà bé', cat: 'support_fixed', decl: '106712345681', qty: 8, ok: true, hint: 'Tên “Hà bé” được nhận là Đặng Thu Hà.', as: 'Đặng Thu Hà' },
+    { r: 5, staff: 'Nguyễn Văn Không Có', cat: 'support_fixed', decl: '', qty: 2, ok: false, hint: 'Không tìm thấy nhân viên này ở trang Tổ đội.' },
+    { r: 6, staff: 'Đặng Thu Hà', cat: 'cancel_staff', decl: '106712345670', qty: 1, ok: false, hint: 'Tờ khai này đã có phiếu cùng loại (đã duyệt).' },
+    { r: 7, staff: 'Hoàng Thị Mai', cat: 'tax_refund_customer', decl: '', qty: 1, ok: true },
+  ];
+  const good = sample.filter((s) => s.ok);
+  const step1 = () => {
+    $('#iBody').innerHTML = '<p>Mỗi dòng trong file là một phiếu: nhân viên, loại phiếu, tháng, số tờ khai (nếu có), số lượng, ghi chú.</p><div class="row"><button class="btn" id="tpl">Tải file mẫu</button><button class="btn primary" id="pick">Chọn file Excel</button></div><p>Hệ thống kiểm tra từng dòng và cho xem trước. Chưa có gì được lưu cho tới khi bạn bấm nhập.</p>';
+    $('#iActs').innerHTML = '<button class="btn" id="x">Đóng</button>';
+    $('#x').onclick = closeLayer; $('#tpl').onclick = () => toast('Đã tải file mẫu phieu-diem-mau.xlsx.'); $('#pick').onclick = step2;
+  };
+  const step2 = () => {
+    $('#iBody').innerHTML = '<p><b>phieu-diem-thang-11.xlsx</b>: ' + sample.length + ' dòng, <b>' + good.length + ' hợp lệ</b>, <b class="neg">' + (sample.length - good.length) + ' lỗi</b>. Dòng lỗi sẽ bị bỏ qua; sửa trong file rồi nhập lại riêng các dòng đó.</p><table><thead><tr><th style="width:60px">Dòng</th><th>Nhân viên</th><th>Loại phiếu</th><th>Tờ khai</th><th class="num" style="width:70px">Điểm</th><th>Kết quả kiểm tra</th></tr></thead><tbody>'
+      + sample.map((s) => '<tr><td>' + s.r + '</td><td>' + esc(s.staff) + '</td><td>' + esc(CAT[s.cat].full) + '</td><td class="mono">' + (s.decl || '') + '</td><td class="num">' + ptsHtml(Math.round(s.qty * CAT[s.cat].u * 100) / 100) + '</td><td style="white-space:normal" class="' + (s.ok ? (s.hint ? 'muted small' : '') : 'neg small') + '">' + (s.ok ? (s.hint ? esc(s.hint) : 'Hợp lệ') : 'Lỗi: ' + esc(s.hint)) + '</td></tr>').join('') + '</tbody></table>';
+    $('#iActs').innerHTML = '<span class="muted small">' + (canApprove() ? 'Phiếu nhập bởi quản lý có hiệu lực ngay.' : state.auto ? 'Duyệt tự động đang bật: phiếu có hiệu lực ngay.' : 'Phiếu sẽ ở trạng thái chờ duyệt.') + '</span><span class="spacer"></span><button class="btn" id="back">Chọn file khác</button><button class="btn primary" id="go">Nhập ' + good.length + ' dòng hợp lệ</button>';
+    $('#back').onclick = step1;
+    $('#go').onclick = () => {
+      good.forEach((s) => slips.unshift(mk({ staff: s.as || s.staff, month: '2026-11', cat: s.cat, decls: s.decl ? [s.decl] : [], qty: s.qty, points: Math.round(s.qty * CAT[s.cat].u * 100) / 100, status: effective() ? 'approved' : 'pending', by: actor(), at: now(), history: [now() + ' — ' + actor() + ' nhập từ Excel (dòng ' + s.r + ')'] })));
+      closeLayer(); state.month = '2026-11'; render(); toast('Đã nhập ' + good.length + ' phiếu điểm từ Excel, bỏ qua ' + (sample.length - good.length) + ' dòng lỗi.');
+    };
+  };
+  $('#layer').innerHTML = '<div class="overlay"><div class="dialog wide" role="dialog" aria-modal="true"><h2>Nhập phiếu điểm từ Excel</h2><div id="iBody"></div><div class="actions" id="iActs"></div></div></div>';
+  step1();
+}
+
+$('#role').onchange = (e) => { state.role = e.target.value; state.selected.clear(); state.mine = state.role === 'staff'; closeLayer(); render(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLayer(); });
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+# Progress: KPI adjustments page upgrade ("Điểm cộng trừ")
+
+Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task append: task id,
+bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
+`tasks.md`, and anything left open.
+
+## 2026-12-04 - spec written, not started
+
+- Done: `requirements.md` (L1 to L7, T1 to T16, R1 to R10), `design.md`, `tasks.md` (18 tasks for
+  the executing model A1 to D1, then D2 and D3 for the acceptance model), `handoff-prompt.md`
+  (two prompts), `mockup.html` (approved by Lan 2026-12-04; walked in a real browser with the
+  three roles, 0 console errors, no horizontal scroll at 390 px).
+- Baseline measured on the old page (dev build, test stack `kpi_cutover`, admin): opening
+  `?tab=adjustments` made 16 API requests, 1 730 KB, network idle after 2.2 s; the largest was
+  `/api/v4/shared-sync/storage/decl_rows_v1` (769 KB, fetched twice). Screenshots of the old
+  page: `.tmp/test-runs/adj-before-form.png`, `adj-before-list.png`. Screenshots of the mockup:
+  `.tmp/test-runs/adj-mock-*.png`.
+- Test stack data at the time of writing: 12 slips, all `support_misc`, all month `2026-11`
+  (8 approved, 3 pending, 1 rejected), created by `demo.creator`; auto-approve was ON. Leave
+  these rows alone; put the auto-approve setting back to ON after any test that switches it.
+- Facts checked in the code while writing (so the executing model need not rediscover them):
+  - `resolveTeamMember` and `buildTeamTimeline` are in `packages/domain/src/teamTimeline.js`;
+    `vietnamYmd` in `packages/domain/src/ruleTimeline.js`; `normalizeName` in
+    `packages/domain/src/reportingLegacySupport.js`.
+  - The report gives a slip without a team the team of the person on the last day of the slip's
+    month (`reportingLegacyMath.js`, the loop over `adjustments`); a slip with a team name keeps it.
+  - `persistence.teamsReader.readTeamRoster()` and `persistence.declarationsReader.readDeclarationRows()`
+    are the readers to pass into the adjustments router (`server-v4/src/app/build-v4-app.ts`).
+  - Declaration rows carry `so_tk` (first 11 digits), `so_tk_full`, `date`, `mst`, `cong_ty`,
+    `nhan_vien`, `deleted_at` (`packages/domain/src/declSearch.js`).
+  - `PAGE_MODULES.KPIAdjustments` is defined in `src/components/KPICalculator.tsx` (lazy import
+    of `KPIAdjustmentsWorkflowPanel.jsx`); `src/build/chunkStrategy.js` names that chunk.
+  - `ReportViewer.tsx` refreshes when the shared key `KPI_ADJUSTMENTS_KEY` changes.
+  - Roles and permissions: `packages/domain/src/accountRoles.js` (Nhân viên: `adjustSubmit`;
+    Trưởng nhóm: + `adjustApprove`; Quản lý, Quản trị viên: + `adjustOverridePoints`).
+- Related beads outside this spec: `cng-1wzd` (speed of "Tờ khai"), `cng-vz4r` (speed of
+  "Báo cáo KPI").
+- Next: task A1.
