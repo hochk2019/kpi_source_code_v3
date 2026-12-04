@@ -1,4 +1,4 @@
-## Handoff — spec kpi-adjustments-upgrade: C4 xong (commit dien sau khi commit, 2026-12-05)
+## Handoff — spec kpi-adjustments-upgrade: C4 xong (commit b91b305, 2026-12-05)
 
 - Done: A1-A7 (may chu), B1 (nghiem thu API 50/50 hai lan), C1-C4 frontend (nen tang, vo trang, panel chi tiet + duyet/tu choi/xoa + bulk, form them/sua phieu) da commit. Chi tiet tung task trong `.kiro/specs/kpi-adjustments-upgrade/progress.md`.
 - Verify C2: tests/pointSlipsPage.test.jsx 12/12; cong hai file 21/21; typecheck frontend exit 0; lint 0 loi (23 warning cu); hook commit chay toan bo test xanh. Browser guest: chi 1 request /api/v4/kpi-adjustments/page, 0 request legacy, dong du lieu that render dung, dong chi-doc hien, khong nut them. Phieu seed da don sach (1 dong xoa mem).

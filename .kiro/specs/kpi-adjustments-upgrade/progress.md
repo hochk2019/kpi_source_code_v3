@@ -4,7 +4,7 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-05 - C4 xong: form them/sua phieu (bead dien sau, commit dien sau khi commit)
+## 2026-12-05 - C4 xong: form them/sua phieu (bead cng-ojm6.12, commit b91b305)
 
 - Done: `SlipFormPanel.jsx` (drawer them/sua phieu: chon nhom roi loai kem diem tung loai, nhan
   vien bang native select co token nen/chu ro rang, thang/so luong/muc danh gia/so to khai bo
