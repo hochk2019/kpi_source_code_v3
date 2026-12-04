@@ -4,7 +4,7 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-05 - C5 xong: cong cu rates, auto-approve, xuat Excel (bead dien sau, commit dien sau khi commit)
+## 2026-12-05 - C5 xong: cong cu rates, auto-approve, xuat Excel (bead cng-ojm6.13, commit 9e78c73)
 
 - Done: `dialogs/RatesDialog.jsx` (hop "Muc diem tung loai phieu": nguoi thuong chi xem, nguoi
   duyet sua duoc; luu dung mot patch PUT /settings theo hop dong 4.4 — loai thuong qua
