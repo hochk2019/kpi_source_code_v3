@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearStorageCache, updateCachedItem } from '@/lib/storageClient.js';
 import { IMPORT_COLUMN_IDS } from '@/lib/importColumnConfig.js';
 import useDataImporterColumnConfig from '@/components/dataImporter/useDataImporterColumnConfig.jsx';
-import { useKpiAdjustmentForm } from '@/components/kpi-adjustments/hooks/useKpiAdjustmentForm.js';
 import useRulesEditorWorkflow from '@/components/rules-editor/hooks/useRulesEditorWorkflow.js';
 import MstPeriodsTab from '@/components/mst-periods/MstPeriodsTab.jsx';
 import { createDefaultRuleSetV2 } from '../packages/domain/src/defaultRules.js';
@@ -20,7 +19,7 @@ import { createMstAssignmentsFakeServer } from './helpers/mstAssignmentsFakeServ
 
 const mocks = vi.hoisted(() => ({
   ...Object.fromEntries(
-    ['saveKpiAdjustment', 'saveMSTRow', 'deleteRule', 'restoreRuleVersion', 'fetchRulesHistoryFromServer',
+    ['saveMSTRow', 'deleteRule', 'restoreRuleVersion', 'fetchRulesHistoryFromServer',
       'saveImportColumnConfig', 'getImportColumnConfig', 'subscribeImportColumnConfig', 'alert', 'confirm'].map((name) => [name, vi.fn()]),
   ),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -38,7 +37,7 @@ vi.mock('@/components/mst-periods/mstPeriodsApi.js', () => ({
 
 vi.mock('@/lib/store.js', async () => {
   const actual = await vi.importActual('@/lib/store.js');
-  return { ...actual, saveKpiAdjustment: mocks.saveKpiAdjustment, saveMSTRow: mocks.saveMSTRow };
+  return { ...actual, saveMSTRow: mocks.saveMSTRow };
 });
 
 vi.mock('@/lib/rules.js', async () => {
@@ -72,7 +71,7 @@ const texts = (fn) => fn.mock.calls.map((call) => String(call[0]));
 
 beforeEach(() => {
   clearStorageCache();
-  for (const fn of [mocks.saveKpiAdjustment, mocks.saveMSTRow, mocks.deleteRule, mocks.restoreRuleVersion, mocks.saveImportColumnConfig]) {
+  for (const fn of [mocks.saveMSTRow, mocks.deleteRule, mocks.restoreRuleVersion, mocks.saveImportColumnConfig]) {
     fn.mockReset();
   }
   mocks.getImportColumnConfig.mockReset().mockReturnValue({ hidden: ['history', 'update', 'status'], version: 2, widths: {} });
@@ -87,45 +86,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   clearStorageCache();
-});
-
-describe('PR-H Điểm KPI +/- (mức hook)', () => {
-  const renderForm = ({ canSubmit, permissions }) =>
-    renderHook(() =>
-      useKpiAdjustmentForm({
-        currentUser: { username: 'nv.lan', permissions },
-        settings: {},
-        setSettings: vi.fn(),
-        filterMonth: '2026-11',
-        staffDefaults: {},
-        canApprove: false,
-        canSubmit,
-        parseReferences: () => [],
-        setAdjustments: vi.fn(),
-      }),
-    );
-
-  it('PR-H1 thiếu tên nhân viên: báo lỗi, không gọi saveKpiAdjustment', async () => {
-    const { result } = renderForm({ canSubmit: true, permissions: { adjustSubmit: true } });
-    await act(async () => {
-      await result.current.handleSubmit({ preventDefault() {} });
-    });
-
-    expect(result.current.formError).toBe('Vui lòng nhập tên nhân viên.');
-    expect(mocks.saveKpiAdjustment).not.toHaveBeenCalled();
-  });
-
-  it('PR-H2 tài khoản không có quyền tạo: báo lỗi, không gọi saveKpiAdjustment', async () => {
-    const { result } = renderForm({ canSubmit: false, permissions: {} });
-    act(() => result.current.setForm((prev) => ({ ...prev, staffName: 'Lan', month: '2026-11' })));
-    await act(async () => {
-      await result.current.handleSubmit({ preventDefault() {} });
-    });
-
-    expect(result.current.formError).toBe('Tài khoản hiện không có quyền tạo điểm KPI bổ sung.');
-    expect(result.current.form.staffName).toBe('Lan');
-    expect(mocks.saveKpiAdjustment).not.toHaveBeenCalled();
-  });
 });
 
 describe('PR-H Gán MST và Đại lý (mức màn hình MstPeriodsTab)', () => {

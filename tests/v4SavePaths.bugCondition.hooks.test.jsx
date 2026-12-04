@@ -9,7 +9,6 @@
  * - BC-D2: toast.success("Đã cập nhật cấu hình cột Import Data.") vẫn hiện dù lưu lỗi (hàm lưu không được chờ).
  * - BC-D3: toast.success("Đã khôi phục cấu hình cột Import Data mặc định.") vẫn hiện dù lưu lỗi.
  * - BC-D4: thả chuột sau khi kéo độ rộng, lưu lỗi: toast.error không được gọi lần nào.
- * - BC-A4: lưu phiếu lỗi: formError = "" và biểu mẫu bị xóa (staffName rỗng).
  * - BC-B6: lưu bộ quy tắc lỗi: alert "Đã lưu bộ quy tắc Rule v2." vẫn hiện.
  * - BC-B7: thêm bộ quy tắc: activeTab = "rule-v2", không chuyển sang "rule-new" (1.11).
  * - BC-B8: đặt mặc định lỗi: alert "Đã đặt "Rule X" làm bộ quy tắc mặc định." vẫn hiện (1.8).
@@ -22,7 +21,6 @@ import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
 import { clearStorageCache, getItem, updateCachedItem } from '@/lib/storageClient.js';
 import useDataImporterColumnConfig from '@/components/dataImporter/useDataImporterColumnConfig.jsx';
-import { useKpiAdjustmentForm } from '@/components/kpi-adjustments/hooks/useKpiAdjustmentForm.js';
 import useRulesEditorWorkflow from '@/components/rules-editor/hooks/useRulesEditorWorkflow.js';
 import MstPeriodsTab from '@/components/mst-periods/MstPeriodsTab.jsx';
 import { createDefaultRuleSetV2 } from '../packages/domain/src/defaultRules.js';
@@ -32,7 +30,7 @@ import { createMstAssignmentsFakeServer } from './helpers/mstAssignmentsFakeServ
 
 const mocks = vi.hoisted(() => ({
   ...Object.fromEntries(
-    ['saveKpiAdjustment', 'saveMSTRow', 'upsertMSTRows', 'saveRules', 'setDefaultRule', 'addRuleSet', 'fetchRulesHistoryFromServer',
+    ['saveMSTRow', 'upsertMSTRows', 'saveRules', 'setDefaultRule', 'addRuleSet', 'fetchRulesHistoryFromServer',
       'saveImportColumnConfig', 'getImportColumnConfig', 'subscribeImportColumnConfig', 'alert', 'confirm'].map((name) => [name, vi.fn()]),
   ),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -50,7 +48,7 @@ vi.mock('@/components/mst-periods/mstPeriodsApi.js', () => ({
 
 vi.mock('@/lib/store.js', async () => {
   const actual = await vi.importActual('@/lib/store.js');
-  return { ...actual, saveKpiAdjustment: mocks.saveKpiAdjustment, saveMSTRow: mocks.saveMSTRow, upsertMSTRows: mocks.upsertMSTRows };
+  return { ...actual, saveMSTRow: mocks.saveMSTRow, upsertMSTRows: mocks.upsertMSTRows };
 });
 
 vi.mock('@/lib/rules.js', async () => {
@@ -91,7 +89,7 @@ let unhandled = null;
 
 beforeEach(() => {
   clearStorageCache();
-  for (const fn of [mocks.saveKpiAdjustment, mocks.saveMSTRow, mocks.upsertMSTRows, mocks.saveRules, mocks.setDefaultRule, mocks.addRuleSet]) {
+  for (const fn of [mocks.saveMSTRow, mocks.upsertMSTRows, mocks.saveRules, mocks.setDefaultRule, mocks.addRuleSet]) {
     fn.mockReset();
   }
   mocks.saveImportColumnConfig.mockReset();
@@ -165,35 +163,6 @@ describe('BC-D cấu hình cột tab Danh sách (mức hook)', () => {
       'Không thể lưu chiều rộng cột. Vui lòng thử lại.',
       expect.objectContaining({ prefix: false }),
     );
-  });
-});
-
-describe('BC-A Điểm KPI +/- (mức hook)', () => {
-  bugIt('A')('BC-A4 Lưu phiếu lỗi: hiện câu lỗi, giữ nội dung biểu mẫu', async () => {
-    const message = 'Bạn không có quyền thao tác điểm KPI bổ sung.';
-    mocks.saveKpiAdjustment.mockImplementation(() => preHandledReject(new Error(message)));
-    const { result } = renderHook(() =>
-      useKpiAdjustmentForm({
-        currentUser: { username: 'nv.lan', permissions: { adjustSubmit: true } },
-        settings: {},
-        setSettings: vi.fn(),
-        filterMonth: '2026-11',
-        staffDefaults: {},
-        canApprove: false,
-        canSubmit: true,
-        parseReferences: () => [],
-        setAdjustments: vi.fn(),
-      }),
-    );
-    act(() => result.current.setForm((prev) => ({ ...prev, staffName: 'Lan', month: '2026-11' })));
-    await act(async () => {
-      await result.current.handleSubmit({ preventDefault() {} });
-      await flushAsync();
-    });
-
-    expect(mocks.saveKpiAdjustment).toHaveBeenCalledTimes(1);
-    expect(result.current.formError).toBe(message);
-    expect(result.current.form.staffName).toBe('Lan');
   });
 });
 

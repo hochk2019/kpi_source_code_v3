@@ -50,17 +50,17 @@ export const PERMISSION_DETAILS = Object.freeze({
     category: "Quản trị hệ thống",
   },
   adjustSubmit: {
-    label: "Điểm KPI +/- thêm – gửi đề xuất",
-    description: "Tạo phiếu cộng/trừ điểm KPI bổ sung cho từng nhân viên.",
+    label: "Điểm cộng trừ – gửi đề xuất phiếu",
+    description: "Tạo phiếu điểm cộng trừ cho từng nhân viên.",
     category: "Điều chỉnh KPI",
   },
   adjustApprove: {
-    label: "Điểm KPI +/- thêm – duyệt đề xuất",
-    description: "Phê duyệt hoặc từ chối các phiếu điều chỉnh KPI bổ sung.",
+    label: "Điểm cộng trừ – duyệt đề xuất phiếu",
+    description: "Phê duyệt hoặc từ chối các phiếu điểm.",
     category: "Điều chỉnh KPI",
   },
   adjustOverridePoints: {
-    label: "Điểm KPI +/- thêm – ghi đè điểm chuẩn",
+    label: "Điểm cộng trừ – ghi đè điểm chuẩn",
     description:
       "Cho phép sửa điểm chuẩn mỗi đơn vị/điểm bổ sung thay vì dùng cấu hình mặc định (trừ hạng mục đặc biệt).",
     category: "Điều chỉnh KPI",

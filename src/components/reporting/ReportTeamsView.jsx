@@ -170,7 +170,7 @@ function TeamStatStrip({ team, visibleColumns, formatInt, formatDecimal }) {
     .filter((item) => Number(item?.points))
     .map((item) => `${item.label}: ${formatDecimal(item.points)}`);
   items.push({
-    label: "Điểm KPI +/-",
+    label: "Điểm cộng trừ",
     value: signedDecimal(formatDecimal, adjustPoints),
     small: metrics.entryCount
       ? `${formatInt(metrics.positive || 0)} cộng • ${formatInt(metrics.negative || 0)} trừ`

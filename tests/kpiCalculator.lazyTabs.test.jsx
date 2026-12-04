@@ -17,12 +17,12 @@ vi.mock('@/components/MstHqContainer', () => {
 });
 
 vi.mock(
-  '@/components/workflows/KPIAdjustmentsWorkflowPanel.jsx',
+  '@/components/point-slips/PointSlipsPage.jsx',
   () =>
     new Promise((resolve) => {
       resolveAdjustmentsModule = () =>
         resolve({
-          default: function KPIAdjustmentsWorkflowPanelStub() {
+          default: function PointSlipsPageStub() {
             return <div>Adjustment workflow stub</div>;
           },
         });

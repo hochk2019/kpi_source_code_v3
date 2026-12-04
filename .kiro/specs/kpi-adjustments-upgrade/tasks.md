@@ -417,7 +417,7 @@ and opened). Paste the result into `progress.md`.
 - Difficulty: MEDIUM. Stop if `query` of `useDataImporterContainerProps.js` is not the search
   text of the declarations list (5.10).
 
-### [ ] C9 Remove the old page
+### [x] C9 Remove the old page
 
 - Requirements: L1, T12. Design: 1.3.
 - Files: deleted: the files of design 1.3 and the tests that test only them (list them with

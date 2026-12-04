@@ -4,6 +4,70 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-05 - C9 xong: xoa trang dieu chinh cu (bead cng-ojm6.17, commit <sha>)
+
+- Done: xoa 23 file nguon cua trang cu theo design 1.3: `src/components/KPIAdjustments.tsx`,
+  `src/components/workflows/KPIAdjustmentsWorkflowPanel.jsx`, 6 file `kpi-adjustments/hooks/*
+  (useKpiAdjustmentFilters/Form/FormWorkspace/PageSize/Selection/StatusActions), 6 file
+  `kpi-adjustments/panels/*` (DetailDialog, FormPanel, GuidanceDialog, ListPanel, OverviewPanel,
+  SettingsDialog) va 9/10 file `kpi-adjustments/model/*` (businessDirectory, calculationInfo,
+  categoryOptions, fieldIds, formatting, guidanceGroups, referenceParsing, settingsDraft,
+  staffOptions). Xoa 17 file test chi test cac file bi xoa (kpiAdjustments.test.jsx,
+  kpiAdjustmentDialogs/FormPanel/FormReadonly/ListPanel/OverviewPanel/StatusActions,
+  kpiAdjustments.hooks/model/categoryOptions/fieldIds/formatting/referenceParsing/staffOptions,
+  useKpiAdjustmentFormWorkspace/PageSize/Selection). Sua 4 test con song: `operatorWorkflowPanels
+  .test.jsx` bo test workflow panel nhung giu test ReportCenterPanel; `kpiCalculator.lazyTabs
+  .test.jsx` tro mock sang `@/components/point-slips/PointSlipsPage.jsx` — sua luon loi co san tu
+  C2 (test dang FAIL tren cay sach vi mock panel cu khong bao gio duoc import nua, bang chung:
+  chay thu truoc khi sua 1/2 test fail); 2 file `v4SavePaths.*.hooks.test.jsx` bo rieng describe
+  BC-A/PR-H muc hook cua useKpiAdjustmentForm + mock plumbing saveKpiAdjustment, giu nguyen moi
+  nhom khac (MST, rules, column config). `chunkStrategy.js` bo marker 'KPIAdjustmentsWorkflowPanel'
+  chet (PointSlipsPage da co san). `i18n.js` xoa 121 key chet (118 key kpi.* + 2 key
+  adjustments.noPermission.* + common.saving; quet quote-agnostic tren toan src, khong file con
+  song nao dung; khong co noi nao dung key dong). Rewording theo L1: nhan quyen trong
+  `accountManagerPermissions.js` (adjustSubmit/Approve/OverridePoints -> "Diem cong tru - gui de
+  xuat phieu" / "duyet de xuat phieu" / "ghi de diem chuan", mo ta dung "phieu diem"), tooltip
+  dieu huong trong `appShellNavigation.ts` -> "Phieu diem cong tru theo thang", nhan the chi tiet
+  bao cao "Diem KPI +/-" -> "Diem cong tru" trong ReportTeamsView/StaffDetailCard/TeamDetailCard
+  (nhat quan voi cot "Diem cong tru" da co san trong bang bao cao).
+- Giu lai: `model/adjustmentPermissions.js` — `src/lib/kpiAdjustments/createStore.js` van import
+  canDeleteAdjustment tu no (dung design 1.3); test `tests/adjustmentPermissions.test.js` giu nguyen
+  vi test file duoc giu. Khong file model nao khac con nguoi dung: kiem chung bang git grep tren
+  toan src — cac ten "staffOptions" trong AccountManager/mst-periods/reporting chi la bien cuc bo,
+  khong phai import.
+- Verify: `pnpm run typecheck:frontend` exit 0 sach. `pnpm lint` 0 errors, 23 warnings (nen cu).
+  `pnpm exec vitest run tests/i18n.componentKeys.test.js` 2/2 pass (file test nay khong hard-list
+  key kpi.* nen khong phai sua danh sach). `pnpm test:safe` (frontend): PASS 4/4 lo, 452/452 file,
+  4495/4495 test, 0 fail 0 skip, 279 s. SAU DO `pnpm run build:safe`: PASS 3/3 buoc (server-v4,
+  vite, server-v4 lai). Grep `kpi-adjustments/|KPIAdjustments|KPIAdjustmentsWorkflowPanel` tren
+  src+tests: khong con import nao toi file da xoa; phan con lai deu hop le — PAGE_MODULES
+  .KPIAdjustments trong KPICalculator chi la TEN KHOA noi bo (lazy import da tro PointSlipsPage),
+  chuoi route API `/api/v4/kpi-adjustments/*` trong apiRoutes/pointSlipsApi/kpiAdjustmentsApi la
+  endpoint server dang song, regex trong contractGapDetector.js va ten module trong property test
+  cua no khop dung khoa PAGE_MODULES con lai, cac test server-v4 tro module server (khong thuoc
+  pham vi xoa). Grep rewording `Diem KPI +/-|diem KPI bo sung|muc diem` tren src: chi con trong
+  `src/lib/kpiAdjustments/*` — 8 cau loi Error (duoc phep), 1 detail audit log settings.js:318 va
+  1 comment settingsApi.js:3 (vung design 1.4 cam cham; duong saveKpiAdjustmentSettings phia client
+  khong con component nao goi). Smoke check browser tren test stack: http://127.0.0.1:4180/
+  ?tab=adjustments tai trang MOI binh thuong (thang stepper, strip so, toolbar, trang thai rong
+  "Thang 12/2026 chua co phieu diem nao", nut Xem Thang 11/2026 (12 phieu), chuong badge 1) —
+  chung minh import resolve duoc sau khi xoa.
+- Decisions: giu ten khoa PAGE_MODULES.KPIAdjustments (doi ten chi la my quan, cham vao dinh danh
+  tab; ghi nhan day la ten cu con sot co y). Rewording nhan report dung "Diem cong tru" thay vi
+  "phieu diem" vi day la cot/ the TONG DIEM, khong phai phieu — nhat quan ten cot san co trong
+  bang bao cao. Bo sung mo ta adjustApprove bo cum "dieu chinh KPI bo sung" vi cung mot cap
+  label+description dang sua.
+- No con lai (khong thuoc grep gate cua C9, de lai cho D2/D3 danh gia): category quyen
+  "Dieu chinh KPI" trong accountManagerPermissions.js (nhom hien thi quyen, chua trong 3 pattern
+  cua gate); cac chuoi "dieu chinh"/"Dieu chinh KPI" trong useAiAssistantInsightWorkspace.js,
+  appShellWorkflowState.js (workflow guide cu cua tab adjustments voi cac anchor
+  app-workflow-adjustments-* co the khong con khop trang moi), subtitle "Chua co dieu chinh" trong
+  3 file reporting; detail audit log settings.js:318 noi tren; vitest.setup.js con KHOI COMMENT
+  chet mock 3 panel cu (khong hoat dong, khong anh huong test). Chua kiem: ma tran viewport/dark-
+  light cua trang moi sau xoa (thuoc D2); khong chay lai test:safe:server/rest vi khong cham server
+  (frontend group da phu toan bo test client/store bi anh huong).
+- Next: task D1.
+
 ## 2026-12-05 - C8 xong: chuong thong bao + cac lien ket (bead cng-ojm6.16, commit fdbdad1)
 
 - Done: `point-slips/usePointSlipInbox.js` moi — hook doc phieu diem bi tu choi/cho duyet cua

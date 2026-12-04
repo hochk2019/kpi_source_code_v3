@@ -136,7 +136,7 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     label: 'Điểm cộng trừ',
     icon: Diff,
     railLabel: 'Điểm cộng trừ',
-    tooltip: 'Cộng/trừ điểm KPI bổ sung theo tháng',
+    tooltip: 'Phiếu điểm cộng trừ theo tháng',
     commandLabel: 'Đi tới tab Điểm cộng trừ',
     commandDescription: 'Ghi nhận cộng trừ điểm KPI thủ công cho từng kỳ',
     commandKeywords: ['kpi', 'cong tru', 'dieu chinh'],

@@ -329,7 +329,7 @@ export function TeamDetailCard({
         ) : null}
 
         <div className="rounded border bg-gray-50 px-3 py-2" title={adjustmentTooltip}>
-          <div className="text-xs uppercase text-gray-500">Điểm KPI +/-</div>
+          <div className="text-xs uppercase text-gray-500">Điểm cộng trừ</div>
 
           <div className="text-base font-semibold text-gray-900">
             {formatDecimal(totalAdjustmentPoints)}
