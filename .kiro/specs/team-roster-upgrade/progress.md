@@ -423,3 +423,31 @@ Commit: 4441649
 **Decision:** (1) dark mode trong script phai di qua co che that (localStorage kpi_theme_preference_v1 + reload) vi ThemeProvider set CSS variables inline — them class 'dark' thu cong khong co tac dung (loi script, khong phai loi app; app dark render dung). (2) ngay nghiep vu trong walk: chuyen 02/12, nghi 03/12, lam lai 04/12 vi server tu choi ngay tuong lai va ngay nghi phai sau ngay vao to. (3) cleanup xoa theo cot full_name (schema that), khong phai name.
 
 **Next:** D3 cong cuoi + so sach — phien moi vi context phien nay gan het.
+
+## D3 — Cong cuoi + so sach
+
+**Done:** chay du cac cong cuoi tren cay sach (sau af6c12e/23643ab). Tick task 3.4 o `.kiro/specs/ui-refresh-2026/tasks.md`; dong epic `cng-2kqj` (moi bead con da dong); mo `cng-bi6i` cho go-live; cap nhat task.md + docs/open-backlog.md.
+
+**Verify (output dan nguyen):**
+
+- `pnpm lint` — `23 problems (0 errors, 23 warnings)`, exit 0 (23 warning cu, khong them).
+- `pnpm run typecheck:frontend` — exit 0. `pnpm run typecheck:server-v4` — exit 0.
+- `pnpm test:safe:all` lan 1 — `Tong tat ca: FAIL | 8 lo | file 664 pass, 1 fail (665) | test 6310 pass, 1 fail, 10 skip`. Test do: `tests/i18n.componentKeys.test.js > To doi: nhan tab chi tiet va tieu de danh sach hien thi tieng Viet` (expected 'team.tab.members' to be 'Thanh vien').
+- `pnpm test:safe:all` lan 2 (sau khi go ca test loi thoi) — `Tong server: PASS file 164 (164) test 1642 pass 1 skip`; `Tong frontend: PASS file 456 (456) test 4376 pass 9 skip`; `Tong rest: PASS file 45 (45) test 292 pass`; `Tong tat ca: PASS | 8 lo | file 665 pass, 0 fail, 0 skip (665) | test 6310 pass, 0 fail, 10 skip (6320) | 368.9 s`, exit 0.
+- `pnpm run build:safe` (tat API 5001 truoc, khong chay cung test) — `build 1/3 build:server-v4 PASS`, `build 2/3 vite build PASS`, `build 3/3 build:server-v4 (lai) PASS`, `=== Build: PASS`, exit 0.
+- D1 tren build moi (API khoi dong lai tu dist moi, health 200) — `node .cutover/accept-team-roster-api.mjs`: `total 29 failed 0 []`, `ok: true`, counts 7 bang truoc = sau (teams 3, team_members 6, team_memberships 6, team_events 0, declarations 375, declaration_events 1631, kpi_adjustments 36).
+- `pnpm bd:check` — `[bd-check] OK: task.md, open-backlog, và BD đang nhất quán.` (2 warning co san: `cng-0jr`, `cng-sr1.6` in_progress ngoai Active Slice).
+
+**Risk:** test hong la hoi quy cua C9 ma hook pre-commit (chi chay mot phan) khong bat; chi full suite moi bat. Ca test khoa 4 key `team.tab.members/companies/history` + `team.listTitle` — nhan tab chi tiet cua trang `team-manager/` da go o C9 theo design; grep xac nhan khong con code nao dung 4 key. Phan bao ve that cua file (`collectMissing` quet moi `t('...')` trong `src/components`) van xanh. Da go dung ca do, khong khoi phuc key chet.
+
+**Decision:** (1) go ca test loi thoi thay vi them lai key chet (cung loai voi 6 file test cu da go o C9). (2) khoi phuc nguyen van 2 muc lich su task.md (Active Slice v4-production Task 4.4 va ui-refresh-2026 2026-11-26) ma commit D1 805954d da ghi de nham bang khoi hong `## /$2)...` do PowerShell -replace an `$1`; sua khoi hong con lai thanh muc D1 dung. (3) Active Slice task.md tro ve `cng-7ft6.6` (ui-refresh, tiep theo 3.6) vi epic da dong.
+
+### Thu tu go-live (bead `cng-bi6i`)
+
+1. Ap migration 020 (`server-v4/src/migration/files/020_team_roster_periods.ts`) tren database that bang migration engine server-v4 (`createMigrationEngine(...).applyPending()` tu `dist/server-v4`, cung cach `.cutover/apply-pending.mjs` da dung tren DB test `kpi_cutover`, moi DB test da o version 20). Migration ghi giai doan o to go-live cho moi nhan vien hien co nen bao cao cac thang cu khong doi.
+2. Deploy ban build moi (`pnpm run build:safe` da PASS o tren).
+3. Khong lam gi khac: khong sua du lieu tay, khong chay seed, khong doi cau hinh.
+
+Sau deploy, mo trang To doi bang tai khoan quan tri: so lieu thang cu phai giong truoc go-live; "Lich su" bat dau trong.
+
+**Next:** spec xong. Lan chon go-live (`cng-bi6i`) hoac tiep ui-refresh-2026 task 3.6.

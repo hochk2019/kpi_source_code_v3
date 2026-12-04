@@ -431,7 +431,7 @@ touched, pasted into `progress.md`.
 - Verify: `node .cutover/accept-team-roster-ui.mjs`.
 - Difficulty: MEDIUM.
 
-### [ ] D3 Final gates and bookkeeping
+### [x] D3 Final gates and bookkeeping
 
 - Steps: `pnpm lint`; both typechecks; `pnpm test:safe:all`; then `pnpm run build:safe` (never at
   the same time); D1 again on the new build; tick task 3.4 in

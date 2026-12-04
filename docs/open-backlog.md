@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-12-03 (mo epic cng-2kqj cho spec team-roster-upgrade — viet xong, cho Lan duyet; cng-jsj7 dau phay thap phan da dong; cng-1bj5 chot so va cng-ubvz ECUS tam dung theo Lan)
+Last reconciled: 2026-12-04 (dong epic cng-2kqj — spec team-roster-upgrade xong 23/23, D3 cong cuoi xanh; mo cng-bi6i go-live migration 020 + deploy)
 
 This file is the canonical source of truth for unfinished work in this repo.
 
@@ -155,13 +155,14 @@ Current open epics:
 - `cng-itgs` - MST Assignment Periods (A1-A6 xong; tiep theo A7 checkpoint tren database test that)
 - `cng-6y3v` - Spec `.kiro/specs/kpi-reconcile-and-rules/` (P1, viet xong 2026-12-01, XONG TOAN BO 2026-12-04: A1-E3, nghiem thu API 7/7 phase + trinh duyet 22/22 PASS, backfill stack thu dem thua=0; follow-up cng-ot2n): may chu tu doi chieu loai tru giay phep khi nhap Excel, dong bo ECUS va khi luu quy tac; sua loi tinh thua diem giay phep khi moi ma deu bi loai tru; trang To khai co trang thai doi chieu va cong cu "Doi chieu lai ky nay"; man Quy tac KPI moi (dong task 3.5 ui-refresh-2026). 19 task A1-E3. Loi F3 (bao cao dem thua SO GIAY PHEP khi moi ma bi loai tru; diem KPI khong sai) da sua truoc o bead cng-i2du.
 - `cng-ot2n` - Spec `.kiro/specs/kpi-date-effective-scoring/` (P3, viet xong 2026-12-04, dang thuc thi: A1-B1 xong (cng-ot2n.1/.2/.3/.5)): diem KPI theo ngay to khai — lich ap dung quy tac (migration 019), moc goc dong bang qua khu luc go-live, hop thoai luu hoi "Ap dung tu ngay", bao cao/doi chieu/danh sach to khai chon quy tac theo ngay. 13 task A1-D3.
-- `cng-2kqj` (P1, epic, IN PROGRESS - A1-A5 + B1 den B6 + C1 xong, dang den C2) - Spec `.kiro/specs/team-roster-upgrade/` (Lan da duyet, trien khai tu 2026-12-04): nang cap trang To doi ca giao dien lan tinh nang — giai doan o to (chuyen to theo ngay, bao cao thang cu khong doi), cho nghi thay vi xoa, truong to (chi hien thi), ten goi khac, so lieu thang, muc "Can xu ly", lich su tung thay doi, chong ghi de khi hai nguoi cung sua (migration 020). 23 task A1-D3. Thay pham vi task 3.4 cua ui-refresh-2026.
+- `cng-2kqj` (P1, epic, CLOSED 2026-12-04 - xong 23/23 task A1-D3; go-live theo `cng-bi6i`) - Spec `.kiro/specs/team-roster-upgrade/` (Lan da duyet, trien khai tu 2026-12-04): nang cap trang To doi ca giao dien lan tinh nang — giai doan o to (chuyen to theo ngay, bao cao thang cu khong doi), cho nghi thay vi xoa, truong to (chi hien thi), ten goi khac, so lieu thang, muc "Can xu ly", lich su tung thay doi, chong ghi de khi hai nguoi cung sua (migration 020). 23 task A1-D3. Thay pham vi task 3.4 cua ui-refresh-2026.
 - `cng-ubvz` - Spec `.kiro/specs/ecus-operator-attribution/` (P2, viet xong 2026-12-01, chua thuc thi, lam SAU `cng-6y3v`): doc may truyen/khai tam/nhap nhap va co nhap XML tu ECUS (chi doc), danh muc may tinh o tab "May tinh" cua trang Gan MST, danh sach to khai lech nguoi lam voi xu ly hang loat. 15 task A1-E3.
 
 Current highest-priority ready items:
 - `cng-sr1.6` - server-entrypoint-retirement-and-delete (active wave to remove the temporary `@kpi/backend-shared/testing` quarantine and delete `server/`)
 - `cng-0jr.7` - ap dung migration 012 (declaration_events bo FK) o moi moi truong
 - `cng-9tac` - ap dung migration 013-015 (duong luu Diem KPI +/-, Quy tac KPI, Gan MST) o moi moi truong
+- `cng-bi6i` - ap dung migration 020 va deploy ban To doi moi o moi truong that (go-live team-roster-upgrade; moi ap o DB test `kpi_cutover`)
 
 ## Frontend Modernization Shell/State
 
