@@ -33,7 +33,7 @@ import {
   type SlipIntent,
 } from './slipRules.js';
 import { findSlipOption, GRADE_CATEGORIES } from '../../../../packages/domain/src/slipPoints.js';
-import { buildSlipInbox, buildSlipPage } from './slipViews.js';
+import { buildSlipInbox, buildSlipPage, lookupDeclarations } from './slipViews.js';
 import { buildTeamTimeline } from '../../../../packages/domain/src/teamTimeline.js';
 import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 import { normalizeName } from '../../../../packages/domain/src/reportingLegacySupport.js';
@@ -96,6 +96,19 @@ export class KpiAdjustmentsService {
     const rows = await this.repository.listAdjustments({});
     const rowsWithTs = rows.map((row) => ({ ...row, history: withHistoryTs(row.history) }));
     return buildSlipInbox({ rows: rowsWithTs, actor });
+  }
+
+  // Tra cứu tờ khai cho form thêm phiếu (design 4.3): người có quyền thao tác điểm
+  // cộng trừ mới được tra; ghép rows sống + roster + tờ khai thô qua hàm thuần.
+  async lookupDeclarations(actor: KpiAdjustmentActor, q: string) {
+    this.requireSubmitter(actor);
+    const [rows, roster, declarations] = await Promise.all([
+      this.repository.listAdjustments({}),
+      this.readers.readRoster(),
+      this.readers.readDeclarations(),
+    ]);
+    const timeline = buildTeamTimeline(roster);
+    return lookupDeclarations({ q, declarations: declarations as Record<string, unknown>[], rows, timeline });
   }
 
   async readSettings(actor: KpiAdjustmentActor): Promise<KpiAdjustmentSettingsDocument> {

@@ -176,7 +176,7 @@ print row counts before and after.
   without a session (`git grep -n "kpi-adjustments" -- tests .cutover scripts`): with the guard
   it must log in or switch the public viewer on.
 
-### [ ] A5 `GET /declaration-lookup`
+### [x] A5 `GET /declaration-lookup`
 
 - Requirements: R3.2, R3.6. Design: 4.3.
 - Files: `slipViews.ts` (`lookupDeclarations`), service (`lookupDeclarations(actor, q)`),

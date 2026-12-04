@@ -7,10 +7,11 @@ import {
   resolveSlipUnits,
   slipOptionKeyOf,
 } from '../../../../packages/domain/src/slipPoints.js';
-import { buildTeamTimeline, lastDayOfMonth, resolveTeamMember } from '../../../../packages/domain/src/teamTimeline.js';
+import { buildTeamTimeline, lastDayOfMonth, resolveTeamMember, type TeamTimeline } from '../../../../packages/domain/src/teamTimeline.js';
 
 import type { KpiAdjustmentActor } from './kpiAdjustmentsStore.js';
-import { slipCapabilities, viewerKindOf } from './slipRules.js';
+import { declarationFacts, sameDeclaration, slipCapabilities, viewerKindOf } from './slipRules.js';
+import { stripDiacritics } from '../../legacy/legacy-normalizers.js';
 
 type Row = Record<string, unknown> & {
   id: string;
@@ -243,4 +244,61 @@ export function buildSlipInbox(input: { rows: Row[]; actor: KpiAdjustmentActor |
 
   const pendingCount = pendingRows.length;
   return { pendingCount, pending, rejected, count: pendingCount + rejected.length };
+}
+
+// Tra cứu tờ khai cho form thêm phiếu (design 4.3). Thuần: declarations là dòng thô,
+// rows là phiếu sống đã sanitize, timeline dựng sẵn từ roster.
+export function lookupDeclarations(input: {
+  q: unknown;
+  declarations: Record<string, unknown>[];
+  rows: Row[];
+  timeline: TeamTimeline;
+}) {
+  const query = str(input.q).trim();
+  if (query.length < 3) return { items: [] };
+
+  const queryDigits = query.replace(/\D/g, '');
+  const queryKey = stripDiacritics(query).toLowerCase();
+  const rows = Array.isArray(input.rows) ? input.rows : [];
+  const declarations = Array.isArray(input.declarations) ? input.declarations : [];
+
+  const matches = declarations
+    .map((row) => ({ facts: declarationFacts(row) }))
+    .filter(({ facts }) => {
+      const numeric = queryDigits.length >= 3 && (facts.soTk.includes(queryDigits) || facts.mst.includes(queryDigits));
+      const company = facts.company ? stripDiacritics(facts.company).toLowerCase().includes(queryKey) : false;
+      return numeric || company;
+    })
+    .sort((a, b) => {
+      if (a.facts.date !== b.facts.date) return a.facts.date < b.facts.date ? 1 : -1;
+      return a.facts.soTk < b.facts.soTk ? -1 : a.facts.soTk > b.facts.soTk ? 1 : 0;
+    })
+    .slice(0, 10);
+
+  const items = matches.map(({ facts }) => {
+    const resolved = facts.staffRaw ? resolveTeamMember(input.timeline, facts.staffRaw, facts.date || undefined) : { known: false, name: '' };
+    const slips = rows
+      .filter((row) => (row.status === 'pending' || row.status === 'approved')
+        && strList((row as Record<string, unknown>).references).some((ref) => sameDeclaration(ref, facts.soTk)))
+      .map((row) => ({
+        id: row.id,
+        optionKey: fullLabelOf(row).optionKey,
+        fullLabel: fullLabelOf(row).fullLabel,
+        staffName: str(row.staffName),
+        status: row.status,
+      }));
+    return {
+      soTk: facts.soTk,
+      date: facts.date,
+      month: facts.date ? facts.date.slice(0, 7) : '',
+      company: facts.company,
+      mst: facts.mst,
+      staffRaw: facts.staffRaw,
+      staffName: resolved.known ? resolved.name : '',
+      deleted: facts.deleted,
+      slips,
+    };
+  });
+
+  return { items };
 }

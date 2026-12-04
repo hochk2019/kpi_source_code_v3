@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { buildSlipInbox, buildSlipPage } from '../../server-v4/src/modules/kpi-adjustments/slipViews.ts';
+import { buildSlipInbox, buildSlipPage, lookupDeclarations } from '../../server-v4/src/modules/kpi-adjustments/slipViews.ts';
+import { buildTeamTimeline } from '../../packages/domain/src/teamTimeline.js';
 import { LEAD, MANAGER, READER, ROSTER, STAFF_HA, STAFF_NOLINK, TODAY } from './helpers/slipFixtures.js';
 
 const TS = (day, hour = 9) => `2026-11-${String(day).padStart(2, '0')}T0${hour}:00:00.000Z`;
@@ -263,5 +264,101 @@ describe('buildSlipInbox', () => {
   it('khach: moi thu bang 0', () => {
     const rows = [pendingOf('cua-ha', 'ha.dt', TS(1))];
     expect(buildSlipInbox({ rows, actor: null })).toMatchObject({ pendingCount: 0, pending: [], rejected: [], count: 0 });
+  });
+});
+
+describe('lookupDeclarations (design 4.3)', () => {
+  const TIMELINE = buildTeamTimeline(ROSTER);
+  const decl = (over = {}) => ({
+    so_tk_full: '106712345670',
+    so_tk: '10671234567',
+    cong_ty: 'Công ty A',
+    mst: '0101234567',
+    nhan_vien: 'Hà bé',
+    date: '2026-11-15',
+    ...over,
+  });
+  const lookup = (over = {}) => lookupDeclarations({
+    q: '', declarations: [], rows: [], timeline: TIMELINE, ...over,
+  });
+
+  it('q duoi 3 ky tu sau trim: items rong', () => {
+    expect(lookup({ q: ' 10 ', declarations: [decl()] }).items).toEqual([]);
+    expect(lookup({ q: '', declarations: [decl()] }).items).toEqual([]);
+  });
+
+  it('tim theo mot phan so to khai', () => {
+    const rows = [decl(), decl({ so_tk_full: '999000111222', so_tk: '99900011122' })];
+    const result = lookup({ q: '106712', declarations: rows });
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].soTk).toBe('106712345670');
+    expect(result.items[0].month).toBe('2026-11');
+    expect(result.items[0].company).toBe('Công ty A');
+    expect(result.items[0].mst).toBe('0101234567');
+  });
+
+  it('tim theo MST', () => {
+    const rows = [decl(), decl({ mst: '0299999999' })];
+    const result = lookup({ q: '0101234', declarations: rows });
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].mst).toBe('0101234567');
+  });
+
+  it('tim theo ten cong ty khong dau, khong phan biet hoa thuong', () => {
+    const rows = [decl()];
+    expect(lookup({ q: 'cong ty', declarations: rows }).items).toHaveLength(1);
+    expect(lookup({ q: 'CONG TY', declarations: rows }).items).toHaveLength(1);
+  });
+
+  it('dong da xoa van tra ve voi deleted true', () => {
+    const rows = [decl({ deleted_at: '2026-11-20T00:00:00.000Z' })];
+    const [item] = lookup({ q: '106712', declarations: rows }).items;
+    expect(item.deleted).toBe(true);
+  });
+
+  it("staffName la ten chuan tai ngay to khai: 'Ha be' ra 'Dang Thu Ha'", () => {
+    const [item] = lookup({ q: '106712', declarations: [decl()] }).items;
+    expect(item.staffRaw).toBe('Hà bé');
+    expect(item.staffName).toBe('Đặng Thu Hà');
+  });
+
+  it('staffName rong khi khong biet nguoi; ngay loi dinh dang thi date rong', () => {
+    const [item] = lookup({ q: '106712', declarations: [decl({ nhan_vien: 'Người Lạ', date: '15/11/2026' })] }).items;
+    expect(item.staffName).toBe('');
+    expect(item.date).toBe('');
+    expect(item.month).toBe('');
+  });
+
+  it('slips liet ke phieu cho duyet va da duyet tham chieu to khai, khong liet ke bi tu choi', () => {
+    const slips = [
+      row({ id: 'cho-duyet', status: 'pending', references: ['10671234567'] }),
+      row({ id: 'da-duyet', status: 'approved', references: ['106712345670'] }),
+      row({ id: 'bi-tu-choi', status: 'rejected', references: ['10671234567'] }),
+      row({ id: 'khong-lien-quan', status: 'pending', references: ['88800011122'] }),
+    ];
+    const [item] = lookup({ q: '106712', declarations: [decl()], rows: slips }).items;
+    expect(item.slips.map((s) => s.id)).toEqual(['cho-duyet', 'da-duyet']);
+    expect(item.slips[0]).toMatchObject({
+      optionKey: 'cancel_staff', fullLabel: 'Huỷ tờ khai (do lỗi nhân viên)',
+      staffName: 'Đặng Thu Hà', status: 'pending',
+    });
+  });
+
+  it('so khop 11 so dau: to khai full 12 so van tinh la cung mot', () => {
+    const slips = [row({ id: 'cho-duyet', status: 'pending', references: ['106712345679'] })];
+    const [item] = lookup({ q: '106712', declarations: [decl()], rows: slips }).items;
+    expect(item.slips.map((s) => s.id)).toEqual(['cho-duyet']);
+  });
+
+  it('sap xep ngay giam dan roi den so, toi da 10', () => {
+    const rows = [
+      decl({ so_tk_full: '106700000020', date: '2026-11-10' }),
+      decl({ so_tk_full: '106700000010', date: '2026-11-10' }),
+      decl({ so_tk_full: '106700000030', date: '2026-11-20' }),
+    ];
+    const result = lookup({ q: '106700', declarations: rows });
+    expect(result.items.map((i) => i.soTk)).toEqual(['106700000030', '106700000010', '106700000020']);
+    const many = Array.from({ length: 12 }, (_, i) => decl({ so_tk_full: '1067000000' + String(i).padStart(2, '0') }));
+    expect(lookup({ q: '106700', declarations: many }).items).toHaveLength(10);
   });
 });

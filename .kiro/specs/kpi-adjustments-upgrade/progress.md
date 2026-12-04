@@ -4,7 +4,27 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-04 - A4 xong: phia doc — GET /page, GET /inbox, rao doc (bead cng-ojm6.4, commit dien sau khi commit)
+## 2026-12-04 - A5 xong: GET /declaration-lookup (bead cng-ojm6.5, commit dien sau khi commit)
+
+- Done: `lookupDeclarations` thuan trong slipViews.ts theo design 4.3 — q trim duoi 3 ky tu thi
+  items rong; khi digits(q) co tu 3 so thi so to khai hoac MST chua no; ten cong ty khop khong
+  dau khong hoa thuong qua stripDiacritics; ngay giam dan roi so to khai tang dan; toi da 10.
+  Moi item: soTk/date/month/company/mst/staffRaw/staffName/deleted/slips — staffName la ten
+  chuan tai ngay to khai qua resolveTeamMember (chuoi rong khi khong biet), slips chi gom phieu
+  pending/approved tham chieu cung to khai theo sameDeclaration 11 so dau. Service
+  `lookupDeclarations(actor, q)`: requireSubmitter (403 nguoi chi doc), declarations qua
+  readers.readDeclarations(), slips song qua repository, timeline tu roster. Controller handler
+  + route GET /declaration-lookup dang ky truoc /:adjustmentId + module file bo sung route.
+- Verify: hai file muc tieu -> Test Files 2 passed, Tests 54 passed (36 slipViews + 18 route).
+  typecheck:server-v4 -> sach. lint:server-v4 -> sach. Bay file lien quan (slipViews, slipRules,
+  service, route, preservation, publicViewerMode, property) -> Tests 208 passed (208).
+- Decisions: moi vai tru trong accountRoles deu co adjustSubmit nen test 403 ghi de quyen thu
+  cong tren tai khoan viewer (adjustSubmit/adjustApprove = false) — khong co vai tro 'chi doc'
+  san de dung. Them test 200 hinh dang item o muc route vi 401/403 khong chung minh duoc day
+  chuyen service -> controller -> route.
+- Next: task A6.
+
+## 2026-12-04 - A4 xong: phia doc — GET /page, GET /inbox, rao doc (bead cng-ojm6.4, commit 33725ff)
 
 - Done: `slipViews.ts` moi — hai ham thuan `buildSlipPage`/`buildSlipInbox` theo design 4.1/4.2
   (items theo thang moi nhat truoc, monthCounts moi thang, can qua slipCapabilities, rejectReason

@@ -686,3 +686,85 @@ describe('server-v4 kpi adjustments read guard and page routes', () => {
     expect(response.body.data).toMatchObject({ pendingCount: 0, pending: [], rejected: [], count: 0 });
   });
 });
+
+// kpi-adjustments-upgrade A5 (design 4.3): tra cứu tờ khai cho form thêm phiếu.
+describe('server-v4 kpi adjustments declaration lookup', () => {
+  const DECLARATIONS = [
+    {
+      so_tk_full: '106712345670',
+      so_tk: '10671234567',
+      cong_ty: 'Công ty A',
+      mst: '0101234567',
+      nhan_vien: 'Staff User',
+      date: '2026-11-15',
+    },
+  ];
+
+  const readerAccount = () => {
+    const account = createAccount({ username: 'viewer', role: DEFAULT_ROLE, name: 'Viewer User' });
+    account.permissions = { ...account.permissions, adjustSubmit: false, adjustApprove: false };
+    return account;
+  };
+
+  const buildLookupApp = (accounts) => buildV4App({
+    modules: [kpiAdjustmentsModule],
+    persistence: {
+      mode: 'postgres',
+      sourceKind: 'relational-store',
+      adjustmentsReader: { readAdjustmentRows: async () => [] },
+      adjustmentsStore: createAdjustmentsStoreStub(),
+      authStore: createAuthStore(accounts),
+      teamsReader: { readTeamRoster: async () => ROUTE_ROSTER },
+      declarationsReader: { readDeclarationRows: async () => DECLARATIONS },
+      dispose: async () => {},
+    },
+  });
+
+  it('GET /declaration-lookup khong phien: 401 auth_required', async () => {
+    const app = buildLookupApp([createAccount({ username: 'staff', role: DEFAULT_ROLE, name: 'Staff User' })]);
+    const response = await request(app).get('/api/v4/kpi-adjustments/declaration-lookup').query({ q: '106712' });
+    expect(response.status).toBe(401);
+    expect(response.body.error).toMatchObject({ code: 'auth_required' });
+  });
+
+  it('GET /declaration-lookup tai khoan khong quyen diem cong tru: 403 forbidden', async () => {
+    const app = buildLookupApp([readerAccount()]);
+    const response = await request(app)
+      .get('/api/v4/kpi-adjustments/declaration-lookup')
+      .set(sessionHeaders('session-viewer'))
+      .query({ q: '106712' });
+    expect(response.status).toBe(403);
+    expect(response.body.error).toMatchObject({
+      code: 'forbidden',
+      message: 'Bạn không có quyền thao tác điểm KPI bổ sung.',
+    });
+  });
+
+  it('GET /declaration-lookup co quyen: 200, tim theo so to khai, duoi 3 ky tu thi rong', async () => {
+    const app = buildLookupApp([
+      createAccount({ username: 'staff', role: DEFAULT_ROLE, name: 'Staff User', memberName: 'Staff User' }),
+    ]);
+    const found = await request(app)
+      .get('/api/v4/kpi-adjustments/declaration-lookup')
+      .set(sessionHeaders('session-staff'))
+      .query({ q: '106712' });
+    expect(found.status).toBe(200);
+    expect(found.body.data.items).toHaveLength(1);
+    expect(found.body.data.items[0]).toMatchObject({
+      soTk: '106712345670',
+      month: '2026-11',
+      company: 'Công ty A',
+      mst: '0101234567',
+      staffRaw: 'Staff User',
+      staffName: 'Staff User',
+      deleted: false,
+      slips: [],
+    });
+    const short = await request(app)
+      .get('/api/v4/kpi-adjustments/declaration-lookup')
+      .set(sessionHeaders('session-staff'))
+      .query({ q: '10' });
+    expect(short.status).toBe(200);
+    expect(short.body.data.items).toEqual([]);
+  });
+});

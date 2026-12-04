@@ -118,6 +118,18 @@ export class KpiAdjustmentsController extends BaseController {
     }
   }
 
+  // Tra cứu tờ khai cho form thêm phiếu (design 4.3): luôn cần phiên;
+  // quyền thao tác điểm cộng trừ do service kiểm (403 cho người chỉ đọc).
+  async lookupDeclarations(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const payload = await this.kpiAdjustmentsService.lookupDeclarations(actor, pickQueryValue(req.query.q) as string);
+      this.handleSuccess(res, payload);
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'lookup declarations');
+    }
+  }
+
   async readSettings(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req);
