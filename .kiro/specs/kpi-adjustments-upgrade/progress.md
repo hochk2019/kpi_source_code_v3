@@ -4,7 +4,7 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-05 - C9 xong: xoa trang dieu chinh cu (bead cng-ojm6.17, commit <sha>)
+## 2026-12-05 - C9 xong: xoa trang dieu chinh cu (bead cng-ojm6.17, commit f3f47c5)
 
 - Done: xoa 23 file nguon cua trang cu theo design 1.3: `src/components/KPIAdjustments.tsx`,
   `src/components/workflows/KPIAdjustmentsWorkflowPanel.jsx`, 6 file `kpi-adjustments/hooks/*
