@@ -153,7 +153,7 @@ print row counts before and after.
   fixture roster and an empty declaration list. Stop if a test of another module fails and the
   cause is not the new constructor argument.
 
-### [ ] A4 Read side: `GET /page`, `GET /inbox`, read guard
+### [x] A4 Read side: `GET /page`, `GET /inbox`, read guard
 
 - Requirements: R1.2 to R1.4, R1.7, R6, R9.1. Design: 4.1, 4.2, the read guard of section 4.
 - Files: new `server-v4/src/modules/kpi-adjustments/slipViews.ts`; `kpiAdjustmentsService.ts`

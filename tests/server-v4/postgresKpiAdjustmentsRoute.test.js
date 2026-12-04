@@ -56,12 +56,15 @@ describe('server-v4 kpi adjustments route', () => {
         mode: 'postgres',
         sourceKind: 'relational-store',
         adjustmentsReader,
+        adjustmentsStore: createAdjustmentsStoreStub(),
+        authStore: createAuthStore([createAccount({ username: 'staff', role: DEFAULT_ROLE, name: 'Staff User' })]),
         dispose: async () => {},
       },
     });
 
     const response = await request(app)
       .get('/api/v4/kpi-adjustments')
+      .set(sessionHeaders('session-staff'))
       .query({ month: '2026-02', staff: 'lan', team: 'blue', limit: 5 });
 
     expect(response.status).toBe(200);
@@ -109,12 +112,15 @@ describe('server-v4 kpi adjustments route', () => {
         adjustmentsReader: {
           readAdjustmentRows: async () => [],
         },
+        adjustmentsStore: createAdjustmentsStoreStub(),
+        authStore: createAuthStore([createAccount({ username: 'staff', role: DEFAULT_ROLE, name: 'Staff User' })]),
         dispose: async () => {},
       },
     });
 
     const response = await request(app)
       .get('/api/v4/kpi-adjustments')
+      .set(sessionHeaders('session-staff'))
       .query({ month: '2026-2', status: 'draft' });
 
     expect(response.status).toBe(400);
@@ -581,5 +587,102 @@ describe('server-v4 kpi adjustments status and delete routes (v4-save-paths 5.7)
     expect(response.body.error).toMatchObject({
       code: 'persistence_unsupported', message: 'Chế độ lưu dự phòng (SQLite) chưa hỗ trợ xóa điểm KPI bổ sung.',
     });
+  });
+});
+
+// A4 (spec kpi-adjustments-upgrade, design 4.1 va 4.2): rào đọc, GET /page, GET /inbox.
+describe('server-v4 kpi adjustments read guard and page routes', () => {
+  const PUBLIC_VIEWER_ENV = 'KPI_V4_PUBLIC_VIEWER';
+  let savedEnv;
+
+  const buildReadApp = () => buildV4App({
+    modules: [kpiAdjustmentsModule],
+    persistence: {
+      mode: 'postgres',
+      sourceKind: 'relational-store',
+      adjustmentsReader: { readAdjustmentRows: async () => [] },
+      adjustmentsStore: createAdjustmentsStoreStub(),
+      authStore: createAuthStore([
+        createAccount({ username: 'staff', role: DEFAULT_ROLE, name: 'Staff User', memberName: 'Staff User' }),
+      ]),
+      ...slipReaderStubs(),
+      dispose: async () => {},
+    },
+  });
+
+  afterEach(() => {
+    if (savedEnv === undefined) {
+      delete process.env[PUBLIC_VIEWER_ENV];
+    } else {
+      process.env[PUBLIC_VIEWER_ENV] = savedEnv;
+    }
+  });
+
+  const viewerOff = () => {
+    savedEnv = process.env[PUBLIC_VIEWER_ENV];
+    delete process.env[PUBLIC_VIEWER_ENV];
+  };
+  const viewerOn = () => {
+    savedEnv = process.env[PUBLIC_VIEWER_ENV];
+    process.env[PUBLIC_VIEWER_ENV] = 'true';
+  };
+
+  it('GET / khong phien va che do khach tat: 401 auth_required', async () => {
+    viewerOff();
+    const response = await request(buildReadApp()).get('/api/v4/kpi-adjustments');
+    expect(response.status).toBe(401);
+    expect(response.body.error).toMatchObject({
+      code: 'auth_required',
+      message: 'Bạn cần đăng nhập để xem phiếu điểm.',
+    });
+  });
+
+  it('GET /page khong phien va che do khach tat: 401 auth_required', async () => {
+    viewerOff();
+    const response = await request(buildReadApp()).get('/api/v4/kpi-adjustments/page');
+    expect(response.status).toBe(401);
+    expect(response.body.error).toMatchObject({
+      code: 'auth_required',
+      message: 'Bạn cần đăng nhập để xem phiếu điểm.',
+    });
+  });
+
+  it('GET /page khong phien nhung che do khach bat: 200, viewer khach, autoApprove an', async () => {
+    viewerOn();
+    const response = await request(buildReadApp()).get('/api/v4/kpi-adjustments/page').query({ month: '2026-11' });
+    expect(response.status).toBe(200);
+    expect(response.body.data.viewer.kind).toBe('guest');
+    expect(response.body.data.autoApprove).toEqual({ enabled: false, updatedBy: null, updatedAt: null });
+    expect(response.body.data.month).toBe('2026-11');
+    expect(response.body.data.types).toHaveLength(16);
+  });
+
+  it('GET /page co phien: 200, viewer la tai khoan dang nhap', async () => {
+    viewerOff();
+    const response = await request(buildReadApp())
+      .get('/api/v4/kpi-adjustments/page')
+      .set(sessionHeaders('session-staff'))
+      .query({ month: '2026-11' });
+    expect(response.status).toBe(200);
+    expect(response.body.data.viewer.username).toBe('staff');
+    expect(response.body.data.viewer.staffName).toBe('Staff User');
+    expect(Array.isArray(response.body.data.items)).toBe(true);
+    expect(Array.isArray(response.body.data.people)).toBe(true);
+  });
+
+  it('GET /inbox khong phien: 401 du che do khach bat', async () => {
+    viewerOn();
+    const response = await request(buildReadApp()).get('/api/v4/kpi-adjustments/inbox');
+    expect(response.status).toBe(401);
+    expect(response.body.error).toMatchObject({ code: 'auth_required' });
+  });
+
+  it('GET /inbox co phien: 200 voi hinh dang hop thu', async () => {
+    viewerOff();
+    const response = await request(buildReadApp())
+      .get('/api/v4/kpi-adjustments/inbox')
+      .set(sessionHeaders('session-staff'));
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({ pendingCount: 0, pending: [], rejected: [], count: 0 });
   });
 });

@@ -33,6 +33,7 @@ import {
   type SlipIntent,
 } from './slipRules.js';
 import { findSlipOption, GRADE_CATEGORIES } from '../../../../packages/domain/src/slipPoints.js';
+import { buildSlipInbox, buildSlipPage } from './slipViews.js';
 import { buildTeamTimeline } from '../../../../packages/domain/src/teamTimeline.js';
 import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 import { normalizeName } from '../../../../packages/domain/src/reportingLegacySupport.js';
@@ -74,6 +75,27 @@ export class KpiAdjustmentsService {
       items: limit ? matches.slice(0, limit) : matches,
       summary: summarizeAdjustments(matches),
     };
+  }
+
+  // Trang Điểm cộng trừ đọc theo tháng (design 4.1): rows đã sanitize từ repository,
+  // ghép roster + settings rồi qua buildSlipPage thuần. actor null = khách (đã qua guard).
+  async readPage(actor: KpiAdjustmentActor | null, month?: string) {
+    const today = vietnamYmd(this.now());
+    const monthKey = typeof month === 'string' && /^\d{4}-\d{2}$/.test(month) ? month : today.slice(0, 7);
+    const [rows, roster, settings] = await Promise.all([
+      this.repository.listAdjustments({}),
+      this.readers.readRoster(),
+      this.store.readSettings(),
+    ]);
+    const rowsWithTs = rows.map((row) => ({ ...row, history: withHistoryTs(row.history) }));
+    return buildSlipPage({ month: monthKey, today, rows: rowsWithTs, roster, settings, actor });
+  }
+
+  // Hộp thư của chuông thông báo (design 4.2): chỉ cần rows, phân loại theo actor.
+  async readInbox(actor: KpiAdjustmentActor) {
+    const rows = await this.repository.listAdjustments({});
+    const rowsWithTs = rows.map((row) => ({ ...row, history: withHistoryTs(row.history) }));
+    return buildSlipInbox({ rows: rowsWithTs, actor });
   }
 
   async readSettings(actor: KpiAdjustmentActor): Promise<KpiAdjustmentSettingsDocument> {

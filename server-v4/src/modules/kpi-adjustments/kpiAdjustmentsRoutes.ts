@@ -2,6 +2,7 @@ import express, { type Router } from 'express';
 
 import type { DomainModule } from '../../app/domain-module.js';
 import type { AuthStore } from '../auth/authStore.js';
+import { allowPublicViewer } from '../auth/publicViewer.js';
 import type { AdjustmentAsyncReader } from './adjustmentAsyncReader.js';
 import { KpiAdjustmentsController } from './KpiAdjustmentsController.js';
 import { KpiAdjustmentsRepository } from './KpiAdjustmentsRepository.js';
@@ -34,7 +35,10 @@ export function buildKpiAdjustmentsRouter(
 
   router.get('/settings', (req, res) => void controller.readSettings(req, res));
   router.put('/settings', (req, res) => void controller.updateSettings(req, res));
-  router.get('/', (req, res) => void controller.list(req, res));
+  // Đường cố định đăng ký trước /:adjustmentId (design 4.1, 4.2).
+  router.get('/page', allowPublicViewer, (req, res) => void controller.readPage(req, res));
+  router.get('/inbox', (req, res) => void controller.readInbox(req, res));
+  router.get('/', allowPublicViewer, (req, res) => void controller.list(req, res));
   router.post('/', (req, res) => void controller.create(req, res));
   router.patch('/:adjustmentId', (req, res) => void controller.update(req, res));
   router.post('/:adjustmentId/status', (req, res) => void controller.changeStatus(req, res));

@@ -10,6 +10,8 @@ export const kpiAdjustmentsModule = createDomainModule({
       name: 'adjustments',
       routes: [
         { method: 'GET', path: '/', purpose: 'List KPI adjustments by month, staff, team, or status.' },
+        { method: 'GET', path: '/page', purpose: 'Read the full adjustments page payload for one month (viewer, items, people, types).' },
+        { method: 'GET', path: '/inbox', purpose: 'Read the signed-in user notification inbox (pending approvals, rejected own slips).' },
         { method: 'POST', path: '/', purpose: 'Submit a KPI adjustment request.' },
         { method: 'PATCH', path: '/:adjustmentId', purpose: 'Update or approve an existing adjustment.' },
         { method: 'POST', path: '/:adjustmentId/status', purpose: 'Approve or reject an adjustment with a reason kept in its history.' },

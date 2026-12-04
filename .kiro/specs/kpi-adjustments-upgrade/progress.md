@@ -4,7 +4,34 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-04 - A3 xong: service ghi qua luat (bead cng-ojm6.3, commit dien sau khi commit)
+## 2026-12-04 - A4 xong: phia doc — GET /page, GET /inbox, rao doc (bead cng-ojm6.4, commit dien sau khi commit)
+
+- Done: `slipViews.ts` moi — hai ham thuan `buildSlipPage`/`buildSlipInbox` theo design 4.1/4.2
+  (items theo thang moi nhat truoc, monthCounts moi thang, can qua slipCapabilities, rejectReason
+  tu muc status.rejected cuoi, people gom departed inactive cuoi danh sach, viewer.staffName chi
+  cho submitter, khach luon thay autoApprove tat, types 16 loai phan anh ghi de cai dat; inbox
+  pending cu nhat truoc toi da 20 nhung pendingCount dem du, rejected moi nhat truoc theo ngay
+  tu choi). Service them `readPage(actor|null, month)` (thang loi thi ve thang hien tai) va
+  `readInbox(actor)` — rows qua repository.listAdjustments({}) kem withHistoryTs, khong SQL moi.
+  Controller: `readActorOrNull` theo mau TeamsController, `requireActorOrPublicViewer` nem 401
+  auth_required 'Bạn cần đăng nhập để xem phiếu điểm.', hai handler readPage/readInbox; catch
+  cua list doi sang handleAdjustmentError de loi guard ra 401 dung (truoc do tra 500).
+  Routes: GET /page va GET /inbox dang ky truoc /:adjustmentId, allowPublicViewer tren GET / va
+  GET /page; module file bo sung hai route. Payload GET / khong doi.
+- Bay caller (task Trap): `git grep kpi-adjustments tests .cutover scripts` — accept-save-paths-a-api.mjs
+  va seed-demo-adjustments.mjs da login san; test client dung may chu gia. Hai test GET / khong
+  phien trong postgresKpiAdjustmentsRoute.test.js ('lists filtered...' va 'validates adjustment
+  list queries') duoc cap nhat: them authStore + session staff — day la thay doi hanh vi co chu
+  dich cua design (rao doc), khong phai test ngoai pham vi.
+- Verify: hai file muc tieu -> Tests 41 passed (41). typecheck:server-v4 -> sach.
+  lint:server-v4 -> sach. Test settings GET/PUT nguyen ven trong file route, xanh cung 15/15.
+  Nam file lien quan (service, property, preservation, slipRules, publicViewerMode) -> 155 passed.
+- Decisions: sap xep rejected cua inbox theo ngay tu choi (muc status.rejected cuoi) thay vi
+  updatedAt — dung nghia 'moi nhat' cua 4.2 khi phieu bi tu choi xong lai bi sua. Sua phieu cho
+  duyet khong doi trang thai nen updatedAt khong phan anh ngay tu choi.
+- Next: task A5.
+
+## 2026-12-04 - A3 xong: service ghi qua luat (bead cng-ojm6.3, commit 13c3d88)
 
 - Done: `kpiAdjustmentsService.ts` viet lai theo design 3.5 — constructor them tham so thu ba
   `readers` ({readRoster, readDeclarations, now?}); `createAdjustment` 7 buoc (resolveSlipFields,

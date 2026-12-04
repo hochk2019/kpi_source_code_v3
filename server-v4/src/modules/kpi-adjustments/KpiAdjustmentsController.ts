@@ -5,6 +5,7 @@ import { BaseController } from '../../http/BaseController.js';
 import { firstZodIssueMessage } from '../../http/zodErrorMessage.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
+import { isPublicViewerRequest } from '../auth/publicViewer.js';
 import { KpiAdjustmentsHttpError, KpiAdjustmentsService } from './kpiAdjustmentsService.js';
 import type { KpiAdjustmentActor } from './kpiAdjustmentsStore.js';
 
@@ -75,6 +76,8 @@ export class KpiAdjustmentsController extends BaseController {
 
   async list(req: Request, res: Response): Promise<void> {
     try {
+      const actor = await this.readActorOrNull(req);
+      this.requireActorOrPublicViewer(actor, req);
       const query = listKpiAdjustmentsQuerySchema.parse({
         month: pickQueryValue(req.query.month),
         status: pickQueryValue(req.query.status),
@@ -87,7 +90,31 @@ export class KpiAdjustmentsController extends BaseController {
       const payload = await this.kpiAdjustmentsService.listAdjustments(query);
       this.handleSuccess(res, payload);
     } catch (error) {
-      this.handleError(error, res, 'list KPI adjustments');
+      this.handleAdjustmentError(error, res, 'list KPI adjustments');
+    }
+  }
+
+  // Trang Điểm cộng trừ đọc theo tháng (design 4.1). Khách chỉ qua được khi
+  // chế độ xem công khai đang bật (guard requireActorOrPublicViewer).
+  async readPage(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActorOrNull(req);
+      this.requireActorOrPublicViewer(actor, req);
+      const payload = await this.kpiAdjustmentsService.readPage(actor, pickQueryValue(req.query.month) as string | undefined);
+      this.handleSuccess(res, payload);
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'read KPI adjustments page');
+    }
+  }
+
+  // Hộp thư chuông thông báo (design 4.2): luôn cần phiên đăng nhập.
+  async readInbox(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const payload = await this.kpiAdjustmentsService.readInbox(actor);
+      this.handleSuccess(res, payload);
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'read KPI adjustments inbox');
     }
   }
 
@@ -183,6 +210,32 @@ export class KpiAdjustmentsController extends BaseController {
       teamId: account.teamId,
       teamName: account.teamName,
     };
+  }
+
+  // Mẫu của TeamsController.readActorOrNull: giống readActor nhưng trả null thay vì ném lỗi.
+  private async readActorOrNull(req: Request): Promise<KpiAdjustmentActor | null> {
+    const account = await readSessionAccount(this.authStore, readSessionTokenFromRequest(req));
+    if (!account) {
+      return null;
+    }
+
+    return {
+      username: account.username,
+      role: account.role,
+      name: account.name,
+      permissions: account.permissions,
+      memberId: account.memberId,
+      memberName: account.memberName,
+      teamId: account.teamId,
+      teamName: account.teamName,
+    };
+  }
+
+  // Rào đọc của design 4.1: khách vãng lai chỉ xem được khi chế độ khách đang bật.
+  private requireActorOrPublicViewer(actor: KpiAdjustmentActor | null, req: Request): void {
+    if (!actor && !isPublicViewerRequest(req)) {
+      throw new KpiAdjustmentsHttpError(401, 'auth_required', 'Bạn cần đăng nhập để xem phiếu điểm.');
+    }
   }
 
   private handleAdjustmentError(error: unknown, res: Response, context: string): void {
