@@ -3180,3 +3180,12 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 - Risk: khong co rui ro san pham — chi sua ky vong test cho thay doi co chu dinh C2/C3. 3 file test con do chua va.
 - Decision: doc huong dan va chi tiet trong .kiro/specs/kpi-date-effective-scoring/progress.md muc 'D3 handoff giua chung' — co phan tich hanh vi hook + cach va tung file.
 - Next: va 3 file hooks/rulesEditor theo handoff -> test:safe:all -> build:safe -> D1 lai -> dong cng-ot2n -> go-live order.
+
+
+## A1 xong - slipPoints.js (spec kpi-adjustments-upgrade, epic cng-ojm6)
+
+- Done: catalogue + cong thuc diem thuan trong packages/domain/src/slipPoints.js; 34/34 test xanh; typecheck 2 ben + lint sach.
+- Verify: pnpm exec vitest run tests/slipPoints.test.js --maxWorkers=2 -> 34 passed (34).
+- Risk: khong - file moi, chua noi vao server hay UI.
+- Decision: license_zb99 khong ghi licenseCode trong catalogue, dung theo cot trong cua design 2.1.
+- Next: task A2 - slipRules.ts (validation, staff/team, status, capabilities).

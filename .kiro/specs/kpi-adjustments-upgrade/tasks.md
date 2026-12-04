@@ -67,7 +67,7 @@ print row counts before and after.
 
 ## Group A: rules and server
 
-### [ ] A1 `slipPoints.js`: catalogue and formula (pure)
+### [x] A1 `slipPoints.js`: catalogue and formula (pure)
 
 - Requirements: R3.1, R3.7, R8.1. Design: section 2.
 - Files: new `packages/domain/src/slipPoints.js`, `packages/domain/src/slipPoints.d.ts`;

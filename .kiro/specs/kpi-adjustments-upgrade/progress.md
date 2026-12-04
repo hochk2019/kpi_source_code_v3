@@ -4,6 +4,18 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-04 - A1 xong: slipPoints.js (bead cng-ojm6.1, commit dien sau khi commit)
+
+- Done: `packages/domain/src/slipPoints.js` + `.d.ts` (SLIP_GROUPS 5 nhom 16 loai, resolveSlipUnits
+  theo bang 2.2, computeSlipPoints, roundSlipPoint), export qua `packages/domain/src/index.js`,
+  test `tests/slipPoints.test.js` 34 dong cua design 2.3 theo dung thu tu bang.
+- Verify: `pnpm exec vitest run tests/slipPoints.test.js --maxWorkers=2` -> Test Files 1 passed (1),
+  Tests 34 passed (34). `pnpm run typecheck:frontend` -> sach. `pnpm run typecheck:server-v4` ->
+  sach. `pnpm lint` -> 0 errors, 23 warnings (canh bao cu co truoc).
+- Decisions: khong co quyet dinh ngoai spec. license_zb99 khong co truong licenseCode trong
+  catalogue (theo dung cot trong cua bang 2.1).
+- Next: task A2.
+
 ## 2026-12-04 - spec written, not started
 
 - Done: `requirements.md` (L1 to L7, T1 to T16, R1 to R10), `design.md`, `tasks.md` (18 tasks for
