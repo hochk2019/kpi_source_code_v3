@@ -55,5 +55,5 @@ export function usePointSlipsPage() {
       });
   }, [url.month]);
 
-  return { url, patchUrl, ...state, reload };
+  return { url, patchUrl, ...state, reload, api: apiRef.current };
 }

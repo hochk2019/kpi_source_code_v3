@@ -1,5 +1,6 @@
 import { findSlipOption } from "../../../../packages/domain/src/slipPoints.js";
 import { stripDiacritics } from "../../../lib/storeCoreHelpers.js";
+import { HISTORY, fillCopy } from "../pointSlipsCopy.js";
 
 // View model thuan cua trang Diem cong tru (design 5.2/5.4). Khong React, khong noi mang.
 
@@ -98,4 +99,49 @@ export function staffTotalChange(items, staffName, month, slipId, total) {
     if (slipId && row.id === slipId) editingShare = value;
   }
   return { before, after: before - editingShare + num(total) };
+}
+
+// Chi tiết duyệt ngay của người duyệt (design 6.5): hiện "{actor}: {detail viết thường chữ đầu}".
+const IMMEDIATE_APPROVE_DETAILS = [
+  "Người duyệt nhập, có hiệu lực ngay",
+  "Người duyệt sửa, có hiệu lực ngay",
+  "Chấm điểm cả tổ",
+];
+
+/** Câu lịch sử của một entry { actor, action, detail } theo đúng bảng copy 6.5. */
+export function historyLine(entry) {
+  const actor = entry?.actor ?? "";
+  const action = entry?.action ?? "";
+  const detail = entry?.detail ?? "";
+  if (action === "create") {
+    if (detail.startsWith("Nhập từ Excel")) return fillCopy(HISTORY.imported, { actor });
+    return fillCopy(HISTORY.create, { actor });
+  }
+  if (action === "update") return fillCopy(HISTORY.update, { actor });
+  if (action === "status.approved") {
+    if (detail.startsWith("Duyệt tự động")) return detail;
+    if (IMMEDIATE_APPROVE_DETAILS.includes(detail)) {
+      return `${actor}: ${detail.charAt(0).toLowerCase()}${detail.slice(1)}`;
+    }
+    return fillCopy(HISTORY.approved, { actor });
+  }
+  if (action === "status.rejected") return fillCopy(HISTORY.rejected, { actor, detail });
+  if (action === "status.pending") return fillCopy(HISTORY.resent, { actor });
+  return fillCopy(HISTORY.other, { actor, action });
+}
+
+/** Câu giải thích cách tính điểm trên panel (design 5.5): "1 × −1,5 = −1,5 điểm",
+ *  có bổ sung "1 × +2,0 + 3 × +0,5 = +3,5 điểm"; phiếu chấm điểm "Tốt (+5,0)". */
+export function computationText(slip, types = []) {
+  if (!slip) return "";
+  if (slip.kind === "grade") {
+    const type = (types ?? []).find((entry) => entry.optionKey === slip.optionKey);
+    const grade = type?.grades?.find((entry) => entry.value === slip.grade);
+    return `${grade?.label ?? ""} (${formatPoints(slip.grade)})`;
+  }
+  const main = `${slip.quantity ?? 0} × ${formatPoints(slip.unitPoints)}`;
+  const extra = slip.extraQuantity
+    ? ` + ${slip.extraQuantity} × ${formatPoints(slip.extraUnitPoints)}`
+    : "";
+  return `${main}${extra} = ${formatPoints(slip.totalPoints)} điểm`;
 }

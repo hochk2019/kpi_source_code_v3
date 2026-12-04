@@ -186,6 +186,8 @@ export const DETAIL = {
   rejectPlaceholder: "Ví dụ: chưa ghi số tờ khai…",
   rejectConfirm: "Từ chối phiếu",
   rejectBack: "Quay lại",
+  // Câu reason_required (design 6.4: the `reason_required` sentence — khớp nguyên văn máy chủ).
+  rejectReasonRequired: "Nhập lý do từ chối để người tạo biết cần sửa gì.",
 };
 
 // 6.5 History lines

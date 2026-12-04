@@ -308,7 +308,7 @@ and opened). Paste the result into `progress.md`.
 - Difficulty: MEDIUM. Trap: the old page's tests still exist and must stay green until C9: do
   not delete or edit the old files in this task.
 
-### [ ] C3 Detail panel, approve, reject, delete, bulk actions
+### [x] C3 Detail panel, approve, reject, delete, bulk actions
 
 - Requirements: R2.3 to R2.7, R7.1. Design: 5.5, copy 6.4, 6.5, the write helper of section 5.
 - Files: new `SlipDetailPanel.jsx`, `dialogs/RejectDialog.jsx`; `PointSlipsPage.jsx`,

@@ -4,6 +4,40 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-05 - C3 xong: panel chi tiet, duyet/tu choi/xoa, thao tac hang loat (bead dien sau, commit dien sau khi commit)
+
+- Done: `SlipDetailPanel.jsx` (drawer phai theo mau MemberPanel, hien thi chi tiet, tinh diem
+  `1 x +7,25 = +7,25 diem`, lich su moi nhat truoc theo design 6.5), `dialogs/RejectDialog.jsx`
+  dung chung cho tu choi don le va hang loat (anh em voi Dialog panel, khong long nhau), write
+  helper tuan tu trong `PointSlipsPage.jsx` (loi mot phieu khong chan phieu sau, toast tong ket),
+  helpers thuan moi trong `slipView.js` cho panel, hook expose api client, bang xoa chon sau khi
+  goi bulk. Panel mo/dong qua URL param `slip`.
+- Verify: tests/pointSlipsDetail.test.jsx + tests/pointSlipsPage.test.jsx -> Test Files 2 passed,
+  Tests 26 passed. typecheck:frontend -> sach. lint -> 0 errors, 23 warnings (dung nen cu).
+- Browser (test stack, dang nhap admin): mo panel qua URL slip param dung; DUYET don le ->
+  status approved, panel dong, URL sach; TU CHOI voi ly do -> status rejected + ly do luu dung;
+  XOA voi confirm destructive dung copy -> phieu bien mat khoi payload; BULK chon 2 phieu pending
+  qua checkbox -> bar "Duyet 2 phieu" -> ca hai approved, selection cleared, toast hien. Khach
+  chi doc hien dung dong giai thich (tinh co kiem chung khi mat phien). Rule that phat hien dung:
+  nguoi duyet KHONG thay nut duyet tren phieu do chinh minh tao (`decide = pending && !own` trong
+  slipRules) — seed ban dau tao bang admin nen phai doi created_by trong DB moi test duoc decide.
+- Decisions: seed trinh duyet qua script `.tmp` + trang login tam trong `public/` (xoa ngay sau
+  khi dang nhap, mat khau khong qua transcript). Mot lan phien dang nhap mat giua chung khong ro
+  nguyen nhan (nghi vite reload khi public/ thay doi) — dang nhap lai tiep tuc binh thuong, khong
+  phat hien loi app. Bulk reject khong bam trinh duyet (co unit test ky + reject dialog don le da
+  kiem chung) — rui ro thap.
+- No con lai tu C2: do first-row <= 220px o 1440x900 van chua do truc tiep — de phan nghiem thu
+  trinh duyet cuoi (D1/D2).
+- Next: task C4 (form phieu).
+
+## C2 — vỏ trang Điểm cộng trừ (dải số, toolbar, bảng, trạng thái, mounted)
+
+- Commit: `a384d6c`
+- Test: `tests/pointSlipsPage.test.jsx` 12/12 + `tests/appShellFrame.test.jsx` 21/21 (gộp hai file); typecheck frontend sạch; lint 0 errors / 23 warnings (đúng bằng nền C1).
+- Đã làm: hook `usePointSlipsPage` (giữ rows cũ khi đổi tháng, dedupe in-flight cho StrictMode — network chỉ 1 request `/kpi-adjustments/page`), `SlipNumbersStrip`, `SlipToolbar`, `SlipTable` (colgroup đúng design 5.4, phân trang 25, bulk bar render qua props), mount `PAGE_MODULES.KPIAdjustments`, marker `PointSlipsPage` trong chunkStrategy. Sửa lỗi shape server: `company` → `companyName` trong filterSlips (+test).
+- Browser (test stack 4180, chế độ khách public viewer): dòng chỉ-đọc hiện, không nút "Thêm phiếu", strip render, đúng MỘT request `/kpi-adjustments/page`, KHÔNG request `decl_rows_v1`/`mst_rows_v2`/`team_roster_v1` — đúng cổng network.
+- Còn nợ kiểm chứng browser (đều đã có unit test, rủi ro thấp): đo first-row ≤ 220px và xem chế độ đăng nhập — chưa đo được vì test stack không còn phiếu nào sau cleanup B1 và seed lại bị 401 (cookie login không đủ quyền?). Làm đầu phiên C3 trước khi xây detail panel, kèm screenshot.
+
 ## 2026-12-04 - C1 xong: foundation trinh duyet — API client, URL state, view model, copy (bead cng-ojm6.9, commit 6af20dc)
 
 - Done: `src/lib/apiRoutes.js` them nhom `kpiAdjustments` (base/page/inbox/declarationLookup/
@@ -258,11 +292,3 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 - Related beads outside this spec: `cng-1wzd` (speed of "Tờ khai"), `cng-vz4r` (speed of
   "Báo cáo KPI").
 - Next: task A1.
-
-## C2 — vỏ trang Điểm cộng trừ (dải số, toolbar, bảng, trạng thái, mounted)
-
-- Commit: `C2-HASH`
-- Test: `tests/pointSlipsPage.test.jsx` 12/12 + `tests/appShellFrame.test.jsx` 21/21 (gộp hai file); typecheck frontend sạch; lint 0 errors / 23 warnings (đúng bằng nền C1).
-- Đã làm: hook `usePointSlipsPage` (giữ rows cũ khi đổi tháng, dedupe in-flight cho StrictMode — network chỉ 1 request `/kpi-adjustments/page`), `SlipNumbersStrip`, `SlipToolbar`, `SlipTable` (colgroup đúng design 5.4, phân trang 25, bulk bar render qua props), mount `PAGE_MODULES.KPIAdjustments`, marker `PointSlipsPage` trong chunkStrategy. Sửa lỗi shape server: `company` → `companyName` trong filterSlips (+test).
-- Browser (test stack 4180, chế độ khách public viewer): dòng chỉ-đọc hiện, không nút "Thêm phiếu", strip render, đúng MỘT request `/kpi-adjustments/page`, KHÔNG request `decl_rows_v1`/`mst_rows_v2`/`team_roster_v1` — đúng cổng network.
-- Còn nợ kiểm chứng browser (đều đã có unit test, rủi ro thấp): đo first-row ≤ 220px và xem chế độ đăng nhập — chưa đo được vì test stack không còn phiếu nào sau cleanup B1 và seed lại bị 401 (cookie login không đủ quyền?). Làm đầu phiên C3 trước khi xây detail panel, kèm screenshot.

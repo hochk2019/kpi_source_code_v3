@@ -115,10 +115,10 @@ export default function SlipTable({
             <Button type="button" variant="ghost" size="sm" onClick={clearSelection}>
               {toolbarCopy.bulkClear}
             </Button>
-            <Button type="button" variant="secondary" size="sm" onClick={() => onBulkReject(selectedRows)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => { onBulkReject(selectedRows); clearSelection(); }}>
               {fillCopy(toolbarCopy.bulkReject, { n: selectedRows.length })}
             </Button>
-            <Button type="button" size="sm" onClick={() => onBulkApprove(selectedRows)}>
+            <Button type="button" size="sm" onClick={() => { onBulkApprove(selectedRows); clearSelection(); }}>
               {fillCopy(toolbarCopy.bulkApprove, { n: selectedRows.length })}
             </Button>
           </div>

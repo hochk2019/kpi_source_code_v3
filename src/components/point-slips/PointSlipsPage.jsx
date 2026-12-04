@@ -1,11 +1,16 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 
+import { refreshSharedKeys } from "@/lib/storageClient.js";
+import { KPI_ADJUSTMENTS_KEY } from "@/lib/kpiAdjustments.js";
+import { toast } from "@/shared/toast";
 import { usePointSlipsPage } from "./usePointSlipsPage.js";
 import SlipNumbersStrip from "./SlipNumbersStrip.jsx";
 import SlipToolbar from "./SlipToolbar.jsx";
 import SlipTable from "./SlipTable.jsx";
+import SlipDetailPanel from "./SlipDetailPanel.jsx";
+import RejectDialog from "./dialogs/RejectDialog.jsx";
 import { filterSlips, monthNumbers, nearestEarlierMonth, shiftMonth, monthLabel } from "./model/slipView.js";
-import { STRIP, TABLE as tableCopy, fillCopy } from "./pointSlipsCopy.js";
+import { STRIP, TABLE as tableCopy, TOOLBAR, fillCopy } from "./pointSlipsCopy.js";
 import { formatDisplayDate } from "../../../packages/domain/src/format.js";
 
 // Vỏ trang Điểm cộng trừ (design 5.2–5.4): dòng chỉ-đọc của khách, dải số, dòng duyệt tự động,
@@ -18,7 +23,51 @@ const noop = () => {};
 export default function PointSlipsPage({ currentUser = null, onNavigate = null } = {}) {
   void currentUser; // trang đọc viewer từ GET /page (design 5); props của shell chỉ giữ interface chung.
   void onNavigate;
-  const { url, patchUrl, data, loading, error, reload } = usePointSlipsPage();
+  const { url, patchUrl, data, loading, error, reload, api } = usePointSlipsPage();
+  const [bulkRejectRows, setBulkRejectRows] = useState(null);
+
+  // Write helper duy nhất của trang (design mục 5): chờ API xong mới tải lại + báo các màn khác.
+  // Lỗi ném nguyên trạng ra cho panel/hộp thoại hiện trong role="alert" — không optimistic.
+  const writeCommand = async (invoke) => {
+    await invoke();
+    reload();
+    void refreshSharedKeys([KPI_ADJUSTMENTS_KEY]);
+    window.dispatchEvent(new Event("kpi:point-slips-changed"));
+  };
+
+  const approveSlip = (slip) =>
+    writeCommand(() => api.changeStatus(slip.id, { status: "approved", expectedVersion: slip.version }));
+  const rejectSlip = (slip, reason) =>
+    writeCommand(() => api.changeStatus(slip.id, { status: "rejected", reason, expectedVersion: slip.version }));
+  const deleteSlip = (slip) => writeCommand(() => api.remove(slip.id, slip.version));
+
+  // Hàng loạt (design 5.5): gọi changeStatus lần lượt từng phiếu; một phiếu lỗi không chặn phiếu sau;
+  // xong thì tải lại một lần và toast đủ hoặc toast một phần theo copy 6.2.
+  const bulkChangeStatus = async (rows, status, reason) => {
+    let done = 0;
+    let firstError = null;
+    for (const row of rows) {
+      try {
+        // Tuần tự đúng thiết kế (design 5.5): lỗi của một phiếu không chặn phiếu sau.
+        await api.changeStatus(row.id, { status, reason, expectedVersion: row.version });
+        done += 1;
+      } catch (err) {
+        if (!firstError) firstError = err;
+      }
+    }
+    reload();
+    void refreshSharedKeys([KPI_ADJUSTMENTS_KEY]);
+    window.dispatchEvent(new Event("kpi:point-slips-changed"));
+    const templates =
+      status === "approved"
+        ? { full: TOOLBAR.toastApproved, partial: TOOLBAR.toastApprovePartial }
+        : { full: TOOLBAR.toastRejected, partial: TOOLBAR.toastRejectPartial };
+    if (!firstError) {
+      toast.success(fillCopy(templates.full, { n: done }), { prefix: false });
+    } else {
+      toast.error(fillCopy(templates.partial, { n: done, m: rows.length - done, error: firstError?.message ?? "" }), { prefix: false });
+    }
+  };
 
   const viewer = useMemo(
     () => data?.viewer ?? { kind: "", username: "", staffName: "" },
@@ -31,6 +80,8 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
 
   const month = data?.month ?? url.month;
   const items = useMemo(() => (Array.isArray(data?.items) ? data.items : []), [data]);
+  // Panel đọc từ items GỐC (không qua bộ lọc) để link sâu từ chuông/báo cáo vẫn mở được (design 5.5).
+  const openSlip = useMemo(() => items.find((row) => row.id === url.slip) ?? null, [items, url.slip]);
   const rows = useMemo(() => filterSlips(items, url, viewer), [items, url, viewer]);
   const numbers = useMemo(() => (data ? monthNumbers(items) : null), [data, items]);
   const isCurrentMonth = Boolean(data?.today && month && month >= String(data.today).slice(0, 7));
@@ -128,8 +179,29 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         filteredEmpty={rows.length === 0 && items.length > 0}
         onClearFilters={clearFilters}
         onOpenSlip={(row) => patchUrl({ slip: row.id })}
-        onBulkApprove={noop}
-        onBulkReject={noop}
+        onBulkApprove={(rows) => void bulkChangeStatus(rows, "approved")}
+        onBulkReject={(rows) => setBulkRejectRows(rows)}
+      />
+      <SlipDetailPanel
+        slip={openSlip}
+        types={data?.types ?? []}
+        viewer={viewer}
+        onClose={() => patchUrl({ slip: "" })}
+        onStaffFilter={(name) => patchUrl({ staff: name, slip: "" })}
+        onApprove={approveSlip}
+        onReject={rejectSlip}
+        onDelete={deleteSlip}
+        onEdit={noop}
+        onReload={reload}
+      />
+      <RejectDialog
+        open={Boolean(bulkRejectRows)}
+        count={bulkRejectRows?.length ?? 0}
+        onClose={() => setBulkRejectRows(null)}
+        onSubmit={async (reason) => {
+          await bulkChangeStatus(bulkRejectRows ?? [], "rejected", reason);
+          setBulkRejectRows(null);
+        }}
       />
     </div>
   );
