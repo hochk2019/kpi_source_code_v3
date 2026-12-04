@@ -4,7 +4,7 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-05 - C3 xong: panel chi tiet, duyet/tu choi/xoa, thao tac hang loat (bead dien sau, commit dien sau khi commit)
+## 2026-12-05 - C3 xong: panel chi tiet, duyet/tu choi/xoa, thao tac hang loat (bead cng-ojm6.11, commit 68edbb3)
 
 - Done: `SlipDetailPanel.jsx` (drawer phai theo mau MemberPanel, hien thi chi tiet, tinh diem
   `1 x +7,25 = +7,25 diem`, lich su moi nhat truoc theo design 6.5), `dialogs/RejectDialog.jsx`
