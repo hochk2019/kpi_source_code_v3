@@ -4,7 +4,7 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-05 - D1 xong + BAN GIAO: nghiem thu API tren build cuoi, do toc do, tong ket epic (bead cng-ojm6.18, commit <sha>)
+## 2026-12-05 - D1 xong + BAN GIAO: nghiem thu API tren build cuoi, do toc do, tong ket epic (bead cng-ojm6.18, commit 22c0d37)
 
 - Gates (buoc 1, chay tren cay sach sau C9): `pnpm lint` 0 errors, 23 warnings (nen cu co san).
   `pnpm run typecheck:frontend` exit 0; `pnpm run typecheck:server-v4` exit 0. `pnpm test:safe:all`:
