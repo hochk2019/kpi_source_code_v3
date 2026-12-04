@@ -4,7 +4,7 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-05 - C8 xong: chuong thong bao + cac lien ket (bead cng-ojm6.16, commit <sha>)
+## 2026-12-05 - C8 xong: chuong thong bao + cac lien ket (bead cng-ojm6.16, commit fdbdad1)
 
 - Done: `point-slips/usePointSlipInbox.js` moi — hook doc phieu diem bi tu choi/cho duyet cua
   chinh nguoi tao cho hop thu chuong. `NotificationCenter.tsx` them khoi phieu diem duoi chuong:
