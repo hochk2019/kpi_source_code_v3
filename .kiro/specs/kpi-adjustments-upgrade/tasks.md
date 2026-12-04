@@ -232,7 +232,7 @@ print row counts before and after.
 
 ## Group B: checkpoint on the test stack
 
-### [ ] B1 API acceptance script, first run
+### [x] B1 API acceptance script, first run
 
 - Requirements: R10.3. Design: 7.1.
 - Files: new `.cutover/accept-point-slips-api.mjs` (gitignored: not committed; the commit of this

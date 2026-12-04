@@ -4,7 +4,32 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-04 - A7 xong: nhap tu Excel — POST /import/preview + /import/commit (bead cng-ojm6.7, commit dien sau khi commit)
+## 2026-12-04 - B1 xong: script nghiem thu API chay xanh hai lan lien tiep (bead cng-ojm6.8, commit dien sau khi commit)
+
+- Done: `.cutover/accept-point-slips-api.mjs` (gitignored cung thu muc .cutover) — 50 check qua
+  11 phase cua design 7.1 tren test stack that (API 5001 + kpi-cutover-db): guards khach/nguoi
+  dung, hinh dang /page cho ca approver lan submitter, approver tao thu 6 nhom loai phieu voi
+  diem doi chieu doc lap bang computeSlipPoints + settings that (cancel -1.5, correction 1.5,
+  support_fixed 14.5, license_zb02 2, support_misc 0.2, tax_refund 1+2x1=3), lich su tao phieu
+  2 muc dung cau, nhan vien tao cho minh thi pending / cho nguoi khac 403 staff_forbidden /
+  body status+unitPoints bi bo qua, auto-approve bat tat qua PUT /settings, tu choi can ly do
+  reason_required roi sua gui lai roi duyet, trung cham diem 409 duplicate_grade dung cau,
+  /grades bon dot create-update-delete-unchanged, import preview+commit file hon hop voi
+  create detail 'Nhập từ Excel (dòng 1)' doi chieu qua history_jsonb, lookup theo so to khai,
+  inbox hai vai tro. Xay dung lai server (build:server-v4), khoi dong lai API nen qua
+  `.cutover/start-api-bg.ps1` (moi, gitignored).
+- Verify: `node .cutover/accept-point-slips-api.mjs` chay HAI LAN lien tiep — ca hai deu
+  `{"ok":true,"pass":50,"fail":0}`; live count kpi_adjustments truoc = sau (12) o ca hai lan;
+  14 phieu ACCEPT xoa mem moi lan va in ra. Demo rows [DEMO29] khong bi cham.
+- Decisions: API tao truc tiep va /grades nhan thang dang yyyy-mm; chi dong import go mm/yyyy
+  theo design 4.6 — script dung hai hang so rieng. Auto-approve cua stack dang BAT: script tat
+  ngay tu dau (phase 4 can pending) va tra lai dung gia tri goc cuoi bai. Lookup khong tim theo
+  ten nhan vien (chi so to khai/MST/cong ty) — test bang so to khai that, ky vong `includes` vi
+  so day du 12 chu so. Cleanup phieu cham diem note rong: quet theo nhan su+thang+creator cua
+  bai thu, an toan vi moi dong demo deu co note [DEMO29].
+- Next: task C1 (foundation phia trinh duyet: routes, API client, copy, urlState, slipView).
+
+## 2026-12-04 - A7 xong: nhap tu Excel — POST /import/preview + /import/commit (bead cng-ojm6.7, commit 27eaec3)
 
 - Done: `planImportRows` trong slipImport.ts theo tung luat danh so cua design 4.6: nhan dien
   loai qua fullLabel/optionKey (khong dau, viet thuong, khoang trang don); ba dang thang
