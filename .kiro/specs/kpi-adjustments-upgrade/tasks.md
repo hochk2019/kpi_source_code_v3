@@ -256,7 +256,7 @@ section 11 on the files it touched (static pass, motion pass, grep gates; the br
 1440 and 390, light and dark, with screenshots saved to `.tmp/test-runs/point-slips-<task>-*.png`
 and opened). Paste the result into `progress.md`.
 
-### [ ] C1 Foundation: routes, API client, copy, URL state, view model
+### [x] C1 Foundation: routes, API client, copy, URL state, view model
 
 - Requirements: R1.5, R1.6, R10.1. Design: section 5 (file table), 5.1, 5.2 (`formatPoints`), 5.4
   (`filterSlips`), section 6.

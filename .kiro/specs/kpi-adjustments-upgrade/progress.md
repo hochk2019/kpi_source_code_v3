@@ -4,7 +4,28 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-04 - B1 xong: script nghiem thu API chay xanh hai lan lien tiep (bead cng-ojm6.8, commit dien sau khi commit)
+## 2026-12-04 - C1 xong: foundation trinh duyet — API client, URL state, view model, copy (bead cng-ojm6.9, commit dien sau khi commit)
+
+- Done: `src/lib/apiRoutes.js` them nhom `kpiAdjustments` (base/page/inbox/declarationLookup/
+  grades/importPreview/importCommit/settings + one/status theo id). Moi trong
+  `src/components/point-slips/`: `pointSlipsApi.js` (11 method theo bang file design 5),
+  `model/urlState.js` (design 5.1: mac dinh khong ghi, status/group la thi bo, tham so ngoai
+  giu nguyen), `model/slipView.js` (formatPoints 5 vi du 5.2, monthLabel, shiftMonth,
+  nearestEarlierMonth, monthNumbers chi approved vao ba tong, filterSlips q khong dau,
+  staffTotalChange), `pointSlipsCopy.js` (toan bo cau chu muc 6 gom theo tieu muc +
+  fillCopy). Test: tests/pointSlipsApi.test.js, pointSlipsUrlState.test.js, pointSlipsView.test.js.
+- Verify: `pnpm exec vitest run tests/pointSlipsApi.test.js tests/pointSlipsUrlState.test.js
+  tests/pointSlipsView.test.js --maxWorkers=2` — 36/36 dat; typecheck:frontend sach;
+  pnpm lint 0 loi (23 canh bao cu).
+- Decisions: frontend import domain bang duong dan tuong doi (repo khong co alias @kpi).
+  DELETE truyen expectedVersion qua query (khop controller). Test q khong dau dung truy van
+  "thu ha" vi "ha" la chuoi con cua "nhan" — substring match dung design. Cau client-check
+  cua form lay nguyen van 3.2 hang 2/5/7/11/15 (da doi chieu lai sau khi viet nham tri nho).
+  staffTotalChange: before gom ca phieu dang sua neu da duyet, after thay phan phieu do bang
+  total moi — cau "truoc thanh sau" trung thuc cho moi tinh huong.
+- Next: task C2 (vo trang: strip, toolbar, bang, trang thai; mount vao PAGE_MODULES).
+
+## 2026-12-04 - B1 xong: script nghiem thu API chay xanh hai lan lien tiep (bead cng-ojm6.8, commit 17ffec0)
 
 - Done: `.cutover/accept-point-slips-api.mjs` (gitignored cung thu muc .cutover) — 50 check qua
   11 phase cua design 7.1 tren test stack that (API 5001 + kpi-cutover-db): guards khach/nguoi

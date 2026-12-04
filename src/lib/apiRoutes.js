@@ -72,4 +72,16 @@ export const API_V4_ROUTES = Object.freeze({
   meta: Object.freeze({
     rollout: '/api/v4/meta/rollout',
   }),
+  kpiAdjustments: Object.freeze({
+    base: '/api/v4/kpi-adjustments/',
+    page: '/api/v4/kpi-adjustments/page',
+    inbox: '/api/v4/kpi-adjustments/inbox',
+    declarationLookup: '/api/v4/kpi-adjustments/declaration-lookup',
+    grades: '/api/v4/kpi-adjustments/grades',
+    importPreview: '/api/v4/kpi-adjustments/import/preview',
+    importCommit: '/api/v4/kpi-adjustments/import/commit',
+    settings: '/api/v4/kpi-adjustments/settings',
+    one: (id) => `/api/v4/kpi-adjustments/${encodeURIComponent(id)}`,
+    status: (id) => `/api/v4/kpi-adjustments/${encodeURIComponent(id)}/status`,
+  }),
 });
