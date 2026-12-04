@@ -422,3 +422,88 @@ describe('KpiAdjustmentsService kiểm loại điểm (lỗi có sẵn, lộ ra 
     ).rejects.toMatchObject({ statusCode: 400, code: 'invalid_type' });
   });
 });
+
+// kpi-adjustments-upgrade A6 (design 4.5): POST /grades — chấm điểm cả tổ.
+describe('KpiAdjustmentsService.saveGrades', () => {
+  const gradeSeed = (over = {}) => seed({
+    id: 'g-live', category: 'teamwork', month: '2026-11', status: 'approved',
+    staffName: 'Nguyễn Xuân Hòa', teamName: 'Team 1', quantity: 1, unitPoints: 10, totalPoints: 10,
+    note: '', createdBy: 'ql.an', ...over,
+  });
+
+  it('nguoi chi co quyen de xuat: 403 forbidden, khong viet gi', async () => {
+    const store = createStore();
+    await expect(
+      createService(store).saveGrades(STAFF, { month: '2026-11', entries: [{ staffName: 'Đặng Thu Hà', category: 'teamwork', grade: 5 }] }),
+    ).rejects.toMatchObject({ statusCode: 403, code: 'forbidden' });
+    expect(store.createAdjustment).not.toHaveBeenCalled();
+  });
+
+  it('mot dong khong hop le: 400 invalid_request va khong viet gi du dong khac hop le', async () => {
+    const store = createStore();
+    const body = {
+      month: '2026-11',
+      entries: [
+        { staffName: 'Đặng Thu Hà', category: 'teamwork', grade: 5 },
+        { staffName: 'Người Lạ', category: 'teamwork', grade: 5 },
+      ],
+    };
+    await expect(createService(store).saveGrades(MANAGER, body)).rejects.toMatchObject({
+      statusCode: 400, code: 'invalid_request', message: 'Dòng 2: không tìm thấy nhân viên "Người Lạ" ở trang Tổ đội.',
+    });
+    expect(store.createAdjustment).not.toHaveBeenCalled();
+    expect(store.updateAdjustment).not.toHaveBeenCalled();
+    expect(store.softDeleteAdjustment).not.toHaveBeenCalled();
+  });
+
+  it('body hon hop: dem dung bon so va kho giu phieu mong doi', async () => {
+    const store = createStore([gradeSeed()]);
+    const result = await createService(store).saveGrades(MANAGER, {
+      month: '2026-11',
+      entries: [
+        { staffName: 'Đặng Thu Hà', category: 'teamwork', grade: 5 },
+        { staffName: 'Nguyễn Xuân Hòa', category: 'teamwork', grade: 5 },
+        { staffName: 'Phạm Thu Trang', category: 'teamwork', grade: null },
+        { staffName: 'Đặng Thu Hà', category: 'coworker_attitude', grade: null },
+      ],
+    });
+    // unchanged = 2: cả hai dòng grade null đều không có phiếu sống nên đều skip (bảng 4.5).
+    expect(result).toEqual({ created: 1, updated: 1, deleted: 0, unchanged: 2 });
+    expect(store.createAdjustment).toHaveBeenCalledTimes(1);
+    const created = store.createAdjustment.mock.calls[0][0];
+    expect(created).toMatchObject({
+      category: 'teamwork', month: '2026-11', status: 'approved',
+      staffName: 'Đặng Thu Hà', teamName: 'Team 1',
+      quantity: 1, unitPoints: 5, totalPoints: 5,
+      createdBy: 'ql.an', approvedBy: 'ql.an', version: 1,
+    });
+    expect(created.history.map((h) => h.action)).toEqual(['create', 'status.approved']);
+    expect(created.history[1]).toMatchObject({ actor: 'ql.an', detail: 'Chấm điểm cả tổ' });
+    const updated = store.rows.get('g-live');
+    expect(updated).toMatchObject({ status: 'approved', unitPoints: 5, totalPoints: 5, version: 3 });
+    expect(updated.history.at(-1)).toMatchObject({ action: 'update', detail: 'Chấm điểm cả tổ' });
+  });
+
+  it('phieu cho duyet duoc cham lai: them muc status.approved sau update', async () => {
+    const store = createStore([gradeSeed({ status: 'pending', version: 1 })]);
+    const result = await createService(store).saveGrades(MANAGER, {
+      month: '2026-11',
+      entries: [{ staffName: 'Nguyễn Xuân Hòa', category: 'teamwork', grade: -5 }],
+    });
+    expect(result).toEqual({ created: 0, updated: 1, deleted: 0, unchanged: 0 });
+    const updated = store.rows.get('g-live');
+    expect(updated).toMatchObject({ status: 'approved', unitPoints: -5, totalPoints: -5, approvedBy: 'ql.an' });
+    expect(updated.history.map((h) => h.action)).toEqual(['update', 'status.approved']);
+  });
+
+  it('grade null tren phieu song: xoa mem nhu deleteAdjustment', async () => {
+    const store = createStore([gradeSeed({ version: 2 })]);
+    const result = await createService(store).saveGrades(MANAGER, {
+      month: '2026-11',
+      entries: [{ staffName: 'Nguyễn Xuân Hòa', category: 'teamwork', grade: null }],
+    });
+    expect(result).toEqual({ created: 0, updated: 0, deleted: 1, unchanged: 0 });
+    expect(store.softDeleteAdjustment).toHaveBeenCalledTimes(1);
+    expect(store.rows.get('g-live').deletedAt).toBeTruthy();
+  });
+});

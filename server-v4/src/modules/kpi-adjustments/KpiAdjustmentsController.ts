@@ -66,6 +66,21 @@ const adjustmentSettingsBodySchema = z.object({
     .optional(),
 });
 
+// Body của POST /grades (design 4.5): chấm điểm cả tổ, 1 đến 300 dòng.
+const gradeEntriesBodySchema = z.object({
+  month: z.string().trim(),
+  entries: z
+    .array(
+      z.object({
+        staffName: z.string().trim(),
+        category: z.string().trim(),
+        grade: z.coerce.number().finite().nullable(),
+      }),
+    )
+    .min(1)
+    .max(300),
+});
+
 export class KpiAdjustmentsController extends BaseController {
   constructor(
     private readonly kpiAdjustmentsService: KpiAdjustmentsService,
@@ -148,6 +163,18 @@ export class KpiAdjustmentsController extends BaseController {
       this.handleSuccess(res, result, 201);
     } catch (error) {
       this.handleAdjustmentError(error, res, 'create KPI adjustment');
+    }
+  }
+
+  // Chấm điểm cả tổ (design 4.5): chỉ người duyệt — quyền do service kiểm.
+  async saveGrades(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const payload = gradeEntriesBodySchema.parse(req.body ?? {});
+      const result = await this.kpiAdjustmentsService.saveGrades(actor, payload);
+      this.handleSuccess(res, result);
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'save grade entries');
     }
   }
 

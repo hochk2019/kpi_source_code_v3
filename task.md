@@ -931,7 +931,7 @@
 
 ## Active Slice
 
--- Bead: cng-ojm6 (P2) — spec kpi-adjustments-upgrade dang thuc thi. A1 den A5 xong (A5 commit moi nhat). Tiep theo A6 POST /grades.
+-- Bead: cng-ojm6 (P2) — spec kpi-adjustments-upgrade dang thuc thi. A1 den A6 xong (A6 commit moi nhat). Tiep theo A7 POST /import/preview + commit.
 -- Title: ui-refresh-2026 — sau team-roster-upgrade, tiep theo 3.6
 -- Status: team-roster-upgrade xong 23/23, D3 cong cuoi xanh. Go-live cho Lan: bead cng-bi6i (ap migration 020, deploy).
 -- Last updated: 2026-12-04 (D3)

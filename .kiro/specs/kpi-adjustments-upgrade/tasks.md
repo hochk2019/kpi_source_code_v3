@@ -191,7 +191,7 @@ print row counts before and after.
 - Verify: as A4.
 - Difficulty: LOW.
 
-### [ ] A6 `POST /grades`
+### [x] A6 `POST /grades`
 
 - Requirements: R4. Design: 4.5.
 - Files: new `server-v4/src/modules/kpi-adjustments/slipImport.ts` (`planGradeEntries`); service

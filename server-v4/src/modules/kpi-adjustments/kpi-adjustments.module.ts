@@ -13,6 +13,7 @@ export const kpiAdjustmentsModule = createDomainModule({
         { method: 'GET', path: '/page', purpose: 'Read the full adjustments page payload for one month (viewer, items, people, types).' },
         { method: 'GET', path: '/inbox', purpose: 'Read the signed-in user notification inbox (pending approvals, rejected own slips).' },
         { method: 'GET', path: '/declaration-lookup', purpose: 'Look up customs declarations by number, tax code, or company name for the slip form.' },
+        { method: 'POST', path: '/grades', purpose: 'Grade the whole team for one month in one batch (approver only).' },
         { method: 'POST', path: '/', purpose: 'Submit a KPI adjustment request.' },
         { method: 'PATCH', path: '/:adjustmentId', purpose: 'Update or approve an existing adjustment.' },
         { method: 'POST', path: '/:adjustmentId/status', purpose: 'Approve or reject an adjustment with a reason kept in its history.' },

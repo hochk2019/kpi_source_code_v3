@@ -4,7 +4,31 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-04 - A5 xong: GET /declaration-lookup (bead cng-ojm6.5, commit dien sau khi commit)
+## 2026-12-04 - A6 xong: POST /grades — cham diem ca to (bead cng-ojm6.6, commit dien sau khi commit)
+
+- Done: `slipImport.ts` moi — ham thuan `planGradeEntries` theo design 4.5: month theo kiem tra
+  3+4 cua 3.2; moi dong kiem tieu chi thuoc GRADE_CATEGORIES, nhan vien qua resolveTeamMember tai
+  ngay cuoi thang, muc cham hop le theo resolveSlipUnits, trung nguoi+tieu chi trong cung body
+  (qua ca bi danh — 'Ha be' trung 'Dang Thu Ha'); loi dau tien thang, so dong dem tu 1. Bang hanh
+  dong: khong song+null skip, khong song+co muc create, song approved cung muc skip, song khac muc
+  hoac pending update (unitPoints=total=grade, wasPending), song+null delete. Service
+  `saveGrades(actor, body)`: requireApprover, mot dong hong thi 400 invalid_request khong viet gi;
+  create theo buoc 6 cua 3.5 voi statusDetail ghi de 'Chấm điểm cả tổ', update kem status.approved
+  khi truoc do pending, delete xoa mem nhu deleteAdjustment; tra { created, updated, deleted,
+  unchanged }. Controller zod body (1-300 dong) + handler, route POST /grades truoc /:adjustmentId,
+  module file bo sung route.
+- Verify: `vitest run tests/server-v4/slipImport.test.js tests/server-v4/kpiAdjustmentsService.test.js`
+  -> slipImport 18 test xanh, kpiAdjustmentsService 41 test xanh (59/59). typecheck:server-v4 sach,
+  lint:server-v4 sach.
+- Decisions: phieu bi tu choi KHONG tinh la song trong bang hanh dong — khop luat duplicate_grade
+  o 3.5 buoc 3 (status khac rejected moi chan tao moi), nen grade moi tren phieu rejected tao
+  create. Test 'body hon hop' ban dau viet nham unchanged: 1; gia tri dung theo bang 4.5 la 2
+  (ca hai dong grade null deu khong co phieu song nen deu skip) — da sua test, ghi ro ly do.
+  Muc status.approved sau update (phieu truoc do pending) dung detail 'Chấm điểm cả tổ' giong
+  muc update vi 4.5 khong noi rieng.
+- Next: task A7.
+
+## 2026-12-04 - A5 xong: GET /declaration-lookup (bead cng-ojm6.5, commit 6127abe)
 
 - Done: `lookupDeclarations` thuan trong slipViews.ts theo design 4.3 — q trim duoi 3 ky tu thi
   items rong; khi digits(q) co tu 3 so thi so to khai hoac MST chua no; ten cong ty khop khong

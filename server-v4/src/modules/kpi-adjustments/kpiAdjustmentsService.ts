@@ -34,6 +34,7 @@ import {
 } from './slipRules.js';
 import { findSlipOption, GRADE_CATEGORIES } from '../../../../packages/domain/src/slipPoints.js';
 import { buildSlipInbox, buildSlipPage, lookupDeclarations } from './slipViews.js';
+import { planGradeEntries } from './slipImport.js';
 import { buildTeamTimeline } from '../../../../packages/domain/src/teamTimeline.js';
 import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 import { normalizeName } from '../../../../packages/domain/src/reportingLegacySupport.js';
@@ -109,6 +110,101 @@ export class KpiAdjustmentsService {
     ]);
     const timeline = buildTeamTimeline(roster);
     return lookupDeclarations({ q, declarations: declarations as Record<string, unknown>[], rows, timeline });
+  }
+
+  // Chấm điểm cả tổ (design 4.5): chỉ người duyệt. Một dòng hỏng thì không viết gì;
+  // hợp lệ thì áp từng hành động của planGradeEntries và đếm kết quả.
+  async saveGrades(
+    actor: KpiAdjustmentActor,
+    body: { month: string; entries: { staffName: string; category: string; grade: number | null }[] },
+  ): Promise<{ created: number; updated: number; deleted: number; unchanged: number }> {
+    this.requireApprover(actor);
+    const ctx = await this.ruleContext(actor);
+    const rows = await this.repository.listAdjustments({ month: body.month });
+    const plan = planGradeEntries({
+      month: body.month,
+      entries: body.entries,
+      rows: rows as Record<string, unknown>[],
+      settings: ctx.settings,
+      timeline: ctx.timeline,
+      today: ctx.today,
+      actor,
+    });
+    if (!plan.ok) {
+      throw new KpiAdjustmentsHttpError(400, 'invalid_request', plan.message);
+    }
+
+    const counts = { created: 0, updated: 0, deleted: 0, unchanged: 0 };
+    for (const action of plan.actions) {
+      if (action.type === 'skip') {
+        counts.unchanged += 1;
+        continue;
+      }
+      const nowIso = this.now().toISOString();
+      if (action.type === 'create') {
+        // Bước 6 của 3.5 cho phiếu chấm điểm: approved ngay, statusDetail ghi đè (4.5).
+        const history = [
+          createAdjustmentHistoryEntry({ action: 'create', actor: actor.username, detail: '' }),
+          createAdjustmentHistoryEntry({ action: 'status.approved', actor: actor.username, detail: 'Chấm điểm cả tổ' }),
+        ];
+        const record = {
+          id: randomUUID(),
+          category: action.category,
+          month: action.month,
+          status: 'approved',
+          staffName: action.staffName,
+          teamName: action.teamName,
+          quantity: 1,
+          unitPoints: action.grade,
+          totalPoints: action.grade,
+          references: [],
+          note: '',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          history,
+          createdBy: actor.username,
+          updatedBy: actor.username,
+          approvedAt: nowIso,
+          approvedBy: actor.username,
+          version: 1,
+        } as KpiAdjustmentStoredRecord;
+        await this.store.createAdjustment(record);
+        counts.created += 1;
+      } else if (action.type === 'update') {
+        const current = await this.readExisting(action.id);
+        const history = Array.isArray(current.history) ? current.history.slice() : [];
+        history.push(createAdjustmentHistoryEntry({ action: 'update', actor: actor.username, detail: 'Chấm điểm cả tổ' }));
+        if (action.wasPending) {
+          history.push(createAdjustmentHistoryEntry({ action: 'status.approved', actor: actor.username, detail: 'Chấm điểm cả tổ' }));
+        }
+        const record = {
+          ...current,
+          status: 'approved',
+          quantity: 1,
+          unitPoints: action.grade,
+          totalPoints: action.grade,
+          updatedAt: nowIso,
+          updatedBy: actor.username,
+          approvedAt: action.wasPending ? nowIso : current.approvedAt,
+          approvedBy: action.wasPending ? actor.username : current.approvedBy,
+          history,
+          version: (current.version ?? 1) + 1,
+        } as KpiAdjustmentStoredRecord;
+        await this.store.updateAdjustment(record);
+        counts.updated += 1;
+      } else {
+        const current = await this.readExisting(action.id);
+        await this.store.softDeleteAdjustment({
+          id: current.id,
+          actor: actor.username,
+          deletedAt: nowIso,
+          expectedVersion: current.version ?? 1,
+          historyEntry: buildDeleteHistoryEntry(actor.username, nowIso),
+        });
+        counts.deleted += 1;
+      }
+    }
+    return counts;
   }
 
   async readSettings(actor: KpiAdjustmentActor): Promise<KpiAdjustmentSettingsDocument> {
