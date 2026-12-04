@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 
 import { refreshSharedKeys } from "@/lib/storageClient.js";
 import { KPI_ADJUSTMENTS_KEY } from "@/lib/kpiAdjustments.js";
@@ -8,13 +8,14 @@ import SlipNumbersStrip from "./SlipNumbersStrip.jsx";
 import SlipToolbar from "./SlipToolbar.jsx";
 import SlipTable from "./SlipTable.jsx";
 import SlipDetailPanel from "./SlipDetailPanel.jsx";
+import SlipFormPanel from "./SlipFormPanel.jsx";
 import RejectDialog from "./dialogs/RejectDialog.jsx";
 import { filterSlips, monthNumbers, nearestEarlierMonth, shiftMonth, monthLabel } from "./model/slipView.js";
 import { STRIP, TABLE as tableCopy, TOOLBAR, fillCopy } from "./pointSlipsCopy.js";
 import { formatDisplayDate } from "../../../packages/domain/src/format.js";
 
 // Vỏ trang Điểm cộng trừ (design 5.2–5.4): dòng chỉ-đọc của khách, dải số, dòng duyệt tự động,
-// thanh công cụ, bảng. Các nút của tính năng task sau (C3+) vẫn render và gọi handler rỗng ở đây.
+// thanh công cụ, bảng. Form thêm/sửa phiếu đã nối ở đây; các nút C5+ còn gọi handler rỗng.
 // Shell truyền currentUser/onNavigate nhưng trang đọc viewer từ GET /page nên bỏ qua props.
 
 const REPORT_HREF = "?tab=reports&view=adjustments";
@@ -25,6 +26,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
   void onNavigate;
   const { url, patchUrl, data, loading, error, reload, api } = usePointSlipsPage();
   const [bulkRejectRows, setBulkRejectRows] = useState(null);
+  const [editingSlip, setEditingSlip] = useState(null);
 
   // Write helper duy nhất của trang (design mục 5): chờ API xong mới tải lại + báo các màn khác.
   // Lỗi ném nguyên trạng ra cho panel/hộp thoại hiện trong role="alert" — không optimistic.
@@ -40,6 +42,31 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
   const rejectSlip = (slip, reason) =>
     writeCommand(() => api.changeStatus(slip.id, { status: "rejected", reason, expectedVersion: slip.version }));
   const deleteSlip = (slip) => writeCommand(() => api.remove(slip.id, slip.version));
+  const saveSlip = (intent, slipBeingEdited = null) =>
+    writeCommand(() =>
+      slipBeingEdited
+        ? api.update(slipBeingEdited.id, intent, slipBeingEdited.version)
+        : api.create(intent),
+    );
+
+  const openCreateForm = useCallback(() => {
+    setEditingSlip(null);
+    patchUrl({ new: true, slip: "" });
+  }, [patchUrl]);
+  const closeForm = () => {
+    setEditingSlip(null);
+    patchUrl({ new: false, ref: "" });
+  };
+  const startEditSlip = (slip) => {
+    setEditingSlip(slip);
+    patchUrl({ slip: "", new: false });
+  };
+  const finishFormSaved = ({ month: savedMonth }) => {
+    setEditingSlip(null);
+    const patch = { new: false, ref: "" };
+    if (savedMonth && savedMonth !== month) patch.month = savedMonth;
+    patchUrl(patch);
+  };
 
   // Hàng loạt (design 5.5): gọi changeStatus lần lượt từng phiếu; một phiếu lỗi không chặn phiếu sau;
   // xong thì tải lại một lần và toast đủ hoặc toast một phần theo copy 6.2.
@@ -91,7 +118,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
     const jumpMonth = nearestEarlierMonth(data.monthCounts ?? {}, month);
     return {
       text: fillCopy(tableCopy.emptyMonth, { monthLabel: monthLabel(month) }),
-      onAddSlip: canWrite && !noLinkedMember ? noop : null,
+      onAddSlip: canWrite && !noLinkedMember ? openCreateForm : null,
       jump: jumpMonth
         ? {
             label: fillCopy(tableCopy.emptyMonthJump, {
@@ -102,7 +129,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
           }
         : null,
     };
-  }, [data, items.length, error, month, patchUrl, canWrite, noLinkedMember]);
+  }, [data, items.length, error, month, patchUrl, canWrite, noLinkedMember, openCreateForm]);
 
   const clearFilters = () => patchUrl({ q: "", status: "", team: "", group: "", staff: "", mine: true });
 
@@ -165,7 +192,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         onOpenRates={noop}
         onToggleAutoApprove={noop}
         onGradeTeam={noop}
-        onAddSlip={noop}
+        onAddSlip={openCreateForm}
       />
       <SlipTable
         rows={rows}
@@ -191,9 +218,28 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         onApprove={approveSlip}
         onReject={rejectSlip}
         onDelete={deleteSlip}
-        onEdit={noop}
+        onEdit={startEditSlip}
         onReload={reload}
       />
+      {editingSlip || (url.new && canWrite && !noLinkedMember) ? (
+        <SlipFormPanel
+          key={editingSlip ? `edit-${editingSlip.id}` : `new-${url.ref}-${url.staff}`}
+          slip={editingSlip}
+          initialRef={url.ref}
+          initialStaff={url.staff}
+          pageMonth={month}
+          today={data?.today}
+          items={items}
+          people={data?.people ?? []}
+          types={data?.types ?? []}
+          viewer={viewer}
+          autoApprove={autoApprove}
+          onLookup={api.lookupDeclarations}
+          onSubmit={saveSlip}
+          onClose={closeForm}
+          onSaved={finishFormSaved}
+        />
+      ) : null}
       <RejectDialog
         open={Boolean(bulkRejectRows)}
         count={bulkRejectRows?.length ?? 0}

@@ -1,4 +1,4 @@
-import { findSlipOption } from "../../../../packages/domain/src/slipPoints.js";
+import { computeSlipPoints, findSlipOption } from "../../../../packages/domain/src/slipPoints.js";
 import { stripDiacritics } from "../../../lib/storeCoreHelpers.js";
 import { HISTORY, fillCopy } from "../pointSlipsCopy.js";
 
@@ -99,6 +99,44 @@ export function staffTotalChange(items, staffName, month, slipId, total) {
     if (slipId && row.id === slipId) editingShare = value;
   }
   return { before, after: before - editingShare + num(total) };
+}
+
+// Adapter của design 5.6 mục 8: types do GET /page trả đã là mức điểm hiệu lực,
+// còn computeSlipPoints nhận settings. Dựng settings tối thiểu để preview dùng đúng cùng công thức;
+// đây chỉ là xem trước, máy chủ vẫn là nơi quyết định điểm lưu.
+export function settingsFromTypes(types) {
+  const categories = {};
+  for (const type of Array.isArray(types) ? types : []) {
+    const category = type?.category;
+    if (!category) continue;
+    const target = categories[category] ?? (categories[category] = {});
+    const unit = Number(type.unit);
+    if (Number.isFinite(unit)) {
+      target.defaultUnit = unit;
+      if (type.optionKey === "support_misc") target.modeUnits = { ...(target.modeUnits ?? {}), dynamic: unit };
+      if (type.licenseCode) target.licensePoints = { ...(target.licensePoints ?? {}), [type.licenseCode]: unit };
+      if (type.optionKey === "license_zb99") target.licensePoints = { ...(target.licensePoints ?? {}), ZB99: unit };
+    }
+    const extraUnit = Number(type.extraUnit);
+    if (Number.isFinite(extraUnit)) target.extraUnitPoints = extraUnit;
+  }
+  return { categories };
+}
+
+/** Tính điểm xem trước của form bằng computeSlipPoints và types hiệu lực của trang. */
+export function previewSlipPoints({ optionKey, quantity, grade, extraQuantity, types } = {}) {
+  return computeSlipPoints({
+    optionKey,
+    quantity,
+    grade,
+    extraQuantity,
+    settings: settingsFromTypes(types),
+  });
+}
+
+/** Nhãn mức trong cấu hình cũ có thể là "Tốt (+5)"; copy form cần nhãn trần "Tốt". */
+export function gradeBaseLabel(label) {
+  return String(label ?? "").replace(/\s*\([^)]*\)\s*$/, "");
 }
 
 // Chi tiết duyệt ngay của người duyệt (design 6.5): hiện "{actor}: {detail viết thường chữ đầu}".

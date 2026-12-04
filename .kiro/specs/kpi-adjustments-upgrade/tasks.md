@@ -326,7 +326,7 @@ and opened). Paste the result into `progress.md`.
   `pnpm run typecheck:frontend`; `pnpm lint`.
 - Difficulty: MEDIUM.
 
-### [ ] C4 The slip form
+### [x] C4 The slip form
 
 - Requirements: R3 (all), R2.1, R2.2. Design: 5.6, copy 6.3.
 - Files: new `SlipFormPanel.jsx` (split the declaration picker into `SlipDeclarationPicker.jsx`

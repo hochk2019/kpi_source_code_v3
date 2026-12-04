@@ -4,6 +4,33 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-05 - C4 xong: form them/sua phieu (bead dien sau, commit dien sau khi commit)
+
+- Done: `SlipFormPanel.jsx` (drawer them/sua phieu: chon nhom roi loai kem diem tung loai, nhan
+  vien bang native select co token nen/chu ro rang, thang/so luong/muc danh gia/so to khai bo
+  sung/ghi de diem/ghi chu; preview cong thuc va cau "truoc thanh sau" chi la xem truoc, khong
+  dung lam diem luu; client check dung cau copy, loi server hien nguyen cau trong role=alert;
+  intent chi gom du lieu hop dong 3.1 — khong status/team/unitPoints; PATCH edit kem
+  expectedVersion; dong khi co nhap lieu hoi truoc) va `SlipDeclarationPicker.jsx` (tra to khai
+  toi thieu 3 ky tu, debounce 300 ms; tu dien nguoi+thang tu to khai dau tien va an "So luong";
+  "Dung so nay" chi cho 11/12 chu so; canh bao phieu trung cung loai nhung van cho luu). Noi day
+  `PointSlipsPage.jsx` (saveSlip qua write-path chung, nut Them phieu, empty-state, onEdit tu
+  detail panel); `slipView.js` them settingsFromTypes/previewSlipPoints (preview dung cung
+  computeSlipPoints voi muc diem hieu luc tu server) va gradeBaseLabel. Mo form qua URL
+  `?new=1&ref=...&staff=...` dien san.
+- Verify: tests/pointSlipsForm.test.jsx (20 test viet truoc, xac nhan RED dung ly do) +
+  pointSlipsDetail + pointSlipsPage -> Test Files 3 passed, Tests 46 passed. typecheck:frontend
+  -> sach. lint -> 0 errors, 23 warnings (dung nen cu).
+- Browser (test stack, admin): tao thanh cong du 1 phieu moi nhom thang 11/2026 (huy to khai gan
+  309211506830, sua to khai gan 309211514530, ho tro support_fixed, hoan thue co extraQuantity,
+  thai do teamwork muc 5); count tren UI tang 13 -> 18; DB xac nhan approved (nguoi duyet nhap).
+  Don sach 5 phieu ACCEPTC4 bang SQL, count ve 13; file login tam va scratch da xoa.
+- Decisions: KHONG sua trong pham vi C4 mot loi co san phat hien khi test — dang nhap khi dang o
+  trang Diem cong tru thi trang giu trang thai khach chi-doc toi khi reload (usePointSlipsPage
+  khong refetch khi auth thay doi). Mo bead rieng (xem docs/open-backlog).
+- No con lai tu C2: do first-row <= 220px o 1440x900 van chua do truc tiep — de D1/D2.
+- Next: task C5 (cong cu: rates, auto-approve, export).
+
 ## 2026-12-05 - C3 xong: panel chi tiet, duyet/tu choi/xoa, thao tac hang loat (bead cng-ojm6.11, commit 68edbb3)
 
 - Done: `SlipDetailPanel.jsx` (drawer phai theo mau MemberPanel, hien thi chi tiet, tinh diem
