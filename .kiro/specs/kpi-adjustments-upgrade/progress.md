@@ -4,6 +4,90 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-05 - D1 xong + BAN GIAO: nghiem thu API tren build cuoi, do toc do, tong ket epic (bead cng-ojm6.18, commit <sha>)
+
+- Gates (buoc 1, chay tren cay sach sau C9): `pnpm lint` 0 errors, 23 warnings (nen cu co san).
+  `pnpm run typecheck:frontend` exit 0; `pnpm run typecheck:server-v4` exit 0. `pnpm test:safe:all`:
+  PASS 8/8 lo — server 167 file/1823 test, frontend 452 file/4495 test, rest 45 file/292 test;
+  tong 664/664 file, 6610 pass, 0 fail, 1 skip (6611), 362 s, RAM trong thap nhat 11.1 GB.
+  `pnpm run build:safe`: PASS 3/3 buoc (build:server-v4 5.4 s, vite build 8.6 s, build:server-v4
+  lai 4.6 s).
+- Restart stack tren build moi (buoc 2): dung tien trinh cu, API 5001 chay lai tu `dist/server-v4`
+  moi build qua `.cutover/start-api.ps1`; UI 4180 phuc vu PRODUCTION BUILD qua launcher moi
+  `.cutover/run-ui-preview.ps1` (vite preview, cung host/port/proxy nhu run-ui.ps1; vite preview
+  ke thua server.proxy nen /api di toi 5001 — probe api 200 / ui 200 / proxy 200).
+- Nghiem thu API hai lan (buoc 3, `.cutover/accept-point-slips-api.mjs`): lan 1 PASS 50/50 exit 0;
+  lan 2 PASS 50/50 exit 0. Ca hai lan: counts.liveEqual 12=12 (12 phieu seed [DEMO29] nguyen ven),
+  autoApprove khoi phuc ve false, tai khoan temp xoa sach, slip ACCEPT soft-delete sach (total
+  tang 13-14 row xoa mem moi lan — dung thiet ke).
+- Do toc do (buoc 4, script moi `.cutover/measure-point-slips.mjs` theo design 7.2): Playwright
+  1 worker, production build, dang nhap admin, viewport 1440x900. Nam lan: 380, 396, 398, 377,
+  381 ms — MEDIAN 381 ms <= 1000 ms. Moi lan mo DUNG 1 request `/api/v4/kpi-adjustments/page`;
+  0 request toi shared-sync decl_rows_v1 / mst_rows_v2 / team_roster_v1; 0 request shell nao khac
+  sau click. De bang co dong, seed 1 phieu thang 2026-12 bang tai khoan admin truoc khi do va DA
+  XOA sau khi do xong (cleanup ok).
+- R10.4 (buoc 5): `GET /api/v4/reporting/view?from=2026-11-01&to=2026-11-30` — adjustments totals
+  TRUOC hai lan nghiem thu va SAU khi script don dep Y HET nhau: totalPoints 14, pending 3,
+  approved 8, rejected 1, applied 8, list 12 phieu. PASS.
+- Quyet dinh rule 5 ghi nhan trong D1: (1) selector nav phai scope vao rail shell
+  (`button.ds-app-shell__rail-trigger`) vi trong che do xem bao cao co san mot tab cung ten
+  "Diem cong tru" — click rail moi la "muc dieu huong" dung y design 7.2. (2) Thang hien tai
+  rong nen phai seed 1 phieu de do "first tbody tr" co nghia; xoa ngay sau khi do. (3) Loi
+  ECONNRESET thoang qua cua undici keep-alive sau khi subprocess nang ket thuc — xu ly bang retry
+  trong script dieu phoi, khong phai loi san pham. (4) Bo sung `run-ui-preview.ps1` thay vi dung
+  vite dev vi design 7.2 doi production build; giu nguyen cong 4180 de moi script cu chay lai duoc.
+  (5) Kich thuoc payload /page trong measure doc ra 0.0 KiB — gioi han ky thuat cua viec bat body
+  qua proxy, khong anh huong ket luan toc do; khong sua vi design khong doi hoi chi so nay.
+- No con lai chuyen cho D2/D3 (ke tu C2-C9, khong chan D1): mat do 220px o khung 1440x900 chua do
+  truc tiep (C2 chi suy ra tu viewport hep); khoi chuong thong bao chua test ma tran viewport;
+  tu choi hang loat chua bam tay tren trinh duyet (co unit test); cuon ngang o 768/390 tu
+  SlipTable 870px (co san tu C6); tu vung cu con sot trong useAiAssistantInsightWorkspace.js,
+  anchor workflow-guide app-workflow-adjustments-*, subtitle "Chua co dieu chinh", comment chet
+  trong vitest.setup.js, label nhom quyen "Dieu chinh KPI" (chi tiet o muc C9); metadata
+  autoApprove updatedBy/updatedAt con dau vet test (chap nhan, tu C8); bead cng-c4cq mo cho loi
+  auth-moi-dang-nhap-phai-reload co san tu truoc epic.
+- TOAN CANH EPIC (ban giao): da xay xong trang "Diem cong tru" moi thay the trang dieu chinh KPI
+  cu — server doc/viet thuan (A1-A7), script nghiem thu API (B1), giao dien moi day du: vo trang +
+  bang + strip + toolbar (C2), panel chi tiet + duyet/tu choi/xoa don le va hang loat (C3), form
+  them/sua co tra cuu to khai va preview diem (C4), cong cu muc diem/duyet tu dong/xuat Excel (C5),
+  cham diem ca to (C6), import tu Excel 3 buoc (C7), chuong thong bao phieu bi tu choi + deep link
+  (C8), xoa toan bo trang cu (C9). Tong 6610 test xanh, build xanh, nghiem thu API 50/50 hai lan,
+  toc do mo trang median 381 ms.
+- Commits cua epic (tu commit dau tien cua A1):
+```
+64d5d81 A1 slipPoints - danh muc loai phieu va cong thuc diem thuan
+94cc6f4 A2 slipRules - luat ghi phieu thuan tren server
+13c3d88 A3 kpi-adjustments service ghi phieu qua luat moi
+33725ff A4 phia doc trang Diem cong tru - GET /page, GET /inbox, rao doc
+6127abe A5 tra cuu to khai - GET /declaration-lookup
+11f481d A6 cham diem ca to - POST /grades
+27eaec3 A7 nhap tu Excel - POST /import/preview + /import/commit
+17ffec0 B1 script nghiem thu API diem cong tru
+6af20dc C1 foundation trang - API client, URL state, view model, copy
+a384d6c C2 vo trang - strip, toolbar, table, states, mounted
+68edbb3 C3 panel chi tiet + duyet/tu choi/xoa + thao tac hang loat
+c960108 C3 va so sach
+b91b305 C4 form them/sua phieu (drawer, tra to khai, preview)
+c9d3c65 C4 va so sach
+9e78c73 C5 cong cu - muc diem, duyet tu dong, xuat Excel
+b1a9fbf C5 va so sach
+7e39059 C6 cham diem ca to
+ccf380a C6 va so sach
+bd82a35 C7 import phieu tu Excel (3 buoc, parse client-side)
+b1ee9a8 C7 va so sach
+fdbdad1 C8 chuong thong bao + cac lien ket
+fbb56c1 C8 va so sach
+f3f47c5 C9 xoa trang dieu chinh KPI cu
+d6b07aa C9 va so sach
+```
+- Cach mo test stack: (1) Docker `kpi-cutover-db` cong 5433, db kpi_cutover. (2) `pnpm run
+  build:safe` neu chua co dist moi. (3) API: `pwsh -NoProfile -File .cutover/start-api.ps1`
+  (cong 5001, chay dist/server-v4). (4) UI dev: `.cutover/run-ui.ps1` hoac UI production:
+  `.cutover/run-ui-preview.ps1` (cong 4180). (5) Mat khau admin test trong `.env.cutover.local`
+  (gitignored, khong in ra). Trang moi: http://127.0.0.1:4180/?tab=adjustments
+- DUNG o day theo chi thi Lan: D2 (nghiem thu trinh duyet ma tran) va D3 (go-live) thuoc mo hinh
+  nghiem thu, khong phai phien xay dung nay.
+
 ## 2026-12-05 - C9 xong: xoa trang dieu chinh cu (bead cng-ojm6.17, commit f3f47c5)
 
 - Done: xoa 23 file nguon cua trang cu theo design 1.3: `src/components/KPIAdjustments.tsx`,

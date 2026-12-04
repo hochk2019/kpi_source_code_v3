@@ -441,7 +441,7 @@ and opened). Paste the result into `progress.md`.
 
 ## Group D: acceptance
 
-### [ ] D1 API acceptance on the final build, speed measurement, handover
+### [x] D1 API acceptance on the final build, speed measurement, handover
 
 - Requirements: R9, R10.3, R10.4. Design: section 7.
 - Files: `.cutover/accept-point-slips-api.mjs` (from B1), new `.cutover/measure-point-slips.mjs`;

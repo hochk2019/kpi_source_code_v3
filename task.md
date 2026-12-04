@@ -939,11 +939,11 @@
 
 ## Active Slice
 
--- Bead: cng-ojm6 (P2) — spec kpi-adjustments-upgrade dang thuc thi. A1-A7 + B1 + C1-C9 xong (C9 commit moi nhat). Tiep theo D1 nghiem thu cuoi + do toc do + ban giao, roi DUNG (D2/D3 thuoc mo hinh nghiem thu).
+-- Bead: cng-ojm6 (P2) — spec kpi-adjustments-upgrade XONG phan xay dung: A1-A7 + B1 + C1-C9 + D1 (nghiem thu API 50/50 x2, median 381ms, R10.4 khop). DUNG theo chi thi Lan — D2/D3 thuoc mo hinh nghiem thu.
 -- Title: ui-refresh-2026 — sau team-roster-upgrade, tiep theo 3.6
 -- Status: team-roster-upgrade xong 23/23, D3 cong cuoi xanh. Go-live cho Lan: bead cng-bi6i (ap migration 020, deploy).
 -- Last updated: 2026-12-04 (D3)
--- Handoff: thu tu go-live o .kiro/specs/team-roster-upgrade/progress.md muc D3. Stack test (API 5001 tren build moi, UI 4180) dang chay.
+-- Handoff: ban giao day du o .kiro/specs/kpi-adjustments-upgrade/progress.md muc D1 (gates, so lieu do, commit list, cach mo stack, no con lai cho D2/D3). Stack test dang chay: API 5001 (dist build moi), UI 4180 (vite preview production).
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
 
