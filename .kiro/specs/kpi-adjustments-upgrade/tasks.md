@@ -347,7 +347,7 @@ and opened). Paste the result into `progress.md`.
 - Difficulty: HIGH. Trap: native `<select>` needs explicit background and text token classes for
   the dark theme (UI skill section 4).
 
-### [ ] C5 "Công cụ": rates, auto-approve, Excel export
+### [x] C5 "Công cụ": rates, auto-approve, Excel export
 
 - Requirements: R8, R2.3. Design: 5.7 (first three bullets), 4.4, copy 6.6, 6.7 (export part).
 - Files: new `dialogs/RatesDialog.jsx`, `dialogs/AutoApproveDialog.jsx`, `model/excel.js`

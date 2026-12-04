@@ -4,6 +4,32 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-05 - C5 xong: cong cu rates, auto-approve, xuat Excel (bead dien sau, commit dien sau khi commit)
+
+- Done: `dialogs/RatesDialog.jsx` (hop "Muc diem tung loai phieu": nguoi thuong chi xem, nguoi
+  duyet sua duoc; luu dung mot patch PUT /settings theo hop dong 4.4 — loai thuong qua
+  categories.<category>.defaultUnit, giay phep qua licensePoints.<code>, Ho tro khac qua
+  support_misc.modeUnits.dynamic, hoan thue qua extraUnitPoints); `dialogs/AutoApproveDialog.jsx`
+  (xac nhan bat/tat dung copy 6.6 ca hai chieu, patch { autoApprove: { enabled } });
+  `model/excel.js` buildExportRows dung 14 cot theo thu tu design 6.7, ngay dd/mm/yyyy, thang
+  mm/yyyy, giu gia tri 0 cho grade/extra. PointSlipsPage noi menu Cong cu, nut "Tat duyet tu
+  dong" duoi dai so mo cung hop xac nhan, exportExcel xuat dung phieu dang loc ra
+  `phieu-diem-YYYY-MM.xlsx`. Copy da co san tu C1, khong them key moi.
+- Verify: tests/pointSlipsTools.test.jsx + pointSlipsExcel.test.js viet truoc (RED dung ly do);
+  cuoi cung 5 file -> Test Files 5 passed, Tests 60 passed. typecheck:frontend -> sach. lint ->
+  0 errors, 23 warnings (nen cu).
+- Browser (test stack, admin, thang 2026-11): menu Cong cu du 4 muc cho nguoi duyet; doi rate
+  Huy to khai -1.5 -> -1.55 luu duoc (toast "Da luu muc diem."); bat duyet tu dong -> dong canh
+  bao hien kem nguoi/gio; tat tu dong canh bao -> dung copy; xuat Excel -> toast "Da xuat 13
+  phieu cua Thang 11/2026 ra Excel." DA KHOI PHUC: rate ve -1.5, autoApprove ve false kem
+  metadata updatedBy/updatedAt nhu ban dau. Khong tao phieu test nao (acceptc5-rows 0).
+- Decisions: noi dung file Excel kiem bang test qua stub xlsx (trinh duyet embedded khong vat ly
+  hoa download nen chua kiem file that tren dia — rui ro thap, hang rows/sheet/ten file deu co
+  test). Noise harness: warning act() tu Radix dropdown va hideClose tu mock — co san, khong phai
+  loi moi.
+- No con lai tu C2: do first-row <= 220px o 1440x900 — de D1/D2.
+- Next: task C6 (cham diem ca to).
+
 ## 2026-12-05 - C4 xong: form them/sua phieu (bead cng-ojm6.12, commit b91b305)
 
 - Done: `SlipFormPanel.jsx` (drawer them/sua phieu: chon nhom roi loai kem diem tung loai, nhan

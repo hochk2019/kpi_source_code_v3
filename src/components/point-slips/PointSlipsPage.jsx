@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from "react";
 
 import { refreshSharedKeys } from "@/lib/storageClient.js";
 import { KPI_ADJUSTMENTS_KEY } from "@/lib/kpiAdjustments.js";
+import { loadXlsx } from "@/lib/loadXlsx.js";
 import { toast } from "@/shared/toast";
 import { usePointSlipsPage } from "./usePointSlipsPage.js";
 import SlipNumbersStrip from "./SlipNumbersStrip.jsx";
@@ -10,16 +11,29 @@ import SlipTable from "./SlipTable.jsx";
 import SlipDetailPanel from "./SlipDetailPanel.jsx";
 import SlipFormPanel from "./SlipFormPanel.jsx";
 import RejectDialog from "./dialogs/RejectDialog.jsx";
+import RatesDialog from "./dialogs/RatesDialog.jsx";
+import AutoApproveDialog from "./dialogs/AutoApproveDialog.jsx";
+import { buildExportRows } from "./model/excel.js";
 import { filterSlips, monthNumbers, nearestEarlierMonth, shiftMonth, monthLabel } from "./model/slipView.js";
-import { STRIP, TABLE as tableCopy, TOOLBAR, fillCopy } from "./pointSlipsCopy.js";
-import { formatDisplayDate } from "../../../packages/domain/src/format.js";
+import { EXCEL, STRIP, TABLE as tableCopy, TOOLBAR, fillCopy } from "./pointSlipsCopy.js";
 
-// Vỏ trang Điểm cộng trừ (design 5.2–5.4): dòng chỉ-đọc của khách, dải số, dòng duyệt tự động,
-// thanh công cụ, bảng. Form thêm/sửa phiếu đã nối ở đây; các nút C5+ còn gọi handler rỗng.
+// Vỏ trang Điểm cộng trừ (design 5.2–5.7): dòng chỉ-đọc của khách, dải số, dòng duyệt tự động,
+// thanh công cụ, bảng. Form, công cụ mức điểm/duyệt tự động/xuất Excel đã nối; nhập Excel và chấm cả tổ thuộc task sau.
 // Shell truyền currentUser/onNavigate nhưng trang đọc viewer từ GET /page nên bỏ qua props.
 
 const REPORT_HREF = "?tab=reports&view=adjustments";
 const noop = () => {};
+
+// Copy 6.2 yêu cầu dd/mm/yyyy hh:mm cho mốc bật duyệt tự động.
+const formatAutoApproveAt = (value) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mi = String(date.getMinutes()).padStart(2, "0");
+  return `${dd}/${mm}/${date.getFullYear()} ${hh}:${mi}`;
+};
 
 export default function PointSlipsPage({ currentUser = null, onNavigate = null } = {}) {
   void currentUser; // trang đọc viewer từ GET /page (design 5); props của shell chỉ giữ interface chung.
@@ -27,6 +41,8 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
   const { url, patchUrl, data, loading, error, reload, api } = usePointSlipsPage();
   const [bulkRejectRows, setBulkRejectRows] = useState(null);
   const [editingSlip, setEditingSlip] = useState(null);
+  const [ratesOpen, setRatesOpen] = useState(false);
+  const [autoApproveOpen, setAutoApproveOpen] = useState(false);
 
   // Write helper duy nhất của trang (design mục 5): chờ API xong mới tải lại + báo các màn khác.
   // Lỗi ném nguyên trạng ra cho panel/hộp thoại hiện trong role="alert" — không optimistic.
@@ -48,6 +64,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         ? api.update(slipBeingEdited.id, intent, slipBeingEdited.version)
         : api.create(intent),
     );
+  const saveSettingsPatch = (patch) => writeCommand(() => api.saveSettings(patch));
 
   const openCreateForm = useCallback(() => {
     setEditingSlip(null);
@@ -113,6 +130,15 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
   const numbers = useMemo(() => (data ? monthNumbers(items) : null), [data, items]);
   const isCurrentMonth = Boolean(data?.today && month && month >= String(data.today).slice(0, 7));
 
+  // Xuất đúng các dòng đang lọc (design 5.7): một sheet, tên file theo tháng trang.
+  const exportExcel = async () => {
+    const XLSX = await loadXlsx();
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(buildExportRows(rows)), "Phiếu điểm");
+    XLSX.writeFile(book, `phieu-diem-${month}.xlsx`);
+    toast.success(fillCopy(EXCEL.toastExported, { n: rows.length, monthLabel: monthLabel(month) }), { prefix: false });
+  };
+
   const emptyMonthState = useMemo(() => {
     if (!data || items.length > 0 || error) return null;
     const jumpMonth = nearestEarlierMonth(data.monthCounts ?? {}, month);
@@ -138,7 +164,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
     autoApprove.enabled && !isGuest
       ? fillCopy(STRIP.autoApproveLine, {
           actor: autoApprove.updatedBy ?? "",
-          at: autoApprove.updatedAt ? formatDisplayDate(String(autoApprove.updatedAt).slice(0, 10)) : "",
+          at: autoApprove.updatedAt ? formatAutoApproveAt(autoApprove.updatedAt) : "",
         })
       : null;
 
@@ -160,7 +186,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
           {isApprover ? (
             <button
               type="button"
-              onClick={noop}
+              onClick={() => setAutoApproveOpen(true)}
               className="ml-auto text-sm font-medium text-ds-warning-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
             >
               {STRIP.autoApproveOff}
@@ -188,9 +214,11 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         noLinkedMember={noLinkedMember}
         autoApproveEnabled={Boolean(autoApprove.enabled)}
         onImportExcel={noop}
-        onExportExcel={noop}
-        onOpenRates={noop}
-        onToggleAutoApprove={noop}
+        onExportExcel={() => {
+          void exportExcel();
+        }}
+        onOpenRates={() => setRatesOpen(true)}
+        onToggleAutoApprove={() => setAutoApproveOpen(true)}
         onGradeTeam={noop}
         onAddSlip={openCreateForm}
       />
@@ -240,6 +268,19 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
           onSaved={finishFormSaved}
         />
       ) : null}
+      <RatesDialog
+        open={ratesOpen}
+        types={data?.types}
+        canEdit={isApprover}
+        onClose={() => setRatesOpen(false)}
+        onSubmit={saveSettingsPatch}
+      />
+      <AutoApproveDialog
+        open={autoApproveOpen}
+        enabled={Boolean(autoApprove.enabled)}
+        onClose={() => setAutoApproveOpen(false)}
+        onSubmit={async (enabled) => saveSettingsPatch({ autoApprove: { enabled } })}
+      />
       <RejectDialog
         open={Boolean(bulkRejectRows)}
         count={bulkRejectRows?.length ?? 0}

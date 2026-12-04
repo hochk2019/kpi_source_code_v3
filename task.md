@@ -1,6 +1,6 @@
-## Handoff — spec kpi-adjustments-upgrade: C4 xong (commit b91b305, 2026-12-05)
+## Handoff — spec kpi-adjustments-upgrade: C5 xong (commit dien sau khi commit, 2026-12-05)
 
-- Done: A1-A7 (may chu), B1 (nghiem thu API 50/50 hai lan), C1-C4 frontend (nen tang, vo trang, panel chi tiet + duyet/tu choi/xoa + bulk, form them/sua phieu) da commit. Chi tiet tung task trong `.kiro/specs/kpi-adjustments-upgrade/progress.md`.
+- Done: A1-A7 (may chu), B1 (nghiem thu API 50/50 hai lan), C1-C5 frontend (nen tang, vo trang, panel + bulk, form phieu, cong cu rates/auto-approve/export) da commit. Chi tiet tung task trong `.kiro/specs/kpi-adjustments-upgrade/progress.md`.
 - Verify C2: tests/pointSlipsPage.test.jsx 12/12; cong hai file 21/21; typecheck frontend exit 0; lint 0 loi (23 warning cu); hook commit chay toan bo test xanh. Browser guest: chi 1 request /api/v4/kpi-adjustments/page, 0 request legacy, dong du lieu that render dung, dong chi-doc hien, khong nut them. Phieu seed da don sach (1 dong xoa mem).
 - Risk: (1) mat do 220px do gian tiep o viewport 829px (strip wrap) — suy ra dat o 1440px, chua do truc tiep; (2) che do dang nhap chua mo bang trinh duyet (can go mat khau admin) — render approver/submitter da co test don vi bao phu; (3) progress.md dang dirty (va hash a384d6c) se di cung commit C3; (4) bead C2 tao nham cap goc (cng-r5kb, da dong) thay vi con cua epic.
 - Decision: tiep tuc theo thu tu spec. C3 la lat cat lon (panel chi tiet, duyet/tu choi/xoa, thao tac hang loat) — nen mo phien moi vi ngu canh phien nay gan day.
@@ -939,7 +939,7 @@
 
 ## Active Slice
 
--- Bead: cng-ojm6 (P2) — spec kpi-adjustments-upgrade dang thuc thi. A1-A7 + B1 + C1-C4 xong (C4 commit moi nhat). Tiep theo C5 cong cu (rates, auto-approve, export).
+-- Bead: cng-ojm6 (P2) — spec kpi-adjustments-upgrade dang thuc thi. A1-A7 + B1 + C1-C5 xong (C5 commit moi nhat). Tiep theo C6 cham diem ca to.
 -- Title: ui-refresh-2026 — sau team-roster-upgrade, tiep theo 3.6
 -- Status: team-roster-upgrade xong 23/23, D3 cong cuoi xanh. Go-live cho Lan: bead cng-bi6i (ap migration 020, deploy).
 -- Last updated: 2026-12-04 (D3)
