@@ -244,7 +244,7 @@ export function decideSlipStatus(input: {
 
 // Bảng quyền của design 3.4.
 export function slipCapabilities(
-  slip: { status: string; createdBy: string },
+  slip: { status: string; createdBy?: string },
   actor: KpiAdjustmentActor | null,
 ): { edit: boolean; delete: boolean; decide: boolean } {
   const none = { edit: false, delete: false, decide: false };

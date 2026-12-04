@@ -134,6 +134,7 @@ describe('server-v4 kpi adjustments route', () => {
         },
         adjustmentsStore: createAdjustmentsStoreStub(),
         authStore: createAuthStore([]),
+        ...slipReaderStubs(),
         dispose: async () => {},
       },
     });
@@ -161,6 +162,7 @@ describe('server-v4 kpi adjustments route', () => {
         username: 'staff',
         role: DEFAULT_ROLE,
         name: 'Staff User',
+        memberName: 'Staff User',
       }),
     ]);
 
@@ -174,6 +176,7 @@ describe('server-v4 kpi adjustments route', () => {
         },
         adjustmentsStore: store,
         authStore,
+        ...slipReaderStubs(),
         dispose: async () => {},
       },
     });
@@ -191,21 +194,23 @@ describe('server-v4 kpi adjustments route', () => {
         note: 'Need manual support credit',
       });
 
+    // A3: máy chủ tự tính điểm — unitPoints và teamName do client gửi bị bỏ qua.
     expect(createResponse.status).toBe(201);
     expect(createResponse.body.data).toMatchObject({
       category: 'support_misc',
       month: '2026-02',
       staffName: 'Staff User',
       status: 'pending',
-      totalPoints: 2.5,
-      categoryLabel: 'Support Misc',
+      unitPoints: 0.1,
+      totalPoints: 0.2,
+      teamName: 'Blue Team',
     });
     expect(store.createAdjustment).toHaveBeenCalledTimes(1);
     expect(store.createAdjustment.mock.calls[0][0]).toMatchObject({
       category: 'support_misc',
       month: '2026-02',
       status: 'pending',
-      totalPoints: 2.5,
+      totalPoints: 0.2,
       createdBy: 'staff',
       updatedBy: 'staff',
     });
@@ -262,21 +267,22 @@ describe('server-v4 kpi adjustments route', () => {
         month: '2026-03',
         staffName: 'Staff User',
         quantity: 1,
-        unitPoints: 3,
+        note: 'Hỗ trợ ca đêm',
       });
 
     expect(autoApprovedCreateResponse.status).toBe(201);
     expect(autoApprovedCreateResponse.body.data).toMatchObject({
       status: 'approved',
-      totalPoints: 3,
+      totalPoints: 0.1,
     });
     expect(store.createAdjustment).toHaveBeenCalledTimes(2);
     expect(store.createAdjustment.mock.calls[1][0]).toMatchObject({
       status: 'approved',
       approvedBy: 'admin',
-      totalPoints: 3,
+      totalPoints: 0.1,
     });
 
+    // A3: PATCH không nhận status — muốn duyệt phải qua POST /:id/status.
     const patchResponse = await request(app)
       .patch(`/api/v4/kpi-adjustments/${createdId}`)
       .set(sessionHeaders('session-admin'))
@@ -288,14 +294,13 @@ describe('server-v4 kpi adjustments route', () => {
     expect(patchResponse.status).toBe(200);
     expect(patchResponse.body.data).toMatchObject({
       id: createdId,
-      status: 'approved',
-      categoryLabel: 'Support Misc',
+      status: 'pending',
+      note: 'Approved after review',
     });
     expect(store.updateAdjustment).toHaveBeenCalledTimes(1);
     expect(store.updateAdjustment.mock.calls[0][0]).toMatchObject({
       id: createdId,
-      status: 'approved',
-      approvedBy: 'admin',
+      status: 'pending',
       updatedBy: 'admin',
     });
   });
@@ -309,6 +314,23 @@ function sessionHeaders(sessionToken) {
     'X-CSRF-Token': TEST_CSRF_TOKEN,
   };
 }
+// kpi-adjustments-upgrade A3: ghi phiếu cần trang Tổ đội (chọn tổ, tên gọi khác) và tờ khai.
+// 'Staff User' ở Blue Team suốt mọi tháng để phiếu của staff luôn hợp lệ.
+const ROUTE_ROSTER = {
+  version: 1,
+  teams: [
+    { id: 't-blue', name: 'Blue Team', members: [ { id: 'm-staff', name: 'Staff User' } ] },
+  ],
+  memberships: [ { memberId: 'm-staff', teamId: 't-blue', from: null, to: null } ],
+};
+
+function slipReaderStubs() {
+  return {
+    teamsReader: { readTeamRoster: async () => ROUTE_ROSTER },
+    declarationsReader: { readDeclarationRows: async () => [] },
+  };
+}
+
 function createAdjustmentsStoreStub() {
   const records = new Map();
   let settings = {
@@ -385,7 +407,7 @@ function createAuthStore(accounts) {
   };
 }
 
-function createAccount({ username, role, name }) {
+function createAccount({ username, role, name, memberName = null }) {
   return {
     username,
     passwordHash: 'unused-for-route-tests',
@@ -393,7 +415,7 @@ function createAccount({ username, role, name }) {
     name,
     permissions: getPermissionTemplate(role),
     memberId: null,
-    memberName: null,
+    memberName,
     teamId: null,
     teamName: null,
     updatedAt: '2026-03-14T00:00:00.000Z',
@@ -436,7 +458,7 @@ function createStatefulAdjustmentsStore() {
 
 function buildLifecycleApp(store = createStatefulAdjustmentsStore()) {
   const authStore = createAuthStore([
-    createAccount({ username: 'staff', role: DEFAULT_ROLE, name: 'Staff User' }),
+    createAccount({ username: 'staff', role: DEFAULT_ROLE, name: 'Staff User', memberName: 'Staff User' }),
     createAccount({ username: 'lead', role: TEAM_LEAD_ROLE, name: 'Lead User' }),
   ]);
   const app = buildV4App({
@@ -447,12 +469,13 @@ function buildLifecycleApp(store = createStatefulAdjustmentsStore()) {
       adjustmentsReader: { readAdjustmentRows: async () => [] },
       adjustmentsStore: store,
       authStore,
+      ...slipReaderStubs(),
       dispose: async () => {},
     },
   });
   const createAs = async (username, body = {}) => {
     const response = await request(app).post('/api/v4/kpi-adjustments').set(sessionHeaders(`session-${username}`))
-      .send({ category: 'support_misc', month: '2026-11', quantity: 1, unitPoints: 2, note: 'Ghi chú gốc', ...body });
+      .send({ category: 'support_misc', month: '2026-11', quantity: 1, staffName: 'Staff User', note: 'Ghi chú gốc', ...body });
     expect(response.status).toBe(201);
     return response.body.data;
   };
@@ -522,7 +545,7 @@ describe('server-v4 kpi adjustments status and delete routes (v4-save-paths 5.7)
     expect(approve.status).toBe(200);
     const byCreator = await request(app).delete(`/api/v4/kpi-adjustments/${approved.id}`).set(sessionHeaders('session-staff'));
     expect(byCreator.status).toBe(403);
-    expect(byCreator.body.error).toMatchObject({ code: 'delete_forbidden', message: 'Bạn chỉ được xóa phiếu do mình tạo khi phiếu còn chờ duyệt.' });
+    expect(byCreator.body.error).toMatchObject({ code: 'delete_forbidden', message: 'Bạn chỉ được xóa phiếu do mình tạo khi phiếu còn chờ duyệt hoặc bị từ chối.' });
 
     const byLead = await request(app).delete(`/api/v4/kpi-adjustments/${approved.id}`).set(sessionHeaders('session-lead'));
     expect(byLead.status).toBe(200);

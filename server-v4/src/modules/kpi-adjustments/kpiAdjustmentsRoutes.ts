@@ -14,10 +14,18 @@ export function buildKpiAdjustmentsRouter(
   reader: AdjustmentAsyncReader,
   store?: KpiAdjustmentsStore,
   authStore?: AuthStore,
+  slipReaders?: {
+    teamsReader: { readTeamRoster(): Promise<unknown> };
+    declarationsReader: { readDeclarationRows(): Promise<unknown[]> };
+  },
 ): Router {
   const router = express.Router();
   const repository = new KpiAdjustmentsRepository(reader);
-  const service = new KpiAdjustmentsService(repository, store ?? createNoopKpiAdjustmentsStore());
+  const readers = {
+    readRoster: async () => (slipReaders ? slipReaders.teamsReader.readTeamRoster() : null),
+    readDeclarations: async () => (slipReaders ? slipReaders.declarationsReader.readDeclarationRows() : []),
+  };
+  const service = new KpiAdjustmentsService(repository, store ?? createNoopKpiAdjustmentsStore(), readers);
   const controller = new KpiAdjustmentsController(service, authStore);
 
   router.get('/__meta', (_req, res) => {

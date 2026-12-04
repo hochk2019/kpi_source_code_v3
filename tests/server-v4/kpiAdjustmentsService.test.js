@@ -2,26 +2,28 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { KpiAdjustmentsService } from '../../server-v4/src/modules/kpi-adjustments/kpiAdjustmentsService.ts';
 import { createDefaultAdjustmentSettings } from '../../server-v4/src/modules/kpi-adjustments/kpiAdjustmentsStore.ts';
+import { ROSTER, LEAD, MANAGER, STAFF_HA } from './helpers/slipFixtures.js';
 
 // v4-save-paths 5.6: đổi trạng thái riêng (KT-01), xóa mềm (QĐ-01, QĐ-02), chặn tự duyệt (QĐ-03), expectedVersion.
-const actor = (username, permissions) => ({
-  username, role: 'staff', name: username, permissions, memberId: null, memberName: null, teamId: null, teamName: null,
+// kpi-adjustments-upgrade A3: service ghi qua slipRules/slipPoints, body không còn status/teamName/unitPoints.
+const localActor = (username, permissions, memberName = null) => ({
+  username, role: 'staff', name: username, permissions, memberId: null, memberName, teamId: null, teamName: null,
 });
-const STAFF = actor('nv.lan', { adjustSubmit: true });
-const OTHER_STAFF = actor('nv.hoa', { adjustSubmit: true });
-const LEAD = actor('tp.minh', { adjustSubmit: true, adjustApprove: true });
+const STAFF = localActor('nv.lan', { adjustSubmit: true }, 'Đặng Thu Hà');
+const OTHER_STAFF = localActor('nv.hoa', { adjustSubmit: true }, 'Nguyễn Xuân Hòa');
 
 function seed(overrides = {}) {
   return {
-    id: 'adj-1', category: 'support_misc', month: '2026-11', status: 'pending', staffName: 'Lan', teamName: 'Team 1',
-    quantity: 1, unitPoints: 2, totalPoints: 2, references: [], note: 'Ghi chú gốc',
+    id: 'adj-1', category: 'support_misc', month: '2026-11', status: 'pending', staffName: 'Đặng Thu Hà', teamName: 'Team 1',
+    quantity: 1, unitPoints: 0.1, totalPoints: 0.1, references: [], note: 'Ghi chú gốc',
     createdAt: '2026-11-24T02:00:00.000Z', createdBy: 'nv.lan', updatedAt: '2026-11-24T02:00:00.000Z', updatedBy: 'nv.lan',
     history: [], version: 2, ...overrides,
   };
 }
 
-function createStore(initial = []) {
+function createStore(initial = [], settingsPatch = {}) {
   const rows = new Map(initial.map((row) => [row.id, structuredClone(row)]));
+  const settings = { ...createDefaultAdjustmentSettings(), ...settingsPatch };
   return {
     rows,
     readAdjustmentById: vi.fn(async (id) => {
@@ -44,12 +46,30 @@ function createStore(initial = []) {
       rows.set(input.id, { ...current, deletedAt: input.deletedAt, deletedBy: input.actor, version: input.expectedVersion + 1 });
       return { id: input.id, deletedAt: input.deletedAt, deletedBy: input.actor, version: input.expectedVersion + 1 };
     }),
-    readSettings: vi.fn(async () => createDefaultAdjustmentSettings()),
-    writeSettings: vi.fn(async (settings) => settings),
+    readSettings: vi.fn(async () => structuredClone(settings)),
+    writeSettings: vi.fn(async (next) => next),
   };
 }
 
-const createService = (store) => new KpiAdjustmentsService({ listAdjustments: async () => [] }, store);
+function createReaders(declarations = []) {
+  return {
+    readRoster: async () => ROSTER,
+    readDeclarations: async () => declarations,
+    now: () => new Date('2026-12-04T03:00:00Z'),
+  };
+}
+
+const createService = (store, declarations = []) =>
+  new KpiAdjustmentsService(
+    {
+      listAdjustments: async (filters = {}) => {
+        const rows = [...store.rows.values()].filter((row) => !row.deletedAt);
+        return filters.month ? rows.filter((row) => row.month === filters.month) : rows;
+      },
+    },
+    store,
+    createReaders(declarations),
+  );
 
 describe('KpiAdjustmentsService.changeStatus', () => {
   it('chặn người tạo tự duyệt, kể cả khác chữ hoa/thường', async () => {
@@ -99,7 +119,7 @@ describe('KpiAdjustmentsService.changeStatus', () => {
 });
 
 describe('KpiAdjustmentsService.deleteAdjustment', () => {
-  const FORBIDDEN = { statusCode: 403, code: 'delete_forbidden', message: 'Bạn chỉ được xóa phiếu do mình tạo khi phiếu còn chờ duyệt.' };
+  const FORBIDDEN = { statusCode: 403, code: 'delete_forbidden', message: 'Bạn chỉ được xóa phiếu do mình tạo khi phiếu còn chờ duyệt hoặc bị từ chối.' };
 
   it('người tạo xóa phiếu của mình khi còn chờ duyệt', async () => {
     const store = createStore([seed()]);
@@ -136,26 +156,226 @@ describe('KpiAdjustmentsService.deleteAdjustment', () => {
   });
 });
 
-describe('KpiAdjustmentsService tạo và sửa', () => {
+// === A3: S1 đến S17 của design 3.6 ===
+
+describe('A3 S1-S8: tạo phiếu qua luật mới', () => {
+  it("S1: LEAD tạo cancel_staff cho 'Hà bé': duyệt ngay, đúng người, lịch sử kép", async () => {
+    const store = createStore();
+    const result = await createService(store).createAdjustment(LEAD, {
+      optionKey: 'cancel_staff', month: '2026-11', staffName: 'Hà bé', references: ['106712345670'], note: 'Huỷ tờ khai sai',
+    });
+
+    expect(result).toMatchObject({
+      status: 'approved',
+      approvedBy: 'tp.minh',
+      createdBy: 'tp.minh',
+      staffName: 'Đặng Thu Hà',
+      teamName: 'Team 1',
+    });
+    expect(result.history.map((entry) => entry.action)).toEqual(['create', 'status.approved']);
+  });
+
+  it('S2: STAFF_HA tạo phiếu khi duyệt tự động tắt: chờ duyệt, lịch sử một dòng', async () => {
+    const store = createStore();
+    const result = await createService(store).createAdjustment(STAFF_HA, {
+      optionKey: 'support_misc', month: '2026-11', quantity: 1, note: 'Hỗ trợ xếp hàng cuối tuần',
+    });
+
+    expect(result).toMatchObject({ status: 'pending', createdBy: 'ha.dt', staffName: 'Đặng Thu Hà' });
+    expect(result.history.map((entry) => entry.action)).toEqual(['create']);
+  });
+
+  it("S3: STAFF_HA tạo phiếu khi duyệt tự động bật: duyệt ngay, người duyệt là ql.an, chi tiết 'Duyệt tự động'", async () => {
+    const store = createStore([], {
+      autoApprove: { enabled: true, note: null, updatedAt: '2026-12-01T00:00:00.000Z', updatedBy: 'ql.an' },
+    });
+    const result = await createService(store).createAdjustment(STAFF_HA, {
+      optionKey: 'support_misc', month: '2026-11', quantity: 1, note: 'Hỗ trợ xếp hàng cuối tuần',
+    });
+
+    expect(result).toMatchObject({ status: 'approved', approvedBy: 'ql.an' });
+    expect(result.history.at(-1)).toMatchObject({ action: 'status.approved', detail: 'Duyệt tự động' });
+  });
+
+  it('S4: body gửi status, unitPoints, teamName từ STAFF_HA: bị bỏ qua, máy chủ tự tính', async () => {
+    const store = createStore();
+    const result = await createService(store).createAdjustment(STAFF_HA, {
+      optionKey: 'support_misc', month: '2026-11', quantity: 1, note: 'Hỗ trợ xếp hàng',
+      status: 'approved', unitPoints: 50, teamName: 'X',
+    });
+
+    expect(result).toMatchObject({ status: 'pending', unitPoints: 0.1, teamName: 'Team 1' });
+    expect(result.approvedBy).toBeFalsy();
+  });
+
+  it('S5: LEAD chấm teamwork cho Hà hai lần trong 2026-11: lần hai 409 duplicate_grade', async () => {
+    const store = createStore();
+    const service = createService(store);
+    await service.createAdjustment(LEAD, { optionKey: 'teamwork', month: '2026-11', staffName: 'Hà bé', grade: 5 });
+
+    await expect(
+      service.createAdjustment(LEAD, { optionKey: 'teamwork', month: '2026-11', staffName: 'Hà bé', grade: 5 }),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'duplicate_grade' });
+  });
+
+  it('S6: như S5 nhưng phiếu đầu đã bị từ chối: lần hai được chấp nhận', async () => {
+    const store = createStore([
+      seed({ id: 'adj-grade', category: 'teamwork', staffName: 'Đặng Thu Hà', month: '2026-11', status: 'rejected' }),
+    ]);
+    const result = await createService(store).createAdjustment(LEAD, {
+      optionKey: 'teamwork', month: '2026-11', staffName: 'Hà bé', grade: 5,
+    });
+
+    expect(result).toMatchObject({ category: 'teamwork', status: 'approved' });
+  });
+
+  it('S7: tạo phiếu gắn tờ khai khớp dữ liệu: chụp công ty và MST', async () => {
+    const declarations = [
+      { so_tk: '106712345670', cong_ty: 'Công ty A', mst: '0106031470', date: '2026-11-05', nhan_vien: 'Đặng Thu Hà', deleted_at: null },
+    ];
+    const store = createStore();
+    const result = await createService(store, declarations).createAdjustment(LEAD, {
+      optionKey: 'cancel_staff', month: '2026-11', staffName: 'Hà bé', references: ['106712345670'], note: 'Huỷ tờ khai sai',
+    });
+
+    expect(result).toMatchObject({ companyName: 'Công ty A', taxCode: '0106031470' });
+  });
+
+  it('S8: tờ khai không có trong dữ liệu: vẫn tạo được, không có công ty', async () => {
+    const store = createStore();
+    const result = await createService(store).createAdjustment(LEAD, {
+      optionKey: 'cancel_staff', month: '2026-11', staffName: 'Hà bé', references: ['106712345670'], note: 'Huỷ tờ khai sai',
+    });
+
+    expect(result).toMatchObject({ status: 'approved' });
+    expect(result.companyName).toBeFalsy();
+  });
+
+  it('nhân viên chưa gắn hồ sơ Tổ đội tự tạo phiếu: 403 no_linked_member', async () => {
+    const store = createStore();
+    const noLink = localActor('nv.moi', { adjustSubmit: true }, null);
+    await expect(
+      createService(store).createAdjustment(noLink, { optionKey: 'support_misc', month: '2026-11', quantity: 1, note: 'x' }),
+    ).rejects.toMatchObject({ statusCode: 403, code: 'no_linked_member' });
+  });
+});
+
+describe('A3 S9-S14: sửa phiếu qua luật mới', () => {
+  it('S9: STAFF_HA sửa phiếu bị từ chối của mình, duyệt tự động tắt: về chờ duyệt, xoá dấu từ chối, phiên bản +1', async () => {
+    const store = createStore([
+      seed({
+        createdBy: 'ha.dt', status: 'rejected',
+        rejectedAt: '2026-11-25T01:00:00.000Z', rejectedBy: 'tp.minh',
+        history: [{ action: 'create', actor: 'ha.dt', detail: '', ts: '2026-11-24T02:00:00.000Z' }],
+      }),
+    ]);
+    const result = await createService(store).updateAdjustment(STAFF_HA, 'adj-1', { note: 'Ghi chú đã sửa' });
+
+    expect(result).toMatchObject({ status: 'pending', note: 'Ghi chú đã sửa', version: 3 });
+    expect(result.rejectedAt).toBeFalsy();
+    expect(result.rejectedBy).toBeFalsy();
+    expect(result.history.map((entry) => entry.action).slice(-2)).toEqual(['update', 'status.pending']);
+  });
+
+  it('S10: STAFF_HA sửa phiếu đã duyệt của mình: 403 edit_forbidden', async () => {
+    const store = createStore([seed({ createdBy: 'ha.dt', status: 'approved' })]);
+    await expect(
+      createService(store).updateAdjustment(STAFF_HA, 'adj-1', { note: 'x' }),
+    ).rejects.toMatchObject({ statusCode: 403, code: 'edit_forbidden' });
+    expect(store.updateAdjustment).not.toHaveBeenCalled();
+  });
+
+  it('S11: STAFF_HA sửa phiếu do người khác tạo: 403 edit_forbidden', async () => {
+    const store = createStore([seed({ createdBy: 'hoa.nx' })]);
+    await expect(
+      createService(store).updateAdjustment(STAFF_HA, 'adj-1', { note: 'x' }),
+    ).rejects.toMatchObject({ statusCode: 403, code: 'edit_forbidden' });
+    expect(store.updateAdjustment).not.toHaveBeenCalled();
+  });
+
+  it('S12: LEAD sửa phiếu bị từ chối: thành đã duyệt, người duyệt là LEAD', async () => {
+    const store = createStore([
+      seed({
+        createdBy: 'ha.dt', status: 'rejected',
+        rejectedAt: '2026-11-25T01:00:00.000Z', rejectedBy: 'ql.an',
+      }),
+    ]);
+    const result = await createService(store).updateAdjustment(LEAD, 'adj-1', { note: 'Ghi chú mới' });
+
+    expect(result).toMatchObject({ status: 'approved', approvedBy: 'tp.minh' });
+    expect(result.rejectedAt).toBeFalsy();
+    expect(result.rejectedBy).toBeFalsy();
+  });
+
+  it('S13: LEAD sửa phiếu đã duyệt (đổi số lượng): vẫn đã duyệt, ngày duyệt không đổi, điểm tính lại', async () => {
+    const approvedAt = '2026-11-24T02:30:00.000Z';
+    const store = createStore([
+      seed({ createdBy: 'tp.minh', status: 'approved', approvedAt, approvedBy: 'tp.minh' }),
+    ]);
+    const result = await createService(store).updateAdjustment(LEAD, 'adj-1', { quantity: 3 });
+
+    expect(result).toMatchObject({ status: 'approved', quantity: 3, totalPoints: 0.3 });
+    expect(result.approvedAt).toBe(approvedAt);
+  });
+
+  it('S14: sửa với phiên bản cũ: 409 version_conflict và không ghi', async () => {
+    const store = createStore([seed({ createdBy: 'ha.dt' })]);
+    await expect(
+      createService(store).updateAdjustment(STAFF_HA, 'adj-1', { note: 'x', expectedVersion: 1 }),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'version_conflict' });
+    expect(store.updateAdjustment).not.toHaveBeenCalled();
+  });
+
+  it('sửa phiếu không gửi tháng hay nhân viên: giữ nguyên giá trị cũ của phiếu', async () => {
+    const store = createStore([seed({ createdBy: 'ha.dt' })]);
+    const result = await createService(store).updateAdjustment(STAFF_HA, 'adj-1', { note: 'Chỉ sửa ghi chú' });
+
+    expect(result).toMatchObject({ month: '2026-11', staffName: 'Đặng Thu Hà', teamName: 'Team 1', note: 'Chỉ sửa ghi chú' });
+  });
+});
+
+describe('A3 S15-S17: duyệt, từ chối, xoá qua luật mới', () => {
+  it('S15: từ chối với lý do trắng: 400 reason_required và không ghi', async () => {
+    const store = createStore([seed()]);
+    await expect(
+      createService(store).changeStatus(LEAD, 'adj-1', { status: 'rejected', reason: '  ' }),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'reason_required' });
+    expect(store.updateAdjustment).not.toHaveBeenCalled();
+  });
+
+  it('S16: STAFF_HA xoá được phiếu bị từ chối của mình', async () => {
+    const store = createStore([seed({ createdBy: 'ha.dt', status: 'rejected' })]);
+    await expect(createService(store).deleteAdjustment(STAFF_HA, 'adj-1', {})).resolves.toMatchObject({
+      id: 'adj-1', deletedBy: 'ha.dt',
+    });
+  });
+
+  it('S17: STAFF_HA xoá phiếu đã duyệt của mình: 403 delete_forbidden', async () => {
+    const store = createStore([seed({ createdBy: 'ha.dt', status: 'approved' })]);
+    await expect(createService(store).deleteAdjustment(STAFF_HA, 'adj-1', {})).rejects.toMatchObject({
+      statusCode: 403, code: 'delete_forbidden',
+    });
+    expect(store.softDeleteAdjustment).not.toHaveBeenCalled();
+  });
+});
+
+describe('KpiAdjustmentsService tạo và sửa (hành vi cũ còn giữ)', () => {
   it('tạo phiếu lưu người tạo', async () => {
     const store = createStore();
-    const result = await createService(store).createAdjustment(STAFF, { category: 'support_misc', month: '2026-11', quantity: 1, unitPoints: 2 });
+    const result = await createService(store).createAdjustment(STAFF, {
+      optionKey: 'support_misc', month: '2026-11', quantity: 1, note: 'Hỗ trợ xếp hàng',
+    });
     expect(result).toMatchObject({ createdBy: 'nv.lan', updatedBy: 'nv.lan', status: 'pending', version: 1 });
     expect(store.createAdjustment.mock.calls[0][0].history[0]).toMatchObject({ action: 'create', actor: 'nv.lan' });
     expect(store.createAdjustment.mock.calls[0][0].history[0].ts).toBeTruthy();
   });
 
   it('người duyệt sửa phiếu đã duyệt của chính mình (trạng thái không đổi) không bị chặn', async () => {
-    const store = createStore([seed({ status: 'approved', createdBy: 'tp.minh', approvedBy: 'tp.hoa', approvedAt: '2026-11-24T02:30:00.000Z' })]);
+    const store = createStore([seed({
+      status: 'approved', createdBy: 'tp.minh', approvedBy: 'tp.hoa', approvedAt: '2026-11-24T02:30:00.000Z',
+    })]);
     const result = await createService(store).updateAdjustment(LEAD, 'adj-1', { status: 'approved', note: 'Sửa ghi chú' });
     expect(result).toMatchObject({ status: 'approved', note: 'Sửa ghi chú', version: 3, createdBy: 'tp.minh' });
-  });
-
-  it('PATCH đổi sang duyệt phiếu do mình tạo vẫn bị chặn', async () => {
-    const store = createStore([seed({ createdBy: 'tp.minh' })]);
-    await expect(createService(store).updateAdjustment(LEAD, 'adj-1', { status: 'approved' })).rejects.toMatchObject({
-      statusCode: 403, message: 'Bạn không thể tự duyệt điểm KPI do mình tạo.',
-    });
   });
 
   it('PATCH với expectedVersion cũ: 409', async () => {
@@ -166,11 +386,12 @@ describe('KpiAdjustmentsService tạo và sửa', () => {
     expect(store.updateAdjustment).not.toHaveBeenCalled();
   });
 
-  it('PATCH từ chối không lấy ghi chú làm lý do từ chối', async () => {
+  it('body status bị bỏ qua khi sửa: phiếu chờ duyệt vẫn chờ duyệt, không có bản ghi từ chối', async () => {
     const store = createStore([seed()]);
-    const result = await createService(store).updateAdjustment(LEAD, 'adj-1', { status: 'rejected', note: 'Ghi chú mới' });
+    const result = await createService(store).updateAdjustment(STAFF, 'adj-1', { status: 'rejected', note: 'Ghi chú mới' });
+    expect(result.status).toBe('pending');
     expect(result.note).toBe('Ghi chú mới');
-    expect(result.history.find((entry) => entry.action === 'status.rejected').detail).toBe('');
+    expect(result.history.find((entry) => entry.action === 'status.rejected')).toBeUndefined();
   });
 });
 
@@ -186,16 +407,18 @@ describe('KpiAdjustmentsService kiểm loại điểm (lỗi có sẵn, lộ ra 
   };
 
   it('nhận loại điểm hợp lệ dù cài đặt chưa có mục cho loại đó', async () => {
-    const result = await createService(withSettings()).createAdjustment(STAFF, { category: 'license_support', month: '2026-11', quantity: 2, unitPoints: 1 });
-    expect(result).toMatchObject({ category: 'license_support', totalPoints: 2 });
+    const result = await createService(withSettings()).createAdjustment(STAFF, {
+      optionKey: 'support_misc', month: '2026-11', quantity: 1, note: 'Hỗ trợ xếp hàng',
+    });
+    expect(result).toMatchObject({ category: 'support_misc' });
   });
 
   it('vẫn từ chối loại điểm không tồn tại', async () => {
     await expect(
-      createService(withSettings()).createAdjustment(STAFF, { category: 'loai_khong_co', month: '2026-11' }),
-    ).rejects.toMatchObject({ statusCode: 400, code: 'invalid_request', message: 'Loại điểm KPI "loai_khong_co" không hợp lệ.' });
+      createService(withSettings()).createAdjustment(STAFF, { optionKey: 'loai_khong_co', month: '2026-11' }),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'invalid_type', message: 'Loại phiếu không hợp lệ.' });
     await expect(
       createService(createStore()).createAdjustment(STAFF, { category: 'loai_khong_co', month: '2026-11' }),
-    ).rejects.toMatchObject({ statusCode: 400, code: 'invalid_request' });
+    ).rejects.toMatchObject({ statusCode: 400, code: 'invalid_type' });
   });
 });

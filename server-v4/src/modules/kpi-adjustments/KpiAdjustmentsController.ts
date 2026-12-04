@@ -24,27 +24,21 @@ const listKpiAdjustmentsQuerySchema = z.object({
   ),
 });
 
+// Body của POST / và PATCH /:id là SlipIntent (design mục 4): client chỉ gửi ý định.
+// status, teamName, unitPoints, extraUnitPoints, mode, companyName, taxCode không còn trong
+// schema nên bị zod loại bỏ — máy chủ là nơi duy nhất tính các trường đó.
 const adjustmentBodySchema = z.object({
-  category: z.string().trim().min(1).optional(),
-  month: z
-    .string()
-    .trim()
-    .regex(/^\d{4}-\d{2}$/, 'month must be in YYYY-MM format')
-    .optional(),
-  status: z.enum(['pending', 'approved', 'rejected']).optional(),
-  staffName: z.string().trim().optional(),
-  teamName: z.string().trim().optional(),
-  quantity: z.coerce.number().finite().optional(),
-  unitPoints: z.coerce.number().finite().optional(),
-  extraQuantity: z.coerce.number().finite().nullable().optional(),
-  extraUnitPoints: z.coerce.number().finite().nullable().optional(),
-  totalPoints: z.coerce.number().finite().optional(),
-  note: z.string().trim().optional(),
-  mode: z.string().trim().optional(),
+  optionKey: z.string().trim().optional(),
+  category: z.string().trim().optional(),
   licenseCode: z.string().trim().optional(),
-  companyName: z.string().trim().optional(),
-  taxCode: z.string().trim().optional(),
-  references: z.array(z.string().trim()).optional(),
+  month: z.string().trim().optional(),
+  staffName: z.string().trim().optional(),
+  note: z.string().trim().optional(),
+  quantity: z.coerce.number().finite().optional(),
+  grade: z.coerce.number().finite().optional(),
+  extraQuantity: z.coerce.number().finite().optional(),
+  totalPoints: z.coerce.number().finite().optional(),
+  references: z.array(z.string()).optional(),
   expectedVersion: z.coerce.number().int().positive().optional(),
 });
 

@@ -4,7 +4,53 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-04 - A2 xong: slipRules.ts (bead cng-ojm6.2, commit dien sau khi commit)
+## 2026-12-04 - A3 xong: service ghi qua luat (bead cng-ojm6.3, commit dien sau khi commit)
+
+- Done: `kpiAdjustmentsService.ts` viet lai theo design 3.5 — constructor them tham so thu ba
+  `readers` ({readRoster, readDeclarations, now?}); `createAdjustment` 7 buoc (resolveSlipFields,
+  duplicate_grade cho loai cham diem, decideSlipStatus, chup cong ty/MST tu to khai dau tien,
+  ban ghi do may chu tinh hoan toan); `updateAdjustment` merge ban va + cua so cho phep cua 3.4;
+  `changeStatus` them reason_required; `deleteAdjustment` qua slipCapabilities.
+  `buildKpiAdjustmentsRouter` them tham so teamsReader/declarationsReader, `build-v4-app.ts` noi
+  day that. Controller: zod body thay theo design muc 4 (chi con intent; status/teamName/
+  unitPoints/extraUnitPoints/mode/companyName/taxCode bi zod loai bo).
+- Caller list (task buoc 1): `new KpiAdjustmentsService` — kpiAdjustmentsRoutes.ts (san pham),
+  tests/server-v4/kpiAdjustmentsService.test.js, tests/server-v4/kpiAdjustmentsLifecycle.property.test.js.
+  `buildKpiAdjustmentsRouter` — server-v4/src/app/build-v4-app.ts (duy nhat). Bon phuong thuc
+  service chi goi tu KpiAdjustmentsController.ts; ngoai ra qua HTTP trong
+  postgresKpiAdjustmentsRoute.test.js va v4SavePaths.preservation.test.js. Tat ca da cap nhat.
+- Test viet lai (design 3.6 doan cuoi), kem ly do:
+  - 'tạo phiếu lưu người tạo' -> S2/S4: spec khong con tin status/unitPoints/teamName tu client.
+  - 'người duyệt sửa phiếu đã duyệt của chính mình' -> S13: them ky vong approvedAt khong nhuc dich.
+  - 'PATCH đổi sang duyệt phiếu do mình tạo vẫn bị chặn' -> bo: body khong con truong status,
+    doi trang thai chi qua POST /:id/status.
+  - 'PATCH với expectedVersion cũ: 409' -> giu nguyen thanh S14.
+  - 'PATCH từ chối không lấy ghi chú làm lý do từ chối' -> bo: PATCH khong bao gio doi trang thai.
+  - describe 'kiểm loại điểm' (2 test) -> thay: ma loi moi invalid_type/'Loại phiếu không hợp lệ.'
+    theo design 3.2 dong 1-2.
+  - tu choi khong ly do: them S15 reason_required (design 3.4); cau xoa them 'hoặc bị từ chối',
+    xoa phieu bi tu choi cua minh duoc phep (S16) — bang 3.4.
+  - property test: actor staff/staff2 gan memberName (nhan vien phai co ho so Tong doi), intent
+    tao co optionKey + staffName theo nguoi + note khong rong (luat 3.2); bat bien xoa mo rong
+    cho phieu bi tu choi cua minh (3.4).
+  - postgresKpiAdjustmentsRoute.test.js: persistence noi teamsReader/declarationsReader stub,
+    staff gan memberName; ky vong diem tu client (2.5/3) thanh diem may chu tinh (0.2/0.1);
+    PATCH status bi loai bo, nguoi duyet sua phieu cho duyet thi trang thai giu nguyen (3.3);
+    createAs them staffName (nguoi duyet tao phai chi ro nhan vien).
+  - v4SavePaths.preservation.test.js PR-S6/PR-S7: noi readers + memberName + note bat buoc;
+    unitPoints client bi bo qua nen tooLarge thanh phieu hop le; invalid_request -> invalid_total
+    voi cau cua design 3.2 dong 13.
+- Verify: sau file vitest -> Tests 59 passed (59), 6 files passed. `pnpm run typecheck:server-v4`
+  -> sach. `pnpm run typecheck:frontend` -> sach. `pnpm run lint:server-v4` -> sach.
+  `pnpm test:safe:server` -> Tong server: PASS, file 165 pass 0 fail, test 1724 pass 0 fail 1 skip.
+- Decisions: nguoi duyet sua phieu cho duyet qua API van duoc phep (ghi chu cua 3.4); tu choi sua
+  chi ap cho viewerKindOf submitter, vai khac rot xuong validate 403. slipCapabilities nhan
+  createdBy?: string vi phieu cu co the thieu. Chup cong ty chi giu gia tri cu khi body khong gui
+  references va phieu von khong co (dung van 3.5). Router phong thu: thieu slipReaders thi roster
+  null/khai bao rong (truong hop noop store).
+- Next: task A4.
+
+## 2026-12-04 - A2 xong: slipRules.ts (bead cng-ojm6.2, commit 94cc6f4)
 
 - Done: `server-v4/src/modules/kpi-adjustments/slipRules.ts` thuan (viewerKindOf, resolveSlipFields
   theo dung thu tu kiem tra cua design 3.2, decideSlipStatus theo bang 3.3, slipCapabilities theo

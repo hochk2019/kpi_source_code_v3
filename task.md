@@ -931,7 +931,7 @@
 
 ## Active Slice
 
--- Bead: cng-7ft6.6 (P2) — ui-refresh-2026 Pha 1 den 4. Task 3.4 To doi da xong qua spec team-roster-upgrade (epic cng-2kqj dong 2026-12-04). Tiep theo task 3.6 Diem cong tru khi Lan cho bat dau.
+-- Bead: cng-ojm6 (P2) — spec kpi-adjustments-upgrade dang thuc thi. A1, A2, A3 xong (A3 commit moi nhat). Tiep theo A4 read side: GET /page, GET /inbox, read guard.
 -- Title: ui-refresh-2026 — sau team-roster-upgrade, tiep theo 3.6
 -- Status: team-roster-upgrade xong 23/23, D3 cong cuoi xanh. Go-live cho Lan: bead cng-bi6i (ap migration 020, deploy).
 -- Last updated: 2026-12-04 (D3)

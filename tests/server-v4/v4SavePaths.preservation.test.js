@@ -163,13 +163,20 @@ describe('PR-S đường đọc Postgres giữ định dạng (mức máy chủ)
 describe('PR-S Điểm KPI +/- qua route (mức máy chủ)', () => {
   const SESSIONS = { 'session-staff': 'staff', 'session-admin': 'admin' };
   const ACCOUNTS = [
-    { username: 'staff', role: DEFAULT_ROLE, name: 'Staff User' },
+    { username: 'staff', role: DEFAULT_ROLE, name: 'Staff User', memberName: 'Staff User' },
     { username: 'tp.minh', role: TEAM_LEAD_ROLE, name: 'Trưởng phòng Minh' },
     { username: 'admin', role: ADMIN_ROLE, name: 'Admin User' },
   ].map((account) => ({
     ...account, passwordHash: 'unused', permissions: getPermissionTemplate(account.role),
-    memberId: null, memberName: null, teamId: null, teamName: null, updatedAt: '2026-11-01T00:00:00.000Z',
+    memberId: null, memberName: account.memberName ?? null, teamId: null, teamName: null, updatedAt: '2026-11-01T00:00:00.000Z',
   }));
+
+  // kpi-adjustments-upgrade A3: ghi phieu can trang Tong doi (chon to, ten goi khac) va to khai.
+  const PRS_ROSTER = {
+    version: 1,
+    teams: [ { id: 't-blue', name: 'Blue Team', members: [ { id: 'm-staff', name: 'Staff User' } ] } ],
+    memberships: [ { memberId: 'm-staff', teamId: 't-blue', from: null, to: null } ],
+  };
 
   function createApp({ autoApprove }) {
     const records = new Map();
@@ -191,7 +198,13 @@ describe('PR-S Điểm KPI +/- qua route (mức máy chủ)', () => {
     };
     const app = buildV4App({
       modules: [kpiAdjustmentsModule],
-      persistence: { mode: 'postgres', sourceKind: 'relational-store', adjustmentsReader: { readAdjustmentRows: async () => [] }, adjustmentsStore: store, authStore, dispose: async () => {} },
+      persistence: {
+        mode: 'postgres', sourceKind: 'relational-store',
+        adjustmentsReader: { readAdjustmentRows: async () => [] }, adjustmentsStore: store, authStore,
+        teamsReader: { readTeamRoster: async () => PRS_ROSTER },
+        declarationsReader: { readDeclarationRows: async () => [] },
+        dispose: async () => {},
+      },
     });
     const post = (session, body) =>
       request(app).post('/api/v4/kpi-adjustments')
@@ -203,12 +216,12 @@ describe('PR-S Điểm KPI +/- qua route (mức máy chủ)', () => {
   it('PR-S6 duyệt tự động bật: phiếu của nhân viên được duyệt, người duyệt là người bật (3.5)', async () => {
     const { post, store } = createApp({ autoApprove: { enabled: true, note: null, updatedAt: '2026-11-20T00:00:00.000Z', updatedBy: 'tp.minh' } });
 
-    const response = await post('session-staff', { category: 'support_misc', month: '2026-11', staffName: 'Staff User', quantity: 1, unitPoints: 3 });
+    const response = await post('session-staff', { category: 'support_misc', month: '2026-11', staffName: 'Staff User', quantity: 1, note: 'Hỗ trợ xếp hàng' });
 
-    // Quan sát (HEAD e3e5e05): 201; status 'approved', approvedBy 'tp.minh', createdBy 'staff';
-    // lịch sử [create bởi staff, status.approved bởi tp.minh với chi tiết "Duyệt tự động"].
+    // kpi-adjustments-upgrade A3: unitPoints client gửi bị bỏ qua, máy chủ tính 1 x 0,1 = 0,1;
+    // phần còn lại giữ nguyên: approved, approvedBy 'tp.minh', chi tiết "Duyệt tự động".
     expect(response.status).toBe(201);
-    expect(response.body.data).toMatchObject({ status: 'approved', approvedBy: 'tp.minh', createdBy: 'staff', totalPoints: 3 });
+    expect(response.body.data).toMatchObject({ status: 'approved', approvedBy: 'tp.minh', createdBy: 'staff', totalPoints: 0.1 });
     const autoEntry = response.body.data.history.find((entry) => entry.action === 'status.approved');
     expect(autoEntry).toMatchObject({ actor: 'tp.minh' });
     expect(autoEntry.detail.startsWith('Duyệt tự động')).toBe(true);
@@ -218,17 +231,19 @@ describe('PR-S Điểm KPI +/- qua route (mức máy chủ)', () => {
   it('PR-S7 giới hạn tổng điểm và quyền ghi đè tổng điểm (3.6)', async () => {
     const { post } = createApp({ autoApprove: { enabled: false, note: null, updatedAt: null, updatedBy: null } });
 
-    const tooLarge = await post('session-staff', { category: 'support_misc', month: '2026-11', staffName: 'Staff User', quantity: 1, unitPoints: 10001 });
-    const overrideIgnored = await post('session-staff', { category: 'support_misc', month: '2026-11', staffName: 'Staff User', quantity: 2, unitPoints: 1.25, totalPoints: 999 });
-    const adminOverride = await post('session-admin', { category: 'support_misc', month: '2026-11', staffName: 'Staff User', quantity: 2, unitPoints: 1.25, totalPoints: 7 });
-    const adminTooLarge = await post('session-admin', { category: 'support_misc', month: '2026-11', staffName: 'Staff User', quantity: 1, unitPoints: 1, totalPoints: -10001 });
+    const tooLarge = await post('session-staff', { category: 'support_misc', month: '2026-11', staffName: 'Staff User', quantity: 1, unitPoints: 10001, note: 'Hỗ trợ' });
+    const overrideIgnored = await post('session-staff', { category: 'support_misc', month: '2026-11', staffName: 'Staff User', quantity: 2, totalPoints: 999, note: 'Hỗ trợ' });
+    const adminOverride = await post('session-admin', { category: 'support_misc', month: '2026-11', staffName: 'Staff User', quantity: 2, totalPoints: 7, note: 'Hỗ trợ' });
+    const adminTooLarge = await post('session-admin', { category: 'support_misc', month: '2026-11', staffName: 'Staff User', quantity: 1, totalPoints: -10001, note: 'Hỗ trợ' });
 
-    // Quan sát (HEAD e3e5e05): tổng = số lượng × điểm đơn vị (+ thêm); ngoài -10000..10000 trả 400 invalid_request;
-    // totalPoints gửi lên chỉ được dùng khi có adjustOverridePoints (staff: 2 × 1,25 = 2,5; admin: 7).
-    const LIMIT_ERROR = { code: 'invalid_request', message: 'Tổng điểm KPI bổ sung phải trong khoảng -10000 đến 10000.' };
-    expect([tooLarge.status, tooLarge.body.error]).toEqual([400, LIMIT_ERROR]);
+    // kpi-adjustments-upgrade A3: unitPoints client gửi bị bỏ qua — staff không thể tự đẩy điểm
+    // qua giới hạn nữa, nên tooLarge giờ là phiếu hợp lệ với điểm danh mục (1 x 0,1).
+    // totalPoints gửi lên chỉ được dùng khi có adjustOverridePoints: staff bị bỏ qua (2 x 0,1 = 0,2),
+    // admin được nhận (7); ngoài -10000..10000 trả 400 invalid_total theo design 3.2 dòng 13.
+    const LIMIT_ERROR = { code: 'invalid_total', message: 'Tổng điểm phải trong khoảng -10000 đến 10000.' };
+    expect([tooLarge.status, tooLarge.body.data.totalPoints]).toEqual([201, 0.1]);
     expect([adminTooLarge.status, adminTooLarge.body.error]).toEqual([400, LIMIT_ERROR]);
-    expect([overrideIgnored.status, overrideIgnored.body.data.totalPoints]).toEqual([201, 2.5]);
+    expect([overrideIgnored.status, overrideIgnored.body.data.totalPoints]).toEqual([201, 0.2]);
     expect([adminOverride.status, adminOverride.body.data.totalPoints]).toEqual([201, 7]);
   });
 });

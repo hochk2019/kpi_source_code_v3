@@ -7,7 +7,6 @@ import {
   type KpiAdjustmentFilters,
   type KpiAdjustmentRecord,
   type KpiAdjustmentSummary,
-  type KpiAdjustmentStatus,
 } from './KpiAdjustmentsRepository.js';
 import {
   cloneAdjustmentSettings,
@@ -18,13 +17,25 @@ import {
   type KpiAdjustmentsStore,
 } from './kpiAdjustmentsStore.js';
 import { toUsernameKey } from '../auth/authShared.js';
-import { KPI_ADJUSTMENT_CATEGORY_CONFIG } from '../../../../packages/domain/src/kpiAdjustments.js';
 import {
   buildDeleteHistoryEntry,
   buildStatusChangeRecord,
   createAdjustmentHistoryEntry,
   withHistoryTs,
 } from './kpiAdjustmentStatusChange.js';
+import {
+  decideSlipStatus,
+  declarationFacts,
+  resolveSlipFields,
+  sameDeclaration,
+  slipCapabilities,
+  viewerKindOf,
+  type SlipIntent,
+} from './slipRules.js';
+import { findSlipOption, GRADE_CATEGORIES } from '../../../../packages/domain/src/slipPoints.js';
+import { buildTeamTimeline } from '../../../../packages/domain/src/teamTimeline.js';
+import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
+import { normalizeName } from '../../../../packages/domain/src/reportingLegacySupport.js';
 
 export type KpiAdjustmentsListQuery = KpiAdjustmentFilters & {
   limit?: number;
@@ -39,10 +50,19 @@ export type KpiAdjustmentsListResponse = {
 export { KpiAdjustmentsHttpError } from './kpiAdjustmentsHttpError.js';
 import { KpiAdjustmentsHttpError } from './kpiAdjustmentsHttpError.js';
 
+// Nguồn đọc phục vụ luật ghi phiếu (design 3.5): trang Tổ đội, tờ khai và đồng hồ.
+// Test tiêm đồng hồ cố định qua now().
+export type SlipReaders = {
+  readRoster(): Promise<unknown>;
+  readDeclarations(): Promise<unknown[]>;
+  now?(): Date;
+};
+
 export class KpiAdjustmentsService {
   constructor(
     private readonly repository: KpiAdjustmentsRepository,
     private readonly store: KpiAdjustmentsStore,
+    private readonly readers: SlipReaders,
   ) {}
 
   async listAdjustments(query: KpiAdjustmentsListQuery = {}): Promise<KpiAdjustmentsListResponse> {
@@ -71,20 +91,115 @@ export class KpiAdjustmentsService {
     return this.store.writeSettings(next);
   }
 
+  private now(): Date {
+    return this.readers.now ? this.readers.now() : new Date();
+  }
+
+  private async ruleContext(actor: KpiAdjustmentActor) {
+    const settings = await this.store.readSettings();
+    const timeline = buildTeamTimeline(await this.readers.readRoster());
+    const today = vietnamYmd(this.now());
+    return { actor, settings, timeline, today };
+  }
+
+  // Bước 3 của design 3.5: phiếu chấm điểm — một người, một tháng, một loại chỉ một phiếu sống.
+  private async assertNoDuplicateGrade(fields: { optionKey: string; category: string; month: string; staffName: string }, skipId?: string) {
+    if (!GRADE_CATEGORIES.includes(fields.category)) return;
+    const rows = await this.repository.listAdjustments({ month: fields.month });
+    const duplicated = rows.some(
+      (row) =>
+        row.id !== skipId &&
+        row.category === fields.category &&
+        row.status !== 'rejected' &&
+        normalizeName(row.staffName) === normalizeName(fields.staffName),
+    );
+    if (duplicated) {
+      const option = findSlipOption(fields.optionKey);
+      const fullLabel = option?.fullLabel ?? fields.category;
+      const [year, month] = fields.month.split('-');
+      throw new KpiAdjustmentsHttpError(
+        409,
+        'duplicate_grade',
+        `${fields.staffName} đã có phiếu "${fullLabel}" của tháng ${month}/${year}. Mở phiếu đó để sửa.`,
+      );
+    }
+  }
+
+  // Bước 5 của design 3.5: chụp công ty và MST từ tờ khai đầu tiên khớp references[0].
+  private async snapshotCompany(references: string[]): Promise<{ companyName?: string; taxCode?: string }> {
+    if (!references.length) return {};
+    const rows = await this.readers.readDeclarations();
+    for (const raw of rows) {
+      if (!raw || typeof raw !== 'object') continue;
+      const facts = declarationFacts(raw as Record<string, unknown>);
+      if (facts.deleted || !facts.soTk) continue;
+      if (sameDeclaration(facts.soTk, references[0])) {
+        return {
+          companyName: facts.company || undefined,
+          taxCode: facts.mst || undefined,
+        };
+      }
+    }
+    return {};
+  }
+
   async createAdjustment(
     actor: KpiAdjustmentActor,
     payload: Record<string, unknown>,
   ): Promise<KpiAdjustmentRecord> {
-    this.requireSubmitter(actor);
-    const settings = await this.store.readSettings();
-    const now = new Date();
-    const record = buildStoredRecord({
-      input: payload,
-      current: null,
-      settings,
-      actor,
-      now,
+    const ctx = await this.ruleContext(actor);
+    const fields = resolveSlipFields(payload as SlipIntent, ctx);
+    await this.assertNoDuplicateGrade(fields);
+
+    const kind = viewerKindOf(actor);
+    const decision = decideSlipStatus({
+      kind: kind === 'approver' ? 'approver' : 'submitter',
+      isCreate: true,
+      currentStatus: null,
+      actorUsername: actor.username,
+      autoApprove: ctx.settings.autoApprove,
     });
+
+    const company = await this.snapshotCompany(fields.references);
+    const nowIso = this.now().toISOString();
+    const history = [
+      createAdjustmentHistoryEntry({ action: 'create', actor: actor.username, detail: fields.note }),
+    ];
+    if (decision.status === 'approved') {
+      history.push(
+        createAdjustmentHistoryEntry({ action: 'status.approved', actor: decision.statusActor, detail: decision.statusDetail }),
+      );
+    }
+
+    const record: KpiAdjustmentStoredRecord = {
+      id: randomUUID(),
+      category: fields.category,
+      month: fields.month,
+      status: decision.status,
+      staffName: fields.staffName,
+      teamName: fields.teamName,
+      quantity: fields.quantity,
+      unitPoints: fields.unitPoints,
+      totalPoints: fields.totalPoints,
+      references: fields.references,
+      note: fields.note,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      history,
+      mode: fields.mode,
+      licenseCode: fields.licenseCode,
+      companyName: company.companyName,
+      taxCode: company.taxCode,
+      extraQuantity: fields.extraQuantity,
+      extraUnitPoints: fields.extraUnitPoints,
+      createdBy: actor.username,
+      updatedBy: actor.username,
+      approvedAt: decision.status === 'approved' ? nowIso : undefined,
+      approvedBy: decision.status === 'approved' ? decision.statusActor : undefined,
+      rejectedAt: undefined,
+      rejectedBy: undefined,
+      version: 1,
+    } as KpiAdjustmentStoredRecord;
 
     const stored = await this.store.createAdjustment(record);
     return toOutputRecord(stored);
@@ -95,7 +210,6 @@ export class KpiAdjustmentsService {
     adjustmentId: string,
     payload: Record<string, unknown>,
   ): Promise<KpiAdjustmentRecord> {
-    this.requireSubmitter(actor);
     const normalizedId = `${adjustmentId ?? ''}`.trim();
     if (!normalizedId) {
       throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Thiếu mã điểm KPI bổ sung cần cập nhật.');
@@ -107,25 +221,100 @@ export class KpiAdjustmentsService {
     }
 
     assertExpectedVersion(current, payload.expectedVersion);
-    const requestedStatus = normalizeStatus(payload.status);
-    // QĐ-03: chặn tự duyệt chỉ khi trạng thái ĐỔI sang duyệt/từ chối.
-    if (
-      (requestedStatus === 'approved' || requestedStatus === 'rejected') &&
-      requestedStatus !== current.status &&
-      isSameUser(current.createdBy, actor.username)
-    ) {
-      throw new KpiAdjustmentsHttpError(403, 'forbidden', 'Bạn không thể tự duyệt điểm KPI do mình tạo.');
+
+    // Từ chối theo bảng 3.4. Người duyệt được sửa mọi phiếu qua API (kể cả chờ duyệt,
+    // xem ghi chú ở 3.4); người đề xuất chỉ sửa phiếu của mình khi còn chờ duyệt hoặc bị từ chối.
+    const kind = viewerKindOf(actor);
+    if (kind === 'submitter') {
+      const own = isSameUser(current.createdBy, actor.username);
+      if (!own) {
+        throw new KpiAdjustmentsHttpError(403, 'edit_forbidden', 'Bạn chỉ được sửa phiếu do mình tạo.');
+      }
+      if (current.status === 'approved') {
+        throw new KpiAdjustmentsHttpError(403, 'edit_forbidden', 'Phiếu đã duyệt chỉ người duyệt mới sửa được.');
+      }
     }
 
-    const settings = await this.store.readSettings();
-    const now = new Date();
-    const record = buildStoredRecord({
-      input: payload,
-      current,
-      settings,
-      actor,
-      now,
+    // Body là bản vá: trường không gửi giữ giá trị hiện có của phiếu.
+    const intent: SlipIntent = {
+      optionKey: payload.optionKey as string | undefined,
+      category: (payload.category ?? current.category) as string | undefined,
+      licenseCode: (payload.licenseCode ?? current.licenseCode) as string | undefined,
+      month: (payload.month ?? current.month) as string | undefined,
+      staffName: (payload.staffName ?? current.staffName) as string | undefined,
+      quantity: (payload.quantity ?? current.quantity) as number | undefined,
+      grade: payload.grade as number | undefined,
+      extraQuantity: (payload.extraQuantity ?? current.extraQuantity) as number | undefined,
+      references: (payload.references ?? current.references) as string[] | undefined,
+      note: (payload.note ?? current.note) as string | undefined,
+      totalPoints: payload.totalPoints as number | undefined,
+    };
+
+    const ctx = await this.ruleContext(actor);
+    const fields = resolveSlipFields(intent, ctx);
+    await this.assertNoDuplicateGrade(fields, current.id);
+
+    const decision = decideSlipStatus({
+      kind: kind === 'approver' ? 'approver' : 'submitter',
+      isCreate: false,
+      currentStatus: current.status,
+      actorUsername: actor.username,
+      autoApprove: ctx.settings.autoApprove,
     });
+
+    // Công ty: có tờ khai thì chụp lại; body không gửi tờ khai và phiếu vốn không có thì giữ nguyên.
+    let companyName: string | undefined;
+    let taxCode: string | undefined;
+    if (fields.references.length > 0) {
+      const company = await this.snapshotCompany(fields.references);
+      companyName = company.companyName;
+      taxCode = company.taxCode;
+    } else if (payload.references === undefined && (!current.references || current.references.length === 0)) {
+      companyName = current.companyName;
+      taxCode = current.taxCode;
+    }
+
+    const nowIso = this.now().toISOString();
+    const history = Array.isArray(current.history) ? current.history.slice() : [];
+    history.push(createAdjustmentHistoryEntry({ action: 'update', actor: actor.username, detail: fields.note }));
+    if (decision.changed) {
+      history.push(
+        createAdjustmentHistoryEntry({
+          action: `status.${decision.status}`,
+          actor: decision.statusActor,
+          detail: decision.statusDetail,
+        }),
+      );
+    }
+
+    const becomingApproved = decision.status === 'approved' && decision.changed;
+    const record = {
+      ...current,
+      category: fields.category,
+      month: fields.month,
+      status: decision.status,
+      staffName: fields.staffName,
+      teamName: fields.teamName,
+      quantity: fields.quantity,
+      unitPoints: fields.unitPoints,
+      totalPoints: fields.totalPoints,
+      references: fields.references,
+      note: fields.note,
+      updatedAt: nowIso,
+      history,
+      mode: fields.mode,
+      licenseCode: fields.licenseCode,
+      companyName,
+      taxCode,
+      extraQuantity: fields.extraQuantity,
+      extraUnitPoints: fields.extraUnitPoints,
+      updatedBy: actor.username,
+      approvedAt: becomingApproved ? nowIso : decision.status === 'approved' ? current.approvedAt : undefined,
+      approvedBy: becomingApproved ? decision.statusActor : decision.status === 'approved' ? current.approvedBy : undefined,
+      rejectedAt: decision.status === 'rejected' ? current.rejectedAt : undefined,
+      rejectedBy: decision.status === 'rejected' ? current.rejectedBy : undefined,
+      version: (current.version ?? 1) + 1,
+    } as KpiAdjustmentStoredRecord;
 
     try {
       const stored = await this.store.updateAdjustment(record);
@@ -149,6 +338,9 @@ export class KpiAdjustmentsService {
     if (isSameUser(current.createdBy, actor.username)) {
       throw new KpiAdjustmentsHttpError(403, 'self_approval_forbidden', 'Bạn không thể tự duyệt điểm KPI do mình tạo.');
     }
+    if (input.status === 'rejected' && !normalizeText(input.reason)) {
+      throw new KpiAdjustmentsHttpError(400, 'reason_required', 'Nhập lý do từ chối để người tạo biết cần sửa gì.');
+    }
     assertExpectedVersion(current, input.expectedVersion);
     if (current.status === input.status) {
       return toOutputRecord(current);
@@ -167,19 +359,15 @@ export class KpiAdjustmentsService {
     }
   }
 
-  /** Xóa mềm (QĐ-01). QĐ-02: người duyệt xóa mọi phiếu; người tạo chỉ xóa phiếu của mình khi còn chờ duyệt. */
+  /** Xóa mềm: quyền xóa theo bảng 3.4 (người duyệt xóa mọi phiếu; người tạo xóa phiếu của mình khi chờ duyệt hoặc bị từ chối). */
   async deleteAdjustment(
     actor: KpiAdjustmentActor,
     adjustmentId: string,
     input: { expectedVersion?: number } = {},
   ): Promise<KpiAdjustmentSoftDeleteResult> {
     const current = await this.readExisting(adjustmentId);
-    const ownPending =
-      Boolean(actor.permissions.adjustSubmit) &&
-      isSameUser(current.createdBy, actor.username) &&
-      current.status === 'pending';
-    if (!actor.permissions.adjustApprove && !ownPending) {
-      throw new KpiAdjustmentsHttpError(403, 'delete_forbidden', 'Bạn chỉ được xóa phiếu do mình tạo khi phiếu còn chờ duyệt.');
+    if (!slipCapabilities(current, actor).delete) {
+      throw new KpiAdjustmentsHttpError(403, 'delete_forbidden', 'Bạn chỉ được xóa phiếu do mình tạo khi phiếu còn chờ duyệt hoặc bị từ chối.');
     }
     assertExpectedVersion(current, input.expectedVersion);
 
@@ -220,198 +408,6 @@ export class KpiAdjustmentsService {
       throw new KpiAdjustmentsHttpError(403, 'forbidden', 'Bạn không có quyền cấu hình hoặc duyệt điểm KPI bổ sung.');
     }
   }
-}
-
-function buildStoredRecord(input: {
-  input: Record<string, unknown>;
-  current: KpiAdjustmentStoredRecord | null;
-  settings: KpiAdjustmentSettingsDocument;
-  actor: KpiAdjustmentActor;
-  now: Date;
-}): KpiAdjustmentStoredRecord {
-  const { current, settings, actor, now } = input;
-  const payload = input.input ?? {};
-  const category = normalizeText(payload.category ?? current?.category);
-  if (!category) {
-    throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Thiếu loại điểm KPI bổ sung.');
-  }
-  // Loại hợp lệ = loại trong danh mục của hệ thống. Cài đặt chỉ chứa các loại đã được chỉnh nên không dùng để kiểm.
-  if (!KPI_ADJUSTMENT_CATEGORY_CONFIG[category] && !settings.categories?.[category]) {
-    throw new KpiAdjustmentsHttpError(400, 'invalid_request', `Loại điểm KPI "${category}" không hợp lệ.`);
-  }
-
-  const month = normalizeMonth(payload.month ?? payload.period ?? current?.month);
-  if (!month) {
-    throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Tháng KPI bổ sung phải theo định dạng YYYY-MM.');
-  }
-
-  const nowIso = now.toISOString();
-  const status = resolveNextStatus({
-    requestedStatus: payload.status,
-    currentStatus: current?.status ?? 'pending',
-    actor,
-    settings,
-    isCreate: !current,
-  });
-  const quantity = normalizeNumber(payload.quantity ?? current?.quantity ?? 1);
-  const unitPoints = normalizeNumber(payload.unitPoints ?? current?.unitPoints ?? 0);
-  const extraQuantity = normalizeOptionalNumber(payload.extraQuantity ?? current?.extraQuantity);
-  const extraUnitPoints = normalizeOptionalNumber(payload.extraUnitPoints ?? current?.extraUnitPoints);
-  const computedTotal = roundPoints(
-    quantity * unitPoints + (extraQuantity ?? 0) * (extraUnitPoints ?? 0),
-  );
-  const requestedTotal = normalizeOptionalNumber(payload.totalPoints);
-  const totalPoints =
-    requestedTotal !== undefined && actor.permissions.adjustOverridePoints ? roundPoints(requestedTotal) : computedTotal;
-  if (!Number.isFinite(totalPoints) || totalPoints < -10000 || totalPoints > 10000) {
-    throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Tổng điểm KPI bổ sung phải trong khoảng -10000 đến 10000.');
-  }
-  const createdAt = current?.createdAt || nowIso;
-  const statusChanged = current ? current.status !== status.status : true;
-  const nextHistory = Array.isArray(current?.history) ? current!.history.slice() : [];
-  const nextApprovedAt =
-    status.status === 'approved'
-      ? (status.approvedAt ?? current?.approvedAt)
-      : undefined;
-  const nextApprovedBy =
-    status.status === 'approved'
-      ? (status.approvedBy ?? current?.approvedBy)
-      : undefined;
-  const nextRejectedAt =
-    status.status === 'rejected'
-      ? (status.rejectedAt ?? current?.rejectedAt)
-      : undefined;
-  const nextRejectedBy =
-    status.status === 'rejected'
-      ? (status.rejectedBy ?? current?.rejectedBy)
-      : undefined;
-
-  nextHistory.push(
-    createAdjustmentHistoryEntry({
-      action: current ? 'update' : 'create',
-      actor: actor.username,
-      detail: normalizeText(payload.note ?? current?.note),
-    }),
-  );
-
-  if (status.status === 'approved' && statusChanged) {
-    nextHistory.push(
-      createAdjustmentHistoryEntry({
-        action: 'status.approved',
-        actor: status.statusActor,
-        detail: status.statusDetail,
-      }),
-    );
-  }
-
-  if (status.status === 'rejected' && statusChanged) {
-    nextHistory.push(
-      createAdjustmentHistoryEntry({
-        action: 'status.rejected',
-        actor: status.statusActor,
-        detail: status.statusDetail,
-      }),
-    );
-  }
-
-  return {
-    ...(current ?? {}),
-    id: current?.id ?? randomUUID(),
-    category,
-    month,
-    status: status.status,
-    staffName: normalizeText(payload.staffName ?? payload.staff ?? current?.staffName ?? actor.memberName ?? actor.name),
-    teamName: normalizeText(payload.teamName ?? payload.team ?? current?.teamName ?? actor.teamName),
-    quantity,
-    unitPoints,
-    totalPoints,
-    references: normalizeStringArray(payload.references ?? current?.references),
-    note: normalizeText(payload.note ?? current?.note),
-    createdAt,
-    updatedAt: nowIso,
-    history: nextHistory,
-    mode: normalizeOptionalText(payload.mode ?? current?.mode),
-    licenseCode: normalizeOptionalText(payload.licenseCode ?? payload.license_code ?? current?.licenseCode),
-    companyName: normalizeOptionalText(payload.companyName ?? payload.company_name ?? current?.companyName),
-    taxCode: normalizeOptionalText(payload.taxCode ?? payload.tax_code ?? current?.taxCode),
-    extraQuantity,
-    extraUnitPoints,
-    createdBy: current?.createdBy ?? actor.username,
-    updatedBy: actor.username,
-    approvedAt: nextApprovedAt,
-    approvedBy: nextApprovedBy,
-    rejectedAt: nextRejectedAt,
-    rejectedBy: nextRejectedBy,
-    version: (current?.version ?? 0) + 1,
-  };
-}
-
-function resolveNextStatus(input: {
-  requestedStatus: unknown;
-  currentStatus: KpiAdjustmentStatus;
-  actor: KpiAdjustmentActor;
-  settings: KpiAdjustmentSettingsDocument;
-  isCreate: boolean;
-}) {
-  const requested = normalizeStatus(input.requestedStatus) ?? input.currentStatus;
-  const autoApproveEnabled = input.settings.autoApprove.enabled === true;
-  const statusChanged = requested !== input.currentStatus;
-
-  if ((requested === 'approved' || requested === 'rejected') && !input.actor.permissions.adjustApprove) {
-    throw new KpiAdjustmentsHttpError(403, 'forbidden', 'Bạn không có quyền duyệt điểm KPI bổ sung.');
-  }
-
-  if (input.isCreate && requested === 'pending' && autoApproveEnabled && !input.actor.permissions.adjustApprove) {
-    const approvedBy = input.settings.autoApprove.updatedBy || 'auto-approve';
-    console.warn(`[kpi-adjustments] Auto-approve triggered: submitter="${input.actor.username}", approver="${approvedBy}"`);
-    return {
-      status: 'approved' as const,
-      approvedAt: new Date().toISOString(),
-      approvedBy,
-      rejectedAt: undefined,
-      rejectedBy: undefined,
-      statusActor: approvedBy,
-      statusDetail: input.settings.autoApprove.note
-        ? `Duyệt tự động: ${input.settings.autoApprove.note}`
-        : 'Duyệt tự động',
-    };
-  }
-
-  if (requested === 'approved') {
-    const approvedBy = input.actor.username;
-    return {
-      status: requested,
-      approvedAt: statusChanged ? new Date().toISOString() : undefined,
-      approvedBy: statusChanged ? approvedBy : undefined,
-      rejectedAt: undefined,
-      rejectedBy: undefined,
-      statusActor: approvedBy,
-      statusDetail: '',
-    };
-  }
-
-  if (requested === 'rejected') {
-    const rejectedBy = input.actor.username;
-    return {
-      status: requested,
-      approvedAt: undefined,
-      approvedBy: undefined,
-      rejectedAt: statusChanged ? new Date().toISOString() : undefined,
-      rejectedBy: statusChanged ? rejectedBy : undefined,
-      statusActor: rejectedBy,
-      statusDetail: '',
-    };
-  }
-
-  return {
-    status: requested,
-    approvedAt: undefined,
-    approvedBy: undefined,
-    rejectedAt: undefined,
-    rejectedBy: undefined,
-    statusActor: input.actor.username,
-    statusDetail: '',
-  };
 }
 
 function mergeSettingsPatch(
@@ -529,53 +525,7 @@ function normalizeText(value: unknown): string {
   return `${value ?? ''}`.trim();
 }
 
-function normalizeOptionalText(value: unknown): string | undefined {
-  const normalized = normalizeText(value);
-  return normalized || undefined;
-}
-
 function normalizeNullableText(value: unknown): string | null {
   const normalized = normalizeText(value);
   return normalized || null;
-}
-
-function normalizeNumber(value: unknown): number {
-  const normalized = Number(value);
-  return Number.isFinite(normalized) ? normalized : 0;
-}
-
-function normalizeOptionalNumber(value: unknown): number | undefined {
-  const normalized = Number(value);
-  return Number.isFinite(normalized) ? normalized : undefined;
-}
-
-function normalizeStringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  return value.map((entry) => normalizeText(entry)).filter(Boolean);
-}
-
-function normalizeMonth(value: unknown): string {
-  const raw = normalizeText(value);
-  if (/^\d{4}-\d{2}$/.test(raw)) {
-    return raw;
-  }
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    return raw.slice(0, 7);
-  }
-  return '';
-}
-
-function normalizeStatus(value: unknown): KpiAdjustmentStatus | null {
-  const normalized = normalizeText(value).toLowerCase();
-  if (normalized === 'pending' || normalized === 'approved' || normalized === 'rejected') {
-    return normalized;
-  }
-  return null;
-}
-
-function roundPoints(value: number): number {
-  return Math.round((Number.isFinite(value) ? value : 0) * 100) / 100;
 }

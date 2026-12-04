@@ -299,6 +299,10 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           persistence.adjustmentsReader,
           persistence.adjustmentsStore,
           persistence.authStore,
+          {
+            teamsReader: persistence.teamsReader,
+            declarationsReader: persistence.declarationsReader,
+          },
         ),
       );
       continue;

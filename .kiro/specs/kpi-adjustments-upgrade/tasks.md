@@ -108,7 +108,7 @@ print row counts before and after.
 - Difficulty: MEDIUM. Stop if the roster fixture cannot be made to resolve the alias without
   changing product code.
 
-### [ ] A3 The service writes through the rules
+### [x] A3 The service writes through the rules
 
 - Requirements: R2 (all), R3.3, R3.4, R3.7, R10.4. Design: 3.5, table S1 to S17 of 3.6, the route
   table and the zod body of section 4.

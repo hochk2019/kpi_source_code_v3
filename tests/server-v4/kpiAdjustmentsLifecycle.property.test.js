@@ -3,17 +3,26 @@ import { describe, expect, it } from 'vitest';
 
 import { KpiAdjustmentsService } from '../../server-v4/src/modules/kpi-adjustments/kpiAdjustmentsService.ts';
 import { createDefaultAdjustmentSettings } from '../../server-v4/src/modules/kpi-adjustments/kpiAdjustmentsStore.ts';
+import { ROSTER } from './helpers/slipFixtures.js';
 
 // Property 8 (spec v4-save-paths-data-loss-fix, task 5.8): máy chủ tự kiểm quyền; vòng đời phiếu giữ đúng luật.
 // Store giả trong bộ nhớ theo cùng luật store PostgreSQL: lệch phiên bản hoặc phiếu đã xóa thì từ chối.
-const actor = (username, permissions) => ({
-  username, role: 'staff', name: username, permissions, memberId: null, memberName: null, teamId: null, teamName: null,
+// kpi-adjustments-upgrade A3: nhân viên phải gắn hồ sơ Tổ đội và chỉ đề xuất cho chính mình;
+// staffName của mỗi actor khớp hồ sơ đó để phiếu tạo luôn hợp lệ.
+const actor = (username, permissions, memberName = null) => ({
+  username, role: 'staff', name: username, permissions, memberId: null, memberName, teamId: null, teamName: null,
 });
 const ACTORS = {
-  staff: actor('nv.lan', { adjustSubmit: true }),
-  staff2: actor('nv.hoa', { adjustSubmit: true }),
+  staff: actor('nv.lan', { adjustSubmit: true }, 'Đặng Thu Hà'),
+  staff2: actor('nv.hoa', { adjustSubmit: true }, 'Nguyễn Xuân Hòa'),
   lead: actor('tp.minh', { adjustSubmit: true, adjustApprove: true }),
   admin: actor('admin', { adjustSubmit: true, adjustApprove: true, adjustOverridePoints: true }),
+};
+const STAFF_NAME_OF = { staff: 'Đặng Thu Hà', staff2: 'Nguyễn Xuân Hòa', lead: 'Hà bé', admin: 'Hà bé' };
+const READERS = {
+  readRoster: async () => ROSTER,
+  readDeclarations: async () => [],
+  now: () => new Date('2026-12-04T03:00:00Z'),
 };
 
 function createMemoryStore() {
@@ -71,13 +80,13 @@ describe('Property 8: vòng đời phiếu điểm KPI và quyền máy chủ', 
     await fc.assert(
       fc.asyncProperty(fc.array(opArb, { minLength: 1, maxLength: 20 }), async (ops) => {
         const store = createMemoryStore();
-        const service = new KpiAdjustmentsService({ listAdjustments: async () => [] }, store);
+        const service = new KpiAdjustmentsService({ listAdjustments: async () => [] }, store, READERS);
         const ids = [];
 
         for (const op of ops) {
           const user = ACTORS[op.who];
           if (op.type === 'create') {
-            const created = await service.createAdjustment(user, { category: 'support_misc', month: '2026-11', quantity: 1, unitPoints: 2, note: op.text });
+            const created = await service.createAdjustment(user, { optionKey: 'support_misc', month: '2026-11', quantity: 1, staffName: STAFF_NAME_OF[op.who], note: op.text.trim() || 'hỗ trợ' });
             expect(created.createdBy).toBe(user.username);
             expect(created.version).toBe(1);
             ids.push(created.id);
@@ -128,7 +137,7 @@ describe('Property 8: vòng đời phiếu điểm KPI và quyền máy chủ', 
             }
           }
           if (op.type === 'delete') {
-            const allowed = canApprove || (own && before.status === 'pending');
+            const allowed = canApprove || (own && (before.status === 'pending' || before.status === 'rejected'));
             if (!allowed) expect(outcome).toMatchObject({ ok: false, status: 403, code: 'delete_forbidden' });
             else if (op.staleVersion) expect(outcome).toMatchObject({ ok: false, status: 409 });
             else {
