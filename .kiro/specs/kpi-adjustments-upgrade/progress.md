@@ -4,6 +4,36 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-05 - C6 xong: cham diem ca to (bead cng-ojm6.14, commit <sha>)
+
+- Done: `dialogs/GradeTeamDialog.jsx` (hop thoai rong toi da 900px: chon to mac dinh theo filter
+  toolbar roi to dau tien; dong la nguoi active cua to cong nguoi da co phieu cham cua to trong
+  thang; 3 tieu chi la native select voi "Chua cham" va cac muc; cot cuoi tong dong; o khac trang
+  thai da luu co vien accent; nut "Dat moi o chua cham thanh Tot" chi dien o trong; footer dem
+  moi/sua/xoa va nut "Luu n thay doi"; loi server hien trong role=alert). `PointSlipsPage.jsx`
+  noi nut "Cham diem ca to", goi saveGrades qua write helper chung va sau khi luu dat filter
+  `group=attitude`, `team=<to>`. Copy da co san tu C1, khong them key moi.
+- Verify: tests/pointSlipsGrade.test.jsx viet truoc (RED dung ly do); trong phan review them assert
+  vien accent cung RED roi GREEN. Cuoi cung 6 file -> Test Files 6 passed, Tests 66 passed.
+  typecheck:frontend -> sach. lint -> 0 errors, 23 warnings (nen cu). git diff --check sach; static
+  review khong transition-all, khong raw Tailwind palette, khong outline-none trong file moi.
+- Browser (test stack, admin, thang 2026-11): dialog rong dung 900px o 1440; screenshots 1440/390
+  sang+toi va trang thai da doi trong `.tmp/test-runs/point-slips-c6-*.png`; control chinh 44px o
+  390; focus ring vang ro tren select (`point-slips-c6-focus.png`). Walk that tren To 1 / Dang Thu
+  Ha: tao 2 phieu approved +5/-5; mo lai thay chon san; sua +5 thanh +10 va xoa -5 (soft delete);
+  mo lai o da xoa trong con o sua van +10; xoa not +10. Toast that hien "Da luu 1 thay doi cho To 1."
+  roi dialog dong. Sau save URL co `group=attitude&team=To%201`;
+  khong console error, page error hay API 401/403/5xx. DB count truoc = sau (`live 13`, `total 122`)
+  sau khi hard-delete dung 2 dong cua walk chinh; dot kiem toast tao 1 dong cung da hard-delete.
+- Decisions: chi gui cac o khac trang thai da luu; pending/approved deu la phieu da luu, rejected
+  khong tinh. O vua doi dung vien accent khong nen warning theo design 5.8; control trong dialog
+  h-11 o width nho va tro lai h-8/h-9 tu `sm` theo luat touch cua UI skill. Noise harness act() tu
+  Radix va hideClose tu mock la noise co san, khong phai loi moi.
+- No con lai: trang Diem cong tru von da scroll ngang o 390 do bang SlipTable cu (scrollWidth 870
+  truoc khi mo dialog); dialog C6 khong lam tang them (870 truoc = 870 sau), chua sua vi `SlipTable.jsx`
+  nam ngoai file cua C6. No tu C2: do first-row <= 220px o 1440x900 - de D1/D2.
+- Next: task C7 (import tu Excel).
+
 ## 2026-12-05 - C5 xong: cong cu rates, auto-approve, xuat Excel (bead cng-ojm6.13, commit 9e78c73)
 
 - Done: `dialogs/RatesDialog.jsx` (hop "Muc diem tung loai phieu": nguoi thuong chi xem, nguoi

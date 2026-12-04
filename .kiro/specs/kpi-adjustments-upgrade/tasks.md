@@ -363,7 +363,7 @@ and opened). Paste the result into `progress.md`.
   `pnpm run typecheck:frontend`; `pnpm lint`.
 - Difficulty: MEDIUM.
 
-### [ ] C6 "Chấm điểm cả tổ"
+### [x] C6 "Chấm điểm cả tổ"
 
 - Requirements: R4. Design: 5.8, copy 6.8.
 - Files: new `dialogs/GradeTeamDialog.jsx`; `PointSlipsPage.jsx`; new `tests/pointSlipsGrade.test.jsx`.

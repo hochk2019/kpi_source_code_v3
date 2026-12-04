@@ -13,12 +13,13 @@ import SlipFormPanel from "./SlipFormPanel.jsx";
 import RejectDialog from "./dialogs/RejectDialog.jsx";
 import RatesDialog from "./dialogs/RatesDialog.jsx";
 import AutoApproveDialog from "./dialogs/AutoApproveDialog.jsx";
+import GradeTeamDialog from "./dialogs/GradeTeamDialog.jsx";
 import { buildExportRows } from "./model/excel.js";
 import { filterSlips, monthNumbers, nearestEarlierMonth, shiftMonth, monthLabel } from "./model/slipView.js";
 import { EXCEL, STRIP, TABLE as tableCopy, TOOLBAR, fillCopy } from "./pointSlipsCopy.js";
 
-// Vỏ trang Điểm cộng trừ (design 5.2–5.7): dòng chỉ-đọc của khách, dải số, dòng duyệt tự động,
-// thanh công cụ, bảng. Form, công cụ mức điểm/duyệt tự động/xuất Excel đã nối; nhập Excel và chấm cả tổ thuộc task sau.
+// Vỏ trang Điểm cộng trừ (design 5.2–5.8): dòng chỉ-đọc của khách, dải số, dòng duyệt tự động,
+// thanh công cụ, bảng. Form, công cụ mức điểm/duyệt tự động/xuất Excel và chấm cả tổ đã nối; nhập Excel thuộc task sau.
 // Shell truyền currentUser/onNavigate nhưng trang đọc viewer từ GET /page nên bỏ qua props.
 
 const REPORT_HREF = "?tab=reports&view=adjustments";
@@ -43,6 +44,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
   const [editingSlip, setEditingSlip] = useState(null);
   const [ratesOpen, setRatesOpen] = useState(false);
   const [autoApproveOpen, setAutoApproveOpen] = useState(false);
+  const [gradeOpen, setGradeOpen] = useState(false);
 
   // Write helper duy nhất của trang (design mục 5): chờ API xong mới tải lại + báo các màn khác.
   // Lỗi ném nguyên trạng ra cho panel/hộp thoại hiện trong role="alert" — không optimistic.
@@ -65,6 +67,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         : api.create(intent),
     );
   const saveSettingsPatch = (patch) => writeCommand(() => api.saveSettings(patch));
+  const saveGradeBatch = (body) => writeCommand(() => api.saveGrades(body));
 
   const openCreateForm = useCallback(() => {
     setEditingSlip(null);
@@ -219,7 +222,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         }}
         onOpenRates={() => setRatesOpen(true)}
         onToggleAutoApprove={() => setAutoApproveOpen(true)}
-        onGradeTeam={noop}
+        onGradeTeam={() => setGradeOpen(true)}
         onAddSlip={openCreateForm}
       />
       <SlipTable
@@ -280,6 +283,18 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         enabled={Boolean(autoApprove.enabled)}
         onClose={() => setAutoApproveOpen(false)}
         onSubmit={async (enabled) => saveSettingsPatch({ autoApprove: { enabled } })}
+      />
+      <GradeTeamDialog
+        open={gradeOpen}
+        month={month}
+        teams={data?.teams ?? []}
+        people={data?.people ?? []}
+        items={items}
+        types={data?.types ?? []}
+        initialTeam={url.team}
+        onClose={() => setGradeOpen(false)}
+        onSubmit={saveGradeBatch}
+        onSaved={(team) => patchUrl({ group: "attitude", team })}
       />
       <RejectDialog
         open={Boolean(bulkRejectRows)}
