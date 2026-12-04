@@ -4,7 +4,7 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-05 - C7 xong: import tu Excel (bead cng-ojm6.15, commit <sha>)
+## 2026-12-05 - C7 xong: import tu Excel (bead cng-ojm6.15, commit bd82a35)
 
 - Done: `model/excel.js` them IMPORT_HEADERS, sheetRowsToImportRows (doc ten cot khong dau/khong
   phan biet hoa thuong, bo cot la, bo dong trong, giu so dong Excel, loi copy 6.7 khi thieu cot
