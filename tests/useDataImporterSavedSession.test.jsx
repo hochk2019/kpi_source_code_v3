@@ -153,6 +153,30 @@ describe("useDataImporterSavedSession", () => {
     expect(props.setCoFilterMin).not.toHaveBeenCalled();
   });
 
+  it("giữ query gieo từ deep-link q khi tự nạp dữ liệu lúc mới mở trang (design 5.10)", async () => {
+    const props = createProps({ rawRowsLength: 0 });
+    renderHook(() => useDataImporterSavedSession(props));
+
+    await waitFor(() => {
+      expect(props.setRawRows).toHaveBeenCalled();
+    });
+
+    // query là một bộ lọc: preserveFilters=true của nhịp nạp đầu trang phải giữ nó lại,
+    // không thì q một lần trên URL bị xoá trước khi người dùng kịp nhìn thấy.
+    expect(props.setQuery).not.toHaveBeenCalled();
+  });
+
+  it("loadSavedRows với preserveFilters=true giữ cả query (query là một bộ lọc)", async () => {
+    const props = createProps();
+    const { result } = renderHook(() => useDataImporterSavedSession(props));
+
+    await act(async () => {
+      await result.current.loadSavedRows({ bypassConfirm: true, preserveFilters: true });
+    });
+
+    expect(props.setQuery).not.toHaveBeenCalled();
+  });
+
   it("vẫn reset filter khi người dùng chủ động nạp lại danh sách đã lưu", async () => {
     const props = createProps();
     const { result } = renderHook(() => useDataImporterSavedSession(props));

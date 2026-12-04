@@ -79,6 +79,7 @@ function createProps(overrides = {}) {
 describe("useDataImporterContainerProps", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState(null, "", "/");
 
     useDataImporterContainerWidth.mockReturnValue(1280);
     useDataImporterBaselineSnapshot.mockReturnValue({
@@ -362,6 +363,29 @@ describe("useDataImporterContainerProps", () => {
       hasRows: false,
       resultsPanelProps: { section: "results" },
     });
+  });
+
+  it("q tren URL la gia tri dau cua o tim nhanh va bi xoa khoi URL sau mount (design 5.10)", () => {
+    window.history.replaceState(null, "", "/?tab=import&importTab=list&q=309211506830");
+
+    renderHook(() => useDataImporterContainerProps(createProps()));
+
+    expect(useDataImporterSessionController).toHaveBeenCalledWith(
+      expect.objectContaining({ query: "309211506830" }),
+    );
+    expect(window.location.search).not.toContain("q=309211506830");
+    expect(window.location.search).toContain("tab=import");
+    expect(window.location.search).toContain("importTab=list");
+  });
+
+  it("khong co q tren URL thi o tim nhanh bat dau rong", () => {
+    window.history.replaceState(null, "", "/?tab=import&importTab=list");
+
+    renderHook(() => useDataImporterContainerProps(createProps()));
+
+    expect(useDataImporterSessionController).toHaveBeenCalledWith(
+      expect.objectContaining({ query: "" }),
+    );
   });
 
   it("reconcile xong phai nap lai decl_rows_v1 tu may chu truoc khi doc lai dong", async () => {

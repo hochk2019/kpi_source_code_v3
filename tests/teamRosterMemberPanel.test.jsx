@@ -161,6 +161,17 @@ describe("team-roster C7: member panel", () => {
     expect(mst.getAttribute("href")).toBe(`?tab=mst-hq&mstTab=mst&staff=${encodeURIComponent("Nguyễn Thị Hương")}`);
   });
 
+  it("link Xem phieu diem nam duoi cac dong thang, href staff ten chinh, cung class link khac (design 5.10)", async () => {
+    await renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Nguyễn Thị Hương" }));
+    const panel = await screen.findByRole("dialog");
+    const monthsSection = within(panel).getByText("Hai tháng gần nhất").closest("section");
+    const link = within(monthsSection).getByRole("link", { name: "Xem phiếu điểm" });
+    expect(link.getAttribute("href")).toBe(`?tab=adjustments&staff=${encodeURIComponent("Nguyễn Thị Hương")}`);
+    const reportLink = within(monthsSection).getByRole("link", { name: "Mở báo cáo" });
+    expect(link.className).toBe(reportLink.className);
+  });
+
   it("footer chi cho editor va cac nut mo dung dialog", async () => {
     await renderPage(true);
     await userEvent.click(screen.getByRole("button", { name: "Nguyễn Thị Hương" }));

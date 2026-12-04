@@ -192,8 +192,9 @@ describe("ReportViewer — 5 view theo URL", () => {
     expect(screen.getByTestId("adjustments-strip-total-positive")).toBeTruthy();
     expect(screen.queryByTestId("explorer-panel")).toBeNull();
 
-    fireEvent.click(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }));
-    expect(onNavigate).toHaveBeenCalledWith("adjustments");
+    // Design 5.10: link la the <a> thuong, ky bao cao trong mot thang nen href mang month.
+    const link = screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ });
+    expect(link.getAttribute("href")).toBe("?tab=adjustments&month=2026-11");
   });
 
   it("view=schedule voi admin -> hien thi schedule view moi", () => {

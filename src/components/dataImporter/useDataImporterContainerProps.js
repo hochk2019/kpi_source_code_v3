@@ -1,6 +1,6 @@
 // src/components/dataImporter/useDataImporterContainerProps.js
 
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { pushAuditLog, IMPORT_AUX_COLUMN_IDS, refreshDeclRowsFromServer } from "@/lib/store.js";
 import useDataImporterBaselineSnapshot from "@/components/dataImporter/useDataImporterBaselineSnapshot.js";
@@ -83,7 +83,28 @@ export default function useDataImporterContainerProps({
 
   const [showDeletedRows, setShowDeletedRows] = useState(false);
 
-  const [query, setQuery] = useState("");
+  // One-shot `q` (design 5.10): link từ phiếu điểm/bảng MST mang số tờ khai qua param `q`;
+  // ô tìm nhanh nhận nó làm giá trị đầu (pattern filterNoStaff của session controller), rồi
+  // effect mount xoá `q` khỏi URL để reload hay bộ nhớ tham số của shell không mở lại bộ lọc cũ.
+  const [query, setQuery] = useState(
+    () =>
+      (typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("q")) ||
+      "",
+  );
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("q")) return;
+    params.delete("q");
+    const rest = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash || ""}`,
+    );
+  }, []);
+
 
   const [quickMST, setQuickMST] = useState("");
 

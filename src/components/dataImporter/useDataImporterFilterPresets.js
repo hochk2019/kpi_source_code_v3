@@ -156,6 +156,13 @@ export default function useDataImporterFilterPresets({
   const [presetSaving, setPresetSaving] = useState(false);
   const lastPresetSeedRef = useRef("");
   const presetAutoAppliedRef = useRef(false);
+  // Deep-link q một lần (design 5.10): chụp ở first render vì effect của container
+  // xoá q khỏi URL trước khi effect tự áp preset ở đây chạy — giống bẫy noStaff bên dưới.
+  const deepLinkQueryRef = useRef(
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("q")
+      : null,
+  );
   const resetPresetError = clearPresetError ?? clearError;
 
   const buildFilterPresetPayload = useCallback(() => {
@@ -380,12 +387,16 @@ export default function useDataImporterFilterPresets({
         ) {
           setFilterNoStaff(true);
         }
+        // Deep-link q cũng thắng preset tự áp cho ô tìm nhanh (design 5.10).
+        if (deepLinkQueryRef.current) {
+          setQuery(deepLinkQueryRef.current);
+        }
         return;
       }
     }
 
     presetAutoAppliedRef.current = true;
-  }, [applyPresetFilters, savedPresets, setFilterNoStaff]);
+  }, [applyPresetFilters, savedPresets, setFilterNoStaff, setQuery]);
 
   useEffect(() => {
     if (selectedPresetId && !savedPresets.some((item) => item.id === selectedPresetId)) {

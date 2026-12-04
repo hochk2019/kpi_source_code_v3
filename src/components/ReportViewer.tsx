@@ -1011,6 +1011,7 @@ export default function ReportViewer({
             onTeamChange={handleAdjustmentsTeamChange}
             onSortChange={handleAdjustmentsSortChange}
             onNavigate={onNavigate}
+            reportRange={report.range}
             formatInt={formatInt}
             formatDecimal={formatDecimal}
           />

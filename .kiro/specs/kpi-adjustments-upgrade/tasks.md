@@ -393,7 +393,7 @@ and opened). Paste the result into `progress.md`.
   `pnpm run typecheck:frontend`; `pnpm lint`.
 - Difficulty: MEDIUM.
 
-### [ ] C8 The bell and the links
+### [x] C8 The bell and the links
 
 - Requirements: R6, R7. Design: 5.9, 5.10, copy 6.8.
 - Files: new `src/components/point-slips/usePointSlipInbox.js`; `src/components/NotificationCenter.tsx`;

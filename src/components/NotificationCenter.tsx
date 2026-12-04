@@ -14,6 +14,12 @@ import {
 
 import { subscribeCommand } from '@/lib/commandBus.js';
 
+import { usePointSlipInbox } from '@/components/point-slips/usePointSlipInbox.js';
+
+import { BELL, fillCopy } from '@/components/point-slips/pointSlipsCopy.js';
+
+import { formatPoints } from '@/components/point-slips/model/slipView.js';
+
 declare const process: { env: { NODE_ENV: string } };
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -91,6 +97,10 @@ export default function NotificationCenter({ className }: NotificationCenterProp
   const [loading, setLoading] = useState(false);
 
   const panelRef = useRef<HTMLDivElement>(null);
+
+  // Block Điểm cộng trừ (design 5.9): hộp thư phiếu chờ duyệt / phiếu của mình bị từ chối.
+  // Hook tự lo đăng nhập, nhịp 60 s và nuốt lỗi; ở đây chỉ đọc pending/rejected/count.
+  const pointSlipInbox = usePointSlipInbox();
 
 
 
@@ -228,6 +238,34 @@ export default function NotificationCenter({ className }: NotificationCenterProp
 
   const unreadCount = useMemo(() => unreadIds.size, [unreadIds]);
 
+  const pointSlipCount = Number(pointSlipInbox?.count) || 0;
+
+  const badgeCount = unreadCount + pointSlipCount;
+
+  // Mỗi phiếu chờ duyệt (người duyệt) hoặc phiếu của mình bị từ chối (người tạo) một dòng,
+  // câu copy 6.8; link "Mở phiếu" là <a> thường — shell resolve tab từ URL khi điều hướng.
+  const pointSlipLines = useMemo(() => {
+    const pendingLines = (Array.isArray(pointSlipInbox?.pending) ? pointSlipInbox.pending : []).map((slip) => ({
+      key: `pending-${slip?.id ?? ''}`,
+      text: fillCopy(BELL.waiting, {
+        creator: slip?.createdBy ?? '',
+        fullLabel: slip?.fullLabel ?? '',
+        name: slip?.staffName ?? '',
+        points: formatPoints(slip?.totalPoints),
+      }),
+      href: `?tab=adjustments&month=${encodeURIComponent(slip?.month ?? '')}&slip=${encodeURIComponent(slip?.id ?? '')}`,
+    }));
+    const rejectedLines = (Array.isArray(pointSlipInbox?.rejected) ? pointSlipInbox.rejected : []).map((slip) => ({
+      key: `rejected-${slip?.id ?? ''}`,
+      text: fillCopy(BELL.rejected, {
+        fullLabel: slip?.fullLabel ?? '',
+        reason: slip?.reason ?? '',
+      }),
+      href: `?tab=adjustments&month=${encodeURIComponent(slip?.month ?? '')}&slip=${encodeURIComponent(slip?.id ?? '')}`,
+    }));
+    return [...pendingLines, ...rejectedLines];
+  }, [pointSlipInbox]);
+
 
 
   const handleMarkAllRead = () => {
@@ -316,11 +354,11 @@ export default function NotificationCenter({ className }: NotificationCenterProp
 
         </svg>
 
-        {unreadCount > 0 && (
+        {badgeCount > 0 && (
 
           <span className="absolute -top-1 -right-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-500 px-1 text-xs font-semibold text-white">
 
-            {unreadCount > 99 ? '99+' : unreadCount}
+            {badgeCount > 99 ? '99+' : badgeCount}
 
           </span>
 
@@ -357,6 +395,49 @@ export default function NotificationCenter({ className }: NotificationCenterProp
             </button>
 
           </div>
+
+          {pointSlipCount > 0 ? (
+
+            <div className="border-b border-ds-border-subtle px-3 py-2" data-testid="point-slips-bell-block">
+
+              <h3 className="text-sm font-semibold text-ds-text-primary">{BELL.blockTitle}</h3>
+
+              <ul className="mt-1.5 flex flex-col gap-1.5">
+
+                {pointSlipLines.slice(0, 5).map((line) => (
+
+                  <li key={line.key} className="text-xs leading-relaxed text-ds-text-secondary">
+
+                    <span>{line.text}</span>{' '}
+
+                    <a
+                      href={line.href}
+                      className="font-medium text-ds-accent hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+                    >
+                      {BELL.openSlip}
+                    </a>
+
+                  </li>
+
+                ))}
+
+              </ul>
+
+              {pointSlipLines.length > 5 ? (
+
+                <a
+                  href="?tab=adjustments&status=pending"
+                  className="mt-1.5 inline-block text-xs font-medium text-ds-accent hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+                >
+                  {fillCopy(BELL.seeAll, { n: pointSlipCount })}
+
+                </a>
+
+              ) : null}
+
+            </div>
+
+          ) : null}
 
           <div className="max-h-96 overflow-y-auto p-3 space-y-3">
 

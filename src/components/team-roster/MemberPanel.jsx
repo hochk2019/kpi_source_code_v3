@@ -126,9 +126,12 @@ export default function MemberPanel({
             <li>{monthLine(months.prev, statsPrevious)}</li>
             <li>{monthLine(months.cur, statsCurrent)}</li>
           </ul>
-          <div className="mt-1.5">
+          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
             <a className={LINK_CLASS} href={`?tab=reports&view=staff&q=${encodeURIComponent(member.name)}`}>
               {copy.openReport}
+            </a>
+            <a className={LINK_CLASS} href={`?tab=adjustments&staff=${encodeURIComponent(member.name)}`}>
+              {copy.viewSlips}
             </a>
           </div>
         </section>

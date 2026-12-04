@@ -306,4 +306,36 @@ describe("useDataImporterFilterPresets", () => {
     expect(calls[calls.length - 1]).toBe(true);
     window.history.replaceState(null, "", "/");
   });
+
+  it("giữ query gieo từ q trên URL dù preset tự áp mang query khác (design 5.10)", async () => {
+    window.history.replaceState(null, "", "/?tab=import&importTab=list&q=309211506830");
+    window.localStorage.setItem(LAST_FILTER_PRESET_KEY, "preset-1");
+    const props = createProps();
+
+    renderHook(() => useDataImporterFilterPresets(props));
+
+    await waitFor(() => {
+      expect(props.setQuery).toHaveBeenCalled();
+    });
+    // Preset áp query của nó ("saved query") trước, nhưng deep-link q là ý định rõ ràng
+    // của người dùng nên phải thắng ở lần gọi cuối — mẫu của filterNoStaff phía trên.
+    const calls = props.setQuery.mock.calls.map((call) => call[0]);
+    expect(calls[calls.length - 1]).toBe("309211506830");
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("không có q trên URL thì preset tự áp đặt query của preset như thường", async () => {
+    window.history.replaceState(null, "", "/?tab=import&importTab=list");
+    window.localStorage.setItem(LAST_FILTER_PRESET_KEY, "preset-1");
+    const props = createProps();
+
+    renderHook(() => useDataImporterFilterPresets(props));
+
+    await waitFor(() => {
+      expect(props.setQuery).toHaveBeenCalled();
+    });
+    const calls = props.setQuery.mock.calls.map((call) => call[0]);
+    expect(calls[calls.length - 1]).toBe("saved query");
+    window.history.replaceState(null, "", "/");
+  });
 });

@@ -105,6 +105,13 @@ describe("PointSlipsPage — vỏ trang (C2)", () => {
     expect(within(strip).getByText("+0,5")).toBeTruthy();
   });
 
+  it("link Xem trong Báo cáo KPI trỏ tới view adjustments của báo cáo (design 5.10)", async () => {
+    await renderPage();
+    const strip = screen.getByTestId("slip-numbers-strip");
+    const link = within(strip).getByRole("link", { name: "Xem trong Báo cáo KPI" });
+    expect(link.getAttribute("href")).toBe("?tab=reports&view=adjustments");
+  });
+
   it("bấm Chờ duyệt lọc còn phiếu chờ duyệt và ghi status lên URL", async () => {
     await renderPage();
     await userEvent.click(screen.getByRole("button", { name: /phiếu chờ duyệt/ }));

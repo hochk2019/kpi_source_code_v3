@@ -214,6 +214,19 @@ describe("panel chi tiết phiếu", () => {
     expect(alert.textContent).toContain("Phiếu vừa bị người khác sửa");
   });
 
+  it("số tờ khai trong panel là link tới danh sách tờ khai với q một lần (design 5.10)", async () => {
+    const user = userEvent.setup();
+    getPage.mockImplementation(() => Promise.resolve(makePage({
+      items: [slip({ id: "s1", references: ["309211506830"], companyName: "Công ty Ánh Dương" })],
+      monthCounts: { "2026-11": 1 },
+    })));
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "Trần Văn Minh" }));
+    const panel = await screen.findByRole("dialog");
+    const link = within(panel).getByRole("link", { name: "309211506830" });
+    expect(link.getAttribute("href")).toBe("?tab=import&importTab=list&q=309211506830");
+  });
+
   it("tên nhân viên trong panel là nút đặt lọc staff và đóng panel", async () => {
     const user = userEvent.setup();
     await renderPage();

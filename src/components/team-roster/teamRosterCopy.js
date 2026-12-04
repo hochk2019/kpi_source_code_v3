@@ -94,6 +94,7 @@ export const MEMBER_PANEL = {
   fromStart: "Từ đầu",
   monthLine: "Tháng <m>: <n> tờ khai, <x> điểm",
   openReport: "Mở báo cáo",
+  viewSlips: "Xem phiếu điểm",
   viewInMst: "Xem ở Gán MST",
   edit: "Sửa thông tin",
   move: "Chuyển tổ",

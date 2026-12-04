@@ -4,6 +4,62 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-05 - C8 xong: chuong thong bao + cac lien ket (bead cng-ojm6.16, commit <sha>)
+
+- Done: `point-slips/usePointSlipInbox.js` moi — hook doc phieu diem bi tu choi/cho duyet cua
+  chinh nguoi tao cho hop thu chuong. `NotificationCenter.tsx` them khoi phieu diem duoi chuong:
+  badge dem so phieu bi tu choi, danh sach moi nhat truoc kem ly do tu choi, moi dong la link
+  `?tab=adjustments&month=<YYYY-MM>&slip=<id>` mo thang chi tiet phieu. Tham so `q` mot lan tren
+  URL cua danh sach to khai (design 5.10): `useDataImporterContainerProps.js` gieo gia tri q vao
+  state query bang lazy-init useState va effect mount xoa q khoi URL bang history.replaceState.
+  `ReportAdjustmentsView.jsx` them helper monthFromRange (khong export): link xem phieu tro thanh
+  `?tab=adjustments&month=<YYYY-MM>` khi reportRange.from/to cung mot thang, nguoc lai chi
+  `?tab=adjustments`; `ReportViewer.tsx` truyen reportRange xuong. `MemberPanel.jsx` them link
+  "Xem phieu diem" href `?tab=adjustments&staff=<ten da encode>` duoi cac dong thang, copy moi
+  `viewSlips` trong teamRosterCopy.js. SlipNumbersStrip/SlipDetailPanel: href da dung san theo
+  design 5.10 (`?tab=reports&view=adjustments` va `?tab=import&importTab=list&q=<so tk>`) nen chi
+  them test pin. Bug tich hop that tim bang browser: q bi xoa truoc khi hop tim kiem kip dung —
+  `useDataImporterSavedSession.js` loadSavedRows goi setQuery("") vo dieu kien ngoai guard
+  preserveFilters, va `useDataImporterFilterPresets.js` tu ap preset gan nhat ghi de query. Sua:
+  dua setQuery("") vao trong guard preserveFilters (query la mot bo loc) va chup q bang ref o
+  first render trong preset hook roi ap lai sau khi tu ap preset — dung mau noStaff san co.
+- Verify: test viet RED truoc cho moi phan. 3 test regression moi cho bug q chay RED dung cho roi
+  GREEN sau fix. Tong hop: 7 file test muc tieu 66/66 pass; tests/useDataImporterSavedSession +
+  useDataImporterFilterPresets + useDataImporterContainerProps + useDataImporterSessionController
+  28/28 pass; useDataImporterOverview(+reconcile) + WorkflowSession + SessionSyncBundle +
+  RowMutations + SavedEdits 46/46 pass (khong regression duong reconcile/mutation); reportViewer
+  suites 42/42. `pnpm run typecheck:frontend` sach. `pnpm lint` 0 errors, 23 warnings (nen cu —
+  da sua 1 warning exhaustive-deps moi sinh bang cach them setQuery vao dep array dung style co
+  san).
+- Browser (test stack, login demo.creator qua login-tmp.html tam roi xoa file): chuong hien badge
+  2, khoi phieu liet ke 2 phieu bi tu choi moi nhat truoc kem ly do "C8TEST thieu chung tu dinh
+  kem"; click mo dung chi tiet phieu. Bao cao -> phieu: range trong 1 thang href
+  `?tab=adjustments&month=2026-12` va click landing dung trang phieu thang 12/2026; range 3 thang
+  href xuong cap `?tab=adjustments` thuan. Member panel Tran Van Minh du 3 link, click "Xem phieu
+  diem" landing trang phieu voi chip nhan vien dang loc (nut xoa aria-label "Bo loc nhan vien
+  Tran Van Minh"). Chi tiet phieu -> danh sach to khai: mo link
+  `?tab=import&importTab=list&q=108850342310`, o tim nhanh duoc dien san 108850342310, danh sach
+  loc con dung 1 dong to khai 108850342310 (25/11/2026, JAEYOUNG VINA), q bien mat khoi URL sau
+  mount. Lan verify dau FAIL (hop tim kiem trong) — do chinh bug tren; sau fix PASS hoan toan.
+- DB cleanup: xoa cung dung 2 phieu test do session tao (note "sai so cont" va "C8TEST phieu kiem
+  chuong bao bi tu choi"), bang kpi_adjustments 123 -> 121; 12 phieu demo [DEMO29] nguyen ven
+  (chung la du lieu seed 28/11, KHONG phai cua task nay du ghi chu cu trong handoff noi "12 slips
+  created by demo.creator" — bang chung timestamp lo cu cung phut). autoApprove hien enabled=false
+  = trang thai nghi dung (default trong kpiAdjustmentsStore.ts + ghi chu C5 da khoi phuc ve false)
+  nen khong can tra lai; chi metadata updatedBy/updatedAt con dau vet session test (chi tiet tham
+  my tren stack test).
+- Decisions: link bao cao dung href thuan thay vi onNavigate callback (shell tu giai tab tu URL).
+  query duoc xem la mot bo loc trong preserveFilters — thay doi nho ve hanh vi: sau reconcile
+  reload, query nguoi dung dang go duoc giu thay vi xoa (nhat quan voi ten co va cac filter khac,
+  danh gia la loi ich chu khong phai regression). deepLinkQueryRef chup o first render vi effect
+  xoa q chay truoc effect preset trong cung component — doc URL trong effect preset se khong con
+  thay q.
+- No con lai: metadata autoApprove (updatedBy/updatedAt) con mang dau vet session test thay vi
+  gia tri truoc do (khong ghi lai duoc gia tri cu). Chua kiem ma tran viewport cho khoi chuong o
+  man hinh nho. Server test stack (API :5001, UI :4180, Docker kpi-cutover-db) de chay lai vi la
+  stack dung chung.
+- Next: task D1.
+
 ## 2026-12-05 - C7 xong: import tu Excel (bead cng-ojm6.15, commit bd82a35)
 
 - Done: `model/excel.js` them IMPORT_HEADERS, sheetRowsToImportRows (doc ten cot khong dau/khong

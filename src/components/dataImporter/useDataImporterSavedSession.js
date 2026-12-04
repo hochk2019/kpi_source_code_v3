@@ -61,11 +61,13 @@ export default function useDataImporterSavedSession({
     setRowHistoryEntries({});
     setMode("saved");
     setPage(1);
-    setQuery("");
     setSelectedFile("");
     setPreviewSource?.(null);
     setSyncPreviewMeta?.(null);
     if (!preserveFilters) {
+      // query cũng là một bộ lọc: nhịp nạp đầu trang (preserveFilters) phải giữ nó lại
+      // để deep-link q một lần (design 5.10) sống đủ lâu tới khi danh sách hiện ra.
+      setQuery("");
       setFilterNoStaff(false);
       setFilterNoTeam(false);
       setFilterNeedsReconcile?.(false);

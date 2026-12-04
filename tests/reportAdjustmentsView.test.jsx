@@ -71,7 +71,7 @@ const FIXTURE_LIST = [
   }),
 ];
 
-function renderView({ items = FIXTURE_LIST, onNavigate = vi.fn() } = {}) {
+function renderView({ items = FIXTURE_LIST, onNavigate = vi.fn(), reportRange = null } = {}) {
   function Harness() {
     const [query, setQuery] = React.useState("");
     const [status, setStatus] = React.useState("all");
@@ -90,6 +90,7 @@ function renderView({ items = FIXTURE_LIST, onNavigate = vi.fn() } = {}) {
         onTeamChange={setTeam}
         onSortChange={setSort}
         onNavigate={onNavigate}
+        reportRange={reportRange}
         formatInt={formatInt}
         formatDecimal={formatDecimal}
       />
@@ -177,13 +178,39 @@ describe("ReportAdjustmentsView", () => {
     expect(within(bodyRows[0]).getByText("−3.00")).toBeTruthy();
   });
 
-  it("link Mở trang Điểm cộng trừ gọi onNavigate('adjustments')", () => {
-    const onNavigate = vi.fn();
-    renderView({ onNavigate });
+  it("link Mở trang Điểm cộng trừ mang month khi kỳ báo cáo nằm trọn trong một tháng (design 5.10)", () => {
+    renderView({ reportRange: { from: "2026-11-01", to: "2026-11-30" } });
 
-    fireEvent.click(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }));
-    expect(onNavigate).toHaveBeenCalledTimes(1);
-    expect(onNavigate).toHaveBeenCalledWith("adjustments");
+    expect(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }))
+      .toHaveAttribute("href", "?tab=adjustments&month=2026-11");
+  });
+
+  it("link mang month khi kỳ tuỳ chỉnh nằm trong một tháng (không cần tròn tháng)", () => {
+    renderView({ reportRange: { from: "2026-11-05", to: "2026-11-20" } });
+
+    expect(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }))
+      .toHaveAttribute("href", "?tab=adjustments&month=2026-11");
+  });
+
+  it("link không mang month khi kỳ báo cáo trải qua hai tháng", () => {
+    renderView({ reportRange: { from: "2026-11-15", to: "2026-12-15" } });
+
+    expect(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }))
+      .toHaveAttribute("href", "?tab=adjustments");
+  });
+
+  it("link không mang month khi thiếu kỳ báo cáo", () => {
+    renderView();
+
+    expect(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }))
+      .toHaveAttribute("href", "?tab=adjustments");
+  });
+
+  it("link không mang month khi ngày kỳ báo cáo không đúng dạng ISO", () => {
+    renderView({ reportRange: { from: "05/11/2026", to: "20/11/2026" } });
+
+    expect(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }))
+      .toHaveAttribute("href", "?tab=adjustments");
   });
 
   it("không có onNavigate thì ẩn link mở trang chuyên dụng", () => {

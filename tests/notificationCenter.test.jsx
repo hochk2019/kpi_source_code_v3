@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const { fetchNotificationHistory } = vi.hoisted(() => ({
+const { fetchNotificationHistory, inboxState } = vi.hoisted(() => ({
   fetchNotificationHistory: vi.fn(),
+  inboxState: { value: { pending: [], rejected: [], count: 0 } },
 }));
 
 let streamHandler = () => {};
@@ -16,6 +17,10 @@ vi.mock('@/lib/notificationClient.js', () => ({
       streamHandler = () => {};
     };
   },
+}));
+
+vi.mock('@/components/point-slips/usePointSlipInbox.js', () => ({
+  usePointSlipInbox: () => inboxState.value,
 }));
 
 vi.mock('@/lib/commandBus.js', () => ({
@@ -31,6 +36,7 @@ function getUnreadBadge() {
 describe('NotificationCenter', () => {
   beforeEach(() => {
     streamHandler = () => {};
+    inboxState.value = { pending: [], rejected: [], count: 0 };
     fetchNotificationHistory.mockReset();
     fetchNotificationHistory.mockResolvedValue([
       {
@@ -99,5 +105,137 @@ describe('NotificationCenter', () => {
     expect(screen.getByText('30/3/2026')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' })).toBeDisabled();
     expect(within(screen.getByRole('button', { name: 'Thông báo hệ thống' })).queryByText('1')).toBeNull();
+  });
+});
+
+describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.8)', () => {
+  beforeEach(() => {
+    streamHandler = () => {};
+    inboxState.value = { pending: [], rejected: [], count: 0 };
+    fetchNotificationHistory.mockReset();
+    fetchNotificationHistory.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  const pendingSlip = (over = {}) => ({
+    id: 'slip-p1',
+    month: '2026-11',
+    staffName: 'Trần Văn Minh',
+    fullLabel: 'Hỗ trợ (thông quan luồng xanh)',
+    totalPoints: 2,
+    createdBy: 'lan',
+    createdAt: '2026-11-10T08:00:00.000Z',
+    ...over,
+  });
+  const rejectedSlip = (over = {}) => ({
+    id: 'slip-r1',
+    month: '2026-11',
+    fullLabel: 'Huỷ tờ khai — Do lỗi nhân viên',
+    totalPoints: -1.5,
+    reason: 'thiếu số tờ khai',
+    rejectedBy: 'admin',
+    rejectedAt: '2026-11-12T09:00:00.000Z',
+    ...over,
+  });
+
+  it('badge cộng thêm count của inbox điểm cộng trừ', async () => {
+    inboxState.value = { pending: [pendingSlip()], rejected: [rejectedSlip()], count: 2 };
+    render(<NotificationCenter />);
+
+    await waitFor(() => expect(fetchNotificationHistory).toHaveBeenCalledWith(20));
+
+    streamHandler({
+      id: 'stream-1',
+      type: 'alert',
+      severity: 'warning',
+      createdAt: '2026-03-30T10:00:00.000Z',
+    });
+
+    await waitFor(() => {
+      expect(getUnreadBadge()).not.toBeNull();
+      expect(getUnreadBadge()).toHaveTextContent('3');
+    });
+  });
+
+  it('hiện count của inbox trên badge kể cả khi không có sự kiện chưa đọc', async () => {
+    inboxState.value = { pending: [pendingSlip()], rejected: [], count: 1 };
+    render(<NotificationCenter />);
+
+    await waitFor(() => {
+      expect(getUnreadBadge()).not.toBeNull();
+      expect(getUnreadBadge()).toHaveTextContent('1');
+    });
+  });
+
+  it('block liệt kê phiếu chờ duyệt với câu copy và link Mở phiếu đúng href', async () => {
+    const user = userEvent.setup();
+    inboxState.value = { pending: [pendingSlip()], rejected: [], count: 1 };
+    render(<NotificationCenter />);
+
+    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+
+    expect(await screen.findByText('Điểm cộng trừ')).toBeInTheDocument();
+    expect(
+      screen.getByText('lan gửi phiếu Hỗ trợ (thông quan luồng xanh) cho Trần Văn Minh (+2,0 điểm), chờ bạn duyệt.'),
+    ).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Mở phiếu' });
+    expect(link.getAttribute('href')).toBe('?tab=adjustments&month=2026-11&slip=slip-p1');
+  });
+
+  it('block liệt kê phiếu của mình bị từ chối kèm lý do', async () => {
+    const user = userEvent.setup();
+    inboxState.value = { pending: [], rejected: [rejectedSlip()], count: 1 };
+    render(<NotificationCenter />);
+
+    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+
+    expect(
+      await screen.findByText('Phiếu Huỷ tờ khai — Do lỗi nhân viên của bạn bị từ chối: thiếu số tờ khai'),
+    ).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Mở phiếu' });
+    expect(link.getAttribute('href')).toBe('?tab=adjustments&month=2026-11&slip=slip-r1');
+  });
+
+  it('không có phiếu (count 0): không hiện block', async () => {
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+    expect(await screen.findByRole('button', { name: 'Đánh dấu tất cả đã đọc' })).toBeInTheDocument();
+    expect(screen.queryByTestId('point-slips-bell-block')).toBeNull();
+  });
+
+  it('quá 5 dòng: hiện 5 dòng và link Xem tất cả n phiếu chờ duyệt', async () => {
+    const user = userEvent.setup();
+    const pending = Array.from({ length: 6 }, (_, index) =>
+      pendingSlip({ id: `slip-p${index + 1}`, createdBy: `nguoi${index + 1}` }),
+    );
+    inboxState.value = { pending, rejected: [], count: 6 };
+    render(<NotificationCenter />);
+
+    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+
+    await screen.findByText('Điểm cộng trừ');
+    expect(screen.getAllByRole('link', { name: 'Mở phiếu' })).toHaveLength(5);
+    const seeAll = screen.getByRole('link', { name: 'Xem tất cả 6 phiếu chờ duyệt' });
+    expect(seeAll.getAttribute('href')).toBe('?tab=adjustments&status=pending');
+  });
+
+  it('đúng 5 dòng thì không có link xem tất cả', async () => {
+    const user = userEvent.setup();
+    const pending = Array.from({ length: 5 }, (_, index) =>
+      pendingSlip({ id: `slip-p${index + 1}`, createdBy: `nguoi${index + 1}` }),
+    );
+    inboxState.value = { pending, rejected: [], count: 5 };
+    render(<NotificationCenter />);
+
+    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+
+    await screen.findByText('Điểm cộng trừ');
+    expect(screen.getAllByRole('link', { name: 'Mở phiếu' })).toHaveLength(5);
+    expect(screen.queryByRole('link', { name: /Xem tất cả/ })).toBeNull();
   });
 });
