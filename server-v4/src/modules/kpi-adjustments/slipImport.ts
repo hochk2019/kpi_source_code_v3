@@ -89,3 +89,190 @@ export function planGradeEntries(input: {
 
   return { ok: true, actions };
 }
+
+// ---- Nhap tu Excel (design 4.6) ----
+
+import { SLIP_GROUPS } from '../../../../packages/domain/src/slipPoints.js';
+import { stripDiacritics } from '../../legacy/legacy-normalizers.js';
+import { resolveSlipFields, sameDeclaration, type SlipRuleContext } from './slipRules.js';
+
+export type ImportPlanRow = {
+  row: number;
+  ok: boolean;
+  message: string;
+  staffName: string | null;
+  fullLabel: string | null;
+  totalPoints: number | null;
+  fields: Record<string, unknown> | null;
+};
+
+// Luat 1: viet thuong, bo dau, khoang trang don — so voi fullLabel va optionKey cua moi loai.
+const typeKeyOf = (value: unknown): string =>
+  stripDiacritics(String(value ?? '')).toLowerCase().replace(/\s+/g, ' ').trim();
+
+const ALL_IMPORT_OPTIONS = SLIP_GROUPS.flatMap((group) => group.options);
+
+// Luat 2: mm/yyyy, m/yyyy hoac yyyy-mm — chuan hoa ve yyyy-mm.
+const parseImportMonth = (raw: unknown): string | null => {
+  const value = String(raw ?? '').trim();
+  const slash = value.match(/^(\d{1,2})\/(\d{4})$/);
+  if (slash) {
+    const mm = Number(slash[1]);
+    if (mm < 1 || mm > 12) return null;
+    return `${slash[2]}-${String(mm).padStart(2, '0')}`;
+  }
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return value;
+  return null;
+};
+
+// Luat 3: tach tren dau phay, cham phay, khoang trang va xuong dong.
+const splitDeclarations = (raw: unknown): string[] =>
+  String(raw ?? '').split(/[,;\s]+/).map((piece) => piece.trim()).filter(Boolean);
+
+// Luat 4: trong nghia la khong dua vao; nguoc lai Number(sau khi doi dau phay thanh cham).
+const parseImportNumber = (raw: unknown): number | undefined => {
+  const value = String(raw ?? '').trim();
+  if (!value) return undefined;
+  return Number(value.replace(',', '.'));
+};
+
+const mmYyyyOf = (month: string): string => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
+
+const refsOf = (row: Record<string, unknown>): string[] =>
+  Array.isArray(row.references) ? (row.references as unknown[]).map((ref) => String(ref)) : [];
+
+export function planImportRows(input: {
+  rows: Record<string, unknown>[];
+  existing: Record<string, unknown>[];
+  settings: unknown;
+  timeline: TeamTimeline;
+  today: string;
+  actor: KpiAdjustmentActor;
+}): { rows: ImportPlanRow[]; valid: number; invalid: number } {
+  const ctx: SlipRuleContext = {
+    actor: input.actor,
+    settings: input.settings as SlipRuleContext['settings'],
+    timeline: input.timeline,
+    today: input.today,
+  };
+  // existing la cac phieu song do service truyen vao; chi con cho duyet hoac da duyet moi chan trung.
+  const live = (Array.isArray(input.existing) ? input.existing : []).filter((row) => row.status !== 'rejected');
+  const validRows: { row: number; fields: Record<string, unknown>; kind: string; category: string }[] = [];
+  const planned: ImportPlanRow[] = [];
+
+  for (const raw of Array.isArray(input.rows) ? input.rows : []) {
+    const rowNumber = typeof raw.row === 'number' ? raw.row : Number(raw.row) || 0;
+    const fail = (message: string, fullLabel: string | null = null): void => {
+      planned.push({ row: rowNumber, ok: false, message, staffName: null, fullLabel, totalPoints: null, fields: null });
+    };
+
+    // Luat 1: nhan dien loai phieu.
+    const typedType = String(raw.type ?? '').trim();
+    const wanted = typeKeyOf(typedType);
+    const option = ALL_IMPORT_OPTIONS.find(
+      (candidate) => typeKeyOf(candidate.fullLabel) === wanted || typeKeyOf(candidate.optionKey) === wanted,
+    );
+    if (!option) {
+      fail(`Không nhận ra loại phiếu "${typedType}".`);
+      continue;
+    }
+
+    // Luat 2: thang.
+    const month = parseImportMonth(raw.month);
+    if (!month) {
+      fail('Tháng phải có dạng mm/yyyy.', option.fullLabel);
+      continue;
+    }
+
+    // Luat 3-6: dung y dinh roi de resolveSlipFields quyet — loi nghiep vu thanh message cua dong.
+    const intent = {
+      optionKey: option.optionKey,
+      month,
+      staffName: String(raw.staff ?? '').trim(),
+      quantity: parseImportNumber(raw.quantity),
+      grade: parseImportNumber(raw.grade),
+      extraQuantity: parseImportNumber(raw.extraQuantity),
+      references: splitDeclarations(raw.declarations),
+      note: String(raw.note ?? '').trim(),
+    };
+    let fields: Record<string, unknown>;
+    try {
+      fields = resolveSlipFields(intent, ctx) as unknown as Record<string, unknown>;
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error), option.fullLabel);
+      continue;
+    }
+
+    // Luat 7: trung voi phieu song va voi cac dong hop le truoc do trong chinh file.
+    const staffKey = normalizeName(String(fields.staffName ?? ''));
+    const kind = option.kind;
+    const category = String(fields.category ?? option.category);
+    let duplicateMessage: string | null = null;
+    if (kind === 'grade') {
+      const hit = live.find(
+        (row) =>
+          row.category === category &&
+          row.month === month &&
+          normalizeName(typeof row.staffName === 'string' ? row.staffName : '') === staffKey,
+      );
+      if (hit) {
+        duplicateMessage = `${String(fields.staffName)} đã có phiếu "${option.fullLabel}" của tháng ${mmYyyyOf(month)}.`;
+      } else {
+        const earlier = validRows.find(
+          (row) =>
+            row.kind === 'grade' &&
+            row.category === category &&
+            row.fields.month === month &&
+            normalizeName(String(row.fields.staffName ?? '')) === staffKey,
+        );
+        if (earlier) duplicateMessage = `Trùng với dòng ${earlier.row} trong file.`;
+      }
+    } else {
+      const references = refsOf(fields);
+      for (const reference of references) {
+        const hit = live.find(
+          (row) => row.category === category && refsOf(row).some((ref) => sameDeclaration(ref, reference)),
+        );
+        if (hit) {
+          const statusLabel = hit.status === 'approved' ? 'đã duyệt' : 'chờ duyệt';
+          duplicateMessage = `Tờ khai ${reference} đã có phiếu cùng loại (${statusLabel}).`;
+          break;
+        }
+        const earlier = validRows.find(
+          (row) =>
+            row.kind === 'quantity' &&
+            row.category === category &&
+            refsOf(row.fields).some((ref) => sameDeclaration(ref, reference)),
+        );
+        if (earlier) {
+          duplicateMessage = `Trùng với dòng ${earlier.row} trong file.`;
+          break;
+        }
+      }
+    }
+    if (duplicateMessage) {
+      fail(duplicateMessage, option.fullLabel);
+      continue;
+    }
+
+    // Luat 8: dong hop le — ten bi danh thi bao ten chinh.
+    validRows.push({ row: rowNumber, fields, kind, category });
+    const typed = String(raw.staff ?? '').trim();
+    const canonical = String(fields.staffName ?? '');
+    const message = typed && normalizeName(typed) !== normalizeName(canonical)
+      ? `Tên "${typed}" được nhận là ${canonical}.`
+      : 'Hợp lệ';
+    planned.push({
+      row: rowNumber,
+      ok: true,
+      message,
+      staffName: canonical,
+      fullLabel: option.fullLabel,
+      totalPoints: typeof fields.totalPoints === 'number' ? fields.totalPoints : null,
+      fields,
+    });
+  }
+
+  const valid = planned.filter((row) => row.ok).length;
+  return { rows: planned, valid, invalid: planned.length - valid };
+}

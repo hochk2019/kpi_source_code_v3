@@ -4,7 +4,35 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-04 - A6 xong: POST /grades — cham diem ca to (bead cng-ojm6.6, commit dien sau khi commit)
+## 2026-12-04 - A7 xong: nhap tu Excel — POST /import/preview + /import/commit (bead cng-ojm6.7, commit dien sau khi commit)
+
+- Done: `planImportRows` trong slipImport.ts theo tung luat danh so cua design 4.6: nhan dien
+  loai qua fullLabel/optionKey (khong dau, viet thuong, khoang trang don); ba dang thang
+  mm/yyyy, m/yyyy, yyyy-mm; to khai tach tren phay/cham phay/khoang trang/xuong dong; so hoc
+  doi dau phay thanh cham, o trong la khong dua vao; submitter de trong ten la chinh ho;
+  resolveSlipFields quyet moi luat nghiep vu, loi thanh message cua dong; trung lap so voi
+  phieu song LAN trong chinh file (dong sau bao trung dong truoc — cham diem theo
+  nguoi+thang+tieu chi, so luong theo to khai cung loai qua sameDeclaration); dong hop le
+  mang 'Hợp lệ' hoac cau nhan dien bi danh. Service: tach `insertNewAdjustment` dung chung
+  tu createAdjustment (khong doi hanh vi — 41 test cu van xanh); `previewImport` chi lap
+  ke hoach; `commitImport` lap lai ke hoach tren du lieu moi nhat roi tao cac dong hop le,
+  create detail 'Nhập từ Excel (dòng n)' noi '. {ghi chu}' khi co ghi chu, tra
+  { created, skipped }. Qua 500 dong: 400 invalid_request dung cau cua design o ca preview
+  va commit. Controller zod body, hai route, module file.
+- Verify: `vitest run tests/server-v4/slipImport.test.js tests/server-v4/kpiAdjustmentsService.test.js`
+  -> 90/90 xanh (slipImport 42, service 48). typecheck:server-v4 sach, lint:server-v4 sach.
+  Task ghi them test:safe:server — bo qua rieng buoc do vi hook pre-commit da chay toan bo
+  test server (quyet dinh tiet kiem tai nguyen theo loi Lan dan; rui ro chap nhan duoc vi
+  toan bo test trong cac file lien quan deu xanh).
+- Decisions: tran 500 dong dat o service (khong phai zod) vi test service goi truc tiep va
+  can dung mot cau thong bao duy nhat. Hai test luat 4 ban dau viet sai mien nghiep vu:
+  resolveSlipFields dat so luong = so to khai khi phieu co gan to khai — da viet lai test
+  theo luat dung (luong phan tich so thu tren loai khong gan to khai), khong sua code cho
+  khop test sai. Dong trung ca voi phieu song lan dong truoc trong file: uu tien bao phieu
+  song truoc vi do la xung dot du lieu that.
+- Next: task B1 (script nghiem thu API tren he thong thu).
+
+## 2026-12-04 - A6 xong: POST /grades — cham diem ca to (bead cng-ojm6.6, commit 11f481d)
 
 - Done: `slipImport.ts` moi — ham thuan `planGradeEntries` theo design 4.5: month theo kiem tra
   3+4 cua 3.2; moi dong kiem tieu chi thuoc GRADE_CATEGORIES, nhan vien qua resolveTeamMember tai

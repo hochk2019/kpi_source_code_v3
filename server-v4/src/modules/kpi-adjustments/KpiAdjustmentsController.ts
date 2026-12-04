@@ -81,6 +81,26 @@ const gradeEntriesBodySchema = z.object({
     .max(300),
 });
 
+// Body của POST /import/preview va /import/commit (design 4.6): moi truong ngoai row
+// deu la chuoi tuy chon nhu go trong Excel; tran 500 dong do service kiem.
+const importRowsBodySchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        row: z.coerce.number().int(),
+        staff: z.string().optional(),
+        type: z.string().optional(),
+        month: z.string().optional(),
+        declarations: z.string().optional(),
+        quantity: z.string().optional(),
+        grade: z.string().optional(),
+        extraQuantity: z.string().optional(),
+        note: z.string().optional(),
+      }),
+    )
+    .min(1),
+});
+
 export class KpiAdjustmentsController extends BaseController {
   constructor(
     private readonly kpiAdjustmentsService: KpiAdjustmentsService,
@@ -175,6 +195,29 @@ export class KpiAdjustmentsController extends BaseController {
       this.handleSuccess(res, result);
     } catch (error) {
       this.handleAdjustmentError(error, res, 'save grade entries');
+    }
+  }
+
+  // Nhap tu Excel (design 4.6): xem truoc khong ghi gi, commit lap lai ke hoach roi tao.
+  async previewImport(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const payload = importRowsBodySchema.parse(req.body ?? {});
+      const result = await this.kpiAdjustmentsService.previewImport(actor, payload);
+      this.handleSuccess(res, result);
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'preview adjustment import');
+    }
+  }
+
+  async commitImport(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const payload = importRowsBodySchema.parse(req.body ?? {});
+      const result = await this.kpiAdjustmentsService.commitImport(actor, payload);
+      this.handleSuccess(res, result);
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'commit adjustment import');
     }
   }
 

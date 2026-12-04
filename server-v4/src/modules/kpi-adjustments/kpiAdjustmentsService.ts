@@ -30,11 +30,12 @@ import {
   sameDeclaration,
   slipCapabilities,
   viewerKindOf,
+  type SlipFields,
   type SlipIntent,
 } from './slipRules.js';
 import { findSlipOption, GRADE_CATEGORIES } from '../../../../packages/domain/src/slipPoints.js';
 import { buildSlipInbox, buildSlipPage, lookupDeclarations } from './slipViews.js';
-import { planGradeEntries } from './slipImport.js';
+import { planGradeEntries, planImportRows } from './slipImport.js';
 import { buildTeamTimeline } from '../../../../packages/domain/src/teamTimeline.js';
 import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 import { normalizeName } from '../../../../packages/domain/src/reportingLegacySupport.js';
@@ -274,27 +275,27 @@ export class KpiAdjustmentsService {
     return {};
   }
 
-  async createAdjustment(
+  // Phan dung phieu dung chung cho createAdjustment va commitImport (design 3.5 buoc 6):
+  // quyet dinh trang thai theo 3.3 roi ghi mot phieu moi vao kho.
+  private async insertNewAdjustment(
     actor: KpiAdjustmentActor,
-    payload: Record<string, unknown>,
+    fields: SlipFields,
+    autoApprove: { enabled: boolean; updatedBy: string | null; note: string | null },
+    createDetail: string,
   ): Promise<KpiAdjustmentRecord> {
-    const ctx = await this.ruleContext(actor);
-    const fields = resolveSlipFields(payload as SlipIntent, ctx);
-    await this.assertNoDuplicateGrade(fields);
-
     const kind = viewerKindOf(actor);
     const decision = decideSlipStatus({
       kind: kind === 'approver' ? 'approver' : 'submitter',
       isCreate: true,
       currentStatus: null,
       actorUsername: actor.username,
-      autoApprove: ctx.settings.autoApprove,
+      autoApprove,
     });
 
     const company = await this.snapshotCompany(fields.references);
     const nowIso = this.now().toISOString();
     const history = [
-      createAdjustmentHistoryEntry({ action: 'create', actor: actor.username, detail: fields.note }),
+      createAdjustmentHistoryEntry({ action: 'create', actor: actor.username, detail: createDetail }),
     ];
     if (decision.status === 'approved') {
       history.push(
@@ -334,6 +335,69 @@ export class KpiAdjustmentsService {
 
     const stored = await this.store.createAdjustment(record);
     return toOutputRecord(stored);
+  }
+
+  async createAdjustment(
+    actor: KpiAdjustmentActor,
+    payload: Record<string, unknown>,
+  ): Promise<KpiAdjustmentRecord> {
+    const ctx = await this.ruleContext(actor);
+    const fields = resolveSlipFields(payload as SlipIntent, ctx);
+    await this.assertNoDuplicateGrade(fields);
+    return this.insertNewAdjustment(actor, fields, ctx.settings.autoApprove, fields.note);
+  }
+
+  // Nhap tu Excel (design 4.6): preview chi lap ke hoach, commit lap lai ke hoach roi
+  // tao cac dong hop le qua dung duong tao phieu. Qua 500 dong: khong lam gi ca.
+  private async planImport(
+    actor: KpiAdjustmentActor,
+    rows: Record<string, unknown>[],
+  ) {
+    this.requireSubmitter(actor);
+    if (rows.length > 500) {
+      throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'File có quá 500 dòng. Tách thành nhiều file rồi nhập lại.');
+    }
+    const ctx = await this.ruleContext(actor);
+    const existing = await this.repository.listAdjustments({});
+    const plan = planImportRows({
+      rows,
+      existing: existing as Record<string, unknown>[],
+      settings: ctx.settings,
+      timeline: ctx.timeline,
+      today: ctx.today,
+      actor,
+    });
+    return { ctx, plan };
+  }
+
+  async previewImport(
+    actor: KpiAdjustmentActor,
+    body: { rows: Record<string, unknown>[] },
+  ): Promise<{ rows: unknown[]; valid: number; invalid: number }> {
+    const rows = Array.isArray(body?.rows) ? body.rows : [];
+    const { plan } = await this.planImport(actor, rows);
+    return plan;
+  }
+
+  async commitImport(
+    actor: KpiAdjustmentActor,
+    body: { rows: Record<string, unknown>[] },
+  ): Promise<{ created: number; skipped: { row: number; message: string }[] }> {
+    const rows = Array.isArray(body?.rows) ? body.rows : [];
+    const { ctx, plan } = await this.planImport(actor, rows);
+    let created = 0;
+    const skipped: { row: number; message: string }[] = [];
+    for (const planned of plan.rows) {
+      if (!planned.ok || !planned.fields) {
+        skipped.push({ row: planned.row, message: planned.message });
+        continue;
+      }
+      const note = typeof planned.fields.note === 'string' ? planned.fields.note : '';
+      const detail = note ? `Nhập từ Excel (dòng ${planned.row}). ${note}` : `Nhập từ Excel (dòng ${planned.row})`;
+      await this.insertNewAdjustment(actor, planned.fields as unknown as SlipFields, ctx.settings.autoApprove, detail);
+      created += 1;
+    }
+    return { created, skipped };
   }
 
   async updateAdjustment(

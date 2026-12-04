@@ -14,6 +14,8 @@ export const kpiAdjustmentsModule = createDomainModule({
         { method: 'GET', path: '/inbox', purpose: 'Read the signed-in user notification inbox (pending approvals, rejected own slips).' },
         { method: 'GET', path: '/declaration-lookup', purpose: 'Look up customs declarations by number, tax code, or company name for the slip form.' },
         { method: 'POST', path: '/grades', purpose: 'Grade the whole team for one month in one batch (approver only).' },
+        { method: 'POST', path: '/import/preview', purpose: 'Validate Excel import rows without writing anything.' },
+        { method: 'POST', path: '/import/commit', purpose: 'Create the valid rows of an Excel import.' },
         { method: 'POST', path: '/', purpose: 'Submit a KPI adjustment request.' },
         { method: 'PATCH', path: '/:adjustmentId', purpose: 'Update or approve an existing adjustment.' },
         { method: 'POST', path: '/:adjustmentId/status', purpose: 'Approve or reject an adjustment with a reason kept in its history.' },

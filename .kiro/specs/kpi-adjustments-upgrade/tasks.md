@@ -208,7 +208,7 @@ print row counts before and after.
   `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`.
 - Difficulty: MEDIUM.
 
-### [ ] A7 `POST /import/preview` and `POST /import/commit`
+### [x] A7 `POST /import/preview` and `POST /import/commit`
 
 - Requirements: R5. Design: 4.6.
 - Files: `slipImport.ts` (`planImportRows`); service (`previewImport`, `commitImport`),

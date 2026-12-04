@@ -507,3 +507,83 @@ describe('KpiAdjustmentsService.saveGrades', () => {
     expect(store.rows.get('g-live').deletedAt).toBeTruthy();
   });
 });
+
+// kpi-adjustments-upgrade A7 (design 4.6): POST /import/preview va /import/commit.
+describe('KpiAdjustmentsService.previewImport/commitImport', () => {
+  const importRow = (over = {}) => ({
+    row: 1, staff: 'Đặng Thu Hà', type: 'Tinh thần hoạt động nhóm', month: '11/2026', grade: '5', ...over,
+  });
+
+  it('preview: file hon hop dem dung valid invalid va khong viet gi', async () => {
+    const store = createStore();
+    const result = await createService(store).previewImport(MANAGER, {
+      rows: [importRow(), { ...importRow({ row: 2, type: 'lạ' }) }],
+    });
+    expect(result.valid).toBe(1);
+    expect(result.invalid).toBe(1);
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows[1]).toMatchObject({ ok: false, message: 'Không nhận ra loại phiếu "lạ".' });
+    expect(store.createAdjustment).not.toHaveBeenCalled();
+  });
+
+  it('commit nguoi duyet: tao phieu approved, create detail nhap tu excel noi voi ghi chu', async () => {
+    const store = createStore();
+    const result = await createService(store).commitImport(MANAGER, {
+      rows: [importRow({ note: 'Tháng tốt' }), { ...importRow({ row: 2, type: 'lạ' }) }],
+    });
+    expect(result.created).toBe(1);
+    expect(result.skipped).toEqual([{ row: 2, message: 'Không nhận ra loại phiếu "lạ".' }]);
+    const created = store.createAdjustment.mock.calls[0][0];
+    expect(created).toMatchObject({ status: 'approved', staffName: 'Đặng Thu Hà', totalPoints: 5, createdBy: 'ql.an' });
+    expect(created.history[0]).toMatchObject({ action: 'create', detail: 'Nhập từ Excel (dòng 1). Tháng tốt' });
+    expect(created.history[1]).toMatchObject({ action: 'status.approved', detail: 'Người duyệt nhập, có hiệu lực ngay' });
+  });
+
+  it('commit khong ghi chu: create detail chi co tieu de nhap', async () => {
+    const store = createStore();
+    await createService(store).commitImport(MANAGER, { rows: [importRow()] });
+    expect(store.createAdjustment.mock.calls[0][0].history[0].detail).toBe('Nhập từ Excel (dòng 1)');
+  });
+
+  it('commit nguoi de xuat khong auto-approve: phieu cho duyet', async () => {
+    const store = createStore();
+    const result = await createService(store).commitImport(STAFF, { rows: [importRow({ staff: '' })] });
+    expect(result.created).toBe(1);
+    expect(store.createAdjustment.mock.calls[0][0]).toMatchObject({ status: 'pending', staffName: 'Đặng Thu Hà' });
+  });
+
+  it('commit nguoi de xuat co auto-approve: phieu approved', async () => {
+    const store = createStore([], { autoApprove: { enabled: true, updatedBy: 'ql.an', note: null } });
+    const result = await createService(store).commitImport(STAFF, { rows: [importRow({ staff: '' })] });
+    expect(result.created).toBe(1);
+    expect(store.createAdjustment.mock.calls[0][0].status).toBe('approved');
+  });
+
+  it('501 dong: 400 invalid_request dung cau va khong viet gi', async () => {
+    const store = createStore();
+    const rows = Array.from({ length: 501 }, (_, index) => importRow({ row: index + 1 }));
+    await expect(createService(store).commitImport(MANAGER, { rows })).rejects.toMatchObject({
+      statusCode: 400, code: 'invalid_request', message: 'File có quá 500 dòng. Tách thành nhiều file rồi nhập lại.',
+    });
+    expect(store.createAdjustment).not.toHaveBeenCalled();
+    await expect(createService(store).previewImport(MANAGER, { rows })).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('commit sau khi du lieu doi: dong hop le luc preview thanh trung thi bo qua va bao', async () => {
+    const store = createStore();
+    const service = createService(store);
+    const preview = await service.previewImport(MANAGER, { rows: [importRow()] });
+    expect(preview.valid).toBe(1);
+    // Ai do cham diem cho Ha o thang 11 trong luc nguoi dung xem preview.
+    store.rows.set('race', seed({
+      id: 'race', category: 'teamwork', month: '2026-11', status: 'approved',
+      staffName: 'Đặng Thu Hà', quantity: 1, unitPoints: 5, totalPoints: 5,
+    }));
+    const result = await service.commitImport(MANAGER, { rows: [importRow()] });
+    expect(result.created).toBe(0);
+    expect(result.skipped).toEqual([
+      { row: 1, message: 'Đặng Thu Hà đã có phiếu "Tinh thần hoạt động nhóm" của tháng 11/2026.' },
+    ]);
+    expect(store.createAdjustment).not.toHaveBeenCalled();
+  });
+});

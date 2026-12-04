@@ -40,6 +40,8 @@ export function buildKpiAdjustmentsRouter(
   router.get('/inbox', (req, res) => void controller.readInbox(req, res));
   router.get('/declaration-lookup', (req, res) => void controller.lookupDeclarations(req, res));
   router.post('/grades', (req, res) => void controller.saveGrades(req, res));
+  router.post('/import/preview', (req, res) => void controller.previewImport(req, res));
+  router.post('/import/commit', (req, res) => void controller.commitImport(req, res));
   router.get('/', allowPublicViewer, (req, res) => void controller.list(req, res));
   router.post('/', (req, res) => void controller.create(req, res));
   router.patch('/:adjustmentId', (req, res) => void controller.update(req, res));

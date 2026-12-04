@@ -152,3 +152,170 @@ describe('planGradeEntries — bang hanh dong (design 4.5 muc 2)', () => {
     expect(result.actions[1]).toMatchObject({ type: 'create', staffName: 'Nguyễn Xuân Hòa', teamName: 'Team 1', grade: -5 });
   });
 });
+
+// kpi-adjustments-upgrade A7 (design 4.6): nhap tu Excel — planImportRows thuan.
+import { planImportRows } from '../../server-v4/src/modules/kpi-adjustments/slipImport.ts';
+
+const STAFF_HA_FIXTURE = { username: 'nv.ha', role: 'staff', name: 'nv.ha', permissions: { adjustSubmit: true }, memberId: null, memberName: 'Đặng Thu Hà', teamId: null, teamName: null };
+
+const importPlan = (rows, over = {}) => planImportRows({
+  rows,
+  existing: [],
+  settings: SETTINGS,
+  timeline: TIMELINE,
+  today: TODAY,
+  actor: LEAD,
+  ...over,
+});
+
+const CANCEL_ROW = { row: 1, staff: 'Đặng Thu Hà', type: 'Huỷ tờ khai (do lỗi nhân viên)', month: '11/2026', declarations: '12345678901', quantity: '1', note: 'Khai sai mã hàng' };
+const GRADE_ROW = { row: 1, staff: 'Đặng Thu Hà', type: 'Tinh thần hoạt động nhóm', month: '11/2026', grade: '5' };
+
+describe('planImportRows — luat 1: nhan dien loai phieu', () => {
+  it('fullLabel day du co dau khop chinh xac', () => {
+    const result = importPlan([CANCEL_ROW]);
+    expect(result.rows[0]).toMatchObject({ ok: true, fullLabel: 'Huỷ tờ khai (do lỗi nhân viên)' });
+  });
+
+  it('khop khong dau, viet thuong, khoang trang don', () => {
+    const result = importPlan([{ ...CANCEL_ROW, type: '  huy   to khai  (do loi nhan vien) ' }]);
+    expect(result.rows[0].ok).toBe(true);
+    expect(result.rows[0].fullLabel).toBe('Huỷ tờ khai (do lỗi nhân viên)');
+  });
+
+  it('khop qua optionKey', () => {
+    const result = importPlan([{ ...GRADE_ROW, type: 'teamwork' }]);
+    expect(result.rows[0].ok).toBe(true);
+  });
+
+  it('khong nhan ra: thong bao kem gia tri da go', () => {
+    const result = importPlan([{ ...CANCEL_ROW, type: 'loại lạ' }]);
+    expect(result.rows[0]).toMatchObject({ ok: false, message: 'Không nhận ra loại phiếu "loại lạ".', fields: null });
+  });
+});
+
+describe('planImportRows — luat 2: ba dang thang', () => {
+  it.each([
+    ['11/2026', '2026-11'],
+    ['1/2026', '2026-01'],
+    ['2026-11', '2026-11'],
+  ])('thang %s chuan hoa thanh %s', (typed, expected) => {
+    const result = importPlan([{ ...GRADE_ROW, month: typed }]);
+    expect(result.rows[0].ok).toBe(true);
+    expect(result.rows[0].fields.month).toBe(expected);
+  });
+
+  it('thang sai dang: thong bao rieng cua import', () => {
+    const result = importPlan([{ ...GRADE_ROW, month: '2026/11' }]);
+    expect(result.rows[0]).toMatchObject({ ok: false, message: 'Tháng phải có dạng mm/yyyy.' });
+  });
+});
+
+describe('planImportRows — luat 3 va 4: tach to khai va phan tich so', () => {
+  it('to khai tach tren dau phay, cham phay, khoang trang va xuong dong', () => {
+    const result = importPlan([{ ...CANCEL_ROW, declarations: '11111111111, 22222222222;33333333333\n44444444444' }]);
+    expect(result.rows[0].ok).toBe(true);
+    expect(result.rows[0].fields.references).toEqual(['11111111111', '22222222222', '33333333333', '44444444444']);
+  });
+
+  // Luu y nghiep vu: phieu gan to khai thi so luong = so to khai (resolveSlipFields),
+  // nen luat phan tich so duoc thu tren loai khong gan to khai (support_misc).
+  const MISC_ROW = { row: 1, staff: 'Đặng Thu Hà', type: 'Hỗ trợ (hỗ trợ khác)', month: '11/2026', quantity: '2', note: 'Chạy giấy tờ' };
+
+  it('so luong co dau phay thap phan duoc doi thanh cham', () => {
+    const result = importPlan([{ ...MISC_ROW, quantity: '2,0' }]);
+    expect(result.rows[0].ok).toBe(true);
+    expect(result.rows[0].fields.quantity).toBe(2);
+  });
+
+  it('phieu gan to khai: so luong bang so to khai du o quantity trong', () => {
+    const result = importPlan([{ ...CANCEL_ROW, quantity: '' }]);
+    expect(result.rows[0].ok).toBe(true);
+    expect(result.rows[0].fields.quantity).toBe(1);
+  });
+
+  it('o trong nghia la khong dua vao: loai khong to khai thieu so luong thi loi', () => {
+    const result = importPlan([{ ...MISC_ROW, quantity: '' }]);
+    expect(result.rows[0].ok).toBe(false);
+  });
+});
+
+describe('planImportRows — luat 5: nguoi de xuat de trong ten', () => {
+  it('o staff trong cua submitter nghia la chinh ho', () => {
+    const result = importPlan([{ ...GRADE_ROW, staff: '' }], { actor: STAFF_HA_FIXTURE });
+    expect(result.rows[0]).toMatchObject({ ok: true, staffName: 'Đặng Thu Hà' });
+  });
+});
+
+describe('planImportRows — luat 6: loi cua resolveSlipFields thanh message', () => {
+  it('loai can to khai ma khong co: loi nghiep vu hien nguyen', () => {
+    const result = importPlan([{ ...CANCEL_ROW, declarations: '' }]);
+    expect(result.rows[0].ok).toBe(false);
+    expect(result.rows[0].message).not.toBe('Hợp lệ');
+    expect(result.rows[0].fields).toBeNull();
+  });
+});
+
+describe('planImportRows — luat 7: trung lap', () => {
+  const existingGrade = { id: 'x1', category: 'teamwork', month: '2026-11', staffName: 'Đặng Thu Hà', status: 'approved', references: [] };
+  const existingCancel = { id: 'x2', category: 'cancel_staff', month: '2026-11', staffName: 'Nguyễn Xuân Hòa', status: 'pending', references: ['12345678901'] };
+
+  it('cham diem trung phieu song cung nguoi thang tieu chi', () => {
+    const result = importPlan([GRADE_ROW], { existing: [existingGrade] });
+    expect(result.rows[0]).toMatchObject({ ok: false, message: 'Đặng Thu Hà đã có phiếu "Tinh thần hoạt động nhóm" của tháng 11/2026.' });
+  });
+
+  it('cham diem trung trong chinh file: dong sau bao trung dong truoc', () => {
+    const result = importPlan([GRADE_ROW, { ...GRADE_ROW, row: 2 }]);
+    expect(result.rows[0].ok).toBe(true);
+    expect(result.rows[1]).toMatchObject({ ok: false, message: 'Trùng với dòng 1 trong file.' });
+  });
+
+  it('so luong trung to khai cung loai: kem trang thai cho duyet', () => {
+    const result = importPlan([CANCEL_ROW], { existing: [existingCancel] });
+    expect(result.rows[0]).toMatchObject({ ok: false, message: 'Tờ khai 12345678901 đã có phiếu cùng loại (chờ duyệt).' });
+  });
+
+  it('so luong trung to khai voi phieu da duyet: kem trang thai da duyet', () => {
+    const result = importPlan([CANCEL_ROW], { existing: [{ ...existingCancel, status: 'approved' }] });
+    expect(result.rows[0].message).toBe('Tờ khai 12345678901 đã có phiếu cùng loại (đã duyệt).');
+  });
+
+  it('so luong trung trong chinh file: dong sau bao trung dong truoc', () => {
+    const result = importPlan([CANCEL_ROW, { ...CANCEL_ROW, row: 2, staff: 'Nguyễn Xuân Hòa' }]);
+    expect(result.rows[1]).toMatchObject({ ok: false, message: 'Trùng với dòng 1 trong file.' });
+  });
+
+  it('phieu bi tu choi khong chan: van hop le', () => {
+    const result = importPlan([GRADE_ROW], { existing: [{ ...existingGrade, status: 'rejected' }] });
+    expect(result.rows[0].ok).toBe(true);
+  });
+
+  it('cung to khai nhung khac loai phieu: khong trung', () => {
+    const result = importPlan([{ ...CANCEL_ROW, type: 'Huỷ tờ khai (do lỗi khách hàng)' }], { existing: [existingCancel] });
+    expect(result.rows[0].ok).toBe(true);
+  });
+});
+
+describe('planImportRows — luat 8: thong bao dong hop le', () => {
+  it('ten go dung ten chinh: Hop le', () => {
+    const result = importPlan([GRADE_ROW]);
+    expect(result.rows[0]).toMatchObject({ ok: true, message: 'Hợp lệ', staffName: 'Đặng Thu Hà' });
+  });
+
+  it('go bi danh: thong bao nhan dien kem ten chinh', () => {
+    const result = importPlan([{ ...GRADE_ROW, staff: 'Hà bé' }]);
+    expect(result.rows[0]).toMatchObject({ ok: true, message: 'Tên "Hà bé" được nhận là Đặng Thu Hà.', staffName: 'Đặng Thu Hà' });
+  });
+
+  it('file hon hop: dem valid invalid dung', () => {
+    const result = importPlan([
+      GRADE_ROW,
+      { ...CANCEL_ROW, row: 2 },
+      { ...GRADE_ROW, row: 3, type: 'lạ' },
+    ]);
+    expect(result.valid).toBe(2);
+    expect(result.invalid).toBe(1);
+    expect(result.rows).toHaveLength(3);
+  });
+});
