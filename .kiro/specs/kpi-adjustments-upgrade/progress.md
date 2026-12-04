@@ -4,7 +4,26 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-04 - A1 xong: slipPoints.js (bead cng-ojm6.1, commit dien sau khi commit)
+## 2026-12-04 - A2 xong: slipRules.ts (bead cng-ojm6.2, commit dien sau khi commit)
+
+- Done: `server-v4/src/modules/kpi-adjustments/slipRules.ts` thuan (viewerKindOf, resolveSlipFields
+  theo dung thu tu kiem tra cua design 3.2, decideSlipStatus theo bang 3.3, slipCapabilities theo
+  tung o cua 3.4, sameDeclaration/declarationFacts theo 4.3). Lop `KpiAdjustmentsHttpError` tach
+  sang `kpiAdjustmentsHttpError.ts`; `kpiAdjustmentsService.ts` re-export nen moi import cu
+  (KpiAdjustmentsController) van chay. Fixture `tests/server-v4/helpers/slipFixtures.js` dung
+  design 3.6; test `tests/server-v4/slipRules.test.js` 64 test (31 dong resolveSlipFields +
+  9+2 dong decideSlipStatus + 14 o capabilities + 4 viewerKindOf + 5 dong 4.3).
+- Verify: `pnpm exec vitest run tests/server-v4/slipRules.test.js --environment node
+  --maxWorkers=2` -> Tests 64 passed (64). `pnpm run typecheck:server-v4` -> sach.
+  `pnpm run typecheck:frontend` -> sach. `pnpm run lint:server-v4` -> sach. `pnpm lint` ->
+  0 errors, 23 warnings (canh bao cu co truoc).
+- Decisions: `fail` phai la function declaration, khong phai arrow const — TypeScript khong coi
+  arrow la never-returning nen narrowing vo hieu (loi TS2339/TS18047 khang khang). Chi tiet nho:
+  dong 20 design dedupe references SAU khi chuan hoa chu so; message invalid_reference dung gia
+  tri goc nguoi dung nhap.
+- Next: task A3.
+
+## 2026-12-04 - A1 xong: slipPoints.js (bead cng-ojm6.1, commit 64d5d81)
 
 - Done: `packages/domain/src/slipPoints.js` + `.d.ts` (SLIP_GROUPS 5 nhom 16 loai, resolveSlipUnits
   theo bang 2.2, computeSlipPoints, roundSlipPoint), export qua `packages/domain/src/index.js`,

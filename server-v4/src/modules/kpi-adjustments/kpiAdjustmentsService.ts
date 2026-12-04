@@ -36,16 +36,8 @@ export type KpiAdjustmentsListResponse = {
   summary: KpiAdjustmentSummary;
 };
 
-export class KpiAdjustmentsHttpError extends Error {
-  constructor(
-    readonly statusCode: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'KpiAdjustmentsHttpError';
-  }
-}
+export { KpiAdjustmentsHttpError } from './kpiAdjustmentsHttpError.js';
+import { KpiAdjustmentsHttpError } from './kpiAdjustmentsHttpError.js';
 
 export class KpiAdjustmentsService {
   constructor(

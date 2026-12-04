@@ -3189,3 +3189,10 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
 - Risk: khong - file moi, chua noi vao server hay UI.
 - Decision: license_zb99 khong ghi licenseCode trong catalogue, dung theo cot trong cua design 2.1.
 - Next: task A2 - slipRules.ts (validation, staff/team, status, capabilities).
+## A2 xong - slipRules.ts (spec kpi-adjustments-upgrade, epic cng-ojm6)
+
+- Done: luat ghi phieu thuan trong server-v4 (validation 3.2, trang thai 3.3, quyen tren phieu 3.4, sameDeclaration/declarationFacts 4.3); 64/64 test xanh; typecheck 2 ben + lint sach.
+- Verify: pnpm exec vitest run tests/server-v4/slipRules.test.js --environment node --maxWorkers=2 -> 64 passed (64).
+- Risk: khong - module moi, chua noi vao service; A3 moi bat dau dung.
+- Decision: fail phai la function declaration de TypeScript narrowing hoat dong; khong doi test de khop code.
+- Next: task A3 - service ghi phieu qua luat (S1-S17).

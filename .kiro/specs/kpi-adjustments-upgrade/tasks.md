@@ -84,7 +84,7 @@ print row counts before and after.
 - Difficulty: LOW. Trap: `3 * 0.05` is `0.15000000000000002` in JavaScript: round with
   `roundSlipPoint` before comparing (row 4).
 
-### [ ] A2 `slipRules.ts`: validation, staff and team, status, capabilities (pure)
+### [x] A2 `slipRules.ts`: validation, staff and team, status, capabilities (pure)
 
 - Requirements: R2.1 to R2.5, R3.3, R3.4. Design: 3.1 to 3.4, the fixture and tables of 3.6, the
   `sameDeclaration`/`declarationFacts` bullet of 4.3.
