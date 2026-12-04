@@ -4,7 +4,7 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-05 - C6 xong: cham diem ca to (bead cng-ojm6.14, commit <sha>)
+## 2026-12-05 - C6 xong: cham diem ca to (bead cng-ojm6.14, commit 7e39059)
 
 - Done: `dialogs/GradeTeamDialog.jsx` (hop thoai rong toi da 900px: chon to mac dinh theo filter
   toolbar roi to dau tien; dong la nguoi active cua to cong nguoi da co phieu cham cua to trong
