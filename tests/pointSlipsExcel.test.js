@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildExportRows } from "@/components/point-slips/model/excel.js";
+import { IMPORT_HEADERS, buildExportRows, buildTemplateSheets, sheetRowsToImportRows } from "@/components/point-slips/model/excel.js";
 
 // Design 6.7: export có 14 cột, tám cột đầu trùng template/import; ngày tạo dd/mm/yyyy.
 const EXPORT_HEADERS = [
@@ -116,5 +116,129 @@ describe("buildExportRows", () => {
 
   it("danh sách rỗng cho mảng rỗng", () => {
     expect(buildExportRows([])).toEqual([]);
+  });
+});
+
+describe("sheetRowsToImportRows", () => {
+  it("IMPORT_HEADERS là tám cột đầu của design 6.7", () => {
+    expect(IMPORT_HEADERS).toEqual([
+      "Nhân viên",
+      "Loại phiếu",
+      "Tháng",
+      "Số tờ khai",
+      "Số lượng",
+      "Mức đánh giá",
+      "Số tờ khai bổ sung",
+      "Ghi chú",
+    ]);
+  });
+
+  it("khớp tên cột không dấu và không phân biệt hoa thường, bỏ qua cột lạ", () => {
+    expect(
+      sheetRowsToImportRows([
+        ["Cột khác", "nhan vien", "LOAI PHIEU", "thang", "so to khai", "so luong", "muc danh gia", "so to khai bo sung", "ghi chu"],
+        ["bỏ qua", "Trần Văn Minh", "Hỗ trợ (thông quan luồng xanh)", "11/2026", "106712345670", "2", "", "", "ghi chú thử"],
+      ]),
+    ).toEqual([
+      {
+        row: 2,
+        staff: "Trần Văn Minh",
+        type: "Hỗ trợ (thông quan luồng xanh)",
+        month: "11/2026",
+        declarations: "106712345670",
+        quantity: "2",
+        grade: "",
+        extraQuantity: "",
+        note: "ghi chú thử",
+      },
+    ]);
+  });
+
+  it("bỏ dòng trống kể cả khi chỉ có dữ liệu ở cột lạ, giữ số dòng như trong Excel", () => {
+    expect(
+      sheetRowsToImportRows([
+        ["Nhân viên", "Loại phiếu", "Tháng", "Số tờ khai", "Số lượng", "Mức đánh giá", "Số tờ khai bổ sung", "Ghi chú", "Cột lạ"],
+        ["", "", "", "", "", "", "", "", "chỉ cột lạ"],
+        ["Trần Văn Minh", "Hỗ trợ (thông quan luồng xanh)", "11/2026", "", "2", "", "", ""],
+        ["", "", "", "", "", "", "", "", ""],
+        ["Đặng Thu Hà", "Tinh thần hoạt động nhóm", "11/2026", "", "", "5", "", ""],
+      ]),
+    ).toEqual([
+      expect.objectContaining({ row: 3, staff: "Trần Văn Minh" }),
+      expect.objectContaining({ row: 5, staff: "Đặng Thu Hà" }),
+    ]);
+  });
+
+  it("thiếu cột Nhân viên hoặc Loại phiếu là lỗi file đúng copy", () => {
+    expect(() =>
+      sheetRowsToImportRows([
+        ["Nhân viên", "Tháng", "Số lượng"],
+        ["Trần Văn Minh", "11/2026", "2"],
+      ]),
+    ).toThrow('File không có cột "Nhân viên" hoặc "Loại phiếu". Tải file mẫu để xem đúng tên cột.');
+  });
+
+  it("không có dòng dữ liệu nào sau tiêu đề là lỗi file đúng copy", () => {
+    expect(() =>
+      sheetRowsToImportRows([
+        ["Nhân viên", "Loại phiếu", "Tháng", "Số tờ khai", "Số lượng", "Mức đánh giá", "Số tờ khai bổ sung", "Ghi chú"],
+        ["", "", "", "", "", "", "", ""],
+      ]),
+    ).toThrow("File không có dòng dữ liệu nào.");
+  });
+});
+
+describe("buildTemplateSheets", () => {
+  const types = [
+    { optionKey: "correction_customer", fullLabel: "Sửa tờ khai (do lỗi khách hàng)", kind: "quantity", unit: 1.5, extraUnit: null, hasExtra: false },
+    { optionKey: "support_fixed", fullLabel: "Hỗ trợ (thông quan luồng xanh)", kind: "quantity", unit: 0.05, extraUnit: null, hasExtra: false },
+    { optionKey: "teamwork", fullLabel: "Tinh thần hoạt động nhóm", kind: "grade", unit: 0, extraUnit: null, hasExtra: false },
+  ];
+
+  it("sheet Phiếu điểm có tiêu đề đúng và đúng hai dòng ví dụ", () => {
+    const { dataRows } = buildTemplateSheets(types);
+
+    expect(dataRows[0]).toEqual([
+      "Nhân viên",
+      "Loại phiếu",
+      "Tháng",
+      "Số tờ khai",
+      "Số lượng",
+      "Mức đánh giá",
+      "Số tờ khai bổ sung",
+      "Ghi chú",
+    ]);
+    expect(dataRows).toHaveLength(3);
+    expect(dataRows[1]).toEqual([
+      "Nguyễn Văn A",
+      "Sửa tờ khai (do lỗi khách hàng)",
+      "11/2026",
+      "106712345670",
+      "",
+      "",
+      "",
+      "",
+    ]);
+    expect(dataRows[2]).toEqual([
+      "Trần Thị B",
+      "Tinh thần hoạt động nhóm",
+      "11/2026",
+      "",
+      "",
+      "5",
+      "",
+      "",
+    ]);
+  });
+
+  it("sheet Loại phiếu liệt kê mọi fullLabel với điểm của loại đó", () => {
+    const { typeRows } = buildTemplateSheets(types);
+
+    expect(typeRows).toEqual([
+      ["Loại phiếu", "Điểm"],
+      ["Sửa tờ khai (do lỗi khách hàng)", "+1,5 mỗi lần"],
+      ["Hỗ trợ (thông quan luồng xanh)", "+0,05 mỗi lần"],
+      ["Tinh thần hoạt động nhóm", "Từ −10 đến +10"],
+    ]);
   });
 });

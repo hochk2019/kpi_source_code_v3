@@ -376,7 +376,7 @@ and opened). Paste the result into `progress.md`.
   `pnpm run typecheck:frontend`; `pnpm lint`.
 - Difficulty: MEDIUM.
 
-### [ ] C7 Import from Excel
+### [x] C7 Import from Excel
 
 - Requirements: R5. Design: 5.7 (import bullet), copy 6.7.
 - Files: new `dialogs/ImportSlipsDialog.jsx`; `model/excel.js` (`IMPORT_HEADERS`,

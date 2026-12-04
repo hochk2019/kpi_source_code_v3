@@ -1,8 +1,10 @@
 import { formatDisplayDate } from "../../../../packages/domain/src/format.js";
-import { EXCEL, NAMES } from "../pointSlipsCopy.js";
+import { stripDiacritics } from "../../../lib/storeCoreHelpers.js";
+import { formatPoints } from "./slipView.js";
+import { EXCEL, NAMES, RATES, fillCopy } from "../pointSlipsCopy.js";
 
-// Xuất Excel của trang Điểm cộng trừ (design 5.7/6.7). Thuần, không React, không loadXlsx:
-// nhận items đang lọc và trả rows có đúng 14 khoá theo thứ tự cột.
+// Excel của trang Điểm cộng trừ (design 5.7/6.7). Thuần, không React, không loadXlsx:
+// export nhận items đang lọc; import nhận rows array-of-arrays sau sheet_to_json.
 
 const STATUS_TEXT = {
   pending: NAMES.statusPending,
@@ -40,4 +42,90 @@ export function buildExportRows(items) {
     [EXCEL.colCreator]: row?.createdBy ?? "",
     [EXCEL.colCreatedAt]: formatDisplayDate(row?.createdAt),
   }));
+}
+
+/** Tám cột đầu dùng chung của template/import/export (design 6.7). */
+export const IMPORT_HEADERS = Object.freeze([
+  EXCEL.colStaff,
+  EXCEL.colType,
+  EXCEL.colMonth,
+  EXCEL.colDeclaration,
+  EXCEL.colQuantity,
+  EXCEL.colGrade,
+  EXCEL.colExtra,
+  EXCEL.colNote,
+]);
+
+const IMPORT_COLUMNS = Object.freeze([
+  { header: EXCEL.colStaff, key: "staff" },
+  { header: EXCEL.colType, key: "type" },
+  { header: EXCEL.colMonth, key: "month" },
+  { header: EXCEL.colDeclaration, key: "declarations" },
+  { header: EXCEL.colQuantity, key: "quantity" },
+  { header: EXCEL.colGrade, key: "grade" },
+  { header: EXCEL.colExtra, key: "extraQuantity" },
+  { header: EXCEL.colNote, key: "note" },
+]);
+
+const headerKey = (value) => stripDiacritics(value).toLowerCase();
+const cellText = (value) => String(value ?? "").trim();
+
+/**
+ * Đổi rows array-of-arrays của sheet đầu tiên thành rows JSON của API import.
+ * Hàng 1 là tiêu đề; số `row` trả ra là số dòng người dùng nhìn thấy trong Excel.
+ */
+export function sheetRowsToImportRows(sheetRows) {
+  const rows = Array.isArray(sheetRows) ? sheetRows : [];
+  const headerRow = Array.isArray(rows[0]) ? rows[0] : [];
+  const columnIndex = new Map();
+  for (const column of IMPORT_COLUMNS) {
+    const index = headerRow.findIndex((cell) => headerKey(cell) === headerKey(column.header));
+    if (index >= 0) columnIndex.set(column.key, index);
+  }
+  if (!columnIndex.has("staff") || !columnIndex.has("type")) {
+    throw new Error(EXCEL.errorNoColumns);
+  }
+
+  const imported = [];
+  for (let index = 1; index < rows.length; index += 1) {
+    const cells = Array.isArray(rows[index]) ? rows[index] : [];
+    const record = { row: index + 1 };
+    for (const column of IMPORT_COLUMNS) {
+      const at = columnIndex.get(column.key);
+      record[column.key] = at === undefined ? "" : cellText(cells[at]);
+    }
+    const hasData = IMPORT_COLUMNS.some((column) => record[column.key] !== "");
+    if (hasData) imported.push(record);
+  }
+  if (imported.length === 0) throw new Error(EXCEL.errorNoRows);
+  return imported;
+}
+
+const templatePointText = (type) => {
+  if (type?.kind === "grade") return RATES.cellGradeRange;
+  const unit = fillCopy(RATES.cellEach, { unit: formatPoints(type?.unit) });
+  if (!type?.hasExtra) return unit;
+  return `${unit}; ${fillCopy(RATES.cellExtra, { unit: formatPoints(type?.extraUnit) })}`;
+};
+
+/** Hai sheet của file mẫu import (design 5.7): dữ liệu có hai dòng ví dụ, loại phiếu có điểm. */
+export function buildTemplateSheets(types) {
+  const allTypes = Array.isArray(types) ? types : [];
+  const quantityType = allTypes.find((type) => type?.optionKey === "correction_customer")
+    ?? allTypes.find((type) => type?.kind === "quantity")
+    ?? null;
+  const gradeType = allTypes.find((type) => type?.optionKey === "teamwork")
+    ?? allTypes.find((type) => type?.kind === "grade")
+    ?? null;
+  return {
+    dataRows: [
+      [...IMPORT_HEADERS],
+      ["Nguyễn Văn A", quantityType?.fullLabel ?? "", "11/2026", "106712345670", "", "", "", ""],
+      ["Trần Thị B", gradeType?.fullLabel ?? "", "11/2026", "", "", "5", "", ""],
+    ],
+    typeRows: [
+      [EXCEL.colType, EXCEL.colPoints],
+      ...allTypes.map((type) => [type?.fullLabel ?? "", templatePointText(type)]),
+    ],
+  };
 }

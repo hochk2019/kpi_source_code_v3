@@ -14,16 +14,16 @@ import RejectDialog from "./dialogs/RejectDialog.jsx";
 import RatesDialog from "./dialogs/RatesDialog.jsx";
 import AutoApproveDialog from "./dialogs/AutoApproveDialog.jsx";
 import GradeTeamDialog from "./dialogs/GradeTeamDialog.jsx";
+import ImportSlipsDialog from "./dialogs/ImportSlipsDialog.jsx";
 import { buildExportRows } from "./model/excel.js";
 import { filterSlips, monthNumbers, nearestEarlierMonth, shiftMonth, monthLabel } from "./model/slipView.js";
 import { EXCEL, STRIP, TABLE as tableCopy, TOOLBAR, fillCopy } from "./pointSlipsCopy.js";
 
 // Vỏ trang Điểm cộng trừ (design 5.2–5.8): dòng chỉ-đọc của khách, dải số, dòng duyệt tự động,
-// thanh công cụ, bảng. Form, công cụ mức điểm/duyệt tự động/xuất Excel và chấm cả tổ đã nối; nhập Excel thuộc task sau.
+// thanh công cụ, bảng. Form, công cụ mức điểm/duyệt tự động/xuất/nhập Excel và chấm cả tổ đã nối.
 // Shell truyền currentUser/onNavigate nhưng trang đọc viewer từ GET /page nên bỏ qua props.
 
 const REPORT_HREF = "?tab=reports&view=adjustments";
-const noop = () => {};
 
 // Copy 6.2 yêu cầu dd/mm/yyyy hh:mm cho mốc bật duyệt tự động.
 const formatAutoApproveAt = (value) => {
@@ -45,14 +45,16 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
   const [ratesOpen, setRatesOpen] = useState(false);
   const [autoApproveOpen, setAutoApproveOpen] = useState(false);
   const [gradeOpen, setGradeOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   // Write helper duy nhất của trang (design mục 5): chờ API xong mới tải lại + báo các màn khác.
   // Lỗi ném nguyên trạng ra cho panel/hộp thoại hiện trong role="alert" — không optimistic.
   const writeCommand = async (invoke) => {
-    await invoke();
+    const result = await invoke();
     reload();
     void refreshSharedKeys([KPI_ADJUSTMENTS_KEY]);
     window.dispatchEvent(new Event("kpi:point-slips-changed"));
+    return result;
   };
 
   const approveSlip = (slip) =>
@@ -68,6 +70,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
     );
   const saveSettingsPatch = (patch) => writeCommand(() => api.saveSettings(patch));
   const saveGradeBatch = (body) => writeCommand(() => api.saveGrades(body));
+  const commitImportRows = (rows) => writeCommand(() => api.commitImport(rows));
 
   const openCreateForm = useCallback(() => {
     setEditingSlip(null);
@@ -216,7 +219,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         isApprover={isApprover}
         noLinkedMember={noLinkedMember}
         autoApproveEnabled={Boolean(autoApprove.enabled)}
-        onImportExcel={noop}
+        onImportExcel={() => setImportOpen(true)}
         onExportExcel={() => {
           void exportExcel();
         }}
@@ -283,6 +286,15 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         enabled={Boolean(autoApprove.enabled)}
         onClose={() => setAutoApproveOpen(false)}
         onSubmit={async (enabled) => saveSettingsPatch({ autoApprove: { enabled } })}
+      />
+      <ImportSlipsDialog
+        open={importOpen}
+        types={data?.types ?? []}
+        viewer={viewer}
+        autoApprove={autoApprove}
+        onClose={() => setImportOpen(false)}
+        onPreview={api.previewImport}
+        onCommit={commitImportRows}
       />
       <GradeTeamDialog
         open={gradeOpen}

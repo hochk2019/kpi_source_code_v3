@@ -250,6 +250,7 @@ export const EXCEL = {
   close: "Đóng",
   step2Summary: "<fileName>: <n> dòng, <a> hợp lệ, <b> lỗi. Dòng lỗi sẽ bị bỏ qua; sửa trong file rồi nhập lại riêng các dòng đó.",
   colRow: "Dòng",
+  colDeclarationPreview: "Tờ khai",
   colCheck: "Kết quả kiểm tra",
   rowValid: "Hợp lệ",
   rowInvalid: "Lỗi: <error>",

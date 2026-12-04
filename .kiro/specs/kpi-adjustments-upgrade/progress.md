@@ -4,6 +4,45 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-05 - C7 xong: import tu Excel (bead cng-ojm6.15, commit <sha>)
+
+- Done: `model/excel.js` them IMPORT_HEADERS, sheetRowsToImportRows (doc ten cot khong dau/khong
+  phan biet hoa thuong, bo cot la, bo dong trong, giu so dong Excel, loi copy 6.7 khi thieu cot
+  bat buoc hoac khong co du lieu) va buildTemplateSheets (sheet "Phieu diem" 8 cot + 2 dong vi du,
+  sheet "Loai phieu" liet ke moi fullLabel va diem). `dialogs/ImportSlipsDialog.jsx` moi: buoc 1
+  giai thich + tai file mau `phieu-diem-mau.xlsx` + chon `.xlsx,.xls`; buoc 2 doc sheet dau bang
+  loadXlsx, preview qua POST rows JSON, bang Dong/Nhan vien/Loai phieu/To khai/Diem/Ket qua kiem
+  tra, dem hop le/loi; buoc 3 nut "Nhap a dong hop le" khoa khi a=0, commit cung rows, toast copy
+  6.7 va dialog dong. `PointSlipsPage.jsx` noi menu Cong cu vao dialog va commit qua write helper
+  chung (reload + refresh shared key + event). `pointSlipsCopy.js` them nhan cot "To khai" cho
+  bang preview; cac copy con lai da co san.
+- Verify: `tests/pointSlipsExcel.test.js` va `tests/pointSlipsImport.test.jsx` viet RED truoc;
+  mot chinh sua mau vi du (phieu gan to khai de trong cot So luong) cung RED roi GREEN. Cuoi cung
+  `pnpm exec vitest run tests/pointSlipsExcel.test.js tests/pointSlipsImport.test.jsx
+  tests/pointSlipsGrade.test.jsx tests/pointSlipsTools.test.jsx tests/pointSlipsForm.test.jsx
+  tests/pointSlipsDetail.test.jsx tests/pointSlipsPage.test.jsx --maxWorkers=2` -> Test Files 7
+  passed (7), Tests 78 passed (78). `pnpm run typecheck:frontend` -> sach. `pnpm lint` -> 0 errors,
+  23 warnings (nen cu). Grep gates file da cham: khong transition-all/transition: all, khong raw
+  Tailwind palette, khong outline-none; dau `...` chi la spread syntax JS, khong nam trong copy.
+- Browser (test stack, admin, thang 2026-11): login bang `public/login-tmp.html` tam roi xoa file;
+  file xlsx that tao bang buildTemplateSheets + xlsx gom 2 dong hop le (`Dang Thu Ha`, `Le Thi Hong
+  Hanh`) va 1 ten sai. Buoc 1/2/3 di het: preview dung 3 dong, 2 hop le, 1 loi; nut "Nhap 2 dong
+  hop le" bat; commit that tao 2 phieu approved, toast that "Da nhap 2 phieu diem tu Excel, bo qua
+  1 dong loi." va dialog dong. DB: truoc 0 dong ACCEPTC7, sau commit 2, hard-delete dung 2, sau 0.
+  Lan chay dau cua script bi timeout sau khi commit nen da don 2 dong stale cung prefix truoc lan
+  do lai; khong con dong nao. Screenshots `.tmp/test-runs/point-slips-c7-*.png` (13 anh) gom step1,
+  step2 1440/1024/768/390 sang+toi, toast va guest. Khong console error, page error hay failed
+  network request. Focus sau Tab vao "Chon file Excel" co ring qua box-shadow. Guest khong thay
+  menuitem "Nhap phieu tu Excel", khong co 401/403.
+- Decisions: file chi duoc parse client-side va server nhan rows JSON theo hop dong A7; commit gui
+  lai dung rows da preview. Khong sua scroll ngang san co cua trang o width nho vi do la no C6 tu
+  `SlipTable.jsx` (scrollWidth 870 truoc khi mo dialog), khong phai regression cua dialog C7.
+- No con lai: browser matrix cua chinh dialog nam gon trong viewport o moi width, nhang tieu chi
+  "khong horizontal page scroll" van fail o 768/390 do scroll ngang co san cua SlipTable phia sau
+  overlay (da ghi nhan o C6). Chua verify tay bang browser_tab tung pixel ngoai screenshots; da doc
+  anh 390. Script scratch `.tmp/verify-c7-browser.mjs` la cong cu kiem tra, khong commit.
+- Next: task D1.
+
 ## 2026-12-05 - C6 xong: cham diem ca to (bead cng-ojm6.14, commit 7e39059)
 
 - Done: `dialogs/GradeTeamDialog.jsx` (hop thoai rong toi da 900px: chon to mac dinh theo filter
