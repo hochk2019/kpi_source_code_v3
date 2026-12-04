@@ -54,7 +54,7 @@ describe('nearestEarlierMonth', () => {
 const slip = (over) => ({
   id: 'x', staffName: 'Trần Văn Minh', teamName: 'Tổ 1', optionKey: 'support_fixed',
   fullLabel: 'Hỗ trợ (thông quan luồng xanh)', status: 'approved', totalPoints: 2,
-  references: [], company: '', note: '', month: '2026-11', ...over,
+  references: [], companyName: '', note: '', month: '2026-11', ...over,
 });
 
 describe('monthNumbers', () => {

@@ -279,7 +279,7 @@ and opened). Paste the result into `progress.md`.
   `pnpm run typecheck:frontend`; `pnpm lint`.
 - Difficulty: LOW.
 
-### [ ] C2 The page shell: strip, toolbar, table, states; mounted
+### [x] C2 The page shell: strip, toolbar, table, states; mounted
 
 - Requirements: R1 (all), R9. Design: 5.2, 5.3 (without the menu actions), 5.4.
 - Files: new `PointSlipsPage.jsx`, `usePointSlipsPage.js`, `SlipNumbersStrip.jsx`,

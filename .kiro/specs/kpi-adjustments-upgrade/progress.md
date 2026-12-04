@@ -4,7 +4,7 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-04 - C1 xong: foundation trinh duyet — API client, URL state, view model, copy (bead cng-ojm6.9, commit dien sau khi commit)
+## 2026-12-04 - C1 xong: foundation trinh duyet — API client, URL state, view model, copy (bead cng-ojm6.9, commit 6af20dc)
 
 - Done: `src/lib/apiRoutes.js` them nhom `kpiAdjustments` (base/page/inbox/declarationLookup/
   grades/importPreview/importCommit/settings + one/status theo id). Moi trong
@@ -258,3 +258,11 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 - Related beads outside this spec: `cng-1wzd` (speed of "Tờ khai"), `cng-vz4r` (speed of
   "Báo cáo KPI").
 - Next: task A1.
+
+## C2 — vỏ trang Điểm cộng trừ (dải số, toolbar, bảng, trạng thái, mounted)
+
+- Commit: `C2-HASH`
+- Test: `tests/pointSlipsPage.test.jsx` 12/12 + `tests/appShellFrame.test.jsx` 21/21 (gộp hai file); typecheck frontend sạch; lint 0 errors / 23 warnings (đúng bằng nền C1).
+- Đã làm: hook `usePointSlipsPage` (giữ rows cũ khi đổi tháng, dedupe in-flight cho StrictMode — network chỉ 1 request `/kpi-adjustments/page`), `SlipNumbersStrip`, `SlipToolbar`, `SlipTable` (colgroup đúng design 5.4, phân trang 25, bulk bar render qua props), mount `PAGE_MODULES.KPIAdjustments`, marker `PointSlipsPage` trong chunkStrategy. Sửa lỗi shape server: `company` → `companyName` trong filterSlips (+test).
+- Browser (test stack 4180, chế độ khách public viewer): dòng chỉ-đọc hiện, không nút "Thêm phiếu", strip render, đúng MỘT request `/kpi-adjustments/page`, KHÔNG request `decl_rows_v1`/`mst_rows_v2`/`team_roster_v1` — đúng cổng network.
+- Còn nợ kiểm chứng browser (đều đã có unit test, rủi ro thấp): đo first-row ≤ 220px và xem chế độ đăng nhập — chưa đo được vì test stack không còn phiếu nào sau cleanup B1 và seed lại bị 401 (cookie login không đủ quyền?). Làm đầu phiên C3 trước khi xây detail panel, kèm screenshot.

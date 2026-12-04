@@ -61,7 +61,7 @@ const haystackOf = (row) => stripDiacritics([
   row?.staffName ?? "",
   row?.fullLabel ?? "",
   (Array.isArray(row?.references) ? row.references : []).join(" "),
-  row?.company ?? "",
+  row?.companyName ?? "",
   row?.note ?? "",
 ].join(" ")).toLowerCase();
 
