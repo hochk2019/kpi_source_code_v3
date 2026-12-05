@@ -21,8 +21,8 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
   autoApprove khoi phuc ve false, tai khoan temp xoa sach, slip ACCEPT soft-delete sach (total
   tang 13-14 row xoa mem moi lan — dung thiet ke).
 - Do toc do (buoc 4, script moi `.cutover/measure-point-slips.mjs` theo design 7.2): Playwright
-  1 worker, production build, dang nhap admin, viewport 1440x900. Nam lan: 380, 396, 398, 377,
-  381 ms — MEDIAN 381 ms <= 1000 ms. Moi lan mo DUNG 1 request `/api/v4/kpi-adjustments/page`;
+  1 worker, production build, dang nhap admin, viewport 1440x900. Nam lan: 404, 440, 381, 377,
+  398 ms — MEDIAN 398 ms <= 1000 ms (so lieu do lai sau khi fix build, xem ghi chu duoi). Moi lan mo DUNG 1 request `/api/v4/kpi-adjustments/page`;
   0 request toi shared-sync decl_rows_v1 / mst_rows_v2 / team_roster_v1; 0 request shell nao khac
   sau click. De bang co dong, seed 1 phieu thang 2026-12 bang tai khoan admin truoc khi do va DA
   XOA sau khi do xong (cleanup ok).
@@ -38,6 +38,15 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
   vite dev vi design 7.2 doi production build; giu nguyen cong 4180 de moi script cu chay lai duoc.
   (5) Kich thuoc payload /page trong measure doc ra 0.0 KiB — gioi han ky thuat cua viec bat body
   qua proxy, khong anh huong ket luan toc do; khong sua vi design khong doi hoi chi so nay.
+  (6) SUA LOI NHAN DUOC TU LAN: ban build production dau tien nuong san `VITE_API_BASE=
+  http://127.0.0.1:5000` (tu `.env`/`.env.production` — ca hai file tracked) nen trang goi API sang
+  cong 5000 trong — loi "Khong ket noi duoc may chu" Lan gap. Dev khong bi vi `shouldPreferDevProxy`
+  ep same-origin. Lan do dau tien (381ms) vo tinh di qua mot server dev cu con sot tren cong 5000
+  nen khong lo ra. Fix cho test stack: build lai voi `VITE_API_BASE` rong (override luc build) —
+  client di same-origin qua proxy cua preview dung topology production; kiem chung dist khong con
+  chuoi 127.0.0.1:5000, trinh duyệt guest tai 12 phieu thang 11 binh thuong, do lai median 398ms.
+  RUI RO TON TON cho D3: `.env.production` tracked trong repo nuong localhost:5000 vao moi
+  production build — can quyet dinh cau hinh deploy that (bead mo rieng).
 - No con lai chuyen cho D2/D3 (ke tu C2-C9, khong chan D1): mat do 220px o khung 1440x900 chua do
   truc tiep (C2 chi suy ra tu viewport hep); khoi chuong thong bao chua test ma tran viewport;
   tu choi hang loat chua bam tay tren trinh duyet (co unit test); cuon ngang o 768/390 tu
