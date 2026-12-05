@@ -42,7 +42,7 @@ export default function SlipNumbersStrip({
           type="button"
           aria-label={copy.prevMonth}
           onClick={() => onShiftMonth(-1)}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ds-text-secondary transition-colors hover:bg-ds-surface-hover focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ds-text-secondary transition-colors hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden />
         </button>
@@ -52,7 +52,7 @@ export default function SlipNumbersStrip({
           aria-label={copy.nextMonth}
           disabled={isCurrentMonth}
           onClick={() => onShiftMonth(1)}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ds-text-secondary transition-colors hover:bg-ds-surface-hover focus-visible:outline-2 focus-visible:outline-ds-accent-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ds-text-secondary transition-colors hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
         >
           <ChevronRight className="h-4 w-4" aria-hidden />
         </button>

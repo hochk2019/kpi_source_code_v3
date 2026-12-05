@@ -239,7 +239,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
               onSetDefaultButton={requestSetDefault}
             />
 
-            <div className="max-w-5xl space-y-2">
+            <div className="max-w-5xl space-y-3">
               <RulesGeneralInfoPanel
                 rule={rule}
                 isReadOnly={isReadOnly}

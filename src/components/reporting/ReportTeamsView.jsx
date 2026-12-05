@@ -127,7 +127,7 @@ function TeamMembersTable({ members, formatInt, formatDecimal, onSelectMember })
                     onSelectMember?.(member);
                   }
                 }}
-                className="cursor-pointer border-b border-[color:var(--ds-border-subtle)] last:border-0 hover:bg-[color:var(--ds-surface-hover,var(--ds-surface-muted))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
+                className="cursor-pointer border-b border-[color:var(--ds-border-subtle)] last:border-0 hover:bg-ds-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
                 title="Mở view Theo nhân viên của người này"
               >
                 <td className="px-3 py-1.5 font-medium text-[color:var(--ds-text-primary)]">{member.name}</td>
@@ -608,7 +608,7 @@ export function ReportTeamsView({
                             onExpandTeam?.(expanded ? null : row.key);
                           }
                         }}
-                        className={`cursor-pointer border-b border-[color:var(--ds-border-subtle)] hover:bg-[color:var(--ds-surface-hover,var(--ds-surface-muted))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))] ${
+                        className={`cursor-pointer border-b border-[color:var(--ds-border-subtle)] hover:bg-ds-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))] ${
                           expanded ? "bg-[color:var(--ds-surface-muted)]" : ""
                         }`}
                       >

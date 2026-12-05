@@ -375,6 +375,10 @@
 }
 
 @layer components {
+  .ds-subwell {
+    background-color: color-mix(in srgb, var(--ds-surface-base) 45%, var(--ds-surface-card));
+  }
+
   .ds-tab-list {
     display: flex;
     flex-wrap: wrap;

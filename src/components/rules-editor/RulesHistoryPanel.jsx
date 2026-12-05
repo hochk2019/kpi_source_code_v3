@@ -120,7 +120,7 @@ export default function RulesHistoryPanel({
 
                 return (
                   <React.Fragment key={rowId}>
-                    <tr className="border-t border-ds-border-subtle">
+                    <tr className="border-t border-ds-border-subtle transition-colors duration-(--ds-duration-fast) hover:bg-ds-surface-muted/60">
                       <td className="px-2 py-2 text-xs text-ds-text-secondary">{formatTimestamp(entry.updatedAt)}</td>
                       <td className="px-2 py-2 text-sm text-ds-text-primary">{entry.name || entry.snapshot?.name || "—"}</td>
                       <td className="px-2 py-2 text-right text-sm text-ds-text-primary">{versionValue !== null ? versionValue : "—"}</td>

@@ -266,7 +266,7 @@ function StaffTable({
                     }
                   }}
                   title={selected ? "Đóng chi tiết nhân viên" : "Mở chi tiết nhân viên"}
-                  className={`cursor-pointer border-b border-[color:var(--ds-border-subtle)] last:border-0 hover:bg-[color:var(--ds-surface-hover,var(--ds-surface-muted))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))] ${
+                  className={`cursor-pointer border-b border-[color:var(--ds-border-subtle)] last:border-0 hover:bg-ds-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))] ${
                     selected ? "bg-[color:var(--ds-surface-muted)]" : ""
                   }`}
                 >
@@ -323,7 +323,7 @@ function CompanyTable({ pagination, sort, onSortChange, includeNewColumn, format
             {pagination.chunk.map((row) => (
               <tr
                 key={row.key}
-                className="border-b border-[color:var(--ds-border-subtle)] last:border-0 hover:bg-[color:var(--ds-surface-hover,var(--ds-surface-muted))]"
+                className="border-b border-[color:var(--ds-border-subtle)] last:border-0 hover:bg-ds-surface-muted"
               >
                 <td className="max-w-[22rem] truncate px-3 py-2 font-medium text-[color:var(--ds-text-primary)]" title={row.cong_ty}>
                   {row.cong_ty}

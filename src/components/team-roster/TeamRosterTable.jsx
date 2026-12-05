@@ -109,7 +109,7 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
   ];
 
   const renderMemberRow = (row, departed) => (
-    <tr key={row.id} className="border-t border-ds-border-subtle">
+    <tr key={row.id} className="border-t border-ds-border-subtle transition-colors duration-(--ds-duration-fast) hover:bg-ds-surface-muted/60">
       <td className="max-w-0 px-3 py-1.5 align-middle">
         <div className="flex min-w-0 items-center gap-2">
           <button
@@ -161,7 +161,7 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
   );
 
   return (
-    <div className="overflow-x-auto [contain:layout_inline-size]" data-testid="team-roster-table">
+    <div className="overflow-x-auto rounded-md border border-ds-border-subtle bg-ds-surface-card [contain:layout_inline-size]" data-testid="team-roster-table">
       <table className="w-full min-w-[920px] table-fixed border-collapse text-left">
         {/* Bố cục cố định: cột số/ngày hẹp đúng nội dung, cột tên nhận phần rộng còn lại.
             Không có colgroup trình duyệt tự chia đều theo chữ trong tiêu đề — cột "MST đang giữ"
@@ -179,7 +179,7 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
           <col className="w-10" />
         </colgroup>
         <thead>
-          <tr className="border-b border-ds-border-strong">
+          <tr className="border-b border-ds-border-strong bg-ds-surface-muted">
             <th rowSpan={2} scope="col" className="px-3 py-1.5 text-xs font-medium text-ds-text-secondary">{copy.colMember}</th>
             <th rowSpan={2} scope="col" className="px-3 py-1.5 text-xs font-medium text-ds-text-secondary">{copy.colJoined}</th>
             <th rowSpan={2} scope="col" className="px-3 py-1.5 text-right text-xs font-medium text-ds-text-secondary">{copy.colMst}</th>
@@ -195,7 +195,7 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
             <th rowSpan={2} scope="col" className="px-3 py-1.5 text-xs font-medium text-ds-text-secondary">{copy.colNotes}</th>
             <th rowSpan={2} scope="col" className="w-10 px-1 py-1.5"><span className="sr-only">Thao tác</span></th>
           </tr>
-          <tr className="border-b border-ds-border-strong">
+          <tr className="border-b border-ds-border-strong bg-ds-surface-muted">
             <th scope="col" className={cn("px-3 py-1 text-right text-xs font-medium text-ds-text-muted", MONTH_EDGE)}>{copy.colDecls}</th>
             <th scope="col" className="px-3 py-1 text-right text-xs font-medium text-ds-text-muted">{copy.colKpi}</th>
             <th scope="col" className={cn("px-3 py-1 text-right text-xs font-medium text-ds-text-muted", MONTH_EDGE)}>{copy.colDecls}</th>

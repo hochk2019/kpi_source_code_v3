@@ -152,7 +152,7 @@ export default function SlipDetailPanel({
             <button
               type="button"
               aria-label={copy.closeAria}
-              className="rounded-md p-1 text-ds-text-secondary hover:bg-ds-surface-hover focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+              className="rounded-md p-1 text-ds-text-secondary hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
             >
               <XIcon className="h-4 w-4" />
             </button>
@@ -163,7 +163,7 @@ export default function SlipDetailPanel({
           <span className={cn("text-2xl font-semibold tabular-nums", negative ? "text-ds-destructive-text" : "text-ds-text-primary")}>
             {formatPoints(slip.totalPoints)}
           </span>
-          <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", STATUS_STYLE[slip.status] ?? "bg-ds-surface-hover text-ds-text-secondary")}>
+          <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", STATUS_STYLE[slip.status] ?? "bg-ds-surface-muted text-ds-text-secondary")}>
             {STATUS_TEXT[slip.status] ?? slip.status}
           </span>
         </div>

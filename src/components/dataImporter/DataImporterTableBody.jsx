@@ -88,7 +88,10 @@ export default function DataImporterTableBody({
           <React.Fragment key={`${rowKey}_${index}`}>
             <tr
               className={cx(
-                "relative odd:bg-[color:var(--ds-surface-card)] even:bg-[color:var(--ds-surface-muted)]",
+                // Hover phủ đồng nhất cả dòng: ô ghim dùng bg-inherit nên tự theo nền <tr>.
+                // Màu hover trộn border-strong + muted vì --ds-surface-raised trùng card ở cả 2 theme
+                // (không tương phản), còn accent là màu vàng kim (trộn vào sẽ bị đục).
+                "relative odd:bg-[color:var(--ds-surface-card)] even:bg-[color:var(--ds-surface-muted)] transition-colors duration-(--ds-duration-fast) hover:bg-[color:color-mix(in_srgb,var(--ds-border-strong)_65%,var(--ds-surface-muted))]",
                 rowDeleted ? "opacity-70" : "",
               )}
             >

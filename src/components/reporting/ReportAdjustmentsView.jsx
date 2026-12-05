@@ -269,7 +269,7 @@ export function ReportAdjustmentsView({
                   : "text-[color:var(--ds-text-primary)]";
 
               return (
-                <tr key={row.id} className="border-b border-[color:var(--ds-border-subtle)] last:border-0">
+                <tr key={row.id} className="border-b border-[color:var(--ds-border-subtle)] transition-colors duration-(--ds-duration-fast) last:border-0 hover:bg-ds-surface-muted">
                   <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{row.date || "—"}</td>
                   <td className="px-3 py-2 font-medium text-[color:var(--ds-text-primary)]">{row.staffName || "—"}</td>
                   <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{row.teamName || "—"}</td>

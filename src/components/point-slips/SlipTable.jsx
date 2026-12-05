@@ -155,7 +155,8 @@ export default function SlipTable({
           </Button>
         </div>
       ) : (
-        <table className="w-full table-fixed border-collapse text-sm">
+        <div className="overflow-x-auto rounded-md border border-ds-border-subtle bg-ds-surface-card">
+          <table className="w-full table-fixed border-collapse text-sm">
           <colgroup>
             {isApprover ? <col style={{ width: 40 }} /> : null}
             <col style={{ width: 190 }} />
@@ -165,7 +166,7 @@ export default function SlipTable({
             <col style={{ width: 110 }} />
             <col style={{ width: 170 }} />
           </colgroup>
-          <thead>
+          <thead className="bg-ds-surface-muted">
             <tr className="border-b border-ds-border-subtle text-left text-xs text-ds-text-muted">
               {isApprover ? (
                 <th className="px-2 py-2">
@@ -191,14 +192,14 @@ export default function SlipTable({
               ? Array.from({ length: 6 }, (_, index) => (
                   <tr key={`skeleton-${index}`} className="border-b border-ds-border-subtle">
                     <td colSpan={isApprover ? 7 : 6} className="px-2 py-2">
-                      <div className="h-5 animate-pulse rounded bg-ds-surface-hover" />
+                      <div className="h-5 animate-pulse rounded bg-ds-surface-muted" />
                     </td>
                   </tr>
                 ))
               : pageRows.map((row) => (
                   <tr
                     key={row.id}
-                    className="h-[38px] cursor-pointer border-b border-ds-border-subtle text-[13px] transition-colors hover:bg-ds-surface-hover"
+                    className="h-[38px] cursor-pointer border-b border-ds-border-subtle text-[13px] transition-colors duration-(--ds-duration-fast) hover:bg-ds-surface-muted/60"
                     onClick={() => onOpenSlip(row)}
                   >
                     {isApprover ? (
@@ -247,7 +248,7 @@ export default function SlipTable({
                       <span
                         className={cn(
                           "inline-flex rounded-full px-2 py-0.5 text-xs font-medium",
-                          STATUS_STYLE[row.status] ?? "bg-ds-surface-hover text-ds-text-secondary",
+                          STATUS_STYLE[row.status] ?? "bg-ds-surface-muted text-ds-text-secondary",
                         )}
                       >
                         {STATUS_TEXT[row.status] ?? row.status}
@@ -260,7 +261,8 @@ export default function SlipTable({
                   </tr>
                 ))}
           </tbody>
-        </table>
+          </table>
+        </div>
       )}
       {!error && !emptyMonth && rows.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2">
