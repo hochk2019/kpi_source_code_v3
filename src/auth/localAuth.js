@@ -275,6 +275,34 @@ export function shouldPreferSameOriginApi(base, pageOrigin) {
 
 
 
+
+// Mot base baked tro ve loopback (localhost/127.x) chi co nghia khi nguoi dung ngoi
+// tren chinh may server: voi trinh duyet, localhost la MAY CUA NGUOI DUNG, khong phai
+// server. Neu trang duoc mo tu mot dia chi khac (IP LAN, ten may noi bo), base loopback
+// baked chac chan la loi cau hinh build — client phai quay ve same-origin (proxy cua
+// server phuc vu trang) thay vi goi vao may nguoi dung.
+function isLoopbackHost(hostname) {
+  return hostname === 'localhost' || hostname === '[::1]' || hostname === '::1' || hostname.startsWith('127.');
+}
+
+export function shouldIgnoreLoopbackBase(base, pageOrigin) {
+  if (!base || !pageOrigin) {
+    return false;
+  }
+
+  let apiUrl;
+  let pageUrl;
+
+  try {
+    apiUrl = new URL(base);
+    pageUrl = new URL(pageOrigin);
+  } catch {
+    return false;
+  }
+
+  return isLoopbackHost(apiUrl.hostname) && !isLoopbackHost(pageUrl.hostname);
+}
+
 function resolveApiBase() {
 
   if (apiBaseCache !== null) {
@@ -293,7 +321,9 @@ function resolveApiBase() {
 
   const normalizedBase = normalizeApiBase(base);
   const pageOrigin = typeof window !== "undefined" ? window.location?.origin : undefined;
-  apiBaseCache = shouldPreferDevProxy(normalizedBase) || shouldPreferSameOriginApi(normalizedBase, pageOrigin)
+  apiBaseCache = shouldPreferDevProxy(normalizedBase)
+    || shouldPreferSameOriginApi(normalizedBase, pageOrigin)
+    || shouldIgnoreLoopbackBase(normalizedBase, pageOrigin)
     ? ""
     : normalizedBase;
 

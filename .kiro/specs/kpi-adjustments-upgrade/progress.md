@@ -45,8 +45,15 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
   nen khong lo ra. Fix cho test stack: build lai voi `VITE_API_BASE` rong (override luc build) —
   client di same-origin qua proxy cua preview dung topology production; kiem chung dist khong con
   chuoi 127.0.0.1:5000, trinh duyệt guest tai 12 phieu thang 11 binh thuong, do lai median 398ms.
-  RUI RO TON TON cho D3: `.env.production` tracked trong repo nuong localhost:5000 vao moi
-  production build — can quyet dinh cau hinh deploy that (bead mo rieng).
+  DA GIAI QUYET TRIET DE (commit tiep theo, bead cng-aa7c): xoa VITE_API_BASE khoi ca `.env`
+  (file nay duoc nap trong moi che do, ke ca production build) lan `.env.production` — ban build
+  gio dung ngay tu cau hinh repo, khong can override. Them tang phong ve trong client
+  (shouldIgnoreLoopbackBase): base baked tro ve loopback ma trang mo tu may khac thi tu quay ve
+  same-origin — lop loi nay khong the tai dien du sau nay co lo build sai. Kiem chung: 19/19 test
+  apiBaseCrossSite, 13/13 test apiBaseSingleSource+storageClient, typecheck+lint sach, build lai
+  KHONG override van xanh, dist khong con chuoi localhost:5000, trinh duyet tai 12 phieu thang 11
+  voi 0 request ve cong 5000. Luu y bao mat rieng: hai file env tracked dang chua
+  KPI_BOOTSTRAP_ADMIN_PASSWORD dang plaintext — da bao Lan, can quyet dinh tach khoi git.
 - No con lai chuyen cho D2/D3 (ke tu C2-C9, khong chan D1): mat do 220px o khung 1440x900 chua do
   truc tiep (C2 chi suy ra tu viewport hep); khoi chuong thong bao chua test ma tran viewport;
   tu choi hang loat chua bam tay tren trinh duyet (co unit test); cuon ngang o 768/390 tu

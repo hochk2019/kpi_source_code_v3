@@ -203,12 +203,11 @@ export function ensureRequiredEnvVariables(requiredVariables, {
 
 export async function main() {
   const cascade = loadEnvCascade();
-  const requiredVariables = [
-    {
-      key: 'VITE_API_BASE',
-      description: 'URL backend cho frontend',
-    },
-  ];
+  // VITE_API_BASE tung bat buoc o day, nhung do chinh la loi thiet ke cu: bien nay
+  // duoc nuong vao ban build va khien trinh duyet nguoi dung goi nham may. Thiet ke moi
+  // di same-origin qua proxy nen bien KHONG duoc dat — xem .env.production va
+  // shouldIgnoreLoopbackBase trong src/auth/localAuth.js. Hien khong con bien bat buoc.
+  const requiredVariables = [];
 
   const result = ensureRequiredEnvVariables(requiredVariables, {
     runtimeEnv: process.env,
