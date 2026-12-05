@@ -11,6 +11,9 @@ import { TABLE as copy, TOOLBAR as toolbarCopy, NAMES, fillCopy } from "./pointS
 // Bảng phiếu của tháng (design 5.4): table-fixed với colgroup, dòng 38px, cả dòng bấm được,
 // ô đầu là button thật tên người. Checkbox chỉ ở dòng can.decide và chỉ approver có cột.
 // Phân trang usePagination 25 mặc định + PageSizeControl.
+// R10.2 (trang không bao giờ cuộn ngang): "Người tạo" ẩn dưới lg, "Tờ khai, công ty" ẩn dưới md —
+// cả <col> lẫn ô th/td đều hidden để cột biến khỏi lưới table-fixed; dưới lg cột nhân viên/loại
+// phiếu co giãn thay vì khóa 190/230px. Từ lg trở lên bề rộng đúng nguyên bản design 5.4.
 
 const STATUS_STYLE = {
   approved: "bg-ds-success-surface text-ds-success-text",
@@ -158,13 +161,13 @@ export default function SlipTable({
         <div className="overflow-x-auto rounded-md border border-ds-border-subtle bg-ds-surface-card">
           <table className="w-full table-fixed border-collapse text-sm">
           <colgroup>
-            {isApprover ? <col style={{ width: 40 }} /> : null}
-            <col style={{ width: 190 }} />
-            <col style={{ width: 230 }} />
-            <col />
-            <col style={{ width: 90 }} />
-            <col style={{ width: 110 }} />
-            <col style={{ width: 170 }} />
+            {isApprover ? <col className="w-10" /> : null}
+            <col className="lg:w-[190px]" />
+            <col className="lg:w-[230px]" />
+            <col className="hidden md:table-column" />
+            <col className="w-16 lg:w-[90px]" />
+            <col className="w-24 lg:w-[110px]" />
+            <col className="hidden lg:table-column lg:w-[170px]" />
           </colgroup>
           <thead className="bg-ds-surface-muted">
             <tr className="border-b border-ds-border-subtle text-left text-xs text-ds-text-muted">
@@ -181,10 +184,10 @@ export default function SlipTable({
               ) : null}
               <th className="px-2 py-2 font-medium">{copy.colStaff}</th>
               <th className="px-2 py-2 font-medium">{copy.colType}</th>
-              <th className="px-2 py-2 font-medium">{copy.colDeclaration}</th>
+              <th className="hidden px-2 py-2 font-medium md:table-cell">{copy.colDeclaration}</th>
               <th className="px-2 py-2 text-right font-medium">{copy.colPoints}</th>
               <th className="px-2 py-2 font-medium">{copy.colStatus}</th>
-              <th className="px-2 py-2 font-medium">{copy.colCreator}</th>
+              <th className="hidden px-2 py-2 font-medium lg:table-cell">{copy.colCreator}</th>
             </tr>
           </thead>
           <tbody>
@@ -233,7 +236,7 @@ export default function SlipTable({
                         {row.fullLabel}
                       </span>
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="hidden px-2 py-1.5 md:table-cell">
                       <DeclarationCell row={row} types={types} />
                     </td>
                     <td
@@ -254,7 +257,7 @@ export default function SlipTable({
                         {STATUS_TEXT[row.status] ?? row.status}
                       </span>
                     </td>
-                    <td className="px-2 py-1.5 text-xs text-ds-text-secondary">
+                    <td className="hidden px-2 py-1.5 text-xs text-ds-text-secondary lg:table-cell">
                       {row.createdBy}
                       {row.createdAt ? `, ${formatDisplayDate(String(row.createdAt).slice(0, 10))}` : ""}
                     </td>

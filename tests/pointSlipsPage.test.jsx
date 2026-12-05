@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import PointSlipsPage from "@/components/point-slips/PointSlipsPage.jsx";
@@ -214,5 +214,35 @@ describe("PointSlipsPage — vỏ trang (C2)", () => {
     render(<PointSlipsPage />);
     expect(await screen.findByText("Máy chủ đang bận, thử lại sau.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Tải lại" })).toBeTruthy();
+  });
+
+  it("popstate đọc lại trạng thái URL: shell reset về trang sạch thì bộ lọc được gỡ (design 5.1)", async () => {
+    window.history.replaceState(null, "", "/?tab=adjustments&status=pending");
+    await renderPage();
+    // Đang lọc chờ duyệt: chỉ còn phiếu của Hà.
+    expect(screen.getByRole("button", { name: "Đặng Thu Hà" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Trần Văn Minh" })).toBeNull();
+
+    // Shell bỏ tham số khỏi URL rồi bắn popstate (bấm lại mục điều hướng đang mở).
+    window.history.replaceState(null, "", "/?tab=adjustments");
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Trần Văn Minh" })).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Đặng Thu Hà" })).toBeTruthy();
+  });
+
+  it("popstate với tháng mới trên URL tải lại đúng tháng đó", async () => {
+    window.history.replaceState(null, "", "/?tab=adjustments&month=2026-11");
+    await renderPage();
+    await waitFor(() => expect(getPage).toHaveBeenCalledWith("2026-11"));
+
+    window.history.replaceState(null, "", "/?tab=adjustments&month=2026-10");
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    await waitFor(() => expect(getPage).toHaveBeenCalledWith("2026-10"));
   });
 });

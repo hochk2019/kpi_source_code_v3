@@ -137,9 +137,9 @@ describe('kpiAdjustments store: lệnh ghi đi qua API (v4-save-paths 5.11)', ()
   it('tạo lỗi: ném lại lỗi máy chủ, cache không đổi, không ghi nhật ký', async () => {
     const { adjustmentsApi, getStoredJson, pushAuditLog, store } = createAdjustmentHarness(seeded());
     const before = getStoredJson(KPI_ADJUSTMENTS_KEY);
-    adjustmentsApi.create.mockRejectedValue(new V4WriteError(403, 'forbidden', 'Bạn không có quyền thao tác điểm KPI bổ sung.'));
+    adjustmentsApi.create.mockRejectedValue(new V4WriteError(403, 'forbidden', 'Bạn không có quyền thao tác phiếu điểm.'));
 
-    await expect(store.saveKpiAdjustment(NEW_ENTRY, STAFF)).rejects.toThrow('Bạn không có quyền thao tác điểm KPI bổ sung.');
+    await expect(store.saveKpiAdjustment(NEW_ENTRY, STAFF)).rejects.toThrow('Bạn không có quyền thao tác phiếu điểm.');
     expect(getStoredJson(KPI_ADJUSTMENTS_KEY)).toBe(before);
     expect(pushAuditLog).not.toHaveBeenCalled();
   });
@@ -199,7 +199,7 @@ describe('kpiAdjustments store: lệnh ghi đi qua API (v4-save-paths 5.11)', ()
 
   it('không có quyền duyệt: chặn trước khi gửi (3.8)', async () => {
     const { adjustmentsApi, store } = createAdjustmentHarness(seeded());
-    await expect(store.updateKpiAdjustmentStatus('adj-seed-1', 'approved', STAFF)).rejects.toThrow('Bạn không có quyền duyệt điểm KPI bổ sung');
+    await expect(store.updateKpiAdjustmentStatus('adj-seed-1', 'approved', STAFF)).rejects.toThrow('Bạn không có quyền duyệt phiếu điểm');
     expect(adjustmentsApi.changeStatus).not.toHaveBeenCalled();
   });
 

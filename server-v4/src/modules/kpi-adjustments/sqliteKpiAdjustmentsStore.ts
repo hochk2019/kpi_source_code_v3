@@ -68,7 +68,7 @@ export class SqliteKpiAdjustmentsStore implements KpiAdjustmentsStore {
     throw new KpiAdjustmentsHttpError(
       501,
       'persistence_unsupported',
-      'Chế độ lưu dự phòng (SQLite) chưa hỗ trợ xóa điểm KPI bổ sung.',
+      'Chế độ lưu dự phòng (SQLite) chưa hỗ trợ xóa phiếu điểm.',
     );
   }
 

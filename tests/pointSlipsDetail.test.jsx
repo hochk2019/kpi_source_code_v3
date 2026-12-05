@@ -203,6 +203,49 @@ describe("panel chi tiết phiếu", () => {
     await waitFor(() => expect(removeSlip).toHaveBeenCalledWith("s2", 3));
   });
 
+  it("xoá phiếu đã duyệt: câu xác nhận nguyên văn design 6.4, câu điểm KPI đứng TRƯỚC câu nhật ký", async () => {
+    const user = userEvent.setup();
+    getPage.mockImplementation(() => Promise.resolve(makePage({
+      items: [slip({
+        id: "s-del",
+        staffName: "Phạm Thị Lan",
+        fullLabel: "Huỷ tờ khai — Do lỗi nhân viên",
+        totalPoints: -1.5,
+        status: "approved",
+        can: { decide: false, edit: true, delete: true },
+      })],
+      monthCounts: { "2026-11": 1 },
+    })));
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "Phạm Thị Lan" }));
+    const panel = await screen.findByRole("dialog");
+    await user.click(within(panel).getByRole("button", { name: "Xoá phiếu" }));
+
+    await waitFor(() => expect(confirmMock).toHaveBeenCalledTimes(1));
+    expect(confirmMock).toHaveBeenCalledWith(
+      "Huỷ tờ khai — Do lỗi nhân viên của Phạm Thị Lan, −1,5 điểm. Điểm KPI tháng 11/2026 của Phạm Thị Lan sẽ thay đổi. Phiếu đã xoá vẫn được lưu trong nhật ký.",
+      expect.objectContaining({
+        title: "Xoá phiếu điểm này?",
+        confirmLabel: "Xoá phiếu",
+        cancelLabel: "Không xoá",
+      }),
+    );
+  });
+
+  it("xoá phiếu chờ duyệt: câu xác nhận không có câu điểm KPI thay đổi", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "Phạm Thị Lan" }));
+    const panel = await screen.findByRole("dialog");
+    await user.click(within(panel).getByRole("button", { name: "Xoá phiếu" }));
+
+    await waitFor(() => expect(confirmMock).toHaveBeenCalledTimes(1));
+    expect(confirmMock).toHaveBeenCalledWith(
+      "Huỷ tờ khai — Do lỗi nhân viên của Phạm Thị Lan, −1,5 điểm. Phiếu đã xoá vẫn được lưu trong nhật ký.",
+      expect.objectContaining({ title: "Xoá phiếu điểm này?" }),
+    );
+  });
+
   it("lỗi 409 hiện câu máy chủ trong role alert", async () => {
     const user = userEvent.setup();
     changeStatus.mockImplementation(() => Promise.reject(new Error("Phiếu vừa bị người khác sửa. Tải lại để xem bản mới nhất.")));

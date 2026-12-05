@@ -75,7 +75,7 @@ describe('KpiAdjustmentsService.changeStatus', () => {
   it('chặn người tạo tự duyệt, kể cả khác chữ hoa/thường', async () => {
     const store = createStore([seed({ createdBy: 'TP.Minh' })]);
     await expect(createService(store).changeStatus(LEAD, 'adj-1', { status: 'approved' })).rejects.toMatchObject({
-      statusCode: 403, code: 'self_approval_forbidden', message: 'Bạn không thể tự duyệt điểm KPI do mình tạo.',
+      statusCode: 403, code: 'self_approval_forbidden', message: 'Bạn không thể tự duyệt phiếu do mình tạo.',
     });
     expect(store.updateAdjustment).not.toHaveBeenCalled();
   });
@@ -107,13 +107,15 @@ describe('KpiAdjustmentsService.changeStatus', () => {
   it('không có quyền duyệt: 403', async () => {
     const store = createStore([seed()]);
     await expect(createService(store).changeStatus(OTHER_STAFF, 'adj-1', { status: 'rejected' })).rejects.toMatchObject({
-      statusCode: 403, code: 'forbidden', message: 'Bạn không có quyền duyệt điểm KPI bổ sung.',
+      statusCode: 403, code: 'forbidden', message: 'Bạn không có quyền duyệt phiếu điểm.',
     });
   });
 
   it('phiếu không có hoặc đã xóa: 404', async () => {
     const store = createStore([seed({ deletedAt: '2026-11-24T03:00:00.000Z' })]);
-    await expect(createService(store).changeStatus(LEAD, 'adj-1', { status: 'approved' })).rejects.toMatchObject({ statusCode: 404, code: 'not_found' });
+    await expect(createService(store).changeStatus(LEAD, 'adj-1', { status: 'approved' })).rejects.toMatchObject({
+      statusCode: 404, code: 'not_found', message: 'Không tìm thấy phiếu điểm.',
+    });
     await expect(createService(store).changeStatus(LEAD, 'khong-co', { status: 'approved' })).rejects.toMatchObject({ statusCode: 404 });
   });
 });
@@ -251,6 +253,20 @@ describe('A3 S1-S8: tạo phiếu qua luật mới', () => {
     expect(result.companyName).toBeFalsy();
   });
 
+  it('tờ khai đã xoá khỏi danh sách vẫn được chụp công ty và MST (design 3.5 bước 5 không loại tờ khai đã xoá)', async () => {
+    // Form cho phép chọn tờ khai đã xoá (lookup trả deleted: true, gắn nhãn "đã xoá khỏi danh sách"),
+    // nên bước chụp công ty phải tìm cả trong các dòng đã xoá.
+    const declarations = [
+      { so_tk: '106712345670', cong_ty: 'Công ty Đã Xoá', mst: '0106999999', date: '2026-11-05', deleted_at: '2026-11-20T00:00:00.000Z' },
+    ];
+    const store = createStore();
+    const result = await createService(store, declarations).createAdjustment(LEAD, {
+      optionKey: 'cancel_staff', month: '2026-11', staffName: 'Hà bé', references: ['106712345670'], note: 'Huỷ tờ khai sai',
+    });
+
+    expect(result).toMatchObject({ companyName: 'Công ty Đã Xoá', taxCode: '0106999999' });
+  });
+
   it('nhân viên chưa gắn hồ sơ Tổ đội tự tạo phiếu: 403 no_linked_member', async () => {
     const store = createStore();
     const noLink = localActor('nv.moi', { adjustSubmit: true }, null);
@@ -331,6 +347,19 @@ describe('A3 S9-S14: sửa phiếu qua luật mới', () => {
     const result = await createService(store).updateAdjustment(STAFF_HA, 'adj-1', { note: 'Chỉ sửa ghi chú' });
 
     expect(result).toMatchObject({ month: '2026-11', staffName: 'Đặng Thu Hà', teamName: 'Team 1', note: 'Chỉ sửa ghi chú' });
+  });
+
+  it('sửa phiếu chấm điểm chỉ gửi ghi chú: giữ nguyên mức đã chấm, không lỗi invalid_grade', async () => {
+    // Merge của design 3.5: trường không gửi giữ giá trị hiện có — grade của phiếu chấm nằm ở unitPoints.
+    const store = createStore([
+      seed({
+        createdBy: 'ha.dt', status: 'pending', category: 'teamwork',
+        quantity: 1, unitPoints: 5, totalPoints: 5, note: 'Ghi chú gốc',
+      }),
+    ]);
+    const result = await createService(store).updateAdjustment(STAFF_HA, 'adj-1', { note: 'Bổ sung lý do' });
+
+    expect(result).toMatchObject({ category: 'teamwork', quantity: 1, unitPoints: 5, totalPoints: 5, note: 'Bổ sung lý do' });
   });
 });
 

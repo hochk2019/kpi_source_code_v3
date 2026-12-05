@@ -23,7 +23,7 @@ describe('softDeleteAdjustment ở store dự phòng', () => {
     await expect(store.softDeleteAdjustment(INPUT)).rejects.toMatchObject({
       statusCode: 501,
       code: 'persistence_unsupported',
-      message: 'Chế độ lưu dự phòng (SQLite) chưa hỗ trợ xóa điểm KPI bổ sung.',
+      message: 'Chế độ lưu dự phòng (SQLite) chưa hỗ trợ xóa phiếu điểm.',
     });
   });
 

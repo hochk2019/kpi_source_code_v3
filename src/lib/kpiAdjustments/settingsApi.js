@@ -1,6 +1,6 @@
 import { fetchWithAuth } from "../../auth/localAuth.js";
 
-// Cấu hình điểm KPI bổ sung lưu qua API v4 chuyên biệt. Máy chủ v4 không nhận
+// Cấu hình phiếu điểm lưu qua API v4 chuyên biệt. Máy chủ v4 không nhận
 // PUT shared-sync `kpi_adjustment_settings_v1` (404), nên ghi theo khóa đó làm mất cấu hình khi tải lại.
 export const KPI_ADJUSTMENT_SETTINGS_ROUTE = "/api/v4/kpi-adjustments/settings";
 
@@ -53,7 +53,7 @@ export async function putKpiAdjustmentSettings(patch, { fetchFn = fetchWithAuth 
     body = null;
   }
   if (!response?.ok || body?.ok === false) {
-    const message = body?.error?.message || `Không lưu được cấu hình điểm KPI bổ sung (HTTP ${response?.status ?? 0}).`;
+    const message = body?.error?.message || `Không lưu được cấu hình phiếu điểm (HTTP ${response?.status ?? 0}).`;
     throw new Error(message);
   }
   return isPlainObject(body?.data) ? body.data : null;

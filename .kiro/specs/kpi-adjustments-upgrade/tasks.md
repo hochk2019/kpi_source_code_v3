@@ -460,7 +460,7 @@ and opened). Paste the result into `progress.md`.
 - Difficulty: MEDIUM. If the median is over 1 000 ms: find the cause with the request list and
   fix it (a test first); do not raise the limit.
 
-### [ ] D2 Browser acceptance and UI review (acceptance model)
+### [x] D2 Browser acceptance and UI review (acceptance model) — XONG 05/12/2026: 127/128 PASS trên build cuối, 1 finding P3 `cng-1v67` (shell 403 console noise); chi tiết `progress.md`
 
 - Requirements: every R, with the eyes of a daily user. Design: sections 5, 6, the mockup.
 - Files: new `.cutover/accept-point-slips-ui.mjs` (pattern `.cutover/accept-team-roster-ui.mjs`).
@@ -478,7 +478,7 @@ and opened). Paste the result into `progress.md`.
   first row within 220 px at 1440x900; no console error.
 - Verify: `node .cutover/accept-point-slips-ui.mjs`.
 
-### [ ] D3 Final gate, assessment and bookkeeping (acceptance model)
+### [x] D3 Final gate, assessment and bookkeeping (acceptance model) — XONG 05/12/2026: review xong, F1–F12 đã xử lý, gates xanh, go-live notes trong `progress.md`
 
 - Steps: read every commit of this spec against `design.md` (rules of section 3 first); fix
   what is wrong with a test first, or open beads under `cng-ojm6` for what is large; rerun D1's

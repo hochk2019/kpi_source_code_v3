@@ -227,7 +227,13 @@ export default function SlipFormPanel({
       intent.grade = Number(grade);
     } else {
       if (picked.length) intent.references = picked.map((item) => item.soTk);
-      else intent.quantity = Number(quantity);
+      else {
+        intent.quantity = Number(quantity);
+        // Merge của máy chủ là payload.references ?? current.references: phiếu đang có tờ khai
+        // mà người dùng bỏ hết thì phải gửi mảng rỗng tường minh, không thì bản vá giữ tờ khai cũ
+        // (design 3.5). Khi ấy quantity là số lượng thật vì máy chủ không còn suy ra từ tờ khai.
+        if (slip && Array.isArray(slip.references) && slip.references.length > 0) intent.references = [];
+      }
       if (type?.hasExtra) intent.extraQuantity = Number(extraQuantity || 0);
     }
     if (note.trim()) intent.note = note.trim();

@@ -133,6 +133,9 @@ describe("catalogue", () => {
   it("dòng 33: đủ 16 loại", () => {
     expect(listSlipOptions().length).toBe(16);
   });
+  it("license_zb99 mang licenseCode ZB99 (design 2.1)", () => {
+    expect(findSlipOption("license_zb99").licenseCode).toBe("ZB99");
+  });
   it("dòng 34: needsDeclaration đúng 5 loại của cancel và correction", () => {
     const keys = listSlipOptions().filter((o) => o.needsDeclaration).map((o) => o.optionKey);
     expect(keys.sort()).toEqual(["cancel_customer", "cancel_staff", "co_correction", "correction_customer", "correction_staff"].sort());

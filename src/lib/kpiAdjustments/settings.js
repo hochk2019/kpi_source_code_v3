@@ -157,7 +157,7 @@ export function createKpiAdjustmentSettingsStore({
 
   async function saveKpiAdjustmentSettings(patch, { actor = "system", permissions = {} } = {}) {
     if (!permissions.adjustApprove) {
-      throw new Error("Bạn không có quyền cấu hình điểm KPI bổ sung");
+      throw new Error("Bạn không có quyền cấu hình phiếu điểm");
     }
 
     const base = readAdjustmentSettings();
@@ -315,7 +315,7 @@ export function createKpiAdjustmentSettingsStore({
       pushAuditLog({
         actor,
         action: "kpi.adjustment.defaults",
-        detail: "Cập nhật cấu hình điểm KPI bổ sung",
+        detail: "Cập nhật cấu hình phiếu điểm",
         meta: {
           categories: Object.keys(categories),
           autoApprove: autoApprove.enabled,

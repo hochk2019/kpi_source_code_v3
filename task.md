@@ -1,3 +1,11 @@
+## Handoff — spec kpi-adjustments-upgrade HOAN THANH D2+D3 (epic cng-ojm6, 2026-12-05)
+
+- Done: nghiem thu cuoi spec "Diem cong tru" moi. D3 review 27 commit: 4 loi major (F1 go het to khai khi sua phieu, F2 popstate, F3 cuon ngang 390px, F4 chua do duoc kich thuoc trang) + 8 loi minor da sua kem test hoi quy; F8 tach file hoan bead cng-ojm6.19 P3. D2 browser acceptance script moi `.cutover/accept-point-slips-ui.mjs` (128 kiem chung, 3 vai tro, ma tran viewport). Dot giao dien rieng truoc do (commit ca72de2): khung bang + hover dong + nen the con dong bo toan he thong theo phan hoi cua Lan.
+- Verify: lint 0 loi; hai typecheck exit 0; build:safe PASS 3/3; accept-point-slips-api tren build cuoi ok:true 53/53; measure median 441ms <= 1000ms, page 7.3 KiB <= 150 KiB; D2 tren build cuoi 127/128 PASS — 1 fail duy nhat staff.noConsoleErrors la loi shell goi /api/v4/auth/accounts cho moi user (console noise, khong anh huong chuc nang) da mo bead cng-1v67 P3; vp noHScroll 8/8, firstRow 157px <= 220px, cleanup sach, counts.liveEqual 13=13. Phien chinh da mo mat kiem chung screenshots 390/1440 light-dark + duplicate-warning. test:safe:all chay trong pre-commit hook cua commit dong goi.
+- Risk: khong con rui ro chan go-live. Follow-up mo: cng-ojm6.19 P3 tach SlipFormPanel, cng-1v67 P3 shell 403, cng-c4cq P2 co san (giu che do khach sau dang nhap). Go-live that can: migration moi nhat o moi truong that + kiem moi tai khoan Nhan vien da gan voi nguoi tren trang To doi + cap env rieng (file env da tach khoi git).
+- Decision: spec dong; ui-refresh-2026 task 3.6 da tick; epic cng-ojm6 dong. Duyet tu dong dang TAT tren test stack sau nghiem thu (dung trang thai mac dinh).
+- Next: Lan chon huong di tiep theo — ui-refresh-2026 task 3.7 (Suc khoe du lieu + Quan tri) hoac go-live cac trang da xong (cng-bi6i) hoac toc do trang To khai (cng-1wzd) / Bao cao KPI (cng-vz4r).
+
 ## Handoff — spec kpi-adjustments-upgrade: C9 xong (commit f3f47c5, 2026-12-05)
 
 - Done: A1-A7 (may chu), B1 (nghiem thu API 50/50 hai lan), C1-C9 frontend (toan bo trang moi + xoa trang cu) da commit. Chi tiet tung task trong `.kiro/specs/kpi-adjustments-upgrade/progress.md`.
@@ -939,11 +947,11 @@
 
 ## Active Slice
 
--- Bead: cng-ojm6 (P2) — spec kpi-adjustments-upgrade XONG phan xay dung: A1-A7 + B1 + C1-C9 + D1 (nghiem thu API 50/50 x2, median 381ms, R10.4 khop). DUNG theo chi thi Lan — D2/D3 thuoc mo hinh nghiem thu.
--- Title: ui-refresh-2026 — sau team-roster-upgrade, tiep theo 3.6
--- Status: team-roster-upgrade xong 23/23, D3 cong cuoi xanh. Go-live cho Lan: bead cng-bi6i (ap migration 020, deploy).
--- Last updated: 2026-12-04 (D3)
--- Handoff: ban giao day du o .kiro/specs/kpi-adjustments-upgrade/progress.md muc D1 (gates, so lieu do, commit list, cach mo stack, no con lai cho D2/D3). Stack test dang chay: API 5001 (dist build moi), UI 4180 (vite preview production).
+-- Bead: cng-sr1.6 (P2) — server-entrypoint-retirement, item uu tien cao nhat trong backlog; chua bat tay, CHO LAN chon huong tiep theo (spec kpi-adjustments-upgrade epic cng-ojm6 DA DONG 05/12/2026 sau khi xong D2+D3)
+-- Title: ui-refresh-2026 — task 3.6 Diem cong tru da xong; tiep theo co the la 3.7 (Suc khoe du lieu + Quan tri)
+-- Status: kpi-adjustments-upgrade xong A1-D3. Go-live cho Lan: bead cng-bi6i (ap migration 020, deploy). Follow-up mo khong chan: cng-ojm6.19 P3, cng-1v67 P3, cng-c4cq P2.
+-- Last updated: 2026-12-05 (D2+D3 xong)
+-- Handoff: ban giao day du o .kiro/specs/kpi-adjustments-upgrade/progress.md muc D2+D3 tren cung (gates, so lieu do tren build cuoi, go-live notes design muc 8, danh sach follow-up). Stack test dang chay: API 5001 (dist build cuoi), UI 4180 (vite preview production build cuoi).
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
 

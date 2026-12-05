@@ -4,7 +4,114 @@ Epic bead: `cng-ojm6`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
-## 2026-12-05 - D1 xong + BAN GIAO: nghiem thu API tren build cuoi, do toc do, tong ket epic (bead cng-ojm6.18, commit 22c0d37)
+## 2026-12-05 - D2 + D3 XONG: nghiem thu trinh duyet tren build cuoi, review thiet ke, sach ep — SPEC HOAN THANH
+
+### D3 buoc 1: review 27 commit cua spec doi chieu design.md (reviewer doc lap)
+
+- Ket luan: KHONG co loi chan go-live. Duong ghi server dung chuan authoritative (strip
+  status/teamName/unitPoints/extraUnitPoints/companyName/taxCode phia client, override diem co
+  kiem quyen). Phia doc dung 1 request /page tong hop thay cac store legacy lon.
+- 4 loi MAJOR da sua kem test hoi quy (test viet truoc, do roi xanh):
+  - F1: sua phieu khong go het to khai duoc (mang references rong bi bo qua khi PATCH) —
+    SlipFormPanel gui references:[] tuong minh khi user xoa het; tests/pointSlipsForm 22/22.
+  - F2: trang khong nghe popstate — usePointSlipsPage lang nghe popstate theo mau
+    MstPeriodsTab; tests/pointSlipsPage 15/15.
+  - F3: bang van cuon ngang o 390px — colgroup/cell responsive: an cot to khai-cong ty duoi md,
+    an nguoi tao duoi lg, giu nguyen rong tu 1024; tests/pointSlipsTable.test.jsx moi 6/6.
+  - F4: R9.2 chua chung minh vi script do nuot kich thuoc response — measure-point-slips.mjs
+    doc dung body; do duoc 7.3 KiB (xa duoi nguong 150 KiB).
+- Loi minor da sua: F5 snapshot bo qua to khai deleted (cong_ty/mst rong) — khong skip
+  facts.deleted nua; F6 PATCH phieu cham diem chi sua ghi chu loi 400 — grade fallback ve
+  unitPoints hien tai; F7 license_zb99 thieu licenseCode ZB99 trong danh muc domain + bo fallback
+  thua o RatesDialog; F9 thuat ngu cu "diem KPI bo sung" con trong thong bao loi server + legacy
+  client store — da quet sach toan repo (ca tests va fake server); F10 nghiem thu API thieu kiem
+  401 khi public-viewer tat — script boot API phu cong 5002 voi KPI_V4_PUBLIC_VIEWER=false, khach
+  vang lai an 401 ca /list lan /page roi tat; F12 thu tu cau xoa phieu da duyet — cau tac dong
+  KPI dung truoc cau audit-log. F8 (SlipFormPanel 570 dong) hoan: bead cng-ojm6.19 P3. F11: mau
+  thuan so lieu trong chinh progress.md — da sua o muc D1 (381 -> ghi chu dung).
+- Tong test them moi/loi quy dot nay: client 13 test moi xanh (70/70 file lien quan), server
+  141/141 file lien quan xanh — phien chinh chay kiem chung lai, khong chi tin subagent.
+
+### D1 gates chay lai tren cay sach cuoi (buoc D3)
+
+- `pnpm lint`: 0 errors (23 warnings nen cu). `pnpm run typecheck:frontend` exit 0.
+  `pnpm run typecheck:server-v4` exit 0.
+- `pnpm run build:safe`: PASS 3/3 (server 4.4s, vite 9.3s, server lai 4.8s, RAM trong thap nhat
+  10.2 GB).
+- `pnpm test:safe:all` tren cay cuoi: PASS 8/8 lo — server 167 file/1825 test, frontend 453
+  file/4513 test, rest 45 file/292 test; tong 665/665 file, 6630 pass, 0 fail, 1 skip (6631),
+  386 s, RAM trong thap nhat 9.6 GB; log `.tmp/test-runs/20261205-131653-all`. Pre-commit hook
+  cua commit dong goi chay lai suite nay lan nua nhu rao chan bat buoc.
+
+### Nghiem thu lai tren BUILD CUOI (sau khi restart stack 5001/4180)
+
+- API `.cutover/accept-point-slips-api.mjs`: **ok:true, 53 pass / 0 fail**. counts.liveEqual
+  13=13, autoApprove khoi phuc false, tai khoan temp xoa sach, cong 5002 khong con tien trinh.
+- Do toc do `.cutover/measure-point-slips.mjs`: 458, 441, 425, 442, 438 ms — **median 441 ms
+  <= 1000 ms**; **7.3 KiB <= 150 KiB**; dung 1 request /page moi lan mo; forbidden x0; shell x0.
+- GHI CHU F11: so lieu epic muc D1 ghi "median 381 ms" la lan do dau tien di nham qua server dev
+  cu cong 5000; so dung sau fix la 398 ms (build cu) va **441 ms tren build cuoi cung** — muc D1
+  da duoc chu thich.
+
+### D2 nghiem thu trinh duyet (`.cutover/accept-point-slips-ui.mjs`, Playwright 1 worker, port 4180)
+
+- Script moi 1081 dong, 128 kiem chung, di qua: mo trang tu menu; them phieu moi nhom (tra cuu
+  to khai + "Dung so nay", cham diem); canh bao trung; sua; xoa; tu choi co/khong ly do; duyet
+  hang loat; cham diem ca to (tao/doi/xoa); import file xlsx that; export; muc diem rates;
+  duyet tu dong bat/tat. Nhan vien: de xuat cho chinh minh, khong chon duoc nguoi khac, thay
+  phieu bi tu choi trong chuong, sua va gui lai. Khach: du lieu, dong chi-doc, 0 nut ghi,
+  khong 401/403. Link qua lai Bao cao KPI / To khai / To doi. URL reload + reset khi bam lai
+  muc menu. Ma tran viewport 1440/1024/768/390 x sang/toi.
+- Luot chay cuoi tren BUILD CUOI (log `.tmp/d2-final-run.log`, screenshots
+  `.tmp/test-runs/d2-2026-12-05-06-09-53`): **127/128 PASS**.
+  - vp.*.noHScroll PASS ca 8 o (390/768/1024/1440 x light/dark) — F3 kiem chung tren trinh duyet
+    that; vp.firstRowWithin220 PASS (gap 157px <= 220px).
+  - url.navReset.pageReset PASS (thang ve 2026-12 mac dinh, tu khoa sach) — F2 kiem chung.
+  - admin.noPageErrors + staff.noPageErrors errors:[] ; staff.noUnexpectedConsole hard n:0.
+  - cleanup xanh het: autoApproveOff end:false, ratesRestored unitEnd=unit0=7.25, accountGone
+    404, counts.liveEqual 13=13, decemberEmptyAgain n:0.
+- FAIL duy nhat: `staff.noConsoleErrors` — 3 request GET `/api/v4/auth/accounts` bi 403 trong
+  phien Nhan vien: shell goi endpoint chi-admin cho moi user. Chi la console noise, khong anh
+  huong chuc nang; ngoai pham vi trang Diem cong tru (loi shell dung chung). **FINDING da ghi
+  nhan: bead `cng-1v67` P3** — dung tieu chi "PASS or listed as a finding with severity".
+- Phien chinh da mo mat kiem chung screenshots: vp-390 light/dark (cot an dung, truncation
+  ellipsis, badge trang thai vua, khong cuon ngang), vp-1440 light (day du cot, strip 5 o,
+  khung bang dung mau chung), 05-duplicate-warning (canh bao trung amber hien dung trong form,
+  preview "1 to khai x -1,5 / -1,5 diem"). So voi mockup.html: cung cau truc strip 5 o + toolbar
+  + bang trong khung + panel truot phai — khop thiet ke Lan da duyet.
+- UI review protocol (skill kpi-ui-craft muc 11) tren src/components/point-slips: da qua nhieu
+  vong review o C4-C9 + review commit D3; dot nay khong phat hien them vi pham token/copy/
+  spacing moi ngoai cac muc da sua o F1-F12.
+
+### Ghi chu go-live (design muc 8) — doc truoc khi trien khai that
+
+- Khong can migration du lieu: phieu cu giu nguyen, phi che hoat dong nhu cu.
+- Phieu do nguoi duyet nhap CO HIEU LUC NGAY (khong qua cho duyet); phieu nhan vien de xuat phai
+  qua duyet (tru khi bat duyet tu dong).
+- Nhan vien chi de xuat duoc cho CHINH MINH va tai khoan phai gan voi mot nguoi tren trang
+  "To doi" — truoc go-live can kiem moi tai khoan Nhan vien da gan dung nguoi.
+- Tu choi bat buoc nhap ly do (ly do hien trong chuong thong bao cua nhan vien).
+- URL cu `?tab=adjustments` van mo dung trang (alias giu nguyen).
+- Moi truong that can cau hinh env rieng (mat khau admin bootstrap cap luc trien khai — file
+  `.env`/`.env.production` da tach khoi git o commit 3dbd5de).
+- Viec go-live thuc te can ap dung cac migration moi nhat o moi truong that (theo doi cung
+  cng-bi6i/cng-9tac va cac bead migration mo).
+
+### Bead va follow-up con mo (khong chan go-live cua trang)
+
+- `cng-ojm6.19` P3: SlipFormPanel.jsx 570 dong can tach (chi chat luong code, khong anh huong
+  nguoi dung).
+- `cng-1v67` P3: shell goi /api/v4/auth/accounts cho moi user gay 403 console noise.
+- `cng-c4cq` P2 (co san tu truoc epic): trang giu che do khach sau dang nhap toi khi reload.
+- Ticket toc do trang To khai (cng-1wzd) va Bao cao KPI (cng-vz4r): viec rieng ngoai spec nay.
+
+### Ket luan D2/D3
+
+- D2: DAT — 127/128 check PASS, 1 check la finding da ghi nhan severity P3 (cng-1v67); khong
+  cuon ngang trang o moi viewport; dong dau trong 220px; khong page error; cleanup sach.
+- D3: DAT — review xong, loi da sua kem test, gates xanh, go-live notes da ghi, bao cao Lan.
+
+
 
 - Gates (buoc 1, chay tren cay sach sau C9): `pnpm lint` 0 errors, 23 warnings (nen cu co san).
   `pnpm run typecheck:frontend` exit 0; `pnpm run typecheck:server-v4` exit 0. `pnpm test:safe:all`:
@@ -68,7 +175,9 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
   them/sua co tra cuu to khai va preview diem (C4), cong cu muc diem/duyet tu dong/xuat Excel (C5),
   cham diem ca to (C6), import tu Excel 3 buoc (C7), chuong thong bao phieu bi tu choi + deep link
   (C8), xoa toan bo trang cu (C9). Tong 6610 test xanh, build xanh, nghiem thu API 50/50 hai lan,
-  toc do mo trang median 381 ms.
+  toc do mo trang median 381 ms. [CHU THICH F11, sua 05/12: so 381 ms do nham qua server dev cu
+  cong 5000 — so dung la 398 ms tren build cu va 441 ms tren build cuoi cung, xem muc D2+D3
+  phia tren.]
 - Commits cua epic (tu commit dau tien cua A1):
 ```
 64d5d81 A1 slipPoints - danh muc loai phieu va cong thuc diem thuan

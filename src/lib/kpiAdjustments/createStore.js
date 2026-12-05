@@ -128,13 +128,13 @@ export function createKpiAdjustmentStore({
     const current = entry?.id ? getAllAdjustments().find((item) => item.id === entry.id) ?? null : null;
     const normalized = normalizeEntry(entry, { actor, current, permissions: permissionSet });
     if (!normalized) {
-      throw new Error("Dữ liệu điểm KPI bổ sung không hợp lệ");
+      throw new Error("Dữ liệu phiếu điểm không hợp lệ");
     }
 
     const currentStatus = current?.status || "pending";
     const requestedStatus = normalized.status || "pending";
     if (requestedStatus !== currentStatus && (requestedStatus === "approved" || requestedStatus === "rejected") && !canApprove) {
-      throw new Error("Bạn không có quyền duyệt điểm KPI bổ sung");
+      throw new Error("Bạn không có quyền duyệt phiếu điểm");
     }
 
     const fields = {};
@@ -174,16 +174,16 @@ export function createKpiAdjustmentStore({
   async function updateKpiAdjustmentStatus(id, status, { actor = "system", note = "", permissions = {} } = {}) {
     const normalizedStatus = normalizeStr(status).toLowerCase();
     if (!KPI_ADJUSTMENT_STATUS_SET.has(normalizedStatus)) {
-      throw new Error("Trạng thái điểm KPI bổ sung không hợp lệ");
+      throw new Error("Trạng thái phiếu điểm không hợp lệ");
     }
 
     if (!permissions.adjustApprove) {
-      throw new Error("Bạn không có quyền duyệt điểm KPI bổ sung");
+      throw new Error("Bạn không có quyền duyệt phiếu điểm");
     }
 
     const current = getAllAdjustments().find((item) => item.id === id);
     if (!current) {
-      throw new Error("Không tìm thấy điểm KPI bổ sung");
+      throw new Error("Không tìm thấy phiếu điểm");
     }
 
     const record = await requireApi().changeStatus(id, {
@@ -207,7 +207,7 @@ export function createKpiAdjustmentStore({
 
   async function removeKpiAdjustment(id, { actor = "system", permissions = {} } = {}) {
     if (!permissions.adjustApprove && !permissions.adjustSubmit) {
-      throw new Error("Bạn không có quyền xoá điểm KPI bổ sung");
+      throw new Error("Bạn không có quyền xoá phiếu điểm");
     }
 
     const current = getAllAdjustments().find((item) => item.id === id);

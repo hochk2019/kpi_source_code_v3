@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-12-04 (dong cng-v83t sua sau nghiem thu To doi va cng-0qet test chap chon; mo epic cng-ojm6 spec kpi-adjustments-upgrade, cng-1wzd toc do To khai, cng-vz4r toc do Bao cao KPI; cng-bi6i go-live migration 020 van mo)
+Last reconciled: 2026-12-05 (DONG epic cng-ojm6 — spec kpi-adjustments-upgrade hoan thanh D2+D3, ui-refresh-2026 task 3.6 da tick; follow-up mo cng-ojm6.19 P3 tach SlipFormPanel, cng-1v67 P3 shell 403 console noise; cng-bi6i go-live migration 020 van mo)
 
 This file is the canonical source of truth for unfinished work in this repo.
 
@@ -163,7 +163,6 @@ Current highest-priority ready items:
 - `cng-0jr.7` - ap dung migration 012 (declaration_events bo FK) o moi moi truong
 - `cng-9tac` - ap dung migration 013-015 (duong luu Diem KPI +/-, Quy tac KPI, Gan MST) o moi moi truong
 - `cng-bi6i` - ap dung migration 020 va deploy ban To doi moi o moi truong that (go-live team-roster-upgrade; moi ap o DB test `kpi_cutover`)
-- `cng-ojm6` - epic spec `.kiro/specs/kpi-adjustments-upgrade/` (nang cap trang Diem cong tru, thay pham vi task 3.6 cua ui-refresh-2026; spec viet xong 2026-12-04, chua bat dau; 18 task A1-D1 cho model thuc thi, D2-D3 nghiem thu)
 - `cng-1wzd` - toc do trang To khai: mo trang tai toan bo to khai (decl_rows_v1 ~769 KB tren DB test) 2 lan
 - `cng-vz4r` - toc do Bao cao KPI: mo trang goi /api/v4/reporting/view 7 lan lien tiep
 

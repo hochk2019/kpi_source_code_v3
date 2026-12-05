@@ -199,6 +199,8 @@ describe('buildSlipPage types', () => {
     expect(typeof cancel.unit).toBe('number');
     const zb02 = types.find((t) => t.optionKey === 'license_zb02');
     expect(zb02.licenseCode).toBe('ZB02');
+    const zb99 = types.find((t) => t.optionKey === 'license_zb99');
+    expect(zb99.licenseCode).toBe('ZB99');
     const teamwork = types.find((t) => t.optionKey === 'teamwork');
     expect(teamwork.kind).toBe('grade');
     expect(Array.isArray(teamwork.grades)).toBe(true);

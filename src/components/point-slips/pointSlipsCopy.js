@@ -172,8 +172,11 @@ export const DETAIL = {
   editResend: "Sửa và gửi lại",
   delete: "Xoá phiếu",
   deleteTitle: "Xoá phiếu điểm này?",
-  deleteBody: "<fullLabel> của <name>, <points> điểm. Phiếu đã xoá vẫn được lưu trong nhật ký.",
+  // Design 6.4: thân là "<fullLabel> của <tên>, <±điểm> điểm. Phiếu đã xoá vẫn được lưu trong
+  // nhật ký."; phiếu đã duyệt thêm câu deleteBodyApprovedExtra đứng TRƯỚC câu nhật ký cuối.
+  deleteBody: "<fullLabel> của <name>, <points> điểm.",
   deleteBodyApprovedExtra: "Điểm KPI tháng <m>/<yyyy> của <name> sẽ thay đổi.",
+  deleteBodyLog: "Phiếu đã xoá vẫn được lưu trong nhật ký.",
   deleteConfirm: "Xoá phiếu",
   deleteCancel: "Không xoá",
   toastApproved: "Đã duyệt phiếu điểm.",

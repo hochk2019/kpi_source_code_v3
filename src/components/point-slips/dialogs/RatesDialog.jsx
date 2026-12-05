@@ -42,8 +42,8 @@ function buildRatesPatch(types, draft) {
       if (type.optionKey === "support_misc") {
         assignNested(categories, category, "modeUnits", "dynamic", nextUnit);
       } else if (category === "license_support") {
-        const code = type.licenseCode || "ZB99";
-        assignNested(categories, category, "licensePoints", code, nextUnit);
+        // licenseCode luôn có từ danh mục domain (license_zb02/03/99 → ZB02/ZB03/ZB99).
+        assignNested(categories, category, "licensePoints", type.licenseCode, nextUnit);
       } else {
         assignDirect(categories, category, "defaultUnit", nextUnit);
       }

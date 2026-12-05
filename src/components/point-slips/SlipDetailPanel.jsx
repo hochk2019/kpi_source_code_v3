@@ -107,15 +107,20 @@ export default function SlipDetailPanel({
   };
 
   const confirmDelete = async () => {
-    let body = fillCopy(copy.deleteBody, {
-      fullLabel: slip.fullLabel,
-      name: slip.staffName,
-      points: formatPoints(slip.totalPoints),
-    });
+    // Design 6.4: câu "Điểm KPI tháng … sẽ thay đổi." đứng TRƯỚC câu nhật ký cuối (như mockup).
+    const sentences = [
+      fillCopy(copy.deleteBody, {
+        fullLabel: slip.fullLabel,
+        name: slip.staffName,
+        points: formatPoints(slip.totalPoints),
+      }),
+    ];
     if (slip.status === "approved") {
       const [year, mm] = String(slip.month ?? "").split("-");
-      body = `${body} ${fillCopy(copy.deleteBodyApprovedExtra, { m: Number(mm), yyyy: year, name: slip.staffName })}`;
+      sentences.push(fillCopy(copy.deleteBodyApprovedExtra, { m: Number(mm), yyyy: year, name: slip.staffName }));
     }
+    sentences.push(copy.deleteBodyLog);
+    const body = sentences.join(" ");
     const confirmed = await appDialog.confirm(body, {
       title: copy.deleteTitle,
       confirmLabel: copy.deleteConfirm,

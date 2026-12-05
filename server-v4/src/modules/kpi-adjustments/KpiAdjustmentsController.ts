@@ -44,7 +44,7 @@ const adjustmentBodySchema = z.object({
 });
 
 const adjustmentStatusBodySchema = z.object({
-  status: z.enum(['approved', 'rejected'], { message: 'Trạng thái điểm KPI bổ sung không hợp lệ.' }),
+  status: z.enum(['approved', 'rejected'], { message: 'Trạng thái phiếu điểm không hợp lệ.' }),
   reason: z.string().trim().max(1000, 'Lý do tối đa 1000 ký tự.').optional().default(''),
   expectedVersion: z.coerce.number().int().positive().optional(),
 });
@@ -279,7 +279,7 @@ export class KpiAdjustmentsController extends BaseController {
   private async readActor(req: Request): Promise<KpiAdjustmentActor> {
     const account = await readSessionAccount(this.authStore, readSessionTokenFromRequest(req));
     if (!account) {
-      throw new KpiAdjustmentsHttpError(401, 'auth_required', 'Bạn cần đăng nhập để thao tác KPI bổ sung.');
+      throw new KpiAdjustmentsHttpError(401, 'auth_required', 'Bạn cần đăng nhập để thao tác phiếu điểm.');
     }
 
     return {
@@ -343,7 +343,7 @@ function parseOrInvalidRequest<S extends z.ZodTypeAny>(schema: S, value: unknown
     throw new KpiAdjustmentsHttpError(
       400,
       'invalid_request',
-      firstZodIssueMessage(result.error, 'Dữ liệu điểm KPI bổ sung không hợp lệ.'),
+      firstZodIssueMessage(result.error, 'Dữ liệu phiếu điểm không hợp lệ.'),
     );
   }
   return result.data;

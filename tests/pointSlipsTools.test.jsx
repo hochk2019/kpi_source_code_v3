@@ -238,6 +238,22 @@ describe("Mức điểm từng loại phiếu", () => {
     expect(toastSuccess).toHaveBeenCalledWith("Đã lưu mức điểm.", { prefix: false });
     await waitFor(() => expect(getPage.mock.calls.length).toBeGreaterThan(callsBefore));
   });
+
+  it("loại Xin giấy phép khác ghi patch licensePoints theo licenseCode ZB99 của danh mục", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    const dialog = await openRates(user);
+
+    fireEvent.change(within(dialog).getByLabelText("Hỗ trợ (xin giấy phép khác)"), { target: { value: "1.75" } });
+    await user.click(within(dialog).getByRole("button", { name: "Lưu mức điểm" }));
+
+    await waitFor(() => expect(saveSettings).toHaveBeenCalledTimes(1));
+    expect(saveSettings).toHaveBeenCalledWith({
+      categories: {
+        license_support: { licensePoints: { ZB99: 1.75 } },
+      },
+    });
+  });
 });
 
 describe("duyệt tự động", () => {

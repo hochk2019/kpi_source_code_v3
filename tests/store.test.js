@@ -2619,7 +2619,7 @@ describe('kpi adjustment settings', () => {
 
       )
 
-    ).rejects.toThrow('Bạn không có quyền cấu hình điểm KPI bổ sung');
+    ).rejects.toThrow('Bạn không có quyền cấu hình phiếu điểm');
 
   });
 
@@ -2683,7 +2683,7 @@ describe('kpi adjustment settings', () => {
 
 
 
-  it('áp dụng cấu hình mặc định khi tính điểm KPI bổ sung', async () => {
+  it('áp dụng cấu hình mặc định khi tính phiếu điểm', async () => {
 
     await saveKpiAdjustmentSettings(
 

@@ -264,7 +264,9 @@ export class KpiAdjustmentsService {
     for (const raw of rows) {
       if (!raw || typeof raw !== 'object') continue;
       const facts = declarationFacts(raw as Record<string, unknown>);
-      if (facts.deleted || !facts.soTk) continue;
+      // Không loại tờ khai đã xoá: design 3.5 bước 5 không loại, và form (5.6) cố tình cho
+      // chọn tờ khai đã xoá (lookup trả deleted: true kèm nhãn "đã xoá khỏi danh sách").
+      if (!facts.soTk) continue;
       if (sameDeclaration(facts.soTk, references[0])) {
         return {
           companyName: facts.company || undefined,
@@ -407,12 +409,12 @@ export class KpiAdjustmentsService {
   ): Promise<KpiAdjustmentRecord> {
     const normalizedId = `${adjustmentId ?? ''}`.trim();
     if (!normalizedId) {
-      throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Thiếu mã điểm KPI bổ sung cần cập nhật.');
+      throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Thiếu mã phiếu điểm cần cập nhật.');
     }
 
     const current = await this.store.readAdjustmentById(normalizedId);
     if (!current) {
-      throw new KpiAdjustmentsHttpError(404, 'not_found', 'Không tìm thấy điểm KPI bổ sung.');
+      throw new KpiAdjustmentsHttpError(404, 'not_found', 'Không tìm thấy phiếu điểm.');
     }
 
     assertExpectedVersion(current, payload.expectedVersion);
@@ -438,7 +440,9 @@ export class KpiAdjustmentsService {
       month: (payload.month ?? current.month) as string | undefined,
       staffName: (payload.staffName ?? current.staffName) as string | undefined,
       quantity: (payload.quantity ?? current.quantity) as number | undefined,
-      grade: payload.grade as number | undefined,
+      // Phiếu chấm điểm không có cột grade riêng: mức chấm nằm ở unitPoints (design 4.1:
+      // "grade: unitPoints for grade slips"). Với phiếu số lượng, grade bị computeSlipPoints bỏ qua.
+      grade: (payload.grade ?? current.unitPoints) as number | undefined,
       extraQuantity: (payload.extraQuantity ?? current.extraQuantity) as number | undefined,
       references: (payload.references ?? current.references) as string[] | undefined,
       note: (payload.note ?? current.note) as string | undefined,
@@ -526,12 +530,12 @@ export class KpiAdjustmentsService {
     input: { status: 'approved' | 'rejected'; reason?: string; expectedVersion?: number },
   ): Promise<KpiAdjustmentRecord> {
     if (!actor.permissions.adjustApprove) {
-      throw new KpiAdjustmentsHttpError(403, 'forbidden', 'Bạn không có quyền duyệt điểm KPI bổ sung.');
+      throw new KpiAdjustmentsHttpError(403, 'forbidden', 'Bạn không có quyền duyệt phiếu điểm.');
     }
     const current = await this.readExisting(adjustmentId);
     // Kiểm quyền trước, kiểm phiên bản sau: người tạo tự duyệt luôn nhận 403, kể cả khi gửi phiên bản cũ.
     if (isSameUser(current.createdBy, actor.username)) {
-      throw new KpiAdjustmentsHttpError(403, 'self_approval_forbidden', 'Bạn không thể tự duyệt điểm KPI do mình tạo.');
+      throw new KpiAdjustmentsHttpError(403, 'self_approval_forbidden', 'Bạn không thể tự duyệt phiếu do mình tạo.');
     }
     if (input.status === 'rejected' && !normalizeText(input.reason)) {
       throw new KpiAdjustmentsHttpError(400, 'reason_required', 'Nhập lý do từ chối để người tạo biết cần sửa gì.');
@@ -583,24 +587,24 @@ export class KpiAdjustmentsService {
   private async readExisting(adjustmentId: string): Promise<KpiAdjustmentStoredRecord> {
     const normalizedId = `${adjustmentId ?? ''}`.trim();
     if (!normalizedId) {
-      throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Thiếu mã điểm KPI bổ sung cần cập nhật.');
+      throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Thiếu mã phiếu điểm cần cập nhật.');
     }
     const current = await this.store.readAdjustmentById(normalizedId);
     if (!current) {
-      throw new KpiAdjustmentsHttpError(404, 'not_found', 'Không tìm thấy điểm KPI bổ sung.');
+      throw new KpiAdjustmentsHttpError(404, 'not_found', 'Không tìm thấy phiếu điểm.');
     }
     return current;
   }
 
   private requireSubmitter(actor: KpiAdjustmentActor): void {
     if (!actor.permissions.adjustSubmit && !actor.permissions.adjustApprove) {
-      throw new KpiAdjustmentsHttpError(403, 'forbidden', 'Bạn không có quyền thao tác điểm KPI bổ sung.');
+      throw new KpiAdjustmentsHttpError(403, 'forbidden', 'Bạn không có quyền thao tác phiếu điểm.');
     }
   }
 
   private requireApprover(actor: KpiAdjustmentActor): void {
     if (!actor.permissions.adjustApprove) {
-      throw new KpiAdjustmentsHttpError(403, 'forbidden', 'Bạn không có quyền cấu hình hoặc duyệt điểm KPI bổ sung.');
+      throw new KpiAdjustmentsHttpError(403, 'forbidden', 'Bạn không có quyền cấu hình hoặc duyệt phiếu điểm.');
     }
   }
 }
@@ -686,7 +690,7 @@ function applyObjectPatch(target: Record<string, unknown>, patch: Record<string,
   }
 }
 
-const VERSION_CONFLICT_MESSAGE = 'Điểm KPI bổ sung đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.';
+const VERSION_CONFLICT_MESSAGE = 'Phiếu điểm đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.';
 
 function toVersionConflict(error: unknown): unknown {
   return error instanceof Error && error.message === 'version_conflict'
@@ -711,7 +715,7 @@ function isSameUser(left: unknown, right: unknown): boolean {
 function toOutputRecord(record: KpiAdjustmentStoredRecord): KpiAdjustmentRecord {
   const sanitized = sanitizeAdjustment({ ...record, history: withHistoryTs(record.history) }, 0);
   if (!sanitized) {
-    throw new KpiAdjustmentsHttpError(500, 'internal_error', 'Không thể chuẩn hoá điểm KPI bổ sung.');
+    throw new KpiAdjustmentsHttpError(500, 'internal_error', 'Không thể chuẩn hoá phiếu điểm.');
   }
   return sanitized;
 }

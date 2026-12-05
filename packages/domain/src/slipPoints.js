@@ -22,7 +22,7 @@ const RAW_GROUPS = [
     ["support_dynamic", "Thông quan luồng vàng, đỏ"],
     ["license_zb02", "Xin giấy phép ZB02", "license_support", "ZB02"],
     ["license_zb03", "Xin giấy phép ZB03", "license_support", "ZB03"],
-    ["license_zb99", "Xin giấy phép khác", "license_support"],
+    ["license_zb99", "Xin giấy phép khác", "license_support", "ZB99"],
     ["support_misc", "Hỗ trợ khác"],
   ]],
   ["tax", "Hoàn thuế", [

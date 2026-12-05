@@ -515,6 +515,68 @@ describe("form phiếu điểm — sửa, prefill và đóng", () => {
     expect(toastSuccess).toHaveBeenCalledWith("Đã lưu chỉnh sửa phiếu điểm.", { prefix: false });
   });
 
+  it("sửa phiếu có tờ khai, bỏ hết tờ khai: PATCH gửi references rỗng tường minh kèm quantity", async () => {
+    const user = userEvent.setup();
+    const withRefs = slip({
+      id: "edit-refs",
+      quantity: 1,
+      totalPoints: 0.05,
+      references: ["106712345670"],
+      companyName: "Công ty TNHH ABC",
+      can: { decide: false, edit: true, delete: true },
+      version: 4,
+    });
+    window.history.replaceState(null, "", "/?tab=adjustments");
+    getPage.mockImplementation(() => Promise.resolve(makePage({ items: [withRefs] })));
+    render(<PointSlipsPage />);
+    await screen.findByText("Phiếu trong tháng");
+
+    await user.click(screen.getByRole("button", { name: "Trần Văn Minh" }));
+    const detail = await screen.findByRole("dialog", { name: "Phiếu điểm" });
+    await user.click(within(detail).getByRole("button", { name: "Sửa phiếu" }));
+    const form = await screen.findByRole("dialog", { name: "Sửa phiếu điểm" });
+
+    // Phiếu đang có một tờ khai điền sẵn; bỏ nó thì ô Số lượng hiện lại.
+    expect(within(form).getByText("106712345670")).toBeTruthy();
+    expect(within(form).queryByLabelText("Số lượng")).toBeNull();
+    await user.click(within(form).getByRole("button", { name: "Bỏ tờ khai 106712345670" }));
+    const quantityInput = await within(form).findByLabelText("Số lượng");
+    fireEvent.change(quantityInput, { target: { value: "2" } });
+    await user.click(within(form).getByRole("button", { name: "Lưu phiếu" }));
+
+    await waitFor(() => expect(updateSlip).toHaveBeenCalledTimes(1));
+    const intent = updateSlip.mock.calls[0][1];
+    // Merge của máy chủ là payload.references ?? current.references: bỏ qua khoá references
+    // thì phiếu giữ tờ khai cũ, người dùng không bao giờ xoá hết được (design 3.5, 5.6).
+    expect(intent.references).toEqual([]);
+    expect(intent.quantity).toBe(2);
+  });
+
+  it("sửa phiếu vốn không có tờ khai: không gửi khoá references", async () => {
+    const user = userEvent.setup();
+    const noRefs = slip({
+      id: "edit-norefs",
+      quantity: 2,
+      totalPoints: 0.1,
+      references: [],
+      can: { decide: false, edit: true, delete: true },
+      version: 2,
+    });
+    window.history.replaceState(null, "", "/?tab=adjustments");
+    getPage.mockImplementation(() => Promise.resolve(makePage({ items: [noRefs] })));
+    render(<PointSlipsPage />);
+    await screen.findByText("Phiếu trong tháng");
+
+    await user.click(screen.getByRole("button", { name: "Trần Văn Minh" }));
+    const detail = await screen.findByRole("dialog", { name: "Phiếu điểm" });
+    await user.click(within(detail).getByRole("button", { name: "Sửa phiếu" }));
+    const form = await screen.findByRole("dialog", { name: "Sửa phiếu điểm" });
+    await user.click(within(form).getByRole("button", { name: "Lưu phiếu" }));
+
+    await waitFor(() => expect(updateSlip).toHaveBeenCalledTimes(1));
+    expect(updateSlip.mock.calls[0][1]).not.toHaveProperty("references");
+  });
+
   it("?new=1&ref=...&staff=... mở form điền sẵn tờ khai và nhân viên", async () => {
     const search = `/?tab=adjustments&new=1&ref=10671234567&staff=${encodeURIComponent("Trần Văn Minh")}`;
     const panel = await renderForm({ search });

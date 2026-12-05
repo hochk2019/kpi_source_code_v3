@@ -45,7 +45,7 @@ export function createKpiAdjustmentsFakeServer({
 
   function update(id, body) {
     const current = records.get(id);
-    if (!current) return fail(404, 'not_found', 'Không tìm thấy điểm KPI bổ sung.');
+    if (!current) return fail(404, 'not_found', 'Không tìm thấy phiếu điểm.');
     const { expectedVersion, totalPoints, ...fields } = body ?? {};
     if (stale(current, expectedVersion)) return conflict();
     const next = { ...current, ...fields, updatedAt: new Date().toISOString(), updatedBy: actor.username, version: current.version + 1 };
@@ -57,7 +57,7 @@ export function createKpiAdjustmentsFakeServer({
 
   function changeStatus(id, body) {
     const current = records.get(id);
-    if (!current) return fail(404, 'not_found', 'Không tìm thấy điểm KPI bổ sung.');
+    if (!current) return fail(404, 'not_found', 'Không tìm thấy phiếu điểm.');
     if (stale(current, body?.expectedVersion)) return conflict();
     const now = new Date().toISOString();
     const approved = body?.status === 'approved';
@@ -73,7 +73,7 @@ export function createKpiAdjustmentsFakeServer({
 
   function remove(id, expectedVersion) {
     const current = records.get(id);
-    if (!current) return fail(404, 'not_found', 'Không tìm thấy điểm KPI bổ sung.');
+    if (!current) return fail(404, 'not_found', 'Không tìm thấy phiếu điểm.');
     if (stale(current, expectedVersion)) return conflict();
     records.delete(id);
     return ok({ deleted: true, id, deletedAt: new Date().toISOString(), deletedBy: actor.username });

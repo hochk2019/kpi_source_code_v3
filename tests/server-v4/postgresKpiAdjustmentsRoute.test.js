@@ -511,11 +511,11 @@ describe('server-v4 kpi adjustments status and delete routes (v4-save-paths 5.7)
 
     const byStaff = await request(app).post(url).set(sessionHeaders('session-staff')).send({ status: 'rejected' });
     expect(byStaff.status).toBe(403);
-    expect(byStaff.body.error.message).toBe('Bạn không có quyền duyệt điểm KPI bổ sung.');
+    expect(byStaff.body.error.message).toBe('Bạn không có quyền duyệt phiếu điểm.');
 
     const invalid = await request(app).post(url).set(sessionHeaders('session-lead')).send({ status: 'xyz' });
     expect(invalid.status).toBe(400);
-    expect(invalid.body.error).toMatchObject({ code: 'invalid_request', message: 'Trạng thái điểm KPI bổ sung không hợp lệ.' });
+    expect(invalid.body.error).toMatchObject({ code: 'invalid_request', message: 'Trạng thái phiếu điểm không hợp lệ.' });
 
     const rejected = await request(app).post(url).set(sessionHeaders('session-lead'))
       .send({ status: 'rejected', reason: 'Thiếu chứng từ', expectedVersion: 1 });
@@ -530,7 +530,7 @@ describe('server-v4 kpi adjustments status and delete routes (v4-save-paths 5.7)
     const own = await createAs('lead');
     const self = await request(app).post(`/api/v4/kpi-adjustments/${own.id}/status`).set(sessionHeaders('session-lead')).send({ status: 'approved' });
     expect(self.status).toBe(403);
-    expect(self.body.error).toMatchObject({ code: 'self_approval_forbidden', message: 'Bạn không thể tự duyệt điểm KPI do mình tạo.' });
+    expect(self.body.error).toMatchObject({ code: 'self_approval_forbidden', message: 'Bạn không thể tự duyệt phiếu do mình tạo.' });
   });
 
   it('xóa: người tạo khi còn chờ duyệt, người duyệt xóa mọi phiếu', async () => {
@@ -572,7 +572,7 @@ describe('server-v4 kpi adjustments status and delete routes (v4-save-paths 5.7)
     const stale = await request(app).patch(`/api/v4/kpi-adjustments/${created.id}`).set(sessionHeaders('session-staff')).send({ note: 'Sửa lần 2', expectedVersion: 1 });
     expect(stale.status).toBe(409);
     expect(stale.body.error).toMatchObject({
-      code: 'version_conflict', message: 'Điểm KPI bổ sung đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.',
+      code: 'version_conflict', message: 'Phiếu điểm đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.',
     });
   });
 
@@ -585,7 +585,7 @@ describe('server-v4 kpi adjustments status and delete routes (v4-save-paths 5.7)
     const response = await request(app).delete(`/api/v4/kpi-adjustments/${created.id}`).set(sessionHeaders('session-staff'));
     expect(response.status).toBe(501);
     expect(response.body.error).toMatchObject({
-      code: 'persistence_unsupported', message: 'Chế độ lưu dự phòng (SQLite) chưa hỗ trợ xóa điểm KPI bổ sung.',
+      code: 'persistence_unsupported', message: 'Chế độ lưu dự phòng (SQLite) chưa hỗ trợ xóa phiếu điểm.',
     });
   });
 });
@@ -736,7 +736,7 @@ describe('server-v4 kpi adjustments declaration lookup', () => {
     expect(response.status).toBe(403);
     expect(response.body.error).toMatchObject({
       code: 'forbidden',
-      message: 'Bạn không có quyền thao tác điểm KPI bổ sung.',
+      message: 'Bạn không có quyền thao tác phiếu điểm.',
     });
   });
 
