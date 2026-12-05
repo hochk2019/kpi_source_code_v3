@@ -11,6 +11,9 @@ server/data/backups/*.sqlite-wal
 server/data/kpi-rules.json
 server/data/rules-history/
 .env
+.env.local
+.env.*.local
+.env.production
 test-results/
 .codex_tmp/
 .codex_tmp_*
