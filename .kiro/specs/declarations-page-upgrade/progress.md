@@ -357,3 +357,15 @@ Verify da chay:
   row108: declaration_no 99900000108, declared 2026-10-15, created 2026-12-05 10:00 (qua han 3/11) -> marked true
 
   Cau lenh con danh dau dung 5 to khai co san trong stack thu ve muon thang 2026-09 (bang chung cau chay dung tren du lieu that). Don dep: xoa 2 dong test, reset late_arrival_at ve NULL cho 5 dong that (cot moi them nen truoc do trong rong), kiem tra sau don: 0 dong marked, 0 dong test con lai.
+
+## B5 prenote (2026-12-07, CHUA BAT DAU — chi moi doc task)
+
+Goal: service + ticker + routes dong bo tu dong (design 6.5, 6.6). Difficulty HIGH — mot trong bon task kho nhat.
+Done when: tren stack thu GET /api/v4/declarations/sync/status tra enabled: false, health: 'off' voi ca admin lan khach (dan ca hai). Verify: cac file test; typecheck; lint; test:safe:server.
+Files: moi server-v4/src/modules/declarations/ecusAutoSyncService.ts + ecusAutoSyncRoutes.ts; sua declarationsImportJobService.ts (createCommitJobAndWait), declarationsRoutes.ts, build-v4-app.ts (start ticker trong PostgreSQL mode tru khi KPI_ECUS_AUTO_SYNC=off; stop trong dispose). KHONG sua .cutover/start-api.ps1. Tests: tests/server-v4/ecusAutoSyncService.test.js, ecusAutoSyncRoutes.test.js, test job service.
+Tests theo task: bang service cua design 6.5; route tests cuoi 6.6; ticker voi fake timers: dueRun none -> khong gi; due run -> run goi mot lan; tick giua luc dang chay -> bo qua; stop() -> khong tick nua; KPI_ECUS_AUTO_SYNC=off -> khong start.
+Luat thep: KHONG bao gio chay that vao ECUS — moi truy cap ECUS la fake runner. Khong dung node-cron. Khong de mot luot chay loi lam sap server hay dung lich. Toan bo logic thoi gian da co trong ham thuan B2 (dueRun/nextRunAt/inventoryRange/diffInventory/planBackfillRanges/isLate) — service chi ghep cac buoc.
+Da co san tu B2-B4: ecusAutoSyncPlan.ts (KPI_TIME_ZONE, dueRun, nextRunAt, inventoryRange, diffInventory, planBackfillRanges, isLate); ecusAutoSyncState.ts (AutoSyncState, emptyAutoSyncState, normalizeAutoSyncState, AUTO_SYNC_STATE_STORAGE_KEY); config auto trong ecusSyncConfig.ts; ECUS_INVENTORY_QUERY + runner.fetchInventory (B3); PostgresEcusAutoSyncStore (readState/writeState/withRunLock/readKnownNumbers/markLateArrivals) (B4).
+Buoc tiep: doc design 6.5 + 6.6 nguyen van (trich ra file UTF-8 nhu thuong le), doc declarationsImportJobService.ts hien co, roi viet test truoc theo TDD.
+
+Tien do tong: A1 c60b2be, A2 f653185, A3 dab7895, A4 77e6929, B1 447eb0f, B2 3347547, B3 c43098a, B4 6853a1a — tat ca da commit, cay ma sach. Con lai theo Order: B5, roi nhom C (trinh duyet), roi D1. D2/D3 khong phai viec cua model nay.
