@@ -3,6 +3,21 @@
 Epic bead: `cng-s4ca`. Newest entry on top. After each task append: task id, bead id, commit hash,
 the last lines of every Verify command, decisions taken, and anything left open.
 
+## 2026-12-06 - A1 Migration 021 done (bead cng-s4ca.3, commit pending)
+
+- Files: new `server-v4/src/migration/files/021_declarations_page.ts`; `index.ts`;
+  `tests/server-v4/migrationFiles.test.ts` (test viet truoc, do dung ly do roi xanh).
+- Verify `pnpm exec vitest run tests/server-v4/migrationFiles.test.ts tests/server-v4/migrationEngine.test.js --environment node --maxWorkers=2`:
+  `Test Files 2 passed (2)`, `Tests 48 passed (48)`.
+- Verify `pnpm run typecheck:server-v4`: exit 0, khong loi.
+- Test stack: `node .cutover/run-migration.mjs` lan 1 `{"appliedCount":1,"actualVersion":21,...}`;
+  lan 2 `{"appliedCount":0,...}` (khong doi gi). psql kiem chung: cot `late_arrival_at` co mat;
+  4 index `idx_declarations_created_at`, `idx_declarations_late`, `idx_declarations_live_order`,
+  `idx_declarations_staff_live` deu ton tai.
+- Quyet dinh ky thuat: user postgres cua container thu la `kpi_cutover_admin` (khong phai `kpi`
+  hay `postgres`).
+- Mo: khong.
+
 ## 2026-12-06 - Spec written (run 1), not started
 
 - Lan decided (requirements section 2): L1 read-only table with detail panel and bulk actions;

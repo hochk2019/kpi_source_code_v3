@@ -1,3 +1,11 @@
+## Handoff — declarations-page-upgrade A1 xong, dang chay dot thuc thi (epic cng-s4ca, 2026-12-06)
+
+- Done: Lan da dan Prompt 1 — model nay dang thuc thi spec .kiro/specs/declarations-page-upgrade tu A1 toi D1 mot mach. Spec + sach sach da commit (33afd9b). A1 migration 021 xong: cot late_arrival_at + 4 index tren test stack, lan chay 2 appliedCount 0; 48/48 test xanh; typecheck exit 0; bead cng-s4ca.3 dong.
+- Verify: so lieu tung task trong .kiro/specs/declarations-page-upgrade/progress.md (so cai moi nhat tren dau).
+- Risk: he thong thu noi ECUS THAT — tuyet doi khong goi dong bo ECUS, khong bat lich tu dong tren test stack (luat 5 tasks.md). Mac dinh D1-D4 Lan chua xac nhan van ban nhung da dan prompt thuc thi nghia la dong y.
+- Decision: user postgres container thu la kpi_cutover_admin.
+- Next: task A2 (parsePageQuery + selectPageInMemory thuan) theo tasks.md; moi task mot commit; doc progress.md truoc moi task.
+
 ## Handoff — spec declarations-page-upgrade VIET XONG dot 1 + amendment dot 2 (epic cng-s4ca, 2026-12-06)
 
 - Done: Lan chot L1-L6 (bang chi xem + khung chi tiet + sua hang loat; lich 30 phut gio lam + luot dem 7 ngay; 2 dot; tinh nang them; to khai XML ve muon tu phat hien; MST nhieu nguoi tu chia). Dieu tra ECUS lan 2 (chi doc): id to khai la identity nen to XML nhap muon co id moi; 2107/3000 to XML ve sang thang khac; kiem ke 13 thang 36463 dong chi 0.16s; MST 2300861878 tach duoc 100% theo may HABE/MSHANH; MRONE va SERVER la may chung. Da viet requirements/design/tasks/mockup/handoff-prompt cho .kiro/specs/declarations-page-upgrade (19 task A1-D1 cho model thuc thi, D2-D3 nghiem thu) va amendment-2026-12-06.md + handoff-prompt.md cho .kiro/specs/ecus-operator-attribution (dot 2).

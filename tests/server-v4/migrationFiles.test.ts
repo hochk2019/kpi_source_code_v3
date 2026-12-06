@@ -207,6 +207,25 @@ describe('Migration SQL Content', () => {
     expect(m.down).not.toContain('DROP COLUMN');
   });
 
+  it('migration 021 adds late_arrival_at and the page indexes to declarations', () => {
+    const m = allMigrations.find((m) => m.name === 'declarations_page')!;
+    expect(m.version).toBe(21);
+    expect(m.up).toContain('ALTER TABLE declarations ADD COLUMN IF NOT EXISTS late_arrival_at TIMESTAMPTZ NULL;');
+    expect(m.up).toContain('CREATE INDEX IF NOT EXISTS idx_declarations_live_order');
+    expect(m.up).toContain('ON declarations (declared_at DESC, declaration_no DESC, branch_code DESC) WHERE deleted_at IS NULL;');
+    expect(m.up).toContain('CREATE INDEX IF NOT EXISTS idx_declarations_created_at ON declarations (created_at);');
+    expect(m.up).toContain('CREATE INDEX IF NOT EXISTS idx_declarations_late');
+    expect(m.up).toContain('ON declarations (late_arrival_at) WHERE late_arrival_at IS NOT NULL;');
+    expect(m.up).toContain('CREATE INDEX IF NOT EXISTS idx_declarations_staff_live');
+    expect(m.up).toContain('ON declarations (staff_name_snapshot) WHERE deleted_at IS NULL;');
+    expect(m.up).not.toContain('CREATE EXTENSION');
+    expect(m.down).toContain('DROP INDEX IF EXISTS idx_declarations_staff_live;');
+    expect(m.down).toContain('DROP INDEX IF EXISTS idx_declarations_late;');
+    expect(m.down).toContain('DROP INDEX IF EXISTS idx_declarations_created_at;');
+    expect(m.down).toContain('DROP INDEX IF EXISTS idx_declarations_live_order;');
+    expect(m.down).toContain('ALTER TABLE declarations DROP COLUMN IF EXISTS late_arrival_at;');
+  });
+
   it('all entity tables have updated_at triggers', () => {
     const triggerMigrations = allMigrations.filter(
       (m) =>
@@ -219,7 +238,8 @@ describe('Migration SQL Content', () => {
         m.name !== 'mst_assignment_periods' &&
         m.name !== 'declaration_license_reconcile' &&
         m.name !== 'kpi_rule_timeline' &&
-        m.name !== 'team_roster_periods',
+        m.name !== 'team_roster_periods' &&
+        m.name !== 'declarations_page',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');

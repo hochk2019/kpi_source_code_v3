@@ -25,6 +25,7 @@ import { migration017 } from './017_customs_agencies.js';
 import { migration018 } from './018_declaration_license_reconcile.js';
 import { migration019 } from './019_kpi_rule_timeline.js';
 import { migration020 } from './020_team_roster_periods.js';
+import { migration021 } from './021_declarations_page.js';
 
 export const allMigrations: MigrationFile[] = [
   migration001,
@@ -47,6 +48,7 @@ export const allMigrations: MigrationFile[] = [
   migration018,
   migration019,
   migration020,
+  migration021,
 ].sort((a, b) => a.version - b.version);
 
 /**

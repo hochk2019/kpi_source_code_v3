@@ -67,7 +67,7 @@ Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-wor
 
 ## Group A: reading (server)
 
-### [ ] A1 Migration 021
+### [x] A1 Migration 021
 
 - Requirements: T7. Design: section 2. Difficulty LOW.
 - Files: new `server-v4/src/migration/files/021_declarations_page.ts`; `index.ts` of that
