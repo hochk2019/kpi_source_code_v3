@@ -1,3 +1,11 @@
+## Handoff — declarations-page-upgrade A2 xong, dang chay dot thuc thi (epic cng-s4ca, 2026-12-06)
+
+- Done: A2 xong — module thuan parsePageQuery + selectPageInMemory + escapeLike trong server-v4/src/modules/declarations/declarationPageQuery.ts; 33/33 test xanh (du 11 dong bang 3.1, moi dong 3.2 mot test tren fixture 12 to, cac ca them cuoi 3.3, keysOnly nap 500); typecheck server exit 0. A1 commit c60b2be da xac nhan ton tai.
+- Verify: so lieu tung task trong .kiro/specs/declarations-page-upgrade/progress.md (so cai moi nhat tren dau).
+- Risk: he thong thu noi ECUS THAT — tuyet doi khong goi dong bo ECUS, khong bat lich tu dong tren test stack (luat 5 tasks.md).
+- Decision: test .js import module bang duoi .ts theo quy uoc repo (migrationEngine.test.js); thuoc tinh loi la statusCode.
+- Next: task A3 (postgresDeclarationPageStore + service + route GET /page) — task KHO; doc ky design 3.3 va lam dung vong do/xanh tung dong bang test; moi task mot commit.
+
 ## Handoff — declarations-page-upgrade A1 xong, dang chay dot thuc thi (epic cng-s4ca, 2026-12-06)
 
 - Done: Lan da dan Prompt 1 — model nay dang thuc thi spec .kiro/specs/declarations-page-upgrade tu A1 toi D1 mot mach. Spec + sach sach da commit (33afd9b). A1 migration 021 xong: cot late_arrival_at + 4 index tren test stack, lan chay 2 appliedCount 0; 48/48 test xanh; typecheck exit 0; bead cng-s4ca.3 dong.

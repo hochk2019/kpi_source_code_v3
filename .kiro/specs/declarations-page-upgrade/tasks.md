@@ -79,7 +79,7 @@ Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-wor
 - Verify: `pnpm exec vitest run tests/server-v4/migrationFiles.test.ts tests/server-v4/migrationEngine.test.js --environment node --maxWorkers=2`;
   `pnpm run typecheck:server-v4`.
 
-### [ ] A2 Page query rules and the in-memory twin (pure)
+### [x] A2 Page query rules and the in-memory twin (pure)
 
 - Requirements: R3, R4, T2. Design: 3.1, 3.2, last paragraph but one of 3.3. Difficulty MEDIUM.
 - Files: new `server-v4/src/modules/declarations/declarationPageQuery.ts`; new

@@ -3,6 +3,24 @@
 Epic bead: `cng-s4ca`. Newest entry on top. After each task append: task id, bead id, commit hash,
 the last lines of every Verify command, decisions taken, and anything left open.
 
+## 2026-12-06 - A2 Page query rules + in-memory twin done (bead pending, commit pending)
+
+- Files: new `server-v4/src/modules/declarations/declarationPageQuery.ts`;
+  new `tests/server-v4/declarationPageQuery.test.js` (test viet truoc, do dung ly do roi xanh).
+- Verify `pnpm exec vitest run tests/server-v4/declarationPageQuery.test.js --environment node --maxWorkers=2`:
+  `Test Files 1 passed (1)`, `Tests 33 passed (33)`.
+- Verify `pnpm run typecheck:server-v4`: exit 0, khong loi.
+- Bao phu: du 11 dong bang test 3.1 cua parsePageQuery; moi dong bang 3.2 mot test tren fixture
+  12 to; cac ca them cuoi 3.3 (sort mac dinh, staff __none__, kind export, deleted=1, trang vuot
+  cuoi ve trang cuoi, keysOnly nap 500 voi 600 to); escapeLike dung vi du 6 ky tu cua tasks.
+- Quyet dinh ky thuat:
+  - Test `.js` import module bang duoi `.ts` (`declarationPageQuery.ts`) theo quy uoc san co cua
+    repo (migrationEngine.test.js), vi Vitest chi resolve `.js` -> `.ts` cho file import la TS.
+  - Thuoc tinh loi la `statusCode` (khong phai `status`) theo class DeclarationsHttpError san co.
+  - Fixture ban dau de mac dinh cong ty Alpha cho moi to khien test tim ALPHA khop 10 dong:
+    loi fixture, khong phai loi code; da sua fixture.
+- Mo: khong.
+
 ## 2026-12-06 - A1 Migration 021 done (bead cng-s4ca.3, commit pending)
 
 - Files: new `server-v4/src/migration/files/021_declarations_page.ts`; `index.ts`;
