@@ -122,6 +122,106 @@ describe("POST /imports/ecus-preview contract (E4)", () => {
   });
 });
 
+describe("import range validation (Q5)", () => {
+  it("commit with a reversed range returns 400 invalid_range before any work", async () => {
+    const rawRows = makeRawRows(1);
+    const { app, fetch } = createApp({ rawRows });
+
+    const res = await request(app)
+      .post(COMMIT_ROUTE)
+      .set(sessionHeaders("session-manager"))
+      .send({ rawRows, from: "2026-12-04", to: "2026-12-01" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error ?? res.body).toMatchObject({ code: "invalid_range" });
+    expect(JSON.stringify(res.body)).toContain("Ng\u00e0y");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("async commit with a reversed range returns 400 and creates no job", async () => {
+    const rawRows = makeRawRows(1);
+    const writeJob = vi.fn(async () => {});
+    const fetch = vi.fn(async (range) => ({ rawRows, fetched: rawRows.length, limited: false, range }));
+    const store = {
+      readEcusSyncConfig: vi.fn(async () => null),
+      commitImportedDeclarations: vi.fn(async () => {}),
+    };
+    const app = buildV4App({
+      modules: [declarationsModule],
+      persistence: {
+        mode: "postgres",
+        sourceKind: "relational-store",
+        declarationsReader: {
+          getSourceKind: () => "relational-store",
+          getHotPathKeys: () => [],
+          getLegacyDbFile: () => null,
+          readDeclarationRows: vi.fn(async () => []),
+        },
+        declarationsStore: store,
+        declarationsImportJobStore: {
+          writeJob,
+          async readJob() { return null; },
+          async listJobs() { return []; },
+          async deleteJob() {},
+        },
+        authStore: createAuthStore([createAccount("manager", { syncManage: true })]),
+        dispose: async () => {},
+      },
+      declarations: { ecusImportRunner: { fetch } },
+    });
+
+    const res = await request(app)
+      .post(COMMIT_ROUTE)
+      .set(sessionHeaders("session-manager"))
+      .send({ async: true, from: "2026-12-04", to: "2026-12-01" });
+
+    expect(res.status).toBe(400);
+    expect(writeJob).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("preview with a reversed range returns 400 invalid_range", async () => {
+    const { app, fetch } = createApp({ rawRows: makeRawRows(1) });
+
+    const res = await request(app)
+      .post(PREVIEW_ROUTE)
+      .set(sessionHeaders("session-manager"))
+      .send({ from: "2026-12-04", to: "2026-12-01" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error ?? res.body).toMatchObject({ code: "invalid_range" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("a range wider than 366 days returns 400 invalid_range", async () => {
+    const { app } = createApp({ rawRows: makeRawRows(1) });
+
+    const res = await request(app)
+      .post(COMMIT_ROUTE)
+      .set(sessionHeaders("session-manager"))
+      .send({ rawRows: makeRawRows(1), from: "2025-01-01", to: "2026-12-31" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error ?? res.body).toMatchObject({ code: "invalid_range" });
+  });
+
+  it("a valid range and a single missing date still pass", async () => {
+    const { app } = createApp({ rawRows: makeRawRows(1) });
+
+    const valid = await request(app)
+      .post(PREVIEW_ROUTE)
+      .set(sessionHeaders("session-manager"))
+      .send({ from: "2026-12-01", to: "2026-12-04" });
+    expect(valid.status).toBe(200);
+
+    const oneSide = await request(app)
+      .post(PREVIEW_ROUTE)
+      .set(sessionHeaders("session-manager"))
+      .send({ from: "2026-12-01" });
+    expect(oneSide.status).toBe(200);
+  });
+});
+
 function createAccount(username, permissionOverrides) {
   return {
     username,

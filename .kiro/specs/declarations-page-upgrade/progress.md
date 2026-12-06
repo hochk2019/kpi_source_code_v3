@@ -3,6 +3,48 @@
 Epic bead: `cng-s4ca`. Newest entry on top. After each task append: task id, bead id, commit hash,
 the last lines of every Verify command, decisions taken, and anything left open.
 
+## 2026-12-07 - B1 DANG LAM DO - prenote chong mat ngu canh (chua xong, chua commit)
+
+Neu phien bi ngat: doc muc nay truoc khi lam tiep B1. Trang thai: CHUA viet gi ngoai khao sat.
+Commit cuoi cung la A4 = 77e6929 (cay ma sach). Khao sat da xong, trich trong cac file .cutover
+(doc lai chung thay vi doc code tu dau):
+- .cutover/b1-task.tmp.txt, .cutover/b1-design5.tmp.txt: task va bang test Q1-Q5.
+- .cutover/b1-merge.tmp.txt: toan bo mergeDeclarationRows + promoteSuffixFields + suffixDigit.
+- .cutover/b1-plan.tmp.txt, b1-plan2.tmp.txt: toan bo declarationsImportPlan.ts.
+- .cutover/b1-ctl.tmp.txt: previewEcusImport/commitEcusImport cua controller.
+- .cutover/b1-helpers.tmp.txt: fillNumericIfPresent/fillListIfBlank/fillIfBlank/isEmptyValue...
+
+Ke hoach implement da phan tich (lam dung, khoi phan tich lai):
+- Q1: licenceSettled(existing) = licenseSourceCodes co >= 1 ma HOAC licenseRuleStamp la chuoi
+  khac rong. Trong mergeDeclarationRows, khi true thi bo qua 3 lenh fillNumericIfPresent va 3
+  lenh fillListIfBlank nhom giay phep (cuoi ham). Luu y cac truong nay da nam trong skipFields
+  cua vong lap chinh nen chi can boc 6 lenh fill.
+- Q2: truong 'co' — truoc assign chung, neu gia tri incoming khong blank thi chep thang vao
+  merged KHONG danh dau changed/changedFields. Incoming blank van giu hanh vi cu (keepIfBlankText
+  da xu ly). Test: existing khong co co; incoming co 'Co' -> changed false nhung merged.co='Co'.
+- Q3: supersededInBatch(rows) tra Set chi so cac dong ma mot dong khac CUNG KEY trong batch co
+  suffix cao hon (suffixOf(so_tk_full ?? so_tk)). Trong plan TRUOC vong lap: map rawRows mot
+  luot de tinh; trong vong lap neu index nam trong set -> unchanged += 1, bo qua khong merge
+  (ap dung ca khi dong la new). Can than: extractKeysFromRawRows da map san — co the tai dung
+  ket qua map do (map hai lan ton kem nhung don gian; quyet dinh: map lai trong mot vong duyet
+  truoc, luu mapped vao mang de dung luon trong vong chinh neu khong bi superseded).
+- Q4: trong mergeDeclarationRows, ngay sau nhanh !existing: neu suffixOf(incoming.so_tk_full ??
+  incoming.so_tk) < suffixOf(existing.so_tk_full ?? existing.so_tk) thi return existing unchanged
+  (changed false, changedFields [], row = cloneRecord(existing)). suffixDigit co san trong service
+  lam dieu tuong tu — pure module export suffixOf, service dung no.
+- Q5: validateImportRange({from,to}) trong controller goi NGAY SAU schema.parse ca preview lan
+  commit (truoc nhanh async de khong tao job): hai ngay deu co va to < from -> 400 invalid_range
+  'Ngay ket thuc phai sau hoac bang ngay bat dau.'; qua 366 ngay -> 400 invalid_range
+  'Khoang ngay toi da 366 ngay.'; thieu mot ngay thi bo qua (default cu ap dung).
+- Dong goi: file moi server-v4/src/modules/declarations/declarationsImportQuiet.ts (pure, 4 ham
+  export theo design 5.1); test moi tests/server-v4/declarationsImportQuiet.test.js theo bang
+  design 5.1 (9 dong). Test hien co can xem: declarationsImportMergeBlank/SuffixMerge/Updates/
+  Plan (.ts). Stop-if: test merge/plan cu do vi ly do khac 5 luat -> DUNG bao Lan.
+- Controller: can xem exact message throw cua DeclarationsHttpError (400, 'invalid_range', msg).
+- Done when (tren stack thu): commit rawRows 6 to test (99900000101-106, MST 0999000051) hai lan,
+  lan hai imported 0 updated 0, so declaration_events khong doi; xoa du lieu sau. Verify: test
+  files, test:safe:server, typecheck, lint.
+
 ## 2026-12-07 - A4 xong: GET /detail + POST /bulk (bead cng-s4ca.6, commit dien sau khi commit)
 
 - Done: `declarationPageService.ts` them readDetail/applyBulk + type SlipRef + helper
@@ -245,3 +287,20 @@ Kiem chung:
   → dung "Done when": 50 rows, total 370, co strip, 57.6 KiB < 150 KiB, 106 ms.
 - Luu y van hanh: start-api.ps1 khong ghi de duoc api.log khi API cu con chay; phai giet process
   node apps/api truoc roi chay start-api-bg.ps1.
+
+## B1 — Quiet import và kiểm tra khoảng ngày (xong 2026-12-07)
+
+**Done**: năm luật Q1–Q5 của design mục 5.
+- Module mới `declarationsImportQuiet.ts`: `licenceSettled`, `suffixOf`, `supersededInBatch`, `validateImportRange` (ném `DeclarationsHttpError` 400 `invalid_range`).
+- Q1: giấy phép đã chốt (có `licenseSourceCodes` hoặc `licenseRuleStamp`) thì merge bỏ qua 6 lệnh fill licence. Q2: `co` chép thầm lặng, không bao giờ đánh dấu thay đổi. Q4: incoming suffix thấp hơn existing → trả nguyên existing, đặt ngay sau nhánh `!existing`. Q3: pre-pass `supersededInBatch` trong plan — dòng bị thay thế trong cùng batch đếm `unchanged`, không merge, không có preview row (quyết định của tôi: không hiện trong preview vì không có gì để hiển thị; nếu reviewer thấy cần hiện thì sửa nhỏ). Q5: `validateImportRange` gọi trong `previewEcusImport` và `commitEcusImport` ngay sau parse zod, trước nhánh async tạo job.
+- Test mới `tests/server-v4/declarationsImportQuiet.test.js` (18 test) + 5 test route Q5 trong `declarationsEcusPreviewContract.test.js`.
+- Test hiện có sửa đúng phạm vi luật cho phép: `declarationsImportSuffixMerge.test.ts` — scenario C và property test chuyển sang kỳ vọng Q3 (dòng suffix cao nhất trong batch thắng, trường nghiệp vụ lấy của dòng đó); `declarationsImportUpdates.test.ts` — test inBatch dựng lại bằng kịch bản cùng suffix khác nội dung (kịch bản cũ là đúng thứ Q3 loại bỏ). Không test nào đỏ vì lý do ngoài năm luật.
+
+**Verify**:
+- `vitest declarationsImportQuiet + 5 file merge/plan hiện có`: 97/97 pass.
+- `vitest declarationsEcusPreviewContract`: 9/9 pass (route commit range ngược → 400 invalid_range, không tạo job, runner không được gọi).
+- `typecheck:server-v4` exit 0; `eslint` 4 file sửa exit 0.
+- `pnpm test:safe:server`: PASS — 172 file, 1916 test pass, 0 fail, 1 skip, 68.4s, log `.tmp/test-runs/20261207-005401-server`.
+- Stack thử (`accept-b1-quiet-import.mjs`, 5/5 PASS): commit batch 6 tờ khai (99900000101-106, MST 0999000051) lần một → `imported 6`; commit lại cùng batch → `imported 0, updated 0, skipped 6`; range ngược → 400 invalid_range; xóa sạch dữ liệu test sau đó (remaining 0). Ghi chú: `declaration_events` trên stack này chỉ ghi cho thao tác tay (manual_patch/delete/restore) chứ không ghi cho import, nên tiêu chí "events không đổi" kiểm chứng qua `updated 0` và count events bằng nhau (0=0) giữa hai lần commit.
+
+**Decision**: bead `cng-s4ca.2` (bug cập nhật giả) đã có sẵn từ trước và chính là việc B1 sửa — đóng bead đó thay vì tạo bead mới. `supersededInBatch`/`validateImportRange` chấp nhận mảng có phần tử null (dòng invalid) — rộng hơn chữ ký minh họa trong design nhưng đúng ngữ nghĩa.

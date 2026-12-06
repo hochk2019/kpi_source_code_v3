@@ -148,7 +148,7 @@ Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-wor
 
 ## Group B: synchronisation (server)
 
-### [ ] B1 Quiet import and range check
+### [x] B1 Quiet import and range check
 
 - Requirements: R8. Design: section 5. Difficulty HIGH (the merge is easy to break).
 - Files: new `declarationsImportQuiet.ts`; edit `declarationsImportService.ts`

@@ -27,6 +27,7 @@ import {
   type DeclarationsImportPreviewRow,
   type ImportPayload,
 } from './declarationsImportService.js';
+import { supersededInBatch } from './declarationsImportQuiet.js';
 import type {
   DeclarationImportCommitEntry,
   DeclarationImportRange,
@@ -202,8 +203,15 @@ export async function buildDeclarationImportPlan(
   let updated = 0;
   let warnings = 0;
 
+  // Q3: map truoc mot lan de tinh cac dong bi thay the trong chinh batch nay;
+  // dong do khong bao gio duoc merge, dem vao unchanged.
+  const mappedRows = rawRows.map((rawRow) => mapImportedDeclaration(rawRow, mapOptions));
+  const superseded = supersededInBatch(
+    mappedRows as Array<{ key: string; so_tk_full?: unknown; so_tk?: unknown }>,
+  );
+
   for (const [index, rawRow] of rawRows.entries()) {
-    let mapped = mapImportedDeclaration(rawRow, mapOptions);
+    let mapped = mappedRows[index];
     if (!mapped) {
       invalid += 1;
       const code = describeInvalidImportRow(rawRow, mapOptions);
@@ -267,6 +275,11 @@ export async function buildDeclarationImportPlan(
         mapped.team = canonical.team;
         mapped.team_name_snapshot = canonical.team;
       }
+    }
+
+    if (superseded.has(index)) {
+      unchanged += 1;
+      continue;
     }
 
     let existing = workingByKey.get(mapped.key) ?? null;

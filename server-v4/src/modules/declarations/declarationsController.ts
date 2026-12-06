@@ -17,6 +17,7 @@ import {
   type DeclarationsImportCommitRequest,
   type DeclarationsImportService,
 } from './declarationsImportService.js';
+import { validateImportRange } from './declarationsImportQuiet.js';
 import { DeclarationsImportJobService } from './declarationsImportJobService.js';
 import type { DeclarationActor } from './declarationsStore.js';
 import { DeclarationsHttpError, DeclarationsService } from './declarationsService.js';
@@ -289,6 +290,7 @@ export class DeclarationsController extends BaseController {
     try {
       const actor = await readEcusBridgeActor(req, this.authStore);
       const payload = ecusImportPreviewBodySchema.parse(req.body ?? {});
+      validateImportRange(payload.range ?? { from: payload.from, to: payload.to });
       const preview = await this.declarationsImportService.previewEcusImport(
         actor,
         {
@@ -314,6 +316,7 @@ export class DeclarationsController extends BaseController {
     try {
       const actor = await readEcusBridgeActor(req, this.authStore);
       const payload = ecusImportCommitBodySchema.parse(req.body ?? {});
+      validateImportRange(payload.range ?? { from: payload.from, to: payload.to });
       if (payload.async) {
         const job = await this.declarationsImportJobService.createCommitJob(actor, {
           rawRows: payload.rawRows,

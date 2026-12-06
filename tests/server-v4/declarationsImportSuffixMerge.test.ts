@@ -73,7 +73,7 @@ describe('ECUS declaration suffix merge reproduction', () => {
       rawRows: [rawDeclaration('0', { num_items: 2 }), rawDeclaration('2', { num_items: 2 })],
     });
 
-    expect(summary).toMatchObject({ fetched: 2, imported: 0, updated: 2, skipped: 0, reviewLocked: 0 });
+    expect(summary).toMatchObject({ fetched: 2, imported: 0, updated: 1, skipped: 1, reviewLocked: 0 });
     expect(readRow(harness.dbFile)).toMatchObject({
       so_tk_full: `${BASE11}2`,
       so_tk_suffix: '2',
@@ -148,7 +148,7 @@ describe('ECUS declaration suffix merge preservation', () => {
     );
   });
 
-  it('keeps the argmax suffix and first-record business fields for randomly ordered versions', async () => {
+  it('keeps the argmax suffix and argmax-record business fields for randomly ordered versions (Q3)', async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.integer({ min: 10_000_000_000, max: 99_999_999_999 }).map(String),
@@ -172,22 +172,29 @@ describe('ECUS declaration suffix merge preservation', () => {
 
           const rows = readRows(harness.dbFile);
           const greatestSuffix = String(Math.max(...suffixes));
+          // Q3: chi dong suffix cao nhat trong batch duoc xu ly; cac dong con lai bi thay the
+          // nen truong nghiep vu lay tu dong suffix cao nhat (khong phai dong dau tien).
+          const argmaxIndex = suffixes.indexOf(Math.max(...suffixes));
+          const agency = argmaxIndex === 0 ? initialAgency : `Incoming Agency ${argmaxIndex}`;
+          const licenses = argmaxIndex === 0 ? initialLicenses : [`GP${argmaxIndex + 10}`];
+          const staff = argmaxIndex === 0 ? initialStaff : `Incoming Staff ${argmaxIndex}`;
+          const team = argmaxIndex === 0 ? initialTeam : `Incoming Team ${argmaxIndex}`;
           expect(rows).toHaveLength(1);
           expect(rows[0]).toMatchObject({
             key: `${base11}_${branch}`,
             so_tk: base11,
             so_tk_full: `${base11}${greatestSuffix}`,
             so_tk_suffix: greatestSuffix,
-            agency: initialAgency,
-            agency_text: initialAgency,
-            dai_ly: initialAgency,
-            licenseCodes: initialLicenses,
-            licenseSourceCodes: initialLicenses,
-            licenses: initialLicenses.length,
-            nhan_vien: initialStaff,
-            staff_name_snapshot: initialStaff,
-            team: initialTeam,
-            team_name_snapshot: initialTeam,
+            agency,
+            agency_text: agency,
+            dai_ly: agency,
+            licenseCodes: licenses,
+            licenseSourceCodes: licenses,
+            licenses: licenses.length,
+            nhan_vien: staff,
+            staff_name_snapshot: staff,
+            team,
+            team_name_snapshot: team,
           });
         },
       ),

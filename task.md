@@ -1,20 +1,10 @@
-## Handoff — declarations-page-upgrade A4 xong, dang chay dot thuc thi (epic cng-s4ca, 2026-12-07)
+## Handoff (2026-12-07, sau B1)
 
-- Done moi nhat: A4 xong — GET /api/v4/declarations/detail (khach xem row+slips, an su kien) va
-  POST /api/v4/declarations/bulk (toi da 500 key/lan, dem changed/unchanged/skippedReviewed/failed,
-  team tu dong theo timeline To doi khi patch nhan_vien khong kem team). 9/9 test xanh,
-  typecheck/lint exit 0, test:safe:server PASS 1893/0 fail tren ma cuoi. Tiep theo: task A5.
-
-- Done: A3 xong — GET /api/v4/declarations/page chay tren ca PostgreSQL (store moi, moi gia tri
-  nguoi dung di bang tham so) lan SQLite/in-memory (song sinh A2). Nghiem thu stack thu: 200,
-  rows 50, total 370, strip day du, 57.6 KiB < 150 KiB, 106 ms. test:safe:server PASS 1884/0 fail.
-- Verify: so lieu tung task trong .kiro/specs/declarations-page-upgrade/progress.md (moi nhat cuoi file).
-- Risk: he thong thu noi ECUS THAT — tuyet doi khong goi ecus-preview/ecus-commit thieu rawRows,
-  khong /sync/run, khong bat cong tac tu dong. start-api.ps1 khong ghi de api.log khi API cu con
-  chay: phai giet process node apps/api truoc roi chay start-api-bg.ps1.
-- Decision: pool trang rieng (max 4) tao trong build-v4-app vi runtimePersistence khong expose pool;
-  controller /page tu kiem phien/public-viewer theo mau readActor; keysOnly = readPageIds + readKeys.
-- Next: task A4 (detail + bulk routes) theo tasks.md; doc lai progress.md truoc khi lam.
+- Done: B1 quiet import + range check (spec declarations-page-upgrade). Q1–Q5 xong, 97/97 + 9/9 test focused, test:safe:server 1916 pass 0 fail. Nghiệm thu stack 5/5: commit lặp lần hai imported 0 updated 0 skipped 6.
+- Verify: accept-b1-quiet-import.mjs 5/5 PASS; typecheck + lint exit 0.
+- Risk: superseded rows không hiện trong preview (quyết định riêng, đã ghi progress.md); test suffix property đổi kỳ vọng theo Q3.
+- Decision: đóng bead cng-s4ca.2 (bug cập nhật giả) thay vì tạo bead mới; declaration_events không ghi cho import nên evidence quiet là updated=0.
+- Next: B2 (hàm thuần lập lịch) theo Order trong tasks.md.
 
 ## Handoff — declarations-page-upgrade A1 xong, dang chay dot thuc thi (epic cng-s4ca, 2026-12-06)
 

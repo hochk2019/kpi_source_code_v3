@@ -95,16 +95,17 @@ describe('buildImportUpdateSummary', () => {
   });
 
   it('flags merges of a key already written in the same batch as inBatch', async () => {
-    // Tờ khai mới + dòng hậu tố cao hơn trong cùng lô: plan đếm là 1 "Cập nhật" → phải đánh dấu inBatch.
-    const { summary } = await summarize([], [raw(BASE11), raw(`${BASE11}1`)]);
+    // Hai dòng cùng khóa, cùng hậu tố nhưng khác nội dung trong một lô: dòng sau merge chồng
+    // lên dòng trước → cập nhật thứ hai phải đánh dấu inBatch. (Q3 chỉ loại dòng hậu tố thấp hơn,
+    // không loại dòng cùng hậu tố.)
+    const { summary } = await summarize([], [raw(BASE11), raw(BASE11, { ten_dn: 'Khac' })]);
     expect(summary.updatesCount).toBe(1);
-    expect(summary.updates[0]).toMatchObject({ inBatch: true, reason: 'suffix_promoted' });
+    expect(summary.updates[0]).toMatchObject({ inBatch: true });
     const withExisting = await summarize(
       [existingFrom(raw(BASE11))],
-      [raw(BASE11, { ten_dn: 'B' }), raw(`${BASE11}1`, { ten_dn: 'B' })],
+      [raw(BASE11, { ten_dn: 'B' }), raw(BASE11, { ten_dn: 'C' })],
     );
     expect(withExisting.summary.updates.map((u) => u.inBatch)).toEqual([false, true]);
-    expect(withExisting.summary.updates[1].reason).toBe('suffix_promoted');
   });
 
   it('caps details at the limit and sets updatesTruncated', async () => {

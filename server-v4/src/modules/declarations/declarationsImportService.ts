@@ -6,6 +6,7 @@ import {
 } from '../../legacy/legacy-normalizers.js';
 import type { DeclarationRecord, DeclarationsRepository } from './DeclarationsRepository.js';
 import { checkImportDeclarationNumber, toImportIsoDate } from './declarationsImportFieldParsing.js';
+import { licenceSettled, suffixOf } from './declarationsImportQuiet.js';
 import {
   buildDeclarationImportPlan,
   normalizeRangeInput,
@@ -459,6 +460,11 @@ function mergeDeclarationRows(
     return { row: cloneRecord(incoming), changed: true, changedFields: buildNewRecordChangedFields(incoming) };
   }
 
+  // Q4: phien ban suffix thap hon khong bao gio cham vao ban ghi hien co (ke ca da ra soat).
+  if (suffixOf(incoming.so_tk_full ?? incoming.so_tk) < suffixOf(existing.so_tk_full ?? existing.so_tk)) {
+    return { row: cloneRecord(existing), changed: false, changedFields: [] };
+  }
+
   const merged = cloneRecord(existing);
   const changedFields = new Set<string>();
   let changed = false;
@@ -539,6 +545,12 @@ function mergeDeclarationRows(
       continue;
     }
 
+    if (field === 'co') {
+      // Q2: co khong bao gio danh dau thay doi; gia tri khong rong chep thang vao dong gop.
+      if (normalizeStr(value)) merged[field] = value;
+      continue;
+    }
+
     if (field === 'licenseCodes' || field === 'licenseSourceCodes' || field === 'licenseExcludedCodes' || field === 'co_codes') {
       assign(field, normalizeStringList(value));
       continue;
@@ -553,12 +565,15 @@ function mergeDeclarationRows(
   fillIfBlank(merged, incoming, 'team', 'team_name_snapshot', assign, changedFields);
   fillIfBlank(merged, incoming, 'agency', 'dai_ly', assign, changedFields);
   fillIfBlank(merged, incoming, 'agency', 'agency_text', assign, changedFields);
-  fillNumericIfPresent(merged, incoming, 'licenses', 'license_count', assign, changedFields);
-  fillNumericIfPresent(merged, incoming, 'licenses', 'so_luong_gp', assign, changedFields);
-  fillNumericIfPresent(merged, incoming, 'licenses', 'licenseManualCount', assign, changedFields);
-  fillListIfBlank(merged, incoming, 'licenseCodes', assign, changedFields);
-  fillListIfBlank(merged, incoming, 'licenseSourceCodes', assign, changedFields);
-  fillListIfBlank(merged, incoming, 'licenseExcludedCodes', assign, changedFields);
+  if (!licenceSettled(existing)) {
+    // Q1: giay phep da chot (co ma nguon hoac dau quy tac) thi dot nhap sau khong cham nua.
+    fillNumericIfPresent(merged, incoming, 'licenses', 'license_count', assign, changedFields);
+    fillNumericIfPresent(merged, incoming, 'licenses', 'so_luong_gp', assign, changedFields);
+    fillNumericIfPresent(merged, incoming, 'licenses', 'licenseManualCount', assign, changedFields);
+    fillListIfBlank(merged, incoming, 'licenseCodes', assign, changedFields);
+    fillListIfBlank(merged, incoming, 'licenseSourceCodes', assign, changedFields);
+    fillListIfBlank(merged, incoming, 'licenseExcludedCodes', assign, changedFields);
+  }
 
   return {
     row: merged,
