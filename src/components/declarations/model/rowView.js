@@ -1,0 +1,77 @@
+// View-model thuần của hàng tờ khai trên trang danh sách (design 7.3). Không React, không nối mạng.
+// Đầu vào là row của GET /api/v4/declarations/page (buildCanonicalDeclaration + key/late/duplicate/
+// licenseReconcileState/deleted_at). Nhãn hiệu trống dùng "—" đúng design 7.3.
+
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})/;
+
+const text = (value) => (typeof value === "string" ? value.trim() : "");
+const num = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** '2026-11-05' hoặc timestamp '2026-12-05 03:00:11+07' → '05/11/2026'; lạ/rỗng → '—'. */
+export function formatDeclDate(value) {
+  const match = DATE_PATTERN.exec(text(value));
+  if (!match) return "—";
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+/** Ngày trong câu chú thích về muộn (design 7.8 lateNote): cùng dd/mm/yyyy. */
+export function formatLateNoteDate(value) {
+  return formatDeclDate(value);
+}
+
+/** Badge keys của một hàng, thứ tự theo bảng copy 7.8: rà soát → về muộn → đối chiếu → trùng số → đã xoá. */
+export function declBadges(row) {
+  const badges = [];
+  if (!row || typeof row !== "object") return badges;
+  if (row.reviewed) badges.push("reviewed");
+  if (row.late) badges.push("late");
+  if (row.licenseReconcileState === "stale") badges.push("stale");
+  if (row.duplicate) badges.push("duplicate");
+  if (text(row.deleted_at)) badges.push("deleted");
+  return badges;
+}
+
+/** Map hàng server thành view cho bảng/panel. Hàng null vẫn trả view an toàn. */
+export function declRowView(row) {
+  const source = row && typeof row === "object" ? row : {};
+  const number = text(source.so_tk);
+  const branch = text(source.branch);
+  const key = text(source.key) || (number ? `${number}_${branch}` : "");
+  const date = text(source.declared_at);
+  const coCount = num(source.co_line_count);
+  const staff = text(source.staff_name_snapshot);
+  const agency = text(source.agency_text ?? source.agency);
+  const licenseCodes = Array.isArray(source.licenseSourceCodes) ? source.licenseSourceCodes : [];
+  return {
+    key,
+    number,
+    numberFull: text(source.so_tk_full) || number,
+    branch,
+    date,
+    dateLabel: formatDeclDate(date),
+    mst: text(source.mst),
+    company: text(source.company_name),
+    typeCode: text(source.customs_type_code),
+    isExport: Boolean(source.is_export),
+    itemCount: num(source.item_count),
+    licenseCount: num(source.license_count) || licenseCodes.length,
+    coCount,
+    coLabel: coCount > 0 ? String(coCount) : "—",
+    staff,
+    staffLabel: staff || "—",
+    team: text(source.team_name_snapshot),
+    agency,
+    agencyLabel: agency || "—",
+    reviewed: Boolean(source.reviewed),
+    late: Boolean(source.late),
+    duplicate: Boolean(source.duplicate),
+    deleted: Boolean(text(source.deleted_at)),
+    deletedAt: text(source.deleted_at),
+    lateArrivalAt: text(source.late_arrival_at),
+    reconcileState: text(source.licenseReconcileState),
+    badges: declBadges(source),
+  };
+}

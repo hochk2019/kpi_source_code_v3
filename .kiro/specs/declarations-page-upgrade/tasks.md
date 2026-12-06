@@ -249,7 +249,7 @@ Before C2: screenshots of the list at 1440 and 390, light and dark, into
 - Verify: the test file; the existing tests of `reportingKpiComputation`;
   `pnpm run typecheck:frontend`; `pnpm run typecheck:server-v4`.
 
-### [ ] C2 API client, URL state, text, page hook
+### [x] C2 API client, URL state, text, page hook
 
 - Requirements: R3.5, R1.1. Design: 7.2, 7.8. Difficulty MEDIUM.
 - Files: new `declarationsApi.js`, `declarationsCopy.js`, `model/urlState.js`,

@@ -456,3 +456,48 @@ panel chi tiet (design 7.5).
 
 **Bead**: cng-s4ca.11.
 
+## C2 — API client, URL state, copy, page hook (xong 2026-12-07)
+
+**Muc tieu**: nen tang trinh duyet cho trang To khai — client API, trang thai URL, file cau
+chu, hook tai trang (design 7.2/7.8, R3.5/R1.1).
+
+**Da lam** (tat ca moi trong `src/components/declarations/`)
+- `model/urlState.js`: doc/ghi 16 tham so managed; mac dinh khong ghi (range month, sort
+  date_desc, page 1, size 50, dtab info); giu nguyen tham so ngoai; legacy noStaff/noTeam/
+  needsReconcile gop vao flags roi xoa khoi URL; cham filter reset page 1 (tru khi patch tu
+  chi page); month validate ddung mm 01-12 (server tu choi 2026-13, client chan truoc).
+- `declarationsApi.js`: createDeclarationsApi({request}) — getPage map size->pageSize va chi
+  gui tham so khac mac dinh; getDetail/bulk/patchLicenses/review/unreview/deleteRows(soft
+  +reason)/restoreRows/getSyncStatus/runSync. requestV4Json khong ho tro abort nen getPage
+  nhan signal va boc fetchFn gan signal vao init (khong sua file ngoai pham vi).
+- `declarationsCopy.js`: toan bo cau chu design 7.8 nguyen van, placeholder doi {m} thanh <m>
+  cho mot co che fillCopy duy nhat (mau pointSlipsCopy).
+- `model/rowView.js`: view-model thuan — formatDeclDate dd/mm/yyyy (timestamp chi lay phan
+  ngay), badges theo thu tu copy (reviewed/late/stale/duplicate/deleted), coLabel so dong
+  hoac gach ngang, licenseCount theo license_count that (licenseSourceCodes la ma quy tac,
+  khong phai so giay phep — fallback khi count thieu).
+- `useDeclarationsPage.js`: mot request moi lan state doi; debounce 300ms CHI khi rieng q doi
+  (so key khong-q); abort request bi thay the (AbortController) + seq guard bo ket qua ve tre;
+  AbortError khong thanh loi; giu data cu khi dang tai; reload(); refreshToken doi tai lai;
+  popstate doc lai URL; legacy cleanup mot lan luc mount. StrictMode double-effect tu vo hai
+  nho cleanup clear timer + abort truoc khi lan chay hai len lich.
+
+**Quyet dinh tu chon**
+- requestV4Json khong sua: boc fetchFn trong client, dung dung tinh than khong mo rong pham vi.
+- badge stale theo licenseReconcileState==='stale', khong phai co rieng.
+- licenseCount uu tien license_count cua to khai (so that) — test ban dau viet ky vong sai ban
+  chat (dem ma quy tac), da sua test cho dung du lieu.
+
+**Kiem chung (dan nguyen van ket qua lenh Verify)**
+- `pnpm exec vitest run tests/declarationsUrlState.test.js` — Tests 18 passed (18).
+- `pnpm exec vitest run tests/declarationsApi.test.js` — Tests 12 passed (12).
+- `pnpm exec vitest run tests/declarationsRowView.test.js` — Tests 16 passed (16).
+- `pnpm exec vitest run tests/useDeclarationsPage.test.jsx` — Tests 16 passed (16). Tong 62/62.
+- `pnpm run typecheck:frontend` — exit 0.
+- `pnpm lint` — exit 0 (23 warnings co san cua repo, 0 errors).
+
+**Note "Before C2"**: anh baseline `.tmp/declarations-baseline/before-list-1440.png` va
+`before-list-390.png` co san — reuse theo dung note trong tasks.md.
+
+**Bead**: cng-s4ca.12.
+

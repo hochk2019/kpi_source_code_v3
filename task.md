@@ -6,6 +6,14 @@
 - Decision: writeState upsert khong cham updated_by_account_id (khong co actor nguoi); extraction so cung dang decl-(\d+) nen ca id co suffix _a van ra so goc.
 - Next: B5 bo lap lich dong bo tu dong (mot trong bon task kho nhat — doc ky tasks.md truoc).
 
+## Handoff 2026-12-07 (sau C2)
+
+- Done: C2 — nen tang trinh duyet trang To khai (62/62 test xanh: urlState 18, api 12, rowView 16, hook 16; typecheck + lint exit 0). Commit cuc bo, KHONG push.
+- Verify: 4 lenh test + typecheck:frontend + pnpm lint deu xanh (dan trong progress.md). Day la task trinh duyet dau tien, chua noi vao UI that — chua co gi de chup man hinh.
+- Risk: khong rui ro hoi quy — toan file moi trong src/components/declarations/, khong dong file cu. Debounce/abort cua hook da co test chuyen biet.
+- Decision: signal abort boc fetchFn trong client (khong sua v4WriteRequest); licenseCount theo license_count that; badge stale theo licenseReconcileState.
+- Next: task C3 (HIGH) — DeclarationsListTab/DeclNumbersStrip/DeclToolbar/DeclTable + sua ImportWorkspacePage.tsx. Bat buoc: chup anh 1440/1024/768/390 sang+toi, MO ANH RA XEM, so voi mockup.html, review protocol kpi-ui-craft muc 11. Nguc 220px cho dong dau tien luc 1440x900. Doc ky SlipTable/SlipToolbar/SlipNumbersStrip truoc khi viet.
+
 ## Handoff 2026-12-07 (sau C1)
 
 - Done: C1 — explainKPI ham thuan (12/12 test xanh, computeKPI nguyen ven, 2 typecheck + eslint exit 0). Commit cuc bo, KHONG push.

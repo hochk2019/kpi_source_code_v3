@@ -1,0 +1,214 @@
+// Mọi câu tiếng Việt người dùng nhìn thấy trên trang Tờ khai (design 7.8, nguyên văn).
+// Component chỉ lấy chữ từ đây, không viết câu trong JSX. Chỗ cần chèn giá trị dùng <khoá>
+// rồi fillCopy — cùng cơ chế với pointSlipsCopy (design ghi {m}/{yyyy}, đổi thành <m>/<yyyy>
+// cho một cơ chế duy nhất).
+
+/** Thay <khoá> trong template bằng values[khoá]; khoá thiếu thì thành chuỗi rỗng. */
+export function fillCopy(template, values = {}) {
+  return String(template).replace(/<([a-zA-Z]+)>/g, (_, key) => (values[key] ?? "").toString());
+}
+
+// period: "Tháng {m}/{yyyy}", "Tháng trước", "Tháng sau", "Khoảng ngày…", "Mọi thời gian"
+export const PERIOD = {
+  monthLabel: "Tháng <m>/<yyyy>",
+  prevMonth: "Tháng trước",
+  nextMonth: "Tháng sau",
+  customRange: "Khoảng ngày…",
+  allTime: "Mọi thời gian",
+};
+
+// searchPlaceholder / searchAllDates
+export const SEARCH = {
+  placeholder: "Tìm số tờ khai, MST, công ty…",
+  allDates: "Đang tìm trong mọi thời gian.",
+};
+
+// strip: accessible name "Lọc: {nhãn}"
+export const STRIP = {
+  total: "<n> tờ khai",
+  noStaff: "<n> chưa gán nhân viên",
+  noTeam: "<n> chưa gán tổ",
+  stale: "<n> cần đối chiếu",
+  late: "<n> về muộn",
+  unreviewed: "<n> chưa rà soát",
+  filterAria: "Lọc: <label>",
+};
+
+// filters
+export const FILTERS = {
+  staff: "Nhân viên",
+  team: "Tổ",
+  type: "Loại hình",
+  kind: "Nhập và xuất",
+  kindImport: "Nhập khẩu",
+  kindExport: "Xuất khẩu",
+  all: "Tất cả",
+  unassigned: "Chưa gán",
+  hasCO: "Có C/O",
+  duplicate: "Trùng số",
+  reviewed: "Đã rà soát",
+  clear: "Xoá bộ lọc",
+};
+
+// columns
+export const COLUMNS = {
+  date: "Ngày",
+  number: "Số tờ khai",
+  company: "Công ty",
+  type: "Loại hình",
+  items: "Mục hàng",
+  license: "Giấy phép",
+  co: "C/O",
+  staff: "Nhân viên",
+  agency: "Đại lý",
+  points: "Điểm",
+  status: "Trạng thái",
+};
+
+// badges
+export const BADGES = {
+  reviewed: "Đã rà soát",
+  late: "Về muộn",
+  stale: "Cần đối chiếu",
+  duplicate: "Trùng số",
+  deleted: "Đã xoá",
+};
+
+// footer
+export const FOOTER = {
+  range: "<a>–<b> trong <total> tờ khai",
+  perPage: "<n> mỗi trang",
+  pageOf: "Trang <p>/<pages>",
+  prevPage: "Trang trước",
+  nextPage: "Trang sau",
+};
+
+// empty states và lỗi tải
+export const EMPTY = {
+  month: "Tháng <m>/<yyyy> chưa có tờ khai.",
+  monthJump: "Xem tháng trước",
+  monthImport: "Nhập dữ liệu",
+  filtered: "Không có tờ khai nào khớp bộ lọc.",
+  clearFilters: "Xoá bộ lọc",
+  loadError: "Không tải được danh sách tờ khai. Kiểm tra kết nối rồi bấm Tải lại.",
+  reload: "Tải lại",
+};
+
+// panel tabs
+export const PANEL = {
+  tabInfo: "Thông tin",
+  tabKpi: "Điểm KPI",
+  tabHistory: "Lịch sử",
+};
+
+// save / locked / lateNote
+export const SAVE = {
+  button: "Lưu thay đổi",
+  saving: "Đang lưu…",
+  done: "Đã lưu thay đổi.",
+  undo: "Hoàn tác",
+  error: "Không lưu được: <reason>.",
+  locked: "Tờ khai đã rà soát. Chỉ quản trị viên mới sửa được.",
+  lateNote: "Về muộn: thêm vào hệ thống ngày <date>, sau khi tháng <m>/<yyyy> đã chốt.",
+};
+
+// reconcileStates
+export const RECONCILE = {
+  none: "Không có giấy phép",
+  current: "Đã đối chiếu theo quy tắc hiện hành",
+  stale: "Cần đối chiếu lại",
+  manual: "Đã chỉnh tay",
+  frozen: "Giữ theo quy tắc cũ",
+};
+
+// kpi
+export const KPI = {
+  title: "Điểm KPI của tờ khai",
+  ruleSet: "Theo bộ quy tắc: <name>",
+  ungrouped: "Tờ khai này chưa được tính điểm vì loại hình <code> không thuộc nhóm nào.",
+};
+
+// slips
+export const SLIPS = {
+  title: "Phiếu điểm liên quan",
+  empty: "Chưa có phiếu điểm nào gắn với tờ khai này.",
+  add: "Thêm phiếu điểm",
+};
+
+// history
+export const HISTORY = {
+  empty: "Chưa có thay đổi nào được ghi lại.",
+  guest: "Đăng nhập để xem lịch sử thay đổi.",
+};
+
+// bulk
+export const BULK = {
+  selected: "Đã chọn <n> tờ khai",
+  selectAll: "Chọn tất cả <total> tờ khớp bộ lọc",
+  clear: "Bỏ chọn",
+  assignStaff: "Gán nhân viên",
+  assignAgency: "Gán đại lý",
+  review: "Đánh dấu đã rà soát",
+  unreview: "Bỏ rà soát",
+  reconcile: "Đối chiếu giấy phép",
+  delete: "Xoá",
+  limit: "Mỗi lần xử lý tối đa 500 tờ khai. Hãy lọc hẹp hơn.",
+};
+
+// assign dialog
+export const ASSIGN = {
+  title: "Gán nhân viên cho <n> tờ khai",
+  unassign: "Bỏ gán",
+  teamNote: "Tổ được lấy theo ngày của từng tờ khai.",
+  confirm: "Gán cho <n> tờ khai",
+};
+
+// bulkResult / review / delete
+export const RESULT = {
+  assigned: "Đã gán <changed> tờ khai.",
+  assignedKept: " Giữ nguyên <unchanged> tờ không đổi, <locked> tờ đã rà soát.",
+  assignedFailed: " Không gán được <failed> tờ.",
+  reviewed: "Đã đánh dấu rà soát <n> tờ khai.",
+  unreviewed: "Đã bỏ rà soát <n> tờ khai.",
+  deleteTitle: "Xoá <n> tờ khai?",
+  deleteBody: "Tờ khai đã xoá vẫn khôi phục được trong Công cụ › Hiện tờ khai đã xoá.",
+  deleteReason: "Lý do (không bắt buộc)",
+  deleteConfirm: "Xoá <n> tờ khai",
+  deleted: "Đã xoá <n> tờ khai.",
+  restore: "Khôi phục",
+  restored: "Đã khôi phục tờ khai.",
+};
+
+// tools / presets
+export const TOOLS = {
+  menu: "Công cụ",
+  showDeleted: "Hiện tờ khai đã xoá",
+  reloadList: "Tải lại danh sách",
+  exportExcel: "Xuất Excel",
+  exporting: "Đang xuất <done>/<total>…",
+  exportOverLimit: "Danh sách có <total> tờ khai, vượt giới hạn 20.000 tờ mỗi lần xuất. Hãy chọn kỳ ngắn hơn.",
+};
+
+export const PRESETS = {
+  title: "Bộ lọc đã lưu",
+  saveCurrent: "Lưu bộ lọc hiện tại…",
+  name: "Tên bộ lọc",
+  save: "Lưu bộ lọc",
+  delete: "Xoá bộ lọc đã lưu",
+  empty: "Chưa có bộ lọc nào.",
+};
+
+// sync.* (design 6.6 + 7.8)
+export const SYNC = {
+  ok: "Đồng bộ ECUS: lần gần nhất <last> · kế tiếp <next>",
+  running: "Đang đồng bộ ECUS…",
+  failing: "Đồng bộ ECUS đang lỗi (<n> lần). Lần thành công gần nhất <last>.",
+  off: "Đồng bộ tự động đang tắt.",
+  offLink: "Bật trong Cấu hình nguồn",
+  never: "Đồng bộ tự động đã bật, chưa chạy lần nào.",
+  unsupported: "Đồng bộ tự động cần máy chủ chạy PostgreSQL.",
+  run: "Đồng bộ ngay",
+  runStarted: "Đã bắt đầu đồng bộ.",
+  runBusy: "Đang có một lượt đồng bộ chạy. Chờ lượt này xong rồi thử lại.",
+  unresolved: "<n> tờ khai có trong ECUS nhưng không lấy được: <list>.",
+};
