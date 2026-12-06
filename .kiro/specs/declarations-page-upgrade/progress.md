@@ -332,3 +332,13 @@ Quyet dinh ky thuat tu chon (ghi nho cho B3-B5):
 - inventoryRange: tru dung inventoryMonths thang tu thang cua hom nay, lay ngay dau thang do (theo dung van ban design).
 
 Bead: cng-s4ca.7 (da dong). Commit: xem git log.
+
+## B3 xong (2026-12-07)
+
+Inventory query + bridge function (design 6.3). ECUS_INVENTORY_QUERY copy nguyen van cau SELECT da kiem chung tren ECUS that (13 thang, 36.463 dong, 0,16 s): mot dbo., mot WITH (NOLOCK), khong dau cham phay, khong tu khoa ghi. fetchDeclarationInventory dat ben canh fetchDeclarations trong bridgeService: cung cach dung connection, pool, timeout, input from/to qua normalizeRangeDate, mot request.query duy nhat, tra recordset. Runner ecusCoDiscrepancyRunner co them fetchInventory(range) nap cau hinh giong fetch. Khong viet gi vao ECUS.
+
+Verify da chay:
+- pnpm exec vitest run tests/server-v4/ecusInventoryQuery.test.js: 6/6 pass (4 ca query text + fake pool + cau loi chua cau hinh)
+- pnpm run typecheck:server-v4: exit 0
+- eslint 5 file da sua: exit 0
+- pnpm test:safe:server: PASS, file 175 pass 0 fail, test 1977 pass 0 fail 1 skip, 60,9 s, log .tmp/test-runs/20261207-012422-server

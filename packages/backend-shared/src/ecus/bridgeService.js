@@ -6,6 +6,8 @@ import {
   SQL_POOL_DEFAULT_REQUEST_TIMEOUT,
 } from "../../../../apps/ecus-bridge/src/sqlBridge.js";
 
+import { ECUS_INVENTORY_QUERY } from "./inventoryQuery.js";
+
 const DEFAULT_MST_HISTORY_TABLE_NAME =
   (process.env.KPI_MST_HISTORY_TABLE || "dbo.KPI_MST_HISTORY").trim() || "dbo.KPI_MST_HISTORY";
 const DEFAULT_ACCOUNT_SYNC_TABLE_NAME =
@@ -871,6 +873,28 @@ VALUES (${username}, ${passwordHash}, ${role}, ${name}, ${permissions}, ${update
     }
   }
 
+  async function fetchDeclarationInventory(range, config) {
+    const connectionConfig = buildConnectionConfig(config);
+    if (!connectionConfig.server || !connectionConfig.database) {
+      throw new Error("Chưa cấu hình máy chủ hoặc cơ sở dữ liệu SQL Server");
+    }
+    const pool = await sqlPoolManager.getPool(connectionConfig);
+    const requestTimeout = connectionConfig.requestTimeout ?? requestTimeoutDefault;
+    const fromDate = normalizeRangeDate(range.from);
+    const toDate = normalizeRangeDate(range.to, { isEnd: true });
+
+    const request = pool.request();
+    request.timeout = requestTimeout;
+    if (fromDate instanceof Date && !Number.isNaN(fromDate.getTime())) {
+      request.input("from", sql.DateTime, fromDate);
+    }
+    if (toDate instanceof Date && !Number.isNaN(toDate.getTime())) {
+      request.input("to", sql.DateTime, toDate);
+    }
+    const result = await request.query(ECUS_INVENTORY_QUERY);
+    return result?.recordset || [];
+  }
+
   async function checkSqlServerHealth() {
     const config = getEcusConfig();
     const connectionConfig = buildConnectionConfig(config);
@@ -930,6 +954,7 @@ VALUES (${username}, ${passwordHash}, ${role}, ${name}, ${permissions}, ${update
     maybeSyncAccountsFromSql,
     resetAccountSyncState,
     fetchDeclarations,
+    fetchDeclarationInventory,
     checkSqlServerHealth,
   };
 }

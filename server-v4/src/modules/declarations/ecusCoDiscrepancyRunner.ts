@@ -33,6 +33,7 @@ type EcusBridgeModule = {
         excludeTaxCodesSet: Set<string>;
       },
     ) => AsyncIterable<unknown[]>;
+    fetchDeclarationInventory: (range: DeclarationImportRange, config: unknown) => Promise<unknown[]>;
   };
 };
 
@@ -64,6 +65,7 @@ export type EcusFetchOptions = {
 
 export interface CoDiscrepancyRunner {
   fetch(range: DeclarationImportRange, options?: EcusFetchOptions): Promise<CoDiscrepancyRunnerResult>;
+  fetchInventory(range: DeclarationImportRange): Promise<unknown[]>;
 }
 
 export type EcusImportRunner = CoDiscrepancyRunner;
@@ -104,6 +106,18 @@ export function createDefaultCoDiscrepancyRunner(
   });
 
   return {
+    async fetchInventory(range) {
+      currentConfig = loadEcusSyncConfig(reader);
+      const timeoutMs = requestTimeoutToMs(currentConfig.connection?.requestTimeout);
+      const configForSql = {
+        ...currentConfig,
+        connection: {
+          ...currentConfig.connection,
+          requestTimeout: timeoutMs,
+        },
+      };
+      return bridgeService.fetchDeclarationInventory(range, configForSql);
+    },
     async fetch(range, options = {}) {
       currentConfig = loadEcusSyncConfig(reader);
       // Apply per-request timeout override (in seconds) if provided

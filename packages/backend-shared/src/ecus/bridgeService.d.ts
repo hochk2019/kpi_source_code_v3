@@ -48,6 +48,10 @@ export interface EcusBridgeService {
       [key: string]: unknown;
     },
   ): AsyncGenerator<Record<string, unknown>[]>;
+  fetchDeclarationInventory(
+    range: { from: unknown; to: unknown },
+    config: Record<string, unknown>,
+  ): Promise<Record<string, unknown>[]>;
   checkSqlServerHealth(): Promise<{
     ok: boolean;
     state: string;

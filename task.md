@@ -1,3 +1,11 @@
+## Handoff (2026-12-07, sau B3)
+
+- Done: B3 xong — ECUS_INVENTORY_QUERY (copy nguyen van design 6.3) + fetchDeclarationInventory trong bridge + runner.fetchInventory; 6 test moi xanh.
+- Verify: typecheck exit 0; eslint exit 0; test:safe:server PASS 1977 pass 0 fail 1 skip (log 20261207-012422-server).
+- Risk: khong co rui ro moi; fetchInventory chua co noi nao goi (B4/B5 se dung); khong he cham ECUS that trong test.
+- Decision: fetchInventory trong runner tai config giong fetch (loadEcusSyncConfig + doi giay sang ms), khong nhan options rieng — design 6.3 khong yeu cau them.
+- Next: B4 theo Order trong tasks.md (doc progress.md truoc).
+
 ## Handoff (2026-12-07, sau B1)
 
 - Done: B2 xong — ecusAutoSyncPlan/State + auto trong ecusSyncConfig; 86 test moi xanh, test:safe:server 1971 pass.

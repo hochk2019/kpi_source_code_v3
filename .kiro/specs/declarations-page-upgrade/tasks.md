@@ -178,7 +178,7 @@ Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-wor
 - Not allowed: `new Date()` without an argument, `Date.now()`, `node-cron` in these files.
 - Verify: the test files; typecheck.
 
-### [ ] B3 Inventory query and bridge function
+### [x] B3 Inventory query and bridge function
 
 - Requirements: R10.1, R14.1, T6. Design: 6.3. Difficulty LOW.
 - Files: new `packages/backend-shared/src/ecus/inventoryQuery.js`, `inventoryQuery.d.ts`; edit
