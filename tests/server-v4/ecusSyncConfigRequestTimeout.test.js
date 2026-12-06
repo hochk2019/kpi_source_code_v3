@@ -186,3 +186,118 @@ describe('requestTimeoutToMs', () => {
     expect(requestTimeoutToMs('abc')).toBe(120_000);
   });
 });
+
+describe('auto sync config (design 6.1)', () => {
+  const AUTO_DEFAULTS = {
+    everyMinutes: 30,
+    workStart: '07:00',
+    workEnd: '19:00',
+    workDays: [1, 2, 3, 4, 5, 6],
+    nightlyTime: '03:00',
+    dayWindowDays: 2,
+    nightWindowDays: 7,
+    inventoryMonths: 13,
+    lateGraceDays: 3,
+    lateTrackingSince: '',
+  };
+
+  it('missing auto object falls back to the defaults', () => {
+    const result = normalizeEcusSyncConfig({});
+    expect(result.auto).toEqual(AUTO_DEFAULTS);
+  });
+
+  it('non-object auto falls back to the defaults', () => {
+    expect(normalizeEcusSyncConfig({ auto: 'junk' }).auto).toEqual(AUTO_DEFAULTS);
+    expect(normalizeEcusSyncConfig({ auto: null }).auto).toEqual(AUTO_DEFAULTS);
+  });
+
+  it('keeps a fully valid auto object', () => {
+    const auto = {
+      everyMinutes: 60,
+      workStart: '08:00',
+      workEnd: '17:30',
+      workDays: [1, 3, 5],
+      nightlyTime: '02:30',
+      dayWindowDays: 5,
+      nightWindowDays: 14,
+      inventoryMonths: 6,
+      lateGraceDays: 7,
+      lateTrackingSince: '2026-12-01',
+    };
+    expect(normalizeEcusSyncConfig({ auto }).auto).toEqual(auto);
+  });
+
+  it('everyMinutes outside the allowed set falls back to 30', () => {
+    expect(normalizeEcusSyncConfig({ auto: { everyMinutes: 45 } }).auto.everyMinutes).toBe(30);
+    expect(normalizeEcusSyncConfig({ auto: { everyMinutes: 'junk' } }).auto.everyMinutes).toBe(30);
+    for (const allowed of [15, 30, 60, 120]) {
+      expect(normalizeEcusSyncConfig({ auto: { everyMinutes: allowed } }).auto.everyMinutes).toBe(allowed);
+    }
+  });
+
+  it('workStart after workEnd resets both to the defaults', () => {
+    const result = normalizeEcusSyncConfig({ auto: { workStart: '18:00', workEnd: '07:00' } });
+    expect(result.auto.workStart).toBe('07:00');
+    expect(result.auto.workEnd).toBe('19:00');
+  });
+
+  it('malformed work times fall back field by field', () => {
+    expect(normalizeEcusSyncConfig({ auto: { workStart: 'junk' } }).auto.workStart).toBe('07:00');
+    expect(normalizeEcusSyncConfig({ auto: { workEnd: '' } }).auto.workEnd).toBe('19:00');
+  });
+
+  it('workDays keeps only valid weekdays and falls back when empty', () => {
+    expect(normalizeEcusSyncConfig({ auto: { workDays: [1, 3, 7] } }).auto.workDays).toEqual([1, 3, 7]);
+    expect(normalizeEcusSyncConfig({ auto: { workDays: [8, 0, -1] } }).auto.workDays).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(normalizeEcusSyncConfig({ auto: { workDays: 'junk' } }).auto.workDays).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('nightlyTime accepts HH:mm or empty string only', () => {
+    expect(normalizeEcusSyncConfig({ auto: { nightlyTime: '' } }).auto.nightlyTime).toBe('');
+    expect(normalizeEcusSyncConfig({ auto: { nightlyTime: 'junk' } }).auto.nightlyTime).toBe('03:00');
+    expect(normalizeEcusSyncConfig({ auto: { nightlyTime: 3 } }).auto.nightlyTime).toBe('03:00');
+  });
+
+  it('window and inventory numbers clamp to their ranges or defaults', () => {
+    expect(normalizeEcusSyncConfig({ auto: { dayWindowDays: 0 } }).auto.dayWindowDays).toBe(2);
+    expect(normalizeEcusSyncConfig({ auto: { dayWindowDays: 8 } }).auto.dayWindowDays).toBe(2);
+    expect(normalizeEcusSyncConfig({ auto: { nightWindowDays: 0 } }).auto.nightWindowDays).toBe(7);
+    expect(normalizeEcusSyncConfig({ auto: { nightWindowDays: 32 } }).auto.nightWindowDays).toBe(7);
+    expect(normalizeEcusSyncConfig({ auto: { inventoryMonths: 0 } }).auto.inventoryMonths).toBe(13);
+    expect(normalizeEcusSyncConfig({ auto: { inventoryMonths: 25 } }).auto.inventoryMonths).toBe(13);
+    expect(normalizeEcusSyncConfig({ auto: { lateGraceDays: -1 } }).auto.lateGraceDays).toBe(3);
+    expect(normalizeEcusSyncConfig({ auto: { lateGraceDays: 16 } }).auto.lateGraceDays).toBe(3);
+    expect(normalizeEcusSyncConfig({ auto: { lateGraceDays: 0 } }).auto.lateGraceDays).toBe(0);
+  });
+
+  it('lateTrackingSince accepts yyyy-mm-dd or empty string only', () => {
+    expect(normalizeEcusSyncConfig({ auto: { lateTrackingSince: '2026-12-01' } }).auto.lateTrackingSince).toBe('2026-12-01');
+    expect(normalizeEcusSyncConfig({ auto: { lateTrackingSince: 'junk' } }).auto.lateTrackingSince).toBe('');
+    expect(normalizeEcusSyncConfig({ auto: { lateTrackingSince: '2026-2-1' } }).auto.lateTrackingSince).toBe('');
+  });
+
+  it('a patch of one auto field keeps the others', () => {
+    const current = normalizeEcusSyncConfig({
+      auto: { everyMinutes: 60, workStart: '08:00', workEnd: '17:30', nightWindowDays: 14 },
+    });
+    const merged = mergeEcusSyncConfig(current, { auto: { nightlyTime: '04:00' } });
+    expect(merged.auto.nightlyTime).toBe('04:00');
+    expect(merged.auto.everyMinutes).toBe(60);
+    expect(merged.auto.workStart).toBe('08:00');
+    expect(merged.auto.workEnd).toBe('17:30');
+    expect(merged.auto.nightWindowDays).toBe(14);
+  });
+
+  it('merge without an auto patch keeps the current auto object', () => {
+    const current = normalizeEcusSyncConfig({ auto: { everyMinutes: 120, lateGraceDays: 10 } });
+    const merged = mergeEcusSyncConfig(current, { batchSize: 200 });
+    expect(merged.auto.everyMinutes).toBe(120);
+    expect(merged.auto.lateGraceDays).toBe(10);
+  });
+
+  it('formatEcusSyncConfigForClient returns the auto object', () => {
+    const formatted = formatEcusSyncConfigForClient({ auto: { everyMinutes: 15 } });
+    expect(formatted.auto.everyMinutes).toBe(15);
+    expect(formatted.auto.workDays).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+});

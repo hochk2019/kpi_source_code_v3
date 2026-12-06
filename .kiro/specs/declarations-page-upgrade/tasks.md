@@ -165,7 +165,7 @@ Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-wor
   declarations are deleted afterwards (paste the two results and the counts).
 - Verify: the test files; `pnpm test:safe:server`; typecheck; lint.
 
-### [ ] B2 Schedule settings and planning (pure)
+### [x] B2 Schedule settings and planning (pure)
 
 - Requirements: R9.1 to R9.3, R10.1 to R10.4, T5, T12. Design: 6.1, 6.2. Difficulty MEDIUM.
 - Files: edit `ecusSyncConfig.ts` (the object `auto`); new `ecusAutoSyncPlan.ts`,

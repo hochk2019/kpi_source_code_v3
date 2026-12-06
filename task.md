@@ -1,5 +1,10 @@
 ## Handoff (2026-12-07, sau B1)
 
+- Done: B2 xong — ecusAutoSyncPlan/State + auto trong ecusSyncConfig; 86 test moi xanh, test:safe:server 1971 pass.
+- Verify: typecheck exit 0; eslint exit 0; test:safe:server PASS 1971/1971 (log 20261207-011353-server).
+- Risk: khong co rui ro moi; module thuan chua noi vao he thong chay (B3-B5 se noi).
+- Decision: diffInventory khong normalizeMst phia inventory, so trung sau trim (chi tiet trong progress.md muc B2).
+- Next: B3 Inventory query + runner.fetchInventory (design 6.3, copy nguyen van ECUS_INVENTORY_QUERY).
 - Done: B1 quiet import + range check (spec declarations-page-upgrade). Q1–Q5 xong, 97/97 + 9/9 test focused, test:safe:server 1916 pass 0 fail. Nghiệm thu stack 5/5: commit lặp lần hai imported 0 updated 0 skipped 6.
 - Verify: accept-b1-quiet-import.mjs 5/5 PASS; typecheck + lint exit 0.
 - Risk: superseded rows không hiện trong preview (quyết định riêng, đã ghi progress.md); test suffix property đổi kỳ vọng theo Q3.

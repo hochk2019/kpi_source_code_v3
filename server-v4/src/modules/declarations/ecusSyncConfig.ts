@@ -35,6 +35,19 @@ export type EcusSyncConnectionConfig = {
   [key: string]: unknown;
 };
 
+export type EcusAutoSyncConfig = {
+  everyMinutes: number;
+  workStart: string;
+  workEnd: string;
+  workDays: number[];
+  nightlyTime: string;
+  dayWindowDays: number;
+  nightWindowDays: number;
+  inventoryMonths: number;
+  lateGraceDays: number;
+  lateTrackingSince: string;
+};
+
 export type EcusSyncConfigDocument = {
   enabled: boolean;
   schedule: string;
@@ -46,10 +59,24 @@ export type EcusSyncConfigDocument = {
   excludeTaxCodes: string[];
   connection: EcusSyncConnectionConfig;
   query: string;
+  auto: EcusAutoSyncConfig;
   updatedAt?: string | null;
   updatedBy?: string | null;
   [key: string]: unknown;
 };
+
+export const DEFAULT_ECUS_AUTO_SYNC: EcusAutoSyncConfig = Object.freeze({
+  everyMinutes: 30,
+  workStart: '07:00',
+  workEnd: '19:00',
+  workDays: [1, 2, 3, 4, 5, 6],
+  nightlyTime: '03:00',
+  dayWindowDays: 2,
+  nightWindowDays: 7,
+  inventoryMonths: 13,
+  lateGraceDays: 3,
+  lateTrackingSince: '',
+}) as EcusAutoSyncConfig;
 
 export const ECUS_SYNC_CONFIG_STORAGE_KEY = 'ecus_sync_config_v1';
 
@@ -181,6 +208,7 @@ export function createDefaultEcusSyncConfig(
     excludeTaxCodes: [],
     connection,
     query: DEFAULT_ECUS_QUERY,
+    auto: { ...DEFAULT_ECUS_AUTO_SYNC, workDays: [...DEFAULT_ECUS_AUTO_SYNC.workDays] },
     updatedAt: null,
     updatedBy: null,
   };
@@ -234,8 +262,78 @@ export function normalizeEcusSyncConfig(
       },
     },
     query: normalizeEcusQueryInput(source.query) || defaults.query,
+    auto: normalizeAutoSyncConfig(source.auto),
     updatedAt: normalizeOptionalText(source.updatedAt),
     updatedBy: normalizeOptionalText(source.updatedBy),
+  };
+}
+
+const AUTO_SYNC_EVERY_MINUTES_OPTIONS = new Set([15, 30, 60, 120]);
+
+function isValidTimeHHmm(value: unknown): value is string {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/u.test(value);
+}
+
+function isValidDateYyyyMmDd(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value);
+}
+
+function normalizeAutoIntInRange(value: unknown, min: number, max: number, fallback: number): number {
+  const parsed = typeof value === 'number' ? value : Number.NaN;
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+    return fallback;
+  }
+
+  return Math.floor(parsed);
+}
+
+export function normalizeAutoSyncConfig(value: unknown): EcusAutoSyncConfig {
+  const source = isRecord(value) ? value : {};
+  const defaults = DEFAULT_ECUS_AUTO_SYNC;
+
+  const everyMinutes =
+    typeof source.everyMinutes === 'number' && AUTO_SYNC_EVERY_MINUTES_OPTIONS.has(source.everyMinutes)
+      ? source.everyMinutes
+      : defaults.everyMinutes;
+
+  let workStart = isValidTimeHHmm(source.workStart) ? source.workStart : defaults.workStart;
+  let workEnd = isValidTimeHHmm(source.workEnd) ? source.workEnd : defaults.workEnd;
+  if (workStart >= workEnd) {
+    workStart = defaults.workStart;
+    workEnd = defaults.workEnd;
+  }
+
+  let workDays: number[] = [];
+  if (Array.isArray(source.workDays)) {
+    const seen = new Set<number>();
+    for (const entry of source.workDays) {
+      if (typeof entry === 'number' && Number.isInteger(entry) && entry >= 1 && entry <= 7 && !seen.has(entry)) {
+        seen.add(entry);
+        workDays.push(entry);
+      }
+    }
+  }
+  if (workDays.length === 0) {
+    workDays = [...defaults.workDays];
+  }
+
+  const nightlyTime =
+    source.nightlyTime === '' || isValidTimeHHmm(source.nightlyTime) ? (source.nightlyTime as string) : defaults.nightlyTime;
+
+  return {
+    everyMinutes,
+    workStart,
+    workEnd,
+    workDays,
+    nightlyTime,
+    dayWindowDays: normalizeAutoIntInRange(source.dayWindowDays, 1, 7, defaults.dayWindowDays),
+    nightWindowDays: normalizeAutoIntInRange(source.nightWindowDays, 1, 31, defaults.nightWindowDays),
+    inventoryMonths: normalizeAutoIntInRange(source.inventoryMonths, 1, 24, defaults.inventoryMonths),
+    lateGraceDays: normalizeAutoIntInRange(source.lateGraceDays, 0, 15, defaults.lateGraceDays),
+    lateTrackingSince:
+      source.lateTrackingSince === '' || isValidDateYyyyMmDd(source.lateTrackingSince)
+        ? (source.lateTrackingSince as string)
+        : defaults.lateTrackingSince,
   };
 }
 
@@ -302,6 +400,9 @@ export function mergeEcusSyncConfig(
       excludeTaxCodes: hasOwn(patch, 'excludeTaxCodes') ? patch.excludeTaxCodes : current.excludeTaxCodes,
       query: hasOwn(patch, 'query') ? patch.query : current.query,
       connection: nextConnection,
+      auto: hasOwn(patch, 'auto')
+        ? { ...current.auto, ...(isRecord(patch.auto) ? patch.auto : {}) }
+        : current.auto,
     },
     options,
   );

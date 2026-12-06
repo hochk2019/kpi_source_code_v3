@@ -304,3 +304,31 @@ Kiem chung:
 - Stack thử (`accept-b1-quiet-import.mjs`, 5/5 PASS): commit batch 6 tờ khai (99900000101-106, MST 0999000051) lần một → `imported 6`; commit lại cùng batch → `imported 0, updated 0, skipped 6`; range ngược → 400 invalid_range; xóa sạch dữ liệu test sau đó (remaining 0). Ghi chú: `declaration_events` trên stack này chỉ ghi cho thao tác tay (manual_patch/delete/restore) chứ không ghi cho import, nên tiêu chí "events không đổi" kiểm chứng qua `updated 0` và count events bằng nhau (0=0) giữa hai lần commit.
 
 **Decision**: bead `cng-s4ca.2` (bug cập nhật giả) đã có sẵn từ trước và chính là việc B1 sửa — đóng bead đó thay vì tạo bead mới. `supersededInBatch`/`validateImportRange` chấp nhận mảng có phần tử null (dòng invalid) — rộng hơn chữ ký minh họa trong design nhưng đúng ngữ nghĩa.
+
+## B2 — Schedule settings and planning (pure) — 2026-12-07
+
+Goal: ham thuan lap lich dong bo tu dong theo design 6.1/6.2 + object `auto` trong cau hinh dong bo.
+
+Da lam:
+- `ecusAutoSyncPlan.ts` moi: KPI_TIME_ZONE, localParts, dueRun (bang 4 luat), nextRunAt (quet tung phut, toi da 8 ngay),
+  inventoryRange, diffInventory, planBackfillRanges, isLate. Khong new Date() trong rong, khong Date.now(), khong node-cron.
+- `ecusAutoSyncState.ts` moi: type AutoSyncState + normalizeAutoSyncState (input la thu gi cung ra empty state;
+  lateArrivals cat con 20, unresolved cat con 200) + emptyAutoSyncState + AUTO_SYNC_STATE_STORAGE_KEY.
+- `ecusSyncConfig.ts`: them type EcusAutoSyncConfig + DEFAULT_ECUS_AUTO_SYNC + normalizeAutoSyncConfig;
+  auto vao createDefault/normalize/merge/format. Merge patch mot truong giu cac truong con lai.
+  workStart >= workEnd thi ca hai ve mac dinh. everyMinutes chi nhan 15/30/60/120.
+
+Verify (chay luc 01:13):
+- `pnpm exec vitest run tests/server-v4/ecusAutoSyncPlan.test.js tests/server-v4/ecusAutoSyncState.test.js tests/server-v4/ecusSyncConfigRequestTimeout.test.js --environment node --maxWorkers=2` -> 86 passed (33 plan + 9 state + 44 config), 0 fail.
+- `pnpm run typecheck:server-v4` -> exit 0.
+- eslint 6 file da sua -> exit 0.
+- `pnpm test:safe:server` -> PASS, 174 file pass 0 fail, 1971 test pass 0 fail 1 skip, 66.4s, log .tmp/test-runs/20261207-011353-server.
+
+Quyet dinh ky thuat tu chon (ghi nho cho B3-B5):
+- diffInventory so MST sau khi trim, KHONG normalizeMst (giu nguyen van so trung chinh xac nhu include/exclude da normalize tu truoc);
+  so to khai luon qua normalizeDeclarationNumber truoc khi so voi `known`.
+- nextRunAt tra chuoi dang `yyyy-mm-ddThh:mm+07:00` (khong giay) dung nhu bang design.
+- Ngay trong dueRun/nextRunAt tinh theo Asia/Ho_Chi_Minh qua Intl, khong thu vien.
+- inventoryRange: tru dung inventoryMonths thang tu thang cua hom nay, lay ngay dau thang do (theo dung van ban design).
+
+Bead: cng-s4ca.7 (da dong). Commit: xem git log.
