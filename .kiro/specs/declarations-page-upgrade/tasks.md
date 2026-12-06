@@ -196,7 +196,7 @@ Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-wor
 
 - Verify: the test file; `pnpm run typecheck:server-v4`; `pnpm test:safe:server`.
 
-### [ ] B4 State store, lock and late marking
+### [x] B4 State store, lock and late marking
 
 - Requirements: R9.3, R10.2, R10.4. Design: 6.4. Difficulty MEDIUM.
 - Files: new `postgresEcusAutoSyncStore.ts`; tests

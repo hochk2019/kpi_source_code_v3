@@ -342,3 +342,18 @@ Verify da chay:
 - pnpm run typecheck:server-v4: exit 0
 - eslint 5 file da sua: exit 0
 - pnpm test:safe:server: PASS, file 175 pass 0 fail, test 1977 pass 0 fail 1 skip, 60,9 s, log .tmp/test-runs/20261207-012422-server
+
+## B4 xong (2026-12-07)
+
+State store, lock va danh dau ve muon (design 6.4). postgresEcusAutoSyncStore.ts moi: readState/writeState qua config_documents key ecus_auto_sync_state_v1; withRunLock dung mot pooled client voi pg_try_advisory_lock(hashtext('kpi_ecus_auto_sync')), unlock trong finally, release client moi truong hop; readKnownNumbers lay declaration_no tu moc from - 31 ngay (ke ca xoa mem, ke ca declared_at NULL) cong so trich tu declaration_events delete.hard (decl-10859201766 va decl-10859201766_a deu cho 10859201766); markLateArrivals chay dung mot cau cua design 6.4, tham so theo thu tu since, grace, trackingSince. Stop-if da kiem: id trong postgresDeclarationsStore dung dang decl- + key, khong vi pham. Module chua duoc noi vao dau (B5 se dung).
+
+Verify da chay:
+- pnpm exec vitest run tests/server-v4/postgresEcusAutoSyncStore.test.js: 7/7 pass
+- pnpm run typecheck:server-v4: exit 0
+- eslint 2 file: exit 0
+- Nghiem thu phase f design 8.2 bang node .cutover/accept-b4-late-marking.mjs: PASS ALL 7/7. Hai dong test da dan vao so:
+
+  row107: declaration_no 99900000107, declared 2026-10-15, created 2026-10-20 10:00 (trong han) -> marked false
+  row108: declaration_no 99900000108, declared 2026-10-15, created 2026-12-05 10:00 (qua han 3/11) -> marked true
+
+  Cau lenh con danh dau dung 5 to khai co san trong stack thu ve muon thang 2026-09 (bang chung cau chay dung tren du lieu that). Don dep: xoa 2 dong test, reset late_arrival_at ve NULL cho 5 dong that (cot moi them nen truoc do trong rong), kiem tra sau don: 0 dong marked, 0 dong test con lai.

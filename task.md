@@ -1,3 +1,11 @@
+## Handoff (2026-12-07, sau B4)
+
+- Done: B4 xong — postgresEcusAutoSyncStore (state/lock/knownNumbers/markLateArrivals); 7 test xanh; nghiem thu phase f PASS 7/7 tren stack thu.
+- Verify: typecheck + eslint exit 0; accept-b4-late-marking.mjs PASS ALL; test:safe:server (se dan log vao commit).
+- Risk: khong co rui ro moi; store chua co noi nao goi (B5 se noi). Da reset late_arrival_at ve NULL tren stack thu.
+- Decision: writeState upsert khong cham updated_by_account_id (khong co actor nguoi); extraction so cung dang decl-(\d+) nen ca id co suffix _a van ra so goc.
+- Next: B5 bo lap lich dong bo tu dong (mot trong bon task kho nhat — doc ky tasks.md truoc).
+
 ## Handoff (2026-12-07, sau B3)
 
 - Done: B3 xong — ECUS_INVENTORY_QUERY (copy nguyen van design 6.3) + fetchDeclarationInventory trong bridge + runner.fetchInventory; 6 test moi xanh.
