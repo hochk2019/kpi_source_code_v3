@@ -124,7 +124,7 @@ Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-wor
 - Verify: the two test files; `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`;
   `pnpm test:safe:server`.
 
-### [ ] A4 Detail and bulk routes
+### [x] A4 Detail and bulk routes
 
 - Requirements: R5, R6.3, R7.2. Design: section 4. Difficulty MEDIUM.
 - Files: extend `declarationPageService.ts` and `declarationPageRoutes.ts`; edit

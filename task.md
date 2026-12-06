@@ -1,4 +1,9 @@
-## Handoff — declarations-page-upgrade A3 xong, dang chay dot thuc thi (epic cng-s4ca, 2026-12-07)
+## Handoff — declarations-page-upgrade A4 xong, dang chay dot thuc thi (epic cng-s4ca, 2026-12-07)
+
+- Done moi nhat: A4 xong — GET /api/v4/declarations/detail (khach xem row+slips, an su kien) va
+  POST /api/v4/declarations/bulk (toi da 500 key/lan, dem changed/unchanged/skippedReviewed/failed,
+  team tu dong theo timeline To doi khi patch nhan_vien khong kem team). 9/9 test xanh,
+  typecheck/lint exit 0, test:safe:server PASS 1893/0 fail tren ma cuoi. Tiep theo: task A5.
 
 - Done: A3 xong — GET /api/v4/declarations/page chay tren ca PostgreSQL (store moi, moi gia tri
   nguoi dung di bang tham so) lan SQLite/in-memory (song sinh A2). Nghiem thu stack thu: 200,

@@ -3,6 +3,9 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { Pool } from 'pg';
 
+import { findSlipOption, slipOptionKeyOf } from '../../../packages/domain/src/slipPoints.js';
+import type { SlipRef } from '../modules/declarations/declarationPageService.js';
+
 import { apiVersionHeaders, notFoundHandler, errorFormatter } from '../middleware/apiContract.js';
 import { resolveServerV4Config, type ServerV4ConfigInput } from '../config/server-v4-config.js';
 import { buildAlertsRouter } from '../modules/alerts/alertsRoutes.js';
@@ -128,6 +131,42 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     config.persistenceMode === 'postgres' && config.postgresUrl
       ? new Pool({ connectionString: config.postgresUrl, max: 4 })
       : undefined;
+  // Design 4.1: cac phieu diem tham chieu so to khai (full hoac 11 so) cho trang chi tiet.
+  // Mot cau SELECT tren kpi_adjustments, moi nhat truoc, toi da 20 phieu.
+  const slipsByDeclaration = declarationsPagePool
+    ? async (numbers: string[]): Promise<SlipRef[]> => {
+        const result = await declarationsPagePool.query(
+          `SELECT id::text AS id,
+                  to_char(month_start, 'YYYY-MM') AS month,
+                  category,
+                  license_code,
+                  staff_name_snapshot AS staff_name,
+                  total_points,
+                  status
+           FROM kpi_adjustments
+           WHERE deleted_at IS NULL AND "references" && $1::text[]
+           ORDER BY month_start DESC, id DESC
+           LIMIT 20`,
+          [numbers],
+        );
+        return result.rows.map((row) => {
+          const category = typeof row.category === 'string' ? row.category : '';
+          const licenseCode = typeof row.license_code === 'string' ? row.license_code : undefined;
+          const optionKey = slipOptionKeyOf(category, licenseCode);
+          const option = optionKey ? findSlipOption(optionKey) : null;
+          const rawPoints = row.total_points;
+          const points = rawPoints === null || rawPoints === undefined ? null : Number(rawPoints);
+          return {
+            id: typeof row.id === 'string' ? row.id : '',
+            month: typeof row.month === 'string' ? row.month : '',
+            staffName: typeof row.staff_name === 'string' ? row.staff_name : '',
+            label: option?.fullLabel ?? category,
+            points: points !== null && Number.isFinite(points) ? points : null,
+            status: typeof row.status === 'string' ? row.status : '',
+          };
+        });
+      }
+    : undefined;
   const alertsRuntime = options.alerts ?? createAlertsRuntime();
   const backupAdmin =
     options.backup ??
@@ -347,6 +386,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
               ? { licenseReconcileStore: persistence.licenseReconcileStore, kpiRulesReader: persistence.kpiRulesReader }
               : {}),
             ...(declarationsPagePool ? { pool: declarationsPagePool } : {}),
+            ...(slipsByDeclaration ? { slipsByDeclaration } : {}),
           },
         ),
       );

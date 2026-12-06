@@ -32,7 +32,7 @@ import type { DeclarationsImportJobStore } from './declarationsImportJobStore.js
 import type { SyncActivityLogStore } from './ecusSyncActivityLog.js';
 import { createImportAssigneeLookup } from './importAssigneeLookup.js';
 import { createImportLicenseRules } from './importLicenseRules.js';
-import { createDeclarationPageService } from './declarationPageService.js';
+import { createDeclarationPageService, createTeamResolverLoader, type SlipRef } from './declarationPageService.js';
 import { registerDeclarationPageRoutes } from './declarationPageRoutes.js';
 import { createPostgresDeclarationPageStore } from './postgresDeclarationPageStore.js';
 import { registerLicenseReconcileRoutes } from './licenseReconcileRoutes.js';
@@ -156,6 +156,8 @@ export function buildDeclarationsRouter(
     kpiRulesReader?: KpiRulesAsyncReader;
     /** Pool PostgreSQL cho trang danh sach moi (design 3.3); khong co thi /page dung ban song sinh trong bo nho. */
     pool?: Pick<Pool, 'query'>;
+    /** Cac phieu diem tham chieu so to khai cho trang chi tiet (design 4.1); vang mat thi slips = []. */
+    slipsByDeclaration?: (numbers: string[]) => Promise<SlipRef[]>;
   } = {},
 ): Router {
   const router = express.Router();
@@ -278,6 +280,12 @@ export function buildDeclarationsRouter(
     store: options.pool ? createPostgresDeclarationPageStore(options.pool) : undefined,
     readAllRows: () => repository.listDeclarations(),
     licenseRules: importLicenseRules,
+    // Design 4.1/4.2: chi tiet va sua hang loat dung chung repository va service cua module.
+    findByKey: (key) => repository.readDeclarationByIdentifier(key),
+    listEvents: async (key) => (await service.listDeclarationEvents(key, { limit: 50 })).items,
+    patchDeclaration: (actor, key, patch) => service.patchDeclaration(actor, key, patch),
+    createTeamResolver: options.teamsReader ? createTeamResolverLoader(options.teamsReader) : undefined,
+    slipsByDeclaration: options.slipsByDeclaration,
   });
   registerDeclarationPageRoutes(router, { service: declarationPageService, authStore });
   router.get('/:declarationId/events', (req, res) => void controller.listEvents(req, res));
