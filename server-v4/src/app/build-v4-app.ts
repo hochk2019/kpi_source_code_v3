@@ -30,6 +30,11 @@ import {
 } from '../modules/filter-presets/filterPresetsRoutes.js';
 import { createFilterPresetsRuntime } from '../modules/filter-presets/filterPresetsRuntime.js';
 import type { EcusSqlHealthCheck } from '../modules/declarations/declarationsEcusSyncService.js';
+import {
+  shouldStartAutoSyncTicker,
+  startAutoSyncTicker,
+  type EcusAutoSyncService,
+} from '../modules/declarations/ecusAutoSyncService.js';
 import type { CoDiscrepancyRunner } from '../modules/declarations/ecusCoDiscrepancyRunner.js';
 import type { DeclarationsImportJobStore } from '../modules/declarations/declarationsImportJobStore.js';
 import { buildHqAgenciesRouter } from '../modules/hq-agencies/hqAgenciesRoutes.js';
@@ -206,7 +211,12 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   app.use(express.json());
   app.use(createCsrfProtection());
   app.use(apiVersionHeaders);
+  // Dong bo ECUS tu dong (design 6.5): router declarations gan service vao ref nay luc build;
+  // ticker khoi dong sau vong lap module, dung lai khi dispose.
+  const ecusAutoSyncServiceOut: { current: EcusAutoSyncService | undefined } = { current: undefined };
+  let autoSyncTicker: { stop: () => void } | undefined;
   app.locals.runtimePersistenceDispose = async () => {
+    autoSyncTicker?.stop();
     await alertsRuntime.dispose?.();
     await persistence.dispose();
     await backupAdmin.dispose?.();
@@ -387,6 +397,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
               : {}),
             ...(declarationsPagePool ? { pool: declarationsPagePool } : {}),
             ...(slipsByDeclaration ? { slipsByDeclaration } : {}),
+            autoSyncServiceOut: ecusAutoSyncServiceOut,
           },
         ),
       );
@@ -437,6 +448,12 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     }
 
     app.use(domainModule.basePath, buildDefaultModuleRouter(domainModule));
+  }
+
+  // Design 6.5: khoi dong dong ho bam gio cua dong bo tu dong — tru khi KPI_ECUS_AUTO_SYNC=off
+  // (test va script nghiem thu). Ticker tu no vo hai khi cau hinh dong bo dang tat (mac dinh).
+  if (ecusAutoSyncServiceOut.current && shouldStartAutoSyncTicker(process.env)) {
+    autoSyncTicker = startAutoSyncTicker(ecusAutoSyncServiceOut.current);
   }
 
   // --- API Contract: 404 catch-all and error formatter (must be last) ---

@@ -369,3 +369,52 @@ Da co san tu B2-B4: ecusAutoSyncPlan.ts (KPI_TIME_ZONE, dueRun, nextRunAt, inven
 Buoc tiep: doc design 6.5 + 6.6 nguyen van (trich ra file UTF-8 nhu thuong le), doc declarationsImportJobService.ts hien co, roi viet test truoc theo TDD.
 
 Tien do tong: A1 c60b2be, A2 f653185, A3 dab7895, A4 77e6929, B1 447eb0f, B2 3347547, B3 c43098a, B4 6853a1a — tat ca da commit, cay ma sach. Con lai theo Order: B5, roi nhom C (trinh duyet), roi D1. D2/D3 khong phai viec cua model nay.
+
+## B5 — service + ticker + routes dong bo ECUS tu dong (xong 2026-12-07)
+
+**Muc tieu**: bo may chay ngam doc ECUS theo lich va nhap to khai khong can ai bam tay, cong voi
+dong ho bam gio va cua API `/api/v4/declarations/sync` (design 6.5 va 6.6).
+
+**Da lam**
+- `declarationsImportJobService.ts`: them `createCommitJobAndWait` — dung job commit roi chay
+  ngay trong tien trinh, cho xong va doc lai trang thai job (tai dung nguyen `buildCommitJobRecord`
+  va `runCommitJob`, khong doi loi di cu cua `createCommitJob` / worker).
+- `ecusAutoSyncService.ts` (moi): service ghep cac manh B2-B4 — `planInputs`/`decidePlan`/`dueRun`
+  (logic thoi gian thuan), `PostgresEcusAutoSyncStore` (state, khoa chay, so da biet, danh dau ve
+  muon), runner ECUS, `createCommitJobAndWait`. Mot luot `run`: khoa chay (409 neu ban), quet kho
+  truoc de biet "unresolved", keo inventory ECUS, quyet dinh defer/backfill theo bang 6.2, commit
+  tung thang trong cua so, danh dau ve muon theo cau lenh nguyen van cua design 6.4, ghi nhat ky
+  vao state. Mot luot loi KHONG bao gio lam sap server hay dung lich: moi loi duoc bat, tang
+  `consecutiveFailures`, ghi `lastError`, lich tiep tuc.
+- Ticker `startEcusAutoSyncTicker`: timer unref, tick mac dinh 60s, goi `scanLate` ngay ca khi
+  `enabled=false` (sau 30 phut — hanh vi dung thiet ke 6.5, da ghi quyet dinh o duoi).
+- `ecusAutoSyncRoutes.ts` (moi): 4 route theo nguyen van design 6.6 — GET /status (cong khai
+  phan nen, truong rieng tu chi khi co quyen ECUS), POST /run (actor giong ecus-commit, 202
+  khong cho, 409 `sync_busy` voi cau nguyen van "Dang co mot luot dong bo chay. Cho luot nay
+  xong roi thu lai."), GET /inbox, POST /inbox/ack.
+- Wiring: `declarationsRoutes.ts` tao service khi co `postgresMode + pool + autoSyncServiceOut`;
+  `build-v4-app.ts` khoi dong ticker sau vong lap module, dispose ticker cung app. Kieu pool mo
+  rong them `connect` (khoa chay can client rieng); nguon cung duy nhat la pg Pool that nen khong
+  ai vo.
+
+**Kiem chung (dan nguyen van ket qua lenh Verify)**
+- `pnpm exec vitest run tests/server-v4/ecusAutoSyncService.test.js tests/server-v4/ecusAutoSyncRoutes.test.js tests/server-v4/declarationsImportJobStepProgress.test.js` — Test Files 3 passed (3), Tests 51 passed (51).
+- `pnpm run typecheck:server-v4` — exit 0.
+- `pnpm exec eslint <8 file cua B5>` — exit 0.
+- `pnpm test:safe:server` — PASS | file 178 pass, 0 fail | test 2030 pass, 0 fail, 1 skip | 61.4 s.
+- Nghiem thu stack test (`node .cutover/accept-b5-autosync-status.mjs`) — PASS ALL 10/10:
+  - guest: `{"ok":true,"supported":true,"enabled":false,"running":false,"health":"off","lastSuccessAt":"","lastAttemptAt":"","nextRunAt":null}` — khong co `lastError`.
+  - admin: cung `enabled:false, health:"off"`, them `lastError`, `consecutiveFailures`, `lastInventory`, `unresolved:[]`, `lateArrivals:[]`.
+  - Khong tao du lieu nao (chi doc), khong goi ECUS that, khong bat cong tac dong bo.
+
+**Quyet dinh tu chon**
+- `scanLate` chay sau 30 phut ke ca khi `enabled=false`: dung thiet ke 6.5 (chu ky quet muon doc
+  lap voi cong tac bat/tat). No chi danh dau `late_arrival_at` trong DB minh va ghi state, khong
+  goi ECUS. Da dong gop them 5 to khai that trong stack thu duoc danh dau muon tu B4 — dung luat.
+- Ticker chay trong stack thu nhung `enabled` mac dinh false nen khong bao gio goi ECUS that;
+  vong tick chi doc config+state moi 60s.
+- `autoSyncServiceOut` la tham so tuy chon de route-test mount khong can app day du.
+
+**Bead**: cng-s4ca.10 (B5) va cng-s4ca.1 (bug goc "v4 khong co bo lap lich dong bo ECUS tu dong"
+— chinh la thu B5 lam nen) dong cung luc.
+

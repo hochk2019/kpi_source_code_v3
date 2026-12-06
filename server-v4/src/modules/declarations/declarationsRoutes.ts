@@ -35,6 +35,9 @@ import { createImportLicenseRules } from './importLicenseRules.js';
 import { createDeclarationPageService, createTeamResolverLoader, type SlipRef } from './declarationPageService.js';
 import { registerDeclarationPageRoutes } from './declarationPageRoutes.js';
 import { createPostgresDeclarationPageStore } from './postgresDeclarationPageStore.js';
+import { PostgresEcusAutoSyncStore } from './postgresEcusAutoSyncStore.js';
+import { EcusAutoSyncService } from './ecusAutoSyncService.js';
+import { registerEcusAutoSyncRoutes } from './ecusAutoSyncRoutes.js';
 import { registerLicenseReconcileRoutes } from './licenseReconcileRoutes.js';
 import { LicenseReconcileService, type LicenseReconcileStore } from './licenseReconcileService.js';
 import type { KpiRulesAsyncReader } from '../kpi-rules/kpiRulesAsyncReader.js';
@@ -154,10 +157,12 @@ export function buildDeclarationsRouter(
     teamsReader?: TeamRosterAsyncReader;
     licenseReconcileStore?: LicenseReconcileStore;
     kpiRulesReader?: KpiRulesAsyncReader;
-    /** Pool PostgreSQL cho trang danh sach moi (design 3.3); khong co thi /page dung ban song sinh trong bo nho. */
-    pool?: Pick<Pool, 'query'>;
+    /** Pool PostgreSQL cho trang danh sach moi (design 3.3); khong co thi /page dung ban song sinh trong bo nho. Can ca connect cho khoa chay cua dong bo tu dong (design 6.4). */
+    pool?: Pick<Pool, 'query' | 'connect'>;
     /** Cac phieu diem tham chieu so to khai cho trang chi tiet (design 4.1); vang mat thi slips = []. */
     slipsByDeclaration?: (numbers: string[]) => Promise<SlipRef[]>;
+    /** Ngo ra cho build-v4-app: router gan service dong bo tu dong vao day luc build (design 6.5) — chi khi co pool PostgreSQL. */
+    autoSyncServiceOut?: { current: EcusAutoSyncService | undefined };
   } = {},
 ): Router {
   const router = express.Router();
@@ -203,6 +208,20 @@ export function buildDeclarationsRouter(
     licenseReconcileService,
   );
   const importJobService = new DeclarationsImportJobService(importService, options.jobStore, options.activityLogStore);
+  // Dong bo ECUS tu dong (design 6.5): chi co khi pool PostgreSQL hien dien; runner ECUS that khong bao gio
+  // bi goi tru khi lich bat trong cau hinh (mac dinh tat).
+  const autoSyncService = options.pool
+    ? new EcusAutoSyncService({
+        store: new PostgresEcusAutoSyncStore(options.pool),
+        jobService: importJobService,
+        runner: ecusFetchRunner,
+        readConfig: () => store.readEcusSyncConfig(),
+        writeConfig: (config) => store.writeEcusSyncConfig(config, 'auto-sync'),
+      })
+    : undefined;
+  if (options.autoSyncServiceOut) {
+    options.autoSyncServiceOut.current = autoSyncService;
+  }
   const fileImportService = new DeclarationsFileImportService(importService, store, importJobService, mstDiscovery, licenseReconcileService);
   const alertsService = new DeclarationsAlertsService(repository, store);
   const coMonitoringService = new DeclarationsCoMonitoringService(
@@ -288,6 +307,8 @@ export function buildDeclarationsRouter(
     slipsByDeclaration: options.slipsByDeclaration,
   });
   registerDeclarationPageRoutes(router, { service: declarationPageService, authStore });
+  // Dong bo tu dong (design 6.6): dang ky truoc cac route co :declarationId de "sync" khong bi doc thanh id.
+  registerEcusAutoSyncRoutes(router, { service: autoSyncService, authStore });
   router.get('/:declarationId/events', (req, res) => void controller.listEvents(req, res));
   router.patch('/:declarationId', validateBody(declarationPatchSchema), (req, res) => void controller.update(req, res));
 

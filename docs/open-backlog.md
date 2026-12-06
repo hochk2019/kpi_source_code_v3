@@ -164,7 +164,6 @@ Current highest-priority ready items:
 - `cng-9tac` - ap dung migration 013-015 (duong luu Diem KPI +/-, Quy tac KPI, Gan MST) o moi moi truong
 - `cng-bi6i` - ap dung migration 020 va deploy ban To doi moi o moi truong that (go-live team-roster-upgrade; moi ap o DB test `kpi_cutover`)
 - `cng-s4ca` - epic spec `.kiro/specs/declarations-page-upgrade/` (nang cap trang To khai + dong bo ECUS; dot 1 viet xong 2026-12-06 voi 19 task A1-D1 + nghiem thu D2-D3, chua thuc thi; dot 2 la spec ecus-operator-attribution; giai quyet `cng-1wzd` va `cng-ubvz`)
-- `cng-s4ca.1` - P1: v4 khong co bo lap lich dong bo ECUS tu dong (cong tac "Bat dong bo dinh ky" khong chay gi; chan go-live v4)
 - `cng-1wzd` - toc do trang To khai: mo trang tai toan bo to khai (decl_rows_v1 ~769 KB tren DB test) 2 lan; se duoc giai quyet trong spec `cng-s4ca`
 - `cng-vz4r` - toc do Bao cao KPI: mo trang goi /api/v4/reporting/view 7 lan lien tiep
 

@@ -136,3 +136,46 @@ describe('DeclarationsImportJobService step/progress tracking', () => {
     });
   });
 });
+
+describe('createCommitJobAndWait (design 6.5)', () => {
+  let store;
+  let importService;
+  let service;
+
+  beforeEach(() => {
+    store = createInMemoryJobStore();
+    importService = createMockImportService();
+    service = new DeclarationsImportJobService(importService, store);
+  });
+
+  it('resolves only after the job is completed and returns the stored job', async () => {
+    const job = await service.createCommitJobAndWait(actor, payload);
+
+    expect(job.status).toBe('completed');
+    expect(job.result).toEqual({ imported: 5, skipped: 0, errors: 0 });
+    expect(job.finishedAt).toEqual(expect.any(String));
+
+    const stored = await store.readJob(job.id);
+    expect(stored?.status).toBe('completed');
+  });
+
+  it('returns the failed job with the error message when the import throws', async () => {
+    const failingService = createFailingImportService(new Error('timeout'));
+    service = new DeclarationsImportJobService(failingService, store);
+
+    const job = await service.createCommitJobAndWait(actor, payload);
+
+    expect(job.status).toBe('failed');
+    expect(job.error?.message).toBe('timeout');
+  });
+
+  it('passes the actor and normalized payload to commitEcusImport', async () => {
+    await service.createCommitJobAndWait(actor, payload);
+
+    expect(importService.commitEcusImport).toHaveBeenCalledTimes(1);
+    const [calledActor, calledPayload] = importService.commitEcusImport.mock.calls[0];
+    expect(calledActor).toBe(actor);
+    expect(calledPayload.rangeInput).toEqual({ from: '2024-01-01', to: '2024-01-31' });
+    expect(calledPayload.reason).toBe('test');
+  });
+});

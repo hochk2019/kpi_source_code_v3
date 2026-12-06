@@ -217,7 +217,7 @@ Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-wor
   marked (paste the rows; delete them).
 - Verify: the test file; typecheck; lint.
 
-### [ ] B5 Service, ticker and routes
+### [x] B5 Service, ticker and routes
 
 - Requirements: R9, R10, R11, R7.3. Design: 6.5, 6.6. Difficulty HIGH.
 - Files: new `ecusAutoSyncService.ts`, `ecusAutoSyncRoutes.ts`; edit

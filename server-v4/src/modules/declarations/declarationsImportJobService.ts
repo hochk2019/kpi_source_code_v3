@@ -77,6 +77,38 @@ export type RecordFileImportJobInput = {
 
 const LIST_FOR_ACTOR_FETCH_LIMIT = 200;
 
+function buildCommitJobRecord(
+  actor: DeclarationActor,
+  normalizedPayload: ReturnType<typeof normalizeCommitPayload>,
+): StoredImportJob {
+  const now = new Date().toISOString();
+  const normalizedRange = {
+    from: normalizedPayload.rangeInput?.from ?? '',
+    to: normalizedPayload.rangeInput?.to ?? '',
+  };
+  return {
+    id: `ecus-sync-job-${randomUUID()}`,
+    source: 'ecus',
+    fileName: null,
+    rowCount: null,
+    status: 'queued',
+    actor: actor.username || 'ecus-bridge-service',
+    reason: normalizedPayload.reason ?? 'manual',
+    from: normalizedRange.from,
+    to: normalizedRange.to,
+    includeTaxCodes: normalizedPayload.includeTaxCodes ?? [],
+    excludeTaxCodes: normalizedPayload.excludeTaxCodes ?? [],
+    createdAt: now,
+    updatedAt: now,
+    startedAt: null,
+    finishedAt: null,
+    result: null,
+    error: null,
+    ownerUsername: actor.username || '',
+    commitPayload: normalizedPayload as unknown as Record<string, unknown>,
+  };
+}
+
 export class DeclarationsImportJobService {
   constructor(
     private readonly importService: DeclarationsImportService,
@@ -88,37 +120,29 @@ export class DeclarationsImportJobService {
     actor: DeclarationActor,
     payload: DeclarationsImportCommitRequest,
   ): Promise<DeclarationsImportJobRecord> {
-    const now = new Date().toISOString();
     const normalizedPayload = normalizeCommitPayload(payload);
-    const normalizedRange = {
-      from: normalizedPayload.rangeInput?.from ?? '',
-      to: normalizedPayload.rangeInput?.to ?? '',
-    };
-    const job: StoredImportJob = {
-      id: `ecus-sync-job-${randomUUID()}`,
-      source: 'ecus',
-      fileName: null,
-      rowCount: null,
-      status: 'queued',
-      actor: actor.username || 'ecus-bridge-service',
-      reason: normalizedPayload.reason ?? 'manual',
-      from: normalizedRange.from,
-      to: normalizedRange.to,
-      includeTaxCodes: normalizedPayload.includeTaxCodes ?? [],
-      excludeTaxCodes: normalizedPayload.excludeTaxCodes ?? [],
-      createdAt: now,
-      updatedAt: now,
-      startedAt: null,
-      finishedAt: null,
-      result: null,
-      error: null,
-      ownerUsername: actor.username || '',
-      commitPayload: normalizedPayload as unknown as Record<string, unknown>,
-    };
+    const job = buildCommitJobRecord(actor, normalizedPayload);
 
     await this.writeJob(job);
     void this.runCommitJob(job.id, actor, normalizedPayload);
     return toPublicJob(job);
+  }
+
+  /**
+   * Thân của createCommitJob nhưng chờ runCommitJob chạy xong rồi đọc lại job đã lưu
+   * (design 6.5 — bộ đồng bộ tự động cần biết kết quả ngay trong cùng lượt).
+   */
+  async createCommitJobAndWait(
+    actor: DeclarationActor,
+    payload: DeclarationsImportCommitRequest,
+  ): Promise<DeclarationsImportJobRecord> {
+    const normalizedPayload = normalizeCommitPayload(payload);
+    const job = buildCommitJobRecord(actor, normalizedPayload);
+
+    await this.writeJob(job);
+    await this.runCommitJob(job.id, actor, normalizedPayload);
+    const stored = await this.store?.readJob(job.id);
+    return toPublicJob(stored ?? job);
   }
 
   async readJob(actor: DeclarationActor, jobId: string): Promise<DeclarationsImportJobRecord | null> {

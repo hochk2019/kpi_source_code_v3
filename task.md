@@ -6,6 +6,14 @@
 - Decision: writeState upsert khong cham updated_by_account_id (khong co actor nguoi); extraction so cung dang decl-(\d+) nen ca id co suffix _a van ra so goc.
 - Next: B5 bo lap lich dong bo tu dong (mot trong bon task kho nhat — doc ky tasks.md truoc).
 
+## Handoff 2026-12-07 (sau B5)
+
+- Done: B5 — service + ticker + routes dong bo ECUS tu dong. 51/51 test B5 xanh, test:safe:server PASS 2030/0 do, nghiem thu stack PASS ALL 10/10 (khach va admin deu thay enabled:false, health:'off'). Commit cuc bo, KHONG push.
+- Verify: typecheck:server-v4 exit 0; eslint exit 0; node .cutover/accept-b5-autosync-status.mjs PASS ALL.
+- Risk: scanLate danh dau late_arrival_at sau 30 phut ke ca khi dong bo tat (dung thiet ke 6.5, da ghi so). Ticker trong stack thu khong bao gio goi ECUS vi enabled=false.
+- Decision: kieu pool cua declarationsRoutes mo rong them connect cho khoa chay; nguon cung duy nhat la pg Pool that.
+- Next: task C1 (nhom C — trinh duyet). Doc design muc 7.x va mockup.html truoc khi viet code.
+
 ## Handoff (2026-12-07, sau B3)
 
 - Done: B3 xong — ECUS_INVENTORY_QUERY (copy nguyen van design 6.3) + fetchDeclarationInventory trong bridge + runner.fetchInventory; 6 test moi xanh.
