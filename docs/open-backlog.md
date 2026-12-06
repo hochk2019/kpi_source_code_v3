@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-12-05 (DONG epic cng-ojm6 — spec kpi-adjustments-upgrade hoan thanh D2+D3, ui-refresh-2026 task 3.6 da tick; follow-up mo cng-ojm6.19 P3 tach SlipFormPanel, cng-1v67 P3 shell 403 console noise; cng-bi6i go-live migration 020 van mo)
+Last reconciled: 2026-12-06 (spec declarations-page-upgrade dot 1 viet xong, chua thuc thi; spec ecus-operator-attribution thanh dot 2 voi amendment-2026-12-06; mo cng-s4ca.1 P1 v4 khong co dong bo ECUS tu dong va cng-s4ca.2 P2 dong bo lap lai cap nhat gia; cng-1wzd duoc giai quyet trong cng-s4ca; epic cng-ojm6 da dong 2026-12-05)
 
 This file is the canonical source of truth for unfinished work in this repo.
 
@@ -163,7 +163,10 @@ Current highest-priority ready items:
 - `cng-0jr.7` - ap dung migration 012 (declaration_events bo FK) o moi moi truong
 - `cng-9tac` - ap dung migration 013-015 (duong luu Diem KPI +/-, Quy tac KPI, Gan MST) o moi moi truong
 - `cng-bi6i` - ap dung migration 020 va deploy ban To doi moi o moi truong that (go-live team-roster-upgrade; moi ap o DB test `kpi_cutover`)
-- `cng-1wzd` - toc do trang To khai: mo trang tai toan bo to khai (decl_rows_v1 ~769 KB tren DB test) 2 lan
+- `cng-s4ca` - epic spec `.kiro/specs/declarations-page-upgrade/` (nang cap trang To khai + dong bo ECUS; dot 1 viet xong 2026-12-06 voi 19 task A1-D1 + nghiem thu D2-D3, chua thuc thi; dot 2 la spec ecus-operator-attribution; giai quyet `cng-1wzd` va `cng-ubvz`)
+- `cng-s4ca.1` - P1: v4 khong co bo lap lich dong bo ECUS tu dong (cong tac "Bat dong bo dinh ky" khong chay gi; chan go-live v4)
+- `cng-s4ca.2` - P2: dong bo ECUS lap lai bao cap nhat gia 26-31% to khai moi lan chay
+- `cng-1wzd` - toc do trang To khai: mo trang tai toan bo to khai (decl_rows_v1 ~769 KB tren DB test) 2 lan; se duoc giai quyet trong spec `cng-s4ca`
 - `cng-vz4r` - toc do Bao cao KPI: mo trang goi /api/v4/reporting/view 7 lan lien tiep
 
 ## Frontend Modernization Shell/State

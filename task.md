@@ -1,3 +1,19 @@
+## Handoff — spec declarations-page-upgrade VIET XONG dot 1 + amendment dot 2 (epic cng-s4ca, 2026-12-06)
+
+- Done: Lan chot L1-L6 (bang chi xem + khung chi tiet + sua hang loat; lich 30 phut gio lam + luot dem 7 ngay; 2 dot; tinh nang them; to khai XML ve muon tu phat hien; MST nhieu nguoi tu chia). Dieu tra ECUS lan 2 (chi doc): id to khai la identity nen to XML nhap muon co id moi; 2107/3000 to XML ve sang thang khac; kiem ke 13 thang 36463 dong chi 0.16s; MST 2300861878 tach duoc 100% theo may HABE/MSHANH; MRONE va SERVER la may chung. Da viet requirements/design/tasks/mockup/handoff-prompt cho .kiro/specs/declarations-page-upgrade (19 task A1-D1 cho model thuc thi, D2-D3 nghiem thu) va amendment-2026-12-06.md + handoff-prompt.md cho .kiro/specs/ecus-operator-attribution (dot 2).
+- Verify: mockup mo bang Playwright o 1440 va 390, 0 loi script, khong cuon ngang; cau truy van kiem ke da chay that tren ECUS; pnpm bd:check OK. Chua chay: view SQL cua dot 2 (task A0 se thu trong transaction rollback).
+- Risk: mac dinh D1-D4 do nguoi viet spec chon thay Lan (to ve muon van tinh vao thang dang ky, chi gan co va bao chuong; chot thang sau 3 ngay; bo che do the, cot dong bang, chon cot). He thong thu noi ECUS that nen model thuc thi bi cam goi dong bo va cam bat lich (luat 5 cua tasks.md).
+- Decision: dot 1 = toc do + danh sach moi + dong bo tu dong + to ve muon; dot 2 = nguoi lam thuc te + may chung + MST nhieu nguoi; bo lap lich chay trong server-v4 bang ticker 1 phut + ham thuan, khong dung node-cron; phat hien thieu bang kiem ke so to khai roi goi lai fetch theo ngay san co.
+- Next: Lan xem mockup.html va xac nhan D1-D4 -> dan Prompt 1 trong .kiro/specs/declarations-page-upgrade/handoff-prompt.md cho model thuc thi (bat dau task A1). Chua commit gi; test stack dang chay API 5001, UI 4180.
+
+## Handoff — khao sat trang To khai + dong bo ECUS, CHUA viet spec (epic cng-s4ca, 2026-12-06)
+
+- Done: khao sat de viet spec declarations-page-upgrade theo yeu cau Lan (nang cap toan dien trang To khai, toc do, thu tai trang va dong bo ECUS tay + tu dong, gop spec ecus-operator-attribution cng-ubvz). Do tren test stack va tren DB nhap kpi_loadtest (da xoa): trang tai toan bo to khai ve trinh duyet — 375 to 1.1s/0.8MiB, 7895 to that 2.6s/16.5MiB, 32000 to 7.8s/65.7MiB/468MB RAM. Dong bo ECUS that (chi doc): xem truoc 1-90 ngay 8.0-9.4s khong loi; ghi 90 ngay 8103 to 21s; hai lenh cung luc khong trung. Khong sua ma nguon.
+- Verify: so lieu va bang chung trong .kiro/specs/declarations-page-upgrade/progress.md; anh hien trang .tmp/declarations-baseline/before-*.png; script trong .cutover/ (measure-declarations-*.mjs, loadtest-ecus.mjs, probe-ecus-*.mjs, probe-sync-flipflop.mjs).
+- Risk: F1 (bead cng-s4ca.1 P1) v4 KHONG co bo lap lich dong bo tu dong — cong tac "Bat dong bo dinh ky" luu duoc nhung khong chay; chan go-live v4. F2 (bead cng-s4ca.2 P2) dong bo lap lai bao cap nhat gia 26-31% to khai moi lan va ghi ~1900 event/lan.
+- Decision: de xuat huong moi (danh sach doc theo trang tu may chu, bang gon + panel phai + sua hang loat, bo lap lich trong server-v4, gop nguoi lam thuc te). Cho Lan tra loi 4 cau: cach sua dong, tan suat dong bo, chia dot giao viec, tinh nang them.
+- Next: Lan tra loi -> viet mockup.html + requirements/design/tasks + handoff-prompt cho spec declarations-page-upgrade, cap nhat ecus-operator-attribution (gop hoac danh so lai migration 021). Test stack dang chay: API 5001, UI 4180; DB thu nguyen 375 to, lich dong bo da tra ve tat.
+
 ## Handoff — spec kpi-adjustments-upgrade HOAN THANH D2+D3 (epic cng-ojm6, 2026-12-05)
 
 - Done: nghiem thu cuoi spec "Diem cong tru" moi. D3 review 27 commit: 4 loi major (F1 go het to khai khi sua phieu, F2 popstate, F3 cuon ngang 390px, F4 chua do duoc kich thuoc trang) + 8 loi minor da sua kem test hoi quy; F8 tach file hoan bead cng-ojm6.19 P3. D2 browser acceptance script moi `.cutover/accept-point-slips-ui.mjs` (128 kiem chung, 3 vai tro, ma tran viewport). Dot giao dien rieng truoc do (commit ca72de2): khung bang + hover dong + nen the con dong bo toan he thong theo phan hoi cua Lan.
@@ -947,11 +963,11 @@
 
 ## Active Slice
 
--- Bead: cng-sr1.6 (P2) — server-entrypoint-retirement, item uu tien cao nhat trong backlog; chua bat tay, CHO LAN chon huong tiep theo (spec kpi-adjustments-upgrade epic cng-ojm6 DA DONG 05/12/2026 sau khi xong D2+D3)
--- Title: ui-refresh-2026 — task 3.6 Diem cong tru da xong; tiep theo co the la 3.7 (Suc khoe du lieu + Quan tri)
--- Status: kpi-adjustments-upgrade xong A1-D3. Go-live cho Lan: bead cng-bi6i (ap migration 020, deploy). Follow-up mo khong chan: cng-ojm6.19 P3, cng-1v67 P3, cng-c4cq P2.
--- Last updated: 2026-12-05 (D2+D3 xong)
--- Handoff: ban giao day du o .kiro/specs/kpi-adjustments-upgrade/progress.md muc D2+D3 tren cung (gates, so lieu do tren build cuoi, go-live notes design muc 8, danh sach follow-up). Stack test dang chay: API 5001 (dist build cuoi), UI 4180 (vite preview production build cuoi).
+-- Bead: cng-s4ca (P2) — spec declarations-page-upgrade (nang cap trang To khai + dong bo ECUS): spec dot 1 VIET XONG 2026-12-06, chua bat dau thuc thi; cho Lan xem mockup roi giao Prompt 1
+-- Title: nang cap trang To khai truoc khi lam ui-refresh-2026 task 3.7 (Lan yeu cau 2026-12-06)
+-- Status: da viet requirements/design/tasks/mockup/handoff-prompt dot 1 va amendment dot 2 (ecus-operator-attribution, epic cng-ubvz). Loi can sua trong dot 1: cng-s4ca.1 (v4 khong co dong bo tu dong, chan go-live), cng-s4ca.2 (cap nhat gia), cng-1wzd (toc do).
+-- Last updated: 2026-12-06 (spec viet xong)
+-- Handoff: .kiro/specs/declarations-page-upgrade/progress.md muc "Spec written" + handoff-prompt.md (Prompt 1 thuc thi A1-D1, Prompt 2 nghiem thu D2-D3). Dot 2: .kiro/specs/ecus-operator-attribution/amendment-2026-12-06.md. Stack test dang chay: API 5001, UI 4180; KHONG goi dong bo ECUS tren stack test (noi ECUS that).
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
 

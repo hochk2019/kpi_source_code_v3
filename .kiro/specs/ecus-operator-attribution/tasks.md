@@ -1,8 +1,12 @@
 # Tasks: who really made a declaration
 
-> **Status 2026-12-01: WRITTEN, not started.** Epic bead `cng-ubvz`. Start only after spec
-> `.kiro/specs/kpi-reconcile-and-rules/` is finished (both touch the declarations reader, the
-> import service, `declSearch.js` and the list; doing them at the same time causes conflicts).
+> **Status 2026-12-06: this spec is RUN 2 of the upgrade of "Tờ khai". Not started. Do not
+> start before `amendment-2026-12-06.md` has been merged (task A0 there).** Epic bead
+> `cng-ubvz`. Run 1 is `.kiro/specs/declarations-page-upgrade/`; this spec starts only after its
+> task D3. Until A0 is done, `amendment-2026-12-06.md` wins over this file, `requirements.md` and
+> `design.md` wherever they differ (new rules for shared machines and MSTs worked by several
+> people, migration number 022, the list of run 1 instead of `src/components/dataImporter/`).
+> Prompt for the executing model: `handoff-prompt.md`.
 
 Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-workflow/SKILL.md`,
 `requirements.md`, `design.md`, `progress.md`, then the task. For tasks of group D also read

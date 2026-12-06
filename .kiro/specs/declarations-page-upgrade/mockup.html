@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản mẫu: trang Tờ khai mới</title>
+<style>
+  :root { --bg:#eef1f6; --surface:#fff; --muted:#f3f5f9; --border:#d9dee8; --text:#16202e; --text2:#55627a;
+    --accent:#d98a00; --accent-soft:#fff3d6; --rail:#102a45; --ok:#0f7a4f; --warn:#a15c00; --bad:#b3261e; --info:#1c5fb8; --hover:#e8eef8; }
+  [data-theme="dark"] { --bg:#0e1622; --surface:#152233; --muted:#1b2b40; --border:#2a3c55; --text:#e6edf7; --text2:#9fb0c8;
+    --accent:#f2b23a; --accent-soft:#3a2c0c; --rail:#0a1a2c; --ok:#58d39b; --warn:#f2b23a; --bad:#ff8a80; --info:#8ab8ff; --hover:#1f3350; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  button, select, input { font:inherit; color:inherit; }
+  .mock-bar { background:#222b38; color:#fff; padding:6px 12px; font-size:12px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .mock-bar select, .mock-bar button { background:#374357; color:#fff; border:0; border-radius:6px; padding:4px 8px; }
+  .app { display:grid; grid-template-columns:76px 1fr; min-height:calc(100vh - 34px); }
+  .rail { background:var(--rail); color:#c9d6e8; padding:10px 6px; font-size:11px; text-align:center; }
+  .rail div { padding:10px 2px; border-radius:8px; margin-bottom:4px; }
+  .rail .on { background:#1d4066; color:#fff; font-weight:600; }
+  main { padding:14px 20px 40px; min-width:0; }
+  header.shell { display:flex; align-items:center; gap:12px; padding-bottom:10px; border-bottom:1px solid var(--border); }
+  header.shell h1 { font-size:20px; margin:0; flex:1; }
+  .bell { position:relative; border:1px solid var(--border); background:var(--surface); border-radius:999px; width:36px; height:36px; cursor:pointer; }
+  .bell b { position:absolute; top:-4px; right:-4px; background:var(--bad); color:#fff; border-radius:999px; font-size:11px; padding:0 5px; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--border); margin:10px 0 12px; overflow-x:auto; }
+  .tabs button { background:none; border:0; padding:8px 12px; color:var(--text2); cursor:pointer; white-space:nowrap; border-bottom:2px solid transparent; }
+  .tabs button.on { color:var(--text); font-weight:600; border-bottom-color:var(--accent); }
+  .line1 { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .period { display:flex; align-items:center; gap:6px; font-weight:600; }
+  .period button { border:1px solid var(--border); background:var(--surface); border-radius:6px; width:30px; height:30px; cursor:pointer; }
+  .strip { display:flex; flex-wrap:wrap; }
+  .strip > * { padding:2px 12px; border-left:1px solid var(--border); background:none; border-top:0; border-right:0; border-bottom:0; font-variant-numeric:tabular-nums; }
+  .strip > :first-child { border-left:0; padding-left:0; }
+  .strip b { font-size:16px; font-weight:600; margin-right:4px; }
+  .strip button { cursor:pointer; border-radius:0; }
+  .strip button:hover { background:var(--hover); }
+  .strip button.on { background:var(--accent-soft); box-shadow:inset 0 -2px 0 var(--accent); }
+  .sync { display:flex; align-items:center; gap:8px; margin:8px 0; color:var(--text2); font-size:13px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--ok); display:inline-block; }
+  .dot.bad { background:var(--bad); } .dot.off { background:var(--text2); }
+  .sync .sp { flex:1; }
+  .btn { border:1px solid var(--border); background:var(--surface); border-radius:8px; padding:6px 12px; cursor:pointer; min-height:36px; }
+  .btn:active { transform:scale(.97); }
+  .btn.primary { background:var(--rail); color:#fff; border-color:var(--rail); }
+  .btn.danger { color:var(--bad); }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+  .toolbar input[type=search] { flex:1 1 240px; min-width:200px; height:36px; border:1px solid var(--border); border-radius:8px; padding:0 10px; background:var(--surface); }
+  .toolbar select { height:36px; border:1px solid var(--border); border-radius:8px; background:var(--surface); padding:0 8px; }
+  .toolbar .sp { flex:1; }
+  .bulk { display:none; align-items:center; gap:8px; flex-wrap:wrap; background:var(--accent-soft); border:1px solid var(--border); border-radius:8px; padding:6px 10px; margin-bottom:8px; }
+  .bulk.show { display:flex; }
+  .frame { border:1px solid var(--border); border-radius:10px; overflow:auto; background:var(--surface); }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th { text-align:left; background:var(--muted); font-weight:500; color:var(--text2); padding:8px 10px; white-space:nowrap; position:sticky; top:0; }
+  td { padding:6px 10px; border-top:1px solid var(--border); height:40px; vertical-align:middle; }
+  tbody tr { cursor:pointer; transition:background-color .15s ease; }
+  tbody tr:hover, tbody tr.sel { background:var(--hover); }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .sub { color:var(--text2); font-size:12px; }
+  .mono { font-variant-numeric:tabular-nums; font-weight:600; }
+  .badge { display:inline-block; font-size:11.5px; border-radius:999px; padding:1px 8px; margin-right:4px; border:1px solid var(--border); white-space:nowrap; }
+  .badge.ok { color:var(--ok); } .badge.warn { color:var(--warn); } .badge.info { color:var(--info); } .badge.bad { color:var(--bad); }
+  .foot { display:flex; align-items:center; gap:10px; margin-top:8px; color:var(--text2); font-size:13px; flex-wrap:wrap; }
+  .foot .sp { flex:1; }
+  .panel { position:fixed; top:34px; right:0; bottom:0; width:480px; max-width:100vw; background:var(--surface); border-left:1px solid var(--border);
+    box-shadow:-12px 0 32px rgba(0,0,0,.18); transform:translateX(100%); transition:transform .25s cubic-bezier(.32,.72,0,1); display:flex; flex-direction:column; z-index:5; }
+  .panel.open { transform:none; }
+  .panel header { padding:14px 16px 8px; display:flex; gap:10px; align-items:flex-start; }
+  .panel header h2 { margin:0; font-size:16px; flex:1; }
+  .ptabs { display:flex; gap:4px; padding:0 12px; border-bottom:1px solid var(--border); }
+  .ptabs button { background:none; border:0; padding:8px 10px; cursor:pointer; color:var(--text2); border-bottom:2px solid transparent; }
+  .ptabs button.on { color:var(--text); font-weight:600; border-bottom-color:var(--accent); }
+  .pbody { padding:14px 16px; overflow:auto; flex:1; }
+  dl { display:grid; grid-template-columns:130px 1fr; gap:6px 10px; margin:0 0 14px; }
+  dt { color:var(--text2); } dd { margin:0; }
+  .form { border-top:1px solid var(--border); padding-top:12px; display:grid; gap:10px; }
+  .form label { display:grid; gap:4px; font-weight:500; }
+  .form select, .form input { height:36px; border:1px solid var(--border); border-radius:8px; padding:0 8px; background:var(--surface); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .kline { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); }
+  .note { background:var(--muted); border-radius:8px; padding:8px 10px; color:var(--text2); font-size:13px; margin:10px 0; }
+  .pop { position:absolute; right:60px; top:86px; width:360px; background:var(--surface); border:1px solid var(--border); border-radius:10px; box-shadow:0 12px 32px rgba(0,0,0,.2); padding:12px; display:none; z-index:6; }
+  .pop.open { display:block; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#16202e; color:#fff; padding:10px 16px; border-radius:8px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:9; }
+  .toast.show { opacity:1; }
+  .placeholder { border:1px dashed var(--border); border-radius:10px; padding:40px; text-align:center; color:var(--text2); }
+  .only-narrow { display:none; }
+  @media (max-width:1279px) { .c-agency { display:none; } }
+  @media (max-width:1023px) { .c-items, .c-lic, .c-co { display:none; } .app { grid-template-columns:1fr; } .rail { display:none; } }
+  @media (max-width:767px) { .c-type, .c-company { display:none; } .only-narrow { display:block; } main { padding:10px; } }
+  .guest .w, .staff .adm { display:none !important; }
+</style>
+</head>
+<body>
+<div class="mock-bar">
+  <b>BẢN MẪU</b> trang Tờ khai mới (dữ liệu giả). Xem với vai:
+  <select id="role"><option value="admin">Quản trị viên</option><option value="staff">Nhân viên</option><option value="guest">Khách</option></select>
+  <button id="theme">Đổi sáng/tối</button>
+  <button id="fail">Giả lập đồng bộ lỗi</button>
+</div>
+<div class="app" id="app">
+  <nav class="rail"><div>Báo cáo KPI</div><div class="on">Tờ khai</div><div>Gán MST và Đại lý</div><div>Tổ đội</div><div>Quy tắc KPI</div><div>Điểm cộng trừ</div></nav>
+  <main>
+    <header class="shell"><h1>Tờ khai</h1><button class="bell w adm" id="bell" aria-label="Thông báo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN">1</b></button></header>
+    <div class="pop" id="pop">
+      <b>Đồng bộ tờ khai</b>
+      <p id="popText">Đã bổ sung 14 tờ khai về muộn: tháng 10/2026 (12 tờ), tháng 9/2026 (2 tờ).</p>
+      <div class="row"><button class="btn" id="popLate">Xem tờ khai về muộn</button><button class="btn" id="popAck">Đã xem</button></div>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="on" data-t="list">Danh sách tờ khai</button><button data-t="import" class="w">Nhập dữ liệu</button>
+      <button data-t="history" class="w">Lịch sử nhập</button><button data-t="settings" class="w adm">Cấu hình nguồn</button>
+    </div>
+    <section id="list">
+      <div class="line1">
+        <div class="period"><button id="prev" aria-label="Tháng trước">‹</button><span id="month">Tháng 12/2026</span><button id="next" aria-label="Tháng sau">›</button></div>
+        <div class="strip" id="strip"></div>
+      </div>
+      <div class="sync"><span class="dot" id="dot"></span><span id="syncText">Đồng bộ ECUS: lần gần nhất 10:30 06/12 · kế tiếp 11:00</span><span class="sp"></span>
+        <button class="btn w adm" id="runNow">Đồng bộ ngay</button></div>
+      <div class="toolbar">
+        <input type="search" id="q" placeholder="Tìm số tờ khai, MST, công ty…" aria-label="Tìm tờ khai">
+        <select id="fStaff" aria-label="Nhân viên"><option value="">Nhân viên: tất cả</option></select>
+        <select id="fKind" aria-label="Nhập và xuất"><option value="">Nhập và xuất</option><option value="1">Nhập khẩu</option><option value="3">Xuất khẩu</option></select>
+        <select aria-label="Bộ lọc đã lưu"><option>Bộ lọc đã lưu</option><option>Tờ chưa gán của tổ 2</option><option>Lưu bộ lọc hiện tại…</option></select>
+        <span class="sp"></span>
+        <select class="w" aria-label="Công cụ"><option>Công cụ</option><option>Hiện tờ khai đã xoá</option><option>Tải lại danh sách</option></select>
+        <button class="btn" id="export">Xuất Excel</button>
+      </div>
+      <div class="bulk w" id="bulk"><b id="bulkN"></b><button class="btn" id="selAll">Chọn tất cả 2.761 tờ khớp bộ lọc</button>
+        <button class="btn" data-a="Đã gán 3 tờ khai. Giữ nguyên 1 tờ đã rà soát.">Gán nhân viên</button><button class="btn" data-a="Đã gán đại lý cho các tờ đã chọn.">Gán đại lý</button>
+        <button class="btn" data-a="Đã đánh dấu rà soát các tờ đã chọn.">Đánh dấu đã rà soát</button><button class="btn" data-a="Đã đối chiếu giấy phép.">Đối chiếu giấy phép</button>
+        <button class="btn danger" data-a="Đã xoá các tờ đã chọn.">Xoá</button><button class="btn" id="unsel">Bỏ chọn</button></div>
+      <div class="frame"><table>
+        <thead><tr><th class="w"><input type="checkbox" id="all" aria-label="Chọn cả trang"></th><th>Ngày ▾</th><th>Số tờ khai</th><th class="c-company">Công ty</th><th class="c-type">Loại hình</th>
+          <th class="num c-items">Mục hàng</th><th class="num c-lic">Giấy phép</th><th class="num c-co">C/O</th><th>Nhân viên</th><th class="c-agency">Đại lý</th><th class="num">Điểm</th><th>Trạng thái</th></tr></thead>
+        <tbody id="rows"></tbody></table></div>
+      <div class="foot"><span id="count"></span><span class="sp"></span><select aria-label="Số dòng mỗi trang"><option>50 mỗi trang</option><option>100 mỗi trang</option></select>
+        <button class="btn" aria-label="Trang trước">‹</button><span>Trang 1/56</span><button class="btn" aria-label="Trang sau">›</button></div>
+    </section>
+    <section id="other" hidden><div class="placeholder" id="otherText"></div></section>
+  </main>
+</div>
+<aside class="panel" id="panel" aria-label="Chi tiết tờ khai">
+  <header><div style="flex:1"><h2 id="pTitle"></h2><div class="sub" id="pSub"></div></div><button class="btn" id="pClose" aria-label="Đóng">✕</button></header>
+  <div class="ptabs" id="ptabs"><button class="on" data-p="info">Thông tin</button><button data-p="kpi">Điểm KPI</button><button data-p="history">Lịch sử</button></div>
+  <div class="pbody" id="pBody"></div>
+</aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+const STAFF = ['Đặng Thu Hà', 'Lê Thị Hồng Hạnh', 'Nguyễn Thế Linh', 'Nguyễn Vũ Phương Huyền', 'Đỗ Thị Lan'];
+const TEAM = { 'Đặng Thu Hà':'Tổ 1', 'Lê Thị Hồng Hạnh':'Tổ 1', 'Nguyễn Thế Linh':'Tổ 2', 'Nguyễn Vũ Phương Huyền':'Tổ 2', 'Đỗ Thị Lan':'Tổ 3' };
+const data = [
+  ['04/12/2026','309247361200','CÔNG TY TNHH SJG VINA','2601016417','E42',50,1,0,'Đỗ Thị Lan','—',12.5,['rev']],
+  ['04/12/2026','108888278440','CÔNG TY TNHH KCC VIỆT NAM','2300861878','A12',8,0,3,'Đặng Thu Hà','HQ Bắc Ninh',6.5,[]],
+  ['04/12/2026','108888780930','CÔNG TY TNHH KCC VIỆT NAM','2300861878','A12',3,2,0,'Lê Thị Hồng Hạnh','HQ Bắc Ninh',5.0,['stale']],
+  ['03/12/2026','309243044740','CÔNG TY TNHH INTIME VINA','2301030548','E62',15,0,0,'','—',2.5,[]],
+  ['03/12/2026','108884673110','CÔNG TY TNHH DSV HÀ NỘI','2301285708','B11',37,0,0,'Nguyễn Thế Linh','—',9.0,[]],
+  ['03/12/2026','108884454450','CÔNG TY TNHH DSV HÀ NỘI','2301285708','B11',12,1,0,'Nguyễn Vũ Phương Huyền','—',4.5,['rev']],
+  ['02/12/2026','108879857440','CÔNG TY CỔ PHẦN NAXIN','2301106645','B11',1,0,0,'Nguyễn Thế Linh','—',1.5,[]],
+  ['22/10/2026','309091427910','CÔNG TY TNHH GIANG NAM','2301166940','E52',2,0,0,'Đỗ Thị Lan','—',2.0,['late']],
+  ['08/10/2026','309041710300','CÔNG TY TNHH GIANG NAM','2301166940','E52',6,0,2,'','—',3.5,['late']],
+  ['02/12/2026','309241154041','CÔNG TY TNHH CPO VINA','2301019671','E42',24,0,11,'Đỗ Thị Lan','—',8.0,['dup']],
+].map((r) => ({ date:r[0], no:r[1], company:r[2], mst:r[3], type:r[4], items:r[5], lic:r[6], co:r[7], staff:r[8], agency:r[9], pts:r[10], f:r[11], sel:false }));
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => n.toLocaleString('vi-VN', { minimumFractionDigits:1, maximumFractionDigits:1 });
+let flag = '', failing = false, open = null, ptab = 'info';
+const BADGE = { rev:['ok','Đã rà soát'], late:['info','Về muộn'], stale:['warn','Cần đối chiếu'], dup:['bad','Trùng số'] };
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2600); }
+function visible() {
+  const q = $('q').value.trim().toLowerCase(), s = $('fStaff').value, k = $('fKind').value;
+  return data.filter((r) => (!q || (r.no + r.mst + r.company + r.staff).toLowerCase().includes(q)) && (!s || r.staff === s) && (!k || r.no[0] === k)
+    && (!flag || (flag === 'noStaff' ? !r.staff : flag === 'unrev' ? !r.f.includes('rev') : r.f.includes(flag))));
+}
+function renderStrip() {
+  const items = [['', '2.761', 'tờ khai'], ['noStaff', data.filter((r) => !r.staff).length, 'chưa gán nhân viên'], ['stale', 1, 'cần đối chiếu'], ['late', 2, 'về muộn'], ['unrev', data.filter((r) => !r.f.includes('rev')).length, 'chưa rà soát']];
+  $('strip').innerHTML = items.map(([k, n, l]) => k ? `<button data-k="${k}" class="${flag === k ? 'on' : ''}" aria-pressed="${flag === k}" aria-label="Lọc: ${l}"><b>${n}</b>${l}</button>` : `<span><b>${n}</b>${l}</span>`).join('');
+}
+function renderRows() {
+  const rows = visible();
+  $('rows').innerHTML = rows.map((r) => `<tr data-no="${r.no}" class="${open === r ? 'sel' : ''}">
+    <td class="w"><input type="checkbox" ${r.sel ? 'checked' : ''} aria-label="Chọn tờ ${r.no}"></td><td>${r.date}</td>
+    <td><span class="mono">${r.no}</span><div class="sub only-narrow">${r.company}</div></td>
+    <td class="c-company">${r.company}<div class="sub">${r.mst}</div></td><td class="c-type">${r.type}</td>
+    <td class="num c-items">${r.items}</td><td class="num c-lic">${r.lic || '—'}</td><td class="num c-co">${r.co || '—'}</td>
+    <td>${r.staff || '<span class="sub">Chưa gán</span>'}<div class="sub">${TEAM[r.staff] || ''}</div></td><td class="c-agency">${r.agency}</td>
+    <td class="num">${fmt(r.pts)}</td><td>${r.f.map((b) => `<span class="badge ${BADGE[b][0]}">${BADGE[b][1]}</span>`).join('')}</td></tr>`).join('')
+    || '<tr><td colspan="12" style="text-align:center;padding:28px">Không có tờ khai nào khớp bộ lọc.</td></tr>';
+  $('count').textContent = `1–${rows.length} trong ${flag || $('q').value || $('fStaff').value ? rows.length : '2.761'} tờ khai`;
+  const n = data.filter((r) => r.sel).length;
+  $('bulk').classList.toggle('show', n > 0); $('bulkN').textContent = `Đã chọn ${n} tờ khai`;
+}
+function renderPanel() {
+  const r = open; if (!r) { $('panel').classList.remove('open'); return; }
+  $('panel').classList.add('open'); $('pTitle').textContent = r.no;
+  $('pSub').innerHTML = `${r.date} · ${r.company} ` + r.f.map((b) => `<span class="badge ${BADGE[b][0]}">${BADGE[b][1]}</span>`).join('');
+  document.querySelectorAll('#ptabs button').forEach((b) => b.classList.toggle('on', b.dataset.p === ptab));
+  const role = $('role').value, locked = r.f.includes('rev') && role !== 'admin';
+  if (ptab === 'info') {
+    $('pBody').innerHTML = `<dl><dt>Công ty</dt><dd>${r.company}</dd><dt>MST</dt><dd>${r.mst}</dd><dt>Loại hình</dt><dd>${r.type} · ${r.no[0] === '1' ? 'Nhập khẩu' : 'Xuất khẩu'}</dd>
+      <dt>Mục hàng</dt><dd>${r.items}</dd><dt>Giấy phép</dt><dd>${r.lic ? r.lic + ' · <span class="badge">ZN02</span><span class="badge" style="text-decoration:line-through" title="Bị loại theo quy tắc">HDGC</span>' : '—'}</dd>
+      <dt>C/O</dt><dd>${r.co ? r.co + ' dòng' : '—'}</dd><dt>Nhân viên</dt><dd>${r.staff || 'Chưa gán'} ${TEAM[r.staff] ? '· ' + TEAM[r.staff] : ''}</dd><dt>Đại lý</dt><dd>${r.agency}</dd>
+      <dt>Đối chiếu</dt><dd>${r.f.includes('stale') ? 'Cần đối chiếu lại' : 'Đã đối chiếu theo quy tắc hiện hành'}</dd></dl>
+      ${r.f.includes('late') ? '<div class="note">Về muộn: thêm vào hệ thống ngày 05/12/2026, sau khi tháng 10/2026 đã chốt.</div>' : ''}
+      ${role === 'guest' ? '' : locked ? '<div class="note">Tờ khai đã rà soát. Chỉ quản trị viên mới sửa được.</div>' : `<div class="form">
+        <label>Nhân viên<select id="eStaff"><option value="">Chưa gán</option>${STAFF.map((s) => `<option ${s === r.staff ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+        <label>Tổ<select><option>${TEAM[r.staff] || 'Theo ngày của tờ khai'}</option></select></label>
+        <label>Đại lý<select><option>${r.agency}</option><option>HQ Bắc Ninh</option></select></label>
+        <label>Số giấy phép<input type="number" value="${r.lic}" min="0"></label>
+        <div class="row"><button class="btn primary" id="eSave">Lưu thay đổi</button><button class="btn">Hoàn tác</button></div>
+        <div class="row"><button class="btn" id="eRev">${r.f.includes('rev') ? 'Bỏ rà soát' : 'Đánh dấu đã rà soát'}</button><button class="btn danger">Xoá tờ khai</button></div></div>`}`;
+  } else if (ptab === 'kpi') {
+    const base = Math.min(r.pts, 1.5), items = Math.max(0, r.pts - base - r.lic - (r.co ? 0.5 : 0));
+    $('pBody').innerHTML = `<h3 style="margin:0 0 6px">Điểm KPI của tờ khai: ${fmt(r.pts)}</h3>
+      <div class="kline"><span>Điểm gốc nhóm ${r.type[0] === 'E' ? 'Xuất kinh doanh' : 'Nhập kinh doanh'}</span><b>${fmt(base)}</b></div>
+      <div class="kline"><span>Mục hàng (${r.items} mục)</span><b>${fmt(items)}</b></div>
+      ${r.lic ? `<div class="kline"><span>Giấy phép (${r.lic} mã được tính)</span><b>${fmt(r.lic)}</b></div>` : ''}
+      ${r.co ? `<div class="kline"><span>C/O (${r.co} dòng)</span><b>${fmt(0.5)}</b></div>` : ''}
+      <p class="sub">Theo bộ quy tắc: Quy tắc 2026 (áp dụng từ 01/11/2026)</p>
+      <h3 style="margin:16px 0 6px">Phiếu điểm liên quan</h3>
+      ${r.no === '108888780930' ? '<div class="kline"><span>11/2026 · Sửa tờ khai (do lỗi khách hàng) · Lê Thị Hồng Hạnh</span><b>+1,5 · Đã duyệt</b></div>' : '<p class="sub">Chưa có phiếu điểm nào gắn với tờ khai này.</p>'}
+      <div class="row w" style="margin-top:10px"><button class="btn" id="addSlip">Thêm phiếu điểm</button></div>`;
+  } else {
+    $('pBody').innerHTML = role === 'guest' ? '<p class="sub">Đăng nhập để xem lịch sử thay đổi.</p>' : `
+      <div class="kline"><span>05/12/2026 03:00 · auto-sync</span><span>Thêm từ ECUS</span></div>
+      <div class="kline"><span>05/12/2026 09:12 · admin</span><span>Nhân viên: — → ${r.staff || 'Đỗ Thị Lan'}</span></div>`;
+  }
+}
+function renderSync() {
+  $('dot').className = 'dot' + (failing ? ' bad' : '');
+  $('syncText').textContent = failing ? 'Đồng bộ ECUS đang lỗi (2 lần). Lần thành công gần nhất 09:30 06/12. Không kết nối được máy chủ ECUS.' : 'Đồng bộ ECUS: lần gần nhất 10:30 06/12 · kế tiếp 11:00';
+  $('popText').textContent = failing ? 'Đồng bộ ECUS lỗi 2 lần liên tiếp. Không kết nối được máy chủ ECUS.' : 'Đã bổ sung 14 tờ khai về muộn: tháng 10/2026 (12 tờ), tháng 9/2026 (2 tờ).';
+  $('bellN').style.display = ''; $('popLate').textContent = failing ? 'Mở Cấu hình nguồn' : 'Xem tờ khai về muộn';
+}
+function render() { renderStrip(); renderRows(); renderPanel(); }
+$('fStaff').innerHTML += STAFF.map((s) => `<option>${s}</option>`).join('');
+$('strip').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; flag = flag === b.dataset.k ? '' : b.dataset.k; render(); };
+$('q').oninput = $('fStaff').onchange = $('fKind').onchange = () => renderRows();
+$('rows').onclick = (e) => { const tr = e.target.closest('tr[data-no]'); if (!tr) return; const r = data.find((x) => x.no === tr.dataset.no);
+  if (e.target.type === 'checkbox') { r.sel = e.target.checked; renderRows(); return; } open = r; ptab = 'info'; render(); };
+$('all').onchange = (e) => { visible().forEach((r) => { r.sel = e.target.checked; }); renderRows(); };
+$('unsel').onclick = () => { data.forEach((r) => { r.sel = false; }); $('all').checked = false; renderRows(); };
+$('selAll').onclick = () => toast('Mỗi lần xử lý tối đa 500 tờ khai. Hãy lọc hẹp hơn.');
+$('bulk').onclick = (e) => { const a = e.target.dataset.a; if (a) { toast(a); $('unsel').onclick(); } };
+$('pClose').onclick = () => { open = null; render(); };
+document.onkeydown = (e) => { if (e.key === 'Escape') { open = null; $('pop').classList.remove('open'); render(); } };
+$('ptabs').onclick = (e) => { if (e.target.dataset.p) { ptab = e.target.dataset.p; renderPanel(); } };
+$('pBody').onclick = (e) => {
+  if (e.target.id === 'eSave') { open.staff = $('eStaff').value; toast('Đã lưu thay đổi.'); render(); }
+  if (e.target.id === 'eRev') { open.f = open.f.includes('rev') ? open.f.filter((x) => x !== 'rev') : [...open.f, 'rev']; toast('Đã cập nhật rà soát.'); render(); }
+  if (e.target.id === 'addSlip') toast('Mở trang Điểm cộng trừ, form Thêm phiếu điểm đã điền sẵn tờ ' + open.no + '.');
+};
+$('runNow').onclick = () => { $('syncText').textContent = 'Đang đồng bộ ECUS…'; $('runNow').disabled = true;
+  setTimeout(() => { failing = false; renderSync(); $('syncText').textContent = 'Đồng bộ ECUS: lần gần nhất vừa xong · kế tiếp 11:00'; $('runNow').disabled = false; toast('Đã đồng bộ: 3 tờ mới, 0 tờ cập nhật.'); }, 1800); };
+$('fail').onclick = () => { failing = !failing; renderSync(); };
+$('bell').onclick = () => $('pop').classList.toggle('open');
+$('popAck').onclick = () => { $('pop').classList.remove('open'); $('bellN').style.display = 'none'; };
+$('popLate').onclick = () => { $('pop').classList.remove('open'); if (!failing) { flag = 'late'; render(); } else toast('Mở tab Cấu hình nguồn.'); };
+$('export').onclick = () => toast('Đang xuất 2.761/2.761… Đã tải to-khai-2026-12-01-2026-12-31.xlsx');
+$('prev').onclick = () => { $('month').textContent = 'Tháng 11/2026'; toast('Chuyển sang tháng 11/2026.'); };
+$('next').onclick = () => { $('month').textContent = 'Tháng 12/2026'; };
+$('theme').onclick = () => { const d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? '' : 'dark'; };
+$('role').onchange = (e) => { $('app').className = 'app ' + e.target.value; $('panel').className = 'panel ' + e.target.value + (open ? ' open' : ''); data.forEach((r) => { r.sel = false; }); render(); };
+$('tabs').onclick = (e) => { const t = e.target.dataset.t; if (!t) return;
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b === e.target));
+  $('list').hidden = t !== 'list'; $('other').hidden = t === 'list';
+  $('otherText').textContent = { import:'Nhập dữ liệu: giữ nguyên các bước hiện có (Chọn nguồn → Kiểm tra → Xác nhận → Kết quả).', history:'Lịch sử nhập: giữ nguyên; các lượt đồng bộ tự động xuất hiện ở đây với lý do "auto".',
+    settings:'Cấu hình nguồn: thêm mục lịch mới — Tự động đồng bộ (bật/tắt) · Chạy mỗi 30 phút · Giờ làm việc 07:00–19:00, thứ Hai đến thứ Bảy · Lượt ban đêm 03:00 lấy lại 7 ngày · Kiểm kê 13 tháng gần nhất · Coi là về muộn sau 3 ngày kể từ cuối tháng.' }[t] || ''; };
+render(); renderSync();
+</script>
+</body>
+</html>
