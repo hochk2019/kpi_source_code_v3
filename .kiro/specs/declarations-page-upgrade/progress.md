@@ -418,3 +418,41 @@ dong ho bam gio va cua API `/api/v4/declarations/sync` (design 6.5 va 6.6).
 **Bead**: cng-s4ca.10 (B5) va cng-s4ca.1 (bug goc "v4 khong co bo lap lich dong bo ECUS tu dong"
 — chinh la thu B5 lam nen) dong cung luc.
 
+## C1 — explainKPI ham thuan boc tach diem (xong 2026-12-07)
+
+**Muc tieu**: ham thuan `explainKPI(row, rules)` tra `{ total, parts }` — boc tach diem KPI cua
+mot to khai thanh tung phan (goc nhom / muc hang / giay phep / C-O) phuc vu tab "Diem KPI" cua
+panel chi tiet (design 7.5).
+
+**Da lam**
+- `packages/domain/src/kpiExplain.js` (moi): lap lai dung cac buoc cua computeKPI bang chinh cac
+  helper cua no. `total` la computeKPI(row, rules), khong bao gio cong lai. `parts` giu do chinh
+  xac day du (khong lam tron) de tong parts lam tron 1 chu so luon bang total — dung invariant
+  cua design. Phan 0 diem bi loai; thu tu khoa base, items, licenses, co.
+- `reportingKpiComputation.js`: chi THEM tu khoa `export` cho 4 helper co san
+  (resolveLicenseSource, computeGroupItemPoints, detectGroup, hasCOFlag) — khong dong vao than
+  ham, khong doi ket qua computeKPI voi bat ky dau vao nao (12/12 test cu van xanh).
+  file .d.ts cap nhat dong bo 4 chu ky.
+- `kpiExplain.d.ts` (moi), `index.js` them mot dong re-export (dung vi tri alphabet).
+- `detail` la object co cau truc ({groupKey} / {items} / {counted, kind} / {lines}) de C4 tu
+  dinh dang ngoac don kieu mockup ("Muc hang (25 muc)", "Giay phep (N ma duoc tinh)").
+
+**Quyet dinh tu chon**
+- Khong refactor than computeKPI: vong loai tru giay phep (~10 dong) duoc lap lai trong
+  kpiExplain bang cac helper export, thay vi tach than cua computeKPI thanh ham moi — rui ro
+  thay doi hanh vi bang khong, va design cho phep dung cach nay ("repeats the steps using the
+  helpers that file exports").
+- `norm` (trim+hoa, 3 dong thuan ky thuat) nhan ban cuc bo thay vi export — ten qua chung se dam
+  nhau trong index.js star-export. Da kiem: khong ten nao moi bi trung trong packages/domain.
+- detectGroup chay hai lan moi explain (mot trong computeKPI, mot trong phan parts) nen ma khong
+  khop nhom se console.warn hai lan — chi la canh bao dev, khong anh huong dung dan.
+
+**Kiem chung (dan nguyen van ket qua lenh Verify)**
+- `pnpm exec vitest run tests/kpiExplain.test.js` — Test Files 1 passed (1), Tests 12 passed (12).
+- `pnpm exec vitest run tests/reportingKpiComputation.test.js` — Tests 12 passed (12).
+- `pnpm run typecheck:frontend` — exit 0. `pnpm run typecheck:server-v4` — exit 0.
+- `pnpm exec eslint packages/domain/src/kpiExplain.js reportingKpiComputation.js index.js tests/kpiExplain.test.js` — exit 0.
+- `pnpm test:safe:all` — PASS | 8 lo | file 677 pass, 0 fail (677) | test 6847 pass, 0 fail, 1 skip (6848) | 386.2 s.
+
+**Bead**: cng-s4ca.11.
+

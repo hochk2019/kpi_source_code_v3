@@ -240,7 +240,7 @@ Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-wor
 Before C2: screenshots of the list at 1440 and 390, light and dark, into
 `.tmp/declarations/before/` (or reuse `.tmp/declarations-baseline/before-*.png` when present).
 
-### [ ] C1 `explainKPI` (pure)
+### [x] C1 `explainKPI` (pure)
 
 - Requirements: R5.4, T4. Design: 7.5. Difficulty MEDIUM.
 - Files: new `packages/domain/src/kpiExplain.js`, `kpiExplain.d.ts`; `index.js` and `index.d.ts`

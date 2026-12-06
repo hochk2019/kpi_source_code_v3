@@ -71,7 +71,7 @@ function parseLicenseInfoFromRow(row) {
   return info;
 }
 
-function resolveLicenseSource(row) {
+export function resolveLicenseSource(row) {
   if (row) {
     let manualCandidate;
     if (Object.prototype.hasOwnProperty.call(row, 'licenseManualCount')) {
@@ -167,7 +167,7 @@ function addByTiers(numItems, tiers = [], isCumulative = false) {
   return sum;
 }
 
-function computeGroupItemPoints(numItems, group) {
+export function computeGroupItemPoints(numItems, group) {
   const items = Number.isFinite(Number(numItems)) ? Number(numItems) : 0;
   if (items <= 0) return 0;
 
@@ -181,7 +181,7 @@ function computeGroupItemPoints(numItems, group) {
   return addByTiers(items, tiers, mode === 'cumulative');
 }
 
-function detectGroup(code, rules) {
+export function detectGroup(code, rules) {
   const groups = rules?.groups || {};
   const normalized = norm(code);
   for (const key of Object.keys(groups)) {
@@ -197,7 +197,7 @@ function detectGroup(code, rules) {
   return { key: '', group: null };
 }
 
-function hasCOFlag(row) {
+export function hasCOFlag(row) {
   if (coLineCount(row) > 0) return true;
   if (row?.has_co) return true;
   const coText = String(row?.co || '').trim().toLowerCase();

@@ -6,6 +6,14 @@
 - Decision: writeState upsert khong cham updated_by_account_id (khong co actor nguoi); extraction so cung dang decl-(\d+) nen ca id co suffix _a van ra so goc.
 - Next: B5 bo lap lich dong bo tu dong (mot trong bon task kho nhat — doc ky tasks.md truoc).
 
+## Handoff 2026-12-07 (sau C1)
+
+- Done: C1 — explainKPI ham thuan (12/12 test xanh, computeKPI nguyen ven, 2 typecheck + eslint exit 0). Commit cuc bo, KHONG push.
+- Verify: test:safe:all PASS (xem progress.md); reportingKpiComputation 12/12 van xanh.
+- Risk: khong co rui ro hoi quy — thay doi thuan them moi; detectGroup warn 2 lan voi ma khong khop (chi canh bao dev).
+- Decision: khong refactor computeKPI, chi them export; detail la object co cau truc cho C4 dinh dang.
+- Next: task C2 — API client, URL state, text, page hook (design 7.2/7.8). Doc ky usePointSlipsPage va file cau chu cua trang Diem cong tru truoc khi viet.
+
 ## Handoff 2026-12-07 (sau B5)
 
 - Done: B5 — service + ticker + routes dong bo ECUS tu dong. 51/51 test B5 xanh, test:safe:server PASS 2030/0 do, nghiem thu stack PASS ALL 10/10 (khach va admin deu thay enabled:false, health:'off'). Commit cuc bo, KHONG push.
