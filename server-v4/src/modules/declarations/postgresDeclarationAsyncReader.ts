@@ -5,7 +5,7 @@ import type { DeclarationAsyncReader } from './declarationAsyncReader.js';
 
 type PoolLike = Pick<Pool, 'query'>;
 
-type CanonicalDeclarationRow = {
+export type CanonicalDeclarationRow = {
   declaration_id?: unknown;
   declaration_no?: unknown;
   declaration_no_raw?: unknown;
@@ -31,7 +31,7 @@ type CanonicalDeclarationRow = {
   license_reconciled_at?: unknown;
 };
 
-const READ_CANONICAL_DECLARATION_ROWS_SQL =
+export const READ_CANONICAL_DECLARATION_ROWS_SQL =
   'SELECT ' +
   "d.id::text AS declaration_id, " +
   "COALESCE(d.declaration_no, '') AS declaration_no, " +
@@ -182,7 +182,7 @@ export class PostgresDeclarationAsyncReader implements DeclarationAsyncReader {
   }
 }
 
-function buildCanonicalDeclaration(row: CanonicalDeclarationRow): Record<string, unknown> {
+export function buildCanonicalDeclaration(row: CanonicalDeclarationRow): Record<string, unknown> {
   const branch = normalizeText(row?.branch_code);
   const declaredAt = normalizeText(row?.declared_at);
   const companyName = normalizeText(row?.company_name);

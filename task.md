@@ -1,10 +1,15 @@
-## Handoff — declarations-page-upgrade A2 xong, dang chay dot thuc thi (epic cng-s4ca, 2026-12-06)
+## Handoff — declarations-page-upgrade A3 xong, dang chay dot thuc thi (epic cng-s4ca, 2026-12-07)
 
-- Done: A2 xong — module thuan parsePageQuery + selectPageInMemory + escapeLike trong server-v4/src/modules/declarations/declarationPageQuery.ts; 33/33 test xanh (du 11 dong bang 3.1, moi dong 3.2 mot test tren fixture 12 to, cac ca them cuoi 3.3, keysOnly nap 500); typecheck server exit 0. A1 commit c60b2be da xac nhan ton tai.
-- Verify: so lieu tung task trong .kiro/specs/declarations-page-upgrade/progress.md (so cai moi nhat tren dau).
-- Risk: he thong thu noi ECUS THAT — tuyet doi khong goi dong bo ECUS, khong bat lich tu dong tren test stack (luat 5 tasks.md).
-- Decision: test .js import module bang duoi .ts theo quy uoc repo (migrationEngine.test.js); thuoc tinh loi la statusCode.
-- Next: task A3 (postgresDeclarationPageStore + service + route GET /page) — task KHO; doc ky design 3.3 va lam dung vong do/xanh tung dong bang test; moi task mot commit.
+- Done: A3 xong — GET /api/v4/declarations/page chay tren ca PostgreSQL (store moi, moi gia tri
+  nguoi dung di bang tham so) lan SQLite/in-memory (song sinh A2). Nghiem thu stack thu: 200,
+  rows 50, total 370, strip day du, 57.6 KiB < 150 KiB, 106 ms. test:safe:server PASS 1884/0 fail.
+- Verify: so lieu tung task trong .kiro/specs/declarations-page-upgrade/progress.md (moi nhat cuoi file).
+- Risk: he thong thu noi ECUS THAT — tuyet doi khong goi ecus-preview/ecus-commit thieu rawRows,
+  khong /sync/run, khong bat cong tac tu dong. start-api.ps1 khong ghi de api.log khi API cu con
+  chay: phai giet process node apps/api truoc roi chay start-api-bg.ps1.
+- Decision: pool trang rieng (max 4) tao trong build-v4-app vi runtimePersistence khong expose pool;
+  controller /page tu kiem phien/public-viewer theo mau readActor; keysOnly = readPageIds + readKeys.
+- Next: task A4 (detail + bulk routes) theo tasks.md; doc lai progress.md truoc khi lam.
 
 ## Handoff — declarations-page-upgrade A1 xong, dang chay dot thuc thi (epic cng-s4ca, 2026-12-06)
 

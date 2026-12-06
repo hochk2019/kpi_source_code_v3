@@ -94,7 +94,7 @@ Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-wor
   _, a, backslash, backslash).
 - Verify: the test file; `pnpm run typecheck:server-v4`.
 
-### [ ] A3 PostgreSQL page store, service and route `GET /page`
+### [x] A3 PostgreSQL page store, service and route `GET /page`
 
 - Requirements: R1, R2, R3, R4, R7.1, T3, T13. Design: 3.3. Difficulty HIGH.
 - Files: new `postgresDeclarationPageStore.ts`, `declarationPageService.ts`,

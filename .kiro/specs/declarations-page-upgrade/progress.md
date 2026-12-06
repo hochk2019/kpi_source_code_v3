@@ -3,6 +3,73 @@
 Epic bead: `cng-s4ca`. Newest entry on top. After each task append: task id, bead id, commit hash,
 the last lines of every Verify command, decisions taken, and anything left open.
 
+## 2026-12-06 - A3 DANG LAM DO - ghi chu chuan bi (chua xong, chua commit)
+
+Neu phien bi ngat: doc ky muc nay truoc khi lam tiep A3. Trang thai cap nhat luc dang lam: DA viet xong postgresDeclarationPageStore.ts
+(19/19 test store xanh luc 23:45, can chay lai sau edit audit fields), declarationPageService.ts,
+declarationPageRoutes.ts; DA export CanonicalDeclarationRow/READ_CANONICAL_DECLARATION_ROWS_SQL/
+buildCanonicalDeclaration trong postgresDeclarationAsyncReader.ts (khong doi hanh vi).
+CON LAI: (1) edit declarationsRoutes.ts - them option pool?: PoolLike, tao store bang
+createPostgresDeclarationPageStore khi co pool, tao service bang createDeclarationPageService
+(readAllRows = repository.listDeclarations, licenseRules = bien importLicenseRules co san),
+goi registerDeclarationPageRoutes ngay sau dong registerLicenseReconcileRoutes;
+(2) edit build-v4-app.ts - tao `new Pool({ connectionString: config.postgresUrl, max: 4 })`
+khi persistenceMode postgres va truyen vao options cua buildDeclarationsRouter (runtimePersistence
+KHONG expose pool, quyet dinh nay da ghi o day vi task chi cho edit build-v4-app);
+(3) viet tests/server-v4/declarationPageRoutes.test.js theo mau publicViewerMode.test.js
+(express + supertest, fake pool lap trinh theo SQL text);
+(4) chay lai test store + test routes + typecheck + lint:server-v4 + test:safe:server;
+(5) build server, restart API test stack, do nghiem thu month=2026-11 (50 rows, total 370, <150 KiB);
+(6) ghi so + dong bead + commit.
+Khi doc lai muc nay sau compaction: xoa muc prenote nay va viet muc A3 hoan chinh thay the. Commit A2 dang chay nen (job shell 0428fb) - kiem tra `git log --oneline -3`
+truoc khi lam gi; neu chua co commit A2 thi xem output hook va xu ly theo luat.
+
+Du kien da thu thap cho A3 (dung luon, khoi doc lai):
+- Dang ky route: `buildDeclarationsRouter(domainModule, reader, store, authStore, options)` trong
+  declarationsRoutes.ts; route `/page` phai dang ky TRUOC dong `router.get('/:declarationId/events')`
+  (khoang dong 270), theo mau `registerLicenseReconcileRoutes` o dong 268-269 (comment: phai dung
+  truoc cac route co :declarationId de "reconcile" khong bi doc thanh id). options can them pool;
+  build-v4-app.ts truyen pool vao (can doc cach pool co san o do).
+- `DeclarationsRepository.attachLicenseReconcileState` (private): load() tu importLicenseRules,
+  loi thi ca stamp/applyFrom deu ''; gan licenseReconcileState voi sourceCount =
+  licenseSourceCodes.length, stamp = licenseRuleStamp, reviewed, declaredAt = row.date.
+  Service moi lam giong vay nhung declaredAt lay declared_at.
+- `createImportLicenseRules(kpiRulesReader).load()` tra { ruleSet, stamp, applyFrom, timeline }
+  hoac null (bo quy tac dau tien neu khong trung activeId).
+- postgresDeclarationAsyncReader.ts: can export `READ_CANONICAL_DECLARATION_ROWS_SQL` va
+  `buildCanonicalDeclaration` (hien la private, khong doi hanh vi). Cuoi file co san bien the
+  REPLACE cho `WHERE d.deleted_at IS NULL` -> them `AND d.declaration_no = ANY(...)` (xem
+  READ_DECLARATION_ROWS_BY_SO_TK_SQL lam mau). Cho readRowsByIds: `WHERE d.id = ANY($1::text[])`,
+  can lay them `d.late_arrival_at::text`, `d.created_at::text`, `d.deleted_at::text` va ke ca dong
+  da xoa mem khi duoc yeu cau (tuc KHONG loc deleted_at khi query.deleted=1; loc `IS NULL` khi
+  binh thuong - can doc lai design 3.3 muc 2 cho dung).
+- buildCanonicalDeclaration(row) da biet shape day du (so_tk, so_tk_full, branch, declared_at,
+  date, tax_code+mst, company_name, customs_type_code, item_count, license_count,
+  staff_name_snapshot, team_name_snapshot, is_export, co_line_count, reviewed, licenseCodes,
+  licenseSourceCodes, licenseExcludedCodes, licenseRuleStamp...).
+- Response 3.3: `key` la `<so_tk>_<nhanh>`; moi row them late_arrival_at, created_at, deleted_at,
+  late (bool), duplicate (bool), operator: null; strip { total, noStaff, noTeam, stale, late,
+  unreviewed }; options { staff, teams, types }.
+- Done-when A3: test stack `GET /api/v4/declarations/page?month=2026-11` tra 50 rows, total 370,
+  co strip, duoi 150 KiB (dan kich thuoc + thoi gian vao so).
+- Test table A3 (9 dong, trong tasks.md): fake pool kiem WHERE text + tham so; q `%' OR 1=1 --`
+  phai la mot tham so escape, khong xuat hien trong SQL text; flags=stale dung SQL design 3.2 voi
+  stamp la tham so; readRowsByIds(['b','a']) giu thu tu b,a; route 200 voi operator null; route
+  khong pool dung twin cung shape; guest 200; month=2026-13 -> 400; keysOnly=1 voi 600 khop -> 500
+  keys, total 600.
+- Verify A3: hai test file + typecheck + lint:server-v4 + `pnpm test:safe:server`.
+
+Da doc xong, bo sung:
+- build-v4-app.ts dong 123: `persistence = options.persistence ?? createRuntimePersistence(config)`;
+  cho goi buildDeclarationsRouter truyen `...options.declarations` + cac store tu persistence.
+  build-v4-app KHONG co san pool; config co postgresUrl/persistenceMode.
+- runtimePersistence.ts: pool tao o dong 133 trong nhanh postgres; nhanh sqlite khong co pool.
+- licenseReconcileRoutes.ts la mau route file: controller ke thua BaseController, zod schema,
+  isCalendarDate, requireEditor cho ghi; doc auth session qua readSessionAccount.
+
+Con phai doc: build-v4-app.ts (cach truyen pool + noi co pool), licenseReconcileRoutes.ts lam mau
+route file, cach allowPublicViewer hoat dong (guest), shape dong cua /imports/search hien tai.
+
 ## 2026-12-06 - A2 Page query rules + in-memory twin done (bead pending, commit pending)
 
 - Files: new `server-v4/src/modules/declarations/declarationPageQuery.ts`;
@@ -182,3 +249,33 @@ The scratch database `kpi_loadtest` was a copy of the test database, served by a
 - Scratch database dropped; ports 5002 and 4181 free.
 - Next: after Lan answers, write `mockup.html`, `requirements.md`, `design.md`, `tasks.md`,
   `handoff-prompt.md`; update `ecus-operator-attribution` (mark superseded or renumber).
+
+## A3 — PostgreSQL page store, service, route GET /page (xong 2026-12-07)
+
+Files: postgresDeclarationPageStore.ts, declarationPageService.ts, declarationPageRoutes.ts (moi);
+postgresDeclarationAsyncReader.ts (export canonical, khong doi hanh vi); declarationsRoutes.ts
+(dang ky truoc route :declarationId, them option pool); build-v4-app.ts (pool rieng max 4 cho
+trang, chi khi postgres); tests postgresDeclarationPageStore.test.js (19) + declarationPageRoutes.test.js (6).
+
+Quyet dinh ky thuat da chon:
+- runtimePersistence khong expose pool nen build-v4-app tao pool rieng `new Pool({connectionString, max: 4})`
+  chi cho trang nay, dung chu "pass the pool" cua task.
+- Controller /page tu kiem phien hoac public viewer (mau readActor cua DeclarationsController) vi
+  allowPublicViewer chi danh dau request, khong tu chan 401 — bat buoc de test 401 khi co tat.
+- keysOnly: goi readPageIds (lay total) + readKeys song song; khong doi chu ky store.
+- readRowsByIds xay tu READ_CANONICAL_DECLARATION_ROWS_SQL bang replace chuoi: them cot audit
+  late_arrival_at/created_at/deleted_at va doi WHERE thanh `d.id = ANY($1::text[])`.
+
+Kiem chung:
+- vitest postgresDeclarationPageStore.test.js: 19/19 pass; declarationPageRoutes.test.js: 6/6 pass.
+  (2 loi viet test fake pool da sua: 'd.id::text AS id' la tien to cua 'AS declaration_id', va SQL
+  canonical chua FILTER/DISTINCT long trong array_agg — nhan dien strip bang 'AS nostaff'.)
+- pnpm run typecheck:server-v4 exit 0; pnpm run lint:server-v4 exit 0.
+- pnpm test:safe:server: PASS, file 170 pass, test 1884 pass / 0 fail / 1 skip, 63.9 s.
+- Nghiem thu tren stack thu (sau build + restart API): node .cutover/accept-a3-page.mjs
+  PASS a3-page {"status":200,"rows":50,"total":370,"hasStrip":true,"hasOptions":true,
+  "strip":{"total":370,"noStaff":24,"noTeam":24,"stale":0,"late":0,"unreviewed":370},
+  "bytes":58994,"kib":57.6,"ms":106}
+  → dung "Done when": 50 rows, total 370, co strip, 57.6 KiB < 150 KiB, 106 ms.
+- Luu y van hanh: start-api.ps1 khong ghi de duoc api.log khi API cu con chay; phai giet process
+  node apps/api truoc roi chay start-api-bg.ps1.

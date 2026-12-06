@@ -1,0 +1,259 @@
+import { describe, expect, it } from 'vitest';
+
+import { createPostgresDeclarationPageStore } from '../../server-v4/src/modules/declarations/postgresDeclarationPageStore.ts';
+import { parsePageQuery } from '../../server-v4/src/modules/declarations/declarationPageQuery.ts';
+
+const TODAY = '2026-12-06';
+const CTX = { activeStamp: 'rs1@2026-11-01', activeApplyFrom: '2026-11-01' };
+
+function fakePool(handler) {
+  const calls = [];
+  return {
+    calls,
+    async query(text, values) {
+      calls.push({ text, values });
+      if (handler) {
+        return handler(text, values);
+      }
+      return { rows: [] };
+    },
+  };
+}
+
+function query(overrides) {
+  return { ...parsePageQuery({ range: 'all' }, TODAY), ...overrides };
+}
+
+describe('postgresDeclarationPageStore: readPageIds', () => {
+  it('loc theo period: dieu kien trong WHERE, gia tri di bang tham so', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    const q = query({ period: { from: '2026-11-01', to: '2026-11-30' }, periodIgnored: false, range: 'month' });
+    await store.readPageIds(q, CTX);
+    const idCall = pool.calls[0];
+    expect(idCall.text).toContain('d.declared_at');
+    expect(idCall.values).toContain('2026-11-01');
+    expect(idCall.values).toContain('2026-11-30');
+    expect(idCall.text).not.toContain('2026-11-01');
+  });
+
+  it('mac dinh chi lay to song; deleted=1 chi lay to da xoa mem', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({}), CTX);
+    expect(pool.calls[0].text).toContain('d.deleted_at IS NULL');
+    pool.calls.length = 0;
+    await store.readPageIds(query({ deleted: true }), CTX);
+    expect(pool.calls[0].text).toContain('d.deleted_at IS NOT NULL');
+  });
+
+  it('q chi co so: LIKE bat dau tren so to khai, so day du va MST', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ q: '30921364' }), CTX);
+    const call = pool.calls[0];
+    expect(call.text).toContain('d.declaration_no');
+    expect(call.text).toContain('d.declaration_no_raw');
+    expect(call.text).toContain('d.tax_code');
+    expect(call.values).toContain('30921364');
+  });
+
+  it('q ky tu: ILIKE chua trong so, MST, cong ty, nhan vien', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ q: 'alpha' }), CTX);
+    const call = pool.calls[0];
+    expect(call.text).toMatch(/ILIKE/i);
+    expect(call.text).toContain('d.company_name');
+    expect(call.text).toContain('d.staff_name_snapshot');
+    expect(call.values).toContain('alpha');
+  });
+
+  it('q la "%\' OR 1=1 --": mot tham so da escape, khong xuat hien trong SQL text', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ q: "%' OR 1=1 --" }), CTX);
+    const call = pool.calls[0];
+    expect(call.text).not.toContain("OR 1=1");
+    expect(call.values).toContain("\\%' OR 1=1 --");
+    expect(call.text).toContain("ESCAPE");
+  });
+
+  it('noStaff va noTeam: dieu kien trong SQL', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ flags: ['noStaff', 'noTeam'] }), CTX);
+    const call = pool.calls[0];
+    expect(call.text).toMatch(/staff_name_snapshot'?[)\s]*=\s*''/);
+    expect(call.text).toMatch(/team_name_snapshot'?[)\s]*=\s*''/);
+  });
+
+  it('flags=stale voi stamp rs1@2026-11-01: dung SQL cua design 3.2, stamp la tham so', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ flags: ['stale'] }), CTX);
+    const call = pool.calls[0];
+    expect(call.text).toContain('EXISTS (SELECT 1 FROM declaration_license_codes c WHERE c.declaration_id = d.id');
+    expect(call.text).toContain("COALESCE(d.license_rule_stamp, '') <> 'manual'");
+    expect(call.text).toContain('d.reviewed');
+    expect(call.values).toContain('rs1@2026-11-01');
+    expect(call.values).toContain('2026-11-01');
+    expect(call.text).not.toContain('rs1@2026-11-01');
+  });
+
+  it('staff __none__: chi to chua co nhan vien; staff ten: khop tuyet doi bang tham so', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ staff: 'Lê Thị Mai' }), CTX);
+    const call = pool.calls[0];
+    expect(call.text).toContain('d.staff_name_snapshot');
+    expect(call.values).toContain('Lê Thị Mai');
+    expect(call.text).not.toContain('Lê Thị Mai');
+  });
+
+  it('kind export va import: dieu kien is_export', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ kind: 'export' }), CTX);
+    expect(pool.calls[0].text).toMatch(/is_export IS TRUE/);
+    pool.calls.length = 0;
+    await store.readPageIds(query({ kind: 'import' }), CTX);
+    expect(pool.calls[0].text).toMatch(/is_export IS NOT TRUE/);
+  });
+
+  it('co va duplicate va late: dieu kien trong SQL', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ flags: ['co', 'duplicate', 'late'] }), CTX);
+    const call = pool.calls[0];
+    expect(call.text).toMatch(/co_line_count.*>\s*0/);
+    expect(call.text).toContain('HAVING');
+    expect(call.text).toContain('d.late_arrival_at IS NOT NULL');
+  });
+
+  it('sort mac dinh: ORDER BY ngay giam dan tie-break so va nhanh giam dan', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({}), CTX);
+    const call = pool.calls.find((c) => c.text.includes('LIMIT'));
+    expect(call.text).toMatch(/ORDER BY d\.declared_at DESC/);
+    expect(call.text).toMatch(/d\.declaration_no DESC/);
+    expect(call.text).toMatch(/d\.branch_code DESC/);
+  });
+
+  it('trang vuot cuoi: ve trang cuoi, total tu count', async () => {
+    const pool = fakePool((text) => {
+      if (text.includes('count(*)')) {
+        return { rows: [{ total: '5' }] };
+      }
+      return { rows: [{ id: 'x' }] };
+    });
+    const store = createPostgresDeclarationPageStore(pool);
+    const result = await store.readPageIds(query({ page: 3, pageSize: 25 }), CTX);
+    expect(result.total).toBe(5);
+    expect(result.page).toBe(1);
+    const idCall = pool.calls.find((c) => c.text.includes('LIMIT'));
+    expect(idCall.values).toContain(25);
+    expect(idCall.values).toContain(0);
+  });
+});
+
+describe('postgresDeclarationPageStore: readRowsByIds', () => {
+  it('giu dung thu tu ids yeu cau khi pool tra thu tu khac', async () => {
+    const pool = fakePool(() => ({
+      rows: [
+        { declaration_id: 'a', declaration_no: '111', branch_code: 'HCM', declared_at: '2026-11-01' },
+        { declaration_id: 'b', declaration_no: '222', branch_code: 'HAN', declared_at: '2026-11-02' },
+      ],
+    }));
+    const store = createPostgresDeclarationPageStore(pool);
+    const rows = await store.readRowsByIds(['b', 'a']);
+    expect(rows.map((row) => row.declaration_id)).toEqual(['b', 'a']);
+    const call = pool.calls[0];
+    expect(call.text).toContain('d.id = ANY(');
+    expect(call.values[0]).toEqual(['b', 'a']);
+    expect(call.text).toContain('late_arrival_at');
+    expect(call.text).toContain('created_at');
+    expect(call.text).toContain('deleted_at');
+  });
+});
+
+describe('postgresDeclarationPageStore: readStrip', () => {
+  it('mot cau SELECT voi count FILTER cho tong va tung nhan', async () => {
+    const pool = fakePool(() => ({
+      rows: [{ total: '9', nostaff: '1', noteam: '2', stale: '3', late: '0', unreviewed: '8' }],
+    }));
+    const store = createPostgresDeclarationPageStore(pool);
+    const strip = await store.readStrip({ from: '2026-11-01', to: '2026-11-30' }, CTX);
+    expect(pool.calls.length).toBe(1);
+    const call = pool.calls[0];
+    expect(call.text).toContain('FILTER');
+    expect(call.text).toContain('d.deleted_at IS NULL');
+    expect(strip).toEqual({ total: 9, noStaff: 1, noTeam: 2, stale: 3, late: 0, unreviewed: 8 });
+  });
+
+  it('khong period: khong dieu kien ngay', async () => {
+    const pool = fakePool(() => ({ rows: [{ total: '0', nostaff: '0', noteam: '0', stale: '0', late: '0', unreviewed: '0' }] }));
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readStrip(null, CTX);
+    expect(pool.calls[0].text).not.toContain('d.declared_at >=');
+  });
+});
+
+describe('postgresDeclarationPageStore: readOptions', () => {
+  it('tra danh sach distinct khac rong, xep tang dan', async () => {
+    const pool = fakePool((text) => {
+      if (text.includes('staff_name_snapshot')) {
+        return { rows: [{ v: 'Đặng Thu Hà' }, { v: 'Lê Thị Mai' }] };
+      }
+      if (text.includes('team_name_snapshot')) {
+        return { rows: [{ v: 'Tổ 1' }] };
+      }
+      return { rows: [{ v: 'A11' }] };
+    });
+    const store = createPostgresDeclarationPageStore(pool);
+    const options = await store.readOptions({ from: '2026-11-01', to: '2026-11-30' });
+    expect(options.staff).toEqual(['Đặng Thu Hà', 'Lê Thị Mai']);
+    expect(options.teams).toEqual(['Tổ 1']);
+    expect(options.types).toEqual(['A11']);
+    for (const call of pool.calls) {
+      expect(call.text).toMatch(/DISTINCT/);
+      expect(call.text).toMatch(/ORDER BY 1/);
+      expect(call.text).toMatch(/<>\s*''/);
+    }
+  });
+});
+
+describe('postgresDeclarationPageStore: readDuplicateNumbers', () => {
+  it('chi tra so co hon mot dong song', async () => {
+    const pool = fakePool(() => ({ rows: [{ declaration_no: '30921000005' }] }));
+    const store = createPostgresDeclarationPageStore(pool);
+    const result = await store.readDuplicateNumbers(['30921000005', '30921000001']);
+    expect(result).toEqual(['30921000005']);
+    const call = pool.calls[0];
+    expect(call.text).toContain('HAVING');
+    expect(call.text).toContain('d.deleted_at IS NULL');
+    expect(call.values[0]).toEqual(['30921000005', '30921000001']);
+  });
+
+  it('mang rong: khong goi pool', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    const result = await store.readDuplicateNumbers([]);
+    expect(result).toEqual([]);
+    expect(pool.calls.length).toBe(0);
+  });
+});
+
+describe('postgresDeclarationPageStore: readKeys', () => {
+  it('tra so va nhanh, gioi han 500, theo thu tu sort', async () => {
+    const pool = fakePool(() => ({ rows: [{ declaration_no: '30921000005', branch_code: 'HAN' }] }));
+    const store = createPostgresDeclarationPageStore(pool);
+    const keys = await store.readKeys(query({}), CTX);
+    expect(keys).toEqual(['30921000005_HAN']);
+    const call = pool.calls[0];
+    expect(call.text).toContain('LIMIT');
+    expect(call.values).toContain(500);
+    expect(call.text).toContain('d.branch_code');
+  });
+});

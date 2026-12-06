@@ -1,6 +1,7 @@
 import express, { type Express, type Router } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import { Pool } from 'pg';
 
 import { apiVersionHeaders, notFoundHandler, errorFormatter } from '../middleware/apiContract.js';
 import { resolveServerV4Config, type ServerV4ConfigInput } from '../config/server-v4-config.js';
@@ -121,6 +122,12 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   const safeModules = serializeDomainModules(options.modules ?? moduleCatalog);
   const config = resolveServerV4Config(options);
   const persistence = options.persistence ?? createRuntimePersistence(config);
+  // Pool rieng cho trang danh sach to khai moi (spec declarations-page-upgrade, design 3.3):
+  // runtimePersistence khong expose pool nen trang dung pool nho chuyen dung; che do SQLite de trong.
+  const declarationsPagePool =
+    config.persistenceMode === 'postgres' && config.postgresUrl
+      ? new Pool({ connectionString: config.postgresUrl, max: 4 })
+      : undefined;
   const alertsRuntime = options.alerts ?? createAlertsRuntime();
   const backupAdmin =
     options.backup ??
@@ -339,6 +346,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
             ...(persistence.licenseReconcileStore
               ? { licenseReconcileStore: persistence.licenseReconcileStore, kpiRulesReader: persistence.kpiRulesReader }
               : {}),
+            ...(declarationsPagePool ? { pool: declarationsPagePool } : {}),
           },
         ),
       );

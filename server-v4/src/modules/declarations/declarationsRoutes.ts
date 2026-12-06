@@ -1,4 +1,5 @@
 import express, { type Router } from 'express';
+import type { Pool } from 'pg';
 import { z } from 'zod';
 
 import type { DomainModule } from '../../app/domain-module.js';
@@ -31,6 +32,9 @@ import type { DeclarationsImportJobStore } from './declarationsImportJobStore.js
 import type { SyncActivityLogStore } from './ecusSyncActivityLog.js';
 import { createImportAssigneeLookup } from './importAssigneeLookup.js';
 import { createImportLicenseRules } from './importLicenseRules.js';
+import { createDeclarationPageService } from './declarationPageService.js';
+import { registerDeclarationPageRoutes } from './declarationPageRoutes.js';
+import { createPostgresDeclarationPageStore } from './postgresDeclarationPageStore.js';
 import { registerLicenseReconcileRoutes } from './licenseReconcileRoutes.js';
 import { LicenseReconcileService, type LicenseReconcileStore } from './licenseReconcileService.js';
 import type { KpiRulesAsyncReader } from '../kpi-rules/kpiRulesAsyncReader.js';
@@ -150,6 +154,8 @@ export function buildDeclarationsRouter(
     teamsReader?: TeamRosterAsyncReader;
     licenseReconcileStore?: LicenseReconcileStore;
     kpiRulesReader?: KpiRulesAsyncReader;
+    /** Pool PostgreSQL cho trang danh sach moi (design 3.3); khong co thi /page dung ban song sinh trong bo nho. */
+    pool?: Pick<Pool, 'query'>;
   } = {},
 ): Router {
   const router = express.Router();
@@ -267,6 +273,13 @@ export function buildDeclarationsRouter(
   router.get('/', (req, res) => void controller.list(req, res));
   // Phải đứng trước các route có :declarationId để "reconcile" không bị đọc thành một id.
   registerLicenseReconcileRoutes(router, { service: licenseReconcileService, authStore });
+  // Trang danh sach moi (design 3.3): cung phai dang ky truoc cac route co :declarationId.
+  const declarationPageService = createDeclarationPageService({
+    store: options.pool ? createPostgresDeclarationPageStore(options.pool) : undefined,
+    readAllRows: () => repository.listDeclarations(),
+    licenseRules: importLicenseRules,
+  });
+  registerDeclarationPageRoutes(router, { service: declarationPageService, authStore });
   router.get('/:declarationId/events', (req, res) => void controller.listEvents(req, res));
   router.patch('/:declarationId', validateBody(declarationPatchSchema), (req, res) => void controller.update(req, res));
 
