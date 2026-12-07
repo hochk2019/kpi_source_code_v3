@@ -17,24 +17,6 @@ export const PAGE_COPY = {
       description: 'Liên hệ quản trị viên để được cấp quyền xem tờ khai.',
     },
   },
-  list: {
-    deletedTrigger: 'Danh sách tờ khai đã xóa',
-    empty: {
-      title: 'Chưa có tờ khai nào',
-      description: 'Nhập file Excel hoặc đồng bộ từ ECUS để bắt đầu.',
-      action: 'Nhập dữ liệu',
-    },
-    delete: {
-      confirmTitle: 'Xoá {count} tờ khai?',
-      confirmDescription: 'Tờ khai sẽ chuyển vào mục "Tờ khai đã xoá" và có thể khôi phục.',
-      confirm: 'Xoá',
-    },
-    hardDelete: {
-      confirmTitle: 'Xoá vĩnh viễn {count} tờ khai?',
-      confirmDescription: 'Thao tác này không thể hoàn tác. Tờ khai bị xoá khỏi hệ thống.',
-      confirm: 'Xoá vĩnh viễn',
-    },
-  },
   toast: {
     importDone: 'Đã nhập xong: thêm mới {imported}, cập nhật {updated}, bỏ qua {skipped}.',
     importFailed: 'Nhập dữ liệu thất bại: {message}',

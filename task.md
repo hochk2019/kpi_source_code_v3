@@ -1,3 +1,11 @@
+## Handoff 2026-12-07 (sau C9)
+
+Done: C9 xong — gỡ trang danh sách cũ: xoá ImportListTab.tsx + 79 file dataImporter chết + 77 test của chúng + section copy list; giữ đúng 7 file dataImporter còn sống (wizard, đối chiếu, dialog nhập MST/HQ).
+Verify: test:safe PASS 386 file/3605 test; typecheck:frontend exit 0; lint 0 loi; build:safe PASS
+Risk: phân tích xoá dựa trên đồ thị import tĩnh — import động (nếu có) không thấy được; test:safe + build:safe là bằng chứng đối chứng.
+Decision: a11y test trang import đổi điểm bám tab danh sách sang nút "Xuất Excel" của trang mới thay vì xoá test (test đó kiểm a11y cả trang, vẫn còn giá trị).
+Next: D1 — nghiệm thu tổng: gates, accept-declarations-api, measure-declarations, bàn giao.
+
 ## Handoff 2026-12-07 (sau C8)
 
 Done: C8 xong trọn — xuất Excel 17 cột (giới hạn 20.000 biết trước không tốn request), bộ lọc đã lưu (lưu/áp/xoá, scope declarations-list), menu Công cụ (tờ đã xoá, tải lại). Test 17/17 mới xanh, hồi quy 95/95, typecheck+lint sạch, review ảnh đúng mockup, nghiệm xuất thật 370/370 trên stack.

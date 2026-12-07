@@ -669,3 +669,180 @@ dai ly/giay phep, lich su thay doi, cac nut ra soat/xoa/khoi phuc (R5.1-5.3, R5.
 - Verify: `tests/declarationsExport.test.js` 9/9, `tests/declarationsPresets.test.jsx` 8/8, hồi quy 95/95 tám file vùng declarations + chuông; typecheck sạch; lint 0 lỗi (2 warning react-refresh do export hàm thuần cho test — cùng loại đã chấp nhận).
 - Review protocol: `.cutover/shoot-c8-toolbar.mjs` — mọi check PASS (toolbar đủ 3 control mới, inline save row, mobile 390 không scroll ngang, không lỗi console); đã mở ảnh xem: đúng mockup, save row xuống dòng riêng khi toolbar dài (chấp nhận).
 - Nghiệm thật end-to-end: `.cutover/accept-c8-export.mjs` RESULT PASS — bấm Xuất Excel trên stack thử, file `to-khai-2026-11-01-2026-11-30.xlsx` đủ 370/370 hàng, header 17 cột chính xác; sửa nhỏ sau nghiệm: cột Đối chiếu map stale→"Cần đối chiếu" thay vì chữ "none" thô.
+
+## C9 — gỡ trang danh sách cũ (2026-12-07)
+
+- Phân tích đồ thị import (`.cutover/c9-graph2.tmp.py` → `c9-analysis.json`): ImportListTab.tsx đã mồ côi hoàn toàn (không ai import); 7 file dataImporter còn sống vì wizard hải quan, dialog đối chiếu mới và các dialog nhập của trang khác dùng.
+- Đã xoá 80 file nguồn (ImportListTab.tsx + 79 file dataImporter) và 77 file test của chúng; gỡ section copy `list` khỏi `importWorkspaceCopy.page.ts` (giữ `tabs.list` — nhãn điều hướng còn sống) và 10 key khỏi copy test; sửa điểm bám tab danh sách trong `importWorkspace.a11y.test.tsx` sang nút "Xuất Excel".
+- Verify: test:safe PASS 386 file/3605 test; typecheck:frontend exit 0; lint 0 loi; build:safe PASS
+- decl_rows_v1: không còn trong danh sách; các trang khác (demoMode, declMutationStore — lib chung) vẫn nhắc, đúng phạm vi spec cho phép.
+
+**File giữ lại (7) — và ai giữ:**
+- `src/components/dataImporter/dataImporterConfig.js` ← importWorkspace/importWizard/ExcelSourcePanel.tsx, importWorkspace/importWizard/excelImportParsing.ts
+- `src/components/dataImporter/dataImporterFileCommit.js` ← importWorkspace/importWorkspaceApi.ts
+- `src/components/dataImporter/dataImporterLicenseUtils.js` ← importWorkspace/importWizard/excelImportParsing.ts
+- `src/components/dataImporter/dataImporterWorkbookParser.js` ← importWorkspace/importWizard/excelImportParsing.ts
+- `src/components/dataImporter/reconcile/licenseReconcileApi.js` ← declarations/dialogs/ReconcileDialog.jsx
+- `src/components/dataImporter/reconcile/reconcileCopy.js` ← declarations/dialogs/ReconcileDialog.jsx
+- `src/components/dataImporter/workbookCellText.js` ← hq-agency-catalog/ImportAgenciesDialog.jsx, mst-periods/dialogs/ImportListDialog.jsx
+
+**File đã xoá (nguồn):**
+- `src/components/dataImporter/DataImporterAssignmentComboboxes.jsx`
+- `src/components/dataImporter/DataImporterCardResults.jsx`
+- `src/components/dataImporter/DataImporterColumnConfigDialog.jsx`
+- `src/components/dataImporter/DataImporterDeclarationStatus.jsx`
+- `src/components/dataImporter/DataImporterDeletedRowsDialog.jsx`
+- `src/components/dataImporter/DataImporterDuplicateDiffDialog.jsx`
+- `src/components/dataImporter/DataImporterDuplicateReviewDialog.jsx`
+- `src/components/dataImporter/DataImporterDuplicateWorkflowControls.jsx`
+- `src/components/dataImporter/DataImporterFilterPresetControls.jsx`
+- `src/components/dataImporter/DataImporterGridToolbarControls.jsx`
+- `src/components/dataImporter/DataImporterLastSyncSummaryCard.jsx`
+- `src/components/dataImporter/DataImporterListControlsPanel.jsx`
+- `src/components/dataImporter/DataImporterQueryFilterControls.jsx`
+- `src/components/dataImporter/DataImporterResultsFooter.jsx`
+- `src/components/dataImporter/DataImporterResultsPanel.jsx`
+- `src/components/dataImporter/DataImporterSelectionActions.jsx`
+- `src/components/dataImporter/DataImporterSummaryCards.jsx`
+- `src/components/dataImporter/DataImporterTableBody.jsx`
+- `src/components/dataImporter/DataImporterTableHeader.jsx`
+- `src/components/dataImporter/DataImporterTableResults.jsx`
+- `src/components/dataImporter/DataImporterUpdatedRowsBanner.jsx`
+- `src/components/dataImporter/buildDataImporterSessionControllerResult.js`
+- `src/components/dataImporter/dataImporterCoFilterSummary.js`
+- `src/components/dataImporter/dataImporterContainerProps.js`
+- `src/components/dataImporter/dataImporterDeclarationStatus.js`
+- `src/components/dataImporter/dataImporterDeletedEntries.js`
+- `src/components/dataImporter/dataImporterDialogProps.js`
+- `src/components/dataImporter/dataImporterDuplicateDiffPreparation.js`
+- `src/components/dataImporter/dataImporterDuplicateDiffUtils.js`
+- `src/components/dataImporter/dataImporterDuplicateReviewUtils.js`
+- `src/components/dataImporter/dataImporterDuplicateSummary.js`
+- `src/components/dataImporter/dataImporterListProps.js`
+- `src/components/dataImporter/dataImporterResponseErrors.js`
+- `src/components/dataImporter/dataImporterResultsProps.js`
+- `src/components/dataImporter/dataImporterRowUtils.js`
+- `src/components/dataImporter/dataImporterSessionDerivedState.js`
+- `src/components/dataImporter/dataImporterWorkbook.worker.js`
+- `src/components/dataImporter/reconcile/ReconcileDialog.jsx`
+- `src/components/dataImporter/reconcile/ReconcileStateBadge.jsx`
+- `src/components/dataImporter/reconcile/reconcileState.js`
+- `src/components/dataImporter/useDataImporterActionGuards.js`
+- `src/components/dataImporter/useDataImporterAssignments.js`
+- `src/components/dataImporter/useDataImporterBaselineSnapshot.js`
+- `src/components/dataImporter/useDataImporterCoMismatches.js`
+- `src/components/dataImporter/useDataImporterColumnConfig.jsx`
+- `src/components/dataImporter/useDataImporterContainerProps.js`
+- `src/components/dataImporter/useDataImporterContainerWidth.js`
+- `src/components/dataImporter/useDataImporterDeletedRows.js`
+- `src/components/dataImporter/useDataImporterDisplayPreferences.js`
+- `src/components/dataImporter/useDataImporterDuplicateDiff.js`
+- `src/components/dataImporter/useDataImporterDuplicateReview.js`
+- `src/components/dataImporter/useDataImporterDuplicateWorkflow.js`
+- `src/components/dataImporter/useDataImporterEditAccess.js`
+- `src/components/dataImporter/useDataImporterFilterPresets.js`
+- `src/components/dataImporter/useDataImporterImportPreview.js`
+- `src/components/dataImporter/useDataImporterLayout.js`
+- `src/components/dataImporter/useDataImporterLicenseSummary.js`
+- `src/components/dataImporter/useDataImporterListPreferences.js`
+- `src/components/dataImporter/useDataImporterListSnapshot.js`
+- `src/components/dataImporter/useDataImporterOverview.js`
+- `src/components/dataImporter/useDataImporterQueryFilters.js`
+- `src/components/dataImporter/useDataImporterResultRows.js`
+- `src/components/dataImporter/useDataImporterResultsController.js`
+- `src/components/dataImporter/useDataImporterResultsSurface.jsx`
+- `src/components/dataImporter/useDataImporterReviewActions.js`
+- `src/components/dataImporter/useDataImporterRowEditing.js`
+- `src/components/dataImporter/useDataImporterRowHistory.js`
+- `src/components/dataImporter/useDataImporterRowMutations.js`
+- `src/components/dataImporter/useDataImporterRowPresentation.js`
+- `src/components/dataImporter/useDataImporterSavedEdits.js`
+- `src/components/dataImporter/useDataImporterSavedHighlights.js`
+- `src/components/dataImporter/useDataImporterSavedSession.js`
+- `src/components/dataImporter/useDataImporterSelectionActions.js`
+- `src/components/dataImporter/useDataImporterSelectionBulkActions.js`
+- `src/components/dataImporter/useDataImporterSessionController.js`
+- `src/components/dataImporter/useDataImporterSessionFilters.js`
+- `src/components/dataImporter/useDataImporterSessionSyncBundle.js`
+- `src/components/dataImporter/useDataImporterSyncStatusToast.js`
+- `src/components/dataImporter/useDataImporterWorkflowSession.js`
+- `src/components/importWorkspace/ImportListTab.tsx`
+
+**Test đã xoá theo:**
+- `tests/buildDataImporterSessionControllerResult.test.js`
+- `tests/dataImporter.preview.test.jsx`
+- `tests/dataImporterAssignmentComboboxes.test.jsx`
+- `tests/dataImporterCardResults.test.jsx`
+- `tests/dataImporterCoFilterSummary.test.js`
+- `tests/dataImporterColumnConfigDialog.test.jsx`
+- `tests/dataImporterContainerProps.test.js`
+- `tests/dataImporterDeclarationStatus.test.jsx`
+- `tests/dataImporterDeletedEntries.test.js`
+- `tests/dataImporterDeletedRowsDialog.test.jsx`
+- `tests/dataImporterDialogProps.test.js`
+- `tests/dataImporterDuplicateDiffDialog.test.jsx`
+- `tests/dataImporterDuplicateDiffPreparation.test.js`
+- `tests/dataImporterDuplicateDiffUtils.test.js`
+- `tests/dataImporterDuplicateReviewDialog.test.jsx`
+- `tests/dataImporterDuplicateReviewUtils.test.js`
+- `tests/dataImporterDuplicateSummary.test.js`
+- `tests/dataImporterDuplicateWorkflowControls.test.jsx`
+- `tests/dataImporterFilterPresetControls.test.jsx`
+- `tests/dataImporterGridToolbarControls.test.jsx`
+- `tests/dataImporterLastSyncSummaryCard.test.jsx`
+- `tests/dataImporterListControlsPanel.test.jsx`
+- `tests/dataImporterListProps.test.js`
+- `tests/dataImporterQueryFilterControls.test.jsx`
+- `tests/dataImporterResponseErrors.test.js`
+- `tests/dataImporterResultsPanel.test.jsx`
+- `tests/dataImporterResultsProps.test.js`
+- `tests/dataImporterRowUtils.test.js`
+- `tests/dataImporterSelectionActions.test.jsx`
+- `tests/dataImporterSessionDerivedState.test.js`
+- `tests/dataImporterSummaryCards.test.jsx`
+- `tests/dataImporterTableBody.test.jsx`
+- `tests/dataImporterTableHeader.test.jsx`
+- `tests/dataImporterTableResults.test.jsx`
+- `tests/dataImporterUpdatedRowsBanner.test.jsx`
+- `tests/importWorkspace.listTab.test.tsx`
+- `tests/reconcileDialog.test.jsx`
+- `tests/reconcileState.test.js`
+- `tests/reconcileStateBadge.test.jsx`
+- `tests/rulesTimelineClient.test.js`
+- `tests/useDataImporterActionGuards.test.jsx`
+- `tests/useDataImporterAssignments.test.jsx`
+- `tests/useDataImporterBaselineSnapshot.test.jsx`
+- `tests/useDataImporterContainerProps.test.jsx`
+- `tests/useDataImporterContainerWidth.test.jsx`
+- `tests/useDataImporterDeletedRows.test.jsx`
+- `tests/useDataImporterDuplicateDiff.test.jsx`
+- `tests/useDataImporterDuplicateReview.test.jsx`
+- `tests/useDataImporterDuplicateWorkflow.test.jsx`
+- `tests/useDataImporterEditAccess.test.jsx`
+- `tests/useDataImporterImportPreview.test.jsx`
+- `tests/useDataImporterLayout.test.jsx`
+- `tests/useDataImporterLicenseSummary.test.jsx`
+- `tests/useDataImporterListPreferences.test.jsx`
+- `tests/useDataImporterListSnapshot.test.jsx`
+- `tests/useDataImporterOverview.test.jsx`
+- `tests/useDataImporterQueryFilters.test.jsx`
+- `tests/useDataImporterResultRows.test.jsx`
+- `tests/useDataImporterResultsController.test.jsx`
+- `tests/useDataImporterResultsSurface.test.jsx`
+- `tests/useDataImporterReviewActions.test.jsx`
+- `tests/useDataImporterRowEditing.test.jsx`
+- `tests/useDataImporterRowHistory.test.jsx`
+- `tests/useDataImporterRowMutations.test.jsx`
+- `tests/useDataImporterRowPresentation.test.jsx`
+- `tests/useDataImporterSavedEdits.test.jsx`
+- `tests/useDataImporterSavedHighlights.test.jsx`
+- `tests/useDataImporterSavedSession.test.jsx`
+- `tests/useDataImporterSelectionActions.test.jsx`
+- `tests/useDataImporterSelectionBulkActions.test.jsx`
+- `tests/useDataImporterSessionController.test.jsx`
+- `tests/useDataImporterSessionFilters.test.jsx`
+- `tests/useDataImporterSessionSyncBundle.test.jsx`
+- `tests/useDataImporterSyncStatusToast.test.jsx`
+- `tests/useDataImporterWorkflowSession.test.jsx`
+- `tests/v4SavePaths.bugCondition.hooks.test.jsx`
+- `tests/v4SavePaths.preservation.hooks.test.jsx`

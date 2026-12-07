@@ -12,10 +12,6 @@ const EXPECTED_KEYS = [
   'permission.readOnly.description',
   'permission.noAccess.title',
   'permission.noAccess.description',
-  'list.empty.title',
-  'list.empty.description',
-  'list.empty.action',
-  'list.deletedTrigger',
   'wizard.stepCounter',
   'wizard.stepperAriaLabel',
   'wizard.steps.source',
@@ -370,12 +366,6 @@ const EXPECTED_KEYS = [
   'settings.alerts.autoResolve',
   'settings.alerts.channel',
   'settings.alerts.channelAudit',
-  'list.delete.confirmTitle',
-  'list.delete.confirmDescription',
-  'list.hardDelete.confirmTitle',
-  'list.hardDelete.confirmDescription',
-  'list.delete.confirm',
-  'list.hardDelete.confirm',
 ];
 
 function flatten(node: unknown, prefix = '', out: Record<string, string> = {}): Record<string, string> {

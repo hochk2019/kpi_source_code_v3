@@ -339,7 +339,7 @@ Before C2: screenshots of the list at 1440 and 390, light and dark, into
   filters; deleting it.
 - Verify: the tests; typecheck; lint.
 
-### [ ] C9 Remove the old list
+### [x] C9 Remove the old list
 
 - Requirements: T1, R13. Difficulty MEDIUM (deleting the wrong file breaks the wizard).
 - Steps:

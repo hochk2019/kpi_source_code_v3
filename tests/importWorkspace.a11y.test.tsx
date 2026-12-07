@@ -16,15 +16,6 @@ vi.mock('@/lib/store.js', async (importOriginal) => ({
 vi.mock('@/hooks/useAppDialog', () => ({
   useAppDialog: () => ({ alert: vi.fn(), confirm: vi.fn(async () => true) }),
 }));
-vi.mock('@/components/dataImporter/useDataImporterContainerProps.js', () => ({
-  default: () => ({ mode: 'saved', hasRows: false, loadSavedRows: vi.fn(), fetchAlerts: vi.fn(), fetchSyncConfig: vi.fn() }),
-}));
-for (const name of [
-  'DeletedRowsDialog', 'ColumnConfigDialog', 'DuplicateDiffDialog', 'DuplicateReviewDialog',
-  'SummaryCards', 'UpdatedRowsBanner', 'ListControlsPanel', 'ResultsPanel',
-]) {
-  vi.mock(`@/components/dataImporter/DataImporter${name}.jsx`, () => ({ default: () => null }));
-}
 const parsing = vi.hoisted(() => ({ read: vi.fn(), map: vi.fn() }));
 vi.mock('@/components/importWorkspace/importWizard/excelImportParsing', async (orig) => ({
   ...(await orig<object>()),
@@ -107,7 +98,7 @@ describe('ImportWorkspacePage: accessibility (A20)', () => {
   it('0 vi phạm axe ở từng tab; đúng một live region của trang (A9)', async () => {
     const user = userEvent.setup();
     const { container } = render(<ImportWorkspacePage currentUser={MANAGER} />);
-    await screen.findByText(IMPORT_COPY.list.empty.title);
+    await screen.findByText('Xuất Excel');
     await check(container);
     expect(liveRegions()).toHaveLength(1);
 
