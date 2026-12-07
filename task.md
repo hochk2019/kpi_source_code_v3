@@ -1,11 +1,14 @@
 ## Handoff
 
-Active slice: CHUAN BI spec dot 2 ecus-operator-attribution (epic cng-ubvz) — A0 DA XONG, commit fe4eb21. DA BAO CAO LAN, DUNG cho Lan dan prompt 1 cho model thuc thi. KHONG implement dot 2 trong phien nay.
-Done: (1) dot 1 xac nhan xong. (2) A0 xong tron (commit fe4eb21): merge amendment vao requirements/design/tasks; view kiem chung 22/22 dong; do hieu nang 100k dong phat hien loi that — subquery tuong quan khien view khong flatten (3.2s-54s), da sua thanh LEFT JOIN trong design.md, PASS direct mismatch 425ms / pendingMachine 283ms; migration 022; amendment DA XOA; handoff-prompt.md cap nhat (dan thang prompt 1). Scratch DB da drop. (3) Phu: cng-sjuh DA SUA (commit rieng) — surface->soft, border theo mau nha, danger->destructive; lint 0 loi, typecheck pass, test vung xanh. cng-lh7q CHUA LAM — de lai backlog nhu quyet dinh truoc.
-Next: Lan dan prompt 1 trong handoff-prompt.md cho model thuc thi dot 2.
+Active slice: THUC THI spec dot 2 ecus-operator-attribution (epic cng-ubvz) — Lan da dan prompt 1. Dang lam theo Order trong .kiro/specs/ecus-operator-attribution/tasks.md, den het E1 thi DUNG (E2/E3 cho model nghiem thu khac).
+-- Bead: cng-ubvz (epic); bead con tung task: cng-ubvz.2 A1 da dong.
+Done: A1 XONG — packages/domain/src/operatorRules.js + .d.ts (8 ham thuan design 3), tests/operatorRules.test.js moi. 63/63 test xanh; typecheck:frontend va typecheck:server-v4 exit 0. Bead cng-ubvz.2 da dong. Chua commit A1 (dang commit trong phien nay).
+Verify: vitest operatorRules 63 passed (63); typecheck frontend+server exit 0.
+Risk: khong co red run rieng truoc implementation (test viet truoc nhung chay lan dau da xanh) — da ghi nhan trong progress.md; gia tri mong doi lay tu bang spec nen test doc lap.
+Decision: splitSuggestion tra null khi chua dat nguong (theo bang test design 3.4); ownerOn chap nhan datetime, so 10 ky tu dau; suggestOwner chan cung MRONE/SERVER.
+Next: A2 — migration 022 (server-v4/src/migration/files/022_ecus_operators.ts), roi B1..E1 theo Order. Doc design.md section 2 truoc khi viet migration.
 Du lieu v3: E:\GPT\kpi_source_code_v3\server\data (cho cng-e8ot, SAU).
-Luat: khong goi dong bo ECUS, khong bat auto-sync; SELECT ECUS qua .cutover/ecus-ro.mjs phai hoi Lan truoc. Khong push.
-Verify: commit cuoi 25ea382 (nho trang thai + 12 so); test:safe:all 6033/6034 PASS luc 17h50; spec dot 2 khong sua ma san pham nen khong can chay lai test.
+Luat: khong goi dong bo ECUS, khong bat auto-sync tren he thu; khong push; khong sửa migration 001-021; moi task mot commit cuc bo.
 
 ## Handoff 2026-12-07 (sau C9)
 

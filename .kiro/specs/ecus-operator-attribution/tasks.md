@@ -72,7 +72,7 @@ print row counts before and after.
   corrected in design section 2 (comparison pasted in `progress.md`); the migration is 022
   everywhere; the amendment file was deleted.
 
-- [ ] **A1 Pure rules** (R3, L1 to L5, T3, T11, T17, T20). Difficulty LOW.
+- [x] **A1 Pure rules** (R3, L1 to L5, T3, T11, T17, T20). Difficulty LOW.
   - Files: create `packages/domain/src/operatorRules.js`, `operatorRules.d.ts`; edit
     `packages/domain/src/index.js`, `index.d.ts`; create `tests/operatorRules.test.js`.
   - Steps: design section 3, functions in the order `normalizePcName`, `samePerson`,

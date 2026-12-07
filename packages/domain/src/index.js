@@ -8,6 +8,7 @@ export * from "./kpiAdjustments.js";
 export * from "./kpiExplain.js";
 export * from "./licenseReconcile.js";
 export * from "./licenseSummary.js";
+export * from "./operatorRules.js";
 export * from "./reportingCompanyAggregation.js";
 export * from "./reportingDateRanges.js";
 export * from "./reportingKpiComputation.js";

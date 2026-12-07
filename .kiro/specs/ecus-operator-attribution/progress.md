@@ -3,6 +3,34 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task A1: pure rules operatorRules.js, 63/63 tests green
+
+- Done: `packages/domain/src/operatorRules.js` + `.d.ts` (8 pure functions of design section 3:
+  `normalizePcName`, `fold`/`samePerson`, `transmitOf`, `ownerOn`, `resolveOperator`,
+  `operatorState`, `suggestOwner` with roster aliases, `splitSuggestion`), exported from
+  `packages/domain/src/index.js` and `index.d.ts`; `tests/operatorRules.test.js` new. Every row
+  of the design tables runs: the 15 amendment rows of 3.2 plus the boundary rows validated in A0
+  (auto with unresolvable machine falls back to assignee; empty facts + decision actual stays
+  no_data; inclusive owner bounds; pending the day after), the original 16 rows of the
+  pre-amendment table with `draftPc: ''`, the 5 `transmitOf` rows of 3.3, the `suggestOwner`
+  rows of 3.4 including alias and shared-machine rows, the 4 `splitSuggestion` rows, and the
+  small extra table of the task (`normalizePcName`, `samePerson`, `ownerOn`).
+- Deviation noted honestly: test file written before implementation, but the red run was not
+  executed before writing the implementation (first run was already green). Expected values come
+  from the spec tables, not from the code, so the tests remain independent evidence.
+- Decisions taken: `splitSuggestion` returns `null` when the bar is not passed (the test table
+  of design 3.4 expects `null`, the positive case returns `{ suggest: true, people }`).
+  `ownerOn` accepts a datetime in `isoDate` and compares on its first 10 characters so callers
+  can pass either a date or a timestamp. `suggestOwner` hard-blocks `MRONE`/`SERVER` before any
+  matching (design 3.4: shared machines are never guessed).
+- Verify (run now):
+  - `pnpm exec vitest run tests/operatorRules.test.js --maxWorkers=2` → `Test Files 1 passed (1)`,
+    `Tests 63 passed (63)`.
+  - `pnpm run typecheck:frontend` → exit 0, no errors.
+  - `pnpm run typecheck:server-v4` → exit 0, no errors.
+- Bead `cng-ubvz.2` closed.
+- Next: task A2 (migration 022).
+
 ## 2026-12-07 - Task A0: amendment merged, view validated 22/22, spec ready for execution
 
 - Merged `amendment-2026-12-06.md` into requirements.md (facts E15-E21, decisions L9-L11 and
