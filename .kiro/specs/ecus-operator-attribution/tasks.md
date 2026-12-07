@@ -113,7 +113,7 @@ print row counts before and after.
 
 ## Group B: facts from ECUS
 
-- [ ] **B1 Query constant and bridge function** (R1.4, R7.1, T1, T2). Difficulty MEDIUM.
+- [x] **B1 Query constant and bridge function** (R1.4, R7.1, T1, T2). Difficulty MEDIUM.
   - Files: create `packages/backend-shared/src/ecus/operatorQuery.js`, `operatorQuery.d.ts`; edit
     `bridgeService.js`, `bridgeService.d.ts`, `index.js`, `index.d.ts` of the same folder; edit
     `server-v4/src/modules/declarations/ecusCoDiscrepancyRunner.ts`; create

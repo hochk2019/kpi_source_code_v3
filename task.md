@@ -2,11 +2,11 @@
 
 Active slice: THUC THI spec dot 2 ecus-operator-attribution (epic cng-ubvz) — Lan da dan prompt 1. Dang lam theo Order trong .kiro/specs/ecus-operator-attribution/tasks.md, den het E1 thi DUNG (E2/E3 cho model nghiem thu khac).
 -- Bead: cng-ubvz (epic); bead con tung task: cng-ubvz.2 A1 da dong.
-Done: A1 commit 08367fa — operatorRules.js 8 ham thuan, 63/63 test. A2 XONG (chua commit): migration 022_ecus_operators.ts + index.ts; chay 2 lan tren he thu (lan 2 appliedCount 0); a2-verify ALL PASS (5 bang, view, 375=375 dong, overlap 23P01). Bead cng-ubvz.2, cng-ubvz.3 da dong.
-Verify: migrationFiles+migrationEngine 48/48; build:server-v4 exit 0; MIGRATION_RESULT actualVersion 22.
-Risk: khong co — view da kiem chung 22/22 o A0, migration viet y het design.
-Decision: probe overlap dung SET CONSTRAINTS ALL IMMEDIATE vi trigger deferred; rollback sach.
-Next: B1 — ECUS_OPERATOR_QUERY trong packages/backend-shared/src/ecus/operatorQuery.js + bridge fetchDeclarationOperators. Doc ky design 4 + 5.1 truoc. Sau do B2, B3, C1..E1 theo Order.
+Done: A1 commit 08367fa; A2 commit 8633e00 (migration 022, verify ALL PASS tren he thu). B1 XONG, CHUA COMMIT: operatorQuery.js+.d.ts (query copy nguyen design 4), fetchDeclarationOperators trong bridgeService.js+.d.ts, fetchOperators trong ecusCoDiscrepancyRunner.ts, 2 test file moi 11/11 xanh, typecheck exit 0, test:safe:server 2050 pass/1 skip. Bead cng-ubvz.2/.3/.4 da dong.
+Verify: vitest 2 file moi 11/11; typecheck:server-v4 exit 0; test:safe:server PASS 2050/2051.
+Risk: implementation viet truoc test (design chot tung chu) — da ghi nhan progress.md.
+Decision: guard 7 ngay so mili-giay voi to cuoi ngay; test harness implement normalizeRangeDate trung thuc.
+Next: B2 — store upsertFacts/ensureMachines + EcusOperatorsService.recordRange. Doc ky design 5.1-5.2 + task B2 trong tasks.md truoc. Sau do B3, C1..E1 theo Order. LUON doc lai task.md nay sau compaction.
 Du lieu v3: E:\GPT\kpi_source_code_v3\server\data (cho cng-e8ot, SAU).
 Luat: khong goi dong bo ECUS, khong bat auto-sync tren he thu; khong push; khong sửa migration 001-021; moi task mot commit cuc bo.
 

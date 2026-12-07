@@ -3,6 +3,38 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task B1: operator query constant + bridge fetchDeclarationOperators
+
+- Done: `packages/backend-shared/src/ecus/operatorQuery.js` + `.d.ts` new — `ECUS_OPERATOR_QUERY`
+  copied character for character from design section 4, `MAX_OPERATOR_RANGE_DAYS = 7`, exported
+  from the ecus `index.js`/`index.d.ts`. `bridgeService.js` + `.d.ts`: new
+  `fetchDeclarationOperators(range, config)` beside `fetchDeclarationInventory` — same
+  connection/pool code, `from`/`to` inputs as `sql.DateTime`, request timeout from the
+  connection config, one `request.query(ECUS_OPERATOR_QUERY)`, returns `result.recordset`;
+  throws `Error('Khoảng ngày lấy thông tin máy tối đa 7 ngày.')` for ranges over 7 days before
+  touching the pool. `ecusCoDiscrepancyRunner.ts`: new `fetchOperators(range, options?)` loading
+  the ECUS config exactly like `fetchInventory` (per-request `requestTimeout` override in
+  seconds, converted to ms). Tests: `tests/server-v4/ecusOperatorQuery.test.js` (query text —
+  no mutation keywords, `@from`/`@to`, count of `dbo.` equals count of `WITH (NOLOCK)`, no
+  semicolon, no ` AS off`, only the four expected tables) and
+  `tests/server-v4/ecusOperatorFetch.test.js` (fake pool: one query call with the constant,
+  inputs set, recordset returned; 8 days rejected without querying; exactly 7 days accepted;
+  no server rejects with the same sentence as `fetchDeclarations`).
+- Deviation noted honestly: implementation written before the test files (the design fixes the
+  query text and the function shape character for character); tests were then written from the
+  task table, not from the code — first run green 11/11.
+- Decisions taken: the range guard compares `to - from > MAX_OPERATOR_RANGE_DAYS` in
+  milliseconds with `to` at end-of-day, so an inclusive 7-day range passes and an 8-day range
+  throws; the test harness implements the injected `normalizeRangeDate` faithfully (isEnd →
+  23:59:59.999) so the boundary is exercised for real.
+- Verify (run now):
+  - `vitest ecusOperatorQuery.test.js + ecusOperatorFetch.test.js --environment node` →
+    11/11 passed.
+  - `pnpm run typecheck:server-v4` → exit 0.
+  - `pnpm test:safe:server` → PASS, 182 files, 2050 passed / 1 skipped (pre-existing skip).
+- Bead `cng-ubvz.4` closed.
+- Next: task B2 (store upsertFacts/ensureMachines + recordRange).
+
 ## 2026-12-07 - Task A2: migration 022 applied on the test stack, all checks pass
 
 - Done: `server-v4/src/migration/files/022_ecus_operators.ts` new, registered in `index.ts`.

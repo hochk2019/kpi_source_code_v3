@@ -7,6 +7,7 @@ import {
 } from "../../../../apps/ecus-bridge/src/sqlBridge.js";
 
 import { ECUS_INVENTORY_QUERY } from "./inventoryQuery.js";
+import { ECUS_OPERATOR_QUERY, MAX_OPERATOR_RANGE_DAYS } from "./operatorQuery.js";
 
 const DEFAULT_MST_HISTORY_TABLE_NAME =
   (process.env.KPI_MST_HISTORY_TABLE || "dbo.KPI_MST_HISTORY").trim() || "dbo.KPI_MST_HISTORY";
@@ -895,6 +896,36 @@ VALUES (${username}, ${passwordHash}, ${role}, ${name}, ${permissions}, ${update
     return result?.recordset || [];
   }
 
+  async function fetchDeclarationOperators(range, config) {
+    const connectionConfig = buildConnectionConfig(config);
+    if (!connectionConfig.server || !connectionConfig.database) {
+      throw new Error("Chưa cấu hình máy chủ hoặc cơ sở dữ liệu SQL Server");
+    }
+    const fromDate = normalizeRangeDate(range.from);
+    const toDate = normalizeRangeDate(range.to, { isEnd: true });
+    if (
+      fromDate instanceof Date &&
+      toDate instanceof Date &&
+      !Number.isNaN(fromDate.getTime()) &&
+      !Number.isNaN(toDate.getTime()) &&
+      toDate.getTime() - fromDate.getTime() > MAX_OPERATOR_RANGE_DAYS * 24 * 60 * 60 * 1000
+    ) {
+      throw new Error("Khoảng ngày lấy thông tin máy tối đa 7 ngày.");
+    }
+    const pool = await sqlPoolManager.getPool(connectionConfig);
+    const requestTimeout = connectionConfig.requestTimeout ?? requestTimeoutDefault;
+    const request = pool.request();
+    request.timeout = requestTimeout;
+    if (fromDate instanceof Date && !Number.isNaN(fromDate.getTime())) {
+      request.input("from", sql.DateTime, fromDate);
+    }
+    if (toDate instanceof Date && !Number.isNaN(toDate.getTime())) {
+      request.input("to", sql.DateTime, toDate);
+    }
+    const result = await request.query(ECUS_OPERATOR_QUERY);
+    return result?.recordset || [];
+  }
+
   async function checkSqlServerHealth() {
     const config = getEcusConfig();
     const connectionConfig = buildConnectionConfig(config);
@@ -955,6 +986,7 @@ VALUES (${username}, ${passwordHash}, ${role}, ${name}, ${permissions}, ${update
     resetAccountSyncState,
     fetchDeclarations,
     fetchDeclarationInventory,
+    fetchDeclarationOperators,
     checkSqlServerHealth,
   };
 }

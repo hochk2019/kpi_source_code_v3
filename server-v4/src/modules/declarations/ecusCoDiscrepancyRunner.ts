@@ -34,6 +34,7 @@ type EcusBridgeModule = {
       },
     ) => AsyncIterable<unknown[]>;
     fetchDeclarationInventory: (range: DeclarationImportRange, config: unknown) => Promise<unknown[]>;
+    fetchDeclarationOperators: (range: DeclarationImportRange, config: unknown) => Promise<unknown[]>;
   };
 };
 
@@ -66,6 +67,7 @@ export type EcusFetchOptions = {
 export interface CoDiscrepancyRunner {
   fetch(range: DeclarationImportRange, options?: EcusFetchOptions): Promise<CoDiscrepancyRunnerResult>;
   fetchInventory(range: DeclarationImportRange): Promise<unknown[]>;
+  fetchOperators(range: DeclarationImportRange, options?: { requestTimeout?: number }): Promise<unknown[]>;
 }
 
 export type EcusImportRunner = CoDiscrepancyRunner;
@@ -117,6 +119,27 @@ export function createDefaultCoDiscrepancyRunner(
         },
       };
       return bridgeService.fetchDeclarationInventory(range, configForSql);
+    },
+    async fetchOperators(range, options = {}) {
+      currentConfig = loadEcusSyncConfig(reader);
+      if (options.requestTimeout != null && Number.isFinite(Number(options.requestTimeout))) {
+        currentConfig = {
+          ...currentConfig,
+          connection: {
+            ...currentConfig.connection,
+            requestTimeout: options.requestTimeout,
+          },
+        };
+      }
+      const timeoutMs = requestTimeoutToMs(currentConfig.connection?.requestTimeout);
+      const configForSql = {
+        ...currentConfig,
+        connection: {
+          ...currentConfig.connection,
+          requestTimeout: timeoutMs,
+        },
+      };
+      return bridgeService.fetchDeclarationOperators(range, configForSql);
     },
     async fetch(range, options = {}) {
       currentConfig = loadEcusSyncConfig(reader);
