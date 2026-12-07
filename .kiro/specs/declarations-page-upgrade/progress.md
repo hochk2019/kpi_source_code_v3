@@ -973,6 +973,11 @@ C9 gỡ trang cũ · D1 commit sổ sách (commit này).
 - lateTrackingSince bat dau tu thang go-live.
 - Tat bo lap lich v3 khi v4 len song de ECUS khong bi doc hai lan.
 - MOI: truoc go-live phai co ban build chua fix khop so 11/12 chu so, neu khong dem dau se tai lai 6 thang moi luot trong vo vong.
+- LAN QUYET 2026-12-07 (sau D3): CHUA bat dong bo tu dong cho den khi chuyen xong du lieu ban v3 dang chay sang v4 (bead cng-e8ot); sau do dong bo tu dong chi lay to khai tu moc ngay Lan chon, khong quet bu 13 thang.
+
+### Sau D3 (2026-12-07, theo yeu cau Lan)
+- Nho trang thai trang: mac dinh BAT; them nho ky/thang (range, month, from, to) CHI o trang To khai; thang hien tai la mac dinh nen khong nho. Khoi phuc bo loc (loc nhanh hoac ky) thi hien dai canh bao "Trang dang dung bo loc cua lan truoc" + nut Bo loc + nut dong; tu an khi nguoi dung doi loc. Tab con khong tinh la loc.
+- So to khai 12 chu so: chu so 12 = so lan khai sua doi, bo sung (Cong van 5922/TCHQ-VNACCS); bang va panel hien 11 so chinh + chu so 12 nhat mau, select-none (boi den sao chep ra 11 so), tooltip "Khai lan dau" / "Khai sua doi, bo sung lan N". Tim kiem 11 hay 12 so deu ra (da thu tren he thu). Excel giu nguyen cot so day du.
 
 ### Spec dot 2 (ecus-operator-attribution) — buoc 5 cua D3
 Da doi chieu voi ma run 1 va sua cho khoi lac: migration 019 -> 022 (019-021 da co chu), host src/components/dataImporter/* -> danh sach run 1 src/components/declarations/* (DeclNumbersStrip, DeclTable, DeclDetailPanel, DeclBulkBar, useDeclarationsPage...), duong dan do /imports/search -> /page. CON LAI cho model thuc thi dot 2: phan merge day du cua amendment vao 3 file + kiem chung view SQL voi fixture operatorState trong transaction rollback + do 2 flag tren scratch 100k (task A0 day du — vuot ngoai pham vi doi chieu cua D3).

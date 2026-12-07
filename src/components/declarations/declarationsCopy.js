@@ -63,6 +63,11 @@ export const FILTERS = {
 };
 
 // columns
+export const NUMBER = {
+  firstFiling: "Khai lần đầu",
+  amendment: "Khai sửa đổi, bổ sung lần <n>",
+};
+
 export const COLUMNS = {
   date: "Ngày",
   number: "Số tờ khai",

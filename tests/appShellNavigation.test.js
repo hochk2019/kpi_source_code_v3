@@ -149,6 +149,8 @@ describe('appShellNavigation', () => {
 });
 
 
+const TODAY = new Date(2026, 11, 7);
+
 describe('planTabShellWrite — nhớ trạng thái trang (Lan chọn 2026-12-07, thay phương án B)', () => {
   const guest = { username: 'guest', role: 'viewer', permissions: {} };
   const load = () => import('@/lib/appShellNavigation');
@@ -219,7 +221,7 @@ describe('planTabShellWrite — nhớ trạng thái trang (Lan chọn 2026-12-07
   });
 
   describe('đang BẬT', () => {
-    it('chuyển trang: cất tab con + lọc nhanh của trang cũ, không cất kỳ/tìm kiếm', async () => {
+    it('chuyển trang: cất tab con + lọc nhanh + kỳ của trang Tờ khai, không cất tìm kiếm/trang số', async () => {
       const { planTabShellWrite } = await load();
       const plan = planTabShellWrite({
         currentSearch: '?tab=import&section=operations&importTab=list&flags=noStaff&q=abc&month=2026-11&page=3',
@@ -228,8 +230,9 @@ describe('planTabShellWrite — nhớ trạng thái trang (Lan chọn 2026-12-07
         memory: {},
         remember: true,
         currentUser: guest,
+        today: TODAY,
       });
-      expect(plan.memory.import).toBe('importTab=list&flags=noStaff');
+      expect(plan.memory.import).toBe('importTab=list&flags=noStaff&month=2026-11');
       expect(plan.nextSearch).toContain('tab=mst-hq');
       expect(plan.nextSearch).not.toContain('flags');
     });
@@ -250,7 +253,7 @@ describe('planTabShellWrite — nhớ trạng thái trang (Lan chọn 2026-12-07
       expect(plan.memory['mst-hq']).toBe('mstTab=hq');
     });
 
-    it('F5 tải lại: giữ tab con + lọc nhanh, bỏ kỳ/tìm kiếm/trang số', async () => {
+    it('F5 tải lại trang Tờ khai: giữ tab con + lọc nhanh + kỳ/tháng, bỏ tìm kiếm/trang số', async () => {
       const { planTabShellWrite } = await load();
       const plan = planTabShellWrite({
         currentSearch: '?tab=import&section=operations&importTab=list&flags=noStaff&q=abc&month=2026-11&page=3',
@@ -260,13 +263,14 @@ describe('planTabShellWrite — nhớ trạng thái trang (Lan chọn 2026-12-07
         memory: {},
         remember: true,
         currentUser: guest,
+        today: TODAY,
       });
       expect(plan.nextSearch).toContain('importTab=list');
       expect(plan.nextSearch).toContain('flags=noStaff');
+      expect(plan.nextSearch).toContain('month=2026-11');
       expect(plan.nextSearch).not.toContain('q=');
-      expect(plan.nextSearch).not.toContain('month');
       expect(plan.nextSearch).not.toContain('page=');
-      expect(plan.memory.import).toBe('importTab=list&flags=noStaff');
+      expect(plan.memory.import).toBe('importTab=list&flags=noStaff&month=2026-11');
     });
 
     it('mở lại trang không kèm bộ lọc (lần sau, đóng máy rồi mở): khôi phục trạng thái đã nhớ', async () => {
@@ -332,5 +336,108 @@ describe('planTabReselect — click lại mục sidebar của tab đang mở = v
     const memory = { teams: 'q=1' };
     planTabReselect({ currentSearch: '?tab=teams&q=1', tab: 'teams', memory });
     expect(memory).toEqual({ teams: 'q=1' });
+  });
+});
+
+describe('Nhớ kỳ/tháng trang Tờ khai + cảnh báo đang lọc (Lan 2026-12-07, lần 2)', () => {
+  const guest = { username: 'guest', role: 'viewer', permissions: {} };
+  const load = () => import('@/lib/appShellNavigation');
+
+  it('pickRememberedParams: chỉ trang Tờ khai nhớ kỳ/tháng; tháng hiện tại là mặc định nên không cần nhớ', async () => {
+    const { pickRememberedParams } = await load();
+    expect(pickRememberedParams('importTab=list&range=custom&from=2026-01-01&to=2026-03-31&q=1', 'import', TODAY)).toBe(
+      'importTab=list&range=custom&from=2026-01-01&to=2026-03-31',
+    );
+    expect(pickRememberedParams('importTab=list&month=2026-11', 'import', TODAY)).toBe('importTab=list&month=2026-11');
+    expect(pickRememberedParams('importTab=list&month=2026-12', 'import', TODAY)).toBe('importTab=list');
+    expect(pickRememberedParams('status=pending&month=2026-11', 'point-slips', TODAY)).toBe('status=pending');
+    expect(pickRememberedParams('importTab=list&month=2026-11')).toBe('importTab=list');
+  });
+
+  it('filterPartOf: bỏ tab con, chỉ còn phần lọc', async () => {
+    const { filterPartOf } = await load();
+    expect(filterPartOf('?tab=import&importTab=list&flags=noStaff&month=2026-11&q=1', 'import', TODAY)).toBe(
+      'flags=noStaff&month=2026-11',
+    );
+    expect(filterPartOf('?tab=mst-hq&mstTab=hq', 'mst-hq', TODAY)).toBe('');
+  });
+
+  it('quay lại trang: kỳ/tháng + lọc nhanh khôi phục từ bộ nhớ được báo là restoredFilters', async () => {
+    const { planTabShellWrite } = await load();
+    const plan = planTabShellWrite({
+      currentSearch: '?tab=mst-hq&section=operations&mstTab=hq',
+      activeTab: 'import',
+      previousTab: 'mst-hq',
+      memory: { import: 'importTab=list&flags=noTeam&month=2026-11' },
+      remember: true,
+      currentUser: guest,
+      today: TODAY,
+    });
+    expect(plan.nextSearch).toContain('month=2026-11');
+    expect(plan.restoredFilters).toBe('flags=noTeam&month=2026-11');
+  });
+
+  it('F5 khi bật mà URL đang có lọc: cũng báo restoredFilters', async () => {
+    const { planTabShellWrite } = await load();
+    const plan = planTabShellWrite({
+      currentSearch: '?tab=import&section=operations&importTab=list&range=year',
+      activeTab: 'import',
+      previousTab: null,
+      navigationType: 'reload',
+      remember: true,
+      currentUser: guest,
+      today: TODAY,
+    });
+    expect(plan.restoredFilters).toBe('range=year');
+  });
+
+  it('không báo khi: chỉ khôi phục tab con, mở link chia sẻ có lọc, hoặc đang tắt', async () => {
+    const { planTabShellWrite } = await load();
+    const onlySubTab = planTabShellWrite({
+      currentSearch: '?tab=mst-hq&mstTab=hq',
+      activeTab: 'import',
+      previousTab: 'mst-hq',
+      memory: { import: 'importTab=list' },
+      remember: true,
+      currentUser: guest,
+      today: TODAY,
+    });
+    expect(onlySubTab.restoredFilters).toBe('');
+    const sharedLink = planTabShellWrite({
+      currentSearch: '?tab=import&importTab=list&flags=noStaff',
+      activeTab: 'import',
+      previousTab: null,
+      navigationType: 'navigate',
+      memory: { import: 'importTab=list&month=2026-10' },
+      remember: true,
+      currentUser: guest,
+      today: TODAY,
+    });
+    expect(sharedLink.restoredFilters).toBe('');
+    const off = planTabShellWrite({
+      currentSearch: '?tab=import&importTab=list&flags=noStaff',
+      activeTab: 'import',
+      previousTab: null,
+      navigationType: 'reload',
+      remember: false,
+      currentUser: guest,
+      today: TODAY,
+    });
+    expect(off.restoredFilters).toBe('');
+  });
+
+  it('planClearFilters: Bỏ lọc giữ tab con và tham số khác, xoá lọc khỏi URL và bộ nhớ của trang', async () => {
+    const { planClearFilters } = await load();
+    const plan = planClearFilters({
+      currentSearch: '?tab=import&section=operations&importTab=list&flags=noStaff&month=2026-11&decl=k1',
+      tab: 'import',
+      memory: { import: 'importTab=list&flags=noStaff&month=2026-11', 'mst-hq': 'mstTab=hq&state=pending' },
+      today: TODAY,
+    });
+    expect(plan.nextSearch).toContain('importTab=list');
+    expect(plan.nextSearch).toContain('decl=k1');
+    expect(plan.nextSearch).not.toContain('flags');
+    expect(plan.nextSearch).not.toContain('month');
+    expect(plan.memory).toEqual({ import: 'importTab=list', 'mst-hq': 'mstTab=hq&state=pending' });
   });
 });

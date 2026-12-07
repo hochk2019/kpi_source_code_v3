@@ -5,6 +5,7 @@ import RuntimeErrorBoundary from '@/components/errorBoundaries/RuntimeErrorBound
 import { ShellPageTitleContext } from '../../../packages/ui/src/pageTitleContext';
 import { BackgroundStatusIndicator } from '@/components/appShell/BackgroundStatusIndicator';
 import AccountMenu from '@/components/appShell/AccountMenu.tsx';
+import RestoredFiltersNotice from '@/components/appShell/RestoredFiltersNotice.jsx';
 
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -89,6 +90,7 @@ export default function AppShellFrame({
   const isCompactLayout = useCompactShellLayout();
   const railGroups = React.useMemo(() => buildAppRailGroups(sections.flatMap((section) => section.tabs)), [sections]);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [contentKey, setContentKey] = React.useState(0);
   const menuButtonRef = React.useRef(null);
   const drawerWasOpenRef = React.useRef(false);
   const activeAtPressRef = React.useRef<string | null>(null);
@@ -212,7 +214,11 @@ export default function AppShellFrame({
               description={t('shell.error.description')}
               resetKeys={[value]}
             >
-              <ShellPageTitleContext.Provider value>{children}</ShellPageTitleContext.Provider>
+              <RestoredFiltersNotice onCleared={() => setContentKey((key) => key + 1)} />
+              <ShellPageTitleContext.Provider value>
+                {/* "Bỏ lọc" đổi key để trang dựng lại và đọc URL mới (kể cả trang chỉ đọc URL lúc mount). */}
+                <React.Fragment key={contentKey}>{children}</React.Fragment>
+              </ShellPageTitleContext.Provider>
             </RuntimeErrorBoundary>
           </div>
         </div>

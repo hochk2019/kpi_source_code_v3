@@ -45,6 +45,14 @@ function effectiveLicenseCodes(source) {
   return sourceCodes.filter((code) => !excluded.has(code));
 }
 
+// Chữ số thứ 12 của số tờ khai = số lần khai sửa đổi, bổ sung (Công văn 5922/TCHQ-VNACCS; Lan chọn
+// hiển thị 2026-12-07). Chỉ tách khi số đầy đủ đúng 12 chữ số và khớp 11 số chính.
+export function amendmentSuffixOf(number, full) {
+  const main = text(number);
+  const digits = text(full).replace(/\D/g, "");
+  return main.length === 11 && digits.length === 12 && digits.startsWith(main) ? digits.slice(11) : "";
+}
+
 export function declRowView(row) {
   const source = row && typeof row === "object" ? row : {};
   const number = text(source.so_tk);
@@ -59,6 +67,7 @@ export function declRowView(row) {
     key,
     number,
     numberFull: text(source.so_tk_full) || number,
+    numberSuffix: amendmentSuffixOf(number, source.so_tk_full),
     branch,
     date,
     dateLabel: formatDeclDate(date),

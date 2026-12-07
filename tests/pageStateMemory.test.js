@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   REMEMBER_PAGE_STATE_KEY,
+  subscribeUrlChanges,
   TAB_STATE_MEMORY_KEY,
   readRememberPageState,
   readTabStateMemory,
@@ -20,8 +21,8 @@ describe("pageStateMemory — tùy chọn Nhớ trạng thái trang (theo trình
     window.history.replaceState(null, "", "/");
   });
 
-  it("mặc định là tắt", () => {
-    expect(readRememberPageState()).toBe(false);
+  it("mặc định là BẬT (Lan đổi 2026-12-07) — chưa từng chọn thì coi như bật", () => {
+    expect(readRememberPageState()).toBe(true);
   });
 
   it("bật: lưu tùy chọn và nhớ ngay tab con + lọc nhanh của trang đang mở", () => {
@@ -31,12 +32,12 @@ describe("pageStateMemory — tùy chọn Nhớ trạng thái trang (theo trình
     expect(readTabStateMemory()).toEqual({ import: "importTab=list&flags=noStaff" });
   });
 
-  it("tắt: xoá tùy chọn và quên mọi trạng thái đã nhớ", () => {
+  it("tắt: lưu lựa chọn tắt và quên mọi trạng thái đã nhớ", () => {
     setRememberPageState(true);
     writeTabStateMemory({ import: "importTab=list", "mst-hq": "mstTab=hq" });
     setRememberPageState(false);
     expect(readRememberPageState()).toBe(false);
-    expect(window.localStorage.getItem(REMEMBER_PAGE_STATE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(REMEMBER_PAGE_STATE_KEY)).toBe("0");
     expect(window.localStorage.getItem(TAB_STATE_MEMORY_KEY)).toBeNull();
     expect(readTabStateMemory()).toEqual({});
   });
@@ -54,5 +55,22 @@ describe("pageStateMemory — tùy chọn Nhớ trạng thái trang (theo trình
     unsubscribe();
     setRememberPageState(true);
     expect(listener.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("bật trên trang Tờ khai: nhớ cả kỳ/tháng đang xem", () => {
+    window.history.replaceState(null, "", "/?tab=import&importTab=list&range=quarter&from=2026-10-01&to=2026-12-31&q=309");
+    setRememberPageState(true);
+    expect(readTabStateMemory()).toEqual({ import: "importTab=list&range=quarter&from=2026-10-01&to=2026-12-31" });
+  });
+
+  it("báo khi URL đổi bằng replaceState/pushState/popstate (để dải cảnh báo lọc tự ẩn)", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeUrlChanges(listener);
+    window.history.replaceState(null, "", "/?tab=import&flags=noStaff");
+    window.history.pushState(null, "", "/?tab=import");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    unsubscribe();
+    window.history.replaceState(null, "", "/?tab=import&x=1");
+    expect(listener).toHaveBeenCalledTimes(3);
   });
 });

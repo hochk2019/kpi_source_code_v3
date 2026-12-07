@@ -14,22 +14,23 @@ describe("ThemeToggle — nút Nhớ trạng thái trang", () => {
     window.localStorage.clear();
   });
 
-  it("mặc định tắt; bấm thì bật và lưu theo trình duyệt; bấm lần nữa thì tắt", async () => {
+  it("mặc định BẬT (Lan đổi 2026-12-07); bấm thì tắt và lưu theo trình duyệt; bấm lần nữa thì bật", async () => {
     const user = userEvent.setup();
     render(<ThemeToggle />);
 
     await user.click(screen.getByRole("button", { name: /giao diện/i }));
     const item = await screen.findByRole("menuitemcheckbox", { name: /Nhớ trạng thái trang/ });
-    expect(item).toHaveAttribute("aria-checked", "false");
+    expect(item).toHaveAttribute("aria-checked", "true");
 
     await user.click(item);
-    expect(readRememberPageState()).toBe(true);
-    expect(window.localStorage.getItem(REMEMBER_PAGE_STATE_KEY)).toBe("1");
+    expect(readRememberPageState()).toBe(false);
+    expect(window.localStorage.getItem(REMEMBER_PAGE_STATE_KEY)).toBe("0");
 
     await user.click(screen.getByRole("button", { name: /giao diện/i }));
     const again = await screen.findByRole("menuitemcheckbox", { name: /Nhớ trạng thái trang/ });
-    expect(again).toHaveAttribute("aria-checked", "true");
+    expect(again).toHaveAttribute("aria-checked", "false");
     await user.click(again);
-    expect(readRememberPageState()).toBe(false);
+    expect(readRememberPageState()).toBe(true);
+    expect(window.localStorage.getItem(REMEMBER_PAGE_STATE_KEY)).toBe("1");
   });
 });

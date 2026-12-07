@@ -8,7 +8,9 @@ import { toast } from "@/shared/toast";
 import { createDeclarationsApi } from "./declarationsApi.js";
 import { createTeamRosterApi } from "../team-roster/teamRosterApi.js";
 import { catalogAgencyLabels, rosterRefs } from "./model/rosterRefs.js";
+import { amendmentSuffixOf } from "./model/rowView.js";
 import { createHqAgencyCatalogApi } from "@/lib/hqAgencyCatalogApi.js";
+import DeclNumber from "./DeclNumber.jsx";
 import DeclEditForm from "./DeclEditForm.jsx";
 import DeclHistoryTab from "./DeclHistoryTab.jsx";
 import DeclKpiTab from "./DeclKpiTab.jsx";
@@ -242,7 +244,9 @@ export default function DeclDetailPanel({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <DialogTitle className="font-mono text-base font-semibold text-ds-text-primary">
-                {asText(row?.so_tk) || "…"}
+                {asText(row?.so_tk) ? (
+                  <DeclNumber number={asText(row.so_tk)} suffix={amendmentSuffixOf(row.so_tk, row.so_tk_full)} />
+                ) : "…"}
               </DialogTitle>
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-ds-text-secondary">
                 <span>{ddmmyyyy(row?.declared_at ?? row?.date)}</span>
@@ -320,7 +324,7 @@ export default function DeclDetailPanel({
               <InfoRow label="Đối chiếu">{RECONCILE[row.licenseReconcileState] ?? RECONCILE.current}</InfoRow>
 
               {row.late && row.late_arrival_at ? (
-                <p className="mt-2 rounded-md border border-ds-warning-border bg-ds-warning-surface px-3 py-2 text-sm text-ds-warning-text">
+                <p className="mt-2 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">
                   {fillCopy(SAVE.lateNote, {
                     date: ddmmyyyy(row.late_arrival_at),
                     m: Number(monthParts[1]),

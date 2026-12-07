@@ -42,7 +42,7 @@ interface ThemeOption {
 export default function ThemeToggle({ className = '' }: ThemeToggleProps) {
 
   const { theme, resolvedTheme, setTheme, brand, setBrand, brandOptions } = useTheme();
-  // "Nhớ trạng thái trang" (Lan 2026-12-07): tùy chọn theo trình duyệt, mặc định tắt, đặt cạnh các
+  // "Nhớ trạng thái trang" (Lan 2026-12-07): tùy chọn theo trình duyệt, mặc định bật (Lan đổi 2026-12-07), đặt cạnh các
   // tùy chọn hiển thị khác vì cũng dùng được khi chưa đăng nhập.
   const [rememberPageState, setRememberPageStateView] = React.useState<boolean>(() => readRememberPageState());
   React.useEffect(() => {

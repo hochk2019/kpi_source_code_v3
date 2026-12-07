@@ -434,9 +434,12 @@ const translations = {
     'theme.brandPalette': 'Bảng màu thương hiệu',
     'theme.active': 'Đang dùng',
     'theme.rememberPageState': 'Nhớ trạng thái trang',
-    'theme.rememberPageStateDesc': 'Mở lại trang sẽ vào đúng tab và bộ lọc nhanh lần trước. Chỉ áp dụng trên trình duyệt này.',
+    'theme.rememberPageStateDesc': 'Mở lại trang sẽ vào đúng tab, bộ lọc nhanh và kỳ của trang Tờ khai lần trước. Chỉ áp dụng trên trình duyệt này.',
     'theme.rememberPageStateOn': 'Đã bật nhớ trạng thái trang',
     'theme.rememberPageStateOff': 'Đã tắt nhớ trạng thái trang',
+    'shell.restoredFilters.message': 'Trang đang dùng bộ lọc của lần trước — có thể không hiện đủ dữ liệu.',
+    'shell.restoredFilters.clear': 'Bỏ lọc',
+    'shell.restoredFilters.dismiss': 'Đóng thông báo',
 
     // App Shell
     'app.skipToContent': 'Bỏ qua tới nội dung chính',

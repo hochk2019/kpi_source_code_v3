@@ -3,6 +3,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button.tsx";
 import { COLUMNS, BADGES, EMPTY, FOOTER, fillCopy } from "./declarationsCopy.js";
+import DeclNumber from "./DeclNumber.jsx";
 
 // Bảng tờ khai (design 7.3), theo mẫu khung/header/hover của point-slips/SlipTable.jsx.
 // Semantic table trong scroll container riêng (trang không bao giờ cuộn ngang — R10.2);
@@ -173,7 +174,7 @@ function DeclRow({ row, canSelect, selected, onToggleRow, onOpenDecl }) {
       <td className="px-2 py-1.5 whitespace-nowrap tabular-nums">{row.dateLabel}</td>
       <td className="px-2 py-1.5">
         <span className="font-medium tabular-nums text-ds-text-primary" title={row.numberFull || row.number}>
-          {row.number}
+          <DeclNumber number={row.number} suffix={row.numberSuffix} />
         </span>
         <div data-testid="decl-narrow-company" className="truncate text-xs text-ds-text-muted md:hidden">
           {row.company}

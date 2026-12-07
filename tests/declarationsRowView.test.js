@@ -146,3 +146,18 @@ describe("declRowView — map hàng server thành view", () => {
     expect(view.dateLabel).toBe("—");
   });
 });
+
+// Số tờ khai 12 chữ số (Lan 2026-12-07): chữ số thứ 12 là số lần khai sửa đổi, bổ sung (Công văn
+// 5922/TCHQ-VNACCS). Bảng hiện 11 số chính + chữ số 12 nhạt màu.
+describe("declRowView — chữ số thứ 12 (lần khai sửa đổi, bổ sung)", () => {
+  it("tách chữ số 12 khi số đủ 12 chữ số khớp 11 số chính", () => {
+    expect(declRowView({ so_tk: "30921316701", so_tk_full: "309213167011" }).numberSuffix).toBe("1");
+    expect(declRowView({ so_tk: "30921316701", so_tk_full: "309213167010" }).numberSuffix).toBe("0");
+  });
+
+  it("không có chữ số 12 khi số đầy đủ thiếu, chỉ 11 số, hoặc không khớp 11 số chính", () => {
+    expect(declRowView({ so_tk: "30921316701" }).numberSuffix).toBe("");
+    expect(declRowView({ so_tk: "30921316701", so_tk_full: "30921316701" }).numberSuffix).toBe("");
+    expect(declRowView({ so_tk: "30921316701", so_tk_full: "309999999991" }).numberSuffix).toBe("");
+  });
+});

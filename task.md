@@ -4,7 +4,8 @@ Done: spec declarations-page-upgrade HOAN TAT A1..D3 (2026-12-07). D2 trinh duye
 Verify: xem .tmp/d3-*.txt; anh .tmp/test-runs/d2-decl-2026-12-07-09-34-45.
 Risk: go-live can ban build chua fix 11/12 chu so (xem progress.md muc Go-live notes).
 Decision: Lan can quyet cng-lh7q (gap 232>220px), cng-cx71 (staff 403 accounts), va F5 mat loc khi remember tat.
-Next: commit cuc bo (khong push); bao cao Lan; dot 2 ecus-operator-attribution khi Lan yeu cau.
+Next: dot 2 ecus-operator-attribution khi Lan yeu cau; go-live chan boi cng-e8ot (chuyen du lieu v3 truoc, roi moi bat dong bo tu dong tu moc ngay).
+Sau D3 (2026-12-07): Nho trang thai trang mac dinh BAT + nho ky trang To khai + dai canh bao dang loc (nut Bo loc); so to khai 12 chu so (chu so 12 nhat, select-none). test:safe:all 6033/6034, build PASS, probe trinh duyet 12/12. Bead moi: cng-e8ot (epic go-live du lieu v3), cng-sjuh (token mau khong ton tai).
 
 ## Handoff 2026-12-07 (sau C9)
 

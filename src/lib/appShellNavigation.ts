@@ -403,19 +403,21 @@ export function extractTabContentParams(search: string | URLSearchParams | Recor
 export interface TabShellWritePlan {
   memory: Record<string, string>;
   nextSearch: string;
+  /** Phần lọc vừa được khôi phục từ bộ nhớ ('' = không có) — shell hiện cảnh báo "đang lọc". */
+  restoredFilters?: string;
 }
 
+/** Tab con: importTab, importSection (Tờ khai), view (Báo cáo KPI), mstTab (Gán MST). Không phải lọc. */
+export const REMEMBERED_SUBTAB_PARAMS: readonly string[] = ['importTab', 'importSection', 'view', 'mstTab'];
+
 /**
- * Tham số được nhớ khi bật "Nhớ trạng thái trang" (Lan chọn 2026-12-07: chỉ tab con và lọc nhanh).
- * Kỳ, ô tìm kiếm, trang số, panel đang mở… không nhớ — mở lại trang thì về mặc định.
- * Tab con: importTab, importSection (Tờ khai), view (Báo cáo KPI), mstTab (Gán MST).
+ * Tham số được nhớ khi bật "Nhớ trạng thái trang" (Lan chọn 2026-12-07: tab con và lọc nhanh;
+ * lần 2 cùng ngày: thêm kỳ/tháng nhưng CHỈ ở trang Tờ khai — REMEMBERED_PERIOD_PARAMS).
+ * Ô tìm kiếm, trang số, panel đang mở… không nhớ — mở lại trang thì về mặc định.
  * Lọc nhanh: flags (dải số Tờ khai), state/changed (Gán MST), status/mine (Điểm cộng trừ), left (Tổ đội).
  */
 export const REMEMBERED_STATE_PARAMS: readonly string[] = [
-  'importTab',
-  'importSection',
-  'view',
-  'mstTab',
+  ...REMEMBERED_SUBTAB_PARAMS,
   'flags',
   'state',
   'changed',
@@ -424,16 +426,47 @@ export const REMEMBERED_STATE_PARAMS: readonly string[] = [
   'left',
 ];
 
-/** Lọc chuỗi search chỉ còn các tham số được nhớ (giữ thứ tự xuất hiện). */
-export function pickRememberedParams(search: string | URLSearchParams | Record<string, string> | undefined): string {
+/** Kỳ của trang Tờ khai (tab `import`) — chỉ tab này nhớ kỳ. */
+export const REMEMBERED_PERIOD_TAB = 'import';
+export const REMEMBERED_PERIOD_PARAMS: readonly string[] = ['range', 'month', 'from', 'to'];
+
+const monthKeyOf = (date: Date): string =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+
+/**
+ * Lọc chuỗi search chỉ còn các tham số được nhớ (giữ thứ tự xuất hiện). `tab` = trang của chuỗi
+ * search; chỉ trang Tờ khai giữ thêm kỳ. Tháng hiện tại là mặc định nên không cần nhớ (và không bị
+ * coi là "đang lọc").
+ */
+export function pickRememberedParams(
+  search: string | URLSearchParams | Record<string, string> | undefined,
+  tab?: string | null,
+  today: Date = new Date(),
+): string {
   const params = createSearchParams(search);
+  const withPeriod = tab === REMEMBERED_PERIOD_TAB;
+  const hasRange = params.has('range');
   const kept = new URLSearchParams();
   for (const [key, value] of params) {
     if (REMEMBERED_STATE_PARAMS.includes(key)) {
       kept.append(key, value);
+    } else if (withPeriod && REMEMBERED_PERIOD_PARAMS.includes(key)) {
+      if (key === 'month' && !hasRange && value === monthKeyOf(today)) continue;
+      kept.append(key, value);
     }
   }
   return kept.toString();
+}
+
+/** Phần "đang lọc" của các tham số được nhớ: bỏ tab con (tab con không làm ẩn dòng nào). */
+export function filterPartOf(
+  search: string | URLSearchParams | Record<string, string> | undefined,
+  tab?: string | null,
+  today: Date = new Date(),
+): string {
+  const params = new URLSearchParams(pickRememberedParams(search, tab, today));
+  for (const key of REMEMBERED_SUBTAB_PARAMS) params.delete(key);
+  return params.toString();
 }
 
 /** Kiểu điều hướng của lần tải trang (PerformanceNavigationTiming.type). */
@@ -448,20 +481,22 @@ export interface PlanTabShellWriteOptions {
   previousTab?: string | null;
   /** Bộ nhớ theo tab: tham số được nhớ (pickRememberedParams) của từng tab. */
   memory?: Record<string, string>;
-  /** Người dùng đã bật "Nhớ trạng thái trang" trên trình duyệt này. Mặc định tắt. */
+  /** Người dùng đang bật "Nhớ trạng thái trang" trên trình duyệt này (mặc định bật — Lan đổi 2026-12-07). */
   remember?: boolean;
   /** Cách trang vừa được mở; chỉ có nghĩa khi previousTab là null (lần tải đầu). */
   navigationType?: ShellNavigationType;
   currentUser?: AuthAccountView | null;
   fallbackTab?: string;
+  /** Ngày hôm nay (test cố định); tháng hiện tại không tính là lọc. */
+  today?: Date;
 }
 
 /**
  * Quyết định chuỗi search mới khi shell đồng bộ URL theo tab active — "Nhớ trạng thái trang"
  * (Lan chọn 2026-12-07, thay cơ chế luôn-nhớ ngày 2026-12-05):
- * - TẮT (mặc định): chuyển trang hay F5 đều về tab đầu, bộ lọc mặc định; không nhớ gì. Link chia
+ * - TẮT: chuyển trang hay F5 đều về tab đầu, bộ lọc mặc định; không nhớ gì. Link chia
  *   sẻ có sẵn tham số và Back/Forward vẫn mở đúng chỗ.
- * - BẬT: nhớ tab con + lọc nhanh của từng trang (REMEMBERED_STATE_PARAMS); quay lại trang, F5,
+ * - BẬT (mặc định từ 2026-12-07, lần 2): nhớ tab con + lọc nhanh của từng trang (REMEMBERED_STATE_PARAMS), kỳ của trang Tờ khai; quay lại trang, F5,
  *   hay mở lại trang không kèm tham số đều vào đúng chỗ đó. Link chia sẻ có tham số thắng bộ nhớ.
  */
 export function planTabShellWrite({
@@ -473,13 +508,16 @@ export function planTabShellWrite({
   navigationType = 'navigate',
   currentUser,
   fallbackTab = APP_SHELL_FALLBACK_TAB,
+  today = new Date(),
 }: PlanTabShellWriteOptions): TabShellWritePlan {
   const nextMemory: Record<string, string> = remember ? { ...memory } : {};
   const contentParams = extractTabContentParams(currentSearch);
   const urlTab = createSearchParams(currentSearch).get(APP_SHELL_TAB_QUERY_PARAM);
-  const write = (content: string): TabShellWritePlan => {
+  // restored = nội dung lấy từ bộ nhớ (không phải người dùng vừa gõ/bấm link) → báo phần lọc của
+  // nó để shell hiện cảnh báo "đang lọc".
+  const write = (content: string, restored: boolean): TabShellWritePlan => {
     if (remember) {
-      nextMemory[activeTab] = pickRememberedParams(content);
+      nextMemory[activeTab] = pickRememberedParams(content, activeTab, today);
     }
     return {
       memory: nextMemory,
@@ -489,30 +527,59 @@ export function planTabShellWrite({
         currentUser,
         fallbackTab,
       }),
+      restoredFilters: remember && restored ? filterPartOf(content, activeTab, today) : '',
     };
   };
 
   if (urlTab === activeTab) {
     const firstLoad = previousTab === null;
     if (firstLoad && navigationType === 'reload') {
-      return write(remember ? pickRememberedParams(contentParams) : '');
+      return write(remember ? pickRememberedParams(contentParams, activeTab, today) : '', true);
     }
     if (firstLoad && remember && contentParams === '') {
-      return write(nextMemory[activeTab] || '');
+      return write(nextMemory[activeTab] || '', true);
     }
     if (remember) {
-      nextMemory[activeTab] = pickRememberedParams(contentParams);
+      nextMemory[activeTab] = pickRememberedParams(contentParams, activeTab, today);
     }
     return {
       memory: nextMemory,
       nextSearch: serializeAppShellLocation({ search: currentSearch, tab: activeTab, currentUser, fallbackTab }),
+      restoredFilters: '',
     };
   }
 
   if (remember && previousTab) {
-    nextMemory[previousTab] = pickRememberedParams(contentParams);
+    nextMemory[previousTab] = pickRememberedParams(contentParams, previousTab, today);
   }
-  return write(remember ? nextMemory[activeTab] || '' : '');
+  return write(remember ? nextMemory[activeTab] || '' : '', true);
+}
+
+export interface PlanClearFiltersOptions {
+  currentSearch: string;
+  tab: string;
+  memory?: Record<string, string>;
+  today?: Date;
+}
+
+/**
+ * Nút "Bỏ lọc" của dải cảnh báo: xoá phần lọc được nhớ (lọc nhanh, kỳ) khỏi URL và bộ nhớ của
+ * đúng trang đó; giữ tab con và mọi tham số khác (panel đang mở…).
+ */
+export function planClearFilters({ currentSearch, tab, memory = {}, today = new Date() }: PlanClearFiltersOptions): TabShellWritePlan {
+  const params = createSearchParams(currentSearch);
+  const filterKeys = new Set(new URLSearchParams(filterPartOf(currentSearch, tab, today)).keys());
+  for (const key of [...params.keys()]) {
+    if (filterKeys.has(key) || (tab === REMEMBERED_PERIOD_TAB && REMEMBERED_PERIOD_PARAMS.includes(key))) {
+      params.delete(key);
+    }
+  }
+  const nextSearch = params.toString() ? `?${params.toString()}` : '';
+  const nextMemory = { ...memory };
+  if (tab in nextMemory) {
+    nextMemory[tab] = pickRememberedParams(nextSearch, tab, today);
+  }
+  return { memory: nextMemory, nextSearch, restoredFilters: '' };
 }
 
 export interface PlanTabReselectOptions {

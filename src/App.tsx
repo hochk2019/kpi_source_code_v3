@@ -22,13 +22,14 @@ import {
 } from './lib/appShellNavigation';
 
 // "Nhớ trạng thái trang" (Lan chọn 2026-12-07, thay bộ nhớ luôn-bật ngày 2026-12-05): tùy chọn
-// theo trình duyệt, mặc định tắt. Tắt thì chuyển trang/F5 về mặc định; bật thì nhớ tab con +
-// lọc nhanh của từng trang (src/lib/pageStateMemory.js).
+// theo trình duyệt, mặc định bật. Tắt thì chuyển trang/F5 về mặc định; bật thì nhớ tab con +
+// lọc nhanh của từng trang + kỳ trang Tờ khai, kèm dải cảnh báo đang lọc (src/lib/pageStateMemory.js).
 import {
   clearLegacySessionMemory,
   readNavigationType,
   readRememberPageState,
   readTabStateMemory as readTabParamMemory,
+  setRestoredFilters,
   writeTabStateMemory as writeTabParamMemory,
 } from './lib/pageStateMemory.js';
 
@@ -111,6 +112,7 @@ export default function App() {
       fallbackTab: APP_SHELL_FALLBACK_TAB,
     });
     writeTabParamMemory(initialPlan.memory);
+    setRestoredFilters(initialPlan.restoredFilters ? { tab: initialTab, filters: initialPlan.restoredFilters } : null);
     if (initialPlan.nextSearch !== window.location.search) {
       window.history.replaceState(
         window.history.state,
@@ -226,8 +228,13 @@ export default function App() {
       currentUser: effectiveAuth,
       fallbackTab: APP_SHELL_FALLBACK_TAB,
     });
+    const switchedTab = lastShellTabRef.current !== null && lastShellTabRef.current !== activeTab;
     lastShellTabRef.current = activeTab;
     writeTabParamMemory(plan.memory);
+    // Lần chạy đầu (lastShellTabRef null) chỉ xác nhận URL lần tải đầu — cảnh báo đã đặt ở trên.
+    if (switchedTab) {
+      setRestoredFilters(plan.restoredFilters ? { tab: activeTab, filters: plan.restoredFilters } : null);
+    }
 
     if (plan.nextSearch === window.location.search) {
       return;
@@ -249,7 +256,7 @@ export default function App() {
       }
       const tab = new URLSearchParams(window.location.search).get('tab');
       if (tab) {
-        writeTabParamMemory({ ...readTabParamMemory(), [tab]: pickRememberedParams(window.location.search) });
+        writeTabParamMemory({ ...readTabParamMemory(), [tab]: pickRememberedParams(window.location.search, tab) });
       }
     };
     window.addEventListener('pagehide', saveOnLeave);
