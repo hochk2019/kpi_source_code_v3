@@ -1,0 +1,153 @@
+// Test bộ lọc đã lưu + menu Công cụ + nút Xuất Excel trên toolbar trang Tờ khai (task C8).
+// Preset lưu query của các tham số có quản TRỪ page/decl/dtab (design 7.7);
+// áp dụng preset khôi phục bộ lọc; xoá được.
+import React from "react";
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+const presetsState = {
+  presets: [
+    { id: "p1", name: "Tờ chưa gán của tổ 2", filters: { range: "month", month: "2026-11", team: "Tổ 2", flags: "unassigned" } },
+    { id: "p2", name: "Tờ về muộn", filters: { range: "all", flags: "late" } },
+  ],
+  loading: false,
+  error: "",
+  clearError: vi.fn(),
+  refresh: vi.fn(),
+  createPreset: vi.fn(async () => ({})),
+  updatePreset: vi.fn(async () => ({})),
+  deletePreset: vi.fn(async () => ({})),
+};
+
+vi.mock("../src/hooks/useFilterPresets.js", () => ({
+  useFilterPresets: () => presetsState,
+  default: () => presetsState,
+}));
+
+import DeclToolbar from "../src/components/declarations/DeclToolbar.jsx";
+
+const urlParams = {
+  range: "month",
+  month: "2026-11",
+  q: "abc",
+  staff: "An",
+  sort: "date_desc",
+  page: "3",
+  size: "50",
+  decl: "1001_HCM",
+  dtab: "kpi",
+};
+
+const renderToolbar = (extra = {}) =>
+  render(
+    <DeclToolbar
+      urlParams={urlParams}
+      onApplyParams={extra.onApplyParams ?? vi.fn()}
+      onReload={extra.onReload ?? vi.fn()}
+      onExport={extra.onExport ?? vi.fn()}
+      exportProgress={extra.exportProgress ?? null}
+    />,
+  );
+
+beforeEach(() => {
+  presetsState.createPreset.mockClear();
+  presetsState.deletePreset.mockClear();
+});
+
+afterEach(() => cleanup());
+
+describe("bộ lọc đã lưu", () => {
+  it("select có placeholder, các preset và mục lưu", () => {
+    renderToolbar();
+    const select = screen.getByLabelText("Bộ lọc đã lưu");
+    const labels = Array.from(select.querySelectorAll("option")).map((o) => o.textContent);
+    expect(labels).toContain("Bộ lọc đã lưu");
+    expect(labels).toContain("Tờ chưa gán của tổ 2");
+    expect(labels).toContain("Lưu bộ lọc hiện tại…");
+  });
+
+  it("lưu preset: query cất KHÔNG có page, decl, dtab", async () => {
+    renderToolbar();
+    fireEvent.change(screen.getByLabelText("Bộ lọc đã lưu"), { target: { value: "__save__" } });
+    const input = await screen.findByPlaceholderText("Tên bộ lọc");
+    fireEvent.change(input, { target: { value: "Tờ của tổ 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu bộ lọc" }));
+    expect(presetsState.createPreset).toHaveBeenCalledTimes(1);
+    const arg = presetsState.createPreset.mock.calls[0][0];
+    expect(arg.name).toBe("Tờ của tổ 2");
+    expect(arg.filters).toEqual({
+      range: "month",
+      month: "2026-11",
+      q: "abc",
+      staff: "An",
+      sort: "date_desc",
+      size: "50",
+    });
+    expect(arg.filters).not.toHaveProperty("page");
+    expect(arg.filters).not.toHaveProperty("decl");
+    expect(arg.filters).not.toHaveProperty("dtab");
+  });
+
+  it("áp dụng preset: khôi phục bộ lọc qua onApplyParams", () => {
+    const onApplyParams = vi.fn();
+    renderToolbar({ onApplyParams });
+    fireEvent.change(screen.getByLabelText("Bộ lọc đã lưu"), { target: { value: "p1" } });
+    expect(onApplyParams).toHaveBeenCalledTimes(1);
+    expect(onApplyParams).toHaveBeenCalledWith({
+      range: "month",
+      month: "2026-11",
+      team: "Tổ 2",
+      flags: "unassigned",
+      from: "",
+      to: "",
+      q: "",
+      staff: "",
+      type: "",
+      kind: "",
+      deleted: "",
+      sort: "",
+      page: "",
+    });
+  });
+
+  it("xoá preset đang chọn: hai nhấp xác nhận gọi deletePreset", async () => {
+    renderToolbar();
+    fireEvent.change(screen.getByLabelText("Bộ lọc đã lưu"), { target: { value: "p1" } });
+    const deleteButton = await screen.findByRole("button", { name: /Xoá bộ lọc/ });
+    fireEvent.click(deleteButton);
+    fireEvent.click(screen.getByRole("button", { name: /Bấm lại/ }));
+    expect(presetsState.deletePreset).toHaveBeenCalledTimes(1);
+    expect(presetsState.deletePreset.mock.calls[0][0]).toBe("p1");
+  });
+});
+
+describe("menu Công cụ", () => {
+  it("Hiện tờ khai đã xoá bật deleted=1 qua onApplyParams", () => {
+    const onApplyParams = vi.fn();
+    renderToolbar({ onApplyParams });
+    fireEvent.change(screen.getByLabelText("Công cụ"), { target: { value: "deleted" } });
+    expect(onApplyParams).toHaveBeenCalledWith({ deleted: "1", page: "" });
+  });
+
+  it("Tải lại danh sách gọi onReload", () => {
+    const onReload = vi.fn();
+    renderToolbar({ onReload });
+    fireEvent.change(screen.getByLabelText("Công cụ"), { target: { value: "reload" } });
+    expect(onReload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("nút Xuất Excel", () => {
+  it("bấm gọi onExport", () => {
+    const onExport = vi.fn();
+    renderToolbar({ onExport });
+    fireEvent.click(screen.getByRole("button", { name: "Xuất Excel" }));
+    expect(onExport).toHaveBeenCalledTimes(1);
+  });
+
+  it("đang xuất thì nút hiện tiến độ và khoá", () => {
+    renderToolbar({ exportProgress: "Đang xuất 200/450…" });
+    const button = screen.getByRole("button", { name: "Đang xuất 200/450…" });
+    expect(button.disabled).toBe(true);
+  });
+});

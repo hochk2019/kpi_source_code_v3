@@ -328,7 +328,7 @@ Before C2: screenshots of the list at 1440 and 390, light and dark, into
   a signed-in user; items add to the bell count; "Đã xem" posts the ack and hides the item.
 - Verify: the tests; typecheck; lint; review protocol.
 
-### [ ] C8 Excel export and saved filters
+### [x] C8 Excel export and saved filters
 
 - Requirements: R12, R3.6. Design: 7.7 last three bullets. Difficulty MEDIUM.
 - Files: new `exportDeclarations.js`; extend `DeclToolbar.jsx`; tests

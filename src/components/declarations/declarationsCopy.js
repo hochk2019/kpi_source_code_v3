@@ -190,10 +190,12 @@ export const RESULT = {
 export const TOOLS = {
   menu: "Công cụ",
   showDeleted: "Hiện tờ khai đã xoá",
+  hideDeleted: "Ẩn tờ khai đã xoá",
   reloadList: "Tải lại danh sách",
   exportExcel: "Xuất Excel",
   exporting: "Đang xuất <done>/<total>…",
   exportOverLimit: "Danh sách có <total> tờ khai, vượt giới hạn 20.000 tờ mỗi lần xuất. Hãy chọn kỳ ngắn hơn.",
+  exportDone: "Đã xuất <total> tờ khai ra Excel.",
 };
 
 export const PRESETS = {
@@ -202,6 +204,8 @@ export const PRESETS = {
   name: "Tên bộ lọc",
   save: "Lưu bộ lọc",
   delete: "Xoá bộ lọc đã lưu",
+  deleteConfirm: "Bấm lại để xoá",
+  cancel: "Huỷ",
   empty: "Chưa có bộ lọc nào.",
 };
 

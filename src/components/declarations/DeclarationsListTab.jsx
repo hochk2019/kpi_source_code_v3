@@ -3,7 +3,9 @@ import React, { useMemo, useState } from "react";
 import { computeKPI, loadRuleTimeline, loadRules, rulesForRow } from "@/lib/rules.js";
 import { useDeclarationsPage } from "./useDeclarationsPage.js";
 import { declRowView } from "./model/rowView.js";
-import { PERIOD, fillCopy } from "./declarationsCopy.js";
+import { toast } from "@/shared/toast";
+import { PERIOD, TOOLS, fillCopy } from "./declarationsCopy.js";
+import { exportDeclarations, formatViNumber } from "./exportDeclarations.js";
 import DeclNumbersStrip from "./DeclNumbersStrip.jsx";
 import DeclToolbar from "./DeclToolbar.jsx";
 import DeclTable from "./DeclTable.jsx";
@@ -60,6 +62,34 @@ export default function DeclarationsListTab({
     }),
     [],
   );
+
+  // Xuất Excel (C8): total lấy từ trang đang hiển thị — vượt 20.000 thì câu giới hạn
+  // hiện ngay, không tốn một request nào (design 7.7). Điểm KPI tính đúng cách của bảng.
+  const [exportProgress, setExportProgress] = useState(null);
+  const handleExport = async () => {
+    const total = data?.total ?? 0;
+    const pointForRow = (row) => {
+      try {
+        return computeKPI(row, rulesForRow({ date: declRowView(row).date }, kpiContext));
+      } catch {
+        return 0;
+      }
+    };
+    try {
+      const count = await exportDeclarations({
+        fetchPage: (params) => api.getPage(params),
+        query: url,
+        total,
+        pointForRow,
+        onProgress: (text) => setExportProgress(text),
+      });
+      toast.success(fillCopy(TOOLS.exportDone, { total: formatViNumber(count) }), { prefix: false });
+    } catch (exportError) {
+      toast.error(exportError?.message || String(exportError), { prefix: false });
+    } finally {
+      setExportProgress(null);
+    }
+  };
 
   const views = useMemo(
     () =>
@@ -155,6 +185,11 @@ export default function DeclarationsListTab({
         kind={url.kind}
         onFilterChange={onFilterChange}
         options={data?.options ?? null}
+        urlParams={url}
+        onApplyParams={patchUrl}
+        onReload={reload}
+        onExport={handleExport}
+        exportProgress={exportProgress}
       />
       <DeclBulkBar
         keys={[...selection]}

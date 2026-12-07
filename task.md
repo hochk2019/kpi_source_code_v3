@@ -1,3 +1,11 @@
+## Handoff 2026-12-07 (sau C8)
+
+Done: C8 xong trọn — xuất Excel 17 cột (giới hạn 20.000 biết trước không tốn request), bộ lọc đã lưu (lưu/áp/xoá, scope declarations-list), menu Công cụ (tờ đã xoá, tải lại). Test 17/17 mới xanh, hồi quy 95/95, typecheck+lint sạch, review ảnh đúng mockup, nghiệm xuất thật 370/370 trên stack.
+Verify: vitest vùng declarations 95/95; typecheck:frontend exit 0; lint 0 lỗi; accept-c8-export.mjs PASS.
+Risk: preset đang chọn là state cục bộ toolbar — đổi filter tay sau khi áp thì tên preset hiển thị không còn khớp (chấp nhận cho công cụ nội bộ); export tính lại KPI từng hàng phía client, 20.000 hàng có thể mất vài chục giây.
+Decision: cột Đối chiếu Excel map stale→"Cần đối chiếu", trạng thái khác để trống; cột Điểm tính client-side theo rule timeline (khớp bảng) vì server row không mang điểm.
+Next: C9 — gỡ trang cũ (theo đúng steps tasks.md, cẩn thận wizard); rồi D1 kết thúc.
+
 ## Handoff 2026-12-14 (C7 xong trọn vẹn — 3/3 lát)
 
 - Done: C7 lát 2 form cài đặt lịch 9 trường auto — test 10/10, hồi quy 46/46, typecheck+lint sạch, review ảnh 31/31 PASS. C7 đóng hoàn toàn (lát 1 status line, lát 2 form, lát 3 chuông).

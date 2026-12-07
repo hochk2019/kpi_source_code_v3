@@ -659,3 +659,13 @@ dai ly/giay phep, lich su thay doi, cac nut ra soat/xoa/khoi phuc (R5.1-5.3, R5.
 - Save gửi `enabled` + `auto` (9 trường đã parse), `preservePassword: true`, KHÔNG gửi connection/schedulePreset/schedule/rangeDays/lateTrackingSince (merge server theo từng trường nên bỏ qua an toàn).
 - Quyết định: bỏ trống cả 7 ngày trong tuần được phép (theo hợp đồng server: subset của 1..7). Bỏ khối mô tả cron chỉ đọc (lịch cũ không còn).
 - Verify: 10/10 test form mới xanh (viết lại `tests/importWorkspace.settingsFilters.test.tsx` đỏ trước), 13/13 kèm copy test, hồi quy 46/46 vùng importWorkspace+chuông, typecheck+lint sạch. Review protocol: 31/31 PASS, đã xem ảnh 1440 sáng/tối + 390 — đúng mockup, dữ liệu thật điền sẵn.
+
+## C8 — xuất Excel + bộ lọc đã lưu + menu Công cụ (2026-12-07)
+
+- Xuất Excel: `src/components/declarations/exportDeclarations.js` — trang 200 theo sort hiện tại, total lấy từ trang đang hiển thị nên vượt 20.000 báo câu giới hạn ngay không tốn request; workbook 17 cột đúng design 7.7, file `to-khai-<from>-<to>.xlsx`; điểm KPI tính lại đúng cách của bảng (rulesForRow theo ngày tờ khai).
+- Bộ lọc đã lưu: select trên `DeclToolbar.jsx`, hook `useFilterPresets` scope `declarations-list` có sẵn — query cất trừ page/decl/dtab; áp preset reset mọi filter key rồi khôi phục; xoá hai nhấp; lưu qua inline row (không dialog).
+- Menu Công cụ: Hiện/Ẩn tờ khai đã xoá (toggle deleted=1), Tải lại danh sách.
+- TDD: test đỏ trước (export không chạy được vì module chưa có, presets 8/8 fail) rồi xanh sau implement.
+- Verify: `tests/declarationsExport.test.js` 9/9, `tests/declarationsPresets.test.jsx` 8/8, hồi quy 95/95 tám file vùng declarations + chuông; typecheck sạch; lint 0 lỗi (2 warning react-refresh do export hàm thuần cho test — cùng loại đã chấp nhận).
+- Review protocol: `.cutover/shoot-c8-toolbar.mjs` — mọi check PASS (toolbar đủ 3 control mới, inline save row, mobile 390 không scroll ngang, không lỗi console); đã mở ảnh xem: đúng mockup, save row xuống dòng riêng khi toolbar dài (chấp nhận).
+- Nghiệm thật end-to-end: `.cutover/accept-c8-export.mjs` RESULT PASS — bấm Xuất Excel trên stack thử, file `to-khai-2026-11-01-2026-11-30.xlsx` đủ 370/370 hàng, header 17 cột chính xác; sửa nhỏ sau nghiệm: cột Đối chiếu map stale→"Cần đối chiếu" thay vì chữ "none" thô.
