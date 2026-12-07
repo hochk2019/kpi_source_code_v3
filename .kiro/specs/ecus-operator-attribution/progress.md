@@ -3,6 +3,44 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task D1: tab "Máy tính"
+
+- Before shots of "Gán MST và Đại lý" and the declarations list at 1440/390, light/dark:
+  `.tmp/ecus-operators/before/` (script `.cutover/ecus-operators-shots.mjs <stage> [guest]`).
+- Done: new `src/components/ecus-machines/` — `ecusMachinesCopy.js` (all text), `ecusMachinesApi.js`
+  (client of `/api/v4/ecus-operators`, also the D4 calls), `model/machineModel.js` (`assignOwner`,
+  `changeOwner`, `runningOwner`, `sortMachines` pending first then 90-day count, `countMachines`,
+  `filterMachines`, `suggestedExternalNames`, display helpers), `useMachines.js`,
+  `MachinesTable.jsx` (kind badge incl. "Máy chung"; owner with "từ đầu"/"từ dd/mm/yyyy";
+  suggestion "Gợi ý: <tên>" with "Gán", or "Gợi ý: máy ngoài"; row menu with the six actions of
+  design 6.1), `MachineOwnerDialog.jsx` (active roster combobox with the suggestion preselected,
+  "Từ ngày" empty = from the beginning, required for a change of owner; one primary "Lưu"; the
+  server sentence shown in the dialog which stays open), `MachinesTab.jsx` (counter line
+  "{n} của nhân viên · {n} máy chung · {n} máy ngoài · {n} chờ quy đổi", kind filters and search
+  in the URL as `machineKind`/`machineQ`, "Đánh dấu N máy gợi ý là máy ngoài" as one POST,
+  confirm before a kind change drops owners, owner history dialog). `MstHqContainer.tsx` gains
+  the third tab `{ id: "machines", label: "Máy tính", icon: Monitor }`; `urlState.js` accepts
+  `mstTab=machines`. Read-only users and guests see the table without actions.
+- Tests: `tests/machineModel.test.js` (9: the three table rows of assign/change incl. the error
+  sentence, month-end, sort, count, filter, suggested external, time display),
+  `tests/ecusMachinesApi.test.js` (5), `tests/machinesTab.test.jsx` (8: pending first + "Gán",
+  counter line, "Máy chung" without owner, "Gán" 200 -> PUT kind staff with the owner, toast only
+  after the response, row updated; 409 sentence in the open dialog, no toast; one mark-external
+  POST; guest without actions; filter kept in the URL across a remount; URL
+  `?tab=mst-hq&mstTab=machines` selects the tab).
+- Verify: the three files 22/22; `pnpm run typecheck:frontend` exit 0; eslint on the touched
+  files 0 problems.
+- Review protocol (kpi-ui-craft 11): static pass ✓ for all new files (tokens only, Lucide icons
+  with `aria-hidden`, labelled search, icon button with `aria-label`, sentence case, dates
+  dd/mm/yyyy, numbers `vi-VN` + tabular). Motion: only colour transitions and the press scale of
+  the filter buttons (existing token durations); no `transition-all`, no animation added — no
+  rows to report. Browser pass with four seeded test machines (`ZZTEST-PC1..4`, removed after):
+  `.tmp/ecus-operators/d1/` 1440 and 390, light and dark, admin and guest — no horizontal page
+  scroll (scrollW = clientW), no console error, no failed request, guest sees no actions; the
+  first table row starts at 254px at 1440 (the MST tab of the same page starts at 275px; same
+  page-chrome cause as bead cng-lh7q). Touch widths: filter buttons and the row menu button grow
+  to 44px on coarse pointers. Grep gates on the new files: nothing printed.
+
 ## 2026-12-07 - Task C4: split mode (several people on one MST)
 
 - Done: new `server-v4/src/modules/ecus-operators/splitPlan.ts` — `classifySplit` per the 6-row

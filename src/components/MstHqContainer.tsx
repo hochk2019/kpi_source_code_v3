@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Building2, FileSpreadsheet } from "lucide-react";
+import { Building2, FileSpreadsheet, Monitor } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PermissionBanner } from "@/components/designSystem/primitives";
 import { t } from "@/lib/i18n.js";
@@ -11,6 +11,7 @@ import {
 import MstPeriodsTab from "@/components/mst-periods/MstPeriodsTab.jsx";
 
 import HqAgencyCatalogTab from "@/components/hq-agency-catalog/HqAgencyCatalogTab.jsx";
+import MachinesTab from "@/components/ecus-machines/MachinesTab.jsx";
 
 interface MstHqContainerProps {
   currentUser: AuthAccountView | null;
@@ -23,6 +24,7 @@ interface MstHqContainerProps {
 const tabs = [
   { id: "mst", label: "Gán MST", icon: FileSpreadsheet },
   { id: "hq", label: "Đại lý HQ", icon: Building2 },
+  { id: "machines", label: "Máy tính", icon: Monitor },
 ] as const;
 
 type MstHqTabId = (typeof tabs)[number]["id"];
@@ -32,15 +34,13 @@ export default function MstHqContainer({
   canManageMst = true,
   canManageHq = true,
 }: MstHqContainerProps) {
-  const [activeTab, setActiveTab] = useState<MstHqTabId>(() => {
-    const state = readMstPeriodsUrlState(window.location.search);
-    return state.mstTab === "hq" ? "hq" : "mst";
-  });
+  const [activeTab, setActiveTab] = useState<MstHqTabId>(() =>
+    readMstPeriodsUrlState(window.location.search).mstTab as MstHqTabId,
+  );
 
   useEffect(() => {
     const onPopState = () => {
-      const state = readMstPeriodsUrlState(window.location.search);
-      setActiveTab(state.mstTab === "hq" ? "hq" : "mst");
+      setActiveTab(readMstPeriodsUrlState(window.location.search).mstTab as MstHqTabId);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -117,6 +117,9 @@ export default function MstHqContainer({
         {activeTab === "hq" && (
           <HqAgencyCatalogTab currentUser={currentUser} canEdit={canManageHq} />
         )}
+
+        {/* Spec ecus-operator-attribution design 6.1: người làm thực tế từ máy truyền ECUS. */}
+        {activeTab === "machines" && <MachinesTab canEdit={Boolean(currentUser) && canManageMst} />}
       </div>
     </div>
     </PageLayout>

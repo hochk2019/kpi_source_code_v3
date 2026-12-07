@@ -260,7 +260,7 @@ print row counts before and after.
 Before D1: screenshots of "Gán MST và Đại lý" and of the declarations list at 1440 and 390,
 light and dark, into `.tmp/ecus-operators/before/`.
 
-- [ ] **D1 Tab "Máy tính"** (R2.5, R2.6, design 6.1). Difficulty MEDIUM.
+- [x] **D1 Tab "Máy tính"** (R2.5, R2.6, design 6.1). Difficulty MEDIUM.
   - Files: `src/components/ecus-machines/*` (design section 1), `MstHqContainer.tsx`; tests
     `tests/machineModel.test.js`, `tests/ecusMachinesApi.test.js`, `tests/machinesTab.test.jsx`.
     Kind `shared` ("Máy chung") is a fourth choice everywhere (T12); a shared machine shows the

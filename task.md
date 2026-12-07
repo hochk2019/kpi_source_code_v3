@@ -2,7 +2,7 @@
 
 Active slice: THUC THI spec dot 2 ecus-operator-attribution (epic cng-ubvz) — Lan da dan prompt 1. Dang lam theo Order trong .kiro/specs/ecus-operator-attribution/tasks.md, den het E1 thi DUNG (E2/E3 cho model nghiem thu khac).
 -- Bead: cng-ubvz (epic); bead con .2-.7 (A1..C1) da dong hoac dong khi commit C1.
-Done: A1 08367fa; A2 8633e00; B1 1dba6a5; B2 f65b31a; B3 93e181a; C1 17cb825; C2 edc6e2f; C3 30351e0; C4 XONG (test:safe:server 2180, accept-c4-split PASS; commit: xem git log).
+Done: A1 08367fa; A2 8633e00; B1 1dba6a5; B2 f65b31a; B3 93e181a; C1 17cb825; C2 edc6e2f; C3 30351e0; C4 3427500. NHOM D: anh truoc da chup (.tmp/ecus-operators/before/, script .cutover/ecus-operators-shots.mjs <stage> [guest]; can API 5001 + forwarder 5000 + UI 4180 dang chay nen). D1 XONG (commit: xem git log). D2 tiep theo (strip/badge/panel trang To khai, design 6.2). Mau UI: MstNumbersStrip.jsx (strip nut loc), MstTable.jsx (lop bang h-10/px-2.5, TONE_CLASSES badge), AssignDialog.jsx (Dialog/DialogContent class, ERROR_CLASS role=alert, SharedStaffCombobox @/components/shared/StaffCombobox.tsx), requestV4Json(@/lib/v4WriteRequest.js) tra json.data ?? json, nem V4WriteError(status, code, message); roster: getTeamRoster/subscribeTeamRoster tu @/lib/store.js; tab con MstHqContainer.tsx doc mstTab qua readMstPeriodsUrlState (mst-periods/model/urlState.js).
 Verify: test:safe:server PASS 2149; typecheck + lint:server-v4 exit 0; accept-c2-settle PASS tren he thu (du lieu tra nguyen trang).
 Risk: router ecus-operators tao runner ECUS rieng (cung factory) — 2 pool SQL ECUS lazy; chap nhan.
 Decision: GET /mst-summary C1 chi tra since/total/byMachine; mode/byStaff/suggestSplit de C4. applySettlement co eventType cho C4 (operator_auto).

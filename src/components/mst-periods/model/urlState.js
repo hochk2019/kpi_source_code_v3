@@ -2,7 +2,7 @@
 // tham số ngoài (tab, section...); giá trị trùng mặc định không xuất hiện trong URL. Giá trị hợp lệ
 // không bao giờ bị ghi đè: ghi một chiều không đụng tới các chiều khác.
 
-const MST_TAB_VALUES = new Set(["mst", "hq"]);
+const MST_TAB_VALUES = new Set(["mst", "hq", "machines"]);
 const STATE_VALUES = new Set(["pending", "partial", "expired", "conflict", "assigned"]);
 const ORIGIN_VALUES = new Set(["import", "manual"]);
 const CHANGED_VALUES = new Set(["7", "30"]);
