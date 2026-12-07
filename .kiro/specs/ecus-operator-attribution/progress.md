@@ -3,6 +3,33 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task A2: migration 022 applied on the test stack, all checks pass
+
+- Done: `server-v4/src/migration/files/022_ecus_operators.ts` new, registered in `index.ts`.
+  Five tables + trigger + `declaration_operator_view` written exactly like design section 2
+  (the view carries the A0 corrections: join-based shape, actual_staff with assignee fallback).
+  The overlap trigger of `ecus_machine_owners` adapts the pattern of migration 016 to the two
+  nullable DATE columns (same error code 23P01, NULL = unbounded, both bounds inclusive).
+  The migration also installs `update_updated_at` triggers for `ecus_machines` and
+  `mst_operator_modes` (required by the migrationFiles registry test — caught red first, then
+  added). Removed one unused import in `tests/operatorRules.test.js` (lint warning of A1).
+- Verify (run now):
+  - `vitest migrationFiles.test.ts + migrationEngine.test.js` → 48/48 passed (first red on the
+    missing updated_at triggers, green after the fix).
+  - `pnpm run build:server-v4` → exit 0.
+  - `node .cutover/run-migration.mjs` → `{"appliedCount":1,"actualVersion":22,...,"runtimeRW":"verified"}`;
+    second run → `appliedCount:0` (idempotent).
+  - `.cutover/a2-verify-migration.tmp.mjs` → ALL PASS: five tables exist, view exists, view row
+    count 375 = declarations 375, columns exactly
+    `actual_staff,declaration_id,state,transmit_pc,transmit_source`, adjacent inclusive owner
+    periods insert fine, overlapping period rejected with `23P01`, view states within the enum
+    (real rows all `no_data` — no facts yet, expected).
+- Decisions taken: the probe transaction uses `SET CONSTRAINTS ALL IMMEDIATE` because the
+  overlap trigger is deferred (constraint triggers fire at commit otherwise); everything rolled
+  back, no test rows left behind.
+- Bead `cng-ubvz.3` closed.
+- Next: task B1 (ECUS operator query constant + bridge fetchDeclarationOperators).
+
 ## 2026-12-07 - Task A1: pure rules operatorRules.js, 63/63 tests green
 
 - Done: `packages/domain/src/operatorRules.js` + `.d.ts` (8 pure functions of design section 3:

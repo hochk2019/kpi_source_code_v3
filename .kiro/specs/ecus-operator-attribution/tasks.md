@@ -94,7 +94,7 @@ print row counts before and after.
   - Verify: `pnpm exec vitest run tests/operatorRules.test.js --maxWorkers=2`;
     `pnpm run typecheck:frontend`; `pnpm run typecheck:server-v4`.
 
-- [ ] **A2 Migration 022** (T4, T16). Difficulty MEDIUM.
+- [x] **A2 Migration 022** (T4, T16). Difficulty MEDIUM.
   - Files: create `server-v4/src/migration/files/022_ecus_operators.ts` (version 22 — amendment T16); edit
     `server-v4/src/migration/files/index.ts`, `tests/server-v4/migrationFiles.test.ts`.
   - Steps: design section 2 — five tables and the view, copying the SQL of the design

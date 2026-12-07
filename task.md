@@ -2,11 +2,11 @@
 
 Active slice: THUC THI spec dot 2 ecus-operator-attribution (epic cng-ubvz) — Lan da dan prompt 1. Dang lam theo Order trong .kiro/specs/ecus-operator-attribution/tasks.md, den het E1 thi DUNG (E2/E3 cho model nghiem thu khac).
 -- Bead: cng-ubvz (epic); bead con tung task: cng-ubvz.2 A1 da dong.
-Done: A1 XONG — packages/domain/src/operatorRules.js + .d.ts (8 ham thuan design 3), tests/operatorRules.test.js moi. 63/63 test xanh; typecheck:frontend va typecheck:server-v4 exit 0. Bead cng-ubvz.2 da dong. Chua commit A1 (dang commit trong phien nay).
-Verify: vitest operatorRules 63 passed (63); typecheck frontend+server exit 0.
-Risk: khong co red run rieng truoc implementation (test viet truoc nhung chay lan dau da xanh) — da ghi nhan trong progress.md; gia tri mong doi lay tu bang spec nen test doc lap.
-Decision: splitSuggestion tra null khi chua dat nguong (theo bang test design 3.4); ownerOn chap nhan datetime, so 10 ky tu dau; suggestOwner chan cung MRONE/SERVER.
-Next: A2 — migration 022 (server-v4/src/migration/files/022_ecus_operators.ts), roi B1..E1 theo Order. Doc design.md section 2 truoc khi viet migration.
+Done: A1 commit 08367fa — operatorRules.js 8 ham thuan, 63/63 test. A2 XONG (chua commit): migration 022_ecus_operators.ts + index.ts; chay 2 lan tren he thu (lan 2 appliedCount 0); a2-verify ALL PASS (5 bang, view, 375=375 dong, overlap 23P01). Bead cng-ubvz.2, cng-ubvz.3 da dong.
+Verify: migrationFiles+migrationEngine 48/48; build:server-v4 exit 0; MIGRATION_RESULT actualVersion 22.
+Risk: khong co — view da kiem chung 22/22 o A0, migration viet y het design.
+Decision: probe overlap dung SET CONSTRAINTS ALL IMMEDIATE vi trigger deferred; rollback sach.
+Next: B1 — ECUS_OPERATOR_QUERY trong packages/backend-shared/src/ecus/operatorQuery.js + bridge fetchDeclarationOperators. Doc ky design 4 + 5.1 truoc. Sau do B2, B3, C1..E1 theo Order.
 Du lieu v3: E:\GPT\kpi_source_code_v3\server\data (cho cng-e8ot, SAU).
 Luat: khong goi dong bo ECUS, khong bat auto-sync tren he thu; khong push; khong sửa migration 001-021; moi task mot commit cuc bo.
 

@@ -3,7 +3,6 @@ import {
   normalizePcName,
   ownerOn,
   operatorState,
-  resolveOperator,
   samePerson,
   splitSuggestion,
   suggestOwner,
