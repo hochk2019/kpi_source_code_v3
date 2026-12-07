@@ -622,3 +622,13 @@ dai ly/giay phep, lich su thay doi, cac nut ra soat/xoa/khoi phuc (R5.1-5.3, R5.
   - Reconcile 409 preview_stale: hiện câu máy chủ, tự xem trước lại, vẫn mở — y hệt flow cũ.
 - Bug trong quá trình nghiệm thu (không phải bug app): selector script chụp button:has-text("Gán nhân viên") khớp nhầm nút metric "chưa gán nhân viên" của dải số (substring, case-insensitive, nằm trước trong DOM) nên click thật không mở dialog. Probe chứng minh app đúng: click synthetic mở dialog ngon, click thật nút Xoá mở dialog ngon. Sửa script sang text-is chính xác.
 - Review protocol: .cutover/shoot-c6-bulk.mjs RESULT PASS ALL — bar đếm/chọn-tất-cả/đủ hành động ở 1440+390 x sáng+tối; dialog gán mở đúng tiêu đề/nút Bỏ gán/chú thích tổ; khách không checkbox không bar; không lỗi console/request. Ảnh .tmp/c6-bulk/*.png đã mở so mockup: khớp, mobile xuống dòng gọn.
+
+
+## 2026-12-08 — C7 lát 1: SyncStatusLine + useSyncStatus
+
+- Mới: src/components/declarations/SyncStatusLine.jsx, useSyncStatus.js; wiring vào DeclarationsListTab giữa strip và toolbar (đúng mockup).
+- Copy SYNC đã có sẵn từ C2 — không cần thêm.
+- Hook: poll 60s khi visible; sau 202 poll 5s tới khi running=false rồi onFinished (reload list) + bắn event kpi:declarations-sync-changed cho lát 3.
+- Nút Đồng bộ ngay: chỉ khi access.canSyncEcus; disabled khi running; ẩn khi unsupported; 409 → toast câu bận (err.message từ server).
+- tests/declarationsSyncStatus.test.jsx: 13/13 xanh; hồi quy 66/66 xanh (5 file); typecheck+lint exit 0.
+- Còn lại của C7: lát 2 form settings (9 trường auto theo 6.1), lát 3 useSyncInbox + NotificationCenter — xem .cutover/c7-plan.md.
