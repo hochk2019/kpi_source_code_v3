@@ -1,3 +1,11 @@
+## Handoff 2026-12-07 (sau C4)
+
+- Done: C4 — panel chi tiet to khai (drawer 480px phai): tab Thong tin (xem + form sua nhan vien/to/dai ly/so giay phep) va tab Lich su; nut ra soat/bo ra soat/xoa co xac nhan/khoi phuc. Mo/dong qua tham so URL decl, Escape tra focus ve hang. Commit cuc bo, KHONG push.
+- Verify: tests/declarationsDetailPanel.test.jsx 13/13 xanh; hoi quy 42+25 xanh; typecheck:frontend exit 0; eslint sach; shoot-c4-panel.mjs RESULT PASS ALL (panel 480px, full-width 390, Escape dong + xoa URL, guest khong form, khong loi console/network) — da mo anh ra xem so mockup ca 4 width x 2 theme + lich su + guest.
+- Risk: khong co. DeclKpiTab la C5 — hien thanh tab chi co Thong tin/Lich su la DUNG thiet ke C4. Nut doi chieu giay phep chua co trong panel (thuoc task bulk bar) — chi hien trang thai bang loi.
+- Decision: luu form tach 2 duong (text -> POST /bulk 1 key; giay phep -> PATCH); dirty-tracking tung truong; danh muc select nap luoi mot lan khi form hien; guest/history dua theo eventsHidden cua server.
+- Next: task C5 — panel tab "Diem KPI" (DeclKpiTab.jsx, MEDIUM).
+
 ## Handoff (2026-12-07, sau B4)
 
 - Done: B4 xong — postgresEcusAutoSyncStore (state/lock/knownNumbers/markLateArrivals); 7 test xanh; nghiem thu phase f PASS 7/7 tren stack thu.

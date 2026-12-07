@@ -1,0 +1,345 @@
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+import DeclarationsListTab from "@/components/declarations/DeclarationsListTab.jsx";
+import DeclDetailPanel from "@/components/declarations/DeclDetailPanel.jsx";
+
+// Test panel chi tiết tờ khai (design 7.4, task C4). Mock đúng ranh giới mạng: client
+// declarationsApi + hai client danh mục (roster, đại lý) mà form sửa nạp lười. Không bao
+// giờ chạm legacy decl_rows_v1.
+
+const { apiStub, toastSuccess, toastError, rosterOverview, agencyList } = vi.hoisted(() => ({
+  apiStub: {
+    getPage: vi.fn(),
+    getDetail: vi.fn(),
+    bulk: vi.fn(),
+    patchLicenses: vi.fn(),
+    review: vi.fn(),
+    unreview: vi.fn(),
+    deleteRows: vi.fn(),
+    restoreRows: vi.fn(),
+    getSyncStatus: vi.fn(),
+    runSync: vi.fn(),
+  },
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
+  rosterOverview: vi.fn(),
+  agencyList: vi.fn(),
+}));
+
+vi.mock("../src/components/declarations/declarationsApi.js", () => ({
+  createDeclarationsApi: () => apiStub,
+}));
+
+vi.mock("../src/components/team-roster/teamRosterApi.js", () => ({
+  createTeamRosterApi: () => ({ getOverview: rosterOverview }),
+}));
+
+vi.mock("../src/lib/hqAgencyCatalogApi.js", () => ({
+  createHqAgencyCatalogApi: () => ({ list: agencyList }),
+}));
+
+vi.mock("../src/shared/toast.js", () => ({
+  toast: { success: toastSuccess, error: toastError },
+}));
+
+const KEY = "309247361200_HCM";
+
+const makeDetailRow = (overrides = {}) => ({
+  so_tk: "309247361200",
+  branch: "HCM",
+  key: KEY,
+  declared_at: "2026-12-04",
+  date: "2026-12-04",
+  mst: "2601016417",
+  company_name: "CÔNG TY TNHH SJG VINA",
+  customs_type_code: "E42",
+  item_count: 50,
+  license_count: 1,
+  licenseCodes: ["ZN02"],
+  licenseExcludedCodes: ["HDGC"],
+  co_line_count: 0,
+  nhan_vien: "Đỗ Thị Lan",
+  staff_name_snapshot: "Đỗ Thị Lan",
+  team: "Tổ 3",
+  team_name_snapshot: "Tổ 3",
+  agency: "HQ Hà Nội",
+  is_export: true,
+  reviewed: false,
+  licenseReconcileState: "current",
+  late: false,
+  deleted_at: null,
+  ...overrides,
+});
+
+const makeDetail = (overrides = {}) => ({
+  ok: true,
+  row: makeDetailRow(),
+  events: [
+    {
+      at: "2026-12-05T09:12:00.000Z",
+      actor: "admin",
+      type: "patch",
+      changes: [{ field: "nhan_vien", before: null, after: "Đỗ Thị Lan" }],
+    },
+    { at: "2026-12-05T03:00:00.000Z", actor: "auto-sync", type: "import", changes: [] },
+  ],
+  eventsHidden: false,
+  slips: [],
+  ...overrides,
+});
+
+const ROSTER_PAYLOAD = {
+  ok: true,
+  roster: {
+    teams: [
+      {
+        id: "t3",
+        name: "Tổ 3",
+        members: [
+          { id: "m1", name: "Đỗ Thị Lan" },
+          { id: "m2", name: "Lê Thị Mai" },
+        ],
+      },
+    ],
+    memberships: [],
+    departed: [],
+  },
+};
+
+const ACCESS_EDITOR = {
+  canViewList: true,
+  canEditRows: true,
+  canEditReviewedRows: false,
+  canReviewRows: true,
+  visibleTabs: ["list"],
+};
+
+const ACCESS_ADMIN = { ...ACCESS_EDITOR, canEditReviewedRows: true };
+
+const ACCESS_GUEST = { ...ACCESS_EDITOR, canEditRows: false, canReviewRows: false };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.history.replaceState(null, "", "/");
+  apiStub.getDetail.mockResolvedValue(makeDetail());
+  apiStub.bulk.mockResolvedValue({ ok: true, changed: 1, unchanged: 0, skippedReviewed: 0, failed: 0 });
+  apiStub.patchLicenses.mockResolvedValue({ ok: true });
+  apiStub.review.mockResolvedValue({ ok: true });
+  apiStub.unreview.mockResolvedValue({ ok: true });
+  apiStub.deleteRows.mockResolvedValue({ ok: true });
+  apiStub.restoreRows.mockResolvedValue({ ok: true });
+  rosterOverview.mockResolvedValue(ROSTER_PAYLOAD);
+  agencyList.mockResolvedValue({ ok: true, items: [{ id: "a1", name: "HQ Bắc Ninh" }] });
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+// ---- Phần A: tích hợp qua tab Danh sách (click mở, URL, Escape + focus) ----
+
+const makePage = () => ({
+  ok: true,
+  period: { from: "2026-12-01", to: "2026-12-31", ignored: false },
+  total: 1,
+  page: 1,
+  pageSize: 50,
+  rows: [makeDetailRow()],
+  strip: { total: 1, noStaff: 0, noTeam: 0, stale: 0, late: 0, unreviewed: 1 },
+  options: { staff: ["Đỗ Thị Lan"], teams: ["Tổ 3"], types: ["E42"] },
+});
+
+describe("panel mở từ danh sách", () => {
+  it("click hàng mở panel và ghi decl lên URL", async () => {
+    apiStub.getPage.mockResolvedValue(makePage());
+    render(<DeclarationsListTab access={ACCESS_EDITOR} refreshToken={0} />);
+    const cell = await screen.findByText("309247361200");
+    fireEvent.click(cell);
+    expect(window.location.search).toContain("decl=");
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    await waitFor(() => expect(apiStub.getDetail).toHaveBeenCalledWith(KEY));
+  });
+
+  it("Escape đóng panel và trả focus về hàng", async () => {
+    apiStub.getPage.mockResolvedValue(makePage());
+    render(<DeclarationsListTab access={ACCESS_EDITOR} refreshToken={0} />);
+    const cell = await screen.findByText("309247361200");
+    fireEvent.click(cell);
+    await screen.findByRole("dialog");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.search).not.toContain("decl=");
+    const row = document.querySelector(`[data-decl-key="${KEY}"]`);
+    expect(row).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+});
+
+// ---- Phần B: hành vi panel, render trực tiếp ----
+
+const renderPanel = ({ access = ACCESS_ADMIN, detail, dtab = "info", onClose, onChanged } = {}) => {
+  if (detail) apiStub.getDetail.mockResolvedValue(detail);
+  const utils = render(
+    <DeclDetailPanel
+      declKey={KEY}
+      dtab={dtab}
+      access={access}
+      onClose={onClose ?? vi.fn()}
+      onDtabChange={vi.fn()}
+      onChanged={onChanged ?? vi.fn().mockResolvedValue(undefined)}
+    />,
+  );
+  return utils;
+};
+
+const pickStaff = async (name) => {
+  const select = await screen.findByLabelText("Nhân viên");
+  fireEvent.change(select, { target: { value: name } });
+};
+
+const clickSave = async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+};
+
+describe("sửa trong tab Thông tin", () => {
+  it("đổi nhân viên → POST /bulk với đúng một key", async () => {
+    renderPanel();
+    await screen.findByText("CÔNG TY TNHH SJG VINA");
+    await pickStaff("Lê Thị Mai");
+    await clickSave();
+    await waitFor(() => expect(apiStub.bulk).toHaveBeenCalledTimes(1));
+    expect(apiStub.bulk).toHaveBeenCalledWith([KEY], { nhan_vien: "Lê Thị Mai" });
+    expect(apiStub.patchLicenses).not.toHaveBeenCalled();
+  });
+
+  it("đổi số giấy phép → PATCH, không gọi bulk", async () => {
+    renderPanel();
+    const input = await screen.findByLabelText("Số giấy phép");
+    fireEvent.change(input, { target: { value: "3" } });
+    await clickSave();
+    await waitFor(() => expect(apiStub.patchLicenses).toHaveBeenCalledTimes(1));
+    expect(apiStub.patchLicenses).toHaveBeenCalledWith(KEY, { licenses: 3 });
+    expect(apiStub.bulk).not.toHaveBeenCalled();
+  });
+
+  it("toast thành công chỉ xuất hiện sau khi máy chủ trả lời", async () => {
+    let release;
+    apiStub.bulk.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+    renderPanel();
+    await screen.findByText("CÔNG TY TNHH SJG VINA");
+    await pickStaff("Lê Thị Mai");
+    await clickSave();
+    await waitFor(() => expect(apiStub.bulk).toHaveBeenCalled());
+    expect(toastSuccess).not.toHaveBeenCalled();
+    release({ ok: true, changed: 1, unchanged: 0, skippedReviewed: 0, failed: 0 });
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Đã lưu thay đổi.", { prefix: false }));
+  });
+
+  it("409 giữ nguyên form và hiện câu Không lưu được", async () => {
+    apiStub.bulk.mockRejectedValue(Object.assign(new Error("Tờ khai đã rà soát chỉ quản trị viên mới được chỉnh sửa."), { status: 409 }));
+    renderPanel();
+    await screen.findByText("CÔNG TY TNHH SJG VINA");
+    await pickStaff("Lê Thị Mai");
+    await clickSave();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Không lưu được:");
+    expect(alert.textContent).toContain("Tờ khai đã rà soát");
+    expect(toastSuccess).not.toHaveBeenCalled();
+    // Form giữ giá trị người dùng đã chọn, không bị reset.
+    expect(screen.getByLabelText("Nhân viên").value).toBe("Lê Thị Mai");
+  });
+});
+
+describe("phân quyền form", () => {
+  it("đã rà soát + không phải quản trị → câu khóa, không có form", async () => {
+    renderPanel({
+      access: ACCESS_EDITOR,
+      detail: makeDetail({ row: makeDetailRow({ reviewed: true }) }),
+    });
+    expect(await screen.findByText("Tờ khai đã rà soát. Chỉ quản trị viên mới sửa được.")).toBeTruthy();
+    expect(screen.queryByLabelText("Nhân viên")).toBeNull();
+  });
+
+  it("khách → không form; tab Lịch sử chỉ có câu đăng nhập", async () => {
+    // Với khách, máy chủ trả eventsHidden: true và rỗng danh sách — panel hiện câu 7.8.
+    apiStub.getDetail.mockResolvedValue(makeDetail({ events: [], eventsHidden: true }));
+    const onDtabChange = vi.fn();
+    render(
+      <DeclDetailPanel
+        declKey={KEY}
+        dtab="history"
+        access={ACCESS_GUEST}
+        onClose={vi.fn()}
+        onDtabChange={onDtabChange}
+        onChanged={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText("Đăng nhập để xem lịch sử thay đổi.")).toBeTruthy();
+  });
+
+  it("khách mở tab Thông tin cũng không thấy form", async () => {
+    renderPanel({ access: ACCESS_GUEST });
+    await screen.findByText("CÔNG TY TNHH SJG VINA");
+    expect(screen.queryByLabelText("Nhân viên")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lưu thay đổi" })).toBeNull();
+  });
+});
+
+describe("hành động rà soát / xoá / khôi phục", () => {
+  it("Đánh dấu đã rà soát → gọi review route rồi tải lại", async () => {
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    renderPanel({ onChanged });
+    await screen.findByText("CÔNG TY TNHH SJG VINA");
+    fireEvent.click(screen.getByRole("button", { name: "Đánh dấu đã rà soát" }));
+    await waitFor(() => expect(apiStub.review).toHaveBeenCalledWith([KEY]));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(apiStub.getDetail.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("Xoá tờ khai phải hỏi trước khi gọi máy chủ", async () => {
+    renderPanel();
+    await screen.findByText("CÔNG TY TNHH SJG VINA");
+    fireEvent.click(screen.getByRole("button", { name: "Xoá tờ khai" }));
+    expect(apiStub.deleteRows).not.toHaveBeenCalled();
+    // Hộp thoại hỏi xuất hiện với câu xác nhận.
+    expect(await screen.findByText(/Tờ khai đã xoá vẫn khôi phục được/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Xoá 1 tờ khai$/ }));
+    await waitFor(() => expect(apiStub.deleteRows).toHaveBeenCalledTimes(1));
+    expect(apiStub.deleteRows.mock.calls[0][0]).toEqual([KEY]);
+  });
+
+  it("tờ đã xoá hiện nút Khôi phục và gọi restore", async () => {
+    renderPanel({
+      detail: makeDetail({ row: makeDetailRow({ deleted_at: "2026-12-06T01:00:00.000Z" }) }),
+    });
+    const button = await screen.findByRole("button", { name: "Khôi phục" });
+    fireEvent.click(button);
+    await waitFor(() => expect(apiStub.restoreRows).toHaveBeenCalledWith([KEY]));
+  });
+});
+
+describe("tab Lịch sử", () => {
+  it("hiện sự kiện mới nhất trước với dòng đổi trước → sau", async () => {
+    render(
+      <DeclDetailPanel
+        declKey={KEY}
+        dtab="history"
+        access={ACCESS_EDITOR}
+        onClose={vi.fn()}
+        onDtabChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
+    );
+    const line = await screen.findByText(/Nhân viên:/);
+    expect(line.textContent).toContain("—");
+    expect(line.textContent).toContain("Đỗ Thị Lan");
+    // Sự kiện patch (09:12) phải đứng trước sự kiện import (03:00).
+    const patch = screen.getByText(/Nhân viên:/);
+    const importer = screen.getByText(/Thêm từ ECUS|import/i) ?? null;
+    if (importer) {
+      expect(patch.compareDocumentPosition(importer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+});

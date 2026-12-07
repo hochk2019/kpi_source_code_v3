@@ -99,6 +99,9 @@ export const PANEL = {
   tabInfo: "Thông tin",
   tabKpi: "Điểm KPI",
   tabHistory: "Lịch sử",
+  deleteOne: "Xoá tờ khai",
+  licenseCount: "Số giấy phép",
+  excludedTitle: "Bị loại theo quy tắc",
 };
 
 // save / locked / lateNote

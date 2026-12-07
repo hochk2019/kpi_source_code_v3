@@ -553,3 +553,43 @@ chu, hook tai trang (design 7.2/7.8, R3.5/R1.1).
 
 **Bead**: cng-s4ca.13.
 
+## C4 — Panel chi tiet to khai: thong tin, sua, lich su (xong 2026-12-07)
+
+**Muc tieu**: khung chi tiet 480px ben phai theo design 7.4 — xem thong tin, sua nhan vien/to/
+dai ly/giay phep, lich su thay doi, cac nut ra soat/xoa/khoi phuc (R5.1-5.3, R5.5, R5.6, R7).
+
+**Da lam** (moi trong `src/components/declarations/`)
+- `DeclDetailPanel.jsx`: Radix Dialog drawer phai theo mau SlipDetailPanel; mo theo tham so URL
+  `decl`, tai GET /detail khi mo va sau moi lenh ghi; danh muc nhan vien/to/dai ly nap LUOI mot
+  lan khi form hien (teamRosterApi.getOverview + hqAgencyCatalogApi.list); toast chi sau khi may
+  chu tra loi; panel khong dong sau ghi — form dong bo lai theo du lieu moi. Luu form tach dung
+  hai duong: nhan vien/to/dai ly -> POST /bulk mot key; so giay phep -> PATCH. Loi 409/loi khac
+  giu nguyen form va hien "Khong luu duoc: <ly do>". Tinh trang khoa (da ra soat, khong phai
+  quan tri) thay form bang cau SAVE.locked; khach khong thay form; hang da xoa hien nut Khoi phuc.
+- `DeclEditForm.jsx`: 3 select + input so giay phep, dirty-tracking TUNG TRUONG (chi truong thay
+  doi moi gui di); nut Luu thay doi tat khi khong co gi thay doi; Hoan tac tra ve gia tri server.
+- `DeclHistoryTab.jsx`: su kien moi nhat truoc; cau rong/guest theo eventsHidden cua server.
+- `dialogs/ConfirmDeleteDialog.jsx`: xac nhan xoa voi ly do tuy chon, theo mau RejectDialog.
+- `DeclarationsListTab.jsx`: render panel khi url.decl; closePanel xoa decl khoi URL va tra focus
+  ve dung hang qua [data-decl-key] + requestAnimationFrame; onChanged = reload danh sach.
+- `DeclTable.jsx`: them data-decl-key tren hang (phuc vu tra focus).
+- `declarationsCopy.js`: them PANEL.deleteOne/licenseCount/excludedTitle (nguyen van mockup).
+
+**Quyet dinh da chon** (chi tiet .cutover/c4-plan.tmp.md)
+- KHONG nut doi chieu trong C4: ReconcileDialog thuoc task thanh xu ly hang loat sau; hien trang
+  thai doi chieu chi doc bang loi (RECONCILE.*).
+- Nut ra soat trong panel dung cau BULK.review/unreview (cung mot cau nguyen van 7.8).
+- Tab "Diem KPI" la C5 — C4 chi co Thong tin va Lich su.
+- Fixture test guest su dung eventsHidden: true dung hop dong server (server an su kien voi khach).
+
+**Kiem chung** (dong cuoi moi lenh)
+- `pnpm exec vitest run tests/declarationsDetailPanel.test.jsx`: `Tests 13 passed (13)`.
+- Hoi quy `declarationsListTab + declTable + importWorkspace.page + importWorkspace.listTab`:
+  `Tests 42 passed (42)` va `Tests 25 passed (25)`.
+- `pnpm run typecheck:frontend`: exit 0.
+- `pnpm exec eslint src/components/declarations/ tests/declarationsDetailPanel.test.jsx`: sach.
+- Review protocol `node .cutover/shoot-c4-panel.mjs`: `RESULT PASS ALL` — panel mo 4 width x
+  sang/toi, rong 480px (390px tren mobile), URL co decl, khong scroll ngang, Escape dong + xoa
+  decl khoi URL, khong loi console/request; guest mo panel khong thay form (0 select), khong
+  401/403. Da MO ANH so voi mockup.html: 1440 sang/toi khop bo cuc panel; 390 full width dung
+  thiet ke; tab Lich su hien su kien that moi nhat truoc; guest chi doc.

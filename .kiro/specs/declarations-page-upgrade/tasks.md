@@ -278,7 +278,7 @@ Before C2: screenshots of the list at 1440 and 390, light and dark, into
 - Verify: the tests; typecheck; lint; the review protocol of `kpi-ui-craft` section 11 on the
   new files.
 
-### [ ] C4 Detail panel: information, edit, history
+### [x] C4 Detail panel: information, edit, history
 
 - Requirements: R5.1 to R5.3, R5.5, R5.6, R7. Design: 7.4. Difficulty HIGH.
 - Files: new `DeclDetailPanel.jsx`, `DeclEditForm.jsx`, `DeclHistoryTab.jsx`,

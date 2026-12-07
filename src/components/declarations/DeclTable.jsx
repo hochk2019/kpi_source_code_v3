@@ -149,6 +149,7 @@ function DeclRow({ row, canSelect, selected, onToggleRow, onOpenDecl }) {
     <tr
       className="h-10 cursor-pointer border-b border-ds-border-subtle text-[13px] transition-colors duration-(--ds-duration-fast) hover:bg-ds-surface-muted/60 focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
       tabIndex={0}
+      data-decl-key={row.key}
       onClick={() => onOpenDecl(row)}
       onKeyDown={(event) => {
         if (event.key === "Enter") onOpenDecl(row);

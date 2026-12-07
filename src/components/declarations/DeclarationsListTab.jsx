@@ -7,6 +7,7 @@ import { PERIOD, fillCopy } from "./declarationsCopy.js";
 import DeclNumbersStrip from "./DeclNumbersStrip.jsx";
 import DeclToolbar from "./DeclToolbar.jsx";
 import DeclTable from "./DeclTable.jsx";
+import DeclDetailPanel from "./DeclDetailPanel.jsx";
 
 // Tab Danh sách tờ khai (design 7.1): dòng một = stepper tháng + dải số, dòng hai = thanh
 // công cụ, rồi bảng. Một request /page cho cả trang qua useDeclarationsPage (C2); không bao
@@ -32,8 +33,20 @@ export default function DeclarationsListTab({
   canOpenImport = false,
   onOpenImport = () => {},
 }) {
-  const { url, patchUrl, data, loading, error, reload } = useDeclarationsPage({ refreshToken });
+  const { url, patchUrl, data, loading, error, reload, api } = useDeclarationsPage({ refreshToken });
   const [selection, setSelection] = useState(() => new Set());
+
+  // Đóng panel chi tiết: xóa decl khỏi URL rồi trả focus về đúng hàng (design 7.4).
+  const closePanel = () => {
+    const key = url.decl;
+    patchUrl({ decl: "" });
+    if (key) {
+      window.requestAnimationFrame(() => {
+        const rowElement = document.querySelector(`[data-decl-key="${window.CSS?.escape ? CSS.escape(key) : key}"]`);
+        if (rowElement) rowElement.focus();
+      });
+    }
+  };
 
   // Quy tắc KPI theo ngày của tờ khai — mẫu trang cũ: timeline tải một lần, fallback là
   // bộ quy tắc đang hiệu lực. computeKPI nhận row gốc của máy chủ, không phải view-model.
@@ -160,6 +173,17 @@ export default function DeclarationsListTab({
         onOpenImport={onOpenImport}
         onClearFilters={onClearFilters}
       />
+      {url.decl ? (
+        <DeclDetailPanel
+          declKey={url.decl}
+          dtab={url.dtab}
+          api={api}
+          access={access}
+          onClose={closePanel}
+          onDtabChange={(tab) => patchUrl({ dtab: tab })}
+          onChanged={reload}
+        />
+      ) : null}
     </div>
   );
 }
