@@ -1,7 +1,11 @@
 # Prompt giao việc: người làm thực tế và MST nhiều người làm (đợt 2)
 
+**Trạng thái 2026-12-07: task A0 đã xong — amendment đã gộp vào ba file spec, đã kiểm chứng view
+22/22 và đo hiệu năng PASS trên 100k dòng, file amendment đã xoá. Lan có thể dán thẳng prompt 1
+cho model thực thi.** (Prompt 0 giữ lại phòng trường hợp tương lai; không cần dùng nữa.)
+
 Đợt 2 chỉ bắt đầu sau khi đợt 1 (`.kiro/specs/declarations-page-upgrade/`) đã nghiệm thu xong
-task D3. Trong task D3 đó, model nghiệm thu đã làm task A0 của spec này: gộp file
+task D3 — đã xong. Trong task D3 đó, model nghiệm thu đã làm task A0 của spec này: gộp file
 `amendment-2026-12-06.md` vào requirements.md, design.md, tasks.md và sửa tên file cho khớp mã
 thật. **Nếu file `amendment-2026-12-06.md` vẫn còn trong thư mục này thì A0 chưa làm: chưa được
 giao prompt 1.** Khi đó dán prompt 0 cho model mạnh trước.

@@ -1,11 +1,12 @@
 ## Handoff
 
-Done: spec declarations-page-upgrade HOAN TAT A1..D3 (2026-12-07). D2 trinh duyet PASS 63/63 (2 KNOWN co bead: cng-lh7q gap 232px, cng-cx71 staff 403 shell cu). D3 ECUS that chi-doc tren kpi_loadtest PASS: commit 90 ngay lan 2 imported 0 updated 0; autorun bu 11.151 to thieu, luot 2 missing 0. Loi chan go-live da sua: diffInventory khop so ECUS 12 chu so voi khoa 11 chu so. Them 3 viec ngoai spec theo yeu cau Lan: bo chon ky (tuan/thang/quy/nam/khoang ngay), nut Nho trang thai trang (mac dinh tat), fix so giay phep bang/panel. Cong cuoi: lint+2 typecheck PASS, test:safe:all 6015/6016, build PASS, api 27/27 x2, ui 63/63 tren build cuoi. DB nhap da xoa. Spec dot 2 da doi chieu ten file/diem chen (phan merge A0 day du con lai cho model dot 2).
-Verify: xem .tmp/d3-*.txt; anh .tmp/test-runs/d2-decl-2026-12-07-09-34-45.
-Risk: go-live can ban build chua fix 11/12 chu so (xem progress.md muc Go-live notes).
-Decision: Lan can quyet cng-lh7q (gap 232>220px), cng-cx71 (staff 403 accounts), va F5 mat loc khi remember tat.
-Next: dot 2 ecus-operator-attribution khi Lan yeu cau; go-live chan boi cng-e8ot (chuyen du lieu v3 truoc, roi moi bat dong bo tu dong tu moc ngay).
-Sau D3 (2026-12-07): Nho trang thai trang mac dinh BAT + nho ky trang To khai + dai canh bao dang loc (nut Bo loc); so to khai 12 chu so (chu so 12 nhat, select-none). test:safe:all 6033/6034, build PASS, probe trinh duyet 12/12. Bead moi: cng-e8ot (epic go-live du lieu v3), cng-sjuh (token mau khong ton tai).
+Active slice: CHUAN BI spec dot 2 ecus-operator-attribution (epic cng-ubvz) — A0 DA XONG 2026-12-07, cho bao cao Lan roi DUNG. KHONG implement dot 2.
+Done: (1) dot 1 xac nhan xong (D3 [x], cay sach, cng-s4ca.1/.2 closed). (2) A0 xong tron: merge amendment vao requirements/design/tasks; view declaration_operator_view kiem chung 22/22 dong (bang so sanh trong progress.md cua spec); do hieu nang tren 100k dong — phat hien loi that: subquery tuong quan khien view khong flatten duoc (3.2s-54s), da sua thanh LEFT JOIN trong design.md, PASS direct mismatch 425ms / pendingMachine 283ms / khong co 302ms; migration 022; file amendment DA XOA; handoff-prompt.md cap nhat loi dan (dan thang prompt 1). Scratch DB kpi_loadtest da drop.
+Next: commit cuc bo (khong push) roi bao cao Lan bang TV, DUNG cho Lan dan prompt 1 cho model thuc thi.
+Phu: Lan muon sua luon cng-lh7q (gap 232px) va cng-sjuh (15 token ds-*-surface/-border khong ton tai) trong dot nay — CHUA LAM, danh gia kha thi sau commit.
+Du lieu v3: E:\GPT\kpi_source_code_v3\server\data (cho cng-e8ot, SAU).
+Luat: khong goi dong bo ECUS, khong bat auto-sync; SELECT ECUS qua .cutover/ecus-ro.mjs phai hoi Lan truoc. Khong push.
+Verify: commit cuoi 25ea382 (nho trang thai + 12 so); test:safe:all 6033/6034 PASS luc 17h50; spec dot 2 khong sua ma san pham nen khong can chay lai test.
 
 ## Handoff 2026-12-07 (sau C9)
 

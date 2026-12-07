@@ -3,6 +3,82 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task A0: amendment merged, view validated 22/22, spec ready for execution
+
+- Merged `amendment-2026-12-06.md` into requirements.md (facts E15-E21, decisions L9-L11 and
+  T11-T20, machine kind `shared`, states `auto_split`/`shared_only`, new section R4A split mode,
+  sync line with "tự chia K tờ"), design.md (migration 022 tables + corrected view, walk
+  official/draft/provisional in 3.2, `resolveOperator`/`splitSuggestion` in 3.x, split mode in
+  5.x, list of run 1 in 6.x, tests and risks) and tasks.md (A0 done entry, A1/A2/B3/C1/C2
+  adjusted, new task C4 split mode, D1-D4 and E1-E3 adjusted, order A1..E3 with C4). Every
+  reference to the deleted `src/components/dataImporter/`, `declSearch.js` filter,
+  `postgresDeclarationAsyncReader.ts` change and migration 019 was replaced by the real round-1
+  shape. The amendment file was deleted after the merge.
+- View validation on the test stack in one rolled-back transaction (script
+  `.cutover/a0-view-check.tmp.mjs`, fixtures r01-r16 of the amendment plus boundary rows
+  x01-x06). The first run exposed one real bug of the original amendment view SQL: a decision
+  `actual`/`auto` whose machine resolves to nobody returned an empty `actual_staff` where the
+  pure rules fall back to the assignee. Corrected in design section 2 (state computed first in
+  `stated`, `actual_staff` derived from the state with `COALESCE(owner, assignee, '')` for
+  `settled_actual`/`auto_split`). After the correction:
+
+| dong | bang spec | oracle (ham thuan) | view SQL | spec=oracle | oracle=view |
+|---|---|---|---|---|---|
+| r01 | official/match/Lê Thị Hồng Hạnh | official/match/Lê Thị Hồng Hạnh | official/match/Lê Thị Hồng Hạnh | OK | OK |
+| r02 | official/mismatch/Đặng Thu Hà | official/mismatch/Đặng Thu Hà | official/mismatch/Đặng Thu Hà | OK | OK |
+| r03 | draft/mismatch/Đặng Thu Hà | draft/mismatch/Đặng Thu Hà | draft/mismatch/Đặng Thu Hà | OK | OK |
+| r04 | draft/mismatch/Nguyễn Thế Linh | draft/mismatch/Nguyễn Thế Linh | draft/mismatch/Nguyễn Thế Linh | OK | OK |
+| r05 | draft/match/Nguyễn Vũ Phương Huyền | draft/match/Nguyễn Vũ Phương Huyền | draft/match/Nguyễn Vũ Phương Huyền | OK | OK |
+| r06 | official/match/Nguyễn Vũ Phương Huyền | official/match/Nguyễn Vũ Phương Huyền | official/match/Nguyễn Vũ Phương Huyền | OK | OK |
+| r07 | provisional/mismatch/Nguyễn Vũ Phương Huyền | provisional/mismatch/Nguyễn Vũ Phương Huyền | provisional/mismatch/Nguyễn Vũ Phương Huyền | OK | OK |
+| r08 | none/shared_only/∅ | none/shared_only/∅ | none/shared_only/∅ | OK | OK |
+| r09 | none/shared_only/∅ | none/shared_only/∅ | none/shared_only/∅ | OK | OK |
+| r10 | official/pending_machine/∅ | official/pending_machine/∅ | official/pending_machine/∅ | OK | OK |
+| r11 | official/external/∅ | official/external/∅ | official/external/∅ | OK | OK |
+| r12 | official/external/∅ | official/external/∅ | official/external/∅ | OK | OK |
+| r13 | official/auto_split/Đặng Thu Hà | official/auto_split/Đặng Thu Hà | official/auto_split/Đặng Thu Hà | OK | OK |
+| r14 | official/settled_keep/Đặng Thu Hà | official/settled_keep/Đặng Thu Hà | official/settled_keep/Đặng Thu Hà | OK | OK |
+| r15 | official/unassigned/Đặng Thu Hà | official/unassigned/Đặng Thu Hà | official/unassigned/Đặng Thu Hà | OK | OK |
+| r16 | none/no_data/∅ | none/no_data/∅ | none/no_data/∅ | OK | OK |
+| x01 | official/auto_split/Lê Thị Hồng Hạnh | official/auto_split/Lê Thị Hồng Hạnh | official/auto_split/Lê Thị Hồng Hạnh | OK | OK |
+| x02 | none/no_data/∅ | none/no_data/∅ | none/no_data/∅ | OK | OK |
+| x03 | official/mismatch/Nguyễn Thế Linh | official/mismatch/Nguyễn Thế Linh | official/mismatch/Nguyễn Thế Linh | OK | OK |
+| x05 | official/mismatch/Nguyễn Thế Linh | official/mismatch/Nguyễn Thế Linh | official/mismatch/Nguyễn Thế Linh | OK | OK |
+| x04 | official/pending_machine/∅ | official/pending_machine/∅ | official/pending_machine/∅ | OK | OK |
+| x06 | official/pending_machine/∅ | official/pending_machine/∅ | official/pending_machine/∅ | OK | OK |
+
+spec!=oracle: 0; oracle!=view: 0; tong 22 dong
+
+- Boundary rows proven: decision `auto` with an unresolvable machine falls back to the assignee
+  (x01); empty facts plus decision `actual` stays `no_data` — row 1 of the state table wins (x02);
+  the owner period end date is inclusive (x03/x05); one day later the state is `pending_machine`
+  (x04/x06).
+- Performance guard (design 5.5 acceptance): measured on the 100,000-row scratch database
+  `kpi_loadtest` with the migration-022 tables and view created and facts rows in place (script
+  `.cutover/a0-flags-perf.tmp.mjs`). **The guard first FAILED badly and caught a real design
+  flaw**: with the owner lookup as a correlated subquery the planner cannot flatten the view —
+  the page request cost 3,187 ms with no flag, 54,006 ms with `mismatch` and 26,473 ms with
+  `pendingMachine`. After rewriting the owner lookup as a plain `LEFT JOIN` on the period range
+  (identical rows — the overlap trigger guarantees at most one matching period; re-validated
+  22/22 against the pure rules), the medians of 3 runs were:
+
+  | page request (rows + count) | no flag | mismatch | pendingMachine |
+  |---|---|---|---|
+  | EXISTS shape (first design) | 257 ms | 763 ms | 756 ms |
+  | direct `v.state` filter (adopted) | 302 ms | **425 ms** | **283 ms** |
+
+  KET LUAN A0 buoc 4 (view v2 flatten): PASS — every shape under the 1,000 ms guard; design 5.5
+  adopts the direct filter because the view join is one-to-one and the EXISTS shape sat close to
+  the threshold. Scratch database dropped afterwards; state distribution of the fixture:
+  mismatch 67,216 / match 8,276 / external 7,451 / pending_machine 6,135 / unassigned 5,593 /
+  shared_only 5,329 of 100,000 rows.
+- The validation script `.cutover/a0-view-check.tmp.mjs` and the measurement script
+  `.cutover/a0-flags-perf.tmp.mjs` are kept in `.cutover` as evidence (tmp names, not part of
+  the product). `amendment-2026-12-06.md` was deleted — its content now lives only in the three
+  spec files.
+- Next: hand the spec to the execution model (prompt in `handoff-prompt.md`), order A1, A2, B1,
+  B2, B3, C1, C2, C3, C4, D1, D2, D3, D4, E1, E2, E3.
+
 ## 2026-12-06 - Becomes run 2 of the "Tờ khai" upgrade; amendment written (not started)
 
 - Lan asked for MSTs worked by several people to be split automatically from the ECUS history

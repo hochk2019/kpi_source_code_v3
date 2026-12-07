@@ -1,11 +1,11 @@
 # Tasks: who really made a declaration
 
-> **Status 2026-12-06: this spec is RUN 2 of the upgrade of "Tờ khai". Not started. Do not
-> start before `amendment-2026-12-06.md` has been merged (task A0 there).** Epic bead
-> `cng-ubvz`. Run 1 is `.kiro/specs/declarations-page-upgrade/`; this spec starts only after its
-> task D3. Until A0 is done, `amendment-2026-12-06.md` wins over this file, `requirements.md` and
-> `design.md` wherever they differ (new rules for shared machines and MSTs worked by several
-> people, migration number 022, the list of run 1 instead of `src/components/dataImporter/`).
+> **Status 2026-12-07: this spec is RUN 2 of the upgrade of "Tờ khai". Ready to start.** Epic bead
+> `cng-ubvz`. Run 1 is `.kiro/specs/declarations-page-upgrade/` (accepted, task D3 done). Task A0
+> is done: the amendment of 2026-12-06 was merged into `requirements.md`, `design.md` and this
+> file, validated and deleted — the three spec files are the only source of truth now
+> (shared machines, split mode for MSTs worked by several people, migration 022, the list of
+> run 1 instead of the deleted `src/components/dataImporter/`).
 > Prompt for the executing model: `handoff-prompt.md`.
 
 Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-workflow/SKILL.md`,
@@ -64,13 +64,24 @@ print row counts before and after.
 
 ## Group A: rules and database
 
-- [ ] **A1 Pure rules** (R3, L1 to L5, T3). Difficulty LOW.
+- [x] **A0 Merge and check** (done 2026-12-07, before this list starts). The amendment of
+  2026-12-06 was merged into `requirements.md`, `design.md` and `tasks.md`; file names and
+  insertion points were corrected against the real round-1 code; the view
+  `declaration_operator_view` was validated on the test stack inside a rolled-back transaction
+  against the pure rules — 22/22 rows agree, one real bug of the original view SQL found and
+  corrected in design section 2 (comparison pasted in `progress.md`); the migration is 022
+  everywhere; the amendment file was deleted.
+
+- [ ] **A1 Pure rules** (R3, L1 to L5, T3, T11, T17, T20). Difficulty LOW.
   - Files: create `packages/domain/src/operatorRules.js`, `operatorRules.d.ts`; edit
     `packages/domain/src/index.js`, `index.d.ts`; create `tests/operatorRules.test.js`.
   - Steps: design section 3, functions in the order `normalizePcName`, `samePerson`,
-    `transmitOf`, `ownerOn`, `operatorState`, `suggestOwner`.
+    `transmitOf`, `ownerOn`, `resolveOperator`, `operatorState`, `suggestOwner` (with roster
+    aliases), `splitSuggestion`.
   - Not allowed: imports; reading the clock; a default for `declaredAt`.
-  - Tests: every row of tables 3.2 (16 rows), 3.3 (5 rows), 3.4 (7 rows), plus:
+  - Tests: every row of tables 3.2 (the 16 amendment rows **and** the original 16 rows with
+    `draftPc: ''` added), 3.3 (5 rows), 3.4 (suggestOwner rows including the alias rows and the
+    `splitSuggestion` rows), plus:
 
     | Input | Expected |
     |---|---|
@@ -83,15 +94,19 @@ print row counts before and after.
   - Verify: `pnpm exec vitest run tests/operatorRules.test.js --maxWorkers=2`;
     `pnpm run typecheck:frontend`; `pnpm run typecheck:server-v4`.
 
-- [ ] **A2 Migration 019** (T4). Difficulty MEDIUM.
+- [ ] **A2 Migration 022** (T4, T16). Difficulty MEDIUM.
   - Files: create `server-v4/src/migration/files/022_ecus_operators.ts` (version 22 — amendment T16); edit
     `server-v4/src/migration/files/index.ts`, `tests/server-v4/migrationFiles.test.ts`.
-  - Steps: design section 2. Copy the overlap function and trigger of
+  - Steps: design section 2 — five tables and the view, copying the SQL of the design
+    character for character (the view was already validated against the pure rules in A0). Copy
+    the overlap function and trigger of
     `016_mst_assignment_periods.ts`, renamed `ecus_machine_owners_no_overlap` /
     `trg_ecus_machine_owners_no_overlap`, comparing rows of the same `pc_name`. Build the server,
     run `node .cutover/run-migration.mjs` twice on the test stack.
-  - Not allowed: `CREATE EXTENSION`; editing migrations 001-018.
-  - Done when (paste the outputs): the four tables exist; inserting two overlapping owner rows
+  - Not allowed: `CREATE EXTENSION`; editing migrations 001-021.
+  - Done when (paste the outputs): the five tables exist; the view exists and returns exactly one
+    row per declaration (`SELECT count(*) FROM declaration_operator_view` equals
+    `SELECT count(*) FROM declarations`); inserting two overlapping owner rows
     for `ZZTEST-PC1` with SQL fails with code `23P01`; the rows are deleted afterwards.
   - Verify: `pnpm exec vitest run tests/server-v4/migrationFiles.test.ts tests/server-v4/migrationEngine.test.js --environment node --maxWorkers=2`;
     `pnpm run typecheck:server-v4`.
@@ -139,15 +154,21 @@ print row counts before and after.
 
   - Verify: the two test files; `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`.
 
-- [ ] **B3 Synchronisation hook and reading** (R1.1 to R1.3, design 5.4, 5.5 first paragraph).
+- [ ] **B3 Synchronisation hooks and page-store reading** (R1.1 to R1.3, design 5.4, 5.5).
   Difficulty MEDIUM.
   - Files: edit `declarationsImportService.ts`, `declarationsRoutes.ts`,
-    `server-v4/src/app/build-v4-app.ts`, `postgresDeclarationAsyncReader.ts`; their tests.
+    `server-v4/src/app/build-v4-app.ts`, `declarations/ecusAutoSyncService.ts` (amendment T18:
+    the hook covers every window and backfill commit that fetched from ECUS),
+    `declarations/postgresDeclarationPageStore.ts` (view join + flags `mismatch`/`pendingMachine`
+    of design 5.5 — the pre-amendment reader change is not built); their tests.
   - Not allowed: calling `recordRange` for Excel commits or when the payload carried `rawRows`;
-    letting its failure fail the commit.
+    letting its failure fail the commit; recomputing states in the browser or the controller.
   - Tests: commit from ECUS → `recordRange` called once with the range of the source and the
-    response has `operators`; commit with `rawRows` → not called, `operators: null`; reader: a
-    joined row maps to `row.operator` with the facts and `decision`; no facts → `operator: null`.
+    response has `operators`; commit with `rawRows` → not called, `operators: null`; auto-sync
+    window commit → `recordRange` called; page store: a row with facts maps to `row.operator`
+    with state/actualStaff/transmitPc from the view; no facts → `operator: null`; flags filter
+    with `EXISTS` and appear in the counts; the in-memory twin returns `operator: null` and
+    matches nothing for the flags.
   - Done when: on the test stack `GET /api/v4/declarations/page?pageSize=1`
     returns a row that has the key `operator`.
   - Verify: the edited test files; `pnpm test:safe:server`; typecheck.
@@ -163,13 +184,16 @@ print row counts before and after.
   - Steps: register the module the way `hq-agencies` is registered; routes `GET /machines`,
     `PUT /machines/:pcName`, `POST /machines/mark-external`, `GET /mst-summary`, `POST /refetch`.
     Find the permission `POST /api/v4/mst-assignments/batch` checks and use the same for the two
-    machine writes.
-  - Tests: every row of the `machinePlan` table of design 5.2, plus:
+    machine writes. Kind `shared` is valid everywhere (T12) and drops owners like `external`;
+    the suggestion reads the roster **with aliases** (T17).
+  - Tests: every row of the `machinePlan` table of design 5.2 (including a `shared` kind row), plus:
 
     | Case | Expected |
     |---|---|
     | `GET /machines` as guest | 200, read only data |
     | pending machine `MRHOC`, roster has one "Nguyễn Văn Học" | `suggestion: { kind: 'staff', staffName: 'Nguyễn Văn Học' }` |
+    | pending machine `HABE`, roster member "Đặng Thu Hà" has alias "Hà bé" | `suggestion` names "Đặng Thu Hà" |
+    | `PUT` kind `shared` with owners | 200, owners dropped |
     | pending machine, stats `xmlOnly` and 1 tax code, no name match | `suggestion: { kind: 'external' }` |
     | `PUT` without permission | 403 |
     | `PUT` owners overlapping | 409 `machine_owner_overlap`, message names the machine and both ranges as dd/mm/yyyy |
@@ -181,11 +205,13 @@ print row counts before and after.
 
   - Verify: the test files; typecheck; `pnpm run lint:server-v4`; `pnpm test:safe:server`.
 
-- [ ] **C2 Settlement and search filter** (R4, design 5.2 `settlePlan`, 5.3, 5.5). Difficulty HIGH.
-  - Files: create `settlePlan.ts`; extend store, service, routes; edit
-    `declarations/declarationsController.ts`, `packages/domain/src/declSearch.js`; tests
-    `tests/server-v4/settlePlan.test.js`, route and store tests, the declSearch test.
-  - Tests: every row of the `settlePlan` table and its extra cases, plus:
+- [ ] **C2 Settlement** (R4, design 5.2 `settlePlan`, 5.3). Difficulty HIGH.
+  - Files: create `settlePlan.ts`; extend store, service, routes; tests
+    `tests/server-v4/settlePlan.test.js`, route and store tests. (The pre-amendment search filter
+    in `declSearch.js` is **not** built — replaced by the page flags of B3, amendment T15/T19.)
+  - Tests: every row of the `settlePlan` table and its extra cases — including the amendment rows:
+    decision `auto` counts as `operator_decided` for re-apply but `settlePlan` treats `auto` like
+    no decision for `actual`/`keep` and `clear` on an `auto` row restores `staff_before` — plus:
 
     | Case | Expected |
     |---|---|
@@ -193,7 +219,6 @@ print row counts before and after.
     | `POST /settle` with `expectedWillChange` different from the plan | 409 `preview_stale`, nothing written |
     | `POST /settle` choice `clear` on an `actual` decision | staff restored to `staff_before`, decision row deleted, event written |
     | user without the permission to edit declarations | 403 |
-    | search with `operatorState=mismatch` over rows in states mismatch, match, external | 1 row |
 
   - Verify: the test files; typecheck; lint; `pnpm test:safe:server`.
 
@@ -207,6 +232,29 @@ print row counts before and after.
     unchanged and decided → `unchanged`; the dialog shows "1 làm hộ đã chốt".
   - Verify: the test files; `pnpm test:safe:server`; the dialog test.
 
+- [ ] **C4 Split mode** (R4A, design 5.2 `splitPlan.ts`/`classifySplit`, 5.2 last part). Difficulty HIGH.
+  - Files: create `server-v4/src/modules/ecus-operators/splitPlan.ts`; extend store, service,
+    routes (`PUT /machines/mst-mode` — or the route shape design 5.3 gives, `POST /split/preview`,
+    `POST /split`); extend `GET /mst-summary` with the split lines of design 6.4; wire
+    `applySplitForRange` into `recordRange` (design 5.2: runs after facts are stored, failure is
+    reported in `operators.failed` and never fails the sync); tests
+    `tests/server-v4/splitPlan.test.js`, route and store tests.
+  - Tests: every row of the `classifySplit` 6-row table of design 5.2, plus:
+
+    | Case | Expected |
+    |---|---|
+    | MST without a `mst_operator_modes` row | no rewrite at all |
+    | declaration already credited to the resolved operator | nothing written, counted `alreadyOk` |
+    | reviewed declaration whose staff would change | skipped, counted in the preview line |
+    | declaration settled `keep` by a person | never rewritten |
+    | staff no longer equal to what `auto` wrote (hand edit) | skipped |
+    | no operator resolved (shared/empty facts) | `skippedUnresolved` |
+    | `POST /split` with stale preview number | 409 `preview_stale`, nothing written |
+    | split failure inside `recordRange` | sync result still ok; `operators.failed` carries the sentence |
+    | mode switched off | later syncs rewrite nothing; existing `auto` decisions stay |
+
+  - Verify: the test files; typecheck; `pnpm run lint:server-v4`; `pnpm test:safe:server`.
+
 ## Group D: browser
 
 Before D1: screenshots of "Gán MST và Đại lý" and of the declarations list at 1440 and 390,
@@ -215,6 +263,9 @@ light and dark, into `.tmp/ecus-operators/before/`.
 - [ ] **D1 Tab "Máy tính"** (R2.5, R2.6, design 6.1). Difficulty MEDIUM.
   - Files: `src/components/ecus-machines/*` (design section 1), `MstHqContainer.tsx`; tests
     `tests/machineModel.test.js`, `tests/ecusMachinesApi.test.js`, `tests/machinesTab.test.jsx`.
+    Kind `shared` ("Máy chung") is a fourth choice everywhere (T12); a shared machine shows the
+    badge "Máy chung", never has owners, and the counter line reads the amendment shape
+    ("17 của nhân viên · 2 máy chung · 86 máy ngoài · 3 chờ quy đổi").
   - Tests:
 
     | Case | Expected |
@@ -223,6 +274,7 @@ light and dark, into `.tmp/ecus-operators/before/`.
     | `changeOwner([{ A, '', '' }], 'B', '2026-12-01')` | A ends `2026-11-30`; B from `2026-12-01`, open |
     | `changeOwner` with a date not after the start of the running period | throws "Ngày đổi phải sau ngày bắt đầu của người đang phụ trách." |
     | table | pending machines first; the suggestion shown with the button "Gán" |
+    | machine with kind `shared` | badge "Máy chung", no owner column content, no overlap check |
     | "Gán" on a suggestion, server answers 200 | `PUT` sent with kind `staff` and the owner; toast only after the response; row updated |
     | server answers 409 | the sentence shown in the dialog; dialog stays open; no toast |
     | "Đánh dấu N máy gợi ý là máy ngoài" | one `POST /machines/mark-external` with those names |
@@ -231,19 +283,28 @@ light and dark, into `.tmp/ecus-operators/before/`.
 
   - Verify: the tests; `pnpm run typecheck:frontend`; `pnpm lint`.
 
-- [ ] **D2 List: column, badge, cards, filter** (R4.1, R5.1, design 6.2). Difficulty MEDIUM.
-  - Files: `src/components/declarations/operator/*` except `SettleDialog.jsx`; the edits named in
-    design section 1 for the list.
-  - Tests: `rowOperatorState` uses `row.operatorState` when present and computes otherwise; the
-    cell shows the staff name for a mapped machine and the machine name otherwise; each badge of
-    the table of 6.2; URL `?operatorState=mismatch` starts the filter and
-    `loadSavedRows({ preserveFilters: true })` keeps it; cards hidden at 0; the pending card links
-    to the machines tab; guest sees column and badges.
+- [ ] **D2 List: strip numbers, badges, panel block** (R4.1, R5.1, design 6.2, amendment T19).
+  Difficulty MEDIUM.
+  - Files: the run-1 list `src/components/declarations/` — `DeclNumbersStrip.jsx`,
+    `DeclTable.jsx`, `DeclDetailPanel.jsx`, `useDeclarationsPage.js`, `declarationsApi.js`,
+    `declarationsCopy.js`; `src/components/declarations/operator/*` except `SettleDialog.jsx`.
+    No new column: the state badge goes inside "Trạng thái"; the detail panel tab "Thông tin"
+    gets the block "Người truyền" of design 6.2.
+  - Tests: `rowOperatorState` uses `row.operatorState` when present and computes otherwise; each
+    badge of the table of 6.2 including "Tự chia" and "Chỉ có máy chung" (muted); the strip
+    numbers "{n} lệch người làm" and "{n} máy chờ quy đổi" toggle the flags `mismatch` /
+    `pendingMachine` of the page request and survive reloads like the other flags; strip entries
+    hidden at 0; the pending number links to the machines tab; the panel block shows the resolved
+    person or machine, the source in words, the three machines with times, and "Tờ nhập từ XML"
+    when so; an `unassigned` row shows the suggestion with the button "Gán cho <người>" (one
+    `POST /bulk`); guest sees badges and the panel block.
   - Verify: the tests; typecheck; lint.
 
 - [ ] **D3 "Xử lý lệch" dialog and the handover deep link** (R4.2 to R4.5, T10, design 6.3).
   Difficulty HIGH.
-  - Files: `SettleDialog.jsx`, `operatorApi.js`, `operatorCopy.js`, the selection bar of the list;
+  - Files: `SettleDialog.jsx`, `operatorApi.js`, `operatorCopy.js`, the bulk bar of the run-1
+    list `src/components/declarations/DeclBulkBar.jsx` (button "Xử lý lệch" appears when the
+    selection has rows in state `mismatch`/`pending_machine`);
     `src/components/mst-periods/model/urlState.js`, `MstPeriodsTab.jsx`; tests.
   - Tests:
 
@@ -261,12 +322,19 @@ light and dark, into `.tmp/ecus-operators/before/`.
 
   - Verify: the tests; `pnpm test:safe`; typecheck; lint.
 
-- [ ] **D4 MST panel line, suggestion for unassigned rows, wizard line, "Lấy lại thông tin máy"**
-  (R1.5, R5.2, R5.3, design 6.4). Difficulty MEDIUM.
+- [ ] **D4 MST panel: split mode, panel line, wizard line, "Lấy lại thông tin máy"**
+  (R1.5, R4A, R5.2, R5.3, design 6.4). Difficulty MEDIUM.
+  - Files: `src/components/mst-periods/MstDetailPanel.jsx`, `mst-periods/dialogs/ReapplyDialog.jsx`
+    siblings (the split apply dialog of design 6.4), the wizard result component of run 1; tests.
   - Tests: panel line "90 ngày qua: 12/15 tờ do Học (máy MRHOC) truyền" from a fake summary; hidden
-    at total 0 and on error; staff cell of an `unassigned` row shows "Gợi ý: …"; wizard line for
-    `operators` with and without `failed`; refetch of 20 days → 3 requests in order, progress
-    text, stop at the first failure with the sentence.
+    at total 0 and on error; the switch "Nhiều người cùng làm: tính theo người truyền" writes the
+    mode through the API and needs the permission of "Gán MST"; the suggestion "MST này có {n}
+    người cùng làm trong 90 ngày qua: {tên}…" shows when the summary passes the bar of T20 and the
+    mode is off; the button "Áp dụng cho tờ khai đã có…" opens the range dialog, the preview line
+    matches design 6.4, apply only on the primary button, 409 `preview_stale` re-requests the
+    preview; a split MST shows the badge "Chia theo người truyền" in the MST list; wizard/sync
+    line for `operators` with and without `failed` and with the "tự chia K tờ" clause; refetch of
+    20 days → 3 requests in order, progress text, stop at the first failure with the sentence.
   - Verify: the tests; typecheck; lint; `pnpm run build:safe`.
 
 ## Group E: real acceptance
@@ -283,13 +351,18 @@ light and dark, into `.tmp/ecus-operators/before/`.
       roster member P1 through the API of "Gán MST". Insert facts with SQL: `...021` official
       `ZZTEST-PC1` local; `...022` official `ZZTEST-PC2` local; `...023` xml, official
       `ZZTEST-PC3`, not local; `...024` only provisional `ZZTEST-PC4` local. Insert the four
-      machines as `pending`.
+      machines as `pending` — plus amendment fixture: a fifth machine `ZZTEST-PC5` of kind
+      `shared` with a declaration `...025` whose only facts use it (expected `shared_only`), and
+      a second MST `0999000032` in split mode with two people P2/P3 where facts resolve
+      declarations to each (expected `auto_split` states after the apply; a reviewed declaration
+      unchanged; switching the mode off stops later changes).
     - `b` machines: `GET /machines` lists the four with `declarations90 >= 1`; `PUT` `ZZTEST-PC1`
       → staff P1; `PUT` `ZZTEST-PC2` → staff P2 (another roster member); overlapping owners → 409;
       guest `GET` 200, guest `PUT` 401.
-    - `c` states through `/imports/search`: `...021` `match`; `...022` `mismatch` with
-      `operatorActualStaff` P2; `...023` `external`; `...024` `pending_machine`;
-      `operatorState=mismatch` returns exactly `...022`.
+    - `c` states through the run-1 page request `GET /api/v4/declarations/page`: `...021` `match`;
+      `...022` `mismatch` with `operatorActualStaff` P2; `...023` `external`; `...024`
+      `pending_machine`; `...025` `shared_only`; flags `mismatch=true` return exactly `...022`,
+      `pendingMachine=true` exactly `...024`.
     - `d` settlement: preview `actual` for `...022` → `willChange` 1; apply with a wrong expected
       number → 409; apply → staff of `...022` is P2 in the database, an event `operator_decision`
       exists, state `settled_actual`; re-apply preview of "Gán MST" for the MST →
@@ -308,16 +381,17 @@ light and dark, into `.tmp/ecus-operators/before/`.
   - Checks (after phases `a` and `b` of E1):
     1. tab "Máy tính": the four machines listed; `ZZTEST-PC4` shows "Chờ quy đổi"; assign it to P1
        in the dialog: toast, row shows P1; reload: still so;
-    2. list: cards "Lệch người làm (1)" and no "Máy chờ quy đổi" for the test rows after step 1;
-       click the mismatch card: URL has `operatorState=mismatch`, the list shows `...022`; reload
-       keeps the filter; column "Người truyền" shows P2 and the badge "Lệch người làm"; `...023`
-       shows "XML từ máy ngoài";
+    2. list: the strip shows "1 lệch người làm" and no pending-machine number for the test rows
+       after step 1; click the mismatch number: the page request carries `mismatch=true`, the list
+       shows `...022`; reload keeps the flag; the badge "Lệch người làm" shows in "Trạng thái" of
+       `...022` and the detail panel block "Người truyền" names P2; `...023` shows the state
+       "XML từ máy ngoài"; `...025` shows "Chỉ có máy chung";
     3. select `...022`, "Xử lý lệch": preview shows 1; apply "Tính cho người làm thực tế": toast;
        the row leaves the mismatch filter; without the filter it shows staff P2 and "Làm hộ";
     4. "Xử lý lệch" → "Bỏ quyết định" on it: back to P1 and "Lệch người làm";
     5. the MST link of the dialog opens "Gán MST" with the handover dialog prefilled (do not save);
     6. the MST panel shows the line "90 ngày qua: …";
-    7. guest: column, badges and the machines table visible; no action; no failed request;
+    7. guest: badges, the panel block and the machines table visible; no action; no failed request;
     8. no request with status >= 400 other than the known `PUT .../shared-sync/storage/(decl_history_v1|audit_logs_v1)` 404 (bead `cng-3tx`);
     9. screenshots light, dark, high contrast at 1440 and light at 390 into
        `.tmp/ecus-operators/after/`; open and look at each;
@@ -336,11 +410,14 @@ light and dark, into `.tmp/ecus-operators/before/`.
        mapped facts of the declaration numbers given as arguments and the elapsed time) and run it
        for `108875275500` on `2026-12-01` (expected: official and draft machine `MRHOC`, not XML)
        and `108863684750` on `2026-11-27` (expected: XML, official machine `PG3-PC`, not local).
+       Amendment addition: compare the split resolution of MST `2300861878` over 30 days with the
+       evidence E15 of the requirements (184 declarations, about 84 MSHANH and 75 HABE) — machine
+       counts from the stored facts, read-only.
     3. Open a bead for the legacy writes of the bridge to ECUS (requirements E14). Update
        `progress.md`, `task.md`, `docs/open-backlog.md`; `pnpm bd:check`. Stop the servers you
        started.
   - Report to Lan in Vietnamese: what changed for users; how to try it (URLs, steps); the go-live
-    order (apply migration 019, deploy, run one ECUS synchronisation or "Lấy lại thông tin máy" for
+    order (apply migration 022, deploy, run one ECUS synchronisation or "Lấy lại thông tin máy" for
     the months wanted, then map the machines in the tab "Máy tính", starting with the suggestions);
     the recommendation of a read-only ECUS account; what is left.
 
@@ -348,9 +425,9 @@ light and dark, into `.tmp/ecus-operators/before/`.
 
 ```
 A1 -> A2 -> B1 -> B2 -> B3
-B3 -> C1 -> C2 -> C3
-C1 -> D1;  C2 -> D2 -> D3 (needs C3 for the re-apply text);  C1, B3 -> D4
+B3 -> C1 -> C2 -> C3 -> C4
+C1 -> D1;  C2 -> D2 -> D3 (needs C3 for the re-apply text);  C1, B3, C4 -> D4
 D1, D3, D4 -> E1 -> E2 -> E3
 ```
 
-Run it in this single order: A1, A2, B1, B2, B3, C1, C2, C3, D1, D2, D3, D4, E1, E2, E3.
+Run it in this single order: A1, A2, B1, B2, B3, C1, C2, C3, C4, D1, D2, D3, D4, E1, E2, E3.
