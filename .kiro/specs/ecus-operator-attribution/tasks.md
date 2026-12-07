@@ -300,7 +300,7 @@ light and dark, into `.tmp/ecus-operators/before/`.
     `POST /bulk`); guest sees badges and the panel block.
   - Verify: the tests; typecheck; lint.
 
-- [ ] **D3 "Xử lý lệch" dialog and the handover deep link** (R4.2 to R4.5, T10, design 6.3).
+- [x] **D3 "Xử lý lệch" dialog and the handover deep link** (R4.2 to R4.5, T10, design 6.3).
   Difficulty HIGH.
   - Files: `SettleDialog.jsx`, `operatorApi.js`, `operatorCopy.js`, the bulk bar of the run-1
     list `src/components/declarations/DeclBulkBar.jsx` (button "Xử lý lệch" appears when the

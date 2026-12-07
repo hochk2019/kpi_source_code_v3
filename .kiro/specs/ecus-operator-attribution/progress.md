@@ -3,6 +3,43 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task D3: "Xử lý lệch" dialog and the handover deep link
+
+- Done: `src/components/declarations/operator/operatorApi.js` (settle preview/apply),
+  `SettleDialog.jsx` (the wireframe of design 6.3: three choices, preview on open with `actual`
+  and again on every change, "{n} tờ sẽ đổi · Giữ nguyên: …", sample table "Số tờ khai / Người được
+  gán → Người làm thực tế / Máy", the handover section with one line per MST and actual operator
+  and the link "Mở Gán MST" carrying `mst`, `handoverTo` and `handoverFrom` = earliest mismatched
+  date; "Để nguyên" / "Áp dụng {n} tờ" disabled at 0; 409 `preview_stale` shows the server
+  sentence and previews again; the three success toasts of design 6.3, then the list reloads with
+  its filters). `operatorState.js` gains the pure `handoverLines`; `operatorCopy.js` the settle
+  text. `DeclBulkBar.jsx` shows "Xử lý lệch" when the selection holds a row in state
+  `mismatch`/`pending_machine` (it receives the page rows from `DeclarationsListTab.jsx`);
+  read-only users never see the bar. Handover: `mst-periods/model/urlState.js` reads/writes
+  `handoverTo`/`handoverFrom` (date must be yyyy-mm-dd), `AssignDialog.jsx` takes
+  `prefillPerson`/`prefillFrom` (person with the roster team, custom date), `MstPeriodsTab.jsx`
+  opens the existing handover dialog prefilled once the overview is ready (editors only) and then
+  removes both parameters from the URL; the panel of the MST opens from `mst` as before.
+- Tests: `tests/declarationsSettle.test.jsx` (10: preview with the 3 keys and `actual`; preview
+  again on a new choice; primary -> `/settle` with `expectedWillChange`, toast after the answer,
+  parent reloads; 409 sentence + new preview; `willChange` 0 disables the button and shows the
+  reasons; handover line and link parameters; bulk bar button with/without mismatched rows;
+  read-only: no button; `urlState` parse and serialise; bad date dropped and parameters removed),
+  `tests/mstHandoverLink.test.jsx` (2: the link opens the handover dialog with "Trần Văn Minh" and
+  2026-07-23 and removes the parameters; read-only: no dialog). `tests/mstPeriods.urlState.test.js`
+  expectations gained the two new empty fields (intended).
+- Verify: the files above green; `pnpm test:safe` frontend 400 files — the only red file was
+  `mstPeriods.urlState.test.js` (fixed, 40/40 with the re-apply dialog test); typecheck frontend
+  exit 0; eslint on the touched files 0 problems.
+- Browser pass (`.cutover/ecus-operators-d3-shots.mjs`, preview only, nothing applied): two
+  November declarations with temporary facts on `ZZTEST-PC2`; list with `flags=mismatch`, both rows
+  selected, "Xử lý lệch" opens the dialog with "2 tờ sẽ đổi", the sample rows and two handover
+  lines — `.tmp/ecus-operators/d3/settle-{1440,390}-{light,dark}.png`, no horizontal scroll, no
+  console error, no failed request; temporary rows removed (counts before = after).
+- Note for Lan: on 2026-12-07 at 22:51 an ECUS import from the wizard ran on the test stack under
+  the account `admin` (declarations 375 -> 381); the B3 hook stored 483 operator facts and 32
+  machines with it. None of the scripts of this run calls a sync; the rows were left as they are.
+
 ## 2026-12-07 - Task D2: strip numbers, badges, panel block
 
 - Done: new `src/components/declarations/operator/` — `operatorCopy.js` (all text),

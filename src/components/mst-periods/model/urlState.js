@@ -7,7 +7,9 @@ const STATE_VALUES = new Set(["pending", "partial", "expired", "conflict", "assi
 const ORIGIN_VALUES = new Set(["import", "manual"]);
 const CHANGED_VALUES = new Set(["7", "30"]);
 
-const MANAGED_PARAMS = ["mstTab", "q", "state", "staff", "team", "origin", "changed", "page", "mst", "agency"];
+// handoverTo/handoverFrom: link "Mở Gán MST" của dialog Xử lý lệch (ecus-operator-attribution design 6.3).
+const MANAGED_PARAMS = ["mstTab", "q", "state", "staff", "team", "origin", "changed", "page", "mst", "agency", "handoverTo", "handoverFrom"];
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 const oneOf = (value, allowed) => (allowed.has(value) ? value : "");
 
@@ -27,6 +29,8 @@ const normalizeState = (state) => ({
   page: pageOf(state?.page),
   mst: typeof state?.mst === "string" ? state.mst : "",
   agency: state?.agency === "new" ? "new" : "",
+  handoverTo: typeof state?.handoverTo === "string" ? state.handoverTo.trim() : "",
+  handoverFrom: typeof state?.handoverFrom === "string" && YMD.test(state.handoverFrom) ? state.handoverFrom : "",
 });
 
 /** Đọc trạng thái từ chuỗi query; tham số thiếu/giá trị lạ nhận mặc định (state lạ bị loại). */
@@ -43,6 +47,8 @@ export function readMstPeriodsUrlState(search) {
     page: params.get("page") ?? "1",
     mst: params.get("mst") ?? "",
     agency: params.get("agency") ?? "",
+    handoverTo: params.get("handoverTo") ?? "",
+    handoverFrom: params.get("handoverFrom") ?? "",
   });
 }
 
@@ -59,6 +65,8 @@ const serialize = (search, state) => {
   if (state.page > 1) params.set("page", String(state.page));
   if (state.mst) params.set("mst", state.mst);
   if (state.agency) params.set("agency", state.agency);
+  if (state.handoverTo) params.set("handoverTo", state.handoverTo);
+  if (state.handoverFrom) params.set("handoverFrom", state.handoverFrom);
   const query = params.toString();
   return query ? `?${query}` : "";
 };

@@ -31,6 +31,39 @@ export const OPERATOR_COPY = Object.freeze({
     assigning: "Đang gán…",
     assigned: "Đã gán tờ khai cho {name}.",
   },
+  settle: {
+    bulkButton: "Xử lý lệch",
+    title: "Xử lý {n} tờ khai lệch người làm",
+    choicesLabel: "Cách xử lý",
+    choices: {
+      actual: "Tính cho người làm thực tế (làm hộ)",
+      keep: "Giữ người được gán",
+      clear: "Bỏ quyết định đã chốt",
+    },
+    previewing: "Đang xem trước…",
+    summary: "{n} tờ sẽ đổi",
+    kept: " · Giữ nguyên: {parts}",
+    keptReviewed: "{n} đã rà soát",
+    keptNotMismatch: "{n} không lệch",
+    keptNotSettled: "{n} chưa chốt",
+    nothing: "Không có tờ nào để đổi.",
+    columns: {
+      number: "Số tờ khai",
+      people: "Người được gán → Người làm thực tế",
+      machine: "Máy",
+    },
+    handoverTitle: "Chuyển giao hẳn MST cho người làm thực tế:",
+    handoverLine: "{mst} · {n} tờ do {name} truyền",
+    handoverLink: "Mở Gán MST",
+    cancel: "Để nguyên",
+    apply: "Áp dụng {n} tờ",
+    applying: "Đang áp dụng…",
+    done: {
+      actual: "Đã tính {n} tờ khai cho người làm thực tế.",
+      keep: "Đã giữ người được gán cho {n} tờ khai.",
+      clear: "Đã bỏ quyết định của {n} tờ khai.",
+    },
+  },
 });
 
 export function fillOperatorCopy(template, values = {}) {

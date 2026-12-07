@@ -175,7 +175,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   );
 
   const openAssignForMst = useCallback(
-    async (mst, mode) => {
+    async (mst, mode, prefill = {}) => {
       try {
         const detail = await apiRef.current.getDetail(mst);
         const overviewItem = items.find((item) => item.mst === mst) ?? {
@@ -183,7 +183,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
           company: detail?.company || "",
           declarations: { total: 0, unassigned: 0, firstDate: null },
         };
-        setAssignDialogState({ mode, mst, overviewItem, detail });
+        setAssignDialogState({ mode, mst, overviewItem, detail, ...prefill });
       } catch (error) {
         toast.error(errorText(error), { prefix: false });
       }
@@ -193,6 +193,20 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
 
   const handleRowAssign = useCallback((item) => openAssignForMst(item.mst, "assign"), [openAssignForMst]);
   const handleRowHandover = useCallback((item) => openAssignForMst(item.mst, "handover"), [openAssignForMst]);
+
+  // ecus-operator-attribution design 6.3: link "Mở Gán MST" mang mst + handoverTo + handoverFrom —
+  // panel của MST mở theo `mst`, dialog chuyển giao mở điền sẵn, rồi bỏ hai tham số khỏi URL.
+  const handoverLinkHandled = useRef(false);
+  useEffect(() => {
+    if (handoverLinkHandled.current || status !== "ready" || !canEdit) return;
+    const linkState = readMstPeriodsUrlState(window.location.search);
+    if (!linkState.mst || !linkState.handoverTo) return;
+    handoverLinkHandled.current = true;
+    void openAssignForMst(linkState.mst, "handover", {
+      prefillPerson: linkState.handoverTo,
+      prefillFrom: linkState.handoverFrom,
+    }).then(() => writeMstPeriodsUrlState({ handoverTo: "", handoverFrom: "" }));
+  }, [status, canEdit, openAssignForMst]);
 
   const toggleRowSelection = useCallback((mst, checked) => {
     setSelectedMsts((current) => {
@@ -626,6 +640,8 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
           existingMsts={items.map((item) => item.mst)}
           actor={currentUser?.username || "system"}
           loadDetail={(mst) => apiRef.current.getDetail(mst)}
+          prefillPerson={assignDialogState.prefillPerson || ""}
+          prefillFrom={assignDialogState.prefillFrom || ""}
           onClose={closeAssignDialog}
           onExistingMst={handleExistingMst}
           onDataChanged={handleAssignmentDataChanged}

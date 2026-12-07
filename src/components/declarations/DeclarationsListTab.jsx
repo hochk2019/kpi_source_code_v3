@@ -206,6 +206,7 @@ export default function DeclarationsListTab({
         urlState={url}
         canEdit={access?.canEditRows === true}
         api={api}
+        rows={views}
         onSelectionChange={(nextKeys) => setSelection(new Set(nextKeys))}
         onDone={() => {
           setSelection(new Set());

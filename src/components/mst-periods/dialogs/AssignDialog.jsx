@@ -83,6 +83,9 @@ export default function AssignDialog({
   existingMsts = [],
   actor = "system",
   loadDetail = null,
+  // Chuyển giao mở từ link của dialog Xử lý lệch: người nhận và ngày bắt đầu điền sẵn.
+  prefillPerson = "",
+  prefillFrom = "",
   onClose,
   onExistingMst,
   onDataChanged,
@@ -141,10 +144,17 @@ export default function AssignDialog({
   const [agencies, setAgencies] = useState(showUnifiedPart ? initialAgencies : []);
   const agencyTouchedRef = useRef(false);
   const suggestionAppliedRef = useRef(Boolean(suggestedCatalogItem) || !suggestedAgency || currentAgencies.length > 0);
-  const [personImport, setPersonImport] = useState({ name: "", team: "" });
-  const [personExport, setPersonExport] = useState({ name: "", team: "" });
+  const prefilled = useMemo(() => {
+    const name = text(prefillPerson);
+    if (!isHandover || !name) return { name: "", team: "" };
+    const teams = Array.isArray(roster?.teams) ? roster.teams : Array.isArray(roster) ? roster : [];
+    const team = teams.find((entry) => (entry?.members ?? []).some((member) => text(member?.name) === name));
+    return { name, team: text(team?.name) };
+  }, [isHandover, prefillPerson, roster]);
+  const [personImport, setPersonImport] = useState(prefilled);
+  const [personExport, setPersonExport] = useState(prefilled);
   const [fromMode, setFromMode] = useState(initialFromMode);
-  const [customDate, setCustomDate] = useState("");
+  const [customDate, setCustomDate] = useState(isHandover ? text(prefillFrom) : "");
   const [formError, setFormError] = useState("");
   const [agencyError, setAgencyError] = useState("");
   const [refusals, setRefusals] = useState([]);

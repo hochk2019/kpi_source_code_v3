@@ -6,6 +6,9 @@ import { createDeclarationsApi } from "./declarationsApi.js";
 import AssignDialog from "./dialogs/AssignDialog.jsx";
 import ReconcileDialog from "./dialogs/ReconcileDialog.jsx";
 import ConfirmDeleteDialog from "./dialogs/ConfirmDeleteDialog.jsx";
+import SettleDialog from "./operator/SettleDialog.jsx";
+import { OPERATOR_COPY } from "./operator/operatorCopy.js";
+import { rowOperatorState } from "./operator/operatorState.js";
 import { BULK, RESULT, fillCopy } from "./declarationsCopy.js";
 
 // Thanh hành động hàng loạt (design 7.6): hiện phía trên bảng khi có ít nhất một tờ được
@@ -15,6 +18,8 @@ import { BULK, RESULT, fillCopy } from "./declarationsCopy.js";
 // và tải lại danh sách. Lỗi request hiện qua toast.error; lỗi trong dialog do dialog giữ.
 
 const BULK_LIMIT = 500;
+// ecus-operator-attribution design 6.3: "Xử lý lệch" khi lựa chọn có tờ lệch người làm hoặc máy chờ quy đổi.
+const SETTLE_STATES = new Set(["mismatch", "pending_machine"]);
 
 export default function DeclBulkBar({
   keys = [],
@@ -23,6 +28,8 @@ export default function DeclBulkBar({
   canEdit = false,
   api: apiProp,
   reconcileApi,
+  rows = [],
+  operatorApi,
   onSelectionChange = () => {},
   onDone = () => {},
 }) {
@@ -30,6 +37,11 @@ export default function DeclBulkBar({
   const api = apiProp || fallbackApi;
   const [dialog, setDialog] = useState(null); // 'staff' | 'agency' | 'reconcile' | 'delete' | null
   const [busy, setBusy] = useState("");
+  const selectedRows = useMemo(() => {
+    const wanted = new Set(keys);
+    return (Array.isArray(rows) ? rows : []).filter((row) => wanted.has(row?.key));
+  }, [keys, rows]);
+  const canSettle = selectedRows.some((row) => SETTLE_STATES.has(rowOperatorState(row)));
 
   if (!canEdit || keys.length === 0) return null;
 
@@ -125,6 +137,11 @@ export default function DeclBulkBar({
         <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("reconcile")}>
           {BULK.reconcile}
         </Button>
+        {canSettle ? (
+          <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("settle")}>
+            {OPERATOR_COPY.settle.bulkButton}
+          </Button>
+        ) : null}
         <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("delete")}>
           {BULK.delete}
         </Button>
@@ -151,6 +168,17 @@ export default function DeclBulkBar({
         open={dialog === "reconcile"}
         keys={keys}
         api={reconcileApi}
+        onClose={() => setDialog(null)}
+        onApplied={() => {
+          setDialog(null);
+          onDone();
+        }}
+      />
+      <SettleDialog
+        open={dialog === "settle"}
+        keys={keys}
+        rows={selectedRows}
+        api={operatorApi}
         onClose={() => setDialog(null)}
         onApplied={() => {
           setDialog(null);

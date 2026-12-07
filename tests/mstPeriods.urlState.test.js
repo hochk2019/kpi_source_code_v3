@@ -27,6 +27,8 @@ describe('readMstPeriodsUrlState', () => {
       page: 3,
       mst: '0101234567',
       agency: '',
+      handoverTo: '',
+      handoverFrom: '',
     });
   });
 
@@ -42,6 +44,8 @@ describe('readMstPeriodsUrlState', () => {
       page: 1,
       mst: '',
       agency: '',
+      handoverTo: '',
+      handoverFrom: '',
     });
   });
 

@@ -30,3 +30,26 @@ export function splitTransmitTime(value) {
   return { date, time: seconds && seconds !== "00:00:00" ? raw.slice(11, 16) : "" };
 }
 
+/**
+ * Chuyển giao hẳn MST (lựa chọn thứ ba của L6, design 6.3): không ghi hàng loạt — mỗi MST và người
+ * làm thực tế của các tờ lệch đã chọn có một dòng đếm và link sang Gán MST, ngày chuyển giao là
+ * ngày lệch sớm nhất.
+ */
+export function handoverLines(rows) {
+  const groups = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const name = row?.operator?.actualStaff;
+    if (rowOperatorState(row) !== "mismatch" || !name || !row?.mst) continue;
+    const id = `${row.mst}\u0000${name}`;
+    const group = groups.get(id) ?? { mst: row.mst, name, count: 0, from: "" };
+    group.count += 1;
+    const date = String(row.date ?? "").slice(0, 10);
+    if (date && (!group.from || date < group.from)) group.from = date;
+    groups.set(id, group);
+  }
+  return [...groups.values()].map((group) => {
+    const params = new URLSearchParams({ tab: "mst-hq", mstTab: "mst", mst: group.mst, handoverTo: group.name });
+    if (group.from) params.set("handoverFrom", group.from);
+    return { ...group, href: `?${params.toString()}` };
+  });
+}
