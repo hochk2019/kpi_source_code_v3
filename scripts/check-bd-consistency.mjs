@@ -5,7 +5,14 @@ import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 export function parseActiveBead(taskContent) {
-  const match = taskContent.match(/--\s*Bead:\s*([a-z0-9.-]+)/i);
+  // Chi quet trong phan Active Slice — cac section lich su (Previous Active Slice)
+  // giu lai dong Bead cu va se bi bat nham neu quet ca file.
+  const start = taskContent.search(/^##\s+Active Slice/im);
+  if (start < 0) return "";
+  const rest = taskContent.slice(start);
+  const endMatch = rest.slice(2).search(/^##\s+/m);
+  const section = endMatch >= 0 ? rest.slice(0, endMatch + 2) : rest;
+  const match = section.match(/--\s*Bead:\s*([a-z0-9.-]+)/i);
   return match ? match[1] : "";
 }
 

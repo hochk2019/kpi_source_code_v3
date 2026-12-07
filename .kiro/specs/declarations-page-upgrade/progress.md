@@ -846,3 +846,97 @@ dai ly/giay phep, lich su thay doi, cac nut ra soat/xoa/khoi phuc (R5.1-5.3, R5.
 - `tests/useDataImporterWorkflowSession.test.jsx`
 - `tests/v4SavePaths.bugCondition.hooks.test.jsx`
 - `tests/v4SavePaths.preservation.hooks.test.jsx`
+
+---
+
+## D1 — nghiệm thu API, tốc độ, gates, bàn giao (2026-12-07)
+
+### Đã xây gì trong spec này (tóm tắt cho người đọc sau)
+
+Trang Tờ khai mới thay thế hoàn toàn trang cũ: danh sách phân trang server-side với bộ lọc
+theo kỳ/tìm kiếm/cờ strip, panel chi tiết (thông tin, sửa, lịch sử, điểm KPI explain), thanh
+hành động hàng loạt (gán, rà soát, đối chiếu, xoá — chọn tất cả qua keysOnly), dòng trạng thái
+đồng bộ + thông báo lên chuông, form cài đặt lịch đồng bộ tự động 9 trường, xuất Excel toàn bộ
+kết quả lọc, bộ lọc đã lưu, menu Công cụ. Server: migration 021 (late_arrival_at + index),
+store PostgreSQL + GET /page với twin in-memory, GET /detail, POST /bulk, quiet import theo
+khoảng ngày (B1), inventory query + bridge (B3), state store + lock + đánh dấu về muộn (B4),
+service/ticker/routes đồng bộ tự động (B5). Trang cũ gỡ sạch (80 file nguồn + 81 file test,
+giữ 7 file còn sống cho wizard và trang khác).
+
+### Các cổng D1 — kết quả chạy thật
+
+1. `pnpm lint` — PASS, 0 errors (chỉ warning đã biết ở file export hàm thuần cho test).
+2. `pnpm run typecheck:frontend` + `pnpm run typecheck:server-v4` — PASS cả hai.
+3. `pnpm test:safe:all` — PASS: **609/609 file, 5926/5927 test xanh** (1 skip có sẵn),
+   8 lô, 400 s, RAM trống thấp nhất 7.5 GB (log `.tmp/test-runs/20261207-120750-all`).
+   Sửa phát sinh: `tests/e2e.login-import.test.jsx` có 1 test case của UI cũ (seed storage
+   `decl_rows_v1` — sót dọn dẹp C9 vì nấp qua storage không qua import) — đã gỡ đúng test case
+   đó theo ngoại lệ của rule 4, giữ test đăng nhập + wizard còn hiệu lực.
+4. `pnpm run build:safe` — PASS cả 3 bước (server 5.2 s, vite 8.8 s, server lại 5.2 s).
+5. Stack test khởi động lại trên build mới (API 5001 + `run-ui-preview.ps1` 4180).
+6. `.cutover/accept-declarations-api.mjs` — **PASS 27/27 cả 2 lần liên tiếp** trên build mới;
+   counts trước/sau bằng nhau tuyệt đối (declarations 375, events 1631, license_codes 105,
+   import_jobs 19, kpi_adjustments 278), không sót job, test rows dọn sạch.
+   Bao phủ: commit 12 tờ hai tháng/ba loại hình/hai phiên bản một số; quiet import imported 0 /
+   updated 0 / events không đổi; trang tháng mặc định, tháng 10/11, tìm 6 số xuyên tháng
+   (period.ignored), tìm tên công ty, cờ noStaff/co/unreviewed, sort asc, phân trang không
+   trùng lặp, keysOnly; **twin in-memory khớp SQL 12/12 query**; detail; bulk gán 3 key —
+   staff_name_snapshot ghi đúng DB; reviewed bị skippedReviewed=1 với tài khoản thường có
+   importEdit; guest page/detail 200 + bulk 401; sync status guest/admin 200 + run guest 401;
+   đánh dấu về muộn bằng SQL — chỉ tờ sau hạn chót có late_arrival_at, cờ late trả đúng.
+7. `.cutover/measure-declarations.mjs` (design 8.3, DB nhân bản kpi_declperf 100.000 dòng,
+   API phụ 5002 + UI 4181, trình duyệt thật):
+   **PASS 6/6** (log .tmp/measure-run3.txt):
+   - 5 lan mo trang bang trinh duyet that: **365, 368, 369, 377, 380 ms** — median **369 ms**
+     (nguong 1000 ms), do tu luc dieu huong toi khi dong du lieu dau tien hien.
+   - Kich thuoc response /declarations/page lon nhat: **55.987 byte ~ 55 KiB** (nguong 150 KiB).
+   - So request toi kho cu decl_rows_v1: **0**.
+   - So call /declarations/page moi lan mo: dung 1 — xac nhan bang probe rieng
+     (.cutover/d1-verify-timing.tmp.mjs tren stack chinh: 1/1 call moi lan mo, dong dau tien
+     la du lieu that luc selector khop). Bo dem trong script do hien 0 do race condition cua
+     instrumentation (response event toi Node tre vai ms sau khi DOM da render) — khong phai
+     van de san pham.
+   - API timings bo sung tren 100k dong: tim 8 so 80 ms (1000 khop), tim ten cong ty 429 ms
+     (55.302 khop — query nang nhat), trang ke 68 ms (total 100.000), cac co strip 67-196 ms,
+     thang mac dinh 19 ms (2.730 to).
+
+### Commit của spec (theo thứ tự)
+
+`33afd9b` spec đợt 1 · `c60b2be` A1 migration 021 · `f653185` A2 parsePageQuery + twin ·
+`dab7895` A3 store + GET /page · `77e6929` A4 GET /detail + POST /bulk · `447eb0f` B1 quiet
+import · `3347547` B2 lập lịch thuần · `c43098a` B3 inventory query + bridge · `6853a1a` B4
+state store + lock + về muộn · `1d48037` B5 service/ticker/routes · `81e8cca` C1 explainKPI ·
+`fa3f2b2` C2 nền tảng trình duyệt · `4dd237c` C3 bảng danh sách · `329573d` C4 panel chi tiết ·
+`988aca6` C5 panel tab Điểm KPI · `a22e6e8` C6 thanh hành động hàng loạt · `68244a8` C7 lát 1
+dòng trạng thái · `5ac1115` C7 lát 3 thông báo chuông · `a62ac7b` C7 sổ sách · `dea633a` C7
+lát 2 form cài đặt lịch · `9c99858` C8 xuất Excel + bộ lọc đã lưu + menu Công cụ · `b0a2241`
+C9 gỡ trang cũ · D1 commit sổ sách (commit này).
+
+### Quyết định đã tự lấy (rule 8)
+
+1. Test case "khóa tờ khai đã rà soát" trong `tests/e2e.login-import.test.jsx` thuộc UI đã xoá
+   ở C9 (seed kho cũ `decl_rows_v1` mà trang mới không đọc) — gỡ theo ngoại lệ duy nhất của
+   rule 4 (test của file đã xoá). Hành vi khoá reviewed của UI mới đã được bao phủ bởi test
+   trang mới và check `d.skippedReviewed` của script nghiệm thu.
+2. Script nghiệm thu: tìm 6 chữ số dùng tiền tố `999000` đúng design 3.2 (digits-only q khớp
+   tiền tố số tờ khai/MST); patch bulk dùng trường tiếng Việt `nhan_vien/team/agency`; đánh
+   dấu reviewed cho test skip bằng SQL (deterministic) thay vì endpoint alerts — đối tượng test
+   là bulk, không phải alerts; tài khoản tạm được cấp `importEdit` qua PATCH accounts để đúng
+   tình huống "có quyền sửa nhưng không phải admin".
+3. Script đo 8.3: sửa hai lỗi của bản nháp — `pg_dump -q` không tồn tại (copy rỗng, che bởi
+   exit code pipeline; đã thêm kiểm chứng đếm trực tiếp sau copy) và mốc ngày seed
+   `2023-12-01 + x%1095` kết thúc 30/11/2026 khiến tháng hiện tại trống (phép đo vô nghĩa) —
+   dời thành `2024-01-01` để 36 tháng phủ đến hiện tại.
+4. Events không được tạo khi import thêm mới (hệ thống vốn thế) — check `a.rowCounts` chỉ khẳng
+   định số tờ khai; bất biến "không sinh event thừa" được kiểm chính xác ở phase b.
+
+### Chưa chắc / cần D2-D3 xác nhận
+
+- `measure.onePageCallPerOpen` và kích thước response đo trên UI thật — nếu FAIL sẽ thành
+  finding cho D2.
+- Hoãn chụp ảnh block thông báo đồng bộ trên chuông từ C7 lát 3 (hệ thống thử không có dữ liệu
+  sync thật, tạo giả có nguy cơ chạm ECUS) — D2 nên xem xét khi có cách tạo dữ liệu an toàn.
+- Bead `cng-mun3` mở theo chỉ đạo spec: đọc lại `/imports/alerts` + `/reporting/view` theo kỳ
+  sau khi bụi lắng.
+- Không có gì được push; lịch đồng bộ chưa bao giờ bật trên hệ thống thử; probe `/sync/run`
+  duy nhất là guest mong 401.

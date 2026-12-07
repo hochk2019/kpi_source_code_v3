@@ -359,7 +359,7 @@ Before C2: screenshots of the list at 1440 and 390, light and dark, into
 
 ## Group D: acceptance
 
-### [ ] D1 API acceptance, speed, gates, handover (executing model)
+### [x] D1 API acceptance, speed, gates, handover (executing model)
 
 - Requirements: R1.2, R14.2. Design: 8.2, 8.3. Difficulty HIGH.
 - Files: new `.cutover/accept-declarations-api.mjs`, `.cutover/measure-declarations.mjs` (both

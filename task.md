@@ -1,3 +1,11 @@
+## Handoff 2026-12-07 (sau D1 — spec declarations-page-upgrade HOAN TAT)
+
+Done: D1 xong — spec hoan tat tron ven. 4 cong PASS (lint 0 loi, typecheck x2, test:safe:all 609 file/5926 xanh, build:safe); nghiem thu API 27/27 hai lan lien tiep tren build moi; do toc do 8.3 PASS 6/6 tren 100k dong (median 369ms, page 55 KiB, 0 hit decl_rows_v1, dung 1 call moi lan mo). Ban giao day du trong .kiro/specs/declarations-page-upgrade/progress.md muc cuoi.
+Verify: .tmp/measure-run3.txt (RESULT PASS 6/6); accept-declarations-api.mjs 27/27 x 2; test:safe:all log .tmp/test-runs/20261207-120750-all
+Risk: bo dem page-call trong script do hien 0 do race instrumentation (khong phai san pham — probe xac nhan 1 call that); review anh block thong bao dong bo tren chuong van hoan tu C7 lat 3.
+Decision: dong luon bead cng-1wzd (toc do trang to khai) vi da do xac nhan ca hai trieu chung; bead cng-mun3 van mo cho viec doc lai alerts/reporting theo ky.
+Next: spec declarations-page-upgrade khep lai. Viec tiep theo do Lan chon — xem docs/open-backlog.md (cng-mun3 va cac muc khac).
+
 ## Handoff 2026-12-07 (sau C9)
 
 Done: C9 xong — gỡ trang danh sách cũ: xoá ImportListTab.tsx + 79 file dataImporter chết + 77 test của chúng + section copy list; giữ đúng 7 file dataImporter còn sống (wizard, đối chiếu, dialog nhập MST/HQ).
@@ -1080,11 +1088,10 @@ Next: C9 — gỡ trang cũ (theo đúng steps tasks.md, cẩn thận wizard); r
 
 ## Active Slice
 
--- Bead: cng-s4ca (P2) — spec declarations-page-upgrade (nang cap trang To khai + dong bo ECUS): spec dot 1 VIET XONG 2026-12-06, chua bat dau thuc thi; cho Lan xem mockup roi giao Prompt 1
--- Title: nang cap trang To khai truoc khi lam ui-refresh-2026 task 3.7 (Lan yeu cau 2026-12-06)
--- Status: da viet requirements/design/tasks/mockup/handoff-prompt dot 1 va amendment dot 2 (ecus-operator-attribution, epic cng-ubvz). Loi can sua trong dot 1: cng-s4ca.1 (v4 khong co dong bo tu dong, chan go-live), cng-s4ca.2 (cap nhat gia), cng-1wzd (toc do).
--- Last updated: 2026-12-06 (spec viet xong)
--- Handoff: .kiro/specs/declarations-page-upgrade/progress.md muc "Spec written" + handoff-prompt.md (Prompt 1 thuc thi A1-D1, Prompt 2 nghiem thu D2-D3). Dot 2: .kiro/specs/ecus-operator-attribution/amendment-2026-12-06.md. Stack test dang chay: API 5001, UI 4180; KHONG goi dong bo ECUS tren stack test (noi ECUS that).
+-- Bead: (khong co) — spec declarations-page-upgrade da HOAN TAT 2026-12-07 (epic cng-s4ca closed sau D1).
+-- Status: cho Lan chon viec tiep theo tu docs/open-backlog.md; follow-up dang mo: cng-mun3 (doc lai alerts/reporting theo ky).
+-- Last updated: 2026-12-07 (sau D1)
+-- Handoff: muc Handoff moi nhat o dau file + .kiro/specs/declarations-page-upgrade/progress.md muc cuoi (ban giao D1 day du). Stack test dang chay: API 5001, UI 4180; KHONG goi dong bo ECUS tren stack test (noi ECUS that).
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
 
