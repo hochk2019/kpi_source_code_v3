@@ -1,13 +1,20 @@
 import { createRequire } from 'node:module';
 
 import { normalizeDeclarationNumber } from '../../legacy/legacy-normalizers.js';
+import { EcusOperatorsHttpError, planMachineUpdate } from './machinePlan.js';
+import type { MachineRow, MachineStat, OwnerRow, ReplaceMachineInput } from './postgresEcusOperatorsStore.js';
+
+type RosterMemberNames = { name: string; aliases?: readonly string[] };
+type OwnerPeriod = { pcName: string; staffName: string; effective_from: string; effective_to: string };
 
 type OperatorRulesModule = {
   normalizePcName: (value: unknown) => string;
+  ownerOn: (owners: readonly OwnerPeriod[], pcName: string, isoDate: string) => string;
+  suggestOwner: (pcName: string, roster: readonly RosterMemberNames[]) => string;
 };
 
 const require = createRequire(import.meta.url);
-const { normalizePcName } = require('../../../../packages/domain/src/operatorRules.js') as OperatorRulesModule;
+const { normalizePcName, ownerOn, suggestOwner } = require('../../../../packages/domain/src/operatorRules.js') as OperatorRulesModule;
 
 export type RawOperatorRow = Record<string, unknown>;
 
@@ -41,6 +48,7 @@ type OperatorsRunnerLike = {
 };
 
 const MAX_STEP_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function toTimeText(value: unknown): string {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
@@ -110,15 +118,49 @@ export function splitRangeSteps(
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start.getTime() > end.getTime()) {
     return [];
   }
-  const dayMs = 24 * 60 * 60 * 1000;
   const steps: Array<{ from: string; to: string }> = [];
   let cursor = start.getTime();
   while (cursor <= end.getTime()) {
-    const stepEnd = Math.min(cursor + (maxDays - 1) * dayMs, end.getTime());
+    const stepEnd = Math.min(cursor + (maxDays - 1) * DAY_MS, end.getTime());
     steps.push({ from: formatDay(new Date(cursor)), to: formatDay(new Date(stepEnd)) });
-    cursor = stepEnd + dayMs;
+    cursor = stepEnd + DAY_MS;
   }
   return steps;
+}
+
+/** Di tung buoc 7 ngay, ghi facts va may moi vao result; nem loi o buoc hong dau tien. */
+async function walkRange(
+  store: OperatorsStoreLike,
+  runner: OperatorsRunnerLike,
+  range: { from: string; to: string },
+  actor: string,
+  nowIso: () => string,
+  result: RecordRangeResult,
+): Promise<void> {
+  for (const step of splitRangeSteps(range?.from, range?.to)) {
+    const rawRows = await runner.fetchOperators({ from: step.from, to: step.to });
+    const rows = mapOperatorRows((Array.isArray(rawRows) ? rawRows : []) as RawOperatorRow[]);
+    result.fetched += Array.isArray(rawRows) ? rawRows.length : 0;
+    if (rows.length) {
+      result.stored += await store.upsertFacts(rows, nowIso());
+    }
+    const machineNames = new Set<string>();
+    for (const row of rows) {
+      for (const pc of [row.officialPc, row.provisionalPc, row.draftPc]) {
+        if (pc) {
+          machineNames.add(pc);
+        }
+      }
+    }
+    if (machineNames.size) {
+      const added = await store.ensureMachines(Array.from(machineNames), actor, nowIso());
+      result.machinesAdded += added.length;
+    }
+  }
+}
+
+function errorReason(err: unknown): string {
+  return err instanceof Error ? err.message : `${err}`;
 }
 
 export function createEcusOperatorsService({
@@ -135,31 +177,10 @@ export function createEcusOperatorsService({
   return {
     async recordRange(range: { from: string; to: string }, actor: string): Promise<RecordRangeResult> {
       const result: RecordRangeResult = { fetched: 0, stored: 0, machinesAdded: 0, failed: '' };
-      const steps = splitRangeSteps(range?.from, range?.to);
       try {
-        for (const step of steps) {
-          const rawRows = await runner.fetchOperators({ from: step.from, to: step.to });
-          const rows = mapOperatorRows((Array.isArray(rawRows) ? rawRows : []) as RawOperatorRow[]);
-          result.fetched += Array.isArray(rawRows) ? rawRows.length : 0;
-          if (rows.length) {
-            result.stored += await store.upsertFacts(rows, nowIso());
-          }
-          const machineNames = new Set<string>();
-          for (const row of rows) {
-            for (const pc of [row.officialPc, row.provisionalPc, row.draftPc]) {
-              if (pc) {
-                machineNames.add(pc);
-              }
-            }
-          }
-          if (machineNames.size) {
-            const added = await store.ensureMachines(Array.from(machineNames), actor, nowIso());
-            result.machinesAdded += added.length;
-          }
-        }
+        await walkRange(store, runner, range, actor, nowIso, result);
       } catch (err) {
-        const reason = err instanceof Error ? err.message : `${err}`;
-        result.failed = `Chưa lấy được thông tin máy từ ECUS: ${reason}`;
+        result.failed = `Chưa lấy được thông tin máy từ ECUS: ${errorReason(err)}`;
       }
       return result;
     },
@@ -167,3 +188,193 @@ export function createEcusOperatorsService({
 }
 
 export type EcusOperatorsService = ReturnType<typeof createEcusOperatorsService>;
+
+// ---------------------------------------------------------------------------------------------
+// API may tinh (design 5.3): GET /machines, PUT /machines/:pcName, POST /machines/mark-external,
+// GET /mst-summary, POST /refetch.
+
+export type MachinesStoreLike = OperatorsStoreLike & {
+  readMachines(): Promise<{ machines: MachineRow[]; owners: OwnerRow[] }>;
+  readMachineStats(sinceIsoDate: string): Promise<MachineStat[]>;
+  replaceMachine(input: ReplaceMachineInput): Promise<void>;
+  markExternal(pcNames: string[], actor: string): Promise<number>;
+  readMstSummary(
+    mst: string,
+    sinceIsoDate: string,
+  ): Promise<{ total: number; byMachine: Array<{ pc: string; declarations: number }> }>;
+};
+
+/** members: Tổ đội hien tai kem ten goi khac (goi y chu may, T17); names: moi ten hop le de gan. */
+export type MachinesRoster = { members: RosterMemberNames[]; names: string[] };
+
+export type MachineSuggestion = { kind: 'staff' | 'external' | ''; staffName: string };
+
+export type MachineView = {
+  pcName: string;
+  kind: string;
+  note: string;
+  owners: Array<{ id: string; staffName: string; effectiveFrom: string; effectiveTo: string }>;
+  currentOwner: string;
+  declarations90: number;
+  lastTransmitAt: string;
+  suggestion: MachineSuggestion;
+};
+
+const SUMMARY_DAYS = 90;
+const MAX_MARK_EXTERNAL = 500;
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+function localIsoDate(date: Date): string {
+  const pad = (num: number) => String(num).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function addDays(isoDate: string, days: number): string {
+  return formatDay(new Date(new Date(`${isoDate}T00:00:00Z`).getTime() + days * DAY_MS));
+}
+
+function isYmd(value: unknown): value is string {
+  return typeof value === 'string' && YMD.test(value) && formatDay(new Date(`${value}T00:00:00Z`)) === value;
+}
+
+function toPeriods(owners: OwnerRow[]): OwnerPeriod[] {
+  return owners.map((owner) => ({
+    pcName: owner.pcName,
+    staffName: owner.staffName,
+    effective_from: owner.effectiveFrom,
+    effective_to: owner.effectiveTo,
+  }));
+}
+
+/** Design 5.3: chi may cho quy doi moi co goi y; trung ten trong Tổ đội truoc, roi may ngoai (chi XML, 1 MST). */
+function suggestionFor(machine: MachineRow, stat: MachineStat | undefined, roster: MachinesRoster): MachineSuggestion {
+  if (machine.kind !== 'pending') {
+    return { kind: '', staffName: '' };
+  }
+  const staffName = suggestOwner(machine.pcName, roster.members);
+  if (staffName) {
+    return { kind: 'staff', staffName };
+  }
+  if (stat?.xmlOnly && stat.distinctTaxCodes === 1) {
+    return { kind: 'external', staffName: '' };
+  }
+  return { kind: '', staffName: '' };
+}
+
+export function createEcusMachinesService({
+  store,
+  runner,
+  readRoster,
+  now,
+}: {
+  store: MachinesStoreLike;
+  runner: OperatorsRunnerLike;
+  readRoster: () => Promise<MachinesRoster>;
+  now?: () => Date;
+}) {
+  const currentDate = () => (typeof now === 'function' ? now() : new Date());
+  const today = () => localIsoDate(currentDate());
+
+  async function listMachines(): Promise<MachineView[]> {
+    const day = today();
+    const [{ machines, owners }, stats, roster] = await Promise.all([
+      store.readMachines(),
+      store.readMachineStats(addDays(day, -SUMMARY_DAYS)),
+      readRoster(),
+    ]);
+    const statByPc = new Map(stats.map((stat) => [stat.pc, stat]));
+    const periods = toPeriods(owners);
+    return machines.map((machine) => {
+      const stat = statByPc.get(machine.pcName);
+      return {
+        pcName: machine.pcName,
+        kind: machine.kind,
+        note: machine.note,
+        owners: owners
+          .filter((owner) => owner.pcName === machine.pcName)
+          .map(({ id, staffName, effectiveFrom, effectiveTo }) => ({ id, staffName, effectiveFrom, effectiveTo })),
+        currentOwner: ownerOn(periods, machine.pcName, day),
+        declarations90: stat?.declarations ?? 0,
+        lastTransmitAt: stat?.lastTransmitAt ?? '',
+        suggestion: suggestionFor(machine, stat, roster),
+      };
+    });
+  }
+
+  return {
+    listMachines,
+
+    async updateMachine(pcNameParam: string, body: Record<string, unknown>, actor: string): Promise<MachineView | null> {
+      const roster = await readRoster();
+      const plan = planMachineUpdate(
+        { pcName: pcNameParam, kind: body?.kind, note: body?.note, owners: body?.owners },
+        roster.names,
+      );
+      try {
+        await store.replaceMachine({ ...plan, actor, now: currentDate().toISOString() });
+      } catch (err) {
+        if ((err as { code?: unknown })?.code === '23P01') {
+          throw new EcusOperatorsHttpError(409, 'machine_owner_overlap', `Máy ${plan.pcName} có hai người phụ trách trùng ngày.`);
+        }
+        throw err;
+      }
+      return (await listMachines()).find((machine) => machine.pcName === plan.pcName) ?? null;
+    },
+
+    async markExternal(body: Record<string, unknown>, actor: string): Promise<number> {
+      const raw = body?.pcNames;
+      const names = Array.isArray(raw)
+        ? Array.from(new Set(raw.map((name) => normalizePcName(name)).filter(Boolean)))
+        : [];
+      if (!Array.isArray(raw) || !names.length || raw.length > MAX_MARK_EXTERNAL) {
+        throw new EcusOperatorsHttpError(400, 'invalid_request', 'Danh sách máy cần có từ 1 đến 500 máy.');
+      }
+      return store.markExternal(names, actor);
+    },
+
+    async mstSummary(mstInput: unknown) {
+      const mst = typeof mstInput === 'string' ? mstInput.trim() : '';
+      if (!mst) {
+        throw new EcusOperatorsHttpError(400, 'invalid_request', 'Thiếu mã số thuế.');
+      }
+      const day = today();
+      const since = addDays(day, -SUMMARY_DAYS);
+      const [summary, { owners }] = await Promise.all([store.readMstSummary(mst, since), store.readMachines()]);
+      const periods = toPeriods(owners);
+      return {
+        since,
+        total: summary.total,
+        byMachine: summary.byMachine.map((row) => ({
+          pc: row.pc,
+          staffName: ownerOn(periods, row.pc, day),
+          declarations: row.declarations,
+        })),
+      };
+    },
+
+    async refetch(body: Record<string, unknown>, actor: string): Promise<RecordRangeResult> {
+      const from = body?.from;
+      const to = body?.to;
+      if (!isYmd(from) || !isYmd(to) || from > to) {
+        throw new EcusOperatorsHttpError(400, 'invalid_request', 'Khoảng ngày không hợp lệ.');
+      }
+      const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS) + 1;
+      if (days > MAX_STEP_DAYS) {
+        throw new EcusOperatorsHttpError(400, 'invalid_request', 'Khoảng ngày lấy thông tin máy tối đa 7 ngày.');
+      }
+      const result: RecordRangeResult = { fetched: 0, stored: 0, machinesAdded: 0, failed: '' };
+      try {
+        await walkRange(store, runner, { from, to }, actor, () => currentDate().toISOString(), result);
+      } catch (err) {
+        throw new EcusOperatorsHttpError(
+          502,
+          'ecus_unavailable',
+          `Không đọc được ECUS: ${errorReason(err)}. Kiểm tra kết nối ở Tờ khai › Cài đặt › ECUS.`,
+        );
+      }
+      return result;
+    },
+  };
+}
+
+export type EcusMachinesService = ReturnType<typeof createEcusMachinesService>;

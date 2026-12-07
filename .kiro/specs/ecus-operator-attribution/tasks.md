@@ -175,7 +175,7 @@ print row counts before and after.
 
 ## Group C: machines, settlement, re-apply (server)
 
-- [ ] **C1 Module, machines API** (R2, design 5.2 `machinePlan`, 5.3). Difficulty HIGH.
+- [x] **C1 Module, machines API** (R2, design 5.2 `machinePlan`, 5.3). Difficulty HIGH.
   - Files: create `ecus-operators.module.ts`, `machinePlan.ts`, `ecusOperatorsRoutes.ts` in
     `server-v4/src/modules/ecus-operators/`; extend the store and the service; edit
     `server-v4/src/app/build-v4-app.ts`, `server-v4/src/index.ts`; tests

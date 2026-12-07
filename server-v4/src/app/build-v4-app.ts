@@ -35,8 +35,9 @@ import {
   startAutoSyncTicker,
   type EcusAutoSyncService,
 } from '../modules/declarations/ecusAutoSyncService.js';
-import type { CoDiscrepancyRunner } from '../modules/declarations/ecusCoDiscrepancyRunner.js';
+import { createDefaultCoDiscrepancyRunner, type CoDiscrepancyRunner } from '../modules/declarations/ecusCoDiscrepancyRunner.js';
 import type { DeclarationsImportJobStore } from '../modules/declarations/declarationsImportJobStore.js';
+import { buildEcusOperatorsRouter } from '../modules/ecus-operators/ecusOperatorsRoutes.js';
 import { buildHqAgenciesRouter } from '../modules/hq-agencies/hqAgenciesRoutes.js';
 import { buildKpiAdjustmentsRouter } from '../modules/kpi-adjustments/kpiAdjustmentsRoutes.js';
 import {
@@ -201,6 +202,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     'teams',
     'reporting',
     'ai',
+    'ecus-operators',
   ]);
 
   app.disable('x-powered-by');
@@ -400,6 +402,24 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
             autoSyncServiceOut: ecusAutoSyncServiceOut,
           },
         ),
+      );
+      continue;
+    }
+
+    if (domainModule.id === 'ecus-operators') {
+      // Design 5.3: chi che do PostgreSQL (pool cua trang to khai); runner ECUS giong router to khai.
+      app.use(
+        domainModule.basePath,
+        buildEcusOperatorsRouter(domainModule, {
+          pool: declarationsPagePool,
+          runner: declarationsPagePool
+            ? options.declarations?.ecusImportRunner ??
+              options.declarations?.coDiscrepancyRunner ??
+              createDefaultCoDiscrepancyRunner(persistence.declarationsReader)
+            : undefined,
+          authStore: persistence.authStore,
+          teamsReader: persistence.teamsReader,
+        }),
       );
       continue;
     }

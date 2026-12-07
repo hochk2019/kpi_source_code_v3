@@ -26,6 +26,7 @@ const implementedModuleIds = [
   'reporting',
   'teams',
   'ai',
+  'ecus-operators',
 ];
 const implementedModules = moduleCatalog.filter((entry) => implementedModuleIds.includes(entry.id));
 const catalogRoutes = moduleCatalog.flatMap((entry) => entry.routeGroups.flatMap((group) => group.routes));

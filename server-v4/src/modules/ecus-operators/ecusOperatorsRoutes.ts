@@ -1,0 +1,173 @@
+/**
+ * ecusOperatorsRoutes: API may tinh cua spec ecus-operator-attribution (design 5.3).
+ * Doc (GET) cho moi nguoi dang nhap va khach chi-xem; ghi may can quyen "Gán MST"
+ * (mstEdit hoac accountManage, cung quyen POST /api/v4/mst-assignments/batch);
+ * /refetch can accountManage. Khong co pool PostgreSQL (che do SQLite): moi route 501 (T7).
+ */
+import express, { type Request, type Response, type Router } from 'express';
+import type { Pool } from 'pg';
+
+import type { DomainModule } from '../../app/domain-module.js';
+import { BaseController } from '../../http/BaseController.js';
+import type { AuthStore } from '../auth/authStore.js';
+import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
+import { allowPublicViewer, isPublicViewerRequest } from '../auth/publicViewer.js';
+import { normalizeTeamRoster } from '../teams/teamRosterDocument.js';
+import { createEcusMachinesService, type EcusMachinesService, type MachinesRoster, type MachinesStoreLike } from './ecusOperatorsService.js';
+import { EcusOperatorsHttpError } from './machinePlan.js';
+import { createPostgresEcusOperatorsStore } from './postgresEcusOperatorsStore.js';
+
+type OperatorsRunner = {
+  fetchOperators(range: { from: string; to: string }, options?: { requestTimeout?: number }): Promise<unknown[]>;
+};
+
+export type EcusOperatorsRouterDeps = {
+  pool?: Pick<Pool, 'query'> & Partial<Pick<Pool, 'connect'>>;
+  /** Thay store that (test). Khong co pool lan store thi moi route 501. */
+  store?: MachinesStoreLike;
+  runner?: OperatorsRunner;
+  authStore?: AuthStore;
+  teamsReader?: { readTeamRoster(): Promise<unknown> };
+  now?: () => Date;
+};
+
+const NOT_SUPPORTED_MESSAGE = 'Chức năng này cần cơ sở dữ liệu PostgreSQL.';
+
+async function readRosterFrom(teamsReader: EcusOperatorsRouterDeps['teamsReader']): Promise<MachinesRoster> {
+  if (!teamsReader) {
+    return { members: [], names: [] };
+  }
+  const roster = normalizeTeamRoster(await teamsReader.readTeamRoster());
+  const members = roster.teams.flatMap((team) =>
+    team.members.map((member) => ({ name: member.name, aliases: member.aliases ?? [] })),
+  );
+  const names = [...members.map((member) => member.name), ...(roster.departed ?? []).map((member) => member.name)];
+  return { members, names };
+}
+
+class EcusOperatorsController extends BaseController {
+  constructor(
+    private readonly service: EcusMachinesService | null,
+    private readonly authStore?: AuthStore,
+  ) {
+    super();
+  }
+
+  async listMachines(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'list ecus machines', async () => {
+      await this.requireReader(req);
+      return { ok: true, machines: await this.requireService().listMachines() };
+    });
+  }
+
+  async updateMachine(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'update ecus machine', async () => {
+      const actor = await this.requireMstEditor(req);
+      const machine = await this.requireService().updateMachine(
+        String(req.params.pcName ?? ''),
+        (req.body ?? {}) as Record<string, unknown>,
+        actor,
+      );
+      return { ok: true, machine };
+    });
+  }
+
+  async markExternal(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'mark ecus machines external', async () => {
+      const actor = await this.requireMstEditor(req);
+      const updated = await this.requireService().markExternal((req.body ?? {}) as Record<string, unknown>, actor);
+      return { ok: true, updated };
+    });
+  }
+
+  async mstSummary(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'read mst operator summary', async () => {
+      await this.requireReader(req);
+      return { ok: true, ...(await this.requireService().mstSummary(req.query.mst)) };
+    });
+  }
+
+  async refetch(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'refetch ecus operators', async () => {
+      const account = await this.requireLogin(req);
+      if (!account.permissions.accountManage) {
+        throw new EcusOperatorsHttpError(403, 'forbidden', 'Bạn không có quyền thực hiện thao tác này.');
+      }
+      const service = this.requireService();
+      const operators = await service.refetch((req.body ?? {}) as Record<string, unknown>, account.username);
+      return { ok: true, operators };
+    });
+  }
+
+  /** 501 truoc ca kiem tra dang nhap: che do SQLite khong co chuc nang nay voi bat ky ai (T7). */
+  private requireService(): EcusMachinesService {
+    if (!this.service) {
+      throw new EcusOperatorsHttpError(501, 'not_supported', NOT_SUPPORTED_MESSAGE);
+    }
+    return this.service;
+  }
+
+  private async requireReader(req: Request) {
+    this.requireService();
+    const account = await readSessionAccount(this.authStore, readSessionTokenFromRequest(req));
+    if (!account && !isPublicViewerRequest(req)) {
+      throw new EcusOperatorsHttpError(401, 'auth_required', 'Bạn cần đăng nhập.');
+    }
+    return account;
+  }
+
+  private async requireLogin(req: Request) {
+    this.requireService();
+    const account = await readSessionAccount(this.authStore, readSessionTokenFromRequest(req));
+    if (!account) {
+      throw new EcusOperatorsHttpError(401, 'auth_required', 'Bạn cần đăng nhập.');
+    }
+    return account;
+  }
+
+  private async requireMstEditor(req: Request): Promise<string> {
+    const account = await this.requireLogin(req);
+    if (!account.permissions.mstEdit && !account.permissions.accountManage) {
+      throw new EcusOperatorsHttpError(403, 'forbidden', 'Bạn không có quyền thực hiện thao tác này.');
+    }
+    return account.username;
+  }
+
+  private async run(res: Response, context: string, fn: () => Promise<Record<string, unknown>>): Promise<void> {
+    try {
+      res.json(await fn());
+    } catch (error) {
+      if (error instanceof EcusOperatorsHttpError) {
+        res.status(error.statusCode).json({ ok: false, error: { code: error.code, message: error.message } });
+        return;
+      }
+      this.handleError(error, res, context);
+    }
+  }
+}
+
+export function buildEcusOperatorsRouter(domainModule: DomainModule, deps: EcusOperatorsRouterDeps = {}): Router {
+  const router = express.Router();
+  const store = deps.store ?? (deps.pool ? createPostgresEcusOperatorsStore({ pool: deps.pool }) : undefined);
+  const service =
+    store && deps.runner
+      ? createEcusMachinesService({
+          store,
+          runner: deps.runner,
+          readRoster: () => readRosterFrom(deps.teamsReader),
+          now: deps.now,
+        })
+      : null;
+  const controller = new EcusOperatorsController(service, deps.authStore);
+
+  router.get('/__meta', (_req, res) => {
+    res.json({ ok: true, module: domainModule });
+  });
+  router.get('/machines', allowPublicViewer, (req, res) => void controller.listMachines(req, res));
+  router.post('/machines/mark-external', (req, res) => void controller.markExternal(req, res));
+  router.put('/machines/:pcName', (req, res) => void controller.updateMachine(req, res));
+  router.get('/mst-summary', allowPublicViewer, (req, res) => void controller.mstSummary(req, res));
+  router.post('/refetch', (req, res) => void controller.refetch(req, res));
+
+  return router;
+}

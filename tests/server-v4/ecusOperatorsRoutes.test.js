@@ -1,0 +1,356 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import express from 'express';
+import request from 'supertest';
+
+import { ADMIN_ROLE, DEFAULT_ROLE, MANAGER_ROLE, getPermissionTemplate } from '../../packages/domain/src/accountRoles.js';
+import { ecusOperatorsModule } from '../../server-v4/src/modules/ecus-operators/ecus-operators.module.ts';
+import { buildEcusOperatorsRouter } from '../../server-v4/src/modules/ecus-operators/ecusOperatorsRoutes.ts';
+import { PUBLIC_VIEWER_ENV } from '../../server-v4/src/modules/auth/publicViewer.ts';
+
+const NOW = new Date('2026-12-07T10:00:00+07:00');
+
+function account(username, role) {
+  return {
+    username,
+    passwordHash: 'unused',
+    role,
+    name: username,
+    permissions: getPermissionTemplate(role),
+    memberId: null,
+    memberName: null,
+    teamId: null,
+    teamName: null,
+    updatedAt: '2026-03-14T00:00:00.000Z',
+  };
+}
+
+function createAuthStore() {
+  const accounts = [account('manager', MANAGER_ROLE), account('staff', DEFAULT_ROLE), account('admin', ADMIN_ROLE)];
+  return {
+    listAccounts: async () => JSON.parse(JSON.stringify(accounts)),
+    saveAccounts: async () => {},
+    readSession: async (token) =>
+      token?.startsWith('session-') ? { token, username: token.slice(8), createdAt: Date.now(), expiresAt: Date.now() + 60_000 } : null,
+    createSession: async () => null,
+    deleteSession: async () => {},
+    deleteSessionsForUser: async () => {},
+  };
+}
+
+const ROSTER = {
+  version: 1,
+  teams: [
+    {
+      id: 't1',
+      name: 'Tổ 1',
+      members: [
+        { id: 'm1', name: 'Nguyễn Văn Học' },
+        { id: 'm2', name: 'Đặng Thu Hà', aliases: ['Hà bé'] },
+        { id: 'm3', name: 'Lê Thị Thanh' },
+      ],
+    },
+  ],
+};
+
+function createStore({ machines = [], owners = [], stats = [], replaceError = null } = {}) {
+  const state = { machines: structuredClone(machines), owners: structuredClone(owners) };
+  let nextId = 100;
+  return {
+    state,
+    upsertFacts: vi.fn(async (rows) => rows.length),
+    ensureMachines: vi.fn(async () => []),
+    readMachines: vi.fn(async () => structuredClone(state)),
+    readMachineStats: vi.fn(async () => structuredClone(stats)),
+    replaceMachine: vi.fn(async (input) => {
+      if (replaceError) {
+        throw replaceError;
+      }
+      state.machines = state.machines.filter((m) => m.pcName !== input.pcName);
+      state.machines.push({ pcName: input.pcName, kind: input.kind, note: input.note });
+      state.owners = state.owners.filter((o) => o.pcName !== input.pcName);
+      for (const owner of input.owners) {
+        state.owners.push({ id: String((nextId += 1)), pcName: input.pcName, ...owner });
+      }
+    }),
+    markExternal: vi.fn(async (pcNames) => {
+      for (const pc of pcNames) {
+        state.machines = state.machines.filter((m) => m.pcName !== pc);
+        state.machines.push({ pcName: pc, kind: 'external', note: '' });
+      }
+      state.owners = state.owners.filter((o) => !pcNames.includes(o.pcName));
+      return pcNames.length;
+    }),
+    readMstSummary: vi.fn(async () => ({ total: 15, byMachine: [{ pc: 'MRHOC', declarations: 12 }, { pc: 'NEWPC', declarations: 1 }] })),
+  };
+}
+
+function createApp({ store = createStore(), runner = { fetchOperators: vi.fn(async () => []) }, withStore = true } = {}) {
+  const app = express();
+  app.use(express.json());
+  app.use(
+    '/api/v4/ecus-operators',
+    buildEcusOperatorsRouter(ecusOperatorsModule, {
+      ...(withStore ? { store } : {}),
+      runner,
+      authStore: createAuthStore(),
+      teamsReader: { readTeamRoster: async () => structuredClone(ROSTER) },
+      now: () => NOW,
+    }),
+  );
+  return { app, store, runner };
+}
+
+const BASE = '/api/v4/ecus-operators';
+const as = (user) => ({ Cookie: `kpi_session=session-${user}` });
+
+afterEach(() => {
+  delete process.env[PUBLIC_VIEWER_ENV];
+});
+
+describe('GET /machines (design 5.3)', () => {
+  it('khach chi-xem: 200, du lieu chi doc', async () => {
+    process.env[PUBLIC_VIEWER_ENV] = '1';
+    const { app } = createApp({ store: createStore({ machines: [{ pcName: 'PG3-PC', kind: 'external', note: '' }] }) });
+    const res = await request(app).get(`${BASE}/machines`);
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.machines).toHaveLength(1);
+  });
+
+  it('chua dang nhap, khong bat che do khach: 401', async () => {
+    const { app } = createApp();
+    const res = await request(app).get(`${BASE}/machines`);
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('auth_required');
+  });
+
+  it('may cho quy doi MRHOC, Tổ đội co mot "Nguyễn Văn Học": goi y staff', async () => {
+    const { app, store } = createApp({ store: createStore({ machines: [{ pcName: 'MRHOC', kind: 'pending', note: '' }] }) });
+    const res = await request(app).get(`${BASE}/machines`).set(as('staff'));
+    expect(res.status).toBe(200);
+    expect(res.body.machines[0].suggestion).toEqual({ kind: 'staff', staffName: 'Nguyễn Văn Học' });
+    expect(store.readMachineStats).toHaveBeenCalledWith('2026-09-08');
+  });
+
+  it('may cho quy doi HABE, "Đặng Thu Hà" co ten goi khac "Hà bé": goi y "Đặng Thu Hà" (T17)', async () => {
+    const { app } = createApp({ store: createStore({ machines: [{ pcName: 'HABE', kind: 'pending', note: '' }] }) });
+    const res = await request(app).get(`${BASE}/machines`).set(as('staff'));
+    expect(res.body.machines[0].suggestion).toEqual({ kind: 'staff', staffName: 'Đặng Thu Hà' });
+  });
+
+  it('may cho quy doi chi XML va 1 MST, khong trung ten: goi y external', async () => {
+    const { app } = createApp({
+      store: createStore({
+        machines: [{ pcName: 'ZQ7-KHACH', kind: 'pending', note: '' }],
+        stats: [{ pc: 'ZQ7-KHACH', declarations: 4, lastTransmitAt: '2026-11-27 09:00:00', xmlOnly: true, distinctTaxCodes: 1 }],
+      }),
+    });
+    const res = await request(app).get(`${BASE}/machines`).set(as('staff'));
+    expect(res.body.machines[0]).toMatchObject({
+      pcName: 'ZQ7-KHACH',
+      declarations90: 4,
+      lastTransmitAt: '2026-11-27 09:00:00',
+      suggestion: { kind: 'external', staffName: '' },
+    });
+  });
+
+  it('may da quy doi: khong goi y; currentOwner theo hom nay', async () => {
+    const { app } = createApp({
+      store: createStore({
+        machines: [{ pcName: 'MRHOC', kind: 'staff', note: '' }],
+        owners: [
+          { id: '1', pcName: 'MRHOC', staffName: 'Lê Thị Thanh', effectiveFrom: '', effectiveTo: '2026-11-30' },
+          { id: '2', pcName: 'MRHOC', staffName: 'Nguyễn Văn Học', effectiveFrom: '2026-12-01', effectiveTo: '' },
+        ],
+      }),
+    });
+    const res = await request(app).get(`${BASE}/machines`).set(as('staff'));
+    expect(res.body.machines[0].suggestion).toEqual({ kind: '', staffName: '' });
+    expect(res.body.machines[0].currentOwner).toBe('Nguyễn Văn Học');
+    expect(res.body.machines[0].owners).toHaveLength(2);
+  });
+});
+
+describe('PUT /machines/:pcName', () => {
+  it('kind shared kem owners: 200, owners bi bo', async () => {
+    const { app, store } = createApp();
+    const res = await request(app)
+      .put(`${BASE}/machines/MRONE`)
+      .set(as('manager'))
+      .send({ kind: 'shared', owners: [{ staffName: 'Nguyễn Văn Học', effectiveFrom: '', effectiveTo: '' }] });
+    expect(res.status).toBe(200);
+    expect(store.replaceMachine).toHaveBeenCalledWith(expect.objectContaining({ pcName: 'MRONE', kind: 'shared', owners: [], actor: 'manager' }));
+    expect(res.body.machine).toMatchObject({ pcName: 'MRONE', kind: 'shared', owners: [] });
+  });
+
+  it('khong co quyen Gán MST: 403', async () => {
+    const { app, store } = createApp();
+    const res = await request(app).put(`${BASE}/machines/MRONE`).set(as('staff')).send({ kind: 'shared' });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('forbidden');
+    expect(store.replaceMachine).not.toHaveBeenCalled();
+  });
+
+  it('chua dang nhap: 401', async () => {
+    const { app } = createApp();
+    const res = await request(app).put(`${BASE}/machines/MRONE`).send({ kind: 'shared' });
+    expect(res.status).toBe(401);
+  });
+
+  it('nguoi phu trach trung ngay: 409 machine_owner_overlap, cau neu may va hai khoang dd/mm/yyyy', async () => {
+    const { app, store } = createApp();
+    const res = await request(app)
+      .put(`${BASE}/machines/MRHOC`)
+      .set(as('manager'))
+      .send({
+        kind: 'staff',
+        owners: [
+          { staffName: 'Nguyễn Văn Học', effectiveFrom: '2026-01-01', effectiveTo: '2026-06-30' },
+          { staffName: 'Lê Thị Thanh', effectiveFrom: '2026-06-01', effectiveTo: '' },
+        ],
+      });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toEqual({
+      code: 'machine_owner_overlap',
+      message: 'Máy MRHOC có hai người phụ trách trùng ngày: 01/01/2026–30/06/2026 và 01/06/2026–….',
+    });
+    expect(store.replaceMachine).not.toHaveBeenCalled();
+  });
+
+  it('store tu choi voi code 23P01: 409 machine_owner_overlap', async () => {
+    const error = Object.assign(new Error('machine_owner_overlap MRHOC'), { code: '23P01' });
+    const { app } = createApp({ store: createStore({ replaceError: error }) });
+    const res = await request(app)
+      .put(`${BASE}/machines/MRHOC`)
+      .set(as('manager'))
+      .send({ kind: 'staff', owners: [{ staffName: 'Nguyễn Văn Học', effectiveFrom: '', effectiveTo: '' }] });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('machine_owner_overlap');
+  });
+
+  it('ten khong co trong Tổ đội: 400 unknown_staff', async () => {
+    const { app } = createApp();
+    const res = await request(app)
+      .put(`${BASE}/machines/MRX`)
+      .set(as('manager'))
+      .send({ kind: 'staff', owners: [{ staffName: 'Người Lạ', effectiveFrom: '', effectiveTo: '' }] });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('unknown_staff');
+  });
+});
+
+describe('POST /machines/mark-external', () => {
+  it('2 may: ca hai thanh external, nguoi phu trach bi bo', async () => {
+    const { app, store } = createApp({
+      store: createStore({
+        machines: [
+          { pcName: 'PG3-PC', kind: 'pending', note: '' },
+          { pcName: 'MRHOC', kind: 'staff', note: '' },
+        ],
+        owners: [{ id: '1', pcName: 'MRHOC', staffName: 'Nguyễn Văn Học', effectiveFrom: '', effectiveTo: '' }],
+      }),
+    });
+    const res = await request(app).post(`${BASE}/machines/mark-external`).set(as('manager')).send({ pcNames: ['pg3-pc', 'MRHOC'] });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true, updated: 2 });
+    expect(store.markExternal).toHaveBeenCalledWith(['PG3-PC', 'MRHOC'], 'manager');
+    expect(store.state.machines.every((m) => m.kind === 'external')).toBe(true);
+    expect(store.state.owners).toEqual([]);
+  });
+
+  it('hon 500 may: 400', async () => {
+    const { app } = createApp();
+    const pcNames = Array.from({ length: 501 }, (_, i) => `PC${i}`);
+    const res = await request(app).post(`${BASE}/machines/mark-external`).set(as('manager')).send({ pcNames });
+    expect(res.status).toBe(400);
+  });
+
+  it('khong co quyen: 403', async () => {
+    const { app } = createApp();
+    const res = await request(app).post(`${BASE}/machines/mark-external`).set(as('staff')).send({ pcNames: ['PG3-PC'] });
+    expect(res.status).toBe(403);
+  });
+});
+
+describe('GET /mst-summary', () => {
+  it('90 ngay: total, byMachine kem nguoi phu trach hien tai', async () => {
+    const { app, store } = createApp({
+      store: createStore({
+        machines: [{ pcName: 'MRHOC', kind: 'staff', note: '' }],
+        owners: [{ id: '1', pcName: 'MRHOC', staffName: 'Nguyễn Văn Học', effectiveFrom: '', effectiveTo: '' }],
+      }),
+    });
+    const res = await request(app).get(`${BASE}/mst-summary`).query({ mst: '2300861878' }).set(as('staff'));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      ok: true,
+      since: '2026-09-08',
+      total: 15,
+      byMachine: [
+        { pc: 'MRHOC', staffName: 'Nguyễn Văn Học', declarations: 12 },
+        { pc: 'NEWPC', staffName: '', declarations: 1 },
+      ],
+    });
+    expect(store.readMstSummary).toHaveBeenCalledWith('2300861878', '2026-09-08');
+  });
+
+  it('thieu mst: 400', async () => {
+    const { app } = createApp();
+    const res = await request(app).get(`${BASE}/mst-summary`).set(as('staff'));
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('POST /refetch', () => {
+  it('8 ngay: 400, khong goi ECUS', async () => {
+    const { app, runner } = createApp();
+    const res = await request(app).post(`${BASE}/refetch`).set(as('admin')).send({ from: '2026-12-01', to: '2026-12-08' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe('Khoảng ngày lấy thông tin máy tối đa 7 ngày.');
+    expect(runner.fetchOperators).not.toHaveBeenCalled();
+  });
+
+  it('7 ngay, runner tra 1 dong: 200 voi operators', async () => {
+    const runner = {
+      fetchOperators: vi.fn(async () => [{ so_tk: '10881952746', official_pc: 'mrhoc', official_at: '2026-12-02 09:00:00', is_import_xml: 0 }]),
+    };
+    const { app, store } = createApp({ runner });
+    const res = await request(app).post(`${BASE}/refetch`).set(as('admin')).send({ from: '2026-12-01', to: '2026-12-07' });
+    expect(res.status).toBe(200);
+    expect(res.body.operators).toEqual({ fetched: 1, stored: 1, machinesAdded: 0, failed: '' });
+    expect(runner.fetchOperators).toHaveBeenCalledTimes(1);
+    expect(store.ensureMachines).toHaveBeenCalledWith(['MRHOC'], 'admin', expect.any(String));
+  });
+
+  it('runner nem loi: 502 ecus_unavailable', async () => {
+    const runner = { fetchOperators: vi.fn(async () => { throw new Error('timeout'); }) };
+    const { app } = createApp({ runner });
+    const res = await request(app).post(`${BASE}/refetch`).set(as('admin')).send({ from: '2026-12-01', to: '2026-12-02' });
+    expect(res.status).toBe(502);
+    expect(res.body.error).toEqual({
+      code: 'ecus_unavailable',
+      message: 'Không đọc được ECUS: timeout. Kiểm tra kết nối ở Tờ khai › Cài đặt › ECUS.',
+    });
+  });
+
+  it('quan ly khong co accountManage: 403', async () => {
+    const { app } = createApp();
+    const res = await request(app).post(`${BASE}/refetch`).set(as('manager')).send({ from: '2026-12-01', to: '2026-12-02' });
+    expect(res.status).toBe(403);
+  });
+});
+
+describe('che do SQLite (khong co pool)', () => {
+  it.each([
+    ['get', '/machines'],
+    ['put', '/machines/MRHOC'],
+    ['post', '/machines/mark-external'],
+    ['get', '/mst-summary?mst=1'],
+    ['post', '/refetch'],
+  ])('%s %s: 501 not_supported', async (method, path) => {
+    const { app } = createApp({ withStore: false });
+    const res = await request(app)[method](`${BASE}${path}`).set(as('admin')).send({});
+    expect(res.status).toBe(501);
+    expect(res.body.error.code).toBe('not_supported');
+  });
+});

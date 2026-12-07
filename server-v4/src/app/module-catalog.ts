@@ -5,6 +5,7 @@ import { authModule } from '../modules/auth/auth.module.js';
 import { backupModule } from '../modules/backup/backup.module.js';
 import { dataHealthModule } from '../modules/data-health/data-health.module.js';
 import { declarationsModule } from '../modules/declarations/declarations.module.js';
+import { ecusOperatorsModule } from '../modules/ecus-operators/ecus-operators.module.js';
 import { duplicatePolicyModule } from '../modules/duplicate-policy/duplicate-policy.module.js';
 import { filterPresetsModule } from '../modules/filter-presets/filter-presets.module.js';
 import { hqAgenciesModule } from '../modules/hq-agencies/hq-agencies.module.js';
@@ -29,4 +30,5 @@ export const moduleCatalog: readonly DomainModule[] = Object.freeze([
   kpiAdjustmentsModule,
   reportingModule,
   aiModule,
+  ecusOperatorsModule,
 ]);

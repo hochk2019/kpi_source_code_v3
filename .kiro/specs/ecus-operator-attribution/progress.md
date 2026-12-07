@@ -3,6 +3,54 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task C1: module ecus-operators + machines API
+
+- Done: new `server-v4/src/modules/ecus-operators/machinePlan.ts` — `planMachineUpdate` per the
+  design 5.2 table (empty name, unknown kind, staff without owners, owners dropped for every kind
+  but `staff` including `shared`, `unknown_staff` via `samePerson` with the roster spelling stored,
+  bad or reversed dates, 409 `machine_owner_overlap` naming the machine and both ranges as
+  dd/mm/yyyy with `…` for an open end) and `EcusOperatorsHttpError`. Store gains `readMachines`,
+  `readMachineStats(since)` (per transmitting machine = official, else provisional; declarations
+  not deleted from `since`; last transmit; `xmlOnly`; distinct tax codes), `replaceMachine` (one
+  transaction: upsert, delete owners, insert owners with unnest; the deferred trigger's 23P01 at
+  COMMIT propagates and rolls back), `markExternal` (one transaction) and `readMstSummary`
+  (`{ total, byMachine }`). Service: `recordRange` now shares a throwing `walkRange` with the new
+  `createEcusMachinesService` (`listMachines` with `currentOwner`, `declarations90`,
+  `lastTransmitAt`, suggestion per design 5.3 using the roster with aliases (T17);
+  `updateMachine` maps a store 23P01 to 409; `markExternal` 1..500 names; `mstSummary` 90 days;
+  `refetch` at most 7 days, runner failure -> 502 `ecus_unavailable` with the design sentence).
+  New `ecusOperatorsRoutes.ts` (GET /machines and /mst-summary for signed-in users and guests,
+  machine writes need `mstEdit` or `accountManage` — the check `POST /mst-assignments/batch`
+  uses — `/refetch` needs `accountManage`, every route 501 `not_supported` without PostgreSQL)
+  and `ecus-operators.module.ts`, registered in `module-catalog.ts` (where `hq-agencies` is
+  registered) and wired in `build-v4-app.ts` with the declarations page pool and the same ECUS
+  runner resolution the declarations router uses. `index.ts` needed no change: it re-exports the
+  catalog. `GET /mst-summary` returns `{ ok, since, total, byMachine }`; the split fields
+  (`mode`, `byStaff`, `suggestSplit`) belong to C4.
+- Tests: `tests/server-v4/machinePlan.test.js` (12, every row incl. `shared`),
+  `tests/server-v4/ecusOperatorsRoutes.test.js` (26: guest read, MRHOC and alias HABE
+  suggestions, external suggestion, current owner, PUT shared, 403, 401, overlap 409 sentence,
+  store 23P01 -> 409, unknown staff, mark-external of 2, 501 on every route, refetch 8 days 400,
+  refetch 7 days 200, runner throws 502, refetch without accountManage 403), store tests +7.
+  `moduleCatalog.test.js` and `v4RolloutStatus.test.js` keep literal module lists — both gained
+  `ecus-operators` (intended).
+- Verify: edited files green; `tsc -p tsconfig.server-v4.json --noEmit` exit 0;
+  `pnpm run lint:server-v4` exit 0; `pnpm test:safe:server` PASS 187 files / 2124 passed / 1 skipped.
+- Acceptance on the test stack, no ECUS call: `.cutover/accept-c1-machines-read.mjs` all PASS
+  (GET /machines and /mst-summary 200 on real PostgreSQL, anonymous PUT 401) and
+  `.cutover/accept-c1-machines-write.mjs` all PASS with machines `ZZTEST-PC1/2` (two adjoining
+  owner periods stored with NULL open ends and `currentOwner` the later person; overlap 409 with
+  the dd/mm/yyyy sentence and nothing changed; `shared` drops owners; mark-external of 2); test
+  machines deleted, counts before = after (machines 0, owners 0, declarations 375).
+- Decisions taken: names valid for `PUT` owners are the active members plus the departed list
+  of the roster (a past owner period may name someone who left); suggestions use active members
+  only. The store 23P01 race answers "Máy <máy> có hai người phụ trách trùng ngày." (no ranges
+  known at that point). Mark-external error sentence: "Danh sách máy cần có từ 1 đến 500 máy.";
+  refetch bad dates: "Khoảng ngày không hợp lệ.", over 7 days uses the bridge sentence
+  "Khoảng ngày lấy thông tin máy tối đa 7 ngày." The ecus-operators router builds its own
+  default ECUS runner (same factory as the declarations router) instead of sharing the instance,
+  to keep `declarationsRoutes.ts` out of this task.
+
 ## 2026-12-07 - Task B3: synchronisation hooks + page-store reading
 
 - Done: `declarationsImportService.ts` — optional eighth constructor port `operators`; inside
