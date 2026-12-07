@@ -2,11 +2,11 @@
 
 Active slice: THUC THI spec dot 2 ecus-operator-attribution (epic cng-ubvz) — Lan da dan prompt 1. Dang lam theo Order trong .kiro/specs/ecus-operator-attribution/tasks.md, den het E1 thi DUNG (E2/E3 cho model nghiem thu khac).
 -- Bead: cng-ubvz (epic); bead con .2-.7 (A1..C1) da dong hoac dong khi commit C1.
-Done: A1 08367fa; A2 8633e00; B1 1dba6a5; B2 f65b31a; B3 93e181a; C1 17cb825; C2 edc6e2f; C3 code+test+nghiem thu XONG (commit: xem git log).
+Done: A1 08367fa; A2 8633e00; B1 1dba6a5; B2 f65b31a; B3 93e181a; C1 17cb825; C2 edc6e2f; C3 30351e0; C4 XONG (test:safe:server 2180, accept-c4-split PASS; commit: xem git log).
 Verify: test:safe:server PASS 2149; typecheck + lint:server-v4 exit 0; accept-c2-settle PASS tren he thu (du lieu tra nguyen trang).
 Risk: router ecus-operators tao runner ECUS rieng (cung factory) — 2 pool SQL ECUS lazy; chap nhan.
 Decision: GET /mst-summary C1 chi tra since/total/byMachine; mode/byStaff/suggestSplit de C4. applySettlement co eventType cho C4 (operator_auto).
-Next: C4 Split mode (HIGH): splitPlan.ts classifySplit 6 dong design 5.2; store readMstModes/putMstMode/deleteMstMode/readSplitCandidates; routes PUT /mst-mode (quyen Gan MST), POST /split/preview + /split (quyen sua to khai, range <=366 ngay); GET /mst-summary them mode/byStaff/suggestSplit (design 5.3 + 6.4); recordRange goi applySplitForRange(range) sau facts, loi -> operators.failed, tra operators.split.changed; applySettlement eventType operator_auto decision auto. LUON doc lai task.md nay sau compaction.
+Next: NHOM D (giao dien) — doc kpi-ui-craft SKILL.md truoc; truoc D1 chup anh 'Gan MST va Dai ly' + danh sach to khai 1440/390 sang/toi vao .tmp/ecus-operators/before/. D1 tab May tinh (design 6.1), D2 strip/badge/panel (6.2), D3 dialog Xu ly lech + deep link (6.3), D4 MST panel split (6.4). Sau D4: E1 nghiem thu API (.cutover/accept-ecus-operators-api.mjs), roi DUNG. API ecus-operators: /api/v4/ecus-operators/{machines,machines/:pc,machines/mark-external,mst-summary,settle/preview,settle,mst-mode,split/preview,split,refetch}. LUON doc lai task.md nay sau compaction.
 BAY MOI: tool exec chay heredoc QUA BASH van bi mangle backtick/dollar ke ca <<'EOF' — file co backtick/template literal PHAI viet bang tool write; commit phai chay qua powershell (hook can node).
 Du lieu v3: E:\GPT\kpi_source_code_v3\server\data (cho cng-e8ot, SAU).
 Luat: khong goi dong bo ECUS, khong bat auto-sync tren he thu; khong push; khong sửa migration 001-021; moi task mot commit cuc bo.

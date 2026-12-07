@@ -118,9 +118,12 @@ export type SettlementChangeInput = {
   afterStaff: string;
   beforeTeam: string;
   afterTeam: string;
+  /** Chia tu dong (C4): nguoi/to truoc lan chia dau tien, luu vao staff_before/team_before. */
+  originStaff?: string;
+  originTeam?: string;
 };
 
-const READ_SETTLE_CANDIDATES_SQL =
+const SETTLE_PROJECTION_SQL =
   "SELECT d.id::text AS id, COALESCE(d.declaration_no, '') || '_' || COALESCE(d.branch_code, '') AS key, " +
   "COALESCE(d.tax_code, '') AS tax_code, COALESCE(to_char(d.declared_at, 'YYYY-MM-DD'), '') AS declared_at, " +
   "COALESCE(d.staff_name_snapshot, '') AS staff, COALESCE(d.team_name_snapshot, '') AS team, d.reviewed IS TRUE AS reviewed, " +
@@ -129,9 +132,30 @@ const READ_SETTLE_CANDIDATES_SQL =
   'c.decision, c.staff_before, c.team_before, c.staff_after, c.team_after ' +
   'FROM declarations d ' +
   'LEFT JOIN declaration_operators f ON f.declaration_no = d.declaration_no ' +
-  'LEFT JOIN declaration_operator_decisions c ON c.declaration_id = d.id ' +
+  'LEFT JOIN declaration_operator_decisions c ON c.declaration_id = d.id ';
+const READ_SETTLE_CANDIDATES_SQL =
+  SETTLE_PROJECTION_SQL +
   "WHERE d.deleted_at IS NULL AND (COALESCE(d.declaration_no, '') || '_' || COALESCE(d.branch_code, '')) = ANY($1::text[]) " +
   'ORDER BY d.declared_at, d.declaration_no';
+// Design 5.1 readSplitCandidates: chi to cua MST dang chia (co dong mst_operator_modes);
+// MST rong = moi MST chia; khoang ngay tuy chon.
+const READ_SPLIT_CANDIDATES_SQL =
+  SETTLE_PROJECTION_SQL +
+  'WHERE d.deleted_at IS NULL AND d.tax_code IN (SELECT m.tax_code FROM mst_operator_modes m) ' +
+  "AND ($1::text = '' OR d.tax_code = $1) " +
+  'AND ($2::date IS NULL OR d.declared_at >= $2::date) AND ($3::date IS NULL OR d.declared_at <= $3::date) ' +
+  'ORDER BY d.tax_code, d.declared_at, d.declaration_no';
+const READ_MST_MODES_SQL = 'SELECT tax_code FROM mst_operator_modes ORDER BY tax_code';
+const PUT_MST_MODE_SQL =
+  "INSERT INTO mst_operator_modes (tax_code, mode, updated_by, updated_at) VALUES ($1, 'split', $2, $3::timestamptz) " +
+  'ON CONFLICT (tax_code) DO UPDATE SET updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by';
+const DELETE_MST_MODE_SQL = 'DELETE FROM mst_operator_modes WHERE tax_code = $1';
+// byStaff cua design 5.3: to cua MST tu ngay since quy duoc ve mot nguoi qua view.
+const MST_BY_STAFF_SQL =
+  'SELECT v.actual_staff AS staff, count(*)::int AS declarations ' +
+  'FROM declarations d JOIN declaration_operator_view v ON v.declaration_id = d.id ' +
+  "WHERE d.deleted_at IS NULL AND d.tax_code = $1 AND d.declared_at >= $2::date AND v.actual_staff <> '' " +
+  'GROUP BY 1 ORDER BY 2 DESC, 1';
 
 // Phong thu lan hai sau classify: khong bao gio cham to da ra soat hoac da xoa (design 5.1).
 const UPDATE_SETTLED_DECLARATIONS_SQL =
@@ -158,6 +182,42 @@ const INSERT_SETTLE_EVENTS_SQL =
 
 function str(value: unknown): string {
   return value == null ? '' : String(value);
+}
+
+function mapCandidateRow(row: Record<string, unknown>): SettleCandidateRow {
+  const decision = str(row.decision);
+  return {
+    id: str(row.id),
+    key: str(row.key),
+    taxCode: str(row.tax_code),
+    declaredAt: str(row.declared_at),
+    staff: str(row.staff),
+    team: str(row.team),
+    reviewed: row.reviewed === true,
+    facts: row.facts_no
+      ? {
+          isImportXml: row.is_import_xml === true,
+          officialPc: str(row.official_pc),
+          officialAt: str(row.official_at),
+          officialLocal: row.official_local === true,
+          provisionalPc: str(row.provisional_pc),
+          provisionalAt: str(row.provisional_at),
+          draftPc: str(row.draft_pc),
+          draftFields: Number(row.draft_fields) || 0,
+          draftLastAt: str(row.draft_last_at),
+        }
+      : null,
+    decision:
+      decision === 'actual' || decision === 'keep' || decision === 'auto'
+        ? {
+            decision,
+            staffBefore: str(row.staff_before),
+            teamBefore: str(row.team_before),
+            staffAfter: str(row.staff_after),
+            teamAfter: str(row.team_after),
+          }
+        : null,
+  };
 }
 
 export function createPostgresEcusOperatorsStore({ pool }: { pool: PoolLike }) {
@@ -272,41 +332,33 @@ export function createPostgresEcusOperatorsStore({ pool }: { pool: PoolLike }) {
         return [];
       }
       const result = await pool.query(READ_SETTLE_CANDIDATES_SQL, [keys]);
-      return (result?.rows ?? []).map((row: Record<string, unknown>) => {
-        const decision = str(row.decision);
-        return {
-          id: str(row.id),
-          key: str(row.key),
-          taxCode: str(row.tax_code),
-          declaredAt: str(row.declared_at),
-          staff: str(row.staff),
-          team: str(row.team),
-          reviewed: row.reviewed === true,
-          facts: row.facts_no
-            ? {
-                isImportXml: row.is_import_xml === true,
-                officialPc: str(row.official_pc),
-                officialAt: str(row.official_at),
-                officialLocal: row.official_local === true,
-                provisionalPc: str(row.provisional_pc),
-                provisionalAt: str(row.provisional_at),
-                draftPc: str(row.draft_pc),
-                draftFields: Number(row.draft_fields) || 0,
-                draftLastAt: str(row.draft_last_at),
-              }
-            : null,
-          decision:
-            decision === 'actual' || decision === 'keep' || decision === 'auto'
-              ? {
-                  decision,
-                  staffBefore: str(row.staff_before),
-                  teamBefore: str(row.team_before),
-                  staffAfter: str(row.staff_after),
-                  teamAfter: str(row.team_after),
-                }
-              : null,
-        };
-      });
+      return (result?.rows ?? []).map(mapCandidateRow);
+    },
+
+    async readSplitCandidates(input: { mst?: string; from?: string; to?: string }): Promise<SettleCandidateRow[]> {
+      const result = await pool.query(READ_SPLIT_CANDIDATES_SQL, [input.mst ?? '', input.from || null, input.to || null]);
+      return (result?.rows ?? []).map(mapCandidateRow);
+    },
+
+    async readMstModes(): Promise<string[]> {
+      const result = await pool.query(READ_MST_MODES_SQL);
+      return (result?.rows ?? []).map((row: Record<string, unknown>) => str(row.tax_code)).filter(Boolean);
+    },
+
+    async putMstMode(taxCode: string, actor: string, now: string): Promise<void> {
+      await pool.query(PUT_MST_MODE_SQL, [taxCode, actor, now]);
+    },
+
+    async deleteMstMode(taxCode: string): Promise<void> {
+      await pool.query(DELETE_MST_MODE_SQL, [taxCode]);
+    },
+
+    async readMstByStaff(mst: string, sinceIsoDate: string): Promise<Array<{ staffName: string; declarations: number }>> {
+      const result = await pool.query(MST_BY_STAFF_SQL, [mst, sinceIsoDate]);
+      return (result?.rows ?? []).map((row: Record<string, unknown>) => ({
+        staffName: str(row.staff),
+        declarations: Number(row.declarations) || 0,
+      }));
     },
 
     /**
@@ -338,8 +390,8 @@ export function createPostgresEcusOperatorsStore({ pool }: { pool: PoolLike }) {
           await client.query(UPSERT_DECISIONS_SQL, [
             upserts.map((change) => change.id),
             upserts.map((change) => change.decision),
-            upserts.map((change) => change.beforeStaff),
-            upserts.map((change) => change.beforeTeam),
+            upserts.map((change) => change.originStaff ?? change.beforeStaff),
+            upserts.map((change) => change.originTeam ?? change.beforeTeam),
             upserts.map((change) => change.afterStaff),
             upserts.map((change) => change.afterTeam),
             actor,

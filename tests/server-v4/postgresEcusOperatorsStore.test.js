@@ -295,3 +295,51 @@ describe('postgresEcusOperatorsStore: chot nguoi lam (design 5.1, task C2)', () 
     expect(rows[1]).toMatchObject({ reviewed: true, facts: null, decision: null });
   });
 });
+
+describe('postgresEcusOperatorsStore: che do chia (design 5.1, task C4)', () => {
+  it('readSplitCandidates: chi to cua MST co dong mst_operator_modes; MST rong va khoang ngay di bang tham so', async () => {
+    const pool = fakePool();
+    const store = createPostgresEcusOperatorsStore({ pool });
+    await store.readSplitCandidates({});
+    await store.readSplitCandidates({ mst: '0999000031', from: '2026-12-01', to: '2026-12-31' });
+    expect(pool.calls[0].text).toContain('d.tax_code IN (SELECT m.tax_code FROM mst_operator_modes m)');
+    expect(pool.calls[0].text).toContain('d.deleted_at IS NULL');
+    expect(pool.calls[0].params).toEqual(['', null, null]);
+    expect(pool.calls[1].params).toEqual(['0999000031', '2026-12-01', '2026-12-31']);
+  });
+
+  it('putMstMode upsert, deleteMstMode chi xoa dong che do (quyet dinh auto cu giu nguyen)', async () => {
+    const pool = fakePool();
+    const store = createPostgresEcusOperatorsStore({ pool });
+    await store.putMstMode('0999000031', 'manager', '2026-12-07T03:00:00.000Z');
+    await store.deleteMstMode('0999000031');
+    expect(pool.calls[0].text).toContain('INSERT INTO mst_operator_modes');
+    expect(pool.calls[0].text).toContain('ON CONFLICT (tax_code) DO UPDATE');
+    expect(pool.calls[0].params).toEqual(['0999000031', 'manager', '2026-12-07T03:00:00.000Z']);
+    expect(pool.calls[1].text).toBe('DELETE FROM mst_operator_modes WHERE tax_code = $1');
+    expect(pool.calls.some((call) => call.text.includes('declaration_operator_decisions'))).toBe(false);
+  });
+
+  it('applySettlement chia lai: dong quyet dinh giu originStaff/originTeam', async () => {
+    const pool = fakePool();
+    const store = createPostgresEcusOperatorsStore({ pool });
+    await store.applySettlement({
+      changes: [{ id: 'd1', choice: 'split', decision: 'auto', writeStaff: true, beforeStaff: 'B', afterStaff: 'C', beforeTeam: 'T2', afterTeam: 'T3', originStaff: 'A', originTeam: 'T1' }],
+      actor: 'auto-sync',
+      now: 'x',
+      eventType: 'operator_auto',
+    });
+    const upsert = pool.calls.find((call) => call.text.startsWith('INSERT INTO declaration_operator_decisions'));
+    expect(upsert.params.slice(1, 6)).toEqual([['auto'], ['A'], ['T1'], ['C'], ['T3']]);
+  });
+
+  it('readMstModes va readMstByStaff', async () => {
+    const pool = fakePool([
+      { match: 'FROM mst_operator_modes ORDER BY', result: { rows: [{ tax_code: '0999000031' }] } },
+      { match: 'v.actual_staff AS staff', result: { rows: [{ staff: 'Đặng Thu Hà', declarations: 9 }] } },
+    ]);
+    const store = createPostgresEcusOperatorsStore({ pool });
+    expect(await store.readMstModes()).toEqual(['0999000031']);
+    expect(await store.readMstByStaff('0999000031', '2026-09-08')).toEqual([{ staffName: 'Đặng Thu Hà', declarations: 9 }]);
+  });
+});

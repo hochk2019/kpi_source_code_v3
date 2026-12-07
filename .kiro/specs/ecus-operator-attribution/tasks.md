@@ -232,7 +232,7 @@ print row counts before and after.
     unchanged and decided → `unchanged`; the dialog shows "1 làm hộ đã chốt".
   - Verify: the test files; `pnpm test:safe:server`; the dialog test.
 
-- [ ] **C4 Split mode** (R4A, design 5.2 `splitPlan.ts`/`classifySplit`, 5.2 last part). Difficulty HIGH.
+- [x] **C4 Split mode** (R4A, design 5.2 `splitPlan.ts`/`classifySplit`, 5.2 last part). Difficulty HIGH.
   - Files: create `server-v4/src/modules/ecus-operators/splitPlan.ts`; extend store, service,
     routes (`PUT /machines/mst-mode` — or the route shape design 5.3 gives, `POST /split/preview`,
     `POST /split`); extend `GET /mst-summary` with the split lines of design 6.4; wire

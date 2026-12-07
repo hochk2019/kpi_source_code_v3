@@ -52,7 +52,16 @@ const ROSTER = {
   ],
 };
 
-function createStore({ machines = [], owners = [], stats = [], replaceError = null, settleCandidates = [] } = {}) {
+function createStore({
+  machines = [],
+  owners = [],
+  stats = [],
+  replaceError = null,
+  settleCandidates = [],
+  splitCandidates = [],
+  modes = [],
+  byStaff = [],
+} = {}) {
   const state = { machines: structuredClone(machines), owners: structuredClone(owners) };
   let nextId = 100;
   return {
@@ -83,6 +92,11 @@ function createStore({ machines = [], owners = [], stats = [], replaceError = nu
     readMstSummary: vi.fn(async () => ({ total: 15, byMachine: [{ pc: 'MRHOC', declarations: 12 }, { pc: 'NEWPC', declarations: 1 }] })),
     readSettleCandidates: vi.fn(async () => structuredClone(settleCandidates)),
     applySettlement: vi.fn(async ({ changes }) => changes.length),
+    readSplitCandidates: vi.fn(async () => structuredClone(splitCandidates)),
+    readMstModes: vi.fn(async () => [...modes]),
+    putMstMode: vi.fn(async () => {}),
+    deleteMstMode: vi.fn(async () => {}),
+    readMstByStaff: vi.fn(async () => structuredClone(byStaff)),
   };
 }
 
@@ -292,6 +306,9 @@ describe('GET /mst-summary', () => {
         { pc: 'MRHOC', staffName: 'Nguyễn Văn Học', declarations: 12 },
         { pc: 'NEWPC', staffName: '', declarations: 1 },
       ],
+      mode: 'assignee',
+      byStaff: [],
+      suggestSplit: { suggest: false, people: [] },
     });
     expect(store.readMstSummary).toHaveBeenCalledWith('2300861878', '2026-09-08');
   });
@@ -490,5 +507,128 @@ describe('POST /settle/preview va /settle (C2)', () => {
     const { app } = createApp({ withStore: false });
     const res = await request(app).post(`${BASE}/settle/preview`).set(as('manager')).send({ keys: KEYS, choice: 'actual' });
     expect(res.status).toBe(501);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// C4: PUT /mst-mode, POST /split/preview, POST /split, GET /mst-summary mo rong (design 5.3, 6.4)
+
+function splitFacts(pc) {
+  return {
+    isImportXml: false,
+    officialPc: pc,
+    officialAt: '2026-12-01 09:00:00',
+    officialLocal: true,
+    provisionalPc: '',
+    provisionalAt: '',
+    draftPc: '',
+    draftFields: 0,
+    draftLastAt: '',
+  };
+}
+
+function splitStore() {
+  return createStore({
+    machines: [{ pcName: 'HABE', kind: 'staff', note: '' }],
+    owners: [{ id: '1', pcName: 'HABE', staffName: 'Đặng Thu Hà', effectiveFrom: '', effectiveTo: '' }],
+    splitCandidates: [
+      { id: 's1', key: '999000000021_HCM', taxCode: '0999000031', declaredAt: '2026-12-01', staff: 'Lê Thị Thanh', team: 'Tổ 1', reviewed: false, facts: splitFacts('HABE'), decision: null },
+      { id: 's2', key: '999000000022_HCM', taxCode: '0999000031', declaredAt: '2026-12-01', staff: 'Lê Thị Thanh', team: 'Tổ 1', reviewed: true, facts: splitFacts('HABE'), decision: null },
+      { id: 's3', key: '999000000023_HCM', taxCode: '0999000031', declaredAt: '2026-12-01', staff: 'Lê Thị Thanh', team: 'Tổ 1', reviewed: false, facts: null, decision: null },
+      {
+        id: 's4', key: '999000000024_HCM', taxCode: '0999000031', declaredAt: '2026-12-01', staff: 'Lê Thị Thanh', team: 'Tổ 1', reviewed: false, facts: splitFacts('HABE'),
+        decision: { decision: 'keep', staffBefore: 'Lê Thị Thanh', teamBefore: 'Tổ 1', staffAfter: 'Lê Thị Thanh', teamAfter: 'Tổ 1' },
+      },
+      { id: 's5', key: '999000000025_HCM', taxCode: '0999000031', declaredAt: '2026-12-01', staff: 'Đặng Thu Hà', team: 'Tổ 1', reviewed: false, facts: splitFacts('HABE'), decision: null },
+    ],
+  });
+}
+
+describe('PUT /mst-mode (C4)', () => {
+  it('split: ghi dong che do; assignee: xoa dong; 200 tra mode', async () => {
+    const { app, store } = createApp();
+    const on = await request(app).put(`${BASE}/mst-mode`).set(as('manager')).send({ mst: '0999000031', mode: 'split' });
+    expect(on.status).toBe(200);
+    expect(on.body).toEqual({ ok: true, mode: 'split' });
+    expect(store.putMstMode).toHaveBeenCalledWith('0999000031', 'manager', expect.any(String));
+    const off = await request(app).put(`${BASE}/mst-mode`).set(as('manager')).send({ mst: '0999000031', mode: 'assignee' });
+    expect(off.body).toEqual({ ok: true, mode: 'assignee' });
+    expect(store.deleteMstMode).toHaveBeenCalledWith('0999000031');
+  });
+
+  it('khong co quyen Gán MST: 403; mode la: 400', async () => {
+    const { app, store } = createApp();
+    const denied = await request(app).put(`${BASE}/mst-mode`).set(as('staff')).send({ mst: '0999000031', mode: 'split' });
+    const bad = await request(app).put(`${BASE}/mst-mode`).set(as('manager')).send({ mst: '0999000031', mode: 'half' });
+    expect(denied.status).toBe(403);
+    expect(bad.status).toBe(400);
+    expect(store.putMstMode).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /split/preview va /split (C4)', () => {
+  it('preview: 1 se doi, 1 da ra soat, 1 chua xac dinh, 1 chot tay, 1 da dung nguoi', async () => {
+    const { app, store } = createApp({ store: splitStore() });
+    const res = await request(app).post(`${BASE}/split/preview`).set(as('manager')).send({ mst: '0999000031' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      ok: true,
+      willChange: 1,
+      skippedReviewed: 1,
+      skippedKeep: 1,
+      skippedManual: 0,
+      skippedUnresolved: 1,
+      alreadyOk: 1,
+    });
+    expect(res.body.sample[0]).toMatchObject({ id: 's1', afterStaff: 'Đặng Thu Hà', decision: 'auto' });
+    expect(store.readSplitCandidates).toHaveBeenCalledWith({ mst: '0999000031', from: '', to: '' });
+  });
+
+  it('split voi so xem truoc cu: 409 preview_stale, khong ghi gi', async () => {
+    const { app, store } = createApp({ store: splitStore() });
+    const res = await request(app).post(`${BASE}/split`).set(as('manager')).send({ mst: '0999000031', expectedWillChange: 3 });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('preview_stale');
+    expect(store.applySettlement).not.toHaveBeenCalled();
+  });
+
+  it('split khop: ghi bang applySettlement voi su kien operator_auto, chi to se doi', async () => {
+    const { app, store } = createApp({ store: splitStore() });
+    const res = await request(app)
+      .post(`${BASE}/split`)
+      .set(as('manager'))
+      .send({ mst: '0999000031', from: '2026-12-01', to: '2026-12-31', expectedWillChange: 1 });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true, changed: 1 });
+    const call = store.applySettlement.mock.calls[0][0];
+    expect(call.eventType).toBe('operator_auto');
+    expect(call.changes.map((change) => change.id)).toEqual(['s1']);
+    expect(store.readSplitCandidates).toHaveBeenCalledWith({ mst: '0999000031', from: '2026-12-01', to: '2026-12-31' });
+  });
+
+  it('khoang ngay qua 366 ngay: 400; khong co quyen sua to khai: 403', async () => {
+    const { app } = createApp({ store: splitStore() });
+    const long = await request(app).post(`${BASE}/split/preview`).set(as('manager')).send({ from: '2025-01-01', to: '2026-01-02' });
+    const denied = await request(app).post(`${BASE}/split/preview`).set(as('staff')).send({ mst: '0999000031' });
+    expect(long.status).toBe(400);
+    expect(denied.status).toBe(403);
+  });
+});
+
+describe('GET /mst-summary mo rong (C4, design 5.3)', () => {
+  it('MST dang chia co 2 nguoi deu tren 20%: mode split, byStaff, suggestSplit', async () => {
+    const { app } = createApp({
+      store: createStore({
+        modes: ['2300861878'],
+        byStaff: [
+          { staffName: 'Đặng Thu Hà', declarations: 9 },
+          { staffName: 'Lê Thị Hồng Hạnh', declarations: 6 },
+        ],
+      }),
+    });
+    const res = await request(app).get(`${BASE}/mst-summary`).query({ mst: '2300861878' }).set(as('staff'));
+    expect(res.body.mode).toBe('split');
+    expect(res.body.byStaff).toHaveLength(2);
+    expect(res.body.suggestSplit).toEqual({ suggest: true, people: ['Đặng Thu Hà', 'Lê Thị Hồng Hạnh'] });
   });
 });

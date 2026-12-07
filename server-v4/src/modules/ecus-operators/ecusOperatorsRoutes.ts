@@ -12,8 +12,12 @@ import { BaseController } from '../../http/BaseController.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
 import { allowPublicViewer, isPublicViewerRequest } from '../auth/publicViewer.js';
-import { normalizeTeamRoster } from '../teams/teamRosterDocument.js';
-import { createEcusMachinesService, type EcusMachinesService, type MachinesRoster, type MachinesStoreLike } from './ecusOperatorsService.js';
+import {
+  createEcusMachinesService,
+  readMachinesRoster,
+  type EcusMachinesService,
+  type MachinesStoreLike,
+} from './ecusOperatorsService.js';
 import { EcusOperatorsHttpError } from './machinePlan.js';
 import { createPostgresEcusOperatorsStore } from './postgresEcusOperatorsStore.js';
 
@@ -32,19 +36,6 @@ export type EcusOperatorsRouterDeps = {
 };
 
 const NOT_SUPPORTED_MESSAGE = 'Chức năng này cần cơ sở dữ liệu PostgreSQL.';
-
-async function readRosterFrom(teamsReader: EcusOperatorsRouterDeps['teamsReader']): Promise<MachinesRoster> {
-  if (!teamsReader) {
-    return { members: [], names: [] };
-  }
-  const roster = normalizeTeamRoster(await teamsReader.readTeamRoster());
-  const members = roster.teams.flatMap((team) =>
-    team.members.map((member) => ({ name: member.name, aliases: member.aliases ?? [] })),
-  );
-  const names = [...members.map((member) => member.name), ...(roster.departed ?? []).map((member) => member.name)];
-  const memberTeams = roster.teams.flatMap((team) => team.members.map((member) => ({ name: member.name, team: team.name })));
-  return { members, names, memberTeams };
-}
 
 class EcusOperatorsController extends BaseController {
   constructor(
@@ -99,6 +90,29 @@ class EcusOperatorsController extends BaseController {
     await this.run(res, 'apply operator settlement', async () => {
       const actor = await this.requireDeclarationEditor(req);
       const changed = await this.requireService().settle((req.body ?? {}) as Record<string, unknown>, actor);
+      return { ok: true, changed };
+    });
+  }
+
+  async putMstMode(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'put mst operator mode', async () => {
+      const actor = await this.requireMstEditor(req);
+      const mode = await this.requireService().putMstMode((req.body ?? {}) as Record<string, unknown>, actor);
+      return { ok: true, mode };
+    });
+  }
+
+  async splitPreview(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'preview operator split', async () => {
+      await this.requireDeclarationEditor(req);
+      return { ok: true, ...(await this.requireService().splitPreview((req.body ?? {}) as Record<string, unknown>)) };
+    });
+  }
+
+  async split(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'apply operator split', async () => {
+      const actor = await this.requireDeclarationEditor(req);
+      const changed = await this.requireService().split((req.body ?? {}) as Record<string, unknown>, actor);
       return { ok: true, changed };
     });
   }
@@ -179,7 +193,7 @@ export function buildEcusOperatorsRouter(domainModule: DomainModule, deps: EcusO
       ? createEcusMachinesService({
           store,
           runner: deps.runner,
-          readRoster: () => readRosterFrom(deps.teamsReader),
+          readRoster: () => readMachinesRoster(deps.teamsReader),
           now: deps.now,
         })
       : null;
@@ -194,6 +208,9 @@ export function buildEcusOperatorsRouter(domainModule: DomainModule, deps: EcusO
   router.get('/mst-summary', allowPublicViewer, (req, res) => void controller.mstSummary(req, res));
   router.post('/settle/preview', (req, res) => void controller.settlePreview(req, res));
   router.post('/settle', (req, res) => void controller.settle(req, res));
+  router.put('/mst-mode', (req, res) => void controller.putMstMode(req, res));
+  router.post('/split/preview', (req, res) => void controller.splitPreview(req, res));
+  router.post('/split', (req, res) => void controller.split(req, res));
   router.post('/refetch', (req, res) => void controller.refetch(req, res));
 
   return router;

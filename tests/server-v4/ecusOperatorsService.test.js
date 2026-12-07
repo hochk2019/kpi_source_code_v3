@@ -189,3 +189,73 @@ describe('EcusOperatorsService.recordRange (design 5.3)', () => {
     expect(result.machinesAdded).toBe(1);
   });
 });
+
+describe('recordRange + chia theo nguoi truyen (C4, design 5.3)', () => {
+  const ROW = { so_tk: '999000000021', official_pc: 'HABE', official_at: '2026-12-01 09:00:00', official_local: 1, is_import_xml: 0 };
+
+  function splitStore({ failSplit = false } = {}) {
+    return {
+      upsertFacts: async (rows) => rows.length,
+      ensureMachines: async () => [],
+      readMachines: async () => ({
+        machines: [{ pcName: 'HABE', kind: 'staff', note: '' }],
+        owners: [{ id: '1', pcName: 'HABE', staffName: 'Đặng Thu Hà', effectiveFrom: '', effectiveTo: '' }],
+      }),
+      readSplitCandidates: async (input) => {
+        if (failSplit) {
+          throw new Error('db down');
+        }
+        splitCalls.push(input);
+        return [
+          { id: 's1', key: '999000000021_HCM', taxCode: '0999000031', declaredAt: '2026-12-01', staff: 'Lê Thị Thanh', team: 'Tổ 1', reviewed: false,
+            facts: { isImportXml: false, officialPc: 'HABE', officialAt: '2026-12-01 09:00:00', officialLocal: true, provisionalPc: '', provisionalAt: '', draftPc: '', draftFields: 0, draftLastAt: '' },
+            decision: null },
+        ];
+      },
+      applySettlement: async (input) => {
+        applyCalls.push(input);
+        return input.changes.length;
+      },
+    };
+  }
+  let splitCalls = [];
+  let applyCalls = [];
+  const runner = { fetchOperators: async () => [ROW] };
+  const roster = async () => ({ members: [], names: [], memberTeams: [], teamOn: () => 'Tổ 3' });
+
+  it('sau khi ghi facts: chia to cua MST chia trong khoang, su kien operator_auto, tra split.changed', async () => {
+    splitCalls = [];
+    applyCalls = [];
+    const service = createEcusOperatorsService({ store: splitStore(), runner, split: { readRoster: roster } });
+    const result = await service.recordRange({ from: '2026-12-01', to: '2026-12-02' }, 'auto-sync');
+    expect(result).toEqual({ fetched: 1, stored: 1, machinesAdded: 0, failed: '', split: { changed: 1 } });
+    expect(splitCalls).toEqual([{ from: '2026-12-01', to: '2026-12-02' }]);
+    expect(applyCalls[0].eventType).toBe('operator_auto');
+    expect(applyCalls[0].changes[0]).toMatchObject({ afterStaff: 'Đặng Thu Hà', afterTeam: 'Tổ 3', decision: 'auto' });
+  });
+
+  it('loi khi chia: dong bo van ok (facts da ghi), failed mang cau loi', async () => {
+    const service = createEcusOperatorsService({ store: splitStore({ failSplit: true }), runner, split: { readRoster: roster } });
+    const result = await service.recordRange({ from: '2026-12-01', to: '2026-12-01' }, 'auto-sync');
+    expect(result.stored).toBe(1);
+    expect(result.failed).toBe('Chưa tự chia được tờ khai theo người truyền: db down');
+    expect(result.split).toBeUndefined();
+  });
+
+  it('khong noi che do chia: khong doc ung vien, khong co split', async () => {
+    splitCalls = [];
+    const service = createEcusOperatorsService({ store: splitStore(), runner });
+    const result = await service.recordRange({ from: '2026-12-01', to: '2026-12-01' }, 'auto-sync');
+    expect(result.split).toBeUndefined();
+    expect(splitCalls).toEqual([]);
+  });
+
+  it('lay facts loi: dung lai, khong chia', async () => {
+    splitCalls = [];
+    const failing = { fetchOperators: async () => { throw new Error('timeout'); } };
+    const service = createEcusOperatorsService({ store: splitStore(), runner: failing, split: { readRoster: roster } });
+    const result = await service.recordRange({ from: '2026-12-01', to: '2026-12-01' }, 'auto-sync');
+    expect(result.failed).toContain('Chưa lấy được thông tin máy từ ECUS: timeout');
+    expect(splitCalls).toEqual([]);
+  });
+});

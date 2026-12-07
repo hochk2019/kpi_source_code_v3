@@ -3,6 +3,58 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task C4: split mode (several people on one MST)
+
+- Done: new `server-v4/src/modules/ecus-operators/splitPlan.ts` — `classifySplit` per the 6-row
+  table of design 5.2, first match wins: reviewed -> `skippedReviewed`; a person's `keep`/`actual`
+  -> `skippedKeep`; no resolved staff (no facts, external, pending machine, shared only) ->
+  `skippedUnresolved`; an `auto` decision whose `staff_after` no longer equals the stored staff
+  (hand edit) -> `skippedManual`; stored staff already the transmitter (`samePerson`, case and
+  accents ignored) -> `alreadyOk`, nothing written; otherwise `willChange` with staff -> the
+  transmitter and team -> that person's team on the declaration date (roster timeline), else the
+  current team. A re-split keeps the original `staff_before`/`team_before` of the first automatic
+  split (`originStaff`/`originTeam`) so a later "clear" restores the person from before any split.
+  Store: `readSplitCandidates({ mst?, from?, to? })` (only tax codes with a `mst_operator_modes`
+  row, shared projection with `readSettleCandidates`), `readMstModes`, `putMstMode` (upsert),
+  `deleteMstMode` (only the mode row — existing `auto` decisions stay), `readMstByStaff` (view
+  `actual_staff` over 90 days); `applySettlement` writes `originStaff/Team` into the decision row
+  when present. Service: `recordRange` gains an optional `split` port and, after the facts walk
+  succeeded, classifies and applies the split of the synced range with event `operator_auto`,
+  returning `operators.split.changed`; a split failure is reported in `operators.failed` as
+  "Chưa tự chia được tờ khai theo người truyền: <lý do>" and never fails the sync. Machines
+  service: `putMstMode`, `splitPreview`, `split` (stale count -> 409 `preview_stale`, nothing
+  written), `GET /mst-summary` now also returns `mode`, `byStaff` and `suggestSplit`
+  (`splitSuggestion`, `{ suggest: false, people: [] }` below the bar). Routes `PUT /mst-mode`
+  ("Gán MST" permission), `POST /split/preview` and `POST /split` (permission to edit
+  declarations; optional MST, optional range of at most 366 days). `declarationsRoutes.ts` wires
+  the split port into the sync hook (`readMachinesRoster(options.teamsReader)`); the roster reader
+  moved into the service file so both routers share it.
+- Tests: `tests/server-v4/splitPlan.test.js` (9: every table row + case-only difference, unknown
+  team, re-split keeps the origin), routes +7 (mode on/off, 403, 400, preview counts across all
+  five classes, stale 409, apply with `operator_auto`, range > 366 -> 400, summary with split
+  suggestion), service +4 (split after facts with `split.changed`, split failure keeps the sync
+  ok with the sentence, no split port -> no split, facts failure -> no split), store +4 (split
+  candidates only of split MSTs, mode upsert/delete without touching decisions, origin kept,
+  modes/byStaff mapping).
+- Verify: edited files 110/110; `tsc -p tsconfig.server-v4.json --noEmit` exit 0;
+  `pnpm run lint:server-v4` exit 0; `pnpm test:safe:server` PASS 189 files / 2180 passed / 1 skipped.
+- Acceptance on the test stack (`node .cutover/accept-c4-split.mjs`, all PASS, no ECUS call):
+  MST 2300901552, two unreviewed declarations, machines `ZZTEST-PC1` (Đặng Thu Hà) and
+  `ZZTEST-PC2` (Lê Thị Hồng Hạnh) with SQL facts; mode on via the API; summary `mode: split`;
+  preview 2, stale 409, apply 2 — each declaration credited to its transmitter with an `auto`
+  decision, one `operator_auto` event each and view state `auto_split`; an immediate re-preview
+  found 0 to change and 2 already right; mode off -> the split of every split MST finds no
+  candidate while the `auto` decisions stay. All test data removed (declarations 375, facts 0,
+  decisions 0, events 1631, machines 0, modes 0 before and after). The automatic split inside a
+  real synchronisation is covered by the service tests only: running a sync on the test stack
+  would read the real ECUS.
+- Decisions taken: the split classifies with `resolveOperator` on the stored facts instead of
+  the view's `state` column — the view reports `auto_split` for already split rows and so hides
+  whether a transmitter still resolves; the rules are the same pure functions the view was
+  checked against (22/22 in A0). The split inside `recordRange` runs only when the facts walk
+  succeeded. 400 sentences not in the design: "Thiếu mã số thuế hoặc chế độ không hợp lệ.",
+  "Khoảng ngày tối đa 366 ngày."
+
 ## 2026-12-07 - Task C3: re-apply leaves settled declarations alone
 
 - Done: `postgresMstReapplyStore.ts` candidate SQL reads `EXISTS (SELECT 1 FROM

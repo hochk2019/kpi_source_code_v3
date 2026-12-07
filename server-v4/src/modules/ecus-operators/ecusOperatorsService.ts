@@ -1,6 +1,8 @@
 import { createRequire } from 'node:module';
 
 import { normalizeDeclarationNumber } from '../../legacy/legacy-normalizers.js';
+import { buildTeamTimeline, resolveTeamMember } from '../../../../packages/domain/src/teamTimeline.js';
+import { normalizeTeamRoster } from '../teams/teamRosterDocument.js';
 import { EcusOperatorsHttpError, planMachineUpdate } from './machinePlan.js';
 import type {
   MachineRow,
@@ -11,6 +13,7 @@ import type {
   SettlementChangeInput,
 } from './postgresEcusOperatorsStore.js';
 import { classifySettlement, type SettleChoice, type SettlementPlan } from './settlePlan.js';
+import { classifySplit, type SplitPlan } from './splitPlan.js';
 
 type RosterMemberNames = { name: string; aliases?: readonly string[] };
 type OwnerPeriod = { pcName: string; staffName: string; effective_from: string; effective_to: string };
@@ -20,10 +23,13 @@ type OperatorRulesModule = {
   normalizePcName: (value: unknown) => string;
   ownerOn: (owners: readonly OwnerPeriod[], pcName: string, isoDate: string) => string;
   suggestOwner: (pcName: string, roster: readonly RosterMemberNames[]) => string;
+  splitSuggestion: (
+    byStaff: ReadonlyArray<{ staffName: string; declarations: number }>,
+  ) => { suggest: boolean; people: string[] } | null;
 };
 
 const require = createRequire(import.meta.url);
-const { fold, normalizePcName, ownerOn, suggestOwner } = require('../../../../packages/domain/src/operatorRules.js') as OperatorRulesModule;
+const { fold, normalizePcName, ownerOn, suggestOwner, splitSuggestion } = require('../../../../packages/domain/src/operatorRules.js') as OperatorRulesModule;
 
 export type RawOperatorRow = Record<string, unknown>;
 
@@ -45,6 +51,8 @@ export type RecordRangeResult = {
   stored: number;
   machinesAdded: number;
   failed: string;
+  /** Design 5.3 (T14): so to da tu chia theo nguoi truyen; chi co khi che do chia duoc noi. */
+  split?: { changed: number };
 };
 
 type OperatorsStoreLike = {
@@ -176,10 +184,13 @@ export function createEcusOperatorsService({
   store,
   runner,
   now,
+  split,
 }: {
-  store: OperatorsStoreLike;
+  store: OperatorsStoreLike & Partial<SplitStoreLike>;
   runner: OperatorsRunnerLike;
   now?: () => string;
+  /** Noi che do chia (C4): recordRange ket thuc bang applySplitForRange. */
+  split?: { readRoster: () => Promise<MachinesRoster> };
 }) {
   const nowIso = () => (typeof now === 'function' ? now() : new Date().toISOString());
 
@@ -190,6 +201,22 @@ export function createEcusOperatorsService({
         await walkRange(store, runner, range, actor, nowIso, result);
       } catch (err) {
         result.failed = `Chưa lấy được thông tin máy từ ECUS: ${errorReason(err)}`;
+        return result;
+      }
+      if (split && isSplitStore(store)) {
+        // Design 5.3: chia tu dong cho to cua MST chia trong khoang vua dong bo; loi chi ghi vao failed.
+        try {
+          const plan = await planSplit(store, await split.readRoster(), { from: range.from, to: range.to });
+          const changed = await store.applySettlement({
+            changes: plan.willChange,
+            actor,
+            now: nowIso(),
+            eventType: 'operator_auto',
+          });
+          result.split = { changed };
+        } catch (err) {
+          result.failed = `Chưa tự chia được tờ khai theo người truyền: ${errorReason(err)}`;
+        }
       }
       return result;
     },
@@ -197,6 +224,54 @@ export function createEcusOperatorsService({
 }
 
 export type EcusOperatorsService = ReturnType<typeof createEcusOperatorsService>;
+
+type SplitStoreLike = {
+  readMachines(): Promise<{ machines: MachineRow[]; owners: OwnerRow[] }>;
+  readSplitCandidates(input: { mst?: string; from?: string; to?: string }): Promise<SettleCandidateRow[]>;
+  applySettlement(input: { changes: SettlementChangeInput[]; actor: string; now: string; eventType?: string }): Promise<number>;
+};
+
+function isSplitStore(store: Partial<SplitStoreLike>): store is SplitStoreLike {
+  return (
+    typeof store.readMachines === 'function' &&
+    typeof store.readSplitCandidates === 'function' &&
+    typeof store.applySettlement === 'function'
+  );
+}
+
+/** Doc ung vien cua MST chia + may + chu may roi phan loai (design 5.2 classifySplit). */
+async function planSplit(
+  store: SplitStoreLike,
+  roster: MachinesRoster,
+  input: { mst?: string; from?: string; to?: string },
+): Promise<SplitPlan> {
+  const [candidates, { machines, owners }] = await Promise.all([store.readSplitCandidates(input), store.readMachines()]);
+  return classifySplit(candidates, {
+    machines: new Map(machines.map((machine) => [machine.pcName, machine.kind])),
+    owners: toPeriods(owners),
+    teamOn: roster.teamOn ?? (() => ''),
+  });
+}
+
+/**
+ * Doc Tổ đội cho API may tinh: members (dang lam, kem ten goi khac — T17), names (ke ca nguoi da
+ * nghi, de gan chu may cu), memberTeams (to hien tai — T9), teamOn (to vao mot ngay — T14).
+ */
+export async function readMachinesRoster(teamsReader?: { readTeamRoster(): Promise<unknown> }): Promise<MachinesRoster> {
+  if (!teamsReader) {
+    return { members: [], names: [], memberTeams: [], teamOn: () => '' };
+  }
+  const raw = await teamsReader.readTeamRoster();
+  const roster = normalizeTeamRoster(raw);
+  const members = roster.teams.flatMap((team) =>
+    team.members.map((member) => ({ name: member.name, aliases: member.aliases ?? [] })),
+  );
+  const names = [...members.map((member) => member.name), ...(roster.departed ?? []).map((member) => member.name)];
+  const memberTeams = roster.teams.flatMap((team) => team.members.map((member) => ({ name: member.name, team: team.name })));
+  const timeline = buildTeamTimeline(raw);
+  const teamOn = (staffName: string, isoDate: string) => resolveTeamMember(timeline, staffName, isoDate).team || '';
+  return { members, names, memberTeams, teamOn };
+}
 
 // ---------------------------------------------------------------------------------------------
 // API may tinh (design 5.3): GET /machines, PUT /machines/:pcName, POST /machines/mark-external,
@@ -213,6 +288,11 @@ export type MachinesStoreLike = OperatorsStoreLike & {
   ): Promise<{ total: number; byMachine: Array<{ pc: string; declarations: number }> }>;
   readSettleCandidates(keys: string[]): Promise<SettleCandidateRow[]>;
   applySettlement(input: { changes: SettlementChangeInput[]; actor: string; now: string; eventType?: string }): Promise<number>;
+  readSplitCandidates(input: { mst?: string; from?: string; to?: string }): Promise<SettleCandidateRow[]>;
+  readMstModes(): Promise<string[]>;
+  putMstMode(taxCode: string, actor: string, now: string): Promise<void>;
+  deleteMstMode(taxCode: string): Promise<void>;
+  readMstByStaff(mst: string, sinceIsoDate: string): Promise<Array<{ staffName: string; declarations: number }>>;
 };
 
 /** members: Tổ đội hien tai kem ten goi khac (goi y chu may, T17); names: moi ten hop le de gan. */
@@ -221,6 +301,8 @@ export type MachinesRoster = {
   names: string[];
   /** Nguoi dang o to nao trong Tổ đội (T9: doi to theo nguoi lam thuc te). */
   memberTeams?: Array<{ name: string; team: string }>;
+  /** To cua mot nguoi vao mot ngay (chia theo nguoi truyen, design 5.2 dong 6); '' khi khong biet. */
+  teamOn?: (staffName: string, isoDate: string) => string;
 };
 
 export type MachineSuggestion = { kind: 'staff' | 'external' | ''; staffName: string };
@@ -241,6 +323,7 @@ const MAX_SETTLE_KEYS = 5000;
 const SETTLE_SAMPLE = 200;
 const SETTLE_CHOICES: readonly SettleChoice[] = ['actual', 'keep', 'clear'];
 const PREVIEW_STALE_MESSAGE = 'Dữ liệu đã thay đổi kể từ lúc xem trước. Hãy xem trước lại.';
+const MAX_SPLIT_RANGE_DAYS = 366;
 const MAX_MARK_EXTERNAL = 500;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -279,6 +362,23 @@ function suggestionFor(machine: MachineRow, stat: MachineStat | undefined, roste
     return { kind: 'external', staffName: '' };
   }
   return { kind: '', staffName: '' };
+}
+
+/** Body cua /split/preview va /split: MST tuy chon, khoang ngay tuy chon toi da 366 ngay. */
+function parseSplitInput(body: Record<string, unknown>): { mst?: string; from?: string; to?: string } {
+  const mst = typeof body?.mst === 'string' ? body.mst.trim() : '';
+  const from = body?.from ?? '';
+  const to = body?.to ?? '';
+  if ((from !== '' && !isYmd(from)) || (to !== '' && !isYmd(to)) || (isYmd(from) && isYmd(to) && from > to)) {
+    throw new EcusOperatorsHttpError(400, 'invalid_request', 'Khoảng ngày không hợp lệ.');
+  }
+  if (isYmd(from) && isYmd(to)) {
+    const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS) + 1;
+    if (days > MAX_SPLIT_RANGE_DAYS) {
+      throw new EcusOperatorsHttpError(400, 'invalid_request', 'Khoảng ngày tối đa 366 ngày.');
+    }
+  }
+  return { mst, from: isYmd(from) ? from : '', to: isYmd(to) ? to : '' };
 }
 
 export function createEcusMachinesService({
@@ -408,7 +508,12 @@ export function createEcusMachinesService({
       }
       const day = today();
       const since = addDays(day, -SUMMARY_DAYS);
-      const [summary, { owners }] = await Promise.all([store.readMstSummary(mst, since), store.readMachines()]);
+      const [summary, { owners }, byStaff, modes] = await Promise.all([
+        store.readMstSummary(mst, since),
+        store.readMachines(),
+        store.readMstByStaff(mst, since),
+        store.readMstModes(),
+      ]);
       const periods = toPeriods(owners);
       return {
         since,
@@ -418,7 +523,55 @@ export function createEcusMachinesService({
           staffName: ownerOn(periods, row.pc, day),
           declarations: row.declarations,
         })),
+        mode: modes.includes(mst) ? 'split' : 'assignee',
+        byStaff,
+        suggestSplit: splitSuggestion(byStaff) ?? { suggest: false, people: [] },
       };
+    },
+
+    async putMstMode(body: Record<string, unknown>, actor: string): Promise<'split' | 'assignee'> {
+      const mst = typeof body?.mst === 'string' ? body.mst.trim() : '';
+      const mode = body?.mode;
+      if (!mst || (mode !== 'split' && mode !== 'assignee')) {
+        throw new EcusOperatorsHttpError(400, 'invalid_request', 'Thiếu mã số thuế hoặc chế độ không hợp lệ.');
+      }
+      if (mode === 'split') {
+        await store.putMstMode(mst, actor, currentDate().toISOString());
+      } else {
+        await store.deleteMstMode(mst);
+      }
+      return mode;
+    },
+
+    async splitPreview(body: Record<string, unknown>) {
+      const plan = await planSplit(store, await readRoster(), parseSplitInput(body));
+      return {
+        willChange: plan.willChange.length,
+        skippedReviewed: plan.skippedReviewed,
+        skippedKeep: plan.skippedKeep,
+        skippedManual: plan.skippedManual,
+        skippedUnresolved: plan.skippedUnresolved,
+        alreadyOk: plan.alreadyOk,
+        sample: plan.willChange.slice(0, SETTLE_SAMPLE),
+      };
+    },
+
+    /** Tinh lai ke hoach chia; so to se doi khac so da xem truoc thi 409, khong ghi gi. */
+    async split(body: Record<string, unknown>, actor: string): Promise<number> {
+      const expected = body?.expectedWillChange;
+      if (typeof expected !== 'number' || !Number.isInteger(expected) || expected < 0) {
+        throw new EcusOperatorsHttpError(400, 'invalid_request', 'Thiếu số tờ đã xem trước.');
+      }
+      const plan = await planSplit(store, await readRoster(), parseSplitInput(body));
+      if (plan.willChange.length !== expected) {
+        throw new EcusOperatorsHttpError(409, 'preview_stale', PREVIEW_STALE_MESSAGE);
+      }
+      return store.applySettlement({
+        changes: plan.willChange,
+        actor,
+        now: currentDate().toISOString(),
+        eventType: 'operator_auto',
+      });
     },
 
     async refetch(body: Record<string, unknown>, actor: string): Promise<RecordRangeResult> {
