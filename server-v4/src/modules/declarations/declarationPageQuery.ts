@@ -29,6 +29,8 @@ const KNOWN_FLAGS = new Set([
   'unreviewed',
   'co',
   'duplicate',
+  'mismatch',
+  'pendingMachine',
 ]);
 
 const PAGE_SIZES = new Set([25, 50, 100, 200]);
@@ -284,6 +286,9 @@ function matchesQueryFilters(record: InMemoryRecord, query: ParsedPageQuery, ctx
         return false;
       }
     }
+    if (flag === 'mismatch' || flag === 'pendingMachine') {
+      return false;
+    }
   }
   return true;
 }
@@ -350,6 +355,8 @@ function stripOf(records: InMemoryRecord[], query: ParsedPageQuery, ctx: PageQue
     stale: inPeriod.filter((record) => isStaleRecord(record, ctx)).length,
     late: inPeriod.filter((record) => text(record, 'late_arrival_at') !== '').length,
     unreviewed: inPeriod.filter((record) => record.reviewed !== true).length,
+    mismatch: 0,
+    pendingMachine: 0,
   };
 }
 

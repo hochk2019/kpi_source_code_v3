@@ -181,7 +181,7 @@ describe('postgresDeclarationPageStore: readRowsByIds', () => {
 describe('postgresDeclarationPageStore: readStrip', () => {
   it('mot cau SELECT voi count FILTER cho tong va tung nhan', async () => {
     const pool = fakePool(() => ({
-      rows: [{ total: '9', nostaff: '1', noteam: '2', stale: '3', late: '0', unreviewed: '8' }],
+      rows: [{ total: '9', nostaff: '1', noteam: '2', stale: '3', late: '0', unreviewed: '8', mismatch: '4', pendingmachine: '2' }],
     }));
     const store = createPostgresDeclarationPageStore(pool);
     const strip = await store.readStrip({ from: '2026-11-01', to: '2026-11-30' }, CTX);
@@ -189,7 +189,7 @@ describe('postgresDeclarationPageStore: readStrip', () => {
     const call = pool.calls[0];
     expect(call.text).toContain('FILTER');
     expect(call.text).toContain('d.deleted_at IS NULL');
-    expect(strip).toEqual({ total: 9, noStaff: 1, noTeam: 2, stale: 3, late: 0, unreviewed: 8 });
+    expect(strip).toEqual({ total: 9, noStaff: 1, noTeam: 2, stale: 3, late: 0, unreviewed: 8, mismatch: 4, pendingMachine: 2 });
   });
 
   it('khong period: khong dieu kien ngay', async () => {
@@ -255,5 +255,125 @@ describe('postgresDeclarationPageStore: readKeys', () => {
     expect(call.text).toContain('LIMIT');
     expect(call.values).toContain(500);
     expect(call.text).toContain('d.branch_code');
+  });
+});
+
+describe('postgresDeclarationPageStore: co loc mismatch/pendingMachine (design 5.5)', () => {
+  it('co mismatch: WHERE co v.state = mismatch, moi truy van trang deu join view', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ flags: ['mismatch'] }), CTX);
+    expect(pool.calls.length).toBeGreaterThan(0);
+    for (const call of pool.calls) {
+      expect(call.text).toContain('declaration_operator_view');
+      expect(call.text).toContain("v.state = 'mismatch'");
+    }
+  });
+
+  it('co pendingMachine: WHERE co v.state = pending_machine', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ flags: ['pendingMachine'] }), CTX);
+    for (const call of pool.calls) {
+      expect(call.text).toContain("v.state = 'pending_machine'");
+    }
+  });
+
+  it('khong hai co: truy van trang KHONG join view (tranh tinh view cho moi dong)', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ flags: ['noStaff'] }), CTX);
+    for (const call of pool.calls) {
+      expect(call.text).not.toContain('declaration_operator_view');
+    }
+  });
+});
+
+describe('postgresDeclarationPageStore: operator tren dong (design 5.5)', () => {
+  const baseRow = {
+    declaration_id: 'a',
+    declaration_no: '111',
+    branch_code: 'HCM',
+    declared_at: '2026-11-01',
+  };
+
+  it('dong co facts: operator duoc map tu view + facts, SQL join ca hai', async () => {
+    const pool = fakePool(() => ({
+      rows: [
+        {
+          ...baseRow,
+          op_facts_no: '111',
+          op_state: 'mismatch',
+          op_actual_staff: 'Nguyễn Văn A',
+          op_transmit_pc: 'PC01',
+          op_transmit_source: 'official',
+          op_official_pc: 'PC01',
+          op_official_at: '2026-11-01T10:00:00',
+          op_provisional_pc: null,
+          op_provisional_at: null,
+          op_draft_pc: 'PC02',
+          op_draft_fields: 3,
+          op_is_import_xml: true,
+        },
+      ],
+    }));
+    const store = createPostgresDeclarationPageStore(pool);
+    const rows = await store.readRowsByIds(['a']);
+    expect(rows[0].operator).toEqual({
+      state: 'mismatch',
+      actualStaff: 'Nguyễn Văn A',
+      transmitPc: 'PC01',
+      transmitSource: 'official',
+      officialPc: 'PC01',
+      officialAt: '2026-11-01T10:00:00',
+      provisionalPc: '',
+      provisionalAt: '',
+      draftPc: 'PC02',
+      draftFields: 3,
+      isImportXml: true,
+    });
+    const sql = pool.calls[0].text;
+    expect(sql).toContain('LEFT JOIN declaration_operator_view v ON v.declaration_id = d.id');
+    expect(sql).toContain('LEFT JOIN declaration_operators f ON f.declaration_no = d.declaration_no');
+    expect(sql).toContain('v.state');
+  });
+
+  it('dong khong co facts: operator null', async () => {
+    const pool = fakePool(() => ({
+      rows: [
+        {
+          ...baseRow,
+          op_facts_no: null,
+          op_state: null,
+          op_actual_staff: null,
+          op_transmit_pc: null,
+          op_transmit_source: null,
+          op_official_pc: null,
+          op_official_at: null,
+          op_provisional_pc: null,
+          op_provisional_at: null,
+          op_draft_pc: null,
+          op_draft_fields: null,
+          op_is_import_xml: null,
+        },
+      ],
+    }));
+    const store = createPostgresDeclarationPageStore(pool);
+    const rows = await store.readRowsByIds(['a']);
+    expect(rows[0].operator).toBeNull();
+  });
+
+  it('strip: SQL join view va dem ca hai nhan', async () => {
+    const pool = fakePool(() => ({
+      rows: [{ total: '5', nostaff: '0', noteam: '0', stale: '0', late: '0', unreviewed: '5', mismatch: '2', pendingmachine: '1' }],
+    }));
+    const store = createPostgresDeclarationPageStore(pool);
+    const strip = await store.readStrip({ from: '2026-11-01', to: '2026-11-30' }, CTX);
+    expect(strip.mismatch).toBe(2);
+    expect(strip.pendingMachine).toBe(1);
+    const sql = pool.calls[0].text;
+    expect(sql).toContain('declaration_operator_view');
+    expect(sql).toContain("v.state = 'mismatch'");
+    expect(sql).toContain("v.state = 'pending_machine'");
   });
 });

@@ -168,7 +168,7 @@ function createScriptedPool() {
       // declaration_id' va 'count' long nhau, nen thu tu kiem phai di tu dac trung nhat:
       // strip co alias nostaff, rows canonical co license_codes — hai nhanh nay phai dung truoc.
       if (text.includes('AS nostaff')) {
-        return { rows: [{ total: '2', nostaff: '1', noteam: '1', stale: '0', late: '0', unreviewed: '2' }] };
+        return { rows: [{ total: '2', nostaff: '1', noteam: '1', stale: '0', late: '0', unreviewed: '2', mismatch: '0', pendingmachine: '0' }] };
       }
       if (text.includes('license_codes')) {
         return {
@@ -226,7 +226,7 @@ describe('GET /api/v4/declarations/page (design 3.3)', () => {
     expect(first).toHaveProperty('licenseReconcileState');
     expect(first.so_tk).toBe('30921000001');
     expect(first.cong_ty).toBe('Công ty Alpha');
-    expect(res.body.strip).toEqual({ total: 2, noStaff: 1, noTeam: 1, stale: 0, late: 0, unreviewed: 2 });
+    expect(res.body.strip).toEqual({ total: 2, noStaff: 1, noTeam: 1, stale: 0, late: 0, unreviewed: 2, mismatch: 0, pendingMachine: 0 });
     expect(res.body.options.staff).toContain('Đặng Thu Hà');
   });
 

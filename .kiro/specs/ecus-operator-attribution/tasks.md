@@ -154,7 +154,7 @@ print row counts before and after.
 
   - Verify: the two test files; `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`.
 
-- [ ] **B3 Synchronisation hooks and page-store reading** (R1.1 to R1.3, design 5.4, 5.5).
+- [x] **B3 Synchronisation hooks and page-store reading** (R1.1 to R1.3, design 5.4, 5.5).
   Difficulty MEDIUM.
   - Files: edit `declarationsImportService.ts`, `declarationsRoutes.ts`,
     `server-v4/src/app/build-v4-app.ts`, `declarations/ecusAutoSyncService.ts` (amendment T18:

@@ -106,7 +106,8 @@ function decorateRow(row: Record<string, unknown>, ctx: PageQueryContext, duplic
     }),
     late: lateArrivalAt !== '',
     duplicate: duplicateNumbers.has(textOf(row, 'so_tk')),
-    operator: null,
+    // Kho PostgreSQL gan san operator tu view (design 5.5); ban song sinh trong bo nho khong co -> null.
+    operator: row.operator ?? null,
   };
 }
 

@@ -23,6 +23,7 @@ import {
 } from './declarationsImportPreviewPayload.js';
 import { buildImportUpdateSummary, type ImportUpdateDetail } from './declarationsImportUpdates.js';
 import { DeclarationsHttpError } from './declarationsService.js';
+import type { RecordRangeResult } from '../ecus-operators/ecusOperatorsService.js';
 import type { ReconcileSummary } from './licenseReconcileService.js';
 import type {
   DeclarationActor,
@@ -113,6 +114,8 @@ export type DeclarationsImportCommitResponse = {
   mstRegistration: MstRegistrationSummary;
   /** Tổng kết đối chiếu giấy phép sau commit; null khi máy chủ không nối phần này. */
   licenseReconcile?: ReconcileSummary | null;
+  /** Tổng kết ghi nhận máy truyền từ ECUS sau commit (design 5.4); null khi commit mang rawRows hoặc máy chủ không nối phần này. */
+  operators?: RecordRangeResult | null;
   /** Chi tiết tờ khai đã có bị cập nhật (task 14.3); danh sách job chỉ giữ `updatesCount`. */
   updates?: ImportUpdateDetail[];
   updatesCount?: number;
@@ -209,6 +212,9 @@ export class DeclarationsImportService {
     private readonly mstDiscovery?: MstDiscoveryPort,
     private readonly licenseRules?: ImportLicenseRulesLookup,
     private readonly licenseReconcile?: ImportLicenseReconcilePort,
+    private readonly operators?: {
+      recordRange(range: DeclarationImportRange, actor: string): Promise<RecordRangeResult>;
+    },
   ) {}
 
   async previewEcusImport(
@@ -290,6 +296,11 @@ export class DeclarationsImportService {
       entries: plan.commitEntries,
       actor: commitActor,
     });
+    // design 5.4: commit lay tu ECUS (khong mang rawRows) thi ghi nhan may truyen; loi cua
+    // recordRange khong bao gio lam hong commit vi service tu nuot loi ben trong.
+    const operators = !Array.isArray(payload.rawRows) && this.operators
+      ? await this.operators.recordRange(source.range, commitActor)
+      : null;
 
     return {
       fetched: fetchedTotal,
@@ -303,6 +314,7 @@ export class DeclarationsImportService {
       range: source.range,
       mstRegistration,
       licenseReconcile,
+      operators,
       ...buildImportUpdateSummary(plan.commitEntries),
     };
   }

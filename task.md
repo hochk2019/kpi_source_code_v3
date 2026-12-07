@@ -1,12 +1,12 @@
 ## Handoff
 
 Active slice: THUC THI spec dot 2 ecus-operator-attribution (epic cng-ubvz) — Lan da dan prompt 1. Dang lam theo Order trong .kiro/specs/ecus-operator-attribution/tasks.md, den het E1 thi DUNG (E2/E3 cho model nghiem thu khac).
--- Bead: cng-ubvz (epic); bead con tung task: cng-ubvz.2 A1 da dong.
-Done: A1 commit 08367fa; A2 commit 8633e00; B1 commit 1dba6a5. B2 XONG, CHUA COMMIT, CHUA BEAD: postgresEcusOperatorsStore.ts (upsertFacts unnest ON CONFLICT, ensureMachines ON CONFLICT DO NOTHING) + ecusOperatorsService.ts (mapOperatorRow(s) dedupe official_pc roi official_at, splitRangeSteps 7 ngay, recordRange khong bao gio throw, failed='Chưa lấy được thông tin máy từ ECUS: ...'). Domain import qua createRequire RELATIVE '../../../../packages/domain/src/operatorRules.js' — depth src==dist (proven boi sqlBridge pattern). Test: import TS bang duoi .ts truc tiep trong test file.
-Verify: 15/15 test 2 file moi xanh; typecheck:server-v4 exit 0; lint:server-v4 exit 0 (sach).
-Risk: khong co.
-Decision: khong can them @kpi/domain vao package.json — relative createRequire du proven. upsertFacts tra rowCount.
-Next: B2 con sổ sách: bead cng-ubvz.x create+close, tick [x] B2 tasks.md, ghi progress.md, bd:check, commit (add chi file B2). Sau do B3 — hook dong bo + page store doc view + 2 co loc. Doc ky design 5.4-5.5 + task B3. LUON doc lai task.md nay sau compaction.
+-- Bead: cng-ubvz (epic); bead con: .2 A1, .3 A2, .4 B1, .5 B2 da dong; .6 B3 dang mo.
+Done: A1 commit 08367fa; A2 commit 8633e00; B1 commit 1dba6a5; B2 commit f65b31a. B3 code+test XONG, CHUA COMMIT: hook recordRange trong commitEcusImport (chi khi payload khong mang rawRows, tham so thu 8 cua DeclarationsImportService, wire o declarationsRoutes chi khi pool + runner co fetchOperators); page store postgres join declaration_operator_view + declaration_operators chi khi co mismatch/pendingMachine (pageFromClause), rows SQL luon join de map operator, strip dem them 2 nhan; query parser them 2 co KNOWN_FLAGS + trong bo nho match nothing + strip zeros; page service decorateRow giu row.operator. Test moi: ecusOperatorsSyncHook.test.js 5/5 (gom commit job hinh thuc auto-sync qua jobService that — can jobStore in-memory vi runCommitJob thoat som neu store null); page store +query mo rong 61/61; regression expectation strip+response operators cap nhat dung thiet ke (declarationPageRoutes, postgresDeclarationsRoute 23/23).
+Verify: typecheck:server-v4 exit 0. DANG CHO: test:safe:server lan 2 (nen) roi build:server-v4 + restart API + node .cutover/accept-b3-operator-page.mjs.
+Risk: patch SQL bang .replace() da ra soat tay — ca 3 chuoi deu khop canonical SQL.
+Decision: khong can sua ecusAutoSyncService.ts — hook trong commitEcusImport bao tron window/backfill commit vi job khong bao gio mang rawRows (T18).
+Next: (1) test:safe:server xanh -> build server -> restart API he thu (pwsh .cutover/start-api.ps1 nen) -> chay accept-b3 -> (2) so sach: dong bead cng-ubvz.6, tick [x] B3 tasks.md, ghi progress.md, bd:check, commit (add chi file B3, msg .cutover/b3-commit-msg.tmp.txt) -> (3) sang C1 Module machines API — doc design 5.1-5.3 + task C1. LUON doc lai task.md nay sau compaction.
 Du lieu v3: E:\GPT\kpi_source_code_v3\server\data (cho cng-e8ot, SAU).
 Luat: khong goi dong bo ECUS, khong bat auto-sync tren he thu; khong push; khong sửa migration 001-021; moi task mot commit cuc bo.
 

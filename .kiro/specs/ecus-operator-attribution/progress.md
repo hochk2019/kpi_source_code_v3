@@ -3,6 +3,49 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task B3: synchronisation hooks + page-store reading
+
+- Done: `declarationsImportService.ts` — optional eighth constructor port `operators`; inside
+  `commitEcusImport` only, after the other after-commit steps and only when the payload did not
+  carry `rawRows`, `operators.recordRange(source.range, commitActor)` runs and its result rides
+  the commit response as `operators` (`null` otherwise). Because auto-sync window and backfill
+  commits reach `commitEcusImport` through `jobService.createCommitJobAndWait` and never carry
+  `rawRows`, the one hook covers wizard, window and backfill commits — no separate hook inside
+  `ecusAutoSyncService.ts` was needed (T18 satisfied structurally; `recordRange` never throws, so
+  the commit cannot fail from it). `declarationsRoutes.ts` wires the port in PostgreSQL mode
+  only, with `createPostgresEcusOperatorsStore({ pool })` and the first runner that really has
+  `fetchOperators`. `declarationPageQuery.ts` — `mismatch`/`pendingMachine` join `KNOWN_FLAGS`,
+  match nothing in memory, strip gains both zeros. `declarationPageService.ts` — `decorateRow`
+  keeps `row.operator` instead of overwriting it with `null`.
+  `postgresDeclarationPageStore.ts` — page count/id/keys queries `LEFT JOIN
+  declaration_operator_view` (direct `v.state = ...` filter, the shape A0 measured fastest) only
+  when one of the two flags is active, via `pageFromClause(query)`; the rows-by-ids query always
+  joins the view plus `declaration_operators` and maps `row.operator` (null without facts); the
+  strip query joins the view and counts both flags. Tests: new
+  `tests/server-v4/ecusOperatorsSyncHook.test.js` (5: ECUS commit records once with the source
+  range and returns `operators`; `rawRows` commit neither calls nor returns; unwired port stays
+  null; a failed recordRange cannot hurt the commit; a job-service commit in the auto-sync shape
+  records — with a minimal in-memory job store because `runCommitJob` exits early when the store
+  reads nothing). Extended `postgresDeclarationPageStore.test.js` (flag SQL shape, conditional
+  join, operator mapping with/without facts, strip counts) and `declarationPageQuery.test.js`
+  (parse + in-memory twin). Existing expectations in `declarationPageRoutes.test.js` and
+  `postgresDeclarationsRoute.test.js` were updated for the two intentional shape additions the
+  design mandates (strip keys, `operators` in the commit response).
+- Verify: edited files — hook 5/5, page store 25/25, query 36/36, routes regression pair 23/23.
+  `pnpm test:safe:server` PASS — 185 files / 2079 passed / 1 skipped.
+  `tsc -p tsconfig.server-v4.json --noEmit` exit 0. `eslint server-v4` exit 0.
+- Acceptance on the test stack (`node .cutover/accept-b3-operator-page.mjs`, all PASS):
+  `GET /api/v4/declarations/page?month=2026-11&pageSize=1` rows carry the `operator` key; one
+  SQL-inserted facts row (`PC-B3TEST`) surfaced end-to-end as
+  `operator: { state: 'pending_machine', transmitPc: 'PC-B3TEST', ... }`; both flag filters
+  answer 200 on real PostgreSQL; the strip counted `pendingMachine: 1` while the row existed;
+  the facts row was deleted afterwards and declarations counted 375 before and after.
+- Decisions taken: `ecusAutoSyncService.ts` needed no edit — verified the auto-sync payload
+  never carries `rawRows` (`createCommitJobAndWait` normalises it away) so the single commit
+  hook covers it. Acceptance script reads `month=2026-11` because the test data lives in
+  November; the literal `pageSize=1` Done-when is checked on the same request. Facts table
+  columns are `NOT NULL DEFAULT ''` — the acceptance INSERT mirrors that shape.
+
 ## 2026-12-07 - Task B2: store upsertFacts/ensureMachines + service recordRange
 
 - Done: `server-v4/src/modules/ecus-operators/postgresEcusOperatorsStore.ts` new — `upsertFacts`

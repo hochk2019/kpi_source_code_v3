@@ -323,3 +323,26 @@ describe('escapeLike', () => {
     expect(escapeLike('50%_a\\')).toBe('50\\%\\_a\\\\');
   });
 });
+
+describe('co mismatch/pendingMachine — ban song sinh trong bo nho (design 5.5)', () => {
+  it('parse giu ca hai co moi', () => {
+    const q = parsePageQuery({ flags: 'mismatch,pendingMachine' }, TODAY);
+    expect(q.flags).toEqual(['mismatch', 'pendingMachine']);
+  });
+
+  it('trong bo nho khong co du lieu may: hai co khong khop dong nao', () => {
+    const q = { ...parsePageQuery({ range: 'all' }, TODAY), flags: ['mismatch'] };
+    const result = selectPageInMemory(fixture(), q, CTX);
+    expect(result.total).toBe(0);
+    const q2 = { ...parsePageQuery({ range: 'all' }, TODAY), flags: ['pendingMachine'] };
+    const result2 = selectPageInMemory(fixture(), q2, CTX);
+    expect(result2.total).toBe(0);
+  });
+
+  it('strip trong bo nho co hai nhan moi deu bang 0', () => {
+    const q = parsePageQuery({ range: 'all' }, TODAY);
+    const result = selectPageInMemory(fixture(), q, CTX);
+    expect(result.strip.mismatch).toBe(0);
+    expect(result.strip.pendingMachine).toBe(0);
+  });
+});

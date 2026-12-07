@@ -20,6 +20,8 @@ import {
   fileImportPreviewBodySchema,
 } from './declarationsFileImportService.js';
 import { DeclarationsImportService } from './declarationsImportService.js';
+import { createEcusOperatorsService } from '../ecus-operators/ecusOperatorsService.js';
+import { createPostgresEcusOperatorsStore } from '../ecus-operators/postgresEcusOperatorsStore.js';
 import { DeclarationsImportJobService } from './declarationsImportJobService.js';
 import { DeclarationsImportJobsController } from './declarationsImportJobsController.js';
 import { DeclarationsLifecycleController } from './declarationsLifecycleController.js';
@@ -198,6 +200,16 @@ export function buildDeclarationsRouter(
     options.licenseReconcileStore && options.kpiRulesReader
       ? new LicenseReconcileService(options.licenseReconcileStore, createImportLicenseRules(options.kpiRulesReader))
       : undefined;
+  // design 5.4: ghi nhan may truyen tu ECUS sau moi commit lay tu ECUS — chi che do PostgreSQL,
+  // va chi khi runner that su co fetchOperators (runner gia trong test co the thieu).
+  const operatorsRunner = (options.coDiscrepancyRunner ?? ecusFetchRunner) as Partial<CoDiscrepancyRunner>;
+  const operatorsService =
+    options.pool && typeof operatorsRunner.fetchOperators === 'function'
+      ? createEcusOperatorsService({
+          store: createPostgresEcusOperatorsStore({ pool: options.pool }),
+          runner: operatorsRunner as CoDiscrepancyRunner,
+        })
+      : undefined;
   const importService = new DeclarationsImportService(
     repository,
     store,
@@ -206,6 +218,7 @@ export function buildDeclarationsRouter(
     mstDiscovery,
     importLicenseRules,
     licenseReconcileService,
+    operatorsService,
   );
   const importJobService = new DeclarationsImportJobService(importService, options.jobStore, options.activityLogStore);
   // Dong bo ECUS tu dong (design 6.5): chi co khi pool PostgreSQL hien dien; runner ECUS that khong bao gio

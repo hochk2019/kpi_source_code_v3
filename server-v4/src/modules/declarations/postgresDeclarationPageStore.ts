@@ -120,10 +120,22 @@ function buildPageWhere(query: ParsedPageQuery, ctx: PageQueryContext): BuiltWhe
       conditions.push(
         "d.declaration_no IN (SELECT declaration_no FROM declarations WHERE deleted_at IS NULL AND declaration_no <> '' GROUP BY declaration_no HAVING count(*) > 1)",
       );
+    } else if (flag === 'mismatch') {
+      conditions.push(`v.state = 'mismatch'`);
+    } else if (flag === 'pendingMachine') {
+      conditions.push(`v.state = 'pending_machine'`);
     }
   }
 
   return { text: `WHERE ${conditions.join(' AND ')}`, values };
+}
+
+// Join view mot-mot chi khi truy van dung toi cot cua no (co mismatch/pendingMachine); tranh
+// tinh view cho moi dong o cac truy van thuong (design 5.5 + phep do A0).
+function pageFromClause(query: ParsedPageQuery): string {
+  return query.flags.includes('mismatch') || query.flags.includes('pendingMachine')
+    ? 'declarations d LEFT JOIN declaration_operator_view v ON v.declaration_id = d.id'
+    : 'declarations d';
 }
 
 // Thu tu sap xep: khoa chinh theo lua chon, tie-break luon ket thuc bang ngay giam dan,
@@ -170,8 +182,25 @@ function buildOrderBy(sort: string): string {
 // (design 3.3 muc 2: dong da xoa mem van doc duoc khi id cua no duoc yeu cau).
 const READ_PAGE_ROWS_BY_IDS_SQL = READ_CANONICAL_DECLARATION_ROWS_SQL.replace(
   'license_reconciled_at FROM declarations d',
-  'license_reconciled_at, d.late_arrival_at::text AS late_arrival_at, d.created_at::text AS created_at, d.deleted_at::text AS deleted_at FROM declarations d',
-).replace('WHERE d.deleted_at IS NULL', 'WHERE d.id = ANY($1::text[])');
+  'license_reconciled_at, d.late_arrival_at::text AS late_arrival_at, d.created_at::text AS created_at, d.deleted_at::text AS deleted_at, ' +
+    'v.state AS op_state, v.actual_staff AS op_actual_staff, v.transmit_pc AS op_transmit_pc, v.transmit_source AS op_transmit_source, ' +
+    'f.declaration_no AS op_facts_no, f.official_pc AS op_official_pc, f.official_at AS op_official_at, ' +
+    'f.provisional_pc AS op_provisional_pc, f.provisional_at AS op_provisional_at, ' +
+    'f.draft_pc AS op_draft_pc, f.draft_fields AS op_draft_fields, f.is_import_xml AS op_is_import_xml ' +
+    'FROM declarations d',
+)
+  .replace(
+    'WHERE d.deleted_at IS NULL',
+    'LEFT JOIN declaration_operator_view v ON v.declaration_id = d.id ' +
+      'LEFT JOIN declaration_operators f ON f.declaration_no = d.declaration_no ' +
+      'WHERE d.id = ANY($1::text[])',
+  )
+  .replace(
+    'd.license_reconciled_at ORDER BY',
+    'd.license_reconciled_at, v.state, v.actual_staff, v.transmit_pc, v.transmit_source, ' +
+      'f.declaration_no, f.official_pc, f.official_at, f.provisional_pc, f.provisional_at, ' +
+      'f.draft_pc, f.draft_fields, f.is_import_xml ORDER BY',
+  );
 
 function asCount(value: unknown): number {
   const parsed = Number(value);
@@ -184,7 +213,16 @@ export type DeclarationPageStore = {
   readStrip(
     period: { from: string; to: string } | null,
     ctx: PageQueryContext,
-  ): Promise<{ total: number; noStaff: number; noTeam: number; stale: number; late: number; unreviewed: number }>;
+  ): Promise<{
+    total: number;
+    noStaff: number;
+    noTeam: number;
+    stale: number;
+    late: number;
+    unreviewed: number;
+    mismatch: number;
+    pendingMachine: number;
+  }>;
   readOptions(period: { from: string; to: string } | null): Promise<{ staff: string[]; teams: string[]; types: string[] }>;
   readDuplicateNumbers(numbers: string[]): Promise<string[]>;
   readKeys(query: ParsedPageQuery, ctx: PageQueryContext): Promise<string[]>;
@@ -197,7 +235,7 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
     async readPageIds(query, ctx) {
       const where = buildPageWhere(query, ctx);
       const countResult = await pool.query<{ total: unknown }>(
-        `SELECT count(*) AS total FROM declarations d ${where.text}`,
+        `SELECT count(*) AS total FROM ${pageFromClause(query)} ${where.text}`,
         where.values,
       );
       const total = asCount(countResult.rows?.[0]?.total);
@@ -206,7 +244,7 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
       const limitParam = where.values.length + 1;
       const offsetParam = where.values.length + 2;
       const idResult = await pool.query<{ id: unknown }>(
-        `SELECT d.id::text AS id FROM declarations d ${where.text} ${buildOrderBy(query.sort)} ` +
+        `SELECT d.id::text AS id FROM ${pageFromClause(query)} ${where.text} ${buildOrderBy(query.sort)} ` +
           `LIMIT $${limitParam} OFFSET $${offsetParam}`,
         [...where.values, query.pageSize, (page - 1) * query.pageSize],
       );
@@ -254,11 +292,28 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
             deleted_at?: unknown;
           };
           const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+          const op = row as Record<string, unknown>;
+          const draftFields = Number(op.op_draft_fields);
           ordered.push({
             ...buildCanonicalDeclaration(row),
             late_arrival_at: text(audit.late_arrival_at),
             created_at: text(audit.created_at),
             deleted_at: text(audit.deleted_at),
+            operator: text(op.op_facts_no)
+              ? {
+                  state: text(op.op_state),
+                  actualStaff: text(op.op_actual_staff),
+                  transmitPc: text(op.op_transmit_pc),
+                  transmitSource: text(op.op_transmit_source),
+                  officialPc: text(op.op_official_pc),
+                  officialAt: text(op.op_official_at),
+                  provisionalPc: text(op.op_provisional_pc),
+                  provisionalAt: text(op.op_provisional_at),
+                  draftPc: text(op.op_draft_pc),
+                  draftFields: Number.isFinite(draftFields) ? draftFields : 0,
+                  isImportXml: op.op_is_import_xml === true,
+                }
+              : null,
           });
         }
       }
@@ -282,8 +337,11 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
         `count(*) FILTER (WHERE ${emptyWhenBlank('d.team_name_snapshot')}) AS noteam, ` +
         `count(*) FILTER (WHERE ${stale}) AS stale, ` +
         'count(*) FILTER (WHERE d.late_arrival_at IS NOT NULL) AS late, ' +
-        'count(*) FILTER (WHERE d.reviewed IS NOT TRUE) AS unreviewed ' +
-        `FROM declarations d WHERE ${conditions.join(' AND ')}`;
+        'count(*) FILTER (WHERE d.reviewed IS NOT TRUE) AS unreviewed, ' +
+        `count(*) FILTER (WHERE v.state = 'mismatch') AS mismatch, ` +
+        `count(*) FILTER (WHERE v.state = 'pending_machine') AS pendingmachine ` +
+        'FROM declarations d LEFT JOIN declaration_operator_view v ON v.declaration_id = d.id ' +
+        `WHERE ${conditions.join(' AND ')}`;
       const result = await pool.query<Record<string, unknown>>(sql, values);
       const row = result.rows?.[0] ?? {};
       return {
@@ -293,6 +351,8 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
         stale: asCount(row.stale),
         late: asCount(row.late),
         unreviewed: asCount(row.unreviewed),
+        mismatch: asCount(row.mismatch),
+        pendingMachine: asCount(row.pendingmachine),
       };
     },
 
@@ -339,7 +399,7 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
       const limitParam = where.values.length + 1;
       const result = await pool.query<{ declaration_no: unknown; branch_code: unknown }>(
         "SELECT COALESCE(d.declaration_no, '') AS declaration_no, COALESCE(d.branch_code, '') AS branch_code " +
-          `FROM declarations d ${where.text} ${buildOrderBy(query.sort)} LIMIT $${limitParam}`,
+          `FROM ${pageFromClause(query)} ${where.text} ${buildOrderBy(query.sort)} LIMIT $${limitParam}`,
         [...where.values, KEYS_CAP],
       );
       if (!Array.isArray(result.rows)) {
