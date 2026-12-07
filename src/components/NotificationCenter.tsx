@@ -15,6 +15,8 @@ import {
 import { subscribeCommand } from '@/lib/commandBus.js';
 
 import { usePointSlipInbox } from '@/components/point-slips/usePointSlipInbox.js';
+import { useSyncInbox } from '@/components/declarations/useSyncInbox.js';
+import { SYNC_BELL } from '@/components/declarations/declarationsCopy.js';
 
 import { BELL, fillCopy } from '@/components/point-slips/pointSlipsCopy.js';
 
@@ -101,6 +103,7 @@ export default function NotificationCenter({ className }: NotificationCenterProp
   // Block Điểm cộng trừ (design 5.9): hộp thư phiếu chờ duyệt / phiếu của mình bị từ chối.
   // Hook tự lo đăng nhập, nhịp 60 s và nuốt lỗi; ở đây chỉ đọc pending/rejected/count.
   const pointSlipInbox = usePointSlipInbox();
+  const syncInbox = useSyncInbox();
 
 
 
@@ -240,7 +243,8 @@ export default function NotificationCenter({ className }: NotificationCenterProp
 
   const pointSlipCount = Number(pointSlipInbox?.count) || 0;
 
-  const badgeCount = unreadCount + pointSlipCount;
+  const syncCount = Number(syncInbox?.count) || 0;
+  const badgeCount = unreadCount + pointSlipCount + syncCount;
 
   // Mỗi phiếu chờ duyệt (người duyệt) hoặc phiếu của mình bị từ chối (người tạo) một dòng,
   // câu copy 6.8; link "Mở phiếu" là <a> thường — shell resolve tab từ URL khi điều hướng.
@@ -434,6 +438,45 @@ export default function NotificationCenter({ className }: NotificationCenterProp
                 </a>
 
               ) : null}
+
+            </div>
+
+          ) : null}
+
+          {syncCount > 0 ? (
+
+            <div className="border-b border-ds-border-subtle px-3 py-2" data-testid="sync-bell-block">
+
+              <h3 className="text-sm font-semibold text-ds-text-primary">{SYNC_BELL.blockTitle}</h3>
+
+              <ul className="mt-1.5 flex flex-col gap-1.5">
+
+                {(Array.isArray(syncInbox?.items) ? syncInbox.items : []).map((item, index) => (
+                  <li key={`${item?.kind ?? 'sync'}-${index}`} className="text-xs leading-relaxed text-ds-text-secondary">
+
+                    <span>{item?.text ?? ''}</span>{' '}
+
+                    <a
+                      href={item?.kind === 'late_arrivals' ? SYNC_BELL.lateHref : SYNC_BELL.settingsHref}
+                      className="font-medium text-ds-accent hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+                    >
+                      {item?.kind === 'late_arrivals' ? SYNC_BELL.viewLate : SYNC_BELL.openSettings}
+                    </a>{' '}
+
+                    <button
+                      type="button"
+                      className="font-medium text-ds-accent hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+                      onClick={() => {
+                        void syncInbox.ack(item?.kind);
+                      }}
+                    >
+                      {SYNC_BELL.ack}
+                    </button>
+
+                  </li>
+                ))}
+
+              </ul>
 
             </div>
 

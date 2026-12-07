@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const { fetchNotificationHistory, inboxState } = vi.hoisted(() => ({
+const { fetchNotificationHistory, inboxState, syncInboxState } = vi.hoisted(() => ({
   fetchNotificationHistory: vi.fn(),
   inboxState: { value: { pending: [], rejected: [], count: 0 } },
+  syncInboxState: { value: { items: [], count: 0, ack: vi.fn() } },
 }));
 
 let streamHandler = () => {};
@@ -23,6 +24,10 @@ vi.mock('@/components/point-slips/usePointSlipInbox.js', () => ({
   usePointSlipInbox: () => inboxState.value,
 }));
 
+vi.mock('@/components/declarations/useSyncInbox.js', () => ({
+  useSyncInbox: () => syncInboxState.value,
+}));
+
 vi.mock('@/lib/commandBus.js', () => ({
   subscribeCommand: () => () => {},
 }));
@@ -37,6 +42,7 @@ describe('NotificationCenter', () => {
   beforeEach(() => {
     streamHandler = () => {};
     inboxState.value = { pending: [], rejected: [], count: 0 };
+    syncInboxState.value = { items: [], count: 0, ack: vi.fn() };
     fetchNotificationHistory.mockReset();
     fetchNotificationHistory.mockResolvedValue([
       {
@@ -112,6 +118,7 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
   beforeEach(() => {
     streamHandler = () => {};
     inboxState.value = { pending: [], rejected: [], count: 0 };
+    syncInboxState.value = { items: [], count: 0, ack: vi.fn() };
     fetchNotificationHistory.mockReset();
     fetchNotificationHistory.mockResolvedValue([]);
   });
@@ -237,5 +244,61 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     await screen.findByText('Điểm cộng trừ');
     expect(screen.getAllByRole('link', { name: 'Mở phiếu' })).toHaveLength(5);
     expect(screen.queryByRole('link', { name: /Xem tất cả/ })).toBeNull();
+  });
+
+  it('sync inbox: count cộng vào badge kể cả khi không có sự kiện chưa đọc', async () => {
+    syncInboxState.value = {
+      items: [
+        { kind: 'late_arrivals', text: 'Đã bổ sung 14 tờ khai về muộn: tháng 10/2026 (12 tờ).', at: '2026-12-06T10:30:00+07:00' },
+        { kind: 'sync_failed', text: 'Đồng bộ ECUS lỗi 2 lần liên tiếp. Mất kết nối.', at: '2026-12-06T09:00:00+07:00' },
+      ],
+      count: 2,
+      ack: vi.fn(),
+    };
+    render(<NotificationCenter />);
+
+    await waitFor(() => {
+      expect(getUnreadBadge()).not.toBeNull();
+      expect(getUnreadBadge()).toHaveTextContent('2');
+    });
+  });
+
+  it('block Đồng bộ tờ khai: text, link đúng href theo kind, Đã xem gọi ack đúng kind', async () => {
+    const user = userEvent.setup();
+    const ack = vi.fn();
+    syncInboxState.value = {
+      items: [
+        { kind: 'late_arrivals', text: 'Đã bổ sung 14 tờ khai về muộn: tháng 10/2026 (12 tờ).', at: '2026-12-06T10:30:00+07:00' },
+        { kind: 'sync_failed', text: 'Đồng bộ ECUS lỗi 2 lần liên tiếp. Mất kết nối.', at: '2026-12-06T09:00:00+07:00' },
+      ],
+      count: 2,
+      ack,
+    };
+    render(<NotificationCenter />);
+
+    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+
+    expect(await screen.findByText('Đồng bộ tờ khai')).toBeInTheDocument();
+    expect(screen.getByText(/Đã bổ sung 14 tờ khai về muộn/)).toBeInTheDocument();
+    expect(screen.getByText(/Đồng bộ ECUS lỗi 2 lần liên tiếp/)).toBeInTheDocument();
+
+    const lateLink = screen.getByRole('link', { name: 'Xem tờ khai về muộn' });
+    expect(lateLink.getAttribute('href')).toBe('?tab=import&importTab=list&range=all&flags=late');
+    const settingsLink = screen.getByRole('link', { name: 'Mở Cấu hình nguồn' });
+    expect(settingsLink.getAttribute('href')).toBe('?tab=import&importTab=settings');
+
+    const ackButtons = screen.getAllByRole('button', { name: 'Đã xem' });
+    expect(ackButtons).toHaveLength(2);
+    await user.click(ackButtons[0]);
+    expect(ack).toHaveBeenCalledWith('late_arrivals');
+  });
+
+  it('sync inbox count 0: không hiện block Đồng bộ tờ khai', async () => {
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+    expect(await screen.findByRole('button', { name: 'Đánh dấu tất cả đã đọc' })).toBeInTheDocument();
+    expect(screen.queryByTestId('sync-bell-block')).toBeNull();
   });
 });

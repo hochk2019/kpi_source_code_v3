@@ -219,3 +219,13 @@ export const SYNC = {
   runBusy: "Đang có một lượt đồng bộ chạy. Chờ lượt này xong rồi thử lại.",
   unresolved: "<n> tờ khai có trong ECUS nhưng không lấy được: <list>.",
 };
+
+// block "Đồng bộ tờ khai" trong chuông thông báo (design 7.7 bullet 3)
+export const SYNC_BELL = {
+  blockTitle: "Đồng bộ tờ khai",
+  viewLate: "Xem tờ khai về muộn",
+  openSettings: "Mở Cấu hình nguồn",
+  ack: "Đã xem",
+  lateHref: "?tab=import&importTab=list&range=all&flags=late",
+  settingsHref: "?tab=import&importTab=settings",
+};

@@ -632,3 +632,14 @@ dai ly/giay phep, lich su thay doi, cac nut ra soat/xoa/khoi phuc (R5.1-5.3, R5.
 - Nút Đồng bộ ngay: chỉ khi access.canSyncEcus; disabled khi running; ẩn khi unsupported; 409 → toast câu bận (err.message từ server).
 - tests/declarationsSyncStatus.test.jsx: 13/13 xanh; hồi quy 66/66 xanh (5 file); typecheck+lint exit 0.
 - Còn lại của C7: lát 2 form settings (9 trường auto theo 6.1), lát 3 useSyncInbox + NotificationCenter — xem .cutover/c7-plan.md.
+
+
+## 2026-12-08 — C7 lát 3: useSyncInbox + NotificationCenter
+
+- Mới: src/components/declarations/useSyncInbox.js — cùng nhịp usePointSlipInbox (chỉ khi đăng nhập, mount + 60s visible + event kpi:declarations-sync-changed); ack(kind) POST rồi ẩn item cùng kind khỏi state.
+- declarationsApi: thêm getSyncInbox/ackSyncInbox; copy SYNC_BELL trong declarationsCopy.
+- NotificationCenter: badgeCount += syncCount; block "Đồng bộ tờ khai" (data-testid sync-bell-block) — mỗi item text + link theo kind (late_arrivals → ?tab=import&importTab=list&range=all&flags=late; sync_failed → ?tab=import&importTab=settings) + nút "Đã xem" gọi ack.
+- Bài học test: tests/notificationCenter.test.jsx có 2 describe ANH EM (không lồng nhau), mỗi describe một beforeEach riêng — state mock phải reset ở cả hai, nếu không rò rỉ giữa các test (đã sửa).
+- tests/useSyncInbox.test.jsx 6/6; notificationCenter 12/12; hồi quy 57/57; typecheck+lint exit 0.
+- Quyết định: review protocol (chụp ảnh so mockup) làm MỘT LẦN khi C7 hoàn chỉnh cả 3 lát, vì status line + chuông + form cùng nằm trong một màn hình liền mạch.
+- Còn lại của C7: lát 2 form settings (9 trường auto theo 6.1) — lát lớn nhất, xem .cutover/c7-plan.md.

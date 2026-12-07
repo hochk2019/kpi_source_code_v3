@@ -85,5 +85,13 @@ export function createDeclarationsApi({ request = requestV4Json } = {}) {
     runSync() {
       return request("POST", `${BASE}/sync/run`);
     },
+    /** Hộp thư đồng bộ của chuông (design 7.7 bullet 3). */
+    getSyncInbox() {
+      return get(`${BASE}/sync/inbox`);
+    },
+    /** Đánh dấu đã xem một loại thông báo đồng bộ. */
+    ackSyncInbox(kind) {
+      return request("POST", `${BASE}/sync/inbox/ack`, { kind });
+    },
   };
 }
