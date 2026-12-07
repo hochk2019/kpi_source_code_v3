@@ -3,6 +3,82 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task E1: API acceptance on the test stack
+
+- Script: `.cutover/accept-ecus-operators-api.mjs` (repeatable, self-cleaning; never calls ECUS/sync/refetch).
+- Deviations from the letter of the task, both forced by reality and faithful to its intent:
+  1. Test declaration numbers are 11-digit (`99900000021`..`99900000028`) instead of the written
+     12-digit `999000000021`.. — the file-import pipeline truncates numbers to 11 digits, so the
+     written numbers all collapse onto one declaration (`99900000002`). Same intent: distinct declarations.
+  2. The flags checks assert filter correctness (every returned row has the filtered state and the
+     test rows are present) instead of 'exactly one row' — the current month now holds real mismatch
+     rows from actual usage, so a one-row total is impossible. The pendingMachine check did return
+     exactly one row anyway.
+  3. Phase e un-reviews `...022` before `clear` — `clear` is intentionally blocked on reviewed rows
+     (settlePlan skips every choice), so the written order cannot run as literally written.
+- Covered: setup counts/commit/auto-assign; machines GET/PUT/overlap-409/guest-200/guest-401;
+  page states match/mismatch(+actualStaff)/external/pending_machine/shared_only + both flags;
+  settlement preview/409/apply/event/settled_actual/re-apply skippedOperatorDecision/clear/keep/
+  reviewed guard; owner-by-date pending_machine; split mode on/mst-modes/preview/apply/reviewed
+  skip/auto_split states/operator_auto events/mode off; cleanup counts equal.
+- Ran three times, all PASS, counts before == after each run. Output of the last run:
+
+```
+counts a: {"declarations":389,"declaration_operators":483,"declaration_operator_decisions":6,"ecus_machines":32,"ecus_machine_owners":10,"declaration_events":1637,"mst_assignments":120}
+PASS a.counts doc duoc 7 bang
+PASS a.roster co it nhat 3 nguoi ΓÇö n=21
+PASS a.gan MST1+MST2 cho P1 ΓÇö 200/200
+PASS a.preview 8 dong hop le ΓÇö {"received":8,"toInsert":8,"toUpdate":0,"unchanged":0,"reviewLocked":0,"invalid":0,"filteredByTaxCode":0,"warnings":0,"unassigned":0,"newTaxCodes":0}
+PASS a.commit 8 to ΓÇö {"fetched":8,"imported":8,"updated":0,"skipped":0,"reviewLocked":0,"runAt":"2026-12-07T16:45:32.414Z","actor":"admin","reason":"file-import:
+PASS a.auto-assign: 021 ve P1 ΓÇö ─Éß║╖ng Thu H├á vs ─Éß║╖ng Thu H├á
+PASS a.facts + may da chen
+PASS b.GET /machines 200 ΓÇö status=200
+PASS b.bon may dau co declarations90 >= 1 ΓÇö ZZTEST-PC1:1 ZZTEST-PC2:1 ZZTEST-PC3:1 ZZTEST-PC4:1
+PASS b.PUT PC1 staff P1 200 ΓÇö status=200
+PASS b.PUT PC2 staff P2 200 ΓÇö status=200
+PASS b.PUT chong khoang 409 ΓÇö status=409
+PASS b.PUT PC5 shared 200 ΓÇö status=200
+PASS b.PUT PC6=P3 PC7=P2 200 ΓÇö 200/200
+PASS b.guest GET 200 ΓÇö status=200
+PASS b.guest PUT 401 ΓÇö status=401
+PASS c.021 match ΓÇö match
+PASS c.022 mismatch + operatorActualStaff P2 ΓÇö mismatch/L├¬ Thß╗ï Hß╗ông Hß║ính
+PASS c.023 external ΓÇö external
+PASS c.024 pending_machine ΓÇö pending_machine
+PASS c.025 shared_only ΓÇö shared_only
+PASS c.flags mismatch: chi tra to mismatch, du 4 to thu lech ΓÇö rows=12 nonMismatch=0
+PASS c.flags pendingMachine: chi tra to pending_machine, co to thu 024 ΓÇö rows=1
+PASS d.preview actual willChange 1 ΓÇö {"ok":true,"willChange":1,"skippedReviewed":0,"skippedNotMismatch":0,"skippedNotSettled":0,"sample":[{"id":"decl-99900000022","key":"9990000
+PASS d.apply sai so 409 ΓÇö status=409
+PASS d.apply actual 200 ΓÇö {"ok":true,"changed":1}
+PASS d.staff 022 = P2 trong DB ΓÇö L├¬ Thß╗ï Hß╗ông Hß║ính
+PASS d.co su kien operator_decision ΓÇö n=1
+PASS d.state settled_actual
+PASS d.re-apply MST1: skippedOperatorDecision 1, willChange 0 ΓÇö skipped=1 willChange=0
+PASS d.clear 200 ΓÇö status=200
+PASS d.clear: staff ve lai P1, state mismatch ΓÇö ─Éß║╖ng Thu H├á
+PASS d.keep 200 ΓÇö status=200
+PASS d.keep: settled_keep, staff van P1 ΓÇö ─Éß║╖ng Thu H├á
+PASS d.reviewed: skippedReviewed 1 ΓÇö {"ok":true,"willChange":0,"skippedReviewed":1,"skippedNotMismatch":0,"skippedNotSettled":0,"sample":[]}
+PASS e.clear quyet dinh keep 200 ΓÇö status=200
+PASS e.PUT PC2 chu ket thuc truoc ngay to khai 200 ΓÇö status=200
+PASS e.022 sau clear: pending_machine (khong co chu tai ngay to khai) ΓÇö pending_machine
+PASS split.PUT mst-mode split 200 ΓÇö status=200
+PASS split.GET /mst-modes co MST2 ΓÇö ["0999000032"]
+PASS split.preview willChange 2 (026,027) ΓÇö {"ok":true,"willChange":2,"skippedReviewed":1,"skippedKeep":0,"skippedManual":0,"skippedUnresolved":0,"alreadyOk":0}
+PASS split.apply changed 2 ΓÇö {"ok":true,"changed":2}
+PASS split.026 ve P2 (may PC7) ΓÇö L├¬ Thß╗ï Hß╗ông Hß║ính
+PASS split.027 ve P3 (may PC6) ΓÇö Ng├┤ Th├║y H╞░╞íng
+PASS split.028 reviewed khong doi (van P1) ΓÇö ─Éß║╖ng Thu H├á
+PASS split.state auto_split cho 026
+PASS split.2 su kien operator_auto ΓÇö n=2
+PASS split.tat che do 200 ΓÇö status=200
+PASS split.tat che do: khong con ung vien ΓÇö total=0
+counts cleanup: {"declarations":389,"declaration_operators":483,"declaration_operator_decisions":6,"ecus_machines":32,"ecus_machine_owners":10,"declaration_events":1637,"mst_assignments":120}
+PASS cleanup: so dong 7 bang nhu truoc phase a
+PASS ecus-operators-api (tat ca)
+```
+
 ## 2026-12-07 - Task D4: MST panel split mode, panel line, sync line, "Lấy lại thông tin máy"
 
 - Done: `src/components/mst-periods/MstOperatorSection.jsx` (new, inserted in `MstDetailPanel.jsx`

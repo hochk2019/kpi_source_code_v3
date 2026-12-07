@@ -339,7 +339,7 @@ light and dark, into `.tmp/ecus-operators/before/`.
 
 ## Group E: real acceptance
 
-- [ ] **E1 API acceptance on the test stack** (R7.2). Difficulty MEDIUM.
+- [x] **E1 API acceptance on the test stack** (R7.2). Difficulty MEDIUM.
   - Files: create `.cutover/accept-ecus-operators-api.mjs` (structure of
     `.cutover/accept-mst-periods-api.mjs`; database access the way `accept-save-paths-lib.mjs`
     does it).
