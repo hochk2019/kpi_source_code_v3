@@ -643,3 +643,11 @@ dai ly/giay phep, lich su thay doi, cac nut ra soat/xoa/khoi phuc (R5.1-5.3, R5.
 - tests/useSyncInbox.test.jsx 6/6; notificationCenter 12/12; hồi quy 57/57; typecheck+lint exit 0.
 - Quyết định: review protocol (chụp ảnh so mockup) làm MỘT LẦN khi C7 hoàn chỉnh cả 3 lát, vì status line + chuông + form cùng nằm trong một màn hình liền mạch.
 - Còn lại của C7: lát 2 form settings (9 trường auto theo 6.1) — lát lớn nhất, xem .cutover/c7-plan.md.
+
+
+## 2026-12-08 — C7 khép session: lát 1+3 commit, lát 2 sẵn sàng thực thi
+
+- Commit `5ac1115` — C7 lát 3 (useSyncInbox + NotificationCenter). HEAD hiện tại.
+- Review protocol lát 1: script `.cutover/shoot-c7-statusline.mjs` PASS 11/11 — ảnh `.tmp/c7-statusline/`: vị trí đúng mockup (giữa dải số và toolbar), trạng thái off thật của stack thử, dark/mobile 390 xuống dòng gọn, không overflow, không lỗi console.
+- HOÃN review ảnh block chuông có lý do: stack thử không có item inbox thật (sync off, không bao giờ chạy); tạo item thật đòi chạy sync tay 2 lần — rủi ro chạm ECUS thật không kiểm soát được vì không xác minh nổi cấu hình bridge trong stack thử trỏ đâu. Thay vào đó: 12/12 test component của chuông đã kiểm render block với items + link + nút Đã xem; CSS kế thừa nguyên block phiếu điểm cộng trừ. Session lát 2 cân nhắc chụp nếu tìm được cách seed an toàn qua DB.
+- Lát 2 (form cài đặt lịch): khảo sát HOÀN TẤT, kế hoạch thực thi chi tiết ở `.cutover/c7-plan.md` mục cuối — file thật, type thiếu, bảng validation 6.1, test phải cập nhật, cạm bẫy. Session sau thực thi ngay không cần khảo sát lại.

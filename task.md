@@ -1,3 +1,11 @@
+## Handoff 2026-12-08 (C7 lat 1+3 xong, lat 2 san sang)
+
+- Done: C7 lat 1 (commit `68244a8` — dong trang thai dong bo tren tab Danh sach, review anh PASS 11/11) va lat 3 (commit `5ac1115` — useSyncInbox + block "Dong bo to khai" tren chuong, badge cong don). HEAD = `5ac1115`, cay ma sach. Bead `cng-27fm` van in_progress (C7 chua xong lat 2).
+- Verify: lat 1: tests/declarationsSyncStatus.test.jsx 13/13; lat 3: useSyncInbox 6/6 + notificationCenter 12/12; hoi quy gop 57/57; typecheck+lint exit 0 ca hai lat.
+- Risk: test `importWorkspace.settingsFilters.test.tsx` se DO khi thay form o lat 2 — do la DO dung theo TDD, cap nhat theo hop dong moi, khong xoa. Luu y test chuong co 2 describe ANH EM, state mock phai reset o ca hai beforeEach.
+- Decision: hoan chup anh block chuong (ly do trong progress.md muc khep session — khong seed duoc item that an toan); workDays rong — de xuat cho phep neu mockup khong noi gi.
+- Next: C7 lat 2 — form cai dat lich (9 truong auto theo design 6.1/7.7). KHONG can khao sat lai: ke hoach thuc thi chi tiet o `.cutover/c7-plan.md` muc cuoi (file that, type thieu, bang validation, test phai cap nhat, cam bay). TDD: sua test truoc -> DO -> viet lai form -> xanh -> review protocol tab Cau hinh nguon -> so sach -> commit. Sau do C8 (Excel export + bo loc da luu).
+
 ## Handoff 2026-12-08 (sau C6)
 
 - Done: C6 — thanh hanh dong hang loat tren trang To khai: dem "Da chon n to khai", chon tat ca khop bo loc qua keysOnly=1 (gioi han 500, tren 500 hien cau loc hep hon), gan nhan vien/dai ly (dialog mot component hai mode, "Bo gan" la gia tri rong, chu thich to theo ngay to khai), danh dau/bo ra soat, doi chieu giay phep theo keys (xem truoc -> ap dung voi expectedWillChange, 409 tu xem truoc lai), xoa co ly do qua ConfirmDeleteDialog tai dung tu C4. Sau moi hanh dong xoa lua chon + tai lai danh sach. Khach/readonly khong thay bar. Commit cuc bo, KHONG push.
