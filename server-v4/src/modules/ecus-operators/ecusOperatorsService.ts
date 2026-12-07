@@ -529,6 +529,11 @@ export function createEcusMachinesService({
       };
     },
 
+    /** MST đang chia theo người truyền (badge của danh sách Gán MST, R4A.5). */
+    listMstModes(): Promise<string[]> {
+      return store.readMstModes();
+    },
+
     async putMstMode(body: Record<string, unknown>, actor: string): Promise<'split' | 'assignee'> {
       const mst = typeof body?.mst === 'string' ? body.mst.trim() : '';
       const mode = body?.mode;

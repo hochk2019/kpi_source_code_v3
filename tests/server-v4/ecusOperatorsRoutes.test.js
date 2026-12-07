@@ -632,3 +632,19 @@ describe('GET /mst-summary mo rong (C4, design 5.3)', () => {
     expect(res.body.suggestSplit).toEqual({ suggest: true, people: ['Đặng Thu Hà', 'Lê Thị Hồng Hạnh'] });
   });
 });
+
+describe('GET /mst-modes (D4, R4A.5)', () => {
+  it('trả danh sách MST đang chia; khách chỉ-xem đọc được', async () => {
+    process.env[PUBLIC_VIEWER_ENV] = '1';
+    const { app } = createApp({ store: createStore({ modes: ['0999000031', '2300861878'] }) });
+    const res = await request(app).get(`${BASE}/mst-modes`);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true, taxCodes: ['0999000031', '2300861878'] });
+  });
+
+  it('SQLite: 501', async () => {
+    const { app } = createApp({ withStore: false });
+    const res = await request(app).get(`${BASE}/mst-modes`).set(as('staff'));
+    expect(res.status).toBe(501);
+  });
+});

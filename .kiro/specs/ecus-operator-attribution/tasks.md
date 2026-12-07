@@ -322,7 +322,7 @@ light and dark, into `.tmp/ecus-operators/before/`.
 
   - Verify: the tests; `pnpm test:safe`; typecheck; lint.
 
-- [ ] **D4 MST panel: split mode, panel line, wizard line, "Lấy lại thông tin máy"**
+- [x] **D4 MST panel: split mode, panel line, wizard line, "Lấy lại thông tin máy"**
   (R1.5, R4A, R5.2, R5.3, design 6.4). Difficulty MEDIUM.
   - Files: `src/components/mst-periods/MstDetailPanel.jsx`, `mst-periods/dialogs/ReapplyDialog.jsx`
     siblings (the split apply dialog of design 6.4), the wizard result component of run 1; tests.

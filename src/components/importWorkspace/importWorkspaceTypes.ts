@@ -91,6 +91,8 @@ export interface ImportCommitResult {
   mstRegistration?: MstRegistrationSummary;
   /** R5.3: kết quả đối chiếu giấy phép sau commit; job cũ có thể không có trường này. */
   licenseReconcile?: LicenseReconcileSummary | null;
+  /** ecus-operator-attribution design 5.4: máy truyền ghi nhận sau commit lấy từ ECUS. */
+  operators?: { fetched: number; stored: number; machinesAdded: number; failed: string; split?: { changed: number } } | null;
   /** Có trong job đọc qua `GET /imports/jobs/:jobId`; danh sách chỉ có `updatesCount`. */
   updates?: ImportUpdateDetail[];
   updatesCount?: number;

@@ -94,6 +94,13 @@ class EcusOperatorsController extends BaseController {
     });
   }
 
+  async listMstModes(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'list mst operator modes', async () => {
+      await this.requireReader(req);
+      return { ok: true, taxCodes: await this.requireService().listMstModes() };
+    });
+  }
+
   async putMstMode(req: Request, res: Response): Promise<void> {
     await this.run(res, 'put mst operator mode', async () => {
       const actor = await this.requireMstEditor(req);
@@ -208,6 +215,7 @@ export function buildEcusOperatorsRouter(domainModule: DomainModule, deps: EcusO
   router.get('/mst-summary', allowPublicViewer, (req, res) => void controller.mstSummary(req, res));
   router.post('/settle/preview', (req, res) => void controller.settlePreview(req, res));
   router.post('/settle', (req, res) => void controller.settle(req, res));
+  router.get('/mst-modes', allowPublicViewer, (req, res) => void controller.listMstModes(req, res));
   router.put('/mst-mode', (req, res) => void controller.putMstMode(req, res));
   router.post('/split/preview', (req, res) => void controller.splitPreview(req, res));
   router.post('/split', (req, res) => void controller.split(req, res));

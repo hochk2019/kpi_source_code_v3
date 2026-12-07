@@ -1,7 +1,7 @@
 // Hàm thuần của tab "Máy tính" (design 6.1): ghép danh sách người phụ trách, sắp xếp, đếm, lọc.
 // Ngày dạng yyyy-mm-dd; chuỗi rỗng là khoảng mở (từ đầu / đến nay).
 
-import { ECUS_MACHINES_COPY } from "../ecusMachinesCopy.js";
+import { ECUS_MACHINES_COPY, fillMachinesCopy } from "../ecusMachinesCopy.js";
 
 const text = (value) => String(value ?? "").trim();
 
@@ -113,3 +113,26 @@ export function displayTransmitTime(value) {
 }
 
 export const displayDate = (isoDate) => (isoDate ? String(isoDate).slice(0, 10).split("-").reverse().join("/") : "");
+
+/** Chia [from, to] thành các bước liên tiếp tối đa 7 ngày, cũ trước (giống máy chủ). */
+export function refetchSteps(from, to) {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) return [];
+  const steps = [];
+  for (let cursor = start; cursor <= end; cursor += 7 * 86400000) {
+    steps.push({ from: new Date(cursor).toISOString().slice(0, 10), to: new Date(Math.min(cursor + 6 * 86400000, end)).toISOString().slice(0, 10) });
+  }
+  return steps;
+}
+
+/** Dòng "90 ngày qua: 12/15 tờ do Học (máy MRHOC) truyền" — máy truyền nhiều nhất (design 6.4). */
+export function summaryLine(summary) {
+  const total = Number(summary?.total) || 0;
+  const top = Array.isArray(summary?.byMachine) ? summary.byMachine[0] : null;
+  if (!total || !top?.pc) return "";
+  const n = Number(top.declarations) || 0;
+  return top.staffName
+    ? fillMachinesCopy(ECUS_MACHINES_COPY.mstPanel.lineWithStaff, { n, total, name: top.staffName, pc: top.pc })
+    : fillMachinesCopy(ECUS_MACHINES_COPY.mstPanel.lineMachineOnly, { n, total, pc: top.pc });
+}

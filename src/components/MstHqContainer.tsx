@@ -119,7 +119,12 @@ export default function MstHqContainer({
         )}
 
         {/* Spec ecus-operator-attribution design 6.1: người làm thực tế từ máy truyền ECUS. */}
-        {activeTab === "machines" && <MachinesTab canEdit={Boolean(currentUser) && canManageMst} />}
+        {activeTab === "machines" && (
+          <MachinesTab
+            canEdit={Boolean(currentUser) && canManageMst}
+            canRefetch={Boolean(currentUser?.permissions?.accountManage)}
+          />
+        )}
       </div>
     </div>
     </PageLayout>

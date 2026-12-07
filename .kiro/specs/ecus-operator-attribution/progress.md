@@ -3,6 +3,42 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task D4: MST panel split mode, panel line, sync line, "Lấy lại thông tin máy"
+
+- Done: `src/components/mst-periods/MstOperatorSection.jsx` (new, inserted in `MstDetailPanel.jsx`
+  after the HQ agency section): the line "90 ngày qua: {n}/{total} tờ do {tên} (máy {pc}) truyền"
+  (top machine, machine alone when unmapped) from `GET /mst-summary`, hidden at total 0 or on
+  error; the switch "Nhiều người cùng làm: tính theo người truyền" (`PUT /mst-mode`, disabled
+  without the "Gán MST" permission); the suggestion "MST này có {n} người cùng làm trong 90 ngày
+  qua: {tên}. Bật chia theo người truyền?" when `suggestSplit.suggest` and the mode is off; when
+  on, "Áp dụng cho tờ khai đã có…" opens `dialogs/SplitApplyDialog.jsx` (optional range, preview
+  line of design 6.4, apply only on the primary button with the previewed count, 409 shows the
+  sentence and previews again). Badge "Chia theo người truyền" in the MST list (`MstTable.jsx`,
+  list loaded once by `MstPeriodsTab.jsx` from the new read route `GET /api/v4/ecus-operators/
+  mst-modes`). Sync line: `ImportResultPanel.tsx` shows "Người truyền: đã ghi nhận N tờ khai, M
+  máy mới chờ quy đổi[, tự chia K tờ theo người truyền]." from `result.operators` and the
+  `failed` sentence under it (`operatorState.syncOperatorsLine`, copy in `operatorCopy.js`,
+  type in `importWorkspaceTypes.ts`). Admin tool: `ecus-machines/RefetchDialog.jsx` behind the
+  button "Lấy lại thông tin máy" in the machines tab for `accountManage` only — one `/refetch` per
+  7-day step oldest first, "Đang lấy i/n…", stops at the first failure with the server sentence,
+  summary at the end. Pure helpers `refetchSteps` and `summaryLine` live in
+  `ecus-machines/model/machineModel.js`; all text in `ecusMachinesCopy.js`.
+- Bug found by the tests and fixed: the split dialog cleared the 409 sentence when it previewed
+  again; it now keeps it.
+- Tests: `tests/mstOperatorSection.test.jsx` (10: panel line and machine-only line; hidden at 0
+  and on error; switch writes `split` and is disabled without permission; suggestion text;
+  dialog preview line, apply with `expectedWillChange`, toast; 409 + new preview; sync line with
+  and without the split clause; 20 days -> 3 steps; refetch in order and stop at the first
+  failure; MST list badge), server routes +2 (`GET /mst-modes` incl. guest; 501).
+- Verify: the files above green (frontend 27/27 with the machines tests, server routes 43/43);
+  `typecheck:frontend` and `typecheck:server-v4` exit 0; eslint on the touched files 0 problems;
+  `pnpm test:safe:server` PASS 189 files / 2185; `pnpm run build:safe` PASS 3/3.
+- Browser pass (`.cutover/ecus-operators-d4-shots.mjs`, read only, nothing clicked) at 1440/390,
+  light/dark: the panel of MST 2300271050 reads "90 ngày qua: 7/10 tờ do Nguyễn Vũ Phương Huyền
+  (máy MSHUYEN) truyền" from the real facts of the 22:51 import, the switch is shown; the
+  machines tab shows "Lấy lại thông tin máy" for admin; no horizontal scroll, no console error,
+  no failed request (`.tmp/ecus-operators/d4/`).
+
 ## 2026-12-07 - Task D3: "Xử lý lệch" dialog and the handover deep link
 
 - Done: `src/components/declarations/operator/operatorApi.js` (settle preview/apply),

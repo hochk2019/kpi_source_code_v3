@@ -18,6 +18,7 @@ import { createEcusMachinesApi } from "./ecusMachinesApi.js";
 import { ECUS_MACHINES_COPY, fillMachinesCopy } from "./ecusMachinesCopy.js";
 import MachineOwnerDialog from "./MachineOwnerDialog.jsx";
 import MachinesTable from "./MachinesTable.jsx";
+import RefetchDialog from "./RefetchDialog.jsx";
 import { countMachines, displayDate, filterMachines, sortMachines, suggestedExternalNames } from "./model/machineModel.js";
 import useMachines from "./useMachines.js";
 
@@ -79,7 +80,7 @@ function OwnerHistoryDialog({ machine, onClose }) {
 }
 
 /** Tab "Máy tính" của "Gán MST và Đại lý" (design 6.1). Người không có quyền Gán MST và khách chỉ xem. */
-export default function MachinesTab({ canEdit = false, api: apiProp = null }) {
+export default function MachinesTab({ canEdit = false, canRefetch = false, api: apiProp = null }) {
   const api = useMemo(() => apiProp ?? createEcusMachinesApi(), [apiProp]);
   const appDialog = useAppDialog();
   const { machines, status, error, reload, replaceMachine } = useMachines(api);
@@ -88,6 +89,7 @@ export default function MachinesTab({ canEdit = false, api: apiProp = null }) {
   const [dialog, setDialog] = useState(null);
   const [historyMachine, setHistoryMachine] = useState(null);
   const [marking, setMarking] = useState(false);
+  const [refetchOpen, setRefetchOpen] = useState(false);
 
   useEffect(() => subscribeTeamRoster((next) => setRoster(next)), []);
 
@@ -205,11 +207,18 @@ export default function MachinesTab({ canEdit = false, api: apiProp = null }) {
             );
           })}
         </div>
+        <span className="flex flex-wrap items-center gap-2">
+        {canRefetch ? (
+          <Button type="button" variant="outline" size="sm" onClick={() => setRefetchOpen(true)}>
+            {copy.refetch.menu}
+          </Button>
+        ) : null}
         {canEdit && suggestedExternal.length > 0 ? (
           <Button type="button" variant="outline" size="sm" disabled={marking} onClick={() => void markSuggestedExternal()}>
             {fillMachinesCopy(copy.markSuggestedExternal, { n: suggestedExternal.length })}
           </Button>
         ) : null}
+        </span>
       </div>
 
       {status === "loading" ? <p className="py-6 text-sm text-ds-text-secondary">{copy.loading}</p> : null}
@@ -244,6 +253,7 @@ export default function MachinesTab({ canEdit = false, api: apiProp = null }) {
         onSubmit={(owners) => saveOwners(dialog.machine, owners)}
       />
       <OwnerHistoryDialog machine={historyMachine} onClose={() => setHistoryMachine(null)} />
+      <RefetchDialog open={refetchOpen} api={api} onClose={() => setRefetchOpen(false)} onFinished={() => void reload()} />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
 import { stateLabel, stateTone } from "./model/periodDisplay.js";
+import { ECUS_MACHINES_COPY } from "@/components/ecus-machines/ecusMachinesCopy.js";
 
 const copy = MST_PERIODS_COPY;
 
@@ -52,6 +53,7 @@ function MstTableRow({
   onToggleRow,
   onAssignMst,
   onHandoverMst,
+  split = false,
 }) {
   const period = periodForDisplay(item);
   const declarations = item.declarations ?? { total: 0, unassigned: 0 };
@@ -106,6 +108,11 @@ function MstTableRow({
       </td>
       <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap">
         <StateBadge item={item} />
+        {split ? (
+          <span className="ml-1 inline-flex items-center rounded-full border border-ds-border-subtle bg-ds-surface-muted px-2 py-0.5 text-xs font-medium whitespace-nowrap text-ds-text-secondary">
+            {ECUS_MACHINES_COPY.mstPanel.badge}
+          </span>
+        ) : null}
       </td>
       <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap tabular-nums">
         {period?.effective_from ? (
@@ -161,8 +168,10 @@ export default function MstTable({
   onToggleAll,
   onAssignMst,
   onHandoverMst,
+  splitMsts = [],
 }) {
   const columns = copy.columns;
+  const splitSet = new Set(splitMsts);
   const selectedSet = new Set(selectedMsts);
   const allSelected = rows.length > 0 && rows.every((item) => selectedSet.has(item.mst));
   return (
@@ -208,6 +217,7 @@ export default function MstTable({
               onToggleRow={onToggleRow}
               onAssignMst={onAssignMst}
               onHandoverMst={onHandoverMst}
+              split={splitSet.has(item.mst)}
             />
           ))}
         </tbody>

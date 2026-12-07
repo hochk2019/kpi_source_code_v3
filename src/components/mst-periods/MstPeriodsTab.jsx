@@ -20,6 +20,7 @@ import { buildMSTAssignmentExportRows } from "@/components/mst-assignment/model/
 import { computeStatusDisplay } from "./model/statusDate.js";
 import useMstOverview from "./useMstOverview.js";
 import { createMstPeriodsApi } from "./mstPeriodsApi.js";
+import { createEcusMachinesApi } from "@/components/ecus-machines/ecusMachinesApi.js";
 import { createTeamRosterApi } from "@/components/team-roster/teamRosterApi.js";
 import { normalizeName } from "@/lib/storeCoreHelpers.js";
 import MstNumbersStrip from "./MstNumbersStrip.jsx";
@@ -70,6 +71,20 @@ const createExportTimestamp = (now) =>
 export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   // Bản thân object error không cần hiện: câu lỗi cố định của copy đã nói đủ việc và cách xử lý.
   const { status, data, reload } = useMstOverview();
+  // ecus-operator-attribution R4A.5: badge "Chia theo người truyền"; lỗi đọc thì không có badge.
+  const [splitMsts, setSplitMsts] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    createEcusMachinesApi()
+      .listMstModes()
+      .then((list) => {
+        if (alive) setSplitMsts(list);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [status]);
   const agencyCatalog = useAgencyCatalog();
   const apiRef = useRef(null);
   if (apiRef.current === null) apiRef.current = createMstPeriodsApi();
@@ -511,6 +526,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
           onToggleAll={toggleAllRows}
           onAssignMst={handleRowAssign}
           onHandoverMst={handleRowHandover}
+          splitMsts={splitMsts}
         />
         <div className="flex flex-wrap items-center gap-3 pt-2.5 text-sm text-ds-text-secondary">
           <span className="tabular-nums">{fillCopyTemplate(copy.footer.total, { n: filteredItems.length })}</span>

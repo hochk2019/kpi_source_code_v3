@@ -17,6 +17,7 @@ import { rangeText, reapplyScopeOfPeriod, stateLabel, stateTone } from "./model/
 import { buildDeleteChange } from "./model/periodChanges.js";
 import { MST_PERIODS_WRITE_SOURCE } from "./model/writeSource.js";
 import { isPeriodServerRefusal } from "./dialogs/assignSave.js";
+import MstOperatorSection from "./MstOperatorSection.jsx";
 
 const copy = MST_PERIODS_COPY;
 const errorText = (error) => error?.message || String(error || "");
@@ -246,6 +247,8 @@ export default function MstDetailPanel({
                   canEdit={canEdit}
                   onAssignAgency={() => onRequestAssign?.(mst, "agency")}
                 />
+                {/* ecus-operator-attribution design 6.4: người truyền 90 ngày và chế độ chia. */}
+                <MstOperatorSection mst={mst} canEdit={canEdit} />
 
                 <section aria-labelledby="mst-periods-heading">
                   <div className="flex items-center gap-3">

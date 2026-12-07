@@ -31,6 +31,11 @@ export const OPERATOR_COPY = Object.freeze({
     assigning: "Đang gán…",
     assigned: "Đã gán tờ khai cho {name}.",
   },
+  sync: {
+    line: "Người truyền: đã ghi nhận {n} tờ khai, {m} máy mới chờ quy đổi",
+    split: ", tự chia {k} tờ theo người truyền",
+    end: ".",
+  },
   settle: {
     bulkButton: "Xử lý lệch",
     title: "Xử lý {n} tờ khai lệch người làm",

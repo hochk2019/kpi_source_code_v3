@@ -7,6 +7,7 @@ export const ECUS_OPERATORS_ROUTES = Object.freeze({
   markExternal: "/api/v4/ecus-operators/machines/mark-external",
   mstSummary: "/api/v4/ecus-operators/mst-summary",
   mstMode: "/api/v4/ecus-operators/mst-mode",
+  mstModes: "/api/v4/ecus-operators/mst-modes",
   splitPreview: "/api/v4/ecus-operators/split/preview",
   split: "/api/v4/ecus-operators/split",
   refetch: "/api/v4/ecus-operators/refetch",
@@ -36,6 +37,11 @@ export function createEcusMachinesApi({ request = requestV4Json } = {}) {
     /** Tóm tắt 90 ngày của một MST theo máy truyền và theo người (design 5.3). */
     mstSummary(mst) {
       return request("GET", `${ECUS_OPERATORS_ROUTES.mstSummary}?mst=${encodeURIComponent(mst)}`);
+    },
+    /** Các MST đang chia theo người truyền. */
+    async listMstModes() {
+      const body = await request("GET", ECUS_OPERATORS_ROUTES.mstModes);
+      return Array.isArray(body?.taxCodes) ? body.taxCodes : [];
     },
     /** Bật (split) hoặc tắt (assignee) chế độ chia theo người truyền của một MST. */
     async putMstMode(mst, mode) {

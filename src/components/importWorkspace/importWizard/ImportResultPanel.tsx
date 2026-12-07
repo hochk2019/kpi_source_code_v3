@@ -7,6 +7,8 @@ import { formatCopy, formatDateTime } from '../importWorkspaceFormat';
 import type { ImportCommitResult, ImportPreviewSummary as Summary } from '../importWorkspaceTypes';
 import { ImportPreviewSummary } from './ImportPreviewSummary';
 import type { ImportSourceKind, ImportUiError } from './importWizardMachine';
+import { OPERATOR_COPY } from '@/components/declarations/operator/operatorCopy.js';
+import { syncOperatorsLine } from '@/components/declarations/operator/operatorState.js';
 
 export interface ImportResultPanelProps {
   status: 'done' | 'failed';
@@ -57,6 +59,7 @@ export function ImportResultPanel({
   const stale = error?.code === 'preview_stale';
   const registration = result?.mstRegistration;
   const licenseReconcile = result?.licenseReconcile;
+  const operators = result?.operators ?? null;
 
   const importAnother = (
     <Button type="button" variant="outline" className={BTN} onClick={onReset}>
@@ -95,6 +98,12 @@ export function ImportResultPanel({
               {registration.failed ? (
                 <p className="text-sm text-ds-text-secondary">{copy.mstRegistrationFailed}</p>
               ) : null}
+            </div>
+          ) : null}
+          {operators ? (
+            <div className="space-y-1" data-testid="import-result-operators">
+              <p className="text-sm text-ds-text-primary">{syncOperatorsLine(operators, OPERATOR_COPY.sync)}</p>
+              {operators.failed ? <p className="text-sm text-ds-warning-text">{operators.failed}</p> : null}
             </div>
           ) : null}
           {licenseReconcile ? (

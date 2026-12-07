@@ -53,3 +53,17 @@ export function handoverLines(rows) {
     return { ...group, href: `?${params.toString()}` };
   });
 }
+
+/**
+ * Dòng "Người truyền" của kết quả đồng bộ (design 6.4): N tờ, M máy mới, mệnh đề tự chia K tờ chỉ
+ * khi có chia; `failed` được hiện riêng. Trả "" khi không có operators.
+ */
+export function syncOperatorsLine(operators, copy) {
+  if (!operators || typeof operators !== "object") return "";
+  const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (m, key) => (key in values ? String(values[key]) : m));
+  let line = fill(copy.line, { n: Number(operators.stored) || 0, m: Number(operators.machinesAdded) || 0 });
+  if (operators.split && typeof operators.split === "object") {
+    line += fill(copy.split, { k: Number(operators.split.changed) || 0 });
+  }
+  return line + copy.end;
+}

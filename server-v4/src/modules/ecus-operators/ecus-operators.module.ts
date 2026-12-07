@@ -24,6 +24,7 @@ export const ecusOperatorsModule = createDomainModule({
     {
       name: 'split',
       routes: [
+        { method: 'GET', path: '/mst-modes', purpose: 'List the tax codes in split-by-transmitter mode.' },
         { method: 'PUT', path: '/mst-mode', purpose: 'Switch the split-by-transmitter mode of one tax code on or off.' },
         { method: 'POST', path: '/split/preview', purpose: 'Preview crediting declarations of split tax codes to their transmitter.' },
         { method: 'POST', path: '/split', purpose: 'Apply the split in one transaction with a stale-preview check.' },
