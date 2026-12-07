@@ -262,7 +262,7 @@ Before C2: screenshots of the list at 1440 and 390, light and dark, into
   aborted; a filter change sets `page` 1; API errors become the sentence `loadError`.
 - Verify: the tests; `pnpm run typecheck:frontend`; `pnpm lint`.
 
-### [ ] C3 Strip, toolbar, table; the tab uses the new list
+### [x] C3 Strip, toolbar, table; the tab uses the new list
 
 - Requirements: R1.3, R2, R3.1 to R3.4, R4, R7.1. Design: 7.1, 7.3. Difficulty HIGH.
 - Files: new `DeclarationsListTab.jsx`, `DeclNumbersStrip.jsx`, `DeclToolbar.jsx`,

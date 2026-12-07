@@ -1,0 +1,249 @@
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+import DeclarationsListTab from "@/components/declarations/DeclarationsListTab.jsx";
+
+// Test tab Danh sách tờ khai mới (design 7.1, task C3). Mock đúng ranh giới mạng: client
+// declarationsApi — tab phải đi qua useDeclarationsPage, một request khi mount, không bao giờ
+// gọi legacy decl_rows_v1 (không fetch nào khác ngoài getPage của client).
+
+const { getPage } = vi.hoisted(() => ({ getPage: vi.fn() }));
+
+vi.mock("../src/components/declarations/declarationsApi.js", () => ({
+  createDeclarationsApi: () => ({
+    getPage,
+    getDetail: vi.fn(),
+    bulk: vi.fn(),
+    patchLicenses: vi.fn(),
+    review: vi.fn(),
+    unreview: vi.fn(),
+    deleteRows: vi.fn(),
+    restoreRows: vi.fn(),
+    getSyncStatus: vi.fn(),
+    runSync: vi.fn(),
+  }),
+}));
+
+const makeRow = (overrides = {}) => ({
+  so_tk: "309247361200",
+  branch: "HCM",
+  key: "309247361200_HCM",
+  declared_at: "2026-12-04",
+  date: "2026-12-04",
+  mst: "2601016417",
+  company_name: "CÔNG TY TNHH SJG VINA",
+  customs_type_code: "E42",
+  item_count: 50,
+  license_count: 1,
+  co_line_count: 0,
+  staff_name_snapshot: "Đỗ Thị Lan",
+  team_name_snapshot: "Tổ 3",
+  reviewed: true,
+  ...overrides,
+});
+
+const makePage = (overrides = {}) => ({
+  ok: true,
+  period: { from: "2026-12-01", to: "2026-12-31", ignored: false },
+  total: 2,
+  page: 1,
+  pageSize: 50,
+  rows: [makeRow(), makeRow({ key: "b_HCM", so_tk: "108888278440", declared_at: "2026-12-03", date: "2026-12-03" })],
+  strip: { total: 2761, noStaff: 24, noTeam: 0, stale: 12, late: 14, unreviewed: 310 },
+  options: { staff: ["Đỗ Thị Lan"], teams: ["Tổ 3"], types: ["E42"] },
+  ...overrides,
+});
+
+const ACCESS_STAFF = {
+  canViewList: true,
+  canEditRows: true,
+  canEditReviewedRows: false,
+  canHardDelete: false,
+  canUploadFile: true,
+  canSyncEcus: false,
+  canViewHistory: true,
+  canViewAllHistory: false,
+  canManageSources: false,
+  canManageAlerts: false,
+  canReviewRows: true,
+  visibleTabs: ["list", "import", "history"],
+};
+
+const ACCESS_GUEST = {
+  ...ACCESS_STAFF,
+  canEditRows: false,
+  canReviewRows: false,
+  canUploadFile: false,
+  visibleTabs: ["list"],
+};
+
+const renderTab = (props = {}) =>
+  render(
+    <DeclarationsListTab
+      access={ACCESS_STAFF}
+      refreshToken={0}
+      canOpenImport
+      onOpenImport={vi.fn()}
+      {...props}
+    />,
+  );
+
+beforeEach(() => {
+  getPage.mockReset();
+  getPage.mockImplementation(() => Promise.resolve(makePage()));
+  window.history.replaceState(null, "", "/?tab=import&sub=list");
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("DeclarationsListTab — tải trang", () => {
+  it("mount gọi đúng một request getPage và không request nào cho decl_rows_v1", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    expect(getPage).toHaveBeenCalledTimes(1);
+    const legacyCalls = fetchSpy.mock.calls.filter(([url]) => String(url).includes("decl_rows"));
+    expect(legacyCalls.length).toBe(0);
+    fetchSpy.mockRestore();
+  });
+
+  it("đang tải: có skeleton rows, không có câu empty nào", async () => {
+    getPage.mockImplementation(() => new Promise(() => {}));
+    const { container } = renderTab();
+    await waitFor(() => {
+      expect(container.querySelectorAll("[data-testid='decl-skeleton-row']").length).toBe(10);
+    });
+    expect(screen.queryByText(/chưa có tờ khai/)).toBeNull();
+    expect(screen.queryByText(/khớp bộ lọc/)).toBeNull();
+  });
+
+  it("tải xong hiện hàng dữ liệu", async () => {
+    renderTab();
+    await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    expect(screen.getAllByText("CÔNG TY TNHH SJG VINA").length).toBeGreaterThan(0);
+  });
+});
+
+describe("DeclarationsListTab — dải số", () => {
+  it("số lớn hơn 0 là nút toggle với accessible name 'Lọc: …' và aria-pressed", async () => {
+    renderTab();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lọc: chưa gán nhân viên" })).toBeTruthy());
+    const button = screen.getByRole("button", { name: "Lọc: chưa gán nhân viên" });
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "Lọc: về muộn" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Lọc: cần đối chiếu" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Lọc: chưa rà soát" })).toBeTruthy();
+  });
+
+  it("số 0 là text thường không phải nút", async () => {
+    renderTab();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lọc: về muộn" })).toBeTruthy());
+    // noTeam = 0 trong fixture: không có nút 'Lọc: chưa gán tổ' nhưng vẫn thấy chữ
+    expect(screen.queryByRole("button", { name: "Lọc: chưa gán tổ" })).toBeNull();
+    expect(screen.getByText(/chưa gán tổ/)).toBeTruthy();
+  });
+
+  it("bấm một số đặt flag vào URL và gọi request mới", async () => {
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "Lọc: chưa gán nhân viên" }));
+    await waitFor(() => expect(window.location.search).toContain("flags=noStaff"));
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(2));
+    expect(getPage.mock.calls[1][0].flags).toContain("noStaff");
+  });
+
+  it("bấm lại nút đang bật gỡ flag khỏi URL", async () => {
+    window.history.replaceState(null, "", "/?tab=import&flags=noStaff");
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    const button = screen.getByRole("button", { name: "Lọc: chưa gán nhân viên" });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(button);
+    await waitFor(() => expect(window.location.search).not.toContain("flags=noStaff"));
+  });
+});
+
+describe("DeclarationsListTab — nút tháng", () => {
+  it("Tháng trước đặt month vào URL và tải lại", async () => {
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "Tháng trước" }));
+    await waitFor(() => expect(window.location.search).toMatch(/month=\d{4}-\d{2}/));
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(2));
+  });
+
+  it("đang ở tháng hiện tại: nút Tháng sau bị khóa", async () => {
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    const next = screen.getByRole("button", { name: "Tháng sau" });
+    expect(next.disabled).toBe(true);
+  });
+
+  it("ở tháng quá khứ: Tháng sau mở và bấm tiến một tháng", async () => {
+    window.history.replaceState(null, "", "/?tab=import&month=2026-10");
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    const next = screen.getByRole("button", { name: "Tháng sau" });
+    expect(next.disabled).toBe(false);
+    fireEvent.click(next);
+    await waitFor(() => expect(window.location.search).toContain("month=2026-11"));
+  });
+});
+
+describe("DeclarationsListTab — toolbar", () => {
+  it("gõ tìm kiếm đặt q vào URL (sau debounce)", async () => {
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByLabelText(/Tìm số tờ khai/), { target: { value: "3092" } });
+    await waitFor(() => expect(window.location.search).toContain("q=3092"), { timeout: 1500 });
+  });
+
+  it("chọn nhân viên đặt staff vào URL và tải lại", async () => {
+    renderTab();
+    await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText("Nhân viên"), { target: { value: "Đỗ Thị Lan" } });
+    await waitFor(() => expect(window.location.search).toContain("staff="));
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(2));
+  });
+
+  it("chọn loại Nhập khẩu/Xuất khẩu đặt kind vào URL", async () => {
+    renderTab();
+    await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText("Nhập và xuất"), { target: { value: "export" } });
+    await waitFor(() => expect(window.location.search).toContain("kind=export"));
+  });
+});
+
+describe("DeclarationsListTab — empty states và quyền khách", () => {
+  it("tháng không có tờ khai và không lọc: empty month với hai nút", async () => {
+    getPage.mockImplementation(() => Promise.resolve(makePage({ rows: [], total: 0 })));
+    renderTab();
+    await waitFor(() => expect(screen.getByText(/chưa có tờ khai/)).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Xem tháng trước" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Nhập dữ liệu" })).toBeTruthy();
+  });
+
+  it("có bộ lọc mà không khớp: empty filtered với nút Xoá bộ lọc xoá URL filter", async () => {
+    getPage.mockImplementation(() => Promise.resolve(makePage({ rows: [], total: 0 })));
+    window.history.replaceState(null, "", "/?tab=import&q=zzzz");
+    renderTab();
+    await waitFor(() => expect(screen.getByText(/khớp bộ lọc/)).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Xoá bộ lọc" }));
+    await waitFor(() => expect(window.location.search).not.toContain("q=zzzz"));
+  });
+
+  it("khách không thấy cột checkbox", async () => {
+    renderTab({ access: ACCESS_GUEST });
+    await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("người có quyền edit thấy checkbox", async () => {
+    renderTab();
+    await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0);
+  });
+});

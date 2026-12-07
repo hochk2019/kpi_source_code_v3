@@ -8,7 +8,7 @@ vi.mock('@/hooks/useAppDialog', () => ({
   useAppDialog: () => ({ alert: vi.fn(), confirm: vi.fn() }),
 }));
 
-vi.mock('@/components/importWorkspace/ImportListTab', () => ({
+vi.mock('@/components/declarations/DeclarationsListTab.jsx', () => ({
   default: () => <div data-testid="list-tab-stub" />,
 }));
 

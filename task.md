@@ -6,6 +6,14 @@
 - Decision: writeState upsert khong cham updated_by_account_id (khong co actor nguoi); extraction so cung dang decl-(\d+) nen ca id co suffix _a van ra so goc.
 - Next: B5 bo lap lich dong bo tu dong (mot trong bon task kho nhat — doc ky tasks.md truoc).
 
+## Handoff 2026-12-07 (sau C3)
+
+- Done: C3 — bang danh sach to khai moi da len tab Danh sach (dai so inline dung mockup, toolbar search + 4 select, bang 12 cot responsive). Test xanh, typecheck/lint exit 0, anh chup 4 width x 2 theme da mo ra xem va so mockup. Commit cuc bo, KHONG push.
+- Verify: 7 file test xanh; typecheck:frontend exit 0; eslint exit 0; shoot-c3-list.mjs RESULT PASS ALL — first row 145px tai 1440x900, khong scroll ngang, khong loi console/network, khach khong checkbox.
+- Risk: ImportListTab cu van con trong codebase nhung khong con duoc render — C9 moi go, dung xoa som. Test page mock DeclarationsListTab o seam rieng.
+- Decision: strip inline theo mockup (khong theo SlipNumbersStrip vertical); checkbox theo access.canEditRows; toolbar C3 chi search + 4 select.
+- Next: task C4 (HIGH) — Detail panel thong tin/sua/lich su ben phai, mo khi click hang (decl tren URL da san). Doc ky muc design 7.4 va SlipDetailPanel truoc khi viet.
+
 ## Handoff 2026-12-07 (sau C2)
 
 - Done: C2 — nen tang trinh duyet trang To khai (62/62 test xanh: urlState 18, api 12, rowView 16, hook 16; typecheck + lint exit 0). Commit cuc bo, KHONG push.

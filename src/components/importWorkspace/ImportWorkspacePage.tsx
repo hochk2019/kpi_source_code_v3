@@ -9,7 +9,7 @@ import { resolveImportWorkspaceAccess } from './importWorkspaceAccess';
 import type { ImportWorkspaceAccess, ImportWorkspaceTabId } from './importWorkspaceAccess';
 import { IMPORT_COPY } from './importWorkspaceCopy';
 import { IMPORT_WORKSPACE_FOCUS_TARGETS } from './importWorkspaceFocusTargets';
-import ImportListTab from './ImportListTab';
+import DeclarationsListTab from '@/components/declarations/DeclarationsListTab.jsx';
 import { ImportWizard } from './importWizard/ImportWizard';
 import { ImportHistoryTab } from './history/ImportHistoryTab';
 import { ImportSettingsTab } from './settings/ImportSettingsTab';
@@ -107,8 +107,8 @@ export default function ImportWorkspacePage(
   }) ?? {};
   const panels = {
     list: (
-      <ImportListTab
-        legacyProps={legacyProps as Record<string, unknown>}
+      <DeclarationsListTab
+        access={access}
         refreshToken={listRefreshToken}
         canOpenImport={access.visibleTabs.includes('import')}
         onOpenImport={onOpenImport}

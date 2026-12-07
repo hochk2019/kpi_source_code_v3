@@ -4,7 +4,7 @@ import { cleanup, render, screen, within, waitFor, fireEvent } from '@testing-li
 
 import userEvent from '@testing-library/user-event';
 
-import DataImporter from '@/components/DataImporter.tsx';
+import ImportListTab from '@/components/importWorkspace/ImportListTab.tsx';
 import { AppDialogProvider } from '@/hooks/useAppDialog.tsx';
 
 import { setItem as sharedSetItem, clearStorageCache } from '@/lib/storageClient.js';
@@ -595,12 +595,11 @@ describe('DataImporter preview UI', () => {
 
     render(
 
-      <AppDialogProvider><DataImporter
-
-        canEdit
-
-        currentUser={{ username: 'manager', permissions: ['importEdit'], role: 'manager' }}
-
+      <AppDialogProvider><ImportListTab
+        legacyProps={{ canEdit: true, currentUser: { username: 'manager', permissions: ['importEdit'], role: 'manager' } }}
+        refreshToken={0}
+        canOpenImport
+        onOpenImport={() => {}}
       /></AppDialogProvider>
 
     );
@@ -674,12 +673,11 @@ describe('DataImporter preview UI', () => {
 
     render(
 
-      <AppDialogProvider><DataImporter
-
-        canEdit
-
-        currentUser={{ username: 'checker', permissions: [] }}
-
+      <AppDialogProvider><ImportListTab
+        legacyProps={{ canEdit: true, currentUser: { username: 'checker', permissions: [] } }}
+        refreshToken={0}
+        canOpenImport
+        onOpenImport={() => {}}
       /></AppDialogProvider>
 
     );
@@ -812,12 +810,11 @@ describe('DataImporter preview UI', () => {
 
     render(
 
-      <AppDialogProvider><DataImporter
-
-        canEdit
-
-        currentUser={{ username: 'viewer', permissions: [] }}
-
+      <AppDialogProvider><ImportListTab
+        legacyProps={{ canEdit: true, currentUser: { username: 'viewer', permissions: [] } }}
+        refreshToken={0}
+        canOpenImport
+        onOpenImport={() => {}}
       /></AppDialogProvider>
 
     );
@@ -900,12 +897,11 @@ describe('DataImporter preview UI', () => {
 
     render(
 
-      <AppDialogProvider><DataImporter
-
-        canEdit
-
-        currentUser={{ username: 'viewer', permissions: [] }}
-
+      <AppDialogProvider><ImportListTab
+        legacyProps={{ canEdit: true, currentUser: { username: 'viewer', permissions: [] } }}
+        refreshToken={0}
+        canOpenImport
+        onOpenImport={() => {}}
       /></AppDialogProvider>
 
     );
@@ -986,12 +982,11 @@ describe('DataImporter preview UI', () => {
 
     render(
 
-      <AppDialogProvider><DataImporter
-
-        canEdit
-
-        currentUser={{ username: 'viewer', permissions: [] }}
-
+      <AppDialogProvider><ImportListTab
+        legacyProps={{ canEdit: true, currentUser: { username: 'viewer', permissions: [] } }}
+        refreshToken={0}
+        canOpenImport
+        onOpenImport={() => {}}
       /></AppDialogProvider>
 
     );
@@ -1160,12 +1155,11 @@ describe('DataImporter preview UI', () => {
 
     render(
 
-      <AppDialogProvider><DataImporter
-
-        canEdit
-
-        currentUser={{ username: 'admin', role: 'admin', permissions: ['dataEdit'] }}
-
+      <AppDialogProvider><ImportListTab
+        legacyProps={{ canEdit: true, currentUser: { username: 'admin', role: 'admin', permissions: ['dataEdit'] } }}
+        refreshToken={0}
+        canOpenImport
+        onOpenImport={() => {}}
       /></AppDialogProvider>
 
     );
@@ -1408,12 +1402,11 @@ if (url === '/api/v4/declarations/imports/alerts') {
 
     render(
 
-      <AppDialogProvider><DataImporter
-
-        canEdit
-
-        currentUser={{ username: 'deleter', permissions: [], role: 'admin' }}
-
+      <AppDialogProvider><ImportListTab
+        legacyProps={{ canEdit: true, currentUser: { username: 'deleter', permissions: [], role: 'admin' } }}
+        refreshToken={0}
+        canOpenImport
+        onOpenImport={() => {}}
       /></AppDialogProvider>
 
     );
@@ -1446,12 +1439,11 @@ if (url === '/api/v4/declarations/imports/alerts') {
 
     render(
 
-      <AppDialogProvider><DataImporter
-
-        canEdit
-
-        currentUser={{ username: 'operator', permissions: [], role: 'admin' }}
-
+      <AppDialogProvider><ImportListTab
+        legacyProps={{ canEdit: true, currentUser: { username: 'operator', permissions: [], role: 'admin' } }}
+        refreshToken={0}
+        canOpenImport
+        onOpenImport={() => {}}
       /></AppDialogProvider>
 
     );

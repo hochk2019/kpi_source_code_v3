@@ -501,3 +501,55 @@ chu, hook tai trang (design 7.2/7.8, R3.5/R1.1).
 
 **Bead**: cng-s4ca.12.
 
+## C3 — Danh sach to khai moi: dai so, thanh cong cu, bang (xong 2026-12-07)
+
+**Muc tieu**: dung bang danh sach to khai that len tab Danh sach (design 7.1/7.3, R1.3/R2/R3.1-3.4/R4/R7.1).
+
+**Da lam** (moi trong `src/components/declarations/`)
+- `DeclNumbersStrip.jsx`: stepper thang + 6 con so tren cung mot dong (Tong la text; 5 so loc la
+  nut toggle aria-pressed voi accessible name "Loc: <nhan>"; so 0 la text thuong). Layout INLINE
+  theo mockup (so dam 16px nam ngang canh nhan nho, vach chia border-left) — ban dau viet theo kieu
+  dung doc cua SlipNumbersStrip, chup anh 390px thay vo layout (~350px chieu cao), da sua lai cho
+  khop mockup: strip gon ~80px o 390, mot dong o 768/1024/1440.
+- `DeclToolbar.jsx`: SearchField (mau SlipToolbar) + 4 select Nhan vien/To/Loai hinh/Nhap-Xuat;
+  option dau "<ten>: Tat ca". Copy SEARCH khong co khoa aria nen label lay tu placeholder.
+- `DeclTable.jsx`: bang 12 cot theo mockup (checkbox, Ngay, So to khai, Cong ty+MST, Loai hinh,
+  Muc hang, Giay phep, C/O, Nhan vien+To, Dai ly, Diem, Trang thai badges); sort aria-sort tren
+  3 cot; skeleton 8 dong khi tai, khong bao gio hien empty som; hai empty state dung copy voi nut
+  Xem thang truoc / Nhap du lieu; khach khong co cot checkbox; responsive bang lop CSS design 7.3
+  (only-narrow, c-company, c-type, c-items, c-lic, c-co, c-agency) — cty lap lai o subline hep
+  la co chu dich.
+- `DeclarationsListTab.jsx`: noi useDeclarationsPage + 3 phan tren; click hang ghi decl len URL
+  (panel o C4); giu rows cu lam mo khi tai lai.
+- `ImportWorkspacePage.tsx`: tab list render DeclarationsListTab (props access/refreshToken/
+  canOpenImport/onOpenImport) thay ImportListTab — ImportListTab cu VAN TON TAI, C9 moi go.
+  `tests/importWorkspace.page.test.tsx`: doi seam mock sang component moi.
+  `tests/dataImporter.preview.test.jsx`: repoint render seam sang ImportListTab (xem muc quyet dinh).
+
+**Quyet dinh tu chon**
+- Checkbox hien khi access.canEditRows===true (admin/staff quan tri), khong phai bat ky ai dang nhap.
+- C3 toolbar CHI search + 4 select: presets/export thuoc C8, dong sync thuoc C7, bulk bar C6 —
+  khong lam vuot pham vi.
+- Strip inline theo mockup thay vi vertical cua SlipNumbersStrip: mockup la dich den giao dien.
+- `tests/dataImporter.preview.test.jsx` (8 test hoi quy cua list CU): hook pre-commit do vi test
+  render `DataImporter` -> `ImportWorkspacePage` -> gio thay list moi. Spec khong noi gi ve test
+  chuyen tiep; C9 moi duoc go file cu. Quyet dinh: REPOINT 8 cho render tu `<DataImporter>` sang
+  `<ImportListTab legacyProps={...} refreshToken={0} canOpenImport onOpenImport>` — render truc tiep
+  component cu (van ton tai), dung nguyen tac workspace cu truyen legacyProps xuong nguyen ven.
+  Moi assertion trong test giu nguyen khong doi -> gia tri hoi quy bao toan tron ven toi C9.
+  Ket qua: 8/8 xanh. Day la hoi quy do chinh C3 gay ra nen sua la nghia vu cua task (luat 6:
+  test do sau khi sua — regression thi sua), khong phai xoa/bo test.
+
+**Kiem chung (dan nguyen van ket qua lenh Verify)**
+- `pnpm exec vitest run` 7 file (declarationsTable, declarationsListTab, importWorkspace.page, useDeclarationsPage, urlState, api, rowView) — Tests 108 passed (108), 0 do.
+- `pnpm run typecheck:frontend` — exit 0.
+- `pnpm exec eslint src/components/declarations/ src/components/importWorkspace/ImportWorkspacePage.tsx` — exit 0.
+- Anh chup `.tmp/c3-list/` (script `.cutover/shoot-c3-list.mjs`, month=2026-11 co 370 to that):
+  1440/1024/768/390 x sang+toi DA MO RA XEM va so voi mockup — khop cau truc; khong scroll ngang
+  trang o bat ky width nao (scrollW==clientW); hien thi dau tien trong tab o 1440x900:
+  **rowTopInTab=145px (<= 220px) ca hai theme**; 0 loi console; 0 request loi; khach: khong 401/403,
+  khong checkbox. Review protocol muc 11: grep gates sach (khong transition-all/palette tho/
+  outline-none/ellipsis copy); motion chi transition-colors; tokens ds-* xuyen suot.
+
+**Bead**: cng-s4ca.13.
+
