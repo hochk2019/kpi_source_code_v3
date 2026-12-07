@@ -195,6 +195,14 @@ export function createDeclarationPageService(options: ServiceOptions): Declarati
       if (!row) {
         throw new DeclarationsHttpError(404, 'not_found', 'Không tìm thấy tờ khai.');
       }
+      // ecus-operator-attribution design 5.5: repository không có thông tin máy — lấy operator của kho.
+      if (!('operator' in row) && options.store?.readIdByKey) {
+        const id = await options.store.readIdByKey(normalizedKey);
+        const storeRow = id ? (await options.store.readRowsByIds([id]))[0] ?? null : null;
+        if (storeRow && 'operator' in storeRow) {
+          row = { ...row, operator: storeRow.operator };
+        }
+      }
       const ctx = await loadContext(options.licenseRules);
       const number = textOf(row, 'so_tk');
       const duplicates = options.store

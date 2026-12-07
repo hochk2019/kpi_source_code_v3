@@ -283,7 +283,7 @@ light and dark, into `.tmp/ecus-operators/before/`.
 
   - Verify: the tests; `pnpm run typecheck:frontend`; `pnpm lint`.
 
-- [ ] **D2 List: strip numbers, badges, panel block** (R4.1, R5.1, design 6.2, amendment T19).
+- [x] **D2 List: strip numbers, badges, panel block** (R4.1, R5.1, design 6.2, amendment T19).
   Difficulty MEDIUM.
   - Files: the run-1 list `src/components/declarations/` — `DeclNumbersStrip.jsx`,
     `DeclTable.jsx`, `DeclDetailPanel.jsx`, `useDeclarationsPage.js`, `declarationsApi.js`,

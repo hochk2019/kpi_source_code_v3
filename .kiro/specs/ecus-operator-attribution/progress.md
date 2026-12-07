@@ -3,6 +3,44 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task D2: strip numbers, badges, panel block
+
+- Done: new `src/components/declarations/operator/` — `operatorCopy.js` (all text),
+  `operatorState.js` (`rowOperatorState`: `row.operatorState` when present, else
+  `row.operator.state`; the browser never recomputes), `OperatorStateBadge.jsx` (the six badges of
+  design 6.2, warning tone for "Lệch người làm"/"Máy chờ quy đổi", muted for the rest, nothing for
+  other states) and `OperatorBlock.jsx` (block "Người truyền" in tab "Thông tin": person + machine
+  or the machine alone or "—", the source in words, the three machines with times — provisional
+  shows only the time on the official day — "(N trường)" for drafts, "Tờ nhập từ XML", for
+  `pending_machine` a link to `?tab=mst-hq&mstTab=machines`, for `unassigned` the suggestion with
+  "Gán cho <người>" = one `POST /bulk` then `onChanged()`). Round-1 files: `DeclTable.jsx` badge
+  inside "Trạng thái" after the round-1 badges (no new column); `DeclNumbersStrip.jsx` the two
+  numbers "{n} lệch người làm"/"{n} máy chờ quy đổi", hidden at 0, toggles like the others;
+  `declarationsCopy.js` STRIP reads them from `operatorCopy.js`; `model/urlState.js` keeps the flags
+  `mismatch`/`pendingMachine` in the URL; `model/rowView.js` carries `operator`.
+- Bugs found in the browser pass and fixed with regression tests: (1) `GET /detail` read the row
+  through the repository, which has no operator facts, so the panel block never showed —
+  `declarationPageService.readDetail` now takes `operator` from the PostgreSQL page store;
+  (2) `postgresDeclarationPageStore.readIdByKey` refused keys with an empty branch
+  ("10885325744_"), which real declarations have (and which also kept such soft-deleted rows
+  from reopening) — it now accepts them and compares `COALESCE(branch_code, '')`. Tests in
+  `tests/server-v4/declarationDetailDeleted.test.js` (+3).
+- Tests: `tests/declarationsOperator.test.jsx` (22: `rowOperatorState`, `declRowView` keeps
+  operator, each badge incl. "Tự chia" and muted "Chỉ có máy chung", no badge for other states,
+  strip numbers toggle the flags and are hidden at 0, flags survive in the URL, panel block text,
+  XML line and the machines-tab link, unassigned suggestion -> one `POST /bulk` + reload + toast,
+  guest sees the block without the button, no block without facts).
+- Verify: `vitest tests/declarations*` 18 files / 250 + the new file 22; `typecheck:frontend` and
+  `typecheck:server-v4` exit 0; eslint on the touched files 0 errors (2 old warnings in
+  `DeclToolbar.jsx`); `pnpm test:safe:server` PASS 189 files / 2183.
+- Review protocol: static pass ✓ (tokens only, no new column, sentence case, dd/mm/yyyy, the
+  button says verb + person); motion: nothing added; browser pass with temporary facts on three
+  November declarations (`.cutover/ecus-operators-d2-shots.mjs`, removed after, facts 0 and
+  machines 0 before and after): `.tmp/ecus-operators/d2/` list, list with `flags=mismatch` (1 row)
+  and panel at 1440/390 light/dark plus guest — 3 badges on the list, the block in the panel, the
+  strip shows "1 lệch người làm · 1 máy chờ quy đổi", no horizontal scroll, no console error, no
+  failed request. Grep gates on the new files: nothing printed.
+
 ## 2026-12-07 - Task D1: tab "Máy tính"
 
 - Before shots of "Gán MST và Đại lý" and the declarations list at 1440/390, light/dark:

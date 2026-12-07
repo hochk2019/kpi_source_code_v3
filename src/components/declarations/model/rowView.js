@@ -93,5 +93,7 @@ export function declRowView(row) {
     lateArrivalAt: text(source.late_arrival_at),
     reconcileState: text(source.licenseReconcileState),
     badges: declBadges(source),
+    // ecus-operator-attribution design 5.5: máy chủ gắn sẵn; null khi chưa có thông tin máy.
+    operator: source.operator && typeof source.operator === "object" ? source.operator : null,
   };
 }

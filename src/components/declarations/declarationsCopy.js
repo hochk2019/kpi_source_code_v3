@@ -1,3 +1,5 @@
+import { OPERATOR_COPY } from "./operator/operatorCopy.js";
+
 // Mọi câu tiếng Việt người dùng nhìn thấy trên trang Tờ khai (design 7.8, nguyên văn).
 // Component chỉ lấy chữ từ đây, không viết câu trong JSX. Chỗ cần chèn giá trị dùng <khoá>
 // rồi fillCopy — cùng cơ chế với pointSlipsCopy (design ghi {m}/{yyyy}, đổi thành <m>/<yyyy>
@@ -43,6 +45,8 @@ export const STRIP = {
   stale: "<n> cần đối chiếu",
   late: "<n> về muộn",
   unreviewed: "<n> chưa rà soát",
+  mismatch: OPERATOR_COPY.strip.mismatch,
+  pendingMachine: OPERATOR_COPY.strip.pendingMachine,
   filterAria: "Lọc: <label>",
 };
 

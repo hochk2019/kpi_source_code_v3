@@ -8,7 +8,18 @@ const SORT_VALUES = new Set([
   "date_desc", "date_asc", "soTk_desc", "soTk_asc", "company_asc", "company_desc",
   "staff_asc", "staff_desc", "items_desc", "items_asc",
 ]);
-const FLAG_VALUES = new Set(["noStaff", "noTeam", "stale", "late", "reviewed", "unreviewed", "co", "duplicate"]);
+const FLAG_VALUES = new Set([
+  "noStaff",
+  "noTeam",
+  "stale",
+  "late",
+  "reviewed",
+  "unreviewed",
+  "co",
+  "duplicate",
+  "mismatch",
+  "pendingMachine",
+]);
 const SIZE_VALUES = new Set([25, 50, 100, 200]);
 const DTAB_VALUES = new Set(["info", "kpi", "history"]);
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;

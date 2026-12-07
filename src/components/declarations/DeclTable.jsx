@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button.tsx";
 import { COLUMNS, BADGES, EMPTY, FOOTER, fillCopy } from "./declarationsCopy.js";
 import DeclNumber from "./DeclNumber.jsx";
+import OperatorStateBadge from "./operator/OperatorStateBadge.jsx";
 
 // Bảng tờ khai (design 7.3), theo mẫu khung/header/hover của point-slips/SlipTable.jsx.
 // Semantic table trong scroll container riêng (trang không bao giờ cuộn ngang — R10.2);
@@ -218,6 +219,7 @@ function DeclRow({ row, canSelect, selected, onToggleRow, onOpenDecl }) {
             {BADGES[badge] ?? badge}
           </span>
         ))}
+        <OperatorStateBadge row={row} />
       </td>
     </tr>
   );

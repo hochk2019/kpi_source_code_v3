@@ -14,6 +14,8 @@ import DeclNumber from "./DeclNumber.jsx";
 import DeclEditForm from "./DeclEditForm.jsx";
 import DeclHistoryTab from "./DeclHistoryTab.jsx";
 import DeclKpiTab from "./DeclKpiTab.jsx";
+import OperatorBlock from "./operator/OperatorBlock.jsx";
+import { OPERATOR_COPY, fillOperatorCopy } from "./operator/operatorCopy.js";
 import ConfirmDeleteDialog from "./dialogs/ConfirmDeleteDialog.jsx";
 import {
   BADGES,
@@ -125,6 +127,20 @@ export default function DeclDetailPanel({
 
   const row = detail?.row ?? null;
   const canEdit = access?.canEditRows === true;
+  // design 6.2: tờ chưa gán người — một POST /bulk của đợt 1 gán người truyền, rồi tải lại giữ bộ lọc.
+  const assignOperator = useCallback(
+    async (person) => {
+      if (!declKey || !person) return;
+      try {
+        await apiRef.current.bulk([declKey], { nhan_vien: person });
+        toast.success(fillOperatorCopy(OPERATOR_COPY.block.assigned, { name: person }), { prefix: false });
+        await onChanged();
+      } catch (error) {
+        toast.error(error?.message || String(error || ""), { prefix: false });
+      }
+    },
+    [declKey, onChanged],
+  );
   const locked = row?.reviewed === true && access?.canEditReviewedRows !== true;
   const deleted = Boolean(row?.deleted_at);
   const showForm = canEdit && !locked && !deleted;
@@ -322,6 +338,8 @@ export default function DeclDetailPanel({
               </InfoRow>
               <InfoRow label={COLUMNS.agency}>{asText(row.agency ?? row.agency_text) || "—"}</InfoRow>
               <InfoRow label="Đối chiếu">{RECONCILE[row.licenseReconcileState] ?? RECONCILE.current}</InfoRow>
+
+              <OperatorBlock row={row} canEdit={canEdit && !locked} onAssign={assignOperator} />
 
               {row.late && row.late_arrival_at ? (
                 <p className="mt-2 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">

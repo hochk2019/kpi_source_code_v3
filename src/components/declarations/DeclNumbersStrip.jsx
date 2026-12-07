@@ -10,6 +10,8 @@ import { STRIP as copy, fillCopy } from "./declarationsCopy.js";
 // "Lọc: <nhãn>", aria-pressed); số 0 là text thường vì không có gì để lọc.
 
 const FLAG_KEYS = ["noStaff", "noTeam", "stale", "late", "unreviewed"];
+// ecus-operator-attribution design 6.2: hai số người làm, ẩn khi bằng 0.
+const OPERATOR_FLAG_KEYS = ["mismatch", "pendingMachine"];
 
 // Template copy dạng "<n> chưa gán nhân viên" — nhãn là phần sau "<n> ".
 const labelOf = (key) => copy[key].replace(/^<n>\s*/, "");
@@ -93,6 +95,15 @@ export default function DeclNumbersStrip({
             key={flagKey}
             flagKey={flagKey}
             value={has ? Number(strip[flagKey] || 0) : 0}
+            active={activeFlags.includes(flagKey)}
+            onToggleFlag={onToggleFlag}
+          />
+        ))}
+        {OPERATOR_FLAG_KEYS.filter((flagKey) => has && Number(strip[flagKey] || 0) > 0).map((flagKey) => (
+          <StripEntry
+            key={flagKey}
+            flagKey={flagKey}
+            value={Number(strip[flagKey] || 0)}
             active={activeFlags.includes(flagKey)}
             onToggleFlag={onToggleFlag}
           />

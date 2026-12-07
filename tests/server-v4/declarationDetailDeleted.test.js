@@ -79,6 +79,19 @@ describe('postgresDeclarationPageStore.readIdByKey', () => {
     expect(calls[0].text).not.toContain('deleted_at IS NULL');
   });
 
+  // Hồi quy D2 ecus-operator-attribution: tờ thật có nhánh rỗng (key "10885325744_") vẫn phải tra được.
+  it('key có nhánh rỗng: tra với nhánh chuỗi rỗng', async () => {
+    const calls = [];
+    const store = createPostgresDeclarationPageStore({
+      async query(text, values) {
+        calls.push({ text, values });
+        return { rows: [{ id: 'decl-10885325744' }] };
+      },
+    });
+    expect(await store.readIdByKey('10885325744_')).toBe('decl-10885325744');
+    expect(calls[0].values).toEqual(['10885325744', '']);
+  });
+
   it('key không có dấu _: không chạy SQL, trả null', async () => {
     const calls = [];
     const store = createPostgresDeclarationPageStore({
@@ -89,5 +102,40 @@ describe('postgresDeclarationPageStore.readIdByKey', () => {
     });
     expect(await store.readIdByKey('abc')).toBeNull();
     expect(calls).toHaveLength(0);
+  });
+});
+
+// Hồi quy D2 của ecus-operator-attribution (2026-12-07): GET /detail đọc dòng qua repository (không
+// có operator) nên khối "Người truyền" của panel không bao giờ hiện. Khi có kho PostgreSQL, dòng
+// chi tiết nhận operator của kho (design 5.5) — null khi tờ chưa có thông tin máy.
+describe('declarationPageService.readDetail — operator từ kho PostgreSQL', () => {
+  const LIVE_ROW = { so_tk: '10887527550', branch: 'HCM', declared_at: '2026-12-01', company_name: 'Công ty Thử', licenseSourceCodes: [] };
+  const OPERATOR = { state: 'mismatch', actualStaff: 'Nguyễn Văn Học', transmitPc: 'MRHOC' };
+
+  function storeWith(operator) {
+    return {
+      async readIdByKey(key) {
+        return key === '10887527550_HCM' ? '42' : null;
+      },
+      async readRowsByIds(ids) {
+        return ids.includes('42') ? [{ ...LIVE_ROW, operator }] : [];
+      },
+      async readDuplicateNumbers() {
+        return [];
+      },
+    };
+  }
+
+  const serviceWith = (store) =>
+    createDeclarationPageService({ store, readAllRows: async () => [], findByKey: async () => ({ ...LIVE_ROW }), listEvents: async () => [] });
+
+  it('repository thấy tờ sống: row.operator lấy từ kho', async () => {
+    const result = await serviceWith(storeWith(OPERATOR)).readDetail('10887527550_HCM', { guest: false });
+    expect(result.row.operator).toEqual(OPERATOR);
+  });
+
+  it('kho không có thông tin máy: operator null', async () => {
+    const result = await serviceWith(storeWith(null)).readDetail('10887527550_HCM', { guest: true });
+    expect(result.row.operator).toBeNull();
   });
 });

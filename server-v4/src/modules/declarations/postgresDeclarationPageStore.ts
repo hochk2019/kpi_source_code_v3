@@ -257,11 +257,12 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
     async readIdByKey(key) {
       const text = String(key ?? '').trim();
       const cut = text.lastIndexOf('_');
-      if (cut <= 0 || cut === text.length - 1) {
+      // Nhánh rỗng là hợp lệ: tờ thật có key dạng "10885325744_" (nhánh có thể là NULL trong DB).
+      if (cut <= 0) {
         return null;
       }
       const result = await pool.query<{ id: unknown }>(
-        'SELECT d.id::text AS id FROM declarations d WHERE d.declaration_no = $1 AND d.branch_code = $2 ' +
+        "SELECT d.id::text AS id FROM declarations d WHERE d.declaration_no = $1 AND COALESCE(d.branch_code, '') = $2 " +
           'ORDER BY d.deleted_at DESC NULLS FIRST LIMIT 1',
         [text.slice(0, cut), text.slice(cut + 1)],
       );
