@@ -1,9 +1,8 @@
 ## Handoff
 
-Active slice: CHUAN BI spec dot 2 ecus-operator-attribution (epic cng-ubvz) — A0 DA XONG 2026-12-07, cho bao cao Lan roi DUNG. KHONG implement dot 2.
-Done: (1) dot 1 xac nhan xong (D3 [x], cay sach, cng-s4ca.1/.2 closed). (2) A0 xong tron: merge amendment vao requirements/design/tasks; view declaration_operator_view kiem chung 22/22 dong (bang so sanh trong progress.md cua spec); do hieu nang tren 100k dong — phat hien loi that: subquery tuong quan khien view khong flatten duoc (3.2s-54s), da sua thanh LEFT JOIN trong design.md, PASS direct mismatch 425ms / pendingMachine 283ms / khong co 302ms; migration 022; file amendment DA XOA; handoff-prompt.md cap nhat loi dan (dan thang prompt 1). Scratch DB kpi_loadtest da drop.
-Next: commit cuc bo (khong push) roi bao cao Lan bang TV, DUNG cho Lan dan prompt 1 cho model thuc thi.
-Phu: Lan muon sua luon cng-lh7q (gap 232px) va cng-sjuh (15 token ds-*-surface/-border khong ton tai) trong dot nay — CHUA LAM, danh gia kha thi sau commit.
+Active slice: CHUAN BI spec dot 2 ecus-operator-attribution (epic cng-ubvz) — A0 DA XONG, commit fe4eb21. DA BAO CAO LAN, DUNG cho Lan dan prompt 1 cho model thuc thi. KHONG implement dot 2 trong phien nay.
+Done: (1) dot 1 xac nhan xong. (2) A0 xong tron (commit fe4eb21): merge amendment vao requirements/design/tasks; view kiem chung 22/22 dong; do hieu nang 100k dong phat hien loi that — subquery tuong quan khien view khong flatten (3.2s-54s), da sua thanh LEFT JOIN trong design.md, PASS direct mismatch 425ms / pendingMachine 283ms; migration 022; amendment DA XOA; handoff-prompt.md cap nhat (dan thang prompt 1). Scratch DB da drop. (3) Phu: cng-sjuh DA SUA (commit rieng) — surface->soft, border theo mau nha, danger->destructive; lint 0 loi, typecheck pass, test vung xanh. cng-lh7q CHUA LAM — de lai backlog nhu quyet dinh truoc.
+Next: Lan dan prompt 1 trong handoff-prompt.md cho model thuc thi dot 2.
 Du lieu v3: E:\GPT\kpi_source_code_v3\server\data (cho cng-e8ot, SAU).
 Luat: khong goi dong bo ECUS, khong bat auto-sync; SELECT ECUS qua .cutover/ecus-ro.mjs phai hoi Lan truoc. Khong push.
 Verify: commit cuoi 25ea382 (nho trang thai + 12 so); test:safe:all 6033/6034 PASS luc 17h50; spec dot 2 khong sua ma san pham nen khong can chay lai test.
