@@ -188,7 +188,7 @@ export const ReportingControlsPanel = React.memo(function ReportingControlsPanel
               </select>
               <div className="text-xs text-[color:var(--ds-text-secondary)]">Phiên bản: {selectedRuleVersionLabel}</div>
               {ruleComparisonLabel ? (
-                <div className="rounded-lg border border-dashed border-[color:var(--ds-success-border)] bg-[color:var(--ds-success-bg)] p-2 text-xs text-[color:var(--ds-success-text)]">
+                <div className="rounded-lg border border-dashed border-ds-success/40 bg-ds-success-soft p-2 text-xs text-ds-success-text">
                   Chênh lệch so với bộ đang áp dụng: {ruleComparisonLabel}
                 </div>
               ) : (

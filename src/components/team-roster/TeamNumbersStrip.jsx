@@ -55,7 +55,7 @@ export default function TeamNumbersStrip({ teamCount = 0, totals, months, attent
           onClick={onOpenAttention}
           className={cn(
             "ml-auto shrink-0 rounded-md px-2 py-1 text-sm font-medium text-ds-warning-text",
-            "transition-colors hover:bg-ds-warning-surface focus-visible:outline-2 focus-visible:outline-ds-accent-ring",
+            "transition-colors hover:bg-ds-warning-soft focus-visible:outline-2 focus-visible:outline-ds-accent-ring",
           )}
         >
           {copy.attention} ({attentionCount})

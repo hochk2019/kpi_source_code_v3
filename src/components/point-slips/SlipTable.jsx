@@ -16,8 +16,8 @@ import { TABLE as copy, TOOLBAR as toolbarCopy, NAMES, fillCopy } from "./pointS
 // phiếu co giãn thay vì khóa 190/230px. Từ lg trở lên bề rộng đúng nguyên bản design 5.4.
 
 const STATUS_STYLE = {
-  approved: "bg-ds-success-surface text-ds-success-text",
-  pending: "bg-ds-warning-surface text-ds-warning-text",
+  approved: "bg-ds-success-soft text-ds-success-text",
+  pending: "bg-ds-warning-soft text-ds-warning-text",
   rejected: "bg-ds-destructive-surface text-ds-destructive-text",
 };
 const STATUS_TEXT = {

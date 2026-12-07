@@ -187,7 +187,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         reportHref={REPORT_HREF}
       />
       {autoApproveLine ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-ds-warning-border bg-ds-warning-surface px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2">
           <span className="text-sm text-ds-warning-text">{autoApproveLine}</span>
           {isApprover ? (
             <button

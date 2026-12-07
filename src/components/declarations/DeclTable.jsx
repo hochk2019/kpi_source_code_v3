@@ -32,9 +32,9 @@ const ariaSortOf = (sort, col) => {
 };
 
 const BADGE_STYLE = {
-  reviewed: "bg-ds-success-surface text-ds-success-text",
+  reviewed: "bg-ds-success-soft text-ds-success-text",
   late: "bg-ds-info-soft text-ds-info",
-  stale: "bg-ds-warning-surface text-ds-warning-text",
+  stale: "bg-ds-warning-soft text-ds-warning-text",
   duplicate: "bg-ds-destructive-surface text-ds-destructive-text",
   deleted: "bg-ds-surface-muted text-ds-text-muted",
 };

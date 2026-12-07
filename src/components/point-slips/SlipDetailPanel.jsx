@@ -17,8 +17,8 @@ import { DETAIL as copy, NAMES, TABLE as tableCopy, fillCopy } from "./pointSlip
 // lỗi ném ngược lại hiện trong role="alert", kèm nút Tải lại (design 5.5 mục 409).
 
 const STATUS_STYLE = {
-  approved: "bg-ds-success-surface text-ds-success-text",
-  pending: "bg-ds-warning-surface text-ds-warning-text",
+  approved: "bg-ds-success-soft text-ds-success-text",
+  pending: "bg-ds-warning-soft text-ds-warning-text",
   rejected: "bg-ds-destructive-surface text-ds-destructive-text",
 };
 const STATUS_TEXT = {
@@ -180,7 +180,7 @@ export default function SlipDetailPanel({
           </p>
         ) : null}
         {slip.status === "pending" ? (
-          <p className="mt-3 rounded-md border border-ds-warning-border bg-ds-warning-surface px-3 py-2 text-sm text-ds-warning-text">
+          <p className="mt-3 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">
             {copy.waitingNote}
           </p>
         ) : null}

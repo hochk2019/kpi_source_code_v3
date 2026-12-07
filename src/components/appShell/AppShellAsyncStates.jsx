@@ -14,11 +14,11 @@ function AppShellStateCard({
       style={{
         borderColor:
           tone === 'error'
-            ? 'var(--ds-danger-border, #f5c2c7)'
+            ? 'color-mix(in srgb, var(--ds-destructive) 30%, transparent)'
             : 'var(--ds-border-subtle)',
         background:
           tone === 'error'
-            ? 'var(--ds-danger-surface, rgba(220, 38, 38, 0.06))'
+            ? 'var(--ds-destructive-soft)'
             : 'var(--ds-surface-muted)',
       }}
     >

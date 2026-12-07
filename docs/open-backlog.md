@@ -166,7 +166,6 @@ Current highest-priority ready items:
 - `cng-e8ot` (P1, epic) - GO-LIVE v4: chuyen du lieu ban v3 dang chay o cong ty sang v4 TRUOC khi bat dong bo ECUS tu dong; sau do dong bo tu dong chi lay to khai tu moc ngay Lan chon (khong quet bu 13 thang). Can spec rieng + Lan cung cap vi tri du lieu v3.
 - `cng-lh7q` - trang To khai: hang dau cach dau trang 232px (chuan 220) do dong trang thai dong bo la mot tang rieng; gop vao dong da co (Lan 2026-12-07: de backlog, gom vao lan cham trang nay tiep theo)
 - `cng-cx71` - loi shell cu (ngoai spec): tai khoan nhan vien bi 403 GET /api/v4/auth/accounts kem console error (Lan 2026-12-07: gom vao viec don shell sau)
-- `cng-sjuh` (P3, bug) - 16 cho dung token mau ds-*-surface/ds-*-border khong ton tai (badge/canh bao mat mau nen) o DeclTable, point-slips, TeamNumbersStrip
 - `cng-mun3` - doc lai /imports/alerts va /reporting/view theo ky sau khi bui lang (follow-up cua spec declarations-page-upgrade)
 - `cng-vz4r` - toc do Bao cao KPI: mo trang goi /api/v4/reporting/view 7 lan lien tiep
 
