@@ -433,6 +433,10 @@ const translations = {
     'theme.chooseStyle': 'Chọn phong cách hiển thị',
     'theme.brandPalette': 'Bảng màu thương hiệu',
     'theme.active': 'Đang dùng',
+    'theme.rememberPageState': 'Nhớ trạng thái trang',
+    'theme.rememberPageStateDesc': 'Mở lại trang sẽ vào đúng tab và bộ lọc nhanh lần trước. Chỉ áp dụng trên trình duyệt này.',
+    'theme.rememberPageStateOn': 'Đã bật nhớ trạng thái trang',
+    'theme.rememberPageStateOff': 'Đã tắt nhớ trạng thái trang',
 
     // App Shell
     'app.skipToContent': 'Bỏ qua tới nội dung chính',

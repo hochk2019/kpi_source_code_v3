@@ -405,6 +405,40 @@ export interface TabShellWritePlan {
   nextSearch: string;
 }
 
+/**
+ * Tham số được nhớ khi bật "Nhớ trạng thái trang" (Lan chọn 2026-12-07: chỉ tab con và lọc nhanh).
+ * Kỳ, ô tìm kiếm, trang số, panel đang mở… không nhớ — mở lại trang thì về mặc định.
+ * Tab con: importTab, importSection (Tờ khai), view (Báo cáo KPI), mstTab (Gán MST).
+ * Lọc nhanh: flags (dải số Tờ khai), state/changed (Gán MST), status/mine (Điểm cộng trừ), left (Tổ đội).
+ */
+export const REMEMBERED_STATE_PARAMS: readonly string[] = [
+  'importTab',
+  'importSection',
+  'view',
+  'mstTab',
+  'flags',
+  'state',
+  'changed',
+  'status',
+  'mine',
+  'left',
+];
+
+/** Lọc chuỗi search chỉ còn các tham số được nhớ (giữ thứ tự xuất hiện). */
+export function pickRememberedParams(search: string | URLSearchParams | Record<string, string> | undefined): string {
+  const params = createSearchParams(search);
+  const kept = new URLSearchParams();
+  for (const [key, value] of params) {
+    if (REMEMBERED_STATE_PARAMS.includes(key)) {
+      kept.append(key, value);
+    }
+  }
+  return kept.toString();
+}
+
+/** Kiểu điều hướng của lần tải trang (PerformanceNavigationTiming.type). */
+export type ShellNavigationType = 'navigate' | 'reload' | 'back_forward' | 'prerender';
+
 export interface PlanTabShellWriteOptions {
   /** Search hiện tại trên URL trước khi viết lại. */
   currentSearch: string;
@@ -412,51 +446,73 @@ export interface PlanTabShellWriteOptions {
   activeTab: string;
   /** Tab active ngay trước đó; null khi vừa mở trang. */
   previousTab?: string | null;
-  /** Bộ nhớ tham số theo tab: nội dung search (không tab/section) của từng tab. */
+  /** Bộ nhớ theo tab: tham số được nhớ (pickRememberedParams) của từng tab. */
   memory?: Record<string, string>;
+  /** Người dùng đã bật "Nhớ trạng thái trang" trên trình duyệt này. Mặc định tắt. */
+  remember?: boolean;
+  /** Cách trang vừa được mở; chỉ có nghĩa khi previousTab là null (lần tải đầu). */
+  navigationType?: ShellNavigationType;
   currentUser?: AuthAccountView | null;
   fallbackTab?: string;
 }
 
 /**
- * Quyết định chuỗi search mới khi shell đồng bộ URL theo tab active — cơ chế "mỗi tab giữ tham số
- * của riêng mình" (Lan chọn 2026-12-05): tham số đang trên URL được coi là của tab cũ và cất vào bộ
- * nhớ; tab mới hiện với tham số đã nhớ của chính nó. Khi tab trên URL đã khớp tab active (popstate,
- * deep link, mount đầu) thì giữ nguyên URL và chỉ làm mới bộ nhớ — không bao giờ xoá tham số.
+ * Quyết định chuỗi search mới khi shell đồng bộ URL theo tab active — "Nhớ trạng thái trang"
+ * (Lan chọn 2026-12-07, thay cơ chế luôn-nhớ ngày 2026-12-05):
+ * - TẮT (mặc định): chuyển trang hay F5 đều về tab đầu, bộ lọc mặc định; không nhớ gì. Link chia
+ *   sẻ có sẵn tham số và Back/Forward vẫn mở đúng chỗ.
+ * - BẬT: nhớ tab con + lọc nhanh của từng trang (REMEMBERED_STATE_PARAMS); quay lại trang, F5,
+ *   hay mở lại trang không kèm tham số đều vào đúng chỗ đó. Link chia sẻ có tham số thắng bộ nhớ.
  */
 export function planTabShellWrite({
   currentSearch,
   activeTab,
   previousTab = null,
   memory = {},
+  remember = false,
+  navigationType = 'navigate',
   currentUser,
   fallbackTab = APP_SHELL_FALLBACK_TAB,
 }: PlanTabShellWriteOptions): TabShellWritePlan {
-  const nextMemory: Record<string, string> = { ...memory };
+  const nextMemory: Record<string, string> = remember ? { ...memory } : {};
   const contentParams = extractTabContentParams(currentSearch);
   const urlTab = createSearchParams(currentSearch).get(APP_SHELL_TAB_QUERY_PARAM);
+  const write = (content: string): TabShellWritePlan => {
+    if (remember) {
+      nextMemory[activeTab] = pickRememberedParams(content);
+    }
+    return {
+      memory: nextMemory,
+      nextSearch: serializeAppShellLocation({
+        search: content ? `?${content}` : '',
+        tab: activeTab,
+        currentUser,
+        fallbackTab,
+      }),
+    };
+  };
 
   if (urlTab === activeTab) {
-    nextMemory[activeTab] = contentParams;
+    const firstLoad = previousTab === null;
+    if (firstLoad && navigationType === 'reload') {
+      return write(remember ? pickRememberedParams(contentParams) : '');
+    }
+    if (firstLoad && remember && contentParams === '') {
+      return write(nextMemory[activeTab] || '');
+    }
+    if (remember) {
+      nextMemory[activeTab] = pickRememberedParams(contentParams);
+    }
     return {
       memory: nextMemory,
       nextSearch: serializeAppShellLocation({ search: currentSearch, tab: activeTab, currentUser, fallbackTab }),
     };
   }
 
-  if (previousTab) {
-    nextMemory[previousTab] = contentParams;
+  if (remember && previousTab) {
+    nextMemory[previousTab] = pickRememberedParams(contentParams);
   }
-  const restored = nextMemory[activeTab] || '';
-  return {
-    memory: nextMemory,
-    nextSearch: serializeAppShellLocation({
-      search: restored ? `?${restored}` : '',
-      tab: activeTab,
-      currentUser,
-      fallbackTab,
-    }),
-  };
+  return write(remember ? nextMemory[activeTab] || '' : '');
 }
 
 export interface PlanTabReselectOptions {

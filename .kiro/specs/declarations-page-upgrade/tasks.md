@@ -379,7 +379,7 @@ Before C2: screenshots of the list at 1440 and 390, light and dark, into
   each gate with its result; the local commits; what is left for D2 and D3; that nothing was
   pushed and that the schedule was never switched on.
 
-### [ ] D2 Browser acceptance and UI review (acceptance model)
+### [x] D2 Browser acceptance and UI review (acceptance model)
 
 - Files: new `.cutover/accept-declarations-ui.mjs` (pattern
   `.cutover/accept-point-slips-ui.mjs`; 1 worker; port 4180).
@@ -395,7 +395,7 @@ Before C2: screenshots of the list at 1440 and 390, light and dark, into
   `kpi-ui-craft` section 11 on `src/components/declarations`.
 - Done when: every check is PASS or listed as a finding with a severity; test data cleaned.
 
-### [ ] D3 Real synchronisation test, final gate, bookkeeping (acceptance model)
+### [x] D3 Real synchronisation test, final gate, bookkeeping (acceptance model)
 
 - Steps:
   1. Review the commits of this spec against `design.md`: blocking, should fix, note.

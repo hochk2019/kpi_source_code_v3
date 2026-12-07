@@ -198,6 +198,29 @@ describe("DeclTable — trạng thái tải và rỗng", () => {
     expect(onOpenImport).toHaveBeenCalled();
   });
 
+  it("kỳ là quý: câu theo nhãn kỳ và nút Xem quý trước", () => {
+    const onJumpPrevMonth = vi.fn();
+    render(
+      <DeclTable
+        {...baseProps()}
+        rows={[]}
+        emptyKind="month"
+        emptyText="Quý 4/2026 chưa có tờ khai."
+        jumpLabel="Xem quý trước"
+        onJumpPrevMonth={onJumpPrevMonth}
+      />,
+    );
+    expect(screen.getByText("Quý 4/2026 chưa có tờ khai.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Xem quý trước" }));
+    expect(onJumpPrevMonth).toHaveBeenCalled();
+  });
+
+  it("khoảng ngày tự chọn / mọi thời gian: không có nút lùi kỳ", () => {
+    render(<DeclTable {...baseProps()} rows={[]} emptyKind="month" emptyText="Mọi thời gian chưa có tờ khai." jumpLabel={null} />);
+    expect(screen.getByText("Mọi thời gian chưa có tờ khai.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Xem .* trước$/ })).toBeNull();
+  });
+
   it("emptyKind month không có quyền import: không nút Nhập dữ liệu", () => {
     render(<DeclTable {...baseProps()} rows={[]} emptyKind="month" canOpenImport={false} />);
     expect(screen.queryByRole("button", { name: "Nhập dữ liệu" })).toBeNull();

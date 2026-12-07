@@ -1,4 +1,6 @@
-import { normalizeDeclarationNumber } from '../../../../packages/domain/src/declSearch.js';
+// Phải là đúng hàm chuẩn hoá của khâu nhập (declarationsImportService): số ECUS dài 12 chữ số, khoá
+// lưu trong kho là 11 chữ số đầu. Bản của packages/domain không cắt độ dài nên không khớp kho.
+import { normalizeDeclarationNumber } from '../../legacy/legacy-normalizers.js';
 
 export const KPI_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 

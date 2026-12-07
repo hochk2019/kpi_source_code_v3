@@ -1,34 +1,35 @@
 import React, { useMemo, useState } from "react";
 
-import { computeKPI, loadRuleTimeline, loadRules, rulesForRow } from "@/lib/rules.js";
+import { computeKPI, rulesForRow } from "@/lib/rules.js";
 import { useDeclarationsPage } from "./useDeclarationsPage.js";
+import { useKpiRuleContext } from "./useKpiRuleContext.js";
 import { declRowView } from "./model/rowView.js";
 import { toast } from "@/shared/toast";
-import { PERIOD, TOOLS, fillCopy } from "./declarationsCopy.js";
+import { EMPTY, PERIOD, SEARCH, TOOLS, fillCopy } from "./declarationsCopy.js";
 import { exportDeclarations, formatViNumber } from "./exportDeclarations.js";
+import { canShiftNext, describePeriod, shiftPeriod } from "./model/period.js";
 import DeclNumbersStrip from "./DeclNumbersStrip.jsx";
+import DeclPeriodPicker from "./DeclPeriodPicker.jsx";
 import DeclToolbar from "./DeclToolbar.jsx";
 import DeclTable from "./DeclTable.jsx";
 import DeclBulkBar from "./DeclBulkBar.jsx";
 import DeclDetailPanel from "./DeclDetailPanel.jsx";
 import SyncStatusLine from "./SyncStatusLine.jsx";
 
-// Tab Danh sách tờ khai (design 7.1): dòng một = stepper tháng + dải số, dòng hai = thanh
+// Tab Danh sách tờ khai (design 7.1): dòng một = bộ chọn kỳ + dải số, dòng hai = thanh
 // công cụ, rồi bảng. Một request /page cho cả trang qua useDeclarationsPage (C2); không bao
 // giờ gọi legacy decl_rows_v1. Bảng phụ của máy chủ đồng bộ (C7) và panel chi tiết (C4)
 // nối vào khung này ở các task sau — ở C3 click hàng chỉ ghi `decl` lên URL.
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
-const thisMonthKey = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`;
-};
+const thisMonthKey = (now) => `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`;
 
-const shiftMonthKey = (monthKey, delta) => {
-  const [yyyy, mm] = monthKey.split("-").map(Number);
-  const total = yyyy * 12 + (mm - 1) + delta;
-  return `${Math.floor(total / 12)}-${pad2((total % 12) + 1)}`;
+// Nhãn mũi tên và nút "Xem … trước" của trạng thái rỗng theo đơn vị kỳ.
+const SHIFT_LABELS = {
+  month: { prev: PERIOD.prevMonth, next: PERIOD.nextMonth, jump: EMPTY.monthJump },
+  quarter: { prev: PERIOD.prevQuarter, next: PERIOD.nextQuarter, jump: EMPTY.quarterJump },
+  year: { prev: PERIOD.prevYear, next: PERIOD.nextYear, jump: EMPTY.yearJump },
 };
 
 export default function DeclarationsListTab({
@@ -36,6 +37,7 @@ export default function DeclarationsListTab({
   refreshToken = 0,
   canOpenImport = false,
   onOpenImport = () => {},
+  signedIn = true, // khách xem công khai: false — ẩn bộ lọc đã lưu (cần đăng nhập)
 }) {
   const { url, patchUrl, data, loading, error, reload, api } = useDeclarationsPage({ refreshToken });
   const [selection, setSelection] = useState(() => new Set());
@@ -52,16 +54,9 @@ export default function DeclarationsListTab({
     }
   };
 
-  // Quy tắc KPI theo ngày của tờ khai — mẫu trang cũ: timeline tải một lần, fallback là
-  // bộ quy tắc đang hiệu lực. computeKPI nhận row gốc của máy chủ, không phải view-model.
-  const kpiContext = useMemo(
-    () => ({
-      timeline: loadRuleTimeline(),
-      fallback: loadRules(),
-      today: new Date().toISOString().slice(0, 10),
-    }),
-    [],
-  );
+  // Quy tắc KPI theo ngày của tờ khai; fallback là bộ quy tắc đang hiệu lực. Đọc lại khi bộ quy
+  // tắc trong cache đổi (useKpiRuleContext). computeKPI nhận row gốc của máy chủ, không phải view-model.
+  const kpiContext = useKpiRuleContext();
 
   // Xuất Excel (C8): total lấy từ trang đang hiển thị — vượt 20.000 thì câu giới hạn
   // hiện ngay, không tốn một request nào (design 7.7). Điểm KPI tính đúng cách của bảng.
@@ -107,12 +102,15 @@ export default function DeclarationsListTab({
     [data, kpiContext],
   );
 
-  // Tháng đang xem: url.month rỗng nghĩa là tháng hiện tại (mặc định máy chủ).
-  const thisMonth = thisMonthKey();
-  const currentMonth = url.month || thisMonth;
+  // Kỳ đang xem (model/period.js): tháng (url.month rỗng = tháng hiện tại, mặc định máy chủ),
+  // quý/năm/khoảng ngày (range=custom) hoặc mọi thời gian (range=all).
+  const today = new Date();
+  const period = describePeriod(url, today);
+  const shiftLabels = SHIFT_LABELS[period.unit] ?? null;
+  const currentMonth = url.month || thisMonthKey(today);
   const [yyyy, mm] = currentMonth.split("-");
   const monthLabelText = `${Number(mm)}/${yyyy}`;
-  const monthLabel = fillCopy(PERIOD.monthLabel, { m: Number(mm), yyyy });
+  const emptyPeriodText = period.unit === "month" ? "" : fillCopy(EMPTY.period, { label: period.label });
 
   const activeFlags = useMemo(() => (url.flags ? url.flags.split(",").filter(Boolean) : []), [url.flags]);
 
@@ -128,8 +126,9 @@ export default function DeclarationsListTab({
     patchUrl({ flags: next.join(",") });
   };
 
-  const onShiftMonth = (delta) => {
-    patchUrl({ month: shiftMonthKey(currentMonth, delta) });
+  const onShiftPeriod = (delta) => {
+    const patch = shiftPeriod(url, delta, today);
+    if (patch) patchUrl(patch);
   };
 
   const onFilterChange = (key, value) => {
@@ -164,9 +163,12 @@ export default function DeclarationsListTab({
   return (
     <div className="flex flex-col gap-2 pt-1" data-testid="declarations-list-tab">
       <DeclNumbersStrip
-        monthLabel={monthLabel}
-        canGoNext={currentMonth < thisMonth}
-        onShiftMonth={onShiftMonth}
+        picker={<DeclPeriodPicker url={url} label={period.label} today={today} onApply={patchUrl} />}
+        canShift={shiftLabels !== null}
+        prevLabel={shiftLabels?.prev ?? ""}
+        nextLabel={shiftLabels?.next ?? ""}
+        canGoNext={canShiftNext(url, today)}
+        onShift={onShiftPeriod}
         strip={data?.strip ?? null}
         activeFlags={activeFlags}
         onToggleFlag={toggleFlag}
@@ -190,7 +192,14 @@ export default function DeclarationsListTab({
         onReload={reload}
         onExport={handleExport}
         exportProgress={exportProgress}
+        canSavePresets={signedIn}
       />
+      {data?.period?.ignored ? (
+        // Tìm từ 6 chữ số: máy chủ bỏ qua kỳ (design 3.2) — nói rõ để nhãn kỳ không gây hiểu lầm.
+        <p className="text-xs text-ds-text-muted" aria-live="polite">
+          {SEARCH.allDates}
+        </p>
+      ) : null}
       <DeclBulkBar
         keys={[...selection]}
         total={data?.total ?? 0}
@@ -222,7 +231,9 @@ export default function DeclarationsListTab({
         onOpenDecl={(view) => patchUrl({ decl: view.key })}
         emptyKind={emptyKind}
         monthLabelText={monthLabelText}
-        onJumpPrevMonth={() => onShiftMonth(-1)}
+        emptyText={emptyPeriodText}
+        jumpLabel={shiftLabels ? shiftLabels.jump : null}
+        onJumpPrevMonth={() => onShiftPeriod(-1)}
         canOpenImport={canOpenImport}
         onOpenImport={onOpenImport}
         onClearFilters={onClearFilters}

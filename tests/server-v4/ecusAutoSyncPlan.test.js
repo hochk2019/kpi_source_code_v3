@@ -222,6 +222,18 @@ describe('diffInventory (design 6.2)', () => {
     expect(result).toEqual([{ soTk: '10123456790', date: '2026-10-07' }]);
   });
 
+  // D3 (ECUS thật, 2026-12-07): số tờ khai từ ECUS dài 12 chữ số, còn kho lưu khoá 11 chữ số đầu
+  // (normalizeDeclarationNumber của máy chủ). So sánh lệch độ dài làm mọi tờ đã có bị coi là thiếu:
+  // kiểm kê báo thiếu 36.631/37.047 và lượt nào cũng tải lại 6 tháng cũ nhất.
+  it('matches 12-digit ECUS numbers against the stored 11-digit key', () => {
+    const ecusRows = [
+      { so_tk: '107612345420', ngay_dang_ky: '2026-10-08', mst: '0100000001' },
+      { so_tk: '107612345630', ngay_dang_ky: '2026-10-09', mst: '0100000001' },
+    ];
+    const result = diffInventory(ecusRows, new Set(['10761234542']), { include: [], exclude: [] });
+    expect(result).toEqual([{ soTk: '10761234563', date: '2026-10-09' }]);
+  });
+
   it('skips rows whose number normalizes to empty', () => {
     const result = diffInventory(
       [{ so_tk: 'abc', ngay_dang_ky: '2026-10-08', mst: '0100000001' }],

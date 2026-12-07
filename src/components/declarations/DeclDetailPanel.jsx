@@ -7,6 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui
 import { toast } from "@/shared/toast";
 import { createDeclarationsApi } from "./declarationsApi.js";
 import { createTeamRosterApi } from "../team-roster/teamRosterApi.js";
+import { catalogAgencyLabels, rosterRefs } from "./model/rosterRefs.js";
 import { createHqAgencyCatalogApi } from "@/lib/hqAgencyCatalogApi.js";
 import DeclEditForm from "./DeclEditForm.jsx";
 import DeclHistoryTab from "./DeclHistoryTab.jsx";
@@ -137,14 +138,8 @@ export default function DeclDetailPanel({
           createHqAgencyCatalogApi().list(),
         ]);
         if (cancelled) return;
-        const roster = rosterPayload?.roster ?? rosterPayload?.document?.roster ?? {};
-        const teamsList = Array.isArray(roster.teams) ? roster.teams : [];
-        const staffNames = teamsList.flatMap((team) => (team.members ?? []).map((member) => member.name)).filter(Boolean);
-        const teamNames = teamsList.map((team) => team.name).filter(Boolean);
-        const agencies = (Array.isArray(agencyPayload?.items) ? agencyPayload.items : [])
-          .map((item) => item.name ?? item.agency ?? "")
-          .filter(Boolean);
-        setRefs({ staffNames: [...new Set(staffNames)], teams: [...new Set(teamNames)], agencies: [...new Set(agencies)] });
+        const { staffNames, teams } = rosterRefs(rosterPayload);
+        setRefs({ staffNames, teams, agencies: catalogAgencyLabels(agencyPayload) });
       } catch {
         if (!cancelled) setRefs({ staffNames: [], teams: [], agencies: [] });
       }

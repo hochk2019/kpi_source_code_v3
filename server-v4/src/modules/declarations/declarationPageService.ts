@@ -185,7 +185,12 @@ export function createDeclarationPageService(options: ServiceOptions): Declarati
       if (!options.findByKey) {
         throw new DeclarationsHttpError(500, 'internal_error', 'Máy chủ chưa nối kho tờ khai cho trang chi tiết.');
       }
-      const row = await options.findByKey(normalizedKey);
+      let row = await options.findByKey(normalizedKey);
+      // Repository chỉ đọc tờ còn sống; tờ đã xoá mềm vẫn phải mở được để "Khôi phục" (design 4.2).
+      if (!row && options.store?.readIdByKey) {
+        const id = await options.store.readIdByKey(normalizedKey);
+        row = id ? (await options.store.readRowsByIds([id]))[0] ?? null : null;
+      }
       if (!row) {
         throw new DeclarationsHttpError(404, 'not_found', 'Không tìm thấy tờ khai.');
       }
@@ -199,7 +204,13 @@ export function createDeclarationPageService(options: ServiceOptions): Declarati
       const slips = options.slipsByDeclaration && slipNumbers.length > 0
         ? await options.slipsByDeclaration(slipNumbers)
         : [];
-      const events = !guest && options.listEvents ? await options.listEvents(normalizedKey) : [];
+      // Lịch sử của tờ đã xoá: service sự kiện chỉ tìm tờ sống (404) — panel vẫn mở, lịch sử rỗng.
+      const events = !guest && options.listEvents
+        ? await options.listEvents(normalizedKey).catch((error: unknown) => {
+            if (error instanceof DeclarationsHttpError && error.statusCode === 404) return [];
+            throw error;
+          })
+        : [];
 
       return {
         ok: true,

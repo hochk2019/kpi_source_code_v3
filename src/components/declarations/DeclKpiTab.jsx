@@ -2,10 +2,10 @@ import React, { useMemo } from "react";
 
 import { explainKPI } from "../../../packages/domain/src/kpiExplain.js";
 import { detectGroup } from "../../../packages/domain/src/reportingKpiComputation.js";
-import { vietnamYmd } from "../../../packages/domain/src/ruleTimeline.js";
-import { loadRules, loadRuleTimeline, rulesForRow as resolveRulesForRow } from "@/lib/rules.js";
+import { rulesForRow as resolveRulesForRow } from "@/lib/rules.js";
 import { NAMES as SLIP_NAMES } from "../point-slips/pointSlipsCopy.js";
 import { KPI, SLIPS, fillCopy } from "./declarationsCopy.js";
+import { useKpiRuleContext } from "./useKpiRuleContext.js";
 
 // Tab "Điểm KPI" trong panel chi tiết (design 7.4 bullet 3): tong + cac dong explainKPI + ten bo
 // quy tac; danh sach phieu diem lien quan voi link sang tab Dieu chinh; nut "Them phieu diem"
@@ -31,13 +31,12 @@ function kpiInputRow(row) {
   };
 }
 
-function resolveRules(row, rulesProp) {
+// Chọn bộ quy tắc theo ngày tờ khai, cùng ngữ cảnh với ô Điểm của bảng (useKpiRuleContext).
+// row.date có sẵn trong payload chi tiết; declared_at là dự phòng cho hàng thiếu trường date.
+function resolveRules(row, rulesProp, kpiContext) {
   if (rulesProp) return rulesProp;
-  return resolveRulesForRow(row, {
-    timeline: loadRuleTimeline(),
-    fallback: loadRules(),
-    today: vietnamYmd(new Date()),
-  });
+  const date = (asText(row?.date) || asText(row?.declared_at)).slice(0, 10);
+  return resolveRulesForRow({ date }, kpiContext);
 }
 
 const SLIP_STATUS_LABEL = {
@@ -52,7 +51,8 @@ function slipMonthDisplay(month) {
 }
 
 export default function DeclKpiTab({ row, slips = [], isGuest = false, rules: rulesProp = null }) {
-  const rules = useMemo(() => resolveRules(row, rulesProp), [row, rulesProp]);
+  const kpiContext = useKpiRuleContext();
+  const rules = useMemo(() => resolveRules(row, rulesProp, kpiContext), [row, rulesProp, kpiContext]);
   const explained = useMemo(() => explainKPI(kpiInputRow(row), rules), [row, rules]);
 
   const typeCode = asText(row?.customs_type_code) || asText(row?.loaiHinh);

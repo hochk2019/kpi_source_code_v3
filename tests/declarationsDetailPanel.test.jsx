@@ -131,7 +131,10 @@ beforeEach(() => {
   apiStub.deleteRows.mockResolvedValue({ ok: true });
   apiStub.restoreRows.mockResolvedValue({ ok: true });
   rosterOverview.mockResolvedValue(ROSTER_PAYLOAD);
-  agencyList.mockResolvedValue({ ok: true, items: [{ id: "a1", name: "HQ Bắc Ninh" }] });
+  // Shape thật của GET /api/v4/hq-agencies/catalog: tên dùng trên tờ khai là trường label (không có trường name).
+  agencyList.mockResolvedValue({
+    items: [{ id: "a1", taxCode: "2300123456", fullName: "Chi cục Hải quan Bắc Ninh", shortName: "BN", label: "HQ Bắc Ninh", usageCount: 1, needsReview: false }],
+  });
 });
 
 afterEach(() => {

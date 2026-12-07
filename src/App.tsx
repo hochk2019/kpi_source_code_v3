@@ -16,31 +16,21 @@ import {
   APP_SHELL_FALLBACK_TAB,
   parseAppShellLocation,
   planTabReselect,
+  pickRememberedParams,
   planTabShellWrite,
+  type ShellNavigationType,
 } from './lib/appShellNavigation';
 
-// Bộ nhớ tham số URL theo tab (Lan chọn 2026-12-05): mỗi tab giữ tham số lọc của riêng mình,
-// chuyển tab không lẫn tham số sang nhau. sessionStorage để link deep-link (mở tab mới) không
-// bị ảnh hưởng, còn F5 trong cùng phiên vẫn nhớ.
-const TAB_PARAM_MEMORY_KEY = 'kpi_tab_url_memory_v1';
-
-function readTabParamMemory(): Record<string, string> {
-  try {
-    const raw = window.sessionStorage.getItem(TAB_PARAM_MEMORY_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeTabParamMemory(memory: Record<string, string>): void {
-  try {
-    window.sessionStorage.setItem(TAB_PARAM_MEMORY_KEY, JSON.stringify(memory));
-  } catch {
-    // đầy bộ nhớ hoặc chế độ riêng tư: thôi không nhớ, điều hướng vẫn hoạt động
-  }
-}
+// "Nhớ trạng thái trang" (Lan chọn 2026-12-07, thay bộ nhớ luôn-bật ngày 2026-12-05): tùy chọn
+// theo trình duyệt, mặc định tắt. Tắt thì chuyển trang/F5 về mặc định; bật thì nhớ tab con +
+// lọc nhanh của từng trang (src/lib/pageStateMemory.js).
+import {
+  clearLegacySessionMemory,
+  readNavigationType,
+  readRememberPageState,
+  readTabStateMemory as readTabParamMemory,
+  writeTabStateMemory as writeTabParamMemory,
+} from './lib/pageStateMemory.js';
 
 import useTooltipTitles from './hooks/useTooltipTitles.js';
 
@@ -105,7 +95,30 @@ export default function App() {
       return APP_SHELL_FALLBACK_TAB;
     }
 
-    return parseAppShellLocation(window.location.search, initialUser).tab;
+    const initialTab = parseAppShellLocation(window.location.search, initialUser).tab;
+    // Lần tải đầu: áp "Nhớ trạng thái trang" TRƯỚC khi các trang con đọc URL trong lần render đầu
+    // (F5 khi tắt → về mặc định; bật → khôi phục tab con + lọc nhanh đã nhớ).
+    clearLegacySessionMemory();
+    const remember = readRememberPageState();
+    const initialPlan = planTabShellWrite({
+      currentSearch: window.location.search,
+      activeTab: initialTab,
+      previousTab: null,
+      memory: readTabParamMemory(),
+      remember,
+      navigationType: readNavigationType() as ShellNavigationType,
+      currentUser: initialUser as AuthAccountView,
+      fallbackTab: APP_SHELL_FALLBACK_TAB,
+    });
+    writeTabParamMemory(initialPlan.memory);
+    if (initialPlan.nextSearch !== window.location.search) {
+      window.history.replaceState(
+        window.history.state,
+        '',
+        window.location.pathname + initialPlan.nextSearch + (window.location.hash || ''),
+      );
+    }
+    return initialTab;
   });
   const [navigationIntent, setNavigationIntent] = useState<NavigationIntent | null>(null);
 
@@ -209,6 +222,7 @@ export default function App() {
       activeTab,
       previousTab: lastShellTabRef.current,
       memory: readTabParamMemory(),
+      remember: readRememberPageState(),
       currentUser: effectiveAuth,
       fallbackTab: APP_SHELL_FALLBACK_TAB,
     });
@@ -222,6 +236,25 @@ export default function App() {
     const nextUrl = `${window.location.pathname}${plan.nextSearch}${window.location.hash || ''}`;
     window.history.replaceState(window.history.state, '', nextUrl);
   }, [activeTab, effectiveAuth]);
+
+  // Các trang tự ghi bộ lọc bằng history.replaceState (shell không thấy) — khi đang bật "Nhớ trạng
+  // thái trang", cất tab con + lọc nhanh lúc rời trang (F5, đóng tab, đóng trình duyệt).
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+    const saveOnLeave = () => {
+      if (!readRememberPageState()) {
+        return;
+      }
+      const tab = new URLSearchParams(window.location.search).get('tab');
+      if (tab) {
+        writeTabParamMemory({ ...readTabParamMemory(), [tab]: pickRememberedParams(window.location.search) });
+      }
+    };
+    window.addEventListener('pagehide', saveOnLeave);
+    return () => window.removeEventListener('pagehide', saveOnLeave);
+  }, []);
 
 
 

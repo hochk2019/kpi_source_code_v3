@@ -16,7 +16,7 @@ import { ImportSettingsTab } from './settings/ImportSettingsTab';
 import { useImportWorkspaceTab } from './useImportWorkspaceTab';
 
 export interface ImportWorkspacePageProps {
-  currentUser?: { role?: string; permissions?: Record<string, unknown> } | null;
+  currentUser?: { username?: string; role?: string; permissions?: Record<string, unknown> } | null;
   /** Các props cũ dưới đây bị bỏ qua: quyền được tính lại từ currentUser. */
   canEdit?: boolean;
   canImportUpload?: boolean;
@@ -54,6 +54,11 @@ const TRIGGER_CLASS =
 
 function focusIdOf(tab: ImportWorkspaceTabId): string | undefined {
   return tab === 'settings' ? undefined : IMPORT_WORKSPACE_FOCUS_TARGETS[tab];
+}
+
+// Khách xem công khai nhận tài khoản giả "guest" (getViewerAuth) — không có phiên máy chủ.
+function isSignedIn(user: { username?: string } | null | undefined): boolean {
+  return Boolean(user?.username) && user?.username !== 'guest';
 }
 
 export default function ImportWorkspacePage(
@@ -112,6 +117,7 @@ export default function ImportWorkspacePage(
         refreshToken={listRefreshToken}
         canOpenImport={access.visibleTabs.includes('import')}
         onOpenImport={onOpenImport}
+        signedIn={isSignedIn(props.currentUser)}
       />
     ),
     history: <ImportHistoryTab access={access} onStartImport={onOpenImport} />,

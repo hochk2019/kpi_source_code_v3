@@ -35,6 +35,16 @@ export function declBadges(row) {
 }
 
 /** Map hàng server thành view cho bảng/panel. Hàng null vẫn trả view an toàn. */
+// Mã giấy phép còn hiệu lực: licenseCodes server đã tính sẵn; hàng cũ thiếu trường này thì lấy mã
+// nguồn trừ mã bị quy tắc loại trừ. Không dùng mã nguồn thô — mã bị loại trừ không được tính
+// (design 5 Q1), panel chi tiết và điểm KPI cũng đếm như vậy.
+function effectiveLicenseCodes(source) {
+  if (Array.isArray(source.licenseCodes) && source.licenseCodes.length) return source.licenseCodes;
+  const sourceCodes = Array.isArray(source.licenseSourceCodes) ? source.licenseSourceCodes : [];
+  const excluded = new Set(Array.isArray(source.licenseExcludedCodes) ? source.licenseExcludedCodes : []);
+  return sourceCodes.filter((code) => !excluded.has(code));
+}
+
 export function declRowView(row) {
   const source = row && typeof row === "object" ? row : {};
   const number = text(source.so_tk);
@@ -44,7 +54,7 @@ export function declRowView(row) {
   const coCount = num(source.co_line_count);
   const staff = text(source.staff_name_snapshot);
   const agency = text(source.agency_text ?? source.agency);
-  const licenseCodes = Array.isArray(source.licenseSourceCodes) ? source.licenseSourceCodes : [];
+  const licenseCodes = effectiveLicenseCodes(source);
   return {
     key,
     number,
@@ -58,6 +68,7 @@ export function declRowView(row) {
     isExport: Boolean(source.is_export),
     itemCount: num(source.item_count),
     licenseCount: num(source.license_count) || licenseCodes.length,
+    licenseCodes,
     coCount,
     coLabel: coCount > 0 ? String(coCount) : "—",
     staff,

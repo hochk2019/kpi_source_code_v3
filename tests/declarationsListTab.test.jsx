@@ -1,8 +1,11 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import DeclarationsListTab from "@/components/declarations/DeclarationsListTab.jsx";
+import { computeKPI, loadRuleCollection } from "@/lib/rules.js";
+import { RULES_KEY } from "@/lib/store.js";
+import { resetStorageClientForTests, updateCachedItem } from "@/lib/storageClient.js";
 
 // Test tab Danh sách tờ khai mới (design 7.1, task C3). Mock đúng ranh giới mạng: client
 // declarationsApi — tab phải đi qua useDeclarationsPage, một request khi mount, không bao giờ
@@ -193,6 +196,110 @@ describe("DeclarationsListTab — nút tháng", () => {
   });
 });
 
+describe("DeclarationsListTab — chọn kỳ (tuần/tháng/quý/năm/khoảng ngày)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 7, 9, 0, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const openPicker = async () => {
+    fireEvent.click(screen.getByRole("button", { name: /^Chọn kỳ/ }));
+    // vitest.setup.js mock Popover thành div (Radix thật mang role="dialog" + aria-label "Chọn kỳ").
+    const content = await screen.findByTestId("mock-popover-content");
+    expect(content.getAttribute("aria-label")).toBe("Chọn kỳ");
+    return within(content);
+  };
+
+  it("nút kỳ hiện nhãn tháng đang xem và mở danh sách lọc nhanh", async () => {
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("button", { name: /^Chọn kỳ/ }).textContent).toContain("Tháng 12/2026");
+    const picker = await openPicker();
+    for (const label of ["Tháng này", "Tháng trước", "Quý này", "Quý trước", "Năm nay", "Năm trước", "Tất cả"]) {
+      expect(picker.getByRole("button", { name: label })).toBeTruthy();
+    }
+    expect(picker.getByRole("button", { name: "Tháng này" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("chọn Quý này: URL thành khoảng ngày của quý, nhãn Quý 4/2026, mũi tên đi theo quý", async () => {
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    const picker = await openPicker();
+    fireEvent.click(picker.getByRole("button", { name: "Quý này" }));
+    await waitFor(() => expect(window.location.search).toContain("range=custom"));
+    expect(window.location.search).toContain("from=2026-10-01");
+    expect(window.location.search).toContain("to=2026-12-31");
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Chọn kỳ/ }).textContent).toContain("Quý 4/2026"));
+    expect(screen.getByRole("button", { name: "Quý sau" }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Quý trước" }));
+    await waitFor(() => expect(window.location.search).toContain("from=2026-07-01"));
+    expect(window.location.search).toContain("to=2026-09-30");
+  });
+
+  it("chọn Tất cả: range=all, nhãn Mọi thời gian, không còn mũi tên", async () => {
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    const picker = await openPicker();
+    fireEvent.click(picker.getByRole("button", { name: "Tất cả" }));
+    await waitFor(() => expect(window.location.search).toContain("range=all"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Chọn kỳ/ }).textContent).toContain("Mọi thời gian"));
+    expect(screen.queryByRole("button", { name: "Tháng trước" })).toBeNull();
+  });
+
+  it("mở link range=all (thông báo về muộn): nhãn là Mọi thời gian, không phải tháng hiện tại", async () => {
+    window.history.replaceState(null, "", "/?tab=import&importTab=list&range=all&flags=late");
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("button", { name: /^Chọn kỳ/ }).textContent).toContain("Mọi thời gian");
+  });
+
+  it("khoảng ngày tự chọn: Áp dụng ghi from/to, nhãn dd/mm/yyyy – dd/mm/yyyy", async () => {
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    const picker = await openPicker();
+    fireEvent.change(picker.getByLabelText("Từ ngày"), { target: { value: "2026-11-03" } });
+    fireEvent.change(picker.getByLabelText("Đến ngày"), { target: { value: "2026-11-20" } });
+    fireEvent.click(picker.getByRole("button", { name: "Áp dụng khoảng ngày" }));
+    await waitFor(() => expect(window.location.search).toContain("from=2026-11-03"));
+    expect(window.location.search).toContain("to=2026-11-20");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /^Chọn kỳ/ }).textContent).toContain("03/11/2026 – 20/11/2026"),
+    );
+  });
+
+  it("khoảng ngày sai: báo lỗi cạnh ô, không đổi URL", async () => {
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    const picker = await openPicker();
+    fireEvent.change(picker.getByLabelText("Từ ngày"), { target: { value: "2026-11-20" } });
+    fireEvent.change(picker.getByLabelText("Đến ngày"), { target: { value: "2026-11-03" } });
+    fireEvent.click(picker.getByRole("button", { name: "Áp dụng khoảng ngày" }));
+    expect(picker.getByText("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.")).toBeTruthy();
+    expect(window.location.search).not.toContain("range=custom");
+  });
+});
+
+describe("DeclarationsListTab — tìm số tờ khai bỏ qua kỳ", () => {
+  it("máy chủ báo period.ignored: hiện câu Đang tìm trong mọi thời gian", async () => {
+    getPage.mockImplementation(() =>
+      Promise.resolve(makePage({ period: { from: "2026-12-01", to: "2026-12-31", ignored: true } })),
+    );
+    window.history.replaceState(null, "", "/?tab=import&q=309247");
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("Đang tìm trong mọi thời gian.")).toBeTruthy();
+  });
+
+  it("tìm trong kỳ bình thường: không có câu đó", async () => {
+    renderTab();
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("Đang tìm trong mọi thời gian.")).toBeNull();
+  });
+});
+
 describe("DeclarationsListTab — toolbar", () => {
   it("gõ tìm kiếm đặt q vào URL (sau debounce)", async () => {
     renderTab();
@@ -245,5 +352,48 @@ describe("DeclarationsListTab — empty states và quyền khách", () => {
     renderTab();
     await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
     expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0);
+  });
+});
+
+describe("DeclarationsListTab — điểm KPI theo bộ quy tắc mới nhất", () => {
+  // Lỗi thật (D2): mở thẳng trang Tờ khai khi bộ quy tắc chưa kịp tải về → bảng chốt bộ quy tắc
+  // mặc định cho tới khi rời trang, trong khi panel chi tiết đọc bộ quy tắc thật (0,5 ≠ 0,4).
+  afterEach(() => {
+    resetStorageClientForTests();
+  });
+
+  it("bộ quy tắc tải về sau khi bảng đã hiện: ô Điểm tính lại theo bộ quy tắc đó", async () => {
+    resetStorageClientForTests();
+    getPage.mockImplementation(() =>
+      Promise.resolve(
+        makePage({
+          total: 1,
+          rows: [makeRow({ customs_type_code: "E52", loai_hinh: "E52", loaiHinh: "E52", item_count: 2, num_items: 2, license_count: 0 })],
+        }),
+      ),
+    );
+    renderTab();
+    const rowBefore = (await screen.findByText("309247361200")).closest("tr");
+    const defaults = loadRuleCollection();
+    const defaultRule = defaults.sets.find((set) => set.id === defaults.activeId) ?? defaults.sets[0];
+    const before = computeKPI({ loaiHinh: "E52", num_items: 2 }, defaultRule);
+
+    const collection = JSON.parse(JSON.stringify(defaults));
+    const rule = collection.sets.find((set) => set.id === collection.activeId) ?? collection.sets[0];
+    const group = Object.values(rule.groups).find((entry) => entry.codes.includes("E52"));
+    group.base = 3;
+    group.perItem = 1;
+    group.tiers = [];
+    expect(before).not.toBe(5);
+    expect(within(rowBefore).queryByText("5,0")).toBeNull();
+
+    act(() => {
+      updateCachedItem(RULES_KEY, collection);
+    });
+
+    await waitFor(() => {
+      const row = screen.getByText("309247361200").closest("tr");
+      expect(within(row).getByText("5,0")).toBeInTheDocument();
+    });
   });
 });

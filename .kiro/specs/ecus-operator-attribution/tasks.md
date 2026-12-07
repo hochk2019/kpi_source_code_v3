@@ -24,7 +24,7 @@ Read in this order before any task: `AGENTS.md`, `.devin/skills/kpi-delivery-wor
    values come from the tables of `design.md`, never from the code under test.
 4. Never: push; `--no-verify`; `--amend` after a failed hook; `git stash`, `git worktree`,
    `git reset --hard`, `git clean`; edit a file under `server-v4/src/migration/files/` other than
-   the new `019_*` and `index.ts`; touch `data/storage.sqlite`, production or the Docker stack
+   the new `022_*` and `index.ts`; touch `data/storage.sqlite`, production or the Docker stack
    `congno-*`; add a dependency; skip or delete a test to get green; print or store a secret.
 5. **ECUS**: never connect to the real ECUS database (`Server` / `ECUS5VNACCS`) from a task. The
    only exception is the optional step of task E3, and only when Lan asks for it in that run.
@@ -84,7 +84,7 @@ print row counts before and after.
     `pnpm run typecheck:frontend`; `pnpm run typecheck:server-v4`.
 
 - [ ] **A2 Migration 019** (T4). Difficulty MEDIUM.
-  - Files: create `server-v4/src/migration/files/019_ecus_operators.ts`; edit
+  - Files: create `server-v4/src/migration/files/022_ecus_operators.ts` (version 22 — amendment T16); edit
     `server-v4/src/migration/files/index.ts`, `tests/server-v4/migrationFiles.test.ts`.
   - Steps: design section 2. Copy the overlap function and trigger of
     `016_mst_assignment_periods.ts`, renamed `ecus_machine_owners_no_overlap` /
@@ -148,7 +148,7 @@ print row counts before and after.
   - Tests: commit from ECUS → `recordRange` called once with the range of the source and the
     response has `operators`; commit with `rawRows` → not called, `operators: null`; reader: a
     joined row maps to `row.operator` with the facts and `decision`; no facts → `operator: null`.
-  - Done when: on the test stack `GET /api/v4/declarations/imports/search?page=1&pageSize=1`
+  - Done when: on the test stack `GET /api/v4/declarations/page?pageSize=1`
     returns a row that has the key `operator`.
   - Verify: the edited test files; `pnpm test:safe:server`; typecheck.
 
@@ -232,7 +232,7 @@ light and dark, into `.tmp/ecus-operators/before/`.
   - Verify: the tests; `pnpm run typecheck:frontend`; `pnpm lint`.
 
 - [ ] **D2 List: column, badge, cards, filter** (R4.1, R5.1, design 6.2). Difficulty MEDIUM.
-  - Files: `src/components/dataImporter/operator/*` except `SettleDialog.jsx`; the edits named in
+  - Files: `src/components/declarations/operator/*` except `SettleDialog.jsx`; the edits named in
     design section 1 for the list.
   - Tests: `rowOperatorState` uses `row.operatorState` when present and computes otherwise; the
     cell shows the staff name for a mapped machine and the machine name otherwise; each badge of

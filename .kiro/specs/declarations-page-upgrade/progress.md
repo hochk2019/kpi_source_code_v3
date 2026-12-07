@@ -940,3 +940,39 @@ C9 gỡ trang cũ · D1 commit sổ sách (commit này).
   sau khi bụi lắng.
 - Không có gì được push; lịch đồng bộ chưa bao giờ bật trên hệ thống thử; probe `/sync/run`
   duy nhất là guest mong 401.
+
+---
+
+## Ban giao D2/D3 (2026-12-07, acceptance model)
+
+### Cong viec them ngoai spec (Lan yeu cau truoc D2/D3)
+1. Bo chon ky trang To khai: preset Tuan/Thang/Quy/Nam/Tat ca + khoang ngay tu chon, mui ten dich theo don vi (model/period.js 45 test, DeclPeriodPicker.jsx).
+2. Nut bat/tat "Nho trang thai trang" trong menu Giao dien, mac dinh TAT, luu localStorage (dung ca khi chua dang nhap): appShellNavigation.planTabShellWrite + pageStateMemory.js. Tat: F5/chuyen trang ve tab dau, link co tham so van mo dung cho. Bat: nho tab con + loc nhanh cua tung trang.
+3. Loi so giay phep bang != panel: bang hien ma nguon bi loai tru (HDGC) canh so 0 — rowView + Excel gio dung licenseCodes hieu luc.
+
+### Loi lon tim duoc trong D2/D3 (da sua, test hoi quy viet truoc)
+1. **Diem KPI bang != panel** (0,4 vs 0,5): bang chot bo quy tac mac dinh tu luc mount vi cache quy tac tai ve sau; useKpiRuleContext moi subscribe RULES_KEY nhu ReportViewer — bang, Excel, panel cung mot nguon. Test: declarationsListTab 26/26.
+2. **Kiem ke ECUS khong bao gio khop** — LOI CHAN GO-LIVE: so ECUS 12 chu so, khoa kho 11 chu so; diffInventory dung nham normalize cua packages/domain (khong cat do dai). He qua tren ECUS that: moi luot tu dong bao thieu 36.631/37.047 to va tai lai 6 thang cu nhat — phi nang ECUS vo ich. Sua: dung dung ham cua khau nhap. Sau sua: luot 1 bu 11.151 to that thieu trong 71 s, luot 2 thieu 0 trong 10,5 s. Test: ecusAutoSyncPlan 58/58.
+3. **Dialog gan nhan vien/dai ly trong rong**: doc shape bia payload.staff/item.name thay vi roster.teams[].members/item.label; mock test cung bia nen che loi. Sua bang helper chung rosterRefs.js, mock test doi thanh shape that truoc khi sua (red->green).
+4. Chi tiet to da xoa khong mo duoc (design 4.2) — doc qua page store; preset loc trang to khai bi server tu choi — da sua o cac luot truoc.
+
+### Ket qua cong kiem chung (lenh that, output that)
+| Cong | Ket qua |
+|---|---|
+| pnpm lint | PASS 0 loi (26 warning co san) |
+| typecheck frontend + server-v4 | PASS |
+| pnpm test:safe:all | PASS — 6015/6016 test, 617/617 file, RAM thap nhat 8.1 GB |
+| pnpm run build:safe | PASS |
+| accept-declarations-ui.mjs (trinh duyet, 3 vai, 4 co man hinh sang/toi) | PASS 63/63; 2 KNOWN da co bead: vp.firstRowWithin220 (cng-lh7q, gap 232>220), staff.accounts403 (cng-cx71, loi shell cu ngoai spec) |
+| D3 ECUS that tren kpi_loadtest (chi doc) | commit 90 ngay lan 1: 8.068 fetched, 7.491 imported; lan 2: imported 0, updated 0/8068 (0%), event +0, trung khoa 0. Autorun: bu 11.151 to thieu 13 thang, luot 2 missing 0. Do trang 35.853 to: median 76-190 ms. DB nhap da xoa (con lai: kpi_cutover, postgres) |
+| Cau hinh ECUS he thu | da khoi phuc dayWindowDays=2, dong bo tu dong van TAT; khong bao gio ghi gi vao ECUS |
+
+### Go-live notes (design muc 9)
+- Ap migration 021 len he that.
+- Dat lich trong "Cau hinh nguon" roi bat cong tac; dem dau tien kiem ke 13 thang se tim hang nghin to thieu (XML chua tung tai) — day la dieu binh thuong lan dau.
+- lateTrackingSince bat dau tu thang go-live.
+- Tat bo lap lich v3 khi v4 len song de ECUS khong bi doc hai lan.
+- MOI: truoc go-live phai co ban build chua fix khop so 11/12 chu so, neu khong dem dau se tai lai 6 thang moi luot trong vo vong.
+
+### Spec dot 2 (ecus-operator-attribution) — buoc 5 cua D3
+Da doi chieu voi ma run 1 va sua cho khoi lac: migration 019 -> 022 (019-021 da co chu), host src/components/dataImporter/* -> danh sach run 1 src/components/declarations/* (DeclNumbersStrip, DeclTable, DeclDetailPanel, DeclBulkBar, useDeclarationsPage...), duong dan do /imports/search -> /page. CON LAI cho model thuc thi dot 2: phan merge day du cua amendment vao 3 file + kiem chung view SQL voi fixture operatorState trong transaction rollback + do 2 flag tren scratch 100k (task A0 day du — vuot ngoai pham vi doi chieu cua D3).

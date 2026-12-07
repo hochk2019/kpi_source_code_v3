@@ -18,10 +18,10 @@ List: column, cards, filter, "Xử lý lệch" ── POST /settle(/preview) ─
 |---|---|---|
 | Pure rules (shared by server and browser) | `packages/domain/src/operatorRules.js` + `.d.ts` | `packages/domain/src/index.js`, `index.d.ts` |
 | ECUS access | `packages/backend-shared/src/ecus/operatorQuery.js` + `.d.ts` | `packages/backend-shared/src/ecus/bridgeService.js`, `bridgeService.d.ts`, `index.js`, `index.d.ts`; `server-v4/src/modules/declarations/ecusCoDiscrepancyRunner.ts` |
-| Database | migration `019_ecus_operators.ts` | `server-v4/src/migration/files/index.ts` |
+| Database | migration `022_ecus_operators.ts` | `server-v4/src/migration/files/index.ts` |
 | Server module `server-v4/src/modules/ecus-operators/` | `ecus-operators.module.ts`, `machinePlan.ts`, `settlePlan.ts`, `postgresEcusOperatorsStore.ts`, `ecusOperatorsService.ts`, `ecusOperatorsRoutes.ts` | `server-v4/src/app/build-v4-app.ts`, `server-v4/src/index.ts` (module list), `declarations/postgresDeclarationAsyncReader.ts`, `declarations/declarationsImportService.ts`, `declarations/declarationsRoutes.ts`, `declarations/declarationsController.ts`, `packages/domain/src/declSearch.js`, `mst-assignments/mstReapplyPlan.ts`, `mst-assignments/postgresMstReapplyStore.ts` |
 | Browser, tab "Máy tính" | `src/components/ecus-machines/MachinesTab.jsx`, `MachinesTable.jsx`, `MachineOwnerDialog.jsx`, `ecusMachinesApi.js`, `ecusMachinesCopy.js`, `model/machineModel.js`, `useMachines.js` | `src/components/MstHqContainer.tsx` |
-| Browser, list | `src/components/dataImporter/operator/OperatorCell.jsx`, `OperatorStateBadge.jsx`, `SettleDialog.jsx`, `operatorCopy.js`, `operatorApi.js`, `rowOperatorState.js` | `ImportListTab.tsx`, `useDataImporterSessionController.js`, `useDataImporterSavedSession.js`, `useDataImporterResultRows.js`, `DataImporterListControlsPanel.jsx`, `ImportResultPanel.tsx`, the row detail component, `src/components/mst-periods/MstDetailPanel.jsx`, `mst-periods/dialogs/ReapplyDialog.jsx`, `mst-periods/model/urlState.js` |
+| Browser, list | `src/components/declarations/operator/OperatorStateBadge.jsx`, `SettleDialog.jsx`, `operatorCopy.js`, `operatorApi.js`, `rowOperatorState.js` | danh sach cua run 1: `src/components/declarations/DeclarationsListTab.jsx`, `DeclNumbersStrip.jsx`, `DeclTable.jsx`, `DeclDetailPanel.jsx`, `DeclBulkBar.jsx`, `declarationsApi.js`, `declarationsCopy.js`, `model/rowView.js`, `useDeclarationsPage.js`, `src/components/mst-periods/MstDetailPanel.jsx`, `mst-periods/dialogs/ReapplyDialog.jsx`, `mst-periods/model/urlState.js` (amendment T19: khong con `src/components/dataImporter/`) |
 
 Patterns to copy: migration and overlap trigger `016_mst_assignment_periods.ts`; module
 registration `hq-agencies` (`hq-agencies.module.ts`, `build-v4-app.ts` lines ~145 and ~320);
@@ -33,7 +33,7 @@ store with fake-pool tests `postgresMstReapplyStore.ts`; plan with preview and
 
 ## 2. Data model: migration 019
 
-File `server-v4/src/migration/files/019_ecus_operators.ts`, version 19, name `ecus_operators`.
+File `server-v4/src/migration/files/022_ecus_operators.ts`, version 22, name `ecus_operators` (019-021 da co chu: amendment T16).
 
 ```sql
 -- up
@@ -447,9 +447,9 @@ machine when mapped, else the machine name in muted text, else "—"; title: "Kh
 | `settled_actual` | "Làm hộ" (muted) |
 | others | none |
 
-Filter `operatorStateFilter` (string) in `useDataImporterSessionController.js`, from the URL
+Flags `mismatch` va `pendingMachine` cua trang `/api/v4/declarations/page` (run 1), tu URL
 parameter `operatorState`, kept when `preserveFilters` is true, sent to the server search, shown
-as a chip. Cards in `ImportListTab.tsx`: "Lệch người làm (N)" and "Máy chờ quy đổi (N)", each
+nhu cac flag khac. So tren `DeclNumbersStrip.jsx`: "Lệch người làm (N)" and "Máy chờ quy đổi (N)", each
 hidden at 0; the second links to `?tab=mst-hq&mstTab=machines`.
 
 ### 6.3 "Xử lý lệch" dialog (R4.2 to R4.5)

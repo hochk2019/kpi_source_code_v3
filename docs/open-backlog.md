@@ -163,6 +163,8 @@ Current highest-priority ready items:
 - `cng-0jr.7` - ap dung migration 012 (declaration_events bo FK) o moi moi truong
 - `cng-9tac` - ap dung migration 013-015 (duong luu Diem KPI +/-, Quy tac KPI, Gan MST) o moi moi truong
 - `cng-bi6i` - ap dung migration 020 va deploy ban To doi moi o moi truong that (go-live team-roster-upgrade; moi ap o DB test `kpi_cutover`)
+- `cng-lh7q` - trang To khai: hang dau cach dau trang 232px (chuan 220) do dong trang thai dong bo la mot tang rieng; gop vao dong da co
+- `cng-cx71` - loi shell cu (ngoai spec): tai khoan nhan vien bi 403 GET /api/v4/auth/accounts kem console error
 - `cng-mun3` - doc lai /imports/alerts va /reporting/view theo ky sau khi bui lang (follow-up cua spec declarations-page-upgrade)
 - `cng-vz4r` - toc do Bao cao KPI: mo trang goi /api/v4/reporting/view 7 lan lien tiep
 

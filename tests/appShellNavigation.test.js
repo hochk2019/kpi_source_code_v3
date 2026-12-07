@@ -149,64 +149,159 @@ describe('appShellNavigation', () => {
 });
 
 
-describe('planTabShellWrite — bộ nhớ tham số theo tab (Lan chọn phương án B)', () => {
+describe('planTabShellWrite — nhớ trạng thái trang (Lan chọn 2026-12-07, thay phương án B)', () => {
   const guest = { username: 'guest', role: 'viewer', permissions: {} };
+  const load = () => import('@/lib/appShellNavigation');
 
-  it('chuyển tab bằng click: lưu tham số tab cũ, URL mới chỉ còn tab/section', async () => {
-    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
-    const plan = planTabShellWrite({
-      currentSearch: '?tab=mst-hq&mstTab=mst&staff=H%C3%A0&section=operations',
-      activeTab: 'import',
-      previousTab: 'mst-hq',
-      memory: {},
-      currentUser: guest,
-    });
-    expect(plan.memory['mst-hq']).toBe('mstTab=mst&staff=H%C3%A0');
-    expect(plan.nextSearch).not.toContain('staff');
-    expect(plan.nextSearch).toContain('tab=import');
+  it('pickRememberedParams chỉ giữ tab con và lọc nhanh, bỏ kỳ/tìm kiếm/trang số', async () => {
+    const { pickRememberedParams } = await load();
+    expect(pickRememberedParams('?tab=import&importTab=list&flags=noStaff&q=abc&month=2026-11&page=3')).toBe(
+      'importTab=list&flags=noStaff',
+    );
+    expect(pickRememberedParams('mstTab=hq&staff=X&state=pending')).toBe('mstTab=hq&state=pending');
+    expect(pickRememberedParams('')).toBe('');
   });
 
-  it('quay lại tab đã ghé: khôi phục đúng tham số đã lưu của tab đó', async () => {
-    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
-    const plan = planTabShellWrite({
-      currentSearch: '?tab=import&section=operations',
-      activeTab: 'mst-hq',
-      previousTab: 'import',
-      memory: { 'mst-hq': 'mstTab=mst&staff=H%C3%A0' },
-      currentUser: guest,
+  describe('đang TẮT (mặc định)', () => {
+    it('chuyển trang: không nhớ gì, trang mới về tab đầu dù bộ nhớ cũ còn', async () => {
+      const { planTabShellWrite } = await load();
+      const plan = planTabShellWrite({
+        currentSearch: '?tab=mst-hq&mstTab=hq&staff=H%C3%A0&section=operations',
+        activeTab: 'import',
+        previousTab: 'mst-hq',
+        memory: { import: 'importTab=list&flags=noStaff' },
+        currentUser: guest,
+      });
+      expect(plan.memory).toEqual({});
+      expect(plan.nextSearch).toContain('tab=import');
+      expect(plan.nextSearch).not.toContain('importTab');
+      expect(plan.nextSearch).not.toContain('staff');
     });
-    expect(plan.nextSearch).toContain('staff=H%C3%A0');
-    expect(plan.nextSearch).toContain('tab=mst-hq');
-    expect(plan.nextSearch).not.toContain('importTab');
+
+    it('F5 tải lại: về mặc định, chỉ giữ tab/section', async () => {
+      const { planTabShellWrite } = await load();
+      const plan = planTabShellWrite({
+        currentSearch: '?tab=import&section=operations&importTab=list&flags=noStaff&q=abc',
+        activeTab: 'import',
+        previousTab: null,
+        navigationType: 'reload',
+        currentUser: guest,
+      });
+      expect(plan.nextSearch).toContain('tab=import');
+      expect(plan.nextSearch).not.toContain('importTab');
+      expect(plan.nextSearch).not.toContain('flags');
+      expect(plan.nextSearch).not.toContain('q=');
+    });
+
+    it('mở link chia sẻ có sẵn bộ lọc: mở đúng chỗ đó', async () => {
+      const { planTabShellWrite } = await load();
+      const plan = planTabShellWrite({
+        currentSearch: '?tab=mst-hq&staff=X&section=operations',
+        activeTab: 'mst-hq',
+        previousTab: null,
+        navigationType: 'navigate',
+        memory: {},
+        currentUser: guest,
+      });
+      expect(plan.nextSearch).toContain('staff=X');
+    });
+
+    it('Back/Forward (popstate) giữ nguyên URL', async () => {
+      const { planTabShellWrite } = await load();
+      const plan = planTabShellWrite({
+        currentSearch: '?tab=mst-hq&mstTab=mst&staff=H%C3%A0&section=operations',
+        activeTab: 'mst-hq',
+        previousTab: 'import',
+        currentUser: guest,
+      });
+      expect(plan.nextSearch).toContain('staff=H%C3%A0');
+    });
   });
 
-  it('popstate/deep link (tab trong URL khớp tab active): giữ nguyên tham số, chỉ ghi nhớ', async () => {
-    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
-    const plan = planTabShellWrite({
-      currentSearch: '?tab=mst-hq&mstTab=mst&staff=H%C3%A0&section=operations',
-      activeTab: 'mst-hq',
-      previousTab: null,
-      memory: {},
-      currentUser: guest,
+  describe('đang BẬT', () => {
+    it('chuyển trang: cất tab con + lọc nhanh của trang cũ, không cất kỳ/tìm kiếm', async () => {
+      const { planTabShellWrite } = await load();
+      const plan = planTabShellWrite({
+        currentSearch: '?tab=import&section=operations&importTab=list&flags=noStaff&q=abc&month=2026-11&page=3',
+        activeTab: 'mst-hq',
+        previousTab: 'import',
+        memory: {},
+        remember: true,
+        currentUser: guest,
+      });
+      expect(plan.memory.import).toBe('importTab=list&flags=noStaff');
+      expect(plan.nextSearch).toContain('tab=mst-hq');
+      expect(plan.nextSearch).not.toContain('flags');
     });
-    expect(plan.memory['mst-hq']).toBe('mstTab=mst&staff=H%C3%A0');
-    expect(plan.nextSearch).toContain('staff=H%C3%A0');
-  });
 
-  it('mount lần đầu với deep link: không xoá tham số dù bộ nhớ trống', async () => {
-    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
-    const plan = planTabShellWrite({
-      currentSearch: '?tab=mst-hq&staff=X&section=operations',
-      activeTab: 'mst-hq',
-      previousTab: null,
-      memory: {},
-      currentUser: guest,
+    it('quay lại trang đã ghé: mở đúng tab con + lọc nhanh đã nhớ', async () => {
+      const { planTabShellWrite } = await load();
+      const plan = planTabShellWrite({
+        currentSearch: '?tab=mst-hq&section=operations&mstTab=hq',
+        activeTab: 'import',
+        previousTab: 'mst-hq',
+        memory: { import: 'importTab=list&flags=noTeam' },
+        remember: true,
+        currentUser: guest,
+      });
+      expect(plan.nextSearch).toContain('tab=import');
+      expect(plan.nextSearch).toContain('importTab=list');
+      expect(plan.nextSearch).toContain('flags=noTeam');
+      expect(plan.memory['mst-hq']).toBe('mstTab=hq');
     });
-    expect(plan.nextSearch).toContain('staff=X');
+
+    it('F5 tải lại: giữ tab con + lọc nhanh, bỏ kỳ/tìm kiếm/trang số', async () => {
+      const { planTabShellWrite } = await load();
+      const plan = planTabShellWrite({
+        currentSearch: '?tab=import&section=operations&importTab=list&flags=noStaff&q=abc&month=2026-11&page=3',
+        activeTab: 'import',
+        previousTab: null,
+        navigationType: 'reload',
+        memory: {},
+        remember: true,
+        currentUser: guest,
+      });
+      expect(plan.nextSearch).toContain('importTab=list');
+      expect(plan.nextSearch).toContain('flags=noStaff');
+      expect(plan.nextSearch).not.toContain('q=');
+      expect(plan.nextSearch).not.toContain('month');
+      expect(plan.nextSearch).not.toContain('page=');
+      expect(plan.memory.import).toBe('importTab=list&flags=noStaff');
+    });
+
+    it('mở lại trang không kèm bộ lọc (lần sau, đóng máy rồi mở): khôi phục trạng thái đã nhớ', async () => {
+      const { planTabShellWrite } = await load();
+      const plan = planTabShellWrite({
+        currentSearch: '?tab=import&section=operations',
+        activeTab: 'import',
+        previousTab: null,
+        navigationType: 'navigate',
+        memory: { import: 'importTab=list&flags=noStaff' },
+        remember: true,
+        currentUser: guest,
+      });
+      expect(plan.nextSearch).toContain('importTab=list');
+      expect(plan.nextSearch).toContain('flags=noStaff');
+    });
+
+    it('mở link chia sẻ có sẵn bộ lọc: link thắng bộ nhớ', async () => {
+      const { planTabShellWrite } = await load();
+      const plan = planTabShellWrite({
+        currentSearch: '?tab=import&section=operations&importTab=list&q=309',
+        activeTab: 'import',
+        previousTab: null,
+        navigationType: 'navigate',
+        memory: { import: 'importTab=list&flags=noStaff' },
+        remember: true,
+        currentUser: guest,
+      });
+      expect(plan.nextSearch).toContain('q=309');
+      expect(plan.nextSearch).not.toContain('flags');
+    });
   });
 
   it('extractTabContentParams bỏ tab/section, giữ thứ tự tham số còn lại', async () => {
-    const { extractTabContentParams } = await import('@/lib/appShellNavigation');
+    const { extractTabContentParams } = await load();
     expect(extractTabContentParams('?tab=a&section=s&q=1&staff=2')).toBe('q=1&staff=2');
     expect(extractTabContentParams('?q=1')).toBe('q=1');
     expect(extractTabContentParams('?tab=a&section=s')).toBe('');

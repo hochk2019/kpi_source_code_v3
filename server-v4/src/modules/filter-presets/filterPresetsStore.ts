@@ -122,12 +122,51 @@ function sanitizePresetDateValue(value: unknown): string {
   return '';
 }
 
+// Tham số URL của trang Tờ khai mới (spec declarations-page-upgrade, design 7.2) — bộ lọc đã lưu của
+// trang lưu đúng các tham số này. Giá trị lạ bị bỏ, không bao giờ lưu nguyên văn.
+const DECL_RANGE_VALUES = new Set(['month', 'custom', 'all']);
+const DECL_KIND_VALUES = new Set(['import', 'export']);
+const DECL_FLAG_VALUES = new Set(['noStaff', 'noTeam', 'stale', 'late', 'reviewed', 'unreviewed', 'co', 'duplicate']);
+const DECL_SORT_VALUES = new Set([
+  'date_desc', 'date_asc', 'soTk_desc', 'soTk_asc', 'company_asc', 'company_desc',
+  'staff_asc', 'staff_desc', 'items_desc', 'items_asc',
+]);
+const DECL_SIZE_VALUES = new Set([25, 50, 100, 200]);
+
+function sanitizeDeclarationPageFilters(source: Record<string, unknown>, result: Record<string, unknown>): void {
+  const text = (value: unknown, max: number): string => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+  if (typeof source.range === 'string' && DECL_RANGE_VALUES.has(source.range)) result.range = source.range;
+  const month = text(source.month, 7);
+  if (/^\d{4}-(0[1-9]|1[0-2])$/u.test(month)) result.month = month;
+  for (const key of ['from', 'to']) {
+    const value = text(source[key], 10);
+    if (/^\d{4}-\d{2}-\d{2}$/u.test(value)) result[key] = value;
+  }
+  for (const key of ['q', 'staff', 'type']) {
+    const value = text(source[key], 160);
+    if (value) result[key] = value;
+  }
+  const kind = text(source.kind, 10);
+  if (DECL_KIND_VALUES.has(kind)) result.kind = kind;
+  const flags = text(source.flags, 200)
+    .split(',')
+    .map((flag) => flag.trim())
+    .filter((flag, index, all) => DECL_FLAG_VALUES.has(flag) && all.indexOf(flag) === index);
+  if (flags.length) result.flags = flags.join(',');
+  if (source.deleted === '1') result.deleted = '1';
+  const sort = text(source.sort, 20);
+  if (DECL_SORT_VALUES.has(sort)) result.sort = sort;
+  const size = Number(source.size);
+  if (DECL_SIZE_VALUES.has(size)) result.size = size;
+}
+
 export function sanitizePresetFilters(input: unknown): Record<string, unknown> {
   if (!input || typeof input !== 'object') {
     return {};
   }
   const source = input as Record<string, unknown>;
   const result: Record<string, unknown> = {};
+  sanitizeDeclarationPageFilters(source, result);
 
   if (typeof source.query === 'string' && source.query.trim()) {
     result.query = source.query.trim().slice(0, 160);

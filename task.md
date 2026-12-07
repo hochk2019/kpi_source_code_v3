@@ -1,10 +1,10 @@
-## Handoff 2026-12-07 (sau D1 — spec declarations-page-upgrade HOAN TAT)
+## Handoff
 
-Done: D1 xong — spec hoan tat tron ven. 4 cong PASS (lint 0 loi, typecheck x2, test:safe:all 609 file/5926 xanh, build:safe); nghiem thu API 27/27 hai lan lien tiep tren build moi; do toc do 8.3 PASS 6/6 tren 100k dong (median 369ms, page 55 KiB, 0 hit decl_rows_v1, dung 1 call moi lan mo). Ban giao day du trong .kiro/specs/declarations-page-upgrade/progress.md muc cuoi.
-Verify: .tmp/measure-run3.txt (RESULT PASS 6/6); accept-declarations-api.mjs 27/27 x 2; test:safe:all log .tmp/test-runs/20261207-120750-all
-Risk: bo dem page-call trong script do hien 0 do race instrumentation (khong phai san pham — probe xac nhan 1 call that); review anh block thong bao dong bo tren chuong van hoan tu C7 lat 3.
-Decision: dong luon bead cng-1wzd (toc do trang to khai) vi da do xac nhan ca hai trieu chung; bead cng-mun3 van mo cho viec doc lai alerts/reporting theo ky.
-Next: spec declarations-page-upgrade khep lai. Viec tiep theo do Lan chon — xem docs/open-backlog.md (cng-mun3 va cac muc khac).
+Done: spec declarations-page-upgrade HOAN TAT A1..D3 (2026-12-07). D2 trinh duyet PASS 63/63 (2 KNOWN co bead: cng-lh7q gap 232px, cng-cx71 staff 403 shell cu). D3 ECUS that chi-doc tren kpi_loadtest PASS: commit 90 ngay lan 2 imported 0 updated 0; autorun bu 11.151 to thieu, luot 2 missing 0. Loi chan go-live da sua: diffInventory khop so ECUS 12 chu so voi khoa 11 chu so. Them 3 viec ngoai spec theo yeu cau Lan: bo chon ky (tuan/thang/quy/nam/khoang ngay), nut Nho trang thai trang (mac dinh tat), fix so giay phep bang/panel. Cong cuoi: lint+2 typecheck PASS, test:safe:all 6015/6016, build PASS, api 27/27 x2, ui 63/63 tren build cuoi. DB nhap da xoa. Spec dot 2 da doi chieu ten file/diem chen (phan merge A0 day du con lai cho model dot 2).
+Verify: xem .tmp/d3-*.txt; anh .tmp/test-runs/d2-decl-2026-12-07-09-34-45.
+Risk: go-live can ban build chua fix 11/12 chu so (xem progress.md muc Go-live notes).
+Decision: Lan can quyet cng-lh7q (gap 232>220px), cng-cx71 (staff 403 accounts), va F5 mat loc khi remember tat.
+Next: commit cuc bo (khong push); bao cao Lan; dot 2 ecus-operator-attribution khi Lan yeu cau.
 
 ## Handoff 2026-12-07 (sau C9)
 

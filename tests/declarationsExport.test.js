@@ -11,6 +11,7 @@ import {
   collectExportRows,
   exportDeclarations,
   exportFileName,
+  rowToExportCells,
 } from "../src/components/declarations/exportDeclarations.js";
 
 const makeRows = (count, start = 1) =>
@@ -103,6 +104,28 @@ describe("buildExportWorkbook", () => {
     expect(aoa).toHaveLength(451);
     expect(aoa[1][1]).toBe("1001HQ");
     expect(aoa[1][0]).toBe("05/11/2026");
+  });
+});
+
+describe("rowToExportCells", () => {
+  it("mã giấy phép bị quy tắc loại trừ không xuất ra cạnh số giấy phép 0 (khớp bảng và panel)", () => {
+    const [row] = makeRows(1);
+    const cells = rowToExportCells({
+      ...row,
+      license_count: 0,
+      licenseCodes: [],
+      licenseSourceCodes: ["HDGC"],
+      licenseExcludedCodes: ["HDGC"],
+    });
+    expect(cells[7]).toBe(0);
+    expect(cells[8]).toBe("");
+  });
+
+  it("mã giấy phép còn hiệu lực vẫn xuất đủ", () => {
+    const [row] = makeRows(1);
+    const cells = rowToExportCells(row);
+    expect(cells[7]).toBe(1);
+    expect(cells[8]).toBe("B123");
   });
 });
 

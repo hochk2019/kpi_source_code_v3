@@ -188,6 +188,8 @@ export type DeclarationPageStore = {
   readOptions(period: { from: string; to: string } | null): Promise<{ staff: string[]; teams: string[]; types: string[] }>;
   readDuplicateNumbers(numbers: string[]): Promise<string[]>;
   readKeys(query: ParsedPageQuery, ctx: PageQueryContext): Promise<string[]>;
+  /** Id của tờ theo key `${so tk}_${nhánh}`, gồm cả tờ đã xoá mềm (design 4.2); null khi không có. */
+  readIdByKey(key: string): Promise<string | null>;
 };
 
 export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationPageStore {
@@ -212,6 +214,21 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
         ? idResult.rows.map((row) => String(row.id ?? '')).filter(Boolean)
         : [];
       return { ids, total, page };
+    },
+
+    async readIdByKey(key) {
+      const text = String(key ?? '').trim();
+      const cut = text.lastIndexOf('_');
+      if (cut <= 0 || cut === text.length - 1) {
+        return null;
+      }
+      const result = await pool.query<{ id: unknown }>(
+        'SELECT d.id::text AS id FROM declarations d WHERE d.declaration_no = $1 AND d.branch_code = $2 ' +
+          'ORDER BY d.deleted_at DESC NULLS FIRST LIMIT 1',
+        [text.slice(0, cut), text.slice(cut + 1)],
+      );
+      const id = result.rows?.[0]?.id;
+      return id ? String(id) : null;
     },
 
     async readRowsByIds(ids) {

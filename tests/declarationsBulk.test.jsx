@@ -58,8 +58,22 @@ const renderBar = ({ api = makeApi(), reconcileApi, keys = KEYS, total = 2, canE
 
 beforeEach(() => {
   vi.clearAllMocks();
-  rosterOverview.mockResolvedValue({ staff: [{ name: "Đỗ Thị Lan", active: true }], teams: [{ name: "Tổ 3" }] });
-  agencyList.mockResolvedValue({ items: [{ name: "HQ Sài Gòn" }] });
+  // Đúng shape thật của GET /api/v4/teams/overview (đã soi trên hệ thống thử): nhân viên nằm trong
+  // roster.teams[].members — KHÔNG có trường staff ở gốc (mock cũ dùng shape bịa nên che lỗi dialog rỗng).
+  rosterOverview.mockResolvedValue({
+    roster: {
+      version: 2,
+      revision: 7,
+      teams: [{ id: "t3", name: "Tổ 3", leadMemberId: "m1", members: [{ id: "m1", name: "Đỗ Thị Lan" }] }],
+      departed: [],
+      memberships: [],
+    },
+    canEdit: true,
+  });
+  // Shape thật của GET /api/v4/hq-agencies/catalog: tên dùng trên tờ khai là trường label (không có trường name).
+  agencyList.mockResolvedValue({
+    items: [{ id: "a1", taxCode: "0301234567", fullName: "Chi cục Hải quan Sài Gòn", shortName: "SG", label: "HQ Sài Gòn", usageCount: 3, needsReview: false }],
+  });
 });
 
 afterEach(() => {

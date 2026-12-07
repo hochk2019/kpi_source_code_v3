@@ -2,10 +2,11 @@ import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { PERIOD, STRIP as copy, fillCopy } from "./declarationsCopy.js";
+import { STRIP as copy, fillCopy } from "./declarationsCopy.js";
 
-// Dải số đầu trang Tờ khai (design 7.1), mẫu SlipNumbersStrip: stepper tháng chia sẻ dòng một
-// với năm con số. Tổng là text; mỗi số > 0 là nút toggle bộ lọc flags (accessible name
+// Dải số đầu trang Tờ khai (design 7.1), mẫu SlipNumbersStrip: bộ chọn kỳ (nút nhãn kỳ + hai mũi
+// tên đi theo tháng/quý/năm đang xem; khoảng ngày tự chọn và Mọi thời gian không có mũi tên) chia
+// sẻ dòng một với năm con số. Tổng là text; mỗi số > 0 là nút toggle bộ lọc flags (accessible name
 // "Lọc: <nhãn>", aria-pressed); số 0 là text thường vì không có gì để lọc.
 
 const FLAG_KEYS = ["noStaff", "noTeam", "stale", "late", "unreviewed"];
@@ -45,36 +46,40 @@ function StripEntry({ flagKey, value, active, onToggleFlag }) {
 }
 
 export default function DeclNumbersStrip({
-  monthLabel = "", // "Tháng 12/2026" đã format
+  picker = null, // nút chọn kỳ (DeclPeriodPicker) — mang nhãn kỳ đang xem
+  canShift = true, // tháng/quý/năm có mũi tên; khoảng ngày tự chọn và Mọi thời gian thì không
+  prevLabel = "",
+  nextLabel = "",
   canGoNext = false,
-  onShiftMonth = () => {},
+  onShift = () => {},
   strip = null, // { total, noStaff, noTeam, stale, late, unreviewed } | null khi chưa tải
   activeFlags = [],
   onToggleFlag = () => {},
 }) {
   const dash = "—";
   const has = strip !== null;
+  const arrowClass =
+    "inline-flex h-7 w-7 items-center justify-center rounded-md text-ds-text-secondary transition-colors hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring";
   return (
     <div className="flex flex-wrap items-center gap-y-2" data-testid="decl-numbers-strip">
       <div className="flex items-center gap-1 pr-2">
-        <button
-          type="button"
-          aria-label={PERIOD.prevMonth}
-          onClick={() => onShiftMonth(-1)}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ds-text-secondary transition-colors hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden />
-        </button>
-        <span className="min-w-28 text-center text-sm font-semibold text-ds-text-primary">{monthLabel || dash}</span>
-        <button
-          type="button"
-          aria-label={PERIOD.nextMonth}
-          disabled={!canGoNext}
-          onClick={() => onShiftMonth(1)}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ds-text-secondary transition-colors hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-        >
-          <ChevronRight className="h-4 w-4" aria-hidden />
-        </button>
+        {canShift ? (
+          <button type="button" aria-label={prevLabel} onClick={() => onShift(-1)} className={arrowClass}>
+            <ChevronLeft className="h-4 w-4" aria-hidden />
+          </button>
+        ) : null}
+        {picker}
+        {canShift ? (
+          <button
+            type="button"
+            aria-label={nextLabel}
+            disabled={!canGoNext}
+            onClick={() => onShift(1)}
+            className={cn(arrowClass, "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent")}
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden />
+          </button>
+        ) : null}
       </div>
       <div className="flex flex-wrap items-center divide-x divide-ds-border-subtle">
         <div className="inline-flex min-h-7 items-baseline gap-1 whitespace-nowrap px-3 py-1 first:pl-0">

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { createTeamRosterApi } from "../../team-roster/teamRosterApi.js";
 import { createHqAgencyCatalogApi } from "@/lib/hqAgencyCatalogApi.js";
 import { ASSIGN, fillCopy } from "../declarationsCopy.js";
+import { catalogAgencyLabels, rosterRefs } from "../model/rosterRefs.js";
 
 // Dialog gán hàng loạt (design 7.6): một component hai mode — "staff" chọn nhân viên kèm
 // chú thích tổ theo ngày tờ khai, "agency" chọn đại lý. Giá trị rỗng nghĩa là "Bỏ gán".
@@ -32,17 +33,11 @@ export default function AssignDialog({ open = false, mode = "staff", count = 0, 
         if (isStaff) {
           const payload = await createTeamRosterApi().getOverview();
           if (cancelled) return;
-          const staff = (Array.isArray(payload?.staff) ? payload.staff : [])
-            .filter((person) => person && person.name && person.active !== false)
-            .map((person) => person.name);
-          setOptions(staff);
+          setOptions(rosterRefs(payload).staffNames);
         } else {
           const payload = await createHqAgencyCatalogApi().list();
           if (cancelled) return;
-          const agencies = (Array.isArray(payload?.items) ? payload.items : [])
-            .map((item) => item.name ?? item.agency ?? "")
-            .filter(Boolean);
-          setOptions(agencies);
+          setOptions(catalogAgencyLabels(payload));
         }
       } catch {
         if (!cancelled) setOptions([]);

@@ -19,9 +19,16 @@ const presetsState = {
   deletePreset: vi.fn(async () => ({})),
 };
 
+const hookCalls = [];
 vi.mock("../src/hooks/useFilterPresets.js", () => ({
-  useFilterPresets: () => presetsState,
-  default: () => presetsState,
+  useFilterPresets: (scope, options) => {
+    hookCalls.push({ scope, options });
+    return presetsState;
+  },
+  default: (scope, options) => {
+    hookCalls.push({ scope, options });
+    return presetsState;
+  },
 }));
 
 import DeclToolbar from "../src/components/declarations/DeclToolbar.jsx";
@@ -46,6 +53,7 @@ const renderToolbar = (extra = {}) =>
       onReload={extra.onReload ?? vi.fn()}
       onExport={extra.onExport ?? vi.fn()}
       exportProgress={extra.exportProgress ?? null}
+      {...(extra.canSavePresets === undefined ? {} : { canSavePresets: extra.canSavePresets })}
     />,
   );
 
@@ -55,6 +63,15 @@ beforeEach(() => {
 });
 
 afterEach(() => cleanup());
+
+describe("bộ lọc đã lưu — khách", () => {
+  it("chưa đăng nhập: không có ô Bộ lọc đã lưu và hook không gọi máy chủ (tránh 401)", () => {
+    hookCalls.length = 0;
+    renderToolbar({ canSavePresets: false });
+    expect(screen.queryByLabelText("Bộ lọc đã lưu")).toBeNull();
+    expect(hookCalls.at(-1)?.options?.enabled).toBe(false);
+  });
+});
 
 describe("bộ lọc đã lưu", () => {
   it("select có placeholder, các preset và mục lưu", () => {

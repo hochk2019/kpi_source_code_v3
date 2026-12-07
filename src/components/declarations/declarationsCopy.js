@@ -13,8 +13,20 @@ export const PERIOD = {
   monthLabel: "Tháng <m>/<yyyy>",
   prevMonth: "Tháng trước",
   nextMonth: "Tháng sau",
+  prevQuarter: "Quý trước",
+  nextQuarter: "Quý sau",
+  prevYear: "Năm trước",
+  nextYear: "Năm sau",
   customRange: "Khoảng ngày…",
   allTime: "Mọi thời gian",
+  // Bộ chọn kỳ (Lan yêu cầu 2026-12-07)
+  pickerTitle: "Chọn kỳ",
+  pickerAria: "Chọn kỳ, đang xem <label>",
+  quickTitle: "Lọc nhanh",
+  rangeTitle: "Khoảng ngày",
+  from: "Từ ngày",
+  to: "Đến ngày",
+  apply: "Áp dụng khoảng ngày",
 };
 
 // searchPlaceholder / searchAllDates
@@ -87,6 +99,9 @@ export const FOOTER = {
 export const EMPTY = {
   month: "Tháng <m>/<yyyy> chưa có tờ khai.",
   monthJump: "Xem tháng trước",
+  period: "<label> chưa có tờ khai.",
+  quarterJump: "Xem quý trước",
+  yearJump: "Xem năm trước",
   monthImport: "Nhập dữ liệu",
   filtered: "Không có tờ khai nào khớp bộ lọc.",
   clearFilters: "Xoá bộ lọc",

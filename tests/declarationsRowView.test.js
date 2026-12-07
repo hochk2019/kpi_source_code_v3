@@ -94,10 +94,17 @@ describe("declRowView — map hàng server thành view", () => {
     expect(declRowView(row({ co_line_count: 0 })).coLabel).toBe("—");
   });
 
-  it("giấy phép theo license_count, thiếu thì đếm mã nguồn", () => {
+  it("giấy phép theo license_count, thiếu thì đếm mã còn hiệu lực (khớp panel chi tiết)", () => {
     expect(declRowView(row()).licenseCount).toBe(2);
     expect(declRowView(row({ license_count: 0, licenseSourceCodes: [] })).licenseCount).toBe(0);
-    expect(declRowView(row({ license_count: 0, licenseSourceCodes: ["P31"] })).licenseCount).toBe(1);
+    expect(declRowView(row({ license_count: 0, licenseCodes: ["P31"], licenseSourceCodes: ["P31"] })).licenseCount).toBe(1);
+  });
+
+  it("mã giấy phép bị quy tắc loại trừ hết thì số giấy phép là 0 (design 5 Q1, tờ 30921316701)", () => {
+    const view = declRowView(
+      row({ license_count: 0, licenseCodes: [], licenseSourceCodes: ["HDGC"], licenseExcludedCodes: ["HDGC"] }),
+    );
+    expect(view.licenseCount).toBe(0);
   });
 
   it("trường chữ rỗng thành gạch ngang ở nhãn hiển thị", () => {

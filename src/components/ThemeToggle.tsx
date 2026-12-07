@@ -1,10 +1,12 @@
 import React from 'react';
 
-import { Contrast, MonitorSmartphone, MoonStar, Palette, Sun } from 'lucide-react';
+import { Contrast, History, MonitorSmartphone, MoonStar, Palette, Sun } from 'lucide-react';
 
 import {
 
   DropdownMenu,
+
+  DropdownMenuCheckboxItem,
 
   DropdownMenuContent,
 
@@ -20,6 +22,8 @@ import {
 
 import { useTheme } from '@/designSystem/useTheme.js';
 import { t } from '@/lib/i18n.js';
+import { readRememberPageState, setRememberPageState, subscribeRememberPageState } from '@/lib/pageStateMemory.js';
+import { toast } from '@/shared/toast';
 import type { ThemeMode } from '@/types/index.js';
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -38,6 +42,19 @@ interface ThemeOption {
 export default function ThemeToggle({ className = '' }: ThemeToggleProps) {
 
   const { theme, resolvedTheme, setTheme, brand, setBrand, brandOptions } = useTheme();
+  // "Nhớ trạng thái trang" (Lan 2026-12-07): tùy chọn theo trình duyệt, mặc định tắt, đặt cạnh các
+  // tùy chọn hiển thị khác vì cũng dùng được khi chưa đăng nhập.
+  const [rememberPageState, setRememberPageStateView] = React.useState<boolean>(() => readRememberPageState());
+  React.useEffect(() => {
+    const unsubscribe = subscribeRememberPageState(setRememberPageStateView);
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+  const toggleRememberPageState = (next: boolean) => {
+    setRememberPageState(next);
+    toast.success(t(next ? 'theme.rememberPageStateOn' : 'theme.rememberPageStateOff'), { prefix: false });
+  };
 
   const OPTIONS: ThemeOption[] = [
     { value: 'system', label: t('theme.system'), description: t('theme.systemDesc'), icon: MonitorSmartphone },
@@ -185,6 +202,18 @@ export default function ThemeToggle({ className = '' }: ThemeToggleProps) {
           );
 
         })}
+        <DropdownMenuSeparator />
+        <DropdownMenuCheckboxItem
+          checked={rememberPageState}
+          onCheckedChange={(value) => toggleRememberPageState(value === true)}
+          className="items-start text-sm"
+        >
+          <History className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
+          <span>
+            <span className="block font-semibold">{t('theme.rememberPageState')}</span>
+            <span className="block text-xs text-[var(--ds-text-muted)]">{t('theme.rememberPageStateDesc')}</span>
+          </span>
+        </DropdownMenuCheckboxItem>
 
       </DropdownMenuContent>
 

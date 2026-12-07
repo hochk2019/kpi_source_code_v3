@@ -115,19 +115,23 @@ function SkeletonRows({ canSelect }) {
   );
 }
 
-function EmptyPanel({ kind, monthLabelText, canOpenImport, onJumpPrevMonth, onOpenImport, onClearFilters }) {
+// emptyText/jumpLabel: kỳ không phải tháng (quý, năm, khoảng ngày, mọi thời gian) — câu theo nhãn kỳ;
+// jumpLabel null thì không có nút lùi kỳ (khoảng ngày tự chọn, mọi thời gian).
+function EmptyPanel({ kind, monthLabelText, emptyText, jumpLabel, canOpenImport, onJumpPrevMonth, onOpenImport, onClearFilters }) {
   const [m = "", yyyy = ""] = String(monthLabelText || "").split("/");
   return (
     <div className="flex flex-col items-center gap-3 rounded-md border border-ds-border-subtle bg-ds-surface-card px-4 py-10">
       <p className="text-sm text-ds-text-secondary">
-        {kind === "month" ? fillCopy(EMPTY.month, { m, yyyy }) : EMPTY.filtered}
+        {kind === "month" ? emptyText || fillCopy(EMPTY.month, { m, yyyy }) : EMPTY.filtered}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {kind === "month" ? (
           <>
-            <Button type="button" variant="secondary" size="sm" onClick={onJumpPrevMonth}>
-              {EMPTY.monthJump}
-            </Button>
+            {jumpLabel === null ? null : (
+              <Button type="button" variant="secondary" size="sm" onClick={onJumpPrevMonth}>
+                {jumpLabel || EMPTY.monthJump}
+              </Button>
+            )}
             {canOpenImport ? (
               <Button type="button" size="sm" onClick={onOpenImport}>
                 {EMPTY.monthImport}
@@ -237,6 +241,8 @@ export default function DeclTable({
   onOpenDecl = () => {},
   emptyKind = null, // 'month' | 'filtered' | null
   monthLabelText = "",
+  emptyText = "",
+  jumpLabel = undefined,
   onJumpPrevMonth = () => {},
   canOpenImport = false,
   onOpenImport = () => {},
@@ -266,6 +272,8 @@ export default function DeclTable({
       <EmptyPanel
         kind={emptyKind}
         monthLabelText={monthLabelText}
+        emptyText={emptyText}
+        jumpLabel={jumpLabel}
         canOpenImport={canOpenImport}
         onJumpPrevMonth={onJumpPrevMonth}
         onOpenImport={onOpenImport}

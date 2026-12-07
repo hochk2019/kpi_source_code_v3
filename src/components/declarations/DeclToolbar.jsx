@@ -55,12 +55,13 @@ export default function DeclToolbar({
   onReload = () => {},
   onExport = () => {},
   exportProgress = null, // chuỗi "Đang xuất …" khi đang xuất; null = rảnh
+  canSavePresets = true, // khách (chưa đăng nhập): không có bộ lọc đã lưu, không gọi máy chủ
 }) {
   const staffOptions = options?.staff ?? [];
   const teamOptions = options?.teams ?? [];
   const typeOptions = options?.types ?? [];
 
-  const { presets, createPreset, deletePreset } = useFilterPresets("declarations-list");
+  const { presets, createPreset, deletePreset } = useFilterPresets("declarations-list", { enabled: canSavePresets });
   const [selectedPresetId, setSelectedPresetId] = useState("");
   const [savingOpen, setSavingOpen] = useState(false);
   const [presetName, setPresetName] = useState("");
@@ -177,47 +178,51 @@ export default function DeclToolbar({
         <option value="export">{copy.kindExport}</option>
       </select>
 
-      <select
-        aria-label={PRESETS.title}
-        className={SELECT_CLASS}
-        value={savingOpen ? "" : selectedPresetId}
-        onChange={(event) => handlePresetChange(event.target.value)}
-      >
-        <option value="">{PRESETS.title}</option>
-        {presets.map((preset) => (
-          <option key={preset.id} value={preset.id}>
-            {preset.name}
-          </option>
-        ))}
-        <option value={PRESET_SAVE_VALUE}>{PRESETS.saveCurrent}</option>
-      </select>
-      {selectedPreset ? (
-        <button
-          type="button"
-          className={BUTTON_CLASS}
-          aria-label={deleteArmed ? PRESETS.deleteConfirm : PRESETS.delete}
-          onClick={handleDeletePreset}
-        >
-          {deleteArmed ? PRESETS.deleteConfirm : PRESETS.delete}
-        </button>
-      ) : null}
-      {savingOpen ? (
-        <span className="flex items-center gap-2">
-          <input
-            type="text"
+      {canSavePresets ? (
+        <>
+          <select
+            aria-label={PRESETS.title}
             className={SELECT_CLASS}
-            placeholder={PRESETS.name}
-            aria-label={PRESETS.name}
-            value={presetName}
-            onChange={(event) => setPresetName(event.target.value)}
-          />
-          <button type="button" className={BUTTON_CLASS} onClick={handleSavePreset}>
-            {PRESETS.save}
-          </button>
-          <button type="button" className={BUTTON_CLASS} onClick={() => setSavingOpen(false)}>
-            {PRESETS.cancel}
-          </button>
-        </span>
+            value={savingOpen ? "" : selectedPresetId}
+            onChange={(event) => handlePresetChange(event.target.value)}
+          >
+            <option value="">{PRESETS.title}</option>
+            {presets.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.name}
+              </option>
+            ))}
+            <option value={PRESET_SAVE_VALUE}>{PRESETS.saveCurrent}</option>
+          </select>
+          {selectedPreset ? (
+            <button
+              type="button"
+              className={BUTTON_CLASS}
+              aria-label={deleteArmed ? PRESETS.deleteConfirm : PRESETS.delete}
+              onClick={handleDeletePreset}
+            >
+              {deleteArmed ? PRESETS.deleteConfirm : PRESETS.delete}
+            </button>
+          ) : null}
+          {savingOpen ? (
+            <span className="flex items-center gap-2">
+              <input
+                type="text"
+                className={SELECT_CLASS}
+                placeholder={PRESETS.name}
+                aria-label={PRESETS.name}
+                value={presetName}
+                onChange={(event) => setPresetName(event.target.value)}
+              />
+              <button type="button" className={BUTTON_CLASS} onClick={handleSavePreset}>
+                {PRESETS.save}
+              </button>
+              <button type="button" className={BUTTON_CLASS} onClick={() => setSavingOpen(false)}>
+                {PRESETS.cancel}
+              </button>
+            </span>
+          ) : null}
+        </>
       ) : null}
 
       <span className="grow" />
