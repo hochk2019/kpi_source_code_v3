@@ -52,7 +52,7 @@ const ROSTER = {
   ],
 };
 
-function createStore({ machines = [], owners = [], stats = [], replaceError = null } = {}) {
+function createStore({ machines = [], owners = [], stats = [], replaceError = null, settleCandidates = [] } = {}) {
   const state = { machines: structuredClone(machines), owners: structuredClone(owners) };
   let nextId = 100;
   return {
@@ -81,6 +81,8 @@ function createStore({ machines = [], owners = [], stats = [], replaceError = nu
       return pcNames.length;
     }),
     readMstSummary: vi.fn(async () => ({ total: 15, byMachine: [{ pc: 'MRHOC', declarations: 12 }, { pc: 'NEWPC', declarations: 1 }] })),
+    readSettleCandidates: vi.fn(async () => structuredClone(settleCandidates)),
+    applySettlement: vi.fn(async ({ changes }) => changes.length),
   };
 }
 
@@ -352,5 +354,141 @@ describe('che do SQLite (khong co pool)', () => {
     const res = await request(app)[method](`${BASE}${path}`).set(as('admin')).send({});
     expect(res.status).toBe(501);
     expect(res.body.error.code).toBe('not_supported');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// C2: POST /settle/preview, POST /settle (design 5.3)
+
+const MISMATCH_FACTS = {
+  isImportXml: false,
+  officialPc: 'MRHOC',
+  officialAt: '2026-12-01 17:13:12',
+  officialLocal: true,
+  provisionalPc: '',
+  provisionalAt: '',
+  draftPc: '',
+  draftFields: 0,
+  draftLastAt: '',
+};
+
+function settleStore(extra = []) {
+  return createStore({
+    machines: [{ pcName: 'MRHOC', kind: 'staff', note: '' }],
+    owners: [{ id: '1', pcName: 'MRHOC', staffName: 'Nguyễn Văn Học', effectiveFrom: '', effectiveTo: '' }],
+    settleCandidates: [
+      {
+        id: 'd1',
+        key: '10887527550_HCM',
+        taxCode: '0999000031',
+        declaredAt: '2026-12-01',
+        staff: 'Lê Thị Thanh',
+        team: 'Tổ 1',
+        reviewed: false,
+        facts: MISMATCH_FACTS,
+        decision: null,
+      },
+      {
+        id: 'd2',
+        key: '10887527551_HCM',
+        taxCode: '0999000031',
+        declaredAt: '2026-12-01',
+        staff: 'Lê Thị Thanh',
+        team: 'Tổ 1',
+        reviewed: true,
+        facts: MISMATCH_FACTS,
+        decision: null,
+      },
+      ...extra,
+    ],
+  });
+}
+
+describe('POST /settle/preview va /settle (C2)', () => {
+  const KEYS = ['10887527550_HCM', '10887527551_HCM'];
+
+  it('preview actual: so to se doi, bo qua da ra soat, mau co nguoi va to moi', async () => {
+    const { app, store } = createApp({ store: settleStore() });
+    const res = await request(app).post(`${BASE}/settle/preview`).set(as('manager')).send({ keys: KEYS, choice: 'actual' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ ok: true, willChange: 1, skippedReviewed: 1, skippedNotMismatch: 0, skippedNotSettled: 0 });
+    expect(res.body.sample[0]).toMatchObject({ key: '10887527550_HCM', afterStaff: 'Nguyễn Văn Học', afterTeam: 'Tổ 1' });
+    expect(store.readSettleCandidates).toHaveBeenCalledWith(KEYS);
+    expect(store.applySettlement).not.toHaveBeenCalled();
+  });
+
+  it('settle voi expectedWillChange khac ke hoach: 409 preview_stale, khong ghi gi', async () => {
+    const { app, store } = createApp({ store: settleStore() });
+    const res = await request(app).post(`${BASE}/settle`).set(as('manager')).send({ keys: KEYS, choice: 'actual', expectedWillChange: 2 });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toEqual({ code: 'preview_stale', message: 'Dữ liệu đã thay đổi kể từ lúc xem trước. Hãy xem trước lại.' });
+    expect(store.applySettlement).not.toHaveBeenCalled();
+  });
+
+  it('settle actual khop so xem truoc: 200 changed, ghi bang applySettlement', async () => {
+    const { app, store } = createApp({ store: settleStore() });
+    const res = await request(app).post(`${BASE}/settle`).set(as('manager')).send({ keys: KEYS, choice: 'actual', expectedWillChange: 1 });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true, changed: 1 });
+    const { changes, actor } = store.applySettlement.mock.calls[0][0];
+    expect(actor).toBe('manager');
+    expect(changes).toEqual([
+      expect.objectContaining({ id: 'd1', decision: 'actual', writeStaff: true, beforeStaff: 'Lê Thị Thanh', afterStaff: 'Nguyễn Văn Học' }),
+    ]);
+  });
+
+  it('settle clear tren to da chot actual: tra lai staff_before, xoa quyet dinh', async () => {
+    const decided = {
+      id: 'd3',
+      key: '10887527552_HCM',
+      taxCode: '0999000031',
+      declaredAt: '2026-12-01',
+      staff: 'Nguyễn Văn Học',
+      team: 'Tổ 2',
+      reviewed: false,
+      facts: MISMATCH_FACTS,
+      decision: { decision: 'actual', staffBefore: 'Lê Thị Thanh', teamBefore: 'Tổ 1', staffAfter: 'Nguyễn Văn Học', teamAfter: 'Tổ 2' },
+    };
+    const { app, store } = createApp({ store: settleStore([decided]) });
+    const res = await request(app)
+      .post(`${BASE}/settle`)
+      .set(as('manager'))
+      .send({ keys: ['10887527552_HCM'], choice: 'clear', expectedWillChange: 1 });
+    expect(res.status).toBe(200);
+    expect(store.applySettlement.mock.calls[0][0].changes).toEqual([
+      expect.objectContaining({ id: 'd3', decision: null, writeStaff: true, afterStaff: 'Lê Thị Thanh', afterTeam: 'Tổ 1' }),
+    ]);
+  });
+
+  it('nguoi khong co quyen sua to khai: 403', async () => {
+    const { app, store } = createApp({ store: settleStore() });
+    const preview = await request(app).post(`${BASE}/settle/preview`).set(as('staff')).send({ keys: KEYS, choice: 'actual' });
+    const apply = await request(app).post(`${BASE}/settle`).set(as('staff')).send({ keys: KEYS, choice: 'actual', expectedWillChange: 1 });
+    expect(preview.status).toBe(403);
+    expect(apply.status).toBe(403);
+    expect(store.applySettlement).not.toHaveBeenCalled();
+  });
+
+  it('chua dang nhap: 401', async () => {
+    const { app } = createApp({ store: settleStore() });
+    const res = await request(app).post(`${BASE}/settle/preview`).send({ keys: KEYS, choice: 'actual' });
+    expect(res.status).toBe(401);
+  });
+
+  it('choice la hoac hon 5.000 key: 400', async () => {
+    const { app } = createApp({ store: settleStore() });
+    const bad = await request(app).post(`${BASE}/settle/preview`).set(as('manager')).send({ keys: KEYS, choice: 'maybe' });
+    const tooMany = await request(app)
+      .post(`${BASE}/settle/preview`)
+      .set(as('manager'))
+      .send({ keys: Array.from({ length: 5001 }, (_, i) => `K${i}_HCM`), choice: 'actual' });
+    expect(bad.status).toBe(400);
+    expect(tooMany.status).toBe(400);
+  });
+
+  it('che do SQLite: 501', async () => {
+    const { app } = createApp({ withStore: false });
+    const res = await request(app).post(`${BASE}/settle/preview`).set(as('manager')).send({ keys: KEYS, choice: 'actual' });
+    expect(res.status).toBe(501);
   });
 });

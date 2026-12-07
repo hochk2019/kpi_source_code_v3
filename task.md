@@ -2,11 +2,11 @@
 
 Active slice: THUC THI spec dot 2 ecus-operator-attribution (epic cng-ubvz) — Lan da dan prompt 1. Dang lam theo Order trong .kiro/specs/ecus-operator-attribution/tasks.md, den het E1 thi DUNG (E2/E3 cho model nghiem thu khac).
 -- Bead: cng-ubvz (epic); bead con .2-.7 (A1..C1) da dong hoac dong khi commit C1.
-Done: A1 08367fa; A2 8633e00; B1 1dba6a5; B2 f65b31a; B3 93e181a; C1 code+test+nghiem thu XONG (commit dang chay/xem git log): machinePlan.ts, ecusOperatorsRoutes.ts, ecus-operators.module.ts, store readMachines/readMachineStats/replaceMachine/markExternal/readMstSummary, service createEcusMachinesService + walkRange chung, module-catalog.ts + build-v4-app.ts.
-Verify: test:safe:server PASS 2124; typecheck + lint:server-v4 exit 0; accept-c1-machines-read + accept-c1-machines-write PASS tren he thu (ZZTEST-PC1/2 xoa sach).
+Done: A1 08367fa; A2 8633e00; B1 1dba6a5; B2 f65b31a; B3 93e181a; C1 17cb825; C2 code+test+nghiem thu XONG (commit: xem git log; bead cng-ubvz.8).
+Verify: test:safe:server PASS 2149; typecheck + lint:server-v4 exit 0; accept-c2-settle PASS tren he thu (du lieu tra nguyen trang).
 Risk: router ecus-operators tao runner ECUS rieng (cung factory) — 2 pool SQL ECUS lazy; chap nhan.
-Decision: GET /mst-summary C1 chi tra since/total/byMachine; mode/byStaff/suggestSplit de C4.
-Next: C2 Settlement (difficulty HIGH): settlePlan.ts + store readSettleCandidates/applySettlement + routes POST /settle/preview, /settle (quyen sua to khai = importEdit hoac accountManage? KIEM TRA quyen sua to khai trong declarations bulk). Doc design 5.2 settlePlan table + 5.3. LUON doc lai task.md nay sau compaction.
+Decision: GET /mst-summary C1 chi tra since/total/byMachine; mode/byStaff/suggestSplit de C4. applySettlement co eventType cho C4 (operator_auto).
+Next: C3 re-apply bo qua to da chot operator (LOW): mstReapplyPlan.ts + postgresMstReapplyStore.ts (operator_decided = EXISTS declaration_operator_decisions, ke ca auto) + ReapplyDialog.jsx dong "1 làm hộ đã chốt" + tests. Sau do C4 split mode. LUON doc lai task.md nay sau compaction.
 BAY MOI: tool exec chay heredoc QUA BASH van bi mangle backtick/dollar ke ca <<'EOF' — file co backtick/template literal PHAI viet bang tool write; commit phai chay qua powershell (hook can node).
 Du lieu v3: E:\GPT\kpi_source_code_v3\server\data (cho cng-e8ot, SAU).
 Luat: khong goi dong bo ECUS, khong bat auto-sync tren he thu; khong push; khong sửa migration 001-021; moi task mot commit cuc bo.

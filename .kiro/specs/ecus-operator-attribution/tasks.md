@@ -205,7 +205,7 @@ print row counts before and after.
 
   - Verify: the test files; typecheck; `pnpm run lint:server-v4`; `pnpm test:safe:server`.
 
-- [ ] **C2 Settlement** (R4, design 5.2 `settlePlan`, 5.3). Difficulty HIGH.
+- [x] **C2 Settlement** (R4, design 5.2 `settlePlan`, 5.3). Difficulty HIGH.
   - Files: create `settlePlan.ts`; extend store, service, routes; tests
     `tests/server-v4/settlePlan.test.js`, route and store tests. (The pre-amendment search filter
     in `declSearch.js` is **not** built — replaced by the page flags of B3, amendment T15/T19.)

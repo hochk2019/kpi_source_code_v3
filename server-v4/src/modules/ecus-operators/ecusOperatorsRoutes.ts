@@ -42,7 +42,8 @@ async function readRosterFrom(teamsReader: EcusOperatorsRouterDeps['teamsReader'
     team.members.map((member) => ({ name: member.name, aliases: member.aliases ?? [] })),
   );
   const names = [...members.map((member) => member.name), ...(roster.departed ?? []).map((member) => member.name)];
-  return { members, names };
+  const memberTeams = roster.teams.flatMap((team) => team.members.map((member) => ({ name: member.name, team: team.name })));
+  return { members, names, memberTeams };
 }
 
 class EcusOperatorsController extends BaseController {
@@ -84,6 +85,21 @@ class EcusOperatorsController extends BaseController {
     await this.run(res, 'read mst operator summary', async () => {
       await this.requireReader(req);
       return { ok: true, ...(await this.requireService().mstSummary(req.query.mst)) };
+    });
+  }
+
+  async settlePreview(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'preview operator settlement', async () => {
+      await this.requireDeclarationEditor(req);
+      return { ok: true, ...(await this.requireService().settlePreview((req.body ?? {}) as Record<string, unknown>)) };
+    });
+  }
+
+  async settle(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'apply operator settlement', async () => {
+      const actor = await this.requireDeclarationEditor(req);
+      const changed = await this.requireService().settle((req.body ?? {}) as Record<string, unknown>, actor);
+      return { ok: true, changed };
     });
   }
 
@@ -133,6 +149,15 @@ class EcusOperatorsController extends BaseController {
     return account.username;
   }
 
+  /** Quyen sua to khai: cung quyen POST /declarations/bulk (importEdit hoac accountManage). */
+  private async requireDeclarationEditor(req: Request): Promise<string> {
+    const account = await this.requireLogin(req);
+    if (!account.permissions.importEdit && !account.permissions.accountManage) {
+      throw new EcusOperatorsHttpError(403, 'forbidden', 'Bạn không có quyền thực hiện thao tác này.');
+    }
+    return account.username;
+  }
+
   private async run(res: Response, context: string, fn: () => Promise<Record<string, unknown>>): Promise<void> {
     try {
       res.json(await fn());
@@ -167,6 +192,8 @@ export function buildEcusOperatorsRouter(domainModule: DomainModule, deps: EcusO
   router.post('/machines/mark-external', (req, res) => void controller.markExternal(req, res));
   router.put('/machines/:pcName', (req, res) => void controller.updateMachine(req, res));
   router.get('/mst-summary', allowPublicViewer, (req, res) => void controller.mstSummary(req, res));
+  router.post('/settle/preview', (req, res) => void controller.settlePreview(req, res));
+  router.post('/settle', (req, res) => void controller.settle(req, res));
   router.post('/refetch', (req, res) => void controller.refetch(req, res));
 
   return router;

@@ -3,6 +3,44 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task C2: settlement (settlePlan + routes)
+
+- Done: new `server-v4/src/modules/ecus-operators/settlePlan.ts` — `classifySettlement` per the
+  design 5.2 table, first matching row wins: reviewed -> `skippedReviewed`; `clear` without a
+  decision -> `skippedNotSettled`, with one -> remove it and restore `staff_before`/`team_before`
+  only when the decision was `actual` or `auto` and the current staff is still `staff_after`;
+  `actual`/`keep` compute `operatorState` with decision `''` (so `auto` counts as undecided) and
+  skip anything not `mismatch`; `keep` writes only the decision; `actual` writes the actual
+  person and the team of that person in the roster, else the current team (T9). Store:
+  `readSettleCandidates(keys)` (one SELECT by `declaration_no || '_' || branch_code`, facts and
+  decision joined) and `applySettlement({ changes, actor, now, eventType? })` in one
+  transaction: `UPDATE declarations ... WHERE ... reviewed = FALSE AND deleted_at IS NULL` for
+  rows that write staff, one unnest upsert of decision rows, one DELETE for cleared rows, one
+  event per change (`operator_decision`, or `operator_auto` for C4); every statement re-checks
+  not reviewed / not deleted. Service: `settlePreview` (counts + sample <= 200) and `settle`
+  (recomputes the plan; a different `expectedWillChange` is 409 `preview_stale` with the design
+  sentence and writes nothing). Routes `POST /settle/preview` and `POST /settle` need the
+  permission to edit declarations — `importEdit` or `accountManage`, the check of
+  `POST /declarations/bulk`; keys 1..5,000, choice `actual`/`keep`/`clear`.
+- Tests: `tests/server-v4/settlePlan.test.js` (13: every table row incl. the amendment `auto`
+  rows, clear after a hand edit, already-settled `actual` again, T9 without a roster team),
+  routes +8 (preview counts, 409 stale with nothing written, settle actual, clear restores, 403
+  without edit permission, 401, 400, 501), store +4 (two `actual` changes: one transaction,
+  UPDATE containing `reviewed = FALSE`, two decision rows, two `operator_decision` events;
+  clear deletes the decision and keeps the event; `operator_auto`; candidate mapping).
+- Verify: edited files 70/70; `tsc -p tsconfig.server-v4.json --noEmit` exit 0;
+  `pnpm run lint:server-v4` exit 0; `pnpm test:safe:server` PASS 188 files / 2149 passed / 1 skipped.
+- Acceptance on the test stack (`node .cutover/accept-c2-settle.mjs`, all PASS, no ECUS call):
+  one real unreviewed declaration, facts + machine `ZZTEST-PC1` owned by another roster person
+  inserted with SQL; preview actual 1; stale settle 409 with nothing written; settle actual
+  moved the staff and team, wrote the `actual` decision and one `operator_decision` event, and
+  the view read `settled_actual`; a second preview found 0; `clear` restored the original
+  person and team and removed the decision. Everything test-made was removed: declarations 375,
+  facts 0, decisions 0, events 1631, machines 0 before and after.
+- Decisions taken: 400 sentences not given by the design — keys: "Cần chọn từ 1 đến 5.000 tờ
+  khai.", choice: "Cách xử lý không hợp lệ.", missing expected count: "Thiếu số tờ đã xem
+  trước."; the sample carries the declaration id like design 5.3 lists it (`SettleChange[]`).
+
 ## 2026-12-07 - Task C1: module ecus-operators + machines API
 
 - Done: new `server-v4/src/modules/ecus-operators/machinePlan.ts` — `planMachineUpdate` per the

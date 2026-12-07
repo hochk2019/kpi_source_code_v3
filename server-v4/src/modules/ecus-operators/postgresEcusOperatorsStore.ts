@@ -91,6 +91,71 @@ const MST_BY_MACHINE_SQL =
   "WHERE d.deleted_at IS NULL AND d.tax_code = $1 AND d.declared_at >= $2::date AND (o.official_pc <> '' OR o.provisional_pc <> '') " +
   'GROUP BY 1 ORDER BY 2 DESC, 1';
 
+export type SettleCandidateRow = {
+  id: string;
+  key: string;
+  taxCode: string;
+  declaredAt: string;
+  staff: string;
+  team: string;
+  reviewed: boolean;
+  facts: Omit<OperatorFactsRow, 'declarationNo'> | null;
+  decision: {
+    decision: 'actual' | 'keep' | 'auto';
+    staffBefore: string;
+    teamBefore: string;
+    staffAfter: string;
+    teamAfter: string;
+  } | null;
+};
+
+export type SettlementChangeInput = {
+  id: string;
+  choice: string;
+  decision: 'actual' | 'keep' | 'auto' | null;
+  writeStaff: boolean;
+  beforeStaff: string;
+  afterStaff: string;
+  beforeTeam: string;
+  afterTeam: string;
+};
+
+const READ_SETTLE_CANDIDATES_SQL =
+  "SELECT d.id::text AS id, COALESCE(d.declaration_no, '') || '_' || COALESCE(d.branch_code, '') AS key, " +
+  "COALESCE(d.tax_code, '') AS tax_code, COALESCE(to_char(d.declared_at, 'YYYY-MM-DD'), '') AS declared_at, " +
+  "COALESCE(d.staff_name_snapshot, '') AS staff, COALESCE(d.team_name_snapshot, '') AS team, d.reviewed IS TRUE AS reviewed, " +
+  'f.declaration_no AS facts_no, f.is_import_xml, f.official_pc, f.official_at, f.official_local, f.provisional_pc, ' +
+  'f.provisional_at, f.draft_pc, f.draft_fields, f.draft_last_at, ' +
+  'c.decision, c.staff_before, c.team_before, c.staff_after, c.team_after ' +
+  'FROM declarations d ' +
+  'LEFT JOIN declaration_operators f ON f.declaration_no = d.declaration_no ' +
+  'LEFT JOIN declaration_operator_decisions c ON c.declaration_id = d.id ' +
+  "WHERE d.deleted_at IS NULL AND (COALESCE(d.declaration_no, '') || '_' || COALESCE(d.branch_code, '')) = ANY($1::text[]) " +
+  'ORDER BY d.declared_at, d.declaration_no';
+
+// Phong thu lan hai sau classify: khong bao gio cham to da ra soat hoac da xoa (design 5.1).
+const UPDATE_SETTLED_DECLARATIONS_SQL =
+  'UPDATE declarations d SET staff_name_snapshot = u.staff, team_name_snapshot = u.team ' +
+  'FROM unnest($1::text[], $2::text[], $3::text[]) AS u(id, staff, team) ' +
+  'WHERE d.id::text = u.id AND d.deleted_at IS NULL AND d.reviewed = FALSE';
+const UPSERT_DECISIONS_SQL =
+  'INSERT INTO declaration_operator_decisions (declaration_id, decision, staff_before, team_before, staff_after, team_after, decided_by, decided_at) ' +
+  'SELECT d.id, u.decision, u.staff_before, u.team_before, u.staff_after, u.team_after, $7, $8::timestamptz ' +
+  'FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[]) ' +
+  'AS u(id, decision, staff_before, team_before, staff_after, team_after) ' +
+  'JOIN declarations d ON d.id::text = u.id AND d.deleted_at IS NULL AND d.reviewed = FALSE ' +
+  'ON CONFLICT (declaration_id) DO UPDATE SET decision = EXCLUDED.decision, staff_before = EXCLUDED.staff_before, ' +
+  'team_before = EXCLUDED.team_before, staff_after = EXCLUDED.staff_after, team_after = EXCLUDED.team_after, ' +
+  'decided_by = EXCLUDED.decided_by, decided_at = EXCLUDED.decided_at';
+const DELETE_DECISIONS_SQL =
+  'DELETE FROM declaration_operator_decisions c USING declarations d ' +
+  'WHERE c.declaration_id = d.id AND d.id::text = ANY($1::text[]) AND d.deleted_at IS NULL AND d.reviewed = FALSE';
+const INSERT_SETTLE_EVENTS_SQL =
+  'INSERT INTO declaration_events (declaration_id, event_type, payload, actor_username, occurred_at) ' +
+  'SELECT d.id, $3, u.payload::jsonb, $4, $5::timestamptz ' +
+  'FROM unnest($1::text[], $2::text[]) AS u(id, payload) ' +
+  'JOIN declarations d ON d.id::text = u.id AND d.deleted_at IS NULL AND d.reviewed = FALSE';
+
 function str(value: unknown): string {
   return value == null ? '' : String(value);
 }
@@ -200,6 +265,109 @@ export function createPostgresEcusOperatorsStore({ pool }: { pool: PoolLike }) {
           declarations: Number(row.declarations) || 0,
         })),
       };
+    },
+
+    async readSettleCandidates(keys: string[]): Promise<SettleCandidateRow[]> {
+      if (!keys.length) {
+        return [];
+      }
+      const result = await pool.query(READ_SETTLE_CANDIDATES_SQL, [keys]);
+      return (result?.rows ?? []).map((row: Record<string, unknown>) => {
+        const decision = str(row.decision);
+        return {
+          id: str(row.id),
+          key: str(row.key),
+          taxCode: str(row.tax_code),
+          declaredAt: str(row.declared_at),
+          staff: str(row.staff),
+          team: str(row.team),
+          reviewed: row.reviewed === true,
+          facts: row.facts_no
+            ? {
+                isImportXml: row.is_import_xml === true,
+                officialPc: str(row.official_pc),
+                officialAt: str(row.official_at),
+                officialLocal: row.official_local === true,
+                provisionalPc: str(row.provisional_pc),
+                provisionalAt: str(row.provisional_at),
+                draftPc: str(row.draft_pc),
+                draftFields: Number(row.draft_fields) || 0,
+                draftLastAt: str(row.draft_last_at),
+              }
+            : null,
+          decision:
+            decision === 'actual' || decision === 'keep' || decision === 'auto'
+              ? {
+                  decision,
+                  staffBefore: str(row.staff_before),
+                  teamBefore: str(row.team_before),
+                  staffAfter: str(row.staff_after),
+                  teamAfter: str(row.team_after),
+                }
+              : null,
+        };
+      });
+    },
+
+    /**
+     * Mot transaction (design 5.1): ghi nguoi/to cho cac to writeStaff, upsert hoac xoa dong quyet
+     * dinh, mot su kien moi to. eventType 'operator_decision' (C2) hoac 'operator_auto' (C4).
+     */
+    async applySettlement(input: {
+      changes: SettlementChangeInput[];
+      actor: string;
+      now: string;
+      eventType?: string;
+    }): Promise<number> {
+      const { changes, actor, now } = input;
+      if (!changes.length) {
+        return 0;
+      }
+      const eventType = input.eventType ?? 'operator_decision';
+      return withPgTransaction(pool, async (client) => {
+        const writes = changes.filter((change) => change.writeStaff);
+        if (writes.length) {
+          await client.query(UPDATE_SETTLED_DECLARATIONS_SQL, [
+            writes.map((change) => change.id),
+            writes.map((change) => change.afterStaff),
+            writes.map((change) => change.afterTeam),
+          ]);
+        }
+        const upserts = changes.filter((change) => change.decision !== null);
+        if (upserts.length) {
+          await client.query(UPSERT_DECISIONS_SQL, [
+            upserts.map((change) => change.id),
+            upserts.map((change) => change.decision),
+            upserts.map((change) => change.beforeStaff),
+            upserts.map((change) => change.beforeTeam),
+            upserts.map((change) => change.afterStaff),
+            upserts.map((change) => change.afterTeam),
+            actor,
+            now,
+          ]);
+        }
+        const deletes = changes.filter((change) => change.decision === null);
+        if (deletes.length) {
+          await client.query(DELETE_DECISIONS_SQL, [deletes.map((change) => change.id)]);
+        }
+        const events = await client.query(INSERT_SETTLE_EVENTS_SQL, [
+          changes.map((change) => change.id),
+          changes.map((change) =>
+            JSON.stringify({
+              choice: change.choice,
+              decision: change.decision,
+              beforeStaff: change.beforeStaff,
+              afterStaff: change.afterStaff,
+              beforeTeam: change.beforeTeam,
+              afterTeam: change.afterTeam,
+            }),
+          ),
+          eventType,
+          actor,
+          now,
+        ]);
+        return typeof events?.rowCount === 'number' ? events.rowCount : changes.length;
+      });
     },
   };
 }

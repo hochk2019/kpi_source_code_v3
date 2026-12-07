@@ -190,3 +190,108 @@ describe('postgresEcusOperatorsStore: may tinh (design 5.1, task C1)', () => {
     }
   });
 });
+
+describe('postgresEcusOperatorsStore: chot nguoi lam (design 5.1, task C2)', () => {
+  const change = (overrides = {}) => ({
+    id: 'd1',
+    choice: 'actual',
+    decision: 'actual',
+    writeStaff: true,
+    beforeStaff: 'Lê Thị Thanh',
+    afterStaff: 'Nguyễn Văn Học',
+    beforeTeam: 'Tổ 1',
+    afterTeam: 'Tổ 2',
+    ...overrides,
+  });
+
+  it('applySettlement 2 thay doi actual: mot transaction, UPDATE co reviewed = FALSE, 2 dong quyet dinh, 2 su kien operator_decision', async () => {
+    const pool = fakePool([{ match: 'INSERT INTO declaration_events', result: { rows: [], rowCount: 2 } }]);
+    const store = createPostgresEcusOperatorsStore({ pool });
+    const changed = await store.applySettlement({
+      changes: [change(), change({ id: 'd2' })],
+      actor: 'manager',
+      now: '2026-12-07T03:00:00.000Z',
+    });
+    expect(changed).toBe(2);
+    const texts = pool.calls.map((call) => call.text);
+    expect(texts[0]).toBe('BEGIN');
+    expect(texts.at(-1)).toBe('COMMIT');
+    const update = pool.calls.find((call) => call.text.startsWith('UPDATE declarations'));
+    expect(update.text).toContain('reviewed = FALSE');
+    expect(update.params).toEqual([['d1', 'd2'], ['Nguyễn Văn Học', 'Nguyễn Văn Học'], ['Tổ 2', 'Tổ 2']]);
+    const upsert = pool.calls.find((call) => call.text.startsWith('INSERT INTO declaration_operator_decisions'));
+    expect(upsert.params[0]).toEqual(['d1', 'd2']);
+    expect(upsert.params[1]).toEqual(['actual', 'actual']);
+    const events = pool.calls.find((call) => call.text.startsWith('INSERT INTO declaration_events'));
+    expect(events.params[0]).toEqual(['d1', 'd2']);
+    expect(events.params[2]).toBe('operator_decision');
+    expect(JSON.parse(events.params[1][0])).toEqual({
+      choice: 'actual',
+      decision: 'actual',
+      beforeStaff: 'Lê Thị Thanh',
+      afterStaff: 'Nguyễn Văn Học',
+      beforeTeam: 'Tổ 1',
+      afterTeam: 'Tổ 2',
+    });
+    expect(pool.calls.some((call) => call.text.startsWith('DELETE FROM declaration_operator_decisions'))).toBe(false);
+  });
+
+  it('applySettlement clear: tra lai nguoi, XOA dong quyet dinh, van ghi su kien; keep khong UPDATE to khai', async () => {
+    const pool = fakePool();
+    const store = createPostgresEcusOperatorsStore({ pool });
+    await store.applySettlement({
+      changes: [
+        change({ choice: 'clear', decision: null, afterStaff: 'Lê Thị Thanh', beforeStaff: 'Nguyễn Văn Học' }),
+        change({ id: 'd2', choice: 'keep', decision: 'keep', writeStaff: false, afterStaff: 'Lê Thị Thanh', afterTeam: 'Tổ 1' }),
+      ],
+      actor: 'manager',
+      now: 'x',
+    });
+    const update = pool.calls.find((call) => call.text.startsWith('UPDATE declarations'));
+    expect(update.params[0]).toEqual(['d1']);
+    const del = pool.calls.find((call) => call.text.startsWith('DELETE FROM declaration_operator_decisions'));
+    expect(del.params).toEqual([['d1']]);
+    expect(del.text).toContain('d.reviewed = FALSE');
+    const upsert = pool.calls.find((call) => call.text.startsWith('INSERT INTO declaration_operator_decisions'));
+    expect(upsert.params[0]).toEqual(['d2']);
+    const events = pool.calls.find((call) => call.text.startsWith('INSERT INTO declaration_events'));
+    expect(events.params[0]).toEqual(['d1', 'd2']);
+  });
+
+  it('applySettlement eventType operator_auto (C4 dung lai); danh sach rong khong truy van', async () => {
+    const pool = fakePool();
+    const store = createPostgresEcusOperatorsStore({ pool });
+    await store.applySettlement({ changes: [change({ decision: 'auto' })], actor: 'system', now: 'x', eventType: 'operator_auto' });
+    expect(pool.calls.find((call) => call.text.startsWith('INSERT INTO declaration_events')).params[2]).toBe('operator_auto');
+    const empty = fakePool();
+    expect(await createPostgresEcusOperatorsStore({ pool: empty }).applySettlement({ changes: [], actor: 'm', now: 'x' })).toBe(0);
+    expect(empty.calls).toHaveLength(0);
+  });
+
+  it('readSettleCandidates: mot cau theo key, map facts va quyet dinh (khong facts -> null)', async () => {
+    const pool = fakePool([
+      {
+        match: 'declaration_operator_decisions c',
+        result: {
+          rows: [
+            {
+              id: 'd1', key: '10887527550_HCM', tax_code: '0999000031', declared_at: '2026-12-01', staff: 'Lê Thị Thanh', team: 'Tổ 1',
+              reviewed: false, facts_no: '10887527550', is_import_xml: false, official_pc: 'MRHOC', official_at: '2026-12-01 17:13:12',
+              official_local: true, provisional_pc: '', provisional_at: '', draft_pc: '', draft_fields: 0, draft_last_at: '',
+              decision: 'keep', staff_before: 'Lê Thị Thanh', team_before: 'Tổ 1', staff_after: 'Lê Thị Thanh', team_after: 'Tổ 1',
+            },
+            { id: 'd2', key: '10887527551_HCM', tax_code: '', declared_at: '', staff: '', team: '', reviewed: true, facts_no: null, decision: null },
+          ],
+        },
+      },
+    ]);
+    const store = createPostgresEcusOperatorsStore({ pool });
+    const rows = await store.readSettleCandidates(['10887527550_HCM', '10887527551_HCM']);
+    expect(pool.calls).toHaveLength(1);
+    expect(pool.calls[0].params).toEqual([['10887527550_HCM', '10887527551_HCM']]);
+    expect(pool.calls[0].text).toContain('d.deleted_at IS NULL');
+    expect(rows[0].facts).toMatchObject({ officialPc: 'MRHOC', officialLocal: true });
+    expect(rows[0].decision).toEqual({ decision: 'keep', staffBefore: 'Lê Thị Thanh', teamBefore: 'Tổ 1', staffAfter: 'Lê Thị Thanh', teamAfter: 'Tổ 1' });
+    expect(rows[1]).toMatchObject({ reviewed: true, facts: null, decision: null });
+  });
+});

@@ -2,19 +2,28 @@ import { createRequire } from 'node:module';
 
 import { normalizeDeclarationNumber } from '../../legacy/legacy-normalizers.js';
 import { EcusOperatorsHttpError, planMachineUpdate } from './machinePlan.js';
-import type { MachineRow, MachineStat, OwnerRow, ReplaceMachineInput } from './postgresEcusOperatorsStore.js';
+import type {
+  MachineRow,
+  MachineStat,
+  OwnerRow,
+  ReplaceMachineInput,
+  SettleCandidateRow,
+  SettlementChangeInput,
+} from './postgresEcusOperatorsStore.js';
+import { classifySettlement, type SettleChoice, type SettlementPlan } from './settlePlan.js';
 
 type RosterMemberNames = { name: string; aliases?: readonly string[] };
 type OwnerPeriod = { pcName: string; staffName: string; effective_from: string; effective_to: string };
 
 type OperatorRulesModule = {
+  fold: (text: unknown) => string;
   normalizePcName: (value: unknown) => string;
   ownerOn: (owners: readonly OwnerPeriod[], pcName: string, isoDate: string) => string;
   suggestOwner: (pcName: string, roster: readonly RosterMemberNames[]) => string;
 };
 
 const require = createRequire(import.meta.url);
-const { normalizePcName, ownerOn, suggestOwner } = require('../../../../packages/domain/src/operatorRules.js') as OperatorRulesModule;
+const { fold, normalizePcName, ownerOn, suggestOwner } = require('../../../../packages/domain/src/operatorRules.js') as OperatorRulesModule;
 
 export type RawOperatorRow = Record<string, unknown>;
 
@@ -202,10 +211,17 @@ export type MachinesStoreLike = OperatorsStoreLike & {
     mst: string,
     sinceIsoDate: string,
   ): Promise<{ total: number; byMachine: Array<{ pc: string; declarations: number }> }>;
+  readSettleCandidates(keys: string[]): Promise<SettleCandidateRow[]>;
+  applySettlement(input: { changes: SettlementChangeInput[]; actor: string; now: string; eventType?: string }): Promise<number>;
 };
 
 /** members: Tổ đội hien tai kem ten goi khac (goi y chu may, T17); names: moi ten hop le de gan. */
-export type MachinesRoster = { members: RosterMemberNames[]; names: string[] };
+export type MachinesRoster = {
+  members: RosterMemberNames[];
+  names: string[];
+  /** Nguoi dang o to nao trong Tổ đội (T9: doi to theo nguoi lam thuc te). */
+  memberTeams?: Array<{ name: string; team: string }>;
+};
 
 export type MachineSuggestion = { kind: 'staff' | 'external' | ''; staffName: string };
 
@@ -221,6 +237,10 @@ export type MachineView = {
 };
 
 const SUMMARY_DAYS = 90;
+const MAX_SETTLE_KEYS = 5000;
+const SETTLE_SAMPLE = 200;
+const SETTLE_CHOICES: readonly SettleChoice[] = ['actual', 'keep', 'clear'];
+const PREVIEW_STALE_MESSAGE = 'Dữ liệu đã thay đổi kể từ lúc xem trước. Hãy xem trước lại.';
 const MAX_MARK_EXTERNAL = 500;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -301,8 +321,57 @@ export function createEcusMachinesService({
     });
   }
 
+  /** Doc ung vien + may + Tổ đội roi phan loai (design 5.2); dung chung cho xem truoc va ap dung. */
+  async function planSettlement(body: Record<string, unknown>): Promise<SettlementPlan> {
+    const raw = body?.keys;
+    const keys = Array.isArray(raw) ? Array.from(new Set(raw.map((key) => `${key ?? ''}`.trim()).filter(Boolean))) : [];
+    if (!keys.length || (Array.isArray(raw) && raw.length > MAX_SETTLE_KEYS)) {
+      throw new EcusOperatorsHttpError(400, 'invalid_request', 'Cần chọn từ 1 đến 5.000 tờ khai.');
+    }
+    const choice = body?.choice as SettleChoice;
+    if (!SETTLE_CHOICES.includes(choice)) {
+      throw new EcusOperatorsHttpError(400, 'invalid_request', 'Cách xử lý không hợp lệ.');
+    }
+    const [candidates, { machines, owners }, roster] = await Promise.all([
+      store.readSettleCandidates(keys),
+      store.readMachines(),
+      readRoster(),
+    ]);
+    const rosterTeams = new Map((roster.memberTeams ?? []).map((entry) => [fold(entry.name), entry.team]));
+    return classifySettlement(candidates, {
+      choice,
+      machines: new Map(machines.map((machine) => [machine.pcName, machine.kind])),
+      owners: toPeriods(owners),
+      rosterTeams,
+    });
+  }
+
   return {
     listMachines,
+
+    async settlePreview(body: Record<string, unknown>) {
+      const plan = await planSettlement(body);
+      return {
+        willChange: plan.willChange.length,
+        skippedReviewed: plan.skippedReviewed,
+        skippedNotMismatch: plan.skippedNotMismatch,
+        skippedNotSettled: plan.skippedNotSettled,
+        sample: plan.willChange.slice(0, SETTLE_SAMPLE),
+      };
+    },
+
+    /** Tinh lai ke hoach; so to se doi khac so da xem truoc thi 409, khong ghi gi. */
+    async settle(body: Record<string, unknown>, actor: string): Promise<number> {
+      const expected = body?.expectedWillChange;
+      if (typeof expected !== 'number' || !Number.isInteger(expected) || expected < 0) {
+        throw new EcusOperatorsHttpError(400, 'invalid_request', 'Thiếu số tờ đã xem trước.');
+      }
+      const plan = await planSettlement(body);
+      if (plan.willChange.length !== expected) {
+        throw new EcusOperatorsHttpError(409, 'preview_stale', PREVIEW_STALE_MESSAGE);
+      }
+      return store.applySettlement({ changes: plan.willChange, actor, now: currentDate().toISOString() });
+    },
 
     async updateMachine(pcNameParam: string, body: Record<string, unknown>, actor: string): Promise<MachineView | null> {
       const roster = await readRoster();

@@ -15,6 +15,13 @@ export const ecusOperatorsModule = createDomainModule({
       ],
     },
     {
+      name: 'settlement',
+      routes: [
+        { method: 'POST', path: '/settle/preview', purpose: 'Preview settling mismatched declarations by actual operator, keep or clear.' },
+        { method: 'POST', path: '/settle', purpose: 'Apply a settlement in one transaction with a stale-preview check.' },
+      ],
+    },
+    {
       name: 'summary',
       routes: [
         { method: 'GET', path: '/mst-summary', purpose: 'Count the declarations of one tax code per transmitting machine over 90 days.' },
