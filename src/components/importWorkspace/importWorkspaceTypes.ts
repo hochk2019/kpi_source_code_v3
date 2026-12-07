@@ -166,6 +166,20 @@ export interface EcusConnectionConfig {
   [key: string]: unknown;
 }
 
+export interface EcusAutoSyncConfig {
+  everyMinutes: number;
+  workStart: string;
+  workEnd: string;
+  workDays: number[];
+  nightlyTime: string;
+  dayWindowDays: number;
+  nightWindowDays: number;
+  inventoryMonths: number;
+  lateGraceDays: number;
+  lateTrackingSince?: string;
+  [key: string]: unknown;
+}
+
 export interface EcusSyncConfig {
   enabled: boolean;
   schedule: string;
@@ -175,6 +189,7 @@ export interface EcusSyncConfig {
   includeTaxCodes: string[];
   excludeTaxCodes: string[];
   connection: EcusConnectionConfig;
+  auto?: EcusAutoSyncConfig;
   updatedAt?: string | null;
   updatedBy?: string | null;
   [key: string]: unknown;

@@ -10,7 +10,7 @@ import { ImportErrorSummary } from '../ImportErrorSummary';
 import type { ImportWorkspaceApi } from '../importWorkspaceApi';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
 import { formatCopy } from '../importWorkspaceFormat';
-import type { EcusScheduleMode, EcusSyncConfig } from '../importWorkspaceTypes';
+import type { EcusSyncConfig } from '../importWorkspaceTypes';
 import { formatMstList, parseMstList } from './mstListCodec';
 import { useSettingsForm } from './useSettingsForm';
 
@@ -27,36 +27,62 @@ export interface FilterScheduleDraft {
   includeText: string;
   excludeText: string;
   enabled: boolean;
-  mode: EcusScheduleMode;
-  value: string;
-  time: string;
-  cron: string;
-  rangeDays: string;
   preferMonthFirst: boolean;
-  /** Mô tả lịch chữ do server trả (`scheduleDescription`), chỉ đọc. */
-  description: string;
+  everyMinutes: string;
+  workStart: string;
+  workEnd: string;
+  workDays: number[];
+  nightlyTime: string;
+  dayWindowDays: string;
+  nightWindowDays: string;
+  inventoryMonths: string;
+  lateGraceDays: string;
 }
 
-const MODES: Array<{ value: EcusScheduleMode; label: string }> = [
-  { value: 'minutes', label: COPY.modeMinutes },
-  { value: 'hours', label: COPY.modeHours },
-  { value: 'daily', label: COPY.modeDaily },
-  { value: 'custom', label: COPY.modeCustom },
+/** Mặc định theo thiết kế 6.1 khi cấu hình chưa có `auto` (bản ghi cũ). */
+export const AUTO_DEFAULTS = {
+  everyMinutes: 30,
+  workStart: '07:00',
+  workEnd: '19:00',
+  workDays: [1, 2, 3, 4, 5, 6],
+  nightlyTime: '03:00',
+  dayWindowDays: 2,
+  nightWindowDays: 7,
+  inventoryMonths: 13,
+  lateGraceDays: 3,
+} as const;
+
+const EVERY_OPTIONS = [15, 30, 60, 120];
+
+/** Tên ngày trong tuần: 1 = thứ Hai … 7 = Chủ nhật (từ vựng lịch, không phải copy sản phẩm). */
+const DAY_NAMES: Array<{ short: string; full: string }> = [
+  { short: 'T2', full: 'Thứ Hai' },
+  { short: 'T3', full: 'Thứ Ba' },
+  { short: 'T4', full: 'Thứ Tư' },
+  { short: 'T5', full: 'Thứ Năm' },
+  { short: 'T6', full: 'Thứ Sáu' },
+  { short: 'T7', full: 'Thứ Bảy' },
+  { short: 'CN', full: 'Chủ nhật' },
 ];
 
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 export function toDraft(c: EcusSyncConfig): FilterScheduleDraft {
-  const p = c.schedulePreset;
+  const a = { ...AUTO_DEFAULTS, ...(c.auto ?? {}) };
   return {
     includeText: formatMstList(c.includeTaxCodes ?? []),
     excludeText: formatMstList(c.excludeTaxCodes ?? []),
     enabled: c.enabled === true,
-    mode: p.mode,
-    value: String(p.value ?? ''),
-    time: p.time ?? '',
-    cron: c.schedule ?? p.cron ?? '',
-    rangeDays: String(c.rangeDays ?? ''),
     preferMonthFirst: c.preferMonthFirst === true,
-    description: typeof c.scheduleDescription === 'string' ? c.scheduleDescription : '',
+    everyMinutes: String(a.everyMinutes),
+    workStart: a.workStart,
+    workEnd: a.workEnd,
+    workDays: Array.isArray(a.workDays) ? [...a.workDays] : [...AUTO_DEFAULTS.workDays],
+    nightlyTime: a.nightlyTime,
+    dayWindowDays: String(a.dayWindowDays),
+    nightWindowDays: String(a.nightWindowDays),
+    inventoryMonths: String(a.inventoryMonths),
+    lateGraceDays: String(a.lateGraceDays),
   };
 }
 
@@ -72,27 +98,37 @@ export function validateFilterSchedule(d: FilterScheduleDraft): Record<string, s
   const exclude = parseMstList(d.excludeText).invalid;
   if (include.length) errors['ecus-include-mst'] = formatCopy(COPY.invalidMst, { values: include.join(', ') });
   if (exclude.length) errors['ecus-exclude-mst'] = formatCopy(COPY.invalidMst, { values: exclude.join(', ') });
-  if (d.mode === 'minutes' && !integerIn(d.value, 5, 59)) errors['ecus-schedule-value'] = `${COPY.value}: 5–59.`;
-  if (d.mode === 'hours' && !integerIn(d.value, 1, 23)) errors['ecus-schedule-value'] = `${COPY.value}: 1–23.`;
-  if (d.mode === 'daily' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time)) errors['ecus-schedule-time'] = `${COPY.time}: HH:mm.`;
-  if (d.mode === 'custom' && d.cron.trim().split(/\s+/).filter(Boolean).length !== 5) {
-    errors['ecus-schedule-cron'] = `${COPY.cron}: 5 trường. ${COPY.cronHint}`;
+  if (!TIME_RE.test(d.workStart)) errors['ecus-auto-work-start'] = `${COPY.autoWorkFrom}: HH:mm.`;
+  if (!TIME_RE.test(d.workEnd)) errors['ecus-auto-work-end'] = `${COPY.autoWorkTo}: HH:mm.`;
+  if (TIME_RE.test(d.workStart) && TIME_RE.test(d.workEnd) && d.workStart >= d.workEnd) {
+    errors['ecus-auto-work-end'] = COPY.autoWorkOrder;
   }
-  if (!integerIn(d.rangeDays, 1, 31)) errors['ecus-range-days'] = `${COPY.rangeDays}: 1–31.`;
+  if (d.nightlyTime !== '' && !TIME_RE.test(d.nightlyTime)) errors['ecus-auto-nightly'] = `${COPY.autoNightlyAt}: HH:mm.`;
+  if (!integerIn(d.dayWindowDays, 1, 7)) errors['ecus-auto-day-window'] = `${COPY.autoDayWindow}: 1–7.`;
+  if (!integerIn(d.nightWindowDays, 1, 31)) errors['ecus-auto-night-window'] = `${COPY.autoNightWindow}: 1–31.`;
+  if (!integerIn(d.inventoryMonths, 1, 24)) errors['ecus-auto-inventory'] = `${COPY.autoInventory}: 1–24.`;
+  if (!integerIn(d.lateGraceDays, 0, 15)) errors['ecus-auto-late-grace'] = `${COPY.autoLateGrace}: 0–15.`;
   return errors;
 }
 
-/** Không gửi `connection`; luôn `preservePassword: true` để không mất mật khẩu đã lưu. */
+/** Không gửi `connection`/`lateTrackingSince`; luôn `preservePassword: true` để không mất mật khẩu đã lưu. */
 export function saveFilterSchedule(api: EcusFilterScheduleFormProps['api'], d: FilterScheduleDraft): Promise<EcusSyncConfig> {
-  const cron = d.cron.trim().split(/\s+/).join(' ');
   const config: Partial<EcusSyncConfig> = {
     enabled: d.enabled,
     includeTaxCodes: parseMstList(d.includeText).values,
     excludeTaxCodes: parseMstList(d.excludeText).values,
-    rangeDays: Number(d.rangeDays),
     preferMonthFirst: d.preferMonthFirst,
-    schedulePreset: { mode: d.mode, value: d.mode === 'daily' ? 1 : Number(d.value), time: d.time, cron },
-    ...(d.mode === 'custom' ? { schedule: cron } : {}),
+    auto: {
+      everyMinutes: Number(d.everyMinutes),
+      workStart: d.workStart,
+      workEnd: d.workEnd,
+      workDays: [...d.workDays].sort((x, y) => x - y),
+      nightlyTime: d.nightlyTime,
+      dayWindowDays: Number(d.dayWindowDays),
+      nightWindowDays: Number(d.nightWindowDays),
+      inventoryMonths: Number(d.inventoryMonths),
+      lateGraceDays: Number(d.lateGraceDays),
+    },
   };
   return api.saveEcusConfig(config, true);
 }
@@ -102,7 +138,7 @@ export function EcusFilterScheduleForm({ api, onDirtyChange }: EcusFilterSchedul
     () => api.readEcusConfig().then(toDraft),
     (draft) => saveFilterSchedule(api, draft).then(toDraft),
   );
-  const { draft, initial, dirty, loading, saving, error, fieldErrors, setFieldErrors, setDraft, submit, reset } = form;
+  const { draft, dirty, loading, saving, error, fieldErrors, setFieldErrors, setDraft, submit, reset } = form;
 
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
@@ -120,6 +156,8 @@ export function EcusFilterScheduleForm({ api, onDirtyChange }: EcusFilterSchedul
   }
 
   const patch = (p: Partial<FilterScheduleDraft>) => setDraft((prev) => ({ ...prev, ...p }));
+  const toggleDay = (day: number) =>
+    patch({ workDays: draft.workDays.includes(day) ? draft.workDays.filter((x) => x !== day) : [...draft.workDays, day] });
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -143,12 +181,6 @@ export function EcusFilterScheduleForm({ api, onDirtyChange }: EcusFilterSchedul
     );
   };
 
-  const scheduleUnchanged =
-    !!initial &&
-    initial.mode === draft.mode &&
-    initial.value === draft.value &&
-    initial.time === draft.time &&
-    initial.cron === draft.cron;
   const summaryItems = Object.entries(fieldErrors).map(([id, message]) => ({ message, href: `#${id}` }));
 
   return (
@@ -170,42 +202,60 @@ export function EcusFilterScheduleForm({ api, onDirtyChange }: EcusFilterSchedul
         <Label htmlFor="ecus-sync-enabled" className="text-sm">{COPY.enabled}</Label>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        {field('ecus-schedule-mode', COPY.scheduleMode, (a) => (
+        {field('ecus-auto-every', COPY.autoEvery, (a) => (
           <select
             {...a}
-            value={draft.mode}
-            onChange={(e) => patch({ mode: e.target.value as EcusScheduleMode })}
+            value={draft.everyMinutes}
+            onChange={(e) => patch({ everyMinutes: e.target.value })}
             className="h-9 w-full rounded-md border border-ds-border bg-ds-surface px-3 text-sm text-ds-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus"
           >
-            {MODES.map((m) => (
-              <option key={m.value} value={m.value}>{m.label}</option>
+            {EVERY_OPTIONS.map((m) => (
+              <option key={m} value={m}>{m} {COPY.autoEveryUnit}</option>
             ))}
           </select>
         ))}
-        {draft.mode === 'minutes' || draft.mode === 'hours'
-          ? field('ecus-schedule-value', COPY.value, (a) => (
-              <Input {...a} type="number" inputMode="numeric" value={draft.value} onChange={(e) => patch({ value: e.target.value })} />
-            ))
-          : null}
-        {draft.mode === 'daily'
-          ? field('ecus-schedule-time', COPY.time, (a) => (
-              <Input {...a} type="time" value={draft.time} onChange={(e) => patch({ time: e.target.value })} />
-            ))
-          : null}
-        {draft.mode === 'custom'
-          ? field('ecus-schedule-cron', COPY.cron, (a) => (
-              <Input {...a} value={draft.cron} onChange={(e) => patch({ cron: e.target.value })} />
-            ), COPY.cronHint)
-          : null}
-        {field('ecus-range-days', COPY.rangeDays, (a) => (
-          <Input {...a} type="number" inputMode="numeric" value={draft.rangeDays} onChange={(e) => patch({ rangeDays: e.target.value })} />
+        {field('ecus-auto-work-start', COPY.autoWorkFrom, (a) => (
+          <Input {...a} type="time" value={draft.workStart} onChange={(e) => patch({ workStart: e.target.value })} />
+        ))}
+        {field('ecus-auto-work-end', COPY.autoWorkTo, (a) => (
+          <Input {...a} type="time" value={draft.workEnd} onChange={(e) => patch({ workEnd: e.target.value })} />
+        ))}
+        {field('ecus-auto-nightly', COPY.autoNightlyAt, (a) => (
+          <Input {...a} type="time" value={draft.nightlyTime} onChange={(e) => patch({ nightlyTime: e.target.value })} />
+        ), COPY.autoNightlyHint)}
+        {field('ecus-auto-day-window', COPY.autoDayWindow, (a) => (
+          <Input {...a} type="number" inputMode="numeric" value={draft.dayWindowDays} onChange={(e) => patch({ dayWindowDays: e.target.value })} />
+        ))}
+        {field('ecus-auto-night-window', COPY.autoNightWindow, (a) => (
+          <Input {...a} type="number" inputMode="numeric" value={draft.nightWindowDays} onChange={(e) => patch({ nightWindowDays: e.target.value })} />
+        ))}
+        {field('ecus-auto-inventory', COPY.autoInventory, (a) => (
+          <Input {...a} type="number" inputMode="numeric" value={draft.inventoryMonths} onChange={(e) => patch({ inventoryMonths: e.target.value })} />
+        ))}
+        {field('ecus-auto-late-grace', COPY.autoLateGrace, (a) => (
+          <Input {...a} type="number" inputMode="numeric" value={draft.lateGraceDays} onChange={(e) => patch({ lateGraceDays: e.target.value })} />
         ))}
       </div>
-      {scheduleUnchanged && draft.description ? (
-        <p data-testid="ecus-schedule-description" className="text-sm text-ds-text-muted">
-          <code>{draft.cron}</code> · {draft.description}
-        </p>
-      ) : null}
+      <fieldset className="space-y-1.5">
+        <legend className="text-sm font-medium text-ds-text">{COPY.autoWorkDays}</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
+          {DAY_NAMES.map((d, i) => {
+            const day = i + 1;
+            return (
+              <label key={day} className="flex cursor-pointer items-center gap-1.5 text-sm text-ds-text">
+                <input
+                  type="checkbox"
+                  aria-label={d.full}
+                  checked={draft.workDays.includes(day)}
+                  onChange={() => toggleDay(day)}
+                  className="size-4 accent-ds-primary"
+                />
+                {d.short}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
       <div className="flex items-center gap-2">
         <Switch className="" id="ecus-month-first" checked={draft.preferMonthFirst} onCheckedChange={(v: boolean) => patch({ preferMonthFirst: v })} />
         <Label htmlFor="ecus-month-first" className="text-sm">{COPY.monthFirst}</Label>

@@ -313,7 +313,7 @@ Before C2: screenshots of the list at 1440 and 390, light and dark, into
   action the selection is cleared and the list reloads; read-only user: no bar.
 - Verify: the tests; `pnpm test:safe`; typecheck; lint; review protocol.
 
-### [ ] C7 Status line, schedule settings, bell
+### [x] C7 Status line, schedule settings, bell
 
 - Requirements: R9.5, R11, R7.3. Design: 7.7 first three bullets, 6.1. Difficulty MEDIUM.
 - Files: new `SyncStatusLine.jsx`, `useSyncStatus.js`, `useSyncInbox.js`; edit

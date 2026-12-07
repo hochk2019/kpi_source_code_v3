@@ -651,3 +651,11 @@ dai ly/giay phep, lich su thay doi, cac nut ra soat/xoa/khoi phuc (R5.1-5.3, R5.
 - Review protocol lát 1: script `.cutover/shoot-c7-statusline.mjs` PASS 11/11 — ảnh `.tmp/c7-statusline/`: vị trí đúng mockup (giữa dải số và toolbar), trạng thái off thật của stack thử, dark/mobile 390 xuống dòng gọn, không overflow, không lỗi console.
 - HOÃN review ảnh block chuông có lý do: stack thử không có item inbox thật (sync off, không bao giờ chạy); tạo item thật đòi chạy sync tay 2 lần — rủi ro chạm ECUS thật không kiểm soát được vì không xác minh nổi cấu hình bridge trong stack thử trỏ đâu. Thay vào đó: 12/12 test component của chuông đã kiểm render block với items + link + nút Đã xem; CSS kế thừa nguyên block phiếu điểm cộng trừ. Session lát 2 cân nhắc chụp nếu tìm được cách seed an toàn qua DB.
 - Lát 2 (form cài đặt lịch): khảo sát HOÀN TẤT, kế hoạch thực thi chi tiết ở `.cutover/c7-plan.md` mục cuối — file thật, type thiếu, bảng validation 6.1, test phải cập nhật, cạm bẫy. Session sau thực thi ngay không cần khảo sát lại.
+
+## C7 lát 2 — form cài đặt lịch đồng bộ 9 trường (xong)
+
+- Viết lại `EcusFilterScheduleForm.tsx`: bỏ trường lịch cũ (tần suất/cron/rangeDays), thay bằng 9 trường `auto` theo design 6.1/7.7 (Chạy mỗi, giờ làm việc, ngày trong tuần, lượt ban đêm, cửa sổ ngày/đêm, kiểm kê, về muộn). Giữ MST include/exclude và preferMonthFirst.
+- Types: thêm `EcusAutoSyncConfig` + `auto?` trong `importWorkspaceTypes.ts`. Copy: khóa `autoXxx` mới trong `importWorkspaceCopy.settings.ts`; đổi nhãn switch thành "Tự động đồng bộ"; tên ngày là hằng trong form (copy deck chỉ chứa chuỗi).
+- Save gửi `enabled` + `auto` (9 trường đã parse), `preservePassword: true`, KHÔNG gửi connection/schedulePreset/schedule/rangeDays/lateTrackingSince (merge server theo từng trường nên bỏ qua an toàn).
+- Quyết định: bỏ trống cả 7 ngày trong tuần được phép (theo hợp đồng server: subset của 1..7). Bỏ khối mô tả cron chỉ đọc (lịch cũ không còn).
+- Verify: 10/10 test form mới xanh (viết lại `tests/importWorkspace.settingsFilters.test.tsx` đỏ trước), 13/13 kèm copy test, hồi quy 46/46 vùng importWorkspace+chuông, typecheck+lint sạch. Review protocol: 31/31 PASS, đã xem ảnh 1440 sáng/tối + 390 — đúng mockup, dữ liệu thật điền sẵn.

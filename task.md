@@ -1,3 +1,11 @@
+## Handoff 2026-12-14 (C7 xong trọn vẹn — 3/3 lát)
+
+- Done: C7 lát 2 form cài đặt lịch 9 trường auto — test 10/10, hồi quy 46/46, typecheck+lint sạch, review ảnh 31/31 PASS. C7 đóng hoàn toàn (lát 1 status line, lát 2 form, lát 3 chuông).
+- Verify: pnpm exec vitest run tests/importWorkspace.settingsFilters.test.tsx tests/importWorkspace.copy.test.tsx --maxWorkers=2
+- Risk: không còn trường lịch cũ trong form; cấu hình server giữ nguyên tương thích (merge theo trường).
+- Decision: bỏ trống ngày trong tuần được phép (hợp đồng server); bỏ khối mô tả cron; tên ngày là hằng trong form.
+- Next: C8 (xuất Excel + bộ lọc đã lưu + menu Công cụ — xem design 7.7 cuối + .cutover/c7-plan.md phần C8 preview), rồi C9 (gỡ trang cũ — HIGH), D1 (tổng kết).
+
 ## Handoff 2026-12-08 (C7 lat 1+3 xong, lat 2 san sang)
 
 - Done: C7 lat 1 (commit `68244a8` — dong trang thai dong bo tren tab Danh sach, review anh PASS 11/11) va lat 3 (commit `5ac1115` — useSyncInbox + block "Dong bo to khai" tren chuong, badge cong don). HEAD = `5ac1115`, cay ma sach. Bead `cng-27fm` van in_progress (C7 chua xong lat 2).
