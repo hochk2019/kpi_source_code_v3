@@ -18,8 +18,9 @@ import { BULK, RESULT, fillCopy } from "./declarationsCopy.js";
 // và tải lại danh sách. Lỗi request hiện qua toast.error; lỗi trong dialog do dialog giữ.
 
 const BULK_LIMIT = 500;
-// ecus-operator-attribution design 6.3: "Xử lý lệch" khi lựa chọn có tờ lệch người làm hoặc máy chờ quy đổi.
-const SETTLE_STATES = new Set(["mismatch", "pending_machine"]);
+// ecus-operator-attribution design 6.3: "Xử lý lệch" khi lựa chọn có tờ lệch người làm hoặc máy chờ quy đổi;
+// gồm cả các trạng thái đã chốt để đường "Bỏ quyết định đã chốt" với tới được (lỗi tìm thấy khi nghiệm thu E2).
+const SETTLE_STATES = new Set(["mismatch", "pending_machine", "settled_actual", "settled_keep", "auto_split"]);
 
 export default function DeclBulkBar({
   keys = [],

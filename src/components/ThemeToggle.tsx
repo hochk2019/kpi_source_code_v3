@@ -97,7 +97,7 @@ export default function ThemeToggle({ className = '' }: ThemeToggleProps) {
 
         <ActiveIcon className="h-4 w-4" />
 
-        <span className="hidden sm:inline">{active === 'dark' ? t('theme.dark') : active === 'light' ? t('theme.light') : t('theme.system')}</span>
+        <span className="hidden sm:inline">{active === 'dark' ? t('theme.dark') : active === 'light' ? t('theme.light') : active === 'high-contrast' ? t('theme.highContrast') : t('theme.system')}</span>
 
       </DropdownMenuTrigger>
 

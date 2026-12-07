@@ -1,6 +1,6 @@
 # Open Backlog
 
-Last reconciled: 2026-12-07 (spec declarations-page-upgrade HOAN TAT sau D1 — epic cng-s4ca dong: 4 cong PASS, nghiem thu API 27/27 x 2, do toc do 8.3 PASS 6/6 median 369ms/100k dong; cng-1wzd da dong vi do xac nhan ca hai trieu chung; cng-mun3 mo cho viec doc lai alerts/reporting theo ky)
+Last reconciled: 2026-12-08 (epic cng-ubvz ecus-operator-attribution DONG sau nghiem thu doc lap E2/E3: trinh duyet 18/18 PASS, ECUS that chi-doc tren DB nhap PASS — 25 to MST 2300861878 ve dung Ha 14/Hanh 11; sua 2 loi nho kem test hoi quy; mo cng-ujs6 + cng-nzkl; gates xanh het: lint 0 loi, 2 typecheck, test:safe:all 6333 xanh 0 fail, build:safe PASS)
 
 This file is the canonical source of truth for unfinished work in this repo.
 
@@ -156,7 +156,7 @@ Current open epics:
 - `cng-6y3v` - Spec `.kiro/specs/kpi-reconcile-and-rules/` (P1, viet xong 2026-12-01, XONG TOAN BO 2026-12-04: A1-E3, nghiem thu API 7/7 phase + trinh duyet 22/22 PASS, backfill stack thu dem thua=0; follow-up cng-ot2n): may chu tu doi chieu loai tru giay phep khi nhap Excel, dong bo ECUS va khi luu quy tac; sua loi tinh thua diem giay phep khi moi ma deu bi loai tru; trang To khai co trang thai doi chieu va cong cu "Doi chieu lai ky nay"; man Quy tac KPI moi (dong task 3.5 ui-refresh-2026). 19 task A1-E3. Loi F3 (bao cao dem thua SO GIAY PHEP khi moi ma bi loai tru; diem KPI khong sai) da sua truoc o bead cng-i2du.
 - `cng-ot2n` - Spec `.kiro/specs/kpi-date-effective-scoring/` (P3, viet xong 2026-12-04, dang thuc thi: A1-B1 xong (cng-ot2n.1/.2/.3/.5)): diem KPI theo ngay to khai — lich ap dung quy tac (migration 019), moc goc dong bang qua khu luc go-live, hop thoai luu hoi "Ap dung tu ngay", bao cao/doi chieu/danh sach to khai chon quy tac theo ngay. 13 task A1-D3.
 - `cng-2kqj` (P1, epic, CLOSED 2026-12-04 - xong 23/23 task A1-D3; go-live theo `cng-bi6i`) - Spec `.kiro/specs/team-roster-upgrade/` (Lan da duyet, trien khai tu 2026-12-04): nang cap trang To doi ca giao dien lan tinh nang — giai doan o to (chuyen to theo ngay, bao cao thang cu khong doi), cho nghi thay vi xoa, truong to (chi hien thi), ten goi khac, so lieu thang, muc "Can xu ly", lich su tung thay doi, chong ghi de khi hai nguoi cung sua (migration 020). 23 task A1-D3. Thay pham vi task 3.4 cua ui-refresh-2026.
-- `cng-ubvz` - Spec `.kiro/specs/ecus-operator-attribution/` (P2, viet xong 2026-12-01, chua thuc thi, lam SAU `cng-6y3v`): doc may truyen/khai tam/nhap nhap va co nhap XML tu ECUS (chi doc), danh muc may tinh o tab "May tinh" cua trang Gan MST, danh sach to khai lech nguoi lam voi xu ly hang loat. 15 task A1-E3.
+- `cng-ubvz` (P2, epic, CLOSED 2026-12-08 - xong 15/15 task + nghiem thu doc lap E2/E3) - Spec `.kiro/specs/ecus-operator-attribution/`: doc may truyen/khai tam/nhap nhap va co nhap XML tu ECUS (chi doc), danh muc may tinh o tab "May tinh" cua trang Gan MST, danh sach to khai lech nguoi lam voi xu ly hang loat. Nghiem thu doc lap: parity luat-vs-view 15/16 (T15 lech da biet -> cng-ujs6), API 51/51 x 2 lan, trinh duyet 18/18, ECUS that chi-doc tren DB nhap (25 to MST 2300861878 ve dung Ha 14/Hanh 11, 0 sai); da sua 2 loi nho kem test hoi quy; go-live theo trinh tu trong bao cao (migration 022 chua ap o moi truong that).
 
 Current highest-priority ready items:
 - `cng-sr1.6` - server-entrypoint-retirement-and-delete (active wave to remove the temporary `@kpi/backend-shared/testing` quarantine and delete `server/`)
@@ -168,6 +168,8 @@ Current highest-priority ready items:
 - `cng-cx71` - loi shell cu (ngoai spec): tai khoan nhan vien bi 403 GET /api/v4/auth/accounts kem console error (Lan 2026-12-07: gom vao viec don shell sau)
 - `cng-mun3` - doc lai /imports/alerts va /reporting/view theo ky sau khi bui lang (follow-up cua spec declarations-page-upgrade)
 - `cng-vz4r` - toc do Bao cao KPI: mo trang goi /api/v4/reporting/view 7 lan lien tiep
+- `cng-ujs6` - goi y chu may: view SQL khong fold dau tieng Viet nhu luat JS (T15, phat hien khi nghiem thu ecus-operator-attribution; can Lan chon huong thong nhat)
+- `cng-nzkl` - test manifestBackfillScopePreservation chap chon trong hook pre-commit (chay rieng thi PASS)
 
 ## Frontend Modernization Shell/State
 

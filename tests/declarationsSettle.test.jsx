@@ -139,6 +139,23 @@ describe("DeclBulkBar: nút Xử lý lệch", () => {
     render(<DeclBulkBar keys={[KEYS[0]]} rows={ROWS} canEdit={false} api={barApi} total={3} urlState={{}} />);
     expect(screen.queryByRole("button", { name: "Xử lý lệch" })).toBeNull();
   });
+
+  it("tờ đã chốt (settled_actual/settled_keep/auto_split): vẫn có nút để bỏ quyết định — hồi quy lỗi E2", () => {
+    for (const state of ["settled_actual", "settled_keep", "auto_split"]) {
+      render(
+        <DeclBulkBar
+          keys={["X_1"]}
+          rows={[{ key: "X_1", operator: { state } }]}
+          canEdit
+          api={barApi}
+          total={1}
+          urlState={{}}
+        />,
+      );
+      expect(screen.queryByRole("button", { name: "Xử lý lệch" }), `trạng thái ${state}`).toBeTruthy();
+      cleanup();
+    }
+  });
 });
 
 describe("urlState của Gán MST: tham số chuyển giao", () => {

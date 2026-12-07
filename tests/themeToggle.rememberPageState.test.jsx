@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import ThemeToggle from "../src/components/ThemeToggle";
+import { ThemeContext } from "../src/designSystem/themeContext.js";
 import { REMEMBER_PAGE_STATE_KEY, readRememberPageState } from "../src/lib/pageStateMemory.js";
 
 describe("ThemeToggle — nút Nhớ trạng thái trang", () => {
@@ -32,5 +33,23 @@ describe("ThemeToggle — nút Nhớ trạng thái trang", () => {
     await user.click(again);
     expect(readRememberPageState()).toBe(true);
     expect(window.localStorage.getItem(REMEMBER_PAGE_STATE_KEY)).toBe("1");
+  });
+
+  it("đang high-contrast: nhãn nút là Tương phản cao — hồi quy lỗi hiện nhầm Theo hệ thống (E2)", () => {
+    const value = {
+      theme: "high-contrast",
+      resolvedTheme: "high-contrast",
+      brand: "golden",
+      setTheme: () => {},
+      setBrand: () => {},
+      brandOptions: [],
+    };
+    render(
+      <ThemeContext.Provider value={value}>
+        <ThemeToggle />
+      </ThemeContext.Provider>,
+    );
+    const triggers = screen.getAllByRole("button", { name: /giao diện|Theo hệ thống|Tương phản/i });
+    expect(triggers.some((button) => button.textContent.includes("Tương phản cao"))).toBe(true);
   });
 });
