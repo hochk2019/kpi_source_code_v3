@@ -593,3 +593,17 @@ dai ly/giay phep, lich su thay doi, cac nut ra soat/xoa/khoi phuc (R5.1-5.3, R5.
   decl khoi URL, khong loi console/request; guest mo panel khong thay form (0 select), khong
   401/403. Da MO ANH so voi mockup.html: 1440 sang/toi khop bo cuc panel; 390 full width dung
   thiet ke; tab Lich su hien su kien that moi nhat truoc; guest chi doc.
+
+## C5 — Panel tab Điểm KPI (XONG)
+
+- Test tests/declarationsKpiTab.test.jsx: 7/7 XANH; test panel bổ sung 2 case tab KPI trong declarationsDetailPanel.test.jsx → gộp 22/22 xanh. typecheck:frontend exit 0, eslint sạch.
+- Component src/components/declarations/DeclKpiTab.jsx + wiring tab thứ 2 trong DeclDetailPanel.jsx.
+- Bug tự gây từ C4 đã sửa trong task này: activeTab whitelist cứng 2 tab (info/history) nên dtab=kpi sập về info — sửa thành whitelist 3 tab + test hồi quy.
+- Quyết định kỹ thuật:
+  - computeKPI/explainKPI đọc loaiHinh/num_items trong khi detail payload canonical dùng customs_type_code/item_count → component map một lần trong kpiInputRow().
+  - Rules resolve theo ngày của dòng: resolveRulesForRow(row, timeline=loadRuleTimeline(), fallback=loadRules(), today=vietnamYmd) — đúng mẫu useDataImporterResultsController.js; prop rules override cho test.
+  - isGuest suy từ detail.eventsHidden === true (server-authoritative).
+  - Link phiếu điểm anchor thường ?tab=adjustments&month=..&slip=..; nút Thêm ?tab=adjustments&new=1&ref=encodeURIComponent(so_tk_full || so_tk). Phía SlipFormPanel digits-normalize ref nên hợp đồng an toàn cả hai dạng.
+  - Nhãn trạng thái phiếu tái dùng pointSlipsCopy.NAMES, fallback chuỗi thô. Điểm vi-VN 1 chữ số thập phân; phiếu có dấu +/−.
+- Review protocol: .cutover/shoot-c5-kpi-tab.mjs RESULT PASS ALL — heading/ruleset/slips/add-link đủ ở 1440+390 x sáng+tối; khách thấy điểm nhưng không nút Thêm, không 401/403; không lỗi console/request. Ảnh .tmp/c5-kpi/*.png đã mở so mockup: khớp.
+- QUAN SÁT ngoài phạm vi (ghi backlog): khách xem KPI tính theo bộ quy tắc mặc định built-in (trùng tên "Rule v2" tình cờ) thay vì rule thật trên server → cùng tờ khai user thấy 2,5 khách thấy 1,7. Không phải bug C5: component dùng đúng chung đường đọc rules với toàn app (loadRuleTimeline/loadRules/rulesForRow); đây là hành vi hydration rules cho khách của hệ thống. Cần quyết: rules có nên public cho viewer không.

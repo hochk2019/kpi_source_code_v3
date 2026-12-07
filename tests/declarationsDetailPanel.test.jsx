@@ -343,3 +343,19 @@ describe("tab Lịch sử", () => {
     }
   });
 });
+
+describe('tab Điểm KPI trong panel (C5)', () => {
+  it('dtab=kpi → hiện nội dung KPI, không còn form tab Thông tin', async () => {
+    renderPanel({ dtab: 'kpi' });
+    // Mục phiếu điểm luôn render bất kể bộ quy tắc nào nạp được.
+    expect(await screen.findByText('Phiếu điểm liên quan')).toBeTruthy();
+    // Tab Thông tin không còn hiện (select nhân viên biến mất).
+    expect(screen.queryByLabelText('Nhân viên')).toBeNull();
+  });
+
+  it('dtab lạ → sập về tab Thông tin', async () => {
+    renderPanel({ dtab: 'khong-hop-le' });
+    expect(await screen.findByLabelText('Nhân viên')).toBeTruthy();
+    expect(screen.queryByText('Phiếu điểm liên quan')).toBeNull();
+  });
+});

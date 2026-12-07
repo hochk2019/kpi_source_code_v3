@@ -1,0 +1,115 @@
+import React, { useMemo } from "react";
+
+import { explainKPI } from "../../../packages/domain/src/kpiExplain.js";
+import { detectGroup } from "../../../packages/domain/src/reportingKpiComputation.js";
+import { vietnamYmd } from "../../../packages/domain/src/ruleTimeline.js";
+import { loadRules, loadRuleTimeline, rulesForRow as resolveRulesForRow } from "@/lib/rules.js";
+import { NAMES as SLIP_NAMES } from "../point-slips/pointSlipsCopy.js";
+import { KPI, SLIPS, fillCopy } from "./declarationsCopy.js";
+
+// Tab "Điểm KPI" trong panel chi tiết (design 7.4 bullet 3): tong + cac dong explainKPI + ten bo
+// quy tac; danh sach phieu diem lien quan voi link sang tab Dieu chinh; nut "Them phieu diem"
+// (an voi khach). computeKPI/explainKPI doc loaiHinh/num_items trong khi detail payload dung
+// customs_type_code/item_count — component map mot lan truoc khi boc tach.
+
+const fmt1 = (value) =>
+  Number(value || 0).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+const fmtSigned = (value) => {
+  const n = Number(value || 0);
+  const text = Math.abs(n).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${n >= 0 ? "+" : "−"}${text}`;
+};
+
+const asText = (value) => (value === null || value === undefined || value === "" ? "" : String(value));
+
+function kpiInputRow(row) {
+  return {
+    ...row,
+    loaiHinh: asText(row?.customs_type_code) || asText(row?.loaiHinh),
+    num_items: Number(row?.item_count ?? row?.num_items ?? 0) || 0,
+  };
+}
+
+function resolveRules(row, rulesProp) {
+  if (rulesProp) return rulesProp;
+  return resolveRulesForRow(row, {
+    timeline: loadRuleTimeline(),
+    fallback: loadRules(),
+    today: vietnamYmd(new Date()),
+  });
+}
+
+const SLIP_STATUS_LABEL = {
+  pending: SLIP_NAMES.statusPending,
+  approved: SLIP_NAMES.statusApproved,
+  rejected: SLIP_NAMES.statusRejected,
+};
+
+function slipMonthDisplay(month) {
+  const match = /^(\d{4})-(\d{2})/.exec(asText(month));
+  return match ? `${match[2]}/${match[1]}` : asText(month);
+}
+
+export default function DeclKpiTab({ row, slips = [], isGuest = false, rules: rulesProp = null }) {
+  const rules = useMemo(() => resolveRules(row, rulesProp), [row, rulesProp]);
+  const explained = useMemo(() => explainKPI(kpiInputRow(row), rules), [row, rules]);
+
+  const typeCode = asText(row?.customs_type_code) || asText(row?.loaiHinh);
+  const grouped = detectGroup(typeCode, rules).group !== null;
+  const fullNumber = asText(row?.so_tk_full) || asText(row?.so_tk);
+  const slipList = Array.isArray(slips) ? slips : [];
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      {grouped ? (
+        <>
+          <h3 className="text-sm font-semibold text-ds-text-primary">
+            {KPI.title}: {fmt1(explained.total)}
+          </h3>
+          {explained.parts.map((part) => (
+            <div key={part.key} className="flex items-baseline justify-between gap-3 text-sm leading-6">
+              <span className="text-ds-text-secondary">{part.label}</span>
+              <b className="font-semibold text-ds-text-primary">{fmt1(part.points)}</b>
+            </div>
+          ))}
+          <p className="mt-1 text-xs text-ds-text-muted">{fillCopy(KPI.ruleSet, { name: asText(rules?.name) || "—" })}</p>
+        </>
+      ) : (
+        <p className="text-sm text-ds-text-secondary">{fillCopy(KPI.ungrouped, { code: typeCode })}</p>
+      )}
+
+      <h3 className="mt-4 text-sm font-semibold text-ds-text-primary">{SLIPS.title}</h3>
+      {slipList.length === 0 ? (
+        <p className="text-sm text-ds-text-muted">{SLIPS.empty}</p>
+      ) : (
+        slipList.map((slip) => (
+          <a
+            key={slip.id}
+            href={`?tab=adjustments&month=${encodeURIComponent(asText(slip.month))}&slip=${encodeURIComponent(asText(slip.id))}`}
+            className="flex items-baseline justify-between gap-3 rounded-sm text-sm leading-6 hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+          >
+            <span className="min-w-0 flex-1 truncate text-ds-text-primary">
+              {slipMonthDisplay(slip.month)} · {asText(slip.label)}
+              {asText(slip.staffName) ? ` · ${asText(slip.staffName)}` : ""}
+            </span>
+            <b className="shrink-0 font-semibold text-ds-text-primary">
+              {fmtSigned(slip.points)} · {SLIP_STATUS_LABEL[slip.status] ?? asText(slip.status)}
+            </b>
+          </a>
+        ))
+      )}
+
+      {isGuest ? null : (
+        <div className="mt-2">
+          <a
+            href={`?tab=adjustments&new=1&ref=${encodeURIComponent(fullNumber)}`}
+            className="inline-flex h-8 items-center rounded-md border border-ds-border-strong bg-ds-surface-card px-3 text-sm font-medium text-ds-text-primary hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+          >
+            {SLIPS.add}
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}

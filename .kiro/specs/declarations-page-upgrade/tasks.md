@@ -290,7 +290,7 @@ Before C2: screenshots of the list at 1440 and 390, light and dark, into
   soát" → review route then reload; "Xoá tờ khai" asks first; a deleted row shows "Khôi phục".
 - Verify: the tests; typecheck; lint; review protocol.
 
-### [ ] C5 Panel tab "Điểm KPI"
+### [x] C5 Panel tab "Điểm KPI"
 
 - Requirements: R5.4, L4. Design: 7.4 third bullet, 7.5. Difficulty MEDIUM.
 - Files: new `DeclKpiTab.jsx`; tests `tests/declarationsKpiTab.test.jsx`.

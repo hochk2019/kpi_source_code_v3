@@ -10,6 +10,7 @@ import { createTeamRosterApi } from "../team-roster/teamRosterApi.js";
 import { createHqAgencyCatalogApi } from "@/lib/hqAgencyCatalogApi.js";
 import DeclEditForm from "./DeclEditForm.jsx";
 import DeclHistoryTab from "./DeclHistoryTab.jsx";
+import DeclKpiTab from "./DeclKpiTab.jsx";
 import ConfirmDeleteDialog from "./dialogs/ConfirmDeleteDialog.jsx";
 import {
   BADGES,
@@ -232,7 +233,7 @@ export default function DeclDetailPanel({
 
   if (!declKey) return null;
 
-  const activeTab = dtab === "history" ? "history" : "info";
+  const activeTab = ["info", "kpi", "history"].includes(dtab) ? dtab : "info";
   const monthParts = asText(row?.declared_at ?? row?.date).split("-");
 
   return (
@@ -275,6 +276,7 @@ export default function DeclDetailPanel({
           <div className="mt-3 flex gap-1 border-b border-ds-border-subtle">
             {[
               { key: "info", label: PANEL.tabInfo },
+              { key: "kpi", label: PANEL.tabKpi },
               { key: "history", label: PANEL.tabHistory },
             ].map((tab) => (
               <button
@@ -372,6 +374,12 @@ export default function DeclDetailPanel({
                   </Button>
                 </div>
               ) : null}
+            </div>
+          ) : null}
+
+          {row && activeTab === "kpi" ? (
+            <div className="mt-4">
+              <DeclKpiTab row={row} slips={detail?.slips ?? []} isGuest={detail?.eventsHidden === true} />
             </div>
           ) : null}
 

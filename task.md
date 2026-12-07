@@ -1,10 +1,10 @@
-## Handoff 2026-12-07 (sau C4)
+## Handoff 2026-12-07 (sau C5)
 
-- Done: C4 — panel chi tiet to khai (drawer 480px phai): tab Thong tin (xem + form sua nhan vien/to/dai ly/so giay phep) va tab Lich su; nut ra soat/bo ra soat/xoa co xac nhan/khoi phuc. Mo/dong qua tham so URL decl, Escape tra focus ve hang. Commit cuc bo, KHONG push.
-- Verify: tests/declarationsDetailPanel.test.jsx 13/13 xanh; hoi quy 42+25 xanh; typecheck:frontend exit 0; eslint sach; shoot-c4-panel.mjs RESULT PASS ALL (panel 480px, full-width 390, Escape dong + xoa URL, guest khong form, khong loi console/network) — da mo anh ra xem so mockup ca 4 width x 2 theme + lich su + guest.
-- Risk: khong co. DeclKpiTab la C5 — hien thanh tab chi co Thong tin/Lich su la DUNG thiet ke C4. Nut doi chieu giay phep chua co trong panel (thuoc task bulk bar) — chi hien trang thai bang loi.
-- Decision: luu form tach 2 duong (text -> POST /bulk 1 key; giay phep -> PATCH); dirty-tracking tung truong; danh muc select nap luoi mot lan khi form hien; guest/history dua theo eventsHidden cua server.
-- Next: task C5 — panel tab "Diem KPI" (DeclKpiTab.jsx, MEDIUM).
+- Done: C5 — tab "Diem KPI" trong panel chi tiet: cac dong explainKPI + tong vi-VN 1 chu so thap phan, ten bo quy tac (resolve theo ngay dong qua rulesForRow + timeline), cau chua-nhom 7.8, muc phieu diem voi diem co dau + trang thai + link sang adjustments, nut "Them phieu diem" (an voi khach). Sua luon bug tu C4: activeTab whitelist cung 2 tab khien dtab=kpi sap ve info. Commit cuc bo, KHONG push.
+- Verify: tests/declarationsKpiTab.test.jsx 7/7 xanh; gop detail panel 22/22 xanh; typecheck:frontend exit 0; eslint sach; shoot-c5-kpi-tab.mjs RESULT PASS ALL (1440+390 x sang+toi, guest khong nut Them, khong 401/403, khong loi console) — da mo anh .tmp/c5-kpi/*.png so mockup.
+- Risk: khong co. Quan sat ngoai pham vi da ghi backlog: khach xem KPI bang rule mac dinh built-in thay vi rule server (van de hydration rules cho guest cua he thong, khong phai C5).
+- Decision: map canonical row -> loaiHinh/num_items trong component; isGuest suy tu detail.eventsHidden; ref link dung so_tk_full fallback so_tk (SlipFormPanel digits-normalize san).
+- Next: C6 — bulk bar va dialogs (doc ky tasks.md truoc khi lam: file moi DeclBulkBar.jsx + dialogs, test declarationsBulkBar.test.jsx).
 
 ## Handoff (2026-12-07, sau B4)
 
