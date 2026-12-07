@@ -1,0 +1,168 @@
+import React, { useMemo, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { toast } from "@/shared/toast";
+import { createDeclarationsApi } from "./declarationsApi.js";
+import AssignDialog from "./dialogs/AssignDialog.jsx";
+import ReconcileDialog from "./dialogs/ReconcileDialog.jsx";
+import ConfirmDeleteDialog from "./dialogs/ConfirmDeleteDialog.jsx";
+import { BULK, RESULT, fillCopy } from "./declarationsCopy.js";
+
+// Thanh hành động hàng loạt (design 7.6): hiện phía trên bảng khi có ít nhất một tờ được
+// chọn và chỉ với người có quyền sửa. "Chọn tất cả … khớp bộ lọc" gọi keysOnly=1 qua
+// api.getKeys với đúng bộ lọc hiện tại; tổng trên 500 thì thay nút bằng câu giới hạn
+// (R6.2). Sau mỗi hành động thành công: toast câu kết quả rồi onDone — cha xoá lựa chọn
+// và tải lại danh sách. Lỗi request hiện qua toast.error; lỗi trong dialog do dialog giữ.
+
+const BULK_LIMIT = 500;
+
+export default function DeclBulkBar({
+  keys = [],
+  total = 0,
+  urlState,
+  canEdit = false,
+  api: apiProp,
+  reconcileApi,
+  onSelectionChange = () => {},
+  onDone = () => {},
+}) {
+  const fallbackApi = useMemo(() => createDeclarationsApi(), []);
+  const api = apiProp || fallbackApi;
+  const [dialog, setDialog] = useState(null); // 'staff' | 'agency' | 'reconcile' | 'delete' | null
+  const [busy, setBusy] = useState("");
+
+  if (!canEdit || keys.length === 0) return null;
+
+  const count = keys.length;
+
+  const fail = (error) => {
+    toast.error(error?.message || String(error), { prefix: false });
+  };
+
+  /** Câu kết quả gán từ trả lời POST /bulk (design 7.6 + copy 7.8): luôn có phần đã gán;
+   *  thêm phần giữ nguyên khi có tờ không đổi/đã rà soát; thêm phần lỗi — máy chủ chỉ liệt
+   *  tối đa 20 lỗi nên tổng lỗi suy ra từ các bộ đếm. */
+  const assignSentence = (answer) => {
+    const changed = Number(answer?.changed) || 0;
+    const unchanged = Number(answer?.unchanged) || 0;
+    const locked = Number(answer?.skippedReviewed) || 0;
+    const failedTotal = Math.max(0, count - changed - unchanged - locked);
+    let sentence = fillCopy(RESULT.assigned, { changed });
+    if (unchanged > 0 || locked > 0) sentence += fillCopy(RESULT.assignedKept, { unchanged, locked });
+    if (failedTotal > 0) sentence += fillCopy(RESULT.assignedFailed, { failed: failedTotal });
+    return sentence;
+  };
+
+  const selectAll = async () => {
+    setBusy("selectAll");
+    try {
+      const result = await api.getKeys(urlState);
+      onSelectionChange(Array.isArray(result?.keys) ? result.keys : []);
+    } catch (error) {
+      fail(error);
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const submitAssign = (mode) => async (value) => {
+    const patch = mode === "staff" ? { nhan_vien: value } : { agency: value };
+    const answer = await api.bulk(keys, patch);
+    toast.success(assignSentence(answer), { prefix: false });
+    onDone();
+  };
+
+  const runReview = async (undo) => {
+    setBusy(undo ? "unreview" : "review");
+    try {
+      const answer = undo ? await api.unreview(keys) : await api.review(keys);
+      const n = Number(answer?.updated) || 0;
+      toast.success(fillCopy(undo ? RESULT.unreviewed : RESULT.reviewed, { n }), { prefix: false });
+      onDone();
+    } catch (error) {
+      fail(error);
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const submitDelete = async (reason) => {
+    await api.deleteRows(keys, reason);
+    toast.success(fillCopy(RESULT.deleted, { n: count }), { prefix: false });
+    onDone();
+  };
+
+  const anyBusy = Boolean(busy);
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-ds-border-subtle bg-ds-surface-card px-3 py-2">
+      <span className="text-sm font-medium text-ds-text-primary">{fillCopy(BULK.selected, { n: count })}</span>
+      {total <= BULK_LIMIT ? (
+        <button
+          type="button"
+          onClick={selectAll}
+          disabled={anyBusy}
+          className="text-sm font-medium text-ds-accent-text underline-offset-2 hover:underline disabled:opacity-50"
+        >
+          {fillCopy(BULK.selectAll, { total })}
+        </button>
+      ) : (
+        <span className="text-sm text-ds-text-muted">{BULK.limit}</span>
+      )}
+      <span className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("staff")}>
+          {BULK.assignStaff}
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("agency")}>
+          {BULK.assignAgency}
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => runReview(false)}>
+          {BULK.review}
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => runReview(true)}>
+          {BULK.unreview}
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("reconcile")}>
+          {BULK.reconcile}
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("delete")}>
+          {BULK.delete}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" disabled={anyBusy} onClick={() => onSelectionChange([])}>
+          {BULK.clear}
+        </Button>
+      </span>
+
+      <AssignDialog
+        open={dialog === "staff"}
+        mode="staff"
+        count={count}
+        onClose={() => setDialog(null)}
+        onSubmit={submitAssign("staff")}
+      />
+      <AssignDialog
+        open={dialog === "agency"}
+        mode="agency"
+        count={count}
+        onClose={() => setDialog(null)}
+        onSubmit={submitAssign("agency")}
+      />
+      <ReconcileDialog
+        open={dialog === "reconcile"}
+        keys={keys}
+        api={reconcileApi}
+        onClose={() => setDialog(null)}
+        onApplied={() => {
+          setDialog(null);
+          onDone();
+        }}
+      />
+      <ConfirmDeleteDialog
+        open={dialog === "delete"}
+        count={count}
+        onClose={() => setDialog(null)}
+        onSubmit={submitDelete}
+      />
+    </div>
+  );
+}

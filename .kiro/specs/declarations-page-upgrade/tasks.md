@@ -300,7 +300,7 @@ Before C2: screenshots of the list at 1440 and 390, light and dark, into
   `?tab=adjustments&new=1&ref=<full number>`; hidden for guests.
 - Verify: the tests; typecheck; lint.
 
-### [ ] C6 Bulk bar and dialogs
+### [x] C6 Bulk bar and dialogs
 
 - Requirements: R6. Design: 7.6. Difficulty HIGH.
 - Files: new `DeclBulkBar.jsx`, `dialogs/AssignDialog.jsx`, `dialogs/ReconcileDialog.jsx`;

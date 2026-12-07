@@ -7,6 +7,7 @@ import { PERIOD, fillCopy } from "./declarationsCopy.js";
 import DeclNumbersStrip from "./DeclNumbersStrip.jsx";
 import DeclToolbar from "./DeclToolbar.jsx";
 import DeclTable from "./DeclTable.jsx";
+import DeclBulkBar from "./DeclBulkBar.jsx";
 import DeclDetailPanel from "./DeclDetailPanel.jsx";
 
 // Tab Danh sách tờ khai (design 7.1): dòng một = stepper tháng + dải số, dòng hai = thanh
@@ -148,6 +149,18 @@ export default function DeclarationsListTab({
         kind={url.kind}
         onFilterChange={onFilterChange}
         options={data?.options ?? null}
+      />
+      <DeclBulkBar
+        keys={[...selection]}
+        total={data?.total ?? 0}
+        urlState={url}
+        canEdit={access?.canEditRows === true}
+        api={api}
+        onSelectionChange={(nextKeys) => setSelection(new Set(nextKeys))}
+        onDone={() => {
+          setSelection(new Set());
+          reload();
+        }}
       />
       <DeclTable
         rows={views}

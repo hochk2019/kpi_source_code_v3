@@ -42,6 +42,13 @@ export function createDeclarationsApi({ request = requestV4Json } = {}) {
       const query = buildPageQuery(state);
       return get(`${BASE}/page${query ? `?${query}` : ""}`, signal);
     },
+    /** Khóa của mọi tờ khớp bộ lọc cho "Chọn tất cả" (design 7.6): server trả { total, keys },
+     *  keys bị cắt ở 500 — bar so total trước khi gọi. */
+    getKeys(state, { signal } = {}) {
+      const query = buildPageQuery(state);
+      const sep = query ? "&" : "";
+      return get(`${BASE}/page?${query}${sep}keysOnly=1`, signal);
+    },
     /** Chi tiết một tờ khai cho panel: { row, events, eventsHidden, slips } (design 4.1). */
     getDetail(key) {
       return get(`${BASE}/detail?key=${encodeURIComponent(key)}`);

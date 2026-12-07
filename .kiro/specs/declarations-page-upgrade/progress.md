@@ -607,3 +607,18 @@ dai ly/giay phep, lich su thay doi, cac nut ra soat/xoa/khoi phuc (R5.1-5.3, R5.
   - Nhãn trạng thái phiếu tái dùng pointSlipsCopy.NAMES, fallback chuỗi thô. Điểm vi-VN 1 chữ số thập phân; phiếu có dấu +/−.
 - Review protocol: .cutover/shoot-c5-kpi-tab.mjs RESULT PASS ALL — heading/ruleset/slips/add-link đủ ở 1440+390 x sáng+tối; khách thấy điểm nhưng không nút Thêm, không 401/403; không lỗi console/request. Ảnh .tmp/c5-kpi/*.png đã mở so mockup: khớp.
 - QUAN SÁT ngoài phạm vi (ghi backlog): khách xem KPI tính theo bộ quy tắc mặc định built-in (trùng tên "Rule v2" tình cờ) thay vì rule thật trên server → cùng tờ khai user thấy 2,5 khách thấy 1,7. Không phải bug C5: component dùng đúng chung đường đọc rules với toàn app (loadRuleTimeline/loadRules/rulesForRow); đây là hành vi hydration rules cho khách của hệ thống. Cần quyết: rules có nên public cho viewer không.
+
+## C6 — Bulk bar và dialogs (XONG)
+
+- Test tests/declarationsBulk.test.jsx: 14/14 XANH; hồi quy gộp 5 file (bulk+listTab+detailPanel+kpiTab+table) 71/71 xanh. typecheck:frontend exit 0, eslint các file đụng sạch.
+- Component mới: src/components/declarations/DeclBulkBar.jsx, dialogs/AssignDialog.jsx (một component hai mode staff/agency), dialogs/ReconcileDialog.jsx (tái cấu trúc flow đối chiếu cũ từ dataImporter/reconcile, phạm vi keys thay khoảng ngày). Wiring trong DeclarationsListTab.jsx: bar giữa toolbar và bảng, keys=[...selection], onDone xoá lựa chọn + reload.
+- API/copy mở rộng: declarationsApi.getKeys(urlState) → GET /page keysOnly=1 đúng bộ lọc hiện tại; licenseReconcileApi thêm keys vào preview/apply; reconcileCopy.keysLine; declarationsCopy bổ sung ASSIGN.titleAgency/staffLabel/agencyLabel/cancel/confirm.
+- Quyết định kỹ thuật:
+  - Câu kết quả gán dựng từ bộ đếm server POST /bulk: luôn có phần đã gán; thêm phần giữ nguyên khi unchanged+skippedReviewed>0; thêm phần lỗi — server chỉ liệt tối đa 20 lỗi nên tổng lỗi suy ra số học (count - changed - unchanged - locked).
+  - Review/unreview toast dùng answer.updated từ DeclarationsAlertsService.
+  - Tổng >500: thay nút chọn tất cả bằng câu giới hạn BULK.limit (R6.2); không chọn vượt trang.
+  - Roster/đại lý nạp lười trong AssignDialog khi mở (teamRosterApi.getOverview, hqAgencyCatalogApi.list); lỗi nạp → danh sách rỗng, dialog vẫn dùng được.
+  - Dialog giữ lỗi submit trong role=alert và không đóng (ném lỗi ngược từ onSubmit); lỗi action trực tiếp (review/unreview/selectAll) qua toast.error.
+  - Reconcile 409 preview_stale: hiện câu máy chủ, tự xem trước lại, vẫn mở — y hệt flow cũ.
+- Bug trong quá trình nghiệm thu (không phải bug app): selector script chụp button:has-text("Gán nhân viên") khớp nhầm nút metric "chưa gán nhân viên" của dải số (substring, case-insensitive, nằm trước trong DOM) nên click thật không mở dialog. Probe chứng minh app đúng: click synthetic mở dialog ngon, click thật nút Xoá mở dialog ngon. Sửa script sang text-is chính xác.
+- Review protocol: .cutover/shoot-c6-bulk.mjs RESULT PASS ALL — bar đếm/chọn-tất-cả/đủ hành động ở 1440+390 x sáng+tối; dialog gán mở đúng tiêu đề/nút Bỏ gán/chú thích tổ; khách không checkbox không bar; không lỗi console/request. Ảnh .tmp/c6-bulk/*.png đã mở so mockup: khớp, mobile xuống dòng gọn.

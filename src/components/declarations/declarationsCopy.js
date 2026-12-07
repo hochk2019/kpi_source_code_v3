@@ -161,9 +161,13 @@ export const BULK = {
 // assign dialog
 export const ASSIGN = {
   title: "Gán nhân viên cho <n> tờ khai",
+  titleAgency: "Gán đại lý cho <n> tờ khai",
+  staffLabel: "Nhân viên",
+  agencyLabel: "Đại lý",
   unassign: "Bỏ gán",
   teamNote: "Tổ được lấy theo ngày của từng tờ khai.",
   confirm: "Gán cho <n> tờ khai",
+  cancel: "Huỷ",
 };
 
 // bulkResult / review / delete

@@ -27,6 +27,7 @@ export const RECONCILE_COPY = {
     everyDate: 'Mọi ngày',
     rangeSeparator: '–',
     periodLine: 'Kỳ: {range} · Bộ quy tắc: {rule}',
+    keysLine: '{n} tờ khai đã chọn · Bộ quy tắc: {rule}',
     loadingPreview: 'Đang xem trước…',
     nothingToDo: 'Tất cả tờ khai trong kỳ đã được đối chiếu.',
     changeLine: '{changed} tờ khai sẽ đổi số giấy phép · {current} tờ đã đúng',

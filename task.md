@@ -1,3 +1,11 @@
+## Handoff 2026-12-08 (sau C6)
+
+- Done: C6 — thanh hanh dong hang loat tren trang To khai: dem "Da chon n to khai", chon tat ca khop bo loc qua keysOnly=1 (gioi han 500, tren 500 hien cau loc hep hon), gan nhan vien/dai ly (dialog mot component hai mode, "Bo gan" la gia tri rong, chu thich to theo ngay to khai), danh dau/bo ra soat, doi chieu giay phep theo keys (xem truoc -> ap dung voi expectedWillChange, 409 tu xem truoc lai), xoa co ly do qua ConfirmDeleteDialog tai dung tu C4. Sau moi hanh dong xoa lua chon + tai lai danh sach. Khach/readonly khong thay bar. Commit cuc bo, KHONG push.
+- Verify: tests/declarationsBulk.test.jsx 14/14 xanh; hoi quy gop 71/71 xanh; typecheck:frontend exit 0; eslint sach; shoot-c6-bulk.mjs RESULT PASS ALL (bar+dialog 1440+390 x sang+toi, khach khong checkbox, khong loi console/request) — da mo anh .tmp/c6-bulk/*.png so mockup: khop.
+- Risk: khong co. Luu y cho ai viet script Playwright: has-text khop substring khong phan biet hoa thuong — nut metric dai so "chua gan nhan vien" an nut bar cung ten; dung text-is.
+- Decision: cau ket qua gan suy tong loi bang so hoc (server chi liet toi da 20 loi); getKeys tai dung urlState cua trang; ReconcileDialog tach ban keys tu flow dataImporter cu (dialog cu van nguyen cho toi C9).
+- Next: C7 — doc ky tasks.md truoc khi lam (bang phu dong bo may chu + dong trang thai sync trong toolbar theo design).
+
 ## Handoff 2026-12-07 (sau C5)
 
 - Done: C5 — tab "Diem KPI" trong panel chi tiet: cac dong explainKPI + tong vi-VN 1 chu so thap phan, ten bo quy tac (resolve theo ngay dong qua rulesForRow + timeline), cau chua-nhom 7.8, muc phieu diem voi diem co dau + trang thai + link sang adjustments, nut "Them phieu diem" (an voi khach). Sua luon bug tu C4: activeTab whitelist cung 2 tab khien dtab=kpi sap ve info. Commit cuc bo, KHONG push.
