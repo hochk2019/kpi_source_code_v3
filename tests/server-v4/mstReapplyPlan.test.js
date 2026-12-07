@@ -205,3 +205,40 @@ describe('classifyReapply với includeManual (ghi đè tờ đã sửa tay)', (
     expect(plan).toMatchObject({ willChange: 0, skippedNoAssignee: 1, manualOverridden: 0 });
   });
 });
+
+// ecus-operator-attribution C3 (design 5.6): to da chot nguoi lam (actual/auto) khong bao gio bi
+// re-apply ghi de; lop skippedOperatorDecision xet sau skippedReviewed, truoc skippedManual.
+describe('classifyReapply: to da chot nguoi lam (ecus-operator-attribution C3)', () => {
+  it('operator_decided va se doi: skippedOperatorDecision 1, willChange 0', () => {
+    const plan = classifyReapply([candidate({ operator_decided: true })], periodsByMst, ROSTER);
+    expect(plan.skippedOperatorDecision).toBe(1);
+    expect(plan.willChange).toBe(0);
+    expect(plan.changes).toEqual([]);
+  });
+
+  it('includeManual: true khong anh huong — van skippedOperatorDecision', () => {
+    const plan = classifyReapply([candidate({ operator_decided: true, staff_edited_by_hand: true })], periodsByMst, ROSTER, { includeManual: true });
+    expect(plan.skippedOperatorDecision).toBe(1);
+    expect(plan.willChange).toBe(0);
+    expect(plan.skippedManual).toBe(0);
+    expect(plan.manualOverridden).toBe(0);
+  });
+
+  it('da duyet va da chot: skippedReviewed', () => {
+    const plan = classifyReapply([candidate({ operator_decided: true, reviewed: true })], periodsByMst, ROSTER);
+    expect(plan.skippedReviewed).toBe(1);
+    expect(plan.skippedOperatorDecision).toBe(0);
+  });
+
+  it('khong doi va da chot: unchanged', () => {
+    const plan = classifyReapply([candidate({ operator_decided: true, staff: 'Lê Thị Mai', team: 'Tổ 2' })], periodsByMst, ROSTER);
+    expect(plan.unchanged).toBe(1);
+    expect(plan.skippedOperatorDecision).toBe(0);
+  });
+
+  it('chua chot: dem skippedOperatorDecision la 0', () => {
+    const plan = classifyReapply([candidate()], periodsByMst, ROSTER);
+    expect(plan.skippedOperatorDecision).toBe(0);
+    expect(plan.willChange).toBe(1);
+  });
+});

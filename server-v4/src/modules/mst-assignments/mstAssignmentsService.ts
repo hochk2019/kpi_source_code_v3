@@ -78,6 +78,7 @@ export type MstReapplyPreviewResult = {
   skippedNoAssignee: number;
   skippedReviewed: number;
   skippedManual: number;
+  skippedOperatorDecision: number;
   manualOverridden: number;
   samples: ReapplySample[];
 };
@@ -218,6 +219,7 @@ export class MstAssignmentsService {
       skippedNoAssignee: plan.skippedNoAssignee,
       skippedReviewed: plan.skippedReviewed,
       skippedManual: plan.skippedManual,
+      skippedOperatorDecision: plan.skippedOperatorDecision ?? 0,
       manualOverridden: plan.manualOverridden,
       samples: plan.samples,
     };

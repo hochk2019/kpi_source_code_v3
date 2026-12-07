@@ -242,3 +242,21 @@ describe('PostgresMstReapplyStore với includeManual (ghi đè tờ đã sửa 
     expect(find(pool, /^UPDATE declarations/)).toBeUndefined();
   });
 });
+
+describe('PostgresMstReapplyStore: to da chot nguoi lam (ecus-operator-attribution C3)', () => {
+  it('cau ung vien doc co operator_decided tu declaration_operator_decisions (actual va auto)', async () => {
+    const pool = createPool();
+    await new PostgresMstReapplyStore(pool).previewReapply({ msts: ['0999000011'], from: null, to: null });
+    const candidates = find(pool, /^SELECT d\.id::text AS id/);
+    expect(candidates.sql).toContain('FROM declaration_operator_decisions x');
+    expect(candidates.sql).toContain("x.decision IN ('actual', 'auto')");
+    expect(candidates.sql).toContain('AS operator_decided');
+  });
+
+  it('ung vien operator_decided se doi: skippedOperatorDecision 1, khong vao changes', async () => {
+    const pool = createPool({ candidateRows: [candidateRow({ operator_decided: true }), candidateRow({ id: 'd-9' })] });
+    const plan = await new PostgresMstReapplyStore(pool).previewReapply({ msts: ['0999000011'], from: null, to: null });
+    expect(plan.skippedOperatorDecision).toBe(1);
+    expect(plan.changes.map((change) => change.id)).toEqual(['d-9']);
+  });
+});

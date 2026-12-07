@@ -3,6 +3,33 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task C3: re-apply leaves settled declarations alone
+
+- Done: `postgresMstReapplyStore.ts` candidate SQL reads `EXISTS (SELECT 1 FROM
+  declaration_operator_decisions x WHERE x.declaration_id = d.id::text AND x.decision IN
+  ('actual', 'auto')) AS operator_decided` (amendment: `auto` protects like `actual`) and maps it;
+  `mstReapplyPlan.ts` gains the candidate field `operator_decided` and the counter
+  `skippedOperatorDecision`, tested after `skippedReviewed` and before `skippedManual`, unaffected
+  by `includeManual`. `mstAssignmentsService.ts` passes the counter through the preview response
+  (needed so the dialog can show it). `ReapplyDialog.jsx` shows
+  "Không đổi: {a} đã duyệt, {b} đã sửa tay, {c} ngoài giai đoạn, {d} làm hộ đã chốt." when the
+  count is not 0 (new copy key `skippedWithOperator` in `mstPeriodsCopy.js`, where all the
+  dialog's text lives); otherwise the old sentence stays.
+- Tests (red first): `mstReapplyPlan.test.js` +5 (decided and changing -> skippedOperatorDecision
+  1 / willChange 0; same with `includeManual: true`; reviewed and decided -> skippedReviewed;
+  unchanged and decided -> unchanged; undecided -> counter 0), `postgresMstReapplyStore.test.js`
+  +2 (SQL text, plan through the store), `tests/mstReapplyDialog.test.jsx` +1 ("1 làm hộ đã
+  chốt"); `postgresMstAssignmentsRoute.test.js` expectation gained `skippedOperatorDecision: 0`.
+- Verify: edited files green (server 80/80, dialog 19/19); typecheck server exit 0;
+  `pnpm test:safe:server` PASS 188 files / 2156 passed / 1 skipped.
+- Acceptance on the test stack (`node .cutover/accept-c3-reapply.mjs`, all PASS): MST
+  2301106645, preview before: unchanged 15, skippedManual 8; after temporarily deciding `actual`
+  on its 23 hand-edited declarations: skippedManual 0, skippedOperatorDecision 8, unchanged and
+  total unchanged; with `includeManual` still willChange 0. Temporary decision rows removed
+  (0 before, 0 after).
+- Note: no browser screenshot for the one-sentence dialog change; the group D review takes the
+  screenshots of these screens.
+
 ## 2026-12-07 - Task C2: settlement (settlePlan + routes)
 
 - Done: new `server-v4/src/modules/ecus-operators/settlePlan.ts` — `classifySettlement` per the

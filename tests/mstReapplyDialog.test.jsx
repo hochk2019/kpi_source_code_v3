@@ -449,6 +449,26 @@ describe("ReapplyDialog — áp dụng lại cho tờ khai (D5)", () => {
     expect(within(dialog).getByText("Không đổi: 1 đã duyệt, 2 đã sửa tay, 3 ngoài giai đoạn.")).toBeTruthy();
   });
 
+  // ecus-operator-attribution C3 (design 5.6): thêm "N làm hộ đã chốt" khi số này khác 0.
+  it("skippedOperatorDecision 1 → câu Không đổi có thêm 1 làm hộ đã chốt", async () => {
+    const user = userEvent.setup();
+    mocks.previewReapply.mockResolvedValue({
+      ...structuredClone(PREVIEW_6),
+      skippedReviewed: 0,
+      skippedManual: 0,
+      skippedNoAssignee: 0,
+      skippedOperatorDecision: 1,
+    });
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openReapplyFromPanel(user);
+
+    expect(
+      within(dialog).getByText("Không đổi: 0 đã duyệt, 0 đã sửa tay, 0 ngoài giai đoạn, 1 làm hộ đã chốt."),
+    ).toBeTruthy();
+  });
+
   it("xác nhận áp dụng → applyReapply với expectedWillChange 6, toast đúng số, detail tải lại", async () => {
     const user = userEvent.setup();
     mocks.previewReapply.mockResolvedValue(structuredClone(PREVIEW_6));

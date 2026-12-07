@@ -23,7 +23,10 @@ const READ_REAPPLY_CANDIDATES_SQL =
   'SELECT 1 FROM declaration_events e ' +
   "WHERE e.declaration_id = d.id::text AND e.event_type = 'manual_patch' " +
   `AND e.payload -> 'changes' @> '[{"field":"nhan_vien"}]'::jsonb` +
-  ') AS staff_edited_by_hand ' +
+  ') AS staff_edited_by_hand, ' +
+  // ecus-operator-attribution design 5.6: auto bảo vệ như actual.
+  'EXISTS (SELECT 1 FROM declaration_operator_decisions x ' +
+  "WHERE x.declaration_id = d.id::text AND x.decision IN ('actual', 'auto')) AS operator_decided " +
   'FROM declarations d ' +
   'WHERE d.deleted_at IS NULL AND d.tax_code = ANY($1::text[]) ' +
   'AND ($2::date IS NULL OR d.declared_at >= $2::date) ' +
@@ -56,6 +59,7 @@ type CandidateRow = {
   team?: unknown;
   reviewed?: unknown;
   staff_edited_by_hand?: unknown;
+  operator_decided?: unknown;
 };
 
 type PeriodRow = {
@@ -173,6 +177,7 @@ export class PostgresMstReapplyStore {
       team: text(row.team),
       reviewed: toBoolean(row.reviewed),
       staff_edited_by_hand: toBoolean(row.staff_edited_by_hand),
+      operator_decided: toBoolean(row.operator_decided),
     }));
 
     return { periodsByMst, roster, candidates };

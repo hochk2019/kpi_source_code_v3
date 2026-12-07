@@ -222,7 +222,7 @@ print row counts before and after.
 
   - Verify: the test files; typecheck; lint; `pnpm test:safe:server`.
 
-- [ ] **C3 Re-apply leaves settled declarations alone** (R6, design 5.6). Difficulty LOW.
+- [x] **C3 Re-apply leaves settled declarations alone** (R6, design 5.6). Difficulty LOW.
   - Files: edit `mst-assignments/mstReapplyPlan.ts`, `postgresMstReapplyStore.ts`,
     `src/components/mst-periods/dialogs/ReapplyDialog.jsx`; tests
     `tests/server-v4/mstReapplyPlan.test.js`, `tests/server-v4/postgresMstReapplyStore.test.js`,

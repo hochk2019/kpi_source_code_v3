@@ -72,7 +72,8 @@ export default function ReapplyDialog({
   const skippedReviewed = Number(current.skippedReviewed) || 0;
   const skippedManual = Number(current.skippedManual) || 0;
   const skippedNoAssignee = Number(current.skippedNoAssignee) || 0;
-  const hasSkipped = skippedReviewed + skippedManual + skippedNoAssignee > 0;
+  const skippedOperatorDecision = Number(current.skippedOperatorDecision) || 0;
+  const hasSkipped = skippedReviewed + skippedManual + skippedNoAssignee + skippedOperatorDecision > 0;
   // Số tờ đã sửa tay trong phạm vi: đang bị bỏ qua hoặc đang được ghi đè theo ô chọn.
   const manualCount = skippedManual + (Number(current.manualOverridden) || 0);
   const manualOption = includeManual ? { includeManual: true } : {};
@@ -191,10 +192,11 @@ export default function ReapplyDialog({
 
           {hasSkipped ? (
             <p className="text-sm text-ds-text-secondary">
-              {fillCopyTemplate(copy.reapply.skipped, {
+              {fillCopyTemplate(skippedOperatorDecision > 0 ? copy.reapply.skippedWithOperator : copy.reapply.skipped, {
                 a: skippedReviewed,
                 b: skippedManual,
                 c: skippedNoAssignee,
+                d: skippedOperatorDecision,
               })}
             </p>
           ) : null}

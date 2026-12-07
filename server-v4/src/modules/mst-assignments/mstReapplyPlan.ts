@@ -17,6 +17,8 @@ export type ReapplyCandidate = {
   team: string;
   reviewed: boolean;
   staff_edited_by_hand: boolean;
+  /** ecus-operator-attribution design 5.6: tờ đã chốt người làm (actual/auto) — re-apply không ghi đè. */
+  operator_decided?: boolean;
 };
 
 /** Một tờ khai sẽ đổi người phụ trách: đủ dữ liệu để ghi UPDATE, sự kiện và dòng mẫu xem trước. */
@@ -54,6 +56,8 @@ export type ReapplyPlan = {
   skippedNoAssignee: number;
   skippedReviewed: number;
   skippedManual: number;
+  /** Tờ đã chốt người làm thực tế (actual/auto), không phụ thuộc includeManual. */
+  skippedOperatorDecision: number;
   /** Số tờ đã sửa tay nằm trong willChange (chỉ khác 0 khi includeManual). */
   manualOverridden: number;
   changes: ReapplyChange[];
@@ -70,6 +74,7 @@ const SAMPLES_LIMIT = 50;
  * 1. unchanged — người của giai đoạn bằng người đang ghi (so qua normalizePersonName, cả hai rỗng tính bằng);
  * 2. skippedNoAssignee — giai đoạn không quyết định được người (ngoài giai đoạn, thiếu người, MST lạ, thiếu ngày);
  * 3. skippedReviewed — tờ khai đã duyệt;
+ * 3b. skippedOperatorDecision — đã chốt người làm thực tế (actual/auto), kể cả khi includeManual;
  * 4. skippedManual — nhân viên đã từng bị sửa tay (trừ khi includeManual: khi đó vào willChange);
  * 5. willChange — còn lại.
  */
@@ -87,6 +92,7 @@ export function classifyReapply(
     skippedNoAssignee: 0,
     skippedReviewed: 0,
     skippedManual: 0,
+    skippedOperatorDecision: 0,
     manualOverridden: 0,
     changes: [],
     samples: [],
@@ -109,6 +115,10 @@ export function classifyReapply(
     }
     if (candidate.reviewed) {
       plan.skippedReviewed += 1;
+      continue;
+    }
+    if (candidate.operator_decided) {
+      plan.skippedOperatorDecision += 1;
       continue;
     }
     if (candidate.staff_edited_by_hand && !includeManual) {
