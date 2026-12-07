@@ -133,7 +133,7 @@ print row counts before and after.
   - Verify: the two test files with `--environment node`; `pnpm run typecheck:server-v4`;
     `pnpm test:safe:server`.
 
-- [ ] **B2 Store and `recordRange`** (R1.1 to R1.3, R1.6, R2.1). Difficulty MEDIUM.
+- [x] **B2 Store and `recordRange`** (R1.1 to R1.3, R1.6, R2.1). Difficulty MEDIUM.
   - Files: create `server-v4/src/modules/ecus-operators/postgresEcusOperatorsStore.ts`,
     `ecusOperatorsService.ts`; tests `tests/server-v4/postgresEcusOperatorsStore.test.js`,
     `tests/server-v4/ecusOperatorsService.test.js`.

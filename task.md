@@ -2,11 +2,11 @@
 
 Active slice: THUC THI spec dot 2 ecus-operator-attribution (epic cng-ubvz) — Lan da dan prompt 1. Dang lam theo Order trong .kiro/specs/ecus-operator-attribution/tasks.md, den het E1 thi DUNG (E2/E3 cho model nghiem thu khac).
 -- Bead: cng-ubvz (epic); bead con tung task: cng-ubvz.2 A1 da dong.
-Done: A1 commit 08367fa; A2 commit 8633e00 (migration 022, verify ALL PASS tren he thu). B1 XONG, CHUA COMMIT: operatorQuery.js+.d.ts (query copy nguyen design 4), fetchDeclarationOperators trong bridgeService.js+.d.ts, fetchOperators trong ecusCoDiscrepancyRunner.ts, 2 test file moi 11/11 xanh, typecheck exit 0, test:safe:server 2050 pass/1 skip. Bead cng-ubvz.2/.3/.4 da dong.
-Verify: vitest 2 file moi 11/11; typecheck:server-v4 exit 0; test:safe:server PASS 2050/2051.
-Risk: implementation viet truoc test (design chot tung chu) — da ghi nhan progress.md.
-Decision: guard 7 ngay so mili-giay voi to cuoi ngay; test harness implement normalizeRangeDate trung thuc.
-Next: B2 — store upsertFacts/ensureMachines + EcusOperatorsService.recordRange. Doc ky design 5.1-5.2 + task B2 trong tasks.md truoc. Sau do B3, C1..E1 theo Order. LUON doc lai task.md nay sau compaction.
+Done: A1 commit 08367fa; A2 commit 8633e00; B1 commit 1dba6a5. B2 XONG, CHUA COMMIT, CHUA BEAD: postgresEcusOperatorsStore.ts (upsertFacts unnest ON CONFLICT, ensureMachines ON CONFLICT DO NOTHING) + ecusOperatorsService.ts (mapOperatorRow(s) dedupe official_pc roi official_at, splitRangeSteps 7 ngay, recordRange khong bao gio throw, failed='Chưa lấy được thông tin máy từ ECUS: ...'). Domain import qua createRequire RELATIVE '../../../../packages/domain/src/operatorRules.js' — depth src==dist (proven boi sqlBridge pattern). Test: import TS bang duoi .ts truc tiep trong test file.
+Verify: 15/15 test 2 file moi xanh; typecheck:server-v4 exit 0; lint:server-v4 exit 0 (sach).
+Risk: khong co.
+Decision: khong can them @kpi/domain vao package.json — relative createRequire du proven. upsertFacts tra rowCount.
+Next: B2 con sổ sách: bead cng-ubvz.x create+close, tick [x] B2 tasks.md, ghi progress.md, bd:check, commit (add chi file B2). Sau do B3 — hook dong bo + page store doc view + 2 co loc. Doc ky design 5.4-5.5 + task B3. LUON doc lai task.md nay sau compaction.
 Du lieu v3: E:\GPT\kpi_source_code_v3\server\data (cho cng-e8ot, SAU).
 Luat: khong goi dong bo ECUS, khong bat auto-sync tren he thu; khong push; khong sửa migration 001-021; moi task mot commit cuc bo.
 

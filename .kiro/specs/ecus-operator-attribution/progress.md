@@ -3,6 +3,36 @@
 Epic bead: cng-ubvz. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 2026-12-07 - Task B2: store upsertFacts/ensureMachines + service recordRange
+
+- Done: `server-v4/src/modules/ecus-operators/postgresEcusOperatorsStore.ts` new — `upsertFacts`
+  one parameterised `INSERT ... unnest ... ON CONFLICT (declaration_no) DO UPDATE` returning the
+  affected count, `ensureMachines` one `INSERT ... ON CONFLICT (pc_name) DO NOTHING RETURNING
+  pc_name` returning the names actually added, both no-ops without a query on empty input.
+  `ecusOperatorsService.ts` new — `mapOperatorRow`/`mapOperatorRows` per design 4 (declaration
+  number via `normalizeDeclarationNumber`, machine names via `normalizePcName` from
+  `packages/domain`, times as 19-char text, `is_import_xml === 1`, `official_local === 1`,
+  non-negative `draft_fields`; duplicates keep the row with `official_pc` then the greater
+  `official_at`), `splitRangeSteps` (consecutive inclusive steps of at most 7 days, oldest
+  first) and `recordRange` which never throws: on error it stops, keeps the counts it has and
+  reports `failed` starting with "Chưa lấy được thông tin máy từ ECUS:". Tests:
+  `tests/server-v4/postgresEcusOperatorsStore.test.js` (4) and
+  `tests/server-v4/ecusOperatorsService.test.js` (11), covering every row of the task table —
+  both real example rows of design 4, machine-name normalisation, duplicate preference, empty
+  `so_tk` skipped, 20 days = 3 steps oldest first with counts added, a failing step stops the
+  walk with step 1 stored and step 3 never called, and machinesAdded counting only new names.
+- Decisions taken: domain rules reach the server through a relative `createRequire` path
+  (`../../../../packages/domain/src/operatorRules.js`) — the same pattern the runner already
+  uses for `apps/ecus-bridge/src/sqlBridge.js`, which works because `server-v4/src/modules/x`
+  and `dist/server-v4/modules/x` sit at the same depth; no package.json change was needed and
+  `@kpi/domain` stays out of the dependency list. `upsertFacts` returns the driver `rowCount`.
+  Test files import server TS modules with the explicit `.ts` extension like the neighbouring
+  store tests.
+- Verify (run now): the two test files → 15/15 passed; `pnpm run typecheck:server-v4` → exit 0;
+  `pnpm run lint:server-v4` → exit 0, no warnings.
+- Bead `cng-ubvz.5` closed.
+- Next: task B3 (synchronisation hook + page-store reading of the view + the two filter flags).
+
 ## 2026-12-07 - Task B1: operator query constant + bridge fetchDeclarationOperators
 
 - Done: `packages/backend-shared/src/ecus/operatorQuery.js` + `.d.ts` new — `ECUS_OPERATOR_QUERY`
