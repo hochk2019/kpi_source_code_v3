@@ -109,3 +109,28 @@ describe("rankStaff", () => {
     expect(rows.map((row) => row.name)).toEqual(["A", "B", "C"]);
   });
 });
+
+describe("rankStaff với countOnly (spec team-roster-manager-dates 4.2)", () => {
+  const rowsWithManager = [
+    { name: "A", stats: { kpi: 10, decls: 5 } },
+    { name: "Sơn", countOnly: true, stats: { kpi: 99, decls: 50 } },
+    { name: "B", stats: { kpi: 30, decls: 2 } },
+  ];
+  const names = (list) => list.map((row) => row.name);
+
+  it("metric kpi: nhân viên countOnly không được xếp hạng", () => {
+    expect(names(rankStaff(rowsWithManager, { metric: "kpi", count: "all" }))).toEqual(["B", "A"]);
+  });
+
+  it("metric decls: nhân viên countOnly không được xếp hạng", () => {
+    expect(names(rankStaff(rowsWithManager, { metric: "decls", count: "all" }))).toEqual(["A", "B"]);
+  });
+
+  it("không mutate input và giữ nguyên hành vi khi không có countOnly", () => {
+    const plain = [
+      { name: "A", stats: { kpi: 10, decls: 5 } },
+      { name: "B", stats: { kpi: 30, decls: 2 } },
+    ];
+    expect(names(rankStaff(plain, { metric: "kpi", count: "all" }))).toEqual(["B", "A"]);
+  });
+});

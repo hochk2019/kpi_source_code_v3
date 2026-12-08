@@ -2,7 +2,9 @@ import React, { useMemo } from "react";
 
 import { explainKPI } from "../../../packages/domain/src/kpiExplain.js";
 import { detectGroup } from "../../../packages/domain/src/reportingKpiComputation.js";
+import { resolveTeamMember } from "../../../packages/domain/src/teamTimeline.js";
 import { rulesForRow as resolveRulesForRow } from "@/lib/rules.js";
+import { useTeamTimeline } from "@/lib/useTeamTimeline.js";
 import { NAMES as SLIP_NAMES } from "../point-slips/pointSlipsCopy.js";
 import { KPI, SLIPS, fillCopy } from "./declarationsCopy.js";
 import { useKpiRuleContext } from "./useKpiRuleContext.js";
@@ -55,6 +57,13 @@ export default function DeclKpiTab({ row, slips = [], isGuest = false, rules: ru
   const rules = useMemo(() => resolveRules(row, rulesProp, kpiContext), [row, rulesProp, kpiContext]);
   const explained = useMemo(() => explainKPI(kpiInputRow(row), rules), [row, rules]);
 
+  // Tờ khai do quản lý làm đúng ngày quản lý (design 4.3): chỉ đếm số tờ — câu thông báo + tổng 0.
+  const teamTimeline = useTeamTimeline();
+  const countOnly = useMemo(() => {
+    const date = (asText(row?.date) || asText(row?.declared_at)).slice(0, 10);
+    return resolveTeamMember(teamTimeline, asText(row?.staff_name_snapshot), date).countOnly === true;
+  }, [teamTimeline, row]);
+
   const typeCode = asText(row?.customs_type_code) || asText(row?.loaiHinh);
   const grouped = detectGroup(typeCode, rules).group !== null;
   const fullNumber = asText(row?.so_tk_full) || asText(row?.so_tk);
@@ -65,8 +74,9 @@ export default function DeclKpiTab({ row, slips = [], isGuest = false, rules: ru
       {grouped ? (
         <>
           <h3 className="text-sm font-semibold text-ds-text-primary">
-            {KPI.title}: {fmt1(explained.total)}
+            {KPI.title}: {fmt1(countOnly ? 0 : explained.total)}
           </h3>
+          {countOnly ? <p className="text-xs text-ds-text-muted">{KPI.countOnly}</p> : null}
           {explained.parts.map((part) => (
             <div key={part.key} className="flex items-baseline justify-between gap-3 text-sm leading-6">
               <span className="text-ds-text-secondary">{part.label}</span>

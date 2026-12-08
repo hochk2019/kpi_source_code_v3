@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 
 import { computeKPI, rulesForRow } from "@/lib/rules.js";
+import { useTeamTimeline } from "@/lib/useTeamTimeline.js";
+import { resolveTeamMember } from "../../../packages/domain/src/teamTimeline.js";
 import { useDeclarationsPage } from "./useDeclarationsPage.js";
 import { useKpiRuleContext } from "./useKpiRuleContext.js";
 import { declRowView } from "./model/rowView.js";
@@ -58,6 +60,9 @@ export default function DeclarationsListTab({
   // tắc trong cache đổi (useKpiRuleContext). computeKPI nhận row gốc của máy chủ, không phải view-model.
   const kpiContext = useKpiRuleContext();
 
+  // Timeline tổ đội (design 4.3): tờ khai do quản lý làm đúng ngày quản lý chỉ đếm số tờ — điểm 0.
+  const teamTimeline = useTeamTimeline();
+
   // Xuất Excel (C8): total lấy từ trang đang hiển thị — vượt 20.000 thì câu giới hạn
   // hiện ngay, không tốn một request nào (design 7.7). Điểm KPI tính đúng cách của bảng.
   const [exportProgress, setExportProgress] = useState(null);
@@ -65,7 +70,9 @@ export default function DeclarationsListTab({
     const total = data?.total ?? 0;
     const pointForRow = (row) => {
       try {
-        return computeKPI(row, rulesForRow({ date: declRowView(row).date }, kpiContext));
+        const view = declRowView(row);
+        if (resolveTeamMember(teamTimeline, view.staff, view.date).countOnly === true) return 0;
+        return computeKPI(row, rulesForRow({ date: view.date }, kpiContext));
       } catch {
         return 0;
       }
@@ -93,13 +100,13 @@ export default function DeclarationsListTab({
         const rules = rulesForRow({ date: view.date }, kpiContext);
         let points = 0;
         try {
-          points = computeKPI(row, rules);
+          points = resolveTeamMember(teamTimeline, view.staff, view.date).countOnly === true ? 0 : computeKPI(row, rules);
         } catch {
           points = 0;
         }
         return { ...view, points, raw: row };
       }),
-    [data, kpiContext],
+    [data, kpiContext, teamTimeline],
   );
 
   // Kỳ đang xem (model/period.js): tháng (url.month rỗng = tháng hiện tại, mặc định máy chủ),

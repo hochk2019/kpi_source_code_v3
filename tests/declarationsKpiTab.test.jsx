@@ -6,6 +6,8 @@ afterEach(cleanup);
 
 import DeclKpiTab from "../src/components/declarations/DeclKpiTab.jsx";
 import { DEFAULT_RULES } from "../packages/domain/src/reportingKpiComputation.js";
+import { TEAM_KEY } from "@/lib/store.js";
+import { resetStorageClientForTests, updateCachedItem } from "@/lib/storageClient.js";
 
 // Test cho tab "Điểm KPI" trong panel chi tiết (task C5, design 7.4 bullet 3 + 7.5).
 // Fixture rules: DEFAULT_RULES cua C1 — group3 (A11): base 0.2, perItem 0.2; giay phep mac dinh
@@ -97,5 +99,56 @@ describe("C5/DeclKpiTab", () => {
     render(<DeclKpiTab row={makeRow()} slips={[]} isGuest rules={RULES} />);
     expect(screen.getByText("Điểm gốc nhóm Nhóm 3")).toBeTruthy();
     expect(screen.queryByText("Thêm phiếu điểm")).toBeNull();
+  });
+});
+
+
+describe("DeclKpiTab — tờ khai của quản lý chỉ đếm số tờ (design 4.3)", () => {
+  // Roster: Đỗ Thị Lan ở Tổ 3 tới hết 03/12/2026, sang Ban quản lý (kind management) từ 04/12/2026.
+  const ROSTER = {
+    version: 1,
+    teams: [
+      { id: "team-ban-quan-ly", name: "Ban quản lý", kind: "management", members: [{ id: "lan", name: "Đỗ Thị Lan" }] },
+      { id: "team-t3", name: "Tổ 3", members: [] },
+    ],
+    memberships: [
+      { memberId: "lan", teamId: "team-t3", from: null, to: "2026-12-03" },
+      { memberId: "lan", teamId: "team-ban-quan-ly", from: "2026-12-04", to: null },
+    ],
+  };
+
+  afterEach(() => {
+    resetStorageClientForTests();
+  });
+
+  it("tờ khai đúng ngày quản lý: câu thông báo + tổng 0", () => {
+    resetStorageClientForTests();
+    updateCachedItem(TEAM_KEY, ROSTER);
+    const { container } = render(
+      <DeclKpiTab
+        row={makeRow({ staff_name_snapshot: "Đỗ Thị Lan", date: "2026-12-04", declared_at: "2026-12-04" })}
+        slips={[]}
+        isGuest={false}
+        rules={RULES}
+      />,
+    );
+    expect(screen.getByText("Tờ khai do quản lý làm: chỉ đếm số tờ, không tính điểm KPI.")).toBeTruthy();
+    expect(container.textContent).toContain("0,0");
+    expect(container.textContent).not.toContain("5,2");
+  });
+
+  it("tờ khai trước khi lên quản lý: không có câu thông báo, tổng tính thường", () => {
+    resetStorageClientForTests();
+    updateCachedItem(TEAM_KEY, ROSTER);
+    const { container } = render(
+      <DeclKpiTab
+        row={makeRow({ staff_name_snapshot: "Đỗ Thị Lan", date: "2026-12-03", declared_at: "2026-12-03" })}
+        slips={[]}
+        isGuest={false}
+        rules={RULES}
+      />,
+    );
+    expect(screen.queryByText("Tờ khai do quản lý làm: chỉ đếm số tờ, không tính điểm KPI.")).toBeNull();
+    expect(container.textContent).toContain("5,2");
   });
 });

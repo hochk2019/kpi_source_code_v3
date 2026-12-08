@@ -103,7 +103,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
   - Verify: the two test files `--maxWorkers=2`; `pnpm test:safe` (frontend group, it holds the
     report tests); `pnpm run typecheck:frontend`; `pnpm lint`.
 
-- [ ] **B3 Report views and declarations list** (R5.3, R5.4). Difficulty MEDIUM. Depends on B2.
+- [x] **B3 Report views and declarations list** (R5.3, R5.4). Difficulty MEDIUM. Depends on B2.
   - Files: the four rows of design 4.2, `src/lib/useTeamTimeline.js` (new),
     `DeclarationsListTab.jsx`, `DeclKpiTab.jsx`, and their tests (find them with `git grep -l`).
   - Steps: confirm the `/reporting/view` pass-through first (design 4.2 last line); then one

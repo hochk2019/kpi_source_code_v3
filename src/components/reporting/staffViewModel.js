@@ -100,6 +100,8 @@ export function buildStaffRows(staffList) {
       total,
       companies: identities.filter(Boolean).length,
       companyNames,
+      // Nhân viên countOnly (quản lý chỉ đếm số tờ): bảng giữ dòng, ô điểm hiển thị "—".
+      ...(staff?.countOnly ? { countOnly: true } : {}),
     };
   });
 }

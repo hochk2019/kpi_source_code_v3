@@ -274,9 +274,24 @@ function StaffTable({
                   <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{row.team}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.decls)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.items)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatDecimal(row.kpi)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatDecimal(row.adjust)}</td>
-                  <td className="px-3 py-2 text-right font-medium tabular-nums">{formatDecimal(row.total)}</td>
+                  <td
+                    className="px-3 py-2 text-right tabular-nums"
+                    title={row.countOnly ? "Quản lý: chỉ đếm số tờ" : undefined}
+                  >
+                    {row.countOnly ? "—" : formatDecimal(row.kpi)}
+                  </td>
+                  <td
+                    className="px-3 py-2 text-right tabular-nums"
+                    title={row.countOnly ? "Quản lý: chỉ đếm số tờ" : undefined}
+                  >
+                    {row.countOnly ? "—" : formatDecimal(row.adjust)}
+                  </td>
+                  <td
+                    className="px-3 py-2 text-right font-medium tabular-nums"
+                    title={row.countOnly ? "Quản lý: chỉ đếm số tờ" : undefined}
+                  >
+                    {row.countOnly ? "—" : formatDecimal(row.total)}
+                  </td>
                   <td
                     className="px-3 py-2 text-right tabular-nums"
                     title={row.companyNames.length ? row.companyNames.join(", ") : undefined}

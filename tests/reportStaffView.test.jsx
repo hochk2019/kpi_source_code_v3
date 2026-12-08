@@ -519,3 +519,28 @@ describe("ReportStaffView", () => {
     expect(screen.queryByRole("button", { name: /Duyệt/ })).not.toBeInTheDocument();
   });
 });
+
+describe("ReportStaffView với countOnly (spec team-roster-manager-dates 4.2)", () => {
+  it("bảng giữ dòng nhân viên countOnly nhưng ô điểm hiển thị gạch ngang có title", () => {
+    const manager = makeStaffAn({ key: "staff-son", name: "Sơn", countOnly: true });
+    renderView({ staff: [manager, makeStaffBinh()] });
+    const row = screen.getAllByText("Sơn")[0].closest("tr");
+    const dashes = Array.from(row.querySelectorAll("td")).filter((td) => td.textContent === "—");
+    expect(dashes.length).toBeGreaterThanOrEqual(3);
+    expect(dashes[0].getAttribute("title")).toBe("Quản lý: chỉ đếm số tờ");
+  });
+
+  it("dòng countOnly vẫn hiển thị số tờ khai", () => {
+    const manager = makeStaffAn({ key: "staff-son", name: "Sơn", countOnly: true });
+    renderView({ staff: [manager] });
+    const row = screen.getAllByText("Sơn")[0].closest("tr");
+    expect(row.textContent).toContain("10");
+  });
+
+  it("dòng nhân viên thường vẫn hiển thị số điểm bình thường", () => {
+    renderView({ staff: [makeStaffBinh()] });
+    const row = screen.getAllByText("Trần Thị Bình")[0].closest("tr");
+    const dashes = Array.from(row.querySelectorAll("td")).filter((td) => td.textContent === "—");
+    expect(dashes.length).toBe(0);
+  });
+});

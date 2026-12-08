@@ -199,3 +199,25 @@ describe("TeamKpiPanel", () => {
     expect(screen.getByText(/Chưa có điểm KPI/)).toBeTruthy();
   });
 });
+
+describe("TeamKpiPanel với countOnly (spec team-roster-manager-dates 4.2)", () => {
+  const teamListWithManager = [
+    { key: "team x", name: "Team X", stats: { kpi: 40, decls: 14 }, members: [{}, {}] },
+    { key: "team ql", name: "Ban quản lý", countOnly: true, stats: { kpi: 999, decls: 30 }, members: [{}] },
+    { key: "team y", name: "Team Y", stats: { kpi: 30, decls: 2 }, members: [{}] },
+  ];
+
+  it("tổ countOnly không được xếp hạng", () => {
+    render(<TeamKpiPanel teamList={teamListWithManager} onSelectTeam={vi.fn()} />);
+    const names = screen.getAllByTestId("ranked-row-name").map((el) => el.textContent);
+    expect(names).toEqual(["Team X", "Team Y"]);
+  });
+
+  it("tổng điểm và donut không tính tổ countOnly", () => {
+    render(<TeamKpiPanel teamList={teamListWithManager} onSelectTeam={vi.fn()} viewMode="share" />);
+    const legendNames = screen.getAllByTestId("team-share-legend-name").map((el) => el.textContent);
+    expect(legendNames).not.toContain("Ban quản lý");
+    // Tổng điểm ở giữa donut: 40 + 30 = 70 (không gồm 999 của tổ quản lý)
+    expect(screen.getByText("70,0")).toBeTruthy();
+  });
+});

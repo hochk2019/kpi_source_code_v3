@@ -153,6 +153,7 @@ export const KPI = {
   title: "Điểm KPI của tờ khai",
   ruleSet: "Theo bộ quy tắc: <name>",
   ungrouped: "Tờ khai này chưa được tính điểm vì loại hình <code> không thuộc nhóm nào.",
+  countOnly: "Tờ khai do quản lý làm: chỉ đếm số tờ, không tính điểm KPI.",
 };
 
 // slips

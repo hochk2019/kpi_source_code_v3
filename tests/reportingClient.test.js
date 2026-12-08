@@ -913,3 +913,47 @@ describe("reportingClient", () => {
   });
 });
 
+
+
+// B3 fix: countOnly phai song sot qua buildReportingViewModel (design 4.2) —
+// api-client normalize tung field nen truoc day countOnly bi roi mat, bao cao
+// khong the hien "—" cho nhom quan ly du server da tra dung.
+describe("countOnly qua buildReportingViewModel", () => {
+  const baseItem = {
+    key: "team-ql",
+    name: "Ban quan ly",
+    stats: { kpi: 0, decls: 4 },
+    rows: [],
+  };
+
+  it("giu countOnly tren team item khi server tra countOnly: true", () => {
+    const report = buildReportingViewModel({
+      meta: {},
+      summary: {},
+      staff: { items: [] },
+      teams: { items: [{ ...baseItem, countOnly: true }] },
+    });
+    expect(report.teams.list[0].countOnly).toBe(true);
+  });
+
+  it("giu countOnly tren staff item khi server tra countOnly: true", () => {
+    const report = buildReportingViewModel({
+      meta: {},
+      summary: {},
+      staff: { items: [{ key: "s1", name: "Ha", stats: { kpi: 0, decls: 2 }, rows: [], countOnly: true }] },
+      teams: { items: [] },
+    });
+    expect(report.staff.list[0].countOnly).toBe(true);
+  });
+
+  it("khong them key countOnly khi server khong tra (output giu nguyen nhu cu)", () => {
+    const report = buildReportingViewModel({
+      meta: {},
+      summary: {},
+      staff: { items: [{ key: "s1", name: "Lan", stats: { kpi: 1, decls: 2 }, rows: [] }] },
+      teams: { items: [{ key: "t1", name: "To 1", stats: { kpi: 1, decls: 2 }, rows: [] }] },
+    });
+    expect("countOnly" in report.teams.list[0]).toBe(false);
+    expect("countOnly" in report.staff.list[0]).toBe(false);
+  });
+});

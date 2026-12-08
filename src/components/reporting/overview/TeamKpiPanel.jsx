@@ -106,8 +106,11 @@ function TeamShareView({ rows, totalKpi, onSelectTeam }) {
 
 export function TeamKpiPanel({ teamList = [], onSelectTeam, viewMode = "rank", onViewModeChange }) {
   const rows = useMemo(() => {
-    const totalKpi = (Array.isArray(teamList) ? teamList : []).reduce((sum, team) => sum + (Number(team.stats?.kpi) || 0), 0);
-    const sorted = [...(Array.isArray(teamList) ? teamList : [])].sort((a, b) => {
+    // Tổ countOnly (quản lý chỉ đếm số tờ, spec team-roster-manager-dates 4.2):
+    // không xếp hạng, không vào donut, không tính vào tổng điểm.
+    const eligible = (Array.isArray(teamList) ? teamList : []).filter((team) => !team?.countOnly);
+    const totalKpi = eligible.reduce((sum, team) => sum + (Number(team.stats?.kpi) || 0), 0);
+    const sorted = [...eligible].sort((a, b) => {
       const diff = (Number(b.stats?.kpi) || 0) - (Number(a.stats?.kpi) || 0);
       if (diff !== 0) return diff;
       return String(a.name || "").localeCompare(String(b.name || ""), "vi");

@@ -491,6 +491,9 @@ function normalizeStaffItem(input) {
     adjustmentMetrics: toAdjustmentMetrics(rows, adjustmentTotals),
     rows,
     companies: toCompanyRows(source.companies),
+    // countOnly (design 4.1/4.2): chỉ giữ khi server trả true để output không có
+    // nhóm quản lý giữ nguyên như cũ.
+    ...(source.countOnly === true ? { countOnly: true } : {}),
   };
 }
 
@@ -524,6 +527,7 @@ function normalizeTeamItem(input) {
       })
       : [],
     companies: toCompanyRows(source.companies),
+    ...(source.countOnly === true ? { countOnly: true } : {}),
   };
 }
 

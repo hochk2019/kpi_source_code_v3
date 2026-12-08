@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 
 import DeclarationsListTab from "@/components/declarations/DeclarationsListTab.jsx";
 import { computeKPI, loadRuleCollection } from "@/lib/rules.js";
-import { RULES_KEY } from "@/lib/store.js";
+import { RULES_KEY, TEAM_KEY } from "@/lib/store.js";
 import { resetStorageClientForTests, updateCachedItem } from "@/lib/storageClient.js";
 
 // Test tab Danh sách tờ khai mới (design 7.1, task C3). Mock đúng ranh giới mạng: client
@@ -395,5 +395,65 @@ describe("DeclarationsListTab — điểm KPI theo bộ quy tắc mới nhất",
       const row = screen.getByText("309247361200").closest("tr");
       expect(within(row).getByText("5,0")).toBeInTheDocument();
     });
+  });
+});
+
+
+describe("DeclarationsListTab — tờ khai của quản lý chỉ đếm số tờ (design 4.3)", () => {
+  // Roster: Đỗ Thị Lan ở Tổ 3 tới hết 03/12/2026, sang Ban quản lý (kind management) từ 04/12/2026.
+  // Tờ khai ngày 04/12 (đang làm quản lý) → điểm 0; tờ khai ngày 03/12 (còn ở Tổ 3) → điểm thường.
+  const ROSTER = {
+    version: 1,
+    teams: [
+      { id: "team-ban-quan-ly", name: "Ban quản lý", kind: "management", members: [{ id: "lan", name: "Đỗ Thị Lan" }] },
+      { id: "team-t3", name: "Tổ 3", members: [] },
+    ],
+    memberships: [
+      { memberId: "lan", teamId: "team-t3", from: null, to: "2026-12-03" },
+      { memberId: "lan", teamId: "team-ban-quan-ly", from: "2026-12-04", to: null },
+    ],
+  };
+
+  afterEach(() => {
+    resetStorageClientForTests();
+  });
+
+  // Hai dòng A11 (2 mục hàng) chấm 0,6 điểm theo luật mặc định — đủ để phân biệt với 0,0.
+  const scoringRows = [
+    makeRow({ customs_type_code: "A11", loai_hinh: "A11", loaiHinh: "A11", num_items: 2, item_count: 2 }),
+    makeRow({
+      key: "b_HCM",
+      so_tk: "108888278440",
+      declared_at: "2026-12-03",
+      date: "2026-12-03",
+      customs_type_code: "A11",
+      loai_hinh: "A11",
+      loaiHinh: "A11",
+      num_items: 2,
+      item_count: 2,
+    }),
+  ];
+
+  it("dòng của quản lý đúng ngày quản lý hiện điểm 0,0; dòng trước khi lên quản lý giữ điểm thường", async () => {
+    resetStorageClientForTests();
+    updateCachedItem(TEAM_KEY, ROSTER);
+    getPage.mockImplementation(() => Promise.resolve(makePage({ rows: scoringRows })));
+    renderTab();
+
+    const managerRow = (await screen.findByText("309247361200")).closest("tr");
+    expect(within(managerRow).getByText("0,0")).toBeInTheDocument();
+    expect(within(managerRow).queryByText("0,6")).toBeNull();
+
+    const normalRow = screen.getByText("108888278440").closest("tr");
+    expect(within(normalRow).getByText("0,6")).toBeInTheDocument();
+  });
+
+  it("không seed roster quản lý: cả hai dòng đều tính điểm thường (đối chứng)", async () => {
+    resetStorageClientForTests();
+    getPage.mockImplementation(() => Promise.resolve(makePage({ rows: scoringRows })));
+    renderTab();
+
+    const managerRow = (await screen.findByText("309247361200")).closest("tr");
+    expect(within(managerRow).getByText("0,6")).toBeInTheDocument();
   });
 });

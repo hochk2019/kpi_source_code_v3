@@ -280,3 +280,15 @@ describe("parse/serialize URL params của view Theo nhân viên", () => {
     expect(serializeStaffBy("company")).toBe("company");
   });
 });
+
+describe("buildStaffRows với countOnly (spec team-roster-manager-dates 4.2)", () => {
+  it("truyền countOnly qua row để bảng hiển thị gạch ngang ở ô điểm", () => {
+    const rows = buildStaffRows([makeStaff({ countOnly: true })]);
+    expect(rows[0].countOnly).toBe(true);
+  });
+
+  it("nhân viên thường không có countOnly", () => {
+    const rows = buildStaffRows([makeStaff()]);
+    expect(rows[0].countOnly).toBeUndefined();
+  });
+});

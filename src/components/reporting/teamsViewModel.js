@@ -57,10 +57,13 @@ export function buildTeamRows(teams, prevKpiByKey) {
       total,
       share: 0,
       change: Number.isFinite(prevTotal) ? percentChange(total, prevTotal) : null,
+      // Tổ countOnly (quản lý chỉ đếm số tờ): bảng giữ dòng, ô điểm hiển thị "—",
+      // không tính vào tổng điểm mọi tổ khi chia tỷ trọng.
+      ...(team?.countOnly ? { countOnly: true } : {}),
     };
   });
 
-  const grandTotal = rows.reduce((sum, row) => sum + row.total, 0);
+  const grandTotal = rows.reduce((sum, row) => sum + (row.countOnly ? 0 : row.total), 0);
   for (const row of rows) {
     row.share = grandTotal > 0 ? Math.round((row.total / grandTotal) * 1000) / 10 : 0;
   }

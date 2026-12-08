@@ -196,3 +196,73 @@ CON LAI THEO THU TU:
 - Kiem chung byte-identical: test roster khong co nhom quan ly khang dinh staff/team khong co key countOnly.
 - Quyet dinh ky thuat: countOnly cua team tra theo kindLookup.byName (report chi co ten to); staff countOnly chi khi declRows>0 va tat ca count-only (tranh vacuous-truth cho nguoi chua co to khai).
 - Bead cng-l10g.5 dong. Tiep: B3 report views + declarations list (design 4.2, 4.3).
+
+
+## Lifeline 11 — B2 commit nen, do tham B3 (2026-12-08)
+
+- B2 XONG HOAN TOAN, commit dang chay nen shell id b2-commit (hook cham — KIEM TRA git log -1 NGAY khi doc lai). Message: .cutover/b2-commit-msg.tmp.txt.
+- B3 = bead cng-l10g.6. Verify: touched tests + typecheck:frontend + lint + SCREENSHOT report overview va Theo to doi co nhom quan ly tren he thu, mo ra xem.
+- DO THAM B3 DA CO:
+  - Design 4.2 bon file: src/components/reporting/overview/overviewMath.js rankStaff (+LeadingStaffPanel.jsx) skip countOnly staff ca hai metric; TeamKpiPanel.jsx skip countOnly team trong ranking+donut+total; ReportTeamsView.jsx + teamsViewModel.js ranking/donut/chart skip, bang giu dong hien "—"; staffViewModel.js giu dong, diem "—". title="Quản lý: chỉ đếm số tờ" cho o diem.
+  - Design 4.3: src/lib/useTeamTimeline.js MOI — useTeamTimeline() tra buildTeamTimeline(roster) cua @/lib/store.js (getTeamRoster + subscribeTeamRoster), memo theo roster; DeclarationsListTab.jsx: views + pointForRow diem 0 khi resolveTeamMember(timeline, staff, date).countOnly; DeclKpiTab.jsx: cung luat + cau "Tờ khai do quản lý làm: chỉ đếm số tờ, không tính điểm KPI." + tong 0.
+  - Pass-through /api/v4/reporting/view: reportingService.getView goi buildReportingReadModels (packages/backend-shared/src/reporting/reportingReadModels.js). staff items = staffItems.map(attachStaffCompanies), teams tuong tu. CHUA XAC NHAN attachStaffCompanies co spread ...entry khong — doc tiep file do (khoang dong 60-110) la buoc dau tien khi lam lai. Neu spread thi countOnly tu lot, KHONG can sua server.
+  - Test steps B3: mot test moi dong 4.2 ("countOnly entry is not ranked", "shows —"), list: dong cua quan ly ngay quan ly hien 0 diem + cau KPI tab.
+- Scratch .tmp/b2-* da xoa. .tmp hien sach.
+
+- BO SUNG lifeline 11: commit B2 cc7932c DA VAO. Bead cng-l10g.6 in_progress. rankStaff o overviewMath.js dong 175-185 (thuan, sort stats.kpi/decls). staffViewModel.js 319 dong: dong 69-98 dung rows phang, kpi = total - adjust (stats.kpi da gom adjustment). Pass-through API countOnly DA XAC NHAN tu dong (spread ...item) — khong sua server.
+
+- BO SUNG 2 lifeline 11: B3 dang lam do. XONG: rankStaff skip countOnly (overviewMath.js, 17/17 xanh); buildStaffRows+buildTeamRows truyen countOnly, share khong tinh countOnly (54/54); TeamKpiPanel skip countOnly ranking+donut+tong; ReportTeamsView bang hien "—" co title o 3 o diem (45/45 xanh). CON LAI: (1) bang nhan vien staff - tim component render (ReportStaffView?) hien "—" cho countOnly; (2) LeadingStaffPanel kiem tra co dung rankStaff khong; (3) design 4.3: useTeamTimeline.js moi + DeclarationsListTab + DeclKpiTab. Test da viet: overviewMath.test.js, reportingTeamsViewModel.test.js, reportingStaffViewModel.test.js, rankedList.test.jsx, reportTeamsView.test.jsx. Scratch .tmp/b3-tests-*.tmp.js can xoa truoc lint/commit.
+
+
+## Lifeline 12 — B3: design 4.2 XONG, 4.3 dang lam (2026-12-08)
+
+- 4.2 XONG HOAN TOAN, tat ca test xanh: rankStaff skip countOnly; buildStaffRows/buildTeamRows truyen countOnly (key chi khi true), share loai countOnly khoi grandTotal; TeamKpiPanel filter countOnly khoi ranking+donut+tong; ReportTeamsView + ReportStaffView: 3 o diem (kpi/adjust/total) hien "—" + title="Quản lý: chỉ đếm số tờ" khi row.countOnly. LeadingStaffPanel dung rankStaff nen tu dong skip — khong sua.
+- Test files da sua: tests/overviewMath.test.js, reportingTeamsViewModel.test.js, reportingStaffViewModel.test.js, rankedList.test.jsx, reportTeamsView.test.jsx, reportStaffView.test.jsx. Pass-through API countOnly da xac nhan tu dong (spread).
+- 4.3 CON LAI — cac moc da do tham:
+  1. TAO src/lib/useTeamTimeline.js: useState(() => getTeamRoster()) + useEffect(() => subscribeTeamRoster((next) => setRoster(next)), []) + useMemo(() => buildTeamTimeline(roster), [roster]). Import: getTeamRoster/subscribeTeamRoster tu "@/lib/store.js"; buildTeamTimeline tu "../../packages/domain/src/teamTimeline.js" (khuon TeamRosterPage dong 8).
+  2. DeclarationsListTab.jsx: views useMemo (~dong 89-101) va pointForRow trong handleExport (~dong 66-71): points = 0 khi resolveTeamMember(timeline, view.staff, view.date).countOnly. view.staff = staff_name_snapshot, view.date = declared_at (declRowView). Nho them timeline vao deps cua useMemo.
+  3. DeclKpiTab.jsx: countOnly thi cau "Tờ khai do quản lý làm: chỉ đếm số tờ, không tính điểm KPI." phia tren cac dong + tong 0. explained o dong 56, tong o tieu de dong 68. row staff: staff_name_snapshot; date: row.date || row.declared_at (xem resolveRules dong 36-39). Copy them vao KPI trong declarationsCopy.js theo khuon repo.
+  4. TEAM_KEY = "team_roster_v1" (storeRuntime.js dong 110). Seed roster trong test qua updateCachedItem tu @/lib/storageClient.js (khuon declarationsListTab.test.jsx dong 7-8 da import resetStorageClientForTests/updateCachedItem). CHUA doc xong cach seed — doc tiep tests/teamRosterTeamActions.test.jsx hoac grep updateCachedItem trong tests.
+  5. Fixture M (tu B2): Son trong "Ban quản lý" kind management, Ha trong "Tổ 1" — xem tests/reportTeamTimeline.test.js.
+  6. Khuon test: declarationsListTab.test.jsx mock declarationsApi getPage (vi.hoisted), makeRow co staff_name_snapshot "Đỗ Thị Lan" declared_at "2026-12-04"; declarationsKpiTab.test.jsx render <DeclKpiTab row slips isGuest rules={RULES} /> — RULES co san, Tong 5.2 cho A11/25 items.
+- Test steps theo design: list row cua quan ly ngay quan ly hien 0 diem; KPI tab cau thong bao + tong 0.
+- Scratch can xoa truoc lint/commit: .tmp/b3-tests-*.tmp.js (1-6).
+- Sau 4.3: cong verify B3 = touched tests + typecheck:frontend + lint + SCREENSHOT report overview + Theo to doi co nhom quan ly tren he thu (bat buoc mo ra xem). Bead B3 = cng-l10g.6.
+
+
+## Lifeline 13 — B3 design 4.3 XONG (2026-12-08 tiep)
+
+- 4.3 XONG, 39/39 test xanh (useTeamTimeline 2 + declarationsListTab 28 + declarationsKpiTab 9).
+- Da tao src/lib/useTeamTimeline.js; wire DeclarationsListTab (views useMemo + pointForRow trong handleExport, them teamTimeline vao deps); DeclKpiTab (countOnly useMemo + cau KPI.countOnly + tong 0); them copy KPI.countOnly vao declarationsCopy.js.
+- BAY DA KHAC PHUC: sanitizeTeam trong src/lib/teamRoster.js EP id to phai co tien to "team-" — fixture test phai dung "team-t3" khong phai "t3", neu khong membership bi treo.
+- CON LAI cua B3: (1) xoa scratch .tmp/b3-tests-*.tmp.js (1-8); (2) gates: typecheck:frontend + lint + test:safe; (3) screenshot report overview + Theo to doi co nhom quan ly tren he thu (kiem tasks.md B3 Done-when); (4) so sach task.md/backlog/progress + dong bead cng-l10g.6; (5) commit scoped.
+- File da sua trong B3 tong the: overviewMath.js, staffViewModel.js, teamsViewModel.js, TeamKpiPanel.jsx, ReportTeamsView.jsx, ReportStaffView.jsx, useTeamTimeline.js (Mới), DeclarationsListTab.jsx, DeclKpiTab.jsx, declarationsCopy.js + 9 file test.
+
+## Lifeline 14 (2026-12-08, trong B3 — phát hiện dist cũ)
+- Ảnh chụp hệ thử: nhóm quản lý hiện 3,90 điểm thay vì "—" → nguyên nhân: dist/server-v4 KHÔNG có countOnly (grep 0 hit). B2 chỉ verify frontend, chưa build server → hệ thử chạy logic cũ.
+- Nguồn đúng: packages/domain/src/reportingLegacyMath.js (8 hit countOnly) — B2 đã commit cc7932c an toàn.
+- Seed hệ thử ĐÃ XONG: team "ACCEPT Ban quản lý" (legacy_team_id=team-accept-ban-quan-ly, kind=management), Hà chuyển sang từ 2026-12-01. Cleanup script sẵn: node .tmp/b3-seed.tmp.mjs --undo.
+- Ảnh teams view (b3-teams-light.png): nhóm quản lý đã xuất hiện, attribution đúng (4 tờ của Hà thuộc nhóm quản lý) — chỉ thiếu countOnly từ backend.
+### Bước tiếp theo (theo thứ tự):
+1. pnpm run build:server-v4 (heavy, kiểm tra lock)
+2. Kill node giữ cổng 5001, restart: pwsh -NoProfile -File .cutover/start-api.ps1 nền
+3. Chạy lại node .tmp/b3-shots.tmp.mjs, mở cả hai ảnh xem bằng mắt: kỳ vọng ô điểm nhóm quản lý "—" + overview không xếp Hà trong leading staff
+4. node .tmp/b3-seed.tmp.mjs --undo (cleanup, đếm trước/sau)
+5. Xoá .tmp/b3-*.tmp.mjs + .tmp/b3-shots/, kiểm git status
+6. Sổ sách B3: bd close cng-l10g.6, task.md 5 dòng, commit scoped B3 (gồm cả 4.2 chưa commit: overviewMath/staffViewModel/teamsViewModel/TeamKpiPanel/ReportTeamsView/ReportStaffView/useTeamTimeline/DeclarationsListTab/DeclKpiTab/declarationsCopy + 3 file test)
+- Scratch hiện có trong .tmp: b3-probe-roster, b3-probe-db, b3-probe-rows, b3-seed, b3-verify-view, b3-shots (đuôi .tmp.mjs) + .tmp/b3-shots/ (ảnh) — XOÁ HẾT trước commit.
+
+## Lifeline 15 (2026-12-08, trong B3 — BUG THẬT tìm ra và đã sửa)
+- Chuỗi chẩn đoán: dist cũ (đã build lại + restart API) → vẫn lỗi → probe API: backend ĐÚNG, countOnly:true có ở cả data.teams.items (ACCEPT Ban quản lý) lẫn data.staff.items (Hà) → domain pipeline verify hoàn hảo (kindLookup byName hoạt động) → ROOT CAUSE: packages/api-client/src/reportingClient.js normalizeTeamItem/normalizeStaffItem dựng lại object từng field nên countOnly bị rơi trước khi tới view model.
+- ĐÃ SỬA (TDD): thêm 3 test vào tests/reportingClient.test.js (RED 2 fail đúng) → thêm spread countOnly có điều kiện vào cả hai hàm normalize → 14/14 xanh.
+- BÀI HỌC: pass-through API không chỉ phụ thuộc server spread — api-client normalize là cổng lọc field thứ hai. Mọi field mới server-side phải thêm tường minh vào normalize*.
+- Đang chụp lại ảnh kiểm chứng (job 636b1f). Sau đó: xem ảnh → undo seed → xoá scratch .tmp/b3-* (gồm b3-apiclient-test.tmp.js, b3-restart-api.tmp.ps1, b3-build.log, b3-shots/) → sổ sách + commit B3.
+- File B3 giờ gồm thêm: packages/api-client/src/reportingClient.js + tests/reportingClient.test.js (ngoài các file 4.2/4.3 đã biết).
+
+
+## Lifeline 16 (2026-12-08, cuoi B3 — SU CO CASCADE DA KHAC PHUC)
+- SU CO: script undo seed xoa team quan ly -> FK team_members.team_id REFERENCES teams(id) ON DELETE CASCADE xoa luon dong member cua Dang Thu Ha (members 22->21). Loi cua script seed: khong chuyen Ha ve To 1 truoc khi xoa team.
+- DA KHAC PHUC: restore dong member nguyen id goc ed25a5a8-d4b8-4b97-96a5-896aecbc6a1b (legacy team-to-1-dang-thu-ha, aliases ["Ha be"], notes '' vi NOT NULL) + membership mo rong (,) ve To 1 (id 8029ec61-...). Verify: teams=4 memberships=23 members=22 — dung so lieu goc. Phai bao cao trung thuc voi Lan.
+- BAI HOC: moi script seed/cam do tren DB co FK cascade phai liet ke cascade truoc khi xoa; undo phai di chuyen member ve nhom goc TRUOC khi xoa team chua ho.
+- Anh kiem chung cuoi (b3-shots): teams view hien "—" o 3 o diem nhom quan ly, giu dong, ty trong 0%; overview: Ha vang mat khoi leading staff, nhom quan ly vang khoi xep hang/donut, tong to khai 14 van dem du. DAT Done-when.
+- CON LAI: don scratch .tmp/b3-*, verify lint+typecheck lan cuoi, so sach (tasks.md B3, bead, task.md 5 dong, backlog), commit B3 (gom ca fix api-client reportingClient.js + tests/reportingClient.test.js), bao cao Lan.

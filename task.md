@@ -1,3 +1,11 @@
+## Handoff 2026-12-08 (spec team-roster-manager-dates — A1-B3 xong, sang B4)
+
+- Done: B3 report views + declarations list (design 4.2, 4.3). Bon hang bao cao: rankStaff skip countOnly, TeamKpiPanel loai khoi ranking/donut/tong KPI, ReportTeamsView + ReportStaffView hien "—" o cac o diem; declarations list 0 diem cho to quan ly truyen + KPI tab co cau giai thich — qua hook moi src/lib/useTeamTimeline.js. KEM fix quan trong: api-client normalizeStaffItem/normalizeTeamItem dung lai object tung field lam roi countOnly — da them spread co dieu kien + 2 test hoi quy. Bead cng-l10g.6 dong.
+- Verify: reportingClient 14/14; declarations 39/39; reportStaffView 40/40; reportTeamsView+TeamKpiPanel 45/45; overviewMath+viewModels 54/54+17/17; typecheck:frontend sach; lint 0 loi. Screenshot 2 view tren he thu DA MOC BANG MAT: nhom quan ly hien "—", giu dong, vang khoi leading staff + xep hang to, tong to khai van dem du 14.
+- Risk: SU CO DA QUA — undo seed xoa team quan ly khien FK cascade xoa nham member Dang Thu Ha tren he thu; DA RESTORE nguyen id goc (verify teams=4 memberships=23 members=22 dung so lieu goc). Bai hoc: undo phai chuyen member ve nhom goc truoc khi xoa team. Scratch .tmp/b3-* da don; file .tmp/dbgb3.mjs KHONG phai cua phien nay, de nguyen.
+- Decision: pass-through /reporting/view khong can sua server (spread nguyen item) — loi thuc te nam o tang api-client; countOnly chi serialize khi dung dieu kien (key vang mat nguoc lai, byte-identical cho du lieu cu); member entries trong team khong can countOnly rieng vi resolve da xu ly o tung ngay.
+- Next: B4 operators (bead cng-l10g.7) — doc design 4.4 va test table trong tasks.md truoc khi viet test.
+
 ## Handoff 2026-12-08 (spec team-roster-manager-dates — A1-B2 xong, sang B3)
 
 - Done: B2 countOnly xuyen suot luat + bao cao (design 3.3, 4.1). resolveTeamMember tra countOnly; buildReportData resolve truoc comparison push, to khai count-only 0 diem o moi cap nhung van dem; staff/team countOnly co dieu kien (key vang mat nguoc lai — byte-identical). Bead cng-l10g.5 dong.

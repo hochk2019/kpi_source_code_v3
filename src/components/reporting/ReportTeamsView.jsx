@@ -620,9 +620,24 @@ export function ReportTeamsView({
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.members)}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.decls)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatDecimal(row.kpi)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{signedDecimal(formatDecimal, row.adjust)}</td>
-                        <td className="px-3 py-2 text-right font-medium tabular-nums">{formatDecimal(row.total)}</td>
+                        <td
+                          className="px-3 py-2 text-right tabular-nums"
+                          title={row.countOnly ? "Quản lý: chỉ đếm số tờ" : undefined}
+                        >
+                          {row.countOnly ? "—" : formatDecimal(row.kpi)}
+                        </td>
+                        <td
+                          className="px-3 py-2 text-right tabular-nums"
+                          title={row.countOnly ? "Quản lý: chỉ đếm số tờ" : undefined}
+                        >
+                          {row.countOnly ? "—" : signedDecimal(formatDecimal, row.adjust)}
+                        </td>
+                        <td
+                          className="px-3 py-2 text-right font-medium tabular-nums"
+                          title={row.countOnly ? "Quản lý: chỉ đếm số tờ" : undefined}
+                        >
+                          {row.countOnly ? "—" : formatDecimal(row.total)}
+                        </td>
                         <td className="px-3 py-2"><ShareCell share={row.share} /></td>
                         <td className="px-3 py-2 text-right"><ChangeCell change={row.change} /></td>
                       </tr>

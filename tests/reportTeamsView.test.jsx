@@ -114,7 +114,7 @@ describe("ReportTeamsView", () => {
 
   it("tách Điểm KPI chưa cộng trừ và Tổng điểm đã cộng trừ", () => {
     renderView();
-    const row = screen.getByText("Tổ 1").closest("tr");
+    const row = screen.getAllByText("Tổ 1")[0].closest("tr");
     // KPI = 500 - 20 = 480, cộng trừ 20, tổng 500.
     expect(within(row).getByText("480")).toBeInTheDocument();
     expect(within(row).getByText("500")).toBeInTheDocument();
@@ -243,3 +243,42 @@ function renderViewProps() {
     formatDecimal: (v) => String(v),
   };
 }
+
+describe("ReportTeamsView với countOnly (spec team-roster-manager-dates 4.2)", () => {
+  it("bảng giữ dòng tổ countOnly nhưng ô điểm hiển thị gạch ngang có title", () => {
+    const manager = makeTeam({
+      key: "team-ql",
+      name: "Ban quản lý",
+      countOnly: true,
+      stats: { decls: 12, kpi: 0, import: 0, export: 0 },
+      adjustmentMetrics: { totalPoints: 0 },
+      members: [],
+    });
+    renderView({ teams: [makeTeam(), manager] });
+    const row = screen.getAllByText("Ban quản lý")[0].closest("tr");
+    const dashes = Array.from(row.querySelectorAll("td")).filter((td) => td.textContent === "—");
+    expect(dashes.length).toBeGreaterThanOrEqual(3);
+    expect(dashes[0].getAttribute("title")).toBe("Quản lý: chỉ đếm số tờ");
+  });
+
+  it("dòng countOnly vẫn hiển thị số tờ khai và số nhân viên", () => {
+    const manager = makeTeam({
+      key: "team-ql",
+      name: "Ban quản lý",
+      countOnly: true,
+      stats: { decls: 12, kpi: 0, import: 0, export: 0 },
+      adjustmentMetrics: { totalPoints: 0 },
+      members: [{ key: "m1", name: "Sơn", stats: { decls: 12, kpi: 0 }, adjustmentMetrics: { totalPoints: 0 } }],
+    });
+    renderView({ teams: [manager] });
+    const row = screen.getAllByText("Ban quản lý")[0].closest("tr");
+    expect(row.textContent).toContain("12");
+  });
+
+  it("dòng tổ thường vẫn hiển thị số điểm bình thường", () => {
+    renderView({ teams: [makeTeam()] });
+    const row = screen.getAllByText("Tổ 1")[0].closest("tr");
+    const dashes = Array.from(row.querySelectorAll("td")).filter((td) => td.textContent === "—");
+    expect(dashes.length).toBe(0);
+  });
+});

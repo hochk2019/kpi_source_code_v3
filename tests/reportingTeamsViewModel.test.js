@@ -200,3 +200,26 @@ describe("parseTeamsDisplayParam / serializeTeamsDisplay", () => {
     expect(serializeTeamsDisplay("chart")).toBe("chart");
   });
 });
+
+describe("buildTeamRows với countOnly (spec team-roster-manager-dates 4.2)", () => {
+  it("truyền countOnly qua row để bảng hiển thị gạch ngang ở ô điểm", () => {
+    const manager = makeTeam({ key: "tm", name: "Ban quản lý", countOnly: true });
+    const rows = buildTeamRows([manager], new Map());
+    expect(rows[0].countOnly).toBe(true);
+  });
+
+  it("team thường không có countOnly", () => {
+    const rows = buildTeamRows([makeTeam()], new Map());
+    expect(rows[0].countOnly).toBeUndefined();
+  });
+
+  it("team countOnly không tính vào tổng điểm mọi tổ khi chia tỷ trọng", () => {
+    const teams = [
+      makeTeam({ key: "t1", name: "Tổ 1", stats: { kpi: 300, decls: 1 }, adjustmentMetrics: { totalPoints: 0 } }),
+      makeTeam({ key: "tm", name: "Ban quản lý", countOnly: true, stats: { kpi: 100, decls: 5 }, adjustmentMetrics: { totalPoints: 0 } }),
+    ];
+    const rows = buildTeamRows(teams, new Map());
+    const normal = rows.find((row) => row.key === "t1");
+    expect(normal.share).toBe(100);
+  });
+});
