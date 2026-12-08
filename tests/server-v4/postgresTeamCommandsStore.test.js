@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { PostgresTeamCommandsStore } from '../../server-v4/src/modules/teams/postgresTeamCommandsStore.ts';
+import { PostgresTeamsStore } from '../../server-v4/src/modules/teams/postgresTeamsStore.ts';
 
 // team-roster-upgrade B2 (design 5.2): command store qua fake pool — applyCommand chạy trong MỘT
 // transaction: khóa roster, so revision, đọc 3 bộ dòng, applyTeamCommand thuần, ghi state mới,
@@ -550,5 +551,18 @@ describe('postgresTeamCommandsStore previewDateChange', () => {
     await expect(
       new PostgresTeamCommandsStore(pool).previewDateChange({ memberId: 'mem-huong', from: '2026-12-05', newFrom: '2026-11-20' }),
     ).rejects.toMatchObject({ code: 'period_not_found' });
+  });
+});
+
+// Regression A2 (spec team-roster-manager-dates): production nối service vào PostgresTeamsStore (facade),
+// không phải PostgresTeamCommandsStore — facade phải uỷ quyền previewDateChange nếu không service trả 501.
+describe('PostgresTeamsStore facade — uỷ quyền previewDateChange', () => {
+  it('facade trả đúng năm trường như command store bên trong', async () => {
+    const pool = huongPool({
+      candidateRows: [moveCandidate({ id: 'd-1', team: 'Tổ 1' }), moveCandidate({ id: 'd-2', team: 'Tổ 1', reviewed: true })],
+    });
+    const result = await new PostgresTeamsStore(pool).previewDateChange({ memberId: 'mem-huong', from: '2026-12-01', newFrom: '2026-11-20' });
+
+    expect(result).toEqual({ willChange: 1, skippedReviewed: 1, fromDate: '2026-11-20', toDate: '2026-11-30', toTeam: 'Tổ 2' });
   });
 });

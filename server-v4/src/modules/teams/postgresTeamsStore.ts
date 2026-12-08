@@ -175,6 +175,10 @@ export class PostgresTeamsStore implements TeamsStore {
     return new PostgresTeamCommandsStore(this.pool).previewMove(input);
   }
 
+  previewDateChange(input: { memberId: string; from: string; newFrom: string }): Promise<{ willChange: number; skippedReviewed: number; fromDate: string; toDate: string; toTeam: string }> {
+    return new PostgresTeamCommandsStore(this.pool).previewDateChange(input);
+  }
+
   readHistory(input: { limit: number; before: number | null }): Promise<{ events: TeamEventRecord[]; nextBefore: number | null }> {
     return new PostgresTeamCommandsStore(this.pool).readHistory(input);
   }
