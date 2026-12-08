@@ -119,3 +119,10 @@ Root causes found in the code (requirements.md S1 to S14):
 - Verify: red first (9 failing), then vitest reportingClient 24/24 PASS; useReportViewerReadModel + reportViewer(.views) + reportTeamsView + reportStaffView 110 tests PASS after one expectation update; typecheck:frontend clean; pnpm lint 0 errors.
 - Decisions: tests/useReportViewerReadModel.test.jsx asserted the OLD previous window (29/01-28/02 for March); updated to 01/02-28/02 because A1 (design 3.1) changes computePreviousWindow to whole months. The previous-period request itself disappears in E1.
 - Left open: nothing
+
+## B1 - cng-uewx.6 - 2026-12-08
+
+- Done: shared/SegmentedControl.jsx + shared/ReportTooltip.jsx; ReportViewTabs uses --ds-nav-active-text; every toggle group (TrendChart, LeadingStaffPanel, TeamKpiPanel, teams display toggle, staff by-toggle) now SegmentedControl; every tooltip (RankedList, DeclCompositionPanel, TrendChart, TeamMiniTrend) now ReportTooltip; overview/ChartTooltip.jsx deleted (its test ported to ReportTooltip); .cutover/shot-report-page.mjs.
+- Verify: red first (3 failing), then vitest 9 files / 121 tests PASS (reportViewTabs, reportSharedControls, chartTooltip, trendChart, reportOverviewView, reportTeamsView, reportStaffView, overviewCompanies, keyNumbersStrip); pnpm lint 0 errors; typecheck:frontend clean; grep gates (transition-all, raw palette, outline-none) print nothing for shared/ and overview/. Contrast ratios: tab 10.39 (light/dark/HC); pressed segmented button 13.85 / 10.04 / 15.88; tooltip line 8.69 / 8.80 / 13.45 (all >= 4.5). Screenshots overview-light/dark/high-contrast opened: selected tab white on blue, tooltip readable in all three, 0 console errors, 0 failed requests.
+- Decisions: pointer-fine height rule written as [@media(pointer:fine)]:min-h-[28px] (no pointer-fine variant in this Tailwind setup). The screenshot URL carries the custom period but the page ignores it until B2, so shots show the default period.
+- Left open: nothing

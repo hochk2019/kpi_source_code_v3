@@ -25,7 +25,7 @@ export function ReportViewTabs({ activeView, onChange, isGuest = false }) {
               "rounded-md px-3 py-1.5 text-sm font-medium",
               "text-[color:var(--ds-text-secondary)] hover:bg-[color:var(--ds-surface-muted)]",
               "focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ds-accent-ring)]",
-              "data-[state=active]:bg-[color:var(--ds-nav-active-bg)] data-[state=active]:text-[color:var(--ds-text-inverse)]",
+              "data-[state=active]:bg-[color:var(--ds-nav-active-bg)] data-[state=active]:text-[color:var(--ds-nav-active-text)]",
             )}
           >
             {REPORT_VIEW_LABELS[view]}

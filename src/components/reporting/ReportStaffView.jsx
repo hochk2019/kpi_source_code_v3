@@ -10,8 +10,8 @@ import {
   DETAIL_PAGE_SIZE_OPTIONS,
   formatDecimal as fallbackFormatDecimal,
   formatInt as fallbackFormatInt,
-  getSegmentedButtonClass,
 } from "@/components/reporting/reportingDetailUtils.js";
+import { SegmentedControl } from "@/components/reporting/shared/SegmentedControl.jsx";
 import { sortRows } from "@/components/reporting/sortRows.js";
 import { ReportStaffDetailPanel } from "@/components/reporting/ReportStaffDetailPanel.jsx";
 import {
@@ -579,24 +579,15 @@ export function ReportStaffView({
           ))}
         </select>
 
-        <div className="flex items-center gap-1 rounded-full bg-[color:var(--ds-surface-muted)] px-1 py-1" role="group" aria-label="Chế độ xem theo nhân viên hoặc doanh nghiệp">
-          <button
-            type="button"
-            aria-pressed={by === "staff"}
-            onClick={() => onByChange?.("staff")}
-            className={getSegmentedButtonClass(by === "staff")}
-          >
-            Theo nhân viên
-          </button>
-          <button
-            type="button"
-            aria-pressed={by === "company"}
-            onClick={() => onByChange?.("company")}
-            className={getSegmentedButtonClass(by === "company")}
-          >
-            Theo doanh nghiệp
-          </button>
-        </div>
+        <SegmentedControl
+          label="Chế độ xem theo nhân viên hoặc doanh nghiệp"
+          value={by}
+          onChange={(next) => onByChange?.(next)}
+          options={[
+            { value: "staff", label: "Theo nhân viên" },
+            { value: "company", label: "Theo doanh nghiệp" },
+          ]}
+        />
 
         <div className="ml-auto flex items-center gap-2">
           <button

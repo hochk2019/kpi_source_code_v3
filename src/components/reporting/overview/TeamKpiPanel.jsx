@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 
 import { RankedList } from "@/components/reporting/overview/RankedList.jsx";
+import { SegmentedControl } from "@/components/reporting/shared/SegmentedControl.jsx";
 
 // TeamKpiPanel — bảng "Điểm KPI theo tổ đội" (spec ui-refresh-2026 task 2.4):
 // xếp tổ theo điểm KPI giảm dần, thanh bar tỷ lệ; tooltip cho biết điểm KPI,
@@ -156,29 +157,15 @@ export function TeamKpiPanel({ teamList = [], onSelectTeam, viewMode = "rank", o
         <h2 className="text-sm font-semibold text-[color:var(--ds-text-primary)]" style={{ fontFamily: "var(--font-display)" }}>
           Điểm KPI theo tổ đội
         </h2>
-        <div role="group" aria-label="Kiểu hiển thị" className="flex rounded-[6px] border border-[color:var(--ds-border-subtle)] p-0.5">
-          {[
-            { key: "rank", label: "Xếp hạng" },
-            { key: "share", label: "Tỷ trọng" },
-          ].map((option) => {
-            const active = viewMode === option.key;
-            return (
-              <button
-                key={option.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onViewModeChange && onViewModeChange(option.key)}
-                className={`min-h-[24px] rounded-[5px] px-2 text-xs font-medium ${
-                  active
-                    ? "bg-[color:var(--ds-accent)] text-[color:var(--ds-text-inverse)]"
-                    : "text-[color:var(--ds-text-secondary)] hover:bg-[color:var(--ds-surface-muted)]"
-                }`}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          label="Kiểu hiển thị"
+          value={viewMode}
+          onChange={(next) => onViewModeChange && onViewModeChange(next)}
+          options={[
+            { value: "rank", label: "Xếp hạng" },
+            { value: "share", label: "Tỷ trọng" },
+          ]}
+        />
       </div>
       {viewMode === "share" ? (
         <TeamShareView rows={rows} totalKpi={totalKpi} onSelectTeam={onSelectTeam} />

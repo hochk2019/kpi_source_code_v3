@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 
 import { RankedList } from "@/components/reporting/overview/RankedList.jsx";
+import { SegmentedControl } from "@/components/reporting/shared/SegmentedControl.jsx";
 import { rankStaff } from "@/components/reporting/overview/overviewMath.js";
 
 // LeadingStaffPanel — bảng "Nhân viên dẫn đầu" (spec ui-refresh-2026 task 2.4):
@@ -75,29 +76,15 @@ export function LeadingStaffPanel({ staffList = [], metric = "kpi", onMetricChan
           Nhân viên dẫn đầu
         </h2>
         <div className="flex items-center gap-2">
-          <div role="group" aria-label="Chỉ số xếp hạng" className="flex rounded-[6px] border border-[color:var(--ds-border-subtle)] p-0.5">
-            {[
-              { key: "kpi", label: "Điểm KPI" },
-              { key: "decls", label: "Tờ khai" },
-            ].map((option) => {
-              const active = metric === option.key;
-              return (
-                <button
-                  key={option.key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onMetricChange && onMetricChange(option.key)}
-                  className={`min-h-[24px] rounded-[5px] px-2 text-xs font-medium ${
-                    active
-                      ? "bg-[color:var(--ds-accent)] text-[color:var(--ds-text-inverse)]"
-                      : "text-[color:var(--ds-text-secondary)] hover:bg-[color:var(--ds-surface-muted)]"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            label="Chỉ số xếp hạng"
+            value={metric}
+            onChange={(next) => onMetricChange && onMetricChange(next)}
+            options={[
+              { value: "kpi", label: "Điểm KPI" },
+              { value: "decls", label: "Tờ khai" },
+            ]}
+          />
           <select
             aria-label="Số người hiển thị"
             value={count === "all" ? "all" : String(count)}

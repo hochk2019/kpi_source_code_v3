@@ -165,7 +165,7 @@ Difficulty: low, but easy to forget a field: tick each bullet of 3.6 in `progres
 
 ## Group B: shared controls, URL, links
 
-### [ ] B1 Tabs, segmented control, one tooltip (R1)
+### [x] B1 Tabs, segmented control, one tooltip (R1)
 
 Files: new `src/components/reporting/shared/SegmentedControl.jsx`, `ReportTooltip.jsx`; edit
 `ReportViewTabs.jsx`, `overview/TrendChart.jsx`, `overview/TeamKpiPanel.jsx`,

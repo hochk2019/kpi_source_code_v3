@@ -1,6 +1,6 @@
 import React, { useId } from "react";
 
-import { ChartTooltipBox } from "@/components/reporting/overview/ChartTooltip.jsx";
+import { ReportTooltipBox } from "@/components/reporting/shared/ReportTooltip.jsx";
 
 // RankedList — danh sách xếp hạng dùng chung cho view Tổng quan (spec ui-refresh-2026 task 2.4, design 5):
 // mỗi dòng gồm số thứ hạng, tên (+ phụ đề tuỳ chọn), giá trị căn phải (tabular numerals)
@@ -57,7 +57,7 @@ function RankedRow({ row, index, maxValue, onSelect, renderTooltip }) {
           id={tooltipId}
           className="pointer-events-none absolute left-6 top-full z-30 mt-1 hidden group-hover:block group-focus-within:block motion-safe:transition-opacity"
         >
-          <ChartTooltipBox title={tooltip.title} lines={tooltip.lines} />
+          <ReportTooltipBox title={tooltip.title} lines={tooltip.lines} />
         </span>
       ) : null}
     </>

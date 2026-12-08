@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import { ChartTooltip } from "@/components/reporting/overview/ChartTooltip.jsx";
+import { ReportTooltip } from "@/components/reporting/shared/ReportTooltip.jsx";
+import { SegmentedControl } from "@/components/reporting/shared/SegmentedControl.jsx";
 import { buildTrendChartRows, buildTrendTooltipLines, formatTrendValue } from "@/components/reporting/overview/overviewMath.js";
 
 const METRIC_LABEL = { kpi: "điểm KPI", decls: "tờ khai" };
@@ -53,27 +54,27 @@ export function TrendChart({ data = [] }) {
   }
 
   const ariaLabel = `Xu hướng ${METRIC_LABEL[metric]} 6 tháng gần đây, có so sánh cùng kỳ năm trước`;
-  const toggleBase = "rounded px-3 py-1 text-xs font-semibold border transition-colors";
-  const toggleActive = "bg-[color:var(--ds-accent)] text-[color:var(--ds-on-accent)] border-[color:var(--ds-accent)]";
-  const toggleInactive = "bg-transparent text-[color:var(--ds-text-secondary)] border-[color:var(--ds-border-subtle)] hover:bg-[color:var(--ds-surface-muted)]";
+  const tableToggleClass =
+    "rounded-[6px] border border-[color:var(--ds-border-subtle)] px-3 py-1 text-xs font-medium text-[color:var(--ds-text-secondary)] transition-colors hover:bg-[color:var(--ds-surface-muted)]";
 
   return (
     <section className="rounded-[var(--ds-radius-lg,10px)] border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold text-[color:var(--ds-text-primary)]">Xu hướng 6 tháng</h3>
         <div className="flex items-center gap-2">
-          <div className="flex gap-1" role="group" aria-label="Chỉ số biểu đồ">
-            <button type="button" aria-pressed={metric === "kpi"} onClick={() => setMetric("kpi")} className={`${toggleBase} ${metric === "kpi" ? toggleActive : toggleInactive}`}>
-              Điểm KPI
-            </button>
-            <button type="button" aria-pressed={metric === "decls"} onClick={() => setMetric("decls")} className={`${toggleBase} ${metric === "decls" ? toggleActive : toggleInactive}`}>
-              Tờ khai
-            </button>
-          </div>
+          <SegmentedControl
+            label="Chỉ số biểu đồ"
+            value={metric}
+            onChange={setMetric}
+            options={[
+              { value: "kpi", label: "Điểm KPI" },
+              { value: "decls", label: "Tờ khai" },
+            ]}
+          />
           <button
             type="button"
             onClick={() => setViewMode(viewMode === "chart" ? "table" : "chart")}
-            className={`${toggleBase} ${toggleInactive}`}
+            className={tableToggleClass}
           >
             {viewMode === "chart" ? "Xem dạng bảng" : "Xem biểu đồ"}
           </button>
@@ -112,7 +113,7 @@ export function TrendChart({ data = [] }) {
               <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--ds-text-muted)" }} width={48} />
               <Tooltip
                 cursor={{ stroke: "var(--ds-border-strong)" }}
-                content={<ChartTooltip buildContent={(row) => buildTrendTooltipLines(row, metric)} />}
+                content={<ReportTooltip buildContent={(row) => buildTrendTooltipLines(row, metric)} />}
               />
               <Area
                 type="monotone"

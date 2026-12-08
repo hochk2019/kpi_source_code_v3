@@ -13,8 +13,9 @@ import {
   DETAIL_PAGE_SIZE_OPTIONS,
   formatDecimal as fallbackFormatDecimal,
   formatInt as fallbackFormatInt,
-  getSegmentedButtonClass,
 } from "@/components/reporting/reportingDetailUtils.js";
+import { ReportTooltip } from "@/components/reporting/shared/ReportTooltip.jsx";
+import { SegmentedControl } from "@/components/reporting/shared/SegmentedControl.jsx";
 import { sortRows } from "@/components/reporting/sortRows.js";
 import { buildTeamMiniTrend, buildTeamRows } from "@/components/reporting/teamsViewModel.js";
 
@@ -89,7 +90,17 @@ function TeamMiniTrend({ rows, from, to }) {
           <XAxis dataKey="label" tick={{ fontSize: 10 }} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={48} />
           <Tooltip
-            formatter={(value, name) => [value, name === "kpi" ? "Điểm KPI" : "Tờ khai"]}
+            content={
+              <ReportTooltip
+                buildContent={(point) => ({
+                  title: point?.label ?? "",
+                  lines: [
+                    { key: "kpi", text: `Điểm KPI: ${new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Number(point?.kpi) || 0)}` },
+                    { key: "decls", text: `Tờ khai: ${new Intl.NumberFormat("vi-VN").format(Number(point?.decls) || 0)}` },
+                  ],
+                })}
+              />
+            }
           />
           <Line type="monotone" dataKey="kpi" stroke="var(--ds-chart-1, var(--ds-accent))" strokeWidth={2} dot={false} />
         </LineChart>
@@ -528,14 +539,15 @@ export function ReportTeamsView({
           />
         </div>
 
-        <div className="flex items-center gap-1 rounded-full bg-[color:var(--ds-surface-muted)] px-1 py-1" role="group" aria-label="Xem dạng">
-          <button type="button" onClick={() => onDisplayModeChange?.("table")} className={getSegmentedButtonClass(displayMode === "table")}>
-            Bảng
-          </button>
-          <button type="button" onClick={() => onDisplayModeChange?.("chart")} className={getSegmentedButtonClass(displayMode === "chart")}>
-            Biểu đồ
-          </button>
-        </div>
+        <SegmentedControl
+          label="Xem dạng"
+          value={displayMode}
+          onChange={(next) => onDisplayModeChange?.(next)}
+          options={[
+            { value: "table", label: "Bảng" },
+            { value: "chart", label: "Biểu đồ" },
+          ]}
+        />
 
         <div className="ml-auto flex items-center gap-2">
           <span className="hidden text-[11px] text-[color:var(--ds-text-muted)] md:inline">Ctrl+P để in nhanh</span>

@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { ChartTooltipBox } from "@/components/reporting/overview/ChartTooltip.jsx";
+import { ReportTooltipBox } from "@/components/reporting/shared/ReportTooltip.jsx";
 
 // DeclCompositionPanel — "Cơ cấu tờ khai" (spec ui-refresh-2026 task 2.5, design 4.1):
 // một thanh xếp chồng nhập/xuất với legend + số lượng; bên dưới 5 loại hình
@@ -37,7 +37,7 @@ function CompositionRow({ code, decls, total, index }) {
         role="tooltip"
         className="pointer-events-none absolute left-6 top-full z-30 mt-1 hidden group-hover:block group-focus-within:block"
       >
-        <ChartTooltipBox
+        <ReportTooltipBox
           title={`Loại hình ${code}`}
           lines={[
             { key: "decls", text: `Tờ khai: ${intFormat.format(decls)}` },
