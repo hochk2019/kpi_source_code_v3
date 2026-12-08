@@ -1,10 +1,11 @@
 ## Handoff report-page-upgrade (dang chay)
 
-- Done: C3 (cng-uewx.12) overview/insights.js (buildInsights: seven rules, max five, texts character for character from design 6.3) and overview/InsightsPanel.jsx (tone dot, remark is a button when it has a target); ReportOverviewView renders the block in the narrow column of row 2.
-- Verify: reportInsights (14 incl. thresholds 4.9/5.0, 9.9/10.0, -9.9/-10.0, 14.9/15.0 and table rows 1-4) + reportInsightsPanel 4 + reportOverviewView + overviewCompanies + reportViewer + reportViewer.views = 89 PASS; pnpm lint 0 errors (26 baseline); typecheck:frontend clean. Screenshot overview-light.png opened: block 'Nhận định trong kỳ' beside 'Điểm KPI theo tổ đội' with three remarks (16 nhân viên chưa có tờ khai, 93 doanh nghiệp mới, Vũ Đức Thắng dẫn đầu); 0 console errors, 0 failed requests.
+- Done: C4 (cng-uewx.13) overview/volumeModel.js (buildDailyVolume 92 ngay, average ngay lam viec, peak; buildWeekdayVolume 7 thu) va overview/DailyVolumeChart.jsx (hai segmented control, Xem dang bang, cot cuoi tuan mau khac, duong trung binh dut net, click cot mo to khai ngay do); ReportOverviewView hang 3: bieu do trai 2fr + Co cau phai 1fr.
+- Verify: reportVolumeModel 10 + reportDailyVolumeChart 7 = 17 PASS; lint 0 errors (26 baseline); typecheck:frontend clean. Probe trinh duyet: hai bien mau dung trong ca hai che do; --ds-chart-1 vs --ds-chart-5 phan biet o ca 3 giao dien. Anh volume-day-light / volume-weekday-dark / volume-day-high-contrast da mo: nhan trung binh 17,5, dinh 119 ngay 25/11, nhan le 12,5/29,5/0,3, cot cuoi tuan xanh la o tuong phan cao; 0 loi console.
 - Risk: thap
-- Decision: Clicking a remark only switches the view for now (sort=decls:asc and new=1 of the targets are applied by D2/D3 when those views read them). Empty state sentence 'Chưa có nhận định nổi bật trong kỳ.' chosen by me (spec has none). The existing test of the 'Doanh nghiệp' strip cell was scoped to the strip because the new remarks add buttons with the word 'doanh nghiệp'.
-- Next: C4 'Khối lượng theo ngày' as a column chart.
+- Decision: probe dau bao entries 0 la do doc sai tang response ({ok, data}); du lieu daily co san, khong can sua server. Nhan che do theo thu theo mockup: nguyen khi tron, mot so thap phan khi le.
+- Next: C5 Motion (R9).
+
 
 ## Handoff 2026-12-08 (dem) — Spec report-page-upgrade DA DUOC LAN DUYET (ban xem truoc 3)
 

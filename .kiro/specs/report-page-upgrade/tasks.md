@@ -313,7 +313,7 @@ Done when: tests green.
 Verify: `pnpm exec vitest run tests/reportInsights.test.js tests/reportInsightsPanel.test.jsx --maxWorkers=2`; `pnpm lint`.
 Difficulty: low. Texts must match the table character for character.
 
-### [ ] C4 "Khối lượng theo ngày" as a column chart (R3.7)
+### [x] C4 "Khối lượng theo ngày" as a column chart (R3.7)
 
 Files: new `overview/volumeModel.js`, `overview/DailyVolumeChart.jsx`,
 `tests/reportVolumeModel.test.js`, `tests/reportDailyVolumeChart.test.jsx`; edit

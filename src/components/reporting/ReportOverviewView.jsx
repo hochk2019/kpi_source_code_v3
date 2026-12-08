@@ -11,6 +11,7 @@ import { TodoPanel } from "@/components/reporting/overview/TodoPanel.jsx";
 import { buildStripCells, previousPeriodSuffix } from "@/components/reporting/overview/overviewMath.js";
 import { InsightsPanel } from "@/components/reporting/overview/InsightsPanel.jsx";
 import { buildInsights } from "@/components/reporting/overview/insights.js";
+import { DailyVolumeChart } from "@/components/reporting/overview/DailyVolumeChart.jsx";
 
 // "trong kỳ 01/11 đến 30/11/2026" (L8); thiếu ngày thì chỉ "trong kỳ".
 function formatCompanyCaption(from, to) {
@@ -136,6 +137,9 @@ export function ReportOverviewView({
       </div>
 
       <div className={ROW}>
+        <div className={LEFT}>
+          <DailyVolumeChart daily={report?.daily || []} />
+        </div>
         <div className={RIGHT}>
           <DeclCompositionPanel
             importCount={companyData.importCount}
