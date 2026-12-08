@@ -239,7 +239,8 @@ describe('Migration SQL Content', () => {
         m.name !== 'declaration_license_reconcile' &&
         m.name !== 'kpi_rule_timeline' &&
         m.name !== 'team_roster_periods' &&
-        m.name !== 'declarations_page',
+        m.name !== 'declarations_page' &&
+        m.name !== 'vn_fold',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');
@@ -268,5 +269,48 @@ describe('Migration SQL Content', () => {
     expect(mst.up).toContain('idx_mst_assignments_tax_code');
     expect(mst.up).toContain('idx_mst_assignments_status');
     expect(mst.up).toContain('idx_mst_assignments_valid_during');
+  });
+});
+
+describe('Migration 023: vn_fold Vietnamese accent folding (T15)', () => {
+  it('creates the immutable vn_fold function and uses it for the name comparison', () => {
+    const m = allMigrations.find((m) => m.version === 23)!;
+    expect(m).toBeDefined();
+    expect(m.up).toContain('CREATE OR REPLACE FUNCTION vn_fold(input TEXT)');
+    expect(m.up).toContain('IMMUTABLE');
+    // the view's match branch must compare folded names on BOTH sides
+    expect(m.up).toContain('WHEN vn_fold(assignee) = vn_fold(owner) THEN');
+    expect(m.up).not.toContain('lower(btrim(assignee)) = lower(btrim(owner))');
+    // down restores the 022 comparison so a rollback is exact
+    expect(m.down).toContain('lower(btrim(assignee)) = lower(btrim(owner))');
+    expect(m.down).toContain('DROP FUNCTION IF EXISTS vn_fold(TEXT)');
+  });
+
+  it('the vietnamese letter mapping has 67 aligned characters matching the JS fold()', async () => {
+    const { fold } = await import('../../packages/domain/src/operatorRules.js');
+    const m = allMigrations.find((m) => m.version === 23)!;
+    const strings = [...m.up.matchAll(/'([^']*)'/g)].map((x) => x[1]);
+    const from = strings.find((s) => s.includes('à') && s.includes('đ'))!;
+    const to = strings.find((s) => /^[aeiouyd]+$/.test(s) && s.length > 60)!;
+    expect(from).toBeDefined();
+    expect(to).toBeDefined();
+    const fromChars = [...from];
+    const toChars = [...to];
+    expect(fromChars.length).toBe(67);
+    expect(toChars.length).toBe(67);
+    // simulate the SQL translate() for every mapped character and compare with the JS fold
+    const map = new Map(fromChars.map((c, i) => [c, toChars[i]]));
+    for (const [src, base] of map) {
+      const simulated = map.get(src)!;
+      expect(simulated, 'mapping of ' + src).toBe(base);
+      expect(fold(src).toLowerCase(), 'fold(' + src + ')').toBe(base);
+      expect(fold(src.toUpperCase()).toLowerCase(), 'fold(' + src.toUpperCase() + ')').toBe(base);
+    }
+    // every vowel group must cover the five tone marks plus the plain letter
+    for (const vowel of ['a', 'e', 'i', 'o', 'u', 'y']) {
+      const count = [...map.values()].filter((v) => v === vowel).length;
+      expect(count, 'group ' + vowel).toBeGreaterThanOrEqual(5);
+    }
+    expect(map.get('đ')).toBe('d');
   });
 });

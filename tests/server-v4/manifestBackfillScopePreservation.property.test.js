@@ -324,12 +324,30 @@ describe('Property 4: Manifest backfill bảo toàn scope', () => {
         }
 
         // (5) No destructive DDL — never drop/recreate a target table, and no
-        //     out-of-scope table name ever appears in the query log.
+        //     out-of-scope table is ever referenced AS A TABLE. Extract table
+        //     references from table positions only: a plain string search for
+        //     `"name"` false-positives when an out-of-scope table happens to
+        //     share its name with a column of an allowlisted table, because
+        //     columns are double-quoted in INSERT/SELECT exactly like tables
+        //     (this was the seed-dependent flake in this property).
         const sqlText = pgPool._queryLog.map((q) => q.sql).join('\n');
         expect(sqlText).not.toMatch(/DROP TABLE/i);
+        const tableRefs = new Set();
+        for (const q of pgPool._queryLog) {
+          for (const m of q.sql.matchAll(
+            /(?:INSERT\s+INTO|FROM|CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?|DELETE\s+FROM)\s+"([^"]+)"/gi,
+          )) {
+            tableRefs.add(m[1]);
+          }
+        }
+        // Sanity: the extraction must actually see every allowlisted
+        // destination table, so a silent extraction miss fails loudly here
+        // instead of silently passing the real invariant below.
+        for (const name of allowNames) {
+          expect(tableRefs.has(name)).toBe(true);
+        }
         for (const name of outOfScopeNames) {
-          if (allowNames.has(name)) continue;
-          expect(sqlText).not.toContain(`"${name}"`);
+          expect(tableRefs.has(name)).toBe(false);
         }
 
         // (6) Idempotent re-run: destination row counts stay identical.

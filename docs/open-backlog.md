@@ -168,8 +168,8 @@ Current highest-priority ready items:
 - `cng-cx71` - loi shell cu (ngoai spec): tai khoan nhan vien bi 403 GET /api/v4/auth/accounts kem console error (Lan 2026-12-07: gom vao viec don shell sau)
 - `cng-mun3` - doc lai /imports/alerts va /reporting/view theo ky sau khi bui lang (follow-up cua spec declarations-page-upgrade)
 - `cng-vz4r` - toc do Bao cao KPI: mo trang goi /api/v4/reporting/view 7 lan lien tiep
-- `cng-ujs6` - goi y chu may: view SQL khong fold dau tieng Viet nhu luat JS (T15, phat hien khi nghiem thu ecus-operator-attribution; can Lan chon huong thong nhat)
-- `cng-nzkl` - test manifestBackfillScopePreservation chap chon trong hook pre-commit (chay rieng thi PASS)
+
+Da xong va dong (2026-12-08, khong con trong ready): cng-ujs6 (migration 023 them vn_fold vao SQL, view so vn_fold ca 2 ve — bang chung 49/49 + 389/389 + 15/15); cng-nzkl (test chap chon da sua, 0 loi / 40 lan chay).
 
 ## Frontend Modernization Shell/State
 

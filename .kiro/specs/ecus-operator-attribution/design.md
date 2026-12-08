@@ -174,10 +174,11 @@ drift apart; and the owner lookup is a plain `LEFT JOIN` on the period range ins
 correlated subquery — the A0 performance measurement showed the correlated form cannot be
 flattened by the planner and cost 3 to 54 seconds per page request on 100,000 rows, while the
 join form (identical rows, because the overlap trigger guarantees at most one matching period)
-stays under half a second. One deliberate difference remains: the pure `samePerson` folds
-Vietnamese accents while SQL compares `lower(btrim(...))` only; a case-only or accent-only
-difference can yield `mismatch` in SQL where the pure rule yields `match`, which is the
-safe direction (a human reviews).
+stays under half a second. Accent folding is the same on both sides: migration 023 adds the
+immutable SQL function `vn_fold(text)` mirroring the pure `fold()` (precomposed Vietnamese
+letters mapped with `translate`, NFD combining marks stripped, đ→d, whitespace collapsed), and
+the view compares `vn_fold(assignee) = vn_fold(owner)` so a case-only or accent-only difference
+yields `match` in SQL exactly like the pure rule.
 
 `mst_operator_modes` marks an MST as split mode (Lan's decision L9): every declaration of
 that MST is credited to the resolved operator instead of the period assignee. Its rows are

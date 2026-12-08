@@ -375,7 +375,7 @@ light and dark, into `.tmp/ecus-operators/before/`.
       MST period; print the counts (equal to phase `a`).
   - Done when: only PASS; counts equal; output pasted into `progress.md`.
 
-- [ ] **E2 Browser acceptance** (R7.2). Difficulty MEDIUM.
+- [x] **E2 Browser acceptance** (R7.2). Difficulty MEDIUM. DONE 2026-12-08 boi nguoi nghiem thu doc lap: 18/18 PASS (.tmp/accept-e2-run3.txt), measure-shell 32/32 0 FAIL, 11 anh da xem tung anh; 2 loi nho phat hien da sua kem test hoi quy (nut Xu ly lech cho to da chot; nhan theme high-contrast).
   - Files: create `.cutover/accept-ecus-operators-ui.mjs` (copy
     `.cutover/accept-mst-periods-ui.mjs`; 1 worker; port 4180).
   - Checks (after phases `a` and `b` of E1):
@@ -400,7 +400,7 @@ light and dark, into `.tmp/ecus-operators/before/`.
     FAIL; the UI skill review (section 11) run on the files of group D, findings fixed; output
     pasted into `progress.md`.
 
-- [ ] **E3 Final gates and bookkeeping.** Difficulty LOW.
+- [x] **E3 Final gates and bookkeeping.** Difficulty LOW. DONE 2026-12-08 boi nguoi nghiem thu doc lap: test:safe:all 636/636 file 6333 xanh 0 fail; lint 0 loi; 2 typecheck sach; build:safe PASS; E1 chay lai 2 lan 51/51; them nghiem thu ECUS that chi-doc tren DB nhap theo yeu cau cua Lan (25 to MST 2300861878 ve dung Ha 14/Hanh 11, 0 sai). Epic cng-ubvz dong; follow-up cng-ujs6 (T15 — Lan da duyet phuong an bo dau trong SQL), cng-nzkl (test chap chon). Commit cuc bo e0a501e, chua push.
   - Steps:
     1. `pnpm test:safe:all`; `pnpm lint`; `pnpm run typecheck:frontend`;
        `pnpm run typecheck:server-v4`; `pnpm run build:safe`; E1 all phases; E2.
