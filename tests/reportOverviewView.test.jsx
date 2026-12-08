@@ -204,31 +204,18 @@ describe("ReportOverviewView — task 2.5 company insights composition", () => {
 });
 
 describe("ReportOverviewView — task 2.6 Việc cần xử lý", () => {
-  it("renders todo rows with counts and navigates on link click", () => {
-    const onTodoNavigate = vi.fn();
+  it("renders todo rows with counts and real links to the filtered pages (report-page-upgrade B3)", () => {
     const rows = [
-      { id: "unassigned-staff", count: 12, tone: "amber", text: "Tờ khai chưa gán nhân viên", linkLabel: "Gán nhân viên", target: { tab: "import", focus: "missing-staff" } },
-      { id: "pending-adjustments", count: 2, tone: "blue", text: "Phiếu cộng trừ chờ duyệt", linkLabel: "Xem điểm cộng trừ", target: { reportView: "adjustments" } },
+      { id: "unassigned-staff", count: 12, tone: "amber", text: "Tờ khai chưa gán nhân viên", linkLabel: "Gán nhân viên", href: "?tab=import&importTab=list&range=custom&from=2026-02-01&to=2026-02-28&flags=noStaff" },
+      { id: "pending-adjustments", count: 2, tone: "blue", text: "Phiếu cộng trừ chờ duyệt", linkLabel: "Duyệt phiếu", href: "?tab=adjustments" },
     ];
-    render(
-      <ReportOverviewView
-        report={buildReport()}
-        from="2026-02-01"
-        to="2026-02-28"
-        todoRows={rows}
-        onTodoNavigate={onTodoNavigate}
-      />,
-    );
+    render(<ReportOverviewView report={buildReport()} from="2026-02-01" to="2026-02-28" todoRows={rows} />);
 
     expect(screen.getByTestId("todo-row-unassigned-staff")).toBeTruthy();
     expect(screen.getByTestId("todo-row-pending-adjustments")).toBeTruthy();
     expect(screen.getByText("Tờ khai chưa gán nhân viên")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Gán nhân viên" }));
-    expect(onTodoNavigate).toHaveBeenCalledWith({ tab: "import", focus: "missing-staff" });
-
-    fireEvent.click(screen.getByRole("button", { name: "Xem điểm cộng trừ" }));
-    expect(onTodoNavigate).toHaveBeenCalledWith({ reportView: "adjustments" });
+    expect(screen.getByRole("link", { name: "Gán nhân viên" }).getAttribute("href")).toBe(rows[0].href);
+    expect(screen.getByRole("link", { name: "Duyệt phiếu" }).getAttribute("href")).toBe("?tab=adjustments");
   });
 
   it("shows the empty state when there are no rows", () => {
@@ -238,14 +225,14 @@ describe("ReportOverviewView — task 2.6 Việc cần xử lý", () => {
     expect(screen.getByText("Không có việc tồn")).toBeTruthy();
   });
 
-  it("renders informational rows without a link when target is null (guest)", () => {
+  it("renders informational rows without a link when href is null (guest)", () => {
     const rows = [
-      { id: "unassigned-team", count: 5, tone: "amber", text: "Tờ khai chưa gán tổ đội", linkLabel: null, target: null },
+      { id: "unassigned-team", count: 5, tone: "amber", text: "Tờ khai chưa gán tổ đội", linkLabel: null, href: null },
     ];
     render(
       <ReportOverviewView report={buildReport()} from="2026-02-01" to="2026-02-28" todoRows={rows} />,
     );
     expect(screen.getByText("Tờ khai chưa gán tổ đội")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Gán tổ đội" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Gán tổ đội" })).toBeNull();
   });
 });

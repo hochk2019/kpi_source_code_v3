@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import {
+  adjustmentsHref,
+  declarationsHref,
+  mstHref,
+  rulesHref,
+} from "../src/components/reporting/shared/reportLinks.js";
+
+const BASE = "?tab=import&importTab=list&range=custom&from=2026-11-01&to=2026-11-30";
+
+describe("declarationsHref — design mục 7", () => {
+  it("dòng 1: chỉ kỳ", () => {
+    expect(declarationsHref({ from: "2026-11-01", to: "2026-11-30" })).toBe(BASE);
+  });
+
+  it("dòng 2: kèm bộ lọc flags", () => {
+    expect(declarationsHref({ from: "2026-11-01", to: "2026-11-30", flags: "noStaff" })).toBe(`${BASE}&flags=noStaff`);
+  });
+
+  it("dòng 3: kèm tên nhân viên được mã hóa", () => {
+    expect(declarationsHref({ from: "2026-11-01", to: "2026-11-30", staff: "Vũ Đức Thắng" })).toBe(
+      `${BASE}&staff=V%C5%A9+%C4%90%E1%BB%A9c+Th%E1%BA%AFng`,
+    );
+  });
+
+  it("dòng 4: không có kỳ thì bỏ range, from, to", () => {
+    expect(declarationsHref({ q: "2300861878" })).toBe("?tab=import&importTab=list&q=2300861878");
+  });
+
+  it("team, q và giá trị rỗng", () => {
+    expect(declarationsHref({ from: "2026-11-01", to: "2026-11-30", team: "Tổ 1", q: "", flags: "" })).toBe(
+      `${BASE}&team=T%E1%BB%95+1`,
+    );
+  });
+
+  it("thiếu một đầu của kỳ thì bỏ cả ba tham số kỳ", () => {
+    expect(declarationsHref({ from: "2026-11-01" })).toBe("?tab=import&importTab=list");
+  });
+});
+
+describe("mstHref / adjustmentsHref / rulesHref", () => {
+  it("dòng 5: mstHref", () => {
+    expect(mstHref({ q: "2300861878" })).toBe("?tab=mst-hq&q=2300861878");
+    expect(mstHref()).toBe("?tab=mst-hq");
+  });
+
+  it("các trang khác", () => {
+    expect(adjustmentsHref()).toBe("?tab=adjustments");
+    expect(rulesHref()).toBe("?tab=rules");
+  });
+});

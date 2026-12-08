@@ -28,7 +28,7 @@ import useReportViewerActions from "@/components/reporting/useReportViewerAction
 import useReportViewerPreferences from "@/components/reporting/useReportViewerPreferences.js";
 import useReportViewerReadModel from "@/components/reporting/useReportViewerReadModel.js";
 import useReportViewerTemplates from "@/components/reporting/useReportViewerTemplates.js";
-import { SectionHeader, SectionSurface } from "@/components/designSystem/shellPrimitives.tsx";
+import { SectionSurface } from "@/components/designSystem/shellPrimitives.tsx";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { FilterBar } from "@/components/designSystem/primitives";
 import { ReportViewerExportMenu } from "@/components/reporting/ReportViewerExportMenu";
@@ -36,6 +36,10 @@ import { ReportViewTabs } from "@/components/reporting/ReportViewTabs.jsx";
 import { resolveReportView, readReportViewParam, writeReportViewParam, writeQueryParam } from "@/components/reporting/reportViews.js";
 import { writeReportUrlState } from "@/components/reporting/reportUrlState.js";
 import { ReportCopyLinkButton } from "@/components/reporting/ReportCopyLinkButton.jsx";
+import { ReportFreshLine } from "@/components/reporting/ReportFreshLine.jsx";
+import { useEcusSyncedAt } from "@/components/reporting/useEcusSyncedAt.js";
+import { ScoringInfo } from "@/components/reporting/ScoringInfo.jsx";
+import { declarationsHref } from "@/components/reporting/shared/reportLinks.js";
 import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
 import { ReportTeamsView } from "@/components/reporting/ReportTeamsView.jsx";
 import { leadNamesByTeam } from "@/components/team-roster/model/rosterView.js";
@@ -67,8 +71,7 @@ import {
   writeAdjustmentsParams,
 } from "@/components/reporting/adjustmentsViewModel.js";
 import { buildTodoRows } from "@/components/reporting/overview/todoRows.js";
-import { emitCommand } from "@/lib/commandBus.js";
-import { fetchWithAuth } from "@/auth/localAuth.js";
+import { useTodoCounts } from "@/components/reporting/useTodoCounts.js";
 
 const ExportAuditReportEmbedded = React.lazy(() => import("@/components/ExportAuditReport"));
 
@@ -511,64 +514,28 @@ export default function ReportViewer({
   // `report.companyInsights` luôn có trong view model (empty shape khi chưa tải).
   const companyInsights = (report as unknown as Record<string, unknown>).companyInsights ?? null;
 
-  // Task 2.6 — "Việc cần xử lý": khách (chưa đăng nhập hoặc tài khoản guest) chỉ xem,
-  // không được thao tác; chỉ người dùng đăng nhập thật mới thấy link hành động và
-  // mới tải tóm tắt cảnh báo (tránh request chắc chắn không cần thiết).
+  // "Việc cần xử lý" (spec report-page-upgrade design 6.5): khách (chưa đăng nhập hoặc tài khoản guest)
+  // chỉ xem, không có liên kết hành động. Bốn số lấy từ dải số của trang Tờ khai cho đúng kỳ đang xem,
+  // nên bấm sang trang đó thấy đúng con số này; lỗi thì dùng số dự phòng của báo cáo.
   const canAct = !!currentUser?.username && currentUser.username !== "guest";
-  const [outstandingAlerts, setOutstandingAlerts] = useState(0);
-
-  useEffect(() => {
-    if (!canAct) {
-      setOutstandingAlerts(0);
-      return undefined;
-    }
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const response = await fetchWithAuth("/api/v4/declarations/imports/alerts", {
-          cache: "no-store",
-          credentials: "include",
-          signal: controller.signal,
-        });
-        if (!response.ok) return;
-        const payload = await response.json().catch(() => null);
-        const summary = payload?.summary || payload?.data?.summary || payload?.data || {};
-        const outstanding = Number(summary?.outstanding);
-        setOutstandingAlerts(Number.isFinite(outstanding) && outstanding > 0 ? Math.floor(outstanding) : 0);
-      } catch {
-        // Lỗi mạnh/abort: giữ nguyên 0, panel chỉ là chỉ số phụ.
-      }
-    })();
-    return () => controller.abort();
-  }, [canAct]);
+  const todoCounts = useTodoCounts({ from, to });
+  const ecusSyncedAt = useEcusSyncedAt({ enabled: canAct });
 
   const todoRows = useMemo(() => {
-    const counts = (report as unknown as Record<string, unknown>).assignmentCounts as
+    const assignment = (report as unknown as Record<string, unknown>).assignmentCounts as
       | { missingStaff?: number; missingTeam?: number }
       | undefined;
     const adjustmentsInfo = (report as unknown as Record<string, unknown>).adjustments as
       | { pendingCount?: number }
       | undefined;
     return buildTodoRows({
-      unassignedStaff: counts?.missingStaff || 0,
-      unassignedTeam: counts?.missingTeam || 0,
-      unreviewedAlerts: outstandingAlerts,
+      counts: todoCounts ?? { noStaff: assignment?.missingStaff || 0, noTeam: assignment?.missingTeam || 0 },
       pendingAdjustments: adjustmentsInfo?.pendingCount || 0,
+      from,
+      to,
       can: { assign: canAct, reviewAlerts: canAct, reviewAdjustments: canAct },
     });
-  }, [report, outstandingAlerts, canAct]);
-
-  const handleTodoNavigate = (target) => {
-    if (!target || typeof target !== "object") return;
-    if (typeof target.reportView === "string") {
-      handleReportViewChange(target.reportView);
-      return;
-    }
-    if (typeof target.tab === "string") {
-      emitCommand("navigate:tab", { tab: target.tab, focus: target.focus || null });
-    }
-  };
-
+  }, [report, todoCounts, canAct, from, to]);
 
   useEffect(() => {
     setRuleCollection(loadRuleSets());
@@ -833,7 +800,10 @@ export default function ReportViewer({
     summary,
   });
 
-  const excludeCodes = report.rules?.licenseExcludedSummary || t('report.status.none');
+  const excludedLicenseCodes = String(report.rules?.licenseExcludedSummary || '')
+    .split(',')
+    .map((code) => code.trim())
+    .filter((code) => code && code !== '—');
 
   const ruleApply = (report.rules as unknown as Record<string, unknown>)?.ruleApply as string || t('report.rule.systemDefault');
 
@@ -893,6 +863,14 @@ export default function ReportViewer({
             onRefreshTemplates={handleRefreshTemplates}
             summaryDeclsText={`${report.summary?.decls || 0} tờ khai`}
           />
+          <ScoringInfo
+            ruleName={String(selectedRuleMeta?.name || report.rules?.name || '')}
+            ruleVersion={selectedRuleMeta?.version != null ? `v${selectedRuleMeta.version}` : ''}
+            ruleMode={(report as unknown as { ruleMode?: string }).ruleMode === 'timeline' ? 'timeline' : 'single'}
+            rulePeriodsInRange={Number((report as unknown as { rulePeriodsInRange?: number }).rulePeriodsInRange || 0)}
+            excludedCodes={excludedLicenseCodes}
+            explanation={t('report.notes.kpiCalculation')}
+          />
           <ReportCopyLinkButton getHref={getReportShareHref} />
           <ReportViewerExportMenu
             canExport={canExport}
@@ -909,6 +887,15 @@ export default function ReportViewer({
           />
         </div>
       </div>
+
+      <ReportFreshLine
+        from={from}
+        to={to}
+        loggedIn={canAct}
+        syncedAt={ecusSyncedAt}
+        lateCount={todoCounts?.late || 0}
+        lateHref={declarationsHref({ from, to, flags: 'late' })}
+      />
 
       {activeView === "overview" ? (
         <>
@@ -929,24 +916,7 @@ export default function ReportViewer({
             onCompanyCountChange={setCompanyCount}
             onSelectCompany={handleSelectCompanyFromOverview}
             todoRows={todoRows}
-            onTodoNavigate={handleTodoNavigate}
           />
-
-          <SectionSurface id={REPORT_VIEWER_SECTION_IDS.notes} aria-label={t('report.section.notesTitle')}>
-            <SectionHeader
-              title={t('report.section.notesTitle')}
-              titleAs="h3"
-              info={t('report.section.notesDesc')}
-            />
-
-            <div className="space-y-2 text-sm text-ds-text-secondary">
-              <p>{t('report.notes.kpiCalculation')}</p>
-
-              <p>{t('report.notes.excludedLicenses', { codes: excludeCodes })}</p>
-
-              <p>{t('report.notes.printExport', { shortcut: 'Ctrl+P' })}</p>
-            </div>
-          </SectionSurface>
         </>
       ) : null}
 

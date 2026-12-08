@@ -13,11 +13,11 @@ const TONE_STYLES = {
 };
 
 /**
- * "Việc cần xử lý" — up to 4 rows: count badge, text, optional action link.
+ * "Việc cần xử lý" — up to 5 rows: count badge, text, optional action link (real <a href>).
  * All zero (or nothing actionable) shows the empty state. Rows are produced by
- * the pure buildTodoRows; the panel only renders and forwards navigation.
+ * the pure buildTodoRows; the panel only renders them.
  */
-export function TodoPanel({ rows = [], onNavigate }) {
+export function TodoPanel({ rows = [] }) {
   return (
     <section
       aria-label="Việc cần xử lý"
@@ -43,14 +43,13 @@ export function TodoPanel({ rows = [], onNavigate }) {
                   {row.count}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-xs text-[color:var(--ds-text-primary)]">{row.text}</span>
-                {row.linkLabel && row.target ? (
-                  <button
-                    type="button"
-                    className="min-h-[24px] shrink-0 rounded-[5px] px-1.5 text-xs font-medium text-[color:var(--ds-accent)] hover:bg-[color:var(--ds-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ds-accent)]"
-                    onClick={() => onNavigate?.(row.target)}
+                {row.linkLabel && row.href ? (
+                  <a
+                    href={row.href}
+                    className="inline-flex min-h-[24px] shrink-0 items-center rounded-[5px] px-1.5 text-xs font-medium text-[color:var(--ds-accent)] hover:bg-[color:var(--ds-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ds-accent)]"
                   >
                     {row.linkLabel}
-                  </button>
+                  </a>
                 ) : null}
               </li>
             );

@@ -214,7 +214,7 @@ Verify: `pnpm exec vitest run tests/reportUrlState.test.js tests/reportViews.tes
 Difficulty: medium. `sort` and `team` are shared param names between views: keep the existing
 canonicalisation of `ReportViewer.tsx` when the view changes.
 
-### [ ] B3 Deep links, "Việc cần xử lý", fresh line, "Cách tính điểm" (R7, R2.5)
+### [x] B3 Deep links, "Việc cần xử lý", fresh line, "Cách tính điểm" (R7, R2.5)
 
 Files: new `shared/reportLinks.js` under `src/components/reporting/`, `ReportFreshLine.jsx`,
 `ScoringInfo.jsx`, `tests/reportLinks.test.js`, `tests/reportFreshLine.test.jsx`; edit

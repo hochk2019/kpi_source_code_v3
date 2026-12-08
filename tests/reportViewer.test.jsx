@@ -259,9 +259,10 @@ describe("ReportViewer", () => {
     render(<ReportViewer currentUser={{ role: "admin" }} />);
 
     // Layout 5 view: moi view render panel tuong ung (spec ui-refresh-2026 task 2.2)
-    // Overview mac dinh: notes region + anchor hien dien
-    expect((await screen.findAllByRole("region", { name: /ghi chú báo cáo kpi/i })).length).toBeGreaterThan(0);
-    expect(document.getElementById("report-viewer-notes")).toBeTruthy();
+    // Overview mac dinh: khoi ghi chu da bo (report-page-upgrade B3, D5); thay bang nut "Cach tinh diem"
+    expect(screen.queryByRole("region", { name: /ghi chú báo cáo kpi/i })).toBeNull();
+    expect(document.getElementById("report-viewer-notes")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Cách tính điểm" })).toBeTruthy();
     expect((await screen.findAllByRole("group", { name: /điều khiển báo cáo kpi/i })).length).toBeGreaterThan(0);
 
     // View Theo to doi: explorer region + anchor

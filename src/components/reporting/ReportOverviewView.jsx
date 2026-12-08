@@ -35,7 +35,6 @@ export function ReportOverviewView({
   onCompanyCountChange,
   onSelectCompany,
   todoRows = [],
-  onTodoNavigate,
 }) {
   const stripCells = useMemo(() => {
     const cells = buildStripCells({
@@ -71,7 +70,7 @@ export function ReportOverviewView({
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <TrendChart data={report?.trend?.series || []} />
-        <TodoPanel rows={todoRows} onNavigate={onTodoNavigate} />
+        <TodoPanel rows={todoRows} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
