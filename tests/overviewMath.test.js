@@ -29,51 +29,77 @@ describe("formatChange", () => {
   });
 });
 
-import { buildTrendChartRows, buildTrendTooltipLines } from "@/components/reporting/overview/overviewMath.js";
+import {
+  buildTrendChartRows,
+  buildTrendTeamSeries,
+  buildTrendTooltipLines,
+} from "@/components/reporting/overview/overviewMath.js";
 
-describe("buildTrendChartRows", () => {
+describe("buildTrendChartRows (design 6.2)", () => {
   const series = [
-    { period: "09/2026", kpi: 100, decls: 30, kpiPrev: 90, declsPrev: 28 },
-    { period: "10/2026", kpi: 110, decls: 35, kpiPrev: 95, declsPrev: 30 },
-    { period: "11/2026", kpi: 121, decls: 40, kpiPrev: null, declsPrev: null },
+    { period: "10/2026", decls: 347, kpi: 731, declsPrev: null, kpiPrev: null, teams: [] },
+    { period: "11/2026", decls: 369, kpi: 787, declsPrev: 331, kpiPrev: 702, teams: [] },
   ];
 
-  it("chọn giá trị theo metric và gắn giá trị tháng trước", () => {
-    const rows = buildTrendChartRows(series, "kpi");
-    expect(rows[0]).toEqual({ period: "09/2026", value: 100, prevYear: 90, prevMonth: null });
-    expect(rows[1]).toEqual({ period: "10/2026", value: 110, prevYear: 95, prevMonth: 100 });
-    expect(rows[2].prevMonth).toBe(110);
+  it("không còn tham số metric: mỗi tháng đủ decls, kpi, năm trước và kpi tháng liền trước", () => {
+    const rows = buildTrendChartRows(series);
+    expect(rows[0]).toEqual({ period: "10/2026", decls: 347, kpi: 731, declsPrev: null, kpiPrev: null, prevMonthKpi: null });
+    expect(rows[1]).toEqual({ period: "11/2026", decls: 369, kpi: 787, declsPrev: 331, kpiPrev: 702, prevMonthKpi: 731 });
   });
 
-  it("metric decls dùng decls và declsPrev", () => {
-    const rows = buildTrendChartRows(series, "decls");
-    expect(rows[1]).toEqual({ period: "10/2026", value: 35, prevYear: 30, prevMonth: 30 });
+  it("đầu vào không phải mảng thì trả mảng rỗng", () => {
+    expect(buildTrendChartRows(null)).toEqual([]);
   });
 });
 
-describe("buildTrendTooltipLines", () => {
-  it("đủ 3 dòng: giá trị, cùng kỳ năm trước, so với tháng trước", () => {
-    const tip = buildTrendTooltipLines(
-      { period: "11/2026", value: 1284.5, prevYear: 1170, prevMonth: 1209 },
-      "kpi",
-    );
+describe("buildTrendTooltipLines (design 6.2 dòng 1 đến 3)", () => {
+  it("dòng 1: đủ ba dòng, có năm trước và so với tháng trước", () => {
+    const tip = buildTrendTooltipLines({
+      period: "11/2026", decls: 369, kpi: 787, declsPrev: 331, kpiPrev: 702, prevMonthKpi: 731,
+    });
     expect(tip.title).toBe("Tháng 11/2026");
     expect(tip.lines.map((line) => line.text)).toEqual([
-      "1.284,5 điểm KPI",
-      "Cùng kỳ năm trước: 1.170,0",
-      "So với tháng trước: +6,2%",
+      "Tờ khai: 369 (năm trước 331)",
+      "Điểm KPI: 787,0 (năm trước 702,0)",
+      "So với tháng trước: +7,7% điểm KPI",
     ]);
   });
 
-  it("tháng đầu series không có dòng so với tháng trước", () => {
-    const tip = buildTrendTooltipLines({ period: "06/2026", value: 301, prevYear: 290, prevMonth: null }, "decls");
-    expect(tip.lines).toHaveLength(2);
-    expect(tip.lines[0].text).toBe("301 tờ khai");
+  it("dòng 2: không có năm trước và không có tháng liền trước thì chỉ hai dòng", () => {
+    const tip = buildTrendTooltipLines({
+      period: "11/2026", decls: 369, kpi: 787, declsPrev: null, kpiPrev: null, prevMonthKpi: null,
+    });
+    expect(tip.lines.map((line) => line.text)).toEqual(["Tờ khai: 369", "Điểm KPI: 787,0"]);
   });
 
-  it("không có data năm trước thì bỏ dòng cùng kỳ", () => {
-    const tip = buildTrendTooltipLines({ period: "11/2026", value: 40, prevYear: null, prevMonth: 35 }, "decls");
-    expect(tip.lines.map((line) => line.text)).toEqual(["40 tờ khai", "So với tháng trước: +14,3%"]);
+  it("dòng 3: tháng liền trước bằng 0 thì không có dòng thay đổi", () => {
+    const tip = buildTrendTooltipLines({
+      period: "11/2026", decls: 0, kpi: 0, declsPrev: null, kpiPrev: null, prevMonthKpi: 0,
+    });
+    expect(tip.lines.map((line) => line.text)).toEqual(["Tờ khai: 0", "Điểm KPI: 0,0"]);
+  });
+});
+
+describe("buildTrendTeamSeries (design 6.2, chế độ Theo tổ)", () => {
+  const series = [
+    { period: "09/2026", teams: [{ key: "a", name: "Tổ A", kpi: 10, decls: 4 }, { key: "b", name: "Tổ B", kpi: 30, decls: 9 }] },
+    { period: "10/2026", teams: [{ key: "a", name: "Tổ A", kpi: 20, decls: 6 }, { key: "b", name: "Tổ B", kpi: 10, decls: 3 }, { key: "c", name: "Tổ C", kpi: 5, decls: 2 }] },
+    { period: "11/2026", teams: [{ key: "a", name: "Tổ A", kpi: 50, decls: 12 }, { key: "b", name: "Tổ B", kpi: 40, decls: 10 }] },
+  ];
+
+  it("tổ xếp theo điểm của tháng cuối giảm dần, tổ không có ở tháng cuối xếp sau, màu theo thứ tự", () => {
+    const { teams } = buildTrendTeamSeries(series);
+    expect(teams.map((team) => [team.key, team.colorIndex])).toEqual([["a", 0], ["b", 1], ["c", 2]]);
+  });
+
+  it("mỗi tháng một dòng, tháng vắng tổ thì null (không vẽ đường qua tháng đó)", () => {
+    const { rows } = buildTrendTeamSeries(series);
+    expect(rows[0]).toEqual({ period: "09/2026", a: 10, b: 30, c: null });
+    expect(rows[2]).toEqual({ period: "11/2026", a: 50, b: 40, c: null });
+  });
+
+  it("chuỗi rỗng thì không có tổ", () => {
+    expect(buildTrendTeamSeries([])).toEqual({ teams: [], rows: [] });
   });
 });
 

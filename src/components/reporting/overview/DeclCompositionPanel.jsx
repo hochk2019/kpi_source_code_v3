@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { PanelTitle } from "@/components/reporting/shared/PanelTitle.jsx";
 import { ReportTooltipBox } from "@/components/reporting/shared/ReportTooltip.jsx";
 
 // DeclCompositionPanel — "Cơ cấu tờ khai" (spec ui-refresh-2026 task 2.5, design 4.1):
@@ -63,9 +64,7 @@ export function DeclCompositionPanel({ importCount = 0, exportCount = 0, loaiHin
         aria-label="Cơ cấu tờ khai"
         className="rounded-[8px] border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-4 py-3"
       >
-        <h2 className="mb-2 text-sm font-semibold text-[color:var(--ds-text-primary)]" style={{ fontFamily: "var(--font-display)" }}>
-          Cơ cấu tờ khai
-        </h2>
+        <PanelTitle title="Cơ cấu tờ khai" caption="trong kỳ" className="mb-2" />
         <p className="px-2 py-4 text-center text-[13px] text-[color:var(--ds-text-muted)]">Chưa có tờ khai trong kỳ</p>
       </section>
     );
@@ -79,9 +78,7 @@ export function DeclCompositionPanel({ importCount = 0, exportCount = 0, loaiHin
       aria-label="Cơ cấu tờ khai"
       className="rounded-[8px] border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-4 py-3"
     >
-      <h2 className="mb-2 text-sm font-semibold text-[color:var(--ds-text-primary)]" style={{ fontFamily: "var(--font-display)" }}>
-        Cơ cấu tờ khai
-      </h2>
+      <PanelTitle title="Cơ cấu tờ khai" caption="trong kỳ" className="mb-2" />
       <div
         role="img"
         aria-label={`Nhập ${intFormat.format(importCount)} tờ khai (${pctFormat.format(importPct)}%), xuất ${intFormat.format(exportCount)} tờ khai (${pctFormat.format(exportPct)}%)`}

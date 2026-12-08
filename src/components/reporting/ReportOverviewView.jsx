@@ -10,11 +10,21 @@ import { NewCompaniesPopover } from "@/components/reporting/overview/NewCompanie
 import { TodoPanel } from "@/components/reporting/overview/TodoPanel.jsx";
 import { buildStripCells } from "@/components/reporting/overview/overviewMath.js";
 
-// View "Tổng quan" của trang Báo cáo KPI (spec ui-refresh-2026 task 2.3 + 2.4 + 2.5):
-// strip 5 ô số liệu + biểu đồ xu hướng tương tác + các bảng xếp hạng
-// "Nhân viên dẫn đầu", "Điểm KPI theo tổ đội", "Doanh nghiệp nhiều tờ khai nhất"
-// và panel "Cơ cấu tờ khai".
-// Ô thứ 5 của strip là "Tờ khai có C/O" (quyết định của Lan) — dữ liệu từ summary.co.
+// "trong kỳ 01/11 đến 30/11/2026" (L8); thiếu ngày thì chỉ "trong kỳ".
+function formatCompanyCaption(from, to) {
+  const start = /^(\d{4})-(\d{2})-(\d{2})$/.exec(from || "");
+  const end = /^(\d{4})-(\d{2})-(\d{2})$/.exec(to || "");
+  if (!start || !end) return "trong kỳ";
+  return `trong kỳ ${start[3]}/${start[2]} đến ${end[3]}/${end[2]}/${end[1]}`;
+}
+
+// View "Tổng quan" của trang Báo cáo KPI (spec ui-refresh-2026 task 2.3 + 2.4 + 2.5,
+// report-page-upgrade C1): strip 5 ô số liệu rồi bốn hàng lưới 2fr : 1fr theo thứ tự Lan đã duyệt:
+//   Xu hướng 6 tháng | Nhân viên dẫn đầu
+//   Điểm KPI theo tổ đội | Nhận định trong kỳ (C3)
+//   Khối lượng theo ngày (C4) | Cơ cấu tờ khai
+//   Doanh nghiệp nhiều tờ khai nhất | Việc cần xử lý
+// Ô thứ 5 của strip là "Tờ khai có giấy phép" (quyết định của Lan).
 // Ô "Doanh nghiệp" là button mở popover liệt kê doanh nghiệp mới trong kỳ (task 2.5).
 // Click một dòng nhân viên/tổ đội/doanh nghiệp điều hướng sang view chi tiết tương ứng
 // qua onSelectStaff/onSelectTeam/onSelectCompany do ReportViewer truyền xuống.
@@ -34,13 +44,14 @@ export function ReportOverviewView({
   companyCount = 5,
   onCompanyCountChange,
   onSelectCompany,
+  onSwitchView,
   todoRows = [],
 }) {
   const stripCells = useMemo(() => {
     const cells = buildStripCells({
       summary: report?.summary || {},
       adjustments: report?.adjustments || {},
-      comparison: report?.trend?.comparison || null,
+      previous: report?.previous || null,
       from,
       to,
       newCompanyCount: companyInsights ? companyInsights.newCompanyCount : undefined,
@@ -63,43 +74,67 @@ export function ReportOverviewView({
     exportCount: 0,
   };
   const totalDecls = insights.importCount + insights.exportCount;
+  const companyCaption = formatCompanyCaption(from, to);
+
+  const ROW = "grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]";
+  const LEFT = "min-w-0 xl:col-start-1";
+  const RIGHT = "min-w-0 xl:col-start-2";
 
   return (
     <section data-testid="report-view-overview" aria-label="Tổng quan KPI" className="space-y-4">
-      <KeyNumbersStrip cells={stripCells} />
+      <KeyNumbersStrip cells={stripCells} onSwitchView={onSwitchView} />
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <TrendChart data={report?.trend?.series || []} />
-        <TodoPanel rows={todoRows} />
+      <div className={ROW}>
+        <div className={LEFT}>
+          <TrendChart data={report?.trend?.series || []} />
+        </div>
+        <div className={RIGHT}>
+          <LeadingStaffPanel
+            staffList={report?.staff?.list || []}
+            metric={topStaffMetric}
+            onMetricChange={onTopStaffMetricChange}
+            count={topStaffVisibleCount}
+            onCountChange={onTopStaffVisibleCountChange}
+            onSelectStaff={onSelectStaff}
+          />
+        </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <LeadingStaffPanel
-          staffList={report?.staff?.list || []}
-          metric={topStaffMetric}
-          onMetricChange={onTopStaffMetricChange}
-          count={topStaffVisibleCount}
-          onCountChange={onTopStaffVisibleCountChange}
-          onSelectStaff={onSelectStaff}
-        />
-        <TeamKpiPanel
-          teamList={report?.teams?.list || []}
-          onSelectTeam={onSelectTeam}
-          viewMode={teamPanelView}
-          onViewModeChange={onTeamPanelViewChange}
-        />
-        <TopCompaniesPanel
-          companies={insights.companies}
-          totalDecls={totalDecls}
-          count={companyCount}
-          onCountChange={onCompanyCountChange}
-          onSelectCompany={onSelectCompany}
-        />
-        <DeclCompositionPanel
-          importCount={insights.importCount}
-          exportCount={insights.exportCount}
-          loaiHinh={insights.loaiHinh}
-        />
+      <div className={ROW}>
+        <div className={LEFT}>
+          <TeamKpiPanel
+            teamList={report?.teams?.list || []}
+            onSelectTeam={onSelectTeam}
+            viewMode={teamPanelView}
+            onViewModeChange={onTeamPanelViewChange}
+          />
+        </div>
+      </div>
+
+      <div className={ROW}>
+        <div className={RIGHT}>
+          <DeclCompositionPanel
+            importCount={insights.importCount}
+            exportCount={insights.exportCount}
+            loaiHinh={insights.loaiHinh}
+          />
+        </div>
+      </div>
+
+      <div className={ROW}>
+        <div className={LEFT}>
+          <TopCompaniesPanel
+            companies={insights.companies}
+            totalDecls={totalDecls}
+            count={companyCount}
+            onCountChange={onCompanyCountChange}
+            onSelectCompany={onSelectCompany}
+            caption={companyCaption}
+          />
+        </div>
+        <div className={RIGHT}>
+          <TodoPanel rows={todoRows} />
+        </div>
       </div>
     </section>
   );

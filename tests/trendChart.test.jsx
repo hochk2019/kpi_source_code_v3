@@ -5,78 +5,98 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TrendChart } from "@/components/reporting/overview/TrendChart.jsx";
 
 const SERIES = [
-  { period: "09/2026", kpi: 1100, decls: 300, kpiPrev: 1000, declsPrev: 280 },
-  { period: "10/2026", kpi: 1209.6, decls: 355, kpiPrev: 1050, declsPrev: 300 },
-  { period: "11/2026", kpi: 1284.5, decls: 370, kpiPrev: 1170, declsPrev: 340 },
+  { key: "2026-06", period: "06/2026", decls: 0, kpi: 0, declsPrev: null, kpiPrev: null, teams: [] },
+  { key: "2026-07", period: "07/2026", decls: 0, kpi: 0, declsPrev: null, kpiPrev: null, teams: [] },
+  { key: "2026-08", period: "08/2026", decls: 0, kpi: 0, declsPrev: null, kpiPrev: null, teams: [] },
+  {
+    key: "2026-09", period: "09/2026", decls: 28, kpi: 30, declsPrev: 20, kpiPrev: 25,
+    teams: [{ key: "t1", name: "Tổ 1", kpi: 30, decls: 28 }],
+  },
+  { key: "2026-10", period: "10/2026", decls: 0, kpi: 0, declsPrev: null, kpiPrev: null, teams: [] },
+  {
+    key: "2026-11", period: "11/2026", decls: 369, kpi: 787, declsPrev: 331, kpiPrev: 702,
+    teams: [
+      { key: "t3", name: "Tổ 3", kpi: 296.4, decls: 139 },
+      { key: "t1", name: "Tổ 1", kpi: 214, decls: 98 },
+    ],
+  },
 ];
 
 function collectConsoleMessages(spy) {
   return spy.mock.calls.flat().map((value) => String(value)).join("\n");
 }
 
-describe("TrendChart", () => {
+describe("TrendChart (design 6.2)", () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
   });
 
-  it("có hai nút toggle metric với aria-pressed, mặc định Điểm KPI", () => {
+  it("tiêu đề, chú thích nêu sáu tháng và không đổi theo kỳ", () => {
     render(<TrendChart data={SERIES} />);
-
-    const kpiButton = screen.getByRole("button", { name: "Điểm KPI" });
-    const declButton = screen.getByRole("button", { name: "Tờ khai" });
-    expect(kpiButton.getAttribute("aria-pressed")).toBe("true");
-    expect(declButton.getAttribute("aria-pressed")).toBe("false");
-
-    fireEvent.click(declButton);
-    expect(kpiButton.getAttribute("aria-pressed")).toBe("false");
-    expect(declButton.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("heading", { name: "Xu hướng 6 tháng" })).toBeTruthy();
+    expect(screen.getByText("06/2026 đến 11/2026, không đổi theo kỳ đang chọn")).toBeTruthy();
   });
 
-  it("chart có role img và aria-label mô tả", () => {
+  it("hai chế độ, mặc định 'Tờ khai và điểm KPI'", () => {
     render(<TrendChart data={SERIES} />);
-    const chart = screen.getByRole("img");
-    expect(chart.getAttribute("aria-label")).toMatch(/xu hướng/i);
-    expect(chart.getAttribute("aria-label")).toMatch(/điểm kpi/i);
+    const all = screen.getByRole("button", { name: "Tờ khai và điểm KPI" });
+    const team = screen.getByRole("button", { name: "Theo tổ" });
+    expect(all.getAttribute("aria-pressed")).toBe("true");
+    expect(team.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(team);
+    expect(team.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("aria-label đổi theo metric đã chọn", () => {
+  it("chế độ mặc định có aria-label đúng câu của design và ba chữ chú giải", () => {
     render(<TrendChart data={SERIES} />);
-    fireEvent.click(screen.getByRole("button", { name: "Tờ khai" }));
-    expect(screen.getByRole("img").getAttribute("aria-label")).toMatch(/tờ khai/i);
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe(
+      "Số tờ khai và điểm KPI 6 tháng gần đây, có điểm KPI cùng kỳ năm trước",
+    );
+    expect(screen.getByText("Tờ khai (cột, trục trái)")).toBeTruthy();
+    expect(screen.getByText("Điểm KPI (đường, trục phải)")).toBeTruthy();
+    expect(screen.getByText("Điểm KPI cùng kỳ năm trước")).toBeTruthy();
   });
 
-  it("Xem dạng bảng: đổi sang table cùng số liệu, có cột cùng kỳ năm trước", () => {
+  it("bảng chế độ mặc định: sáu tháng với năm cột và dấu gạch khi thiếu số năm trước", () => {
     render(<TrendChart data={SERIES} />);
-
     fireEvent.click(screen.getByRole("button", { name: /xem dạng bảng/i }));
-
     const table = screen.getByRole("table");
-    expect(within(table).getByText("Tháng")).toBeTruthy();
-    expect(within(table).getByText("Cùng kỳ năm trước")).toBeTruthy();
-    expect(within(table).getByText("11/2026")).toBeTruthy();
-    // metric mặc định kpi: giá trị hiển thị theo vi-VN 1 số thập phân
-    expect(within(table).getByText("1.284,5")).toBeTruthy();
-    expect(within(table).getByText("1.170,0")).toBeTruthy();
-    // chart không còn trong cây
+    for (const head of ["Tháng", "Tờ khai", "Điểm KPI", "Tờ khai năm trước", "Điểm KPI năm trước"]) {
+      expect(within(table).getByRole("columnheader", { name: head })).toBeTruthy();
+    }
+    expect(within(table).getAllByRole("row")).toHaveLength(7);
+    const november = within(table).getByText("11/2026").closest("tr");
+    expect(within(november).getByText("369")).toBeTruthy();
+    expect(within(november).getByText("787,0")).toBeTruthy();
+    expect(within(november).getByText("331")).toBeTruthy();
+    expect(within(november).getByText("702,0")).toBeTruthy();
+    const june = within(table).getByText("06/2026").closest("tr");
+    expect(within(june).getAllByText("—")).toHaveLength(2);
     expect(screen.queryByRole("img")).toBeNull();
-
-    // quay lại chart
     fireEvent.click(screen.getByRole("button", { name: /xem biểu đồ/i }));
     expect(screen.getByRole("img")).toBeTruthy();
   });
 
-  it("bảng theo metric tờ khai khi đã toggle", () => {
+  it("bảng chế độ Theo tổ: Tháng và mỗi tổ một cột", () => {
     render(<TrendChart data={SERIES} />);
-    fireEvent.click(screen.getByRole("button", { name: "Tờ khai" }));
+    fireEvent.click(screen.getByRole("button", { name: "Theo tổ" }));
     fireEvent.click(screen.getByRole("button", { name: /xem dạng bảng/i }));
-
     const table = screen.getByRole("table");
-    expect(within(table).getByText("370")).toBeTruthy();
-    expect(within(table).getByText("340")).toBeTruthy();
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Tháng", "Tổ 3", "Tổ 1"]);
+    const november = within(table).getByText("11/2026").closest("tr");
+    expect(within(november).getByText("296,4")).toBeTruthy();
+    expect(within(november).getByText("214,0")).toBeTruthy();
   });
 
-  it("series rỗng → trạng thái trống, không nút bảng", () => {
+  it("chế độ Theo tổ có chú giải theo tên tổ", () => {
+    render(<TrendChart data={SERIES} />);
+    fireEvent.click(screen.getByRole("button", { name: "Theo tổ" }));
+    expect(screen.getByText("Tổ 3")).toBeTruthy();
+    expect(screen.getByText("Tổ 1")).toBeTruthy();
+  });
+
+  it("series rỗng thì hiện trạng thái trống, không có nút bảng", () => {
     render(<TrendChart data={[]} />);
     expect(screen.getByText(/chưa có dữ liệu/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /xem dạng bảng/i })).toBeNull();
@@ -85,9 +105,7 @@ describe("TrendChart", () => {
   it("không cảnh báo zero-size của recharts trong jsdom", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
-
     render(<TrendChart data={SERIES} />);
-
     const noise = /width\(0\)|height\(0\)/i;
     expect(collectConsoleMessages(consoleError)).not.toMatch(noise);
     expect(collectConsoleMessages(consoleWarn)).not.toMatch(noise);

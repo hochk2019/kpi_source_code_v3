@@ -236,3 +236,58 @@ describe("ReportOverviewView — task 2.6 Việc cần xử lý", () => {
     expect(screen.queryByRole("link", { name: "Gán tổ đội" })).toBeNull();
   });
 });
+
+
+describe("ReportOverviewView — report-page-upgrade C1 bố cục và chú thích kỳ (design 6)", () => {
+  const TITLES = [
+    "Xu hướng 6 tháng",
+    "Nhân viên dẫn đầu",
+    "Điểm KPI theo tổ đội",
+    "Cơ cấu tờ khai",
+    "Doanh nghiệp nhiều tờ khai nhất",
+    "Việc cần xử lý",
+  ];
+
+  it("thứ tự khối trong DOM: hàng 1 Xu hướng, Nhân viên dẫn đầu; hàng 2 Điểm KPI theo tổ đội; hàng 3 Cơ cấu; hàng 4 Doanh nghiệp, Việc cần xử lý", () => {
+    render(<ReportOverviewView report={buildReport()} from="2026-11-01" to="2026-11-30" />);
+    const found = screen
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent)
+      .filter((text) => TITLES.includes(text));
+    expect(found).toEqual(TITLES);
+  });
+
+  it("chú thích kỳ (L8): khối theo kỳ ghi 'trong kỳ', Doanh nghiệp ghi cả ngày", () => {
+    render(<ReportOverviewView report={buildReport()} from="2026-11-01" to="2026-11-30" />);
+    expect(screen.getAllByText("trong kỳ").length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByText("trong kỳ 01/11 đến 30/11/2026")).toBeTruthy();
+  });
+
+  it("biểu đồ xu hướng vẽ đủ sáu tháng dù kỳ chỉ một tháng và chú thích nêu tháng đầu, tháng cuối", () => {
+    const report = buildReport();
+    report.trend = {
+      comparison: null,
+      series: ["06", "07", "08", "09", "10", "11"].map((month) => ({
+        key: `2026-${month}`, period: `${month}/2026`, decls: Number(month), kpi: Number(month) * 2,
+        declsPrev: null, kpiPrev: null, teams: [],
+      })),
+    };
+    render(<ReportOverviewView report={report} from="2026-11-01" to="2026-11-30" />);
+    expect(screen.getByText("06/2026 đến 11/2026, không đổi theo kỳ đang chọn")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /xem dạng bảng/i }));
+    expect(screen.getAllByRole("row")).toHaveLength(7);
+  });
+
+  it("ô thứ năm của dải số là Tờ khai có giấy phép, không còn C/O", () => {
+    render(<ReportOverviewView report={buildReport()} from="2026-11-01" to="2026-11-30" />);
+    expect(screen.getByText("Tờ khai có giấy phép")).toBeTruthy();
+    expect(screen.queryByText("Tờ khai có C/O")).toBeNull();
+  });
+
+  it("bấm ô Điểm cộng trừ gọi onSwitchView với adjustments", () => {
+    const onSwitchView = vi.fn();
+    render(<ReportOverviewView report={buildReport()} from="2026-11-01" to="2026-11-30" onSwitchView={onSwitchView} />);
+    fireEvent.click(screen.getByRole("button", { name: /Điểm cộng trừ/ }));
+    expect(onSwitchView).toHaveBeenCalledWith("adjustments");
+  });
+});

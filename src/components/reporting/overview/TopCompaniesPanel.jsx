@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { PanelTitle } from "@/components/reporting/shared/PanelTitle.jsx";
 import { RankedList } from "@/components/reporting/overview/RankedList.jsx";
 
 // TopCompaniesPanel — bảng "Doanh nghiệp nhiều tờ khai nhất" (spec ui-refresh-2026 task 2.5):
@@ -27,7 +28,14 @@ function buildTooltip(company, totalDecls) {
   return { title: company.name, lines };
 }
 
-export function TopCompaniesPanel({ companies = [], totalDecls = 0, count = 5, onCountChange, onSelectCompany }) {
+export function TopCompaniesPanel({
+  companies = [],
+  totalDecls = 0,
+  count = 5,
+  onCountChange,
+  onSelectCompany,
+  caption = "trong kỳ",
+}) {
   const rows = useMemo(() => {
     const limit = Number.isFinite(count) ? count : 5;
     return companies.slice(0, limit).map((company) => ({
@@ -54,9 +62,7 @@ export function TopCompaniesPanel({ companies = [], totalDecls = 0, count = 5, o
       className="rounded-[8px] border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-4 py-3"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-[color:var(--ds-text-primary)]" style={{ fontFamily: "var(--font-display)" }}>
-          Doanh nghiệp nhiều tờ khai nhất
-        </h2>
+        <PanelTitle title="Doanh nghiệp nhiều tờ khai nhất" caption={caption} />
         <select
           aria-label="Số công ty hiển thị"
           value={String(count)}

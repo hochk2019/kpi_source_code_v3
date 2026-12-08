@@ -1,4 +1,5 @@
 import React from "react";
+import { PanelTitle } from "@/components/reporting/shared/PanelTitle.jsx";
 
 const TONE_STYLES = {
   amber: {
@@ -23,12 +24,7 @@ export function TodoPanel({ rows = [] }) {
       aria-label="Việc cần xử lý"
       className="rounded-[8px] border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-4 py-3"
     >
-      <h2
-        className="mb-2 text-sm font-semibold text-[color:var(--ds-text-primary)]"
-        style={{ fontFamily: "var(--font-display)" }}
-      >
-        Việc cần xử lý
-      </h2>
+      <PanelTitle title="Việc cần xử lý" caption="trong kỳ" className="mb-2" />
       {rows.length === 0 ? (
         <p className="py-3 text-center text-xs text-[color:var(--ds-text-secondary)]">Không có việc tồn</p>
       ) : (

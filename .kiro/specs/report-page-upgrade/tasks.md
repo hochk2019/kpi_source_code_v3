@@ -245,7 +245,7 @@ Difficulty: medium.
 
 ## Group C: overview
 
-### [ ] C1 Strip, layout, one trend chart of six months (R2.1, R3.1 to R3.3)
+### [x] C1 Strip, layout, one trend chart of six months (R2.1, R3.1 to R3.3)
 
 Files: `overview/overviewMath.js`, `overview/KeyNumbersStrip.jsx`, `overview/TrendChart.jsx`,
 `ReportOverviewView.jsx`, `ReportViewer.tsx`; tests `tests/overviewMath.test.js`,

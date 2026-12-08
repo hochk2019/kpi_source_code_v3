@@ -1,5 +1,6 @@
 // Pure helpers cho view Tổng quan (spec ui-refresh-2026 task 2.3).
 // Không import React hay store — mọi input truyền vào, mọi output trả ra.
+import { declarationsHref } from "@/components/reporting/shared/reportLinks.js";
 
 // Phần trăm thay đổi so với kỳ trước, làm tròn 1 chữ số thập phân.
 // null khi không có baseline (previous thiếu hoặc bằng 0).
@@ -20,8 +21,6 @@ export function formatChange(value) {
   return `${value > 0 ? "+" : "−"}${formatted}%`;
 }
 
-const METRIC_UNIT = { kpi: "điểm KPI", decls: "tờ khai" };
-
 function formatMetricValue(value, metric) {
   if (!Number.isFinite(value)) return "";
   return new Intl.NumberFormat("vi-VN", {
@@ -30,40 +29,69 @@ function formatMetricValue(value, metric) {
   }).format(value);
 }
 
-// Chuyển series read model thành rows cho trend chart theo metric đã chọn:
-// value = tháng hiện tại, prevYear = cùng kỳ năm trước, prevMonth = tháng liền trước trong series.
-export function buildTrendChartRows(series, metric) {
+const asNumberOrNull = (value) => (Number.isFinite(value) ? value : null);
+
+// Chuyển series read model (sáu tháng) thành rows cho trend chart (design 6.2):
+// prevMonthKpi = điểm KPI của tháng liền trước trong series, null ở tháng đầu.
+export function buildTrendChartRows(series) {
   const rows = Array.isArray(series) ? series : [];
-  return rows.map((row, index) => {
-    const previous = index > 0 ? rows[index - 1] : null;
-    const prevYearValue = row ? row[`${metric}Prev`] : null;
-    return {
-      period: row?.period || "",
-      value: Number(row?.[metric] || 0),
-      prevYear: Number.isFinite(prevYearValue) ? prevYearValue : null,
-      prevMonth: previous ? Number(previous[metric] || 0) : null,
-    };
-  });
+  return rows.map((row, index) => ({
+    period: row?.period || "",
+    decls: Number(row?.decls || 0),
+    kpi: Number(row?.kpi || 0),
+    declsPrev: asNumberOrNull(row?.declsPrev),
+    kpiPrev: asNumberOrNull(row?.kpiPrev),
+    prevMonthKpi: index > 0 ? Number(rows[index - 1]?.kpi || 0) : null,
+  }));
 }
 
-// Nội dung tooltip trend chart: tháng, giá trị, cùng kỳ năm trước, so với tháng trước.
-// Dòng nào không có dữ liệu thì bỏ — không hiển thị số liệu bịa.
-export function buildTrendTooltipLines(row, metric) {
-  const unit = METRIC_UNIT[metric] || "";
+// Nội dung tooltip trend chart (design 6.2): dòng nào không có dữ liệu thì bỏ, không bịa số.
+export function buildTrendTooltipLines(row) {
   const lines = [];
+  const withPrev = (current, prev, metric, label, suffix) => {
+    const base = `${label}: ${formatMetricValue(current, metric)}`;
+    return Number.isFinite(prev) ? `${base} (${suffix} ${formatMetricValue(prev, metric)})` : base;
+  };
 
-  if (Number.isFinite(row?.value)) {
-    lines.push({ key: "value", text: `${formatMetricValue(row.value, metric)} ${unit}`.trim() });
+  if (Number.isFinite(row?.decls)) {
+    lines.push({ key: "decls", text: withPrev(row.decls, row?.declsPrev, "decls", "Tờ khai", "năm trước") });
   }
-  if (Number.isFinite(row?.prevYear)) {
-    lines.push({ key: "prevYear", text: `Cùng kỳ năm trước: ${formatMetricValue(row.prevYear, metric)}` });
+  if (Number.isFinite(row?.kpi)) {
+    lines.push({ key: "kpi", text: withPrev(row.kpi, row?.kpiPrev, "kpi", "Điểm KPI", "năm trước") });
   }
-  const change = percentChange(row?.value, row?.prevMonth);
+  const change = percentChange(row?.kpi, row?.prevMonthKpi);
   if (change !== null) {
-    lines.push({ key: "prevMonth", text: `So với tháng trước: ${formatChange(change)}` });
+    lines.push({ key: "change", text: `So với tháng trước: ${formatChange(change)} điểm KPI` });
   }
 
   return { title: `Tháng ${row?.period || ""}`, lines };
+}
+
+// Chế độ "Theo tổ" của biểu đồ xu hướng (design 6.2): mỗi tổ có mặt ở một tháng nào đó một đường,
+// màu theo thứ tự điểm của tháng cuối giảm dần (tổ không có ở tháng cuối xếp sau, theo tên).
+export function buildTrendTeamSeries(series) {
+  const months = Array.isArray(series) ? series : [];
+  const known = new Map();
+  for (const month of months) {
+    for (const team of Array.isArray(month?.teams) ? month.teams : []) {
+      if (team?.key && !known.has(team.key)) known.set(team.key, team.name || team.key);
+    }
+  }
+  const lastTeams = Array.isArray(months[months.length - 1]?.teams) ? months[months.length - 1].teams : [];
+  const lastKpi = new Map(lastTeams.map((team) => [team.key, Number(team.kpi) || 0]));
+  const ordered = [...known.entries()]
+    .map(([key, name]) => ({ key, name, last: lastKpi.has(key) ? lastKpi.get(key) : -1 }))
+    .sort((a, b) => b.last - a.last || String(a.name).localeCompare(String(b.name), "vi"))
+    .map(({ key, name }, colorIndex) => ({ key, name, colorIndex }));
+
+  const rows = months.map((month) => {
+    const byKey = new Map((Array.isArray(month?.teams) ? month.teams : []).map((team) => [team.key, Number(team.kpi) || 0]));
+    const row = { period: month?.period || "" };
+    for (const team of ordered) row[team.key] = byKey.has(team.key) ? byKey.get(team.key) : null;
+    return row;
+  });
+
+  return { teams: ordered, rows };
 }
 
 // Định dạng giá trị theo metric cho bảng/tooltip — kpi 1 số thập phân, tờ khai nguyên.
@@ -109,15 +137,14 @@ export function previousPeriodSuffix(from, to) {
   return "so với kỳ trước";
 }
 
-// 5 ô số liệu của strip Tổng quan (design 4.1). Input là các mảnh read model đã có;
-// ô nào không có baseline thì để trống change — không bịa số.
-export function buildStripCells({ summary = {}, adjustments = {}, comparison = null, from = "", to = "", newCompanyCount } = {}) {
+// 5 ô số liệu của strip Tổng quan (design 6.1). Thay đổi so với kỳ trước lấy từ `previous`
+// (báo cáo kỳ liền trước); không có baseline thì để trống change — không bịa số.
+export function buildStripCells({ summary = {}, adjustments = {}, previous = null, from = "", to = "", newCompanyCount } = {}) {
   const suffix = previousPeriodSuffix(from, to);
-  const current = comparison?.current || {};
-  const previous = comparison?.previous || {};
+  const prevSummary = previous?.summary || null;
 
-  const declsChange = comparison ? percentChange(current.decls, previous.decls) : null;
-  const kpiChange = comparison ? percentChange(current.kpi, previous.kpi) : null;
+  const declsChange = prevSummary ? percentChange(Number(summary.decls), prevSummary.decls) : null;
+  const kpiChange = prevSummary ? percentChange(Number(summary.kpi), prevSummary.kpi) : null;
 
   const declsChangeText = declsChange !== null && formatChange(declsChange)
     ? `${formatChange(declsChange)} ${suffix}`
@@ -125,8 +152,29 @@ export function buildStripCells({ summary = {}, adjustments = {}, comparison = n
   const kpiChangeText = kpiChange !== null ? formatChange(kpiChange) : "";
 
   const declsTotal = Number(summary.decls) || 0;
+  const licensedDecls = Number(summary.licensedDecls) || 0;
+  const licenses = Number(summary.licenses) || 0;
+  const licenseCount = Number(summary.licenseCount) || 0;
   const coCount = Number(summary.co) || 0;
-  const coPercent = declsTotal > 0 ? Math.round((coCount / declsTotal) * 1000) / 10 : null;
+  const coLines = Number(summary.coLines) || 0;
+  const licensedShare = declsTotal > 0 ? Math.round((licensedDecls / declsTotal) * 1000) / 10 : null;
+
+  const licensedCell = {
+    key: "licensed",
+    label: "Tờ khai có giấy phép",
+    value: formatIntVi(licensedDecls),
+    subtext: `${formatIntVi(licenses)} giấy phép · ${formatIntVi(coCount)} tờ có C/O`,
+    tone: null,
+    tooltip: {
+      title: "Tờ khai có giấy phép",
+      lines: [
+        `${formatIntVi(licensedDecls)} trên ${formatIntVi(declsTotal)} tờ khai`,
+        `${formatIntVi(licenses)} giấy phép, ${formatIntVi(licenseCount)} mã khác nhau`,
+        `${formatIntVi(coCount)} tờ có C/O, ${formatIntVi(coLines)} dòng C/O`,
+      ],
+    },
+  };
+  if (licensedShare !== null) licensedCell.subvalue = `${formatDecimalVi(licensedShare)}%`;
 
   return [
     {
@@ -135,6 +183,7 @@ export function buildStripCells({ summary = {}, adjustments = {}, comparison = n
       value: formatIntVi(summary.decls),
       subtext: declsChangeText || `${formatIntVi(summary.import)} nhập, ${formatIntVi(summary.export)} xuất`,
       tone: declsChangeText ? (declsChange > 0 ? "up" : "down") : null,
+      href: declarationsHref({ from, to }),
     },
     {
       key: "kpi",
@@ -149,6 +198,7 @@ export function buildStripCells({ summary = {}, adjustments = {}, comparison = n
       value: formatSignedDecimalVi(adjustments.totalPoints),
       subtext: `${formatIntVi(adjustments.approvedCount)} đã duyệt, ${formatIntVi(adjustments.pendingCount)} chờ duyệt`,
       tone: null,
+      view: "adjustments",
     },
     {
       key: "companies",
@@ -156,16 +206,9 @@ export function buildStripCells({ summary = {}, adjustments = {}, comparison = n
       value: formatIntVi(summary.companyCount),
       subtext: Number.isFinite(newCompanyCount) ? `${formatIntVi(newCompanyCount)} mới trong kỳ` : "",
       tone: null,
+      view: "companies",
     },
-    {
-      key: "co",
-      label: "Tờ khai có C/O",
-      value: coPercent === null ? "—" : `${formatDecimalVi(coPercent)}%`,
-      subtext: coPercent === null
-        ? "Chưa có tờ khai trong kỳ"
-        : `${formatIntVi(coCount)} trên ${formatIntVi(declsTotal)}`,
-      tone: null,
-    },
+    licensedCell,
   ];
 }
 

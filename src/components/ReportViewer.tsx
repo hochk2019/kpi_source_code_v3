@@ -915,6 +915,7 @@ export default function ReportViewer({
             companyCount={companyCount}
             onCompanyCountChange={setCompanyCount}
             onSelectCompany={handleSelectCompanyFromOverview}
+            onSwitchView={handleReportViewChange}
             todoRows={todoRows}
           />
         </>
