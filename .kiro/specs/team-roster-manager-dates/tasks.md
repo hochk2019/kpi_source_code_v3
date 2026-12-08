@@ -33,7 +33,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
   - Done when: rows 1-26 green; the existing plan tests green; file under 800 lines.
   - Verify: `pnpm exec vitest run tests/server-v4/teamRosterPlan.test.js --environment node --maxWorkers=2`; `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`.
 
-- [ ] **A2 Correction on the server** (R2). Difficulty MEDIUM. Depends on A1.
+- [x] **A2 Correction on the server** (R2). Difficulty MEDIUM. Depends on A1.
   - Files: `postgresTeamCommandsStore.ts`, `teamsService.ts`, `TeamsController.ts`,
     `teamsRoutes.ts`, `teamsStore.ts` (store interface); tests `tests/server-v4/postgresTeamCommandsStore.test.js`,
     `teamsCommandsRoute.test.js`, `teamsOverview.test.js` (or the service test that covers `getOverview`).

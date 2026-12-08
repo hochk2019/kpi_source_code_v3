@@ -410,3 +410,145 @@ describe('postgresTeamCommandsStore readOverviewFacts', () => {
     expect(log[1].params).toEqual(['2026-12-04']);
   });
 });
+
+// --- A2 (spec team-roster-manager-dates, design 2.6): lệnh sửa ngày qua store ---
+// Fixture Hương: giai đoạn Tổ 1 tới 2026-11-30, giai đoạn Tổ 2 từ 2026-12-01 (khuyến mãi 01/12).
+const HUONG_MEMBER_ROWS = [
+  { id: 'mrh', legacy_member_id: 'mem-huong', team_id: 'tr2', full_name: 'Hương', notes: '', aliases: [], active: 1, left_on: null },
+];
+const HUONG_MEMBERSHIP_ROWS = [
+  { member_id: 'mrh', team_id: 'tr1', from_day: null, to_day: '2026-11-30' },
+  { member_id: 'mrh', team_id: 'tr2', from_day: '2026-12-01', to_day: null },
+];
+const huongPool = (overrides = {}) =>
+  createPool({ teamRows: TWO_TEAM_ROWS, memberRows: HUONG_MEMBER_ROWS, membershipRows: HUONG_MEMBERSHIP_ROWS, ...overrides });
+const fixStartCommand = (overrides = {}) => ({
+  type: 'changePeriodStart',
+  memberId: 'mem-huong',
+  from: '2026-12-01',
+  newFrom: '2026-11-20',
+  updateDeclarations: true,
+  expectedDeclarations: 0,
+  ...overrides,
+});
+
+describe('postgresTeamCommandsStore applyCommand — changePeriodStart restamp', () => {
+  it('hiệu ứng có toDate: câu đọc ứng viên có biên trên, params [fromDate, names, toDate]', async () => {
+    const pool = huongPool({ candidateRows: [moveCandidate({ team: 'Tổ 1' })] });
+    await new PostgresTeamCommandsStore(pool).applyCommand(applyInput(fixStartCommand({ expectedDeclarations: 1 })));
+
+    const candidateQuery = queries(pool, /^SELECT d\.id::text AS id/)[0];
+    expect(candidateQuery.sql).toContain('d.declared_at <= $3::date');
+    expect(candidateQuery.sql).toContain('d.declared_at >= $1::date');
+    expect(candidateQuery.params).toEqual(['2026-11-20', ['hương'], '2026-11-30']);
+  });
+
+  it('hiệu ứng không có toDate (moveMember): câu đọc ứng viên KHÔNG có biên trên, params hai phần tử', async () => {
+    const pool = createPool({
+      teamRows: TWO_TEAM_ROWS,
+      memberRows: TWO_MEMBER_ROWS,
+      membershipRows: TWO_MEMBERSHIP_ROWS,
+      candidateRows: [],
+    });
+    await new PostgresTeamCommandsStore(pool).applyCommand(applyInput(moveCommand({ expectedDeclarations: 0 })));
+
+    const candidateQuery = queries(pool, /^SELECT d\.id::text AS id/)[0];
+    expect(candidateQuery.sql).not.toContain('d.declared_at <=');
+    expect(candidateQuery.params).toHaveLength(2);
+  });
+
+  it('expected lệch willChange: 409 preview_stale, ROLLBACK, không câu ghi nào', async () => {
+    const pool = huongPool({ candidateRows: [moveCandidate({ team: 'Tổ 1' })] });
+    await expect(
+      new PostgresTeamCommandsStore(pool).applyCommand(applyInput(fixStartCommand({ expectedDeclarations: 99 }))),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'preview_stale' });
+
+    expect(idx(pool, /^ROLLBACK$/)).toBeGreaterThan(-1);
+    expect(idx(pool, /^COMMIT$/)).toBe(-1);
+    expect(positions(pool, /UPDATE declarations d SET/)).toEqual([]);
+    expect(positions(pool, /INSERT INTO team_events/)).toEqual([]);
+  });
+
+  it('expected khớp: event period_date_changed kèm declarations và kind; declaration_events source team_date_fix', async () => {
+    const pool = huongPool({ candidateRows: [moveCandidate({ id: 'd-1', team: 'Tổ 1' })] });
+    const result = await new PostgresTeamCommandsStore(pool).applyCommand(applyInput(fixStartCommand({ expectedDeclarations: 1 })));
+
+    expect(result.declarations).toBe(1);
+    const teamEvent = queries(pool, /INSERT INTO team_events/)[0];
+    expect(teamEvent.params[0]).toBe('period_date_changed');
+    expect(JSON.parse(teamEvent.params[1])).toMatchObject({
+      memberId: 'mem-huong',
+      kind: 'move',
+      team: 'Tổ 2',
+      fromTeam: 'Tổ 1',
+      oldDate: '2026-12-01',
+      newDate: '2026-11-20',
+      declarations: 1,
+    });
+
+    const declEvents = queries(pool, /INSERT INTO declaration_events/)[0];
+    expect(declEvents.sql).toContain("'team_move'");
+    const payloads = declEvents.params[1].map((entry) => JSON.parse(entry));
+    expect(payloads[0].source).toBe('team_date_fix');
+    expect(payloads[0].changes).toEqual([{ field: 'team', before: 'Tổ 1', after: 'Tổ 2' }]);
+  });
+
+  it('không restamp (updateDeclarations false): payload period_date_changed vẫn có declarations bằng 0', async () => {
+    const pool = huongPool();
+    await new PostgresTeamCommandsStore(pool).applyCommand(applyInput(fixStartCommand({ updateDeclarations: false })));
+
+    const teamEvent = queries(pool, /INSERT INTO team_events/)[0];
+    expect(teamEvent.params[0]).toBe('period_date_changed');
+    expect(JSON.parse(teamEvent.params[1]).declarations).toBe(0);
+    expect(positions(pool, /UPDATE declarations d SET/)).toEqual([]);
+  });
+
+  it('moveMember vẫn ghi source team_move (không đổi hành vi cũ)', async () => {
+    const pool = createPool({
+      teamRows: TWO_TEAM_ROWS,
+      memberRows: TWO_MEMBER_ROWS,
+      membershipRows: TWO_MEMBERSHIP_ROWS,
+      candidateRows: [moveCandidate({ id: 'd-1' })],
+    });
+    await new PostgresTeamCommandsStore(pool).applyCommand(applyInput(moveCommand({ expectedDeclarations: 1 })));
+
+    const declEvents = queries(pool, /INSERT INTO declaration_events/)[0];
+    const payloads = declEvents.params[1].map((entry) => JSON.parse(entry));
+    expect(payloads[0].source).toBe('team_move');
+  });
+});
+
+describe('postgresTeamCommandsStore previewDateChange', () => {
+  it('trả đủ năm trường từ ứng viên; không transaction, không ghi', async () => {
+    const pool = huongPool({
+      candidateRows: [moveCandidate({ id: 'd-1', team: 'Tổ 1' }), moveCandidate({ id: 'd-2', team: 'Tổ 1', reviewed: true })],
+    });
+    const result = await new PostgresTeamCommandsStore(pool).previewDateChange({ memberId: 'mem-huong', from: '2026-12-01', newFrom: '2026-11-20' });
+
+    expect(result).toEqual({ willChange: 1, skippedReviewed: 1, fromDate: '2026-11-20', toDate: '2026-11-30', toTeam: 'Tổ 2' });
+    expect(positions(pool, /^BEGIN$/)).toEqual([]);
+    expect(positions(pool, /UPDATE declarations/)).toEqual([]);
+    expect(positions(pool, /INSERT INTO/)).toEqual([]);
+    const candidateQuery = queries(pool, /^SELECT d\.id::text AS id/)[0];
+    expect(candidateQuery.params).toEqual(['2026-11-20', ['hương'], '2026-11-30']);
+  });
+
+  it('không hiệu ứng (kind start): năm trường về 0/rỗng, không đọc ứng viên', async () => {
+    const memberRows = [
+      { id: 'mr1', legacy_member_id: 'mem-lan', team_id: 'tr1', full_name: 'Lan', notes: '', aliases: [], active: 1, left_on: null },
+    ];
+    const membershipRows = [{ member_id: 'mr1', team_id: 'tr1', from_day: '2026-01-15', to_day: null }];
+    const pool = createPool({ teamRows: TWO_TEAM_ROWS, memberRows, membershipRows });
+    const result = await new PostgresTeamCommandsStore(pool).previewDateChange({ memberId: 'mem-lan', from: '2026-01-15', newFrom: '2026-01-10' });
+
+    expect(result).toEqual({ willChange: 0, skippedReviewed: 0, fromDate: '', toDate: '', toTeam: '' });
+    expect(positions(pool, /^SELECT d\.id::text AS id/)).toEqual([]);
+  });
+
+  it('lỗi plan (period_not_found) trả nguyên vẹn', async () => {
+    const pool = huongPool();
+    await expect(
+      new PostgresTeamCommandsStore(pool).previewDateChange({ memberId: 'mem-huong', from: '2026-12-05', newFrom: '2026-11-20' }),
+    ).rejects.toMatchObject({ code: 'period_not_found' });
+  });
+});

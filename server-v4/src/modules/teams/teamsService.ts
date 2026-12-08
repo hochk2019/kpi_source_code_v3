@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 
+import { isAdminRole } from '../../../../packages/domain/src/accountRoles.js';
 import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { isPublicViewerRequest } from '../auth/publicViewer.js';
@@ -58,6 +59,7 @@ export class TeamsService {
     const roster = await this.repository.listRoster();
     const today = vietnamYmd(new Date());
     const canEdit = Boolean(actor && (actor.permissions.teamsEdit || actor.permissions.accountManage));
+    const canEditDates = Boolean(actor && isAdminRole(actor.role));
     const accounts = actor?.permissions.accountManage && this.authStore
       ? (await this.authStore.listAccounts()).map((account) => ({ username: account.username, memberId: account.memberId ?? null }))
       : null;
@@ -70,7 +72,7 @@ export class TeamsService {
     const attention = degraded
       ? { unknownStaff: [], departedWithMst: [], unknownMstStaff: [], teamsWithoutLead: [], membersWithoutAccount: [] }
       : overview.attention;
-    return { roster, mstByMember: overview.mstByMember, attention, accountByMember: overview.accountByMember, canEdit, today };
+    return { roster, mstByMember: overview.mstByMember, attention, accountByMember: overview.accountByMember, canEdit, canEditDates, today };
   }
 
   async getHistory(actor: TeamsActor | null, req: Request, query: { limit: number; before: number | null }) {
@@ -89,10 +91,25 @@ export class TeamsService {
     return this.store.previewMove({ memberId: body.memberId, toTeamId: body.toTeamId, from: body.from });
   }
 
+  async previewDateChange(actor: TeamsActor | null, body: { memberId: string; from: string; newFrom: string }) {
+    const caller = this.requireTeamsManage(this.requireActor(actor));
+    if (!isAdminRole(caller.role)) {
+      throw new TeamsHttpError(403, 'admin_required', 'Chỉ quản trị viên được sửa ngày.');
+    }
+    if (typeof this.store.previewDateChange !== 'function') {
+      throw this.notSupported();
+    }
+    return this.store.previewDateChange({ memberId: body.memberId, from: body.from, newFrom: body.newFrom });
+  }
+
   async runCommand(actor: TeamsActor | null, body: { expectedRevision: number; command: TeamCommand }) {
     const caller = this.requireTeamsManage(this.requireActor(actor));
     if (typeof this.store.applyCommand !== 'function') {
       throw this.notSupported();
+    }
+    // Design 2.6: hai lệnh sửa ngày chỉ dành cho quản trị viên — chặn ở service, trước mọi thao tác store.
+    if ((body.command.type === 'changePeriodStart' || body.command.type === 'changeLeaveDate') && !isAdminRole(caller.role)) {
+      throw new TeamsHttpError(403, 'admin_required', 'Chỉ quản trị viên được sửa ngày.');
     }
     const result = await this.store.applyCommand({
       command: body.command,

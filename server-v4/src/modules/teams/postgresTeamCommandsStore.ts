@@ -88,6 +88,13 @@ const READ_MOVE_CANDIDATES_SQL =
   'FROM declarations d ' +
   'WHERE d.deleted_at IS NULL AND d.declared_at >= $1::date AND lower(d.staff_name_snapshot) = ANY($2::text[])';
 
+// Sửa ngày giai đoạn (team-roster-manager-dates 2.6): hiệu ứng có toDate thì dải ứng viên khép kín cả hai đầu.
+const READ_RANGE_CANDIDATES_SQL =
+  "SELECT d.id::text AS id, d.declaration_no, d.branch_code, COALESCE(d.team_name_snapshot, '') AS team, d.reviewed " +
+  'FROM declarations d ' +
+  'WHERE d.deleted_at IS NULL AND d.declared_at >= $1::date AND lower(d.staff_name_snapshot) = ANY($2::text[]) ' +
+  'AND d.declared_at <= $3::date';
+
 // Phòng thủ lần hai: không bao giờ chạm tờ khai đã rà soát hoặc đã xóa.
 const UPDATE_MOVE_DECLARATIONS_SQL =
   'UPDATE declarations d SET team_name_snapshot = $2 ' +
@@ -406,7 +413,7 @@ export class PostgresTeamCommandsStore {
               rows.map((row) =>
                 JSON.stringify({
                   key: row.declarationNo + '_' + row.branchCode,
-                  source: 'team_move',
+                  source: input.command.type === 'moveMember' ? 'team_move' : 'team_date_fix',
                   changes: [{ field: 'team', before: row.team, after: effect.toTeam }],
                 }),
               ),
@@ -428,6 +435,9 @@ export class PostgresTeamCommandsStore {
           payload.adjustments = renamedAdjustments;
         }
         if (event.type === 'member_moved' && restampApplied) {
+          payload.declarations = restampedCount;
+        }
+        if (event.type === 'period_date_changed') {
           payload.declarations = restampedCount;
         }
         await client.query(INSERT_TEAM_EVENT_SQL, [event.type, JSON.stringify(payload), input.actor, input.now]);
@@ -457,7 +467,9 @@ export class PostgresTeamCommandsStore {
 
   private async readMoveCandidates(client: PgTransactionClient, effect: PlanEffect & { type: 'restampDeclarations' }): Promise<MoveCandidate[]> {
     const names = effect.names.map((name) => name.toLowerCase());
-    const result = await client.query(READ_MOVE_CANDIDATES_SQL, [effect.fromDate, names]);
+    const result = effect.toDate
+      ? await client.query(READ_RANGE_CANDIDATES_SQL, [effect.fromDate, names, effect.toDate])
+      : await client.query(READ_MOVE_CANDIDATES_SQL, [effect.fromDate, names]);
     return candidatesOf(result.rows ?? []);
   }
 
@@ -476,6 +488,24 @@ export class PostgresTeamCommandsStore {
     const rows = await this.readMoveCandidates(this.pool, effect);
     const { willChange, skippedReviewed } = splitMoveCandidates(rows, effect.toTeam);
     return { willChange: willChange.length, skippedReviewed: skippedReviewed.length };
+  }
+
+  /** Xem trước sửa ngày giai đoạn (team-roster-manager-dates 2.6): không transaction, không ghi;
+   * không hiệu ứng (kind start) thì năm trường về 0/rỗng; lỗi lập kế hoạch trả nguyên vẹn. */
+  async previewDateChange(input: { memberId: string; from: string; newFrom: string }): Promise<{ willChange: number; skippedReviewed: number; fromDate: string; toDate: string; toTeam: string }> {
+    const state = rowsToRosterState(await readRowSets(this.pool));
+    const plan = planCommand(
+      state,
+      { type: 'changePeriodStart', memberId: input.memberId, from: input.from, newFrom: input.newFrom, updateDeclarations: true },
+      { today: vietnamYmd(new Date()) },
+    );
+    const effect = plan.effects.find((entry): entry is PlanEffect & { type: 'restampDeclarations' } => entry.type === 'restampDeclarations');
+    if (!effect) {
+      return { willChange: 0, skippedReviewed: 0, fromDate: '', toDate: '', toTeam: '' };
+    }
+    const rows = await this.readMoveCandidates(this.pool, effect);
+    const { willChange, skippedReviewed } = splitMoveCandidates(rows, effect.toTeam);
+    return { willChange: willChange.length, skippedReviewed: skippedReviewed.length, fromDate: effect.fromDate, toDate: effect.toDate ?? '', toTeam: effect.toTeam };
   }
 
   /** Lịch sử lệnh, mới nhất trước; nextBefore là id nhỏ nhất của trang chỉ khi trang đầy. */

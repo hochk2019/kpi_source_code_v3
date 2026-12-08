@@ -41,6 +41,15 @@ const teamCommandSchema = z.discriminatedUnion('type', [
     expectedDeclarations: z.number().optional(),
   }),
   z.object({ type: z.literal('leaveMember'), memberId: z.string(), from: z.string() }),
+  z.object({
+    type: z.literal('changePeriodStart'),
+    memberId: z.string(),
+    from: z.string(),
+    newFrom: z.string(),
+    updateDeclarations: z.boolean().optional(),
+    expectedDeclarations: z.number().optional(),
+  }),
+  z.object({ type: z.literal('changeLeaveDate'), memberId: z.string(), leftOn: z.string(), newLeftOn: z.string() }),
   z.object({ type: z.literal('returnMember'), memberId: z.string(), teamId: z.string(), from: z.string() }),
   z.object({ type: z.literal('removeMember'), memberId: z.string() }),
 ]);
@@ -54,6 +63,12 @@ const movePreviewBodySchema = z.object({
   memberId: z.string().min(1),
   toTeamId: z.string().min(1),
   from: z.string().min(1),
+});
+
+const dateChangePreviewBodySchema = z.object({
+  memberId: z.string().min(1),
+  from: z.string().min(1),
+  newFrom: z.string().min(1),
 });
 
 export class TeamsController extends BaseController {
@@ -112,6 +127,16 @@ export class TeamsController extends BaseController {
       this.handleSuccess(res, await this.teamsService.previewMove(actor, body));
     } catch (error) {
       this.handleTeamsError(error, res, 'preview team move');
+    }
+  }
+
+  async postDateChangePreview(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActorOrNull(req);
+      const body = dateChangePreviewBodySchema.parse(req.body ?? {});
+      this.handleSuccess(res, await this.teamsService.previewDateChange(actor, body));
+    } catch (error) {
+      this.handleTeamsError(error, res, 'preview team date change');
     }
   }
 

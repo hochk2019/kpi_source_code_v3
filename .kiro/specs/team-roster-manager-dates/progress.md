@@ -22,3 +22,11 @@ tasks.md, and anything left open.
 - Risk: nhanh return khi prev.to null (bat thuong, khong the xay ra vi constraint DB) - chap nhan.
 - Decision: kind 'start' khong bao gio co effect (T12), ke ca updateDeclarations — dung bang.
 - Next: A2 server (store range SQL, admin guard, preview endpoint).
+
+## A2 - cng-l10g.2 - 2026-12-08
+
+- Done: server-side date correction theo design 2.6 — zod 2 command moi + dateChangePreviewBodySchema; admin guard admin_required 403 trong runCommand + previewDateChange (service, truoc store); store READ_RANGE_CANDIDATES_SQL voi upper bound khi effect.toDate, previewDateChange 5 truong; event period_date_changed luon kem declarations (0 khi khong restamp); declaration events source team_date_fix cho lenh sua ngay (moveMember giu team_move); overview canEditDates = isAdminRole; route POST /date-change-preview.
+- Verify: postgresTeamCommandsStore + teamsCommandsRoute 46/46 PASS (15 test moi red truoc, green sau); teamsOverview 7/7 PASS; typecheck:server-v4 exit 0; lint:server-v4 exit 0.
+- Risk: shell an ky tu $ ngay ca trong heredoc — edit dau tien cua hang SQL im lang khong vao, phai chen bang edit tool; test file cung bi an / trong chuoi ky vong, da sua. Bai hoc: moi edit co $ phai viet bang edit tool hoac write tool, khong heredoc.
+- Decision: test overview dat trong teamsCommandsRoute.test.js (route GET /overview bao trum service getOverview) thay vi teamsOverview.test.js — tasks.md cho phep.
+- Next: A3 giao dien sua ngay tren trang To doi (doc ky kpi-ui-craft truoc).

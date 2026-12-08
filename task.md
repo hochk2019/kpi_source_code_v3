@@ -1,3 +1,19 @@
+## Handoff 2026-12-08 (spec team-roster-manager-dates — A1+A2 xong, dang A3)
+
+- Done: A1 (lenh sua ngay trong luat thuan, commit 5506681) + A2 (server: admin guard, range SQL, preview endpoint, canEditDates) theo spec .kiro/specs/team-roster-manager-dates. Bead cng-l10g.1 + cng-l10g.2 dong.
+- Verify: teamRosterPlan 61/61; commandsStore+commandsRoute 46/46; teamsOverview 7/7; typecheck+lint server sach.
+- Risk: shell an ky tu $ ngay ca trong heredoc — moi edit chua $ phai qua edit/write tool; B2 (reportingLegacyMath) la task kho nhat, test bao cao cu phai xanh nguyen ven.
+- Decision: test overview dat trong teamsCommandsRoute.test.js (route bao trum service); payload period_date_changed luon co declarations (0 khi khong restamp).
+- Next: A3 giao dien sua ngay tren trang To doi (doc kpi-ui-craft truoc khi viet UI).
+
+## Handoff 2026-12-08 (spec team-roster-manager-dates — cho Lan duyet)
+
+- Done: viet spec .kiro/specs/team-roster-manager-dates (requirements/design/tasks/progress/handoff-prompt), epic cng-l10g. Lan da chon: nhom Quan ly rieng (L1), quan ly chi dem so to (L2), gan may cho quan ly (L3), lam ho giu diem cho nhan vien mac dinh (L4), chi quan tri vien sua ngay ca 3 loai chuyen to/nghi/di lam lai (L5).
+- Verify: spec chi la tai lieu; bang test da tinh tay (design 2.5 26 dong, 3.2 B1-B10, 3.3, 4.1, 5.2). Chua chay code.
+- Risk: B2 sua reportingLegacyMath (dung chung moi bao cao) — test bao cao cu phai xanh nguyen ven; sua ngay lam doi bao cao thang cu (co chu dich, chi admin).
+- Decision: tong "To khai" cong ty van gom to cua quan ly, diem = 0 (T3); diem cong tru cua quan ly giu nguyen (T5, ngoai pham vi) — can bao Lan.
+- Next: cho Lan duyet spec; duyet xong giao handoff-prompt.md cho model thuc thi (nhom A dung doc lap duoc sau A3).
+
 ## Handoff 2026-12-08 (sau nghiem thu doc lap — follow-up Lan duyet)
 
 - Done: (1) Test chap chon cng-nzkl DA SUA — generator sinh ten bang ngoai pham vi trung ten cot trong pham vi (vd ename/dapply) khien assertion substring false-positive; fix: trich xuat table-reference dung vi tri thay vi substring; verify 0 loi / 40 lan chay lien tiep (6000 scenario). (2) T15/cng-ujs6 DA XONG — migration 023 them ham immutable vn_fold(text) bat chuoc fold() JS (translate 67 ky tu dau + NFD combining strip + dd->d + whitespace collapse), view declaration_operator_view so vn_fold ca 2 ve; down restore view 022. Bang chung: vn_fold vs fold JS 49/49; view vs operatorState tren du lieu that 389/389; fixture du 10 trang thai 15/15 (3 ca dau TV truoc lech nay match ca hai phia). Migration DA AP vao kpi_cutover (version 23). Spec requirements.md + design.md da cap nhat. Bead cng-nzkl + cng-ujs6 da dong. Lan da duyet: go-live sau khi xong chinh sua; hoi to 12 thang tu 01/01/2026; deploy docker tren may Lan se nho agent sau.

@@ -25,6 +25,8 @@ export interface TeamsStore {
   applyCommand?(input: ApplyTeamCommandInput): Promise<ApplyTeamCommandResult>;
   /** Xem trước chuyển tổ: đếm tờ khai sẽ đổi và tờ khai đã rà soát bị bỏ qua. */
   previewMove?(input: { memberId: string; toTeamId: string; from: string }): Promise<{ willChange: number; skippedReviewed: number }>;
+  /** Xem trước sửa ngày giai đoạn (design team-roster-manager-dates 2.6): năm trường, 0/rỗng khi không có hiệu ứng. */
+  previewDateChange?(input: { memberId: string; from: string; newFrom: string }): Promise<{ willChange: number; skippedReviewed: number; fromDate: string; toDate: string; toTeam: string }>;
   /** Lịch sử lệnh Tổ đội, mới nhất trước. */
   readHistory?(input: { limit: number; before: number | null }): Promise<{ events: TeamEventRecord[]; nextBefore: number | null }>;
   /** Số liệu thô cho trang tổng quan: MST đang chạy và đếm tờ khai theo tên nhân viên. */

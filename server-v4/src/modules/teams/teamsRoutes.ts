@@ -41,6 +41,7 @@ export function buildTeamsRouter(
   router.get('/overview', allowPublicViewer, (req, res) => void controller.getOverview(req, res));
   router.get('/history', allowPublicViewer, (req, res) => void controller.getHistory(req, res));
   router.post('/move-preview', (req, res) => void controller.postMovePreview(req, res));
+  router.post('/date-change-preview', (req, res) => void controller.postDateChangePreview(req, res));
   router.post('/commands', (req, res) => void controller.postCommands(req, res));
 
   router.get('/', (req, res) => controller.list(req, res));

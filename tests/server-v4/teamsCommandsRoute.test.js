@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 
 import {
+  ADMIN_ROLE,
   DEFAULT_ROLE,
   MANAGER_ROLE,
   getPermissionTemplate,
@@ -216,6 +217,152 @@ describe("server-v4 teams commands routes", () => {
     expect(response.status).toBe(401);
     expect(response.body.error).toMatchObject({ code: "auth_required" });
   });
+
+  // --- A2 (spec team-roster-manager-dates, design 2.6): chỉ quản trị viên được sửa ngày ---
+  it("POST /commands changePeriodStart bởi tài khoản teamsEdit không phải admin: 403 admin_required, store không được gọi", async () => {
+    const store = createCommandsStore();
+    const app = buildTestApp({ store });
+
+    const response = await request(app)
+      .post("/api/v4/teams/commands")
+      .set(sessionHeaders("session-manager"))
+      .send({
+        expectedRevision: 1,
+        command: { type: "changePeriodStart", memberId: "m1", from: "2026-12-01", newFrom: "2026-11-20", updateDeclarations: true, expectedDeclarations: 0 },
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toMatchObject({ code: "admin_required" });
+    expect(store.applyCommand).not.toHaveBeenCalled();
+  });
+
+  it("POST /commands changeLeaveDate bởi tài khoản teamsEdit không phải admin: 403 admin_required, store không được gọi", async () => {
+    const store = createCommandsStore();
+    const app = buildTestApp({ store });
+
+    const response = await request(app)
+      .post("/api/v4/teams/commands")
+      .set(sessionHeaders("session-manager"))
+      .send({
+        expectedRevision: 1,
+        command: { type: "changeLeaveDate", memberId: "m1", leftOn: "2026-11-30", newLeftOn: "2026-12-05" },
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toMatchObject({ code: "admin_required" });
+    expect(store.applyCommand).not.toHaveBeenCalled();
+  });
+
+  it("POST /commands changePeriodStart bởi admin: 200, store.applyCommand được gọi đúng lệnh", async () => {
+    const store = createCommandsStore();
+    const app = buildTestApp({ store });
+
+    const response = await request(app)
+      .post("/api/v4/teams/commands")
+      .set(sessionHeaders("session-admin"))
+      .send({
+        expectedRevision: 3,
+        command: { type: "changePeriodStart", memberId: "m1", from: "2026-12-01", newFrom: "2026-11-20", updateDeclarations: true, expectedDeclarations: 0 },
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.ok).toBe(true);
+    expect(store.applyCommand).toHaveBeenCalledTimes(1);
+    expect(store.applyCommand.mock.calls[0][0].command.type).toBe("changePeriodStart");
+  });
+
+  it("POST /commands moveMember bởi tài khoản teamsEdit không phải admin vẫn 200 (hành vi cũ không đổi)", async () => {
+    const store = createCommandsStore();
+    const app = buildTestApp({ store });
+
+    const response = await request(app)
+      .post("/api/v4/teams/commands")
+      .set(sessionHeaders("session-manager"))
+      .send({
+        expectedRevision: 3,
+        command: { type: "moveMember", memberId: "m1", toTeamId: "t2", from: "2026-11-01", updateDeclarations: true, expectedDeclarations: 0 },
+      });
+
+    expect(response.status).toBe(200);
+    expect(store.applyCommand).toHaveBeenCalledTimes(1);
+  });
+
+  it("POST /date-change-preview bởi admin: 200 với đủ năm trường từ store", async () => {
+    const store = createCommandsStore();
+    const app = buildTestApp({ store });
+
+    const response = await request(app)
+      .post("/api/v4/teams/date-change-preview")
+      .set(sessionHeaders("session-admin"))
+      .send({ memberId: "m1", from: "2026-12-01", newFrom: "2026-11-20" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      ok: true,
+      data: { willChange: 3, skippedReviewed: 1, fromDate: "2026-11-20", toDate: "2026-11-30", toTeam: "Tổ 2" },
+    });
+    expect(store.previewDateChange).toHaveBeenCalledWith({ memberId: "m1", from: "2026-12-01", newFrom: "2026-11-20" });
+  });
+
+  it("POST /date-change-preview bởi tài khoản teamsEdit không phải admin: 403 admin_required, store không được gọi", async () => {
+    const store = createCommandsStore();
+    const app = buildTestApp({ store });
+
+    const response = await request(app)
+      .post("/api/v4/teams/date-change-preview")
+      .set(sessionHeaders("session-manager"))
+      .send({ memberId: "m1", from: "2026-12-01", newFrom: "2026-11-20" });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toMatchObject({ code: "admin_required" });
+    expect(store.previewDateChange).not.toHaveBeenCalled();
+  });
+
+  it("POST /date-change-preview trả 401 khi chưa đăng nhập", async () => {
+    const app = buildTestApp();
+
+    const response = await request(app)
+      .post("/api/v4/teams/date-change-preview")
+      .send({ memberId: "m1", from: "2026-12-01", newFrom: "2026-11-20" });
+
+    expect(response.status).toBe(401);
+    expect(response.body.error).toMatchObject({ code: "auth_required" });
+  });
+
+  it("POST /date-change-preview thiếu newFrom: 400 (zod)", async () => {
+    const app = buildTestApp();
+
+    const response = await request(app)
+      .post("/api/v4/teams/date-change-preview")
+      .set(sessionHeaders("session-admin"))
+      .send({ memberId: "m1", from: "2026-12-01" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.ok).toBe(false);
+  });
+
+  it("GET /overview bởi admin: canEditDates true", async () => {
+    const app = buildTestApp();
+
+    const response = await request(app)
+      .get("/api/v4/teams/overview")
+      .set(sessionHeaders("session-admin"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.canEditDates).toBe(true);
+  });
+
+  it("GET /overview bởi tài khoản teamsEdit không phải admin: canEditDates false", async () => {
+    const app = buildTestApp();
+
+    const response = await request(app)
+      .get("/api/v4/teams/overview")
+      .set(sessionHeaders("session-manager"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.canEdit).toBe(true);
+    expect(response.body.data.canEditDates).toBe(false);
+  });
 });
 
 const TEST_CSRF_TOKEN = "test-csrf-token";
@@ -261,6 +408,7 @@ function createCommandsStore() {
       declarations: 0,
     })),
     previewMove: vi.fn(async () => ({ willChange: 2, skippedReviewed: 1 })),
+    previewDateChange: vi.fn(async () => ({ willChange: 3, skippedReviewed: 1, fromDate: "2026-11-20", toDate: "2026-11-30", toTeam: "Tổ 2" })),
     readHistory: vi.fn(async () => ({
       events: [
         { id: 7, type: "team_created", payload: { teamId: "t2", name: "Tổ 2" }, actor: "manager", at: "2026-12-01T09:00:00.000Z" },
@@ -282,10 +430,12 @@ function createAuthStore() {
   const accounts = [
     createAccount({ username: "manager", role: MANAGER_ROLE, name: "Manager User" }),
     createAccount({ username: "staff", role: DEFAULT_ROLE, name: "Staff User" }),
+    createAccount({ username: "admin", role: ADMIN_ROLE, name: "Admin User" }),
   ];
   const sessions = new Map([
     ["session-manager", { token: "session-manager", username: "manager", createdAt: Date.now(), expiresAt: Date.now() + 60_000 }],
     ["session-staff", { token: "session-staff", username: "staff", createdAt: Date.now(), expiresAt: Date.now() + 60_000 }],
+    ["session-admin", { token: "session-admin", username: "admin", createdAt: Date.now(), expiresAt: Date.now() + 60_000 }],
   ]);
 
   return {
