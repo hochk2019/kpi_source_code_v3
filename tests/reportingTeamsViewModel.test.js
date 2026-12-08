@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  buildTeamMiniTrend,
   buildTeamRows,
   computePreviousWindow,
   parseTeamsDisplayParam,
@@ -115,73 +114,6 @@ describe("computePreviousWindow", () => {
   it("input sai trả null", () => {
     expect(computePreviousWindow("", "2026-11-30")).toBeNull();
     expect(computePreviousWindow("2026-11-30", "2026-11-01")).toBeNull();
-  });
-});
-
-describe("buildTeamMiniTrend", () => {
-  const mkRow = (date, kpi) => ({ date, kpi, num_items: 1 });
-
-  it("kỳ ngắn (<= 62 ngày): gom theo ngày, label dd/mm", () => {
-    const rows = [mkRow("2026-11-03", 10), mkRow("2026-11-03", 5), mkRow("2026-11-10", 20)];
-    const trend = buildTeamMiniTrend(rows, { from: "2026-11-01", to: "2026-11-30" });
-    expect(trend.bucket).toBe("day");
-    const day3 = trend.points.find((point) => point.label === "03/11");
-    expect(day3.kpi).toBe(15);
-    const day10 = trend.points.find((point) => point.label === "10/11");
-    expect(day10.kpi).toBe(20);
-  });
-
-  it("điểm nào không có tờ khai vẫn xuất hiện với kpi 0 (đường trend liên tục)", () => {
-    const rows = [mkRow("2026-11-02", 10)];
-    const trend = buildTeamMiniTrend(rows, { from: "2026-11-01", to: "2026-11-05" });
-    expect(trend.points).toHaveLength(5);
-    expect(trend.points[0]).toMatchObject({ label: "01/11", kpi: 0 });
-  });
-
-  it("kỳ dài (> 62 ngày): gom theo tháng, label mm/yyyy", () => {
-    const rows = [mkRow("2026-06-15", 10), mkRow("2026-09-01", 30)];
-    const trend = buildTeamMiniTrend(rows, { from: "2026-06-01", to: "2026-11-30" });
-    expect(trend.bucket).toBe("month");
-    const june = trend.points.find((point) => point.label === "06/2026");
-    expect(june.kpi).toBe(10);
-    const sept = trend.points.find((point) => point.label === "09/2026");
-    expect(sept.kpi).toBe(30);
-  });
-
-  it("đếm số tờ khai theo bucket", () => {
-    const rows = [mkRow("2026-11-03", 10), mkRow("2026-11-03", 5)];
-    const trend = buildTeamMiniTrend(rows, { from: "2026-11-01", to: "2026-11-05" });
-    expect(trend.points.find((point) => point.label === "03/11").decls).toBe(2);
-  });
-
-  it("rows rỗng vẫn trả đủ bucket với 0", () => {
-    const trend = buildTeamMiniTrend([], { from: "2026-11-01", to: "2026-11-03" });
-    expect(trend.points).toHaveLength(3);
-    expect(trend.points.every((point) => point.kpi === 0)).toBe(true);
-  });
-
-  it("bỏ qua row thiếu ngày hoặc ngoài kỳ", () => {
-    const rows = [{ kpi: 99 }, mkRow("2026-10-31", 50), mkRow("2026-11-01", 10)];
-    const trend = buildTeamMiniTrend(rows, { from: "2026-11-01", to: "2026-11-05" });
-    const total = trend.points.reduce((sum, point) => sum + point.kpi, 0);
-    expect(total).toBe(10);
-  });
-
-  // Kỳ "Tất cả" của computeQuickRange trả from/to rỗng — trend không được trống
-  // khi dữ liệu tồn tại; fallback lấy min/max ngày của chính rows (gom theo tháng
-  // nếu dải dài hơn 62 ngày).
-  it("from/to rỗng (kỳ Tất cả): fallback min/max ngày của rows", () => {
-    const rows = [mkRow("2026-09-15", 10), mkRow("2026-11-03", 20), mkRow("2026-11-20", 5)];
-    const trend = buildTeamMiniTrend(rows, { from: "", to: "" });
-    expect(trend.points.length).toBeGreaterThan(0);
-    const total = trend.points.reduce((sum, point) => sum + point.kpi, 0);
-    expect(total).toBe(35);
-    expect(trend.bucket).toBe("month");
-  });
-
-  it("from/to rỗng + rows rỗng: trả points rỗng (không crash)", () => {
-    const trend = buildTeamMiniTrend([], { from: "", to: "" });
-    expect(trend.points).toHaveLength(0);
   });
 });
 

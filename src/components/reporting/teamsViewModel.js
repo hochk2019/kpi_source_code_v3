@@ -4,8 +4,6 @@
 import { percentChange } from "@/components/reporting/overview/overviewMath.js";
 import { previousWindow } from "../../../packages/domain/src/reportPeriods.js";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 export const TEAMS_SORT_KEYS = ["name", "members", "decls", "kpi", "adjust", "total", "share", "change"];
 
 export const DEFAULT_TEAMS_SORT = { key: "kpi", direction: "desc" };
@@ -71,102 +69,10 @@ export function buildTeamRows(teams, prevKpiByKey) {
   return rows;
 }
 
-function formatISODate(date) {
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function parseISODate(raw) {
-  if (typeof raw !== "string") return null;
-  const match = raw.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (!match) return null;
-  const time = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return Number.isFinite(time) ? time : null;
-}
-
 // Cửa sổ kỳ trước (spec report-page-upgrade design 3.1): kỳ tròn tháng thì lùi đúng số tháng
 // tròn, còn lại lùi đúng số ngày liền trước `from`.
 export function computePreviousWindow(from, to) {
   return previousWindow(from, to);
-}
-
-const DAY_BUCKET_MAX_SPAN = 62;
-
-// Mini trend của một tổ trong kỳ: gom KPI + số tờ khai theo ngày (kỳ <= 62 ngày)
-// hoặc theo tháng (kỳ dài hơn). Bucket nào không có tờ khai vẫn xuất hiện với 0
-// để đường trend liên tục. Rows ngoài kỳ hoặc thiếu ngày bị bỏ qua.
-export function buildTeamMiniTrend(rows, { from, to } = {}) {
-  let startMs = parseISODate(from);
-  let endMs = parseISODate(to);
-  const safeRows = Array.isArray(rows) ? rows : [];
-
-  if (startMs === null || endMs === null || endMs < startMs) {
-    // Kỳ "Tất cả" (computeQuickRange trả from/to rỗng) hoặc custom chưa chọn ngày:
-    // không có khung kỳ nào để gom — fallback lấy min/max ngày của chính dữ liệu
-    // thay vì hiển thị trend trống khi dữ liệu tồn tại.
-    let minMs = null;
-    let maxMs = null;
-    for (const row of safeRows) {
-      const rowMs = parseISODate(row?.date);
-      if (rowMs === null) continue;
-      if (minMs === null || rowMs < minMs) minMs = rowMs;
-      if (maxMs === null || rowMs > maxMs) maxMs = rowMs;
-    }
-    if (minMs === null) {
-      return { bucket: "day", points: [] };
-    }
-    startMs = minMs;
-    endMs = maxMs;
-  }
-
-  const spanDays = Math.round((endMs - startMs) / DAY_MS) + 1;
-  const bucket = spanDays <= DAY_BUCKET_MAX_SPAN ? "day" : "month";
-
-  const points = [];
-  const indexByKey = new Map();
-
-  if (bucket === "day") {
-    for (let time = startMs; time <= endMs; time += DAY_MS) {
-      const date = new Date(time);
-      const key = formatISODate(date);
-      const label = `${String(date.getUTCDate()).padStart(2, "0")}/${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-      indexByKey.set(key, points.length);
-      points.push({ key, label, kpi: 0, decls: 0 });
-    }
-  } else {
-    const cursor = new Date(Date.UTC(new Date(startMs).getUTCFullYear(), new Date(startMs).getUTCMonth(), 1));
-    const endMonth = new Date(endMs).getUTCMonth();
-    const endYear = new Date(endMs).getUTCFullYear();
-    while (cursor.getUTCFullYear() < endYear || (cursor.getUTCFullYear() === endYear && cursor.getUTCMonth() <= endMonth)) {
-      const key = `${cursor.getUTCFullYear()}-${String(cursor.getUTCMonth() + 1).padStart(2, "0")}`;
-      const label = `${String(cursor.getUTCMonth() + 1).padStart(2, "0")}/${cursor.getUTCFullYear()}`;
-      indexByKey.set(key, points.length);
-      points.push({ key, label, kpi: 0, decls: 0 });
-      cursor.setUTCMonth(cursor.getUTCMonth() + 1);
-    }
-  }
-
-  for (const row of safeRows) {
-    const rowMs = parseISODate(row?.date);
-    if (rowMs === null || rowMs < startMs || rowMs > endMs) continue;
-    const date = new Date(rowMs);
-    const key =
-      bucket === "day"
-        ? formatISODate(date)
-        : `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-    const index = indexByKey.get(key);
-    if (index === undefined) continue;
-    points[index].kpi += finiteNumber(row?.kpi);
-    points[index].decls += 1;
-  }
-
-  for (const point of points) {
-    point.kpi = Math.round(point.kpi * 10) / 10;
-  }
-
-  return { bucket, points };
 }
 
 // Chế độ hiển thị của view Theo tổ đội: Bảng (mặc định) hoặc Biểu đồ.

@@ -1,23 +1,22 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Search } from "lucide-react";
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { normalizeName } from "@/lib/store.js";
 
-import { formatDisplayDate } from "../../../packages/domain/src/format.js";
 import { CompanySummaryTable } from "@/components/reporting/CompanySummaryTable.jsx";
 import { TeamKpiPanel } from "@/components/reporting/overview/TeamKpiPanel.jsx";
 import { formatChange } from "@/components/reporting/overview/overviewMath.js";
 import {
   DEFAULT_DETAIL_PAGE_SIZE,
-  DETAIL_PAGE_SIZE_OPTIONS,
   formatDecimal as fallbackFormatDecimal,
   formatInt as fallbackFormatInt,
 } from "@/components/reporting/reportingDetailUtils.js";
-import { ReportTooltip } from "@/components/reporting/shared/ReportTooltip.jsx";
 import { SegmentedControl } from "@/components/reporting/shared/SegmentedControl.jsx";
 import { sortRows } from "@/components/reporting/sortRows.js";
-import { buildTeamMiniTrend, buildTeamRows } from "@/components/reporting/teamsViewModel.js";
+import { TeamDetail } from "@/components/reporting/TeamDetail.jsx";
+import { TeamSwitcher } from "@/components/reporting/TeamSwitcher.jsx";
+import { buildTeamRows } from "@/components/reporting/teamsViewModel.js";
+import { useReportDetailRows } from "@/components/reporting/useReportDetailRows.js";
 
 const SORTABLE_COLUMNS = [
   { key: "name", label: "Tổ đội", align: "left" },
@@ -28,14 +27,6 @@ const SORTABLE_COLUMNS = [
   { key: "total", label: "Tổng điểm", align: "right" },
   { key: "share", label: "Tỷ trọng", align: "left" },
   { key: "change", label: "So với kỳ trước", align: "right" },
-];
-
-const COLUMN_VISIBILITY_OPTIONS = [
-  { key: "items", label: "Mục hàng" },
-  { key: "licenses", label: "Số giấy phép" },
-  { key: "co", label: "Tờ khai C/O" },
-  { key: "coLines", label: "Dòng C/O" },
-  { key: "licenseCodes", label: "Mã giấy phép" },
 ];
 
 const CHANGE_TONE = {
@@ -78,392 +69,16 @@ function ShareCell({ share }) {
   );
 }
 
-function TeamMiniTrend({ rows, from, to }) {
-  const trend = useMemo(() => buildTeamMiniTrend(rows, { from, to }), [rows, from, to]);
-  if (!trend.points.length) {
-    return <p className="text-xs text-[color:var(--ds-text-muted)]">Chưa có dữ liệu xu hướng trong kỳ.</p>;
-  }
-  return (
-    <div data-testid="mini-trend" className="h-28 w-full max-w-xl" aria-label="Xu hướng điểm KPI của tổ trong kỳ">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={trend.points} margin={{ top: 4, right: 8, bottom: 0, left: -18 }}>
-          <XAxis dataKey="label" tick={{ fontSize: 10 }} tickLine={false} interval="preserveStartEnd" />
-          <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={48} />
-          <Tooltip
-            content={
-              <ReportTooltip
-                buildContent={(point) => ({
-                  title: point?.label ?? "",
-                  lines: [
-                    { key: "kpi", text: `Điểm KPI: ${new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Number(point?.kpi) || 0)}` },
-                    { key: "decls", text: `Tờ khai: ${new Intl.NumberFormat("vi-VN").format(Number(point?.decls) || 0)}` },
-                  ],
-                })}
-              />
-            }
-          />
-          <Line type="monotone" dataKey="kpi" stroke="var(--ds-chart-1, var(--ds-accent))" strokeWidth={2} dot={false} />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
-
-function TeamMembersTable({ members, formatInt, formatDecimal, onSelectMember }) {
-  const columnCount = 5;
-  return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full text-sm">
-        <thead>
-          <tr className="border-b border-[color:var(--ds-border-subtle)] text-left text-xs text-[color:var(--ds-text-muted)]">
-            <th className="px-3 py-2 font-medium">Nhân viên</th>
-            <th className="px-3 py-2 text-right font-medium">Tờ khai</th>
-            <th className="px-3 py-2 text-right font-medium">Điểm KPI</th>
-            <th className="px-3 py-2 text-right font-medium">Cộng trừ</th>
-            <th className="px-3 py-2 text-right font-medium">Tổng</th>
-          </tr>
-        </thead>
-        <tbody>
-          {members.map((member) => {
-            const total = Number(member.stats?.kpi) || 0;
-            const adjust = Number(member.adjustmentMetrics?.totalPoints) || 0;
-            return (
-              <tr
-                key={member.key || member.name}
-                tabIndex={0}
-                onClick={() => onSelectMember?.(member)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    onSelectMember?.(member);
-                  }
-                }}
-                className="cursor-pointer border-b border-[color:var(--ds-border-subtle)] last:border-0 hover:bg-ds-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
-                title="Mở view Theo nhân viên của người này"
-              >
-                <td className="px-3 py-1.5 font-medium text-[color:var(--ds-text-primary)]">{member.name}</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{formatInt(member.stats?.decls)}</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{formatDecimal(total - adjust)}</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{signedDecimal(formatDecimal, adjust)}</td>
-                <td className="px-3 py-1.5 text-right font-medium tabular-nums">{formatDecimal(total)}</td>
-              </tr>
-            );
-          })}
-          {members.length === 0 ? (
-            <tr>
-              <td className="px-3 py-4 text-center text-[color:var(--ds-text-muted)]" colSpan={columnCount}>
-                Chưa có thành viên nào trong tổ đội này.
-              </td>
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function TeamStatStrip({ team, visibleColumns, formatInt, formatDecimal }) {
-  const stats = team.stats || {};
-  const metrics = team.adjustmentMetrics || {};
-  const items = [
-    { label: "Mục hàng", value: formatInt(stats.items) },
-    { label: "Số giấy phép", value: formatInt(stats.licenses) },
-    { label: "Tờ khai nhập", value: formatInt(stats.import) },
-    { label: "Tờ khai xuất", value: formatInt(stats.export) },
-  ];
-  if (visibleColumns.co !== false) items.push({ label: "Tờ khai có C/O", value: formatInt(stats.co ?? 0) });
-  if (visibleColumns.coLines !== false) items.push({ label: "Dòng C/O", value: formatInt(stats.coLines ?? 0) });
-  if (visibleColumns.licenseCodes !== false) {
-    items.push({ label: "Mã giấy phép", value: team.licenseSummary || "—", small: true });
-  }
-  const adjustPoints = Number(metrics.totalPoints || 0);
-  const adjustLines = (Array.isArray(team.adjustmentTotals) ? team.adjustmentTotals : [])
-    .filter((item) => Number(item?.points))
-    .map((item) => `${item.label}: ${formatDecimal(item.points)}`);
-  items.push({
-    label: "Điểm cộng trừ",
-    value: signedDecimal(formatDecimal, adjustPoints),
-    small: metrics.entryCount
-      ? `${formatInt(metrics.positive || 0)} cộng • ${formatInt(metrics.negative || 0)} trừ`
-      : "Chưa có điều chỉnh",
-    title: adjustLines.length ? adjustLines.join("\n") : "Chưa có điều chỉnh",
-  });
-
-  return (
-    <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-      {items.map((item) => (
-        <div key={item.label} title={item.title || undefined} className="min-w-[7rem]">
-          <dt className="text-xs uppercase tracking-wide text-[color:var(--ds-text-muted)]">{item.label}</dt>
-          <dd className="font-semibold tabular-nums text-[color:var(--ds-text-primary)]">{item.value}</dd>
-          {item.small ? <dd className="text-[11px] text-[color:var(--ds-text-muted)]">{item.small}</dd> : null}
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function TeamDeclarationTable({
-  team,
-  visibleColumns,
-  formatInt,
-  formatDecimal,
-  detailPageSize,
-  detailPageSizeMode = "preset",
-  detailPageSizeCustomInput = "",
-  onDetailPageSizeChange,
-  onDetailPageSizeCustomInputChange,
-}) {
-  const [page, setPage] = useState(0);
-  const rows = Array.isArray(team.rows) ? team.rows : [];
-  const pageSize = Math.max(1, Number(detailPageSize) || DEFAULT_DETAIL_PAGE_SIZE);
-  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
-  const currentPage = Math.min(page, totalPages - 1);
-  const chunk = rows.slice(currentPage * pageSize, currentPage * pageSize + pageSize);
-  const showItems = visibleColumns.items !== false;
-  const showLicenses = visibleColumns.licenses !== false;
-  const showCo = visibleColumns.co !== false;
-  const showCoLines = visibleColumns.coLines !== false;
-  const showLicenseCodes = visibleColumns.licenseCodes !== false;
-  const colCount = 8 + (showItems ? 1 : 0) + (showLicenses ? 1 : 0) + (showCo ? 1 : 0) + (showCoLines ? 1 : 0) + (showLicenseCodes ? 1 : 0);
-
-  if (!rows.length) {
-    return (
-      <p className="border border-dashed border-[color:var(--ds-border-subtle)] px-4 py-3 text-center text-sm text-[color:var(--ds-text-secondary)]">
-        Chưa có tờ khai nào trong giai đoạn được chọn.
-      </p>
-    );
-  }
-
-  const start = currentPage * pageSize + 1;
-  const end = start + chunk.length - 1;
-
-  return (
-    <div className="space-y-2">
-      <div className="overflow-x-auto border border-[color:var(--ds-border-subtle)]">
-        <table className="min-w-full text-sm">
-          <thead>
-            <tr className="border-b border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-muted)] text-left text-xs text-[color:var(--ds-text-muted)]">
-              <th className="px-3 py-2 font-medium">Ngày</th>
-              <th className="px-3 py-2 font-medium">Số tờ khai</th>
-              <th className="px-3 py-2 font-medium">Nhân viên</th>
-              <th className="px-3 py-2 font-medium">Loại hình</th>
-              <th className="px-3 py-2 font-medium">Nhập/Xuất</th>
-              {showItems ? <th className="px-3 py-2 text-right font-medium">Mục hàng</th> : null}
-              {showLicenses ? <th className="px-3 py-2 text-right font-medium">Số GP</th> : null}
-              {showCo ? <th className="px-3 py-2 text-center font-medium">C/O</th> : null}
-              {showCoLines ? <th className="px-3 py-2 text-right font-medium">Dòng C/O</th> : null}
-              {showLicenseCodes ? <th className="px-3 py-2 font-medium">Mã giấy phép</th> : null}
-              <th className="px-3 py-2 text-right font-medium">Điểm KPI</th>
-              <th className="px-3 py-2 font-medium">MST</th>
-              <th className="px-3 py-2 font-medium">Công ty</th>
-            </tr>
-          </thead>
-          <tbody>
-            {chunk.map((row, idx) => {
-              const globalIndex = start - 1 + idx;
-              const licenseLabel = row.licenseSummary || "—";
-              const licenseTooltip = [
-                licenseLabel !== "—" ? `Áp dụng: ${licenseLabel}` : "",
-                row.licenseExcludedSummary ? `Loại trừ: ${row.licenseExcludedSummary}` : "",
-              ]
-                .filter(Boolean)
-                .join("\n") || "—";
-              return (
-                <tr
-                  key={`${row.so_tk}-${globalIndex}`}
-                  className={`border-b border-[color:var(--ds-border-subtle)] last:border-0 ${
-                    globalIndex % 2 === 1 ? "bg-[color:var(--ds-surface-muted)]" : ""
-                  }`}
-                >
-                  <td className="px-3 py-1.5 whitespace-nowrap">{row.displayDate || formatDisplayDate(row.date)}</td>
-                  <td className="px-3 py-1.5">{row.so_tk}</td>
-                  <td className="px-3 py-1.5">{row.nhan_vien || ""}</td>
-                  <td className="px-3 py-1.5">{row.loai_hinh || ""}</td>
-                  <td className="px-3 py-1.5">{row.isExport ? "Xuất" : "Nhập"}</td>
-                  {showItems ? <td className="px-3 py-1.5 text-right tabular-nums">{formatInt(row.num_items)}</td> : null}
-                  {showLicenses ? <td className="px-3 py-1.5 text-right tabular-nums">{formatInt(row.licenses)}</td> : null}
-                  {showCo ? <td className="px-3 py-1.5 text-center">{row.hasCO ? "Có" : "Không"}</td> : null}
-                  {showCoLines ? <td className="px-3 py-1.5 text-right tabular-nums">{formatInt(row.coLineCount || 0)}</td> : null}
-                  {showLicenseCodes ? (
-                    <td className="px-3 py-1.5" title={licenseTooltip}>
-                      {licenseLabel}
-                    </td>
-                  ) : null}
-                  <td className="px-3 py-1.5 text-right tabular-nums">{formatDecimal(row.kpi)}</td>
-                  <td className="px-3 py-1.5">{row.mst || ""}</td>
-                  <td className="px-3 py-1.5">{row.cong_ty || ""}</td>
-                </tr>
-              );
-            })}
-            {!chunk.length ? (
-              <tr>
-                <td colSpan={colCount} className="px-3 py-4 text-center text-[color:var(--ds-text-muted)]">
-                  Không còn tờ khai ở trang này.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[color:var(--ds-text-secondary)]">
-        <span className="tabular-nums">
-          {formatInt(start)}-{formatInt(end)} / {formatInt(rows.length)}
-        </span>
-        {rows.length > pageSize ? (
-          <>
-            <button
-              type="button"
-              disabled={currentPage === 0}
-              onClick={() => setPage(currentPage - 1)}
-              className="rounded border border-[color:var(--ds-border-subtle)] px-2 py-1 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Trước
-            </button>
-            <button
-              type="button"
-              disabled={currentPage >= totalPages - 1}
-              onClick={() => setPage(currentPage + 1)}
-              className="rounded border border-[color:var(--ds-border-subtle)] px-2 py-1 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Sau
-            </button>
-            <span>
-              Trang {formatInt(currentPage + 1)} / {formatInt(totalPages)}
-            </span>
-          </>
-        ) : null}
-        <span className="ml-auto inline-flex items-center gap-1.5">
-          <select
-            aria-label="Số tờ khai chi tiết mỗi trang"
-            value={detailPageSizeMode === "custom" ? "custom" : String(detailPageSize)}
-            onChange={onDetailPageSizeChange}
-            className="rounded border border-[color:var(--ds-border-subtle)] px-2 py-1 text-xs text-[color:var(--ds-text-primary)] focus:border-[color:var(--ds-border-strong)] focus:outline-none"
-          >
-            {DETAIL_PAGE_SIZE_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-            <option value="custom">Tuỳ chỉnh...</option>
-          </select>
-          {detailPageSizeMode === "custom" ? (
-            <input
-              type="number"
-              min="1"
-              aria-label="Nhập số dòng tuỳ chỉnh"
-              value={detailPageSizeCustomInput}
-              onChange={onDetailPageSizeCustomInputChange}
-              className="w-16 rounded border border-[color:var(--ds-border-subtle)] px-2 py-1 text-xs text-[color:var(--ds-text-primary)] focus:border-[color:var(--ds-border-strong)] focus:outline-none"
-            />
-          ) : null}
-          <span>dòng/trang</span>
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function TeamDetailExpansion({
-  team,
-  teamLeads,
-  from,
-  to,
-  formatInt,
-  formatDecimal,
-  visibleColumns,
-  onToggleColumnVisibility,
-  detailPageSize,
-  detailPageSizeMode,
-  detailPageSizeCustomInput,
-  onDetailPageSizeChange,
-  onDetailPageSizeCustomInputChange,
-  canExport,
-  exporting,
-  onExportDetail,
-  onSelectMember,
-}) {
-  const members = Array.isArray(team.members) ? team.members : [];
-  const leadName = teamLeads?.[normalizeName(team?.name ?? "")] ?? "";
-  return (
-    <div className="space-y-4 px-4 py-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-[color:var(--ds-text-primary)]">Tổ đội: {team.name}</p>
-          {leadName ? (
-            <p className="text-xs text-[color:var(--ds-text-muted)]">Trưởng tổ: {leadName}</p>
-          ) : null}
-          <p className="text-xs text-[color:var(--ds-text-muted)]">
-            Thành viên: {members.length ? members.map((m) => m.name).filter(Boolean).join(", ") : "Chưa có"}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onExportDetail?.(team);
-          }}
-          disabled={!canExport || exporting}
-          className="ml-auto inline-flex items-center rounded-full border border-[color:var(--ds-border-strong)] bg-[color:var(--ds-accent)] px-3 py-1.5 text-xs font-semibold text-[color:var(--ds-text-inverse)] transition-colors hover:bg-[color:var(--ds-accent-strong)] disabled:cursor-not-allowed disabled:border-[color:var(--ds-border-subtle)] disabled:bg-[color:var(--ds-surface-muted)] disabled:text-[color:var(--ds-text-disabled)]"
-        >
-          {exporting ? "Đang xuất..." : "Xuất Excel tổ này"}
-        </button>
-      </div>
-
-      <TeamMiniTrend rows={team.rows} from={from} to={to} />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-muted)]">Nhân viên</p>
-          <TeamMembersTable members={members} formatInt={formatInt} formatDecimal={formatDecimal} onSelectMember={onSelectMember} />
-        </div>
-        <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-muted)]">Chỉ số trong kỳ</p>
-          <TeamStatStrip team={team} visibleColumns={visibleColumns} formatInt={formatInt} formatDecimal={formatDecimal} />
-        </div>
-      </div>
-
-      {Array.isArray(team.companies) && team.companies.length ? (
-        <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-muted)]">Doanh nghiệp của tổ</p>
-          <CompanySummaryTable rows={team.companies} includeStaff visibleColumns={visibleColumns} formatInt={formatInt} formatDecimal={formatDecimal} />
-        </div>
-      ) : null}
-
-      <div>
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-[color:var(--ds-text-secondary)]">
-          <span className="font-semibold text-[color:var(--ds-text-primary)]">Tờ khai chi tiết</span>
-          {COLUMN_VISIBILITY_OPTIONS.map((option) => {
-            const checked = visibleColumns[option.key] !== false;
-            return (
-              <label key={option.key} className="flex cursor-pointer items-center gap-1 rounded border border-[color:var(--ds-border-subtle)] px-2 py-0.5">
-                <input type="checkbox" className="h-3 w-3" checked={checked} onChange={() => onToggleColumnVisibility?.(option.key)} />
-                <span>{option.label}</span>
-              </label>
-            );
-          })}
-        </div>
-        <TeamDeclarationTable
-          team={team}
-          visibleColumns={visibleColumns}
-          formatInt={formatInt}
-          formatDecimal={formatDecimal}
-          detailPageSize={detailPageSize}
-          detailPageSizeMode={detailPageSizeMode}
-          detailPageSizeCustomInput={detailPageSizeCustomInput}
-          onDetailPageSizeChange={onDetailPageSizeChange}
-          onDetailPageSizeCustomInputChange={onDetailPageSizeCustomInputChange}
-        />
-      </div>
-    </div>
-  );
-}
-
+// View "Theo tổ đội" (spec report-page-upgrade design mục 8): bảng các tổ luôn gọn ở trên,
+// dòng được chọn tô nổi (aria-selected, nền --ds-accent-soft, thanh 3px bên trái); chi tiết
+// hiện BÊN DƯỚI bảng (không mở rộng trong hàng), kèm thanh "Chi tiết tổ" dính đầu màn hình
+// để đổi tổ mà không phải cuộn lên.
 export function ReportTeamsView({
   teamLeads,
   reportLoading,
   reportError,
   teams,
-  previousTeamsKpi,
+  previousTeams = [],
   companyGroups = [],
   from,
   to,
@@ -491,6 +106,17 @@ export function ReportTeamsView({
   const [search, setSearch] = useState("");
   const [chartViewMode, setChartViewMode] = useState("rank");
   const [companiesOpen, setCompaniesOpen] = useState(false);
+  const switcherRef = useRef(null);
+  const scrollPendingRef = useRef(false);
+
+  // So với kỳ trước lấy từ report.previous.teams (design mục 8) — không còn request riêng.
+  const previousTeamsKpi = useMemo(() => {
+    const map = new Map();
+    for (const entry of Array.isArray(previousTeams) ? previousTeams : []) {
+      if (entry?.key) map.set(entry.key, Number(entry.kpi) || 0);
+    }
+    return map;
+  }, [previousTeams]);
 
   const rows = useMemo(() => {
     const built = buildTeamRows(teams, previousTeamsKpi);
@@ -501,11 +127,42 @@ export function ReportTeamsView({
     return sortRows(filtered, sort);
   }, [teams, previousTeamsKpi, search, sort]);
 
+  // Thứ tự tổ trên thanh chuyển = thứ tự bảng đang sắp xếp (design mục 8), nhưng không
+  // phụ thuộc ô tìm kiếm — nếu không, lọc trùng tổ đang chọn sẽ làm thanh chuyển biến mất.
+  const switcherTeams = useMemo(() => {
+    const byKey = new Map();
+    for (const team of Array.isArray(teams) ? teams : []) byKey.set(team.key, team);
+    return sortRows(buildTeamRows(teams, previousTeamsKpi), sort)
+      .map((row) => byKey.get(row.key))
+      .filter(Boolean);
+  }, [teams, previousTeamsKpi, sort]);
+
   const teamByKey = useMemo(() => {
     const map = new Map();
     for (const team of Array.isArray(teams) ? teams : []) map.set(team.key, team);
     return map;
   }, [teams]);
+
+  const selectedTeam = expandedTeamKey ? teamByKey.get(expandedTeamKey) : null;
+
+  // Tải lười tờ khai chi tiết (design mục 13). Trước E1 rows luôn đi kèm nên không fetch thật;
+  // version = teams identity để cache xóa khi dữ liệu báo cáo mới về.
+  const detailRowsApi = useReportDetailRows({ from, to, version: teams });
+
+  // Chọn từ bảng: cuộn thanh chuyển vào tầm nhìn (không smooth). Chọn từ thanh chuyển thì không cuộn.
+  useEffect(() => {
+    if (!scrollPendingRef.current || !expandedTeamKey) return;
+    scrollPendingRef.current = false;
+    const frame = requestAnimationFrame(() => {
+      switcherRef.current?.scrollIntoView?.({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [expandedTeamKey]);
+
+  const selectFromTable = (key) => {
+    scrollPendingRef.current = true;
+    onExpandTeam?.(key);
+  };
 
   const handleHeaderClick = (key) => {
     // Cột đang active thì đảo chiều. Cột mới: văn bản (tên) xếp A→Z trước,
@@ -579,14 +236,13 @@ export function ReportTeamsView({
           <div className="overflow-x-auto border border-[color:var(--ds-border-subtle)]">
             <table className="min-w-full text-sm">
               <thead>
-                <tr className="border-b border-[color:var(--ds-border-strong)] bg-[color:var(--ds-surface-muted)] text-xs text-[color:var(--ds-text-muted)]">
+                <tr className="border-b border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-muted)] text-xs text-[color:var(--ds-text-muted)]">
                   {SORTABLE_COLUMNS.map((column) => {
                     const active = sort?.key === column.key;
-                    const ariaSort = active ? (sort.direction === "asc" ? "ascending" : "descending") : "none";
                     return (
                       <th
                         key={column.key}
-                        aria-sort={ariaSort}
+                        aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
                         className={`px-3 py-2 font-medium ${column.align === "right" ? "text-right" : "text-left"}`}
                       >
                         <button
@@ -606,79 +262,47 @@ export function ReportTeamsView({
               </thead>
               <tbody>
                 {rows.map((row) => {
-                  const expanded = expandedTeamKey === row.key;
-                  const team = teamByKey.get(row.key);
+                  const selected = expandedTeamKey === row.key;
                   return (
-                    <React.Fragment key={row.key || row.name}>
-                      <tr
-                        tabIndex={0}
-                        aria-expanded={expanded}
-                        onClick={() => onExpandTeam?.(expanded ? null : row.key)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault();
-                            onExpandTeam?.(expanded ? null : row.key);
-                          }
-                        }}
-                        className={`cursor-pointer border-b border-[color:var(--ds-border-subtle)] hover:bg-ds-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))] ${
-                          expanded ? "bg-[color:var(--ds-surface-muted)]" : ""
-                        }`}
+                    <tr
+                      key={row.key || row.name}
+                      tabIndex={0}
+                      aria-selected={selected}
+                      onClick={() => selectFromTable(row.key)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          selectFromTable(row.key);
+                        }
+                      }}
+                      className={`cursor-pointer border-b border-[color:var(--ds-border-subtle)] hover:bg-ds-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))] ${
+                        selected ? "bg-[color:var(--ds-accent-soft)] shadow-[inset_3px_0_0_var(--ds-accent)]" : ""
+                      }`}
+                    >
+                      <td className="px-3 py-2 font-medium text-[color:var(--ds-text-primary)]">{row.name}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.members)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.decls)}</td>
+                      <td
+                        className="px-3 py-2 text-right tabular-nums"
+                        title={row.countOnly ? "Quản lý: chỉ đếm số tờ" : undefined}
                       >
-                        <td className="px-3 py-2 font-medium text-[color:var(--ds-text-primary)]">
-                          <span className="inline-flex items-center gap-1.5">
-                            {expanded ? <ChevronUp size={13} aria-hidden="true" /> : <ChevronDown size={13} aria-hidden="true" />}
-                            {row.name}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.members)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.decls)}</td>
-                        <td
-                          className="px-3 py-2 text-right tabular-nums"
-                          title={row.countOnly ? "Quản lý: chỉ đếm số tờ" : undefined}
-                        >
-                          {row.countOnly ? "—" : formatDecimal(row.kpi)}
-                        </td>
-                        <td
-                          className="px-3 py-2 text-right tabular-nums"
-                          title={row.countOnly ? "Quản lý: chỉ đếm số tờ" : undefined}
-                        >
-                          {row.countOnly ? "—" : signedDecimal(formatDecimal, row.adjust)}
-                        </td>
-                        <td
-                          className="px-3 py-2 text-right font-medium tabular-nums"
-                          title={row.countOnly ? "Quản lý: chỉ đếm số tờ" : undefined}
-                        >
-                          {row.countOnly ? "—" : formatDecimal(row.total)}
-                        </td>
-                        <td className="px-3 py-2"><ShareCell share={row.share} /></td>
-                        <td className="px-3 py-2 text-right"><ChangeCell change={row.change} /></td>
-                      </tr>
-                      {expanded && team ? (
-                        <tr className="border-b border-[color:var(--ds-border-strong)]">
-                          <td colSpan={SORTABLE_COLUMNS.length} className="bg-[color:var(--ds-surface-card)] p-0">
-                            <TeamDetailExpansion
-                              team={team}
-                              teamLeads={teamLeads}
-                              from={from}
-                              to={to}
-                              formatInt={formatInt}
-                              formatDecimal={formatDecimal}
-                              visibleColumns={columnVisibility}
-                              onToggleColumnVisibility={onToggleColumnVisibility}
-                              detailPageSize={detailPageSize}
-                              detailPageSizeMode={detailPageSizeMode}
-                              detailPageSizeCustomInput={detailPageSizeCustomInput}
-                              onDetailPageSizeChange={onDetailPageSizeChange}
-                              onDetailPageSizeCustomInputChange={onDetailPageSizeCustomInputChange}
-                              canExport={canExport}
-                              exporting={exporting}
-                              onExportDetail={onExportDetail}
-                              onSelectMember={onSelectMember}
-                            />
-                          </td>
-                        </tr>
-                      ) : null}
-                    </React.Fragment>
+                        {row.countOnly ? "—" : formatDecimal(row.kpi)}
+                      </td>
+                      <td
+                        className="px-3 py-2 text-right tabular-nums"
+                        title={row.countOnly ? "Quản lý: chỉ đếm số tờ" : undefined}
+                      >
+                        {row.countOnly ? "—" : signedDecimal(formatDecimal, row.adjust)}
+                      </td>
+                      <td
+                        className="px-3 py-2 text-right font-medium tabular-nums"
+                        title={row.countOnly ? "Quản lý: chỉ đếm số tờ" : undefined}
+                      >
+                        {row.countOnly ? "—" : formatDecimal(row.total)}
+                      </td>
+                      <td className="px-3 py-2"><ShareCell share={row.share} /></td>
+                      <td className="px-3 py-2 text-right"><ChangeCell change={row.change} /></td>
+                    </tr>
                   );
                 })}
                 {!rows.length ? (
@@ -691,6 +315,52 @@ export function ReportTeamsView({
               </tbody>
             </table>
           </div>
+
+          {selectedTeam ? (
+            <div>
+              <TeamSwitcher
+                ref={switcherRef}
+                teams={switcherTeams}
+                selectedKey={expandedTeamKey}
+                onSelectTeam={(key) => onExpandTeam?.(key)}
+                onClose={() => onExpandTeam?.(null)}
+                from={from}
+                to={to}
+                canExport={canExport}
+                exporting={exporting}
+                onExportTeam={(team) => onExportDetail?.(team)}
+              />
+              <div className="pt-3">
+                <TeamDetail
+                  team={selectedTeam}
+                  leadName={teamLeads?.[normalizeName(selectedTeam?.name ?? "")] ?? ""}
+                  from={from}
+                  to={to}
+                  previousTeams={previousTeams}
+                  detailRows={detailRowsApi.getRows("team", {
+                    ...selectedTeam,
+                    // Trước E1 rows luôn đi kèm view model: coi như đã tải để hook không fetch thật.
+                    rowsLoaded: selectedTeam.rowsLoaded ?? Array.isArray(selectedTeam.rows),
+                  })}
+                  onRetryRows={() => detailRowsApi.retry("team", selectedTeam?.key || selectedTeam?.name || "")}
+                  onSelectMember={onSelectMember}
+                  visibleColumns={columnVisibility}
+                  onToggleColumnVisibility={onToggleColumnVisibility}
+                  detailPageSize={detailPageSize}
+                  detailPageSizeMode={detailPageSizeMode}
+                  detailPageSizeCustomInput={detailPageSizeCustomInput}
+                  onDetailPageSizeChange={onDetailPageSizeChange}
+                  onDetailPageSizeCustomInputChange={onDetailPageSizeCustomInputChange}
+                  formatInt={formatInt}
+                  formatDecimal={formatDecimal}
+                />
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-[color:var(--ds-text-muted)]">
+              Bấm một tổ trong bảng để xem chi tiết ngay bên dưới.
+            </p>
+          )}
 
           {Array.isArray(companyGroups) && companyGroups.length ? (
             <div className="border-t border-[color:var(--ds-border-subtle)] pt-2">

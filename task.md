@@ -1,10 +1,10 @@
 ## Handoff report-page-upgrade (dang chay)
 
-- Done: C5 (cng-uewx.14) shared/motion.js (useReducedMotion, useEntranceKey mot lan moi ky theo module-level Set, useCountUp ease-out cubic aria-label gia tri cuoi); report-enter/report-grow trong App.css chi chay khi no-preference; KeyNumbersStrip dem so 600ms; animate truyen vao TrendChart, DailyVolumeChart, TeamKpiPanel (donut report-grow, prev bars, team trend); RankedList scaleX thay width.
-- Verify: reportMotion 10 + keyNumbersStrip 16 + trendChart 8 = 34 PASS; neighbours 70 PASS; lint 0 errors (26 baseline); typecheck:frontend clean; grep transition-all rong. Probe trinh duyet: reduced-motion so cuoi sau 50ms; thuong dang dem do (261/369) khi data ve, sau 1s ve dung 369; 0 loi trang.
-- Risk: thap
-- Decision: useEntranceKey dung ref theo key thay useState initial de doi ky trong cung mot mount van phat lai (co test regression). Entrance fade co the chay luc shell con trong; so va bieu do van animate khi data ve. Ghi chu cho F2: o GP hien 102,7% tren he thu (phep tinh tu C1, khong phai loi C5).
-- Next: D1 Team detail under the table with switcher (task kho nhat nhom UI).
+- Done: D1 — 5 file moi (TeamDetail, TeamSwitcher, shared/StatStrip, shared/DailyComboChart, useReportDetailRows); ReportTeamsView viet lai: chon dong thay mo rong trong hang (aria-selected, nen accent-soft, vach accent 3px), chi tiet duoi bang, hint khi chua chon, "So voi ky truoc" tu report.previous.teams nhung san; ReportViewer bo request ky truoc rieng; xoa buildTeamMiniTrend/TeamMiniTrend; fallback rowsLoaded cho rows nhung san toi E1. Sua goc sticky: hai the main cua shell co overflow-y-auto nhung window moi cuon -> them rule co pham vi trong App.css overflow-y: clip khi main chua trang bao cao (probe chung minh truoc/sau). Them focus-visible ring vao 3 cho focus:outline-none.
+- Verify: 7 file test 86/86 PASS; lint 0 errors (26 warnings baseline); typecheck:frontend clean. Probe probe-d1-teams.mjs 1440x900 3 giao dien: hint dung nguyen van, dong chon dung, sticky top 0 khong bi che ca 3 theme, doi to qua "To sau" khong nhay trang (1432->1465 la scroll anchoring), 0 loi console. Anh 3 giao dien da mo xem. Width probe: khong cuon ngang 1024/768, focus ring thay khi Tab.
+- Risk: trung binh thap — rule CSS co pham vi chi ap khi trang bao cao render (has data-report-print-root), overflow-x van auto nhu cu nen khong doi hanh vi ngang.
+- Decision: disclosure "Xem n to khai chi tiet" dat trong TeamDetail nen doi to thi dong lai (dung "chi tai khi bam"); top sticky giu 0 vi do khong co gi fixed che; hien tuong cuon ngang 390px tren trang bao cao la CO SAN tu khung trang (subhead: mo ta + nut Xet duyet/Lich su xuat, tab Tong quan cung bi, scrollWidth 506) — da mo bead, ngoai pham vi D1.
+- Next: D2 Staff table + dialog (man hinh lon thu hai nhom D).
 
 ## Handoff 2026-12-08 (dem) — Spec report-page-upgrade DA DUOC LAN DUYET (ban xem truoc 3)
 

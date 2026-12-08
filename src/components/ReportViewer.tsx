@@ -472,7 +472,6 @@ export default function ReportViewer({
     baselineSummary,
     bumpVersion,
     handleReloadData,
-    previousReport,
     reloading,
     report,
     reportError,
@@ -488,26 +487,17 @@ export default function ReportViewer({
     rules,
     refreshKeys: REPORTING_REFRESH_KEYS,
     schedulesEnabled: currentUser?.username !== 'guest',
-    // Task 2.7: chỉ tải thêm read model kỳ trước khi view Theo tổ đội đang mở
-    // (tránh request chắc chắn không cần thiết ở các view khác).
-    includePreviousPeriod: activeView === "teams",
   });
 
-  // Tổng điểm kỳ trước theo key tổ — nguồn cho cột "So với kỳ trước" (task 2.7).
-  const previousTeamsKpi = useMemo(() => {
-    const map = new Map();
-    const prevList = (previousReport as unknown as Record<string, unknown>)?.teams as
-      | { list?: Array<{ key?: string; stats?: { kpi?: number } }> }
+  // "So với kỳ trước" của bảng tổ và strip chi tiết lấy từ report.previous.teams
+  // (đã nhúng trong read model chính — không còn request kỳ trước riêng, design mục 8).
+  const previousTeams = useMemo(() => {
+    const prev = (report as unknown as Record<string, unknown>)?.previous as
+      | { teams?: Array<{ key?: string; kpi?: number }> }
+      | null
       | undefined;
-    if (Array.isArray(prevList?.list)) {
-      for (const team of prevList.list) {
-        if (team?.key) {
-          map.set(team.key, Number(team?.stats?.kpi) || 0);
-        }
-      }
-    }
-    return map;
-  }, [previousReport]);
+    return Array.isArray(prev?.teams) ? prev.teams : [];
+  }, [report]);
 
   // Task 2.5 (server-side): company insights do server tính trong read model —
   // khách read-only cũng nhận được mà không cần tải rows tờ khai thô về trình duyệt.
@@ -928,7 +918,7 @@ export default function ReportViewer({
             reportLoading={reportLoading}
             reportError={reportError}
             teams={report.teams.list}
-            previousTeamsKpi={previousTeamsKpi}
+            previousTeams={previousTeams}
             companyGroups={filteredCompanySummaryTeam}
             from={from}
             to={to}

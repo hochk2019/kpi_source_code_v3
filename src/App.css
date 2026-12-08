@@ -2042,6 +2042,15 @@
 }
 
 
+/* Trang báo cáo KPI (spec report-page-upgrade design 8): thanh "Chi tiết tổ" sticky theo cửa
+   sổ, vì trang cuộn ở window. Shell đặt overflow-y: auto trên main nhưng main không bao giờ
+   cuộn — overflow đó tạo vùng cuộn riêng và "nhốt" sticky, làm thanh trôi mất khi cuộn.
+   overflow-y: clip không tạo vùng cuộn nên sticky thoát ra theo window, đồng thời giữ nguyên
+   hành vi cắt (overflow-x vẫn auto như cũ). Chỉ áp cho main chứa trang báo cáo. */
+.page-layout__content:has([data-report-print-root]) {
+  overflow-y: clip;
+}
+
 /* Hiệu ứng vào trang của báo cáo KPI (spec report-page-upgrade design 12): các khối trượt nhẹ
    lên 8px và mờ dần trong 300ms, trễ theo --report-enter-delay (0/50/100/150/200ms).
    Chỉ áp dụng khi người dùng KHÔNG bật reduced motion. */

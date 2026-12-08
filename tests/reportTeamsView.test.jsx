@@ -7,6 +7,9 @@ import { ReportTeamsView } from "@/components/reporting/ReportTeamsView.jsx";
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
   LineChart: ({ children }) => <div>{children}</div>,
+  ComposedChart: ({ children }) => <div>{children}</div>,
+  Bar: () => null,
+  CartesianGrid: () => null,
   Line: () => null,
   XAxis: () => null,
   YAxis: () => null,
@@ -36,7 +39,7 @@ function renderView(propOverrides = {}) {
     reportLoading: false,
     reportError: "",
     teams: [makeTeam(), makeTeam({ key: "team-2", name: "Tổ 2", stats: { decls: 50, kpi: 300, import: 0, export: 0 }, adjustmentMetrics: { totalPoints: 0 }, members: [] })],
-    previousTeamsKpi: new Map([["team-1", 400]]),
+    previousTeams: [{ key: "team-1", kpi: 400 }],
     companyGroups: [],
     from: "2026-11-01",
     to: "2026-11-30",
@@ -141,12 +144,28 @@ describe("ReportTeamsView", () => {
     expect(props.onExpandTeam).toHaveBeenCalledWith("team-1");
   });
 
-  it("detail mở rộng hiển thị members table 5 cột và mini trend", () => {
+  it("chi tiết hiện bên dưới bảng (không còn mở rộng trong hàng): members table và strip", () => {
     renderView({ expandedTeamKey: "team-1" });
-    expect(screen.getByTestId("mini-trend")).toBeInTheDocument();
+    // Không còn mini trend trong hàng; chi tiết là panel riêng bên dưới bảng.
+    expect(screen.queryByTestId("mini-trend")).not.toBeInTheDocument();
     const memberHeader = screen.getAllByRole("columnheader").map((th) => th.textContent);
     expect(memberHeader.some((text) => text.includes("Cộng trừ"))).toBe(true);
     expect(screen.getByText("An")).toBeInTheDocument();
+    expect(screen.queryByText("Bấm một tổ trong bảng để xem chi tiết ngay bên dưới.")).not.toBeInTheDocument();
+  });
+
+  it("chưa chọn tổ nào thì hiện hint đúng nguyên văn bên dưới bảng", () => {
+    renderView({ expandedTeamKey: null });
+    expect(screen.getByText("Bấm một tổ trong bảng để xem chi tiết ngay bên dưới.")).toBeInTheDocument();
+  });
+
+  it("dòng được chọn có aria-selected=true, các dòng khác false", () => {
+    renderView({ expandedTeamKey: "team-1" });
+    const selectedRow = screen.getAllByText("Tổ 1")[0].closest("tr");
+    const otherRow = screen.getAllByText("Tổ 2")[0].closest("tr");
+    expect(selectedRow).toHaveAttribute("aria-selected", "true");
+    expect(otherRow).toHaveAttribute("aria-selected", "false");
+    expect(selectedRow).not.toHaveAttribute("aria-expanded");
   });
 
   it("click member row gọi onSelectMember", () => {
@@ -157,6 +176,7 @@ describe("ReportTeamsView", () => {
 
   it("detail có control số dòng/trang; đổi giá trị gọi onDetailPageSizeChange", () => {
     const { props } = renderView({ expandedTeamKey: "team-1" });
+    fireEvent.click(screen.getByRole("button", { name: /tờ khai chi tiết/ }));
     const select = screen.getByLabelText("Số tờ khai chi tiết mỗi trang", { selector: "select" });
     expect(select).toBeInTheDocument();
     fireEvent.change(select, { target: { value: "50" } });
@@ -165,6 +185,7 @@ describe("ReportTeamsView", () => {
 
   it("detail có checkbox ẩn/hiện cột; toggle gọi onToggleColumnVisibility", () => {
     const { props } = renderView({ expandedTeamKey: "team-1" });
+    fireEvent.click(screen.getByRole("button", { name: /tờ khai chi tiết/ }));
     const checkbox = screen.getByRole("checkbox", { name: "Tờ khai C/O" });
     fireEvent.click(checkbox);
     expect(props.onToggleColumnVisibility).toHaveBeenCalledWith("co");
@@ -217,7 +238,7 @@ function renderViewProps() {
     reportLoading: false,
     reportError: "",
     teams: [makeTeam()],
-    previousTeamsKpi: new Map(),
+    previousTeams: [],
     companyGroups: [],
     from: "2026-11-01",
     to: "2026-11-30",

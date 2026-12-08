@@ -348,7 +348,7 @@ Difficulty: medium. Fake timers and a `requestAnimationFrame` stub in the tests.
 
 ## Group D: views
 
-### [ ] D1 Team detail under the table, with a switcher (R4)
+### [x] D1 Team detail under the table, with a switcher (R4)
 
 Files: new `TeamDetail.jsx`, `TeamSwitcher.jsx`, `shared/StatStrip.jsx`,
 `shared/DailyComboChart.jsx`, `useReportDetailRows.js`; edit `ReportTeamsView.jsx`,
