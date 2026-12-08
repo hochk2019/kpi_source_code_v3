@@ -101,3 +101,58 @@ tasks.md, and anything left open.
 5. Grep gates: 4/4 sach tren toan thu muc team-roster (khong transition-all, khong raw palette, khong outline-none, khong '...' trong copy).
 6. hideClose React warning: pattern CO SAN tu AttentionPanel/HistoryPanel (truoc A3), chi xuat hien trong mock vitest.setup.js — KHONG phai regression A3, khong sua trong scope nay.
 - Non-editor khong co tai khoan 'xem' trong he thu — SKIP browser, da co test unit cover (teamRosterMemberPanel: khong nut sua khi canEditDates false).
+
+
+## Lifeline 5 — A3 da COMMIT xong, dang lam B1 (2026-12-08)
+
+COMMITS DA VAO (khong push): d44d0f4 (AGENTS shell rule), 7819083 (facade fix), e1e968f (A3, 14 files). Cay git sach. Nhom A shippable.
+
+DANG LAM: B1 migration 024 + kind trong roster. Da doc xong design 3.1/3.2/3.3 + fixture S (parent design 4.4). Test table B1-B10 trong design 3.2. Files theo tasks.md dong 84-92. Buoc tiep: viet test do cho migrationFiles + teamRosterPlan (B1-B10) roi cai dat. SAU KHI CODE XONG: apply migration len test stack (pnpm run build:server-v4, node .cutover/run-migration.mjs) — STOP neu result khong compatible:true.
+
+
+## Lifeline 6 — B1 dang cai dat giua chung (2026-12-08)
+
+DA XONG:
+- Migration 024 file + index.ts + test migrationFiles xanh 28/28 (exclusion list da them team_kind — chu y: dieu kien cuoi trong filter noi bang &&, dau phay cuoi la trailing comma cua filter call).
+- Test B1-B10 da viet vao cuoi tests/server-v4/teamRosterPlan.test.js (da append tu .tmp/b1-plan-tests.tmp.js — file tmp da xoa chua? KIEM TRA truoc commit). Vong DO xac nhan: 9 fail/62 pass luc dau.
+- teamRosterPlan.ts DA SUA XONG 5 cho: TeamState.kind optional; createTeam kind? (management_exists 409, unshift len dau, event LUON co kind ke ca team); reorderTeams (chi tinh active non-management, management giu dau); setTeamLead (lead_not_allowed 409); toRosterDocument (key kind CHI tren management, ca formerTeams).
+- postgresTeamCommandsStore.ts DA SUA: rowsToRosterState doc kind + active management len dau; READ_TEAM_ROWS_SQL them cot kind.
+
+CON PHAI LAM THEO THU TU:
+1. UPSERT_COMMAND_TEAM_SQL (postgresTeamCommandsStore.ts ~dong 48-53): them kind vao INSERT+UPDATE; xem cho goi upsert truyen tham so kind tu team state.
+2. CAP NHAT TEST CU row 1 trong teamRosterPlan.test.js: payload team_created gio co them kind:'team' (hop dong moi theo design B9 — day la cap nhat hop dong, khong phai sua test cho khop code).
+3. Chay test plan — ky vong xanh 71/71.
+4. Test + code cho cac file con lai theo tasks.md: teamRosterDocument.ts (normalizeTeamRecord/FormerTeam/TeamRecord type giu kind khi management), postgresTeamRosterAsyncReader.ts (buildRosterSnapshot giu kind), teamsOverview.ts (teamsWithoutLead skip management), src/lib/teamRoster.js (deepCloneRoster copy kind khi management), test whole-roster write postgresTeamsStore.ts KHONG ghi kind (R4.3 — upsert o dong 63 INSERT INTO teams khong co cot kind thi GIU NGUYEN, viet test chung minh gia tri kind cu con nguyen sau write).
+5. Verify: typecheck ca 2 phia + lint + cac file test tasks.md liet ke.
+6. Apply migration len test stack: pnpm run build:server-v4 roi node .cutover/run-migration.mjs — STOP neu result khong compatible:true.
+7. So sach + commit RIENG cho B1. Nho xoa .tmp/*.tmp.* truoc commit.
+
+LUU Y shell: noi dung file KHONG QUA shell command (an dollar); viet bang write/edit tool, append bang cat file-part >> target. Commit QUA POWERSHELL khong pipe Select-Object (bi roi vao bash). Hook commit mat vai phut — chay nen roi poll git log.
+
+
+## Lifeline 7 — B1 gan xong, dang cho lint+build (2026-12-08)
+
+DA XONG SO VOI LIFELINE 6:
+- Tat ca code B1 da viet xong: UPSERT_COMMAND_TEAM_SQL + params ghi kind; teamRosterDocument.ts (type + normalize team/formerTeam giu kind management); postgresTeamRosterAsyncReader.ts (READ_TEAMS_SQL + kind, buildRosterSnapshot giu kind); teamsOverview.ts (teamsWithoutLead skip management + TeamRosterLike type co kind); src/lib/teamRoster.js (deepCloneRoster + sanitizeTeam giu kind).
+- Test cu da cap nhat hop dong moi: teamRosterPlan row 1 (event co kind:'team'), postgresTeamRosterAsyncReader rowsToRosterState test (team object co kind:'team').
+- Test moi da viet VA XANH HET: plan 71/71; migrationFiles 28/28; document+asyncReader+overview+teamRosterStore 38/38; commandsStore+stableIds 29/29 (gom test upsert ghi kind + test whole-roster write KHONG ghi de kind R4.3 — test o cuoi postgresTeamsStoreStableIds.property.test.js).
+- Typecheck server + frontend sach (da sua TeamRosterLike thieu kind).
+
+DANG CHAY NEN: shell_id b1-lint-build = pnpm lint roi build:server-v4.
+
+CON LAI THEO THU TU:
+1. Doc ket qua b1-lint-build (lint phai 0 loi, build thanh cong).
+2. Apply migration 024 len test stack: node .cutover/run-migration.mjs — STOP neu result khong compatible:true.
+3. Don scratch .tmp/b1-*.tmp.* (b1-plan-tests, b1-mig-tests, b1-reader-tests.tmp.py, b1-store-tests.tmp.py — KIEM TRA them file nao khac).
+4. So sach: tasks.md danh dau [x] B1, progress.md, bd close cng-l10g.4 (bead B1 — kiem tra lai id), task.md 5 dong, docs/open-backlog.md, pnpm bd:check.
+5. Commit RIENG cho B1 qua PowerShell khong pipe Select-Object. Hook mat vai phut — chay nen, poll git log.
+6. Tiep task B2 theo order (doc lai tasks.md + design muc bao cao).
+
+
+## B1 xong (2026-12-08) — migration 024 + kind xuyen suot roster
+
+- Migration 024 them cot teams.kind + check constraint; da AP LEN HE THU: MIGRATION_RESULT appliedCount 1, actualVersion 24, compatible TRUE, runtimeRW verified.
+- Luat thuan teamRosterPlan: TeamState.kind; createTeam kind? (management_exists 409, nhóm quản lý đứng đầu, event luôn có kind); reorderTeams chỉ xếp tổ thường, quản lý giữ đầu; setTeamLead chặn trên nhóm quản lý (lead_not_allowed 409); toRosterDocument CHỈ ghi key kind trên management (tổ thường byte-identical như cũ).
+- Store/readers: rowsToRosterState đọc kind + management active lên đầu; UPSERT ghi kind; writeRoster (whole-roster) cố tình KHÔNG đụng kind (R4.3, có test chứng minh); teamRosterDocument/postgresTeamRosterAsyncReader/teamsOverview/src-lib-teamRoster đều giữ kind; teamsWithoutLead bỏ nhóm quản lý.
+- Test: plan 71/71 (B1-B10), migrationFiles 28/28, document+reader+overview+store 38/38, commandsStore+stableIds 29/29. Typecheck 2 phía sạch, lint 0 lỗi.
+- Quyết định tự chọn: sanitizeTeam trong src/lib/teamRoster.js cũng giữ kind (theo nguyên tắc chung của design: reader nào giữ leadMemberId thì giữ kind), dù design chỉ nêu deepCloneRoster — không giữ thì UI mất kind sau sanitize.

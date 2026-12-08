@@ -29,7 +29,7 @@ type TeamMemberRow = {
 const ACTIVE_TEAM_ROSTER_SNAPSHOT_KEY = 'active';
 
 const READ_TEAMS_SQL =
-  'SELECT id, legacy_team_id, name ' +
+  'SELECT id, legacy_team_id, name, kind ' +
   'FROM teams ' +
   'WHERE snapshot_key = $1 AND active = 1 ' +
   'ORDER BY sort_order ASC, name ASC';
@@ -145,6 +145,9 @@ function buildRosterSnapshot(teams: TeamRow[], members: TeamMemberRow[]) {
       const legacyTeamId = normalizeText(row?.legacy_team_id);
       if (legacyTeamId) {
         entry.id = legacyTeamId;
+      }
+      if (normalizeText((row as { kind?: unknown })?.kind) === 'management') {
+        entry.kind = 'management';
       }
       return entry;
     })

@@ -566,3 +566,30 @@ describe('PostgresTeamsStore facade — uỷ quyền previewDateChange', () => {
     expect(result).toEqual({ willChange: 1, skippedReviewed: 1, fromDate: '2026-11-20', toDate: '2026-11-30', toTeam: 'Tổ 2' });
   });
 });
+
+describe('postgresTeamCommandsStore applyCommand — kind nhóm quản lý (manager-dates 3.2)', () => {
+  it('createTeam kind management: câu upsert teams ghi tham số kind là management', async () => {
+    const pool = huongPool();
+    await new PostgresTeamCommandsStore(pool).applyCommand(applyInput({
+      type: 'createTeam',
+      name: 'Ban quản lý',
+      kind: 'management',
+    }));
+    const upserts = queries(pool, /^INSERT INTO teams /);
+    expect(upserts.length).toBeGreaterThan(0);
+    const mgmtUpsert = upserts.find((q) => q.params.includes('Ban quản lý'));
+    expect(mgmtUpsert).toBeTruthy();
+    expect(mgmtUpsert.params).toContain('management');
+    const kindIndex = mgmtUpsert.sql.indexOf('kind');
+    expect(kindIndex).toBeGreaterThan(-1);
+  });
+
+  it('createTeam thường: câu upsert teams ghi tham số kind là team', async () => {
+    const pool = huongPool();
+    await new PostgresTeamCommandsStore(pool).applyCommand(applyInput({ type: 'createTeam', name: 'Tổ mới' }));
+    const upserts = queries(pool, /^INSERT INTO teams /);
+    const upsert = upserts.find((q) => q.params.includes('Tổ mới'));
+    expect(upsert).toBeTruthy();
+    expect(upsert.params).toContain('team');
+  });
+});

@@ -50,7 +50,7 @@ describe('applyTeamCommand — tổ', () => {
   it('1. createTeam Tổ 3: id team-to-3, active, không lead, event team_created', () => {
     const result = run(makeS(), { type: 'createTeam', name: 'Tổ 3' });
     expect(result.state.teams[2]).toEqual({ id: 'team-to-3', name: 'Tổ 3', active: true, leadMemberId: null });
-    expect(result.events).toEqual([{ type: 'team_created', payload: { teamId: 'team-to-3', name: 'Tổ 3' } }]);
+    expect(result.events).toEqual([{ type: 'team_created', payload: { teamId: 'team-to-3', name: 'Tổ 3', kind: 'team' } }]);
     expect(result.effects).toEqual([]);
   });
 
@@ -580,5 +580,90 @@ describe('changeLeaveDate — sửa ngày nghỉ (design 2.5)', () => {
   it('25. nhân viên không tồn tại: not_found (cả hai lệnh)', () => {
     expectErrorD(makeD(), startCmd('khong-co', '2026-01-01', '2026-01-02'), 'not_found', 404);
     expectErrorD(makeD(), leaveCmd('khong-co', '2026-01-01', '2026-01-02'), 'not_found', 404);
+  });
+});
+
+// Spec team-roster-manager-dates, design muc 3.2: fixture S (parent 4.4), today '2026-12-03'.
+// Bang B1-B10: nhom quan ly trong luat thuan.
+describe('management team — nhóm quản lý (design 3.2)', () => {
+  const createMgmt = { type: 'createTeam', name: 'Ban quản lý', kind: 'management' };
+  const withMgmt = () => run(makeS(), createMgmt).state;
+  const MGMT_ID = 'team-ban-quan-ly';
+
+  it('B1. createTeam management: đứng đầu state, đủ trường, event team_created có kind', () => {
+    const result = run(makeS(), createMgmt);
+    expect(result.state.teams[0]).toEqual({ id: MGMT_ID, name: 'Ban quản lý', kind: 'management', active: true, leadMemberId: null });
+    expect(result.events).toEqual([{ type: 'team_created', payload: { teamId: MGMT_ID, name: 'Ban quản lý', kind: 'management' } }]);
+  });
+
+  it('B2. tạo nhóm quản lý thứ hai: management_exists kèm tên nhóm đang có', () => {
+    expectError(withMgmt(), { type: 'createTeam', name: 'Quản lý 2', kind: 'management' }, 'management_exists', 409, 'Đã có nhóm quản lý Ban quản lý.');
+  });
+
+  it('B3. setTeamLead lên nhóm quản lý: lead_not_allowed', () => {
+    expectError(withMgmt(), { type: 'setTeamLead', teamId: MGMT_ID, memberId: 'huong' }, 'lead_not_allowed', 409, 'Nhóm quản lý không có trưởng tổ.');
+  });
+
+  it('B4. reorderTeams chỉ tổ thường: nhóm quản lý vẫn đứng đầu', () => {
+    const result = run(withMgmt(), { type: 'reorderTeams', teamIds: ['team-to-2', 'team-to-1'] });
+    expect(result.state.teams.map((t) => t.id)).toEqual([MGMT_ID, 'team-to-2', 'team-to-1']);
+  });
+
+  it('B5. reorderTeams chứa cả id nhóm quản lý: invalid_order', () => {
+    expectError(withMgmt(), { type: 'reorderTeams', teamIds: [MGMT_ID, 'team-to-2', 'team-to-1'] }, 'invalid_order', 400);
+  });
+
+  it('B6. moveMember vào nhóm quản lý: như parent row 17 với toTeam Ban quản lý', () => {
+    const result = run(withMgmt(), { type: 'moveMember', memberId: 'huong', toTeamId: MGMT_ID, from: '2026-12-01' });
+    expect(periodsOf(result.state, 'huong')).toEqual([
+      { teamId: 'team-to-1', from: null, to: '2026-11-30' },
+      { teamId: MGMT_ID, from: '2026-12-01', to: null },
+    ]);
+    expect(result.events).toEqual([
+      { type: 'lead_changed', payload: { teamId: 'team-to-1', teamName: 'Tổ 1', from: 'Nguyễn Thị Hương', to: '' } },
+      { type: 'member_moved', payload: { memberId: 'huong', name: 'Nguyễn Thị Hương', fromTeam: 'Tổ 1', toTeam: 'Ban quản lý', from: '2026-12-01' } },
+    ]);
+  });
+
+  it('B7. removeTeam nhóm quản lý: inactive nhưng giữ kind, formerTeams của document có kind', () => {
+    const afterMove = run(withMgmt(), { type: 'moveMember', memberId: 'huong', toTeamId: MGMT_ID, from: '2026-12-01' }).state;
+    const afterRemove = run(afterMove, { type: 'moveMember', memberId: 'huong', toTeamId: 'team-to-2', from: '2026-12-02' }).state;
+    const result = run(afterRemove, { type: 'removeTeam', teamId: MGMT_ID });
+    const removed = result.state.teams.find((t) => t.id === MGMT_ID);
+    expect(removed.active).toBe(false);
+    expect(removed.kind).toBe('management');
+    const doc = toRosterDocument(result.state, 1);
+    expect(doc.formerTeams).toEqual([{ id: MGMT_ID, name: 'Ban quản lý', kind: 'management' }]);
+  });
+
+  it('B8. toRosterDocument sau B1: teams[0] có kind management và members rỗng, teams[1] không có key kind', () => {
+    const doc = toRosterDocument(withMgmt(), 1);
+    expect(doc.teams[0].id).toBe(MGMT_ID);
+    expect(doc.teams[0].kind).toBe('management');
+    expect(doc.teams[0].members).toEqual([]);
+    expect('kind' in doc.teams[1]).toBe(false);
+  });
+
+  it('B9. createTeam không kind: event kind team, document team không có key kind', () => {
+    const result = run(makeS(), { type: 'createTeam', name: 'Tổ 3' });
+    expect(result.events[0].payload.kind).toBe('team');
+    const doc = toRosterDocument(result.state, 1);
+    expect(doc.teams.every((t) => !('kind' in t))).toBe(true);
+  });
+
+  it('B10. rowsToRosterState với management row sort_order 5: team đó vẫn đứng đầu', async () => {
+    const { rowsToRosterState } = await import('../../server-v4/src/modules/teams/postgresTeamCommandsStore.ts');
+    const state = rowsToRosterState({
+      teams: [
+        { id: 'r1', legacy_team_id: 'team-to-1', name: 'Tổ 1', active: true, lead_member_key: null, sort_order: 1 },
+        { id: 'r9', legacy_team_id: 'team-ban-quan-ly', name: 'Ban quản lý', active: true, lead_member_key: null, kind: 'management', sort_order: 5 },
+        { id: 'r2', legacy_team_id: 'team-to-2', name: 'Tổ 2', active: true, lead_member_key: null, sort_order: 2 },
+      ],
+      members: [],
+      memberships: [],
+    });
+    expect(state.teams[0].id).toBe('team-ban-quan-ly');
+    expect(state.teams[0].kind).toBe('management');
+    expect(state.teams[1].kind).toBe('team');
   });
 });

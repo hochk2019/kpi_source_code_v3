@@ -67,6 +67,7 @@ function deepCloneRoster(roster) {
             })
             : [],
         };
+        if (team.kind === "management") teamClone.kind = "management";
         if (typeof team.leadMemberId === "string" && team.leadMemberId) teamClone.leadMemberId = team.leadMemberId;
         return teamClone;
       })
@@ -169,6 +170,7 @@ export function createTeamRosterStore({
       .sort((a, b) => a.name.localeCompare(b.name, "vi", { sensitivity: "base" }));
 
     const result = { id: finalId, name, members };
+    if (team?.kind === "management") result.kind = "management";
     const leadMemberId = normalizeStr(team?.leadMemberId);
     if (leadMemberId) result.leadMemberId = leadMemberId;
     return result;

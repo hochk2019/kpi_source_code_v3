@@ -88,3 +88,23 @@ describe('normalizeTeamRoster (team-roster-upgrade 5.1)', () => {
     expect('aliases' in out.teams[0].members[0]).toBe(false);
   });
 });
+
+describe('normalizeTeamRoster — kind nhóm quản lý (manager-dates 3.2)', () => {
+  it('giữ kind management trên teams và formerTeams, team thường không có key kind', () => {
+    const out = normalizeTeamRoster({
+      version: 1,
+      teams: [
+        { id: 'team-ban-quan-ly', name: 'Ban quản lý', kind: 'management', members: [] },
+        { id: 'team-to-1', name: 'Tổ 1', members: [] },
+      ],
+      formerTeams: [
+        { id: 't9', name: 'Quản lý cũ', kind: 'management' },
+        { id: 't8', name: 'Tổ cũ' },
+      ],
+    });
+    expect(out.teams[0].kind).toBe('management');
+    expect('kind' in out.teams[1]).toBe(false);
+    expect(out.formerTeams[0]).toEqual({ id: 't9', name: 'Quản lý cũ', kind: 'management' });
+    expect('kind' in out.formerTeams[1]).toBe(false);
+  });
+});

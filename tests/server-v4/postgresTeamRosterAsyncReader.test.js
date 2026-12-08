@@ -231,8 +231,8 @@ describe("rowsToRosterState", () => {
 
     expect(state).toEqual({
       teams: [
-        { id: "team-one", name: "Tổ 1", active: true, leadMemberId: "mem-lan" },
-        { id: "team-old", name: "Tổ cũ", active: false, leadMemberId: null },
+        { id: "team-one", name: "Tổ 1", active: true, leadMemberId: "mem-lan", kind: "team" },
+        { id: "team-old", name: "Tổ cũ", active: false, leadMemberId: null, kind: "team" },
       ],
       members: [
         { id: "mem-lan", name: "Lan", notes: "n", aliases: ["lan nt"], active: true, teamId: "team-one", leftOn: null },
@@ -289,5 +289,22 @@ describe("rowsToRosterState", () => {
       teamId: "tr1",
       leftOn: null,
     });
+  });
+});
+
+describe('postgres team roster async reader — kind nhóm quản lý (manager-dates 3.2)', () => {
+  it('giữ kind management từ dòng teams qua snapshot', async () => {
+    const fallbackReader = createFallbackReader({ version: 1, teams: [] });
+    const pool = {
+      query: vi
+        .fn()
+        .mockResolvedValueOnce({
+          rows: [{ id: 'team-row-9', legacy_team_id: 'team-ban-quan-ly', name: 'Ban quản lý', kind: 'management' }],
+        })
+        .mockResolvedValueOnce({ rows: [] }),
+    };
+    const reader = new PostgresTeamRosterAsyncReader(fallbackReader, pool, { sourceKind: 'dual-write' });
+    const roster = await reader.readTeamRoster();
+    expect(roster.teams[0].kind).toBe('management');
   });
 });

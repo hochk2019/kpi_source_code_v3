@@ -12,6 +12,7 @@ export type TeamMember = {
 export type TeamRecord = {
   id: string;
   name: string;
+  kind?: 'team' | 'management';
   leadMemberId?: string;
   members: TeamMember[];
 };
@@ -28,6 +29,7 @@ export type DepartedMember = {
 export type FormerTeam = {
   id: string;
   name: string;
+  kind?: 'team' | 'management';
 };
 
 export type TeamMembership = {
@@ -147,11 +149,13 @@ function normalizeDepartedMember(input: unknown): DepartedMember | null {
 
 function normalizeFormerTeam(input: unknown): FormerTeam | null {
   if (!input || typeof input !== 'object') return null;
-  const raw = input as { id?: unknown; name?: unknown };
+  const raw = input as { id?: unknown; name?: unknown; kind?: unknown };
   const id = normalizeStr(raw.id);
   const name = normalizeStr(raw.name);
   if (!id || !name) return null;
-  return { id, name };
+  const result: FormerTeam = { id, name };
+  if (raw.kind === 'management') result.kind = 'management';
+  return result;
 }
 
 function normalizeMembership(input: unknown): TeamMembership | null {
@@ -197,6 +201,7 @@ function normalizeTeamRecord(
     name,
     members,
   };
+  if ((rawTeam as { kind?: unknown }).kind === 'management') result.kind = 'management';
   const leadMemberId = normalizeStr(rawTeam.leadMemberId);
   if (leadMemberId) result.leadMemberId = leadMemberId;
   return result;

@@ -81,7 +81,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
 
 ## Group B: management group
 
-- [ ] **B1 Migration 024 and kind in the roster** (R4). Difficulty MEDIUM.
+- [x] **B1 Migration 024 and kind in the roster** (R4). Difficulty MEDIUM.
   - Files: `server-v4/src/migration/files/024_team_kind.ts` (new), `index.ts`,
     `teamRosterPlan.ts`, `postgresTeamCommandsStore.ts`, `postgresTeamRosterAsyncReader.ts`,
     `teamRosterDocument.ts`, `teamsOverview.ts`, `src/lib/teamRoster.js`; tests

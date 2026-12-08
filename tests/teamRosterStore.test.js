@@ -289,3 +289,17 @@ describe('teamRosterStore.mapMemberNamesToTeams voi ten goi khac (team-roster-up
     expect(map.get('an')).toEqual({ team: 'Tổ X', name: 'An' });
   });
 });
+
+describe('teamRosterStore — kind nhóm quản lý (manager-dates 3.2)', () => {
+  it('setTeamRoster giữ kind management qua vòng sanitize', async () => {
+    const { store } = createTeamRosterHarness();
+    const saved = await store.setTeamRoster({
+      teams: [
+        { id: 'team-ban-quan-ly', name: 'Ban quản lý', kind: 'management', members: [{ id: 'son', name: 'Sơn' }] },
+        { id: 'team-to-1', name: 'Tổ 1', members: [] },
+      ],
+    });
+    expect(saved.teams[0].kind).toBe('management');
+    expect('kind' in saved.teams[1]).toBe(false);
+  });
+});

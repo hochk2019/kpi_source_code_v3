@@ -123,3 +123,40 @@ describe('Property 5: lưu Tổ đội giữ mã dòng', () => {
     );
   });
 });
+describe('writeRoster giữ kind đã lưu (manager-dates R4.3)', () => {
+  // Pool mô phỏng đúng ngữ nghĩa UPSERT của PostgreSQL: ON CONFLICT DO UPDATE chỉ cập nhật các cột
+  // được liệt kê. writeRoster không liệt kê kind nên giá trị kind đã lưu trong bảng phải còn nguyên.
+  it('ghi toàn roster không đụng cột kind của dòng teams đã có', async () => {
+    const db = { teams: new Map(), members: new Map() };
+    db.teams.set('row-mgmt', {
+      id: 'row-mgmt', legacy_team_id: 'team-ban-quan-ly', name: 'Ban quản lý',
+      sort_order: 0, active: 1, kind: 'management',
+    });
+    const teamInsertSql = [];
+    const query = async (sql, params = []) => {
+      if (/^CREATE /.test(sql) || sql.startsWith('SELECT pg_advisory_xact_lock') || sql === 'BEGIN' || sql === 'COMMIT') return { rows: [] };
+      if (/^SELECT id, legacy_team_id FROM teams/.test(sql)) return { rows: [...db.teams.values()].map((row) => ({ id: row.id, legacy_team_id: row.legacy_team_id })) };
+      if (/^SELECT id, team_id, legacy_member_id, full_name FROM team_members/.test(sql)) return { rows: [] };
+      if (/^INSERT INTO teams /.test(sql)) {
+        teamInsertSql.push(sql);
+        const [id, snapshotKey, legacyTeamId, name, sortOrder, active, updatedAt] = params;
+        const prev = db.teams.get(id) ?? {};
+        db.teams.set(id, { ...prev, id, snapshot_key: snapshotKey, legacy_team_id: legacyTeamId, name, sort_order: sortOrder, active, updated_at: updatedAt });
+        return { rows: [] };
+      }
+      if (/^INSERT INTO team_members /.test(sql) || /^DELETE FROM /.test(sql)) return { rows: [] };
+      if (/^SELECT tm\.id, tm\.full_name/.test(sql) || /^SELECT ma\.id, ma\.tax_code/.test(sql)) return { rows: [] };
+      throw new Error(`pool không hiểu câu: ${sql.slice(0, 70)}`);
+    };
+    const pool = { query, connect: async () => ({ query, release() {} }) };
+    const store = new PostgresTeamsStore(pool);
+    await store.writeRoster(normalizeTeamRoster({
+      version: 1,
+      teams: [{ id: 'team-ban-quan-ly', name: 'Ban quản lý', kind: 'management', members: [{ id: 'son', name: 'Sơn' }] }],
+    }));
+
+    expect(teamInsertSql.length).toBeGreaterThan(0);
+    for (const sql of teamInsertSql) expect(sql).not.toContain('kind');
+    expect(db.teams.get('row-mgmt').kind).toBe('management');
+  });
+});

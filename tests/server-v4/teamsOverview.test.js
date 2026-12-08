@@ -104,3 +104,20 @@ describe("buildTeamsOverview — bảng của design mục 5.3", () => {
     expect(() => buildTeamsOverview(input)).not.toThrow();
   });
 });
+
+describe('buildTeamsOverview — nhóm quản lý (manager-dates 3.2)', () => {
+  it('teamsWithoutLead bỏ qua nhóm quản lý dù nhóm có người và không có lead', () => {
+    const out = overview({
+      roster: {
+        ...R,
+        teams: [
+          { id: 'team-ban-quan-ly', name: 'Ban quản lý', kind: 'management', members: [{ id: 'son', name: 'Sơn' }] },
+          ...R.teams,
+        ],
+      },
+    });
+    const ids = out.attention.teamsWithoutLead.map((t) => t.teamId);
+    expect(ids).not.toContain('team-ban-quan-ly');
+    expect(ids).toContain('t2');
+  });
+});

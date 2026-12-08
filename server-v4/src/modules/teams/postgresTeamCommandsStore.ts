@@ -29,7 +29,7 @@ import {
 type PoolLike = Pick<Pool, 'query'> & Partial<Pick<Pool, 'connect'>>;
 
 export const READ_TEAM_ROWS_SQL =
-  'SELECT id, legacy_team_id, lead_member_key, active, name ' +
+  'SELECT id, legacy_team_id, lead_member_key, active, name, kind ' +
   "FROM teams WHERE snapshot_key = 'active' ORDER BY sort_order, name";
 
 export const READ_TEAM_MEMBER_ROWS_SQL =
@@ -46,11 +46,11 @@ export const READ_TEAM_REVISION_SQL = 'SELECT COALESCE(MAX(id), 0)::int AS revis
 // --- SQL ghi của applyCommand (design 5.2 bước 5-7). Mọi câu đều tham số hóa, không nội suy giá trị.
 
 const UPSERT_COMMAND_TEAM_SQL =
-  'INSERT INTO teams (id, snapshot_key, legacy_team_id, name, sort_order, active, lead_member_key, updated_at) ' +
-  'VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ' +
+  'INSERT INTO teams (id, snapshot_key, legacy_team_id, name, sort_order, active, lead_member_key, kind, updated_at) ' +
+  'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ' +
   'ON CONFLICT (id) DO UPDATE SET legacy_team_id = EXCLUDED.legacy_team_id, name = EXCLUDED.name, ' +
   'sort_order = EXCLUDED.sort_order, active = EXCLUDED.active, lead_member_key = EXCLUDED.lead_member_key, ' +
-  'updated_at = EXCLUDED.updated_at';
+  'kind = EXCLUDED.kind, updated_at = EXCLUDED.updated_at';
 
 const UPSERT_COMMAND_MEMBER_SQL =
   'INSERT INTO team_members (id, team_id, snapshot_key, legacy_member_id, full_name, notes, aliases, sort_order, active, left_on, updated_at) ' +
@@ -144,12 +144,20 @@ export function rowsToRosterState(rows: TeamRosterRowSets): RosterState {
       continue;
     }
     teamLegacyByRowId.set(rowId, legacy);
+    const kind = text((row as Record<string, unknown>)?.kind) === 'management' ? 'management' : 'team';
     teams.push({
       id: legacy,
       name: text((row as Record<string, unknown>)?.name),
       active: isActive((row as Record<string, unknown>)?.active),
       leadMemberId: text((row as Record<string, unknown>)?.lead_member_key) || null,
+      kind,
     });
+  }
+  const activeManagement = teams.filter((t) => t.active && t.kind === 'management');
+  if (activeManagement.length > 0) {
+    const rest = teams.filter((t) => !(t.active && t.kind === 'management'));
+    teams.length = 0;
+    teams.push(...activeManagement, ...rest);
   }
 
   const memberLegacyByRowId = new Map<string, string>();
@@ -345,6 +353,7 @@ export class PostgresTeamCommandsStore {
           index,
           team.active ? 1 : 0,
           team.leadMemberId ?? '',
+          team.kind === 'management' ? 'management' : 'team',
           input.now,
         ]);
       }

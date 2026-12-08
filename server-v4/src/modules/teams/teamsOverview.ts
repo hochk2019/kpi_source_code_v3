@@ -31,6 +31,7 @@ type TeamRosterLike = {
   teams?: Array<{
     id: string;
     name: string;
+    kind?: 'team' | 'management';
     leadMemberId?: string;
     members?: Array<{ id: string; name: string; notes?: string; aliases?: string[] }>;
   }>;
@@ -110,7 +111,7 @@ export function buildTeamsOverview(input: TeamsOverviewInput): TeamsOverview {
     .sort((a, b) => b.declarations - a.declarations);
 
   const teamsWithoutLead = (roster.teams || [])
-    .filter((team) => team && (team.members || []).length > 0 && !team.leadMemberId)
+    .filter((team) => team && team.kind !== 'management' && (team.members || []).length > 0 && !team.leadMemberId)
     .map((team) => ({ teamId: team.id, name: team.name }));
 
   let accountByMember: Record<string, string> | null = null;

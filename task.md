@@ -1,3 +1,11 @@
+## Handoff 2026-12-08 (spec team-roster-manager-dates — A1-B1 xong, sang B2)
+
+- Done: B1 migration 024 teams.kind + kind xuyen suot roster (plan/document/readers/store/overview). Migration DA AP len he thu: compatible TRUE, actualVersion 24, runtimeRW verified. Bead cng-l10g.4 dong.
+- Verify: plan 71/71 (B1-B10); migrationFiles 28/28; document+reader+overview+store 38/38; commandsStore+stableIds 29/29 (co test R4.3: writeRoster khong ghi de kind da luu); typecheck 2 phia sach; lint 0 loi.
+- Risk: B2 (reportingLegacyMath — bao cao dung chung toan he thong) la task kho nhat; test bao cao cu phai xanh NGUYEN VEN, khong duoc sua test cu cho khop code moi.
+- Decision: sanitizeTeam trong src/lib/teamRoster.js cung giu kind (theo nguyen tac design: reader nao giu leadMemberId thi giu kind) du design chi viet deepCloneRoster; upsert command-store LUON ghi kind (ca team thuong), con writeRoster khong bao gio ghi kind.
+- Next: B2 luat countOnly trong bao cao (bead cng-l10g.5) — doc ky design muc 4.x truoc khi viet test.
+
 ## Handoff 2026-12-08 (spec team-roster-manager-dates — A1+A2+A3 xong, sang B1)
 
 - Done: A3 giao dien sua ngay (but chi o ngay sua duoc, dialog xem truoc so to khai, chi admin). Kem facade fix regression A2: PostgresTeamsStore thieu uy quyen previewDateChange (production 501) — da them method + test hoi quy. Bead cng-l10g.3 dong.

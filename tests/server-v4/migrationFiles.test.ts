@@ -240,7 +240,8 @@ describe('Migration SQL Content', () => {
         m.name !== 'kpi_rule_timeline' &&
         m.name !== 'team_roster_periods' &&
         m.name !== 'declarations_page' &&
-        m.name !== 'vn_fold',
+        m.name !== 'vn_fold' &&
+        m.name !== 'team_kind',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');
@@ -312,5 +313,16 @@ describe('Migration 023: vn_fold Vietnamese accent folding (T15)', () => {
       expect(count, 'group ' + vowel).toBeGreaterThanOrEqual(5);
     }
     expect(map.get('đ')).toBe('d');
+  });
+});
+
+describe('Migration 024: team_kind (spec team-roster-manager-dates, design 3.1)', () => {
+  it('adds the kind column with default team and the check constraint', () => {
+    const m = allMigrations.find((m) => m.version === 24)!;
+    expect(m).toBeDefined();
+    expect(m.up).toContain('ALTER TABLE teams ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT');
+    expect(m.up).toContain("CHECK (kind IN ('team', 'management'))");
+    expect(m.down).toContain('teams_kind_check');
+    expect(m.down).toContain('DROP COLUMN');
   });
 });

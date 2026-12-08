@@ -9,7 +9,7 @@ import { normalizePersonName } from '../mst-assignments/mstAssignmentChanges.js'
 import { dayAfter, dayBefore } from '../mst-assignments/mstPeriodRules.js';
 import { isYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 
-export type TeamState = { id: string; name: string; active: boolean; leadMemberId: string | null };
+export type TeamState = { id: string; name: string; active: boolean; leadMemberId: string | null; kind?: 'team' | 'management' };
 export type MemberState = {
   id: string;
   name: string;
@@ -31,7 +31,7 @@ export type PlanEffect =
 export type PlanResult = { state: RosterState; events: TeamEvent[]; effects: PlanEffect[] };
 
 export type TeamCommand =
-  | { type: 'createTeam'; name: string }
+  | { type: 'createTeam'; name: string; kind?: 'team' | 'management' }
   | { type: 'renameTeam'; teamId: string; name: string }
   | { type: 'reorderTeams'; teamIds: string[] }
   | { type: 'removeTeam'; teamId: string }
@@ -172,12 +172,19 @@ const cmpPeriods = (a: { from: string | null }, b: { from: string | null }): num
   return a.from < b.from ? -1 : a.from > b.from ? 1 : 0;
 };
 
-function planCreateTeam(state: RosterState, cmd: { name: string }, events: TeamEvent[]): void {
+function planCreateTeam(state: RosterState, cmd: { name: string; kind?: 'team' | 'management' }, events: TeamEvent[]): void {
   const text = validateName(cmd.name);
   failIfTeamNameTaken(state, text, null);
   const id = newTeamId(state, text);
-  state.teams.push({ id, name: text, active: true, leadMemberId: null });
-  events.push({ type: 'team_created', payload: { teamId: id, name: text } });
+  const kind = cmd.kind === 'management' ? 'management' : 'team';
+  if (kind === 'management') {
+    const existing = state.teams.find((t) => t.active && t.kind === 'management');
+    if (existing) fail(409, 'management_exists', `Đã có nhóm quản lý ${existing.name}.`);
+    state.teams.unshift({ id, name: text, active: true, leadMemberId: null, kind: 'management' });
+  } else {
+    state.teams.push({ id, name: text, active: true, leadMemberId: null });
+  }
+  events.push({ type: 'team_created', payload: { teamId: id, name: text, kind } });
 }
 
 function planRenameTeam(state: RosterState, cmd: { teamId: string; name: string }, events: TeamEvent[], effects: PlanEffect[]): void {
@@ -192,7 +199,8 @@ function planRenameTeam(state: RosterState, cmd: { teamId: string; name: string 
 }
 
 function planReorderTeams(state: RosterState, cmd: { teamIds: string[] }, events: TeamEvent[]): void {
-  const activeTeams = state.teams.filter((t) => t.active);
+  const management = state.teams.filter((t) => t.active && t.kind === 'management');
+  const activeTeams = state.teams.filter((t) => t.active && t.kind !== 'management');
   const activeIds = activeTeams.map((t) => t.id);
   const input = Array.isArray(cmd.teamIds) ? cmd.teamIds : [];
   const valid = input.length === activeIds.length && input.every((id) => activeIds.includes(id));
@@ -201,7 +209,7 @@ function planReorderTeams(state: RosterState, cmd: { teamIds: string[] }, events
   const byId = new Map(state.teams.map((t) => [t.id, t]));
   const reordered = input.map((id) => byId.get(id) as TeamState);
   const inactive = state.teams.filter((t) => !t.active);
-  state.teams = [...reordered, ...inactive];
+  state.teams = [...management, ...reordered, ...inactive];
   events.push({ type: 'teams_reordered', payload: { order: reordered.map((t) => t.name) } });
 }
 
@@ -216,6 +224,7 @@ function planRemoveTeam(state: RosterState, cmd: { teamId: string }, events: Tea
 
 function planSetTeamLead(state: RosterState, cmd: { teamId: string; memberId: string | null }, events: TeamEvent[]): void {
   const team = requireActiveTeam(state, cmd.teamId);
+  if (team.kind === 'management') fail(409, 'lead_not_allowed', 'Nhóm quản lý không có trưởng tổ.');
   const oldName = team.leadMemberId ? state.members.find((m) => m.id === team.leadMemberId)?.name ?? '' : '';
   if (cmd.memberId === null) {
     if (team.leadMemberId === null) noChange();
@@ -530,13 +539,16 @@ export function toRosterDocument(state: RosterState, revision: number): Record<s
         .sort((a, b) => a.name.localeCompare(b.name, 'vi', { sensitivity: 'base' }))
         .map(memberWire);
       const wire: Record<string, unknown> = { id: team.id, name: team.name };
+      if (team.kind === 'management') wire.kind = 'management';
       if (team.leadMemberId) wire.leadMemberId = team.leadMemberId;
       wire.members = members;
       return wire;
     });
   const departed = state.members.filter((m) => !m.active).map((m) => ({ ...memberWire(m), leftOn: m.leftOn ?? '', lastTeamId: m.teamId }));
   const referenced = new Set(state.memberships.map((p) => p.teamId));
-  const formerTeams = state.teams.filter((t) => !t.active && referenced.has(t.id)).map((t) => ({ id: t.id, name: t.name }));
+  const formerTeams = state.teams
+    .filter((t) => !t.active && referenced.has(t.id))
+    .map((t) => (t.kind === 'management' ? { id: t.id, name: t.name, kind: 'management' } : { id: t.id, name: t.name }));
   const doc: Record<string, unknown> = { version: 1, revision, teams };
   if (departed.length > 0) doc.departed = departed;
   if (formerTeams.length > 0) doc.formerTeams = formerTeams;
