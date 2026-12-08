@@ -239,6 +239,48 @@ export function buildMonthlyReportingAggregates(
   options?: Record<string, unknown>,
 ): Record<string, unknown>;
 
+export function groupRowsByMonth(rows: readonly Record<string, unknown>[]): Map<string, Record<string, unknown>[]>;
+export function createMonthlyRange(
+  period: string,
+  options?: { from?: string; to?: string },
+): { from: string; to: string };
+
+export type ReportingTrendTeam = { key: string; name: string; kpi: number; decls: number };
+export type ReportingTrendMonth = {
+  key: string;
+  period: string;
+  decls: number;
+  kpi: number;
+  declsPrev: number | null;
+  kpiPrev: number | null;
+  teams: ReportingTrendTeam[];
+};
+export function buildReportingTrend(
+  rowsInput: readonly Record<string, unknown>[],
+  options?: Record<string, unknown>,
+): { series: ReportingTrendMonth[] };
+
+export type ReportingPreviousSummary = {
+  range: { from: string; to: string };
+  summary: { decls: number; kpi: number };
+  teams: ReportingTrendTeam[];
+  staff: { key: string; name: string; kpi: number; decls: number; rank: number }[];
+};
+export function attachViewExtras<T extends Record<string, unknown>>(
+  readModels: T,
+  range?: { from?: string; to?: string },
+): T;
+export function buildPreviousSummary(
+  rowsInput: readonly Record<string, unknown>[],
+  options?: Record<string, unknown>,
+): ReportingPreviousSummary | null;
+export function stripDetailRows<T extends Record<string, unknown>>(readModels: T): T;
+export function pickDetailRows(
+  readModels: Record<string, unknown>,
+  scope: 'staff' | 'team',
+  key: string,
+): Record<string, unknown>[];
+
 export function buildMonthlyAggregateQueryKey(query?: Record<string, unknown>): string;
 export function buildDefaultMonthlyAggregateQuery(
   rowsInput: readonly Record<string, unknown>[],

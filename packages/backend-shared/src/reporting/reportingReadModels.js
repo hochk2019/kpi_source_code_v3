@@ -312,7 +312,7 @@ function filterRowsByRange(rows, from, to) {
   });
 }
 
-function groupRowsByMonth(rows) {
+export function groupRowsByMonth(rows) {
   const grouped = new Map();
 
   for (const row of rows) {
@@ -330,7 +330,7 @@ function groupRowsByMonth(rows) {
   return grouped;
 }
 
-function createMonthlyRange(period, options = {}) {
+export function createMonthlyRange(period, options = {}) {
   const [yearText, monthText] = String(period || '').split('-');
   const year = Number.parseInt(yearText || '', 10);
   const monthIndex = Number.parseInt(monthText || '', 10) - 1;

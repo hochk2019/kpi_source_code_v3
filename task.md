@@ -1,10 +1,10 @@
 ## Handoff report-page-upgrade (dang chay)
 
-- Done: A2 (cng-uewx.2) packages/domain/src/reportDaily.js (buildDailySeries, countLicensedDecls, countDeclarationRows) + shared/reportDaily.js.
-- Verify: vitest reportDaily 6/6 PASS (design 3.2 rows 1-6).
+- Done: A3 (cng-uewx.3) reportingTrend.js (buildReportingTrend), reportingViewExtras.js (attachViewExtras, buildPreviousSummary, stripDetailRows, pickDetailRows) with .d.ts; exported groupRowsByMonth and createMonthlyRange; index.js/index.d.ts; tests/helpers/reportFixtures.js.
+- Verify: vitest reportingTrend 8 + reportingViewExtras 6 + reportingReadModels (unchanged) = 19/19 PASS (red first: modules missing); typecheck:server-v4 clean; pnpm lint 0 errors (26 baseline warnings). All rows of design 3.3 and 3.4 matched on the first run, no table was edited.
 - Risk: thap
-- Decision: test and implementation were written in the same step, so no separate red run was recorded for A2 (pure helpers, table rows from design 3.2). The Stop-if of A2 (sum of licenses vs summary.licenses) is checked in F1 check 7.
-- Next: A3 trend of six months, extras, previous summary.
+- Decision: normalizeRoster is duplicated (4 lines) inside reportingTrend.js instead of exporting it, to keep the edit of reportingReadModels.js to the two exports named in the task.
+- Next: A4 service, controller, route.
 
 ## Handoff 2026-12-08 (dem) — Spec report-page-upgrade DA DUOC LAN DUYET (ban xem truoc 3)
 

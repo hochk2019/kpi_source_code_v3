@@ -101,7 +101,7 @@ Done when: the test file is green.
 Verify: `pnpm exec vitest run tests/reportDaily.test.js --maxWorkers=2`.
 Difficulty: low.
 
-### [ ] A3 Trend of six months, extras, previous summary
+### [x] A3 Trend of six months, extras, previous summary
 
 Files: new `packages/backend-shared/src/reporting/reportingTrend.js` and `.d.ts`, new
 `packages/backend-shared/src/reporting/reportingViewExtras.js` and `.d.ts`; edit

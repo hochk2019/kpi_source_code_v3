@@ -27,6 +27,13 @@ export function buildMonthlyReportingAggregates(
   },
 ): Record<string, unknown>;
 
+export function groupRowsByMonth(rows: unknown[]): Map<string, unknown[]>;
+
+export function createMonthlyRange(
+  period: string,
+  options?: { from?: string; to?: string },
+): { from: string; to: string };
+
 export function buildMonthlyAggregateQueryKey(query?: {
   from?: string;
   to?: string;

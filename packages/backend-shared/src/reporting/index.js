@@ -8,4 +8,6 @@ export * from './reportingObservabilityCollections.js';
 export * from './reportingReadModels.js';
 export * from './reportingRuleSelection.js';
 export * from './reportingScheduleRuntime.js';
+export * from './reportingTrend.js';
+export * from './reportingViewExtras.js';
 export * from './runtimeStorageLifecycle.js';
