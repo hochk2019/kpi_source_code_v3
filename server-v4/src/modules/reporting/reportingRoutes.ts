@@ -33,6 +33,7 @@ export function buildReportingRouter(
   });
 
   router.get('/view', allowPublicViewer, (req, res) => void controller.getView(req, res));
+  router.get('/detail', allowPublicViewer, (req, res) => void controller.getDetail(req, res));
   router.get('/observability', (req, res) => void controller.getObservability(req, res));
   router.get('/aggregates/monthly', allowPublicViewer, (req, res) => void controller.getMonthlyAggregates(req, res));
   router.post('/exports', async (req, res) => {

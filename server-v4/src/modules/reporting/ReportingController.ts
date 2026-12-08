@@ -26,6 +26,15 @@ const reportingQuerySchema = z.object({
       (value) => (value === undefined || value === null || value === '' ? undefined : value),
       z.coerce.number().int().positive().max(500).optional()
     ),
+  rows: z.preprocess((value) => (value === '0' ? false : undefined), z.boolean().optional()),
+});
+
+const detailQuerySchema = z.object({
+  from: z.string().trim().optional(),
+  to: z.string().trim().optional(),
+  ruleId: z.string().trim().optional(),
+  scope: z.string().trim().optional(),
+  key: z.string().trim().optional(),
 });
 
 const schedulesQuerySchema = z.object({
@@ -123,11 +132,42 @@ export class ReportingController extends BaseController {
         to: pickQueryValue(req.query.to),
         ruleId: pickQueryValue(req.query.ruleId),
         limit: pickQueryValue(req.query.limit),
+        rows: pickQueryValue(req.query.rows),
       });
       const payload = await this.reportingService.getView(query);
       this.handleSuccess(res, payload);
     } catch (error) {
       this.handleReportingError(error, res, 'build reporting view');
+    }
+  }
+
+  async getDetail(req: Request, res: Response): Promise<void> {
+    try {
+      await this.readActor(req);
+      const query = detailQuerySchema.parse({
+        from: pickQueryValue(req.query.from),
+        to: pickQueryValue(req.query.to),
+        ruleId: pickQueryValue(req.query.ruleId),
+        scope: pickQueryValue(req.query.scope),
+        key: pickQueryValue(req.query.key),
+      });
+      if (query.scope !== 'staff' && query.scope !== 'team') {
+        throw new ReportingHttpError(400, 'invalid_scope', 'scope phải là staff hoặc team.');
+      }
+      const key = query.key ?? '';
+      const rows = await this.reportingService.getDetail(
+        { from: query.from, to: query.to, ruleId: query.ruleId },
+        query.scope,
+        key,
+      );
+      this.handleSuccess(res, {
+        range: { from: query.from ?? '', to: query.to ?? '' },
+        scope: query.scope,
+        key,
+        rows,
+      });
+    } catch (error) {
+      this.handleReportingError(error, res, 'read reporting detail rows');
     }
   }
 

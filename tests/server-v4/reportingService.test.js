@@ -293,8 +293,12 @@ describe('ReportingService route surface', () => {
       summary: {
         range: { from: '2026-02-01', to: '2026-02-28' },
         ruleSet: { id: 'boosted-kpi', name: 'Boosted KPI' },
-        summary: { decls: 1, items: 2, kpi: 4 },
-        trend: { series: [], teamSeries: [], comparison: null, topTeams: [] },
+        // spec report-page-upgrade A4: the view now also carries licensedDecls, daily, previous and a
+        // six-month trend series; the values passed through from the read model are unchanged.
+        summary: { decls: 1, items: 2, kpi: 4, licensedDecls: 0 },
+        daily: expect.any(Array),
+        previous: expect.objectContaining({ range: { from: '2026-01-01', to: '2026-01-31' } }),
+        trend: { series: expect.any(Array), teamSeries: [], comparison: null, topTeams: [] },
         adjustments: {
           list: [{ id: 'adj-1' }],
           applied: [{ id: 'adj-1' }],
@@ -315,16 +319,71 @@ describe('ReportingService route surface', () => {
         ruleSet: { id: 'boosted-kpi', name: 'Boosted KPI' },
         total: 1,
         keysHash: 'staff-hash',
-        items: [{ key: 'lan', name: 'Lan' }],
+        items: [expect.objectContaining({ key: 'lan', name: 'Lan', rowCount: 0 })],
       },
       teams: {
         range: { from: '2026-02-01', to: '2026-02-28' },
         ruleSet: { id: 'boosted-kpi', name: 'Boosted KPI' },
         total: 1,
         keysHash: 'team-hash',
-        items: [{ key: 'blue team', name: 'Blue Team' }],
+        items: [expect.objectContaining({ key: 'blue team', name: 'Blue Team', rowCount: 0 })],
       },
     });
+  });
+});
+
+describe('ReportingService view extras (spec report-page-upgrade A4)', () => {
+  async function buildExtrasService() {
+    const actual = await vi.importActual('@kpi/backend-shared/reporting');
+    buildReportingReadModelsMock.mockImplementation(actual.buildReportingReadModels);
+    const { M, T } = await import('../helpers/reportFixtures.js');
+    const repository = createRepository({
+      readReportingSnapshot: vi.fn(async () => createReportingSnapshot({ declarations: T, roster: M })),
+    });
+    return new ReportingService(repository);
+  }
+
+  const NOV = { from: '2026-11-01', to: '2026-11-30' };
+
+  it('getView: six months of trend, previous summary, daily series and per-item extras', async () => {
+    const service = await buildExtrasService();
+    const view = await service.getView(NOV);
+
+    expect(view.summary.trend.series.map((entry) => entry.key)).toEqual([
+      '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11',
+    ]);
+    expect(view.summary.trend.series.at(-1).decls).toBe(2);
+    expect(view.summary.previous.range).toEqual({ from: '2026-10-01', to: '2026-10-31' });
+    expect(view.summary.daily).toHaveLength(30);
+    expect(view.summary.summary.licensedDecls).toBe(0);
+    const ha = view.staff.items.find((item) => item.name === 'Đặng Thu Hà');
+    expect(ha.rowCount).toBe(1);
+    expect(ha.daily).toHaveLength(30);
+    expect(ha.adjustmentMetrics.entryCount).toBe(0);
+    expect(view.teams.items.find((item) => item.name === 'Tổ 1').rowCount).toBe(2);
+  });
+
+  it('getView: rows are kept by default and dropped with rows: false', async () => {
+    const service = await buildExtrasService();
+    const withRows = await service.getView(NOV);
+    const withoutRows = await service.getView({ ...NOV, rows: false });
+
+    expect(withRows.staff.items.every((item) => Array.isArray(item.rows))).toBe(true);
+    for (const item of [...withoutRows.staff.items, ...withoutRows.teams.items]) {
+      expect(item).not.toHaveProperty('rows');
+      expect(item).toHaveProperty('daily');
+    }
+  });
+
+  it('getDetail: rows of one staff key, empty for an unknown key', async () => {
+    const service = await buildExtrasService();
+    const view = await service.getView(NOV);
+    const ha = view.staff.items.find((item) => item.name === 'Đặng Thu Hà');
+
+    const rows = await service.getDetail(NOV, 'staff', ha.key);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].so_tk).toBe('r4');
+    await expect(service.getDetail(NOV, 'team', 'unknown')).resolves.toEqual([]);
   });
 });
 

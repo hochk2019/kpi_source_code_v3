@@ -343,6 +343,14 @@ describe('Chế độ Public Viewer (chỉ-đọc, không đăng nhập, env-gat
       expect(res.body?.data).toBeDefined();
     });
 
+    it('GET /reporting/detail trả 200 cho khách (đọc dòng tờ khai của một nhân viên)', async () => {
+      const app = buildTestApp();
+      const res = await request(app).get('/api/v4/reporting/detail').query({ scope: 'staff', key: 'none' });
+      expect(res.status).toBe(200);
+      expect(res.body?.ok).toBe(true);
+      expect(res.body?.data?.rows).toEqual([]);
+    });
+
     it('GET /reporting/aggregates/monthly trả 200 và dữ liệu tổng hợp', async () => {
       const app = buildTestApp();
       const res = await request(app).get('/api/v4/reporting/aggregates/monthly');

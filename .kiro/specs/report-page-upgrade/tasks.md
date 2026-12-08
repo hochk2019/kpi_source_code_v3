@@ -125,7 +125,7 @@ Difficulty: medium. If a team of row 1 to 6 comes out differently (for example a
 "Chưa gán tổ đội"), print `report.teams.list` of that month, find why, and fix the filter of
 `design.md` 3.3 step 3, not the expected values.
 
-### [ ] A4 Service, controller, route
+### [x] A4 Service, controller, route
 
 Files: `server-v4/src/modules/reporting/reportingService.ts`, `reportingController.ts`,
 `reportingRoutes.ts`; `tests/server-v4/reportingService.test.js`;

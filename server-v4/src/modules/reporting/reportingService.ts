@@ -3,11 +3,17 @@ import {
   buildMonthlyAggregateCollection,
   buildReportingJobRun,
   buildReportingJobRunCollection,
+  attachViewExtras,
+  buildPreviousSummary,
   buildReportingReadModels,
+  buildReportingTrend,
   normalizeReportingJobRuns,
+  pickDetailRows,
+  stripDetailRows,
   type LegacyCompanySummaryRow,
   type LegacyReportData,
   type ReportingMonthlyAggregateCollection,
+  type ReportingPreviousSummary,
 } from '@kpi/backend-shared/reporting';
 import { ruleTimelineKey } from '../../../../packages/domain/src/ruleTimeline.js';
 import { ReportingRepository, type ReportingSourceSnapshot } from './ReportingRepository.js';
@@ -32,7 +38,11 @@ export type ReportingQuery = {
   to?: string;
   ruleId?: string;
   limit?: number;
+  /** false: bỏ dòng tờ khai trong staff/teams (spec report-page-upgrade); vắng mặt = giữ như cũ. */
+  rows?: boolean;
 };
+
+export type ReportingDetailScope = 'staff' | 'team';
 
 export type ReportingSchedulesQuery = {
   asOf?: string;
@@ -87,13 +97,28 @@ type ReportingCompanyGroups = {
   teams: LegacyCompanySummaryRow[];
 };
 
-type ReportingStaffItemResponse = LegacyReportData['staff']['list'][number] & {
-  companies: LegacyCompanySummaryRow[];
+type ReportingItemExtras = {
+  daily: { date: string; decls: number; kpi: number }[];
+  licensedDecls: number;
+  rowCount: number;
+  adjustmentMetrics: {
+    totalPoints: number;
+    entryCount: number;
+    positive: number;
+    negative: number;
+    neutral: number;
+  };
 };
 
-type ReportingTeamItemResponse = LegacyReportData['teams']['list'][number] & {
-  companies: LegacyCompanySummaryRow[];
-};
+type ReportingStaffItemResponse = LegacyReportData['staff']['list'][number] &
+  ReportingItemExtras & {
+    companies: LegacyCompanySummaryRow[];
+  };
+
+type ReportingTeamItemResponse = LegacyReportData['teams']['list'][number] &
+  ReportingItemExtras & {
+    companies: LegacyCompanySummaryRow[];
+  };
 
 export type ReportingSummaryResponse = {
   range: {
@@ -101,8 +126,10 @@ export type ReportingSummaryResponse = {
     to: string;
   };
   ruleSet: RuleSetReference;
-  summary: LegacyReportData['summary'];
-  trend: LegacyReportData['trend'];
+  summary: LegacyReportData['summary'] & { licensedDecls: number };
+  trend: Omit<LegacyReportData['trend'], 'series'> & { series: Record<string, unknown>[] };
+  daily: ReportingItemExtras['daily'];
+  previous: ReportingPreviousSummary | null;
   adjustments: ReportingAdjustmentsResponse;
   companies: ReportingCompanyGroups;
 };
@@ -213,22 +240,67 @@ export class ReportingService {
   async getView(query: ReportingQuery = {}): Promise<ReportingViewResponse> {
     const metaPromise = this.buildViewMeta(query);
     const snapshot = await this.repository.readReportingSnapshot();
-    const selectedRuleSet = resolveRequestedRuleSet(snapshot, query.ruleId);
-    const isActiveSelection = normalizeText(selectedRuleSet?.id) === normalizeText(snapshot.activeRuleSet?.id);
-    const readModels = buildReportingReadModels(snapshot.declarations, {
+    const { selectedRuleSet, ruleTimeline } = pickRuleInputs(snapshot, query.ruleId);
+    const baseModels = buildReportingReadModels(snapshot.declarations, {
       roster: snapshot.roster,
       rules: selectedRuleSet,
-      ruleTimeline: isActiveSelection ? snapshot.ruleTimeline : undefined,
+      ruleTimeline,
       from: query.from,
       to: query.to,
       adjustments: snapshot.adjustments,
       limit: query.limit,
-    }) as ReportingViewReadModels;
+    }) as unknown as ReportingViewReadModels;
+    const range = baseModels.summary.range;
+    const from = normalizeText(query.from) || range?.from || '';
+    const to = normalizeText(query.to) || range?.to || '';
+    const extended = attachViewExtras(baseModels as unknown as Record<string, unknown>, { from, to }) as unknown as ReportingViewReadModels;
+    const trend = buildReportingTrend(snapshot.declarations, {
+      roster: snapshot.roster,
+      rules: selectedRuleSet,
+      ruleTimeline,
+      adjustments: snapshot.adjustments,
+      to,
+    });
+    const previous = buildPreviousSummary(snapshot.declarations, {
+      roster: snapshot.roster,
+      rules: selectedRuleSet,
+      ruleTimeline,
+      adjustments: snapshot.adjustments,
+      from,
+      to,
+    });
+    const readModels: ReportingViewReadModels = {
+      ...extended,
+      summary: {
+        ...extended.summary,
+        trend: { ...extended.summary.trend, series: trend.series },
+        previous,
+      },
+    };
 
     return {
       meta: await metaPromise,
-      ...readModels,
+      ...(query.rows === false ? (stripDetailRows(readModels as unknown as Record<string, unknown>) as unknown as ReportingViewReadModels) : readModels),
     };
+  }
+
+  /** Dòng tờ khai của một nhân viên hoặc một tổ (route /detail); [] khi key lạ. */
+  async getDetail(
+    query: ReportingQuery,
+    scope: ReportingDetailScope,
+    key: string,
+  ): Promise<Record<string, unknown>[]> {
+    const snapshot = await this.repository.readReportingSnapshot();
+    const { selectedRuleSet, ruleTimeline } = pickRuleInputs(snapshot, query.ruleId);
+    const readModels = buildReportingReadModels(snapshot.declarations, {
+      roster: snapshot.roster,
+      rules: selectedRuleSet,
+      ruleTimeline,
+      from: query.from,
+      to: query.to,
+      adjustments: snapshot.adjustments,
+    });
+    return pickDetailRows(readModels as unknown as Record<string, unknown>, scope, key);
   }
 
   async getMonthlyAggregates(query: ReportingQuery = {}): Promise<ReportingMonthlyAggregateResponse> {
@@ -579,6 +651,15 @@ export class ReportingService {
 
     return this.repository.readRawJobRuns();
   }
+}
+
+function pickRuleInputs(
+  snapshot: Awaited<ReturnType<ReportingRepository['readReportingSnapshot']>>,
+  ruleId?: string,
+) {
+  const selectedRuleSet = resolveRequestedRuleSet(snapshot, ruleId);
+  const isActiveSelection = normalizeText(selectedRuleSet?.id) === normalizeText(snapshot.activeRuleSet?.id);
+  return { selectedRuleSet, ruleTimeline: isActiveSelection ? snapshot.ruleTimeline : undefined };
 }
 
 function resolveRequestedRuleSet(

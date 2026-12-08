@@ -783,18 +783,12 @@ describe('server-v4 runtime routes', () => {
             companyCount: 0,
             licenseSummary: '—',
           }),
+          // spec report-page-upgrade A4: series is now six whole months ending at the month of `to`;
+          // its exact content is asserted by the dedicated test below.
+          daily: expect.any(Array),
+          previous: expect.objectContaining({ range: { from: '2026-01-01', to: '2026-01-31' } }),
           trend: {
-            series: [
-              {
-                period: '02/2026',
-                kpi: 1.6,
-                decls: 2,
-                items: 3,
-                licenses: 0,
-                kpiPrev: null,
-                declsPrev: null,
-              },
-            ],
+            series: expect.any(Array),
             teamSeries: [
               {
                 period: '02/2026',
@@ -930,6 +924,44 @@ describe('server-v4 runtime routes', () => {
         },
       },
     });
+  });
+
+  it('reporting view: six whole months of trend, optional rows, and the detail route (spec report-page-upgrade A4)', async () => {
+    const dbFile = registerTempDb(createReportingSeed());
+    const app = buildV4App({ dbFile });
+    const query = { from: '2026-02-01', to: '2026-02-28' };
+
+    const full = await request(app).get('/api/v4/reporting/view').set(sessionHeaders('session-manager')).query(query);
+    const series = full.body.data.summary.trend.series;
+    expect(series.map((entry) => entry.key)).toEqual(['2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02']);
+    expect(series.at(-1)).toEqual(expect.objectContaining({ period: '02/2026', decls: 2, kpi: 1.6 }));
+    expect(full.body.data.staff.items[0].rows).toHaveLength(2);
+
+    const slim = await request(app).get('/api/v4/reporting/view').set(sessionHeaders('session-manager')).query({ ...query, rows: '0' });
+    expect(slim.status).toBe(200);
+    expect(slim.body.data.staff.items[0]).not.toHaveProperty('rows');
+    expect(slim.body.data.teams.items[0]).not.toHaveProperty('rows');
+    expect(slim.body.data.staff.items[0].rowCount).toBe(2);
+
+    const detail = await request(app)
+      .get('/api/v4/reporting/detail')
+      .set(sessionHeaders('session-manager'))
+      .query({ ...query, scope: 'staff', key: 'lan' });
+    expect(detail.status).toBe(200);
+    expect(detail.body.data).toEqual({ range: query, scope: 'staff', key: 'lan', rows: full.body.data.staff.items[0].rows });
+
+    const unknown = await request(app)
+      .get('/api/v4/reporting/detail')
+      .set(sessionHeaders('session-manager'))
+      .query({ ...query, scope: 'team', key: 'nobody' });
+    expect(unknown.body.data.rows).toEqual([]);
+
+    const bad = await request(app)
+      .get('/api/v4/reporting/detail')
+      .set(sessionHeaders('session-manager'))
+      .query({ ...query, scope: 'x', key: 'lan' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.code).toBe('invalid_scope');
   });
 
   it('supports ruleId overrides for reporting reads and returns normalized adjustment metadata', async () => {

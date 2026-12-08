@@ -105,3 +105,10 @@ Root causes found in the code (requirements.md S1 to S14):
 - Verify: vitest reportingTrend 8 + reportingViewExtras 6 + reportingReadModels (unchanged) = 19/19 PASS (red first: modules missing); typecheck:server-v4 clean; pnpm lint 0 errors (26 baseline warnings). All rows of design 3.3 and 3.4 matched on the first run, no table was edited.
 - Decisions: normalizeRoster is duplicated (4 lines) inside reportingTrend.js instead of exporting it, to keep the edit of reportingReadModels.js to the two exports named in the task.
 - Left open: nothing
+
+## A4 - cng-uewx.4 - 2026-12-08
+
+- Done: ReportingService.getView now returns trend.series of six months, summary.previous, summary.daily, licensedDecls and per-item daily/rowCount/adjustmentMetrics, and drops rows with rows=false; new getDetail + GET /api/v4/reporting/detail (public viewer allowed, 400 invalid_scope); controller schema accepts rows=0.
+- Verify: red first (6 failing), then vitest tests/server-v4 filtered to reporting/publicViewer: 31 files / 97 tests PASS; typecheck:server-v4 clean; lint:server-v4 and pnpm lint 0 errors.
+- Decisions: Two existing exact-match assertions (runtimeRoutes 'builds the unified reporting view...' and reportingService 'ruleId' view test) were updated ONLY for the contract change the design mandates (trend.series is now six months; new keys daily, previous, licensedDecls, per-item extras); every value that existed before is asserted unchanged. When query.to is empty the trend uses summary.range.to, else series is [].
+- Left open: nothing

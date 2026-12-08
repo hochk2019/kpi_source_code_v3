@@ -1,10 +1,10 @@
 ## Handoff report-page-upgrade (dang chay)
 
-- Done: A3 (cng-uewx.3) reportingTrend.js (buildReportingTrend), reportingViewExtras.js (attachViewExtras, buildPreviousSummary, stripDetailRows, pickDetailRows) with .d.ts; exported groupRowsByMonth and createMonthlyRange; index.js/index.d.ts; tests/helpers/reportFixtures.js.
-- Verify: vitest reportingTrend 8 + reportingViewExtras 6 + reportingReadModels (unchanged) = 19/19 PASS (red first: modules missing); typecheck:server-v4 clean; pnpm lint 0 errors (26 baseline warnings). All rows of design 3.3 and 3.4 matched on the first run, no table was edited.
+- Done: A4 (cng-uewx.4) ReportingService.getView now returns trend.series of six months, summary.previous, summary.daily, licensedDecls and per-item daily/rowCount/adjustmentMetrics, and drops rows with rows=false; new getDetail + GET /api/v4/reporting/detail (public viewer allowed, 400 invalid_scope); controller schema accepts rows=0.
+- Verify: red first (6 failing), then vitest tests/server-v4 filtered to reporting/publicViewer: 31 files / 97 tests PASS; typecheck:server-v4 clean; lint:server-v4 and pnpm lint 0 errors.
 - Risk: thap
-- Decision: normalizeRoster is duplicated (4 lines) inside reportingTrend.js instead of exporting it, to keep the edit of reportingReadModels.js to the two exports named in the task.
-- Next: A4 service, controller, route.
+- Decision: Two existing exact-match assertions (runtimeRoutes 'builds the unified reporting view...' and reportingService 'ruleId' view test) were updated ONLY for the contract change the design mandates (trend.series is now six months; new keys daily, previous, licensedDecls, per-item extras); every value that existed before is asserted unchanged. When query.to is empty the trend uses summary.range.to, else series is [].
+- Next: A5 API client.
 
 ## Handoff 2026-12-08 (dem) — Spec report-page-upgrade DA DUOC LAN DUYET (ban xem truoc 3)
 
