@@ -1,3 +1,11 @@
+## Handoff 2026-12-08 — C1 xong, con C2
+
+- Done: C1 nghiem thu API — .cutover/accept-team-roster-manager-api.mjs PASS 2 lan lien tiep 29/29 (correction admin-only, management_exists, countOnly team kpi 0 nhung decls van dem 1, cleanup counts bang nhau). Bead cng-l10g.9 da dong.
+- Verify: chay tay node .cutover/accept-team-roster-manager-api.mjs hai lan, ca hai PASS; counts 6 bang truoc=sau (teams 4, members 22, memberships 23).
+- Risk: script accept dung full_name thay vi name cho team_members (schema that); declaration bi loai trung neu trung 11 so dau; team id trong bang teams la uuid con roster la legacy-id — cleanup phai theo ten.
+- Decision: chua quyet edge-case countOnly quan ly 0 to khai (bead P2 rieng, da mo).
+- Next: C2 — gates day du, dong epic, bao cao Lan.
+
 ## Handoff 2026-12-08 (spec team-roster-manager-dates — A1-B5 xong, sang C1)
 
 - Done: B5 nhom quan ly tren trang To doi (design 5.1). Bang ghim nhom quan ly dau + badge + cau "Chi dem so to, khong tinh diem" + o diem "—"; strip To/Nhan vien khong dem nhom quan ly, co muc Quan ly rieng; dialog tao to co radio loai (1 nhom quan ly duy nhat); move dialog hau to "(quan ly)"; server zod nhan kind tren createTeam. Commit dfd098d. Bead cng-l10g.8 dong.

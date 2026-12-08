@@ -145,7 +145,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
 
 ## Group C: acceptance
 
-- [ ] **C1 API acceptance on the test stack** (R8.3). Difficulty MEDIUM. Depends on all above.
+- [x] **C1 API acceptance on the test stack** (R8.3). Difficulty MEDIUM. Depends on all above.
   - Files: `.cutover/accept-team-roster-manager-api.mjs` (new).
   - Steps: design section 6, twice in a row.
   - Verify: `node .cutover/accept-team-roster-manager-api.mjs` (through PowerShell) prints PASS
