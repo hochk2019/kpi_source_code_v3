@@ -270,7 +270,7 @@ Verify: the four test files; `pnpm lint`; `pnpm run typecheck:frontend`.
 Difficulty: medium. Two Y axes in Recharts: `yAxisId="left"` on the bar, `yAxisId="right"` with
 `orientation="right"` on both lines.
 
-### [ ] C2 Leading staff that fills its cell, team panel with two donuts (R3.4, R3.5)
+### [x] C2 Leading staff that fills its cell, team panel with two donuts (R3.4, R3.5)
 
 Files: `overview/TeamKpiPanel.jsx` (split the modes into `overview/teamModes/*.jsx` if the file
 would pass 400 lines), new `overview/teamShareModel.js`, `overview/rankModel.js`,

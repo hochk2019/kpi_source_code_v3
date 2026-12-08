@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { PanelTitle } from "@/components/reporting/shared/PanelTitle.jsx";
+import { TeamLegend, TeamTrendChart } from "@/components/reporting/overview/TeamTrendChart.jsx";
 import { ReportTooltip } from "@/components/reporting/shared/ReportTooltip.jsx";
 import { SegmentedControl } from "@/components/reporting/shared/SegmentedControl.jsx";
 import {
@@ -16,7 +17,6 @@ const TABLE_TOGGLE_CLASS =
 const SECTION_CLASS =
   "rounded-[var(--ds-radius-lg,10px)] border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] p-4";
 const AXIS_TICK = { fontSize: 12, fill: "var(--ds-text-muted)" };
-const TEAM_COLOR_COUNT = 5;
 
 function useReducedMotion() {
   const [reduced, setReduced] = useState(() =>
@@ -35,8 +35,6 @@ function useReducedMotion() {
 
   return reduced;
 }
-
-const teamColor = (colorIndex) => `var(--ds-chart-${(colorIndex % TEAM_COLOR_COUNT) + 1})`;
 
 function LegendItem({ swatch, label }) {
   return (
@@ -62,26 +60,6 @@ function AllLegend() {
         swatch={<span aria-hidden="true" className="inline-block h-0 w-4 border-t-2 border-dashed border-[color:var(--ds-text-muted)]" />}
         label="Điểm KPI cùng kỳ năm trước"
       />
-    </div>
-  );
-}
-
-function TeamLegend({ teams }) {
-  return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[color:var(--ds-text-secondary)]">
-      {teams.map((team) => (
-        <LegendItem
-          key={team.key}
-          swatch={
-            <span
-              aria-hidden="true"
-              className="inline-block h-0.5 w-4"
-              style={{ background: teamColor(team.colorIndex) }}
-            />
-          }
-          label={team.name}
-        />
-      ))}
     </div>
   );
 }
@@ -203,8 +181,10 @@ export function TrendChart({ data = [] }) {
       ) : (
         <>
           <div className="mt-4 h-64 w-full" role="img" aria-label={ariaLabel}>
+            {mode === "team" ? (
+              <TeamTrendChart teamSeries={teamSeries} animationActive={animationActive} />
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
-              {mode === "all" ? (
                 <ComposedChart data={rows} margin={{ top: 10, right: 12, left: 0, bottom: 0 }} accessibilityLayer>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--ds-border-subtle)" />
                   <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} tick={AXIS_TICK} />
@@ -252,43 +232,8 @@ export function TrendChart({ data = [] }) {
                     animationDuration={300}
                   />
                 </ComposedChart>
-              ) : (
-                <ComposedChart data={teamSeries.rows} margin={{ top: 10, right: 12, left: 0, bottom: 0 }} accessibilityLayer>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--ds-border-subtle)" />
-                  <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} tick={AXIS_TICK} />
-                  <YAxis tickLine={false} axisLine={false} tick={AXIS_TICK} width={48} />
-                  <Tooltip
-                    cursor={{ stroke: "var(--ds-border-strong)" }}
-                    content={
-                      <ReportTooltip
-                        buildContent={(row) => ({
-                          title: `Tháng ${row?.period || ""}`,
-                          lines: teamSeries.teams
-                            .filter((team) => row?.[team.key] !== null && row?.[team.key] !== undefined)
-                            .map((team) => ({ key: team.key, text: `${team.name}: ${formatTrendValue(row[team.key], "kpi")}` })),
-                        })}
-                      />
-                    }
-                  />
-                  {teamSeries.teams.map((team) => (
-                    <Line
-                      key={team.key}
-                      type="monotone"
-                      dataKey={team.key}
-                      name={team.name}
-                      stroke={teamColor(team.colorIndex)}
-                      strokeWidth={2}
-                      strokeDasharray={team.colorIndex >= TEAM_COLOR_COUNT ? "5 4" : undefined}
-                      dot={{ r: 3, fill: teamColor(team.colorIndex), strokeWidth: 0 }}
-                      activeDot={{ r: 5 }}
-                      connectNulls={false}
-                      isAnimationActive={animationActive}
-                      animationDuration={300}
-                    />
-                  ))}
-                </ComposedChart>
-              )}
             </ResponsiveContainer>
+            )}
           </div>
           {mode === "all" ? <AllLegend /> : <TeamLegend teams={teamSeries.teams} />}
         </>

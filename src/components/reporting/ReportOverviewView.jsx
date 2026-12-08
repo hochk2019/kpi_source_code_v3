@@ -34,9 +34,9 @@ export function ReportOverviewView({
   to = "",
   topStaffMetric = "kpi",
   onTopStaffMetricChange,
-  topStaffVisibleCount = 5,
+  topStaffVisibleCount = "auto",
   onTopStaffVisibleCountChange,
-  teamPanelView = "rank",
+  teamPanelView = "share",
   onTeamPanelViewChange,
   onSelectStaff,
   onSelectTeam,
@@ -76,9 +76,12 @@ export function ReportOverviewView({
   const totalDecls = insights.importCount + insights.exportCount;
   const companyCaption = formatCompanyCaption(from, to);
 
-  const ROW = "grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]";
-  const LEFT = "min-w-0 xl:col-start-1";
-  const RIGHT = "min-w-0 xl:col-start-2";
+  const ROW = "grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]";
+  const LEFT = "min-w-0 lg:col-start-1";
+  const RIGHT = "min-w-0 lg:col-start-2";
+  // "Nhân viên dẫn đầu" cao đúng bằng ô bên cạnh: từ 1024px ô này là mốc tọa độ và giãn theo hàng lưới,
+  // panel bên trong nằm tuyệt đối (design 6.2), nên nó không bao giờ làm hàng cao thêm.
+  const RIGHT_FILL = `${RIGHT} lg:relative lg:self-stretch`;
 
   return (
     <section data-testid="report-view-overview" aria-label="Tổng quan KPI" className="space-y-4">
@@ -88,9 +91,11 @@ export function ReportOverviewView({
         <div className={LEFT}>
           <TrendChart data={report?.trend?.series || []} />
         </div>
-        <div className={RIGHT}>
+        <div className={RIGHT_FILL}>
           <LeadingStaffPanel
             staffList={report?.staff?.list || []}
+            previousStaff={report?.previous?.staff ?? null}
+            onViewAll={onSwitchView ? () => onSwitchView("staff") : undefined}
             metric={topStaffMetric}
             onMetricChange={onTopStaffMetricChange}
             count={topStaffVisibleCount}
@@ -104,6 +109,8 @@ export function ReportOverviewView({
         <div className={LEFT}>
           <TeamKpiPanel
             teamList={report?.teams?.list || []}
+            trendSeries={report?.trend?.series || []}
+            previousTeams={report?.previous?.teams ?? null}
             onSelectTeam={onSelectTeam}
             viewMode={teamPanelView}
             onViewModeChange={onTeamPanelViewChange}

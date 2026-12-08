@@ -9,11 +9,12 @@ import {
 
 const METRIC_SORT_KEYS = ["kpi", "decls", "licenses"];
 
-// Spec ui-refresh-2026 task 2.4: bảng Nhân viên dẫn đầu chỉ còn 5/10/20/Tất cả,
-// mặc định 5. Giá trị cũ ("auto", 7/8/9/12/15) trong storage được migrate về 5.
+// Spec report-page-upgrade 6.2 (L9): bảng Nhân viên dẫn đầu có Tự động ("auto", mặc định),
+// 5, 10, 20 và Tất cả. Giá trị lạ trong storage (7/8/9/12/15, chữ khác) quay về "auto".
 const TOP_STAFF_VISIBLE_COUNT_OPTIONS = [5, 10, 20];
 const TOP_STAFF_VISIBLE_COUNT_SET = new Set(TOP_STAFF_VISIBLE_COUNT_OPTIONS);
-const DEFAULT_TOP_STAFF_VISIBLE_COUNT = 5;
+const DEFAULT_TOP_STAFF_VISIBLE_COUNT = "auto";
+const TEAM_PANEL_VIEWS = new Set(["share", "rank", "trend", "prev"]);
 
 // Spec ui-refresh-2026 task 2.5: bảng doanh nghiệp nhiều tờ khai nhất chọn 5/10/20,
 // mặc định 5. Giá trị lạ trong storage quay về 5.
@@ -75,12 +76,13 @@ export function sanitizeTopStaffMetric(value) {
 }
 
 /**
- * Sanitizes team panel view mode (slice 2.4b): ranked list vs share donut
+ * Sanitizes team panel view mode (report-page-upgrade 6.2): share donuts (default), ranked list,
+ * six-month team lines, bars against the previous period
  * @param {string} value - Input value
- * @returns {string} Valid view mode (rank | share)
+ * @returns {string} Valid view mode (share | rank | trend | prev)
  */
 export function sanitizeTeamPanelView(value) {
-  return value === "share" ? "share" : "rank";
+  return TEAM_PANEL_VIEWS.has(value) ? value : "share";
 }
 
 /**
@@ -100,11 +102,11 @@ export function sanitizeCompanyCount(value) {
 /**
  * Sanitizes visible count for top staff display
  * @param {string|number} value - Input value
- * @returns {number|string} Valid count or "auto"
+ * @returns {number|string} Valid count, "all" or "auto" (default)
  */
 export function sanitizeTopStaffVisibleCount(value) {
-  if (value === "all") {
-    return "all";
+  if (value === "all" || value === "auto") {
+    return value;
   }
 
   const num = Number(value);

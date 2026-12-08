@@ -135,89 +135,225 @@ describe("LeadingStaffPanel", () => {
   });
 });
 
+describe("LeadingStaffPanel — report-page-upgrade C2 (design 6.2)", () => {
+  const props = { staffList, metric: "kpi", onMetricChange: vi.fn(), onCountChange: vi.fn(), onSelectStaff: vi.fn() };
+
+  it("select 'Số nhân viên hiển thị' có đúng năm lựa chọn", () => {
+    render(<LeadingStaffPanel {...props} count="auto" />);
+    const select = screen.getByRole("combobox", { name: "Số nhân viên hiển thị" });
+    expect(Array.from(select.options).map((option) => [option.value, option.textContent])).toEqual([
+      ["auto", "Tự động"],
+      ["5", "5 người"],
+      ["10", "10 người"],
+      ["20", "20 người"],
+      ["all", "Tất cả"],
+    ]);
+    expect(select.value).toBe("auto");
+  });
+
+  it("chọn Tự động gọi onCountChange('auto'); chọn 10 gọi với số 10", () => {
+    const onCountChange = vi.fn();
+    render(<LeadingStaffPanel {...props} count={5} onCountChange={onCountChange} />);
+    const select = screen.getByRole("combobox", { name: "Số nhân viên hiển thị" });
+    fireEvent.change(select, { target: { value: "auto" } });
+    expect(onCountChange).toHaveBeenLastCalledWith("auto");
+    fireEvent.change(select, { target: { value: "10" } });
+    expect(onCountChange).toHaveBeenLastCalledWith(10);
+  });
+
+  it("chế độ Tự động: danh sách gọn, dòng nào cũng cao 32px (h-8) và tối đa 30 dòng", () => {
+    const many = Array.from({ length: 40 }, (_, index) => ({
+      key: `s${index}`, name: `NV ${index}`, teamLabel: "T", stats: { kpi: 100 - index, decls: index }, companies: [],
+    }));
+    render(<LeadingStaffPanel {...props} staffList={many} count="auto" />);
+    expect(screen.getAllByTestId("ranked-row-name")).toHaveLength(30);
+    expect(screen.getByTestId("leading-staff-list").getAttribute("data-mode")).toBe("auto");
+    for (const row of screen.getAllByRole("listitem")) {
+      expect(row.className).toContain("h-8");
+    }
+  });
+
+  it("số cố định: danh sách cuộn trong ô, không bó hẹp 32px", () => {
+    render(<LeadingStaffPanel {...props} count={10} />);
+    const list = screen.getByTestId("leading-staff-list");
+    expect(list.getAttribute("data-mode")).toBe("fixed");
+    expect(list.className).toContain("overflow-y-auto");
+  });
+
+  it("đường dẫn dưới danh sách nêu tổng số nhân viên và gọi onViewAll", () => {
+    const onViewAll = vi.fn();
+    render(<LeadingStaffPanel {...props} count="auto" onViewAll={onViewAll} />);
+    fireEvent.click(screen.getByRole("button", { name: "Xem tất cả 3 nhân viên" }));
+    expect(onViewAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("mỗi dòng có mũi tên lên/xuống hạng khi xếp theo điểm KPI và có dữ liệu kỳ trước", () => {
+    render(
+      <LeadingStaffPanel
+        {...props}
+        count={5}
+        previousStaff={[{ key: "a", rank: 3 }, { key: "b", rank: 2 }, { key: "c", rank: 1 }]}
+      />,
+    );
+    expect(screen.getByLabelText("Lên 2 hạng")).toBeTruthy();
+    expect(screen.getByLabelText("Giữ hạng")).toBeTruthy();
+    expect(screen.getByLabelText("Xuống 2 hạng")).toBeTruthy();
+  });
+
+  it("xếp theo tờ khai thì không hiện mũi tên (hạng kỳ trước là hạng theo điểm)", () => {
+    render(<LeadingStaffPanel {...props} metric="decls" count={5} previousStaff={[{ key: "b", rank: 3 }]} />);
+    expect(screen.queryByLabelText(/^(Lên|Xuống|Giữ)/)).toBeNull();
+  });
+});
+
 const teamList = [
   { key: "team x", name: "Team X", stats: { kpi: 40, decls: 14 }, members: [{}, {}] },
   { key: "team y", name: "Team Y", stats: { kpi: 30, decls: 2 }, members: [{}] },
 ];
 
-describe("TeamKpiPanel", () => {
+describe("TeamKpiPanel — chế độ Xếp hạng", () => {
   it("xếp team theo KPI giảm dần", () => {
-    render(<TeamKpiPanel teamList={teamList} onSelectTeam={vi.fn()} />);
+    render(<TeamKpiPanel teamList={teamList} onSelectTeam={vi.fn()} viewMode="rank" />);
     const names = screen.getAllByTestId("ranked-row-name").map((el) => el.textContent);
     expect(names).toEqual(["Team X", "Team Y"]);
   });
 
   it("tooltip có điểm KPI, tỷ trọng, tờ khai, số nhân viên", () => {
-    render(<TeamKpiPanel teamList={teamList} onSelectTeam={vi.fn()} />);
+    render(<TeamKpiPanel teamList={teamList} onSelectTeam={vi.fn()} viewMode="rank" />);
     expect(screen.getByText(/57,1%/)).toBeTruthy();
     expect(screen.getByText(/2 nhân viên/)).toBeTruthy();
   });
 
   it("click row gọi onSelectTeam với team đó", () => {
     const onSelectTeam = vi.fn();
-    render(<TeamKpiPanel teamList={teamList} onSelectTeam={onSelectTeam} />);
+    render(<TeamKpiPanel teamList={teamList} onSelectTeam={onSelectTeam} viewMode="rank" />);
     fireEvent.click(screen.getAllByTestId("ranked-row-name").find((el) => el.textContent === "Team X").closest("button"));
     expect(onSelectTeam.mock.calls[0][0].key).toBe("team x");
   });
+});
 
-  it("mặc định viewMode rank: không có donut, có ranked rows", () => {
+describe("TeamKpiPanel — bốn chế độ (design 6.2)", () => {
+  it("mặc định mở ở Tỷ trọng: hai vòng tròn, không có danh sách xếp hạng", () => {
     render(<TeamKpiPanel teamList={teamList} onSelectTeam={vi.fn()} />);
-    expect(screen.queryByTestId("team-share-donut")).toBeNull();
-    expect(screen.getAllByTestId("ranked-row-name").length).toBe(2);
+    expect(screen.getByTestId("team-share-donut-kpi")).toBeTruthy();
+    expect(screen.getByTestId("team-share-donut-decls")).toBeTruthy();
+    expect(screen.queryAllByTestId("ranked-row-name")).toHaveLength(0);
   });
 
-  it("bấm nút Tỷ trọng gọi onViewModeChange với share", () => {
+  it("bốn nút theo đúng thứ tự và chữ", () => {
+    render(<TeamKpiPanel teamList={teamList} />);
+    const group = screen.getByRole("group", { name: "Kiểu hiển thị" });
+    expect(Array.from(group.querySelectorAll("button")).map((button) => button.textContent)).toEqual([
+      "Tỷ trọng",
+      "Xếp hạng",
+      "Xu hướng",
+      "So kỳ trước",
+    ]);
+  });
+
+  it("bấm từng nút gọi onViewModeChange với đúng chế độ", () => {
     const onViewModeChange = vi.fn();
-    render(<TeamKpiPanel teamList={teamList} onSelectTeam={vi.fn()} viewMode="rank" onViewModeChange={onViewModeChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Tỷ trọng" }));
-    expect(onViewModeChange).toHaveBeenCalledWith("share");
+    render(<TeamKpiPanel teamList={teamList} viewMode="share" onViewModeChange={onViewModeChange} />);
+    for (const [label, mode] of [["Xếp hạng", "rank"], ["Xu hướng", "trend"], ["So kỳ trước", "prev"]]) {
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      expect(onViewModeChange).toHaveBeenLastCalledWith(mode);
+    }
   });
 
-  it("viewMode share: hiển thị donut + legend với tỷ trọng, không có ranked rows", () => {
+  it("Tỷ trọng: tâm vòng ghi tổng điểm 70,0 và tổng tờ khai 16, bảng chú giải đủ năm cột", () => {
     render(<TeamKpiPanel teamList={teamList} onSelectTeam={vi.fn()} viewMode="share" />);
-    expect(screen.getByTestId("team-share-donut")).toBeTruthy();
-    expect(screen.queryAllByTestId("ranked-row-name").length).toBe(0);
+    expect(screen.getByText("70,0")).toBeTruthy();
+    expect(screen.getByText("16")).toBeTruthy();
+    expect(screen.getByText("Tổng điểm")).toBeTruthy();
+    expect(screen.getByText("Tổng tờ khai")).toBeTruthy();
+    const heads = screen.getAllByRole("columnheader").map((cell) => cell.textContent);
+    expect(heads).toEqual(["Tổ đội", "Điểm KPI", "Tỷ trọng", "Tờ khai", "Tỷ trọng"]);
     const legendNames = screen.getAllByTestId("team-share-legend-name").map((el) => el.textContent);
     expect(legendNames).toEqual(["Team X", "Team Y"]);
     expect(screen.getByText("57,1%")).toBeTruthy();
     expect(screen.getByText("42,9%")).toBeTruthy();
+    expect(screen.getByText("87,5%")).toBeTruthy();
+    expect(screen.getByText("12,5%")).toBeTruthy();
   });
 
-  it("viewMode share: click legend row gọi onSelectTeam với team đó", () => {
+  it("Tỷ trọng: bấm dòng chú giải gọi onSelectTeam với team đó", () => {
     const onSelectTeam = vi.fn();
     render(<TeamKpiPanel teamList={teamList} onSelectTeam={onSelectTeam} viewMode="share" />);
     fireEvent.click(screen.getAllByTestId("team-share-legend-name").find((el) => el.textContent === "Team Y").closest("button"));
     expect(onSelectTeam.mock.calls[0][0].key).toBe("team y");
   });
 
-  it("viewMode share: tổng KPI = 0 hiển thị trạng thái trống", () => {
-    const zeroTeams = [
-      { key: "team x", name: "Team X", stats: { kpi: 0, decls: 3 }, members: [] },
-    ];
-    render(<TeamKpiPanel teamList={zeroTeams} onSelectTeam={vi.fn()} viewMode="share" />);
-    expect(screen.queryByTestId("team-share-donut")).toBeNull();
+  it("Tỷ trọng: tổng điểm và tổng tờ khai bằng 0 thì hiện trạng thái trống", () => {
+    const zero = [{ key: "team x", name: "Team X", stats: { kpi: 0, decls: 0 }, members: [] }];
+    render(<TeamKpiPanel teamList={zero} viewMode="share" />);
+    expect(screen.queryByTestId("team-share-donut-kpi")).toBeNull();
     expect(screen.getByText(/Chưa có điểm KPI/)).toBeTruthy();
+  });
+
+  it("rê chuột vào dòng chú giải: tổ đó đậm đủ ở cả hai vòng, tổ khác còn 0,3", () => {
+    render(<TeamKpiPanel teamList={teamList} viewMode="share" />);
+    fireEvent.mouseEnter(screen.getByTestId("team-share-row-team x"));
+    expect(screen.getByTestId("donut-kpi-seg-team x").style.opacity).toBe("1");
+    expect(screen.getByTestId("donut-decls-seg-team x").style.opacity).toBe("1");
+    expect(screen.getByTestId("donut-kpi-seg-team y").style.opacity).toBe("0.3");
+    expect(screen.getByTestId("donut-decls-seg-team y").style.opacity).toBe("0.3");
+    fireEvent.mouseLeave(screen.getByTestId("team-share-row-team x"));
+    expect(screen.getByTestId("donut-kpi-seg-team y").style.opacity).toBe("1");
+  });
+
+  it("rê chuột vào một đoạn vòng hiện tooltip có tổ, chỉ số và tỷ trọng", () => {
+    render(<TeamKpiPanel teamList={teamList} viewMode="share" />);
+    fireEvent.mouseEnter(screen.getByTestId("donut-decls-seg-team y"));
+    expect(screen.getByText("Tờ khai: 2")).toBeTruthy();
+    expect(screen.getAllByText("Tỷ trọng: 12,5%").length).toBeGreaterThan(0);
+  });
+
+  it("Xu hướng: có biểu đồ và chú giải tên tổ; không có dữ liệu thì có chữ trống", () => {
+    const series = [
+      { period: "10/2026", teams: [{ key: "team x", name: "Team X", kpi: 10, decls: 3 }] },
+      { period: "11/2026", teams: [{ key: "team x", name: "Team X", kpi: 40, decls: 14 }] },
+    ];
+    const { rerender } = render(<TeamKpiPanel teamList={teamList} trendSeries={series} viewMode="trend" />);
+    expect(screen.getByRole("img", { name: /6 tháng/ })).toBeTruthy();
+    expect(screen.getByText("Team X")).toBeTruthy();
+    rerender(<TeamKpiPanel teamList={teamList} trendSeries={[]} viewMode="trend" />);
+    expect(screen.getByText(/Chưa có dữ liệu xu hướng/)).toBeTruthy();
+  });
+
+  it("So kỳ trước: có biểu đồ với chú giải Kỳ này, Kỳ trước; thiếu kỳ trước thì có chữ báo", () => {
+    const previousTeams = [{ key: "team x", name: "Team X", kpi: 30, decls: 10 }];
+    const { rerender } = render(<TeamKpiPanel teamList={teamList} previousTeams={previousTeams} viewMode="prev" />);
+    expect(screen.getByRole("img", { name: /kỳ này so với kỳ trước/ })).toBeTruthy();
+    expect(screen.getByText("Kỳ này")).toBeTruthy();
+    expect(screen.getByText("Kỳ trước")).toBeTruthy();
+    rerender(<TeamKpiPanel teamList={teamList} previousTeams={null} viewMode="prev" />);
+    expect(screen.getByText("Chưa có số liệu kỳ trước")).toBeTruthy();
   });
 });
 
-describe("TeamKpiPanel với countOnly (spec team-roster-manager-dates 4.2)", () => {
+describe("TeamKpiPanel với countOnly (spec team-roster-manager-dates 4.2, report-page-upgrade D10)", () => {
   const teamListWithManager = [
     { key: "team x", name: "Team X", stats: { kpi: 40, decls: 14 }, members: [{}, {}] },
     { key: "team ql", name: "Ban quản lý", countOnly: true, stats: { kpi: 999, decls: 30 }, members: [{}] },
     { key: "team y", name: "Team Y", stats: { kpi: 30, decls: 2 }, members: [{}] },
   ];
 
-  it("tổ countOnly không được xếp hạng", () => {
-    render(<TeamKpiPanel teamList={teamListWithManager} onSelectTeam={vi.fn()} />);
+  it("Xếp hạng không có tổ countOnly, dưới khối có một dòng nêu tên và số tờ", () => {
+    render(<TeamKpiPanel teamList={teamListWithManager} onSelectTeam={vi.fn()} viewMode="rank" />);
     const names = screen.getAllByTestId("ranked-row-name").map((el) => el.textContent);
     expect(names).toEqual(["Team X", "Team Y"]);
+    expect(screen.getByText("Ban quản lý: 30 tờ khai, chỉ đếm số tờ, không tính điểm.")).toBeTruthy();
   });
 
-  it("tổng điểm và donut không tính tổ countOnly", () => {
+  it("Tỷ trọng: tổng điểm không tính tổ countOnly nhưng tổng tờ khai có (khớp dải số), kèm nhãn Quản lý", () => {
     render(<TeamKpiPanel teamList={teamListWithManager} onSelectTeam={vi.fn()} viewMode="share" />);
-    const legendNames = screen.getAllByTestId("team-share-legend-name").map((el) => el.textContent);
-    expect(legendNames).not.toContain("Ban quản lý");
-    // Tổng điểm ở giữa donut: 40 + 30 = 70 (không gồm 999 của tổ quản lý)
     expect(screen.getByText("70,0")).toBeTruthy();
+    expect(screen.getByText("46")).toBeTruthy();
+    const legendNames = screen.getAllByTestId("team-share-legend-name").map((el) => el.textContent);
+    expect(legendNames).toContain("Ban quản lý");
+    expect(screen.getByText("Quản lý")).toBeTruthy();
+    expect(screen.queryByTestId("donut-kpi-seg-team ql")).toBeNull();
+    expect(screen.getByTestId("donut-decls-seg-team ql")).toBeTruthy();
+    expect(screen.queryByText("Ban quản lý: 30 tờ khai, chỉ đếm số tờ, không tính điểm.")).toBeNull();
   });
 });

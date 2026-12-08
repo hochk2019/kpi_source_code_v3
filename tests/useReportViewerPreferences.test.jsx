@@ -179,40 +179,60 @@ describe("useReportViewerPreferences", () => {
     ).toMatchObject({
       quickRange: "all_time",
       scope: "staff",
-      topStaffVisibleCount: 5,
+      topStaffVisibleCount: "auto",
     });
   });
 
-  it("sanitizeTopStaffVisibleCount: chấp nhận 5/10/20/all, giá trị lạ (auto cũ, số khác) về mặc định 5", () => {
+  it("sanitizeTopStaffVisibleCount: chấp nhận auto/5/10/20/all, giá trị lạ về mặc định auto (report-page-upgrade C2)", () => {
     expect(sanitizeTopStaffVisibleCount("all")).toBe("all");
+    expect(sanitizeTopStaffVisibleCount("auto")).toBe("auto");
     expect(sanitizeTopStaffVisibleCount(5)).toBe(5);
     expect(sanitizeTopStaffVisibleCount("10")).toBe(10);
     expect(sanitizeTopStaffVisibleCount(20)).toBe(20);
-    expect(sanitizeTopStaffVisibleCount("auto")).toBe(5);
-    expect(sanitizeTopStaffVisibleCount(12)).toBe(5);
-    expect(sanitizeTopStaffVisibleCount(undefined)).toBe(5);
+    expect(sanitizeTopStaffVisibleCount(12)).toBe("auto");
+    expect(sanitizeTopStaffVisibleCount(undefined)).toBe("auto");
   });
 
-  it("teamPanelView: mặc định rank, đọc share đã lưu, giá trị lạ về rank, đổi thì persist", async () => {
+  it("topStaffVisibleCount: người chưa lưu lựa chọn thấy auto, giá trị 10 đã lưu được giữ", () => {
     const first = renderHook(() => useReportViewerPreferences());
-    expect(first.result.current.teamPanelView).toBe("rank");
+    expect(first.result.current.topStaffVisibleCount).toBe("auto");
     first.unmount();
 
-    window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ teamPanelView: "share" }));
+    window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ topStaffVisibleCount: 10 }));
     const second = renderHook(() => useReportViewerPreferences());
-    expect(second.result.current.teamPanelView).toBe("share");
+    expect(second.result.current.topStaffVisibleCount).toBe(10);
+    second.unmount();
+  });
+
+  it("sanitizeTeamPanelView: bốn chế độ, giá trị lạ về share", async () => {
+    const { sanitizeTeamPanelView } = await import("../src/components/reporting/useReportViewerPreferences.js");
+    for (const mode of ["share", "rank", "trend", "prev"]) {
+      expect(sanitizeTeamPanelView(mode)).toBe(mode);
+    }
+    expect(sanitizeTeamPanelView("pie")).toBe("share");
+    expect(sanitizeTeamPanelView(undefined)).toBe("share");
+  });
+
+  it("teamPanelView: mặc định share, đọc rank/trend/prev đã lưu, giá trị lạ về share, đổi thì persist", async () => {
+    const first = renderHook(() => useReportViewerPreferences());
+    expect(first.result.current.teamPanelView).toBe("share");
+    first.unmount();
+
+    window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ teamPanelView: "rank" }));
+    const second = renderHook(() => useReportViewerPreferences());
+    expect(second.result.current.teamPanelView).toBe("rank");
     second.unmount();
 
     window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ teamPanelView: "pie" }));
     const third = renderHook(() => useReportViewerPreferences());
-    expect(third.result.current.teamPanelView).toBe("rank");
+    expect(third.result.current.teamPanelView).toBe("share");
 
     act(() => {
-      third.result.current.setTeamPanelView("share");
+      third.result.current.setTeamPanelView("prev");
     });
     await waitFor(() => {
       const saved = JSON.parse(window.localStorage.getItem(REPORT_PREFS_STORAGE_KEY) || "{}");
-      expect(saved.teamPanelView).toBe("share");
+      expect(saved.teamPanelView).toBe("prev");
     });
     third.unmount();
   });

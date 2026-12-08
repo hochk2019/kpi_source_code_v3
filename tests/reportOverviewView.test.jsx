@@ -53,8 +53,8 @@ function buildReport() {
 }
 
 describe("ReportOverviewView — task 2.4 composition", () => {
-  it("render bảng nhân viên theo KPI mặc định: Bình trước An, và bảng tổ đội", () => {
-    render(<ReportOverviewView report={buildReport()} from="2026-01-01" to="2026-12-31" />);
+  it("render bảng nhân viên theo KPI mặc định: Bình trước An, và bảng tổ đội (chế độ Xếp hạng)", () => {
+    render(<ReportOverviewView report={buildReport()} from="2026-01-01" to="2026-12-31" teamPanelView="rank" />);
     const names = screen.getAllByTestId("ranked-row-name").map((el) => el.textContent);
     expect(names.indexOf("Bình")).toBeLessThan(names.indexOf("An"));
     expect(names).toContain("Team X");
@@ -74,7 +74,7 @@ describe("ReportOverviewView — task 2.4 composition", () => {
   it("click dòng tổ đội gọi onSelectTeam với team object", () => {
     const onSelectTeam = vi.fn();
     render(
-      <ReportOverviewView report={buildReport()} from="2026-01-01" to="2026-12-31" onSelectTeam={onSelectTeam} />,
+      <ReportOverviewView report={buildReport()} from="2026-01-01" to="2026-12-31" onSelectTeam={onSelectTeam} teamPanelView="rank" />,
     );
     fireEvent.click(screen.getAllByTestId("ranked-row-name").find((el) => el.textContent === "Team X").closest("button"));
     expect(onSelectTeam).toHaveBeenCalledTimes(1);
@@ -97,7 +97,7 @@ describe("ReportOverviewView — task 2.4 composition", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Tờ khai" }));
     expect(onTopStaffMetricChange).toHaveBeenCalledWith("decls");
-    fireEvent.change(screen.getByRole("combobox", { name: /số người hiển thị/i }), { target: { value: "all" } });
+    fireEvent.change(screen.getByRole("combobox", { name: /số nhân viên hiển thị/i }), { target: { value: "all" } });
     expect(onTopStaffVisibleCountChange).toHaveBeenCalledWith("all");
   });
 
@@ -275,7 +275,8 @@ describe("ReportOverviewView — report-page-upgrade C1 bố cục và chú thí
     render(<ReportOverviewView report={report} from="2026-11-01" to="2026-11-30" />);
     expect(screen.getByText("06/2026 đến 11/2026, không đổi theo kỳ đang chọn")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /xem dạng bảng/i }));
-    expect(screen.getAllByRole("row")).toHaveLength(7);
+    const trendTable = screen.getByRole("columnheader", { name: "Tháng" }).closest("table");
+    expect(trendTable.querySelectorAll("tr")).toHaveLength(7);
   });
 
   it("ô thứ năm của dải số là Tờ khai có giấy phép, không còn C/O", () => {
