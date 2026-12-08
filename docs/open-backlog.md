@@ -150,6 +150,7 @@ Rule:
 - explicitly marked deferred or removed in its source document
 
 Current open epics:
+- `cng-uewx` (P2, epic, OPEN - spec viet xong va Lan DA DUYET ban xem truoc 3 ngay 2026-12-08, chua thuc thi) - Spec `.kiro/specs/report-page-upgrade/`: nang cap toan dien trang Bao cao KPI - sua tuong phan tab va tooltip o nen toi / tuong phan cao, link Viec can xu ly toi dung bo loc, xu huong 6 thang dung nghia, o To khai co giay phep, 4 che do bieu do to doi, tab Theo doanh nghiep, Nhan dinh trong ky, bieu do cot khoi luong theo ngay, chi tiet to co thanh chuyen to, popup nhan vien lam lai, tai nhanh (1 lan goi, khong gui lap dong to khai), cac ban xuat Excel/CSV/PDF dong bo voi trang. 21 task A1-F1 + nghiem thu F2-F3. Bao gom cng-vz4r, cng-mtl8, cng-k5xz.
 - `cng-sr1` - Server Dependency Retirement Program
 - `cng-0jr` - Import Area Redesign (spec `.kiro/specs/import-area-redesign` xong muc 1-14; con follow-up `cng-0jr.7`, `cng-0jr.10`, `cng-0jr.11`)
 - `cng-itgs` - MST Assignment Periods (A1-A6 xong; tiep theo A7 checkpoint tren database test that)
@@ -159,6 +160,7 @@ Current open epics:
 - `cng-ubvz` (P2, epic, CLOSED 2026-12-08 - xong 15/15 task + nghiem thu doc lap E2/E3) - Spec `.kiro/specs/ecus-operator-attribution/`: doc may truyen/khai tam/nhap nhap va co nhap XML tu ECUS (chi doc), danh muc may tinh o tab "May tinh" cua trang Gan MST, danh sach to khai lech nguoi lam voi xu ly hang loat. Nghiem thu doc lap: parity luat-vs-view 15/16 (T15 lech da biet -> cng-ujs6), API 51/51 x 2 lan, trinh duyet 18/18, ECUS that chi-doc tren DB nhap (25 to MST 2300861878 ve dung Ha 14/Hanh 11, 0 sai); da sua 2 loi nho kem test hoi quy; go-live theo trinh tu trong bao cao (migration 022 chua ap o moi truong that).
 
 Current highest-priority ready items:
+- `cng-uewx` - spec report-page-upgrade: Lan da duyet (L1-L16); viec tiep theo la dan khoi lenh cua handoff-prompt cho model thuc thi
 - `cng-sr1.6` - server-entrypoint-retirement-and-delete (active wave to remove the temporary `@kpi/backend-shared/testing` quarantine and delete `server/`)
 - `cng-0jr.7` - ap dung migration 012 (declaration_events bo FK) o moi moi truong
 - `cng-9tac` - ap dung migration 013-015 (duong luu Diem KPI +/-, Quy tac KPI, Gan MST) o moi moi truong

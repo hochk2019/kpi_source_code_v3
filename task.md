@@ -1,3 +1,27 @@
+## Handoff 2026-12-08 (dem) — Spec report-page-upgrade DA DUOC LAN DUYET (ban xem truoc 3)
+
+- Done: Lan duyet ban 2 kem 2 chinh: thu tu Tong quan cuoi cung (L7) va ban xuat dong bo voi trang (L16). Khao sat 2 duong xuat (menu dau trang = trinh duyet; 4 nut Xuat Excel = may chu reportExport.js, lich gui bao cao dung chung). Cap nhat mockup (ban 3 + tab minh hoa ban xuat), requirements R11/D15/D16, design muc 6 + muc 18, tasks E2 viet lai + E3 moi + E4 don dep, handoff-prompt, progress.
+- Verify: mockup ban 3 trong trinh duyet that: thu tu khoi dung L7, moi tab chay, 0 loi script; pnpm bd:check OK.
+- Risk: chua code gi; spec chua commit (cho Lan bao). Task kho: A3, C2, D1, E1, E3 (file mau Excel 2.295 dong).
+- Decision: khong con quyet dinh mo; D9-D16 la mac dinh nguoi viet spec, Lan da xem va khong gat.
+- Next: Lan dan khoi lenh trong .kiro/specs/report-page-upgrade/handoff-prompt.md vao phien moi cua model thuc thi (21 task A1-F1). F2-F3 cho model manh.
+
+## Handoff 2026-12-08 (khuya) — Spec report-page-upgrade: ban xem truoc 2 theo gop y cua Lan
+
+- Done: Lan gop y ban xem truoc 1 -> chot L7-L15; viet lai mockup.html (ban 2) va cap nhat requirements, design (muc 1, 4, 5, 6, 8, 9, 10, 11, 12), tasks (C1, C2, C4, D1, D2, D3, F2), handoff-prompt, progress.
+- Verify: mockup ban 2 mo trong trinh duyet that, bam het nut: 0 loi script, khong cuon ngang; pnpm bd:check OK.
+- Risk: chua code gi; spec chua commit (cho Lan bao). Task kho cho model thuc thi: A3, C2 (khoi cao bang o ben canh bang CSS), D1 (thanh dinh), E1.
+- Decision: cho Lan duyet ban xem truoc 2; D9-D14 la de xuat cua nguoi viet spec, Lan co the gat (dac biet D9 mot quy uoc bieu do, D11 loc theo tinh trang, D13 khong chong ky truoc len bieu do ngay).
+- Next: Lan duyet -> dan khoi lenh trong handoff-prompt.md vao phien moi cua model thuc thi.
+
+## Handoff 2026-12-08 (toi) — Spec report-page-upgrade da viet, cho Lan duyet
+
+- Done: khao sat trang Bao cao KPI (doc code + do API he thu), Lan chot L1-L6; viet spec `.kiro/specs/report-page-upgrade/` (requirements, design, tasks 20 task A1-F1 + F2-F3, handoff-prompt, mockup.html, progress); epic `cng-uewx`.
+- Verify: mockup mo trong trinh duyet that: 6 tab, 4 che do to doi, lich nhiet, popup nhan vien, 3 giao dien, 0 loi script. So do truoc: /reporting/view thang 11 = 682,5 KB, 357 ms, trend chi 1 thang, dem lan 9 phieu diem vao to khai.
+- Risk: chua code gi; spec chua commit (cho Lan bao). A3 va E1 la task kho cho model thuc thi.
+- Decision: cho Lan duyet mockup; D1-D8 la mac dinh cua nguoi viet spec (requirements muc 2), Lan co the doi.
+- Next: Lan duyet -> dan khoi lenh trong handoff-prompt.md vao phien moi cua model thuc thi. Sau do moi quay lai 3.7, 3.8 cua ui-refresh-2026.
+
 ## Handoff 2026-12-08 (chieu) — Sua loi countOnly cng-5md3
 
 - Done: quan ly 0 to khai trong ky van countOnly (khong lot xep hang nhan vien) — resolve theo ngay cuoi ky qua resolveTeamMember; 4 test moi trong reportTeamTimeline.test.js (15/15 xanh), 178 test lien quan xanh.

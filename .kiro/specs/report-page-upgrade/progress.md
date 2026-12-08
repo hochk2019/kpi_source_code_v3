@@ -1,0 +1,86 @@
+# Progress: report page upgrade ("Báo cáo KPI")
+
+Epic bead: cng-uewx. Ledger of the run, newest entry at the bottom. After every task append:
+task id, bead id, commit hash, the last lines of each Verify command, decisions taken under
+rule 8 of tasks.md, and anything left open.
+
+## 2026-12-08 - survey and measurements (before the spec)
+
+Branch feat/system-redesign-2026 at commit 5539e87. Test stack: DB kpi-cutover-db, API 5001
+built from that commit, 389 declarations (09/2026: 5, 11/2026: 369, 12/2026: 14).
+
+Read-only probe of GET /api/v4/reporting/view as admin (probe deleted after use):
+
+| Period | HTTP | Time | Size | summary | staff | teams |
+|---|---|---|---|---|---|---|
+| 2026-11-01..2026-11-30 | 200 | 357 ms | 682.5 KB | 116.5 KB | 213.8 KB | 352.0 KB |
+| 2026-12-01..2026-12-31 | 200 | 104 ms | 72.4 KB | 18.3 KB | 32.5 KB | 21.3 KB |
+| 2026-01-01..2026-12-31 | 200 | 177 ms | 710.5 KB | 119.7 KB | 222.4 KB | 368.2 KB |
+
+Facts read from the answers:
+
+- November: summary decls 369, kpi 787, licenses 10, licenseCount 6, co 20, coLines 129.
+- November trend.series has ONE entry: period 11/2026, kpi 787, decls 378 (369 declarations
+  plus 9 approved adjustments). Year 2026: entries 09, 10, 11, 12 only.
+- Rows repeated: 378 in staff items and 378 in team items for November.
+- Staff item keys: key, name, teamNames, teamLabel, stats, rows, adjustmentSummary, companies.
+- Team item keys: key, name, stats, rows, members, memberNames, adjustmentSummary, companies.
+- Row keys: date, displayDate, so_tk, mst, cong_ty, loai_hinh, num_items, licenses, nhan_vien,
+  team, isExport, kpi, hasCO, coLineCount, coLabel, licenseCodes, licenseExcludedCodes,
+  licenseSourceCodes, licenseManualCount (adjustment rows also carry isAdjustment and adjustment).
+- summary also carries assignmentCounts { total, missingStaff, missingTeam } (all stored rows,
+  not the period) and companyInsights.
+- GET /api/v4/declarations/imports/alerts: summary { outstanding: 29, totalTracked: 29 }.
+
+Root causes found in the code (requirements.md S1 to S14):
+
+- Tabs: ReportViewTabs.jsx uses --ds-text-inverse on --ds-nav-active-bg.
+- Tooltip: overview/ChartTooltip.jsx inverts tokens; TeamMiniTrend uses the Recharts default.
+- Todo links: overview/todoRows.js targets focus ids nobody consumes.
+- Trend: packages/domain/src/reportingLegacyMath.js builds timelineByMonth from preparedRows
+  (rows inside the period, adjustments included).
+- Repeated calls: useReportViewerReadModel.js effect, up to 3 requests per run.
+
+## 2026-12-08 - spec written
+
+- Lan decided L1-L6 (requirements.md section 2) in chat on 2026-12-08 after the survey.
+- mockup.html checked in a real browser: six tabs render, four team modes, heat-map toggle,
+  staff dialog, three themes; no script error; no horizontal scroll at 747 px.
+- Spec waiting for Lan's approval of the mockup; no task started.
+
+## 2026-12-08 - second preview after Lan's review
+
+- Lan reviewed the first preview and decided L7-L15 (requirements.md section 2): new order of
+  the overview, period stated on every block, leading staff that fills its cell, per-day volume
+  as a column chart instead of the heat map, one combined trend chart, a second donut for
+  declarations, a quick filter per person, team detail that does not hide the other teams,
+  adjustable page size for companies.
+- Author defaults D9-D14 added: one chart encoding for the page (columns = declarations, line =
+  KPI points; the team and staff per-day charts follow it), declarations donut includes
+  count-only teams, state filters and previous/next in the staff dialog, team detail under the
+  table with a sticky switcher, no previous-period overlay on the per-day chart, page sizes
+  25/50/100/200.
+- mockup.html rewritten (second preview) and checked in a real browser: six tabs, four team
+  modes, both trend modes, both volume modes and metrics, leading-staff select (auto shows whole
+  rows only), team switcher (row click, name click, next, close, count-only team), staff dialog
+  with previous/next, companies footer; no script error, no horizontal scroll at 747 px.
+- design.md sections 1, 4, 5, 6, 6.2, 6.4, 8, 9, 10, 11, 12 and tasks C1, C2, C4, D1, D2, D3, F2
+  updated to match. Spec waiting for Lan's approval of the second preview; no task started.
+
+## 2026-12-08 - third preview, approved by Lan
+
+- Lan approved the second preview ("Ok rồi") with two changes: the final order of the overview
+  (L7 rewritten: Tổ đội | Nhận định; Khối lượng theo ngày | Cơ cấu; Doanh nghiệp | Việc cần xử
+  lý) and L16: the exports are redesigned to match the page.
+- Survey of the exports: two paths. Header menu = browser (xlsx library): sheets "Tổng hợp",
+  "Chi tiết"; CSV of "Tổng hợp"; PDF by printing. The four "Xuất Excel" buttons = server
+  (`packages/backend-shared/src/reporting/reportExport.js`, 2,295 lines, exceljs, also used by
+  scheduled reports): they post a compact payload and need no rows from the page. The first
+  draft of design 13 said these handlers needed rows; corrected.
+- mockup.html (third preview): order of L7; a tab "Bản xuất (minh họa)" that shows the sheets
+  of the new files (an illustration, not a tab to build). Checked in a real browser: block
+  order as L7, every tab renders, no script error.
+- requirements R11, D15, D16; design section 18 (18.1 header menu, 18.2 server templates) and
+  the layout of section 6; tasks E2 rewritten, new E3 (server Excel), clean-up is now E4, F1
+  check 14, F2 step 7. 21 tasks A1-F1 for the executing model.
+- Spec approved by Lan; no task started.

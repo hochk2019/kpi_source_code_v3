@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản xem trước 3 — Báo cáo KPI (spec report-page-upgrade)</title>
+<style>
+/* Token chép từ src/App.css (light, .dark) và src/designSystem/themeTokens.js (high-contrast). */
+html[data-theme="light"]{--base:#eef2f6;--muted:#e8eef4;--card:#fff;--raised:#fff;--line:#dbe3ec;--line2:#bccad8;--t1:#0f2233;--t2:#3c4d5e;--t3:#5f6d81;--accent:#0b6591;--onaccent:#fff;--accentsoft:#e2f0f7;--c1:#0b6591;--c2:#2f9e8f;--c3:#c27a00;--c4:#7a5ea8;--c5:#64748b;--up:#17703b;--down:#b3261e;--warn:#9a5b00;--warnsoft:#fdf1dc;--dangersoft:#fbe9e7;--infosoft:#e2f0f7;--navbg:#0f2a43;--navactive:#1c4266;--navtext:#fff;--shadow:0 12px 24px rgb(15 34 51/.12);color-scheme:light}
+html[data-theme="dark"]{--base:#0e1822;--muted:#24394e;--card:#142230;--raised:#1b2d3f;--line:#24384b;--line2:#34506a;--t1:#e6edf3;--t2:#b3c1cf;--t3:#8496a8;--accent:#4aa8d8;--onaccent:#06202e;--accentsoft:#12303f;--c1:#4aa8d8;--c2:#5fc4b4;--c3:#e9b35a;--c4:#a892d6;--c5:#8496a8;--up:#5fc48a;--down:#f08a80;--warn:#e9b35a;--warnsoft:#33290f;--dangersoft:#3a1d1a;--infosoft:#12303f;--navbg:#0a1420;--navactive:#1c4266;--navtext:#fff;--shadow:0 12px 24px rgb(0 0 0/.45);color-scheme:dark}
+html[data-theme="hc"]{--base:oklch(.12 .03 255);--muted:oklch(.23 .04 255);--card:oklch(.15 .03 255);--raised:oklch(.2 .04 255);--line:color-mix(in srgb,oklch(.62 .05 255) 45%,transparent);--line2:color-mix(in srgb,oklch(.82 .06 255) 65%,transparent);--t1:oklch(.98 .02 255);--t2:oklch(.9 .015 255);--t3:oklch(.8 .012 255);--accent:oklch(.72 .23 20);--onaccent:oklch(.08 .02 255);--accentsoft:oklch(.4 .1 20);--c1:#facc15;--c2:#38bdf8;--c3:#fb7185;--c4:#a78bfa;--c5:#34d399;--up:#5fc48a;--down:#f08a80;--warn:#e9b35a;--warnsoft:#33290f;--dangersoft:#3a1d1a;--infosoft:#12303f;--navbg:#0a1420;--navactive:#1c4266;--navtext:#fff;--shadow:0 12px 24px rgb(0 0 0/.6);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--t1);font:14px/1.45 "Source Sans 3","Segoe UI",system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.bar{display:flex;align-items:center;gap:12px;background:var(--navbg);color:#fff;padding:8px 20px}
+.bar h1{font-size:18px;margin:0;font-weight:600}
+.bar .note{margin-left:auto;font-size:12px;opacity:.8}
+.bar select{background:#16324d;color:#fff;border:1px solid #2c5278;border-radius:6px;padding:4px 8px}
+.bar button{background:#16324d;border:1px solid #2c5278;color:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
+main{padding:14px 20px 40px}
+.sub{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:6px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{border:0;background:transparent;color:var(--t2);padding:6px 12px;border-radius:6px;font-weight:500;cursor:pointer}
+.tabs button:hover{background:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--navactive);color:var(--navtext)}
+.ctl{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--t2)}
+.ctl select,.ctl input,.btn{background:var(--card);border:1px solid var(--line2);border-radius:6px;padding:5px 9px;color:var(--t1)}
+.btn{cursor:pointer}.btn:active{transform:scale(.97)}.btn.sm{font-size:12px;padding:3px 9px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:600}
+.fresh{font-size:12px;color:var(--t3);margin:0 0 12px}
+.fresh a,a.lk{color:var(--accent);text-decoration:none}.fresh a:hover,a.lk:hover{text-decoration:underline}
+.strip{display:flex;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.strip>div,.strip>a{flex:1;min-width:150px;padding:10px 16px;border-left:1px solid var(--line);text-decoration:none;color:inherit}
+.strip>:first-child{border-left:0}
+.strip>a:hover{background:var(--muted)}
+.strip .l{font-size:12px;color:var(--t3);display:block}
+.strip .v{font-size:24px;font-weight:600;line-height:1.2}
+.strip .s{font-size:12px;color:var(--t3);display:block}
+.up{color:var(--up)}.down{color:var(--down)}
+.grid{display:grid;gap:14px;margin-top:14px}
+.g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.g32{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+@media (max-width:1023px){.g21,.g32{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;min-width:0}
+.ph{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.ph h2{font-size:15px;font-weight:600;margin:0;margin-right:auto}
+.ph h2 small{font-size:12px;font-weight:400;color:var(--t3);margin-left:6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;padding:2px}
+.seg button{border:0;background:transparent;color:var(--t2);font-size:12px;font-weight:500;padding:3px 9px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--muted);color:var(--t1);font-weight:600}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+.list li:first-child{border-top:0}
+.rk{width:18px;color:var(--t3);text-align:right}
+.mv{font-size:11px;width:26px}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{flex:0 0 30%;height:6px;background:var(--muted);border-radius:3px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--c1);border-radius:3px;transform-origin:left;transition:transform .4s cubic-bezier(.23,1,.32,1)}
+.val{width:52px;text-align:right;font-weight:600}
+.badge{font-size:11px;padding:1px 6px;border-radius:4px;background:var(--infosoft);color:var(--accent)}
+.cnt{min-width:28px;text-align:center;font-weight:600;font-size:12px;border-radius:5px;padding:1px 6px}
+.cnt.w{background:var(--warnsoft);color:var(--warn)}.cnt.d{background:var(--dangersoft);color:var(--down)}.cnt.i{background:var(--infosoft);color:var(--accent)}
+.ins li{align-items:flex-start}.ins .dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none}
+/* Nhân viên dẫn đầu: cao bằng ô bên cạnh; chế độ Tự động hiện vừa đủ số dòng, không cắt nửa dòng. */
+.fill{position:relative;min-height:260px}
+@media (min-width:1024px){.fill>.panel{position:absolute;inset:0;display:flex;flex-direction:column}}
+.autolist{flex:1;min-height:0;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;overflow:hidden}
+.autolist li,.scrolllist li{width:100%;height:32px;flex:none}
+.scrolllist{flex:1;min-height:0;overflow:auto}
+@media (max-width:1023px){.autolist{height:192px}.scrolllist{max-height:320px}}
+svg{display:block;width:100%;overflow:visible}
+svg text{font-size:11px;fill:var(--t3)}
+svg text.lab{fill:var(--t1);font-weight:600}
+.dim{opacity:.3}.seg-path,.hl{transition:opacity .15s ease}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--t2);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.legend i.ln{height:3px;vertical-align:3px}
+.donuts{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.donuts figure{margin:0;text-align:center;font-size:12px;color:var(--t3)}
+.donuts table{flex:1;min-width:260px}
+.donuts tr[data-k]{cursor:pointer}.donuts tr[data-k]:hover{background:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-weight:500;color:var(--t3);font-size:12px;text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--line)}
+td.r,th.r{text-align:right}
+tbody tr.row{cursor:pointer}tbody tr.row:hover{background:var(--muted)}
+tbody tr.sel{background:var(--accentsoft)}tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.share{display:inline-block;width:64px;height:6px;border-radius:3px;background:var(--muted);vertical-align:middle;margin-right:6px;overflow:hidden}
+.share i{display:block;height:100%;background:var(--c1)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.toolbar input[type=text],.toolbar input:not([type]){background:var(--card);border:1px solid var(--line2);border-radius:6px;padding:5px 9px;min-width:240px}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px;color:var(--t2);margin-top:10px}
+.switch{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--base);padding:10px 0;margin-top:6px;border-bottom:1px solid var(--line)}
+.switch b{font-size:13px;color:var(--t2);font-weight:500}.switch .sp{margin-left:auto;display:flex;gap:8px}
+.hd{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin:12px 0 10px}
+.hd b{font-size:16px}.hd span{color:var(--t3);font-size:13px}
+#tip{position:fixed;z-index:50;pointer-events:none;max-width:260px;background:var(--raised);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font-size:13px;box-shadow:var(--shadow);opacity:0;transition:opacity .12s}
+#tip b{display:block;color:var(--t1);font-weight:600}#tip span{display:block;color:var(--t2)}
+dialog{border:1px solid var(--line2);border-radius:12px;background:var(--card);color:var(--t1);padding:0;width:min(1120px,94vw);max-height:90vh;box-shadow:var(--shadow)}
+dialog::backdrop{background:rgb(4 12 20/.55)}
+.dh{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:16px 20px 10px}.dh h2{margin:0;font-size:18px}.dh .x{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.db{padding:4px 20px 20px;overflow:auto;max-height:calc(90vh - 76px)}
+.cmp{display:grid;gap:10px}.cmp div{font-size:12px;color:var(--t2)}.cmp .two{display:grid;gap:3px;margin-top:3px}
+.cmp .two i{display:block;height:8px;border-radius:4px;background:var(--c1)}.cmp .two i+i{background:var(--c5)}
+.notes{margin-top:24px;font-size:13px;color:var(--t2)}.notes li{margin:3px 0}
+.placeholder{padding:28px;text-align:center;color:var(--t3)}
+@media (prefers-reduced-motion:no-preference){
+  .enter>*{opacity:0;transform:translateY(8px);animation:rise .3s cubic-bezier(.23,1,.32,1) forwards}
+  .enter>*:nth-child(2){animation-delay:50ms}.enter>*:nth-child(3){animation-delay:100ms}.enter>*:nth-child(4){animation-delay:150ms}.enter>*:nth-child(5){animation-delay:200ms}
+  @keyframes rise{to{opacity:1;transform:none}}
+  .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .5s cubic-bezier(.23,1,.32,1) .15s forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  .grow{transform-box:fill-box;transform-origin:bottom;transform:scaleY(0);animation:grow .5s cubic-bezier(.23,1,.32,1) .1s forwards}
+  @keyframes grow{to{transform:none}}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>Báo cáo KPI</h1>
+  <span class="note">Bản xem trước 3, số liệu minh họa — spec report-page-upgrade</span>
+  <select id="theme" aria-label="Giao diện"><option value="light">Giao diện sáng</option><option value="dark">Giao diện tối</option><option value="hc">Độ tương phản cao</option></select>
+  <button id="replay" type="button">Phát lại hiệu ứng</button>
+</div>
+<main>
+  <div class="sub">
+    <div class="tabs" role="tablist" aria-label="Chế độ xem báo cáo" id="tabs"></div>
+    <div class="ctl">
+      Kỳ <select><option>Tháng trước</option><option>Tháng này</option><option>Quý này</option><option>Tuỳ chọn</option></select>
+      <input value="01/11/2026" size="10" aria-label="Từ ngày"> đến <input value="30/11/2026" size="10" aria-label="Đến ngày">
+      <button class="btn" type="button">Tải lại</button>
+      <button class="btn" type="button" data-tip="Cách tính điểm|Bộ quy tắc: KPI 2026 v3|Mã giấy phép loại trừ: BB12, CC03|Bấm để mở trang Quy tắc KPI">Cách tính điểm</button>
+      <button class="btn" type="button">Sao chép liên kết</button>
+      <button class="btn primary" type="button">Xuất báo cáo</button>
+    </div>
+  </div>
+  <p class="fresh">Kỳ đang xem: 01/11/2026 đến 30/11/2026. Dữ liệu ECUS cập nhật lúc 14:32 hôm nay. Kỳ này có <a href="#">4 tờ khai về muộn</a> sau khi tháng đã chốt.</p>
+  <div id="view"></div>
+  <ul class="notes" id="notes"></ul>
+</main>
+<div id="tip" role="tooltip"></div>
+<dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
+<script>
+const nf=(v,d=0)=>new Intl.NumberFormat("vi-VN",{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+const C=["var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)"];
+const months=["06/2026","07/2026","08/2026","09/2026","10/2026","11/2026"];
+const trend={kpi:[612,655,701,668,731,787],decls:[291,310,334,318,347,369],kpiPrev:[540,571,598,null,640,702],declsPrev:[262,274,290,null,305,331]};
+const teams=[{n:"Tổ 3",lead:"Nguyễn Văn Học",kpi:296.4,prev:251.2,decls:139,mem:7,s:[210,232,250,238,251,296]},{n:"Tổ 1",lead:"Trần Văn Minh",kpi:214.0,prev:226.5,decls:98,mem:5,s:[188,196,205,201,226,214]},{n:"Tổ 2",lead:"Nguyễn Thị Hương",kpi:178.6,prev:162.1,decls:80,mem:5,s:[140,151,160,149,162,179]},{n:"Tổ 4",lead:"Lê Thị Mai",kpi:98.0,prev:91.2,decls:40,mem:4,s:[74,76,86,80,91,98]}];
+const MG={n:"Ban quản lý",decls:12};
+const staff=[["Lê Thị Mai","Tổ 4",75,142.5,2,"+2,0",9],["Vũ Đức Thắng","Tổ 3",61,128.0,0,"0,0",7],["Nguyễn Phương Thảo","Tổ 3",48,104.6,-1,"+1,5",6],["Trần Văn Minh","Tổ 1",44,97.2,3,"−1,0",8],["Nguyễn Thị Hương","Tổ 2",41,88.9,-2,"+3,0",5],["Đỗ Thị Lan","Tổ 3",30,63.8,1,"0,0",4],["Phạm Quốc Bảo","Tổ 1",27,58.1,0,"0,0",5],["Hoàng Thị Yến","Tổ 2",22,47.3,2,"0,0",3],["Bùi Văn Nam","Tổ 1",17,36.0,-1,"0,0",4],["Đặng Thu Hà","Tổ 2",9,19.4,0,"0,0",2],["Ngô Minh Tuấn","Tổ 4",5,10.2,-3,"0,0",2],["Dương Hoàng Huy","Tổ 3",0,0,0,"0,0",0]];
+const comps=[["CÔNG TY TNHH SAMSUNG ELECTRO-MECHANICS VN","2300861878",81,172.4,false,"Vũ Đức Thắng, Đỗ Thị Lan"],["CÔNG TY CP DỆT MAY HOÀ THỌ","0400101556",52,110.9,false,"Lê Thị Mai"],["CÔNG TY TNHH CANON VIỆT NAM","0101125340",40,84.0,false,"Trần Văn Minh"],["CÔNG TY TNHH LOGITEM VIỆT NAM","0100113381",27,55.2,true,"Nguyễn Phương Thảo"],["CÔNG TY TNHH FOSTER BẮC NINH","2300325764",22,47.1,true,"Nguyễn Thị Hương"]];
+/* 01/11/2026 là Chủ nhật: wd 0 = Thứ Hai … 6 = Chủ nhật. */
+const days=Array.from({length:30},(_,i)=>{const wd=(i+6)%7;const base=wd>4?(wd===5?4:0):12+((i*7)%9);const d=i===19?41:i===24?35:base;return{d:i+1,wd,decls:d,kpi:Math.round(d*21.3)/10};});
+const WD=["Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy","Chủ nhật"];
+const VIEWS=[["overview","Tổng quan"],["teams","Theo tổ đội"],["staff","Theo nhân viên"],["companies","Theo doanh nghiệp"],["adjustments","Điểm cộng trừ"],["schedule","Lịch gửi báo cáo"],["exports","Bản xuất (minh họa)"]];
+let view="overview",trendMode="all",teamMode="share",volMetric="decls",volMode="day",leadCount="auto",selTeam="Tổ 3";
+const $=(s,r=document)=>r.querySelector(s);
+const tipAttr=(t)=>`data-tip="${t.replace(/"/g,"&quot;")}"`;
+const dd=(d)=>String(d).padStart(2,"0");
+
+/* Quy ước cả trang: cột = số tờ khai (trục trái), đường = điểm KPI (trục phải). */
+function combo({labels,bars,line,prev,h=220,tip,xEvery=1}){
+  const W=640,L=40,R=44,T=14,B=24,iw=W-L-R,ih=h-T-B,bw=iw/labels.length;
+  const mb=Math.max(...bars)*1.15||1,ml=Math.max(...line,...(prev||[]).filter(v=>v!=null))*1.15||1;
+  const cx=i=>L+i*bw+bw/2,yb=v=>T+ih-v/mb*ih,yl=v=>T+ih-v/ml*ih;
+  let o=`<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="Số tờ khai (cột) và điểm KPI (đường)">`;
+  for(let g=0;g<=3;g++){const yy=T+ih-ih*g/3;o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-dasharray="3 3"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${nf(mb*g/3)}</text><text x="${W-R+6}" y="${yy+4}">${nf(ml*g/3)}</text>`;}
+  bars.forEach((v,i)=>{o+=`<rect class="grow" x="${L+i*bw+bw*.18}" y="${yb(v)}" width="${bw*.64}" height="${T+ih-yb(v)}" rx="2" fill="var(--c1)" opacity=".8"/>`;if(i%xEvery===0)o+=`<text x="${cx(i)}" y="${h-6}" text-anchor="middle">${labels[i]}</text>`;});
+  const path=(vals)=>vals.map((v,i)=>v==null?null:[cx(i),yl(v)]).filter(Boolean).map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+  if(prev)o+=`<path d="${path(prev)}" fill="none" stroke="var(--t3)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  o+=`<path class="draw" pathLength="1" d="${path(line)}" fill="none" stroke="var(--c3)" stroke-width="2.5"/>`;
+  if(labels.length<=12)line.forEach((v,i)=>o+=`<circle cx="${cx(i)}" cy="${yl(v)}" r="3" fill="var(--c3)"/>`);
+  labels.forEach((l,i)=>o+=`<rect x="${L+i*bw}" y="${T}" width="${bw}" height="${ih}" fill="transparent" ${tipAttr(tip(i))}/>`);
+  return o+"</svg>";
+}
+const comboLegend=(prev)=>`<div class="legend"><span><i style="background:var(--c1)"></i>Tờ khai (cột, trục trái)</span><span><i class="ln" style="background:var(--c3)"></i>Điểm KPI (đường, trục phải)</span>${prev?`<span><i class="ln" style="background:var(--t3)"></i>Điểm KPI cùng kỳ năm trước</span>`:""}</div>`;
+const dailyCombo=(h)=>combo({labels:days.map(v=>dd(v.d)+"/11"),bars:days.map(v=>v.decls),line:days.map(v=>v.kpi),h,xEvery:2,tip:i=>`Ngày ${dd(days[i].d)}/11/2026|Tờ khai: ${days[i].decls}|Điểm KPI: ${nf(days[i].kpi,1)}`})+comboLegend(false);
+function lines({labels,series,h=220}){
+  const W=640,L=44,R=10,T=10,B=24,iw=W-L-R,ih=h-T-B,max=Math.max(...series.flatMap(s=>s.values))*1.1||1;
+  const x=i=>L+i*iw/(labels.length-1),y=v=>T+ih-(v/max)*ih;
+  let o=`<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="Điểm KPI từng tổ theo tháng">`;
+  for(let g=0;g<=4;g++){const v=max*g/4;o+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="3 3"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${nf(v)}</text>`;}
+  labels.forEach((l,i)=>o+=`<text x="${x(i)}" y="${h-6}" text-anchor="middle">${l}</text>`);
+  series.forEach(s=>{const d=s.values.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" ");o+=`<path class="draw" pathLength="1" d="${d}" fill="none" stroke="${s.color}" stroke-width="2.5"/>`;s.values.forEach((v,i)=>o+=`<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${s.color}"/>`);});
+  labels.forEach((l,i)=>o+=`<rect x="${x(i)-iw/labels.length/2}" y="${T}" width="${iw/labels.length}" height="${ih}" fill="transparent" ${tipAttr("Tháng "+l+"|"+series.map(s=>`${s.name}: ${nf(s.values[i],1)}`).join("|"))}/>`);
+  return o+`</svg><div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${s.name}</span>`).join("")}</div>`;
+}
+function donut(items,total,center,label,key){
+  let a=-Math.PI/2,o=`<svg viewBox="0 0 150 150" style="width:150px" role="img" aria-label="${label}">`;
+  items.forEach(t=>{const b=a+t.v/total*2*Math.PI,r=68,q=44,lg=b-a>Math.PI?1:0,p=(ang,rad)=>[75+rad*Math.cos(ang),75+rad*Math.sin(ang)].map(n=>n.toFixed(2)).join(" ");
+    o+=`<path class="seg-path" data-k="${t.n}" d="M${p(a,r)} A${r} ${r} 0 ${lg} 1 ${p(b,r)} L${p(b,q)} A${q} ${q} 0 ${lg} 0 ${p(a,q)} Z" fill="${t.c}" ${tipAttr(`${t.n}|${t.tip}|Tỷ trọng: ${nf(t.v/total*100,1)}%`)}/>`;a=b;});
+  return `<figure>${o}<text x="75" y="73" text-anchor="middle" style="font-size:17px;font-weight:600;fill:var(--t1)">${center}</text><text x="75" y="89" text-anchor="middle">${key}</text></svg>${label}</figure>`;
+}
+function teamShare(){
+  const tk=teams.reduce((s,t)=>s+t.kpi,0),td=teams.reduce((s,t)=>s+t.decls,0)+MG.decls;
+  return `<div class="donuts">${donut(teams.map((t,i)=>({n:t.n,v:t.kpi,c:C[i],tip:`Điểm KPI: ${nf(t.kpi,1)}`})),tk,nf(tk,1),"Điểm KPI","Tổng điểm")}
+  ${donut([...teams.map((t,i)=>({n:t.n,v:t.decls,c:C[i],tip:`Tờ khai: ${t.decls}`})),{n:MG.n,v:MG.decls,c:"var(--line2)",tip:`Tờ khai: ${MG.decls} (chỉ đếm số tờ)`}],td,nf(td),"Tờ khai","Tổng tờ khai")}
+  <table><thead><tr><th>Tổ đội</th><th class="r">Điểm KPI</th><th class="r">Tỷ trọng</th><th class="r">Tờ khai</th><th class="r">Tỷ trọng</th></tr></thead><tbody>
+  ${teams.map((t,i)=>`<tr data-k="${t.n}"><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${C[i]};margin-right:6px"></i>${t.n}</td><td class="r num">${nf(t.kpi,1)}</td><td class="r num"><b>${nf(t.kpi/tk*100,1)}%</b></td><td class="r num">${t.decls}</td><td class="r num"><b>${nf(t.decls/td*100,1)}%</b></td></tr>`).join("")}
+  <tr data-k="${MG.n}"><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--line2);margin-right:6px"></i>${MG.n} <span class="badge">Quản lý</span></td><td class="r">—</td><td class="r">—</td><td class="r num">${MG.decls}</td><td class="r num"><b>${nf(MG.decls/td*100,1)}%</b></td></tr></tbody></table></div>`;
+}
+function bars({labels,values,h=210,colors,avg,avgLabel,tip,xEvery=1,showValues,fmt=(v)=>nf(v)}){
+  const W=640,L=40,R=10,T=18,B=24,iw=W-L-R,ih=h-T-B,bw=iw/labels.length,max=Math.max(...values,avg||0)*1.15||1,y=v=>T+ih-v/max*ih,peak=values.indexOf(Math.max(...values));
+  let o=`<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="Biểu đồ cột">`;
+  for(let g=0;g<=3;g++){const yy=T+ih-ih*g/3;o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-dasharray="3 3"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${fmt(max*g/3)}</text>`;}
+  values.forEach((v,i)=>{o+=`<rect class="grow" x="${L+i*bw+bw*.15}" y="${y(v)}" width="${bw*.7}" height="${T+ih-y(v)}" rx="2" fill="${colors?colors(i):"var(--c1)"}"/>`;
+    if(i%xEvery===0)o+=`<text x="${L+i*bw+bw/2}" y="${h-6}" text-anchor="middle">${labels[i]}</text>`;
+    if((showValues||i===peak)&&v>0)o+=`<text class="lab" x="${L+i*bw+bw/2}" y="${y(v)-4}" text-anchor="middle">${fmt(v)}</text>`;});
+  if(avg)o+=`<line x1="${L}" x2="${W-R}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--c3)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-R}" y="${y(avg)-5}" text-anchor="end" style="fill:var(--c3);font-weight:600">${avgLabel}</text>`;
+  labels.forEach((l,i)=>o+=`<rect x="${L+i*bw}" y="${T}" width="${bw}" height="${ih}" fill="transparent" ${tipAttr(tip(i))}/>`);
+  return o+"</svg>";
+}
+function volume(){
+  const m=volMetric,dec=m==="kpi"?1:0,unit=m==="kpi"?"điểm KPI":"tờ khai",work=days.filter(d=>d.wd<5),avg=work.reduce((s,d)=>s+d[m],0)/work.length;
+  if(volMode==="weekday"){
+    const g=WD.map((n,w)=>{const ds=days.filter(d=>d.wd===w),tot=ds.reduce((s,d)=>s+d[m],0);return{n,cnt:ds.length,tot,avg:tot/ds.length};});
+    return bars({labels:["T2","T3","T4","T5","T6","T7","CN"],values:g.map(x=>Math.round(x.avg*10)/10),showValues:true,fmt:v=>nf(v,v%1?1:0),colors:i=>i>4?"var(--c5)":"var(--c1)",tip:i=>`${g[i].n}|Trung bình ${nf(g[i].avg,1)} ${unit} mỗi ngày|${g[i].cnt} ngày trong kỳ, tổng ${nf(g[i].tot,dec)}`})
+      +`<div class="legend"><span><i style="background:var(--c1)"></i>Ngày làm việc</span><span><i style="background:var(--c5)"></i>Cuối tuần</span><span style="margin-left:auto">Thứ Sáu bận nhất, trung bình ${nf(g[4].avg,1)} ${unit} mỗi ngày</span></div>`;
+  }
+  return bars({labels:days.map(d=>dd(d.d)),values:days.map(d=>d[m]),xEvery:2,fmt:v=>nf(v,0),colors:i=>days[i].wd>4?"var(--c5)":"var(--c1)",avg,avgLabel:`Trung bình ngày làm việc: ${nf(avg,1)}`,tip:i=>`${WD[days[i].wd]}, ${dd(days[i].d)}/11/2026|Tờ khai: ${days[i].decls}|Điểm KPI: ${nf(days[i].kpi,1)}|Bấm để mở tờ khai của ngày này`})
+    +`<div class="legend"><span><i style="background:var(--c1)"></i>Ngày làm việc</span><span><i style="background:var(--c5)"></i>Cuối tuần</span><span><i class="ln" style="background:var(--c3)"></i>Trung bình ngày làm việc</span><span style="margin-left:auto">Cao nhất: 20/11 với 41 tờ khai</span></div>`;
+}
+function groupedBars(){
+  const W=640,h=210,L=44,T=10,B=24,ih=h-T-B,gw=(W-L-10)/teams.length,max=Math.max(...teams.flatMap(t=>[t.kpi,t.prev]))*1.1;
+  let o=`<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="Điểm KPI kỳ này và kỳ trước theo tổ đội">`;
+  for(let g=0;g<=3;g++){const yy=T+ih-ih*g/3;o+=`<line x1="${L}" x2="${W-10}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-dasharray="3 3"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${nf(max*g/3)}</text>`;}
+  teams.forEach((t,i)=>{const x=L+i*gw+gw*.2,bw=gw*.28,ch=(t.kpi-t.prev)/t.prev*100;
+    o+=`<rect class="grow" x="${x}" y="${T+ih-t.prev/max*ih}" width="${bw}" height="${t.prev/max*ih}" rx="3" fill="var(--c5)" opacity=".6"/><rect class="grow" x="${x+bw+4}" y="${T+ih-t.kpi/max*ih}" width="${bw}" height="${t.kpi/max*ih}" rx="3" fill="var(--c1)"/><text x="${x+bw}" y="${h-6}" text-anchor="middle">${t.n}</text>`;
+    o+=`<rect x="${L+i*gw}" y="${T}" width="${gw}" height="${ih}" fill="transparent" ${tipAttr(`${t.n}|Kỳ này: ${nf(t.kpi,1)}|Kỳ trước: ${nf(t.prev,1)}|Thay đổi: ${ch>0?"+":"−"}${nf(Math.abs(ch),1)}%`)}/>`;});
+  return o+`</svg><div class="legend"><span><i style="background:var(--c1)"></i>Kỳ này (tháng 11)</span><span><i style="background:var(--c5)"></i>Kỳ trước (tháng 10)</span></div>`;
+}
+function rank(rows,cls=""){const max=Math.max(...rows.map(r=>r.v));return `<ol class="list ${cls}">${rows.map((r,i)=>`<li ${r.tip?tipAttr(r.tip):""}><span class="rk num">${i+1}</span>${r.mv===undefined?"":`<span class="mv num ${r.mv>0?"up":r.mv<0?"down":""}">${r.mv>0?"▲"+r.mv:r.mv<0?"▼"+(-r.mv):"—"}</span>`}<span class="nm">${r.n}${r.badge?` <span class="badge">mới</span>`:""}<small style="color:var(--t3)"> ${r.sub||""}</small></span><span class="track"><i style="transform:scaleX(${r.v/max})"></i></span><span class="val num">${r.t}</span></li>`).join("")}</ol>`;}
+const stripStats=(a)=>`<div class="strip">${a.map(c=>`<div><span class="l">${c[0]}</span><span class="v num" style="font-size:19px">${c[1]}</span><span class="s">${c[2]||"&nbsp;"}</span></div>`).join("")}</div>`;
+const segBtns=(key,cur,opts)=>`<div class="seg" data-seg="${key}">${opts.map(o=>`<button type="button" aria-pressed="${cur===o[0]}" data-v="${o[0]}">${o[1]}</button>`).join("")}</div>`;
+
+function overview(){
+  const trendBody=trendMode==="team"?lines({labels:months,series:teams.map((t,i)=>({name:t.n,color:C[i],values:t.s}))})
+    :combo({labels:months,bars:trend.decls,line:trend.kpi,prev:trend.kpiPrev,tip:i=>`Tháng ${months[i]}|Tờ khai: ${trend.decls[i]}${trend.declsPrev[i]!=null?` (năm trước ${trend.declsPrev[i]})`:""}|Điểm KPI: ${nf(trend.kpi[i],1)}${trend.kpiPrev[i]!=null?` (năm trước ${nf(trend.kpiPrev[i],1)})`:""}${i?`|So với tháng trước: ${trend.kpi[i]>=trend.kpi[i-1]?"+":"−"}${nf(Math.abs((trend.kpi[i]-trend.kpi[i-1])/trend.kpi[i-1]*100),1)}% điểm KPI`:""}`})+comboLegend(true);
+  const tm={share:teamShare(),rank:rank(teams.map(t=>({n:t.n,sub:t.decls+" tờ khai",v:t.kpi,t:nf(t.kpi,1)}))),trend:lines({labels:months,series:teams.map((t,i)=>({name:t.n,color:C[i],values:t.s})),h:200}),prev:groupedBars()}[teamMode];
+  const lead=staff.slice(0,leadCount==="auto"||leadCount==="all"?staff.length:+leadCount).map(s=>({n:s[0],sub:s[1],mv:s[4],v:s[3],t:nf(s[3],1),tip:`${s[0]}|${s[1]}|${s[2]} tờ khai, ${nf(s[3],1)} điểm KPI|${s[4]>0?"Lên "+s[4]+" hạng":s[4]<0?"Xuống "+(-s[4])+" hạng":"Giữ hạng"} so với tháng 10`}));
+  return `<div class="enter">
+  <div class="strip">
+    <a href="#" ${tipAttr("Mở trang Tờ khai|Đã lọc sẵn đúng kỳ 01/11 đến 30/11/2026")}><span class="l">Tổng tờ khai</span><span class="v num" data-count="369">369</span><span class="s"><b class="up">+6,3%</b> so với tháng 10 · 182 nhập, 187 xuất</span></a>
+    <div><span class="l">Điểm KPI</span><span class="v num" data-count="787" data-dec="1">787,0</span><span class="s"><b class="up">+7,7%</b> so với tháng 10</span></div>
+    <a href="#"><span class="l">Điểm cộng trừ</span><span class="v num">+12,5</span><span class="s">9 đã duyệt, 3 chờ duyệt</span></a>
+    <a href="#"><span class="l">Doanh nghiệp</span><span class="v num" data-count="93">93</span><span class="s">5 mới trong kỳ</span></a>
+    <a href="#" ${tipAttr("Tờ khai có giấy phép|8 trên 369 tờ khai|10 giấy phép, 6 mã khác nhau|20 tờ có C/O, 129 dòng C/O")}><span class="l">Tờ khai có giấy phép</span><span class="v num">8 <small style="font-size:13px;font-weight:400;color:var(--t3)">2,2%</small></span><span class="s">10 giấy phép · 20 tờ có C/O</span></a>
+  </div>
+  <div class="grid g21">
+    <section class="panel"><div class="ph"><h2>Xu hướng 6 tháng <small>06/2026 đến 11/2026, không đổi theo kỳ đang chọn</small></h2>${segBtns("trendMode",trendMode,[["all","Tờ khai và điểm KPI"],["team","Theo tổ"]])}<button class="btn sm" type="button">Xem dạng bảng</button></div>${trendBody}</section>
+    <div class="fill"><section class="panel"><div class="ph"><h2>Nhân viên dẫn đầu <small>trong kỳ</small></h2><div class="seg"><button aria-pressed="true" type="button">Điểm KPI</button><button aria-pressed="false" type="button">Tờ khai</button></div>
+      <select class="btn sm" id="leadCount" aria-label="Số nhân viên hiển thị">${[["auto","Tự động"],["5","5"],["10","10"],["20","20"],["all","Tất cả"]].map(o=>`<option value="${o[0]}" ${leadCount===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></div>
+      ${rank(lead,leadCount==="auto"?"autolist":"scrolllist")}
+      <p style="margin:8px 0 0;font-size:12px"><a class="lk" href="#" data-go="staff">Xem tất cả 22 nhân viên</a></p></section></div>
+  </div>
+  <div class="grid g21">
+    <section class="panel"><div class="ph"><h2>Điểm KPI theo tổ đội <small>trong kỳ</small></h2>${segBtns("teamMode",teamMode,[["share","Tỷ trọng"],["rank","Xếp hạng"],["trend","Xu hướng"],["prev","So kỳ trước"]])}</div>${tm}</section>
+    <section class="panel"><div class="ph"><h2>Nhận định trong kỳ</h2></div><ul class="list ins">
+      <li><i class="dot" style="background:var(--up)"></i><span>Tờ khai tăng 6,3% so với tháng 10 (369 so với 347).</span></li>
+      <li><i class="dot" style="background:var(--up)"></i><span>Tổ 3 tăng 18,0% điểm KPI so với tháng 10, mạnh nhất trong các tổ. <a class="lk" href="#" data-go="teams">Xem tổ</a></span></li>
+      <li><i class="dot" style="background:var(--warn)"></i><span>1 nhân viên chưa có tờ khai trong kỳ. <a class="lk" href="#" data-go="staff">Xem danh sách</a></span></li>
+      <li><i class="dot" style="background:var(--c1)"></i><span>CÔNG TY TNHH SAMSUNG ELECTRO-MECHANICS VN chiếm 22,0% số tờ khai của kỳ.</span></li>
+      <li><i class="dot" style="background:var(--c1)"></i><span>5 doanh nghiệp mới trong kỳ. <a class="lk" href="#" data-go="companies">Xem</a></span></li></ul></section>
+  </div>
+    <div class="grid g21">
+    <section class="panel"><div class="ph"><h2>Khối lượng theo ngày <small>trong kỳ</small></h2>${segBtns("volMode",volMode,[["day","Theo ngày"],["weekday","Theo thứ"]])}${segBtns("volMetric",volMetric,[["decls","Tờ khai"],["kpi","Điểm KPI"]])}<button class="btn sm" type="button">Xem dạng bảng</button></div>${volume()}</section>
+    <section class="panel"><div class="ph"><h2>Cơ cấu tờ khai <small>trong kỳ</small></h2></div>
+      <div style="display:flex;height:10px;border-radius:5px;overflow:hidden"><i style="flex:182;background:var(--c1)" ${tipAttr("Nhập|182 tờ khai, 49,3%")}></i><i style="flex:187;background:var(--c2)" ${tipAttr("Xuất|187 tờ khai, 50,7%")}></i></div>
+      <div class="legend"><span><i style="background:var(--c1)"></i>Nhập 182</span><span><i style="background:var(--c2)"></i>Xuất 187</span><span>Có C/O 20</span><span>Có giấy phép 8</span></div>
+      ${rank([["E21",96],["A12",82],["E62",71],["A11",64],["B11",31]].map(r=>({n:r[0],v:r[1],t:r[1]})))}</section>
+  </div>
+    <div class="grid g21">
+    <section class="panel"><div class="ph"><h2>Doanh nghiệp nhiều tờ khai nhất <small>trong kỳ 01/11 đến 30/11/2026</small></h2><select class="btn sm" aria-label="Số doanh nghiệp hiển thị"><option>5</option><option>10</option><option>20</option></select></div>
+      ${rank(comps.map(c=>({n:c[0],badge:c[4],v:c[2],t:c[2],tip:`${c[0]}|MST: ${c[1]}|${c[2]} tờ khai trong kỳ, chiếm ${nf(c[2]/369*100,1)}%|Điểm KPI: ${nf(c[3],1)}`})))}
+      <p style="margin:8px 0 0;font-size:12px"><a class="lk" href="#" data-go="companies">Xem tất cả 93 doanh nghiệp</a></p></section>
+    <section class="panel"><div class="ph"><h2>Việc cần xử lý <small>trong kỳ</small></h2></div><ul class="list">
+      <li><span class="cnt w num">24</span><span class="nm">Tờ khai chưa gán nhân viên</span><a class="lk" href="#" ${tipAttr("Mở trang Tờ khai|Bộ lọc “Chưa gán nhân viên” bật sẵn, đúng kỳ đang xem")}>Gán nhân viên</a></li>
+      <li><span class="cnt w num">29</span><span class="nm">Tờ khai chưa gán tổ đội</span><a class="lk" href="#">Gán tổ đội</a></li>
+      <li><span class="cnt d num">29</span><span class="nm">Tờ khai chưa rà soát</span><a class="lk" href="#">Rà soát</a></li>
+      <li><span class="cnt w num">4</span><span class="nm">Tờ khai về muộn</span><a class="lk" href="#">Xem tờ khai</a></li>
+      <li><span class="cnt i num">3</span><span class="nm">Phiếu cộng trừ chờ duyệt</span><a class="lk" href="#">Duyệt phiếu</a></li></ul></section>
+  </div>
+</div>`;
+}
+function teamDetail(t){
+  const i=teams.indexOf(t),ch=(t.kpi-t.prev)/t.prev*100,mem=staff.filter(s=>s[1]===t.n);
+  return `<div class="switch"><b>Chi tiết tổ</b>${segBtns("selTeam",selTeam,[...teams.map(x=>[x.n,x.n]),[MG.n,MG.n]])}
+    <button class="btn sm" type="button" data-team="${teams[(i+teams.length-1)%teams.length].n}" aria-label="Tổ trước">‹ Tổ trước</button><button class="btn sm" type="button" data-team="${teams[(i+1)%teams.length].n}" aria-label="Tổ sau">Tổ sau ›</button>
+    <span class="sp"><a class="btn sm lk" href="#">Xem ${t.decls} tờ khai của tổ</a><button class="btn sm" type="button">Xuất Excel tổ này</button><button class="btn sm" type="button" data-team="">Đóng chi tiết</button></span></div>
+  <div class="hd"><b>${t.n}</b><span>Trưởng tổ: ${t.lead} · ${t.mem} nhân viên</span></div>
+  ${stripStats([["Tờ khai",String(t.decls),`${Math.ceil(t.decls*.51)} nhập · ${Math.floor(t.decls*.49)} xuất`],["Điểm KPI",nf(t.kpi,1),`<b class='${ch>0?"up":"down"}'>${ch>0?"+":"−"}${nf(Math.abs(ch),1)}%</b> so với tháng 10`],["Điểm cộng trừ",i?"0,0":"+4,0",i?"Chưa có phiếu":"3 cộng · 1 trừ"],["Tổng điểm",nf(t.kpi+(i?0:4),1),""],["Mục hàng",nf(t.decls*9),""],["Giấy phép","4","3 tờ có giấy phép"],["C/O","8 tờ","51 dòng"]])}
+  <div class="grid g32"><section class="panel"><div class="ph"><h2>Theo ngày trong kỳ</h2></div>${dailyCombo(210)}</section>
+    <section class="panel"><div class="ph"><h2>Nhân viên</h2></div><table><thead><tr><th>Nhân viên</th><th class="r">Tờ khai</th><th class="r">Điểm KPI</th><th class="r">Cộng trừ</th><th class="r">Tổng</th></tr></thead><tbody>
+      ${mem.map(s=>`<tr class="row" data-staff="${s[0]}"><td>${s[0]}</td><td class="r num">${s[2]}</td><td class="r num">${nf(s[3],1)}</td><td class="r num">${s[5]}</td><td class="r num"><b>${nf(s[3],1)}</b></td></tr>`).join("")}</tbody></table>
+      <p style="font-size:12px;color:var(--t3);margin:8px 0 0">Bấm một nhân viên để mở chi tiết.</p></section></div>
+  <p style="margin:12px 0 0;font-size:13px"><button class="btn" type="button">Xem doanh nghiệp của tổ (31)</button> <button class="btn" type="button">Xem ${t.decls} tờ khai chi tiết</button> <span style="color:var(--t3)">Hai bảng này chỉ tải khi bấm, để trang mở nhanh.</span></p>`;
+}
+function teamsView(){
+  const tot=teams.reduce((s,t)=>s+t.kpi,0),cur=teams.find(t=>t.n===selTeam);
+  return `<section class="panel"><div class="toolbar"><input type="text" placeholder="Tìm tổ đội…" aria-label="Tìm tổ đội"><span style="margin-left:auto"></span><div class="seg"><button aria-pressed="true" type="button">Bảng</button><button aria-pressed="false" type="button">Biểu đồ</button></div><button class="btn" type="button">Xuất Excel tất cả tổ</button></div>
+  <table><thead><tr><th>Tổ đội</th><th class="r">Nhân viên</th><th class="r">Tờ khai</th><th class="r">Điểm KPI</th><th class="r">Điểm cộng trừ</th><th class="r">Tổng điểm</th><th>Tỷ trọng</th><th class="r">So với kỳ trước</th></tr></thead><tbody>
+  ${teams.map((t,i)=>{const ch=(t.kpi-t.prev)/t.prev*100;return `<tr class="row ${t.n===selTeam?"sel":""}" data-team="${t.n}"><td><b>${t.n}</b> <small style="color:var(--t3)">${t.lead}</small></td><td class="r num">${t.mem}</td><td class="r num">${t.decls}</td><td class="r num">${nf(t.kpi,1)}</td><td class="r num">${i?"0,0":"+4,0"}</td><td class="r num"><b>${nf(t.kpi+(i?0:4),1)}</b></td><td><span class="share"><i style="width:${t.kpi/tot*100}%"></i></span><span class="num">${nf(t.kpi/tot*100,1)}%</span></td><td class="r num ${ch>0?"up":"down"}">${ch>0?"+":"−"}${nf(Math.abs(ch),1)}%</td></tr>`;}).join("")}
+  <tr class="row ${selTeam===MG.n?"sel":""}" data-team="${MG.n}"><td><b>${MG.n}</b> <span class="badge">Quản lý</span></td><td class="r num">1</td><td class="r num">${MG.decls}</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td style="color:var(--t3)">Chỉ đếm số tờ, không tính điểm</td><td class="r">—</td></tr>
+  </tbody></table></section>
+  ${cur?teamDetail(cur):selTeam===MG.n?`<div class="switch"><b>Chi tiết tổ</b>${segBtns("selTeam",selTeam,[...teams.map(x=>[x.n,x.n]),[MG.n,MG.n]])}<span class="sp"><button class="btn sm" type="button" data-team="">Đóng chi tiết</button></span></div><section class="panel placeholder" style="margin-top:12px">Ban quản lý: 12 tờ khai, chỉ đếm số tờ, không tính điểm. (Bản thật hiện đủ dải số, biểu đồ và bảng như các tổ khác, ô điểm ghi “—”.)</section>`:`<p style="color:var(--t3);font-size:13px;margin:12px 0 0">Bấm một tổ trong bảng để xem chi tiết ngay bên dưới.</p>`}`;
+}
+function staffView(){
+  return `<section class="panel"><div class="toolbar"><input type="text" list="staffNames" placeholder="Gõ hoặc chọn tên nhân viên…" aria-label="Lọc nhanh nhân viên" id="staffPick"><datalist id="staffNames">${staff.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join("")}</datalist>
+    <select class="btn"><option>Tất cả tổ đội</option><option>Tổ 1</option><option>Tổ 2</option><option>Tổ 3</option><option>Tổ 4</option></select>
+    <div class="seg"><button aria-pressed="true" type="button">Tất cả</button><button aria-pressed="false" type="button">Trên trung bình tổ</button><button aria-pressed="false" type="button">Dưới trung bình tổ</button><button aria-pressed="false" type="button">Chưa có tờ khai</button></div>
+    <span style="margin-left:auto"></span><button class="btn" type="button">Xuất Excel</button></div>
+  <table><thead><tr><th class="r">Hạng</th><th>Nhân viên</th><th>Tổ đội</th><th class="r">Tờ khai</th><th class="r">Điểm KPI</th><th class="r">Cộng trừ</th><th class="r">Tổng điểm</th><th class="r">Doanh nghiệp</th><th class="r">So với trung bình tổ</th></tr></thead><tbody>
+  ${staff.map((s,i)=>`<tr class="row" data-staff="${s[0]}"><td class="r num">${i+1} <span class="mv ${s[4]>0?"up":s[4]<0?"down":""}">${s[4]>0?"▲"+s[4]:s[4]<0?"▼"+(-s[4]):""}</span></td><td><b>${s[0]}</b></td><td>${s[1]}</td><td class="r num">${s[2]}</td><td class="r num">${nf(s[3],1)}</td><td class="r num">${s[5]}</td><td class="r num"><b>${nf(s[3],1)}</b></td><td class="r num">${s[6]}</td><td class="r num ${s[3]>60?"up":"down"}">${s[3]>60?"+":"−"}${nf(Math.abs(s[3]-60)/60*100,0)}%</td></tr>`).join("")}
+  </tbody></table><p style="font-size:12px;color:var(--t3);margin:8px 0 0">Chọn tên trong ô lọc nhanh để mở thẳng chi tiết người đó; hoặc bấm một dòng. Trong popup có nút sang người trước, người sau.</p></section>`;
+}
+function companiesView(){
+  return stripStats([["Doanh nghiệp có tờ khai","93","trong kỳ"],["Mới trong kỳ","5","lần đầu có tờ khai"],["5 doanh nghiệp lớn nhất","60,2%","số tờ khai của kỳ"],["Chưa gán nhân viên","3","doanh nghiệp"]])+
+  `<section class="panel" style="margin-top:14px"><div class="toolbar"><input type="text" placeholder="Tìm tên doanh nghiệp hoặc MST…" aria-label="Tìm doanh nghiệp"><label style="font-size:13px"><input type="checkbox"> Chỉ doanh nghiệp mới</label><span style="margin-left:auto"></span><button class="btn" type="button">Xuất Excel</button></div>
+  <table><thead><tr><th>Doanh nghiệp</th><th>MST</th><th>Nhân viên phụ trách</th><th class="r">Tờ khai</th><th>Tỷ trọng</th><th class="r">Điểm KPI</th><th></th></tr></thead><tbody>
+  ${comps.map(c=>`<tr class="row"><td><b>${c[0]}</b>${c[4]?` <span class="badge">mới</span>`:""}</td><td class="num" style="font-family:ui-monospace,monospace;font-size:12px">${c[1]}</td><td>${c[5]}</td><td class="r num">${c[2]}</td><td><span class="share"><i style="width:${c[2]/81*100}%"></i></span><span class="num">${nf(c[2]/369*100,1)}%</span></td><td class="r num">${nf(c[3],1)}</td><td style="white-space:nowrap"><a class="lk" href="#">Xem tờ khai</a> · <a class="lk" href="#">Mở Gán MST</a></td></tr>`).join("")}
+  </tbody></table>
+  <div class="foot"><span>Hiển thị 1 đến 50 trên 93 doanh nghiệp</span><span style="margin-left:auto">Số dòng mỗi trang</span><select class="btn sm" aria-label="Số dòng mỗi trang"><option>25</option><option selected>50</option><option>100</option><option>200</option></select><button class="btn sm" type="button" disabled>‹ Trang trước</button><span class="num">Trang 1 / 2</span><button class="btn sm" type="button">Trang sau ›</button></div></section>`;
+}
+function exportsView(){
+  const sheet=(name,cols,rowsHtml,note)=>`<section class="panel" style="margin-top:12px"><div class="ph"><h2>Trang tính “${name}”${note?` <small>${note}</small>`:""}</h2></div><div style="overflow:auto"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${rowsHtml}</tbody></table></div></section>`;
+  const r=(cells)=>`<tr>${cells.map(c=>`<td class="num">${c}</td>`).join("")}</tr>`;
+  return `<section class="panel"><div class="ph"><h2>1. Nút “Xuất báo cáo” ở đầu trang <small>Excel, CSV, PDF</small></h2></div>
+    <p style="margin:0 0 6px;font-size:13px;color:var(--t2)"><b>Excel:</b> một file cho cả kỳ, mỗi tab của báo cáo là một trang tính (hiện tại chỉ có 2 trang “Tổng hợp” và “Chi tiết”). Bốn dòng đầu trang “Tổng quan” ghi: Báo cáo KPI, kỳ báo cáo, bộ quy tắc, thời điểm xuất.</p>
+    <p style="margin:0 0 6px;font-size:13px;color:var(--t2)"><b>CSV:</b> bảng của tab đang xem (đang ở tab nào thì ra bảng của tab đó).</p>
+    <p style="margin:0;font-size:13px;color:var(--t2)"><b>PDF / In:</b> in đúng tab đang xem trên giấy A4 ngang, nền trắng kể cả khi đang dùng giao diện tối; có dòng đầu trang (tên tab, kỳ, bộ quy tắc, thời điểm in); ẩn nút bấm, ô lọc, thanh chuyển tổ; mỗi khối không bị cắt đôi giữa hai trang.</p></section>
+  ${sheet("Tổng quan",["Chỉ tiêu","Giá trị","Kỳ trước","Thay đổi (%)"],r(["Tổng tờ khai","369","347","6,3"])+r(["Điểm KPI","787,0","731,0","7,7"])+r(["Tờ khai có giấy phép","8","",""])+r(["Số giấy phép","10","",""])+r(["Tờ khai có C/O","20","",""]),"11 chỉ tiêu, đúng các con số của dải số đầu trang")}
+  ${sheet("Nhận định",["Nhận định trong kỳ"],r(["Tờ khai tăng 6,3% so với tháng 10 (369 so với 347)."])+r(["Tổ 3 tăng 18,0% điểm KPI so với tháng 10, mạnh nhất trong các tổ."]),"bỏ qua khi kỳ không có nhận định")}
+  ${sheet("Theo tổ đội",["Tổ đội","Nhân viên","Tờ khai","Điểm KPI","Điểm cộng trừ","Tổng điểm","Tỷ trọng điểm (%)","Tỷ trọng tờ khai (%)","Điểm kỳ trước","Thay đổi (%)","Ghi chú"],r(["Tổ 3","7","139","296,4","4,0","300,4","37,7","37,7","251,2","18,0",""])+r(["Ban quản lý","1","12","","","","","3,3","","","Chỉ đếm số tờ, không tính điểm"]),"thêm các cột đang bật ở “Cột hiển thị”")}
+  ${sheet("Theo nhân viên",["Hạng","Thay đổi hạng","Nhân viên","Tổ đội","Tờ khai","Mục hàng","Điểm KPI","Cộng trừ","Tổng điểm","Doanh nghiệp","So với trung bình tổ (%)"],r(["1","2","Lê Thị Mai","Tổ 4","75","612","142,5","2,0","144,5","9","45,0"]))}
+  ${sheet("Theo doanh nghiệp",["Doanh nghiệp","MST","Nhân viên phụ trách","Tờ khai","Tỷ trọng (%)","Điểm KPI","Mới trong kỳ"],r(["CÔNG TY TNHH SAMSUNG ELECTRO-MECHANICS VN","2300861878","Vũ Đức Thắng, Đỗ Thị Lan","81","22,0","172,4","Không"]))}
+  ${sheet("Theo ngày",["Ngày","Thứ","Tờ khai","Điểm KPI"],r(["20/11/2026","Thứ Sáu","41","87,3"]))}
+  ${sheet("Xu hướng 6 tháng",["Tháng","Tờ khai","Điểm KPI","Tờ khai năm trước","Điểm KPI năm trước"],r(["11/2026","369","787,0","331","702,0"]))}
+  ${sheet("Tờ khai",["Ngày","Số tờ khai","Nhân viên","Tổ đội","Loại hình","Nhập/Xuất","Mục hàng","Số GP","C/O","Dòng C/O","Mã giấy phép","Điểm KPI","MST","Công ty"],r(["20/11/2026","106812345670","Vũ Đức Thắng","Tổ 3","E21","Xuất","12","1","Có","4","BB01","2,6","2300861878","CÔNG TY TNHH SAMSUNG ELECTRO-MECHANICS VN"]),"như trang “Chi tiết” hiện nay")}
+  <section class="panel" style="margin-top:12px"><div class="ph"><h2>2. Nút “Xuất Excel” của từng nhân viên, từng tổ, tất cả nhân viên, tất cả tổ <small>mẫu biểu do máy chủ dựng; lịch gửi báo cáo cũng dùng</small></h2></div>
+    <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--t2)">
+      <li>Giữ bố cục biểu mẫu quen thuộc (tiêu đề, 1. Báo cáo tổng quát, 2. Tổng hợp theo Công ty, chi tiết theo Tờ khai).</li>
+      <li>Tên trang tính có dấu: “Nhân viên”, “Tổ đội”, “Tổng hợp nhân viên”, “Tổng hợp tổ đội” (hiện là “Nhan vien”, “To doi”…).</li>
+      <li>Mục 1 thêm dòng “Tờ khai có giấy phép”.</li>
+      <li>Thêm mục “3. Theo ngày trong kỳ” (Ngày, Thứ, Tờ khai, Điểm KPI) cho file của một nhân viên và của một tổ; mục chi tiết tờ khai thành mục 4.</li>
+      <li>File tất cả nhân viên thêm cột “Hạng” và “Tờ khai có giấy phép”; file tất cả tổ thêm “Tỷ trọng điểm (%)” và “Tờ khai có giấy phép”.</li>
+      <li>Nhân viên hoặc tổ thuộc nhóm quản lý: ghi rõ “Chỉ đếm số tờ, không tính điểm”.</li>
+    </ul></section>`;
+}
+function openStaff(name){
+  const idx=Math.max(0,staff.findIndex(x=>x[0]===name)),s=staff[idx],rk=idx+1,pv=staff[(idx+staff.length-1)%staff.length][0],nx=staff[(idx+1)%staff.length][0];
+  $("#dlg").innerHTML=`<div class="dh"><div><h2 id="dlgTitle">${s[0]}</h2><span style="color:var(--t3);font-size:13px">${s[1]} · Hạng ${rk} trên 22 nhân viên${s[4]?`, <b class="${s[4]>0?"up":"down"}">${s[4]>0?"lên":"xuống"} ${Math.abs(s[4])} hạng</b> so với tháng 10`:""}</span></div>
+    <span class="x"><button class="btn sm" type="button" data-staff="${pv}">‹ Người trước</button><button class="btn sm" type="button" data-staff="${nx}">Người sau ›</button><a class="btn sm lk" href="#">Xem ${s[2]} tờ khai</a><button class="btn sm" type="button">Xuất Excel</button><button class="btn sm" type="button" id="dlgClose">Đóng</button></span></div>
+  <div class="db">${stripStats([["Tờ khai",String(s[2]),`${Math.ceil(s[2]*.54)} nhập · ${Math.floor(s[2]*.46)} xuất`],["Điểm KPI",nf(s[3],1),s[2]?`${nf(s[3]/s[2],2)} điểm mỗi tờ`:""],["Điểm cộng trừ",s[5],"1 phiếu"],["Tổng điểm",nf(s[3],1),""],["Mục hàng",nf(s[2]*8),""],["Giấy phép","2","1 tờ có giấy phép"],["C/O","3 tờ","17 dòng"]])}
+    <div class="grid g32"><section class="panel"><div class="ph"><h2>Theo ngày trong kỳ</h2></div>${dailyCombo(190)}</section>
+    <section class="panel"><div class="ph"><h2>So với trung bình ${s[1]}</h2></div><div class="cmp">
+      ${[["Tờ khai",s[2],46,0],["Điểm KPI",s[3],98.8,1],["Điểm mỗi tờ khai",s[2]?s[3]/s[2]:0,2.13,2]].map(r=>`<div>${r[0]}: <b class="num" style="color:var(--t1)">${nf(r[1],r[3])}</b> so với <span class="num">${nf(r[2],r[3])}</span><div class="two"><i style="width:${Math.min(100,r[1]/Math.max(r[1],r[2])*100)}%"></i><i style="width:${Math.min(100,r[2]/Math.max(r[1],r[2])*100)}%"></i></div></div>`).join("")}
+      <div class="legend"><span><i style="background:var(--c1)"></i>${s[0]}</span><span><i style="background:var(--c5)"></i>Trung bình tổ</span></div></div></section></div>
+    <div class="tabs" style="margin:14px 0 6px"><button aria-selected="true" type="button">Doanh nghiệp (${s[6]})</button><button type="button">Tờ khai (${s[2]})</button><button type="button">Phiếu điểm (1)</button><span style="margin-left:auto"></span><button class="btn sm" type="button">Cột hiển thị</button></div>
+    <table><thead><tr><th>Doanh nghiệp</th><th>MST</th><th class="r">Tờ khai</th><th class="r">Mục hàng</th><th class="r">Giấy phép</th><th class="r">Điểm KPI</th></tr></thead><tbody>
+    ${comps.slice(0,3).map(c=>`<tr><td>${c[0]}</td><td class="num">${c[1]}</td><td class="r num">${Math.round(c[2]/3)}</td><td class="r num">${c[2]*3}</td><td class="r num">1</td><td class="r num">${nf(c[3]/3,1)}</td></tr>`).join("")}</tbody></table></div>`;
+  if(!$("#dlg").open)$("#dlg").showModal();$("#dlgClose").onclick=()=>$("#dlg").close();
+}
+const NOTES={overview:["Thứ tự (bản 3): Xu hướng cạnh Nhân viên dẫn đầu; Điểm KPI theo tổ đội cạnh Nhận định trong kỳ; Khối lượng theo ngày cạnh Cơ cấu tờ khai; Doanh nghiệp nhiều tờ khai nhất cạnh Việc cần xử lý.","Mỗi khối ghi rõ “trong kỳ”; riêng Xu hướng ghi rõ 6 tháng nào và không đổi theo kỳ đang chọn. Dòng dưới thanh công cụ nhắc lại kỳ đang xem.","Xu hướng 6 tháng: tờ khai (cột) và điểm KPI (đường) trên cùng một biểu đồ; đường đứt là điểm KPI cùng kỳ năm trước.","Quy ước dùng cho cả trang: cột là số tờ khai, đường là điểm KPI, cùng màu ở mọi biểu đồ.","Nhân viên dẫn đầu: chọn Tự động (lấp vừa chiều cao ô, không cắt nửa dòng), 5, 10, 20 hoặc Tất cả (cuộn trong ô).","Điểm KPI theo tổ đội: hai vòng tròn cạnh nhau (điểm KPI và số tờ khai) chung một bảng chú giải; rê chuột vào một tổ thì cả hai vòng cùng sáng phần đó.","Khối lượng theo ngày: biểu đồ cột thay cho lịch nhiệt; có đường trung bình ngày làm việc, cuối tuần màu khác, ghi số ở ngày cao nhất; chuyển sang “Theo thứ” để so sánh các thứ trong tuần.","Tab đang chọn, nút chuyển và tooltip đọc rõ ở cả ba giao diện."],
+teams:["Chi tiết tổ không còn chèn giữa bảng: bảng các tổ luôn gọn ở trên, chi tiết hiện bên dưới.","Thanh “Chi tiết tổ” dính ở đầu màn hình khi cuộn: bấm tên tổ khác hoặc “Tổ trước / Tổ sau” để đổi ngay, không phải cuộn lên tìm.","Dòng của tổ đang xem được tô nổi trong bảng.","Biểu đồ theo ngày dùng cùng quy ước: cột là tờ khai, đường là điểm KPI."],
+staff:["Ô lọc nhanh: gõ vài chữ hoặc chọn tên trong danh sách để mở thẳng chi tiết người đó.","Bốn nút lọc nhanh theo tình trạng: Tất cả, Trên trung bình tổ, Dưới trung bình tổ, Chưa có tờ khai.","Trong popup có “Người trước / Người sau” để xem lần lượt từng nhân viên mà không phải đóng mở."],
+companies:["Chọn số dòng mỗi trang: 25, 50, 100 hoặc 200 (mặc định 50), có chuyển trang và dòng “Hiển thị 1 đến 50 trên 93 doanh nghiệp”.","Lựa chọn số dòng được nhớ trên địa chỉ trang."],
+exports:["Đây không phải một tab thật của trang: chỉ để Lan xem các file xuất ra sẽ có gì.","Mỗi bảng bên dưới là một trang tính của file Excel, kèm một dòng số liệu mẫu."],adjustments:["Giữ bố cục và tính năng hiện tại; chỉ đồng bộ kiểu nút, tooltip, màu theo ba giao diện."],schedule:["Giữ bố cục và tính năng hiện tại; chỉ đồng bộ kiểu nút, tooltip, màu theo ba giao diện."]};
+function render(animate){
+  $("#tabs").innerHTML=VIEWS.map(v=>`<button role="tab" type="button" aria-selected="${view===v[0]}" data-view="${v[0]}">${v[1]}</button>`).join("");
+  const html={overview,teams:teamsView,staff:staffView,companies:companiesView,exports:exportsView}[view];
+  $("#view").innerHTML=html?html():`<section class="panel placeholder">Tab “${VIEWS.find(v=>v[0]===view)[1]}” giữ bố cục và tính năng hiện tại.</section>`;
+  if(!animate)document.querySelectorAll(".enter,.draw,.grow").forEach(e=>e.classList.remove("enter","draw","grow"));
+  else countUp();
+  $("#notes").innerHTML=`<li style="list-style:none;margin-left:-18px"><b>Điều chỉnh ở tab này (bản xem trước 3)</b></li>`+NOTES[view].map(n=>`<li>${n}</li>`).join("");
+}
+function countUp(){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  document.querySelectorAll("[data-count]").forEach(el=>{const to=+el.dataset.count,dec=+(el.dataset.dec||0),t0=performance.now();
+    const step=(t)=>{const p=Math.min(1,(t-t0)/600),e=1-Math.pow(1-p,3);el.textContent=nf(to*e,dec);if(p<1)requestAnimationFrame(step);};requestAnimationFrame(step);});
+}
+document.addEventListener("click",(e)=>{
+  const t=e.target.closest("[data-view],[data-go]");if(t){e.preventDefault();view=t.dataset.view||t.dataset.go;render(false);return;}
+  const sg=e.target.closest("[data-seg] button");if(sg){const k=sg.parentElement.dataset.seg,v=sg.dataset.v;if(k==="trendMode")trendMode=v;if(k==="teamMode")teamMode=v;if(k==="volMetric")volMetric=v;if(k==="volMode")volMode=v;if(k==="selTeam")selTeam=v;render(false);return;}
+  const tm=e.target.closest("[data-team]");if(tm){selTeam=tm.dataset.team||null;render(false);return;}
+  const st=e.target.closest("[data-staff]");if(st){openStaff(st.dataset.staff);return;}
+  if(e.target.closest('a[href="#"]'))e.preventDefault();
+});
+document.addEventListener("change",(e)=>{
+  if(e.target.id==="leadCount"){leadCount=e.target.value;render(false);}
+  if(e.target.id==="staffPick"&&staff.some(s=>s[0]===e.target.value)){openStaff(e.target.value);e.target.value="";}
+});
+document.addEventListener("mousemove",(e)=>{
+  const el=e.target.closest("[data-tip]"),tip=$("#tip");
+  if(!el){tip.style.opacity=0;return;}
+  const [title,...lines]=el.dataset.tip.split("|");tip.innerHTML=`<b>${title}</b>`+lines.map(l=>`<span>${l}</span>`).join("");
+  tip.style.opacity=1;tip.style.left=Math.min(innerWidth-270,e.clientX+14)+"px";tip.style.top=Math.min(innerHeight-tip.offsetHeight-8,e.clientY+14)+"px";
+});
+document.addEventListener("mouseover",(e)=>{const k=e.target.closest(".donuts [data-k]");document.querySelectorAll(".donuts [data-k]").forEach(n=>n.classList.toggle("dim",!!k&&n.dataset.k!==k.dataset.k));});
+$("#theme").onchange=(e)=>{document.documentElement.dataset.theme=e.target.value;};
+$("#replay").onclick=()=>render(true);
+render(true);
+</script>
+</body>
+</html>
