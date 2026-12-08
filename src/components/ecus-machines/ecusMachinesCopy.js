@@ -95,6 +95,7 @@ export const ECUS_MACHINES_COPY = Object.freeze({
     preview: "Xem trước",
     previewing: "Đang xem trước…",
     summary: "{n} tờ sẽ đổi người phụ trách · giữ nguyên: {a} đã rà soát, {b} đã chốt tay, {c} chưa xác định được người truyền",
+    summaryManager: ", {m} do quản lý truyền",
     apply: "Áp dụng cho {n} tờ",
     applying: "Đang áp dụng…",
     cancel: "Để nguyên",

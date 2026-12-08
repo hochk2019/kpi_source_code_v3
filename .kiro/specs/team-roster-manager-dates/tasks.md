@@ -112,7 +112,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
   - Verify: touched tests; `pnpm run typecheck:frontend`; `pnpm lint`; screenshots of the report
     overview and "Theo tổ đội" with a management group (test stack), opened and looked at.
 
-- [ ] **B4 Operators** (R6). Difficulty MEDIUM. Depends on B2.
+- [x] **B4 Operators** (R6). Difficulty MEDIUM. Depends on B2.
   - Files: `server-v4/src/modules/ecus-operators/splitPlan.ts`, `ecusOperatorsService.ts`,
     `src/components/mst-periods/MstDetailPanel.jsx` (preview sentence), `SettleDialog.jsx`;
     tests `tests/server-v4/splitPlan.test.js`, `ecusOperatorsService.test.js`,

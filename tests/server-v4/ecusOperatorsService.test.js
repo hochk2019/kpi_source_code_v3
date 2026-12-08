@@ -4,6 +4,8 @@ import {
   createEcusOperatorsService,
   mapOperatorRows,
   splitRangeSteps,
+  createEcusMachinesService,
+  readMachinesRoster,
 } from '../../server-v4/src/modules/ecus-operators/ecusOperatorsService.ts';
 
 describe('mapOperatorRows (design 4)', () => {
@@ -257,5 +259,101 @@ describe('recordRange + chia theo nguoi truyen (C4, design 5.3)', () => {
     const result = await service.recordRange({ from: '2026-12-01', to: '2026-12-01' }, 'auto-sync');
     expect(result.failed).toContain('Chưa lấy được thông tin máy từ ECUS: timeout');
     expect(splitCalls).toEqual([]);
+  });
+});
+
+
+// Fixture M của design 4.4: Sơn ở Tổ 1 tới hết 2026-11-30, sang Ban quản lý (management) từ 2026-12-01.
+const ROSTER_M = {
+  version: 1,
+  teams: [
+    { id: 'team-ban-quan-ly', name: 'Ban quản lý', kind: 'management', members: [{ id: 'son', name: 'Phạm Văn Sơn' }] },
+    { id: 't1', name: 'Tổ 1', members: [{ id: 'ha', name: 'Đặng Thu Hà' }] },
+  ],
+  formerTeams: [],
+  departed: [],
+  memberships: [
+    { memberId: 'son', teamId: 't1', from: null, to: '2026-11-30' },
+    { memberId: 'son', teamId: 'team-ban-quan-ly', from: '2026-12-01', to: null },
+    { memberId: 'ha', teamId: 't1', from: null, to: null },
+  ],
+};
+
+describe('readMachinesRoster — countOnlyOn từ timeline (design 4.4)', () => {
+  it('countOnlyOn đúng theo ngày: Sơn countOnly trong tháng 12, không countOnly trong tháng 11; Hà không bao giờ', async () => {
+    const roster = await readMachinesRoster({ readTeamRoster: async () => ROSTER_M });
+    expect(roster.countOnlyOn('Phạm Văn Sơn', '2026-12-02')).toBe(true);
+    expect(roster.countOnlyOn('Phạm Văn Sơn', '2026-11-15')).toBe(false);
+    expect(roster.countOnlyOn('Đặng Thu Hà', '2026-12-02')).toBe(false);
+  });
+
+  it('không có teamsReader: countOnlyOn mặc định false', async () => {
+    const roster = await readMachinesRoster(undefined);
+    expect(roster.countOnlyOn('Phạm Văn Sơn', '2026-12-02')).toBe(false);
+  });
+});
+
+describe('mstSummary — gợi ý chia bỏ qua người count-only hôm nay (design 4.4)', () => {
+  function summaryStore(byStaff) {
+    return {
+      readMstSummary: async () => ({ total: 30, byMachine: [] }),
+      readMachines: async () => ({ machines: [], owners: [] }),
+      readMstByStaff: async () => byStaff,
+      readMstModes: async () => [],
+    };
+  }
+
+  it('[Hà, Sơn(manager)] hôm nay trong tháng 12: bỏ Sơn còn 1 người — không gợi ý chia', async () => {
+    const service = createEcusMachinesService({
+      store: summaryStore([
+        { staffName: 'Đặng Thu Hà', declarations: 18 },
+        { staffName: 'Phạm Văn Sơn', declarations: 12 },
+      ]),
+      runner: { fetchOperators: async () => [] },
+      readRoster: async () => readMachinesRoster({ readTeamRoster: async () => ROSTER_M }),
+      now: () => new Date('2026-12-05T10:00:00'),
+    });
+    const summary = await service.mstSummary('0999000031');
+    expect(summary.suggestSplit).toEqual({ suggest: false, people: [] });
+  });
+
+  it('[Hà, Sơn] hôm nay trong tháng 11 (Sơn chưa count-only): vẫn gợi ý chia như thường', async () => {
+    const service = createEcusMachinesService({
+      store: summaryStore([
+        { staffName: 'Đặng Thu Hà', declarations: 18 },
+        { staffName: 'Phạm Văn Sơn', declarations: 12 },
+      ]),
+      runner: { fetchOperators: async () => [] },
+      readRoster: async () => readMachinesRoster({ readTeamRoster: async () => ROSTER_M }),
+      now: () => new Date('2026-11-15T10:00:00'),
+    });
+    const summary = await service.mstSummary('0999000031');
+    expect(summary.suggestSplit.suggest).toBe(true);
+    expect(summary.suggestSplit.people).toEqual(['Đặng Thu Hà', 'Phạm Văn Sơn']);
+  });
+});
+
+describe('splitPreview — trả skippedManager (design 4.4)', () => {
+  it('preview có skippedManager từ plan', async () => {
+    const store = {
+      readMachines: async () => ({
+        machines: [{ pcName: 'MAYSON', kind: 'staff', note: '' }],
+        owners: [{ id: '1', pcName: 'MAYSON', staffName: 'Phạm Văn Sơn', effectiveFrom: '', effectiveTo: '' }],
+      }),
+      readSplitCandidates: async () => [
+        { id: 's1', key: '999000000021_HCM', taxCode: '0999000031', declaredAt: '2026-12-02', staff: 'Đặng Thu Hà', team: 'Tổ 1', reviewed: false,
+          facts: { isImportXml: false, officialPc: 'MAYSON', officialAt: '2026-12-02 09:00:00', officialLocal: true, provisionalPc: '', provisionalAt: '', draftPc: '', draftFields: 0, draftLastAt: '' },
+          decision: null },
+      ],
+    };
+    const service = createEcusMachinesService({
+      store,
+      runner: { fetchOperators: async () => [] },
+      readRoster: async () => readMachinesRoster({ readTeamRoster: async () => ROSTER_M }),
+      now: () => new Date('2026-12-05T10:00:00'),
+    });
+    const preview = await service.splitPreview({ mst: '0999000031' });
+    expect(preview.skippedManager).toBe(1);
+    expect(preview.willChange).toBe(0);
   });
 });

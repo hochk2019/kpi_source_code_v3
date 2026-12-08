@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "@/shared/toast";
+import { useTeamTimeline } from "@/lib/useTeamTimeline.js";
+import { resolveTeamMember } from "../../../../packages/domain/src/teamTimeline.js";
 import { createOperatorApi } from "./operatorApi.js";
 import { OPERATOR_COPY, fillOperatorCopy } from "./operatorCopy.js";
 import { handoverLines } from "./operatorState.js";
@@ -22,6 +24,20 @@ const numberOfKey = (key) => String(key ?? "").split("_")[0];
 
 export default function SettleDialog({ open, keys = [], rows = [], api: apiProp, onClose, onApplied }) {
   const api = useMemo(() => apiProp ?? createOperatorApi(), [apiProp]);
+  const teamTimeline = useTeamTimeline();
+  // Design 4.4: tờ lệch mà người làm thực tế đang ở nhóm quản lý vào ngày tờ — tính cho họ thì mất điểm.
+  const managerCount = useMemo(
+    () =>
+      rows.filter(
+        (row) =>
+          row?.operator?.state === "mismatch" &&
+          row?.operator?.actualStaff &&
+          resolveTeamMember(teamTimeline, row.operator.actualStaff, row.date).countOnly === true,
+      ).length,
+    [rows, teamTimeline],
+  );
+  const mismatchCount = useMemo(() => rows.filter((row) => row?.operator?.state === "mismatch").length, [rows]);
+  const allManagerMismatch = mismatchCount > 0 && managerCount === mismatchCount;
   const [choice, setChoice] = useState("actual");
   const [preview, setPreview] = useState(null);
   const [previewing, setPreviewing] = useState(false);
@@ -50,12 +66,15 @@ export default function SettleDialog({ open, keys = [], rows = [], api: apiProp,
 
   useEffect(() => {
     if (!open) return;
-    setChoice("actual");
+    // Design 4.4: mọi tờ lệch đều do quản lý truyền thì mặc định giữ người được gán —
+    // tính cho quản lý thì các tờ này không còn điểm KPI.
+    const initial = allManagerMismatch ? "keep" : "actual";
+    setChoice(initial);
     setError("");
     setPreview(null);
-    void runPreview("actual");
+    void runPreview(initial);
     // keys đổi khi mở lại với lựa chọn khác — xem trước lại từ đầu.
-  }, [open, runPreview]);
+  }, [open, runPreview, allManagerMismatch]);
 
   const selectChoice = (nextChoice) => {
     setChoice(nextChoice);
@@ -114,6 +133,12 @@ export default function SettleDialog({ open, keys = [], rows = [], api: apiProp,
             </label>
           ))}
         </fieldset>
+
+        {choice === "actual" && managerCount > 0 ? (
+          <p className="rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text" role="note" data-testid="settle-manager-note">
+            {fillOperatorCopy(copy.managerNote, { n: managerCount })}
+          </p>
+        ) : null}
 
         <p className="text-sm text-ds-text-secondary" aria-live="polite" data-testid="settle-summary">
           {previewing

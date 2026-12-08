@@ -52,6 +52,7 @@ export const OPERATOR_COPY = Object.freeze({
     keptNotMismatch: "{n} không lệch",
     keptNotSettled: "{n} chưa chốt",
     nothing: "Không có tờ nào để đổi.",
+    managerNote: "{n} tờ do quản lý truyền. Tính cho quản lý thì các tờ này không còn điểm KPI.",
     columns: {
       number: "Số tờ khai",
       people: "Người được gán → Người làm thực tế",

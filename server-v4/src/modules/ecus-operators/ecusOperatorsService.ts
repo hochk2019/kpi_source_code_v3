@@ -250,6 +250,7 @@ async function planSplit(
     machines: new Map(machines.map((machine) => [machine.pcName, machine.kind])),
     owners: toPeriods(owners),
     teamOn: roster.teamOn ?? (() => ''),
+    countOnlyOn: roster.countOnlyOn ?? (() => false),
   });
 }
 
@@ -259,7 +260,7 @@ async function planSplit(
  */
 export async function readMachinesRoster(teamsReader?: { readTeamRoster(): Promise<unknown> }): Promise<MachinesRoster> {
   if (!teamsReader) {
-    return { members: [], names: [], memberTeams: [], teamOn: () => '' };
+    return { members: [], names: [], memberTeams: [], teamOn: () => '', countOnlyOn: () => false };
   }
   const raw = await teamsReader.readTeamRoster();
   const roster = normalizeTeamRoster(raw);
@@ -270,7 +271,8 @@ export async function readMachinesRoster(teamsReader?: { readTeamRoster(): Promi
   const memberTeams = roster.teams.flatMap((team) => team.members.map((member) => ({ name: member.name, team: team.name })));
   const timeline = buildTeamTimeline(raw);
   const teamOn = (staffName: string, isoDate: string) => resolveTeamMember(timeline, staffName, isoDate).team || '';
-  return { members, names, memberTeams, teamOn };
+  const countOnlyOn = (staffName: string, isoDate: string) => resolveTeamMember(timeline, staffName, isoDate).countOnly === true;
+  return { members, names, memberTeams, teamOn, countOnlyOn };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -303,6 +305,8 @@ export type MachinesRoster = {
   memberTeams?: Array<{ name: string; team: string }>;
   /** To cua mot nguoi vao mot ngay (chia theo nguoi truyen, design 5.2 dong 6); '' khi khong biet. */
   teamOn?: (staffName: string, isoDate: string) => string;
+  /** Nguoi do co countOnly vao ngay do khong (nhom quan ly — design 4.4). */
+  countOnlyOn?: (staffName: string, isoDate: string) => boolean;
 };
 
 export type MachineSuggestion = { kind: 'staff' | 'external' | ''; staffName: string };
@@ -508,13 +512,17 @@ export function createEcusMachinesService({
       }
       const day = today();
       const since = addDays(day, -SUMMARY_DAYS);
-      const [summary, { owners }, byStaff, modes] = await Promise.all([
+      const [summary, { owners }, byStaff, modes, roster] = await Promise.all([
         store.readMstSummary(mst, since),
         store.readMachines(),
         store.readMstByStaff(mst, since),
         store.readMstModes(),
+        readRoster(),
       ]);
       const periods = toPeriods(owners);
+      // Design 4.4: nguoi count-only hom nay (nhom quan ly) khong tham gia goi y chia — tinh cho ho thi mat diem.
+      const countOnlyOn = roster.countOnlyOn ?? (() => false);
+      const countableStaff = byStaff.filter((row) => !countOnlyOn(row.staffName, day));
       return {
         since,
         total: summary.total,
@@ -525,7 +533,7 @@ export function createEcusMachinesService({
         })),
         mode: modes.includes(mst) ? 'split' : 'assignee',
         byStaff,
-        suggestSplit: splitSuggestion(byStaff) ?? { suggest: false, people: [] },
+        suggestSplit: splitSuggestion(countableStaff) ?? { suggest: false, people: [] },
       };
     },
 
@@ -556,6 +564,7 @@ export function createEcusMachinesService({
         skippedKeep: plan.skippedKeep,
         skippedManual: plan.skippedManual,
         skippedUnresolved: plan.skippedUnresolved,
+        skippedManager: plan.skippedManager,
         alreadyOk: plan.alreadyOk,
         sample: plan.willChange.slice(0, SETTLE_SAMPLE),
       };

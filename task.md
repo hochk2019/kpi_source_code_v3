@@ -1,3 +1,11 @@
+## Handoff 2026-12-08 (spec team-roster-manager-dates — A1-B4 xong, sang B5)
+
+- Done: B4 operators ton trong countOnly (design 4.4). splitPlan: countOnlyOn + skippedManager (to quan ly truyen giu nguyen khi chia); service: readMachinesRoster.countOnlyOn, splitPreview tra skippedManager, mstSummary loc nguoi count-only hom nay truoc khi goi y chia; SplitApplyDialog: cau xem truoc noi them ", {m} do quan ly truyen"; SettleDialog: moi to lech deu do quan ly thi mac dinh keep, chon actual hien canh bao mat diem KPI. Bead cng-l10g.7 dong.
+- Verify: splitPlan 12/12; ecusOperatorsService 20/20; mstOperatorSection 12/12; declarationsSettle 15/15 (4 test moi design 4.4: 2/2 quan ly -> keep, 1/2 -> actual + canh bao, chon keep an canh bao, thang 11 khong canh bao); typecheck 2 phia sach; lint 0 loi.
+- Risk: recordRange/auto-split di qua planSplit nen duong auto cung tu dong ton trong countOnlyOn — da kiem chung qua test service; khong can nghiem thu rieng tren he thu cho B4 vi la luat tinh, C1 se nghiem thu tong the.
+- Decision: mstSummary chi loc count-only cho GOI Y chia, khong an khoi byStaff tra ve (nguoi dung van thay day du ai truyen bao nhieu to); filter o service, khong sua signature splitSuggestion cua domain; warning dung token ds-warning co san (ReconcileDialog pattern).
+- Next: B5 management group tren trang To doi (bead cng-l10g.8) — doc design 5.1 va test table trong tasks.md truoc khi viet test; giao dien tao/sua nhom quan ly.
+
 ## Handoff 2026-12-08 (spec team-roster-manager-dates — A1-B3 xong, sang B4)
 
 - Done: B3 report views + declarations list (design 4.2, 4.3). Bon hang bao cao: rankStaff skip countOnly, TeamKpiPanel loai khoi ranking/donut/tong KPI, ReportTeamsView + ReportStaffView hien "—" o cac o diem; declarations list 0 diem cho to quan ly truyen + KPI tab co cau giai thich — qua hook moi src/lib/useTeamTimeline.js. KEM fix quan trong: api-client normalizeStaffItem/normalizeTeamItem dung lai object tung field lam roi countOnly — da them spread co dieu kien + 2 test hoi quy. Bead cng-l10g.6 dong.

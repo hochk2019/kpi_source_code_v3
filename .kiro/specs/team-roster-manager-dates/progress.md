@@ -266,3 +266,27 @@ CON LAI THEO THU TU:
 - BAI HOC: moi script seed/cam do tren DB co FK cascade phai liet ke cascade truoc khi xoa; undo phai di chuyen member ve nhom goc TRUOC khi xoa team chua ho.
 - Anh kiem chung cuoi (b3-shots): teams view hien "—" o 3 o diem nhom quan ly, giu dong, ty trong 0%; overview: Ha vang mat khoi leading staff, nhom quan ly vang khoi xep hang/donut, tong to khai 14 van dem du. DAT Done-when.
 - CON LAI: don scratch .tmp/b3-*, verify lint+typecheck lan cuoi, so sach (tasks.md B3, bead, task.md 5 dong, backlog), commit B3 (gom ca fix api-client reportingClient.js + tests/reportingClient.test.js), bao cao Lan.
+
+
+## Lifeline 17 (2026-12-08, trong B4 — slice 1/4 xong)
+- B3 DA COMMIT d195777 (trong lifeline 16). Lan yeu cau lam not B4-C2.
+- B4 GOAL: operators ton trong countOnly (design 4.4). Done when: test table tasks.md xanh (2 hang design 4.4 + split suggestion + 3 hang settle dialog), typecheck 2 phia + lint sach. Verify: touched tests; both typechecks; pnpm lint. Files: splitPlan.ts, ecusOperatorsService.ts, MstDetailPanel/SplitApplyDialog, SettleDialog.jsx + tests.
+- SLICE 1 XONG: splitPlan.ts co countOnlyOn? trong SplitContext (mac dinh ()=>false), skippedManager trong SplitPlan; sau unresolved check: countOnlyOn(resolved.staff, declaredAt) thi skippedManager+=1 continue. Test tests/server-v4/splitPlan.test.js 12/12 xanh (3 test moi dung fixture M — Son sang Ban quan ly tu 2026-12-01; EMPTY fixture them skippedManager:0 — hop doi hop dong, test cu cap nhat).
+- CON LAI 3 SLICE:
+  1. Slice 2 service wiring (DANG LAM): readMachinesRoster them countOnlyOn tu timeline ((name,date)=>resolveTeamMember(timeline,name,date).countOnly===true); planSplit truyen countOnlyOn: roster.countOnlyOn; splitPreview tra skippedManager trong response; mstSummary loc ten count-only HOM NAY truoc khi splitSuggestion (test: people [Ha, Son(manager)] -> khong goi y vi con 1 nguoi). Test file tests/server-v4/ecusOperatorsService.test.js (261 dong, khuon buildService/createEcusOperatorsService + splitStore o cuoi file; service factory nhan split:{readRoster}). Luu y: createEcusMachinesService nhan readRoster truc tiep; mstSummary o ~line 505 chua goi readRoster — can them vao Promise.all.
+  2. Slice 3 SplitApplyDialog.jsx: cau xem truoc append ", {m} do quan ly truyen" khi preview.skippedManager>0. Copy trong ecusMachinesCopy.js splitDialog.summary (co placeholder n/a/b/c). KHONG phai MstDetailPanel truc tiep — cau nam trong dialogs/SplitApplyDialog.jsx data-testid split-summary.
+  3. Slice 4 SettleDialog.jsx: dung useTeamTimeline (co san tu B3, src/lib/useTeamTimeline.js) + resolveTeamMember; managerRows = rows mismatch co operator.actualStaff countOnly vao row.date; tat ca mismatch deu la managerRows thi initial choice 'keep' thay 'actual' (ca first preview); choice==='actual' && managerRows.length>0 hien note role=note duoi choices: "{n} to do quan ly truyen. Tinh cho quan ly thi cac to nay khong con diem KPI." Copy them vao operatorCopy.js settle. Test table: 2 rows mismatch ca hai Son ngay quan ly -> initial keep; 1 trong 2 -> initial actual + warning; chon keep an warning. Test file tests/declarationsSettle.test.jsx — khuon renderDialog(api), ROWS co shape {key,mst,date,staff,operator:{state,actualStaff,transmitPc}}; can seed roster vao store (xem khuon tests/useTeamTimeline.test.jsx cua B3).
+- Fixture M chuan o tests/reportTeamTimeline.test.js lines 103-118.
+- Sau B4: B5 (management group tren trang To doi — design 5.1, test table trong tasks.md), C1 (accept-team-roster-manager-api.mjs moi, design 6, PASS 2 lan), C2 (gates + build:safe + dong epic + commit). Commit moi task mot lan, khong push.
+- Scratch hien co: .tmp/b4-split-test.tmp.js (noi dung DA noi vao test file — XOA truoc commit), .tmp/b4-lifeline.tmp.py (XOA luon).
+
+
+## Lifeline 18 (2026-12-08, B4 xong ca 4 slice — cho cong cuoi)
+- B4 CAI DAT XONG. 4 slice deu xanh:
+  1. splitPlan.ts: countOnlyOn + skippedManager — tests/server-v4/splitPlan.test.js 12/12.
+  2. ecusOperatorsService.ts: readMachinesRoster.countOnlyOn, planSplit truyen countOnlyOn, splitPreview tra skippedManager, mstSummary loc count-only hom nay truoc splitSuggestion — tests/server-v4/ecusOperatorsService.test.js 20/20.
+  3. SplitApplyDialog.jsx + ecusMachinesCopy.js (summaryManager ", {m} do quan ly truyen") — tests/mstOperatorSection.test.jsx 12/12.
+  4. SettleDialog.jsx + operatorCopy.js (managerNote "{n} to do quan ly truyen. Tinh cho quan ly thi cac to nay khong con diem KPI."): managerCount tu useTeamTimeline+resolveTeamMember; allManagerMismatch (mismatchCount>0 && managerCount===mismatchCount) thi initial choice keep; choice actual && managerCount>0 hien note role=note data-testid settle-manager-note voi style border-ds-warning/40 bg-ds-warning-soft text-ds-warning-text — tests/declarationsSettle.test.jsx 15/15 (4 test moi, can seed roster bang updateCachedItem(TEAM_KEY, ROSTER) + resetStorageClientForTests trong afterEach).
+- Bai hoc import: SettleDialog o src/components/declarations/operator/ — sau 4 tang, can "../../../../packages/domain/src/teamTimeline.js" (khac DeclarationsListTab chi 3 tang).
+- DANG CHO: typecheck frontend+server, lint (chay nen shell 936563). Neu xanh: so sach (tasks.md danh dau B4, bead cng-l10g.7 close, task.md 5 dong, open-backlog), don scratch, commit B4 mot lan, khong push.
+- SAU B4: B5 (management group tren trang To doi — design 5.1), C1 (accept-team-roster-manager-api.mjs moi, design 6, PASS 2 lan tren he thu), C2 (gates + build:safe + dong epic). Doc ky tasks.md truoc moi task.

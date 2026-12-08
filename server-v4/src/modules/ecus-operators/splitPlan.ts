@@ -39,6 +39,8 @@ export type SplitPlan = {
   skippedKeep: number;
   skippedManual: number;
   skippedUnresolved: number;
+  /** To do quan ly truyen (countOnly vao ngay to khai): khong chia — tinh cho quan ly thi mat diem (design 4.4). */
+  skippedManager: number;
   /** Da ghi dung nguoi truyen: khong ghi gi (dong 5). */
   alreadyOk: number;
 };
@@ -48,16 +50,20 @@ export type SplitContext = {
   owners: readonly OwnerPeriod[];
   /** To cua nguoi vao ngay to khai; '' khi khong biet (giu to hien tai). */
   teamOn: (staffName: string, isoDate: string) => string;
+  /** Nguoi do co countOnly vao ngay do khong (nhom quan ly — design 4.4); mac dinh false. */
+  countOnlyOn?: (staffName: string, isoDate: string) => boolean;
 };
 
 /** Design 5.2 `classifySplit` (amendment T14): dong dau tien khop thang, cho tung to cua MST chia. */
 export function classifySplit(candidates: readonly SettleCandidate[], context: SplitContext): SplitPlan {
+  const countOnlyOn = context.countOnlyOn ?? (() => false);
   const plan: SplitPlan = {
     willChange: [],
     skippedReviewed: 0,
     skippedKeep: 0,
     skippedManual: 0,
     skippedUnresolved: 0,
+    skippedManager: 0,
     alreadyOk: 0,
   };
 
@@ -79,6 +85,10 @@ export function classifySplit(candidates: readonly SettleCandidate[], context: S
     });
     if (resolved.outcome !== 'staff' || !resolved.staff) {
       plan.skippedUnresolved += 1;
+      continue;
+    }
+    if (countOnlyOn(resolved.staff, candidate.declaredAt)) {
+      plan.skippedManager += 1;
       continue;
     }
     if (decision?.decision === 'auto' && !samePerson(candidate.staff, decision.staffAfter)) {

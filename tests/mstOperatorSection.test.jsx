@@ -170,3 +170,31 @@ describe("MstTable: badge Chia theo người truyền", () => {
     expect(within(rows[2]).queryByText("Chia theo người truyền")).toBeNull();
   });
 });
+
+
+describe("SplitApplyDialog — tờ do quản lý truyền (design 4.4)", () => {
+  it("skippedManager > 0: câu xem trước nối thêm ', {m} do quản lý truyền'", async () => {
+    const user = userEvent.setup();
+    const api = makeApi({ ...SUMMARY, mode: "split" });
+    api.previewSplit.mockResolvedValue({ ok: true, willChange: 4, skippedReviewed: 1, skippedKeep: 0, skippedManual: 1, skippedUnresolved: 2, skippedManager: 2, alreadyOk: 3, sample: [] });
+    render(<MstOperatorSection mst={MST} canEdit api={api} />);
+    await user.click(await screen.findByRole("button", { name: "Áp dụng cho tờ khai đã có…" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      await within(dialog).findByText("4 tờ sẽ đổi người phụ trách · giữ nguyên: 1 đã rà soát, 1 đã chốt tay, 2 chưa xác định được người truyền, 2 do quản lý truyền"),
+    ).toBeTruthy();
+  });
+
+  it("skippedManager 0 hoặc vắng mặt: câu xem trước nguyên vẹn như cũ", async () => {
+    const user = userEvent.setup();
+    const api = makeApi({ ...SUMMARY, mode: "split" });
+    api.previewSplit.mockResolvedValue({ ok: true, willChange: 4, skippedReviewed: 1, skippedKeep: 1, skippedManual: 1, skippedUnresolved: 2, skippedManager: 0, alreadyOk: 3, sample: [] });
+    render(<MstOperatorSection mst={MST} canEdit api={api} />);
+    await user.click(await screen.findByRole("button", { name: "Áp dụng cho tờ khai đã có…" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      await within(dialog).findByText("4 tờ sẽ đổi người phụ trách · giữ nguyên: 1 đã rà soát, 2 đã chốt tay, 2 chưa xác định được người truyền"),
+    ).toBeTruthy();
+    expect(within(dialog).queryByText(/do quản lý truyền/)).toBeNull();
+  });
+});

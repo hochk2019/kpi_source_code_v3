@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { classifySplit } from '../../server-v4/src/modules/ecus-operators/splitPlan.ts';
+import { buildTeamTimeline, resolveTeamMember } from '../../packages/domain/src/teamTimeline.js';
 
 // MST chia: HABE cua Đặng Thu Hà, MSHANH cua Lê Thị Hồng Hạnh, MRONE la may chung.
 const MACHINES = new Map([['HABE', 'staff'], ['MSHANH', 'staff'], ['MRONE', 'shared'], ['PG3-PC', 'external']]);
@@ -40,7 +41,7 @@ function candidate(overrides = {}) {
   };
 }
 
-const EMPTY = { willChange: [], skippedReviewed: 0, skippedKeep: 0, skippedManual: 0, skippedUnresolved: 0, alreadyOk: 0 };
+const EMPTY = { willChange: [], skippedReviewed: 0, skippedKeep: 0, skippedManual: 0, skippedUnresolved: 0, skippedManager: 0, alreadyOk: 0 };
 
 describe('classifySplit (design 5.2, T14)', () => {
   it('#1 da ra soat: skippedReviewed', () => {
@@ -114,5 +115,57 @@ describe('classifySplit (design 5.2, T14)', () => {
       originStaff: 'Trần Văn Minh',
       originTeam: 'Tổ 1',
     });
+  });
+});
+
+
+// Fixture M của design 4.4 (spec team-roster-manager-dates): Sơn ở Tổ 1 tới hết 2026-11-30,
+// sang Ban quản lý (management) từ 2026-12-01 — countOnly trong tháng 12, không countOnly trong tháng 11.
+
+const M = {
+  version: 1,
+  teams: [
+    { id: 'team-ban-quan-ly', name: 'Ban quản lý', kind: 'management', members: [{ id: 'son', name: 'Phạm Văn Sơn' }] },
+    { id: 't1', name: 'Tổ 1', members: [{ id: 'ha', name: 'Đặng Thu Hà' }] },
+  ],
+  formerTeams: [],
+  departed: [],
+  memberships: [
+    { memberId: 'son', teamId: 't1', from: null, to: '2026-11-30' },
+    { memberId: 'son', teamId: 'team-ban-quan-ly', from: '2026-12-01', to: null },
+    { memberId: 'ha', teamId: 't1', from: null, to: null },
+  ],
+};
+
+const TIMELINE_M = buildTeamTimeline(M);
+const countOnlyOnM = (name, date) => resolveTeamMember(TIMELINE_M, name, date).countOnly === true;
+
+const MACHINES_SON = new Map([...MACHINES, ['MAYSON', 'staff']]);
+const OWNERS_SON = [...OWNERS, { pcName: 'MAYSON', staffName: 'Phạm Văn Sơn', effective_from: '', effective_to: '' }];
+const CONTEXT_M = {
+  machines: MACHINES_SON,
+  owners: OWNERS_SON,
+  teamOn: (name) => (name === 'Phạm Văn Sơn' ? 'Ban quản lý' : TEAMS[name] ?? ''),
+  countOnlyOn: countOnlyOnM,
+};
+
+describe('classifySplit — tờ do quản lý truyền (design 4.4)', () => {
+  it('người truyền countOnly vào ngày tờ khai (Sơn, 2026-12-02): skippedManager 1, willChange rỗng', () => {
+    const row = candidate({ declaredAt: '2026-12-02', facts: facts('MAYSON') });
+    expect(classifySplit([row], CONTEXT_M)).toEqual({ ...EMPTY, skippedManager: 1 });
+  });
+
+  it('cùng người đó vào ngày không countOnly (2026-11-15): willChange 1 như thường', () => {
+    const row = candidate({ declaredAt: '2026-11-15', facts: facts('MAYSON') });
+    const plan = classifySplit([row], CONTEXT_M);
+    expect(plan.skippedManager).toBe(0);
+    expect(plan.willChange).toHaveLength(1);
+    expect(plan.willChange[0].afterStaff).toBe('Phạm Văn Sơn');
+  });
+
+  it('context không có countOnlyOn: mặc định false — hành vi cũ nguyên vẹn', () => {
+    const row = candidate({ declaredAt: '2026-12-02', facts: facts('MAYSON') });
+    const plain = { machines: MACHINES_SON, owners: OWNERS_SON, teamOn: () => '' };
+    expect(classifySplit([row], plain).willChange).toHaveLength(1);
   });
 });

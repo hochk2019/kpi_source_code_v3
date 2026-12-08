@@ -98,7 +98,8 @@ export default function SplitApplyDialog({ open, mst, api, onClose, onApplied })
                 a: Number(preview.skippedReviewed) || 0,
                 b: (Number(preview.skippedKeep) || 0) + (Number(preview.skippedManual) || 0),
                 c: Number(preview.skippedUnresolved) || 0,
-              })
+              }) +
+              ((Number(preview.skippedManager) || 0) > 0 ? fillMachinesCopy(copy.summaryManager, { m: Number(preview.skippedManager) }) : "")
             : ""}
         </p>
         {error ? <div className={ERROR_CLASS} role="alert">{error}</div> : null}
