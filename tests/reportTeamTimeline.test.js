@@ -207,3 +207,79 @@ describe("buildReportData — countOnly của design 4.1 (manager-dates)", () =>
     }
   });
 });
+
+// Fixture M2 cho cng-5md3: như M nhưng Ban quản lý có thêm Hoa và Tổ 1 có thêm Khoa —
+// cả hai đều không truyền tờ khai nào trong kỳ.
+const M2 = {
+  version: 1,
+  teams: [
+    {
+      id: "team-ban-quan-ly",
+      name: "Ban quản lý",
+      kind: "management",
+      members: [
+        { id: "son", name: "Phạm Văn Sơn" },
+        { id: "hoa", name: "Trần Thị Hoa" },
+      ],
+    },
+    {
+      id: "t1",
+      name: "Tổ 1",
+      members: [
+        { id: "ha", name: "Đặng Thu Hà" },
+        { id: "khoa", name: "Vũ Đức Khoa" },
+      ],
+    },
+  ],
+  formerTeams: [],
+  departed: [],
+  memberships: [
+    { memberId: "son", teamId: "t1", from: null, to: "2026-11-30" },
+    { memberId: "son", teamId: "team-ban-quan-ly", from: "2026-12-01", to: null },
+    { memberId: "hoa", teamId: "team-ban-quan-ly", from: null, to: null },
+    { memberId: "ha", teamId: "t1", from: null, to: null },
+    { memberId: "khoa", teamId: "t1", from: null, to: null },
+  ],
+};
+function buildM2Report(from, to) {
+  const rows = [
+    plainRow("R3", "2026-12-02", "Đặng Thu Hà"),
+  ];
+  return buildReportData(rows, { roster: M2, from, to });
+}
+
+describe("buildReportData — countOnly cho quản lý không truyền tờ (cng-5md3)", () => {
+  it("quản lý 0 tờ khai trong kỳ vẫn countOnly — không lọt xếp hạng nhân viên", () => {
+    const report = buildM2Report("2026-11-01", "2026-12-31");
+    const hoa = report.staff.list.find((entry) => entry.name === "Trần Thị Hoa");
+    expect(hoa, "phải có entry Hoa (seed từ roster)").toBeDefined();
+    expect(hoa.stats.decls).toBe(0);
+    expect(hoa.countOnly).toBe(true);
+  });
+
+  it("nhân viên thường 0 tờ khai KHÔNG countOnly — vẫn xếp hạng bình thường", () => {
+    const report = buildM2Report("2026-11-01", "2026-12-31");
+    const khoa = report.staff.list.find((entry) => entry.name === "Vũ Đức Khoa");
+    expect(khoa, "phải có entry Khoa (seed từ roster)").toBeDefined();
+    expect(khoa.stats.decls).toBe(0);
+    expect(khoa).not.toHaveProperty("countOnly");
+  });
+
+  it("Sơn 0 tờ trong kỳ riêng tháng 11 (cuối kỳ còn ở Tổ 1): KHÔNG countOnly", () => {
+    const rows = [plainRow("R1", "2026-12-02", "Đặng Thu Hà")];
+    const report = buildReportData(rows, { roster: M2, from: "2026-11-01", to: "2026-11-30" });
+    const son = report.staff.list.find((entry) => entry.name === "Phạm Văn Sơn");
+    expect(son, "phải có entry Sơn").toBeDefined();
+    expect(son.stats.decls).toBe(0);
+    expect(son).not.toHaveProperty("countOnly");
+  });
+
+  it("Sơn 0 tờ trong kỳ riêng tháng 12 (cuối kỳ đã sang Ban quản lý): countOnly true", () => {
+    const rows = [plainRow("R3", "2026-12-02", "Đặng Thu Hà")];
+    const report = buildReportData(rows, { roster: M2, from: "2026-12-01", to: "2026-12-31" });
+    const son = report.staff.list.find((entry) => entry.name === "Phạm Văn Sơn");
+    expect(son, "phải có entry Sơn").toBeDefined();
+    expect(son.stats.decls).toBe(0);
+    expect(son.countOnly).toBe(true);
+  });
+});

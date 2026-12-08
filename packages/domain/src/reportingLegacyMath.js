@@ -1518,6 +1518,12 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
       out.countOnly = true;
 
+    } else if (entry.declRows === 0 && resolveTeamMember(teamTimeline, entry.name, end).countOnly) {
+
+      // cng-5md3: quản lý không truyền tờ nào trong kỳ vẫn không xếp hạng —
+      // resolve theo ngày cuối kỳ: cuối kỳ đang ở nhóm quản lý thì countOnly.
+      out.countOnly = true;
+
     }
 
     return out;

@@ -1,3 +1,11 @@
+## Handoff 2026-12-08 (chieu) — Sua loi countOnly cng-5md3
+
+- Done: quan ly 0 to khai trong ky van countOnly (khong lot xep hang nhan vien) — resolve theo ngay cuoi ky qua resolveTeamMember; 4 test moi trong reportTeamTimeline.test.js (15/15 xanh), 178 test lien quan xanh.
+- Verify: vitest 6+7 file pass 132+46; lint 0 loi; 2 typecheck sach; test:safe:all 638 file/6494 test 0 fail.
+- Risk: rat nho — chi them nhanh else-if khi declRows===0; roster khong co nhom quan ly van byte-identical (test cu xanh).
+- Decision: Lan da chon sua luon edge-case nay va giu nguyen lich su git (khong rewrite commit 3c219ef).
+- Next: bead cng-5md3 da dong, commit cuc bo xong; cho Lan chon viec tiep theo tu backlog.
+
 ## Handoff 2026-12-08 — EPIC team-roster-manager-dates XONG 10/10
 
 - Done: C2 gates — lint 0 loi, 2 typecheck sach, test:safe:all 638 file/6490 test 0 fail, build:safe PASS. Epic cng-l10g da dong. Bao cao Lan kem go-live note migrations 022/023/024.
