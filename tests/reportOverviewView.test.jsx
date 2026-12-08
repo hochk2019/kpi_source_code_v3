@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
@@ -156,7 +156,7 @@ describe("ReportOverviewView — task 2.5 company insights composition", () => {
       />,
     );
     expect(screen.getByText("1 mới trong kỳ")).toBeTruthy();
-    const button = screen.getByRole("button", { name: /doanh nghiệp/i });
+    const button = within(screen.getByTestId("key-numbers-strip")).getByRole("button", { name: /doanh nghiệp/i });
     fireEvent.click(button);
     expect(screen.getByTestId("new-companies-popover")).toBeTruthy();
     expect(screen.getByText("07/11/2026")).toBeTruthy();

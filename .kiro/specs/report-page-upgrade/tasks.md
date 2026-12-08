@@ -300,7 +300,7 @@ Verify: the test files above; `pnpm lint`; `pnpm run typecheck:frontend`.
 Difficulty: high. No `ResizeObserver`, no `getBoundingClientRect`: the height comes from CSS
 only.
 
-### [ ] C3 "Nhận định trong kỳ" (R3.6)
+### [x] C3 "Nhận định trong kỳ" (R3.6)
 
 Files: new `overview/insights.js`, `overview/InsightsPanel.jsx`, `tests/reportInsights.test.js`,
 `tests/reportInsightsPanel.test.jsx`; edit `ReportOverviewView.jsx`.

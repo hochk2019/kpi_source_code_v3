@@ -8,7 +8,9 @@ import { TopCompaniesPanel } from "@/components/reporting/overview/TopCompaniesP
 import { DeclCompositionPanel } from "@/components/reporting/overview/DeclCompositionPanel.jsx";
 import { NewCompaniesPopover } from "@/components/reporting/overview/NewCompaniesPopover.jsx";
 import { TodoPanel } from "@/components/reporting/overview/TodoPanel.jsx";
-import { buildStripCells } from "@/components/reporting/overview/overviewMath.js";
+import { buildStripCells, previousPeriodSuffix } from "@/components/reporting/overview/overviewMath.js";
+import { InsightsPanel } from "@/components/reporting/overview/InsightsPanel.jsx";
+import { buildInsights } from "@/components/reporting/overview/insights.js";
 
 // "trong kỳ 01/11 đến 30/11/2026" (L8); thiếu ngày thì chỉ "trong kỳ".
 function formatCompanyCaption(from, to) {
@@ -67,14 +69,26 @@ export function ReportOverviewView({
     return cells;
   }, [report, from, to, companyInsights]);
 
-  const insights = companyInsights || {
+  const companyData = companyInsights || {
     companies: [],
     loaiHinh: [],
     importCount: 0,
     exportCount: 0,
   };
-  const totalDecls = insights.importCount + insights.exportCount;
+  const totalDecls = companyData.importCount + companyData.exportCount;
   const companyCaption = formatCompanyCaption(from, to);
+  const insightItems = useMemo(
+    () =>
+      buildInsights({
+        summary: report?.summary,
+        previous: report?.previous || null,
+        teams: report?.teams?.list,
+        staff: report?.staff?.list,
+        companyInsights,
+        suffix: previousPeriodSuffix(from, to),
+      }),
+    [report, companyInsights, from, to],
+  );
 
   const ROW = "grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]";
   const LEFT = "min-w-0 lg:col-start-1";
@@ -116,14 +130,17 @@ export function ReportOverviewView({
             onViewModeChange={onTeamPanelViewChange}
           />
         </div>
+        <div className={RIGHT}>
+          <InsightsPanel insights={insightItems} onOpen={(target) => onSwitchView && onSwitchView(target.view)} />
+        </div>
       </div>
 
       <div className={ROW}>
         <div className={RIGHT}>
           <DeclCompositionPanel
-            importCount={insights.importCount}
-            exportCount={insights.exportCount}
-            loaiHinh={insights.loaiHinh}
+            importCount={companyData.importCount}
+            exportCount={companyData.exportCount}
+            loaiHinh={companyData.loaiHinh}
           />
         </div>
       </div>
@@ -131,7 +148,7 @@ export function ReportOverviewView({
       <div className={ROW}>
         <div className={LEFT}>
           <TopCompaniesPanel
-            companies={insights.companies}
+            companies={companyData.companies}
             totalDecls={totalDecls}
             count={companyCount}
             onCountChange={onCompanyCountChange}
