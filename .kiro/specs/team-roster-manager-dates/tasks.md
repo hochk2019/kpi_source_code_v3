@@ -93,7 +93,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
   - Stop if: the migration result is not `compatible: true`.
   - Verify: the test files above; `pnpm run typecheck:server-v4`; `pnpm run typecheck:frontend`; `pnpm lint`.
 
-- [ ] **B2 Count only in the rule and the report** (R5.1, R5.2). Difficulty HIGH (report blast radius).
+- [x] **B2 Count only in the rule and the report** (R5.1, R5.2). Difficulty HIGH (report blast radius).
   - Files: `packages/domain/src/teamTimeline.js`, `teamTimeline.d.ts`,
     `packages/domain/src/reportingLegacyMath.js`; tests `tests/teamTimeline.test.js`,
     `tests/reportTeamTimeline.test.js`.

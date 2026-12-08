@@ -95,7 +95,7 @@ describe("buildTeamTimeline — hai trường hợp phụ dưới bảng", () =>
     expect(() => buildTeamTimeline(null)).not.toThrow();
     expect(() => buildTeamTimeline({ version: 1 })).not.toThrow();
     const out = resolveTeamMember(buildTeamTimeline(null), "Lan", "2026-01-01");
-    expect(out).toEqual({ known: false, name: "Lan", team: "", memberId: "" });
+    expect(out).toEqual({ known: false, name: "Lan", team: "", memberId: "", countOnly: false });
   });
 });
 
@@ -128,5 +128,57 @@ describe("lastDayOfMonth", () => {
     expect(lastDayOfMonth("")).toBe("");
     expect(lastDayOfMonth("2026-1")).toBe("");
     expect(lastDayOfMonth("abc")).toBe("");
+  });
+});
+
+// Fixture M của design 3.3 (spec team-roster-manager-dates).
+const M = {
+  version: 1,
+  teams: [
+    { id: "team-ban-quan-ly", name: "Ban quản lý", kind: "management", members: [{ id: "son", name: "Phạm Văn Sơn" }] },
+    { id: "t1", name: "Tổ 1", members: [{ id: "ha", name: "Đặng Thu Hà" }] },
+  ],
+  formerTeams: [{ id: "t9", name: "Quản lý cũ", kind: "management" }],
+  departed: [{ id: "binh", name: "Bình", leftOn: "2026-06-01", lastTeamId: "t9" }],
+  memberships: [
+    { memberId: "son", teamId: "t1", from: null, to: "2026-11-30" },
+    { memberId: "son", teamId: "team-ban-quan-ly", from: "2026-12-01", to: null },
+    { memberId: "ha", teamId: "t1", from: null, to: null },
+    { memberId: "binh", teamId: "t9", from: null, to: "2026-05-31" },
+  ],
+};
+
+describe("resolveTeamMember — countOnly của design 3.3 (manager-dates)", () => {
+  const rows = [
+    ["Phạm Văn Sơn", "2026-11-15", "Tổ 1", false],
+    ["Phạm Văn Sơn", "2026-12-01", "Ban quản lý", true],
+    ["pham van son", "", "Ban quản lý", true],
+    ["Đặng Thu Hà", "2026-12-01", "Tổ 1", false],
+    ["Bình", "2026-03-01", "Quản lý cũ", true],
+    ["Bình", "2026-08-01", "Quản lý cũ", true],
+    ["Người lạ", "2026-12-01", "", false],
+  ];
+  it.each(rows)("%s @ %s → %s countOnly=%s", (rawName, ymd, team, countOnly) => {
+    const out = resolve(rawName, ymd, M);
+    expect(out.team).toBe(team);
+    expect(out.countOnly).toBe(countOnly);
+  });
+
+  it("roster không có memberships: tra kind theo tên tổ (period không có teamId)", () => {
+    const out = resolve("Phạm Văn Sơn", "2026-11-15", { version: 1, teams: M.teams });
+    expect(out.team).toBe("Ban quản lý");
+    expect(out.countOnly).toBe(true);
+  });
+
+  it("bảng cũ của spec gốc giữ nguyên kết quả và có countOnly false", () => {
+    for (const [rawName, ymd] of [
+      ["Nguyễn Thị Hương", "2026-11-30"],
+      ["Nguyễn Thị Hương", "2026-12-01"],
+      ["Bảo", "2026-02-10"],
+      ["Lan", "2026-08-01"],
+      ["Người lạ", "2026-12-01"],
+    ]) {
+      expect(resolve(rawName, ymd).countOnly).toBe(false);
+    }
   });
 });

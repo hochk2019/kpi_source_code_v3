@@ -1,3 +1,11 @@
+## Handoff 2026-12-08 (spec team-roster-manager-dates — A1-B2 xong, sang B3)
+
+- Done: B2 countOnly xuyen suot luat + bao cao (design 3.3, 4.1). resolveTeamMember tra countOnly; buildReportData resolve truoc comparison push, to khai count-only 0 diem o moi cap nhung van dem; staff/team countOnly co dieu kien (key vang mat nguoc lai — byte-identical). Bead cng-l10g.5 dong.
+- Verify: teamTimeline+reportTeamTimeline 43/43; test:safe frontend 3892/3892 — moi test bao cao cu xanh NGUYEN VEN; typecheck:frontend sach; lint 0 loi.
+- Risk: B3 cham report views dung chung (overviewMath rankStaff, TeamKpiPanel, ReportTeamsView, staffViewModel) — xac nhan /api/v4/reporting/view pass countOnly TRUOC khi sua view (design 4.2 dong cuoi).
+- Decision: countOnly cua team tra theo kindLookup.byName vi report chi co ten to; staff countOnly chi khi declRows>0 VA tat ca count-only (tranh vacuous-truth cho nguoi chua co to khai — nguoi moi vao nhom quan ly chua khai gi khong bi gan nhan sai); p=0.4 cho to A11 thuong.
+- Next: B3 report views + declarations list (bead cng-l10g.6) — doc design 4.2, 4.3 truoc khi viet test.
+
 ## Handoff 2026-12-08 (spec team-roster-manager-dates — A1-B1 xong, sang B2)
 
 - Done: B1 migration 024 teams.kind + kind xuyen suot roster (plan/document/readers/store/overview). Migration DA AP len he thu: compatible TRUE, actualVersion 24, runtimeRW verified. Bead cng-l10g.4 dong.

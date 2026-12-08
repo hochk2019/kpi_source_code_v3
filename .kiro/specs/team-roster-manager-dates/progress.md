@@ -156,3 +156,43 @@ CON LAI THEO THU TU:
 - Store/readers: rowsToRosterState đọc kind + management active lên đầu; UPSERT ghi kind; writeRoster (whole-roster) cố tình KHÔNG đụng kind (R4.3, có test chứng minh); teamRosterDocument/postgresTeamRosterAsyncReader/teamsOverview/src-lib-teamRoster đều giữ kind; teamsWithoutLead bỏ nhóm quản lý.
 - Test: plan 71/71 (B1-B10), migrationFiles 28/28, document+reader+overview+store 38/38, commandsStore+stableIds 29/29. Typecheck 2 phía sạch, lint 0 lỗi.
 - Quyết định tự chọn: sanitizeTeam trong src/lib/teamRoster.js cũng giữ kind (theo nguyên tắc chung của design: reader nào giữ leadMemberId thì giữ kind), dù design chỉ nêu deepCloneRoster — không giữ thì UI mất kind sau sanitize.
+
+
+## Lifeline 8 — B1 cho commit, B2 da doc design (2026-12-08)
+
+- B1 HOAN TAT code+test+migration, commit dang chay nen (shell_id b1-commit, hook mat vai phut — poll git log, HEAD hien van e1e968f). File commit msg: .cutover/b1-commit-msg.tmp.txt. Khi commit vao: xoa file msg do truoc commit tiep theo.
+- B2 (bead cng-l10g.5) DA DOC DESIGN — tom tat san de khoi doc lai:
+  * Files: packages/domain/src/teamTimeline.js, teamTimeline.d.ts, packages/domain/src/reportingLegacyMath.js; tests tests/teamTimeline.test.js, tests/reportTeamTimeline.test.js.
+  * BUOC 1: resolveTeamMember tra them countOnly — true khi team cua period co kind management. Tra cu kind: theo team id trong roster.teams roi roster.formerTeams; khi period khong co team id thi theo normalizeName(ten team). Fixture M + bang 7 dong + dong no-memberships trong design 3.3. Moi dong bang cu cua spec goc phai giu ket qua va co countOnly:false.
+  * BUOC 2: buildReportData (reportingLegacyMath.js) theo design 4.1 — resolve nguoi TRUOC comparison push (hien push truoc resolve); detail row + comparison series kpi=0 khi countOnly; team entry countOnly:true cho management; staff entry countOnly:true khi MOI to khai trong ky deu count-only, key vang mat neu khong (byte-identical khi khong co nhóm quản lý). Counts khong doi. Adjustments khong dong vao (T5). Bang test 4.1: fixture M, r1 Son 2026-11-15, r2 Son 2026-12-02, r3 Ha 2026-12-02, viet p la so literal tinh tay.
+  * BUOC 3: moi test bao cao hien co phai xanh NGUYEN VEN — TUYET DOI khong sua test cu cho khop.
+  * Verify: 2 file test --maxWorkers=2; pnpm test:safe (frontend group); typecheck:frontend; lint.
+  * Not allowed: dong vao adjustment logic; reformat file.
+- Sau B2: B3 (report views + declarations list), B4 (operators), B5 (UI nhóm quản lý), C1, C2 — xem tasks.md.
+
+
+## Lifeline 9 — B2 buoc 1 xong, dang buoc 2 (2026-12-08)
+
+- Commit B1 69611e0 DA VAO. Bead cng-l10g.4 dong, so sach B1 day du.
+- B2 BUOC 1 XONG: countOnly trong teamTimeline.js + d.ts, test 32/32 xanh (9 dong design 3.3 + 23 cu nguyen ven). Cap nhat hop dong test cu: exact-shape fallback them countOnly:false (design 3.3 san cho).
+- Cai dat: kindLookupOf trong buildTeamTimeline (byId/byName tu teams+formerTeams, chi management); resolveTeamMember tra countOnly — theo teamId neu co, khong thi normalizeName(team). kindLookup nam trong timeline object.
+- DANG BUOC 2: buildReportData trong packages/domain/src/reportingLegacyMath.js theo design 4.1 (da tom tat o lifeline 8). File test: tests/reportTeamTimeline.test.js — CAN DOC khuon truoc khi viet test. Scratch .tmp/b2-timeline-tests.tmp.js can xoa truoc commit.
+- CON LAI B2: viet test 4.1 (RED) -> implement reportingLegacyMath -> moi test bao cao cu xanh NGUYEN VEN -> verify gates (2 file test + pnpm test:safe frontend + typecheck:frontend + lint) -> so sach + commit B2.
+
+
+## Lifeline 10 — B2 cai dat xong, dang verify (2026-12-08)
+
+- B2 CAU TRUC DA XONG: teamTimeline countOnly (32/32) + reportingLegacyMath design 4.1 (43/43 gom 7 test moi 4.1 + cu nguyen ven).
+- p = 0.4 (A11, 1 item, 0 licenses, luat mac dinh). Probe: .tmp/b2-probe-p.tmp.mjs.
+- Cai dat reportingLegacyMath: (1) resolveTeamMember doi len TRUOC comparisonRows.push, kpiValue = resolved.countOnly ? 0 : baseKpi; (2) xoa resolve cu sau filter; (3) ensureStaff them declRows/countOnlyDeclRows, tang trong vong lap chinh; (4) serialize staff countOnly khi declRows>0 va tat ca count-only; team countOnly qua teamTimeline.kindLookup.byName[normalizeName(name)] — ca hai key vang mat khi khong thoa (byte-identical).
+- DANG CHAY: verify gates B2 (xem tasks.md) — test bao cao toan bo + test:safe frontend + typecheck + lint. Chua xoa scratch .tmp/b2-*.
+- CON LAI sau khi xanh: xoa scratch .tmp/b2-timeline-tests.tmp.js, .tmp/b2-report-tests.tmp.js, .tmp/b2-probe-p.tmp.mjs; so sach tasks.md/progress/bead cng-l10g.5 (B2)/task.md/backlog; commit B2 (message chua viet). Sau do B3 theo Order.
+
+
+## B2 xong (2026-12-08)
+
+- countOnly xuyen suot: teamTimeline (luat thuan) + reportingLegacyMath (bao cao). Design 3.3 + 4.1 day du.
+- Verify: teamTimeline.test + reportTeamTimeline.test 43/43; test:safe frontend 3892/3892 — moi test bao cao cu xanh NGUYEN VEN; typecheck:frontend sach; lint 0 loi.
+- Kiem chung byte-identical: test roster khong co nhom quan ly khang dinh staff/team khong co key countOnly.
+- Quyet dinh ky thuat: countOnly cua team tra theo kindLookup.byName (report chi co ten to); staff countOnly chi khi declRows>0 va tat ca count-only (tranh vacuous-truth cho nguoi chua co to khai).
+- Bead cng-l10g.5 dong. Tiep: B3 report views + declarations list (design 4.2, 4.3).

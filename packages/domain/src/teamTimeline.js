@@ -48,9 +48,27 @@ const validPeriodsOf = (memberships, memberId, teamName) =>
       return a.from < b.from ? -1 : a.from > b.from ? 1 : 0;
     });
 
+// Tra cứu kind của tổ (design 3.3 spec team-roster-manager-dates): theo team id trên roster.teams
+// rồi roster.formerTeams; khi period không có team id (roster không memberships) thì theo
+// normalizeName(tên tổ) trên cùng hai danh sách. Chỉ 'management' mới countOnly.
+const kindLookupOf = (roster) => {
+  const byId = new Map();
+  const byName = new Map();
+  const remember = (team) => {
+    if (!team || team.kind !== "management") return;
+    if (typeof team.id === "string" && team.id) byId.set(team.id, true);
+    const key = normalizeName(team.name);
+    if (key) byName.set(key, true);
+  };
+  for (const team of asArray(asObject(roster).teams)) remember(team);
+  for (const team of asArray(asObject(roster).formerTeams)) remember(team);
+  return { byId, byName };
+};
+
 export function buildTeamTimeline(input) {
   const roster = asObject(input);
   const byKey = new Map();
+  const kindLookup = kindLookupOf(roster);
   try {
     const current = mapMemberNamesToTeams(roster);
     const byName = new Map();
@@ -112,11 +130,11 @@ export function buildTeamTimeline(input) {
   } catch {
     // never throws: dữ liệu xấu thì trả timeline rỗng, resolveTeamMember sẽ trả known:false
   }
-  return { byKey };
+  return { byKey, kindLookup };
 }
 
 export function resolveTeamMember(timeline, rawName, ymd) {
-  const fallback = { known: false, name: normalizeStr(rawName), team: "", memberId: "" };
+  const fallback = { known: false, name: normalizeStr(rawName), team: "", memberId: "", countOnly: false };
   const key = normalizeName(rawName);
   if (!key) return fallback;
   const person = timeline && timeline.byKey instanceof Map ? timeline.byKey.get(key) : undefined;
@@ -135,11 +153,22 @@ export function resolveTeamMember(timeline, rawName, ymd) {
   } else {
     chosen = periods[periods.length - 1] || null;
   }
+  let countOnly = false;
+  if (chosen) {
+    const lookup = asObject(timeline).kindLookup;
+    if (lookup && lookup.byId instanceof Map && lookup.byName instanceof Map) {
+      countOnly =
+        typeof chosen.teamId === "string" && chosen.teamId !== ""
+          ? lookup.byId.get(chosen.teamId) === true
+          : lookup.byName.get(normalizeName(chosen.team)) === true;
+    }
+  }
   return {
     known: true,
     name: person.name,
     team: chosen ? chosen.team : "",
     memberId: typeof person.memberId === "string" ? person.memberId : "",
+    countOnly,
   };
 }
 

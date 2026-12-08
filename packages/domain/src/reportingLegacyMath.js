@@ -873,6 +873,11 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
         rows: [],
 
+        // Bộ đếm nội bộ cho countOnly (design 4.1): chỉ tính dòng tờ khai, không tính điểm bổ sung.
+        declRows: 0,
+
+        countOnlyDeclRows: 0,
+
       });
 
     }
@@ -1014,7 +1019,11 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
     const baseKpi = computeKPI(sanitized, rowRules, rowLicenseMaps);
 
-    const kpiValue = baseKpi;
+    // Resolve trước cả comparison push (design 4.1 spec team-roster-manager-dates):
+    // tờ khai của người đang ở nhóm quản lý vẫn đếm số tờ nhưng có 0 điểm.
+    const resolved = resolveTeamMember(teamTimeline, sanitized.nhan_vien, date);
+
+    const kpiValue = resolved.countOnly ? 0 : baseKpi;
 
     const exportFlag = isExportDecl(sanitized.so_tk, sanitized.loai_hinh);
 
@@ -1055,8 +1064,6 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
     if (end && date > end) continue;
 
 
-
-    const resolved = resolveTeamMember(teamTimeline, sanitized.nhan_vien, date);
 
     const staffKey = resolved.known ? normalizeName(resolved.name) : normalizeName(sanitized.nhan_vien);
 
@@ -1145,6 +1152,10 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
     staffEntry.teams.add(teamEntry.name);
 
     staffEntry.rows.push(detailRow);
+
+    staffEntry.declRows += 1;
+
+    if (resolved.countOnly) staffEntry.countOnlyDeclRows += 1;
 
     accumulate(staffEntry.stats, detailRow);
 
@@ -1479,7 +1490,7 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
     const adjustmentEntry = adjustmentMeta.byStaff.get(entry.key);
 
-    return {
+    const out = {
 
       key: entry.key,
 
@@ -1500,6 +1511,16 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
       adjustmentSummary: cloneAdjustmentTotals(adjustmentEntry?.totals),
 
     };
+
+    // countOnly chỉ xuất hiện khi MỌI tờ khai trong kỳ đều count-only (design 4.1);
+    // vắng mặt key để output không có nhóm quản lý giữ nguyên byte-identical.
+    if (entry.declRows > 0 && entry.countOnlyDeclRows === entry.declRows) {
+
+      out.countOnly = true;
+
+    }
+
+    return out;
 
   }).sort((a, b) => {
 
@@ -1573,7 +1594,7 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
 
 
-    return {
+    const out = {
 
       key: entry.key,
 
@@ -1590,6 +1611,16 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
       adjustmentSummary: cloneAdjustmentTotals(adjustmentEntry?.totals),
 
     };
+
+    // Nhóm quản lý (design 4.1): tra kind theo normalizeName(tên tổ) trên teams + formerTeams;
+    // vắng mặt key khi không phải nhóm quản lý để output giữ nguyên byte-identical.
+    if (teamTimeline && teamTimeline.kindLookup && teamTimeline.kindLookup.byName.get(normalizeName(entry.name)) === true) {
+
+      out.countOnly = true;
+
+    }
+
+    return out;
 
   }).sort((a, b) => {
 

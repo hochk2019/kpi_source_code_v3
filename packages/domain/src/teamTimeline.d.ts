@@ -17,6 +17,7 @@ export interface TeamTimelinePerson {
 
 export interface TeamTimeline {
   byKey: Map<string, TeamTimelinePerson>;
+  kindLookup: { byId: Map<string, true>; byName: Map<string, true> };
 }
 
 export interface TeamMemberResolution {
@@ -24,6 +25,8 @@ export interface TeamMemberResolution {
   name: string;
   team: string;
   memberId: string;
+  /** true khi tổ của period được chọn là nhóm quản lý: chỉ đếm số tờ, không tính điểm. */
+  countOnly: boolean;
 }
 
 /** 'yyyy-mm' -> ngày cuối tháng 'yyyy-mm-dd'; không phải yyyy-mm: ''. */
