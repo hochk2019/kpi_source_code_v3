@@ -99,10 +99,13 @@ describe("parseTeamsSortParam / serializeTeamsSort", () => {
 });
 
 describe("computePreviousWindow", () => {
-  it("dời cửa sổ về trước đúng bằng độ dài kỳ (theo logic comparison của domain)", () => {
-    // Kỳ 01/11/2026 - 30/11/2026 (30 ngày) -> kỳ trước 02/10/2026 - 31/10/2026.
-    const prev = computePreviousWindow("2026-11-01", "2026-11-30");
-    expect(prev).toEqual({ from: "2026-10-02", to: "2026-10-31" });
+  it("kỳ tròn tháng -> lùi đúng tháng trước (design 3.1 dòng 1)", () => {
+    expect(computePreviousWindow("2026-11-01", "2026-11-30")).toEqual({ from: "2026-10-01", to: "2026-10-31" });
+  });
+
+  it("kỳ lẻ ngày -> lùi đúng số ngày (design 3.1 dòng 6 và 7)", () => {
+    expect(computePreviousWindow("2026-11-10", "2026-11-19")).toEqual({ from: "2026-10-31", to: "2026-11-09" });
+    expect(computePreviousWindow("2026-11-01", "2026-11-15")).toEqual({ from: "2026-10-17", to: "2026-10-31" });
   });
 
   it("kỳ 1 ngày -> kỳ trước là ngày liền trước", () => {

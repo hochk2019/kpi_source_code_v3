@@ -2,6 +2,7 @@
 // Không import React — input truyền vào, output trả ra.
 
 import { percentChange } from "@/components/reporting/overview/overviewMath.js";
+import { previousWindow } from "../../../packages/domain/src/reportPeriods.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -85,16 +86,10 @@ function parseISODate(raw) {
   return Number.isFinite(time) ? time : null;
 }
 
-// Cửa sổ kỳ trước: cùng độ dài, liền ngay trước `from` — y hệt logic comparison
-// của domain (reportingLegacyMath: prevEnd = start - 1 ngày, dài bằng kỳ hiện tại).
+// Cửa sổ kỳ trước (spec report-page-upgrade design 3.1): kỳ tròn tháng thì lùi đúng số tháng
+// tròn, còn lại lùi đúng số ngày liền trước `from`.
 export function computePreviousWindow(from, to) {
-  const startMs = parseISODate(from);
-  const endMs = parseISODate(to);
-  if (startMs === null || endMs === null || endMs < startMs) return null;
-  const rangeMs = endMs - startMs + DAY_MS;
-  const prevEnd = startMs - DAY_MS;
-  const prevStart = prevEnd - rangeMs + DAY_MS;
-  return { from: formatISODate(new Date(prevStart)), to: formatISODate(new Date(prevEnd)) };
+  return previousWindow(from, to);
 }
 
 const DAY_BUCKET_MAX_SPAN = 62;

@@ -69,7 +69,7 @@ through it (three themes, six tabs, one team, one person).
 
 ## Group A: data (server, domain, client)
 
-### [ ] A1 Period helpers
+### [x] A1 Period helpers
 
 Files: new `packages/domain/src/reportPeriods.js`, new `shared/reportPeriods.js` (one line:
 re-export, copy the form of `shared/companyInsights.js`), new `tests/reportPeriods.test.js`;

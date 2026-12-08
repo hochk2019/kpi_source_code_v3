@@ -1,3 +1,11 @@
+## Handoff report-page-upgrade (dang chay)
+
+- Done: A1 (cng-uewx.1) packages/domain/src/reportPeriods.js (previousWindow, trendMonths, monthRange, sameMonthLastYear) + shared/reportPeriods.js; computePreviousWindow of teamsViewModel.js now calls previousWindow.
+- Verify: vitest reportPeriods + reportingTeamsViewModel 47/47 PASS (18 new rows of design 3.1 + 3 rewritten computePreviousWindow tests); pnpm lint 0 errors (26 baseline warnings).
+- Risk: thap
+- Decision: old computePreviousWindow test (02/10..31/10) rewritten to design 3.1 row 1 as the spec says.
+- Next: A2 daily series and licence count.
+
 ## Handoff 2026-12-08 (dem) — Spec report-page-upgrade DA DUOC LAN DUYET (ban xem truoc 3)
 
 - Done: Lan duyet ban 2 kem 2 chinh: thu tu Tong quan cuoi cung (L7) va ban xuat dong bo voi trang (L16). Khao sat 2 duong xuat (menu dau trang = trinh duyet; 4 nut Xuat Excel = may chu reportExport.js, lich gui bao cao dung chung). Cap nhat mockup (ban 3 + tab minh hoa ban xuat), requirements R11/D15/D16, design muc 6 + muc 18, tasks E2 viet lai + E3 moi + E4 don dep, handoff-prompt, progress.

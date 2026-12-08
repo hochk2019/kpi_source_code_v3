@@ -84,3 +84,10 @@ Root causes found in the code (requirements.md S1 to S14):
   the layout of section 6; tasks E2 rewritten, new E3 (server Excel), clean-up is now E4, F1
   check 14, F2 step 7. 21 tasks A1-F1 for the executing model.
 - Spec approved by Lan; no task started.
+
+## A1 - cng-uewx.1 - 2026-12-08
+
+- Done: packages/domain/src/reportPeriods.js (previousWindow, trendMonths, monthRange, sameMonthLastYear) + shared/reportPeriods.js; computePreviousWindow of teamsViewModel.js now calls previousWindow.
+- Verify: vitest reportPeriods + reportingTeamsViewModel 47/47 PASS (18 new rows of design 3.1 + 3 rewritten computePreviousWindow tests); pnpm lint 0 errors (26 baseline warnings).
+- Decisions: old computePreviousWindow test (02/10..31/10) rewritten to design 3.1 row 1 as the spec says.
+- Left open: nothing
