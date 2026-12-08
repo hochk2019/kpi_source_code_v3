@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { PanelTitle } from "@/components/reporting/shared/PanelTitle.jsx";
@@ -17,24 +17,6 @@ const TABLE_TOGGLE_CLASS =
 const SECTION_CLASS =
   "rounded-[var(--ds-radius-lg,10px)] border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] p-4";
 const AXIS_TICK = { fontSize: 12, fill: "var(--ds-text-muted)" };
-
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      : false,
-  );
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const handleChange = () => setReduced(media.matches);
-    media.addEventListener?.("change", handleChange);
-    return () => media.removeEventListener?.("change", handleChange);
-  }, []);
-
-  return reduced;
-}
 
 function LegendItem({ swatch, label }) {
   return (
@@ -121,18 +103,12 @@ function TrendTable({ mode, rows, teamSeries }) {
 // Biểu đồ "Xu hướng 6 tháng" của view Tổng quan (spec report-page-upgrade design 6.2): sáu tháng kết thúc ở
 // tháng của kỳ đang chọn, không đổi theo kỳ. Chế độ "Tờ khai và điểm KPI": cột = số tờ khai (trục trái),
 // đường = điểm KPI (trục phải), đường đứt = điểm KPI cùng kỳ năm trước. Chế độ "Theo tổ": mỗi tổ một đường.
-// Animation chạy đúng một lần ở first paint (300ms), tắt hẳn khi reduced-motion.
-export function TrendChart({ data = [] }) {
+// Animation do prop animate điều khiển (design 12: vào trang một lần mỗi kỳ, tắt khi reduced-motion).
+export function TrendChart({ data = [], animate = false }) {
   const [mode, setMode] = useState("all");
   const [viewMode, setViewMode] = useState("chart");
-  const reducedMotion = useReducedMotion();
 
-  const [firstPaint, setFirstPaint] = useState(true);
-  useEffect(() => {
-    const timer = setTimeout(() => setFirstPaint(false), 350);
-    return () => clearTimeout(timer);
-  }, []);
-  const animationActive = firstPaint && !reducedMotion;
+  const animationActive = Boolean(animate);
 
   const rows = useMemo(() => buildTrendChartRows(data), [data]);
   const teamSeries = useMemo(() => buildTrendTeamSeries(data), [data]);

@@ -19,7 +19,7 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const colorOf = (colorIndex) =>
   colorIndex === null || colorIndex === undefined ? "var(--ds-border-strong)" : `var(--ds-chart-${(colorIndex % 5) + 1})`;
 
-function Donut({ id, rows, valueOf, shareOf, centerValue, caption, ariaLabel, metricLabel, formatValue, hoveredKey, onHover }) {
+function Donut({ id, rows, valueOf, shareOf, centerValue, caption, ariaLabel, metricLabel, formatValue, hoveredKey, onHover, animate = false }) {
   const [tip, setTip] = useState(null);
   const drawn = rows.filter((row) => valueOf(row) !== null);
   const segments = buildDonutSegments(drawn.map(valueOf));
@@ -31,7 +31,7 @@ function Donut({ id, rows, valueOf, shareOf, centerValue, caption, ariaLabel, me
         role="img"
         aria-label={ariaLabel}
         viewBox="0 0 120 120"
-        className="h-full w-full"
+        className={animate ? "h-full w-full report-grow" : "h-full w-full"}
       >
         <circle cx="60" cy="60" r={RADIUS} fill="none" stroke="var(--ds-surface-muted)" strokeWidth={STROKE} />
         {drawn.map((row, index) => {
@@ -98,7 +98,7 @@ function Donut({ id, rows, valueOf, shareOf, centerValue, caption, ariaLabel, me
   );
 }
 
-export function TeamShareMode({ shares, onSelectTeam }) {
+export function TeamShareMode({ shares, onSelectTeam, animate = false }) {
   const [hoveredKey, setHoveredKey] = useState(null);
   const { rows, kpiTotal, declTotal } = shares;
 
@@ -128,6 +128,7 @@ export function TeamShareMode({ shares, onSelectTeam }) {
           formatValue={(value) => kpiFormat.format(value)}
           hoveredKey={hoveredKey}
           onHover={setHoveredKey}
+          animate={animate}
         />
         <Donut
           id="decls"
@@ -141,6 +142,7 @@ export function TeamShareMode({ shares, onSelectTeam }) {
           formatValue={(value) => intFormat.format(value)}
           hoveredKey={hoveredKey}
           onHover={setHoveredKey}
+          animate={animate}
         />
       </div>
       <table className="w-full min-w-0 flex-1 text-sm">

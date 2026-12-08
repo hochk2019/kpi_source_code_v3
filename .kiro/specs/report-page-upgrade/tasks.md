@@ -329,7 +329,7 @@ Verify: the two test files; `pnpm lint`; `pnpm run typecheck:frontend`.
 Difficulty: medium. Weekday from a `YYYY-MM-DD` string: use `Date.UTC` and `getUTCDay()`
 (0 is Sunday; the model wants 1 = Thứ Hai .. 7 = Chủ nhật). Test row 1 fixes it.
 
-### [ ] C5 Motion (R9)
+### [x] C5 Motion (R9)
 
 Files: new `shared/motion.js`, `tests/reportMotion.test.jsx`; edit `src/App.css` (the class
 `report-enter`, inside the reduced-motion media query), `overview/KeyNumbersStrip.jsx`,

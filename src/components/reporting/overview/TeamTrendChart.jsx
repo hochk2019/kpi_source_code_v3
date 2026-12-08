@@ -61,7 +61,7 @@ export function TeamTrendChart({ teamSeries, animationActive = false }) {
             activeDot={{ r: 5 }}
             connectNulls={false}
             isAnimationActive={animationActive}
-            animationDuration={300}
+            animationDuration={500}
           />
         ))}
       </ComposedChart>

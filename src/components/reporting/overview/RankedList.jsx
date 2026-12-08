@@ -62,7 +62,7 @@ function RankedRow({ row, index, maxValue, onSelect, renderTooltip, compact }) {
         <span
           data-testid="ranked-bar-fill"
           className="block h-[2px] rounded-full bg-[color:var(--ds-chart-1)]"
-          style={{ width: `${widthPct}%` }}
+          style={{ width: "100%", transform: `scaleX(${widthPct / 100})`, transformOrigin: "left center", transition: "transform 400ms var(--ds-ease-out)" }}
         />
       </span>
       <RowTooltip tooltip={tooltip} tooltipId={tooltipId} />
@@ -99,7 +99,7 @@ function RankedRow({ row, index, maxValue, onSelect, renderTooltip, compact }) {
             <span
               data-testid="ranked-bar-fill"
               className="block h-1 rounded-full bg-[color:var(--ds-chart-1)]"
-              style={{ width: `${widthPct}%` }}
+              style={{ width: "100%", transform: `scaleX(${widthPct / 100})`, transformOrigin: "left center", transition: "transform 400ms var(--ds-ease-out)" }}
             />
           </span>
         </span>

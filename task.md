@@ -1,11 +1,10 @@
 ## Handoff report-page-upgrade (dang chay)
 
-- Done: C4 (cng-uewx.13) overview/volumeModel.js (buildDailyVolume 92 ngay, average ngay lam viec, peak; buildWeekdayVolume 7 thu) va overview/DailyVolumeChart.jsx (hai segmented control, Xem dang bang, cot cuoi tuan mau khac, duong trung binh dut net, click cot mo to khai ngay do); ReportOverviewView hang 3: bieu do trai 2fr + Co cau phai 1fr.
-- Verify: reportVolumeModel 10 + reportDailyVolumeChart 7 = 17 PASS; lint 0 errors (26 baseline); typecheck:frontend clean. Probe trinh duyet: hai bien mau dung trong ca hai che do; --ds-chart-1 vs --ds-chart-5 phan biet o ca 3 giao dien. Anh volume-day-light / volume-weekday-dark / volume-day-high-contrast da mo: nhan trung binh 17,5, dinh 119 ngay 25/11, nhan le 12,5/29,5/0,3, cot cuoi tuan xanh la o tuong phan cao; 0 loi console.
+- Done: C5 (cng-uewx.14) shared/motion.js (useReducedMotion, useEntranceKey mot lan moi ky theo module-level Set, useCountUp ease-out cubic aria-label gia tri cuoi); report-enter/report-grow trong App.css chi chay khi no-preference; KeyNumbersStrip dem so 600ms; animate truyen vao TrendChart, DailyVolumeChart, TeamKpiPanel (donut report-grow, prev bars, team trend); RankedList scaleX thay width.
+- Verify: reportMotion 10 + keyNumbersStrip 16 + trendChart 8 = 34 PASS; neighbours 70 PASS; lint 0 errors (26 baseline); typecheck:frontend clean; grep transition-all rong. Probe trinh duyet: reduced-motion so cuoi sau 50ms; thuong dang dem do (261/369) khi data ve, sau 1s ve dung 369; 0 loi trang.
 - Risk: thap
-- Decision: probe dau bao entries 0 la do doc sai tang response ({ok, data}); du lieu daily co san, khong can sua server. Nhan che do theo thu theo mockup: nguyen khi tron, mot so thap phan khi le.
-- Next: C5 Motion (R9).
-
+- Decision: useEntranceKey dung ref theo key thay useState initial de doi ky trong cung mot mount van phat lai (co test regression). Entrance fade co the chay luc shell con trong; so va bieu do van animate khi data ve. Ghi chu cho F2: o GP hien 102,7% tren he thu (phep tinh tu C1, khong phai loi C5).
+- Next: D1 Team detail under the table with switcher (task kho nhat nhom UI).
 
 ## Handoff 2026-12-08 (dem) — Spec report-page-upgrade DA DUOC LAN DUYET (ban xem truoc 3)
 

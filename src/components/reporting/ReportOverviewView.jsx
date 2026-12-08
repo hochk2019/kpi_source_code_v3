@@ -12,6 +12,7 @@ import { buildStripCells, previousPeriodSuffix } from "@/components/reporting/ov
 import { InsightsPanel } from "@/components/reporting/overview/InsightsPanel.jsx";
 import { buildInsights } from "@/components/reporting/overview/insights.js";
 import { DailyVolumeChart } from "@/components/reporting/overview/DailyVolumeChart.jsx";
+import { useEntranceKey } from "@/components/reporting/shared/motion.js";
 
 // "trong kỳ 01/11 đến 30/11/2026" (L8); thiếu ngày thì chỉ "trong kỳ".
 function formatCompanyCaption(from, to) {
@@ -50,6 +51,14 @@ export function ReportOverviewView({
   onSwitchView,
   todoRows = [],
 }) {
+  const entrance = useEntranceKey([from, to, report?.meta?.ruleId ?? report?.meta?.ruleSetId ?? ""].join("|"));
+  const animate = entrance.animate;
+  // Strip + 4 hàng của mục 6 nhận class report-enter với trễ 0/50/100/150/200ms (design 12).
+  const enterProps = (delayMs) =>
+    animate
+      ? { className: "report-enter", style: { "--report-enter-delay": delayMs + "ms" } }
+      : {};
+
   const stripCells = useMemo(() => {
     const cells = buildStripCells({
       summary: report?.summary || {},
@@ -100,11 +109,13 @@ export function ReportOverviewView({
 
   return (
     <section data-testid="report-view-overview" aria-label="Tổng quan KPI" className="space-y-4">
-      <KeyNumbersStrip cells={stripCells} onSwitchView={onSwitchView} />
+      <div {...enterProps(0)}>
+        <KeyNumbersStrip cells={stripCells} onSwitchView={onSwitchView} animate={animate} />
+      </div>
 
-      <div className={ROW}>
+      <div className={ROW} {...enterProps(50)}>
         <div className={LEFT}>
-          <TrendChart data={report?.trend?.series || []} />
+          <TrendChart data={report?.trend?.series || []} animate={animate} />
         </div>
         <div className={RIGHT_FILL}>
           <LeadingStaffPanel
@@ -120,7 +131,7 @@ export function ReportOverviewView({
         </div>
       </div>
 
-      <div className={ROW}>
+      <div className={ROW} {...enterProps(100)}>
         <div className={LEFT}>
           <TeamKpiPanel
             teamList={report?.teams?.list || []}
@@ -129,6 +140,7 @@ export function ReportOverviewView({
             onSelectTeam={onSelectTeam}
             viewMode={teamPanelView}
             onViewModeChange={onTeamPanelViewChange}
+            animate={animate}
           />
         </div>
         <div className={RIGHT}>
@@ -136,9 +148,9 @@ export function ReportOverviewView({
         </div>
       </div>
 
-      <div className={ROW}>
+      <div className={ROW} {...enterProps(150)}>
         <div className={LEFT}>
-          <DailyVolumeChart daily={report?.daily || []} />
+          <DailyVolumeChart daily={report?.daily || []} animate={animate} />
         </div>
         <div className={RIGHT}>
           <DeclCompositionPanel
@@ -149,7 +161,7 @@ export function ReportOverviewView({
         </div>
       </div>
 
-      <div className={ROW}>
+      <div className={ROW} {...enterProps(200)}>
         <div className={LEFT}>
           <TopCompaniesPanel
             companies={companyData.companies}

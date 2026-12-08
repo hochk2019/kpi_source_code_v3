@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { PanelTitle } from "@/components/reporting/shared/PanelTitle.jsx";
@@ -39,22 +39,6 @@ function formatDateSlash(date) {
 
 function unitOf(metric) {
   return metric === "kpi" ? "điểm KPI" : "tờ khai";
-}
-
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      : false,
-  );
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const handleChange = () => setReduced(media.matches);
-    media.addEventListener?.("change", handleChange);
-    return () => media.removeEventListener?.("change", handleChange);
-  }, []);
-  return reduced;
 }
 
 function buildDayTooltip(row) {
@@ -131,18 +115,12 @@ function VolumeTable({ bars }) {
   );
 }
 
-export function DailyVolumeChart({ daily = [], onNavigate = defaultNavigate }) {
+export function DailyVolumeChart({ daily = [], onNavigate = defaultNavigate, animate = false }) {
   const [mode, setMode] = useState("day");
   const [metric, setMetric] = useState("decls");
   const [viewMode, setViewMode] = useState("chart");
-  const reducedMotion = useReducedMotion();
-
-  const [firstPaint, setFirstPaint] = useState(true);
-  useEffect(() => {
-    const timer = setTimeout(() => setFirstPaint(false), 350);
-    return () => clearTimeout(timer);
-  }, []);
-  const animationActive = firstPaint && !reducedMotion;
+  // Animation do prop animate điều khiển (design 12).
+  const animationActive = Boolean(animate);
 
   const dayVolume = useMemo(() => buildDailyVolume(daily, metric), [daily, metric]);
   const weekdayRows = useMemo(() => buildWeekdayVolume(daily, metric), [daily, metric]);

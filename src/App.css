@@ -2041,3 +2041,41 @@
   color: var(--ds-nav-text);
 }
 
+
+/* Hiệu ứng vào trang của báo cáo KPI (spec report-page-upgrade design 12): các khối trượt nhẹ
+   lên 8px và mờ dần trong 300ms, trễ theo --report-enter-delay (0/50/100/150/200ms).
+   Chỉ áp dụng khi người dùng KHÔNG bật reduced motion. */
+@keyframes report-enter-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes report-grow-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .report-enter {
+    animation: report-enter-in 300ms var(--ds-ease-out) both;
+    animation-delay: var(--report-enter-delay, 0ms);
+  }
+
+  /* Biểu đồ vẽ tay (donut SVG, thanh so kỳ trước): lớn dần từ gốc khi vào trang, 500ms như recharts. */
+  .report-grow {
+    animation: report-grow-in 500ms var(--ds-ease-out) both;
+    transform-origin: center;
+  }
+}

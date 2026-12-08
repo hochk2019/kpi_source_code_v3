@@ -32,7 +32,8 @@ export function TeamKpiPanel({
   onSelectTeam,
   viewMode = "share",
   onViewModeChange,
-}) {
+
+  animate = false,}) {
   const teams = useMemo(() => (Array.isArray(teamList) ? teamList : []), [teamList]);
 
   const shares = useMemo(() => buildTeamShares(teams), [teams]);
@@ -94,7 +95,7 @@ export function TeamKpiPanel({
         />
       </div>
 
-      {viewMode === "share" ? <TeamShareMode shares={shares} onSelectTeam={onSelectTeam} /> : null}
+      {viewMode === "share" ? <TeamShareMode shares={shares} onSelectTeam={onSelectTeam} animate={animate} /> : null}
       {viewMode === "rank" ? (
         <RankedList
           rows={rankRows}
@@ -103,8 +104,8 @@ export function TeamKpiPanel({
           emptyMessage="Chưa có tổ đội trong kỳ"
         />
       ) : null}
-      {viewMode === "trend" ? <TeamTrendMode teamSeries={teamSeries} /> : null}
-      {viewMode === "prev" ? <TeamPrevMode rows={prevRows} hasPrevious={Array.isArray(previousTeams)} /> : null}
+      {viewMode === "trend" ? <TeamTrendMode teamSeries={teamSeries} animate={animate} /> : null}
+      {viewMode === "prev" ? <TeamPrevMode rows={prevRows} hasPrevious={Array.isArray(previousTeams)} animate={animate} /> : null}
 
       {viewMode !== "share" && countOnlyTeams.length > 0 ? (
         <div className="mt-2 space-y-0.5 text-xs text-[color:var(--ds-text-muted)]">

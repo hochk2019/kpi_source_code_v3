@@ -8,7 +8,7 @@ import { buildTeamPrevTooltip } from "@/components/reporting/overview/teamShareM
 // (--ds-chart-5, mờ 0,6) từ report.previous.teams; tổ vắng ở kỳ trước có 0.
 const AXIS_TICK = { fontSize: 12, fill: "var(--ds-text-muted)" };
 
-export function TeamPrevMode({ rows, hasPrevious }) {
+export function TeamPrevMode({ rows, hasPrevious, animate = false }) {
   if (!hasPrevious) {
     return (
       <p className="px-2 py-4 text-center text-[13px] text-[color:var(--ds-text-muted)]">Chưa có số liệu kỳ trước</p>
@@ -32,7 +32,7 @@ export function TeamPrevMode({ rows, hasPrevious }) {
               cursor={{ fill: "var(--ds-surface-muted)", opacity: 0.5 }}
               content={<ReportTooltip buildContent={buildTeamPrevTooltip} />}
             />
-            <Bar dataKey="kpi" name="Kỳ này" fill="var(--ds-chart-1)" radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+            <Bar dataKey="kpi" name="Kỳ này" fill="var(--ds-chart-1)" radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={Boolean(animate)} animationDuration={500} />
             <Bar
               dataKey="prev"
               name="Kỳ trước"
@@ -40,7 +40,7 @@ export function TeamPrevMode({ rows, hasPrevious }) {
               fillOpacity={0.6}
               radius={[3, 3, 0, 0]}
               maxBarSize={28}
-              isAnimationActive={false}
+              isAnimationActive={Boolean(animate)} animationDuration={500}
             />
           </BarChart>
         </ResponsiveContainer>
