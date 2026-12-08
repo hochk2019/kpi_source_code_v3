@@ -167,10 +167,51 @@ function toSummary(input) {
     kpi: Number(source.kpi || 0),
     licenses: Number(source.licenses || 0),
     licenseCount: Number(source.licenseCount || 0),
+    licensedDecls: Number(source.licensedDecls || 0),
+    items: Number(source.items || 0),
     co: Number(source.co || 0),
     coLines: Number(source.coLines || 0),
     companyCount: Number(source.companyCount || 0),
     licenseSummary: normalizeText(source.licenseSummary),
+  };
+}
+
+function toDailySeries(input) {
+  return (Array.isArray(input) ? input : []).map((entry) => {
+    const source = isRecord(entry) ? entry : {};
+    return {
+      date: normalizeText(source.date),
+      decls: Number(source.decls || 0),
+      kpi: Number(source.kpi || 0),
+    };
+  });
+}
+
+function toRankedEntries(input, withRank) {
+  return (Array.isArray(input) ? input : []).map((entry) => {
+    const source = isRecord(entry) ? entry : {};
+    return {
+      key: normalizeText(source.key),
+      name: normalizeText(source.name),
+      kpi: Number(source.kpi || 0),
+      decls: Number(source.decls || 0),
+      ...(withRank ? { rank: Number(source.rank || 0) } : {}),
+    };
+  });
+}
+
+function toPrevious(input) {
+  if (!isRecord(input)) {
+    return null;
+  }
+
+  const summary = isRecord(input.summary) ? input.summary : {};
+
+  return {
+    range: toRange(input.range),
+    summary: { decls: Number(summary.decls || 0), kpi: Number(summary.kpi || 0) },
+    teams: toRankedEntries(input.teams, false),
+    staff: toRankedEntries(input.staff, true),
   };
 }
 
@@ -473,6 +514,30 @@ function normalizeDetailRow(input) {
   };
 }
 
+function toServerAdjustmentMetrics(input, rows, adjustmentTotals) {
+  if (!isRecord(input)) {
+    return toAdjustmentMetrics(rows, adjustmentTotals);
+  }
+
+  return {
+    totalPoints: Number(input.totalPoints || 0),
+    entryCount: Number(input.entryCount || 0),
+    positive: Number(input.positive || 0),
+    negative: Number(input.negative || 0),
+    neutral: Number(input.neutral || 0),
+  };
+}
+
+function toItemExtras(source, rows, adjustmentTotals) {
+  return {
+    daily: toDailySeries(source.daily),
+    licensedDecls: Number(source.licensedDecls || 0),
+    rowCount: Number(source.rowCount || 0),
+    rowsLoaded: Array.isArray(source.rows),
+    adjustmentMetrics: toServerAdjustmentMetrics(source.adjustmentMetrics, rows, adjustmentTotals),
+  };
+}
+
 function normalizeStaffItem(input) {
   const source = isRecord(input) ? input : {};
   const stats = isRecord(source.stats) ? source.stats : {};
@@ -484,11 +549,12 @@ function normalizeStaffItem(input) {
     key: normalizeText(source.key),
     name: normalizeText(source.name),
     teamLabel: normalizeText(source.teamLabel),
+    teamNames: (Array.isArray(source.teamNames) ? source.teamNames : []).map(normalizeText).filter(Boolean),
     stats,
     licenseSummary: toLicenseSummary(stats),
     adjustmentSummary,
     adjustmentTotals,
-    adjustmentMetrics: toAdjustmentMetrics(rows, adjustmentTotals),
+    ...toItemExtras(source, rows, adjustmentTotals),
     rows,
     companies: toCompanyRows(source.companies),
     // countOnly (design 4.1/4.2): chỉ giữ khi server trả true để output không có
@@ -511,7 +577,7 @@ function normalizeTeamItem(input) {
     licenseSummary: toLicenseSummary(stats),
     adjustmentSummary,
     adjustmentTotals,
-    adjustmentMetrics: toAdjustmentMetrics(rows, adjustmentTotals),
+    ...toItemExtras(source, rows, adjustmentTotals),
     rows,
     members: Array.isArray(source.members)
       ? source.members.map((member) => {
@@ -536,6 +602,10 @@ export function createEmptyReportingViewModel(range = {}, currentRules = null) {
     meta: toReportingViewMeta(null),
     summary: toSummary(null),
     trend: toTrend(null),
+    daily: [],
+    previous: null,
+    ruleMode: "single",
+    rulePeriodsInRange: 0,
     adjustments: toAdjustments(null),
     range: toRange(range),
     rules: toRuleReference(null, currentRules),
@@ -625,6 +695,10 @@ export function buildReportingViewModel({ meta, summary, staff, teams, currentRu
     meta: toReportingViewMeta(metaData),
     summary: toSummary(summaryData.summary),
     trend: toTrend(summaryData.trend),
+    daily: toDailySeries(summaryData.daily),
+    previous: toPrevious(summaryData.previous),
+    ruleMode: summaryData.ruleMode === "timeline" ? "timeline" : "single",
+    rulePeriodsInRange: Number(summaryData.rulePeriodsInRange || 0),
     adjustments: toAdjustments(summaryData.adjustments),
     range: toRange(summaryData.range),
     rules: toRuleReference(summaryData.ruleSet, currentRules),
@@ -730,6 +804,22 @@ function buildQueryString(query = {}) {
 
   if (Number.isFinite(query.limit) && query.limit > 0) {
     params.set("limit", String(Math.trunc(query.limit)));
+  }
+
+  if (query.rows === false) {
+    params.set("rows", "0");
+  } else if (query.rows === true) {
+    params.set("rows", "1");
+  }
+
+  const scope = normalizeText(query.scope);
+  if (scope) {
+    params.set("scope", scope);
+  }
+
+  const key = normalizeText(query.key);
+  if (key) {
+    params.set("key", key);
   }
 
   const encoded = params.toString();
@@ -840,6 +930,12 @@ export async function deleteReportingSchedule(id, options = {}) {
   }
 
   return false;
+}
+
+/** Dòng tờ khai của một nhân viên hoặc một tổ (GET /reporting/detail), đã chuẩn hóa từng dòng. */
+export async function fetchReportingDetailRows(query = {}) {
+  const payload = await requestJson("/api/v4/reporting/detail", query);
+  return (Array.isArray(payload.rows) ? payload.rows : []).map(normalizeDetailRow);
 }
 
 export async function fetchReportingViewModel(query = {}, currentRules = null) {

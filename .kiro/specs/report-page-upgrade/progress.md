@@ -112,3 +112,10 @@ Root causes found in the code (requirements.md S1 to S14):
 - Verify: red first (6 failing), then vitest tests/server-v4 filtered to reporting/publicViewer: 31 files / 97 tests PASS; typecheck:server-v4 clean; lint:server-v4 and pnpm lint 0 errors.
 - Decisions: Two existing exact-match assertions (runtimeRoutes 'builds the unified reporting view...' and reportingService 'ruleId' view test) were updated ONLY for the contract change the design mandates (trend.series is now six months; new keys daily, previous, licensedDecls, per-item extras); every value that existed before is asserted unchanged. When query.to is empty the trend uses summary.range.to, else series is [].
 - Left open: nothing
+
+## A5 - cng-uewx.5 - 2026-12-08
+
+- Done: reportingClient.js keeps licensedDecls/items, daily, previous, ruleMode, rulePeriodsInRange, per-item daily/licensedDecls/rowCount/rowsLoaded/adjustmentMetrics (server value, else computed), staff teamNames; fetchReportingViewModel passes rows=0/1; new fetchReportingDetailRows; createEmptyReportingViewModel has the new keys; .d.ts updated.
+- Verify: red first (9 failing), then vitest reportingClient 24/24 PASS; useReportViewerReadModel + reportViewer(.views) + reportTeamsView + reportStaffView 110 tests PASS after one expectation update; typecheck:frontend clean; pnpm lint 0 errors.
+- Decisions: tests/useReportViewerReadModel.test.jsx asserted the OLD previous window (29/01-28/02 for March); updated to 01/02-28/02 because A1 (design 3.1) changes computePreviousWindow to whole months. The previous-period request itself disappears in E1.
+- Left open: nothing

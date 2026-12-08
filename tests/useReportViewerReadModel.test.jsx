@@ -192,10 +192,10 @@ describe("useReportViewerReadModel", () => {
     });
 
     const calls = deps.fetchReportingViewModel.mock.calls.map(([query]) => query);
-    const prevCall = calls.find((query) => query.from === "2026-01-29");
-    // Kỳ 01/03-31/03/2026 (31 ngày) -> kỳ trước 29/01-28/02/2026 (đúng logic domain).
-    expect(prevCall).toMatchObject({ from: "2026-01-29", to: "2026-02-28", ruleId: "rule-b" });
-    expect(result.current.previousReport.query.from).toBe("2026-01-29");
+    const prevCall = calls.find((query) => query.from === "2026-02-01");
+    // Kỳ tròn tháng 01/03-31/03/2026 -> kỳ trước là cả tháng 2 (report-page-upgrade design 3.1, A1).
+    expect(prevCall).toMatchObject({ from: "2026-02-01", to: "2026-02-28", ruleId: "rule-b" });
+    expect(result.current.previousReport.query.from).toBe("2026-02-01");
   });
 
   it("khi report chính lỗi thì previousReport về null", async () => {

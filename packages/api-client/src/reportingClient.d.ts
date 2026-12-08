@@ -25,6 +25,8 @@ export interface ReportingSummary {
   kpi: number;
   licenses: number;
   licenseCount: number;
+  licensedDecls: number;
+  items: number;
   co: number;
   coLines: number;
   companyCount: number;
@@ -106,13 +108,19 @@ export interface StaffItem {
   key: string;
   name: string;
   teamLabel: string;
+  teamNames: string[];
   stats: Record<string, unknown>;
   licenseSummary: string;
   adjustmentSummary: Record<string, unknown>;
   adjustmentTotals: AdjustmentTotalsEntry[];
   adjustmentMetrics: AdjustmentMetrics;
+  daily: DailyPoint[];
+  licensedDecls: number;
+  rowCount: number;
+  rowsLoaded: boolean;
   rows: DetailRow[];
   companies: unknown[];
+  countOnly?: boolean;
 }
 
 export interface TeamMember {
@@ -130,9 +138,14 @@ export interface TeamItem {
   adjustmentSummary: Record<string, unknown>;
   adjustmentTotals: AdjustmentTotalsEntry[];
   adjustmentMetrics: AdjustmentMetrics;
+  daily: DailyPoint[];
+  licensedDecls: number;
+  rowCount: number;
+  rowsLoaded: boolean;
   rows: DetailRow[];
   members: TeamMember[];
   companies: unknown[];
+  countOnly?: boolean;
 }
 
 export interface CompanyGroups {
@@ -140,10 +153,27 @@ export interface CompanyGroups {
   teams: unknown[];
 }
 
+export interface DailyPoint {
+  date: string;
+  decls: number;
+  kpi: number;
+}
+
+export interface PreviousSummary {
+  range: ReportingRange;
+  summary: { decls: number; kpi: number };
+  teams: { key: string; name: string; kpi: number; decls: number }[];
+  staff: { key: string; name: string; kpi: number; decls: number; rank: number }[];
+}
+
 export interface ReportingViewModel {
   meta: ReportingViewMeta;
   summary: ReportingSummary;
   trend: ReportingTrend;
+  daily: DailyPoint[];
+  previous: PreviousSummary | null;
+  ruleMode: "single" | "timeline";
+  rulePeriodsInRange: number;
   adjustments: ReportingAdjustments;
   range: ReportingRange;
   rules: RuleReference;
@@ -184,6 +214,8 @@ export interface ReportingQuery {
   to?: string;
   ruleId?: string;
   limit?: number;
+  /** false: máy chủ bỏ dòng tờ khai (rows=0); true: rows=1; vắng mặt: như cũ. */
+  rows?: boolean;
 }
 
 export function createEmptyReportingViewModel(
@@ -238,6 +270,14 @@ export function fetchReportingViewModel(
   query?: ReportingQuery,
   currentRules?: Record<string, unknown> | null,
 ): Promise<ReportingViewModel>;
+
+export function fetchReportingDetailRows(query?: {
+  from?: string;
+  to?: string;
+  ruleId?: string;
+  scope: "staff" | "team";
+  key: string;
+}): Promise<DetailRow[]>;
 
 export function fetchDashboardSummary(
   query?: ReportingQuery,

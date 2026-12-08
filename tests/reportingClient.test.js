@@ -5,6 +5,7 @@ import {
   buildReportingSchedulesViewModel,
   createEmptyReportingViewModel,
   deleteReportingSchedule,
+  fetchReportingDetailRows,
   fetchReportingViewModel,
   fetchReportingSchedules,
   mergeReportingScheduleItems,
@@ -955,5 +956,134 @@ describe("countOnly qua buildReportingViewModel", () => {
     });
     expect("countOnly" in report.teams.list[0]).toBe(false);
     expect("countOnly" in report.staff.list[0]).toBe(false);
+  });
+});
+
+describe("report-page-upgrade A5: trường mới của máy chủ không được rơi giữa đường (design 3.6)", () => {
+  const daily = [{ date: "2026-11-01", decls: 2, kpi: 1.6 }];
+  const previous = {
+    range: { from: "2026-10-01", to: "2026-10-31" },
+    summary: { decls: 347, kpi: 731 },
+    teams: [{ key: "t1", name: "Tổ 1", kpi: 214, decls: 98 }],
+    staff: [{ key: "ha", name: "Hà", kpi: 90, decls: 30, rank: 1 }],
+  };
+  const serverItem = {
+    key: "ha",
+    name: "Hà",
+    teamLabel: "Tổ 1",
+    teamNames: ["Tổ 1", "Tổ 2"],
+    stats: { kpi: 1, decls: 2 },
+    daily,
+    licensedDecls: 1,
+    rowCount: 2,
+    adjustmentMetrics: { totalPoints: 3, entryCount: 2, positive: 1, negative: 1, neutral: 0 },
+  };
+  const build = (overrides = {}) =>
+    buildReportingViewModel({
+      meta: {},
+      summary: {
+        summary: { decls: 369, items: 3462, licensedDecls: 8 },
+        ruleMode: "timeline",
+        rulePeriodsInRange: 2,
+        daily,
+        previous,
+        trend: { series: [{ key: "2026-11", period: "11/2026", decls: 369, kpi: 787, declsPrev: null, kpiPrev: null, teams: [] }] },
+      },
+      staff: { items: [serverItem] },
+      teams: { items: [{ ...serverItem, key: "t1", name: "Tổ 1" }] },
+      ...overrides,
+    });
+
+  it("toSummary giữ licensedDecls và items", () => {
+    const report = build();
+    expect(report.summary.licensedDecls).toBe(8);
+    expect(report.summary.items).toBe(3462);
+  });
+
+  it("view model giữ daily, previous, ruleMode, rulePeriodsInRange; trend.series đi qua nguyên vẹn", () => {
+    const report = build();
+    expect(report.daily).toEqual(daily);
+    expect(report.previous).toEqual(previous);
+    expect(report.ruleMode).toBe("timeline");
+    expect(report.rulePeriodsInRange).toBe(2);
+    expect(report.trend.series[0]).toEqual(expect.objectContaining({ key: "2026-11", teams: [] }));
+  });
+
+  it("previous là null khi máy chủ không gửi; daily là mảng rỗng", () => {
+    const report = buildReportingViewModel({ meta: {}, summary: {}, staff: { items: [] }, teams: { items: [] } });
+    expect(report.previous).toBeNull();
+    expect(report.daily).toEqual([]);
+    expect(report.ruleMode).toBe("single");
+    expect(report.rulePeriodsInRange).toBe(0);
+  });
+
+  it("nhân viên và tổ giữ daily, licensedDecls, rowCount, adjustmentMetrics của máy chủ", () => {
+    const report = build();
+    for (const item of [report.staff.list[0], report.teams.list[0]]) {
+      expect(item.daily).toEqual(daily);
+      expect(item.licensedDecls).toBe(1);
+      expect(item.rowCount).toBe(2);
+      expect(item.adjustmentMetrics).toEqual({ totalPoints: 3, entryCount: 2, positive: 1, negative: 1, neutral: 0 });
+    }
+  });
+
+  it("nhân viên giữ teamNames", () => {
+    expect(build().staff.list[0].teamNames).toEqual(["Tổ 1", "Tổ 2"]);
+  });
+
+  it("rowsLoaded cho biết máy chủ có gửi rows hay không", () => {
+    const withRows = build({ staff: { items: [{ ...serverItem, rows: [{ so_tk: "1" }] }] } });
+    expect(withRows.staff.list[0].rowsLoaded).toBe(true);
+    expect(withRows.staff.list[0].rows).toHaveLength(1);
+    const stripped = build();
+    expect(stripped.staff.list[0].rowsLoaded).toBe(false);
+    expect(stripped.staff.list[0].rows).toEqual([]);
+    expect(build({ teams: { items: [{ ...serverItem, rows: [] }] } }).teams.list[0].rowsLoaded).toBe(true);
+  });
+
+  it("không có adjustmentMetrics từ máy chủ thì tính từ rows như trước", () => {
+    const { adjustmentMetrics: _drop, ...bare } = serverItem;
+    const rows = [{ isAdjustment: true, kpi: 2 }, { isAdjustment: true, kpi: -1 }, { so_tk: "x", kpi: 1 }];
+    const report = build({ staff: { items: [{ ...bare, rows }] } });
+    expect(report.staff.list[0].adjustmentMetrics).toEqual({ totalPoints: 0, entryCount: 2, positive: 1, negative: 1, neutral: 0 });
+  });
+
+  it("createEmptyReportingViewModel có đủ khóa mới", () => {
+    const empty = createEmptyReportingViewModel({ from: "2026-11-01", to: "2026-11-30" }, null);
+    expect(empty.daily).toEqual([]);
+    expect(empty.previous).toBeNull();
+    expect(empty.summary.licensedDecls).toBe(0);
+    expect(empty.ruleMode).toBe("single");
+    expect(empty.rulePeriodsInRange).toBe(0);
+  });
+});
+
+describe("report-page-upgrade A5: gọi máy chủ", () => {
+  const okJson = (data) => vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, data }) });
+
+  it("fetchReportingViewModel chuyển rows=0 và rows=1 lên máy chủ", async () => {
+    const fetchSpy = okJson({ meta: {}, summary: {}, staff: { items: [] }, teams: { items: [] } });
+    vi.stubGlobal("fetch", fetchSpy);
+    await fetchReportingViewModel({ from: "2026-11-01", to: "2026-11-30", rows: false }, null);
+    await fetchReportingViewModel({ from: "2026-11-01", to: "2026-11-30", rows: true }, null);
+    await fetchReportingViewModel({ from: "2026-11-01", to: "2026-11-30" }, null);
+    const urls = fetchSpy.mock.calls.map((call) => String(call[0]));
+    expect(urls[0]).toContain("rows=0");
+    expect(urls[1]).toContain("rows=1");
+    expect(urls[2]).not.toContain("rows=");
+  });
+
+  it("fetchReportingDetailRows gọi /detail và chuẩn hóa từng dòng", async () => {
+    const fetchSpy = okJson({ rows: [{ so_tk: "1", licenseCodes: ["BB01", "CC02"], licenseExcludedCodes: ["XX"] }] });
+    vi.stubGlobal("fetch", fetchSpy);
+    const rows = await fetchReportingDetailRows({ from: "2026-11-01", to: "2026-11-30", ruleId: "r1", scope: "staff", key: "ha" });
+    const url = String(fetchSpy.mock.calls[0][0]);
+    expect(url).toContain("/api/v4/reporting/detail");
+    expect(url).toContain("scope=staff");
+    expect(url).toContain("key=ha");
+    expect(url).toContain("ruleId=r1");
+    expect(rows).toEqual([
+      { so_tk: "1", licenseCodes: ["BB01", "CC02"], licenseExcludedCodes: ["XX"], licenseSummary: "BB01, CC02", licenseExcludedSummary: "XX" },
+    ]);
   });
 });

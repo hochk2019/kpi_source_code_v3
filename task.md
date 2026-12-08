@@ -1,10 +1,10 @@
 ## Handoff report-page-upgrade (dang chay)
 
-- Done: A4 (cng-uewx.4) ReportingService.getView now returns trend.series of six months, summary.previous, summary.daily, licensedDecls and per-item daily/rowCount/adjustmentMetrics, and drops rows with rows=false; new getDetail + GET /api/v4/reporting/detail (public viewer allowed, 400 invalid_scope); controller schema accepts rows=0.
-- Verify: red first (6 failing), then vitest tests/server-v4 filtered to reporting/publicViewer: 31 files / 97 tests PASS; typecheck:server-v4 clean; lint:server-v4 and pnpm lint 0 errors.
+- Done: A5 (cng-uewx.5) reportingClient.js keeps licensedDecls/items, daily, previous, ruleMode, rulePeriodsInRange, per-item daily/licensedDecls/rowCount/rowsLoaded/adjustmentMetrics (server value, else computed), staff teamNames; fetchReportingViewModel passes rows=0/1; new fetchReportingDetailRows; createEmptyReportingViewModel has the new keys; .d.ts updated.
+- Verify: red first (9 failing), then vitest reportingClient 24/24 PASS; useReportViewerReadModel + reportViewer(.views) + reportTeamsView + reportStaffView 110 tests PASS after one expectation update; typecheck:frontend clean; pnpm lint 0 errors.
 - Risk: thap
-- Decision: Two existing exact-match assertions (runtimeRoutes 'builds the unified reporting view...' and reportingService 'ruleId' view test) were updated ONLY for the contract change the design mandates (trend.series is now six months; new keys daily, previous, licensedDecls, per-item extras); every value that existed before is asserted unchanged. When query.to is empty the trend uses summary.range.to, else series is [].
-- Next: A5 API client.
+- Decision: tests/useReportViewerReadModel.test.jsx asserted the OLD previous window (29/01-28/02 for March); updated to 01/02-28/02 because A1 (design 3.1) changes computePreviousWindow to whole months. The previous-period request itself disappears in E1.
+- Next: B1 tabs, segmented control, one tooltip.
 
 ## Handoff 2026-12-08 (dem) — Spec report-page-upgrade DA DUOC LAN DUYET (ban xem truoc 3)
 

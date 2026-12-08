@@ -150,7 +150,7 @@ Verify: `pnpm exec vitest run tests/server-v4/reportingService.test.js tests/ser
 `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`.
 Difficulty: medium.
 
-### [ ] A5 API client
+### [x] A5 API client
 
 Files: `packages/api-client/src/reportingClient.js`, `reportingClient.d.ts`,
 `tests/reportingClient.test.js`.
