@@ -194,6 +194,23 @@ export const DIALOGS = {
     submit: "Xóa nhân viên",
     toast: "Đã xóa <name>.",
   },
+  editPeriodDate: {
+    titleMove: "Sửa ngày chuyển tổ",
+    titleReturn: "Sửa ngày đi làm lại",
+    titleStart: "Sửa ngày vào tổ",
+    titleLeave: "Sửa ngày nghỉ",
+    descMove: "<name> · <fromTeam> → <team>",
+    descOther: "<name> · <team>",
+    currentLine: "Ngày đang ghi: <date>",
+    fieldDay: "Ngày đúng",
+    note: "Báo cáo các tháng trước sẽ tính lại theo ngày mới.",
+    updateDeclarations: "Cập nhật tổ trên <n> tờ khai từ <fromDate> đến <toDate> thành <toTeam>",
+    keepReviewed: "Giữ nguyên <a> tờ đã rà soát.",
+    noDeclarations: "Không có tờ khai nào cần đổi tổ.",
+    cancel: "Huỷ",
+    submit: "Lưu ngày mới",
+    toast: "Đã sửa ngày thành <date>.",
+  },
 };
 
 export const EXCEL = { fileName: "to-doi_<date>.xlsx" };

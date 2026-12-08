@@ -1,10 +1,11 @@
 import React from "react";
-import { XIcon } from "lucide-react";
+import { XIcon, Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { formatDisplayDate } from "../../../packages/domain/src/format.js";
 import { MEMBER_PANEL, fillCopy } from "./teamRosterCopy.js";
+import { correctableDates } from "./model/rosterView.js";
 
 // Panel chi tiết một nhân viên (design 6.3), mẫu MstDetailPanel: drawer phải từ Radix dialog.
 // Thuần hiển thị — mọi dữ liệu (periods, stats hai tháng, mst, account) do trang chuẩn bị sẵn.
@@ -19,6 +20,25 @@ const num = (value, point) => {
 
 const SECTION_TITLE = "text-sm font-semibold text-ds-text-primary";
 const LINK_CLASS = "text-sm font-medium text-ds-accent hover:underline underline-offset-2";
+
+const dayAfter = (ymd) => {
+  const [year, month, day] = String(ymd).split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+};
+
+// Nút bút chì nhỏ cạnh một ngày sửa được (design 5.2): ghost, 16px, nhãn đầy đủ cho trình đọc màn hình.
+function EditDateButton({ entry, onEditDate }) {
+  return (
+    <button
+      type="button"
+      aria-label={`Sửa ngày ${formatDisplayDate(entry.date)}`}
+      onClick={() => onEditDate?.(entry)}
+      className="inline-flex items-center rounded p-0.5 align-middle text-ds-text-secondary hover:bg-ds-surface-muted hover:text-ds-text-primary focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+    >
+      <Pencil className="h-4 w-4" />
+    </button>
+  );
+}
 
 function InfoRow({ label, children }) {
   return (
@@ -42,15 +62,22 @@ export default function MemberPanel({
   statsPrevious = null,
   mstCount = 0,
   canEdit = false,
+  canEditDates = false,
   onClose,
   onEdit,
   onMove,
   onLeave,
   onReturn,
+  onEditDate,
 }) {
   const copy = MEMBER_PANEL;
   if (!member) return null;
   const departed = Boolean(member.leftOn);
+  // periods đến tay panel là mới nhất trước; correctableDates cần cũ nhất trước (design 5.2).
+  const correctable = canEditDates ? correctableDates([...periods].reverse(), member.leftOn ?? null) : [];
+  const startEntryOf = (period) => correctable.find((entry) => entry.kind !== "leave" && entry.date === period.from) ?? null;
+  const leaveEntryOf = (period) =>
+    correctable.find((entry) => entry.kind === "leave" && period.to && entry.date === dayAfter(period.to)) ?? null;
 
   const monthLine = (month, stats) =>
     fillCopy(copy.monthLine, {
@@ -114,9 +141,21 @@ export default function MemberPanel({
         <section aria-label={copy.secTeams} className="mb-5">
           <h3 className={SECTION_TITLE}>{copy.secTeams}</h3>
           <ul className="mt-1.5 flex flex-col gap-1 text-sm text-ds-text-primary">
-            {periods.map((period, index) => (
-              <li key={index}>{periodLine(period)}</li>
-            ))}
+            {periods.map((period, index) => {
+              if (!canEditDates) return <li key={index}>{periodLine(period)}</li>;
+              const startEntry = startEntryOf(period);
+              const leaveEntry = leaveEntryOf(period);
+              const fromText = period.from ? `từ ${formatDisplayDate(period.from)}` : copy.fromStart;
+              const toText = period.to ? `đến ${formatDisplayDate(period.to)}` : copy.toNow;
+              return (
+                <li key={index} className="flex flex-wrap items-center gap-x-1">
+                  <span>{`${period.team}: ${fromText}`}</span>
+                  {startEntry ? <EditDateButton entry={startEntry} onEditDate={onEditDate} /> : null}
+                  <span>{`${toText}${leaveEntry ? ` · nghỉ từ ${formatDisplayDate(leaveEntry.date)}` : ""}`}</span>
+                  {leaveEntry ? <EditDateButton entry={leaveEntry} onEditDate={onEditDate} /> : null}
+                </li>
+              );
+            })}
           </ul>
         </section>
 

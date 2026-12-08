@@ -18,6 +18,10 @@ export function createTeamRosterApi({ request = requestV4Json } = {}) {
     previewMove(body) {
       return request("POST", API_V4_ROUTES.teams.movePreview, body);
     },
+    /** Xem trước sửa ngày chuyển tổ/đi làm lại: { memberId, from, newFrom } → số tờ khai và khoảng đổi tổ. */
+    previewDateChange(body) {
+      return request("POST", "/api/v4/teams/date-change-preview", body);
+    },
     /** Chạy một lệnh roster với revision đang đọc; 409 roster_stale khi dữ liệu đã đổi. */
     runCommand(expectedRevision, command) {
       return request("POST", API_V4_ROUTES.teams.commands, { expectedRevision, command });

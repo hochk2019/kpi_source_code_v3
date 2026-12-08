@@ -54,7 +54,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
     | overview as admin / as `teamsEdit` non-admin | `canEditDates` true / false |
   - Verify: the three test files with `--environment node`; `pnpm run typecheck:server-v4`; `pnpm run lint:server-v4`.
 
-- [ ] **A3 Correction on the page** (R3). Difficulty MEDIUM. Depends on A2.
+- [x] **A3 Correction on the page** (R3). Difficulty MEDIUM. Depends on A2. DONE 2026-12-08: 62/62 frontend tests green (9 new dialog/panel rows), review protocol mục 11 pass đủ 6 bước (8/8 ảnh xem mắt thường, 1024/768 không tràn, focus ring 2px, guest không thấy bút chì, 4 grep gates sạch), typecheck+lint clean. Fix kèm regression A2: facade PostgresTeamsStore thiếu uỷ quyền previewDateChange (production 501) — test hồi quy + server 32/32 green, endpoint verify 200 trên stack thật.
   - Files: `model/rosterView.js`, `MemberPanel.jsx`, `dialogs/EditPeriodDateDialog.jsx` (new),
     `model/eventText.js`, `teamRosterApi.js`, `teamRosterCopy.js`, `TeamRosterPage.jsx`; tests
     `tests/teamRosterView.test.js`, `teamRosterMemberPanel.test.jsx`, `teamRosterEventText.test.js`,

@@ -152,3 +152,39 @@ export function leadNamesByTeam(roster) {
   }
   return leads;
 }
+
+const shiftDay = (ymd, days) => {
+  const [year, month, day] = String(ymd).split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+};
+
+/**
+ * Các ngày của một nhân viên mà quản trị viên được sửa (design 5.2 spec team-roster-manager-dates).
+ * Đầu vào là periods dạng client `[{teamId, team, from, to}]` cũ nhất trước; đầu ra
+ * `[{kind, date, team, fromTeam}]` xếp theo ngày: mỗi giai đoạn có mốc bắt đầu cho start/move/return,
+ * mỗi giai đoạn kết thúc rồi hở một khoảng (hoặc kết thúc vì nghỉ việc) cho leave ở ngày sau `to`.
+ */
+export function correctableDates(periods, leftOn) {
+  const list = periods ?? [];
+  const out = [];
+  list.forEach((period, index) => {
+    const previous = list[index - 1] ?? null;
+    const next = list[index + 1] ?? null;
+    if (period.from) {
+      let kind = "start";
+      let fromTeam = "";
+      if (previous) {
+        kind = previous.to && previous.to === shiftDay(period.from, -1) ? "move" : "return";
+        fromTeam = previous.team ?? "";
+      }
+      out.push({ kind, date: period.from, team: period.team ?? "", fromTeam });
+    }
+    const endsInGap = Boolean(period.to && next && next.from && next.from !== shiftDay(period.to, 1));
+    const endsAtLeftOn = Boolean(period.to && !next && leftOn);
+    if (endsInGap || endsAtLeftOn) {
+      out.push({ kind: "leave", date: shiftDay(period.to, 1), team: period.team ?? "", fromTeam: "" });
+    }
+  });
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}

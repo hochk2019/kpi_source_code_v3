@@ -1,3 +1,11 @@
+## Handoff 2026-12-08 (spec team-roster-manager-dates — A1+A2+A3 xong, sang B1)
+
+- Done: A3 giao dien sua ngay (but chi o ngay sua duoc, dialog xem truoc so to khai, chi admin). Kem facade fix regression A2: PostgresTeamsStore thieu uy quyen previewDateChange (production 501) — da them method + test hoi quy. Bead cng-l10g.3 dong.
+- Verify: 5 file test frontend 62/62; server commandsStore+route 32/32; endpoint date-change-preview tra 200 tren stack that; review protocol muc 11 pass du 6 buoc (8/8 anh xem mat, focus ring 2px, guest khong thay but chi); typecheck+lint 0 loi.
+- Risk: kill shell cha KHONG giet node con tren Windows — phai Get-NetTCPConnection -LocalPort roi Stop-Process; B2 (reportingLegacyMath) la task kho nhat — test bao cao cu phai xanh nguyen ven.
+- Decision: hardcode chuoi route trong teamRosterApi.js thay vi sua src/lib/apiRoutes.js vi file do ngoai scope A3; hideClose warning la pattern co san (AttentionPanel/HistoryPanel), khong phai regression.
+- Next: B1 migration 024 team_kind + kind trong roster (doc lai design 3.x truoc).
+
 ## Handoff 2026-12-08 (spec team-roster-manager-dates — A1+A2 xong, dang A3)
 
 - Done: A1 (lenh sua ngay trong luat thuan, commit 5506681) + A2 (server: admin guard, range SQL, preview endpoint, canEditDates) theo spec .kiro/specs/team-roster-manager-dates. Bead cng-l10g.1 + cng-l10g.2 dong.

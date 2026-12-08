@@ -6,6 +6,7 @@ import {
   stripNumbers,
   joinedLabel,
   leadNamesByTeam,
+  correctableDates,
 } from '@/components/team-roster/model/rosterView.js';
 
 // Fixture R của design §3, thêm lead 'minh' cho t1 theo bảng test 6.9.
@@ -165,5 +166,57 @@ describe('joinedLabel', () => {
 describe('leadNamesByTeam', () => {
   it('khóa normalizeName của tên tổ, giá trị tên trưởng tổ', () => {
     expect(leadNamesByTeam(R)).toEqual({ 'to 1': 'Trần Văn Minh' });
+  });
+});
+
+// Bảng correctableDates của design 5.2 (spec team-roster-manager-dates), fixture D dạng client
+// (periods cũ nhất trước, đúng đầu ra của periodsOfMember).
+const PERIODS_D = {
+  huong: [
+    { teamId: 't1', team: 'Tổ 1', from: null, to: '2026-11-30' },
+    { teamId: 't2', team: 'Tổ 2', from: '2026-12-01', to: null },
+  ],
+  tuan: [
+    { teamId: 't1', team: 'Tổ 1', from: null, to: '2026-05-31' },
+    { teamId: 't2', team: 'Tổ 2', from: '2026-06-01', to: '2026-08-31' },
+    { teamId: 't1', team: 'Tổ 1', from: '2026-09-01', to: null },
+  ],
+  lan: [
+    { teamId: 't1', team: 'Tổ 1', from: '2026-02-01', to: '2026-03-31' },
+    { teamId: 't2', team: 'Tổ 2', from: '2026-08-01', to: null },
+  ],
+  bao: [{ teamId: 't1', team: 'Tổ 1', from: null, to: '2026-09-30' }],
+};
+
+describe('correctableDates (bảng design 5.2)', () => {
+  it('huong: một move ở 2026-12-01', () => {
+    expect(correctableDates(PERIODS_D.huong, null)).toEqual([
+      { kind: 'move', date: '2026-12-01', team: 'Tổ 2', fromTeam: 'Tổ 1' },
+    ]);
+  });
+
+  it('tuan: hai move, không có leave vì các giai đoạn liền nhau', () => {
+    expect(correctableDates(PERIODS_D.tuan, null)).toEqual([
+      { kind: 'move', date: '2026-06-01', team: 'Tổ 2', fromTeam: 'Tổ 1' },
+      { kind: 'move', date: '2026-09-01', team: 'Tổ 1', fromTeam: 'Tổ 2' },
+    ]);
+  });
+
+  it('lan: start rồi leave rồi return, xếp theo ngày', () => {
+    expect(correctableDates(PERIODS_D.lan, null)).toEqual([
+      { kind: 'start', date: '2026-02-01', team: 'Tổ 1', fromTeam: '' },
+      { kind: 'leave', date: '2026-04-01', team: 'Tổ 1', fromTeam: '' },
+      { kind: 'return', date: '2026-08-01', team: 'Tổ 2', fromTeam: 'Tổ 1' },
+    ]);
+  });
+
+  it('bao đã nghỉ: một leave ở ngày sau ngày kết thúc giai đoạn cuối', () => {
+    expect(correctableDates(PERIODS_D.bao, '2026-10-01')).toEqual([
+      { kind: 'leave', date: '2026-10-01', team: 'Tổ 1', fromTeam: '' },
+    ]);
+  });
+
+  it('một giai đoạn duy nhất không mốc: rỗng', () => {
+    expect(correctableDates([{ teamId: 't1', team: 'Tổ 1', from: null, to: null }], null)).toEqual([]);
   });
 });

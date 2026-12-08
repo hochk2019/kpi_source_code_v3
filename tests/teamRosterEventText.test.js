@@ -98,3 +98,37 @@ describe('eventText (bảng 6.5)', () => {
     expect(eventText({ type: 'something_new', payload: {} })).toBe('Thay đổi khác.');
   });
 });
+
+// Bảng period_date_changed của design 5.4 (spec team-roster-manager-dates). Ngày dd/mm/yyyy,
+// declarations > 0 thêm mệnh đề cập nhật như member_moved.
+describe('eventText period_date_changed (bảng design 5.4)', () => {
+  it('kind move: có cả hai tổ', () => {
+    const payload = { name: 'Nguyễn Thị Hương', kind: 'move', team: 'Tổ 2', fromTeam: 'Tổ 1', oldDate: '2026-12-01', newDate: '2026-11-20', declarations: 0 };
+    expect(eventText({ type: 'period_date_changed', payload }))
+      .toBe('Sửa ngày chuyển tổ của Nguyễn Thị Hương (Tổ 1 → Tổ 2): 01/12/2026 thành 20/11/2026.');
+  });
+
+  it('kind move có declarations: thêm mệnh đề cập nhật', () => {
+    const payload = { name: 'Nguyễn Thị Hương', kind: 'move', team: 'Tổ 2', fromTeam: 'Tổ 1', oldDate: '2026-12-01', newDate: '2026-11-20', declarations: 3 };
+    expect(eventText({ type: 'period_date_changed', payload }))
+      .toBe('Sửa ngày chuyển tổ của Nguyễn Thị Hương (Tổ 1 → Tổ 2): 01/12/2026 thành 20/11/2026. Cập nhật tổ trên 3 tờ khai.');
+  });
+
+  it('kind return', () => {
+    const payload = { name: 'Lan', kind: 'return', team: 'Tổ 2', fromTeam: 'Tổ 1', oldDate: '2026-08-01', newDate: '2026-07-01', declarations: 0 };
+    expect(eventText({ type: 'period_date_changed', payload }))
+      .toBe('Sửa ngày đi làm lại của Lan (Tổ 2): 01/08/2026 thành 01/07/2026.');
+  });
+
+  it('kind start', () => {
+    const payload = { name: 'Lan', kind: 'start', team: 'Tổ 1', fromTeam: '', oldDate: '2026-02-01', newDate: '2026-01-15', declarations: 0 };
+    expect(eventText({ type: 'period_date_changed', payload }))
+      .toBe('Sửa ngày vào tổ của Lan (Tổ 1): 01/02/2026 thành 15/01/2026.');
+  });
+
+  it('kind leave', () => {
+    const payload = { name: 'Bảo', kind: 'leave', team: 'Tổ 1', fromTeam: '', oldDate: '2026-10-01', newDate: '2026-09-15', declarations: 0 };
+    expect(eventText({ type: 'period_date_changed', payload }))
+      .toBe('Sửa ngày nghỉ của Bảo (Tổ 1): 01/10/2026 thành 15/09/2026.');
+  });
+});

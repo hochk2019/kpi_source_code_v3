@@ -52,6 +52,13 @@ export function eventText(event) {
       return `${payload.name} đi làm lại ở ${payload.teamName} từ ${day(payload.from)}.`;
     case "member_removed":
       return `Xóa ${payload.name} khỏi ${payload.teamName}.`;
+    case "period_date_changed": {
+      const what = { move: "chuyển tổ", return: "đi làm lại", start: "vào tổ", leave: "nghỉ" }[payload.kind] ?? "trong tổ";
+      const where = payload.kind === "move" ? `${payload.fromTeam} → ${payload.team}` : payload.team;
+      const base = `Sửa ngày ${what} của ${payload.name} (${where}): ${day(payload.oldDate)} thành ${day(payload.newDate)}.`;
+      if ((payload.declarations ?? 0) > 0) return `${base} Cập nhật tổ trên ${payload.declarations} tờ khai.`;
+      return base;
+    }
     case "roster_replaced":
       return `Lưu lại toàn bộ danh sách (${payload.teams} tổ, ${payload.members} nhân viên).`;
     default:

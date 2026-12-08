@@ -24,6 +24,7 @@ import TeamDialog from "./dialogs/TeamDialog.jsx";
 import LeadDialog from "./dialogs/LeadDialog.jsx";
 import MemberDialog from "./dialogs/MemberDialog.jsx";
 import MoveMemberDialog from "./dialogs/MoveMemberDialog.jsx";
+import EditPeriodDateDialog from "./dialogs/EditPeriodDateDialog.jsx";
 import LeaveMemberDialog from "./dialogs/LeaveMemberDialog.jsx";
 import ReturnMemberDialog from "./dialogs/ReturnMemberDialog.jsx";
 import { formatDisplayDate } from "../../../packages/domain/src/format.js";
@@ -143,6 +144,12 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
       }),
       { prefix: false },
     );
+  };
+
+  const submitEditPeriodDate = async (command) => {
+    await runCommand(command);
+    const newDay = command.newFrom ?? command.newLeftOn;
+    toast.success(fillCopy(DIALOGS.editPeriodDate.toast, { date: newDay ? formatDisplayDate(newDay) : "" }), { prefix: false });
   };
 
   // Lenh addMember/updateMember: chi gui truong co gia tri (them) hoac truong thay doi (sua),
@@ -273,6 +280,14 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
     if (!target) return;
     closePanel();
     handleAction(action, target);
+  };
+
+  // Nut but chi trong panel (design 5.2): dong panel roi mo dialog sua ngay voi entry da chon.
+  const openEditDateDialog = (entry) => {
+    const target = panelMember?.member;
+    if (!target) return;
+    closePanel();
+    setDialog({ type: "editPeriodDate", member: target, entry });
   };
 
   // C8: panel Cần xử lý — các hành động ghi đóng panel rồi mở dialog tương ứng (cùng quyết định
@@ -421,6 +436,18 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           onReload={overview.reload}
         />
       ) : null}
+      {dialog?.type === "editPeriodDate" ? (
+        <EditPeriodDateDialog
+          open
+          member={dialog.member}
+          entry={dialog.entry}
+          today={today}
+          previewDateChange={(body) => apiRef.current.previewDateChange(body)}
+          onClose={() => setDialog(null)}
+          onSubmit={submitEditPeriodDate}
+          onReload={overview.reload}
+        />
+      ) : null}
       {dialog?.type === "returnMember" ? (
         <ReturnMemberDialog
           open
@@ -446,11 +473,13 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           statsPrevious={statsPrev?.byStaff?.[normalizeName(panelMember.member.name)] ?? null}
           mstCount={overview.data?.mstByMember?.[panelMember.member.id] ?? 0}
           canEdit={editAllowed}
+          canEditDates={Boolean(overview.data?.canEditDates)}
           onClose={closePanel}
           onEdit={() => panelAction("memberEdit")}
           onMove={() => panelAction("memberMove")}
           onLeave={() => panelAction("memberLeave")}
           onReturn={() => panelAction("memberReturn")}
+          onEditDate={openEditDateDialog}
         />
       ) : null}
       {url.panel === "attention" ? (

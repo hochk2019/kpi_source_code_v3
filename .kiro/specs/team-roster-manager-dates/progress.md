@@ -30,3 +30,74 @@ tasks.md, and anything left open.
 - Risk: shell an ky tu $ ngay ca trong heredoc — edit dau tien cua hang SQL im lang khong vao, phai chen bang edit tool; test file cung bi an / trong chuoi ky vong, da sua. Bai hoc: moi edit co $ phai viet bang edit tool hoac write tool, khong heredoc.
 - Decision: test overview dat trong teamsCommandsRoute.test.js (route GET /overview bao trum service getOverview) thay vi teamsOverview.test.js — tasks.md cho phep.
 - Next: A3 giao dien sua ngay tren trang To doi (doc ky kpi-ui-craft truoc).
+
+## LIFELINE - dang commit A2, tiep theo A3 (2026-12-08)
+
+- A2 XONG (chua commit): 46/46 test xanh, teamsOverview 7/7, typecheck+lint sach. Bead cng-l10g.2 da dong.
+- DA STAGE xong 14 file cua A2 + spec docs + task.md + open-backlog — commit se chay nen (hook cham vai phut, KHONG --no-verify).
+- BAY DA BIET: shell an ky tu $ ngay ca trong heredoc da quote — moi edit chua $ BAT BUOC qua edit/write tool, tuyet doi khong heredoc python/cat.
+- TIEP THEO A3 (cng-l10g.3): giao dien sua ngay tren trang To doi. BAT BUOC doc .devin/skills/kpi-ui-craft/SKILL.md truoc khi viet UI. Doc design.md muc 2.7-2.9 (UI), tasks.md A3 de lay bang test + files duoc dung.
+
+- A3 DA DOC: kpi-ui-craft SKILL.md (day du), design 5.2 (correctableDates + bang fixture D), 5.3 (dialog copy verbatim), 5.4 (history sentences), tasks.md A3 (bang test 9 dong).
+- A3 files: src/components/team-roster/model/rosterView.js, MemberPanel.jsx, dialogs/EditPeriodDateDialog.jsx (MOI, pattern MoveMemberDialog.jsx), model/eventText.js, teamRosterApi.js, teamRosterCopy.js, TeamRosterPage.jsx; tests tests/teamRosterView.test.js, teamRosterMemberPanel.test.jsx, teamRosterEventText.test.js, teamRosterApi.test.js, tests/teamRosterEditDate.test.jsx (MOI).
+- A3 steps: 1 correctableDates pure theo design 5.2. 2 API client previewDateChange. 3 panel nut chi khi canEditDates. 4 dialog theo design 5.3 copy verbatim. 5 history sentences 5.4.
+- Copy chinh xac dialog: title move "Sua ngay chuyen to" / return "Sua ngay di lam lai" / start "Sua ngay vao to" / leave "Sua ngay nghi"; nut "Luu ngay moi"; toast "Da sua ngay thanh {dd/mm/yyyy}." prefix false; preview checkbox "Cap nhat to tren {n} to khai tu {fromDate} den {toDate} thanh {toTeam}"; preview_stale chay lai preview giu dialog mo.
+- CHUA LAM: chua doc source MemberPanel/MoveMemberDialog/rosterView/eventText/teamRosterApi hien co. Commit A2 dang chay nen (shell a2commit2) — PHAI kiem tra .tmp/a2-commit.log EXIT va git log truoc khi di tiep.
+
+## LIFELINE - A3 dang viet test (2026-12-08, sau khi may tat dot ngot)
+
+- A1 commit 5506681, A2 commit 5ec11a5, bead cng-l10g.1/.2 da dong.
+- AGENTS.md muc 13 co quy tac moi ve bay shell an dollar/backtick — DA STAGED nhung CHUA COMMIT (commit bi ngat khi may tat). Ke hoach: gop vao commit A3.
+- QUY TAC SHELL (da ghi AGENTS.md 13): noi dung file TUYET DOI khong qua shell command (heredoc/printf/python heredoc deu mat dollar+backtick ngay ca khi quoted). Chi qua write/edit tool; append thi write ra file roi shell cat noi; xoa .tmp/*.tmp.* truoc commit.
+- A3 RED PHASE: da viet xong test vao 3 file: teamRosterView.test.js (correctableDates 5 test), teamRosterEventText.test.js (period_date_changed 5 test), teamRosterApi.test.js (previewDateChange 1 test). CHUA viet tests/teamRosterEditDate.test.jsx — BUOC TIEP THEO.
+- Hop dong server (da xac nhan trong TeamsController.ts): changePeriodStart {type,memberId,from,newFrom,updateDeclarations?,expectedDeclarations?}; changeLeaveDate {type,memberId,leftOn,newLeftOn}; preview POST /api/v4/teams/date-change-preview body {memberId,from,newFrom} tra {willChange,skippedReviewed,fromDate,toDate,toTeam}.
+- Khuon test (tu teamRosterMoveDialog.test.jsx): vi.hoisted mock createTeamRosterApi tra {getOverview,getHistory,previewMove,previewDateChange,runCommand} (PHAI co previewDateChange); overviewResult.value trong beforeEach; fireEvent.change(dateInput,{target:{value:'yyyy-mm-dd'}}); waitFor timeout 1500 cho debounce 300ms; mo dialog qua click hoac URL ?member=<id>.
+- Fixture cho test file moi: today 2026-12-10; huong o t2 (t1 null->2026-11-30, t2 2026-12-01->null) => nut 'Sua ngay 01/12/2026'; bao departed leftOn 2026-10-01 (t1 null->2026-09-30) => dong '. nghi tu 01/10/2026'.
+- Bang test A3 trong tasks.md dong 63-76: 9 dong (panel canEditDates false/true, bao leave, dialog move preview checkbox, submit ticked/unticked, dialog leave khong preview, ngay cu=nghi disable, preview_stale chay lai).
+- Copy dialog verbatim trong design.md muc 5.3; correctableDates trong 5.2; eventText trong 5.4.
+- Verify: 5 file test --maxWorkers=2 qua powershell.exe -NoProfile; typecheck:frontend; lint; screenshot 1440x900+390x844 light/dark; review protocol kpi-ui-craft muc 11.
+- SAU KHI VIET XONG TEST FILE: chay 4-5 file test xac nhan DO (correctableDates/eventText/previewDateChange chua ton tai), roi moi cai dat: rosterView.correctableDates, teamRosterApi.previewDateChange (literal path, apiRoutes.js KHONG nam trong files duoc dung), eventText case moi, MemberPanel nut but chi, EditPeriodDateDialog.jsx moi, TeamRosterPage wiring + copy trong teamRosterCopy.js.
+
+## LIFELINE 2 - A3 dang cai dat, con dung TeamRosterPage (2026-12-08 ~10h20)
+
+- RED da xac nhan: 19 fail/36 pass. DA CAI XONG: correctableDates trong rosterView.js (co shiftDay noi bo), period_date_changed trong eventText.js (payload server: {memberId,name,kind,team,fromTeam,oldDate,newDate} + declarations do store dien), previewDateChange trong teamRosterApi.js (literal path '/api/v4/teams/date-change-preview'). 3 file test thuan XANH 46/46.
+- DA CAI XONG MemberPanel.jsx: import Pencil + correctableDates; props moi canEditDates=false, onEditDate; EditDateButton (ghost, h-4 w-4, aria-label 'Sua ngay dd/mm/yyyy'); correctable tinh tu [...periods].reverse() (periods vao panel la moi nhat truoc) + member.leftOn; startEntryOf tim kind!==leave theo date===period.from; leaveEntryOf tim kind leave theo date===dayAfter(period.to) (dayAfter local dung Date.UTC().toISOString().slice(0,10)); khi canEditDates false render nguyen cu <li>{periodLine(period)}</li>, khi true render segmented li flex voi 2 span + nut.
+- DA VIET XONG dialogs/EditPeriodDateDialog.jsx (176 dong): khuon MoveMemberDialog; state day mac dinh entry.date; chi move/return co preview (hasPreview), effect reset preview null khi day===entry.date; submit leave → changeLeaveDate {memberId,leftOn: entry.date,newLeftOn: day}, cac kind khac → changePeriodStart {memberId,from: entry.date,newFrom: day}, ticked && willChange>0 them updateDeclarations+expectedDeclarations; nut Huy variant outline + Luu ngay moi disabled khi saving||previewing||!day||day===entry.date.
+- DA THEM copy DIALOGS.editPeriodDate trong teamRosterCopy.js (titleMove/Return/Start/Leave, descMove '<name> · <fromTeam> → <team>', descOther, currentLine 'Ngay dang ghi: <date>', fieldDay 'Ngay dung', note, updateDeclarations 'Cap nhat to tren <n> to khai tu <fromDate> den <toDate> thanh <toTeam>', keepReviewed 'Giu nguyen <a> to da ra soat.', noDeclarations, cancel 'Huy', submit 'Luu ngay moi', toast 'Da sua ngay thanh <date>.').
+- CON LAI DE A3 XANH: TeamRosterPage.jsx wiring — (1) dialog state type moi vd 'editPeriodDate' voi {member, entry}; (2) truyen MemberPanel canEditDates={overview.data?.canEditDates} va onEditDate mo dialog; (3) submit handler goi apiRef.current.runCommand(overview.data.revision, command), toast.success(fillCopy(DIALOGS.editPeriodDate.toast,{date: formatDisplayDate(newDay)}),{prefix:false}); (4) render EditPeriodDateDialog voi previewDateChange={apiRef.current.previewDateChange} today member entry onClose onSubmit onReload nhu MoveMemberDialog. PHAI DOC TeamRosterPage.jsx xem khuon submitMoveDialog/dialog render hien co truoc khi sua.
+- TRANG THAI 10h20: WIRING XONG, 5 FILE TEST XANH 62/62 (9 test dialog/panel moi + 53 cu nguyen ven). TeamRosterPage da co: import EditPeriodDateDialog, submitEditPeriodDate (toast newFrom??newLeftOn), openEditDateDialog (closePanel roi setDialog type editPeriodDate), MemberPanel props canEditDates=Boolean(overview.data?.canEditDates) + onEditDate, render dialog sau leaveMember block. Luu y: panel DONG khi mo dialog sua ngay (theo khuon panelAction) — test viet dang getAllByRole nen ca hai huong deu pass.
+- CON LAI CUA A3: typecheck+lint DA XANH (lint 0 loi, 26 warning cu). Con: (1) screenshot — DU LIEU SAN: member e08414f4-a0c1-465f-b8b9-437a51df7ed7 co move 2026-12-08 tu team 982e03b3 sang a915301c (2 memberships team_memberships, cot valid_during daterange); mo panel bang URL /?tab=teams&member=e08414f4-a0c1-465f-b8b9-437a51df7ed7 roi bam nut 'Sua ngay 08/12/2026'; canEditDates chi TRUE voi user admin (openSession username admin); UI port 4180, API 5001 (build server-v4 dang chay xong phai start lai API); khuon script .cutover/ecus-operators-d4-shots.mjs + accept-save-paths-lib.mjs openSession; kpi_theme_preference_v1 trong localStorage cho light/dark; (2) review protocol muc 11; (3) so sach + XOA .tmp/*.tmp.* + commit gom AGENTS.md da staged; (4) tiep B1 migration 024.
+
+## LIFELINE 3 - A3 phat hien loi facade 501, dang sua (2026-12-08 ~10h45)
+
+- TINH HINH: A3 code xong, 62/62 test xanh, typecheck+lint sach. Screenshot lan 1: panel KHONG mo vi id UI la slug 'team-to-1-nguyen-thi-hang' KHONG phai uuid DB. Screenshot lan 2 (da sua id): pencil=true dialog=true TAT CA 8 anh — TINH NANG CHAY trong trinh duyet that. NHUNG: endpoint /api/v4/teams/date-change-preview tra 501.
+- GOC LOI (chac chan 100%): PostgresTeamsStore trong server-v4/src/modules/teams/postgresTeamsStore.ts uy quyen applyCommand/previewMove/readHistory/readOverviewFacts sang PostgresTeamCommandsStore nhung THIEU previewDateChange. TeamsService kiem typeof store.previewDateChange !== function thi throw 501 not_supported. Test A2 xanh vi route test dung createTeamsRuntimeStub (stub) con store test goi thang PostgresTeamCommandsStore — khong test nao di qua facade that. Day la loi cua A2, sua trong pham vi A3.
+- DA XONG facade fix: test hoi quy viet xong (describe PostgresTeamsStore facade cuoi file test), RED xac nhan, da them method previewDateChange uy quyen vao postgresTeamsStore.ts (sau previewMove dong ~176), GREEN 24/24, build:server-v4 xong, API da restart (shell api-server2).
+- SUA: them method vao PostgresTeamsStore (sau previewMove, xung quanh dong 176-186):
+  previewDateChange(input) { return new PostgresTeamCommandsStore(this.pool).previewDateChange(input); }
+  chu y ten file: postgresTeamsStore.ts export class PostgresTeamsStore implements TeamsStore o dong 164, method previewMove mau o ngay sau constructor.
+- SAU KHI SUA: chay test file xanh -> build:server-v4 -> kill api-server shell (shell_id api-server) roi start lai .cutover/start-api.ps1 -> chay lai .tmp/a3-shots.tmp.mjs xac nhan KHONG con 501 -> MO 8 ANH RA XEM (bat buoc) -> review protocol kpi-ui-craft muc 11 (static pass cac file da sua, motion pass, grep gates) -> so sach + XOA .tmp/*.tmp.* + commit (gom AGENTS.md da staged).
+- SERVER DANG CHAY: shell api-server + ui-server (ports 5001/4180) — nho kill truoc khi ket thuc. Script tam trong .tmp: a3-shots, a3-probe, a3-memberships, a3-members2, a3-overview, a3-roster-check (xoa het truoc commit).
+
+## BAI HOC VAN HANH (2026-12-08)
+
+- **kill shell cha KHONG giet node con tren Windows**: start-api.ps1 chay trong shell nen; kill_shell shell do chi diet powershell cha, process node.exe giu cong 5001 van song -> server CU van tra loi. Phai tim PID giu cong: powershell "Get-NetTCPConnection -LocalPort 5001 -State Listen" roi Stop-Process -Id <pid> -Force. Kiem tra cong trong (count=0) roi moi start lai.
+- **Facade fix da kiem chung production wiring**: POST /api/v4/teams/date-change-preview tra 200 voi du 5 truong (willChange/skippedReviewed/fromDate/toDate/toTeam) sau khi restart dung server.
+
+## LIFELINE 4 - A3 dang review protocol (2026-12-08 ~11h10)
+
+- XONG: facade fix (24/24 test xanh), endpoint verify 200 du 5 truong, chup lai 8/8 anh SACH (consoleErr=0 failedReq=0 pencil=true), DA MO XEM MAT THUONG CA 8 ANH — panel but chi dung cho muc 08/12/2026 khong co o 'Tu dau'; dialog dung copy/responsive/dark. Khong loi UI.
+- DANG LAM: review protocol kpi-ui-craft muc 11. Con thieu: (1) static review 7 file da sua; (2) motion pass; (3) guest behavior — user KHONG admin khong thay but chi (script chup chi login admin); (4) grep gates; (5) dieu tra hideClose React warning trong test output — xac dinh pre-existing hay moi.
+- SAU DO: chay lai 5 file test frontend --maxWorkers=2 + server test postgresTeamCommandsStore + typecheck:frontend + lint -> so sach (progress/tasks/bead/task.md/open-backlog/bd:check) -> XOA .tmp/*.tmp.* -> COMMIT QUA POWERSHELL (khong qua bash — hook can node), 3 commit RIENG, KHONG PUSH. TRANG THAI: commit 1 AGENTS.md: lan 1 THAT BAI vi pipe Select-Object roi vao bash (commit khong chay); lan 2 dang chay nen KHONG pipe, shell 9992f7. Luon kiem tra git log truoc khi commit lai! Con lai: commit 2 facade fix (postgresTeamsStore.ts + tests/server-v4/postgresTeamCommandsStore.test.js) roi commit 3 A3 (7 file src + tests frontend + spec progress/tasks + task.md). tasks.md da danh dau [x] A3, bead cng-l10g.3 da dong, task.md da cap nhat, scratch .tmp da xoa sach.
+- SERVER DANG CHAY: api-server3 shell (PID moi, dist moi) + ui-server shell. Kill bang Get-NetTCPConnection -LocalPort 5001/4180 roi Stop-Process truoc khi ket thuc.
+- Anh chup trong .tmp/a3-shots/ — xoa cung scratch. Member test: team-to-1-nguyen-thi-hang move 2026-12-08 (du lieu co san, KHONG phai minh tao).
+
+## REVIEW PROTOCOL muc 11 - KET QUA (2026-12-08)
+
+1. Static pass: sach ca 7 file. Ghi chu: teamRosterApi.js hardcode chuoi route thay vi them vao src/lib/apiRoutes.js — CHAP NHAN vi apiRoutes.js ngoai file scope A3 khai bao trong tasks.md.
+2. Motion pass: khong animation/transition moi nao trong diff — pass.
+3. Browser pass: 1440/390 x light/dark da mo xem 8/8 anh; 1024+768 light/dark overflowX=0 OK; focus ring but chi solid 2px OK; khong console error/failed request.
+4. Guest pass: che do khach chi-doc co san cua app — pencil KHONG hien (pencil-visible=0), khong request 401/403 nao — pass.
+5. Grep gates: 4/4 sach tren toan thu muc team-roster (khong transition-all, khong raw palette, khong outline-none, khong '...' trong copy).
+6. hideClose React warning: pattern CO SAN tu AttentionPanel/HistoryPanel (truoc A3), chi xuat hien trong mock vitest.setup.js — KHONG phai regression A3, khong sua trong scope nay.
+- Non-editor khong co tai khoan 'xem' trong he thu — SKIP browser, da co test unit cover (teamRosterMemberPanel: khong nut sua khi canEditDates false).
