@@ -480,3 +480,33 @@ function createAccount({ username, role, name }) {
 function clone(value) {
   return value === null ? null : JSON.parse(JSON.stringify(value));
 }
+
+
+describe("server-v4 teams commands — kind nhóm quản lý (manager-dates 5.1)", () => {
+  it("POST /commands createTeam với kind management: kind tới được store.applyCommand nguyên vẹn", async () => {
+    const store = createCommandsStore();
+    const app = buildTestApp({ store });
+
+    const response = await request(app)
+      .post("/api/v4/teams/commands")
+      .set(sessionHeaders("session-manager"))
+      .send({ expectedRevision: 3, command: { type: "createTeam", name: "Ban quản lý", kind: "management" } });
+
+    expect(response.status).toBe(200);
+    const input = store.applyCommand.mock.calls[0][0];
+    expect(input.command).toEqual({ type: "createTeam", name: "Ban quản lý", kind: "management" });
+  });
+
+  it("POST /commands createTeam không kind: vẫn qua được như cũ", async () => {
+    const store = createCommandsStore();
+    const app = buildTestApp({ store });
+
+    const response = await request(app)
+      .post("/api/v4/teams/commands")
+      .set(sessionHeaders("session-manager"))
+      .send({ expectedRevision: 3, command: { type: "createTeam", name: "Tổ mới" } });
+
+    expect(response.status).toBe(200);
+    expect(store.applyCommand.mock.calls[0][0].command).toEqual({ type: "createTeam", name: "Tổ mới" });
+  });
+});

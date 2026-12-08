@@ -268,3 +268,34 @@ describe("C9 xuat Excel", () => {
   });
 });
 
+
+
+describe("TeamRosterPage — dải số với nhóm quản lý (design 5.1)", () => {
+  const R_MANAGER = {
+    ...R,
+    teams: [
+      { id: "team-bql", name: "Ban quản lý", kind: "management", members: [{ id: "son", name: "Phạm Văn Sơn" }] },
+      ...R.teams,
+    ],
+    memberships: [...R.memberships, { memberId: "son", teamId: "team-bql", from: null, to: null }],
+  };
+
+  it("có nhóm quản lý: Tổ chỉ đếm tổ thường, Nhân viên không đếm quản lý, có mục Quản lý", async () => {
+    overviewResult.value = makeOverview({ roster: R_MANAGER });
+    render(<TeamRosterPage canEdit />);
+    const strip = await screen.findByTestId("team-numbers-strip");
+    // 3 tổ trong document nhưng chỉ 2 tổ thường; 4 người trong document nhưng 3 nhân viên + 1 quản lý.
+    const teamEntry = within(strip).getByText("Tổ").parentElement;
+    expect(teamEntry.textContent).toContain("2");
+    const memberEntry = within(strip).getByText("Nhân viên").parentElement;
+    expect(memberEntry.textContent).toContain("3");
+    const managerEntry = within(strip).getByText("Quản lý").parentElement;
+    expect(managerEntry.textContent).toContain("1");
+  });
+
+  it("không có quản lý: không có mục Quản lý", async () => {
+    render(<TeamRosterPage canEdit />);
+    const strip = await screen.findByTestId("team-numbers-strip");
+    expect(within(strip).queryByText("Quản lý")).toBeNull();
+  });
+});

@@ -66,6 +66,7 @@ export function buildRosterGroups({ roster, mstByMember, stats, prevStats, accou
     groups.push({
       teamId: team.id,
       name: team.name,
+      kind: team.kind ?? 'team',
       leadName: lead?.name ?? null,
       memberCount: members.length,
       mst: members.reduce((sum, member) => sum + (mstByMember?.[member.id] ?? 0), 0),
@@ -127,11 +128,15 @@ export function buildRosterGroups({ roster, mstByMember, stats, prevStats, accou
 
 /** Tổng cộng của các nhóm tổ cho dải số đầu trang; một trường null khi tháng đó tải lỗi. */
 export function stripNumbers(groups) {
-  const totals = { memberCount: 0, mst: 0, decls: 0, kpi: 0, prevDecls: 0, prevKpi: 0 };
+  const totals = { memberCount: 0, managerCount: 0, mst: 0, decls: 0, kpi: 0, prevDecls: 0, prevKpi: 0 };
   const broken = { decls: false, kpi: false, prevDecls: false, prevKpi: false };
   for (const group of groups) {
     if (group.departed) continue;
-    totals.memberCount += group.memberCount ?? 0;
+    if (group.kind === 'management') {
+      totals.managerCount += group.memberCount ?? 0;
+    } else {
+      totals.memberCount += group.memberCount ?? 0;
+    }
     totals.mst += group.mst ?? 0;
     for (const key of Object.keys(broken)) {
       if (group[key] === null || group[key] === undefined) broken[key] = true;

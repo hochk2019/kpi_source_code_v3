@@ -148,7 +148,7 @@ describe('stripNumbers', () => {
   it('cộng dồn các nhóm tổ; trường null khi một nhóm null', () => {
     const groups = buildRosterGroups(baseInput());
     expect(stripNumbers(groups)).toEqual({
-      memberCount: 3, mst: 2, decls: 10, kpi: 12.5, prevDecls: 70, prevKpi: 87.5,
+      memberCount: 3, managerCount: 0, mst: 2, decls: 10, kpi: 12.5, prevDecls: 70, prevKpi: 87.5,
     });
     const failed = buildRosterGroups({ ...baseInput(), stats: null });
     expect(stripNumbers(failed).decls).toBeNull();
@@ -218,5 +218,44 @@ describe('correctableDates (bảng design 5.2)', () => {
 
   it('một giai đoạn duy nhất không mốc: rỗng', () => {
     expect(correctableDates([{ teamId: 't1', team: 'Tổ 1', from: null, to: null }], null)).toEqual([]);
+  });
+});
+
+
+// Design 5.1 (spec team-roster-manager-dates): nhom quan ly tren trang To doi.
+const R_MANAGER = {
+  ...R,
+  teams: [
+    { id: 'team-bql', name: 'Ban quản lý', kind: 'management', members: [{ id: 'son', name: 'Phạm Văn Sơn' }] },
+    ...R.teams,
+  ],
+  memberships: [...R.memberships, { memberId: 'son', teamId: 'team-bql', from: null, to: null }],
+};
+const managerInput = () => ({ ...baseInput(), roster: R_MANAGER, mstByMember: { minh: 2, son: 1 } });
+
+describe('buildRosterGroups — nhóm quản lý (design 5.1)', () => {
+  it('nhóm quản lý đứng đầu và mang kind management; tổ thường mang kind team', () => {
+    const groups = buildRosterGroups(managerInput());
+    expect(groups[0]).toMatchObject({ name: 'Ban quản lý', kind: 'management' });
+    expect(groups[1]).toMatchObject({ name: 'Tổ 1', kind: 'team' });
+  });
+
+  it('roster không có kind (dữ liệu cũ): nhóm vẫn mang kind team', () => {
+    const groups = buildRosterGroups(baseInput());
+    expect(groups[0].kind).toBe('team');
+  });
+});
+
+describe('stripNumbers — nhóm quản lý (design 5.1)', () => {
+  it('3 tổ thường + nhóm quản lý: Nhân viên không đếm quản lý, managerCount đếm riêng', () => {
+    const groups = buildRosterGroups(managerInput());
+    const totals = stripNumbers(groups);
+    expect(totals.memberCount).toBe(3);
+    expect(totals.managerCount).toBe(1);
+  });
+
+  it('không có quản lý: managerCount 0', () => {
+    const groups = buildRosterGroups(baseInput());
+    expect(stripNumbers(groups).managerCount).toBe(0);
   });
 });

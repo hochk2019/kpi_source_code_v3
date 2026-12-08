@@ -77,7 +77,7 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
   }, [roster, overview.data, statsCurrent, statsPrev, url.q, url.left]);
 
   const totals = useMemo(() => stripNumbers(groups), [groups]);
-  const teamCount = roster?.teams?.length ?? 0;
+  const teamCount = (roster?.teams ?? []).filter((team) => team.kind !== 'management').length;
   const departedCount = roster?.departed?.length ?? 0;
   const editAllowed = Boolean(canEdit) && overview.data?.canEdit !== false;
   const attentionCount = attentionTotal(overview.data?.attention);
@@ -115,12 +115,12 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
     void runImmediate({ type: "reorderTeams", teamIds: next }, TEAM_MENU.reorderedToast);
   };
 
-  const submitTeamDialog = async (name) => {
+  const submitTeamDialog = async (name, kind) => {
     if (dialog?.type === "renameTeam") {
       await runCommand({ type: "renameTeam", teamId: dialog.team.id, name });
       toast.success(fillCopy(DIALOGS.renameTeam.toast, { name }), { prefix: false });
     } else {
-      await runCommand({ type: "createTeam", name });
+      await runCommand({ type: "createTeam", name, ...(kind ? { kind } : {}) });
       toast.success(fillCopy(DIALOGS.addTeam.toast, { name }), { prefix: false });
     }
   };
@@ -393,6 +393,7 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
           mode={dialog.type === "renameTeam" ? "rename" : "create"}
           initialName={dialog.type === "renameTeam" ? dialog.team.name : ""}
           teamName={dialog.type === "renameTeam" ? dialog.team.name : ""}
+          managementExists={(roster?.teams ?? []).some((team) => team.kind === 'management')}
           onClose={() => setDialog(null)}
           onSubmit={submitTeamDialog}
           onReload={overview.reload}

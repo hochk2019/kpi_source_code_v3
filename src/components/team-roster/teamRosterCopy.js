@@ -9,6 +9,7 @@ export function fillCopy(template, values = {}) {
 export const NUMBERS_LINE = {
   teams: "Tổ",
   members: "Nhân viên",
+  managers: "Quản lý",
   mstHeld: "MST đang giữ",
   declsPrev: "Tờ khai tháng <p>",
   kpiPrev: "Điểm tháng <p>",
@@ -39,6 +40,9 @@ export const TABLE = {
   colDecls: "Tờ khai",
   colKpi: "Điểm",
   leadBadge: "Trưởng tổ",
+  managerBadge: "Quản lý",
+  countOnlyNote: "Chỉ đếm số tờ, không tính điểm",
+  countOnlyTitle: "Quản lý: chỉ đếm số tờ",
   fromStart: "Từ đầu",
   noAccount: "Chưa có",
   leadOfTeam: "Trưởng tổ: <name>",
@@ -127,7 +131,16 @@ export const HISTORY_PANEL = {
 export const DIALOGS = {
   saving: "Đang lưu…",
   reloadData: "Tải lại",
-  addTeam: { fieldName: "Tên tổ", submit: "Thêm tổ", toast: "Đã thêm <name>." },
+  addTeam: {
+    fieldName: "Tên tổ",
+    submit: "Thêm tổ",
+    toast: "Đã thêm <name>.",
+    kindLabel: "Loại",
+    kindTeam: "Tổ nhân viên",
+    kindManagement: "Nhóm quản lý",
+    managementNote: "Thành viên chỉ đếm số tờ, không tính điểm và không xếp hạng cùng các tổ.",
+    managementDefaultName: "Ban quản lý",
+  },
   renameTeam: {
     fieldName: "Tên tổ",
     note: "Tên mới sẽ thay tên cũ trên tờ khai, điểm cộng trừ và gán MST.",
@@ -166,6 +179,7 @@ export const DIALOGS = {
   },
   moveMember: {
     fieldTeam: "Tổ mới",
+    managementSuffix: " (quản lý)",
     fieldFrom: "Chuyển từ ngày",
     updateDeclarations: "Cập nhật tổ trên <n> tờ khai từ ngày này",
     note: "Tờ khai trước ngày <date> vẫn tính cho <fromTeam>. Từ ngày này tính cho <toTeam>.",

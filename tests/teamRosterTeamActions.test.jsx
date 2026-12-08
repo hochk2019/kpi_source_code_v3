@@ -259,3 +259,54 @@ describe("TeamRosterPage — team actions (C3)", () => {
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Đã lưu trưởng tổ của Tổ 2.", { prefix: false }));
   });
 });
+
+
+describe("TeamRosterPage — tạo nhóm quản lý (design 5.1)", () => {
+  it("chưa có nhóm quản lý: radio Loại hiện, chọn Nhóm quản lý điền sẵn Ban quản lý, lệnh có kind management", async () => {
+    await renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Thêm tổ" }));
+    const dialog = await screen.findByRole("dialog");
+
+    const managementRadio = within(dialog).getByRole("radio", { name: "Nhóm quản lý" });
+    expect(within(dialog).getByRole("radio", { name: "Tổ nhân viên" })).toBeTruthy();
+    await userEvent.click(managementRadio);
+
+    // Chọn loại quản lý khi tên còn trống thì điền sẵn "Ban quản lý".
+    const nameInput = within(dialog).getByLabelText("Tên tổ");
+    expect(nameInput.value).toBe("Ban quản lý");
+    expect(within(dialog).getByText("Thành viên chỉ đếm số tờ, không tính điểm và không xếp hạng cùng các tổ.")).toBeTruthy();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Thêm tổ" }));
+    await waitFor(() =>
+      expect(runCommandMock).toHaveBeenCalledWith(7, { type: "createTeam", name: "Ban quản lý", kind: "management" }),
+    );
+  });
+
+  it("chọn Tổ nhân viên (mặc định): lệnh không mang kind", async () => {
+    await renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Thêm tổ" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("Tên tổ"), "Tổ 3");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Thêm tổ" }));
+    await waitFor(() =>
+      expect(runCommandMock).toHaveBeenCalledWith(7, { type: "createTeam", name: "Tổ 3" }),
+    );
+  });
+
+  it("đã có nhóm quản lý: không có radio Loại", async () => {
+    overviewResult.value = makeOverview({
+      roster: {
+        ...R,
+        teams: [
+          { id: "team-bql", name: "Ban quản lý", kind: "management", members: [] },
+          ...R.teams,
+        ],
+      },
+    });
+    await renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Thêm tổ" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("radio", { name: "Nhóm quản lý" })).toBeNull();
+    expect(within(dialog).queryByRole("radio", { name: "Tổ nhân viên" })).toBeNull();
+  });
+});

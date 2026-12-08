@@ -35,6 +35,7 @@ export default function TeamNumbersStrip({ teamCount = 0, totals, months, attent
   const entries = [
     { key: "teams", label: copy.teams, value: teamCount },
     { key: "members", label: copy.members, value: totals.memberCount },
+    ...(totals.managerCount > 0 ? [{ key: "managers", label: copy.managers, value: totals.managerCount }] : []),
     { key: "mst", label: copy.mstHeld, value: totals.mst },
     { key: "declsPrev", label: fillCopy(copy.declsPrev, { p: months.prev }), value: totals.prevDecls },
     { key: "kpiPrev", label: fillCopy(copy.kpiPrev, { p: months.prev }), value: totals.prevKpi, point: true },

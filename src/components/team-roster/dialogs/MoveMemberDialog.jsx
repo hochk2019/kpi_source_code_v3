@@ -108,7 +108,7 @@ export default function MoveMemberDialog({ open, member, fromTeam, teams = [], t
               className="h-9 rounded-md border border-ds-border-strong bg-ds-surface-card px-2 text-sm text-ds-text-primary"
             >
               {targets.map((team) => (
-                <option key={team.id} value={team.id}>{team.name}</option>
+                <option key={team.id} value={team.id}>{team.name}{team.kind === "management" ? copy.managementSuffix : ""}</option>
               ))}
             </select>
           </div>

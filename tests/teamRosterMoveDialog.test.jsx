@@ -218,3 +218,30 @@ describe("TeamRosterPage — move member dialog (C5)", () => {
     expect(previewMoveMock).toHaveBeenLastCalledWith({ memberId: "huong", toTeamId: "team-t1", from: "2026-12-01" });
   });
 });
+
+
+describe("MoveMemberDialog — nhóm quản lý là đích đến (design 5.1)", () => {
+  it("option của nhóm quản lý có hậu tố (quản lý), tổ thường không có", async () => {
+    overviewResult.value = {
+      roster: {
+        ...R,
+        teams: [
+          { id: "team-bql", name: "Ban quản lý", kind: "management", members: [] },
+          ...R.teams,
+        ],
+      },
+      mstByMember: {},
+      attention: { unknownStaff: [], departedWithMst: [], unknownMstStaff: [], teamsWithoutLead: [], membersWithoutAccount: [] },
+      accountByMember: null,
+      canEdit: true,
+      today: "2026-12-03",
+    };
+    await renderPage();
+    const dialog = await openMoveDialog("Trần Văn Minh");
+    const select = within(dialog).getByLabelText(/Tổ/);
+    const optionTexts = [...select.querySelectorAll("option")].map((option) => option.textContent);
+    expect(optionTexts).toContain("Ban quản lý (quản lý)");
+    expect(optionTexts).toContain("Tổ 2");
+    expect(optionTexts.some((text) => text === "Tổ 2 (quản lý)")).toBe(false);
+  });
+});

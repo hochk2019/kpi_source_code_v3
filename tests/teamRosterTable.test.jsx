@@ -188,3 +188,67 @@ describe("TeamRosterTable — khung và nhóm tổ (design 6.2)", () => {
     expect(onAction).toHaveBeenCalledWith("openMember", expect.objectContaining({ id: "minh" }));
   });
 });
+
+
+describe("TeamRosterTable — nhóm quản lý (design 5.1)", () => {
+  const R_MANAGER = {
+    ...R,
+    teams: [
+      { id: "team-bql", name: "Ban quản lý", kind: "management", members: [{ id: "son", name: "Phạm Văn Sơn" }] },
+      ...R.teams,
+    ],
+    memberships: [...R.memberships, { memberId: "son", teamId: "team-bql", from: null, to: null }],
+  };
+  const renderManagerTable = (props = {}) =>
+    render(
+      <TeamRosterTable
+        groups={makeGroups({ roster: R_MANAGER })}
+        months={{ prev: 11, cur: 12 }}
+        accountVisible={false}
+        canEdit
+        onAction={() => {}}
+        {...props}
+      />,
+    );
+
+  it("dòng đầu nhóm quản lý: đứng đầu bảng, badge Quản lý, câu Chỉ đếm số tờ, không tính điểm", () => {
+    renderManagerTable();
+    const table = screen.getByTestId("team-roster-table");
+    const firstBodyRow = table.querySelector("tbody tr");
+    expect(firstBodyRow.textContent).toContain("Ban quản lý");
+    const headerRow = screen.getByRole("row", { name: /Ban quản lý/ });
+    expect(within(headerRow).getByText("Quản lý")).toBeTruthy();
+    expect(within(headerRow).getByText("Chỉ đếm số tờ, không tính điểm")).toBeTruthy();
+  });
+
+  it("nhóm quản lý không có Trưởng tổ hay nút Chọn trưởng tổ", () => {
+    renderManagerTable();
+    const headerRow = screen.getByRole("row", { name: /Ban quản lý/ });
+    expect(within(headerRow).queryByText(/Trưởng tổ:/)).toBeNull();
+    expect(within(headerRow).queryByRole("button", { name: "Chọn trưởng tổ" })).toBeNull();
+  });
+
+  it("dòng nhân viên của nhóm quản lý: badge Quản lý và các ô điểm là — có title giải thích", () => {
+    renderManagerTable();
+    const sonRow = screen.getByRole("button", { name: "Phạm Văn Sơn" }).closest("tr");
+    expect(within(sonRow).getByText("Quản lý")).toBeTruthy();
+    const dashes = within(sonRow).getAllByTitle("Quản lý: chỉ đếm số tờ");
+    expect(dashes).toHaveLength(4);
+    for (const dash of dashes) expect(dash.textContent).toBe("—");
+  });
+
+  it("dòng nhân viên tổ thường không có badge Quản lý", () => {
+    renderManagerTable();
+    const minhRow = screen.getByRole("button", { name: "Trần Văn Minh" }).closest("tr");
+    expect(within(minhRow).queryByText("Quản lý")).toBeNull();
+  });
+
+  it("menu của nhóm quản lý chỉ có Thêm nhân viên, Đổi tên, Xóa", async () => {
+    renderManagerTable();
+    const headerRow = screen.getByRole("row", { name: /Ban quản lý/ });
+    await userEvent.click(within(headerRow).getByRole("button", { name: /Thao tác/ }));
+    await screen.findByRole("menuitem", { name: "Đổi tên tổ" });
+    const labels = screen.getAllByRole("menuitem").map((item) => item.textContent);
+    expect(labels).toEqual(["Thêm nhân viên vào tổ này", "Đổi tên tổ", "Xóa tổ"]);
+  });
+});

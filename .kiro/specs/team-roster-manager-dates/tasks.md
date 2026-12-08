@@ -123,7 +123,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
     truyền. Tính cho quản lý thì các tờ này không còn điểm KPI."; choosing `keep` hides it.
   - Verify: touched tests; both typechecks; `pnpm lint`.
 
-- [ ] **B5 Management group on the page** (R7). Difficulty MEDIUM. Depends on B1.
+- [x] **B5 Management group on the page** (R7). Difficulty MEDIUM. Depends on B1.
   - Files: `TeamRosterTable.jsx`, `TeamNumbersStrip.jsx`, `dialogs/TeamDialog.jsx`,
     `dialogs/MoveMemberDialog.jsx`, `model/rosterView.js`, `teamRosterCopy.js`; tests
     `tests/teamRosterTable.test.jsx`, `teamRosterTeamActions.test.jsx`, `teamRosterMoveDialog.test.jsx`,

@@ -25,7 +25,7 @@ const historyQuerySchema = z.object({
 
 // Design 5.4: lệnh là discriminated union trên `type`, khớp đúng 11 kiểu của teamRosterPlan.
 const teamCommandSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('createTeam'), name: z.string() }),
+  z.object({ type: z.literal('createTeam'), name: z.string(), kind: z.enum(['team', 'management']).optional() }),
   z.object({ type: z.literal('renameTeam'), teamId: z.string(), name: z.string() }),
   z.object({ type: z.literal('reorderTeams'), teamIds: z.array(z.string()) }),
   z.object({ type: z.literal('removeTeam'), teamId: z.string() }),

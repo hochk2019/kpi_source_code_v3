@@ -19,9 +19,10 @@ const copy = DIALOGS;
 const ERROR_CLASS = "rounded-md border border-ds-destructive/30 bg-ds-destructive-soft px-3 py-2 text-sm text-ds-destructive";
 const errorText = (error) => error?.message || String(error || "");
 
-export default function TeamDialog({ open, mode, initialName = "", teamName = "", onClose, onSubmit, onReload }) {
+export default function TeamDialog({ open, mode, initialName = "", teamName = "", managementExists = false, onClose, onSubmit, onReload }) {
   const copyFor = mode === "rename" ? copy.renameTeam : copy.addTeam;
   const [name, setName] = useState(initialName);
+  const [kind, setKind] = useState("team");
   const [formError, setFormError] = useState("");
   const [stale, setStale] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -33,7 +34,7 @@ export default function TeamDialog({ open, mode, initialName = "", teamName = ""
     setStale(false);
     setSaving(true);
     try {
-      await onSubmit?.(name.trim());
+      await onSubmit?.(name.trim(), kind === "management" ? "management" : undefined);
       onClose?.();
     } catch (error) {
       setFormError(errorText(error));
@@ -53,6 +54,39 @@ export default function TeamDialog({ open, mode, initialName = "", teamName = ""
           ) : null}
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+          {mode !== "rename" && !managementExists ? (
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="text-sm font-medium text-ds-text-primary">{copy.addTeam.kindLabel}</legend>
+              <label className="flex items-center gap-2 text-sm text-ds-text-primary">
+                <input
+                  type="radio"
+                  name="team-kind"
+                  value="team"
+                  checked={kind === "team"}
+                  onChange={() => setKind("team")}
+                  disabled={saving}
+                />
+                {copy.addTeam.kindTeam}
+              </label>
+              <label className="flex items-center gap-2 text-sm text-ds-text-primary">
+                <input
+                  type="radio"
+                  name="team-kind"
+                  value="management"
+                  checked={kind === "management"}
+                  onChange={() => {
+                    setKind("management");
+                    if (!name.trim()) setName(copy.addTeam.managementDefaultName);
+                  }}
+                  disabled={saving}
+                />
+                {copy.addTeam.kindManagement}
+              </label>
+              {kind === "management" ? (
+                <p className="text-xs text-ds-text-secondary">{copy.addTeam.managementNote}</p>
+              ) : null}
+            </fieldset>
+          ) : null}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="team-dialog-name" className="text-sm font-medium text-ds-text-primary">
               {copyFor.fieldName}

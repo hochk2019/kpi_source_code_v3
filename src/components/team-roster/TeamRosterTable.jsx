@@ -29,6 +29,13 @@ const NUMBER_CELL = "px-3 py-1.5 text-right align-middle text-[13px] tabular-num
 const MONTH_EDGE = "border-l border-ds-border-subtle";
 
 function NumberCells({ row, loading }) {
+  if (row.countOnly) {
+    return [0, 1, 2, 3].map((index) => (
+      <td key={index} className={cn(NUMBER_CELL, index % 2 === 0 ? MONTH_EDGE : '')}>
+        <span title={copy.countOnlyTitle}>—</span>
+      </td>
+    ));
+  }
   if (loading) {
     return [0, 1, 2, 3].map((index) => (
       <td key={index} className={cn(NUMBER_CELL, index % 2 === 0 ? MONTH_EDGE : "")}>
@@ -87,6 +94,13 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
   // Thu tu to tinh theo cac nhom to (bo nhom Da nghi): Dua len vo hieu o to dau, Dua xuong o to cuoi.
   const teamGroups = groups.filter((group) => !group.departed);
   const teamMenuItems = (group) => {
+    if (group.kind === 'management') {
+      return [
+        { type: 'teamAddMember', label: TEAM_MENU.addMember, onSelect: () => onAction('teamAddMember', group) },
+        { type: 'teamRename', label: TEAM_MENU.rename, onSelect: () => onAction('teamRename', group) },
+        { type: 'teamRemove', label: TEAM_MENU.remove, onSelect: () => onAction('teamRemove', group) },
+      ];
+    }
     const position = teamGroups.findIndex((entry) => entry.teamId === group.teamId);
     return [
       { type: "teamAddMember", label: TEAM_MENU.addMember, onSelect: () => onAction("teamAddMember", group) },
@@ -108,7 +122,7 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
     { type: "memberRemove", label: MEMBER_MENU.remove, onSelect: () => onAction("memberRemove", row) },
   ];
 
-  const renderMemberRow = (row, departed) => (
+  const renderMemberRow = (row, departed, countOnly = false) => (
     <tr key={row.id} className="border-t border-ds-border-subtle transition-colors duration-(--ds-duration-fast) hover:bg-ds-surface-muted/60">
       <td className="max-w-0 px-3 py-1.5 align-middle">
         <div className="flex min-w-0 items-center gap-2">
@@ -124,6 +138,9 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
           {row.isLead ? (
             <span className="shrink-0 rounded border border-ds-border-subtle px-1.5 py-px text-[11px] font-medium text-ds-text-secondary">{copy.leadBadge}</span>
           ) : null}
+          {countOnly ? (
+            <span className="shrink-0 rounded border border-ds-border-subtle px-1.5 py-px text-[11px] font-medium text-ds-text-secondary">{copy.managerBadge}</span>
+          ) : null}
         </div>
       </td>
       <td className="whitespace-nowrap px-3 py-1.5 align-middle text-[13px] text-ds-text-secondary">
@@ -136,7 +153,7 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
           num(row.mst)
         )}
       </td>
-      <NumberCells row={{ ...row, linkName: departed ? null : row.name }} loading={statsLoading} />
+      <NumberCells row={{ ...row, countOnly, linkName: departed ? null : row.name }} loading={statsLoading} />
       {accountVisible ? (
         <td className="px-3 py-1.5 align-middle text-[13px] text-ds-text-secondary">{row.account || copy.noAccount}</td>
       ) : null}
@@ -219,7 +236,12 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
                   <th scope="rowgroup" colSpan={3} className="px-3 py-2 text-left align-middle">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                       <span className="text-base font-semibold text-ds-text-primary">{group.name}</span>
-                      {group.leadName ? (
+                      {group.kind === 'management' ? (
+                        <span className="shrink-0 rounded border border-ds-border-subtle px-1.5 py-px text-[11px] font-medium text-ds-text-secondary">{copy.managerBadge}</span>
+                      ) : null}
+                      {group.kind === 'management' ? (
+                        <span className="text-xs text-ds-text-secondary">{copy.countOnlyNote}</span>
+                      ) : group.leadName ? (
                         <span className="text-xs text-ds-text-secondary">{fillCopy(copy.leadOfTeam, { name: group.leadName })}</span>
                       ) : canEdit ? (
                         <button
@@ -240,7 +262,7 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
                     {canEdit ? <RowMenu label={`Thao tác với tổ ${group.name}`} items={teamMenuItems(group)} /> : null}
                   </td>
                 </tr>
-                {group.rows.map((row) => renderMemberRow(row, false))}
+                {group.rows.map((row) => renderMemberRow(row, false, group.kind === 'management'))}
               </React.Fragment>
             ),
           )}
