@@ -197,7 +197,7 @@ Verify: `pnpm exec vitest run tests/reportViewTabs.test.jsx tests/reportSharedCo
 `pnpm lint`; `pnpm run typecheck:frontend`.
 Difficulty: medium (many small replacements). Do one panel, run its test, then the next.
 
-### [ ] B2 Period and open detail in the URL (R7.2)
+### [x] B2 Period and open detail in the URL (R7.2)
 
 Files: new `src/components/reporting/reportUrlState.js`, `tests/reportUrlState.test.js`; edit
 `reportViews.js` (add `companies` to `REPORT_VIEWS` and its label; the view renders the text

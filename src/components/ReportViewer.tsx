@@ -34,6 +34,8 @@ import { FilterBar } from "@/components/designSystem/primitives";
 import { ReportViewerExportMenu } from "@/components/reporting/ReportViewerExportMenu";
 import { ReportViewTabs } from "@/components/reporting/ReportViewTabs.jsx";
 import { resolveReportView, readReportViewParam, writeReportViewParam, writeQueryParam } from "@/components/reporting/reportViews.js";
+import { writeReportUrlState } from "@/components/reporting/reportUrlState.js";
+import { ReportCopyLinkButton } from "@/components/reporting/ReportCopyLinkButton.jsx";
 import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
 import { ReportTeamsView } from "@/components/reporting/ReportTeamsView.jsx";
 import { leadNamesByTeam } from "@/components/team-roster/model/rosterView.js";
@@ -181,6 +183,8 @@ export default function ReportViewer({
   const isAdmin = isAdminRole(currentUser?.role);
 
   // --- Trang thai view theo URL (spec ui-refresh-2026 task 2.2) ---
+  // Link cũ view=staff&by=company vẫn mở chế độ doanh nghiệp của view nhân viên cho tới task D3,
+  // lúc đó mới chuyển hẳn sang view companies (design mục 5, D8).
   const [activeView, setActiveView] = useState(() =>
     resolveReportView(readReportViewParam(window.location.search), { isGuest: !isAdmin }),
   );
@@ -340,6 +344,25 @@ export default function ReportViewer({
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, [isAdmin]);
+
+  // Kỳ báo cáo nằm trên địa chỉ (design mục 5): chỉ ghi khi người dùng đổi kỳ, nên mở trang
+  // bình thường không làm địa chỉ dài thêm.
+  const periodUrlReadyRef = useRef(false);
+  useEffect(() => {
+    if (!periodUrlReadyRef.current) {
+      periodUrlReadyRef.current = true;
+      return;
+    }
+    const next = writeReportUrlState(window.location.search, { range: quickRange, from, to });
+    if (next !== window.location.search) {
+      window.history.replaceState({}, "", window.location.pathname + next);
+    }
+  }, [quickRange, from, to]);
+
+  const getReportShareHref = () =>
+    window.location.origin +
+    window.location.pathname +
+    writeReportUrlState(window.location.search, { range: quickRange, from, to });
 
   // Khach ma dang o view schedule (doi quyen giua phien) thi quay ve overview.
   useEffect(() => {
@@ -870,6 +893,7 @@ export default function ReportViewer({
             onRefreshTemplates={handleRefreshTemplates}
             summaryDeclsText={`${report.summary?.decls || 0} tờ khai`}
           />
+          <ReportCopyLinkButton getHref={getReportShareHref} />
           <ReportViewerExportMenu
             canExport={canExport}
             busy={exporting}
@@ -996,6 +1020,10 @@ export default function ReportViewer({
             formatDecimal={formatDecimal}
           />
         </SectionSurface>
+      ) : null}
+
+      {activeView === "companies" ? (
+        <p className="py-8 text-center text-sm text-[color:var(--ds-text-muted)]">Đang xây dựng</p>
       ) : null}
 
       {activeView === "adjustments" ? (

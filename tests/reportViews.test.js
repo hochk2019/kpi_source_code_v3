@@ -11,8 +11,8 @@ import {
 } from "../src/components/reporting/reportViews.js";
 
 describe("reportViews — hang so", () => {
-  it("REPORT_VIEWS dung thu tu 5 view theo design", () => {
-    expect(REPORT_VIEWS).toEqual(["overview", "teams", "staff", "adjustments", "schedule"]);
+  it("REPORT_VIEWS dung thu tu 6 view theo design (them companies o report-page-upgrade B2)", () => {
+    expect(REPORT_VIEWS).toEqual(["overview", "teams", "staff", "companies", "adjustments", "schedule"]);
   });
 
   it("moi view deu co nhan tieng Viet", () => {

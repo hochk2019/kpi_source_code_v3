@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { QUICK_RANGE_OPTIONS, computeQuickRange } from "@/lib/reports.js";
+import { readReportUrlState } from "@/components/reporting/reportUrlState.js";
 import {
   DEFAULT_DETAIL_PAGE_SIZE,
   DETAIL_PAGE_SIZE_OPTIONS,
@@ -325,16 +326,21 @@ export function useReportViewerPreferences() {
     [storedPrefs.ruleId],
   );
 
-  const initialQuickRange = sanitizeQuickRange(storedPrefs.quickRange);
+  // Địa chỉ trang thắng tùy chọn đã lưu (spec report-page-upgrade B2): link được chia sẻ mở ra đúng kỳ.
+  const urlState = useMemo(
+    () => (typeof window === "undefined" ? { range: "", from: "", to: "" } : readReportUrlState(window.location.search)),
+    [],
+  );
+  const initialQuickRange = urlState.range || sanitizeQuickRange(storedPrefs.quickRange);
   const quickRangeBase = initialQuickRange === "custom" ? "this_month" : initialQuickRange;
   const initialRange = useMemo(() => computeQuickRange(quickRangeBase), [quickRangeBase]);
   const initialFrom =
     initialQuickRange === "custom"
-      ? sanitizeDateInput(storedPrefs.from, initialRange.from)
+      ? urlState.from || sanitizeDateInput(storedPrefs.from, initialRange.from)
       : initialRange.from;
   const initialTo =
     initialQuickRange === "custom"
-      ? sanitizeDateInput(storedPrefs.to, initialRange.to)
+      ? urlState.to || sanitizeDateInput(storedPrefs.to, initialRange.to)
       : initialRange.to;
 
   const [quickRange, setQuickRange] = useState(initialQuickRange);

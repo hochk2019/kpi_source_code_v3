@@ -1,11 +1,12 @@
 // reportViews.js — dinh nghia 5 view cua trang "Bao cao KPI" (spec ui-refresh-2026, design muc 4).
 // URL: ?tab=reports&view=<id> + cac filter params khac.
-export const REPORT_VIEWS = ["overview", "teams", "staff", "adjustments", "schedule"];
+export const REPORT_VIEWS = ["overview", "teams", "staff", "companies", "adjustments", "schedule"];
 
 export const REPORT_VIEW_LABELS = {
   overview: "Tổng quan",
   teams: "Theo tổ đội",
   staff: "Theo nhân viên",
+  companies: "Theo doanh nghiệp",
   adjustments: "Điểm cộng trừ",
   schedule: "Lịch gửi báo cáo",
 };

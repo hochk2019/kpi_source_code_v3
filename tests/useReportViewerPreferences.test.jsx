@@ -217,6 +217,30 @@ describe("useReportViewerPreferences", () => {
     third.unmount();
   });
 
+  it("địa chỉ trang thắng tùy chọn đã lưu: kỳ tùy chọn và kỳ nhanh (report-page-upgrade B2)", () => {
+    window.localStorage.setItem(
+      REPORT_PREFS_STORAGE_KEY,
+      JSON.stringify({ quickRange: "custom", from: "2026-01-01", to: "2026-01-31" }),
+    );
+    window.history.replaceState({}, "", "/?tab=reports&range=custom&from=2026-11-01&to=2026-11-30");
+    const custom = renderHook(() => useReportViewerPreferences());
+    expect(custom.result.current.quickRange).toBe("custom");
+    expect(custom.result.current.from).toBe("2026-11-01");
+    expect(custom.result.current.to).toBe("2026-11-30");
+    custom.unmount();
+
+    window.history.replaceState({}, "", "/?tab=reports&range=last_month");
+    const quick = renderHook(() => useReportViewerPreferences());
+    expect(quick.result.current.quickRange).toBe("last_month");
+    quick.unmount();
+
+    window.history.replaceState({}, "", "/?tab=reports&range=custom&from=2026-11-30&to=2026-11-01");
+    const invalid = renderHook(() => useReportViewerPreferences());
+    expect(invalid.result.current.from).toBe("2026-01-01");
+    invalid.unmount();
+    window.history.replaceState({}, "", "/");
+  });
+
   it("companyCount: mặc định 5, đọc 10/20 đã lưu, giá trị lạ về 5, đổi thì persist", async () => {
     const first = renderHook(() => useReportViewerPreferences());
     expect(first.result.current.companyCount).toBe(5);
