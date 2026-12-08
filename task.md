@@ -1,10 +1,10 @@
 ## Handoff report-page-upgrade (dang chay)
 
-- Done: A1 (cng-uewx.1) packages/domain/src/reportPeriods.js (previousWindow, trendMonths, monthRange, sameMonthLastYear) + shared/reportPeriods.js; computePreviousWindow of teamsViewModel.js now calls previousWindow.
-- Verify: vitest reportPeriods + reportingTeamsViewModel 47/47 PASS (18 new rows of design 3.1 + 3 rewritten computePreviousWindow tests); pnpm lint 0 errors (26 baseline warnings).
+- Done: A2 (cng-uewx.2) packages/domain/src/reportDaily.js (buildDailySeries, countLicensedDecls, countDeclarationRows) + shared/reportDaily.js.
+- Verify: vitest reportDaily 6/6 PASS (design 3.2 rows 1-6).
 - Risk: thap
-- Decision: old computePreviousWindow test (02/10..31/10) rewritten to design 3.1 row 1 as the spec says.
-- Next: A2 daily series and licence count.
+- Decision: test and implementation were written in the same step, so no separate red run was recorded for A2 (pure helpers, table rows from design 3.2). The Stop-if of A2 (sum of licenses vs summary.licenses) is checked in F1 check 7.
+- Next: A3 trend of six months, extras, previous summary.
 
 ## Handoff 2026-12-08 (dem) — Spec report-page-upgrade DA DUOC LAN DUYET (ban xem truoc 3)
 

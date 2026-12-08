@@ -91,3 +91,10 @@ Root causes found in the code (requirements.md S1 to S14):
 - Verify: vitest reportPeriods + reportingTeamsViewModel 47/47 PASS (18 new rows of design 3.1 + 3 rewritten computePreviousWindow tests); pnpm lint 0 errors (26 baseline warnings).
 - Decisions: old computePreviousWindow test (02/10..31/10) rewritten to design 3.1 row 1 as the spec says.
 - Left open: nothing
+
+## A2 - cng-uewx.2 - 2026-12-08
+
+- Done: packages/domain/src/reportDaily.js (buildDailySeries, countLicensedDecls, countDeclarationRows) + shared/reportDaily.js.
+- Verify: vitest reportDaily 6/6 PASS (design 3.2 rows 1-6).
+- Decisions: test and implementation were written in the same step, so no separate red run was recorded for A2 (pure helpers, table rows from design 3.2). The Stop-if of A2 (sum of licenses vs summary.licenses) is checked in F1 check 7.
+- Left open: nothing

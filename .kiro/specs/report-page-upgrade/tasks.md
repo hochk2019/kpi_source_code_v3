@@ -88,7 +88,7 @@ Verify: `pnpm exec vitest run tests/reportPeriods.test.js tests/reportingTeamsVi
 `pnpm lint`.
 Difficulty: low. The whole-month rule is the only trap: test rows 2, 3, 4, 8.
 
-### [ ] A2 Daily series and licence count
+### [x] A2 Daily series and licence count
 
 Files: new `packages/domain/src/reportDaily.js`, new `shared/reportDaily.js`, new
 `tests/reportDaily.test.js`.
