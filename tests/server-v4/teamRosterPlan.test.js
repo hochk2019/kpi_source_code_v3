@@ -339,9 +339,246 @@ describe('bất biến đầu vào', () => {
       { type: 'leaveMember', memberId: 'tuan', from: '2026-12-01' },
       { type: 'returnMember', memberId: 'bao', teamId: 'team-to-2', from: '2026-12-01' },
       { type: 'removeMember', memberId: 'minh' },
+      { type: 'changePeriodStart', memberId: 'tuan', from: '2026-06-01', newFrom: '2026-05-15' },
+      { type: 'changeLeaveDate', memberId: 'bao', leftOn: '2026-10-01', newLeftOn: '2026-09-15' },
     ];
     for (const command of commands) {
       run(deepFreeze(makeS()), command);
     }
+  });
+});
+
+// Spec team-roster-manager-dates, design muc 2.5: fixture D, today '2026-12-10'.
+const makeD = () => ({
+  teams: [
+    { id: 't1', name: 'Tổ 1', active: true, leadMemberId: null },
+    { id: 't2', name: 'Tổ 2', active: true, leadMemberId: null },
+  ],
+  members: [
+    { id: 'huong', name: 'Nguyễn Thị Hương', notes: '', aliases: ['Huong NT'], active: true, teamId: 't2', leftOn: null },
+    { id: 'tuan', name: 'Tuấn', notes: '', aliases: [], active: true, teamId: 't1', leftOn: null },
+    { id: 'lan', name: 'Lan', notes: '', aliases: [], active: true, teamId: 't2', leftOn: null },
+    { id: 'bao', name: 'Bảo', notes: '', aliases: [], active: false, teamId: 't1', leftOn: '2026-10-01' },
+  ],
+  memberships: [
+    { memberId: 'huong', teamId: 't1', from: null, to: '2026-11-30' },
+    { memberId: 'huong', teamId: 't2', from: '2026-12-01', to: null },
+    { memberId: 'tuan', teamId: 't1', from: null, to: '2026-05-31' },
+    { memberId: 'tuan', teamId: 't2', from: '2026-06-01', to: '2026-08-31' },
+    { memberId: 'tuan', teamId: 't1', from: '2026-09-01', to: null },
+    { memberId: 'lan', teamId: 't1', from: '2026-02-01', to: '2026-03-31' },
+    { memberId: 'lan', teamId: 't2', from: '2026-08-01', to: null },
+    { memberId: 'bao', teamId: 't1', from: null, to: '2026-09-30' },
+  ],
+});
+
+const CTX_D = { today: '2026-12-10' };
+const runD = (state, command) => applyTeamCommand(state, command, CTX_D);
+const expectErrorD = (state, command, code, statusCode, messageContains) => {
+  let caught = null;
+  try {
+    runD(state, command);
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(TeamPlanError);
+  expect(caught.code).toBe(code);
+  expect(caught.statusCode).toBe(statusCode);
+  if (messageContains) expect(caught.message).toContain(messageContains);
+};
+const periodsOfD = (state, memberId) =>
+  state.memberships
+    .filter((p) => p.memberId === memberId)
+    .map(({ teamId, from, to }) => ({ teamId, from, to }));
+const startCmd = (memberId, from, newFrom, extra = {}) => ({ type: 'changePeriodStart', memberId, from, newFrom, ...extra });
+const leaveCmd = (memberId, leftOn, newLeftOn) => ({ type: 'changeLeaveDate', memberId, leftOn, newLeftOn });
+
+describe('changePeriodStart — sửa ngày bắt đầu giai đoạn (design 2.5)', () => {
+  it('1. move về sớm hơn 12-01 → 11-20: hai giai đoạn nối nhau, event kind move, không effect', () => {
+    const result = runD(makeD(), startCmd('huong', '2026-12-01', '2026-11-20'));
+    expect(periodsOfD(result.state, 'huong')).toEqual([
+      { teamId: 't1', from: null, to: '2026-11-19' },
+      { teamId: 't2', from: '2026-11-20', to: null },
+    ]);
+    expect(result.events).toEqual([
+      {
+        type: 'period_date_changed',
+        payload: { memberId: 'huong', name: 'Nguyễn Thị Hương', kind: 'move', team: 'Tổ 2', fromTeam: 'Tổ 1', oldDate: '2026-12-01', newDate: '2026-11-20' },
+      },
+    ]);
+    expect(result.effects).toEqual([]);
+  });
+
+  it('2. như 1 + updateDeclarations: effect restamp Tổ 2 cho khoảng 11-20..11-30', () => {
+    const result = runD(makeD(), startCmd('huong', '2026-12-01', '2026-11-20', { updateDeclarations: true, expectedDeclarations: 3 }));
+    expect(result.effects).toEqual([
+      {
+        type: 'restampDeclarations',
+        memberId: 'huong',
+        names: ['Nguyễn Thị Hương', 'Huong NT'],
+        toTeam: 'Tổ 2',
+        fromDate: '2026-11-20',
+        toDate: '2026-11-30',
+        expected: 3,
+      },
+    ]);
+  });
+
+  it('3. move về muộn hơn 12-01 → 12-05 + updateDeclarations: effect restamp Tổ 1 cho 12-01..12-04', () => {
+    const result = runD(makeD(), startCmd('huong', '2026-12-01', '2026-12-05', { updateDeclarations: true, expectedDeclarations: 2 }));
+    expect(periodsOfD(result.state, 'huong')).toEqual([
+      { teamId: 't1', from: null, to: '2026-12-04' },
+      { teamId: 't2', from: '2026-12-05', to: null },
+    ]);
+    expect(result.effects).toEqual([
+      {
+        type: 'restampDeclarations',
+        memberId: 'huong',
+        names: ['Nguyễn Thị Hương', 'Huong NT'],
+        toTeam: 'Tổ 1',
+        fromDate: '2026-12-01',
+        toDate: '2026-12-04',
+        expected: 2,
+      },
+    ]);
+  });
+
+  it('4. ngày mới trong tương lai: date_in_future', () => {
+    expectErrorD(makeD(), startCmd('huong', '2026-12-01', '2026-12-11'), 'date_in_future', 400);
+  });
+
+  it('5. ngày mới bằng ngày cũ: no_change', () => {
+    expectErrorD(makeD(), startCmd('huong', '2026-12-01', '2026-12-01'), 'no_change', 409);
+  });
+
+  it('6. không có giai đoạn bắt đầu ngày đó: period_not_found', () => {
+    expectErrorD(makeD(), startCmd('huong', '2026-11-15', '2026-11-10'), 'period_not_found', 409, 'Giai đoạn này vừa thay đổi');
+  });
+
+  it('7. ngày mới không hợp lệ: invalid_date "Ngày không hợp lệ."', () => {
+    expectErrorD(makeD(), startCmd('huong', '2026-12-01', '2026-13-01'), 'invalid_date', 400, 'Ngày không hợp lệ.');
+  });
+
+  it('8. move vào trong giai đoạn trước (tuan 09-01 → 06-01): invalid_date có 01/06/2026', () => {
+    expectErrorD(makeD(), startCmd('tuan', '2026-09-01', '2026-06-01'), 'invalid_date', 400, '01/06/2026');
+  });
+
+  it('9. move sát mép cho phép (tuan 09-01 → 06-02): giai đoạn t2 thu còn một ngày', () => {
+    const result = runD(makeD(), startCmd('tuan', '2026-09-01', '2026-06-02'));
+    expect(periodsOfD(result.state, 'tuan')).toEqual([
+      { teamId: 't1', from: null, to: '2026-05-31' },
+      { teamId: 't2', from: '2026-06-01', to: '2026-06-01' },
+      { teamId: 't1', from: '2026-06-02', to: null },
+    ]);
+  });
+
+  it('10. move sang sau kết thúc giai đoạn trước (tuan 06-01 → 09-01): invalid_date có 31/08/2026', () => {
+    expectErrorD(makeD(), startCmd('tuan', '2026-06-01', '2026-09-01'), 'invalid_date', 400, '31/08/2026');
+  });
+
+  it('11. move muộn trong khoảng (tuan 06-01 → 08-31): effect restamp Tổ 1 cho 06-01..08-30', () => {
+    const result = runD(makeD(), startCmd('tuan', '2026-06-01', '2026-08-31', { updateDeclarations: true, expectedDeclarations: 0 }));
+    expect(periodsOfD(result.state, 'tuan')).toEqual([
+      { teamId: 't1', from: null, to: '2026-08-30' },
+      { teamId: 't2', from: '2026-08-31', to: '2026-08-31' },
+      { teamId: 't1', from: '2026-09-01', to: null },
+    ]);
+    expect(result.effects[0]).toMatchObject({ type: 'restampDeclarations', toTeam: 'Tổ 1', fromDate: '2026-06-01', toDate: '2026-08-30', expected: 0 });
+  });
+
+  it('12. return về sớm hơn trong khoảng trống (lan 08-01 → 07-01): kind return, effect restamp Tổ 2 cho 07-01..07-31', () => {
+    const result = runD(makeD(), startCmd('lan', '2026-08-01', '2026-07-01', { updateDeclarations: true, expectedDeclarations: 1 }));
+    expect(periodsOfD(result.state, 'lan')).toEqual([
+      { teamId: 't1', from: '2026-02-01', to: '2026-03-31' },
+      { teamId: 't2', from: '2026-07-01', to: null },
+    ]);
+    expect(result.events[0].payload.kind).toBe('return');
+    expect(result.events[0].payload.team).toBe('Tổ 2');
+    expect(result.events[0].payload.fromTeam).toBe('Tổ 1');
+    expect(result.effects[0]).toMatchObject({ type: 'restampDeclarations', toTeam: 'Tổ 2', fromDate: '2026-07-01', toDate: '2026-07-31', expected: 1 });
+  });
+
+  it('13. return trước ngày nghỉ (lan 08-01 → 03-31): invalid_date "Ngày đi làm lại không được trước ngày nghỉ (01/04/2026)."', () => {
+    expectErrorD(makeD(), startCmd('lan', '2026-08-01', '2026-03-31'), 'invalid_date', 400, 'Ngày đi làm lại không được trước ngày nghỉ (01/04/2026).');
+  });
+
+  it('14. return ngay ngày sau nghỉ (lan 08-01 → 04-01): được phép', () => {
+    const result = runD(makeD(), startCmd('lan', '2026-08-01', '2026-04-01'));
+    expect(periodsOfD(result.state, 'lan')).toEqual([
+      { teamId: 't1', from: '2026-02-01', to: '2026-03-31' },
+      { teamId: 't2', from: '2026-04-01', to: null },
+    ]);
+  });
+
+  it('15. sửa ngày vào của giai đoạn đầu (lan 02-01 → 01-15): kind start, không effect dù updateDeclarations', () => {
+    const result = runD(makeD(), startCmd('lan', '2026-02-01', '2026-01-15', { updateDeclarations: true }));
+    expect(periodsOfD(result.state, 'lan')).toEqual([
+      { teamId: 't1', from: '2026-01-15', to: '2026-03-31' },
+      { teamId: 't2', from: '2026-08-01', to: null },
+    ]);
+    expect(result.events[0].payload.kind).toBe('start');
+    expect(result.events[0].payload.fromTeam).toBe('');
+    expect(result.effects).toEqual([]);
+  });
+
+  it('16. ngày vào mới sau kết thúc giai đoạn đầu (lan 02-01 → 04-01): invalid_date có 31/03/2026', () => {
+    expectErrorD(makeD(), startCmd('lan', '2026-02-01', '2026-04-01'), 'invalid_date', 400, '31/03/2026');
+  });
+
+  it('17. giai đoạn không có ngày bắt đầu (bao): period_not_found', () => {
+    expectErrorD(makeD(), startCmd('bao', '2026-01-01', '2026-01-02'), 'period_not_found', 409);
+  });
+});
+
+describe('changeLeaveDate — sửa ngày nghỉ (design 2.5)', () => {
+  it('18. người đang nghỉ (bao 10-01 → 09-15): giai đoạn cuối ngắn lại, leftOn đổi, vẫn inactive, không effect', () => {
+    const result = runD(makeD(), leaveCmd('bao', '2026-10-01', '2026-09-15'));
+    expect(periodsOfD(result.state, 'bao')).toEqual([{ teamId: 't1', from: null, to: '2026-09-14' }]);
+    const member = result.state.members.find((m) => m.id === 'bao');
+    expect(member.leftOn).toBe('2026-09-15');
+    expect(member.active).toBe(false);
+    expect(result.events).toEqual([
+      {
+        type: 'period_date_changed',
+        payload: { memberId: 'bao', name: 'Bảo', kind: 'leave', team: 'Tổ 1', fromTeam: '', oldDate: '2026-10-01', newDate: '2026-09-15' },
+      },
+    ]);
+    expect(result.effects).toEqual([]);
+  });
+
+  it('19. ngày nghỉ mới trong tương lai: date_in_future', () => {
+    expectErrorD(makeD(), leaveCmd('bao', '2026-10-01', '2026-12-11'), 'date_in_future', 400);
+  });
+
+  it('20. ngày nghỉ mới bằng ngày cũ: no_change', () => {
+    expectErrorD(makeD(), leaveCmd('bao', '2026-10-01', '2026-10-01'), 'no_change', 409);
+  });
+
+  it('21. người đã đi làm lại (lan, nghỉ 04-01 → 05-01): chỉ kéo dài giai đoạn trước', () => {
+    const result = runD(makeD(), leaveCmd('lan', '2026-04-01', '2026-05-01'));
+    expect(periodsOfD(result.state, 'lan')).toEqual([
+      { teamId: 't1', from: '2026-02-01', to: '2026-04-30' },
+      { teamId: 't2', from: '2026-08-01', to: null },
+    ]);
+    const member = result.state.members.find((m) => m.id === 'lan');
+    expect(member.active).toBe(true);
+    expect(member.leftOn).toBe(null);
+  });
+
+  it('22. ngày nghỉ sau ngày đi làm lại (lan → 08-02): invalid_date có 01/08/2026', () => {
+    expectErrorD(makeD(), leaveCmd('lan', '2026-04-01', '2026-08-02'), 'invalid_date', 400, '01/08/2026');
+  });
+
+  it('23. ngày nghỉ không sau ngày vào (lan → 02-01): invalid_date có 01/02/2026', () => {
+    expectErrorD(makeD(), leaveCmd('lan', '2026-04-01', '2026-02-01'), 'invalid_date', 400, '01/02/2026');
+  });
+
+  it('24. ngày kết thúc một lần chuyển tổ không phải nghỉ (huong 12-01): period_not_found', () => {
+    expectErrorD(makeD(), leaveCmd('huong', '2026-12-01', '2026-11-20'), 'period_not_found', 409);
+  });
+
+  it('25. nhân viên không tồn tại: not_found (cả hai lệnh)', () => {
+    expectErrorD(makeD(), startCmd('khong-co', '2026-01-01', '2026-01-02'), 'not_found', 404);
+    expectErrorD(makeD(), leaveCmd('khong-co', '2026-01-01', '2026-01-02'), 'not_found', 404);
   });
 });

@@ -6,7 +6,7 @@
 
 import { normalizeStr, slugify } from '../../legacy/legacy-normalizers.js';
 import { normalizePersonName } from '../mst-assignments/mstAssignmentChanges.js';
-import { dayBefore } from '../mst-assignments/mstPeriodRules.js';
+import { dayAfter, dayBefore } from '../mst-assignments/mstPeriodRules.js';
 import { isYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 
 export type TeamState = { id: string; name: string; active: boolean; leadMemberId: string | null };
@@ -26,7 +26,7 @@ export type TeamEvent = { type: string; payload: Record<string, unknown> };
 export type PlanEffect =
   | { type: 'renameTeam'; teamId: string; from: string; to: string }
   | { type: 'renameMember'; memberId: string; to: string }
-  | { type: 'restampDeclarations'; memberId: string; names: string[]; toTeam: string; fromDate: string; expected: number }
+  | { type: 'restampDeclarations'; memberId: string; names: string[]; toTeam: string; fromDate: string; toDate?: string; expected: number }
   | { type: 'guardUnused'; memberId: string; names: string[] };
 export type PlanResult = { state: RosterState; events: TeamEvent[]; effects: PlanEffect[] };
 
@@ -41,7 +41,9 @@ export type TeamCommand =
   | { type: 'moveMember'; memberId: string; toTeamId: string; from: string; updateDeclarations?: boolean; expectedDeclarations?: number }
   | { type: 'leaveMember'; memberId: string; from: string }
   | { type: 'returnMember'; memberId: string; teamId: string; from: string }
-  | { type: 'removeMember'; memberId: string };
+  | { type: 'removeMember'; memberId: string }
+  | { type: 'changePeriodStart'; memberId: string; from: string; newFrom: string; updateDeclarations?: boolean; expectedDeclarations?: number }
+  | { type: 'changeLeaveDate'; memberId: string; leftOn: string; newLeftOn: string };
 
 export class TeamPlanError extends Error {
   constructor(readonly statusCode: number, readonly code: string, message: string) {
@@ -356,6 +358,110 @@ function planRemoveMember(state: RosterState, cmd: { memberId: string }, events:
   events.push({ type: 'member_removed', payload: { memberId: member.id, name: member.name, teamName } });
 }
 
+function sortedMine(state: RosterState, memberId: string): MembershipState[] {
+  return state.memberships.filter((p) => p.memberId === memberId).sort(cmpPeriods);
+}
+
+function planChangePeriodStart(
+  state: RosterState,
+  cmd: { memberId: string; from: string; newFrom: string; updateDeclarations?: boolean; expectedDeclarations?: number },
+  ctx: PlanContext,
+  events: TeamEvent[],
+  effects: PlanEffect[],
+): void {
+  const member = requireMember(state, cmd.memberId);
+  if (!isYmd(cmd.from) || !isYmd(cmd.newFrom)) fail(400, 'invalid_date', 'Ngày không hợp lệ.');
+  const newDate = requireDate(cmd.newFrom, ctx.today);
+  const oldDate = cmd.from;
+  if (newDate === oldDate) noChange();
+
+  const mine = sortedMine(state, member.id);
+  const index = mine.findIndex((p) => p.from === oldDate);
+  if (index < 0) fail(409, 'period_not_found', 'Giai đoạn này vừa thay đổi. Tải lại trang rồi thử lại.');
+  const target = mine[index] as MembershipState;
+  const prev = index > 0 ? (mine[index - 1] as MembershipState) : null;
+
+  if (target.to !== null && newDate > target.to) {
+    fail(400, 'invalid_date', `Ngày mới phải trước hoặc bằng ngày kết thúc giai đoạn (${fmtDmy(target.to)}).`);
+  }
+
+  let kind: 'move' | 'return' | 'start';
+  if (prev === null) {
+    kind = 'start';
+    target.from = newDate;
+  } else if (prev.to === dayBefore(oldDate)) {
+    kind = 'move';
+    if (prev.from !== null && newDate <= prev.from) {
+      fail(400, 'invalid_date', `Ngày mới phải sau ngày bắt đầu giai đoạn trước (${fmtDmy(prev.from)}).`);
+    }
+    prev.to = dayBefore(newDate);
+    target.from = newDate;
+  } else {
+    kind = 'return';
+    if (newDate <= (prev.to as string)) {
+      fail(400, 'invalid_date', `Ngày đi làm lại không được trước ngày nghỉ (${fmtDmy(dayAfter(prev.to as string))}).`);
+    }
+    target.from = newDate;
+  }
+
+  const team = teamNameOf(state, target.teamId);
+  const fromTeam = prev === null ? '' : teamNameOf(state, prev.teamId);
+  events.push({
+    type: 'period_date_changed',
+    payload: { memberId: member.id, name: member.name, kind, team, fromTeam, oldDate, newDate },
+  });
+  if (kind !== 'start' && cmd.updateDeclarations) {
+    const earlier = newDate < oldDate;
+    effects.push({
+      type: 'restampDeclarations',
+      memberId: member.id,
+      names: [member.name, ...member.aliases],
+      toTeam: earlier ? team : fromTeam,
+      fromDate: earlier ? newDate : oldDate,
+      toDate: dayBefore(earlier ? oldDate : newDate),
+      expected: cmd.expectedDeclarations ?? -1,
+    });
+  }
+}
+
+function planChangeLeaveDate(
+  state: RosterState,
+  cmd: { memberId: string; leftOn: string; newLeftOn: string },
+  ctx: PlanContext,
+  events: TeamEvent[],
+): void {
+  const member = requireMember(state, cmd.memberId);
+  if (!isYmd(cmd.leftOn) || !isYmd(cmd.newLeftOn)) fail(400, 'invalid_date', 'Ngày không hợp lệ.');
+  const newDate = requireDate(cmd.newLeftOn, ctx.today);
+  const oldDate = cmd.leftOn;
+  if (newDate === oldDate) noChange();
+
+  const mine = sortedMine(state, member.id);
+  const index = mine.findIndex((p, i) => {
+    if (p.to === null || dayAfter(p.to) !== oldDate) return false;
+    const next = i + 1 < mine.length ? (mine[i + 1] as MembershipState) : null;
+    if (next !== null) return next.from !== oldDate;
+    return !member.active && member.leftOn === oldDate;
+  });
+  if (index < 0) fail(409, 'period_not_found', 'Giai đoạn này vừa thay đổi. Tải lại trang rồi thử lại.');
+  const target = mine[index] as MembershipState;
+  const next = index + 1 < mine.length ? (mine[index + 1] as MembershipState) : null;
+
+  if (target.from !== null && newDate <= target.from) {
+    fail(400, 'invalid_date', `Ngày nghỉ phải sau ngày vào tổ (${fmtDmy(target.from)}).`);
+  }
+  if (next !== null && next.from !== null && newDate > next.from) {
+    fail(400, 'invalid_date', `Ngày nghỉ không được sau ngày đi làm lại (${fmtDmy(next.from)}).`);
+  }
+
+  target.to = dayBefore(newDate);
+  if (next === null) member.leftOn = newDate;
+  events.push({
+    type: 'period_date_changed',
+    payload: { memberId: member.id, name: member.name, kind: 'leave', team: teamNameOf(state, target.teamId), fromTeam: '', oldDate, newDate },
+  });
+}
+
 export function applyTeamCommand(state: RosterState, command: TeamCommand, ctx: PlanContext): PlanResult {
   const next = structuredClone(state) as RosterState;
   const events: TeamEvent[] = [];
@@ -393,6 +499,12 @@ export function applyTeamCommand(state: RosterState, command: TeamCommand, ctx: 
       break;
     case 'removeMember':
       planRemoveMember(next, command, events, effects);
+      break;
+    case 'changePeriodStart':
+      planChangePeriodStart(next, command, ctx, events, effects);
+      break;
+    case 'changeLeaveDate':
+      planChangeLeaveDate(next, command, ctx, events);
       break;
     default:
       notFound();
