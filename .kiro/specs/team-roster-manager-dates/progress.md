@@ -369,3 +369,20 @@ CON LAI THEO THU TU:
 - 9 loi lan 1 va huong sua DA AP DUNG vao script: (1) decl khong stamp vi thieu MST assignment — da them batch mst-assignments cho A (MST1/2) va B (MSTB) nhu khuon goc + cleanup mst; (2) mgmt team sot vi DELETE WHERE id dung legacy-id trong khi bang teams la uuid — da sua xoa theo ten+kind, cascade don member/membership; (3) pointsOf null vi summary long 2 tang data.summary.summary.kpi — da sua; (4) step4 verify leftOn qua roster departed thay vi cot DB; (5) history extraction them debug keys.
 - CON VIEC: chay lai script 2 lan lien tiep phai PASS ca hai (Done-when C1). Neu con loi, xem chi tiet FAIL va iterate. Sau C1 PASS: dong bead cng-l10g.9, commit script accept, roi C2 (bead .10: gates pnpm lint + typecheck + test:safe:all + build:safe tung cai mot, dong epic, so sach, bao cao Lan kem go-live note migrations 022/023/024).
 - Probe scratch .tmp/c1-probe.tmp.mjs CHUA XOA — xoa truoc khi commit.
+
+
+## Lifeline 29 (2026-12-08, C1 XONG — bat dau C2)
+- C1 HOAN THANH: .cutover/accept-team-roster-manager-api.mjs PASS 2 lan lien tiep 29/29. Bead cng-l10g.9 da dong. Commit C1 dang chay hook nen (shell f9f944).
+- Bai hoc quan trong cho script accept: team_members dung cot full_name (khong phai name); teams.id la uuid con roster tra legacy-id — xoa theo ten; declaration loai trung theo 11 so dau cua so_tk; history response shape data.events voi payload.declarations; xac minh member qua full_name vi legacy_member_id doi theo team khi move.
+- .cutover/ nam trong gitignore — script accept KHONG commit.
+- CON VIEC C2 (bead cng-l10g.10): pnpm lint; typecheck frontend + server-v4; pnpm test:safe:all; pnpm run build:safe (TUNG CAI MOT, khong dong thoi); dong epic; cap nhat task.md + docs/open-backlog.md; pnpm bd:check; commit local KHONG push; bao cao Lan tieng Viet kem go-live note migrations 022/023/024.
+- Nhac lai: bd:check truoc co warning cng-0jr, cng-7ft6.6, cng-sr1.6 in_progress ngoai Active Slice — can xu ly/ghi nhan trong C2.
+- Edge-case countOnly quan ly 0 to khai: bead P2 da mo, chua quyet dinh — phai neu ro voi Lan trong bao cao cuoi kem khuyen nghi.
+
+
+## Lifeline 30 (2026-12-08, C1 committed, C2 gates dang chay)
+- Commit C1 da land: f9a797b (3 file so sach; script accept o .cutover gitignored khong commit). Hook xanh: lint 0 loi/26 warning, verify server-v4 xanh, 89/89 test.
+- C2 bead cng-l10g.10 in_progress. Cong nhe da xong: pnpm lint 0 loi/26 warning nen, typecheck frontend + server-v4 sach.
+- DANG CHAY heavy run: shell 1e8c85 = pnpm test:safe:all. Sau do chay build:safe RIENG (khong dong thoi). Neu ca hai xanh: dong bead .10 + epic cng-l10g, tick C2 tasks.md, cap nhat task.md + docs/open-backlog.md, bd:check, commit cuoi local, KHONG push.
+- Bao cao Lan bat buoc: go-live note apply migrations 022_ecus_operators, 023_vn_fold, 024_team_kind. Neu ro edge-case countOnly quan ly 0 to khai van lot xep hang nhan vien = bead cng-5md3 P2 OPEN, chua quyet phuong an (vacuous-truth guard co chu dich tu B2).
+- Backlog dong 162 can cap nhat trang thai epic. bd:check warning nen: cng-0jr/cng-7ft6.6/cng-sr1.6 in_progress ngoai Active Slice, khong thuoc epic nay.

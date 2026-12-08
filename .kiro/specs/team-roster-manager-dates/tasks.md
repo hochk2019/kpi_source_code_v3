@@ -151,7 +151,7 @@ Names for anything written to the test stack start with `ACCEPT`; MSTs `09990000
   - Verify: `node .cutover/accept-team-roster-manager-api.mjs` (through PowerShell) prints PASS
     twice; counts before equal counts after.
 
-- [ ] **C2 Gates and bookkeeping**. Difficulty LOW.
+- [x] **C2 Gates and bookkeeping**. Difficulty LOW.
   - Steps: `pnpm lint`; both typechecks; `pnpm test:safe:all`; `pnpm run build:safe` (not at the
     same time); close the epic; `task.md`, `docs/open-backlog.md`, `pnpm bd:check`; local commit,
     no push. Report to Lan in Vietnamese: what users see, how to try it, go-live note (apply

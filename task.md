@@ -1,3 +1,11 @@
+## Handoff 2026-12-08 — EPIC team-roster-manager-dates XONG 10/10
+
+- Done: C2 gates — lint 0 loi, 2 typecheck sach, test:safe:all 638 file/6490 test 0 fail, build:safe PASS. Epic cng-l10g da dong. Bao cao Lan kem go-live note migrations 022/023/024.
+- Verify: lenh output o lifeline 29-30 cua spec progress.md; nghiem thu C1 hai lan 29/29.
+- Risk: khong con trong pham vi epic. Edge-case countOnly quan ly 0 to khai = bead cng-5md3 P2 open rieng.
+- Decision: Lan quyet (1) edge-case countOnly sua hay de backlog, (2) commit 3c219ef loi lich su co can rewrite khong (khuyen nghi giu nguyen, da khai bao).
+- Next: cho chi dan Lan; go-live can apply migration 022, 023, 024.
+
 ## Handoff 2026-12-08 — C1 xong, con C2
 
 - Done: C1 nghiem thu API — .cutover/accept-team-roster-manager-api.mjs PASS 2 lan lien tiep 29/29 (correction admin-only, management_exists, countOnly team kpi 0 nhung decls van dem 1, cleanup counts bang nhau). Bead cng-l10g.9 da dong.
