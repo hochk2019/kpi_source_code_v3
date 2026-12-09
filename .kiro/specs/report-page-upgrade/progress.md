@@ -535,3 +535,66 @@ subtitle count-only: false
 sections: 1. Báo cáo tổng quát || 2. Báo cáo tổng hợp theo Công ty || 3. Theo ngày trong kỳ || 4. Báo cáo chi tiết theo Tờ khai
 daily first row: [1,"18/11/2026","Thứ Tư",10,14.3]
 ```
+
+
+## BUGS Lan bao 2026-12-09 (truoc E4, may Lan bi tat dot ngot giua phien)
+
+Hai loi trong view "Theo nhan vien" (D2), Lan chup man hinh kem theo:
+
+1. O loc to doi cua bang nhan vien hien thi TRUNG LAP 2 dong "Chua gan to doi"
+   (danh sach: Tat ca to doi, To 3, To 1, To 2, Chua gan to doi, Quan ly, Chua gan to doi).
+2. Dialog chi tiet nhan vien: tab "To khai" va "Phieu diem" hien thi (0) du nhan vien
+   co to khai that (vi du Pham Quoc Bao, Nguyen Thi Huong co 74 to). Tab Doanh nghiep
+   van dung (24). URL: range=last_month.
+
+Trang thai: CHUA chan doan. Server test stack co the da chet khi may tat dot ngot —
+can kiem tra :4180/:5001 truoc khi probe.
+
+
+## CHAN DOAN 2 BUGS — trang thai luc 14h 2026-12-09 (doc tiep tu day sau compaction)
+
+### BUG 1 — trung lap "Chua gan to doi" trong o loc to doi
+
+Da biet:
+- Dropdown o `src/components/reporting/ReportStaffView.jsx` line 426: `teamOptions = buildTeamOptions(teams, safeStaff)` — CHUA DOC buildTeamOptions (khong nam trong staffViewModel.js; tim bang grep "function buildTeamOptions" trong src/components/reporting).
+- Filter logic da doc (`src/components/reporting/staffViewModel.js` line 107-126): team value `__unassigned_team__` duoc xu ly rieng — khop staff khong co teamNames hoac teamLabel chuan hoa == "Chưa gán tổ đội".
+- Anh chup cua Lan: danh sach hien "Tổ 3, Tổ 1, Tổ 2, Chưa gán tổ đội, Quản lý, Chưa gán tổ đội" — tuc co HAI nguon: mot tu bucket read model `__unassigned_team__`, mot tu teamLabel "Chưa gán tổ đội" cua chinh cac dong staff (hoac nguoc lai). Gia thuyet chinh: buildTeamOptions noi options tu `teams` (read model items, co ca bucket chua gan) + tu distinct teamLabel cua staff rows, khong loai trung.
+- BUOC TIEP: doc buildTeamOptions; viet test do truoc (fixture teams co bucket __unassigned_team__ + staff teamLabel "Chưa gán tổ đội" -> options chi co 1 muc); sua; kiem chung probe.
+
+### BUG 2 — tab "To khai" va "Phieu diem" trong dialog nhan vien hien (0)
+
+Da biet:
+- `src/components/reporting/StaffDetailDialog.jsx` (>386 dong) CHUA DOC. Line 386: teamLabel fallback "Chưa gán tổ đội".
+- Anh chup: chart "Theo ngay trong ky" CO dung lieu (cot hien), tab Doanh nghiep (24) DUNG, nhung tab "Tờ khai (0)" va "Phiếu điểm (0)" SAI voi nhan vien co 74 to khai (Pham Quoc Bao, Nguyen Thi Huong; range=last_month).
+- GIA THUYET MANH: E1 doi base read model sang rows:0 -> `staff.rows` rong. Cac phan khac (chart, cong ty) song nho aggregate/lazy fetch rieng, nhung 2 tab nay co the van doc tu staff.rows hoac tu lazy detail rows ma bi mismatch key. Can doc StaffDetailDialog + hook lazy detail (useReportStaffDetail?) de xac minh.
+- LUU Y: day co the la HOI QUY do E1 gay ra — uu tien kiem tra dong nay truoc.
+- BUOC TIEP: grep "useReportStaffDetail|/reporting/detail|detailRows" trong src/components/reporting; doc cach dialog lay rows cho 2 tab; viet test hoi quy do; sua; probe tren test stack.
+
+### Hanh dong khi tiep tuc
+1. Doc progress.md muc nay + task.md handoff.
+2. Chan doan xong -> TDD: test do truoc -> fix -> xanh.
+3. Verify: test file da sua + lint + typecheck:frontend. Commit chi khi Lan bao (Lan DA YEU CAU sua 2 loi nay trong phien — commit hop ly theo mau truoc).
+4. Neu server test stack chet (may tat dot ngot): build lai khong can, chi chay lai `.cutover/start-api.ps1` + UI `.cutover/run-ui.ps1` (port 4180/5001), script health `.cutover/d3-check-health.ps1`.
+5. Sau khi xong 2 bugs: bao Lan va hoi tiep tuc E4.
+
+## BUGFIX tiend do (14h40): NGUYEN NHAN GOC da xac nhan 100%
+- BUG1: buildTeamOptions (ReportStaffView.jsx:363) khua trung theo key; bucket __unassigned_team__ va teamLabel nhan vien "chua gan to doi" la 2 key khac nhau cung nhan -> FIX: khua theo normalized label.
+- BUG2: ReportStaffView chua bao gio noi useReportDetailRows (chi TeamsView noi). Sau E1 rows:0 -> dialog staff.rows luon rong. FIX: noi hook nhu TeamsView, merge rows vao panelStaff cho dialog.
+- Test regression da viet (tests/reportStaffView.test.jsx describe moi). RED: test1 dung ly do (2 muc trung). Test2/3 loi TEST-ONLY: describe moi thieu cleanup() trong afterEach -> render cu sot lai -> multiple tables. Dang va.
+- Mock reportingClient them vao dau file test: fetchReportingDetailRows vi.fn.
+- Endpoint server /api/v4/reporting/detail?scope&key TON TAI (reportingRoutes.ts:36). Hook useReportDetailRows co san, test rieng tests/useReportDetailRows.test.jsx.
+- CON LAI: va cleanup -> RED dung -> implement 2 fix -> xanh -> lint/typecheck -> probe that (server :5001 co the chet, chay lai start-api.ps1 + run-ui.ps1) -> commit -> bao Lan -> E4.
+
+## BUGFIX xanh cuc bo (15h00): CA HAI FIX DA XONG
+- FIX1: buildTeamOptions khua trung them theo normalized label (ReportStaffView.jsx). Bucket __unassigned_team__ them truoc nen song sot, staffMatchesTeam xu ly rieng key do -> loc dung.
+- FIX2: useReportDetailRows noi vao ReportStaffView, dialogStaff = panelStaff + rows tai luoi. Export trong dialog cung nhan dialogStaff (truoc do export chi tiet NV cung trong rows - cung ho loi!).
+- TEST: reportStaffView 44/44 xanh; useReportDetailRows+reportViewer.views 43/43 xanh. RED da xac nhan dung ly do truoc khi fix.
+- CON LAI: lint+typecheck -> probe that tren test stack (start-api.ps1 + run-ui.ps1, can build server? KHONG - fix thuan frontend, chi can UI) -> commit -> bao Lan -> E4.
+
+## BUGFIX HOAN TAT - probe that ALL PASS (15h20)
+Probe tren test stack du lieu that, ky 11/2026:
+- PASS filter-khong-trung-chua-gan: dung 1 muc (truoc 2).
+- PASS dialog-dem-to-khai-dung: Vu Duc Thang bang 52 to khai, dialog dem 52 (truoc 0); Phieu diem dem 2.
+- PASS tab-to-khai-co-du-lieu: 20 dong hien thi (phan trang 20/trang).
+- Lint 0 loi, typecheck frontend sach. Fix thuan frontend (1 file + test).
+- CON LAI: commit -> bao Lan -> E4 (session moi).
