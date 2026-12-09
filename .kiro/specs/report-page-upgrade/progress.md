@@ -340,3 +340,63 @@ D8 redirect DA implement o D2 (resolveCanonicalReportView + mount rewrite, Repor
 - Full suite `pnpm test:safe:all`: server 2264 PASS; frontend 4215/4216 — lỗi duy nhất reportInsightsPanel (lạc hậu theo hợp đồng onOpen full target) đã vá và xác nhận xanh riêng 4/4; rest 293 PASS. Lint 0 lỗi; typecheck:frontend exit 0.
 - Probe trình duyệt ALL PASS (24 check): strip 4 ô, toolbar search+checkbox+export, bảng 6 cột đúng thứ tự, phân trang footer, q/new/size/page lên URL, đổi filter về trang 1, deep-link size=25&page=2 đúng select+trang. Ảnh `.tmp/d3-shots/companies-light.png` đã mở xem bằng mắt — đúng thiết kế (badge "mới", MST monospace, bar tỷ trọng+%, KPI giảm dần, actions đủ, footer "Hiển thị 1 đến 25 trên 94 doanh nghiệp", Trang 1/4).
 - Beads cng-h3wc + cng-bwqh đã đóng. tasks.md đã tick D3.
+
+## E1 — One request, rows=0 (đang thực hiện)
+
+### Probe TRƯỚC khi sửa (2026-12-10, test stack, `?tab=reports` đã đăng nhập)
+```
+REPORT-VIEW-REQUESTS: 7
+  - rows=(mac dinh) from=2026-12-01 ruleId=rule-v2   (x7 lần y hệt)
+```
+7 request giống hệt nhau cho cùng (from,to,ruleId) — effect của `useReportViewerReadModel`
+chạy lại nhiều lần vì dependency list chứa object đổi identity mỗi render (`rules` được
+`setRulesState(loadRules())` tạo mới qua các effect khác của ReportViewer; subscription
+storage → `bumpVersion` cũng góp phần). Không có request nào mang `rows` param → server trả
+full rows tờ khai (nặng).
+
+### Khảo sát xong
+- Server đã hỗ trợ `rows=0` từ A4: `stripDetailRows` chỉ bỏ `rows` khỏi staff/team items,
+  GIỮ `companies` aggregate → companiesViewModel fallback qua `staff.companies` vẫn đúng.
+- `useReportDetailRows` (D1) đã sẵn sàng fetch lazy `/detail` khi dialog cần rows.
+- Client encode: `rows: false` → `rows=0` trên URL (reportingClient.js:809).
+- Không ai đọc `previousReport` từ hook ngoài test (ReportViewer đọc `report.previous` từ D1/D2)
+  → xóa được `includePreviousPeriod`/`previousReport`/`computePreviousWindow` không vỡ ai.
+- `useMonthStats.js:37` gọi không rows param → thêm `rows: false`.
+
+### Kế hoạch (design mục 13)
+1. Test mới hợp đồng E1 trong tests/useReportViewerReadModel.test.jsx:
+   rows:false trong mọi call; rules object mới cùng nội dung không gây call thêm;
+   không previous call; baseline chỉ khi rule khác; xóa 3 test includePreviousPeriod.
+2. Implement: rows:false + rules qua ref + deps qua ref + dep list chỉ primitives
+   [activeRuleId, from, selectedRuleId, selectedRuleKey, to, version].
+3. useMonthStats thêm rows:false.
+4. Probe lại → kỳ vọng 1.
+
+### Kết quả probe SAU khi sửa (đạt hợp đồng)
+```
+REPORT-VIEW-REQUESTS: 1        (trước: 7)
+  - rows=0 from=2026-12-01 ruleId=rule-v2
+REQUESTS-AFTER-VIEW-SWITCH: 0  (đổi view teams/staff/companies/overview không tạo request mới)
+```
+
+### Chẩn đoán gốc và cấu trúc fix (3 lớp)
+1. **Deps object identity** (7→3): `rules`/`deps` đưa qua ref; dep list chỉ primitives
+   [activeRuleId, from, selectedRuleId, selectedRuleKey, to, version]. Xóa includePreviousPeriod/
+   previousReport/computePreviousWindow — kỳ trước đọc từ report.previous server trả sẵn.
+2. **StrictMode double-effect** (3→2 phần nào): `fetchViewModelDeduped` — module-level Map
+   key=[from,to,ruleId,rows], request đang bay được share cho mọi caller cùng query.
+3. **Version bump nhiễu boot** (2→1): HAI fix bổ trợ —
+   a. `storageClient.updateCachedItem`: bỏ notify khi nội dung serialized trùng cache hiện tại
+      (test mới trong tests/storageClient.test.js — đúng ngữ nghĩa: write không đổi gì không
+      đáng notify; sửa cả nhiễu cho mọi trang khác).
+   b. Hook staleness window 1500ms (mô hình React Query): query vừa fetch xong <1.5s không
+      refetch khi version bump — chặn nhiễu hydration echo từ server lúc boot. Nút "Tải lại"
+      đặt `forceNextFetchRef` nên vẫn fetch thật. Lý do cần (b): light bootstrap không nạp
+      heavy keys, lần đầu refreshSharedKeys ghi là NỘI DUNG MỚI thật (cache trống) nên (a)
+      không chặn được — nhưng dữ liệu đó echo từ server, fetch boot đã bao phủ.
+- `useMonthStats` thêm rows:false + test mới tests/useMonthStats.test.jsx (trước không có test).
+- Probe phụ: .cutover/probe-e1-deps.tmp.mjs, .cutover/probe-e1-tabs.tmp.mjs (scratch, gitignored).
+
+### Còn treo khi commit E1
+- 1 worker error khi chạy 4 file cùng lúc (60/61 pass) — đang chạy riêng từng file để xác định,
+  nghi vấn crash worker do tài nguyên, không phải test đỏ.

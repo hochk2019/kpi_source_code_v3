@@ -423,7 +423,7 @@ Difficulty: medium.
 
 ## Group E: speed and clean-up
 
-### [ ] E1 One request, no rows by default (R8)
+### [x] E1 One request, no rows by default (R8)
 
 Files: `useReportViewerReadModel.js`, `ReportViewer.tsx`, `src/components/team-roster/useMonthStats.js`;
 tests: `tests/useReportViewerReadModel.test.jsx`, `tests/reportViewer.test.jsx`, the test of

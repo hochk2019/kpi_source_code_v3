@@ -28,7 +28,6 @@ vi.mock("@/components/reporting/useReportViewerReadModel.js", () => ({
     mockReadModelCalls.push(args);
     return {
       report: mockReport,
-      previousReport: mockPreviousReport.current,
       reportLoading: false,
       reportError: "",
       reloading: false,
@@ -407,7 +406,6 @@ describe("ReportViewer — task 2.7 view Theo tổ đội", () => {
     mockReport.teams.byKey = new Map();
     mockReport.staff.list = [];
     mockReport.staff.byKey = new Map();
-    mockPreviousReport.current = null;
     delete mockReport.previous;
   });
 

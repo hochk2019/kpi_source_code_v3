@@ -186,4 +186,52 @@ describe('storageClient Direct Connection Mode', () => {
     expect(error.message).toBe('Không lưu được tờ khai lên máy chủ (HTTP 502). Vui lòng thử lại.');
     expect(error.status).toBe(502);
   });
+
+  it('refreshSharedKeys với nội dung trùng cache hiện tại KHÔNG notify listener (E1: chống refetch thừa khi boot)', async () => {
+    const { subscribe } = await import('@/lib/storageClient.js');
+    const raw = JSON.stringify([{ id: 'rule-v2' }]);
+    // Cache đã có sẵn cùng nội dung (bootstrap nạp trước khi render).
+    const fetchMock = vi.fn(async () => createSuccessResponse({ raw, value: [{ id: 'rule-v2' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await initSharedStorage({ baseUrl: '' });
+    await refreshSharedKeys(['kpi_rules_v2']);
+    expect(sharedGetItem('kpi_rules_v2')).toBe(raw);
+
+    const listener = vi.fn();
+    const unsubscribe = subscribe('kpi_rules_v2', listener);
+    // Refresh lần nữa — server trả y hệt nội dung: listener không được phép chạy.
+    await refreshSharedKeys(['kpi_rules_v2']);
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('refreshSharedKeys với nội dung MỚI vẫn notify listener như cũ', async () => {
+    const { subscribe } = await import('@/lib/storageClient.js');
+    let raw = JSON.stringify([{ id: 'rule-v2' }]);
+    const fetchMock = vi.fn(async () => createSuccessResponse({ raw, value: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await initSharedStorage({ baseUrl: '' });
+    await refreshSharedKeys(['kpi_rules_v2']);
+
+    const listener = vi.fn();
+    const unsubscribe = subscribe('kpi_rules_v2', listener);
+    raw = JSON.stringify([{ id: 'rule-v2', changed: true }]);
+    await refreshSharedKeys(['kpi_rules_v2']);
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it('setItem ghi nội dung mới vẫn notify (không phá luồng chỉnh sửa cục bộ)', async () => {
+    const { subscribe } = await import('@/lib/storageClient.js');
+    const fetchMock = vi.fn(async () => createSuccessResponse({ ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    await initSharedStorage({ baseUrl: '' });
+
+    const listener = vi.fn();
+    const unsubscribe = subscribe('team_roster_v1', listener);
+    await sharedSetItem('team_roster_v1', JSON.stringify([{ name: 'A' }]));
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
 });
+

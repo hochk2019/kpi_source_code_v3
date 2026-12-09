@@ -170,48 +170,83 @@ describe("useReportViewerReadModel", () => {
     expect(consoleError).toHaveBeenCalled();
   });
 
-  it("không fetch kỳ trước khi includePreviousPeriod không bật", async () => {
+  it("mọi call view-model đều mang rows:false (không tải rows tờ khai, design mục 13)", async () => {
     const deps = createDeps();
-    const { result } = renderUseReportViewerReadModel({}, deps);
+    renderUseReportViewerReadModel({}, deps);
 
     await waitFor(() => {
       expect(deps.fetchReportingViewModel).toHaveBeenCalled();
     });
 
-    const windows = deps.fetchReportingViewModel.mock.calls.map(([query]) => query.from);
-    expect(windows.every((from) => from === "2026-03-01")).toBe(true);
-    expect(result.current.previousReport).toBeNull();
+    for (const [query] of deps.fetchReportingViewModel.mock.calls) {
+      expect(query.rows).toBe(false);
+    }
   });
 
-  it("includePreviousPeriod=true fetch thêm view-model của cửa sổ kỳ trước với cùng rule", async () => {
+  it("re-render với rules object mới cùng nội dung KHÔNG gọi thêm request nào", async () => {
     const deps = createDeps();
-    const { result } = renderUseReportViewerReadModel({ includePreviousPeriod: true }, deps);
+    const view = renderUseReportViewerReadModel({}, deps);
 
     await waitFor(() => {
-      expect(result.current.previousReport).not.toBeNull();
+      expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(2);
     });
 
-    const calls = deps.fetchReportingViewModel.mock.calls.map(([query]) => query);
-    const prevCall = calls.find((query) => query.from === "2026-02-01");
-    // Kỳ tròn tháng 01/03-31/03/2026 -> kỳ trước là cả tháng 2 (report-page-upgrade design 3.1, A1).
-    expect(prevCall).toMatchObject({ from: "2026-02-01", to: "2026-02-28", ruleId: "rule-b" });
-    expect(result.current.previousReport.query.from).toBe("2026-02-01");
+    // rules object MỚI, cùng nội dung — trước E1 identity đổi kéo effect chạy lại.
+    view.rerender({ ...view.hookProps, rules: { id: "rule-b", mode: "test" } });
+    view.rerender({ ...view.hookProps, rules: { id: "rule-b", mode: "test" } });
+    await waitFor(() => {
+      expect(view.result.current.reportLoading).toBe(false);
+    });
+
+    expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(2);
+    view.unmount();
   });
 
-  it("khi report chính lỗi thì previousReport về null", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    const deps = createDeps({
-      fetchReportingViewModel: vi.fn(async () => {
-        throw new Error("hỏng");
-      }),
-    });
-    const { result } = renderUseReportViewerReadModel({ includePreviousPeriod: true }, deps);
+  it("không còn request kỳ trước riêng — mọi call đều cùng cửa sổ kỳ hiện tại", async () => {
+    const deps = createDeps();
+    renderUseReportViewerReadModel({}, deps);
 
     await waitFor(() => {
-      expect(result.current.reportError).toBe("hỏng");
+      expect(deps.fetchReportingViewModel).toHaveBeenCalled();
     });
-    expect(result.current.previousReport).toBeNull();
-    consoleError.mockRestore();
+
+    const windows = deps.fetchReportingViewModel.mock.calls.map(([query]) => [query.from, query.to]);
+    for (const [from, to] of windows) {
+      expect(from).toBe("2026-03-01");
+      expect(to).toBe("2026-03-31");
+    }
+  });
+
+  it("không gọi baseline khi rule đang xem trùng rule áp dụng", async () => {
+    const deps = createDeps();
+    renderUseReportViewerReadModel({ activeRuleId: "rule-b" }, deps);
+
+    await waitFor(() => {
+      expect(deps.fetchReportingViewModel).toHaveBeenCalled();
+    });
+
+    // rule-b trùng nhau -> chỉ 1 call duy nhất cho báo cáo chính.
+    expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(1);
+    const [query] = deps.fetchReportingViewModel.mock.calls[0];
+    expect(query).toMatchObject({ from: "2026-03-01", to: "2026-03-31", ruleId: "rule-b", rows: false });
+  });
+
+  it("đổi kỳ (from/to) thì fetch lại đúng một lần cho cửa sổ mới", async () => {
+    const deps = createDeps();
+    const view = renderUseReportViewerReadModel({ activeRuleId: "rule-b" }, deps);
+
+    await waitFor(() => {
+      expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(1);
+    });
+
+    view.rerender({ ...view.hookProps, activeRuleId: "rule-b", from: "2026-04-01", to: "2026-04-30" });
+
+    await waitFor(() => {
+      expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(2);
+    });
+    const [query] = deps.fetchReportingViewModel.mock.calls[1];
+    expect(query).toMatchObject({ from: "2026-04-01", to: "2026-04-30", rows: false });
+    view.unmount();
   });
 
   it("reloads shared keys and refreshes the read models on demand", async () => {

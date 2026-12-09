@@ -46,10 +46,15 @@ export function getItem(key) {
 
 export function updateCachedItem(key, value) {
   if (!key) return null;
+  // Notify chỉ khi nội dung thực sự đổi (E1 spec report-page-upgrade): refresh khi mở trang
+  // ghi lại y hệt dữ liệu bootstrap đã nạp — listener chạy lại vô ích kéo theo refetch thừa.
   if (value === null || value === undefined) {
+    if (!cache.has(key)) return getItem(key);
     cache.delete(key);
   } else {
-    cache.set(key, typeof value === 'string' ? value : JSON.stringify(value));
+    const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+    if (cache.get(key) === serialized) return getItem(key);
+    cache.set(key, serialized);
   }
   notify(key);
   return getItem(key);

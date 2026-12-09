@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { refreshSharedKeys } from "@/lib/storageClient.js";
 import { toast } from "@/shared/toast.js";
-
-import { computePreviousWindow } from "@/components/reporting/teamsViewModel.js";
 
 import {
   createEmptyReportingSchedulesViewModel,
@@ -23,6 +21,29 @@ const defaultDeps = {
   toast,
 };
 
+// Dedup request đang bay: cùng một (query) chỉ đi một request mạng, mọi caller nhận chung
+// promise — StrictMode double-effect và effect chạy lại sát nhau không nhân đôi traffic.
+const inflightViewModelRequests = new Map();
+
+function fetchViewModelDeduped(deps, query, rules) {
+  const key = JSON.stringify([query.from, query.to, query.ruleId, query.rows]);
+  const inflight = inflightViewModelRequests.get(key);
+  if (inflight) {
+    return inflight;
+  }
+  const promise = Promise.resolve(deps.fetchReportingViewModel(query, rules)).finally(() => {
+    inflightViewModelRequests.delete(key);
+  });
+  inflightViewModelRequests.set(key, promise);
+  return promise;
+}
+
+// Một request /api/v4/reporting/view cho mỗi (from, to, ruleId, version) với rows:false
+// (spec report-page-upgrade design mục 13): rows tờ khai chi tiết tải lười qua
+// useReportDetailRows khi dialog cần. Không còn request kỳ trước riêng — số liệu
+// "So với kỳ trước" đọc từ report.previous server trả sẵn trong read model chính.
+// `rules` và `deps` đi qua ref để object identity đổi giữa các render không kéo
+// effect fetch chạy lại: danh sách phụ thuộc chỉ gồm primitive + version.
 export default function useReportViewerReadModel({
   from,
   to,
@@ -32,7 +53,6 @@ export default function useReportViewerReadModel({
   rules,
   refreshKeys,
   schedulesEnabled = true,
-  includePreviousPeriod = false,
   deps = defaultDeps,
 }) {
   const [version, setVersion] = useState(0);
@@ -44,9 +64,19 @@ export default function useReportViewerReadModel({
     deps.createEmptyReportingViewModel({ from, to }, rules),
   );
   const [baselineSummary, setBaselineSummary] = useState(null);
-  const [previousReport, setPreviousReport] = useState(null);
   const [reportLoading, setReportLoading] = useState(true);
   const [reportError, setReportError] = useState("");
+
+  const rulesRef = useRef(rules);
+  rulesRef.current = rules;
+  const depsRef = useRef(deps);
+  depsRef.current = deps;
+  // Cửa sổ tươi (staleness window, cùng mô hình React Query): dữ liệu của một query vừa
+  // fetch xong được coi là tươi trong 1.5s — write hydration khi boot echo dữ liệu TỪ server
+  // nên bump version trong pha boot không mang thông tin mới cho read model, bỏ qua refetch.
+  // Nút "Tải lại" đặt forceNextFetchRef để luôn fetch thật.
+  const lastSettledRef = useRef({ key: null, at: 0 });
+  const forceNextFetchRef = useRef(false);
 
   const bumpVersion = useCallback(() => {
     setVersion((value) => value + 1);
@@ -60,21 +90,33 @@ export default function useReportViewerReadModel({
     setReloading(true);
 
     try {
-      await deps.refreshSharedKeys(refreshKeys);
+      await depsRef.current.refreshSharedKeys(refreshKeys);
+      forceNextFetchRef.current = true;
       bumpVersion();
-      deps.toast.success?.("Đã tải lại dữ liệu báo cáo KPI mới nhất.");
+      depsRef.current.toast.success?.("Đã tải lại dữ liệu báo cáo KPI mới nhất.");
     } catch (error) {
       console.error("Không thể tải lại dữ liệu báo cáo KPI", error);
-      deps.toast.error?.(error?.message || "Không thể tải lại dữ liệu báo cáo. Vui lòng thử lại.");
+      depsRef.current.toast.error?.(error?.message || "Không thể tải lại dữ liệu báo cáo. Vui lòng thử lại.");
     } finally {
       setReloading(false);
     }
-  }, [bumpVersion, deps, refreshKeys, reloading]);
+  }, [bumpVersion, refreshKeys, reloading]);
 
   useEffect(() => {
     let cancelled = false;
+    const queryKey = JSON.stringify([from, to, selectedRuleId, activeRuleId]);
+    const forced = forceNextFetchRef.current;
+    forceNextFetchRef.current = false;
+    const settled = lastSettledRef.current;
+    if (!forced && settled.key === queryKey && Date.now() - settled.at < 1500) {
+      // Dữ liệu query này vừa fetch xong — bump version pha boot (hydration echo từ server)
+      // không mang thông tin mới, giữ nguyên state hiện có.
+      return undefined;
+    }
 
     async function loadReportData() {
+      const currentDeps = depsRef.current;
+      const currentRules = rulesRef.current;
       setReportLoading(true);
       setReportError("");
 
@@ -83,29 +125,21 @@ export default function useReportViewerReadModel({
           from,
           to,
           ruleId: selectedRuleId,
+          rows: false,
         };
         const shouldLoadBaseline = Boolean(activeRuleId) && activeRuleId !== selectedRuleKey;
-        const previousWindow = includePreviousPeriod ? computePreviousWindow(from, to) : null;
-        const [nextReport, nextBaseline, nextPrevious] = await Promise.all([
-          deps.fetchReportingViewModel(query, rules),
+        const [nextReport, nextBaseline] = await Promise.all([
+          fetchViewModelDeduped(currentDeps, query, currentRules),
           shouldLoadBaseline
-            ? deps.fetchReportingViewModel(
+            ? fetchViewModelDeduped(
+                currentDeps,
                 {
                   from,
                   to,
                   ruleId: activeRuleId,
+                  rows: false,
                 },
-                rules,
-              )
-            : Promise.resolve(null),
-          previousWindow
-            ? deps.fetchReportingViewModel(
-                {
-                  from: previousWindow.from,
-                  to: previousWindow.to,
-                  ruleId: selectedRuleId,
-                },
-                rules,
+                currentRules,
               )
             : Promise.resolve(null),
         ]);
@@ -116,18 +150,17 @@ export default function useReportViewerReadModel({
 
         setReport(nextReport);
         setBaselineSummary(nextBaseline);
-        setPreviousReport(nextPrevious);
       } catch (error) {
         if (cancelled) {
           return;
         }
 
         console.error("Không thể tải read-model báo cáo KPI", error);
-        setReport(deps.createEmptyReportingViewModel({ from, to }, rules));
+        setReport(depsRef.current.createEmptyReportingViewModel({ from, to }, rulesRef.current));
         setBaselineSummary(null);
-        setPreviousReport(null);
         setReportError(error?.message || "Không thể tải dữ liệu báo cáo KPI.");
       } finally {
+        lastSettledRef.current = { key: queryKey, at: Date.now() };
         if (!cancelled) {
           setReportLoading(false);
         }
@@ -139,15 +172,15 @@ export default function useReportViewerReadModel({
     return () => {
       cancelled = true;
     };
-  }, [activeRuleId, deps, from, includePreviousPeriod, rules, selectedRuleId, selectedRuleKey, to, version]);
+  }, [activeRuleId, from, selectedRuleId, selectedRuleKey, to, version]);
 
   useEffect(() => {
     if (!schedulesEnabled) {
-      setScheduleReadModel(deps.createEmptyReportingSchedulesViewModel());
+      setScheduleReadModel(depsRef.current.createEmptyReportingSchedulesViewModel());
       return undefined;
     }
     let cancelled = false;
-    const unsubscribe = deps.subscribeReportingSchedules((nextSchedules) => {
+    const unsubscribe = depsRef.current.subscribeReportingSchedules((nextSchedules) => {
       if (!cancelled) {
         setScheduleReadModel(nextSchedules);
       }
@@ -155,7 +188,7 @@ export default function useReportViewerReadModel({
 
     async function loadScheduleReadModel() {
       try {
-        const nextSchedules = await deps.fetchReportingSchedules();
+        const nextSchedules = await depsRef.current.fetchReportingSchedules();
 
         if (cancelled) {
           return;
@@ -168,7 +201,7 @@ export default function useReportViewerReadModel({
         }
 
         console.error("Không thể tải read-model lịch báo cáo KPI", error);
-        setScheduleReadModel(deps.createEmptyReportingSchedulesViewModel());
+        setScheduleReadModel(depsRef.current.createEmptyReportingSchedulesViewModel());
       }
     }
 
@@ -178,11 +211,10 @@ export default function useReportViewerReadModel({
       cancelled = true;
       unsubscribe();
     };
-  }, [deps, schedulesEnabled, version]);
+  }, [schedulesEnabled, version]);
 
   return {
     baselineSummary,
-    previousReport,
     bumpVersion,
     handleReloadData,
     reloading,

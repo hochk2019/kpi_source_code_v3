@@ -34,7 +34,8 @@ export function useMonthStats(today) {
     setState((current) => ({ ...current, loading: true, error: false }));
 
     const load = (range) =>
-      fetchReportingViewModel({ from: range.from, to: range.to }, null).then(
+      // rows:false (spec report-page-upgrade E1): chỉ cần số tổng hợp, không tải rows tờ khai.
+      fetchReportingViewModel({ from: range.from, to: range.to, rows: false }, null).then(
         (viewModel) => ({ value: toKeys(viewModel) }),
         () => ({ value: null, failed: true }),
       );
