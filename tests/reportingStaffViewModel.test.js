@@ -4,10 +4,8 @@ import {
   DEFAULT_STAFF_SORT,
   attachRanks,
   attachTeamAverage,
-  buildCompanyRows,
   buildStaffRows,
   buildStaffTotals,
-  filterCompanyRows,
   filterStaffByState,
   filterStaffRows,
   parseStaffShowParam,
@@ -169,68 +167,6 @@ describe("filterStaffRows", () => {
     expect(filterStaffRows(staffList, {})).toHaveLength(2);
     const result = filterStaffRows(staffList, { team: "team y", q: "0101234567" });
     expect(result.map((row) => row.key)).toEqual(["staff-binh"]);
-  });
-});
-
-describe("buildCompanyRows", () => {
-  const insights = {
-    companies: [
-      { mst: "0101234567", name: "Công ty An Phát", decls: 3, kpi: 65, isNew: true },
-      { mst: "0107654321", name: "Công ty Bình Minh", decls: 1, kpi: 10, isNew: false },
-    ],
-  };
-
-  it("gom theo doanh nghiệp qua nhiều nhân viên, cộng tờ khai và KPI", () => {
-    const rows = buildCompanyRows([makeStaff(), makeSecondStaff()], insights);
-    const anPhat = rows.find((row) => row.mst === "0101234567");
-    expect(anPhat).toMatchObject({
-      cong_ty: "Công ty An Phát",
-      mst: "0101234567",
-      decls: 3,
-      kpi: 65,
-      isNew: true,
-    });
-    expect(anPhat.staff).toBe("Nguyễn Văn An, Trần Thị Bình");
-  });
-
-  it("giữ row doanh nghiệp riêng và đánh dấu isNew false khi insights nói false", () => {
-    const rows = buildCompanyRows([makeStaff()], insights);
-    const binhMinh = rows.find((row) => row.mst === "0107654321");
-    expect(binhMinh).toMatchObject({ decls: 1, kpi: 10, isNew: false });
-  });
-
-  it("fallback dùng companies đã gom khi staff không có rows chi tiết", () => {
-    const rows = buildCompanyRows([
-      makeStaff({
-        rows: [],
-        companies: [{ mst: "0101234567", cong_ty: "Công ty An Phát", staff: "Nguyễn Văn An", decls: 4, kpi: 30 }],
-      }),
-    ], insights);
-    expect(rows[0]).toMatchObject({ decls: 4, kpi: 30, staff: "Nguyễn Văn An" });
-  });
-
-  it("thiếu companyInsights thì isNew là null để UI có thể bỏ cột Mới", () => {
-    const rows = buildCompanyRows([makeStaff()], null);
-    expect(rows[0].isNew).toBeNull();
-  });
-
-  it("bỏ qua rows không có cả MST lẫn tên công ty", () => {
-    const rows = buildCompanyRows([
-      makeStaff({ rows: [{ so_tk: "ADJ", kpi: 99, nhan_vien: "Nguyễn Văn An" }] }),
-    ], insights);
-    expect(rows).toEqual([]);
-  });
-});
-
-describe("filterCompanyRows", () => {
-  const companyRows = buildCompanyRows([makeStaff(), makeSecondStaff()], {
-    companies: [{ mst: "0101234567", name: "Công ty An Phát", isNew: true }],
-  });
-
-  it("lọc theo MST, tên công ty hoặc nhân viên phụ trách không dấu", () => {
-    expect(filterCompanyRows(companyRows, { q: "0107654321" })).toHaveLength(1);
-    expect(filterCompanyRows(companyRows, { q: "an phat" })[0].mst).toBe("0101234567");
-    expect(filterCompanyRows(companyRows, { q: "tran thi binh" })[0].mst).toBe("0101234567");
   });
 });
 

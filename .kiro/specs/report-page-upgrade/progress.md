@@ -272,3 +272,65 @@ CAY HIEN TAI NHAT QUAN: StaffDetailDialog.jsx + test moi da xanh nhung chua duoc
 **Bug thật bắt được nhờ test:** rewrite `view=staff&by=company` → `view=companies` chỉ tồn tại trong `writeReportUrlState` nhưng không nơi nào gọi ở mount — `resolveReportView` chỉ nhìn param `view`. Đã sửa: helper `resolveCanonicalReportView` dùng chung cho useState init + popstate, effect mount rewrite URL một lần bằng replaceState (giữ q).
 
 **Hợp đồng deep-link xác nhận:** click dòng nhân viên đưa `staff=<key>` lên URL (deep-link mở thẳng dialog), Escape/đóng gỡ param — test 2.8a đã cập nhật theo hợp đồng này (hợp đồng cũ "không đưa selection lên URL" là của panel cũ, không còn đúng).
+
+## D3 PLAN (ghi truoc khi lam — chong mat ngu canh)
+
+**Contract da thu thap (design muc 10 + 5 + 6.2, tasks D3):**
+
+File moi: companiesViewModel.js, pagination.js, ReportCompaniesView.jsx (trong src/components/reporting/); tests reportCompaniesView.test.jsx, reportCompaniesViewModel.test.js, reportPagination.test.js (trong tests/).
+File sua: staffViewModel.js (go company fns), ReportViewer.tsx (wire), tests/reportingStaffViewModel.test.js (chuyen company tests), tests/reportStaffView.test.jsx, tests/overviewCompanies.test.jsx. ReportStaffView.jsx DA SACH company mode tu D2 (da kiem — khong con remnant).
+
+Thu tu theo spec: (1) MOVE buildCompanyRows (staffViewModel.js:188) + filterCompanyRows (:236) + COMPANY_TABLE_SORT_KEYS (:7) + tests SANG companiesViewModel KHONG DOI, chay xanh truoc; (2) viet test design muc 10 roi implement: buildCompanyStrip 2 rows; paginate 6 rows; filter new=1; 2 links; "Mo Gan MST" vang mat voi khach; footer text; doi size -> ve trang 1 + ghi size len URL; (3) D8 redirect test; (4) TopCompanies rows + insight targets mo view nay. Done when: tests xanh + screenshot companies-light.png. Verify: 3 file test + lint + typecheck:frontend. Difficulty: medium.
+
+Test tables:
+- buildCompanyStrip: rows (81,false,"A"),(52,false,"B"),(40,false,""),(27,true,"C"),(22,true,"D"),(10,false,"E") total 369 -> count 6, newCount 2, topFiveShare 60.2, withoutStaff 1; empty -> all 0. topFiveShare = 222/369*100 = 60.1626 -> lam tron 1 tp = 60.2 (UI dung dau phay VN: 60,2%).
+- paginate: (93,1,50) size 50 page 1 pages 2 start 0 end 50; (93,2,50) page 2 start 50 end 93; (93,9,50) clamp page 2; (93,1,30) size 50; (0,1,25) pages 1 start 0 end 0; (93,1,200) pages 1 start 0 end 93.
+
+View: strip 4 o ("Doanh nghiep co to khai" sub "trong ky", "Moi trong ky" sub "lan dau co to khai", "5 doanh nghiep lon nhat" gia tri "<p>%" sub "so to khai cua ky", "Chua gan nhan vien" sub "doanh nghiep"). Toolbar: search placeholder "Tim ten doanh nghiep hoac MST…", checkbox "Chi doanh nghiep moi" (new=1), nut "Xuat Excel" goi exportCompanySummary({range,rules}) (src/lib/reportExport/summarySheet.js:12, ten file bao-cao-kpi-tong-hop-cong-ty.xlsx). Bang: Doanh nghiep (+badge "moi"), MST monospace, Nhan vien phu trach, To khai, Ty trong (bar + % cua ky), Diem KPI, actions "Xem to khai" declarationsHref({from,to,q:mst}), logged-in them "Mo Gan MST" mstHref({q:mst}); guest KHONG thay Mo Gan MST. Sort trong URL nhu cu. Footer: "Hien thi <start+1> den <end> tren <total> doanh nghiep"; 0 rows: "Khong co doanh nghiep nao khop bo loc"; label "So dong moi trang" + select PAGE_SIZES; "Trang truoc"/"Trang sau" disabled o dau/cuoi; "Trang <page> / <pages>". size+page tren URL; doi search/filter/sort/size -> ve trang 1. PAGE_SIZES = [25,50,100,200].
+
+URL params (muc 5): new=1 bat, mac dinh tat khong ghi; size 25/50/100/200 mac dinh 50 khong ghi; page int tu 1 mac dinh 1 khong ghi.
+
+Wiring hien tai can sua:
+- ReportViewer.tsx:1031-1033 placeholder "Dang xay dung" cho companies.
+- handleSelectCompanyFromOverview (ReportViewer.tsx:482-485) hien openStaffViewWithParams query=mst -> DOI thanh mo companies view voi q=mst.
+- InsightsPanel onOpen -> ReportOverviewView.jsx:147 chi truyen target.view, MAT param new:"1" -> can truyen them params vao URL khi mo view.
+- Insights da san target view=companies va view=companies+new=1 (insights.js:84,94).
+- TopCompaniesPanel: them link "Xem tat ca <n> doanh nghiep" duoi list -> view companies (design 6.2); rows click mo companies view q=mst.
+- writeStaffViewParams pattern o ReportViewer.tsx:103-113 (writeQueryParam tung param); parse helpers o staffViewModel.js:337-381 (parseStaffSortParam/QueryParam/TeamParam/ShowParam).
+- Du lieu: buildCompanyRows(rows, companyInsights) — rows la chi tiet staff rows; can kiem shape thuc te luc wire (report.companies.groups ton tai o ReportViewer.tsx:776 dung cho team panel).
+
+D8 redirect DA implement o D2 (resolveCanonicalReportView + mount rewrite, ReportViewer.tsx:116-121,193,368) — D3 chi can test con thieu.
+
+
+---
+
+## D3 — Companies view (đang chạy, CHƯA COMMIT)
+
+### Đã xong
+1. Move company model → `src/components/reporting/companiesViewModel.js` + tests (40/40 xanh)
+2. `src/components/reporting/pagination.js` — PAGE_SIZES 25/50/100/200, parse/serialize
+3. `buildCompanyStrip` — 4 ô strip (23/23 xanh gộp)
+4. `src/components/reporting/ReportCompaniesView.jsx` + 10 test xanh
+5. **Nối dây xong** (script `.tmp/d3wire.tmp.py` đã chạy):
+   - `useReportViewerActions.js`: thêm `handleExportCompanySummary` (exportCompanySummary range+rules)
+   - `ReportViewer.tsx`: state companiesNewOnly/companiesSize/companiesPage parse từ URL (`new`/`size`/`page`); writeCompaniesViewParams + 5 handler (đổi search/filter/sort/size → về trang 1); popstate sync; nhánh companies trong handleReportViewChange (canonical sort theo COMPANY_TABLE_SORT_KEYS, nhận targetParams.new=1 từ insight); handleSelectCompanyFromOverview mở view companies với q=MST; thay placeholder bằng ReportCompaniesView thật (staff=report.staff.list, companyInsights, totalDecls=report.summary?.decls, q dùng chung staffQuery/staffSort state)
+   - `ReportOverviewView.jsx`: InsightsPanel onOpen truyền full target (fix bug mất new:"1"); TopCompaniesPanel thêm footer "Xem tất cả N doanh nghiệp" (onViewAll → view companies, totalCount=companyData.companies.length)
+   - `TopCompaniesPanel.jsx`: props onViewAll/totalCount + nút footer theo pattern LeadingStaffPanel
+6. Vá 2 test lạc hậu trong tests/reportViewer.views.test.jsx (click công ty → companies view) — 37/37 xanh
+7. Test liên quan: 78/78 xanh (overviewCompanies, reportViewer.views, reportCompaniesView, overviewMath/leadingStaff)
+8. Typecheck frontend sạch; lint 0 lỗi (đã gỡ cảnh báo unused `within` trong test mới)
+
+### Phát hiện quan trọng — F5/reload reset param là CHỦ ĐÍCH (không phải bug D3)
+- Probe phát hiện: sau reload, `size`/`page`/`q`/`sort`/`new` biến mất khỏi URL.
+- Nguyên nhân gốc: `src/App.tsx` mount áp "Nhớ trạng thái trang" — `planTabShellWrite` (src/lib/appShellNavigation.ts:536) khi firstLoad+reload chỉ giữ pickRememberedParams (view, range, flags, state…); ô tìm kiếm/trang số/panel KHÔNG nhớ — comment: "F5 khi tắt → về mặc định; bật → khôi phục tab con + lọc nhanh đã nhớ" (Lan chốt 2026-12-07).
+- Áp dụng cho MỌI view (staff mất q/sort y hệt) — không phải hồi quy. Deep-link mở mới đúng hoàn toàn (đã chứng minh size=25&page=2 → select 25, Trang 2/4).
+- Probe đã sửa: kiểm deep-link navigation thay reload. **CÂU HỎI MỞ cho Lan**: có muốn F5 giữ nguyên q/sort/page/size không? (hiện tại F5 reset là thiết kế shell).
+
+### Còn lại để xong D3
+1. Probe chạy xong → xem ảnh `.tmp/d3-shots/companies-light.png` bằng mắt
+2. Xoá scratch `.tmp/*.tmp.*` trước commit
+3. `pnpm test:safe:all` (full suite, bắt buộc trước commit thay đổi rộng)
+4. `pnpm lint` lần cuối + bd:check
+5. Cập nhật `.kiro/specs/report-page-upgrade/progress.md` + tick tasks.md D3 + bead
+6. Commit (message tiếng Việt không dấu theo style)
+7. Kill servers `.cutover` sau khi xong (hoặc để lại nếu tiếp tục E1)

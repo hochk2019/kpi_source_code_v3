@@ -35,6 +35,8 @@ export function TopCompaniesPanel({
   onCountChange,
   onSelectCompany,
   caption = "trong kỳ",
+  onViewAll,
+  totalCount = 0,
 }) {
   const rows = useMemo(() => {
     const limit = Number.isFinite(count) ? count : 5;
@@ -80,6 +82,15 @@ export function TopCompaniesPanel({
         renderTooltip={renderTooltip}
         emptyMessage="Chưa có doanh nghiệp trong kỳ"
       />
+      {onViewAll && totalCount > 0 ? (
+        <button
+          type="button"
+          onClick={onViewAll}
+          className="mt-2 shrink-0 self-start rounded-[5px] px-1.5 py-1 text-xs font-medium text-[color:var(--ds-accent)] hover:bg-[color:var(--ds-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ds-accent)]"
+        >
+          Xem tất cả {totalCount} doanh nghiệp
+        </button>
+      ) : null}
     </section>
   );
 }

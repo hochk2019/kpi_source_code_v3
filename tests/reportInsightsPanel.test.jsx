@@ -59,6 +59,6 @@ describe("ReportOverviewView hiện khối Nhận định trong kỳ ở cột h
     render(<ReportOverviewView report={report} from="2026-11-01" to="2026-11-30" onSwitchView={onSwitchView} />);
     expect(screen.getByText("Tờ khai tăng 6,3% so với tháng 10 (369 so với 347).")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "1 nhân viên chưa có tờ khai trong kỳ." }));
-    expect(onSwitchView).toHaveBeenCalledWith("staff");
+    expect(onSwitchView).toHaveBeenCalledWith("staff", { view: "staff", sort: "decls:asc" });
   });
 });

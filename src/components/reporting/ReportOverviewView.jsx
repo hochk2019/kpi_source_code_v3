@@ -144,7 +144,7 @@ export function ReportOverviewView({
           />
         </div>
         <div className={RIGHT}>
-          <InsightsPanel insights={insightItems} onOpen={(target) => onSwitchView && onSwitchView(target.view)} />
+          <InsightsPanel insights={insightItems} onOpen={(target) => onSwitchView && onSwitchView(target.view, target)} />
         </div>
       </div>
 
@@ -169,6 +169,8 @@ export function ReportOverviewView({
             count={companyCount}
             onCountChange={onCompanyCountChange}
             onSelectCompany={onSelectCompany}
+            onViewAll={onSwitchView ? () => onSwitchView("companies") : undefined}
+            totalCount={companyData.companies.length}
             caption={companyCaption}
           />
         </div>

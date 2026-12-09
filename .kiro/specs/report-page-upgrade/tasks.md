@@ -402,7 +402,7 @@ Verify: the three test files; `pnpm lint`; `pnpm run typecheck:frontend`;
 `git grep -n -E "(bg|text|border)-(gray|white|slate)" -- src/components/reporting/StaffDetailDialog.jsx src/components/reporting/staffDetail` prints nothing.
 Difficulty: high.
 
-### [ ] D3 Companies view with adjustable page size (R6)
+### [x] D3 Companies view with adjustable page size (R6)
 
 Files: new `ReportCompaniesView.jsx`, `companiesViewModel.js`, `pagination.js`,
 `tests/reportCompaniesView.test.jsx`, `tests/reportCompaniesViewModel.test.js`,

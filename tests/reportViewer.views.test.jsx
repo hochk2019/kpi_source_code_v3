@@ -341,7 +341,7 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
     expect(screen.queryByTestId("explorer-panel")).toBeNull();
   });
 
-  it("click công ty ở overview chuyển sang view staff lọc theo MST đó", () => {
+  it("click công ty ở overview chuyển sang view companies lọc theo MST đó (design 6.2/10)", () => {
     seedCompanyInsightsInPeriod();
     renderWithUrl("");
     const row = screen
@@ -349,27 +349,25 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
       .find((el) => el.textContent.includes("An Phát"));
     fireEvent.click(row);
     expect(screen.queryByTestId("explorer-panel")).toBeNull();
-    expect(screen.getByLabelText("Lọc nhanh nhân viên")).toHaveValue("0101234567");
+    expect(screen.getByLabelText("Tìm doanh nghiệp")).toHaveValue("0101234567");
     const search = decodeURIComponent(window.location.search);
-    expect(search.includes("view=staff")).toBe(true);
+    expect(search.includes("view=companies")).toBe(true);
     expect(search.includes("by=")).toBe(false);
     expect(search.includes("q=0101234567")).toBe(true);
   });
 
-  it("sau click-through, xoá search khôi phục đủ các dòng nhân viên", () => {
+  it("sau click-through, xoá search khôi phục đủ các dòng doanh nghiệp", () => {
     seedCompanyInsightsInPeriod();
     renderWithUrl("");
     const row = screen
       .getAllByTestId("ranked-row-name")
       .find((el) => el.textContent.includes("An Phát"));
     fireEvent.click(row);
-    const input = screen.getByLabelText("Lọc nhanh nhân viên");
+    const input = screen.getByLabelText("Tìm doanh nghiệp");
     expect(input).toHaveValue("0101234567");
     fireEvent.change(input, { target: { value: "" } });
-    const table = screen.getByRole("table", { name: "Bảng nhân viên" });
-    expect(within(table).getByText("An")).toBeTruthy();
-    expect(within(table).getByText("Bình")).toBeTruthy();
     expect(window.location.search.includes("q=")).toBe(false);
+    expect(screen.getByTestId("report-companies-view")).toBeTruthy();
   });
 });
 

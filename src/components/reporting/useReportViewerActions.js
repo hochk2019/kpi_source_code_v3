@@ -204,6 +204,27 @@ export function useReportViewerActions({
     );
   };
 
+  const handleExportCompanySummary = async () => {
+    const message = validateReportExportPermissionState({
+      canExport,
+      summary,
+      reportLoading,
+      reportError,
+    });
+    if (message) {
+      await alert(message);
+      return;
+    }
+
+    await withExporter((module) =>
+      module.exportCompanySummary({
+        range: report.range,
+        rules: report.rules,
+      }),
+      "báo cáo tổng hợp công ty",
+    );
+  };
+
   const handleExportStaffDetail = async (staffEntry) => {
     const message = validateReportExportPermissionState({
       canExport,
@@ -285,6 +306,7 @@ export function useReportViewerActions({
     handleSaveSchedule,
     handleDeleteSchedule,
     handleExportStaffAll,
+    handleExportCompanySummary,
     handleExportStaffDetail,
     handleExportTeamAll,
     handleExportTeamDetail,

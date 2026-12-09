@@ -45,6 +45,9 @@ import { ReportTeamsView } from "@/components/reporting/ReportTeamsView.jsx";
 import { leadNamesByTeam } from "@/components/team-roster/model/rosterView.js";
 import { getTeamRoster } from "@/lib/storeRuntime.js";
 import { ReportStaffView } from "@/components/reporting/ReportStaffView.jsx";
+import { ReportCompaniesView } from "@/components/reporting/ReportCompaniesView.jsx";
+import { parsePageParam, parsePageSizeParam, serializePage, serializePageSize } from "@/components/reporting/pagination.js";
+import { COMPANY_TABLE_SORT_KEYS, parseCompanyNewParam, serializeCompanyNew } from "@/components/reporting/companiesViewModel.js";
 import { ReportAdjustmentsView } from "@/components/reporting/ReportAdjustmentsView.jsx";
 import { resolveReportingExportState } from "@/components/reporting/reportingExportState.js";
 import {
@@ -219,6 +222,18 @@ export default function ReportViewer({
     parseStaffSortParam(new URLSearchParams(window.location.search).get("sort")) as StaffSortState,
   );
 
+  // Task D3 — view Theo doanh nghiệp: dùng chung param q/sort với view nhân viên
+  // (đúng hành vi cũ của chế độ công ty), thêm new/size/page trên URL (design mục 5, 10).
+  const [companiesNewOnly, setCompaniesNewOnly] = useState(() =>
+    parseCompanyNewParam(new URLSearchParams(window.location.search).get("new")),
+  );
+  const [companiesSize, setCompaniesSize] = useState(() =>
+    parsePageSizeParam(new URLSearchParams(window.location.search).get("size")),
+  );
+  const [companiesPage, setCompaniesPage] = useState(() =>
+    parsePageParam(new URLSearchParams(window.location.search).get("page")),
+  );
+
   // Task 2.9a — view Điểm cộng trừ: q/status/team/sort giữ trên URL theo
   // cùng pattern 2.8. Vì param sort dùng chung tên giữa các view, mỗi view tự
   // canonical hoá key khi được mở.
@@ -264,6 +279,62 @@ export default function ReportViewer({
   ) => {
     const search = writeStaffViewParams(window.location.search, nextState);
     window.history[replace ? "replaceState" : "pushState"]({}, "", window.location.pathname + search);
+  };
+
+  // design mục 10: q/sort/new/size/page của view doanh nghiệp đều nằm trên URL;
+  // đổi search/filter/sort/size thì về trang 1.
+  const writeCompaniesViewParams = (
+    search: string,
+    state: { q: string; sort: StaffSortState; newOnly: boolean; size: number; page: number },
+  ) => {
+    let next = writeQueryParam(search, "q", serializeStaffQuery(state.q));
+    next = writeQueryParam(next, "sort", serializeStaffSort(state.sort));
+    next = writeQueryParam(next, "new", serializeCompanyNew(state.newOnly));
+    next = writeQueryParam(next, "size", serializePageSize(state.size));
+    next = writeQueryParam(next, "page", serializePage(state.page));
+    return next;
+  };
+
+  const pushCompaniesViewParams = (
+    nextState: { q: string; sort: StaffSortState; newOnly: boolean; size: number; page: number },
+    { replace = false }: { replace?: boolean } = {},
+  ) => {
+    const search = writeCompaniesViewParams(window.location.search, nextState);
+    window.history[replace ? "replaceState" : "pushState"]({}, "", window.location.pathname + search);
+  };
+
+  const handleCompaniesQueryChange = (nextQuery) => {
+    const query = typeof nextQuery === "string" ? nextQuery : "";
+    setStaffQuery(query);
+    setCompaniesPage(1);
+    pushCompaniesViewParams({ q: query, sort: staffSort, newOnly: companiesNewOnly, size: companiesSize, page: 1 }, { replace: true });
+  };
+
+  const handleCompaniesNewOnlyChange = (nextNewOnly) => {
+    const value = nextNewOnly === true;
+    setCompaniesNewOnly(value);
+    setCompaniesPage(1);
+    pushCompaniesViewParams({ q: staffQuery, sort: staffSort, newOnly: value, size: companiesSize, page: 1 });
+  };
+
+  const handleCompaniesSortChange = (nextSort) => {
+    if (!nextSort) return;
+    setStaffSort(nextSort);
+    setCompaniesPage(1);
+    pushCompaniesViewParams({ q: staffQuery, sort: nextSort, newOnly: companiesNewOnly, size: companiesSize, page: 1 });
+  };
+
+  const handleCompaniesSizeChange = (nextSize) => {
+    const size = parsePageSizeParam(String(nextSize));
+    setCompaniesSize(size);
+    setCompaniesPage(1);
+    pushCompaniesViewParams({ q: staffQuery, sort: staffSort, newOnly: companiesNewOnly, size, page: 1 });
+  };
+
+  const handleCompaniesPageChange = (nextPage) => {
+    const page = parsePageParam(String(nextPage));
+    setCompaniesPage(page);
+    pushCompaniesViewParams({ q: staffQuery, sort: staffSort, newOnly: companiesNewOnly, size: companiesSize, page });
   };
 
   const handleStaffQueryChange = (nextQuery) => {
@@ -352,6 +423,9 @@ export default function ReportViewer({
       setStaffTeam(parseStaffTeamParam(params.get("team")));
       setStaffShow(parseStaffShowParam(params.get("show")));
       setStaffSort(parseStaffSortParam(params.get("sort")) as StaffSortState);
+      setCompaniesNewOnly(parseCompanyNewParam(params.get("new")));
+      setCompaniesSize(parsePageSizeParam(params.get("size")));
+      setCompaniesPage(parsePageParam(params.get("page")));
       const staffParam = (params.get("staff") || "").trim();
       setStaffDetailPanelKey(staffParam && staffParam !== "all" ? staffParam : null);
       const adjustmentsParams = parseAdjustmentsParams(window.location.search);
@@ -400,7 +474,7 @@ export default function ReportViewer({
     }
   }, [isAdmin, activeView]);
 
-  const handleReportViewChange = (nextView) => {
+  const handleReportViewChange = (nextView, targetParams = null) => {
     const resolved = resolveReportView(nextView, { isGuest: !isAdmin });
     let nextSearch = writeReportViewParam(
       window.location.search,
@@ -423,6 +497,21 @@ export default function ReportViewer({
     } else if (resolved === "teams") {
       nextSearch = writeQueryParam(nextSearch, "sort", serializeTeamsSort(teamsSort));
       nextSearch = writeQueryParam(nextSearch, "display", serializeTeamsDisplay(teamsDisplay));
+    } else if (resolved === "companies") {
+      const canonicalCompanySort =
+        staffSort && (COMPANY_TABLE_SORT_KEYS as readonly string[]).includes(staffSort.key)
+          ? staffSort
+          : { ...DEFAULT_REPORT_STAFF_SORT };
+      if (canonicalCompanySort !== staffSort) setStaffSort(canonicalCompanySort);
+      if (targetParams && targetParams.new === "1") setCompaniesNewOnly(true);
+      setCompaniesPage(1);
+      nextSearch = writeCompaniesViewParams(nextSearch, {
+        q: staffQuery,
+        sort: canonicalCompanySort,
+        newOnly: targetParams && targetParams.new === "1" ? true : companiesNewOnly,
+        size: companiesSize,
+        page: 1,
+      });
     } else if (resolved === "adjustments") {
       nextSearch = writeAdjustmentsParams(nextSearch, {
         query: adjustmentsQuery,
@@ -479,9 +568,18 @@ export default function ReportViewer({
 
   // Task 2.5/2.8a: click doanh nghiệp ở overview -> staff view, chế độ công ty,
   // q=MST. Người dùng xoá ô search là khôi phục đủ các công ty.
+  // design mục 6.2/10 (task D3): click doanh nghiệp ở overview mở view Theo doanh
+  // nghiệp với q=MST. Người dùng xoá ô search là khôi phục đủ các công ty.
   const handleSelectCompanyFromOverview = (company) => {
     if (!company?.mst) return;
-    openStaffViewWithParams({ query: company.mst, staffKey: "all" });
+    const nextSort = { ...DEFAULT_REPORT_STAFF_SORT };
+    setStaffQuery(company.mst);
+    setStaffSort(nextSort);
+    setCompaniesPage(1);
+    let search = writeReportViewParam(window.location.search, "companies");
+    search = writeCompaniesViewParams(search, { q: company.mst, sort: nextSort, newOnly: companiesNewOnly, size: companiesSize, page: 1 });
+    window.history.pushState({}, "", window.location.pathname + search);
+    setActiveView("companies");
   };
 
   const [ruleCollection, setRuleCollection] = useState(() => loadRuleSets());
@@ -812,6 +910,7 @@ export default function ReportViewer({
     handleSaveSchedule,
     handleDeleteSchedule,
     handleExportStaffAll,
+    handleExportCompanySummary,
     handleExportStaffDetail,
     handleExportTeamAll,
     handleExportTeamDetail,
@@ -1029,7 +1128,29 @@ export default function ReportViewer({
       ) : null}
 
       {activeView === "companies" ? (
-        <p className="py-8 text-center text-sm text-[color:var(--ds-text-muted)]">Đang xây dựng</p>
+        <ReportCompaniesView
+          reportLoading={reportLoading}
+          reportError={reportError}
+          staff={report.staff.list}
+          companyInsights={companyInsights}
+          totalDecls={report.summary?.decls || 0}
+          query={staffQuery}
+          newOnly={companiesNewOnly}
+          sort={staffSort}
+          page={companiesPage}
+          size={companiesSize}
+          onQueryChange={handleCompaniesQueryChange}
+          onNewOnlyChange={handleCompaniesNewOnlyChange}
+          onSortChange={handleCompaniesSortChange}
+          onPageChange={handleCompaniesPageChange}
+          onSizeChange={handleCompaniesSizeChange}
+          from={from}
+          to={to}
+          canExport={canExport !== false}
+          exporting={exporting}
+          onExport={handleExportCompanySummary}
+          canAct={canAct}
+        />
       ) : null}
 
       {activeView === "adjustments" ? (

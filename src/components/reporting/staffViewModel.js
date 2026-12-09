@@ -2,9 +2,9 @@
 // Không import React — input truyền vào, output trả ra, không mutate.
 
 import { normalizeName } from "@/lib/store.js";
+import { COMPANY_TABLE_SORT_KEYS } from "./companiesViewModel.js";
 
 export const STAFF_TABLE_SORT_KEYS = ["name", "team", "decls", "items", "kpi", "adjust", "total", "companies"];
-export const COMPANY_TABLE_SORT_KEYS = ["cong_ty", "mst", "staff", "decls", "kpi", "isNew"];
 export const STAFF_SORT_KEYS = Array.from(new Set([...STAFF_TABLE_SORT_KEYS, ...COMPANY_TABLE_SORT_KEYS]));
 
 export const DEFAULT_STAFF_SORT = { key: "kpi", direction: "desc" };
@@ -43,9 +43,7 @@ function companyDisplayName(row) {
   return text(row?.cong_ty) || text(row?.name) || text(row?.mst);
 }
 
-function isStaffContainer(row) {
-  return Array.isArray(row?.rows) || Array.isArray(row?.companies);
-}
+
 
 // Lấy các dòng doanh nghiệp của một staff. Khi rows chi tiết có dữ liệu thì rows
 // là nguồn chính; companies đã gom sẵn chỉ là fallback để tránh đếm trùng.
@@ -144,103 +142,6 @@ function staffMatchesQuery(staff, query) {
 export function filterStaffRows(rows, { q = "", team = "all" } = {}) {
   const safeRows = Array.isArray(rows) ? rows : [];
   return safeRows.filter((staff) => staffMatchesTeam(staff, team) && staffMatchesQuery(staff, q));
-}
-
-function looksLikeAggregateCompanyRow(row) {
-  if (!row || typeof row !== "object") return false;
-  if (row.so_tk || row.date) return false;
-  return numberOrNull(row.decls) !== null;
-}
-
-function collectCompanySourceEntries(rows) {
-  const entries = [];
-  const safeRows = Array.isArray(rows) ? rows : [];
-
-  for (const item of safeRows) {
-    if (!item) continue;
-    if (isStaffContainer(item)) {
-      for (const fact of companyFactsForStaff(item)) {
-        entries.push({ source: fact.row, parent: item, aggregate: fact.aggregate });
-      }
-      continue;
-    }
-    if (!companyIdentity(item)) continue;
-    entries.push({ source: item, parent: null, aggregate: looksLikeAggregateCompanyRow(item) });
-  }
-
-  return entries;
-}
-
-function buildInsightLookup(companyInsights) {
-  if (!companyInsights || !Array.isArray(companyInsights.companies)) return null;
-  const lookup = new Map();
-  for (const row of companyInsights.companies) {
-    const mst = text(row?.mst);
-    const name = text(row?.name);
-    if (mst) lookup.set(`mst:${normalized(mst)}`, row?.isNew === true);
-    if (name) lookup.set(`company:${normalized(name)}`, row?.isNew === true);
-  }
-  return lookup;
-}
-
-// Gom rows chi tiết của staff thành một row cho mỗi doanh nghiệp.
-// companyInsights (read model server) cung cấp cờ isNew; thiếu insights -> null.
-export function buildCompanyRows(rows, companyInsights = null) {
-  const entries = collectCompanySourceEntries(rows);
-  const insightLookup = buildInsightLookup(companyInsights);
-  const groups = new Map();
-
-  for (const entry of entries) {
-    const source = entry.source;
-    const identity = companyIdentity(source);
-    if (!identity) continue;
-
-    if (!groups.has(identity)) {
-      groups.set(identity, {
-        key: identity,
-        cong_ty: companyDisplayName(source),
-        mst: text(source?.mst),
-        staff: "",
-        staffNames: [],
-        decls: 0,
-        kpi: 0,
-        isNew: null,
-      });
-    }
-
-    const group = groups.get(identity);
-    if (!group.cong_ty) group.cong_ty = companyDisplayName(source);
-    if (!group.mst) group.mst = text(source?.mst);
-
-    const staffName = text(source?.nhan_vien) || text(source?.staff) || text(entry.parent?.name);
-    uniquePush(group.staffNames, staffName);
-
-    group.decls += entry.aggregate ? finiteNumber(source?.decls) : 1;
-    group.kpi += finiteNumber(source?.kpi);
-  }
-
-  return Array.from(groups.values()).map((group) => {
-    const matched = insightLookup?.get(group.key);
-    return {
-      key: group.key,
-      cong_ty: group.cong_ty || group.mst,
-      mst: group.mst,
-      staff: group.staffNames.join(", "),
-      decls: group.decls,
-      kpi: roundPoints(group.kpi),
-      isNew: insightLookup ? matched === true : null,
-    };
-  });
-}
-
-export function filterCompanyRows(rows, { q = "" } = {}) {
-  const safeRows = Array.isArray(rows) ? rows : [];
-  const needle = normalized(text(q));
-  if (!needle) return safeRows.slice();
-  return safeRows.filter((row) => {
-    const candidates = [row?.cong_ty, row?.mst, row?.staff];
-    return candidates.some((candidate) => normalized(candidate).includes(needle));
-  });
 }
 
 function metricValue(row, key, fallback) {
