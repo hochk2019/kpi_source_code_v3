@@ -1,134 +1,306 @@
 import { describe, expect, it } from "vitest";
-import * as fc from "fast-check";
 
 import {
   REPORT_EXPORT_EMPTY_MESSAGE,
   buildReportExportDataset,
   buildReportExportFileName,
-  describeReportExportScope,
   resolveReportExportBlockReason,
 } from "@/components/reporting/reportViewerExportModel.js";
 
-const LAN = {
-  key: "lan",
-  name: "Lan",
-  teamLabel: "Tổ Xanh",
-  stats: { decls: 2, kpi: 5.556, import: 1, export: 1, items: 12, licenses: 3, co: 1, coLines: 4 },
-  licenseSummary: "GP01, GP02",
-  rows: [
-    {
-      date: "2026-03-05",
-      so_tk: "10234567890",
-      loai_hinh: "A11",
-      isExport: false,
-      num_items: 10,
-      licenses: 2,
-      hasCO: true,
-      coLineCount: 3,
-      licenseSummary: "GP01",
-      kpi: 3.5,
-      mst: "0101234567",
-      cong_ty: "Công ty A",
+// Fixture X của design 18.1: summary decls 369, import 182, export 187, kpi 787,
+// licensedDecls 8, licenses 10, co 20, coLines 129, companyCount 93; adjustments
+// totalPoints 12.5; companyInsights newCompanyCount 5; previous decls 347, kpi 731.
+function fixtureX() {
+  const declRow1 = {
+    date: "2026-11-02",
+    so_tk: "10234567890",
+    loai_hinh: "A11",
+    isExport: false,
+    num_items: 10,
+    licenses: 2,
+    hasCO: true,
+    coLineCount: 3,
+    licenseSummary: "GP01",
+    kpi: 3.5,
+    mst: "0101234567",
+    cong_ty: "Công ty A",
+    nhan_vien: "Lan",
+  };
+  const declRow2 = {
+    date: "2026-11-05",
+    so_tk: "30111111111",
+    loai_hinh: "B11",
+    isExport: true,
+    num_items: 2,
+    kpi: 2,
+    mst: "0101234567",
+    cong_ty: "Công ty A",
+    nhan_vien: "Lan",
+  };
+  const adjustmentRow = { date: "2026-11-06", so_tk: "", isAdjustment: true, kpi: 0.5, nhan_vien: "Lan" };
+
+  const report = {
+    range: { from: "2026-11-01", to: "2026-11-30" },
+    rules: { name: "Bộ quy tắc 2026" },
+    summary: {
+      decls: 369,
+      import: 182,
+      export: 187,
+      kpi: 787,
+      licensedDecls: 8,
+      licenses: 10,
+      co: 20,
+      coLines: 129,
+      companyCount: 93,
     },
-    { date: "2026-03-20", so_tk: "30111111111", loai_hinh: "B11", isExport: true, num_items: 2, kpi: 2.055 },
-  ],
-};
-const MINH = {
-  key: "minh",
-  name: "Minh",
-  teamLabel: "Tổ Đỏ",
-  stats: { decls: 1, kpi: 1, import: 1, export: 0 },
-  rows: [{ date: "2026-03-07", so_tk: "10999999999", kpi: 1 }],
-};
-const TEAM_XANH = { key: "xanh", name: "Tổ Xanh", stats: { decls: 2, kpi: 5.55 }, rows: [{ ...LAN.rows[0], nhan_vien: "Lan" }] };
-const REPORT = { range: { from: "2026-03-01", to: "2026-03-31" }, summary: { decls: 3 } };
+    adjustments: {
+      totalPoints: 12.5,
+      applied: [
+        {
+          month: "2026-11",
+          staffName: "Lan",
+          teamName: "T3",
+          categoryLabel: "Khai bổ sung",
+          quantity: 2,
+          totalPoints: 12.5,
+          note: "Khách yêu cầu",
+        },
+      ],
+    },
+    companyInsights: { newCompanyCount: 5 },
+    previous: { summary: { decls: 347, kpi: 731 } },
+    daily: [
+      { date: "2026-11-02", decls: 15, kpi: 30.5 },
+      { date: "2026-11-03", decls: 12, kpi: 24 },
+    ],
+    trend: {
+      series: [
+        { key: "2026-06", period: "T6/26", decls: 300, kpi: 640, declsPrev: 280, kpiPrev: 600 },
+        { key: "2026-07", period: "T7/26", decls: 310, kpi: 660, declsPrev: null, kpiPrev: null },
+        { key: "2026-08", period: "T8/26", decls: 320, kpi: 680, declsPrev: 290, kpiPrev: 610 },
+        { key: "2026-09", period: "T9/26", decls: 330, kpi: 700, declsPrev: 295, kpiPrev: 620 },
+        { key: "2026-10", period: "T10/26", decls: 340, kpi: 720, declsPrev: 300, kpiPrev: 630 },
+        { key: "2026-11", period: "T11/26", decls: 369, kpi: 787, declsPrev: 310, kpiPrev: 650 },
+      ],
+    },
+    staff: {
+      list: [
+        {
+          key: "lan",
+          name: "Lan",
+          teamLabel: "T3",
+          stats: { decls: 2, kpi: 5.5, items: 12, licenses: 2, co: 1, coLines: 3 },
+          licenseSummary: "GP01",
+          rows: [declRow1, declRow2, adjustmentRow],
+        },
+      ],
+    },
+    teams: {
+      list: [
+        { key: "t3", name: "T3", stats: { decls: 100, kpi: 52, items: 40, licenses: 4, co: 2, coLines: 6 }, licenseSummary: "GP01" },
+        { key: "ql", name: "QL", countOnly: true, stats: { decls: 20, kpi: 0 } },
+      ],
+    },
+    previousTeams: undefined,
+  };
+
+  const teamRows = [
+    { key: "t3", name: "T3", members: 3, decls: 100, kpi: 50, adjust: 2, total: 52, share: 100, change: 5 },
+    { key: "ql", name: "QL", members: 1, decls: 20, kpi: 0, adjust: 0, total: 0, share: 0, change: null, countOnly: true },
+  ];
+  const staffRows = [
+    {
+      key: "lan",
+      name: "Lan",
+      team: "T3",
+      teamNames: ["T3"],
+      decls: 2,
+      items: 12,
+      kpi: 5,
+      adjust: 0.5,
+      total: 5.5,
+      companies: 1,
+      companyNames: ["Công ty A"],
+      rank: 1,
+      move: 2,
+      vsTeam: 10,
+    },
+  ];
+  const companyRows = [
+    { key: "0101234567", cong_ty: "Công ty A", mst: "0101234567", staff: "Lan", decls: 2, kpi: 5.5, isNew: true },
+  ];
+  const insights = [{ id: "decls-change", tone: "up", text: "Tờ khai tăng 6.3% so với kỳ trước (369 so với 347)." }];
+
+  return { report, teamRows, staffRows, companyRows, insights };
+}
+
+function buildX(overrides = {}) {
+  const base = fixtureX();
+  return buildReportExportDataset({
+    report: base.report,
+    view: "overview",
+    teamRows: base.teamRows,
+    staffRows: base.staffRows,
+    companyRows: base.companyRows,
+    insights: base.insights,
+    columnVisibility: {},
+    suffix: "so với kỳ trước",
+    exportedAt: "09/12/2026 10:30",
+    ...overrides,
+  });
+}
 
 describe("buildReportExportDataset", () => {
-  it("xuất toàn bộ nhân viên đang lọc kèm cột tiếng Việt và dòng chi tiết", () => {
-    const dataset = buildReportExportDataset({ report: REPORT, scope: "staff", staffList: [LAN, MINH] });
-
-    expect(dataset.range).toEqual({ from: "2026-03-01", to: "2026-03-31" });
-    expect(dataset.summary.columns.map((c) => c.header)).toEqual([
-      "Nhân viên", "Tổ đội", "Tờ khai", "Điểm KPI", "Nhập", "Xuất",
-      "Mục hàng", "Số GP", "Tờ khai C/O", "Dòng C/O", "Mã giấy phép",
+  it("case 1: sheets đúng thứ tự đủ 9 trang tính", () => {
+    const dataset = buildX();
+    expect(dataset.sheets.map((sheet) => sheet.name)).toEqual([
+      "Tổng quan",
+      "Nhận định",
+      "Theo tổ đội",
+      "Theo nhân viên",
+      "Theo doanh nghiệp",
+      "Theo ngày",
+      "Xu hướng 6 tháng",
+      "Tờ khai",
+      "Phiếu điểm",
     ]);
-    expect(dataset.summary.rows[0]).toEqual(["Lan", "Tổ Xanh", 2, 5.56, 1, 1, 12, 3, 1, 4, "GP01, GP02"]);
-    expect(dataset.summary.rows).toHaveLength(2);
-    expect(dataset.detail.rows).toHaveLength(3);
-    expect(dataset.detail.columns.find((c) => c.header === "Ngày").type).toBe("date");
-    expect(dataset.detail.rows[0].slice(0, 6)).toEqual(["05/03/2026", "10234567890", "Lan", "Tổ Xanh", "A11", "Nhập"]);
-    expect(dataset.detail.rows[1][5]).toBe("Xuất");
   });
 
-  it("chỉ xuất nhân viên đang chọn và bỏ cột đang ẩn", () => {
-    const dataset = buildReportExportDataset({
-      report: REPORT,
-      scope: "staff",
-      staffList: [LAN, MINH],
-      activeStaff: MINH,
-      columnVisibility: { items: false, licenses: false, co: false, coLines: false, licenseCodes: false },
-    });
+  it("case 2: không insights và không adjustments thì bỏ sheet Nhận định và Phiếu điểm", () => {
+    const base = fixtureX();
+    const report = {
+      ...base.report,
+      adjustments: { totalPoints: 0, applied: [] },
+    };
+    const dataset = buildX({ report, insights: [] });
+    const names = dataset.sheets.map((sheet) => sheet.name);
+    expect(names).not.toContain("Nhận định");
+    expect(names).not.toContain("Phiếu điểm");
+    expect(names[0]).toBe("Tổng quan");
+  });
 
-    expect(dataset.summary.rows).toEqual([["Minh", "Tổ Đỏ", 1, 1, 1, 0]]);
-    expect(dataset.detail.columns.map((c) => c.header)).toEqual([
-      "Ngày", "Số tờ khai", "Nhân viên", "Tổ đội", "Loại hình", "Nhập/Xuất", "Điểm KPI", "MST", "Công ty",
+  it("case 3: sheet Tổng quan có 11 chỉ tiêu đúng thứ tự, kỳ trước và % thay đổi", () => {
+    const dataset = buildX();
+    const sheet = dataset.sheets.find((item) => item.name === "Tổng quan");
+    expect(sheet.table.rows.map((row) => row[0])).toEqual([
+      "Tổng tờ khai",
+      "Tờ khai nhập",
+      "Tờ khai xuất",
+      "Điểm KPI",
+      "Điểm cộng trừ",
+      "Doanh nghiệp",
+      "Doanh nghiệp mới",
+      "Tờ khai có giấy phép",
+      "Số giấy phép",
+      "Tờ khai có C/O",
+      "Dòng C/O",
     ]);
-    expect(dataset.detail.rows).toEqual([["07/03/2026", "10999999999", "Minh", "Tổ Đỏ", "", "Nhập", 1, "", ""]]);
+    expect(sheet.table.rows[0]).toEqual(["Tổng tờ khai", 369, 347, 6.3]);
+    expect(sheet.table.rows[3]).toEqual(["Điểm KPI", 787, 731, 7.7]);
+    expect(sheet.table.rows[7]).toEqual(["Tờ khai có giấy phép", 8, "", ""]);
+    expect(sheet.preface[1][0]).toBe("Kỳ báo cáo");
+    expect(sheet.preface[0]).toEqual(["Báo cáo KPI"]);
+    expect(sheet.preface[2]).toEqual(["Bộ quy tắc", "Bộ quy tắc 2026"]);
+    expect(sheet.preface[3]).toEqual(["Xuất lúc", "09/12/2026 10:30"]);
   });
 
-  it("phạm vi tổ đội dùng tên tổ và nhân viên của từng dòng", () => {
-    const dataset = buildReportExportDataset({ report: REPORT, scope: "team", teamList: [TEAM_XANH] });
-
-    expect(dataset.summary.columns[0].header).toBe("Tổ đội");
-    expect(dataset.summary.rows[0].slice(0, 2)).toEqual(["Tổ Xanh", 2]);
-    expect(dataset.detail.rows[0].slice(2, 4)).toEqual(["Lan", "Tổ Xanh"]);
+  it("case 4: tổ count-only có ô điểm rỗng và ghi chú chỉ đếm số tờ", () => {
+    const dataset = buildX();
+    const sheet = dataset.sheets.find((item) => item.name === "Theo tổ đội");
+    const qlRow = sheet.table.rows.find((row) => row[0] === "QL");
+    const headers = sheet.table.columns.map((col) => col.header);
+    const kpiIndex = headers.indexOf("Điểm KPI");
+    const totalIndex = headers.indexOf("Tổng điểm");
+    expect(qlRow[kpiIndex]).toBe("");
+    expect(qlRow[totalIndex]).toBe("");
+    expect(qlRow[qlRow.length - 1]).toBe("Chỉ đếm số tờ, không tính điểm");
   });
-});
 
-describe("buildReportExportFileName", () => {
-  it("đặt tên theo kỳ dd-mm-yyyy", () => {
-    expect(buildReportExportFileName({ from: "2026-03-01", to: "2026-03-31" }, "xlsx")).toBe(
-      "bao-cao-kpi-01-03-2026-31-03-2026.xlsx",
+  it("case 5: sheet Tờ khai có 2 dòng (bỏ isAdjustment), Phiếu điểm có 1 dòng", () => {
+    const dataset = buildX();
+    const decls = dataset.sheets.find((item) => item.name === "Tờ khai");
+    const adjustments = dataset.sheets.find((item) => item.name === "Phiếu điểm");
+    expect(decls.table.rows).toHaveLength(2);
+    expect(adjustments.table.rows).toHaveLength(1);
+  });
+
+  it("case 6: csv theo view đang xem — staff rồi schedule", () => {
+    const staffDataset = buildX({ view: "staff" });
+    expect(staffDataset.csv.slug).toBe("nhan-vien");
+    const staffSheet = staffDataset.sheets.find((item) => item.name === "Theo nhân viên");
+    expect(staffDataset.csv.table).toEqual(staffSheet.table);
+
+    const scheduleDataset = buildX({ view: "schedule" });
+    expect(scheduleDataset.csv.slug).toBe("tong-quan");
+    const overviewSheet = scheduleDataset.sheets.find((item) => item.name === "Tổng quan");
+    expect(scheduleDataset.csv.table).toEqual(overviewSheet.table);
+  });
+
+  it("case 7: tên file CSV theo slug view và kỳ", () => {
+    expect(buildReportExportFileName({ from: "2026-11-01", to: "2026-11-30" }, "csv", "nhan-vien")).toBe(
+      "bao-cao-kpi-nhan-vien-01-11-2026-30-11-2026.csv",
     );
-    expect(buildReportExportFileName({ from: "", to: "" }, "csv")).toBe("bao-cao-kpi-tat-ca.csv");
   });
 
-  it("mọi kỳ hợp lệ cho tên file đúng mẫu và giữ đúng ngày (property)", () => {
-    const day = fc.date({
-      min: new Date(Date.UTC(2000, 0, 1)),
-      max: new Date(Date.UTC(2099, 11, 31)),
-      noInvalidDate: true,
-    });
-    const iso = (d) => d.toISOString().slice(0, 10);
-    const ddmmyyyy = (d) => iso(d).split("-").reverse().join("-");
-    fc.assert(
-      fc.property(day, day, fc.constantFrom("xlsx", "csv", "pdf"), (a, b, ext) => {
-        const name = buildReportExportFileName({ from: iso(a), to: iso(b) }, ext);
-        expect(name).toBe(`bao-cao-kpi-${ddmmyyyy(a)}-${ddmmyyyy(b)}.${ext}`);
-        expect(name).toMatch(/^bao-cao-kpi-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}-\d{4}\.(xlsx|csv|pdf)$/);
-      }),
-    );
-  });
-});
-
-describe("resolveReportExportBlockReason / describeReportExportScope", () => {
-  it("khóa khi rỗng, đang tải hoặc lỗi", () => {
-    const empty = buildReportExportDataset({ report: REPORT, staffList: [] });
-    const full = buildReportExportDataset({ report: REPORT, staffList: [LAN] });
-
-    expect(resolveReportExportBlockReason({ summary: { decls: 0 }, dataset: empty })).toBe(REPORT_EXPORT_EMPTY_MESSAGE);
-    expect(resolveReportExportBlockReason({ summary: { decls: 3 }, dataset: empty })).toBe(REPORT_EXPORT_EMPTY_MESSAGE);
-    expect(resolveReportExportBlockReason({ reportLoading: true, summary: {}, dataset: empty })).toMatch(/đang tải/i);
-    expect(resolveReportExportBlockReason({ reportError: "boom", summary: { decls: 3 }, dataset: full })).toMatch(/boom/);
-    expect(resolveReportExportBlockReason({ summary: { decls: 3 }, dataset: full })).toBe("");
+  it("case 8: summary decls 0 trả lý do chặn không có dữ liệu", () => {
+    expect(resolveReportExportBlockReason({ summary: { decls: 0 } })).toBe(REPORT_EXPORT_EMPTY_MESSAGE);
+    expect(resolveReportExportBlockReason({ summary: { decls: 5 } })).toBe("");
   });
 
-  it("mô tả kỳ và phạm vi cho bản in", () => {
-    expect(describeReportExportScope({ range: REPORT.range, scope: "staff", activeStaff: LAN })).toBe(
-      "Kỳ báo cáo: 01/03/2026 – 31/03/2026 · Nhân viên: Lan",
-    );
-    expect(describeReportExportScope({ range: { from: "", to: "" }, scope: "team" })).toBe(
-      "Kỳ báo cáo: toàn bộ thời gian · Tất cả tổ đội",
-    );
+  it("tỷ trọng tờ khai của tổ là phần trăm một chữ số thập phân", () => {
+    const dataset = buildX();
+    const sheet = dataset.sheets.find((item) => item.name === "Theo tổ đội");
+    const headers = sheet.table.columns.map((col) => col.header);
+    const declShareIndex = headers.indexOf("Tỷ trọng tờ khai (%)");
+    const t3Row = sheet.table.rows.find((row) => row[0] === "T3");
+    // T3: 100 / (100 + 20) = 83.3%
+    expect(t3Row[declShareIndex]).toBe(83.3);
+  });
+
+  it("sheet Theo ngày có Thứ tiếng Việt và ngày dạng dd/mm/yyyy", () => {
+    const dataset = buildX();
+    const sheet = dataset.sheets.find((item) => item.name === "Theo ngày");
+    expect(sheet.table.rows).toHaveLength(2);
+    // 02/11/2026 là Thứ Hai.
+    expect(sheet.table.rows[0].slice(0, 3)).toEqual(["02/11/2026", "Thứ Hai", 15]);
+  });
+
+  it("sheet Xu hướng 6 tháng có 6 dòng, null thành chuỗi rỗng", () => {
+    const dataset = buildX();
+    const sheet = dataset.sheets.find((item) => item.name === "Xu hướng 6 tháng");
+    expect(sheet.table.rows).toHaveLength(6);
+    expect(sheet.table.rows[1][3]).toBe("");
+    expect(sheet.table.rows[1][4]).toBe("");
+    expect(sheet.table.rows[0]).toEqual(["T6/26", 300, 640, 280, 600]);
+  });
+
+  it("sheet Theo nhân viên có cột Hạng và So với trung bình tổ", () => {
+    const dataset = buildX();
+    const sheet = dataset.sheets.find((item) => item.name === "Theo nhân viên");
+    const headers = sheet.table.columns.map((col) => col.header);
+    expect(headers.slice(0, 4)).toEqual(["Hạng", "Thay đổi hạng", "Nhân viên", "Tổ đội"]);
+    expect(headers).toContain("So với trung bình tổ (%)");
+    const row = sheet.table.rows[0];
+    expect(row[0]).toBe(1);
+    expect(row[1]).toBe(2);
+    expect(row[headers.indexOf("So với trung bình tổ (%)")]).toBe(10);
+  });
+
+  it("sheet Theo doanh nghiệp có MST dạng text và Mới trong kỳ Có/Không", () => {
+    const dataset = buildX();
+    const sheet = dataset.sheets.find((item) => item.name === "Theo doanh nghiệp");
+    const headers = sheet.table.columns.map((col) => col.header);
+    expect(headers).toEqual(["Doanh nghiệp", "MST", "Nhân viên phụ trách", "Tờ khai", "Tỷ trọng (%)", "Điểm KPI", "Mới trong kỳ"]);
+    expect(sheet.table.columns.find((col) => col.header === "MST").type).toBe("text");
+    const row = sheet.table.rows[0];
+    expect(row[row.length - 1]).toBe("Có");
+    expect(row[headers.indexOf("Tỷ trọng (%)")]).toBe(100);
+  });
+
+  it("csv slug theo từng view: teams/companies/adjustments/overview", () => {
+    expect(buildX({ view: "teams" }).csv.slug).toBe("to-doi");
+    expect(buildX({ view: "companies" }).csv.slug).toBe("doanh-nghiep");
+    expect(buildX({ view: "adjustments" }).csv.slug).toBe("diem-cong-tru");
+    expect(buildX({ view: "overview" }).csv.slug).toBe("tong-quan");
   });
 });

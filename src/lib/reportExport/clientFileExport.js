@@ -1,14 +1,13 @@
 // reportExport/clientFileExport.js
 // Xuất file ngay trên trình duyệt từ dữ liệu đang hiển thị (Excel/CSV) và in/lưu PDF qua hộp thoại in.
-// Bảng đầu vào: { columns: [{ header, type }], rows: unknown[][] } (xem reportViewerExportModel.js).
+// Dataset đầu vào theo design 18.1: { range, sheets: [{ name, preface?, table }], csv: { slug, table } }
+// với table = { columns: [{ header, type }], rows: unknown[][] } (xem reportViewerExportModel.js).
 
 import { loadXlsx } from "../loadXlsx.js";
 import { triggerDownload } from "./core.js";
 
 export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 export const REPORT_PRINT_CLASS = "kpi-report-printing";
-export const SUMMARY_SHEET_NAME = "Tổng hợp";
-export const DETAIL_SHEET_NAME = "Chi tiết";
 
 const NUMBER_FORMATS = { int: "#,##0", decimal: "#,##0.00", date: "dd/mm/yyyy" };
 const EXCEL_EPOCH_UTC = Date.UTC(1899, 11, 30);
@@ -26,7 +25,9 @@ export function toExcelDateSerial(display) {
   return Math.round((utc - EXCEL_EPOCH_UTC) / DAY_MS);
 }
 
+/** Ô trống cố ý (""/null) trả về null để buildSheet bỏ qua — ô Excel để trống thật. */
 function toCell(value, type) {
+  if (value === "" || value === null || value === undefined) return null;
   if (type === "date") {
     const serial = toExcelDateSerial(value);
     return serial === null
@@ -45,29 +46,46 @@ function columnWidth(column, rows, index) {
   return Math.min(48, Math.max(8, column.header.length, longest) + 2);
 }
 
-function buildSheet(xlsx, table) {
-  const sheet = xlsx.utils.aoa_to_sheet([table.columns.map((col) => col.header)]);
+/**
+ * Một trang tính từ bảng dataset. `preface` (các dòng chữ tự do, ví dụ "Kỳ báo cáo") ghi trước,
+ * sau đó một dòng trống rồi đến header và dữ liệu — auto-filter chỉ phủ vùng bảng, không phủ preface.
+ */
+function buildSheet(xlsx, table, preface) {
+  const prefaceRows = Array.isArray(preface) ? preface : [];
+  const hasPreface = prefaceRows.length > 0;
+  const headerRowIndex = hasPreface ? prefaceRows.length + 1 : 0;
+  const sheet = xlsx.utils.aoa_to_sheet(prefaceRows.map((row) => row.map((cell) => String(cell ?? ""))));
+
+  table.columns.forEach((col, c) => {
+    sheet[xlsx.utils.encode_cell({ r: headerRowIndex, c })] = { t: "s", v: col.header };
+  });
   table.rows.forEach((row, r) => {
     table.columns.forEach((col, c) => {
-      sheet[xlsx.utils.encode_cell({ r: r + 1, c })] = toCell(row[c], col.type);
+      const cell = toCell(row[c], col.type);
+      if (cell) sheet[xlsx.utils.encode_cell({ r: headerRowIndex + 1 + r, c })] = cell;
     });
   });
-  const ref = xlsx.utils.encode_range({
+
+  const lastRow = headerRowIndex + table.rows.length;
+  sheet["!ref"] = xlsx.utils.encode_range({
     s: { r: 0, c: 0 },
-    e: { r: table.rows.length, c: Math.max(0, table.columns.length - 1) },
+    e: { r: lastRow, c: Math.max(0, table.columns.length - 1) },
   });
-  sheet["!ref"] = ref;
-  sheet["!autofilter"] = { ref };
+  sheet["!autofilter"] = {
+    ref: xlsx.utils.encode_range({
+      s: { r: headerRowIndex, c: 0 },
+      e: { r: lastRow, c: Math.max(0, table.columns.length - 1) },
+    }),
+  };
   sheet["!cols"] = table.columns.map((col, c) => ({ wch: columnWidth(col, table.rows, c) }));
   return sheet;
 }
 
-/** Sheet "Tổng hợp" luôn có; sheet "Chi tiết" khi dữ liệu có dòng tờ khai. */
+/** Workbook một trang tính cho mỗi entry của dataset.sheets, đúng thứ tự (design 18.1). */
 export function buildReportWorkbook(xlsx, dataset) {
   const workbook = xlsx.utils.book_new();
-  xlsx.utils.book_append_sheet(workbook, buildSheet(xlsx, dataset.summary), SUMMARY_SHEET_NAME);
-  if (dataset.detail?.rows?.length) {
-    xlsx.utils.book_append_sheet(workbook, buildSheet(xlsx, dataset.detail), DETAIL_SHEET_NAME);
+  for (const sheet of Array.isArray(dataset?.sheets) ? dataset.sheets : []) {
+    xlsx.utils.book_append_sheet(workbook, buildSheet(xlsx, sheet.table, sheet.preface), sheet.name);
   }
   return workbook;
 }
@@ -92,9 +110,9 @@ export function buildReportCsv(table) {
   return `\uFEFF${[header, ...body].join("\r\n")}\r\n`;
 }
 
-/** CSV chỉ chứa một bảng nên dùng bảng "Tổng hợp". */
+/** CSV chỉ chứa một bảng nên dùng bảng của view đang xem (dataset.csv.table, design 18.1). */
 export function downloadReportCsv(dataset, fileName, { download = triggerDownload } = {}) {
-  download(new Blob([buildReportCsv(dataset.summary)], { type: "text/csv;charset=utf-8" }), fileName);
+  download(new Blob([buildReportCsv(dataset.csv.table)], { type: "text/csv;charset=utf-8" }), fileName);
 }
 
 /**

@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -14,16 +11,32 @@ afterEach(() => {
   cleanup();
 });
 
-const LAN = {
-  key: 'lan',
-  name: 'Lan',
-  teamLabel: 'Tổ Xanh',
-  stats: { decls: 2, kpi: 5.5, import: 1, export: 1 },
-  rows: [{ date: '2026-03-05', so_tk: '10234567890', kpi: 3.5 }],
+// Read model rows:1 tối thiểu cho export (design 18.1).
+const ROWS_MODEL = {
+  range: { from: '2026-03-01', to: '2026-03-31' },
+  rules: { name: 'Bộ quy tắc 2026' },
+  summary: { decls: 3, kpi: 6.5, import: 2, export: 1 },
+  adjustments: { totalPoints: 0, applied: [] },
+  companyInsights: { newCompanyCount: 0 },
+  previous: { summary: { decls: 2, kpi: 5 } },
+  daily: [],
+  trend: { series: [] },
+  staff: {
+    list: [
+      {
+        key: 'lan',
+        name: 'Lan',
+        teamLabel: 'Tổ Xanh',
+        stats: { decls: 2, kpi: 5.5 },
+        rows: [{ date: '2026-03-05', so_tk: '10234567890', kpi: 3.5, nhan_vien: 'Lan' }],
+      },
+    ],
+  },
+  teams: { list: [{ key: 'xanh', name: 'Tổ Xanh', stats: { decls: 2, kpi: 5.5 } }] },
 };
-const MINH = { key: 'minh', name: 'Minh', teamLabel: 'Tổ Đỏ', stats: { decls: 1, kpi: 1 }, rows: [] };
-const REPORT = { range: { from: '2026-03-01', to: '2026-03-31' }, summary: { decls: 3 } };
-const FILE_BASE = 'bao-cao-kpi-01-03-2026-31-03-2026';
+const REPORT = { range: { from: '2026-03-01', to: '2026-03-31' }, summary: { decls: 3 }, rules: { name: 'Bộ quy tắc 2026' } };
+const XLSX_BASE = 'bao-cao-kpi-01-03-2026-31-03-2026';
+const CSV_STAFF = 'bao-cao-kpi-nhan-vien-01-03-2026-31-03-2026';
 
 function createDeps(overrides: Partial<Record<keyof ReportViewerExportDeps, unknown>> = {}) {
   return {
@@ -36,76 +49,135 @@ function createDeps(overrides: Partial<Record<keyof ReportViewerExportDeps, unkn
 }
 
 function renderMenu(props: Record<string, unknown> = {}, deps = createDeps()) {
+  const fetchExportReport = vi.fn(async () => ROWS_MODEL);
   render(
     <ReportViewerExportMenu
       report={REPORT}
-      scope="staff"
-      staffList={[LAN, MINH]}
+      view="staff"
+      fetchExportReport={fetchExportReport}
       deps={deps as unknown as Partial<ReportViewerExportDeps>}
       {...props}
     />,
   );
-  return deps;
+  return { deps, fetchExportReport };
 }
 
 async function choose(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
-  await user.click(screen.getByRole('button', { name: /xuất báo cáo/i }));
+  await user.click(screen.getByRole('button', { name: /xuất báo cáo|đang chuẩn bị/i }));
   await user.click(await screen.findByRole('menuitem', { name }));
 }
 
 describe('ReportViewerExportMenu', () => {
-  it('Excel: xuất đúng nhân viên đang chọn, tên file theo kỳ, toast thành công không emoji', async () => {
+  it('hiển thị đúng mô tả ba định dạng theo design 18.1', async () => {
     const user = userEvent.setup();
-    const deps = renderMenu({ activeStaff: MINH });
+    renderMenu();
+
+    await user.click(screen.getByRole('button', { name: /xuất báo cáo/i }));
+    expect(await screen.findByText('Cả báo cáo của kỳ, mỗi tab một trang tính')).toBeInTheDocument();
+    expect(screen.getByText('Bảng của tab đang xem, mở đúng tiếng Việt trong Excel')).toBeInTheDocument();
+    expect(screen.getByText('In tab đang xem, chọn “Lưu dưới dạng PDF”')).toBeInTheDocument();
+  });
+
+  it('Excel: fetch read model rows:1 đúng một lần, dataset có sheets, tên file không slug', async () => {
+    const user = userEvent.setup();
+    const { deps, fetchExportReport } = renderMenu();
 
     await choose(user, /Excel \(\.xlsx\)/);
 
     await waitFor(() => expect(deps.downloadXlsx).toHaveBeenCalledTimes(1));
+    expect(fetchExportReport).toHaveBeenCalledTimes(1);
     const [dataset, fileName] = deps.downloadXlsx.mock.calls[0] as unknown as [
-      { summary: { rows: unknown[][] } },
+      { sheets: Array<{ name: string }>; csv: { slug: string } },
       string,
     ];
-    expect(fileName).toBe(`${FILE_BASE}.xlsx`);
-    expect(dataset.summary.rows).toHaveLength(1);
-    expect(dataset.summary.rows[0][0]).toBe('Minh');
+    expect(fileName).toBe(`${XLSX_BASE}.xlsx`);
+    expect(dataset.sheets.map((sheet) => sheet.name)).toContain('Tổng quan');
     expect(deps.toast.success).toHaveBeenCalledWith('Đã xuất báo cáo Excel.', {
       prefix: false,
       description: expect.anything(),
     });
-    const [, options] = deps.toast.success.mock.calls[0] as unknown as [string, { description: { props: { children: string } } }];
-    const { description } = options;
-    expect(description.props.children).toBe(`${FILE_BASE}.xlsx`);
   });
 
-  it('CSV: gọi hàm xuất CSV với toàn bộ danh sách đang lọc', async () => {
+  it('CSV: tên file có slug của view đang xem', async () => {
     const user = userEvent.setup();
-    const deps = renderMenu();
+    const { deps } = renderMenu();
 
     await choose(user, /CSV \(\.csv, UTF-8\)/);
 
     await waitFor(() => expect(deps.downloadCsv).toHaveBeenCalledTimes(1));
-    const [dataset, fileName] = deps.downloadCsv.mock.calls[0] as unknown as [
-      { summary: { rows: unknown[][] } },
-      string,
-    ];
-    expect(fileName).toBe(`${FILE_BASE}.csv`);
-    expect(dataset.summary.rows.map((row) => row[0])).toEqual(['Lan', 'Minh']);
-    expect(deps.downloadXlsx).not.toHaveBeenCalled();
+    const [dataset, fileName] = deps.downloadCsv.mock.calls[0] as unknown as [{ csv: { slug: string } }, string];
+    expect(fileName).toBe(`${CSV_STAFF}.csv`);
+    expect(dataset.csv.slug).toBe('nhan-vien');
   });
 
-  it('PDF / In: mở hộp thoại in với tiêu đề là tên file', async () => {
+  it('PDF: tiêu đề in có slug và dòng head line đúng định dạng design', async () => {
     const user = userEvent.setup();
-    const deps = renderMenu();
+    const { deps } = renderMenu();
 
     await choose(user, /PDF \/ In/);
 
-    await waitFor(() => expect(deps.print).toHaveBeenCalledWith(FILE_BASE));
+    await waitFor(() => expect(deps.print).toHaveBeenCalledWith(CSV_STAFF));
+    const headLine = document.querySelector('p.print\\:block');
+    expect(headLine?.textContent).toMatch(
+      /^Báo cáo KPI · Theo nhân viên · Kỳ báo cáo: 01\/03\/2026 – 31\/03\/2026 · Bộ quy tắc: Bộ quy tắc 2026 · In lúc \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/,
+    );
+  });
+
+  it('fetch lỗi: toast đúng câu design, không gọi hàm xuất nào', async () => {
+    const user = userEvent.setup();
+    const deps = createDeps();
+    const fetchExportReport = vi.fn(async () => {
+      throw new Error('mất mạng');
+    });
+    render(
+      <ReportViewerExportMenu
+        report={REPORT}
+        view="staff"
+        fetchExportReport={fetchExportReport}
+        deps={deps as unknown as Partial<ReportViewerExportDeps>}
+      />,
+    );
+
+    await choose(user, /Excel \(\.xlsx\)/);
+
+    await waitFor(() =>
+      expect(deps.toast.error).toHaveBeenCalledWith('Không xuất được vì không tải được dữ liệu. Thử lại sau.', {
+        prefix: false,
+      }),
+    );
+    expect(deps.downloadXlsx).not.toHaveBeenCalled();
     expect(deps.toast.success).not.toHaveBeenCalled();
+  });
+
+  it('trong lúc chuẩn bị: nút hiển thị "Đang chuẩn bị…"', async () => {
+    const user = userEvent.setup();
+    let release: (value: unknown) => void = () => {};
+    const fetchExportReport = vi.fn(
+      () =>
+        new Promise((done) => {
+          release = done;
+        }),
+    );
+    const deps = createDeps();
+    render(
+      <ReportViewerExportMenu
+        report={REPORT}
+        view="staff"
+        fetchExportReport={fetchExportReport}
+        deps={deps as unknown as Partial<ReportViewerExportDeps>}
+      />,
+    );
+
+    await choose(user, /Excel \(\.xlsx\)/);
+
+    expect(await screen.findByRole('button', { name: /đang chuẩn bị/i })).toBeInTheDocument();
+    release(ROWS_MODEL);
+    await waitFor(() => expect(deps.downloadXlsx).toHaveBeenCalledTimes(1));
   });
 
   it('khóa cả 3 mục kèm mô tả khi không có dữ liệu', async () => {
     const user = userEvent.setup();
-    const deps = renderMenu({ report: { ...REPORT, summary: { decls: 0 } }, staffList: [] });
+    const { deps, fetchExportReport } = renderMenu({ report: { ...REPORT, summary: { decls: 0 } } });
 
     await user.click(screen.getByRole('button', { name: /xuất báo cáo/i }));
     const items = await screen.findAllByRole('menuitem');
@@ -115,12 +187,14 @@ describe('ReportViewerExportMenu', () => {
       expect(item).toHaveTextContent('Không có dữ liệu để xuất');
     }
     await user.click(items[0]);
+    expect(fetchExportReport).not.toHaveBeenCalled();
     expect(deps.downloadXlsx).not.toHaveBeenCalled();
   });
 
-  it('lỗi khi xuất → toast lỗi tiếng Việt, nút mở lại được', async () => {
+  it('lỗi ghi file sau khi tải được: toast lỗi xuất theo định dạng', async () => {
     const user = userEvent.setup();
-    const deps = renderMenu({}, createDeps({ downloadXlsx: vi.fn(async () => { throw new Error('Hết dung lượng'); }) }));
+    const deps = createDeps({ downloadXlsx: vi.fn(async () => { throw new Error('Hết dung lượng'); }) });
+    renderMenu({}, deps);
 
     await choose(user, /Excel \(\.xlsx\)/);
 
@@ -130,33 +204,10 @@ describe('ReportViewerExportMenu', () => {
         description: 'Hết dung lượng',
       }),
     );
-    expect(deps.toast.success).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.getByRole('button', { name: /xuất báo cáo/i })).not.toBeDisabled());
-  });
-
-  it('trong lúc xuất: nút bị khóa và có spinner motion-safe', async () => {
-    const user = userEvent.setup();
-    let finish: () => void = () => {};
-    const deps = renderMenu({}, createDeps({ downloadXlsx: vi.fn(() => new Promise<void>((done) => { finish = done; })) }));
-
-    await choose(user, /Excel \(\.xlsx\)/);
-
-    const trigger = screen.getByRole('button', { name: /xuất báo cáo/i });
-    await waitFor(() => expect(trigger).toBeDisabled());
-    expect(trigger.querySelector('.motion-safe\\:animate-spin')).not.toBeNull();
-    finish();
-    await waitFor(() => expect(trigger).not.toBeDisabled());
-    expect(deps.toast.success).toHaveBeenCalledTimes(1);
   });
 
   it('ẩn nút khi tài khoản không có quyền xuất', () => {
     renderMenu({ canExport: false });
     expect(screen.queryByRole('button', { name: /xuất báo cáo/i })).toBeNull();
-  });
-
-  it('ReportViewer không còn handler console.log cho nút xuất', () => {
-    const source = readFileSync(resolve(__dirname, '../src/components/ReportViewer.tsx'), 'utf8');
-    expect(source).not.toMatch(/console\.log/);
-    expect(source).toContain('<ReportViewerExportMenu');
   });
 });

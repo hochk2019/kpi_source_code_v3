@@ -109,7 +109,7 @@ vi.mock("@/components/reporting/ReportingScopeExplorerPanel.jsx", () => ({
 
 vi.mock("@/components/reporting/ReportViewerExportMenu", () => ({
   ReportViewerExportMenu: (props) => (
-    <div data-testid="export-menu" data-active-staff={props.activeStaff?.key || ""} />
+    <div data-testid="export-menu" data-view={props.view} />
   ),
 }));
 
@@ -577,30 +577,28 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
     expect(screen.getByRole("columnheader", { name: /^Tổ đội/ })).toHaveAttribute("aria-sort", "ascending");
   });
 
-  it("click dòng nhân viên mở modal, wire activeStaff cho export menu và đưa selection lên URL làm deep-link", () => {
+  it("click dòng nhân viên mở modal và đưa selection lên URL làm deep-link", () => {
     renderWithUrl("&view=staff");
     const table = screen.getByRole("table", { name: "Bảng nhân viên" });
     fireEvent.click(within(table).getByText("An").closest("tr"));
 
     const dialog = getStaffDetailDialog();
     expect(within(dialog).getByRole("heading", { name: "An" })).toBeTruthy();
-    expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("staff-an");
+    expect(screen.getByTestId("export-menu").getAttribute("data-view")).toBe("staff");
     expect(decodeURIComponent(window.location.search)).toContain("staff=staff-an");
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(queryStaffDetailDialog()).toBeNull();
-    expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("");
     expect(decodeURIComponent(window.location.search)).not.toContain("staff=staff-an");
   });
 
-  it("selection cũ trong preferences không tự mở modal và không đổi phạm vi activeStaff khi chưa click", () => {
+  it("selection cũ trong preferences không tự mở modal khi chưa click", () => {
     vi.useFakeTimers();
     try {
       window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ selectedStaff: "staff-an" }));
       renderWithUrl("&view=staff");
 
       expect(queryStaffDetailDialog()).toBeNull();
-      expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("");
     } finally {
       vi.clearAllTimers();
       vi.useRealTimers();
@@ -633,7 +631,6 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
 
     fireEvent.change(screen.getByLabelText("Lọc nhanh nhân viên"), { target: { value: "0107654321" } });
     expect(getStaffDetailDialog()).toBeTruthy();
-    expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("staff-an");
   });
 
   it("đổi search làm nhân viên đang chọn bị lọc mất thì modal đóng và export menu quay về tất cả", () => {
@@ -644,7 +641,6 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
 
     fireEvent.change(screen.getByLabelText("Lọc nhanh nhân viên"), { target: { value: "khong-ton-tai" } });
     expect(queryStaffDetailDialog()).toBeNull();
-    expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("");
   });
 
   it("popstate khôi phục q/sort của view staff", () => {

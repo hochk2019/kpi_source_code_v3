@@ -447,7 +447,7 @@ Verify: the test files; `pnpm lint`; `pnpm run typecheck:frontend`.
 Difficulty: high. The cause of the repeated calls is the effect's dependency list: log the
 dependencies that changed between two runs (`[DEBUG-rpu]` prefix, removed before the commit).
 
-### [ ] E2 Header export that mirrors the report (R11.1 to R11.3)
+### [x] E2 Header export that mirrors the report (R11.1 to R11.3)
 
 Files: `reportViewerExportModel.js`, `src/lib/reportExport/clientFileExport.js`,
 `ReportViewerExportMenu.tsx`, `src/print.css`, `ReportViewer.tsx`; tests (rewritten for the new

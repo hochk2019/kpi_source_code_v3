@@ -400,3 +400,89 @@ REQUESTS-AFTER-VIEW-SWITCH: 0  (đổi view teams/staff/companies/overview khôn
 ### Còn treo khi commit E1
 - 1 worker error khi chạy 4 file cùng lúc (60/61 pass) — đang chạy riêng từng file để xác định,
   nghi vấn crash worker do tài nguyên, không phải test đỏ.
+
+E1 commit: 9a820d8 (2026-12-09). Full suite 6779/6780 PASS. Probe: REPORT-VIEW-REQUESTS 1, view-switch 0.
+
+E2 bat dau 2026-12-09 (session tiep theo E1). Trang thai: dang khao sat hien trang. File chinh: reportViewerExportModel.js (169d, shape cu scope/staffList), clientFileExport.js (121d, buildSheet khong preface), ReportViewerExportMenu.tsx (useMemo dataset, chua fetch rows:1). Design 18.1: 9 sheet, dataset moi {range, sheets, csv}, fixture X 8 case. Chua viet gi.
+
+## E2 khao sat xong, chua implement (2026-12-09, handoff cho session moi)
+
+E1 da commit 9a820d8. E2 da khao sat day du — session moi chi can implement theo note nay.
+
+### Hien trang cac file (da doc)
+- `src/components/reporting/reportViewerExportModel.js` (169 dong): shape CU
+  `buildReportExportDataset({report, scope, staffList, teamList, activeStaff, activeTeam, columnVisibility})`
+  -> `{range, summary, detail}`. Helper san co: `toText/toNumber/toValue/buildTable/visibleOptional`,
+  `OPTIONAL_SUMMARY_COLUMNS` (items/licenses/co/coLines/licenseCodes), `OPTIONAL_DETAIL_COLUMNS`,
+  `buildReportExportFileName(range, ext)` -> `bao-cao-kpi-<dd>-<mm>-<yyyy>-...` (can mo rong slug cho CSV),
+  `resolveReportExportBlockReason` (spec: chi check `summary.decls > 0`, bo dataset).
+- `src/lib/reportExport/clientFileExport.js` (121 dong): `buildSheet(xlsx, table)` viet header o row 0,
+  can them tham so preface (ghi preface rows truoc, 1 dong trong, roi header — header "Tong quan" nam o
+  row thu 6 theo test spec); `buildReportWorkbook` dang dung dataset.summary/detail voi ten sheet
+  "Tong hop"/"Chi tiet" — doi thanh lap qua `dataset.sheets` theo thu tu; `downloadReportCsv` dung
+  `dataset.summary` — doi thanh `dataset.csv.table`; `toExcelDateSerial`, `printReport` giu nguyen.
+- `src/components/reporting/ReportViewerExportMenu.tsx`: dataset build bang useMemo luc render.
+  Spec moi: bam nut moi fetch model rows:1 DUNG 1 LAN, hien "Dang chuan bi…", loi thi toast
+  "Khong xuat duoc vi khong tai duoc du lieu. Thu lai sau."; 3 description moi (design 18.1 cuoi).
+  Head line `<p hidden print:block>` doi thanh: "Bao cao KPI · <ten tab> · Ky bao cao: <from> – <to>
+  · Bo quy tac: <ten> · In luc dd/mm/yyyy hh:mm".
+- ReportViewer.tsx dong ~1006-1018: truyen scope/staffList/teamList/activeStaff/activeTeam — phai doi
+  sang view/teamRows/staffRows/companyRows/insights + fetcher rows:1.
+
+### Shape du lieu da xac nhan
+- teamRows (buildTeamRows): `{key,name,members,decls,kpi,adjust,total,share,change,countOnly?}` — share = % diem.
+  Spec sheet "Theo to doi" can them ty trong TO KHAI — chua co ham buildTeamShares, can tu tinh (% decls).
+- staffRows (buildStaffRows + attachRanks + attachTeamAverage): `{key,name,team,teamNames,decls,items,kpi,
+  adjust,total,companies,companyNames,countOnly?,rank,move,vsTeam}`.
+- companyRows (buildCompanyRows): `{key,cong_ty,mst,staff,decls,kpi,isNew}` (isNew true/false/null).
+- trend series entries: `{key,period,decls,kpi,declsPrev,kpiPrev,teams}` (packages/backend-shared/src/reporting/reportingTrend.d.ts).
+- daily entries: can doc them `buildDailyVolume` trong overview/ hoac packages/domain/src/reportDaily.js (chua doc).
+- adjustments.applied entries: chua doc — xem adjustmentsViewModel.js / reportExport server cu.
+- insights: danh sach nhan dinh co text — xem reportInsights build trong Overview (insight objects co field text/copy).
+
+### Spec test (design 18.1) — fixture X
+8 case trong tasks.md/design; sheet order: Tong quan, Nhan dinh, Theo to doi, Theo nhan vien, Theo doanh nghiep,
+Theo ngay, Xu huong 6 thang, To khai, Phieu diem. Sheet khong co rows thi bo (tru sheet dau).
+csv slug: overview/schedule -> tong-quan; teams -> to-doi; staff -> nhan-vien; companies -> doanh-nghiep;
+adjustments -> diem-cong-tru. File CSV: `bao-cao-kpi-<slug>-<from>-<to>.csv`.
+
+### Viec con lai cua E2 (theo thu tu)
+1. Viet lai tests/reportViewerExportModel.test.js theo fixture X (RED truoc).
+2. Viet lai buildReportExportDataset shape moi.
+3. clientFileExport: buildSheet preface + workbook theo sheets + csv.table; tests/reportClientFileExport.test.js.
+4. Menu: fetch rows:1 on click + ReportViewer wiring (teamRows/staffRows/companyRows can build o ReportViewer
+   hoac truyen tu view — de xuat: build lai tu model rows:1 trong menu handler, vi rows:1 fetch moi co staff rows).
+   Luu y: dataset can rows to khai cho sheet "To khai" — chi co trong model rows:1.
+5. print.css (doc src/print.css hien tai) + head line.
+6. Verify browser: xuat xlsx ky 01/11..30/11/2026, doc bang exceljs trong .tmp (xoa sau), PDF tu dark theme.
+7. pnpm lint + typecheck + test:safe:all + commit.
+
+---
+
+## E2 — Header export mirrors report (2026-12, HOAN THANH)
+
+### Slice 1-2 (da xanh, chua commit)
+- tests/reportViewerExportModel.test.js viet lai: 14/14 GREEN — dataset 9 sheets theo design 18.1.
+- src/components/reporting/reportViewerExportModel.js viet lai: buildReportExportDataset(report rows:1, view, teamRows/staffRows/companyRows/insights, columnVisibility, exportedAt) -> { range, sheets[{name, preface?, table}], csv:{slug, table} }; resolveReportExportBlockReason chi kiem summary.decls>0; them formatExportTimestamp (dd/mm/yyyy hh:mm) + buildReportExportRows(model) (pipeline giong view: buildTeamRows/buildStaffRows+attachRanks+attachTeamAverage/buildCompanyRows).
+- src/lib/reportExport/clientFileExport.js viet lai: workbook tieu thu dataset.sheets, buildSheet co preface rows, CSV tu dataset.csv.table; giu typed cells, width/autofilter, BOM/CRLF, CSV-injection, printReport. 10/10 GREEN.
+
+### Slice 3 (menu + wiring, da xanh)
+- tests/ReportViewerExportMenu.test.tsx viet lai 9 test: 9/9 GREEN (mo ta 3 dinh dang dung design, fetch rows:1 dung 1 lan, ten file slug, head-line print, toast loi fetch, "Dang chuan bi…", block khi decls=0, canExport=false an).
+- src/components/reporting/ReportViewerExportMenu.tsx viet lai: props view/columnVisibility/fetchExportReport; bam xuat -> fetch rows:1 -> buildReportExportRows -> dataset -> export; insights build tu report prop (rows-independent); print head line qua flushSync.
+- src/components/ReportViewer.tsx: them useCallback + import fetchReportingViewModel; fetchExportReport = fetchReportingViewModel({from,to,ruleId,rows:true},rules); menu props moi (view=activeView).
+- tests/reportViewer.views.test.jsx: mock menu cap nhat data-view; bo assertions activeStaff lac hau — 37/37 GREEN.
+
+### Slice 4 (print.css)
+- @page margin 12mm -> 10mm; them khoi @media print: redeclare 65 light --ds-* tokens + color-scheme light, an dieu khien tuong tac (tablist/combobox/select-trigger/team-switcher/pagination/input), deep-link in text thuong, thead display table-header-group, break-inside avoid section/overview-block/team-detail, animation/transition none.
+
+### Gates (tat ca xanh tren cay cuoi)
+- typecheck:frontend sach (sau cast buildInsights input as never — module JS type hep).
+- lint 0 loi; don 4+2 bien chet trong ReportViewer (sortedStaffList/sortedTeamList/activeStaff/activeTeam/filtered*) — views test 37/37 sau don.
+- Full suite PASS: 6790/6791 test (1 skip co san), 0 fail.
+- PROBE-E2 ALL PASS 9/9 tren trinh duyet that (.cutover/e2-probe-export.mjs): tai trang 0 request rows=1; bam xuat fetch rows=1 dung 1 lan; workbook 9 sheets dung thu tu design; preface Tong quan; ten file xlsx khong slug, csv co slug nhan-vien; print title co slug; head-line dung format "Bao cao KPI · Theo nhan vien · Ky bao cao: ... · Bo quy tac: Rule v2 · In luc dd/mm/yyyy hh:mm"; html co class kpi-report-printing.
+- Probe can dang nhap admin (menu an voi guest — canExportReports=false) qua POST /api/v4/auth/login + cookie vao context.
+
+### Canh bao context
+- Shell transport an $ + backtick: TUYET DOI khong heredoc noi dung co backtick — viet bang write/edit tool hoac python script.
+- Servers test: UI 4180/API 5001 co the dang chay tu D3.
+- Khi sang E3: doc design 18.2 (server Excel templates) — da co san trong design.md.

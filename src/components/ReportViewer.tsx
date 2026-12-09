@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from '@/lib/i18n.js';
 
 import "../print.css";
@@ -27,6 +27,7 @@ import {
 import useReportViewerActions from "@/components/reporting/useReportViewerActions.js";
 import useReportViewerPreferences from "@/components/reporting/useReportViewerPreferences.js";
 import useReportViewerReadModel from "@/components/reporting/useReportViewerReadModel.js";
+import { fetchReportingViewModel } from "../../packages/api-client/src/reportingClient.js";
 import useReportViewerTemplates from "@/components/reporting/useReportViewerTemplates.js";
 import { SectionSurface } from "@/components/designSystem/shellPrimitives.tsx";
 import { PageLayout } from "@/components/layout/PageLayout";
@@ -615,6 +616,13 @@ export default function ReportViewer({
     schedulesEnabled: currentUser?.username !== 'guest',
   });
 
+  // Menu "Xuất báo cáo" (design 18.1): chỉ tải read model rows:1 khi người dùng bấm xuất —
+  // cùng query (from, to, ruleId) với trang đang xem, khác rows để có đủ dòng tờ khai.
+  const fetchExportReport = useCallback(
+    () => fetchReportingViewModel({ from, to, ruleId: selectedRuleId, rows: true }, rules),
+    [from, to, selectedRuleId, rules],
+  );
+
   // "So với kỳ trước" của bảng tổ và strip chi tiết lấy từ report.previous.teams
   // (đã nhúng trong read model chính — không còn request kỳ trước riêng, design mục 8).
   const previousTeams = useMemo(() => {
@@ -862,22 +870,10 @@ export default function ReportViewer({
 
   const adjustmentsReport = report.adjustments;
 
-  const sortedStaffList = useMemo(() => {
-    return sortStatsCollection(report.staff.list, staffSortKey, (item) => item?.name || "");
-  }, [report.staff.list, staffSortKey]);
-
-  const sortedTeamList = useMemo(() => {
-    return sortStatsCollection(report.teams.list, staffSortKey, (item) => item?.name || "");
-  }, [report.teams.list, staffSortKey]);
-
   const companySummaryAllTeams = useMemo(() => {
     return sortStatsCollection((report.companies as unknown as Record<string, unknown>).groups as Array<{ name?: string }>, staffSortKey, (item) => item?.name || "");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [(report.companies as unknown as Record<string, unknown>).groups, staffSortKey]);
-
-  const filteredStaffList = sortedStaffList;
-
-  const filteredTeamList = sortedTeamList;
 
   const filteredCompanySummaryTeam = companySummaryAllTeams;
 
@@ -889,13 +885,6 @@ export default function ReportViewer({
       setScope("staff");
     }
   }, [activeView, scope, setScope]);
-
-  // activeStaff phải đi cùng panel đang thật sự mở. Không lấy trực tiếp từ
-  // selectedStaff preference để tránh export nhầm một nhân viên cũ sau reload,
-  // khi panel local đã đóng (task 2.8b).
-  const activeStaff = staffDetailPanelKey ? report.staff.byKey.get(staffDetailPanelKey) : null;
-
-  const activeTeam = selectedTeam !== "all" ? report.teams.byKey.get(selectedTeam) : null;
 
   const {
     scheduleDraft,
@@ -1009,12 +998,9 @@ export default function ReportViewer({
             report={report}
             reportLoading={reportLoading}
             reportError={reportError}
-            scope={scope}
-            staffList={filteredStaffList}
-            teamList={filteredTeamList}
-            activeStaff={activeStaff}
-            activeTeam={activeTeam}
+            view={activeView}
             columnVisibility={columnVisibility}
+            fetchExportReport={fetchExportReport}
           />
         </div>
       </div>

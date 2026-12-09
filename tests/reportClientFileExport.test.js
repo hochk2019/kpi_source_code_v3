@@ -3,9 +3,7 @@ import * as XLSX from "xlsx";
 
 import { buildReportExportDataset } from "@/components/reporting/reportViewerExportModel.js";
 import {
-  DETAIL_SHEET_NAME,
   REPORT_PRINT_CLASS,
-  SUMMARY_SHEET_NAME,
   XLSX_MIME,
   buildReportCsv,
   buildReportWorkbook,
@@ -15,6 +13,7 @@ import {
   toExcelDateSerial,
 } from "@/lib/reportExport/clientFileExport.js";
 
+// Dataset tối thiểu qua seam buildReportExportDataset (rows:1 model) — một nhân viên, hai tờ khai.
 const STAFF = {
   key: "lan",
   name: "Lan",
@@ -26,9 +25,20 @@ const STAFF = {
     { date: "2026-03-20", so_tk: "30111111111", isExport: true, kpi: -1.5, cong_ty: "=HYPERLINK(1)" },
   ],
 };
+const REPORT = {
+  range: { from: "2026-03-01", to: "2026-03-31" },
+  rules: { name: "Bộ quy tắc 2026" },
+  summary: { decls: 3, kpi: 5.5, import: 1, export: 2 },
+  staff: { list: [STAFF] },
+  teams: { list: [] },
+};
 const DATASET = buildReportExportDataset({
-  report: { range: { from: "2026-03-01", to: "2026-03-31" } },
-  staffList: [STAFF],
+  report: REPORT,
+  view: "staff",
+  staffRows: [
+    { key: "lan", name: "Lan", team: "Tổ Xanh", teamNames: ["Tổ Xanh"], decls: 2, items: 1234, kpi: 5, adjust: 0.5, total: 5.5, companies: 1, rank: 1, move: null, vsTeam: null },
+  ],
+  exportedAt: "09/12/2026 10:30",
 });
 
 function readBlobBytes(blob) {
@@ -53,91 +63,120 @@ describe("toExcelDateSerial", () => {
 });
 
 describe("buildReportWorkbook", () => {
-  it("tạo sheet Tổng hợp + Chi tiết với tiêu đề tiếng Việt, ô ngày và ô số", () => {
+  it("workbook có các sheet của dataset đúng thứ tự", () => {
     const workbook = roundTrip(buildReportWorkbook(XLSX, DATASET));
-    expect(workbook.SheetNames).toEqual([SUMMARY_SHEET_NAME, DETAIL_SHEET_NAME]);
-
-    const summary = workbook.Sheets[SUMMARY_SHEET_NAME];
-    expect(XLSX.utils.sheet_to_json(summary, { header: 1 })[0].slice(0, 4)).toEqual([
-      "Nhân viên", "Tổ đội", "Tờ khai", "Điểm KPI",
-    ]);
-    expect(summary.C2).toMatchObject({ t: "n", v: 2 });
-    expect(summary.D2).toMatchObject({ t: "n", v: 5.5, w: "5.50" });
-    expect(summary.G2).toMatchObject({ t: "n", v: 1234, w: "1,234" });
-
-    const detail = workbook.Sheets[DETAIL_SHEET_NAME];
-    expect(detail.A1.v).toBe("Ngày");
-    expect(detail.A2).toMatchObject({ t: "n", w: "05/03/2026" });
-    expect(detail.A3.w).toBe("20/03/2026");
-    expect(XLSX.utils.sheet_to_json(detail, { header: 1, raw: false })[2]).toContain("=HYPERLINK(1)");
+    expect(workbook.SheetNames).toEqual(DATASET.sheets.map((sheet) => sheet.name));
+    expect(workbook.SheetNames[0]).toBe("Tổng quan");
+    expect(workbook.SheetNames).toContain("Theo nhân viên");
+    expect(workbook.SheetNames).toContain("Tờ khai");
   });
 
-  it("bỏ sheet Chi tiết khi không có dòng tờ khai", () => {
-    const dataset = buildReportExportDataset({ report: {}, staffList: [{ ...STAFF, rows: [] }] });
-    expect(roundTrip(buildReportWorkbook(XLSX, dataset)).SheetNames).toEqual([SUMMARY_SHEET_NAME]);
+  it('hàng tiêu đề của "Tổng quan" nằm ở hàng thứ sáu (4 preface + 1 trống)', () => {
+    const workbook = roundTrip(buildReportWorkbook(XLSX, DATASET));
+    const overview = workbook.Sheets["Tổng quan"];
+    const rows = XLSX.utils.sheet_to_json(overview, { header: 1, raw: false });
+    expect(rows[0][0]).toBe("Báo cáo KPI");
+    expect(rows[1][0]).toBe("Kỳ báo cáo");
+    expect(rows[2][0]).toBe("Bộ quy tắc");
+    expect(rows[3][0]).toBe("Xuất lúc");
+    // Hàng 6 (index 5) là header của bảng.
+    expect(rows[5].slice(0, 2)).toEqual(["Chỉ tiêu", "Giá trị"]);
+    expect(rows[6][0]).toBe("Tổng tờ khai");
+  });
+
+  it("auto-filter chỉ phủ vùng bảng, không phủ preface", () => {
+    const workbook = roundTrip(buildReportWorkbook(XLSX, DATASET));
+    const overview = workbook.Sheets["Tổng quan"];
+    expect(overview["!autofilter"].ref).toMatch(/^A6:/);
+  });
+
+  it("ô số và ô ngày giữ đúng kiểu trong sheet dữ liệu", () => {
+    const workbook = roundTrip(buildReportWorkbook(XLSX, DATASET));
+    const decls = workbook.Sheets["Tờ khai"];
+    const rows = XLSX.utils.sheet_to_json(decls, { header: 1, raw: false });
+    expect(rows[0][0]).toBe("Ngày");
+    // Sheet không preface: header ở hàng 1, dữ liệu từ hàng 2.
+    expect(decls.A2).toMatchObject({ t: "n", w: "05/03/2026" });
+    expect(rows[2]).toContain("=HYPERLINK(1)");
   });
 });
 
 describe("buildReportCsv", () => {
-  it("có BOM UTF-8, CRLF, thoát dấu phẩy/ngoặc kép và chặn công thức ở ô chữ", () => {
-    const csv = buildReportCsv(DATASET.detail);
-    const lines = csv.slice(1).split("\r\n");
+  it("CSV bắt đầu bằng BOM và header của bảng theo view", () => {
+    const csv = buildReportCsv(DATASET.csv.table);
+    expect(csv.charCodeAt(0)).toBe(0xfeff);
+    const firstLine = csv.slice(1).split("\r\n")[0];
+    // view staff -> bảng "Theo nhân viên" với cột đầu là Hạng.
+    expect(firstLine.startsWith("Hạng,")).toBe(true);
+  });
 
-    expect(csv.startsWith("\uFEFF")).toBe(true);
-    expect(lines[0].startsWith("Ngày,Số tờ khai,Nhân viên,Tổ đội")).toBe(true);
-    expect(lines[1]).toContain('"Công ty ""A"", chi nhánh 1"');
-    expect(lines[1].startsWith("05/03/2026,10234567890,Lan,Tổ Xanh,A11,Nhập")).toBe(true);
-    expect(lines[2]).toContain(",-1.5,");
-    expect(lines[2].endsWith(",'=HYPERLINK(1)")).toBe(true);
-    expect(lines.at(-1)).toBe("");
+  it("escape dấu phẩy, ngoặc kép và chặn CSV injection", () => {
+    const table = {
+      columns: [
+        { header: "Tên", type: "text" },
+        { header: "Ghi chú", type: "text" },
+      ],
+      rows: [
+        ['Công ty "A", chi nhánh 1', "bình thường"],
+        ["=HYPERLINK(1)", "+cmd"],
+      ],
+    };
+    const csv = buildReportCsv(table);
+    expect(csv).toContain('"Công ty ""A"", chi nhánh 1"');
+    expect(csv).toContain("'=HYPERLINK(1)");
+    expect(csv).toContain("'+cmd");
   });
 });
 
-describe("download helpers", () => {
-  it("downloadReportXlsx gửi Blob xlsx đúng tên file", async () => {
+describe("downloadReportCsv", () => {
+  it("tải bảng csv của view đang xem (dataset.csv.table)", async () => {
     const download = vi.fn();
-    await downloadReportXlsx(DATASET, "bao-cao-kpi-01-03-2026-31-03-2026.xlsx", { download });
-
-    const [blob, name] = download.mock.calls[0];
-    expect(name).toBe("bao-cao-kpi-01-03-2026-31-03-2026.xlsx");
-    expect(blob.type).toBe(XLSX_MIME);
-    const workbook = XLSX.read(await readBlobBytes(blob), { type: "array" });
-    expect(workbook.SheetNames).toEqual([SUMMARY_SHEET_NAME, DETAIL_SHEET_NAME]);
-  });
-
-  it("downloadReportCsv xuất bảng Tổng hợp, file bắt đầu bằng BOM EF BB BF", async () => {
-    const download = vi.fn();
-    downloadReportCsv(DATASET, "bao-cao-kpi.csv", { download });
-
-    const [blob, name] = download.mock.calls[0];
-    expect(name).toBe("bao-cao-kpi.csv");
-    expect(blob.type).toBe("text/csv;charset=utf-8");
+    downloadReportCsv(DATASET, "bao-cao-kpi-nhan-vien.csv", { download });
+    expect(download).toHaveBeenCalledTimes(1);
+    const [blob, fileName] = download.mock.calls[0];
+    expect(fileName).toBe("bao-cao-kpi-nhan-vien.csv");
     const bytes = await readBlobBytes(blob);
-    expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
-    expect(new TextDecoder().decode(bytes)).toContain("Nhân viên,Tổ đội,Tờ khai,Điểm KPI");
+    // BOM UTF-8 là 3 byte EF BB BF đầu file (TextDecoder tự loại BOM khi decode nên kiểm byte thô).
+    expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xef, 0xbb, 0xbf]);
+    const text = new TextDecoder("utf-8").decode(bytes);
+    expect(text.split("\r\n")[0].startsWith("Hạng,")).toBe(true);
+  });
+});
+
+describe("downloadReportXlsx", () => {
+  it("ghi workbook nhiều sheet và tải đúng tên file", async () => {
+    const download = vi.fn();
+    await downloadReportXlsx(DATASET, "bao-cao-kpi-test.xlsx", { download });
+    expect(download).toHaveBeenCalledTimes(1);
+    const [blob, fileName] = download.mock.calls[0];
+    expect(fileName).toBe("bao-cao-kpi-test.xlsx");
+    expect(blob.type).toBe(XLSX_MIME);
+    const bytes = await readBlobBytes(blob);
+    const workbook = XLSX.read(bytes, { type: "array" });
+    expect(workbook.SheetNames).toEqual(DATASET.sheets.map((sheet) => sheet.name));
   });
 });
 
 describe("printReport", () => {
-  it("bật class in + tiêu đề tên file trong lúc in, khôi phục sau afterprint", () => {
-    const events = new EventTarget();
-    document.title = "KPI Command";
-    const seen = {};
-    const win = {
-      document,
-      print: vi.fn(() => {
-        seen.printing = document.documentElement.classList.contains(REPORT_PRINT_CLASS);
-        seen.title = document.title;
-      }),
-      addEventListener: events.addEventListener.bind(events),
-      removeEventListener: events.removeEventListener.bind(events),
+  it("bật class in trên <html>, đổi tiêu đề và khôi phục sau afterprint", () => {
+    const listeners = {};
+    const fakeWin = {
+      document: {
+        title: "KPI",
+        documentElement: { classList: { add: vi.fn(), remove: vi.fn() } },
+      },
+      print: vi.fn(),
+      addEventListener: (event, handler) => {
+        listeners[event] = handler;
+      },
+      removeEventListener: vi.fn(),
     };
-
-    printReport("bao-cao-kpi-01-03-2026-31-03-2026", { win });
-    expect(seen).toEqual({ printing: true, title: "bao-cao-kpi-01-03-2026-31-03-2026" });
-
-    events.dispatchEvent(new Event("afterprint"));
-    expect(document.documentElement.classList.contains(REPORT_PRINT_CLASS)).toBe(false);
-    expect(document.title).toBe("KPI Command");
+    printReport("bao-cao-kpi-test", { win: fakeWin });
+    expect(fakeWin.document.documentElement.classList.add).toHaveBeenCalledWith(REPORT_PRINT_CLASS);
+    expect(fakeWin.document.title).toBe("bao-cao-kpi-test");
+    expect(fakeWin.print).toHaveBeenCalledTimes(1);
+    listeners.afterprint();
+    expect(fakeWin.document.documentElement.classList.remove).toHaveBeenCalledWith(REPORT_PRINT_CLASS);
+    expect(fakeWin.document.title).toBe("KPI");
   });
 });

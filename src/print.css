@@ -21,7 +21,7 @@
  */
 @page kpi-report {
   size: A4 landscape;
-  margin: 12mm;
+  margin: 10mm;
 }
 
 @media print {
@@ -68,5 +68,122 @@
 
   html.kpi-report-printing [data-report-print-root] tr {
     break-inside: avoid;
+  }
+}
+
+/* Design 18.1 — ban in PDF/In bam theo tab dang xem: ep theme sang (ke ca khi man hinh
+   dang dark/high-contrast), an moi dieu khien tuong tac, lap tieu de bang qua trang,
+   tranh dut khoi, khong animation. */
+@media print {
+  html.kpi-report-printing {
+    color-scheme: light;
+    --ds-font-sans: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+    --ds-font-size-body: 15px;
+    --ds-font-size-table: 14px;
+    --ds-row-height: 44px;
+    --ds-page-gutter: 24px;
+    --ds-font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --ds-radius-xs: 6px;
+    --ds-radius-sm: 8px;
+    --ds-radius-md: 12px;
+    --ds-radius-lg: 12px;
+    --ds-radius-pill: 999px;
+    --ds-shadow-color: 15 23 42;
+    --ds-shadow-soft: none;
+    --ds-shadow-strong: var(--ds-shadow-lg);
+    --ds-shadow-sm: 0 1px 2px rgb(var(--ds-shadow-color) / 0.04);
+    --ds-shadow-md: 0 4px 8px rgb(var(--ds-shadow-color) / 0.06);
+    --ds-shadow-lg: 0 12px 24px rgb(var(--ds-shadow-color) / 0.08);
+    --ds-duration-press: 120ms;
+    --ds-duration-fast: 150ms;
+    --ds-duration-md: 200ms;
+    --ds-duration-slow: 300ms;
+    --ds-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ds-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ds-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --ds-easing-default: var(--ds-ease-out);
+    --ds-sidebar-width: 76px;
+    --ds-surface-base: #eef2f6;
+    --ds-surface-muted: #e8eef4;
+    --ds-surface-card: #ffffff;
+    --ds-surface-raised: #ffffff;
+    --ds-surface-overlay: #ffffff;
+    --ds-border-subtle: #dbe3ec;
+    --ds-border-strong: #bccad8;
+    --ds-text-primary: #0f2233;
+    --ds-text-secondary: #3c4d5e;
+    --ds-text-muted: #5f6d81;
+    --ds-text-muted-soft: #8a99ab;
+    --ds-text-inverse: #ffffff;
+    --ds-accent: #0b6591;
+    --ds-accent-strong: #0b6591;
+    --ds-accent-soft: #e2f0f7;
+    --ds-accent-muted: #e2f0f7;
+    --ds-accent-ring: #0b6591;
+    --ds-chart-1: #0b6591;
+    --ds-chart-2: #2f9e8f;
+    --ds-chart-3: #c27a00;
+    --ds-chart-4: #7a5ea8;
+    --ds-chart-5: #64748b;
+    --ds-destructive: #b3261e;
+    --ds-success: #1f8a4c;
+    --ds-warning: #c27a00;
+    --ds-info: #0b6591;
+    --ds-success-text: #17703b;
+    --ds-success-soft: #e6f4ea;
+    --ds-warning-text: #9a5b00;
+    --ds-warning-soft: #fdf1dc;
+    --ds-info-soft: #e2f0f7;
+    --ds-destructive-soft: #fbe9e7;
+    --ds-on-accent: #ffffff;
+    --ds-nav-bg: #0f2a43;
+    --ds-nav-text: #b9c9d9;
+    --ds-nav-active-bg: #1c4266;
+    --ds-nav-active-text: #ffffff;
+    --ds-nav-border: #24486b;
+    --ds-brand-gold: #c9961a;
+    background: #ffffff;
+  }
+
+  html.kpi-report-printing body {
+    background: #ffffff;
+  }
+
+  /* Dieu khien tuong tac khong co y nghia tren giay: thanh cong cu tab, bo loc,
+     cong chuyen tuan/thang, chon tuy chon cot, phan trang, chuyen tổ, nut va link "Xem ...". */
+  html.kpi-report-printing [data-report-print-root] [role="tablist"],
+  html.kpi-report-printing [data-report-print-root] [role="combobox"],
+  html.kpi-report-printing [data-report-print-root] [data-slot="select-trigger"],
+  html.kpi-report-printing [data-report-print-root] [data-team-switcher],
+  html.kpi-report-printing [data-report-print-root] nav[aria-label*="trang" i],
+  html.kpi-report-printing [data-report-print-root] input,
+  html.kpi-report-printing [data-report-print-root] [data-print-hidden] {
+    display: none !important;
+  }
+
+  /* Deep-link in thanh text thuong: khong gach chan, khong mau link. */
+  html.kpi-report-printing [data-report-print-root] a {
+    color: inherit !important;
+    text-decoration: none !important;
+    cursor: text;
+  }
+
+  /* Tieu de bang lap lai o dau moi trang; khoi tong quan/chi tiet tổ khong bi cat giua. */
+  html.kpi-report-printing [data-report-print-root] thead {
+    display: table-header-group;
+  }
+
+  html.kpi-report-printing [data-report-print-root] [data-overview-block],
+  html.kpi-report-printing [data-report-print-root] section,
+  html.kpi-report-printing [data-report-print-root] [data-team-detail] {
+    break-inside: avoid;
+  }
+
+  /* Khong animation/transition tren ban in (chart ve tinh ngay trang thai cuoi). */
+  html.kpi-report-printing [data-report-print-root] *,
+  html.kpi-report-printing [data-report-print-root] *::before,
+  html.kpi-report-printing [data-report-print-root] *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
