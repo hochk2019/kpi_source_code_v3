@@ -399,12 +399,14 @@ function buildAdjustmentsSheet(applied) {
     { header: "Ghi chú", type: "text" },
   ];
   const tableRows = rows.map((entry) => [
-    monthLabel(entry?.month ?? entry?.period),
+    // Shape production qua toAdjustments (reportingClient.js): displayDate/date + kpi;
+    // giữ month/period/totalPoints cho caller cũ nếu có.
+    monthLabel(entry?.month ?? entry?.period ?? entry?.displayDate ?? entry?.date),
     firstText(entry?.staffName, entry?.staff_name, entry?.staff, entry?.nhan_vien),
     firstText(entry?.teamName, entry?.team_name, entry?.team),
     firstText(entry?.categoryLabel, entry?.category_label, entry?.label, entry?.category),
     toCellValue(entry?.quantity, "decimal"),
-    toCellValue(entry?.totalPoints ?? entry?.total_points ?? entry?.points, "decimal"),
+    toCellValue(entry?.totalPoints ?? entry?.total_points ?? entry?.points ?? entry?.kpi, "decimal"),
     firstText(entry?.note, entry?.reason),
   ]);
   return { name: "Phiếu điểm", table: buildTable(columns, tableRows) };

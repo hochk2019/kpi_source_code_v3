@@ -133,15 +133,21 @@ describe('File Excel máy chủ theo thiết kế mới (E5)', () => {
     const adjustmentSummary = {
       support: { key: 'support', label: 'Hỗ trợ', order: 1, points: 3, quantity: 2 },
     };
+    // Shape production thật: stats.kpi của read model ĐÃ bao gồm điểm điều chỉnh
+    // (reportingLegacyMath cộng totalPoints vào stats.kpi) — 5 điểm tờ khai + 3 điều chỉnh = 8.
+    const productionStats = { decls: 3, kpi: 8, import: 3, export: 0, items: 3, co: 0, coLines: 0, licenses: 2, licenseCount: 2 };
     const wb = await readWorkbook(
       await generateStaffReport({
-        staff: staffSection({ adjustmentSummary }),
+        staff: staffSection({ adjustmentSummary, stats: productionStats }),
         range: RANGE,
         rules: RULES,
       }),
     );
     const rows = rowsOf(wb.worksheets[0]);
     const metrics = metricMap(rows.slice(rows.findIndex((row) => row[0] === 'Chỉ tiêu') + 1));
+    // Khớp ngữ nghĩa trang (StaffDetailDialog): Điểm KPI thuần = stats.kpi − điều chỉnh = 8 − 3 = 5;
+    // Tổng sau cộng trừ = stats.kpi = 8 — tuyệt đối không cộng điều chỉnh lần nữa (11 là sai).
+    expect(metrics.get('Tổng điểm KPI')).toBe(5);
     expect(metrics.get('Điểm cộng trừ')).toBe(3);
     expect(metrics.get('Tổng điểm sau cộng trừ')).toBe(8);
     expect(metrics.get('Điều chỉnh – Hỗ trợ (2 lượt)')).toBe(3);

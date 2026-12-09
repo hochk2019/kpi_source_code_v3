@@ -318,7 +318,7 @@ function AdjustmentRowsTable({ rows, formatDecimal }) {
                   <td className="px-3 py-1.5">{row.adjustment?.label || "—"}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{row.adjustment?.quantity ?? "—"}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{signedDecimal(formatDecimal, Number(row.kpi) || 0)}</td>
-                  <td className="px-3 py-1.5">{references.join(", ")}</td>
+                  <td className="px-3 py-1.5">{row.adjustment?.note || references.join(", ") || "—"}</td>
                 </tr>
               );
             })}

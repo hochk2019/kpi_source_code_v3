@@ -57,12 +57,15 @@ function fixtureX() {
       totalPoints: 12.5,
       applied: [
         {
-          month: "2026-11",
+          // Shape production thật qua toAdjustments (reportingClient.js):
+          // có date/displayDate/kpi, KHÔNG có month/totalPoints.
+          date: "2026-11-01",
+          displayDate: "2026-11",
           staffName: "Lan",
           teamName: "T3",
-          categoryLabel: "Khai bổ sung",
+          label: "Khai bổ sung",
           quantity: 2,
-          totalPoints: 12.5,
+          kpi: 12.5,
           note: "Khách yêu cầu",
         },
       ],
@@ -164,6 +167,17 @@ describe("buildReportExportDataset", () => {
       "Tờ khai",
       "Phiếu điểm",
     ]);
+  });
+
+  it("case 1b: sheet Phiếu điểm điền đúng Tháng và Điểm từ shape production (date/displayDate/kpi)", () => {
+    const dataset = buildX();
+    const sheet = dataset.sheets.find((item) => item.name === "Phiếu điểm");
+    const rows = sheet.table.rows;
+    expect(rows).toHaveLength(1);
+    expect(rows[0][0]).toBe("11/2026");
+    expect(rows[0][1]).toBe("Lan");
+    expect(rows[0][5]).toBe(12.5);
+    expect(rows[0][6]).toBe("Khách yêu cầu");
   });
 
   it("case 2: không insights và không adjustments thì bỏ sheet Nhận định và Phiếu điểm", () => {

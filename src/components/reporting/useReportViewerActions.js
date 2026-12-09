@@ -172,11 +172,11 @@ export function useReportViewerActions({
       const exporter = await loadReportExporterModule();
       await runner(exporter);
       toast.dismiss(stickyId);
-      toast.success("Xuất báo cáo thành công.");
+      toast.success("Xuất báo cáo thành công.", { prefix: false });
     } catch (err) {
       toast.dismiss(stickyId);
       console.error("Khong the xuat bao cao", err);
-      toast.error(err?.message || "Không thể xuất báo cáo.");
+      toast.error(err?.message || "Không thể xuất báo cáo.", { prefix: false });
     } finally {
       setExporting(false);
     }

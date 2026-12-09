@@ -1187,7 +1187,12 @@ function buildOverviewMetrics(stats, totalsInput, rows, extras = {}) {
 
   const decls = source.decls || 0;
 
-  const totalAfter = Math.round((kpi + adjustPoints) * 100) / 100;
+  // stats.kpi của read model ĐÃ bao gồm điểm điều chỉnh (reportingLegacyMath cộng
+  // totalPoints của phiếu approved vào stats.kpi) — khớp ngữ nghĩa trang báo cáo:
+  // Tổng sau cộng trừ = stats.kpi; Điểm KPI thuần = stats.kpi − điều chỉnh.
+  const totalAfter = Math.round(kpi * 100) / 100;
+
+  const kpiPure = Math.round((kpi - adjustPoints) * 100) / 100;
 
   const average = decls ? Math.round((totalAfter / decls) * 10) / 10 : '—';
 
@@ -1201,7 +1206,7 @@ function buildOverviewMetrics(stats, totalsInput, rows, extras = {}) {
 
     ['Tờ khai xuất', source.export || 0],
 
-    ['Tổng điểm KPI', kpi],
+    ['Tổng điểm KPI', kpiPure],
 
     ['Điểm cộng trừ', adjustPoints],
 
