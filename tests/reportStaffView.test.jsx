@@ -3,8 +3,13 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ReportStaffView } from "@/components/reporting/ReportStaffView.jsx";
+import { fetchReportingDetailRows } from "../packages/api-client/src/reportingClient.js";
 
 vi.unmock("@/components/ui/dialog.tsx");
+
+vi.mock("../packages/api-client/src/reportingClient.js", () => ({
+  fetchReportingDetailRows: vi.fn(),
+}));
 
 function declaration(so_tk, mst, cong_ty, nhan_vien, team, kpi, num_items = 1) {
   return { so_tk, mst, cong_ty, nhan_vien, team, kpi, num_items, date: "2026-11-05" };
@@ -537,6 +542,60 @@ describe("ReportStaffView", () => {
     expect(screen.getByRole("button", { name: "Xuất Excel" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Chỉnh sửa/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Duyệt/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("ReportStaffView — hồi quy 2026-12-09 (Lan báo trên dữ liệu thật)", () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("ô lọc tổ đội chỉ có một mục Chưa gán tổ đội khi read model có cả bucket lẫn nhân viên chưa gán", () => {
+    const unassigned = makeStaffAn({
+      key: "staff-c",
+      name: "Nguyễn Văn C",
+      teamLabel: "Chưa gán tổ đội",
+      teamNames: [],
+    });
+    renderView({
+      staff: [makeStaffBinh(), unassigned],
+      teams: [
+        { key: "team y", name: "Team Y" },
+        { key: "__unassigned_team__", name: "Chưa gán tổ đội" },
+      ],
+    });
+    const select = screen.getByLabelText("Lọc theo tổ đội", { selector: "select" });
+    const labels = within(select).getAllByRole("option").map((option) => option.textContent);
+    expect(labels.filter((label) => label === "Chưa gán tổ đội")).toHaveLength(1);
+  });
+
+  it("dialog tải lười dòng tờ khai khi staff chưa nạp rows (rowsLoaded=false sau E1)", async () => {
+    fetchReportingDetailRows.mockResolvedValue([
+      declaration("TK9", "0101234567", "Công ty An Phát", "Nguyễn Văn An", "Team X", 15, 1),
+      declaration("TK10", "0101234567", "Công ty An Phát", "Nguyễn Văn An", "Team X", 15, 1),
+    ]);
+    const lazyStaff = { ...makeStaffAn(), rows: [], rowsLoaded: false };
+    renderView({ staff: [lazyStaff] });
+
+    fireEvent.click(staffTableRow("Nguyễn Văn An"));
+    const dialog = getStaffDetailDialog();
+
+    expect(fetchReportingDetailRows).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: "staff", key: "staff-an" }),
+    );
+    await waitFor(() => expect(within(dialog).getByRole("tab", { name: /Tờ khai \(2\)/ })).toBeInTheDocument());
+
+    fireEvent.click(within(dialog).getByRole("tab", { name: /Tờ khai \(2\)/ }));
+    expect(within(dialog).getByText("TK9")).toBeInTheDocument();
+    expect(within(dialog).getByText("TK10")).toBeInTheDocument();
+  });
+
+  it("staff đã có sẵn rows trong payload thì không gọi API tải lười", () => {
+    renderView();
+    fireEvent.click(staffTableRow("Nguyễn Văn An"));
+    expect(getStaffDetailDialog()).toBeInTheDocument();
+    expect(fetchReportingDetailRows).not.toHaveBeenCalled();
   });
 });
 

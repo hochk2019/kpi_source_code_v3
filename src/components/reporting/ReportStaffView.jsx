@@ -26,6 +26,7 @@ import {
 import { RankMove } from "@/components/reporting/shared/RankMove.jsx";
 import { StaffDetailDialog } from "@/components/reporting/StaffDetailDialog.jsx";
 import { declarationsHref } from "@/components/reporting/shared/reportLinks.js";
+import { useReportDetailRows } from "@/components/reporting/useReportDetailRows.js";
 
 const DEFAULT_TABLE_PAGE_SIZE = 50;
 const MAX_TABLE_PAGE_SIZE = 500;
@@ -363,11 +364,16 @@ function normalizePanelKey(value) {
 function buildTeamOptions(teams, staff) {
   const options = [];
   const seen = new Set();
+  const seenLabels = new Set();
   const addOption = (value, label) => {
     const key = String(value || "").trim();
     const textLabel = String(label || "").trim();
-    if (!key || !textLabel || seen.has(key)) return;
+    // Khử trùng cả theo nhãn đã chuẩn hóa: bucket "__unassigned_team__" của read model
+    // và teamLabel "Chưa gán tổ đội" của nhân viên chưa gán là một nhóm, không được hiện hai lần.
+    const labelKey = normalizeName(textLabel);
+    if (!key || !textLabel || seen.has(key) || seenLabels.has(labelKey)) return;
     seen.add(key);
+    seenLabels.add(labelKey);
     options.push({ value: key, label: textLabel });
   };
 
@@ -453,6 +459,12 @@ export function ReportStaffView({
 
   const staffPagination = useTablePagination(sortedStaffRows, `staff|${query}|${team}|${show}`);
 
+  // Tải lười dòng tờ khai chi tiết cho dialog (design mục 13). Sau E1 payload nền
+  // không kèm rows (rowsLoaded=false) — nếu không nối hook này thì tab Tờ khai/Phiếu điểm
+  // trong dialog luôn đếm 0 (hồi quy Lan báo 2026-12-09). version = staff identity để
+  // cache xóa khi dữ liệu báo cáo mới về.
+  const detailRowsApi = useReportDetailRows({ from, to, version: staff });
+
   const panelStaffKey = normalizePanelKey(selectedStaffKey);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const searchInputRef = useRef(null);
@@ -485,6 +497,20 @@ export function ReportStaffView({
     const fromLookup = typeof staffByKey?.get === "function" ? staffByKey.get(panelStaffKey) : null;
     return fromLookup || filteredStaff.find(keyMatches) || null;
   }, [panelStaffKey, filteredStaff, staffByKey]);
+
+  // rows của người đang mở: lấy từ cache tải lười khi payload nền không kèm;
+  // đang tải/lỗi thì giữ nguyên rows sẵn có, tab cập nhật ngay khi fetch xong.
+  const dialogStaff = useMemo(() => {
+    if (!panelStaff) return null;
+    const detail = detailRowsApi.getRows("staff", {
+      ...panelStaff,
+      // Trước E1 rows luôn đi kèm view model: coi như đã tải để hook không fetch thật.
+      rowsLoaded: panelStaff.rowsLoaded ?? Array.isArray(panelStaff.rows),
+    });
+    return detail.status === "ready" && Array.isArray(detail.rows)
+      ? { ...panelStaff, rows: detail.rows }
+      : panelStaff;
+  }, [detailRowsApi, panelStaff]);
 
   // Filter/search/team/mode làm nhân viên biến mất khỏi kết quả thì panel không còn
   // ngữ cảnh nữa và phải đóng. Sort không đổi filteredStaff nên không chạy nhánh này.
@@ -688,7 +714,7 @@ export function ReportStaffView({
         >
           {panelStaff ? (
             <StaffDetailDialog
-              staff={panelStaff}
+              staff={dialogStaff}
               rank={panelRow?.rank ?? null}
               move={panelRow?.move ?? null}
               rankedTotal={rankedTotal}
@@ -707,7 +733,7 @@ export function ReportStaffView({
               canExport={canExport}
               exportDisabledReason={exportDisabledReason}
               exporting={exporting}
-              onExport={() => onExportStaffDetail?.(panelStaff)}
+              onExport={() => onExportStaffDetail?.(dialogStaff)}
               onClose={() => selectStaffForPanel(null)}
               formatInt={formatInt}
               formatDecimal={formatDecimal}
