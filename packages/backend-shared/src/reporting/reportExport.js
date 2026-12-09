@@ -11,6 +11,8 @@ import {
 
 import { computeLicenseSnapshot } from '../../../../shared/licenseSummary.js';
 
+import { buildDailySeries, countLicensedDecls } from '../../../../shared/reportDaily.js';
+
 
 
 // In-memory cache for generated report buffers. Reduces latency for repeated
@@ -1197,7 +1199,7 @@ function addDataRows(sheet, startRow, rows) {
 
 
 
-function buildSummaryRows(statsInput, adjustmentTotalsInput) {
+function buildSummaryRows(statsInput, adjustmentTotalsInput, sourceRows) {
 
   const stats = statsInput || {};
 
@@ -1225,11 +1227,13 @@ function buildSummaryRows(statsInput, adjustmentTotalsInput) {
 
     buildSummaryEntry('6', 'Số giấy phép hợp lệ', stats?.licenses || 0),
 
-    buildSummaryEntry('7', 'Tờ khai có C/O', stats?.co || 0),
+    buildSummaryEntry('7', 'Tờ khai có giấy phép', countLicensedDecls(sourceRows)),
 
-    buildSummaryEntry('8', 'Tổng dòng áp C/O', stats?.coLines || 0),
+    buildSummaryEntry('8', 'Tờ khai có C/O', stats?.co || 0),
 
-    buildSummaryEntry('9', 'Mã giấy phép (khác nhau)', licenseCount || 0),
+    buildSummaryEntry('9', 'Tổng dòng áp C/O', stats?.coLines || 0),
+
+    buildSummaryEntry('10', 'Mã giấy phép (khác nhau)', licenseCount || 0),
 
   ];
 
@@ -1241,7 +1245,7 @@ function buildSummaryRows(statsInput, adjustmentTotalsInput) {
 
   const totalsList = toAdjustmentTotalsArray(totals);
 
-  let indexCounter = 10;
+  let indexCounter = 11;
 
   for (const entry of totalsList) {
 
@@ -1272,6 +1276,69 @@ function buildSummaryRows(statsInput, adjustmentTotalsInput) {
 }
 
 
+
+const WEEKDAY_LABELS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+const DAILY_HEADERS = ['STT', 'Ngày', 'Thứ', 'Tờ khai', 'Điểm KPI', '', '', '', ''];
+
+const COUNT_ONLY_NOTE = 'Chỉ đếm số tờ, không tính điểm';
+
+function withCountOnlyNote(subtitles, item) {
+  return item?.countOnly === true ? [...subtitles, COUNT_ONLY_NOTE] : subtitles;
+}
+
+const UNASSIGNED_STAFF_KEY = '__unassigned_staff__';
+
+const UNASSIGNED_TEAM_KEY = '__unassigned_team__';
+
+const GRID_COLUMNS = 13;
+
+const OVERFLOW_COLUMN_WIDTH = 18;
+
+function isRanked(item, unassignedKey) {
+  return item?.countOnly !== true && item?.key !== unassignedKey;
+}
+
+function rankPositions(items, unassignedKey) {
+  let position = 0;
+  return items.map((item) => (isRanked(item, unassignedKey) ? (position += 1) : ''));
+}
+
+function pointShares(items, unassignedKey) {
+  const points = (item) => Number(item.stats?.kpi) || 0;
+  const total = items.filter((item) => isRanked(item, unassignedKey)).reduce((sum, item) => sum + points(item), 0);
+  return items.map((item) => {
+    if (!isRanked(item, unassignedKey)) return '';
+    return total > 0 ? Math.round((points(item) / total) * 1000) / 10 : 0;
+  });
+}
+
+function widenOverflowColumns(sheet, columnCount) {
+  for (let index = GRID_COLUMNS + 1; index <= columnCount; index += 1) {
+    sheet.getColumn(index).width = OVERFLOW_COLUMN_WIDTH;
+  }
+}
+
+function buildDailyRows(rows, range) {
+  return buildDailySeries(rows, range || {})
+    .filter((day) => day.decls > 0)
+    .map((day, idx) => {
+      const [year, month, date] = day.date.split('-').map(Number);
+      const weekday = WEEKDAY_LABELS[new Date(Date.UTC(year, month - 1, date)).getUTCDay()];
+      return [idx + 1, `${String(date).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`, weekday, day.decls, day.kpi, '', '', '', ''];
+    });
+}
+
+function addDailySection(sheet, startRow, rows, range) {
+  const dailyRows = buildDailyRows(rows, range);
+  if (!dailyRows.length) return { nextRow: startRow, detailNumber: 3 };
+  let currentRow = startRow;
+  addSectionTitle(sheet, currentRow, '3. Theo ngày trong kỳ');
+  currentRow += 1;
+  addTableHeader(sheet, currentRow, DAILY_HEADERS);
+  currentRow = addDataRows(sheet, currentRow + 1, dailyRows);
+  return { nextRow: currentRow + 1, detailNumber: 4 };
+}
 
 function buildCompanyRows(rows, options = {}) {
 
@@ -1513,7 +1580,7 @@ export async function generateStaffReport(payload = {}, options = {}) {
 
   const workbook = new ExcelJS.Workbook();
 
-  const sheet = workbook.addWorksheet('Nhan vien');
+  const sheet = workbook.addWorksheet('Nhân viên');
 
   configureSheet(sheet);
 
@@ -1533,7 +1600,7 @@ export async function generateStaffReport(payload = {}, options = {}) {
 
   ];
 
-  const nextRow = applyHeader(sheet, 'BÁO CÁO KPI – NHÂN VIÊN', subtitles);
+  const nextRow = applyHeader(sheet, 'BÁO CÁO KPI – NHÂN VIÊN', withCountOnlyNote(subtitles, staffData));
 
 
 
@@ -1545,7 +1612,7 @@ export async function generateStaffReport(payload = {}, options = {}) {
 
   addTableHeader(sheet, currentRow, ['STT', 'Chỉ tiêu', 'Giá trị', 'Số lượt', '', '', '', '', '']);
 
-  currentRow = addDataRows(sheet, currentRow + 1, buildSummaryRows(staffData.stats, staffData.adjustmentSummary));
+  currentRow = addDataRows(sheet, currentRow + 1, buildSummaryRows(staffData.stats, staffData.adjustmentSummary, staffData.rows));
 
 
 
@@ -1589,7 +1656,11 @@ export async function generateStaffReport(payload = {}, options = {}) {
 
   currentRow += 1;
 
-  addSectionTitle(sheet, currentRow, '3. Báo cáo chi tiết theo Tờ khai');
+  const daily = addDailySection(sheet, currentRow, staffData.rows, range);
+
+  currentRow = daily.nextRow;
+
+  addSectionTitle(sheet, currentRow, `${daily.detailNumber}. Báo cáo chi tiết theo Tờ khai`);
 
   currentRow += 1;
 
@@ -1645,7 +1716,7 @@ export async function generateTeamReport(payload = {}, options = {}) {
 
   const workbook = new ExcelJS.Workbook();
 
-  const sheet = workbook.addWorksheet('To doi');
+  const sheet = workbook.addWorksheet('Tổ đội');
 
   configureSheet(sheet);
 
@@ -1665,7 +1736,7 @@ export async function generateTeamReport(payload = {}, options = {}) {
 
   ];
 
-  const nextRow = applyHeader(sheet, 'BÁO CÁO KPI – TỔ ĐỘI', subtitles);
+  const nextRow = applyHeader(sheet, 'BÁO CÁO KPI – TỔ ĐỘI', withCountOnlyNote(subtitles, teamData));
 
 
 
@@ -1683,7 +1754,7 @@ export async function generateTeamReport(payload = {}, options = {}) {
 
     currentRow + 1,
 
-    buildSummaryRows(teamData.stats, teamData.adjustmentSummary),
+    buildSummaryRows(teamData.stats, teamData.adjustmentSummary, teamData.rows),
 
   );
 
@@ -1729,7 +1800,11 @@ export async function generateTeamReport(payload = {}, options = {}) {
 
   currentRow += 1;
 
-  addSectionTitle(sheet, currentRow, '3. Báo cáo chi tiết theo Tờ khai');
+  const daily = addDailySection(sheet, currentRow, teamData.rows, range);
+
+  currentRow = daily.nextRow;
+
+  addSectionTitle(sheet, currentRow, `${daily.detailNumber}. Báo cáo chi tiết theo Tờ khai`);
 
   currentRow += 1;
 
@@ -1797,7 +1872,7 @@ export async function generateAllStaffReport(payload = {}, options = {}) {
 
   const workbook = new ExcelJS.Workbook();
 
-  const sheet = workbook.addWorksheet('Tong hop NV');
+  const sheet = workbook.addWorksheet('Tổng hợp nhân viên');
 
   configureSheet(sheet);
 
@@ -1825,7 +1900,15 @@ export async function generateAllStaffReport(payload = {}, options = {}) {
 
   addTableHeader(sheet, currentRow, ['STT', 'Chỉ tiêu', 'Giá trị', 'Số lượt', '', '', '', '', '']);
 
-  currentRow = addDataRows(sheet, currentRow + 1, buildSummaryRows(summaryStats, summaryStats.adjustmentTotals));
+  currentRow = addDataRows(
+    sheet,
+    currentRow + 1,
+    buildSummaryRows(
+      summaryStats,
+      summaryStats.adjustmentTotals,
+      normalizedStaffList.flatMap((item) => item.rows || []),
+    ),
+  );
 
 
 
@@ -1838,6 +1921,8 @@ export async function generateAllStaffReport(payload = {}, options = {}) {
   const staffHeaders = [
 
     'STT',
+
+    'Hạng',
 
     'Nhân viên',
 
@@ -1861,7 +1946,7 @@ export async function generateAllStaffReport(payload = {}, options = {}) {
 
   if (columnVisibility.licenses) {
 
-    staffHeaders.push('Số GP');
+    staffHeaders.push('Số GP', 'Tờ khai có giấy phép');
 
   }
 
@@ -1883,13 +1968,21 @@ export async function generateAllStaffReport(payload = {}, options = {}) {
 
   }
 
+  staffHeaders.push('Ghi chú');
+
   addTableHeader(sheet, currentRow, staffHeaders);
+
+  widenOverflowColumns(sheet, staffHeaders.length);
+
+  const staffRanks = rankPositions(normalizedStaffList, UNASSIGNED_STAFF_KEY);
 
   const staffRows = normalizedStaffList.map((item, idx) => {
 
     const row = [
 
       idx + 1,
+
+      staffRanks[idx],
 
       item.name,
 
@@ -1913,7 +2006,7 @@ export async function generateAllStaffReport(payload = {}, options = {}) {
 
     if (columnVisibility.licenses) {
 
-      row.push(item.stats?.licenses || 0);
+      row.push(item.stats?.licenses || 0, countLicensedDecls(item.rows));
 
     }
 
@@ -1935,15 +2028,19 @@ export async function generateAllStaffReport(payload = {}, options = {}) {
 
     }
 
+    row.push(item.countOnly === true ? COUNT_ONLY_NOTE : '');
+
     return row;
 
   });
+
+  const staffNameColumn = staffHeaders.indexOf('Nhân viên');
 
   const staffData = staffRows.length
 
     ? staffRows
 
-    : [staffHeaders.map((_, index) => (index === 1 ? 'Không có dữ liệu' : ''))];
+    : [staffHeaders.map((_, index) => (index === staffNameColumn ? 'Không có dữ liệu' : ''))];
 
   currentRow = addDataRows(sheet, currentRow + 1, staffData);
 
@@ -2015,7 +2112,7 @@ export async function generateAllTeamReport(payload = {}, options = {}) {
 
   const workbook = new ExcelJS.Workbook();
 
-  const sheet = workbook.addWorksheet('Tong hop to doi');
+  const sheet = workbook.addWorksheet('Tổng hợp tổ đội');
 
   configureSheet(sheet);
 
@@ -2043,7 +2140,15 @@ export async function generateAllTeamReport(payload = {}, options = {}) {
 
   addTableHeader(sheet, currentRow, ['STT', 'Chỉ tiêu', 'Giá trị', 'Số lượt', '', '', '', '', '']);
 
-  currentRow = addDataRows(sheet, currentRow + 1, buildSummaryRows(summaryStats, summaryStats.adjustmentTotals));
+  currentRow = addDataRows(
+    sheet,
+    currentRow + 1,
+    buildSummaryRows(
+      summaryStats,
+      summaryStats.adjustmentTotals,
+      normalizedTeamList.flatMap((item) => item.rows || []),
+    ),
+  );
 
 
 
@@ -2065,6 +2170,8 @@ export async function generateAllTeamReport(payload = {}, options = {}) {
 
     'Điểm KPI',
 
+    'Tỷ trọng điểm (%)',
+
     'Nhập',
 
     'Xuất',
@@ -2079,7 +2186,7 @@ export async function generateAllTeamReport(payload = {}, options = {}) {
 
   if (columnVisibility.licenses) {
 
-    teamHeaders.push('Số GP');
+    teamHeaders.push('Số GP', 'Tờ khai có giấy phép');
 
   }
 
@@ -2101,7 +2208,13 @@ export async function generateAllTeamReport(payload = {}, options = {}) {
 
   }
 
+  teamHeaders.push('Ghi chú');
+
   addTableHeader(sheet, currentRow, teamHeaders);
+
+  widenOverflowColumns(sheet, teamHeaders.length);
+
+  const teamShares = pointShares(normalizedTeamList, UNASSIGNED_TEAM_KEY);
 
   const teamRows = normalizedTeamList.map((item, idx) => {
 
@@ -2117,6 +2230,8 @@ export async function generateAllTeamReport(payload = {}, options = {}) {
 
       item.stats?.kpi || 0,
 
+      teamShares[idx],
+
       item.stats?.import || 0,
 
       item.stats?.export || 0,
@@ -2131,7 +2246,7 @@ export async function generateAllTeamReport(payload = {}, options = {}) {
 
     if (columnVisibility.licenses) {
 
-      row.push(item.stats?.licenses || 0);
+      row.push(item.stats?.licenses || 0, countLicensedDecls(item.rows));
 
     }
 
@@ -2152,6 +2267,8 @@ export async function generateAllTeamReport(payload = {}, options = {}) {
       row.push((item.stats?.licenseCodes || []).join(', ') || '—');
 
     }
+
+    row.push(item.countOnly === true ? COUNT_ONLY_NOTE : '');
 
     return row;
 

@@ -486,3 +486,52 @@ adjustments -> diem-cong-tru. File CSV: `bao-cao-kpi-<slug>-<from>-<to>.csv`.
 - Shell transport an $ + backtick: TUYET DOI khong heredoc noi dung co backtick — viet bang write/edit tool hoac python script.
 - Servers test: UI 4180/API 5001 co the dang chay tu D3.
 - Khi sang E3: doc design 18.2 (server Excel templates) — da co san trong design.md.
+
+
+## E3 — Server Excel files in step with the page (2026-12, dang chay, bead cng-ixip)
+
+Callers truoc khi sua: buildSummaryRows va 4 generator chi duoc dung trong reportExport.js (+ reportExport.d.ts khong doi chu ky). Khong test nao ngoai file nay phu thuoc ten sheet cu.
+
+Phat hien khi khao sat: tests/reportExport.test.js la test CLIENT (jsdom), khong co test nao goi generator server. Quyet dinh: viet file moi tests/server-v4/reportExportTemplates.test.js (node env, doc workbook bang exceljs, 11 test) thay vi nhet vao file client. Ghi lai la lech nhe so voi spec.
+
+Da lam (test truoc, RED 9/11 fail dung ly do, sau do GREEN 11/11):
+- Hang 1: ten sheet "Nhan vien", "To doi", "Tong hop nhan vien", "Tong hop to doi" (co dau).
+- Hang 2: buildSummaryRows co tham so cuoi sourceRows; dong "Tu khai co giay phep" (countLicensedDecls) ngay sau "So giay phep hop le"; STT cac dong sau tang 1 (C/O=8, coLines=9, ma GP=10, dieu chinh tu 11).
+- Hang 3: addDailySection — muc "3. Theo ngay trong ky" (STT, Ngay dd/mm/yyyy, Thu, To khai, Diem KPI) chi ngay co to khai; muc chi tiet thanh "4." khi co muc theo ngay, giu "3." khi khong co ky hoac khong ngay nao co to khai.
+- Hang 4: allStaff co cot "Hang" sau STT (vi tri trong nhung nguoi khong countOnly, theo thu tu file) va "To khai co giay phep" sau "So GP".
+- Hang 5: allTeam co cot "Ty trong diem (%)" sau "Diem KPI" (1 chu so thap phan) va "To khai co giay phep".
+- Hang 6: 2 file don them dong phu de "Chi dem so to, khong tinh diem"; 2 file tong hop them cot cuoi "Ghi chu".
+
+Quyet dinh ky thuat (ghi vao bao cao):
+- Luoi configureSheet (13 cot A..M) KHONG doi. Bang cong ty cua allTeam da san 14 cot truoc E3 nen tran luoi vi ban da co tien le. Cac bang moi toi 14-15 cot: chi dat do rong 18 cho cot N, O bang widenOverflowColumns trong generator (khong dung configureSheet, khong doi vung gop A:M).
+- Hang va Ty trong loai ca "chua gan" (key __unassigned_staff__/__unassigned_team__) khoi xep hang/mau so, khop reportingViewExtras (trang cung loai). Spec chi noi countOnly.
+- Cot Ghi chu luon co o 2 file tong hop (bo cuc on dinh), cot "To khai co giay phep" chi co khi cot Số GP dang hien.
+- Dong "Khong co du lieu" cua bang nhan vien doi vi tri sang cot Nhan vien (index 2) vi them cot Hang.
+
+### E3 bang chung buoc 3 (POST /api/v4/reporting/exports tren test stack, ky 01/11..30/11/2026, doc lai bang exceljs)
+
+Luu y ha tang: test stack truoc do KHONG co KPI_EXPORT_SIGNATURE_SECRET nen xuat Excel tra 500 "Watermark signing secret not configured". Da them secret ngau nhien dung mot lan vao .cutover/start-api.ps1 (gitignored). POST /exports can header x-csrf-token (cookie kpi_csrf cua login).
+
+```
+VIEW status 200 staffItems 24 staffKey vu đuc thang
+--- Tổng hợp nhân viên (allStaff) bytes=21874 file=attachment; filename="bao-cao-kpi-nhan-vien-tong-hop.xlsx"; filename*=UTF-8''bao-cao-kpi-nhan-vien-tong-hop.xlsx
+sheet: Tổng hợp nhân viên sheets: Tổng hợp nhân viên | ChungThuc
+licensed row: ["7","Tờ khai có giấy phép",10,""]
+subtitle count-only: false
+sections: 1. Tổng quan KPI || 2. Thống kê theo Nhân viên || 3. Tổng hợp theo Công ty
+table2 header: ["STT","Hạng","Nhân viên","Tổ đội","Tờ khai","Điểm KPI","Nhập","Xuất","Mục hàng","Số GP","Tờ khai có giấy phép","Tờ khai C/O","Dòng C/O","Mã giấy phép","Ghi chú"]
+table2 first row: [1,1,"Vũ Đức Thắng","Tổ 3",52,188.9,36,16,906,3,3,5,88,"KZ01, CZ05",""]
+--- Tổng hợp tổ đội (allTeam) bytes=21334 file=attachment; filename="bao-cao-kpi-to-doi-tong-hop.xlsx"; filename*=UTF-8''bao-cao-kpi-to-doi-tong-hop.xlsx
+sheet: Tổng hợp tổ đội sheets: Tổng hợp tổ đội | ChungThuc
+licensed row: ["7","Tờ khai có giấy phép",10,""]
+subtitle count-only: false
+sections: 1. Tổng quan KPI || 2. Thống kê theo Tổ đội || 3. Tổng hợp theo Công ty
+table2 header: ["STT","Tổ đội","Thành viên","Tờ khai","Điểm KPI","Tỷ trọng điểm (%)","Nhập","Xuất","Mục hàng","Số GP","Tờ khai có giấy phép","Tờ khai C/O","Dòng C/O","Mã giấy phép","Ghi chú"]
+table2 first row: [1,"Tổ 3","Vũ Đức Thắng, Đỗ Thị Lan, Dương Hoàng Huy, Nguyễn Phương Thảo, Nguyễn Thế Linh, Nguyễn Thị Thanh, Nguyễn Văn Học",82,305.2,39.9,40,42,1512,3,3,5,88,"KZ01, CZ05",""]
+--- Một nhân viên (staff) bytes=16113 file=attachment; filename="bao-cao-kpi-nhan-vien-vu-uc-thang.xlsx"; filename*=UTF-8''bao-cao-kpi-nhan-vien-vu-uc-thang.xlsx
+sheet: Nhân viên sheets: Nhân viên | ChungThuc
+licensed row: ["7","Tờ khai có giấy phép",3,""]
+subtitle count-only: false
+sections: 1. Báo cáo tổng quát || 2. Báo cáo tổng hợp theo Công ty || 3. Theo ngày trong kỳ || 4. Báo cáo chi tiết theo Tờ khai
+daily first row: [1,"18/11/2026","Thứ Tư",10,14.3]
+```

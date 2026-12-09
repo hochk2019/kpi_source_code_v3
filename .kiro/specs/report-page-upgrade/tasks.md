@@ -475,7 +475,7 @@ Done when: tests green; step 5 done.
 Verify: the three test files; `pnpm lint`; `pnpm run typecheck:frontend`.
 Difficulty: medium. The dataset function is pure: the time of export is a parameter.
 
-### [ ] E3 Server Excel files in step with the page (R11.4, R11.5)
+### [x] E3 Server Excel files in step with the page (R11.4, R11.5)
 
 Files: `packages/backend-shared/src/reporting/reportExport.js`; tests `tests/reportExport.test.js`
 and, only where they assert a sheet name or a section title, `tests/reportExportPayloads.test.js`,

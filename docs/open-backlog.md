@@ -300,6 +300,8 @@ Source set: `docs/ux-improvement-backlog.md`
 
 ### Reporting And Automation
 
+- `cng-54iw` (P3, bug, OPEN, phat hien luc nghiem thu E3 ngay 2026-12-09) - Ten file Excel xuat tu may chu mat chu đ/Đ tieng Viet: slugify() trong packages/backend-shared/src/reporting/reportExport.js bo ky tu đ nen "Vũ Đức Thắng" thanh bao-cao-kpi-nhan-vien-vu-uc-thang.xlsx. Spec E3 cam doi ten file nen chua sua; sua bang cach doi đ→d, Đ→d truoc buoc NFD, kem test, o mot slice rieng.
+
 ### Reliability, QA, And Accessibility
 
 - No open child tasks currently tracked in BD for epic `cng-7z0` (epic closed).
