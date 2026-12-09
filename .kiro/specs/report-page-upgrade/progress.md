@@ -598,3 +598,40 @@ Probe tren test stack du lieu that, ky 11/2026:
 - PASS tab-to-khai-co-du-lieu: 20 dong hien thi (phan trang 20/trang).
 - Lint 0 loi, typecheck frontend sach. Fix thuan frontend (1 file + test).
 - CON LAI: commit -> bao Lan -> E4 (session moi).
+
+## E5 THIET KE LAI TEMPLATE EXCEL (Lan duyet phuong an B, 15h40 09/12/2026)
+- Lan hoi template Excel export da redesign chua sau E3 -> CHUA (spec D16 bat giu bo cuc cu). Lan chon PHUONG AN B: 1 sheet 1 noi dung, sheet Tong quan gon, bang phang 1 header row + freeze + AutoFilter + kieu so chuan, in vua kho.
+- Pham vi: 4 file server (staff/team/allStaff/allTeam) trong reportExport.js + lich gui tu dong di qua cung builder. Sheet ChungThuc watermark GIUY NGUYEN. Ten file KHONG doi.
+- Quy trinh: (1) dung file mau that bang script rieng (exceljs + du lieu test stack) cho Lan duyet; (2) sau khi duyet -> TDD viet lai builder trong reportExport.js o session moi.
+- Bead + test hien co: tests/server-v4/reportExportTemplates.test.js (12 test mo ta cau truc cu, se viet lai).
+- CON LAI: tao bead, doc test file de biet chinh xac cot/sections, viet script prototype, xuat 2 file mau (allStaff + staff), bao Lan mo xem.
+
+## E5 implementation (session tiep)
+- Test viet truoc: tests/server-v4/reportExportTemplates.test.js viet lai theo thiet ke moi — RED 10/11 fail dung ly do.
+- Implement xong trong reportExport.js: helper moi writeOverviewSheet/writeTableSheet/buildOverviewMetrics + 4 generator viet lai; xoa code chet (configureSheet, applyHeader, addSectionTitle, addTableHeader, addDataRows, addDailySection, buildSummaryRows, buildSummaryEntry, withCountOnlyNote, widenOverflowColumns, formatAdjustmentPoints/Quantity).
+- LOI SCRIPT da sua: span replacement nuot mat REPORT_GENERATORS — khoi phuc lai, watermark test xanh.
+- Verify: reportExportTemplates 11/11 PASS; reportingExportRoutes+Runtime+Service+reportExport 15/15 PASS; server.reportWatermark 3/3 PASS; eslint file sach.
+- Backup file goc: .tmp/reportExport.backup.tmp.js (xoa truoc commit).
+- CON LAI: typecheck, build server, xuat that tu test stack doi chieu mau, full suite, commit.
+## E5 probe that ALL PASS 25/25 + fix Hang trong ky (18h50 09/12/2026)
+- Probe xuat that qua endpoint production POST /api/v4/reporting/exports (payload nhe dung nhu client),
+  ky 11/2026 du lieu that, ca 4 loai file: allStaff/staff/allTeam/team.
+- Ket qua chinh: sheets dung thu tu ["Tổng quan",...], khong tron o, freeze+AutoFilter, ChungThuc nguyen ven,
+  filename giu nguyen. So lieu khop trang bao cao: 369 to khai, 7 nhan vien active, Vu Duc Thang 52 to khai /
+  189.9 diem sau cong tru / 19 doanh nghiep phuc vu.
+- LOI THAT probe bat duoc (unit test bo sot): "Hạng trong kỳ" vang mat trong file nhan vien vi generator chi
+  nhan 1 nhan vien, khong the tu xep hang. FIX: reportExportPayloads truyen them staffList (in-memory) vao
+  exportPayload kind=staff; generateStaffReport tinh rank bang rankPositions khi co staffList. countOnly/chua-gan
+  khong xep hang (dung trang bao cao). Test RED truoc (1 fail dung ly do) -> GREEN 14/14.
+- Ket qua sau fix: Hang trong ky "1 / 22" cho Vu Duc Thang — PASS.
+- Hieu dung 2 diem probe tuong chung mau thuan: (1) sheet Tờ khai co them dong dieu chinh "Điểm bổ sung" — hanh vi
+  ke thua template cu (rows tu read model), giu nguyen; (2) sheet Công ty allStaff la grain cong-ty x nhan-vien
+  (128 dong / 96 ten distinct), chi tieu "Số doanh nghiệp"=94 dem theo to khai — nhat quan, khong loi.
+- CON LAI: full suite dang chay -> commit -> bao Lan -> E4 (session moi).
+## E5 full suite lan 1 bat hoi quy hop dong — da sua, cho suite lan 2 (19h05)
+- Suite lan 1: server 2278/2278 PASS, frontend cac lo PASS, nhung FAIL 1 file tests/reportExportPayloads.test.js —
+  test deep-equal hop dong exportPayload kind=staff. Day la hoi quy CO CHU DINH: them staffList vao exportPayload.
+- Da cap nhat ky vong test them staffList: [staffItem] -> 2/2 PASS. Suite lan 2 dang chay (shell e5suite2,
+  log .tmp/e5-fullsuite2.tmp.log).
+- BAI HOC: khi doi shape exportPayload phai cap nhat tests/reportExportPayloads.test.js cung luot — test nay deep-equal
+  toan bo payload nen bat moi truong them moi.

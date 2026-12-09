@@ -40,6 +40,7 @@ export function buildCompactReportExportPayload(kind, payload = {}, sourceSnapsh
     return {
       exportPayload: {
         staff,
+        staffList: staffItems,
         range,
         rules,
         columns,

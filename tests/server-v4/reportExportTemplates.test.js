@@ -37,219 +37,200 @@ function staffSection(overrides = {}) {
     name: 'An',
     teamLabel: 'To 1',
     rows: STAFF_ROWS,
-    stats: { decls: 3, kpi: 5, import: 3, export: 0, items: 3, co: 0, coLines: 0 },
+    stats: { decls: 3, kpi: 5, import: 3, export: 0, items: 3, co: 0, coLines: 0, licenses: 2, licenseCount: 2 },
     ...overrides,
   };
 }
 
-async function readSheet(result) {
+async function readWorkbook(result) {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(result.buffer);
-  const sheet = workbook.worksheets[0];
+  return workbook;
+}
+
+function rowsOf(sheet) {
   const rows = [];
   sheet.eachRow({ includeEmpty: false }, (row) => {
     rows.push(row.values.slice(1).map((value) => (value === null || value === undefined ? '' : value)));
   });
-  return { name: sheet.name, rows };
+  return rows;
 }
 
-function titles(rows) {
-  return rows.map((row) => row[0]).filter((text) => typeof text === 'string' && /^\d\. /.test(text));
+function mergeCount(sheet) {
+  return Object.keys(sheet._merges || {}).length;
 }
 
-function tableAfter(rows, titlePrefix) {
-  const start = rows.findIndex((row) => typeof row[0] === 'string' && row[0].startsWith(titlePrefix));
-  const header = rows[start + 1];
-  const body = [];
-  for (let i = start + 2; i < rows.length; i += 1) {
-    if (typeof rows[i][0] === 'string' && /^\d\. /.test(rows[i][0])) break;
-    body.push(rows[i]);
-  }
-  return { header, body };
+function metricMap(rows) {
+  const map = new Map();
+  rows.forEach((row) => {
+    if (typeof row[0] === 'string' && row[0] && row.length > 1 && row[1] !== '') {
+      map.set(row[0], row[1]);
+    }
+  });
+  return map;
 }
 
-describe('Excel máy chủ bám theo trang báo cáo (E3)', () => {
-  it('bốn file dùng tên trang tính có dấu', async () => {
-    const staff = await readSheet(await generateStaffReport({ staff: staffSection(), range: RANGE, rules: RULES }));
-    const team = await readSheet(
-      await generateTeamReport({ team: staffSection({ name: 'To 1', memberNames: ['An'] }), range: RANGE, rules: RULES }),
+describe('File Excel máy chủ theo thiết kế mới (E5)', () => {
+  it('file nhân viên có 4 trang tính đúng thứ tự, không ô trộn', async () => {
+    const wb = await readWorkbook(await generateStaffReport({ staff: staffSection(), range: RANGE, rules: RULES }));
+    expect(wb.worksheets.map((sheet) => sheet.name)).toEqual(['Tổng quan', 'Theo ngày', 'Công ty', 'Tờ khai']);
+    wb.worksheets.forEach((sheet) => {
+      expect(mergeCount(sheet)).toBe(0);
+    });
+  });
+
+  it('file nhân viên có dòng Hạng trong kỳ khi payload kèm staffList', async () => {
+    const binh = staffSection({ key: 'binh', name: 'Bình' });
+    const an = staffSection();
+    const chi = staffSection({ key: 'chi', name: 'Chi', countOnly: true });
+    const unassigned = staffSection({ key: '__unassigned_staff__', name: 'Chưa gán' });
+    const staffList = [binh, an, chi, unassigned];
+    const wb = await readWorkbook(await generateStaffReport({ staff: an, staffList, range: RANGE, rules: RULES }));
+    const metrics = metricMap(rowsOf(wb.worksheets[0]));
+    expect(metrics.get('Hạng trong kỳ')).toBe('2 / 2');
+  });
+
+  it('nhân viên chỉ đếm số tờ không có dòng Hạng trong kỳ', async () => {
+    const chi = staffSection({ key: 'chi', name: 'Chi', countOnly: true });
+    const an = staffSection();
+    const wb = await readWorkbook(await generateStaffReport({ staff: chi, staffList: [an, chi], range: RANGE, rules: RULES }));
+    const metrics = metricMap(rowsOf(wb.worksheets[0]));
+    expect(metrics.has('Hạng trong kỳ')).toBe(false);
+  });
+
+  it('không có staffList thì không có dòng Hạng trong kỳ', async () => {
+    const wb = await readWorkbook(await generateStaffReport({ staff: staffSection(), range: RANGE, rules: RULES }));
+    const metrics = metricMap(rowsOf(wb.worksheets[0]));
+    expect(metrics.has('Hạng trong kỳ')).toBe(false);
+  });
+
+  it('trang Tổng quan có tiêu đề, dòng thông tin và đủ chỉ tiêu hai cột', async () => {
+    const wb = await readWorkbook(await generateStaffReport({ staff: staffSection(), range: RANGE, rules: RULES }));
+    const rows = rowsOf(wb.worksheets[0]);
+    expect(rows[0][0]).toBe('BÁO CÁO KPI – NHÂN VIÊN');
+    const labels = rows.map((row) => row[0]);
+    expect(labels).toContain('Nhân viên');
+    expect(labels).toContain('Tổ đội');
+    expect(labels).toContain('Chỉ tiêu');
+    const metrics = metricMap(rows.slice(rows.findIndex((row) => row[0] === 'Chỉ tiêu') + 1));
+    expect(metrics.get('Tổng số tờ khai')).toBe(3);
+    expect(metrics.get('Tờ khai nhập')).toBe(3);
+    expect(metrics.get('Tờ khai xuất')).toBe(0);
+    expect(metrics.get('Tổng điểm KPI')).toBe(5);
+    expect(metrics.get('Điểm cộng trừ')).toBe(0);
+    expect(metrics.get('Tổng điểm sau cộng trừ')).toBe(5);
+    expect(metrics.get('Trung bình điểm/tờ khai')).toBe(1.7);
+    expect(metrics.get('Tổng mục hàng')).toBe(3);
+    expect(metrics.get('Số doanh nghiệp phục vụ')).toBe(1);
+    expect(metrics.get('Số giấy phép hợp lệ')).toBe(2);
+    expect(metrics.get('Mã giấy phép (khác nhau)')).toBe(2);
+    expect(metrics.get('Tờ khai có giấy phép')).toBe(2);
+    expect(metrics.get('Tờ khai có C/O')).toBe(0);
+    expect(metrics.get('Tổng dòng áp C/O')).toBe(0);
+  });
+
+  it('trang Tổng quan có dòng điều chỉnh theo từng loại khi phát sinh', async () => {
+    const adjustmentSummary = {
+      support: { key: 'support', label: 'Hỗ trợ', order: 1, points: 3, quantity: 2 },
+    };
+    const wb = await readWorkbook(
+      await generateStaffReport({
+        staff: staffSection({ adjustmentSummary }),
+        range: RANGE,
+        rules: RULES,
+      }),
     );
-    const allStaff = await readSheet(
+    const rows = rowsOf(wb.worksheets[0]);
+    const metrics = metricMap(rows.slice(rows.findIndex((row) => row[0] === 'Chỉ tiêu') + 1));
+    expect(metrics.get('Điểm cộng trừ')).toBe(3);
+    expect(metrics.get('Tổng điểm sau cộng trừ')).toBe(8);
+    expect(metrics.get('Điều chỉnh – Hỗ trợ (2 lượt)')).toBe(3);
+  });
+
+  it('trang Theo ngày là bảng phẳng: tiêu đề hàng 1, freeze, autofilter', async () => {
+    const wb = await readWorkbook(await generateStaffReport({ staff: staffSection(), range: RANGE, rules: RULES }));
+    const sheet = wb.getWorksheet('Theo ngày');
+    const rows = rowsOf(sheet);
+    expect(rows[0].slice(0, 5)).toEqual(['STT', 'Ngày', 'Thứ', 'Tờ khai', 'Điểm KPI']);
+    expect(rows).toHaveLength(3);
+    expect(rows[1].slice(1, 5)).toEqual(['02/11/2026', 'Thứ Hai', 2, 4]);
+    expect(rows[2].slice(1, 5)).toEqual(['03/11/2026', 'Thứ Ba', 1, 1]);
+    expect(sheet.views?.[0]?.state).toBe('frozen');
+    expect(sheet.views?.[0]?.ySplit).toBe(1);
+    expect(sheet.autoFilter).toBeTruthy();
+  });
+
+  it('trang Tờ khai là bảng phẳng có đủ 3 tờ khai', async () => {
+    const wb = await readWorkbook(await generateStaffReport({ staff: staffSection(), range: RANGE, rules: RULES }));
+    const sheet = wb.getWorksheet('Tờ khai');
+    const rows = rowsOf(sheet);
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toContain('Ngày');
+    expect(rows[0]).toContain('Số tờ khai');
+  });
+
+  it('không có trang Theo ngày khi không tờ khai nào trong kỳ', async () => {
+    const wb = await readWorkbook(
+      await generateStaffReport({ staff: staffSection({ rows: [] }), range: RANGE, rules: RULES }),
+    );
+    expect(wb.worksheets.map((sheet) => sheet.name)).not.toContain('Theo ngày');
+  });
+
+  it('file tổng hợp nhân viên: trang Nhân viên có cột Hạng, Ghi chú; tổng quan có chỉ số hệ thống', async () => {
+    const wb = await readWorkbook(
       await generateAllStaffReport({ staffList: [staffSection()], summary: {}, range: RANGE, rules: RULES }),
     );
-    const allTeam = await readSheet(
-      await generateAllTeamReport({ teamList: [staffSection({ name: 'To 1' })], summary: {}, range: RANGE, rules: RULES }),
-    );
-    expect([staff.name, team.name, allStaff.name, allTeam.name]).toEqual([
-      'Nhân viên',
-      'Tổ đội',
-      'Tổng hợp nhân viên',
-      'Tổng hợp tổ đội',
-    ]);
+    expect(wb.worksheets.map((sheet) => sheet.name)).toEqual(['Tổng quan', 'Nhân viên', 'Công ty']);
+    const staffRows = rowsOf(wb.getWorksheet('Nhân viên'));
+    expect(staffRows[0]).toContain('Hạng');
+    expect(staffRows[0]).toContain('Ghi chú');
+    const overview = rowsOf(wb.worksheets[0]);
+    const metrics = metricMap(overview.slice(overview.findIndex((row) => row[0] === 'Chỉ tiêu') + 1));
+    expect(metrics.has('Số nhân viên có tờ khai')).toBe(true);
+    expect(metrics.get('Số nhân viên có tờ khai')).toBe(1);
+    expect(metrics.has('Số doanh nghiệp')).toBe(true);
   });
 
-  it('tổng quát có dòng "Tờ khai có giấy phép" sau "Số giấy phép hợp lệ" và đánh số lại', async () => {
-    const { rows } = await readSheet(
-      await generateStaffReport({ staff: staffSection(), range: RANGE, rules: RULES }),
-    );
-    const { body } = tableAfter(rows, '1. ');
-    const labels = body.map((row) => row[1]);
-    const at = labels.indexOf('Số giấy phép hợp lệ');
-    expect(labels[at + 1]).toBe('Tờ khai có giấy phép');
-    expect(body[at + 1][2]).toBe(2);
-    expect(body[at + 1][0]).toBe('7');
-    expect(labels[at + 2]).toBe('Tờ khai có C/O');
-    expect(body[at + 2][0]).toBe('8');
-    expect(body.at(-1)[0]).toBe(String(body.length));
-  });
-
-  it('file nhân viên có mục "3. Theo ngày trong kỳ" và mục chi tiết đổi thành "4."', async () => {
-    const { rows } = await readSheet(
-      await generateStaffReport({ staff: staffSection(), range: RANGE, rules: RULES }),
-    );
-    expect(titles(rows)).toEqual([
-      '1. Báo cáo tổng quát',
-      '2. Báo cáo tổng hợp theo Công ty',
-      '3. Theo ngày trong kỳ',
-      '4. Báo cáo chi tiết theo Tờ khai',
-    ]);
-    const { header, body } = tableAfter(rows, '3. Theo ngày trong kỳ');
-    expect(header.slice(0, 5)).toEqual(['STT', 'Ngày', 'Thứ', 'Tờ khai', 'Điểm KPI']);
-    expect(body).toHaveLength(2);
-    expect(body[0].slice(1, 5)).toEqual(['02/11/2026', 'Thứ Hai', 2, 4]);
-    expect(body[1].slice(1, 5)).toEqual(['03/11/2026', 'Thứ Ba', 1, 1]);
-  });
-
-  it('file tổ đội cũng có mục theo ngày', async () => {
-    const { rows } = await readSheet(
-      await generateTeamReport({
-        team: staffSection({ name: 'To 1', memberNames: ['An'] }),
-        range: RANGE,
-        rules: RULES,
-      }),
-    );
-    expect(titles(rows)).toContain('3. Theo ngày trong kỳ');
-    expect(titles(rows)).toContain('4. Báo cáo chi tiết theo Tờ khai');
-  });
-
-  it('không có kỳ thì bỏ mục theo ngày và giữ "3. Báo cáo chi tiết theo Tờ khai"', async () => {
-    const { rows } = await readSheet(
-      await generateStaffReport({ staff: staffSection(), range: {}, rules: RULES }),
-    );
-    expect(titles(rows)).toEqual([
-      '1. Báo cáo tổng quát',
-      '2. Báo cáo tổng hợp theo Công ty',
-      '3. Báo cáo chi tiết theo Tờ khai',
-    ]);
-  });
-
-  it('kỳ có ngày nhưng không ngày nào có tờ khai thì bỏ mục theo ngày', async () => {
-    const { rows } = await readSheet(
-      await generateStaffReport({
-        staff: staffSection(),
-        range: { from: '2026-12-01', to: '2026-12-31' },
-        rules: RULES,
-      }),
-    );
-    expect(titles(rows)).not.toContain('3. Theo ngày trong kỳ');
-  });
-
-  it('tổng hợp nhân viên có cột Hạng (người chỉ đếm số tờ để trống) và Tờ khai có giấy phép', async () => {
-    const { rows } = await readSheet(
-      await generateAllStaffReport({
-        staffList: [
-          staffSection({ key: 'an', name: 'An' }),
-          staffSection({ key: 'binh', name: 'Binh', countOnly: true }),
-          staffSection({ key: 'chi', name: 'Chi' }),
-        ],
-        summary: {},
-        range: RANGE,
-        rules: RULES,
-      }),
-    );
-    const { header, body } = tableAfter(rows, '2. ');
-    expect(header.slice(0, 3)).toEqual(['STT', 'Hạng', 'Nhân viên']);
-    expect(header[header.indexOf('Số GP') + 1]).toBe('Tờ khai có giấy phép');
-    expect(body.map((row) => row[1])).toEqual([1, '', 2]);
-    expect(body[0][header.indexOf('Tờ khai có giấy phép')]).toBe(2);
-  });
-
-  it('tổng hợp tổ đội có cột Tỷ trọng điểm (%) 60 và 40, tổ chỉ đếm số tờ để trống', async () => {
-    const team = (name, kpi, extra = {}) =>
-      staffSection({ key: name, name, memberNames: ['An'], stats: { decls: 1, kpi }, ...extra });
-    const { rows } = await readSheet(
+  it('file tổng hợp tổ đội: trang Tổ đội có cột Tỷ trọng điểm (%)', async () => {
+    const wb = await readWorkbook(
       await generateAllTeamReport({
-        teamList: [team('T1', 3), team('T2', 2), team('T3', 9, { countOnly: true })],
+        teamList: [staffSection({ name: 'To 1', memberNames: ['An'] })],
         summary: {},
         range: RANGE,
         rules: RULES,
       }),
     );
-    const { header, body } = tableAfter(rows, '2. ');
-    const at = header.indexOf('Tỷ trọng điểm (%)');
-    expect(header[at - 1]).toBe('Điểm KPI');
-    expect(body.map((row) => row[at])).toEqual([60, 40, '']);
-    expect(header[header.indexOf('Số GP') + 1]).toBe('Tờ khai có giấy phép');
+    expect(wb.worksheets.map((sheet) => sheet.name)).toEqual(['Tổng quan', 'Tổ đội', 'Công ty']);
+    const teamRows = rowsOf(wb.getWorksheet('Tổ đội'));
+    expect(teamRows[0]).toContain('Tỷ trọng điểm (%)');
   });
 
-  it('cột nằm ngoài lưới 13 cột của hai file tổng hợp vẫn có độ rộng đọc được', async () => {
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(
-      (await generateAllStaffReport({ staffList: [staffSection()], summary: {}, range: RANGE, rules: RULES })).buffer,
-    );
-    const sheet = workbook.worksheets[0];
-    expect(sheet.getColumn(14).width).toBeGreaterThanOrEqual(18);
-    expect(sheet.getColumn(15).width).toBeGreaterThanOrEqual(18);
-    expect(sheet.getColumn(1).width).toBe(6);
-  });
-
-  it('file một nhân viên chỉ đếm số tờ có dòng phụ đề giải thích', async () => {
-    const { rows } = await readSheet(
-      await generateStaffReport({
-        staff: staffSection({ countOnly: true }),
-        range: RANGE,
-        rules: RULES,
-      }),
-    );
-    expect(rows.some((row) => row[0] === 'Chỉ đếm số tờ, không tính điểm')).toBe(true);
-    const normal = await readSheet(await generateStaffReport({ staff: staffSection(), range: RANGE, rules: RULES }));
-    expect(normal.rows.some((row) => row[0] === 'Chỉ đếm số tờ, không tính điểm')).toBe(false);
-  });
-
-  it('file một tổ đội chỉ đếm số tờ có dòng phụ đề giải thích', async () => {
-    const { rows } = await readSheet(
+  it('file tổ đội có trang Theo ngày và ghi chú chỉ đếm số tờ khi countOnly', async () => {
+    const wb = await readWorkbook(
       await generateTeamReport({
         team: staffSection({ name: 'To 1', memberNames: ['An'], countOnly: true }),
         range: RANGE,
         rules: RULES,
       }),
     );
-    expect(rows.some((row) => row[0] === 'Chỉ đếm số tờ, không tính điểm')).toBe(true);
+    expect(wb.worksheets.map((sheet) => sheet.name)).toEqual(['Tổng quan', 'Theo ngày', 'Công ty', 'Tờ khai']);
+    const overview = rowsOf(wb.worksheets[0]);
+    const flat = overview.flat().filter((v) => typeof v === 'string');
+    expect(flat.some((text) => text.includes('Chỉ đếm số tờ'))).toBe(true);
   });
 
-  it('hai file tổng hợp ghi chú "Chỉ đếm số tờ, không tính điểm" ở cột Ghi chú cuối bảng', async () => {
-    const staff = await readSheet(
-      await generateAllStaffReport({
-        staffList: [staffSection({ key: 'an' }), staffSection({ key: 'binh', name: 'Binh', countOnly: true })],
-        summary: {},
-        range: RANGE,
-        rules: RULES,
-      }),
-    );
-    const staffTable = tableAfter(staff.rows, '2. ');
-    expect(staffTable.header.at(-1)).toBe('Ghi chú');
-    expect(staffTable.body.map((row) => row[staffTable.header.length - 1])).toEqual(['', 'Chỉ đếm số tờ, không tính điểm']);
+  it('trang bảng cấu hình in A4 ngang, fit vừa chiều rộng', async () => {
+    const wb = await readWorkbook(await generateStaffReport({ staff: staffSection(), range: RANGE, rules: RULES }));
+    const sheet = wb.getWorksheet('Tờ khai');
+    expect(sheet.pageSetup.orientation).toBe('landscape');
+    expect(sheet.pageSetup.paperSize).toBe(9);
+    expect(sheet.pageSetup.fitToWidth).toBe(1);
+  });
 
-    const teams = await readSheet(
-      await generateAllTeamReport({
-        teamList: [staffSection({ key: 'T1', name: 'T1' }), staffSection({ key: 'T2', name: 'T2', countOnly: true })],
-        summary: {},
-        range: RANGE,
-        rules: RULES,
-      }),
-    );
-    const teamTable = tableAfter(teams.rows, '2. ');
-    expect(teamTable.header.at(-1)).toBe('Ghi chú');
-    expect(teamTable.body.map((row) => row[teamTable.header.length - 1])).toEqual(['', 'Chỉ đếm số tờ, không tính điểm']);
+  it('giữ nguyên tên file xuất', async () => {
+    const staff = await generateStaffReport({ staff: staffSection(), range: RANGE, rules: RULES });
+    expect(staff.filename).toBe('bao-cao-kpi-nhan-vien-an.xlsx');
+    const allStaff = await generateAllStaffReport({ staffList: [staffSection()], summary: {}, range: RANGE, rules: RULES });
+    expect(allStaff.filename).toBe('bao-cao-kpi-nhan-vien-tong-hop.xlsx');
   });
 });

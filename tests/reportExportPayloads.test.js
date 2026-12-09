@@ -88,6 +88,7 @@ describe('buildCompactReportExportPayload', () => {
     expect(result).toEqual({
       exportPayload: {
         staff: staffItem,
+        staffList: [staffItem],
         range: { from: '2026-02-01', to: '2026-02-28' },
         rules,
         columns: { items: true },

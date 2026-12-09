@@ -573,63 +573,12 @@ function buildDetailHeaders({ includeStaff = false, includeTeam = false, visible
 
 
 
-function formatAdjustmentPoints(value) {
-
-  const num = Number(value);
-
-  if (!Number.isFinite(num) || Math.abs(num) < 0.05) {
-
-    return '';
-
-  }
-
-  return Math.round(num * 10) / 10;
-
-}
 
 
 
-function formatAdjustmentQuantity(value) {
-
-  const num = Number(value);
-
-  if (!Number.isFinite(num) || num === 0) {
-
-    return '';
-
-  }
-
-  return num;
-
-}
 
 
 
-function buildSummaryEntry(index, label, value, quantity = '') {
-
-  return [
-
-    String(index),
-
-    label,
-
-    value === undefined ? '' : value,
-
-    quantity === undefined ? '' : quantity,
-
-    '',
-
-    '',
-
-    '',
-
-    '',
-
-    '',
-
-  ];
-
-}
 
 
 
@@ -903,377 +852,21 @@ function formatRangeLabel(range) {
 
 
 
-function configureSheet(sheet) {
 
-  sheet.pageSetup = {
 
-    paperSize: 9,
 
-    orientation: 'landscape',
 
-    fitToPage: true,
 
-    fitToWidth: 1,
 
-    fitToHeight: 0,
 
-  };
 
-  sheet.columns = [
 
-    { key: 'colA', width: 6 },
 
-    { key: 'colB', width: 26 },
 
-    { key: 'colC', width: 18 },
 
-    { key: 'colD', width: 18 },
 
-    { key: 'colE', width: 18 },
 
-    { key: 'colF', width: 18 },
 
-    { key: 'colG', width: 18 },
-
-    { key: 'colH', width: 18 },
-
-    { key: 'colI', width: 18 },
-
-    { key: 'colJ', width: 18 },
-
-    { key: 'colK', width: 18 },
-
-    { key: 'colL', width: 18 },
-
-    { key: 'colM', width: 22 },
-
-  ];
-
-  sheet.properties.defaultRowHeight = 22;
-
-  for (let rowIndex = 1; rowIndex < HEADER_START_ROW; rowIndex += 1) {
-
-    const row = sheet.getRow(rowIndex);
-
-    if (!row.height || row.height < 24) {
-
-      row.height = 24;
-
-    }
-
-  }
-
-}
-
-
-
-function applyHeader(sheet, title, subtitleLines = []) {
-
-  const titleRow = HEADER_START_ROW;
-
-  sheet.mergeCells(`A${titleRow}:${HEADER_LAST_COLUMN}${titleRow}`);
-
-  const cell = sheet.getCell(titleRow, 1);
-
-  cell.value = title;
-
-  cell.font = { bold: true, size: 20, color: { argb: 'FFFFFFFF' } };
-
-  cell.alignment = { vertical: 'middle', horizontal: 'center' };
-
-  cell.fill = {
-
-    type: 'gradient',
-
-    gradient: 'angle',
-
-    degree: 45,
-
-    stops: [
-
-      { position: 0, color: { argb: BRAND_PRIMARY } },
-
-      { position: 1, color: { argb: BRAND_PRIMARY_DARK } },
-
-    ],
-
-  };
-
-
-
-  const titleRowRef = sheet.getRow(titleRow);
-
-  titleRowRef.height = 36;
-
-
-
-  subtitleLines.forEach((text, idx) => {
-
-    const rowIndex = titleRow + idx + 1;
-
-    sheet.mergeCells(`A${rowIndex}:${HEADER_LAST_COLUMN}${rowIndex}`);
-
-    const subtitleCell = sheet.getCell(rowIndex, 1);
-
-    subtitleCell.value = text;
-
-    subtitleCell.alignment = { vertical: 'middle', horizontal: 'center' };
-
-    subtitleCell.font = { size: 12, color: { argb: BRAND_TEXT_MUTED } };
-
-    subtitleCell.fill = {
-
-      type: 'pattern',
-
-      pattern: 'solid',
-
-      fgColor: { argb: BRAND_PRIMARY_LIGHT },
-
-    };
-
-    subtitleCell.border = {
-
-      bottom: { style: 'thin', color: { argb: BRAND_BORDER } },
-
-    };
-
-    const subtitleRowRef = sheet.getRow(rowIndex);
-
-    subtitleRowRef.height = 22;
-
-  });
-
-
-
-  const freezeRow = titleRow + subtitleLines.length + 1;
-
-  sheet.views = [{ state: 'frozen', ySplit: freezeRow, topLeftCell: `A${freezeRow + 1}` }];
-
-  return freezeRow + 1;
-
-}
-
-
-
-function addSectionTitle(sheet, rowIndex, title) {
-
-  sheet.mergeCells(`A${rowIndex}:${HEADER_LAST_COLUMN}${rowIndex}`);
-
-  const cell = sheet.getCell(rowIndex, 1);
-
-  cell.value = title;
-
-  cell.font = { bold: true, size: 12, color: { argb: BRAND_PRIMARY_DARK } };
-
-  cell.alignment = { vertical: 'middle', horizontal: 'left' };
-
-  cell.fill = {
-
-    type: 'pattern',
-
-    pattern: 'solid',
-
-    fgColor: { argb: 'FFFFFFFF' },
-
-  };
-
-  cell.border = {
-
-    left: { style: 'thick', color: { argb: BRAND_PRIMARY } },
-
-    bottom: { style: 'thin', color: { argb: BRAND_BORDER } },
-
-  };
-
-}
-
-
-
-function addTableHeader(sheet, startRow, headers) {
-
-  const row = sheet.getRow(startRow);
-
-  headers.forEach((text, idx) => {
-
-    const cell = row.getCell(idx + 1);
-
-    cell.value = text;
-
-    cell.font = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
-
-    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-
-    cell.fill = {
-
-      type: 'pattern',
-
-      pattern: 'solid',
-
-      fgColor: { argb: BRAND_PRIMARY },
-
-    };
-
-    cell.border = {
-
-      top: { style: 'thin', color: { argb: BRAND_PRIMARY_DARK } },
-
-      left: { style: 'thin', color: { argb: BRAND_PRIMARY_DARK } },
-
-      bottom: { style: 'thin', color: { argb: BRAND_PRIMARY_DARK } },
-
-      right: { style: 'thin', color: { argb: BRAND_PRIMARY_DARK } },
-
-    };
-
-  });
-
-  row.height = 24;
-
-}
-
-
-
-function addDataRows(sheet, startRow, rows) {
-
-  let current = startRow;
-
-  rows.forEach((values) => {
-
-    const row = sheet.getRow(current);
-
-    values.forEach((value, idx) => {
-
-      const cell = row.getCell(idx + 1);
-
-      const numericValue = typeof value === 'number' && Number.isFinite(value);
-
-      cell.value = value;
-
-      cell.alignment = {
-
-        vertical: 'middle',
-
-        horizontal: idx === 0 ? 'center' : numericValue ? 'right' : 'left',
-
-        wrapText: true,
-
-      };
-
-      if (current % 2 === 0) {
-
-        cell.fill = {
-
-          type: 'pattern',
-
-          pattern: 'solid',
-
-          fgColor: { argb: 'FFF8FAFC' },
-
-        };
-
-      }
-
-      cell.border = {
-
-        top: { style: 'thin', color: { argb: BRAND_BORDER } },
-
-        left: { style: 'thin', color: { argb: BRAND_BORDER } },
-
-        bottom: { style: 'thin', color: { argb: BRAND_BORDER } },
-
-        right: { style: 'thin', color: { argb: BRAND_BORDER } },
-
-      };
-
-    });
-
-    row.commit();
-
-    current += 1;
-
-  });
-
-  return current;
-
-}
-
-
-
-function buildSummaryRows(statsInput, adjustmentTotalsInput, sourceRows) {
-
-  const stats = statsInput || {};
-
-  const licenseCodes = Array.isArray(stats?.licenseCodes) ? stats.licenseCodes : [];
-
-  const licenseCount = Number.isFinite(stats?.licenseCount)
-
-    ? stats.licenseCount
-
-    : licenseCodes.length;
-
-
-
-  const rows = [
-
-    buildSummaryEntry('1', 'Tổng số tờ khai', stats?.decls || 0),
-
-    buildSummaryEntry('2', 'Tổng điểm KPI', stats?.kpi || 0),
-
-    buildSummaryEntry('3', 'Tờ khai nhập', stats?.import || 0),
-
-    buildSummaryEntry('4', 'Tờ khai xuất', stats?.export || 0),
-
-    buildSummaryEntry('5', 'Tổng mục hàng', stats?.items || 0),
-
-    buildSummaryEntry('6', 'Số giấy phép hợp lệ', stats?.licenses || 0),
-
-    buildSummaryEntry('7', 'Tờ khai có giấy phép', countLicensedDecls(sourceRows)),
-
-    buildSummaryEntry('8', 'Tờ khai có C/O', stats?.co || 0),
-
-    buildSummaryEntry('9', 'Tổng dòng áp C/O', stats?.coLines || 0),
-
-    buildSummaryEntry('10', 'Mã giấy phép (khác nhau)', licenseCount || 0),
-
-  ];
-
-
-
-  const totalsSource = adjustmentTotalsInput || stats.adjustmentTotals || {};
-
-  const totals = cloneAdjustmentTotals(totalsSource);
-
-  const totalsList = toAdjustmentTotalsArray(totals);
-
-  let indexCounter = 11;
-
-  for (const entry of totalsList) {
-
-    rows.push(
-
-      buildSummaryEntry(
-
-        String(indexCounter),
-
-        `Điều chỉnh KPI – ${entry.label}`,
-
-        formatAdjustmentPoints(entry.points),
-
-        formatAdjustmentQuantity(entry.quantity),
-
-      ),
-
-    );
-
-    indexCounter += 1;
-
-  }
-
-
-
-  return rows;
-
-}
 
 
 
@@ -1283,9 +876,6 @@ const DAILY_HEADERS = ['STT', 'Ngày', 'Thứ', 'Tờ khai', 'Điểm KPI', '', 
 
 const COUNT_ONLY_NOTE = 'Chỉ đếm số tờ, không tính điểm';
 
-function withCountOnlyNote(subtitles, item) {
-  return item?.countOnly === true ? [...subtitles, COUNT_ONLY_NOTE] : subtitles;
-}
 
 const UNASSIGNED_STAFF_KEY = '__unassigned_staff__';
 
@@ -1313,11 +903,6 @@ function pointShares(items, unassignedKey) {
   });
 }
 
-function widenOverflowColumns(sheet, columnCount) {
-  for (let index = GRID_COLUMNS + 1; index <= columnCount; index += 1) {
-    sheet.getColumn(index).width = OVERFLOW_COLUMN_WIDTH;
-  }
-}
 
 function buildDailyRows(rows, range) {
   return buildDailySeries(rows, range || {})
@@ -1329,16 +914,6 @@ function buildDailyRows(rows, range) {
     });
 }
 
-function addDailySection(sheet, startRow, rows, range) {
-  const dailyRows = buildDailyRows(rows, range);
-  if (!dailyRows.length) return { nextRow: startRow, detailNumber: 3 };
-  let currentRow = startRow;
-  addSectionTitle(sheet, currentRow, '3. Theo ngày trong kỳ');
-  currentRow += 1;
-  addTableHeader(sheet, currentRow, DAILY_HEADERS);
-  currentRow = addDataRows(sheet, currentRow + 1, dailyRows);
-  return { nextRow: currentRow + 1, detailNumber: 4 };
-}
 
 function buildCompanyRows(rows, options = {}) {
 
@@ -1546,6 +1121,366 @@ function buildDetailRows(rows, options = {}) {
 
 
 
+const TABLE_HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3A5F' } };
+
+const TABLE_HEADER_FONT = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+
+const ZEBRA_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F6F9' } };
+
+const TITLE_FONT = { bold: true, size: 15, color: { argb: 'FF1F3A5F' } };
+
+function tableBorders() {
+
+  const side = { style: 'thin', color: { argb: 'FFD5DAE1' } };
+
+  return { top: side, left: side, bottom: side, right: side };
+
+}
+
+function trimTableWidth(headers) {
+
+  let width = headers.length;
+
+  while (width > 0 && (headers[width - 1] === '' || headers[width - 1] === undefined || headers[width - 1] === null)) {
+
+    width -= 1;
+
+  }
+
+  return width;
+
+}
+
+function formatExportedAt(date) {
+
+  const pad = (value) => String(value).padStart(2, '0');
+
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+}
+
+function countDistinctCompanies(rows) {
+
+  const keys = new Set();
+
+  (rows || []).forEach((row) => {
+
+    const key = row?.mst || row?.cong_ty;
+
+    if (key) keys.add(key);
+
+  });
+
+  return keys.size;
+
+}
+
+function buildOverviewMetrics(stats, totalsInput, rows, extras = {}) {
+
+  const source = stats || {};
+
+  const totals = toAdjustmentTotalsArray(cloneAdjustmentTotals(totalsInput));
+
+  const adjustPoints = totals.reduce((sum, item) => sum + (item.points || 0), 0);
+
+  const kpi = source.kpi || 0;
+
+  const decls = source.decls || 0;
+
+  const totalAfter = Math.round((kpi + adjustPoints) * 100) / 100;
+
+  const average = decls ? Math.round((totalAfter / decls) * 10) / 10 : '—';
+
+  const licenseCount = source.licenseCount ?? (source.licenseCodes || []).length;
+
+  const metrics = [
+
+    ['Tổng số tờ khai', decls],
+
+    ['Tờ khai nhập', source.import || 0],
+
+    ['Tờ khai xuất', source.export || 0],
+
+    ['Tổng điểm KPI', kpi],
+
+    ['Điểm cộng trừ', adjustPoints],
+
+    ['Tổng điểm sau cộng trừ', totalAfter],
+
+  ];
+
+  if (extras.rank) metrics.push(['Hạng trong kỳ', extras.rank]);
+
+  metrics.push(['Trung bình điểm/tờ khai', average]);
+
+  metrics.push(['Tổng mục hàng', source.items || 0]);
+
+  (extras.afterItems || []).forEach((entry) => metrics.push(entry));
+
+  metrics.push(['Số giấy phép hợp lệ', source.licenses || 0]);
+
+  metrics.push(['Mã giấy phép (khác nhau)', licenseCount]);
+
+  metrics.push(['Tờ khai có giấy phép', countLicensedDecls(rows)]);
+
+  metrics.push(['Tờ khai có C/O', source.co || 0]);
+
+  metrics.push(['Tổng dòng áp C/O', source.coLines || 0]);
+
+  totals
+
+    .filter((item) => (item.quantity || 0) > 0)
+
+    .forEach((item) => metrics.push([`Điều chỉnh – ${item.label} (${item.quantity} lượt)`, item.points || 0]));
+
+  return metrics;
+
+}
+
+function writeOverviewSheet(workbook, { title, infoLines, metrics, note }) {
+
+  const sheet = workbook.addWorksheet('Tổng quan');
+
+  sheet.columns = [{ width: 36 }, { width: 58 }];
+
+  const titleCell = sheet.getCell('A1');
+
+  titleCell.value = title;
+
+  titleCell.font = TITLE_FONT;
+
+  let rowNumber = 3;
+
+  infoLines.forEach(([label, value]) => {
+
+    const row = sheet.getRow(rowNumber);
+
+    const labelCell = row.getCell(1);
+
+    labelCell.value = label;
+
+    labelCell.font = { bold: true };
+
+    row.getCell(2).value = value == null ? '' : value;
+
+    rowNumber += 1;
+
+  });
+
+  rowNumber += 1;
+
+  const headerRow = sheet.getRow(rowNumber);
+
+  ['Chỉ tiêu', 'Giá trị'].forEach((text, index) => {
+
+    const cell = headerRow.getCell(index + 1);
+
+    cell.value = text;
+
+    cell.fill = TABLE_HEADER_FILL;
+
+    cell.font = TABLE_HEADER_FONT;
+
+    cell.border = tableBorders();
+
+  });
+
+  rowNumber += 1;
+
+  metrics.forEach(([label, value]) => {
+
+    const row = sheet.getRow(rowNumber);
+
+    row.getCell(1).value = label;
+
+    const valueCell = row.getCell(2);
+
+    valueCell.value = value == null ? '' : value;
+
+    if (typeof value === 'number') {
+
+      valueCell.numFmt = Number.isInteger(value) ? '#,##0' : '#,##0.0';
+
+    }
+
+    row.getCell(1).border = { bottom: { style: 'hair', color: { argb: 'FFD5DAE1' } } };
+
+    valueCell.border = { bottom: { style: 'hair', color: { argb: 'FFD5DAE1' } } };
+
+    rowNumber += 1;
+
+  });
+
+  if (note) {
+
+    rowNumber += 1;
+
+    const noteCell = sheet.getRow(rowNumber).getCell(1);
+
+    noteCell.value = note;
+
+    noteCell.font = { italic: true };
+
+  }
+
+  sheet.pageSetup = { paperSize: 9, orientation: 'landscape', fitToWidth: 1, fitToHeight: 0, fitToPage: true };
+
+  return sheet;
+
+}
+
+function writeTableSheet(workbook, name, headersInput, rowsInput) {
+
+  const width = trimTableWidth(headersInput);
+
+  const headers = headersInput.slice(0, width);
+
+  let rows = (rowsInput || []).map((row) => row.slice(0, width));
+
+  if (!rows.length) {
+
+    rows = [headers.map((_, index) => (index === 1 ? 'Không có dữ liệu' : ''))];
+
+  }
+
+  const sheet = workbook.addWorksheet(name);
+
+  const widths = headers.map((header, columnIndex) => {
+
+    let max = String(header == null ? '' : header).length;
+
+    rows.forEach((row) => {
+
+      const value = row[columnIndex];
+
+      const length = value == null ? 0 : String(value).length;
+
+      if (length > max) max = length;
+
+    });
+
+    return Math.min(Math.max(max + 2, 9), 44);
+
+  });
+
+  sheet.columns = widths.map((columnWidth) => ({ width: columnWidth }));
+
+  const headerRow = sheet.getRow(1);
+
+  headers.forEach((header, index) => {
+
+    const cell = headerRow.getCell(index + 1);
+
+    cell.value = header;
+
+    cell.fill = TABLE_HEADER_FILL;
+
+    cell.font = TABLE_HEADER_FONT;
+
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+
+    cell.border = tableBorders();
+
+  });
+
+  headerRow.height = 22;
+
+  rows.forEach((row, rowIndex) => {
+
+    const excelRow = sheet.getRow(rowIndex + 2);
+
+    row.forEach((value, columnIndex) => {
+
+      const cell = excelRow.getCell(columnIndex + 1);
+
+      cell.value = value == null ? '' : value;
+
+      if (typeof value === 'number') {
+
+        cell.numFmt = Number.isInteger(value) ? '#,##0' : '#,##0.0';
+
+      }
+
+      cell.border = tableBorders();
+
+      if (rowIndex % 2 === 1) cell.fill = ZEBRA_FILL;
+
+    });
+
+  });
+
+  sheet.views = [{ state: 'frozen', ySplit: 1 }];
+
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: width } };
+
+  sheet.pageSetup = {
+
+    paperSize: 9,
+
+    orientation: 'landscape',
+
+    fitToWidth: 1,
+
+    fitToHeight: 0,
+
+    fitToPage: true,
+
+    printTitlesRow: '1:1',
+
+  };
+
+  return sheet;
+
+}
+
+function writeCompanySheet(workbook, rows, columnVisibility, options) {
+
+  const headers = buildCompanyHeaders({ ...options, visibleColumns: columnVisibility });
+
+  const data = buildCompanyRows(rows, { ...options, visibleColumns: columnVisibility });
+
+  writeTableSheet(workbook, 'Công ty', headers, data);
+
+}
+
+function writeDetailSheet(workbook, rows, columnVisibility, options) {
+
+  const headers = buildDetailHeaders({ ...options, visibleColumns: columnVisibility });
+
+  const data = buildDetailRows(rows, { ...options, visibleColumns: columnVisibility });
+
+  writeTableSheet(workbook, 'Tờ khai', headers, data);
+
+}
+
+function writeDailySheet(workbook, rows, range) {
+
+  const dailyRows = buildDailyRows(rows, range);
+
+  if (dailyRows.length) {
+
+    writeTableSheet(workbook, 'Theo ngày', DAILY_HEADERS, dailyRows);
+
+  }
+
+}
+
+function periodInfoLines(range, rules) {
+
+  return [
+
+    ['Kỳ báo cáo', formatRangeLabel(range)],
+
+    ['Bộ quy tắc', rules?.name || 'Chưa đặt tên'],
+
+    ['Áp dụng', rules?.applyFrom ? `Từ ${rules.applyFrom}` : 'Ngay'],
+
+    ['Xuất lúc', formatExportedAt(new Date())],
+
+  ];
+
+}
+
 async function finalizeWorkbook(workbook, options = {}) {
 
   const watermarkOptions = options?.watermark;
@@ -1572,7 +1507,7 @@ async function finalizeWorkbook(workbook, options = {}) {
 
 export async function generateStaffReport(payload = {}, options = {}) {
 
-  const { staff = {}, range = {}, rules = {}, columns = {} } = payload;
+  const { staff = {}, staffList = [], range = {}, rules = {}, columns = {} } = payload;
 
   const staffData = normalizeSection(staff, rules);
 
@@ -1580,121 +1515,63 @@ export async function generateStaffReport(payload = {}, options = {}) {
 
   const workbook = new ExcelJS.Workbook();
 
-  const sheet = workbook.addWorksheet('Nhân viên');
+  const infoLines = [
 
-  configureSheet(sheet);
+    ['Nhân viên', staffData.name || 'Chưa gán'],
 
+    ['Tổ đội', staffData.teamLabel || 'Chưa gán tổ đội'],
 
-
-  const subtitles = [
-
-    `Nhân viên: ${staffData.name || 'Chưa gán'}`,
-
-    `Tổ đội: ${staffData.teamLabel || 'Chưa gán tổ đội'}`,
-
-    `Khoảng thời gian: ${formatRangeLabel(range)}`,
-
-    `Quy tắc KPI: ${rules?.name || 'Chưa đặt tên'}`,
-
-    rules?.applyFrom ? `Áp dụng từ ${rules.applyFrom}` : 'Áp dụng ngay',
+    ...periodInfoLines(range, rules),
 
   ];
 
-  const nextRow = applyHeader(sheet, 'BÁO CÁO KPI – NHÂN VIÊN', withCountOnlyNote(subtitles, staffData));
+  let rankText;
+
+  if (Array.isArray(staffList) && staffList.length > 0) {
+
+    const normalizedList = staffList.map((item) => normalizeSection(item, rules));
+
+    const ranks = rankPositions(normalizedList, UNASSIGNED_STAFF_KEY);
+
+    const selfIndex = normalizedList.findIndex((item) => item.key === staffData.key);
+
+    const totalRanked = ranks.filter((rank) => rank !== '').length;
+
+    if (selfIndex >= 0 && ranks[selfIndex] !== '') {
+
+      rankText = `${ranks[selfIndex]} / ${totalRanked}`;
+
+    }
+
+  }
 
 
 
-  let currentRow = nextRow;
+  const metrics = buildOverviewMetrics(staffData.stats, staffData.adjustmentSummary, staffData.rows, {
 
-  addSectionTitle(sheet, currentRow, '1. Báo cáo tổng quát');
+    rank: rankText,
 
-  currentRow += 1;
-
-  addTableHeader(sheet, currentRow, ['STT', 'Chỉ tiêu', 'Giá trị', 'Số lượt', '', '', '', '', '']);
-
-  currentRow = addDataRows(sheet, currentRow + 1, buildSummaryRows(staffData.stats, staffData.adjustmentSummary, staffData.rows));
-
-
-
-  currentRow += 1;
-
-  addSectionTitle(sheet, currentRow, '2. Báo cáo tổng hợp theo Công ty');
-
-  currentRow += 1;
-
-  const companyHeaders = buildCompanyHeaders({
-
-    includeStaff: false,
-
-    includeTeam: false,
-
-    visibleColumns: columnVisibility,
+    afterItems: [['Số doanh nghiệp phục vụ', countDistinctCompanies(staffData.rows)]],
 
   });
 
-  addTableHeader(sheet, currentRow, companyHeaders);
+  writeOverviewSheet(workbook, {
 
-  const companyRows = buildCompanyRows(staffData.rows, {
+    title: 'BÁO CÁO KPI – NHÂN VIÊN',
 
-    includeStaff: false,
+    infoLines,
 
-    includeTeam: false,
+    metrics,
 
-    visibleColumns: columnVisibility,
-
-  });
-
-  const companyData = companyRows.length
-
-    ? companyRows
-
-    : [companyHeaders.map((_, index) => (index === 1 ? 'Không có dữ liệu' : ''))];
-
-  currentRow = addDataRows(sheet, currentRow + 1, companyData);
-
-
-
-  currentRow += 1;
-
-  const daily = addDailySection(sheet, currentRow, staffData.rows, range);
-
-  currentRow = daily.nextRow;
-
-  addSectionTitle(sheet, currentRow, `${daily.detailNumber}. Báo cáo chi tiết theo Tờ khai`);
-
-  currentRow += 1;
-
-  const detailHeaders = buildDetailHeaders({
-
-    includeStaff: false,
-
-    includeTeam: false,
-
-    visibleColumns: columnVisibility,
+    note: staffData.countOnly === true ? COUNT_ONLY_NOTE : undefined,
 
   });
 
-  addTableHeader(sheet, currentRow, detailHeaders);
+  writeDailySheet(workbook, staffData.rows, range);
 
-  const detailRows = buildDetailRows(staffData.rows, {
+  writeCompanySheet(workbook, staffData.rows, columnVisibility, { includeStaff: false, includeTeam: false });
 
-    includeStaff: false,
-
-    includeTeam: false,
-
-    visibleColumns: columnVisibility,
-
-  });
-
-  const detailData = detailRows.length
-
-    ? detailRows
-
-    : [detailHeaders.map(() => '')];
-
-  addDataRows(sheet, currentRow + 1, detailData);
-
-
+  writeDetailSheet(workbook, staffData.rows, columnVisibility, { includeStaff: false, includeTeam: false });
 
   const filename = `bao-cao-kpi-nhan-vien-${slugify(staffData.name || 'chua-gan')}.xlsx`;
 
@@ -1703,8 +1580,6 @@ export async function generateStaffReport(payload = {}, options = {}) {
   return { buffer, filename, watermark, signature };
 
 }
-
-
 
 export async function generateTeamReport(payload = {}, options = {}) {
 
@@ -1716,129 +1591,39 @@ export async function generateTeamReport(payload = {}, options = {}) {
 
   const workbook = new ExcelJS.Workbook();
 
-  const sheet = workbook.addWorksheet('Tổ đội');
+  const infoLines = [
 
-  configureSheet(sheet);
+    ['Tổ đội', teamData.name || 'Chưa gán tổ đội'],
 
+    ['Thành viên', teamData.memberNames?.length ? teamData.memberNames.join(', ') : 'Chưa có'],
 
-
-  const subtitles = [
-
-    `Tổ đội: ${teamData.name || 'Chưa gán tổ đội'}`,
-
-    `Thành viên: ${teamData.memberNames?.length ? teamData.memberNames.join(', ') : 'Chưa có'}`,
-
-    `Khoảng thời gian: ${formatRangeLabel(range)}`,
-
-    `Quy tắc KPI: ${rules?.name || 'Chưa đặt tên'}`,
-
-    rules?.applyFrom ? `Áp dụng từ ${rules.applyFrom}` : 'Áp dụng ngay',
+    ...periodInfoLines(range, rules),
 
   ];
 
-  const nextRow = applyHeader(sheet, 'BÁO CÁO KPI – TỔ ĐỘI', withCountOnlyNote(subtitles, teamData));
+  const metrics = buildOverviewMetrics(teamData.stats, teamData.adjustmentSummary, teamData.rows, {
 
-
-
-  let currentRow = nextRow;
-
-  addSectionTitle(sheet, currentRow, '1. Báo cáo tổng quát');
-
-  currentRow += 1;
-
-  addTableHeader(sheet, currentRow, ['STT', 'Chỉ tiêu', 'Giá trị', 'Số lượt', '', '', '', '', '']);
-
-  currentRow = addDataRows(
-
-    sheet,
-
-    currentRow + 1,
-
-    buildSummaryRows(teamData.stats, teamData.adjustmentSummary, teamData.rows),
-
-  );
-
-
-
-  currentRow += 1;
-
-  addSectionTitle(sheet, currentRow, '2. Báo cáo tổng hợp theo Công ty');
-
-  currentRow += 1;
-
-  const teamCompanyHeaders = buildCompanyHeaders({
-
-    includeStaff: true,
-
-    includeTeam: false,
-
-    visibleColumns: columnVisibility,
+    afterItems: [['Số doanh nghiệp phục vụ', countDistinctCompanies(teamData.rows)]],
 
   });
 
-  addTableHeader(sheet, currentRow, teamCompanyHeaders);
+  writeOverviewSheet(workbook, {
 
-  const companyRows = buildCompanyRows(teamData.rows, {
+    title: 'BÁO CÁO KPI – TỔ ĐỘI',
 
-    includeStaff: true,
+    infoLines,
 
-    includeTeam: false,
+    metrics,
 
-    visibleColumns: columnVisibility,
-
-  });
-
-  const teamCompanyData = companyRows.length
-
-    ? companyRows
-
-    : [teamCompanyHeaders.map((_, index) => (index === 1 ? 'Không có dữ liệu' : ''))];
-
-  currentRow = addDataRows(sheet, currentRow + 1, teamCompanyData);
-
-
-
-  currentRow += 1;
-
-  const daily = addDailySection(sheet, currentRow, teamData.rows, range);
-
-  currentRow = daily.nextRow;
-
-  addSectionTitle(sheet, currentRow, `${daily.detailNumber}. Báo cáo chi tiết theo Tờ khai`);
-
-  currentRow += 1;
-
-  const teamDetailHeaders = buildDetailHeaders({
-
-    includeStaff: true,
-
-    includeTeam: false,
-
-    visibleColumns: columnVisibility,
+    note: teamData.countOnly === true ? COUNT_ONLY_NOTE : undefined,
 
   });
 
-  addTableHeader(sheet, currentRow, teamDetailHeaders);
+  writeDailySheet(workbook, teamData.rows, range);
 
-  const teamDetailRows = buildDetailRows(teamData.rows, {
+  writeCompanySheet(workbook, teamData.rows, columnVisibility, { includeStaff: true, includeTeam: false });
 
-    includeStaff: true,
-
-    includeTeam: false,
-
-    visibleColumns: columnVisibility,
-
-  });
-
-  const teamDetailData = teamDetailRows.length
-
-    ? teamDetailRows
-
-    : [teamDetailHeaders.map(() => '')];
-
-  addDataRows(sheet, currentRow + 1, teamDetailData);
-
-
+  writeDetailSheet(workbook, teamData.rows, columnVisibility, { includeStaff: true, includeTeam: false });
 
   const filename = `bao-cao-kpi-to-doi-${slugify(teamData.name || 'chua-gan')}.xlsx`;
 
@@ -1847,8 +1632,6 @@ export async function generateTeamReport(payload = {}, options = {}) {
   return { buffer, filename, watermark, signature };
 
 }
-
-
 
 export async function generateAllStaffReport(payload = {}, options = {}) {
 
@@ -1860,63 +1643,37 @@ export async function generateAllStaffReport(payload = {}, options = {}) {
 
     : [];
 
-  const summaryStats = normalizeSummaryStats(
+  const allRows = normalizedStaffList.flatMap((item) => item.rows || []);
 
-    summary,
-
-    normalizedStaffList.flatMap((item) => item.rows || []),
-
-  );
+  const summaryStats = normalizeSummaryStats(summary, allRows);
 
   const columnVisibility = sanitizeColumnVisibility(columns);
 
   const workbook = new ExcelJS.Workbook();
 
-  const sheet = workbook.addWorksheet('Tổng hợp nhân viên');
+  const activeStaff = normalizedStaffList.filter((item) => (item.stats?.decls || 0) > 0).length;
 
-  configureSheet(sheet);
+  const metrics = buildOverviewMetrics(summaryStats, summaryStats.adjustmentTotals, allRows, {
 
+    afterItems: [
 
+      ['Số doanh nghiệp', countDistinctCompanies(allRows)],
 
-  const subtitles = [
+      ['Số nhân viên có tờ khai', activeStaff],
 
-    `Khoảng thời gian: ${formatRangeLabel(range)}`,
+    ],
 
-    `Quy tắc KPI: ${rules?.name || 'Chưa đặt tên'}`,
+  });
 
-    rules?.applyFrom ? `Áp dụng từ ${rules.applyFrom}` : 'Áp dụng ngay',
+  writeOverviewSheet(workbook, {
 
-  ];
+    title: 'BÁO CÁO KPI – TỔNG HỢP NHÂN VIÊN',
 
-  const nextRow = applyHeader(sheet, 'BÁO CÁO KPI – TỔNG HỢP NHÂN VIÊN', subtitles);
+    infoLines: periodInfoLines(range, rules),
 
+    metrics,
 
-
-  let currentRow = nextRow;
-
-  addSectionTitle(sheet, currentRow, '1. Tổng quan KPI');
-
-  currentRow += 1;
-
-  addTableHeader(sheet, currentRow, ['STT', 'Chỉ tiêu', 'Giá trị', 'Số lượt', '', '', '', '', '']);
-
-  currentRow = addDataRows(
-    sheet,
-    currentRow + 1,
-    buildSummaryRows(
-      summaryStats,
-      summaryStats.adjustmentTotals,
-      normalizedStaffList.flatMap((item) => item.rows || []),
-    ),
-  );
-
-
-
-  currentRow += 1;
-
-  addSectionTitle(sheet, currentRow, '2. Thống kê theo Nhân viên');
-
-  currentRow += 1;
+  });
 
   const staffHeaders = [
 
@@ -1969,10 +1726,6 @@ export async function generateAllStaffReport(payload = {}, options = {}) {
   }
 
   staffHeaders.push('Ghi chú');
-
-  addTableHeader(sheet, currentRow, staffHeaders);
-
-  widenOverflowColumns(sheet, staffHeaders.length);
 
   const staffRanks = rankPositions(normalizedStaffList, UNASSIGNED_STAFF_KEY);
 
@@ -2034,61 +1787,15 @@ export async function generateAllStaffReport(payload = {}, options = {}) {
 
   });
 
-  const staffNameColumn = staffHeaders.indexOf('Nhân viên');
+  writeTableSheet(workbook, 'Nhân viên', staffHeaders, staffRows);
 
-  const staffData = staffRows.length
-
-    ? staffRows
-
-    : [staffHeaders.map((_, index) => (index === staffNameColumn ? 'Không có dữ liệu' : ''))];
-
-  currentRow = addDataRows(sheet, currentRow + 1, staffData);
-
-
-
-  currentRow += 1;
-
-  addSectionTitle(sheet, currentRow, '3. Tổng hợp theo Công ty');
-
-  currentRow += 1;
-
-  const allStaffCompanyHeaders = buildCompanyHeaders({
-
-    includeStaff: true,
-
-    includeTeam: false,
-
-    visibleColumns: columnVisibility,
-
-  });
-
-  addTableHeader(sheet, currentRow, allStaffCompanyHeaders);
-
-  const companyRows = buildCompanyRows(
-
-    normalizedStaffList.flatMap((item) => item.rows || []),
-
-    { includeStaff: true, includeTeam: false, visibleColumns: columnVisibility }
-
-  );
-
-  const allStaffCompanyData = companyRows.length
-
-    ? companyRows
-
-    : [allStaffCompanyHeaders.map((_, index) => (index === 1 ? 'Không có dữ liệu' : ''))];
-
-  addDataRows(sheet, currentRow + 1, allStaffCompanyData);
-
-
+  writeCompanySheet(workbook, allRows, columnVisibility, { includeStaff: true, includeTeam: false });
 
   const { buffer, watermark, signature } = await finalizeWorkbook(workbook, options);
 
   return { buffer, filename: 'bao-cao-kpi-nhan-vien-tong-hop.xlsx', watermark, signature };
 
 }
-
-
 
 export async function generateAllTeamReport(payload = {}, options = {}) {
 
@@ -2100,63 +1807,29 @@ export async function generateAllTeamReport(payload = {}, options = {}) {
 
     : [];
 
-  const summaryStats = normalizeSummaryStats(
+  const allRows = normalizedTeamList.flatMap((item) => item.rows || []);
 
-    summary,
-
-    normalizedTeamList.flatMap((item) => item.rows || []),
-
-  );
+  const summaryStats = normalizeSummaryStats(summary, allRows);
 
   const columnVisibility = sanitizeColumnVisibility(columns);
 
   const workbook = new ExcelJS.Workbook();
 
-  const sheet = workbook.addWorksheet('Tổng hợp tổ đội');
+  const metrics = buildOverviewMetrics(summaryStats, summaryStats.adjustmentTotals, allRows, {
 
-  configureSheet(sheet);
+    afterItems: [['Số doanh nghiệp', countDistinctCompanies(allRows)]],
 
+  });
 
+  writeOverviewSheet(workbook, {
 
-  const subtitles = [
+    title: 'BÁO CÁO KPI – TỔNG HỢP TỔ ĐỘI',
 
-    `Khoảng thời gian: ${formatRangeLabel(range)}`,
+    infoLines: periodInfoLines(range, rules),
 
-    `Quy tắc KPI: ${rules?.name || 'Chưa đặt tên'}`,
+    metrics,
 
-    rules?.applyFrom ? `Áp dụng từ ${rules.applyFrom}` : 'Áp dụng ngay',
-
-  ];
-
-  const nextRow = applyHeader(sheet, 'BÁO CÁO KPI – TỔNG HỢP TỔ ĐỘI', subtitles);
-
-
-
-  let currentRow = nextRow;
-
-  addSectionTitle(sheet, currentRow, '1. Tổng quan KPI');
-
-  currentRow += 1;
-
-  addTableHeader(sheet, currentRow, ['STT', 'Chỉ tiêu', 'Giá trị', 'Số lượt', '', '', '', '', '']);
-
-  currentRow = addDataRows(
-    sheet,
-    currentRow + 1,
-    buildSummaryRows(
-      summaryStats,
-      summaryStats.adjustmentTotals,
-      normalizedTeamList.flatMap((item) => item.rows || []),
-    ),
-  );
-
-
-
-  currentRow += 1;
-
-  addSectionTitle(sheet, currentRow, '2. Thống kê theo Tổ đội');
-
-  currentRow += 1;
+  });
 
   const teamHeaders = [
 
@@ -2209,10 +1882,6 @@ export async function generateAllTeamReport(payload = {}, options = {}) {
   }
 
   teamHeaders.push('Ghi chú');
-
-  addTableHeader(sheet, currentRow, teamHeaders);
-
-  widenOverflowColumns(sheet, teamHeaders.length);
 
   const teamShares = pointShares(normalizedTeamList, UNASSIGNED_TEAM_KEY);
 
@@ -2274,59 +1943,15 @@ export async function generateAllTeamReport(payload = {}, options = {}) {
 
   });
 
-  const teamData = teamRows.length
+  writeTableSheet(workbook, 'Tổ đội', teamHeaders, teamRows);
 
-    ? teamRows
-
-    : [teamHeaders.map((_, index) => (index === 1 ? 'Không có dữ liệu' : ''))];
-
-  currentRow = addDataRows(sheet, currentRow + 1, teamData);
-
-
-
-  currentRow += 1;
-
-  addSectionTitle(sheet, currentRow, '3. Tổng hợp theo Công ty');
-
-  currentRow += 1;
-
-  const allTeamCompanyHeaders = buildCompanyHeaders({
-
-    includeStaff: true,
-
-    includeTeam: true,
-
-    visibleColumns: columnVisibility,
-
-  });
-
-  addTableHeader(sheet, currentRow, allTeamCompanyHeaders);
-
-  const companyRows = buildCompanyRows(
-
-    normalizedTeamList.flatMap((item) => item.rows || []),
-
-    { includeStaff: true, includeTeam: true, visibleColumns: columnVisibility }
-
-  );
-
-  const allTeamCompanyData = companyRows.length
-
-    ? companyRows
-
-    : [allTeamCompanyHeaders.map((_, index) => (index === 1 ? 'Không có dữ liệu' : ''))];
-
-  addDataRows(sheet, currentRow + 1, allTeamCompanyData);
-
-
+  writeCompanySheet(workbook, allRows, columnVisibility, { includeStaff: true, includeTeam: true });
 
   const { buffer, watermark, signature } = await finalizeWorkbook(workbook, options);
 
   return { buffer, filename: 'bao-cao-kpi-to-doi-tong-hop.xlsx', watermark, signature };
 
 }
-
-
 
 const REPORT_GENERATORS = {
 
