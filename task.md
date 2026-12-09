@@ -1,12 +1,12 @@
 ## Handoff report-page-upgrade (dang chay)
 
--- Bead: cng-uewx (epic); slide vua xong: cng-0rzf (D2, da dong)
+-- Bead: cng-uewx (epic); slide vua xong: cng-h3wc + cng-bwqh (D3, da dong)
 
-- Done: D2 bang nhan vien + dialog chi tiet (commit 67db198, 12 file +1420/-329). staffViewModel: attachRanks/attachTeamAverage/filterStaffByState + parse/serialize show. StaffDetailDialog moi 544 dong: header rank/movement, Nguoi truoc/sau wrap-around, link Xem n to khai, Xuat Excel, StatStrip 7 o, bieu do ngay + khoi So voi trung binh to, 3 tab Doanh nghiep/To khai/Phieu diem, popover Cot hien thi, count-only banner. Bang them cot Hang + So voi trung binh to; quick filter show=above|below|idle qua URL; search goi y mo dialog. Xoa che do Theo doanh nghiep khoi view nhan vien. Bug that bat nho test: rewrite view=staff&by=company chi ton tai trong writer nhung khong ai goi luc mount -> them resolveCanonicalReportView dung chung init+popstate, effect rewrite URL mot lan bang replaceState. Dialog la deep-link: staff=<key> len URL khi mo, go khi dong.
-- Verify: test:safe:all PASS 6746/6747 (1 skip); lint 0 loi (26 warnings baseline); typecheck:frontend exit 0. Probe trinh duyet 16/16 PASS 3 giao dien (sang/toi/tuong phan cao), anh dialog 3 theme da mo xem, console sach. e2e.admin-flows da cap nhat theo hop dong moi (bo block che do doanh nghiep da xoa, popover Cot hien thi qua portal).
-- Risk: trung binh thap — view=companies van la placeholder "Dang xay dung" cho D3; link cu by=company rewrite ve placeholder do (dung thiet ke, che do cong ty trong staff view da go). CompanySummaryTable con mau gray cung — ghi nhan xu ly o D3/E4.
-- Decision: click cong ty o overview tam thoi van mo staff view voi q=MST (cho D3 quyet dinh hanh vi cuoi); hien tuong cuon ngang 390px la co san cua khung trang (da co bead tu D1).
-- Next: D3 Companies view (man hinh lon thu ba nhom D). Doc lai task.md nay sau compaction.
+- Done: D3 view Theo doanh nghiep (commit 326a3ed, 16 file +1120/-179). companiesViewModel.js moi (move buildCompanyRows/filterCompanyRows tu staffViewModel + buildCompanyStrip 4 o); pagination.js (PAGE_SIZES 25/50/100/200, mac dinh 50); ReportCompaniesView.jsx moi: strip 4 o, toolbar tim ten/MST + checkbox Chi doanh nghiep moi (new=1 URL) + Xuat Excel, bang 6 cot voi ty trong bar, footer phan trang ghi size/page len URL, doi loc ve trang 1. ReportViewer: state new/size/page tu URL, canonical sort theo COMPANY_TABLE_SORT_KEYS, click cong ty overview mo view companies q=MST. TopCompaniesPanel them nut "Xem tat ca N doanh nghiep" (design 6.2). Fix bug mat param insight: onOpen truyen full target (new=1 toi duoc view companies). exportCompanySummary noi vao actions.
+- Verify: test:safe:all — server 2264 PASS, frontend 4215/4216 voi 1 loi reportInsightsPanel da fix + xac nhan xanh rieng (4/4), rest 293 PASS; typecheck exit 0; lint 0 loi. Probe trinh duyet ALL PASS (24 check: strip 4 o, toolbar, 6 cot, phan trang, q/new/size/page len URL, deep-link size=25), anh companies-light.png da mo xem dung thiet ke.
+- Risk: thap. PHAT HIEN QUAN TRONG: F5/reload co y dinh RESET cac param khong thuoc danh sach nho (q/sort/page/size/new/staff) — thiet ke shell "Nho trang thai trang" Lan chot 2026-12-07, ap dung moi view (staff cung vay), khong phai bug D3. Deep-link mo moi dung hoan toan. CAU HOI MO cho Lan: co muon F5 giu nguyen trang thai khong?
+- Decision: view companies dung chung state/params q+sort voi staff view (dung hanh vi che do cong ty cu); size/page/new la param rieng cua companies.
+- Next: E1 mot request rows=0 (toi uu tai). Doc lai task.md nay sau compaction.
 
 ## Handoff 2026-12-08 (dem) — Spec report-page-upgrade DA DUOC LAN DUYET (ban xem truoc 3)
 

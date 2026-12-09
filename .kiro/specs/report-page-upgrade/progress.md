@@ -334,3 +334,9 @@ D8 redirect DA implement o D2 (resolveCanonicalReportView + mount rewrite, Repor
 5. Cập nhật `.kiro/specs/report-page-upgrade/progress.md` + tick tasks.md D3 + bead
 6. Commit (message tiếng Việt không dấu theo style)
 7. Kill servers `.cutover` sau khi xong (hoặc để lại nếu tiếp tục E1)
+
+### Kết quả cuối D3 (hoàn thành)
+- **Commit `326a3ed`** — 16 file, +1120/−179: `feat(report): D3 view Theo doanh nghiep voi phan trang tren URL`
+- Full suite `pnpm test:safe:all`: server 2264 PASS; frontend 4215/4216 — lỗi duy nhất reportInsightsPanel (lạc hậu theo hợp đồng onOpen full target) đã vá và xác nhận xanh riêng 4/4; rest 293 PASS. Lint 0 lỗi; typecheck:frontend exit 0.
+- Probe trình duyệt ALL PASS (24 check): strip 4 ô, toolbar search+checkbox+export, bảng 6 cột đúng thứ tự, phân trang footer, q/new/size/page lên URL, đổi filter về trang 1, deep-link size=25&page=2 đúng select+trang. Ảnh `.tmp/d3-shots/companies-light.png` đã mở xem bằng mắt — đúng thiết kế (badge "mới", MST monospace, bar tỷ trọng+%, KPI giảm dần, actions đủ, footer "Hiển thị 1 đến 25 trên 94 doanh nghiệp", Trang 1/4).
+- Beads cng-h3wc + cng-bwqh đã đóng. tasks.md đã tick D3.
