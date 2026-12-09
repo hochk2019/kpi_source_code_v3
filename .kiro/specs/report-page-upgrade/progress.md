@@ -651,3 +651,40 @@ Probe tren test stack du lieu that, ky 11/2026:
 - Bead cng-mtl8 + cng-k5xz da dong; backlog da reconcile. FULL SUITE dang chay -> commit -> F1.
 - BAI HOC: python3 -c voi chuoi chua backtick bi bash an (command substitution) — lam hong 2 dong backlog phai sua lai.
   Luon viet script vao file .tmp/*.tmp.py roi chay, tuyet doi khong inline chuoi co backtick/$ trong shell.
+
+## F1 nghiem thu cuoi — 13/14 PASS on dinh 2 lan, check 1 FAIL da mo bead cng-jxnc (2026-12-09 ~21h)
+- Gates day du: lint 0 loi, typecheck frontend+server sach, test:safe:all PASS 6794/6794 (8 lo, 664 file),
+  build:safe PASS. API test stack restart voi build moi nhat.
+- Script .cutover/accept-report-page-api.mjs (14 checks, read-only, theo mau accept-team-roster-manager-api):
+  chay 2 lan lien tiep deu 13/14 PASS giong het nhau.
+- Check 1 FAIL ca 2 lan: rows=0 tra 430.105 bytes vs ngan sach 153.600. rows DA luoc dung (khong rows trong items).
+  Trong luong: teams.items 211KB (members long 36KB/team), staff.items 94KB, summary.companies 77KB — cac truong
+  cu theo hop dong "cong them" cua design muc 2, KHONG phai loi implementation. Server khong gzip: wire = raw
+  (neu nen chi ~35KB, 8%). Median 201ms (check 12 PASS duoi 540ms). Da mo bead cng-jxnc voi 3 huong xu ly.
+- Check 14 theo dung y nghia spec nhung ten sheet moi: spec viet truoc E5 ("sheet Tong hop nhan vien"); sau E5
+  bang nhan vien nam o sheet "Nhân viên" — check xac nhan sheet do co header "Hạng". Ghi nhan lech co chu dinh.
+- So lieu noi bat 2 lan chay: decls 369 khop trend/daily/summary; licenses 10/10; detail vu đuc thang 52+2adj=54
+  khop view; strip noStaff/noTeam 24, unreviewed 369, late 0; guest 200/200; row counts 4 bang khong doi.
+- CON LAI: bao Lan + don scratch. Epic cng-uewx KHONG dong (con F2/F3 cho model manh hon).
+
+## F1 HOAN THANH 14/14 x2 + phuong an A nen gzip — 2026-12-09 ~21h35
+- Lan duyet phuong an A. Implementation: server-v4/src/app/gzip-json-response.ts — middleware nen gzip
+  cho JSON lon hon 1KB bang zlib co san cua Node (KHONG them thu vien ngoai). Chi bao res.json nen
+  SSE (alerts, text/event-stream) va file xlsx/CSV di qua nguyen ven. Dang ky trong build-v4-app.ts sau cors.
+- Test moi tests/server-v4/gzipResponses.test.js: 7/7 PASS — gom do wire bytes that bang raw http
+  (nen con <50% ban goc), SSE pass-through, nhi phan nguyen ven, tich hop buildV4App.
+- accept-report-page-api.mjs da sua check 1 do wire bytes that (raw http, accept-encoding: gzip)
+  thay vi body sau giai nen. Ket qua 2 lan chay lien tiep deu 14/14 PASS:
+  wireBytes 34.679-34.680 (8% cua 428.921 uncompressed, duoi ngan sach 153.600); median 233-240ms.
+- Bead cng-jxnc DA DONG. E4 + F1 da danh dau [x] trong tasks.md.
+- CON LAI: cho full suite xanh -> commit F1+gzip. Sau do F2 (browser acceptance Playwright 14 buoc)
+  va F3 (danh gia + dong epic) theo yeu cau moi cua Lan.
+
+## 2026-12-09 ~22h30 — F1 hoan tat: gzip (phuong an A cua Lan) + nghiem thu 14/14 x2
+- Lan chon phuong an A cho cng-jxnc (bat nen gzip). Implement gzip-json-response.ts bang zlib built-in cua Node (compression package khong co san trong node_modules; khong them dependency moi). Middleware chan res.json, chi gzip JSON lon, ne SSE (alerts) / xlsx / client khong gui accept-encoding gzip. Dang ky app.use trong build-v4-app.ts.
+- TDD: tests/server-v4/gzipResponses.test.js 7/7 xanh (RED dung ly do truoc). Hai loi test ban dau la loi cua test, khong phai implementation: supertest tu them Accept-Encoding: gzip (phai override trong test no-gzip); superagent khong dien .text cho text/event-stream (test SSE doc raw stream).
+- Sua script nghiem thu .cutover/accept-report-page-api.mjs: fetch/undici tu giai nen nen do sai byte; them measureWireBytes() dung http.get tho voi accept-encoding: gzip dem byte nen thuc tren duong truyen; makeSession lo cookie jar.
+- NGHIEM THU 2 LAN LIEN TIEP 14/14 PASS. So lieu lan 1: wireBytes 34.680 gzip (goc 428.921, ngan sach 153.600 — con 8%); median 233ms; lan 2: 240ms. Cac check khac on dinh nhu truoc.
+- Full suite sau khi cham app shell: PASS 6801/6802 (1 skip, 0 fail), 665 file, log .tmp/test-runs/20261209-213400-all. Lint 0 loi, typecheck server sach, build:server-v4 xong, API test stack restart ban gzip tren cong 5001.
+- Bead cng-jxnc DA DONG (bd close kem so lieu). backlog + tasks.md (E4, F1 tick [x]) cap nhat.
+- Mo ra tiep: F2 nghiem thu trinh duyet 14 buoc — brief chuan bi san .cutover/f2-brief.md. F3 sau F2: dong cng-vz4r neu buoc 5 pass, tick follow-up ui-refresh-2026 2.x, dong epic cng-uewx.

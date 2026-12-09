@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { findSlipOption, slipOptionKeyOf } from '../../../packages/domain/src/slipPoints.js';
 import type { SlipRef } from '../modules/declarations/declarationPageService.js';
 
+import { gzipJsonResponses } from './gzip-json-response.js';
 import { apiVersionHeaders, notFoundHandler, errorFormatter } from '../middleware/apiContract.js';
 import { resolveServerV4Config, type ServerV4ConfigInput } from '../config/server-v4-config.js';
 import { buildAlertsRouter } from '../modules/alerts/alertsRoutes.js';
@@ -209,6 +210,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   app.use(helmet());
   const corsOrigins = resolveCorsOrigins();
   app.use(cors({ origin: corsOrigins, credentials: true }));
+  app.use(gzipJsonResponses());
   app.use(FILE_IMPORT_BODY_PATHS, requireSessionCookie, express.json({ limit: FILE_IMPORT_BODY_LIMIT }));
   app.use(express.json());
   app.use(createCsrfProtection());

@@ -501,7 +501,7 @@ Verify: `pnpm exec vitest run tests/reportExport.test.js tests/reportExportPaylo
 Difficulty: high. The file is 2,295 lines with blank lines doubled: edit with the file tools in
 small, exact replacements and read the function again after each edit.
 
-### [ ] E4 Remove the old screens (R10.3)
+### [x] E4 Remove the old screens (R10.3)
 
 Files: `design.md` section 15.
 Steps: `git grep -n` each name; delete; fix imports; run the tests that remain; close the beads
@@ -515,7 +515,7 @@ Difficulty: low. Never delete a test that also covers a kept module.
 
 ## Group F: acceptance
 
-### [ ] F1 Gates and API acceptance (executing model)
+### [x] F1 Gates and API acceptance (executing model)
 
 Steps:
 1. `pnpm lint`; `pnpm run typecheck:frontend`; `pnpm run typecheck:server-v4`;

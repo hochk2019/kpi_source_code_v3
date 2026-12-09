@@ -301,6 +301,7 @@ Source set: `docs/ux-improvement-backlog.md`
 ### Reporting And Automation
 
 - `cng-54iw` (P3, bug, OPEN, phat hien luc nghiem thu E3 ngay 2026-12-09) - Ten file Excel xuat tu may chu mat chu đ/Đ tieng Viet: slugify() trong packages/backend-shared/src/reporting/reportExport.js bo ky tu đ nen "Vũ Đức Thắng" thanh bao-cao-kpi-nhan-vien-vu-uc-thang.xlsx. Spec E3 cam doi ten file nen chua sua; sua bang cach doi đ→d, Đ→d truoc buoc NFD, kem test, o mot slice rieng.
+- `cng-jxnc` (P2, chore, CLOSED 2026-12-09 - nen gzip JSON lon, wire 429KB->35KB, accept 14/14 x2) - report-page-upgrade F1: view rows=0 nang 430KB vuot ngan sach 150KB (check 1). Truong cu theo hop dong cong-them; server khong gzip (nen con ~35KB). Huong: bat compression, luoc truong long lazy-load, hoac dinh chinh ngan sach.
 
 ### Reliability, QA, And Accessibility
 
