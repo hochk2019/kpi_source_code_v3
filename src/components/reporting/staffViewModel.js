@@ -276,6 +276,64 @@ export function buildStaffTotals(rows) {
 }
 
 // Đọc param sort=<column>:<asc|desc>; sai hoặc thiếu -> mặc định kpi:desc.
+const UNASSIGNED_STAFF_KEY = "__unassigned_staff__";
+
+function isRankedStaffRow(row) {
+  return Boolean(row) && !row.countOnly && row.key !== UNASSIGNED_STAFF_KEY;
+}
+
+// design mục 9: hạng 1-based trong số người được xếp hạng (không count-only, không nhóm
+// chưa gán) theo thứ tự mảng (thứ tự máy chủ); move lấy từ Map của buildRankMoves.
+export function attachRanks(rows, moves) {
+  const safeRows = Array.isArray(rows) ? rows : [];
+  let position = 0;
+  return safeRows.map((row) => {
+    if (!isRankedStaffRow(row)) {
+      return { ...row, rank: null, move: null };
+    }
+    position += 1;
+    const move = moves instanceof Map ? moves.get(row.key) : null;
+    return { ...row, rank: position, move: Number.isFinite(move) ? move : null };
+  });
+}
+
+// design mục 9: vsTeam = phần trăm lệch của điểm kpi so với trung bình những người được
+// xếp hạng cùng tên tổ đầu tiên; null khi tổ có dưới 2 người xếp hạng hoặc trung bình là 0.
+export function attachTeamAverage(rows) {
+  const safeRows = Array.isArray(rows) ? rows : [];
+  const teams = new Map();
+  for (const row of safeRows) {
+    if (!isRankedStaffRow(row)) continue;
+    const teamName = Array.isArray(row?.teamNames) && row.teamNames.length ? row.teamNames[0] : text(row?.team);
+    if (!teamName) continue;
+    if (!teams.has(teamName)) teams.set(teamName, []);
+    teams.get(teamName).push(finiteNumber(row?.kpi));
+  }
+  const means = new Map();
+  for (const [teamName, values] of teams) {
+    if (values.length < 2) continue;
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    if (mean !== 0) means.set(teamName, mean);
+  }
+  return safeRows.map((row) => {
+    if (!isRankedStaffRow(row)) return { ...row, vsTeam: null };
+    const teamName = Array.isArray(row?.teamNames) && row.teamNames.length ? row.teamNames[0] : text(row?.team);
+    const mean = teamName ? means.get(teamName) : undefined;
+    if (!Number.isFinite(mean)) return { ...row, vsTeam: null };
+    return { ...row, vsTeam: Math.round(((finiteNumber(row?.kpi) - mean) / mean) * 1000) / 10 };
+  });
+}
+
+// design mục 9: above = trên trung bình tổ, below = dưới, idle = chưa có tờ khai nhưng
+// vẫn được xếp hạng (count-only không tính); giá trị khác trả về nguyên danh sách.
+export function filterStaffByState(rows, show) {
+  const safeRows = Array.isArray(rows) ? rows : [];
+  if (show === "above") return safeRows.filter((row) => Number.isFinite(row?.vsTeam) && row.vsTeam > 0);
+  if (show === "below") return safeRows.filter((row) => Number.isFinite(row?.vsTeam) && row.vsTeam < 0);
+  if (show === "idle") return safeRows.filter((row) => finiteNumber(row?.decls) === 0 && row?.rank !== null && row?.rank !== undefined);
+  return safeRows;
+}
+
 export function parseStaffSortParam(raw) {
   if (typeof raw === "string" && raw.includes(":")) {
     const [key, direction] = raw.split(":");
@@ -314,6 +372,18 @@ export function serializeStaffTeam(value) {
 
 export function parseStaffByParam(raw) {
   return raw === "company" ? "company" : "staff";
+}
+
+const STAFF_SHOW_VALUES = new Set(["above", "below", "idle"]);
+
+// design mục 9: lọc nhanh theo trạng thái trong URL `show`; mặc định "all" (Tất cả),
+// giá trị lạ quy về "all" và không bao giờ ghi vào URL.
+export function parseStaffShowParam(raw) {
+  return typeof raw === "string" && STAFF_SHOW_VALUES.has(raw) ? raw : "all";
+}
+
+export function serializeStaffShow(value) {
+  return STAFF_SHOW_VALUES.has(value) ? value : null;
 }
 
 export function serializeStaffBy(value) {

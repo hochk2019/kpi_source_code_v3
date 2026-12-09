@@ -182,7 +182,7 @@ describe("ReportViewer — 5 view theo URL", () => {
   it("view=staff -> hien thi view Theo nhân viên mới, không qua explorer cũ", () => {
     renderWithUrl("&view=staff");
     expect(screen.queryByTestId("explorer-panel")).toBeNull();
-    expect(screen.getByPlaceholderText(/Tìm nhân viên, MST, công ty/)).toBeTruthy();
+    expect(screen.getByPlaceholderText(/Gõ hoặc chọn tên nhân viên/)).toBeTruthy();
   });
 
   it("view=adjustments -> hien thi view diem cong tru moi read-only", () => {
@@ -333,13 +333,15 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
     expect(names.some((text) => text.includes("Bình Minh"))).toBe(true);
   });
 
-  it("view staff ở chế độ doanh nghiệp hiển thị bảng có dữ liệu", () => {
+  it("link cũ view=staff&by=company rewrite một lần thành view=companies", () => {
     renderWithUrl("&view=staff&by=company");
-    expect(screen.getByText("Công ty An Phát")).toBeTruthy();
-    expect(screen.getByText("Công ty Bình Minh")).toBeTruthy();
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("view")).toBe("companies");
+    expect(params.get("by")).toBeNull();
+    expect(screen.queryByTestId("explorer-panel")).toBeNull();
   });
 
-  it("click công ty ở overview chuyển sang view staff chế độ doanh nghiệp, chỉ còn dòng của MST đó", () => {
+  it("click công ty ở overview chuyển sang view staff lọc theo MST đó", () => {
     seedCompanyInsightsInPeriod();
     renderWithUrl("");
     const row = screen
@@ -347,27 +349,26 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
       .find((el) => el.textContent.includes("An Phát"));
     fireEvent.click(row);
     expect(screen.queryByTestId("explorer-panel")).toBeNull();
-    expect(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty")).toHaveValue("0101234567");
-    expect(screen.getByText("Công ty An Phát")).toBeTruthy();
-    expect(screen.queryByText("Công ty Bình Minh")).toBeNull();
+    expect(screen.getByLabelText("Lọc nhanh nhân viên")).toHaveValue("0101234567");
     const search = decodeURIComponent(window.location.search);
     expect(search.includes("view=staff")).toBe(true);
-    expect(search.includes("by=company")).toBe(true);
+    expect(search.includes("by=")).toBe(false);
     expect(search.includes("q=0101234567")).toBe(true);
   });
 
-  it("sau click-through, xoá search khôi phục đủ các dòng doanh nghiệp", () => {
+  it("sau click-through, xoá search khôi phục đủ các dòng nhân viên", () => {
     seedCompanyInsightsInPeriod();
     renderWithUrl("");
     const row = screen
       .getAllByTestId("ranked-row-name")
       .find((el) => el.textContent.includes("An Phát"));
     fireEvent.click(row);
-    const input = screen.getByLabelText("Tìm nhân viên, MST hoặc công ty");
+    const input = screen.getByLabelText("Lọc nhanh nhân viên");
     expect(input).toHaveValue("0101234567");
     fireEvent.change(input, { target: { value: "" } });
-    expect(screen.getByText("Công ty An Phát")).toBeTruthy();
-    expect(screen.getByText("Công ty Bình Minh")).toBeTruthy();
+    const table = screen.getByRole("table", { name: "Bảng nhân viên" });
+    expect(within(table).getByText("An")).toBeTruthy();
+    expect(within(table).getByText("Bình")).toBeTruthy();
     expect(window.location.search.includes("q=")).toBe(false);
   });
 });
@@ -409,11 +410,12 @@ describe("ReportViewer — task 2.7 view Theo tổ đội", () => {
     mockReport.staff.list = [];
     mockReport.staff.byKey = new Map();
     mockPreviousReport.current = null;
+    delete mockReport.previous;
   });
 
-  it("mở view teams -> read model được gọi với includePreviousPeriod=true; view staff thì không", () => {
+  it("previous nhúng sẵn trong read model chính — cả teams lẫn staff đều không request kỳ trước riêng", () => {
     renderWithUrl("&view=teams");
-    expect(mockReadModelCalls.some((args) => args.includePreviousPeriod === true)).toBe(true);
+    expect(mockReadModelCalls.some((args) => args.includePreviousPeriod === true)).toBe(false);
     cleanup();
     mockReadModelCalls.length = 0;
     renderWithUrl("&view=staff");
@@ -462,18 +464,16 @@ describe("ReportViewer — task 2.7 view Theo tổ đội", () => {
     fireEvent.click(screen.getByText("Tổ 1"));
     fireEvent.click(screen.getByText("An"));
     expect(screen.queryByTestId("explorer-panel")).toBeNull();
-    expect(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty")).toHaveValue("An");
+    expect(screen.getByLabelText("Lọc nhanh nhân viên")).toHaveValue("An");
     const dialog = screen.getByRole("dialog", { name: /Chi tiết nhân viên: An/ });
-    expect(within(dialog).getByText(/Nhân viên: An/)).toBeTruthy();
+    expect(within(dialog).getByRole("heading", { name: "An" })).toBeTruthy();
     const search = decodeURIComponent(window.location.search);
     expect(search.includes("view=staff")).toBe(true);
     expect(search.includes("q=An")).toBe(true);
   });
 
   it("có baseline kỳ trước -> cột So với kỳ trước hiển thị phần trăm", () => {
-    mockPreviousReport.current = {
-      teams: { list: [{ key: "team-1", stats: { kpi: 400 } }] },
-    };
+    mockReport.previous = { teams: [{ key: "team-1", kpi: 400 }] };
     renderWithUrl("&view=teams");
     const row = screen.getByText("Tổ 1").closest("tr");
     expect(within(row).getByText("+25,0%")).toBeTruthy();
@@ -540,14 +540,12 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
     mockReport.teams.byKey = new Map();
   });
 
-  it("q/team/by/sort trên URL khôi phục đúng trạng thái sau reload", () => {
-    renderWithUrl("&view=staff&q=0101234567&team=team%20y&by=company&sort=cong_ty:asc");
-    expect(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty")).toHaveValue("0101234567");
+  it("q/team/sort trên URL khôi phục đúng trạng thái sau reload", () => {
+    renderWithUrl("&view=staff&q=0101234567&team=team%20y&sort=name:asc");
+    expect(screen.getByLabelText("Lọc nhanh nhân viên")).toHaveValue("0101234567");
     expect(screen.getByLabelText("Lọc theo tổ đội")).toHaveValue("team y");
-    const table = screen.getByRole("table", { name: "Bảng doanh nghiệp" });
-    expect(within(table).getByRole("columnheader", { name: /Doanh nghiệp/ })).toHaveAttribute("aria-sort", "ascending");
-    expect(screen.getByText("Công ty An Phát")).toBeTruthy();
-    expect(screen.queryByText("Công ty Bình Minh")).toBeNull();
+    const table = screen.getByRole("table", { name: "Bảng nhân viên" });
+    expect(within(table).getByRole("columnheader", { name: /Nhân viên/ })).toHaveAttribute("aria-sort", "ascending");
   });
 
   it("click header sort cập nhật URL và giữ q/team hiện có", () => {
@@ -583,19 +581,20 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
     expect(screen.getByRole("columnheader", { name: /^Tổ đội/ })).toHaveAttribute("aria-sort", "ascending");
   });
 
-  it("click dòng nhân viên mở modal, wire activeStaff cho export menu và không đưa selection lên URL", () => {
+  it("click dòng nhân viên mở modal, wire activeStaff cho export menu và đưa selection lên URL làm deep-link", () => {
     renderWithUrl("&view=staff");
     const table = screen.getByRole("table", { name: "Bảng nhân viên" });
     fireEvent.click(within(table).getByText("An").closest("tr"));
 
     const dialog = getStaffDetailDialog();
-    expect(within(dialog).getByText(/Nhân viên: An/)).toBeTruthy();
+    expect(within(dialog).getByRole("heading", { name: "An" })).toBeTruthy();
     expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("staff-an");
-    expect(decodeURIComponent(window.location.search)).not.toContain("staff-an");
+    expect(decodeURIComponent(window.location.search)).toContain("staff=staff-an");
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(queryStaffDetailDialog()).toBeNull();
     expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("");
+    expect(decodeURIComponent(window.location.search)).not.toContain("staff=staff-an");
   });
 
   it("selection cũ trong preferences không tự mở modal và không đổi phạm vi activeStaff khi chưa click", () => {
@@ -636,7 +635,7 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
     fireEvent.click(within(totalHeader).getByRole("button"));
     expect(getStaffDetailDialog()).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty"), { target: { value: "0107654321" } });
+    fireEvent.change(screen.getByLabelText("Lọc nhanh nhân viên"), { target: { value: "0107654321" } });
     expect(getStaffDetailDialog()).toBeTruthy();
     expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("staff-an");
   });
@@ -647,20 +646,18 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
     fireEvent.click(within(table).getByText("An").closest("tr"));
     expect(getStaffDetailDialog()).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty"), { target: { value: "khong-ton-tai" } });
+    fireEvent.change(screen.getByLabelText("Lọc nhanh nhân viên"), { target: { value: "khong-ton-tai" } });
     expect(queryStaffDetailDialog()).toBeNull();
     expect(screen.getByTestId("export-menu").getAttribute("data-active-staff")).toBe("");
   });
 
-  it("popstate khôi phục q/by/sort của view staff", () => {
+  it("popstate khôi phục q/sort của view staff", () => {
     renderWithUrl("&view=staff");
-    window.history.pushState({}, "", "/?tab=reports&view=staff&by=company&q=0101234567&sort=cong_ty:asc");
+    window.history.pushState({}, "", "/?tab=reports&view=staff&q=0101234567&sort=name:asc");
     fireEvent.popState(window);
-    expect(screen.getByLabelText("Tìm nhân viên, MST hoặc công ty")).toHaveValue("0101234567");
-    const table = screen.getByRole("table", { name: "Bảng doanh nghiệp" });
-    expect(within(table).getByRole("columnheader", { name: /Doanh nghiệp/ })).toHaveAttribute("aria-sort", "ascending");
-    expect(screen.getByText("Công ty An Phát")).toBeTruthy();
-    expect(screen.queryByText("Công ty Bình Minh")).toBeNull();
+    expect(screen.getByLabelText("Lọc nhanh nhân viên")).toHaveValue("0101234567");
+    const table = screen.getByRole("table", { name: "Bảng nhân viên" });
+    expect(within(table).getByRole("columnheader", { name: /Nhân viên/ })).toHaveAttribute("aria-sort", "ascending");
   });
 });
 

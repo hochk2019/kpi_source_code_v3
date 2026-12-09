@@ -6,13 +6,6 @@ import { ReportStaffView } from "@/components/reporting/ReportStaffView.jsx";
 
 vi.unmock("@/components/ui/dialog.tsx");
 
-const COMPANY_INSIGHTS = {
-  companies: [
-    { mst: "0101234567", name: "Công ty An Phát", decls: 3, kpi: 65, isNew: true },
-    { mst: "0107654321", name: "Công ty Bình Minh", decls: 1, kpi: 10, isNew: false },
-  ],
-};
-
 function declaration(so_tk, mst, cong_ty, nhan_vien, team, kpi, num_items = 1) {
   return { so_tk, mst, cong_ty, nhan_vien, team, kpi, num_items, date: "2026-11-05" };
 }
@@ -62,16 +55,19 @@ function baseProps(overrides = {}) {
       { key: "team x", name: "Team X" },
       { key: "team y", name: "Team Y" },
     ],
-    companyInsights: COMPANY_INSIGHTS,
     query: "",
     team: "all",
-    by: "staff",
+    show: "all",
     sort: { key: "kpi", direction: "desc" },
     onQueryChange: vi.fn(),
     onTeamChange: vi.fn(),
-    onByChange: vi.fn(),
+    onShowChange: vi.fn(),
     onSortChange: vi.fn(),
     onSelectStaff: vi.fn(),
+    onNavigateStaff: vi.fn(),
+    rankMoves: null,
+    from: "2026-11-01",
+    to: "2026-11-30",
     canExport: true,
     exporting: false,
     onExportStaffDetail: vi.fn(),
@@ -136,12 +132,14 @@ describe("ReportStaffView", () => {
     cleanup();
   });
 
-  it("toolbar có search, dropdown Tổ đội và segmented Theo nhân viên/Theo doanh nghiệp", () => {
+  it("toolbar có search gợi ý, dropdown Tổ đội và segmented lọc nhanh theo trạng thái", () => {
     renderView();
-    expect(screen.getByPlaceholderText(/Tìm nhân viên, MST, công ty/)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Gõ hoặc chọn tên nhân viên/)).toBeInTheDocument();
     expect(screen.getByLabelText("Lọc theo tổ đội")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Theo nhân viên" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Theo doanh nghiệp" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tất cả" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trên trung bình tổ" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dưới trung bình tổ" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chưa có tờ khai" })).toBeInTheDocument();
   });
 
   it("toolbar có nút xuất Excel toàn bộ nhân viên và gọi handler legacy", () => {
@@ -150,10 +148,11 @@ describe("ReportStaffView", () => {
     expect(props.onExportStaffAll).toHaveBeenCalledTimes(1);
   });
 
-  it("bảng nhân viên có đủ 8 cột đúng thứ tự theo design 4.3", () => {
+  it("bảng nhân viên có đủ 10 cột đúng thứ tự theo design mục 9", () => {
     renderView();
     const table = screen.getByRole("table", { name: "Bảng nhân viên" });
     expect(headerTexts(table)).toEqual([
+      "Hạng",
       "Nhân viên",
       "Tổ đội",
       "Tờ khai",
@@ -162,7 +161,34 @@ describe("ReportStaffView", () => {
       "Cộng trừ",
       "Tổng điểm",
       "Doanh nghiệp",
+      "So với trung bình tổ",
     ]);
+  });
+
+  it("cột Hạng hiển thị số hạng theo thứ tự server và chuyển động từ rankMoves", () => {
+    renderView({ rankMoves: new Map([["staff-an", 2], ["staff-binh", -1]]) });
+    const rowAn = staffTableRow("Nguyễn Văn An");
+    expect(within(rowAn).getByText("1")).toBeInTheDocument();
+    expect(within(rowAn).getByLabelText("Lên 2 hạng")).toBeInTheDocument();
+    const rowBinh = staffTableRow("Trần Thị Bình");
+    expect(within(rowBinh).getByText("2")).toBeInTheDocument();
+    expect(within(rowBinh).getByLabelText("Xuống 1 hạng")).toBeInTheDocument();
+  });
+
+  it("cột So với trung bình tổ hiển thị phần trăm chênh khi tổ có từ 2 người xếp hạng", () => {
+    const staff = [
+      makeStaffAn(),
+      makeStaffBinh({ teamLabel: "Team X", teamNames: ["Team X"] }),
+    ];
+    renderView({ staff });
+    // KPI thuan cua An = 100 - 20 cong tru = 80; trung binh to X = (80 + 50) / 2 = 65.
+    expect(within(staffTableRow("Nguyễn Văn An")).getByText("+23,1%")).toBeInTheDocument();
+    expect(within(staffTableRow("Trần Thị Bình")).getByText("−23,1%")).toBeInTheDocument();
+  });
+
+  it("tổ một người thì cột So với trung bình tổ hiển thị gạch ngang", () => {
+    renderView();
+    expect(within(staffTableRow("Nguyễn Văn An")).getByText("—")).toBeInTheDocument();
   });
 
   it("row nhân viên tách KPI/cộng trừ/tổng và hiển thị số doanh nghiệp distinct", () => {
@@ -216,7 +242,7 @@ describe("ReportStaffView", () => {
 
   it("typing trong search gọi onQueryChange", () => {
     const { props } = renderView();
-    fireEvent.change(screen.getByPlaceholderText(/Tìm nhân viên, MST, công ty/), { target: { value: "0101" } });
+    fireEvent.change(screen.getByPlaceholderText(/Gõ hoặc chọn tên nhân viên/), { target: { value: "0101" } });
     expect(props.onQueryChange).toHaveBeenCalledWith("0101");
   });
 
@@ -226,10 +252,45 @@ describe("ReportStaffView", () => {
     expect(props.onTeamChange).toHaveBeenCalledWith("team y");
   });
 
-  it("bấm segmented Theo doanh nghiệp gọi onByChange", () => {
+  it("bấm segmented Trên trung bình tổ gọi onShowChange", () => {
     const { props } = renderView();
-    fireEvent.click(screen.getByRole("button", { name: "Theo doanh nghiệp" }));
-    expect(props.onByChange).toHaveBeenCalledWith("company");
+    fireEvent.click(screen.getByRole("button", { name: "Trên trung bình tổ" }));
+    expect(props.onShowChange).toHaveBeenCalledWith("above");
+  });
+
+  it("show=idle chỉ giữ nhân viên chưa có tờ khai", () => {
+    const staff = [
+      makeStaffAn(),
+      makeStaffBinh({ key: "staff-zero", name: "Lê Văn Chưa", stats: { decls: 0, items: 0, kpi: 0, import: 0, export: 0 }, rows: [] }),
+    ];
+    renderView({ staff, show: "idle" });
+    expect(screen.queryByText("Nguyễn Văn An")).not.toBeInTheDocument();
+    expect(screen.getByText("Lê Văn Chưa")).toBeInTheDocument();
+  });
+
+  it("show=above/below lọc theo mức so với trung bình tổ", () => {
+    const staff = [
+      makeStaffAn(),
+      makeStaffBinh({ teamLabel: "Team X", teamNames: ["Team X"] }),
+    ];
+    renderView({ staff, show: "above" });
+    expect(screen.getByText("Nguyễn Văn An")).toBeInTheDocument();
+    expect(screen.queryByText("Trần Thị Bình")).not.toBeInTheDocument();
+    cleanup();
+    renderView({ staff, show: "below" });
+    expect(screen.queryByText("Nguyễn Văn An")).not.toBeInTheDocument();
+    expect(screen.getByText("Trần Thị Bình")).toBeInTheDocument();
+  });
+
+  it("gợi ý search hiện nhân viên khớp; chọn gợi ý mở dialog và xoá ô search", () => {
+    const { props } = renderView({ query: "Bình" });
+    const input = screen.getByPlaceholderText(/Gõ hoặc chọn tên nhân viên/);
+    fireEvent.focus(input);
+    const option = screen.getByRole("option", { name: /Trần Thị Bình/ });
+    fireEvent.mouseDown(option);
+    expect(props.onSelectStaff).toHaveBeenCalledWith("staff-binh");
+    expect(props.onQueryChange).toHaveBeenCalledWith("");
+    expect(getStaffDetailDialog()).toBeInTheDocument();
   });
 
   it("query theo MST lọc đúng staff có công ty đó ở chế độ nhân viên", () => {
@@ -242,36 +303,6 @@ describe("ReportStaffView", () => {
     renderView({ team: "team y" });
     expect(screen.queryByText("Nguyễn Văn An")).not.toBeInTheDocument();
     expect(screen.getByText("Trần Thị Bình")).toBeInTheDocument();
-  });
-
-  it("bảng doanh nghiệp có đủ 6 cột, gom nhân viên phụ trách và badge Mới", () => {
-    renderView({ by: "company" });
-    const table = screen.getByRole("table", { name: "Bảng doanh nghiệp" });
-    expect(headerTexts(table)).toEqual(["Doanh nghiệp", "MST", "Nhân viên phụ trách", "Tờ khai", "Điểm KPI", "Mới"]);
-    const row = within(table).getByText("Công ty An Phát").closest("tr");
-    expect(within(row).getByText("0101234567")).toBeInTheDocument();
-    expect(within(row).getByText("Nguyễn Văn An, Trần Thị Bình")).toBeInTheDocument();
-    expect(within(row).getByText("3")).toBeInTheDocument();
-    expect(within(row).getByText("65")).toBeInTheDocument();
-    expect(within(row).getByText("Mới")).toBeInTheDocument();
-  });
-
-  it("query MST ở chế độ doanh nghiệp chỉ giữ đúng công ty đó, không lôi cả công ty khác của cùng nhân viên", () => {
-    renderView({ by: "company", query: "0107654321" });
-    expect(screen.getByText("Công ty Bình Minh")).toBeInTheDocument();
-    expect(screen.queryByText("Công ty An Phát")).not.toBeInTheDocument();
-  });
-
-  it("thiếu companyInsights thì bỏ cột Mới", () => {
-    renderView({ by: "company", companyInsights: null });
-    expect(screen.queryByRole("columnheader", { name: "Mới" })).not.toBeInTheDocument();
-  });
-
-  it("click header bảng doanh nghiệp gọi sort đúng key", () => {
-    const { props } = renderView({ by: "company", sort: { key: "kpi", direction: "desc" } });
-    const table = screen.getByRole("table", { name: "Bảng doanh nghiệp" });
-    fireEvent.click(within(within(table).getByRole("columnheader", { name: /Doanh nghiệp/ })).getByRole("button"));
-    expect(props.onSortChange).toHaveBeenCalledWith({ key: "cong_ty", direction: "asc" });
   });
 
   it("phân trang khi có hơn 50 dòng; trang đầu 50 dòng và nút Sau mở phần còn lại", () => {
@@ -312,7 +343,7 @@ describe("ReportStaffView", () => {
     expect(dialog).toHaveClass("max-w-5xl");
     expect(dialog.className).toContain("max-sm:max-w-[calc(100%-2rem)]");
     expect(dialog).toHaveClass("sm:max-w-5xl");
-    expect(within(dialog).getByText(/Nhân viên: Nguyễn Văn An/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Nguyễn Văn An" })).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Bảng nhân viên", hidden: true })).toBeInTheDocument();
     expect(staffTableRow("Nguyễn Văn An")).toHaveAttribute("aria-current", "true");
   });
@@ -385,16 +416,6 @@ describe("ReportStaffView", () => {
     expect(props.onSelectStaff).toHaveBeenLastCalledWith("all");
   });
 
-  it("đổi sang chế độ doanh nghiệp thì modal nhân viên đóng", async () => {
-    const { props, rerender } = renderView();
-    fireEvent.click(staffTableRow("Nguyễn Văn An"));
-    expect(getStaffDetailDialog()).toBeInTheDocument();
-
-    rerender(<StatefulReportStaffView {...props} by="company" />);
-    await waitFor(() => expect(queryStaffDetailDialog()).not.toBeInTheDocument());
-    expect(props.onSelectStaff).toHaveBeenLastCalledWith("all");
-  });
-
   it("đổi search/sort nhưng nhân viên vẫn còn trong kết quả thì modal không đóng", () => {
     const { props, rerender } = renderView();
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
@@ -437,14 +458,13 @@ describe("ReportStaffView", () => {
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
     const dialog = getStaffDetailDialog();
 
-    expect(within(dialog).getByText("Cột báo cáo")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /Cột hiển thị/ })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Xuất Excel" })).toBeInTheDocument();
-    const companyTable = within(dialog).getByRole("table");
-    expect(within(companyTable).getByRole("columnheader", { name: "Công ty" })).toBeInTheDocument();
-    expect(within(companyTable).getByText("Công ty An Phát")).toBeInTheDocument();
+    expect(within(dialog).getByRole("tab", { name: /Doanh nghiệp \(1\)/ })).toBeInTheDocument();
+    expect(within(dialog).getByText("Công ty An Phát")).toBeInTheDocument();
   });
 
-  it("modal render StaffDetailCard với export, chọn cột và phân trang chi tiết được wire", () => {
+  it("dialog wire export va phan trang chi tiet tu view", () => {
     const { props } = renderView();
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
     const dialog = getStaffDetailDialog();
@@ -452,21 +472,29 @@ describe("ReportStaffView", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Xuất Excel" }));
     expect(props.onExportStaffDetail).toHaveBeenCalledWith(props.staffByKey.get("staff-an"));
 
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Mục hàng" }));
-    expect(props.onToggleColumnVisibility).toHaveBeenCalledWith("items");
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Chi tiết" }));
-    expect(within(dialog).getByText("Loai hinh")).toBeInTheDocument();
-    const detailPageSizeSelect = within(dialog).getByRole("combobox");
+    fireEvent.click(within(dialog).getByRole("tab", { name: /Tờ khai \(\d+\)/ }));
+    const detailPageSizeSelect = within(dialog).getByLabelText("Số tờ khai chi tiết mỗi trang", { selector: "select" });
     expect(detailPageSizeSelect).toHaveValue("20");
     fireEvent.change(detailPageSizeSelect, { target: { value: "50" } });
     expect(props.onDetailPageSizeChange).toHaveBeenCalled();
   });
 
+  it("dieu huong Nguoi truoc/sau trong dialog goi onNavigateStaff voi key ke tiep, quay vong o dau danh sach", () => {
+    const { props } = renderView();
+    fireEvent.click(staffTableRow("Nguyễn Văn An"));
+    const dialog = getStaffDetailDialog();
+
+    // Sort mac dinh kpi desc: An dau danh sach — Nguoi sau la Binh, Nguoi truoc quay vong cung la Binh.
+    fireEvent.click(within(dialog).getByRole("button", { name: /Người sau/ }));
+    expect(props.onNavigateStaff).toHaveBeenCalledWith("staff-binh");
+    fireEvent.click(within(dialog).getByRole("button", { name: /Người trước/ }));
+    expect(props.onNavigateStaff).toHaveBeenCalledWith("staff-binh");
+  });
+
   it("selectedStaffKey truyền sẵn tự mở modal cho click-through nếu người đó có trong kết quả", () => {
     renderView({ selectedStaffKey: "staff-an", query: "Nguyễn Văn An" });
     const dialog = getStaffDetailDialog();
-    expect(within(dialog).getByText(/Nhân viên: Nguyễn Văn An/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Nguyễn Văn An" })).toBeInTheDocument();
     expect(staffTableRow("Nguyễn Văn An")).toHaveAttribute("aria-current", "true");
   });
 
@@ -480,27 +508,19 @@ describe("ReportStaffView", () => {
 
     fireEvent.click(staffTableRow("Nguyễn Văn An"));
     const dialog = getStaffDetailDialog();
-    expect(within(dialog).getByText(/Nhân viên: Nguyễn Văn An từ lookup/)).toBeInTheDocument();
-  });
-
-  it("dòng trong bảng doanh nghiệp không mở modal chi tiết nhân viên", () => {
-    const { props } = renderView({ by: "company" });
-    const table = screen.getByRole("table", { name: "Bảng doanh nghiệp" });
-    fireEvent.click(within(table).getByText("Công ty An Phát").closest("tr"));
-    expect(props.onSelectStaff).not.toHaveBeenCalled();
-    expect(queryStaffDetailDialog()).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Nguyễn Văn An từ lookup" })).toBeInTheDocument();
   });
 
   it("empty state khi chưa có dữ liệu vẫn giữ toolbar và chỉ thay vùng bảng", () => {
     renderView({ staff: [] });
-    expect(screen.getByPlaceholderText(/Tìm nhân viên, MST, công ty/)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Gõ hoặc chọn tên nhân viên/)).toBeInTheDocument();
     expect(screen.getByText(/Chưa có dữ liệu nhân viên/)).toBeInTheDocument();
     expect(screen.queryByRole("table", { name: "Bảng nhân viên" })).not.toBeInTheDocument();
   });
 
   it("empty state khi filter không khớp vẫn giữ toolbar", () => {
     renderView({ query: "khong-ton-tai" });
-    expect(screen.getByPlaceholderText(/Tìm nhân viên, MST, công ty/)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Gõ hoặc chọn tên nhân viên/)).toBeInTheDocument();
     expect(screen.getByText(/Không có nhân viên nào khớp/)).toBeInTheDocument();
   });
 
@@ -527,7 +547,7 @@ describe("ReportStaffView với countOnly (spec team-roster-manager-dates 4.2)",
     const row = screen.getAllByText("Sơn")[0].closest("tr");
     const dashes = Array.from(row.querySelectorAll("td")).filter((td) => td.textContent === "—");
     expect(dashes.length).toBeGreaterThanOrEqual(3);
-    expect(dashes[0].getAttribute("title")).toBe("Quản lý: chỉ đếm số tờ");
+    expect(dashes.some((td) => td.getAttribute("title") === "Quản lý: chỉ đếm số tờ")).toBe(true);
   });
 
   it("dòng countOnly vẫn hiển thị số tờ khai", () => {
@@ -540,7 +560,7 @@ describe("ReportStaffView với countOnly (spec team-roster-manager-dates 4.2)",
   it("dòng nhân viên thường vẫn hiển thị số điểm bình thường", () => {
     renderView({ staff: [makeStaffBinh()] });
     const row = screen.getAllByText("Trần Thị Bình")[0].closest("tr");
-    const dashes = Array.from(row.querySelectorAll("td")).filter((td) => td.textContent === "—");
-    expect(dashes.length).toBe(0);
+    expect(within(row).getByText("9")).toBeInTheDocument();
+    expect(within(row).getByText("5")).toBeInTheDocument();
   });
 });

@@ -13,17 +13,19 @@ import {
 } from "@/components/reporting/reportingDetailUtils.js";
 import { SegmentedControl } from "@/components/reporting/shared/SegmentedControl.jsx";
 import { sortRows } from "@/components/reporting/sortRows.js";
-import { ReportStaffDetailPanel } from "@/components/reporting/ReportStaffDetailPanel.jsx";
 import {
-  COMPANY_TABLE_SORT_KEYS,
   DEFAULT_STAFF_SORT,
   STAFF_TABLE_SORT_KEYS,
-  buildCompanyRows,
+  attachRanks,
+  attachTeamAverage,
   buildStaffRows,
   buildStaffTotals,
-  filterCompanyRows,
+  filterStaffByState,
   filterStaffRows,
 } from "@/components/reporting/staffViewModel.js";
+import { RankMove } from "@/components/reporting/shared/RankMove.jsx";
+import { StaffDetailDialog } from "@/components/reporting/StaffDetailDialog.jsx";
+import { declarationsHref } from "@/components/reporting/shared/reportLinks.js";
 
 const DEFAULT_TABLE_PAGE_SIZE = 50;
 const MAX_TABLE_PAGE_SIZE = 500;
@@ -39,14 +41,6 @@ const STAFF_COLUMNS = [
   { key: "companies", label: "Doanh nghiệp", align: "right", type: "number" },
 ];
 
-const COMPANY_COLUMNS = [
-  { key: "cong_ty", label: "Doanh nghiệp", align: "left", type: "text" },
-  { key: "mst", label: "MST", align: "left", type: "text" },
-  { key: "staff", label: "Nhân viên phụ trách", align: "left", type: "text" },
-  { key: "decls", label: "Tờ khai", align: "right", type: "number" },
-  { key: "kpi", label: "Điểm KPI", align: "right", type: "number" },
-  { key: "isNew", label: "Mới", align: "left", type: "number" },
-];
 
 function clampPageSize(value) {
   const numeric = Number(value);
@@ -228,6 +222,13 @@ function PaginationControls({ pagination, formatInt, selectLabel }) {
   );
 }
 
+function formatVsTeam(value) {
+  if (!Number.isFinite(value)) return "—";
+  if (value === 0) return "0%";
+  const abs = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(Math.abs(value));
+  return `${value > 0 ? "+" : "−"}${abs}%`;
+}
+
 function StaffTable({
   totals,
   pagination,
@@ -244,9 +245,11 @@ function StaffTable({
         <table aria-label="Bảng nhân viên" className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-[color:var(--ds-border-strong)] bg-[color:var(--ds-surface-muted)] text-xs text-[color:var(--ds-text-muted)]">
+              <th className="px-3 py-2 text-left font-medium">Hạng</th>
               {STAFF_COLUMNS.map((column) => (
                 <SortableHeader key={column.key} column={column} sort={sort} onSortChange={onSortChange} />
               ))}
+              <th className="px-3 py-2 text-right font-medium">So với trung bình tổ</th>
             </tr>
           </thead>
           <tbody>
@@ -270,6 +273,12 @@ function StaffTable({
                     selected ? "bg-[color:var(--ds-surface-muted)]" : ""
                   }`}
                 >
+                  <td className="px-3 py-2">
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      {row.rank ?? "—"}
+                      <RankMove move={row.move} />
+                    </span>
+                  </td>
                   <td className="px-3 py-2 font-medium text-[color:var(--ds-text-primary)]">{row.name}</td>
                   <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{row.team}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.decls)}</td>
@@ -298,12 +307,24 @@ function StaffTable({
                   >
                     {formatInt(row.companies)}
                   </td>
+                  <td
+                    className={`px-3 py-2 text-right tabular-nums ${
+                      Number.isFinite(row.vsTeam) && row.vsTeam > 0
+                        ? "text-[color:var(--ds-success-text)]"
+                        : Number.isFinite(row.vsTeam) && row.vsTeam < 0
+                          ? "text-[color:var(--ds-destructive)]"
+                          : ""
+                    }`}
+                  >
+                    {formatVsTeam(row.vsTeam)}
+                  </td>
                 </tr>
               );
             })}
           </tbody>
           <tfoot>
             <tr className="border-t border-[color:var(--ds-border-strong)] bg-[color:var(--ds-surface-muted)] font-medium text-[color:var(--ds-text-primary)]">
+              <td className="px-3 py-2" />
               <td className="px-3 py-2 font-semibold">Tổng</td>
               <td className="px-3 py-2" />
               <td className="px-3 py-2 text-right tabular-nums">{formatInt(totals.decls)}</td>
@@ -312,60 +333,12 @@ function StaffTable({
               <td className="px-3 py-2 text-right tabular-nums">{formatDecimal(totals.adjust)}</td>
               <td className="px-3 py-2 text-right font-semibold tabular-nums">{formatDecimal(totals.total)}</td>
               <td className="px-3 py-2" />
+              <td className="px-3 py-2" />
             </tr>
           </tfoot>
         </table>
       </div>
       <PaginationControls pagination={pagination} formatInt={formatInt} selectLabel="Số dòng nhân viên mỗi trang" />
-    </div>
-  );
-}
-
-function CompanyTable({ pagination, sort, onSortChange, includeNewColumn, formatInt, formatDecimal }) {
-  const columns = includeNewColumn ? COMPANY_COLUMNS : COMPANY_COLUMNS.filter((column) => column.key !== "isNew");
-  return (
-    <div className="space-y-2">
-      <div className="overflow-x-auto border border-[color:var(--ds-border-subtle)]">
-        <table aria-label="Bảng doanh nghiệp" className="min-w-full text-sm">
-          <thead>
-            <tr className="border-b border-[color:var(--ds-border-strong)] bg-[color:var(--ds-surface-muted)] text-xs text-[color:var(--ds-text-muted)]">
-              {columns.map((column) => (
-                <SortableHeader key={column.key} column={column} sort={sort} onSortChange={onSortChange} />
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {pagination.chunk.map((row) => (
-              <tr
-                key={row.key}
-                className="border-b border-[color:var(--ds-border-subtle)] last:border-0 hover:bg-ds-surface-muted"
-              >
-                <td className="max-w-[22rem] truncate px-3 py-2 font-medium text-[color:var(--ds-text-primary)]" title={row.cong_ty}>
-                  {row.cong_ty}
-                </td>
-                <td className="px-3 py-2 tabular-nums text-[color:var(--ds-text-secondary)]">{row.mst || "—"}</td>
-                <td className="max-w-[18rem] truncate px-3 py-2 text-[color:var(--ds-text-secondary)]" title={row.staff || undefined}>
-                  {row.staff || "—"}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.decls)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatDecimal(row.kpi)}</td>
-                {includeNewColumn ? (
-                  <td className="px-3 py-2">
-                    {row.isNew === true ? (
-                      <span className="inline-flex rounded-full bg-[color:var(--ds-success-soft)] px-2 py-0.5 text-xs font-medium text-[color:var(--ds-success-text)]">
-                        Mới
-                      </span>
-                    ) : (
-                      <span className="text-[color:var(--ds-text-muted)]">—</span>
-                    )}
-                  </td>
-                ) : null}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <PaginationControls pagination={pagination} formatInt={formatInt} selectLabel="Số dòng doanh nghiệp mỗi trang" />
     </div>
   );
 }
@@ -378,9 +351,8 @@ function EmptyState({ message }) {
   );
 }
 
-function effectiveSortForMode(sort, by) {
-  const keys = by === "company" ? COMPANY_TABLE_SORT_KEYS : STAFF_TABLE_SORT_KEYS;
-  return keys.includes(sort?.key) ? sort : { ...DEFAULT_STAFF_SORT };
+function effectiveStaffSort(sort) {
+  return STAFF_TABLE_SORT_KEYS.includes(sort?.key) ? sort : { ...DEFAULT_STAFF_SORT };
 }
 
 function normalizePanelKey(value) {
@@ -421,17 +393,20 @@ export function ReportStaffView({
   staff = [],
   staffByKey = null,
   teams = [],
-  companyInsights = null,
   query = "",
   team = "all",
-  by = "staff",
+  show = "all",
   sort = DEFAULT_STAFF_SORT,
   selectedStaffKey = null,
   onQueryChange,
   onTeamChange,
-  onByChange,
+  onShowChange,
   onSortChange,
   onSelectStaff,
+  onNavigateStaff,
+  rankMoves = null,
+  from,
+  to,
   canExport = true,
   exportDisabledReason = "",
   exporting = false,
@@ -458,29 +433,28 @@ export function ReportStaffView({
     () => filterStaffRows(safeStaff, { q: query, team }),
     [safeStaff, query, team],
   );
-  const effectiveSort = useMemo(() => effectiveSortForMode(sort, by), [sort, by]);
+  const effectiveSort = useMemo(() => effectiveStaffSort(sort), [sort]);
 
-  const staffRows = useMemo(() => buildStaffRows(filteredStaff), [filteredStaff]);
-  const sortedStaffRows = useMemo(() => sortRows(staffRows, effectiveSort), [staffRows, effectiveSort]);
-  const staffTotals = useMemo(() => buildStaffTotals(staffRows), [staffRows]);
+  // Hang va muc so voi trung binh to la thong ke cua population (chi loc theo to),
+  // khong phu thuoc q/show; q va show chi an/hien cac dong sau khi da gan chi so.
+  const populationRows = useMemo(() => {
+    const base = buildStaffRows(teamFilteredStaff);
+    return attachTeamAverage(attachRanks(base, rankMoves));
+  }, [teamFilteredStaff, rankMoves]);
+  const displayRows = useMemo(() => {
+    const visibleKeys = new Set(
+      filteredStaff.map((item) => item?.key || item?.name),
+    );
+    const afterQuery = populationRows.filter((row) => visibleKeys.has(row.key || row.name));
+    return filterStaffByState(afterQuery, show);
+  }, [populationRows, filteredStaff, show]);
+  const sortedStaffRows = useMemo(() => sortRows(displayRows, effectiveSort), [displayRows, effectiveSort]);
+  const staffTotals = useMemo(() => buildStaffTotals(displayRows), [displayRows]);
 
-  const companyRowsAll = useMemo(
-    () => buildCompanyRows(teamFilteredStaff, companyInsights),
-    [teamFilteredStaff, companyInsights],
-  );
-  const filteredCompanyRows = useMemo(
-    () => filterCompanyRows(companyRowsAll, { q: query }),
-    [companyRowsAll, query],
-  );
-  const sortedCompanyRows = useMemo(
-    () => sortRows(filteredCompanyRows, effectiveSort),
-    [filteredCompanyRows, effectiveSort],
-  );
-
-  const staffPagination = useTablePagination(sortedStaffRows, `staff|${query}|${team}`);
-  const companyPagination = useTablePagination(sortedCompanyRows, `company|${query}|${team}`);
+  const staffPagination = useTablePagination(sortedStaffRows, `staff|${query}|${team}|${show}`);
 
   const panelStaffKey = normalizePanelKey(selectedStaffKey);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const searchInputRef = useRef(null);
   const detailOpenerRowRef = useRef(null);
   const detailDialogWasOpenRef = useRef(false);
@@ -505,12 +479,12 @@ export function ReportStaffView({
   );
 
   const panelStaff = useMemo(() => {
-    if (!panelStaffKey || by !== "staff") return null;
+    if (!panelStaffKey) return null;
     const keyMatches = (item) => String(item?.key ?? "") === panelStaffKey;
     if (!filteredStaff.some(keyMatches)) return null;
     const fromLookup = typeof staffByKey?.get === "function" ? staffByKey.get(panelStaffKey) : null;
     return fromLookup || filteredStaff.find(keyMatches) || null;
-  }, [panelStaffKey, by, filteredStaff, staffByKey]);
+  }, [panelStaffKey, filteredStaff, staffByKey]);
 
   // Filter/search/team/mode làm nhân viên biến mất khỏi kết quả thì panel không còn
   // ngữ cảnh nữa và phải đóng. Sort không đổi filteredStaff nên không chạy nhánh này.
@@ -539,6 +513,57 @@ export function ReportStaffView({
     return () => window.clearTimeout(timeoutId);
   }, [panelStaff]);
 
+  const panelRow = useMemo(
+    () => populationRows.find((row) => row.key === panelStaffKey) || null,
+    [populationRows, panelStaffKey],
+  );
+  const rankedTotal = useMemo(
+    () => populationRows.filter((row) => row.rank !== null).length,
+    [populationRows],
+  );
+
+  // Nguoi truoc/sau di theo danh sach bang dang hien thi (sau loc + sort, khong phan trang),
+  // quay vong o hai dau; an khi chi con mot dong (design muc 9).
+  const navigation = useMemo(() => {
+    if (!panelStaffKey || sortedStaffRows.length < 2) return null;
+    const index = sortedStaffRows.findIndex((row) => row.key === panelStaffKey);
+    if (index < 0) return null;
+    const len = sortedStaffRows.length;
+    const go = (delta) => {
+      const target = sortedStaffRows[(index + delta + len) % len];
+      if (!target?.key) return;
+      if (onNavigateStaff) onNavigateStaff(target.key);
+      else selectStaffForPanel(target.key);
+    };
+    return { onPrev: () => go(-1), onNext: () => go(1) };
+  }, [panelStaffKey, sortedStaffRows, onNavigateStaff, selectStaffForPanel]);
+
+  const comparison = useMemo(() => {
+    if (!panelRow || panelRow.countOnly || !Number.isFinite(panelRow.vsTeam)) return null;
+    const teamOf = (row) =>
+      Array.isArray(row?.teamNames) && row.teamNames.length ? row.teamNames[0] : row?.team;
+    const teamName = teamOf(panelRow);
+    const teamRows = populationRows.filter((row) => row.rank !== null && teamOf(row) === teamName);
+    if (teamRows.length < 2) return null;
+    const meanOf = (fn) => teamRows.reduce((sum, row) => sum + fn(row), 0) / teamRows.length;
+    const perDecl = (row) => (row.decls ? row.kpi / row.decls : 0);
+    return {
+      teamName,
+      person: { decls: panelRow.decls, kpi: panelRow.kpi, perDecl: perDecl(panelRow) },
+      mean: { decls: meanOf((row) => row.decls), kpi: meanOf((row) => row.kpi), perDecl: meanOf(perDecl) },
+    };
+  }, [panelRow, populationRows]);
+
+  const pickSuggestion = useCallback(
+    (row) => {
+      if (!row?.key) return;
+      setSuggestionsOpen(false);
+      onQueryChange?.("");
+      selectStaffForPanel(row.key);
+    },
+    [onQueryChange, selectStaffForPanel],
+  );
+
   if (reportLoading) {
     return <p className="px-2 py-8 text-center text-sm text-[color:var(--ds-text-secondary)]">Đang tải dữ liệu báo cáo…</p>;
   }
@@ -547,7 +572,6 @@ export function ReportStaffView({
   }
 
   const hasStaffData = safeStaff.length > 0;
-  const includeNewColumn = !!companyInsights && Array.isArray(companyInsights.companies);
 
   return (
     <div className="space-y-3">
@@ -559,10 +583,44 @@ export function ReportStaffView({
             type="search"
             value={query}
             onChange={(event) => onQueryChange?.(event.target.value)}
-            placeholder="Tìm nhân viên, MST, công ty..."
-            aria-label="Tìm nhân viên, MST hoặc công ty"
+            onFocus={() => setSuggestionsOpen(true)}
+            onBlur={() => setSuggestionsOpen(false)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                setSuggestionsOpen(false);
+              } else if (event.key === "Enter" && suggestionsOpen && query.trim() && sortedStaffRows.length) {
+                event.preventDefault();
+                pickSuggestion(sortedStaffRows[0]);
+              }
+            }}
+            placeholder="Gõ hoặc chọn tên nhân viên…"
+            aria-label="Lọc nhanh nhân viên"
             className="w-72 max-w-full rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] py-1.5 pl-8 pr-2 text-sm text-[color:var(--ds-text-primary)] focus:border-[color:var(--ds-border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
           />
+          {suggestionsOpen && query.trim() && sortedStaffRows.length ? (
+            <div
+              role="listbox"
+              aria-label="Gợi ý nhân viên"
+              className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] shadow-md"
+            >
+              {sortedStaffRows.slice(0, 8).map((row) => (
+                <button
+                  key={row.key || row.name}
+                  type="button"
+                  role="option"
+                  aria-selected="false"
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    pickSuggestion(row);
+                  }}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm text-[color:var(--ds-text-primary)] hover:bg-[color:var(--ds-surface-muted)]"
+                >
+                  <span>{row.name}</span>
+                  <span className="text-xs text-[color:var(--ds-text-muted)]">{row.team}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <select
@@ -580,12 +638,14 @@ export function ReportStaffView({
         </select>
 
         <SegmentedControl
-          label="Chế độ xem theo nhân viên hoặc doanh nghiệp"
-          value={by}
-          onChange={(next) => onByChange?.(next)}
+          label="Lọc nhanh theo trạng thái"
+          value={show}
+          onChange={(next) => onShowChange?.(next)}
           options={[
-            { value: "staff", label: "Theo nhân viên" },
-            { value: "company", label: "Theo doanh nghiệp" },
+            { value: "all", label: "Tất cả" },
+            { value: "above", label: "Trên trung bình tổ" },
+            { value: "below", label: "Dưới trung bình tổ" },
+            { value: "idle", label: "Chưa có tờ khai" },
           ]}
         />
 
@@ -601,38 +661,21 @@ export function ReportStaffView({
         </div>
       </div>
 
-      {by === "staff" ? (
-        sortedStaffRows.length ? (
-          <StaffTable
-            totals={staffTotals}
-            pagination={staffPagination}
-            sort={effectiveSort}
-            onSortChange={onSortChange}
-            selectedStaffKey={panelStaffKey}
-            onSelectStaff={selectStaffForPanel}
-            formatInt={formatInt}
-            formatDecimal={formatDecimal}
-          />
-        ) : (
-          <EmptyState
-            message={hasStaffData
-              ? "Không có nhân viên nào khớp với bộ lọc hiện tại."
-              : "Chưa có dữ liệu nhân viên trong giai đoạn được chọn."}
-          />
-        )
-      ) : sortedCompanyRows.length ? (
-        <CompanyTable
-          pagination={companyPagination}
+      {sortedStaffRows.length ? (
+        <StaffTable
+          totals={staffTotals}
+          pagination={staffPagination}
           sort={effectiveSort}
           onSortChange={onSortChange}
-          includeNewColumn={includeNewColumn}
+          selectedStaffKey={panelStaffKey}
+          onSelectStaff={selectStaffForPanel}
           formatInt={formatInt}
           formatDecimal={formatDecimal}
         />
       ) : (
         <EmptyState
           message={hasStaffData
-            ? "Không có doanh nghiệp nào khớp với bộ lọc hiện tại."
+            ? "Không có nhân viên nào khớp với bộ lọc hiện tại."
             : "Chưa có dữ liệu nhân viên trong giai đoạn được chọn."}
         />
       )}
@@ -640,22 +683,34 @@ export function ReportStaffView({
       <AppDialog open={!!panelStaff} onOpenChange={handleDetailDialogOpenChange}>
         <AppDialogContent
           size="xl"
+          aria-label={panelStaff ? `Chi tiết nhân viên: ${panelStaff.name}` : "Chi tiết nhân viên"}
           className="flex max-h-[calc(100vh-2rem)] flex-col overflow-hidden p-0 sm:max-h-[85vh]"
         >
           {panelStaff ? (
-            <ReportStaffDetailPanel
+            <StaffDetailDialog
               staff={panelStaff}
-              canExport={canExport}
-              exportDisabledReason={exportDisabledReason}
-              onExport={() => onExportStaffDetail?.(panelStaff)}
-              exporting={exporting}
-              columnVisibility={columnVisibility}
+              rank={panelRow?.rank ?? null}
+              move={panelRow?.move ?? null}
+              rankedTotal={rankedTotal}
+              comparison={comparison}
+              navigation={navigation}
+              declarationsHref={declarationsHref({ from, to, staff: panelStaff.name })}
+              from={from}
+              to={to}
+              visibleColumns={columnVisibility}
               onToggleColumnVisibility={onToggleColumnVisibility}
               detailPageSize={detailPageSize}
               detailPageSizeMode={detailPageSizeMode}
               detailPageSizeCustomInput={detailPageSizeCustomInput}
               onDetailPageSizeChange={onDetailPageSizeChange}
               onDetailPageSizeCustomInputChange={onDetailPageSizeCustomInputChange}
+              canExport={canExport}
+              exportDisabledReason={exportDisabledReason}
+              exporting={exporting}
+              onExport={() => onExportStaffDetail?.(panelStaff)}
+              onClose={() => selectStaffForPanel(null)}
+              formatInt={formatInt}
+              formatDecimal={formatDecimal}
             />
           ) : null}
         </AppDialogContent>

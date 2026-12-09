@@ -534,26 +534,9 @@ describe('Luồng quản trị – Báo Cáo KPI', () => {
 
 
 
-    // Bảng doanh nghiệp tổng hợp nằm ở view Theo nhân viên, chế độ Theo doanh nghiệp.
+    // Task D2: chế độ "Theo doanh nghiệp" không còn trong view nhân viên —
+    // phần kiểm tra cột hiển thị đi thẳng qua dialog chi tiết nhân viên.
     await user.click(screen.getByRole('tab', { name: 'Theo nhân viên' }));
-
-    await user.click(await screen.findByRole('button', { name: 'Theo doanh nghiệp' }));
-
-    const companyTable = await screen.findByRole('table', { name: 'Bảng doanh nghiệp' });
-
-    await waitFor(() => {
-
-      const companyCells = within(companyTable).getAllByText('Công ty Ánh Dương');
-
-      expect(companyCells.length).toBeGreaterThan(0);
-
-    });
-
-
-
-    // Tuỳ chọn "Cột báo cáo" nằm trong dialog chi tiết nhân viên, không còn nằm
-    // trực tiếp trong view tổng quan sau redesign. Mở một dòng nhân viên thật để kiểm tra.
-    await user.click(screen.getByRole('button', { name: 'Theo nhân viên' }));
 
     const staffTable = await screen.findByRole('table', { name: 'Bảng nhân viên' });
 
@@ -565,17 +548,18 @@ describe('Luồng quản trị – Báo Cáo KPI', () => {
 
     const detailDialog = await screen.findByRole('dialog', { name: /Chi tiết nhân viên:/ });
 
-    expect(within(detailDialog).getByText('Cột báo cáo')).toBeTruthy();
+    // Popover "Cột hiển thị" render qua portal nên tìm checkbox trên toàn màn hình.
+    await user.click(within(detailDialog).getByRole('button', { name: 'Cột hiển thị' }));
 
-    expect(within(detailDialog).getByRole('checkbox', { name: 'Số giấy phép' }).checked).toBe(true);
+    expect((await screen.findByRole('checkbox', { name: 'Số giấy phép' })).checked).toBe(true);
 
-    await user.click(within(detailDialog).getByRole('checkbox', { name: 'Số giấy phép' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Số giấy phép' }));
 
-    await waitFor(() => expect(within(detailDialog).getByRole('checkbox', { name: 'Số giấy phép' }).checked).toBe(false));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Số giấy phép' }).checked).toBe(false));
 
-    await user.click(within(detailDialog).getByRole('checkbox', { name: 'Số giấy phép' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Số giấy phép' }));
 
-    await waitFor(() => expect(within(detailDialog).getByRole('checkbox', { name: 'Số giấy phép' }).checked).toBe(true));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Số giấy phép' }).checked).toBe(true));
 
   }, 30000);
 

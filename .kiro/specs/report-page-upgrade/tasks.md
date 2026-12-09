@@ -378,7 +378,7 @@ Verify: the six test files; `pnpm lint`; `pnpm run typecheck:frontend`.
 Difficulty: high (largest UI task). Keep the order of the steps. The sticky offset is the trap:
 find which element scrolls (the window or a shell container) before choosing `top`.
 
-### [ ] D2 Staff table, quick filters and dialog (R5)
+### [x] D2 Staff table, quick filters and dialog (R5)
 
 Files: new `StaffDetailDialog.jsx` (split the inner tabs into `staffDetail/*.jsx` if needed);
 edit `ReportStaffView.jsx`, `staffViewModel.js`, `ReportViewer.tsx`; tests

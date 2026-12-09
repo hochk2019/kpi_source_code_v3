@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_STAFF_SORT,
+  attachRanks,
+  attachTeamAverage,
   buildCompanyRows,
   buildStaffRows,
   buildStaffTotals,
   filterCompanyRows,
+  filterStaffByState,
   filterStaffRows,
+  parseStaffShowParam,
   parseStaffByParam,
   parseStaffQueryParam,
   parseStaffSortParam,
@@ -14,6 +18,7 @@ import {
   serializeStaffBy,
   serializeStaffQuery,
   serializeStaffSort,
+  serializeStaffShow,
   serializeStaffTeam,
 } from "@/components/reporting/staffViewModel.js";
 
@@ -290,5 +295,123 @@ describe("buildStaffRows với countOnly (spec team-roster-manager-dates 4.2)", 
   it("nhân viên thường không có countOnly", () => {
     const rows = buildStaffRows([makeStaff()]);
     expect(rows[0].countOnly).toBeUndefined();
+  });
+});
+
+describe("attachRanks (design muc 9)", () => {
+  const moves = new Map([
+    ["a", 2],
+    ["b", null],
+  ]);
+
+  it("gan hang 1-based theo thu tu mang cho nguoi duoc xep hang", () => {
+    const rows = attachRanks([{ key: "a" }, { key: "b" }, { key: "c" }], moves);
+    expect(rows.map((row) => row.rank)).toEqual([1, 2, 3]);
+  });
+
+  it("move lay tu map theo key, thieu hoac null thi null", () => {
+    const rows = attachRanks([{ key: "a" }, { key: "b" }, { key: "c" }], moves);
+    expect(rows.map((row) => row.move)).toEqual([2, null, null]);
+  });
+
+  it("count-only va nhom chua gan khong co hang, khong chiem vi tri", () => {
+    const rows = attachRanks(
+      [
+        { key: "a" },
+        { key: "m", countOnly: true },
+        { key: "__unassigned_staff__" },
+        { key: "b" },
+      ],
+      moves,
+    );
+    expect(rows.map((row) => row.rank)).toEqual([1, null, null, 2]);
+    expect(rows[1].move).toBeNull();
+    expect(rows[2].move).toBeNull();
+  });
+
+  it("moves khong phai Map thi move null het", () => {
+    const rows = attachRanks([{ key: "a" }], null);
+    expect(rows[0]).toMatchObject({ rank: 1, move: null });
+  });
+});
+
+describe("attachTeamAverage (design muc 9, rows 1-4)", () => {
+  it("row 1: hai nguoi cung to lech quanh trung binh (mean 100)", () => {
+    const rows = attachTeamAverage([
+      { key: "a", team: "T1", teamNames: ["T1"], kpi: 120 },
+      { key: "b", team: "T1", teamNames: ["T1"], kpi: 80 },
+    ]);
+    expect(rows[0].vsTeam).toBe(20);
+    expect(rows[1].vsTeam).toBe(-20);
+  });
+
+  it("row 2: to chi mot nguoi xep hang thi null", () => {
+    const rows = attachTeamAverage([{ key: "c", team: "T2", teamNames: ["T2"], kpi: 50 }]);
+    expect(rows[0].vsTeam).toBeNull();
+  });
+
+  it("row 3: trung binh bang 0 thi null", () => {
+    const rows = attachTeamAverage([
+      { key: "d", team: "T3", teamNames: ["T3"], kpi: 0 },
+      { key: "e", team: "T3", teamNames: ["T3"], kpi: 0 },
+    ]);
+    expect(rows.map((row) => row.vsTeam)).toEqual([null, null]);
+  });
+
+  it("row 4: count-only khong co vsTeam", () => {
+    const rows = attachTeamAverage([
+      { key: "f", team: "T1", teamNames: ["T1"], kpi: 0, countOnly: true },
+      { key: "a", team: "T1", teamNames: ["T1"], kpi: 120 },
+      { key: "b", team: "T1", teamNames: ["T1"], kpi: 80 },
+    ]);
+    expect(rows[0].vsTeam).toBeNull();
+    // nguoi count-only cung khong duoc tinh vao trung binh cua to
+    expect(rows[1].vsTeam).toBe(20);
+  });
+});
+
+describe("filterStaffByState (design muc 9, rows 5-8)", () => {
+  const rows = [
+    { key: "a", vsTeam: 20, decls: 5, rank: 1 },
+    { key: "b", vsTeam: -20, decls: 3, rank: 2 },
+    { key: "c", vsTeam: null, decls: 0, rank: 3 },
+    { key: "f", vsTeam: null, decls: 0, rank: null, countOnly: true },
+  ];
+
+  it("row 5: above chi giu nguoi tren trung binh to", () => {
+    expect(filterStaffByState(rows, "above").map((row) => row.key)).toEqual(["a"]);
+  });
+
+  it("row 6: below chi giu nguoi duoi trung binh to", () => {
+    expect(filterStaffByState(rows, "below").map((row) => row.key)).toEqual(["b"]);
+  });
+
+  it("row 7: idle giu nguoi chua co to khai nhung van xep hang, count-only khong tinh", () => {
+    expect(filterStaffByState(rows, "idle").map((row) => row.key)).toEqual(["c"]);
+  });
+
+  it("row 8: gia tri khac (rong, tat ca, la) tra ve nguyen danh sach", () => {
+    expect(filterStaffByState(rows, "")).toHaveLength(4);
+    expect(filterStaffByState(rows, "x")).toHaveLength(4);
+    expect(filterStaffByState(rows, undefined)).toHaveLength(4);
+  });
+});
+
+describe('parseStaffShowParam / serializeStaffShow (design muc 9)', () => {
+  it('gia tri hop le giu nguyen, mac dinh la all', () => {
+    expect(parseStaffShowParam('above')).toBe('above');
+    expect(parseStaffShowParam('below')).toBe('below');
+    expect(parseStaffShowParam('idle')).toBe('idle');
+    expect(parseStaffShowParam('')).toBe('all');
+    expect(parseStaffShowParam('x')).toBe('all');
+    expect(parseStaffShowParam(null)).toBe('all');
+    expect(parseStaffShowParam(undefined)).toBe('all');
+  });
+
+  it('serialize: all va rong thi null (khong ghi URL), gia tri khac giu nguyen', () => {
+    expect(serializeStaffShow('all')).toBeNull();
+    expect(serializeStaffShow('')).toBeNull();
+    expect(serializeStaffShow('above')).toBe('above');
+    expect(serializeStaffShow('idle')).toBe('idle');
   });
 });

@@ -30,9 +30,10 @@ describe("RankedList", () => {
     const { container } = render(<RankedList rows={rows} />);
     const bars = container.querySelectorAll("[data-testid='ranked-bar-fill']");
     expect(bars).toHaveLength(3);
-    expect(bars[0].style.width).toBe("25%");
-    expect(bars[1].style.width).toBe("100%");
-    expect(bars[2].style.width).toBe("50%");
+    // C5 motion: fill giữ width 100% và tỷ lệ nằm ở transform scaleX.
+    expect(bars[0].style.transform).toBe("scaleX(0.25)");
+    expect(bars[1].style.transform).toBe("scaleX(1)");
+    expect(bars[2].style.transform).toBe("scaleX(0.5)");
   });
 
   it("row là button khi có onSelect và click gọi onSelect với row đó", () => {
