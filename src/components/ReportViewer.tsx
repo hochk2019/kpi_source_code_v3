@@ -139,10 +139,6 @@ export default function ReportViewer({
     setFrom,
     to,
     setTo,
-    scope,
-    setScope,
-    selectedStaff,
-    setSelectedStaff,
     selectedTeam,
     setSelectedTeam,
     staffSortKey,
@@ -265,7 +261,6 @@ export default function ReportViewer({
     const trimmedKey = typeof nextKey === "string" ? nextKey.trim() : "";
     const key = trimmedKey && trimmedKey !== "all" ? trimmedKey : null;
     setStaffDetailPanelKey(key);
-    setSelectedStaff(key || "all");
     const search = writeQueryParam(window.location.search, "staff", key);
     window.history[replace ? "replaceState" : "pushState"]({}, "", window.location.pathname + search);
   };
@@ -526,7 +521,6 @@ export default function ReportViewer({
   };
 
   // Click-through vào view staff: filter thật của 2.8a là q/team/by/sort trên URL.
-  // selectedStaff vẫn được cập nhật để giữ contract dữ liệu hiện có cho các hook/panel khác.
   const openStaffViewWithParams = ({ query, staffKey }) => {
     const nextSort = { ...DEFAULT_REPORT_STAFF_SORT };
     const trimmedStaffKey = typeof staffKey === "string" ? staffKey.trim() : "";
@@ -534,7 +528,6 @@ export default function ReportViewer({
     setStaffQuery(query);
     setStaffTeam("all");
     setStaffSort(nextSort);
-    setSelectedStaff(nextStaffKey || "all");
     setStaffDetailPanelKey(nextStaffKey);
     let search = writeReportViewParam(window.location.search, "staff");
     search = writeStaffViewParams(search, { q: query, team: "all", show: staffShow, sort: nextSort });
@@ -847,24 +840,14 @@ export default function ReportViewer({
   }, [ruleComparison]);
 
   useEffect(() => {
-    if (scope === "staff" && selectedStaff !== "all") {
-      const exists = report.staff.list.some((item) => item.key === selectedStaff);
-
-      if (!exists) {
-        setSelectedStaff("all");
-      }
-    }
-  }, [scope, selectedStaff, report.staff.list, setSelectedStaff]);
-
-  useEffect(() => {
-    if (scope === "team" && selectedTeam !== "all") {
+    if (activeView === "teams" && selectedTeam !== "all") {
       const exists = report.teams.list.some((item) => item.key === selectedTeam);
 
       if (!exists) {
         setSelectedTeam("all");
       }
     }
-  }, [scope, selectedTeam, report.teams.list, setSelectedTeam]);
+  }, [activeView, selectedTeam, report.teams.list, setSelectedTeam]);
 
   const summary = report.summary;
 
@@ -876,15 +859,6 @@ export default function ReportViewer({
   }, [(report.companies as unknown as Record<string, unknown>).groups, staffSortKey]);
 
   const filteredCompanySummaryTeam = companySummaryAllTeams;
-
-  // Dong bo scope explorer theo view dang hien thi tren URL.
-  useEffect(() => {
-    if (activeView === "teams" && scope !== "team") {
-      setScope("team");
-    } else if (activeView === "staff" && scope !== "staff") {
-      setScope("staff");
-    }
-  }, [activeView, scope, setScope]);
 
   const {
     scheduleDraft,

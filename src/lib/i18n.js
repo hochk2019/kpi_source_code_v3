@@ -251,8 +251,6 @@ const translations = {
     'report.section.notesTitle': 'Ghi chú báo cáo KPI',
     'report.section.notesDesc': 'Giữ lại các quy tắc tính điểm và lưu ý export ở cuối workspace để phần đọc insight không bị chìm giữa nội dung vận hành.',
     'report.notes.kpiCalculation': 'Điểm KPI được tính tự động dựa trên quy tắc trong mục "Quy tắc KPI". Khi bạn import tờ khai hợp lệ từ Excel, hệ thống sẽ áp dụng quy tắc hiện hành để tính điểm cho từng bản ghi và cộng dồn theo nhân viên, tổ đội.',
-    'report.notes.excludedLicenses': 'Các loại giấy phép bị loại trừ khỏi việc tính điểm: {codes}. Bạn có thể điều chỉnh danh sách này trong phần cấu hình quy tắc.',
-    'report.notes.printExport': 'Để in báo cáo, hãy chọn phạm vi thời gian và chế độ xem mong muốn, sau đó sử dụng tổ hợp phím {shortcut} (hoặc Command+P trên macOS). Khi cần lưu trữ hoặc chia sẻ, sử dụng nút "Xuất Excel" để tải file theo template chứa bảng tổng hợp và bảng chi tiết tương ứng.',
 
     // Data Health Dashboard
     'health.date.unknown': 'Không xác định',

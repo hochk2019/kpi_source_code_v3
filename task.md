@@ -1,13 +1,11 @@
 ## Handoff
-## DONE: E5 hoan tat + full suite xanh, commit ngay trong phien nay (09/12/2026 ~19h30)
-- E5 (bead cng-xkqx): thiet ke lai template Excel server theo phuong an B Lan duyet. XONG + kiem chung day du.
-- Verify: FULL SUITE lan 2 PASS 6807/6807 (8 lo, 667 file, log .tmp/test-runs/20261209-184914-all). Suite lan 1 bat hoi quy hop dong trong tests/reportExportPayloads.test.js (deep-equal exportPayload) — ky vong co chu dinh, da cap nhat them staffList. reportExportTemplates 14/14; probe xuat that endpoint production ky 11/2026 ALL PASS 25/25.
-- FIX QUAN TRONG trong probe: "Hạng trong kỳ" vang mat vi generator chi nhan 1 nhan vien. Fix: reportExportPayloads.js truyen them staffList vao exportPayload kind=staff (in-memory, khong qua wire); generateStaffReport tinh rank bang rankPositions loai countOnly/unassigned, mau so = so nguoi duoc xep hang.
-- Hieu dung (khong loi): sheet Tờ khai co dong dieu chinh "Điểm bổ sung" ke thua template cu; sheet Công ty allStaff grain cong-ty x nhan-vien.
-- Commit gom 6 file: reportExport.js, reportExportPayloads.js, tests/server-v4/reportExportTemplates.test.js, tests/reportExportPayloads.test.js, progress.md, task.md. Message o .tmp/e5-commit-msg.tmp.txt. Sau commit: close bead cng-xkqx.
-- Gotcha da biet: python io.open phai newline='' khi doc file CRLF; $ bi shell an — file content chi qua write tool; khi doi shape exportPayload phai cap nhat tests/reportExportPayloads.test.js cung luot.
-- Gotcha da biet: python io.open phai newline='' khi doc file CRLF; $ bi shell an — file content chi qua write tool.
-- SAU E5: E4 (don man hinh bao cao cu, dong bead cng-mtl8 cng-k5xz) roi F1 (nghiem thu cuoi). Bead P3 cng-54iw (ten file mat chu d) van mo.
+## DANG LAM: E4 don man hinh cu — code xong, cho full suite de commit, roi F1 (09/12/2026 ~20h)
+- E5 da xong truoc do: commit bfe7477, bead cng-xkqx da dong, suite 6807/6807.
+- E4 da lam xong phan code: xoa 10 file (6 component cu StaffDetailCard/ReportStaffDetailPanel/TeamDetailCard/ReportingStaffSection/ReportingTeamSection/ReportingScopeExplorerPanel + 3 test rieng cua chung + src/components/ui/chart.tsx chet); go getSegmentedButtonClass, i18n report.notes.excludedLicenses/printExport, state explorer-only scope/selectedStaff khoi useReportViewerPreferences + ReportViewer. GIU: selectedTeam (con dung), chartTooltip.test.jsx (test ReportTooltip moi), useFilterPresets sanitizeScope (tinh nang khac).
+- Verify tung phan E4: test da sua 12/12 + 80/80 PASS; lint 0 loi; typecheck:frontend sach; grep tong ket 6 ten component + getSegmentedButtonClass + ChartTooltip + scope/selectedStaff = 0 tham chieu. Bead cng-mtl8 + cng-k5xz DA DONG; backlog da reconcile.
+- CON LAI E4: full suite dang chay (shell e4-suite) -> neu xanh thi commit (gom: 10 file xoa + useReportViewerPreferences.js + ReportViewer.tsx + reportingDetailUtils.js + i18n.js + RankedList.jsx + ReportStaffView.jsx + 4 file test + progress.md + task.md + docs/open-backlog.md).
+- SAU E4: F1 nghiem thu cuoi theo tasks.md muc F1 — gates (lint/2 typecheck/test:safe:all/build:safe rieng le), viet .cutover/accept-report-page-api.mjs 14 checks theo mau accept-team-roster-manager-api.mjs, chay 2 lan PASS, KHONG dong epic (con F2/F3). Bead P3 cng-54iw van mo.
+- Gotcha moi: python3 -c inline voi chuoi chua backtick bi bash an lam hong 2 dong backlog (da sua); luon viet script vao file .tmp/*.tmp.py. python io.open phai newline='' voi file CRLF.
 ## 2026-12-04 — Spec kpi-date-effective-scoring: task C2 xong (cng-3po9)
 
 - Done: hop thoai luu/dat mac dinh hoi o "Ap dung tu ngay" (mac dinh hom nay gio Viet; bo trong khoa nut xac nhan; ngay qua khu hien canh bao); tom tat tac dong tinh lai theo bo quy tac co hieu luc o ngay da chon, ban xem truoc bat chuoc may chu (lich rong thi them moc goc); panel thong tin chung bo o nhap ngay, hien nhan chi doc "Dang ap dung tu...". DAY LA THAY DOI DAU TIEN LAN NHIN THAY TREN MAN HINH.

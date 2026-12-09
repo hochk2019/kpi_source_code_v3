@@ -27,7 +27,6 @@ export const REPORT_PREFS_STORAGE_KEY = "kpi_report_viewer_prefs_v1";
 const EXPORT_COLUMN_KEYS = ["items", "licenses", "co", "coLines", "licenseCodes"];
 
 const QUICK_RANGE_VALUES = new Set([...QUICK_RANGE_OPTIONS.map((option) => option.value), "custom"]);
-const SCOPE_VALUES = new Set(["staff", "team"]);
 
 /**
  * Sanitizes quick range value to ensure valid option
@@ -50,20 +49,6 @@ export function sanitizeQuickRange(value) {
  */
 export function sanitizeSortKey(value) {
   return METRIC_SORT_KEYS.includes(value) ? value : "kpi";
-}
-
-/**
- * Sanitizes scope value to ensure valid scope
- * @param {string} value - Input value
- * @returns {string} Valid scope (staff | team)
- */
-export function sanitizeScope(value) {
-  if (typeof value !== "string") {
-    return "staff";
-  }
-
-  const normalized = value.trim();
-  return SCOPE_VALUES.has(normalized) ? normalized : "staff";
 }
 
 /**
@@ -184,8 +169,6 @@ export function buildReportTemplatePayload({
   quickRange,
   from,
   to,
-  scope,
-  selectedStaff,
   selectedTeam,
   staffSortKey,
   teamSortKey,
@@ -199,8 +182,6 @@ export function buildReportTemplatePayload({
     quickRange: sanitizeQuickRange(quickRange),
     from: typeof from === "string" ? from : "",
     to: typeof to === "string" ? to : "",
-    scope: sanitizeScope(scope),
-    selectedStaff: sanitizeSelection(selectedStaff),
     selectedTeam: sanitizeSelection(selectedTeam),
     staffSortKey: sanitizeSortKey(staffSortKey),
     teamSortKey: sanitizeSortKey(teamSortKey),
@@ -226,8 +207,6 @@ export function sanitizeReportTemplateFilters(input = {}) {
     quickRange,
     from: sanitizeDateInput(input.from, computedRange.from),
     to: sanitizeDateInput(input.to, computedRange.to),
-    scope: input.scope,
-    selectedStaff: input.selectedStaff,
     selectedTeam: input.selectedTeam,
     staffSortKey: input.staffSortKey,
     teamSortKey: input.teamSortKey,
@@ -348,15 +327,9 @@ export function useReportViewerPreferences() {
   const [quickRange, setQuickRange] = useState(initialQuickRange);
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
-  const [scope, setScope] = useState(() => sanitizeScope(storedPrefs.scope));
-  const [selectedStaff, setSelectedStaff] = useState(() =>
-    sanitizeSelection(storedPrefs.selectedStaff),
-  );
   const [selectedTeam, setSelectedTeam] = useState(() =>
     sanitizeSelection(storedPrefs.selectedTeam),
   );
-  const [staffViewMode, setStaffViewMode] = useState("summary");
-  const [teamViewMode, setTeamViewMode] = useState("summary");
   const [topStaffMetric, setTopStaffMetric] = useState(() =>
     sanitizeTopStaffMetric(storedPrefs.topStaffMetric),
   );
@@ -408,8 +381,6 @@ export function useReportViewerPreferences() {
       quickRange,
       from,
       to,
-      scope,
-      selectedStaff,
       selectedTeam,
       staffSortKey,
       teamSortKey,
@@ -433,8 +404,6 @@ export function useReportViewerPreferences() {
     quickRange,
     from,
     to,
-    scope,
-    selectedStaff,
     selectedTeam,
     staffSortKey,
     teamSortKey,
@@ -446,14 +415,6 @@ export function useReportViewerPreferences() {
     selectedRuleId,
     detailPageSize,
   ]);
-
-  useEffect(() => {
-    setStaffViewMode("detail");
-  }, [selectedStaff, scope]);
-
-  useEffect(() => {
-    setTeamViewMode("detail");
-  }, [selectedTeam, scope]);
 
   const handleToggleColumnVisibility = (key) => {
     setColumnVisibility((prev) => ({
@@ -532,8 +493,6 @@ export function useReportViewerPreferences() {
         quickRange,
         from,
         to,
-        scope,
-        selectedStaff,
         selectedTeam,
         staffSortKey,
         teamSortKey,
@@ -548,9 +507,7 @@ export function useReportViewerPreferences() {
       exportColumns,
       from,
       quickRange,
-      scope,
       selectedRuleId,
-      selectedStaff,
       selectedTeam,
       staffSortKey,
       teamSortKey,
@@ -568,8 +525,6 @@ export function useReportViewerPreferences() {
     setQuickRange(nextFilters.quickRange);
     setFrom(nextFilters.from);
     setTo(nextFilters.to);
-    setScope(nextFilters.scope);
-    setSelectedStaff(nextFilters.selectedStaff);
     setSelectedTeam(nextFilters.selectedTeam);
     setTopStaffMetric(nextFilters.topStaffMetric);
     setStaffSortKey(nextFilters.staffSortKey);
@@ -596,16 +551,8 @@ export function useReportViewerPreferences() {
     setFrom,
     to,
     setTo,
-    scope,
-    setScope,
-    selectedStaff,
-    setSelectedStaff,
     selectedTeam,
     setSelectedTeam,
-    staffViewMode,
-    setStaffViewMode,
-    teamViewMode,
-    setTeamViewMode,
     topStaffMetric,
     setTopStaffMetric,
     staffSortKey,

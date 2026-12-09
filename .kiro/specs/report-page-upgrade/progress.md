@@ -635,3 +635,19 @@ Probe tren test stack du lieu that, ky 11/2026:
   log .tmp/e5-fullsuite2.tmp.log).
 - BAI HOC: khi doi shape exportPayload phai cap nhat tests/reportExportPayloads.test.js cung luot — test nay deep-equal
   toan bo payload nen bat moi truong them moi.
+## E4 don man hinh bao cao cu — thuc thi xong, cho full suite (2026-12-09)
+- Da xoa 10 file: 6 component cu (StaffDetailCard, ReportStaffDetailPanel, TeamDetailCard, ReportingStaffSection,
+  ReportingTeamSection, ReportingScopeExplorerPanel) + 3 test chi test chung + src/components/ui/chart.tsx (module
+  ChartTooltip chet con sot tu B1 — quyet dinh xoa luon vi grep khong ai import).
+- Test chartTooltip.test.jsx GIUT LAI: test ReportTooltip thay the, khong phai component cu.
+- Go getSegmentedButtonClass (chet), i18n report.notes.excludedLicenses/printExport (chet), state explorer-only
+  scope/selectedStaff khoi useReportViewerPreferences + ReportViewer (ghi ma khong ai doc — vestigial).
+  selectedTeam GIU LAI vi con dieu khien team mo rong o view moi. Template/pref cu chua scope van doc duoc, bi bo qua.
+- useFilterPresets.js co sanitizeScope RIENG cua tinh nang preset to khai — khong lien quan, khong dung.
+- Sua test: useReportViewerPreferences (ky vong moi + template cu van an toan), useReportViewerTemplates (fixture),
+  reportViewer.views (bo mock/assertion explorer rong, bo test co che da xoa).
+- Verify tung phan: 12/12 + 80/80 test PASS, lint 0 loi (26 warning co san), typecheck:frontend sach.
+- Grep tong ket SACH: 6 ten component + getSegmentedButtonClass + ChartTooltip + scope/selectedStaff = 0 tham chieu.
+- Bead cng-mtl8 + cng-k5xz da dong; backlog da reconcile. FULL SUITE dang chay -> commit -> F1.
+- BAI HOC: python3 -c voi chuoi chua backtick bi bash an (command substitution) — lam hong 2 dong backlog phai sua lai.
+  Luon viet script vao file .tmp/*.tmp.py roi chay, tuyet doi khong inline chuoi co backtick/$ trong shell.

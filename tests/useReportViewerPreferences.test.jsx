@@ -47,15 +47,12 @@ describe("useReportViewerPreferences", () => {
 
     const { result } = renderHook(() => useReportViewerPreferences());
 
-    await waitFor(() => {
-      expect(result.current.teamViewMode).toBe("detail");
-    });
-
     expect(result.current.quickRange).toBe("custom");
     expect(result.current.from).toBe("2024-08-01");
     expect(result.current.to).toBe("2024-08-31");
-    expect(result.current.scope).toBe("team");
-    expect(result.current.selectedStaff).toBe("staff-a");
+    // scope/selectedStaff là preference của explorer cũ, đã gỡ ở E4: hook không còn expose.
+    expect(result.current.scope).toBeUndefined();
+    expect(result.current.selectedStaff).toBeUndefined();
     expect(result.current.selectedTeam).toBe("team-a");
     expect(result.current.staffSortKey).toBe("decls");
     expect(result.current.teamSortKey).toBe("licenses");
@@ -134,14 +131,14 @@ describe("useReportViewerPreferences", () => {
     });
 
     await waitFor(() => {
-      expect(result.current.scope).toBe("team");
       expect(result.current.selectedRuleId).toBe("custom-rule");
     });
 
     expect(result.current.quickRange).toBe("custom");
     expect(result.current.from).toBe("2024-09-01");
     expect(result.current.to).toBe("2024-09-30");
-    expect(result.current.selectedStaff).toBe("staff-9");
+    // Template cũ còn key scope/selectedStaff vẫn áp dụng không lỗi, nhưng hook bỏ qua chúng (E4).
+    expect(result.current.selectedStaff).toBeUndefined();
     expect(result.current.selectedTeam).toBe("team-2");
     expect(result.current.staffSortKey).toBe("decls");
     expect(result.current.teamSortKey).toBe("licenses");
@@ -157,8 +154,6 @@ describe("useReportViewerPreferences", () => {
         quickRange: "custom",
         from: "2024-09-01",
         to: "2024-09-30",
-        scope: "team",
-        selectedStaff: "staff-9",
         selectedTeam: "team-2",
         staffSortKey: "decls",
         teamSortKey: "licenses",
@@ -169,18 +164,20 @@ describe("useReportViewerPreferences", () => {
         detailPageSize: 180,
       }),
     );
+    expect(result.current.templatePayload).not.toHaveProperty("scope");
+    expect(result.current.templatePayload).not.toHaveProperty("selectedStaff");
 
-    expect(
-      sanitizeReportTemplateFilters({
-        quickRange: "all_time",
-        scope: "invalid",
-        topStaffVisibleCount: "999",
-      }),
-    ).toMatchObject({
+    const sanitizedTemplate = sanitizeReportTemplateFilters({
       quickRange: "all_time",
-      scope: "staff",
+      scope: "invalid",
+      topStaffVisibleCount: "999",
+    });
+    expect(sanitizedTemplate).toMatchObject({
+      quickRange: "all_time",
       topStaffVisibleCount: "auto",
     });
+    expect(sanitizedTemplate).not.toHaveProperty("scope");
+    expect(sanitizedTemplate).not.toHaveProperty("selectedStaff");
   });
 
   it("sanitizeTopStaffVisibleCount: chấp nhận auto/5/10/20/all, giá trị lạ về mặc định auto (report-page-upgrade C2)", () => {

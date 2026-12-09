@@ -38,15 +38,6 @@ const METRIC_SORT_KEYS = METRIC_SORT_OPTIONS.map((option) => option.value);
 export const DETAIL_PAGE_SIZE_OPTIONS = [20, 50, 100, 200, 300];
 export const DEFAULT_DETAIL_PAGE_SIZE = 20;
 
-export function getSegmentedButtonClass(isActive) {
-  return [
-    "rounded-full px-4 py-1.5 text-xs font-semibold transition-colors",
-    isActive
-      ? "bg-[color:var(--ds-surface-primary)] text-[color:var(--ds-text-primary)] shadow-sm"
-      : "border border-[color:var(--ds-border-subtle)] bg-white text-[color:var(--ds-text-secondary)] hover:text-[color:var(--ds-text-primary)]",
-  ].join(" ");
-}
-
 export function sortStatsCollection(
   list = [],
   sortKey = "kpi",

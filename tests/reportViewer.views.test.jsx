@@ -95,17 +95,6 @@ vi.mock("@/components/reporting/schedule/ScheduleView.jsx", () => ({
   ScheduleView: () => <div data-testid="schedule-view" />,
 }));
 
-vi.mock("@/components/reporting/ReportingScopeExplorerPanel.jsx", () => ({
-  // Sentinel: teams đã thay ở 2.7 và staff thay ở 2.8a. Nếu explorer legacy
-  // bị render lại, testid này làm các regression test phát hiện ngay.
-  ReportingScopeExplorerPanel: (props) => (
-    <div data-testid="explorer-panel" data-scope={props.scope}>
-      {(props.filteredCompanySummaryStaff || []).map((row) => (
-        <span key={row.mst} data-testid="company-row-stub">{row.cong_ty}</span>
-      ))}
-    </div>
-  ),
-}));
 
 vi.mock("@/components/reporting/ReportViewerExportMenu", () => ({
   ReportViewerExportMenu: (props) => (
@@ -143,7 +132,6 @@ vi.mock("@/lib/rules.js", () => ({
 }));
 
 import ReportViewer from "@/components/ReportViewer.tsx";
-import { REPORT_PREFS_STORAGE_KEY } from "@/components/reporting/useReportViewerPreferences.js";
 
 afterEach(cleanup);
 
@@ -168,19 +156,16 @@ describe("ReportViewer — 5 view theo URL", () => {
   it("khong co view param -> hien thi overview", () => {
     renderWithUrl("");
     expect(screen.getByTestId("report-view-overview")).toBeTruthy();
-    expect(screen.queryByTestId("explorer-panel")).toBeNull();
   });
 
   it("view=teams -> hien thi view Theo to doi moi, khong qua explorer", () => {
     renderWithUrl("&view=teams");
-    expect(screen.queryByTestId("explorer-panel")).toBeNull();
     expect(screen.getByPlaceholderText(/Tìm tổ đội/)).toBeTruthy();
     expect(screen.queryByTestId("report-view-overview")).toBeNull();
   });
 
   it("view=staff -> hien thi view Theo nhân viên mới, không qua explorer cũ", () => {
     renderWithUrl("&view=staff");
-    expect(screen.queryByTestId("explorer-panel")).toBeNull();
     expect(screen.getByPlaceholderText(/Gõ hoặc chọn tên nhân viên/)).toBeTruthy();
   });
 
@@ -189,7 +174,6 @@ describe("ReportViewer — 5 view theo URL", () => {
     renderWithUrl("&view=adjustments", { onNavigate });
     expect(screen.getByRole("table", { name: "Bảng điểm cộng trừ" })).toBeTruthy();
     expect(screen.getByTestId("adjustments-strip-total-positive")).toBeTruthy();
-    expect(screen.queryByTestId("explorer-panel")).toBeNull();
 
     // Design 5.10: link la the <a> thuong, ky bao cao trong mot thang nen href mang month.
     const link = screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ });
@@ -337,7 +321,6 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
     const params = new URLSearchParams(window.location.search);
     expect(params.get("view")).toBe("companies");
     expect(params.get("by")).toBeNull();
-    expect(screen.queryByTestId("explorer-panel")).toBeNull();
   });
 
   it("click công ty ở overview chuyển sang view companies lọc theo MST đó (design 6.2/10)", () => {
@@ -347,7 +330,6 @@ describe("ReportViewer — task 2.5 tích hợp doanh nghiệp", () => {
       .getAllByTestId("ranked-row-name")
       .find((el) => el.textContent.includes("An Phát"));
     fireEvent.click(row);
-    expect(screen.queryByTestId("explorer-panel")).toBeNull();
     expect(screen.getByLabelText("Tìm doanh nghiệp")).toHaveValue("0101234567");
     const search = decodeURIComponent(window.location.search);
     expect(search.includes("view=companies")).toBe(true);
@@ -459,7 +441,6 @@ describe("ReportViewer — task 2.7 view Theo tổ đội", () => {
     renderWithUrl("&view=teams");
     fireEvent.click(screen.getByText("Tổ 1"));
     fireEvent.click(screen.getByText("An"));
-    expect(screen.queryByTestId("explorer-panel")).toBeNull();
     expect(screen.getByLabelText("Lọc nhanh nhân viên")).toHaveValue("An");
     const dialog = screen.getByRole("dialog", { name: /Chi tiết nhân viên: An/ });
     expect(within(dialog).getByRole("heading", { name: "An" })).toBeTruthy();
@@ -592,19 +573,6 @@ describe("ReportViewer — task 2.8a URL của view Theo nhân viên", () => {
     expect(decodeURIComponent(window.location.search)).not.toContain("staff=staff-an");
   });
 
-  it("selection cũ trong preferences không tự mở modal khi chưa click", () => {
-    vi.useFakeTimers();
-    try {
-      window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ selectedStaff: "staff-an" }));
-      renderWithUrl("&view=staff");
-
-      expect(queryStaffDetailDialog()).toBeNull();
-    } finally {
-      vi.clearAllTimers();
-      vi.useRealTimers();
-      window.localStorage.removeItem(REPORT_PREFS_STORAGE_KEY);
-    }
-  });
 
   it("view staff wire export Excel toàn bộ và chi tiết qua handler legacy", () => {
     renderWithUrl("&view=staff");

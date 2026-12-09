@@ -7,7 +7,7 @@ import { ReportTooltipBox } from "@/components/reporting/shared/ReportTooltip.js
 // mỗi dòng gồm số thứ hạng, tên (+ phụ đề tuỳ chọn), giá trị căn phải (tabular numerals)
 // và thanh bar 4px tỷ lệ theo giá trị cao nhất.
 // Dòng là <button> khi có onSelect; tooltip (render prop) hiện khi hover/focus qua CSS,
-// dùng chung nền tối 13px của ChartTooltipBox.
+// dùng chung nền tối 13px của ReportTooltipBox.
 // row.move (số | null) hiện mũi tên lên/xuống hạng. `compact` (report-page-upgrade 6.2, chế độ Tự động của
 // "Nhân viên dẫn đầu"): mỗi dòng cao đúng 32px, một hàng chữ, bỏ phụ đề — chiều cao do CSS quyết định.
 

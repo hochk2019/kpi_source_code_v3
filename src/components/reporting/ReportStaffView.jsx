@@ -50,7 +50,7 @@ function clampPageSize(value) {
 }
 
 // Phân trang cục bộ cho một bảng. Mặc định 50 dòng theo spec; control preset/custom
-// bám pattern của StaffDetailCard/TeamDetailCard nhưng state không lưu preference.
+// bám pattern của StaffDetailDialog/TeamDetail nhưng state không lưu preference.
 function useTablePagination(rows, resetKey) {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(DEFAULT_TABLE_PAGE_SIZE);
