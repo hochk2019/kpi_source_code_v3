@@ -315,7 +315,8 @@ describe("TeamKpiPanel — bốn chế độ (design 6.2)", () => {
       { period: "11/2026", teams: [{ key: "team x", name: "Team X", kpi: 40, decls: 14 }] },
     ];
     const { rerender } = render(<TeamKpiPanel teamList={teamList} trendSeries={series} viewMode="trend" />);
-    expect(screen.getByRole("img", { name: /6 tháng/ })).toBeTruthy();
+    // Nhãn nêu đúng số tháng đang vẽ (6 hoặc 12 theo lựa chọn; fixture 2 tháng).
+    expect(screen.getByRole("img", { name: "Điểm KPI của từng tổ trong 2 tháng gần đây" })).toBeTruthy();
     expect(screen.getByText("Team X")).toBeTruthy();
     rerender(<TeamKpiPanel teamList={teamList} trendSeries={[]} viewMode="trend" />);
     expect(screen.getByText(/Chưa có dữ liệu xu hướng/)).toBeTruthy();

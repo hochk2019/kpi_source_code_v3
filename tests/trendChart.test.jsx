@@ -32,6 +32,19 @@ describe("TrendChart (design 6.2)", () => {
     vi.restoreAllMocks();
   });
 
+  it("chọn 6 tháng / 12 tháng: tiêu đề và nhãn đổi theo số tháng, bấm thì báo lên (Lan yêu cầu 12 tháng)", () => {
+    const onMonthsChange = vi.fn();
+    render(<TrendChart data={SERIES} months={12} onMonthsChange={onMonthsChange} />);
+    expect(screen.getByRole("heading", { name: "Xu hướng 12 tháng" })).toBeTruthy();
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe(
+      "Số tờ khai và điểm KPI 12 tháng gần đây, có điểm KPI cùng kỳ năm trước",
+    );
+    const twelve = screen.getByRole("button", { name: "12 tháng" });
+    expect(twelve.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "6 tháng" }));
+    expect(onMonthsChange).toHaveBeenCalledWith(6);
+  });
+
   it("tiêu đề, chú thích nêu sáu tháng và không đổi theo kỳ", () => {
     render(<TrendChart data={SERIES} />);
     expect(screen.getByRole("heading", { name: "Xu hướng 6 tháng" })).toBeTruthy();

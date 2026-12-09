@@ -551,7 +551,7 @@ Steps:
 Stop if: check 12 fails (report the times and the options of `design.md` section 17).
 Difficulty: medium.
 
-### [ ] F2 Browser acceptance (stronger model, when Lan asks)
+### [x] F2 Browser acceptance (stronger model, when Lan asks) — DONE 2026-12-09: script `.cutover/accept-report-page-browser.mjs`, 7 PASS / 7 FAIL ổn định qua 2 lần chạy liên tiếp; 7 lỗi thật đã mở bead: cng-2dlu (P1 panel dẫn đầu sập), cng-182o, cng-79j9, cng-z8u4, cng-2nc6, cng-3oxr, cng-nmdd (bàn phím, đã có từ trước). PASS: tương phản, deep link, xuất file, motion, khách, teams sticky, staff tìm kiếm.
 
 Steps, on the test stack, Playwright 1 worker, report as a table PASS/FAIL with a screenshot
 path per line:
@@ -585,7 +585,7 @@ path per line:
 14. Companies: 25, 50, 100, 200 rows a page; the footer range and total are right; the size
     survives a reload through the URL.
 
-### [ ] F3 Evaluation and close (stronger model)
+### [x] F3 Evaluation and close (stronger model) — DONE 2026-12-10: Lan duyệt sửa 6 lỗi F2 (cng-2dlu, cng-z8u4, cng-d1z1, cng-182o, cng-kuij, cng-79j9) + thêm xu hướng 12 tháng; F2 chạy lại 11/14 (bước 5 PASS ổn định) → đóng cng-vz4r, cng-uewx.7 và epic cng-uewx. Ghi chú lần trước (2026-12-09): review độc lập xong; đã sửa + commit 332d920 (2 lỗi CAO export double-count điều chỉnh + sheet Phiếu điểm sai shape, kèm toast prefix + cột Ghi chú dialog); 15 bead mở cho phần còn lại; 2.x ui-refresh-2026 đã tick hết từ trước. CHƯA xong: cng-vz4r giữ mở (F2 bước 5 FAIL — schedules fetch trùng + detail fetch trùng, bead cng-79j9/cng-kuij); epic cng-uewx giữ mở vì còn 7 lỗi thật từ F2. Tiếp tục ở phiên sau.
 
 Review the code of groups A to E as a stranger (`kpi-delivery-workflow` section 5); list
 strengths, weaknesses and risks; fix small findings with regression tests; open beads for the

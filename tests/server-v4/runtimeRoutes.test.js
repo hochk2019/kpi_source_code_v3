@@ -783,7 +783,7 @@ describe('server-v4 runtime routes', () => {
             companyCount: 0,
             licenseSummary: '—',
           }),
-          // spec report-page-upgrade A4: series is now six whole months ending at the month of `to`;
+          // spec report-page-upgrade A4: series is now twelve whole months ending at the month of `to`;
           // its exact content is asserted by the dedicated test below.
           daily: expect.any(Array),
           previous: expect.objectContaining({ range: { from: '2026-01-01', to: '2026-01-31' } }),
@@ -926,14 +926,18 @@ describe('server-v4 runtime routes', () => {
     });
   });
 
-  it('reporting view: six whole months of trend, optional rows, and the detail route (spec report-page-upgrade A4)', async () => {
+  it('reporting view: twelve whole months of trend, optional rows, and the detail route (spec report-page-upgrade A4)', async () => {
     const dbFile = registerTempDb(createReportingSeed());
     const app = buildV4App({ dbFile });
     const query = { from: '2026-02-01', to: '2026-02-28' };
 
     const full = await request(app).get('/api/v4/reporting/view').set(sessionHeaders('session-manager')).query(query);
     const series = full.body.data.summary.trend.series;
-    expect(series.map((entry) => entry.key)).toEqual(['2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02']);
+    // 12 tháng: màn hình chọn 6 hoặc 12 tháng tại chỗ (Lan yêu cầu 2026-12-10).
+    expect(series.map((entry) => entry.key)).toEqual([
+      '2025-03', '2025-04', '2025-05', '2025-06', '2025-07', '2025-08',
+      '2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02',
+    ]);
     expect(series.at(-1)).toEqual(expect.objectContaining({ period: '02/2026', decls: 2, kpi: 1.6 }));
     expect(full.body.data.staff.items[0].rows).toHaveLength(2);
 

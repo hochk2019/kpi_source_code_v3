@@ -10,6 +10,7 @@ import {
   sanitizeColumnVisibility,
   sanitizeReportTemplateFilters,
   sanitizeTopStaffVisibleCount,
+  sanitizeTrendMonths,
   useReportViewerPreferences,
 } from "@/components/reporting/useReportViewerPreferences.js";
 
@@ -280,5 +281,37 @@ describe("useReportViewerPreferences", () => {
       expect(saved.companyCount).toBe(10);
     });
     third.unmount();
+  });
+
+  it("link view=teams&team=<key> mở sẵn tổ đó, thắng tổ đã lưu trong tùy chọn (cng-d1z1)", () => {
+    window.localStorage.setItem("kpi_report_viewer_prefs_v1", JSON.stringify({ selectedTeam: "to-1" }));
+    window.history.replaceState({}, "", "/?tab=reports&view=teams&team=to-3");
+    try {
+      const { result } = renderHook(() => useReportViewerPreferences());
+      expect(result.current.selectedTeam).toBe("to-3");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("trendMonths: mặc định 6, giữ 12 đã lưu, giá trị lạ về 6, đổi thì lưu lại", async () => {
+    expect(sanitizeTrendMonths(12)).toBe(12);
+    expect(sanitizeTrendMonths("12")).toBe(12);
+    expect(sanitizeTrendMonths(24)).toBe(6);
+    expect(sanitizeTrendMonths(undefined)).toBe(6);
+
+    const first = renderHook(() => useReportViewerPreferences());
+    expect(first.result.current.trendMonths).toBe(6);
+    act(() => {
+      first.result.current.setTrendMonths(12);
+    });
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("kpi_report_viewer_prefs_v1") || "{}");
+      expect(saved.trendMonths).toBe(12);
+    });
+    first.unmount();
+    const second = renderHook(() => useReportViewerPreferences());
+    expect(second.result.current.trendMonths).toBe(12);
+    second.unmount();
   });
 });

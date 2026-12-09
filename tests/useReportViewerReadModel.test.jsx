@@ -1,3 +1,4 @@
+import React from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -77,6 +78,51 @@ function renderUseReportViewerReadModel(props = {}, deps = createDeps()) {
 }
 
 describe("useReportViewerReadModel", () => {
+  it("bộ quy tắc tải xong sau và chính là bộ đang áp dụng: không gọi /view lần hai (cng-vz4r)", async () => {
+    const deps = createDeps();
+    const view = renderUseReportViewerReadModel(
+      { selectedRuleId: "", selectedRuleKey: "", activeRuleId: "" },
+      deps,
+    );
+    await waitFor(() => expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(1));
+    expect(deps.fetchReportingViewModel.mock.calls[0][0].ruleId).toBe("");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1700));
+    });
+    view.rerender({ ...view.hookProps, selectedRuleId: "rule-a", selectedRuleKey: "rule-a", activeRuleId: "rule-a" });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(1);
+
+    // Chọn bộ khác bộ đang áp dụng thì phải tải lại theo bộ đó.
+    view.rerender({ ...view.hookProps, selectedRuleId: "rule-b", selectedRuleKey: "rule-b", activeRuleId: "rule-a" });
+    await waitFor(() =>
+      expect(deps.fetchReportingViewModel.mock.calls.some(([query]) => query.ruleId === "rule-b")).toBe(true),
+    );
+    view.unmount();
+  });
+
+  it("StrictMode mount hai lần chỉ đi một request lịch gửi báo cáo (cng-79j9)", async () => {
+    let release;
+    const deps = createDeps({
+      fetchReportingSchedules: vi.fn(
+        () => new Promise((resolve) => { release = () => resolve({ items: [], aggregateStatus: { available: true } }); }),
+      ),
+    });
+    const view = renderHook(
+      () => useReportViewerReadModel({
+        from: "2026-03-01", to: "2026-03-31", selectedRuleId: "rule-b", selectedRuleKey: "rule-b",
+        activeRuleId: "rule-a", rules: { id: "rule-b" }, refreshKeys: [], deps,
+      }),
+      { wrapper: React.StrictMode },
+    );
+    await waitFor(() => expect(deps.fetchReportingSchedules).toHaveBeenCalled());
+    expect(deps.fetchReportingSchedules).toHaveBeenCalledTimes(1);
+    await act(async () => { release(); });
+    view.unmount();
+  });
+
   it("không gọi schedules khi schedulesEnabled=false (khách chỉ-đọc)", async () => {
     const deps = createDeps();
     const view = renderUseReportViewerReadModel({ schedulesEnabled: false }, deps);
@@ -228,7 +274,8 @@ describe("useReportViewerReadModel", () => {
     // rule-b trùng nhau -> chỉ 1 call duy nhất cho báo cáo chính.
     expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(1);
     const [query] = deps.fetchReportingViewModel.mock.calls[0];
-    expect(query).toMatchObject({ from: "2026-03-01", to: "2026-03-31", ruleId: "rule-b", rows: false });
+    // Bộ đang xem là bộ đang áp dụng: gửi ruleId rỗng — server hiểu rỗng là bộ áp dụng (cng-vz4r).
+    expect(query).toMatchObject({ from: "2026-03-01", to: "2026-03-31", ruleId: "", rows: false });
   });
 
   it("đổi kỳ (from/to) thì fetch lại đúng một lần cho cửa sổ mới", async () => {

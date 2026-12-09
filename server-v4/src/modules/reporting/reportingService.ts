@@ -254,12 +254,14 @@ export class ReportingService {
     const from = normalizeText(query.from) || range?.from || '';
     const to = normalizeText(query.to) || range?.to || '';
     const extended = attachViewExtras(baseModels as unknown as Record<string, unknown>, { from, to }) as unknown as ReportingViewReadModels;
+    // 12 tháng: màn hình chọn 6 hoặc 12 tháng tại chỗ, không gọi lại server.
     const trend = buildReportingTrend(snapshot.declarations, {
       roster: snapshot.roster,
       rules: selectedRuleSet,
       ruleTimeline,
       adjustments: snapshot.adjustments,
       to,
+      months: 12,
     });
     const previous = buildPreviousSummary(snapshot.declarations, {
       roster: snapshot.roster,

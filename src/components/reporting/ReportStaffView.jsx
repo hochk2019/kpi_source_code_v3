@@ -514,11 +514,14 @@ export function ReportStaffView({
 
   // Filter/search/team/mode làm nhân viên biến mất khỏi kết quả thì panel không còn
   // ngữ cảnh nữa và phải đóng. Sort không đổi filteredStaff nên không chạy nhánh này.
+  // Danh sách còn rỗng = báo cáo chưa tải xong (mở link có staff=): giữ người đã chọn,
+  // dữ liệu về thì dialog tự bật (cng-z8u4).
+  const staffLoaded = Array.isArray(staff) && staff.length > 0;
   useEffect(() => {
-    if (panelStaffKey && !panelStaff) {
+    if (panelStaffKey && !panelStaff && staffLoaded) {
       selectStaffForPanel(null);
     }
-  }, [panelStaffKey, panelStaff, selectStaffForPanel]);
+  }, [panelStaffKey, panelStaff, staffLoaded, selectStaffForPanel]);
 
   // Dialog không có DialogTrigger vì trigger thật là từng dòng <tr>. Radix thực hiện
   // khôi phục focus mặc định trong một macrotask, nên focus lại sau một tick để luôn

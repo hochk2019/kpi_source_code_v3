@@ -64,7 +64,7 @@ export function buildTodoRows({ counts = {}, pendingAdjustments = 0, from = "", 
       tone: "blue",
       text: "Phiếu cộng trừ chờ duyệt",
       linkLabel: "Duyệt phiếu",
-      href: adjustmentsHref(),
+      href: adjustmentsHref({ from, to, status: "pending" }),
     });
   }
 

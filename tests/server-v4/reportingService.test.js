@@ -345,11 +345,13 @@ describe('ReportingService view extras (spec report-page-upgrade A4)', () => {
 
   const NOV = { from: '2026-11-01', to: '2026-11-30' };
 
-  it('getView: six months of trend, previous summary, daily series and per-item extras', async () => {
+  it('getView: twelve months of trend, previous summary, daily series and per-item extras', async () => {
     const service = await buildExtrasService();
     const view = await service.getView(NOV);
 
+    // 12 tháng để màn hình chọn được 6 hoặc 12 tháng mà không gọi lại server.
     expect(view.summary.trend.series.map((entry) => entry.key)).toEqual([
+      '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05',
       '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11',
     ]);
     expect(view.summary.trend.series.at(-1).decls).toBe(2);

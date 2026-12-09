@@ -288,6 +288,17 @@ describe("buildReportExportDataset", () => {
     expect(sheet.table.rows[0]).toEqual(["T6/26", 300, 640, 280, 600]);
   });
 
+  it("server trả 12 tháng: sheet xu hướng có đủ 12 dòng và tên theo số tháng thật", () => {
+    const base = fixtureX();
+    const series = Array.from({ length: 12 }, (_, index) => ({
+      key: "m" + index, period: "T" + (index + 1), decls: index, kpi: index, declsPrev: null, kpiPrev: null,
+    }));
+    const dataset = buildX({ report: { ...base.report, trend: { series } } });
+    const sheet = dataset.sheets.find((item) => item.name === "Xu hướng 12 tháng");
+    expect(sheet.table.rows).toHaveLength(12);
+    expect(dataset.sheets.some((item) => item.name === "Xu hướng 6 tháng")).toBe(false);
+  });
+
   it("sheet Theo nhân viên có cột Hạng và So với trung bình tổ", () => {
     const dataset = buildX();
     const sheet = dataset.sheets.find((item) => item.name === "Theo nhân viên");

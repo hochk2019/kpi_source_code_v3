@@ -15,6 +15,53 @@ beforeEach(() => {
 });
 
 describe("useReportDetailRows (design mục 13, task D1)", () => {
+  it("quay lại tab với cùng dữ liệu báo cáo dùng lại dòng đã tải, không tải lại; dữ liệu mới thì tải lại", async () => {
+    fetchReportingDetailRows.mockResolvedValue([{ so_tk: "7" }]);
+    const teamsVersion = [{ key: "cache-t" }];
+    const params = { ...PARAMS, version: teamsVersion };
+    const first = renderHook(() => useReportDetailRows(params));
+    act(() => {
+      first.result.current.getRows("team", { key: "cache-t", rowsLoaded: false });
+    });
+    await waitFor(() => {
+      expect(first.result.current.getRows("team", { key: "cache-t", rowsLoaded: false }).status).toBe("ready");
+    });
+    first.unmount();
+
+    const second = renderHook(() => useReportDetailRows(params));
+    const again = second.result.current.getRows("team", { key: "cache-t", rowsLoaded: false });
+    expect(again.status).toBe("ready");
+    expect(again.rows).toEqual([{ so_tk: "7" }]);
+    expect(fetchReportingDetailRows).toHaveBeenCalledTimes(1);
+    second.unmount();
+
+    const third = renderHook(() => useReportDetailRows({ ...PARAMS, version: [{ key: "cache-t" }] }));
+    act(() => {
+      third.result.current.getRows("team", { key: "cache-t", rowsLoaded: false });
+    });
+    expect(fetchReportingDetailRows).toHaveBeenCalledTimes(2);
+    third.unmount();
+  });
+
+  it("hai instance cùng xin một tổ khi request đang bay (StrictMode remount) chỉ đi một request (cng-kuij)", async () => {
+    let release;
+    fetchReportingDetailRows.mockImplementation(
+      () => new Promise((resolve) => { release = () => resolve([{ so_tk: "9" }]); }),
+    );
+    const first = renderHook(() => useReportDetailRows(PARAMS));
+    const second = renderHook(() => useReportDetailRows(PARAMS));
+    act(() => {
+      first.result.current.getRows("team", { key: "dedupe-t", rowsLoaded: false });
+      second.result.current.getRows("team", { key: "dedupe-t", rowsLoaded: false });
+    });
+    expect(fetchReportingDetailRows).toHaveBeenCalledTimes(1);
+    await act(async () => { release(); });
+    await waitFor(() => {
+      expect(second.result.current.getRows("team", { key: "dedupe-t", rowsLoaded: false }).status).toBe("ready");
+    });
+    expect(second.result.current.getRows("team", { key: "dedupe-t", rowsLoaded: false }).rows).toEqual([{ so_tk: "9" }]);
+  });
+
   it("item có rowsLoaded=true: trả ready ngay với item.rows, không gọi API", () => {
     const rows = [{ so_tk: "1" }];
     const { result } = renderHook(() => useReportDetailRows(PARAMS));

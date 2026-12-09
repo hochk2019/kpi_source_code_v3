@@ -148,6 +148,8 @@ export default function ReportViewer({
     setTopStaffVisibleCount,
     teamPanelView,
     setTeamPanelView,
+    trendMonths,
+    setTrendMonths,
     companyCount,
     setCompanyCount,
     columnVisibility,
@@ -424,6 +426,7 @@ export default function ReportViewer({
       setCompaniesPage(parsePageParam(params.get("page")));
       const staffParam = (params.get("staff") || "").trim();
       setStaffDetailPanelKey(staffParam && staffParam !== "all" ? staffParam : null);
+      if (params.get("view") === "teams") setSelectedTeam(params.get("team") || "all");
       const adjustmentsParams = parseAdjustmentsParams(window.location.search);
       setAdjustmentsQuery(adjustmentsParams.query);
       setAdjustmentsStatus(adjustmentsParams.status);
@@ -432,7 +435,7 @@ export default function ReportViewer({
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [isAdmin]);
+  }, [isAdmin, setSelectedTeam]);
 
   // Rewrite link cũ view=staff&by=company một lần khi mount (design mục 5):
   // canonical hoá thành view=companies, bỏ by, giữ nguyên q và các param khác.
@@ -840,7 +843,8 @@ export default function ReportViewer({
   }, [ruleComparison]);
 
   useEffect(() => {
-    if (activeView === "teams" && selectedTeam !== "all") {
+    // Danh sách rỗng = báo cáo chưa tải xong (mở link có team=): chưa kết luận tổ không tồn tại.
+    if (activeView === "teams" && selectedTeam !== "all" && report.teams.list.length > 0) {
       const exists = report.teams.list.some((item) => item.key === selectedTeam);
 
       if (!exists) {
@@ -848,6 +852,17 @@ export default function ReportViewer({
       }
     }
   }, [activeView, selectedTeam, report.teams.list, setSelectedTeam]);
+
+  // Tổ đang mở nằm trên địa chỉ để Sao chép liên kết giữ được nó (cng-d1z1).
+  useEffect(() => {
+    if (activeView !== "teams") return;
+    const next = writeReportUrlState(window.location.search, {
+      teamKey: selectedTeam !== "all" ? selectedTeam : "",
+    });
+    if (next !== window.location.search) {
+      window.history.replaceState({}, "", window.location.pathname + next);
+    }
+  }, [activeView, selectedTeam]);
 
   const summary = report.summary;
 
@@ -1000,6 +1015,8 @@ export default function ReportViewer({
             onTopStaffVisibleCountChange={setTopStaffVisibleCount}
             teamPanelView={teamPanelView}
             onTeamPanelViewChange={setTeamPanelView}
+            trendMonths={trendMonths}
+            onTrendMonthsChange={setTrendMonths}
             onSelectStaff={handleSelectStaffFromOverview}
             onSelectTeam={handleSelectTeamFromOverview}
             companyInsights={companyInsights}

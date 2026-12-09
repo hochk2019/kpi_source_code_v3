@@ -48,4 +48,16 @@ describe("mstHref / adjustmentsHref / rulesHref", () => {
     expect(adjustmentsHref()).toBe("?tab=adjustments");
     expect(rulesHref()).toBe("?tab=rules");
   });
+
+  it("adjustmentsHref mở đúng tháng của kỳ một tháng và lọc trạng thái (cng-182o)", () => {
+    expect(adjustmentsHref({ from: "2026-11-01", to: "2026-11-30", status: "pending" })).toBe(
+      "?tab=adjustments&month=2026-11&status=pending",
+    );
+    expect(adjustmentsHref({ from: "2026-11-01", to: "2026-11-30" })).toBe("?tab=adjustments&month=2026-11");
+    // Kỳ trải hai tháng: không đoán tháng, chỉ giữ lọc trạng thái.
+    expect(adjustmentsHref({ from: "2026-10-15", to: "2026-11-14", status: "pending" })).toBe(
+      "?tab=adjustments&status=pending",
+    );
+    expect(adjustmentsHref({ from: "sai", to: "2026-11-30" })).toBe("?tab=adjustments");
+  });
 });

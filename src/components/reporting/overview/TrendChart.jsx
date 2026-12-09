@@ -104,7 +104,9 @@ function TrendTable({ mode, rows, teamSeries }) {
 // tháng của kỳ đang chọn, không đổi theo kỳ. Chế độ "Tờ khai và điểm KPI": cột = số tờ khai (trục trái),
 // đường = điểm KPI (trục phải), đường đứt = điểm KPI cùng kỳ năm trước. Chế độ "Theo tổ": mỗi tổ một đường.
 // Animation do prop animate điều khiển (design 12: vào trang một lần mỗi kỳ, tắt khi reduced-motion).
-export function TrendChart({ data = [], animate = false }) {
+// months (6 | 12) chỉ đổi tiêu đề/nhãn: ReportOverviewView đã cắt data theo lựa chọn; có
+// onMonthsChange thì hiện nút chọn 6/12 tháng.
+export function TrendChart({ data = [], animate = false, months = 6, onMonthsChange }) {
   const [mode, setMode] = useState("all");
   const [viewMode, setViewMode] = useState("chart");
 
@@ -116,7 +118,7 @@ export function TrendChart({ data = [], animate = false }) {
   if (!Array.isArray(data) || data.length === 0) {
     return (
       <section className={SECTION_CLASS}>
-        <PanelTitle title="Xu hướng 6 tháng" level={3} size="base" />
+        <PanelTitle title={`Xu hướng ${months} tháng`} level={3} size="base" />
         <p className="mt-3 text-sm text-[color:var(--ds-text-muted)]">Chưa có dữ liệu để hiển thị biểu đồ xu hướng.</p>
       </section>
     );
@@ -125,14 +127,25 @@ export function TrendChart({ data = [], animate = false }) {
   const caption = `${rows[0].period} đến ${rows[rows.length - 1].period}, không đổi theo kỳ đang chọn`;
   const ariaLabel =
     mode === "all"
-      ? "Số tờ khai và điểm KPI 6 tháng gần đây, có điểm KPI cùng kỳ năm trước"
-      : "Điểm KPI của từng tổ trong 6 tháng gần đây";
+      ? `Số tờ khai và điểm KPI ${months} tháng gần đây, có điểm KPI cùng kỳ năm trước`
+      : `Điểm KPI của từng tổ trong ${months} tháng gần đây`;
 
   return (
     <section className={SECTION_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <PanelTitle title="Xu hướng 6 tháng" caption={caption} level={3} size="base" />
-        <div className="flex items-center gap-2">
+        <PanelTitle title={`Xu hướng ${months} tháng`} caption={caption} level={3} size="base" />
+        <div className="flex flex-wrap items-center gap-2">
+          {onMonthsChange ? (
+            <SegmentedControl
+              label="Số tháng xu hướng"
+              value={String(months)}
+              onChange={(next) => onMonthsChange(Number(next))}
+              options={[
+                { value: "6", label: "6 tháng" },
+                { value: "12", label: "12 tháng" },
+              ]}
+            />
+          ) : null}
           <SegmentedControl
             label="Chế độ biểu đồ"
             value={mode}

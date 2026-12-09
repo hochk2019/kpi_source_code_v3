@@ -6,6 +6,7 @@ This file is the canonical source of truth for unfinished work in this repo.
 
 Reconciliation note:
 - Reconciled again on 2026-12-01 (khuya) sau khi dong cng-i2du (P1, bug, CLOSED): computeLicenseSnapshot khong con lay lai con so giay phep goc khi moi ma cua to khai deu bi loai tru; bao cao het dem thua so giay phep (diem KPI von da dung); test hoi quy tests/licenseSnapshotAllExcluded.test.js.
+-  (P2, bug, OPEN, xac nhan lai F2 buoc 10 ngay 2026-12-09) - Shell: focus ban phim bi reset ve body khi widget panel unmount; Tab ket vong trong cac panel an cua tab shell khac, 120 nhip khong toi tablist bao cao. Bang chung .tmp/f2-shots/buoc-10-keyboard.png.
 - Reconciled again on 2026-12-01 (phien toi) sau khi dong `cng-elb1` (P1, bug, CLOSED: "Luu chinh sua" hang loat tra 413 vi gui 105 KB kem ca dong to khai; nay chi gui key+updates, chia lo <= 60 KB va <= 200 dong, cache chi nhan to may chu xac nhan, luu do dang bao X/Y; cau bao gioi han ghi dung 100 KB thay vi 8 MB; nghiem thu trinh duyet that `.cutover/probe-reconcile-save.mjs`: PATCH 200, 12.965 byte, 94 to, tai lai trang van con) va mo 2 epic spec moi `cng-6y3v`, `cng-ubvz` (xem "Current open epics"). Khao sat ECUS that (chi doc) ghi o `task.md`.
 - Reconciled again on 2026-12-02 after closing cng-flxh + cng-7ft6.7 (3 test do Quy tac KPI — goc storageClient xoa cache khi server chua co du lieu), cng-bud4 (ngay Excel khong ton tai bi tu choi, goi y kieu My, loi tung dong tieng Viet) va cng-bsed (link 'chua co nhan vien' sang To khai ap filter qua noStaff=1). Chua commit.
 - - `cng-bsed` (P3, enhancement, CLOSED 2026-12-02, nghiem thu trinh duyet that) - trang To khai doc tham so noStaff=1 tu URL khi khoi tao filterNoStaff; deep-link thang preset tu ap cho rieng loc nay; href trong MstNumbersStrip.jsx. Goc loi thuc te (unit test khong bat duoc): useDataImporterSavedSession.loadSavedRows reset moi filter ve mac dinh va ImportListTab tu goi load luc mount/refreshToken — da them tuy chon preserveFilters (giu filter khi mode saved, van reset khi quay lai tu preview import). Probe .cutover/probe-nostaff-link.mjs xac nhan chip 'Chua gan nhan vien' active=true ca 2 duong (click tu strip + mo URL truc tiep). Test 41/41 (6 file).
@@ -150,7 +151,7 @@ Rule:
 - explicitly marked deferred or removed in its source document
 
 Current open epics:
-- `cng-uewx` (P2, epic, OPEN - spec viet xong va Lan DA DUYET ban xem truoc 3 ngay 2026-12-08, chua thuc thi) - Spec `.kiro/specs/report-page-upgrade/`: nang cap toan dien trang Bao cao KPI - sua tuong phan tab va tooltip o nen toi / tuong phan cao, link Viec can xu ly toi dung bo loc, xu huong 6 thang dung nghia, o To khai co giay phep, 4 che do bieu do to doi, tab Theo doanh nghiep, Nhan dinh trong ky, bieu do cot khoi luong theo ngay, chi tiet to co thanh chuyen to, popup nhan vien lam lai, tai nhanh (1 lan goi, khong gui lap dong to khai), cac ban xuat Excel/CSV/PDF dong bo voi trang. 21 task A1-F1 + nghiem thu F2-F3. Bao gom cng-vz4r, cng-mtl8, cng-k5xz.
+- `cng-uewx` (P2, epic, CLOSED 2026-12-10 - xong A1-F3; F2 11/14, con lai la bead doc lap; go-live: khong migration, rebuild + restart API) - Spec `.kiro/specs/report-page-upgrade/`: nang cap toan dien trang Bao cao KPI - sua tuong phan tab va tooltip o nen toi / tuong phan cao, link Viec can xu ly toi dung bo loc, xu huong 6 thang dung nghia, o To khai co giay phep, 4 che do bieu do to doi, tab Theo doanh nghiep, Nhan dinh trong ky, bieu do cot khoi luong theo ngay, chi tiet to co thanh chuyen to, popup nhan vien lam lai, tai nhanh (1 lan goi, khong gui lap dong to khai), cac ban xuat Excel/CSV/PDF dong bo voi trang. 21 task A1-F1 + nghiem thu F2-F3. Bao gom cng-vz4r, cng-mtl8, cng-k5xz.
 - `cng-sr1` - Server Dependency Retirement Program
 - `cng-0jr` - Import Area Redesign (spec `.kiro/specs/import-area-redesign` xong muc 1-14; con follow-up `cng-0jr.7`, `cng-0jr.10`, `cng-0jr.11`)
 - `cng-itgs` - MST Assignment Periods (A1-A6 xong; tiep theo A7 checkpoint tren database test that)
@@ -160,7 +161,6 @@ Current open epics:
 - `cng-ubvz` (P2, epic, CLOSED 2026-12-08 - xong 15/15 task + nghiem thu doc lap E2/E3) - Spec `.kiro/specs/ecus-operator-attribution/`: doc may truyen/khai tam/nhap nhap va co nhap XML tu ECUS (chi doc), danh muc may tinh o tab "May tinh" cua trang Gan MST, danh sach to khai lech nguoi lam voi xu ly hang loat. Nghiem thu doc lap: parity luat-vs-view 15/16 (T15 lech da biet -> cng-ujs6), API 51/51 x 2 lan, trinh duyet 18/18, ECUS that chi-doc tren DB nhap (25 to MST 2300861878 ve dung Ha 14/Hanh 11, 0 sai); da sua 2 loi nho kem test hoi quy; go-live theo trinh tu trong bao cao (migration 022 chua ap o moi truong that).
 
 Current highest-priority ready items:
-- `cng-uewx` - spec report-page-upgrade: Lan da duyet (L1-L16); viec tiep theo la dan khoi lenh cua handoff-prompt cho model thuc thi
 - `cng-sr1.6` - server-entrypoint-retirement-and-delete (active wave to remove the temporary `@kpi/backend-shared/testing` quarantine and delete `server/`)
 - `cng-0jr.7` - ap dung migration 012 (declaration_events bo FK) o moi moi truong
 - `cng-9tac` - ap dung migration 013-015 (duong luu Diem KPI +/-, Quy tac KPI, Gan MST) o moi moi truong
@@ -169,7 +169,8 @@ Current highest-priority ready items:
 - `cng-lh7q` - trang To khai: hang dau cach dau trang 232px (chuan 220) do dong trang thai dong bo la mot tang rieng; gop vao dong da co (Lan 2026-12-07: de backlog, gom vao lan cham trang nay tiep theo)
 - `cng-cx71` - loi shell cu (ngoai spec): tai khoan nhan vien bi 403 GET /api/v4/auth/accounts kem console error (Lan 2026-12-07: gom vao viec don shell sau)
 - `cng-mun3` - doc lai /imports/alerts va /reporting/view theo ky sau khi bui lang (follow-up cua spec declarations-page-upgrade)
-- `cng-vz4r` - toc do Bao cao KPI: mo trang goi /api/v4/reporting/view 7 lan lien tiep
+
+Da xong va dong (2026-12-10, khong con trong ready): cng-uewx (epic report-page-upgrade), cng-uewx.7, cng-vz4r (mo trang con 1 /view + 1 lich gui), cng-2dlu, cng-z8u4, cng-d1z1, cng-182o, cng-kuij, cng-79j9.
 
 Da xong va dong (2026-12-08, khong con trong ready): cng-5md3 (quan ly 0 to khai khong con lot xep hang nhan vien — countOnly resolve theo ngay cuoi ky); cng-l10g (epic team-roster-manager-dates xong 10/10 — nhom Quan ly chi dem so to khong tinh diem, correction admin-only, migration 024); cng-ujs6 (migration 023 them vn_fold vao SQL, view so vn_fold ca 2 ve — bang chung 49/49 + 389/389 + 15/15); cng-nzkl (test chap chon da sua, 0 loi / 40 lan chay).
 
@@ -302,6 +303,22 @@ Source set: `docs/ux-improvement-backlog.md`
 
 - `cng-54iw` (P3, bug, OPEN, phat hien luc nghiem thu E3 ngay 2026-12-09) - Ten file Excel xuat tu may chu mat chu đ/Đ tieng Viet: slugify() trong packages/backend-shared/src/reporting/reportExport.js bo ky tu đ nen "Vũ Đức Thắng" thanh bao-cao-kpi-nhan-vien-vu-uc-thang.xlsx. Spec E3 cam doi ten file nen chua sua; sua bang cach doi đ→d, Đ→d truoc buoc NFD, kem test, o mot slice rieng.
 - `cng-jxnc` (P2, chore, CLOSED 2026-12-09 - nen gzip JSON lon, wire 429KB->35KB, accept 14/14 x2) - report-page-upgrade F1: view rows=0 nang 430KB vuot ngan sach 150KB (check 1). Truong cu theo hop dong cong-them; server khong gzip (nen con ~35KB). Huong: bat compression, luoc truong long lazy-load, hoac dinh chinh ngan sach.
+- `cng-kf1r` (P2, bug, OPEN, F3 review 2026-12-09) - useReportDetailRows khong truyen ruleId; /detail cham theo rule ACTIVE thay vi rule dang chon. Sua nho: truyen selectedRuleId vao hook (ReportStaffView/ReportTeamsView).
+- `cng-zba1` (P2, bug, OPEN, F3 review 2026-12-09) - StaffDetailDialog thieu loading/error/retry cho to khai lazy (lech spec 13; TeamDetail co day du).
+- `cng-d1z1` (P2, bug, CLOSED 2026-12-10 - team=<key> doc tu URL khi mo, ghi len URL khi mo to, back/forward khoi phuc; F2 buoc 6 PASS) - Mo rong to khong ghi team=len URL; copy link mat trang thai. readReportUrlState().teamKey la code chet.
+- `cng-h328` (P2, bug, OPEN, F3 review 2026-12-09) - Export server khong truyen ruleTimeline; Excel lech trang khi bo quy tac nhieu giai doan (pre-existing, LON).
+- `cng-kuij` (P2, bug, CLOSED 2026-12-10 - dedupe inflight detail o module scope; F2 buoc 5 PASS) - Mo rong 1 to goi /detail 2 lan giong nhau: pendingRef instance-level bi StrictMode remount danh lua. Sua: module-level dedupe nhu fetchViewModelDeduped.
+- `cng-2dlu` (P1, bug, CLOSED 2026-12-10 - goc: enterProps spread className ghi de luoi 2 cot o lan mo dau moi ky; gop class, F2 buoc 11 PASS) - Panel Nhan vien dan dau sap chieu cao 26px tren desktop o view Tong quan; 23 dong trong DOM nhung khong hien thi. Bang chung .tmp/f2-shots/buoc-11-height-*.png.
+- `cng-182o` (P2, bug, CLOSED 2026-12-10 - adjustmentsHref mang month cua ky mot thang + status=pending; F2 buoc 3 PASS) - Link 'phieu cong tru cho duyet' o strip Viec can xu ly mo trang adjustments thang hien tai thay vi thang ky bao cao — nguoi dung khong thay viec can lam.
+- `cng-79j9` (P2, bug, CLOSED 2026-12-10 - dedupe inflight schedules + bo qua hydration echo 1.5s, nut Tai lai van ep tai; F2 buoc 5 PASS) - /api/v4/reporting/schedules fetch trung 2 lan khi mo trang bao cao (cung lop loi StrictMode nhu cng-kuij).
+- `cng-z8u4` (P2, bug, CLOSED 2026-12-10 - dialog chi dong khi danh sach nhan vien da tai; F2 buoc 6 PASS) - Link co staff= khi mo lai bi xoa param va dialog khong bat — hoi quy Lan tung bao; chia se lien ket vo dung cho dialog nhan vien.
+- `cng-2nc6` (P2, bug, OPEN, F2 buoc 1 ngay 2026-12-09) - Trang bao cao scroll ngang o mobile 390px (ban dau ca 3 view; sau sua luoi cng-2dlu ngay 2026-12-10 chi con tab To doi rong 569px).
+- `cng-nmdd` (P2, bug, OPEN, xac nhan lai F2 buoc 10 ngay 2026-12-09) - Shell: focus ban phim bi reset ve body khi widget panel unmount; Tab ket vong trong cac panel an cua tab shell khac, 120 nhip khong toi tablist bao cao. Bang chung .tmp/f2-shots/buoc-10-keyboard.png.
+- `cng-3oxr` (P3, bug, OPEN, F2 buoc 14 ngay 2026-12-09) - View doanh nghiep mat page-size sau reload (param size bien mat khoi URL, ve 50 mac dinh).
+- `cng-696w` (P3, bug, OPEN, F3 review 2026-12-09) - Staleness window 1.5s trong useReportViewerReadModel co the nuot cap nhat that sau import o tab khac.
+- `cng-k62d` (P3, bug, OPEN, F3 review 2026-12-09) - limit lam summary extras sai lech (staff.items bi cat truoc khi tinh daily/licensedDecls) — bay caller tuong lai.
+- `cng-j9pl` (P3, task, OPEN, F3 review 2026-12-09) - /detail rebuild toan bo read model moi lan goi; nut co chai hieu nang khi du lieu lon (hien ~230ms nen chap nhan duoc).
+- `cng-sv90` (P3, task, OPEN, F3 review 2026-12-09) - ReportViewer.tsx 1175 dong + 5 file vuot chuan (ReportStaffView 748, useReportViewerPreferences 588, StaffDetailDialog 546, reportViewerExportModel 509, TeamDetail 445); tach theo huong dan design.
 
 ### Reliability, QA, And Accessibility
 

@@ -9,6 +9,7 @@ import {
   filterAdjustmentRows,
 } from "@/components/reporting/adjustmentsViewModel.js";
 import { sortRows } from "@/components/reporting/sortRows.js";
+import { adjustmentsHref } from "@/components/reporting/shared/reportLinks.js";
 import {
   formatDecimal as fallbackFormatDecimal,
   formatInt as fallbackFormatInt,
@@ -125,24 +126,6 @@ function buildTeamOptions(rows) {
     .sort((left, right) => left.localeCompare(right, "vi"));
 }
 
-/**
- * Design 5.10: kỳ báo cáo nằm trọn trong một tháng thì link mở trang Điểm cộng trừ
- * mang sẵn month=YYYY-MM để trang phiếu lọc đúng tháng đang xem; trải hai tháng
- * hoặc thiếu/không chuẩn ngày thì về href gốc.
- */
-function resolveSlipsMonthHref(reportRange) {
-  const monthOf = (value) => {
-    const match = typeof value === "string" ? /^(\d{4}-\d{2})-\d{2}$/.exec(value.trim()) : null;
-    return match ? match[1] : "";
-  };
-  const fromMonth = monthOf(reportRange?.from);
-  const toMonth = monthOf(reportRange?.to);
-  if (fromMonth && fromMonth === toMonth) {
-    return `?tab=adjustments&month=${fromMonth}`;
-  }
-  return "?tab=adjustments";
-}
-
 export function ReportAdjustmentsView({
   adjustmentsReport,
   query = "",
@@ -235,7 +218,7 @@ export function ReportAdjustmentsView({
 
         {typeof onNavigate === "function" ? (
           <a
-            href={resolveSlipsMonthHref(reportRange)}
+            href={adjustmentsHref({ from: reportRange?.from, to: reportRange?.to })}
             className="ml-auto inline-flex items-center gap-1.5 rounded px-1.5 py-1 text-sm font-medium text-[color:var(--ds-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
           >
             <ExternalLink size={14} aria-hidden="true" />

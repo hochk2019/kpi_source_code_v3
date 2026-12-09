@@ -25,7 +25,7 @@ describe("buildTodoRows — design 6.5", () => {
       { id: "unassigned-team", count: 29, tone: "amber", text: "Tờ khai chưa gán tổ đội", linkLabel: "Gán tổ đội", href: `${LIST}&flags=noTeam` },
       { id: "unreviewed", count: 29, tone: "red", text: "Tờ khai chưa rà soát", linkLabel: "Rà soát", href: `${LIST}&flags=unreviewed` },
       { id: "late", count: 4, tone: "amber", text: "Tờ khai về muộn", linkLabel: "Xem tờ khai", href: `${LIST}&flags=late` },
-      { id: "pending-adjustments", count: 3, tone: "blue", text: "Phiếu cộng trừ chờ duyệt", linkLabel: "Duyệt phiếu", href: "?tab=adjustments" },
+      { id: "pending-adjustments", count: 3, tone: "blue", text: "Phiếu cộng trừ chờ duyệt", linkLabel: "Duyệt phiếu", href: "?tab=adjustments&month=2026-11&status=pending" },
     ]);
   });
 

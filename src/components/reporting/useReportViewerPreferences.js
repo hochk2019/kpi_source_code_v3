@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { QUICK_RANGE_OPTIONS, computeQuickRange } from "@/lib/reports.js";
 import { readReportUrlState } from "@/components/reporting/reportUrlState.js";
@@ -68,6 +68,11 @@ export function sanitizeTopStaffMetric(value) {
  */
 export function sanitizeTeamPanelView(value) {
   return TEAM_PANEL_VIEWS.has(value) ? value : "share";
+}
+
+/** Số tháng của biểu đồ xu hướng ở Tổng quan: 6 (mặc định) hoặc 12. */
+export function sanitizeTrendMonths(value) {
+  return Number(value) === 12 ? 12 : 6;
 }
 
 /**
@@ -327,8 +332,9 @@ export function useReportViewerPreferences() {
   const [quickRange, setQuickRange] = useState(initialQuickRange);
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
+  // Link view=teams&team=<key> mở sẵn tổ đó, thắng tổ đã lưu (cng-d1z1).
   const [selectedTeam, setSelectedTeam] = useState(() =>
-    sanitizeSelection(storedPrefs.selectedTeam),
+    sanitizeSelection(urlState.teamKey || storedPrefs.selectedTeam),
   );
   const [topStaffMetric, setTopStaffMetric] = useState(() =>
     sanitizeTopStaffMetric(storedPrefs.topStaffMetric),
@@ -343,6 +349,8 @@ export function useReportViewerPreferences() {
   const [teamPanelView, setTeamPanelView] = useState(() =>
     sanitizeTeamPanelView(storedPrefs.teamPanelView),
   );
+  const [trendMonths, setTrendMonthsState] = useState(() => sanitizeTrendMonths(storedPrefs.trendMonths));
+  const setTrendMonths = useCallback((value) => setTrendMonthsState(sanitizeTrendMonths(value)), []);
   const [companyCount, setCompanyCount] = useState(() =>
     sanitizeCompanyCount(storedPrefs.companyCount),
   );
@@ -387,6 +395,7 @@ export function useReportViewerPreferences() {
       topStaffMetric,
       topStaffVisibleCount,
       teamPanelView,
+      trendMonths,
       companyCount,
       columns: exportColumns,
       ruleId: selectedRuleId,
@@ -410,6 +419,7 @@ export function useReportViewerPreferences() {
     topStaffMetric,
     topStaffVisibleCount,
     teamPanelView,
+    trendMonths,
     companyCount,
     exportColumns,
     selectedRuleId,
@@ -563,6 +573,8 @@ export function useReportViewerPreferences() {
     setTopStaffVisibleCount,
     teamPanelView,
     setTeamPanelView,
+    trendMonths,
+    setTrendMonths,
     companyCount,
     setCompanyCount,
     columnVisibility,

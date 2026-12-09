@@ -33,9 +33,25 @@ export function mstHref({ q } = {}) {
   ]);
 }
 
-export function adjustmentsHref() {
-  return "?tab=adjustments";
+function monthOf(value) {
+  const match = typeof value === "string" ? /^(\d{4}-\d{2})-\d{2}$/.exec(value.trim()) : null;
+  return match ? match[1] : "";
 }
+
+/**
+ * Trang Phiếu điểm: kỳ nằm gọn một tháng thì mang month=YYYY-MM (trang phiếu mặc định mở
+ * tháng hiện tại — cng-182o); kỳ trải hai tháng thì không đoán tháng. status lọc trạng thái phiếu.
+ */
+export function adjustmentsHref({ from, to, status } = {}) {
+  const fromMonth = monthOf(from);
+  const sameMonth = fromMonth && fromMonth === monthOf(to);
+  return toQuery([
+    ["tab", "adjustments"],
+    ["month", sameMonth ? fromMonth : ""],
+    ["status", status],
+  ]);
+}
+
 
 export function rulesHref() {
   return "?tab=rules";

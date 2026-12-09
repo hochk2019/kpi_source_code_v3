@@ -11,7 +11,7 @@ export function TeamTrendMode({ teamSeries, animate = false }) {
   }
   return (
     <div>
-      <div className="h-56 w-full" role="img" aria-label="Điểm KPI của từng tổ trong 6 tháng gần đây">
+      <div className="h-56 w-full" role="img" aria-label={`Điểm KPI của từng tổ trong ${teamSeries.rows.length} tháng gần đây`}>
         <TeamTrendChart teamSeries={teamSeries} animationActive={Boolean(animate)} />
       </div>
       <TeamLegend teams={teamSeries.teams} />

@@ -503,6 +503,19 @@ describe("ReportStaffView", () => {
     expect(staffTableRow("Nguyễn Văn An")).toHaveAttribute("aria-current", "true");
   });
 
+  it("link có staff= mở khi báo cáo chưa tải xong: không gỡ người đã chọn, dữ liệu về thì dialog bật (cng-z8u4)", () => {
+    const onSelectStaff = vi.fn();
+    const props = baseProps({ staff: [], staffByKey: new Map(), selectedStaffKey: "staff-an", onSelectStaff });
+    const { rerender } = render(<StatefulReportStaffView {...props} />);
+    expect(onSelectStaff).not.toHaveBeenCalled();
+    expect(queryStaffDetailDialog()).not.toBeInTheDocument();
+
+    rerender(<StatefulReportStaffView {...baseProps({ selectedStaffKey: "staff-an", onSelectStaff })} />);
+    const dialog = getStaffDetailDialog();
+    expect(within(dialog).getByRole("heading", { name: "Nguyễn Văn An" })).toBeInTheDocument();
+    expect(onSelectStaff).not.toHaveBeenCalled();
+  });
+
   it("modal lấy object chi tiết từ staffByKey theo đúng key thay vì object row trong list", () => {
     const listStaff = makeStaffAn();
     const lookupStaff = { ...makeStaffAn(), name: "Nguyễn Văn An từ lookup" };

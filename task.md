@@ -1,4 +1,26 @@
 ## Handoff
+## XONG EPIC report-page-upgrade (cng-uewx DONG) + xu huong 12 thang (10/12/2026 ~01h)
+- Done: sua 6 loi F2 Lan duyet — cng-2dlu (goc: enterProps spread className ghi de luoi 2 cot moi lan mo dau ky -> ca 4 hang Tong quan vo luoi), cng-z8u4 + cng-d1z1 (copy link giu dialog nhan vien va to dang mo; team= doc/ghi URL), cng-182o (link phieu cho duyet mang month + status=pending), cng-kuij + cng-79j9 (dedupe detail/schedules o module + cache dong da tai theo doi tuong bao cao) va goc cuoi cua cng-vz4r (/view thu hai do ruleId rong luc bo quy tac chua tai + baseline thua). Them xu huong 12 thang: server tra 12 thang, nut chon 6/12 (nho lua chon, doi tuc thi khong goi server), Excel du 12 thang (sheet "Xu huong 12 thang").
+- Verify: full suite server 2285 + frontend 4238 + rest 293 PASS (0 fail, 1 skip); typecheck 2 phia sach; lint 0 loi (26 warning co san); API accept 14/14 (median 241ms, wire 34.7KB); F2 luot toan bo 11/14 — FAIL con lai deu da co bead: buoc 1 (cng-2nc6, chi con tab To doi 390px), 10 (cng-nmdd), 14 (cng-3oxr).
+- Risk: thap. Hop dong /view doi: bo dang xem = bo ap dung thi gui ruleId rong (server hieu rong = bo ap dung, du lieu y het). Script F2 buoc 5 hieu chinh: dem /view = 1, lich gui dem rieng <=1, co lap khoi tuy chon cua buoc truoc.
+- Decision: xu huong — chon "them tuy chon 6/12, mac dinh 6" (du lieu moi tu 09/2026 nen 12 thang dang con trong nhieu); Excel luon du 12. Tab Diem cong tru: CHO Lan chon y tuong (de xuat trong bao cao) roi moi viet spec.
+- Next: Lan chon huong tab Diem cong tru -> viet spec. Go-live epic: khong migration; build:safe + restart API.
+
+## XONG F2 + F3-phan-1 — epic cng-uewx GIU MO vi 7 loi that tu F2 (09/12/2026 ~23h30)
+- Done: F2 nghiem thu trinh duyet xong, on dinh 2 lan chay (script .cutover/accept-report-page-browser.mjs, ket qua .tmp/f2-shots/f2-results.json). F3: review doc lap xong, commit 332d920 sua 2 loi CAO export + 2 loi trivial. 15 bead mo (9 tu review + 6 tu F2; cng-g5x7 dong vi trung cng-nmdd). F2/F3 da danh dau trong tasks.md. Backlog day du.
+- Verify: reportExportTemplates 14/14, exportModel 17/17, dialog 12/12, actions 7/7; typecheck sach; lint 0 loi; commit 332d920 hook xanh.
+- Risk: cng-2dlu (P1) panel Nhan vien dan dau sap 26px — nguoi dung khong xem duoc xep hang; nen uu tien slice tiep theo. cng-z8u4 staff param bi xoa — hoi quy Lan tung bao.
+- Decision: cng-vz4r GIU MO — F2 buoc 5 FAIL (schedules trung 2 lan + detail trung 2 lan, bead cng-79j9/cng-kuij). Epic cng-uewx GIU MO cho toi khi cac loi F2 xu ly xong.
+- Next: Lan quyet dinh uu tien. De xuat slice tiep: cng-2dlu (P1, nhin thay ngay) + cng-z8u4 + cng-d1z1 (copy link) + cng-182o (link cho duyet sai thang). Sau do moi dong epic + bao go-live. Khi nghiem thu lai: node .cutover/accept-report-page-browser.mjs (co the chay le tung buoc bang tham so, vd ... 3,5).
+
+## DANG F2/F3 — commit 332d920 da sua 2 loi CAO export; F2 lan 1: 7 PASS/7 FAIL, cho lan 2 (09/12/2026 ~23h)
+- Done F3-phan-1: commit 332d920 sua 2 loi CAO export (double-count dieu chinh trong Excel server; sheet Phieu diem trong cot Thang/Diem do sai shape) + toast prefix + cot Ghi chu dialog. 8 bead mo cho cac phat hien con lai: cng-kf1r (detail thieu ruleId), cng-zba1 (dialog thieu loading), cng-d1z1 (team URL), cng-h328 (ruleTimeline export), cng-696w (staleness), cng-k62d (limit), cng-j9pl (detail perf), cng-sv90 (tach file).
+- F2 lan 1 xong (.tmp/f2-shots/f2-results.json): PASS buoc 2/4/8/9/13; FAIL buoc 1 (scroll-x mobile + tooltip ngoai viewport), 3 (strip viec=3 nhung trang dich=0), 5 (3 request thay 1; detail team goi 2 lan), 6 (team khong ghi URL — da bead cng-d1z1), 7 (sheet to doi thieu "Tổ 3"), 10 (keyboard), 11 (panel rong 26px), 12 (Tổ sau khong doi), 14 (size=null sau reload). Can phan tich loi that vs loi script.
+- Next: doc bao cao cuoi subagent F2 (cab1bb79), phan loai that/script, sua nho + bead lon, dong cng-vz4r CHI KHI buoc 5 pass, dong epic cng-uewx, bao cao Lan kem go-live note.
+- Verify: reportExportTemplates 14/14, exportModel+payloads 17/17, dialog 12/12, actions 7/7 xanh; typecheck sach; lint 0 loi.
+- Risk: F2 nhieu FAIL — kha nang epic chua dong duoc trong phien nay; uu tien chot loi CAO da commit.
+- Decision: chua quyet gi them.
+
 ## XONG F1 + gzip (Lan chon phuong an A) — dang sang F2 trinh duyet (09/12/2026 ~22h30)
 - Done: Lan chon phuong an A cho cng-jxnc. Gzip JSON bang zlib built-in (khong them dependency): server-v4/src/app/gzip-json-response.ts moi (72 dong, chan res.json, gzip JSON lon, ne SSE/xlsx/client khong nhan gzip), dang ky app.use o build-v4-app.ts:213. Test TDD tests/server-v4/gzipResponses.test.js 7/7 xanh. Nghiem thu accept-report-page-api 2 LAN LIEN TIEP 14/14 PASS: wireBytes 34.680 (encoding gzip, goc 428.921, ngan sach 153.600); median 233/240ms. Bead cng-jxnc DA DONG. E4+F1 da tick [x] trong tasks.md.
 - Verify: full suite test:safe:all PASS 6801/6802 (1 skip, 0 fail, 8 lo 665 file, log .tmp/test-runs/20261209-213400-all). Lint 0 loi (26 warning co san). typecheck server sach. build:server-v4 xong, API test stack da restart ban moi tren cong 5001.

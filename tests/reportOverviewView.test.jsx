@@ -52,6 +52,36 @@ function buildReport() {
   };
 }
 
+describe("ReportOverviewView — lưới 2 cột khi có hiệu ứng vào (cng-2dlu)", () => {
+  it("lần đầu mở kỳ (có hiệu ứng vào) hàng chứa Nhân viên dẫn đầu vẫn giữ lưới 2 cột lẫn class hiệu ứng", () => {
+    // Kỳ chưa từng render trong file test này -> useEntranceKey trả animate=true.
+    render(<ReportOverviewView report={buildReport()} from="2031-03-01" to="2031-03-31" teamPanelView="rank" />);
+    const row = screen.getByTestId("leading-staff-panel").parentElement.parentElement;
+    expect(row.className).toContain("report-enter");
+    expect(row.className).toContain("lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]");
+  });
+});
+
+describe("ReportOverviewView — xu hướng 6/12 tháng", () => {
+  const months12 = Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(Date.UTC(2025, 11 + index, 1));
+    const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+    const yyyy = date.getUTCFullYear();
+    return { key: yyyy + "-" + mm, period: mm + "/" + yyyy, decls: index, kpi: index, declsPrev: null, kpiPrev: null, teams: [] };
+  });
+
+  it("server trả 12 tháng: chọn 6 thì biểu đồ chỉ hiện 6 tháng cuối, chọn 12 thì đủ 12", () => {
+    const report = { ...buildReport(), trend: { series: months12, comparison: null } };
+    const { rerender } = render(
+      <ReportOverviewView report={report} from="2026-11-01" to="2026-11-30" teamPanelView="rank" trendMonths={6} />,
+    );
+    expect(screen.getByText("06/2026 đến 11/2026, không đổi theo kỳ đang chọn")).toBeTruthy();
+    rerender(<ReportOverviewView report={report} from="2026-11-01" to="2026-11-30" teamPanelView="rank" trendMonths={12} />);
+    expect(screen.getByText("12/2025 đến 11/2026, không đổi theo kỳ đang chọn")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Xu hướng 12 tháng" })).toBeTruthy();
+  });
+});
+
 describe("ReportOverviewView — task 2.4 composition", () => {
   it("render bảng nhân viên theo KPI mặc định: Bình trước An, và bảng tổ đội (chế độ Xếp hạng)", () => {
     render(<ReportOverviewView report={buildReport()} from="2026-01-01" to="2026-12-31" teamPanelView="rank" />);

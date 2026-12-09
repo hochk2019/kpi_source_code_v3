@@ -437,6 +437,18 @@ describe("ReportViewer — task 2.7 view Theo tổ đội", () => {
     expect(screen.getByText("An")).toBeTruthy();
   });
 
+  it("mở tổ ghi team=<key> lên địa chỉ để Sao chép liên kết giữ được tổ đang mở (cng-d1z1)", () => {
+    renderWithUrl("&view=teams");
+    fireEvent.click(screen.getByText("Tổ 1"));
+    expect(new URLSearchParams(window.location.search).get("team")).toBe("team-1");
+  });
+
+  it("link view=teams&team=<key> mở sẵn chi tiết tổ đó (cng-d1z1)", () => {
+    renderWithUrl("&view=teams&team=team-1");
+    expect(screen.getByRole("button", { name: /Xuất Excel tổ này/ })).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get("team")).toBe("team-1");
+  });
+
   it("click member trong chi tiết tổ -> chuyển sang view staff với q là người đó và tự mở modal", () => {
     renderWithUrl("&view=teams");
     fireEvent.click(screen.getByText("Tổ 1"));

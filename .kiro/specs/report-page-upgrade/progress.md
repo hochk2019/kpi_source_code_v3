@@ -688,3 +688,61 @@ Probe tren test stack du lieu that, ky 11/2026:
 - Full suite sau khi cham app shell: PASS 6801/6802 (1 skip, 0 fail), 665 file, log .tmp/test-runs/20261209-213400-all. Lint 0 loi, typecheck server sach, build:server-v4 xong, API test stack restart ban gzip tren cong 5001.
 - Bead cng-jxnc DA DONG (bd close kem so lieu). backlog + tasks.md (E4, F1 tick [x]) cap nhat.
 - Mo ra tiep: F2 nghiem thu trinh duyet 14 buoc — brief chuan bi san .cutover/f2-brief.md. F3 sau F2: dong cng-vz4r neu buoc 5 pass, tick follow-up ui-refresh-2026 2.x, dong epic cng-uewx.
+
+---
+
+## 2026-12-10 — F3: review độc lập + sửa lỗi export nghiêm trọng (đang làm)
+
+### Review độc lập (subagent reviewer)
+
+Review 6 nhóm A–E như người ngoài. Điểm mạnh xác nhận: domain reportPeriods/reportDaily đúng spec; extras tính trước stripDetailRows nên rows=0 vẫn đủ số tổng hợp; fetchViewModelDeduped chống fetch trùng StrictMode; gzip middleware né SSE/xlsx đúng; CSV chống formula injection.
+
+### Phát hiện và xử lý
+
+| # | Mức | Vấn đề | Xử lý |
+|---|---|---|---|
+| 1 | CAO | Export Excel cộng điều chỉnh hai lần: buildOverviewMetrics lấy stats.kpi (đã gồm điều chỉnh) rồi cộng adjustmentSummary lần nữa — lãnh đạo nhận số cao hơn thực (ví dụ 11 thay vì 8) | ĐÃ SỬA + regression test shape production |
+| 2 | CAO | Sheet "Phiếu điểm" client export trống cột Tháng/Điểm trong production: đọc month/totalPoints nhưng shape thật là displayDate/kpi — test cũ dùng fixture tưởng tượng nên xanh giả | ĐÃ SỬA + regression test shape production |
+| 3 | thấp | Toast export thiếu `{ prefix: false }` — mọi toast khác có | ĐÃ SỬA |
+| 4 | thấp | Dialog nhân viên: cột Ghi chú phiếu điểm hiện references thay vì note người duyệt nhập | ĐÃ SỬA (note, fallback references) |
+| 5 | TRUNG | useReportDetailRows không truyền ruleId — /detail chấm theo rule ACTIVE thay vì rule đang chọn | bead cng-kf1r |
+| 6 | TRUNG | StaffDetailDialog thiếu loading/error/retry cho lazy rows (lệch spec 13) | bead cng-zba1 |
+| 7 | TRUNG | Team mở rộng không ghi URL — copy link mất trạng thái tổ đang mở | bead cng-d1z1 |
+| 8 | TRUNG/LỚN | Export server không truyền ruleTimeline — Excel lệch trang khi bộ quy tắc nhiều giai đoạn (pre-existing) | bead cng-h328 |
+| 9 | THẤP | Staleness window 1.5s có thể nuốt cập nhật thật sau import | bead cng-696w |
+| 10 | THẤP | limit làm summary sai lệch — bẫy caller tương lai | bead cng-k62d |
+| 11 | LỚN/hiệu năng | /detail rebuild toàn bộ read model mỗi lần gọi | bead cng-j9pl |
+| 12 | LỚN/cấu trúc | ReportViewer.tsx 1175 dòng + 5 file vượt chuẩn | bead cng-sv90 |
+
+### Bài học kiểm chứng
+
+- **Fixture phải theo shape production**: cả hai lỗi CAO đều lọt vì test fixture khớp implementation thay vì khớp shape thật từ read model/reportingClient. Quy tắc mới: fixture export phải comment nguồn shape.
+- Ngữ nghĩa chuẩn (khớp StaffDetailDialog): `stats.kpi` = tổng sau cộng trừ; KPI thuần = stats.kpi − điều chỉnh.
+
+### F2 trình duyệt hoàn tất (09/12/2026 ~23h)
+
+Script `.cutover/accept-report-page-browser.mjs` — 14 bước, ổn định qua 2 lần chạy liên tiếp giống hệt nhau. Kết quả: **7 PASS / 7 FAIL**.
+
+PASS: tương phản màu 3 theme (≥8.69), deep link tờ khai đủ 6 loại, xuất Excel/CSV/in (Tổ 3 khớp 82 tờ, Vũ Đức Thắng khớp 52+2), motion đúng quy tắc, khách xem công khai, teams sticky + điều hướng, staff tìm kiếm/lọc/điều hướng.
+
+FAIL — 7 lỗi thật đã bead: cng-2dlu (P1 panel dẫn đầu sập 26px), cng-182o (link chờ duyệt sai tháng), cng-79j9 (schedules fetch trùng), cng-z8u4 (staff param bị xoá khi mở lại link — hồi quy Lan từng báo), cng-2nc6 (scroll ngang mobile 390px), cng-3oxr (page-size mất sau reload), cng-nmdd (bàn phím kẹt vòng — bead có sẵn từ trước, F2 xác nhận còn tồn tại).
+
+Quyết định quan trọng: **cng-vz4r giữ mở** vì bước 5 FAIL (schedules ×2 + detail ×2 — cùng lớp lỗi StrictMode, bead cng-kuij/cng-79j9). **Epic cng-uewx giữ mở** cho tới khi xử lý xong các lỗi F2. Bước 5 đo mọi URL `/api/v4/reporting/` kể cả schedules — khi sửa xong cần chạy lại script xác nhận.
+
+### 2026-12-10 — sửa 6 lỗi F2 + xu hướng 12 tháng → đóng epic cng-uewx
+
+| Bead | Gốc lỗi | Sửa | Bằng chứng |
+|---|---|---|---|
+| cng-2dlu | `enterProps` spread `className: "report-enter"` sau `className={ROW}` → ghi đè lưới 2 cột ở lần mở đầu mỗi kỳ (animate=true) — cả 4 hàng Tổng quan vỡ, panel dẫn đầu xẹp 26px | gộp class gốc + class hiệu ứng | test reportOverviewView RED→GREEN; F2 bước 11 PASS (panel = xu hướng 364/396px) |
+| cng-z8u4 | effect đóng dialog khi chưa tìm thấy người — chạy lúc báo cáo chưa về (danh sách rỗng) nên xoá param staff | chỉ đóng khi danh sách đã tải | test reportStaffView; F2 bước 6 PASS |
+| cng-d1z1 | selectedTeam chỉ lấy từ tùy chọn đã lưu, không đọc/ghi URL; effect reset tổ khi danh sách rỗng | đọc team= khi mở, đồng bộ lên URL (replaceState), popstate khôi phục, chặn reset khi chưa tải | test preferences + views; F2 bước 6 PASS |
+| cng-182o | adjustmentsHref() không mang tháng; trang phiếu mặc định tháng hiện tại | month của kỳ một tháng + status=pending, dùng chung với view Điểm cộng trừ | test reportLinks/todoRows; F2 bước 3 PASS |
+| cng-kuij | pendingRef instance-level bị StrictMode remount đánh lừa; rời tab quay lại tải lại | inflight dedupe module + cache dòng đã tải theo đối tượng báo cáo (WeakMap) | 2 test mới; F2 bước 5 PASS |
+| cng-79j9 | schedules gọi 2 lần: StrictMode + bump version hydration echo | inflight dedupe + bỏ qua 1.5s sau khi tải (Tải lại vẫn ép) | test StrictMode; F2 bước 5 PASS |
+| cng-vz4r (gốc cuối) | /view thứ hai: selectedRuleId rỗng lúc bộ quy tắc chưa tải → baseline bắn ruleId=rule-v2 | bộ đang xem = bộ áp dụng thì gửi ruleId rỗng (server hiểu rỗng = áp dụng); baseline chỉ khi xem bộ khác; bỏ qua nếu khóa query + version không đổi | test mới; F2 bước 5 PASS ổn định |
+
+Xu hướng 12 tháng (Lan yêu cầu): server `buildReportingTrend(months: 12)` (độ trễ không đổi, median 241ms); nút chọn 6/12 tháng ở biểu đồ (preference `trendMonths`, mặc định 6), cắt chuỗi ở ReportOverviewView cho cả biểu đồ tổ đội; Excel sheet "Xu hướng 12 tháng" đủ 12 dòng; nhãn trợ năng theo số tháng thật.
+
+Kiểm chứng: full suite 6816 PASS (server 2285, frontend 4238, rest 293; 1 skip); typecheck sạch; lint 0 lỗi; API accept 14/14; F2 lượt toàn bộ 11/14 — FAIL còn lại đều có bead (cng-2nc6 chỉ còn tab Tổ đội 390px, cng-nmdd bàn phím, cng-3oxr page-size).
+
+Bài học: (1) spread props sau `className` ghi đè class — gộp tường minh; (2) "chưa thấy item" ≠ "item không tồn tại" khi dữ liệu chưa tải — mọi effect dọn dẹp phải chờ danh sách đã có; (3) bước nghiệm thu trình duyệt phải cô lập khỏi tùy chọn đã lưu của bước trước.

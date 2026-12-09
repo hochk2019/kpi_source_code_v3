@@ -338,7 +338,8 @@ function buildTrendSheet(series) {
     row?.declsPrev === null || row?.declsPrev === undefined ? "" : toCellValue(row.declsPrev, "int"),
     row?.kpiPrev === null || row?.kpiPrev === undefined ? "" : toCellValue(row.kpiPrev, "decimal"),
   ]);
-  return { name: "Xu hướng 6 tháng", table: buildTable(columns, tableRows) };
+  // Server trả 12 tháng: file Excel luôn có đủ, tên sheet theo số tháng thật.
+  return { name: `Xu hướng ${rows.length || 12} tháng`, table: buildTable(columns, tableRows) };
 }
 
 // ---- Tờ khai: các cột "Chi tiết" như hôm nay, mọi nhân viên, bỏ dòng isAdjustment ----

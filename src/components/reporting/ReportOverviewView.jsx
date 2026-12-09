@@ -42,6 +42,8 @@ export function ReportOverviewView({
   onTopStaffVisibleCountChange,
   teamPanelView = "share",
   onTeamPanelViewChange,
+  trendMonths = 6,
+  onTrendMonthsChange,
   onSelectStaff,
   onSelectTeam,
   companyInsights = null,
@@ -54,10 +56,11 @@ export function ReportOverviewView({
   const entrance = useEntranceKey([from, to, report?.meta?.ruleId ?? report?.meta?.ruleSetId ?? ""].join("|"));
   const animate = entrance.animate;
   // Strip + 4 hàng của mục 6 nhận class report-enter với trễ 0/50/100/150/200ms (design 12).
-  const enterProps = (delayMs) =>
+  // Gộp với class gốc của khối: spread className riêng sẽ ghi đè mất lưới 2 cột (cng-2dlu).
+  const enterProps = (delayMs, baseClass = "") =>
     animate
-      ? { className: "report-enter", style: { "--report-enter-delay": delayMs + "ms" } }
-      : {};
+      ? { className: [baseClass, "report-enter"].filter(Boolean).join(" "), style: { "--report-enter-delay": delayMs + "ms" } }
+      : { className: baseClass || undefined };
 
   const stripCells = useMemo(() => {
     const cells = buildStripCells({
@@ -100,6 +103,12 @@ export function ReportOverviewView({
     [report, companyInsights, from, to],
   );
 
+  // Server trả 12 tháng; màn hình hiện 6 hoặc 12 tháng cuối theo lựa chọn (cả biểu đồ tổ đội).
+  const trendSeries = useMemo(() => {
+    const series = Array.isArray(report?.trend?.series) ? report.trend.series : [];
+    return series.slice(-trendMonths);
+  }, [report, trendMonths]);
+
   const ROW = "grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]";
   const LEFT = "min-w-0 lg:col-start-1";
   const RIGHT = "min-w-0 lg:col-start-2";
@@ -113,9 +122,9 @@ export function ReportOverviewView({
         <KeyNumbersStrip cells={stripCells} onSwitchView={onSwitchView} animate={animate} />
       </div>
 
-      <div className={ROW} {...enterProps(50)}>
+      <div {...enterProps(50, ROW)}>
         <div className={LEFT}>
-          <TrendChart data={report?.trend?.series || []} animate={animate} />
+          <TrendChart data={trendSeries} months={trendMonths} onMonthsChange={onTrendMonthsChange} animate={animate} />
         </div>
         <div className={RIGHT_FILL}>
           <LeadingStaffPanel
@@ -131,11 +140,11 @@ export function ReportOverviewView({
         </div>
       </div>
 
-      <div className={ROW} {...enterProps(100)}>
+      <div {...enterProps(100, ROW)}>
         <div className={LEFT}>
           <TeamKpiPanel
             teamList={report?.teams?.list || []}
-            trendSeries={report?.trend?.series || []}
+            trendSeries={trendSeries}
             previousTeams={report?.previous?.teams ?? null}
             onSelectTeam={onSelectTeam}
             viewMode={teamPanelView}
@@ -148,7 +157,7 @@ export function ReportOverviewView({
         </div>
       </div>
 
-      <div className={ROW} {...enterProps(150)}>
+      <div {...enterProps(150, ROW)}>
         <div className={LEFT}>
           <DailyVolumeChart daily={report?.daily || []} animate={animate} />
         </div>
@@ -161,7 +170,7 @@ export function ReportOverviewView({
         </div>
       </div>
 
-      <div className={ROW} {...enterProps(200)}>
+      <div {...enterProps(200, ROW)}>
         <div className={LEFT}>
           <TopCompaniesPanel
             companies={companyData.companies}
