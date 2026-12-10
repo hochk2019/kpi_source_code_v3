@@ -98,6 +98,27 @@ describe('Login component', () => {
 
   });
 
+  // cng-cx71: danh sách tài khoản chỉ dành cho quản trị có quyền quản lý tài khoản — nhân viên đăng
+  // nhập mà vẫn gọi thì máy chủ trả 403 và trình duyệt báo lỗi đỏ trong console.
+  it('nhân viên đăng nhập không gọi danh sách tài khoản; quản trị có quyền thì vẫn gọi', async () => {
+    const accountListCalls = () =>
+      fetchMock.mock.calls.filter(([url, init]) => String(url).endsWith('/api/v4/auth/accounts') && (!init?.method || init.method === 'GET'));
+    const respondLogin = (user) => () =>
+      new Response(JSON.stringify({ ok: true, data: { user } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+    fetchMock = installMockApi({
+      'POST /api/v4/auth/login': respondLogin({ username: 'nv1', name: 'NV 1', role: 'staff', permissions: { importEdit: true } }),
+    });
+    expect((await login('nv1', 'secret123')).ok).toBe(true);
+    expect(accountListCalls()).toHaveLength(0);
+
+    fetchMock = installMockApi({
+      'POST /api/v4/auth/login': respondLogin({ username: 'admin', name: 'Admin', role: 'admin', permissions: { accountManage: true } }),
+    });
+    expect((await login('admin', 'admin123')).ok).toBe(true);
+    expect(accountListCalls()).toHaveLength(1);
+  });
+
   it('không fallback sang endpoint auth legacy khi API v4 trả 404', async () => {
     fetchMock = installMockApi({
       'POST /api/v4/auth/login': () =>

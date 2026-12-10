@@ -38,6 +38,14 @@ describe("SegmentedControl (design mục 4)", () => {
     expect(className).toContain("--ds-surface-muted");
     expect(className).toContain("--ds-text-primary");
   });
+
+  // cng-2nc6: ở 390px nhóm 4 nút lọc nhanh của tab Nhân viên rộng hơn màn hình làm cả trang cuộn ngang.
+  it("không rộng quá khung chứa: nút xuống dòng khi màn hình hẹp", () => {
+    render(<SegmentedControl label="Chỉ số" options={options} value="kpi" onChange={() => {}} />);
+    const className = screen.getByRole("group", { name: "Chỉ số" }).className;
+    expect(className).toContain("max-w-full");
+    expect(className).toContain("flex-wrap");
+  });
 });
 
 describe("ReportTooltipBox (design mục 4)", () => {

@@ -538,6 +538,7 @@ vi.mock("@/hooks/useAppDialog.tsx", () => ({
   useAppDialog: () => ({
     alert: () => Promise.resolve(),
     confirm: () => Promise.resolve(true),
+    prompt: () => Promise.resolve(null),
   }),
   AppDialogProvider: ({ children }) => children,
 }));

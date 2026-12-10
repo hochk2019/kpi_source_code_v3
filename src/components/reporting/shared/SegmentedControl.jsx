@@ -9,7 +9,7 @@ export function SegmentedControl({ label, options = [], value, onChange, classNa
       role="group"
       aria-label={label}
       className={cn(
-        "inline-flex rounded-[6px] border border-[color:var(--ds-border-subtle)] p-0.5",
+        "inline-flex max-w-full flex-wrap rounded-[6px] border border-[color:var(--ds-border-subtle)] p-0.5",
         className,
       )}
     >

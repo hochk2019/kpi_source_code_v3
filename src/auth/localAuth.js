@@ -583,6 +583,14 @@ const AUTH_SESSION_ROUTE = authRoute("session");
 const AUTH_LOGOUT_ROUTE = authRoute("logout");
 const AUTH_ACCOUNTS_ROUTE = authRoute("accounts");
 
+// cng-cx71: máy chủ chỉ cho quản trị có quyền quản lý tài khoản đọc danh sách — người khác gọi sẽ ăn 403.
+function reloadAccountsIfAllowed(user) {
+  if (user?.role !== "admin" || !user?.permissions?.accountManage) {
+    return Promise.resolve();
+  }
+  return reloadAccounts().catch(() => {});
+}
+
 function toUserFacingLoginError(error) {
   const status = Number(error?.status);
   const rawMessage = String(error?.message || "").trim();
@@ -691,7 +699,7 @@ export async function login(usernameInput, passwordInput) {
 
     const session = setSessionFromUser(readAuthUser(payload));
 
-    await reloadAccounts().catch(() => {});
+    await reloadAccountsIfAllowed(session);
 
     return { ok: true, user: session };
 
@@ -716,7 +724,7 @@ export async function loadSession() {
 
     if (sessionUser) {
 
-      await reloadAccounts().catch(() => {});
+      await reloadAccountsIfAllowed(session);
 
     }
 
@@ -925,9 +933,9 @@ export async function changeOwnPassword(usernameInput, currentPasswordInput, new
 
   });
 
-  await reloadAccounts().catch(() => {});
-
   const session = setSessionFromUser(readAuthAccount(response) ?? readAuthUser(response));
+
+  await reloadAccountsIfAllowed(session);
 
   return session;
 

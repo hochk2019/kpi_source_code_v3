@@ -234,6 +234,18 @@ export type ReportingAggregateStatus = {
   };
 };
 
+function limitViewItems(models: ReportingViewReadModels, limit: number | undefined): ReportingViewReadModels {
+  if (typeof limit !== 'number' || !Number.isFinite(limit) || limit <= 0) {
+    return models;
+  }
+  const count = Math.trunc(limit);
+  return {
+    ...models,
+    staff: { ...models.staff, items: models.staff.items.slice(0, count) },
+    teams: { ...models.teams, items: models.teams.items.slice(0, count) },
+  };
+}
+
 export class ReportingService {
   constructor(private readonly repository: ReportingRepository) {}
 
@@ -248,12 +260,15 @@ export class ReportingService {
       from: query.from,
       to: query.to,
       adjustments: snapshot.adjustments,
-      limit: query.limit,
     }) as unknown as ReportingViewReadModels;
     const range = baseModels.summary.range;
     const from = normalizeText(query.from) || range?.from || '';
     const to = normalizeText(query.to) || range?.to || '';
-    const extended = attachViewExtras(baseModels as unknown as Record<string, unknown>, { from, to }) as unknown as ReportingViewReadModels;
+    // cng-k62d: limit chỉ cắt danh sách SAU khi tính chuỗi ngày/giấy phép của cả kỳ từ mọi nhân viên.
+    const extended = limitViewItems(
+      attachViewExtras(baseModels as unknown as Record<string, unknown>, { from, to }) as unknown as ReportingViewReadModels,
+      query.limit,
+    );
     // 12 tháng: màn hình chọn 6 hoặc 12 tháng tại chỗ, không gọi lại server.
     const trend = buildReportingTrend(snapshot.declarations, {
       roster: snapshot.roster,

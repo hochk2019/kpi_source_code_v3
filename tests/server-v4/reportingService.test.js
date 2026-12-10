@@ -274,8 +274,8 @@ describe('ReportingService route surface', () => {
       from: '2026-02-01',
       to: '2026-02-28',
       adjustments: snapshot.adjustments,
-      limit: 1,
     });
+    expect(buildReportingReadModelsMock.mock.calls[0][1]).not.toHaveProperty('limit');
     expect(response).toEqual({
       meta: {
         servedAt: expect.any(String),
@@ -363,6 +363,20 @@ describe('ReportingService view extras (spec report-page-upgrade A4)', () => {
     expect(ha.daily).toHaveLength(30);
     expect(ha.adjustmentMetrics.entryCount).toBe(0);
     expect(view.teams.items.find((item) => item.name === 'Tổ 1').rowCount).toBe(2);
+  });
+
+  // cng-k62d: /view nhận ?limit — trước đây danh sách nhân viên bị cắt TRƯỚC khi tính chuỗi theo ngày
+  // và số tờ khai có giấy phép của cả kỳ, nên tổng của kỳ bị thiếu.
+  it('getView: limit chỉ cắt danh sách, không làm sai tổng của kỳ', async () => {
+    const service = await buildExtrasService();
+    const full = await service.getView(NOV);
+    const limited = await service.getView({ ...NOV, limit: 1 });
+
+    expect(full.staff.items.filter((item) => item.rowCount > 0).length).toBeGreaterThan(1);
+    expect(limited.staff.items).toHaveLength(1);
+    expect(limited.teams.items.length).toBeLessThanOrEqual(1);
+    expect(limited.summary.daily).toEqual(full.summary.daily);
+    expect(limited.summary.summary.licensedDecls).toBe(full.summary.summary.licensedDecls);
   });
 
   it('getView: rows are kept by default and dropped with rows: false', async () => {

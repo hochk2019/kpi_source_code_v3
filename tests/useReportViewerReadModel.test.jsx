@@ -317,4 +317,59 @@ describe("useReportViewerReadModel", () => {
       expect(deps.fetchReportingSchedules).toHaveBeenCalledTimes(2);
     });
   });
+
+  // cng-696w: cửa sổ tươi 1.5s chỉ để bỏ qua "tiếng vọng" lúc boot (dữ liệu tải từ server về cache).
+  describe("cửa sổ tươi sau khi tải (cng-696w)", () => {
+    const ACTIVE = { selectedRuleId: "rule-a", selectedRuleKey: "rule-a", activeRuleId: "rule-a" };
+
+    it("lần tải đầu: thay đổi dữ liệu dội lại ngay (hydration lúc boot) không gọi /view lần hai", async () => {
+      const { result, deps } = renderUseReportViewerReadModel(ACTIVE);
+      await waitFor(() => expect(result.current.reportLoading).toBe(false));
+
+      act(() => result.current.bumpVersion());
+      await act(async () => {});
+
+      expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(1);
+    });
+
+    it("tải lỗi rồi dữ liệu đổi ngay sau đó: phải tải lại, không giữ màn hình lỗi", async () => {
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      let fail = true;
+      const deps = createDeps({
+        fetchReportingViewModel: vi.fn(async (query) => {
+          if (fail) {
+            throw new Error("Mất kết nối");
+          }
+          return { summary: { decls: 5, items: 0, kpi: 1, licenses: 0 }, staff: { list: [] }, teams: { list: [] }, query };
+        }),
+      });
+      const { result } = renderUseReportViewerReadModel(ACTIVE, deps);
+      await waitFor(() => expect(result.current.reportError).toBe("Mất kết nối"));
+
+      fail = false;
+      act(() => result.current.bumpVersion());
+
+      // setReportError("") chạy ngay đầu lần tải mới — phải chờ cả dữ liệu thật trong cùng
+      // waitFor, nếu không máy chậm (full suite) assert chạy trước khi fetch hoàn thành.
+      await waitFor(() => {
+        expect(result.current.reportError).toBe("");
+        expect(result.current.report.summary.decls).toBe(5);
+      });
+      expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(2);
+      consoleError.mockRestore();
+    });
+
+    it("sau lần tải đầu: thay đổi dữ liệu thật đến trong 1.5s vẫn được tải lại", async () => {
+      const { result, rerender, hookProps, deps } = renderUseReportViewerReadModel(ACTIVE);
+      await waitFor(() => expect(result.current.reportLoading).toBe(false));
+
+      rerender({ ...hookProps, ...ACTIVE, from: "2026-02-01", to: "2026-02-28" });
+      await waitFor(() => expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(result.current.reportLoading).toBe(false));
+
+      act(() => result.current.bumpVersion());
+
+      await waitFor(() => expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(3));
+    });
+  });
 });

@@ -358,6 +358,35 @@ export function parseAppShellLocation(
   };
 }
 
+interface ResolveHydratedDeepLinkOptions {
+  bootSearch: string;
+  bootTab: string;
+  currentTab: string;
+  currentUser: AuthAccountView | null | undefined;
+  fallbackTab?: string;
+}
+
+// cng-agoy: lúc khởi động phiên chưa tải nên tab cần quyền bị hạ về tab dự phòng (URL bị viết lại).
+// Khi phiên tải xong: trả tab + URL lúc khởi động để khôi phục, trừ khi người dùng đã tự chuyển tab
+// hoặc tài khoản vẫn không có quyền.
+export function resolveHydratedDeepLink({
+  bootSearch,
+  bootTab,
+  currentTab,
+  currentUser,
+  fallbackTab = APP_SHELL_FALLBACK_TAB,
+}: ResolveHydratedDeepLinkOptions): { tab: string; search: string } | null {
+  const requestedTab = createSearchParams(bootSearch).get(APP_SHELL_TAB_QUERY_PARAM);
+  if (!requestedTab || requestedTab === bootTab || currentTab !== bootTab) {
+    return null;
+  }
+  const tab = parseAppShellLocation(bootSearch, currentUser, fallbackTab).tab;
+  if (tab !== requestedTab) {
+    return null;
+  }
+  return { tab, search: serializeAppShellLocation({ search: bootSearch, tab, currentUser, fallbackTab }) };
+}
+
 interface SerializeAppShellLocationOptions {
   search?: string | URLSearchParams | Record<string, string>;
   tab?: string | null;

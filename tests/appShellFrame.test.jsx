@@ -143,6 +143,39 @@ describe('AppShellFrame', () => {
     expect(onValueChange).toHaveBeenCalledWith('adjustments');
   });
 
+  // cng-nmdd: Radix mặc định kích hoạt tab ngay khi được focus — bấm Tab đi qua rail làm shell tự
+  // chuyển trang (tải module, mất focus khi module tải xong). Focus chỉ di chuyển; Enter mới chuyển trang.
+  it('bấm Tab đi qua rail không tự chuyển trang; Enter trên mục đang focus mới chuyển', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+
+    render(
+      <AppShellFrame
+        sections={sections}
+        value="import"
+        onValueChange={onValueChange}
+        currentTab={sections[0].tabs[0]}
+        currentSection={sections[0]}
+        accountAuth={{ username: 'admin', role: 'admin', name: 'Admin' }}
+      >
+        <TabsContent value="import">Import Panel</TabsContent>
+        <TabsContent value="adjustments">Adjustment Panel</TabsContent>
+      </AppShellFrame>,
+    );
+
+    const [adjustmentsTab] = screen.getAllByRole('tab', { name: /Diem KPI \+\/- Them/i });
+    for (let i = 0; i < 8 && document.activeElement !== adjustmentsTab; i += 1) {
+      await user.tab();
+    }
+
+    expect(adjustmentsTab).toHaveFocus();
+    expect(onValueChange).not.toHaveBeenCalled();
+
+    await user.keyboard('{Enter}');
+
+    expect(onValueChange).toHaveBeenCalledWith('adjustments');
+  });
+
   // Radix Tabs khong ban onValueChange khi click lai tab dang active; shell can su kien rieng de
   // dua tab ve trang goc (xoa tham so loc).
   it('click lai tab dang active goi onTabReselect; click tab khac thi khong', async () => {

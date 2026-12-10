@@ -108,6 +108,8 @@ export default function AppShellFrame({
     <Tabs
       value={value}
       onValueChange={onValueChange}
+      // cng-nmdd: Tab bàn phím chỉ di chuyển focus qua rail; Enter/Space/click mới chuyển trang.
+      activationMode="manual"
       className="ds-app-shell"
       data-shell-layout={isCompactLayout ? 'compact' : 'full'}
     >

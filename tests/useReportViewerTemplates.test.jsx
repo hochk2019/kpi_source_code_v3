@@ -4,15 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import useReportViewerTemplates from "@/components/reporting/useReportViewerTemplates.js";
 
-const { appDialogAlertMock, appDialogConfirmMock } = vi.hoisted(() => ({
+const { appDialogAlertMock, appDialogConfirmMock, appDialogPromptMock } = vi.hoisted(() => ({
   appDialogAlertMock: vi.fn().mockResolvedValue(undefined),
   appDialogConfirmMock: vi.fn().mockResolvedValue(true),
+  appDialogPromptMock: vi.fn().mockResolvedValue("Mẫu tuần này"),
 }));
 
 vi.mock("@/hooks/useAppDialog.tsx", () => ({
   useAppDialog: () => ({
     alert: appDialogAlertMock,
     confirm: appDialogConfirmMock,
+    prompt: appDialogPromptMock,
   }),
   AppDialogProvider: ({ children }) => children,
 }));
@@ -22,7 +24,11 @@ describe("useReportViewerTemplates", () => {
     window.localStorage.clear();
     appDialogAlertMock.mockClear().mockResolvedValue(undefined);
     appDialogConfirmMock.mockClear().mockResolvedValue(true);
-    vi.spyOn(window, "prompt").mockImplementation(() => "Mẫu tuần này");
+    appDialogPromptMock.mockReset().mockResolvedValue("Mẫu tuần này");
+    // cng-cd7p: không còn hộp prompt của trình duyệt.
+    vi.spyOn(window, "prompt").mockImplementation(() => {
+      throw new Error("window.prompt không được dùng nữa");
+    });
   });
 
   afterEach(() => {
@@ -113,10 +119,10 @@ describe("useReportViewerTemplates", () => {
 
   it("renames a saved template client-side and row-level actions target that template", async () => {
     const applyTemplateSpy = vi.fn();
-    window.prompt
+    appDialogPromptMock
       .mockReset()
-      .mockImplementationOnce(() => "Mẫu gốc")
-      .mockImplementationOnce(() => "Mẫu đã đổi tên");
+      .mockResolvedValueOnce("Mẫu gốc")
+      .mockResolvedValueOnce("Mẫu đã đổi tên");
 
     const templatePayload = {
       quickRange: "custom",

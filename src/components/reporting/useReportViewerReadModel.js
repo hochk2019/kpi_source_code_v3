@@ -92,7 +92,10 @@ export default function useReportViewerReadModel({
   // fetch xong được coi là tươi trong 1.5s — write hydration khi boot echo dữ liệu TỪ server
   // nên bump version trong pha boot không mang thông tin mới cho read model, bỏ qua refetch.
   // Nút "Tải lại" đặt forceNextFetchRef để luôn fetch thật.
-  const lastSettledRef = useRef({ key: null, at: 0, version: -1 });
+  // cng-696w: cửa sổ chỉ áp cho lần tải THÀNH CÔNG ĐẦU TIÊN (pha boot); lần tải lỗi không được tính
+  // là tươi — nếu không, thay đổi thật trong 1.5s sau đó bị nuốt và màn hình lỗi đứng yên.
+  const lastSettledRef = useRef({ key: null, at: 0, version: -1, boot: false });
+  const settledOnceRef = useRef(false);
   const schedulesSettledAtRef = useRef(0);
   const forceNextFetchRef = useRef(false);
 
@@ -136,7 +139,7 @@ export default function useReportViewerReadModel({
     if (
       !forced
       && settled.key === queryKey
-      && (settled.version === version || Date.now() - settled.at < 1500)
+      && (settled.version === version || (settled.boot && Date.now() - settled.at < 1500))
     ) {
       // Cùng query với dữ liệu đang hiển thị: dep đổi mà query hiệu lực không đổi, hoặc bump
       // version pha boot (hydration echo từ server) — không có thông tin mới, giữ nguyên state.
@@ -178,6 +181,8 @@ export default function useReportViewerReadModel({
 
         setReport(nextReport);
         setBaselineSummary(nextBaseline);
+        lastSettledRef.current = { key: queryKey, at: Date.now(), version, boot: !settledOnceRef.current };
+        settledOnceRef.current = true;
       } catch (error) {
         if (cancelled) {
           return;
@@ -187,8 +192,8 @@ export default function useReportViewerReadModel({
         setReport(depsRef.current.createEmptyReportingViewModel({ from, to }, rulesRef.current));
         setBaselineSummary(null);
         setReportError(error?.message || "Không thể tải dữ liệu báo cáo KPI.");
+        lastSettledRef.current = { key: null, at: 0, version: -1, boot: false };
       } finally {
-        lastSettledRef.current = { key: queryKey, at: Date.now(), version };
         if (!cancelled) {
           setReportLoading(false);
         }

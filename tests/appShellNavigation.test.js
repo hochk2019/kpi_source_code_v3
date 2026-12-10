@@ -8,6 +8,7 @@ import {
   getVisibleAppNavigationSections,
   getVisibleAppTabs,
   parseAppShellLocation,
+  resolveHydratedDeepLink,
   resolveVisibleAppTab,
   serializeAppShellLocation,
 } from '@/lib/appShellNavigation';
@@ -439,5 +440,33 @@ describe('Nhớ kỳ/tháng trang Tờ khai + cảnh báo đang lọc (Lan 2026-
     expect(plan.nextSearch).not.toContain('flags');
     expect(plan.nextSearch).not.toContain('month');
     expect(plan.memory).toEqual({ import: 'importTab=list', 'mst-hq': 'mstTab=hq&state=pending' });
+  });
+});
+
+// cng-agoy: lúc khởi động phiên chưa tải nên tab cần quyền bị hạ về tab dự phòng và URL bị viết lại;
+// khi phiên tải xong phải khôi phục đúng link người dùng mở, trừ khi họ đã tự chuyển tab khác.
+describe('resolveHydratedDeepLink (cng-agoy)', () => {
+  const admin = { username: 'admin', role: 'admin', permissions: { dataHealthView: true } };
+  const staff = { username: 'nv1', role: 'staff', permissions: {} };
+
+  it('khôi phục tab cần quyền và tham số con khi phiên có quyền tải xong', () => {
+    expect(
+      resolveHydratedDeepLink({ bootSearch: '?tab=health&healthTab=issues', bootTab: 'reports', currentTab: 'reports', currentUser: admin }),
+    ).toEqual({ tab: 'health', search: '?tab=health&healthTab=issues&section=operations' });
+  });
+
+  it('không làm gì khi người dùng đã tự chuyển sang tab khác trong lúc chờ', () => {
+    expect(
+      resolveHydratedDeepLink({ bootSearch: '?tab=health', bootTab: 'reports', currentTab: 'import', currentUser: admin }),
+    ).toBeNull();
+  });
+
+  it('không làm gì khi tài khoản vẫn không có quyền xem tab đó', () => {
+    expect(resolveHydratedDeepLink({ bootSearch: '?tab=health', bootTab: 'reports', currentTab: 'reports', currentUser: staff })).toBeNull();
+  });
+
+  it('không làm gì khi link lúc khởi động đã mở đúng tab (không bị hạ)', () => {
+    expect(resolveHydratedDeepLink({ bootSearch: '?tab=import', bootTab: 'import', currentTab: 'import', currentUser: admin })).toBeNull();
+    expect(resolveHydratedDeepLink({ bootSearch: '', bootTab: 'reports', currentTab: 'reports', currentUser: admin })).toBeNull();
   });
 });

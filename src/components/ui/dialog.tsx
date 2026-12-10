@@ -125,11 +125,11 @@ function DialogContent({
 
           <DialogPrimitive.Close
 
-            className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
+            className="absolute top-2.5 right-2.5 inline-flex size-8 pointer-coarse:size-11 items-center justify-center rounded-md text-ds-text-secondary transition-[color,background-color] hover:bg-ds-surface-muted hover:text-ds-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
 
             <XIcon />
 
-            <span className="sr-only">Close</span>
+            <span className="sr-only">Đóng</span>
 
           </DialogPrimitive.Close>
 

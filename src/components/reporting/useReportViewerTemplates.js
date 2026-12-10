@@ -115,7 +115,7 @@ export default function useReportViewerTemplates({
   templatePayload,
   onApplyTemplateFilters,
 } = {}) {
-  const { alert, confirm } = useAppDialog();
+  const { alert, confirm, prompt } = useAppDialog();
   const [templates, setTemplates] = useState(() => sortTemplates(readTemplateStore()));
   const [selectedTemplateId, setSelectedTemplateId] = useState(() => readLastTemplateId());
   const [appliedTemplateId, setAppliedTemplateId] = useState(() => readLastTemplateId());
@@ -178,19 +178,15 @@ export default function useReportViewerTemplates({
   }, [handleApplyTemplate, selectedTemplate]);
 
   const handleSaveTemplateAsNew = useCallback(async () => {
-    let nextName = selectedTemplate ? `${selectedTemplate.name} (bản sao)` : "Mẫu báo cáo mới";
-
-    if (typeof window !== "undefined") {
-      const input = window.prompt("Đặt tên cho mẫu báo cáo", nextName);
-      if (input === null) {
-        return;
-      }
-
-      nextName = input.trim();
-      if (!nextName) {
-        await alert("Tên mẫu báo cáo không được bỏ trống.");
-        return;
-      }
+    // cng-cd7p: hộp nhập của app thay window.prompt; ô trống bị chặn ngay trong hộp.
+    const nextName = await prompt("Tên mẫu báo cáo", {
+      title: "Lưu thành mẫu báo cáo mới",
+      defaultValue: selectedTemplate ? `${selectedTemplate.name} (bản sao)` : "Mẫu báo cáo mới",
+      confirmLabel: "Lưu mẫu",
+      requiredMessage: "Tên mẫu báo cáo không được bỏ trống.",
+    });
+    if (nextName === null) {
+      return;
     }
 
     setTemplateSaving(true);
@@ -223,7 +219,7 @@ export default function useReportViewerTemplates({
     } finally {
       setTemplateSaving(false);
     }
-  }, [selectedTemplate, templatePayload, templates, alert]);
+  }, [selectedTemplate, templatePayload, templates, alert, prompt]);
 
   const handleOverwriteTemplate = useCallback(async (templateToOverwrite) => {
     if (!templateToOverwrite) {
@@ -323,18 +319,14 @@ export default function useReportViewerTemplates({
       return;
     }
 
-    let nextName = templateToRename.name;
-    if (typeof window !== "undefined") {
-      const input = window.prompt("Đổi tên mẫu báo cáo", templateToRename.name);
-      if (input === null) {
-        return;
-      }
-
-      nextName = input.trim();
-      if (!nextName) {
-        await alert("Tên mẫu báo cáo không được bỏ trống.");
-        return;
-      }
+    const nextName = await prompt("Tên mẫu báo cáo", {
+      title: "Đổi tên mẫu báo cáo",
+      defaultValue: templateToRename.name,
+      confirmLabel: "Lưu tên",
+      requiredMessage: "Tên mẫu báo cáo không được bỏ trống.",
+    });
+    if (nextName === null) {
+      return;
     }
 
     setTemplateSaving(true);
@@ -363,7 +355,7 @@ export default function useReportViewerTemplates({
     } finally {
       setTemplateSaving(false);
     }
-  }, [templates, alert]);
+  }, [templates, alert, prompt]);
 
   return {
     templates,

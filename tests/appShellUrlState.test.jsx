@@ -61,6 +61,7 @@ vi.mock('@/lib/storageClient.js', () => ({
     lastError: '',
   })),
   initSharedStorage: vi.fn(async () => null),
+  loadSharedBootstrap: vi.fn(async () => null),
   subscribeSyncStatus: vi.fn(() => () => {}),
 }));
 
@@ -112,5 +113,25 @@ describe('App shell URL state', () => {
 
     expect(window.location.search).toContain('section=performance');
     expect(window.location.search).toContain('tab=reports');
+  });
+
+  // cng-agoy: admin mở bookmark tab cần quyền — lúc khởi động phiên chưa tải nên tạm về reports,
+  // phiên tải xong phải quay lại đúng tab đã mở kèm tham số con.
+  it('khôi phục deep-link tab cần quyền sau khi phiên đăng nhập tải xong', async () => {
+    vi.mocked(loadSession).mockResolvedValue({
+      username: 'admin',
+      name: 'Admin',
+      role: 'admin',
+      permissions: { dataHealthView: true },
+    });
+    window.history.replaceState({}, '', '/?section=operations&tab=health&healthTab=issues');
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('active-tab')).toHaveTextContent('health');
+    });
+    expect(window.location.search).toContain('tab=health');
+    expect(window.location.search).toContain('healthTab=issues');
   });
 });

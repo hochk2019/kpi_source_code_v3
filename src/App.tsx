@@ -15,6 +15,7 @@ import './App.css';
 import {
   APP_SHELL_FALLBACK_TAB,
   parseAppShellLocation,
+  resolveHydratedDeepLink,
   planTabReselect,
   pickRememberedParams,
   planTabShellWrite,
@@ -65,6 +66,9 @@ export default function App() {
 
   const [showChangePassword, setShowChangePassword] = useState(false);
 
+  // cng-agoy: URL lúc khởi động (trước khi bị viết lại vì phiên chưa tải) để khôi phục tab cần quyền.
+  const bootDeepLinkRef = useRef<{ search: string; tab: string } | null>(null);
+
   const [activeTab, setActiveTab] = useState(() => {
     const initialUser =
       getAuth() ||
@@ -97,6 +101,7 @@ export default function App() {
     }
 
     const initialTab = parseAppShellLocation(window.location.search, initialUser).tab;
+    bootDeepLinkRef.current = { search: window.location.search, tab: initialTab };
     // Lần tải đầu: áp "Nhớ trạng thái trang" TRƯỚC khi các trang con đọc URL trong lần render đầu
     // (F5 khi tắt → về mặc định; bật → khôi phục tab con + lọc nhanh đã nhớ).
     clearLegacySessionMemory();
@@ -142,12 +147,16 @@ export default function App() {
 
       .then((session) => {
 
+        if (!session) {
+          bootDeepLinkRef.current = null;
+        }
         setAuth(session);
 
       })
 
       .catch(() => {
 
+        bootDeepLinkRef.current = null;
         setAuth(null);
 
       });
@@ -243,6 +252,31 @@ export default function App() {
     const nextUrl = `${window.location.pathname}${plan.nextSearch}${window.location.hash || ''}`;
     window.history.replaceState(window.history.state, '', nextUrl);
   }, [activeTab, effectiveAuth]);
+
+  // Chạy SAU effect ghi URL ở trên: nếu chạy trước, effect đó (cùng lượt đổi phiên) sẽ viết đè URL vừa khôi phục.
+  useEffect(() => {
+    const boot = bootDeepLinkRef.current;
+    if (!boot || !auth?.username || typeof window === 'undefined') {
+      return;
+    }
+    bootDeepLinkRef.current = null;
+    const restored = resolveHydratedDeepLink({
+      bootSearch: boot.search,
+      bootTab: boot.tab,
+      currentTab: lastShellTabRef.current ?? boot.tab,
+      currentUser: auth,
+      fallbackTab: APP_SHELL_FALLBACK_TAB,
+    });
+    if (!restored) {
+      return;
+    }
+    window.history.replaceState(
+      window.history.state,
+      '',
+      window.location.pathname + restored.search + (window.location.hash || ''),
+    );
+    setActiveTab(restored.tab);
+  }, [auth]);
 
   // Các trang tự ghi bộ lọc bằng history.replaceState (shell không thấy) — khi đang bật "Nhớ trạng
   // thái trang", cất tab con + lọc nhanh lúc rời trang (F5, đóng tab, đóng trình duyệt).

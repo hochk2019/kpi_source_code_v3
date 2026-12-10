@@ -610,7 +610,7 @@ export function ReportStaffView({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative">
+        <div className="relative max-w-full">
           <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[color:var(--ds-text-muted)]" aria-hidden="true" />
           <input
             ref={searchInputRef}
