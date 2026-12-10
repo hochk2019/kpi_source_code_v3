@@ -210,4 +210,25 @@ describe('assignmentCounts trong read model', () => {
     const result = buildReportingReadModels([], { from: '2026-02-01', to: '2026-02-28' });
     expect(result.summary.assignmentCounts).toEqual({ total: 0, missingStaff: 0, missingTeam: 0 });
   });
+
+  it('copies unknownTypeCodes of the legacy report into the summary (unknown-type-codes R2.2)', async () => {
+    buildLegacyReportDataMock.mockReturnValue({
+      range: { from: '2026-02-01', to: '2026-02-28' },
+      rules: { id: 'legacy-kpi', name: 'Legacy KPI' },
+      summary: {},
+      trend: { series: [], teamSeries: [], comparison: null, topTeams: [] },
+      staff: { list: [] },
+      teams: { list: [] },
+      unknownTypeCodes: [{ code: 'E54', count: 1, firstDate: '2026-02-09', lastDate: '2026-02-09' }],
+    });
+    const { buildReportingReadModels } = await import('../packages/backend-shared/src/reporting/reportingReadModels.js');
+    const result = buildReportingReadModels([], { from: '2026-02-01', to: '2026-02-28' });
+    expect(result.summary.unknownTypeCodes).toEqual([{ code: 'E54', count: 1, firstDate: '2026-02-09', lastDate: '2026-02-09' }]);
+  });
+
+  it('defaults unknownTypeCodes to an empty list', async () => {
+    const { buildReportingReadModels } = await import('../packages/backend-shared/src/reporting/reportingReadModels.js');
+    const result = buildReportingReadModels([], { from: '2026-02-01', to: '2026-02-28' });
+    expect(result.summary.unknownTypeCodes).toEqual([]);
+  });
 });

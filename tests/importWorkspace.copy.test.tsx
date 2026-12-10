@@ -200,6 +200,9 @@ const EXPECTED_KEYS = [
   'result.recheck',
   'result.announceDone',
   'result.announceFailed',
+  // spec unknown-type-codes C2: dòng cảnh báo mã loại hình chưa có trong quy tắc sau khi nhập.
+  'result.unknownTypeCodes',
+  'result.openRules',
   'background.label',
   'toast.importDone',
   'toast.importFailed',

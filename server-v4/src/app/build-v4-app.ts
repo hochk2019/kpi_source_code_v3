@@ -344,6 +344,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
         persistence.authStore,
         options.kpiRules,
         licenseReconcile,
+        persistence.typeCodeCountsSource,
       );
       app.use(domainModule.basePath, kpiRulesRouter);
       // Legacy alias: frontend calls /api/v4/rules/history (basePath mismatch)

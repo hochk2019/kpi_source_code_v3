@@ -71,23 +71,23 @@ export default function DeclKpiTab({ row, slips = [], isGuest = false, rules: ru
 
   return (
     <div className="flex flex-col gap-1.5">
-      {grouped ? (
-        <>
-          <h3 className="text-sm font-semibold text-ds-text-primary">
-            {KPI.title}: {fmt1(countOnly ? 0 : explained.total)}
-          </h3>
-          {countOnly ? <p className="text-xs text-ds-text-muted">{KPI.countOnly}</p> : null}
-          {explained.parts.map((part) => (
-            <div key={part.key} className="flex items-baseline justify-between gap-3 text-sm leading-6">
-              <span className="text-ds-text-secondary">{part.label}</span>
-              <b className="font-semibold text-ds-text-primary">{fmt1(part.points)}</b>
-            </div>
-          ))}
-          <p className="mt-1 text-xs text-ds-text-muted">{fillCopy(KPI.ruleSet, { name: asText(rules?.name) || "—" })}</p>
-        </>
-      ) : (
-        <p className="text-sm text-ds-text-secondary">{fillCopy(KPI.ungrouped, { code: typeCode })}</p>
+      {/* spec unknown-type-codes R5: ma chua phan loai van hien tong va cac phan co diem
+          (giay phep, C/O — explainKPI tu loai phan goc/muc hang vi chung la 0), kem dong
+          "Cho phan loai" thay cho cau "chua duoc tinh diem" cu. */}
+      <h3 className="text-sm font-semibold text-ds-text-primary">
+        {KPI.title}: {fmt1(countOnly ? 0 : explained.total)}
+      </h3>
+      {countOnly ? <p className="text-xs text-ds-text-muted">{KPI.countOnly}</p> : null}
+      {grouped ? null : (
+        <p className="text-xs text-ds-warning-text">{fillCopy(KPI.pendingClassification, { code: typeCode })}</p>
       )}
+      {explained.parts.map((part) => (
+        <div key={part.key} className="flex items-baseline justify-between gap-3 text-sm leading-6">
+          <span className="text-ds-text-secondary">{part.label}</span>
+          <b className="font-semibold text-ds-text-primary">{fmt1(part.points)}</b>
+        </div>
+      ))}
+      <p className="mt-1 text-xs text-ds-text-muted">{fillCopy(KPI.ruleSet, { name: asText(rules?.name) || "—" })}</p>
 
       <h3 className="mt-4 text-sm font-semibold text-ds-text-primary">{SLIPS.title}</h3>
       {slipList.length === 0 ? (

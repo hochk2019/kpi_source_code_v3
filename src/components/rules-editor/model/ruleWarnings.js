@@ -1,5 +1,6 @@
 // Model thuần tìm các cảnh báo cấu hình của một bộ quy tắc KPI (design 7.3 + R8.4).
-// declarationTypeCodeCounts: Map mã loại hình -> số tờ khai đang dùng mã đó.
+// spec unknown-type-codes: cảnh báo code_without_group cũ đã bị bỏ — mã loại hình chưa thuộc
+// nhóm nay có khối riêng đầu trang (UnknownTypeCodesPanel) nạp từ máy chủ, đầy đủ hơn.
 // systemAgencyKeys: Set tên đại lý hệ thống biết (đã chuẩn hóa bằng normalizeAgencyKey);
 // không truyền thì không cảnh báo agency_unknown (tương thích D1).
 
@@ -10,7 +11,7 @@ function joinVietnameseList(items) {
   return `${items.slice(0, -1).join(", ")} và ${items[items.length - 1]}`;
 }
 
-export function findRuleWarnings(rule, declarationTypeCodeCounts, systemAgencyKeys) {
+export function findRuleWarnings(rule, systemAgencyKeys) {
   const warnings = [];
   const groups = Object.values(rule?.groups || {});
 
@@ -37,16 +38,6 @@ export function findRuleWarnings(rule, declarationTypeCodeCounts, systemAgencyKe
       warnings.push({
         kind: "tiers_ignored",
         message: `${group.title || group.key} có bậc cộng điểm nhưng "Mỗi mục hàng" khác 0 — bậc sẽ bị bỏ qua.`,
-      });
-    }
-  }
-
-  const groupedCodes = new Set(groupsOfCode.keys());
-  for (const [code, count] of declarationTypeCodeCounts || new Map()) {
-    if (!groupedCodes.has(code)) {
-      warnings.push({
-        kind: "code_without_group",
-        message: `Mã loại hình ${code} có trong ${count} tờ khai nhưng chưa thuộc nhóm nào (0 điểm).`,
       });
     }
   }

@@ -2,10 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const { fetchNotificationHistory, inboxState, syncInboxState } = vi.hoisted(() => ({
+const { fetchNotificationHistory, inboxState, syncInboxState, unknownState, unknownArgs, authState } = vi.hoisted(() => ({
   fetchNotificationHistory: vi.fn(),
   inboxState: { value: { pending: [], rejected: [], count: 0 } },
   syncInboxState: { value: { items: [], count: 0, ack: vi.fn() } },
+  unknownState: { value: { items: [], total: 0 } },
+  unknownArgs: { value: undefined },
+  authState: { value: null },
 }));
 
 let streamHandler = () => {};
@@ -28,6 +31,18 @@ vi.mock('@/components/declarations/useSyncInbox.js', () => ({
   useSyncInbox: () => syncInboxState.value,
 }));
 
+vi.mock('@/lib/useUnknownTypeCodes.js', () => ({
+  useUnknownTypeCodes: (args) => {
+    unknownArgs.value = args;
+    return unknownState.value;
+  },
+}));
+
+vi.mock('@/auth/localAuth.js', async (importActual) => ({
+  ...(await importActual()),
+  getAuth: () => authState.value,
+}));
+
 vi.mock('@/lib/commandBus.js', () => ({
   subscribeCommand: () => () => {},
 }));
@@ -43,6 +58,9 @@ describe('NotificationCenter', () => {
     streamHandler = () => {};
     inboxState.value = { pending: [], rejected: [], count: 0 };
     syncInboxState.value = { items: [], count: 0, ack: vi.fn() };
+    unknownState.value = { items: [], total: 0 };
+    unknownArgs.value = undefined;
+    authState.value = null;
     fetchNotificationHistory.mockReset();
     fetchNotificationHistory.mockResolvedValue([
       {
@@ -119,6 +137,9 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     streamHandler = () => {};
     inboxState.value = { pending: [], rejected: [], count: 0 };
     syncInboxState.value = { items: [], count: 0, ack: vi.fn() };
+    unknownState.value = { items: [], total: 0 };
+    unknownArgs.value = undefined;
+    authState.value = null;
     fetchNotificationHistory.mockReset();
     fetchNotificationHistory.mockResolvedValue([]);
   });
@@ -300,5 +321,72 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
     expect(await screen.findByRole('button', { name: 'Đánh dấu tất cả đã đọc' })).toBeInTheDocument();
     expect(screen.queryByTestId('sync-bell-block')).toBeNull();
+  });
+
+  // spec unknown-type-codes R4.4: block Quy tắc KPI trên chuông khi có mã loại hình chưa phân loại.
+  it('block Quy tắc KPI: admin thấy dòng cảnh báo, link Thêm vào quy tắc và badge +1', async () => {
+    authState.value = { username: 'admin', permissions: { rulesEdit: true } };
+    unknownState.value = {
+      items: [{ code: 'E54', count: 2, firstDate: '2026-12-09', lastDate: '2026-12-09' }],
+      total: 2,
+    };
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await waitFor(() => {
+      expect(getUnreadBadge()).not.toBeNull();
+      expect(getUnreadBadge()).toHaveTextContent('1');
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+    expect(await screen.findByText('Quy tắc KPI')).toBeInTheDocument();
+    expect(screen.getByText(/2 tờ khai có loại hình chưa có trong quy tắc KPI: E54/)).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Thêm vào quy tắc' });
+    expect(link.getAttribute('href')).toBe('?tab=rules');
+  });
+
+  it('block Quy tắc KPI: nhiều mã thì mỗi mã kèm số tờ trong ngoặc', async () => {
+    authState.value = { username: 'admin', permissions: { rulesEdit: true } };
+    unknownState.value = {
+      items: [
+        { code: 'E54', count: 1 },
+        { code: 'X99', count: 3 },
+      ],
+      total: 4,
+    };
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+    expect(await screen.findByText(/4 tờ khai có loại hình chưa có trong quy tắc KPI: E54 \(1\), X99 \(3\)/)).toBeInTheDocument();
+  });
+
+  it('không có mã chưa phân loại: không hiện block Quy tắc KPI, badge không tăng', async () => {
+    authState.value = { username: 'admin', permissions: { rulesEdit: true } };
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+    expect(await screen.findByRole('button', { name: 'Đánh dấu tất cả đã đọc' })).toBeInTheDocument();
+    expect(screen.queryByTestId('rules-bell-block')).toBeNull();
+    expect(getUnreadBadge()).toBeNull();
+  });
+
+  it('quản trị viên (rulesEdit/accountManage): hook bật; nhân viên thường và khách: hook tắt', async () => {
+    authState.value = { username: 'admin', permissions: { rulesEdit: true } };
+    const { unmount } = render(<NotificationCenter />);
+    await waitFor(() => expect(unknownArgs.value).toEqual({ enabled: true }));
+    unmount();
+
+    unknownArgs.value = undefined;
+    authState.value = { username: 'nqba', permissions: { rulesEdit: false, accountManage: false } };
+    const second = render(<NotificationCenter />);
+    await waitFor(() => expect(unknownArgs.value).toEqual({ enabled: false }));
+    second.unmount();
+
+    unknownArgs.value = undefined;
+    authState.value = null;
+    render(<NotificationCenter />);
+    await waitFor(() => expect(unknownArgs.value).toEqual({ enabled: false }));
   });
 });

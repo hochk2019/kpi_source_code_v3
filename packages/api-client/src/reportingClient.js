@@ -434,6 +434,19 @@ function toAssignmentCounts(input) {
   };
 }
 
+function toUnknownTypeCodes(input) {
+  if (!Array.isArray(input)) return [];
+  const items = [];
+  for (const entry of input) {
+    if (!isRecord(entry)) continue;
+    const code = typeof entry.code === "string" ? entry.code.trim() : "";
+    const count = Number(entry.count);
+    if (!code || !Number.isFinite(count) || count <= 0) continue;
+    items.push({ code, count });
+  }
+  return items;
+}
+
 function toCompanyInsights(input) {
   const source = isRecord(input) ? input : {};
 
@@ -624,6 +637,7 @@ export function createEmptyReportingViewModel(range = {}, currentRules = null) {
     companies: toCompanyGroups(null),
     companyInsights: toCompanyInsights(null),
     assignmentCounts: toAssignmentCounts(null),
+    unknownTypeCodes: toUnknownTypeCodes(null),
     staff: createKeyedCollection([]),
     teams: createKeyedCollection([]),
   };
@@ -717,6 +731,7 @@ export function buildReportingViewModel({ meta, summary, staff, teams, currentRu
     companies: toCompanyGroups(summaryData.companies),
     companyInsights: toCompanyInsights(summaryData.companyInsights),
     assignmentCounts: toAssignmentCounts(summaryData.assignmentCounts),
+    unknownTypeCodes: toUnknownTypeCodes(summaryData.unknownTypeCodes),
     staff: createKeyedCollection(staffItems),
     teams: createKeyedCollection(teamItems),
   };

@@ -8,6 +8,7 @@ import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSes
 import { isPublicViewerRequest, publicViewerActor } from '../auth/publicViewer.js';
 import { KpiRulesHttpError, KpiRulesService, type KpiRulesLicenseReconcileDeps } from './kpiRulesService.js';
 import type { KpiRulesActor } from './kpiRulesStore.js';
+import type { UnknownTypeCodesResult } from './unknownTypeCodesService.js';
 import {
   createRuleSetBodySchema as createRuleSetWriteBodySchema,
   restoreCollectionBodySchema,
@@ -101,8 +102,22 @@ export class KpiRulesController extends BaseController {
     private readonly kpiRulesService: KpiRulesService,
     private readonly authStore?: AuthStore,
     private readonly licenseReconcile?: Pick<KpiRulesLicenseReconcileDeps, 'previewDraftRuleSet'>,
+    private readonly unknownTypeCodes?: () => Promise<UnknownTypeCodesResult>,
   ) {
     super();
+  }
+
+  async listUnknownTypeCodes(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      if (!actor.permissions.rulesEdit && !actor.permissions.accountManage) {
+        throw new KpiRulesHttpError(403, 'forbidden', 'Bạn không có quyền quản lý bộ quy tắc KPI.');
+      }
+      const result = this.unknownTypeCodes ? await this.unknownTypeCodes() : { items: [], total: 0 };
+      res.json({ ok: true, items: result.items, total: result.total });
+    } catch (error) {
+      this.handleRulesError(error, res, 'list unknown type codes');
+    }
   }
 
   async list(req: Request, res: Response): Promise<void> {

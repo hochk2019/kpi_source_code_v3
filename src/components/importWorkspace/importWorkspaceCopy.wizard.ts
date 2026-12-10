@@ -98,6 +98,8 @@ export const WIZARD_COPY = {
     mstRegistrationFailed: 'Chưa thêm được MST mới vào danh sách gán. Vào Gán MST, mở Công cụ, chọn Quét MST từ tờ khai.',
     licenseReconciled: 'Giấy phép: đã đối chiếu {total} tờ khai, {changed} tờ đổi số giấy phép.',
     licenseReconcileFailed: 'Giấy phép: chưa đối chiếu được ({reason}). Vào Tờ khai › Công cụ › Đối chiếu lại kỳ này.',
+    unknownTypeCodes: 'Có loại hình chưa có trong quy tắc KPI: {codes}. Các tờ khai này đang được 0 điểm phần loại hình cho tới khi được thêm vào quy tắc.',
+    openRules: 'Thêm vào quy tắc',
     importAnother: 'Nhập lô khác',
     retry: 'Thử lại',
     backToReview: 'Quay lại xác nhận',

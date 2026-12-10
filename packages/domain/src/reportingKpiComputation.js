@@ -187,12 +187,9 @@ export function detectGroup(code, rules) {
   for (const key of Object.keys(groups)) {
     const group = groups[key];
     if (!group) continue;
-    if (group.codes.some((groupCode) => norm(groupCode) === normalized)) {
+    if (Array.isArray(group.codes) && group.codes.some((groupCode) => norm(groupCode) === normalized)) {
       return { key, group };
     }
-  }
-  if (normalized) {
-    console.warn(`detectGroup: code "${code}" did not match any group in rules`);
   }
   return { key: '', group: null };
 }

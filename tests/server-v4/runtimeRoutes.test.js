@@ -828,6 +828,7 @@ describe('server-v4 runtime routes', () => {
             missingTeam: 0,
             total: 2,
           },
+          unknownTypeCodes: [],
           companies: {
             staff: [
               expect.objectContaining({

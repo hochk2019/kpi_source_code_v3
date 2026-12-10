@@ -93,6 +93,8 @@ export interface ImportCommitResult {
   licenseReconcile?: LicenseReconcileSummary | null;
   /** ecus-operator-attribution design 5.4: máy truyền ghi nhận sau commit lấy từ ECUS. */
   operators?: { fetched: number; stored: number; machinesAdded: number; failed: string; split?: { changed: number } } | null;
+  /** spec unknown-type-codes R2.3: mã loại hình chưa có trong quy tắc KPI gặp trong lô; job cũ có thể không có trường này. */
+  unknownTypeCodes?: Array<{ code: string; count: number }>;
   /** Có trong job đọc qua `GET /imports/jobs/:jobId`; danh sách chỉ có `updatesCount`. */
   updates?: ImportUpdateDetail[];
   updatesCount?: number;

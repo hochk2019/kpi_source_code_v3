@@ -28,7 +28,8 @@ import { formatDisplayDate } from "./format.js";
 
 import { computeLicenseSnapshot } from "./licenseSummary.js";
 
-import { normalizeRuleTimeline, resolveRuleEntry, timelinePeriods } from "./ruleTimeline.js";
+import { normalizeRuleTimeline, resolveRuleEntry, rulesWithLaterCodes, timelinePeriods } from "./ruleTimeline.js";
+import { listUnclassifiedTypeCodes } from "./unclassifiedTypeCodes.js";
 
 import { buildTeamTimeline, lastDayOfMonth, resolveTeamMember } from "./teamTimeline.js";
 
@@ -951,6 +952,7 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
   const preparedRows = [];
 
   const comparisonRows = [];
+  const typeCodeItems = [];
   const adjustmentComparisonRows = [];
 
   const adjustmentMeta = {
@@ -1013,7 +1015,7 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
     // co hieu luc o ngay cua dong do; khong co lich thi nhu cu (bo quy tac hien hanh).
     const rowEntry = timeline.length ? resolveRuleEntry(timeline, date) : null;
 
-    const rowRules = rowEntry ? rowEntry.rules : effectiveRules;
+    const rowRules = rowEntry ? rulesWithLaterCodes(timeline, rowEntry) : effectiveRules;
 
     const rowLicenseMaps = rowEntry ? licenseMapsForEntry(rowEntry) : cachedLicenseMaps;
 
@@ -1062,6 +1064,8 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
     if (start && date < start) continue;
 
     if (end && date > end) continue;
+
+    typeCodeItems.push({ code: sanitized.loai_hinh, date });
 
 
 
@@ -1921,6 +1925,8 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
   return {
 
     rows: sortedRows,
+
+    unknownTypeCodes: listUnclassifiedTypeCodes(typeCodeItems, { timeline, fallbackRules: effectiveRules }),
 
     summary: {
 

@@ -242,4 +242,41 @@ describe('ImportResultPanel', () => {
     render(<ImportResultPanel {...resultProps()} />);
     expect(screen.queryByText(/Giấy phép:/)).toBeNull();
   });
+
+  // spec unknown-type-codes R4.2: dòng cảnh báo loại hình chưa có trong quy tắc KPI.
+  it('unknownTypeCodes không rỗng: hiện câu cảnh báo kèm mã, số lượng và link tới trang quy tắc', () => {
+    render(
+      <ImportResultPanel
+        {...resultProps({
+          result: { ...RESULT, unknownTypeCodes: [{ code: 'E54', count: 2 }, { code: 'X99', count: 1 }] },
+        })}
+      />,
+    );
+
+    const line = screen.getByText(/Có loại hình chưa có trong quy tắc KPI/);
+    expect(line.textContent).toBe(
+      'Có loại hình chưa có trong quy tắc KPI: E54 (2), X99 (1). Các tờ khai này đang được 0 điểm phần loại hình cho tới khi được thêm vào quy tắc.',
+    );
+    expect(line.className).toContain('text-ds-warning-text');
+    const link = screen.getByRole('link', { name: 'Thêm vào quy tắc' });
+    expect(link.getAttribute('href')).toBe('?tab=rules');
+  });
+
+  it('một mã thì không kèm số lượng trong ngoặc', () => {
+    render(
+      <ImportResultPanel
+        {...resultProps({ result: { ...RESULT, unknownTypeCodes: [{ code: 'E54', count: 1 }] } })}
+      />,
+    );
+    expect(screen.getByText(/Có loại hình chưa có trong quy tắc KPI: E54\./)).toBeTruthy();
+  });
+
+  it('không có unknownTypeCodes hoặc rỗng: không hiện dòng cảnh báo nào', () => {
+    render(<ImportResultPanel {...resultProps()} />);
+    expect(screen.queryByText(/Có loại hình chưa có trong quy tắc KPI/)).toBeNull();
+
+    cleanup();
+    render(<ImportResultPanel {...resultProps({ result: { ...RESULT, unknownTypeCodes: [] } })} />);
+    expect(screen.queryByText(/Có loại hình chưa có trong quy tắc KPI/)).toBeNull();
+  });
 });

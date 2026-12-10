@@ -120,7 +120,75 @@ export function resolveRuleEntry(timeline, ymd) {
  */
 export function resolveRuleForDate(timeline, ymd, fallbackRule) {
   const entry = resolveRuleEntry(timeline, ymd);
-  return entry ? entry.rules : fallbackRule;
+  return entry ? rulesWithLaterCodes(timeline, entry) : fallbackRule;
+}
+
+const laterCodesCache = new WeakMap();
+
+function startOf(entry) {
+  return entry.effectiveFrom === null ? '' : entry.effectiveFrom;
+}
+
+function normalizedCode(value) {
+  return value == null ? '' : String(value).trim().toUpperCase();
+}
+
+function groupCodesOf(rules) {
+  const codes = new Set();
+  for (const group of Object.values(rules?.groups || {})) {
+    for (const code of Array.isArray(group?.codes) ? group.codes : []) {
+      const normalized = normalizedCode(code);
+      if (normalized) codes.add(normalized);
+    }
+  }
+  return codes;
+}
+
+/**
+ * Bộ quy tắc của mốc `entry` cộng thêm các mã loại hình mà mọi mốc từ `entry` trở về trước chưa từng
+ * biết nhưng một mốc sau đã xếp vào nhóm (spec unknown-type-codes R3, design mục 2): mỗi mã lấy nhóm
+ * của mốc sau sớm nhất có mã đó. Mã một mốc cũ đã biết rồi bị bỏ thì không được thêm (R3.2).
+ * Không có mã nào được thêm thì trả lại chính `entry.rules`.
+ * @param {Array<import('./ruleTimeline').RuleTimelineEntry>} timeline
+ * @param {import('./ruleTimeline').RuleTimelineEntry} entry
+ */
+export function rulesWithLaterCodes(timeline, entry) {
+  if (!entry || !Array.isArray(timeline)) return entry?.rules;
+  let byEntry = laterCodesCache.get(timeline);
+  if (!byEntry) {
+    byEntry = new WeakMap();
+    laterCodesCache.set(timeline, byEntry);
+  }
+  if (byEntry.has(entry)) return byEntry.get(entry);
+
+  const from = startOf(entry);
+  const known = new Set();
+  for (const item of timeline) {
+    if (item === entry || startOf(item) <= from) {
+      for (const code of groupCodesOf(item.rules)) known.add(code);
+    }
+  }
+  const later = timeline.filter((item) => item !== entry && startOf(item) > from).sort(compareStart);
+
+  const added = {};
+  for (const item of later) {
+    for (const [groupKey, group] of Object.entries(item.rules?.groups || {})) {
+      const taken = [];
+      for (const code of Array.isArray(group?.codes) ? group.codes : []) {
+        const normalized = normalizedCode(code);
+        if (!normalized || known.has(normalized)) continue;
+        known.add(normalized);
+        taken.push(code);
+      }
+      if (taken.length) added[`later:${item.effectiveFrom}:${groupKey}`] = { ...group, codes: taken };
+    }
+  }
+
+  const result = Object.keys(added).length
+    ? { ...entry.rules, groups: { ...(entry.rules?.groups || {}), ...added } }
+    : entry.rules;
+  byEntry.set(entry, result);
+  return result;
 }
 
 /**

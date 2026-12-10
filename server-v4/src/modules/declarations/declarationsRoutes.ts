@@ -237,7 +237,7 @@ export function buildDeclarationsRouter(
   if (options.autoSyncServiceOut) {
     options.autoSyncServiceOut.current = autoSyncService;
   }
-  const fileImportService = new DeclarationsFileImportService(importService, store, importJobService, mstDiscovery, licenseReconcileService);
+  const fileImportService = new DeclarationsFileImportService(importService, store, importJobService, mstDiscovery, licenseReconcileService, importLicenseRules);
   const alertsService = new DeclarationsAlertsService(repository, store);
   const coMonitoringService = new DeclarationsCoMonitoringService(
     repository,

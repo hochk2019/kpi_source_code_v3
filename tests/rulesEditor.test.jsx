@@ -202,7 +202,7 @@ describe("RulesEditor", () => {
     expect(screen.getByRole("button", { name: "Thử tính điểm" })).toBeInTheDocument();
   });
 
-  it("hien bon canh bao cau hinh cua design 7.3 phia tren thanh luu (R6.8)", async () => {
+  it("hien ba canh bao cau hinh cua design 7.3 phia tren thanh luu (R6.8)", async () => {
     const badRule = {
       ...rulesModule.DEFAULT_RULES,
       id: "rule-v2",
@@ -239,7 +239,8 @@ describe("RulesEditor", () => {
     // Chuẩn hóa bộ quy tắc gộp thêm nhóm mặc định (A11 cũng nằm trong Nhóm 3 của bộ mẫu),
     // nên chỉ ghim phần đầu câu: loại mã nằm ở nhiều nhóm.
     expect(await screen.findByText(/Mã loại hình A11 nằm ở cả Nhóm 1/)).toBeInTheDocument();
-    expect(screen.getByText("Mã loại hình X99 có trong 1 tờ khai nhưng chưa thuộc nhóm nào (0 điểm).")).toBeInTheDocument();
+    // spec unknown-type-codes C3: cảnh báo code_without_group cũ đã bỏ — mã chưa phân loại
+    // giờ hiện ở khối UnknownTypeCodesPanel riêng (test riêng trong unknownTypeCodesRulesPage.test.jsx).
     expect(screen.getByText("Mã giấy phép ZB02 vừa bị loại trừ vừa có điểm riêng; mã này sẽ không được tính điểm.")).toBeInTheDocument();
     // Cảnh báo đại lý: chuẩn hóa bỏ mục đại lý không còn mã khi nạp, nên sinh tình huống
     // bằng cách gỡ mã của đại lý ngay trên bản nháp (giống người dùng xóa mã trong UI).

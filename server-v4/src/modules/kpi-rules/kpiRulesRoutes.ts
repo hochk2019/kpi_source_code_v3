@@ -11,6 +11,7 @@ import type { KpiRulesAsyncReader } from './kpiRulesAsyncReader.js';
 import { createNoopKpiRulesStore } from './noopKpiRulesStore.js';
 import { KpiRulesService, type KpiRulesLicenseReconcileDeps } from './kpiRulesService.js';
 import type { KpiRulesStore } from './kpiRulesStore.js';
+import { listUnknownTypeCodes, type TypeCodeCountsSource } from './unknownTypeCodesService.js';
 
 export type KpiRulesRuntime = {
   getRulesHistory?: (req: Request, res: Response) => Promise<void> | void;
@@ -32,11 +33,14 @@ export function buildKpiRulesRouter(
   authStore?: AuthStore,
   runtime?: KpiRulesRuntime,
   licenseReconcile?: KpiRulesLicenseReconcileDeps,
+  typeCodeCounts?: TypeCodeCountsSource,
 ): Router {
   const router = express.Router();
   const repository = new KpiRulesRepository(reader);
   const service = new KpiRulesService(repository, store ?? createNoopKpiRulesStore(), licenseReconcile?.afterActiveRuleChange);
-  const controller = new KpiRulesController(service, authStore, licenseReconcile);
+  const controller = new KpiRulesController(service, authStore, licenseReconcile, () =>
+    listUnknownTypeCodes(reader, typeCodeCounts),
+  );
 
   router.get('/__meta', (_req, res) => {
     res.json({ ok: true, module: domainModule });
@@ -64,6 +68,7 @@ export function buildKpiRulesRouter(
   router.delete('/sets/:ruleId', (req, res) => void controller.deleteSet(req, res));
   router.post('/collection/restore', (req, res) => void controller.restoreCollection(req, res));
 
+  router.get('/unknown-type-codes', (req, res) => void controller.listUnknownTypeCodes(req, res));
   router.get('/', (req, res) => void controller.list(req, res));
   router.post('/', validateBody(createRuleSetRouteSchema), (req, res) => void controller.create(req, res));
   router.post('/:ruleSetId/activate', (req, res) => void controller.activate(req, res));

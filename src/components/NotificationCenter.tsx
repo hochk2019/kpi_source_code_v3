@@ -17,6 +17,10 @@ import { subscribeCommand } from '@/lib/commandBus.js';
 import { usePointSlipInbox } from '@/components/point-slips/usePointSlipInbox.js';
 import { useSyncInbox } from '@/components/declarations/useSyncInbox.js';
 import { SYNC_BELL } from '@/components/declarations/declarationsCopy.js';
+import { getAuth } from '@/auth/localAuth.js';
+import { useUnknownTypeCodes } from '@/lib/useUnknownTypeCodes.js';
+import { formatUnknownTypeCodesLine, UNKNOWN_TYPE_CODES_BELL } from '@/lib/unknownTypeCodes.js';
+import { rulesHref } from '@/components/reporting/shared/reportLinks.js';
 
 import { BELL, fillCopy } from '@/components/point-slips/pointSlipsCopy.js';
 
@@ -104,6 +108,11 @@ export default function NotificationCenter({ className }: NotificationCenterProp
   // Hook tự lo đăng nhập, nhịp 60 s và nuốt lỗi; ở đây chỉ đọc pending/rejected/count.
   const pointSlipInbox = usePointSlipInbox();
   const syncInbox = useSyncInbox();
+  // spec unknown-type-codes R4.4: chỉ quản trị viên (quyền sửa quy tắc hoặc quản lý tài khoản —
+  // khớp endpoint B2) mới bật hook; nhân viên và khách không gọi, không thấy block.
+  const authPermissions = getAuth()?.permissions as { rulesEdit?: boolean; accountManage?: boolean } | undefined;
+  const canManageRules = Boolean(authPermissions?.rulesEdit || authPermissions?.accountManage);
+  const unknownTypeCodes = useUnknownTypeCodes({ enabled: canManageRules });
 
 
 
@@ -244,7 +253,12 @@ export default function NotificationCenter({ className }: NotificationCenterProp
   const pointSlipCount = Number(pointSlipInbox?.count) || 0;
 
   const syncCount = Number(syncInbox?.count) || 0;
-  const badgeCount = unreadCount + pointSlipCount + syncCount;
+  // Một mục chuông duy nhất khi còn ít nhất một mã chưa phân loại (design mục 4 bullet bell):
+  // đóng góp đúng 1 vào badge, bất kể bao nhiêu mã hay bao nhiêu tờ.
+  const unknownItems = Array.isArray(unknownTypeCodes?.items) ? unknownTypeCodes.items : [];
+  const unknownLine = formatUnknownTypeCodesLine(unknownItems);
+  const unknownCount = unknownLine ? 1 : 0;
+  const badgeCount = unreadCount + pointSlipCount + syncCount + unknownCount;
 
   // Mỗi phiếu chờ duyệt (người duyệt) hoặc phiếu của mình bị từ chối (người tạo) một dòng,
   // câu copy 6.8; link "Mở phiếu" là <a> thường — shell resolve tab từ URL khi điều hướng.
@@ -477,6 +491,29 @@ export default function NotificationCenter({ className }: NotificationCenterProp
                 ))}
 
               </ul>
+
+            </div>
+
+          ) : null}
+
+          {unknownCount > 0 ? (
+
+            <div className="border-b border-ds-border-subtle px-3 py-2" data-testid="rules-bell-block">
+
+              <h3 className="text-sm font-semibold text-ds-text-primary">{UNKNOWN_TYPE_CODES_BELL.blockTitle}</h3>
+
+              <p className="mt-1.5 text-xs leading-relaxed text-ds-text-secondary">
+
+                <span>{unknownLine}</span>{' '}
+
+                <a
+                  href={rulesHref()}
+                  className="font-medium text-ds-accent hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+                >
+                  {UNKNOWN_TYPE_CODES_BELL.linkLabel}
+                </a>
+
+              </p>
 
             </div>
 

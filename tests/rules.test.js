@@ -478,3 +478,19 @@ describe('normalizeRule: nhom dong (them Nhom 4+)', () => {
   });
 });
 
+
+// spec unknown-type-codes: sau khi lưu bộ quy tắc thành công, phát window event "kpi:rules-saved"
+// để danh sách mã loại hình chưa phân loại (useUnknownTypeCodes) tải lại ngay.
+describe('saveRules phat su kien kpi:rules-saved', () => {
+  it('luu thanh cong: event kpi:rules-saved duoc dispatch', async () => {
+    const events = [];
+    const listener = () => events.push('saved');
+    window.addEventListener('kpi:rules-saved', listener);
+    try {
+      await saveRules({ ...DEFAULT_RULES, id: 'rule-event-test', name: 'Rule event' }, { actor: 'tester', ruleId: 'rule-event-test' });
+    } finally {
+      window.removeEventListener('kpi:rules-saved', listener);
+    }
+    expect(events).toEqual(['saved']);
+  });
+});

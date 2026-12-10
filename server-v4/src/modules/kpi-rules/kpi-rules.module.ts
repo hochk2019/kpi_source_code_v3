@@ -17,6 +17,7 @@ export const kpiRulesModule = createDomainModule({
         { method: 'PUT', path: '/sets/:ruleId', purpose: 'Save a KPI rule set (save, JSON import, version restore) and record its history.' },
         { method: 'DELETE', path: '/sets/:ruleId', purpose: 'Delete a KPI rule set (never the last one).' },
         { method: 'POST', path: '/collection/restore', purpose: 'Replace all KPI rule sets from a backup file.' },
+        { method: 'GET', path: '/unknown-type-codes', purpose: 'List declaration type codes that no KPI rule group contains.' },
       ],
     },
   ],

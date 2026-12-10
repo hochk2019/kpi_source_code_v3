@@ -152,7 +152,7 @@ export const RECONCILE = {
 export const KPI = {
   title: "Điểm KPI của tờ khai",
   ruleSet: "Theo bộ quy tắc: <name>",
-  ungrouped: "Tờ khai này chưa được tính điểm vì loại hình <code> không thuộc nhóm nào.",
+  pendingClassification: "Chờ phân loại: loại hình <code> chưa có trong quy tắc KPI nên phần điểm loại hình đang là 0.",
   countOnly: "Tờ khai do quản lý làm: chỉ đếm số tờ, không tính điểm KPI.",
 };
 

@@ -36,6 +36,7 @@ export function buildReportingReadModels(rowsInput, options = {}) {
         to: normalizeText(report?.range?.to) || normalizeText(options.to),
       }),
       assignmentCounts: buildAssignmentCounts(rowsInput),
+      unknownTypeCodes: Array.isArray(report?.unknownTypeCodes) ? report.unknownTypeCodes : [],
     },
     staff: {
       range: report?.range || { from: '', to: '' },

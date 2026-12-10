@@ -18,6 +18,9 @@ import {
   type ImportPreviewPayload,
 } from './declarationsImportPreviewPayload.js';
 import { buildImportUpdateSummary } from './declarationsImportUpdates.js';
+import { resolveUnknownTypeCodesAfterCommit } from './importUnknownTypeCodes.js';
+import type { ImportLicenseRulesLookup } from './declarationsImportPlan.js';
+import type { UnclassifiedTypeCode } from '../../../../packages/domain/src/unclassifiedTypeCodes.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import type { DeclarationActor, DeclarationsStore } from './declarationsStore.js';
 import type { ReconcileSummary } from './licenseReconcileService.js';
@@ -80,6 +83,8 @@ export type DeclarationsFileImportResponse = {
   /** Số tờ khai đã có bị cập nhật; chi tiết đọc qua `GET /imports/jobs/:jobId`. */
   updatesCount?: number;
   jobId?: string;
+  /** Loại hình chưa có trong quy tắc KPI của các tờ vừa ghi nhập (spec unknown-type-codes R2.3); rỗng khi không có hoặc không phân loại được. */
+  unknownTypeCodes?: UnclassifiedTypeCode[];
 };
 
 /**
@@ -96,6 +101,7 @@ export class DeclarationsFileImportService {
     private readonly jobService?: DeclarationsImportJobService,
     private readonly mstDiscovery?: MstDiscoveryPort,
     private readonly licenseReconcile?: ImportLicenseReconcilePort,
+    private readonly licenseRules?: ImportLicenseRulesLookup,
   ) {}
 
   /** Dry-run: builds the import plan without writing to the store or recording a job. */
@@ -180,6 +186,10 @@ export class DeclarationsFileImportService {
         entries: plan.commitEntries,
         actor: commitActor,
       });
+      const unknownTypeCodes = await resolveUnknownTypeCodesAfterCommit({
+        licenseRules: this.licenseRules,
+        entries: plan.commitEntries,
+      });
 
       const response: DeclarationsFileImportResponse = {
         fetched: rows.length,
@@ -192,6 +202,7 @@ export class DeclarationsFileImportService {
         reason,
         mstRegistration,
         licenseReconcile,
+        unknownTypeCodes,
       };
       const updateSummary = buildImportUpdateSummary(plan.commitEntries);
       response.updatesCount = updateSummary.updatesCount;

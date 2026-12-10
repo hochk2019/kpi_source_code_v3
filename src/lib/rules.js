@@ -1249,7 +1249,7 @@ function detectGroup(code, rules) {
 
     if (!group) continue;
 
-    if (group.codes.some((c) => norm(c) === normalized)) {
+    if (Array.isArray(group.codes) && group.codes.some((c) => norm(c) === normalized)) {
 
       return { key, group };
 

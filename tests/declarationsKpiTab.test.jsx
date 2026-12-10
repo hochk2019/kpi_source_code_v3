@@ -56,11 +56,33 @@ describe("C5/DeclKpiTab", () => {
     expect(container.textContent).toContain("5,5");
   });
 
-  it("row khong thuoc nhom nao -> cau 7.8 voi ma loai hinh", () => {
-    render(<DeclKpiTab row={makeRow({ customs_type_code: "ZZZ" })} slips={[]} isGuest={false} rules={RULES} />);
+  // spec unknown-type-codes R5: ma chua phan loai van hien cac phan co diem (giay phep, C/O)
+  // va tong, kem dong "Cho phan loai" — thay cho cau "chua duoc tinh diem" cu.
+  it("row khong thuoc nhom nao -> dong Cho phan loai + phan giay phep van hien voi tong", () => {
+    // ZZZ khong thuoc nhom: base/items 0; 1 giay phep ZB01 mac dinh 0.3 -> tong 0,3.
+    const { container } = render(
+      <DeclKpiTab row={makeRow({ customs_type_code: "ZZZ", licenseCodes: ["ZB01"], license_count: 1 })} slips={[]} isGuest={false} rules={RULES} />,
+    );
     expect(
-      screen.getByText("Tờ khai này chưa được tính điểm vì loại hình ZZZ không thuộc nhóm nào."),
+      screen.getByText("Chờ phân loại: loại hình ZZZ chưa có trong quy tắc KPI nên phần điểm loại hình đang là 0."),
     ).toBeTruthy();
+    expect(screen.getByText("Giấy phép")).toBeTruthy();
+    expect(container.textContent).toContain("0,3");
+    // Phan loai hinh (goc nhom/muc hang) khong hien vi dang la 0.
+    expect(screen.queryByText("Mục hàng")).toBeNull();
+    expect(screen.queryByText(/Điểm gốc nhóm/)).toBeNull();
+    // Cau cu khong con.
+    expect(screen.queryByText(/chưa được tính điểm vì loại hình/)).toBeNull();
+  });
+
+  it("row khong thuoc nhom nao va khong giay phep -> tong 0, van hien dong Cho phan loai", () => {
+    const { container } = render(
+      <DeclKpiTab row={makeRow({ customs_type_code: "E54" })} slips={[]} isGuest={false} rules={RULES} />,
+    );
+    expect(
+      screen.getByText("Chờ phân loại: loại hình E54 chưa có trong quy tắc KPI nên phần điểm loại hình đang là 0."),
+    ).toBeTruthy();
+    expect(container.textContent).toContain("0,0");
   });
 
   it("phieu diem: thang, nhan, nguoi, diem co dau, trang thai; link mang month va slip", () => {

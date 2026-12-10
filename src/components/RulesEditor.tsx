@@ -26,6 +26,8 @@ import { AlertTriangle, FileText, History, TestTube } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { findRuleWarnings } from "@/components/rules-editor/model/ruleWarnings.js";
 import { RULES_WARNINGS, EDIT_MODE } from "@/components/rules-editor/rulesEditorCopy.js";
+import { UnknownTypeCodesPanel } from "@/components/rules-editor/UnknownTypeCodesPanel.jsx";
+import { useUnknownTypeCodes } from "@/lib/useUnknownTypeCodes.js";
 
 function formatHistoryTimestamp(value: string | null | undefined): string {
   if (!value) return "—";
@@ -117,18 +119,11 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     agencyCatalogItems: agencyCatalog.items,
     updateRule,
   });
-  // Cảnh báo cấu hình (R6.8): đếm mã loại hình đang dùng trong dữ liệu, không chặn việc lưu.
-  const typeCodeCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const row of data) {
-      const raw = row?.loai_hinh || row?.loaiHinh || row?.ma_loai_hinh || row?.maLoaiHinh || "";
-      const code = String(raw || "").trim().toUpperCase();
-      if (!code) continue;
-      counts.set(code, (counts.get(code) || 0) + 1);
-    }
-    return counts;
-  }, [data]);
-  const warnings = useMemo(() => findRuleWarnings(rule, typeCodeCounts, systemAgencyKeys), [rule, typeCodeCounts, systemAgencyKeys]);
+  // spec unknown-type-codes: cảnh báo mã chưa thuộc nhóm không còn suy ra từ dữ liệu client —
+  // khối riêng đầu trang nạp từ máy chủ (UnknownTypeCodesPanel). Lỗi 403 (tài khoản chỉ đọc)
+  // bị nuốt thành danh sách rỗng nên khối tự ẩn với người không có quyền.
+  const unknownTypeCodes = useUnknownTypeCodes({ enabled: true });
+  const warnings = useMemo(() => findRuleWarnings(rule, systemAgencyKeys), [rule, systemAgencyKeys]);
 
   const tabs = [
     { id: "active", label: "Bộ quy tắc", icon: FileText },
@@ -247,6 +242,16 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 savedVersion={savedVersion}
                 inForceApplyLabel={inForceApplyLabel}
                 onRuleChange={updateRule}
+              />
+
+              <UnknownTypeCodesPanel
+                items={unknownTypeCodes.items}
+                groups={groups}
+                canEdit={canEdit && !isReadOnly}
+                onAddToGroup={(code, groupKey) => {
+                  const current = Array.isArray(groups?.[groupKey]?.codes) ? groups[groupKey].codes : [];
+                  handleCodesChange(groupKey, [...current, code]);
+                }}
               />
 
               <RuleGroupsTable

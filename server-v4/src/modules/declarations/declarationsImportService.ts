@@ -22,6 +22,8 @@ import {
   type ImportPreviewPayload,
 } from './declarationsImportPreviewPayload.js';
 import { buildImportUpdateSummary, type ImportUpdateDetail } from './declarationsImportUpdates.js';
+import { resolveUnknownTypeCodesAfterCommit } from './importUnknownTypeCodes.js';
+import type { UnclassifiedTypeCode } from '../../../../packages/domain/src/unclassifiedTypeCodes.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import type { RecordRangeResult } from '../ecus-operators/ecusOperatorsService.js';
 import type { ReconcileSummary } from './licenseReconcileService.js';
@@ -120,6 +122,8 @@ export type DeclarationsImportCommitResponse = {
   updates?: ImportUpdateDetail[];
   updatesCount?: number;
   updatesTruncated?: boolean;
+  /** Loại hình chưa có trong quy tắc KPI của các tờ vừa ghi nhập (spec unknown-type-codes R2.3); rỗng khi không có hoặc không phân loại được. */
+  unknownTypeCodes?: UnclassifiedTypeCode[];
 };
 
 function collectMstDiscoveryItems(entries: readonly DeclarationImportCommitEntry[]): Array<{ mst: string; company: string }> {
@@ -301,6 +305,10 @@ export class DeclarationsImportService {
     const operators = !Array.isArray(payload.rawRows) && this.operators
       ? await this.operators.recordRange(source.range, commitActor)
       : null;
+    const unknownTypeCodes = await resolveUnknownTypeCodesAfterCommit({
+      licenseRules: this.licenseRules,
+      entries: plan.commitEntries,
+    });
 
     return {
       fetched: fetchedTotal,
@@ -315,6 +323,7 @@ export class DeclarationsImportService {
       mstRegistration,
       licenseReconcile,
       operators,
+      unknownTypeCodes,
       ...buildImportUpdateSummary(plan.commitEntries),
     };
   }

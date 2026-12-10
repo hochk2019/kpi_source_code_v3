@@ -125,6 +125,7 @@ describe("server-v4 declarations file import route", () => {
         updatesCount: 1,
         mstRegistration: { added: 0, failed: false },
         licenseReconcile: null,
+        unknownTypeCodes: [],
         jobId: expect.stringMatching(/^file-import-job-/),
       },
     });

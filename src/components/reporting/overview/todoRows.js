@@ -1,4 +1,5 @@
-import { adjustmentsHref, declarationsHref } from "@/components/reporting/shared/reportLinks.js";
+import { adjustmentsHref, declarationsHref, rulesHref } from "@/components/reporting/shared/reportLinks.js";
+import { formatUnknownTypeCodesLine } from "@/lib/unknownTypeCodes.js";
 
 /**
  * buildTodoRows — các dòng của khối "Việc cần xử lý" (spec report-page-upgrade design 6.5).
@@ -16,7 +17,7 @@ function asCount(value) {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 
-export function buildTodoRows({ counts = {}, pendingAdjustments = 0, from = "", to = "", can = {} } = {}) {
+export function buildTodoRows({ counts = {}, pendingAdjustments = 0, unknownTypeCodes = [], from = "", to = "", can = {} } = {}) {
   const permissions = can && typeof can === "object" ? can : {};
   const source = counts && typeof counts === "object" ? counts : {};
   const link = (flags) => declarationsHref({ from, to, flags });
@@ -65,6 +66,21 @@ export function buildTodoRows({ counts = {}, pendingAdjustments = 0, from = "", 
       text: "Phiếu cộng trừ chờ duyệt",
       linkLabel: "Duyệt phiếu",
       href: adjustmentsHref({ from, to, status: "pending" }),
+    });
+  }
+
+  // spec unknown-type-codes R4.1: mã loại hình chưa có trong quy tắc KPI — chỉ quản trị viên
+  // (quyền editRules) thấy, vì chỉ họ xử lý được; khách và nhân viên không thấy dòng này.
+  const unknownItems = Array.isArray(unknownTypeCodes) ? unknownTypeCodes : [];
+  const unknownTotal = unknownItems.reduce((sum, item) => sum + asCount(item && item.count), 0);
+  if (unknownTotal > 0 && permissions.editRules) {
+    rows.push({
+      id: "unknown-type-codes",
+      count: unknownTotal,
+      tone: "amber",
+      text: formatUnknownTypeCodesLine(unknownItems),
+      linkLabel: "Thêm vào quy tắc",
+      href: rulesHref(),
     });
   }
 

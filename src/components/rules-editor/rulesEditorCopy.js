@@ -67,6 +67,14 @@ export const RULES_WARNINGS = {
   title: "Cảnh báo cấu hình",
 };
 
+// spec unknown-type-codes R4.3: khối mã loại hình chưa có trong quy tắc đầu trang Quy tắc KPI.
+export const UNKNOWN_TYPE_CODES = {
+  title: "Loại hình chưa có trong quy tắc KPI",
+  chooseGroup: "Chọn nhóm",
+  addToGroup: "Thêm vào nhóm",
+  addedLine: (code, groupTitle) => `${code}: đã thêm vào ${groupTitle}, bấm Lưu để áp dụng.`,
+};
+
 export const EDIT_MODE = {
   enter: "Chỉnh sửa",
   exit: "Xong",

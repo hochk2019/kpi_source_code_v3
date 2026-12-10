@@ -9,6 +9,7 @@ import { ImportPreviewSummary } from './ImportPreviewSummary';
 import type { ImportSourceKind, ImportUiError } from './importWizardMachine';
 import { OPERATOR_COPY } from '@/components/declarations/operator/operatorCopy.js';
 import { syncOperatorsLine } from '@/components/declarations/operator/operatorState.js';
+import { formatUnknownTypeCodes } from '@/lib/unknownTypeCodes.js';
 
 export interface ImportResultPanelProps {
   status: 'done' | 'failed';
@@ -60,6 +61,8 @@ export function ImportResultPanel({
   const registration = result?.mstRegistration;
   const licenseReconcile = result?.licenseReconcile;
   const operators = result?.operators ?? null;
+  // spec unknown-type-codes R4.2: cảnh báo mã loại hình chưa có trong quy tắc KPI của lô vừa nhập.
+  const unknownTypeCodes = result?.unknownTypeCodes?.length ? result.unknownTypeCodes : null;
 
   const importAnother = (
     <Button type="button" variant="outline" className={BTN} onClick={onReset}>
@@ -119,6 +122,16 @@ export function ImportResultPanel({
                 })}
               </p>
             )
+          ) : null}
+          {unknownTypeCodes ? (
+            <div className="space-y-1" data-testid="import-result-unknown-type-codes">
+              <p className="text-sm text-ds-warning-text">
+                {formatCopy(copy.unknownTypeCodes, { codes: formatUnknownTypeCodes(unknownTypeCodes) })}
+              </p>
+              <a href="?tab=rules" className="inline-block text-sm underline underline-offset-2">
+                {copy.openRules}
+              </a>
+            </div>
           ) : null}
           <div className="flex flex-wrap gap-2">
             {listReady ? (

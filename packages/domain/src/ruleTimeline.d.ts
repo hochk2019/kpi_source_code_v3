@@ -32,6 +32,8 @@ export function resolveRuleForDate<E extends RuleTimelineEntry, F>(
   fallbackRule: F,
 ): E['rules'] | F;
 
+export function rulesWithLaterCodes<E extends RuleTimelineEntry>(timeline: readonly E[], entry: E): E['rules'];
+
 export function planSupersede(timeline: readonly RuleTimelineEntry[], effectiveFrom: unknown): string[];
 
 export function applyPlannedEntry<E extends RuleTimelineEntry>(timeline: readonly E[], entry: E): E[];

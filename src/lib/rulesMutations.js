@@ -67,6 +67,11 @@ async function writeRuleSet(normalizedRule, { actor, setAsDefault, action = 'sav
     detail: detail || `Lưu bộ quy tắc ${saved.name}`,
     meta: { ruleId: saved.id, version: saved.version },
   });
+  // spec unknown-type-codes: báo cho useUnknownTypeCodes tải lại — mã vừa được thêm vào nhóm
+  // phải biến mất khỏi cảnh báo ngay, không chờ nhịp 60 s. Guard window: test node không có DOM.
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new Event('kpi:rules-saved'));
+  }
   // returnResult: nơi gọi cần cả kết quả đối chiếu giấy phép máy chủ đã làm (design 7.4); null khi máy chủ không gửi.
   if (returnResult) {
     return { ruleSet: clone(saved), licenseReconcile: data?.licenseReconcile ?? null };

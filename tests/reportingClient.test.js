@@ -412,11 +412,28 @@ describe("reportingClient", () => {
     expect(report.assignmentCounts).toEqual({ total: 10, missingStaff: 4, missingTeam: 2 });
   });
 
+  it("whitelists unknownTypeCodes into the reporting view model (unknown-type-codes R2.2)", () => {
+    const report = buildReportingViewModel({
+      summary: {
+        range: { from: "2026-12-01", to: "2026-12-31" },
+        unknownTypeCodes: [
+          { code: "E54", count: 2, firstDate: "2026-12-09", lastDate: "2026-12-10", extra: "drop" },
+          { code: "", count: 3 },
+          { code: "X99", count: "abc" },
+          null,
+        ],
+      },
+    });
+
+    expect(report.unknownTypeCodes).toEqual([{ code: "E54", count: 2 }]);
+  });
+
   it("creates an empty safe fallback model", () => {
     const report = createEmptyReportingViewModel({ from: "2026-03-01", to: "2026-03-31" }, null);
 
     expect(report.range).toEqual({ from: "2026-03-01", to: "2026-03-31" });
     expect(report.assignmentCounts).toEqual({ total: 0, missingStaff: 0, missingTeam: 0 });
+    expect(report.unknownTypeCodes).toEqual([]);
     expect(report.companyInsights).toEqual({
       companies: [],
       companyCount: 0,

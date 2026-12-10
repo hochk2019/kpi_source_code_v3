@@ -59,6 +59,8 @@ import { PostgresMstPeriodsReader } from '../modules/mst-assignments/postgresMst
 import { PostgresMstReapplyStore } from '../modules/mst-assignments/postgresMstReapplyStore.js';
 import type { LicenseReconcileStore } from '../modules/declarations/licenseReconcileService.js';
 import { PostgresLicenseReconcileStore } from '../modules/declarations/postgresLicenseReconcileStore.js';
+import { PostgresTypeCodeCounts } from '../modules/kpi-rules/postgresTypeCodeCounts.js';
+import type { TypeCodeCountsSource } from '../modules/kpi-rules/unknownTypeCodesService.js';
 import {
   createTeamRosterAsyncReader,
   type TeamRosterAsyncReader,
@@ -103,6 +105,8 @@ export interface RuntimePersistence {
   mstReapplyStore?: MstReapplyStore;
   /** Đối chiếu giấy phép trên máy chủ — chỉ có ở chế độ PostgreSQL; SQLite để trống (route trả 501). */
   licenseReconcileStore?: LicenseReconcileStore;
+  /** Đếm tờ khai theo loại hình và ngày (spec unknown-type-codes) — chỉ có ở chế độ PostgreSQL. */
+  typeCodeCountsSource?: TypeCodeCountsSource;
   teamsReader: TeamRosterAsyncReader;
   teamsStore: TeamsStore;
   uiPreferencesStore: UiPreferencesStore;
@@ -203,6 +207,7 @@ export function createRuntimePersistence(
       mstPeriodsReader: new PostgresMstPeriodsReader(pool),
       mstReapplyStore: new PostgresMstReapplyStore(pool),
       licenseReconcileStore: new PostgresLicenseReconcileStore(pool),
+      typeCodeCountsSource: new PostgresTypeCodeCounts(pool),
       teamsReader: postgresTeamsReader,
       teamsStore,
       uiPreferencesStore: new PostgresUiPreferencesStore(pool),

@@ -508,6 +508,7 @@ describe("server-v4 postgres declarations route wiring", () => {
         updates: [expect.objectContaining({ key: "00000012345_Chi nhanh A", fields: expect.any(Array) })],
         updatesCount: 1,
         updatesTruncated: false,
+        unknownTypeCodes: [],
       },
     });
     expect(runtime.store.commitImportedDeclarations).toHaveBeenCalledTimes(1);
@@ -718,6 +719,7 @@ describe("server-v4 postgres declarations route wiring", () => {
         updates: [expect.objectContaining({ reason: expect.any(String), fields: expect.any(Array) })],
         updatesCount: 1,
         updatesTruncated: false,
+        unknownTypeCodes: [],
       },
     });
     expect(runtime.store.commitImportedDeclarations).toHaveBeenCalledTimes(1);

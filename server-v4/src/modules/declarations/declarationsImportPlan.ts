@@ -8,6 +8,7 @@ import {
   normalizeStr,
 } from '../../legacy/legacy-normalizers.js';
 import type { KpiRuleSet } from '../kpi-rules/kpiRuleDefaults.js';
+import type { RuleTimelineEntry } from '../../../../packages/domain/src/ruleTimeline.js';
 import { isRegistrableTaxCode, type Assignee } from '../mst-assignments/mstPeriodRules.js';
 import type { DeclarationRecord, DeclarationsRepository } from './DeclarationsRepository.js';
 import { findBranchAliasCandidate, rebindToCandidate, soTksFromKeys } from './declarationsImportBranchAlias.js';
@@ -92,7 +93,11 @@ export type ImportAssigneeLookup = {
  * khác bảng tra nhân viên, lỗi nạp bị nuốt thành null để việc nhập không hỏng theo (R3.5).
  */
 export type ImportLicenseRulesLookup = {
-  load(): Promise<{ ruleSet: KpiRuleSet } | null>;
+  load(): Promise<{
+    ruleSet: KpiRuleSet;
+    /** Lịch áp dụng kèm bản chụp quy tắc từng mốc (spec unknown-type-codes R2.3 dùng để phân loại loại hình). */
+    timeline?: Array<{ entry: RuleTimelineEntry; ruleSet: KpiRuleSet; stamp: string }>;
+  } | null>;
 };
 
 export type DeclarationImportPlanDeps = {
