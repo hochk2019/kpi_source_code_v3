@@ -176,6 +176,11 @@ describe("StaffDetailDialog (design muc 9)", () => {
     expect(link.getAttribute("href")).toBe("/declarations?staff=nv1");
   });
 
+  it("chi co mot cach dong: khong co nut Dong chu (nut X cua shell la du)", () => {
+    renderDialog();
+    expect(screen.queryByRole("button", { name: "Đóng" })).toBeNull();
+  });
+
   it("ma nguon dialog khong dung mau cung (cong design)", () => {
     const source = readFileSync("src/components/reporting/StaffDetailDialog.jsx", "utf8");
     expect(source).not.toMatch(/(bg|text|border)-(gray|white|slate)-/);

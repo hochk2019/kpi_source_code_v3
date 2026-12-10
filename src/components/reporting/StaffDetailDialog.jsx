@@ -363,7 +363,6 @@ export function StaffDetailDialog({
   exportDisabledReason = "",
   exporting = false,
   onExport,
-  onClose,
   formatInt = fallbackFormatInt,
   formatDecimal = fallbackFormatDecimal,
 }) {
@@ -437,13 +436,6 @@ export function StaffDetailDialog({
             className="rounded border border-[color:var(--ds-border-subtle)] px-2 py-1 text-xs text-[color:var(--ds-text-primary)] hover:bg-[color:var(--ds-surface-muted)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {exporting ? "Đang xuất..." : "Xuất Excel"}
-          </button>
-          <button
-            type="button"
-            onClick={() => onClose?.()}
-            className="rounded border border-[color:var(--ds-border-subtle)] px-2 py-1 text-xs text-[color:var(--ds-text-primary)] hover:bg-[color:var(--ds-surface-muted)]"
-          >
-            Đóng
           </button>
         </div>
       </div>
