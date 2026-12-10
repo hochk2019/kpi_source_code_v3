@@ -41,18 +41,20 @@ const BADGE_STYLE = {
 };
 
 // width: lớp hiển thị theo breakpoint — "" nghĩa là luôn hiện.
+// colWidth: bề rộng cột trong table-fixed; cột không có colWidth (Công ty, Trạng thái)
+// chia phần rộng còn lại — Công ty là cột cần đọc nhất nên được ưu tiên rộng.
 const COLUMNS_DEF = [
-  { key: "date", label: COLUMNS.date, sort: "date", width: "" },
-  { key: "number", label: COLUMNS.number, sort: "soTk", width: "" },
+  { key: "date", label: COLUMNS.date, sort: "date", width: "", colWidth: "w-24" },
+  { key: "number", label: COLUMNS.number, sort: "soTk", width: "", colWidth: "w-28" },
   { key: "company", label: COLUMNS.company, sort: "company", width: "md" },
-  { key: "type", label: COLUMNS.type, sort: null, width: "md" },
-  { key: "items", label: COLUMNS.items, sort: "items", width: "lg", num: true },
-  { key: "license", label: COLUMNS.license, sort: null, width: "lg", num: true },
-  { key: "co", label: COLUMNS.co, sort: null, width: "lg", num: true },
-  { key: "staff", label: COLUMNS.staff, sort: "staff", width: "" },
-  { key: "agency", label: COLUMNS.agency, sort: null, width: "xl" },
-  { key: "points", label: COLUMNS.points, sort: null, width: "", num: true },
-  { key: "status", label: COLUMNS.status, sort: null, width: "" },
+  { key: "type", label: COLUMNS.type, sort: null, width: "md", colWidth: "w-16" },
+  { key: "items", label: COLUMNS.items, sort: "items", width: "lg", num: true, colWidth: "w-20" },
+  { key: "license", label: COLUMNS.license, sort: null, width: "lg", num: true, colWidth: "w-20" },
+  { key: "co", label: COLUMNS.co, sort: null, width: "lg", num: true, colWidth: "w-12" },
+  { key: "staff", label: COLUMNS.staff, sort: "staff", width: "", colWidth: "w-36" },
+  { key: "agency", label: COLUMNS.agency, sort: null, width: "xl", colWidth: "w-28" },
+  { key: "points", label: COLUMNS.points, sort: null, width: "", num: true, colWidth: "w-16" },
+  { key: "status", label: COLUMNS.status, sort: null, width: "", colWidth: "w-36" },
 ];
 
 const hideCell = (width) =>
@@ -182,7 +184,7 @@ function DeclRow({ row, canSelect, selected, onToggleRow, onOpenDecl }) {
         </div>
       </td>
       <td className={cn("px-2 py-1.5", hideCell("md"))}>
-        <span className="block max-w-52 truncate text-ds-text-primary" title={row.company}>
+        <span className="block truncate text-ds-text-primary" title={row.company}>
           {row.company}
         </span>
         <span className="block text-xs tabular-nums text-ds-text-muted">{row.mst}</span>
@@ -195,14 +197,14 @@ function DeclRow({ row, canSelect, selected, onToggleRow, onOpenDecl }) {
       <td className={cn("px-2 py-1.5 text-right tabular-nums", hideCell("lg"))}>{row.coLabel}</td>
       <td className="px-2 py-1.5">
         {row.staff ? (
-          <span className="block max-w-40 truncate text-ds-text-primary">{row.staff}</span>
+          <span className="block truncate text-ds-text-primary">{row.staff}</span>
         ) : (
           <span className="text-ds-text-muted">—</span>
         )}
         {row.team ? <span className="block text-xs text-ds-text-muted">{row.team}</span> : null}
       </td>
       <td className={cn("px-2 py-1.5", hideCell("xl"))}>
-        <span className="block max-w-36 truncate" title={row.agency}>
+        <span className="block truncate" title={row.agency}>
           {row.agencyLabel}
         </span>
       </td>
@@ -288,11 +290,11 @@ export default function DeclTable({
   return (
     <div className="flex flex-col gap-2" data-testid="decl-table">
       <div data-testid="decl-table-scroll" className="overflow-x-auto rounded-md border border-ds-border-subtle bg-ds-surface-card">
-        <table className="w-full border-collapse text-sm">
+        <table className="w-full table-fixed border-collapse text-sm md:min-w-[840px] lg:min-w-[1050px] xl:min-w-[1160px]">
           <colgroup>
             {canSelect ? <col className="w-10" /> : null}
             {COLUMNS_DEF.map((col) => (
-              <col key={col.key} className={hideCol(col.width) || undefined} />
+              <col key={col.key} className={cn(col.colWidth, hideCol(col.width)) || undefined} />
             ))}
           </colgroup>
           <thead className="bg-ds-surface-muted">
