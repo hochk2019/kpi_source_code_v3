@@ -501,17 +501,21 @@ export function ReportStaffView({
 
   // rows của người đang mở: lấy từ cache tải lười khi payload nền không kèm;
   // đang tải/lỗi thì giữ nguyên rows sẵn có, tab cập nhật ngay khi fetch xong.
-  const dialogStaff = useMemo(() => {
+  const dialogDetailRows = useMemo(() => {
     if (!panelStaff) return null;
-    const detail = detailRowsApi.getRows("staff", {
+    return detailRowsApi.getRows("staff", {
       ...panelStaff,
       // Trước E1 rows luôn đi kèm view model: coi như đã tải để hook không fetch thật.
       rowsLoaded: panelStaff.rowsLoaded ?? Array.isArray(panelStaff.rows),
     });
-    return detail.status === "ready" && Array.isArray(detail.rows)
-      ? { ...panelStaff, rows: detail.rows }
-      : panelStaff;
   }, [detailRowsApi, panelStaff]);
+
+  const dialogStaff = useMemo(() => {
+    if (!panelStaff) return null;
+    return dialogDetailRows?.status === "ready" && Array.isArray(dialogDetailRows.rows)
+      ? { ...panelStaff, rows: dialogDetailRows.rows }
+      : panelStaff;
+  }, [dialogDetailRows, panelStaff]);
 
   // Filter/search/team/mode làm nhân viên biến mất khỏi kết quả thì panel không còn
   // ngữ cảnh nữa và phải đóng. Sort không đổi filteredStaff nên không chạy nhánh này.
@@ -719,6 +723,8 @@ export function ReportStaffView({
           {panelStaff ? (
             <StaffDetailDialog
               staff={dialogStaff}
+              detailRows={dialogDetailRows}
+              onRetryRows={() => detailRowsApi.retry("staff", panelStaff?.key || panelStaff?.name || "")}
               rank={panelRow?.rank ?? null}
               move={panelRow?.move ?? null}
               rankedTotal={rankedTotal}

@@ -495,7 +495,7 @@ describe('server-v4 runtime routes', () => {
         mst: '0101234567',
         person_export: '',
         person_import: 'Lan',
-        status: 'assigned',
+        status: '',
         team: 'Blue Team',
       },
       {
@@ -505,7 +505,7 @@ describe('server-v4 runtime routes', () => {
         mst: '0101234567',
         person_export: 'Bao',
         person_import: 'Minh',
-        status: 'assigned',
+        status: '',
         team: 'Blue Team',
       },
     ]);
@@ -525,7 +525,7 @@ describe('server-v4 runtime routes', () => {
           mst: '0101234567',
           person_export: 'Bao',
           person_import: 'Minh',
-          status: 'assigned',
+          status: '',
           team: 'Blue Team',
         },
         // mst-assignment-periods A4 (design 4.2): response thêm `assignee` — hướng import mặc định,

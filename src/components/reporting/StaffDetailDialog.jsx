@@ -344,6 +344,8 @@ const TAB_KEYS = [
 // Component này là PHẦN THÂN; vỏ AppDialog và focus-restore nằm ở ReportStaffView.
 export function StaffDetailDialog({
   staff,
+  detailRows = null,
+  onRetryRows = null,
   rank = null,
   move = null,
   rankedTotal = 0,
@@ -380,6 +382,24 @@ export function StaffDetailDialog({
   const adjustmentRows = rows.filter((row) => row && row.isAdjustment === true);
   const companies = Array.isArray(staff.companies) ? staff.companies : [];
   const counts = { companies: companies.length, declarations: declarationRows.length, adjustments: adjustmentRows.length };
+
+  // cng-zba1: rows tải lười có thể đang tải hoặc lỗi — báo rõ trạng thái thay vì bảng
+  // trống (lỗi mạng một lần trước đây làm dialog trống tới khi đổi kỳ). Đối xứng TeamDetail.
+  const rowsGate =
+    detailRows?.status === "loading" ? (
+      <p className="px-2 py-4 text-center text-sm text-[color:var(--ds-text-secondary)]">Đang tải…</p>
+    ) : detailRows?.status === "error" ? (
+      <p className="px-2 py-4 text-center text-sm text-[color:var(--ds-text-secondary)]">
+        Không tải được tờ khai. Bấm Thử lại.{" "}
+        <button
+          type="button"
+          onClick={() => onRetryRows?.()}
+          className="rounded border border-[color:var(--ds-border-subtle)] px-2 py-1 text-xs font-medium text-[color:var(--ds-text-primary)] hover:bg-[color:var(--ds-surface-muted)]"
+        >
+          Thử lại
+        </button>
+      </p>
+    ) : null;
 
   const stripItems = buildPersonStripItems({ staff, formatInt, formatDecimal });
   const teamLabel = staff.teamLabel || "Chưa gán tổ đội";
@@ -508,26 +528,29 @@ export function StaffDetailDialog({
             <CompanySummaryTable rows={companies} visibleColumns={visibleColumns} formatInt={formatInt} formatDecimal={formatDecimal} />
           ) : null}
           {tab === "declarations" ? (
-            <StaffDeclarationTable
-              rows={declarationRows}
-              visibleColumns={visibleColumns}
-              formatInt={formatInt}
-              formatDecimal={formatDecimal}
-              detailPageSize={detailPageSize}
-              detailPageSizeMode={detailPageSizeMode}
-              detailPageSizeCustomInput={detailPageSizeCustomInput}
-              onDetailPageSizeChange={onDetailPageSizeChange}
-              onDetailPageSizeCustomInputChange={onDetailPageSizeCustomInputChange}
-            />
+            rowsGate ?? (
+              <StaffDeclarationTable
+                rows={declarationRows}
+                visibleColumns={visibleColumns}
+                formatInt={formatInt}
+                formatDecimal={formatDecimal}
+                detailPageSize={detailPageSize}
+                detailPageSizeMode={detailPageSizeMode}
+                detailPageSizeCustomInput={detailPageSizeCustomInput}
+                onDetailPageSizeChange={onDetailPageSizeChange}
+                onDetailPageSizeCustomInputChange={onDetailPageSizeCustomInputChange}
+              />
+            )
           ) : null}
           {tab === "adjustments" ? (
-            adjustmentRows.length ? (
+            rowsGate ??
+            (adjustmentRows.length ? (
               <AdjustmentRowsTable rows={adjustmentRows} formatDecimal={formatDecimal} />
             ) : (
               <p className="border border-dashed border-[color:var(--ds-border-subtle)] px-4 py-3 text-center text-sm text-[color:var(--ds-text-secondary)]">
                 Chưa có phiếu điểm nào trong giai đoạn được chọn.
               </p>
-            )
+            ))
           ) : null}
         </div>
       </div>

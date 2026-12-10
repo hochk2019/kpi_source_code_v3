@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReportStaffView } from "@/components/reporting/ReportStaffView.jsx";
 import { fetchReportingDetailRows } from "../packages/api-client/src/reportingClient.js";
@@ -627,6 +627,10 @@ describe("ReportStaffView — hồi quy 2026-12-09 (Lan báo trên dữ liệu t
 });
 
 describe("ReportStaffView với countOnly (spec team-roster-manager-dates 4.2)", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
   it("bảng giữ dòng nhân viên countOnly nhưng ô điểm hiển thị gạch ngang có title", () => {
     const manager = makeStaffAn({ key: "staff-son", name: "Sơn", countOnly: true });
     renderView({ staff: [manager, makeStaffBinh()] });
@@ -648,5 +652,58 @@ describe("ReportStaffView với countOnly (spec team-roster-manager-dates 4.2)",
     const row = screen.getAllByText("Trần Thị Bình")[0].closest("tr");
     expect(within(row).getByText("9")).toBeInTheDocument();
     expect(within(row).getByText("5")).toBeInTheDocument();
+  });
+});
+
+describe("ReportStaffView — trạng thái tải/lỗi rows lazy trong dialog (cng-zba1)", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  beforeEach(() => {
+    fetchReportingDetailRows.mockReset();
+  });
+
+  it("đang tải rows lazy: tab Tờ khai hiện 'Đang tải…' thay vì bảng trống", async () => {
+    fetchReportingDetailRows.mockReturnValue(new Promise(() => {}));
+    const lazyStaff = { ...makeStaffAn(), key: "staff-lazy-load", rows: [], rowsLoaded: false };
+    renderView({ staff: [lazyStaff] });
+
+    fireEvent.click(staffTableRow("Nguyễn Văn An"));
+    const dialog = getStaffDetailDialog();
+    fireEvent.click(within(dialog).getByRole("tab", { name: /Tờ khai/ }));
+
+    expect(await within(dialog).findByText("Đang tải…")).toBeInTheDocument();
+  });
+
+  it("lỗi tải rows lazy: tab Tờ khai hiện thông báo và nút Thử lại gọi lại API", async () => {
+    fetchReportingDetailRows.mockRejectedValue(new Error("network"));
+    const lazyStaff = { ...makeStaffAn(), key: "staff-lazy-error", rows: [], rowsLoaded: false };
+    renderView({ staff: [lazyStaff] });
+
+    fireEvent.click(staffTableRow("Nguyễn Văn An"));
+    const dialog = getStaffDetailDialog();
+    fireEvent.click(within(dialog).getByRole("tab", { name: /Tờ khai/ }));
+
+    expect(await within(dialog).findByText(/Không tải được tờ khai/)).toBeInTheDocument();
+
+    fetchReportingDetailRows.mockReset();
+    fetchReportingDetailRows.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Thử lại" }));
+    expect(fetchReportingDetailRows).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: "staff", key: "staff-lazy-error" }),
+    );
+  });
+
+  it("rows đã tải sẵn trong view model: vẫn hiện bảng như trước, không có trạng thái tải", async () => {
+    fetchReportingDetailRows.mockReturnValue(new Promise(() => {}));
+    renderView({ staff: [makeStaffAn({ key: "staff-eager" })] });
+
+    fireEvent.click(staffTableRow("Nguyễn Văn An"));
+    const dialog = getStaffDetailDialog();
+    fireEvent.click(within(dialog).getByRole("tab", { name: /Tờ khai/ }));
+
+    expect(within(dialog).queryByText("Đang tải…")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("TK1")).toBeInTheDocument();
   });
 });

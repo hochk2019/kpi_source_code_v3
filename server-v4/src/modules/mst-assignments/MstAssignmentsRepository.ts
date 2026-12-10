@@ -102,7 +102,7 @@ function sanitizeAssignment(input: unknown): MstAssignment | null {
     status: '',
   };
 
-  assignment.status = resolveStatus(row.status, assignment);
+  assignment.status = resolveStatus(row.status);
 
   return assignment;
 }
@@ -127,17 +127,12 @@ function pickDateValue(source: Record<string, unknown>, keys: string[]): string 
   return '';
 }
 
-function resolveStatus(rawStatus: unknown, assignment: MstAssignment): string {
-  const normalizedStatus = normalizeStr(rawStatus).toLowerCase();
-  if (normalizedStatus) {
-    return normalizedStatus;
-  }
-
-  if (assignment.person_import || assignment.person_export) {
-    return 'assigned';
-  }
-
-  return 'pending';
+// Trạng thái trả nguyên văn như kho đang giữ (chỉ trim hai đầu): client dùng dữ liệu GET để ghi ngược
+// lại qua /batch, mà planChanges so khớp tuyệt đối với bản lưu — viết thường hay suy diễn thay giá trị
+// đều phá vỡ đối chiếu và gây 409 mst_row_stale giả (cng-dezs). Trạng thái rỗng là dữ liệu hợp lệ
+// (dòng legacy); giao diện tự suy ra nhãn hiển thị mặc định.
+function resolveStatus(rawStatus: unknown): string {
+  return normalizeStr(rawStatus);
 }
 
 function compareAssignments(left: MstAssignment, right: MstAssignment): number {
