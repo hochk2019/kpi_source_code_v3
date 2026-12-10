@@ -727,3 +727,15 @@ export function listRegisteredAdjustmentGroups() {
 }
 
 
+
+/** Loại phiếu là lỗi do nhân viên ('staff') hay do khách hàng ('customer'); loại không có ở đây là công việc thường ngày (spec report-adjustments-stats). */
+export const ADJUSTMENT_FAULT_BY_CATEGORY = Object.freeze({
+  cancel_staff: 'staff',
+  correction_staff: 'staff',
+  tax_refund_staff: 'staff',
+  cancel_customer: 'customer',
+  correction_customer: 'customer',
+  tax_refund_customer: 'customer',
+});
+
+

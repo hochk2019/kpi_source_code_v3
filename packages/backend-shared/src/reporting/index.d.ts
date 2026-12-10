@@ -265,6 +265,14 @@ export type ReportingPreviousSummary = {
   summary: { decls: number; kpi: number };
   teams: ReportingTrendTeam[];
   staff: { key: string; name: string; kpi: number; decls: number; rank: number }[];
+  adjustments: {
+    positive: number;
+    negative: number;
+    net: number;
+    approvedCount: number;
+    pendingCount: number;
+    rejectedCount: number;
+  };
 };
 export function attachViewExtras<T extends Record<string, unknown>>(
   readModels: T,

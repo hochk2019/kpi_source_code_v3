@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản xem trước — tab Điểm cộng trừ (spec report-adjustments-stats)</title>
+<style>
+/* Token chép từ src/App.css (light, .dark) qua bản xem trước report-page-upgrade. */
+html[data-theme="light"]{--base:#eef2f6;--muted:#e8eef4;--card:#fff;--raised:#fff;--line:#dbe3ec;--line2:#bccad8;--t1:#0f2233;--t2:#3c4d5e;--t3:#5f6d81;--accent:#0b6591;--onaccent:#fff;--accentsoft:#e2f0f7;--c1:#0b6591;--c2:#2f9e8f;--c3:#c27a00;--c4:#7a5ea8;--c5:#64748b;--up:#17703b;--down:#b3261e;--warn:#9a5b00;--warnsoft:#fdf1dc;--dangersoft:#fbe9e7;--infosoft:#e2f0f7;--navbg:#0f2a43;--navactive:#1c4266;--navtext:#fff;--shadow:0 12px 24px rgb(15 34 51/.12);color-scheme:light}
+html[data-theme="dark"]{--base:#0e1822;--muted:#24394e;--card:#142230;--raised:#1b2d3f;--line:#24384b;--line2:#34506a;--t1:#e6edf3;--t2:#b3c1cf;--t3:#8496a8;--accent:#4aa8d8;--onaccent:#06202e;--accentsoft:#12303f;--c1:#4aa8d8;--c2:#5fc4b4;--c3:#e9b35a;--c4:#a892d6;--c5:#8496a8;--up:#5fc48a;--down:#f08a80;--warn:#e9b35a;--warnsoft:#33290f;--dangersoft:#3a1d1a;--infosoft:#12303f;--navbg:#0a1420;--navactive:#1c4266;--navtext:#fff;--shadow:0 12px 24px rgb(0 0 0/.45);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--t1);font:14px/1.45 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif}
+.page{padding:16px 24px 40px}
+.banner{border:1px solid var(--line2);background:var(--infosoft);color:var(--t1);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px}
+.banner b{font-weight:600}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+h1{font-size:20px;font-weight:600;margin:0}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0 10px}
+.tab{border:0;background:transparent;color:var(--t2);font:inherit;font-weight:500;padding:6px 12px;border-radius:6px}
+.tab.on{background:var(--navactive);color:#fff}
+.period{font-size:12px;color:var(--t3);margin-bottom:12px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--t1);font:inherit;font-size:13px;padding:5px 10px;border-radius:6px;cursor:pointer}
+/* strip */
+.strip{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden;margin:0 0 16px}
+.strip>div{flex:1;min-width:9rem;padding:10px 16px}
+.strip>div+div{border-left:1px solid var(--line)}
+.strip dt{font-size:12px;color:var(--t3)}
+.strip dd{margin:0}
+.strip .v{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.strip .s{font-size:12px;color:var(--t3)}
+.up{color:var(--up)} .down{color:var(--down)}
+a{color:var(--accent)}
+/* grid */
+.row{display:grid;gap:16px;grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-bottom:16px;align-items:start}
+@media (max-width:1023px){.row{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;min-width:0}
+.ph{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+h3{font-size:16px;font-weight:600;margin:0;text-wrap:balance}
+.cap{font-size:12px;color:var(--t3);font-weight:400;margin-left:6px}
+.muted{color:var(--t3);font-size:12px}
+/* balance */
+.bal{display:grid;grid-template-columns:11rem 1fr 1fr 6.5rem;align-items:center;gap:0 8px}
+.bal .lab{font-size:13px;padding:6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bal .neg{display:flex;justify-content:flex-end;border-right:1px solid var(--line2);height:22px;align-items:center}
+.bal .pos{display:flex;height:22px;align-items:center}
+.bar{height:16px;border-radius:3px}
+.bar.p{background:color-mix(in srgb,var(--up) 55%,transparent);border-radius:0 3px 3px 0}
+.bar.n{background:color-mix(in srgb,var(--down) 55%,transparent);border-radius:3px 0 0 3px}
+.bal .net{text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+@media (max-width:640px){.bal{grid-template-columns:1fr 1fr 5rem}.bal .lab{grid-column:1/-1;padding:6px 0 2px}}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--t3);margin-top:8px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+/* lists/tables */
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:500;color:var(--t3);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:0 8px;height:36px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:600;border-bottom:0}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--muted)}
+.warn{background:var(--warnsoft);color:var(--warn);border-radius:4px;padding:2px 6px}
+.scroll{overflow-x:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--card);color:var(--t2);font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}
+.seg button.on{background:var(--accentsoft);color:var(--t1);font-weight:600}
+.rank li{display:flex;align-items:center;gap:8px;height:32px;border-bottom:1px solid var(--line);font-size:13px}
+.rank ul{list-style:none;margin:0;padding:0}
+.rank .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .mv{font-variant-numeric:tabular-nums;width:6.5rem;text-align:right;color:var(--t2)}
+.rank .pt{font-variant-numeric:tabular-nums;width:3.5rem;text-align:right}
+.co li{display:flex;gap:8px;align-items:center;min-height:40px;border-bottom:1px solid var(--line);font-size:13px}
+.co ul{list-style:none;margin:0;padding:0}
+.co .nm{flex:1;min-width:0}
+.co .nm a,.co .nm>span:first-child{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.co .val{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+/* matrix */
+.mx th:first-child,.mx td:first-child{position:sticky;left:0;background:var(--card);z-index:1}
+.mx td.c{text-align:right;font-variant-numeric:tabular-nums;min-width:6.5rem}
+.list-note{font-size:13px;color:var(--t3);padding:10px 0}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="banner"><b>Bản xem trước để Lan duyệt bố cục.</b> Số liệu là <b>minh họa</b>: tên nhân viên, tổ và số tờ khai lấy thật từ kỳ 11/2026, còn các phiếu được dựng thêm cho đủ loại để thấy từng khối hoạt động thế nào. Dữ liệu thử hiện chỉ có 13 phiếu và gần hết là “Hỗ trợ khác”, nên trên hệ thống thật các khối theo loại phiếu sẽ thưa hơn cho tới khi phiếu được chọn đúng loại.
+    <button class="btn" id="theme" style="margin-left:8px">Đổi giao diện sáng/tối</button></div>
+
+  <div class="top"><h1>Báo cáo KPI</h1></div>
+  <div class="tabs" role="tablist" aria-label="Chế độ xem báo cáo">
+    <button class="tab">Tổng quan</button><button class="tab">Theo tổ đội</button><button class="tab">Theo nhân viên</button>
+    <button class="tab">Theo doanh nghiệp</button><button class="tab on" aria-selected="true">Điểm cộng trừ</button><button class="tab">Lịch gửi báo cáo</button>
+  </div>
+  <div class="period">Kỳ đang xem: 01/11/2026 đến 30/11/2026.</div>
+
+  <dl class="strip" id="strip"></dl>
+
+  <div class="row">
+    <section class="panel" aria-labelledby="h-bal">
+      <div class="ph"><h3 id="h-bal">Cán cân cộng – trừ theo nhóm<span class="cap">phiếu đã duyệt</span></h3></div>
+      <div class="bal" id="bal"></div>
+      <div class="legend"><span><span class="sw" style="background:color-mix(in srgb,var(--down) 55%,transparent)"></span>Điểm trừ</span><span><span class="sw" style="background:color-mix(in srgb,var(--up) 55%,transparent)"></span>Điểm cộng</span></div>
+    </section>
+    <section class="panel rank" aria-labelledby="h-rank">
+      <div class="ph"><h3 id="h-rank">Điểm cộng trừ đổi hạng</h3><span class="muted" id="rank-cap"></span></div>
+      <ul id="rank"></ul>
+      <p class="muted" style="margin:8px 0 0">Hạng theo KPI thuần → hạng sau cộng trừ (hạng sau cộng trừ chính là hạng ở “Nhân viên dẫn đầu”).</p>
+    </section>
+  </div>
+
+  <div class="row">
+    <section class="panel" aria-labelledby="h-err">
+      <div class="ph"><h3 id="h-err">Lỗi trên 100 tờ khai<span class="cap">tờ khai bị sửa, huỷ, hoàn thuế</span></h3>
+        <div class="seg" role="group" aria-label="Xem lỗi theo"><button id="by-staff" class="on" aria-pressed="true">Nhân viên</button><button id="by-team" aria-pressed="false">Tổ đội</button></div></div>
+      <div class="scroll"><table id="err"></table></div>
+      <p class="muted" style="margin:8px 0 0">Tô vàng: cao hơn gấp đôi mức chung. Bấm một nhân viên để mở chi tiết người đó.</p>
+    </section>
+    <section class="panel co" aria-labelledby="h-co">
+      <div class="ph"><h3 id="h-co">Doanh nghiệp phải sửa, huỷ do lỗi khách</h3></div>
+      <ul id="co"></ul>
+      <p class="muted" style="margin:8px 0 0">Bấm tên để xem tờ khai của doanh nghiệp trong kỳ.</p>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="h-mx" style="margin-bottom:16px">
+    <div class="ph"><h3 id="h-mx">Nhân viên × nhóm phiếu<span class="cap">điểm ròng đã duyệt, đậm nhạt theo độ lớn</span></h3></div>
+    <div class="scroll"><table class="mx" id="mx"></table></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-list">
+    <div class="ph"><h3 id="h-list">Danh sách phiếu</h3></div>
+    <p class="list-note">Giữ nguyên như hiện nay: ô tìm kiếm, lọc trạng thái, lọc tổ, bảng phiếu sắp xếp được (Ngày, Nhân viên, Tổ đội, Lý do, Điểm, Trạng thái, Người duyệt).</p>
+  </section>
+</div>
+
+<script>
+const GROUPS = {
+  support_fixed: ['support', 'Hỗ trợ thông quan'], support_dynamic: ['support', 'Hỗ trợ thông quan'],
+  license_support: ['license_support', 'Hỗ trợ giấy phép'], support_misc: ['support_misc', 'Hỗ trợ khác'],
+  co_correction: ['correction', 'Sửa tờ khai'], correction_staff: ['correction', 'Sửa tờ khai'], correction_customer: ['correction', 'Sửa tờ khai'],
+  cancel_staff: ['cancel', 'Huỷ tờ khai'], cancel_customer: ['cancel', 'Huỷ tờ khai'],
+  tax_refund_staff: ['tax', 'Hoàn thuế'], tax_refund_customer: ['tax', 'Hoàn thuế'], teamwork: ['teamwork', 'Tinh thần hoạt động nhóm'],
+};
+const CAT_LABEL = {
+  support_fixed: 'Hỗ trợ thông quan (luồng xanh)', support_dynamic: 'Hỗ trợ thông quan (luồng vàng/đỏ)', license_support: 'Hỗ trợ xin giấy phép',
+  support_misc: 'Hỗ trợ khác', correction_staff: 'Sửa tờ khai do lỗi nhân viên', correction_customer: 'Sửa tờ khai do lỗi khách hàng',
+  cancel_staff: 'Huỷ tờ khai do lỗi nhân viên', cancel_customer: 'Huỷ tờ khai do lỗi khách hàng', tax_refund_staff: 'Hoàn thuế do lỗi nhân viên',
+  tax_refund_customer: 'Hoàn thuế theo yêu cầu khách hàng', teamwork: 'Tinh thần hoạt động nhóm',
+};
+const FAULT = { cancel_staff: 'staff', correction_staff: 'staff', tax_refund_staff: 'staff', cancel_customer: 'customer', correction_customer: 'customer', tax_refund_customer: 'customer' };
+
+// Nhân viên thật kỳ 11/2026: tên, tổ, tờ khai, KPI thuần (KPI thật − điểm phiếu thật).
+const STAFF = [
+  ['Vũ Đức Thắng', 'Tổ 3', 52, 187.9], ['Nguyễn Thị Hương', 'Tổ 1', 73, 148], ['Lê Thị Mai', 'Tổ 2', 72, 119],
+  ['Đỗ Thị Lan', 'Tổ 3', 30, 113.3], ['Trần Văn Minh', 'Tổ 1', 71, 82.8], ['Phạm Quốc Bảo', 'Tổ 2', 39, 74.8],
+  ['Đặng Thu Hà', 'Tổ 1', 8, 27.5], ['Nguyễn Xuân Hòa', 'Tổ 2', 1, 0.5],
+].map(([name, team, decls, pure]) => ({ name, team, decls, pure }));
+
+// Phiếu minh họa: [nhân viên, loại, số lượng, điểm, trạng thái, MST, doanh nghiệp]
+const A = 'approved';
+const SLIPS = [
+  ['Vũ Đức Thắng', 'support_fixed', 20, 1, A], ['Vũ Đức Thắng', 'license_support', 2, 3, A], ['Vũ Đức Thắng', 'correction_staff', 1, -1.5, A, '0101234567', 'Công ty TNHH Ánh Dương'], ['Vũ Đức Thắng', 'teamwork', 1, 5, A],
+  ['Nguyễn Thị Hương', 'support_dynamic', 8, 2, A], ['Nguyễn Thị Hương', 'cancel_customer', 2, 3, A, '0101234567', 'Công ty TNHH Ánh Dương'], ['Nguyễn Thị Hương', 'correction_staff', 2, -3, A], ['Nguyễn Thị Hương', 'support_misc', 1, 1, 'pending'],
+  ['Lê Thị Mai', 'support_misc', 1, 1, A], ['Lê Thị Mai', 'correction_customer', 1, 1.5, A, '0309876543', 'Công ty CP Vận tải Biển Đông'], ['Lê Thị Mai', 'tax_refund_customer', 1, 2, A, '0309876543', 'Công ty CP Vận tải Biển Đông'], ['Lê Thị Mai', 'support_misc', 1, 1, 'pending'],
+  ['Đỗ Thị Lan', 'support_misc', 5, 5, A], ['Đỗ Thị Lan', 'cancel_staff', 2, -3, A], ['Đỗ Thị Lan', 'teamwork', 1, 10, A], ['Đỗ Thị Lan', 'support_misc', 1, 0.5, 'pending'],
+  ['Trần Văn Minh', 'support_fixed', 30, 1.5, A], ['Trần Văn Minh', 'correction_customer', 3, 4.5, A, '0101234567', 'Công ty TNHH Ánh Dương'], ['Trần Văn Minh', 'cancel_staff', 1, -1.5, A], ['Trần Văn Minh', 'correction_customer', 1, 1.5, A],
+  ['Phạm Quốc Bảo', 'support_misc', 2, 2, A], ['Phạm Quốc Bảo', 'correction_staff', 1, -1.5, A, '0108899001', 'CÔNG TY TNHH ICH CUBE VIỆT NAM'], ['Phạm Quốc Bảo', 'tax_refund_staff', 1, -2, A], ['Phạm Quốc Bảo', 'support_misc', 1, -1.5, 'rejected'],
+  ['Đặng Thu Hà', 'license_support', 1, 1.5, A], ['Đặng Thu Hà', 'correction_customer', 1, 1.5, A, '0312345678', 'Công ty TNHH Minh Phát'],
+].map(([staffName, category, quantity, totalPoints, status, taxCode = '', companyName = '']) => ({
+  staffName, category, quantity, totalPoints, status, taxCode, companyName,
+  teamName: STAFF.find((s) => s.name === staffName)?.team || '',
+}));
+const SUMMARY_KPI = 787;
+const PREVIOUS = { positive: 30, negative: 9, approvedCount: 19 };
+
+const fmt1 = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+const fmtInt = new Intl.NumberFormat('vi-VN');
+const r2 = (v) => Math.round(v * 100) / 100;
+const signed = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt1.format(Math.abs(v));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const approved = SLIPS.filter((s) => s.status === 'approved');
+
+// R1
+(function strip() {
+  const pos = r2(approved.filter((s) => s.totalPoints > 0).reduce((a, s) => a + s.totalPoints, 0));
+  const neg = r2(Math.abs(approved.filter((s) => s.totalPoints < 0).reduce((a, s) => a + s.totalPoints, 0)));
+  const net = r2(pos - neg);
+  const pending = SLIPS.filter((s) => s.status === 'pending').length;
+  const rejected = SLIPS.filter((s) => s.status === 'rejected').length;
+  const rate = approved.length + rejected ? Math.round((rejected / (approved.length + rejected)) * 1000) / 10 : null;
+  const d = (v, inverse) => `<span class="${(inverse ? -v : v) >= 0 ? 'up' : 'down'}">${signed(v)}</span> so với kỳ trước`;
+  const cells = [
+    ['Điểm cộng', '+' + fmt1.format(pos), d(r2(pos - PREVIOUS.positive))],
+    ['Điểm trừ', '−' + fmt1.format(neg), d(r2(neg - PREVIOUS.negative), true)],
+    ['Điểm ròng', signed(net), `${fmt1.format(Math.round((net / SUMMARY_KPI) * 1000) / 10)}% tổng điểm KPI`],
+    ['Phiếu đã duyệt', fmtInt.format(approved.length), `${pending} chờ duyệt, ${rejected} từ chối, <a href="#">Duyệt phiếu</a>`],
+    ['Tỉ lệ từ chối', rate === null ? '—' : fmt1.format(rate) + '%', 'trên phiếu đã xử lý'],
+  ];
+  document.getElementById('strip').innerHTML = cells.map(([l, v, s]) => `<div><dt>${l}</dt><dd class="v">${v}</dd><dd class="s">${s}</dd></div>`).join('');
+})();
+
+// R2
+(function balance() {
+  const map = new Map();
+  for (const s of approved) {
+    const [key, label] = GROUPS[s.category];
+    const g = map.get(key) || { key, label, positive: 0, negative: 0, count: 0, cats: new Map() };
+    if (s.totalPoints > 0) g.positive += s.totalPoints; else g.negative += Math.abs(s.totalPoints);
+    g.count += 1;
+    const c = g.cats.get(s.category) || { points: 0, count: 0 }; c.points += s.totalPoints; c.count += 1; g.cats.set(s.category, c);
+    map.set(key, g);
+  }
+  const groups = [...map.values()].map((g) => ({ ...g, net: r2(g.positive - g.negative) })).sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
+  const max = Math.max(...groups.map((g) => Math.max(g.positive, g.negative)), 1);
+  document.getElementById('bal').innerHTML = groups.map((g) => {
+    const tip = [...g.cats.entries()].map(([k, c]) => `${CAT_LABEL[k]}: ${signed(r2(c.points))} (${c.count} phiếu)`).join('\n');
+    const name = `${g.label}: cộng ${fmt1.format(g.positive)}, trừ ${fmt1.format(g.negative)}, ròng ${signed(g.net)}, ${g.count} phiếu`;
+    return `<div class="lab" title="${esc(tip)}">${esc(g.label)}</div>
+      <div class="neg" aria-hidden="true">${g.negative ? `<div class="bar n" style="width:${(g.negative / max) * 100}%"></div>` : ''}</div>
+      <div class="pos" aria-hidden="true">${g.positive ? `<div class="bar p" style="width:${(g.positive / max) * 100}%"></div>` : ''}</div>
+      <div class="net" role="img" aria-label="${esc(name)}" title="${esc(tip)}">${signed(g.net)} <span class="muted">(${g.count})</span></div>`;
+  }).join('');
+})();
+
+// R5
+(function ranks() {
+  const adjOf = (name) => r2(approved.filter((s) => s.staffName === name).reduce((a, s) => a + s.totalPoints, 0));
+  const rows = STAFF.map((s) => ({ ...s, adj: adjOf(s.name), after: r2(s.pure + adjOf(s.name)) }));
+  const rankBy = (key) => {
+    const sorted = [...rows].sort((a, b) => b[key] - a[key] || a.name.localeCompare(b.name, 'vi'));
+    return new Map(sorted.map((r, i) => [r.name, i + 1]));
+  };
+  const pureRank = rankBy('pure'); const afterRank = rankBy('after');
+  const shifts = rows.map((r) => ({ ...r, from: pureRank.get(r.name), to: afterRank.get(r.name) }))
+    .filter((r) => r.from !== r.to)
+    .sort((a, b) => Math.abs(b.from - b.to) - Math.abs(a.from - a.to) || Math.abs(b.adj) - Math.abs(a.adj));
+  document.getElementById('rank-cap').textContent = `${shifts.length} người đổi hạng`;
+  document.getElementById('rank').innerHTML = shifts.map((r) => {
+    const up = r.to < r.from;
+    return `<li><span class="nm">${esc(r.name)}</span><span class="mv">hạng ${r.from} → ${r.to}</span>
+      <span class="${up ? 'up' : 'down'}" aria-label="${up ? 'lên' : 'xuống'} ${Math.abs(r.from - r.to)} hạng">${up ? '▲' : '▼'}${Math.abs(r.from - r.to)}</span>
+      <span class="pt">${signed(r.adj)}</span></li>`;
+  }).join('') || '<li class="muted">Điểm cộng trừ không làm đổi hạng ai trong kỳ</li>';
+})();
+
+// R3
+function errorRows(by) {
+  const units = by === 'staff' ? STAFF.map((s) => ({ name: s.name, decls: s.decls, match: (x) => x.staffName === s.name }))
+    : [...new Set(STAFF.map((s) => s.team))].map((team) => ({ name: team, decls: STAFF.filter((s) => s.team === team).reduce((a, s) => a + s.decls, 0), match: (x) => x.teamName === team }));
+  const count = (pred, kind) => approved.filter((x) => pred(x) && FAULT[x.category] === kind).reduce((a, x) => a + x.quantity, 0);
+  const rate = (e, d) => (d ? Math.round((e / d) * 1000) / 10 : null);
+  const rows = units.filter((u) => u.decls > 0).map((u) => {
+    const se = count(u.match, 'staff'); const ce = count(u.match, 'customer');
+    return { name: u.name, decls: u.decls, se, sr: rate(se, u.decls), ce, cr: rate(ce, u.decls) };
+  }).sort((a, b) => (b.sr ?? 0) - (a.sr ?? 0) || b.decls - a.decls);
+  const td = rows.reduce((a, r) => a + r.decls, 0); const tse = rows.reduce((a, r) => a + r.se, 0); const tce = rows.reduce((a, r) => a + r.ce, 0);
+  return { rows, total: { decls: td, se: tse, sr: rate(tse, td), ce: tce, cr: rate(tce, td) } };
+}
+function renderErrors(by) {
+  const { rows, total } = errorRows(by);
+  const cell = (v, t) => (v === null ? '—' : (v > 0 && v > 2 * t ? `<span class="warn">${fmt1.format(v)}</span>` : fmt1.format(v)));
+  document.getElementById('err').innerHTML = `<thead><tr><th>${by === 'staff' ? 'Nhân viên' : 'Tổ đội'}</th><th class="n">Tờ khai</th><th class="n">Lỗi nhân viên</th><th class="n">Lỗi NV / 100</th><th class="n">Lỗi khách hàng</th><th class="n">Lỗi KH / 100</th></tr></thead>
+  <tbody>${rows.map((r) => `<tr class="${by === 'staff' ? 'click' : ''}"><td>${esc(r.name)}</td><td class="n">${fmtInt.format(r.decls)}</td><td class="n">${r.se}</td><td class="n">${cell(r.sr, total.sr)}</td><td class="n">${r.ce}</td><td class="n">${cell(r.cr, total.cr)}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td>Mức chung</td><td class="n">${fmtInt.format(total.decls)}</td><td class="n">${total.se}</td><td class="n">${fmt1.format(total.sr)}</td><td class="n">${total.ce}</td><td class="n">${fmt1.format(total.cr)}</td></tr></tfoot>`;
+  for (const [id, on] of [['by-staff', by === 'staff'], ['by-team', by === 'team']]) {
+    const b = document.getElementById(id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+  }
+}
+renderErrors('staff');
+document.getElementById('by-staff').onclick = () => renderErrors('staff');
+document.getElementById('by-team').onclick = () => renderErrors('team');
+
+// R6
+(function companies() {
+  const map = new Map();
+  for (const s of approved.filter((x) => FAULT[x.category] === 'customer')) {
+    const key = s.taxCode || s.companyName || '__none__';
+    const c = map.get(key) || { key, name: s.companyName || 'Chưa ghi doanh nghiệp', taxCode: s.taxCode, errors: 0, count: 0, points: 0 };
+    c.errors += s.quantity; c.count += 1; c.points = r2(c.points + s.totalPoints); map.set(key, c);
+  }
+  const list = [...map.values()].sort((a, b) => (a.key === '__none__') - (b.key === '__none__') || b.errors - a.errors);
+  document.getElementById('co').innerHTML = list.map((c) => `<li><div class="nm">${c.key === '__none__' ? `<span>${esc(c.name)}</span>` : `<a href="#" title="${esc(c.name)}">${esc(c.name)}</a>`}<span class="muted" style="display:block">${c.taxCode ? 'MST ' + esc(c.taxCode) + ', ' : ''}${c.count} phiếu, ${signed(c.points)} điểm</span></div><div class="val">${c.errors} tờ khai</div></li>`).join('')
+    || '<li class="muted">Không có phiếu do lỗi khách hàng trong kỳ</li>';
+})();
+
+// R4
+(function matrix() {
+  const groupOrder = []; const rows = new Map();
+  for (const s of approved) {
+    const [key, label] = GROUPS[s.category];
+    if (!groupOrder.find((g) => g.key === key)) groupOrder.push({ key, label });
+    const r = rows.get(s.staffName) || { name: s.staffName, team: s.teamName, cells: {}, total: 0 };
+    const c = r.cells[key] || { points: 0, count: 0 }; c.points = r2(c.points + s.totalPoints); c.count += 1; r.cells[key] = c;
+    r.total = r2(r.total + s.totalPoints); rows.set(s.staffName, r);
+  }
+  const list = [...rows.values()].sort((a, b) => b.total - a.total);
+  const maxAbs = Math.max(...list.flatMap((r) => Object.values(r.cells).map((c) => Math.abs(c.points))), 1);
+  const tint = (p) => { const pct = Math.round(12 + (Math.abs(p) / maxAbs) * 48); return `background:color-mix(in srgb,var(${p >= 0 ? '--up' : '--down'}) ${pct}%,transparent)`; };
+  document.getElementById('mx').innerHTML = `<thead><tr><th>Nhân viên</th>${groupOrder.map((g) => `<th class="n">${esc(g.label)}</th>`).join('')}<th class="n">Cộng</th></tr></thead>
+  <tbody>${list.map((r) => `<tr><td>${esc(r.name)} <span class="muted">${esc(r.team)}</span></td>${groupOrder.map((g) => {
+    const c = r.cells[g.key];
+    return c ? `<td class="c" style="${tint(c.points)}" aria-label="${esc(r.name)} — ${esc(g.label)}: ${signed(c.points)} điểm, ${c.count} phiếu" title="${c.count} phiếu">${signed(c.points)}</td>` : '<td class="c"></td>';
+  }).join('')}<td class="n"><b>${signed(r.total)}</b></td></tr>`).join('')}</tbody>`;
+})();
+
+document.getElementById('theme').onclick = () => {
+  const html = document.documentElement; html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+};
+</script>
+</body>
+</html>

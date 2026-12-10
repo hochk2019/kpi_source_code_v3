@@ -248,6 +248,10 @@ export default function ReportViewer({
   const [adjustmentsSort, setAdjustmentsSort] = useState<AdjustmentsSortState>(() =>
     parseAdjustmentsParams(window.location.search).sort as AdjustmentsSortState,
   );
+  // errBy: chế độ xem bảng "Lỗi trên 100 tờ khai" (spec report-adjustments-stats), mặc định theo nhân viên.
+  const [adjustmentsErrBy, setAdjustmentsErrBy] = useState<"staff" | "team">(() =>
+    parseAdjustmentsParams(window.location.search).errBy === "team" ? "team" : "staff",
+  );
   // Dialog chi tiết nhân viên lấy key từ URL param `staff` (design mục 9):
   // deep-link mở thẳng dialog, đóng dialog gỡ param, Người trước/sau dùng replaceState.
   const [staffDetailPanelKey, setStaffDetailPanelKey] = useState<string | null>(() => {
@@ -363,8 +367,21 @@ export default function ReportViewer({
     nextState: { query: string; status: string; team: string; sort: AdjustmentsSortState },
     { replace = false }: { replace?: boolean } = {},
   ) => {
-    const search = writeAdjustmentsParams(window.location.search, nextState);
+    const search = writeAdjustmentsParams(window.location.search, { ...nextState, errBy: adjustmentsErrBy });
     window.history[replace ? "replaceState" : "pushState"]({}, "", window.location.pathname + search);
+  };
+
+  const handleAdjustmentsErrByChange = (nextErrBy: string) => {
+    const errBy = nextErrBy === "team" ? "team" : "staff";
+    setAdjustmentsErrBy(errBy);
+    const search = writeAdjustmentsParams(window.location.search, {
+      query: adjustmentsQuery,
+      status: adjustmentsStatus,
+      team: adjustmentsTeam,
+      sort: adjustmentsSort,
+      errBy,
+    });
+    window.history.pushState({}, "", window.location.pathname + search);
   };
 
   const handleAdjustmentsQueryChange = (nextQuery) => {
@@ -432,6 +449,7 @@ export default function ReportViewer({
       setAdjustmentsStatus(adjustmentsParams.status);
       setAdjustmentsTeam(adjustmentsParams.team);
       setAdjustmentsSort(adjustmentsParams.sort as AdjustmentsSortState);
+      setAdjustmentsErrBy(adjustmentsParams.errBy === "team" ? "team" : "staff");
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
@@ -544,6 +562,16 @@ export default function ReportViewer({
   const handleSelectStaffFromOverview = (staff) => {
     if (!staff?.key) return;
     openStaffViewWithParams({ query: staff?.name || staff.key, staffKey: staff.key });
+  };
+  // Spec report-adjustments-stats R3.5: bấm tên nhân viên trong bảng lỗi/đổi hạng
+  // của tab Điểm cộng trừ mở dialog người đó trong view "Theo nhân viên" (click-through),
+  // giống hành vi bấm từ bảng xếp hạng ở Tổng quan. Panel chỉ truyền key nên tra tên từ list.
+  const handleSelectStaffFromAdjustments = (staffKey) => {
+    const key = typeof staffKey === "string" ? staffKey.trim() : "";
+    if (!key) return;
+    const rows = Array.isArray(report.staff.list) ? report.staff.list : [];
+    const staff = rows.find((row) => row?.key === key);
+    openStaffViewWithParams({ query: staff?.name || key, staffKey: key });
   };
 
   const handleSelectTeamFromOverview = (team) => {
@@ -1146,6 +1174,15 @@ export default function ReportViewer({
             reportRange={report.range}
             formatInt={formatInt}
             formatDecimal={formatDecimal}
+            staffList={report.staff.list}
+            teamList={report.teams.list}
+            summaryKpi={report.summary?.kpi || 0}
+            previousAdjustments={(report as unknown as Record<string, unknown>)?.previous
+              ? ((report as unknown as { previous?: { adjustments?: unknown } }).previous?.adjustments ?? null)
+              : null}
+            errBy={adjustmentsErrBy}
+            onErrByChange={handleAdjustmentsErrByChange}
+            onSelectStaff={handleSelectStaffFromAdjustments}
           />
         </div>
       ) : null}

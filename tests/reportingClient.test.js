@@ -966,6 +966,7 @@ describe("report-page-upgrade A5: trường mới của máy chủ không đư�
     summary: { decls: 347, kpi: 731 },
     teams: [{ key: "t1", name: "Tổ 1", kpi: 214, decls: 98 }],
     staff: [{ key: "ha", name: "Hà", kpi: 90, decls: 30, rank: 1 }],
+    adjustments: { positive: 17, negative: 4.5, net: 12.5, approvedCount: 9, pendingCount: 0, rejectedCount: 0 },
   };
   const serverItem = {
     key: "ha",

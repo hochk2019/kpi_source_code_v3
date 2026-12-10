@@ -51,6 +51,46 @@ describe("buildPreviousSummary — design 3.4", () => {
   it("dòng 4: kỳ trống trả null", () => {
     expect(buildPreviousSummary(T, { roster: M, from: "", to: "" })).toBeNull();
   });
+
+  it("dòng 4b: adjustments của kỳ trước chỉ gồm phiếu trong kỳ đó (spec report-adjustments-stats A1)", () => {
+    const slip = (month, status, totalPoints) => ({
+      id: `${month}-${status}-${totalPoints}`,
+      month,
+      status,
+      totalPoints,
+      quantity: 1,
+      category: "support_misc",
+      staffName: "Đặng Thu Hà",
+    });
+    const adjustments = [
+      slip("2026-11", "approved", 3),
+      slip("2026-11", "approved", -1),
+      slip("2026-11", "pending", 1),
+      slip("2026-12", "approved", 9),
+      slip("2026-10", "approved", 7),
+    ];
+    const prev = buildPreviousSummary(T, { roster: M, from: "2026-12-01", to: "2026-12-31", adjustments });
+    expect(prev.adjustments).toEqual({
+      positive: 3,
+      negative: 1,
+      net: 2,
+      approvedCount: 2,
+      pendingCount: 1,
+      rejectedCount: 0,
+    });
+  });
+
+  it("dòng 4c: không có phiếu nào thì adjustments vẫn có đủ số 0", () => {
+    const prev = buildPreviousSummary(T, { roster: M, from: "2026-12-01", to: "2026-12-31" });
+    expect(prev.adjustments).toEqual({
+      positive: 0,
+      negative: 0,
+      net: 0,
+      approvedCount: 0,
+      pendingCount: 0,
+      rejectedCount: 0,
+    });
+  });
 });
 
 describe("stripDetailRows / pickDetailRows — design 3.4", () => {

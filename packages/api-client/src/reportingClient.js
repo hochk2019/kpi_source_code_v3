@@ -207,11 +207,23 @@ function toPrevious(input) {
 
   const summary = isRecord(input.summary) ? input.summary : {};
 
+  const adjustments = isRecord(input.adjustments)
+    ? {
+        positive: Number(input.adjustments.positive || 0),
+        negative: Number(input.adjustments.negative || 0),
+        net: Number(input.adjustments.net || 0),
+        approvedCount: Number(input.adjustments.approvedCount || 0),
+        pendingCount: Number(input.adjustments.pendingCount || 0),
+        rejectedCount: Number(input.adjustments.rejectedCount || 0),
+      }
+    : null;
+
   return {
     range: toRange(input.range),
     summary: { decls: Number(summary.decls || 0), kpi: Number(summary.kpi || 0) },
     teams: toRankedEntries(input.teams, false),
     staff: toRankedEntries(input.staff, true),
+    adjustments,
   };
 }
 

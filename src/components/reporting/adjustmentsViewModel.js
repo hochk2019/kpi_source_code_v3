@@ -265,6 +265,7 @@ export function parseAdjustmentsParams(search) {
     status: parseStatusParam(params.get("status")),
     team: text(params.get("team")) || "all",
     sort: parseSortParam(params.get("sort")),
+    errBy: text(params.get("errBy")) === "team" ? "team" : "staff",
   };
 }
 
@@ -276,5 +277,6 @@ export function writeAdjustmentsParams(search, state = {}) {
   next = writeQueryParam(next, "status", serializeStatus(state.status));
   next = writeQueryParam(next, "team", serializeTextParam(state.team, "all"));
   next = writeQueryParam(next, "sort", serializeSort(sort));
+  next = writeQueryParam(next, "errBy", serializeTextParam(state.errBy, "staff"));
   return next;
 }

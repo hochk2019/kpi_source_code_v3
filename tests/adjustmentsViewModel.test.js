@@ -172,16 +172,22 @@ describe("adjustmentsViewModel — URL params", () => {
       status: "pending",
       team: "Tổ 1",
       sort: { key: "points", direction: "asc" },
+      errBy: "staff",
     });
   });
 
   it("param sai hoặc thiếu rơi về mặc định an toàn", () => {
-    expect(parseAdjustmentsParams("?q=&status=unknown&team=&sort=unknown:up")).toEqual({
+    expect(parseAdjustmentsParams("?q=&status=unknown&team=&sort=unknown:up&errBy=bad")).toEqual({
       query: "",
       status: "all",
       team: "all",
       sort: { key: "dateRaw", direction: "desc" },
+      errBy: "staff",
     });
+  });
+
+  it("đọc errBy=team từ query string (spec report-adjustments-stats)", () => {
+    expect(parseAdjustmentsParams("?errBy=team").errBy).toBe("team");
   });
 
   it("ghi params giữ các param khác và xoá giá trị mặc định để URL sạch", () => {

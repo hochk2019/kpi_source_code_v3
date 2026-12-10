@@ -102,7 +102,31 @@ export function buildPreviousSummary(rowsInput, options = {}) {
     summary: { decls: Number(report?.summary?.decls) || 0, kpi: Number(report?.summary?.kpi) || 0 },
     teams,
     staff,
+    adjustments: sumAdjustmentsInWindow(options.adjustments, window),
   };
+}
+
+/** Tổng phiếu trong một khoảng ngày, lọc theo tháng YYYY-MM giống buildReportData (A1 spec report-adjustments-stats). */
+function sumAdjustmentsInWindow(adjustmentsInput, window) {
+  const result = { positive: 0, negative: 0, net: 0, approvedCount: 0, pendingCount: 0, rejectedCount: 0 };
+  const startMonth = typeof window?.from === 'string' ? window.from.slice(0, 7) : '';
+  const endMonth = typeof window?.to === 'string' ? window.to.slice(0, 7) : '';
+  for (const adj of toList(adjustmentsInput).filter(isRecord)) {
+    const month = typeof adj.month === 'string' ? adj.month.slice(0, 7) : '';
+    if (!month || (startMonth && month < startMonth) || (endMonth && month > endMonth)) continue;
+    if (adj.status === 'pending') result.pendingCount += 1;
+    else if (adj.status === 'rejected') result.rejectedCount += 1;
+    else if (adj.status === 'approved') {
+      result.approvedCount += 1;
+      const points = Number(adj.totalPoints) || 0;
+      if (points > 0) result.positive += points;
+      else if (points < 0) result.negative += Math.abs(points);
+    }
+  }
+  result.positive = Math.round(result.positive * 100) / 100;
+  result.negative = Math.round(result.negative * 100) / 100;
+  result.net = Math.round((result.positive - result.negative) * 100) / 100;
+  return result;
 }
 
 /** Bỏ `rows` của từng nhân viên và từng tổ; giữ mọi thứ khác. */

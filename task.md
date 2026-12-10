@@ -1,4 +1,18 @@
 ## Handoff
+## XONG spec report-adjustments-stats (cng-livg) — tab Diem cong tru theo huong thong ke (10/12/2026)
+- Done: A1 (server previous.adjustments + toPrevious), A2 (ADJUSTMENT_FAULT_BY_CATEGORY + adjustmentsStats.js, 10 dong tinh tay khop ngay), B1-B3 (6 panel moi: strip so, can can nhom, loi/100 to khai, doi hang, doanh nghiep loi khach, ma tran nv x nhom), B4 (ghep view + errBy tren URL + click-through nhan vien). Sua 2 bug that phat hien qua browser: cuon ngang mobile 390 (min-w-0 o PageLayout — layout shell chung) va click-through khong mo dialog (handler moi theo pattern openStaffViewWithParams).
+- Verify: full suite 6842 pass / 0 fail / 1 skip; lint 0 loi (26 warning baseline); typecheck 2 phia sach; C1.1 Diem rong khop tay + khop o Tong quan (+12.5==+12.5); C1.2 12 anh (1440/1024/768/390 x sang/toi/high-contrast) khong cuon ngang, 0 loi console; C1.3 grep gates sach. build:safe + restart API (buoc cuoi C1.4).
+- Risk: thap. Luu y PageLayout min-w-0 la sua o shell chung (chi cho phep co, khong doi trang dang vua); suite + browser khong hoi quy. Du lieu phieu thu gan het "Ho tro khac" -> cac khoi theo loai se thua tren he that cho toi khi phieu duoc chon dung loai (M5, da bao Lan).
+- Decision: da theo 4 quyet dinh Lan duyet (D1 dem theo so luong, D2 chi phieu da duyet, D3 danh sach o cuoi, D4 giu nguyen du lieu sai loai). Chuan hien thi so: dau phay vi-VN theo formatDecimal cua app.
+- Next: dong epic cng-livg sau bao cao. Go-live: khong migration; build:safe + restart API.
+
+## CHO LAN DUYET spec report-adjustments-stats (cng-livg) (10/12/2026)
+- Done: Lan chon y tuong 1,2,3,4,5,7 cho tab Diem cong tru. Viet spec .kiro/specs/report-adjustments-stats/ (requirements, design, tasks, progress) + mockup.html (so lieu minh hoa tren danh sach nhan vien that, da chup 1440 sang/toi + 390).
+- Verify: mockup khong cuon ngang, khong loi console; test table 10 dong tinh tay trong design muc 4.
+- Risk: du lieu phieu thu gan het la "Ho tro khac" -> cac khoi theo loai se thua tren he thong that cho toi khi phieu duoc chon dung loai (M5/D4).
+- Decision: CHO Lan D1 (to khai loi dem theo so luong), D2 (chi phieu da duyet), D3 (danh sach phieu o cuoi), D4 (giu du lieu thu) + duyet bo cuc.
+- Next: Lan duyet -> tao bead con A1..C1 va thuc thi theo thu tu tasks.md.
+
 ## XONG EPIC report-page-upgrade (cng-uewx DONG) + xu huong 12 thang (10/12/2026 ~01h)
 - Done: sua 6 loi F2 Lan duyet — cng-2dlu (goc: enterProps spread className ghi de luoi 2 cot moi lan mo dau ky -> ca 4 hang Tong quan vo luoi), cng-z8u4 + cng-d1z1 (copy link giu dialog nhan vien va to dang mo; team= doc/ghi URL), cng-182o (link phieu cho duyet mang month + status=pending), cng-kuij + cng-79j9 (dedupe detail/schedules o module + cache dong da tai theo doi tuong bao cao) va goc cuoi cua cng-vz4r (/view thu hai do ruleId rong luc bo quy tac chua tai + baseline thua). Them xu huong 12 thang: server tra 12 thang, nut chon 6/12 (nho lua chon, doi tuc thi khong goi server), Excel du 12 thang (sheet "Xu huong 12 thang").
 - Verify: full suite server 2285 + frontend 4238 + rest 293 PASS (0 fail, 1 skip); typecheck 2 phia sach; lint 0 loi (26 warning co san); API accept 14/14 (median 241ms, wire 34.7KB); F2 luot toan bo 11/14 — FAIL con lai deu da co bead: buoc 1 (cng-2nc6, chi con tab To doi 390px), 10 (cng-nmdd), 14 (cng-3oxr).

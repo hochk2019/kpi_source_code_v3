@@ -122,7 +122,9 @@ describe("ReportViewer", () => {
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Điểm cộng trừ" }), { button: 0 });
     const adjustmentsTable = await screen.findByRole("table", { name: "Bảng điểm cộng trừ" });
     expect(within(adjustmentsTable).getByText("Hỗ trợ thông quan")).toBeTruthy();
-    expect(screen.getByTestId("adjustments-strip-approved-count")).toHaveTextContent("1");
+    // Dải số thống kê mới (spec report-adjustments-stats): ô "Phiếu đã duyệt" đếm 1 phiếu approved.
+    const approvedCell = screen.getByText("Phiếu đã duyệt").closest("div");
+    expect(within(approvedCell).getByText("1")).toBeTruthy();
   });
 
   it('nhãn bộ đang áp dụng trong ô chọn quy tắc kết thúc bằng (theo ngày tờ khai)', async () => {

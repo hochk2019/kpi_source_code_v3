@@ -5,7 +5,6 @@ import {
   ADJUSTMENT_STATUS_OPTIONS,
   DEFAULT_ADJUSTMENTS_SORT,
   buildAdjustmentRows,
-  buildAdjustmentStrip,
   filterAdjustmentRows,
 } from "@/components/reporting/adjustmentsViewModel.js";
 import { sortRows } from "@/components/reporting/sortRows.js";
@@ -14,6 +13,21 @@ import {
   formatDecimal as fallbackFormatDecimal,
   formatInt as fallbackFormatInt,
 } from "@/components/reporting/reportingDetailUtils.js";
+import { AdjustmentKeyNumbers } from "@/components/reporting/adjustments/AdjustmentKeyNumbers.jsx";
+import { GroupBalancePanel } from "@/components/reporting/adjustments/GroupBalancePanel.jsx";
+import { RankShiftPanel } from "@/components/reporting/adjustments/RankShiftPanel.jsx";
+import { ErrorRatePanel } from "@/components/reporting/adjustments/ErrorRatePanel.jsx";
+import { FaultCompaniesPanel } from "@/components/reporting/adjustments/FaultCompaniesPanel.jsx";
+import { StaffGroupMatrix } from "@/components/reporting/adjustments/StaffGroupMatrix.jsx";
+import {
+  buildAdjustmentKeyNumbers,
+  buildErrorRates,
+  buildFaultCompanies,
+  buildGroupBalance,
+  buildRankShifts,
+  buildStaffGroupMatrix,
+  filterAdjustmentsInRange,
+} from "@/components/reporting/adjustments/adjustmentsStats.js";
 
 const STATUS_META = {
   pending: {
@@ -83,44 +97,6 @@ function formatSignedPoints(value, formatDecimal) {
   return `−${formatDecimal(Math.abs(points))}`;
 }
 
-function StripCell({ label, value, testId }) {
-  return (
-    <div className="min-w-[140px] flex-1 px-4 py-2.5" data-testid={testId}>
-      <span className="block text-xs text-[color:var(--ds-text-muted)]">{label}</span>
-      <span className="block text-2xl font-semibold leading-[1.2] tabular-nums text-[color:var(--ds-text-primary)]">
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function AdjustmentStrip({ strip, formatInt, formatDecimal }) {
-  return (
-    <div className="flex flex-wrap divide-y divide-[color:var(--ds-border-subtle)] rounded-[var(--ds-radius-lg,10px)] border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] sm:divide-y-0 sm:divide-x">
-      <StripCell
-        label="Tổng cộng"
-        value={strip.totalPositive > 0 ? `+${formatDecimal(strip.totalPositive)}` : formatDecimal(0)}
-        testId="adjustments-strip-total-positive"
-      />
-      <StripCell
-        label="Tổng trừ"
-        value={strip.totalNegative > 0 ? `−${formatDecimal(strip.totalNegative)}` : formatDecimal(0)}
-        testId="adjustments-strip-total-negative"
-      />
-      <StripCell
-        label="Đã duyệt"
-        value={formatInt(strip.approvedCount)}
-        testId="adjustments-strip-approved-count"
-      />
-      <StripCell
-        label="Chờ duyệt"
-        value={formatInt(strip.pendingCount)}
-        testId="adjustments-strip-pending-count"
-      />
-    </div>
-  );
-}
-
 function buildTeamOptions(rows) {
   return Array.from(new Set(rows.map((row) => row.teamName).filter(Boolean)))
     .sort((left, right) => left.localeCompare(right, "vi"));
@@ -140,12 +116,38 @@ export function ReportAdjustmentsView({
   reportRange = null,
   formatInt = fallbackFormatInt,
   formatDecimal = fallbackFormatDecimal,
+  staffList = [],
+  teamList = [],
+  summaryKpi = 0,
+  previousAdjustments = null,
+  errBy = "staff",
+  onErrByChange,
+  onSelectStaff,
 }) {
   const rows = useMemo(
     () => buildAdjustmentRows(adjustmentsReport?.list),
     [adjustmentsReport],
   );
-  const strip = useMemo(() => buildAdjustmentStrip(rows), [rows]);
+  // Thống kê theo spec report-adjustments-stats: chỉ phiếu trong kỳ (lọc theo tháng của phiếu),
+  // chỉ phiếu đã duyệt đi vào số liệu; mọi hàm tính nằm trong adjustmentsStats.js.
+  const rangeList = useMemo(
+    () => filterAdjustmentsInRange(adjustmentsReport?.list, reportRange),
+    [adjustmentsReport, reportRange],
+  );
+  const keyNumbers = useMemo(
+    () => buildAdjustmentKeyNumbers({ list: rangeList, summaryKpi, previous: previousAdjustments }),
+    [rangeList, summaryKpi, previousAdjustments],
+  );
+  const groupBalance = useMemo(() => buildGroupBalance(rangeList), [rangeList]);
+  const staffErrorRates = useMemo(() => buildErrorRates({ list: rangeList, rows: staffList, by: "staff" }), [rangeList, staffList]);
+  const teamErrorRates = useMemo(() => buildErrorRates({ list: rangeList, rows: teamList, by: "team" }), [rangeList, teamList]);
+  const staffMatrix = useMemo(() => buildStaffGroupMatrix(rangeList), [rangeList]);
+  const rankShifts = useMemo(() => buildRankShifts(staffList), [staffList]);
+  const faultCompanies = useMemo(() => buildFaultCompanies(rangeList), [rangeList]);
+  const pendingHref = useMemo(
+    () => adjustmentsHref({ from: reportRange?.from, to: reportRange?.to, status: "pending" }),
+    [reportRange],
+  );
   const filteredRows = useMemo(
     () => filterAdjustmentRows(rows, { query, status, team }),
     [rows, query, status, team],
@@ -174,7 +176,25 @@ export function ReportAdjustmentsView({
 
   return (
     <div className="space-y-3">
-      <AdjustmentStrip strip={strip} formatInt={formatInt} formatDecimal={formatDecimal} />
+      <AdjustmentKeyNumbers numbers={keyNumbers} pendingHref={pendingHref} formatDecimal={formatDecimal} formatInt={formatInt} />
+
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <GroupBalancePanel groups={groupBalance} formatDecimal={formatDecimal} />
+        <RankShiftPanel shifts={rankShifts} onSelectStaff={onSelectStaff} />
+      </div>
+
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <ErrorRatePanel
+          staffRates={staffErrorRates}
+          teamRates={teamErrorRates}
+          by={errBy}
+          onByChange={onErrByChange}
+          onSelectStaff={onSelectStaff}
+        />
+        <FaultCompaniesPanel companies={faultCompanies} from={reportRange?.from} to={reportRange?.to} />
+      </div>
+
+      <StaffGroupMatrix matrix={staffMatrix} formatDecimal={formatDecimal} />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">

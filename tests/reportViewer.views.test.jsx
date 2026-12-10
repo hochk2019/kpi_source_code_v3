@@ -173,7 +173,9 @@ describe("ReportViewer — 5 view theo URL", () => {
     const onNavigate = vi.fn();
     renderWithUrl("&view=adjustments", { onNavigate });
     expect(screen.getByRole("table", { name: "Bảng điểm cộng trừ" })).toBeTruthy();
-    expect(screen.getByTestId("adjustments-strip-total-positive")).toBeTruthy();
+    // Dải số thống kê mới (spec report-adjustments-stats) thay strip testid cũ.
+    expect(screen.getByText("Điểm cộng")).toBeTruthy();
+    expect(screen.getByText("Điểm ròng")).toBeTruthy();
 
     // Design 5.10: link la the <a> thuong, ky bao cao trong mot thang nen href mang month.
     const link = screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ });
@@ -734,5 +736,47 @@ describe("ReportViewer — task 2.9a URL của view Điểm cộng trừ", () =>
     expect(params.get("sort")).toBeNull();
     const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
     expect(within(table).getByRole("columnheader", { name: /Ngày/ })).toHaveAttribute("aria-sort", "descending");
+  });
+});
+
+describe("ReportViewer — click-through tu tab Diem cong tru (spec report-adjustments-stats R3)", () => {
+  const saved = {};
+  beforeEach(() => {
+    window.history.replaceState({}, "", "/");
+    saved.staffList = mockReport.staff.list;
+    saved.staffByKey = mockReport.staff.byKey;
+    saved.adjList = mockReport.adjustments.list;
+    mockReport.staff.list = [
+      { key: "pham quoc bao", name: "Phạm Quốc Bảo", team: "Tổ 2", stats: { decls: 39 }, adjustmentMetrics: { totalPoints: 0 } },
+    ];
+    mockReport.staff.byKey = new Map(mockReport.staff.list.map((row) => [row.key, row]));
+    mockReport.adjustments.list = [
+      {
+        id: "slip-ct-1",
+        category: "correction_staff",
+        month: "2026-11",
+        status: "approved",
+        staffName: "Phạm Quốc Bảo",
+        teamName: "Tổ 2",
+        totalPoints: -1.5,
+        quantity: 1,
+      },
+    ];
+  });
+  afterEach(() => {
+    mockReport.staff.list = saved.staffList;
+    mockReport.staff.byKey = saved.staffByKey;
+    mockReport.adjustments.list = saved.adjList;
+  });
+
+  it("bam ten nhan vien trong bang loi -> chuyen sang view Theo nhan vien voi dialog mo (click-through)", () => {
+    renderWithUrl("&view=adjustments");
+    const errorPanel = screen.getByText("Lỗi trên 100 tờ khai").closest("section");
+    const staffButton = within(errorPanel).getByRole("button", { name: "Phạm Quốc Bảo" });
+    fireEvent.click(staffButton);
+    // Spec requirements R3.5: mo dialog cua nguoi do trong view "Theo nhan vien".
+    expect(window.location.search).toContain("view=staff");
+    expect(window.location.search).toContain("staff=pham+quoc+bao");
+    expect(getStaffDetailDialog()).toBeTruthy();
   });
 });

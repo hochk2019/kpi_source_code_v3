@@ -82,7 +82,7 @@ export function PageLayout({
               {sidebar}
             </aside>
           ) : null}
-          <main className="page-layout__content flex-1 overflow-y-auto">
+          <main className="page-layout__content flex-1 min-w-0 overflow-y-auto">
             {children}
           </main>
         </div>
@@ -125,7 +125,7 @@ export function PageLayout({
             {sidebar}
           </aside>
         ) : null}
-        <main className="page-layout__content flex-1 overflow-y-auto p-6">
+        <main className="page-layout__content flex-1 min-w-0 overflow-y-auto p-6">
           {children}
         </main>
       </div>

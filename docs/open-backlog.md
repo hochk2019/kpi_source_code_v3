@@ -151,6 +151,7 @@ Rule:
 - explicitly marked deferred or removed in its source document
 
 Current open epics:
+- `cng-livg` (P2, epic, CLOSED 2026-12-10 - xong A1-C1; go-live: khong migration, rebuild + restart API) - Spec `.kiro/specs/report-adjustments-stats/`: tab Diem cong tru cua Bao cao KPI theo huong thong ke (y tuong 1,2,3,4,5,7 Lan chon)
 - `cng-uewx` (P2, epic, CLOSED 2026-12-10 - xong A1-F3; F2 11/14, con lai la bead doc lap; go-live: khong migration, rebuild + restart API) - Spec `.kiro/specs/report-page-upgrade/`: nang cap toan dien trang Bao cao KPI - sua tuong phan tab va tooltip o nen toi / tuong phan cao, link Viec can xu ly toi dung bo loc, xu huong 6 thang dung nghia, o To khai co giay phep, 4 che do bieu do to doi, tab Theo doanh nghiep, Nhan dinh trong ky, bieu do cot khoi luong theo ngay, chi tiet to co thanh chuyen to, popup nhan vien lam lai, tai nhanh (1 lan goi, khong gui lap dong to khai), cac ban xuat Excel/CSV/PDF dong bo voi trang. 21 task A1-F1 + nghiem thu F2-F3. Bao gom cng-vz4r, cng-mtl8, cng-k5xz.
 - `cng-sr1` - Server Dependency Retirement Program
 - `cng-0jr` - Import Area Redesign (spec `.kiro/specs/import-area-redesign` xong muc 1-14; con follow-up `cng-0jr.7`, `cng-0jr.10`, `cng-0jr.11`)
