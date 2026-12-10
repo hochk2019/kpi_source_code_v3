@@ -105,8 +105,17 @@ export async function readSharedSyncValue(
       return (await persistence.kpiRulesReader.readRuleCollection()) || createDefaultKpiRuleCollection();
     case TEAM_ROSTER_STORAGE_KEY:
       return (await persistence.teamsReader.readTeamRoster()) || createEmptyTeamRoster();
-    case AUDIT_LOGS_STORAGE_KEY:
+    case AUDIT_LOGS_STORAGE_KEY: {
+      // cng-3tx: đọc nhật ký audit từ projections; chưa lưu hoặc sai dạng → rỗng.
+      const stored = await persistence.projections.readValue(AUDIT_LOGS_STORAGE_KEY);
+      if (Array.isArray(stored)) {
+        return stored;
+      }
+      if (stored && typeof stored === 'object' && Array.isArray((stored as { entries?: unknown }).entries)) {
+        return (stored as { entries: unknown[] }).entries;
+      }
       return [];
+    }
     case IMPORT_LOGS_STORAGE_KEY:
       return [];
     case HQ_AGENCIES_STORAGE_KEY:
@@ -189,6 +198,18 @@ export async function writeSharedSyncEntry(
         pins: nextPins,
       });
       return { value: nextPins };
+    }
+    case AUDIT_LOGS_STORAGE_KEY: {
+      // cng-3tx: nhật ký audit ghi vào projections; client gửi chuỗi JSON nên phải parse như team roster,
+      // mục không phải bản ghi bị loại (frontend đã giới hạn 200 mục).
+      const parsed = normalizeSharedSyncPayload(value);
+      const nextEntries = Array.isArray(parsed)
+        ? parsed.filter((entry) => Boolean(entry) && typeof entry === 'object' && !Array.isArray(entry))
+        : [];
+      await persistence.projections.writeValue(AUDIT_LOGS_STORAGE_KEY, {
+        entries: nextEntries,
+      });
+      return { value: nextEntries };
     }
     default:
       return undefined;

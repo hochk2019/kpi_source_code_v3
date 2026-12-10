@@ -166,4 +166,103 @@ describe('buildCompactReportExportPayload', () => {
       },
     });
   });
+
+  it('truyền ruleTimeline vào read models khi bộ quy tắc active có nhiều giai đoạn (cng-h328)', () => {
+    const rows = [{ so_tk: 'TK-003', nhan_vien: 'Lan' }];
+    const timeline = [
+      { id: 'period-1', applyFrom: '2026-01-01', applyTo: '2026-01-31' },
+      { id: 'period-2', applyFrom: '2026-02-01', applyTo: '' },
+    ];
+    const activeSet = createRuleSet({ id: 'rule-active', name: 'Rule Active' });
+    const ruleCollection = {
+      version: 2,
+      activeId: 'rule-active',
+      sets: [activeSet],
+      timeline,
+    };
+    const staffItem = {
+      key: 'lan',
+      name: 'Lan',
+      rows,
+      stats: { decls: 1, kpi: 12 },
+      adjustmentSummary: { totalPoints: 0 },
+    };
+
+    buildReportingReadModelsMock.mockReturnValue({
+      summary: {
+        range: { from: '2026-02-01', to: '2026-02-28' },
+        summary: { decls: 1, kpi: 12 },
+      },
+      staff: { items: [staffItem] },
+      teams: { items: [] },
+    });
+
+    buildCompactReportExportPayload(
+      'staff',
+      {
+        source: 'reporting-v4',
+        query: { from: '2026-02-01', to: '2026-02-28' },
+        ruleId: 'rule-active',
+        staffKey: 'lan',
+      },
+      { rows, rules: ruleCollection }
+    );
+
+    expect(buildReportingReadModelsMock).toHaveBeenCalledWith(rows, {
+      roster: { version: 1, teams: [] },
+      rules: activeSet,
+      ruleTimeline: timeline,
+      from: '2026-02-01',
+      to: '2026-02-28',
+      adjustments: [],
+    });
+  });
+
+  it('không truyền ruleTimeline khi xuất theo bộ quy tắc cũ không phải active', () => {
+    const rows = [{ so_tk: 'TK-004', nhan_vien: 'Lan' }];
+    const timeline = [{ id: 'period-1', applyFrom: '2026-01-01', applyTo: '' }];
+    const activeSet = createRuleSet({ id: 'rule-active', name: 'Rule Active' });
+    const oldSet = createRuleSet({ id: 'rule-old', name: 'Rule Old' });
+    const ruleCollection = {
+      version: 2,
+      activeId: 'rule-active',
+      sets: [activeSet, oldSet],
+      timeline,
+    };
+    const staffItem = {
+      key: 'lan',
+      name: 'Lan',
+      rows,
+      stats: { decls: 1, kpi: 12 },
+      adjustmentSummary: { totalPoints: 0 },
+    };
+
+    buildReportingReadModelsMock.mockReturnValue({
+      summary: {
+        range: { from: '2026-02-01', to: '2026-02-28' },
+        summary: { decls: 1, kpi: 12 },
+      },
+      staff: { items: [staffItem] },
+      teams: { items: [] },
+    });
+
+    buildCompactReportExportPayload(
+      'staff',
+      {
+        source: 'reporting-v4',
+        query: { from: '2026-02-01', to: '2026-02-28' },
+        ruleId: 'rule-old',
+        staffKey: 'lan',
+      },
+      { rows, rules: ruleCollection }
+    );
+
+    expect(buildReportingReadModelsMock).toHaveBeenCalledWith(rows, {
+      roster: { version: 1, teams: [] },
+      rules: oldSet,
+      from: '2026-02-01',
+      to: '2026-02-28',
+      adjustments: [],
+    });
+  });
 });

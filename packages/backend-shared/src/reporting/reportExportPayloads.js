@@ -13,9 +13,11 @@ export function buildCompactReportExportPayload(kind, payload = {}, sourceSnapsh
     throw createInputError('Không tìm thấy bộ quy tắc KPI cần xuất.');
   }
 
+  const ruleTimeline = pickActiveRuleTimeline(sourceSnapshot.rules, rules);
   const readModels = buildReportingReadModels(sourceSnapshot.rows, {
     roster: sourceSnapshot.roster,
     rules,
+    ...(ruleTimeline ? { ruleTimeline } : {}),
     from: query.from,
     to: query.to,
     adjustments: sourceSnapshot.adjustments,
@@ -133,6 +135,15 @@ function normalizeSourceSnapshot(input) {
     rules: input?.rules,
     adjustments: Array.isArray(input?.adjustments) ? input.adjustments : [],
   };
+}
+
+// cng-h328: chi dung timeline khi bo quy tac duoc chon la bo active — khop ngu nghia
+// pickRuleInputs cua /view (timeline thuoc ve tien trinh cua bo active, bo cu cham theo mot bo don).
+function pickActiveRuleTimeline(collection, rules) {
+  if (!isRecord(collection) || !Array.isArray(collection.timeline) || !collection.timeline.length) {
+    return undefined;
+  }
+  return normalizeText(rules?.id) === normalizeText(collection.activeId) ? collection.timeline : undefined;
 }
 
 function normalizeQuery(input) {
