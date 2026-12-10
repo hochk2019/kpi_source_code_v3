@@ -1,9 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  ImportAnnouncerProvider,
-  useImportAnnouncer,
-} from '@/components/importWorkspace/ImportLiveRegion';
+import { ImportAnnouncerProvider } from '@/components/importWorkspace/ImportLiveRegion';
+import { useImportAnnouncer } from '@/components/importWorkspace/importAnnouncer';
 
 function Trigger({ message }: { message: string }) {
   const { announce } = useImportAnnouncer();

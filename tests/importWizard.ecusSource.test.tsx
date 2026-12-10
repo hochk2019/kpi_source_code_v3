@@ -1,10 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  EcusSourcePanel,
-  mapEcusStatusToConnection,
-} from '@/components/importWorkspace/importWizard/EcusSourcePanel';
-import type { EcusConnectionState } from '@/components/importWorkspace/importWizard/EcusSourcePanel';
+import { EcusSourcePanel } from '@/components/importWorkspace/importWizard/EcusSourcePanel';
+import { mapEcusStatusToConnection } from '@/components/importWorkspace/importWizard/ecusSourceMapping';
+import type { EcusConnectionState } from '@/components/importWorkspace/importWizard/ecusSourceMapping';
 import { validateEcusParams } from '@/components/importWorkspace/importWizard/importWizardMachine';
 import type { EcusFieldErrors } from '@/components/importWorkspace/importWizard/importWizardMachine';
 import { IMPORT_COPY } from '@/components/importWorkspace/importWorkspaceCopy';

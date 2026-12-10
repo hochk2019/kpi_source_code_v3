@@ -5,7 +5,7 @@ import { axe } from 'vitest-axe';
 import { toHaveNoViolations } from 'vitest-axe/matchers';
 import { ImportReviewStep } from '@/components/importWorkspace/importWizard/ImportReviewStep';
 import { ImportPreviewTable } from '@/components/importWorkspace/importWizard/ImportPreviewTable';
-import { buildIssuesFileName } from '@/components/importWorkspace/importWizard/ImportIssuesList';
+import { buildIssuesFileName } from '@/components/importWorkspace/importWizard/importIssuesFileName';
 import type { ReviewFilter } from '@/components/importWorkspace/importWizard/importWizardMachine';
 import { buildIssuesCsv } from '@/components/importWorkspace/importWorkspaceFormat';
 import type {

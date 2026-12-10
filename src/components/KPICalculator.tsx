@@ -24,7 +24,7 @@ import {
 
 // ─── Route-Level Lazy Loading (all 13 Page_Modules) ────────────────────────
 
-export const PAGE_MODULES = {
+const PAGE_MODULES = {
   DataImporter: React.lazy(() => import('./DataImporter.tsx')),
   RulesEditor: React.lazy(() => import('./RulesEditor.tsx')),
   ReportViewer: React.lazy(() => import('./ReportViewer')),

@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IMPORT_COPY } from '@/components/importWorkspace/importWorkspaceCopy';
 import type { EcusSyncConfig } from '@/components/importWorkspace/importWorkspaceTypes';
-import { EcusConnectionForm, normalizeEcusConnectionDraft } from '@/components/importWorkspace/settings/EcusConnectionForm';
+import { EcusConnectionForm } from '@/components/importWorkspace/settings/EcusConnectionForm';
+import { normalizeEcusConnectionDraft } from '@/components/importWorkspace/settings/ecusConnectionUtils';
 
 vi.mock('@/shared/toast', () => ({ toast: { success: vi.fn() } }));
 

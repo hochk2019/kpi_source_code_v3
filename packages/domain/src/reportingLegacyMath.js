@@ -11,8 +11,6 @@ import {
 
   toISODate,
 
-  mapMemberNamesToTeams,
-
   isExportDecl,
 
   KPI_ADJUSTMENT_CATEGORY_CONFIG,
@@ -805,8 +803,6 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
 
   const sanitizedRoster = roster && roster.teams ? roster : { version: 1, teams: [] };
-
-  const memberTeamMap = mapMemberNamesToTeams(sanitizedRoster);
 
   const teamTimeline = buildTeamTimeline(sanitizedRoster);
 

@@ -5,6 +5,7 @@ import { toast } from '@/shared/toast';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
 import { buildIssuesCsv, formatCopy } from '../importWorkspaceFormat';
 import type { ImportPreviewIssue } from '../importWorkspaceTypes';
+import { buildIssuesFileName } from './importIssuesFileName';
 
 export interface ImportIssuesListProps {
   issues: ImportPreviewIssue[];
@@ -17,7 +18,6 @@ export interface ImportIssuesListProps {
 }
 
 const MAX_LISTED = 5;
-const pad2 = (n: number): string => String(n).padStart(2, '0');
 /** Issue thiếu `severity` (job cũ) coi là lỗi dòng. */
 const severityOf = (issue: ImportPreviewIssue) => issue.severity ?? 'error';
 
@@ -25,12 +25,6 @@ const TONE_CLASSES = {
   error: 'bg-ds-destructive-soft text-ds-destructive border-ds-destructive/30',
   warning: 'bg-ds-warning-soft text-ds-warning-text border-ds-warning/40',
 } as const;
-
-/** `<prefix>-yyyyMMdd-HHmm.csv` theo giờ địa phương; mặc định `loi-nhap`. */
-export function buildIssuesFileName(now: Date = new Date(), prefix = 'loi-nhap'): string {
-  const date = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}`;
-  return `${prefix}-${date}-${pad2(now.getHours())}${pad2(now.getMinutes())}.csv`;
-}
 
 function downloadCsv(issues: ImportPreviewIssue[], prefix: string, toastMessage: string): void {
   const blob = new Blob([buildIssuesCsv(issues)], { type: 'text/csv;charset=utf-8' });

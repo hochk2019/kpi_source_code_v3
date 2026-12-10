@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { Search } from 'lucide-react';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ImportErrorSummary } from '../ImportErrorSummary';
-import { useImportAnnouncer } from '../ImportLiveRegion';
+import { useImportAnnouncer } from '../importAnnouncer';
 import type { ImportWorkspaceAccess } from '../importWorkspaceAccess';
 import { createImportWorkspaceApi } from '../importWorkspaceApi';
 import { IMPORT_COPY } from '../importWorkspaceCopy';

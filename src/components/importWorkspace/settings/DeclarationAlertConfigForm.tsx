@@ -9,6 +9,7 @@ import { IMPORT_COPY } from '../importWorkspaceCopy';
 import { formatCopy } from '../importWorkspaceFormat';
 import type { ImportWorkspaceApi } from '../importWorkspaceApi';
 import type { DeclarationAlertConfig } from '../importWorkspaceTypes';
+import { validateAlertConfig } from './declarationAlertValidation';
 import { useSettingsForm } from './useSettingsForm';
 
 const COPY = IMPORT_COPY.settings;
@@ -17,11 +18,6 @@ const THRESHOLD_ID = 'alert-threshold-days';
 export interface DeclarationAlertConfigFormProps {
   api: ImportWorkspaceApi;
   onDirtyChange?: (dirty: boolean) => void;
-}
-
-export function validateAlertConfig(c: DeclarationAlertConfig): Record<string, string> {
-  const ok = Number.isInteger(c.thresholdDays) && c.thresholdDays >= 1 && c.thresholdDays <= 90;
-  return ok ? {} : { thresholdDays: `${COPY.alerts.thresholdDays} phải từ 1 đến 90.` };
 }
 
 export function DeclarationAlertConfigForm({ api, onDirtyChange }: DeclarationAlertConfigFormProps) {

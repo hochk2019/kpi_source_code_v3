@@ -3,7 +3,8 @@ import type { Dispatch } from 'react';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
 import type { ImportWorkspaceApi } from '../importWorkspaceApi';
 import { toFileImportPayloadRow } from '../importWorkspaceApi';
-import { mapEcusStatusToConnection, type EcusConnectionState } from './EcusSourcePanel';
+import { mapEcusStatusToConnection } from './ecusSourceMapping';
+import type { EcusConnectionState } from './ecusSourceMapping';
 import { ImportParseError, mapSheetRows, readImportWorkbook } from './excelImportParsing';
 import type { ImportWizardEvent, ImportWizardState } from './importWizardMachine';
 import {

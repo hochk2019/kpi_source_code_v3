@@ -3,10 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IMPORT_COPY } from '@/components/importWorkspace/importWorkspaceCopy';
 import { resolveImportWorkspaceAccess } from '@/components/importWorkspace/importWorkspaceAccess';
-import {
-  ImportSettingsTab,
-  resolveSettingsSections,
-} from '@/components/importWorkspace/settings/ImportSettingsTab';
+import { ImportSettingsTab } from '@/components/importWorkspace/settings/ImportSettingsTab';
+import { resolveSettingsSections } from '@/components/importWorkspace/settings/importSettingsSections';
 
 vi.mock('@/shared/toast', () => ({ toast: { success: vi.fn() } }));
 const confirmMock = vi.hoisted(() => vi.fn());

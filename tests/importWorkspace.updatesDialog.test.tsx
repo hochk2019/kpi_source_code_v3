@@ -5,7 +5,8 @@ import { resolveImportWorkspaceAccess } from '@/components/importWorkspace/impor
 import type { ImportWorkspaceApi } from '@/components/importWorkspace/importWorkspaceApi';
 import { IMPORT_COPY } from '@/components/importWorkspace/importWorkspaceCopy';
 import type { ImportJob, ImportUpdateDetail } from '@/components/importWorkspace/importWorkspaceTypes';
-import { ImportUpdatesDialog, formatUpdateValue } from '@/components/importWorkspace/ImportUpdatesDialog';
+import { ImportUpdatesDialog } from '@/components/importWorkspace/ImportUpdatesDialog';
+import { formatUpdateValue } from '@/components/importWorkspace/importUpdatesFormat';
 import { ImportHistoryTab } from '@/components/importWorkspace/history/ImportHistoryTab';
 import { ImportResultPanel } from '@/components/importWorkspace/importWizard/ImportResultPanel';
 

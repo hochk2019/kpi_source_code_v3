@@ -10,7 +10,7 @@ import {
 import { detectDateOrder } from '@/lib/importer.js';
 import { cn } from '@/lib/utils';
 import { ImportErrorSummary } from '../ImportErrorSummary';
-import { useImportAnnouncer } from '../ImportLiveRegion';
+import { useImportAnnouncer } from '../importAnnouncer';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
 import { formatBytes, formatCopy, formatCount } from '../importWorkspaceFormat';
 import type { ImportUiError, ImportWizardState, WizardStatus } from './importWizardMachine';

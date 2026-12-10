@@ -2,11 +2,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IMPORT_COPY } from '@/components/importWorkspace/importWorkspaceCopy';
-import {
-  CoCodeConfigForm,
-  findCoCodeConflicts,
-  normalizeCoCodes,
-} from '@/components/importWorkspace/settings/CoCodeConfigForm';
+import { CoCodeConfigForm } from '@/components/importWorkspace/settings/CoCodeConfigForm';
+import { findCoCodeConflicts, normalizeCoCodes } from '@/components/importWorkspace/settings/coCodeUtils';
 
 vi.mock('@/shared/toast', () => ({ toast: { success: vi.fn() } }));
 

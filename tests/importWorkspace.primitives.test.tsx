@@ -1,11 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { Minus } from 'lucide-react';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  IMPORT_BADGE_TONE_CLASSES,
-  ImportStatusBadge,
-  type ImportBadgeTone,
-} from '@/components/importWorkspace/ImportStatusBadge';
+import { ImportStatusBadge, type ImportBadgeTone } from '@/components/importWorkspace/ImportStatusBadge';
+import { IMPORT_BADGE_TONE_CLASSES } from '@/components/importWorkspace/importBadgeTones';
 import { ImportErrorSummary } from '@/components/importWorkspace/ImportErrorSummary';
 
 afterEach(cleanup);

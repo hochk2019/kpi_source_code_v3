@@ -11,7 +11,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { generateBreadcrumbs } from '@/components/layout/Breadcrumbs';
+import { generateBreadcrumbs } from '@/components/layout/breadcrumbUtils';
 
 // ─── Generators ─────────────────────────────────────────────────────────────
 

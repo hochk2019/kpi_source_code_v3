@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { generateBreadcrumbs, toTitleCase, Breadcrumbs } from '@/components/layout/Breadcrumbs';
+import { generateBreadcrumbs, toTitleCase } from '@/components/layout/breadcrumbUtils';
+import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 
 afterEach(cleanup);
 

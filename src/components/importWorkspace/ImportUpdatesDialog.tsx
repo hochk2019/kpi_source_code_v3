@@ -16,6 +16,7 @@ import type { ImportWorkspaceApi } from './importWorkspaceApi';
 import { IMPORT_COPY } from './importWorkspaceCopy';
 import { formatCopy, formatCount } from './importWorkspaceFormat';
 import type { ImportUpdateDetail, ImportUpdateReason } from './importWorkspaceTypes';
+import { formatUpdateValue, reasonLabel } from './importUpdatesFormat';
 
 export interface ImportUpdatesDialogProps {
   open: boolean;
@@ -39,26 +40,6 @@ const REASON_VIEW: Record<ImportUpdateReason, { tone: ImportBadgeTone; icon: Luc
 };
 
 const FIELD_LABELS = IMPORT_COPY.fieldLabels as Record<string, string>;
-
-/** Giá trị trước/sau → chuỗi hiển thị; rỗng → "(trống)". */
-export function formatUpdateValue(value: unknown): string {
-  const { updates } = IMPORT_COPY;
-  if (value === null || value === undefined) return updates.blank;
-  if (typeof value === 'boolean') return value ? updates.yes : updates.no;
-  if (Array.isArray(value)) {
-    const items = value.map((item) => formatUpdateValue(item)).filter((item) => item !== updates.blank);
-    return items.length > 0 ? items.join(', ') : updates.blank;
-  }
-  if (typeof value === 'object') return JSON.stringify(value);
-  const text = String(value).trim();
-  return text ? text : updates.blank;
-}
-
-export function reasonLabel(reason: ImportUpdateReason, source: 'file' | 'ecus'): string {
-  const { updates } = IMPORT_COPY;
-  if (reason === 'source_changed' && source === 'file') return updates.reasonFileSourceChanged;
-  return updates.reason[reason] ?? updates.reason.source_changed;
-}
 
 /** Dialog "Chi tiết cập nhật": tải `GET /imports/jobs/:jobId` khi mở. */
 export function ImportUpdatesDialog({ open, onOpenChange, jobId, source, updatedCount, api }: ImportUpdatesDialogProps) {
