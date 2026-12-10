@@ -626,7 +626,7 @@ function digitsSuffix(value: unknown): string {
   return String(value ?? '').replace(/\D/g, '').slice(11);
 }
 
-export { digitsSuffix, mergeDeclarationRows, suffixDigit };
+export { digitsSuffix, mergeDeclarationRows, resolveIsExport, suffixDigit };
 
 export function buildNewRecordChangedFields(record: Record<string, unknown>): string[] {
   return Object.entries(record)
@@ -864,16 +864,23 @@ function resolveIsExport(soTk: string, loaiHinh: string, rawValue: unknown): boo
     }
   }
 
+  // Mã loại hình (A11/B11/…) là nguồn đáng tin khi có — nó quyết định chiều xuất/nhập.
+  const type = loaiHinh.toUpperCase();
+  if (type) {
+    return new Set(['B11', 'B12', 'B13', 'E42', 'E52', 'E62', 'E82', 'G22', 'G23', 'G24', 'G61', 'H21']).has(type);
+  }
+
+  // Fallback khi thiếu loại hình (Excel không có cột Loại hình — cng-oeqt):
+  // prefix số tờ khai, chấp nhận cả 11 số (dạng thật phổ biến) lẫn 12 số.
   const number = soTk.replace(/\D/g, '');
-  if (/^30\d{10}$/.test(number)) {
+  if (/^30\d{9,10}$/.test(number)) {
     return true;
   }
-  if (/^10\d{10}$/.test(number)) {
+  if (/^10\d{9,10}$/.test(number)) {
     return false;
   }
 
-  const type = loaiHinh.toUpperCase();
-  return new Set(['B11', 'B12', 'B13', 'E42', 'E52', 'E62', 'E82', 'G22', 'G23', 'G24', 'G61', 'H21']).has(type);
+  return false;
 }
 
 function isEqualValue(left: unknown, right: unknown): boolean {

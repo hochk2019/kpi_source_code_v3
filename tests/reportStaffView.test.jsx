@@ -610,6 +610,20 @@ describe("ReportStaffView — hồi quy 2026-12-09 (Lan báo trên dữ liệu t
     expect(getStaffDetailDialog()).toBeInTheDocument();
     expect(fetchReportingDetailRows).not.toHaveBeenCalled();
   });
+
+  // cng-kf1r: dòng chi tiết phải chấm theo ĐÚNG quy tắc người dùng đang chọn,
+  // không phải rule ACTIVE mặc định của server.
+  it("truyền ruleId đang chọn vào lời gọi tải lười dòng tờ khai", async () => {
+    fetchReportingDetailRows.mockResolvedValue([]);
+    const lazyStaff = { ...makeStaffAn(), rows: [], rowsLoaded: false };
+    renderView({ staff: [lazyStaff], ruleId: "rule-old-2025" });
+
+    fireEvent.click(staffTableRow("Nguyễn Văn An"));
+    await waitFor(() => expect(fetchReportingDetailRows).toHaveBeenCalled());
+    expect(fetchReportingDetailRows).toHaveBeenCalledWith(
+      expect.objectContaining({ ruleId: "rule-old-2025" }),
+    );
+  });
 });
 
 describe("ReportStaffView với countOnly (spec team-roster-manager-dates 4.2)", () => {

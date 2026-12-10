@@ -36,7 +36,7 @@ const BRAND_PRESETS = {
 
     },
 
-    onAccent: '#ffffff',
+    onAccent: '#451a03',
 
     gradient: 'linear-gradient(135deg, #f59e0b 0%, #fbbf24 52%, #d97706 100%)',
 
@@ -72,7 +72,7 @@ const BRAND_PRESETS = {
 
     },
 
-    onAccent: '#f8fafc',
+    onAccent: '#020617',
 
     gradient: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 50%, #0ea5e9 100%)',
 
@@ -108,7 +108,7 @@ const BRAND_PRESETS = {
 
     },
 
-    onAccent: '#f0fdf4',
+    onAccent: '#052e16',
 
     gradient: 'linear-gradient(135deg, #059669 0%, #10b981 48%, #34d399 100%)',
 
@@ -241,6 +241,8 @@ function createThemeOverrides(preset) {
   return {
 
     light: {
+
+      '--ds-on-accent': 'var(--brand-on-500)',
 
       '--ds-accent': `var(--brand-500)`,
 

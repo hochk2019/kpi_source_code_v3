@@ -8,7 +8,7 @@ import { readPointSlipsUrlState, writePointSlipsUrlState } from "./model/urlStat
 // patchUrl ghi history.replaceState rồi trả trạng thái mới. Đổi tháng tải lại nhưng GIỮ data cũ
 // cho tới khi dữ liệu mới về (design 5.4); firstLoad chỉ đúng khi chưa có data nào.
 // Race: chỉ nhận kết quả của lần gọi mới nhất.
-export function usePointSlipsPage() {
+export function usePointSlipsPage(authKey = "") {
   const apiRef = useRef(null);
   if (!apiRef.current) apiRef.current = createPointSlipsApi();
   const requestSeq = useRef(0);
@@ -32,8 +32,9 @@ export function usePointSlipsPage() {
     setState((current) => ({ ...current, loading: true, error: null }));
     // StrictMode chạy effect hai lần trong cùng instance: dùng chung promise đang bay cho cùng
     // tháng để mạng chỉ thấy một request (ref sống xuyên qua lần chạy thứ hai).
-    if (!inflightRef.current || inflightRef.current.key !== url.month) {
-      inflightRef.current = { key: url.month, promise: apiRef.current.getPage(url.month) };
+    const fetchKey = url.month + "|" + authKey;
+    if (!inflightRef.current || inflightRef.current.key !== fetchKey) {
+      inflightRef.current = { key: fetchKey, promise: apiRef.current.getPage(url.month) };
     }
     inflightRef.current.promise
       .then((data) => {
@@ -47,7 +48,7 @@ export function usePointSlipsPage() {
     return () => {
       cancelled = true;
     };
-  }, [url.month]);
+  }, [url.month, authKey]);
 
   const reload = useCallback(() => {
     // Tải lại cùng tháng: bump seq qua một state giả — đơn giản nhất là gọi lại trực tiếp.

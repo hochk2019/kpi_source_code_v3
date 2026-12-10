@@ -153,6 +153,10 @@ function normalizeApplyFromDate(value: unknown): string {
 }
 
 function normalizeTimestamp(value: unknown): string {
+  // Driver pg trả cột TIMESTAMPTZ là đối tượng Date, không phải chuỗi (cng-2d6).
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? '' : value.toISOString();
+  }
   const raw = typeof value === 'string' ? value.trim() : '';
   if (!raw) {
     return '';

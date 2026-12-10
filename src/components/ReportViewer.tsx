@@ -1074,6 +1074,7 @@ export default function ReportViewer({
             companyGroups={filteredCompanySummaryTeam}
             from={from}
             to={to}
+            ruleId={selectedRuleId}
             sort={teamsSort}
             onSortChange={handleTeamsSortChange}
             displayMode={teamsDisplay}
@@ -1120,6 +1121,7 @@ export default function ReportViewer({
             rankMoves={staffRankMoves}
             from={from}
             to={to}
+            ruleId={selectedRuleId}
             canExport={staffExportState.canExport}
             exportDisabledReason={staffExportState.disabledReason}
             exporting={exporting}

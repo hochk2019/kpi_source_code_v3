@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/shared/localIsoDate.js";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { ChevronDown, Plus, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -68,7 +69,7 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
       const worksheet = xlsx.utils.json_to_sheet(rows);
       const workbook = xlsx.utils.book_new();
       xlsx.utils.book_append_sheet(workbook, worksheet, "Dai ly HQ");
-      const stamp = new Date().toISOString().slice(0, 10);
+      const stamp = localIsoDate();
       xlsx.writeFile(workbook, `danh-muc-dai-ly-hq_${stamp}.xlsx`);
     } catch (error) {
       console.error(error);

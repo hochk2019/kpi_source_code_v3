@@ -413,6 +413,7 @@ export function ReportStaffView({
   rankMoves = null,
   from,
   to,
+  ruleId,
   canExport = true,
   exportDisabledReason = "",
   exporting = false,
@@ -463,7 +464,7 @@ export function ReportStaffView({
   // không kèm rows (rowsLoaded=false) — nếu không nối hook này thì tab Tờ khai/Phiếu điểm
   // trong dialog luôn đếm 0 (hồi quy Lan báo 2026-12-09). version = staff identity để
   // cache xóa khi dữ liệu báo cáo mới về.
-  const detailRowsApi = useReportDetailRows({ from, to, version: staff });
+  const detailRowsApi = useReportDetailRows({ from, to, ruleId, version: staff });
 
   const panelStaffKey = normalizePanelKey(selectedStaffKey);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);

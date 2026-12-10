@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/shared/localIsoDate.js";
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Download,
@@ -119,7 +120,7 @@ const EMPTY_RESPONSE: AuditResponse = Object.freeze({
 
 function toDateInputString(date: Date): string {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
-  return date.toISOString().slice(0, 10);
+  return localIsoDate(date);
 }
 
 function buildDefaultRange(): { from: string; to: string } {

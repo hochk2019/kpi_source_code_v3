@@ -82,6 +82,7 @@ export function ReportTeamsView({
   companyGroups = [],
   from,
   to,
+  ruleId,
   sort,
   onSortChange,
   displayMode = "table",
@@ -147,7 +148,7 @@ export function ReportTeamsView({
 
   // Tải lười tờ khai chi tiết (design mục 13). Trước E1 rows luôn đi kèm nên không fetch thật;
   // version = teams identity để cache xóa khi dữ liệu báo cáo mới về.
-  const detailRowsApi = useReportDetailRows({ from, to, version: teams });
+  const detailRowsApi = useReportDetailRows({ from, to, ruleId, version: teams });
 
   // Chọn từ bảng: cuộn thanh chuyển vào tầm nhìn (không smooth). Chọn từ thanh chuyển thì không cuộn.
   useEffect(() => {

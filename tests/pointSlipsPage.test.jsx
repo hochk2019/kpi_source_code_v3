@@ -246,3 +246,27 @@ describe("PointSlipsPage — vỏ trang (C2)", () => {
     await waitFor(() => expect(getPage).toHaveBeenCalledWith("2026-10"));
   });
 });
+
+// cng-c4cq: dang nhap xong trang van ket che do khach cho toi khi reload —
+// du lieu trang phu thuoc viewer (quyen, phieu cua minh) nen doi tai khoan phai tai lai.
+describe('PointSlipsPage — tai lai khi tai khoan thay doi (cng-c4cq)', () => {
+  it('tu khach sang da dang nhap: goi lai getPage', async () => {
+    const view = render(<PointSlipsPage currentUser={null} />);
+    await screen.findByText('Phiếu trong tháng');
+    expect(getPage).toHaveBeenCalledTimes(1);
+
+    view.rerender(<PointSlipsPage currentUser={{ username: 'an.nguyen', role: 'staff' }} />);
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(2));
+  });
+
+  it('cung mot tai khoan render lai thi khong tai lai', async () => {
+    const user = { username: 'an.nguyen', role: 'staff' };
+    const view = render(<PointSlipsPage currentUser={user} />);
+    await screen.findByText('Phiếu trong tháng');
+    expect(getPage).toHaveBeenCalledTimes(1);
+
+    view.rerender(<PointSlipsPage currentUser={user} />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(getPage).toHaveBeenCalledTimes(1);
+  });
+});

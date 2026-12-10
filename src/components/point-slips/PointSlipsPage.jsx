@@ -37,9 +37,10 @@ const formatAutoApproveAt = (value) => {
 };
 
 export default function PointSlipsPage({ currentUser = null, onNavigate = null } = {}) {
-  void currentUser; // trang đọc viewer từ GET /page (design 5); props của shell chỉ giữ interface chung.
   void onNavigate;
-  const { url, patchUrl, data, loading, error, reload, api } = usePointSlipsPage();
+  // cng-c4cq: du lieu trang phu thuoc viewer (quyen, phieu cua minh) — doi tai khoan phai tai lai,
+  // khong de ket che do khach sau dang nhap.
+  const { url, patchUrl, data, loading, error, reload, api } = usePointSlipsPage(currentUser?.username ?? "");
   const [bulkRejectRows, setBulkRejectRows] = useState(null);
   const [editingSlip, setEditingSlip] = useState(null);
   const [ratesOpen, setRatesOpen] = useState(false);

@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/shared/localIsoDate.js";
 import React, { useMemo, useRef, useState } from "react";
 
 import { TEAM_KEY, MST_KEY, MST_HISTORY_KEY } from "@/lib/storeRuntime.js";
@@ -325,7 +326,7 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
     for (const [name, rows] of sheets) {
       XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows), name);
     }
-    XLSX.writeFile(book, "to-doi_" + (today ?? new Date().toISOString().slice(0, 10)) + ".xlsx");
+    XLSX.writeFile(book, "to-doi_" + (today ?? localIsoDate()) + ".xlsx");
   };
 
   if (overview.error && !overview.data) {
