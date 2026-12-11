@@ -263,7 +263,9 @@ describe('Migration SQL Content', () => {
         m.name !== 'declarations_page' &&
         m.name !== 'vn_fold' &&
         m.name !== 'team_kind' &&
-        m.name !== 'hq_offices',
+        m.name !== 'hq_offices' &&
+        m.name !== 'hq_office_catalog_names' &&
+        m.name !== 'hq_office_ck_short_names',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');
@@ -346,5 +348,137 @@ describe('Migration 024: team_kind (spec team-roster-manager-dates, design 3.1)'
     expect(m.up).toContain("CHECK (kind IN ('team', 'management'))");
     expect(m.down).toContain('teams_kind_check');
     expect(m.down).toContain('DROP COLUMN');
+  });
+});
+
+describe('Migration 026: hq_office_catalog_names (bead cng-4cgk)', () => {
+  // Nguon chuan doc lap: file "Danh muc hai quan.xls" Lan trich tu ECUS (286 ma duy nhat)
+  // va vi du chinh Lan neu — 28PL phai hien "HQ Hưng Yên" thay vi "HQHUNGYEN".
+  const migration = () => allMigrations.find((m) => m.version === 26)!;
+
+  // Tach cac tuple ('MA', 'TEN HIEN THI', 'TEN THO') trong khoi VALUES cua cau INSERT.
+  function parseSeedTuples(up: string): Array<[string, string, string]> {
+    const tuplePattern = /\('([0-9A-Z]{4})', '((?:[^']|'')*)', '((?:[^']|'')*)'\)/g;
+    return [...up.matchAll(tuplePattern)].map((match) => [
+      match[1]!,
+      match[2]!.replace(/''/g, "'"),
+      match[3]!.replace(/''/g, "'"),
+    ]);
+  }
+
+  it('ton tai trong registry voi ten hq_office_catalog_names', () => {
+    const m = migration();
+    expect(m).toBeDefined();
+    expect(m.name).toBe('hq_office_catalog_names');
+  });
+
+  it('upsert lampluot: ghi de display_name khi trung ma, khong dong cham raw_name da co', () => {
+    const up = migration().up;
+    expect(up).toContain('ON CONFLICT (ma_hq) DO UPDATE');
+    expect(up).toContain('display_name = EXCLUDED.display_name');
+    // raw_name chi duoc chen cho dong moi — conflict khong duoc ghi de (tranh xoa ten that dong bo da hoc)
+    expect(up).not.toMatch(/DO UPDATE SET[^;]*raw_name = EXCLUDED\.raw_name/);
+  });
+
+  it('mang dung 286 muc tu file ECUS cua Lan, ma duy nhat, ten sach', () => {
+    const tuples = parseSeedTuples(migration().up);
+    expect(tuples.length).toBe(286);
+    const codes = new Set(tuples.map(([ma]) => ma));
+    expect(codes.size).toBe(286);
+    for (const [, displayName] of tuples) {
+      expect(displayName.length).toBeGreaterThan(0);
+      expect(displayName).not.toMatch(/ {2}/); // khong con nhieu cach kep cua file goc
+      expect(displayName).toBe(displayName.trim());
+    }
+  });
+
+  it('quy tac "Hải quan X" -> "HQ X" dung vi du Lan duyet', () => {
+    const tuples = parseSeedTuples(migration().up);
+    const byCode = new Map(tuples.map(([ma, ten]) => [ma, ten]));
+    // Vi du chinh Lan neu trong yeu cau:
+    expect(byCode.get('28PL')).toBe('HQ Hưng Yên');
+    // Cac ma dang hien ten tho trong du lieu that tren server test:
+    expect(byCode.get('29PF')).toBe('HQ Vinh');
+    expect(byCode.get('28PE')).toBe('HQ Nam Định');
+    expect(byCode.get('01M1')).toBe('HQ Hòa Lạc');
+    expect(byCode.get('01NV')).toBe('HQ Khu công nghiệp Bắc Thăng Long');
+    // Nhom "cua khau" viet hoa chu cai dau phan con lai:
+    expect(byCode.get('01B1')).toBe('HQ Cửa khẩu sân bay quốc tế Nội Bài');
+    expect(byCode.get('27F1')).toBe('HQ Cửa khẩu cảng Thanh Hóa');
+    expect(byCode.get('47NG')).toBe('HQ Cửa khẩu cảng Nhơn Trạch');
+    expect(byCode.get('03PA')).toBe('HQ Khu chế xuất và khu công nghiệp Hải Phòng');
+    // Giu nguyen cac muc seed da dung tu truoc:
+    expect(byCode.get('18A3')).toBe('HQ Bắc Ninh');
+    expect(byCode.get('01E1')).toBe('HQ Bắc Hà Nội');
+  });
+
+  it('ten khong bat dau bang "Hải quan" duoc giu nguyen tu file', () => {
+    const tuples = parseSeedTuples(migration().up);
+    const byCode = new Map(tuples.map(([ma, ten]) => [ma, ten]));
+    expect(byCode.get('03YY')).toBe('Đội Thông quan – Chi cục Hải quan khu vực III');
+  });
+});
+
+describe('Migration 027: hq_office_ck_short_names (bead cng-4cgk — Lan chon dang ngan)', () => {
+  // Lan duyet dang ngan "HQ CK Thanh Hóa" thay "HQ Cửa khẩu cảng Thanh Hóa":
+  // bo tu "cửa khẩu" va tu loai hinh (cảng / sân bay / ga / đường).
+  // NGOAI LE giu loai hinh: noi co CA sân bay LAN cảng (Da Nang, Cam Ranh) — bo thi mat phan biet.
+  const migration = () => allMigrations.find((m) => m.version === 27)!;
+
+  // Tach cac cap UPDATE ... SET display_name = 'TEN' WHERE ma_hq IN ('MA1','MA2')
+  function parseUpdates(up: string): Map<string, string> {
+    const out = new Map<string, string>();
+    const pattern = /UPDATE hq_office_catalog SET display_name = '((?:[^']|'')*)' WHERE ma_hq IN \(([^)]+)\)/g;
+    for (const match of up.matchAll(pattern)) {
+      const name = match[1]!.replace(/''/g, "'");
+      const codes = [...match[2]!.matchAll(/'([0-9A-Z]{4})'/g)].map((c) => c[1]!);
+      for (const code of codes) out.set(code, name);
+    }
+    return out;
+  }
+
+  it('ton tai trong registry voi ten hq_office_ck_short_names', () => {
+    const m = migration();
+    expect(m).toBeDefined();
+    expect(m.name).toBe('hq_office_ck_short_names');
+  });
+
+  it('rut gon dung vi du Lan duyet: 27F1 -> "HQ CK Thanh Hóa"', () => {
+    const names = parseUpdates(migration().up);
+    expect(names.get('27F1')).toBe('HQ CK Thanh Hóa');
+    expect(names.get('01B1')).toBe('HQ CK Nội Bài');
+    expect(names.get('47NG')).toBe('HQ CK Nhơn Trạch');
+  });
+
+  it('ngoai le giu loai hinh o noi co ca sân bay lan cảng', () => {
+    const names = parseUpdates(migration().up);
+    expect(names.get('34AB')).toBe('HQ CK sân bay Đà Nẵng');
+    expect(names.get('34CE')).toBe('HQ CK cảng Đà Nẵng');
+    expect(names.get('41AB')).toBe('HQ CK sân bay Cam Ranh');
+    expect(names.get('41CC')).toBe('HQ CK cảng Cam Ranh');
+  });
+
+  it('xu ly loi lap tu "cửa khẩu cửa khẩu" cua file goc', () => {
+    const names = parseUpdates(migration().up);
+    expect(names.get('12H1')).toBe('HQ CK Quốc tế Ma Lù Thàng');
+  });
+
+  it('phu dung 130 ma nhom cua khau, khong dong ma ngoai nhom, ten sach', () => {
+    const names = parseUpdates(migration().up);
+    expect(names.size).toBe(130);
+    expect(names.has('28PL')).toBe(false); // nhom tinh — khong phai cua khau
+    expect(names.has('18A3')).toBe(false);
+    for (const [, name] of names) {
+      expect(name.startsWith('HQ CK ')).toBe(true);
+      expect(name).not.toMatch(/ {2}/);
+      expect(name).toBe(name.trim());
+    }
+  });
+
+  it('khong viet lai raw_name va chay lai an toan', () => {
+    const up = migration().up;
+    expect(up).not.toContain('raw_name');
+    // UPDATE thuan tuy — von idempotent; down khoi phuc dang dai cua migration 026
+    expect(migration().down).toContain('HQ Cửa khẩu cảng Thanh Hóa');
   });
 });

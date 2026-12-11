@@ -30,6 +30,8 @@ import { migration022 } from './022_ecus_operators.js';
 import { migration023 } from './023_vn_fold.js';
 import { migration024 } from './024_team_kind.js';
 import { migration025 } from './025_hq_offices.js';
+import { migration026 } from './026_hq_office_catalog_names.js';
+import { migration027 } from './027_hq_office_ck_short_names.js';
 
 export const allMigrations: MigrationFile[] = [
   migration001,
@@ -57,6 +59,8 @@ export const allMigrations: MigrationFile[] = [
   migration023,
   migration024,
   migration025,
+  migration026,
+  migration027,
 ].sort((a, b) => a.version - b.version);
 
 /**
