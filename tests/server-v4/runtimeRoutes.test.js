@@ -829,6 +829,14 @@ describe('server-v4 runtime routes', () => {
             total: 2,
           },
           unknownTypeCodes: [],
+          // spec hq-office-stats D4: fixture không có ma_hq -> một pseudo-office "Chưa rõ chi cục".
+          offices: [
+            expect.objectContaining({
+              maHq: '',
+              displayName: 'Chưa rõ chi cục',
+              decls: 2,
+            }),
+          ],
           companies: {
             staff: [
               expect.objectContaining({

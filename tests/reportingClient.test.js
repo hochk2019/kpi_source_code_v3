@@ -428,6 +428,54 @@ describe("reportingClient", () => {
     expect(report.unknownTypeCodes).toEqual([{ code: "E54", count: 2 }]);
   });
 
+  it("whitelists offices into the reporting view model (hq-office-stats D5)", () => {
+    const report = buildReportingViewModel({
+      summary: {
+        range: { from: "2026-02-01", to: "2026-02-28" },
+        offices: [
+          {
+            maHq: "18A3",
+            displayName: "HQ Bắc Ninh",
+            decls: 3,
+            share: 0.375,
+            loaiHinh: [
+              { code: "B11", decls: 2 },
+              { code: "A11", decls: 1 },
+            ],
+            topStaff: { staffKey: "hoa", staffName: "Hòa", decls: 2 },
+            extra: "drop",
+          },
+          { maHq: "", displayName: "Chưa rõ chi cục", decls: 1, share: 0.125, loaiHinh: [{ code: "B11", decls: 1 }], topStaff: null },
+          { maHq: "99ZZ", decls: "abc", loaiHinh: [{ code: "", decls: 2 }, { code: "B11", decls: "x" }] },
+          null,
+        ],
+      },
+    });
+
+    expect(report.offices).toEqual([
+      {
+        maHq: "18A3",
+        displayName: "HQ Bắc Ninh",
+        decls: 3,
+        share: 0.375,
+        loaiHinh: [
+          { code: "B11", decls: 2 },
+          { code: "A11", decls: 1 },
+        ],
+        topStaff: { staffKey: "hoa", staffName: "Hòa", decls: 2 },
+      },
+      {
+        maHq: "",
+        displayName: "Chưa rõ chi cục",
+        decls: 1,
+        share: 0.125,
+        loaiHinh: [{ code: "B11", decls: 1 }],
+        topStaff: null,
+      },
+      { maHq: "99ZZ", displayName: "", decls: 0, share: 0, loaiHinh: [], topStaff: null },
+    ]);
+  });
+
   it("creates an empty safe fallback model", () => {
     const report = createEmptyReportingViewModel({ from: "2026-03-01", to: "2026-03-31" }, null);
 

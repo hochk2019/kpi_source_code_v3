@@ -55,6 +55,8 @@ export const FILTERS = {
   staff: "Nhân viên",
   team: "Tổ",
   type: "Loại hình",
+  hq: "Cơ quan hải quan",
+  hqUnknown: "Chưa rõ chi cục",
   kind: "Nhập và xuất",
   kindImport: "Nhập khẩu",
   kindExport: "Xuất khẩu",

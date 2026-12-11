@@ -61,6 +61,27 @@ describe('Migration SQL Content', () => {
     expect(m.up).toContain('trg_declarations_updated_at');
   });
 
+  it('hq_offices migration adds office columns to declarations and the office catalog', () => {
+    const m = allMigrations.find((m) => m.name === 'hq_offices')!;
+    expect(m).toBeDefined();
+    expect(m.up).toContain('ALTER TABLE declarations ADD COLUMN IF NOT EXISTS customs_office_code');
+    expect(m.up).toContain('ALTER TABLE declarations ADD COLUMN IF NOT EXISTS customs_office_name');
+    expect(m.up).toContain('CREATE TABLE IF NOT EXISTS hq_office_catalog');
+    expect(m.up).toContain('ma_hq');
+    expect(m.up).toContain('display_name');
+    expect(m.up).toContain('18A3');
+    expect(m.up).toContain('HQ Bắc Ninh');
+    expect(m.down).toContain('customs_office_code');
+    expect(m.down).toContain('hq_office_catalog');
+  });
+
+  it('hq_offices seed only carries verified public office codes', () => {
+    const m = allMigrations.find((m) => m.name === 'hq_offices')!;
+    expect(m.up).toContain('01PR');
+    expect(m.up).toContain('28NJ');
+    expect(m.up).toContain('18ID');
+  });
+
   it('import_jobs migration adds FK from declarations.import_job_id to import_jobs', () => {
     const m = allMigrations.find((m) => m.name === 'import_jobs_schema')!;
     expect(m.up).toContain('fk_declarations_import_job_id');
@@ -241,7 +262,8 @@ describe('Migration SQL Content', () => {
         m.name !== 'team_roster_periods' &&
         m.name !== 'declarations_page' &&
         m.name !== 'vn_fold' &&
-        m.name !== 'team_kind',
+        m.name !== 'team_kind' &&
+        m.name !== 'hq_offices',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');

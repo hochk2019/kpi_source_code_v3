@@ -47,6 +47,7 @@ import { leadNamesByTeam } from "@/components/team-roster/model/rosterView.js";
 import { getTeamRoster } from "@/lib/storeRuntime.js";
 import { ReportStaffView } from "@/components/reporting/ReportStaffView.jsx";
 import { ReportCompaniesView } from "@/components/reporting/ReportCompaniesView.jsx";
+import { ReportHqView } from "@/components/reporting/hq/ReportHqView.jsx";
 import { parsePageParam, parsePageSizeParam, serializePage, serializePageSize } from "@/components/reporting/pagination.js";
 import { COMPANY_TABLE_SORT_KEYS, parseCompanyNewParam, serializeCompanyNew } from "@/components/reporting/companiesViewModel.js";
 import { ReportAdjustmentsView } from "@/components/reporting/ReportAdjustmentsView.jsx";
@@ -1163,6 +1164,18 @@ export default function ReportViewer({
           exporting={exporting}
           onExport={handleExportCompanySummary}
           canAct={canAct}
+        />
+      ) : null}
+
+      {activeView === "hq" ? (
+        <ReportHqView
+          reportLoading={reportLoading}
+          reportError={reportError}
+          offices={report.offices}
+          from={from}
+          to={to}
+          onSelectStaff={handleSelectStaffFromOverview}
+          onRetry={handleReloadData}
         />
       ) : null}
 

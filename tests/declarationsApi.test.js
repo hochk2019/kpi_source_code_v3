@@ -73,6 +73,25 @@ describe("declarationsApi.getPage — dựng query", () => {
     expect(lastCall().url).toBe("/api/v4/declarations/page?month=2026-09");
   });
 
+  it("hq gửi khi có giá trị, kể cả __none__; rỗng thì không gửi (spec hq-office-stats)", async () => {
+    const api = makeApi();
+    await api.getPage({
+      range: "month", month: "", from: "", to: "", q: "", staff: "", team: "",
+      type: "", hq: "18A3", kind: "", flags: "", deleted: "", sort: "date_desc", page: 1, size: 50,
+    });
+    expect(lastCall().url).toBe("/api/v4/declarations/page?hq=18A3");
+    await api.getPage({
+      range: "month", month: "", from: "", to: "", q: "", staff: "", team: "",
+      type: "", hq: "__none__", kind: "", flags: "", deleted: "", sort: "date_desc", page: 1, size: 50,
+    });
+    expect(lastCall().url).toBe("/api/v4/declarations/page?hq=__none__");
+    await api.getPage({
+      range: "month", month: "", from: "", to: "", q: "", staff: "", team: "",
+      type: "", hq: "", kind: "", flags: "", deleted: "", sort: "date_desc", page: 1, size: 50,
+    });
+    expect(lastCall().url).toBe("/api/v4/declarations/page");
+  });
+
   it("có signal thì bọc fetchFn gắn signal vào init", async () => {
     const api = makeApi();
     const controller = new AbortController();

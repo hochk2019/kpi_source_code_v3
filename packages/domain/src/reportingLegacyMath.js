@@ -951,6 +951,10 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
   const typeCodeItems = [];
   const adjustmentComparisonRows = [];
 
+  // spec hq-office-stats design 3: tích lũy theo chi cục trong cùng pass duyệt tờ khai,
+  // dùng chính staffKey/staffName đã resolve của staff view — không viết lại attribution.
+  const officeAcc = new Map();
+
   const adjustmentMeta = {
 
     list: [],
@@ -1068,6 +1072,30 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
     const staffKey = resolved.known ? normalizeName(resolved.name) : normalizeName(sanitized.nhan_vien);
 
     const staffName = resolved.known ? resolved.name : (sanitized.nhan_vien || "Chưa gán");
+
+    // spec hq-office-stats: gom theo chi cục; tờ không gán nhân viên (staffKey rỗng)
+    // vẫn đếm số tờ/loại hình nhưng không tính vào topStaff.
+    const officeCode = normalizeStr(sanitized.ma_hq || sanitized.customs_office_code || "").toUpperCase();
+
+    if (!officeAcc.has(officeCode)) {
+      officeAcc.set(officeCode, { decls: 0, loaiHinh: new Map(), staff: new Map() });
+    }
+
+    const officeEntry = officeAcc.get(officeCode);
+
+    officeEntry.decls += 1;
+
+    if (sanitized.loai_hinh) {
+      const loaiHinhCode = normalizeStr(sanitized.loai_hinh).toUpperCase();
+      officeEntry.loaiHinh.set(loaiHinhCode, (officeEntry.loaiHinh.get(loaiHinhCode) || 0) + 1);
+    }
+
+    if (staffKey) {
+      if (!officeEntry.staff.has(staffKey)) {
+        officeEntry.staff.set(staffKey, { staffKey, staffName, decls: 0 });
+      }
+      officeEntry.staff.get(staffKey).decls += 1;
+    }
 
     const rosterTeam = resolved.known ? resolved.team : "";
 
@@ -1918,9 +1946,49 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
 
 
+  // spec hq-office-stats design 3: offices xếp decls giảm dần; hoà thì mã tăng dần,
+  // mã rỗng (chưa rõ chi cục) luôn đứng CUỐI trong nhóm hoà — không bao giờ đứng đầu.
+  const officeItems = [...officeAcc.entries()].map(([maHq, entry]) => {
+    const loaiHinh = [...entry.loaiHinh.entries()]
+
+      .map(([code, decls]) => ({ code, decls }))
+
+      .sort((a, b) => (b.decls !== a.decls ? b.decls - a.decls : a.code.localeCompare(b.code)));
+
+    const staffRanking = [...entry.staff.values()].sort((a, b) => {
+      if (b.decls !== a.decls) return b.decls - a.decls;
+      return a.staffName.localeCompare(b.staffName, "vi") || a.staffKey.localeCompare(b.staffKey);
+    });
+
+    return {
+      maHq,
+      decls: entry.decls,
+      share: 0,
+      loaiHinh,
+      topStaff: staffRanking.length > 0 ? staffRanking[0] : null,
+    };
+  });
+
+  const officeTotalDecls = officeItems.reduce((sum, office) => sum + office.decls, 0);
+
+  for (const office of officeItems) {
+    office.share = officeTotalDecls > 0 ? office.decls / officeTotalDecls : 0;
+  }
+
+  officeItems.sort((a, b) => {
+    if (b.decls !== a.decls) return b.decls - a.decls;
+    if (a.maHq === "") return 1;
+    if (b.maHq === "") return -1;
+    return a.maHq.localeCompare(b.maHq);
+  });
+
+
+
   return {
 
     rows: sortedRows,
+
+    offices: officeItems,
 
     unknownTypeCodes: listUnclassifiedTypeCodes(typeCodeItems, { timeline, fallbackRules: effectiveRules }),
 

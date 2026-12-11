@@ -10,8 +10,9 @@ function toQuery(pairs) {
   return `?${params.toString()}`;
 }
 
-/** Trang Tờ khai đã lọc sẵn: kỳ, nhân viên (tên như lưu trên tờ khai), tổ, từ khóa, cờ lọc. */
-export function declarationsHref({ from, to, staff, team, q, flags } = {}) {
+/** Trang Tờ khai đã lọc sẵn: kỳ, nhân viên (tên như lưu trên tờ khai), tổ, từ khóa, cờ lọc,
+ * cơ quan hải quan (spec hq-office-stats D6/D7 — mã chi cục hoặc sentinel "__none__"). */
+export function declarationsHref({ from, to, staff, team, q, flags, hq } = {}) {
   const hasRange = Boolean(from) && Boolean(to);
   return toQuery([
     ["tab", "import"],
@@ -23,6 +24,7 @@ export function declarationsHref({ from, to, staff, team, q, flags } = {}) {
     ["team", team],
     ["q", q],
     ["flags", flags],
+    ["hq", hq],
   ]);
 }
 

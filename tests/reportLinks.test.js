@@ -36,6 +36,23 @@ describe("declarationsHref — design mục 7", () => {
   it("thiếu một đầu của kỳ thì bỏ cả ba tham số kỳ", () => {
     expect(declarationsHref({ from: "2026-11-01" })).toBe("?tab=import&importTab=list");
   });
+
+  it("spec hq-office-stats D6: kèm hq thì link mang hq=<ma> (deep link tu tab Theo hai quan)", () => {
+    expect(declarationsHref({ from: "2026-11-01", to: "2026-11-30", hq: "18A3" })).toBe(
+      BASE + "&hq=18A3",
+    );
+  });
+
+  it("pseudo-office: hq=__none__ giu nguyen sentinel cua bo loc D7 (to khai chua co chi cuc)", () => {
+    expect(declarationsHref({ from: "2026-11-01", to: "2026-11-30", hq: "__none__" })).toBe(
+      BASE + "&hq=__none__",
+    );
+  });
+
+  it("hq rong/khong truyen thi khong them param", () => {
+    expect(declarationsHref({ from: "2026-11-01", to: "2026-11-30", hq: "" })).toBe(BASE);
+    expect(declarationsHref({ from: "2026-11-01", to: "2026-11-30" })).toBe(BASE);
+  });
 });
 
 describe("mstHref / adjustmentsHref / rulesHref", () => {

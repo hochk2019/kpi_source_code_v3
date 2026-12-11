@@ -11,8 +11,8 @@ import {
 } from "../src/components/reporting/reportViews.js";
 
 describe("reportViews — hang so", () => {
-  it("REPORT_VIEWS dung thu tu 6 view theo design (them companies o report-page-upgrade B2)", () => {
-    expect(REPORT_VIEWS).toEqual(["overview", "teams", "staff", "companies", "adjustments", "schedule"]);
+  it("REPORT_VIEWS dung thu tu 7 view (hq them boi spec hq-office-stats D6, sau companies truoc adjustments)", () => {
+    expect(REPORT_VIEWS).toEqual(["overview", "teams", "staff", "companies", "hq", "adjustments", "schedule"]);
   });
 
   it("moi view deu co nhan tieng Viet", () => {
@@ -42,6 +42,14 @@ describe("resolveReportView — bang test spec 2.2", () => {
 
   it("(schedule, khach=true) -> overview", () => {
     expect(resolveReportView("schedule", { isGuest: true })).toBe("overview");
+  });
+
+  it("(hq, khach=false) -> hq — view moi cua spec hq-office-stats", () => {
+    expect(resolveReportView("hq", { isGuest: false })).toBe("hq");
+  });
+
+  it("(hq, khach=true) -> hq — khach van doc duoc nhu moi tab phan tich khac", () => {
+    expect(resolveReportView("hq", { isGuest: true })).toBe("hq");
   });
 });
 

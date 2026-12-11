@@ -260,6 +260,7 @@ export class ReportingService {
       from: query.from,
       to: query.to,
       adjustments: snapshot.adjustments,
+      officeCatalog: snapshot.officeCatalog,
     }) as unknown as ReportingViewReadModels;
     const range = baseModels.summary.range;
     const from = normalizeText(query.from) || range?.from || '';
@@ -316,6 +317,7 @@ export class ReportingService {
       from: query.from,
       to: query.to,
       adjustments: snapshot.adjustments,
+      officeCatalog: snapshot.officeCatalog,
     });
     return pickDetailRows(readModels as unknown as Record<string, unknown>, scope, key);
   }

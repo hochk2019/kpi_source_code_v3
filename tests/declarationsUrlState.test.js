@@ -25,6 +25,7 @@ describe("readDeclarationsUrlState — đọc và chuẩn hóa", () => {
       staff: "",
       team: "",
       type: "",
+      hq: "",
       kind: "",
       flags: "",
       deleted: "",
@@ -183,5 +184,50 @@ describe("writeDeclarationsUrlState — ghi và round trip", () => {
     const search = window.location.search;
     expect(search).not.toContain("staff=");
     expect(search).toContain("team=");
+  });
+});
+
+// spec hq-office-stats design 6: tham số hq hành xử y hệt staff/team/type.
+describe("hq — tham số lọc chi cục (spec hq-office-stats)", () => {
+  it("mặc định hq rỗng", () => {
+    expect(readDeclarationsUrlState("").hq).toBe("");
+  });
+
+  it("đọc hq từ URL, round trip khi ghi", () => {
+    const written = writeDeclarationsUrlState({ hq: "18A3" });
+    expect(window.location.search).toContain("hq=18A3");
+    expect(readFromLocation().hq).toBe("18A3");
+    expect(written.hq).toBe("18A3");
+  });
+
+  it("hq=__none__ round trip nguyên vẹn", () => {
+    writeDeclarationsUrlState({ hq: "__none__" });
+    expect(window.location.search).toContain("hq=__none__");
+    expect(readFromLocation().hq).toBe("__none__");
+  });
+
+  it("hq rỗng không ghi lên URL", () => {
+    writeDeclarationsUrlState({ hq: "" });
+    expect(window.location.search).not.toContain("hq=");
+  });
+
+  it("đổi hq reset page về 1", () => {
+    writeDeclarationsUrlState({ page: 4 });
+    expect(writeDeclarationsUrlState({ hq: "18A3" }).page).toBe(1);
+  });
+
+  it("patch các filter khác giữ nguyên hq đang có", () => {
+    writeDeclarationsUrlState({ hq: "18A3" });
+    writeDeclarationsUrlState({ staff: "Lê Thị Mai" });
+    expect(readFromLocation().hq).toBe("18A3");
+  });
+
+  it("hq viết thường trong URL chuẩn hoá thành HOA (khớp option của select)", () => {
+    expect(readDeclarationsUrlState("?hq=18a3").hq).toBe("18A3");
+  });
+
+  it("hq=__NONE__ (hoa) chuẩn hoá về sentinel thường __none__", () => {
+    expect(readDeclarationsUrlState("?hq=__NONE__").hq).toBe("__none__");
+    expect(readDeclarationsUrlState("?hq=__None__").hq).toBe("__none__");
   });
 });

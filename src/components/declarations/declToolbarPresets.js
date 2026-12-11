@@ -12,7 +12,7 @@ export function presetFiltersFromParams(urlParams = {}) {
 }
 
 // Khoa loc nao khong co trong preset thi reset ve rong khi ap — "ap dung no khoi phuc bo loc".
-const PRESET_RESET_KEYS = ["range", "month", "from", "to", "q", "staff", "team", "type", "kind", "flags", "deleted", "sort"];
+const PRESET_RESET_KEYS = ["range", "month", "from", "to", "q", "staff", "team", "type", "hq", "kind", "flags", "deleted", "sort"];
 
 export function buildPresetApplyPatch(filters = {}) {
   const patch = { page: "" };

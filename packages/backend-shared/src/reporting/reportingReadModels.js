@@ -37,6 +37,7 @@ export function buildReportingReadModels(rowsInput, options = {}) {
       }),
       assignmentCounts: buildAssignmentCounts(rowsInput),
       unknownTypeCodes: Array.isArray(report?.unknownTypeCodes) ? report.unknownTypeCodes : [],
+      offices: resolveOfficeDisplayNames(report?.offices, options.officeCatalog),
     },
     staff: {
       range: report?.range || { from: '', to: '' },
@@ -158,6 +159,21 @@ function toRuleSetReference(ruleSet) {
 
 function normalizeRowList(input) {
   return Array.isArray(input) ? input.filter(isRecord) : [];
+}
+
+// spec hq-office-stats design 2.2: displayName resolve server-side qua catalog —
+// mã rỗng thành "Chưa rõ chi cục", mã lạ giữ nguyên mã, UI không tự resolve.
+function resolveOfficeDisplayNames(officesInput, officeCatalog) {
+  if (!Array.isArray(officesInput)) return [];
+  const catalog = officeCatalog && typeof officeCatalog === 'object' ? officeCatalog : {};
+  return officesInput.map((office) => {
+    if (!office || typeof office !== 'object') return office;
+    const maHq = normalizeText(office.maHq);
+    const displayName = maHq === ''
+      ? 'Chưa rõ chi cục'
+      : normalizeText(catalog[maHq]) || maHq;
+    return { ...office, displayName };
+  });
 }
 
 function buildAssignmentCounts(rowsInput) {

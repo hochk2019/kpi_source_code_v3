@@ -122,7 +122,7 @@ export default function DeclarationsListTab({
   const activeFlags = useMemo(() => (url.flags ? url.flags.split(",").filter(Boolean) : []), [url.flags]);
 
   const filtersActive = Boolean(
-    url.q || url.staff || url.team || url.type || url.kind || url.flags || url.deleted,
+    url.q || url.staff || url.team || url.type || url.hq || url.kind || url.flags || url.deleted,
   );
   const emptyKind = !loading && !error && views.length === 0 ? (filtersActive ? "filtered" : "month") : null;
 
@@ -143,7 +143,7 @@ export default function DeclarationsListTab({
   };
 
   const onClearFilters = () => {
-    patchUrl({ q: "", staff: "", team: "", type: "", kind: "", flags: "", deleted: "" });
+    patchUrl({ q: "", staff: "", team: "", type: "", hq: "", kind: "", flags: "", deleted: "" });
   };
 
   const onToggleRow = (view) => {
@@ -191,6 +191,7 @@ export default function DeclarationsListTab({
         staff={url.staff}
         team={url.team}
         type={url.type}
+        hq={url.hq}
         kind={url.kind}
         onFilterChange={onFilterChange}
         options={data?.options ?? null}

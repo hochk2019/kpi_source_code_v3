@@ -8,6 +8,8 @@ export interface DeclarationAsyncReader {
   readDeclarationRowsByKeys?(keys: string[]): Promise<unknown[]>;
   /** Bản ghi có Số 11 (`declaration_no`) thuộc danh sách, mọi nhánh. Reader không lọc được thì bỏ trống. */
   readDeclarationRowsBySoTk?(soTks: string[]): Promise<unknown[]>;
+  /** spec hq-office-stats: danh mục mã chi cục -> tên hiển thị. Reader không có bảng thì trả rỗng. */
+  readHqOfficeCatalog?(): Promise<Array<{ maHq: string; displayName: string }>>;
 }
 
 export function createDeclarationAsyncReader(reader: BusinessSnapshotReader): DeclarationAsyncReader {

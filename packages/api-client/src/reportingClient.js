@@ -447,6 +447,51 @@ function toUnknownTypeCodes(input) {
   return items;
 }
 
+// hq-office-stats D5: read model chi cuc hai quan — giu nguyen thu tu server sap xep,
+// chi chuan hoa kieu va loai ban ghi loi (khong co ma loai hinh / decls khong hop le).
+function toOfficeLoaiHinh(input) {
+  if (!Array.isArray(input)) return [];
+  const items = [];
+  for (const entry of input) {
+    if (!isRecord(entry)) continue;
+    const code = typeof entry.code === "string" ? entry.code.trim() : "";
+    const decls = Number(entry.decls);
+    if (!code || !Number.isFinite(decls) || decls <= 0) continue;
+    items.push({ code, decls });
+  }
+  return items;
+}
+
+function toOffices(input) {
+  if (!Array.isArray(input)) return [];
+  const items = [];
+  for (const entry of input) {
+    if (!isRecord(entry)) continue;
+    const maHq = typeof entry.maHq === "string" ? entry.maHq : "";
+    const declsRaw = Number(entry.decls);
+    const decls = Number.isFinite(declsRaw) && declsRaw > 0 ? declsRaw : 0;
+    const shareRaw = Number(entry.share);
+    const topStaff = isRecord(entry.topStaff)
+      ? {
+          // staffKey bat buoc phai qua duoc ranh gioi: tab hq dung no cho click-through
+          // focus nhan vien (spec hq-office-stats D6) — dot D5 lo lam roi truong nay.
+          staffKey: typeof entry.topStaff.staffKey === "string" ? entry.topStaff.staffKey : "",
+          staffName: typeof entry.topStaff.staffName === "string" ? entry.topStaff.staffName : "",
+          decls: Number(entry.topStaff.decls) || 0,
+        }
+      : null;
+    items.push({
+      maHq,
+      displayName: typeof entry.displayName === "string" ? entry.displayName : "",
+      decls,
+      share: Number.isFinite(shareRaw) ? shareRaw : 0,
+      loaiHinh: toOfficeLoaiHinh(entry.loaiHinh),
+      topStaff,
+    });
+  }
+  return items;
+}
+
 function toCompanyInsights(input) {
   const source = isRecord(input) ? input : {};
 
@@ -638,6 +683,7 @@ export function createEmptyReportingViewModel(range = {}, currentRules = null) {
     companyInsights: toCompanyInsights(null),
     assignmentCounts: toAssignmentCounts(null),
     unknownTypeCodes: toUnknownTypeCodes(null),
+    offices: [],
     staff: createKeyedCollection([]),
     teams: createKeyedCollection([]),
   };
@@ -732,6 +778,7 @@ export function buildReportingViewModel({ meta, summary, staff, teams, currentRu
     companyInsights: toCompanyInsights(summaryData.companyInsights),
     assignmentCounts: toAssignmentCounts(summaryData.assignmentCounts),
     unknownTypeCodes: toUnknownTypeCodes(summaryData.unknownTypeCodes),
+    offices: toOffices(summaryData.offices),
     staff: createKeyedCollection(staffItems),
     teams: createKeyedCollection(teamItems),
   };

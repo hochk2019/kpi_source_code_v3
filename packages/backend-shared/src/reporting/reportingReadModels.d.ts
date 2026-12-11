@@ -7,6 +7,7 @@ export function buildReportingReadModels(
     to?: string;
     adjustments?: unknown[];
     limit?: number;
+    officeCatalog?: Record<string, string>;
   },
 ): {
   summary: Record<string, unknown>;

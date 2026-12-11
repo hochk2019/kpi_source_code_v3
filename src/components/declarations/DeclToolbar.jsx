@@ -25,9 +25,10 @@ export default function DeclToolbar({
   staff = "",
   team = "",
   type = "",
+  hq = "",
   kind = "",
-  onFilterChange = () => {}, // (key: 'staff'|'team'|'type'|'kind', value)
-  options = null, // { staff: [], teams: [], types: [] } từ API page; null khi chưa tải
+  onFilterChange = () => {}, // (key: 'staff'|'team'|'type'|'hq'|'kind', value)
+  options = null, // { staff: [], teams: [], types: [], offices: [{ code, name }] } từ API page; null khi chưa tải
   // C8 — phần mở rộng; mặc định no-op để test/dùng cũ không vỡ
   urlParams = {},
   onApplyParams = () => {}, // (patch) — ghi tham số URL (áp preset, bật tờ đã xoá)
@@ -39,6 +40,7 @@ export default function DeclToolbar({
   const staffOptions = options?.staff ?? [];
   const teamOptions = options?.teams ?? [];
   const typeOptions = options?.types ?? [];
+  const officeOptions = options?.offices ?? [];
 
   const { presets, createPreset, deletePreset } = useFilterPresets("declarations-list", { enabled: canSavePresets });
   const [selectedPresetId, setSelectedPresetId] = useState("");
@@ -145,6 +147,20 @@ export default function DeclToolbar({
             {code}
           </option>
         ))}
+      </select>
+      <select
+        aria-label={copy.hq}
+        className={SELECT_CLASS}
+        value={hq}
+        onChange={(event) => onFilterChange("hq", event.target.value)}
+      >
+        <option value="">{allOption(copy.hq)}</option>
+        {officeOptions.map((office) => (
+          <option key={office.code} value={office.code}>
+            {office.name === office.code ? office.code : `${office.code} · ${office.name}`}
+          </option>
+        ))}
+        <option value="__none__">{copy.hqUnknown}</option>
       </select>
       <select
         aria-label={copy.kind}

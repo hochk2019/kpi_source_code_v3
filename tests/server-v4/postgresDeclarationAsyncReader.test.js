@@ -81,6 +81,10 @@ describe("server-v4 postgres declaration async reader", () => {
         licenseRuleStamp: "",
         licenseReconciledAt: "",
         licenseReconciled: false,
+        customs_office_code: "",
+        ma_hq: "",
+        customs_office_name: "",
+        ten_hq: "",
       },
     ]);
     expect(pool.query).toHaveBeenCalledTimes(1);

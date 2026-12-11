@@ -122,8 +122,8 @@ const INSERT_DECLARATION_EVENT_SQL =
 const UPSERT_IMPORTED_DECLARATION_SQL =
   'INSERT INTO declarations (' +
   'id, declaration_no, declaration_no_raw, branch_code, declared_at, tax_code, company_name, customs_type_code, ' +
-  'item_count, license_count, staff_name_snapshot, team_name_snapshot, agency_text, is_export, co_line_count, deleted_at' +
-  ') VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NULL) ' +
+  'item_count, license_count, staff_name_snapshot, team_name_snapshot, agency_text, is_export, co_line_count, customs_office_code, customs_office_name, deleted_at' +
+  ') VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NULL) ' +
   'ON CONFLICT (id) DO UPDATE SET ' +
   'declaration_no = EXCLUDED.declaration_no, ' +
   'declaration_no_raw = EXCLUDED.declaration_no_raw, ' +
@@ -139,7 +139,17 @@ const UPSERT_IMPORTED_DECLARATION_SQL =
   'agency_text = EXCLUDED.agency_text, ' +
   'is_export = EXCLUDED.is_export, ' +
   'co_line_count = EXCLUDED.co_line_count, ' +
+  // QĐ-2: mã HQ rỗng của nguồn sau không bao giờ xoá mã đang có (spec hq-office-stats 2.6).
+  'customs_office_code = CASE WHEN EXCLUDED.customs_office_code <> \'\' THEN EXCLUDED.customs_office_code ELSE declarations.customs_office_code END, ' +
+  'customs_office_name = CASE WHEN EXCLUDED.customs_office_name <> \'\' THEN EXCLUDED.customs_office_name ELSE declarations.customs_office_name END, ' +
   'deleted_at = NULL';
+
+const UPSERT_HQ_OFFICE_CATALOG_SQL =
+  'INSERT INTO hq_office_catalog (ma_hq, display_name, raw_name, source, updated_at) ' +
+  'VALUES ($1, $2, $3, \'import\', $4) ' +
+  'ON CONFLICT (ma_hq) DO UPDATE SET ' +
+  'raw_name = CASE WHEN EXCLUDED.raw_name <> \'\' THEN EXCLUDED.raw_name ELSE hq_office_catalog.raw_name END, ' +
+  'updated_at = EXCLUDED.updated_at';
 
 const READ_DECLARATION_EVENTS_SQL =
   'SELECT id::text AS id, event_type, payload, actor_username, occurred_at::text AS occurred_at ' +
@@ -242,6 +252,8 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
       return;
     }
 
+    const knownOffices = new Map<string, string>();
+
     await withPgTransaction(this.pool, async (client) => {
       for (const entry of entries) {
         const row = cloneDeclarationRecord(entry.nextRecord);
@@ -264,7 +276,14 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
           normalizeImportedText(row.agency_text ?? row.agency ?? row.dai_ly),
           normalizeImportedBoolean(row.is_export ?? row.isExport),
           normalizeImportedInteger(row.co_line_count ?? row.co ?? row.coLineCount),
+          normalizeImportedText(row.customs_office_code ?? row.ma_hq),
+          normalizeImportedText(row.customs_office_name ?? row.ten_hq),
         ]);
+
+        const officeCode = normalizeImportedText(row.customs_office_code ?? row.ma_hq);
+        if (officeCode) {
+          knownOffices.set(officeCode, normalizeImportedText(row.customs_office_name ?? row.ten_hq));
+        }
 
         await client.query(DELETE_DECLARATION_LICENSE_CODES_SQL, [declarationId]);
 
@@ -277,6 +296,17 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
             excludedCodes.has(code),
           ]);
         }
+      }
+
+      // Tự ghi danh mã HQ lạ vào danh mục (spec hq-office-stats 2.2): thêm mới với tên thô,
+      // mã đã có chỉ làm mới tên thô/updated_at — tuyệt đối không đụng display_name đã seed.
+      for (const [officeCode, officeName] of knownOffices) {
+        await client.query(UPSERT_HQ_OFFICE_CATALOG_SQL, [
+          officeCode,
+          officeName || officeCode,
+          officeName,
+          new Date().toISOString(),
+        ]);
       }
     });
   }

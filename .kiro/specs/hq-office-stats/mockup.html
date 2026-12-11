@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xem trước: thống kê theo cơ quan hải quan — Golden Logistics KPI</title>
+<style>
+  :root {
+    --ds-surface-base: #eef2f6;
+    --ds-surface-muted: #e8eef4;
+    --ds-surface-card: #ffffff;
+    --ds-border-subtle: #dbe3ec;
+    --ds-border-strong: #bccad8;
+    --ds-text-primary: #0f2233;
+    --ds-text-secondary: #3c4d5e;
+    --ds-text-muted: #5f6d81;
+    --ds-text-muted-soft: #8a99ab;
+    --ds-chart-1: #0b6591;
+    --ds-chart-2: #2f9e8f;
+    --ds-chart-3: #c27a00;
+    --ds-chart-4: #7a5ea8;
+    --ds-chart-5: #64748b;
+    --ds-brand-gold: #c9961a;
+    --ds-success: #1f8a4c;
+    --ds-warning: #c27a00;
+    --ds-danger: #b4452f;
+    --ds-font-sans: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+    --ds-radius: 8px;
+    --ds-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { color-scheme: light; }
+  body {
+    font-family: var(--ds-font-sans);
+    font-size: 14px;
+    color: var(--ds-text-primary);
+    background: var(--ds-surface-base);
+    padding-bottom: 64px;
+  }
+  .page { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; letter-spacing: 0.01em; }
+
+  /* ---- khung bản xem trước (không phải UI hệ thống) ---- */
+  .preview-banner {
+    background: #fff8e8;
+    border-bottom: 1px solid #ecd9a8;
+    padding: 10px 20px;
+    font-size: 13px;
+    color: #6b5410;
+  }
+  .preview-head { padding: 28px 0 8px; }
+  .preview-head h1 { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+  .preview-head p { color: var(--ds-text-secondary); font-size: 14px; max-width: 72ch; line-height: 1.55; }
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; }
+  .toc a {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border: 1px solid var(--ds-border-strong); border-radius: 999px;
+    background: var(--ds-surface-card); color: var(--ds-text-primary);
+    text-decoration: none; font-size: 13px; font-weight: 500;
+  }
+  .toc a:hover { border-color: var(--ds-chart-1); color: var(--ds-chart-1); }
+  .idea { margin-top: 44px; }
+  .idea-head { margin-bottom: 12px; max-width: 90ch; }
+  .idea-tag {
+    display: inline-block; font-size: 12px; font-weight: 600; color: var(--ds-chart-1);
+    border: 1px solid var(--ds-chart-1); border-radius: 4px; padding: 1px 7px; margin-bottom: 6px;
+  }
+  .idea-head h2 { font-size: 17px; font-weight: 600; margin-bottom: 4px; }
+  .idea-head .desc { color: var(--ds-text-secondary); font-size: 13.5px; line-height: 1.55; }
+  .idea-note {
+    margin-top: 10px; font-size: 12.5px; color: var(--ds-text-muted); line-height: 1.6;
+    border-left: 2px solid var(--ds-border-strong); padding-left: 10px;
+  }
+  .idea-note b { color: var(--ds-text-secondary); font-weight: 600; }
+
+  /* ---- panel hệ thống (mô phỏng thật) ---- */
+  .panel {
+    background: var(--ds-surface-card);
+    border: 1px solid var(--ds-border-subtle);
+    border-radius: var(--ds-radius);
+    padding: 12px 16px;
+  }
+  .panel-title { font-size: 15px; font-weight: 600; }
+  .panel-caption { font-size: 12px; color: var(--ds-text-muted); font-weight: 400; margin-left: 6px; }
+  .stack-track {
+    display: flex; height: 12px; width: 100%; overflow: hidden;
+    border-radius: 999px; background: var(--ds-surface-muted);
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 12px; color: var(--ds-text-secondary); }
+  .legend .key { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; }
+  .lh-rows { list-style: none; margin-top: 8px; }
+  .lh-row {
+    display: flex; align-items: center; gap: 10px; padding: 4px 8px; position: relative;
+    border-radius: 4px;
+  }
+  .lh-row:hover, .lh-row:focus-within { background: var(--ds-surface-muted); }
+  .lh-rank { width: 16px; text-align: right; font-size: 12px; color: var(--ds-text-muted); }
+  .lh-code { width: 40px; font-size: 13px; font-weight: 500; }
+  .bar-track { flex: 1; height: 4px; border-radius: 999px; background: var(--ds-surface-muted); display: block; }
+  .bar-fill { display: block; height: 4px; border-radius: 999px; }
+  .lh-val { font-size: 13px; font-weight: 600; }
+
+  /* tooltip */
+  .tip-anchor { position: relative; }
+  .tip {
+    position: absolute; z-index: 40; top: calc(100% + 4px); left: 24px;
+    background: var(--ds-surface-card); border: 1px solid var(--ds-border-subtle);
+    border-radius: 6px; padding: 8px 10px; min-width: 190px;
+    box-shadow: 0 4px 14px rgba(15, 34, 51, 0.12);
+    font-size: 12.5px; display: none; pointer-events: none;
+  }
+  .tip-anchor:hover .tip, .tip-anchor:focus-within .tip { display: block; }
+  .tip .tip-title { font-weight: 600; margin-bottom: 4px; }
+  .tip .tip-line { display: flex; justify-content: space-between; gap: 16px; padding: 1px 0; color: var(--ds-text-secondary); }
+  .tip .tip-line .v { font-weight: 600; color: var(--ds-text-primary); }
+
+  /* ý tưởng 1: hàng chi cục với dấu vân tay */
+  .fp-row {
+    display: grid; grid-template-columns: 16px 210px 1fr 64px; align-items: center; gap: 10px;
+    padding: 6px 8px; border-radius: 4px; position: relative;
+  }
+  .fp-row:hover, .fp-row:focus-within { background: var(--ds-surface-muted); }
+  .fp-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fp-name .fp-code { color: var(--ds-text-muted); font-weight: 400; margin-right: 6px; }
+  .fp-track { display: flex; height: 8px; width: 100%; overflow: hidden; border-radius: 999px; background: var(--ds-surface-muted); }
+  .fp-seg { display: block; height: 100%; }
+  .fp-total { text-align: right; font-size: 13px; font-weight: 600; }
+
+  /* ý tưởng 2: heatmap */
+  .heat-wrap { overflow-x: auto; }
+  table.heat { border-collapse: collapse; width: 100%; font-size: 13px; }
+  table.heat th {
+    font-weight: 500; color: var(--ds-text-secondary); font-size: 12px;
+    padding: 6px 8px; text-align: right; white-space: nowrap;
+  }
+  table.heat th.hq, table.heat td.hq { text-align: left; }
+  table.heat td { padding: 5px 8px; text-align: right; }
+  table.heat td.hq { font-weight: 500; white-space: nowrap; }
+  table.heat td.hq .hcode { color: var(--ds-text-muted); font-weight: 400; margin-right: 8px; }
+  table.heat td.cell { font-weight: 600; border-radius: 3px; min-width: 56px; }
+  table.heat td.zero { color: var(--ds-text-muted-soft); font-weight: 400; }
+  table.heat tr.total td, table.heat tr.total th { border-top: 1px solid var(--ds-border-subtle); font-weight: 600; }
+  .heat-scale { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--ds-text-muted); }
+  .heat-grad { width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(to right, #eef2f6, var(--ds-chart-1)); }
+
+  /* ý tưởng 3: segmented */
+  .seg { display: inline-flex; border: 1px solid var(--ds-border-strong); border-radius: 6px; overflow: hidden; }
+  .seg button {
+    border: 0; background: var(--ds-surface-card); padding: 5px 14px; font-size: 13px;
+    font-family: inherit; color: var(--ds-text-secondary); cursor: pointer;
+  }
+  .seg button.on { background: var(--ds-chart-1); color: #fff; font-weight: 600; }
+  .xrow { border-bottom: 1px solid var(--ds-surface-muted); }
+  .xrow-head {
+    display: grid; grid-template-columns: 16px 210px 1fr 64px 28px; align-items: center; gap: 10px;
+    padding: 7px 8px; cursor: pointer; user-select: none; border-radius: 4px;
+  }
+  .xrow-head:hover { background: var(--ds-surface-muted); }
+  .xrow-detail { padding: 4px 8px 12px 36px; display: none; }
+  .xrow.open .xrow-detail { display: block; }
+  .chev { display: inline-block; transition: transform 150ms var(--ds-ease-out); color: var(--ds-text-muted); font-size: 11px; text-align: center; }
+  .xrow.open .chev { transform: rotate(90deg); }
+
+  /* ý tưởng 4: tab riêng */
+  .tabbar { display: flex; gap: 2px; border-bottom: 1px solid var(--ds-border-subtle); margin-bottom: 14px; }
+  .tabbar span {
+    padding: 8px 14px; font-size: 14px; color: var(--ds-text-muted); border-bottom: 2px solid transparent;
+  }
+  .tabbar span.on { color: var(--ds-chart-1); font-weight: 600; border-bottom-color: var(--ds-chart-1); }
+  .kpi-strip {
+    display: flex; flex-wrap: wrap; align-items: stretch; gap: 0;
+    border: 1px solid var(--ds-border-subtle); border-radius: var(--ds-radius);
+    background: var(--ds-surface-card); margin-bottom: 14px;
+  }
+  .kpi-item { padding: 10px 18px; border-right: 1px solid var(--ds-border-subtle); min-width: 130px; }
+  .kpi-item:last-child { border-right: 0; }
+  .kpi-item .k-label { font-size: 12px; color: var(--ds-text-muted); margin-bottom: 2px; }
+  .kpi-item .k-val { font-size: 20px; font-weight: 600; }
+  .kpi-item .k-sub { font-size: 11.5px; color: var(--ds-text-muted-soft); }
+  table.rank { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.rank th {
+    text-align: left; font-size: 12px; font-weight: 500; color: var(--ds-text-muted);
+    padding: 8px 10px; border-bottom: 1px solid var(--ds-border-subtle); white-space: nowrap;
+  }
+  table.rank th.r, table.rank td.r { text-align: right; }
+  table.rank td { padding: 8px 10px; border-bottom: 1px solid var(--ds-surface-muted); vertical-align: middle; }
+  table.rank tbody tr { cursor: pointer; }
+  table.rank tbody tr:hover td { background: var(--ds-surface-muted); }
+  table.rank tr.open td { background: #f4f9fc; }
+  .mini-track { display: flex; height: 8px; width: 130px; overflow: hidden; border-radius: 999px; background: var(--ds-surface-muted); }
+  .rank-detail td { padding: 0 10px 14px 48px; border-bottom: 1px solid var(--ds-border-subtle); }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; max-width: 720px; padding-top: 10px; }
+  .detail-grid .d-row { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; border-bottom: 1px dashed var(--ds-surface-muted); }
+  .d-row .d-k { color: var(--ds-text-secondary); }
+  .d-row .d-v { font-weight: 600; }
+  .linklike { color: var(--ds-chart-1); font-weight: 500; }
+  .flow-note {
+    margin-top: 12px; background: #f4f9fc; border: 1px solid #d2e5f0; border-radius: 6px;
+    padding: 10px 14px; font-size: 12.5px; color: var(--ds-text-secondary); line-height: 1.6;
+  }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 860px) { .two-col { grid-template-columns: 1fr; } .fp-row, .xrow-head { grid-template-columns: 16px 130px 1fr 56px; } }
+</style>
+</head>
+<body>
+<div class="preview-banner">
+  Đây là <b>bản xem trước ý tưởng</b> — chưa phải tính năng thật. Toàn bộ số liệu, tên chi cục và loại hình dưới đây là <b>dữ liệu minh họa</b> (mã 18A3 = Bắc Ninh theo thông tin Lan cung cấp). Rê chuột hoặc bấm vào các hàng để thử tương tác.
+</div>
+
+<div class="page">
+  <div class="preview-head">
+    <h1>Thống kê theo cơ quan hải quan — 4 hướng thể hiện</h1>
+    <p>Bối cảnh: mỗi tờ khai đều đăng ký tại một cơ quan hải quan (chi cục), ví dụ Bắc Ninh, Hải Phòng… Hiện hệ thống chưa thống kê theo chiều này. Dưới đây là 4 cách thể hiện để Lan chọn — ý tưởng 1, 2, 3 nằm gọn trong khối “Cơ cấu tờ khai” ở tab Tổng quan; ý tưởng 4 là một tab riêng đầy đủ.</p>
+    <div class="toc">
+      <a href="#hien-tai">Khối hiện tại</a>
+      <a href="#yt1">Ý tưởng 1 · Dấu vân tay chi cục</a>
+      <a href="#yt2">Ý tưởng 2 · Bản đồ nhiệt</a>
+      <a href="#yt3">Ý tưởng 3 · Chuyển chế độ</a>
+      <a href="#yt4">Ý tưởng 4 · Tab riêng “Theo hải quan”</a>
+    </div>
+  </div>
+
+  <!-- ================= HIỆN TẠI ================= -->
+  <section class="idea" id="hien-tai">
+    <div class="idea-head">
+      <h2 style="font-size:15px">Khối “Cơ cấu tờ khai” hiện tại — để đối chiếu</h2>
+    </div>
+    <div class="panel" style="max-width:560px">
+      <div class="panel-title">Cơ cấu tờ khai<span class="panel-caption">trong kỳ</span></div>
+      <div class="stack-track" style="margin-top:8px">
+        <span style="width:60.4%;background:var(--ds-chart-1);display:block"></span>
+        <span style="width:39.6%;background:var(--ds-chart-3);display:block"></span>
+      </div>
+      <div class="legend">
+        <span class="key"><span class="dot" style="background:var(--ds-chart-1)"></span><b>Nhập</b>&nbsp;<span class="num">512</span>&nbsp;(60,4%)</span>
+        <span class="key"><span class="dot" style="background:var(--ds-chart-3)"></span><b>Xuất</b>&nbsp;<span class="num">335</span>&nbsp;(39,6%)</span>
+      </div>
+      <ul class="lh-rows">
+        <li class="lh-row"><span class="lh-rank">1</span><span class="lh-code">B11</span><span class="bar-track"><span class="bar-fill" style="width:100%;background:var(--ds-chart-2)"></span></span><span class="lh-val num">463</span></li>
+        <li class="lh-row"><span class="lh-rank">2</span><span class="lh-code">A11</span><span class="bar-track"><span class="bar-fill" style="width:53%;background:var(--ds-chart-2)"></span></span><span class="lh-val num">246</span></li>
+        <li class="lh-row"><span class="lh-rank">3</span><span class="lh-code">A12</span><span class="bar-track"><span class="bar-fill" style="width:15%;background:var(--ds-chart-2)"></span></span><span class="lh-val num">68</span></li>
+        <li class="lh-row"><span class="lh-rank">4</span><span class="lh-code">E31</span><span class="bar-track"><span class="bar-fill" style="width:11%;background:var(--ds-chart-2)"></span></span><span class="lh-val num">50</span></li>
+        <li class="lh-row"><span class="lh-rank">5</span><span class="lh-code">E62</span><span class="bar-track"><span class="bar-fill" style="width:4%;background:var(--ds-chart-2)"></span></span><span class="lh-val num">20</span></li>
+      </ul>
+    </div>
+    <div class="idea-note">Hiện tại chỉ có cơ cấu nhập/xuất và top loại hình — <b>chưa có chiều cơ quan hải quan</b>. Cả 4 ý tưởng dưới đây đều giữ nguyên phần nhập/xuất này, chỉ thêm chiều mới.</div>
+  </section>
+
+  <!-- ================= Ý TƯỞNG 1 ================= -->
+  <section class="idea" id="yt1">
+    <div class="idea-head">
+      <span class="idea-tag">Ý tưởng 1 — đề xuất của tôi</span>
+      <h2>“Dấu vân tay” từng chi cục</h2>
+      <p class="desc">Mỗi chi cục một hàng: tên, tổng số tờ khai và một <b>thanh nhiều màu</b> — mỗi màu là một loại hình. Nhìn hình dạng thanh là biết ngay chi cục đó “chuyên” loại hình gì. Rê chuột vào hàng để xem chi tiết.</p>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Cơ cấu tờ khai<span class="panel-caption">trong kỳ</span></div>
+      <div class="stack-track" style="margin-top:8px">
+        <span style="width:60.4%;background:var(--ds-chart-1);display:block"></span>
+        <span style="width:39.6%;background:var(--ds-chart-3);display:block"></span>
+      </div>
+      <div class="legend">
+        <span class="key"><span class="dot" style="background:var(--ds-chart-1)"></span><b>Nhập</b>&nbsp;<span class="num">512</span>&nbsp;(60,4%)</span>
+        <span class="key"><span class="dot" style="background:var(--ds-chart-3)"></span><b>Xuất</b>&nbsp;<span class="num">335</span>&nbsp;(39,6%)</span>
+      </div>
+
+      <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--ds-surface-muted)">
+        <div style="font-size:13px;font-weight:600;margin-bottom:2px">Cơ quan hải quan trong kỳ</div>
+        <div class="legend" style="margin:0 0 6px">
+          <span class="key"><span class="dot" style="background:var(--ds-chart-1)"></span>B11</span>
+          <span class="key"><span class="dot" style="background:var(--ds-chart-2)"></span>A11</span>
+          <span class="key"><span class="dot" style="background:var(--ds-chart-3)"></span>A12</span>
+          <span class="key"><span class="dot" style="background:var(--ds-chart-4)"></span>E31</span>
+          <span class="key"><span class="dot" style="background:var(--ds-chart-5)"></span>E62</span>
+        </div>
+
+        <!-- Bắc Ninh: B11 268, A11 84, A12 22, E31 12 = 386 -->
+        <div class="fp-row tip-anchor" tabindex="0">
+          <span class="lh-rank">1</span>
+          <span class="fp-name"><span class="fp-code mono">18A3</span>HQ Bắc Ninh</span>
+          <span class="fp-track">
+            <span class="fp-seg" style="width:69.4%;background:var(--ds-chart-1)"></span>
+            <span class="fp-seg" style="width:21.8%;background:var(--ds-chart-2)"></span>
+            <span class="fp-seg" style="width:5.7%;background:var(--ds-chart-3)"></span>
+            <span class="fp-seg" style="width:3.1%;background:var(--ds-chart-4)"></span>
+          </span>
+          <span class="fp-total num">386</span>
+          <div class="tip">
+            <div class="tip-title">18A3 · HQ Bắc Ninh — 386 tờ khai</div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-1)"></span> B11</span><span class="v num">268 (69,4%)</span></div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-2)"></span> A11</span><span class="v num">84 (21,8%)</span></div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-3)"></span> A12</span><span class="v num">22 (5,7%)</span></div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-4)"></span> E31</span><span class="v num">12 (3,1%)</span></div>
+          </div>
+        </div>
+
+        <!-- Hà Nội: B11 96, A11 78, E31 28, A12 12 = 214 -->
+        <div class="fp-row tip-anchor" tabindex="0">
+          <span class="lh-rank">2</span>
+          <span class="fp-name"><span class="fp-code mono">01PR</span>HQ Hà Nội</span>
+          <span class="fp-track">
+            <span class="fp-seg" style="width:44.9%;background:var(--ds-chart-1)"></span>
+            <span class="fp-seg" style="width:36.4%;background:var(--ds-chart-2)"></span>
+            <span class="fp-seg" style="width:5.6%;background:var(--ds-chart-3)"></span>
+            <span class="fp-seg" style="width:13.1%;background:var(--ds-chart-4)"></span>
+          </span>
+          <span class="fp-total num">214</span>
+          <div class="tip">
+            <div class="tip-title">01PR · HQ Hà Nội — 214 tờ khai</div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-1)"></span> B11</span><span class="v num">96 (44,9%)</span></div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-2)"></span> A11</span><span class="v num">78 (36,4%)</span></div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-4)"></span> E31</span><span class="v num">28 (13,1%)</span></div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-3)"></span> A12</span><span class="v num">12 (5,6%)</span></div>
+          </div>
+        </div>
+
+        <!-- Hải Phòng: A11 64, B11 38, E62 16 = 118 -->
+        <div class="fp-row tip-anchor" tabindex="0">
+          <span class="lh-rank">3</span>
+          <span class="fp-name"><span class="fp-code mono">03DA</span>HQ Hải Phòng</span>
+          <span class="fp-track">
+            <span class="fp-seg" style="width:32.2%;background:var(--ds-chart-1)"></span>
+            <span class="fp-seg" style="width:54.2%;background:var(--ds-chart-2)"></span>
+            <span class="fp-seg" style="width:0%;background:var(--ds-chart-3)"></span>
+            <span class="fp-seg" style="width:0%;background:var(--ds-chart-4)"></span>
+            <span class="fp-seg" style="width:13.6%;background:var(--ds-chart-5)"></span>
+          </span>
+          <span class="fp-total num">118</span>
+          <div class="tip">
+            <div class="tip-title">03DA · HQ Hải Phòng — 118 tờ khai</div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-2)"></span> A11</span><span class="v num">64 (54,2%)</span></div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-1)"></span> B11</span><span class="v num">38 (32,2%)</span></div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-5)"></span> E62</span><span class="v num">16 (13,6%)</span></div>
+          </div>
+        </div>
+
+        <!-- TP.HCM: B11 44, A11 20, E31 10 = 74 -->
+        <div class="fp-row tip-anchor" tabindex="0">
+          <span class="lh-rank">4</span>
+          <span class="fp-name"><span class="fp-code mono">52CI</span>HQ TP.HCM</span>
+          <span class="fp-track">
+            <span class="fp-seg" style="width:59.5%;background:var(--ds-chart-1)"></span>
+            <span class="fp-seg" style="width:27%;background:var(--ds-chart-2)"></span>
+            <span class="fp-seg" style="width:0%;background:var(--ds-chart-3)"></span>
+            <span class="fp-seg" style="width:13.5%;background:var(--ds-chart-4)"></span>
+          </span>
+          <span class="fp-total num">74</span>
+          <div class="tip">
+            <div class="tip-title">52CI · HQ TP.HCM — 74 tờ khai</div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-1)"></span> B11</span><span class="v num">44 (59,5%)</span></div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-2)"></span> A11</span><span class="v num">20 (27,0%)</span></div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-4)"></span> E31</span><span class="v num">10 (13,5%)</span></div>
+          </div>
+        </div>
+
+        <!-- Hưng Yên: B11 19, A11 12 = 31 -->
+        <div class="fp-row tip-anchor" tabindex="0">
+          <span class="lh-rank">5</span>
+          <span class="fp-name"><span class="fp-code mono">34HY</span>HQ Hưng Yên</span>
+          <span class="fp-track">
+            <span class="fp-seg" style="width:61.3%;background:var(--ds-chart-1)"></span>
+            <span class="fp-seg" style="width:38.7%;background:var(--ds-chart-2)"></span>
+          </span>
+          <span class="fp-total num">31</span>
+          <div class="tip">
+            <div class="tip-title">34HY · HQ Hưng Yên — 31 tờ khai</div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-1)"></span> B11</span><span class="v num">19 (61,3%)</span></div>
+            <div class="tip-line"><span><span class="dot" style="background:var(--ds-chart-2)"></span> A11</span><span class="v num">12 (38,7%)</span></div>
+          </div>
+        </div>
+
+        <div class="fp-row">
+          <span class="lh-rank"></span>
+          <span class="fp-name" style="color:var(--ds-text-muted);font-weight:400">Chi cục khác (3)</span>
+          <span class="fp-track">
+            <span class="fp-seg" style="width:54%;background:var(--ds-chart-1)"></span>
+            <span class="fp-seg" style="width:30%;background:var(--ds-chart-2)"></span>
+            <span class="fp-seg" style="width:16%;background:var(--ds-chart-4)"></span>
+          </span>
+          <span class="fp-total num" style="font-weight:400;color:var(--ds-text-muted)">24</span>
+        </div>
+      </div>
+    </div>
+    <div class="idea-note">
+      <b>Điểm mạnh:</b> nhìn một lượt thấy ngay “tính cách” từng chi cục — Bắc Ninh nghiêng hẳn về B11, Hải Phòng lại nhiều A11 nhất; kế thừa ngôn ngữ thanh màu đã có nên người dùng quen ngay. <b>Điểm yếu:</b> chi tiết chính xác phải rê chuột mới thấy; chi cục trên 5-7 cái thì phải gom “khác”.
+    </div>
+  </section>
+
+  <!-- ================= Ý TƯỞNG 2 ================= -->
+  <section class="idea" id="yt2">
+    <div class="idea-head">
+      <span class="idea-tag">Ý tưởng 2</span>
+      <h2>Bản đồ nhiệt chi cục × loại hình</h2>
+      <p class="desc">Một lưới: hàng là chi cục, cột là loại hình. Ô càng nhiều tờ khai càng đậm màu — nhìn toàn cảnh một phát biết ngay loại hình nào nằm ở chi cục nào.</p>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Cơ quan hải quan × loại hình<span class="panel-caption">số tờ khai trong kỳ</span></div>
+      <div class="heat-wrap" style="margin-top:6px">
+        <table class="heat">
+          <thead>
+            <tr><th class="hq">Cơ quan hải quan</th><th>B11</th><th>A11</th><th>A12</th><th>E31</th><th>E62</th><th>Tổng</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="hq"><span class="hcode mono">18A3</span>HQ Bắc Ninh</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.85);color:#fff">268</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.28)">84</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.08)">22</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.05);color:var(--ds-text-secondary)">12</td>
+              <td class="cell zero">–</td>
+              <td class="cell num"><b>386</b></td>
+            </tr>
+            <tr>
+              <td class="hq"><span class="hcode mono">01PR</span>HQ Hà Nội</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.32)">96</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.26)">78</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.05);color:var(--ds-text-secondary)">12</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.10)">28</td>
+              <td class="cell zero">–</td>
+              <td class="cell num"><b>214</b></td>
+            </tr>
+            <tr>
+              <td class="hq"><span class="hcode mono">03DA</span>HQ Hải Phòng</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.12)">38</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.22)">64</td>
+              <td class="cell zero">–</td>
+              <td class="cell zero">–</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.07);color:var(--ds-text-secondary)">16</td>
+              <td class="cell num"><b>118</b></td>
+            </tr>
+            <tr>
+              <td class="hq"><span class="hcode mono">52CI</span>HQ TP.HCM</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.15)">44</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.07);color:var(--ds-text-secondary)">20</td>
+              <td class="cell zero">–</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.05);color:var(--ds-text-secondary)">10</td>
+              <td class="cell zero">–</td>
+              <td class="cell num"><b>74</b></td>
+            </tr>
+            <tr>
+              <td class="hq"><span class="hcode mono">34HY</span>HQ Hưng Yên</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.07);color:var(--ds-text-secondary)">19</td>
+              <td class="cell num" style="background:rgba(11,101,145,0.05);color:var(--ds-text-secondary)">12</td>
+              <td class="cell zero">–</td>
+              <td class="cell zero">–</td>
+              <td class="cell zero">–</td>
+              <td class="cell num"><b>31</b></td>
+            </tr>
+            <tr class="total">
+              <td class="hq">Tổng (gồm chi cục khác)</td>
+              <td class="cell num">478</td>
+              <td class="cell num">251</td>
+              <td class="cell num">34</td>
+              <td class="cell num">64</td>
+              <td class="cell num">20</td>
+              <td class="cell num">847</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="heat-scale"><span>Ít</span><span class="heat-grad"></span><span>Nhiều</span></div>
+    </div>
+    <div class="idea-note">
+      <b>Điểm mạnh:</b> toàn bộ bản đồ phân bố trong một cái nhìn — thấy ngay “B11 tập trung ở Bắc Ninh”, “E62 chỉ có ở Hải Phòng”; con số chính xác hiển thị luôn, không cần rê chuột. <b>Điểm yếu:</b> chiếm nhiều diện tích trong khối Tổng quan; nếu loại hình đa dạng (7-8 loại) thì lưới rộng, phải cuộn ngang trên màn hình nhỏ.
+    </div>
+  </section>
+
+  <!-- ================= Ý TƯỞNG 3 ================= -->
+  <section class="idea" id="yt3">
+    <div class="idea-head">
+      <span class="idea-tag">Ý tưởng 3</span>
+      <h2>Chuyển chế độ ngay trong khối hiện có</h2>
+      <p class="desc">Khối “Cơ cấu tờ khai” thêm nút chuyển: <b>Theo loại hình</b> (như hiện nay) ⇄ <b>Theo cơ quan hải quan</b>. Bấm vào một chi cục để bung chi tiết loại hình của riêng chi cục đó — thử bấm hàng Bắc Ninh và Hải Phòng bên dưới.</p>
+    </div>
+    <div class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div class="panel-title">Cơ cấu tờ khai<span class="panel-caption">trong kỳ</span></div>
+        <div class="seg" role="group" aria-label="Chế độ xem">
+          <button id="segLoai" onclick="setMode('loai')">Theo loại hình</button>
+          <button id="segHq" class="on" onclick="setMode('hq')">Theo cơ quan hải quan</button>
+        </div>
+      </div>
+      <div class="stack-track" style="margin-top:10px">
+        <span style="width:60.4%;background:var(--ds-chart-1);display:block"></span>
+        <span style="width:39.6%;background:var(--ds-chart-3);display:block"></span>
+      </div>
+      <div class="legend">
+        <span class="key"><span class="dot" style="background:var(--ds-chart-1)"></span><b>Nhập</b>&nbsp;<span class="num">512</span>&nbsp;(60,4%)</span>
+        <span class="key"><span class="dot" style="background:var(--ds-chart-3)"></span><b>Xuất</b>&nbsp;<span class="num">335</span>&nbsp;(39,6%)</span>
+      </div>
+
+      <!-- chế độ loại hình -->
+      <ul class="lh-rows" id="modeLoai" style="display:none">
+        <li class="lh-row"><span class="lh-rank">1</span><span class="lh-code">B11</span><span class="bar-track"><span class="bar-fill" style="width:100%;background:var(--ds-chart-2)"></span></span><span class="lh-val num">463</span></li>
+        <li class="lh-row"><span class="lh-rank">2</span><span class="lh-code">A11</span><span class="bar-track"><span class="bar-fill" style="width:53%;background:var(--ds-chart-2)"></span></span><span class="lh-val num">246</span></li>
+        <li class="lh-row"><span class="lh-rank">3</span><span class="lh-code">A12</span><span class="bar-track"><span class="bar-fill" style="width:15%;background:var(--ds-chart-2)"></span></span><span class="lh-val num">68</span></li>
+        <li class="lh-row"><span class="lh-rank">4</span><span class="lh-code">E31</span><span class="bar-track"><span class="bar-fill" style="width:11%;background:var(--ds-chart-2)"></span></span><span class="lh-val num">50</span></li>
+        <li class="lh-row"><span class="lh-rank">5</span><span class="lh-code">E62</span><span class="bar-track"><span class="bar-fill" style="width:4%;background:var(--ds-chart-2)"></span></span><span class="lh-val num">20</span></li>
+      </ul>
+
+      <!-- chế độ cơ quan hải quan -->
+      <div id="modeHq" style="margin-top:8px">
+        <div class="xrow" id="xr1">
+          <div class="xrow-head" onclick="toggleRow('xr1')">
+            <span class="lh-rank">1</span>
+            <span class="fp-name"><span class="fp-code mono">18A3</span>HQ Bắc Ninh</span>
+            <span class="fp-track"><span class="fp-seg" style="width:69.4%;background:var(--ds-chart-1)"></span><span class="fp-seg" style="width:21.8%;background:var(--ds-chart-2)"></span><span class="fp-seg" style="width:5.7%;background:var(--ds-chart-3)"></span><span class="fp-seg" style="width:3.1%;background:var(--ds-chart-4)"></span></span>
+            <span class="fp-total num">386</span>
+            <span class="chev">▶</span>
+          </div>
+          <div class="xrow-detail">
+            <div class="d-row" style="display:flex;justify-content:space-between;max-width:400px;font-size:13px;padding:3px 0"><span class="d-k" style="color:var(--ds-text-secondary)">B11</span><span class="d-v num">268 tờ (69,4%)</span></div>
+            <div class="d-row" style="display:flex;justify-content:space-between;max-width:400px;font-size:13px;padding:3px 0"><span class="d-k" style="color:var(--ds-text-secondary)">A11</span><span class="d-v num">84 tờ (21,8%)</span></div>
+            <div class="d-row" style="display:flex;justify-content:space-between;max-width:400px;font-size:13px;padding:3px 0"><span class="d-k" style="color:var(--ds-text-secondary)">A12</span><span class="d-v num">22 tờ (5,7%)</span></div>
+            <div class="d-row" style="display:flex;justify-content:space-between;max-width:400px;font-size:13px;padding:3px 0"><span class="d-k" style="color:var(--ds-text-secondary)">E31</span><span class="d-v num">12 tờ (3,1%)</span></div>
+            <div style="margin-top:6px;font-size:12.5px"><span class="linklike">Xem 386 tờ khai tại HQ Bắc Ninh →</span></div>
+          </div>
+        </div>
+        <div class="xrow" id="xr2">
+          <div class="xrow-head" onclick="toggleRow('xr2')">
+            <span class="lh-rank">2</span>
+            <span class="fp-name"><span class="fp-code mono">01PR</span>HQ Hà Nội</span>
+            <span class="fp-track"><span class="fp-seg" style="width:44.9%;background:var(--ds-chart-1)"></span><span class="fp-seg" style="width:36.4%;background:var(--ds-chart-2)"></span><span class="fp-seg" style="width:5.6%;background:var(--ds-chart-3)"></span><span class="fp-seg" style="width:13.1%;background:var(--ds-chart-4)"></span></span>
+            <span class="fp-total num">214</span>
+            <span class="chev">▶</span>
+          </div>
+          <div class="xrow-detail">
+            <div class="d-row" style="display:flex;justify-content:space-between;max-width:400px;font-size:13px;padding:3px 0"><span class="d-k" style="color:var(--ds-text-secondary)">B11</span><span class="d-v num">96 tờ (44,9%)</span></div>
+            <div class="d-row" style="display:flex;justify-content:space-between;max-width:400px;font-size:13px;padding:3px 0"><span class="d-k" style="color:var(--ds-text-secondary)">A11</span><span class="d-v num">78 tờ (36,4%)</span></div>
+            <div class="d-row" style="display:flex;justify-content:space-between;max-width:400px;font-size:13px;padding:3px 0"><span class="d-k" style="color:var(--ds-text-secondary)">E31</span><span class="d-v num">28 tờ (13,1%)</span></div>
+            <div style="margin-top:6px;font-size:12.5px"><span class="linklike">Xem 214 tờ khai tại HQ Hà Nội →</span></div>
+          </div>
+        </div>
+        <div class="xrow" id="xr3">
+          <div class="xrow-head" onclick="toggleRow('xr3')">
+            <span class="lh-rank">3</span>
+            <span class="fp-name"><span class="fp-code mono">03DA</span>HQ Hải Phòng</span>
+            <span class="fp-track"><span class="fp-seg" style="width:32.2%;background:var(--ds-chart-1)"></span><span class="fp-seg" style="width:54.2%;background:var(--ds-chart-2)"></span><span class="fp-seg" style="width:13.6%;background:var(--ds-chart-5)"></span></span>
+            <span class="fp-total num">118</span>
+            <span class="chev">▶</span>
+          </div>
+          <div class="xrow-detail">
+            <div class="d-row" style="display:flex;justify-content:space-between;max-width:400px;font-size:13px;padding:3px 0"><span class="d-k" style="color:var(--ds-text-secondary)">A11</span><span class="d-v num">64 tờ (54,2%)</span></div>
+            <div class="d-row" style="display:flex;justify-content:space-between;max-width:400px;font-size:13px;padding:3px 0"><span class="d-k" style="color:var(--ds-text-secondary)">B11</span><span class="d-v num">38 tờ (32,2%)</span></div>
+            <div class="d-row" style="display:flex;justify-content:space-between;max-width:400px;font-size:13px;padding:3px 0"><span class="d-k" style="color:var(--ds-text-secondary)">E62</span><span class="d-v num">16 tờ (13,6%)</span></div>
+            <div style="margin-top:6px;font-size:12.5px"><span class="linklike">Xem 118 tờ khai tại HQ Hải Phòng →</span></div>
+          </div>
+        </div>
+        <div class="xrow" id="xr4">
+          <div class="xrow-head" onclick="toggleRow('xr4')">
+            <span class="lh-rank">4</span>
+            <span class="fp-name"><span class="fp-code mono">52CI</span>HQ TP.HCM</span>
+            <span class="fp-track"><span class="fp-seg" style="width:59.5%;background:var(--ds-chart-1)"></span><span class="fp-seg" style="width:27%;background:var(--ds-chart-2)"></span><span class="fp-seg" style="width:13.5%;background:var(--ds-chart-4)"></span></span>
+            <span class="fp-total num">74</span>
+            <span class="chev">▶</span>
+          </div>
+          <div class="xrow-detail">
+            <div style="font-size:13px;color:var(--ds-text-secondary)">B11: 44 tờ · A11: 20 tờ · E31: 10 tờ</div>
+          </div>
+        </div>
+        <div class="xrow" id="xr5" style="border-bottom:0">
+          <div class="xrow-head" onclick="toggleRow('xr5')">
+            <span class="lh-rank">5</span>
+            <span class="fp-name"><span class="fp-code mono">34HY</span>HQ Hưng Yên</span>
+            <span class="fp-track"><span class="fp-seg" style="width:61.3%;background:var(--ds-chart-1)"></span><span class="fp-seg" style="width:38.7%;background:var(--ds-chart-2)"></span></span>
+            <span class="fp-total num">31</span>
+            <span class="chev">▶</span>
+          </div>
+          <div class="xrow-detail">
+            <div style="font-size:13px;color:var(--ds-text-secondary)">B11: 19 tờ · A11: 12 tờ</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="idea-note">
+      <b>Điểm mạnh:</b> khớp y hệt khối hiện tại nên ít rủi ro nhất, không chiếm thêm diện tích khi đóng; link “Xem tờ khai tại…” dẫn thẳng sang danh sách tờ khai đã lọc — liên kết với phần còn lại của hệ thống. <b>Điểm yếu:</b> muốn so sánh 2 chi cục phải bung/đóng từng cái; ít “sáng tạo” nhất.
+    </div>
+  </section>
+
+  <!-- ================= Ý TƯỞNG 4 ================= -->
+  <section class="idea" id="yt4">
+    <div class="idea-head">
+      <span class="idea-tag">Ý tưởng 4 — theo gợi ý của Lan</span>
+      <h2>Tab riêng “Theo hải quan” trong trang Báo cáo</h2>
+      <p class="desc">Một tab đầy đủ cạnh tab Tổng quan/Nhân viên/Tổ đội: thống kê sâu theo cơ quan hải quan, liên kết chặt với nhân viên, tờ khai và tỷ lệ lỗi. Bấm vào hàng “HQ Bắc Ninh” để xem chi tiết bung xuống.</p>
+    </div>
+    <div class="panel" style="padding:0 0 12px">
+      <div class="tabbar" style="padding:0 16px">
+        <span>Tổng quan</span><span>Nhân viên</span><span>Tổ đội</span><span>Tờ khai</span>
+        <span class="on">Theo hải quan</span>
+      </div>
+      <div style="padding:0 16px">
+        <div class="kpi-strip">
+          <div class="kpi-item"><div class="k-label">Tờ khai trong kỳ</div><div class="k-val num">847</div><div class="k-sub">tại 8 chi cục</div></div>
+          <div class="kpi-item"><div class="k-label">Chi cục nhiều nhất</div><div class="k-val" style="font-size:16px;padding-top:3px">HQ Bắc Ninh</div><div class="k-sub num">386 tờ · 45,6%</div></div>
+          <div class="kpi-item"><div class="k-label">Tỷ lệ lỗi toàn kỳ</div><div class="k-val num" style="color:var(--ds-warning)">3,1<span style="font-size:13px">/100 tờ</span></div><div class="k-sub">26 tờ bị trừ điểm</div></div>
+          <div class="kpi-item"><div class="k-label">Chi cục ít nhất</div><div class="k-val" style="font-size:16px;padding-top:3px">HQ Hưng Yên</div><div class="k-sub num">31 tờ · 3,7%</div></div>
+        </div>
+
+        <table class="rank">
+          <thead>
+            <tr>
+              <th style="width:32px">#</th>
+              <th>Cơ quan hải quan</th>
+              <th class="r">Tờ khai</th>
+              <th class="r">Tỷ trọng</th>
+              <th>Cơ cấu loại hình</th>
+              <th class="r">Lỗi/100 tờ</th>
+              <th>Nhân viên khai nhiều nhất</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr id="tr1" onclick="toggleRank('tr1','td1')">
+              <td class="num">1</td>
+              <td><span class="mono" style="color:var(--ds-text-muted)">18A3</span> <b>HQ Bắc Ninh</b></td>
+              <td class="r num"><b>386</b></td>
+              <td class="r num">45,6%</td>
+              <td><span class="mini-track"><span class="fp-seg" style="width:69.4%;background:var(--ds-chart-1)"></span><span class="fp-seg" style="width:21.8%;background:var(--ds-chart-2)"></span><span class="fp-seg" style="width:5.7%;background:var(--ds-chart-3)"></span><span class="fp-seg" style="width:3.1%;background:var(--ds-chart-4)"></span></span></td>
+              <td class="r num" style="color:var(--ds-success);font-weight:600">1,8</td>
+              <td><span class="linklike">Nguyễn Thị Hòa</span> <span class="num" style="color:var(--ds-text-muted)">(142)</span></td>
+            </tr>
+            <tr class="rank-detail" id="td1" style="display:none">
+              <td colspan="7">
+                <div class="detail-grid">
+                  <div>
+                    <div class="d-row"><span class="d-k">B11</span><span class="d-v num">268 tờ (69,4%)</span></div>
+                    <div class="d-row"><span class="d-k">A11</span><span class="d-v num">84 tờ (21,8%)</span></div>
+                    <div class="d-row"><span class="d-k">A12</span><span class="d-v num">22 tờ (5,7%)</span></div>
+                    <div class="d-row"><span class="d-k">E31</span><span class="d-v num">12 tờ (3,1%)</span></div>
+                  </div>
+                  <div>
+                    <div class="d-row"><span class="d-k">Tờ khai bị lỗi</span><span class="d-v num">7 / 386</span></div>
+                    <div class="d-row"><span class="d-k">Điểm KPI bị trừ liên quan</span><span class="d-v num">−11 điểm</span></div>
+                    <div class="d-row"><span class="d-k">Nhân viên khai tại đây</span><span class="d-v num">9 người</span></div>
+                    <div class="d-row"><span class="d-k">Lỗi hay gặp nhất</span><span class="d-v">Sai trị giá (4 tờ)</span></div>
+                  </div>
+                </div>
+                <div style="margin-top:8px;font-size:12.5px"><span class="linklike">Xem 386 tờ khai tại HQ Bắc Ninh trong kỳ →</span>&nbsp;&nbsp;<span class="linklike">Xem 7 tờ bị lỗi →</span></div>
+              </td>
+            </tr>
+            <tr id="tr2" onclick="toggleRank('tr2','td2')">
+              <td class="num">2</td>
+              <td><span class="mono" style="color:var(--ds-text-muted)">01PR</span> <b>HQ Hà Nội</b></td>
+              <td class="r num"><b>214</b></td>
+              <td class="r num">25,3%</td>
+              <td><span class="mini-track"><span class="fp-seg" style="width:44.9%;background:var(--ds-chart-1)"></span><span class="fp-seg" style="width:36.4%;background:var(--ds-chart-2)"></span><span class="fp-seg" style="width:5.6%;background:var(--ds-chart-3)"></span><span class="fp-seg" style="width:13.1%;background:var(--ds-chart-4)"></span></span></td>
+              <td class="r num" style="color:var(--ds-warning);font-weight:600">4,2</td>
+              <td><span class="linklike">Trần Văn Đức</span> <span class="num" style="color:var(--ds-text-muted)">(88)</span></td>
+            </tr>
+            <tr class="rank-detail" id="td2" style="display:none">
+              <td colspan="7"><div style="padding-top:8px;font-size:13px;color:var(--ds-text-secondary)">Chi tiết tương tự HQ Bắc Ninh — minh họa một hàng bung là đủ.</div></td>
+            </tr>
+            <tr id="tr3" onclick="toggleRank('tr3','td3')">
+              <td class="num">3</td>
+              <td><span class="mono" style="color:var(--ds-text-muted)">03DA</span> <b>HQ Hải Phòng</b></td>
+              <td class="r num"><b>118</b></td>
+              <td class="r num">13,9%</td>
+              <td><span class="mini-track"><span class="fp-seg" style="width:32.2%;background:var(--ds-chart-1)"></span><span class="fp-seg" style="width:54.2%;background:var(--ds-chart-2)"></span><span class="fp-seg" style="width:13.6%;background:var(--ds-chart-5)"></span></span></td>
+              <td class="r num" style="color:var(--ds-danger);font-weight:600">6,8</td>
+              <td><span class="linklike">Phạm Thu Trang</span> <span class="num" style="color:var(--ds-text-muted)">(71)</span></td>
+            </tr>
+            <tr class="rank-detail" id="td3" style="display:none"><td colspan="7"><div style="padding-top:8px;font-size:13px;color:var(--ds-text-secondary)">Chi tiết tương tự.</div></td></tr>
+            <tr>
+              <td class="num">4</td>
+              <td><span class="mono" style="color:var(--ds-text-muted)">52CI</span> <b>HQ TP.HCM</b></td>
+              <td class="r num"><b>74</b></td>
+              <td class="r num">8,7%</td>
+              <td><span class="mini-track"><span class="fp-seg" style="width:59.5%;background:var(--ds-chart-1)"></span><span class="fp-seg" style="width:27%;background:var(--ds-chart-2)"></span><span class="fp-seg" style="width:13.5%;background:var(--ds-chart-4)"></span></span></td>
+              <td class="r num" style="color:var(--ds-success);font-weight:600">2,7</td>
+              <td><span class="linklike">Lê Minh Quân</span> <span class="num" style="color:var(--ds-text-muted)">(52)</span></td>
+            </tr>
+            <tr>
+              <td class="num">5</td>
+              <td><span class="mono" style="color:var(--ds-text-muted)">34HY</span> <b>HQ Hưng Yên</b></td>
+              <td class="r num"><b>31</b></td>
+              <td class="r num">3,7%</td>
+              <td><span class="mini-track"><span class="fp-seg" style="width:61.3%;background:var(--ds-chart-1)"></span><span class="fp-seg" style="width:38.7%;background:var(--ds-chart-2)"></span></span></td>
+              <td class="r num" style="color:var(--ds-success);font-weight:600">0,0</td>
+              <td><span class="linklike">Nguyễn Thị Hòa</span> <span class="num" style="color:var(--ds-text-muted)">(19)</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="flow-note">
+          <b>Liên kết chặt với hệ thống:</b> bấm tên chi cục → bung chi tiết (cơ cấu loại hình, lỗi, điểm trừ) · bấm tên nhân viên → mở hồ sơ nhân viên đó ở tab Nhân viên · link “Xem tờ khai…” → mở tab Tờ khai đã lọc sẵn theo chi cục và kỳ đang xem. Đổi kỳ báo cáo/tháng thì toàn bộ số liệu đổi theo, giống mọi tab khác. Cột “Lỗi/100 tờ” dùng màu: xanh = tốt, vàng = trung bình, đỏ = cao bất thường.
+        </div>
+      </div>
+    </div>
+    <div class="idea-note">
+      <b>Điểm mạnh:</b> đầy đủ và sâu nhất — vừa có cơ cấu loại hình, vừa có chất lượng (lỗi/100 tờ, điểm trừ), vừa liên kết nhân viên/tờ khai; khớp kiến trúc tab sẵn có của trang Báo cáo nên người dùng quen ngay; mở đường cho sau này (so sánh chi cục theo tháng, phân bổ nhân sự). <b>Điểm yếu:</b> công làm nhiều nhất (tab mới + dữ liệu lỗi theo chi cục); hai ý tưởng này <b>không loại trừ nhau</b> — có thể làm ý tưởng 1 trong khối Tổng quan để nhìn nhanh, và tab riêng này để phân tích sâu.
+    </div>
+  </section>
+
+  <section class="idea" style="margin-bottom:20px">
+    <div class="idea-head"><h2 style="font-size:15px">Câu hỏi cho Lan sau khi xem</h2></div>
+    <div class="idea-note" style="font-size:13px">
+      1. Chọn một trong 4 ý tưởng — hoặc kết hợp (ví dụ <b>1 + 4</b>: nhìn nhanh ở Tổng quan, phân tích sâu ở tab riêng)?<br>
+      2. Có cần chỉ số <b>tỷ lệ lỗi/điểm trừ theo chi cục</b> không, hay chỉ cần số tờ khai × loại hình?<br>
+      3. Cách gom chi cục: top 5 + “khác” như minh họa có vừa không?
+    </div>
+  </section>
+</div>
+
+<script>
+  function toggleRow(id) {
+    var el = document.getElementById(id);
+    el.classList.toggle('open');
+  }
+  function toggleRank(rowId, detailId) {
+    var d = document.getElementById(detailId);
+    var r = document.getElementById(rowId);
+    var open = d.style.display !== 'none';
+    d.style.display = open ? 'none' : 'table-row';
+    r.classList.toggle('open', !open);
+  }
+  function setMode(m) {
+    document.getElementById('modeLoai').style.display = m === 'loai' ? '' : 'none';
+    document.getElementById('modeHq').style.display = m === 'hq' ? '' : 'none';
+    document.getElementById('segLoai').className = m === 'loai' ? 'on' : '';
+    document.getElementById('segHq').className = m === 'hq' ? 'on' : '';
+  }
+</script>
+</body>
+</html>

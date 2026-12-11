@@ -42,6 +42,7 @@ export type ParsedPageQuery = {
   staff: string;
   team: string;
   type: string;
+  hq: string;
   kind: '' | 'import' | 'export';
   flags: string[];
   deleted: boolean;
@@ -146,6 +147,9 @@ export function parsePageQuery(raw: Record<string, unknown>, today: string): Par
   const pageRaw = Number.parseInt(asText(raw.page), 10);
   const pageSizeRaw = Number.parseInt(asText(raw.pageSize), 10);
   const kindRaw = asText(raw.kind);
+  // spec hq-office-stats design 6: ma chi cuc viet hoa; sentinel __none__ loc to trong chi cuc
+  // (deep link tu hang "Chua ro chi cuc") va khong bi viet hoa.
+  const hqRaw = asText(raw.hq);
 
   return {
     range,
@@ -154,6 +158,7 @@ export function parsePageQuery(raw: Record<string, unknown>, today: string): Par
     staff: asText(raw.staff),
     team: asText(raw.team),
     type: asText(raw.type).toUpperCase(),
+    hq: hqRaw.toLowerCase() === '__none__' ? '__none__' : hqRaw.toUpperCase(),
     kind: kindRaw === 'import' || kindRaw === 'export' ? kindRaw : '',
     flags,
     deleted: asText(raw.deleted) === '1',
@@ -251,6 +256,12 @@ function matchesQueryFilters(record: InMemoryRecord, query: ParsedPageQuery, ctx
   }
   if (query.type && text(record, 'customs_type_code').toUpperCase() !== query.type) {
     return false;
+  }
+  if (query.hq) {
+    const office = text(record, 'ma_hq');
+    if (query.hq === '__none__' ? office !== '' : office.toUpperCase() !== query.hq) {
+      return false;
+    }
   }
   if (query.kind === 'import' && record.is_export === true) {
     return false;
@@ -366,10 +377,28 @@ function optionsOf(records: InMemoryRecord[], query: ParsedPageQuery) {
   );
   const collect = (key: string) =>
     [...new Set(inPeriod.map((record) => text(record, key)).filter((value) => value !== ''))].sort();
+  // spec hq-office-stats design 6: chi cuc cua period, ma viet hoa de gop hoa/thuong;
+  // ten lay ten_hq dau tien khac rong cua ma do, khong co thi hien chinh ma.
+  const officeNames = new Map<string, string>();
+  for (const record of inPeriod) {
+    const code = text(record, 'ma_hq').toUpperCase();
+    if (!code) {
+      continue;
+    }
+    const rawName = text(record, 'ten_hq');
+    if (!officeNames.has(code) || (officeNames.get(code) === '' && rawName !== '')) {
+      officeNames.set(code, rawName);
+    }
+  }
+  const offices = [...officeNames.keys()].sort().map((code) => ({
+    code,
+    name: officeNames.get(code) || code,
+  }));
   return {
     staff: collect('staff_name_snapshot'),
     teams: collect('team_name_snapshot'),
     types: collect('customs_type_code'),
+    offices,
   };
 }
 

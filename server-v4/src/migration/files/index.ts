@@ -29,6 +29,7 @@ import { migration021 } from './021_declarations_page.js';
 import { migration022 } from './022_ecus_operators.js';
 import { migration023 } from './023_vn_fold.js';
 import { migration024 } from './024_team_kind.js';
+import { migration025 } from './025_hq_offices.js';
 
 export const allMigrations: MigrationFile[] = [
   migration001,
@@ -55,6 +56,7 @@ export const allMigrations: MigrationFile[] = [
   migration022,
   migration023,
   migration024,
+  migration025,
 ].sort((a, b) => a.version - b.version);
 
 /**

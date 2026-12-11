@@ -27,13 +27,13 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const MANAGED_PARAMS = [
   "range", "month", "from", "to", "q", "staff", "team", "type", "kind", "flags",
-  "deleted", "sort", "page", "size", "decl", "dtab",
+  "deleted", "sort", "page", "size", "decl", "dtab", "hq",
 ];
 // Tham số của trang cũ: đọc một lần lúc mount rồi xóa hẳn khỏi URL (design 7.2).
 const LEGACY_PARAMS = ["noStaff", "noTeam", "needsReconcile"];
 // Chạm một trong các khóa này nghĩa là đổi kỳ/tìm kiếm/bộ lọc: page về 1.
 const FILTER_KEYS = new Set([
-  "range", "month", "from", "to", "q", "staff", "team", "type", "kind", "flags", "deleted", "sort",
+  "range", "month", "from", "to", "q", "staff", "team", "type", "kind", "flags", "deleted", "sort", "hq",
 ]);
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
@@ -62,6 +62,13 @@ const mergeFlags = (current, additions) => {
   return merged.join(",");
 };
 
+// spec hq-office-stats design 6: mã chi cục viết hoa; sentinel __none__ (tờ trống chi cục)
+// không bị viết hoa — y hệt chuẩn hoá phía máy chủ để option của select khớp giá trị.
+const hqOf = (value) => {
+  const raw = text(value);
+  return raw.toLowerCase() === "__none__" ? "__none__" : raw.toUpperCase();
+};
+
 const normalizeState = (state) => ({
   range: RANGE_VALUES.has(state?.range) ? state.range : "month",
   month: monthOf(state?.month),
@@ -71,6 +78,7 @@ const normalizeState = (state) => ({
   staff: typeof state?.staff === "string" ? state.staff : "",
   team: typeof state?.team === "string" ? state.team : "",
   type: typeof state?.type === "string" ? state.type : "",
+  hq: hqOf(state?.hq),
   kind: KIND_VALUES.has(state?.kind) ? state.kind : "",
   flags: flagsOf(state?.flags),
   deleted: state?.deleted === "1" ? "1" : "",
@@ -98,6 +106,7 @@ export function readDeclarationsUrlState(search) {
     staff: params.get("staff") ?? "",
     team: params.get("team") ?? "",
     type: params.get("type") ?? "",
+    hq: params.get("hq") ?? "",
     kind: params.get("kind") ?? "",
     flags: params.get("flags") ?? "",
     deleted: params.get("deleted") ?? "",
@@ -122,6 +131,7 @@ const serialize = (search, state) => {
   if (state.staff) params.set("staff", state.staff);
   if (state.team) params.set("team", state.team);
   if (state.type) params.set("type", state.type);
+  if (state.hq) params.set("hq", state.hq);
   if (state.kind) params.set("kind", state.kind);
   if (state.flags) params.set("flags", state.flags);
   if (state.deleted) params.set("deleted", "1");

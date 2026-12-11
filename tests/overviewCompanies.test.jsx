@@ -88,22 +88,35 @@ describe("DeclCompositionPanel", () => {
     expect(exportBar.style.width).toBe("30%");
   });
 
-  it("top 5 loai hinh xep theo so to khai kem phan tram", () => {
+  it("khong hien hang loai hinh du co du lieu (Lan quyet dinh 2026-12-11: bo xep hang loai hinh, giu ty le nhap/xuat)", () => {
     const { container } = render(<DeclCompositionPanel importCount={70} exportCount={30} loaiHinh={LOAI_HINH} />);
-    expect(screen.getByText("E31")).toBeTruthy();
-    expect(screen.getByText("50")).toBeTruthy();
-    expect(container.textContent).toContain("50,0%");
+    expect(container.querySelector('[aria-label="Loại hình dùng nhiều nhất"]')).toBeNull();
+    expect(container.querySelector('[data-testid="loai-hinh-bar"]')).toBeNull();
+    expect(screen.queryByText("E31")).toBeNull();
+    expect(container.querySelector('[data-testid="stack-import"]')).toBeTruthy();
   });
 
-  it("chi lay toi da 5 loai hinh", () => {
+  it("nhieu loai hinh cung khong hien hang nao", () => {
     const many = Array.from({ length: 7 }, (_, i) => ({ code: `X${i + 1}`, decls: 10 - i }));
     render(<DeclCompositionPanel importCount={70} exportCount={30} loaiHinh={many} />);
-    expect(screen.getByText("X5")).toBeTruthy();
-    expect(screen.queryByText("X6")).toBeNull();
+    expect(screen.queryByText("X1")).toBeNull();
+    expect(screen.queryByText("X5")).toBeNull();
+  });
+
+  it("co offices nhung nhap/xuat bang 0 van hien muc chi cuc thay vi empty state", () => {
+    const offices = [{ maHq: "18A3", displayName: "HQ Bắc Ninh", decls: 5, share: 1, loaiHinh: [{ code: "B11", decls: 5 }] }];
+    render(<DeclCompositionPanel importCount={0} exportCount={0} loaiHinh={[]} offices={offices} />);
+    expect(screen.queryByText(/chưa có tờ khai trong kỳ/i)).toBeNull();
+    expect(screen.getByText("HQ Bắc Ninh")).toBeTruthy();
   });
 
   it("khong co du lieu thi hien empty state", () => {
     render(<DeclCompositionPanel importCount={0} exportCount={0} loaiHinh={[]} />);
+    expect(screen.getByText(/chưa có tờ khai trong kỳ/i)).toBeTruthy();
+  });
+
+  it("nhap xuat bang 0 va khong co chi cuc thi empty state du co du lieu loai hinh", () => {
+    render(<DeclCompositionPanel importCount={0} exportCount={0} loaiHinh={LOAI_HINH} />);
     expect(screen.getByText(/chưa có tờ khai trong kỳ/i)).toBeTruthy();
   });
 });

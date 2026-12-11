@@ -322,3 +322,28 @@ describe("ReportOverviewView — report-page-upgrade C1 bố cục và chú thí
     expect(onSwitchView).toHaveBeenCalledWith("adjustments");
   });
 });
+
+describe("ReportOverviewView — deep link chi cục và ô giãn (danh sách chi cục tự giãn)", () => {
+  function reportWithOffices() {
+    const report = buildReport();
+    report.offices = [
+      { maHq: "18A3", displayName: "HQ Bắc Ninh", decls: 3, loaiHinh: [{ code: "B11", decls: 3 }] },
+      { maHq: "", displayName: "Chưa rõ chi cục", decls: 2, loaiHinh: [{ code: "B11", decls: 2 }] },
+    ];
+    return report;
+  }
+
+  it("bấm 'Xem tất cả N chi cục' trong khung Cơ cấu tờ khai gọi onSwitchView với hq", () => {
+    const onSwitchView = vi.fn();
+    render(<ReportOverviewView report={reportWithOffices()} from="2026-11-01" to="2026-11-30" onSwitchView={onSwitchView} />);
+    fireEvent.click(screen.getByRole("button", { name: "Xem tất cả 2 chi cục" }));
+    expect(onSwitchView).toHaveBeenCalledWith("hq");
+  });
+
+  it("khung Cơ cấu tờ khai nằm trong ô giãn theo hàng lưới (mốc tọa độ tuyệt đối từ 1024px)", () => {
+    render(<ReportOverviewView report={reportWithOffices()} from="2026-11-01" to="2026-11-30" />);
+    const cell = screen.getByTestId("office-fill-clip").closest("section").parentElement;
+    expect(cell.className).toContain("lg:relative");
+    expect(cell.className).toContain("lg:self-stretch");
+  });
+});

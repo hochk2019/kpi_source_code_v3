@@ -1,4 +1,58 @@
 ## Handoff
+
+Done: CAI TIEN UI SAU NGHIEM THU hoan thanh + DA DONG bead cng-mk58 — danh sach chi cuc trong panel "Co cau to khai" (tab Tong quan) tu gian lap day khung thay vi co dinh 6 muc, dung phuong an LAN DA CHON sau khi xem anh chup that (Cach 1: deu bang bieu do). Co che tai dung y het LeadingStaffPanel (design 6.2): wrapper RIGHT_FILL lg:relative lg:self-stretch, panel lg:absolute lg:inset-0, clip container data-testid=office-fill-clip, hang w-full + flex-none xep cot wrap — hang nao khong vua tran sang cot phu bi overflow an tron ven, khong bao gio cat nua hang. Moi chi cuc mot hang rieng cap MAX_OFFICE_ROWS=30, BO HANG hang gop "Chi cuc khac" (groupOfficesForDisplay da xoa khoi officeFingerprint.js); footer "Xem tat ca N chi cuc" deep-link onSwitchView("hq"). SAU KEM PHAT HIEN VA DA SUA: thanh dau van tay loai hinh bi co ve DUNG 0px o viewport 1024 (panel 239px — grid 16+minmax(72,180)+1fr+auto het cho) — con sau CO SAN tu D5, khong phai do dot nay; fix bang san minmax(48px,1fr) cho cot thanh, ten chi cuc truncate thay the (test hoi quy RED dung -> GREEN).
+Verify: test 40/40 xanh (officeFingerprintRows 18 + reportOverviewView 22, gom test moi cho min-width cot thanh); probe trinh duyet that .tmp/probe-hq-fill.mjs 9/9 PASS — panel cao dung bang chart (364px=364px), 6 hang o 1440x900 / 7 hang o 1024x768 (tu thich ung chieu cao o ben canh), 0 hang cat nua, footer deep-link dung view=hq, dark + 390px khong tran ngang; probe do dac .tmp/probe-bars-1024.mjs chung minh thanh mau o 1024 tu 0px len 48px (segment 32+16 hien ro), 1440 giu nguyen 122px. Anh chup da xem bang mat: .tmp/test-runs/hq-fill-2026-12-11-12-09-37/ (row3 1440 light/dark + 1024). lint exit 0, typecheck ca hai phia exit 0. test:safe:all luot 20261211-191153-all chay tren cay cuoi sau moi sua doi: 687 file / 7.083 test PASS, 0 fail, 1 skip co san (server 2.350 + frontend 4.440 + rest 293).
+Risk: thap — co che fill da co precedent trong repo, khong do JS, khong anh huong mobile (clip h-48 co dinh duoi lg). Luu y thiet ke Lan da duyet: so hang nhin thay van ~6-7 vi khung cao bang bieu do co dinh — diem moi la hang nao cung la chi cuc that (khong gop), footer dan sang tab day du, va khong bao gio co khoang trong duoi panel.
+Decision: Lan chon Cach 1 (deu bang bieu do) sau khi xem anh chup that — 2 phuong an khac (hien tat ca / bieu do gian theo) bi loai vi pha can doi hoac phuc tap. Danh muc 11 chi cuc: Lan duyet nguyen trang tu truoc, khong doi gi.
+Next: COMMIT TOAN BO theo yeu cau Lan — gom feature hq-office-stats (D1-D8), fix dau phay ECUS (cng-neps) va cai tien gian khung nay. Don scratch .tmp/*.tmp.* truoc khi commit (eslint quet .tmp).
+
+Done: LOI SAU NGHIEM THU hq-office-stats DA SUA + DONG (bead cng-neps closed). Lan thu "Kiem tra du lieu" ECUS tren server test (tro ECUS that) gap loi do. Goc: dong cot ma_hq trong DEFAULT_ECUS_QUERY thieu dau phay BEN TRONG chuoi SQL (dau phay cuoi dong chi la phan tach mang JS) — SQL Server compat 100 bao "Incorrect syntax near the keyword 'AS'", moi preview/sync deu 500. Tro treu: D3 da viet test phong thu dau phay nhung chi kiem co_count_num, quen chinh cot moi ma_hq. Sua: test hoi quy TONG QUAT moi kiem moi dong cot SELECT ngoai (RED dung cho) + them 1 ky tu phay -> GREEN 6/6.
+Verify: probe read-only len ECUS THAT sau build+restart API: preview 1 ngay 09/12/2026 HTTP 200, 7 to khai that tra ve TAT CA mang ma chi cuc dung ngu nghia 18A3/HQBACNINH, 18B1/HQTNGUYEN, 01PJ/HQVIETTRI — chung minh ca MA_HQ/TEN_HQ ton tai that trong DTOKHAIMD. 71 test xung quanh xanh (CoCount, PreviewContract, ImportMaHq, QueryHqColumns 6/6, ConfigRequestTimeout 44/44); typecheck server sach. API test stack 5001 dang chay dist MOI NHAT co fix.
+Risk: thap cho fix (1 ky tu, da chung minh end-to-end). PHAT SINH TACH RIENG: preview/sync khoang ngay rong (~600 to / 11 ngay) timeout 120s vi SQL Server compat 100 khong phan trang duoc, hinh dang truy van CO SAN tu truoc tinh nang — bead cng-beh6 (P3) cho quyet dinh sau (tang timeout / tu chia nho khoang / toi uu truy van). Huong dan tam cho Lan: nhap tay khoang rong thi chia 2-3 ngay/lan; dong bo tu dong hang ngay (1-2 ngay) khong anh huong.
+Decision: release-note.md DA CAP NHAT them: 2 dong SQL chinh xac can them vao query tuy bien luc deploy + canh bao ky luat dau phay + huong dan chia nho khoang ngay. Bai hoc quy trinh da ghi progress.md: test cho chuoi SQL ghep tay phai kiem TONG QUAT cau truc, va thay doi cham truy van ECUS nen probe read-only len ECUS that truoc khi chot.
+Next: cho Lan thu lai "Kiem tra du lieu" tren server test (khoang 1-3 ngay). Van CHUA COMMIT/PUSH gi — cho Lan yeu cau. Don scratch .tmp/*.tmp.* truoc khi commit (gom ca verify-ecus-fix.tmp.mjs, find-ecus-days.tmp.mjs, check-query.tmp.mjs, d8-*.tmp.*); quyet dinh dung/xoa .tmp/seed-hq-demo.tmp.mjs.
+
+Done: D8 hq-office-stats DA DONG — SPEC HOAN THANH TOAN BO, epic cng-qhvz da close. Lan nghiem thu walkthrough 6 tieu chi tren test stack va tra loi "ok roi"; Lan xac nhan danh muc 11 chi cuc seed trong migration 025 la dung, khong can sua. Release note tieng Viet tai .kiro/specs/hq-office-stats/release-note.md. Da don dep du lieu mau: xoa dung 120 dong seed trong transaction chi khop marker (declaration_no '99900%' / id 'decl-testhq-'), count truoc/sau 999 -> 879 chinh xac, 0 dong seed con lai, 0 to con ma HQ tren test stack; seed script chi tung INSERT vao bang declarations nen khong co dong mo coi o bang con; script .tmp/seed-hq-demo.tmp.mjs giu lai trong .tmp (gitignored) de tai tao demo neu can. Da tra loi cau hoi cua Lan ve sua danh muc: danh muc TU HOC ma chi cuc moi khi nhap to khai (upsert o postgresDeclarationsStore.ts ~line 304, ON CONFLICT chi cap nhat raw_name nen ten seed/custom khong bi ghi de), khong co UI editor — Lan dong y hoan, bead cng-72i8 (P3) ghi nho y tuong.
+Verify: test:safe:all luot 20261211-124600-all chay tren cay cuoi sau moi sua doi: 687 file / 7.077 test PASS, 0 fail, 1 skip (server 2.349 + frontend 4.435 + rest 293). lint exit 0, typecheck:frontend exit 0, typecheck:server-v4 exit 0 — tat ca tren cay cuoi. Phi ton payload /reporting/view ky 12/2026 (8 chi cuc gom pseudo): +2.434 bytes (+0,25%) tren goi ~985 KB — da ghi progress.md kem caveat tham so ngay phai la dd/mm/yyyy (ISO yyyy-mm-dd im lang tra offices rong). Probe trinh duyet that D6 16/16 PASS, D7 13/13 PASS (xem entry duoi).
+Risk: khong con rui ro mo trong spec. LECH SPEC TONG HOP da trinh Lan va Lan khong phan doi: (1) select native thay popover+search o bo loc chi cuc (D7); (2) tab hq import tinh thay lazy (D6); (3) nut "Thu lai" chi co o tab hq (D6). Ba lech nay da ghi progress.md.
+Decision: khong con quyet dinh nghiep vu nao mo. Danh muc chi cuc: Lan duyet nguyen trang. UI editor danh muc: hoan (cng-72i8). VIEC CON LAI NGOAI SPEC: luc deploy len moi truong that phai them 2 cot MA_HQ + TEN_HQ vao cau truy van ECUS tuy bien — viec tay mot lan, da ghi trong release-note.md. CHUA COMMIT/PUSH bat ky thay doi nao cua toan bo feature — cho Lan yeu cau.
+Next: spec hq-office-stats XONG — khong con task nao. Neu Lan yeu cau commit: don .tmp/*.tmp.* truoc, chay pnpm bd:check. Neu Lan muon xem lai demo hq tab tren test stack: chay lai .tmp/seed-hq-demo.tmp.mjs (idempotent) vi hien tab hq chi con "Chua ro chi cuc" — DUNG trang thai that sau don dep.
+
+Done: D6 hq-office-stats DA DONG (bead cng-qhvz.7 closed). Tab "Theo hai quan" (R4) hoan chinh trong trang Bao cao: strip 3 o (tong to ky / chi cuc nhieu nhat / it nhat), bang xep hang TAT CA chi cuc (pseudo-office "Chua ro chi cuc" canh tranh binh thuong, khong ghim), mini-track co cau loai hinh 130px, expansion bang click + Enter/Space (chevron xoay, aria-expanded) hien chi tiet loai hinh cham mau khop segment + deep link `hq=<ma>` kem ky; pseudo-office link `hq=__none__`; click ten nhan vien chuyen view=staff qua co che focus chung handleSelectStaffFromOverview; skeleton loading khop layout + error co nut "Thu lai"; footnote R6 chi khi co pseudo-office. HAI CON SAU THAT da bat: (1) `staffKey` bi toOffices trong packages/api-client/src/reportingClient.js loc mat — server gui du nhung client whitelist roi, click-through se mang undefined tren he that (test D5 khong bat vi fixture viet thieu staffKey ngay tu dau — bai hoc fixture phai khop contract server that); (2) type ReportingViewModel thieu offices — D5 tieu thu trong JSX khong typed nen tsc khong bat, den ReportViewer.tsx moi lo; da bo sung ReportingOfficeItem vao reportingClient.d.ts lan src/types/index.ts.
+Verify: test tung file 111/111 xanh (reportHqView 25, hqViewModel 13, reportViews 17, reportLinks 12, reportViewer.views 44); reportingClient 26/26 sau fix; lint exit 0; typecheck:frontend exit 0; full frontend suite 439 file / 4.435 test PASS luot 20261211-123142 (LUU Y: luot nay truoc fix staffKey 1 dong — bang chung cuoi cho ca cay la test:safe:all o D8). Probe `.cutover/accept-d6-hq-tab.mjs` tren stack that **16/16 PASS**: bang 8 hang du lieu that, hang dau Chua ro chi cuc 504 (80,8%), expansion 18A3 ra B11 27 to (77,1%), deep link dung query from/to/hq, click link den trang to khai dung 35 hang + footer, click nhan vien mang staff key that (`staff=le thi mai` — xac nhan dau-cuoi sau fix), khach doc duoc, 3 theme render, mobile 390 khong tran ke ca khi mo rong, doi ky thang 10 khong con 18A3. Anh chup da xem bang mat: `.tmp/test-runs/d6-hq-tab-2026-12-11-05-42-52/`. Khong request /reporting/view phu: 0 lenh fetch trong view (grep evidence), pattern 1 call giu nguyen.
+Risk: thap. LECH SPEC da ghi trong progress.md, PHAI TRINH LAN O D8: (1) spec noi "lazy loading follow teams" nhung moi view deu import tinh — da theo kien truc that; (2) spec doi retry button con staff/teams khong co — da theo chu cai spec, tab hq la tab duy nhat co nut "Thu lai" (hon nhe tinh nang); (3) D7 da lech: select native thay popover+search.
+Decision: khong con quyet dinh nghiep vu mo trong D6. Spec con dung 1 viec: D8 — nghiem thu tong voi Lan.
+Next: BAT DAU D8 theo .kiro/specs/hq-office-stats/tasks.md: (1) test:safe:all + lint + ca hai typecheck xanh; (2) walkthrough 6 tieu chi acceptance muc 5 cung Lan; (3) do payload /reporting/view truoc/sau ghi vao progress.md; (4) trinh Lan danh sach chi cuc seed trong migration 025 de xac nhan; (5) viet release note tieng Viet don gian: co gi moi, du lieu co tu khi nao, viec can lam luc deploy (them 2 cot vao query ECUS tuy bien cua moi truong that — D3 buoc 5), cach import lai Excel cu de bu lich su. XOA SEED 99900x sau khi Lan nghiem thu xong. KHONG commit gi — chi commit khi Lan yeu cau.
+
+TEST STACK DANG CHAY (2026-12-11): API 127.0.0.1:5001 + UI 127.0.0.1:4180, DB docker kpi-cutover-db. Migration 025 da ap. Seed 120 to khai mau thang 12/2026 con nguyen: declaration_no LIKE '99900%' hoac id LIKE 'decl-testhq-%'. Du lieu that khong ma HQ -> "Chua ro chi cuc" 504 to thang 12, DUNG THIET KE. Tab hq xem tai: ?section=performance&tab=reports&range=this_month&view=hq. SAU KHI LAN NGHIEM THU XONG toan bo spec (D8): xoa seed rows bang marker tren, kiem count truoc/sau.
+
+Done: D7 hq-office-stats DA DONG (bead cng-qhvz.6 closed). Bo loc "Co quan hai quan" tren trang danh sach to khai (R5) thong suot URL -> API -> SQL ca in-memory lan postgres: parse viet hoa khong phan biet hoa thuong, sentinel `__none__` loc to trong-chi-cuc (dich den cho deep link "Chua ro chi cuc" cua D6), options.offices kem ten danh muc, select native trong DeclToolbar hien nhan `ma · ten`, xuat Excel ke thua hq tu dong, case normalization trong normalizeState phia client.
+Verify: server 72/72 (query 43 + pg store 29); frontend regression 98/98; urlState+tab 60/60; lint exit 0; typecheck ca hai phia exit 0; FULL FRONTEND SUITE 437 file / 4.387 test PASS luot 20261211-113818. Probe `.cutover/accept-d7-office-filter.mjs` tren test stack that **13/13 PASS** voi bang chung chat: dung 35 hang `table tbody tr` + footer "trong 35 to khai" khi loc 18A3, day 50 hang sau khi go loc, lowercase hq=18a3 van ra 35, `__none__` tra 504 hang trong-chi-cuc, options.offices 7 chi cuc, deep link ap dung select nhan "18A3 · HQ Bac Ninh", combine kind=export, mobile 390 khong tran. Anh chup da xem bang mat: `.tmp/test-runs/d7-office-filter-2026-12-11-04-51-16/`.
+Risk: thap. Bai hoc: (1) API cong 5001 KHONG hot-reload — phai restart sau moi lan build truoc khi probe (mau `.cutover/restart-api.tmp.ps1`); (2) assert chuoi so trong innerText de duong tinh gia ("35" khop nhum "355") — phai dem DOM rows/footer co bien ngat; (3) strip "N to khai" tren dau trang la chi so CA KY khong doi theo bo loc — DUNG THIET KE, khong phai loi.
+Decision: LECH THIET KE DA GHI NHO, PHAI BAO LAN O D8 — control la `<select>` native thay vi "popover + search khi qua ~8 chi cuc" (design 5); ly do: so chi cuc trong mot ky thuc te chi vai cai, select native khop chuan toolbar, YAGNI. `hq` KHONG duoc F5-nho — dung quyet dinh bead cng-3oxr (chi nho tab/bo loc nhanh/ky).
+
+
+Done: D5 hq-office-stats DA DONG (bead cng-qhvz.5 closed). UI fingerprint rows trong DeclCompositionPanel hoan chinh: muc "Co quan hai quan trong ky" trong khoi Co cau to khai — moi chi cuc 1 hang (rank, ma HQ mono + ten, thanh nhieu mau theo loai hinh, tong canh phai), tooltip ReportTooltipBox, keyboard parity, top 5 + hang gop "Chi cuc khac (n)", an hoan toan khi khong co du lieu. Helper thuan officeFingerprint.js (assignLoaiHinhColors/groupOfficesForDisplay/buildOfficeSegments) + wiring ReportOverviewView. HAI BUG THAT da bat va sua: (1) seam api-client — buildReportingViewModel whitelist key nen offices tu server bi roi truoc khi toi frontend; them toOffices + offices vao view model va empty fallback (test RED truoc). (2) React duplicate key — pseudo-office maHq "" va hang gop maHq null cung fallback ve cung key khi 7+ chi cuc co chi cuc trang; sua hang thuong key "chua-ro-chi-cuc", hang gop key "chi-cuc-khac" (test regression RED truoc).
+Verify: FULL FRONTEND SUITE XANH SACH luot 20261211-080853 chay SAU moi fix: file 437 pass / 0 fail | test 4.367 pass / 0 fail / 0 skip | 4 shard ~80s/shard. Targeted 40/40 (officeFingerprintRows 14 + reportingClient 26). LINT_EXIT=0, TYPECHECK_EXIT=0. Browser pass harness fixture (spec cho phep): Playwright 12 to hop (1440/1024/768/390 x light/dark/high-contrast) khong scroll ngang, 15 segment dung fixture, hover + keyboard tooltip hien, case 7 chi cuc co hang "Chi cuc khac (2)" voi 6 hang; screenshot xac nhan khop mockup y tuong 1.
+Risk: thap. Bai hoc quy trinh: KHONG sua code giua heavy run — shard 2 luot dau fail dung test duplicate-key vi test RED ton tai ma fix chua kip ap dung; phai chay lai suite sach. Bai hoc shell: pnpm la batch shim — goi tu trong .bat khong co "call" thi cac lenh sau khong bao gio chay (batch verify lan dau chet ngam sau vitest). Thu tu cot SQL canonical van la invariant quan trong cua D4.
+Decision: khong con quyet dinh nghiep vu mo. D1-D5 xong. Theo thu tu spec: D7 truoc (office filter tren trang danh sach to khai) roi D6 (tab "Theo hai quan") vi deep link cua D6 can dich den that.
+Next: BAT DAU D7 theo .kiro/specs/hq-office-stats/tasks.md muc "Task D7 — Office filter on the declarations page (R5)". KHONG commit gi — chi commit khi Lan yeu cau. Don .tmp/*.tmp.* truoc khi commit.
+
+TEST STACK DANG CHAY cho Lan thu D5 (2026-12-11): API 127.0.0.1:5001 (.cutover/start-api.ps1) + UI 127.0.0.1:4180 (.cutover/run-ui.ps1), DB docker kpi-cutover-db. Migration 025 DA AP vao kpi_cutover (run-migration.mjs, actualVersion 25). Da seed 120 to khai mau thang 12/2026 trai tren 7 chi cuc (18A3 35, 01E1 25, 18BC 20, 01PR 15, 28NJ 12, 18BE 8, 18B1 5) — marker de xoa: declaration_no LIKE '99900%' hoac id LIKE 'decl-testhq-%' (script seed: .tmp/seed-hq-demo.tmp.mjs, idempotent). Du lieu that 879 to cu khong co ma HQ nen hang "Chua ro chi cuc" dung dau voi ~504 to thang 12 — DUNG THIET KE (design 2.x: pseudo-office canh tranh xep hang nhu chi cuc that, phan anh trung thuc do bao phu). Da kiem chung end-to-end truoc khi dua Lan: API tra summary.offices 8 muc dung, UI khach (khong can dang nhap) hien muc "Co quan hai quan trong ky" tai ?section=performance&tab=reports&range=this_month, tooltip hover dung dinh dang, khong scroll ngang. Neu server chet: chay lai 2 script ps1 tren (build server da moi nhat). Luu y cosmetic: seed dung chung tax_code 2300873111 + ten "CONG TY TNHH DEMO SEED HQ" nen bang doanh nghiep co ten demo dung dau — chi la du lieu test. SAU KHI LAN NGHIEM THU XONG: xoa seed rows bang marker tren, kiem count truoc/sau.
+
+
+Done: D4 hq-office-stats DA DONG (bead cng-qhvz.4 closed). Read model per-office aggregation hoan chinh. Suite luot dau do 4 test -> dieu tra: 2 test la REGRESSION THAT (page store derive SQL bang anchor chuoi 'license_reconciled_at FROM declarations d' va 'd.license_reconciled_at ORDER BY' bi gay vi D4 them cot office vao cuoi select/group by) — da sua goc bang cach dao cot office dung TRUOC license_reconciled_at trong canonical SQL, khong cham page store; co comment canh bao invariant trong postgresDeclarationAsyncReader.ts. 2 test con lai la expectation cu can cap nhat theo thiet ke: shape canonical +4 key office, reporting view them offices (fixture 2 to khong ma HQ -> dung 1 pseudo-office Chua ro chi cuc decls 2).
+Verify: FULL SERVER SUITE XANH luot 20261211-072707: file 202 pass / 0 fail | test 2.338 pass / 0 fail / 1 skip | 80s. typecheck + lint server sach. 4 test fail cu chay le lai 30/30.
+Risk: thap. Bai hoc quan trong: canonical SQL cua declarations bi page store derive bang anchor chuoi — license_reconciled_at phai luon la cot cuoi SELECT truoc FROM va cuoi GROUP BY truoc ORDER BY; cot moi them vao canonical phat chen TRUOC no (da ghi trong progress.md).
+Decision: khong con quyet dinh nghiep vu mo. D1-D4 xong. Tiep theo D5: UI fingerprint rows trong DeclCompositionPanel — can load skill kpi-ui-craft truoc khi lam.
+Next: BAT DAU D5 theo .kiro/specs/hq-office-stats/tasks.md: doc spec D5 + design section ve DeclCompositionPanel, mockup.html la chuan hinh dang Lan da duyet. Thu tu con lai: D5 -> D7 -> D6 -> D8. KHONG commit gi — chi commit khi Lan yeu cau.
+
+Done: spec hq-office-stats hoan chinh tai .kiro/specs/hq-office-stats/ (requirements.md, design.md, tasks.md, mockup.html = ban Lan da duyet). Epic bead cng-qhvz (P2, open). Quyet dinh Lan 2026-12-11: ket hop y tuong 1+4, khong ty le loi/diem tru, top 5 + nhom khac. 8 task D1-D8, thu tu D1 D2 D3 D4 D5 D7 D6 D8.
+Verify: chua trien khai gi — cho Lan duyet spec. Phat hien ky thuat then chot da ghi trong requirements.md H1-H7 (ma_hq Excel bi drop; ECUS XML co MA_HQ+TEN_HQ; xung ten voi hq_agencies = dai ly khach hang).
+Risk: du lieu qua khu khong backfill duoc (Excel); ECUS can xac minh cot MA_HQ/TEN_HQ trong D1; live env co query tuy bien can them 2 cot luc deploy.
+Decision: Cho Lan duyet spec -> trien khai D1 truoc (xac minh noi luu declarations + cot ECUS).
+Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
+
 ## XONG dot UI nho: 11 bead da sua/xac minh (10-11/12/2026) — cho full suite de commit
 - Done: 11 BEAD DA DONG sau khi kiem chung tung cai voi code hien tai. (1) cng-agoy — deep-link tab can quyen (?tab=health) bi ha ve reports luc boot vi parse khi currentUser=null; them resolveHydratedDeepLink + khoi phuc trong App.tsx sau khi phien tai xong. (2) cng-nmdd — focus ban phim roi ve body khi module lazy tai xong: rail Radix tu kich hoat tab khi focus; chuyen activationMode=manual (Tab chi di focus, Enter/Space moi chuyen trang) + probe that xac nhan. (3) cng-f2o5 — nut X dong dialog dung chung tu icon 16px khong nhan thanh vung bam 32px/44px cam ung kem focus ro, nhan tieng Viet. (4) cng-2nc6 + cng-babv — scroll ngang 390px: SegmentedControl them max-w-full flex-wrap, khung tim kiem tab Nhan vien max-w-full; do Playwright 5 trang deu 390/390 (truoc staff la 444). (5) cng-45mu — DONG loi thoi: SlipTable da co khung overflow-x-auto rieng tu spec point-slips. (6) cng-k62d — /view?limit cat danh sach TRUOC khi attachViewExtras tinh tong ky; gio tinh extras tren du lieu day du roi moi cat. (7) cng-696w — cua so tuoi 1.5s gio chi ap cho lan tai thanh cong dau tien (boot echo), khong nuot version bump that hay loi fetch. (8) cng-cd7p — bo window.prompt khi dat ten mau bao cao: them prompt() vao useAppDialog dung AlertDialog design-system. (9) cng-deiw — DONG da het: tests/e2e.admin-flows.test.jsx xanh 4/4 tren code hien tai. (10) cng-cx71 — nhan vien dang nhap khong con goi /api/v4/auth/accounts (403) vi reloadAccounts chi chay khi co quyen accountManage.
 - Verify: tung bead co test RED->GREEN rieng (appShellNavigation 33/33 + tich hop App, appShellFrame 15/15, uiDialogClose moi, reportSharedControls, server reportingService 7/7, useReportViewerReadModel 14/14, useAppDialogPrompt moi + xung quanh 43/43, auth 11/11). Gates tong: 138 test xanh; lint 0 loi 0 canh bao; typecheck:frontend sach. Browser that 390px: 5 trang reports/adjustments scrollWidth=390. Full test:safe:all DANG CHAY nen (suite-final).
@@ -983,10 +1037,10 @@
 
 ## Active Slice
 
--- Bead: (khong co) — spec declarations-page-upgrade da HOAN TAT 2026-12-07 (epic cng-s4ca closed sau D1).
--- Status: cho Lan chon viec tiep theo tu docs/open-backlog.md; follow-up dang mo: cng-mun3 (doc lai alerts/reporting theo ky).
--- Last updated: 2026-12-07 (sau D1)
--- Handoff: muc Handoff moi nhat o dau file + .kiro/specs/declarations-page-upgrade/progress.md muc cuoi (ban giao D1 day du). Stack test dang chay: API 5001, UI 4180; KHONG goi dong bo ECUS tren stack test (noi ECUS that).
+-- Bead: (khong co) — spec hq-office-stats da HOAN TAT 2026-12-11 (epic cng-qhvz closed sau D8; Lan da nghiem thu va duyet danh muc 11 chi cuc). Truoc do: spec declarations-page-upgrade hoan tat 2026-12-07.
+-- Status: cho Lan chon viec tiep theo tu docs/open-backlog.md. CHUA COMMIT/PUSH toan bo thay doi cua hq-office-stats — cho Lan yeu cau. Viec treo ngoai spec: them 2 cot MA_HQ/TEN_HQ vao cau truy van ECUS that luc deploy; follow-up dang mo: cng-mun3, cng-72i8 (y tuong hoan).
+-- Last updated: 2026-12-11 (sau D8)
+-- Handoff: muc Handoff moi nhat o dau file + .kiro/specs/hq-office-stats/progress.md muc cuoi (ban giao D8 day du). Stack test dang chay: API 5001, UI 4180; KHONG goi dong bo ECUS tren stack test (noi ECUS that). Du lieu mau hq da xoa sach (999 -> 879); tai tao demo bang .tmp/seed-hq-demo.tmp.mjs neu can.
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
 
@@ -1824,143 +1878,6 @@ Ket luan: test-only additive -> 0 d=1 WILL-BREAK, khong HIGH/CRITICAL. `postgres
   - all child beads `cng-mbu.1 -> cng-mbu.8` da closed
   - `cng-mbu.7` (W8 Big-bang Cutover and Hypercare)
   - merged local completion gates: parity + preflight dry-run + backlog consistency
-
-## Handoff
-
-- Done: C9 team-roster-upgrade — truong to trong bao cao, xuat Excel 4 sheet, go trang team-manager cu va 71 key i18n chet.
-- Verify: vitest 31/31; typecheck sach; lint 0 loi; 4 grep gates sach.
-- Risk: key i18n xoa theo quet tinh; hook pre-commit full suite se bat neu sot.
-- Decision: giu regex TeamManager trong contractGapDetector (wrapper con); ngay file Excel theo gio may khach.
-- Next: D1 nghiem thu API.
-
-- Done: C8 team-roster-upgrade — panel Can xu ly va Lich su (URL panel=, merge alias, phan trang before).
-- Verify: vitest 74/74 (13 C8 moi + 61 hoi quy); typecheck sach; eslint team-roster 0 loi.
-- Risk: dialog gop long trong panel chua nghiem thu trinh duyet (de D2).
-- Decision: copy dialog gop lay tu mockup (design khong co); tu don vi tham so hoa; toast gop dung editMember.toast.
-- Next: C9 lead trong bao cao, Excel, go trang cu.
-
-- Done: C7 team-roster-upgrade — member panel (drawer 480px, URL member param, focus restore).
-- Verify: vitest 61/61 (6 C7 moi + 55 hoi quy); typecheck sach; eslint team-roster 0 loi.
-- Risk: luong panel chua nghiem thu trinh duyet (de D2).
-- Decision: nhan muc Thong tin them vao copy tu mockup; dong panel khi mo dialog footer.
-- Next: C8 Can xu ly + lich su.
-
-- Done: C6 team-roster-upgrade — cho nghi / di lam lai (LeaveMemberDialog, ReturnMemberDialog).
-- Verify: vitest 55/55 (6 C6 moi + 49 hoi quy); typecheck sach; eslint team-roster 0 loi.
-- Risk: luong ghi chua nghiem thu trinh duyet (de D2); bead C5 khong tao duoc (loi quoting shell).
-- Decision: return dialog tra cuu leftOn tu roster.departed tai trang.
-- Next: C7 Member panel.
-
-- Done: C5 team-roster-upgrade — chuyen to (MoveMemberDialog, preview debounce 300ms, preview_stale nonce).
-- Verify: vitest 49/49 (9 C5 moi + 40 hoi quy); typecheck sach; eslint team-roster 0 loi.
-- Risk: debounce test bang real timers; luong ghi chua nghiem thu trinh duyet (de D2).
-- Decision: previewMove la prop; nonce thay vi goi truc tiep; relative import cho domain format.
-- Next: C6 Cho nghi / di lam lai.
-
-- Done: C4 team-roster-upgrade — them/sua/xoa nhan vien (MemberDialog, diff updateMember, member_in_use qua toast).
-- Verify: vitest 40/40 (7 C4 moi + 33 hoi quy); typecheck sach; eslint team-roster 0 loi.
-- Risk: luong ghi chua nghiem thu trinh duyet (de D2).
-- Decision: trang diff truong thay doi; native select cho To; toi da 5 alias.
-- Next: C5 Chuyen to (dialog phuc tap nhat: move-preview debounce 300ms).
-
-- Done: C3 team-roster-upgrade — team actions day du (them/doi ten/xoa to, truong to, reorder), runCommand helper.
-- Verify: vitest 21/21 (9 C3 + 12 C2); typecheck sach; eslint team-roster 0 loi.
-- Risk: luong ghi chua nghiem thu trinh duyet (de D2).
-- Decision: sua TeamRosterTable cho disabled (bat buoc); toast reorder tu chon "Da sap lai thu tu to." — cho Lan duyet.
-- Next: C4 Them/sua/xoa nhan vien.
-
-- Done: C2 team-roster-upgrade — trang To doi read-only hien that tren test stack (strip/toolbar/bang hai thang), thin wrapper TeamManager.
-- Verify: vitest 24/24; typecheck sach; lint 0 loi; accept-team-roster-c2.mjs 7/7 PASS (164px<=220, khong cuon ngang, khong console error).
-- Risk: quirk Chromium nested scroller cuon ngang ao — chan bang contain: layout inline-size (da ap dung).
-- Decision: giu nguyen lazy import TeamManager; them currentUser vao props du C2 chua dung.
-- Next: C3 Team actions.
-
-- Done: code/test cho `cng-1se` da hoan tat; `src/lib/kpiAdjustments.js` gio chi con facade mong, implementation noi bo da tach sang `src/lib/kpiAdjustments/{constants,settings,entries,createStore}.js`, va 2 regression test moi da duoc them.
-- Verify:
-  - `pnpm exec eslint src/lib/kpiAdjustments.js src/lib/kpiAdjustments/*.js tests/kpiAdjustmentsStore.test.js tests/kpiAdjustments.settings.test.js tests/kpiAdjustments.entries.test.js`
-  - `pnpm exec vitest run tests/kpiAdjustmentsStore.test.js tests/kpiAdjustments.settings.test.js tests/kpiAdjustments.entries.test.js tests/store.test.js tests/kpiAdjustments.test.jsx tests/kpiAdjustments.hooks.test.jsx tests/automation.flows.test.js --environment jsdom`
-  - `pnpm bd:check`
-  - `gitnexus_detect_changes(scope=all)`
-- Risk: worktree refactor diff chua commit; `gitnexus_detect_changes()` dang doc index cu nen symbol list van gan vao facade file cu, du summary risk da `low`.
-- Decision: giu bead `cng-1se` o trang thai `in_progress` cho den khi user quyet dinh commit diff nay, de BD/notebook khop voi worktree local.
-- Next: neu user yeu cau commit, tao commit rieng cho `cng-1se`; neu khong thi dung bead nay lam context de handoff sang session sau.
-
-- Done: closeout commit cho `cng-1wj.11` da duoc tao (`3810a91`), bead moi `cng-1se` da claim de tach `src/lib/kpiAdjustments.js` thanh submodule noi bo co test rieng.
-- Verify:
-  - `pnpm bd:check`
-  - `pnpm exec eslint tests/playwright/runtime-login-smoke.spec.js tests/playwright/runtime-import-reporting-smoke.spec.js tests/playwright/utils.js`
-  - `pnpm exec playwright test --config playwright.runtime.config.mjs tests/playwright/runtime-login-smoke.spec.js tests/playwright/runtime-import-reporting-smoke.spec.js`
-  - `gitnexus_detect_changes(scope=all)`
-- Risk: `createKpiAdjustmentStore` hien co risk `MEDIUM` do facade `store.js` lan ra nhieu consumer/test; refactor chi an toan neu khong doi export surface.
-- Decision: doi deferred follow-up thanh bead `cng-1se` va gioi han slice vao decomposition noi bo + tests module-level.
-- Next: tach `src/lib/kpiAdjustments.js` thanh `constants`, `settings`, `entries`, `createStore`; sau do rerun targeted vitest/eslint + `bd:check` + `gitnexus_detect_changes(scope=all)`.
-
-- Done: `cng-1wj.11` da xanh va epic `cng-1wj` da close; hardening pass tren wave A shell/navigation/dashboard/command center/workflow guide, wave B adjustments/store regressions, va Playwright runtime smoke.
-- Verify:
-  - `pnpm exec vitest run tests/kpiAdjustmentsStore.test.js tests/store.test.js tests/kpiAdjustments.test.jsx tests/kpiAdjustments.hooks.test.jsx tests/automation.flows.test.js --environment jsdom`
-  - `pnpm exec vitest run tests/useKpiShellState.test.jsx tests/useCommandCenterState.test.jsx tests/appDashboardSummary.test.js tests/commandCenter.test.jsx tests/appDashboardLanding.test.jsx tests/appShellWorkflowState.test.js tests/appShellWorkflowGuide.test.jsx tests/appShellFrame.test.jsx tests/kpiCalculator.navigation.test.jsx --environment jsdom`
-  - `pnpm exec playwright test --config playwright.runtime.config.mjs tests/playwright/runtime-login-smoke.spec.js tests/playwright/runtime-import-reporting-smoke.spec.js`
-  - `pnpm exec eslint tests/playwright/runtime-login-smoke.spec.js tests/playwright/runtime-import-reporting-smoke.spec.js tests/playwright/utils.js`
-- Risk: `src/lib/kpiAdjustments.js` van lon sau extraction; khong mo bead moi trong session nay, nhung note nay da duoc ghi ro la deferred de quay lai khi mot slice KPI adjustments can mo file.
-- Decision: khong mo rong refactor them sau khi hardening matrix da xanh; dong epic modernization tai day va de notebook o trang thai idle.
-- Next: khi co slice moi cham domain KPI adjustments, uu tien tach `src/lib/kpiAdjustments.js` thanh submodules nho hon truoc khi them feature/logic moi.
-
-- Done: frontend modernization da ship xong wave B; beads `cng-1wj.3..cng-1wj.10` da close, va `store.js` da tach 3 slices ra module rieng: `src/lib/reportSchedules.js`, `src/lib/importColumnConfig.js`, va `src/lib/kpiAdjustments.js`.
-- Verify:
-  - `pnpm exec vitest run tests/kpiAdjustmentsStore.test.js tests/store.test.js tests/kpiAdjustments.test.jsx tests/kpiAdjustments.hooks.test.jsx tests/automation.flows.test.js --environment jsdom`
-  - `pnpm exec eslint src/lib/kpiAdjustments.js src/lib/store.js tests/kpiAdjustmentsStore.test.js`
-  - `pnpm bd:check`
-- Risk: wave B da hoan tat nhung phase hardening chua chay het full matrix (`Playwright shell smoke`, regression paths reporting/import/adjustments/health), nen track chua the dong.
-- Decision: chuyen active slice sang `cng-1wj.11`; dung lai sau wave B de giu scope commit nho va de hardening co mot gate rieng.
-- Next: tiep tuc tu `cng-1wj.11`, chay full hardening gates va reconcile rollout notes truoc khi xem track `cng-1wj` la complete.
-
-- Done: da chot trang thai dong cho cutover package docs; `v4-cutover-execution-board.md` la 100% complete trong repo scope va cac tai lieu lien quan da duoc archive/cap nhat dong bo.
-- Verify:
-  - `pnpm bd:check`
-- Risk: archive docs van mang lane label `cng-mbu.7` de giu trace lich su, nen future operational window can tao mot execution set moi thay vi tai su dung placeholder cu nhu tai lieu live.
-- Decision: repository cutover documentation package dong hoan toan; khong con tracker mo cho cutover.
-- Next: none, tru khi mo bead moi cho BAU regression hoac future real cutover window.
-
-- Done: lane `cng-yn6` da duoc reconcile lai bang cleanup bead `cng-yn6.7`; SQLite declaration persistence nay uu tien live rows + row-level projection updates thay cho fallback blob/write-full-snapshot tren hot path.
-- Verify:
-  - `pnpm exec vitest run tests/server-v4/sqliteBusinessSnapshotReader.test.js tests/server-v4/sqliteDeclarationsStore.test.js --environment node`
-  - `pnpm exec eslint server-v4/src/modules/declarations/sqliteDeclarationsStore.ts server-v4/src/modules/declarations/sqliteDeclarationRowsTable.ts server-v4/src/persistence/sqliteBusinessSnapshotReader.ts tests/server-v4/sqliteBusinessSnapshotReader.test.js tests/server-v4/sqliteDeclarationsStore.test.js`
-  - `gitnexus_detect_changes(scope=all)`
-- Risk: GitNexus index van danh `CRITICAL` do thay doi migration helper dung chung; neu commit tiep theo mo rong scope ngoai declarations hot path thi can re-check blast radius truoc khi hop nhat.
-- Decision: giu repo o trang thai chua commit theo yeu cau user, nhung notebook/backlog da coi sync lane la complete.
-- Next: broader sync regression local repair da xanh; neu tiep tuc, uu tien commit/push theo lenh user hoac chay them gate mo rong hon.
-
-- Done: CUT-05 UAT smoke da xanh, `cng-m2r.6` va epic `cng-m2r` da close.
-- Verify:
-  - `pnpm playwright test tests/playwright/account-management.spec.js tests/playwright/team-management.spec.js tests/playwright/import-flow.spec.js tests/playwright/report-viewer.spec.js --reporter=line`
-  - `pnpm run verify:v4:cutover-preflight -- --with-uat-smoke --timeout-ms 120000`
-  - `pnpm bd:safe -- ready`
-- Risk: can tiep tuc theo doi runtime/hypercare Day0-Day7 de bat som parity drift sau cutover.
-- Decision: chuyen lane hard-gate cutover sang complete, vao BAU transition.
-- Next: mo bead BAU moi neu phat sinh regression hoac can tiep tuc post-cutover automation.
-
-- Done: da harden luong dang nhap runtime theo 4 huong: fallback API auth v4->legacy, uu tien dev proxy khi VITE_API_BASE cross-origin, bo sung CORS cho app shell v4, va them Playwright runtime smoke non-mock.
-- Verify:
-  - `pnpm exec vitest run tests/auth.test.jsx tests/reportExport.test.js --environment jsdom`
-  - `pnpm exec vitest run tests/server-v4/appShell.test.js --environment node`
-  - `pnpm run test:playwright:runtime`
-- Risk: runtime smoke hien xac nhan duoc request login cham backend va khong vo network/CORS error; van phu thuoc account seed tren moi moi truong nen test dung invalid credential pattern de on dinh.
-- Decision: giu `fetchWithAuth` khong sua truc tiep (impact CRITICAL), chi sua o layer route resolution/fallback va test bao ve.
-- Next: neu muon rat chat cho release gate, co the them 1 runtime smoke nua cho luong export `/api/v4/reporting/exports` khong mock.
-
-- Done: da complete full engineering scope cua Big-bang plan va close epic `cng-mbu` (sau khi verify tat ca child beads da closed).
-- Verify:
-  - `pnpm bd:safe -- show cng-mbu` (`CLOSED`)
-  - `pnpm bd:safe -- ready` (`No open issues`)
-  - `pnpm run api:contract:gate` (`legacy routes: 0`)
-  - `pnpm run verify:v4:parity` (`passed=7/7 failed=0`)
-  - `pnpm run verify:v4:cutover-preflight -- --dry-run --with-uat-smoke`
-  - `pnpm exec eslint server/index.js tests/server.api.test.js`
-  - `pnpm exec vitest run tests/server.api.test.js -t "SQL Server|bootstrap từ biến|DB rỗng|đồng bộ account|tín hiệu trạng thái|timeout SQL" --environment node`
-  - `pnpm bd:check`
-- Risk: proof hien tai la engineering/local gate; van can governance van hanh cho cutover thuc te (preflight non-dry-run, checkpoint Day0-Day7, final hypercare report).
-- Decision: close `cng-mbu` va dong trang thai Big-bang execution lane trong backlog.
-- Next: chuyen sang post-bigbang BAU roadmap theo cac track o `Next Suggested Slice`.
 
 ## Recent Completed Slices
 

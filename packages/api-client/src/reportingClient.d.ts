@@ -166,6 +166,17 @@ export interface PreviousSummary {
   staff: { key: string; name: string; kpi: number; decls: number; rank: number }[];
 }
 
+// spec hq-office-stats design muc 2.2: read model theo chi cuc, displayName resolve
+// server-side qua catalog; maHq rong la pseudo-office "Chua ro chi cuc".
+export interface ReportingOfficeItem {
+  maHq: string;
+  displayName: string;
+  decls: number;
+  share: number;
+  loaiHinh: Array<{ code: string; decls: number }>;
+  topStaff: { staffKey: string; staffName: string; decls: number } | null;
+}
+
 export interface ReportingViewModel {
   meta: ReportingViewMeta;
   summary: ReportingSummary;
@@ -178,6 +189,7 @@ export interface ReportingViewModel {
   range: ReportingRange;
   rules: RuleReference;
   companies: CompanyGroups;
+  offices: ReportingOfficeItem[];
   staff: KeyedCollection<StaffItem>;
   teams: KeyedCollection<TeamItem>;
 }

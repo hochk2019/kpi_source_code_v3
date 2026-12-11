@@ -52,6 +52,8 @@ const FIELD_ALIASES = Object.freeze({
   // `co_count_num`: cột số dòng C/O của truy vấn ECUS mặc định (`ecusSyncConfig.ts`); đặt trước nhãn `co`.
   co_line_count: ['coLineCount', 'co_count_num', 'co', 'co_lines'],
   is_export: ['isExport'],
+  ma_hq: ['customs_office_code', 'customsOfficeCode', 'ma_dia_diem_dk', 'ma_dd_dk'],
+  ten_hq: ['customs_office_name', 'customsOfficeName', 'ten_dia_diem_dk'],
 });
 
 export type ImportPayload = {
@@ -422,6 +424,8 @@ export function mapImportedDeclaration(
   const licenseCount = visibleCodes.length > 0 ? visibleCodes.length : explicitLicenseCount;
   const itemCount = toFiniteInteger(getField('num_items'));
   const coLineCount = parseImportCoLineCount(getField('co_line_count'));
+  const maHq = normalizeStr(getField('ma_hq'));
+  const tenHq = normalizeStr(getField('ten_hq'));
   const isExport = resolveIsExport(soTk, loaiHinh, getField('is_export'));
   const key = `${soTk}_${nhanh}`;
   const declarationId =
@@ -450,6 +454,10 @@ export function mapImportedDeclaration(
     customs_type_code: loaiHinh,
     ma_loai_hinh: loaiHinh,
     loai_hinh: loaiHinh,
+    customs_office_code: maHq,
+    ma_hq: maHq,
+    customs_office_name: tenHq,
+    ten_hq: tenHq,
     item_count: itemCount,
     num_items: itemCount,
     muc_hang: itemCount,
@@ -534,7 +542,7 @@ function mergeDeclarationRows(
   ]);
   const deferSuffixFields = new Set(['so_tk_full', 'so_tk_suffix', 'declaration_no_raw']);
   // QĐ-2 A: giá trị rỗng/0/false/[] của nguồn sau không ghi đè giá trị đang có (gồm nhóm C/O).
-  const keepIfBlankText = new Set(['mst', 'tax_code', 'cong_ty', 'company_name', 'loai_hinh', 'customs_type_code', 'ma_loai_hinh', 'co']);
+  const keepIfBlankText = new Set(['mst', 'tax_code', 'cong_ty', 'company_name', 'loai_hinh', 'customs_type_code', 'ma_loai_hinh', 'co', 'ma_hq', 'customs_office_code', 'ten_hq', 'customs_office_name']);
   const keepIfNonPositive = new Set(['num_items', 'item_count', 'muc_hang']);
 
   for (const [field, value] of Object.entries(incoming)) {

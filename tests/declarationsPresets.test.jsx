@@ -120,11 +120,31 @@ describe("bộ lọc đã lưu", () => {
       q: "",
       staff: "",
       type: "",
+      hq: "",
       kind: "",
       deleted: "",
       sort: "",
       page: "",
     });
+  });
+
+  it("áp dụng preset không chứa hq: xoá bộ lọc chi cục đang có (khôi phục đúng trạng thái đã lưu)", () => {
+    const onApplyParams = vi.fn();
+    renderToolbar({ onApplyParams });
+    fireEvent.change(screen.getByLabelText("Bộ lọc đã lưu"), { target: { value: "p2" } });
+    expect(onApplyParams.mock.calls[0][0].hq).toBe("");
+  });
+
+  it("áp dụng preset có hq: khôi phục chi cục đã lưu", async () => {
+    presetsState.presets.push({ id: "p3", name: "Tờ tại HQ Bắc Ninh", filters: { range: "month", hq: "18A3" } });
+    try {
+      const onApplyParams = vi.fn();
+      renderToolbar({ onApplyParams });
+      fireEvent.change(screen.getByLabelText("Bộ lọc đã lưu"), { target: { value: "p3" } });
+      expect(onApplyParams.mock.calls[0][0].hq).toBe("18A3");
+    } finally {
+      presetsState.presets.pop();
+    }
   });
 
   it("xoá preset đang chọn: hai nhấp xác nhận gọi deletePreset", async () => {

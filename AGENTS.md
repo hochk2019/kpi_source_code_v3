@@ -131,6 +131,7 @@ Global agents (in `~/.kiro/agents/` and `~/.claude/agents/`): `planner` (read-on
 | When | Load |
 |---|---|
 | Executing a task from a spec, fixing a bug, before saying "done" | `.devin/skills/kpi-delivery-workflow/SKILL.md` |
+| New feature or big upgrade: investigate, mockup, write/amend a spec, handoff prompt, subagents, acceptance | `.devin/skills/kpi-feature-pipeline/SKILL.md` |
 | UI or UX design, UI code, UI review (project rulebook, read first) | `.devin/skills/kpi-ui-craft/SKILL.md` |
 | Extra palette, font and chart lookups for UI work | `~/.claude/skills/ui-ux-pro-max/SKILL.md` |
 | Code intelligence: impact analysis, call graphs, exploration | `codegraph` CLI (§2, §6); `codegraph_explore`/`codegraph_node` MCP tools in Devin sessions |

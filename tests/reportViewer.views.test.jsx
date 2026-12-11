@@ -780,3 +780,74 @@ describe("ReportViewer — click-through tu tab Diem cong tru (spec report-adjus
     expect(getStaffDetailDialog()).toBeTruthy();
   });
 });
+
+describe("ReportViewer — view Theo hai quan (spec hq-office-stats D6)", () => {
+  const HQ_OFFICES = [
+    {
+      maHq: "18A3",
+      displayName: "HQ Bắc Ninh",
+      decls: 3,
+      share: 0.6,
+      loaiHinh: [{ code: "B11", decls: 3 }],
+      topStaff: { staffKey: "nguyen-van-an", staffName: "Nguyễn Văn An", decls: 2 },
+    },
+    {
+      maHq: "",
+      displayName: "Chưa rõ chi cục",
+      decls: 2,
+      share: 0.4,
+      loaiHinh: [{ code: "B11", decls: 2 }],
+      topStaff: null,
+    },
+  ];
+
+  const saved = {};
+  beforeEach(() => {
+    window.history.replaceState({}, "", "/");
+    saved.offices = mockReport.offices;
+    saved.staffList = mockReport.staff.list;
+    saved.staffByKey = mockReport.staff.byKey;
+    mockReport.offices = HQ_OFFICES.map((office) => ({ ...office }));
+    mockReport.staff.list = [
+      { key: "nguyen-van-an", name: "Nguyễn Văn An", rows: [], companies: [] },
+    ];
+    mockReport.staff.byKey = new Map(mockReport.staff.list.map((row) => [row.key, row]));
+  });
+
+  afterEach(() => {
+    mockReport.offices = saved.offices;
+    mockReport.staff.list = saved.staffList;
+    mockReport.staff.byKey = saved.staffByKey;
+  });
+
+  it("view=hq -> hien thi view Theo hai quan, khong render overview", () => {
+    renderWithUrl("&view=hq");
+    expect(screen.getByTestId("report-hq-view")).toBeTruthy();
+    expect(screen.queryByTestId("report-view-overview")).toBeNull();
+  });
+
+  it("du lieu offices cua read model chay vao bang: ten chi cuc hien thi", () => {
+    renderWithUrl("&view=hq");
+    expect(screen.getAllByText("HQ Bắc Ninh").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Chưa rõ chi cục/).length).toBeGreaterThan(0);
+  });
+
+  it("tab Theo hai quan xuat hien trong thanh tab cho admin", () => {
+    renderWithUrl("");
+    expect(screen.getByRole("tab", { name: "Theo hải quan" })).toBeTruthy();
+  });
+
+  it("khach van doc duoc view hq (tab hien, view render)", () => {
+    window.history.replaceState({}, "", "/?tab=reports&view=hq");
+    render(<ReportViewer currentUser={null} />);
+    expect(screen.getByRole("tab", { name: "Theo hải quan" })).toBeTruthy();
+    expect(screen.getByTestId("report-hq-view")).toBeTruthy();
+  });
+
+  it("bam ten nhan vien khai nhieu nhat -> chuyen sang view Theo nhan vien dung nguoi (dung chung co che focus)", () => {
+    renderWithUrl("&view=hq");
+    fireEvent.click(screen.getByRole("button", { name: "Nguyễn Văn An" }));
+    expect(window.location.search).toContain("view=staff");
+    expect(window.location.search).toContain("staff=nguyen-van-an");
+  });
+});

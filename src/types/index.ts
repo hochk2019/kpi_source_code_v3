@@ -311,6 +311,17 @@ export interface TeamItem {
   companies: unknown[];
 }
 
+// spec hq-office-stats design muc 2.2: read model theo chi cuc, displayName resolve
+// server-side qua catalog; maHq rong la pseudo-office "Chua ro chi cuc".
+export interface ReportingOfficeItem {
+  maHq: string;
+  displayName: string;
+  decls: number;
+  share: number;
+  loaiHinh: Array<{ code: string; decls: number }>;
+  topStaff: { staffKey: string; staffName: string; decls: number } | null;
+}
+
 export interface ReportingViewModel {
   meta: { servedAt: string; aggregateStatus: string };
   summary: ReportingSummary;
@@ -319,6 +330,7 @@ export interface ReportingViewModel {
   range: { from: string; to: string };
   rules: { id: string; name: string; applyFrom?: string; version?: number; license?: unknown };
   companies: { staff: unknown[]; teams: unknown[] };
+  offices: ReportingOfficeItem[];
   staff: { list: StaffItem[]; byKey: Map<string, StaffItem> };
   teams: { list: TeamItem[]; byKey: Map<string, TeamItem> };
 }

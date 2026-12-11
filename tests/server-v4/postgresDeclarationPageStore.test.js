@@ -121,6 +121,24 @@ describe('postgresDeclarationPageStore: readPageIds', () => {
     expect(pool.calls[0].text).toMatch(/is_export IS NOT TRUE/);
   });
 
+  it('hq 18A3: khop khong phan biet hoa thuong tren customs_office_code, gia tri di bang tham so', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ hq: '18A3' }), CTX);
+    const call = pool.calls[0];
+    expect(call.text).toMatch(/UPPER\(d\.customs_office_code\)\s*=\s*\$\d+/);
+    expect(call.values).toContain('18A3');
+    expect(call.text).not.toContain("'18A3'");
+  });
+
+  it('hq __none__: chi to trong customs_office_code', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readPageIds(query({ hq: '__none__' }), CTX);
+    const call = pool.calls[0];
+    expect(call.text).toMatch(/d\.customs_office_code IS NULL OR d\.customs_office_code = ''/);
+  });
+
   it('co va duplicate va late: dieu kien trong SQL', async () => {
     const pool = fakePool();
     const store = createPostgresDeclarationPageStore(pool);
@@ -216,11 +234,56 @@ describe('postgresDeclarationPageStore: readOptions', () => {
     expect(options.staff).toEqual(['Đặng Thu Hà', 'Lê Thị Mai']);
     expect(options.teams).toEqual(['Tổ 1']);
     expect(options.types).toEqual(['A11']);
-    for (const call of pool.calls) {
+    // Ba query staff/teams/types cung dang DISTINCT; query offices (hq_office_catalog) la
+    // GROUP BY + JOIN theo thiet ke hq-office-stats nen khong nam trong nhom assert nay.
+    const distinctCalls = pool.calls.filter((call) => !call.text.includes('hq_office_catalog'));
+    expect(distinctCalls.length).toBe(3);
+    for (const call of distinctCalls) {
       expect(call.text).toMatch(/DISTINCT/);
       expect(call.text).toMatch(/ORDER BY 1/);
       expect(call.text).toMatch(/<>\s*''/);
     }
+  });
+
+  it('offices: viet hoa ma, join hq_office_catalog lay ten hien thi, fallback ten goc roi ma (spec hq-office-stats)', async () => {
+    const pool = fakePool((text) => {
+      if (text.includes('hq_office_catalog')) {
+        return {
+          rows: [
+            { code: '01PR', name: 'HQ Vĩnh Phúc' },
+            { code: '18A3', name: 'HQ Bắc Ninh' },
+          ],
+        };
+      }
+      return { rows: [] };
+    });
+    const store = createPostgresDeclarationPageStore(pool);
+    const options = await store.readOptions({ from: '2026-11-01', to: '2026-11-30' });
+    expect(options.offices).toEqual([
+      { code: '01PR', name: 'HQ Vĩnh Phúc' },
+      { code: '18A3', name: 'HQ Bắc Ninh' },
+    ]);
+    const officeCall = pool.calls.find((call) => call.text.includes('hq_office_catalog'));
+    expect(officeCall).toBeDefined();
+    expect(officeCall.text).toMatch(/UPPER\(d\.customs_office_code\)/);
+    expect(officeCall.text).toMatch(/LEFT JOIN hq_office_catalog/);
+    expect(officeCall.text).toMatch(/d\.deleted_at IS NULL/);
+    expect(officeCall.values).toContain('2026-11-01');
+    expect(officeCall.values).toContain('2026-11-30');
+  });
+
+  it('offices khong co period (range all): van liet ke, khong dieu kien ngay', async () => {
+    const pool = fakePool((text) => {
+      if (text.includes('hq_office_catalog')) {
+        return { rows: [{ code: '18A3', name: '18A3' }] };
+      }
+      return { rows: [] };
+    });
+    const store = createPostgresDeclarationPageStore(pool);
+    const options = await store.readOptions(null);
+    expect(options.offices).toEqual([{ code: '18A3', name: '18A3' }]);
+    const officeCall = pool.calls.find((call) => call.text.includes('hq_office_catalog'));
+    expect(officeCall.text).not.toContain('declared_at >=');
   });
 });
 

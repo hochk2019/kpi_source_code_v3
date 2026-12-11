@@ -161,11 +161,12 @@ export function ReportOverviewView({
         <div className={LEFT}>
           <DailyVolumeChart daily={report?.daily || []} animate={animate} />
         </div>
-        <div className={RIGHT}>
+        <div className={RIGHT_FILL}>
           <DeclCompositionPanel
             importCount={companyData.importCount}
             exportCount={companyData.exportCount}
-            loaiHinh={companyData.loaiHinh}
+            offices={report?.offices}
+            onViewAll={onSwitchView ? () => onSwitchView("hq") : undefined}
           />
         </div>
       </div>

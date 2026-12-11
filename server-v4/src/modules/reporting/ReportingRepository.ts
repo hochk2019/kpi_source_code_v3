@@ -20,6 +20,8 @@ export type ReportingSourceSnapshot = {
   activeRuleSet: KpiRuleSet;
   adjustments: Record<string, unknown>[];
   ruleTimeline: import('../../../../packages/domain/src/ruleTimeline.js').RuleTimelineEntry[];
+  /** spec hq-office-stats: mã chi cục (uppercase) -> tên hiển thị; rỗng khi chưa có bảng danh mục. */
+  officeCatalog: Record<string, string>;
 };
 
 export type ReportingRepositoryReaders = {
@@ -34,24 +36,34 @@ export class ReportingRepository {
   private readonly rulesRepository: KpiRulesRepository;
   private readonly teamsRepository: TeamsRepository;
   private readonly adjustmentsReader: AdjustmentAsyncReader;
+  private readonly declarationsReader: DeclarationAsyncReader;
 
   constructor(
     private readonly projections: ReportingProjectionPersistence,
     readers: ReportingRepositoryReaders,
   ) {
     this.declarationsRepository = new DeclarationsRepository(readers.declarationsReader);
+    this.declarationsReader = readers.declarationsReader;
     this.rulesRepository = new KpiRulesRepository(readers.kpiRulesReader);
     this.teamsRepository = new TeamsRepository(readers.teamsReader);
     this.adjustmentsReader = readers.adjustmentsReader;
   }
 
   async readReportingSnapshot(): Promise<ReportingSourceSnapshot> {
-    const [ruleCollection, declarations, adjustments, roster] = await Promise.all([
+    const [ruleCollection, declarations, adjustments, roster, officeCatalogRows] = await Promise.all([
       this.rulesRepository.getRuleCollection(),
       this.declarationsRepository.listDeclarations(),
       this.adjustmentsReader.readAdjustmentRows(),
       this.teamsRepository.listRoster(),
+      this.declarationsReader.readHqOfficeCatalog?.() ?? Promise.resolve([]),
     ]);
+
+    const officeCatalog: Record<string, string> = {};
+    for (const entry of officeCatalogRows) {
+      if (entry?.maHq && entry?.displayName) {
+        officeCatalog[entry.maHq] = entry.displayName;
+      }
+    }
 
     return {
       declarations,
@@ -60,6 +72,7 @@ export class ReportingRepository {
       activeRuleSet: resolveActiveRuleSet(ruleCollection),
       adjustments: normalizeAdjustmentList(adjustments),
       ruleTimeline: Array.isArray(ruleCollection.timeline) ? ruleCollection.timeline : [],
+      officeCatalog,
     };
   }
 

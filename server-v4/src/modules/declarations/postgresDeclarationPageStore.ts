@@ -93,6 +93,13 @@ function buildPageWhere(query: ParsedPageQuery, ctx: PageQueryContext): BuiltWhe
   if (query.type) {
     conditions.push(`UPPER(d.customs_type_code) = $${push(query.type)}`);
   }
+  if (query.hq) {
+    if (query.hq === '__none__') {
+      conditions.push(emptyWhenBlank('d.customs_office_code'));
+    } else {
+      conditions.push(`UPPER(d.customs_office_code) = $${push(query.hq)}`);
+    }
+  }
   if (query.kind === 'export') {
     conditions.push('d.is_export IS TRUE');
   } else if (query.kind === 'import') {
@@ -223,7 +230,12 @@ export type DeclarationPageStore = {
     mismatch: number;
     pendingMachine: number;
   }>;
-  readOptions(period: { from: string; to: string } | null): Promise<{ staff: string[]; teams: string[]; types: string[] }>;
+  readOptions(period: { from: string; to: string } | null): Promise<{
+    staff: string[];
+    teams: string[];
+    types: string[];
+    offices: { code: string; name: string }[];
+  }>;
   readDuplicateNumbers(numbers: string[]): Promise<string[]>;
   readKeys(query: ParsedPageQuery, ctx: PageQueryContext): Promise<string[]>;
   /** Id của tờ theo key `${so tk}_${nhánh}`, gồm cả tờ đã xoá mềm (design 4.2); null khi không có. */
@@ -377,7 +389,26 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
       const staff = await readDistinct('d.staff_name_snapshot');
       const teams = await readDistinct('d.team_name_snapshot');
       const types = await readDistinct('d.customs_type_code');
-      return { staff, teams, types };
+      // spec hq-office-stats design 6: chi cuc cua period theo ma viet hoa (gop hoa/thuong);
+      // ten hien thi tu danh muc, fallback ten goc tren to khai roi chinh ma.
+      const officeResult = await pool.query<{ code: unknown; name: unknown }>(
+        'SELECT UPPER(d.customs_office_code) AS code, ' +
+          "COALESCE(NULLIF(MAX(c.display_name), ''), NULLIF(MAX(d.customs_office_name), ''), UPPER(d.customs_office_code)) AS name " +
+          'FROM declarations d LEFT JOIN hq_office_catalog c ON c.ma_hq = UPPER(d.customs_office_code) ' +
+          "WHERE d.deleted_at IS NULL AND d.customs_office_code IS NOT NULL AND d.customs_office_code <> ''" +
+          `${periodCondition} GROUP BY UPPER(d.customs_office_code) ORDER BY 1`,
+        values,
+      );
+      const offices = Array.isArray(officeResult.rows)
+        ? officeResult.rows
+            .map((row) => ({
+              code: typeof row.code === 'string' ? row.code.trim() : '',
+              name: typeof row.name === 'string' ? row.name.trim() : '',
+            }))
+            .filter((row) => row.code !== '')
+            .map((row) => ({ code: row.code, name: row.name || row.code }))
+        : [];
+      return { staff, teams, types, offices };
     },
 
     async readDuplicateNumbers(numbers) {

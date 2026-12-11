@@ -81,6 +81,17 @@ describe('parsePageQuery (design 3.1)', () => {
     const q = parsePageQuery({ range: 'all', month: '2026-01' }, TODAY);
     expect(q.period).toBeNull();
   });
+
+  it('hq mac dinh rong; hq " 18a3 " chuan hoa thanh "18A3" (spec hq-office-stats design 6)', () => {
+    expect(parsePageQuery({}, TODAY).hq).toBe('');
+    const q = parsePageQuery({ hq: ' 18a3 ' }, TODAY);
+    expect(q.hq).toBe('18A3');
+  });
+
+  it('hq "__none__" va "__NONE__" deu chuan hoa ve "__none__"', () => {
+    expect(parsePageQuery({ hq: '__none__' }, TODAY).hq).toBe('__none__');
+    expect(parsePageQuery({ hq: '__NONE__' }, TODAY).hq).toBe('__none__');
+  });
 });
 
 function record(overrides) {
@@ -315,6 +326,54 @@ describe('selectPageInMemory: cac truong hop them duoi design 3.3', () => {
     expect(result.options.staff).toEqual(['Lê Thị Mai', 'Đặng Thu Hà'].sort());
     expect(result.options.teams).toEqual(['Tổ 1', 'Tổ 2']);
     expect(result.options.types).toEqual(['A11', 'A12']);
+  });
+});
+
+// spec hq-office-stats design 6 + bang test 7: bo loc chi cuc tren trang danh sach.
+function hqFixture() {
+  return [
+    record({ so_tk: '30921000101', declared_at: '2026-11-05', ma_hq: '18A3', ten_hq: 'Chi cục HQ Bắc Ninh' }),
+    record({ so_tk: '30921000102', declared_at: '2026-11-06', ma_hq: '18A3', ten_hq: 'Chi cục HQ Bắc Ninh' }),
+    record({ so_tk: '30921000103', declared_at: '2026-11-07', ma_hq: '01PR', ten_hq: '' }),
+    record({ so_tk: '30921000104', declared_at: '2026-11-08', ma_hq: '', ten_hq: '' }),
+    record({ so_tk: '30921000105', declared_at: '2026-11-09' }),
+    record({ so_tk: '30921000106', declared_at: '2026-11-10', ma_hq: '18a3', ten_hq: '' }),
+  ];
+}
+
+describe('selectPageInMemory: bo loc chi cuc hq (spec hq-office-stats)', () => {
+  it('hq 18A3: chi to co ma_hq 18A3, ke ca dong luu viet thuong (khong phan biet hoa thuong)', () => {
+    const result = selectPageInMemory(hqFixture(), queryFor({ hq: '18A3' }), CTX);
+    expect(idsOf(result).sort()).toEqual(['30921000101', '30921000102', '30921000106']);
+  });
+
+  it('hq __none__: chi to trong ma_hq', () => {
+    const result = selectPageInMemory(hqFixture(), queryFor({ hq: '__none__' }), CTX);
+    expect(idsOf(result).sort()).toEqual(['30921000104', '30921000105']);
+  });
+
+  it('hq khong khop dong nao: total 0 nhung options van liet ke chi cuc cua period', () => {
+    const result = selectPageInMemory(hqFixture(), queryFor({ hq: '99ZZ' }), CTX);
+    expect(result.total).toBe(0);
+    expect(result.options.offices.length).toBeGreaterThan(0);
+  });
+
+  it('options.offices: ma khac rong cua period, viet hoa, xep theo ma; ten lay ten_hq dau tien, khong co thi la ma', () => {
+    const result = selectPageInMemory(hqFixture(), queryFor({}), CTX);
+    expect(result.options.offices).toEqual([
+      { code: '01PR', name: '01PR' },
+      { code: '18A3', name: 'Chi cục HQ Bắc Ninh' },
+    ]);
+  });
+
+  it('options.offices chi lay trong period: to ngoai ky khong gop chi cuc', () => {
+    const rows = [
+      record({ so_tk: '30921000101', declared_at: '2026-11-05', ma_hq: '18A3', ten_hq: '' }),
+      record({ so_tk: '30921000102', declared_at: '2026-10-01', ma_hq: '03DA', ten_hq: '' }),
+    ];
+    const q = queryFor({ period: { from: '2026-11-01', to: '2026-11-30' }, periodIgnored: false, range: 'month' });
+    const result = selectPageInMemory(rows, q, CTX);
+    expect(result.options.offices).toEqual([{ code: '18A3', name: '18A3' }]);
   });
 });
 

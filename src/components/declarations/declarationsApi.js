@@ -20,6 +20,7 @@ export function buildPageQuery(state) {
   if (state?.staff) pairs.push(["staff", state.staff]);
   if (state?.team) pairs.push(["team", state.team]);
   if (state?.type) pairs.push(["type", state.type]);
+  if (state?.hq) pairs.push(["hq", state.hq]);
   if (state?.kind) pairs.push(["kind", state.kind]);
   if (state?.flags) pairs.push(["flags", state.flags]);
   if (state?.deleted === "1") pairs.push(["deleted", "1"]);
