@@ -238,8 +238,6 @@ const translations = {
     'report.rule.activeBadge': 'Đang áp dụng',
     'report.rule.perDeclaration': 'theo ngày tờ khai',
     'report.rule.defaultName': 'Bộ quy tắc',
-    'report.rule.systemDefault': 'Cấu hình chuẩn hệ thống',
-    'report.rule.activeMessage': 'Đang xem đúng bộ quy tắc đang áp dụng.',
     'report.rule.activeLabel': 'Bộ đang áp dụng:',
     'report.unit.points': 'điểm',
     'report.unit.declarations': 'tờ khai',
@@ -250,7 +248,7 @@ const translations = {
     'report.section.explorerAria': 'Khám phá phạm vi báo cáo KPI',
     'report.section.notesTitle': 'Ghi chú báo cáo KPI',
     'report.section.notesDesc': 'Giữ lại các quy tắc tính điểm và lưu ý export ở cuối workspace để phần đọc insight không bị chìm giữa nội dung vận hành.',
-    'report.notes.kpiCalculation': 'Điểm KPI được tính tự động dựa trên quy tắc trong mục "Quy tắc KPI". Khi bạn import tờ khai hợp lệ từ Excel, hệ thống sẽ áp dụng quy tắc hiện hành để tính điểm cho từng bản ghi và cộng dồn theo nhân viên, tổ đội.',
+    'report.notes.kpiCalculation': 'Điểm tự động tính theo bộ quy tắc hiện hành khi import, cộng dồn theo nhân viên và tổ đội.',
 
     // Data Health Dashboard
     'health.date.unknown': 'Không xác định',

@@ -60,27 +60,6 @@ vi.mock("@/components/reporting/useReportViewerActions.js", () => ({
   }),
 }));
 
-vi.mock("@/components/reporting/useReportViewerTemplates.js", () => ({
-  default: () => ({
-    templates: [],
-    selectedTemplateId: "",
-    appliedTemplate: null,
-    appliedTemplateUpdatedAt: null,
-    templateBusy: false,
-    templateSaving: false,
-    handleSelectTemplate: vi.fn(),
-    handleApplyTemplate: vi.fn(),
-    handleApplySelectedTemplate: vi.fn(),
-    handleSaveTemplateAsNew: vi.fn(),
-    handleOverwriteTemplate: vi.fn(),
-    handleOverwriteSelectedTemplate: vi.fn(),
-    handleRenameTemplate: vi.fn(),
-    handleDeleteTemplate: vi.fn(),
-    handleDeleteSelectedTemplate: vi.fn(),
-    handleRefreshTemplates: vi.fn(),
-  }),
-}));
-
 // ---- Mock cac panel con nang thanh stub co testid ----
 vi.mock("@/components/reporting/ReportingPanels.tsx", () => ({
   ReportingControlsPanel: (props) => (

@@ -3,7 +3,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ReportFreshLine } from "@/components/reporting/ReportFreshLine.jsx";
-import { ScoringInfo } from "@/components/reporting/ScoringInfo.jsx";
 
 afterEach(cleanup);
 
@@ -46,35 +45,5 @@ describe("ReportFreshLine (design mục 11)", () => {
   it("không có tờ khai về muộn thì bỏ câu thứ ba", () => {
     render(<ReportFreshLine from="2026-11-01" to="2026-11-30" loggedIn syncedAt={SYNCED} lateCount={0} />);
     expect(screen.queryByText(/về muộn/)).toBeNull();
-  });
-});
-
-describe("ScoringInfo (design mục 11)", () => {
-  const baseProps = {
-    ruleName: "KPI 2026",
-    ruleVersion: "v3",
-    ruleMode: "single",
-    rulePeriodsInRange: 0,
-    excludedCodes: ["BB12", "CC03"],
-    explanation: "Điểm KPI được tính tự động.",
-  };
-
-  it("mở ra thấy bộ quy tắc, mã loại trừ, câu giải thích và liên kết Quy tắc KPI", async () => {
-    const { default: userEvent } = await import("@testing-library/user-event");
-    render(<ScoringInfo {...baseProps} />);
-    await userEvent.click(screen.getByRole("button", { name: "Cách tính điểm" }));
-    expect(screen.getByText("Bộ quy tắc: KPI 2026 v3")).toBeTruthy();
-    expect(screen.getByText("Mã giấy phép loại trừ: BB12, CC03")).toBeTruthy();
-    expect(screen.getByText("Điểm KPI được tính tự động.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Mở Quy tắc KPI" }).getAttribute("href")).toBe("?tab=rules");
-    expect(screen.queryByText(/giai đoạn quy tắc/)).toBeNull();
-  });
-
-  it("nhiều giai đoạn quy tắc thì nêu số giai đoạn; không có mã loại trừ thì ghi 'không có'", async () => {
-    const { default: userEvent } = await import("@testing-library/user-event");
-    render(<ScoringInfo {...baseProps} ruleMode="timeline" rulePeriodsInRange={2} excludedCodes={[]} />);
-    await userEvent.click(screen.getByRole("button", { name: "Cách tính điểm" }));
-    expect(screen.getByText("Kỳ này áp dụng 2 giai đoạn quy tắc")).toBeTruthy();
-    expect(screen.getByText("Mã giấy phép loại trừ: không có")).toBeTruthy();
   });
 });

@@ -166,64 +166,6 @@ export function sanitizeDateInput(value, fallback) {
 }
 
 /**
- * Builds sanitized report template payload from raw values
- * @param {object} params - Template parameters
- * @returns {object} Sanitized payload
- */
-export function buildReportTemplatePayload({
-  quickRange,
-  from,
-  to,
-  selectedTeam,
-  staffSortKey,
-  teamSortKey,
-  topStaffMetric,
-  topStaffVisibleCount,
-  columns,
-  ruleId,
-  detailPageSize,
-} = {}) {
-  return {
-    quickRange: sanitizeQuickRange(quickRange),
-    from: typeof from === "string" ? from : "",
-    to: typeof to === "string" ? to : "",
-    selectedTeam: sanitizeSelection(selectedTeam),
-    staffSortKey: sanitizeSortKey(staffSortKey),
-    teamSortKey: sanitizeSortKey(teamSortKey),
-    topStaffMetric: sanitizeTopStaffMetric(topStaffMetric),
-    topStaffVisibleCount: sanitizeTopStaffVisibleCount(topStaffVisibleCount),
-    columns: sanitizeColumnVisibility(columns),
-    ruleId: sanitizeRulePreference(ruleId),
-    detailPageSize: sanitizeDetailPageSize(detailPageSize),
-  };
-}
-
-/**
- * Sanitizes report template filters with computed date range
- * @param {object} input - Raw filter values
- * @returns {object} Sanitized filters
- */
-export function sanitizeReportTemplateFilters(input = {}) {
-  const quickRange = sanitizeQuickRange(input.quickRange);
-  const quickRangeBase = quickRange === "custom" ? "this_month" : quickRange;
-  const computedRange = computeQuickRange(quickRangeBase);
-
-  return buildReportTemplatePayload({
-    quickRange,
-    from: sanitizeDateInput(input.from, computedRange.from),
-    to: sanitizeDateInput(input.to, computedRange.to),
-    selectedTeam: input.selectedTeam,
-    staffSortKey: input.staffSortKey,
-    teamSortKey: input.teamSortKey,
-    topStaffMetric: input.topStaffMetric,
-    topStaffVisibleCount: input.topStaffVisibleCount,
-    columns: input.columns,
-    ruleId: input.ruleId,
-    detailPageSize: input.detailPageSize,
-  });
-}
-
-/**
  * Loads report preferences from localStorage
  * @returns {object} Saved preferences or empty object
  */
@@ -497,62 +439,6 @@ export function useReportViewerPreferences() {
     }
   };
 
-  const templatePayload = useMemo(
-    () =>
-      buildReportTemplatePayload({
-        quickRange,
-        from,
-        to,
-        selectedTeam,
-        staffSortKey,
-        teamSortKey,
-        topStaffMetric,
-        topStaffVisibleCount,
-        columns: exportColumns,
-        ruleId: selectedRuleId,
-        detailPageSize,
-      }),
-    [
-      detailPageSize,
-      exportColumns,
-      from,
-      quickRange,
-      selectedRuleId,
-      selectedTeam,
-      staffSortKey,
-      teamSortKey,
-      to,
-      topStaffMetric,
-      topStaffVisibleCount,
-    ],
-  );
-
-  const applyTemplateFilters = (input = {}) => {
-    const nextFilters = sanitizeReportTemplateFilters(input);
-    const nextColumnPrefs = sanitizeColumnVisibility(nextFilters.columns);
-    const nextDetailPageSize = sanitizeDetailPageSize(nextFilters.detailPageSize);
-
-    setQuickRange(nextFilters.quickRange);
-    setFrom(nextFilters.from);
-    setTo(nextFilters.to);
-    setSelectedTeam(nextFilters.selectedTeam);
-    setTopStaffMetric(nextFilters.topStaffMetric);
-    setStaffSortKey(nextFilters.staffSortKey);
-    setTeamSortKey(nextFilters.teamSortKey);
-    setTopStaffVisibleCount(nextFilters.topStaffVisibleCount);
-    setColumnVisibility(buildColumnVisibilityState(nextColumnPrefs));
-    setSelectedRuleId(nextFilters.ruleId);
-    setDetailPageSize(nextDetailPageSize);
-    setDetailPageSizeMode(
-      DETAIL_PAGE_SIZE_OPTIONS.includes(nextDetailPageSize) ? "preset" : "custom",
-    );
-    setDetailPageSizeCustomInput(
-      DETAIL_PAGE_SIZE_OPTIONS.includes(nextDetailPageSize) ? "" : String(nextDetailPageSize),
-    );
-    setStaffDetailPage(0);
-    setTeamDetailPage(0);
-  };
-
   return {
     storedRuleId,
     quickRange,
@@ -585,12 +471,10 @@ export function useReportViewerPreferences() {
     detailPageSize,
     detailPageSizeMode,
     detailPageSizeCustomInput,
-    templatePayload,
     staffDetailPage,
     setStaffDetailPage,
     teamDetailPage,
     setTeamDetailPage,
-    applyTemplateFilters,
     handleQuickRangeChange,
     handleDetailPageSizeChange,
     handleDetailPageSizeCustomInputChange,

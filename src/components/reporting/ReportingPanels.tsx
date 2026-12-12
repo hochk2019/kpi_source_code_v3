@@ -4,8 +4,15 @@ import { RefreshCw, SlidersHorizontal } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import { QUICK_RANGE_OPTIONS } from "@/lib/reports.js";
-import ReportingTemplateControls from "@/components/reporting/ReportingTemplateControls.jsx";
+import ReportCopyLinkButton from "@/components/reporting/ReportCopyLinkButton.jsx";
+import { rulesHref } from "@/components/reporting/shared/reportLinks.js";
 import { formatScheduleNextRunLabel } from "@/components/reporting/schedule/scheduleUtils.js";
+
+// Ngay ISO "yyyy-mm-dd" -> "dd/mm/yyyy" (tach chuoi, khong qua Date de tranh lech mui gio)
+function formatDateVi(isoDate?: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate || ""));
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "…";
+}
 
 interface ScheduleAggregateStatus {
   available: boolean;
@@ -19,7 +26,6 @@ interface NextScheduleRun {
 
 interface ReportingControlsPanelProps {
   summaryDeclsText: string;
-  selectedRuleName?: string;
   reloading?: boolean;
   onReloadData: () => void;
   quickRange: string;
@@ -36,20 +42,13 @@ interface ReportingControlsPanelProps {
   activeRuleMessage?: string;
   nextScheduleRun?: NextScheduleRun | null;
   reportRange?: { from?: string; to?: string };
-  ruleApply?: string;
   scheduleAggregateStatus?: ScheduleAggregateStatus | null;
-  templates?: unknown[];
-  selectedTemplateId?: string;
-  appliedTemplate?: unknown;
-  appliedTemplateUpdatedAt?: string;
-  templateBusy?: boolean;
-  templateSaving?: boolean;
-  onSelectTemplate?: (id: string) => void;
-  onApplySelectedTemplate?: () => void;
-  onSaveTemplateAsNew?: () => void;
-  onOverwriteSelectedTemplate?: () => void;
-  onDeleteSelectedTemplate?: () => void;
-  onRefreshTemplates?: () => void;
+  // cng-y4hj: 3 nut gop thanh 1 — copy lien ket + cach tinh diem nam trong popover Tuy chon
+  getShareHref?: () => string;
+  ruleMode?: string;
+  rulePeriodsInRange?: number;
+  excludedLicenseCodes?: string[];
+  scoringExplanation?: string;
 }
 
 const compactSelectClass = "rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-2 py-1.5 text-sm text-[color:var(--ds-text-primary)] shadow-sm focus:outline-none focus:ring-2 focus:ring-[color:var(--ds-accent-ring)] focus:ring-offset-0";
@@ -57,7 +56,6 @@ const compactDateClass = compactSelectClass;
 
 export const ReportingControlsPanel = React.memo(function ReportingControlsPanel({
   summaryDeclsText,
-  selectedRuleName,
   reloading,
   onReloadData,
   quickRange,
@@ -74,21 +72,15 @@ export const ReportingControlsPanel = React.memo(function ReportingControlsPanel
   activeRuleMessage,
   nextScheduleRun,
   reportRange,
-  ruleApply,
   scheduleAggregateStatus,
-  templates = [],
-  selectedTemplateId = "",
-  appliedTemplate = null,
-  appliedTemplateUpdatedAt = "",
-  templateBusy = false,
-  templateSaving = false,
-  onSelectTemplate,
-  onApplySelectedTemplate,
-  onSaveTemplateAsNew,
-  onOverwriteSelectedTemplate,
-  onDeleteSelectedTemplate,
-  onRefreshTemplates,
+  getShareHref,
+  ruleMode = "single",
+  rulePeriodsInRange = 0,
+  excludedLicenseCodes = [],
+  scoringExplanation = "",
 }: ReportingControlsPanelProps) {
+  const excludedCodes = Array.isArray(excludedLicenseCodes) ? excludedLicenseCodes.filter(Boolean) : [];
+  const showRulePeriods = ruleMode === "timeline" && Number(rulePeriodsInRange) > 1;
   return (
     <div role="group" className="flex flex-wrap items-center gap-2 print:hidden" aria-label="Điều khiển báo cáo KPI">
       <label className="flex items-center gap-1.5 text-sm text-[color:var(--ds-text-secondary)]">
@@ -143,30 +135,25 @@ export const ReportingControlsPanel = React.memo(function ReportingControlsPanel
             className="inline-flex items-center gap-1 rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-2 py-1.5 text-sm text-[color:var(--ds-text-primary)] shadow-sm transition-colors hover:bg-[color:var(--ds-surface-muted)]"
           >
             <SlidersHorizontal size={13} />
-            Tuỳ chọn
+            Tùy chọn
           </button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-[34rem] max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto">
           <div className="space-y-4">
-            <ReportingTemplateControls
-              templates={templates}
-              selectedTemplateId={selectedTemplateId}
-              appliedTemplate={appliedTemplate}
-              appliedTemplateUpdatedAt={appliedTemplateUpdatedAt}
-              templateBusy={templateBusy}
-              templateSaving={templateSaving}
-              onSelectTemplate={onSelectTemplate}
-              onApplySelectedTemplate={onApplySelectedTemplate}
-              onSaveTemplateAsNew={onSaveTemplateAsNew}
-              onOverwriteSelectedTemplate={onOverwriteSelectedTemplate}
-              onDeleteSelectedTemplate={onDeleteSelectedTemplate}
-              onRefreshTemplates={onRefreshTemplates}
-            />
+            {getShareHref ? (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] p-3">
+                <span className="text-sm text-[color:var(--ds-text-secondary)]">
+                  Chia sẻ màn hình này, kèm kỳ báo cáo đang xem
+                </span>
+                <ReportCopyLinkButton getHref={getShareHref} />
+              </div>
+            ) : null}
 
+            {/* cng-3eqm: o quy tac gop luon thong tin ky bao cao; mau bao cao da xoa (trang tu nho) */}
             <div className="space-y-2 rounded-xl border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-muted)] p-3">
               <label
                 htmlFor="report-rule-select"
-                className="text-xs font-semibold uppercase tracking-wide text-[color:var(--ds-text-secondary)]"
+                className="text-xs font-semibold text-[color:var(--ds-text-secondary)]"
               >
                 Bộ quy tắc KPI
               </label>
@@ -191,43 +178,39 @@ export const ReportingControlsPanel = React.memo(function ReportingControlsPanel
                 <div className="rounded-lg border border-dashed border-ds-success/40 bg-ds-success-soft p-2 text-xs text-ds-success-text">
                   Chênh lệch so với bộ đang áp dụng: {ruleComparisonLabel}
                 </div>
-              ) : (
+              ) : activeRuleMessage ? (
                 <div className="text-xs text-[color:var(--ds-text-secondary)]">{activeRuleMessage}</div>
-              )}
+              ) : null}
+
+              <div className="border-t border-[color:var(--ds-border-subtle)] pt-2 text-xs text-[color:var(--ds-text-secondary)]">
+                <div className="font-medium text-[color:var(--ds-text-primary)]">
+                  {summaryDeclsText} • {formatDateVi(reportRange?.from)} → {formatDateVi(reportRange?.to)}
+                </div>
+                <div className="mt-1">
+                  {nextScheduleRun ? (
+                    <span className="text-[color:var(--ds-success-text)]">
+                      Lịch gửi tiếp theo: {formatScheduleNextRunLabel(nextScheduleRun.nextRun)}
+                    </span>
+                  ) : (
+                    <span className="text-[color:var(--ds-text-muted)]">Chưa thiết lập lịch gửi</span>
+                  )}
+                </div>
+                {scheduleAggregateStatus?.available && scheduleAggregateStatus?.generatedAt ? (
+                  <div className="mt-1 text-[color:var(--ds-text-muted)]">
+                    Dữ liệu cập nhật: {formatScheduleNextRunLabel(scheduleAggregateStatus.generatedAt)}
+                  </div>
+                ) : null}
+              </div>
             </div>
 
-            <div className="rounded-xl border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] p-3 text-sm text-[color:var(--ds-text-secondary)]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs uppercase text-[color:var(--ds-text-muted)]">Thông tin báo cáo</span>
-                {nextScheduleRun ? (
-                  <span className="text-xs font-medium text-[color:var(--ds-success-text)]">
-                    Lịch gửi tiếp theo: {formatScheduleNextRunLabel(nextScheduleRun.nextRun)}
-                  </span>
-                ) : (
-                  <span className="text-xs text-[color:var(--ds-text-muted)]">Chưa thiết lập lịch gửi</span>
-                )}
-              </div>
-
-              <div className="mt-2 text-base font-semibold text-[color:var(--ds-text-primary)]">{summaryDeclsText}</div>
-              <div className="mt-1 text-xs text-[color:var(--ds-text-secondary)]">
-                Quy tắc đang áp dụng: {selectedRuleName || "Chưa có bộ quy tắc KPI"}
-              </div>
-              <div className="mt-1 text-xs text-[color:var(--ds-text-secondary)]">
-                Khoảng: {reportRange?.from || "…"} → {reportRange?.to || "…"}
-              </div>
-              <div className="mt-1 text-xs text-[color:var(--ds-text-secondary)]">{ruleApply}</div>
-              <div className="mt-1 text-xs text-[color:var(--ds-text-secondary)]">
-                {scheduleAggregateStatus?.available
-                  ? `Tổng hợp tháng mặc định: ${scheduleAggregateStatus?.range?.from || "…"} → ${
-                      scheduleAggregateStatus?.range?.to || "…"
-                    }`
-                  : "Tổng hợp tháng mặc định: chưa sẵn sàng"}
-              </div>
-              {scheduleAggregateStatus?.available && scheduleAggregateStatus?.generatedAt ? (
-                <div className="mt-1 text-xs text-[color:var(--ds-text-muted)]">
-                  Cập nhật read model: {formatScheduleNextRunLabel(scheduleAggregateStatus.generatedAt)}
-                </div>
-              ) : null}
+            <div className="space-y-1.5 rounded-xl border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-muted)] p-3 text-sm text-[color:var(--ds-text-secondary)]">
+              <div className="text-xs font-semibold text-[color:var(--ds-text-secondary)]">Cách tính điểm</div>
+              {showRulePeriods ? <p>Kỳ này áp dụng {Number(rulePeriodsInRange)} giai đoạn quy tắc</p> : null}
+              <p>Mã giấy phép loại trừ: {excludedCodes.length ? excludedCodes.join(", ") : "không có"}</p>
+              {scoringExplanation ? <p>{scoringExplanation}</p> : null}
+              <a href={rulesHref()} className="inline-block font-medium text-[color:var(--ds-accent)] hover:underline">
+                Mở Quy tắc KPI
+              </a>
             </div>
           </div>
         </PopoverContent>

@@ -108,10 +108,13 @@ describe("ReportViewer", () => {
     // Overview mac dinh: tong quan so luong to khai hien thi ngay
     expect((await screen.findAllByText(/tờ khai/i)).length).toBeGreaterThan(0);
 
-    // Ten rule va tong hop thang nam trong popover "Tuy chon" (spec ui-refresh-2026 task 2.2)
-    fireEvent.click(screen.getByRole("button", { name: /tuỳ chọn/i }));
+    // Ten rule va dong thong tin gop (so to khai + khoang ngay dd/mm/yyyy) nam trong popover "Tuy chon"
+    // (cng-3eqm: gop Thong tin bao cao vao Bo quy tac KPI, bo dong trung)
+    fireEvent.click(screen.getByRole("button", { name: /tùy chọn/i }));
     expect((await screen.findAllByText(/Rules tháng 8/)).length).toBeGreaterThan(0);
-    expect(await screen.findByText(/Tổng hợp tháng mặc định: 2024-08-01 → 2024-08-31/i)).toBeTruthy();
+    // Dong gop "so to khai • tu ngay → den ngay" hien trong popover; dinh dang dd/mm/yyyy chinh xac
+    // duoc ghim o test cap unit reportingPanels.test.jsx (ky all_time khong bien nen ngay hien "…")
+    expect(await screen.findByText(/tờ khai •/)).toBeTruthy();
 
     // Chuyen sang view Theo nhan vien de kiem du lieu nhan vien
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Theo nhân viên" }), { button: 0 });
@@ -149,7 +152,7 @@ describe("ReportViewer", () => {
 
     render(<ReportViewer />);
 
-    fireEvent.click(screen.getByRole("button", { name: /tuỳ chọn/i }));
+    fireEvent.click(screen.getByRole("button", { name: /tùy chọn/i }));
     const ruleSelect = await screen.findByLabelText(/bộ quy tắc kpi/i);
     const options = Array.from(ruleSelect.querySelectorAll("option"));
     const active = options.find((o) => o.value === "legacy-kpi");
@@ -228,11 +231,11 @@ describe("ReportViewer", () => {
     // Landmark region cho khu vuc lich gui (design 4.5 task 2.9b: sub-tabs + dialog, khong con form inline)
     expect((await screen.findAllByRole("region", { name: /lịch gửi báo cáo kpi/i })).length).toBeGreaterThan(0);
 
-    // Ba sub-tab nam trong mot tablist co ten truy cap
+    // Hai sub-tab nam trong mot tablist co ten truy cap (cng-3eqm: bo tab Mau bao cao)
     const subTabList = screen.getByRole("tablist", { name: /khu vực lịch gửi báo cáo/i });
     expect(within(subTabList).getByRole("tab", { name: "Lịch gửi" })).toBeTruthy();
-    expect(within(subTabList).getByRole("tab", { name: "Mẫu báo cáo" })).toBeTruthy();
     expect(within(subTabList).getByRole("tab", { name: "Lịch sử xuất" })).toBeTruthy();
+    expect(within(subTabList).queryByRole("tab", { name: "Mẫu báo cáo" })).toBeNull();
 
     // Form tao lich mo trong dialog modal co ten truy cap (thay form inline + nut thu gon cu)
     fireEvent.click(screen.getByRole("button", { name: /tạo lịch gửi/i }));
@@ -261,10 +264,14 @@ describe("ReportViewer", () => {
     render(<ReportViewer currentUser={{ role: "admin" }} />);
 
     // Layout 5 view: moi view render panel tuong ung (spec ui-refresh-2026 task 2.2)
-    // Overview mac dinh: khoi ghi chu da bo (report-page-upgrade B3, D5); thay bang nut "Cach tinh diem"
+    // Overview mac dinh: khoi ghi chu da bo (report-page-upgrade B3, D5)
+    // cng-y4hj: "Cach tinh diem" + "Sao chep lien ket" khong con la nut rieng tren hang;
+    // chung nam trong popover "Tuy chon" gop 3 nut thanh 1
     expect(screen.queryByRole("region", { name: /ghi chú báo cáo kpi/i })).toBeNull();
     expect(document.getElementById("report-viewer-notes")).toBeNull();
-    expect(await screen.findByRole("button", { name: "Cách tính điểm" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cách tính điểm" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sao chép liên kết" })).toBeNull();
+    expect(await screen.findByRole("button", { name: /tùy chọn/i })).toBeTruthy();
     expect((await screen.findAllByRole("group", { name: /điều khiển báo cáo kpi/i })).length).toBeGreaterThan(0);
 
     // View Theo to doi: explorer region + anchor

@@ -23,14 +23,6 @@ const scheduleFixture = {
   lastDeliveryError: "",
 };
 
-const templateFixture = {
-  id: "template-1",
-  name: "Mẫu tuần",
-  updatedAt: "2024-08-15T10:00:00.000Z",
-  createdAt: "2024-08-01T10:00:00.000Z",
-  filters: { quickRange: "this_week" },
-};
-
 function createProps(overrides = {}) {
   return {
     nextScheduleRun: { nextRun: "2024-08-31T01:00:00.000Z" },
@@ -54,16 +46,6 @@ function createProps(overrides = {}) {
     onEditSchedule: vi.fn(),
     onDeleteSchedule: vi.fn(),
     schedules: [scheduleFixture],
-    templates: [templateFixture],
-    appliedTemplate: templateFixture,
-    templateBusy: false,
-    templateSaving: false,
-    onApplyTemplate: vi.fn(),
-    onOverwriteTemplate: vi.fn(),
-    onRenameTemplate: vi.fn(),
-    onDeleteTemplate: vi.fn(),
-    onSaveTemplateAsNew: vi.fn(),
-    onRefreshTemplates: vi.fn(),
     exportAuditContent: <div data-testid="export-audit-report-stub" />,
     ...overrides,
   };
@@ -84,12 +66,13 @@ describe("ScheduleView — view Lịch gửi báo cáo theo design 4.5", () => {
 
   afterEach(cleanup);
 
-  it("render 3 sub-tabs và mặc định mở bảng Lịch gửi đúng cột", () => {
+  it("render 2 sub-tabs (không còn Mẫu báo cáo) và mặc định mở bảng Lịch gửi đúng cột", () => {
     renderScheduleView();
 
     expect(screen.getByRole("tab", { name: "Lịch gửi" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tab", { name: "Mẫu báo cáo" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Lịch sử xuất" })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Mẫu báo cáo" })).toBeNull();
+    expect(screen.queryByText(/mẫu báo cáo/i)).toBeNull();
 
     const table = screen.getByRole("table", { name: "Bảng lịch gửi báo cáo" });
     for (const column of ["Tên", "Tần suất", "Người nhận", "Lần gửi kế tiếp", "Trạng thái", "Thao tác"]) {
@@ -106,21 +89,20 @@ describe("ScheduleView — view Lịch gửi báo cáo theo design 4.5", () => {
     expect(screen.queryByRole("button", { name: /Thu gọn|Mở rộng/ })).toBeNull();
   });
 
-  it("chuyển sub-tab sang Mẫu báo cáo và Lịch sử xuất", () => {
+  it("chuyển sub-tab sang Lịch sử xuất và quay lại Lịch gửi", () => {
     renderScheduleView();
     const region = screen.getByRole("region", { name: "Lịch gửi báo cáo KPI" });
     expect(region.className).toContain("print:hidden");
 
-    activateTab("Mẫu báo cáo");
-    expect(screen.getByRole("tab", { name: "Mẫu báo cáo" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("table", { name: "Bảng mẫu báo cáo" })).toBeTruthy();
-    expect(screen.queryByRole("table", { name: "Bảng lịch gửi báo cáo" })).toBeNull();
-
     activateTab("Lịch sử xuất");
     expect(screen.getByRole("tab", { name: "Lịch sử xuất" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("export-audit-report-stub")).toBeTruthy();
-    expect(screen.queryByRole("table", { name: "Bảng mẫu báo cáo" })).toBeNull();
+    expect(screen.queryByRole("table", { name: "Bảng lịch gửi báo cáo" })).toBeNull();
     expect(region.className).not.toContain("print:hidden");
+
+    activateTab("Lịch gửi");
+    expect(screen.getByRole("tab", { name: "Lịch gửi" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("table", { name: "Bảng lịch gửi báo cáo" })).toBeTruthy();
   });
 
   it("Tạo lịch gửi reset draft và mở dialog chứa đủ các field form hiện có", () => {
@@ -202,56 +184,11 @@ describe("ScheduleView — view Lịch gửi báo cáo theo design 4.5", () => {
     expect(onDeleteSchedule).toHaveBeenCalledWith(scheduleFixture);
   });
 
-  it("sub-tab Mẫu báo cáo render bảng mẫu và wire đủ actions Dùng/Ghi đè/Đổi tên/Xoá/Lưu mẫu mới/Làm mới", () => {
-    const handlers = {
-      onApplyTemplate: vi.fn(),
-      onOverwriteTemplate: vi.fn(),
-      onRenameTemplate: vi.fn(),
-      onDeleteTemplate: vi.fn(),
-      onSaveTemplateAsNew: vi.fn(),
-      onRefreshTemplates: vi.fn(),
-    };
-    renderScheduleView(handlers);
-
-    activateTab("Mẫu báo cáo");
-    const table = screen.getByRole("table", { name: "Bảng mẫu báo cáo" });
-    const row = within(table).getByText("Mẫu tuần").closest("tr");
-
-    expect(within(row).getByText("Đang dùng")).toBeTruthy();
-    expect(within(row).getByText(/15\/08\/2024/)).toBeTruthy();
-    expect(within(row).getByText(/Tuần này/)).toBeTruthy();
-    expect(within(row).queryByText(/this_week/)).toBeNull();
-
-    fireEvent.click(within(row).getByRole("button", { name: "Dùng" }));
-    expect(handlers.onApplyTemplate).toHaveBeenCalledWith(templateFixture);
-
-    fireEvent.click(within(row).getByRole("button", { name: "Ghi đè" }));
-    expect(handlers.onOverwriteTemplate).toHaveBeenCalledWith(templateFixture);
-
-    fireEvent.click(within(row).getByRole("button", { name: "Đổi tên" }));
-    expect(handlers.onRenameTemplate).toHaveBeenCalledWith(templateFixture);
-
-    fireEvent.click(within(row).getByRole("button", { name: "Xoá" }));
-    expect(handlers.onDeleteTemplate).toHaveBeenCalledWith(templateFixture);
-
-    fireEvent.click(screen.getByRole("button", { name: "Lưu mẫu mới" }));
-    expect(handlers.onSaveTemplateAsNew).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "Làm mới" }));
-    expect(handlers.onRefreshTemplates).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Lưu cục bộ theo trình duyệt hiện tại.")).toBeTruthy();
-    expect(screen.getByText(/Đang áp dụng:/)).toBeTruthy();
-  });
-
-  it("empty states: chưa có lịch và chưa có mẫu vẫn chỉ ra hành động tiếp theo", () => {
-    renderScheduleView({ schedules: [], templates: [] });
+  it("empty state: chưa có lịch vẫn chỉ ra hành động tiếp theo", () => {
+    renderScheduleView({ schedules: [] });
 
     expect(screen.getByText(/Chưa có lịch gửi báo cáo/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Tạo lịch gửi" })).toBeTruthy();
-
-    activateTab("Mẫu báo cáo");
-    expect(screen.getByText(/Chưa có mẫu báo cáo nào/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Lưu mẫu mới" })).toBeTruthy();
   });
 
   it("preview trong dialog giữ output estimate/describe của form cũ", () => {

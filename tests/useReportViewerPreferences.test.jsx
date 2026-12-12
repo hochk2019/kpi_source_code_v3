@@ -5,10 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   REPORT_PREFS_STORAGE_KEY,
-  buildReportTemplatePayload,
   loadReportPreferences,
   sanitizeColumnVisibility,
-  sanitizeReportTemplateFilters,
   sanitizeTopStaffVisibleCount,
   sanitizeTrendMonths,
   useReportViewerPreferences,
@@ -107,78 +105,6 @@ describe("useReportViewerPreferences", () => {
       items: false,
       licenses: false,
     });
-  });
-
-  it("builds and applies a sanitized report template snapshot", async () => {
-    const { result } = renderHook(() => useReportViewerPreferences());
-
-    act(() => {
-      result.current.applyTemplateFilters({
-        quickRange: "custom",
-        from: "2024-09-01",
-        to: "2024-09-30",
-        scope: "team",
-        selectedStaff: "staff-9",
-        selectedTeam: "team-2",
-        staffSortKey: "decls",
-        teamSortKey: "licenses",
-        topStaffMetric: "decls",
-        topStaffVisibleCount: 20,
-        columns: { items: false, licenseCodes: false, ignored: false },
-        ruleId: " custom-rule ",
-        adjustmentPageSize: 20,
-        detailPageSize: 180,
-      });
-    });
-
-    await waitFor(() => {
-      expect(result.current.selectedRuleId).toBe("custom-rule");
-    });
-
-    expect(result.current.quickRange).toBe("custom");
-    expect(result.current.from).toBe("2024-09-01");
-    expect(result.current.to).toBe("2024-09-30");
-    // Template cũ còn key scope/selectedStaff vẫn áp dụng không lỗi, nhưng hook bỏ qua chúng (E4).
-    expect(result.current.selectedStaff).toBeUndefined();
-    expect(result.current.selectedTeam).toBe("team-2");
-    expect(result.current.staffSortKey).toBe("decls");
-    expect(result.current.teamSortKey).toBe("licenses");
-    expect(result.current.topStaffMetric).toBe("decls");
-    expect(result.current.topStaffVisibleCount).toBe(20);
-    expect(result.current.columnVisibility.items).toBe(false);
-    expect(result.current.columnVisibility.licenseCodes).toBe(false);
-    expect(result.current.adjustmentPageSize).toBeUndefined();
-    expect(result.current.detailPageSize).toBe(180);
-    expect(result.current.templatePayload).not.toHaveProperty("adjustmentPageSize");
-    expect(result.current.templatePayload).toEqual(
-      buildReportTemplatePayload({
-        quickRange: "custom",
-        from: "2024-09-01",
-        to: "2024-09-30",
-        selectedTeam: "team-2",
-        staffSortKey: "decls",
-        teamSortKey: "licenses",
-        topStaffMetric: "decls",
-        topStaffVisibleCount: 20,
-        columns: { items: false, licenseCodes: false },
-        ruleId: "custom-rule",
-        detailPageSize: 180,
-      }),
-    );
-    expect(result.current.templatePayload).not.toHaveProperty("scope");
-    expect(result.current.templatePayload).not.toHaveProperty("selectedStaff");
-
-    const sanitizedTemplate = sanitizeReportTemplateFilters({
-      quickRange: "all_time",
-      scope: "invalid",
-      topStaffVisibleCount: "999",
-    });
-    expect(sanitizedTemplate).toMatchObject({
-      quickRange: "all_time",
-      topStaffVisibleCount: "auto",
-    });
-    expect(sanitizedTemplate).not.toHaveProperty("scope");
-    expect(sanitizedTemplate).not.toHaveProperty("selectedStaff");
   });
 
   it("sanitizeTopStaffVisibleCount: chấp nhận auto/5/10/20/all, giá trị lạ về mặc định auto (report-page-upgrade C2)", () => {

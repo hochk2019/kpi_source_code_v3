@@ -28,7 +28,6 @@ import useReportViewerActions from "@/components/reporting/useReportViewerAction
 import useReportViewerPreferences from "@/components/reporting/useReportViewerPreferences.js";
 import useReportViewerReadModel from "@/components/reporting/useReportViewerReadModel.js";
 import { fetchReportingViewModel } from "../../packages/api-client/src/reportingClient.js";
-import useReportViewerTemplates from "@/components/reporting/useReportViewerTemplates.js";
 import { SectionSurface } from "@/components/designSystem/shellPrimitives.tsx";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { FilterBar } from "@/components/designSystem/primitives";
@@ -36,10 +35,8 @@ import { ReportViewerExportMenu } from "@/components/reporting/ReportViewerExpor
 import { ReportViewTabs } from "@/components/reporting/ReportViewTabs.jsx";
 import { resolveReportView, readReportViewParam, writeReportViewParam, writeQueryParam } from "@/components/reporting/reportViews.js";
 import { writeReportUrlState } from "@/components/reporting/reportUrlState.js";
-import { ReportCopyLinkButton } from "@/components/reporting/ReportCopyLinkButton.jsx";
 import { ReportFreshLine } from "@/components/reporting/ReportFreshLine.jsx";
 import { useEcusSyncedAt } from "@/components/reporting/useEcusSyncedAt.js";
-import { ScoringInfo } from "@/components/reporting/ScoringInfo.jsx";
 import { declarationsHref } from "@/components/reporting/shared/reportLinks.js";
 import { ReportOverviewView } from "@/components/reporting/ReportOverviewView.jsx";
 import { ReportTeamsView } from "@/components/reporting/ReportTeamsView.jsx";
@@ -161,34 +158,10 @@ export default function ReportViewer({
     detailPageSize,
     detailPageSizeMode,
     detailPageSizeCustomInput,
-    templatePayload,
-    applyTemplateFilters,
     handleQuickRangeChange,
     handleDetailPageSizeChange,
     handleDetailPageSizeCustomInputChange,
   } = useReportViewerPreferences();
-
-  const {
-    templates,
-    selectedTemplateId,
-    appliedTemplate,
-    appliedTemplateUpdatedAt,
-    templateBusy,
-    templateSaving,
-    handleSelectTemplate,
-    handleApplyTemplate,
-    handleApplySelectedTemplate,
-    handleSaveTemplateAsNew,
-    handleOverwriteTemplate,
-    handleOverwriteSelectedTemplate,
-    handleRenameTemplate,
-    handleDeleteTemplate,
-    handleDeleteSelectedTemplate,
-    handleRefreshTemplates,
-  } = useReportViewerTemplates({
-    templatePayload,
-    onApplyTemplateFilters: applyTemplateFilters,
-  });
 
   const isAdmin = isAdminRole(currentUser?.role);
 
@@ -949,13 +922,12 @@ export default function ReportViewer({
     .map((code) => code.trim())
     .filter((code) => code && code !== '—');
 
-  const ruleApply = (report.rules as unknown as Record<string, unknown>)?.ruleApply as string || t('report.rule.systemDefault');
-
   const ruleComparisonLabel = ruleComparison ? ruleDeltaLabel : "";
 
+  // cng-3eqm: chi nhac khi dang xem lech bo quy tac that; xem dung bo that thi khong can nhac
   const activeRuleMessage =
     ruleCollection?.activeId === (selectedRuleMeta?.id || "")
-      ? t('report.rule.activeMessage')
+      ? ""
       : `${t('report.rule.activeLabel')} ${activeRule?.name || "—"}`;
 
   const teamLeads = leadNamesByTeam(getTeamRoster() ?? {});
@@ -991,31 +963,14 @@ export default function ReportViewer({
             activeRuleMessage={activeRuleMessage}
             nextScheduleRun={nextScheduleRun}
             reportRange={report.range}
-            ruleApply={ruleApply}
             scheduleAggregateStatus={scheduleAggregateStatus}
-            templates={templates}
-            selectedTemplateId={selectedTemplateId}
-            appliedTemplate={appliedTemplate}
-            appliedTemplateUpdatedAt={appliedTemplateUpdatedAt}
-            templateBusy={templateBusy}
-            templateSaving={templateSaving}
-            onSelectTemplate={handleSelectTemplate}
-            onApplySelectedTemplate={handleApplySelectedTemplate}
-            onSaveTemplateAsNew={handleSaveTemplateAsNew}
-            onOverwriteSelectedTemplate={handleOverwriteSelectedTemplate}
-            onDeleteSelectedTemplate={handleDeleteSelectedTemplate}
-            onRefreshTemplates={handleRefreshTemplates}
             summaryDeclsText={`${report.summary?.decls || 0} tờ khai`}
-          />
-          <ScoringInfo
-            ruleName={String(selectedRuleMeta?.name || report.rules?.name || '')}
-            ruleVersion={selectedRuleMeta?.version != null ? `v${selectedRuleMeta.version}` : ''}
+            getShareHref={getReportShareHref}
             ruleMode={(report as unknown as { ruleMode?: string }).ruleMode === 'timeline' ? 'timeline' : 'single'}
             rulePeriodsInRange={Number((report as unknown as { rulePeriodsInRange?: number }).rulePeriodsInRange || 0)}
-            excludedCodes={excludedLicenseCodes}
-            explanation={t('report.notes.kpiCalculation')}
+            excludedLicenseCodes={excludedLicenseCodes}
+            scoringExplanation={t('report.notes.kpiCalculation')}
           />
-          <ReportCopyLinkButton getHref={getReportShareHref} />
           <ReportViewerExportMenu
             canExport={canExport}
             busy={exporting}
@@ -1224,17 +1179,6 @@ export default function ReportViewer({
             onEditSchedule={handleEditSchedule}
             onDeleteSchedule={handleDeleteSchedule}
             schedules={displayReportSchedules}
-            templates={templates}
-            appliedTemplate={appliedTemplate}
-            appliedTemplateUpdatedAt={appliedTemplateUpdatedAt}
-            templateBusy={templateBusy}
-            templateSaving={templateSaving}
-            onApplyTemplate={handleApplyTemplate}
-            onOverwriteTemplate={handleOverwriteTemplate}
-            onRenameTemplate={handleRenameTemplate}
-            onDeleteTemplate={handleDeleteTemplate}
-            onSaveTemplateAsNew={handleSaveTemplateAsNew}
-            onRefreshTemplates={handleRefreshTemplates}
             exportAuditContent={(
               <React.Suspense fallback={null}>
                 {/* @ts-expect-error ExportAuditReport is .jsx without TS types */}
