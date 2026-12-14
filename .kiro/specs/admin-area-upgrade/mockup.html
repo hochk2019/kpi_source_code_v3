@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bản xem trước: khu Quản trị mới, chuông, tìm kiếm, đăng nhập</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Bản xem trước để Lan duyệt cách gom trang, bố cục, câu chữ và luồng thao tác. Dữ liệu là ví dụ, không lưu.
+     Màu và cỡ chữ chỉ gần đúng; khi làm thật dùng token --ds-* và primitive của ứng dụng, KHÔNG chép CSS/JS ở đây. */
+  :root { --nav:#12263f; --nav-on:#1f3a5c; --bg:#f3f5f8; --surface:#fff; --soft:#fafbfc; --line:#dfe4ea; --text:#17212b; --muted:#667382;
+          --accent:#b7791f; --accent-soft:#fff8ea; --warn:#9a5b00; --warn-soft:#fff6e0; --danger:#b42318; --danger-soft:#fdecea;
+          --ok:#1b7a4b; --ok-soft:#e6f4ec; --info:#1d5fa8; --info-soft:#e8f1fb; --hover:#f1f4f8; }
+  body.dark { --nav:#0b1522; --nav-on:#1b3250; --bg:#0f1722; --surface:#172231; --soft:#1b2838; --line:#2b3a4c; --text:#e6ebf1; --muted:#9aa7b5;
+          --accent:#e0a84a; --accent-soft:#3a2d14; --warn:#f0c067; --warn-soft:#3a2f12; --danger:#ff8f85; --danger-soft:#43201d;
+          --ok:#6fd3a0; --ok-soft:#153526; --info:#8cbcf0; --info-soft:#152b45; --hover:#223144; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 "Source Sans 3","Segoe UI",system-ui,sans-serif; color:var(--text); background:var(--bg); }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  select, input { background:var(--surface); }
+  .note { background:#fffbe6; color:#3b3200; border-bottom:1px solid #ecd98a; padding:8px 20px; font-size:13px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  .note select { height:28px; border:1px solid #d9c26a; border-radius:6px; background:#fff; color:#17212b; padding:0 6px; }
+  .app { display:grid; grid-template-columns:76px 1fr; min-height:calc(100vh - 45px); }
+  .nav { background:var(--nav); color:#c9d3df; font-size:11px; text-align:center; padding-top:14px; display:flex; flex-direction:column; gap:2px; }
+  .nav button { border:0; background:none; color:inherit; padding:9px 4px; margin:0 6px; border-radius:8px; cursor:pointer; line-height:1.25; }
+  .nav button:hover { background:rgba(255,255,255,.07); } .nav button.on { background:var(--nav-on); color:#fff; }
+  .nav hr { border:0; border-top:1px solid rgba(255,255,255,.14); margin:8px 14px; }
+  .nav svg { display:block; margin:0 auto 4px; }
+  .main { padding:0 24px 32px; min-width:0; }
+  .top { display:flex; align-items:center; justify-content:space-between; height:56px; gap:12px; }
+  .top .right { display:flex; align-items:center; gap:8px; position:relative; }
+  h1 { font-size:20px; margin:0; font-weight:600; }
+  h2 { font-size:16px; margin:0; font-weight:600; }
+  .searchbtn { height:34px; min-width:210px; display:flex; align-items:center; gap:8px; padding:0 10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--muted); cursor:pointer; }
+  .searchbtn kbd { margin-left:auto; font:12px Consolas,monospace; border:1px solid var(--line); border-radius:4px; padding:0 5px; }
+  .bell { position:relative; height:34px; width:38px; border:1px solid var(--line); border-radius:6px; background:var(--surface); cursor:pointer; display:grid; place-items:center; }
+  .bell i { position:absolute; top:-6px; right:-6px; font-style:normal; min-width:18px; padding:0 5px; border-radius:9px; background:var(--danger); color:#fff; font-size:11px; font-weight:600; line-height:18px; }
+  body.dark .bell i { color:#1a0b09; }
+  .btn { height:34px; padding:0 12px; border:1px solid var(--line); border-radius:6px; background:var(--surface); cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; gap:6px; }
+  .btn:hover { background:var(--hover); } .btn:active, .tab:active, .strip button:active { transform:scale(.97); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; } body.dark .btn.primary { color:#1c1405; }
+  .btn.danger { color:var(--danger); border-color:var(--danger); } .btn.small { height:28px; padding:0 9px; font-size:13px; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  :focus-visible { outline:2px solid #2f6fed; outline-offset:2px; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:14px; }
+  .tab { border:0; background:none; padding:9px 12px; cursor:pointer; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; font-weight:500; }
+  .tab:hover { color:var(--text); } .tab.on { color:var(--text); border-bottom-color:var(--accent); }
+  .tab small { margin-left:6px; background:var(--danger-soft); color:var(--danger); border-radius:9px; padding:0 6px; font-size:11px; font-weight:600; }
+  .headline { display:flex; align-items:center; gap:10px; padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:var(--surface); margin-bottom:12px; }
+  .headline.ok { border-color:var(--ok); background:var(--ok-soft); } .headline.bad { border-color:var(--danger); background:var(--danger-soft); }
+  .headline b { font-weight:600; } .headline .muted { margin-left:auto; }
+  .strip { display:flex; flex-wrap:wrap; border:1px solid var(--line); background:var(--surface); border-radius:8px; overflow:hidden; }
+  .strip > * { flex:1 1 150px; padding:9px 16px; border:0; border-left:1px solid var(--line); background:none; text-align:left; }
+  .strip > *:first-child { border-left:0; }
+  .strip b { display:block; font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .strip span { font-size:12px; color:var(--muted); display:block; }
+  .strip button { cursor:pointer; } .strip button:hover { background:var(--hover); } .strip .on { box-shadow:inset 0 -2px 0 var(--accent); }
+  .strip .bad b { color:var(--danger); } .strip .good b { color:var(--ok); }
+  .cols { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:16px; margin-top:16px; }
+  .sec { background:var(--surface); border:1px solid var(--line); border-radius:8px; min-width:0; }
+  .sec > header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); }
+  .sec > .pad { padding:10px 14px; }
+  .stack { display:grid; gap:16px; align-content:start; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 0; }
+  .toolbar input[type=search] { width:260px; height:34px; padding:0 10px; border:1px solid var(--line); border-radius:6px; }
+  .toolbar select, .field select, .field input { height:34px; border:1px solid var(--line); border-radius:6px; padding:0 8px; }
+  .spacer { flex:1; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .seg button { border:0; background:var(--surface); height:32px; padding:0 12px; cursor:pointer; } .seg button.on { background:var(--text); color:var(--surface); }
+  .tablewrap { overflow-x:auto; border:1px solid var(--line); background:var(--surface); border-radius:8px; }
+  .sec .tablewrap { border:0; border-radius:0 0 8px 8px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:7px 12px; text-align:left; border-top:1px solid var(--line); height:38px; vertical-align:middle; }
+  thead th { font-size:12px; font-weight:500; color:var(--muted); border-top:0; background:var(--soft); height:auto; padding:6px 12px; white-space:nowrap; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .nowrap { white-space:nowrap; } .clip { max-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  tbody tr.row { cursor:pointer; } tbody tr.row:hover td { background:var(--hover); }
+  .st { font-size:12px; border-radius:10px; padding:2px 8px; white-space:nowrap; display:inline-block; }
+  .st.ok { background:var(--ok-soft); color:var(--ok); } .st.warn { background:var(--warn-soft); color:var(--warn); }
+  .st.bad { background:var(--danger-soft); color:var(--danger); } .st.info { background:var(--info-soft); color:var(--info); } .st.off { background:var(--soft); color:var(--muted); border:1px solid var(--line); }
+  .muted { color:var(--muted); } .small { font-size:12px; }
+  .linkbtn { border:0; background:none; padding:0; color:var(--accent); cursor:pointer; text-align:inherit; font-weight:500; }
+  .linkbtn:hover { text-decoration:underline; }
+  .mono { font-family:Consolas,monospace; font-size:13px; }
+  .foot { display:flex; justify-content:space-between; align-items:center; padding:10px 2px; font-size:13px; color:var(--muted); gap:8px; flex-wrap:wrap; }
+  dl.facts { margin:0; display:grid; grid-template-columns:150px 1fr; gap:6px 10px; } dl.facts dt { color:var(--muted); } dl.facts dd { margin:0; }
+  .pop { position:absolute; top:42px; right:0; z-index:40; width:380px; max-width:92vw; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(16,24,40,.18); }
+  .pop header { padding:10px 12px; border-bottom:1px solid var(--line); font-weight:600; }
+  .pop .item { padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:flex-start; }
+  .pop .item p { margin:0; flex:1; } .pop footer { padding:8px 12px; }
+  .menu { position:absolute; top:42px; right:0; z-index:40; min-width:210px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(16,24,40,.18); padding:4px; }
+  .menu button { display:block; width:100%; text-align:left; border:0; background:none; padding:7px 10px; border-radius:6px; cursor:pointer; } .menu button:hover { background:var(--hover); }
+  .overlay { position:fixed; inset:0; background:rgba(16,24,40,.42); z-index:50; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .overlay.topped { align-items:flex-start; padding-top:12vh; }
+  .dialog { width:480px; max-width:100%; max-height:92vh; overflow:auto; background:var(--surface); border-radius:10px; padding:20px; box-shadow:0 16px 40px rgba(16,24,40,.3); }
+  .dialog p { margin:8px 0 0; font-size:13px; color:var(--muted); }
+  .dialog .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; align-items:center; }
+  .field { margin-top:12px; } .field > label { display:block; font-size:12px; font-weight:500; margin-bottom:4px; }
+  .field input, .field select { width:100%; } .field .rowin { display:flex; gap:8px; } .field .rowin input { flex:1; }
+  .error { margin-top:10px; padding:8px 10px; border-radius:6px; background:var(--danger-soft); color:var(--danger); font-size:13px; }
+  .warnbox { margin-top:10px; padding:8px 10px; border-radius:6px; background:var(--warn-soft); color:var(--warn); font-size:13px; }
+  .panel { position:fixed; top:0; right:0; bottom:0; width:480px; max-width:100%; background:var(--surface); z-index:45; box-shadow:-8px 0 30px rgba(16,24,40,.22); display:flex; flex-direction:column; }
+  .panel > header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--line); }
+  .panel .body { padding:6px 18px 18px; overflow:auto; flex:1; }
+  .panel > footer { padding:12px 18px; border-top:1px solid var(--line); display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .panel h3 { font-size:13px; margin:18px 0 6px; font-weight:600; }
+  .iconbtn { width:30px; height:28px; border:0; background:none; border-radius:6px; cursor:pointer; color:var(--muted); font-size:18px; line-height:1; } .iconbtn:hover { background:var(--hover); }
+  .perm { display:flex; gap:10px; align-items:flex-start; padding:6px 0; border-bottom:1px solid var(--line); cursor:pointer; }
+  .perm:last-child { border-bottom:0; } .perm input { margin-top:3px; } .perm small { display:block; color:var(--muted); } .perm .diff { margin-left:auto; }
+  .who { display:inline-block; margin:2px 4px 2px 0; padding:1px 8px; border:1px solid var(--line); border-radius:10px; font-size:12px; background:var(--soft); }
+  .palette { width:620px; max-width:100%; background:var(--surface); border-radius:10px; box-shadow:0 16px 40px rgba(16,24,40,.3); overflow:hidden; }
+  .palette input { width:100%; height:46px; border:0; border-bottom:1px solid var(--line); padding:0 16px; font-size:15px; outline:none; }
+  .palette .grp { padding:8px 16px 2px; font-size:12px; color:var(--muted); font-weight:500; }
+  .palette button { display:flex; gap:10px; width:100%; text-align:left; border:0; background:none; padding:8px 16px; cursor:pointer; align-items:baseline; }
+  .palette button:hover, .palette button.on { background:var(--hover); } .palette .hint { margin-left:auto; font-size:12px; color:var(--muted); white-space:nowrap; }
+  .palette .list { max-height:56vh; overflow:auto; padding-bottom:8px; } .palette footer { border-top:1px solid var(--line); padding:6px 16px; font-size:12px; color:var(--muted); }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#17212b; color:#fff; padding:10px 16px; border-radius:8px; z-index:70; font-size:13px; max-width:80vw; box-shadow:0 8px 24px rgba(16,24,40,.3); }
+  .placeholder { margin-top:40px; padding:36px; text-align:center; color:var(--muted); border:1px dashed var(--line); border-radius:8px; }
+  .loginpage { min-height:calc(100vh - 45px); display:grid; place-items:center; padding:24px; }
+  .logincard { width:380px; max-width:100%; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:26px; }
+  .logo { width:40px; height:40px; border-radius:10px; background:var(--accent); color:#fff; display:grid; place-items:center; font-weight:700; margin-bottom:12px; }
+  details.tech { margin-top:16px; } details.tech summary { cursor:pointer; color:var(--muted); }
+  @media (max-width:1023px) { .app { grid-template-columns:1fr; } .nav { flex-direction:row; flex-wrap:wrap; padding:6px; justify-content:center; } .nav hr { display:none; } .nav svg { display:none; }
+    .cols { grid-template-columns:1fr; } .main { padding:0 12px 24px; } .searchbtn { min-width:0; } .searchbtn span { display:none; } .toolbar input[type=search] { width:100%; } .panel { width:100%; } }
+  @media (prefers-reduced-motion:reduce) { .btn:active, .tab:active, .strip button:active { transform:none; } }
+</style>
+</head>
+<body>
+<div class="note">
+  <span><b>Bản xem trước khu Quản trị mới (bản 3, 14/12/2026).</b> Dữ liệu là ví dụ, không lưu. Bấm thử được mọi nút, mọi dòng, chuông, ô tìm kiếm (Ctrl K). Mới: mục Truy cập (có chặn máy), khôi phục có hoàn tác, bảng quyền đã sửa, “Xem thử với quyền này” trong panel tài khoản.</span>
+  <label>Xem với vai: <select id="role"><option value="admin">Quản trị viên</option><option value="manager">Quản lý (xem tình trạng, nhật ký; không thấy Truy cập)</option><option value="staff">Nhân viên (Đặng Thu Hà)</option><option value="guest">Khách (chưa đăng nhập)</option></select></label>
+  <label>Tình huống: <select id="scenario"><option value="ok">Mọi thứ bình thường</option><option value="bad">Đồng bộ ECUS lỗi, 2 ngày chưa sao lưu</option></select></label>
+  <label>Giao diện: <select id="theme"><option value="light">Sáng</option><option value="dark">Tối</option></select></label>
+</div>
+<div id="root"></div>
+<div id="layer"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nf = (n) => Number(n).toLocaleString('vi-VN');
+const svg = (d, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  chart: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), file: svg('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>'),
+  link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+  users: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>'),
+  sliders: svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
+  diff: svg('<path d="M12 4v10M7 9h10M7 19h10"/>'), shield: svg('<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
+  server: svg('<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>'),
+  user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  bell: svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'), search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', 16),
+  ok: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'), warn: svg('<path d="M12 3l10 17H2z"/><path d="M12 10v4M12 17.5h.01"/>'),
+};
+const NOW = '15:20 14/12/2026';
+const ROLE_NAME = { admin: 'Quản trị viên', manager: 'Quản lý', lead: 'Trưởng nhóm', staff: 'Nhân viên' };
+const PERMS = [
+  ['importUpload', 'Tờ khai', 'Tải file Excel tờ khai', 'Tải file lên, xem trước và nhập vào hệ thống.'],
+  ['importEdit', 'Tờ khai', 'Sửa và gán tờ khai', 'Sửa tay từng tờ khai, kể cả tờ đã rà soát; gán nhân viên hàng loạt cho tờ chưa rà soát.'],
+  ['syncManage', 'Tờ khai', 'Đồng bộ ECUS', 'Chạy đồng bộ ECUS và đổi cài đặt đồng bộ.'],
+  ['alertsManage', 'Tờ khai', 'Rà soát tờ khai và xử lý cảnh báo', 'Đánh dấu đã rà soát, xử lý tờ khai thiếu dữ liệu.'],
+  ['mstEdit', 'Tổ chức', 'Sửa gán MST và đại lý', 'Gán doanh nghiệp, đại lý hải quan cho nhân viên.'],
+  ['teamsEdit', 'Tổ chức', 'Sửa tổ đội', 'Thêm, chuyển tổ, cho nghỉ nhân viên.'],
+  ['rulesEdit', 'KPI', 'Sửa quy tắc KPI', 'Đổi cách tính điểm và mốc áp dụng.'],
+  ['adjustSubmit', 'KPI', 'Gửi phiếu điểm', 'Tạo phiếu điểm cộng trừ.'],
+  ['adjustApprove', 'KPI', 'Duyệt phiếu điểm', 'Duyệt hoặc từ chối phiếu điểm.'],
+  ['adjustOverridePoints', 'KPI', 'Ghi đè điểm chuẩn', 'Nhập điểm khác mức chuẩn của loại phiếu.'],
+  ['reportsExport', 'Báo cáo', 'Xuất báo cáo', 'Tải báo cáo KPI ra Excel.'],
+  ['reportsSchedule', 'Báo cáo', 'Đặt lịch gửi báo cáo', 'Tạo, sửa và xóa lịch gửi báo cáo.'],
+  ['dataHealthView', 'Quản trị', 'Xem tình trạng hệ thống', 'Xem mục Tình trạng hệ thống.'],
+  ['auditView', 'Quản trị', 'Xem nhật ký', 'Xem ai đã làm gì, lúc nào.'],
+  ['dataOverride', 'Quản trị', 'Thao tác dữ liệu nâng cao', 'Xóa vĩnh viễn tờ khai, sửa hàng loạt tờ đã rà soát, sửa ngày vào tổ và ngày nghỉ, đối chiếu lại toàn bộ giấy phép.'],
+  ['dataHealthManage', 'Quản trị', 'Sao lưu và khôi phục dữ liệu', 'Chạy sao lưu, tải bản sao lưu, đổi lịch, khôi phục dữ liệu.'],
+  ['accountManage', 'Quản trị', 'Quản lý tài khoản và phân quyền', 'Tạo, khóa, đặt lại mật khẩu, phân quyền, đăng xuất máy từ xa. Người có quyền này tự cấp được mọi quyền khác.'],
+];
+const ALL = PERMS.map((p) => p[0]);
+const TEMPLATE = {
+  admin: ALL,
+  manager: ALL.filter((k) => !['accountManage', 'dataOverride', 'dataHealthManage', 'reportsSchedule'].includes(k)),
+  lead: ['importEdit', 'alertsManage', 'mstEdit', 'teamsEdit', 'adjustSubmit', 'adjustApprove', 'reportsExport', 'dataHealthView', 'auditView'],
+  staff: ['adjustSubmit', 'reportsExport'],
+};
+const accounts = [
+  { u: 'admin', name: 'Quản trị viên', role: 'admin', member: '', perms: [...TEMPLATE.admin], last: '15:02 14/12/2026', status: 'active' },
+  { u: 'lan.dt', name: 'Đỗ Thị Lan', role: 'manager', member: 'Đỗ Thị Lan, Tổ 2', perms: [...TEMPLATE.manager], last: '14:05 14/12/2026', status: 'active' },
+  { u: 'mai.lt', name: 'Lê Thị Mai', role: 'lead', member: 'Lê Thị Mai, Tổ 1', perms: [...TEMPLATE.lead], last: '08:12 14/12/2026', status: 'active' },
+  { u: 'ha.dt', name: 'Đặng Thu Hà', role: 'staff', member: 'Đặng Thu Hà, Tổ 3', perms: [...TEMPLATE.staff, 'importUpload'], last: '09:40 13/12/2026', status: 'active' },
+  { u: 'thang.vd', name: 'Vũ Đức Thắng', role: 'staff', member: 'Vũ Đức Thắng, Tổ 1', perms: [...TEMPLATE.staff, 'importEdit', 'syncManage'], last: '09:12 13/12/2026', status: 'active' },
+  { u: 'minh.tv', name: 'Trần Văn Minh', role: 'staff', member: '', perms: [...TEMPLATE.staff], last: 'Chưa đăng nhập', status: 'locked' },
+  { u: 'bao.pq', name: 'Phạm Quốc Bảo', role: 'staff', member: 'Phạm Quốc Bảo, Tổ 2', perms: [...TEMPLATE.staff], last: '17:30 02/11/2026', status: 'deleted' },
+];
+const LOG = [
+  ['15:02 14/12/2026', 'Quản trị viên', 'Tài khoản', 'Đăng nhập', '', [['Máy', '', 'MAYCHU-KPI (192.168.1.10)'], ['Trình duyệt', '', 'Chrome trên Windows']]],
+  ['14:44 14/12/2026', 'Quản trị viên', 'Tài khoản', 'Tạo tài khoản ha.dt, vai trò Nhân viên', 'Tài khoản ha.dt', [['Vai trò', '', 'Nhân viên'], ['Quyền thêm ngoài vai trò', '', 'Tải file Excel tờ khai']]],
+  ['14:28 14/12/2026', 'Đỗ Thị Lan', 'Tờ khai', 'Sửa tay tờ khai 105123456780 (đã rà soát)', 'Tờ khai 105123456780', [['Tổ đội', 'Tổ 1', 'Tổ 2'], ['Nhân viên', 'Lê Thị Mai', 'Đỗ Thị Lan']]],
+  ['14:11 14/12/2026', 'Đỗ Thị Lan', 'Nhập dữ liệu', 'Nhập file to-khai-thang-12.xlsx: thêm 42, cập nhật 6, khôi phục 1 tờ đã xóa', 'Lô nhập 14:11', [['Số dòng trong file', '', '51'], ['Thêm mới', '', '42'], ['Cập nhật', '', '6'], ['Khôi phục tờ đã xóa', '', '1'], ['Bổ sung trường trống cho tờ đã rà soát', '', '2']]],
+  ['11:30 14/12/2026', 'Lê Thị Mai', 'Điểm cộng trừ', 'Gửi phiếu cộng 2,5 điểm cho Đặng Thu Hà', 'Phiếu điểm tháng 12/2026', [['Loại phiếu', '', 'Hỗ trợ kiểm hóa'], ['Điểm', '', '+2,5'], ['Trạng thái', '', 'Chờ duyệt']]],
+  ['10:05 14/12/2026', 'Đỗ Thị Lan', 'Xuất báo cáo', 'Xuất Excel bao-cao-kpi-nhan-vien-do-thi-lan.xlsx', 'Báo cáo theo nhân viên', [['Kỳ báo cáo', '', '01/12/2026 đến 31/12/2026'], ['Bộ quy tắc', '', 'Rule v2, phiên bản 79'], ['Mã xác thực file', '', '5EC36BB9D7F37226'], ['Máy', '', 'KETOAN-02 (192.168.1.15)']]],
+  ['08:00 14/12/2026', 'Hệ thống', 'Đồng bộ ECUS', 'Đồng bộ tự động: thêm 116 tờ khai, cập nhật 4', 'Lô đồng bộ 08:00', [['Khoảng ngày', '', '13/12/2026 đến 14/12/2026'], ['Thêm mới', '', '116'], ['Cập nhật', '', '4']]],
+  ['03:00 14/12/2026', 'Hệ thống', 'Sao lưu', 'Sao lưu tự động xong, 4,2 MB', 'Bản sao lưu 03:00', [['Dung lượng', '', '4,2 MB'], ['Số bảng', '', '34'], ['Số dòng', '', '36.412']]],
+  ['17:40 13/12/2026', 'Quản trị viên', 'Quy tắc KPI', 'Lưu bộ quy tắc Rule v2, phiên bản 79', 'Bộ quy tắc Rule v2', [['Điểm loại hình E21', '1,0', '1,2'], ['Áp dụng từ', '', '01/12/2026']]],
+  ['16:15 13/12/2026', 'Đỗ Thị Lan', 'Gán MST', 'Gán MST 2300945123 cho Vũ Đức Thắng từ 01/12/2026', 'CÔNG TY TNHH SAMJU VINA', [['Người phụ trách nhập', 'Chưa gán', 'Vũ Đức Thắng'], ['Từ ngày', '', '01/12/2026']]],
+  ['15:02 13/12/2026', 'Quản trị viên', 'Tổ đội', 'Chuyển Trần Văn Minh từ Tổ 1 sang Tổ 3', 'Trần Văn Minh', [['Tổ', 'Tổ 1', 'Tổ 3'], ['Từ ngày', '', '01/01/2027']]],
+  ['14:20 13/12/2026', 'Quản trị viên', 'Tài khoản', 'Cấp quyền Đồng bộ ECUS cho thang.vd', 'Tài khoản thang.vd', [['Đồng bộ ECUS', 'Không', 'Có'], ['Sửa và gán tờ khai', 'Không', 'Có']]],
+  ['09:12 13/12/2026', 'thang.vd', 'Tài khoản', 'Đăng nhập sai mật khẩu 3 lần', 'Tài khoản thang.vd', [['Máy', '', 'XNK-04 (192.168.1.24)'], ['Kết quả', '', 'Chưa bị tạm khóa (tạm khóa 5 phút sau 10 lần sai)']]],
+  ['16:48 12/12/2026', 'Quản trị viên', 'Tờ khai', 'Xóa 2 tờ khai trùng số', 'Tờ khai 105123400017', [['Tờ bị xóa', '', '105123400017 (nhánh 2), 105123400017 (nhánh 3)'], ['Tờ giữ lại', '', '105123400017 (nhánh 1)']]],
+  ['11:07 12/12/2026', 'Lê Thị Mai', 'Điểm cộng trừ', 'Duyệt phiếu cộng 1,0 điểm của Ngô Thùy Hương', 'Phiếu điểm tháng 12/2026', [['Trạng thái', 'Chờ duyệt', 'Đã duyệt']]],
+  ['09:30 12/12/2026', 'Quản trị viên', 'Tài khoản', 'Đặt lại mật khẩu cho minh.tv', 'Tài khoản minh.tv', [['Yêu cầu đổi mật khẩu khi đăng nhập', '', 'Có']]],
+];
+const TODOS = [
+  ['146 tờ khai chưa gán nhân viên', 'Mở danh sách tờ khai', 'Tờ khai, bộ lọc “Chưa gán nhân viên”'],
+  ['4 MST mới chưa có người phụ trách', 'Gán MST', 'Gán MST và Đại lý, bộ lọc “MST mới”'],
+  ['3 phiếu điểm chờ duyệt', 'Duyệt phiếu', 'Điểm cộng trừ, bộ lọc “Chờ duyệt”'],
+  ['2 nhóm tờ khai trùng số', 'Xem tờ khai trùng', 'Tờ khai, bộ lọc “Trùng số”'],
+  ['1 loại hình chưa có trong quy tắc KPI: E42', 'Thêm vào quy tắc', 'Quy tắc KPI, loại hình E42'],
+  ['2 nhân viên trong Tổ đội chưa có tài khoản: Ngô Thùy Hương, Trần Văn Minh', 'Xem tài khoản', '@accounts'],
+  ['1 máy lạ đăng nhập lần đầu hôm nay: 192.168.1.57, tài khoản lan.dt', 'Xem truy cập', '@access'],
+];
+const SESSIONS = [
+  ['Quản trị viên', 'admin', 'MAYCHU-KPI', '192.168.1.10', 'Chrome trên Windows', '15:02 14/12/2026', 'Vừa xong'],
+  ['Đỗ Thị Lan', 'lan.dt', 'KETOAN-02', '192.168.1.15', 'Edge trên Windows', '14:05 14/12/2026', '2 phút trước'],
+  ['Đỗ Thị Lan', 'lan.dt', '', '192.168.1.57', 'Chrome trên Android', '12:40 14/12/2026', '1 giờ trước'],
+  ['Lê Thị Mai', 'mai.lt', 'XNK-01', '192.168.1.21', 'Chrome trên Windows', '08:12 14/12/2026', '6 phút trước'],
+];
+const MACHINES = [
+  ['Máy chủ KPI', 'MAYCHU-KPI', '192.168.1.10', 'Quản trị viên', '18/11/2026', '15:20 14/12/2026', 412, ''],
+  ['Máy kế toán 2', 'KETOAN-02', '192.168.1.15', 'Đỗ Thị Lan', '20/11/2026', '15:18 14/12/2026', 238, ''],
+  ['', 'XNK-01', '192.168.1.21', 'Lê Thị Mai', '20/11/2026', '15:14 14/12/2026', 187, ''],
+  ['Màn hình phòng họp', 'TV-PHONGHOP', '192.168.1.40', 'Khách (không đăng nhập)', '01/12/2026', '15:19 14/12/2026', 96, ''],
+  ['', '', '192.168.1.57', 'Đỗ Thị Lan', '14/12/2026', '14:20 14/12/2026', 35, 'new'],
+  ['', 'XNK-04', '192.168.1.24', 'Vũ Đức Thắng', '25/11/2026', '09:12 13/12/2026', 0, ''],
+];
+const LOGINS = [
+  ['15:02 14/12/2026', 'admin', 'ok', 'MAYCHU-KPI', '192.168.1.10', 'Chrome trên Windows'],
+  ['14:05 14/12/2026', 'lan.dt', 'ok', 'KETOAN-02', '192.168.1.15', 'Edge trên Windows'],
+  ['12:40 14/12/2026', 'lan.dt', 'ok', '', '192.168.1.57', 'Chrome trên Android'],
+  ['12:39 14/12/2026', 'lan.dt', 'bad', '', '192.168.1.57', 'Chrome trên Android'],
+  ['08:12 14/12/2026', 'mai.lt', 'ok', 'XNK-01', '192.168.1.21', 'Chrome trên Windows'],
+  ['17:31 13/12/2026', 'ha.dt', 'out', 'XNK-03', '192.168.1.23', 'Chrome trên Windows'],
+  ['09:12 13/12/2026', 'thang.vd', 'bad', 'XNK-04', '192.168.1.24', 'Chrome trên Windows'],
+  ['09:11 13/12/2026', 'thang.vd', 'bad', 'XNK-04', '192.168.1.24', 'Chrome trên Windows'],
+];
+const LOGIN_RESULT = { ok: ['ok', 'Thành công'], bad: ['bad', 'Sai mật khẩu'], out: ['off', 'Đăng xuất'], lock: ['warn', 'Bị tạm khóa'] };
+const machineName = (label, net, ip) => `<b style="font-weight:500">${esc(label || net || 'Chưa có tên')}</b><div class="muted small">${net && label ? esc(net) + ', ' : ''}${ip}</div>`;
+const TODOS_BAD = [
+  ['Đồng bộ ECUS lỗi 3 lần liên tiếp. Lần cuối 14:00: máy chủ ECUS không trả lời sau 120 giây', 'Mở cài đặt đồng bộ', 'Tờ khai, mục Cài đặt'],
+  ['2 ngày chưa sao lưu được dữ liệu: thư mục lưu không ghi được', 'Mở mục Sao lưu', '@backup'],
+];
+const IMPORTS = [
+  ['14:11 14/12/2026', 'File Excel', 'Đỗ Thị Lan', 'Thêm 42, cập nhật 6', 'ok'],
+  ['08:00 14/12/2026', 'ECUS tự động', 'Hệ thống', 'Thêm 116, cập nhật 4', 'ok'],
+  ['16:20 13/12/2026', 'File Excel', 'Đặng Thu Hà', 'Thêm 18', 'ok'],
+  ['08:00 13/12/2026', 'ECUS tự động', 'Hệ thống', 'Thêm 97, cập nhật 2', 'ok'],
+];
+const BACKUPS = [
+  ['03:00 14/12/2026', 'Tự động', 'Hệ thống', '4,2 MB', '36.412', 'ok'],
+  ['17:45 13/12/2026', 'Thủ công', 'Quản trị viên', '4,1 MB', '36.180', 'ok'],
+  ['03:00 13/12/2026', 'Tự động', 'Hệ thống', '4,1 MB', '36.022', 'ok'],
+  ['03:00 12/12/2026', 'Tự động', 'Hệ thống', '4,0 MB', '35.640', 'ok'],
+];
+const SEARCH = [
+  ['Tờ khai', '105123456780', 'CÔNG TY TNHH SJG ASENTEC VIỆT NAM, 12/12/2026, Đỗ Thị Lan', 'Mở chi tiết tờ khai'],
+  ['Tờ khai', '105123400017', 'CÔNG TY TNHH SAMJU VINA, 10/12/2026, trùng số', 'Mở chi tiết tờ khai'],
+  ['Tờ khai', '305998877120', 'CÔNG TY TNHH EM-TECH VIỆT NAM, 09/12/2026, tờ xuất', 'Mở chi tiết tờ khai'],
+  ['Doanh nghiệp', 'CÔNG TY TNHH SJG ASENTEC VIỆT NAM', 'MST 2300998812, 61 tờ khai tháng này, phụ trách Đỗ Thị Lan', 'Mở trong Gán MST'],
+  ['Doanh nghiệp', 'CÔNG TY TNHH SAMJU VINA', 'MST 2300945123, 54 tờ khai tháng này, phụ trách Vũ Đức Thắng', 'Mở trong Gán MST'],
+  ['Nhân viên', 'Lê Thị Mai', 'Tổ 1, trưởng tổ, 176 tờ khai, 339,0 điểm tháng này', 'Mở báo cáo nhân viên'],
+  ['Nhân viên', 'Đỗ Thị Lan', 'Tổ 2, 151 tờ khai, 272,3 điểm tháng này', 'Mở báo cáo nhân viên'],
+  ['Đi tới', 'Quản trị: Tình trạng hệ thống', '', 'Mở trang'], ['Đi tới', 'Quản trị: Nhật ký', '', 'Mở trang'],
+  ['Đi tới', 'Quản trị: Truy cập', '', 'Mở trang'], ['Đi tới', 'Quản trị: Tài khoản', '', 'Mở trang'], ['Đi tới', 'Tờ khai: Nhập dữ liệu', '', 'Mở trang'],
+  ['Đi tới', 'Báo cáo KPI: Theo nhân viên', '', 'Mở trang'], ['Thao tác', 'Đổi mật khẩu', '', 'Mở hộp thoại'], ['Thao tác', 'Chuyển giao diện sáng/tối', '', 'Đổi ngay'],
+];
+
+const S = { plan: 'A', role: 'admin', scenario: 'ok', page: 'admin', view: 'status', log: { q: '', area: '', who: '', range: '7' }, acc: { q: '', role: '', status: 'active', mode: 'account' }, accessMode: 'sessions', restored: null, blocked: [], viewAs: null, open: null, pop: null, loggedOut: false, pq: '' };
+const VIEW_NAME = { status: 'Tình trạng hệ thống', log: 'Nhật ký', access: 'Truy cập', accounts: 'Tài khoản', backup: 'Sao lưu' };
+const allowed = () => (S.role === 'admin' ? ['status', 'log', 'access', 'accounts', 'backup'] : S.role === 'manager' ? ['status', 'log'] : []);
+const pageViews = () => {
+  const a = allowed();
+  if (S.page === 'admin') return a;
+  if (S.page === 'system') return a.filter((v) => v !== 'accounts');
+  if (S.page === 'accounts') return a.includes('accounts') ? ['accounts'] : [];
+  return [];
+};
+const who = () => (S.role === 'admin' ? 'Quản trị viên' : S.role === 'manager' ? 'Đỗ Thị Lan' : S.role === 'staff' ? 'Đặng Thu Hà' : '');
+const isAdmin = () => S.role === 'admin';
+const todos = () => (S.scenario === 'bad' ? [...TODOS_BAD, ...TODOS] : TODOS).filter((t) => isAdmin() || t[2] !== '@access');
+// L10: ai dang nhap tu may nao chi quan tri vien thay.
+const logVisible = (l) => isAdmin() || !l[3].startsWith('Đăng nhập');
+const factVisible = (d) => isAdmin() || (d[0] !== 'Máy' && d[0] !== 'Trình duyệt');
+const bellItems = () => {
+  if (S.role === 'guest') return [];
+  if (S.role === 'staff') return [['Phiếu cộng 1,0 điểm của bạn bị từ chối: thiếu số tờ khai tham chiếu.', 'Mở phiếu', 'Điểm cộng trừ, phiếu của bạn']];
+  const items = [['3 phiếu điểm chờ bạn duyệt.', 'Duyệt phiếu', 'Điểm cộng trừ, bộ lọc “Chờ duyệt”'], ['1 loại hình chưa có trong quy tắc KPI: E42.', 'Thêm vào quy tắc', 'Quy tắc KPI, loại hình E42'], ['4 MST mới chưa có người phụ trách.', 'Gán MST', 'Gán MST và Đại lý, bộ lọc “MST mới”']];
+  if (S.scenario === 'bad') items.unshift(['Đồng bộ ECUS lỗi 3 lần liên tiếp, lần cuối 14:00.', 'Xem lỗi', 'Tờ khai, mục Cài đặt']);
+  return items;
+};
+
+function toast(text) {
+  document.querySelectorAll('.toast').forEach((n) => n.remove());
+  const n = document.createElement('div'); n.className = 'toast'; n.setAttribute('role', 'status'); n.textContent = text;
+  document.body.appendChild(n); setTimeout(() => n.remove(), 3200);
+}
+const go = (label) => toast(`Bản thật sẽ mở: ${label}.`);
+
+function rail() {
+  const base = [['chart', 'Báo cáo KPI'], ['file', 'Tờ khai'], ['link', 'Gán MST và Đại lý'], null, ['users', 'Tổ đội'], ['sliders', 'Quy tắc KPI'], ['diff', 'Điểm cộng trừ']];
+  const a = allowed();
+  let extra = [];
+  if (a.length) {
+    extra = S.plan === 'A' ? [null, ['shield', 'Quản trị', 'admin']] : [null, ['server', 'Hệ thống', 'system'], ...(a.includes('accounts') ? [['user', 'Tài khoản', 'accounts']] : [])];
+  }
+  return [...base, ...extra].map((it) => (it ? `<button data-act="page" data-v="${it[2] || 'other:' + it[1]}" class="${(it[2] && S.page === it[2]) || S.page === 'other:' + it[1] ? 'on' : ''}">${IC[it[0]]}${it[1]}</button>` : '<hr>')).join('');
+}
+
+function statusView() {
+  const bad = S.scenario === 'bad';
+  const list = todos();
+  const canBackup = S.role === 'admin';
+  return `
+  <div class="headline ${bad ? 'bad' : 'ok'}">${bad ? IC.warn : IC.ok}<span><b>${bad ? 'Có 2 sự cố cần xử lý ngay.' : 'Hệ thống đang chạy bình thường.'}</b> ${list.length} việc cần xử lý.</span>
+    <span class="muted small">Cập nhật lúc ${NOW}</span><button class="btn small" data-act="reload">Tải lại</button></div>
+  <div class="strip">
+    <button class="${bad ? 'bad' : 'good'}" data-act="goto" data-v="Tờ khai, mục Cài đặt"><b>${bad ? 'Lỗi 3 lần' : 'Bình thường'}</b><span>Đồng bộ ECUS, ${bad ? 'lần được cuối 08:00 14/12/2026' : 'lần cuối 08:00 hôm nay'}</span></button>
+    <button data-act="scroll" data-v="todo"><b>${list.length}</b><span>Việc cần xử lý</span></button>
+    <button class="${bad ? 'bad' : ''}" data-act="view" data-v="backup" ${canBackup ? '' : 'disabled'}><b>${bad ? '2 ngày trước' : '03:00 hôm nay'}</b><span>Bản sao lưu gần nhất</span></button>
+    <button data-act="view" data-v="log"><b>42</b><span>Thao tác hôm nay của 4 người</span></button>
+    <div><b>1.237</b><span>Tờ khai đang lưu</span></div>
+  </div>
+  <div class="cols">
+    <div class="stack">
+      <section class="sec" id="todo"><header><h2>Việc cần xử lý</h2><span class="muted small">Bấm nút để mở đúng trang, đúng bộ lọc</span></header>
+        <div class="tablewrap"><table><tbody>${list.map((t, i) => `<tr><td>${bad && i < 2 ? '<span class="st bad">Sự cố</span> ' : ''}${esc(t[0])}</td><td class="num"><button class="btn small" data-act="${t[2].startsWith('@') ? 'view' : 'goto'}" data-v="${esc(t[2].replace(/^@/, ''))}">${esc(t[1])}</button></td></tr>`).join('')}</tbody></table></div></section>
+      <section class="sec"><header><h2>Hoạt động gần đây</h2><button class="linkbtn" data-act="view" data-v="log">Xem tất cả trong Nhật ký</button></header>
+        <div class="tablewrap"><table><tbody>${LOG.map((l, i) => [l, i]).filter(([l]) => logVisible(l)).slice(0, 6).map(([l, i]) => `<tr class="row" data-act="logrow" data-v="${i}"><td class="nowrap muted">${l[0]}</td><td class="nowrap">${esc(l[1])}</td><td>${esc(l[3])}</td></tr>`).join('')}</tbody></table></div></section>
+    </div>
+    <div class="stack">
+      <section class="sec"><header><h2>Nguồn dữ liệu</h2><button class="linkbtn" data-act="goto" data-v="Tờ khai, mục Lịch sử nhập">Xem lịch sử nhập</button></header>
+        <div class="pad"><dl class="facts">
+          <dt>Đồng bộ ECUS</dt><dd>${bad ? '<span class="st bad">Lỗi 3 lần liên tiếp</span>' : '<span class="st ok">Bình thường</span>'}, tự động mỗi 2 giờ</dd>
+          <dt>Lần thành công cuối</dt><dd>08:00 14/12/2026, thêm 116 tờ khai</dd>
+          <dt>Lần chạy kế tiếp</dt><dd>${bad ? '16:00 14/12/2026 (hệ thống tự thử lại)' : '16:00 14/12/2026'}</dd>
+        </dl></div>
+        <div class="tablewrap"><table><thead><tr><th>Lần nhập gần đây</th><th>Nguồn</th><th>Người chạy</th><th>Kết quả</th></tr></thead><tbody>
+          ${bad ? '<tr><td class="nowrap">14:00 14/12/2026</td><td>ECUS tự động</td><td>Hệ thống</td><td><span class="st bad">Lỗi</span> Không kết nối được ECUS</td></tr>' : ''}
+          ${IMPORTS.map((r) => `<tr><td class="nowrap">${r[0]}</td><td>${r[1]}</td><td>${esc(r[2])}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div></section>
+      <section class="sec"><header><h2>Kho dữ liệu</h2></header><div class="pad"><dl class="facts">
+          <dt>Kết nối</dt><dd><span class="st ok">Bình thường</span>, trả lời trong 6 mili giây</dd>
+          <dt>Dung lượng</dt><dd>48 MB</dd>
+          <dt>Đang lưu</dt><dd>1.237 tờ khai, 278 phiếu điểm, 184 MST, 23 nhân viên</dd>
+          <dt>Tài khoản</dt><dd>5 đang dùng, 1 bị khóa</dd>
+          <dt>Tốc độ phản hồi</dt><dd>Trung bình 38 mili giây, chậm nhất 410 mili giây trong 1 giờ qua</dd>
+          <dt>Xem không cần đăng nhập</dt><dd><span class="st info">Đang bật</span>, khách xem được báo cáo và danh sách, không sửa được gì</dd>
+        </dl>
+        ${S.role === 'admin' ? `<details class="tech"><summary>Thông tin kỹ thuật (cho người cài đặt)</summary><dl class="facts" style="margin-top:8px"><dt>Phiên bản cấu trúc dữ liệu</dt><dd>27</dd><dt>Phiên bản máy chủ</dt><dd>v4, bản dựng 14/12/2026</dd><dt>Máy chủ chạy từ</dt><dd>07:44 14/12/2026</dd></dl></details>` : ''}
+      </div></section>
+    </div>
+  </div>`;
+}
+
+function logRows() {
+  const f = S.log; const q = f.q.trim().toLowerCase();
+  return LOG.map((l, i) => [l, i]).filter(([l]) => logVisible(l) && (!f.area || l[2] === f.area) && (!f.who || l[1] === f.who) && (f.range !== '1' || l[0].endsWith('14/12/2026')) && (!q || (l[1] + ' ' + l[3] + ' ' + l[4]).toLowerCase().includes(q)));
+}
+function logView() {
+  const f = S.log; const areas = [...new Set(LOG.map((l) => l[2]))]; const people = [...new Set(LOG.map((l) => l[1]))];
+  const rows = logRows();
+  return `
+  <div class="toolbar">
+    <input type="search" data-in="log.q" value="${esc(f.q)}" placeholder="Tìm số tờ khai, MST, tên người, việc đã làm…" aria-label="Tìm trong nhật ký">
+    <select data-in="log.area" aria-label="Khu vực"><option value="">Mọi khu vực</option>${areas.map((a) => `<option ${f.area === a ? 'selected' : ''}>${a}</option>`).join('')}</select>
+    <select data-in="log.who" aria-label="Người thực hiện"><option value="">Mọi người</option>${people.map((a) => `<option ${f.who === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
+    <select data-in="log.range" aria-label="Thời gian"><option value="1" ${f.range === '1' ? 'selected' : ''}>Hôm nay</option><option value="7" ${f.range === '7' ? 'selected' : ''}>7 ngày qua</option><option value="30">30 ngày qua</option><option value="c">Chọn khoảng ngày…</option></select>
+    ${f.q || f.area || f.who ? '<button class="btn" data-act="logclear">Xóa bộ lọc</button>' : ''}
+    <span class="spacer"></span><button class="btn" data-act="toast" data-v="Bản thật sẽ tải file Excel gồm đúng các dòng đang lọc.">Xuất Excel</button>
+  </div>
+  <div class="tablewrap"><table><colgroup><col style="width:150px"><col style="width:150px"><col style="width:130px"><col><col style="width:240px"></colgroup>
+    <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Khu vực</th><th>Việc đã làm</th><th>Đối tượng</th></tr></thead>
+    <tbody>${rows.map(([l, i]) => `<tr class="row" data-act="logrow" data-v="${i}"><td class="nowrap">${l[0]}</td><td class="clip">${esc(l[1])}</td><td class="nowrap">${l[2]}</td><td class="clip" title="${esc(l[3])}">${esc(l[3])}</td><td class="clip">${l[4] ? `<button class="linkbtn" data-act="goto" data-v="${esc(l[4])}">${esc(l[4])}</button>` : '<span class="muted">Không có</span>'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted" style="text-align:center;padding:28px">Không có dòng nào khớp bộ lọc. <button class="linkbtn" data-act="logclear">Xóa bộ lọc</button></td></tr>'}</tbody></table></div>
+  <div class="foot"><span>Đang hiện ${rows.length} trong 2.431 dòng nhật ký. Nhật ký do máy chủ ghi, không ai sửa hay xóa được.</span><span><button class="btn small" disabled>Trang trước</button> <button class="btn small" data-act="toast" data-v="Bản thật tải 50 dòng tiếp theo từ máy chủ.">Trang sau</button></span></div>`;
+}
+
+function accessView() {
+  const m = S.accessMode; const canKick = S.role === 'admin';
+  const strip = `<div class="strip">
+    <button class="${m === 'sessions' ? 'on' : ''}" data-act="accessmode" data-v="sessions"><b>${SESSIONS.length}</b><span>Phiên đang đăng nhập, trên ${SESSIONS.length} máy</span></button>
+    <button class="${m === 'machines' ? 'on' : ''}" data-act="accessmode" data-v="machines"><b>5</b><span>Máy đã truy cập hôm nay</span></button>
+    <button class="${m === 'logins' ? 'on' : ''}" data-act="accessmode" data-v="logins"><b>1</b><span>Lần đăng nhập sai hôm nay</span></button>
+    <button class="bad" data-act="accessmode" data-v="machines"><b>1</b><span>Máy lạ, lần đầu thấy hôm nay</span></button></div>`;
+  const seg = `<div class="toolbar"><span class="seg" role="group" aria-label="Cách xem">
+    <button class="${m === 'sessions' ? 'on' : ''}" data-act="accessmode" data-v="sessions">Đang đăng nhập</button><button class="${m === 'machines' ? 'on' : ''}" data-act="accessmode" data-v="machines">Máy đã truy cập</button><button class="${m === 'logins' ? 'on' : ''}" data-act="accessmode" data-v="logins">Lịch sử đăng nhập</button></span>
+    <span class="spacer"></span>${m === 'logins' ? '<button class="btn" data-act="toast" data-v="Bản thật tải file Excel lịch sử đăng nhập theo bộ lọc.">Xuất Excel</button>' : ''}</div>`;
+  let table = '';
+  if (m === 'sessions') {
+    table = `<div class="tablewrap"><table><thead><tr><th>Người dùng</th><th>Máy</th><th>Trình duyệt</th><th>Đăng nhập lúc</th><th>Hoạt động gần nhất</th><th></th></tr></thead>
+      <tbody>${SESSIONS.map((s, i) => `<tr><td>${esc(s[0])}<div class="muted small mono">${s[1]}</div></td><td>${machineName(MACHINES.find((x) => x[2] === s[3])?.[0], s[2], s[3])}${s[3] === '192.168.1.57' ? ' <span class="st bad">Máy lạ</span>' : ''}</td><td>${s[4]}</td><td class="nowrap">${s[5]}</td><td class="nowrap">${s[6]}</td><td class="num">${canKick && i > 0 ? `<button class="btn small" data-act="kick" data-v="${esc(s[0])}">Đăng xuất máy này</button>` : i === 0 ? '<span class="muted small">Máy bạn đang dùng</span>' : ''}</td></tr>`).join('')}</tbody></table></div>
+      <div class="foot"><span>Một tài khoản đăng nhập được trên nhiều máy cùng lúc. Mỗi phiên tự hết hạn sau 7 ngày.</span></div>`;
+  } else if (m === 'machines') {
+    table = `<div class="tablewrap"><table><thead><tr><th>Máy</th><th>Người dùng gần nhất</th><th>Thấy lần đầu</th><th>Truy cập gần nhất</th><th class="num">Lượt hôm nay</th><th></th></tr></thead>
+      <tbody>${MACHINES.map((x, i) => { const blocked = S.blocked.includes(x[2]); return `<tr><td>${machineName(x[0], x[1], x[2])}${x[7] ? ' <span class="st bad">Máy lạ</span>' : ''}${blocked ? ' <span class="st bad">Đã chặn</span>' : ''}</td><td>${esc(x[3])}</td><td class="nowrap">${x[4]}</td><td class="nowrap">${x[5]}</td><td class="num">${nf(x[6])}</td><td class="num nowrap">${canKick ? `<button class="btn small" data-act="toast" data-v="Bản thật mở ô đặt tên cho máy ${x[2]}, ví dụ “Máy của Lan”.">${x[0] ? 'Đổi tên' : 'Đặt tên máy'}</button> ${i === 0 ? '' : `<button class="btn small ${blocked ? '' : 'danger'}" data-act="block" data-v="${x[2]}">${blocked ? 'Bỏ chặn' : 'Chặn máy'}</button>`}` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="foot"><span>Tên máy lấy tự động từ mạng nội bộ khi tra được, không tra được thì hiện địa chỉ IP. Tính cả máy xem không đăng nhập. Máy lạ là máy lần đầu truy cập trong 24 giờ qua. Máy bị chặn không mở được hệ thống, kể cả xem không đăng nhập; không chặn được máy bạn đang dùng.</span></div>`;
+  } else {
+    table = `<div class="tablewrap"><table><thead><tr><th>Thời gian</th><th>Tài khoản</th><th>Kết quả</th><th>Máy</th><th>Trình duyệt</th></tr></thead>
+      <tbody>${LOGINS.map((l) => `<tr><td class="nowrap">${l[0]}</td><td class="mono">${l[1]}</td><td><span class="st ${LOGIN_RESULT[l[2]][0]}">${LOGIN_RESULT[l[2]][1]}</span></td><td>${machineName(MACHINES.find((x) => x[2] === l[4])?.[0], l[3], l[4])}</td><td>${l[5]}</td></tr>`).join('')}</tbody></table></div>
+      <div class="foot"><span>Sai mật khẩu 10 lần liên tiếp thì tài khoản tạm khóa 5 phút. Lịch sử đăng nhập được giữ mãi.</span><span><button class="btn small" disabled>Trang trước</button> <button class="btn small" data-act="toast" data-v="Bản thật tải 50 dòng tiếp theo từ máy chủ.">Trang sau</button></span></div>`;
+  }
+  return strip + seg + table;
+}
+
+const stName = { active: ['ok', 'Đang dùng'], locked: ['warn', 'Bị khóa'], deleted: ['off', 'Đã xóa'] };
+const extraOf = (a) => a.perms.filter((k) => !TEMPLATE[a.role].includes(k));
+const missingOf = (a) => TEMPLATE[a.role].filter((k) => !a.perms.includes(k));
+const permLabel = (k) => PERMS.find((p) => p[0] === k)[2];
+function accountsView() {
+  const f = S.acc; const q = f.q.trim().toLowerCase();
+  const count = (st) => accounts.filter((a) => a.status === st).length;
+  const rows = accounts.filter((a) => a.status === f.status && (!f.role || a.role === f.role) && (!q || (a.u + ' ' + a.name + ' ' + a.member).toLowerCase().includes(q)));
+  const strip = `<div class="strip">
+    <button class="${f.status === 'active' ? 'on' : ''}" data-act="accstatus" data-v="active"><b>${count('active')}</b><span>Đang dùng</span></button>
+    <button class="${f.status === 'locked' ? 'on' : ''}" data-act="accstatus" data-v="locked"><b>${count('locked')}</b><span>Bị khóa</span></button>
+    <button class="${f.status === 'deleted' ? 'on' : ''}" data-act="accstatus" data-v="deleted"><b>${count('deleted')}</b><span>Đã xóa, khôi phục được</span></button>
+    <div><b>${accounts.filter((a) => a.status === 'active' && a.perms.includes('accountManage')).length}</b><span>Người có quyền quản lý tài khoản</span></div>
+    <button data-act="newacc"><b>2</b><span>Nhân viên chưa có tài khoản, bấm để tạo</span></button></div>`;
+  const toolbar = `<div class="toolbar">
+    <input type="search" data-in="acc.q" value="${esc(f.q)}" placeholder="Tìm tên đăng nhập, họ tên…" aria-label="Tìm tài khoản">
+    <select data-in="acc.role" aria-label="Vai trò"><option value="">Mọi vai trò</option>${Object.entries(ROLE_NAME).map(([k, v]) => `<option value="${k}" ${f.role === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    <span class="seg" role="group" aria-label="Cách xem"><button class="${f.mode === 'account' ? 'on' : ''}" data-act="accmode" data-v="account">Theo tài khoản</button><button class="${f.mode === 'perm' ? 'on' : ''}" data-act="accmode" data-v="perm">Theo quyền</button></span>
+    <span class="spacer"></span><button class="btn primary" data-act="newacc">Thêm tài khoản</button></div>`;
+  if (f.mode === 'perm') {
+    const act = accounts.filter((a) => a.status === 'active');
+    return strip + toolbar + `<div class="tablewrap"><table><colgroup><col style="width:120px"><col style="width:300px"><col><col style="width:90px"></colgroup>
+      <thead><tr><th>Nhóm</th><th>Quyền</th><th>Ai đang có quyền này</th><th class="num">Số người</th></tr></thead>
+      <tbody>${PERMS.map((p) => { const has = act.filter((a) => a.perms.includes(p[0])); return `<tr><td class="muted">${p[1]}</td><td><b style="font-weight:500">${p[2]}</b><div class="muted small">${p[3]}</div></td><td>${has.map((a) => `<button class="who" data-act="accrow" data-v="${a.u}">${esc(a.name)}</button>`).join('') || '<span class="muted">Chưa ai có</span>'}</td><td class="num">${has.length}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="foot"><span>Chỉ tính tài khoản đang dùng. Bấm vào tên để mở tài khoản đó.</span></div>`;
+  }
+  return strip + toolbar + `<div class="tablewrap"><table><colgroup><col style="width:130px"><col style="width:170px"><col style="width:130px"><col style="width:200px"><col><col style="width:160px"><col style="width:110px"></colgroup>
+    <thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Nhân viên KPI</th><th>Quyền</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th></tr></thead>
+    <tbody>${rows.map((a) => { const ex = extraOf(a).length; const mi = missingOf(a).length; return `<tr class="row" data-act="accrow" data-v="${a.u}"><td class="mono">${a.u}</td><td class="clip">${esc(a.name)}</td><td>${ROLE_NAME[a.role]}</td><td class="clip">${a.member ? esc(a.member) : a.role === 'admin' ? '<span class="muted">Không cần</span>' : '<span class="st warn">Chưa gắn</span>'}</td><td>${a.perms.length}/${ALL.length} quyền${ex || mi ? ` <span class="st info">${ex ? 'thêm ' + ex : ''}${ex && mi ? ', ' : ''}${mi ? 'bớt ' + mi : ''} so với vai trò</span>` : ''}</td><td class="nowrap">${a.last}</td><td><span class="st ${stName[a.status][0]}">${stName[a.status][1]}</span></td></tr>`; }).join('') || '<tr><td colspan="7" class="muted" style="text-align:center;padding:28px">Không có tài khoản nào khớp.</td></tr>'}</tbody></table></div>
+    <div class="foot"><span>Bấm vào một dòng để xem quyền, hoạt động và các thao tác với tài khoản đó.</span></div>`;
+}
+
+function backupView() {
+  const bad = S.scenario === 'bad';
+  return `
+  ${S.restored ? `<div class="headline" style="border-color:var(--warn);background:var(--warn-soft)">${IC.warn}<span><b>Đã khôi phục dữ liệu về bản ${S.restored} lúc ${NOW}.</b> Dữ liệu trước khi khôi phục vẫn được giữ.</span><span class="muted"></span><button class="btn small" data-act="undorestore">Hoàn tác khôi phục</button></div>` : ''}
+  <div class="headline ${bad ? 'bad' : 'ok'}">${bad ? IC.warn : IC.ok}<span>${bad ? '<b>2 ngày chưa sao lưu được.</b> Lần chạy 03:00 hôm nay lỗi: thư mục D:\\KPI\\saoluu không ghi được. Kiểm tra ổ đĩa rồi bấm Sao lưu ngay.' : '<b>Dữ liệu đã được sao lưu lúc 03:00 hôm nay.</b> Lần kế tiếp: 03:00 15/12/2026.'}</span></div>
+  <div class="toolbar">
+    <label>Tự động mỗi ngày lúc <select aria-label="Giờ sao lưu"><option>03:00</option><option>12:00</option><option>22:00</option></select></label>
+    <label>Giữ lại <select aria-label="Số bản giữ lại"><option>14 bản</option><option>30 bản</option><option>60 bản</option></select></label>
+    <span class="muted">Lưu tại <span class="mono">D:\\KPI\\saoluu</span></span><button class="linkbtn" data-act="toast" data-v="Bản thật mở hộp thoại đổi thư mục lưu, có kiểm tra thư mục ghi được.">Đổi thư mục</button>
+    <span class="spacer"></span><button class="btn" data-act="toast" data-v="Bản thật cho chọn file sao lưu đã tải về, kiểm tra file đúng của hệ thống rồi mở cùng hộp thoại khôi phục.">Khôi phục từ file</button><button class="btn primary" data-act="backupnow">Sao lưu ngay</button></div>
+  <div class="tablewrap"><table><thead><tr><th>Thời gian</th><th>Kiểu</th><th>Người chạy</th><th class="num">Dung lượng</th><th class="num">Số dòng</th><th>Kết quả</th><th></th></tr></thead>
+    <tbody>${S.restored ? `<tr><td class="nowrap">${NOW}</td><td>Trước khi khôi phục</td><td>Quản trị viên</td><td class="num">4,3 MB</td><td class="num">36.598</td><td><span class="st ok">Xong</span></td><td class="num"><button class="btn small" data-act="undorestore">Hoàn tác khôi phục</button></td></tr>` : ''}
+    ${bad ? '<tr><td class="nowrap">03:00 14/12/2026</td><td>Tự động</td><td>Hệ thống</td><td class="num muted">Không có</td><td class="num muted">Không có</td><td><span class="st bad">Lỗi</span> Thư mục không ghi được</td><td></td></tr>' : ''}
+    ${BACKUPS.slice(bad ? 2 : 0).map((b, i) => `<tr><td class="nowrap">${b[0]}</td><td>${b[1]}</td><td>${esc(b[2])}</td><td class="num">${b[3]}</td><td class="num">${b[4]}</td><td><span class="st ok">Xong</span></td><td class="num"><button class="btn small" data-act="toast" data-v="Bản thật tải file sao lưu về máy bạn.">Tải về</button> <button class="btn small" data-act="restore" data-v="${i}">Khôi phục…</button></td></tr>`).join('')}</tbody></table></div>
+  <div class="foot"><span>Mỗi bản sao lưu chứa toàn bộ dữ liệu: tờ khai, gán MST, tổ đội, quy tắc, phiếu điểm, tài khoản, nhật ký.</span></div>`;
+}
+
+function body() {
+  if (S.page.startsWith('other:')) return `<div class="placeholder">Trang “${esc(S.page.slice(6))}” không thuộc bản xem trước này.<br>Bấm ${S.plan === 'A' ? '“Quản trị”' : '“Hệ thống” hoặc “Tài khoản”'} ở thanh bên trái${allowed().length ? '' : ' (vai đang chọn không có mục này)'}, hoặc thử chuông và ô tìm kiếm ở góc trên.</div>`;
+  const views = pageViews();
+  if (!views.includes(S.view)) S.view = views[0];
+  const tabs = views.length > 1 ? `<div class="tabs" role="tablist">${views.map((v) => `<button class="tab ${S.view === v ? 'on' : ''}" role="tab" aria-selected="${S.view === v}" data-act="view" data-v="${v}">${VIEW_NAME[v]}${v === 'status' && S.scenario === 'bad' ? '<small>2</small>' : ''}</button>`).join('')}</div>` : '<div style="height:6px"></div>';
+  return tabs + ({ status: statusView, log: logView, access: accessView, accounts: accountsView, backup: backupView }[S.view] || (() => ''))();
+}
+
+function render() {
+  document.body.classList.toggle('dark', $('#theme').value === 'dark');
+  if (S.loggedOut) { $('#root').innerHTML = loginScreen(); layer(); return; }
+  const a = allowed();
+  if (!S.page.startsWith('other:')) {
+    const ok = (S.plan === 'A' && S.page === 'admin') || (S.plan === 'B' && (S.page === 'system' || (S.page === 'accounts' && a.includes('accounts'))));
+    if (!a.length) S.page = 'other:Báo cáo KPI'; else if (!ok) S.page = S.plan === 'A' ? 'admin' : S.view === 'accounts' && a.includes('accounts') ? 'accounts' : 'system';
+  }
+  const title = S.page === 'admin' ? 'Quản trị' : S.page === 'system' ? 'Hệ thống' : S.page === 'accounts' ? 'Tài khoản' : S.page.slice(6);
+  const bell = bellItems();
+  $('#root').innerHTML = `<div class="app"><nav class="nav" aria-label="Điều hướng chính">${rail()}</nav><div class="main">
+    ${S.viewAs ? `<div class="headline" style="margin:10px 0 0;border-color:var(--info);background:var(--info-soft)">${IC.user}<span><b>Đang xem thử với quyền của ${esc(S.viewAs)}.</b> Bạn thấy đúng những gì tài khoản này thấy. Chỉ xem, không lưu được gì.</span><span class="muted"></span><button class="btn small" data-act="stopviewas">Thoát xem thử</button></div>` : ''}
+    <div class="top"><h1>${esc(title)}</h1><div class="right">
+      <button class="searchbtn" data-act="palette">${IC.search}<span>Tìm tờ khai, doanh nghiệp, nhân viên…</span><kbd>Ctrl K</kbd></button>
+      ${S.role === 'guest' ? '<span class="muted small">Đang xem ở chế độ chỉ đọc</span><button class="btn primary" data-act="logout">Đăng nhập</button>' : `<button class="bell" data-act="bell" aria-label="Việc cần bạn xử lý, ${bell.length} mục">${IC.bell}${bell.length ? `<i>${bell.length}</i>` : ''}</button><button class="btn" data-act="menu">${esc(who())}</button>`}
+      <span id="pop"></span></div></div>
+    <div id="body">${body()}</div></div></div>`;
+  layer(); popover();
+}
+
+function popover() {
+  const host = $('#pop'); if (!host) return;
+  if (S.pop === 'bell') {
+    const items = bellItems();
+    host.innerHTML = `<div class="pop" role="dialog" aria-label="Việc cần bạn xử lý"><header>Việc cần bạn xử lý</header>${items.map((it) => `<div class="item"><p>${esc(it[0])}</p><button class="btn small" data-act="goto" data-v="${esc(it[2])}">${esc(it[1])}</button></div>`).join('') || '<div class="item"><p class="muted">Không có việc nào đang chờ bạn.</p></div>'}
+      <footer>${allowed().includes('status') ? '<button class="linkbtn" data-act="view" data-v="status">Xem tình trạng hệ thống</button>' : '<span class="muted small">Chuông chỉ hiện việc thuộc quyền của bạn.</span>'}</footer></div>`;
+  } else if (S.pop === 'menu') {
+    host.innerHTML = `<div class="menu"><div class="muted small" style="padding:6px 10px">${esc(who())}, ${S.role === 'admin' ? 'Quản trị viên' : S.role === 'manager' ? 'Quản lý' : 'Nhân viên'}</div><button data-act="changepw">Đổi mật khẩu</button><button data-act="logout">Đăng xuất</button></div>`;
+  } else host.innerHTML = '';
+}
+
+function loginScreen() {
+  return `<div class="loginpage"><form class="logincard" id="loginform" autocomplete="on"><div class="logo">GL</div><h2>Đăng nhập hệ thống KPI</h2>
+    <p class="muted small" style="margin:4px 0 0">Golden Logistics. Chưa có tài khoản thì báo quản trị viên cấp.</p>
+    <div class="field"><label for="lu">Tên đăng nhập</label><input id="lu" name="username" autocomplete="username" placeholder="Ví dụ: lan.dt…" autofocus></div>
+    <div class="field"><label for="lp">Mật khẩu</label><div class="rowin"><input id="lp" name="password" type="password" autocomplete="current-password"><button type="button" class="btn" data-act="showpw">Hiện</button></div></div>
+    <div id="loginerr"></div>
+    <div class="actions" style="justify-content:stretch"><button class="btn primary" style="flex:1;justify-content:center" type="submit">Đăng nhập</button></div>
+    <p class="small" style="text-align:center"><button type="button" class="linkbtn" data-act="guestin">Xem không cần đăng nhập</button></p></form></div>`;
+}
+
+function layer() {
+  const o = S.open; let html = '';
+  if (o && o.t === 'log') {
+    const l = LOG[o.i];
+    html = `<aside class="panel" role="dialog" aria-label="Chi tiết nhật ký"><header><h2>${esc(l[2])}</h2><button class="iconbtn" data-act="close" aria-label="Đóng">×</button></header><div class="body">
+      <h3>Việc đã làm</h3><p style="margin:0">${esc(l[3])}</p>
+      <dl class="facts" style="margin-top:12px"><dt>Thời gian</dt><dd>${l[0]}</dd><dt>Người thực hiện</dt><dd>${esc(l[1])}</dd><dt>Đối tượng</dt><dd>${l[4] ? esc(l[4]) : 'Không có'}</dd></dl>
+      <h3>Chi tiết thay đổi</h3><div class="tablewrap"><table><thead><tr><th>Mục</th><th>Trước</th><th>Sau</th></tr></thead><tbody>${l[5].filter(factVisible).map((d) => `<tr><td>${esc(d[0])}</td><td class="muted">${esc(d[1]) || 'Không có'}</td><td>${esc(d[2])}</td></tr>`).join('')}</tbody></table></div></div>
+      <footer>${l[4] ? `<button class="btn primary" data-act="goto" data-v="${esc(l[4])}">Mở ${esc(l[4].split(' ').slice(0, 2).join(' ').toLowerCase())}</button>` : ''}<button class="btn" data-act="logsame" data-v="${esc(l[1])}">Xem mọi việc của ${esc(l[1])}</button></footer></aside>`;
+  } else if (o && o.t === 'acc') {
+    const a = accounts.find((x) => x.u === o.u); const mine = LOG.filter((l) => l[1] === a.name || l[1] === a.u || l[4].endsWith(a.u)).slice(0, 4);
+    const groups = [...new Set(PERMS.map((p) => p[1]))];
+    html = `<aside class="panel" role="dialog" aria-label="Chi tiết tài khoản"><header><div><h2>${esc(a.name)}</h2><span class="muted small mono">${a.u}</span></div><button class="iconbtn" data-act="close" aria-label="Đóng">×</button></header><div class="body">
+      <dl class="facts" style="margin-top:12px"><dt>Trạng thái</dt><dd><span class="st ${stName[a.status][0]}">${stName[a.status][1]}</span></dd><dt>Đăng nhập gần nhất</dt><dd>${a.last}</dd>
+        <dt>Vai trò</dt><dd><select data-act-change="accrole" aria-label="Vai trò">${Object.entries(ROLE_NAME).map(([k, v]) => `<option value="${k}" ${a.role === k ? 'selected' : ''}>${v}</option>`).join('')}</select></dd>
+        <dt>Nhân viên KPI</dt><dd>${a.member ? esc(a.member) : '<span class="st warn">Chưa gắn</span>'} <button class="linkbtn" data-act="toast" data-v="Bản thật mở ô chọn nhân viên từ danh sách Tổ đội.">Đổi</button></dd></dl>
+      <h3>Quyền <span class="muted" style="font-weight:400">(${a.perms.length}/${ALL.length})</span> <button class="linkbtn small" data-act="accreset" style="float:right">Đặt lại theo vai trò ${ROLE_NAME[a.role]}</button></h3>
+      ${groups.map((g) => `<div class="muted small" style="margin-top:8px">${g}</div>` + PERMS.filter((p) => p[1] === g).map((p) => { const on = a.perms.includes(p[0]); const base = TEMPLATE[a.role].includes(p[0]); return `<label class="perm"><input type="checkbox" data-act-change="accperm" data-v="${p[0]}" ${on ? 'checked' : ''}><span>${p[2]}<small>${p[3]}</small></span>${on !== base ? `<span class="st info diff">${on ? 'Thêm' : 'Bớt'} so với vai trò</span>` : ''}</label>`; }).join('')).join('')}
+      <h3>Đang đăng nhập trên</h3>${SESSIONS.filter((s) => s[1] === a.u).map((s) => `<div class="small" style="padding:5px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(s[2] || s[3])}, ${s[4]}<span class="muted"> từ ${s[5]}</span></span><button class="btn small" data-act="kick" data-v="${esc(a.name)}">Đăng xuất máy này</button></div>`).join('') || '<p class="muted small" style="margin:0">Không đăng nhập ở máy nào.</p>'}
+      <h3>Hoạt động gần đây</h3>${mine.map((l) => `<div class="small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span class="muted">${l[0]}</span> ${esc(l[3])}</div>`).join('') || '<p class="muted small" style="margin:0">Chưa có hoạt động nào.</p>'}
+      <p style="margin:8px 0 0"><button class="linkbtn" data-act="logsame" data-v="${esc(a.name)}">Xem tất cả trong Nhật ký</button></p></div>
+      <footer>${a.status === 'deleted' ? '<button class="btn primary" data-act="accset" data-v="active">Khôi phục tài khoản</button>' : `${a.status === 'active' && a.u !== 'admin' ? '<button class="btn" data-act="viewas">Xem thử với quyền này</button>' : ''}<button class="btn" data-act="resetpw">Đặt lại mật khẩu</button><button class="btn" data-act="accset" data-v="${a.status === 'locked' ? 'active' : 'locked'}">${a.status === 'locked' ? 'Mở khóa' : 'Khóa tài khoản'}</button><span class="spacer"></span><button class="btn danger" data-act="accset" data-v="deleted">Xóa</button>`}</footer></aside>`;
+  } else if (o && o.t === 'resetpw') {
+    html = `<div class="overlay"><div class="dialog" role="dialog" aria-label="Đặt lại mật khẩu"><h2>Đặt lại mật khẩu cho ${o.u}</h2><p>Gửi mật khẩu tạm này cho người dùng. Họ phải đổi mật khẩu ngay lần đăng nhập đầu tiên. Mật khẩu chỉ hiện một lần.</p>
+      <div class="field"><label>Mật khẩu tạm</label><div class="rowin"><input class="mono" readonly value="Kpi-7q4m-Xr92"><button class="btn" data-act="toast" data-v="Đã chép mật khẩu tạm.">Chép</button></div></div>
+      <div class="warnbox">Tài khoản sẽ bị đăng xuất khỏi mọi máy đang dùng.</div>
+      <div class="actions"><button class="btn" data-act="back" data-v="${o.u}">Hủy</button><button class="btn primary" data-act="doreset" data-v="${o.u}">Đặt lại mật khẩu</button></div></div></div>`;
+  } else if (o && o.t === 'newacc') {
+    html = `<div class="overlay"><div class="dialog" role="dialog" aria-label="Thêm tài khoản"><h2>Thêm tài khoản</h2>
+      <div class="field"><label for="nu">Tên đăng nhập</label><input id="nu" placeholder="Ví dụ: huong.nt…"></div>
+      <div class="field"><label for="nm">Nhân viên KPI</label><select id="nm"><option value="">Không gắn (tài khoản quản trị, kế toán…)</option><option>Ngô Thùy Hương, Tổ 3</option><option>Trần Văn Minh, Tổ 1</option></select><p>Chọn nhân viên thì họ tên tự điền và báo cáo của người này gắn với tài khoản.</p></div>
+      <div class="field"><label for="nr">Vai trò</label><select id="nr" data-act-change="newrole">${Object.entries(ROLE_NAME).reverse().map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><p id="nrhint">Vai trò Nhân viên có sẵn 2/${ALL.length} quyền: Gửi phiếu điểm, Xuất báo cáo. Thêm bớt quyền sau khi tạo.</p></div>
+      <div class="field"><label>Mật khẩu tạm</label><div class="rowin"><input class="mono" readonly value="Kpi-3h8w-Tm51"><button class="btn" data-act="toast" data-v="Đã tạo mật khẩu tạm khác.">Tạo mật khẩu khác</button></div><p>Người dùng phải đổi mật khẩu ngay lần đăng nhập đầu tiên.</p></div>
+      <div class="actions"><button class="btn" data-act="close">Hủy</button><button class="btn primary" data-act="createacc">Tạo tài khoản</button></div></div></div>`;
+  } else if (o && o.t === 'restore') {
+    const b = BACKUPS[o.i];
+    html = `<div class="overlay"><div class="dialog" style="width:560px" role="dialog" aria-label="Khôi phục dữ liệu"><h2>Khôi phục dữ liệu về ${b[0]}?</h2>
+      <div class="error">Mọi thay đổi sau ${b[0]} sẽ mất. So sánh bên dưới cho biết chính xác mất gì.</div>
+      <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Dữ liệu</th><th class="num">Hiện tại</th><th class="num">Sau khôi phục</th><th class="num">Chênh</th></tr></thead><tbody>
+        <tr><td>Tờ khai</td><td class="num">1.237</td><td class="num">1.079</td><td class="num"><span class="st bad">bớt 158</span></td></tr>
+        <tr><td>Phiếu điểm</td><td class="num">278</td><td class="num">276</td><td class="num"><span class="st bad">bớt 2</span></td></tr>
+        <tr><td>MST đã gán</td><td class="num">184</td><td class="num">183</td><td class="num"><span class="st bad">bớt 1</span></td></tr>
+        <tr><td>Tài khoản</td><td class="num">6</td><td class="num">5</td><td class="num"><span class="st bad">bớt 1</span></td></tr>
+        <tr><td>Tổ đội, quy tắc KPI</td><td class="num" colspan="3"><span class="muted">Giống nhau</span></td></tr></tbody></table></div>
+      <p><b style="color:var(--text)">Ba lớp an toàn:</b> hệ thống tự sao lưu dữ liệu hiện tại trước khi khôi phục; nếu khôi phục lỗi giữa chừng thì dữ liệu giữ nguyên như chưa làm gì; sau khi xong có nút “Hoàn tác khôi phục” để quay lại đúng như bây giờ.</p>
+      <p>Trong lúc khôi phục (dưới 1 phút) mọi người chỉ xem được, không lưu được. Nhật ký truy cập và lịch sử đăng nhập không bị khôi phục đè.</p>
+      <div class="field"><label for="rc">Gõ KHOI PHUC để xác nhận</label><input id="rc" data-in="restore" autocomplete="off"></div>
+      <div class="field"><label for="rpw">Mật khẩu của bạn</label><input id="rpw" type="password" autocomplete="current-password"></div>
+      <div class="actions"><button class="btn" data-act="close">Hủy</button><button class="btn danger" id="rgo" data-act="dorestore" data-v="${esc(b[0])}" disabled>Khôi phục dữ liệu</button></div></div></div>`;
+  } else if (o && o.t === 'changepw') {
+    html = `<div class="overlay"><form class="dialog" role="dialog" aria-label="Đổi mật khẩu" id="pwform"><h2>Đổi mật khẩu</h2>
+      <div class="field"><label for="p1">Mật khẩu hiện tại</label><input id="p1" type="password" autocomplete="current-password"></div>
+      <div class="field"><label for="p2">Mật khẩu mới</label><input id="p2" type="password" autocomplete="new-password"><p>Ít nhất 8 ký tự, khác mật khẩu hiện tại.</p></div>
+      <div class="field"><label for="p3">Nhập lại mật khẩu mới</label><input id="p3" type="password" autocomplete="new-password"></div>
+      <div class="actions"><button type="button" class="btn" data-act="close">Hủy</button><button class="btn primary" type="submit">Đổi mật khẩu</button></div></form></div>`;
+  } else if (o && o.t === 'palette') {
+    html = `<div class="overlay topped" data-act="close"><div class="palette" role="dialog" aria-label="Tìm kiếm" data-stop="1"><input id="pq" value="${esc(S.pq)}" placeholder="Gõ số tờ khai, MST, tên doanh nghiệp, tên nhân viên, tên trang…" autocomplete="off"><div class="list" id="plist"></div><footer>Enter để mở, Esc để đóng. Kết quả lấy từ dữ liệu thật của hệ thống, theo quyền của bạn.</footer></div></div>`;
+  }
+  $('#layer').innerHTML = html;
+  if (o && o.t === 'palette') { paletteList(); const i = $('#pq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+function paletteList() {
+  const q = S.pq.trim().toLowerCase();
+  let items = SEARCH.filter((s) => (q ? (s[1] + ' ' + s[2]).toLowerCase().includes(q) : s[0] === 'Đi tới' || s[0] === 'Thao tác'));
+  if (S.role !== 'admin') items = items.filter((s) => !s[1].includes('Tài khoản') && !s[1].includes('Truy cập'));
+  if (!allowed().length) items = items.filter((s) => !s[1].startsWith('Quản trị'));
+  let last = ''; let first = true;
+  $('#plist').innerHTML = items.map((s) => { const head = s[0] !== last ? `<div class="grp">${s[0]}</div>` : ''; last = s[0]; const cls = first ? 'on' : ''; first = false; return `${head}<button class="${cls}" data-act="pick" data-v="${esc(s[1])}"><span class="${s[0] === 'Tờ khai' ? 'mono' : ''}">${esc(s[1])}</span><span class="muted small">${esc(s[2])}</span><span class="hint">${s[3]}</span></button>`; }).join('') || `<div class="grp">Không tìm thấy “${esc(S.pq)}”. Thử gõ số tờ khai đủ 11 hoặc 12 chữ số, hoặc MST.</div>`;
+}
+
+const ACT = {
+  page: (v) => { S.page = v; if (v === 'accounts') S.view = 'accounts'; else if (v === 'system' && S.view === 'accounts') S.view = 'status'; S.pop = null; render(); },
+  view: (v) => { if (!allowed().includes(v)) return; S.view = v; S.open = null; S.pop = null; if (S.plan === 'B') S.page = v === 'accounts' ? 'accounts' : 'system'; else S.page = 'admin'; render(); window.scrollTo(0, 0); },
+  goto: (v) => go(v), toast: (v) => toast(v), reload: () => toast('Đã tải lại. Bản thật chỉ gọi máy chủ 1 lần cho cả mục này.'),
+  scroll: (v) => document.getElementById(v)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+  logrow: (v) => { S.open = { t: 'log', i: Number(v) }; layer(); },
+  logclear: () => { S.log = { q: '', area: '', who: '', range: '7' }; render(); },
+  logsame: (v) => { S.log = { q: '', area: '', who: LOG.some((l) => l[1] === v) ? v : '', range: '7' }; S.open = null; ACT.view('log'); },
+  accstatus: (v) => { S.acc.status = v; render(); }, accmode: (v) => { S.acc.mode = v; render(); },
+  accrow: (v) => { S.open = { t: 'acc', u: v }; layer(); },
+  accreset: () => { const a = accounts.find((x) => x.u === S.open.u); a.perms = [...TEMPLATE[a.role]]; render(); toast(`Đã đặt quyền của ${a.u} về đúng vai trò ${ROLE_NAME[a.role]}.`); },
+  accset: (v) => { const a = accounts.find((x) => x.u === S.open.u); if (v === 'deleted' && a.u === 'admin') return toast('Không xóa được tài khoản quản trị cuối cùng.'); a.status = v; S.open = null; render(); toast(v === 'locked' ? `Đã khóa ${a.u}. Tài khoản bị đăng xuất khỏi mọi máy.` : v === 'deleted' ? `Đã xóa ${a.u}. Khôi phục được trong mục “Đã xóa”.` : `Đã mở lại ${a.u}.`); },
+  resetpw: () => { S.open = { t: 'resetpw', u: S.open.u }; layer(); }, back: (v) => { S.open = { t: 'acc', u: v }; layer(); },
+  doreset: (v) => { S.open = { t: 'acc', u: v }; layer(); toast(`Đã đặt lại mật khẩu cho ${v}.`); },
+  newacc: () => { S.open = { t: 'newacc' }; layer(); $('#nu').focus(); },
+  createacc: () => { const u = $('#nu').value.trim(); if (!u) return $('#nu').focus(); const role = $('#nr').value; accounts.push({ u, name: $('#nm').value.split(',')[0] || u, role, member: $('#nm').value, perms: [...TEMPLATE[role]], last: 'Chưa đăng nhập', status: 'active' }); S.acc.status = 'active'; S.open = null; render(); toast(`Đã tạo tài khoản ${u}.`); },
+  backupnow: () => toast('Đang sao lưu… Bản thật hiện tiến độ và thêm một dòng vào bảng khi xong.'),
+  restore: (v) => { S.open = { t: 'restore', i: Number(v) }; layer(); $('#rc').focus(); }, dorestore: (v) => { if (!$('#rpw').value) return $('#rpw').focus(); S.restored = v; S.open = null; render(); toast('Đã khôi phục (ví dụ). Bấm “Hoàn tác khôi phục” để quay lại như cũ.'); },
+  undorestore: () => { S.restored = null; render(); toast('Đã hoàn tác: dữ liệu trở lại đúng như trước khi khôi phục.'); },
+  accessmode: (v) => { S.accessMode = v; render(); },
+  kick: (v) => toast(`Đã đăng xuất ${v} khỏi máy đó. Việc này được ghi vào Nhật ký.`),
+  block: (v) => { const on = S.blocked.includes(v); S.blocked = on ? S.blocked.filter((x) => x !== v) : [...S.blocked, v]; render(); toast(on ? `Đã bỏ chặn máy ${v}.` : `Đã chặn máy ${v}. Máy này sẽ thấy câu “Máy này đã bị chặn truy cập hệ thống KPI. Liên hệ quản trị viên.”`); },
+  viewas: () => { const a = accounts.find((x) => x.u === S.open.u); S.viewAs = a.name; S.role = a.role === 'admin' ? 'admin' : a.role === 'manager' ? 'manager' : 'staff'; $('#role').value = S.role; S.open = null; S.page = allowed().length ? 'admin' : 'other:Báo cáo KPI'; render(); },
+  stopviewas: () => { S.viewAs = null; S.role = 'admin'; $('#role').value = 'admin'; S.page = 'admin'; S.view = 'accounts'; render(); toast('Đã thoát xem thử, trở lại tài khoản của bạn.'); },
+  bell: () => { S.pop = S.pop === 'bell' ? null : 'bell'; popover(); }, menu: () => { S.pop = S.pop === 'menu' ? null : 'menu'; popover(); },
+  changepw: () => { S.pop = null; S.open = { t: 'changepw' }; popover(); layer(); $('#p1').focus(); },
+  logout: () => { S.loggedOut = true; S.pop = null; S.open = null; render(); $('#lu')?.focus(); },
+  guestin: () => { S.loggedOut = false; $('#role').value = 'guest'; S.role = 'guest'; render(); },
+  showpw: (v, el) => { const i = $('#lp'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.textContent = show ? 'Ẩn' : 'Hiện'; },
+  palette: () => { S.pq = ''; S.pop = null; S.open = { t: 'palette' }; popover(); layer(); },
+  pick: (v) => { S.open = null; layer(); if (v.startsWith('Quản trị: ')) { const key = Object.keys(VIEW_NAME).find((k) => VIEW_NAME[k] === v.slice(10)); return ACT.view(key); } go(v); },
+  close: () => { S.open = null; layer(); },
+};
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) { if (S.pop && !e.target.closest('.pop,.menu')) { S.pop = null; popover(); } return; }
+  if (el.dataset.act === 'close' && el.classList.contains('overlay') && e.target.closest('[data-stop]')) return;
+  if (el.tagName === 'BUTTON' && el.closest('tr.row') && el.dataset.act !== 'logrow' && el.dataset.act !== 'accrow') e.stopPropagation();
+  const fn = ACT[el.dataset.act]; if (fn) fn(el.dataset.v, el);
+});
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.id === 'pq') { S.pq = el.value; paletteList(); return; }
+  if (el.dataset.in === 'restore') { $('#rgo').disabled = el.value.trim().toUpperCase() !== 'KHOI PHUC'; return; }
+  const key = el.dataset.in; if (!key) return;
+  const [a, b] = key.split('.'); S[a][b] = el.value;
+  if (el.type === 'search') { $('#body').innerHTML = body(); const again = $(`[data-in="${key}"]`); again.focus(); again.setSelectionRange(again.value.length, again.value.length); } else render();
+});
+document.addEventListener('change', (e) => {
+  const el = e.target; const act = el.dataset.actChange; if (!act) return;
+  if (act === 'accperm') { const a = accounts.find((x) => x.u === S.open.u); a.perms = el.checked ? [...a.perms, el.dataset.v] : a.perms.filter((k) => k !== el.dataset.v); a.perms = ALL.filter((k) => a.perms.includes(k)); render(); toast(`Đã ${el.checked ? 'cấp' : 'gỡ'} quyền “${permLabel(el.dataset.v)}” cho ${a.u}. Việc này được ghi vào Nhật ký.`); }
+  if (act === 'accrole') { const a = accounts.find((x) => x.u === S.open.u); a.role = el.value; a.perms = [...TEMPLATE[a.role]]; render(); toast(`Đã đổi vai trò của ${a.u} thành ${ROLE_NAME[a.role]} và đặt quyền theo vai trò mới.`); }
+  if (act === 'newrole') { const t = TEMPLATE[el.value]; $('#nrhint').textContent = `Vai trò ${ROLE_NAME[el.value]} có sẵn ${t.length}/${ALL.length} quyền${t.length <= 3 ? ': ' + t.map(permLabel).join(', ') : ''}. Thêm bớt quyền sau khi tạo.`; }
+});
+document.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (e.target.id === 'loginform') {
+    const u = $('#lu').value.trim(); const p = $('#lp').value;
+    if (!u || !p) { $('#loginerr').innerHTML = '<div class="error" role="alert">Nhập tên đăng nhập và mật khẩu.</div>'; (u ? $('#lp') : $('#lu')).focus(); return; }
+    if (p.length < 4) { $('#loginerr').innerHTML = '<div class="error" role="alert">Sai tên đăng nhập hoặc mật khẩu. Còn 9 lần thử, sau đó tài khoản tạm khóa 5 phút.</div>'; $('#lp').select(); return; }
+    S.loggedOut = false; if (S.role === 'guest') { S.role = 'admin'; $('#role').value = 'admin'; }
+    if (allowed().length) S.page = S.plan === 'A' ? 'admin' : 'system';
+    render(); toast('Đã đăng nhập. Bản thật mở lại đúng trang bạn đang xem trước khi đăng nhập.');
+  }
+  if (e.target.id === 'pwform') { S.open = null; layer(); toast('Đã đổi mật khẩu.'); }
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!S.loggedOut) ACT.palette(); return; }
+  if (e.key === 'Escape') { if (S.open) { S.open = null; layer(); } else if (S.pop) { S.pop = null; popover(); } }
+  if (e.key === 'Enter' && S.open && S.open.t === 'palette') { const first = $('#plist button'); if (first) first.click(); }
+});
+$('#role').addEventListener('change', (e) => { S.viewAs = null; S.role = e.target.value; S.open = null; S.pop = null; S.loggedOut = false; if (!S.page.startsWith('other:') || allowed().length) S.page = S.plan === 'A' ? 'admin' : 'system'; render(); });
+$('#scenario').addEventListener('change', (e) => { S.scenario = e.target.value; render(); });
+$('#theme').addEventListener('change', render);
+render();
+</script>
+</body>
+</html>

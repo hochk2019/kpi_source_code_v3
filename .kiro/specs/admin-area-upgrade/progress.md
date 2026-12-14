@@ -1,0 +1,69 @@
+# Progress: admin area upgrade ("Quản trị") and shell leftovers
+
+Epic bead: `cng-gtdy`. Ledger of the run, newest entry on top. After every task append: task id,
+bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
+`tasks.md`, and anything left open.
+
+## Status
+
+- Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). No task has started.
+  First task: A0.
+- Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
+  this spec).
+
+## Facts the executor needs (checked on 2026-12-14; check again if a task depends on one)
+
+- Branch `feat/system-redesign-2026`, last commit before this spec `cb6a05d`. Never push.
+- Test stack: API `http://127.0.0.1:5001`, UI `http://127.0.0.1:4180`, PostgreSQL on host port
+  **25433** (Windows reserved 5433 after a hibernate; the value lives in `.env.cutover.local` and
+  `docker-compose.cutover.yml`, both gitignored). Schema version 27. Never trigger an ECUS sync
+  there: it talks to the real ECUS.
+- Accounts on the test stack: `admin` (role admin), `demo.creator` (manager), `Nhanvien`
+  (staff); four more rows have `status = 'deleted'`.
+- Database: 33 tables, 21 MB; reading everything through `pg` took 300 ms; 15 foreign keys, 10
+  sequences, 1 view (`declaration_operator_view`), no generated column. The runtime role has
+  SELECT, INSERT, UPDATE, DELETE on every table and USAGE, SELECT on sequences; it has no
+  TRUNCATE on 11 tables (`customs_agencies`, `declaration_operator_decisions`,
+  `declaration_operators`, `ecus_machine_owners`, `ecus_machines`, `hq_office_catalog`,
+  `kpi_rule_set_history`, `kpi_rule_timeline`, `mst_operator_modes`, `team_events`,
+  `team_memberships`) and no UPDATE (so no `setval`) on 5 sequences. Migrations run under a
+  separate, stronger role (`.cutover/run-migration.mjs`).
+- Every active account stores a full map of the 17 old permission keys in
+  `permissions_override` (so role-template changes alone never reach existing accounts).
+- Columns used by `design.md`: `declarations(declaration_no, declaration_no_raw, declared_at,
+  company_name, staff_name_snapshot, deleted_at)`, `kpi_adjustments(status, deleted_at,
+  month_start, staff_name_snapshot, history_jsonb)`, `import_jobs(source, status, file_name,
+  actor, finished_at, updated_at, result_jsonb)` with status `queued | running | completed |
+  failed`, `team_members(full_name, aliases, left_on, active)`, `team_memberships(member_id,
+  team_id, valid_during)`, `mst_assignments(tax_code, company_name, person_import_name,
+  person_export_name, valid_during, status)`, `auth_accounts(username, role, display_name,
+  permissions_override, member_id, status, created_at, updated_at)`, `auth_sessions(session_token,
+  username, created_at, expires_at)`, `config_documents(config_key, document,
+  updated_by_account_id)`, `_migrations(version, name, checksum)`. Event tables carry
+  `actor_username` and `occurred_at` (`kpi_rule_set_history`: `saved_at`).
+- Role keys: `admin`, `manager`, `lead`, `staff`. Today `mergePermissions` forces
+  `accountManage` from the role (design 3.2 P0).
+- Import page tabs: `list`, `import`, `history`, `settings` (param `importTab`). Declaration list
+  flags include `noStaff` and `duplicate`; `range=all` is valid.
+- Existing tests to read before changing their subject: `tests/server-v4/authRoutes.test.js`,
+  `postgresAuthStoreDeleteAccount.test.js`, `moduleCatalog.test.js`, `migrationFiles.test.ts`,
+  `alertsRoutes.test.js`; `tests/notificationCenter.test.jsx`, `notificationAccess.test.js`,
+  `commandCenter.test.jsx`, `useCommandCenterState.test.jsx`, `chunkStrategy.test.js`,
+  `appShellNavigation.test.js`, `accountRoles.test.js`, `e2e.login-import.test.jsx`.
+- Scripts already present (gitignored `.cutover/`): `measure-admin-before.mjs` (request counts
+  and screenshots of the old pages), `check-admin-mockup.mjs` (45 checks on `mockup.html`),
+  `accept-lib.mjs`, `accept-public-viewer-api.mjs`, `run-migration.mjs`, `start-api.ps1`,
+  `run-ui.ps1`.
+- Known bookkeeping warnings of `pnpm bd:check` that are not yours: beads `cng-0jr`,
+  `cng-7ft6.6`, `cng-sr1.6` are in progress outside the active slice.
+
+## Baseline before the work (from the investigation; task A0 measures again on a fresh build)
+
+- Requests when opening a page (admin, test stack): Sức khoẻ dữ liệu 7 (2 answer 503), Tài khoản 4,
+  Nhật ký 9, Lịch sử xuất 3, Trợ lý AI 10 (4 answer 503); the bell 5 on app start.
+- Chunks (build of 2026-12-10): `vendor-misc` 627 KB preloaded and containing SheetJS; preloaded
+  JS about 1,315 KB; CSS 199 KB; old admin chunks 218 KB in total.
+
+## Log
+
+(empty: nothing executed yet)
