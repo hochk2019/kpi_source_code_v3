@@ -363,7 +363,7 @@ rows "LIST COMMIT 14.2".
     installing the middlewares in SQLite mode.
   - Verify: the three test files; lint:server-v4; typecheck:server-v4.
 
-- [ ] **B4 Overview, todos, metrics, nightly check, inbox** (R2; design 5). Difficulty HIGH.
+- [x] **B4 Overview, todos, metrics, nightly check, inbox** (R2; design 5). Difficulty HIGH.
   - Files: `server-v4/src/modules/admin/todos/` (one file per rule of design 5.2 plus `index.ts`),
     `overview.ts`, `responseTimer.ts`, `dataCheck.ts`, `adminRoutes.ts`, `build-v4-app.ts` (ports
     `readSyncStatus`, `readUnknownTypeCodes`, `isPublicViewerEnabled`, `schemaVersion`; the

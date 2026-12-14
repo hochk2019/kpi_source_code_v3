@@ -7,6 +7,8 @@ import { sendPostgresOnly } from './adminHttp.js';
 import { buildAdminAccountsRouter } from './adminAccountsRoutes.js';
 import { buildAdminAccessRouter } from './adminAccessRoutes.js';
 import { buildAdminLogRouter } from './adminLogRoutes.js';
+import { buildAdminOverviewRouter } from './adminOverviewRoutes.js';
+import type { ResponseTimer } from './responseTimer.js';
 
 type PoolLike = { query: (text: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> };
 
@@ -27,6 +29,10 @@ export type AdminRouterOptions = {
   // B3 (design 7.3): sau khi chan/bo chan may, route goi hook nay de guard nap lai
   // danh sach ip trong RAM — build-v4-app truyen machineBlockGuard.reload vao.
   machineBlockReload?: () => Promise<void> | void;
+  // B4 (design 5.1/5.3): snapshot thoi gian phan hoi + thoi diem khoi dong server
+  // cho trang Tinh trang — build-v4-app truyen instance that, test co the bo trong.
+  responseTimer?: ResponseTimer;
+  startedAt?: string;
 };
 
 export function buildAdminRouter(domainModule: DomainModule, options: AdminRouterOptions): Router {
@@ -49,6 +55,7 @@ export function buildAdminRouter(domainModule: DomainModule, options: AdminRoute
   router.use('/accounts', buildAdminAccountsRouter(options));
   router.use('/log', buildAdminLogRouter(options));
   router.use('/', buildAdminAccessRouter(options));
+  router.use('/', buildAdminOverviewRouter(options));
 
   return router;
 }

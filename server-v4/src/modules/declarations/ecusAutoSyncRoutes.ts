@@ -5,7 +5,7 @@ import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSes
 import type { EcusAutoSyncService } from './ecusAutoSyncService.js';
 import { readEcusBridgeActor, readEcusSyncManageActor } from './ecusBridgeAccess.js';
 import { DeclarationsHttpError } from './declarationsService.js';
-import { nextRunAt } from './ecusAutoSyncPlan.js';
+import { readSyncStatusSnapshot } from './ecusAutoSyncStatus.js';
 
 /**
  * Routes của đồng bộ ECUS tự động (design 6.6), base `/api/v4/declarations/sync`.
@@ -13,7 +13,6 @@ import { nextRunAt } from './ecusAutoSyncPlan.js';
  */
 
 const SYNC_BUSY_MESSAGE = 'Đang có một lượt đồng bộ chạy. Chờ lượt này xong rồi thử lại.';
-const MAX_UNRESOLVED_IN_STATUS = 50;
 
 type AutoSyncServicePort = Pick<
   EcusAutoSyncService,
@@ -48,26 +47,6 @@ async function sessionHasSyncManage(authStore: AuthStore | undefined, req: Reque
   return account.permissions?.syncManage === true;
 }
 
-function computeHealth(
-  supported: boolean,
-  enabled: boolean,
-  lastAttemptAt: string,
-  consecutiveFailures: number,
-): 'unsupported' | 'off' | 'never' | 'failing' | 'ok' {
-  if (!supported) {
-    return 'unsupported';
-  }
-  if (!enabled) {
-    return 'off';
-  }
-  if (!lastAttemptAt) {
-    return 'never';
-  }
-  if ((consecutiveFailures ?? 0) >= 1) {
-    return 'failing';
-  }
-  return 'ok';
-}
 
 /** Gộp months của các entry lateArrivals: cộng dồn count theo tháng, tháng mới nhất trước. */
 function mergeLateMonths(entries: Array<{ months?: Array<{ month: string; count: number }> }>): Array<{ month: string; count: number }> {
@@ -96,37 +75,17 @@ export function registerEcusAutoSyncRoutes(router: Router, deps: EcusAutoSyncRou
 
   router.get('/sync/status', async (req: Request, res: Response) => {
     try {
-      const supported = service != null;
-      const base: Record<string, unknown> = {
-        ok: true,
-        supported,
-        enabled: false,
-        running: false,
-        health: computeHealth(false, false, '', 0),
-        lastSuccessAt: '',
-        lastAttemptAt: '',
-        nextRunAt: null,
-      };
+      // admin-area-upgrade B4: snapshot dung chung voi port readSyncStatus cua trang
+      // quan tri — route nay chi xoa cac truong nhay cam khi nguoi goi khong co syncManage.
+      const snapshot = await readSyncStatusSnapshot(service);
+      const base: Record<string, unknown> = { ok: true, ...snapshot };
 
-      if (!service) {
-        res.json(base);
-        return;
-      }
-
-      const { config, state, nowIso } = await service.planInputs();
-      base.enabled = config.enabled === true;
-      base.running = service.running === true;
-      base.lastSuccessAt = state.lastSuccessAt ?? '';
-      base.lastAttemptAt = state.lastAttemptAt ?? '';
-      base.health = computeHealth(true, config.enabled === true, state.lastAttemptAt ?? '', state.consecutiveFailures ?? 0);
-      base.nextRunAt = nextRunAt(config, state, nowIso);
-
-      if (await sessionHasSyncManage(authStore, req)) {
-        base.lastError = state.lastError ?? '';
-        base.consecutiveFailures = state.consecutiveFailures ?? 0;
-        base.lastInventory = state.lastInventory ?? null;
-        base.unresolved = Object.keys(state.unresolved ?? {}).slice(0, MAX_UNRESOLVED_IN_STATUS);
-        base.lateArrivals = state.lateArrivals ?? [];
+      if (service && !(await sessionHasSyncManage(authStore, req))) {
+        delete base.lastError;
+        delete base.consecutiveFailures;
+        delete base.lastInventory;
+        delete base.unresolved;
+        delete base.lateArrivals;
       }
 
       res.json(base);

@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3. Next task: B4 (overview, todos, metrics, nightly check, inbox). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4. Next task: B5 (search endpoint, design 11.2 server part). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,77 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### B4 — overview, todos, metrics, nightly check, inbox (2026-12-15; bead cng-bfj6)
+
+- Done (design 5.1-5.5, 9):
+  - `admin/responseTimer.ts`: `createResponseTimer` — counts `/api/` requests (paths ending in
+    `/stream` excluded) into 60 one-minute buckets; `snapshot()` = `{ avgMs, maxMs, samples }` of
+    the last hour, empty window = all zeros. Wired in `build-v4-app.ts` right after cors (the
+    fullest possible view of the pipeline), PostgreSQL modes only.
+  - `admin/todos/` — one file per rule of design 5.2 plus `index.ts` (`runTodoRules`): the 12
+    fixed ids in the fixed order with the exact Vietnamese texts (`1.234` grouping through
+    `vi-VN`), incidents first; a rule whose reader is missing answers null, a throwing rule is
+    skipped and its id joins `degraded` while the overview still answers.
+  - `admin/overview.ts`: `buildOverview` — all sub-reads in parallel; a missing reader leaves
+    its field `null` without a degraded entry, a throwing one adds the field name to `degraded`;
+    todo-rule degraded ids merge in; viewers without `accountManage` never see
+    `new-machine-login` (L10); response fallback `{ avgMs: 0, maxMs: 0, samples: 0 }`.
+  - `admin/overviewReaders.ts`: real SQL readers — counts (declarations/slips excluding soft
+    deletes, staff `active = 1`, all `mst_assignments`, account counts by status), activityToday
+    from `system_events` since midnight Vietnam time (the centralized v4 activity log),
+    recentImports shaped per design with source file/ecus, duplicate groups, staff without
+    account, departed accounts, 90-day stale accounts, new-machine logins (an `(actor, ip)`
+    first seen in the last 24 h while the account logged in before — the first-ever login of an
+    account yields no todo), database stats (latency, size, schema version read straight from
+    `_migrations`).
+  - `admin/dataCheck.ts`: `runDataChecks` (the three fixed checks of design 5.4 — departed MST
+    assignees, declarations of the last 90 days whose staff snapshot matches no name or alias
+    through the existing `normalizeName`, pending slips of departed staff),
+    `writeStoredDataCheck` into `config_documents` key `admin_data_check_v1`,
+    `readStoredDataCheck`, and `createNightlyDataCheck` — node-cron `30 2 * * *` (server-local
+    time, the same convention as every cron in this server), `{ stop, runNow }`, errors caught
+    and logged. The nightly check NEVER runs inside `GET /admin/overview` — the overview reads
+    the stored document only (not-allowed of the task).
+  - `admin/adminOverviewRoutes.ts`: `GET /admin/overview` (view `status`), `GET /admin/inbox`
+    (any signed-in account; staff without admin views get `{ items: [], count: 0 }` 200;
+    incidents only for `status` viewers, machine/account findings only for `accountManage`),
+    `POST /admin/check/run` runs the check at once and stores it. `recentActivity` reuses
+    `fetchLogPage` with the 6 newest items and the auth-visibility rule of 6.3.
+  - `declarations/ecusAutoSyncStatus.ts` (new): `readSyncStatusSnapshot` + `computeHealth`
+    extracted out of `ecusAutoSyncRoutes.ts`; the `/sync/status` route now consumes the same
+    snapshot and deletes the sensitive fields for non-manage callers — no logic copied into the
+    admin module (not-allowed of the task). Route behaviour unchanged (20/20 existing tests).
+  - `app/build-v4-app.ts` wiring: `createResponseTimer` + `createNightlyDataCheck` instantiated
+    in PostgreSQL modes only, both disposable through `runtimePersistenceDispose`
+    (`nightlyDataCheck.stop()`); `buildAdminRouter` receives `responseTimer`, `startedAt` and
+    `ports` — `readSyncStatus` reading the same `EcusAutoSyncService` instance lazily through
+    `ecusAutoSyncServiceOut.current`, `readUnknownTypeCodes` delegating to the existing
+    `listUnknownTypeCodes` service (no route logic copied), `isPublicViewerEnabled` from
+    `auth/publicViewer.ts`, `schemaVersion` reading `max(version)` from `_migrations`.
+- Verify (all run 2026-12-15):
+  - The four task test files together 72/72 pass: `adminTodos.test.js` 20/20,
+    `adminResponseTimer.test.js` 9/9 (incl. the four wiring tests — timer mounted in postgres
+    mode only, nightly stopped on dispose), `adminOverview.test.js` 32/32,
+    `adminDataCheck.test.js` 11/11. All 21 rows of the task's test table covered.
+  - Regression sweep on the touched wiring: `ecusAutoSyncRoutes`/`ecusAutoSyncPlan`/
+    `ecusAutoSyncService`/`apiContract`/`adminAccessTracker`/`adminMachineBlockGuard` 112/112 pass.
+  - `pnpm test:safe:all` PASS — 7375 tests passed, 0 failed, 1 skipped (694 files, 366 s) — after every edit.
+  - `pnpm run lint:server-v4` and `pnpm run typecheck:server-v4` exit 0.
+  - Test stack (rebuild + restart): `GET /api/v4/admin/overview` as admin answers 200 with
+    `degraded: []`; todo ids: `["decl-no-staff","mst-unassigned","slips-pending","unknown-type-codes","staff-no-account"]`; after `POST /check/run` the stored finding surfaced `check-decl-unknown-staff` (73 declarations) exactly one todo per positive finding. Inbox 200, database schema v28 latency 17 ms.
+- Decisions:
+  - `readBackupStatus` deliberately left unwired: the backup system of design 8 is task C1 and
+    does not exist yet, and the design never names a backup source for the overview. The field
+    answers `null` (no degraded entry — the semantics of a missing reader); follow-up bead
+    `cng-nyzi` tells C1 to wire the port (`backup_settings_v1` + `system_events` area `backup`).
+  - `activityToday` counts `system_events` (the only centralized activity log of v4) since
+    midnight Vietnam time; business writes that do not emit events are not counted.
+  - `readSyncStatusSnapshot` carries the full state and the route deletes sensitive fields for
+    non-manage callers, so both consumers share exactly one logic source.
+  - Server `startedAt` is the build time of the app object (within milliseconds of process
+    start); the response timer is mounted after cors so even machine-blocked requests count
+    toward the observed response behaviour.
 
 ### B3 — access tracking, machines, sessions, block (2026-12-15; bead cng-gtdy.11)
 

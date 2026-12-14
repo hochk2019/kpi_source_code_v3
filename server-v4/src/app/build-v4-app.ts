@@ -14,6 +14,14 @@ import { createAlertsRuntime, type AlertsRuntime } from '../modules/alerts/alert
 import { buildAuthRouter } from '../modules/auth/authRoutes.js';
 import { createSystemEventWriter, type SystemEventWriter } from '../modules/admin/systemEvents.js';
 import { buildAdminRouter } from '../modules/admin/adminRoutes.js';
+import { createResponseTimer, type ResponseTimer } from '../modules/admin/responseTimer.js';
+import {
+  createNightlyDataCheck,
+  type NightlyDataCheckHandle,
+} from '../modules/admin/dataCheck.js';
+import { readSyncStatusSnapshot } from '../modules/declarations/ecusAutoSyncStatus.js';
+import { listUnknownTypeCodes } from '../modules/kpi-rules/unknownTypeCodesService.js';
+import { isPublicViewerEnabled } from '../modules/auth/publicViewer.js';
 import { createAccessTracker, type AccessTracker } from '../modules/admin/access/accessTracker.js';
 import {
   createMachineBlockGuard,
@@ -98,6 +106,12 @@ export type BuildV4AppOptions = ServerV4ConfigInput & {
   access?: {
     tracker?: AccessTracker;
     blockGuard?: MachineBlockGuard;
+  };
+  // design 5.3/5.4 (admin-area-upgrade B4): test tiem timer/handle gia; production tu tao
+  // tu pool va chi cai o che do PostgreSQL (SQLite khong co trang quan tri).
+  admin?: {
+    responseTimer?: ResponseTimer;
+    nightlyDataCheck?: NightlyDataCheckHandle;
   };
   dataHealth?: {
     readDataHealthSnapshot?: () => Promise<unknown>;
@@ -235,11 +249,24 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     ? options.access?.tracker ??
       createAccessTracker({ pool: declarationsPagePool, authStore: persistence.authStore })
     : undefined;
+  // design 5.3/5.4 (B4): responseTimer do moi request /api/ (tru /stream) phuc vu trang
+  // Tinh trang; kiem tra du lieu ban dem 02:30 ghi config_documents. Chi che do PostgreSQL.
+  const responseTimer: ResponseTimer | undefined = declarationsPagePool
+    ? options.admin?.responseTimer ?? createResponseTimer()
+    : undefined;
+  const nightlyDataCheck: NightlyDataCheckHandle | undefined = declarationsPagePool
+    ? options.admin?.nightlyDataCheck ?? createNightlyDataCheck({ pool: declarationsPagePool })
+    : undefined;
+  // Thoi diem server khoi dong — hien thi tren trang Tinh trang (design 5.1 server.startedAt).
+  const serverStartedAt = new Date().toISOString();
 
   app.disable('x-powered-by');
   app.use(helmet());
   const corsOrigins = resolveCorsOrigins();
   app.use(cors({ origin: corsOrigins, credentials: true }));
+  if (responseTimer) {
+    app.use(responseTimer.middleware);
+  }
   if (machineBlockGuard) {
     app.use(machineBlockGuard.middleware);
   }
@@ -257,6 +284,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   let autoSyncTicker: { stop: () => void } | undefined;
   app.locals.runtimePersistenceDispose = async () => {
     autoSyncTicker?.stop();
+    nightlyDataCheck?.stop();
     await accessTracker?.dispose();
     await machineBlockGuard?.dispose();
     await alertsRuntime.dispose?.();
@@ -336,6 +364,23 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           authStore: persistence.authStore,
           events: systemEvents,
           machineBlockReload: machineBlockGuard?.reload,
+          responseTimer,
+          startedAt: serverStartedAt,
+          ports: {
+            // design 5.1 (B4): dung CHUNG logic route sync/status qua snapshot da tach —
+            // khong copy logic route vao day (not-allowed cua B4).
+            readSyncStatus: () => readSyncStatusSnapshot(ecusAutoSyncServiceOut.current),
+            readUnknownTypeCodes: () =>
+              listUnknownTypeCodes(persistence.kpiRulesReader, persistence.typeCodeCountsSource),
+            isPublicViewerEnabled: () => isPublicViewerEnabled(),
+            schemaVersion: async () => {
+              if (!declarationsPagePool) {
+                return 0;
+              }
+              const result = await declarationsPagePool.query('SELECT max(version) AS v FROM _migrations');
+              return Number(result.rows?.[0]?.v) || 0;
+            },
+          },
         }),
       );
       continue;
