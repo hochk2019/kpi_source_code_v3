@@ -17,20 +17,8 @@ function collectRouteValues(node, bucket = []) {
 }
 
 describe('apiRoutes', () => {
-  it('exposes canonical v4 routes for ai, alerts, rules, reporting, health, feedback, hq history, and backups', () => {
-    expect(API_V4_ROUTES.ai.profile).toBe('/api/v4/ai/profile')
-    expect(API_V4_ROUTES.ai.config).toBe('/api/v4/ai/config')
-    expect(API_V4_ROUTES.ai.cache).toBe('/api/v4/ai/cache')
-    expect(API_V4_ROUTES.ai.providerTest).toBe('/api/v4/ai/providers/test')
-    expect(API_V4_ROUTES.ai.providerPing).toBe('/api/v4/ai/providers/ping')
-    expect(API_V4_ROUTES.ai.dataSnapshot).toBe('/api/v4/ai/data/snapshot')
-    expect(API_V4_ROUTES.ai.chat).toBe('/api/v4/ai/chat')
-    expect(API_V4_ROUTES.ai.history).toBe('/api/v4/ai/history')
-    expect(API_V4_ROUTES.ai.insights).toBe('/api/v4/ai/insights')
-    expect(API_V4_ROUTES.ai.snapshotHistory).toBe('/api/v4/ai/data/snapshot/history')
-    expect(API_V4_ROUTES.ai.insightsSettings).toBe('/api/v4/ai/insights/settings')
-    expect(API_V4_ROUTES.ai.insightsRun).toBe('/api/v4/ai/insights/run')
-    expect(API_V4_ROUTES.ai.insightsFeedback).toBe('/api/v4/ai/insights/feedback')
+  it('exposes canonical v4 routes for alerts, rules, reporting, health, feedback, hq history, and backups', () => {
+    expect(API_V4_ROUTES).not.toHaveProperty('ai')
     expect(API_V4_ROUTES.rules.history).toBe('/api/v4/rules/history')
     expect(API_V4_ROUTES.dataHealth.summary).toBe('/api/v4/data-health/summary')
     expect(API_V4_ROUTES.duplicatePolicy.base).toBe('/api/v4/duplicate-policy')

@@ -34,7 +34,6 @@ const PAGE_MODULES = {
   AccountManager: React.lazy(() => import('./AccountManager.tsx')),
   DataHealthDashboard: React.lazy(() => import('./DataHealthDashboard.tsx')),
   AuditLog: React.lazy(() => import('./AuditLog.tsx')),
-  AiAssistant: React.lazy(() => import('./AiAssistant')),
   ReportCenter: React.lazy(() => import('@/components/workflows/ReportCenterPanel.jsx')),
 } as const;
 
@@ -110,7 +109,6 @@ const KPICalculator = ({
     canManageSync,
     canManageAlerts,
     canViewAudit,
-    canUseAi,
     canManageDataHealth,
     canViewDataHealth,
   } = useKpiPermissions(auth);
@@ -338,24 +336,6 @@ const KPICalculator = ({
                   <p className="text-sm text-ds-text-secondary">Kiểm tra đồng bộ, cảnh báo dữ liệu và backlog trước khi chuyển sang module xử lý tương ứng.</p>
                   <PAGE_MODULES.DataHealthDashboard currentUser={effectiveAuth} canManage={canManageDataHealth} />
                 </SectionSurface>
-
-              </TabPanel>
-            ) : null}
-
-          </TabsContent>
-
-        )}
-
-
-
-        {canUseAi && (
-
-          <TabsContent value="ai" className="ds-panel">
-
-            {loadedTabs.has('ai') ? (
-              <TabPanel panelRootId={getAppTabRootId('ai')} tabLabel="Trợ lý AI">
-
-                <PAGE_MODULES.AiAssistant currentUser={effectiveAuth} />
 
               </TabPanel>
             ) : null}

@@ -24,7 +24,6 @@ export function useKpiPermissions(auth) {
             canManageSync: !!permissions.syncManage,
             canManageAlerts: !!permissions.alertsManage,
             canViewAudit: !!permissions.auditView || !!permissions.accountManage,
-            canUseAi: !!permissions.aiAssistUse || !!permissions.aiAssistManage,
             canManageDataHealth: !!permissions.dataHealthManage,
             canViewDataHealth: !!permissions.dataHealthView || !!permissions.dataHealthManage,
         };

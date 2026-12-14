@@ -1,5 +1,11 @@
 ## Handoff
 
+Done: admin A1 go bo Tro ly AI cu (bead cng-gtdy.2, 2026-12-14) — xoa trang AI chet (server tra 503): 4 file/thu muc san pham + 10 file test, don sach moi tham chieu trong shell va server. ?tab=ai roi ve Bao cao KPI; /api/v4/ai/* tra 404. Quyen aiAssist* giu nguyen, don o task A2.
+Verify: test da sửa 54/54 + 6/6 xanh (gom test moi: tab=ai ve reports, rail khong con Tro ly AI, ai/profile 404); grep gate sach; lint 0 loi; typecheck 2 phia sach.
+Risk: khong.
+Decision: bo ca khang dinh phu dinh canUseAi trong test de grep gate cua spec in rong dung nghia; fixture aiAssist* trong test bi loai vi khong con nghia.
+Next: task A2 — bang quyen 17 khoa, nhan va template moi.
+
 Done: admin A0 baseline (bead cng-gtdy.1, 2026-12-14) — do kich thuoc bundle nen cho spec admin-area-upgrade: preloadJs 1286 KB, preloadCss 194 KB, chunk khu quan tri cu 213 KB (muc tieu F1: <=900 KB, <=110 KB). Script .cutover/measure-admin.mjs (gitignored). Khong doi code san pham.
 Verify: pnpm run build:safe PASS (3/3, RAM thap nhat 11.5 GB); node .cutover/measure-admin.mjs in dung 3 so tren.
 Risk: khong.

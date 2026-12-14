@@ -25,7 +25,6 @@ const implementedModuleIds = [
   'mst-assignments',
   'reporting',
   'teams',
-  'ai',
   'ecus-operators',
 ];
 const implementedModules = moduleCatalog.filter((entry) => implementedModuleIds.includes(entry.id));

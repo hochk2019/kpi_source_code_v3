@@ -87,7 +87,7 @@ rows "LIST COMMIT 14.2".
   - Done when: `progress.md` holds the four numbers with the date.
   - Verify: `node .cutover/measure-admin.mjs`.
 
-- [ ] **A1 Remove the old AI assistant** (T1, R11.1). Difficulty MEDIUM.
+- [x] **A1 Remove the old AI assistant** (T1, R11.1). Difficulty MEDIUM.
   - Delete: `src/components/AiAssistant.tsx`, `src/components/ai-assistant/`, `src/lib/aiClient.js`,
     `server-v4/src/modules/ai/`, `tests/aiAssistant.*`, `tests/useAiAssistantConfig.test.jsx`,
     `tests/useAiAssistantInsightWorkspace.test.jsx`, `tests/useAiConversation.test.jsx`,

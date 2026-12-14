@@ -51,7 +51,6 @@ const adminAuth = {
     syncManage: true,
     alertsManage: true,
     auditView: true,
-    aiAssistUse: true,
     dataHealthView: true,
     dataHealthManage: true,
   },

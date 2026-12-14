@@ -70,7 +70,6 @@ describe('useCommandCenterState', () => {
     role: 'admin',
     permissions: {
       accountManage: true,
-      aiAssistManage: true,
       dataHealthManage: true,
     },
   };

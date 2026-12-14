@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import request from 'supertest';
 
-import { moduleCatalog } from '../../server-v4/src/index.ts';
+import { buildV4App, moduleCatalog } from '../../server-v4/src/index.ts';
 
 describe('server-v4 module catalog', () => {
   it('tracks the expected domain boundaries', () => {
@@ -18,9 +19,20 @@ describe('server-v4 module catalog', () => {
       'kpi-rules',
       'kpi-adjustments',
       'reporting',
-      'ai',
       'ecus-operators',
     ]);
+  });
+
+  it('admin-area-upgrade A1: khong con module ai trong catalog', () => {
+    expect(moduleCatalog.map((entry) => entry.id)).not.toContain('ai');
+  });
+
+  it('admin-area-upgrade A1: GET /api/v4/ai/profile tra 404', async () => {
+    const app = buildV4App();
+
+    const response = await request(app).get('/api/v4/ai/profile');
+
+    expect(response.status).toBe(404);
   });
 
   it('no longer ships the removed feedback-training module', () => {

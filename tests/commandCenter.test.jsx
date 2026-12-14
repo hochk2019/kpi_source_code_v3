@@ -108,7 +108,6 @@ describe('CommandCenter navigation coverage', () => {
       role: 'admin',
       permissions: {
         accountManage: true,
-        aiAssistManage: true,
         dataHealthManage: true,
       },
     };
@@ -222,7 +221,6 @@ describe('CommandCenter navigation coverage', () => {
       role: 'admin',
       permissions: {
         accountManage: true,
-        aiAssistManage: true,
         dataHealthManage: true,
       },
     };

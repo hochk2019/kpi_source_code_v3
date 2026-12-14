@@ -26,7 +26,6 @@ describe('appShellNavigation', () => {
       role: 'admin',
       permissions: {
         accountManage: true,
-        aiAssistManage: true,
         dataHealthManage: true,
       },
     };
@@ -36,7 +35,6 @@ describe('appShellNavigation', () => {
 
     expect(access).toMatchObject({
       canManageAccounts: true,
-      canUseAi: true,
       canViewAudit: true,
       canViewDataHealth: true,
     });
@@ -48,11 +46,25 @@ describe('appShellNavigation', () => {
       'adjustments',
       'reports',
       'health',
-      'ai',
       'accounts',
       'audit',
       'export-audit',
     ]);
+  });
+
+  it('admin-area-upgrade A1: rail không còn Trợ lý AI và ?tab=ai về Báo cáo KPI', () => {
+    const admin = {
+      username: 'admin',
+      role: 'admin',
+      permissions: { accountManage: true, dataHealthManage: true },
+    };
+    const guest = { username: 'guest', role: 'viewer', permissions: {} };
+
+    expect(getVisibleAppTabs(admin).map((tab) => tab.railLabel)).not.toContain('Trợ lý AI');
+    expect(getVisibleAppTabs(admin).map((tab) => tab.id)).not.toContain('ai');
+    expect(resolveVisibleAppTab('ai', admin)).toBe('reports');
+    expect(resolveVisibleAppTab('ai', guest)).toBe('reports');
+    expect(parseAppShellLocation('?tab=ai', admin).tab).toBe('reports');
   });
 
   it('gom tab nhìn thấy thành các nhóm shell theo domain', () => {

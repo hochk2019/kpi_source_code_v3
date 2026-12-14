@@ -87,6 +87,31 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 
 ## Log
 
+### A1 — remove the old AI assistant (2026-12-14)
+
+- Done: deleted `src/components/AiAssistant.tsx`, `src/components/ai-assistant/`, `src/lib/aiClient.js`,
+  `server-v4/src/modules/ai/` and the 10 AI test files; removed every AI reference from
+  `KPICalculator.tsx`, `appShellNavigation.ts` (tab, access flag, rail group; added alias
+  `ai → reports`), `useKpiPermissions.js`, `apiRoutes.js`, `chunkStrategy.js`,
+  `contractGapDetector.js`, `module-catalog.ts`, `build-v4-app.ts`; rewrote the pinning tests.
+  Permission keys `aiAssistUse`/`aiAssistManage` untouched (task A2).
+- Verify (all run 2026-12-14 after the change):
+  - grep gate: `git grep -n -i "aiassist|ai-assistant|aiClient|API_V4_ROUTES.ai|buildAiRouter|aiModule|canUseAi" -- src server-v4/src tests packages` prints only lines of the six allowed files
+    (accountRoles.*, types/index.ts, localAuth.js, App.tsx, accountManagerPermissions.js, accountRoles.test.js).
+  - `pnpm exec vitest run tests/appShellNavigation.test.js tests/useKpiPermissions.test.jsx tests/apiRoutes.test.js tests/commandCenter.test.jsx tests/useCommandCenterState.test.jsx tests/kpiCalculator.lazyTabs.test.jsx`: `Test Files 6 passed (6)`, `Tests 54 passed (54)`.
+  - `pnpm exec vitest run tests/server-v4/moduleCatalog.test.js --environment node`: `Tests 6 passed (6)` —
+    includes "GET /api/v4/ai/profile tra 404".
+  - `pnpm lint` exit 0; `pnpm run typecheck:frontend` exit 0; `pnpm run typecheck:server-v4` exit 0.
+- Rewritten pinning tests (spec allows): appShellNavigation (tab list, new A1 test), moduleCatalog
+  (boundary list + 2 new A1 tests), apiRoutes (no `ai` key), useKpiPermissions (no canUseAi),
+  commandCenter/useCommandCenterState/kpiCalculator.lazyTabs (fixtures without aiAssist keys),
+  v4RolloutStatus (dropped `'ai'` from the implementedModuleIds fixture — the pinned inventory no
+  longer exists).
+- Extra verify after the first commit attempt failed in the hook: full server suite
+  `pnpm exec vitest run tests/server-v4 --environment node`: `Test Files 201 passed (201)`,
+  `Tests 2369 passed | 1 skipped (2370)`.
+- Open: nothing.
+
 ### A0 — baseline numbers (2026-12-14)
 
 - Done: script `.cutover/measure-admin.mjs` written; `pnpm run build:safe` PASS; numbers pasted

@@ -7,7 +7,6 @@ import {
   Link2,
   ScrollText,
   SlidersHorizontal,
-  Sparkles,
   UserCog,
   Users,
 } from 'lucide-react';
@@ -41,7 +40,6 @@ export interface TabDefinition {
 
 export interface AppShellAccess {
   canManageAccounts: boolean;
-  canUseAi: boolean;
   canViewAudit: boolean;
   canViewDataHealth: boolean;
 }
@@ -165,18 +163,6 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     isVisible: (access) => access.canViewDataHealth,
   },
   {
-    id: 'ai',
-    sectionId: 'governance',
-    label: 'Trợ lý AI',
-    icon: Sparkles,
-    railLabel: 'Trợ lý AI',
-    tooltip: 'Trợ lý AI nội bộ hỗ trợ KPI và tờ khai',
-    commandLabel: 'Mở tab Trợ lý AI',
-    commandDescription: 'Truy cập trợ lý AI với lịch sử hội thoại đã lưu',
-    commandKeywords: ['ai', 'tro ly', 'chatbot'],
-    isVisible: (access) => access.canUseAi,
-  },
-  {
     id: 'accounts',
     sectionId: 'governance',
     label: 'Tài khoản',
@@ -223,7 +209,7 @@ const APP_SECTION_DEFINITION_MAP = new Map(
 export const APP_RAIL_GROUPS = Object.freeze([
   Object.freeze(['reports', 'import', 'mst-hq']),
   Object.freeze(['teams', 'rules', 'adjustments']),
-  Object.freeze(['health', 'accounts', 'audit', 'export-audit', 'ai']),
+  Object.freeze(['health', 'accounts', 'audit', 'export-audit']),
 ]);
 
 export function buildAppRailGroups(tabs: TabDefinition[]): TabDefinition[][] {
@@ -247,7 +233,6 @@ export function getAppShellAccess(currentUser: AuthAccountView | null | undefine
   const permissions = currentUser?.permissions || ({} as AccountPermissions);
   return {
     canManageAccounts: !!permissions.accountManage,
-    canUseAi: !!permissions.aiAssistUse || !!permissions.aiAssistManage,
     canViewAudit: !!permissions.auditView || !!permissions.accountManage,
     canViewDataHealth: !!permissions.dataHealthView || !!permissions.dataHealthManage,
   };
@@ -307,6 +292,7 @@ function createSearchParams(search: string | URLSearchParams | Record<string, st
 // ui-refresh-2026 2.1: tab cu khong con ton tai nhung van co the nam trong URL/bookmark cu.
 export const APP_SHELL_TAB_ALIASES: Readonly<Record<string, string>> = Object.freeze({
   dashboard: 'reports',
+  ai: 'reports',
 });
 
 function applyTabAlias(tabId: string | null | undefined): string | null {

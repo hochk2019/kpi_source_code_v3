@@ -25,7 +25,6 @@ describe('useKpiPermissions', () => {
         rulesEdit: true,
         accountManage: true,
         reportsExport: false,
-        aiAssistManage: true,
       },
     };
     const { result } = renderHook(() => useKpiPermissions(auth));
@@ -35,7 +34,6 @@ describe('useKpiPermissions', () => {
     expect(result.current.canRulesEdit).toBe(true);
     expect(result.current.canManageAccounts).toBe(true);
     expect(result.current.canExportReports).toBe(false);
-    expect(result.current.canUseAi).toBe(true);
     expect(result.current.canViewAudit).toBe(true); // accountManage cascade
   });
 

@@ -10,7 +10,6 @@ import { gzipJsonResponses } from './gzip-json-response.js';
 import { apiVersionHeaders, notFoundHandler, errorFormatter } from '../middleware/apiContract.js';
 import { resolveServerV4Config, type ServerV4ConfigInput } from '../config/server-v4-config.js';
 import { buildAlertsRouter } from '../modules/alerts/alertsRoutes.js';
-import { buildAiRouter } from '../modules/ai/aiRoutes.js';
 import { createAlertsRuntime, type AlertsRuntime } from '../modules/alerts/alertsRuntime.js';
 import { buildAuthRouter } from '../modules/auth/authRoutes.js';
 import { buildBackupRouter } from '../modules/backup/backupRoutes.js';
@@ -202,7 +201,6 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     'mst-assignments',
     'teams',
     'reporting',
-    'ai',
     'ecus-operators',
   ]);
 
@@ -274,11 +272,6 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   for (const domainModule of safeModules) {
     if (domainModule.id === 'alerts') {
       app.use(domainModule.basePath, buildAlertsRouter(domainModule, persistence.authStore, alertsRuntime));
-      continue;
-    }
-
-    if (domainModule.id === 'ai') {
-      app.use(domainModule.basePath, buildAiRouter(domainModule));
       continue;
     }
 

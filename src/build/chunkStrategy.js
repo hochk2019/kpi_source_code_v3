@@ -132,7 +132,6 @@ const PAGE_MODULE_MARKERS = [
   'AccountManager',
   'DataHealthDashboard',
   'AuditLog',
-  'AiAssistant',
   'ReportCenterPanel',
 ];
 

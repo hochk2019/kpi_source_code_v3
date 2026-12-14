@@ -120,7 +120,6 @@ export function inferPageModule(filePath) {
     { pattern: /components\/account-manager\b|AccountManager/i, module: 'AccountManager' },
     { pattern: /components\/data-health-dashboard\b|DataHealthDashboard/i, module: 'DataHealthDashboard' },
     { pattern: /components\/audit-log\b|components\/auditLog\b|AuditLog/i, module: 'AuditLog' },
-    { pattern: /components\/ai-assistant\b|AiAssistant/i, module: 'AiAssistant' },
     { pattern: /components\/workflows\/ReportCenter|ReportCenter/i, module: 'ReportCenter' },
     { pattern: /ExportAuditReport/i, module: 'ReportViewer' },
   ];
