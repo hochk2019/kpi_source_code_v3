@@ -77,7 +77,7 @@ rows "LIST COMMIT 14.2".
 
 ## Group A. Foundations
 
-- [ ] **A0 Baseline numbers** (R12). Difficulty LOW.
+- [x] **A0 Baseline numbers** (R12). Difficulty LOW.
   - Files: `.cutover/measure-admin.mjs` (new; the folder is gitignored), `progress.md`.
   - Steps: 1. `pnpm run build:safe`. 2. Write the script, dist mode only (design 12: read
     `dist/index.html` and `dist/assets`, print `preloadJsKB`, `preloadCssKB`, `adminChunksKB`,

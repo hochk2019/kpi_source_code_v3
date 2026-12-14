@@ -64,6 +64,32 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 - Chunks (build of 2026-12-10): `vendor-misc` 627 KB preloaded and containing SheetJS; preloaded
   JS about 1,315 KB; CSS 199 KB; old admin chunks 218 KB in total.
 
+## A0 baseline (measured 2026-12-14 on commit 207ca9f, build 20:24)
+
+`node .cutover/measure-admin.mjs`:
+
+```
+preloadJsKB=1286 preloadCssKB=194 adminChunksKB=213
+preloaded files: common-CHJkDPJE.js:169KB index-BaOGO8DJ.js:99KB index-CGUvqGui.css:194KB vendor-form-Bbop0Btk.js:52KB vendor-lucide-CTng3vsa.js:33KB vendor-misc-6MznrPMW.js:612KB vendor-radix-BTa4g6na.js:136KB vendor-react-dom-DF-MOsi8.js:184KB
+vendor chunks: vendor-form-Bbop0Btk.js:52KB vendor-lucide-CTng3vsa.js:33KB vendor-misc-6MznrPMW.js:612KB vendor-radix-BTa4g6na.js:136KB vendor-react-dom-DF-MOsi8.js:184KB vendor-recharts-BiXZPBrl.js:326KB
+admin chunks: AccountManager-gUXM6FV2.js:31KB AiAssistant-BkgU2ZkU.js:78KB AuditLog-CClgbF6i.js:23KB DataHealthDashboard-6mqJ1C4E.js:63KB ExportAuditReport-B4m46ysk.js:19KB
+```
+
+Targets for task F1: preloadJs at most 900 KB (−30% of 1286), admin chunks at most 110 KB.
+
+Request counts of F14 (captured 2026-12-14, admin login): opening "Sức khoẻ dữ liệu" costs
+7 requests (2 answer 503), "Tài khoản" 4, "Nhật ký" 9, "Lịch sử xuất" 3, "Trợ lý AI" 10
+(4 answer 503). The bell sends 5 requests at app start.
+
+Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vite build] PASS`,
+`[build 3/3 build:server-v4 (lại)] PASS`, `=== Build: PASS | RAM trống thấp nhất 11.5 GB`
+(log `.tmp/test-runs/20261214-202414-build`).
+
 ## Log
 
-(empty: nothing executed yet)
+### A0 — baseline numbers (2026-12-14)
+
+- Done: script `.cutover/measure-admin.mjs` written; `pnpm run build:safe` PASS; numbers pasted
+  under "A0 baseline" above. No product code changed (allowed files only).
+- Verify: `node .cutover/measure-admin.mjs` prints `preloadJsKB=1286 preloadCssKB=194 adminChunksKB=213`.
+- Open: nothing.

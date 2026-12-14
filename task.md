@@ -1,5 +1,11 @@
 ## Handoff
 
+Done: admin A0 baseline (bead cng-gtdy.1, 2026-12-14) — do kich thuoc bundle nen cho spec admin-area-upgrade: preloadJs 1286 KB, preloadCss 194 KB, chunk khu quan tri cu 213 KB (muc tieu F1: <=900 KB, <=110 KB). Script .cutover/measure-admin.mjs (gitignored). Khong doi code san pham.
+Verify: pnpm run build:safe PASS (3/3, RAM thap nhat 11.5 GB); node .cutover/measure-admin.mjs in dung 3 so tren.
+Risk: khong.
+Decision: khong co gi phai hoi.
+Next: task A1 — go bo Tro ly AI cu.
+
 Done: LAN DUYET SPEC admin-area-upgrade (epic cng-gtdy, 2026-12-14) + tu soat 3 phan rui ro truoc khi giao. Lan chot them: L10 muc Truy cap + su kien dang nhap + thong tin may (IP, ten may, trinh duyet) CHI nguoi co accountManage thay (quan tri vien mac dinh); L11 quyen Dat lich gui bao cao mac dinh chi quan tri vien; L12 duyet spec, viec khac nguoi viet spec tu quyet. Tu soat (khong dung subagent) tim ra va da sua trong spec: (1) NGHIEM TRONG — tai khoan runtime cua kho du lieu KHONG co quyen TRUNCATE tren 11/33 bang va khong setval duoc 5/10 sequence (vai tro it quyen theo .cutover/initdb/10-runtime-role.sql) -> thiet ke khoi phuc doi sang DELETE theo thu tu con truoc cha + day sequence bang nextval, cam TRUNCATE/setval/GRANT (design 8.4, bat bien 11, task C2); (2) khoi phuc de len cau hinh sao luu (thu muc, lich) lam mat ban "truoc khi khoi phuc" -> giu nguyen tai lieu backup_settings_v1 (T5); (3) cookie xem thu het han de lai trang thai "khong luu duoc" -> /auth/session tu xoa cookie hong; (4) tai khoan bi khoa khong tim thay qua listAccounts -> moi tra cuu quan tri dung listAllAccounts; (5) hoan tac khoi phuc van phai kiem "dang co luot nhap chay"; (6) moi tai khoan dang luu DU 17 khoa quyen cu -> xac nhan migration 028 can thiet, sua dieu kien so sanh o task A4 (dataHealthManage cung ve theo mau). Mockup: Quan ly chi con Tinh trang + Nhat ky, khong thay su kien dang nhap.
 Verify: khong doi code san pham. Probe chi-doc quyen runtime tren stack test (33 bang, 10 sequence). Mockup tu kiem 45/45 PASS. 7 file spec LF. bd:check OK. Commit spec (xem git log).
 Risk: spec CHUA duoc model khac review doc lap (Lan khong yeu cau subagent) — handoff-prompt.md de nghi goi model manh ra sau A5 va sau C3. Khoi phuc chi duoc chay that o task C3 sau khi co ban dump ngoai ung dung.
