@@ -263,7 +263,7 @@ rows "LIST COMMIT 14.2".
 
 ## Group B. Server module `admin`
 
-- [ ] **B1 Module skeleton and account endpoints** (design 9). Difficulty MEDIUM.
+- [x] **B1 Module skeleton and account endpoints** (design 9). Difficulty MEDIUM.
   - Files: `server-v4/src/modules/admin/admin.module.ts`, `adminRoutes.ts`, `adminAccountsRoutes.ts`,
     `adminHttp.ts` (error helper, permission helpers `requireView(view)`, `requireAccountManage`),
     `adminAccess.ts` (server copy of `resolveAdminViews`, same table as design 2.1),

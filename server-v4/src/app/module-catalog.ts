@@ -1,4 +1,5 @@
 import type { DomainModule } from './domain-module.js';
+import { adminModule } from '../modules/admin/admin.module.js';
 import { alertsModule } from '../modules/alerts/alerts.module.js';
 import { authModule } from '../modules/auth/auth.module.js';
 import { backupModule } from '../modules/backup/backup.module.js';
@@ -17,6 +18,7 @@ import { teamsModule } from '../modules/teams/teams.module.js';
 export const moduleCatalog: readonly DomainModule[] = Object.freeze([
   alertsModule,
   authModule,
+  adminModule,
   backupModule,
   dataHealthModule,
   duplicatePolicyModule,

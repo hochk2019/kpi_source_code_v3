@@ -6,9 +6,9 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 
 ## Status
 
-- Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4.
-  Next task: A5 (accounts, sessions, lockout — note in the A4 entry: A5 must add the nine columns
-  to the CREATE TABLE statements of postgresAuthStore.ts). Migration 028 is applied on the test
+- Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
+  A5, B1. Next task: B2 (log sources, merge, routes — wire `recentActivity` of the account detail
+  endpoint, currently `[]` per tasks.md). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -89,6 +89,51 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### B1 — module skeleton and account endpoints (2026-12-15; bead cng-gtdy.8)
+
+- Done (design 9, 2.1, 5.2 rule 8, 7.4):
+  - `admin/adminAccess.ts`: server copy of `resolveAdminViews` — same table as design 2.1, strict
+    `=== true` so the string `'true'` grants nothing.
+  - `admin/adminHttp.ts`: the single error helper `{ ok: false, error: { code, message } }` of
+    design 9 plus `requireAccountManage` and `requireView(view)`; 401 `auth_required` and 403
+    `forbidden` reuse the exact sentences of authService/design 3.3.
+  - `admin/admin.module.ts`: catalog entry `admin` at `/api/v4/admin` listing every route of the
+    design file (status/log/access/accounts/view-as/backups groups); runtime wiring lands task by
+    task. `runtimeRouteCoverage.ts` needed no edit — it derives from the catalog.
+  - `admin/adminRoutes.ts`: `buildAdminRouter` — `/__meta` open, then the pool gate: no pool
+    (SQLite mode/tests) answers 501 `postgres_only` with `Tính năng này chỉ có trên hệ thống PostgreSQL.`
+    on every feature route. Mounted in `build-v4-app.ts` with the existing `declarationsPagePool`
+    (no new pool), the auth store and the system-events writer; `implementedModuleIds` gains `admin`.
+  - `admin/adminAccountsRoutes.ts` (under 300 lines): `GET /accounts` — every status, the account
+    shape of design 9 (`extra`/`missing` diffed against `getPermissionTemplate` over the 17 keys,
+    `permissionCount` counts held keys, `sessionCount` counts non-expired sessions, never any
+    `passwordHash`); `staffWithoutAccount` per design 5.2 rule 8 — a `team_memberships` row whose
+    `valid_during` contains today (Asia/Ho_Chi_Minh), linked member ids read as `legacy_member_id`,
+    only `active`/`locked` accounts count as "has account", deterministic `ORDER BY`;
+    `GET /accounts/:username` — same account plus `sessions` in the design 7.4 shape (id = first
+    16 hex of sha256(token), token never leaves the server, `current` = the caller's own session,
+    `userAgentLabel` via `describeUserAgent`, `machineLabel` looked up from `access_machines`),
+    404 `not_found`/`Không tìm thấy tài khoản.`, `recentActivity: []` until B2 per tasks.md.
+    Both handlers are try/catch wrapped (500 `internal_error`) per repo controller style.
+- Verify (all run 2026-12-15):
+  - The three task test files: `adminModule.test.js` 10/10, `adminAccountsRoutes.test.js` 15/15,
+    `moduleCatalog.test.js` — together 29/29 pass; all 11 rows of the task's test table covered.
+  - Regression sweep `adminModule + adminAccountsRoutes + moduleCatalog + appShell +
+    v4RolloutStatus + authRoutes + authAccountsAdmin + authLogin + postgresAuthStoreAdmin`:
+    `Test Files 9 passed (9)`, `Tests 91 passed (91)`.
+  - `pnpm run typecheck:server-v4` exit 0; `pnpm run lint:server-v4` exit 0.
+- Test-only fixture updates (task allows): `moduleCatalog.test.js` boundary list gains `admin`
+  after `auth`; `v4RolloutStatus.test.js` implemented-modules mirror gains `admin` (both pin the
+  module inventory, which this task extends).
+- Decision: (a) `holders` counts `active` accounts holding `accountManage` — consistent with the
+  by-permission view footer `Chỉ tính tài khoản đang dùng.` and with the G1 guard semantics of A5;
+  (b) `requireView(view)` is curried so route files can pre-bind `const requireStatus = requireView('status')`;
+  (c) when the auth store lacks `listAllAccounts` (SQLite) the accounts endpoints answer the same
+  501 `postgres_only` — that combination cannot occur in the production wiring;
+  (d) account sorting follows the store order (`sortAuthAccounts` by username) — design pins none.
+- Open: `recentActivity` of the detail endpoint is `[]` until B2 wires the log merge; view-as,
+  access, log, status and backup routes are catalog metadata only until B2–B5/D land.
 
 ### A5 — accounts, sessions, lockout, temporary passwords (2026-12-15; bead cng-gtdy.6)
 

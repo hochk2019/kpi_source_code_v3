@@ -14,6 +14,7 @@ const READY_DB_FILE = path.resolve(process.cwd(), 'package.json');
 const implementedModuleIds = [
   'alerts',
   'auth',
+  'admin',
   'backup',
   'data-health',
   'duplicate-policy',

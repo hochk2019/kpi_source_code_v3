@@ -13,6 +13,7 @@ import { buildAlertsRouter } from '../modules/alerts/alertsRoutes.js';
 import { createAlertsRuntime, type AlertsRuntime } from '../modules/alerts/alertsRuntime.js';
 import { buildAuthRouter } from '../modules/auth/authRoutes.js';
 import { createSystemEventWriter, type SystemEventWriter } from '../modules/admin/systemEvents.js';
+import { buildAdminRouter } from '../modules/admin/adminRoutes.js';
 import { readClientNetwork } from '../http/clientNetwork.js';
 import { buildBackupRouter } from '../modules/backup/backupRoutes.js';
 import {
@@ -198,6 +199,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   const implementedModuleIds = new Set([
     'alerts',
     'auth',
+    'admin',
     'kpi-rules',
     'kpi-adjustments',
     'backup',
@@ -289,6 +291,20 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
         buildAuthRouter(domainModule, persistence.authStore, {
           events: systemEvents,
           readNetwork: readClientNetwork,
+        }),
+      );
+      continue;
+    }
+
+    if (domainModule.id === 'admin') {
+      // design 9 (admin-area-upgrade): pool la declarationsPagePool hien co — khong tao pool moi;
+      // khong co pool (che do SQLite/test) thi moi route tinh nang cua admin tra 501 postgres_only.
+      app.use(
+        domainModule.basePath,
+        buildAdminRouter(domainModule, {
+          pool: declarationsPagePool,
+          authStore: persistence.authStore,
+          events: systemEvents,
         }),
       );
       continue;

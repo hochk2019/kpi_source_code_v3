@@ -1,0 +1,47 @@
+import express, { type Router } from 'express';
+
+import type { DomainModule } from '../../app/domain-module.js';
+import type { AuthStore } from '../auth/authStore.js';
+import type { SystemEventWriter } from './systemEvents.js';
+import { sendPostgresOnly } from './adminHttp.js';
+import { buildAdminAccountsRouter } from './adminAccountsRoutes.js';
+
+type PoolLike = { query: (text: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> };
+
+// design 9: ports phuc vu cac route tinh trang/hop thu (B4) — B1 chua dung toi
+// nhung giu trong chu ky ham de khoi phai doi diem goi sau nay.
+export type AdminPorts = {
+  readSyncStatus?: () => Promise<unknown>;
+  readUnknownTypeCodes?: () => Promise<unknown>;
+  isPublicViewerEnabled?: () => boolean;
+  schemaVersion?: () => Promise<number>;
+};
+
+export type AdminRouterOptions = {
+  pool?: PoolLike;
+  authStore?: AuthStore | null;
+  events?: SystemEventWriter;
+  ports?: AdminPorts;
+};
+
+export function buildAdminRouter(domainModule: DomainModule, options: AdminRouterOptions): Router {
+  const router = express.Router();
+
+  router.get('/__meta', (_req, res) => {
+    res.json({ ok: true, module: domainModule });
+  });
+
+  // design 9: khong co pool thi moi route tinh nang tra 501 postgres_only
+  // (trang quan tri chi ton tai tren he thong PostgreSQL).
+  router.use((req, res, next) => {
+    if (options.pool) {
+      next();
+      return;
+    }
+    sendPostgresOnly(res);
+  });
+
+  router.use('/accounts', buildAdminAccountsRouter(options));
+
+  return router;
+}

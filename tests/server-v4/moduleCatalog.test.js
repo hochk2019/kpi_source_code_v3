@@ -8,6 +8,7 @@ describe('server-v4 module catalog', () => {
     expect(moduleCatalog.map((entry) => entry.id)).toEqual([
       'alerts',
       'auth',
+      'admin',
       'backup',
       'data-health',
       'duplicate-policy',
