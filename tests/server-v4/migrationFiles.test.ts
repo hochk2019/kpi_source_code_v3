@@ -265,7 +265,8 @@ describe('Migration SQL Content', () => {
         m.name !== 'team_kind' &&
         m.name !== 'hq_offices' &&
         m.name !== 'hq_office_catalog_names' &&
-        m.name !== 'hq_office_ck_short_names',
+        m.name !== 'hq_office_ck_short_names' &&
+        m.name !== 'admin_area',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');
@@ -480,5 +481,61 @@ describe('Migration 027: hq_office_ck_short_names (bead cng-4cgk — Lan chon da
     expect(up).not.toContain('raw_name');
     // UPDATE thuan tuy — von idempotent; down khoi phuc dang dai cua migration 026
     expect(migration().down).toContain('HQ Cửa khẩu cảng Thanh Hóa');
+  });
+});
+
+describe('migration 028 admin_area', () => {
+  const migration028 = () => {
+    const found = allMigrations.find((m) => m.version === 28);
+    expect(found).toBeDefined();
+    return found!;
+  };
+
+  it('danh sach migration ket thuc bang 028', () => {
+    const last = allMigrations[allMigrations.length - 1]!;
+    expect(last.version).toBe(28);
+    expect(last.name).toBe('admin_area');
+  });
+
+  it('up tao ba bang moi', () => {
+    const up = migration028().up;
+    expect(up).toContain('CREATE TABLE IF NOT EXISTS system_events');
+    expect(up).toContain('CREATE TABLE IF NOT EXISTS access_machines');
+    expect(up).toContain('CREATE TABLE IF NOT EXISTS access_daily');
+  });
+
+  it('up co chin cau ADD COLUMN IF NOT EXISTS', () => {
+    const up = migration028().up;
+    const matches = up.match(/ADD COLUMN IF NOT EXISTS/g) ?? [];
+    expect(matches.length).toBe(9);
+    expect(up).toContain('ALTER TABLE auth_accounts ADD COLUMN IF NOT EXISTS must_change_password');
+    expect(up).toContain('ALTER TABLE auth_accounts ADD COLUMN IF NOT EXISTS last_login_at');
+    expect(up).toContain('ALTER TABLE auth_accounts ADD COLUMN IF NOT EXISTS failed_login_count');
+    expect(up).toContain('ALTER TABLE auth_accounts ADD COLUMN IF NOT EXISTS locked_until');
+    expect(up).toContain('ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS last_seen_at');
+    expect(up).toContain('ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS ip');
+    expect(up).toContain('ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS machine_name');
+    expect(up).toContain('ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS user_agent');
+    expect(up).toContain('ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS view_as_by');
+  });
+
+  it('up co UPDATE auth_accounts don quyen thua cua design 3.2', () => {
+    const up = migration028().up;
+    expect(up).toContain('UPDATE auth_accounts');
+    expect(up).toContain('permissions_override');
+    expect(up).toContain("- 'accountManage'");
+    expect(up).toContain("- 'dataHealthManage'");
+    expect(up).toContain("- 'aiAssistUse'");
+    expect(up).toContain("- 'aiAssistManage'");
+    expect(up).toContain("- 'notificationView'");
+  });
+
+  it('down go ba bang va chin cot', () => {
+    const down = migration028().down;
+    expect(down).toContain('DROP TABLE IF EXISTS system_events');
+    expect(down).toContain('DROP TABLE IF EXISTS access_machines');
+    expect(down).toContain('DROP TABLE IF EXISTS access_daily');
+    const drops = down.match(/DROP COLUMN IF EXISTS/g) ?? [];
+    expect(drops.length).toBe(9);
   });
 });

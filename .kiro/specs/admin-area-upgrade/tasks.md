@@ -179,7 +179,7 @@ rows "LIST COMMIT 14.2".
     prints only lines of `authShared.ts`, `uiPreferencesService.ts` and `sharedSyncStorage.ts`
     (plus imports); lint; both typechecks.
 
-- [ ] **A4 Migration 028, system events, client network identity** (design 4.1, 6.1, 7.1, 7.2). Difficulty MEDIUM.
+- [x] **A4 Migration 028, system events, client network identity** (design 4.1, 6.1, 7.1, 7.2). Difficulty MEDIUM.
   - Files: `server-v4/src/migration/files/028_admin_area.ts` (new), `migration/files/index.ts`,
     `tests/server-v4/migrationFiles.test.ts`, `server-v4/src/modules/admin/systemEvents.ts` (new),
     `server-v4/src/http/clientNetwork.ts` (new), `server-v4/src/modules/reporting/reportingRuntime.ts`

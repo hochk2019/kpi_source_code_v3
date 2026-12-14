@@ -6,9 +6,11 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 
 ## Status
 
-- Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3.
-  Next task: A4 (migration 028 — see the warning in the A2 entry: the test-stack API must not be
-  rebuilt or restarted until migration 028 is applied).
+- Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4.
+  Next task: A5 (accounts, sessions, lockout — note in the A4 entry: A5 must add the nine columns
+  to the CREATE TABLE statements of postgresAuthStore.ts). Migration 028 is applied on the test
+  stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
+  longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
   this spec).
 
@@ -17,7 +19,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 - Branch `feat/system-redesign-2026`, last commit before this spec `cb6a05d`. Never push.
 - Test stack: API `http://127.0.0.1:5001`, UI `http://127.0.0.1:4180`, PostgreSQL on host port
   **25433** (Windows reserved 5433 after a hibernate; the value lives in `.env.cutover.local` and
-  `docker-compose.cutover.yml`, both gitignored). Schema version 27. Never trigger an ECUS sync
+  `docker-compose.cutover.yml`, both gitignored). Schema version 28 since A4. Never trigger an ECUS sync
   there: it talks to the real ECUS.
 - Accounts on the test stack: `admin` (role admin), `demo.creator` (manager), `Nhanvien`
   (staff); four more rows have `status = 'deleted'`.
@@ -87,6 +89,46 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### A4 — migration 028, system events, client network identity (2026-12-14; bead cng-gtdy.5)
+
+- Done:
+  - Migration 028 `admin_area`: nine new columns on `auth_accounts`/`auth_sessions` (design 4.1),
+    tables `system_events` (design 6.1) and `access_machines`/`access_daily` (design 7.2), plus the
+    one-time override clean-up of design 3.2 (removes `accountManage`, `dataHealthManage`,
+    `aiAssistUse`, `aiAssistManage`, `notificationView` from every stored `permissions_override`).
+    `down` drops the three tables and exactly the nine columns. `admin_area` was added to the
+    exclusion list of the test "all entity tables have updated_at triggers" — the new tables are
+    log/access tables without `updated_at`, per design.
+  - `server-v4/src/http/clientNetwork.ts`: `readClientNetwork`, `normalizeIp`,
+    `describeUserAgent`, `isLoopback` per T13 — `X-Forwarded-For` is only trusted when the socket
+    peer is loopback or listed in `KPI_TRUSTED_PROXIES`.
+  - `server-v4/src/modules/admin/systemEvents.ts`: `createSystemEventWriter`; `record()` never
+    throws (one `console.error` on pool failure); the INSERT holds no password or token column.
+  - `reportingRuntime.ts`: `resolveClientNetworkMeta` now reads ip/user-agent through
+    `readClientNetwork`; `clientHost` still comes from `x-client-hostname`/`x-forwarded-host`
+    (unchanged). The old unconditional-XFF helper is deleted.
+  - `vite.config.js`: `xfwd: true` on the `/api` dev proxy (the config has no `preview` section).
+- Test-stack verification (the required before/after comparison):
+  - Before snapshot printed for all 7 accounts with the pre-A2 `mergePermissions`
+    (`git show abf4717~1:packages/domain/src/accountRoles.js` saved under `.tmp/`).
+  - `node .cutover/run-migration.mjs` printed
+    `MIGRATION_RESULT {"appliedCount":1,"actualVersion":28,"compatible":true,"allowsDataMigration":true,"runtimeRW":"verified"}`
+    — **actualVersion 28**.
+  - After snapshot printed with the new code; comparison:
+    `COMPARE: 7 tai khoan kiem tra, 0 van de` / `COMPARE OK: hai danh sach khop nhau theo luat task A4`.
+    The only differences are the allowed ones: AI keys gone everywhere; `dataOverride`,
+    `reportsSchedule`, `dataHealthManage` true exactly for `admin` (the only account that had
+    `accountManage`); `demo.creator` (manager, no `accountManage`) correctly lost `dataHealthManage`.
+- Verify (all run 2026-12-14):
+  - `pnpm exec vitest run tests/server-v4/reportingRuntime.test.js tests/server-v4/reportingExportRoutes.test.js tests/server-v4/reportingService.test.js tests/server-v4/reportingProjectionPostgres.test.js tests/server-v4/reportingTimeline.service.test.ts tests/server-v4/migrationFiles.test.ts tests/server-v4/clientNetwork.test.js tests/server-v4/adminSystemEvents.test.js --environment node`:
+    `Test Files 8 passed (8)`, `Tests 88 passed (88)`.
+  - `pnpm run lint:server-v4` exit 0; `pnpm run typecheck:server-v4` exit 0.
+- Decision (rule 5): the matching `CREATE TABLE IF NOT EXISTS` columns in `postgresAuthStore.ts`
+  (last sentence of design 4.1) are deferred to task A5 — that file is not in A4's file list but
+  heads A5's, and design 4.2 makes A5 implement the store members that use those columns.
+  **A5 must add the nine columns to both CREATE TABLE statements there.**
+- Open: nothing.
 
 ### A3 — permission rules P1 to P8 and guards (2026-12-14)
 

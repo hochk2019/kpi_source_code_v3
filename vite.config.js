@@ -64,6 +64,8 @@ export default defineConfig({
 
         changeOrigin: true,
 
+        xfwd: true,
+
       },
 
     },

@@ -10,6 +10,7 @@ import {
 import type { AuthStore } from '../auth/authStore.js';
 import type { AuthAccountRecord } from '../auth/authTypes.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
+import { readClientNetwork } from '../../http/clientNetwork.js';
 import type { ReportingProjectionPersistence } from '../../persistence/reportingProjectionPersistence.js';
 import type { ReportingRepositoryReaders } from './ReportingRepository.js';
 import type { ReportingRuntime } from './reportingRoutes.js';
@@ -677,43 +678,21 @@ function normalizeDateTime(value: unknown): string {
 }
 
 function resolveClientNetworkMeta(req: Request): ClientNetworkMeta {
-  const forwardedFor = getSingleHeaderValue(req, 'x-forwarded-for');
-  const realIp = getSingleHeaderValue(req, 'x-real-ip');
-  const ipSources = [forwardedFor, realIp, req.ip, req.socket?.remoteAddress];
-
-  let ipAddress: string | null = null;
-  for (const source of ipSources) {
-    const candidate = normalizeClientIpAddress(source);
-    if (candidate) {
-      ipAddress = candidate;
-      break;
-    }
-  }
+  // T13: ip and user-agent come from readClientNetwork — X-Forwarded-For is only
+  // trusted from loopback or configured proxy peers; clientHost stays header-based.
+  const network = readClientNetwork(req);
 
   const clientHostHeader =
     getSingleHeaderValue(req, 'x-client-hostname') ||
     getSingleHeaderValue(req, 'x-forwarded-host') ||
     '';
   const clientHost = normalizeText(clientHostHeader).split(',')[0].replace(/:\d+$/, '') || null;
-  const userAgent = getSingleHeaderValue(req, 'user-agent') || '';
 
   return {
-    ipAddress,
+    ipAddress: network.ip || null,
     clientHost,
-    userAgent,
+    userAgent: network.userAgent,
   };
-}
-
-function normalizeClientIpAddress(value: unknown): string | null {
-  const text = normalizeText(value);
-  if (!text) {
-    return null;
-  }
-  const first = text.split(',')[0].trim();
-  if (!first) {
-    return null;
-  }
-  return first.replace(/^::ffff:/i, '') || null;
 }
 
 function setAttachmentHeaders(res: Response, filename: string): void {
