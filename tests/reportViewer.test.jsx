@@ -221,7 +221,7 @@ describe("ReportViewer", () => {
     );
     await sharedSetItem(RULES_KEY, JSON.stringify(DEFAULT_RULES));
 
-    render(<ReportViewer currentUser={{ role: "admin" }} />);
+    render(<ReportViewer currentUser={{ role: "admin", username: "admin", permissions: { reportsSchedule: true, accountManage: true } }} />);
 
     expect((await screen.findAllByRole("group", { name: /điều khiển báo cáo kpi/i })).length).toBeGreaterThan(0);
 
@@ -261,7 +261,7 @@ describe("ReportViewer", () => {
     );
     await sharedSetItem(RULES_KEY, JSON.stringify(DEFAULT_RULES));
 
-    render(<ReportViewer currentUser={{ role: "admin" }} />);
+    render(<ReportViewer currentUser={{ role: "admin", username: "admin", permissions: { reportsSchedule: true, accountManage: true } }} />);
 
     // Layout 5 view: moi view render panel tuong ung (spec ui-refresh-2026 task 2.2)
     // Overview mac dinh: khoi ghi chu da bo (report-page-upgrade B3, D5)

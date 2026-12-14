@@ -218,7 +218,7 @@ rows "LIST COMMIT 14.2".
   - Verify: the three test files; `tests/server-v4/reporting*` files that cover the export audit;
     lint:server-v4; typecheck:server-v4.
 
-- [ ] **A5 Accounts, sessions, lockout, temporary passwords** (R5.5, R5.6, R7.2, R7.3; design 4.2 to 4.5). Difficulty HIGH.
+- [x] **A5 Accounts, sessions, lockout, temporary passwords** (R5.5, R5.6, R7.2, R7.3; design 4.2 to 4.5). Difficulty HIGH.
   - Files: `server-v4/src/modules/auth/` (`authStore.ts`, `authTypes.ts`, `postgresAuthStore.ts`,
     `authService.ts`, `AuthController.ts`, `authRoutes.ts`, `authShared.ts`),
     `server-v4/src/app/build-v4-app.ts` (pass `{ events, readNetwork }` to `buildAuthRouter`),

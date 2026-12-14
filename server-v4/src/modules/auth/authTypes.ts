@@ -1,5 +1,7 @@
 export type AuthPermissionMap = Record<string, boolean>;
 
+export type AuthAccountStatus = 'active' | 'locked' | 'deleted';
+
 export interface AuthAccountRecord {
   username: string;
   passwordHash: string;
@@ -22,6 +24,17 @@ export interface AuthAccountView {
   memberName: string | null;
   teamId: string | null;
   teamName: string | null;
+  mustChangePassword?: boolean;
+}
+
+// design 4.2: bản ghi đầy đủ của mọi trạng thái, chỉ có khi store hỗ trợ
+// (PostgreSQL); các cột thời gian chuẩn hóa ISO string, null khi chưa có.
+export interface AccountAdminRecord extends AuthAccountRecord {
+  status: AuthAccountStatus;
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+  lockedUntil: string | null;
+  createdAt: string | null;
 }
 
 export interface AuthSessionRecord {
@@ -30,3 +43,24 @@ export interface AuthSessionRecord {
   createdAt: number;
   expiresAt: number;
 }
+
+// design 4.2: phiên chưa hết hạn kèm nhận diện máy khách (7.1).
+export interface SessionAdminRecord {
+  token: string;
+  username: string;
+  createdAt: number;
+  expiresAt: number;
+  lastSeenAt: number | null;
+  ip: string | null;
+  machineName: string | null;
+  userAgent: string | null;
+  viewAsBy: string | null;
+}
+
+export type CreateSessionMeta = {
+  ip?: string | null;
+  machineName?: string | null;
+  userAgent?: string | null;
+  viewAsBy?: string | null;
+  ttlMs?: number;
+};

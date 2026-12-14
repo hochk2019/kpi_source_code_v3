@@ -101,7 +101,14 @@ function computeDefaultRange() {
 
   from.setDate(from.getDate() - 6);
 
-  const toString = (date) => date.toISOString().slice(0, 10);
+  // Ngày theo múi giờ LOCAL (giống production dùng localIsoDate): toISOString là
+  // giờ UTC nên test chạy trong khoảng 0h-7h sáng giờ VN sẽ lệch một ngày.
+  const toString = (date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
 
   return {
 

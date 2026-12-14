@@ -12,6 +12,8 @@ import { resolveServerV4Config, type ServerV4ConfigInput } from '../config/serve
 import { buildAlertsRouter } from '../modules/alerts/alertsRoutes.js';
 import { createAlertsRuntime, type AlertsRuntime } from '../modules/alerts/alertsRuntime.js';
 import { buildAuthRouter } from '../modules/auth/authRoutes.js';
+import { createSystemEventWriter, type SystemEventWriter } from '../modules/admin/systemEvents.js';
+import { readClientNetwork } from '../http/clientNetwork.js';
 import { buildBackupRouter } from '../modules/backup/backupRoutes.js';
 import {
   createBackupAdminRuntime,
@@ -84,6 +86,7 @@ export type BuildV4AppOptions = ServerV4ConfigInput & {
   };
   alerts?: AlertsRuntime;
   backup?: BackupAdminRuntime;
+  systemEvents?: SystemEventWriter;
   dataHealth?: {
     readDataHealthSnapshot?: () => Promise<unknown>;
   };
@@ -137,6 +140,11 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     config.persistenceMode === 'postgres' && config.postgresUrl
       ? new Pool({ connectionString: config.postgresUrl, max: 4 })
       : undefined;
+  // design 9: writer nhật ký hệ thống dùng chung pool nhỏ hiện có, không tạo pool mới;
+  // chế độ SQLite/test không có pool thì im lặng trừ khi test tự truyền options.systemEvents.
+  const systemEvents =
+    options.systemEvents ??
+    (declarationsPagePool ? createSystemEventWriter(declarationsPagePool) : undefined);
   // Design 4.1: cac phieu diem tham chieu so to khai (full hoac 11 so) cho trang chi tiet.
   // Mot cau SELECT tren kpi_adjustments, moi nhat truoc, toi da 20 phieu.
   const slipsByDeclaration = declarationsPagePool
@@ -276,7 +284,13 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     }
 
     if (domainModule.id === 'auth') {
-      app.use(domainModule.basePath, buildAuthRouter(domainModule, persistence.authStore));
+      app.use(
+        domainModule.basePath,
+        buildAuthRouter(domainModule, persistence.authStore, {
+          events: systemEvents,
+          readNetwork: readClientNetwork,
+        }),
+      );
       continue;
     }
 

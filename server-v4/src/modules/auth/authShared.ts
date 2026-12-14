@@ -77,6 +77,25 @@ export const CSRF_COOKIE_NAME = 'kpi_csrf';
 export const CSRF_HEADER_NAME = 'x-csrf-token';
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const AUTH_ACCOUNTS_STORAGE_KEY = 'kpi_users_v1';
+// design 4.3: sai mật khẩu 10 lần liên tiếp thì khóa tạm 5 phút.
+export const LOGIN_LOCK_AFTER = 10;
+export const LOGIN_LOCK_MINUTES = 5;
+
+// design 4.4: mật khẩu tạm dạng Kpi-xxxx-xxxx; bảng chữ loại các ký tự dễ nhầm
+// (l, i, o, 0, 1). Sinh lại tới khi 8 ký tự có đủ chữ thường, chữ hoa và số.
+const TEMP_PASSWORD_ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function generateTemporaryPassword(): string {
+  for (;;) {
+    let body = '';
+    for (let index = 0; index < 8; index += 1) {
+      body += TEMP_PASSWORD_ALPHABET[crypto.randomInt(TEMP_PASSWORD_ALPHABET.length)];
+    }
+    if (/[a-z]/.test(body) && /[A-Z]/.test(body) && /[0-9]/.test(body)) {
+      return `Kpi-${body.slice(0, 4)}-${body.slice(4)}`;
+    }
+  }
+}
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, PASSWORD_SALT_ROUNDS);
@@ -331,16 +350,20 @@ export function normalizeUpdatedAt(value: unknown): string {
   return date.toISOString();
 }
 
+// design 3.1/3.2: permissions_override chỉ giữ các key sai biệt so với mẫu vai trò.
+// Hàm này trả về map THƯA — chỉ các key được ghi boolean tường minh — để
+// mergePermissions rơi về mẫu cho key vắng. (Trước đây nó ép key vắng thành false
+// tường minh, làm mẫu vai trò vô hiệu và khiến tài khoản admin mất quyền quản trị
+// sau khi migration 028 dọn override — phát hiện khi nghiệm thu A5.)
 export function normalizePermissionOverrides(value: unknown): Record<string, boolean> {
   const overrides = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const normalized: Record<string, boolean> = {};
 
   for (const key of ACCOUNT_PERMISSION_KEYS) {
-    if (key === 'reportsExport') {
-      normalized[key] = (overrides as Record<string, unknown>)[key] !== false;
-      continue;
+    const raw = (overrides as Record<string, unknown>)[key];
+    if (typeof raw === 'boolean') {
+      normalized[key] = raw;
     }
-    normalized[key] = (overrides as Record<string, unknown>)[key] === true;
   }
 
   return normalized;

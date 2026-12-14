@@ -90,6 +90,71 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 
 ## Log
 
+### A5 — accounts, sessions, lockout, temporary passwords (2026-12-15; bead cng-gtdy.6)
+
+- Done (design 4.2–4.5, 6.1):
+  - `authStore.ts`/`authTypes.ts`: new optional members (`listAllAccounts`, `setAccountStatus`,
+    `setMustChangePassword`, `recordLoginSuccess`, `recordLoginFailure`, `listSessions`,
+    `touchSessions`, `deleteSessionsForUser`, `createSession` metadata) — only
+    `PostgresAuthStore` implements them; the SQLite/fake fallback is untouched.
+  - `postgresAuthStore.ts`: full implementation of the optional members; the nine columns of
+    design 4.1 in both `CREATE TABLE IF NOT EXISTS` statements (the A4 handoff requirement),
+    plus the missing `created_at`; `saveAccounts` upsert never touches the admin columns and
+    soft-deletes active accounts missing from the payload (never on an empty payload);
+    the 5-minute lock resets the failure counter to 0 per design 4.3 row 5.
+  - `authService.ts`: login table of design 4.3 — unknown/deleted username is a bare 401,
+    admin-locked accounts get 403 `account_locked`, a temporary lock answers 429 `login_locked`
+    even with the right password, attempts 1–9 count down in the Vietnamese sentence, attempt 10
+    locks for 5 minutes and writes `auth/login.locked`; concurrent sessions allowed, created with
+    ip/machineName/userAgent; logout and session restore write events; `generateTemporaryPassword`
+    (`Kpi-xxxx-xxxx`, `crypto.randomInt`, regenerated until it holds lower+upper+digit) when
+    creating/resetting without a password, forcing `mustChangePassword`; lifecycle —
+    `PATCH` accepts `status: active|locked` (locking deletes the account's sessions), `DELETE`
+    soft-deletes, `POST /accounts/:username/restore` only revives deleted ones; guards G1/G2 count
+    holders as `status='active'` accounts holding `accountManage` on post-change state (counted
+    before stripping admin fields, fixing a subtle miscount of locked holders); every action
+    writes `system_events` per design 6.1 — no field ever holds password/hash/token/temp password
+    (test asserts this over a full action chain).
+  - `AuthController`/`authRoutes`: status in the patch schema, optional password in create/reset
+    schemas, the restore route, network context plumbed into every service call.
+  - `build-v4-app.ts`: `buildAuthRouter` now receives `{ events, readNetwork }` — system events
+    written through `declarationsPagePool`; `auth.module.ts` catalog lists all account routes.
+- Test-stack verification (the part unit tests cannot cover — real Postgres):
+  - Wrote `.cutover/accept-a5-auth-api.mjs` (gitignored like its siblings): wrong password once
+    answers the exact countdown sentence (proves lockout works on real SQL), correct login 200,
+    session carries `mustChangePassword`, `/accounts` 200 without `passwordHash`, and
+    `system_events` holds `login.ok`/`login.failed` rows with no password anywhere.
+    Final result: **16 PASS, 0 FAIL**. `accept-public-viewer-api.mjs`: **39 PASS, 0 FAIL**.
+  - During that acceptance the API answered `accountManage: false` for admin — traced layer by
+    layer (DB rows correct, domain merge correct, store output wrong) to a real production bug:
+    `normalizePermissionOverrides` turned every key missing from `permissions_override` into an
+    explicit `false`, so the role template never applied. Before migration 028 the override rows
+    always carried every key, so the bug was invisible; the clean-up of design 3.2 exposed it —
+    admin lost all admin powers on the real system. Fixed by returning a sparse map (only keys
+    explicitly present), with a regression test in `postgresAuthStoreAdmin.test.js`.
+- Verify (all run 2026-12-15):
+  - `pnpm test:safe:all` (final run, after every production edit including the sparse-override fix):
+    `=== Tổng tất cả: PASS | 8 lô | file 682 pass, 0 fail, 0 skip (682) | test 7170 pass, 0 fail, 1 skip (7171) | 359.9 s`
+    (log `.tmp/test-runs/20261215-005858-all`).
+  - The two changed auth files plus regression: `authLogin`/`authAccountsAdmin`/`authRoutes`/
+    `postgresAuthStoreAdmin`/`postgresAuthStoreDeleteAccount` 51/51 pass.
+  - `pnpm run lint:server-v4` exit 0; `pnpm run typecheck:server-v4` exit 0.
+- Test-only pre-existing fixes made during the checkpoint (disclosed per task rules):
+  `tests/reportViewer.test.jsx` fixtures now pass explicit permissions (P7 reads permissions,
+  not role — regression left over from A3); `tests/ExportAuditReport.test.jsx`
+  `computeDefaultRange` now formats local dates like production (`toISOString` is UTC — the
+  test failed between 00:00 and 07:00 ICT).
+- Decision: (a) `normalizePermissionOverrides` is now sparse — the bug was small, central to A5
+  acceptance, and blocking, so it is fixed here with its regression test rather than deferred;
+  (b) permission-event summaries use the technical keys (`dataOverride`), not the Vietnamese
+  labels — those labels live in the client-only `adminPermissions.js`; (c) accounts whose store
+  lacks `listAllAccounts` treat restore as 404 (degraded capability, consistent with 4.2);
+  (d) `saveAccounts` still writes merged full-key permissions back to `permissions_override`
+  when a profile is saved — pre-existing behaviour, unchanged here; the new admin UI tasks own
+  the decision to write sparse overrides.
+- Open: nothing for A5. The next admin-UI tasks should decide whether account editing writes
+  sparse overrides (design 3.1) — currently every save re-freezes the full key set.
+
 ### A4 — migration 028, system events, client network identity (2026-12-14; bead cng-gtdy.5)
 
 - Done:

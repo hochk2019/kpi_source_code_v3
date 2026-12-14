@@ -19,7 +19,11 @@ export const authModule = createDomainModule({
       routes: [
         { method: 'GET', path: '/accounts', purpose: 'List accounts for account management.' },
         { method: 'POST', path: '/accounts', purpose: 'Create a new account.' },
-        { method: 'PATCH', path: '/accounts/:username', purpose: 'Update account profile and permissions.' },
+        { method: 'PATCH', path: '/accounts/:username', purpose: 'Update account profile, permissions and lock status.' },
+        { method: 'POST', path: '/accounts/:username/password', purpose: 'Reset an account password (or mint a temporary one).' },
+        { method: 'POST', path: '/accounts/:username/restore', purpose: 'Restore a soft-deleted account.' },
+        { method: 'DELETE', path: '/accounts/:username', purpose: 'Soft-delete an account.' },
+        { method: 'POST', path: '/password/change', purpose: 'Change the signed-in account password.' },
       ],
     },
   ],

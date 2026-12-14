@@ -1,9 +1,12 @@
 import bcrypt from 'bcryptjs';
 
-import { getPermissionTemplate, mergePermissions, normalizeRoleKey } from '../../../../packages/domain/src/accountRoles.js';
+import { getPermissionTemplate, mergePermissions, normalizeRoleKey, ROLE_LABELS } from '../../../../packages/domain/src/accountRoles.js';
+import type { SystemEventInput, SystemEventWriter } from '../admin/systemEvents.js';
 import type { AuthStore } from './authStore.js';
 import {
+  generateTemporaryPassword,
   hashPassword,
+  LOGIN_LOCK_AFTER,
   MIN_PASSWORD_LENGTH,
   normalizeDisplayName,
   normalizeNullableText,
@@ -12,7 +15,19 @@ import {
   sortAuthAccounts,
   toUsernameKey,
 } from './authShared.js';
-import type { AuthAccountRecord, AuthAccountView } from './authTypes.js';
+import type { AccountAdminRecord, AuthAccountRecord, AuthAccountStatus, AuthAccountView } from './authTypes.js';
+
+// Nhận diện mạng của máy khách (design 7.1) do controller đọc từ request và
+// truyền xuống — service không phụ thuộc Express.
+export type AuthNetworkContext = {
+  ip?: string | null;
+  machineName?: string | null;
+  userAgent?: string | null;
+};
+
+export type AuthServiceDeps = {
+  events?: SystemEventWriter;
+};
 
 export type LoginPayload = {
   username: string;
@@ -23,7 +38,8 @@ type PermissionOverrides = Partial<Record<string, boolean | undefined>>;
 
 export type CreateAccountPayload = {
   username: string;
-  password: string;
+  // design 4.4: tùy chọn — thiếu thì máy chủ sinh mật khẩu tạm.
+  password?: string;
   role?: string;
   name?: string;
   permissions?: PermissionOverrides;
@@ -41,11 +57,14 @@ export type UpdateAccountPayload = {
   memberName?: string | null;
   teamId?: string | null;
   teamName?: string | null;
+  // design 4.5: khóa/mở khóa tài khoản; xóa mềm và khôi phục đi qua route riêng.
+  status?: 'active' | 'locked';
 };
 
 export type SetAccountPasswordPayload = {
   username: string;
-  password: string;
+  // design 4.4: tùy chọn — thiếu thì máy chủ sinh mật khẩu tạm.
+  password?: string;
 };
 
 export type ChangeOwnPasswordPayload = {
@@ -59,6 +78,7 @@ export class AuthHttpError extends Error {
     readonly statusCode: number,
     readonly code: string,
     message: string,
+    readonly extras?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'AuthHttpError';
@@ -66,29 +86,119 @@ export class AuthHttpError extends Error {
 }
 
 export class AuthService {
-  constructor(private readonly authStore: AuthStore) {}
+  constructor(
+    private readonly authStore: AuthStore,
+    private readonly deps: AuthServiceDeps = {},
+  ) {}
 
-  async login(payload: LoginPayload): Promise<{
+  // design 4.3: thứ tự kiểm tra cố định — không tồn tại/đã xóa, bị khóa, đang
+  // khóa tạm, rồi mới so mật khẩu. Không xóa phiên cũ khi đăng nhập (L5: nhiều
+  // máy cùng lúc). Khi store thiếu các thành viên tùy chọn (SQLite) thì không
+  // có khóa tạm, không có last-login: sai mật khẩu luôn trả câu trơn.
+  async login(payload: LoginPayload, network?: AuthNetworkContext): Promise<{
     user: AuthAccountView;
     token: string;
     expiresAt: number;
   }> {
-    const accounts = await this.authStore.listAccounts();
+    const accounts = await this.listAccountsIncludingLocked();
     const account = findAccount(accounts, payload.username);
-    if (!account) {
-      throw new AuthHttpError(401, 'invalid_credentials', 'Sai tài khoản hoặc mật khẩu.');
+    const usernameInput = `${payload.username ?? ''}`.trim();
+
+    // (1) không biết tài khoản hoặc tài khoản đã xóa.
+    if (!account || accountStatusOf(account) === 'deleted') {
+      await this.recordEvent({
+        area: 'auth',
+        action: 'login.failed',
+        actor: null,
+        subject: usernameInput || null,
+        summary: 'Đăng nhập sai mật khẩu',
+        payload: { username: usernameInput },
+      }, network);
+      throw new AuthHttpError(401, 'invalid_credentials', 'Sai tên đăng nhập hoặc mật khẩu.');
+    }
+
+    // (2) tài khoản bị quản trị viên khóa.
+    if (accountStatusOf(account) === 'locked') {
+      await this.recordEvent({
+        area: 'auth',
+        action: 'login.failed',
+        actor: null,
+        subject: account.username,
+        summary: 'Đăng nhập sai mật khẩu',
+        payload: { username: account.username },
+      }, network);
+      throw new AuthHttpError(403, 'account_locked', 'Tài khoản đã bị khóa. Liên hệ quản trị viên.');
+    }
+
+    // (3) đang trong thời gian khóa tạm — kể cả khi mật khẩu đúng.
+    const lockedUntilMs = lockedUntilTimeOf(account);
+    if (lockedUntilMs !== null && lockedUntilMs > Date.now()) {
+      throw this.buildLoginLockedError(lockedUntilMs);
     }
 
     const ok = await bcrypt.compare(payload.password, account.passwordHash);
     if (!ok) {
-      throw new AuthHttpError(401, 'invalid_credentials', 'Sai tài khoản hoặc mật khẩu.');
+      if (!this.authStore.recordLoginFailure) {
+        await this.recordEvent({
+          area: 'auth',
+          action: 'login.failed',
+          actor: null,
+          subject: account.username,
+          summary: 'Đăng nhập sai mật khẩu',
+          payload: { username: account.username },
+        }, network);
+        throw new AuthHttpError(401, 'invalid_credentials', 'Sai tên đăng nhập hoặc mật khẩu.');
+      }
+
+      const failure = await this.authStore.recordLoginFailure(account.username, new Date());
+      // (5) lần sai thứ 10: khóa tạm 5 phút.
+      if (failure.lockedUntil && failure.lockedUntil.getTime() > Date.now()) {
+        await this.recordEvent({
+          area: 'auth',
+          action: 'login.locked',
+          actor: null,
+          subject: account.username,
+          summary: 'Tài khoản tạm khóa 5 phút vì nhập sai mật khẩu 10 lần',
+          payload: { username: account.username },
+        }, network);
+        throw this.buildLoginLockedError(failure.lockedUntil.getTime());
+      }
+
+      // (4) còn lượt thử.
+      const remaining = Math.max(0, LOGIN_LOCK_AFTER - failure.failedCount);
+      await this.recordEvent({
+        area: 'auth',
+        action: 'login.failed',
+        actor: null,
+        subject: account.username,
+        summary: 'Đăng nhập sai mật khẩu',
+        payload: { username: account.username },
+      }, network);
+      throw new AuthHttpError(
+        401,
+        'invalid_credentials',
+        `Sai tên đăng nhập hoặc mật khẩu. Còn ${remaining} lần thử, sau đó tài khoản tạm khóa 5 phút.`,
+      );
     }
 
-    await this.authStore.deleteSessionsForUser(account.username);
-    const session = await this.authStore.createSession(account.username);
+    // (6) đúng mật khẩu.
+    await this.authStore.recordLoginSuccess?.(account.username, new Date());
+    const session = await this.authStore.createSession(account.username, {
+      ip: network?.ip ?? null,
+      machineName: network?.machineName ?? null,
+      userAgent: network?.userAgent ?? null,
+    });
+
+    await this.recordEvent({
+      area: 'auth',
+      action: 'login.ok',
+      actor: account.username,
+      subject: account.username,
+      summary: 'Đăng nhập',
+    }, network);
 
     return {
-      user: sanitizeAuthAccount(account)!,
+      user: sanitizeAuthAccountWithFlags(account),
       token: session.token,
       expiresAt: session.expiresAt,
     };
@@ -109,15 +219,28 @@ export class AuthService {
     }
 
     return {
-      user: sanitizeAuthAccount(context.account),
+      user: await this.sanitizeWithStoreFlags(context.account),
       expiresAt: context.expiresAt,
       clearCookie: false,
     };
   }
 
-  async logout(token: string): Promise<void> {
-    if (`${token ?? ''}`.trim()) {
-      await this.authStore.deleteSession(token);
+  async logout(token: string, network?: AuthNetworkContext): Promise<void> {
+    const normalizedToken = `${token ?? ''}`.trim();
+    if (!normalizedToken) {
+      return;
+    }
+
+    const session = await this.authStore.readSession(normalizedToken);
+    await this.authStore.deleteSession(normalizedToken);
+    if (session) {
+      await this.recordEvent({
+        area: 'auth',
+        action: 'logout',
+        actor: session.username,
+        subject: session.username,
+        summary: 'Đăng xuất',
+      }, network);
     }
   }
 
@@ -130,18 +253,27 @@ export class AuthService {
     };
   }
 
-  async createAccount(token: string, payload: CreateAccountPayload): Promise<{
+  async createAccount(token: string, payload: CreateAccountPayload, network?: AuthNetworkContext): Promise<{
     account: AuthAccountView;
     accounts: AuthAccountView[];
+    temporaryPassword?: string;
   }> {
-    await this.requireAccountManager(token);
+    const actor = await this.requireAccountManager(token);
     const accounts = await this.authStore.listAccounts();
     const username = `${payload.username ?? ''}`.trim();
 
     if (!username) {
       throw new AuthHttpError(400, 'invalid_request', 'Thiếu tài khoản cần tạo.');
     }
-    if (payload.password.trim().length < MIN_PASSWORD_LENGTH) {
+    // design 4.4: password tùy chọn — thiếu thì sinh mật khẩu tạm; dù có hay
+    // không, tài khoản mới đều phải đổi mật khẩu ở lần đăng nhập đầu.
+    const explicitPassword = typeof payload.password === 'string' ? payload.password.trim() : '';
+    let temporaryPassword: string | undefined;
+    let rawPassword = explicitPassword;
+    if (!rawPassword) {
+      temporaryPassword = generateTemporaryPassword();
+      rawPassword = temporaryPassword;
+    } else if (rawPassword.length < MIN_PASSWORD_LENGTH) {
       throw new AuthHttpError(
         400,
         'invalid_request',
@@ -155,7 +287,7 @@ export class AuthService {
     const role = normalizeRoleKey(payload.role);
     const nextAccount = normalizeStoredAccountRecord({
       username,
-      passwordHash: await hashPassword(payload.password.trim()),
+      passwordHash: await hashPassword(rawPassword),
       role,
       name: normalizeDisplayName(payload.name, username),
       permissions: mergePermissions(role, payload.permissions),
@@ -170,10 +302,30 @@ export class AuthService {
     const nextAccounts = [...accounts, nextAccount];
     sortAuthAccounts(nextAccounts);
     await this.authStore.saveAccounts(nextAccounts);
+    if (this.authStore.setMustChangePassword) {
+      await this.authStore.setMustChangePassword(nextAccount.username, true);
+    }
+
+    await this.recordEvent(
+      {
+        area: 'account',
+        action: 'created',
+        actor: actor.username,
+        subject: nextAccount.username,
+        summary: `Tạo tài khoản ${nextAccount.username}, vai trò ${ROLE_LABELS[role] ?? role}`,
+      },
+      network,
+    );
+
+    const accountView = sanitizeAuthAccount(nextAccount)!;
+    if (this.authStore.setMustChangePassword) {
+      accountView.mustChangePassword = true;
+    }
 
     return {
-      account: sanitizeAuthAccount(nextAccount)!,
+      account: accountView,
       accounts: nextAccounts.map((entry) => sanitizeAuthAccount(entry)!).filter(Boolean),
+      ...(temporaryPassword ? { temporaryPassword } : {}),
     };
   }
 
@@ -181,24 +333,36 @@ export class AuthService {
     token: string,
     usernameInput: string,
     payload: UpdateAccountPayload,
+    network?: AuthNetworkContext,
   ): Promise<{
     account: AuthAccountView;
     accounts: AuthAccountView[];
   }> {
-    await this.requireAccountManager(token);
-    const accounts = await this.authStore.listAccounts();
+    const actor = await this.requireAccountManager(token);
+    // design 4.5: khóa/mở khóa cần nhìn cả tài khoản đang locked — đọc đầy đủ
+    // khi store hỗ trợ; tài khoản deleted coi như không tồn tại.
+    const allAccounts = this.authStore.listAllAccounts
+      ? await this.authStore.listAllAccounts()
+      : await this.authStore.listAccounts();
     const username = `${usernameInput ?? ''}`.trim();
-    const currentIndex = accounts.findIndex(
-      (entry) => toUsernameKey(entry.username) === toUsernameKey(username),
-    );
 
-    if (currentIndex < 0) {
+    const current = findAccount(allAccounts, username);
+    if (!current || accountStatusOf(current) === 'deleted') {
       throw new AuthHttpError(404, 'not_found', 'Không tìm thấy tài khoản.');
     }
 
-    const current = accounts[currentIndex];
+    // --- Phần trạng thái (design 4.5): chỉ nhận 'active' | 'locked'. ---
+    const nextStatus = payload.status;
+    const statusChanging = nextStatus !== undefined && nextStatus !== accountStatusOf(current);
+    // Vi phạm G2 ghi nhận trước nhưng throw sau — G1 được kiểm tra trước (design 3.4).
+    const selfLockViolation =
+      Boolean(statusChanging) &&
+      nextStatus === 'locked' &&
+      toUsernameKey(actor.username) === toUsernameKey(current.username);
+
+    // --- Phần hồ sơ/vai trò/quyền: giữ nguyên luật G3 từ A3. ---
     const nextRole = normalizeRoleKey(payload.role ?? current.role);
-    const roleChanging = nextRole !== normalizeRoleKey(current.role);
+    const roleChanging = payload.role !== undefined && nextRole !== normalizeRoleKey(current.role);
 
     // G3 (design 3.4): đổi vai trò thì quyền về đúng mẫu của vai trò mới — mọi sửa quyền tay
     // trong cùng yêu cầu bị bỏ qua; quản trị viên chỉnh lại quyền ở bước sau.
@@ -207,7 +371,7 @@ export class AuthService {
       : mergePermissions(nextRole, payload.permissions ?? current.permissions);
 
     const nextAccount = normalizeStoredAccountRecord({
-      ...current,
+      ...stripAccountAdminFields(current),
       role: nextRole,
       name: payload.name !== undefined ? normalizeDisplayName(payload.name, current.username) : current.name,
       permissions: nextPermissions,
@@ -219,29 +383,122 @@ export class AuthService {
       throw new AuthHttpError(400, 'invalid_request', 'Không thể cập nhật tài khoản.');
     }
 
-    accounts[currentIndex] = nextAccount;
-    // G1 (design 3.4): không được để hệ thống mất người giữ quyền quản lý tài khoản cuối cùng
-    // (sửa quyền tay lẫn đổi vai trò).
-    if (countAccountManagers(accounts) <= 0) {
+    const profileChanging =
+      nextAccount.role !== current.role ||
+      nextAccount.name !== current.name ||
+      nextAccount.memberId !== current.memberId ||
+      nextAccount.teamId !== current.teamId;
+    const permissionDiff = diffPermissionKeys(current.permissions, nextPermissions);
+    const permissionsChanging = !roleChanging && (permissionDiff.added.length > 0 || permissionDiff.removed.length > 0);
+
+    // G1 trước G2 (design 3.4): đếm holder trên trạng thái CUỐI CÙNG sau khi áp
+    // dụng mọi thay đổi — cả status lẫn quyền — nên phải giữ cột quản trị khi đếm;
+    // không được để hệ thống mất người giữ quyền quản lý tài khoản cuối cùng.
+    const nextStates = allAccounts.map((entry) => {
+      if (toUsernameKey(entry.username) !== toUsernameKey(current.username)) {
+        return entry;
+      }
+      return {
+        ...entry,
+        ...nextAccount,
+        status: statusChanging ? nextStatus! : accountStatusOf(entry),
+      };
+    });
+    if (countAccountManagers(nextStates) <= 0) {
       throw new AuthHttpError(409, 'last_admin', 'Phải còn ít nhất một tài khoản đang dùng có quyền quản lý tài khoản.');
     }
-    sortAuthAccounts(accounts);
-    await this.authStore.saveAccounts(accounts);
+    if (selfLockViolation) {
+      throw new AuthHttpError(409, 'self_forbidden', 'Bạn không tự khóa hay xóa tài khoản của chính mình được.');
+    }
+
+    const nextAccounts = nextStates.map((entry) => stripAccountAdminFields(entry));
+    sortAuthAccounts(nextAccounts);
+    await this.authStore.saveAccounts(nextAccounts);
+
+    if (statusChanging && this.authStore.setAccountStatus) {
+      await this.authStore.setAccountStatus(current.username, nextStatus!);
+      if (nextStatus === 'locked') {
+        await this.authStore.deleteSessionsForUser(current.username);
+      }
+    }
+
+    // --- Sự kiện hệ thống (design 6.1). ---
+    if (statusChanging) {
+      await this.recordEvent(
+        {
+          area: 'account',
+          action: nextStatus === 'locked' ? 'locked' : 'unlocked',
+          actor: actor.username,
+          subject: current.username,
+          summary: `${nextStatus === 'locked' ? 'Khóa' : 'Mở khóa'} tài khoản ${current.username}`,
+        },
+        network,
+      );
+    }
+    if (roleChanging) {
+      await this.recordEvent(
+        {
+          area: 'account',
+          action: 'role',
+          actor: actor.username,
+          subject: current.username,
+          summary: `Đổi vai trò của ${current.username}: ${ROLE_LABELS[normalizeRoleKey(current.role)] ?? current.role} thành ${ROLE_LABELS[nextRole] ?? nextRole}`,
+        },
+        network,
+      );
+    }
+    if (permissionsChanging) {
+      const parts: string[] = [];
+      if (permissionDiff.added.length > 0) {
+        parts.push(`thêm ${permissionDiff.added.join(', ')}`);
+      }
+      if (permissionDiff.removed.length > 0) {
+        parts.push(`bớt ${permissionDiff.removed.join(', ')}`);
+      }
+      await this.recordEvent(
+        {
+          area: 'account',
+          action: 'permissions',
+          actor: actor.username,
+          subject: current.username,
+          summary: `Đổi quyền của ${current.username}: ${parts.join(', ')}`,
+          payload: { added: permissionDiff.added, removed: permissionDiff.removed },
+        },
+        network,
+      );
+    }
+    if (profileChanging && !roleChanging) {
+      await this.recordEvent(
+        {
+          area: 'account',
+          action: 'profile',
+          actor: actor.username,
+          subject: current.username,
+          summary: `Sửa thông tin tài khoản ${current.username}`,
+        },
+        network,
+      );
+    }
+
+    const accountView = sanitizeAuthAccount(nextAccount)!;
+    const refreshed = await this.authStore.listAccounts();
 
     return {
-      account: sanitizeAuthAccount(nextAccount)!,
-      accounts: accounts.map((entry) => sanitizeAuthAccount(entry)!).filter(Boolean),
+      account: accountView,
+      accounts: refreshed.map((entry) => sanitizeAuthAccount(entry)!).filter(Boolean),
     };
   }
 
   async setAccountPassword(
     token: string,
     payload: SetAccountPasswordPayload,
+    network?: AuthNetworkContext,
   ): Promise<{
     account: AuthAccountView;
     accounts: AuthAccountView[];
+    temporaryPassword?: string;
   }> {
-    await this.requireAccountManager(token);
+    const actor = await this.requireAccountManager(token);
     const accounts = await this.authStore.listAccounts();
     const username = `${payload.username ?? ''}`.trim();
     const currentIndex = accounts.findIndex(
@@ -251,7 +508,15 @@ export class AuthService {
     if (currentIndex < 0) {
       throw new AuthHttpError(404, 'not_found', 'Không tìm thấy tài khoản.');
     }
-    if (payload.password.trim().length < MIN_PASSWORD_LENGTH) {
+    // design 4.4: password tùy chọn — thiếu thì sinh mật khẩu tạm và bắt đổi
+    // ở lần đăng nhập kế tiếp.
+    const explicitPassword = typeof payload.password === 'string' ? payload.password.trim() : '';
+    let temporaryPassword: string | undefined;
+    let rawPassword = explicitPassword;
+    if (!rawPassword) {
+      temporaryPassword = generateTemporaryPassword();
+      rawPassword = temporaryPassword;
+    } else if (rawPassword.length < MIN_PASSWORD_LENGTH) {
       throw new AuthHttpError(
         400,
         'invalid_request',
@@ -262,7 +527,7 @@ export class AuthService {
     const current = accounts[currentIndex];
     const nextAccount = normalizeStoredAccountRecord({
       ...current,
-      passwordHash: await hashPassword(payload.password.trim()),
+      passwordHash: await hashPassword(rawPassword),
       updatedAt: new Date().toISOString(),
     });
 
@@ -274,29 +539,53 @@ export class AuthService {
     sortAuthAccounts(accounts);
     await this.authStore.saveAccounts(accounts);
     await this.authStore.deleteSessionsForUser(nextAccount.username);
+    if (this.authStore.setMustChangePassword) {
+      await this.authStore.setMustChangePassword(nextAccount.username, true);
+    }
+
+    await this.recordEvent(
+      {
+        area: 'account',
+        action: 'password.reset',
+        actor: actor.username,
+        subject: nextAccount.username,
+        summary: `Đặt lại mật khẩu cho ${nextAccount.username}`,
+      },
+      network,
+    );
 
     return {
       account: sanitizeAuthAccount(nextAccount)!,
       accounts: accounts.map((entry) => sanitizeAuthAccount(entry)!).filter(Boolean),
+      ...(temporaryPassword ? { temporaryPassword } : {}),
     };
   }
 
   async deleteAccount(
     token: string,
     usernameInput: string,
+    network?: AuthNetworkContext,
   ): Promise<{ accounts: AuthAccountView[] }> {
     const actor = await this.requireAccountManager(token);
-    const accounts = await this.authStore.listAccounts();
+    // design 4.5: xóa mềm — đọc đầy đủ khi store hỗ trợ để xóa được cả tài khoản
+    // đang locked; saveAccounts của PostgresAuthStore tự chuyển tài khoản active
+    // vắng mặt trong danh sách sang status deleted.
+    const accounts = this.authStore.listAllAccounts
+      ? await this.authStore.listAllAccounts()
+      : await this.authStore.listAccounts();
     const username = `${usernameInput ?? ''}`.trim();
-    const nextAccounts = accounts.filter(
+    const target = findAccount(accounts, username);
+
+    if (!target || accountStatusOf(target) === 'deleted') {
+      throw new AuthHttpError(404, 'not_found', 'Không tìm thấy tài khoản.');
+    }
+    const remaining = accounts.filter(
       (entry) => toUsernameKey(entry.username) !== toUsernameKey(username),
     );
 
-    if (nextAccounts.length === accounts.length) {
-      throw new AuthHttpError(404, 'not_found', 'Không tìm thấy tài khoản.');
-    }
     // G1 trước G2 (design 3.4): xóa holder cuối cùng — kể cả khi đó là chính mình — báo last_admin.
-    if (countAccountManagers(nextAccounts) <= 0) {
+    // Đếm trên bản ghi còn nguyên cột trạng thái: holder là tài khoản ACTIVE có accountManage.
+    if (isHolder(target) && countAccountManagers(remaining) <= 0) {
       throw new AuthHttpError(409, 'last_admin', 'Phải còn ít nhất một tài khoản đang dùng có quyền quản lý tài khoản.');
     }
     // G2: không ai tự xóa tài khoản của chính mình.
@@ -304,17 +593,70 @@ export class AuthService {
       throw new AuthHttpError(409, 'self_forbidden', 'Bạn không tự khóa hay xóa tài khoản của chính mình được.');
     }
 
-    await this.authStore.saveAccounts(nextAccounts);
+    await this.authStore.saveAccounts(remaining.map((entry) => stripAccountAdminFields(entry)));
     await this.authStore.deleteSessionsForUser(username);
 
+    await this.recordEvent(
+      {
+        area: 'account',
+        action: 'deleted',
+        actor: actor.username,
+        subject: target.username,
+        summary: `Xóa tài khoản ${target.username}`,
+      },
+      network,
+    );
+
+    const refreshed = await this.authStore.listAccounts();
     return {
-      accounts: nextAccounts.map((entry) => sanitizeAuthAccount(entry)!).filter(Boolean),
+      accounts: refreshed.map((entry) => sanitizeAuthAccount(entry)!).filter(Boolean),
+    };
+  }
+
+  // design 4.5: khôi phục tài khoản đã xóa (deleted → active); 404 khi tài
+  // khoản không tồn tại hoặc không ở trạng thái deleted. Store không hỗ trợ
+  // vòng đời (SQLite fallback) không lưu tài khoản deleted nên luôn 404.
+  async restoreAccount(
+    token: string,
+    usernameInput: string,
+    network?: AuthNetworkContext,
+  ): Promise<{ accounts: AuthAccountView[] }> {
+    const actor = await this.requireAccountManager(token);
+    const username = `${usernameInput ?? ''}`.trim();
+
+    if (!this.authStore.listAllAccounts || !this.authStore.setAccountStatus) {
+      throw new AuthHttpError(404, 'not_found', 'Không tìm thấy tài khoản.');
+    }
+
+    const allAccounts = await this.authStore.listAllAccounts();
+    const target = findAccount(allAccounts, username);
+    if (!target || accountStatusOf(target) !== 'deleted') {
+      throw new AuthHttpError(404, 'not_found', 'Không tìm thấy tài khoản.');
+    }
+
+    await this.authStore.setAccountStatus(target.username, 'active');
+
+    await this.recordEvent(
+      {
+        area: 'account',
+        action: 'restored',
+        actor: actor.username,
+        subject: target.username,
+        summary: `Khôi phục tài khoản ${target.username}`,
+      },
+      network,
+    );
+
+    const refreshed = await this.authStore.listAccounts();
+    return {
+      accounts: refreshed.map((entry) => sanitizeAuthAccount(entry)!).filter(Boolean),
     };
   }
 
   async changeOwnPassword(
     token: string,
     payload: ChangeOwnPasswordPayload,
+    network?: AuthNetworkContext,
   ): Promise<{
     account: AuthAccountView;
     token: string;
@@ -361,7 +703,22 @@ export class AuthService {
     sortAuthAccounts(accounts);
     await this.authStore.saveAccounts(accounts);
     await this.authStore.deleteSessionsForUser(nextAccount.username);
+    // design 4.4: đổi mật khẩu thành công xóa cờ bắt đổi (nếu store hỗ trợ).
+    if (this.authStore.setMustChangePassword) {
+      await this.authStore.setMustChangePassword(nextAccount.username, false);
+    }
     const session = await this.authStore.createSession(nextAccount.username);
+
+    await this.recordEvent(
+      {
+        area: 'auth',
+        action: 'password.changed',
+        actor: nextAccount.username,
+        subject: nextAccount.username,
+        summary: 'Tự đổi mật khẩu',
+      },
+      network,
+    );
 
     return {
       account: sanitizeAuthAccount(nextAccount)!,
@@ -417,6 +774,79 @@ export class AuthService {
       expiresAt: session.expiresAt,
     };
   }
+
+  // design 4.2/4.3: đăng nhập cần nhìn cả tài khoản locked/deleted (để trả đúng
+  // mã lỗi) khi store hỗ trợ; store không hỗ trợ (SQLite) thì chỉ thấy active.
+  private async listAccountsIncludingLocked(): Promise<AuthAccountRecord[]> {
+    if (this.authStore.listAllAccounts) {
+      return this.authStore.listAllAccounts();
+    }
+    return this.authStore.listAccounts();
+  }
+
+  private async sanitizeWithStoreFlags(account: AuthAccountRecord): Promise<AuthAccountView> {
+    if (!this.authStore.listAllAccounts) {
+      return sanitizeAuthAccount(account)!;
+    }
+
+    const all = await this.authStore.listAllAccounts();
+    const adminRecord = findAccount(all, account.username);
+    return sanitizeAuthAccountWithFlags(adminRecord ?? account);
+  }
+
+  private buildLoginLockedError(lockedUntilMs: number): AuthHttpError {
+    const msLeft = Math.max(0, lockedUntilMs - Date.now());
+    const minutesLeft = Math.max(1, Math.ceil(msLeft / 60000));
+    const retryAfterSeconds = Math.max(1, Math.ceil(msLeft / 1000));
+    return new AuthHttpError(
+      429,
+      'login_locked',
+      `Tài khoản tạm khóa vì nhập sai mật khẩu 10 lần. Thử lại sau ${minutesLeft} phút.`,
+      { retryAfterSeconds },
+    );
+  }
+
+  // design 6.1: nhật ký hệ thống cho auth. Ghi nhận best-effort — writer tự
+  // nuốt lỗi — và KHÔNG BAO GIỜ chứa mật khẩu, mật khẩu tạm, token hay hash.
+  private async recordEvent(
+    event: Omit<SystemEventInput, 'ip' | 'machineName' | 'userAgent'>,
+    network?: AuthNetworkContext,
+  ): Promise<void> {
+    if (!this.deps.events) {
+      return;
+    }
+
+    await this.deps.events.record({
+      ...event,
+      ip: network?.ip ?? null,
+      machineName: network?.machineName ?? null,
+      userAgent: network?.userAgent ?? null,
+    });
+  }
+}
+
+function accountStatusOf(account: AuthAccountRecord): AuthAccountStatus {
+  const status = (account as Partial<AccountAdminRecord>).status;
+  return status === 'locked' || status === 'deleted' ? status : 'active';
+}
+
+function lockedUntilTimeOf(account: AuthAccountRecord): number | null {
+  // pg driver trả TIMESTAMPTZ dạng Date; store chuẩn hóa ISO string — nhận cả hai.
+  const lockedUntil: unknown = (account as Partial<AccountAdminRecord>).lockedUntil;
+  if (!lockedUntil) {
+    return null;
+  }
+  const ms = lockedUntil instanceof Date ? lockedUntil.getTime() : Date.parse(`${lockedUntil}`);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function sanitizeAuthAccountWithFlags(account: AuthAccountRecord): AuthAccountView {
+  const view = sanitizeAuthAccount(account)!;
+  const mustChangePassword = (account as Partial<AccountAdminRecord>).mustChangePassword;
+  if (typeof mustChangePassword === 'boolean') {
+    view.mustChangePassword = mustChangePassword;
+  }
+  return view;
 }
 
 function findAccount(
@@ -427,11 +857,49 @@ function findAccount(
   return accounts.find((entry) => toUsernameKey(entry.username) === usernameKey) ?? null;
 }
 
-// "Holder" (design 3.4): tài khoản đang dùng (status active) có accountManage. Trước migration
-// 028 tài khoản chưa có status nên mọi bản ghi đều là active; khi A5 thêm khóa tài khoản,
-// hàm này phải lọc theo status (design 3.4, bảng test A5 "lock the only holder").
+// "Holder" (design 3.4): tài khoản đang dùng (status active) có accountManage.
+// Store chưa hỗ trợ status (SQLite fallback) thì mọi bản ghi coi như active.
+function isHolder(account: AuthAccountRecord): boolean {
+  return accountStatusOf(account) === 'active' && account.permissions.accountManage === true;
+}
+
 function countAccountManagers(accounts: readonly AuthAccountRecord[]): number {
-  return accounts.filter((entry) => entry.permissions.accountManage === true).length;
+  return accounts.filter(isHolder).length;
+}
+
+// Bản ghi đọc từ listAllAccounts mang theo cột quản trị (status, cờ đổi mật
+// khẩu…); saveAccounts chỉ hiểu trường hồ sơ nên phải tách ra trước khi lưu.
+function stripAccountAdminFields(account: AuthAccountRecord): AuthAccountRecord {
+  const {
+    status: _status,
+    mustChangePassword: _mustChangePassword,
+    lastLoginAt: _lastLoginAt,
+    lockedUntil: _lockedUntil,
+    createdAt: _createdAt,
+    ...base
+  } = account as AuthAccountRecord & Partial<AccountAdminRecord>;
+  return base;
+}
+
+// Diff quyền dạng boolean true/false cho sự kiện account/permissions (design 6.1):
+// added = quyền từ không-true thành true, removed = quyền từ true thành không-true.
+function diffPermissionKeys(
+  before: Record<string, boolean>,
+  after: Record<string, boolean>,
+): { added: string[]; removed: string[] } {
+  const keys = Array.from(new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])).sort();
+  const added: string[] = [];
+  const removed: string[] = [];
+  for (const key of keys) {
+    const wasTrue = before?.[key] === true;
+    const isTrue = after?.[key] === true;
+    if (!wasTrue && isTrue) {
+      added.push(key);
+    } else if (wasTrue && !isTrue) {
+      removed.push(key);
+    }
+  }
+  return { added, removed };
 }
 
 function resolveMemberFields(

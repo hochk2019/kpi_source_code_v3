@@ -383,4 +383,6 @@ Reconciliation note 2026-11-28: dong `cng-7ft6.10` (task 2.7 Theo to doi xong, a
 Reconciliation note 2026-11-27: them 3 bead tren sau luot `pnpm test:safe` cuoi task ui-refresh 1.3; 2 test stale theo thay doi dung spec (`commandCenter` ten moi, `kpiCalculator.errorBoundary` nhan hieu GL) da duoc cap nhat va xanh lai trong cung phien.
 - [ ] Quyết định: bộ quy tắc KPI có nên public cho khách (viewer) không — hiện khách xem KPI tính theo rule mặc định built-in thay vì rule thật server (phát hiện khi làm C5 trang tờ khai).
 
+- [ ] admin-area: viết sparse permissions_override khi lưu tài khoản (cng-kxqh) — hiện saveAccounts ghi đủ 17 keys đã merge xuống override, đóng băng mẫu vai trò tại thời điểm lưu; các task UI quản trị quyết định theo design 3.1 (phát hiện khi làm A5).
+
 - [x] Trang báo cáo cuộn ngang ở màn hình 390px (cng-babv) — CLOSED 2026-12-11 da sua cung cng-2nc6 — subhead khung trang (mô tả + nút Xét duyệt/Lịch sử xuất) rộng 506px; có sẵn từ trước D1, tab Tổng quan cũng bị.
