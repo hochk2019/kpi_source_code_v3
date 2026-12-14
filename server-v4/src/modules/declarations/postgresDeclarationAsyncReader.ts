@@ -84,6 +84,10 @@ const READ_DECLARATION_ROWS_BY_SO_TK_SQL = READ_CANONICAL_DECLARATION_ROWS_SQL.r
   'WHERE d.deleted_at IS NULL AND d.declaration_no = ANY($1::text[])',
 );
 
+const READ_DELETED_DECLARATION_KEYS_SQL =
+  "SELECT DISTINCT declaration_no || '_' || branch_code AS key FROM declarations " +
+  "WHERE deleted_at IS NOT NULL AND declaration_no || '_' || branch_code = ANY($1::text[])";
+
 export class PostgresDeclarationAsyncReader implements DeclarationAsyncReader {
   private readonly sourceKind: Extract<BusinessSnapshotSourceKind, 'dual-write' | 'relational-store'>;
 
@@ -181,6 +185,20 @@ export class PostgresDeclarationAsyncReader implements DeclarationAsyncReader {
         : [];
     } catch {
       return this.readDeclarationRows();
+    }
+  }
+
+  /** Số đếm "sẽ khôi phục" chỉ để thông tin ở xem trước: truy vấn lỗi thì trả rỗng, không làm hỏng việc nhập. */
+  async readDeletedDeclarationKeys(keys: string[]): Promise<string[]> {
+    const wanted = [...new Set(keys.filter(Boolean))];
+    if (!wanted.length) {
+      return [];
+    }
+    try {
+      const result = await this.pool.query<{ key: string }>(READ_DELETED_DECLARATION_KEYS_SQL, [wanted]);
+      return Array.isArray(result.rows) ? result.rows.map((row) => String(row.key)) : [];
+    } catch {
+      return [];
     }
   }
 

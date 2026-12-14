@@ -4,10 +4,7 @@ import type { Request } from 'express';
 
 import {
   ADMIN_ROLE,
-  MANAGER_ROLE,
   getPermissionTemplate,
-  isAdminRole,
-  normalizeRoleKey,
 } from '../../../../packages/domain/src/accountRoles.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
@@ -72,8 +69,8 @@ async function readSessionSyncManageActor(
     throw new DeclarationsHttpError(401, 'auth_required', 'Bạn cần đăng nhập để quản lý đồng bộ ECUS.');
   }
 
-  const role = normalizeRoleKey(account.role);
-  if (!(isAdminRole(role) || role === MANAGER_ROLE) || !account.permissions?.syncManage) {
+  // QĐ-02 (Lan chốt 2026-12-13): quyền syncManage là điều kiện duy nhất, không đòi vai trò quản lý.
+  if (account.permissions?.syncManage !== true) {
     throw new DeclarationsHttpError(403, 'forbidden', 'Bạn không có quyền quản lý đồng bộ ECUS.');
   }
 

@@ -14,6 +14,8 @@ export const REVIEW_COPY = {
       newTaxCodes: 'MST mới',
     },
     filteredByTaxCode: '{count} dòng bị lọc theo danh sách MST.',
+    restored: '{count} tờ khai đã xóa sẽ được khôi phục vì vẫn còn trong dữ liệu nguồn.',
+    reviewedFilled: '{count} tờ khai đã rà soát sẽ được bổ sung trường còn trống; dữ liệu đã có được giữ nguyên.',
     rowsTruncated: 'Đang hiển thị {shown}/{total} dòng đầu. Số liệu tổng tính trên toàn bộ dữ liệu.',
     limited: 'ECUS trả về kết quả bị giới hạn. Thu hẹp khoảng ngày để lấy đủ dữ liệu.',
     issuesTitle: '{count} dòng lỗi sẽ bị bỏ qua',

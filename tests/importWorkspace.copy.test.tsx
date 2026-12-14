@@ -69,6 +69,8 @@ const EXPECTED_KEYS = [
   'review.stats.unassigned',
   'review.stats.warnings',
   'review.filteredByTaxCode',
+  'review.restored',
+  'review.reviewedFilled',
   'review.rowsTruncated',
   'review.limited',
   'review.issuesTitle',

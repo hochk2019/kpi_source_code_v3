@@ -51,6 +51,7 @@ type ServiceOptions = {
     actor: DeclarationActor,
     key: string,
     patch: Record<string, unknown>,
+    options?: { bulk?: boolean },
   ) => Promise<unknown>;
   /** Cac phieu diem tham chieu so to khai; vang mat (SQLite) thi slips = []. */
   slipsByDeclaration?: (numbers: string[]) => Promise<SlipRef[]>;
@@ -277,7 +278,8 @@ export function createDeclarationPageService(options: ServiceOptions): Declarati
           }
         }
         try {
-          await options.patchDeclaration(actor, key, patchForRow);
+          // Sửa một tờ (form chi tiết) là sửa tay; từ hai tờ trở lên mới là sửa hàng loạt (giữ khóa rà soát).
+          await options.patchDeclaration(actor, key, patchForRow, { bulk: keys.length > 1 });
           changed += 1;
         } catch (error) {
           if (error instanceof DeclarationsHttpError && error.code === 'no_change') {

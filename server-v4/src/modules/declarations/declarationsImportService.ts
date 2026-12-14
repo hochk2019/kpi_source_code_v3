@@ -206,6 +206,8 @@ type MergeResult = {
   row: Record<string, unknown>;
   changed: boolean;
   locked?: boolean;
+  /** Tờ đã rà soát được bổ sung ít nhất một trường còn trống (không tính nâng hậu tố số tờ khai). */
+  filledReviewed?: boolean;
   changedFields: string[];
 };
 
@@ -508,12 +510,15 @@ function mergeDeclarationRows(
   };
 
   if (existing.reviewed) {
+    fillReviewedBlanks(merged, incoming, assign);
+    const filledReviewed = changedFields.size > 0;
     promoteSuffixFields(merged, incoming, assign);
     return {
       row: merged,
       changed,
       changedFields: Array.from(changedFields),
       locked: true,
+      filledReviewed,
     };
   }
 
@@ -609,6 +614,42 @@ function mergeDeclarationRows(
     changed,
     changedFields: Array.from(changedFields),
   };
+}
+
+const REVIEWED_FILLABLE_TEXT = ['mst', 'tax_code', 'cong_ty', 'company_name', 'ma_hq', 'customs_office_code', 'ten_hq', 'customs_office_name'];
+const REVIEWED_FILLABLE_COUNT = ['num_items', 'item_count', 'muc_hang'];
+const CUSTOMS_TYPE_FIELDS = ['loai_hinh', 'customs_type_code', 'ma_loai_hinh', 'is_export', 'isExport'];
+
+/**
+ * Tờ đã rà soát (Lan chốt 2026-12-13): import chỉ bổ sung trường dữ liệu nguồn còn trống, không bao giờ
+ * ghi đè giá trị đã có. Nhân viên, tổ, đại lý, giấy phép là phần người rà soát quyết định nên không đụng tới.
+ */
+function fillReviewedBlanks(
+  merged: Record<string, unknown>,
+  incoming: Record<string, unknown>,
+  assign: (field: string, value: unknown) => void,
+): void {
+  for (const field of REVIEWED_FILLABLE_TEXT) {
+    if (!normalizeStr(merged[field]) && normalizeStr(incoming[field])) assign(field, incoming[field]);
+  }
+  for (const field of REVIEWED_FILLABLE_COUNT) {
+    if (toFiniteInteger(merged[field]) <= 0 && toFiniteInteger(incoming[field]) > 0) assign(field, incoming[field]);
+  }
+  // Cờ xuất khẩu suy từ loại hình nên đi cùng loại hình.
+  if (!normalizeStr(merged.loai_hinh) && normalizeStr(incoming.loai_hinh)) {
+    for (const field of CUSTOMS_TYPE_FIELDS) assign(field, incoming[field]);
+  }
+  // C/O là một nhóm: chỉ bổ sung khi tờ chưa có thông tin C/O nào.
+  const hasCoInfo = merged.has_co === true
+    || toFiniteInteger(merged.co_line_count) > 0
+    || normalizeStringList(merged.co_codes).length > 0;
+  if (!hasCoInfo && incoming.has_co === true) {
+    assign('has_co', true);
+    assign('co_line_count', incoming.co_line_count);
+    assign('co_codes', normalizeStringList(incoming.co_codes));
+    // Q2: `co` không bao giờ đánh dấu thay đổi.
+    merged.co = incoming.co;
+  }
 }
 
 function promoteSuffixFields(

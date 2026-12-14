@@ -69,7 +69,6 @@ const makePage = (overrides = {}) => ({
 const ACCESS_STAFF = {
   canViewList: true,
   canEditRows: true,
-  canEditReviewedRows: false,
   canHardDelete: false,
   canUploadFile: true,
   canSyncEcus: false,

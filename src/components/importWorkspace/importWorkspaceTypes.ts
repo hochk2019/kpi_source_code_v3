@@ -17,6 +17,10 @@ export interface ImportPreviewSummary {
   unassigned: number;
   /** R2.5: số MST mới chưa có trong danh sách gán. */
   newTaxCodes: number;
+  /** Tờ đã rà soát sẽ được bổ sung trường còn trống (nằm trong toUpdate). Job cũ không có. */
+  reviewedFilled?: number;
+  /** Tờ đã xóa sẽ được khôi phục vì vẫn có trong nguồn (nằm trong toInsert; QĐ-03). Job cũ không có. */
+  restored?: number;
 }
 
 export interface MstRegistrationSummary {

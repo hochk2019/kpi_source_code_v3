@@ -18,7 +18,7 @@ export const ERRORS_COPY = {
     forbidden: 'Bạn không có quyền thực hiện thao tác này.',
     notFound: 'Không tìm thấy dữ liệu yêu cầu.',
     previewStale: 'Dữ liệu nguồn đã thay đổi kể từ lúc kiểm tra. Vui lòng kiểm tra lại trước khi nhập.',
-    reviewLocked: 'Tờ khai đã rà soát chỉ quản trị viên mới được chỉnh sửa.',
+    reviewLocked: 'Tờ khai đã rà soát được giữ nguyên, thao tác này không áp dụng cho tờ đã rà soát.',
     payloadTooLarge: 'Dữ liệu gửi lên vượt giới hạn 8 MB. Vui lòng tách file thành nhiều phần nhỏ hơn.',
     server: 'Máy chủ gặp lỗi khi xử lý. Vui lòng thử lại sau ít phút.',
     unavailable: 'Chức năng này chưa sẵn sàng trên máy chủ. Vui lòng liên hệ quản trị viên.',

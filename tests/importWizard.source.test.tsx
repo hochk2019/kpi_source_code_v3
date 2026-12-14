@@ -11,7 +11,7 @@ import { IMPORT_COPY } from '@/components/importWorkspace/importWorkspaceCopy';
 afterEach(cleanup);
 
 const baseAccess: ImportWorkspaceAccess = {
-  canViewList: true, canEditRows: false, canEditReviewedRows: false, canHardDelete: false,
+  canViewList: true, canEditRows: false, canHardDelete: false,
   canUploadFile: false, canSyncEcus: false, canViewHistory: false, canViewAllHistory: false,
   canManageSources: false, canManageAlerts: false, canReviewRows: false, visibleTabs: ['list'],
 };

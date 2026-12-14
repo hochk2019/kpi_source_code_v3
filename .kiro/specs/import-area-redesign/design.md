@@ -2102,6 +2102,19 @@ Mỗi giai đoạn là các commit tách theo phạm vi. Không commit/push khi 
 | QĐ-06 | Bảng `import_jobs` PostgreSQL không giới hạn số dòng (SQLite giữ 50, `sqliteDeclarationsImportJobStore.ts:26-28`) | (a) Không dọn; (b) Giữ 500 job mới nhất khi ghi | (b) bằng bead riêng |
 | QĐ-07 | Có hiển thị `requestTimeout` ở Bước 1 ECUS không? | (a) Chỉ ở cấu hình kết nối; (b) Cho chỉnh mỗi lần chạy | (a) (giảm control trùng, Req 3.5) |
 
+### Kết quả chốt (Lan, 2026-12-13)
+
+- **QĐ-01, QĐ-07**: đã dùng phương án khuyến nghị trong khi triển khai spec.
+- **QĐ-02**: Lan chọn nới — quản trị viên hoặc **bất kỳ tài khoản nào được cấp quyền** `syncManage` đều được đồng bộ ECUS (bỏ điều kiện vai trò manager). Triển khai: bead `cng-5kpd`.
+- **QĐ-03**: Lan chọn (a) giữ hồi sinh **kèm** (b): preview đếm rõ số tờ khai đã xoá sẽ được khôi phục. Triển khai: bead `cng-fgum`.
+- **QĐ-04**: **lỗi thời, đóng không làm** — server đã tự tính KPI phía server khi import, câu hỏi "có cần lưu KPI lên server" hết nghĩa.
+- **QĐ-05**: việc kỹ thuật, agent tự lo — đo thời gian `file-commit` 5.000 dòng trên staging, nếu > 30 giây thì chuyển job async. Bead `cng-nxyj`.
+- **QĐ-06**: việc kỹ thuật, agent tự lo — giữ 500 `import_jobs` mới nhất. Bead `cng-1osi`.
+- **Ghi đè tờ khai đã rà soát khi import** (bead `cng-wmn`, đã đóng): Lan chốt **giữ khoá cho mọi vai trò** — import không bao giờ ghi đè dữ liệu tờ khai đã rà soát. Hai quyết định bổ sung cùng ngữ cảnh:
+  - Import **được bổ sung các trường còn trống/thiếu** của tờ đã rà soát (không ghi đè giá trị có sẵn), preview đếm số tờ được bổ sung. Triển khai: bead `cng-p1w3`. Caveat đã báo Lan: trường bị người rà soát cố ý xoá trống sẽ bị điền lại — trường hợp hiếm, sửa tay lại được.
+  - **Sửa tay** tờ đã rà soát mở rộng từ chỉ quản trị viên sang quản trị viên + tài khoản có quyền chỉnh sửa (`importEdit`): rà soát là khoá chống import hàng loạt, còn sửa tay tuân theo quyền chỉnh sửa chung. Triển khai: bead `cng-9ppf`.
+- **Đã triển khai 2026-12-14** (4 bead trên đã đóng): cổng ECUS chỉ kiểm `syncManage`; import tờ đã rà soát chỉ bổ sung trường nguồn còn trống (MST, công ty, loại hình, mã/tên chi cục, số mục hàng, nhóm C/O) — không chạm nhân viên/tổ/đại lý/giấy phép; preview có `reviewedFilled` và `restored` kèm câu giải thích; sửa tay từng tờ theo quyền chỉnh sửa, còn sửa hàng loạt từ 2 tờ trở lên vẫn bỏ qua tờ đã rà soát (chỉ quản trị viên ghi đè).
+
 ### Rủi ro và follow-up cần bead
 
 - `audit_logs_v1`, `hq_history_v1`, `hq_agencies_v1` cũng không ghi được qua shared-sync (`sharedSyncStorage.ts:129-150`); W8 xử lý `hq_*` trong luồng Đại lý HQ, `pushAuditLog` (`storeRuntime.js:1632`) còn hỏng → bead.

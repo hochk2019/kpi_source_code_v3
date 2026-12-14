@@ -128,6 +128,15 @@ export class DeclarationsRepository {
     return sanitized.filter((row) => wanted.has(String(row.so_tk ?? '')));
   }
 
+  /** Khóa nào trong danh sách là tờ khai đã xóa mềm — import sẽ khôi phục (QĐ-03). Reader không hỗ trợ thì rỗng. */
+  async listDeletedDeclarationKeys(keys: string[]): Promise<string[]> {
+    const reader = this.reader;
+    if (keys.length === 0 || typeof reader.readDeletedDeclarationKeys !== 'function') {
+      return [];
+    }
+    return reader.readDeletedDeclarationKeys(keys);
+  }
+
   async searchDeclarations(rawFilters: unknown = {}): Promise<DeclarationRecord[]> {
     const raw = await this.reader.readDeclarationRows();
     const sanitized = Array.isArray(raw)

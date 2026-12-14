@@ -1811,7 +1811,7 @@ describe("server-v4 postgres declarations route wiring", () => {
     ]);
   });
 
-  it("blocks reviewed declarations for managers and allows admin override", async () => {
+  it("cho phep tai khoan co quyen chinh sua (importEdit) sua tay to da ra soat, khong chi admin (QD Lan 2026-12-13)", async () => {
     const runtime = createDeclarationsRuntimeStub([
       createDeclarationRow({
         so_tk: "00000099999",
@@ -1856,10 +1856,8 @@ describe("server-v4 postgres declarations route wiring", () => {
         teamName: "Blocked Team",
       });
 
-    expect(managerResponse.status).toBe(409);
-    expect(managerResponse.body.error).toMatchObject({
-      code: "review_locked",
-    });
+    expect(managerResponse.status).toBe(200);
+    expect(managerResponse.body.data).toMatchObject({ team: "Blocked Team" });
 
     const adminResponse = await request(app)
       .patch(`/api/v4/declarations/${declarationId}`)

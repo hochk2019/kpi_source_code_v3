@@ -64,7 +64,7 @@ const detailRow = (overrides = {}) => ({
   ...overrides,
 });
 
-const ACCESS_EDITOR = { canViewList: true, canEditRows: true, canEditReviewedRows: false, canReviewRows: true, visibleTabs: ["list"] };
+const ACCESS_EDITOR = { canViewList: true, canEditRows: true, canReviewRows: true, visibleTabs: ["list"] };
 const ACCESS_GUEST = { ...ACCESS_EDITOR, canEditRows: false, canReviewRows: false };
 
 function renderPanel({ row = detailRow(), access = ACCESS_EDITOR, onChanged = vi.fn(async () => {}) } = {}) {

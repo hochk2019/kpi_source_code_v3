@@ -35,6 +35,38 @@ const goodRow = (soTk: string, extra: Record<string, unknown> = {}) => ({
 });
 
 describe('buildDeclarationImportPlan counters and issues', () => {
+  it('counts a reviewed declaration that only gets blank fields filled as updated + reviewedFilled (cng-p1w3)', async () => {
+    const existing = { ...(mapImportedDeclaration(goodRow('10512345678')) as unknown as Existing), reviewed: true };
+    const plan = await buildDeclarationImportPlan(makeDeps([existing]), {
+      rawRows: [goodRow('10512345678', { cong_ty: 'Cty Bo Sung' })],
+    });
+    expect(plan.updated).toBe(1);
+    expect(plan.reviewedFilled).toBe(1);
+    expect(plan.reviewLocked).toBe(0);
+    expect(plan.commitEntries[0].nextRecord).toMatchObject({ cong_ty: 'Cty Bo Sung', reviewed: true });
+  });
+
+  it('counts new rows whose key belongs to a soft-deleted declaration as restored (QĐ-03, cng-fgum)', async () => {
+    const deps = makeDeps();
+    const asked: string[][] = [];
+    (deps.repository as Record<string, unknown>).listDeletedDeclarationKeys = async (keys: string[]) => {
+      asked.push(keys);
+      return keys.filter((key) => key === '10512345678_1');
+    };
+    const plan = await buildDeclarationImportPlan(deps, {
+      rawRows: [goodRow('10512345678'), goodRow('10512345679')],
+    });
+    expect(plan.imported).toBe(2);
+    expect(plan.restored).toBe(1);
+    expect(asked).toEqual([['10512345678_1', '10512345679_1']]);
+  });
+
+  it('restored is 0 when the repository cannot list deleted keys (SQLite)', async () => {
+    const plan = await buildDeclarationImportPlan(makeDeps(), { rawRows: [goodRow('10512345678')] });
+    expect(plan.restored).toBe(0);
+    expect(plan.reviewedFilled).toBe(0);
+  });
+
   it('reports missing_so_tk with Vietnamese message', async () => {
     const plan = await buildDeclarationImportPlan(makeDeps(), { rawRows: [{ date: '2026-05-08', nhanh: '1' }] });
     expect(plan.invalid).toBe(1);

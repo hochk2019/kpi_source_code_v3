@@ -302,6 +302,18 @@ describe('POST /api/v4/declarations/bulk (design 4.2)', () => {
     expect(res.body.failed).toEqual([]);
   });
 
+  it('mot to da ra soat (form chi tiet) + actor chi co importEdit: sua tay duoc, changed 1 (QD Lan 2026-12-13)', async () => {
+    process.env[PUBLIC_VIEWER_ENV] = '1';
+    const app = buildTestApp();
+    const res = await asAdmin(request(app).post('/api/v4/declarations/bulk')).send({
+      keys: ['30921000002_HCM'],
+      patch: { nhan_vien: 'Lê Thị Mai' },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.changed).toBe(1);
+    expect(res.body.skippedReviewed).toBe(0);
+  });
+
   it('patch nhan_vien khong kem team: team cua k1 mang theo "Tổ 2" theo timeline ngay dang ky', async () => {
     process.env[PUBLIC_VIEWER_ENV] = '1';
     const store = createWorkingStore(ROWS);

@@ -141,9 +141,8 @@ export default function DeclDetailPanel({
     },
     [declKey, onChanged],
   );
-  const locked = row?.reviewed === true && access?.canEditReviewedRows !== true;
   const deleted = Boolean(row?.deleted_at);
-  const showForm = canEdit && !locked && !deleted;
+  const showForm = canEdit && !deleted;
 
   // Danh mục cho các ô chọn: nạp một lần khi form hiện lần đầu (design 7.4).
   useEffect(() => {
@@ -339,7 +338,7 @@ export default function DeclDetailPanel({
               <InfoRow label={COLUMNS.agency}>{asText(row.agency ?? row.agency_text) || "—"}</InfoRow>
               <InfoRow label="Đối chiếu">{RECONCILE[row.licenseReconcileState] ?? RECONCILE.current}</InfoRow>
 
-              <OperatorBlock row={row} canEdit={canEdit && !locked} onAssign={assignOperator} />
+              <OperatorBlock row={row} canEdit={canEdit} onAssign={assignOperator} />
 
               {row.late && row.late_arrival_at ? (
                 <p className="mt-2 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">
@@ -354,12 +353,6 @@ export default function DeclDetailPanel({
               {saveError ? (
                 <p role="alert" className="mt-2 text-sm text-ds-destructive-text">
                   {fillCopy(SAVE.error, { reason: saveError })}
-                </p>
-              ) : null}
-
-              {locked && canEdit ? (
-                <p className="mt-3 rounded-md border border-ds-border-subtle bg-ds-surface-muted px-3 py-2 text-sm text-ds-text-secondary">
-                  {SAVE.locked}
                 </p>
               ) : null}
 

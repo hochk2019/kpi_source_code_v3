@@ -30,6 +30,13 @@ function makePlan(previewRows, overrides = {}) {
 const baseOptions = { source: "ecus", fetched: 4, limited: false, range };
 
 describe("toImportPreviewPayload", () => {
+  it("carries reviewedFilled and restored counters into the summary (cng-p1w3, cng-fgum)", () => {
+    const plan = makePlan([row("i1", "new", ["mst"])], { imported: 1, reviewedFilled: 2, restored: 3 });
+    const payload = toImportPreviewPayload(plan, { ...baseOptions, rawRows: [1] });
+    expect(payload.summary.reviewedFilled).toBe(2);
+    expect(payload.summary.restored).toBe(3);
+  });
+
   it("assigns actions and sorts update, insert, locked, unchanged (stable)", () => {
     const plan = makePlan(
       [
@@ -56,6 +63,8 @@ describe("toImportPreviewPayload", () => {
       toUpdate: 1,
       unchanged: 1,
       reviewLocked: 1,
+      reviewedFilled: 0,
+      restored: 0,
       invalid: 0,
       filteredByTaxCode: 0,
       warnings: 0,

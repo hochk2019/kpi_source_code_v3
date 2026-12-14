@@ -13,6 +13,10 @@ export type ImportPreviewSummary = {
   toUpdate: number;
   unchanged: number;
   reviewLocked: number;
+  /** Tờ đã rà soát sẽ được bổ sung trường còn trống (nằm trong toUpdate). */
+  reviewedFilled: number;
+  /** Tờ đã xóa sẽ được khôi phục vì vẫn có trong nguồn (nằm trong toInsert; QĐ-03). */
+  restored: number;
   invalid: number;
   filteredByTaxCode: number;
   /** Số dòng vẫn nhập nhưng có cảnh báo; không thuộc công thức `received`. */
@@ -106,6 +110,8 @@ export function toImportPreviewPayload(
       toUpdate: plan.updated,
       unchanged: plan.unchanged,
       reviewLocked: plan.reviewLocked,
+      reviewedFilled: plan.reviewedFilled ?? 0,
+      restored: plan.restored ?? 0,
       invalid: plan.invalid,
       filteredByTaxCode: plan.filteredByTaxCode,
       warnings: plan.warnings ?? 0,

@@ -1,11 +1,8 @@
-import { normalizeRoleKey } from '../../../packages/domain/src/accountRoles.js';
-
 export type ImportWorkspaceTabId = 'list' | 'import' | 'history' | 'settings';
 
 export interface ImportWorkspaceAccess {
   canViewList: boolean;
   canEditRows: boolean;
-  canEditReviewedRows: boolean;
   canHardDelete: boolean;
   canUploadFile: boolean;
   canSyncEcus: boolean;
@@ -23,18 +20,17 @@ type AccessUser = { role?: string; permissions?: Record<string, unknown> } | nul
 export function resolveImportWorkspaceAccess(user: AccessUser): ImportWorkspaceAccess {
   if (!user) {
     return {
-      canViewList: false, canEditRows: false, canEditReviewedRows: false, canHardDelete: false,
+      canViewList: false, canEditRows: false, canHardDelete: false,
       canUploadFile: false, canSyncEcus: false, canViewHistory: false, canViewAllHistory: false,
       canManageSources: false, canManageAlerts: false, canReviewRows: false, visibleTabs: [],
     };
   }
   const permissions = user.permissions ?? {};
   const has = (key: string): boolean => permissions[key] === true;
-  const roleKey = normalizeRoleKey(user.role);
 
   const canUploadFile = has('importUpload') || has('syncManage');
-  // Server: syncManage + vai trò admin/manager (ecusBridgeAccess.ts:76-79).
-  const canSyncEcus = has('syncManage') && (roleKey === 'admin' || roleKey === 'manager');
+  // Server: chỉ cần quyền syncManage (ecusBridgeAccess.ts, QĐ-02).
+  const canSyncEcus = has('syncManage');
   const canViewHistory = has('syncManage') || has('importUpload');
   const canManageSources = canSyncEcus;
   const canManageAlerts = has('alertsManage');
@@ -47,7 +43,6 @@ export function resolveImportWorkspaceAccess(user: AccessUser): ImportWorkspaceA
   return {
     canViewList: true,
     canEditRows: has('importEdit') || has('accountManage'),
-    canEditReviewedRows: has('accountManage'),
     canHardDelete: has('accountManage'),
     canUploadFile,
     canSyncEcus,

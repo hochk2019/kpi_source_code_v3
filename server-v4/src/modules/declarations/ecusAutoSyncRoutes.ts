@@ -1,10 +1,5 @@
 import type { Router, Request, Response } from 'express';
 
-import {
-  MANAGER_ROLE,
-  isAdminRole,
-  normalizeRoleKey,
-} from '../../../../packages/domain/src/accountRoles.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
 import type { EcusAutoSyncService } from './ecusAutoSyncService.js';
@@ -50,8 +45,7 @@ async function sessionHasSyncManage(authStore: AuthStore | undefined, req: Reque
   if (!account) {
     return false;
   }
-  const role = normalizeRoleKey(account.role);
-  return (isAdminRole(role) || role === MANAGER_ROLE) && account.permissions?.syncManage === true;
+  return account.permissions?.syncManage === true;
 }
 
 function computeHealth(

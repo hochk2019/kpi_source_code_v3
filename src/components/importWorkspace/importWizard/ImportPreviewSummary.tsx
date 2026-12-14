@@ -60,6 +60,16 @@ export function ImportPreviewSummary(props: ImportPreviewSummaryProps) {
           </div>
         ))}
       </dl>
+      {mode === 'preview' && (summary.restored ?? 0) > 0 ? (
+        <p className="rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">
+          {formatCopy(IMPORT_COPY.review.restored, { count: summary.restored ?? 0 })}
+        </p>
+      ) : null}
+      {mode === 'preview' && (summary.reviewedFilled ?? 0) > 0 ? (
+        <p className="text-sm text-ds-text-secondary">
+          {formatCopy(IMPORT_COPY.review.reviewedFilled, { count: summary.reviewedFilled ?? 0 })}
+        </p>
+      ) : null}
       {mode === 'preview' && summary.filteredByTaxCode > 0 ? (
         <p className="text-sm text-ds-text-secondary">
           {formatCopy(IMPORT_COPY.review.filteredByTaxCode, { count: summary.filteredByTaxCode })}

@@ -137,7 +137,6 @@ export const SAVE = {
   done: "Đã lưu thay đổi.",
   undo: "Hoàn tác",
   error: "Không lưu được: <reason>.",
-  locked: "Tờ khai đã rà soát. Chỉ quản trị viên mới sửa được.",
   lateNote: "Về muộn: thêm vào hệ thống ngày <date>, sau khi tháng <m>/<yyyy> đã chốt.",
 };
 

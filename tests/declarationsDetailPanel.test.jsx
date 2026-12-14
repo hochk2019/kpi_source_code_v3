@@ -111,12 +111,9 @@ const ROSTER_PAYLOAD = {
 const ACCESS_EDITOR = {
   canViewList: true,
   canEditRows: true,
-  canEditReviewedRows: false,
   canReviewRows: true,
   visibleTabs: ["list"],
 };
-
-const ACCESS_ADMIN = { ...ACCESS_EDITOR, canEditReviewedRows: true };
 
 const ACCESS_GUEST = { ...ACCESS_EDITOR, canEditRows: false, canReviewRows: false };
 
@@ -182,7 +179,7 @@ describe("panel mở từ danh sách", () => {
 
 // ---- Phần B: hành vi panel, render trực tiếp ----
 
-const renderPanel = ({ access = ACCESS_ADMIN, detail, dtab = "info", onClose, onChanged } = {}) => {
+const renderPanel = ({ access = ACCESS_EDITOR, detail, dtab = "info", onClose, onChanged } = {}) => {
   if (detail) apiStub.getDetail.mockResolvedValue(detail);
   const utils = render(
     <DeclDetailPanel
@@ -241,14 +238,14 @@ describe("sửa trong tab Thông tin", () => {
   });
 
   it("409 giữ nguyên form và hiện câu Không lưu được", async () => {
-    apiStub.bulk.mockRejectedValue(Object.assign(new Error("Tờ khai đã rà soát chỉ quản trị viên mới được chỉnh sửa."), { status: 409 }));
+    apiStub.bulk.mockRejectedValue(Object.assign(new Error("Sửa hàng loạt bỏ qua tờ khai đã rà soát; chỉ quản trị viên mới ghi đè được."), { status: 409 }));
     renderPanel();
     await screen.findByText("CÔNG TY TNHH SJG VINA");
     await pickStaff("Lê Thị Mai");
     await clickSave();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Không lưu được:");
-    expect(alert.textContent).toContain("Tờ khai đã rà soát");
+    expect(alert.textContent).toContain("bỏ qua tờ khai đã rà soát");
     expect(toastSuccess).not.toHaveBeenCalled();
     // Form giữ giá trị người dùng đã chọn, không bị reset.
     expect(screen.getByLabelText("Nhân viên").value).toBe("Lê Thị Mai");
@@ -256,13 +253,13 @@ describe("sửa trong tab Thông tin", () => {
 });
 
 describe("phân quyền form", () => {
-  it("đã rà soát + không phải quản trị → câu khóa, không có form", async () => {
+  it("đã rà soát + có quyền chỉnh sửa (không phải quản trị) → vẫn có form sửa tay", async () => {
     renderPanel({
       access: ACCESS_EDITOR,
       detail: makeDetail({ row: makeDetailRow({ reviewed: true }) }),
     });
-    expect(await screen.findByText("Tờ khai đã rà soát. Chỉ quản trị viên mới sửa được.")).toBeTruthy();
-    expect(screen.queryByLabelText("Nhân viên")).toBeNull();
+    expect(await screen.findByLabelText("Nhân viên")).toBeTruthy();
+    expect(screen.queryByText(/Chỉ quản trị viên mới sửa được/)).toBeNull();
   });
 
   it("khách → không form; tab Lịch sử chỉ có câu đăng nhập", async () => {

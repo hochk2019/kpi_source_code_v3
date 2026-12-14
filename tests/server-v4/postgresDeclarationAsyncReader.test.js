@@ -4,6 +4,20 @@ import { PostgresDeclarationAsyncReader } from "../../server-v4/src/modules/decl
 import { LEGACY_BUSINESS_HOT_PATH_KEYS } from "../../server-v4/src/persistence/businessSnapshotReader.ts";
 
 describe("server-v4 postgres declaration async reader", () => {
+  it("reads soft-deleted keys among the wanted keys, and returns [] when the query fails (QĐ-03)", async () => {
+    const pool = { query: vi.fn(async () => ({ rows: [{ key: "10512345678_1" }] })) };
+    const reader = new PostgresDeclarationAsyncReader({ readDeclarationRows: async () => [] }, pool);
+    expect(await reader.readDeletedDeclarationKeys(["10512345678_1", "10512345678_1", "10512345679_1"])).toEqual(["10512345678_1"]);
+    const [sql, params] = pool.query.mock.calls[0];
+    expect(sql).toContain("deleted_at IS NOT NULL");
+    expect(params).toEqual([["10512345678_1", "10512345679_1"]]);
+    expect(await reader.readDeletedDeclarationKeys([])).toEqual([]);
+    expect(pool.query).toHaveBeenCalledTimes(1);
+
+    const failing = new PostgresDeclarationAsyncReader({ readDeclarationRows: async () => [] }, { query: vi.fn(async () => { throw new Error("db down"); }) });
+    expect(await failing.readDeletedDeclarationKeys(["10512345678_1"])).toEqual([]);
+  });
+
   it("reads canonical declarations rows from postgres before falling back to typed snapshots", async () => {
     const fallbackReader = createFallbackReader([{ so_tk: "BLOB-TK" }]);
     const pool = {

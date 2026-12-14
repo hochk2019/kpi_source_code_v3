@@ -62,6 +62,10 @@ export type ImportPlan = {
   /** Always `invalid + filteredByTaxCode + unchanged`. */
   skipped: number;
   reviewLocked: number;
+  /** Tờ đã rà soát được bổ sung trường còn trống (đã nằm trong `updated`). */
+  reviewedFilled: number;
+  /** Dòng thêm mới trùng khóa tờ khai đã xóa mềm — commit sẽ khôi phục (QĐ-03; đã nằm trong `imported`). */
+  restored: number;
   invalid: number;
   filteredByTaxCode: number;
   unchanged: number;
@@ -105,7 +109,7 @@ export type DeclarationImportPlanDeps = {
   repository: Pick<
     DeclarationsRepository,
     'listDeclarationsByKeys' | 'listDeclarations' | 'coerceDeclarationRecord'
-  > & Partial<Pick<DeclarationsRepository, 'listDeclarationsBySoTk'>>;
+  > & Partial<Pick<DeclarationsRepository, 'listDeclarationsBySoTk' | 'listDeletedDeclarationKeys'>>;
   assignees?: ImportAssigneeLookup;
   licenseRules?: ImportLicenseRulesLookup;
 };
@@ -204,6 +208,7 @@ export async function buildDeclarationImportPlan(
   let filteredByTaxCode = 0;
   let unchanged = 0;
   let reviewLocked = 0;
+  let reviewedFilled = 0;
   let imported = 0;
   let updated = 0;
   let warnings = 0;
@@ -333,6 +338,9 @@ export async function buildDeclarationImportPlan(
       reviewLocked += 1;
       continue;
     }
+    if (merged.filledReviewed) {
+      reviewedFilled += 1;
+    }
 
     if (!merged.changed) {
       unchanged += 1;
@@ -351,6 +359,11 @@ export async function buildDeclarationImportPlan(
     updated += 1;
   }
 
+  const insertKeys = commitEntries.filter((entry) => entry.kind === 'insert').map((entry) => entry.key);
+  const restored = insertKeys.length > 0 && deps.repository.listDeletedDeclarationKeys
+    ? (await deps.repository.listDeletedDeclarationKeys(insertKeys)).length
+    : 0;
+
   return {
     previewRows,
     commitEntries,
@@ -359,6 +372,8 @@ export async function buildDeclarationImportPlan(
     updated,
     skipped: invalid + filteredByTaxCode + unchanged,
     reviewLocked,
+    reviewedFilled,
+    restored,
     invalid,
     filteredByTaxCode,
     unchanged,

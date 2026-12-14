@@ -317,7 +317,7 @@ export function buildDeclarationsRouter(
     // Design 4.1/4.2: chi tiet va sua hang loat dung chung repository va service cua module.
     findByKey: (key) => repository.readDeclarationByIdentifier(key),
     listEvents: async (key) => (await service.listDeclarationEvents(key, { limit: 50 })).items,
-    patchDeclaration: (actor, key, patch) => service.patchDeclaration(actor, key, patch),
+    patchDeclaration: (actor, key, patch, patchOptions) => service.patchDeclaration(actor, key, patch, patchOptions),
     createTeamResolver: options.teamsReader ? createTeamResolverLoader(options.teamsReader) : undefined,
     slipsByDeclaration: options.slipsByDeclaration,
   });

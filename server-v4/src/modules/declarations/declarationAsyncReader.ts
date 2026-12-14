@@ -8,6 +8,8 @@ export interface DeclarationAsyncReader {
   readDeclarationRowsByKeys?(keys: string[]): Promise<unknown[]>;
   /** Bản ghi có Số 11 (`declaration_no`) thuộc danh sách, mọi nhánh. Reader không lọc được thì bỏ trống. */
   readDeclarationRowsBySoTk?(soTks: string[]): Promise<unknown[]>;
+  /** Khóa `${so_tk}_${nhanh}` trong danh sách thuộc tờ khai đã xóa mềm (QĐ-03). Reader không biết xóa mềm thì bỏ trống. */
+  readDeletedDeclarationKeys?(keys: string[]): Promise<string[]>;
   /** spec hq-office-stats: danh mục mã chi cục -> tên hiển thị. Reader không có bảng thì trả rỗng. */
   readHqOfficeCatalog?(): Promise<Array<{ maHq: string; displayName: string }>>;
 }

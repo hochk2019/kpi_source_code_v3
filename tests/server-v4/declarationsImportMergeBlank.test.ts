@@ -45,6 +45,49 @@ describe('mergeDeclarationRows keeps existing values against blank/zero incoming
     expect(result.row.cong_ty).toBe('Cty ECUS');
   });
 
+  it('reviewed: fills only blank source fields, never overwrites existing values (Lan 2026-12-13, cng-p1w3)', () => {
+    const existing = { ...map({ mst: '0101234567', cong_ty: 'Cty ECUS' }), reviewed: true };
+    const incoming = map({
+      mst: '0109999999',
+      cong_ty: 'Cty khac',
+      loai_hinh: 'B11',
+      muc_hang: 4,
+      ma_hq: '01B1',
+      ten_hq: 'HQ CK Nội Bài',
+      co_line_count: 2,
+      co_codes: ['B05'],
+    });
+    const result = mergeDeclarationRows(existing, incoming);
+    expect(result.locked).toBe(true);
+    expect(result.changed).toBe(true);
+    expect(result.filledReviewed).toBe(true);
+    expect(result.row).toMatchObject({
+      mst: '0101234567',
+      cong_ty: 'Cty ECUS',
+      loai_hinh: 'B11',
+      is_export: true,
+      num_items: 4,
+      ma_hq: '01B1',
+      ten_hq: 'HQ CK Nội Bài',
+      has_co: true,
+      co_line_count: 2,
+      co_codes: ['B05'],
+    });
+    expect(result.changedFields).not.toContain('mst');
+    expect(result.changedFields).not.toContain('cong_ty');
+  });
+
+  it('reviewed: never fills staff, team, agency or licences even when blank', () => {
+    const existing = { ...map({ mst: '0101234567' }), reviewed: true };
+    const result = mergeDeclarationRows(
+      existing,
+      map({ mst: '0101234567', nhan_vien: 'Lan', team: 'Tổ 1', agency: 'Dai ly A', license_codes: 'GP1' }),
+    );
+    expect(result.row).toMatchObject({ nhan_vien: '', team: '', agency: '', licenses: 0, licenseCodes: [] });
+    expect(result.changed).toBe(false);
+    expect(result.filledReviewed).toBeFalsy();
+  });
+
   it('keeps C/O fields when the incoming row has no C/O data, but takes new C/O data', () => {
     const existing = map({ co_line_count: 3, co_codes: ['B05'] });
     expect(existing).toMatchObject({ has_co: true, co: 'Có', co_line_count: 3, co_codes: ['B05'] });

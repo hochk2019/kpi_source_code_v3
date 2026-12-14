@@ -18,13 +18,18 @@ function accountOf(username, permissions, role = 'admin') {
   };
 }
 
-/** tok-admin: admin co syncManage; tok-viewer: khong co syncManage. */
+/** tok-admin: admin co syncManage; tok-viewer: khong co syncManage; tok-staff-sync: nhan vien duoc cap syncManage (QD-02). */
 function createAuthStore() {
   const sessions = {
     'tok-admin': { username: 'admin', expiresAt: Date.now() + 60000 },
     'tok-viewer': { username: 'viewer', expiresAt: Date.now() + 60000 },
+    'tok-staff-sync': { username: 'staffsync', expiresAt: Date.now() + 60000 },
   };
-  const accounts = [accountOf('admin', { syncManage: true }), accountOf('viewer', {})];
+  const accounts = [
+    accountOf('admin', { syncManage: true }),
+    accountOf('viewer', {}),
+    accountOf('staffsync', { syncManage: true }, 'staff'),
+  ];
   return {
     listAccounts: async () => accounts,
     saveAccounts: async () => {},
@@ -209,6 +214,22 @@ describe('POST /api/v4/declarations/sync/run (design 6.6)', () => {
     expect(res.body).toEqual({ ok: true, started: true });
     expect(service.run).toHaveBeenCalledTimes(1);
     expect(service.run.mock.calls[0][0]).toBe('manual');
+  });
+
+  it('nhân viên được cấp quyền syncManage (không cần vai trò quản lý): 202 và thấy trạng thái riêng tư', async () => {
+    const service = createFakeService({ state: stateOf({ consecutiveFailures: 1, lastError: 'loi rieng' }) });
+    const app = buildTestApp({ service });
+    const asStaffSync = (req) => req.set('Cookie', ['kpi_session=tok-staff-sync']);
+
+    const run = await asStaffSync(request(app).post('/api/v4/declarations/sync/run')).send({});
+    expect(run.status).toBe(202);
+    expect(service.run).toHaveBeenCalledTimes(1);
+
+    const status = await asStaffSync(request(app).get('/api/v4/declarations/sync/status'));
+    expect(status.body.lastError).toBe('loi rieng');
+
+    const ack = await asStaffSync(request(app).post('/api/v4/declarations/sync/inbox/ack')).send({ kind: 'sync_failed' });
+    expect(ack.status).not.toBe(403);
   });
 
   it('đang busy: 409 sync_busy với câu tiếng Việt', async () => {

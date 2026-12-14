@@ -55,3 +55,17 @@ describe('ImportPreviewSummary thẻ Cảnh báo (Req 9.6)', () => {
     expect(screen.queryByText('Cảnh báo')).toBeNull();
   });
 });
+
+describe('ImportPreviewSummary: tờ sẽ khôi phục và tờ rà soát được bổ sung (QĐ-03, cng-p1w3)', () => {
+  it('restored = 3, reviewedFilled = 2: hiện hai câu giải thích dưới các thẻ', () => {
+    renderPreview({ ...BASE, restored: 3, reviewedFilled: 2 });
+    expect(screen.getByText('3 tờ khai đã xóa sẽ được khôi phục vì vẫn còn trong dữ liệu nguồn.')).toBeTruthy();
+    expect(screen.getByText('2 tờ khai đã rà soát sẽ được bổ sung trường còn trống; dữ liệu đã có được giữ nguyên.')).toBeTruthy();
+  });
+
+  it('bằng 0 hoặc thiếu trường (job cũ): không hiện câu nào', () => {
+    renderPreview({ ...BASE, restored: 0 });
+    expect(screen.queryByText(/sẽ được khôi phục/)).toBeNull();
+    expect(screen.queryByText(/sẽ được bổ sung/)).toBeNull();
+  });
+});

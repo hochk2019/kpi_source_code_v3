@@ -18,9 +18,15 @@ describe('resolveImportWorkspaceAccess', () => {
     expect(a.canViewAllHistory).toBe(true);
   });
 
-  it('staff + syncManage → có import/history, không ECUS, không settings', () => {
+  it('staff + syncManage → đồng bộ ECUS được, đủ 4 tab (QĐ-02: quyền quyết định, không cần vai trò quản lý)', () => {
     const a = resolveImportWorkspaceAccess({ role: 'staff', permissions: { syncManage: true } });
-    expect(a.visibleTabs).toEqual(['list', 'import', 'history']);
+    expect(a.visibleTabs).toEqual(['list', 'import', 'history', 'settings']);
+    expect(a.canSyncEcus).toBe(true);
+    expect(a.canManageSources).toBe(true);
+  });
+
+  it('admin bị gỡ syncManage → không đồng bộ ECUS', () => {
+    const a = resolveImportWorkspaceAccess({ role: 'admin', permissions: { syncManage: false, importUpload: true } });
     expect(a.canSyncEcus).toBe(false);
   });
 
@@ -42,9 +48,15 @@ describe('resolveImportWorkspaceAccess', () => {
     expect(a.visibleTabs).toEqual(['list']);
   });
 
-  it('accountManage cho phép sửa, sửa dòng đã duyệt và xóa cứng', () => {
+  it('accountManage cho phép sửa và xóa cứng', () => {
     const a = resolveImportWorkspaceAccess({ role: 'staff', permissions: { accountManage: true } });
-    expect(a.canEditRows && a.canEditReviewedRows && a.canHardDelete).toBe(true);
+    expect(a.canEditRows && a.canHardDelete).toBe(true);
+  });
+
+  it('importEdit cho phép sửa tay (kể cả tờ đã rà soát) nhưng không xóa cứng', () => {
+    const a = resolveImportWorkspaceAccess({ role: 'staff', permissions: { importEdit: true } });
+    expect(a.canEditRows).toBe(true);
+    expect(a.canHardDelete).toBe(false);
   });
 
   it('user null/undefined → mọi cờ false, visibleTabs rỗng', () => {
@@ -86,12 +98,10 @@ describe('Property 4: quyền giao diện không rộng hơn quyền server', ()
         const a = resolveImportWorkspaceAccess({ role, permissions });
         const importUpload = permissions.importUpload === true;
         const syncManage = permissions.syncManage === true;
-        const normalizedRole = role.trim().toLowerCase();
-        const isAdminOrManager = normalizedRole === 'admin' || normalizedRole === 'manager';
 
         expect(a.visibleTabs.includes('import')).toBe(importUpload || syncManage || a.canSyncEcus);
         if (a.canSyncEcus) {
-          expect(syncManage && isAdminOrManager).toBe(true);
+          expect(syncManage).toBe(true);
           expect(importUpload || syncManage).toBe(true);
         }
         expect(a.visibleTabs.includes('history')).toBe(syncManage || importUpload);
