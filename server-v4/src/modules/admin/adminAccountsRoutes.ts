@@ -14,6 +14,7 @@ import { readSessionTokenFromRequest } from '../auth/authSessionContext.js';
 import { toUsernameKey } from '../auth/authShared.js';
 import type { AccountAdminRecord, SessionAdminRecord } from '../auth/authTypes.js';
 import type { AdminRouterOptions } from './adminRoutes.js';
+import { fetchLogPage } from './adminLogRoutes.js';
 import { requireAccountManage, sendAdminError, sendPostgresOnly } from './adminHttp.js';
 
 // admin-area-upgrade B1 (design 9): GET /api/v4/admin/accounts va
@@ -223,12 +224,19 @@ export function buildAdminAccountsRouter(options: AdminRouterOptions): Router {
       );
       const callerToken = readSessionTokenFromRequest(req);
 
+      // B2 (design 9): 10 muc nhat ky moi nhat cua chinh username nay. Caller da qua
+      // requireAccountManage nen luon co accountManage — includeAuthAccess = true (L10).
+      const recent = await fetchLogPage(options, {
+        filters: { actor: account.username, includeAuthAccess: true },
+        before: null,
+        limit: 10,
+      });
+
       res.json({
         ok: true,
         account: toAccountView(account, liveSessions.length),
         sessions: liveSessions.map((session) => toSessionView(session, account, callerToken, machineLabels)),
-        // B2 noi recentActivity vao log merge — B1 tra mang rong dung tasks.md.
-        recentActivity: [],
+        recentActivity: recent.items,
       });
     } catch (error) {
       console.error('admin account detail failed', error);

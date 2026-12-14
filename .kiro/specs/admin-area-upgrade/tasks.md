@@ -290,7 +290,7 @@ rows "LIST COMMIT 14.2".
   - Not allowed: deleting the old modules `data-health`, `duplicate-policy`, `backup` (task D6).
   - Verify: the test files; lint:server-v4; typecheck:server-v4.
 
-- [ ] **B2 Log sources, merge, routes** (R3; design 6.2, 6.3). Difficulty HIGH.
+- [x] **B2 Log sources, merge, routes** (R3; design 6.2, 6.3). Difficulty HIGH.
   - Files: `server-v4/src/modules/admin/logSources/` (`declSource.ts`, `mstSource.ts`,
     `agencySource.ts`, `teamSource.ts`, `ruleSource.ts`, `slipSource.ts`, `jobSource.ts`,
     `exportSource.ts`, `sysSource.ts`, `index.ts`), `logMerge.ts`, `logDetail.ts`, `logCsv.ts`,

@@ -426,4 +426,106 @@ describe('admin accounts — GET /accounts/:username (design 9)', () => {
 
     expect(response.body.sessions[0].machineLabel).toBe('Máy quầy 3');
   });
+
+  it('recentActivity: cac muc log that cua actor, shape LogItem, moi nhat truoc (design 9)', async () => {
+    const pool = {
+      async query(text, values) {
+        const sql = `${text}`;
+        if (sql.includes('access_machines')) {
+          return { rows: [] };
+        }
+        if (sql.includes('system_events')) {
+          // Mo phong filter actor phia SQL: chi tra row cua anh.nv.
+          if (values && values.includes('anh.nv')) {
+            return {
+              rows: [
+                {
+                  id: 31,
+                  occurred_at: new Date('2026-12-14T09:00:00.000Z'),
+                  area: 'account',
+                  action: 'login.ok',
+                  actor_username: 'anh.nv',
+                  subject: 'anh.nv',
+                  summary: 'Đăng nhập',
+                  payload: {},
+                },
+                {
+                  id: 30,
+                  occurred_at: new Date('2026-12-14T08:00:00.000Z'),
+                  area: 'account',
+                  action: 'password.changed',
+                  actor_username: 'anh.nv',
+                  subject: 'anh.nv',
+                  summary: 'Đổi mật khẩu',
+                  payload: {},
+                },
+              ],
+            };
+          }
+          return { rows: [] };
+        }
+        return { rows: [] };
+      },
+    };
+    const now = Date.now();
+    const authStore = createAuthStoreStub({
+      accounts: [ADMIN_ACCOUNT, STAFF_ACCOUNT],
+      sessions: [sessionFor('lan.admin')],
+      adminAccounts: [ADMIN_ACCOUNT, STAFF_ACCOUNT],
+      adminSessions: [
+        { token: 'tok-x', username: 'anh.nv', expiresAt: now + 60_000, createdAt: now, lastSeenAt: null, ip: null, machineName: null, userAgent: '', viewAsBy: null },
+      ],
+    });
+    const app = buildTestApp({ pool, authStore });
+
+    const response = await adminGet(app, '/api/v4/admin/accounts/anh.nv');
+
+    expect(response.status).toBe(200);
+    expect(response.body.recentActivity).toHaveLength(2);
+    const [first, second] = response.body.recentActivity;
+    expect(first.id).toBe('sys:31');
+    expect(first.summary).toBe('Đăng nhập');
+    expect(first.actorName).toBe('Nguyen Van Anh');
+    expect(first.at > second.at).toBe(true);
+    expect(second.id).toBe('sys:30');
+  });
+
+  it('recentActivity: toi da 10 muc (design 9)', async () => {
+    const pool = {
+      async query(text, values) {
+        const sql = `${text}`;
+        if (sql.includes('system_events') && values && values.includes('anh.nv')) {
+          return {
+            rows: Array.from({ length: 11 }, (_, index) => ({
+              id: 100 + index,
+              occurred_at: new Date(Date.UTC(2026, 11, 14, 9, 0, 0) - index * 60_000),
+              area: 'account',
+              action: 'login.ok',
+              actor_username: 'anh.nv',
+              subject: 'anh.nv',
+              summary: 'Đăng nhập',
+              payload: {},
+            })),
+          };
+        }
+        return { rows: [] };
+      },
+    };
+    const now = Date.now();
+    const authStore = createAuthStoreStub({
+      accounts: [ADMIN_ACCOUNT, STAFF_ACCOUNT],
+      sessions: [sessionFor('lan.admin')],
+      adminAccounts: [ADMIN_ACCOUNT, STAFF_ACCOUNT],
+      adminSessions: [
+        { token: 'tok-x', username: 'anh.nv', expiresAt: now + 60_000, createdAt: now, lastSeenAt: null, ip: null, machineName: null, userAgent: '', viewAsBy: null },
+      ],
+    });
+    const app = buildTestApp({ pool, authStore });
+
+    const response = await adminGet(app, '/api/v4/admin/accounts/anh.nv');
+
+    expect(response.status).toBe(200);
+    expect(response.body.recentActivity).toHaveLength(10);
+  });
+
 });

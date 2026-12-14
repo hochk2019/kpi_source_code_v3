@@ -7,8 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1. Next task: B2 (log sources, merge, routes — wire `recentActivity` of the account detail
-  endpoint, currently `[]` per tasks.md). Migration 028 is applied on the test
+  A5, B1, B2. Next task: B3 (access tracking, machines, sessions, block). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -89,6 +88,62 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### B2 — log sources, merge, detail, CSV, routes (2026-12-15; bead cng-gtdy.10)
+
+- Done (design 6.2, 6.3, 3.1, 9; visibility L10):
+  - `admin/logMerge.ts`: `mergeLogPages` — newest-first merge of per-source pages, ties broken by
+    the higher id string, plus the opaque cursor `<iso at>|<id>` (`parseLogCursor`/
+    `formatLogCursor`).
+  - `admin/logSources/` (10 files): one source per event family — `declSource` (declaration_events
+    joined to declarations for the number, summaries per event_type incl. manual_patch key minus
+    the trailing underscore, soft/hard delete), `mstSource` (mst_assignment_events, field labels
+    of design 6.2, auto-create origin), `agencySource` (binding events), `teamSource` (team_events
+    payload shapes incl. member_moved from/to teams), `ruleSource` (kpi_rule_set_history),
+    `slipSource` (kpi_adjustments history_jsonb elements with ids `slip:<adjustment>:<history>`),
+    `jobSource` (import_jobs completed/failed, counters from result_jsonb), `exportSource`
+    (reporting_projections audit entries), `sysSource` (system_events incl. the L10 filter —
+    auth/access areas only for `accountManage` holders). Shared SQL helpers in `index.ts`
+    (`applyCommonSqlFilters`, `cursorCondition`, `resolveActorName` — `system`/
+    `ecus-bridge-service`/empty all map to `Hệ thống`) plus a memory-filter helper for the
+    JSONB-backed sources. Every source answers `limit+1` rows newest-first; no SQL UNION, no
+    writes, `audit_logs_v1` is never read.
+  - `admin/logDetail.ts`: `fetchLogDetail` re-reads the original row by `<source>:<id>` and builds
+    `changes`/`facts` — declaration field translation table of design 6.3 (unknown fields keep the
+    raw name), team `member_updated` `{field,from,to}` normalized, mst/agency from/to pairs,
+    permission added/removed rendered with the Vietnamese labels of design 3.1 (`Không`/`Có`),
+    delete reasons, job range+counters, slip month, rule name+version, export `Mã xác thực file`.
+    Visibility L10: callers without `accountManage` get 404 for sys auth/access items and never
+    see `Máy`/`Trình duyệt` facts (exports included).
+  - `admin/logCsv.ts`: UTF-8 BOM, `;`-separated columns `Thời gian;Người thực hiện;Khu vực;Việc đã
+    làm;Đối tượng`, timestamps `HH:mm dd/mm/yyyy` Asia/Ho_Chi_Minh, filename
+    `nhat-ky-{yyyymmdd-HHmm}.csv`.
+  - `admin/adminLogRoutes.ts`: `GET /log` (filters q/area/actor/from/to, q shorter than 2 chars
+    ignored, cursor pagination with `nextBefore`, limit max 100), `GET /log/detail` (404
+    `not_found`/`Không tìm thấy mục nhật ký.`), `GET /log/export` (same filters, no cursor, cap
+    5000 rows). All behind `requireView('log')` — auditView passes, dataHealthView-only is 403.
+  - `admin/adminAccountsRoutes.ts`: `recentActivity` of the account detail endpoint now wired —
+    10 newest merged log items with `actor` = the username; the endpoint requires
+    `accountManage` so `includeAuthAccess` is always true there. `fetchLogPage` now loads
+    account display names itself when the caller passes none.
+  - Internal server imports use the `.js` extension throughout the new files (the server tsconfig
+    does not enable `allowImportingTsExtensions`).
+- Verify (all run 2026-12-15):
+  - The three task test files: `adminLogMerge.test.js` 8/8, `adminLogSources.test.js`,
+    `adminLogRoutes.test.js` — plus `adminAccountsRoutes.test.js`; together 83/83 pass across the
+    four files. All 24 rows of the task's test table covered.
+  - Regression sweep of 9 related files (module wiring, catalog, auth): `Tests 132 passed (132)`;
+    plus `apiContract + postgresAuthStoreAdmin + v4RolloutStatus` 32/32.
+  - `pnpm run typecheck:server-v4` exit 0; `pnpm run lint:server-v4` exit 0 (no warnings).
+  - Full checkpoint `pnpm test:safe:all`: PASS 7263 test 0 fail 1 skip (687 file; log .tmp/test-runs/20261215-032737-all).
+- Decisions: (a) detail re-reads the source row by id instead of carrying payload through the
+  list item — keeps list items small and matches the design contract; (b) the CSV export caps at
+  5000 rows per design 6.3 without a cursor; (c) export audit `Máy` uses the entry `ipAddress`,
+  sys `Máy` prefers `machine_name` then `ip`; (d) `changes` for permission events use the design
+  3.1 Vietnamese labels, unknown permission keys keep the raw key.
+- Open: none for B2 — the log backend is complete. B3 (access tracking, machines, sessions,
+  block) is next; the status/inbox/search/check routes and view-as/backup groups are still
+  catalog metadata only.
 
 ### B1 — module skeleton and account endpoints (2026-12-15; bead cng-gtdy.8)
 

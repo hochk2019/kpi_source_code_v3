@@ -5,6 +5,7 @@ import type { AuthStore } from '../auth/authStore.js';
 import type { SystemEventWriter } from './systemEvents.js';
 import { sendPostgresOnly } from './adminHttp.js';
 import { buildAdminAccountsRouter } from './adminAccountsRoutes.js';
+import { buildAdminLogRouter } from './adminLogRoutes.js';
 
 type PoolLike = { query: (text: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> };
 
@@ -42,6 +43,7 @@ export function buildAdminRouter(domainModule: DomainModule, options: AdminRoute
   });
 
   router.use('/accounts', buildAdminAccountsRouter(options));
+  router.use('/log', buildAdminLogRouter(options));
 
   return router;
 }
