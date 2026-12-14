@@ -14,6 +14,11 @@ import { createAlertsRuntime, type AlertsRuntime } from '../modules/alerts/alert
 import { buildAuthRouter } from '../modules/auth/authRoutes.js';
 import { createSystemEventWriter, type SystemEventWriter } from '../modules/admin/systemEvents.js';
 import { buildAdminRouter } from '../modules/admin/adminRoutes.js';
+import { createAccessTracker, type AccessTracker } from '../modules/admin/access/accessTracker.js';
+import {
+  createMachineBlockGuard,
+  type MachineBlockGuard,
+} from '../modules/admin/access/machineBlockGuard.js';
 import { readClientNetwork } from '../http/clientNetwork.js';
 import { buildBackupRouter } from '../modules/backup/backupRoutes.js';
 import {
@@ -88,6 +93,12 @@ export type BuildV4AppOptions = ServerV4ConfigInput & {
   alerts?: AlertsRuntime;
   backup?: BackupAdminRuntime;
   systemEvents?: SystemEventWriter;
+  // design 7.3 (admin-area-upgrade B3): test co the tiem guard/tracker gia; production tu tao
+  // tu pool va chi cai o che do PostgreSQL (SQLite khong cai — xem not-allowed cua B3).
+  access?: {
+    tracker?: AccessTracker;
+    blockGuard?: MachineBlockGuard;
+  };
   dataHealth?: {
     readDataHealthSnapshot?: () => Promise<unknown>;
   };
@@ -214,14 +225,31 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     'ecus-operators',
   ]);
 
+  // design 7.3 (admin-area-upgrade B3): machineBlockGuard ngay sau cors, truoc gzip/body parser;
+  // accessTracker sau csrf, truoc apiVersionHeaders. Chi che do PostgreSQL moi cai — SQLite bo qua
+  // (not-allowed cua B3). Test tiem qua options.access; production tu tao tu pool hien co.
+  const machineBlockGuard: MachineBlockGuard | undefined = declarationsPagePool
+    ? options.access?.blockGuard ?? createMachineBlockGuard({ pool: declarationsPagePool })
+    : undefined;
+  const accessTracker: AccessTracker | undefined = declarationsPagePool
+    ? options.access?.tracker ??
+      createAccessTracker({ pool: declarationsPagePool, authStore: persistence.authStore })
+    : undefined;
+
   app.disable('x-powered-by');
   app.use(helmet());
   const corsOrigins = resolveCorsOrigins();
   app.use(cors({ origin: corsOrigins, credentials: true }));
+  if (machineBlockGuard) {
+    app.use(machineBlockGuard.middleware);
+  }
   app.use(gzipJsonResponses());
   app.use(FILE_IMPORT_BODY_PATHS, requireSessionCookie, express.json({ limit: FILE_IMPORT_BODY_LIMIT }));
   app.use(express.json());
   app.use(createCsrfProtection());
+  if (accessTracker) {
+    app.use(accessTracker.middleware);
+  }
   app.use(apiVersionHeaders);
   // Dong bo ECUS tu dong (design 6.5): router declarations gan service vao ref nay luc build;
   // ticker khoi dong sau vong lap module, dung lai khi dispose.
@@ -229,6 +257,8 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   let autoSyncTicker: { stop: () => void } | undefined;
   app.locals.runtimePersistenceDispose = async () => {
     autoSyncTicker?.stop();
+    await accessTracker?.dispose();
+    await machineBlockGuard?.dispose();
     await alertsRuntime.dispose?.();
     await persistence.dispose();
     await backupAdmin.dispose?.();
@@ -305,6 +335,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           pool: declarationsPagePool,
           authStore: persistence.authStore,
           events: systemEvents,
+          machineBlockReload: machineBlockGuard?.reload,
         }),
       );
       continue;

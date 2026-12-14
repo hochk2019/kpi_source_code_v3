@@ -5,6 +5,7 @@ import type { AuthStore } from '../auth/authStore.js';
 import type { SystemEventWriter } from './systemEvents.js';
 import { sendPostgresOnly } from './adminHttp.js';
 import { buildAdminAccountsRouter } from './adminAccountsRoutes.js';
+import { buildAdminAccessRouter } from './adminAccessRoutes.js';
 import { buildAdminLogRouter } from './adminLogRoutes.js';
 
 type PoolLike = { query: (text: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> };
@@ -23,6 +24,9 @@ export type AdminRouterOptions = {
   authStore?: AuthStore | null;
   events?: SystemEventWriter;
   ports?: AdminPorts;
+  // B3 (design 7.3): sau khi chan/bo chan may, route goi hook nay de guard nap lai
+  // danh sach ip trong RAM — build-v4-app truyen machineBlockGuard.reload vao.
+  machineBlockReload?: () => Promise<void> | void;
 };
 
 export function buildAdminRouter(domainModule: DomainModule, options: AdminRouterOptions): Router {
@@ -44,6 +48,7 @@ export function buildAdminRouter(domainModule: DomainModule, options: AdminRoute
 
   router.use('/accounts', buildAdminAccountsRouter(options));
   router.use('/log', buildAdminLogRouter(options));
+  router.use('/', buildAdminAccessRouter(options));
 
   return router;
 }

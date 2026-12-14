@@ -332,7 +332,7 @@ rows "LIST COMMIT 14.2".
   - Stop if: a writer's payload keys differ from design 6.2 in a way that changes a sentence.
   - Verify: the three test files; lint:server-v4; typecheck:server-v4.
 
-- [ ] **B3 Access tracking, machines, sessions, block** (R4; design 7). Difficulty HIGH.
+- [x] **B3 Access tracking, machines, sessions, block** (R4; design 7). Difficulty HIGH.
   - Files: `server-v4/src/modules/admin/access/` (`accessTracker.ts`, `machineBlockGuard.ts`,
     `machineNames.ts`, `accessStore.ts`), `adminAccessRoutes.ts`, `build-v4-app.ts` (middleware
     order of design 7.3, dispose), tests `tests/server-v4/adminAccessTracker.test.js`,

@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2. Next task: B3 (access tracking, machines, sessions, block). Migration 028 is applied on the test
+  A5, B1, B2, B3. Next task: B4 (overview, todos, metrics, nightly check, inbox). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,69 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### B3 — access tracking, machines, sessions, block (2026-12-15; bead cng-gtdy.11)
+
+- Done (design 7.1-7.5, 9):
+  - `admin/access/machineNames.ts`: `createMachineNameResolver` — reverse-DNS lookup with a 2 s
+    timeout, first label of `KETOAN-02.congty.local` becomes `KETOAN-02`; failures and timeouts
+    resolve to `null` and every outcome is cached per IP.
+  - `admin/access/accessTracker.ts`: `createAccessTracker` — in-memory per-IP hit counting, no
+    database query in the request path; flushes every 30 s and on dispose; skips `/api/v4/health`
+    and non-`/api/` requests; batch-upserts `access_machines` (first/last seen, user agent, last
+    username of authenticated callers) and `access_daily` per Vietnam date; keeps the data for the
+    next flush when a flush fails; memory capped at 5000 IPs; `touchSessions` on the auth store;
+    starts machine-name resolution for unnamed IPs after each flush (name written by raw UPDATE,
+    failures cached as null and never retried).
+  - `admin/access/machineBlockGuard.ts`: `createMachineBlockGuard` — in-memory blocked-IP set
+    refreshed from `access_machines` every 60 s and through `reload()`; blocked requests get 403
+    `machine_blocked` with the exact design sentence; a failed load/reload keeps the previous set;
+    the guard never throws into the request path. Exposes `{ middleware, reload, ready, dispose,
+    isBlocked }`.
+  - `admin/access/accessStore.ts`: read/store helpers — `listAccessMachines` (joined with the
+    Vietnam-date daily hits), `upsertMachine`, `listLoginEvents` (system_events area `auth`,
+    keyset pagination on `(occurred_at, id)` with the bigint cast), `countFailedLoginsToday`,
+    `listIpsSeenOn`, `fetchSystemActorNames`.
+  - `admin/adminAccessRoutes.ts`: `GET /admin/access` — summary strip (sessions, machinesToday,
+    failedLoginsToday, newMachines), `forwarding.ok` true when at least one active session was
+    seen today through a non-loopback IP; sessions shaped per design 7.4 (id = first 16 hex of
+    sha256(token), no raw token, `current` by caller token, display names from the account list,
+    `Khách (không đăng nhập)` for null usernames); machines sorted by lastSeenAt desc, at most
+    500, `isNew` = first seen within 24 h. `GET /admin/access/logins` — login events with
+    machine label/name joined from `access_machines`, `nextBefore` cursor. Both require
+    `accountManage`; `auditView`-only callers get 403.
+  - `PATCH /admin/machines/:ip` — label at most 60 chars (400 `invalid_request`), empty string
+    clears; block rules per design: loopback → 409 `block_forbidden` `Không chặn được chính máy
+    chủ.`, caller's own IP → `Không chặn được máy bạn đang dùng.`, untrustworthy real-IP
+    forwarding → `Chưa chặn được vì hệ thống chưa nhận được địa chỉ máy thật.`; a successful
+    block awaits `machineBlockReload()` before answering so the guard refuses that IP at once;
+    events `machine.named`/`machine.blocked`/`machine.unblocked` with the exact summaries
+    (`Đặt tên máy 192.168.1.15: Máy của Lan`). `DELETE /admin/sessions/:id` — 409
+    `self_forbidden` for the caller's own current session, 404 `not_found` otherwise when
+    missing; event `session.revoked`.
+  - `app/build-v4-app.ts`: both middlewares instantiated only in the PostgreSQL modes (never in
+    `sqlite-dual-write`) and mounted in the exact relative order of design 7.3 — after cors,
+    before gzip/parsers for the guard; after the CSRF/write guards, before API version headers
+    for the tracker; both disposed with the app; `machineBlockReload` passed into the admin
+    router (`AdminRouterOptions.machineBlockReload`, optional and additive).
+- Verify (all run 2026-12-15):
+  - The three task test files together 40/40 pass: `adminAccessTracker.test.js` 14/14 (incl. the
+    four wiring tests — guard/tracker mounted, relative order of design 7.3, disposal, absent in
+    `sqlite-dual-write`), `adminMachineBlockGuard.test.js` 5/5, `adminAccessRoutes.test.js` 21/21.
+    All 17 rows of the task's test table covered.
+  - Regression sweep: wiring/catalog/log/accounts/contract files `Tests 106 passed (106)`; auth +
+    shell files `Tests 43 passed (43)`.
+  - `pnpm run typecheck:server-v4` exit 0; `pnpm run lint:server-v4` exit 0.
+  - Full checkpoint `pnpm test:safe:all`: PASS 7303 test 0 fail 1 skip (690 file; log .tmp/test-runs/20261215-043551-all).
+- Decisions: (a) `touchSessions` treated as optional on the auth store type — the production
+  PostgreSQL store implements it, the SQLite store does not need it; (b) `machineName` is not part
+  of `readClientNetwork`'s `ClientNetwork`, so admin PATCH/DELETE events record it as null exactly
+  like the auth events do — the machine identity shown in events comes from the `machine:` fact
+  strings instead; (c) login-events cursor uses the `(occurred_at, id)` tuple with a `::bigint`
+  cast because `system_events.id` is BIGSERIAL; (d) the summary `machinesToday` counts distinct
+  IPs present in `access_daily` for the Vietnam date — machines that actually hit the API today.
+- Open: nothing.
+
 
 ### B2 — log sources, merge, detail, CSV, routes (2026-12-15; bead cng-gtdy.10)
 
