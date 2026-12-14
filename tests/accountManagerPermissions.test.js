@@ -28,15 +28,16 @@ describe("accountManagerPermissions", () => {
   });
 
   it("buildGroupedPermissions nhóm theo category và sắp xếp label trong từng nhóm", () => {
+    // admin-area-upgrade A2: nhóm quyền mới theo design 3.1 — "Tờ khai" đứng trước "Báo cáo".
     const groups = buildGroupedPermissions([
-      { key: "b", label: "Báo cáo B", description: "", category: "Báo cáo & giám sát" },
-      { key: "a", label: "Báo cáo A", description: "", category: "Báo cáo & giám sát" },
-      { key: "c", label: "Cảnh báo", description: "", category: "Giám sát dữ liệu" },
+      { key: "b", label: "Báo cáo B", description: "", category: "Báo cáo" },
+      { key: "a", label: "Báo cáo A", description: "", category: "Báo cáo" },
+      { key: "c", label: "Cảnh báo", description: "", category: "Tờ khai" },
     ]);
 
     expect(groups.map((group) => group.category)).toEqual([
-      "Giám sát dữ liệu",
-      "Báo cáo & giám sát",
+      "Tờ khai",
+      "Báo cáo",
     ]);
     expect(groups[1].items.map((item) => item.label)).toEqual(["Báo cáo A", "Báo cáo B"]);
   });

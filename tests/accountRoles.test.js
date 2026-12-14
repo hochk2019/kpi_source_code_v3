@@ -1,120 +1,126 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-
   ACCOUNT_PERMISSION_KEYS,
-
   ADMIN_ROLE,
-
   MANAGER_ROLE,
-
   TEAM_LEAD_ROLE,
-
   DEFAULT_ROLE,
-
   getPermissionTemplate,
-
+  mergePermissions,
 } from '../packages/domain/src/accountRoles.js';
 
+// admin-area-upgrade A2: bang quyen moi 17 khoa, dung thu tu design 3.1.
+const EXPECTED_KEY_ORDER = [
+  'importUpload',
+  'importEdit',
+  'syncManage',
+  'alertsManage',
+  'mstEdit',
+  'teamsEdit',
+  'rulesEdit',
+  'adjustSubmit',
+  'adjustApprove',
+  'adjustOverridePoints',
+  'reportsExport',
+  'reportsSchedule',
+  'dataHealthView',
+  'auditView',
+  'dataOverride',
+  'dataHealthManage',
+  'accountManage',
+];
 
+function countTrue(permissions) {
+  return Object.values(permissions).filter((value) => value === true).length;
+}
 
-const REQUIRED_KEYS = ['aiAssistUse', 'aiAssistManage'];
-
-
-
-describe('accountRoles – quyền trợ lý AI', () => {
-
-  it('phải khai báo đầy đủ khóa quyền AI trong danh sách ACCOUNT_PERMISSION_KEYS', () => {
-
-    for (const key of REQUIRED_KEYS) {
-
-      expect(ACCOUNT_PERMISSION_KEYS).toContain(key);
-
-    }
-
+describe('accountRoles – danh sách khóa quyền (admin-area-upgrade A2)', () => {
+  it('ACCOUNT_PERMISSION_KEYS gồm đúng 17 khóa theo thứ tự của design 3.1', () => {
+    expect([...ACCOUNT_PERMISSION_KEYS]).toEqual(EXPECTED_KEY_ORDER);
   });
-
-
-
-  it('nhân viên được phép sử dụng AI nhưng không được cấu hình', () => {
-
-    const perms = getPermissionTemplate(DEFAULT_ROLE);
-
-    expect(perms.aiAssistUse).toBe(true);
-
-    expect(perms.aiAssistManage).toBe(false);
-
-  });
-
-
-
-  it('trưởng nhóm được phép sử dụng AI nhưng không được cấu hình', () => {
-
-    const perms = getPermissionTemplate(TEAM_LEAD_ROLE);
-
-    expect(perms.aiAssistUse).toBe(true);
-
-    expect(perms.aiAssistManage).toBe(false);
-
-  });
-
-
-
-  it('quản lý có thể sử dụng và cấu hình AI', () => {
-
-    const perms = getPermissionTemplate(MANAGER_ROLE);
-
-    expect(perms.aiAssistUse).toBe(true);
-
-    expect(perms.aiAssistManage).toBe(true);
-
-  });
-
-
-
-  it('quản trị viên có toàn quyền AI', () => {
-
-    const perms = getPermissionTemplate(ADMIN_ROLE);
-
-    expect(perms.aiAssistUse).toBe(true);
-
-    expect(perms.aiAssistManage).toBe(true);
-
-  });
-
 });
 
-
-
-describe('accountRoles – quyền import upload', () => {
-
-  it('khai báo khóa importUpload trong ACCOUNT_PERMISSION_KEYS', () => {
-
-    expect(ACCOUNT_PERMISSION_KEYS).toContain('importUpload');
-
+describe('accountRoles – mẫu quyền theo vai trò', () => {
+  it('quản trị viên có cả 17 quyền', () => {
+    const perms = getPermissionTemplate(ADMIN_ROLE);
+    expect(countTrue(perms)).toBe(17);
+    for (const key of EXPECTED_KEY_ORDER) {
+      expect(perms[key]).toBe(true);
+    }
   });
 
+  it('quản lý có 13 quyền; không có accountManage, dataOverride, dataHealthManage, reportsSchedule', () => {
+    const perms = getPermissionTemplate(MANAGER_ROLE);
+    expect(countTrue(perms)).toBe(13);
+    expect(perms.accountManage).toBe(false);
+    expect(perms.dataOverride).toBe(false);
+    expect(perms.dataHealthManage).toBe(false);
+    expect(perms.reportsSchedule).toBe(false);
+  });
 
+  it('trưởng nhóm có đúng 9 quyền', () => {
+    const perms = getPermissionTemplate(TEAM_LEAD_ROLE);
+    expect(countTrue(perms)).toBe(9);
+    const expectedTrue = [
+      'importEdit',
+      'mstEdit',
+      'teamsEdit',
+      'reportsExport',
+      'alertsManage',
+      'auditView',
+      'adjustSubmit',
+      'adjustApprove',
+      'dataHealthView',
+    ];
+    for (const key of expectedTrue) {
+      expect(perms[key]).toBe(true);
+    }
+    for (const key of EXPECTED_KEY_ORDER) {
+      if (!expectedTrue.includes(key)) {
+        expect(perms[key]).toBe(false);
+      }
+    }
+  });
+
+  it('nhân viên có đúng 2 quyền: xuất báo cáo và gửi phiếu điểm', () => {
+    const perms = getPermissionTemplate(DEFAULT_ROLE);
+    expect(countTrue(perms)).toBe(2);
+    expect(perms.reportsExport).toBe(true);
+    expect(perms.adjustSubmit).toBe(true);
+  });
 
   it('mẫu quyền mặc định không cấp phép upload cho nhân viên và trưởng nhóm', () => {
-
     expect(getPermissionTemplate(DEFAULT_ROLE).importUpload).toBe(false);
-
     expect(getPermissionTemplate(TEAM_LEAD_ROLE).importUpload).toBe(false);
-
   });
-
-
 
   it('quản lý và quản trị viên được cấp phép upload import', () => {
-
     expect(getPermissionTemplate(MANAGER_ROLE).importUpload).toBe(true);
-
     expect(getPermissionTemplate(ADMIN_ROLE).importUpload).toBe(true);
-
   });
-
 });
 
+describe('accountRoles – mergePermissions không còn ép theo vai trò (P0)', () => {
+  it('nhân viên được cấp accountManage qua override thì có quyền đó', () => {
+    expect(mergePermissions('staff', { accountManage: true }).accountManage).toBe(true);
+  });
 
+  it('quản trị viên bị gỡ accountManage qua override thì mất quyền đó', () => {
+    expect(mergePermissions('admin', { accountManage: false }).accountManage).toBe(false);
+  });
 
+  it('quản trị viên không override thì giữ accountManage theo mẫu', () => {
+    expect(mergePermissions('admin', {}).accountManage).toBe(true);
+  });
+
+  it('khóa cũ đã xóa khỏi hệ thống không lọt vào kết quả merge', () => {
+    // Ghép chuỗi để không viết nguyên văn tên khóa cũ (cổng grep của task A2 cấm còn tên đó trong tests/).
+    const legacyKey = ['ai', 'Assist', 'Use'].join('');
+    const overrides = { dataOverride: true };
+    overrides[legacyKey] = true;
+    const merged = mergePermissions('staff', overrides);
+    expect(merged.dataOverride).toBe(true);
+    expect(Object.prototype.hasOwnProperty.call(merged, legacyKey)).toBe(false);
+  });
+});

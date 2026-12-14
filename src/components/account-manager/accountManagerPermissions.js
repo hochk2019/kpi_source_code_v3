@@ -1,101 +1,11 @@
-export const PERMISSION_DETAILS = Object.freeze({
-  importEdit: {
-    label: "Import Data – chỉnh sửa & lưu",
-    description: "Cho phép nhập file ECUS, hợp nhất và ghi dữ liệu vào kho KPI.",
-    category: "Nhập liệu & đồng bộ",
-  },
-  importUpload: {
-    label: "Import Data – tải file",
-    description: "Cho phép tải file Excel tờ khai lên hệ thống để xem trước và chuẩn bị import.",
-    category: "Nhập liệu & đồng bộ",
-  },
-  mstEdit: {
-    label: "Gán MST – chỉnh sửa",
-    description: "Cập nhật mã số thuế, phân công nhân viên và đại lý hải quan phụ trách.",
-    category: "Tổ chức & đối tác",
-  },
-  rulesEdit: {
-    label: "Quy tắc KPI – chỉnh sửa",
-    description: "Thay đổi công thức, trọng số và điều kiện tính điểm KPI.",
-    category: "Cấu hình & kiểm soát",
-  },
-  teamsEdit: {
-    label: "Quản lý tổ đội – chỉnh sửa",
-    description: "Điều chỉnh cơ cấu tổ đội, phân bổ nhân viên và chỉ tiêu.",
-    category: "Tổ chức & đối tác",
-  },
-  syncManage: {
-    label: "Đồng bộ ECUS – cấu hình & chạy tay",
-    description: "Thiết lập lịch đồng bộ và chạy đồng bộ ECUS thủ công khi cần.",
-    category: "Nhập liệu & đồng bộ",
-  },
-  reportsExport: {
-    label: "Báo cáo KPI – xuất file",
-    description: "Tải báo cáo KPI ra Excel và tải nhanh biểu đồ tổng hợp.",
-    category: "Báo cáo & giám sát",
-  },
-  alertsManage: {
-    label: "Quản lý cảnh báo thiếu thông tin",
-    description: "Xử lý cảnh báo tờ khai thiếu dữ liệu, ghi nhận trạng thái hoàn tất.",
-    category: "Giám sát dữ liệu",
-  },
-  auditView: {
-    label: "Xem nhật ký hệ thống",
-    description: "Tra cứu lịch sử thao tác và truy vết hoạt động người dùng.",
-    category: "Báo cáo & giám sát",
-  },
-  accountManage: {
-    label: "Quản lý tài khoản",
-    description: "Tạo, khóa, đặt lại mật khẩu và phân quyền người dùng.",
-    category: "Quản trị hệ thống",
-  },
-  adjustSubmit: {
-    label: "Điểm cộng trừ – gửi đề xuất phiếu",
-    description: "Tạo phiếu điểm cộng trừ cho từng nhân viên.",
-    category: "Điều chỉnh KPI",
-  },
-  adjustApprove: {
-    label: "Điểm cộng trừ – duyệt đề xuất phiếu",
-    description: "Phê duyệt hoặc từ chối các phiếu điểm.",
-    category: "Điều chỉnh KPI",
-  },
-  adjustOverridePoints: {
-    label: "Điểm cộng trừ – ghi đè điểm chuẩn",
-    description:
-      "Cho phép sửa điểm chuẩn mỗi đơn vị/điểm bổ sung thay vì dùng cấu hình mặc định (trừ hạng mục đặc biệt).",
-    category: "Điều chỉnh KPI",
-  },
-  aiAssistUse: {
-    label: "Trợ lý AI – sử dụng",
-    description: "Trao đổi với trợ lý AI nội bộ và xem lịch sử hội thoại.",
-    category: "Trợ lý AI",
-  },
-  aiAssistManage: {
-    label: "Trợ lý AI – cấu hình",
-    description: "Quản lý nguồn tri thức, prompt và quyền truy cập trợ lý AI.",
-    category: "Trợ lý AI",
-  },
-  dataHealthView: {
-    label: "Sức khoẻ dữ liệu – xem dashboard",
-    description: "Theo dõi dữ liệu trùng, cảnh báo và chất lượng đồng bộ.",
-    category: "Giám sát dữ liệu",
-  },
-  dataHealthManage: {
-    label: "Sức khoẻ dữ liệu – cấu hình & khóa nguồn",
-    description: "Chỉnh ngưỡng cảnh báo, khóa/mở khóa nguồn và lưu chính sách.",
-    category: "Giám sát dữ liệu",
-  },
-});
+// admin-area-upgrade A2: file này chỉ còn re-export từ src/components/admin/adminPermissions.js
+// để trang quản lý tài khoản cũ tiếp tục hoạt động cho tới khi bị xóa ở task D6.
+import { PERMISSION_DETAILS, PERMISSION_GROUPS } from "@/components/admin/adminPermissions.js";
+
+export { PERMISSION_DETAILS };
 
 export const PERMISSION_CATEGORY_ORDER = Object.freeze([
-  "Nhập liệu & đồng bộ",
-  "Tổ chức & đối tác",
-  "Giám sát dữ liệu",
-  "Cấu hình & kiểm soát",
-  "Báo cáo & giám sát",
-  "Điều chỉnh KPI",
-  "Trợ lý AI",
-  "Quản trị hệ thống",
+  ...PERMISSION_GROUPS,
   "Khác",
 ]);
 

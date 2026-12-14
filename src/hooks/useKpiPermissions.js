@@ -26,6 +26,8 @@ export function useKpiPermissions(auth) {
             canViewAudit: !!permissions.auditView || !!permissions.accountManage,
             canManageDataHealth: !!permissions.dataHealthManage,
             canViewDataHealth: !!permissions.dataHealthView || !!permissions.dataHealthManage,
+            canDataOverride: !!permissions.dataOverride || !!permissions.accountManage,
+            canScheduleReports: !!permissions.reportsSchedule || !!permissions.accountManage,
         };
     }, [auth]);
 }

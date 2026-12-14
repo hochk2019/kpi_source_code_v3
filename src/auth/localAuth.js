@@ -648,8 +648,6 @@ export function getViewerAuth() {
   permissions.adjustApprove = false;
   permissions.adjustOverridePoints = false;
   permissions.reportsExport = false;
-  permissions.aiAssistUse = false;
-  permissions.aiAssistManage = false;
 
   return {
 

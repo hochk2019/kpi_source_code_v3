@@ -87,6 +87,41 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 
 ## Log
 
+### A2 — permission keys, templates and labels (2026-12-14)
+
+- Done: `ACCOUNT_PERMISSION_KEYS` is now exactly the 17 keys of design 3.1 in table order
+  (dropped `aiAssistUse`/`aiAssistManage`; added `dataOverride`, `reportsSchedule`). Templates:
+  admin 17 true, manager 13 (lost `dataHealthManage` per design 3.2), lead 9, staff 2. P0:
+  `mergePermissions` no longer forces `accountManage` from the role — it merges like every
+  other key. New `src/components/admin/adminPermissions.js` holds `PERMISSION_GROUPS`
+  (Tờ khai, Tổ chức, KPI, Báo cáo, Quản trị) and `PERMISSION_DETAILS` verbatim from design 3.1;
+  `accountManagerPermissions.js` re-exports it (`PERMISSION_CATEGORY_ORDER` = groups + `Khác`).
+  `useKpiPermissions` gained `canDataOverride`/`canScheduleReports` (both cascade
+  `|| accountManage`, mirroring P2–P7). `localAuth.js` guest viewer and `App.tsx` guest default
+  updated to the 17-key shape; `.d.ts` and `src/types/index.ts` updated.
+- Verify (all run 2026-12-14):
+  - `pnpm exec vitest run tests/accountRoles.test.js tests/adminPermissions.test.js tests/accountManagerPermissions.test.js tests/useKpiPermissions.test.jsx`: `Test Files 4 passed (4)`, `Tests 25 passed (25)`.
+  - `git grep -n "aiAssist" -- src server-v4/src packages tests` prints nothing.
+  - `pnpm lint` exit 0; `pnpm run typecheck:frontend` exit 0; `pnpm run typecheck:server-v4` exit 0.
+  - Pre-commit rehearsal: `pnpm exec vitest run tests/server-v4 --environment node` — `Test Files 201 passed (201)`, `Tests 2369 passed | 1 skipped (2370)`; the 4 hook frontend files `Tests 92 passed (92)`.
+- Rewritten pinning tests (spec allows): `tests/accountRoles.test.js` (old file pinned the AI
+  keys the spec deletes; rewritten to the A2 test table), `tests/accountManagerPermissions.test.js`
+  (grouped-permission test used the pre-A2 category names; rewritten to the new groups).
+- Readers of `accountManage` that assume the admin role on the client — for task A3:
+  - `src/auth/localAuth.js:588` `user?.role !== "admin" || !user?.permissions?.accountManage` (reload accounts gate).
+  - `src/components/AuditLog.tsx:141` `role === "admin" && permissions.accountManage`.
+  - `src/components/AccountManager.tsx:550,749` forces the `accountManage` checkbox off for non-admin roles (old page, replaced in D6).
+  - `src/components/account-manager/AccountCreateFormPanel.jsx:163` and `AccountPermissionsDialog.jsx:115` disable the checkbox for non-admin roles (same note).
+  - `src/components/ReportViewer.tsx:166` `isAdminRole` for the "Lịch gửi báo cáo" view (P7).
+  - `src/components/importWorkspace/importWorkspaceAccess.ts:45-46` `canEditRows`/`canHardDelete` read `accountManage` (P8).
+  - `src/components/MstHqContainer.tsx:125` `canRefetch` reads `accountManage` (P6 client mirror).
+  - No role assumption (read-only cascades, keep): `useKpiPermissions.js`, `appShellNavigation.ts:235-236`, `NotificationCenter.tsx:114`.
+- SQLite fallback note (design 3.2): the override clean-up runs only in migration 028 on
+  PostgreSQL; the SQLite fallback mode gets no such clean-up — it is a development mode only.
+- Constraint held: did not rebuild or restart the test-stack API (must stay untouched until
+  migration 028 is applied in A4).
+- Open: nothing.
+
 ### A1 — remove the old AI assistant (2026-12-14)
 
 - Done: deleted `src/components/AiAssistant.tsx`, `src/components/ai-assistant/`, `src/lib/aiClient.js`,

@@ -111,7 +111,7 @@ rows "LIST COMMIT 14.2".
   - Verify: the grep; the touched test files; `pnpm lint`; `pnpm run typecheck:frontend`;
     `pnpm run typecheck:server-v4`.
 
-- [ ] **A2 Permission keys, templates and labels** (R9.1; design 3.1, 3.2). Difficulty MEDIUM.
+- [x] **A2 Permission keys, templates and labels** (R9.1; design 3.1, 3.2). Difficulty MEDIUM.
   - Files: `packages/domain/src/accountRoles.js`, `accountRoles.d.ts`, `src/types/index.ts`,
     `src/auth/localAuth.js`, `src/App.tsx` (guest default), `src/hooks/useKpiPermissions.js`,
     `src/components/admin/adminPermissions.js` (new: `PERMISSION_GROUPS`, `PERMISSION_DETAILS`

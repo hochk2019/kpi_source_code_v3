@@ -1,5 +1,11 @@
 ## Handoff
 
+Done: admin A2 bang quyen 17 khoa moi (bead cng-gtdy.3, 2026-12-14) — ACCOUNT_PERMISSION_KEYS dung 17 khoa theo design 3.1 (bo aiAssistUse/aiAssistManage, them dataOverride + reportsSchedule); mau quyen admin 17/manager 13 (mat dataHealthManage)/lead 9/staff 2; P0 mergePermissions khong con ep accountManage theo vai tro. File moi src/components/admin/adminPermissions.js giu nhan+mo ta+nhom nguyen van design 3.1; accountManagerPermissions.js chi con re-export. useKpiPermissions them canDataOverride/canScheduleReports.
+Verify: 4 file test (accountRoles, adminPermissions, accountManagerPermissions, useKpiPermissions) 25/25 xanh; grep aiAssist sach tuyet doi; lint+typecheck 2 phia exit 0; tap truoc commit: server 201 file/2369 test xanh, 4 file frontend hook 92/92 xanh.
+Risk: LUONG COMMIT BI LOI MESSAGE mot lan do file .cutover/a1-commit-msg.tmp.txt cu cua spec ecus-operators con sot — da amend lai dung (noi dung commit khong doi, hook chay lai xanh). Bai hoc: kiem noi dung file message truoc khi commit -F.
+Decision: canDataOverride/canScheduleReports cascade "|| accountManage" theo dung dinh nghia P2-P7 cua design. Test accountRoles cu (ghim quyen AI) va accountManagerPermissions (ten nhom cu) viet lai — spec xoa/doi luat do.
+Next: task A3 — luat quyen P1-P8 + guard G1-G3 tren server.
+
 Done: admin A1 go bo Tro ly AI cu (bead cng-gtdy.2, 2026-12-14) — xoa trang AI chet (server tra 503): 4 file/thu muc san pham + 10 file test, don sach moi tham chieu trong shell va server. ?tab=ai roi ve Bao cao KPI; /api/v4/ai/* tra 404. Quyen aiAssist* giu nguyen, don o task A2.
 Verify: test da sửa 54/54 + 6/6 xanh (gom test moi: tab=ai ve reports, rail khong con Tro ly AI, ai/profile 404); grep gate sach; lint 0 loi; typecheck 2 phia sach.
 Risk: khong.

@@ -6,23 +6,23 @@
 export type AccountRole = 'viewer' | 'staff' | 'lead' | 'manager' | 'admin';
 
 export type AccountPermissionKey =
-  | 'importEdit'
   | 'importUpload'
-  | 'mstEdit'
-  | 'rulesEdit'
-  | 'teamsEdit'
+  | 'importEdit'
   | 'syncManage'
-  | 'reportsExport'
   | 'alertsManage'
-  | 'auditView'
-  | 'accountManage'
+  | 'mstEdit'
+  | 'teamsEdit'
+  | 'rulesEdit'
   | 'adjustSubmit'
   | 'adjustApprove'
   | 'adjustOverridePoints'
-  | 'aiAssistUse'
-  | 'aiAssistManage'
+  | 'reportsExport'
+  | 'reportsSchedule'
   | 'dataHealthView'
-  | 'dataHealthManage';
+  | 'auditView'
+  | 'dataOverride'
+  | 'dataHealthManage'
+  | 'accountManage';
 
 export type AccountPermissions = Record<AccountPermissionKey, boolean>;
 
