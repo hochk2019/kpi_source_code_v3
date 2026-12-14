@@ -1,10 +1,5 @@
 import express, { type Request, type Response, type Router } from 'express';
 
-import {
-  isAdminRole,
-  MANAGER_ROLE,
-  normalizeRoleKey,
-} from '../../../../packages/domain/src/accountRoles.js';
 import type { DomainModule } from '../../app/domain-module.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
 import type { AuthStore } from '../auth/authStore.js';
@@ -91,15 +86,6 @@ async function requireDuplicatePolicyManage(
 
   if (!account) {
     res.status(401).json({ ok: false, error: 'Bạn cần đăng nhập bằng tài khoản quản trị.' });
-    return null;
-  }
-
-  const role = normalizeRoleKey(account.role);
-  if (!(isAdminRole(role) || role === MANAGER_ROLE)) {
-    res.status(403).json({
-      ok: false,
-      error: 'Chỉ quản trị viên hoặc quản lý mới được phép chỉnh sửa chính sách trùng 11 số.',
-    });
     return null;
   }
 

@@ -2,7 +2,7 @@
  * ecusOperatorsRoutes: API may tinh cua spec ecus-operator-attribution (design 5.3).
  * Doc (GET) cho moi nguoi dang nhap va khach chi-xem; ghi may can quyen "Gán MST"
  * (mstEdit hoac accountManage, cung quyen POST /api/v4/mst-assignments/batch);
- * /refetch can accountManage. Khong co pool PostgreSQL (che do SQLite): moi route 501 (T7).
+ * /refetch can dataOverride hoac accountManage (P6). Khong co pool PostgreSQL (che do SQLite): moi route 501 (T7).
  */
 import express, { type Request, type Response, type Router } from 'express';
 import type { Pool } from 'pg';
@@ -127,7 +127,7 @@ class EcusOperatorsController extends BaseController {
   async refetch(req: Request, res: Response): Promise<void> {
     await this.run(res, 'refetch ecus operators', async () => {
       const account = await this.requireLogin(req);
-      if (!account.permissions.accountManage) {
+      if (!account.permissions.dataOverride && !account.permissions.accountManage) {
         throw new EcusOperatorsHttpError(403, 'forbidden', 'Bạn không có quyền thực hiện thao tác này.');
       }
       const service = this.requireService();

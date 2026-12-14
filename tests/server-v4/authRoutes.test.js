@@ -354,9 +354,10 @@ describe('server-v4 auth routes', () => {
       .set(CSRF_HEADER_NAME, adminCsrfToken)
       .send({ role: DEFAULT_ROLE });
 
-    expect(lastAdminResponse.status).toBe(400);
+    expect(lastAdminResponse.status).toBe(409);
     expect(lastAdminResponse.body.error).toMatchObject({
-      code: 'invalid_request',
+      code: 'last_admin',
+      message: 'Phải còn ít nhất một tài khoản đang dùng có quyền quản lý tài khoản.',
     });
 
     const lastAdminDeleteResponse = await request(app)
@@ -364,9 +365,10 @@ describe('server-v4 auth routes', () => {
       .set('Cookie', adminCookie)
       .set(CSRF_HEADER_NAME, adminCsrfToken);
 
-    expect(lastAdminDeleteResponse.status).toBe(400);
+    expect(lastAdminDeleteResponse.status).toBe(409);
     expect(lastAdminDeleteResponse.body.error).toMatchObject({
-      code: 'invalid_request',
+      code: 'last_admin',
+      message: 'Phải còn ít nhất một tài khoản đang dùng có quyền quản lý tài khoản.',
     });
 
     const wrongCurrentPasswordResponse = await request(app)
@@ -420,6 +422,187 @@ describe('server-v4 auth routes', () => {
   });
 });
 
+describe('server-v4 auth routes — admin-area-upgrade A3 (quyền và guard tài khoản)', () => {
+  function buildAppWith(accounts) {
+    const authStore = createAuthStore(accounts);
+    return buildV4App({
+      modules: [authModule],
+      persistence: {
+        mode: 'sqlite-dual-write',
+        sourceKind: 'dual-write',
+        authStore,
+        dispose: async () => {},
+      },
+    });
+  }
+
+  async function login(app, username, password) {
+    const response = await request(app).post('/api/v4/auth/login').send({ username, password });
+    return {
+      status: response.status,
+      cookie: getCookieHeader(response),
+      csrfToken: getCookieValue(response, CSRF_COOKIE_NAME),
+    };
+  }
+
+  it('P1: staff có accountManage đọc được danh sách tài khoản', async () => {
+    const app = buildAppWith([
+      createAccount({ username: 'admin', password: 'admin123', role: ADMIN_ROLE, name: 'Admin' }),
+      createAccount({
+        username: 'staffmgr',
+        password: 'staff123',
+        role: DEFAULT_ROLE,
+        name: 'Staff Manager',
+        permissions: { accountManage: true },
+      }),
+    ]);
+
+    const session = await login(app, 'staffmgr', 'staff123');
+    expect(session.status).toBe(200);
+
+    const response = await request(app).get('/api/v4/auth/accounts').set('Cookie', session.cookie);
+    expect(response.status).toBe(200);
+    expect(response.body.data.accounts.length).toBeGreaterThan(0);
+  });
+
+  it('P1: admin mất accountManage bị chặn với câu thông báo của P1', async () => {
+    const app = buildAppWith([
+      createAccount({
+        username: 'admin',
+        password: 'admin123',
+        role: ADMIN_ROLE,
+        name: 'Admin',
+        permissions: { accountManage: false },
+      }),
+      createAccount({
+        username: 'holder',
+        password: 'holder123',
+        role: DEFAULT_ROLE,
+        name: 'Holder',
+        permissions: { accountManage: true },
+      }),
+    ]);
+
+    const session = await login(app, 'admin', 'admin123');
+    expect(session.status).toBe(200);
+
+    const response = await request(app).get('/api/v4/auth/accounts').set('Cookie', session.cookie);
+    expect(response.status).toBe(403);
+    expect(response.body.error).toMatchObject({
+      code: 'forbidden',
+      message: 'Tài khoản hiện chưa được cấp quyền quản lý tài khoản.',
+    });
+  });
+
+  it('G1: sửa quyền bỏ accountManage của holder duy nhất bị chặn; có holder thứ hai thì được', async () => {
+    const onlyHolderApp = buildAppWith([
+      createAccount({ username: 'admin', password: 'admin123', role: ADMIN_ROLE, name: 'Admin' }),
+    ]);
+    const onlySession = await login(onlyHolderApp, 'admin', 'admin123');
+
+    const stripResponse = await request(onlyHolderApp)
+      .patch('/api/v4/auth/accounts/admin')
+      .set('Cookie', onlySession.cookie)
+      .set(CSRF_HEADER_NAME, onlySession.csrfToken)
+      .send({ permissions: { accountManage: false } });
+
+    expect(stripResponse.status).toBe(409);
+    expect(stripResponse.body.error).toMatchObject({
+      code: 'last_admin',
+      message: 'Phải còn ít nhất một tài khoản đang dùng có quyền quản lý tài khoản.',
+    });
+
+    const twoHolderApp = buildAppWith([
+      createAccount({ username: 'admin', password: 'admin123', role: ADMIN_ROLE, name: 'Admin' }),
+      createAccount({
+        username: 'second',
+        password: 'second123',
+        role: DEFAULT_ROLE,
+        name: 'Second Holder',
+        permissions: { accountManage: true },
+      }),
+    ]);
+    const session = await login(twoHolderApp, 'admin', 'admin123');
+
+    const okResponse = await request(twoHolderApp)
+      .patch('/api/v4/auth/accounts/second')
+      .set('Cookie', session.cookie)
+      .set(CSRF_HEADER_NAME, session.csrfToken)
+      .send({ permissions: { accountManage: false } });
+
+    expect(okResponse.status).toBe(200);
+    expect(okResponse.body.data.account.permissions.accountManage).toBe(false);
+  });
+
+  it('G2: không tự xóa tài khoản của chính mình kể cả khi còn holder khác', async () => {
+    const app = buildAppWith([
+      createAccount({ username: 'admin', password: 'admin123', role: ADMIN_ROLE, name: 'Admin' }),
+      createAccount({
+        username: 'second',
+        password: 'second123',
+        role: DEFAULT_ROLE,
+        name: 'Second Holder',
+        permissions: { accountManage: true },
+      }),
+    ]);
+    const session = await login(app, 'second', 'second123');
+
+    const response = await request(app)
+      .delete('/api/v4/auth/accounts/second')
+      .set('Cookie', session.cookie)
+      .set(CSRF_HEADER_NAME, session.csrfToken);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatchObject({
+      code: 'self_forbidden',
+      message: 'Bạn không tự khóa hay xóa tài khoản của chính mình được.',
+    });
+  });
+
+  it('G3: đổi vai trò staff sang manager thì quyền về đúng mẫu manager', async () => {
+    const app = buildAppWith([
+      createAccount({ username: 'admin', password: 'admin123', role: ADMIN_ROLE, name: 'Admin' }),
+      createAccount({
+        username: 'staff',
+        password: 'staff123',
+        role: DEFAULT_ROLE,
+        name: 'Staff',
+        permissions: { importUpload: true },
+      }),
+    ]);
+    const session = await login(app, 'admin', 'admin123');
+
+    const response = await request(app)
+      .patch('/api/v4/auth/accounts/staff')
+      .set('Cookie', session.cookie)
+      .set(CSRF_HEADER_NAME, session.csrfToken)
+      .send({ role: 'manager' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.account.role).toBe('manager');
+    expect(response.body.data.account.permissions).toEqual(getPermissionTemplate('manager'));
+  });
+
+  it('G1: đổi vai trò của holder duy nhất sang staff (mất accountManage theo mẫu) bị chặn 409', async () => {
+    const app = buildAppWith([
+      createAccount({ username: 'admin', password: 'admin123', role: ADMIN_ROLE, name: 'Admin' }),
+    ]);
+    const session = await login(app, 'admin', 'admin123');
+
+    const response = await request(app)
+      .patch('/api/v4/auth/accounts/admin')
+      .set('Cookie', session.cookie)
+      .set(CSRF_HEADER_NAME, session.csrfToken)
+      .send({ role: 'staff' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatchObject({
+      code: 'last_admin',
+      message: 'Phải còn ít nhất một tài khoản đang dùng có quyền quản lý tài khoản.',
+    });
+  });
+});
+
 function createAuthStore(initialAccounts) {
   let accounts = clone(initialAccounts);
   const sessions = new Map();
@@ -458,13 +641,13 @@ function createAuthStore(initialAccounts) {
   };
 }
 
-function createAccount({ username, password, role, name }) {
+function createAccount({ username, password, role, name, permissions }) {
   return {
     username,
     passwordHash: bcrypt.hashSync(password, 10),
     role,
     name,
-    permissions: getPermissionTemplate(role),
+    permissions: permissions ? { ...getPermissionTemplate(role), ...permissions } : getPermissionTemplate(role),
     memberId: null,
     memberName: null,
     teamId: null,

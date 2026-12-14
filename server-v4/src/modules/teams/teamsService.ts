@@ -1,6 +1,5 @@
 import type { Request } from 'express';
 
-import { isAdminRole } from '../../../../packages/domain/src/accountRoles.js';
 import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { isPublicViewerRequest } from '../auth/publicViewer.js';
@@ -35,6 +34,13 @@ export class TeamsHttpError extends Error {
   }
 }
 
+// P2 (design 3.3): hai lệnh sửa ngày cần quyền ghi đè dữ liệu, vai trò không còn ý nghĩa.
+function canEditTeamDates(permissions: { dataOverride?: boolean; accountManage?: boolean }): boolean {
+  return permissions.dataOverride === true || permissions.accountManage === true;
+}
+
+const EDIT_DATES_FORBIDDEN_MESSAGE = 'Bạn cần quyền "Thao tác dữ liệu nâng cao" để sửa ngày.';
+
 export class TeamsService {
   constructor(
     private readonly repository: TeamsRepository,
@@ -59,7 +65,7 @@ export class TeamsService {
     const roster = await this.repository.listRoster();
     const today = vietnamYmd(new Date());
     const canEdit = Boolean(actor && (actor.permissions.teamsEdit || actor.permissions.accountManage));
-    const canEditDates = Boolean(actor && isAdminRole(actor.role));
+    const canEditDates = Boolean(actor && canEditTeamDates(actor.permissions));
     const accounts = actor?.permissions.accountManage && this.authStore
       ? (await this.authStore.listAccounts()).map((account) => ({ username: account.username, memberId: account.memberId ?? null }))
       : null;
@@ -93,8 +99,8 @@ export class TeamsService {
 
   async previewDateChange(actor: TeamsActor | null, body: { memberId: string; from: string; newFrom: string }) {
     const caller = this.requireTeamsManage(this.requireActor(actor));
-    if (!isAdminRole(caller.role)) {
-      throw new TeamsHttpError(403, 'admin_required', 'Chỉ quản trị viên được sửa ngày.');
+    if (!canEditTeamDates(caller.permissions)) {
+      throw new TeamsHttpError(403, 'admin_required', EDIT_DATES_FORBIDDEN_MESSAGE);
     }
     if (typeof this.store.previewDateChange !== 'function') {
       throw this.notSupported();
@@ -108,8 +114,8 @@ export class TeamsService {
       throw this.notSupported();
     }
     // Design 2.6: hai lệnh sửa ngày chỉ dành cho quản trị viên — chặn ở service, trước mọi thao tác store.
-    if ((body.command.type === 'changePeriodStart' || body.command.type === 'changeLeaveDate') && !isAdminRole(caller.role)) {
-      throw new TeamsHttpError(403, 'admin_required', 'Chỉ quản trị viên được sửa ngày.');
+    if ((body.command.type === 'changePeriodStart' || body.command.type === 'changeLeaveDate') && !canEditTeamDates(caller.permissions)) {
+      throw new TeamsHttpError(403, 'admin_required', EDIT_DATES_FORBIDDEN_MESSAGE);
     }
     const result = await this.store.applyCommand({
       command: body.command,

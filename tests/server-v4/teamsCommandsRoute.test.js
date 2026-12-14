@@ -232,7 +232,10 @@ describe("server-v4 teams commands routes", () => {
       });
 
     expect(response.status).toBe(403);
-    expect(response.body.error).toMatchObject({ code: "admin_required" });
+    expect(response.body.error).toMatchObject({
+      code: "admin_required",
+      message: 'Bạn cần quyền "Thao tác dữ liệu nâng cao" để sửa ngày.',
+    });
     expect(store.applyCommand).not.toHaveBeenCalled();
   });
 
@@ -249,7 +252,10 @@ describe("server-v4 teams commands routes", () => {
       });
 
     expect(response.status).toBe(403);
-    expect(response.body.error).toMatchObject({ code: "admin_required" });
+    expect(response.body.error).toMatchObject({
+      code: "admin_required",
+      message: 'Bạn cần quyền "Thao tác dữ liệu nâng cao" để sửa ngày.',
+    });
     expect(store.applyCommand).not.toHaveBeenCalled();
   });
 
@@ -314,8 +320,66 @@ describe("server-v4 teams commands routes", () => {
       .send({ memberId: "m1", from: "2026-12-01", newFrom: "2026-11-20" });
 
     expect(response.status).toBe(403);
-    expect(response.body.error).toMatchObject({ code: "admin_required" });
+    expect(response.body.error).toMatchObject({
+      code: "admin_required",
+      message: 'Bạn cần quyền "Thao tác dữ liệu nâng cao" để sửa ngày.',
+    });
     expect(store.previewDateChange).not.toHaveBeenCalled();
+  });
+
+  // --- admin-area-upgrade P2 (design 3.3): sửa ngày cần dataOverride hoặc accountManage ---
+  it("P2: manager có teamsEdit + dataOverride gọi changePeriodStart qua được kiểm tra quyền", async () => {
+    const store = createCommandsStore();
+    const app = buildTestApp({ store });
+
+    const response = await request(app)
+      .post("/api/v4/teams/commands")
+      .set(sessionHeaders("session-managerdo"))
+      .send({
+        expectedRevision: 1,
+        command: { type: "changePeriodStart", memberId: "m1", from: "2026-12-01", newFrom: "2026-11-20", updateDeclarations: true, expectedDeclarations: 0 },
+      });
+
+    expect(response.status).toBe(200);
+    expect(store.applyCommand).toHaveBeenCalledTimes(1);
+  });
+
+  it("P2: admin chỉ có teamsEdit (không dataOverride, không accountManage) bị 403 admin_required kèm câu P2", async () => {
+    const store = createCommandsStore();
+    const app = buildTestApp({ store });
+
+    const response = await request(app)
+      .post("/api/v4/teams/commands")
+      .set(sessionHeaders("session-adminno"))
+      .send({
+        expectedRevision: 1,
+        command: { type: "changePeriodStart", memberId: "m1", from: "2026-12-01", newFrom: "2026-11-20", updateDeclarations: true, expectedDeclarations: 0 },
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toMatchObject({
+      code: "admin_required",
+      message: 'Bạn cần quyền "Thao tác dữ liệu nâng cao" để sửa ngày.',
+    });
+    expect(store.applyCommand).not.toHaveBeenCalled();
+  });
+
+  it("P2: manager có dataOverride xem trước đổi ngày được; admin không có quyền ghi đè bị chặn", async () => {
+    const store = createCommandsStore();
+    const app = buildTestApp({ store });
+
+    const allowed = await request(app)
+      .post("/api/v4/teams/date-change-preview")
+      .set(sessionHeaders("session-managerdo"))
+      .send({ memberId: "m1", from: "2026-12-01", newFrom: "2026-11-20" });
+    expect(allowed.status).toBe(200);
+
+    const denied = await request(app)
+      .post("/api/v4/teams/date-change-preview")
+      .set(sessionHeaders("session-adminno"))
+      .send({ memberId: "m1", from: "2026-12-01", newFrom: "2026-11-20" });
+    expect(denied.status).toBe(403);
+    expect(denied.body.error).toMatchObject({ code: "admin_required" });
   });
 
   it("POST /date-change-preview trả 401 khi chưa đăng nhập", async () => {
@@ -431,11 +495,15 @@ function createAuthStore() {
     createAccount({ username: "manager", role: MANAGER_ROLE, name: "Manager User" }),
     createAccount({ username: "staff", role: DEFAULT_ROLE, name: "Staff User" }),
     createAccount({ username: "admin", role: ADMIN_ROLE, name: "Admin User" }),
+    createAccount({ username: "managerdo", role: MANAGER_ROLE, name: "Manager Data Override", permissions: { dataOverride: true } }),
+    createAccount({ username: "adminno", role: ADMIN_ROLE, name: "Admin No Override", permissions: { dataOverride: false, accountManage: false } }),
   ];
   const sessions = new Map([
     ["session-manager", { token: "session-manager", username: "manager", createdAt: Date.now(), expiresAt: Date.now() + 60_000 }],
     ["session-staff", { token: "session-staff", username: "staff", createdAt: Date.now(), expiresAt: Date.now() + 60_000 }],
     ["session-admin", { token: "session-admin", username: "admin", createdAt: Date.now(), expiresAt: Date.now() + 60_000 }],
+    ["session-managerdo", { token: "session-managerdo", username: "managerdo", createdAt: Date.now(), expiresAt: Date.now() + 60_000 }],
+    ["session-adminno", { token: "session-adminno", username: "adminno", createdAt: Date.now(), expiresAt: Date.now() + 60_000 }],
   ]);
 
   return {
@@ -462,13 +530,13 @@ function createAuthStore() {
   };
 }
 
-function createAccount({ username, role, name }) {
+function createAccount({ username, role, name, permissions }) {
   return {
     username,
     passwordHash: "unused-for-route-tests",
     role,
     name,
-    permissions: getPermissionTemplate(role),
+    permissions: permissions ? { ...getPermissionTemplate(role), ...permissions } : getPermissionTemplate(role),
     memberId: null,
     memberName: null,
     teamId: null,

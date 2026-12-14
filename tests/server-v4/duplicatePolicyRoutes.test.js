@@ -47,6 +47,13 @@ function createApp(runtimeOverrides = {}) {
         permissions: { syncManage: false },
       },
     },
+    'staffsync-token': {
+      account: {
+        username: 'staffsync',
+        role: 'staff',
+        permissions: { syncManage: true },
+      },
+    },
   });
   const runtime = {
     readDuplicatePolicySnapshot: vi.fn(async () => ({
@@ -80,6 +87,21 @@ describe('buildDuplicatePolicyRouter', () => {
       .get('/api/v4/duplicate-policy')
       .set('Cookie', 'kpi_session=blocked-token');
     expect(forbidden.status).toBe(403);
+  });
+
+  it('A3: nhân viên (không phải quản lý/quản trị) có syncManage vẫn đọc và sửa được chính sách trùng', async () => {
+    const { app } = createApp();
+
+    const read = await request(app)
+      .get('/api/v4/duplicate-policy')
+      .set('Cookie', 'kpi_session=staffsync-token');
+    expect(read.status).toBe(200);
+
+    const write = await request(app)
+      .put('/api/v4/duplicate-policy')
+      .set('Cookie', 'kpi_session=staffsync-token')
+      .send({ autoNotifyAfterDays: 5, lockSources: [] });
+    expect(write.status).toBe(200);
   });
 
   it('returns service unavailable when runtime handlers are missing', async () => {

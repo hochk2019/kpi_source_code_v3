@@ -2,7 +2,6 @@ import express, { type Request, type Response, type Router } from 'express';
 
 import cron from 'node-cron';
 
-import { isAdminRole, normalizeRoleKey } from '../../../../packages/domain/src/accountRoles.js';
 import {
   translateBackupFailure,
   translateBackupReason,
@@ -269,11 +268,6 @@ async function requireAdminBackupManage(
   );
 
   if (!account) {
-    return null;
-  }
-
-  if (!isAdminRole(normalizeRoleKey(account.role))) {
-    res.status(403).json({ ok: false, error: 'Chỉ tài khoản quản trị mới được phép chỉnh sửa lịch sao lưu.' });
     return null;
   }
 

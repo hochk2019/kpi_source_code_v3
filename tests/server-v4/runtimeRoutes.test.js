@@ -6,7 +6,7 @@ import Database from 'better-sqlite3';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ADMIN_ROLE, getPermissionTemplate } from '../../packages/domain/src/accountRoles.js';
+import { ADMIN_ROLE, DEFAULT_ROLE, getPermissionTemplate } from '../../packages/domain/src/accountRoles.js';
 
 import {
   writeAdjustmentRowsSnapshot,
@@ -18,13 +18,13 @@ import {
 } from '@kpi/backend-shared/persistence';
 import { buildV4App } from '../../server-v4/src/index.ts';
 
-function createAccount({ username, role, name }) {
+function createAccount({ username, role, name, permissions }) {
   return {
     username,
     passwordHash: 'unused-for-route-tests',
     role,
     name,
-    permissions: getPermissionTemplate(role),
+    permissions: permissions ? { ...getPermissionTemplate(role), ...permissions } : getPermissionTemplate(role),
     memberId: null,
     memberName: null,
     teamId: null,
@@ -49,8 +49,12 @@ function createLegacyDb(seed = {}) {
 
   const now = Date.now();
   db.prepare('INSERT OR REPLACE INTO auth_sessions (token, username, created_at, expires_at) VALUES (?, ?, ?, ?)').run('session-manager', 'manager', now, now + 86400_000);
+  db.prepare('INSERT OR REPLACE INTO auth_sessions (token, username, created_at, expires_at) VALUES (?, ?, ?, ?)').run('session-reporter', 'reporter', now, now + 86400_000);
+  db.prepare('INSERT OR REPLACE INTO auth_sessions (token, username, created_at, expires_at) VALUES (?, ?, ?, ?)').run('session-scheduler', 'scheduler', now, now + 86400_000);
   const account = createAccount({ username: 'manager', role: ADMIN_ROLE, name: 'Manager User' });
-  db.prepare('INSERT OR REPLACE INTO kv_store (key, value) VALUES (?, ?)').run('kpi_users_v1', JSON.stringify([account]));
+  const reporter = createAccount({ username: 'reporter', role: DEFAULT_ROLE, name: 'Reporter User' });
+  const scheduler = createAccount({ username: 'scheduler', role: DEFAULT_ROLE, name: 'Scheduler User', permissions: { reportsSchedule: true } });
+  db.prepare('INSERT OR REPLACE INTO kv_store (key, value) VALUES (?, ?)').run('kpi_users_v1', JSON.stringify([account, reporter, scheduler]));
 
   materializeTypedBusinessSnapshots(db, seed);
 
@@ -1749,4 +1753,39 @@ describe('server-v4 runtime routes', () => {
     });
     expect(response.body.data.total).toBe(2);
   });
+
+  it('P7: POST /reporting/schedules với chỉ reportsExport bị 403; với reportsSchedule được phép', async () => {
+    const dbFile = registerTempDb(createReportingSeed());
+    const app = buildV4App({ dbFile });
+
+    const denied = await request(app).post('/api/v4/reporting/schedules').set(sessionHeaders('session-reporter')).send({
+      name: 'Export Only',
+      frequency: 'monthly',
+      dayOfMonth: 20,
+      time: '09:45',
+      formats: ['pdf'],
+      recipients: ['ops@example.com'],
+      deliveryChannels: ['email'],
+      active: true,
+    });
+    expect(denied.status).toBe(403);
+    expect(denied.body.error.message).toBe('Bạn không có quyền quản lý lịch báo cáo.');
+
+    const allowed = await request(app).post('/api/v4/reporting/schedules').set(sessionHeaders('session-scheduler')).send({
+      name: 'Scheduler Allowed',
+      frequency: 'monthly',
+      dayOfMonth: 20,
+      time: '09:45',
+      formats: ['pdf'],
+      recipients: ['ops@example.com'],
+      deliveryChannels: ['email'],
+      active: true,
+    });
+    expect(allowed.status).toBe(200);
+
+    const deleteDenied = await request(app).delete('/api/v4/reporting/schedules/sched-x').set(sessionHeaders('session-reporter'));
+    expect(deleteDenied.status).toBe(403);
+    expect(deleteDenied.body.error.message).toBe('Bạn không có quyền quản lý lịch báo cáo.');
+  });
 });
+

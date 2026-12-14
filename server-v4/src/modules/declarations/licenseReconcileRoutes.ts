@@ -82,7 +82,7 @@ class LicenseReconcileController extends BaseController {
       const account = await this.requireEditor(req);
       const service = this.requireService();
       const body = this.parseBody(reconcileApplyBodySchema, req.body);
-      if (body.mode === 'backfill' && !account.permissions.accountManage) {
+      if (body.mode === 'backfill' && !account.permissions.dataOverride && !account.permissions.accountManage) {
         throw new DeclarationsHttpError(403, 'forbidden', 'Chỉ quản trị viên được đối chiếu toàn bộ dữ liệu.');
       }
       const summary = await service.apply(toScope(body), {

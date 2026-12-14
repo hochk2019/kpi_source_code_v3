@@ -38,6 +38,19 @@ describe("server-v4 POST /imports/delete and /imports/restore", () => {
     expect(ok.body.result.done).toBe(1);
   });
 
+  it("P3: hard delete với importEdit + dataOverride được phép (không cần accountManage)", async () => {
+    const { app } = createApp();
+    const res = await request(app).post(`${BASE}/delete`).set(headers("overrider")).send({ keys: [K1], mode: "hard" });
+    expect(res.status).toBe(200);
+    expect(res.body.result.done).toBe(1);
+  });
+
+  it("P3: tờ đã rà soát xoá mềm được với dataOverride, vẫn khoá với importEdit thường", async () => {
+    const { app } = createApp();
+    const res = await request(app).post(`${BASE}/delete`).set(headers("overrider")).send({ keys: [K2], mode: "soft" });
+    expect(res.body.result.outcomes).toEqual([{ key: K2, outcome: "done" }]);
+  });
+
   it("soft delete without edit permission is 403", async () => {
     const { app } = createApp();
     const res = await request(app).post(`${BASE}/delete`).set(headers("staff")).send({ keys: [K1], mode: "soft" });
@@ -251,6 +264,7 @@ function createApp({ noop = false } = {}) {
       createAccount("editor", { importEdit: true, accountManage: false }),
       createAccount("admin", { importEdit: true, accountManage: true }),
       createAccount("staff", { importEdit: false, accountManage: false }),
+      createAccount("overrider", { importEdit: true, accountManage: false, dataOverride: true }),
     ]),
     dispose: async () => {},
   };

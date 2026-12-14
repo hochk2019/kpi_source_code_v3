@@ -77,8 +77,6 @@ import { useTodoCounts } from "@/components/reporting/useTodoCounts.js";
 
 const ExportAuditReportEmbedded = React.lazy(() => import("@/components/ExportAuditReport"));
 
-import { isAdminRole } from "../../packages/domain/src/accountRoles.js";
-
 import type { AuthAccountView } from '@/types';
 import { ChevronLeft } from "lucide-react";
 
@@ -163,13 +161,14 @@ export default function ReportViewer({
     handleDetailPageSizeCustomInputChange,
   } = useReportViewerPreferences();
 
-  const isAdmin = isAdminRole(currentUser?.role);
+  // P7: view "Lịch gửi báo cáo" theo quyền, không theo vai trò (design 3.3).
+  const canManageSchedules = Boolean(currentUser?.permissions?.reportsSchedule || currentUser?.permissions?.accountManage);
 
   // --- Trang thai view theo URL (spec ui-refresh-2026 task 2.2) ---
   // Link cũ view=staff&by=company được rewrite một lần thành view=companies
   // (chế độ doanh nghiệp không còn trong view nhân viên từ task D2, design mục 5).
   const [activeView, setActiveView] = useState(() =>
-    resolveCanonicalReportView(window.location.search, !isAdmin),
+    resolveCanonicalReportView(window.location.search, !canManageSchedules),
   );
 
   // Task 2.7 — view Theo tổ đội: sort + chế độ hiển thị giữ trên URL
@@ -405,7 +404,7 @@ export default function ReportViewer({
   useEffect(() => {
     const handlePopState = () => {
       const params = new URLSearchParams(window.location.search);
-      setActiveView(resolveCanonicalReportView(window.location.search, !isAdmin));
+      setActiveView(resolveCanonicalReportView(window.location.search, !canManageSchedules));
       setTeamsSort(parseTeamsSortParam(params.get("sort")));
       setTeamsDisplay(parseTeamsDisplayParam(params.get("display")));
       setStaffQuery(parseStaffQueryParam(params.get("q")));
@@ -427,7 +426,7 @@ export default function ReportViewer({
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [isAdmin, setSelectedTeam]);
+  }, [canManageSchedules, setSelectedTeam]);
 
   // Rewrite link cũ view=staff&by=company một lần khi mount (design mục 5):
   // canonical hoá thành view=companies, bỏ by, giữ nguyên q và các param khác.
@@ -460,13 +459,13 @@ export default function ReportViewer({
 
   // Khach ma dang o view schedule (doi quyen giua phien) thi quay ve overview.
   useEffect(() => {
-    if (!isAdmin && activeView === "schedule") {
+    if (!canManageSchedules && activeView === "schedule") {
       setActiveView("overview");
     }
-  }, [isAdmin, activeView]);
+  }, [canManageSchedules, activeView]);
 
   const handleReportViewChange = (nextView, targetParams = null) => {
-    const resolved = resolveReportView(nextView, { isGuest: !isAdmin });
+    const resolved = resolveReportView(nextView, { isGuest: !canManageSchedules });
     let nextSearch = writeReportViewParam(
       window.location.search,
       resolved === "overview" ? undefined : resolved,
@@ -936,7 +935,7 @@ export default function ReportViewer({
     <div className="space-y-4" data-report-print-root="">
       {/* Sub-header: tabs 5 view + dieu khien ky/loc + xuat bao cao (spec ui-refresh-2026 muc 4) */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
-        <ReportViewTabs activeView={activeView} onChange={handleReportViewChange} isGuest={!isAdmin} />
+        <ReportViewTabs activeView={activeView} onChange={handleReportViewChange} isGuest={!canManageSchedules} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <ReportingControlsPanel
             reloading={reloading}
@@ -1163,7 +1162,7 @@ export default function ReportViewer({
         </div>
       ) : null}
 
-      {activeView === "schedule" && isAdmin ? (
+      {activeView === "schedule" && canManageSchedules ? (
         <div id={REPORT_VIEWER_SECTION_IDS.schedule}>
           <ScheduleView
             nextScheduleRun={nextScheduleRun}

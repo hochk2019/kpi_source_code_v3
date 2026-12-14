@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 
-import { isAdminRole, mergePermissions, normalizeRoleKey } from '../../../../packages/domain/src/accountRoles.js';
+import { getPermissionTemplate, mergePermissions, normalizeRoleKey } from '../../../../packages/domain/src/accountRoles.js';
 import type { AuthStore } from './authStore.js';
 import {
   hashPassword,
@@ -197,18 +197,20 @@ export class AuthService {
     }
 
     const current = accounts[currentIndex];
-    const currentRole = normalizeRoleKey(current.role);
     const nextRole = normalizeRoleKey(payload.role ?? current.role);
+    const roleChanging = nextRole !== normalizeRoleKey(current.role);
 
-    if (currentRole === 'admin' && nextRole !== 'admin' && countAdmins(accounts) <= 1) {
-      throw new AuthHttpError(400, 'invalid_request', 'Cần ít nhất một quản trị viên.');
-    }
+    // G3 (design 3.4): đổi vai trò thì quyền về đúng mẫu của vai trò mới — mọi sửa quyền tay
+    // trong cùng yêu cầu bị bỏ qua; quản trị viên chỉnh lại quyền ở bước sau.
+    const nextPermissions = roleChanging
+      ? getPermissionTemplate(nextRole)
+      : mergePermissions(nextRole, payload.permissions ?? current.permissions);
 
     const nextAccount = normalizeStoredAccountRecord({
       ...current,
       role: nextRole,
       name: payload.name !== undefined ? normalizeDisplayName(payload.name, current.username) : current.name,
-      permissions: mergePermissions(nextRole, payload.permissions ?? current.permissions),
+      permissions: nextPermissions,
       updatedAt: new Date().toISOString(),
       ...resolveMemberFields(payload, current),
     });
@@ -218,6 +220,11 @@ export class AuthService {
     }
 
     accounts[currentIndex] = nextAccount;
+    // G1 (design 3.4): không được để hệ thống mất người giữ quyền quản lý tài khoản cuối cùng
+    // (sửa quyền tay lẫn đổi vai trò).
+    if (countAccountManagers(accounts) <= 0) {
+      throw new AuthHttpError(409, 'last_admin', 'Phải còn ít nhất một tài khoản đang dùng có quyền quản lý tài khoản.');
+    }
     sortAuthAccounts(accounts);
     await this.authStore.saveAccounts(accounts);
 
@@ -278,7 +285,7 @@ export class AuthService {
     token: string,
     usernameInput: string,
   ): Promise<{ accounts: AuthAccountView[] }> {
-    await this.requireAccountManager(token);
+    const actor = await this.requireAccountManager(token);
     const accounts = await this.authStore.listAccounts();
     const username = `${usernameInput ?? ''}`.trim();
     const nextAccounts = accounts.filter(
@@ -288,8 +295,13 @@ export class AuthService {
     if (nextAccounts.length === accounts.length) {
       throw new AuthHttpError(404, 'not_found', 'Không tìm thấy tài khoản.');
     }
-    if (countAdmins(nextAccounts) <= 0) {
-      throw new AuthHttpError(400, 'invalid_request', 'Cần ít nhất một quản trị viên.');
+    // G1 trước G2 (design 3.4): xóa holder cuối cùng — kể cả khi đó là chính mình — báo last_admin.
+    if (countAccountManagers(nextAccounts) <= 0) {
+      throw new AuthHttpError(409, 'last_admin', 'Phải còn ít nhất một tài khoản đang dùng có quyền quản lý tài khoản.');
+    }
+    // G2: không ai tự xóa tài khoản của chính mình.
+    if (toUsernameKey(actor.username) === toUsernameKey(username)) {
+      throw new AuthHttpError(409, 'self_forbidden', 'Bạn không tự khóa hay xóa tài khoản của chính mình được.');
     }
 
     await this.authStore.saveAccounts(nextAccounts);
@@ -360,9 +372,7 @@ export class AuthService {
 
   private async requireAccountManager(token: string): Promise<AuthAccountRecord> {
     const session = await this.requireAuthenticatedAccount(token);
-    if (!isAdminRole(session.role)) {
-      throw new AuthHttpError(403, 'forbidden', 'Chỉ tài khoản quản trị mới được phép quản lý tài khoản.');
-    }
+    // P1 (design 3.3): chỉ kiểm tra quyền accountManage, không kiểm tra vai trò.
     if (!session.permissions.accountManage) {
       throw new AuthHttpError(403, 'forbidden', 'Tài khoản hiện chưa được cấp quyền quản lý tài khoản.');
     }
@@ -417,8 +427,11 @@ function findAccount(
   return accounts.find((entry) => toUsernameKey(entry.username) === usernameKey) ?? null;
 }
 
-function countAdmins(accounts: readonly AuthAccountRecord[]): number {
-  return accounts.filter((entry) => isAdminRole(entry.role)).length;
+// "Holder" (design 3.4): tài khoản đang dùng (status active) có accountManage. Trước migration
+// 028 tài khoản chưa có status nên mọi bản ghi đều là active; khi A5 thêm khóa tài khoản,
+// hàm này phải lọc theo status (design 3.4, bảng test A5 "lock the only holder").
+function countAccountManagers(accounts: readonly AuthAccountRecord[]): number {
+  return accounts.filter((entry) => entry.permissions.accountManage === true).length;
 }
 
 function resolveMemberFields(

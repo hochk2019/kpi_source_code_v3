@@ -144,7 +144,7 @@ rows "LIST COMMIT 14.2".
   - Verify: the two test files; `git grep -n "aiAssist" -- src server-v4/src packages tests`
     prints nothing; lint; both typechecks.
 
-- [ ] **A3 Permission rules P1 to P8 and guards** (R9.2, R9.3; design 3.3, 3.4). Difficulty HIGH.
+- [x] **A3 Permission rules P1 to P8 and guards** (R9.2, R9.3; design 3.3, 3.4). Difficulty HIGH.
   - Files: the files named in design 3.3 (P1 to P8; P0 was task A2, P9 is task E2), `server-v4/src/modules/auth/authService.ts`
     (guards G1, G3; G2 for delete), and the tests that pin the old rules.
   - Steps: for each of P1 to P8: find the pinning tests, rewrite them to the new rule (red),

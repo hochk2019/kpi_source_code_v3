@@ -160,10 +160,12 @@ function createAuthStore() {
   const sessions = {
     'tok-admin': { username: 'admin', expiresAt: Date.now() + 60000 },
     'tok-viewer': { username: 'viewer', expiresAt: Date.now() + 60000 },
+    'tok-overrider': { username: 'overrider', expiresAt: Date.now() + 60000 },
   };
   const accounts = [
     accountOf('admin', { importEdit: true }),
     accountOf('viewer', {}),
+    accountOf('overrider', { importEdit: true, dataOverride: true }),
   ];
   return {
     listAccounts: async () => accounts,
@@ -213,6 +215,10 @@ function buildTestApp({ rows = ROWS, store, slipsByDeclaration, withTeams = true
 
 function asAdmin(req) {
   return req.set('Cookie', ['kpi_session=tok-admin']);
+}
+
+function asOverrider(req) {
+  return req.set('Cookie', ['kpi_session=tok-overrider']);
 }
 
 describe('GET /api/v4/declarations/detail (design 4.1)', () => {
@@ -300,6 +306,18 @@ describe('POST /api/v4/declarations/bulk (design 4.2)', () => {
     expect(res.body.skippedReviewed).toBe(1);
     expect(res.body.unchanged).toBe(1);
     expect(res.body.failed).toEqual([]);
+  });
+
+  it('P4: actor importEdit + dataOverride sua hang loat 2 to (mot da ra soat): changed 2, khong bi khoa', async () => {
+    process.env[PUBLIC_VIEWER_ENV] = '1';
+    const app = buildTestApp();
+    const res = await asOverrider(request(app).post('/api/v4/declarations/bulk')).send({
+      keys: ['30921000001_HCM', '30921000002_HCM'],
+      patch: { nhan_vien: 'Lê Thị Mai' },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.changed).toBe(2);
+    expect(res.body.skippedReviewed).toBe(0);
   });
 
   it('mot to da ra soat (form chi tiet) + actor chi co importEdit: sua tay duoc, changed 1 (QD Lan 2026-12-13)', async () => {

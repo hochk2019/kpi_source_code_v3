@@ -52,7 +52,7 @@ export class DeclarationsLifecycleService {
     actor: DeclarationActor,
     input: { keys: string[]; mode: 'soft' | 'hard'; reason?: string },
   ): Promise<DeclarationLifecycleResult> {
-    const isAdmin = Boolean(actor.permissions.accountManage);
+    const isAdmin = Boolean(actor.permissions.dataOverride || actor.permissions.accountManage);
     if (input.mode === 'hard') {
       if (!isAdmin) {
         throw new DeclarationsHttpError(403, 'forbidden', HARD_DELETE_FORBIDDEN_MESSAGE);
@@ -113,7 +113,7 @@ export class DeclarationsLifecycleService {
     if (!canEdit(actor)) {
       throw new DeclarationsHttpError(403, 'forbidden', DUPLICATE_FORBIDDEN_MESSAGE);
     }
-    if (!actor.permissions.accountManage) {
+    if (!actor.permissions.dataOverride && !actor.permissions.accountManage) {
       const keys = [
         ...new Set(
           input.groups.flatMap((group) =>

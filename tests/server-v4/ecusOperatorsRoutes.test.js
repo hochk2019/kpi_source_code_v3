@@ -9,13 +9,13 @@ import { PUBLIC_VIEWER_ENV } from '../../server-v4/src/modules/auth/publicViewer
 
 const NOW = new Date('2026-12-07T10:00:00+07:00');
 
-function account(username, role) {
+function account(username, role, permissionOverrides) {
   return {
     username,
     passwordHash: 'unused',
     role,
     name: username,
-    permissions: getPermissionTemplate(role),
+    permissions: permissionOverrides ? { ...getPermissionTemplate(role), ...permissionOverrides } : getPermissionTemplate(role),
     memberId: null,
     memberName: null,
     teamId: null,
@@ -25,7 +25,7 @@ function account(username, role) {
 }
 
 function createAuthStore() {
-  const accounts = [account('manager', MANAGER_ROLE), account('staff', DEFAULT_ROLE), account('admin', ADMIN_ROLE)];
+  const accounts = [account('manager', MANAGER_ROLE), account('staff', DEFAULT_ROLE), account('admin', ADMIN_ROLE), account('overrider', MANAGER_ROLE, { dataOverride: true })];
   return {
     listAccounts: async () => JSON.parse(JSON.stringify(accounts)),
     saveAccounts: async () => {},
@@ -350,6 +350,12 @@ describe('POST /refetch', () => {
       code: 'ecus_unavailable',
       message: 'Không đọc được ECUS: timeout. Kiểm tra kết nối ở Tờ khai › Cài đặt › ECUS.',
     });
+  });
+
+  it('P6: refetch với dataOverride (không accountManage) được phép', async () => {
+    const { app } = createApp();
+    const res = await request(app).post(`${BASE}/refetch`).set(as('overrider')).send({ from: '2026-12-01', to: '2026-12-02' });
+    expect(res.status).toBe(200);
   });
 
   it('quan ly khong co accountManage: 403', async () => {

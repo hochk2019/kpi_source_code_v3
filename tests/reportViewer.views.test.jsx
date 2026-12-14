@@ -116,7 +116,7 @@ afterEach(cleanup);
 
 function renderWithUrl(search, props = {}) {
   window.history.replaceState({}, "", `/?tab=reports${search}`);
-  return render(<ReportViewer currentUser={{ role: "admin" }} {...props} />);
+  return render(<ReportViewer currentUser={{ role: "admin", permissions: { reportsSchedule: true, accountManage: true } }} {...props} />);
 }
 
 function getStaffDetailDialog() {
@@ -200,6 +200,21 @@ describe("ReportViewer — 5 view theo URL", () => {
     render(<ReportViewer currentUser={null} />);
     expect(screen.queryByRole("tab", { name: "Lịch gửi báo cáo" })).toBeNull();
     expect(screen.getByRole("tab", { name: "Tổng quan" })).toBeTruthy();
+  });
+
+  it("P7: nhan vien co reportsSchedule nhin thay tab Lich gui bao cao", () => {
+    window.history.replaceState({}, "", "/?tab=reports&view=schedule");
+    render(<ReportViewer currentUser={{ role: "staff", permissions: { reportsSchedule: true, reportsExport: false, accountManage: false } }} />);
+    expect(screen.getByRole("tab", { name: "Lịch gửi báo cáo" })).toBeTruthy();
+    expect(screen.getByTestId("schedule-view")).toBeTruthy();
+  });
+
+  it("P7: quan ly chi co reportsExport khong nhin thay tab Lich gui bao cao", () => {
+    window.history.replaceState({}, "", "/?tab=reports&view=schedule");
+    render(<ReportViewer currentUser={{ role: "manager", permissions: { reportsExport: true, reportsSchedule: false, accountManage: false } }} />);
+    expect(screen.queryByRole("tab", { name: "Lịch gửi báo cáo" })).toBeNull();
+    expect(screen.queryByTestId("schedule-view")).toBeNull();
+    expect(screen.getByTestId("report-view-overview")).toBeTruthy();
   });
 });
 

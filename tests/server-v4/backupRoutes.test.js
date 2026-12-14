@@ -80,6 +80,13 @@ async function createApp() {
         permissions: { auditView: true },
       },
     },
+    'staffadmin-token': {
+      account: {
+        username: 'staffadmin',
+        role: 'staff',
+        permissions: { accountManage: true, auditView: true },
+      },
+    },
   });
   const backupAdmin = createBackupAdminRuntime({
     authStore,
@@ -113,6 +120,16 @@ describe('buildBackupRouter', () => {
       .set('Cookie', 'kpi_session=auditor-token')
       .send({ reason: 'manual' });
     expect(deniedRun.status).toBe(403);
+  });
+
+  it('A3: nhân viên có accountManage (không phải vai trò admin) vẫn đổi được lịch sao lưu', async () => {
+    const { app, backupDir } = await createApp();
+
+    const res = await request(app)
+      .post('/api/v4/backups/schedule')
+      .set('Cookie', 'kpi_session=staffadmin-token')
+      .send({ cron: '15 2 * * *', retentionCopies: 3, directory: backupDir });
+    expect(res.status).toBe(200);
   });
 
   it('runs backups and updates schedule config through the route surface', async () => {

@@ -221,7 +221,7 @@ export class ReportingController extends BaseController {
   async saveSchedule(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req);
-      if (!actor.permissions.reportsExport && !actor.permissions.accountManage) {
+      if (!actor.permissions.reportsSchedule && !actor.permissions.accountManage) {
         throw new ReportingHttpError(403, 'forbidden', 'Bạn không có quyền quản lý lịch báo cáo.');
       }
       const payload = scheduleMutationSchema.parse(req.body ?? {});
@@ -235,7 +235,7 @@ export class ReportingController extends BaseController {
   async deleteSchedule(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req);
-      if (!actor.permissions.reportsExport && !actor.permissions.accountManage) {
+      if (!actor.permissions.reportsSchedule && !actor.permissions.accountManage) {
         throw new ReportingHttpError(403, 'forbidden', 'Bạn không có quyền quản lý lịch báo cáo.');
       }
       const id = pickQueryValue(req.params.id);

@@ -6,8 +6,9 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 
 ## Status
 
-- Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). No task has started.
-  First task: A0.
+- Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3.
+  Next task: A4 (migration 028 — see the warning in the A2 entry: the test-stack API must not be
+  rebuilt or restarted until migration 028 is applied).
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
   this spec).
 
@@ -86,6 +87,48 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### A3 — permission rules P1 to P8 and guards (2026-12-14)
+
+- Done: every rule of design 3.3 now reads permissions instead of role; guards G1/G2/G3 of
+  design 3.4 in `authService.ts`.
+  - P1 `authService.ts`: account administration depends only on `accountManage` (role no longer
+    force-grants it); message `Tài khoản hiện chưa được cấp quyền quản lý tài khoản.`
+  - P2 `teamsService.ts`: team date edits need `dataOverride || accountManage`, code stays
+    `admin_required`, message `Bạn cần quyền "Thao tác dữ liệu nâng cao" để sửa ngày.`
+  - P3 `declarationsLifecycleService.ts`: hard delete and reviewed-row override need
+    `dataOverride || accountManage` (on top of `importEdit`).
+  - P4 `declarationsService.ts`: bulk edit of reviewed rows — same pair; message `Sửa hàng loạt
+    bỏ qua tờ khai đã rà soát; cần quyền "Thao tác dữ liệu nâng cao" để ghi đè.`
+  - P5 `licenseReconcileRoutes.ts`: backfill needs `dataOverride || accountManage`, message unchanged.
+  - P6 `ecusOperatorsRoutes.ts`: `/refetch` needs `dataOverride || accountManage`, message unchanged.
+  - P7 server `ReportingController.ts`: `saveSchedule`/`deleteSchedule` need
+    `reportsSchedule || accountManage` (was `reportsExport || accountManage`), message unchanged;
+    client `ReportViewer.tsx` offers "Lịch gửi báo cáo" for `reportsSchedule || accountManage`
+    instead of admin role (9 use sites).
+  - P8 `importWorkspaceAccess.ts`: `canHardDelete` = `dataOverride || accountManage`.
+  - G1/G2/G3 `authService.ts`: holder = account actually holding `accountManage`
+    (`countAccountManagers` replaces the role-based `countAdmins`); deleting or stripping the
+    last holder (permission edit or role change) → 409 `last_admin`; deleting one's own account →
+    409 `self_forbidden`; role change resets permissions to the new role template, then G1 applies.
+  - Extra needed by the grep gate (not in the P table, decision logged): the legacy modules
+    `backup/backupRoutes.ts` and `duplicate-policy/duplicatePolicyRoutes.ts` also checked role
+    (`isAdminRole`, `isAdminRole || manager`) right above an existing permission check
+    (`accountManage`, `syncManage`). Removed only the role checks; the permission checks — already
+    the spec-conformant rules — are unchanged. Both modules are deleted entirely in task D6.
+  - P9 not touched (task E2); P10 not touched; what `accountManage` implies not changed (T9).
+- Verify (all run 2026-12-14 after the change):
+  - `pnpm exec vitest run tests/server-v4/authRoutes.test.js tests/server-v4/teamsCommandsRoute.test.js tests/server-v4/declarationsLifecycleRoutes.test.js tests/server-v4/declarationDetailBulk.test.js tests/server-v4/licenseReconcileRoutes.test.js tests/server-v4/ecusOperatorsRoutes.test.js tests/server-v4/runtimeRoutes.test.js tests/server-v4/duplicatePolicyRoutes.test.js tests/server-v4/backupRoutes.test.js --environment node`: `Test Files 9 passed (9)`, `Tests 156 passed (156)`.
+  - `pnpm exec vitest run tests/reportViewer.views.test.jsx tests/importWorkspace.access.test.tsx`: `Test Files 2 passed (2)`, `Tests 59 passed (59)`.
+  - `pnpm exec vitest run tests/server-v4/authRoutes.test.js` after adding the G1 role-change row: `Tests 10 passed (10)`.
+  - grep gate: `git grep -n "isAdminRole(" -- server-v4/src/modules src` prints only
+    `authShared.ts:166`, `authShared.ts:213`, `uiPreferencesService.ts:90`, `uiPreferencesService.ts:104`
+    (the allowed files; `sharedSyncStorage.ts` sits outside the grep paths).
+  - `pnpm lint` exit 0; `pnpm run typecheck:frontend` exit 0; `pnpm run typecheck:server-v4` exit 0.
+- Known follow-up for A5 (noted in a code comment): `countAccountManagers` counts every record
+  because accounts have no `status` before migration 028; when A5 adds locking, the count must
+  filter `status active` and the lock path must apply G1 (test row "lock the only holder").
+- Open: nothing.
 
 ### A2 — permission keys, templates and labels (2026-12-14)
 

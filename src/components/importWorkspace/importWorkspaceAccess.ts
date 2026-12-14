@@ -43,7 +43,7 @@ export function resolveImportWorkspaceAccess(user: AccessUser): ImportWorkspaceA
   return {
     canViewList: true,
     canEditRows: has('importEdit') || has('accountManage'),
-    canHardDelete: has('accountManage'),
+    canHardDelete: has('dataOverride') || has('accountManage'),
     canUploadFile,
     canSyncEcus,
     canViewHistory,

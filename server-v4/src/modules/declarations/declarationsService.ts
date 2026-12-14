@@ -116,9 +116,9 @@ export class DeclarationsService {
     const target = await this.readTarget(declarationId);
 
     // Sửa tay từng tờ theo quyền chỉnh sửa chung; khóa rà soát chỉ chặn thao tác hàng loạt
-    // (sửa hàng loạt: chỉ quản trị viên ghi đè tờ đã rà soát) — Lan chốt 2026-12-13.
-    if (options.bulk && target.current.reviewed && !actor.permissions.accountManage) {
-      throw new DeclarationsHttpError(409, 'review_locked', 'Sửa hàng loạt bỏ qua tờ khai đã rà soát; chỉ quản trị viên mới ghi đè được.');
+    // (sửa hàng loạt: cần dataOverride hoặc accountManage để ghi đè tờ đã rà soát) — P4 design 3.3.
+    if (options.bulk && target.current.reviewed && !actor.permissions.dataOverride && !actor.permissions.accountManage) {
+      throw new DeclarationsHttpError(409, 'review_locked', 'Sửa hàng loạt bỏ qua tờ khai đã rà soát; cần quyền "Thao tác dữ liệu nâng cao" để ghi đè.');
     }
 
     const normalizedPatch = normalizeDeclarationPatch(payload);

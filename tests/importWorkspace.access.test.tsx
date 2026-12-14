@@ -59,6 +59,12 @@ describe('resolveImportWorkspaceAccess', () => {
     expect(a.canHardDelete).toBe(false);
   });
 
+  it('P8: chỉ dataOverride cũng xóa cứng được (không cần accountManage)', () => {
+    const a = resolveImportWorkspaceAccess({ role: 'staff', permissions: { dataOverride: true } });
+    expect(a.canHardDelete).toBe(true);
+    expect(a.canEditRows).toBe(false);
+  });
+
   it('user null/undefined → mọi cờ false, visibleTabs rỗng', () => {
     for (const u of [null, undefined]) {
       const { visibleTabs, ...flags } = resolveImportWorkspaceAccess(u);

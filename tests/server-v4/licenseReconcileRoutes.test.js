@@ -229,6 +229,13 @@ describe("server-v4 POST /declarations/reconcile", () => {
     expect(store.applyChanges.mock.calls[0][0]).toMatchObject({ mode: "backfill", actor: "admin" });
   });
 
+  it("P5: mode backfill với importEdit + dataOverride được phép (không cần accountManage)", async () => {
+    const { app, store } = createApp();
+    const res = await request(app).post(APPLY).set(headers("overrider")).send({ mode: "backfill", expectedWillChange: 1 });
+    expect(res.status).toBe(200);
+    expect(store.applyChanges.mock.calls[0][0]).toMatchObject({ mode: "backfill", actor: "overrider" });
+  });
+
   it("danh sách khóa: mode keys", async () => {
     const { app, store } = createApp();
     const res = await request(app).post(APPLY).set(headers("editor")).send({ keys: ["999000000011_"], expectedWillChange: 1 });
@@ -293,6 +300,7 @@ function createApp({ withStore = true, candidates = CANDIDATES, ruleCollection =
       createAccount("editor", { importEdit: true, accountManage: false }),
       createAccount("admin", { importEdit: true, accountManage: true }),
       createAccount("staff", { importEdit: false, accountManage: false }),
+      createAccount("overrider", { importEdit: true, accountManage: false, dataOverride: true }),
     ]),
     dispose: async () => {},
   };
