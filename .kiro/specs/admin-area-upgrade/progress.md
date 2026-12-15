@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4. Next task: B5 (search endpoint, design 11.2 server part). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5. Next task: B6 (view-as on the server, accept-admin-api.mjs; design 4.6). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,60 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### B5 — search endpoint Ctrl K server (2026-12-15; bead cng-gtdy.12)
+
+- Done (design 11.2 server part):
+  - `admin/search.ts`: `buildAdminSearchRouter` — `GET /api/v4/admin/search?q=` mounted at the
+    admin router root. Open to every signed-in account, and to guests only when the public
+    viewer switch is on, exactly the way `declarationPageRoutes.ts` lets guests read
+    (`allowPublicViewer` on the route, `isPublicViewerRequest` check; NOT `requireView` — the
+    endpoint is not admin-view-only). `q` trimmed, 2 to 60 characters, otherwise
+    `{ ok: true, groups: [] }` without a single query. Four group queries run in parallel and
+    each is cut to at most 5 items both in SQL (`LIMIT 5`) and in JS (`slice`) so the contract
+    holds regardless of the layer; groups without items are omitted, order declaration,
+    company, staff, account.
+  - `declaration` only when q is 4+ digits and digits-only: non-deleted rows, `declaration_no`
+    or `declaration_no_raw` starts with q, newest `declared_at` first; title the full number;
+    subtitle `{company}, {dd/mm/yyyy Vietnam}, {staff or "chưa gán nhân viên"}`; href
+    `?tab=import&importTab=list&range=all&q=<full number>`.
+  - `company`: tax code starts with q OR company name `ILIKE` contains q (the table has no
+    folded column — migration 023 provides the `vn_fold` function but no folded column — so
+    the design's fallback `ILIKE` applies); subtitle `MST {mst}`; href `?tab=mst-hq&q={mst}`.
+  - `staff`: `team_members` of the active roster snapshot (`snapshot_key = 'active'`,
+    `active = 1`) whose `full_name` contains q, team name through `teams` on `team_id`;
+    subtitle the team; href `?tab=reports&view=staff&staff={name}`.
+  - `account` only when the caller holds `accountManage` (the exact check of
+    `requireAccountManage`): username or display name contains q; subtitle the role label
+    through `ROLE_LABELS[normalizeRoleKey(role)]` — the same convention as
+    `adminAccountsRoutes.ts`; href `?tab=admin&view=accounts&account={username}`.
+  - LIKE wildcards in q (`%`, `_`, `\`) are escaped so q stays a literal "contains/starts
+    with" term; every dynamic href part passes `encodeURIComponent`.
+- Verify (all run 2026-12-15):
+  - `tests/server-v4/adminSearch.test.js` 13/13 pass — all 9 rows of the task's test table
+    plus 4 extra rows pinning the subtitle/href shape of each group.
+  - Regression sweep on the touched router: the 10 admin test files plus apiContract 162/162
+    pass; the 6 remaining admin files 88/88 pass.
+  - `pnpm test:safe:all` PASS — 7388 tests passed, 0 failed, 1 skipped (695 files, 359 s; log .tmp/test-runs/20261215-065428-all) — after every edit.
+  - `pnpm run lint:server-v4` and `pnpm run typecheck:server-v4` exit 0.
+- Decisions:
+  - The 401 sentence for a guest while the public viewer is off: design 11.2 pins no sentence.
+    Following the `declarationPageRoutes.ts` pattern (a feature-specific sentence — that route
+    answers 'Bạn cần đăng nhập để tra cứu tờ khai.') the endpoint answers 'Bạn cần đăng nhập
+    để tìm kiếm.' — NOT the admin sentence, because search is open to every signed-in account.
+  - `encodeURIComponent` on every dynamic href part: the design pins the href shapes with raw
+    placeholders, but Vietnamese staff names carry spaces and diacritics; URLSearchParams
+    decodes transparently, so encoding is correct by construction and the pinned shapes are
+    unchanged for ASCII values (declaration numbers, tax codes, usernames).
+  - Company/staff/account matching uses `ILIKE` (accent-sensitive) exactly as the design's
+    fallback prescribes; introducing `vn_fold` into the queries would go beyond the design.
+  - `ORDER BY company_name` / `full_name` / `username` ascending for deterministic output —
+    the design pins an order only for declarations (newest first).
+  - Accounts of any status except `deleted` may match — the search serves account management,
+    where locked accounts must be findable too.
+  - `.slice(0, 5)` in JS on top of SQL `LIMIT 5`: the mandatory "7 matching companies → 5
+    items" row is verified through a pool stub that does not execute SQL, so the cap is
+    enforced in JS as well; cost is zero because SQL already limits.
 
 ### B4 — overview, todos, metrics, nightly check, inbox (2026-12-15; bead cng-bfj6)
 

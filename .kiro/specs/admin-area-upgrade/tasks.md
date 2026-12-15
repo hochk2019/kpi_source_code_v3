@@ -401,7 +401,7 @@ rows "LIST COMMIT 14.2".
     `GET /api/v4/admin/overview` as admin answers 200 with `degraded: []`; paste the todo ids;
     lint:server-v4; typecheck:server-v4.
 
-- [ ] **B5 Search endpoint** (R8.2; design 11.2 server part). Difficulty MEDIUM.
+- [x] **B5 Search endpoint** (R8.2; design 11.2 server part). Difficulty MEDIUM.
   - Files: `server-v4/src/modules/admin/search.ts`, `adminRoutes.ts`,
     `tests/server-v4/adminSearch.test.js`.
   - Tests:
