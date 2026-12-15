@@ -9,6 +9,7 @@ import { buildAdminAccessRouter } from './adminAccessRoutes.js';
 import { buildAdminLogRouter } from './adminLogRoutes.js';
 import { buildAdminOverviewRouter } from './adminOverviewRoutes.js';
 import { buildAdminSearchRouter } from './search.js';
+import { buildAdminViewAsRouter } from './adminViewAsRoutes.js';
 import type { ResponseTimer } from './responseTimer.js';
 
 type PoolLike = { query: (text: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> };
@@ -58,6 +59,7 @@ export function buildAdminRouter(domainModule: DomainModule, options: AdminRoute
   router.use('/', buildAdminAccessRouter(options));
   router.use('/', buildAdminOverviewRouter(options));
   router.use('/', buildAdminSearchRouter(options));
+  router.use('/', buildAdminViewAsRouter(options));
 
   return router;
 }

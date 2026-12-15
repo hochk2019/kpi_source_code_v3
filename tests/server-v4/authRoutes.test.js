@@ -192,6 +192,9 @@ describe('server-v4 auth routes', () => {
       data: {
         user: null,
         expiresAt: null,
+        // admin-area-upgrade B6 (design 4.6): session answer luon kem cap viewAs/viewAsBy.
+        viewAs: null,
+        viewAsBy: null,
       },
     });
   });

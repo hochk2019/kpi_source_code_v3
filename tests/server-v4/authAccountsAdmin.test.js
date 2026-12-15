@@ -91,6 +91,41 @@ describe('server-v4 auth accounts admin (design 4.4, 4.5)', () => {
     expect(JSON.stringify(events)).not.toContain(store.snapshot('staff').passwordHash);
   });
 
+  it('đặt lại mật khẩu cho tài khoản đang khóa tạm → đăng nhập được ngay, không phải chờ 5 phút', async () => {
+    // tasks.md B6 (nghệm thu accept-admin-api): "wait is not needed (reset the lock
+    // by POST …/password)". Khóa tạm chống dò mật khẩu; quản trị đặt lại mật khẩu
+    // là tín hiệu mạnh hơn bộ đếm giờ — phiên làm việc thật của nhân viên bị khóa
+    // là gọi quản trị và đăng nhập lại ngay.
+    const { app, store } = buildAccountsApp();
+    const admin = await loginAsAdmin(app);
+
+    for (let i = 0; i < 10; i += 1) {
+      await request(app)
+        .post('/api/v4/auth/login')
+        .send({ username: 'staff', password: 'sai-hoan-toan' });
+    }
+    const locked = await request(app)
+      .post('/api/v4/auth/login')
+      .send({ username: 'staff', password: 'staff123' });
+    expect(locked.status).toBe(429);
+    expect(locked.body.error.code).toBe('login_locked');
+
+    const reset = await request(app)
+      .post('/api/v4/auth/accounts/staff/password')
+      .set('Cookie', admin.cookie)
+      .set(CSRF_HEADER_NAME, admin.csrf)
+      .send({});
+    expect(reset.status).toBe(200);
+    const temporaryPassword = reset.body.data.temporaryPassword;
+
+    const login = await request(app)
+      .post('/api/v4/auth/login')
+      .send({ username: 'staff', password: temporaryPassword });
+    expect(login.status).toBe(200);
+    expect(store.snapshot('staff').lockedUntil).toBeNull();
+    expect(store.snapshot('staff').failedCount).toBe(0);
+  });
+
   it('tự đổi mật khẩu → phiên kế tiếp có mustChangePassword false và sự kiện password.changed', async () => {
     const { app, events } = buildAccountsApp();
     const admin = await loginAsAdmin(app);
@@ -580,13 +615,29 @@ function createFullStore(initialAccounts) {
         account.lockedUntil = null;
       }
     },
-    async recordLoginFailure(username) {
+    async recordLoginFailure(username, at) {
       const account = accounts.find((entry) => entry.username === username);
       if (!account) {
         return { failedCount: 0, lockedUntil: null };
       }
       account.failedCount += 1;
+      // Trung thực với PostgresAuthStore: lần sai thứ 10 khóa tạm 5 phút và
+      // bộ đếm về 0.
+      if (account.failedCount >= 10) {
+        const count = account.failedCount;
+        const until = new Date((at ?? new Date()).getTime() + 5 * 60 * 1000);
+        account.lockedUntil = until.toISOString();
+        account.failedCount = 0;
+        return { failedCount: count, lockedUntil: until };
+      }
       return { failedCount: account.failedCount, lockedUntil: null };
+    },
+    async clearLoginLock(username) {
+      const account = accounts.find((entry) => entry.username === username);
+      if (account) {
+        account.failedCount = 0;
+        account.lockedUntil = null;
+      }
     },
     async listSessions() {
       return [...sessions.values()].map(clone);

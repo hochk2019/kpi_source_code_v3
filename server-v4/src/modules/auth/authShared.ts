@@ -73,6 +73,10 @@ const DEFAULT_ACCOUNT_SEED = [
 
 export const MIN_PASSWORD_LENGTH = 8;
 export const SESSION_COOKIE_NAME = 'kpi_session';
+// design 4.6 (B6): cookie xem-thu — khi co mat va khong rong thi no la token hieu luc;
+// chi doc o getSessionTokenFromRequest, viewAsWriteGuard va hai route view-as.
+export const VIEW_AS_COOKIE_NAME = 'kpi_view_as';
+export const VIEW_AS_TTL_MS = 30 * 60 * 1000;
 export const CSRF_COOKIE_NAME = 'kpi_csrf';
 export const CSRF_HEADER_NAME = 'x-csrf-token';
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -248,6 +252,12 @@ export function createSessionRecord(username: string, now = Date.now()): AuthSes
 
 export function getSessionTokenFromRequest(req: Request): string {
   const cookies = getRequestCookies(req);
+  // design 4.6: kpi_view_as khong rong thi thay the kpi_session — thay doi duy nhat
+  // cua cach resolve phien; moi nguoi dung session deu di qua day.
+  const viewAs = cookies[VIEW_AS_COOKIE_NAME] ?? '';
+  if (viewAs.trim()) {
+    return viewAs;
+  }
   return cookies[SESSION_COOKIE_NAME] ?? '';
 }
 
@@ -311,6 +321,26 @@ export function clearSessionCookie(req: Request, res: Response): void {
     expires: new Date(0),
   });
   setCsrfCookie(req, res, '', 0);
+}
+
+// design 4.6: cookie xem-thu cung co cac co nhu kpi_session (httpOnly, lax, secure
+// theo moi truong) nhung khong kem csrf — trong luc xem thu moi ghi deu bi chan.
+export function setViewAsCookie(req: Request, res: Response, token: string, expiresAt: number): void {
+  res.cookie(VIEW_AS_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: shouldUseSecureCookies(req),
+    expires: new Date(expiresAt),
+  });
+}
+
+export function clearViewAsCookie(req: Request, res: Response): void {
+  res.cookie(VIEW_AS_COOKIE_NAME, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: shouldUseSecureCookies(req),
+    expires: new Date(0),
+  });
 }
 
 export function normalizeUsername(value: unknown): string {

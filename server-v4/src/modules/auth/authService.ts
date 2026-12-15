@@ -208,6 +208,7 @@ export class AuthService {
     user: AuthAccountView | null;
     expiresAt: number | null;
     clearCookie: boolean;
+    viewAsBy: string | null;
   }> {
     const context = await this.readSessionAccount(token);
     if (!context) {
@@ -215,6 +216,7 @@ export class AuthService {
         user: null,
         expiresAt: null,
         clearCookie: Boolean(`${token ?? ''}`.trim()),
+        viewAsBy: null,
       };
     }
 
@@ -222,6 +224,7 @@ export class AuthService {
       user: await this.sanitizeWithStoreFlags(context.account),
       expiresAt: context.expiresAt,
       clearCookie: false,
+      viewAsBy: context.viewAsBy,
     };
   }
 
@@ -542,6 +545,10 @@ export class AuthService {
     if (this.authStore.setMustChangePassword) {
       await this.authStore.setMustChangePassword(nextAccount.username, true);
     }
+    // tasks.md B6: reset mật khẩu xóa khóa tạm — người dùng đăng nhập được ngay.
+    if (this.authStore.clearLoginLock) {
+      await this.authStore.clearLoginLock(nextAccount.username);
+    }
 
     await this.recordEvent(
       {
@@ -747,6 +754,7 @@ export class AuthService {
   private async readSessionAccount(token: string): Promise<{
     account: AuthAccountRecord;
     expiresAt: number;
+    viewAsBy: string | null;
   } | null> {
     const normalizedToken = `${token ?? ''}`.trim();
     if (!normalizedToken) {
@@ -772,6 +780,7 @@ export class AuthService {
     return {
       account,
       expiresAt: session.expiresAt,
+      viewAsBy: session.viewAsBy ?? null,
     };
   }
 

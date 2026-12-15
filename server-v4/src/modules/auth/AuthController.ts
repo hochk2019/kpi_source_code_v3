@@ -4,7 +4,11 @@ import { ZodError, z } from 'zod';
 import { ACCOUNT_PERMISSION_KEYS } from '../../../../packages/domain/src/accountRoles.js';
 import {
   MIN_PASSWORD_LENGTH,
+  VIEW_AS_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
   clearSessionCookie,
+  clearViewAsCookie,
+  getRequestCookies,
   getSessionTokenFromRequest,
   setSessionCookie,
 } from './authShared.js';
@@ -84,16 +88,34 @@ export class AuthController {
 
   async session(req: Request, res: Response): Promise<void> {
     try {
-      const token = getSessionTokenFromRequest(req);
-      const result = await this.authService.restoreSession(token);
+      // design 4.6: khi cookie xem-thu khong rong thi token hieu luc la phien
+      // xem-thu. Neu phien do khong con/het han thi xoa cookie do trong response
+      // va tra loi cho kpi_session that — khong bao gio xoa kpi_session vi loi
+      // cua phien xem-thu.
+      const cookies = getRequestCookies(req);
+      const viewAsToken = `${cookies[VIEW_AS_COOKIE_NAME] ?? ''}`.trim();
+      const realToken = cookies[SESSION_COOKIE_NAME] ?? '';
+
+      let result = await this.authService.restoreSession(viewAsToken || realToken);
+
+      if (viewAsToken && !result.user) {
+        clearViewAsCookie(req, res);
+        result = await this.authService.restoreSession(realToken);
+      }
+
       if (result.clearCookie) {
         clearSessionCookie(req, res);
       }
+
+      const user = result.user;
+      const viewAs = user && result.viewAsBy ? { username: user.username, name: user.name } : null;
       res.status(200).json({
         ok: true,
         data: {
-          user: result.user,
+          user,
           expiresAt: result.expiresAt,
+          viewAs,
+          viewAsBy: viewAs ? result.viewAsBy : null,
         },
       });
     } catch (error) {

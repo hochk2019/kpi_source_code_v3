@@ -420,7 +420,7 @@ rows "LIST COMMIT 14.2".
 
   - Verify: the test file; lint:server-v4; typecheck:server-v4.
 
-- [ ] **B6 View-as on the server, API acceptance script** (Đ7; design 4.6). Difficulty HIGH.
+- [x] **B6 View-as on the server, API acceptance script** (Đ7; design 4.6). Difficulty HIGH.
   - Files: `server-v4/src/modules/auth/authShared.ts` (`getSessionTokenFromRequest`, cookie
     helpers), `server-v4/src/modules/admin/adminViewAsRoutes.ts`, `viewAsWriteGuard.ts`,
     `AuthController.ts` (`viewAs`, `viewAsBy` in the session answer), `build-v4-app.ts`,

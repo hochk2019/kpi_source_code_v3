@@ -69,6 +69,7 @@ import { buildTeamsRouter } from '../modules/teams/teamsRoutes.js';
 import { buildUiPreferencesRouter } from '../modules/ui-preferences/uiPreferencesRoutes.js';
 import { createRuntimePersistence, type RuntimePersistence } from '../persistence/runtimePersistence.js';
 import { createCsrfProtection } from './csrfProtection.js';
+import { createViewAsWriteGuard } from '../modules/admin/viewAsWriteGuard.js';
 import {
   FILE_IMPORT_BODY_LIMIT,
   FILE_IMPORT_BODY_PATHS,
@@ -274,6 +275,11 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   app.use(FILE_IMPORT_BODY_PATHS, requireSessionCookie, express.json({ limit: FILE_IMPORT_BODY_LIMIT }));
   app.use(express.json());
   app.use(createCsrfProtection());
+  if (declarationsPagePool) {
+    // design 4.6/7.3 (B6): trong luc xem-thu moi ghi bi chan — guard dung sau csrf,
+    // truoc accessTracker. Chi che do PostgreSQL (noi module admin ton tai).
+    app.use(createViewAsWriteGuard());
+  }
   if (accessTracker) {
     app.use(accessTracker.middleware);
   }

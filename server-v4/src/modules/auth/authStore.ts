@@ -24,6 +24,9 @@ export interface AuthStore {
     username: string,
     at: Date,
   ): Promise<{ failedCount: number; lockedUntil: Date | null }>;
+  // tasks.md B6: quản trị đặt lại mật khẩu xóa khóa tạm — người dùng đăng nhập
+  // được ngay, không phải chờ hết 5 phút.
+  clearLoginLock?(username: string): Promise<void>;
   listSessions?(): Promise<SessionAdminRecord[]>;
   touchSessions?(seen: Array<{ token: string; at: number }>): Promise<void>;
   reset?(): void;

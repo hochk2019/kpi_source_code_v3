@@ -42,6 +42,9 @@ export interface AuthSessionRecord {
   username: string;
   createdAt: number;
   expiresAt: number;
+  // design 4.6 (B6): ten dang nhap cua quan tri vien da bat xem-thu phien nay;
+  // null/undefined voi phien dang nhap thuong.
+  viewAsBy?: string | null;
 }
 
 // design 4.2: phiên chưa hết hạn kèm nhận diện máy khách (7.1).

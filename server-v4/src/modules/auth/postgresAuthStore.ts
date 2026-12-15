@@ -140,8 +140,11 @@ const INCREMENT_FAILED_LOGIN_SQL =
 const LOCK_LOGIN_SQL =
   'UPDATE auth_accounts SET failed_login_count = 0, locked_until = $1 WHERE username = $2';
 
+const CLEAR_LOGIN_LOCK_SQL =
+  'UPDATE auth_accounts SET failed_login_count = 0, locked_until = NULL WHERE username = $1';
+
 const READ_AUTH_SESSION_SQL =
-  'SELECT session_token, username, created_at, expires_at ' +
+  'SELECT session_token, username, created_at, expires_at, view_as_by ' +
   'FROM auth_sessions ' +
   'WHERE session_token = $1';
 
@@ -284,6 +287,16 @@ export class PostgresAuthStore implements AuthStore {
 
     await this.ensureInitialized();
     await this.pool.query(RECORD_LOGIN_SUCCESS_SQL, [at, normalizedUsername]);
+  }
+
+  async clearLoginLock(username: string): Promise<void> {
+    const normalizedUsername = normalizeUsername(username);
+    if (!normalizedUsername) {
+      return;
+    }
+
+    await this.ensureInitialized();
+    await this.pool.query(CLEAR_LOGIN_LOCK_SQL, [normalizedUsername]);
   }
 
   async recordLoginFailure(
@@ -444,6 +457,7 @@ function normalizeSessionRow(row: AuthSessionRow | undefined): AuthSessionRecord
     username,
     createdAt,
     expiresAt,
+    viewAsBy: normalizeTextOrNull(row.view_as_by),
   };
 }
 
