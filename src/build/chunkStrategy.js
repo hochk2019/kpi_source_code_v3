@@ -76,6 +76,11 @@ export const CHUNK_CATEGORIES = [
   },
   { name: 'vendor-form', test: byPackage(/^(zod|react-hook-form|@hookform\/.+)$/), priority: 6 },
   { name: 'vendor-motion', test: byPackage(/^framer-motion$/), priority: 5 },
+  // xlsx (~430 KB) is only reached through lazy imports (loadXlsx, the import
+  // wizard, the declarations export), so it must NOT ride the preloaded
+  // vendor-misc chunk. Its pattern is disjoint from every other category,
+  // so any priority above vendor-misc resolves correctly.
+  { name: 'vendor-xlsx', test: byPackage(/^xlsx$/), priority: 4 },
   { name: 'vendor-misc', test: id => /node_modules/.test(id), priority: 1 },
 ];
 

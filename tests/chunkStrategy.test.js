@@ -93,6 +93,24 @@ describe('chunkStrategy — unit tests', () => {
         'vendor-misc',
       );
     });
+
+    it('categorizes a module inside node_modules/xlsx/ into vendor-xlsx', () => {
+      expect(categorizeVendorModule('/project/node_modules/xlsx/xlsx.mjs')).toBe('vendor-xlsx');
+    });
+
+    it('categorizes a pnpm store path of xlsx into vendor-xlsx', () => {
+      expect(
+        categorizeVendorModule(
+          '/repo/node_modules/.pnpm/xlsx@0.18.5/node_modules/xlsx/xlsx.mjs',
+        ),
+      ).toBe('vendor-xlsx');
+    });
+
+    it('xlsx never lands in vendor-misc or vendor-react-dom', () => {
+      const chunk = categorizeVendorModule('/project/node_modules/xlsx/xlsx.mjs');
+      expect(chunk).not.toBe('vendor-misc');
+      expect(chunk).not.toBe('vendor-react-dom');
+    });
   });
 
   describe('priority-based conflict resolution', () => {

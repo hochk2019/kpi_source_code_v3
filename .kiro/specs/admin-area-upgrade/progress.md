@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5, D6, E1, E2, E3, E4. Next task: F1 (lighter first load). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5, D6, E1, E2, E3, E4, F1. Next task: F2 (final checks + release note). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,61 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### F1 — lighter first load: vendor-xlsx chunk + measure --api/--page (2026-12-16; bead cng-79ep)
+
+- Done (design 12; tasks F1):
+  - `src/build/chunkStrategy.js`: them category `vendor-xlsx` (pattern `/^xlsx$/`, priority 4 —
+    disjoint voi moi pattern khac nen chi can thang vendor-misc=1). xlsx (~420 KB minified) truoc
+    bi ep chung vao vendor-misc nen bi preload du business code chi dung no qua lazy graph
+    (loadXlsx, import wizard, declarations export). Sau tach: vendor-misc con 176 KB (chi giu
+    sonner + cmdk nho, deu eager — khong con package lazy-only nao tren ~60 KB nen khong tach
+    them, dung design 12).
+  - `tests/chunkStrategy.test.js`: 3 rows moi cua spec (module trong `node_modules/xlsx/` ->
+    vendor-xlsx; pnpm store path xlsx -> vendor-xlsx; xlsx khong bao gio roi vao vendor-misc hay
+    vendor-react-dom) — viet DO truoc (fail 3/3 vi chua co category), implement xong xanh 39/39
+    ca property test.
+  - `.cutover/measure-admin.mjs` viet lai 3 mode: dist (mac dinh), `--api`, `--page`.
+    - dist: admin regex sua thanh STARTS-WITH `Admin|DataHealthDashboard|AccountManager|
+      AuditLog|ExportAuditReport|AiAssistant` dung design 12 (regex cu khong match ten chunk
+      hien tai nen adminChunksKB bao 0 sai).
+    - `--api`: login admin qua accept-lib, GET /api/v4/admin/overview 20 lan, in p95/min/max.
+    - `--page`: Playwright qua `@playwright/test` (repo khong co dependency `playwright` truc
+      tiep), login form that, do tung view admin: click tab/muc, dem API requests toi khi
+      endpoint dau tien cua view tra ve 200 + them 1.2s render. PASS criterion dem DISTINCT
+      endpoint paths (bo query) = 1 moi view — vi vite dev server double-fire cung endpoint
+      duoi React StrictMode (noise), con production preview requests == endpoints == 1.
+- Verify (command output):
+  - `pnpm exec vitest run tests/chunkStrategy.test.js tests/properties/chunkCategorization.
+    property.test.js`: 39/39 pass (2 files).
+  - `pnpm run build:safe`: PASS 3/3 buoc (log .tmp/test-runs/20261215-225659-build).
+  - `node .cutover/measure-admin.mjs`: `preloadJsKB=698 preloadCssKB=158 adminChunksKB=83` —
+    preloadJs giam 46% so voi A0 (1286 -> 698, muc tieu toi thieu -30% tuc <=900); vendor-xlsx
+    VANG MAT khoi preload list (chi con common 63, index 123, vendor-lucide 27, vendor-misc 176,
+    vendor-radix 125, vendor-react-dom 184); adminChunksKB=83 <= 110 (6 chunk Admin*).
+  - `--api` tren test stack that: `n=20 p95=109ms min=77ms max=121ms non200=0` — duoi 300ms.
+  - `--page` tren production preview (vite preview port 4180, proxy /api sang 5001): 5/5 view
+    endpoints=1 requests=1 bad=0 — `page-mode: PASS — one endpoint per view, no 4xx/5xx`.
+  - Production preview mo duoc (khong blank page — stop condition sach) va export Excel bao
+    cao KPI tai file: `bao-cao-kpi-01-12-2026-31-12-2026.xlsx` 190559 bytes (~186 KB) — day
+    cung la bang chung vendor-xlsx chunk lazy-load dung tren production sau khi tach.
+  - `pnpm lint`: 0 errors, 2 warnings pre-existing (baseline). `pnpm run typecheck:frontend`:
+    exit 0.
+  - Full suite `pnpm test:safe:all`: PASS | 8 lo | file 686 pass, 0 fail (686) | test 7630 pass,
+    0 fail, 1 skip (7631) | 371.8 s (log .tmp/test-runs/20261215-231346-all).
+- Quyet dinh ky thuat tu chiu (quy tac 5):
+  - `--page` do tren production preview thay vi vite dev: spec chi noi "port 4180", ma dev mode
+    StrictMode khien moi view fire 2 lan cung endpoint nen KHONG BAO GIO dat "one request per
+    view" — do production moi la hanh vi nguoi dung that. Ghi chu trong header script.
+  - Khong tach them package nao khac: sau khi xlsx ra khoi, vendor-misc chi con 176 KB voi
+    sonner/cmdk nho va eager — design 12 chi yeu cau tach package lazy-only tren ~60 KB.
+  - Priority 4 cho vendor-xlsx: patterns disjoint nhau nen moi gia tri > vendor-misc(1) deu
+    dung; khong anh huong thu tu load.
+  - vite preview tren stack test proxy /api duoc (server.proxy trong vite.config ap dung cho
+    ca preview trong vite version hien tai — xac nhan bang content-type application/json) nen
+    khong can sua vite.config.
+- Mo lai cho slice sau / beads: khong co gi moi — 2 failures pre-existing cua lazy-tab-shell
+  van nam o bead `cng-lpvv` nhu da ghi o E4.
 
 ### E4 — token sweep shell files + error boundary copy 10.9 (2026-12-16; bead cng-9n2r)
 

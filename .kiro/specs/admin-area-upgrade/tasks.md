@@ -731,7 +731,7 @@ view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
 
 ## Group F. Finish
 
-- [ ] **F1 Lighter first load** (R12.1; design 12). Difficulty MEDIUM.
+- [x] **F1 Lighter first load** (R12.1; design 12). Difficulty MEDIUM.
   - Files: `src/build/chunkStrategy.js`, its test (read `tests/` for `chunkStrategy`),
     `.cutover/measure-admin.mjs` (add `--api` and `--page`).
   - Tests: a module id inside `node_modules/xlsx/` maps to `vendor-xlsx`; a pnpm store path of
