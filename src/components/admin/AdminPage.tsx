@@ -17,6 +17,7 @@ type AdminViewProps = {
 
 const VIEW_COMPONENTS: Record<string, React.LazyExoticComponent<React.ComponentType<AdminViewProps>>> = {
   status: React.lazy(() => import('./status/AdminStatusView.jsx')),
+  log: React.lazy(() => import('./log/AdminLogView.jsx')),
 };
 
 // design 2.4: tham so rieng cua tung muc — doi muc thi bo tham so cua muc cu.

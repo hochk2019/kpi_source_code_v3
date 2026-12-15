@@ -60,3 +60,28 @@ export function formatBytes(bytes) {
 export function formatNumber(value) {
   return numberFormatter.format(Number(value) || 0);
 }
+
+/** Ngay theo gio Viet Nam dang yyyy-mm-dd (cho tham so from/to cua API nhat ky). */
+export function vietnamDateString(value = new Date()) {
+  const date = toDate(value);
+  if (!date) return '';
+  const parts = vnParts(date);
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/** Cong/tru so ngay tren mot chuoi yyyy-mm-dd (so hoc UTC, khong phu thuoc mui gio may). */
+export function addDays(dateString, days) {
+  const date = new Date(`${dateString}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return '';
+  date.setUTCDate(date.getUTCDate() + days);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
+/** Khoang [from, to] yyyy-mm-dd cua mot range id theo design 2.4 (today/7d/30d/custom). */
+export function rangeDates(range, { from = '', to = '', today = vietnamDateString() } = {}) {
+  if (range === 'today') return { from: today, to: today };
+  if (range === '30d') return { from: addDays(today, -29), to: today };
+  if (range === 'custom') return { from: from || undefined, to: to || undefined };
+  return { from: addDays(today, -6), to: today };
+}

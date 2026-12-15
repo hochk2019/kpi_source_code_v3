@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1. Next task: D2 (log view). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2. Next task: D3 (accounts view). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,44 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### D2 — log view (2026-12-15; bead cng-33wd)
+
+- Done (design 2.4, 6.3, 10.3):
+  - `log/AdminLogView.jsx`: bang hop nhat moi nhat truoc; bo loc q/area/actor/range ghi URL va
+    mot refetch theo sau (o chu sau 300 ms); `Tải thêm` gui `before` = `nextBefore` va noi vao
+    cuoi bang; `Xóa bộ lọc` chi hien khi co bo loc khac mac dinh; click dong dat `event=<id>` va
+    mo panel; `Tải CSV` qua blob co auth (khong <a href> tran); footer nguyen van.
+  - `log/LogDetailPanel.jsx`: drawer phai theo mau SlipDetailPanel (mot nut X); tieu de = nhan
+    khu vuc; facts `Thời gian`/`Người thực hiện`/`Đối tượng` roi facts cua may chu; bang
+    `Mục`/`Trước`/`Sau` hoac cau `Không có chi tiết thay đổi.`; `Mở {đối tượng}` la `<a href>`
+    that; `Xem mọi việc của {người}` dat actor vao URL va dong panel.
+  - `log/logFilters.js`: doc/ghi URL bang replaceState; range today/7d/30d/custom tinh ra
+    from/to theo gio Viet Nam qua `rangeDates`/`vietnamDateString`/`addDays` moi trong
+    `adminFormat.js`; mac dinh 7d khong ghi len URL.
+  - `adminApi.js`: them getLog/getLogDetail/downloadLogCsv qua requestV4Json/fetchWithAuth;
+    `adminCopy.js`: block LOG nguyen van 10.3 (kiem chung 149 dau nguyen ven); `AdminPage.tsx`:
+    dang ky lazy `log` trong VIEW_COMPONENTS.
+- Quyet dinh tu chon (rule 5 cua tasks.md): design khong noi select `Mọi người` lay danh sach
+  nguoi tu dau, va khong co endpoint nao mo cho quyen `auditView` — gom cac nguoi xuat hien
+  trong du lieu da tai (giu ca lua chon hien tai khi deep-link nho unshift vao dau options);
+  tim nguoi chua tung xuat hien van dung duoc o chu `q` vi may chu tim ca cot actor trong SQL.
+- Verify (all run 2026-12-15):
+  - `pnpm exec vitest run tests/adminLogView.test.jsx --maxWorkers=2`:
+    `Test Files 1 passed (1)`, `Tests 18 passed (18)` — du 10 dong bang test cua D2 (filters/URL/
+    refetch, tai them, xoa bo loc, empty, preselect area, panel, xem moi viec, subject link, CSV).
+  - Regression admin: `vitest run tests/adminPage.test.jsx tests/adminStatusView.test.jsx tests/adminAccess.test.js tests/adminFormat.test.js`:
+    `Test Files 4 passed (4)`, `Tests 38 passed (38)`.
+  - `pnpm lint` exit 0 loi (2 warning pre-existing trong tests/server-v4/adminBackupRestore.test.js
+    va adminDataCheck.test.js, khong thuoc D2); `pnpm run typecheck:frontend` exit 0.
+  - Browser that (UI 4180, test stack, phien admin): 1440/390 x sang/toi dep ca hai theme, khong
+    loi console, khong request hong (request /declarations/page bi huy la artifact dieu huong
+    nhanh sau login — endpoint tra 200 khi goi truc tiep), khong cuon ngang trang; panel mo dung
+    voi facts may chu (Máy 127.0.0.1, Trình duyệt Chrome trên Windows) va nut `Xem mọi việc của
+    Quản trị viên`; URL co `event=` sau click dong.
+  - Do trong browser that o 1440x900 (paste the number): dinh content y=154, dong dau bang
+    y=240 → **khoang cach 86px**, trong nguong 220px cua tasks.md.
+- Open: nothing.
 
 ### D1 — page frame and the status view (2026-12-15; bead cng-gtdy.19)
 

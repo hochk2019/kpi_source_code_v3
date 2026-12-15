@@ -590,7 +590,7 @@ view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
   - Verify: the test files; lint; typecheck:frontend; in a browser (UI 4180) the view at 1440
     and 390, light and dark, with screenshots looked at.
 
-- [ ] **D2 Log view** (R3; design 10.3). Difficulty MEDIUM.
+- [x] **D2 Log view** (R3; design 10.3). Difficulty MEDIUM.
   - Files: `log/AdminLogView.jsx`, `log/LogDetailPanel.jsx`, `tests/adminLogView.test.jsx`.
   - Tests: filters write `q`, `area`, `actor`, `range` to the URL and one refetch follows (the
     text filter after a 300 ms pause); `Tải thêm` sends `before` = `nextBefore` and appends;

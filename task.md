@@ -1,5 +1,11 @@
 ## Handoff
 
+Done: admin D2 muc Nhat ky (bead cng-33wd, 2026-12-15) — log/AdminLogView.jsx (bo loc q/area/actor/range ghi URL + dung mot refetch, o chu debounce 300 ms; tai them theo cursor before=nextBefore; tai CSV qua blob co auth), log/LogDetailPanel.jsx (tieu de nhan khu vuc, facts may chu, bang Muc/Truoc/Sau, mo doi tuong la <a href> that, xem moi viec cua nguoi dat actor + dong panel), log/logFilters.js (range today/7d/30d/custom -> from/to gio VN), adminApi/adminCopy mo rong, AdminPage dang ky lazy log.
+Verify: adminLogView 18/18; regression admin 38/38; lint 0 loi; typecheck frontend exit 0; browser 1440/390 sang/toi sach (khong loi console/request/cuon ngang), panel mo dung voi facts may chu; do that trong browser 86px (nguong 220px).
+Risk: thap — additive trong admin, chi mot dong dang ky trong AdminPage.tsx.
+Decision: select Moi nguoi gom nguoi tu du lieu da tai (design khong noi nguon; khong co endpoint nao cho auditView) — chi tiet progress.md.
+Next: task D3 — muc Tai khoan (accounts/AdminAccountsView.jsx + AccountPanel + AccountCreateDialog + ResetPasswordDialog + PermissionTable; do kho HIGH). Khuyen nghi mo phien moi.
+
 Done: admin D1 khung trang Quan tri + muc Tinh trang he thong (bead cng-gtdy.19, 2026-12-15) — AdminPage.tsx (muc theo quyen, ?view=, lazy tung muc), adminAccess/adminFormat/adminCopy/adminApi, status/AdminStatusView.jsx (mot getOverview, dai so, viec can xu ly theo quyen, kho du lieu partRow, thong tin ky thuat chi accountManage); tab admin + adminViews trong appShellNavigation; cold-load 2.3 bang co authResolved qua App/useKpiShellState/KPICalculator. Sua kem loi B4 activityToday dem 0 (moc nua dem VN sai).
 Verify: 87/87 test task + shell; adminOverview server 33/33; lint 0 loi; typecheck frontend + server exit 0; anh 1440/390 sang/toi da xem, khong loi console/cuon ngang; link sau giu URL; test:safe:all xem progress.md.
 Risk: thap-trung binh — App.tsx/useKpiShellState doi luong khoi dong (co mac dinh true nen noi goi cu khong doi).
