@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4. Next task: D5 (backup view). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5. Next task: D6 (switch over and delete the old pages). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,55 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### D5 — backup view (2026-12-15; bead cng-gtdy.20)
+
+- Done (design 8.3, 10.6, 2.5):
+  - `backup/AdminBackupView.jsx` (350 dong) + `backup/BackupTable.jsx` (88 dong) +
+    `backup/BackupDialogs.jsx` (99 dong: FolderDialog + UndoRestoreDialog) +
+    `backup/RestoreDialog.jsx` (229 dong) + `backup/backupHeadline.js` (34 dong) +
+    `backup/backupCopy.js` (90 dong, re-export qua `adminCopy.js`):
+    - Banner `lastRestore` nguyen van 10.6 + nut `Hoàn tác khôi phục` mo AlertDialog xac nhan
+      truoc khi goi `undoRestore` + toast thanh cong + refetch.
+    - Headline 4 trang thai (`ok`, `never`, `stale` >= 48h + `lastError` neu co, `off`).
+    - Thanh cai dat: bat/tat tu dong + chon gio `HH:mm` + giu lai `7/14/30/60` ban + `Lưu tại` +
+      link `Đổi thư mục` (Dialog giữ mở khi 400 `directory_not_writable` voi cau server), nut
+      `Khôi phục từ file` (upload `application/octet-stream` roi mo `RestoreDialog` cho id tra ve),
+      nut `Sao lưu ngay` (tu vo hieu `Đang sao lưu…` khi dang chay + refetch).
+    - Bang 6 cot + cot thao tac (`relative` tren `th` cho `sr-only`), `Tải về` co auth,
+      `Khôi phục…` hoac `Khác phiên bản cấu trúc` khi `restorable false`.
+    - `RestoreDialog`: goi preview khi mo, bang so sanh (`bớt {n}`, `thêm {n}`, `Giống nhau`),
+      dong `Còn {n} bảng dữ liệu khác cũng thay đổi.` khi `otherTablesDiffer > 0`, hai doan
+      an toan 10.6, nut gui vo hieu cho toi khi go `KHOI PHUC` (trim, khong phan biet hoa/thuong)
+      va co mat khau, 403 `wrong_password` giu dialog mo voi cau server, xoa o mat khau sau
+      MOI phan hoi.
+  - `adminApi.js`: 8 phuong thuc backup/restore (`getBackups`, `runBackup`, `updateBackupSettings`,
+    `downloadBackup`, `uploadBackup`, `previewRestore`, `restoreBackup`, `undoRestore`);
+    `AdminPage.tsx`: dang ky lazy `backup`.
+- Quyet dinh tu chon (rule 5):
+  1. `GET /admin/backups` theo design 8.3 khong co `lastError`/`settingsChangedAt`: kiem
+     `settings.enabled === false` truoc cho `off`; khi `items` rong cho `never`; khi ban thanh cong
+     gan nhat >= 48h cho `stale` (khop `backupStale.ts`) va noi `lastError` neu payload co.
+  2. Bat/tat tu dong bang checkbox `Tự động mỗi ngày lúc` kem `<select>` gio (24 gio + giu gio le
+     hien tai neu DB luu phut khac `:00`) de `PUT /settings` luon co `time` hop le `HH:mm`.
+  3. `item.actor === null` (auto/upgrade) hien `Hệ thống`; `settings.directory === null` hien
+     `Mặc định (data/backups-v4)`.
+  4. Tach `backupCopy.js` (re-export qua `adminCopy.js`) va `BackupTable.jsx` de moi file duoi
+     gioi han 400 dong (design 2.5) va khong co warning `react-refresh`.
+  5. Them `toasts.actionError` va `toasts.downloadError` lam cau fallback cho thao tac loi.
+- Verify (all run 2026-12-15):
+  - `pnpm exec vitest run tests/adminBackupView.test.jsx --maxWorkers=2`:
+    `Test Files 1 passed (1)`, `Tests 15 passed (15)` — du 8 nhom kiem thu bang test D5 + edge
+    cases (`preview.valid false`, `downloadBackup`, `adminApi.uploadBackup` `application/octet-stream`).
+  - Regression toan khu admin (9 file `tests/admin*.test.*`):
+    `Test Files 9 passed (9)`, `Tests 108 passed (108)`.
+  - `pnpm lint`: 0 errors (2 warnings pre-existing trong `tests/server-v4/`, 0 warning moi).
+  - `pnpm run typecheck:frontend`: exit 0.
+  - Browser that (UI 4180 + API 5001): 1440/1024/768/390 x light/dark (6 to hop) — `consoleErr=0`,
+    `pageErr=0`, `failedReq=0`, `scrollW=clientW` tren moi kich thuoc, `h1=1`, `contentToFirstRow=185px`
+    (nguong 220px), focus ring visible `2px solid`, `FolderDialog` + `RestoreDialog` preview that
+    (9 -> 8 tai khoan `bớt 1`, `Còn 1 bảng dữ liệu khác cũng thay đổi.`) da mo anh xem bang mat;
+    Guest pass (`/?tab=admin&view=backup` chua dang nhap): chuyen ve `reports`, `adminTabs=0`, `authFailures=0`.
 
 ### D4 — access view + view-as banner + blocked screen (2026-12-15; bead cng-dubn)
 

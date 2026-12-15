@@ -1,5 +1,5 @@
 import { fetchWithAuth } from '@/auth/localAuth.js';
-import { requestV4Json } from '@/lib/v4WriteRequest.js';
+import { V4WriteError, fallbackMessageForStatus, requestV4Json } from '@/lib/v4WriteRequest.js';
 
 // admin-area-upgrade (design 2.5): moi request cua trang Quan tri di qua day (fetchWithAuth ben
 // trong requestV4Json). Loi nem V4WriteError voi cau tieng Viet cua may chu. D2-D5 them ham.
@@ -21,7 +21,7 @@ function logQuery({ q, area, actor, from, to, before, limit } = {}) {
   return text ? `?${text}` : '';
 }
 
-export function createAdminApi({ request = requestV4Json } = {}) {
+export function createAdminApi({ request = requestV4Json, fetchFn = fetchWithAuth } = {}) {
   return {
     /** design 5.1: mot request ve ca muc Tinh trang he thong. */
     getOverview() {
@@ -114,6 +114,90 @@ export function createAdminApi({ request = requestV4Json } = {}) {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
+    },
+    /** design 8.3: danh sach ban sao luu, lich, lan khoi phuc gan nhat, schemaVersion. */
+    getBackups() {
+      return request('GET', `${BASE}/backups`);
+    },
+    /** design 8.3: chay mot ban sao luu thu cong ngay lap tuc. */
+    runBackup() {
+      return request('POST', `${BASE}/backups`, {});
+    },
+    /** design 8.3: cap nhat lich/so ban giu/thu muc luu (co probe ghi thu muc phia server). */
+    updateBackupSettings(payload) {
+      return request('PUT', `${BASE}/backups/settings`, payload);
+    },
+    /** design 8.3: tai file .kpibak ve may qua fetch co phien va quyen. */
+    async downloadBackup(id) {
+      let response;
+      try {
+        response = await fetchFn(`${BASE}/backups/${encodeURIComponent(id)}/download`);
+      } catch {
+        throw new V4WriteError(0, 'network_error', fallbackMessageForStatus(0));
+      }
+      if (!response.ok) {
+        let json = null;
+        try {
+          json = await response.json();
+        } catch {
+          json = null;
+        }
+        const serverMessage = typeof json?.error?.message === 'string' ? json.error.message.trim() : '';
+        throw new V4WriteError(
+          response.status,
+          json?.error?.code || `http_${response.status}`,
+          serverMessage || 'Không tải được bản sao lưu. Thử lại.',
+        );
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = id;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    },
+    /** design 8.3: tai len file .kpibak dang application/octet-stream (toi da 64 MB). */
+    async uploadBackup(file) {
+      const body = typeof file?.arrayBuffer === 'function' ? await file.arrayBuffer() : file;
+      let response;
+      try {
+        response = await fetchFn(`${BASE}/backups/upload`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body,
+        });
+      } catch {
+        throw new V4WriteError(0, 'network_error', fallbackMessageForStatus(0));
+      }
+      const status = Number(response?.status) || 0;
+      let json = null;
+      try {
+        json = await response.json();
+      } catch {
+        json = null;
+      }
+      if (!response?.ok || json?.ok === false) {
+        const error = json?.error;
+        const code = (typeof error?.code === 'string' && error.code) || `http_${status}`;
+        const serverMessage = typeof error?.message === 'string' ? error.message.trim() : '';
+        throw new V4WriteError(status, code, serverMessage || fallbackMessageForStatus(status), error?.details);
+      }
+      return json?.data !== undefined ? json.data : json;
+    },
+    /** design 8.3: xem truoc so sanh so dong truoc khi khoi phuc. */
+    previewRestore(id) {
+      return request('POST', `${BASE}/backups/${encodeURIComponent(id)}/restore-preview`, {});
+    },
+    /** design 8.3/8.4: chay khoi phuc du lieu (yeu cau KHOI PHUC + mat khau). */
+    restoreBackup(id, payload) {
+      return request('POST', `${BASE}/backups/${encodeURIComponent(id)}/restore`, payload);
+    },
+    /** design 8.3/8.4: hoan tac lan khoi phuc gan nhat tu ban prerestore. */
+    undoRestore() {
+      return request('POST', `${BASE}/backups/undo-restore`, {});
     },
   };
 }

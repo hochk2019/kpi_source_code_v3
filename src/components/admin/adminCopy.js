@@ -340,3 +340,5 @@ export const SHELL_STATES = Object.freeze({
   blockedTitle: 'Máy này đã bị chặn',
   blockedBody: 'Máy này đã bị chặn truy cập hệ thống KPI. Liên hệ quản trị viên.',
 });
+
+export { BACKUP } from './backup/backupCopy.js';

@@ -636,7 +636,7 @@ view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
     shell with the blocked screen.
   - Verify: the test files; lint; typecheck:frontend; browser check as D1.
 
-- [ ] **D5 Backup view** (R6; design 10.6). Difficulty MEDIUM.
+- [x] **D5 Backup view** (R6; design 10.6). Difficulty MEDIUM.
   - Files: `backup/AdminBackupView.jsx`, `RestoreDialog.jsx`, `tests/adminBackupView.test.jsx`.
   - Tests: headline variants (ok, never, stale, off); `lastRestore` shows the banner and
     `Hoàn tác khôi phục` asks the confirm; `Sao lưu ngay` disables itself while running and
