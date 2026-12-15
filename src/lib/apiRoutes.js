@@ -12,10 +12,6 @@ export const API_V4_ROUTES = Object.freeze({
   reporting: Object.freeze({
     exports: '/api/v4/reporting/exports',
   }),
-  alerts: Object.freeze({
-    notifications: '/api/v4/alerts/notifications',
-    notificationsStream: '/api/v4/alerts/notifications/stream',
-  }),
   hqAgencies: Object.freeze({
     history: '/api/v4/hq-agencies/history',
   }),

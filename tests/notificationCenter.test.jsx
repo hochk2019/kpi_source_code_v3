@@ -1,26 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const { fetchNotificationHistory, inboxState, syncInboxState, unknownState, unknownArgs, authState } = vi.hoisted(() => ({
-  fetchNotificationHistory: vi.fn(),
+const { fetchWithAuth, inboxState, syncInboxState, unknownState, unknownArgs, authState, adminInboxState } = vi.hoisted(() => ({
+  fetchWithAuth: vi.fn(),
   inboxState: { value: { pending: [], rejected: [], count: 0 } },
   syncInboxState: { value: { items: [], count: 0, ack: vi.fn() } },
   unknownState: { value: { items: [], total: 0 } },
   unknownArgs: { value: undefined },
   authState: { value: null },
+  adminInboxState: { value: { ok: true, items: [], count: 0 } },
 }));
 
-let streamHandler = () => {};
-
-vi.mock('@/lib/notificationClient.js', () => ({
-  fetchNotificationHistory,
-  subscribeNotificationStream: (handler) => {
-    streamHandler = handler;
-    return () => {
-      streamHandler = () => {};
-    };
-  },
+vi.mock('@/auth/localAuth.js', async (importActual) => ({
+  ...(await importActual()),
+  getAuth: () => authState.value,
+  fetchWithAuth,
 }));
 
 vi.mock('@/components/point-slips/usePointSlipInbox.js', () => ({
@@ -38,116 +33,218 @@ vi.mock('@/lib/useUnknownTypeCodes.js', () => ({
   },
 }));
 
-vi.mock('@/auth/localAuth.js', async (importActual) => ({
-  ...(await importActual()),
-  getAuth: () => authState.value,
-}));
-
 vi.mock('@/lib/commandBus.js', () => ({
   subscribeCommand: () => () => {},
 }));
 
 import NotificationCenter from '@/components/NotificationCenter.tsx';
 
-function getUnreadBadge() {
-  return document.querySelector('button[aria-label="Thông báo hệ thống"] span.bg-red-500');
+function jsonResponse(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body };
 }
 
-describe('NotificationCenter', () => {
-  beforeEach(() => {
-    streamHandler = () => {};
-    inboxState.value = { pending: [], rejected: [], count: 0 };
-    syncInboxState.value = { items: [], count: 0, ack: vi.fn() };
-    unknownState.value = { items: [], total: 0 };
-    unknownArgs.value = undefined;
-    authState.value = null;
-    fetchNotificationHistory.mockReset();
-    fetchNotificationHistory.mockResolvedValue([
-      {
-        id: 'history-1',
-        type: 'sync',
-        title: 'Lịch sử gần nhất',
-        message: 'Đã đồng bộ thành công',
-        severity: 'success',
-        createdAt: '2026-03-30T09:00:00.000Z',
-      },
-    ]);
-  });
+function inboxCalls() {
+  return fetchWithAuth.mock.calls.filter(([url]) => String(url).includes('/api/v4/admin/inbox'));
+}
 
-  afterEach(() => {
-    cleanup();
-  });
+function alertsCalls() {
+  return fetchWithAuth.mock.calls.filter(([url]) => String(url).includes('/api/v4/alerts'));
+}
 
-  it('giữ unread badge cho tới khi người dùng đánh dấu tất cả đã đọc', async () => {
-    const user = userEvent.setup();
+function getBadge() {
+  return document.querySelector('[data-testid="bell-badge"]');
+}
 
-    render(<NotificationCenter />);
+function bellButton() {
+  return screen.getByRole('button', { name: /Việc cần bạn xử lý/ });
+}
 
-    await waitFor(() => {
-      expect(fetchNotificationHistory).toHaveBeenCalledWith(20);
-    });
+const adminUser = { username: 'admin', permissions: { accountManage: true } };
+const statusViewer = { username: 'lan', permissions: { dataHealthView: true } };
+const plainUser = { username: 'nqba', permissions: {} };
 
-    streamHandler({
-      id: 'stream-1',
-      type: 'alert',
-      title: 'Cảnh báo mới',
-      message: 'Có lỗi đồng bộ cần kiểm tra',
-      severity: 'warning',
-      createdAt: '2026-03-30T10:00:00.000Z',
-    });
-
-    await waitFor(() => {
-      expect(getUnreadBadge()).not.toBeNull();
-      expect(getUnreadBadge()).toHaveTextContent('1');
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
-
-    const dialogButton = screen.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' });
-    expect(dialogButton).toBeEnabled();
-    expect(screen.getByText('Cảnh báo mới')).toBeInTheDocument();
-    expect(screen.getByText('Mới')).toBeInTheDocument();
-    expect(getUnreadBadge()).not.toBeNull();
-
-    await user.click(dialogButton);
-
-    await waitFor(() => {
-      expect(screen.queryByText('Mới')).not.toBeInTheDocument();
-      expect(getUnreadBadge()).toBeNull();
-      expect(screen.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' })).toBeDisabled();
-    });
-  });
-
-  it('vẫn nhóm lịch sử theo ngày và không hiện bulk action khả dụng khi không có unread', async () => {
-    const user = userEvent.setup();
-
-    render(<NotificationCenter />);
-
-    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
-
-    expect(await screen.findByText('Lịch sử gần nhất')).toBeInTheDocument();
-    expect(screen.getByText('30/3/2026')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' })).toBeDisabled();
-    expect(within(screen.getByRole('button', { name: 'Thông báo hệ thống' })).queryByText('1')).toBeNull();
+beforeEach(() => {
+  inboxState.value = { pending: [], rejected: [], count: 0 };
+  syncInboxState.value = { items: [], count: 0, ack: vi.fn() };
+  unknownState.value = { items: [], total: 0 };
+  unknownArgs.value = undefined;
+  authState.value = null;
+  adminInboxState.value = { ok: true, items: [], count: 0 };
+  fetchWithAuth.mockReset();
+  fetchWithAuth.mockImplementation(async (url) => {
+    if (String(url).includes('/api/v4/admin/inbox')) {
+      return jsonResponse(adminInboxState.value);
+    }
+    return jsonResponse({ ok: true });
   });
 });
 
-describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.8)', () => {
-  beforeEach(() => {
-    streamHandler = () => {};
-    inboxState.value = { pending: [], rejected: [], count: 0 };
-    syncInboxState.value = { items: [], count: 0, ack: vi.fn() };
-    unknownState.value = { items: [], total: 0 };
-    unknownArgs.value = undefined;
-    authState.value = null;
-    fetchNotificationHistory.mockReset();
-    fetchNotificationHistory.mockResolvedValue([]);
-  });
+afterEach(() => {
+  cleanup();
+});
 
-  afterEach(() => {
+describe('NotificationCenter — không còn live events (design 11.1)', () => {
+  it('không có request nào tới /api/v4/alerts khi mount, khi mở chuông hay khi shell render lại', async () => {
+    authState.value = adminUser;
+    const user = userEvent.setup();
+    const { rerender } = render(<NotificationCenter />);
+
+    await waitFor(() => expect(inboxCalls()).toHaveLength(1));
+    expect(alertsCalls()).toHaveLength(0);
+
+    await user.click(bellButton());
+    await waitFor(() => expect(inboxCalls()).toHaveLength(2));
+    expect(alertsCalls()).toHaveLength(0);
+
+    // Shell render lại khi đổi tab: component không remount, không request mới.
+    rerender(<NotificationCenter />);
+    rerender(<NotificationCenter />);
+    expect(alertsCalls()).toHaveLength(0);
+    expect(inboxCalls()).toHaveLength(2);
+  });
+});
+
+describe('NotificationCenter — admin inbox (design 5.5)', () => {
+  it('user không có admin views nào không bao giờ gọi /api/v4/admin/inbox', async () => {
+    authState.value = { username: 'nqba', permissions: { rulesEdit: true } };
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await user.click(bellButton());
+    await screen.findByText('Việc cần bạn xử lý', { selector: 'span' });
+    expect(inboxCalls()).toHaveLength(0);
+
     cleanup();
+    authState.value = plainUser;
+    render(<NotificationCenter />);
+    await user.click(bellButton());
+    await waitFor(() => expect(screen.getByText(/Chuông chỉ hiện việc thuộc quyền của bạn/)).toBeInTheDocument());
+    expect(inboxCalls()).toHaveLength(0);
   });
 
+  it('holder gọi inbox đúng 1 lần khi mount và thêm 1 lần mỗi lần mở chuông', async () => {
+    authState.value = adminUser;
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await waitFor(() => expect(inboxCalls()).toHaveLength(1));
+
+    await user.click(bellButton());
+    await waitFor(() => expect(inboxCalls()).toHaveLength(2));
+
+    // Đóng rồi mở lại: thêm đúng 1 request.
+    await user.click(bellButton());
+    await user.click(bellButton());
+    await waitFor(() => expect(inboxCalls()).toHaveLength(3));
+  });
+
+  it('badge cộng dồn slips + sync + unknown codes + admin items', async () => {
+    authState.value = adminUser;
+    adminInboxState.value = {
+      ok: true,
+      items: [{ id: 'backup-stale', level: 'incident', text: '3 ngày chưa sao lưu được dữ liệu', action: null }],
+      count: 1,
+    };
+    inboxState.value = { pending: [{ id: 's1', month: '2026-11', staffName: 'A', fullLabel: 'L', totalPoints: 1, createdBy: 'x', createdAt: '' }], rejected: [], count: 1 };
+    syncInboxState.value = { items: [{ kind: 'sync_failed', text: 'Lỗi', at: '' }], count: 1, ack: vi.fn() };
+    unknownState.value = { items: [{ code: 'E54', count: 1 }], total: 1 };
+    authState.value = { username: 'admin', permissions: { accountManage: true, rulesEdit: true } };
+
+    render(<NotificationCenter />);
+
+    await waitFor(() => {
+      expect(getBadge()).not.toBeNull();
+      expect(getBadge()).toHaveTextContent('4');
+    });
+    expect(bellButton()).toHaveAttribute('aria-label', 'Việc cần bạn xử lý, 4 mục');
+  });
+
+  it('admin incident row hiển thị text và action dạng link', async () => {
+    authState.value = adminUser;
+    adminInboxState.value = {
+      ok: true,
+      items: [
+        {
+          id: 'backup-stale',
+          level: 'incident',
+          text: '3 ngày chưa sao lưu được dữ liệu',
+          action: { label: 'Mở mục Sao lưu', href: '?tab=admin&view=backup', requires: ['dataHealthManage'] },
+        },
+      ],
+      count: 1,
+    };
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await user.click(bellButton());
+
+    expect(await screen.findByText('3 ngày chưa sao lưu được dữ liệu')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Mở mục Sao lưu' });
+    expect(link.getAttribute('href')).toBe('?tab=admin&view=backup');
+  });
+
+  it('lỗi inbox bị nuốt: chuông vẫn mở bình thường, admin không cộng vào badge', async () => {
+    authState.value = adminUser;
+    fetchWithAuth.mockImplementation(async () => {
+      throw new Error('network down');
+    });
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await waitFor(() => expect(inboxCalls()).toHaveLength(1));
+    await user.click(bellButton());
+    expect(await screen.findByText(/Không có việc nào đang chờ bạn/)).toBeInTheDocument();
+    expect(getBadge()).toBeNull();
+  });
+});
+
+describe('NotificationCenter — footer và trạng thái trống (copy 10.7)', () => {
+  it('user mở được status thấy footer link Xem tình trạng hệ thống', async () => {
+    authState.value = statusViewer;
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await user.click(bellButton());
+
+    const link = await screen.findByRole('link', { name: 'Xem tình trạng hệ thống' });
+    expect(link.getAttribute('href')).toBe('?tab=admin&view=status');
+    expect(screen.queryByText(/Chuông chỉ hiện việc thuộc quyền của bạn/)).toBeNull();
+  });
+
+  it('user không mở được status thấy dòng Chuông chỉ hiện việc thuộc quyền của bạn và không có link', async () => {
+    authState.value = { username: 'nqba', permissions: { rulesEdit: true } };
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await user.click(bellButton());
+
+    expect(await screen.findByText('Chuông chỉ hiện việc thuộc quyền của bạn.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Xem tình trạng hệ thống' })).toBeNull();
+  });
+
+  it('mọi inbox đều trống: hiện câu Không có việc nào đang chờ bạn', async () => {
+    authState.value = plainUser;
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await user.click(bellButton());
+
+    expect(await screen.findByText('Không có việc nào đang chờ bạn.')).toBeInTheDocument();
+  });
+
+  it('tiêu đề panel là Việc cần bạn xử lý và không còn nút đánh dấu đã đọc', async () => {
+    authState.value = plainUser;
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    await user.click(bellButton());
+
+    expect(await screen.findByText('Việc cần bạn xử lý', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Đánh dấu/ })).toBeNull();
+  });
+});
+
+describe('NotificationCenter — block Điểm cộng trừ (giữ nguyên design 5.9)', () => {
   const pendingSlip = (over = {}) => ({
     id: 'slip-p1',
     month: '2026-11',
@@ -169,32 +266,13 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     ...over,
   });
 
-  it('badge cộng thêm count của inbox điểm cộng trừ', async () => {
-    inboxState.value = { pending: [pendingSlip()], rejected: [rejectedSlip()], count: 2 };
-    render(<NotificationCenter />);
-
-    await waitFor(() => expect(fetchNotificationHistory).toHaveBeenCalledWith(20));
-
-    streamHandler({
-      id: 'stream-1',
-      type: 'alert',
-      severity: 'warning',
-      createdAt: '2026-03-30T10:00:00.000Z',
-    });
-
-    await waitFor(() => {
-      expect(getUnreadBadge()).not.toBeNull();
-      expect(getUnreadBadge()).toHaveTextContent('3');
-    });
-  });
-
-  it('hiện count của inbox trên badge kể cả khi không có sự kiện chưa đọc', async () => {
+  it('hiện count của inbox trên badge', async () => {
     inboxState.value = { pending: [pendingSlip()], rejected: [], count: 1 };
     render(<NotificationCenter />);
 
     await waitFor(() => {
-      expect(getUnreadBadge()).not.toBeNull();
-      expect(getUnreadBadge()).toHaveTextContent('1');
+      expect(getBadge()).not.toBeNull();
+      expect(getBadge()).toHaveTextContent('1');
     });
   });
 
@@ -203,7 +281,7 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     inboxState.value = { pending: [pendingSlip()], rejected: [], count: 1 };
     render(<NotificationCenter />);
 
-    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+    await user.click(bellButton());
 
     expect(await screen.findByText('Điểm cộng trừ')).toBeInTheDocument();
     expect(
@@ -218,7 +296,7 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     inboxState.value = { pending: [], rejected: [rejectedSlip()], count: 1 };
     render(<NotificationCenter />);
 
-    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+    await user.click(bellButton());
 
     expect(
       await screen.findByText('Phiếu Huỷ tờ khai — Do lỗi nhân viên của bạn bị từ chối: thiếu số tờ khai'),
@@ -231,8 +309,8 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     const user = userEvent.setup();
     render(<NotificationCenter />);
 
-    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
-    expect(await screen.findByRole('button', { name: 'Đánh dấu tất cả đã đọc' })).toBeInTheDocument();
+    await user.click(bellButton());
+    expect(await screen.findByText('Không có việc nào đang chờ bạn.')).toBeInTheDocument();
     expect(screen.queryByTestId('point-slips-bell-block')).toBeNull();
   });
 
@@ -244,7 +322,7 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     inboxState.value = { pending, rejected: [], count: 6 };
     render(<NotificationCenter />);
 
-    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+    await user.click(bellButton());
 
     await screen.findByText('Điểm cộng trừ');
     expect(screen.getAllByRole('link', { name: 'Mở phiếu' })).toHaveLength(5);
@@ -260,14 +338,16 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     inboxState.value = { pending, rejected: [], count: 5 };
     render(<NotificationCenter />);
 
-    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+    await user.click(bellButton());
 
     await screen.findByText('Điểm cộng trừ');
     expect(screen.getAllByRole('link', { name: 'Mở phiếu' })).toHaveLength(5);
     expect(screen.queryByRole('link', { name: /Xem tất cả/ })).toBeNull();
   });
+});
 
-  it('sync inbox: count cộng vào badge kể cả khi không có sự kiện chưa đọc', async () => {
+describe('NotificationCenter — block Đồng bộ tờ khai (giữ nguyên)', () => {
+  it('sync inbox: count cộng vào badge', async () => {
     syncInboxState.value = {
       items: [
         { kind: 'late_arrivals', text: 'Đã bổ sung 14 tờ khai về muộn: tháng 10/2026 (12 tờ).', at: '2026-12-06T10:30:00+07:00' },
@@ -279,8 +359,8 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     render(<NotificationCenter />);
 
     await waitFor(() => {
-      expect(getUnreadBadge()).not.toBeNull();
-      expect(getUnreadBadge()).toHaveTextContent('2');
+      expect(getBadge()).not.toBeNull();
+      expect(getBadge()).toHaveTextContent('2');
     });
   });
 
@@ -297,7 +377,7 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     };
     render(<NotificationCenter />);
 
-    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+    await user.click(bellButton());
 
     expect(await screen.findByText('Đồng bộ tờ khai')).toBeInTheDocument();
     expect(screen.getByText(/Đã bổ sung 14 tờ khai về muộn/)).toBeInTheDocument();
@@ -318,13 +398,14 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     const user = userEvent.setup();
     render(<NotificationCenter />);
 
-    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
-    expect(await screen.findByRole('button', { name: 'Đánh dấu tất cả đã đọc' })).toBeInTheDocument();
+    await user.click(bellButton());
+    expect(await screen.findByText('Không có việc nào đang chờ bạn.')).toBeInTheDocument();
     expect(screen.queryByTestId('sync-bell-block')).toBeNull();
   });
+});
 
-  // spec unknown-type-codes R4.4: block Quy tắc KPI trên chuông khi có mã loại hình chưa phân loại.
-  it('block Quy tắc KPI: admin thấy dòng cảnh báo, link Thêm vào quy tắc và badge +1', async () => {
+describe('NotificationCenter — block Quy tắc KPI (giữ nguyên R4.4)', () => {
+  it('admin thấy dòng cảnh báo, link Thêm vào quy tắc và badge +1', async () => {
     authState.value = { username: 'admin', permissions: { rulesEdit: true } };
     unknownState.value = {
       items: [{ code: 'E54', count: 2, firstDate: '2026-12-09', lastDate: '2026-12-09' }],
@@ -334,18 +415,18 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     render(<NotificationCenter />);
 
     await waitFor(() => {
-      expect(getUnreadBadge()).not.toBeNull();
-      expect(getUnreadBadge()).toHaveTextContent('1');
+      expect(getBadge()).not.toBeNull();
+      expect(getBadge()).toHaveTextContent('1');
     });
 
-    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+    await user.click(bellButton());
     expect(await screen.findByText('Quy tắc KPI')).toBeInTheDocument();
     expect(screen.getByText(/2 tờ khai có loại hình chưa có trong quy tắc KPI: E54/)).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'Thêm vào quy tắc' });
     expect(link.getAttribute('href')).toBe('?tab=rules');
   });
 
-  it('block Quy tắc KPI: nhiều mã thì mỗi mã kèm số tờ trong ngoặc', async () => {
+  it('nhiều mã thì mỗi mã kèm số tờ trong ngoặc', async () => {
     authState.value = { username: 'admin', permissions: { rulesEdit: true } };
     unknownState.value = {
       items: [
@@ -357,19 +438,19 @@ describe('NotificationCenter — block Điểm cộng trừ (design 5.9, copy 6.
     const user = userEvent.setup();
     render(<NotificationCenter />);
 
-    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
+    await user.click(bellButton());
     expect(await screen.findByText(/4 tờ khai có loại hình chưa có trong quy tắc KPI: E54 \(1\), X99 \(3\)/)).toBeInTheDocument();
   });
 
-  it('không có mã chưa phân loại: không hiện block Quy tắc KPI, badge không tăng', async () => {
+  it('không có mã chưa phân loại: không hiện block, badge không tăng', async () => {
     authState.value = { username: 'admin', permissions: { rulesEdit: true } };
     const user = userEvent.setup();
     render(<NotificationCenter />);
 
-    await user.click(screen.getByRole('button', { name: 'Thông báo hệ thống' }));
-    expect(await screen.findByRole('button', { name: 'Đánh dấu tất cả đã đọc' })).toBeInTheDocument();
+    await user.click(bellButton());
+    expect(await screen.findByText('Không có việc nào đang chờ bạn.')).toBeInTheDocument();
     expect(screen.queryByTestId('rules-bell-block')).toBeNull();
-    expect(getUnreadBadge()).toBeNull();
+    expect(getBadge()).toBeNull();
   });
 
   it('quản trị viên (rulesEdit/accountManage): hook bật; nhân viên thường và khách: hook tắt', async () => {

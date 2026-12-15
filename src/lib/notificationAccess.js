@@ -1,9 +1,5 @@
+// admin-area-upgrade E2 (design 3.3 P9): chuong hien cho moi nguoi da dang nhap;
+// quyen notificationView khong con tac dung (xoa khoi P9 permissions).
 export function canShowNotifications(auth) {
-  if (!auth || !auth.username) {
-    return false;
-  }
-  if (auth.permissions?.notificationView === false) {
-    return false;
-  }
-  return true;
+  return Boolean(auth && auth.username);
 }

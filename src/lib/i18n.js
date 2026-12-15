@@ -97,16 +97,12 @@ const translations = {
     'staff.noSelection': 'Chọn nhân viên...',
     'staff.searchPlaceholder': 'Tìm nhân viên...',
 
-    // Notification
-    'notification.title': 'Thông báo hệ thống',
-    'notification.loading': 'Đang tải…',
-    'notification.itemCount': '{count} mục',
-    'notification.empty': 'Chưa có thông báo nào.',
-    'notification.markAllRead': 'Đánh dấu tất cả đã đọc',
-    'notification.unknownDate': 'Khác',
-    'notification.new': 'Mới',
-    'notification.unknownType': 'thông báo',
-    'notification.unknownTime': 'Không xác định',
+    // Notification (admin-area-upgrade E2, copy 10.7)
+    'notification.title': 'Việc cần bạn xử lý',
+    'notification.ariaLabel': 'Việc cần bạn xử lý, {count} mục',
+    'notification.empty': 'Không có việc nào đang chờ bạn.',
+    'notification.systemStatus': 'Xem tình trạng hệ thống',
+    'notification.scopeNote': 'Chuông chỉ hiện việc thuộc quyền của bạn.',
 
     // Audit Log
     'audit.title': 'Nhật ký Hệ thống',

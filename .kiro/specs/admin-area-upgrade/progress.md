@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5, D6, E1. Next task: E2 (notification bell). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5, D6, E1, E2. Next task: E3 (Ctrl K). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,66 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### E2 — chuông thông báo 4 hộp thư (2026-12-15; bead cng-2mul)
+
+- Done (design 11.1, 10.7, 5.5, 3.3-P9; tasks E2):
+  - `src/components/admin/useAdminInbox.js` (mới): gọi `GET /api/v4/admin/inbox` đúng một lần
+    khi mount nếu `resolveAdminViews(permissions).length > 0` và đã đăng nhập; expose `refetch`
+    (useCallback stable theo `enabled`); KHÔNG interval, KHÔNG stream; lỗi swallow về rỗng theo
+    pattern `usePointSlipInbox`; guest không bao giờ gọi.
+  - `NotificationCenter.tsx` viết lại hoàn toàn: xóa live events/EventSource/history/unread/
+    mark-all-read/group-theo-ngày và mọi raw palette class cũ; còn đúng 4 hộp thư theo thứ tự
+    quản trị → phiếu điểm → đồng bộ → mã loại hình; badge = slips + sync + (unknown codes ? 1
+    : 0) + admin count; mỗi lần mở chuông là một lần `refetch` inbox quản trị (effect theo
+    `open`); admin rows render `item.text` + `<a href>` cho `item.action`; vẫn lắng command
+    `open:notifications` (commandCenter giữ nguyên).
+  - Copy 10.7 trong `src/lib/i18n.js`: `notification.title` = `Việc cần bạn xử lý`,
+    `notification.ariaLabel` = `Việc cần bạn xử lý, {count} mục`, `notification.empty` =
+    `Không có việc nào đang chờ bạn.`, footer link `Xem tình trạng hệ thống` (href
+    `?tab=admin&view=status`) chỉ khi `resolveAdminViews` chứa `status`, ngược lại câu
+    `Chuông chỉ hiện việc thuộc quyền của bạn.`; các key cũ (`loading`, `itemCount`,
+    `markAllRead`, `unknownDate`, `new`, `unknownType`, `unknownTime`) xóa theo component cũ.
+  - `src/lib/notificationAccess.js` (P9): `canShowNotifications` chỉ cần `auth.username` —
+    không đọc `permissions.notificationView` nữa.
+  - Cleanup: xóa `src/lib/notificationClient.js` + `tests/notificationClient.test.js` (không
+    còn importer nào sau rewrite); xóa `alerts.notifications`/`notificationsStream` khỏi
+    `src/lib/apiRoutes.js` + cập nhật `tests/apiRoutes.test.js` pin `not.toHaveProperty('alerts')`.
+  - Not allowed tôn trọng: `usePointSlipInbox`, `useSyncInbox`, `useUnknownTypeCodes` không
+    đổi một dòng (kiểm bằng git status — không nằm trong diff); server routes alerts giữ
+    nguyên, bead phụ T14 `cng-whxh` đã mở.
+- Verify (command output):
+  - `pnpm exec vitest run tests/notificationCenter.test.jsx`: 23/23 pass — đủ mọi hàng test của
+    spec (zero alerts requests on mount/open/tab-switch; user không admin views không gọi
+    inbox; holder gọi đúng 1 lần mount + 1 lần mở, không interval; count = 4 hộp thư; incident
+    row text + action link; footer theo quyền status; guest không có chuông; 3 hộp thư cũ giữ
+    nguyên hành vi copy/link/ack).
+  - `tests/notificationAccess.test.js`: 7/7 (P9).
+  - Grep gates UI skill: không hit raw numbered palette class, không `transition-all` trong 2
+    file đã sửa.
+  - `pnpm lint`: 0 errors, 2 warnings pre-existing (baseline).
+  - `pnpm run typecheck:frontend`: exit 0.
+  - Browser check playwright trên stack thật (Postgres test, API 5001, UI 4180), paste request
+    list sau login + 3 lần đổi tab (Tờ khai → Tổ đội → Quản trị): `POST /api/v4/auth/login`,
+    `GET /api/v4/auth/session`, `GET /api/v4/auth/accounts`, `GET /api/v4/admin/inbox`,
+    `GET /api/v4/admin/overview`, `GET /api/v4/declarations/page`, `GET /api/v4/declarations/
+    sync/inbox`, `GET /api/v4/declarations/sync/status`, `GET /api/v4/kpi-adjustments/inbox`,
+    `GET /api/v4/kpi-rules/unknown-type-codes`, `GET /api/v4/reporting/schedules`,
+    `GET /api/v4/reporting/view` ×3, `GET /api/v4/shared-sync/bootstrap`,
+    `GET /api/v4/teams/overview` — **không một request nào tới `/api/v4/alerts/*`**, đúng 1
+    request `/api/v4/admin/inbox`; bell copy mới hiện, panel title đúng, footer link hiện cho
+    admin. RESULT: PASS 7/7.
+  - Full checkpoint `pnpm test:safe:all`: PASS | 8 lô | file 687 pass, 0 fail (687) | test 7613
+    pass, 0 fail, 1 skip (7614) | 482.0 s | log `.tmp/test-runs/20261215-195046-all`.
+- Decisions: copy chuông đưa vào i18n keys thay vì constant trong component (khớp convention
+  toàn app — mọi copy UI đi qua `t()`); demoMode dòng 789 còn mock endpoint chết
+  `/api/v4/alerts/notifications` — KHÔNG xóa ở đây vì demoMode ngoài Files list của E2, đã ghi
+  chú vào bead `cng-onyk` (dọn mock endpoints chết) xử lý gộp; blocks admin inbox đặt TRƯỚC
+  phiếu điểm vì incident là việc khẩn nhất (design 11.1 nói "four inboxes" không ép thứ tự,
+  test pin thứ tự này).
+- Open: server routes `GET /api/v4/alerts/notifications` + `/notifications/stream` chờ bead
+  T14 `cng-whxh`; `notificationView` còn sót trong server alertsRoutes + migration 028 +
+  server tests — cùng phạm vi T14, không đụng trong E2.
 
 ### E1 — đăng nhập + đổi mật khẩu forced mustChangePassword (2026-12-15; bead cng-xc6y)
 

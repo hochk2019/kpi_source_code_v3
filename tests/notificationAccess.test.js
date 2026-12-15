@@ -8,7 +8,7 @@ describe('canShowNotifications', () => {
     ['empty object', {}, false],
     ['user without permissions', { username: 'an' }, true],
     ['user with empty permissions', { username: 'an', permissions: {} }, true],
-    ['user with notificationView false', { username: 'an', permissions: { notificationView: false } }, false],
+    ['user with notificationView false (P9: quyen nay khong con tac dung)', { username: 'an', permissions: { notificationView: false } }, true],
     ['user with notificationView true', { username: 'an', permissions: { notificationView: true } }, true],
   ])('%s -> %s', (_label, auth, expected) => {
     expect(canShowNotifications(auth)).toBe(expected);
