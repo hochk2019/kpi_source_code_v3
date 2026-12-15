@@ -247,7 +247,7 @@ export function createCountsReader(pool: Queryable): () => Promise<OverviewCount
 
 const READ_ACTIVITY_TODAY_SQL =
   'SELECT count(*) AS events, count(DISTINCT actor_username) AS actors FROM system_events ' +
-  'WHERE occurred_at >= ($1::date AT TIME ZONE \'Asia/Ho_Chi_Minh\')';
+  'WHERE occurred_at >= ($1::date::timestamp AT TIME ZONE \'Asia/Ho_Chi_Minh\')';
 
 export async function readActivityToday(
   pool: Queryable,

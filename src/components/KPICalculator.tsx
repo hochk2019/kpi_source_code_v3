@@ -7,6 +7,7 @@ import type { AuthAccountView } from '@/types/index.js';
 
 import {
   APP_SHELL_FALLBACK_TAB,
+  getAppShellAccess,
 } from '@/lib/appShellNavigation';
 import { getAppTabRootId } from '@/components/appShell/appShellWorkflowState.js';
 import AppShellFrame from '@/components/appShell/AppShellFrame';
@@ -35,6 +36,8 @@ const PAGE_MODULES = {
   DataHealthDashboard: React.lazy(() => import('./DataHealthDashboard.tsx')),
   AuditLog: React.lazy(() => import('./AuditLog.tsx')),
   ReportCenter: React.lazy(() => import('@/components/workflows/ReportCenterPanel.jsx')),
+  // admin-area-upgrade D1 (design 2.5): mot entry lazy cho trang Quan tri; moi muc la chunk rieng.
+  AdminPage: React.lazy(() => import('./admin/AdminPage.tsx')),
 } as const;
 
 const ExportAuditReport = React.lazy(() => import('./ExportAuditReport'));
@@ -62,6 +65,8 @@ interface KPICalculatorProps {
   onLoginRequest?: () => void;
   onLogoutRequest?: () => void;
   onChangePasswordRequest?: () => void;
+  // design 2.3: false khi phien khoi dong chua tai xong.
+  authResolved?: boolean;
 }
 
 // ─── Helper Components ─────────────────────────────────────────────────────
@@ -95,6 +100,7 @@ const KPICalculator = ({
   onLoginRequest,
   onLogoutRequest,
   onChangePasswordRequest,
+  authResolved = true,
 }: KPICalculatorProps) => {
 
   const {
@@ -126,7 +132,9 @@ const KPICalculator = ({
     currentUser: effectiveAuth,
     onTabChange,
     navigationIntent,
+    authResolved,
   });
+  const adminViews = getAppShellAccess(effectiveAuth).adminViews;
 
   // Preserve scroll/filter state per Page_Module across same-session tab
   // navigation: auto-saves on tab leave, auto-restores on return. (Req 4.4)
@@ -413,6 +421,16 @@ const KPICalculator = ({
 
           </TabsContent>
 
+        )}
+
+        {(adminViews.length > 0 || !authResolved) && (
+          <TabsContent value="admin" className="ds-panel">
+            {loadedTabs.has('admin') ? (
+              <TabPanel panelRootId={getAppTabRootId('admin')} tabLabel="Quản trị">
+                <PAGE_MODULES.AdminPage currentUser={effectiveAuth} authResolved={authResolved} />
+              </TabPanel>
+            ) : null}
+          </TabsContent>
         )}
       </AppShellFrame>
     </div >

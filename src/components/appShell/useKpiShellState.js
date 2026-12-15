@@ -4,6 +4,7 @@ import {
   APP_SHELL_FALLBACK_TAB,
   getVisibleAppNavigationSections,
   getVisibleAppTabIds,
+  getAppTabDefinition,
   getVisibleAppTabs,
   resolveVisibleAppTab,
 } from '@/lib/appShellNavigation';
@@ -42,6 +43,8 @@ export function useKpiShellState({
   currentUser,
   onTabChange,
   navigationIntent = null,
+  // admin-area-upgrade D1 (design 2.3): phien khoi dong chua tai xong thi giu tab duoc yeu cau.
+  authResolved = true,
 }) {
   const visibleTabs = useMemo(() => getVisibleAppTabs(currentUser), [currentUser]);
   const navigationSections = useMemo(
@@ -50,8 +53,8 @@ export function useKpiShellState({
   );
   const allowedTabs = useMemo(() => getVisibleAppTabIds(currentUser), [currentUser]);
   const initialTab = useMemo(
-    () => resolveVisibleAppTab(activeTab, currentUser),
-    [activeTab, currentUser],
+    () => resolveVisibleAppTab(activeTab, currentUser, APP_SHELL_FALLBACK_TAB, null, { authResolved }),
+    [activeTab, authResolved, currentUser],
   );
 
   const [tabValue, setTabValue] = useState(initialTab);
@@ -63,13 +66,13 @@ export function useKpiShellState({
   }, []);
 
   useEffect(() => {
-    const nextTab = resolveVisibleAppTab(activeTab, currentUser);
+    const nextTab = resolveVisibleAppTab(activeTab, currentUser, APP_SHELL_FALLBACK_TAB, null, { authResolved });
     markTabLoaded(nextTab);
     setTabValue(nextTab);
-  }, [activeTab, currentUser, markTabLoaded]);
+  }, [activeTab, authResolved, currentUser, markTabLoaded]);
 
   useEffect(() => {
-    if (allowedTabs.has(tabValue)) {
+    if (!authResolved || allowedTabs.has(tabValue)) {
       return;
     }
 
@@ -80,7 +83,7 @@ export function useKpiShellState({
     if (fallbackTab !== tabValue) {
       onTabChange?.(fallbackTab);
     }
-  }, [allowedTabs, currentUser, markTabLoaded, onTabChange, tabValue]);
+  }, [allowedTabs, authResolved, currentUser, markTabLoaded, onTabChange, tabValue]);
 
   const handleTabChange = useCallback(
     (value) => {
@@ -165,8 +168,12 @@ export function useKpiShellState({
   );
 
   const currentTab = useMemo(
-    () => visibleTabs.find((tab) => tab.id === tabValue) || visibleTabs[0] || null,
-    [tabValue, visibleTabs],
+    () =>
+      visibleTabs.find((tab) => tab.id === tabValue) ||
+      (!authResolved ? getAppTabDefinition(tabValue) : null) ||
+      visibleTabs[0] ||
+      null,
+    [authResolved, tabValue, visibleTabs],
   );
   const currentSection = useMemo(
     () =>

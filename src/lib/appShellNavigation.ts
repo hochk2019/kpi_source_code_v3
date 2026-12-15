@@ -6,12 +6,14 @@ import {
   History,
   Link2,
   ScrollText,
+  ShieldCheck,
   SlidersHorizontal,
   UserCog,
   Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AuthAccountView, AccountPermissions } from '@/types/index.js';
+import { resolveAdminViews } from '@/components/admin/adminAccess.js';
 
 export const APP_SHELL_FALLBACK_TAB = 'reports';
 export const APP_SHELL_SECTION_QUERY_PARAM = 'section';
@@ -42,6 +44,14 @@ export interface AppShellAccess {
   canManageAccounts: boolean;
   canViewAudit: boolean;
   canViewDataHealth: boolean;
+  // admin-area-upgrade D1 (design 2.1): cac muc cua trang Quan tri; ba co cu tren bo o D6.
+  adminViews: string[];
+}
+
+// admin-area-upgrade D1 (design 2.3): luc phien khoi dong chua tai xong (authResolved false),
+// tab duoc yeu cau co trong APP_TAB_DEFINITIONS duoc giu nguyen thay vi ha ve tab du phong.
+export interface AuthResolutionOptions {
+  authResolved?: boolean;
 }
 
 export interface NavSection extends NavSectionDefinition {
@@ -198,6 +208,18 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     commandKeywords: ['lich su export', 'export', 'bao cao excel'],
     isVisible: (access) => access.canViewAudit,
   },
+  {
+    id: 'admin',
+    sectionId: 'governance',
+    label: 'Quản trị',
+    icon: ShieldCheck,
+    railLabel: 'Quản trị',
+    tooltip: 'Tình trạng hệ thống, nhật ký, truy cập, tài khoản và sao lưu',
+    commandLabel: 'Đi tới Quản trị',
+    commandDescription: 'Tình trạng hệ thống, nhật ký, truy cập, tài khoản, sao lưu',
+    commandKeywords: ['quan tri', 'tai khoan', 'nhat ky', 'sao luu', 'truy cap', 'he thong'],
+    isVisible: (access) => access.adminViews.length > 0,
+  },
 ]);
 
 const APP_TAB_DEFINITION_MAP = new Map(APP_TAB_DEFINITIONS.map((tab) => [tab.id, tab]));
@@ -209,7 +231,7 @@ const APP_SECTION_DEFINITION_MAP = new Map(
 export const APP_RAIL_GROUPS = Object.freeze([
   Object.freeze(['reports', 'import', 'mst-hq']),
   Object.freeze(['teams', 'rules', 'adjustments']),
-  Object.freeze(['health', 'accounts', 'audit', 'export-audit']),
+  Object.freeze(['admin', 'health', 'accounts', 'audit', 'export-audit']),
 ]);
 
 export function buildAppRailGroups(tabs: TabDefinition[]): TabDefinition[][] {
@@ -235,6 +257,7 @@ export function getAppShellAccess(currentUser: AuthAccountView | null | undefine
     canManageAccounts: !!permissions.accountManage,
     canViewAudit: !!permissions.auditView || !!permissions.accountManage,
     canViewDataHealth: !!permissions.dataHealthView || !!permissions.dataHealthManage,
+    adminViews: resolveAdminViews(permissions),
   };
 }
 
@@ -307,11 +330,15 @@ export function resolveVisibleAppTab(
   currentUser: AuthAccountView | null | undefined,
   fallbackTab: string = APP_SHELL_FALLBACK_TAB,
   requestedSection: string | null = null,
+  { authResolved = true }: AuthResolutionOptions = {},
 ): string {
   const visibleTabs = getVisibleAppTabs(currentUser);
   const visibleIds = new Set(visibleTabs.map((tab) => tab.id));
   const aliasedTab = applyTabAlias(requestedTab);
   if (aliasedTab && visibleIds.has(aliasedTab)) {
+    return aliasedTab;
+  }
+  if (!authResolved && aliasedTab && APP_TAB_DEFINITION_MAP.has(aliasedTab)) {
     return aliasedTab;
   }
   if (requestedSection) {
@@ -330,11 +357,12 @@ export function parseAppShellLocation(
   search: string | URLSearchParams | Record<string, string> | undefined,
   currentUser: AuthAccountView | null | undefined,
   fallbackTab: string = APP_SHELL_FALLBACK_TAB,
+  resolution: AuthResolutionOptions = {},
 ): AppShellLocation {
   const params = createSearchParams(search);
   const requestedSection = params.get(APP_SHELL_SECTION_QUERY_PARAM);
   const requestedTab = params.get(APP_SHELL_TAB_QUERY_PARAM);
-  const tab = resolveVisibleAppTab(requestedTab, currentUser, fallbackTab, requestedSection);
+  const tab = resolveVisibleAppTab(requestedTab, currentUser, fallbackTab, requestedSection, resolution);
 
   return {
     requestedSection,
@@ -373,7 +401,7 @@ export function resolveHydratedDeepLink({
   return { tab, search: serializeAppShellLocation({ search: bootSearch, tab, currentUser, fallbackTab }) };
 }
 
-interface SerializeAppShellLocationOptions {
+interface SerializeAppShellLocationOptions extends AuthResolutionOptions {
   search?: string | URLSearchParams | Record<string, string>;
   tab?: string | null;
   currentUser?: AuthAccountView | null;
@@ -385,9 +413,10 @@ export function serializeAppShellLocation({
   tab,
   currentUser,
   fallbackTab = APP_SHELL_FALLBACK_TAB,
+  authResolved = true,
 }: SerializeAppShellLocationOptions = {}): string {
   const params = createSearchParams(search);
-  const resolvedTab = resolveVisibleAppTab(tab, currentUser, fallbackTab);
+  const resolvedTab = resolveVisibleAppTab(tab, currentUser, fallbackTab, null, { authResolved });
   const resolvedSection = getAppTabDefinition(resolvedTab)?.sectionId || null;
 
   if (resolvedSection) {
@@ -504,6 +533,8 @@ export interface PlanTabShellWriteOptions {
   fallbackTab?: string;
   /** Ngày hôm nay (test cố định); tháng hiện tại không tính là lọc. */
   today?: Date;
+  /** design 2.3: false khi phiên khởi động chưa tải xong — giữ tab được yêu cầu trên URL. */
+  authResolved?: boolean;
 }
 
 /**
@@ -524,6 +555,7 @@ export function planTabShellWrite({
   currentUser,
   fallbackTab = APP_SHELL_FALLBACK_TAB,
   today = new Date(),
+  authResolved = true,
 }: PlanTabShellWriteOptions): TabShellWritePlan {
   const nextMemory: Record<string, string> = remember ? { ...memory } : {};
   const contentParams = extractTabContentParams(currentSearch);
@@ -541,6 +573,7 @@ export function planTabShellWrite({
         tab: activeTab,
         currentUser,
         fallbackTab,
+        authResolved,
       }),
       restoredFilters: remember && restored ? filterPartOf(content, activeTab, today) : '',
     };
@@ -559,7 +592,7 @@ export function planTabShellWrite({
     }
     return {
       memory: nextMemory,
-      nextSearch: serializeAppShellLocation({ search: currentSearch, tab: activeTab, currentUser, fallbackTab }),
+      nextSearch: serializeAppShellLocation({ search: currentSearch, tab: activeTab, currentUser, fallbackTab, authResolved }),
       restoredFilters: '',
     };
   }

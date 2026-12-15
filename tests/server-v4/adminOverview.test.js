@@ -306,6 +306,15 @@ describe('overviewReaders — activity and imports', () => {
     expect(params[0]).toBe('2026-12-15');
   });
 
+  // Hoi quy D1: `date AT TIME ZONE` bi PostgreSQL ep sang timestamptz theo gio phien (UTC) roi doi
+  // ra gio VN → moc 07:00 hom nay (tuong lai) nen dem 0. Phai doi ngay sang timestamp truoc.
+  it('readActivityToday lay moc nua dem gio VN dung (ep ::timestamp truoc AT TIME ZONE)', async () => {
+    const pool = createFakePool(() => ({ rows: [{ events: '1', actors: '1' }] }));
+    await readActivityToday(pool, { vietnamToday: () => '2026-12-15' });
+    const [sql] = pool.calls[0];
+    expect(sql).toContain("$1::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'");
+  });
+
   it('createRecentImportsReader maps rows to the fixed shape with source file/ecus', async () => {
     const pool = createFakePool(() => ({
       rows: [

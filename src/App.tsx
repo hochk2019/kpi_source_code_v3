@@ -66,6 +66,10 @@ export default function App() {
 
   const [showChangePassword, setShowChangePassword] = useState(false);
 
+  // admin-area-upgrade D1 (design 2.3): true khi request phien luc khoi dong da xong (co hay khong
+  // co phien). Truoc do shell giu nguyen tab duoc yeu cau tren URL thay vi ha ve tab du phong.
+  const [authResolved, setAuthResolved] = useState(false);
+
   // cng-agoy: URL lúc khởi động (trước khi bị viết lại vì phiên chưa tải) để khôi phục tab cần quyền.
   const bootDeepLinkRef = useRef<{ search: string; tab: string } | null>(null);
 
@@ -100,7 +104,9 @@ export default function App() {
       return APP_SHELL_FALLBACK_TAB;
     }
 
-    const initialTab = parseAppShellLocation(window.location.search, initialUser).tab;
+    const initialTab = parseAppShellLocation(window.location.search, initialUser, APP_SHELL_FALLBACK_TAB, {
+      authResolved: false,
+    }).tab;
     bootDeepLinkRef.current = { search: window.location.search, tab: initialTab };
     // Lần tải đầu: áp "Nhớ trạng thái trang" TRƯỚC khi các trang con đọc URL trong lần render đầu
     // (F5 khi tắt → về mặc định; bật → khôi phục tab con + lọc nhanh đã nhớ).
@@ -115,6 +121,7 @@ export default function App() {
       navigationType: readNavigationType() as ShellNavigationType,
       currentUser: initialUser as AuthAccountView,
       fallbackTab: APP_SHELL_FALLBACK_TAB,
+      authResolved: false,
     });
     writeTabParamMemory(initialPlan.memory);
     setRestoredFilters(initialPlan.restoredFilters ? { tab: initialTab, filters: initialPlan.restoredFilters } : null);
@@ -151,6 +158,7 @@ export default function App() {
           bootDeepLinkRef.current = null;
         }
         setAuth(session);
+        setAuthResolved(true);
 
       })
 
@@ -158,6 +166,7 @@ export default function App() {
 
         bootDeepLinkRef.current = null;
         setAuth(null);
+        setAuthResolved(true);
 
       });
 
@@ -200,10 +209,11 @@ export default function App() {
       window.location.search,
       effectiveAuth,
       APP_SHELL_FALLBACK_TAB,
+      { authResolved },
     ).tab;
 
     setActiveTab((currentTab) => (currentTab === nextTab ? currentTab : nextTab));
-  }, [effectiveAuth]);
+  }, [authResolved, effectiveAuth]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -236,6 +246,7 @@ export default function App() {
       remember: readRememberPageState(),
       currentUser: effectiveAuth,
       fallbackTab: APP_SHELL_FALLBACK_TAB,
+      authResolved,
     });
     const switchedTab = lastShellTabRef.current !== null && lastShellTabRef.current !== activeTab;
     lastShellTabRef.current = activeTab;
@@ -251,7 +262,7 @@ export default function App() {
 
     const nextUrl = `${window.location.pathname}${plan.nextSearch}${window.location.hash || ''}`;
     window.history.replaceState(window.history.state, '', nextUrl);
-  }, [activeTab, effectiveAuth]);
+  }, [activeTab, authResolved, effectiveAuth]);
 
   // Chạy SAU effect ghi URL ở trên: nếu chạy trước, effect đó (cùng lượt đổi phiên) sẽ viết đè URL vừa khôi phục.
   useEffect(() => {
@@ -438,6 +449,7 @@ export default function App() {
         <Suspense fallback={<div className="text-sm text-gray-500 dark:text-gray-400">{t('app.loadingDashboard')}</div>}>
 
           <KPICalculator
+            authResolved={authResolved}
             auth={effectiveAuth}
             accountAuth={auth}
             topBarEnd={(

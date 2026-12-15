@@ -1,0 +1,125 @@
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+
+import { cn } from '@/lib/utils';
+import type { AuthAccountView } from '@/types/index.js';
+import { resolveAdminView, resolveAdminViews } from './adminAccess.js';
+import { FRAME } from './adminCopy.js';
+
+// admin-area-upgrade D1 (design 2, 10.1): khung trang Quan tri — muc theo quyen, ?view= tren URL,
+// moi muc la mot chunk React.lazy rieng. Muc chua co (D2-D5) chi hien khung trong cho toi khi
+// task cua no gan component vao VIEW_COMPONENTS.
+
+type AdminViewProps = {
+  currentUser: AuthAccountView | null | undefined;
+  views: string[];
+  onOpenView: (view: string) => void;
+};
+
+const VIEW_COMPONENTS: Record<string, React.LazyExoticComponent<React.ComponentType<AdminViewProps>>> = {
+  status: React.lazy(() => import('./status/AdminStatusView.jsx')),
+};
+
+// design 2.4: tham so rieng cua tung muc — doi muc thi bo tham so cua muc cu.
+const VIEW_PARAMS = ['q', 'area', 'actor', 'range', 'from', 'to', 'event', 'mode', 'role', 'status', 'account', 'create'];
+
+function readViewParam(): string | null {
+  if (typeof window === 'undefined') return null;
+  return new URLSearchParams(window.location.search).get('view');
+}
+
+function writeViewParam(view: string, { dropViewParams }: { dropViewParams: boolean }) {
+  const params = new URLSearchParams(window.location.search);
+  if (dropViewParams) VIEW_PARAMS.forEach((key) => params.delete(key));
+  params.set('view', view);
+  const next = `?${params.toString()}`;
+  if (next !== window.location.search) {
+    window.history.replaceState(window.history.state, '', window.location.pathname + next + (window.location.hash || ''));
+  }
+}
+
+export default function AdminPage({
+  currentUser,
+  authResolved = true,
+}: {
+  currentUser: AuthAccountView | null | undefined;
+  authResolved?: boolean;
+}) {
+  const views = useMemo(() => resolveAdminViews(currentUser?.permissions), [currentUser]);
+  const [requested, setRequested] = useState<string | null>(readViewParam);
+  const view = authResolved ? resolveAdminView(requested, views) : null;
+
+  // design 2.4: view la/khong duoc phep → muc dau tien duoc phep, va URL ghi lai dung muc do.
+  // Phien chua tai xong (2.3) thi khong dong vao URL.
+  useEffect(() => {
+    if (view && view !== readViewParam()) writeViewParam(view, { dropViewParams: false });
+  }, [view]);
+
+  const openView = useCallback(
+    (next: string) => {
+      if (!views.includes(next) || next === view) return;
+      writeViewParam(next, { dropViewParams: true });
+      setRequested(next);
+    },
+    [view, views],
+  );
+
+  if (!view) {
+    return authResolved ? null : (
+      <p className="py-6 text-sm text-ds-text-muted" role="status">
+        {FRAME.loading}
+      </p>
+    );
+  }
+
+  const ViewComponent = VIEW_COMPONENTS[view];
+  return (
+    <div className="flex flex-col gap-4" data-testid="admin-page">
+      {views.length > 1 ? (
+        <div className="border-b border-ds-border-subtle">
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label={FRAME.tabListLabel}>
+            {views.map((id) => {
+              const selected = id === view;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`admin-tab-${id}`}
+                  aria-selected={selected}
+                  aria-controls="admin-view-panel"
+                  onClick={() => openView(id)}
+                  className={cn(
+                    'min-h-9 border-b-2 px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ds-accent-ring',
+                    selected
+                      ? 'border-ds-accent text-ds-accent'
+                      : 'border-transparent text-ds-text-secondary hover:text-ds-text-primary',
+                  )}
+                >
+                  {FRAME.tabs[id as keyof typeof FRAME.tabs]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+      <section
+        id="admin-view-panel"
+        role={views.length > 1 ? 'tabpanel' : undefined}
+        aria-labelledby={views.length > 1 ? `admin-tab-${view}` : undefined}
+        data-testid={`admin-view-${view}`}
+      >
+        {ViewComponent ? (
+          <Suspense
+            fallback={
+              <p className="py-6 text-sm text-ds-text-muted" role="status">
+                {FRAME.loading}
+              </p>
+            }
+          >
+            <ViewComponent currentUser={currentUser} views={views} onOpenView={openView} />
+          </Suspense>
+        ) : null}
+      </section>
+    </div>
+  );
+}

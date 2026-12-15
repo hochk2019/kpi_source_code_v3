@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3. Next task: D1 (page frame and the status view). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1. Next task: D2 (log view). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,59 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### D1 — page frame and the status view (2026-12-15; bead cng-gtdy.19)
+
+- Done (design 2, 5, 10.1, 10.2):
+  - `adminAccess.js` (ban client cua resolveAdminViews + `resolveAdminView` cho 2.4),
+    `adminFormat.js` (ngay gio theo Asia/Ho_Chi_Minh, `HH:mm hôm nay`, `812 KB`/`4,2 MB`,
+    `Vừa xong`/`{n} phút trước`/`{n} giờ trước`, nhom so vi-VN), `adminCopy.js` (nguyen van 10.1,
+    10.2; `fillCopy` nhan khoa co dau), `adminApi.js` (getOverview, runDataCheck qua requestV4Json
+    = fetchWithAuth).
+  - `AdminPage.tsx`: muc theo quyen, thanh muc chi khi co tu 2 muc, `?view=` sai/khong duoc phep
+    → muc dau tien va URL ghi lai, doi muc thi bo tham so rieng cua muc cu (2.4), moi muc mot
+    chunk React.lazy; luc phien chua tai xong hien `Đang tải…` va khong dong vao URL.
+  - `status/AdminStatusView.jsx`: dung MOT `getOverview` luc mo; dong tinh trang + `Kiểm tra lại
+    dữ liệu` + `Tải lại`; dai so 5 muc (Đồng bộ ECUS → cai dat dong bo, Việc cần xử lý → cuon toi
+    muc, Bản sao lưu gần nhất / Thao tác hôm nay → mo muc Sao lưu / Nhật ký khi duoc phep); hai cot
+    Việc cần xử lý (nut an khi nguoi xem khong co quyen `requires`, accountManage luon tinh),
+    Hoạt động gần đây, Nguồn dữ liệu, Kho dữ liệu (phan degraded hien partRow), Thông tin kỹ thuật
+    chi voi accountManage; bang cuon ngang trong khung cua no o man hep.
+  - `appShellNavigation.ts`: tab `admin` dung 2.1, `AppShellAccess.adminViews`, nhom rail thu ba
+    them `admin` (tab cu giu toi D6); tuy chon `authResolved` cho resolveVisibleAppTab /
+    parseAppShellLocation / serializeAppShellLocation / planTabShellWrite (mac dinh true — moi
+    noi goi cu khong doi).
+  - Cold-load 2.3: `App.tsx` co `authResolved` (true khi request phien khoi dong xong, co hoac khong
+    co phien) va truyen vao parse/plan/KPICalculator; `useKpiShellState.js` khong ha tab khi
+    authResolved false; `KPICalculator.tsx` mot entry lazy `AdminPage` va TabsContent `admin`
+    (hien ca luc phien chua tai xong de giu khung).
+  - Loi ngoai pham vi tim thay qua anh chup, sua kem test hoi quy: `overviewReaders.ts`
+    activityToday dem 0 vi `$1::date AT TIME ZONE` bi ep sang timestamptz theo gio phien (UTC) →
+    moc 07:00 hom nay; nay `$1::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'` (kiem tren DB
+    test: 0 → 90 su kien; overview that sau khi rebuild: 91 su kien, 2 nguoi).
+- Verify (all run 2026-12-15):
+  - 5 file test cua task + shell lien quan: 9 file 87/87 (adminAccess 10, adminFormat 10,
+    adminPage 6, adminStatusView 12, appShellNavigation 39, ...); quet 14 file shell truoc do
+    130/130; `tests/server-v4/adminOverview.test.js` 33/33.
+  - `pnpm lint` 0 loi (2 canh bao co tu truoc o test C1/B4); typecheck:frontend + typecheck:server-v4 exit 0.
+  - Trinh duyet (UI 4180, API 5001 dist moi): chup 1440 va 390, sang va toi, da mo xem va so mockup;
+    khong loi console, khong request API hong, khong cuon ngang trang; mo thang
+    `?tab=admin&view=accounts` URL giu nguyen (khong bao gio ve reports).
+  - Review protocol: grep transition-all / mau tho / outline-none / `...` tren src/components/admin:
+    khong in gi; moi file duoi 400 dong.
+  - Checkpoint `pnpm test:safe:all`: `Tổng tất cả: PASS | 8 lô | file 707 pass, 0 fail, 0 skip (707) | test 7575 pass, 0 fail, 1 skip (7576) | 406.4 s` (log `.tmp/test-runs/20261215-105744-all`).
+- Decisions (rule 5):
+  - Muc chua co (Nhật ký, Truy cập, Tài khoản, Sao lưu) hien khung trong cho toi D2-D5; test cua
+    D1 kiem muc duoc chon qua data-testid + URL.
+  - Dai so va bang dung lai mau cua trang Phiếu điểm (cung lop token, StatusBadge, Button,
+    buttonVariants) — khong tach SlipNumbersStrip vi no gan voi thang/phieu va nam ngoai danh
+    sach file.
+  - `Kiểm tra lại dữ liệu` dat o dong tinh trang (design ghi cau nhung khong ghi vi tri; ket qua
+    hien thanh viec can xu ly sau khi tai lai).
+  - Phan doc loi o dai so hien `—`; Bản sao lưu gần nhất van `—` vi overview chua noi backup
+    (bead `cng-nyzi` van mo).
+  - Mau chu bao loi dung `text-ds-destructive` vi theme khong co token `-text` cho destructive;
+    nhieu file cu dung `text-ds-destructive-text` (khong ra mau) → bead `cng-gtdy.18` (P3).
 
 ### C3 — backup and restore acceptance on the test stack (2026-12-15; bead cng-gtdy.17)
 

@@ -559,7 +559,7 @@ dates and numbers through `adminFormat.js`; each view fetches exactly one endpoi
 content; loading, error (with "Tải lại") and empty states for every table; one test file per
 view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
 
-- [ ] **D1 Page frame and the status view** (R1, R2; design 2, 5, 10.1, 10.2). Difficulty HIGH.
+- [x] **D1 Page frame and the status view** (R1, R2; design 2, 5, 10.1, 10.2). Difficulty HIGH.
   - Files: `src/components/admin/AdminPage.tsx`, `adminAccess.js`, `adminApi.js`, `adminCopy.js`,
     `adminFormat.js`, `status/AdminStatusView.jsx`, `src/lib/appShellNavigation.ts` (add the tab
     `admin` and `adminViews`; the old tabs stay until D6), `src/components/KPICalculator.tsx`

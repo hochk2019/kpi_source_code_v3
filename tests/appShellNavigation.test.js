@@ -49,6 +49,7 @@ describe('appShellNavigation', () => {
       'accounts',
       'audit',
       'export-audit',
+      'admin',
     ]);
   });
 
@@ -85,7 +86,7 @@ describe('appShellNavigation', () => {
     expect(sections).toEqual([
       { id: 'operations', tabs: ['mst-hq', 'import', 'health'] },
       { id: 'performance', tabs: ['teams', 'rules', 'adjustments', 'reports'] },
-      { id: 'governance', tabs: ['accounts', 'audit', 'export-audit'] },
+      { id: 'governance', tabs: ['accounts', 'audit', 'export-audit', 'admin'] },
     ]);
   });
 
@@ -480,5 +481,46 @@ describe('resolveHydratedDeepLink (cng-agoy)', () => {
   it('không làm gì khi link lúc khởi động đã mở đúng tab (không bị hạ)', () => {
     expect(resolveHydratedDeepLink({ bootSearch: '?tab=import', bootTab: 'import', currentTab: 'import', currentUser: admin })).toBeNull();
     expect(resolveHydratedDeepLink({ bootSearch: '', bootTab: 'reports', currentTab: 'reports', currentUser: admin })).toBeNull();
+  });
+});
+
+// admin-area-upgrade D1 (design 2.1, 2.3): tab Quan tri theo adminViews; luc phien chua tai xong
+// thi giu nguyen tab duoc yeu cau (khong viet lai URL ve reports).
+describe('D1 — tab admin va cold-load (design 2.1, 2.3)', () => {
+  const guest = { username: 'guest', role: 'viewer', permissions: {} };
+  const auditor = { username: 'nk', role: 'staff', permissions: { auditView: true } };
+
+  it('getAppShellAccess tra adminViews theo resolveAdminViews', () => {
+    expect(getAppShellAccess(auditor).adminViews).toEqual(['log']);
+    expect(getAppShellAccess(guest).adminViews).toEqual([]);
+  });
+
+  it('tab admin hien khi co it nhat mot muc, dung nhan va bieu tuong cua design', () => {
+    expect(getVisibleAppTabs(guest).map((tab) => tab.id)).not.toContain('admin');
+    const tab = getVisibleAppTabs(auditor).find((entry) => entry.id === 'admin');
+    expect(tab).toMatchObject({
+      sectionId: 'governance',
+      label: 'Quản trị',
+      railLabel: 'Quản trị',
+      tooltip: 'Tình trạng hệ thống, nhật ký, truy cập, tài khoản và sao lưu',
+      commandLabel: 'Đi tới Quản trị',
+    });
+  });
+
+  it('phien chua tai xong: ?tab=admin cua khach van giu admin', () => {
+    expect(resolveVisibleAppTab('admin', guest, APP_SHELL_FALLBACK_TAB, null, { authResolved: false })).toBe('admin');
+    expect(parseAppShellLocation('?tab=admin&view=accounts', guest, APP_SHELL_FALLBACK_TAB, { authResolved: false }).tab).toBe('admin');
+    expect(
+      serializeAppShellLocation({ search: '?tab=admin&view=accounts', tab: 'admin', currentUser: guest, authResolved: false }),
+    ).toContain('tab=admin');
+  });
+
+  it('phien chua tai xong nhung tab khong ton tai → van ve tab du phong', () => {
+    expect(resolveVisibleAppTab('khong-co', guest, APP_SHELL_FALLBACK_TAB, null, { authResolved: false })).toBe('reports');
+  });
+
+  it('phien da biet la khach → reports', () => {
+    expect(resolveVisibleAppTab('admin', guest, APP_SHELL_FALLBACK_TAB, null, { authResolved: true })).toBe('reports');
+    expect(parseAppShellLocation('?tab=admin', guest).tab).toBe('reports');
   });
 });

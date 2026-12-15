@@ -1,5 +1,11 @@
 ## Handoff
 
+Done: admin D1 khung trang Quan tri + muc Tinh trang he thong (bead cng-gtdy.19, 2026-12-15) — AdminPage.tsx (muc theo quyen, ?view=, lazy tung muc), adminAccess/adminFormat/adminCopy/adminApi, status/AdminStatusView.jsx (mot getOverview, dai so, viec can xu ly theo quyen, kho du lieu partRow, thong tin ky thuat chi accountManage); tab admin + adminViews trong appShellNavigation; cold-load 2.3 bang co authResolved qua App/useKpiShellState/KPICalculator. Sua kem loi B4 activityToday dem 0 (moc nua dem VN sai).
+Verify: 87/87 test task + shell; adminOverview server 33/33; lint 0 loi; typecheck frontend + server exit 0; anh 1440/390 sang/toi da xem, khong loi console/cuon ngang; link sau giu URL; test:safe:all xem progress.md.
+Risk: thap-trung binh — App.tsx/useKpiShellState doi luong khoi dong (co mac dinh true nen noi goi cu khong doi).
+Decision: muc D2-D5 de khung trong; nut Kiem tra lai du lieu o dong tinh trang; mau loi text-ds-destructive (bead cng-gtdy.18 cho token -text thieu).
+Next: task D2 — muc Nhat ky (log/AdminLogView.jsx, LogDetailPanel.jsx).
+
 Done: admin C3 nghiem thu sao luu/khoi phuc tren test stack (bead cng-gtdy.17, 2026-12-15) — pg_dump an toan .tmp/cutover-before-c3.sql (5.5 MB, 36 bang; GIU toi khi G1 qua); rebuild + restart API; .cutover/accept-admin-backup-api.mjs moi (gitignored, tu choi chay ngoai test stack) chay khoi phuc THAT lan dau.
 Verify: accept-admin-backup-api RESULT: PASS (22 pass, 0 fail) — bang nghiep vu khop tuyet doi sau khoi phuc va luc cuoi, hoan tac dua tai khoan tro lai, phien admin song, system_events chi tang; sao luu 808 ms, khoi phuc 1,839 ms; LIST COMMIT 14.2 1→1; accept-public-viewer-api 39 PASS 0 FAIL; checkpoint test:safe:all xem progress.md.
 Risk: thap — khoi phuc da chay that 1 lan + hoan tac tren 34,937 dong; ban dump ngoai ung dung van giu.
@@ -1188,8 +1194,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 ## Active Slice
 
 -- Bead: cng-gtdy — spec admin-area-upgrade (thay task 3.7 + 3.8 cua ui-refresh-2026). Slice quyen import da commit cb6a05d.
--- Status: spec admin-area-upgrade da duyet (L1-L12). Da xong A0-A5, B1-B6, C1-C3 — commit moi nhat theo progress.md. Tiep theo D1 (khung trang Quan tri + Tinh trang he thong). PUSH TREO: cho Lan yeu cau.
--- Last updated: 2026-12-15 (xong C3 — nghiem thu sao luu/khoi phuc tren test stack)
+-- Status: spec admin-area-upgrade da duyet (L1-L12). Da xong A0-A5, B1-B6, C1-C3, D1 — commit moi nhat theo progress.md. Tiep theo D2 (muc Nhat ky). PUSH TREO: cho Lan yeu cau.
+-- Last updated: 2026-12-15 (xong D1 — khung trang Quan tri + Tinh trang he thong)
 -- Handoff: muc Handoff moi nhat o dau file. Stack test: API 5001, UI 4180, DB postgres host port 25433 (Windows khoa dai 5433-5532 sau hibernate — chi tiet o entry popover). KHONG goi dong bo ECUS tren stack test (noi ECUS that). Module email/Zalo cng-7ft6.8 Lan HOAN lai lam sau.
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
