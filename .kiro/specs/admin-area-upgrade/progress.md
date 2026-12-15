@@ -7,7 +7,9 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5, D6, E1, E2, E3, E4, F1. Next task: F2 (final checks + release note). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5, D6, E1, E2, E3, E4, F1, F2 — toàn bộ
+  phần build của spec xong. Còn nhóm G (nghiệm thu với Lan) — KHÔNG tự bắt đầu, chờ Lan yêu cầu.
+  Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +90,46 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### F2 — release-note.md + chuỗi kiểm cuối (2026-12-16; bead cng-gtdy.21)
+
+- Done (tasks F2):
+  - `release-note.md` (mới, tiếng Việt đơn giản, đúng 3 phần spec yêu cầu): người dùng thấy gì
+    khác (5 mục Quản trị mới, đăng nhập/đổi mật khẩu, chuông 4 hộp thư, Ctrl K, xem-thử, màn
+    hình lỗi, trang mở nhanh hơn); cách xem thử từng view với tên copy khớp UI thật (Tình trạng
+    hệ thống / Nhật ký / Truy cập / Tài khoản / Sao lưu; nút `Sao lưu ngay` / `Đổi thư mục` /
+    `Tải về`); việc quản trị viên phải làm sau deploy — chạy migration 028 bằng
+    `node .cutover/run-migration.mjs`, chọn thư mục sao lưu, bảo proxy chuyển tiếp địa chỉ khách
+    (X-Forwarded-For), và lưu ý vai trò không còn tự cấp quyền (không ai mất hay được thêm quyền
+    nhờ migration dọn override một lần).
+  - `.cutover/measure-admin.mjs` sửa một lỗi phát hiện khi chạy đúng lệnh spec: `process.exit(0)`
+    cuối mode `--api` khiến `--page` không bao giờ chạy khi gọi chung `--api --page` một lệnh —
+    giờ cả hai mode chạy tuần tự trong cùng lời gọi (file nằm trong `.cutover/` gitignored nên
+    không vào commit, nhưng đây là lệnh verify của spec).
+- Verify — last lines của từng lệnh (đúng yêu cầu tasks F2):
+  - `pnpm test:safe:all` → `=== Tổng tất cả: PASS | 8 lô | file 686 pass, 0 fail, 0 skip (686) |
+    test 7630 pass, 0 fail, 1 skip (7631) | 381.6 s | RAM trống thấp nhất 8.2 GB` (rc=0; log
+    `.tmp/test-runs/20261215-235130-all`).
+  - `pnpm lint` → `✖ 2 problems (0 errors, 2 warnings)` (rc=0; 2 warnings pre-existing baseline).
+  - `pnpm run typecheck:frontend` → rc=0 (tsc không in gì khi xanh).
+  - `pnpm run typecheck:server-v4` → rc=0.
+  - `pnpm run build:safe` → `=== Build: PASS | RAM trống thấp nhất 9.4 GB` (rc=0; log
+    `.tmp/test-runs/20261215-234709-build`).
+  - `node .cutover/accept-admin-api.mjs` → `RESULT: PASS (35 checks)` (rc=0; system_events tăng
+    +21 rows đúng kỳ vọng, accounts/sessions nguyên, test row xóa sạch).
+  - `node .cutover/accept-admin-backup-api.mjs` → `RESULT: PASS (22 pass, 0 fail)` (rc=0; sao lưu
+    830 ms, khôi phục 1779 ms, LIST COMMIT 14.2 giữ nguyên 1→1, 3 file sao lưu của script đã xóa).
+  - `node .cutover/accept-public-viewer-api.mjs` → `39 PASS, 0 FAIL` (rc=0; key nhạy cảm đều 401).
+  - `node .cutover/measure-admin.mjs --api --page` → `api overview: n=20 p95=88ms min=77ms
+    max=104ms non200=0` + 5/5 view `endpoints=1 requests=1 bad=0` +
+    `page-mode: PASS — one endpoint per view, no 4xx/5xx` (rc=0).
+- Quyết định kỹ thuật tự chịu (quy tắc 5):
+  - Test stack dựng bằng `.cutover/start-api.ps1` + production preview 4180 như F1; probe endpoint
+    đúng `/api/v4/auth/login` (400 = sống), không phải `/api/system/health` (không tồn tại — 404).
+  - Accept chain chạy tuần tự trong một batch file (lockout test của admin-api có sleep, tránh
+    chạy song song đụng tài khoản test nhau).
+  - Dừng stack sau verify bằng taskkill theo port 5001/4180 — đã xác nhận cả hai 000 (connection
+    refused) trước khi dọn dẹp.
 
 ### F1 — lighter first load: vendor-xlsx chunk + measure --api/--page (2026-12-16; bead cng-79ep)
 

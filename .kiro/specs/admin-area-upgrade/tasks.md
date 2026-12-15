@@ -743,7 +743,7 @@ view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
     and no 4xx or 5xx.
   - Stop if: the split creates a circular vendor chunk or a blank page.
 
-- [ ] **F2 Final checks and release note** (R13). Difficulty LOW.
+- [x] **F2 Final checks and release note** (R13). Difficulty LOW.
   - Files: `release-note.md` (new, Vietnamese, plain words: what changed for users, how to try
     each view, what the administrator must do after deploy: apply migration 028, choose the
     backup folder, make the proxy forward the client address, note that roles no longer grant
