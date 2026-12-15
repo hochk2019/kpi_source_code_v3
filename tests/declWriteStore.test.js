@@ -61,7 +61,7 @@ function createHarness({
     mergeDeclarationRowClient,
   });
 
-  // Store ghi không còn nhận upsertMSTRows/pushAuditLog (cng-ebm): chỉ preview, không có đường ghi MST/audit.
+  // Store ghi không còn đường ghi MST/audit (cng-ebm): chỉ preview.
   return { state, store };
 }
 

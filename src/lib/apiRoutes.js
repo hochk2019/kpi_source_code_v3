@@ -6,19 +6,11 @@ export const API_V4_ROUTES = Object.freeze({
     unknownTypeCodes: '/api/v4/kpi-rules/unknown-type-codes',
     activate: (ruleId) => `/api/v4/kpi-rules/${encodeURIComponent(ruleId)}/activate`,
   }),
-  dataHealth: Object.freeze({
-    summary: '/api/v4/data-health/summary',
-  }),
-  duplicatePolicy: Object.freeze({
-    base: '/api/v4/duplicate-policy',
-  }),
   filterPresets: Object.freeze({
     base: '/api/v4/filter-presets',
   }),
   reporting: Object.freeze({
     exports: '/api/v4/reporting/exports',
-    exportsAudit: '/api/v4/reporting/exports/audit',
-    adminAuditExport: '/api/v4/reporting/audit/export',
   }),
   alerts: Object.freeze({
     notifications: '/api/v4/alerts/notifications',
@@ -47,16 +39,6 @@ export const API_V4_ROUTES = Object.freeze({
     history: '/api/v4/teams/history',
     movePreview: '/api/v4/teams/move-preview',
     commands: '/api/v4/teams/commands',
-  }),
-  backups: Object.freeze({
-    summary: '/api/v4/backups/summary',
-    files: '/api/v4/backups/files',
-    schedule: '/api/v4/backups/schedule',
-    run: '/api/v4/backups/run',
-    restore: '/api/v4/backups/restore',
-  }),
-  meta: Object.freeze({
-    rollout: '/api/v4/meta/rollout',
   }),
   kpiAdjustments: Object.freeze({
     base: '/api/v4/kpi-adjustments/',

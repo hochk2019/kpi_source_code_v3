@@ -117,11 +117,7 @@ export function inferPageModule(filePath) {
     { pattern: /components\/team-manager\b|TeamManager/i, module: 'TeamManager' },
     { pattern: /components\/mst-assignment\b|Mst.*Container|MSTAssignment/i, module: 'MSTAssignment' },
     { pattern: /components\/kpi-adjustments\b|KPIAdjustments/i, module: 'KPIAdjustments' },
-    { pattern: /components\/account-manager\b|AccountManager/i, module: 'AccountManager' },
-    { pattern: /components\/data-health-dashboard\b|DataHealthDashboard/i, module: 'DataHealthDashboard' },
-    { pattern: /components\/audit-log\b|components\/auditLog\b|AuditLog/i, module: 'AuditLog' },
     { pattern: /components\/workflows\/ReportCenter|ReportCenter/i, module: 'ReportCenter' },
-    { pattern: /ExportAuditReport/i, module: 'ReportViewer' },
   ];
 
   for (const { pattern, module } of PAGE_MODULE_MAP) {

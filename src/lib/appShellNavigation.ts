@@ -1,14 +1,10 @@
 import {
-  Activity,
   BarChart3,
   Diff,
   FileText,
-  History,
   Link2,
-  ScrollText,
   ShieldCheck,
   SlidersHorizontal,
-  UserCog,
   Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -40,11 +36,9 @@ export interface TabDefinition {
   isVisible?: (access: AppShellAccess) => boolean;
 }
 
+// admin-area-upgrade D6 (design 2.1): access cua shell chi con cac muc cua trang Quan tri;
+// ba co cu (canManageAccounts/canViewAudit/canViewDataHealth) bo cung bon tab cu.
 export interface AppShellAccess {
-  canManageAccounts: boolean;
-  canViewAudit: boolean;
-  canViewDataHealth: boolean;
-  // admin-area-upgrade D1 (design 2.1): cac muc cua trang Quan tri; ba co cu tren bo o D6.
   adminViews: string[];
 }
 
@@ -161,54 +155,6 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     commandKeywords: ['bao cao', 'dashboard', 'kpi', 'thong ke'],
   },
   {
-    id: 'health',
-    sectionId: 'operations',
-    label: 'Sức khoẻ dữ liệu',
-    icon: Activity,
-    railLabel: 'Sức khoẻ dữ liệu',
-    tooltip: 'Theo dõi dữ liệu trùng, cảnh báo và trạng thái đồng bộ',
-    commandLabel: 'Mở tab Sức khoẻ dữ liệu',
-    commandDescription: 'Xem trùng 11 số đầu, timeout SQL và cảnh báo',
-    commandKeywords: ['suc khoe', 'du lieu', 'trung lap', 'canh bao'],
-    isVisible: (access) => access.canViewDataHealth,
-  },
-  {
-    id: 'accounts',
-    sectionId: 'governance',
-    label: 'Tài khoản',
-    icon: UserCog,
-    railLabel: 'Tài khoản',
-    tooltip: 'Quản trị tài khoản đăng nhập hệ thống',
-    commandLabel: 'Quản trị tài khoản người dùng',
-    commandDescription: 'Tạo, khoá hoặc phân quyền tài khoản đăng nhập',
-    commandKeywords: ['tai khoan', 'admin', 'phan quyen'],
-    isVisible: (access) => access.canManageAccounts,
-  },
-  {
-    id: 'audit',
-    sectionId: 'governance',
-    label: 'Nhật ký',
-    icon: ScrollText,
-    railLabel: 'Nhật ký',
-    tooltip: 'Xem nhật ký thao tác hệ thống',
-    commandLabel: 'Đi tới tab Nhật ký',
-    commandDescription: 'Theo dõi nhật ký thao tác và biến động hệ thống',
-    commandKeywords: ['nhat ky', 'audit', 'lich su'],
-    isVisible: (access) => access.canViewAudit,
-  },
-  {
-    id: 'export-audit',
-    sectionId: 'governance',
-    label: 'Lịch sử export',
-    icon: History,
-    railLabel: 'Lịch sử xuất',
-    tooltip: 'Tra cứu lịch sử tải báo cáo Excel',
-    commandLabel: 'Đi tới tab Lịch sử export',
-    commandDescription: 'Tra cứu lịch sử tải báo cáo Excel và người thực hiện',
-    commandKeywords: ['lich su export', 'export', 'bao cao excel'],
-    isVisible: (access) => access.canViewAudit,
-  },
-  {
     id: 'admin',
     sectionId: 'governance',
     label: 'Quản trị',
@@ -228,10 +174,11 @@ const APP_SECTION_DEFINITION_MAP = new Map(
 );
 
 // ui-refresh-2026 1.2b: thu tu rail theo design.md section 2 (dashboard tam giu dau nhom 1 cho toi khi gop vao Bao cao KPI o pha 2).
+// admin-area-upgrade D6 (design 2.1): nhom 3 chi con Quan tri — bon tab cu bo cung trang cu.
 export const APP_RAIL_GROUPS = Object.freeze([
   Object.freeze(['reports', 'import', 'mst-hq']),
   Object.freeze(['teams', 'rules', 'adjustments']),
-  Object.freeze(['admin', 'health', 'accounts', 'audit', 'export-audit']),
+  Object.freeze(['admin']),
 ]);
 
 export function buildAppRailGroups(tabs: TabDefinition[]): TabDefinition[][] {
@@ -254,9 +201,6 @@ export function buildAppRailGroups(tabs: TabDefinition[]): TabDefinition[][] {
 export function getAppShellAccess(currentUser: AuthAccountView | null | undefined): AppShellAccess {
   const permissions = currentUser?.permissions || ({} as AccountPermissions);
   return {
-    canManageAccounts: !!permissions.accountManage,
-    canViewAudit: !!permissions.auditView || !!permissions.accountManage,
-    canViewDataHealth: !!permissions.dataHealthView || !!permissions.dataHealthManage,
     adminViews: resolveAdminViews(permissions),
   };
 }
@@ -313,10 +257,66 @@ function createSearchParams(search: string | URLSearchParams | Record<string, st
 
 
 // ui-refresh-2026 2.1: tab cu khong con ton tai nhung van co the nam trong URL/bookmark cu.
+// admin-area-upgrade D6 (design 2.2): bon tab quan tri cu alias ve admin.
 export const APP_SHELL_TAB_ALIASES: Readonly<Record<string, string>> = Object.freeze({
   dashboard: 'reports',
   ai: 'reports',
+  health: 'admin',
+  accounts: 'admin',
+  audit: 'admin',
+  'export-audit': 'admin',
 });
+
+// admin-area-upgrade D6 (design 2.2): khi alias ve admin ap dung va URL chua co view,
+// tiem view mac dinh cua muc tuong ung — health→status, accounts→accounts, audit→log,
+// export-audit→log kem area=export.
+const LEGACY_ADMIN_ALIAS_DEFAULT_PARAMS: Readonly<Record<string, Readonly<Record<string, string>>>> = Object.freeze({
+  health: Object.freeze({ view: 'status' }),
+  accounts: Object.freeze({ view: 'accounts' }),
+  audit: Object.freeze({ view: 'log' }),
+  'export-audit': Object.freeze({ view: 'log', area: 'export' }),
+});
+
+/**
+ * Chuỗi content-param cho lần ghi shell khi điều hướng qua một tab cũ đã alias về admin.
+ * Hai luồng (design 2.2):
+ * - urlTab legacy (mở link/bookmark cũ): giữ các tham số sẵn có của URL (link chia sẻ thắng),
+ *   chỉ tiêm view/area mặc định khi URL chưa có view.
+ * - activeTab legacy (lệnh điều hướng trong app — command center, nút "Lịch sử xuất"): tham số
+ *   trên URL thuộc tab nguồn nên không được kéo theo — chỉ tiêm bộ tham số mặc định.
+ * Trả '' khi tab đích đã resolve không phải admin (khách không có quyền — rơi về tab dự phòng).
+ */
+function legacyAdminAliasContent(
+  currentSearch: string,
+  urlTab: string | null,
+  activeTab: string,
+  resolvedActiveTab: string,
+): string {
+  if (resolvedActiveTab !== 'admin') {
+    return '';
+  }
+  const activeDefaults = LEGACY_ADMIN_ALIAS_DEFAULT_PARAMS[activeTab];
+  if (activeDefaults) {
+    const fresh = new URLSearchParams();
+    for (const [key, value] of Object.entries(activeDefaults)) {
+      fresh.set(key, value);
+    }
+    return fresh.toString();
+  }
+  const urlDefaults = urlTab ? LEGACY_ADMIN_ALIAS_DEFAULT_PARAMS[urlTab] : undefined;
+  if (!urlDefaults) {
+    return '';
+  }
+  const params = createSearchParams(currentSearch);
+  params.delete(APP_SHELL_TAB_QUERY_PARAM);
+  params.delete(APP_SHELL_SECTION_QUERY_PARAM);
+  if (!params.has('view')) {
+    for (const [key, value] of Object.entries(urlDefaults)) {
+      params.set(key, value);
+    }
+  }
+  return params.toString();
+}
 
 function applyTabAlias(tabId: string | null | undefined): string | null {
   if (!tabId) {
@@ -560,11 +560,14 @@ export function planTabShellWrite({
   const nextMemory: Record<string, string> = remember ? { ...memory } : {};
   const contentParams = extractTabContentParams(currentSearch);
   const urlTab = createSearchParams(currentSearch).get(APP_SHELL_TAB_QUERY_PARAM);
+  // admin-area-upgrade D6: activeTab co the la id tab cu (alias) khi dieu huong bang lenh trong app —
+  // canonical hoa de resolve quyen lam khoa bo nho nhat quan (tab thuong: resolved === activeTab).
+  const resolvedActiveTab = resolveVisibleAppTab(activeTab, currentUser, fallbackTab, null, { authResolved });
   // restored = nội dung lấy từ bộ nhớ (không phải người dùng vừa gõ/bấm link) → báo phần lọc của
   // nó để shell hiện cảnh báo "đang lọc".
   const write = (content: string, restored: boolean): TabShellWritePlan => {
     if (remember) {
-      nextMemory[activeTab] = pickRememberedParams(content, activeTab, today);
+      nextMemory[resolvedActiveTab] = pickRememberedParams(content, resolvedActiveTab, today);
     }
     return {
       memory: nextMemory,
@@ -600,7 +603,10 @@ export function planTabShellWrite({
   if (remember && previousTab) {
     nextMemory[previousTab] = pickRememberedParams(contentParams, previousTab, today);
   }
-  return write(remember ? nextMemory[activeTab] || '' : '', true);
+  // admin-area-upgrade D6 (design 2.2): URL tab cu alias ve admin — tiem view mac dinh;
+  // noi dung alias thang bo nho (nguoi dung mo link co y dinh ro rang).
+  const aliasContent = legacyAdminAliasContent(currentSearch, urlTab, activeTab, resolvedActiveTab);
+  return write(aliasContent || (remember ? nextMemory[resolvedActiveTab] || '' : ''), true);
 }
 
 export interface PlanClearFiltersOptions {

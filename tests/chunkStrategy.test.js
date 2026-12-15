@@ -196,8 +196,8 @@ describe('chunkStrategy — unit tests', () => {
       recordModuleUsage('/src/hooks/useForm.ts', 'DataImporter');
       recordModuleUsage('/src/hooks/useForm.ts', 'RulesEditor');
       recordModuleUsage('/src/hooks/useForm.ts', 'TeamManager');
-      recordModuleUsage('/src/hooks/useForm.ts', 'AccountManager');
-      recordModuleUsage('/src/hooks/useForm.ts', 'AuditLog');
+      recordModuleUsage('/src/hooks/useForm.ts', 'ReportCenterPanel');
+      recordModuleUsage('/src/hooks/useForm.ts', 'ReportViewer');
       expect(isCommonModule('/src/hooks/useForm.ts')).toBe(true);
     });
 

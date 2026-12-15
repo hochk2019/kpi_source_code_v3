@@ -53,21 +53,3 @@ test('quản trị viên mở workspace điều chỉnh KPI với lối thêm đ
   await expect(root.getByRole('button', { name: 'Tác động KPI' })).toBeVisible();
   await expect(root.getByRole('button', { name: 'Mở Report Center' })).toBeVisible();
 });
-
-// Dashboard sức khỏe dữ liệu nay có PageHeader "Sức khỏe Dữ liệu" và các tab triage (cng-0if.6.3).
-test('quản trị viên mở dashboard sức khỏe dữ liệu và thấy các khối triage chính', async ({
-  page,
-}) => {
-  await loginAsAdmin(page);
-  const root = await openTabWithRoot(page, 'Sức khỏe dữ liệu', 'health');
-
-  await expect(root).toBeVisible();
-  await expect(root.getByRole('heading', { name: 'Health & sync triage' })).toBeVisible();
-  // Một h1 mỗi trang = nhãn menu, ở thanh trên của shell (cng-6u2); trang không lặp tiêu đề.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sức khỏe dữ liệu');
-  await expect(root.getByRole('heading', { level: 1 })).toHaveCount(0);
-  await expect(root.getByRole('button', { name: /Đang tải…|Làm mới/u }).first()).toBeVisible();
-  for (const tab of ['Tổng quan', 'Trùng lặp', 'Thiếu dữ liệu', 'ECUS', 'Cảnh báo']) {
-    await expect(root.getByRole('button', { name: tab, exact: true })).toBeVisible();
-  }
-});

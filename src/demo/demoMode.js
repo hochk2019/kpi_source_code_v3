@@ -178,7 +178,6 @@ function buildBootstrapStore() {
 
     team_roster_v1: JSON.stringify(roster),
 
-    audit_logs_v1: '[]',
 
     import_logs_v1: '[]',
 

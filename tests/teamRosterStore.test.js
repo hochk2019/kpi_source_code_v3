@@ -5,7 +5,6 @@ import { createTeamRosterStore } from '@/lib/teamRoster.js';
 function createTeamRosterHarness(initialValue = null) {
   const storage = new Map();
   const listeners = new Map();
-  const auditEntries = [];
 
   if (initialValue !== null) {
     storage.set('team_test_key', initialValue);
@@ -74,7 +73,6 @@ function createTeamRosterHarness(initialValue = null) {
     writeRemote,
     updateCachedItem,
     subscribe,
-    pushAuditLog: (entry) => auditEntries.push(entry),
     safeParse,
     normalizeStr,
     stripDiacritics,
@@ -83,7 +81,7 @@ function createTeamRosterHarness(initialValue = null) {
     teamKey: 'team_test_key',
   });
 
-  return { storage, auditEntries, normalizeName, store, writeRemote, remote };
+  return { storage, normalizeName, store, writeRemote, remote };
 }
 
 describe('teamRosterStore', () => {
@@ -100,7 +98,7 @@ describe('teamRosterStore', () => {
   });
 
   it('normalizes team and member ids when saving the roster', async () => {
-    const { auditEntries, normalizeName, store } = createTeamRosterHarness();
+    const { normalizeName, store } = createTeamRosterHarness();
 
     const saved = await store.setTeamRoster({
       teams: [
@@ -134,9 +132,6 @@ describe('teamRosterStore', () => {
     expect(firstMember?.id).toMatch(/^team-/);
     expect(secondMember?.id).toMatch(/^team-/);
     expect(firstMember?.id).not.toBe(secondMember?.id);
-    expect(auditEntries).toContainEqual(
-      expect.objectContaining({ action: 'team.save', actor: 'system' }),
-    );
   });
 
   it('maps member names accent-insensitively', async () => {
@@ -224,7 +219,7 @@ describe('teamRosterStore.saveTeamRoster (v4-save-paths 8.21)', () => {
   const next = { teams: [{ name: 'Team QA', members: [{ name: 'Lan' }] }] };
 
   it('thành công: gửi một lần, cache = roster máy chủ trả về, trả mstSync, ghi nhật ký', async () => {
-    const { store, storage, writeRemote, auditEntries } = createTeamRosterHarness();
+    const { store, storage, writeRemote} = createTeamRosterHarness();
 
     const result = await store.saveTeamRoster(next, { actor: 'admin' });
 
@@ -233,17 +228,15 @@ describe('teamRosterStore.saveTeamRoster (v4-save-paths 8.21)', () => {
     expect(result.mstSync).toEqual({ status: 'synced', updatedRows: 2, historyCount: 1 });
     expect(result.roster.teams[0]).toMatchObject({ name: 'Team QA', members: [expect.objectContaining({ name: 'Lan' })] });
     expect(JSON.parse(storage.get('team_test_key'))).toEqual(result.roster);
-    expect(auditEntries[0]).toMatchObject({ actor: 'admin', action: 'team.save' });
     expect(await store.setTeamRoster(next, { actor: 'admin' })).toEqual(result.roster);
   });
 
   it('máy chủ lỗi: ném câu lỗi, cache không đổi, không ghi nhật ký', async () => {
-    const { store, storage, remote, auditEntries } = createTeamRosterHarness();
+    const { store, storage, remote} = createTeamRosterHarness();
     remote.fail = 'Bạn không có quyền quản lý tổ đội.';
 
     await expect(store.saveTeamRoster(next, { actor: 'nv' })).rejects.toThrow('Bạn không có quyền quản lý tổ đội.');
     expect(storage.has('team_test_key')).toBe(false);
-    expect(auditEntries).toEqual([]);
   });
 });
 

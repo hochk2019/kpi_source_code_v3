@@ -55,7 +55,6 @@ export function cloneAutoApproveSettings(value, helpers) {
 
 export function createKpiAdjustmentSettingsStore({
   getItem,
-  pushAuditLog,
   normalizeStr,
   roundAdjustmentPoint,
   saveSettingsRemote = null,
@@ -311,17 +310,6 @@ export function createKpiAdjustmentSettingsStore({
 
     const saved = await writeAdjustmentSettings(next, base);
 
-    if (typeof pushAuditLog === "function") {
-      pushAuditLog({
-        actor,
-        action: "kpi.adjustment.defaults",
-        detail: "Cập nhật cấu hình phiếu điểm",
-        meta: {
-          categories: Object.keys(categories),
-          autoApprove: autoApprove.enabled,
-        },
-      });
-    }
 
     return cloneAdjustmentSettings(saved);
   }

@@ -35,7 +35,7 @@ const arbApiPath = fc
 const arbFrontendCall = fc.record({
   pageModule: fc.constantFrom(
     'DataImporter', 'RulesEditor', 'ReportViewer', 'TeamManager',
-    'MSTAssignment', 'KPIAdjustments', 'AccountManager'
+    'MSTAssignment', 'KPIAdjustments', 'ReportCenter'
   ),
   method: arbMethod,
   path: arbApiPath,

@@ -10,7 +10,6 @@ function createHarness({ currentRows = [], patchImpl = null } = {}) {
   const state = {
     currentRows: cloneRows(currentRows),
     cache: new Map(),
-    auditLogs: [],
     importLogs: [],
     historyEntries: [],
     deletedLogEntries: [],
@@ -60,9 +59,6 @@ function createHarness({ currentRows = [], patchImpl = null } = {}) {
   const updateCachedItem = vi.fn((key, value) => {
     state.cache.set(key, value);
   });
-  const pushAuditLog = vi.fn((entry) => {
-    state.auditLogs.push(entry);
-  });
   const pushImportLog = vi.fn((entry) => {
     state.importLogs.push(entry);
   });
@@ -110,7 +106,6 @@ function createHarness({ currentRows = [], patchImpl = null } = {}) {
     applyAgenciesToDeclRows,
     updateCachedItem,
     declKey: "decl_rows_v1",
-    pushAuditLog,
     pushImportLog,
     buildDeclHistoryChanges,
     appendDeclHistoryEntry,
@@ -131,7 +126,6 @@ function createHarness({ currentRows = [], patchImpl = null } = {}) {
       patchDeclaration,
       deleteDeclarations,
       restoreDeclarations,
-      pushAuditLog,
       pushImportLog,
       sanitizePartialDeclUpdates,
       updateCachedItem,
@@ -175,12 +169,6 @@ describe("createDeclMutationStore", () => {
       { field: "loai_hinh", before: "A11", after: "B11" },
     ]);
     expect(state.cache.get("decl_rows_v1")).toContain('"loai_hinh":"B11"');
-    expect(spies.pushAuditLog).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "decl.patch",
-        actor: "tester",
-      }),
-    );
   });
 
   // Hồi quy lỗi 413: lưu 94 tờ sau đợt đối chiếu tự động gửi một gói 105 KB, vượt giới hạn 100 KB của máy chủ.
@@ -258,7 +246,6 @@ describe("createDeclMutationStore", () => {
       await expect(store.saveDeclRowDiffs(makeDeltas(3), { actor: "tester" })).rejects.toBe(original);
       expect(state.cache.has("decl_rows_v1")).toBe(false);
       expect(spies.appendDeclHistoryEntry).not.toHaveBeenCalled();
-      expect(spies.pushAuditLog).not.toHaveBeenCalled();
     });
 
     it("máy chủ bỏ qua một tờ (skippedKeys): tờ đó tính là không tìm thấy và không vào cache", async () => {
@@ -383,9 +370,6 @@ describe("createDeclMutationStore", () => {
     });
     expect(spies.pushImportLog).not.toHaveBeenCalled();
     expect(state.currentRows).toHaveLength(2);
-    expect(spies.pushAuditLog).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "decl.delete.soft", actor: "tester" }),
-    );
   });
 
   it("hardDeleteDeclRows: một POST mode hard, kèm reason, trả removed/keys", async () => {
@@ -396,9 +380,6 @@ describe("createDeclMutationStore", () => {
     expect(spies.deleteDeclarations).toHaveBeenCalledWith({ keys: ["TK005_"], mode: "hard", reason: "dọn dẹp" });
     expect(result).toMatchObject({ removed: 1, missing: 0, reviewLocked: 0, keys: ["TK005_"] });
     expect(spies.pushImportLog).not.toHaveBeenCalled();
-    expect(spies.pushAuditLog).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "decl.delete.hard" }),
-    );
   });
 
   it("delete: danh sách rỗng không gọi mạng; lỗi API ném tiếp (giữ status/code)", async () => {
@@ -412,7 +393,6 @@ describe("createDeclMutationStore", () => {
     });
     spies.deleteDeclarations.mockRejectedValueOnce(error);
     await expect(store.hardDeleteDeclRows(["TK1_"])).rejects.toMatchObject({ status: 403, code: "forbidden" });
-    expect(spies.pushAuditLog).not.toHaveBeenCalled();
   });
   it("restoreDeclRows: một POST restore, map outcome, ghi import log, không ghi storage cục bộ", async () => {
     const { state, store, spies } = createHarness({

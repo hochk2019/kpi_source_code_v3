@@ -60,18 +60,6 @@ describe('contractGapDetector', () => {
       expect(inferPageModule('src/components/dataImporter/Preview.tsx')).toBe('DataImporter')
     })
 
-    it('detects AuditLog from component name', () => {
-      expect(inferPageModule('src/components/AuditLog.tsx')).toBe('AuditLog')
-    })
-
-    it('detects AuditLog from subdirectory', () => {
-      expect(inferPageModule('src/components/audit-log/useAuditLogData.ts')).toBe('AuditLog')
-    })
-
-    it('detects DataHealthDashboard from component', () => {
-      expect(inferPageModule('src/components/DataHealthDashboard.tsx')).toBe('DataHealthDashboard')
-    })
-
     it('returns Unknown for unrecognized paths', () => {
       expect(inferPageModule('src/lib/utils.ts')).toBe('Unknown')
     })
@@ -84,17 +72,17 @@ describe('contractGapDetector', () => {
   describe('extractFrontendCalls', () => {
     it('extracts canonical API calls with methods', () => {
       const entries = [{
-        filePath: 'src/components/AuditLog.tsx',
+        filePath: 'src/components/ReportViewer.tsx',
         sourceText: `
-          const response = await fetchWithAuth("/api/v4/backups/summary", { cache: "no-store" });
-          const r2 = await fetchWithAuth("/api/v4/backups/run", { method: "POST", body: JSON.stringify({}) });
+          const response = await fetchWithAuth("/api/v4/reporting/exports", { cache: "no-store" });
+          const r2 = await fetchWithAuth("/api/v4/reporting/exports", { method: "POST", body: JSON.stringify({}) });
         `,
       }]
 
       const calls = extractFrontendCalls(entries)
       expect(calls).toHaveLength(2)
-      expect(calls[0]).toMatchObject({ method: 'GET', path: '/api/v4/backups/summary', pageModule: 'AuditLog' })
-      expect(calls[1]).toMatchObject({ method: 'POST', path: '/api/v4/backups/run', pageModule: 'AuditLog' })
+      expect(calls[0]).toMatchObject({ method: 'GET', path: '/api/v4/reporting/exports', pageModule: 'ReportViewer' })
+      expect(calls[1]).toMatchObject({ method: 'POST', path: '/api/v4/reporting/exports', pageModule: 'ReportViewer' })
     })
 
     it('skips non-canonical legacy paths', () => {
@@ -117,7 +105,7 @@ describe('contractGapDetector', () => {
 
     it('deduplicates same method+path+file', () => {
       const entries = [{
-        filePath: 'src/components/AuditLog.tsx',
+        filePath: 'src/components/ReportViewer.jsx',
         sourceText: `
           fetch("/api/v4/backups/summary");
           fetch("/api/v4/backups/summary");
@@ -170,8 +158,8 @@ describe('contractGapDetector', () => {
   describe('computeGaps', () => {
     it('detects missingBackend when frontend calls have no matching backend', () => {
       const frontendCalls = [
-        { pageModule: 'AuditLog', method: 'GET', path: '/api/v4/backups/summary', source: 'src/AuditLog.tsx' },
-        { pageModule: 'AuditLog', method: 'POST', path: '/api/v4/backups/missing', source: 'src/AuditLog.tsx' },
+        { pageModule: 'ReportViewer', method: 'GET', path: '/api/v4/backups/summary', source: 'src/ReportViewer.jsx' },
+        { pageModule: 'ReportViewer', method: 'POST', path: '/api/v4/backups/missing', source: 'src/ReportViewer.jsx' },
       ]
       const backendEndpoints = [
         { moduleId: 'backup', method: 'GET', path: '/api/v4/backups/summary', source: 'server-v4/backup.ts' },
@@ -183,13 +171,13 @@ describe('contractGapDetector', () => {
         type: 'missing-backend',
         method: 'POST',
         path: '/api/v4/backups/missing',
-        pageModule: 'AuditLog',
+        pageModule: 'ReportViewer',
       })
     })
 
     it('detects unusedBackend when backend endpoints have no frontend caller', () => {
       const frontendCalls = [
-        { pageModule: 'AuditLog', method: 'GET', path: '/api/v4/backups/summary', source: 'src/AuditLog.tsx' },
+        { pageModule: 'ReportViewer', method: 'GET', path: '/api/v4/backups/summary', source: 'src/ReportViewer.jsx' },
       ]
       const backendEndpoints = [
         { moduleId: 'backup', method: 'GET', path: '/api/v4/backups/summary', source: 'server-v4/backup.ts' },
@@ -260,7 +248,7 @@ describe('contractGapDetector', () => {
   describe('buildContractReport', () => {
     it('produces a full ContractReport structure', () => {
       const frontendCalls = [
-        { pageModule: 'AuditLog', method: 'GET', path: '/api/v4/backups/summary', source: 'src/AuditLog.tsx' },
+        { pageModule: 'ReportViewer', method: 'GET', path: '/api/v4/backups/summary', source: 'src/ReportViewer.jsx' },
       ]
       const backendEndpoints = [
         { moduleId: 'backup', method: 'GET', path: '/api/v4/backups/summary', source: 'server-v4/backup.ts' },
@@ -281,7 +269,7 @@ describe('contractGapDetector', () => {
 
     it('compares with previous report for newGapsSinceLastRun', () => {
       const frontendCalls = [
-        { pageModule: 'AuditLog', method: 'GET', path: '/api/v4/backups/summary', source: 'src/AuditLog.tsx' },
+        { pageModule: 'ReportViewer', method: 'GET', path: '/api/v4/backups/summary', source: 'src/ReportViewer.jsx' },
       ]
       const backendEndpoints = [
         { moduleId: 'backup', method: 'GET', path: '/api/v4/backups/summary', source: 'server-v4/backup.ts' },

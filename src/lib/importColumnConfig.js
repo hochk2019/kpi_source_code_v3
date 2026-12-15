@@ -156,7 +156,6 @@ export function createImportColumnConfigStore({
   saveImportColumnsRemote = null,
   updateCachedLayout = null,
   subscribeKey = () => () => { },
-  pushAuditLog = null,
   uiLayoutKey = "",
 } = {}) {
   // Các lần lưu chạy nối tiếp: phản hồi cũ không ghi đè phản hồi mới khi kéo độ rộng liên tục.
@@ -181,7 +180,7 @@ export function createImportColumnConfigStore({
 
   // Cache chỉ đổi bằng tài liệu máy chủ trả về sau phản hồi 2xx; lỗi thì ném, cache giữ nguyên.
   // Mỗi lần lưu tính `next` từ cache lúc đến lượt, để lần sau dựa trên kết quả máy chủ của lần trước.
-  async function persistImportColumnConfig({ hidden, widths } = {}, { actor = "system" } = {}) {
+  async function persistImportColumnConfig({ hidden, widths } = {}) {
     const layout = readUILayoutConfig();
     const importSection = layout && typeof layout.importData === "object" ? layout.importData : {};
     const current = normalizeImportColumnConfig(importSection.columns);
@@ -207,19 +206,6 @@ export function createImportColumnConfigStore({
       updateCachedLayout(serverLayout);
     }
 
-    if (typeof pushAuditLog === "function") {
-      const visibleBaseColumns = IMPORT_COLUMN_IDS.length - hiddenBaseCount;
-      pushAuditLog({
-        actor,
-        action: "import.columns.update",
-        detail: `Cập nhật cột Import Data (${visibleBaseColumns}/${IMPORT_COLUMN_IDS.length} cột dữ liệu hiển thị)`,
-        meta: {
-          hidden: next.hidden.slice(),
-          version: next.version,
-          widths: { ...next.widths },
-        },
-      });
-    }
 
     const serverColumns = isLayoutObject(serverLayout?.importData) ? serverLayout.importData.columns : null;
     return serverColumns ? normalizeImportColumnConfig(serverColumns) : next;

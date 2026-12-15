@@ -139,7 +139,14 @@ describe('CommandCenter navigation coverage', () => {
     await user.clear(auditSearchInput);
     await user.type(auditSearchInput, 'nhật ký');
 
-    expect(await within(reopenedDialog).findByText('Đi tới tab Nhật ký')).toBeInTheDocument();
+    // admin-area-upgrade D6: tab Nhat ky cu khong con — nhat ky nam trong trang Quan tri (design 2.2).
+    const adminCommand = (await within(reopenedDialog).findByText('Đi tới Quản trị')).closest('[role="button"]');
+    expect(adminCommand).toBeTruthy();
+    await user.click(adminCommand);
+
+    await waitFor(() => {
+      expect(emitCommand).toHaveBeenCalledWith('navigate:tab', { tab: 'admin' });
+    });
   });
 
   it('mở command center từ command bus launcher', async () => {

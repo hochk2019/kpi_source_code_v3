@@ -21,8 +21,7 @@ describe('ReportCenterPanel', () => {
     render(
       <ReportCenterPanel
         canExport
-        canViewAudit={false}
-        currentUser={{ username: 'analyst', role: 'viewer' }}
+        currentUser={{ username: 'analyst', role: 'viewer', permissions: {} }}
         onNavigate={onNavigate}
       />,
     );
@@ -35,18 +34,29 @@ describe('ReportCenterPanel', () => {
     expect(onNavigate).toHaveBeenCalledWith('adjustments', 'publish');
   });
 
-  it('hiển thị nút Lịch sử xuất khi có quyền audit', () => {
+  it('hiển thị nút Lịch sử xuất khi adminViews có log, điều hướng export-audit (design 2.2)', () => {
     const onNavigate = vi.fn();
     render(
       <ReportCenterPanel
         canExport
-        canViewAudit
-        currentUser={{ username: 'admin', role: 'admin' }}
+        currentUser={{ username: 'nk', role: 'staff', permissions: { auditView: true } }}
         onNavigate={onNavigate}
       />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Lịch sử xuất/i }));
-    expect(onNavigate).toHaveBeenCalledWith('audit');
+    expect(onNavigate).toHaveBeenCalledWith('export-audit');
+  });
+
+  it('ẩn nút Lịch sử xuất khi adminViews không có log', () => {
+    render(
+      <ReportCenterPanel
+        canExport
+        currentUser={{ username: 'nv', role: 'staff', permissions: { dataHealthView: true } }}
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /Lịch sử xuất/i })).toBeNull();
   });
 });

@@ -46,29 +46,17 @@ export async function createRuntimeAdminContext({
   if (typeof loadedRuntimeModule?.createRuntimePersistence !== 'function') {
     throw new Error('Compiled server-v4 runtime is missing createRuntimePersistence().');
   }
-  if (typeof loadedRuntimeModule?.createBackupAdminRuntime !== 'function') {
-    throw new Error('Compiled server-v4 runtime is missing createBackupAdminRuntime().');
-  }
-
   const persistence = loadedRuntimeModule.createRuntimePersistence({
     dbFile: config.dbFile,
     persistenceMode: config.persistenceMode,
     postgresUrl: config.postgresUrl,
     postgresLegacySqliteFallback: config.postgresLegacySqliteFallback,
   });
-  const backupAdmin = loadedRuntimeModule.createBackupAdminRuntime({
-    authStore: persistence.authStore,
-    dbFile: config.dbFile,
-    logger,
-  });
-
   return {
     config,
     runtimeModule: loadedRuntimeModule,
     persistence,
-    backupAdmin,
     async dispose() {
-      await backupAdmin.dispose?.();
       await persistence.dispose?.();
     },
   };
@@ -80,11 +68,4 @@ export async function ensureSqliteBaseline(runtimeContext) {
     return;
   }
   await authStore.listAccounts();
-}
-
-export function resolveDefaultBackupDirectory(dbFile) {
-  if (typeof dbFile === 'string' && dbFile.trim() && dbFile !== ':memory:') {
-    return path.resolve(path.dirname(dbFile), 'backups');
-  }
-  return path.resolve(process.cwd(), 'data', 'backups');
 }

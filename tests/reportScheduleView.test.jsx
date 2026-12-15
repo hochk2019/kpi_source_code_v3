@@ -46,17 +46,12 @@ function createProps(overrides = {}) {
     onEditSchedule: vi.fn(),
     onDeleteSchedule: vi.fn(),
     schedules: [scheduleFixture],
-    exportAuditContent: <div data-testid="export-audit-report-stub" />,
     ...overrides,
   };
 }
 
 function renderScheduleView(overrides = {}) {
   return render(<ScheduleView {...createProps(overrides)} />);
-}
-
-function activateTab(name) {
-  fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
 }
 
 describe("ScheduleView — view Lịch gửi báo cáo theo design 4.5", () => {
@@ -66,13 +61,14 @@ describe("ScheduleView — view Lịch gửi báo cáo theo design 4.5", () => {
 
   afterEach(cleanup);
 
-  it("render 2 sub-tabs (không còn Mẫu báo cáo) và mặc định mở bảng Lịch gửi đúng cột", () => {
+  it("render trực tiếp bảng Lịch gửi, không còn sub-tab (admin-area-upgrade D6: Lịch sử xuất chuyển về Quản trị)", () => {
     renderScheduleView();
 
-    expect(screen.getByRole("tab", { name: "Lịch gửi" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tab", { name: "Lịch sử xuất" })).toBeTruthy();
+    // D6: sub-tab "Lịch sử xuất" đã chuyển về Quản trị — chỉ còn một khu vực
+    // nên khung tab bị gỡ bỏ, không còn tablist nào trong vùng lịch gửi.
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Lịch sử xuất" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Mẫu báo cáo" })).toBeNull();
-    expect(screen.queryByText(/mẫu báo cáo/i)).toBeNull();
 
     const table = screen.getByRole("table", { name: "Bảng lịch gửi báo cáo" });
     for (const column of ["Tên", "Tần suất", "Người nhận", "Lần gửi kế tiếp", "Trạng thái", "Thao tác"]) {
@@ -89,21 +85,6 @@ describe("ScheduleView — view Lịch gửi báo cáo theo design 4.5", () => {
     expect(screen.queryByRole("button", { name: /Thu gọn|Mở rộng/ })).toBeNull();
   });
 
-  it("chuyển sub-tab sang Lịch sử xuất và quay lại Lịch gửi", () => {
-    renderScheduleView();
-    const region = screen.getByRole("region", { name: "Lịch gửi báo cáo KPI" });
-    expect(region.className).toContain("print:hidden");
-
-    activateTab("Lịch sử xuất");
-    expect(screen.getByRole("tab", { name: "Lịch sử xuất" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByTestId("export-audit-report-stub")).toBeTruthy();
-    expect(screen.queryByRole("table", { name: "Bảng lịch gửi báo cáo" })).toBeNull();
-    expect(region.className).not.toContain("print:hidden");
-
-    activateTab("Lịch gửi");
-    expect(screen.getByRole("tab", { name: "Lịch gửi" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("table", { name: "Bảng lịch gửi báo cáo" })).toBeTruthy();
-  });
 
   it("Tạo lịch gửi reset draft và mở dialog chứa đủ các field form hiện có", () => {
     const onResetScheduleForm = vi.fn();

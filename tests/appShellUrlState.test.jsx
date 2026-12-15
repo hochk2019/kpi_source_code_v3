@@ -48,6 +48,7 @@ vi.mock('@/auth/localAuth.js', () => ({
   })),
   loadSession: vi.fn(async () => null),
   logout: vi.fn(async () => null),
+  fetchWithAuth: vi.fn(async () => { throw new Error('fetchWithAuth khong duoc goi trong test shell URL'); }),
   getShellState: vi.fn(() => ({ machineBlocked: null, sessionVersion: 0 })),
   subscribeShellState: vi.fn(() => () => {}),
 }));
@@ -130,10 +131,12 @@ describe('App shell URL state', () => {
 
     render(<App />);
 
+    // admin-area-upgrade D6: tab health cu alias ve Quan tri, view=status (design 2.2).
     await waitFor(() => {
-      expect(screen.getByTestId('active-tab')).toHaveTextContent('health');
+      expect(screen.getByTestId('active-tab')).toHaveTextContent('admin');
     });
-    expect(window.location.search).toContain('tab=health');
+    expect(window.location.search).toContain('tab=admin');
+    expect(window.location.search).toContain('view=status');
     expect(window.location.search).toContain('healthTab=issues');
   });
 });

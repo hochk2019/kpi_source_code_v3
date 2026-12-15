@@ -75,7 +75,6 @@ import {
 import { buildTodoRows } from "@/components/reporting/overview/todoRows.js";
 import { useTodoCounts } from "@/components/reporting/useTodoCounts.js";
 
-const ExportAuditReportEmbedded = React.lazy(() => import("@/components/ExportAuditReport"));
 
 import type { AuthAccountView } from '@/types';
 import { ChevronLeft } from "lucide-react";
@@ -1178,12 +1177,6 @@ export default function ReportViewer({
             onEditSchedule={handleEditSchedule}
             onDeleteSchedule={handleDeleteSchedule}
             schedules={displayReportSchedules}
-            exportAuditContent={(
-              <React.Suspense fallback={null}>
-                {/* @ts-expect-error ExportAuditReport is .jsx without TS types */}
-                <ExportAuditReportEmbedded currentUser={currentUser} embedded />
-              </React.Suspense>
-            )}
           />
         </div>
       ) : null}

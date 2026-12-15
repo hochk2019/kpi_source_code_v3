@@ -9,9 +9,6 @@ describe('server-v4 module catalog', () => {
       'alerts',
       'auth',
       'admin',
-      'backup',
-      'data-health',
-      'duplicate-policy',
       'filter-presets',
       'declarations',
       'mst-assignments',
@@ -22,6 +19,26 @@ describe('server-v4 module catalog', () => {
       'reporting',
       'ecus-operators',
     ]);
+  });
+
+  it('admin-area-upgrade D6: khong con 3 module cu trong catalog', () => {
+    const ids = moduleCatalog.map((entry) => entry.id);
+
+    expect(ids).not.toContain('backup');
+    expect(ids).not.toContain('data-health');
+    expect(ids).not.toContain('duplicate-policy');
+  });
+
+  it('admin-area-upgrade D6: cac endpoint cu tra 404', async () => {
+    const app = buildV4App();
+
+    const dataHealth = await request(app).get('/api/v4/data-health/summary');
+    const duplicatePolicy = await request(app).get('/api/v4/duplicate-policy');
+    const backups = await request(app).get('/api/v4/backups/summary');
+
+    expect(dataHealth.status).toBe(404);
+    expect(duplicatePolicy.status).toBe(404);
+    expect(backups.status).toBe(404);
   });
 
   it('admin-area-upgrade A1: khong con module ai trong catalog', () => {

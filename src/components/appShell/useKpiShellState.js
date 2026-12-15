@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
   APP_SHELL_FALLBACK_TAB,
+  APP_SHELL_TAB_ALIASES,
   getVisibleAppNavigationSections,
   getVisibleAppTabIds,
   getAppTabDefinition,
@@ -87,12 +88,16 @@ export function useKpiShellState({
 
   const handleTabChange = useCallback(
     (value) => {
-      if (!allowedTabs.has(value)) {
+      // admin-area-upgrade D6: value co the la id tab cu (health/accounts/audit/export-audit).
+      // Canonical hoa de render/danh dau da tai, nhung gui id goc len shell de alias machinery
+      // trong planTabShellWrite tiem view mac dinh tuong ung.
+      const canonical = APP_SHELL_TAB_ALIASES[value] || value;
+      if (!allowedTabs.has(canonical)) {
         return;
       }
 
-      setTabValue(value);
-      markTabLoaded(value);
+      setTabValue(canonical);
+      markTabLoaded(canonical);
       onTabChange?.(value);
     },
     [allowedTabs, markTabLoaded, onTabChange],

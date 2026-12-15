@@ -81,7 +81,6 @@ export function createTeamRosterStore({
   writeRemote = async (_key, value) => ({ value, meta: {} }),
   updateCachedItem = () => { },
   subscribe = () => () => { },
-  pushAuditLog = null,
   safeParse = (_json, fallback) => fallback,
   normalizeStr = (value) => String(value ?? "").replace(/\s+/g, " ").trim(),
   stripDiacritics = (value) =>
@@ -238,7 +237,7 @@ export function createTeamRosterStore({
    * Lưu Tổ đội: gửi máy chủ, máy chủ xác nhận rồi mới ghi cache bằng roster máy chủ trả về. Máy chủ đồng bộ gán MST
    * trong cùng thao tác; `mstSync` cho biết bao nhiêu dòng gán MST đổi theo. Lỗi thì ném, cache giữ nguyên.
    */
-  async function saveTeamRoster(next, { actor = "system", detail = "" } = {}) {
+  async function saveTeamRoster(next) {
     const normalizedInput =
       Array.isArray(next?.teams) || Array.isArray(next)
         ? next
@@ -254,13 +253,6 @@ export function createTeamRosterStore({
     const roster = Array.isArray(serverValue?.teams) ? sanitizeRoster(serverValue) : sanitized;
     updateCachedItem(teamKey, JSON.stringify(roster));
 
-    if (typeof pushAuditLog === "function") {
-      pushAuditLog({
-        actor,
-        action: "team.save",
-        detail: detail || `Cap nhat ${roster.teams.length} to doi`,
-      });
-    }
 
     return { roster, mstSync: response?.meta?.mstSync ?? null };
   }

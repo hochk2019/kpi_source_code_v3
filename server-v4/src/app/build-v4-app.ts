@@ -39,18 +39,11 @@ import {
   type MachineBlockGuard,
 } from '../modules/admin/access/machineBlockGuard.js';
 import { readClientNetwork } from '../http/clientNetwork.js';
-import { buildBackupRouter } from '../modules/backup/backupRoutes.js';
-import {
-  createBackupAdminRuntime,
-  type BackupAdminRuntime,
-} from '../modules/backup/backupRuntime.js';
 import { buildSharedSyncRouter } from './shared-sync/sharedSyncRoutes.js';
-import { buildDataHealthRouter } from '../modules/data-health/dataHealthRoutes.js';
 import { buildDeclarationsRouter } from '../modules/declarations/declarationsRoutes.js';
 import { createImportLicenseRules } from '../modules/declarations/importLicenseRules.js';
 import { LicenseReconcileService } from '../modules/declarations/licenseReconcileService.js';
 import type { KpiRuleSet } from '../modules/kpi-rules/kpiRuleDefaults.js';
-import { buildDuplicatePolicyRouter } from '../modules/duplicate-policy/duplicatePolicyRoutes.js';
 import {
   buildFilterPresetsRouter,
   type FilterPresetsRuntime,
@@ -111,7 +104,6 @@ export type BuildV4AppOptions = ServerV4ConfigInput & {
     tracker?: ImporterCompatTrafficTracker;
   };
   alerts?: AlertsRuntime;
-  backup?: BackupAdminRuntime;
   systemEvents?: SystemEventWriter;
   // design 7.3 (admin-area-upgrade B3): test co the tiem guard/tracker gia; production tu tao
   // tu pool va chi cai o che do PostgreSQL (SQLite khong cai — xem not-allowed cua B3).
@@ -128,24 +120,6 @@ export type BuildV4AppOptions = ServerV4ConfigInput & {
     backupSchedule?: BackupScheduleHandle;
     // C2 (design 8.5): co bao tri — test tiem co that de bat/tat.
     maintenance?: MaintenanceFlag;
-  };
-  dataHealth?: {
-    readDataHealthSnapshot?: () => Promise<unknown>;
-  };
-  duplicatePolicy?: {
-    readDuplicatePolicySnapshot?: () => Promise<{
-      config: unknown;
-      state: unknown;
-      summary: unknown;
-    }>;
-    updateDuplicatePolicySnapshot?: (input: {
-      actor: string;
-      body: Record<string, unknown>;
-    }) => Promise<{
-      config: unknown;
-      state: unknown;
-      summary: unknown;
-    }>;
   };
   filterPresets?: FilterPresetsRuntime;
   kpiRules?: KpiRulesRuntime;
@@ -224,12 +198,6 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
       }
     : undefined;
   const alertsRuntime = options.alerts ?? createAlertsRuntime();
-  const backupAdmin =
-    options.backup ??
-    createBackupAdminRuntime({
-      authStore: persistence.authStore,
-      dbFile: config.dbFile,
-    });
   const importerCompatGuardMode =
     options.importerCompat?.guardMode ?? config.importerCompatGuardMode;
   const importerCompatTracker =
@@ -243,9 +211,6 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     'admin',
     'kpi-rules',
     'kpi-adjustments',
-    'backup',
-    'data-health',
-    'duplicate-policy',
     'filter-presets',
     'declarations',
     'hq-agencies',
@@ -373,7 +338,6 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     await machineBlockGuard?.dispose();
     await alertsRuntime.dispose?.();
     await persistence.dispose();
-    await backupAdmin.dispose?.();
   };
 
   app.get('/api/v4/health', (_req, res) => {
@@ -469,27 +433,6 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
               }
             : undefined,
         }),
-      );
-      continue;
-    }
-
-    if (domainModule.id === 'backup') {
-      app.use(domainModule.basePath, buildBackupRouter(domainModule, persistence.authStore, backupAdmin));
-      continue;
-    }
-
-    if (domainModule.id === 'data-health') {
-      app.use(
-        domainModule.basePath,
-        buildDataHealthRouter(domainModule, persistence.authStore, options.dataHealth),
-      );
-      continue;
-    }
-
-    if (domainModule.id === 'duplicate-policy') {
-      app.use(
-        domainModule.basePath,
-        buildDuplicatePolicyRouter(domainModule, persistence.authStore, options.duplicatePolicy),
       );
       continue;
     }

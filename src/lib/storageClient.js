@@ -188,7 +188,7 @@ export async function waitForSharedWrites() { return true; }
 export function resetStorageClientForTests() { clearStorageCache(); }
 export const sharedStorageKeys = new Set([
   'decl_rows_v1', 'mst_rows_v2', 'mst_history_v1', 'decl_history_v1',
-  'kpi_rules_v2', 'team_roster_v1', 'audit_logs_v1', 'import_logs_v1',
+  'kpi_rules_v2', 'team_roster_v1', 'import_logs_v1',
   'hq_agencies_v1', 'hq_history_v1', 'kpi_users_v1', 'kpi_adjustments_v1',
   'kpi_adjustment_settings_v1', 'kpi_report_schedule_v1', 'kpi_command_center_pins_v1',
   'ui_layout_config_v1'

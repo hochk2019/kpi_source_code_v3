@@ -44,7 +44,6 @@ export function createMSTAssignmentStore({
   updateCachedItem = () => { },
   refreshSharedKeys = async () => { },
   mstApi = null,
-  pushAuditLog = null,
   normalizeStr = (value) => String(value ?? "").trim(),
   normalizeMST = (value) => String(value ?? "").replace(/\D/g, ""),
   normalizeName = (value) => normalizeStr(value).toLowerCase(),
@@ -264,7 +263,7 @@ export function createMSTAssignmentStore({
    * Lưu bảng gán MST: chỉ gửi các dòng khác với `baseline` (mặc định là dữ liệu đang có trong cache; trang Gán MST
    * truyền dữ liệu lúc tải trang để dòng người khác vừa thêm không bị coi là đã xóa).
    */
-  async function upsertMSTRows(rows, { actor = "system", detail = "", baseline = null, source = "table" } = {}) {
+  async function upsertMSTRows(rows, { detail = "", baseline = null, source = "table" } = {}) {
     const sanitized = Array.isArray(rows) ? rows.map((row) => sanitizeMSTRow(row)).filter(Boolean) : [];
     sanitized.sort(compareMSTRows);
     const baselineRows = Array.isArray(baseline) ? baseline.map((row) => sanitizeMSTRow(row)).filter(Boolean) : getMSTMap();
@@ -275,18 +274,11 @@ export function createMSTAssignmentStore({
 
     const data = await sendChanges(changes, { source, detail });
 
-    if (typeof pushAuditLog === "function") {
-      pushAuditLog({
-        actor,
-        action: "mst.save",
-        detail: detail || `Cập nhật ${sanitized.length} dòng gán MST`,
-      });
-    }
 
     return { ok: true, changed: changes.length, rows: data.rows };
   }
 
-  async function saveMSTRow(rowInput, { originalKey = null, actor = "system", detail = "" } = {}) {
+  async function saveMSTRow(rowInput, { originalKey = null, detail = "" } = {}) {
     const sanitized = sanitizeMSTRow(rowInput);
     if (!sanitized) {
       return { ok: false, reason: "invalid" };
@@ -330,15 +322,6 @@ export function createMSTAssignmentStore({
       throw error;
     }
 
-    if (typeof pushAuditLog === "function") {
-      pushAuditLog({
-        actor,
-        action: "mst.save-row",
-        detail:
-          detail ||
-          (previous ? `Cập nhật gán MST cho ${sanitized.mst}` : `Thêm mới gán MST ${sanitized.mst}`),
-      });
-    }
 
     return {
       ok: true,

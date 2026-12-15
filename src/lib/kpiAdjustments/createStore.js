@@ -20,7 +20,6 @@ const WRITE_FIELDS = [
 // máy chủ trả về, sau khi máy chủ xác nhận; lỗi thì cache giữ nguyên và lỗi được ném lại cho nơi gọi.
 export function createKpiAdjustmentStore({
   getItem = () => null,
-  pushAuditLog = null,
   normalizeStr = (value) => String(value ?? "").trim(),
   normalizeMST = (value) => String(value ?? "").replace(/\D/g, ""),
   roundAdjustmentPoint = (value) => value,
@@ -30,7 +29,6 @@ export function createKpiAdjustmentStore({
 } = {}) {
   const settingsStore = createKpiAdjustmentSettingsStore({
     getItem,
-    pushAuditLog,
     normalizeStr,
     roundAdjustmentPoint,
     saveSettingsRemote,
@@ -154,24 +152,11 @@ export function createKpiAdjustmentStore({
       : await api.create(fields);
     const saved = replaceInCache(record);
 
-    if (typeof pushAuditLog === "function") {
-      pushAuditLog({
-        actor,
-        action: current ? "kpi.adjustment.update" : "kpi.adjustment.create",
-        detail: `${saved.staffName || "Chưa rõ"} - ${saved.month} (${KPI_ADJUSTMENT_CATEGORY_CONFIG[saved.category]?.label || saved.category})`,
-        meta: {
-          id: saved.id,
-          status: saved.status,
-          totalPoints: saved.totalPoints,
-          autoApproved: !current && saved.status === "approved" && !canApprove,
-        },
-      });
-    }
 
     return saved;
   }
 
-  async function updateKpiAdjustmentStatus(id, status, { actor = "system", note = "", permissions = {} } = {}) {
+  async function updateKpiAdjustmentStatus(id, status, { note = "", permissions = {} } = {}) {
     const normalizedStatus = normalizeStr(status).toLowerCase();
     if (!KPI_ADJUSTMENT_STATUS_SET.has(normalizedStatus)) {
       throw new Error("Trạng thái phiếu điểm không hợp lệ");
@@ -193,14 +178,6 @@ export function createKpiAdjustmentStore({
     });
     const saved = replaceInCache(record);
 
-    if (typeof pushAuditLog === "function") {
-      pushAuditLog({
-        actor,
-        action: "kpi.adjustment.status",
-        detail: `${saved.staffName || "Chưa rõ"} - ${saved.month} (${saved.status})`,
-        meta: { id: saved.id, status: saved.status },
-      });
-    }
 
     return saved;
   }
@@ -221,14 +198,6 @@ export function createKpiAdjustmentStore({
     await requireApi().remove(id, { expectedVersion: current.version });
     removeFromCache(id);
 
-    if (typeof pushAuditLog === "function") {
-      pushAuditLog({
-        actor,
-        action: "kpi.adjustment.delete",
-        detail: `${current.staffName || "Chưa rõ"} - ${current.month}`,
-        meta: { id },
-      });
-    }
 
     return true;
   }

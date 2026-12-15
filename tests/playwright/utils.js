@@ -138,7 +138,7 @@ export async function openImportTab(page) {
 
 }
 
-async function openTabWithRoot(page, tabName, tabId) {
+export async function openTabWithRoot(page, tabName, tabId) {
 
   const tab = await revealTab(page, tabName);
   const root = page.locator(`#app-tab-root-${tabId}`);
@@ -154,11 +154,9 @@ async function openTabWithRoot(page, tabName, tabId) {
 
 }
 
-export async function openAccountsTab(page) {
+export async function openAdminTab(page) {
 
-  await openTabWithRoot(page, 'Tài khoản', 'accounts');
-  // Nút submit của form "Tạo tài khoản mới" mang nhãn i18n `common.create` = "Tạo".
-  await page.getByRole('button', { name: 'Tạo', exact: true }).waitFor();
+  await openTabWithRoot(page, 'Quản trị', 'admin');
 
 }
 

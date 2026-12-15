@@ -4,7 +4,7 @@
  *
  * @example
  * import { t } from '@/lib/i18n.js';
- * t('account.createSuccess'); // "Tài khoản đã được tạo thành công"
+ * t('common.success'); // "Thành công"
  */
 
 const translations = {
@@ -33,33 +33,6 @@ const translations = {
     'common.scrollToBottom': 'Cuộn xuống cuối',
 
     // Account Manager
-    'account.title': 'Quản trị Tài khoản Hệ thống',
-    'account.description': 'Quản lý tài khoản đăng nhập cho hệ thống KPI, gán quyền và nhân viên phụ trách theo từng tổ đội.',
-    'account.createNew': 'Tạo tài khoản mới',
-    'account.username': 'Tài khoản',
-    'account.password': 'Mật khẩu',
-    'account.confirmPassword': 'Xác nhận mật khẩu',
-    'account.role': 'Vai trò',
-    'account.permissions': 'Quyền chức năng',
-    'account.staff': 'Nhân viên KPI',
-    'account.createSuccess': 'Tài khoản đã được tạo thành công',
-    'account.createError': 'Không thể tạo tài khoản',
-    'account.deleteConfirm': 'Xác nhận xóa tài khoản',
-    'account.deleteWarning': 'Tài khoản {username} sẽ bị xóa vĩnh viễn.',
-    'account.deleteConfirmText': 'Nhập "{text}" để xác nhận',
-    'account.deleteSuccess': 'Đã xóa tài khoản',
-    'account.deleteError': 'Không thể xóa tài khoản',
-    'account.searchPlaceholder': 'Tìm theo tài khoản, vai trò, tên nhân viên...',
-    'account.searchAriaLabel': 'Tìm tài khoản',
-    'account.total': 'Tổng {count} tài khoản',
-    'account.createDescription': 'Điền thông tin đăng nhập, gắn nhân viên KPI (nếu có) và xác định quyền tương ứng trước khi tạo tài khoản.',
-    'account.createTooltip': 'Tạo tài khoản mới với thông tin và quyền đã chọn',
-    'account.resetTooltip': 'Xóa nội dung biểu mẫu và nhập lại từ đầu',
-    'account.noResults': 'Không tìm thấy tài khoản nào',
-    'account.validation.usernameRequired': 'Vui lòng nhập tên đăng nhập',
-    'account.validation.passwordLength': 'Mật khẩu phải có ít nhất {min} ký tự',
-    'account.validation.passwordMatch': 'Mật khẩu xác nhận không khớp',
-    'account.validation.confirmDelete': 'Tên xác nhận không khớp',
 
     // Permissions
     'permission.title': 'Quản lý quyền',
@@ -347,7 +320,6 @@ const translations = {
     'import.loading.save': 'Đang tải khối lưu và theo dõi...',
     'import.afterImport.note': 'Import xong, toàn bộ workspace đã lưu và bề mặt theo dõi cảnh báo sẽ xuất hiện ở bước này.',
 
-
     // App Shell Frame
     'shell.defaultTabLabel': 'Bảng điều hành KPI',
     'shell.defaultDescription': 'Chọn một module để bắt đầu thao tác.',
@@ -490,34 +462,6 @@ const translations = {
     'export.error.loadFailed': 'Không thể tải lịch sử export.',
     'export.error.loadFailedHttp': 'Không thể tải lịch sử export (HTTP {status}).',
 
-    // AccountManager.tsx — additional keys
-    'account.createSuccessAlert': 'Đã tạo tài khoản mới.',
-    'account.staffUpdateSuccess': 'Đã cập nhật nhân viên gắn với tài khoản.',
-    'account.resetPasswordPrompt': 'Nhập mật khẩu mới cho {username} (>={min} ký tự):',
-    'account.resetPasswordSuccess': 'Đã đặt lại mật khẩu cho {username}.',
-    'account.validation.confirmDeleteText': 'Vui lòng nhập chính xác tên tài khoản để xác nhận xoá.',
-    'account.noTeamData': 'Chưa có dữ liệu tổ đội',
-    'account.linkedWith': 'Đang gắn với {name}',
-    'account.staffNotInList': 'Nhân viên này không còn trong danh sách KPI',
-    'account.noStaffLinked': 'Chưa gắn nhân viên KPI',
-    'account.saving': 'Đang lưu thay đổi…',
-    'account.noPermissionConfig': 'Chưa cấu hình quyền',
-    'account.noPermissionGranted': 'Chưa cấp quyền nào',
-    'account.permissionGrantedCount': '{enabled}/{total} quyền được cấp',
-    'account.permissionList': 'Danh sách quyền',
-    'account.resetPasswordBtn': 'Đặt lại mật khẩu',
-    'account.deleteAccountBtn': 'Xóa tài khoản',
-    'account.emptyTitle': 'Chưa có tài khoản nào.',
-    'account.emptyDescription': 'Sử dụng biểu mẫu phía trên để tạo tài khoản đầu tiên.',
-    'account.noSearchResults': 'Không tìm thấy tài khoản phù hợp với từ khóa hiện tại.',
-    'account.auditNote': 'Mọi thao tác đều được ghi nhận trong màn hình Giám sát.',
-    'account.listTitle': 'Danh sách tài khoản',
-    'account.listCount': '{visible}/{total} hiển thị',
-    'account.listDescription': 'Theo dõi quyền truy cập và trạng thái gắn nhân viên.',
-    'account.listAriaLabel': 'Danh sách tài khoản KPI',
-    'account.listCaption': 'Danh sách {visible} trên {total} tài khoản sau khi lọc.',
-    'account.staffAriaLabel': 'Nhân viên KPI cho {username}',
-
     // Table columns — additional
     'table.column.fullName': 'Họ tên',
 
@@ -527,8 +471,6 @@ const translations = {
     // TeamManager.tsx — additional keys
   },
 };
-
-
 
 let currentLocale = 'vi';
 

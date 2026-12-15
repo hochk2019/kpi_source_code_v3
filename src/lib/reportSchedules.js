@@ -227,7 +227,6 @@ export function createReportScheduleStore({
   getItem = () => null,
   setItem = () => { },
   refreshSharedKeys = () => { },
-  pushAuditLog = null,
 } = {}) {
   function readReportSchedules() {
     const stored = safeParse(getItem(REPORT_SCHEDULE_KEY), []);
@@ -246,7 +245,7 @@ export function createReportScheduleStore({
       return readReportSchedules().map((entry) => normalizeReportScheduleEntry(entry));
     },
 
-    async saveReportSchedule(entry, { actor = "system" } = {}) {
+    async saveReportSchedule(entry) {
       const stored = readReportSchedules();
       const normalizedId = entry && entry.id ? String(entry.id) : "";
       const index = normalizedId ? stored.findIndex((item) => item?.id === normalizedId) : -1;
@@ -261,24 +260,11 @@ export function createReportScheduleStore({
 
       await writeReportSchedules(stored);
 
-      if (typeof pushAuditLog === "function") {
-        pushAuditLog({
-          actor,
-          action: "report.schedule.save",
-          detail: `Cập nhật lịch gửi báo cáo ${normalized.name}`,
-          meta: {
-            scheduleId: normalized.id,
-            frequency: normalized.frequency,
-            formats: normalized.formats,
-            active: normalized.active,
-          },
-        });
-      }
 
       return normalized;
     },
 
-    async deleteReportSchedule(id, { actor = "system" } = {}) {
+    async deleteReportSchedule(id) {
       const stored = readReportSchedules();
       const normalizedId = String(id || "").trim();
       if (!normalizedId) {
@@ -292,14 +278,6 @@ export function createReportScheduleStore({
 
       await writeReportSchedules(next);
 
-      if (typeof pushAuditLog === "function") {
-        pushAuditLog({
-          actor,
-          action: "report.schedule.delete",
-          detail: `Xoá lịch gửi báo cáo ${normalizedId}`,
-          meta: { scheduleId: normalizedId },
-        });
-      }
 
       return true;
     },

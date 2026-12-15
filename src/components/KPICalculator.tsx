@@ -14,14 +14,8 @@ import AppShellFrame from '@/components/appShell/AppShellFrame';
 import useKpiShellState from '@/components/appShell/useKpiShellState.js';
 import { useNavigationState } from '@/hooks/useNavigationState';
 import { emitCommand } from '@/lib/commandBus.js';
-import { SectionSurface } from '@/components/designSystem/shellPrimitives.tsx';
 import RuntimeErrorBoundary from '@/components/errorBoundaries/RuntimeErrorBoundary.jsx';
 import PageSkeleton from '@/components/PageSkeleton';
-import {
-  getDefaultDeviceHint,
-  recordScreenRenderMetric,
-  startWebVitalsCapture,
-} from '@/lib/frontendPerformanceTelemetry.js';
 
 // ─── Route-Level Lazy Loading (all 13 Page_Modules) ────────────────────────
 
@@ -32,15 +26,10 @@ const PAGE_MODULES = {
   TeamManager: React.lazy(() => import('./TeamManager.tsx')),
   MSTAssignment: React.lazy(() => import('./MstHqContainer')),
   KPIAdjustments: React.lazy(() => import('@/components/point-slips/PointSlipsPage.jsx')),
-  AccountManager: React.lazy(() => import('./AccountManager.tsx')),
-  DataHealthDashboard: React.lazy(() => import('./DataHealthDashboard.tsx')),
-  AuditLog: React.lazy(() => import('./AuditLog.tsx')),
   ReportCenter: React.lazy(() => import('@/components/workflows/ReportCenterPanel.jsx')),
   // admin-area-upgrade D1 (design 2.5): mot entry lazy cho trang Quan tri; moi muc la chunk rieng.
   AdminPage: React.lazy(() => import('./admin/AdminPage.tsx')),
 } as const;
-
-const ExportAuditReport = React.lazy(() => import('./ExportAuditReport'));
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -110,13 +99,9 @@ const KPICalculator = ({
     canMstEdit,
     canRulesEdit,
     canTeamsEdit,
-    canManageAccounts,
     canExportReports,
     canManageSync,
     canManageAlerts,
-    canViewAudit,
-    canManageDataHealth,
-    canViewDataHealth,
   } = useKpiPermissions(auth);
 
   const {
@@ -146,63 +131,7 @@ const KPICalculator = ({
 
   }, []);
 
-  useEffect(() => {
-    if (!tabValue) {
-      return undefined;
-    }
 
-    const now = () =>
-      typeof performance !== 'undefined' && typeof performance.now === 'function'
-        ? performance.now()
-        : Date.now();
-
-    const startAt = now();
-    let firstFrameId: number | null = null;
-    let secondFrameId: number | null = null;
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-
-    const flushMetric = () => {
-      const durationMs = Math.max(0, now() - startAt);
-      recordScreenRenderMetric({
-        screen: tabValue,
-        durationMs,
-        slowThresholdMs: 800,
-        source: 'tab_panel_render',
-        deviceHint: getDefaultDeviceHint(),
-      });
-    };
-
-    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-      firstFrameId = window.requestAnimationFrame(() => {
-        secondFrameId = window.requestAnimationFrame(() => {
-          flushMetric();
-        });
-      });
-    } else {
-      timeoutId = setTimeout(flushMetric, 0);
-    }
-
-    return () => {
-      if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
-        if (firstFrameId != null) {
-          window.cancelAnimationFrame(firstFrameId);
-        }
-        if (secondFrameId != null) {
-          window.cancelAnimationFrame(secondFrameId);
-        }
-      }
-      if (timeoutId != null) {
-        clearTimeout(timeoutId);
-      }
-    };
-  }, [tabValue]);
-
-  useEffect(() => {
-    const stopWebVitalsCapture = startWebVitalsCapture({ source: 'kpi_calculator' });
-    return () => {
-      stopWebVitalsCapture?.();
-    };
-  }, []);
 
 
 
@@ -317,7 +246,6 @@ const KPICalculator = ({
 
               <PAGE_MODULES.ReportCenter
                 canExport={canExportReports}
-                canViewAudit={canViewAudit}
                 currentUser={effectiveAuth}
                 onNavigate={requestTabNavigation}
               />
@@ -329,99 +257,11 @@ const KPICalculator = ({
 
 
 
-        {canViewDataHealth && (
-
-          <TabsContent value="health" className="ds-panel">
-
-            {loadedTabs.has('health') ? (
-              <TabPanel
-                panelClassName="ds-panel__inner space-y-4"
-                panelRootId={getAppTabRootId('health')}
-                tabLabel="Sức khoẻ dữ liệu"
-              >
-
-                <SectionSurface id="app-workflow-health-sync" tabIndex={-1}>
-                  <p className="text-sm text-ds-text-secondary">Kiểm tra đồng bộ, cảnh báo dữ liệu và backlog trước khi chuyển sang module xử lý tương ứng.</p>
-                  <PAGE_MODULES.DataHealthDashboard currentUser={effectiveAuth} canManage={canManageDataHealth} />
-                </SectionSurface>
-
-              </TabPanel>
-            ) : null}
-
-          </TabsContent>
-
-        )}
 
 
 
-        {canManageAccounts && (
-
-          <TabsContent value="accounts" className="ds-panel">
-
-            {loadedTabs.has('accounts') ? (
-              <TabPanel panelRootId={getAppTabRootId('accounts')} tabLabel="Tài khoản">
-
-                <PAGE_MODULES.AccountManager currentUser={effectiveAuth} />
-
-              </TabPanel>
-            ) : null}
-
-          </TabsContent>
-
-        )}
 
 
-
-        {canViewAudit && (
-
-          <TabsContent value="audit" className="ds-panel">
-
-            {loadedTabs.has('audit') ? (
-              // Một cột: chia 5fr/3fr làm ExportAuditReport còn ~340px ở 1440, thẻ thống kê bị cắt chữ (cng-ebm).
-              <TabPanel
-                panelClassName="ds-panel__inner grid gap-6"
-                panelRootId={getAppTabRootId('audit')}
-                tabLabel="Nhật ký hệ thống"
-              >
-
-                <div className="space-y-6">
-
-                  <PAGE_MODULES.AuditLog currentUser={effectiveAuth} />
-
-                </div>
-
-                <div className="space-y-6">
-
-                  {/* @ts-expect-error ExportAuditReport is .jsx without TS types */}
-                  <ExportAuditReport currentUser={effectiveAuth} embedded />
-
-                </div>
-
-              </TabPanel>
-            ) : null}
-
-          </TabsContent>
-
-        )}
-
-
-
-        {canViewAudit && (
-
-          <TabsContent value="export-audit" className="ds-panel">
-
-            {loadedTabs.has('export-audit') ? (
-              <TabPanel panelRootId={getAppTabRootId('export-audit')} tabLabel="Xuất nhật ký">
-
-                {/* @ts-expect-error ExportAuditReport is .jsx without TS types */}
-                <ExportAuditReport currentUser={effectiveAuth} />
-
-              </TabPanel>
-            ) : null}
-
-          </TabsContent>
-
-        )}
 
         {(adminViews.length > 0 || !authResolved) && (
           <TabsContent value="admin" className="ds-panel">

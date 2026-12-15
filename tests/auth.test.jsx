@@ -227,9 +227,7 @@ describe('KPICalculator permission rendering', () => {
 
 
 
-    expect(screen.getByRole('tab', { name: /Tài khoản/i })).toBeInTheDocument();
-
-    expect(screen.getByRole('tab', { name: /Nhật ký/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Quản trị/i })).toBeInTheDocument();
 
   });
 

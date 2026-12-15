@@ -34,7 +34,6 @@ export function createHQAgencyStore({
   updateCachedItem = () => { },
   getDeclarationKey = (row) => String(row?.key ?? ""),
   declKey = "decl_rows_v1",
-  pushAuditLog = null,
   normalizeStr = (value) => String(value ?? "").trim(),
   normalizeMST = (value) => String(value ?? "").replace(/\D/g, ""),
   safeParse = (_json, fallback) => fallback,
@@ -247,7 +246,7 @@ export function createHQAgencyStore({
     return patches.length;
   }
 
-  async function upsertHQAgencies(rows, { actor = "system", detail = "" } = {}) {
+  async function upsertHQAgencies(rows, { actor = "system" } = {}) {
     const previousRows = getHQAgencies();
     const sanitized = Array.isArray(rows) ? rows.map(sanitizeAgencyRow).filter(Boolean) : [];
     const dedup = new Map();
@@ -297,13 +296,6 @@ export function createHQAgencyStore({
     }
     updateCachedItem(hqKey, JSON.stringify(finalRows));
 
-    if (typeof pushAuditLog === "function") {
-      pushAuditLog({
-        actor,
-        action: "hq.save",
-        detail: detail || `Cập nhật ${finalRows.length} cấu hình đại lý HQ`,
-      });
-    }
 
     const finalByMst = new Map(finalRows.map((row) => [row.mst, row]));
 

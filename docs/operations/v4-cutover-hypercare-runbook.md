@@ -46,7 +46,7 @@ All checks below must be PASS before cutover starts.
 
 ### Data safety + rollback readiness
 
-- [ ] run `pnpm run backup:run` and archive backup artifact reference
+- [ ] archive a backup of the current production data (manual copy of the SQLite database file; on PostgreSQL mode use Quản trị → Sao lưu) and record the artifact reference
 - [ ] verify monolith `/api/*` fallback route can be re-enabled quickly
 - [ ] verify rollback communication channel and on-call roster are active
 

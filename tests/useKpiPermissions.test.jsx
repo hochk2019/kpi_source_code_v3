@@ -12,7 +12,6 @@ describe('useKpiPermissions', () => {
     });
     expect(result.current.canImportEdit).toBe(false);
     expect(result.current.canExportReports).toBe(true); // !== false default
-    expect(result.current.canManageAccounts).toBe(false);
   });
 
   it('maps permission flags from auth', () => {
@@ -32,9 +31,7 @@ describe('useKpiPermissions', () => {
     expect(result.current.canImportEdit).toBe(true);
     expect(result.current.canMstEdit).toBe(true);
     expect(result.current.canRulesEdit).toBe(true);
-    expect(result.current.canManageAccounts).toBe(true);
     expect(result.current.canExportReports).toBe(false);
-    expect(result.current.canViewAudit).toBe(true); // accountManage cascade
   });
 
   it('treats missing permissions as empty object without crashing', () => {
@@ -45,25 +42,7 @@ describe('useKpiPermissions', () => {
     expect(result.current.canExportReports).toBe(true);
   });
 
-  it('cascades accountManage to canViewAudit', () => {
-    const auth = {
-      role: 'admin',
-      permissions: { accountManage: true },
-    };
-    const { result } = renderHook(() => useKpiPermissions(auth));
 
-    expect(result.current.canViewAudit).toBe(true);
-  });
-
-  it('cascades dataHealthManage to canViewDataHealth', () => {
-    const auth = {
-      permissions: { dataHealthManage: true },
-    };
-    const { result } = renderHook(() => useKpiPermissions(auth));
-
-    expect(result.current.canViewDataHealth).toBe(true);
-    expect(result.current.canManageDataHealth).toBe(true);
-  });
 
   it('returns stable reference when auth does not change (CQ-002)', () => {
     const auth = { username: 'alice', role: 'admin', permissions: { importEdit: true } };

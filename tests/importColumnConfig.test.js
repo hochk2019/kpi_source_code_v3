@@ -18,7 +18,6 @@ const serverLayout = ({ hidden, widths }) => ({ importData: { columns: { hidden,
 function createImportConfigHarness(initialLayout = {}, { remote } = {}) {
   let layoutState = initialLayout;
   const subscribers = new Set();
-  const pushAuditLog = vi.fn();
 
   const readUILayoutConfig = () => ({ ...layoutState });
   const saveImportColumnsRemote = remote ?? vi.fn(async (payload) => ({
@@ -38,7 +37,6 @@ function createImportConfigHarness(initialLayout = {}, { remote } = {}) {
     saveImportColumnsRemote,
     updateCachedLayout,
     subscribeKey,
-    pushAuditLog,
     uiLayoutKey: 'ui_layout_config_v1',
   };
 
@@ -50,7 +48,6 @@ function createImportConfigHarness(initialLayout = {}, { remote } = {}) {
       }
     },
     options,
-    pushAuditLog,
     saveImportColumnsRemote,
     store: createImportColumnConfigStore(options),
     subscribeKey,
@@ -102,7 +99,7 @@ describe('importColumnConfig', () => {
   });
 
   it('normalizes hidden columns and widths before sending them to the server', async () => {
-    const { getLayoutState, pushAuditLog, saveImportColumnsRemote, store } = createImportConfigHarness();
+    const { getLayoutState, saveImportColumnsRemote, store } = createImportConfigHarness();
 
     const result = await store.saveImportColumnConfig(
       {
@@ -130,11 +127,6 @@ describe('importColumnConfig', () => {
     );
     expect(result.widths).toEqual({ date: 151, declaration: 80 });
     expect(getLayoutState().importData.columns.hidden.slice().sort()).toEqual(result.hidden.slice().sort());
-    expect(pushAuditLog).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'import.columns.update',
-      }),
-    );
   });
 
   it('updates the cache with the layout returned by the server', async () => {
@@ -154,7 +146,7 @@ describe('importColumnConfig', () => {
     const remote = vi.fn(async () => {
       throw new V4WriteError(500, 'internal_error', 'Máy chủ gặp lỗi khi lưu. Vui lòng thử lại sau.');
     });
-    const { pushAuditLog, store, updateCachedLayout } = createImportConfigHarness(initial, { remote });
+    const { store, updateCachedLayout } = createImportConfigHarness(initial, { remote });
     const before = store.getImportColumnConfig();
 
     await expect(store.saveImportColumnConfig({ hidden: ['agency'] }, { actor: 'admin' })).rejects.toMatchObject({
@@ -162,7 +154,6 @@ describe('importColumnConfig', () => {
       message: 'Máy chủ gặp lỗi khi lưu. Vui lòng thử lại sau.',
     });
     expect(updateCachedLayout).not.toHaveBeenCalled();
-    expect(pushAuditLog).not.toHaveBeenCalled();
     expect(store.getImportColumnConfig()).toEqual(before);
   });
 

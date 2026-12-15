@@ -81,10 +81,6 @@ vi.mock("@/components/reporting/ReportViewerExportMenu", () => ({
   ),
 }));
 
-vi.mock("@/components/ExportAuditReport", () => ({
-  default: () => <div data-testid="export-audit-report" />,
-}));
-
 const mockRefreshDeclRows = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 
 vi.mock("@/lib/storeRuntime.js", async (importOriginal) => {

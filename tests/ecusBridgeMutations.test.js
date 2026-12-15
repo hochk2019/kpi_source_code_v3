@@ -10,7 +10,6 @@ function createMutations(overrides = {}) {
     ],
     writes: [],
     savedConfig: [],
-    auditLogs: [],
     importLogs: [],
     notifications: [],
   };
@@ -58,7 +57,6 @@ function createMutations(overrides = {}) {
       return rows;
     }),
     ensureMSTEntriesForDeclRows: vi.fn(() => ({ total: 1 })),
-    pushAuditLog: vi.fn((entry) => state.auditLogs.push(entry)),
     evaluateDeclarationAlerts: vi.fn(() => ({ duplicates: 0 })),
     pushImportLog: vi.fn((entry) => state.importLogs.push(entry)),
     saveEcusConfig: vi.fn((patch) => {

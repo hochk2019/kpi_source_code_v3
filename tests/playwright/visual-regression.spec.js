@@ -1,12 +1,12 @@
 import { test, expect } from './fixtures.js';
-import { loginAsAdmin, openImportTab, openReportsTab, openTeamsTab, openAccountsTab } from './utils.js';
+import { loginAsAdmin, openImportTab, openReportsTab, openTeamsTab, openAdminTab } from './utils.js';
 
 const PAGES = [
   { name: 'dashboard', setup: null },
   { name: 'import', setup: (page) => openImportTab(page) },
   { name: 'teams', setup: (page) => openTeamsTab(page) },
   { name: 'reports', setup: (page) => openReportsTab(page) },
-  { name: 'accounts', setup: (page) => openAccountsTab(page) },
+  { name: 'admin', setup: (page) => openAdminTab(page) },
 ];
 
 test.describe('Visual regression', () => {

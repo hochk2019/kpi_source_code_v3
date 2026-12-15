@@ -46,14 +46,6 @@ import {
 
   MST_KEY,
 
-  AUDIT_KEY,
-
-  pushAuditLog,
-
-  getAuditLogs,
-
-  clearAuditLogs,
-
   DECL_DELETED_LOG_KEY,
 
   DECL_DELETED_LOG_LIMIT,
@@ -428,60 +420,6 @@ describe('report schedules', () => {
 });
 
 
-
-describe('audit log facade', () => {
-
-  it('persists pushed entries and clear operation through the store facade', async () => {
-
-    pushAuditLog({
-
-      actor: 'tester',
-
-      action: 'team.save',
-
-      detail: 'Lưu tổ đội',
-
-      note: '  ghi chu  ',
-
-    });
-
-    await new Promise((r) => setTimeout(r, 0));
-
-    const pushed = getAuditLogs(1)[0];
-
-    expect(pushed).toMatchObject({
-
-      actor: 'tester',
-
-      action: 'team.save',
-
-      category: 'team',
-
-      detail: 'Lưu tổ đội',
-
-      note: 'ghi chu',
-
-    });
-
-
-
-    const cleared = clearAuditLogs({
-
-      actor: 'admin',
-
-      note: '  Xóa nhật ký thủ công  ',
-
-    });
-
-    await new Promise((r) => setTimeout(r, 0));
-
-    expect(getAuditLogs()).toEqual([cleared]);
-
-    expect(sharedGetItem(AUDIT_KEY)).toContain('audit.clear');
-
-  });
-
-});
 
 describe('rules persistence facade', () => {
 
@@ -2055,7 +1993,6 @@ describe('softDeleteDeclRows / hardDeleteDeclRows (W3/W4 qua POST /imports/delet
 
   beforeEach(async () => {
     clearStorageCache();
-    await sharedSetItem(AUDIT_KEY, JSON.stringify([]));
     await sharedSetItem(IMPORT_LOG_KEY, JSON.stringify([]));
   });
 
@@ -2063,7 +2000,7 @@ describe('softDeleteDeclRows / hardDeleteDeclRows (W3/W4 qua POST /imports/delet
     fetchSpy.mockImplementation(defaultFetchImpl);
   });
 
-  it('xóa vĩnh viễn: một POST mode hard, ghi audit, không ghi decl_rows_v1/import log', async () => {
+  it('xóa vĩnh viễn: một POST mode hard, không ghi decl_rows_v1/import log', async () => {
     mockDeleteEndpoint(() => 'done');
     const result = await hardDeleteDeclRows(['00000001001_01'], { actor: 'tester' });
 
@@ -2074,9 +2011,6 @@ describe('softDeleteDeclRows / hardDeleteDeclRows (W3/W4 qua POST /imports/delet
     expect(JSON.parse(deleteCalls()[0][1].body)).toEqual({ keys: ['00000001001_01'], mode: 'hard' });
     expect(fetchSpy.mock.calls.some(([url, o]) => /storage\/(decl_rows_v1|import_logs_v1)/.test(String(url)) && String(o?.method).toUpperCase() === 'PUT')).toBe(false);
 
-    const auditLogs = JSON.parse(sharedGetItem(AUDIT_KEY));
-    expect(auditLogs[0]).toMatchObject({ action: 'decl.delete.hard', actor: 'tester' });
-    expect(auditLogs[0].meta).toMatchObject({ count: 1, keys: ['00000001001_01'] });
     expect(JSON.parse(sharedGetItem(IMPORT_LOG_KEY))).toHaveLength(0);
   });
 
@@ -2089,14 +2023,13 @@ describe('softDeleteDeclRows / hardDeleteDeclRows (W3/W4 qua POST /imports/delet
     expect(getDeletedDeclLog()).toHaveLength(0);
   });
 
-  it('không có key done → không ghi audit', async () => {
+  it('không có key done → outcome missing, không ghi gì thêm', async () => {
     mockDeleteEndpoint(() => 'not_found');
     const result = await hardDeleteDeclRows(['00000009999_00'], { actor: 'tester' });
 
     expect(result.removed).toBe(0);
     expect(result.missing).toBe(1);
     expect(result.keys).toHaveLength(0);
-    expect(JSON.parse(sharedGetItem(AUDIT_KEY))).toHaveLength(0);
   });
 
   it('lỗi 403 từ server được ném tiếp kèm status/code', async () => {
@@ -2108,7 +2041,6 @@ describe('softDeleteDeclRows / hardDeleteDeclRows (W3/W4 qua POST /imports/delet
       }),
     );
     await expect(hardDeleteDeclRows(['X_1'], { actor: 'tester' })).rejects.toMatchObject({ status: 403, code: 'forbidden' });
-    expect(JSON.parse(sharedGetItem(AUDIT_KEY))).toHaveLength(0);
   });
 });
 

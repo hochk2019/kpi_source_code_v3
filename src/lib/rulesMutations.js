@@ -1,7 +1,7 @@
 // Lệnh ghi bộ quy tắc KPI. Mọi lệnh gọi API v4 (`/api/v4/kpi-rules`), chờ máy chủ xác nhận, rồi mới
 // cập nhật cache bằng đúng tập quy tắc máy chủ trả về. Lỗi thì ném lại (câu tiếng Việt của máy chủ) và
 // cache giữ nguyên. Lịch sử phiên bản do máy chủ ghi. `rules.js` re-export các hàm này.
-import { RULES_KEY, pushAuditLog } from './store.js';
+import { RULES_KEY } from './store.js';
 import { updateCachedItem } from './storageClient.js';
 import { createRulesApi } from './rulesApi.js';
 import { loadRuleCollection, normalizeCollection, normalizeRule } from './rules.js';
@@ -44,7 +44,7 @@ function applyServerCollection(data) {
   return normalized;
 }
 
-async function writeRuleSet(normalizedRule, { actor, setAsDefault, action = 'save', checkVersion = true, restoredFromVersion, detail, returnResult = false, effectiveFrom }) {
+async function writeRuleSet(normalizedRule, { setAsDefault, action = 'save', checkVersion = true, restoredFromVersion, returnResult = false, effectiveFrom }) {
   const stored = loadRuleCollection().sets.find((entry) => entry.id === normalizedRule.id);
   const ruleSet = toWireRuleSet(normalizedRule);
   const data = stored
@@ -61,12 +61,6 @@ async function writeRuleSet(normalizedRule, { actor, setAsDefault, action = 'sav
   const collection = applyServerCollection(data);
   const saved = collection.sets.find((entry) => entry.id === (data?.ruleSet?.id || ruleSet.id)) || normalizeRule(data?.ruleSet || ruleSet);
 
-  pushAuditLog({
-    actor,
-    action: 'rules.save',
-    detail: detail || `Lưu bộ quy tắc ${saved.name}`,
-    meta: { ruleId: saved.id, version: saved.version },
-  });
   // spec unknown-type-codes: báo cho useUnknownTypeCodes tải lại — mã vừa được thêm vào nhóm
   // phải biến mất khỏi cảnh báo ngay, không chờ nhịp 60 s. Guard window: test node không có DOM.
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
@@ -119,19 +113,12 @@ export async function restoreRuleVersion(snapshotInput, opts = {}) {
     checkVersion: false,
     restoredFromVersion: normalizedSnapshot.version || 0,
     effectiveFrom: opts.effectiveFrom,
-    detail: opts.detail || `Khôi phục phiên bản ${normalizedSnapshot.version || ''} của ${normalizedSnapshot.name}`,
   });
 
-  pushAuditLog({
-    actor,
-    action: 'rules.rollback',
-    detail: `Khôi phục bộ quy tắc ${restored.name} về phiên bản ${restored.version}`,
-    meta: { ruleId: restored.id, restoredFromVersion: normalizedSnapshot.version || 0, version: restored.version },
-  });
   return restored;
 }
 
-export async function setDefaultRule(ruleId, { actor = 'system', effectiveFrom } = {}) {
+export async function setDefaultRule(ruleId, { effectiveFrom } = {}) {
   const collection = loadRuleCollection();
   const normalizedId = normText(ruleId);
   if (!normalizedId || collection.activeId === normalizedId || !collection.sets.some((rule) => rule.id === normalizedId)) {
@@ -139,17 +126,10 @@ export async function setDefaultRule(ruleId, { actor = 'system', effectiveFrom }
   }
 
   const persisted = applyServerCollection(await rulesApi.activateRuleSet(normalizedId, { effectiveFrom: effectiveFrom || undefined }));
-  const activeRule = persisted.sets.find((rule) => rule.id === persisted.activeId) || null;
-  pushAuditLog({
-    actor,
-    action: 'rules.set_default',
-    detail: activeRule ? `Đặt "${activeRule.name}" làm mặc định` : 'Đặt bộ quy tắc mặc định',
-    meta: { ruleId: normalizedId },
-  });
   return clone(persisted);
 }
 
-export async function deleteRule(ruleId, { actor = 'system' } = {}) {
+export async function deleteRule(ruleId) {
   const collection = loadRuleCollection();
   const normalizedId = normText(ruleId);
   if (!normalizedId) {
@@ -164,17 +144,11 @@ export async function deleteRule(ruleId, { actor = 'system' } = {}) {
   }
 
   const persisted = applyServerCollection(await rulesApi.deleteRuleSet(normalizedId, { expectedVersion: removed.version }));
-  pushAuditLog({
-    actor,
-    action: 'rules.delete',
-    detail: `Xóa bộ quy tắc ${removed.name}`,
-    meta: { ruleId: normalizedId },
-  });
   return clone(persisted);
 }
 
 /** Khôi phục toàn bộ từ file sao lưu: thay tập quy tắc trên máy chủ bằng tập trong file. */
-export async function restoreRuleCollection(collectionInput, { actor = 'system', effectiveFrom } = {}) {
+export async function restoreRuleCollection(collectionInput, { effectiveFrom } = {}) {
   const normalized = normalizeCollection(collectionInput);
   const persisted = applyServerCollection(
     await rulesApi.restoreRuleCollection(
@@ -186,12 +160,5 @@ export async function restoreRuleCollection(collectionInput, { actor = 'system',
       { effectiveFrom: effectiveFrom || undefined },
     ),
   );
-  const activeRule = persisted.sets.find((entry) => entry.id === persisted.activeId);
-  pushAuditLog({
-    actor,
-    action: 'rules.restore_collection',
-    detail: `Khôi phục ${persisted.sets.length} bộ quy tắc`,
-    meta: { activeId: persisted.activeId, activeName: activeRule?.name || '' },
-  });
   return clone(persisted);
 }

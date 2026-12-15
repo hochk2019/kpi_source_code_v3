@@ -11,20 +11,9 @@ import {
   createRuntimeAdminContext,
   ensureSqliteBaseline,
   loadServerV4RuntimeModule,
-  resolveDefaultBackupDirectory,
 } from '../scripts/runtime-v4-admin.mjs';
 
 describe('runtime-v4 admin helpers', () => {
-  it('resolveDefaultBackupDirectory dung vi tri theo db file', () => {
-    expect(resolveDefaultBackupDirectory('/workspace/server/data/storage.sqlite')).toBe(
-      path.resolve('/workspace/server/data/backups'),
-    );
-  });
-
-  it('resolveDefaultBackupDirectory fallback ve cwd khi db memory', () => {
-    expect(resolveDefaultBackupDirectory(':memory:')).toBe(path.resolve(process.cwd(), 'data', 'backups'));
-  });
-
   it('ensureSqliteBaseline goi listAccounts neu authStore co san', async () => {
     const listAccounts = vi.fn(async () => []);
     await ensureSqliteBaseline({ persistence: { authStore: { listAccounts } } });
@@ -45,18 +34,13 @@ describe('runtime-v4 admin helpers', () => {
     );
   });
 
-  it('createRuntimeAdminContext wire dung persistence + backup runtime', async () => {
+  it('createRuntimeAdminContext wire dung persistence', async () => {
     const persistenceDispose = vi.fn(async () => {});
-    const backupDispose = vi.fn(async () => {});
     const authStore = {};
     const runtimeModule = {
       createRuntimePersistence: vi.fn(() => ({
         authStore,
         dispose: persistenceDispose,
-      })),
-      createBackupAdminRuntime: vi.fn(() => ({
-        domain: { performDatabaseBackup: vi.fn() },
-        dispose: backupDispose,
       })),
     };
     const dbFile = path.join(os.tmpdir(), 'kpi-runtime-admin.sqlite');
@@ -76,15 +60,8 @@ describe('runtime-v4 admin helpers', () => {
         dbFile,
       }),
     );
-    expect(runtimeModule.createBackupAdminRuntime).toHaveBeenCalledWith(
-      expect.objectContaining({
-        authStore,
-        dbFile,
-      }),
-    );
 
     await context.dispose();
-    expect(backupDispose).toHaveBeenCalledTimes(1);
     expect(persistenceDispose).toHaveBeenCalledTimes(1);
   });
 

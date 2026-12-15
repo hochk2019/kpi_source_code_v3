@@ -9,7 +9,6 @@ import { createMstAssignmentsFakeServer } from './helpers/mstAssignmentsFakeServ
 
 function createHarness(initialRows = []) {
   const storage = new Map();
-  const auditLogs = [];
 
   const normalizeStr = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
   const normalizeName = (value) => normalizeStr(value).toLowerCase();
@@ -57,15 +56,10 @@ function createHarness(initialRows = []) {
   const refreshSharedKeys = vi.fn(async (keys) => {
     for (const key of keys) storage.set(key, JSON.stringify(key === 'mst_history_v1' ? server.state.history : server.state.rows));
   });
-  const pushAuditLog = (entry) => {
-    auditLogs.unshift(entry);
-  };
   const mstApi = server.createApi();
   vi.spyOn(mstApi, 'saveMstChanges');
 
-  return {
-    auditLogs,
-    getItem,
+  return { getItem,
     mstApi,
     refreshSharedKeys,
     server,
@@ -76,7 +70,6 @@ function createHarness(initialRows = []) {
       updateCachedItem,
       refreshSharedKeys,
       mstApi,
-      pushAuditLog,
       normalizeStr,
       normalizeMST,
       normalizeName,
@@ -130,7 +123,7 @@ describe('createMSTAssignmentStore', () => {
   });
 
   it('upsertMSTRows thành công: gửi đúng dòng đổi, cache = danh sách máy chủ trả về, tải lại lịch sử', async () => {
-    const { store, mstApi, server, storage, refreshSharedKeys, auditLogs } = createHarness([row(), row({ mst: '0107654321', company: 'Khác' })]);
+    const { store, mstApi, server, storage, refreshSharedKeys} = createHarness([row(), row({ mst: '0107654321', company: 'Khác' })]);
     const next = [row({ person_import: 'Nguyễn Văn A' }), row({ mst: '0107654321', company: 'Khác' })];
 
     const result = await store.upsertMSTRows(next, { actor: 'tester', source: 'import', detail: 'Nhập Excel' });
@@ -144,18 +137,16 @@ describe('createMSTAssignmentStore', () => {
     expect(JSON.parse(storage.get('mst_rows_v2'))).toEqual(server.state.rows);
     expect(refreshSharedKeys).toHaveBeenCalledWith(['mst_history_v1']);
     expect(store.getMSTHistoryFor('0101234567', 10).some((entry) => entry.field === 'person_import' && entry.to === 'Nguyễn Văn A')).toBe(true);
-    expect(auditLogs[0]).toMatchObject({ action: 'mst.save', actor: 'tester' });
   });
 
   it('upsertMSTRows máy chủ lỗi: ném câu của máy chủ, cache không đổi, không ghi nhật ký', async () => {
-    const { store, server, storage, updateCachedItem, auditLogs } = createHarness([row()]);
+    const { store, server, storage, updateCachedItem} = createHarness([row()]);
     const before = storage.get('mst_rows_v2');
     server.state.failWith = { status: 403, code: 'forbidden', message: 'Bạn không có quyền cập nhật gán MST.' };
 
     await expect(store.upsertMSTRows([row({ person_import: 'Bảo' })], { actor: 'nv' })).rejects.toThrow('Bạn không có quyền cập nhật gán MST.');
     expect(storage.get('mst_rows_v2')).toBe(before);
     expect(updateCachedItem).not.toHaveBeenCalled();
-    expect(auditLogs).toEqual([]);
   });
 
   it('upsertMSTRows với baseline lúc tải trang: dòng người khác vừa thêm không bị xóa', async () => {

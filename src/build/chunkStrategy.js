@@ -129,9 +129,6 @@ const PAGE_MODULE_MARKERS = [
   'TeamManager',
   'MstHqContainer',
   'PointSlipsPage',
-  'AccountManager',
-  'DataHealthDashboard',
-  'AuditLog',
   'ReportCenterPanel',
 ];
 

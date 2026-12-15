@@ -1,20 +1,14 @@
 import {
   BarChart3,
-  Building2,
-  ClipboardList,
   Command as CommandIcon,
-  FileSpreadsheet,
   Filter,
   HelpCircle,
   History,
-  Layers3,
-  ListChecks,
   LogIn,
   LogOut,
   MoonStar,
   MonitorSmartphone,
   Settings2,
-  Sparkles,
   Sun,
   Users,
 } from 'lucide-react';
@@ -32,22 +26,6 @@ export const COMMAND_CENTER_GROUP_TITLES = Object.freeze({
   display: 'Giao diện & cá nhân hóa',
   account: 'Tài khoản',
   automation: 'Tự động hoá & tiện ích',
-});
-
-const NAVIGATION_ICONS = Object.freeze({
-  dashboard: BarChart3,
-  mst: Users,
-  hq: Building2,
-  import: FileSpreadsheet,
-  teams: Users,
-  rules: Settings2,
-  adjustments: Layers3,
-  reports: BarChart3,
-  health: ListChecks,
-  ai: Sparkles,
-  accounts: Settings2,
-  audit: ClipboardList,
-  'export-audit': History,
 });
 
 function buildReportShortcutCommands(currentUser) {
@@ -90,7 +68,7 @@ function buildReportShortcutCommands(currentUser) {
 
 function buildAccountSearchCommands(currentUser) {
   const access = getAppShellAccess(currentUser);
-  if (!access.canManageAccounts) {
+  if (!access.adminViews.includes('accounts')) {
     return [];
   }
 
@@ -147,7 +125,7 @@ export function buildCommandCenterCommands({
       group: 'navigation',
       label: tab.commandLabel || `Đi tới tab ${tab.label}`,
       description: tab.commandDescription || tab.tooltip,
-      icon: NAVIGATION_ICONS[tab.id] || CommandIcon,
+      icon: tab.icon || CommandIcon,
       keywords: tab.commandKeywords || [],
       run: () => emitCommand('navigate:tab', { tab: tab.id }),
     })),
@@ -168,7 +146,7 @@ export function buildCommandCenterCommands({
       icon: History,
       keywords: ['dong bo', 'ecus', 'nhat ky'],
       run: () => emitCommand('navigate:tab', { tab: 'health', focus: 'sync' }),
-      hidden: !access.canViewDataHealth,
+      hidden: !access.adminViews.includes('status'),
     },
     ...buildReportShortcutCommands(currentUser),
     ...buildAccountSearchCommands(currentUser),

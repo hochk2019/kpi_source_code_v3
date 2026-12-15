@@ -4,7 +4,6 @@ import { createHQAgencyStore, formatHqSaveStepError, HqSaveStepError } from '@/l
 
 function createHarness() {
   const storage = new Map();
-  const auditLogs = [];
   const mstRows = [];
   let declRows = [];
   const mstSyncCalls = [];
@@ -62,7 +61,6 @@ function createHarness() {
   return {
     apiCalls,
     fail,
-    auditLogs,
     getDeclRows,
     getItem,
     mstRows,
@@ -79,7 +77,6 @@ function createHarness() {
       patchDeclRows,
       updateCachedItem,
       getDeclarationKey: (row) => row?.so_tk ?? '',
-      pushAuditLog: (entry) => auditLogs.unshift(entry),
       normalizeStr,
       normalizeMST,
       safeParse,
@@ -126,7 +123,6 @@ describe('createHQAgencyStore (ghi qua /api/v4/hq-agencies)', () => {
       },
     ]);
     expect(harness.setItemCalls).toHaveLength(0);
-    expect(harness.auditLogs[0]).toMatchObject({ actor: 'tester', action: 'hq.save' });
   });
 
   it('không gọi API cho binding không đổi', async () => {

@@ -44,11 +44,6 @@ export type FilterPresetsRuntime = {
     presetId: string,
     options?: { actor?: string },
   ) => Promise<FilterPresetResult> | FilterPresetResult;
-  pushAuditLog?: (entry: {
-    actor: string;
-    action: string;
-    detail: string;
-  }) => void;
 };
 
 export function buildFilterPresetsRouter(
@@ -109,13 +104,6 @@ export function buildFilterPresetsRouter(
 
     try {
       const payload = await writer(account.username, req.body || {}, { actor: account.username });
-      const presetName = payload?.preset?.name || 'preset';
-      const presetScope = payload?.preset?.scope || FILTER_PRESET_SCOPE_DEFAULT;
-      runtime?.pushAuditLog?.({
-        actor: account.username,
-        action: 'filter.preset.create',
-        detail: `Tạo bộ lọc "${presetName}" (scope ${presetScope})`,
-      });
       res.status(201).json({ ok: true, preset: payload?.preset, updatedAt: payload?.updatedAt ?? null });
     } catch (error) {
       const errorCode = getErrorCode(error);
@@ -151,12 +139,6 @@ export function buildFilterPresetsRouter(
     try {
       const payload = await writer(account.username, String(req.params.presetId || ''), req.body || {}, {
         actor: account.username,
-      });
-      const presetName = payload?.preset?.name || req.params.presetId || 'preset';
-      runtime?.pushAuditLog?.({
-        actor: account.username,
-        action: 'filter.preset.update',
-        detail: `Cập nhật bộ lọc "${presetName}"`,
       });
       res.json({ ok: true, preset: payload?.preset, updatedAt: payload?.updatedAt ?? null });
     } catch (error) {
@@ -196,12 +178,6 @@ export function buildFilterPresetsRouter(
     try {
       const payload = await writer(account.username, String(req.params.presetId || ''), {
         actor: account.username,
-      });
-      const removedName = payload?.removed?.name || req.params.presetId || 'preset';
-      runtime?.pushAuditLog?.({
-        actor: account.username,
-        action: 'filter.preset.delete',
-        detail: `Xoá bộ lọc "${removedName}"`,
       });
       res.json({ ok: true, deleted: payload?.deleted === true, updatedAt: payload?.updatedAt ?? null });
     } catch (error) {

@@ -21,16 +21,12 @@ function presetError(code: string, message: string): PresetError {
   return error;
 }
 
-const AUDIT_LOG_LIMIT = 200;
-
 export type FilterPresetsRuntimeDeps = {
   store: FilterPresetsStore;
 };
 
 // Runtime đầy đủ cho /api/v4/filter-presets: CRUD theo tài khoản, lưu qua FilterPresetsStore.
 export function createFilterPresetsRuntime({ store }: FilterPresetsRuntimeDeps): FilterPresetsRuntime {
-  const auditLogs: { actor: string; action: string; detail: string; at: string }[] = [];
-
   async function loadEntry(username: string): Promise<{ userKey: string; entry: FilterPresetUserEntry }> {
     const userKey = toUsernameKey(username);
     if (!userKey) {
@@ -139,16 +135,5 @@ export function createFilterPresetsRuntime({ store }: FilterPresetsRuntimeDeps):
       return { deleted: true, presets: nextPresets, updatedAt, removed: existing };
     },
 
-    pushAuditLog(entry) {
-      auditLogs.unshift({
-        actor: entry.actor,
-        action: entry.action,
-        detail: entry.detail,
-        at: new Date().toISOString(),
-      });
-      if (auditLogs.length > AUDIT_LOG_LIMIT) {
-        auditLogs.length = AUDIT_LOG_LIMIT;
-      }
-    },
   };
 }

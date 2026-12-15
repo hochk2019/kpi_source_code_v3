@@ -5,7 +5,7 @@ import XLSX from 'xlsx';
 import { test, expect } from './fixtures.js';
 
 import {
-  openAccountsTab,
+  openAdminTab,
   openHQTab,
   openImportTab,
   loginAsAdmin,
@@ -43,7 +43,7 @@ test('điều hướng tuần tự vẫn mở được báo cáo KPI sau khi đi
   await loginAsAdmin(page);
 
   await openImportTab(page);
-  await openAccountsTab(page);
+  await openAdminTab(page);
   await openTeamsTab(page);
   await openHQTab(page);
   await openReportsTab(page);
@@ -58,7 +58,7 @@ test('mobile compact shell vẫn mở được báo cáo KPI sau chuỗi điều
   await loginAsAdmin(page);
 
   await openImportTab(page);
-  await openAccountsTab(page);
+  await openAdminTab(page);
   await openTeamsTab(page);
   await openHQTab(page);
   await openReportsTab(page);

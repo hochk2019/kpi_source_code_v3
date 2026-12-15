@@ -33,10 +33,8 @@ describe('appShellNavigation', () => {
     const access = getAppShellAccess(currentUser);
     const tabs = getVisibleAppTabs(currentUser).map((tab) => tab.id);
 
-    expect(access).toMatchObject({
-      canManageAccounts: true,
-      canViewAudit: true,
-      canViewDataHealth: true,
+    expect(access).toEqual({
+      adminViews: ['status', 'log', 'access', 'accounts', 'backup'],
     });
     expect(tabs).toEqual([
       'mst-hq',
@@ -45,10 +43,6 @@ describe('appShellNavigation', () => {
       'rules',
       'adjustments',
       'reports',
-      'health',
-      'accounts',
-      'audit',
-      'export-audit',
       'admin',
     ]);
   });
@@ -84,9 +78,9 @@ describe('appShellNavigation', () => {
     }));
 
     expect(sections).toEqual([
-      { id: 'operations', tabs: ['mst-hq', 'import', 'health'] },
+      { id: 'operations', tabs: ['mst-hq', 'import'] },
       { id: 'performance', tabs: ['teams', 'rules', 'adjustments', 'reports'] },
-      { id: 'governance', tabs: ['accounts', 'audit', 'export-audit', 'admin'] },
+      { id: 'governance', tabs: ['admin'] },
     ]);
   });
 
@@ -157,8 +151,12 @@ describe('appShellNavigation', () => {
     expect(labels.get('mst-hq')).toBe('Gán MST và Đại lý');
     expect(labels.get('teams')).toBe('Tổ đội');
     expect(labels.get('adjustments')).toBe('Điểm cộng trừ');
-    expect(labels.get('health')).toBe('Sức khoẻ dữ liệu');
+    expect(labels.get('admin')).toBe('Quản trị');
     expect(labels.has('dashboard')).toBe(false);
+    expect(labels.has('health')).toBe(false);
+    expect(labels.has('accounts')).toBe(false);
+    expect(labels.has('audit')).toBe(false);
+    expect(labels.has('export-audit')).toBe(false);
   });
 });
 
@@ -464,18 +462,18 @@ describe('resolveHydratedDeepLink (cng-agoy)', () => {
 
   it('khôi phục tab cần quyền và tham số con khi phiên có quyền tải xong', () => {
     expect(
-      resolveHydratedDeepLink({ bootSearch: '?tab=health&healthTab=issues', bootTab: 'reports', currentTab: 'reports', currentUser: admin }),
-    ).toEqual({ tab: 'health', search: '?tab=health&healthTab=issues&section=operations' });
+      resolveHydratedDeepLink({ bootSearch: '?tab=admin&view=log', bootTab: 'reports', currentTab: 'reports', currentUser: admin }),
+    ).toEqual({ tab: 'admin', search: '?tab=admin&view=log&section=governance' });
   });
 
   it('không làm gì khi người dùng đã tự chuyển sang tab khác trong lúc chờ', () => {
     expect(
-      resolveHydratedDeepLink({ bootSearch: '?tab=health', bootTab: 'reports', currentTab: 'import', currentUser: admin }),
+      resolveHydratedDeepLink({ bootSearch: '?tab=admin', bootTab: 'reports', currentTab: 'import', currentUser: admin }),
     ).toBeNull();
   });
 
   it('không làm gì khi tài khoản vẫn không có quyền xem tab đó', () => {
-    expect(resolveHydratedDeepLink({ bootSearch: '?tab=health', bootTab: 'reports', currentTab: 'reports', currentUser: staff })).toBeNull();
+    expect(resolveHydratedDeepLink({ bootSearch: '?tab=admin', bootTab: 'reports', currentTab: 'reports', currentUser: staff })).toBeNull();
   });
 
   it('không làm gì khi link lúc khởi động đã mở đúng tab (không bị hạ)', () => {
@@ -522,5 +520,118 @@ describe('D1 — tab admin va cold-load (design 2.1, 2.3)', () => {
   it('phien da biet la khach → reports', () => {
     expect(resolveVisibleAppTab('admin', guest, APP_SHELL_FALLBACK_TAB, null, { authResolved: true })).toBe('reports');
     expect(parseAppShellLocation('?tab=admin', guest).tab).toBe('reports');
+  });
+});
+
+// admin-area-upgrade D6 (design 2.2): bon tab cu health/accounts/audit/export-audit tro thanh
+// alias ve admin; khi alias ap dung va URL chua co view thi tiem view mac dinh cua muc tuong ung.
+describe('D6 — alias tab cũ về Quản trị (design 2.2)', () => {
+  const holder = { username: 'admin', role: 'admin', permissions: { accountManage: true, dataHealthManage: true } };
+  const guest = { username: 'guest', role: 'viewer', permissions: {} };
+
+  it('parse: ?tab=health|accounts|audit|export-audit của holder resolve về admin', () => {
+    for (const legacy of ['health', 'accounts', 'audit', 'export-audit']) {
+      expect(parseAppShellLocation(`?tab=${legacy}`, holder).tab).toBe('admin');
+    }
+  });
+
+  it('planTabShellWrite: ?tab=health → admin với view=status', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const plan = planTabShellWrite({ currentSearch: '?tab=health', activeTab: 'admin', previousTab: null, currentUser: holder });
+    expect(plan.nextSearch).toContain('tab=admin');
+    expect(plan.nextSearch).toContain('view=status');
+    expect(plan.nextSearch).not.toContain('health');
+  });
+
+  it('planTabShellWrite: ?tab=accounts → view=accounts', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const plan = planTabShellWrite({ currentSearch: '?tab=accounts', activeTab: 'admin', previousTab: null, currentUser: holder });
+    expect(plan.nextSearch).toContain('tab=admin');
+    expect(plan.nextSearch).toContain('view=accounts');
+  });
+
+  it('planTabShellWrite: ?tab=audit → view=log', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const plan = planTabShellWrite({ currentSearch: '?tab=audit', activeTab: 'admin', previousTab: null, currentUser: holder });
+    expect(plan.nextSearch).toContain('tab=admin');
+    expect(plan.nextSearch).toContain('view=log');
+  });
+
+  it('planTabShellWrite: ?tab=export-audit → view=log kèm area=export', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const plan = planTabShellWrite({ currentSearch: '?tab=export-audit', activeTab: 'admin', previousTab: null, currentUser: holder });
+    expect(plan.nextSearch).toContain('tab=admin');
+    expect(plan.nextSearch).toContain('view=log');
+    expect(plan.nextSearch).toContain('area=export');
+  });
+
+  it('URL đã có view sẵn thì không ghi đè view của alias', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const plan = planTabShellWrite({ currentSearch: '?tab=health&view=backup', activeTab: 'admin', previousTab: null, currentUser: holder });
+    expect(plan.nextSearch).toContain('view=backup');
+    expect(plan.nextSearch).not.toContain('view=status');
+  });
+
+  it('khách không có quyền admin: fallback reports, không tiêm view', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    expect(resolveVisibleAppTab('health', guest)).toBe('reports');
+    const plan = planTabShellWrite({ currentSearch: '?tab=health', activeTab: 'reports', previousTab: null, currentUser: guest });
+    expect(plan.nextSearch).toContain('tab=reports');
+    expect(plan.nextSearch).not.toContain('view=status');
+  });
+
+  it('điều hướng trong app bằng id tab cũ: activeTab legacy → tiêm view, không kéo tham số tab nguồn', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const plan = planTabShellWrite({
+      currentSearch: '?tab=reports&view=weekly',
+      activeTab: 'accounts',
+      previousTab: 'reports',
+      currentUser: holder,
+    });
+    expect(plan.nextSearch).toContain('tab=admin');
+    expect(plan.nextSearch).toContain('view=accounts');
+    expect(plan.nextSearch).not.toContain('weekly');
+  });
+
+  it('điều hướng trong app bằng export-audit → view=log kèm area=export', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const plan = planTabShellWrite({
+      currentSearch: '?tab=reports',
+      activeTab: 'export-audit',
+      previousTab: 'reports',
+      currentUser: holder,
+    });
+    expect(plan.nextSearch).toContain('tab=admin');
+    expect(plan.nextSearch).toContain('view=log');
+    expect(plan.nextSearch).toContain('area=export');
+  });
+
+  it('khách điều hướng tab cũ trong app → fallback, không tiêm view', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const plan = planTabShellWrite({
+      currentSearch: '?tab=reports',
+      activeTab: 'health',
+      previousTab: 'reports',
+      currentUser: guest,
+    });
+    expect(plan.nextSearch).toContain('tab=reports');
+    expect(plan.nextSearch).not.toContain('view=status');
+  });
+
+  it('rail của holder có đúng 7 mục theo thứ tự design, khách có 6', async () => {
+    const { buildAppRailGroups } = await import('@/lib/appShellNavigation');
+    const holderRail = buildAppRailGroups(getVisibleAppTabs(holder)).flat().map((tab) => tab.railLabel);
+    expect(holderRail).toEqual([
+      'Báo cáo KPI',
+      'Tờ khai',
+      'Gán MST và Đại lý',
+      'Tổ đội',
+      'Quy tắc KPI',
+      'Điểm cộng trừ',
+      'Quản trị',
+    ]);
+    const guestRail = buildAppRailGroups(getVisibleAppTabs(guest)).flat().map((tab) => tab.railLabel);
+    expect(guestRail).toHaveLength(6);
+    expect(guestRail).not.toContain('Quản trị');
   });
 });

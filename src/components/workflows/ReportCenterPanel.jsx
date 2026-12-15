@@ -5,6 +5,7 @@ import {
 import {
   APP_SHELL_WORKFLOW_TARGETS,
 } from "@/components/appShell/appShellWorkflowState.js";
+import { resolveAdminViews } from "@/components/admin/adminAccess.js";
 import { History } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 
@@ -31,10 +32,12 @@ function ReportSurfaceFallback() {
 
 export default function ReportCenterPanel({
   canExport = true,
-  canViewAudit = false,
   currentUser = null,
   onNavigate,
 }) {
+  // admin-area-upgrade D6 (design 2.2): nut "Lich su xuat" hien khi nguoi dung co muc log trong
+  // trang Quan tri; dieu huong bang id tab cu export-audit — alias machinery tiem view=log&area=export.
+  const canViewExportLog = resolveAdminViews(currentUser?.permissions).includes("log");
   return (
     <PageLayout title="Báo cáo KPI">
     <div className="space-y-6">
@@ -58,10 +61,10 @@ export default function ReportCenterPanel({
           >
             Xét duyệt điểm cộng trừ
           </button>
-          {canViewAudit && (
+          {canViewExportLog && (
             <button
               type="button"
-              onClick={() => onNavigate?.("audit")}
+              onClick={() => onNavigate?.("export-audit")}
               className={SHORTCUT_BUTTON_CLASS}
             >
               <History size={14} aria-hidden="true" /> Lịch sử xuất

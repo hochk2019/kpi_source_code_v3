@@ -19,13 +19,9 @@ export function useKpiPermissions(auth) {
             canMstEdit: !!permissions.mstEdit,
             canRulesEdit: !!permissions.rulesEdit,
             canTeamsEdit: !!permissions.teamsEdit,
-            canManageAccounts: !!permissions.accountManage,
             canExportReports: permissions.reportsExport !== false,
             canManageSync: !!permissions.syncManage,
             canManageAlerts: !!permissions.alertsManage,
-            canViewAudit: !!permissions.auditView || !!permissions.accountManage,
-            canManageDataHealth: !!permissions.dataHealthManage,
-            canViewDataHealth: !!permissions.dataHealthView || !!permissions.dataHealthManage,
             canDataOverride: !!permissions.dataOverride || !!permissions.accountManage,
             canScheduleReports: !!permissions.reportsSchedule || !!permissions.accountManage,
         };

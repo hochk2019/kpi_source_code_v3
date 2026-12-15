@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import * as TabsPrimitive from "@radix-ui/react-tabs";
 
 import {
   SectionHeader,
@@ -9,7 +8,6 @@ import {
 import ScheduleFormDialog from "@/components/reporting/schedule/ScheduleFormDialog.jsx";
 import ScheduleTable from "@/components/reporting/schedule/ScheduleTable.jsx";
 import { formatScheduleNextRunLabel } from "@/components/reporting/schedule/scheduleUtils.js";
-import { cn } from "@/lib/utils";
 
 const PRIMARY_BUTTON_CLASS =
   "rounded bg-[color:var(--ds-accent)] px-3 py-2 text-sm font-semibold text-[color:var(--ds-text-inverse)] shadow-sm transition-colors hover:bg-[color:var(--ds-accent-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))] disabled:cursor-not-allowed disabled:opacity-60";
@@ -48,9 +46,7 @@ export function ScheduleView({
   onEditSchedule,
   onDeleteSchedule,
   schedules = [],
-  exportAuditContent = null,
 }) {
-  const [activeTab, setActiveTab] = useState("schedules");
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
 
   const openCreateDialog = () => {
@@ -69,12 +65,12 @@ export function ScheduleView({
   };
 
   return (
-    <SectionSurface className={activeTab === "exports" ? "" : "print:hidden"} aria-label="Lịch gửi báo cáo KPI">
+    <SectionSurface className="print:hidden" aria-label="Lịch gửi báo cáo KPI">
       <SectionHeader
         className="print:hidden"
         title="Lịch gửi báo cáo"
         titleAs="h3"
-        info="Quản lý lịch phát hành báo cáo và lịch sử xuất file trong cùng một khu vực."
+        info="Quản lý lịch phát hành báo cáo Excel/PDF theo tuần hoặc tháng."
         meta={
           <ScheduleMeta
             nextScheduleRun={nextScheduleRun}
@@ -84,52 +80,26 @@ export function ScheduleView({
         }
       />
 
-      <TabsPrimitive.Root value={activeTab} onValueChange={setActiveTab} className="mt-4">
-        <TabsPrimitive.List aria-label="Khu vực lịch gửi báo cáo" className="flex flex-wrap items-center gap-1 border-b border-[color:var(--ds-border-subtle)] pb-2 print:hidden">
-          {[
-            ["schedules", "Lịch gửi"],
-            ["exports", "Lịch sử xuất"],
-          ].map(([value, label]) => (
-            <TabsPrimitive.Trigger
-              key={value}
-              value={value}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-sm font-medium",
-                "text-[color:var(--ds-text-secondary)] hover:bg-[color:var(--ds-surface-muted)]",
-                "focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ds-accent-ring)]",
-                "data-[state=active]:bg-[color:var(--ds-nav-active-bg)] data-[state=active]:text-[color:var(--ds-text-inverse)]",
-              )}
-            >
-              {label}
-            </TabsPrimitive.Trigger>
-          ))}
-        </TabsPrimitive.List>
+      <div className="mt-4 space-y-4">
+        <SectionToolbar
+          actions={
+            <button type="button" onClick={openCreateDialog} className={PRIMARY_BUTTON_CLASS}>
+              Tạo lịch gửi
+            </button>
+          }
+        >
+          <div className="text-sm text-[color:var(--ds-text-secondary)]">
+            Danh sách lịch phát hành Excel/PDF theo tuần hoặc tháng.
+          </div>
+        </SectionToolbar>
 
-        <TabsPrimitive.Content value="schedules" className="mt-4 space-y-4 focus:outline-none">
-          <SectionToolbar
-            actions={
-              <button type="button" onClick={openCreateDialog} className={PRIMARY_BUTTON_CLASS}>
-                Tạo lịch gửi
-              </button>
-            }
-          >
-            <div className="text-sm text-[color:var(--ds-text-secondary)]">
-              Danh sách lịch phát hành Excel/PDF theo tuần hoặc tháng.
-            </div>
-          </SectionToolbar>
-
-          <ScheduleTable
-            schedules={schedules}
-            scheduleAggregateStatus={scheduleAggregateStatus}
-            onEdit={openEditDialog}
-            onDelete={onDeleteSchedule}
-          />
-        </TabsPrimitive.Content>
-
-        <TabsPrimitive.Content value="exports" className="mt-4 focus:outline-none">
-          {exportAuditContent}
-        </TabsPrimitive.Content>
-      </TabsPrimitive.Root>
+        <ScheduleTable
+          schedules={schedules}
+          scheduleAggregateStatus={scheduleAggregateStatus}
+          onEdit={openEditDialog}
+          onDelete={onDeleteSchedule}
+        />
+      </div>
 
       <ScheduleFormDialog
         open={scheduleDialogOpen}

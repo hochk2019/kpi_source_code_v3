@@ -19,14 +19,12 @@ function roundAdjustmentPoint(value, precision = 2) {
 function createSettingsHarness(initialState = {}) {
   const storage = new Map(Object.entries(initialState));
   const refreshSharedKeys = vi.fn();
-  const pushAuditLog = vi.fn();
 
   // đổi có chủ đích: v4-save-paths 5.10 (không còn ghi dự phòng qua setItem; lưu qua saveSettingsRemote rồi cập nhật cache)
   const saveSettingsRemote = vi.fn(async () => null);
   const store = createKpiAdjustmentSettingsStore({
     getItem: (key) => storage.get(key) ?? null,
     refreshSharedKeys,
-    pushAuditLog,
     normalizeStr,
     roundAdjustmentPoint,
     saveSettingsRemote,
@@ -35,7 +33,6 @@ function createSettingsHarness(initialState = {}) {
 
   return {
     getStoredJson: (key) => storage.get(key),
-    pushAuditLog,
     refreshSharedKeys,
     saveSettingsRemote,
     store,
@@ -80,8 +77,8 @@ describe("kpiAdjustment settings helpers", () => {
     );
   });
 
-  it("merges settings patches and records audit side effects", async () => {
-    const { getStoredJson, pushAuditLog, saveSettingsRemote, store } = createSettingsHarness({
+  it("merges settings patches and persists through the remote API", async () => {
+    const { getStoredJson, saveSettingsRemote, store } = createSettingsHarness({
       [KPI_ADJUSTMENT_SETTINGS_KEY]: JSON.stringify({
         categories: {
           support_misc: {
@@ -152,14 +149,6 @@ describe("kpiAdjustment settings helpers", () => {
       }),
     );
     expect(saveSettingsRemote).toHaveBeenCalledTimes(1);
-    expect(pushAuditLog).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "kpi.adjustment.defaults",
-        meta: expect.objectContaining({
-          autoApprove: true,
-        }),
-      }),
-    );
   });
 
   it("saves through the v4 settings API and caches the server document", async () => {
@@ -179,7 +168,6 @@ describe("kpiAdjustment settings helpers", () => {
       getItem: (key) => storage.get(key) ?? null,
       setItem,
       refreshSharedKeys: vi.fn(),
-      pushAuditLog: vi.fn(),
       normalizeStr,
       roundAdjustmentPoint,
       saveSettingsRemote,
@@ -208,7 +196,6 @@ describe("kpiAdjustment settings helpers", () => {
       getItem: (key) => storage.get(key) ?? null,
       setItem: vi.fn(),
       refreshSharedKeys: vi.fn(),
-      pushAuditLog: vi.fn(),
       normalizeStr,
       roundAdjustmentPoint,
       saveSettingsRemote: vi.fn(async () => { throw new Error("HTTP 403"); }),
@@ -230,7 +217,6 @@ describe("kpiAdjustment settings: không ghi dự phòng (v4-save-paths 5.10)", 
       getItem: () => null,
       setItem,
       refreshSharedKeys: vi.fn(),
-      pushAuditLog: vi.fn(),
       normalizeStr,
       roundAdjustmentPoint,
       updateCachedItem,

@@ -1126,3 +1126,78 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
   under "A0 baseline" above. No product code changed (allowed files only).
 - Verify: `node .cutover/measure-admin.mjs` prints `preloadJsKB=1286 preloadCssKB=194 adminChunksKB=213`.
 - Open: nothing.
+
+### D6 — chuyển mạch và xóa trang cũ (2026-12-15; bead cng-cz7e)
+
+- Done (design 1, 2.1, 2.2; tasks D6):
+  - Server: xóa 3 module `backup/`, `data-health/`, `duplicate-policy/` (SQLite-only) khỏi
+    `build-v4-app.ts`, `module-catalog.ts`, `index.ts` + xóa CLI `scripts/run-backup*.mjs` cùng
+    test của chúng; catalog implemented 15 → 12. Xác nhận trên stack thật (dist mới, Postgres
+    test): `/api/v4/data-health/summary`, `/api/v4/backups/summary`, `/api/v4/duplicate-policy`
+    đều 404; `/api/v4/admin/backups` sống (401 chưa đăng nhập).
+  - Navigation (`appShellNavigation.ts`): xóa 4 shell tab cũ (`health`, `accounts`, `audit`,
+    `export-audit`); alias canonicalize idempotent trong `planTabShellWrite` —
+    `?tab=health` → `admin` + `view=status`, `?tab=accounts` → `view=accounts`,
+    `?tab=audit` → `view=log`, `?tab=export-audit` → `view=log&area=export`; injection view
+    hoạt động cả hai chiều (deep-link URL lẫn lệnh `activeTab` in-app); rail holder đúng 7 mục
+    (Báo cáo KPI, Tờ khai, Gán MST và Đại lý, Tổ đội, Quy tắc KPI, Điểm cộng trừ, Quản trị),
+    guest 6.
+  - Access shape mới `ADMIN_VIEW_IDS = [status, log, access, accounts, backup]`:
+    `status` = dataHealthView|dataHealthManage|accountManage; `log` = auditView|accountManage;
+    `access`/`accounts` = accountManage; `backup` = dataHealthManage|accountManage.
+  - Readers: `commandCenterCommands.js` (lệnh đi tới theo view admin, icon lấy từ tab
+    definitions, bỏ NAVIGATION_ICONS), `appShellWorkflowState.js` (shape mới), `useKpiShellState`
+    (relax guard cho alias ids), `ReportCenterPanel` (nút theo quyền mới), `useKpiPermissions`
+    (gỡ cờ tab cũ).
+  - Xóa frontend: `DataHealthDashboard.tsx` + `data-health-dashboard/` (8 file),
+    `AccountManager.tsx` + `account-manager/` (6 file), `AuditLog.tsx`, `ExportAuditReport.tsx`,
+    `src/lib/auditLog.js`, `src/lib/frontendPerformanceTelemetry.js` (đã vắng sẵn) + toàn bộ
+    test của chúng; `e2e.admin-flows` gỡ describe tài khoản cũ.
+  - `ReportViewer`/`ScheduleView`: gỡ khung sub-tab "Lịch sử xuất" (ExportAuditReport);
+    ScheduleView còn một vùng nội dung duy nhất.
+  - Gỡ `pushAuditLog`/`getAuditLogs`/`clearAuditLogs` khỏi 9 store + `storeRuntime.js` +
+    buffer audit write-only trong `filterPresets` server (hố đen — audit thật đã ghi qua
+    `audit_events`); xóa key seed `audit_logs_v1` trong demoMode.
+  - `apiRoutes.js`: xóa `dataHealth`, `duplicatePolicy`, `backups`, `reporting.exportsAudit`,
+    `reporting.adminAuditExport`, `meta` (unused — spec cho phép xóa khi unused; route server
+    `/api/v4/meta/rollout` vẫn sống, script rehearsal tự hardcode endpoint).
+  - Xóa 53 i18n key `account.*` chết (kiểm chứng các "usage" chỉ là property access);
+    cập nhật `runtime-v4-admin.mjs` + runbook hypercare (lệnh backup CLI đã xóa → thao tác qua
+    trang Quản trị); `chunkStrategy` gỡ entry component chết.
+- Quyet dinh tu chon (rule 5):
+  1. Xóa CLI `pnpm backup:run` cùng module backup SQLite-only theo đúng T14 — runbook cutover
+     đã hướng PostgreSQL nên dòng CLI vốn lạc hậu; thay bằng hướng dẫn thao tác trên trang
+     Quản trị → Sao lưu.
+  2. `healthcheck-core.mjs` giữ nguyên (block backup-health có guard `typeof getDataHealthSnapshot
+     === 'function'` nên unreachable, không ảnh hưởng build) — bead cng-p9sw xử lý riêng.
+  3. `demoMode.js` chỉ gỡ key `audit_logs_v1` (bắt buộc bởi done-grep); mock endpoint cũ còn lại
+     → bead cng-onyk (quyết định product ngoài scope D6).
+  4. Playwright: rework cơ khí ngay (openAccountsTab→openAdminTab, rename adjustments-health,
+     rewrite lazy-tab-shell cho chunk admin); migration sâu account-management + validation pass
+     → bead cng-qiy9 vì mockApiState chưa hỗ trợ `/api/v4/admin/*`.
+  5. Canonicalize alias ở `planTabShellWrite`/`serializeAppShellLocation` (idempotent, một nguồn
+     truth) thay vì rải logic ở nhiều nơi.
+  6. `buildAppShellWorkflowState` không còn consumer trong src (dead pre-existing) — chỉ cập
+     nhật shape theo spec, không xóa (ngoài scope).
+- Verify (command output):
+  - `pnpm test:safe:all`: PASS | 8 lô | file 686 pass, 0 fail (686) | test 7589 pass, 0 fail,
+    1 skip (7590) | 363.7 s | log `.tmp/test-runs/20261215-182816-all`. Lưu ý minh bạch: lần
+    chạy này có `apiRoutes.js` còn entry `meta`; sau đó xóa `meta` theo spec (grep chứng minh 0
+    consumer ngoài chính test pin) và verify riêng `tests/apiRoutes.test.js` 2/2 — delta không
+    ảnh hưởng bất kỳ test nào khác vì không ai import `API_V4_ROUTES.meta`.
+  - `pnpm run build:safe`: PASS cả 3 bước (build:server-v4, vite build, build:server-v4 lại) |
+    log `.tmp/test-runs/20261215-183451-build`.
+  - `node .cutover/accept-admin-api.mjs`: RESULT: PASS (35 checks) trên dist mới + Postgres thật.
+  - `node .cutover/accept-public-viewer-api.mjs`: 39 PASS, 0 FAIL.
+  - Done-grep 1 `pushAuditLog|getAuditLogs|clearAuditLogs|audit_logs_v1` trong src: rỗng.
+  - Done-grep 2 `DataHealthDashboard|AccountManager|ExportAuditReport|AuditLog\b` trong src+tests:
+    rỗng.
+  - Lint: 0 errors, 2 warnings pre-existing (baseline). Typecheck frontend + server: xanh.
+  - 4 regression do sweep sót đã bắt được nhờ checkpoint full-suite và sửa (v4RolloutStatus pin
+    module list, auth.test shell tabs, skipLink mock thiếu fetchWithAuth, apiRoutes test pin
+    routes đã xóa) — đúng lý do spec bắt chạy toàn bộ trước khi xóa xong.
+- Risk / còn lại:
+  - Playwright validation chưa chạy (bead cng-qiy9); visual-regression cần baseline admin mới.
+  - `pnpm backup:run` không còn — ai quen lệnh cũ cần đọc runbook mới.
+  - Ba bead mở: cng-qiy9 (playwright), cng-onyk (demoMode), cng-p9sw (healthcheck).
+- Next: E1 đăng nhập/đổi mật khẩu forced mustChangePassword.

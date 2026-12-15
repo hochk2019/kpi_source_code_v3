@@ -11,8 +11,14 @@ describe('appShellWorkflowState', () => {
   it('maps legacy focus payloads to concrete workflow targets', () => {
     expect(resolveAppShellFocusTarget('import', 'favorites')).toBe(APP_SHELL_WORKFLOW_TARGETS.import.review);
     expect(resolveAppShellFocusTarget('reports', 'export')).toBe(APP_SHELL_WORKFLOW_TARGETS.reports.export);
-    expect(resolveAppShellFocusTarget('health', 'sync')).toBe(APP_SHELL_WORKFLOW_TARGETS.health.sync);
     expect(resolveAppShellFocusTarget('teams', null)).toBe(getAppTabRootId('teams'));
+  });
+
+  it('admin-area-upgrade D6: tab cu health/accounts alias ve admin khi resolve focus', () => {
+    expect(APP_SHELL_WORKFLOW_TARGETS.health).toBeUndefined();
+    expect(resolveAppShellFocusTarget('health', 'sync')).toBe(getAppTabRootId('admin'));
+    expect(resolveAppShellFocusTarget('accounts', null)).toBe(getAppTabRootId('admin'));
+    expect(resolveAppShellFocusTarget('export-audit', null)).toBe(getAppTabRootId('admin'));
   });
 
   it('builds report center workflow actions and export stage', () => {

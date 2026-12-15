@@ -1,7 +1,10 @@
 import { IMPORT_WORKSPACE_FOCUS_TARGETS } from "@/components/importWorkspace/importWorkspaceFocusTargets";
+import { APP_SHELL_TAB_ALIASES } from "@/lib/appShellNavigation";
 
 export const APP_TAB_ROOT_ID_PREFIX = "app-tab-root-";
 
+// admin-area-upgrade D6: muc health bo cung trang Suc khoe du lieu cu — tab cu alias ve admin
+// khi resolve focus (resolveAppShellFocusTarget).
 export const APP_SHELL_WORKFLOW_TARGETS = Object.freeze({
   mst: Object.freeze({
     queue: "app-workflow-mst-queue",
@@ -22,11 +25,6 @@ export const APP_SHELL_WORKFLOW_TARGETS = Object.freeze({
     scope: "app-workflow-reports-scope",
     dashboard: "app-workflow-reports-dashboard",
     export: "app-workflow-reports-export",
-  }),
-  health: Object.freeze({
-    sync: "app-workflow-health-sync",
-    triage: "app-workflow-health-triage",
-    alerts: "app-workflow-health-alerts",
   }),
 });
 
@@ -64,10 +62,14 @@ export function getAppTabRootId(tabId = "") {
 }
 
 export function resolveAppShellFocusTarget(tabId, focus) {
-  const normalizedTab = String(tabId || "").trim();
-  if (!normalizedTab) {
+  const rawTab = String(tabId || "").trim();
+  if (!rawTab) {
     return null;
   }
+
+  // admin-area-upgrade D6: tab cu (health/accounts/audit/export-audit) alias ve admin — focus
+  // khong con muc rieng thi ve goc trang Quan tri.
+  const normalizedTab = APP_SHELL_TAB_ALIASES[rawTab] || rawTab;
 
   const normalizedFocus = String(focus || "").trim().toLowerCase();
   const targets = APP_SHELL_WORKFLOW_TARGETS[normalizedTab];
@@ -82,10 +84,6 @@ export function resolveAppShellFocusTarget(tabId, focus) {
 
   if (targets && normalizedFocus === "export" && normalizedTab === "reports") {
     return targets.export;
-  }
-
-  if (targets && normalizedFocus === "sync" && normalizedTab === "health") {
-    return targets.sync;
   }
 
   if (targets && !normalizedFocus) {
@@ -236,40 +234,6 @@ function buildReportWorkflowState({ onNavigate, onOpenCommandCenter, canViewAudi
   );
 }
 
-function buildHealthWorkflowState({ onNavigate, onOpenCommandCenter }) {
-  return createWorkflowGuideState(
-    'health',
-    "Sức khoẻ dữ liệu",
-    "Điểm vào cho vận hành sync và cảnh báo dữ liệu được gom thành một workflow triage thay vì chỉ là màn hình theo dõi.",
-    [
-      createAction("Kiểm tra sync", () => onNavigate?.("health", "sync"), "primary"),
-      createAction("Rà soát cảnh báo", () => onNavigate?.("health", "alerts")),
-      createAction("Mở Command Center", onOpenCommandCenter),
-    ].filter(Boolean),
-    [
-      createStep(
-        1,
-        "1. Kiểm tra đồng bộ",
-        "Xác nhận backend sync, timeout và backlog trước khi can thiệp dữ liệu.",
-        APP_SHELL_WORKFLOW_TARGETS.health.sync,
-      ),
-      createStep(
-        2,
-        "2. Triage lỗi",
-        "Đọc nhanh nhóm lỗi hoặc duplicate nổi bật để xác định domain nào cần xử lý tiếp.",
-        APP_SHELL_WORKFLOW_TARGETS.health.triage,
-      ),
-      createStep(
-        3,
-        "3. Điều phối hành động",
-        "Chuyển sang import, MST hoặc report center từ cùng shell khi đã rõ bước kế tiếp.",
-        APP_SHELL_WORKFLOW_TARGETS.health.alerts,
-      ),
-    ],
-    false,
-  );
-}
-
 function buildGenericWorkflowState({ currentTab, onNavigate, onOpenCommandCenter }) {
   return createWorkflowGuideState(
     currentTab?.id || 'workspace',
@@ -327,8 +291,6 @@ export function buildAppShellWorkflowState({
       return buildAdjustmentWorkflowState({ onNavigate, onOpenCommandCenter });
     case "reports":
       return buildReportWorkflowState({ onNavigate, onOpenCommandCenter, canViewAudit });
-    case "health":
-      return buildHealthWorkflowState({ onNavigate, onOpenCommandCenter });
     default:
       return buildGenericWorkflowState({ currentTab, onNavigate, onOpenCommandCenter });
   }

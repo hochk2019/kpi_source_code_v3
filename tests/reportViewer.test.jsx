@@ -231,11 +231,9 @@ describe("ReportViewer", () => {
     // Landmark region cho khu vuc lich gui (design 4.5 task 2.9b: sub-tabs + dialog, khong con form inline)
     expect((await screen.findAllByRole("region", { name: /lịch gửi báo cáo kpi/i })).length).toBeGreaterThan(0);
 
-    // Hai sub-tab nam trong mot tablist co ten truy cap (cng-3eqm: bo tab Mau bao cao)
-    const subTabList = screen.getByRole("tablist", { name: /khu vực lịch gửi báo cáo/i });
-    expect(within(subTabList).getByRole("tab", { name: "Lịch gửi" })).toBeTruthy();
-    expect(within(subTabList).getByRole("tab", { name: "Lịch sử xuất" })).toBeTruthy();
-    expect(within(subTabList).queryByRole("tab", { name: "Mẫu báo cáo" })).toBeNull();
+    // admin-area-upgrade D6: khung sub-tab bi go — Lịch sử xuất chuyển về Quản trị (design 2.2).
+    expect(screen.queryByRole("tablist", { name: /khu vực lịch gửi báo cáo/i })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Lịch sử xuất" })).toBeNull();
 
     // Form tao lich mo trong dialog modal co ten truy cap (thay form inline + nut thu gon cu)
     fireEvent.click(screen.getByRole("button", { name: /tạo lịch gửi/i }));

@@ -5,10 +5,6 @@ vi.mock('@/components/ReportViewer.tsx', () => ({
   default: () => <div>Report dashboard body</div>,
 }));
 
-vi.mock('@/components/ExportAuditReport.tsx', () => ({
-  default: () => <div>Export audit widget</div>,
-}));
-
 import ReportCenterPanel from '@/components/workflows/ReportCenterPanel.jsx';
 
 describe('operator workflow panels', () => {
@@ -16,8 +12,7 @@ describe('operator workflow panels', () => {
     render(
       <ReportCenterPanel
         canExport
-        canViewAudit
-        currentUser={{ username: 'admin' }}
+        currentUser={{ username: 'admin', permissions: { accountManage: true } }}
         onNavigate={vi.fn()}
       />,
     );

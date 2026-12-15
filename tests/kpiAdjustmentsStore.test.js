@@ -15,7 +15,6 @@ const serverRecord = (body, extra = {}) => ({
 
 function createAdjustmentHarness(initialState = {}, { withApi = true } = {}) {
   const storage = new Map(Object.entries(initialState));
-  const pushAuditLog = vi.fn();
   const saveSettingsRemote = vi.fn(async () => null);
   const adjustmentsApi = {
     create: vi.fn(async (payload) => serverRecord(payload)),
@@ -26,7 +25,6 @@ function createAdjustmentHarness(initialState = {}, { withApi = true } = {}) {
 
   const store = createKpiAdjustmentStore({
     getItem: (key) => storage.get(key) ?? null,
-    pushAuditLog,
     normalizeStr: (value) => String(value ?? '').trim(),
     normalizeMST: (value) => String(value ?? '').trim(),
     roundAdjustmentPoint: (value, precision = 2) => {
@@ -43,7 +41,6 @@ function createAdjustmentHarness(initialState = {}, { withApi = true } = {}) {
     adjustmentsApi,
     getStoredJson: (key) => storage.get(key),
     readCachedList: () => JSON.parse(storage.get(KPI_ADJUSTMENTS_KEY) ?? '[]'),
-    pushAuditLog,
     saveSettingsRemote,
     store,
   };
@@ -73,7 +70,7 @@ describe('kpiAdjustments store factory', () => {
   });
 
   it('persists normalized settings through the settings API and caches them', async () => {
-    const { getStoredJson, pushAuditLog, saveSettingsRemote, store } = createAdjustmentHarness();
+    const { getStoredJson, saveSettingsRemote, store } = createAdjustmentHarness();
 
     const result = await store.saveKpiAdjustmentSettings(
       {
@@ -93,7 +90,6 @@ describe('kpiAdjustments store factory', () => {
       expect.objectContaining({ autoApprove: expect.objectContaining({ enabled: true, note: 'Duyet nhanh' }) }),
     );
     expect(saveSettingsRemote).toHaveBeenCalledTimes(1);
-    expect(pushAuditLog).toHaveBeenCalledWith(expect.objectContaining({ action: 'kpi.adjustment.defaults' }));
   });
 
   it('máy chủ tự duyệt: store dùng trạng thái máy chủ trả về và chỉ gom phiếu đã duyệt theo tháng', async () => {
@@ -123,7 +119,7 @@ describe('kpiAdjustments store factory', () => {
 
 describe('kpiAdjustments store: lệnh ghi đi qua API (v4-save-paths 5.11)', () => {
   it('tạo: cache nhận bản ghi máy chủ và trả bản ghi đó, nhật ký ghi sau khi thành công', async () => {
-    const { adjustmentsApi, pushAuditLog, readCachedList, store } = createAdjustmentHarness(seeded());
+    const { adjustmentsApi, readCachedList, store } = createAdjustmentHarness(seeded());
 
     const saved = await store.saveKpiAdjustment(NEW_ENTRY, STAFF);
 
@@ -131,17 +127,15 @@ describe('kpiAdjustments store: lệnh ghi đi qua API (v4-save-paths 5.11)', ()
     expect(adjustmentsApi.update).not.toHaveBeenCalled();
     expect(saved).toMatchObject({ id: 'adj-srv-1', createdBy: 'srv.creator', version: 1, note: 'Mới' });
     expect(readCachedList().map((item) => item.id)).toEqual(['adj-srv-1', 'adj-seed-1']);
-    expect(pushAuditLog).toHaveBeenCalledWith(expect.objectContaining({ action: 'kpi.adjustment.create', meta: expect.objectContaining({ id: 'adj-srv-1' }) }));
   });
 
   it('tạo lỗi: ném lại lỗi máy chủ, cache không đổi, không ghi nhật ký', async () => {
-    const { adjustmentsApi, getStoredJson, pushAuditLog, store } = createAdjustmentHarness(seeded());
+    const { adjustmentsApi, getStoredJson, store } = createAdjustmentHarness(seeded());
     const before = getStoredJson(KPI_ADJUSTMENTS_KEY);
     adjustmentsApi.create.mockRejectedValue(new V4WriteError(403, 'forbidden', 'Bạn không có quyền thao tác phiếu điểm.'));
 
     await expect(store.saveKpiAdjustment(NEW_ENTRY, STAFF)).rejects.toThrow('Bạn không có quyền thao tác phiếu điểm.');
     expect(getStoredJson(KPI_ADJUSTMENTS_KEY)).toBe(before);
-    expect(pushAuditLog).not.toHaveBeenCalled();
   });
 
   it('sửa: gửi expectedVersion và trạng thái, thay bản ghi trong cache', async () => {

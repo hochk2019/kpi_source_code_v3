@@ -13,7 +13,6 @@ import MstPeriodsTab from '@/components/mst-periods/MstPeriodsTab.jsx';
 
 import ReportViewer from '@/components/ReportViewer.tsx';
 
-import AccountManager from '@/components/AccountManager.tsx';
 import { AppDialogProvider } from '@/hooks/useAppDialog.tsx';
 
 import { clearStorageCache, getItem as sharedGetItem, updateCachedItem } from '@/lib/storageClient.js';
@@ -567,73 +566,4 @@ describe('Luồng quản trị – Báo Cáo KPI', () => {
 
 
 
-describe('Luồng quản trị – Tài khoản', () => {
-
-  let fetchMock;
-
-
-
-  beforeEach(() => {
-
-    ensureTestGlobals();
-
-    clearStorageCache();
-
-    fetchMock = installMockApi();
-
-    mockAlert.mockClear();
-    mockConfirm.mockClear();
-
-    vi.stubGlobal('prompt', vi.fn(() => 'MatKhauMoi!'));
-
-    vi.stubGlobal('confirm', vi.fn(() => true));
-
-  });
-
-
-
-  afterEach(() => {
-
-    vi.unstubAllGlobals();
-    cleanup();
-
-  });
-
-
-
-  it('tạo tài khoản mới từ giao diện quản trị', async () => {
-
-    const user = userEvent.setup();
-
-    render(<AppDialogProvider><AccountManager currentUser={{ username: 'admin' }} /></AppDialogProvider>);
-
-
-
-    const createSection = screen.getByText('Tạo tài khoản mới').closest('section');
-
-    await user.type(within(createSection ?? document.body).getByPlaceholderText('username'), 'tester');
-
-    await user.type(within(createSection ?? document.body).getByPlaceholderText('Tên người dùng'), 'Tài khoản thử nghiệm');
-
-    await user.type(within(createSection ?? document.body).getByPlaceholderText(/Ít nhất \d+ ký tự/), 'Tester@2025');
-
-    const roleSelect = within(createSection ?? document.body).getAllByRole('combobox').at(-1);
-    fireEvent.pointerDown(roleSelect);
-    fireEvent.click(roleSelect);
-
-    const staffOption = await screen.findByRole('option', { name: 'Quản lý' });
-    fireEvent.click(staffOption);
-
-    const createBtn = screen.getByRole('button', { name: /^tạo$/i });
-    fireEvent.submit(createBtn.closest('form') || createBtn);
-
-    await waitFor(() => expect(mockAlert).toHaveBeenCalledWith('Đã tạo tài khoản mới.'));
-
-    await waitFor(() => expect(screen.getByText('tester')).toBeInTheDocument());
-
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/v4/auth/accounts'), expect.anything());
-
-  }, 30000);
-
-});
 

@@ -52,9 +52,6 @@ import {
   createDeclHistoryStore,
 } from './declHistory.js';
 import {
-  createAuditLogStore,
-} from './auditLog.js';
-import {
   createRulesPersistenceStore,
 } from './rulesPersistence.js';
 import {
@@ -109,7 +106,6 @@ export const RULES_KEY = "kpi_rules_v2"; // quy tắc KPI
 
 export const TEAM_KEY = "team_roster_v1"; // danh sách tổ đội & thành viên
 
-export const AUDIT_KEY = "audit_logs_v1"; // nhật ký hành động quản trị
 
 export const HQ_KEY = "hq_agencies_v1"; // cấu hình Đại lý hải quan theo MST
 
@@ -136,14 +132,6 @@ export function roundAdjustmentPoint(value, precision = ADJUSTMENT_POINT_PRECISI
 
 
 // ===== Helpers =====
-
-function shallowClone(obj) {
-
-  return JSON.parse(JSON.stringify(obj ?? null));
-
-}
-
-
 
 function readUILayoutConfig() {
 
@@ -1446,21 +1434,6 @@ export async function setRules(v) { // chỉ cache
 
 
 
-// ===== Nhật ký hệ thống =====
-
-const auditLogStore = createAuditLogStore({
-  getItem,
-  setItem,
-  safeParse,
-  shallowClone,
-  auditKey: AUDIT_KEY,
-});
-
-export function pushAuditLog(entry) {
-
-  return auditLogStore.pushAuditLog(entry);
-
-}
 
 
 
@@ -1468,7 +1441,6 @@ const reportScheduleStore = createReportScheduleStore({
   getItem,
   setItem,
   refreshSharedKeys,
-  pushAuditLog,
 });
 
 const uiPreferencesApi = createUiPreferencesApi();
@@ -1477,12 +1449,10 @@ const importColumnConfigStore = configureImportColumnConfigRuntime({
   saveImportColumnsRemote: uiPreferencesApi.saveImportColumnsRemote,
   updateCachedLayout: (layout) => updateCachedItem(UI_LAYOUT_KEY, layout),
   subscribeKey: subscribe,
-  pushAuditLog,
   uiLayoutKey: UI_LAYOUT_KEY,
 });
 const kpiAdjustmentStore = createKpiAdjustmentStore({
   getItem,
-  pushAuditLog,
   normalizeStr,
   normalizeMST,
   roundAdjustmentPoint,
@@ -1496,7 +1466,6 @@ const mstAssignmentStore = createMSTAssignmentStore({
   updateCachedItem,
   refreshSharedKeys,
   mstApi: mstAssignmentsApi,
-  pushAuditLog,
   normalizeStr,
   normalizeMST,
   normalizeName,
@@ -1511,7 +1480,6 @@ const teamRosterStore = createTeamRosterStore({
   writeRemote: putSharedStorageItem,
   updateCachedItem,
   subscribe,
-  pushAuditLog,
   safeParse,
   normalizeStr,
   stripDiacritics,
@@ -1522,7 +1490,6 @@ const teamRosterStore = createTeamRosterStore({
 const hqWriteApi = createDeclarationsWriteApi((...args) => fetchWithAuth(...args));
 const hqAgencyStore = createHQAgencyStore({
   getItem,
-  pushAuditLog,
   normalizeStr,
   normalizeMST,
   safeParse,
@@ -1595,7 +1562,6 @@ const declMutationStore = createDeclMutationStore({
   applyAgenciesToDeclRows,
   updateCachedItem,
   declKey: DECL_KEY,
-  pushAuditLog,
   pushImportLog,
   buildDeclHistoryChanges: (...args) => declHistoryStore.buildDeclHistoryChanges(...args),
   appendDeclHistoryEntry: (...args) => declHistoryStore.appendDeclHistoryEntry(...args),
@@ -1709,19 +1675,9 @@ export function deleteReportSchedule(id, options) {
 
 
 
-export function getAuditLogs(limit = 100) {
-
-  return auditLogStore.getAuditLogs(limit);
-
-}
 
 
 
-export function clearAuditLogs(options = {}) {
-
-  return auditLogStore.clearAuditLogs(options);
-
-}
 
 
 
@@ -1729,7 +1685,7 @@ export function clearAuditLogs(options = {}) {
 
 export default {
 
-  DECL_KEY, MST_KEY, RULES_KEY, TEAM_KEY, AUDIT_KEY, HQ_KEY, KPI_ADJUSTMENTS_KEY, DECL_HISTORY_KEY,
+  DECL_KEY, MST_KEY, RULES_KEY, TEAM_KEY, HQ_KEY, KPI_ADJUSTMENTS_KEY, DECL_HISTORY_KEY,
   DECL_DELETED_LOG_KEY, DECL_DELETED_LOG_LIMIT,
 
   normalizeStr, normalizeMST, normalizeDeclarationNumber, toISODate, normalizeName,
@@ -1754,7 +1710,6 @@ export default {
 
   pushImportLog,
 
-  pushAuditLog, getAuditLogs, clearAuditLogs,
 
   getDeletedDeclLog,
 

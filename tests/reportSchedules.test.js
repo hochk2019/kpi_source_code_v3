@@ -14,19 +14,16 @@ function createInMemoryScheduleStore() {
     return Promise.resolve();
   };
   const refreshSharedKeys = vi.fn();
-  const pushAuditLog = vi.fn();
 
   const scheduleStore = createReportScheduleStore({
     getItem,
     setItem,
     refreshSharedKeys,
-    pushAuditLog,
   });
 
   return {
     storage,
     refreshSharedKeys,
-    pushAuditLog,
     scheduleStore,
   };
 }
@@ -74,7 +71,7 @@ describe('reportSchedules', () => {
   });
 
   it('normalizes recipients and formats when saving schedules', async () => {
-    const { refreshSharedKeys, pushAuditLog, scheduleStore, storage } = createInMemoryScheduleStore();
+    const { refreshSharedKeys, scheduleStore, storage } = createInMemoryScheduleStore();
 
     const saved = await scheduleStore.saveReportSchedule({
       name: 'Báo cáo tuần',
@@ -91,11 +88,6 @@ describe('reportSchedules', () => {
     expect(typeof saved.nextRun).toBe('string');
     expect(storage.get(REPORT_SCHEDULE_KEY)).toBeTruthy();
     expect(refreshSharedKeys).toHaveBeenCalledWith([REPORT_SCHEDULE_KEY]);
-    expect(pushAuditLog).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'report.schedule.save',
-      }),
-    );
   });
 
   it('clears nextRun for inactive schedules', async () => {
@@ -115,7 +107,7 @@ describe('reportSchedules', () => {
   });
 
   it('deletes schedules by id', async () => {
-    const { pushAuditLog, scheduleStore } = createInMemoryScheduleStore();
+    const { scheduleStore } = createInMemoryScheduleStore();
 
     const entry = await scheduleStore.saveReportSchedule({
       name: 'Tạm thời',
@@ -131,10 +123,5 @@ describe('reportSchedules', () => {
 
     expect(removed).toBe(true);
     expect(scheduleStore.getReportSchedules()).toHaveLength(0);
-    expect(pushAuditLog).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'report.schedule.delete',
-      }),
-    );
   });
 });

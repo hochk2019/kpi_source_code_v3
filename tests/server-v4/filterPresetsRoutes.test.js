@@ -76,7 +76,6 @@ function createApp(runtimeOverrides = {}) {
       removed: { name: `Preset ${presetId}` },
       updatedAt: '2026-03-31T10:15:00.000Z',
     })),
-    pushAuditLog: vi.fn(),
     ...runtimeOverrides,
   };
 
@@ -201,14 +200,6 @@ describe('buildFilterPresetsRouter', () => {
     expect(runtime.deleteFilterPresetForUser).toHaveBeenCalledWith('manager', 'preset-created', {
       actor: 'manager',
     });
-    expect(runtime.pushAuditLog).toHaveBeenCalledTimes(3);
-    expect(runtime.pushAuditLog).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        actor: 'manager',
-        action: 'filter.preset.create',
-      }),
-    );
   });
 
   it('maps legacy error codes to the same response status and messages', async () => {

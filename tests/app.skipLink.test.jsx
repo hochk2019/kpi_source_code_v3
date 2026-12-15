@@ -49,6 +49,7 @@ vi.mock('@/auth/localAuth.js', () => ({
   })),
   loadSession: vi.fn(async () => null),
   logout: vi.fn(async () => null),
+  fetchWithAuth: vi.fn(async () => { throw new Error('fetchWithAuth khong duoc goi trong test skip link'); }),
   getShellState: vi.fn(() => ({ machineBlocked: null, sessionVersion: 0 })),
   subscribeShellState: vi.fn(() => () => {}),
 }));
