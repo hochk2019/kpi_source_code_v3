@@ -96,6 +96,20 @@ async function searchCompanies(pool: Queryable, q: string) {
   });
 }
 
+// Key nhan vien cua trang bao cao = normalizeName phia client (src/lib/storeCoreHelpers.js):
+// bo dau thanh qua NFD, viet thuong, giu nguyen đ. Dialog chi tiet nhan vien doc param staff
+// theo key nay — truyen ten co dau thi param khong match va bi go khoi dia chi.
+function staffReportKey(name: string): string {
+  return (name ?? '')
+    .toString()
+    .replace(/\s+/g, ' ')
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
 async function searchStaff(pool: Queryable, q: string) {
   const contains = `%${escapeLike(q)}%`;
   const result = await pool.query(STAFF_SQL, [contains]);
@@ -104,7 +118,7 @@ async function searchStaff(pool: Queryable, q: string) {
     return {
       title: name,
       subtitle: asText(row.team_name),
-      href: `?tab=reports&view=staff&staff=${encodeURIComponent(name)}`,
+      href: `?tab=reports&view=staff&staff=${encodeURIComponent(staffReportKey(name))}`,
     };
   });
 }

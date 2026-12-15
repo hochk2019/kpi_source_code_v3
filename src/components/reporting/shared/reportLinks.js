@@ -2,6 +2,8 @@
 // (spec report-page-upgrade design mục 7). Thuần, trả về chuỗi query bắt đầu bằng "?".
 // Id tab đã kiểm với KPICalculator.tsx: import, mst-hq, adjustments, rules.
 
+import { normalizeName } from "@/lib/storeCoreHelpers.js";
+
 function toQuery(pairs) {
   const params = new URLSearchParams();
   for (const [key, value] of pairs) {
@@ -57,4 +59,15 @@ export function adjustmentsHref({ from, to, status } = {}) {
 
 export function rulesHref() {
   return "?tab=rules";
+}
+
+// admin-area-upgrade E3 (design 11.2): link toi view "Theo nhan vien" cua trang Bao cao.
+// Param staff la KEY nhan vien (normalizeName: khong dau, viet thuong) — ReportViewer doc
+// key nay de mo dialog chi tiet dung nguoi; ten co dau khong match key va param bi go.
+export function staffReportHref({ staff } = {}) {
+  return toQuery([
+    ["tab", "reports"],
+    ["view", "staff"],
+    ["staff", staff ? normalizeName(staff) : ""],
+  ]);
 }

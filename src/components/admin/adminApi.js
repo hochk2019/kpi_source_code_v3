@@ -23,6 +23,10 @@ function logQuery({ q, area, actor, from, to, before, limit } = {}) {
 
 export function createAdminApi({ request = requestV4Json, fetchFn = fetchWithAuth } = {}) {
   return {
+    /** design 11.2: tim kiem Ctrl K — tra { ok, groups } (groups co the rong). */
+    search(q) {
+      return request('GET', `${BASE}/search?q=${encodeURIComponent(q)}`);
+    },
     /** design 5.1: mot request ve ca muc Tinh trang he thong. */
     getOverview() {
       return request('GET', `${BASE}/overview`);

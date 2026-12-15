@@ -1,7 +1,9 @@
 import React from 'react';
 
 import { SearchField } from '@/components/designSystem/shellPrimitives.tsx';
+import { t } from '@/lib/i18n.js';
 
+// admin-area-upgrade E3 (copy 10.7): placeholder moi noi ro du lieu tim duoc.
 export default function CommandCenterSearchInput({
   inputRef,
   query,
@@ -11,12 +13,12 @@ export default function CommandCenterSearchInput({
   return (
     <SearchField
       ref={inputRef}
-      label="Tìm thao tác trong Command Center"
+      label={t('command.inputAria')}
       hideLabel
       value={query}
       onChange={onChange}
       onKeyDown={onKeyDown}
-      placeholder="Tìm chức năng, biểu đồ, tài liệu hoặc thao tác..."
+      placeholder={t('command.inputPlaceholder')}
       className="flex-1"
       controlClassName="min-h-0 border-0 bg-transparent px-0"
       trailingContent={

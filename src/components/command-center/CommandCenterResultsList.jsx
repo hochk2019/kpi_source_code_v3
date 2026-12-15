@@ -1,15 +1,74 @@
 import React from 'react';
-import { Command as CommandIcon, Pin, PinOff } from 'lucide-react';
+import { Command as CommandIcon } from 'lucide-react';
 
-function CommandCenterResultRow({
-  command,
-  active,
-  pinned,
-  onRun,
-  onPinToggle,
-  onHover,
-}) {
+import { t } from '@/lib/i18n.js';
+
+// admin-area-upgrade E3 (design 11.2, copy 10.7): danh sach ket qua Ctrl K.
+// Muc server la lien ket that (<a href> — mo dung trang qua deep-link); muc command cuc bo
+// la nut bam. Khong animation class tren danh sach. Moi muc kem mot cau hint copy 10.7.
+
+function hintForEntry(entry) {
+  if (entry.type === 'server-item') {
+    return t(`command.hint.${entry.kind}`);
+  }
+  return t('command.hint.navigation');
+}
+
+function rowClassName(active) {
+  return `flex w-full items-start justify-between gap-3 rounded-xl border border-transparent px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ds-accent-ring)] ${
+    active
+      ? 'bg-amber-100/70 text-amber-900 shadow-sm dark:bg-amber-500/10 dark:text-amber-100'
+      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-slate-800'
+  }`;
+}
+
+function EntryBody({ icon, title, subtitle, hint }) {
+  const RowIcon = icon || CommandIcon;
+  return (
+    <>
+      <div className="flex flex-1 items-start gap-3">
+        <span className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300">
+          <RowIcon className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <span>
+          <span className="block text-sm font-semibold leading-tight">{title}</span>
+          {subtitle ? (
+            <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">{subtitle}</span>
+          ) : null}
+        </span>
+      </div>
+      <span className="ml-3 shrink-0 pt-1 text-xs text-gray-400 dark:text-gray-500">{hint}</span>
+    </>
+  );
+}
+
+function ServerItemRow({ entry, active, onHover }) {
+  return (
+    <a
+      href={entry.href}
+      onMouseEnter={onHover}
+      className={rowClassName(active)}
+    >
+      <EntryBody
+        icon={CommandIcon}
+        title={entry.title}
+        subtitle={entry.subtitle}
+        hint={hintForEntry(entry)}
+      />
+    </a>
+  );
+}
+
+function CommandRow({ command, active, onRun, onHover, hint }) {
   const Icon = command.icon || CommandIcon;
+
+  if (command.href) {
+    return (
+      <a href={command.href} onMouseEnter={onHover} className={rowClassName(active)}>
+        <EntryBody icon={Icon} title={command.label} subtitle={command.description} hint={hint} />
+      </a>
+    );
+  }
 
   return (
     <div
@@ -23,49 +82,9 @@ function CommandCenterResultRow({
         }
       }}
       onMouseEnter={onHover}
-      className={`group flex w-full items-start justify-between gap-3 rounded-xl border border-transparent px-3 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ds-accent-ring)] ${
-        active
-          ? 'bg-amber-100/70 text-amber-900 shadow-sm dark:bg-amber-500/10 dark:text-amber-100'
-          : 'text-gray-700 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-slate-800'
-      }`}
+      className={rowClassName(active)}
     >
-      <div className="flex flex-1 items-start gap-3">
-        <span
-          className={`mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 transition group-hover:bg-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300 ${
-            active ? 'bg-amber-500/20 dark:bg-amber-500/20' : ''
-          }`}
-        >
-          <Icon className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <span>
-          <span className="block text-sm font-semibold leading-tight">{command.label}</span>
-          <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
-            {command.description}
-          </span>
-        </span>
-      </div>
-
-      <div className="flex flex-col items-end gap-2 text-xs text-gray-400">
-        {command.usageInfo?.count ? (
-          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:bg-slate-800 dark:text-gray-400">
-            {command.usageInfo.count} lần
-          </span>
-        ) : null}
-
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onPinToggle(command.id);
-          }}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition hover:bg-gray-200 dark:hover:bg-slate-700 ${
-            pinned ? 'border-amber-400 text-amber-500' : 'border-transparent text-gray-400'
-          }`}
-          aria-label={pinned ? 'Bỏ ghim thao tác' : 'Ghim thao tác'}
-        >
-          {pinned ? <Pin className="h-4 w-4" /> : <PinOff className="h-4 w-4" />}
-        </button>
-      </div>
+      <EntryBody icon={Icon} title={command.label} subtitle={command.description} hint={hint} />
     </div>
   );
 }
@@ -73,12 +92,14 @@ function CommandCenterResultRow({
 export default function CommandCenterResultsList({
   entries,
   highlightedIndex,
-  pinnedIds,
-  onRunCommand,
-  onHoverCommand,
-  onTogglePin,
+  onRunEntry,
+  onHoverEntry,
 }) {
-  const visibleCommands = entries.filter((entry) => entry.type === 'command');
+  const selectable = entries.filter((entry) => entry.type === 'server-item' || entry.type === 'command');
+  const indexOfEntry = (entry) =>
+    selectable.findIndex((item) =>
+      item.type === 'server-item' ? item.id === entry.id : item.command.id === entry.command.id,
+    );
 
   return (
     <ul className="grid gap-1">
@@ -94,18 +115,29 @@ export default function CommandCenterResultsList({
           );
         }
 
-        const { command } = entry;
-        const commandIndex = visibleCommands.findIndex((item) => item.command.id === command.id);
+        const entryIndex = indexOfEntry(entry);
+        const active = entryIndex === highlightedIndex;
+
+        if (entry.type === 'server-item') {
+          return (
+            <li key={entry.id}>
+              <ServerItemRow
+                entry={entry}
+                active={active}
+                onHover={() => onHoverEntry(entryIndex)}
+              />
+            </li>
+          );
+        }
 
         return (
-          <li key={command.id}>
-            <CommandCenterResultRow
-              command={command}
-              active={commandIndex === highlightedIndex}
-              pinned={pinnedIds.includes(command.id)}
-              onRun={onRunCommand}
-              onPinToggle={onTogglePin}
-              onHover={() => onHoverCommand(commandIndex)}
+          <li key={entry.command.id}>
+            <CommandRow
+              command={entry.command}
+              active={active}
+              onRun={() => onRunEntry(entry)}
+              onHover={() => onHoverEntry(entryIndex)}
+              hint={hintForEntry(entry)}
             />
           </li>
         );

@@ -4,6 +4,7 @@ import {
   declarationsHref,
   mstHref,
   rulesHref,
+  staffReportHref,
 } from "../src/components/reporting/shared/reportLinks.js";
 
 const BASE = "?tab=import&importTab=list&range=custom&from=2026-11-01&to=2026-11-30";
@@ -76,5 +77,32 @@ describe("mstHref / adjustmentsHref / rulesHref", () => {
       "?tab=adjustments&status=pending",
     );
     expect(adjustmentsHref({ from: "sai", to: "2026-11-30" })).toBe("?tab=adjustments");
+  });
+});
+
+describe("staffReportHref — admin-area-upgrade E3 (design 11.2)", () => {
+  // Browser check E3: param staff cua trang bao cao la KEY nhan vien (khong dau, thuong —
+  // normalizeName trong storeCoreHelpers), khong phai ho ten co dau. Truyen ten co dau thi
+  // dialog chi tiet khong mo va param bi go khoi dia chi.
+  it("param staff la key khong dau viet thuong de trang bao cao mo dung nguoi", () => {
+    expect(staffReportHref({ staff: "Nguyễn Văn An" })).toBe(
+      "?tab=reports&view=staff&staff=nguyen+van+an",
+    );
+    expect(staffReportHref({ staff: "Dương Hoàng Huy" })).toBe(
+      "?tab=reports&view=staff&staff=duong+hoang+huy",
+    );
+  });
+
+  it("chu đ giu nguyen trong key, chi bo dau thanh (browser check da xac nhan)", () => {
+    // Probe thuc te: click ten "Đỗ Thị Lan" trong bang xep hang mo dialog voi key
+    // "đo thi lan" — normalizeName KHONG bien đ thanh d (khac stripDiacritics phia server).
+    expect(staffReportHref({ staff: "Đỗ Thị Lan" })).toBe(
+      "?tab=reports&view=staff&staff=%C4%91o+thi+lan",
+    );
+  });
+
+  it("khong truyen staff thi van mo view staff", () => {
+    expect(staffReportHref()).toBe("?tab=reports&view=staff");
+    expect(staffReportHref({ staff: "" })).toBe("?tab=reports&view=staff");
   });
 });

@@ -389,11 +389,25 @@ const translations = {
     'changePassword.success': 'Đã đổi mật khẩu.',
     'changePassword.error': 'Không thể đổi mật khẩu',
 
-    // Command Center
-    'command.noResults': 'Không tìm thấy kết quả phù hợp.',
-    'command.noResultsHint': 'Thử từ khóa khác hoặc quay về các thao tác được dùng nhiều bên dưới.',
-    'command.searchPlaceholder': 'Tìm lệnh... (Ctrl+K)',
-    'command.searchAria': 'Tìm kiếm lệnh',
+    // Command Center — admin-area-upgrade E3 (copy 10.7)
+    'command.triggerPlaceholder': 'Tìm tờ khai, doanh nghiệp, nhân viên…',
+    'command.inputPlaceholder': 'Gõ số tờ khai, MST, tên doanh nghiệp, tên nhân viên, tên trang…',
+    'command.searchAria': 'Tìm tờ khai, doanh nghiệp, nhân viên',
+    'command.inputAria': 'Ô tìm kiếm Command Center',
+    'command.searching': 'Đang tìm…',
+    'command.empty': 'Không tìm thấy "{q}". Thử gõ số tờ khai, MST hoặc tên.',
+    'command.footer': 'Enter để mở, Esc để đóng. Kết quả theo quyền của bạn.',
+    'command.group.declaration': 'Tờ khai',
+    'command.group.company': 'Doanh nghiệp',
+    'command.group.staff': 'Nhân viên',
+    'command.group.account': 'Tài khoản',
+    'command.group.navigation': 'Đi tới',
+    'command.group.actions': 'Thao tác',
+    'command.hint.declaration': 'Mở chi tiết tờ khai',
+    'command.hint.company': 'Mở trong Gán MST',
+    'command.hint.staff': 'Mở báo cáo nhân viên',
+    'command.hint.account': 'Mở tài khoản',
+    'command.hint.navigation': 'Mở trang',
 
     // Theme Toggle
     'theme.system': 'Theo hệ thống',

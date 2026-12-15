@@ -244,7 +244,7 @@ describe('GET /api/v4/admin/search (design 11.2)', () => {
   it('staff item: subtitle ten to va href reports view=staff', async () => {
     const pool = createPoolStub((text) => {
       if (text.includes('team_members')) {
-        return { rows: [{ full_name: 'Tran Thi Sau', team_name: 'Tổ 1' }] };
+        return { rows: [{ full_name: 'Trần Thị Sáu', team_name: 'Tổ 1' }] };
       }
       return { rows: [] };
     });
@@ -252,9 +252,10 @@ describe('GET /api/v4/admin/search (design 11.2)', () => {
     const res = await request(app).get('/api/v4/admin/search?q=sau').set('Cookie', 'kpi_session=tok-anh.manage');
     const staff = (res.body.groups ?? []).find((group) => group.kind === 'staff');
     expect(staff).toBeTruthy();
-    expect(staff.items[0].title).toBe('Tran Thi Sau');
+    expect(staff.items[0].title).toBe('Trần Thị Sáu');
     expect(staff.items[0].subtitle).toBe('Tổ 1');
-    expect(staff.items[0].href).toBe('?tab=reports&view=staff&staff=Tran%20Thi%20Sau');
+    // param staff la KEY nhan vien (khong dau, thuong) — trang bao cao doc key nay de mo dialog chi tiet.
+    expect(staff.items[0].href).toBe('?tab=reports&view=staff&staff=tran%20thi%20sau');
   });
 
   it('account item chi cho accountManage: subtitle role label va href admin accounts', async () => {

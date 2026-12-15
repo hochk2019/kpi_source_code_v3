@@ -1,106 +1,71 @@
 import {
-  BarChart3,
   Command as CommandIcon,
-  Filter,
-  HelpCircle,
-  History,
   LogIn,
   LogOut,
   MoonStar,
   MonitorSmartphone,
   Settings2,
   Sun,
-  Users,
 } from 'lucide-react';
 
-import { listAccounts } from '@/auth/localAuth.js';
 import { emitCommand } from '@/lib/commandBus.js';
-import { getAppShellAccess, getVisibleAppTabs } from '@/lib/appShellNavigation';
+import { getVisibleAppTabs } from '@/lib/appShellNavigation';
+import { resolveAdminViews } from '@/components/admin/adminAccess.js';
+import { FRAME as ADMIN_FRAME_COPY } from '@/components/admin/adminCopy.js';
+import { REPORT_VIEWS, REPORT_VIEW_LABELS } from '@/components/reporting/reportViews.js';
+
+// admin-area-upgrade E3 (design 11.2): command center chi con dieu huong (tabs, cac muc Quan tri
+// duoc phep, cac view Bao cao) + thao tac ca nhan (theme, doi mat khau, dang nhap/xuat).
+// Ket qua tim kiem du lieu (to khai/doanh nghiep/nhan vien/tai khoan) do server tra ve — xem
+// useCommandCenterState. Khong con pin/recent/usage, khong doc danh sach tai khoan phia client.
 
 export const COMMAND_CENTER_GROUP_TITLES = Object.freeze({
-  pinned: 'Đã ghim',
-  recent: 'Gần đây',
-  navigation: 'Điều hướng nhanh',
-  reports: 'Báo cáo & phát hành',
-  data: 'Dữ liệu & vận hành',
-  display: 'Giao diện & cá nhân hóa',
-  account: 'Tài khoản',
-  automation: 'Tự động hoá & tiện ích',
+  navigation: 'Đi tới',
+  actions: 'Thao tác',
 });
 
-function buildReportShortcutCommands(currentUser) {
-  const canExportReports = currentUser?.permissions?.reportsExport !== false;
-  const commands = [
-    {
-      id: 'reports:scope',
-      group: 'reports',
-      label: 'Báo cáo KPI: chốt phạm vi',
-      description: 'Mở report center tại bước chọn kỳ và phạm vi báo cáo',
-      icon: Filter,
-      keywords: ['bao cao', 'report center', 'pham vi', 'ky', 'scope'],
-      run: () => emitCommand('navigate:tab', { tab: 'reports', focus: 'scope' }),
-    },
-    {
-      id: 'reports:dashboard',
-      group: 'reports',
-      label: 'Báo cáo KPI: dashboard insight',
-      description: 'Đi tới khu insight và drill-down của report center',
-      icon: BarChart3,
-      keywords: ['bao cao', 'dashboard', 'insight', 'drill down', 'thong ke'],
-      run: () => emitCommand('navigate:tab', { tab: 'reports', focus: 'dashboard' }),
-    },
-  ];
+const ADMIN_VIEW_KEYWORDS = {
+  status: ['tinh trang', 'he thong', 'suc khoe', 'status'],
+  log: ['nhat ky', 'log', 'audit'],
+  access: ['truy cap', 'phien', 'dang nhap', 'access'],
+  accounts: ['tai khoan', 'nguoi dung', 'accounts'],
+  backup: ['sao luu', 'khoi phuc', 'backup'],
+};
 
-  if (canExportReports) {
-    commands.push({
-      id: 'reports:export',
-      group: 'reports',
-      label: 'Báo cáo KPI: phát hành & export',
-      description: 'Nhảy thẳng tới khu lịch gửi, export và truy vết báo cáo',
-      icon: History,
-      keywords: ['bao cao', 'export', 'phat hanh', 'lich gui', 'audit'],
-      run: () => emitCommand('navigate:tab', { tab: 'reports', focus: 'export' }),
-    });
-  }
+const REPORT_VIEW_KEYWORDS = {
+  overview: ['bao cao', 'tong quan'],
+  teams: ['bao cao', 'to doi', 'teams'],
+  staff: ['bao cao', 'nhan vien', 'staff'],
+  companies: ['bao cao', 'doanh nghiep', 'cong ty'],
+  hq: ['bao cao', 'hai quan'],
+  adjustments: ['bao cao', 'diem cong tru'],
+  schedule: ['bao cao', 'lich gui'],
+};
 
-  return commands;
+function buildAdminViewCommands(currentUser) {
+  const views = resolveAdminViews(currentUser?.permissions);
+  const tabs = ADMIN_FRAME_COPY?.tabs || {};
+  return views.map((view) => ({
+    id: `navigate:admin:${view}`,
+    group: 'navigation',
+    label: `Quản trị: ${tabs[view] || view}`,
+    description: 'Mở trang Quản trị đúng mục này',
+    icon: CommandIcon,
+    keywords: ['quan tri', 'admin', ...(ADMIN_VIEW_KEYWORDS[view] || [])],
+    href: `?tab=admin&view=${view}`,
+  }));
 }
 
-function buildAccountSearchCommands(currentUser) {
-  const access = getAppShellAccess(currentUser);
-  if (!access.adminViews.includes('accounts')) {
-    return [];
-  }
-
-  return listAccounts()
-    .slice()
-    .sort((leftAccount, rightAccount) => {
-      const left = `${leftAccount?.name || ''} ${leftAccount?.username || ''}`.trim();
-      const right = `${rightAccount?.name || ''} ${rightAccount?.username || ''}`.trim();
-      return left.localeCompare(right, 'vi');
-    })
-    .map((account) => {
-      const teamMeta = account?.teamName ? ` • ${account.teamName}` : '';
-      const memberMeta = account?.memberName ? ` • ${account.memberName}` : '';
-
-      return {
-        id: `account:user:${account.username}`,
-        group: 'account',
-        label: `Người dùng: ${account.name || account.username}`,
-        description: `${account.username} • ${account.role || 'viewer'}${teamMeta}${memberMeta}`,
-        icon: Users,
-        keywords: [
-          'nguoi dung',
-          'tai khoan',
-          account?.username || '',
-          account?.name || '',
-          account?.role || '',
-          account?.teamName || '',
-          account?.memberName || '',
-        ].filter(Boolean),
-        run: () => emitCommand('navigate:tab', { tab: 'accounts' }),
-      };
-    });
+function buildReportViewCommands() {
+  return REPORT_VIEWS.map((view) => ({
+    id: `navigate:reports:${view}`,
+    group: 'navigation',
+    label: `Báo cáo: ${REPORT_VIEW_LABELS[view] || view}`,
+    description: 'Mở trang Báo cáo KPI đúng view này',
+    icon: CommandIcon,
+    keywords: REPORT_VIEW_KEYWORDS[view] || ['bao cao'],
+    href: `?tab=reports&view=${view}`,
+  }));
 }
 
 export function buildCommandCenterCommands({
@@ -112,7 +77,6 @@ export function buildCommandCenterCommands({
   themePreference,
 }) {
   const isLoggedIn = Boolean(currentUser?.username && currentUser.username !== 'guest');
-  const access = getAppShellAccess(currentUser);
   const loginHandler = typeof onRequestLogin === 'function' ? onRequestLogin : () => {};
   const logoutHandler = typeof onRequestLogout === 'function' ? onRequestLogout : () => {};
   const changePasswordHandler =
@@ -129,39 +93,11 @@ export function buildCommandCenterCommands({
       keywords: tab.commandKeywords || [],
       run: () => emitCommand('navigate:tab', { tab: tab.id }),
     })),
-    {
-      id: 'data:favorites',
-      group: 'data',
-      label: 'Quản lý bộ lọc yêu thích',
-      description: 'Áp dụng nhanh preset bộ lọc trong Import Data',
-      icon: Filter,
-      keywords: ['bo loc', 'preset', 'yeu thich'],
-      run: () => emitCommand('navigate:tab', { tab: 'import', focus: 'favorites' }),
-    },
-    {
-      id: 'data:sync-status',
-      group: 'data',
-      label: 'Kiểm tra trạng thái đồng bộ ECUS',
-      description: 'Mở bảng theo dõi đồng bộ và nhật ký lỗi gần nhất',
-      icon: History,
-      keywords: ['dong bo', 'ecus', 'nhat ky'],
-      run: () => emitCommand('navigate:tab', { tab: 'health', focus: 'sync' }),
-      hidden: !access.adminViews.includes('status'),
-    },
-    ...buildReportShortcutCommands(currentUser),
-    ...buildAccountSearchCommands(currentUser),
-    {
-      id: 'notifications:open',
-      group: 'navigation',
-      label: 'Xem thông báo hệ thống',
-      description: 'Theo dõi sự kiện đồng bộ, cảnh báo và nhắc việc',
-      icon: HelpCircle,
-      keywords: ['thong bao', 'notification'],
-      run: () => emitCommand('open:notifications'),
-    },
+    ...buildAdminViewCommands(currentUser),
+    ...buildReportViewCommands(),
     {
       id: 'display:theme-light',
-      group: 'display',
+      group: 'actions',
       label: 'Chuyển sang giao diện sáng',
       description: 'Tông sáng phù hợp môi trường văn phòng',
       icon: Sun,
@@ -171,7 +107,7 @@ export function buildCommandCenterCommands({
     },
     {
       id: 'display:theme-dark',
-      group: 'display',
+      group: 'actions',
       label: 'Chuyển sang giao diện tối',
       description: 'Giảm chói mắt khi làm việc ban đêm',
       icon: MoonStar,
@@ -181,7 +117,7 @@ export function buildCommandCenterCommands({
     },
     {
       id: 'display:theme-system',
-      group: 'display',
+      group: 'actions',
       label: 'Theo dõi theme của Windows',
       description: 'Tự đồng bộ với chế độ sáng/tối của hệ điều hành',
       icon: MonitorSmartphone,
@@ -191,7 +127,7 @@ export function buildCommandCenterCommands({
     },
     {
       id: 'display:theme-contrast',
-      group: 'display',
+      group: 'actions',
       label: 'Bật theme tương phản cao',
       description: 'Tăng độ tương phản, hỗ trợ người khiếm thị',
       icon: CommandIcon,
@@ -199,22 +135,13 @@ export function buildCommandCenterCommands({
       run: () => themeHandler('high-contrast'),
       hidden: themePreference === 'high-contrast',
     },
-    {
-      id: 'automation:export-dashboard',
-      group: 'automation',
-      label: 'Mở hướng dẫn xuất dashboard PNG',
-      description: 'Xem nhanh cách xuất hình ảnh dashboard KPI',
-      icon: BarChart3,
-      keywords: ['xuat', 'png', 'bao cao'],
-      run: () => emitCommand('navigate:tab', { tab: 'reports', focus: 'export' }),
-    },
   ];
 
   if (isLoggedIn) {
     commands.push(
       {
         id: 'account:change-password',
-        group: 'account',
+        group: 'actions',
         label: 'Đổi mật khẩu đăng nhập',
         description: 'Tăng cường bảo mật cho tài khoản nội bộ',
         icon: Settings2,
@@ -223,7 +150,7 @@ export function buildCommandCenterCommands({
       },
       {
         id: 'account:logout',
-        group: 'account',
+        group: 'actions',
         label: 'Đăng xuất khỏi hệ thống',
         description: 'Kết thúc phiên làm việc hiện tại',
         icon: LogOut,
@@ -234,7 +161,7 @@ export function buildCommandCenterCommands({
   } else {
     commands.push({
       id: 'account:login',
-      group: 'account',
+      group: 'actions',
       label: 'Đăng nhập quản trị',
       description: 'Mở hộp thoại đăng nhập tài khoản admin',
       icon: LogIn,

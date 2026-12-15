@@ -4,17 +4,20 @@ import { subscribeCommand } from '@/lib/commandBus.js';
 import { buildCommandCenterCommands } from '@/components/command-center/commandCenterCommands.js';
 import {
   formatCommandEntries,
-  getCommandCenterEmptySuggestions,
+  listSelectableEntries,
 } from '@/components/command-center/commandCenterResults.js';
-import {
-  loadCommandCenterUsage,
-  registerCommandCenterUsage,
-} from '@/components/command-center/commandCenterUsage.js';
-import {
-  readCommandCenterPins,
-  subscribeToCommandCenterPins,
-  writeCommandCenterPins,
-} from '@/components/command-center/pinStorage.js';
+import { adminApi } from '@/components/admin/adminApi.js';
+import { t } from '@/lib/i18n.js';
+
+// admin-area-upgrade E3 (design 11.2): go phim gui tim kiem server sau 250ms dung go;
+// cau tra loi cu hon khong bao gio de len cau moi hon (seq guard); duoi 2 ky tu khong goi server.
+
+const SEARCH_DEBOUNCE_MS = 250;
+const MIN_QUERY_LENGTH = 2;
+
+function groupTitle(key) {
+  return t(`command.group.${key}`);
+}
 
 export function useCommandCenterState({
   currentUser,
@@ -26,12 +29,14 @@ export function useCommandCenterState({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [pinned, setPinned] = useState(() => readCommandCenterPins());
-  const [usage, setUsage] = useState(() => loadCommandCenterUsage());
+  const [serverGroups, setServerGroups] = useState([]);
+  const [searching, setSearching] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const inputRef = useRef(null);
   const dialogId = useId();
   const dialogTitleId = useId();
+  const searchSeqRef = useRef(0);
+  const debounceTimerRef = useRef(null);
 
   const commands = useMemo(
     () =>
@@ -54,23 +59,73 @@ export function useCommandCenterState({
   );
 
   const entries = useMemo(
-    () => formatCommandEntries(commands, pinned, usage, query),
-    [commands, pinned, query, usage],
+    () => formatCommandEntries({ commands, serverGroups, query, groupTitle }),
+    [commands, serverGroups, query],
   );
-  const visibleCommands = useMemo(
-    () => entries.filter((entry) => entry.type === 'command'),
-    [entries],
-  );
-  const emptySuggestions = useMemo(
-    () => getCommandCenterEmptySuggestions(commands, pinned, usage),
-    [commands, pinned, usage],
-  );
-  const activeCommand = visibleCommands[highlightedIndex]?.command || null;
+  const visibleCommands = useMemo(() => listSelectableEntries(entries), [entries]);
+
+  const clearDebounce = useCallback(() => {
+    if (debounceTimerRef.current) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+  }, []);
+
+  // design 11.2: moi thay doi truy van deu vo hieu cau tra loi dang cho (seq tang) —
+  // chi cau tra loi cua lan goi moi nhat duoc ap vao state.
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
+    searchSeqRef.current += 1;
+    const seq = searchSeqRef.current;
+    const trimmed = query.trim();
+
+    if (trimmed.length < MIN_QUERY_LENGTH) {
+      clearDebounce();
+      setServerGroups([]);
+      setSearching(false);
+      return undefined;
+    }
+
+    setSearching(true);
+    clearDebounce();
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      adminApi
+        .search(trimmed)
+        .then((payload) => {
+          if (searchSeqRef.current !== seq) {
+            return;
+          }
+          const groups = Array.isArray(payload?.groups) ? payload.groups : [];
+          setServerGroups(groups);
+          setSearching(false);
+        })
+        .catch(() => {
+          if (searchSeqRef.current !== seq) {
+            return;
+          }
+          setServerGroups([]);
+          setSearching(false);
+        });
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      clearDebounce();
+    };
+  }, [query, open, clearDebounce]);
 
   useEffect(() => {
     if (!open) {
       setQuery('');
+      setServerGroups([]);
+      setSearching(false);
       setHighlightedIndex(0);
+      // Vo hieu moi cau tra loi dang cho khi dong dialog.
+      searchSeqRef.current += 1;
+      clearDebounce();
       return;
     }
 
@@ -78,7 +133,7 @@ export function useCommandCenterState({
       inputRef.current?.focus();
     }, 60);
     return () => window.clearTimeout(timer);
-  }, [open]);
+  }, [open, clearDebounce]);
 
   useEffect(() => {
     if (highlightedIndex < visibleCommands.length) {
@@ -120,59 +175,76 @@ export function useCommandCenterState({
     return () => unsubscribe();
   }, [openDialog]);
 
-  useEffect(() => {
-    setPinned(readCommandCenterPins());
-    const unsubscribe = subscribeToCommandCenterPins((nextPins) => {
-      setPinned(nextPins);
-    });
-
-    return () => unsubscribe();
-  }, []);
-
-  const handleRunCommand = useCallback((command) => {
-    if (!command || typeof command.run !== 'function') {
+  const openHref = useCallback((href) => {
+    if (!href) {
       return;
     }
+    window.location.assign(href);
+  }, []);
 
-    closeDialog();
-    setUsage((previousUsage) => registerCommandCenterUsage(previousUsage, command.id));
-
-    window.setTimeout(() => {
-      try {
-        command.run();
-      } catch (error) {
-        console.error('Không thể thực thi command', command.id, error);
+  const handleRunCommand = useCallback(
+    (command) => {
+      if (!command) {
+        return;
       }
-    }, 10);
-  }, [closeDialog]);
 
-  const togglePin = useCallback((commandId) => {
-    setPinned((previousPins) => {
-      const nextPins = previousPins.includes(commandId)
-        ? previousPins.filter((item) => item !== commandId)
-        : [...previousPins, commandId];
-      return writeCommandCenterPins(nextPins);
-    });
-  }, []);
+      if (command.href) {
+        closeDialog();
+        openHref(command.href);
+        return;
+      }
+      if (typeof command.run !== 'function') {
+        return;
+      }
 
-  const handleKeyNavigation = useCallback((event) => {
-    if (!visibleCommands.length) {
-      return;
-    }
+      closeDialog();
+      window.setTimeout(() => {
+        try {
+          command.run();
+        } catch (error) {
+          console.error('Không thể thực thi command', command.id, error);
+        }
+      }, 10);
+    },
+    [closeDialog, openHref],
+  );
 
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      setHighlightedIndex((previousIndex) => (previousIndex + 1) % visibleCommands.length);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setHighlightedIndex(
-        (previousIndex) => (previousIndex - 1 + visibleCommands.length) % visibleCommands.length,
-      );
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      handleRunCommand(activeCommand);
-    }
-  }, [activeCommand, handleRunCommand, visibleCommands.length]);
+  const handleRunEntry = useCallback(
+    (entry) => {
+      if (!entry) {
+        return;
+      }
+      if (entry.type === 'server-item') {
+        closeDialog();
+        openHref(entry.href);
+        return;
+      }
+      handleRunCommand(entry.command);
+    },
+    [closeDialog, handleRunCommand, openHref],
+  );
+
+  const handleKeyNavigation = useCallback(
+    (event) => {
+      if (!visibleCommands.length) {
+        return;
+      }
+
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setHighlightedIndex((previousIndex) => (previousIndex + 1) % visibleCommands.length);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setHighlightedIndex(
+          (previousIndex) => (previousIndex - 1 + visibleCommands.length) % visibleCommands.length,
+        );
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        handleRunEntry(visibleCommands[highlightedIndex]);
+      }
+    },
+    [handleRunEntry, highlightedIndex, visibleCommands],
+  );
 
   const updateQuery = useCallback((nextQuery) => {
     setQuery(nextQuery);
@@ -183,18 +255,18 @@ export function useCommandCenterState({
     closeDialog,
     dialogId,
     dialogTitleId,
-    emptySuggestions,
     entries,
     handleKeyNavigation,
     handleRunCommand,
+    handleRunEntry,
     highlightedIndex,
     inputRef,
     open,
     openDialog,
-    pinned,
     query,
+    searching,
+    serverGroups,
     setHighlightedIndex,
-    togglePin,
     updateQuery,
     visibleCommands,
   };

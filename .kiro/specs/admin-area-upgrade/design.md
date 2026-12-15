@@ -868,10 +868,12 @@ at most 5 items per group, groups without items omitted.
   accent insensitive when the table has a folded column, see `migration/files/023_vn_fold.ts`;
   else `ILIKE`); title the company name; subtitle `MST {mst}`; href `?tab=mst-hq&q={mst}`.
 - `staff`: staff of Tổ đội whose name contains q; subtitle the team; href
-  `?tab=reports&view=staff&staff={họ tên}` (the params `ReportViewer.tsx` reads, lines 418 to
+  `?tab=reports&view=staff&staff={key họ tên}` (the params `ReportViewer.tsx` reads, lines 418 to
   436; add a `staffReportHref({ staff })` to `src/components/reporting/shared/reportLinks.js`
   with a test and use it on the client; open the link once in the browser to confirm it lands on
-  that person).
+  that person). `{key họ tên}` is the staff row key the report builds with `normalizeName`
+  (`src/lib/storeCoreHelpers.js`): NFD, no combining marks, lower case, `đ` kept — browser check
+  in E3 proved an accented name does not match the row key and the param gets stripped.
 - `account` (only with `accountManage`): username or name contains q; subtitle the role label;
   href `?tab=admin&view=accounts&account={username}`.
 Client: `commandCenterCommands.js` keeps navigation (tabs, the admin views the user may open,

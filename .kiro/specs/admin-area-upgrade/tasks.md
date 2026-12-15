@@ -649,7 +649,7 @@ view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
     then opens the same dialog for the returned id.
   - Verify: the test file; lint; typecheck:frontend; browser check as D1.
 
-- [ ] **D6 Switch over and delete the old pages** (R1.1, R1.4, R11.2, R11.3; design 1, 2.1, 2.2). Difficulty HIGH.
+- [x] **D6 Switch over and delete the old pages** (R1.1, R1.4, R11.2, R11.3; design 1, 2.1, 2.2). Difficulty HIGH.
   - Delete: `src/components/DataHealthDashboard.tsx`, `data-health-dashboard/`,
     `AccountManager.tsx`, `account-manager/` (move what the new code still imports first),
     `AuditLog.tsx`, `ExportAuditReport.tsx`, `src/lib/auditLog.js`,
@@ -677,7 +677,7 @@ view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
 
 ## Group E. Shell
 
-- [ ] **E1 Login and change password** (R7; design 11.3, 10.8, 4.4). Difficulty MEDIUM.
+- [x] **E1 Login and change password** (R7; design 11.3, 10.8, 4.4). Difficulty MEDIUM.
   - Files: `src/components/Login.tsx`, `ChangePasswordDialog.tsx`, `src/App.tsx`,
     `src/lib/i18n.js` (login and password keys), tests `tests/login.test.jsx`,
     `changePasswordDialog.test.jsx`.
@@ -691,7 +691,7 @@ view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
     `Hai lần nhập mật khẩu mới không giống nhau.`; success closes it and shows `Đã đổi mật khẩu.`
   - Verify: the test files; lint; typecheck:frontend; browser check at 1440 and 390, light and dark.
 
-- [ ] **E2 Bell** (R8.1; design 11.1, 10.7, 5.5). Difficulty MEDIUM.
+- [x] **E2 Bell** (R8.1; design 11.1, 10.7, 5.5). Difficulty MEDIUM.
   - Files: `src/components/NotificationCenter.tsx`, `src/components/admin/useAdminInbox.js`,
     `src/lib/notificationClient.js` (delete when unused), `src/lib/notificationAccess.js`,
     `src/lib/apiRoutes.js` (`alerts` entries), tests `tests/notificationCenter.test.jsx` (read
@@ -709,7 +709,7 @@ view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
   - Verify: the test file; lint; typecheck:frontend; in the browser the network panel shows no
     `alerts` request after login and after three tab switches (paste the request list).
 
-- [ ] **E3 Ctrl K** (R8.2; design 11.2, 10.7). Difficulty MEDIUM.
+- [x] **E3 Ctrl K** (R8.2; design 11.2, 10.7). Difficulty MEDIUM.
   - Files: `src/components/CommandCenter.tsx`, `src/components/command-center/*`,
     `src/components/admin/adminApi.js` (`search`), tests `tests/commandCenter.test.jsx`,
     `useCommandCenterState.test.jsx`.

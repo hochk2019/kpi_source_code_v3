@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5, D6, E1, E2. Next task: E3 (Ctrl K). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5, D6, E1, E2, E3. Next task: E4 (token sweep shell files). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,60 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### E3 — Ctrl K tim kiem server + key nhan vien khong dau (2026-12-15; bead cng-cyma)
+
+- Done (design 11.2, 10.7; tasks E3):
+  - `server-v4/src/modules/admin/search.ts`: them `staffReportKey` (ban sao dung tung buoc cua
+    client `normalizeName`: collapse whitespace + trim, NFD, xoa combining marks U+0300-U+036F,
+    trim, lowercase — giu nguyen chu đ); href staff dung `encodeURIComponent(staffReportKey(name))`.
+  - `src/components/reporting/shared/reportLinks.js`: `staffReportHref` normalize key inline qua
+    `normalizeName` truoc khi encode — ca hai phia (server search href + client href) cung tra
+    mot key, ReportViewer match dung row.key va mo dialog chi tiet dung nguoi.
+  - SPEC BUG da phat hien bang browser probe: design 11.2 viet `staff={ho ten}` nhung
+    ReportViewer match param theo row key khong dau — truyen ten co dau thi dialog chi tiet
+    khong mo va param bi go khoi dia chi sau ~4 s. Ground truth probe: click ten trong bang xep
+    hang mo dialog voi key `duong hoang huy` / `đo thi lan` (chu đ giu nguyen, chi bo dau
+    thanh). Da amend design.md 11.2 cho khop implementation (`{key ho ten}` + ghi chu
+    normalizeName).
+  - Client E3 (da implement tu phien truoc): commandCenterCommands chi con navigation + theme +
+    auth (xoa reports:scope/dashboard/export, data:favorites/sync-status,
+    automation:export-dashboard, account list tu GET /auth/accounts); useCommandCenterState
+    debounce 250 ms + race guard (cau tra loi cu khong bao gio de len cau moi); adminApi.search
+    goi GET /api/v4/admin/search; CommandCenter render server groups + copy 10.7 (placeholder
+    `Tim to khai, doanh nghiep, nhan vien…`, empty sentence mang query, footer hint); xoa
+    pinStorage.js + commandCenterUsage.js + test pin (khong con cho trong copy moi).
+- Verify (command output):
+  - `pnpm exec vitest run tests/commandCenter.test.jsx tests/useCommandCenterState.test.jsx
+    tests/reportLinks.test.js tests/server-v4/adminSearch.test.js`: 50/50 pass — du moi hang
+    test cua spec (debounce 250 ms mot request sau phim cuoi; hai query nhanh cau tra loi dau
+    ve sau khong de len cau hai; result mo href; command ids da xoa khong con; admin views chi
+    hien duoi `Di toi` khi du quyen; mot ky tu khong gui request; empty sentence mang query;
+    khong request GET /auth/accounts; khong animation class tren list) + 2 test pin key
+    normalized (`nguyen van an`, `duong hoang huy`) + edge case chu đ (`%C4%91o+thi+lan`).
+  - Blast radius batch (legacyReportingBridge, appShellUrlState, appShellWorkflowState,
+    appShellNavigation): 58/58 pass.
+  - `pnpm lint`: 0 errors, 2 warnings pre-existing (baseline — adminBackupRoutes.test.js zlib,
+    adminDataCheck.test.js fn).
+  - `pnpm run typecheck:frontend` + `typecheck:server-v4`: exit 0 (lan dau ca hai bi OOM exit
+    2147483651/134 vi stack test + vite con chay; sau khi tat stack chay lai xanh).
+  - `pnpm build:server-v4`: xanh (da rebuild cho browser check).
+  - Browser check playwright tren stack that (Postgres test, API 5001 dist moi, UI 4180 proxy
+    dung VITE_API_PROXY_TARGET): case `Duong Hoang Huy` PASS 8/8 — Ctrl K mo dialog, server
+    result hien, href `staff=duong+hoang+huy`, click land trang bao cao, dialog chi tiet mo
+    dung nguoi, param stable sau 5 s; case edge chu đ `Do Thi Lan` PASS 8/8 — key `đo thi lan`
+    dung, dialog mo dung nguoi.
+  - Full checkpoint `pnpm test:safe:all`: PASS | 8 lo | file 686 pass, 0 fail (686) | test 7626
+    pass, 0 fail, 1 skip (7627) | 393.6 s | log `.tmp/test-runs/20261215-211527-all`.
+- Decisions: key normalization la chi tiet ky thuat thuan tuy (quy tac 5 — design tu chi dinh
+  "the params ReportViewer.tsx reads" + yeu cau browser verify "lands on that person", hai cau
+  do manh hon chu viet tat `{ho ten}`) nen khong dung hoi Lan, ghi nhan o day va amend design;
+  server khong dung `stripDiacritics` co san trong legacy-normalizers vi ham do bien đ thanh d
+  — sai voi key that cua report rows (probe xac nhan `đo thi lan` giu đ); test commandCenter
+  pin href client xay bang key normalized thay vi ten encode nguyen van (fixture mock server
+  href `staff=server` chung minh client xay lai, khong dung href server nguyen van).
+- Open: khong con gi trong pham vi E3. E4 token sweep shell files tiep theo.
+
 
 ### E2 — chuông thông báo 4 hộp thư (2026-12-15; bead cng-2mul)
 
