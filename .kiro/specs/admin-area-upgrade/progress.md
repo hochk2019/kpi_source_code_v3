@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5. Next task: D6 (switch over and delete the old pages). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5, D6, E1. Next task: E2 (notification bell). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,57 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### E1 — đăng nhập + đổi mật khẩu forced mustChangePassword (2026-12-15; bead cng-xc6y)
+
+- Done (design 10.8, 11.3, 4.4; tasks E1):
+  - `Login.tsx` viết lại hoàn toàn: `<form onSubmit>` (Enter submit được), `<label htmlFor>` +
+    `name`/`autoComplete` (`username`/`current-password`), nút Hiện/Ẩn `type="button"`, lỗi có
+    `role="alert"`, validate trống ở client (câu `Nhập tên đăng nhập và mật khẩu.` + focus ô
+    trống đầu tiên), câu server 401/429 hiện nguyên văn, link `Xem không cần đăng nhập` (page)
+    / nút Hủy (modal); bỏ placeholder `admin` gợi ý sai.
+  - `ChangePasswordDialog.tsx` viết lại với forced mode: khi session có `mustChangePassword`
+    thì không nút close/Hủy, Escape và click ngoài không đóng được, có nút `Đăng xuất`; client
+    validation mismatch/same-as-current; toast `Đã đổi mật khẩu.` sau khi đổi thành công.
+  - `App.tsx`: tự mở forced dialog khi session có `mustChangePassword` (wire ở phần render
+    dialog).
+  - `src/lib/i18n.js`: keys `login.*` và `changePassword.*` theo copy design 10.8.
+  - `src/auth/localAuth.js`: (1) `toUserFacingLoginError` passthrough câu server nguyên văn,
+    chỉ network error (failed to fetch/networkerror/cors) dùng câu `Không kết nối được máy
+    chủ. Kiểm tra mạng rồi thử lại.`; (2) BUG THẬT phát hiện nhờ browser check: `requestJson`
+    lấy `payload.error` làm message nhưng server thật trả `error` là OBJECT `{code, message}`
+    → người dùng thấy `[object Object]` trước đây (copy rewrite cũ đã che bug này); đã sửa
+    extract `payload.error.message`; (3) câu validate trống trong `login()` cập nhật theo copy
+    chuẩn `Nhập tên đăng nhập và mật khẩu.`
+  - `src/types/index.ts`: thêm `mustChangePassword?: boolean` vào `AuthAccountView`;
+    `src/components/ui/input.tsx`: forward `ref` (Login cần focus).
+  - Tests mới/vá: `tests/login.test.jsx` (mới), `tests/changePasswordDialog.test.jsx` (mới),
+    `tests/auth.test.jsx` (selector label thay placeholder, copy mới),
+    `tests/helpers/mockApiState.js` (error shape object đúng server thật),
+    `tests/playwright/runtime-login-smoke.spec.js` (label + câu server),
+    `tests/e2e.login-import.test.jsx` (label thay placeholder — bắt được nhờ batch blast radius).
+- Verify (command output):
+  - `pnpm exec vitest run tests/login.test.jsx tests/changePasswordDialog.test.jsx tests/auth.test.jsx`:
+    `Test Files 3 passed (3)`, `Tests 30 passed (30)` — đủ 10 hàng test của spec E1.
+  - Batch blast radius 25 file (mọi file import localAuth/Login/ChangePasswordDialog/mockApiState):
+    246/246 sau khi vá e2e.login-import.
+  - `pnpm lint`: 0 errors, 2 warnings pre-existing (baseline).
+  - `pnpm run typecheck:frontend`: exit 0.
+  - Browser check playwright trên stack thật (dist mới + Postgres test, UI 4180): PASS 32/32
+    checks trên 4 combo (1440/390 × sáng/tối) — câu server nguyên văn `Sai tên đăng nhập hoặc
+    mật khẩu. Còn 9 lần thử, sau đó tài khoản tạm khóa 5 phút.`, forced dialog không đóng được
+    bằng Escape/click ngoài/không nút Hủy, toggle Hiện/Ẩn, focus username; screenshots 1440 +
+    390 đã xem trực quan: copy đúng, layout sạch, dark mode đúng token.
+  - Full checkpoint `pnpm test:safe:all`: PASS | 8 lô | file 688 pass, 0 fail (688) | test 7608
+    pass, 0 fail, 1 skip (7609) | 382.7 s | log `.tmp/test-runs/20261215-192003-all` — bắt buộc
+    vì `requestJson` đổi semantics cho mọi endpoint.
+- Decisions: giữ `requestJson` extract `error.message` cho MỌI endpoint (không chỉ login) vì
+  shape server `{error: {code, message}}` thống nhất toàn API — blast radius đã cover bằng full
+  suite xanh; nhánh validate trống trong `login()` cập nhật copy dù unreachable từ UI (Login
+  validate client trước) để copy nhất quán nếu caller khác dùng trực tiếp.
+- Open: không có cho E1. Console noise 401 trong browser check là lần nhập sai cố ý (expected).
+  `tests/securityHardening.test.js` giữ fixture `Sai tài khoản hoặc mật khẩu` — payload mock
+  server-side không assert, ngoài scope.
 
 ### D5 — backup view (2026-12-15; bead cng-gtdy.20)
 

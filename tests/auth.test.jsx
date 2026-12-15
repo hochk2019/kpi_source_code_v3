@@ -146,7 +146,7 @@ describe('Login component', () => {
     const result = await login('admin', 'admin123');
 
     expect(result.ok).toBe(false);
-    expect(result.error).toMatch(/Không kết nối được máy chủ đăng nhập/i);
+    expect(result.error).toMatch(/Không kết nối được máy chủ\./i);
   });
 
   it('đăng nhập thành công và gọi callback', async () => {
@@ -159,9 +159,9 @@ describe('Login component', () => {
 
 
 
-    await user.type(screen.getByPlaceholderText('admin'), 'admin');
+    await user.type(screen.getByLabelText('Tên đăng nhập'), 'admin');
 
-    await user.type(screen.getByPlaceholderText(/•/), 'admin123');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'admin123');
 
     await user.click(screen.getByRole('button', { name: /đăng nhập/i }));
 
@@ -183,15 +183,15 @@ describe('Login component', () => {
 
 
 
-    await user.type(screen.getByPlaceholderText('admin'), 'sai');
+    await user.type(screen.getByLabelText('Tên đăng nhập'), 'sai');
 
-    await user.type(screen.getByPlaceholderText(/•/), 'matkhau');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'matkhau');
 
     await user.click(screen.getByRole('button', { name: /đăng nhập/i }));
 
 
 
-    await waitFor(() => expect(screen.getByText(/Sai tài khoản hoặc mật khẩu/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Sai tên đăng nhập hoặc mật khẩu/i)).toBeInTheDocument());
 
   });
 

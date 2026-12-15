@@ -39,6 +39,9 @@ export interface AuthAccountView {
   // khoan DANG DUOC XEM, viewAsBy la username quan tri vien that.
   viewAs?: { username: string; name: string } | null;
   viewAsBy?: string | null;
+  // admin-area-upgrade E1 (design 4.4): true khi tai khoan dang dung mat khau do quan tri
+  // vien cap — shell phai mo hop thoai doi mat khau bat buoc truoc khi dung tiep.
+  mustChangePassword?: boolean;
 }
 
 // ─── Teams ───────────────────────────────────────────────────────────────────

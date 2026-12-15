@@ -17,6 +17,7 @@ function Input({
 }: {
   className?: string;
   type?: string;
+  ref?: React.Ref<HTMLInputElement>;
 } & React.InputHTMLAttributes<HTMLInputElement>) {
 
   return (

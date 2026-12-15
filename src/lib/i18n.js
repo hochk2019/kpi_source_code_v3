@@ -359,27 +359,38 @@ const translations = {
     'mstHq.readonly.hqDesc': 'Bạn chỉ có thể xem thông tin đại lý HQ, không thể chỉnh sửa.',
     'mstHq.history.comingSoon': 'Lịch sử thay đổi MST và Đại lý HQ sẽ hiển thị tại đây.',
 
-    // Login
+    // Login (admin-area-upgrade E1, design 10.8 — copy co dinh)
     'login.title': 'Đăng nhập hệ thống KPI',
-    'login.username': 'Tài khoản',
+    'login.subtitle': 'Golden Logistics. Chưa có tài khoản thì báo quản trị viên cấp.',
+    'login.username': 'Tên đăng nhập',
+    'login.usernamePlaceholder': 'Ví dụ: lan.dt…',
     'login.password': 'Mật khẩu',
+    'login.showPassword': 'Hiện',
+    'login.hidePassword': 'Ẩn',
     'login.submit': 'Đăng nhập',
-    'login.submitting': 'Đang đăng nhập...',
+    'login.submitting': 'Đang đăng nhập…',
     'login.cancel': 'Hủy',
+    'login.guestLink': 'Xem không cần đăng nhập',
+    'login.errorRequired': 'Nhập tên đăng nhập và mật khẩu.',
+    'login.errorNetwork': 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
     'login.error': 'Không đăng nhập được',
-    'login.contactAdmin': 'Liên hệ quản trị viên để được cấp tài khoản.',
 
-    // Change Password
+    // Change Password (admin-area-upgrade E1, design 10.8 — copy co dinh)
     'changePassword.title': 'Đổi mật khẩu',
+    'changePassword.forcedTitle': 'Đổi mật khẩu trước khi tiếp tục',
+    'changePassword.forcedBody': 'Mật khẩu hiện tại do quản trị viên cấp. Đặt mật khẩu của riêng bạn để dùng tiếp.',
     'changePassword.currentPassword': 'Mật khẩu hiện tại',
     'changePassword.newPassword': 'Mật khẩu mới',
-    'changePassword.confirmPassword': 'Xác nhận mật khẩu mới',
+    'changePassword.newPasswordHint': 'Ít nhất 8 ký tự, khác mật khẩu hiện tại.',
+    'changePassword.confirmPassword': 'Nhập lại mật khẩu mới',
     'changePassword.cancel': 'Hủy',
-    'changePassword.update': 'Cập nhật',
-    'changePassword.updating': 'Đang xử lý...',
+    'changePassword.logout': 'Đăng xuất',
+    'changePassword.update': 'Đổi mật khẩu',
+    'changePassword.updating': 'Đang xử lý…',
     'changePassword.invalidSession': 'Phiên đăng nhập không hợp lệ',
-    'changePassword.passwordMismatch': 'Xác nhận mật khẩu không khớp',
-    'changePassword.success': 'Đổi mật khẩu thành công. Vui lòng đăng nhập lại nếu được yêu cầu.',
+    'changePassword.passwordMismatch': 'Hai lần nhập mật khẩu mới không giống nhau.',
+    'changePassword.sameAsCurrent': 'Mật khẩu mới phải khác mật khẩu hiện tại.',
+    'changePassword.success': 'Đã đổi mật khẩu.',
     'changePassword.error': 'Không thể đổi mật khẩu',
 
     // Command Center

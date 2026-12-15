@@ -20,8 +20,8 @@ test.describe('runtime non-mock smoke', () => {
 
     await page.goto('/');
     await page.getByRole('button', { name: 'Đăng nhập quản trị' }).click();
-    await page.getByPlaceholder('admin').fill('runtime-smoke-invalid');
-    await page.getByPlaceholder(/•/).fill('runtime-smoke-invalid');
+    await page.getByLabel('Tên đăng nhập').fill('runtime-smoke-invalid');
+    await page.getByLabel('Mật khẩu').fill('runtime-smoke-invalid');
 
     await Promise.all([
       page.waitForResponse((response) => {
@@ -33,12 +33,12 @@ test.describe('runtime non-mock smoke', () => {
       }),
       page.getByRole('button', { name: /^Đăng nhập$/i }).click(),
     ]);
-    await page.getByText(/Sai tài khoản hoặc mật khẩu/i).waitFor({ timeout: 20000 });
+    await page.getByText(/Sai tên đăng nhập hoặc mật khẩu/i).waitFor({ timeout: 20000 });
     expect(loginStatuses.length).toBeGreaterThan(0);
     expect(loginStatuses.some((status) => status === 200 || status === 401 || status === 404)).toBe(true);
 
     await expect(
-      page.getByText(/Không kết nối được máy chủ đăng nhập|Không tìm thấy API đăng nhập/i),
+      page.getByText(/Không kết nối được máy chủ\./i),
     ).toHaveCount(0);
   });
 });

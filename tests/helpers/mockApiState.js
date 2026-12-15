@@ -899,13 +899,19 @@ export function createDefaultHandlers(state) {
 
       if (!account) {
 
-        return jsonResponse({ ok: false, error: 'Sai tài khoản hoặc mật khẩu' }, 401);
+        return jsonResponse(
+          { ok: false, error: { code: 'invalid_credentials', message: 'Sai tên đăng nhập hoặc mật khẩu.' } },
+          401,
+        );
 
       }
 
       if (state.passwords.get(account.username) !== password) {
 
-        return jsonResponse({ ok: false, error: 'Sai tài khoản hoặc mật khẩu' }, 401);
+        return jsonResponse(
+          { ok: false, error: { code: 'invalid_credentials', message: 'Sai tên đăng nhập hoặc mật khẩu.' } },
+          401,
+        );
 
       }
 

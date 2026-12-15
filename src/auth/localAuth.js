@@ -552,7 +552,13 @@ async function requestJson(path, { method = "GET", body } = {}) {
 
   if (!response.ok) {
 
-    const message = payload?.error || payload?.message || `HTTP ${response.status}`;
+    // admin-area-upgrade E1: server v4 tra error la object { code, message } — lay dung
+    // cau message ben trong (truoc day String(object) lam loi hien "[object Object]").
+    const message =
+      (typeof payload?.error?.message === "string" && payload.error.message) ||
+      (typeof payload?.error === "string" && payload.error) ||
+      payload?.message ||
+      `HTTP ${response.status}`;
     const error = new Error(message);
     error.status = response.status;
     throw error;
@@ -684,40 +690,20 @@ function reloadAccountsIfAllowed(user) {
   return reloadAccounts().catch(() => {});
 }
 
+// admin-area-upgrade E1 (design 10.8, 4.3): cau loi server (401/429/403...) hien NGUYEN VAN —
+// khong viet lai. Chi loi mang (khong co cau server) moi dung copy chuan cua 10.8.
 function toUserFacingLoginError(error) {
-  const status = Number(error?.status);
   const rawMessage = String(error?.message || "").trim();
   const normalized = rawMessage.toLowerCase();
 
-  if (!rawMessage) {
-    return "Không đăng nhập được. Vui lòng thử lại.";
-  }
-
   if (
-    normalized.includes("sai tài khoản") ||
-    normalized.includes("sai mat khau") ||
-    normalized.includes("invalid credential") ||
-    status === 401
-  ) {
-    return "Sai tài khoản hoặc mật khẩu";
-  }
-
-  if (status === 404 || normalized.includes("http 404")) {
-    return "Không tìm thấy API đăng nhập. Vui lòng kiểm tra API base/proxy.";
-  }
-
-  if (
+    !rawMessage ||
     normalized.includes("failed to fetch") ||
     normalized.includes("networkerror") ||
     normalized.includes("load failed") ||
-    normalized.includes("cors") ||
     normalized.includes("err_network")
   ) {
-    return "Không kết nối được máy chủ đăng nhập. Vui lòng kiểm tra proxy/CORS.";
-  }
-
-  if (status === 429 || normalized.includes("too many request")) {
-    return "Bạn thử đăng nhập quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.";
+    return "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.";
   }
 
   return rawMessage;
@@ -774,7 +760,7 @@ export async function login(usernameInput, passwordInput) {
 
   if (!username || !password) {
 
-    return { ok: false, error: "Sai tài khoản hoặc mật khẩu" };
+    return { ok: false, error: "Nhập tên đăng nhập và mật khẩu." };
 
   }
 

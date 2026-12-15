@@ -554,9 +554,14 @@ export default function App() {
 
       <Suspense fallback={null}>
 
-        {showChangePassword && auth && (
+        {(showChangePassword || auth?.mustChangePassword === true) && auth && (
 
-          <ChangePasswordDialog currentUser={auth} onClose={handlePasswordDialogClose} />
+          <ChangePasswordDialog
+            currentUser={auth}
+            forced={auth?.mustChangePassword === true}
+            onClose={handlePasswordDialogClose}
+            onLogout={handleLogout}
+          />
 
         )}
 

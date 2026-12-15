@@ -177,9 +177,9 @@ describe('Luồng đăng nhập và import thực tế', () => {
 
     await user.click(await screen.findByRole('button', { name: /^đăng nhập$/i }));
 
-    await user.type(await screen.findByPlaceholderText('admin'), 'admin');
+    await user.type(await screen.findByLabelText('Tên đăng nhập'), 'admin');
 
-    await user.type(await screen.findByPlaceholderText(/•/), 'admin123');
+    await user.type(await screen.findByLabelText('Mật khẩu'), 'admin123');
 
     await user.click(screen.getAllByRole('button', { name: /^đăng nhập$/i }).at(-1));
 
