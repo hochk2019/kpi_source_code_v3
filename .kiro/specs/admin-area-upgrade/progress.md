@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6. Next task: C1 (backup writer, list, settings, schedule, download; design 8.1 to 8.3). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1. Next task: C2 (restore, maintenance, undo, upload; design 8.3 to 8.5). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,101 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### C1 — backup writer, list, settings, schedule, download (2026-12-15; bead cng-gtdy.15)
+
+- Done (design 8.1 to 8.3):
+  - `backupFormat.ts`: dinh dang `.kpibak` — gzip JSON-lines, dong dau header JSON thuong
+    (format/version/schemaVersion/kind/actor/createdAt/tables), moi dong sau la mot bang
+    `{ table, rows }` voi `rows` la TEXT THO jsonb_agg doc tu SQL — tuyet doi khong qua
+    `JSON.parse` nen so lon 9007199254740993 giu nguyen chu so (test ghim byte-identical);
+    sha256 hex dong cuoi, read kiem gzip + checksum + header, bat ky sai khac nao la
+    `BackupInvalidError` (routes anh xa thanh `backup_invalid`). Id pattern
+    `kpi-yyyymmdd-hhmmss-{auto|manual|prerestore|upgrade|upload}.kpibak`; `buildBackupId`
+    theo gio local server; `formatSizeVi` KB nguyen duoi 1 MB, MB mot so le dau phay;
+    `formatHmDdMmYyyy` cho cau event downloaded/restored; `kindLabelVi` cho `{kiểu}`.
+  - `backupStore.ts`: settings trong `config_documents` key `backup_settings_v1` (upsert,
+    doc mac dinh `{ enabled: true, time: '02:30', keep: 14, directory: null }` khi chua co
+    hoac JSON loi); validators time `HH:mm` 00-23:00-59, keep trong [7, 14, 30, 60];
+    `resolveBackupDirectory` mac dinh `<cwd>/data/backups-v4`, `ensureBackupDirectory`,
+    `probeWritable` viet+xoa file tam — thu muc khong ghi duoc la `directory_not_writable`
+    voi cau nguyen van 8.3; `listBackupItems` doc header tung file (bo qua file hong/ten
+    la), newest-first; `pruneBackups` giu keep auto moi nhat + 5 prerestore moi nhat + 3
+    upgrade moi nhat, khong bao gio xoa manual/upload; `backupFilePath` tra null cho id
+    khong hop le — khong bao gio join path tu id chua kiem.
+  - `backupWriter.ts`: query danh sach base table schema public tru 3 bang loai tru
+    (`_migrations`, `_cutover_backfill_checkpoint`, `auth_sessions`), settings doc TRUOC
+    transaction, sau do MOT transaction `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY`
+    doc tung bang bang mot SQL count + `jsonb_agg(to_jsonb(t))::text` (raw text truyen
+    nguyen vao file), COMMIT roi moi build+ghi file — nen transaction khong bao gom ghi
+    dia; busy lock la object injectable (mot instance chia se cho restore o C2), hai
+    backup dong thoi thi cai sau 409 `backup_busy`; loi bat ky ghi event `backup/failed`
+    roi rethrow, lock release trong `finally`; auto thanh cong thi prune (loi prune chi
+    log). Event `backup/created` summary dung design: `Sao lưu thủ công xong, 812 KB` cho
+    file 831,488 bytes (test ghim nguyen cau; stack that in `990 KB` cho 1,013,647 bytes).
+  - `backupRoutes.ts`: `GET /admin/backups` shape 8.3 (settings/lastRestore/schemaVersion/
+    nextRunAt/items, restorable = schemaVersion file khop server), `POST /admin/backups`
+    tao manual, `PUT /admin/backups/settings` validate tung truong + probe thu muc +
+    `onSettingsChanged` hook de wiring reload cron, `GET /admin/backups/:id/download` —
+    id xau (`../x.kpibak`, `kpi-….kpibak/..`, `kpi-2026-auto.kpibak`) 400 `invalid_request`,
+    khong tim thay 404 `not_found`, thanh cong stream octet-stream content-disposition
+    attachment + event `backup/downloaded` summary `Tải bản sao lưu {HH:mm dd/mm/yyyy}`;
+    moi route sau `requireView('backup')` — auditView-only 403, dataHealthManage 200.
+  - `backupSchedule.ts`: factory SYNC (vi `buildV4App` sync) tra handle co `ready`
+    promise — init doc settings tu config_documents trong ready; cron node-cron injectable
+    chay auto hang ngay theo `time` khi `enabled`; `computeNextRunAt` hom nay neu chua qua
+    gio nguoc lai ngay mai, null khi enabled=false; timer upgrade 10s sau tao — backup
+    kind `upgrade` chi khi schema version hien tai cao hon moc da thay lan chay truoc
+    (luu config_documents `backup_upgrade_marker_v1`), khong backup lai khi restart cung
+    version; `reload(settings)` cap nhat cron ngay, race voi init thi settings reload THANG
+    (init khong ghi de — ghim bang test); `stop()` huy ca cron lan timer.
+  - Wiring `build-v4-app.ts`: runner + schedule chi tao khi co `declarationsPagePool`
+    (PostgreSQL mode; sqlite mode tiep tuc 501 `postgres_only` nhu truoc), dispose goi
+    `backupSchedule.stop()`, admin router nhan runner dung chung + hook reload cron sau
+    PUT settings.
+  - `.gitignore`: them `data/backups-v4/` — mot file `.kpibak` chua TOAN BO database nen
+    tuyet doi khong duoc commit, ke ca file cua test stack (decision them sau khi thay
+    file upgrade that xuat hien untracked).
+  - `.cutover/accept-c1-backup.mjs` (new, gitignored): chay backup that tren test stack,
+    kiem file tren dia, header gunzip, download quyen + id xau, newest-first, settings
+    xau bi chan, cleanup file test o cuoi.
+- Verify (all run 2026-12-15):
+  - `adminBackupFormat.test.js` 14/14, `adminBackupStore.test.js` 12/12 — hai file phu
+    26/26; routes+schedule gop 36/36 (routes 19 gom du 13 dong bang test bat buoc cua task
+    + wiring dispose/hook; schedule 17 gom race reload-vs-init).
+  - Regression sweep admin+auth 225/225 pass (14 file).
+  - `pnpm test:safe:all` sau moi sua doi: PASS 7474 test, 0 fail, 1 skip (700 file,
+    400.9 s; log `.tmp/test-runs/20261215-090751-all`).
+  - lint:server-v4 + typecheck:server-v4 exit 0.
+  - Test stack rebuild + restart (process cu tren port 5001 kill truoc): `node
+    .cutover/accept-c1-backup.mjs` ket thuc `RESULT: PASS (23 pass, 0 fail)`. Metrics
+    theo yeu cau cua task: POST /admin/backups as admin in
+    **size 1,013,647 bytes (~990 KB), rows 34,894, duration ~950 ms** cho toan bo
+    database test. Events tren DB that dung copy design: `backup/created` summary
+    `Sao lưu thủ công xong, 990 KB`, `backup/downloaded` `Tải bản sao lưu 09:16
+    15/12/2026`, `backup/settings` `Đổi lịch sao lưu`. File .kpibak test da cleanup.
+  - Bang chung song cua upgrade flow: 10 s sau khi API restart, schedule tu tao
+    `data/backups-v4/kpi-20261215-091607-upgrade.kpibak` — kiem chung doc lai doc lap
+    (gunzip + sha256 trong header tinh tren body) HOP LE, kind upgrade, actor null,
+    schema v28, 33 bang/34,891 rows. File giu lai tren dia (gitignored) nhu mot ban sao
+    luu van hanh binh thuong cua test stack.
+- Decisions (rule 5):
+  - Settings doc truoc transaction (8.2 im lang; doc trong transaction cung duoc nhung
+    khong can — settings khong phai du lieu snapshot) — test ghim BEGIN truoc moi
+    table-read va COMMIT cuoi thay vi ghim vi tri dau tien.
+  - `computeNextRunAt` tra null khi enabled=false — design khong ghim; UI hien thi 'tat'
+    tu settings.enabled chu khong can nextRunAt.
+  - Upgrade backup chi chay khi schema version CAO HON lan truoc (marker trong
+    config_documents) — design noi '10 s sau server start/listen khi schema version
+    changed'; restart cung version khong phai 'changed' nen khong backup lai.
+  - writeFileSync mot lan tu buffer da build xong trong RAM (khong tmp+rename) — file hong
+    do crash giua ghi van bi sha256/gzip tu choi khi restore nen khong the doc du lieu
+    hong; design khong yeu cau atomic.
+  - `backup/downloaded` ghi event voi `actor` lay tu phien dang nhap — nhat quan moi
+    route admin khac.
+- Open: bead follow-up `cng-nyzi` (P3) — wire `readBackupStatus` cua admin overview vao
+  backup store that (hien overview tra backup null); viec do thuoc C2/D vi can
+  lastRestore + auto status day du tu runner.
 
 ### B6 — view-as on the server + accept-admin-api.mjs (2026-12-15; bead cng-gtdy.14)
 

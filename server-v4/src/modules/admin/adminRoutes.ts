@@ -10,6 +10,9 @@ import { buildAdminLogRouter } from './adminLogRoutes.js';
 import { buildAdminOverviewRouter } from './adminOverviewRoutes.js';
 import { buildAdminSearchRouter } from './search.js';
 import { buildAdminViewAsRouter } from './adminViewAsRoutes.js';
+import { buildAdminBackupRouter } from './backup/backupRoutes.js';
+import type { BackupRunner } from './backup/backupWriter.js';
+import type { BackupSettings } from './backup/backupStore.js';
 import type { ResponseTimer } from './responseTimer.js';
 
 type PoolLike = { query: (text: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> };
@@ -35,6 +38,12 @@ export type AdminRouterOptions = {
   // cho trang Tinh trang — build-v4-app truyen instance that, test co the bo trong.
   responseTimer?: ResponseTimer;
   startedAt?: string;
+  // C1 (design 8.2/8.3): runner sao luu dung chung voi lich cron (busy lock ben trong)
+  // + hook len lich lai cron sau khi PUT settings.
+  backup?: {
+    runner?: BackupRunner;
+    onSettingsChanged?: (settings: BackupSettings) => void;
+  };
 };
 
 export function buildAdminRouter(domainModule: DomainModule, options: AdminRouterOptions): Router {
@@ -60,6 +69,7 @@ export function buildAdminRouter(domainModule: DomainModule, options: AdminRoute
   router.use('/', buildAdminOverviewRouter(options));
   router.use('/', buildAdminSearchRouter(options));
   router.use('/', buildAdminViewAsRouter(options));
+  router.use('/', buildAdminBackupRouter(options));
 
   return router;
 }

@@ -460,7 +460,7 @@ rows "LIST COMMIT 14.2".
 
 ## Group C. Backup and restore
 
-- [ ] **C1 Backup writer, list, settings, schedule, download** (R6.1, R6.2; design 8.1 to 8.3). Difficulty HIGH.
+- [x] **C1 Backup writer, list, settings, schedule, download** (R6.1, R6.2; design 8.1 to 8.3). Difficulty HIGH.
   - Files: `server-v4/src/modules/admin/backup/` (`backupFormat.ts` header, lines, sha256, gzip,
     id validation; `backupWriter.ts`; `backupStore.ts` directory, list, prune, settings;
     `backupSchedule.ts`; `backupRoutes.ts`), `build-v4-app.ts` (start, 10 s upgrade backup,

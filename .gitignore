@@ -44,3 +44,7 @@ evidence/import-area-redesign/sample-list-commit.xlsx
 data/*.sqlite
 data/*.sqlite-shm
 data/*.sqlite-wal
+
+# Backup files of the admin area (design 8): a .kpibak holds the whole database,
+# so it must never be committed — regardless of which schema version created it.
+data/backups-v4/

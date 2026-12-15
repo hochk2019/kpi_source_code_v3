@@ -19,6 +19,11 @@ import {
   createNightlyDataCheck,
   type NightlyDataCheckHandle,
 } from '../modules/admin/dataCheck.js';
+import { createBackupRunner } from '../modules/admin/backup/backupWriter.js';
+import {
+  createBackupSchedule,
+  type BackupScheduleHandle,
+} from '../modules/admin/backup/backupSchedule.js';
 import { readSyncStatusSnapshot } from '../modules/declarations/ecusAutoSyncStatus.js';
 import { listUnknownTypeCodes } from '../modules/kpi-rules/unknownTypeCodesService.js';
 import { isPublicViewerEnabled } from '../modules/auth/publicViewer.js';
@@ -113,6 +118,8 @@ export type BuildV4AppOptions = ServerV4ConfigInput & {
   admin?: {
     responseTimer?: ResponseTimer;
     nightlyDataCheck?: NightlyDataCheckHandle;
+    // C1 (design 8.2): lich sao luu tu dong — test tiem handle gia de kiem dispose.
+    backupSchedule?: BackupScheduleHandle;
   };
   dataHealth?: {
     readDataHealthSnapshot?: () => Promise<unknown>;
@@ -258,6 +265,34 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   const nightlyDataCheck: NightlyDataCheckHandle | undefined = declarationsPagePool
     ? options.admin?.nightlyDataCheck ?? createNightlyDataCheck({ pool: declarationsPagePool })
     : undefined;
+  // design 8.2 (admin-area-upgrade C1): schema version doc tu _migrations — dung chung
+  // cho backup runner/schedule lan ports cua admin router ben duoi.
+  const readSchemaVersion = async (): Promise<number> => {
+    if (!declarationsPagePool) {
+      return 0;
+    }
+    const result = await declarationsPagePool.query('SELECT max(version) AS v FROM _migrations');
+    return Number(result.rows?.[0]?.v) || 0;
+  };
+  // C1: runner sao luu chia se busy lock voi restore (C2 sau nay) — chi PostgreSQL.
+  // systemEvents co the vang trong test; khi do runner khong co cho ghi event nen khong tao.
+  const backupRunner =
+    declarationsPagePool && systemEvents
+      ? createBackupRunner({
+          pool: declarationsPagePool,
+          events: systemEvents,
+          schemaVersion: readSchemaVersion,
+        })
+      : undefined;
+  const backupSchedule: BackupScheduleHandle | undefined =
+    declarationsPagePool && backupRunner
+      ? options.admin?.backupSchedule ??
+        createBackupSchedule({
+          pool: declarationsPagePool,
+          runner: backupRunner,
+          schemaVersion: readSchemaVersion,
+        })
+      : undefined;
   // Thoi diem server khoi dong — hien thi tren trang Tinh trang (design 5.1 server.startedAt).
   const serverStartedAt = new Date().toISOString();
 
@@ -291,6 +326,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   app.locals.runtimePersistenceDispose = async () => {
     autoSyncTicker?.stop();
     nightlyDataCheck?.stop();
+    backupSchedule?.stop();
     await accessTracker?.dispose();
     await machineBlockGuard?.dispose();
     await alertsRuntime.dispose?.();
@@ -379,14 +415,16 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
             readUnknownTypeCodes: () =>
               listUnknownTypeCodes(persistence.kpiRulesReader, persistence.typeCodeCountsSource),
             isPublicViewerEnabled: () => isPublicViewerEnabled(),
-            schemaVersion: async () => {
-              if (!declarationsPagePool) {
-                return 0;
-              }
-              const result = await declarationsPagePool.query('SELECT max(version) AS v FROM _migrations');
-              return Number(result.rows?.[0]?.v) || 0;
-            },
+            schemaVersion: readSchemaVersion,
           },
+          backup: backupRunner
+            ? {
+                runner: backupRunner,
+                // PUT settings thanh cong thi len lich lai cron ngay (design 8.2/8.3);
+                // schedule co the vang khi test tiem runner ma khong tiem schedule.
+                onSettingsChanged: (settings) => backupSchedule?.reload(settings),
+              }
+            : undefined,
         }),
       );
       continue;
