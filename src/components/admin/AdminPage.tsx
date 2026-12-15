@@ -12,12 +12,13 @@ import { FRAME } from './adminCopy.js';
 type AdminViewProps = {
   currentUser: AuthAccountView | null | undefined;
   views: string[];
-  onOpenView: (view: string) => void;
+  onOpenView: (view: string, params?: Record<string, string>) => void;
 };
 
 const VIEW_COMPONENTS: Record<string, React.LazyExoticComponent<React.ComponentType<AdminViewProps>>> = {
   status: React.lazy(() => import('./status/AdminStatusView.jsx')),
   log: React.lazy(() => import('./log/AdminLogView.jsx')),
+  accounts: React.lazy(() => import('./accounts/AdminAccountsView.jsx')),
 };
 
 // design 2.4: tham so rieng cua tung muc — doi muc thi bo tham so cua muc cu.
@@ -28,10 +29,15 @@ function readViewParam(): string | null {
   return new URLSearchParams(window.location.search).get('view');
 }
 
-function writeViewParam(view: string, { dropViewParams }: { dropViewParams: boolean }) {
+function writeViewParam(view: string, { dropViewParams, extraParams }: { dropViewParams: boolean; extraParams?: Record<string, string> }) {
   const params = new URLSearchParams(window.location.search);
   if (dropViewParams) VIEW_PARAMS.forEach((key) => params.delete(key));
   params.set('view', view);
+  if (extraParams) {
+    for (const [key, value] of Object.entries(extraParams)) {
+      if (value) params.set(key, value);
+    }
+  }
   const next = `?${params.toString()}`;
   if (next !== window.location.search) {
     window.history.replaceState(window.history.state, '', window.location.pathname + next + (window.location.hash || ''));
@@ -56,10 +62,10 @@ export default function AdminPage({
   }, [view]);
 
   const openView = useCallback(
-    (next: string) => {
-      if (!views.includes(next) || next === view) return;
-      writeViewParam(next, { dropViewParams: true });
-      setRequested(next);
+    (next: string, extraParams?: Record<string, string>) => {
+      if (!views.includes(next)) return;
+      writeViewParam(next, { dropViewParams: true, extraParams });
+      if (next !== view) setRequested(next);
     },
     [view, views],
   );

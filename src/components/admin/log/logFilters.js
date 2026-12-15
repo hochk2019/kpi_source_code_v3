@@ -1,30 +1,13 @@
 import { rangeDates } from "../adminFormat.js";
+import { readParams, writeParams } from "../adminUrl.js";
 
 // admin-area-upgrade D2 (design 2.4): bo loc cua muc Nhat ky tren URL — q/area/actor/range
 // (today/7d mac dinh/30d/custom), from/to chi di kem custom. Doc mot lan luc mo, ghi bang
-// replaceState de khong them vao lich su trinh duyet.
+// replaceState de khong them vao lich su trinh duyet (helper dung chung: ../adminUrl.js).
+
+export { readParams, writeParams };
 
 export const RANGE_IDS = ["today", "7d", "30d", "custom"];
-
-export function readParams() {
-  return new URLSearchParams(window.location.search);
-}
-
-export function writeParams(updates) {
-  const params = readParams();
-  for (const [key, value] of Object.entries(updates)) {
-    if (value === null || value === undefined || value === "") {
-      params.delete(key);
-    } else {
-      params.set(key, value);
-    }
-  }
-  window.history.replaceState(
-    window.history.state,
-    "",
-    `${window.location.pathname}?${params.toString()}${window.location.hash || ""}`,
-  );
-}
 
 export function initialFilters() {
   const params = readParams();

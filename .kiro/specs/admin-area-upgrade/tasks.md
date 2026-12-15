@@ -602,7 +602,7 @@ view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
     (measure in the browser, paste the number).
   - Verify: the test file; lint; typecheck:frontend; browser check as D1.
 
-- [ ] **D3 Accounts view** (R5; design 10.4). Difficulty HIGH.
+- [x] **D3 Accounts view** (R5; design 10.4). Difficulty HIGH.
   - Files: `accounts/AdminAccountsView.jsx`, `AccountPanel.jsx`, `AccountCreateDialog.jsx`,
     `ResetPasswordDialog.jsx`, `PermissionTable.jsx`, `tests/adminAccountsView.test.jsx`,
     `adminAccountPanel.test.jsx`.

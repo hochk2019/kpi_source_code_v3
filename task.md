@@ -1,5 +1,11 @@
 ## Handoff
 
+Done: admin D3 muc Tai khoan (bead cng-pijc, 2026-12-15) — accounts/AdminAccountsView.jsx (strip 5 o count+label chung element, status ghi explicit len URL; toolbar; bang 7 cot; deep-link create=1/account), AccountPanel.jsx + AccountPanelSections.jsx (PATCH full 17 keys + toast, 409 last_admin revert, doi vai tro, reset/xoa/khoa co confirm dialog, deleted chi Khoi phuc), AccountCreateDialog + ResetPasswordDialog/TemporaryPasswordDialog (mat khau tam mot lan, khong window.confirm/prompt), PermModeTable (chi active), adminApi endpoints /api/v4/auth, adminCopy block ACCOUNTS nguyen van 10.4.
+Verify: 2 file test D3 28/28 du 17 dong bang; regression admin 88/88 (8 file); lint 0 loi; typecheck frontend exit 0; browser that 1440/390 sang/toi khong loi console/request/cuon ngang, panel va dialog tao mo dung.
+Risk: thap — additive trong admin, chi dang ky view trong AdminPage.tsx.
+Decision: conflict username map theo error code sang cau Fixed; mat khau tam la text that; admin role hien Khong can trong panel — chi tiet progress.md.
+Next: task D4 — access view + view-as banner + blocked screen (access/AdminAccessView.jsx, ViewAsBanner.jsx, MachineBlockedScreen.jsx, localAuth session fields; do kho MEDIUM).
+
 Done: admin D2 muc Nhat ky (bead cng-33wd, 2026-12-15) — log/AdminLogView.jsx (bo loc q/area/actor/range ghi URL + dung mot refetch, o chu debounce 300 ms; tai them theo cursor before=nextBefore; tai CSV qua blob co auth), log/LogDetailPanel.jsx (tieu de nhan khu vuc, facts may chu, bang Muc/Truoc/Sau, mo doi tuong la <a href> that, xem moi viec cua nguoi dat actor + dong panel), log/logFilters.js (range today/7d/30d/custom -> from/to gio VN), adminApi/adminCopy mo rong, AdminPage dang ky lazy log.
 Verify: adminLogView 18/18; regression admin 38/38; lint 0 loi; typecheck frontend exit 0; browser 1440/390 sang/toi sach (khong loi console/request/cuon ngang), panel mo dung voi facts may chu; do that trong browser 86px (nguong 220px).
 Risk: thap — additive trong admin, chi mot dong dang ky trong AdminPage.tsx.

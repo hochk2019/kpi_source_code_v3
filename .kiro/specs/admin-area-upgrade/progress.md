@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2. Next task: D3 (accounts view). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3. Next task: D4 (access view, view-as banner, blocked screen). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,49 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### D3 — accounts view (2026-12-15; bead cng-pijc)
+
+- Done (design 3, 4.2-4.5, 10.4):
+  - `accounts/AdminAccountsView.jsx` (339 dong): strip 5 o (count va label trong cung mot text
+    element; nut ghi `status` explicit len URL ke ca `active`), toolbar tim kiem debounce 300 ms /
+    vai tro / Theo tai khoan-Theo quyen / Thêm tài khoản, bang 7 cot dung 10.4, badge `thêm 2 so
+    với vai trò`/`thieu`, `{n}/17 quyền`, deep-link `create=1` va `account=<username>`; bang Theo
+    quyen tach `PermModeTable.jsx` (chi active, copy nguyen van, `Chưa ai có`, click ten mo panel).
+  - `accounts/AccountPanel.jsx` (352) + `AccountPanelSections.jsx` (163): facts, doi vai tro theo
+    `accountRoles`, tick quyen PATCH full map 17 keys qua `clonePermissions` + toast
+    `Đã cấp quyền "Đồng bộ ECUS" cho thang.vd.`, 409 `last_admin` hien cau server va revert
+    checkbox, `Đặt lại theo vai trò` gui template; sessions + hoat dong tu server; khoa/mo khoa/
+    xoa/khoi phuc (tai khoan deleted chi co `Khôi phục tài khoản`); `Xem thử với quyền này` goi
+    view-as API (banner thuoc D4); doi nhan vien KPI bang select inline (chua co + nguoi dang gan).
+  - `accounts/AccountCreateDialog.jsx` (163) + `ResetPasswordDialog.jsx` (83): khong
+    `window.prompt`/`confirm`; mat khau tam hien mot lan trong `TemporaryPasswordDialog` dung
+    chung, xoa khoi state sau khi dong; copy `Đã chép mật khẩu tạm.`; conflict username map ma
+    loi sang cau Fixed `Tên đăng nhập này đã có.`; `DialogTitle asChild` + h2 (mock dialog trong
+    vitest.setup render div).
+  - `adminApi.js`: getAccounts/getAccount/updateAccount/createAccount/resetAccountPassword/
+    deleteAccount/restoreAccount/revokeSession/startViewAs base `/api/v4/auth`; `adminCopy.js`
+    them block ACCOUNTS nguyen van 10.4.
+- Quyet dinh tu chon (rule 5): (1) server tra 409 `Tài khoản đã tồn tại.` nhung copy Fixed bat
+  `Tên đăng nhập này đã có.` — client map theo error code conflict; (2) `Đổi` nhan vien KPI la
+  select inline vi design khong chi tiet; (3) `Xem thử` render + goi API, banner/thoat xem thu
+  thuoc D4; (4) mat khau tam la text that trong dialog (khong chi input value); (5) admin role
+  hien `Không cần` trong panel giong bang.
+- Verify (all run 2026-12-15):
+  - `pnpm exec vitest run tests/adminAccountsView.test.jsx tests/adminAccountPanel.test.jsx
+    --maxWorkers=2`: `Test Files 2 passed (2)`, `Tests 28 passed (28)` — du 17 dong bang test
+    cua D3 (strip, row->panel, PATCH full map, toast, 409 revert, role toast, template, create
+    validation/focus, staff fill, temp password mot lan, reset/delete confirm, deleted chi khoi
+    phuc, Theo quyen, create=1, badge, {n}/17).
+  - Regression admin: `vitest run` 8 file (`adminAccess adminAccountPanel adminAccountsView
+    adminFormat adminLogView adminPage adminPermissions adminStatusView`):
+    `Test Files 8 passed (8)`, `Tests 88 passed (88)`.
+  - `pnpm lint` 0 loi (2 warning pre-existing trong tests/server-v4/adminBackupRoutes.test.js va
+    adminDataCheck.test.js, khong thuoc D3); `pnpm run typecheck:frontend` exit 0.
+  - Browser that (UI 4180, test stack, phien admin): 1440/390 x sang/toi dep ca hai theme, khong
+    loi console, khong request hong, khong cuon ngang trang; panel drawer mo dung voi bang quyen
+    nhom, dialog tao day du truong va hint; mobile wrap gon trong card.
+- Open: nothing.
 
 ### D2 — log view (2026-12-15; bead cng-33wd)
 

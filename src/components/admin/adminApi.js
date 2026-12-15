@@ -5,6 +5,8 @@ import { requestV4Json } from '@/lib/v4WriteRequest.js';
 // trong requestV4Json). Loi nem V4WriteError voi cau tieng Viet cua may chu. D2-D5 them ham.
 
 const BASE = '/api/v4/admin';
+// design 4.5: tao/sua/xoa tai khoan di qua auth module (envelope giong nhau), khong phai admin base.
+const AUTH_BASE = '/api/v4/auth';
 
 function logQuery({ q, area, actor, from, to, before, limit } = {}) {
   const params = new URLSearchParams();
@@ -36,6 +38,42 @@ export function createAdminApi({ request = requestV4Json } = {}) {
     /** design 6.3: chi tiet mot dong nhat ky (changes + facts). */
     getLogDetail(id) {
       return request('GET', `${BASE}/log/detail?id=${encodeURIComponent(id)}`);
+    },
+    /** design 9: moi tai khoan (du trang thai) + nhan vien chua co tai khoan + so holder. */
+    getAccounts() {
+      return request('GET', `${BASE}/accounts`);
+    },
+    /** design 9: mot tai khoan kem phien dang dang nhap va hoat dong gan day. */
+    getAccount(username) {
+      return request('GET', `${BASE}/accounts/${encodeURIComponent(username)}`);
+    },
+    /** design 4.5/3.4: quyen (full map), vai tro, ho so, khoa/mo khoa qua cung route PATCH. */
+    updateAccount(username, payload) {
+      return request('PATCH', `${AUTH_BASE}/accounts/${encodeURIComponent(username)}`, payload);
+    },
+    /** design 4.4: khong gui password — may chu sinh mat khau tam, tra ve mot lan. */
+    createAccount(payload) {
+      return request('POST', `${AUTH_BASE}/accounts`, payload);
+    },
+    /** design 4.4: dat lai mat khau — may chu sinh mat khau tam, xoa moi phien cua tai khoan. */
+    resetAccountPassword(username) {
+      return request('POST', `${AUTH_BASE}/accounts/${encodeURIComponent(username)}/password`, {});
+    },
+    /** design 4.5: xoa mem — khoi phuc duoc trong muc "Da xoa". */
+    deleteAccount(username) {
+      return request('DELETE', `${AUTH_BASE}/accounts/${encodeURIComponent(username)}`);
+    },
+    /** design 4.5: khoi phuc tai khoan da xoa (status deleted -> active). */
+    restoreAccount(username) {
+      return request('POST', `${AUTH_BASE}/accounts/${encodeURIComponent(username)}/restore`, {});
+    },
+    /** design 7.4: dang xuat mot phien tu xa; id la 16 ky tu hex dau cua sha256(token). */
+    revokeSession(sessionId) {
+      return request('DELETE', `${BASE}/sessions/${encodeURIComponent(sessionId)}`);
+    },
+    /** design 4.6: bat dau xem thu voi quyen cua tai khoan khac (30 phut, chi doc). */
+    startViewAs(username) {
+      return request('POST', `${BASE}/view-as`, { username });
     },
     /** design 6.3: tai CSV cac dong khop bo loc (toi da 5.000, UTF-8 BOM). */
     async downloadLogCsv(filters = {}) {
