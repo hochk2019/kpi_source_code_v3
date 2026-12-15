@@ -27,7 +27,7 @@ describe('AppRoot error boundary', () => {
 
     render(<AppRoot />);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Ứng dụng gặp lỗi khi hiển thị.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Trang này gặp lỗi');
     expect(screen.getByText(/Chi tiết kỹ thuật: app root crashed/i)).toBeInTheDocument();
   });
 });

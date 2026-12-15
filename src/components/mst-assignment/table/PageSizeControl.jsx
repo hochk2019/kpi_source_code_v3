@@ -84,8 +84,8 @@ export default function PageSizeControl({
   );
 
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
-      <label htmlFor={selectId} className="font-medium text-gray-700">
+    <div className="flex flex-wrap items-center gap-2 text-sm text-[color:var(--ds-text-secondary)]">
+      <label htmlFor={selectId} className="font-medium text-[color:var(--ds-text-primary)]">
         Số dòng mỗi trang
       </label>
       <select
@@ -118,7 +118,7 @@ export default function PageSizeControl({
             onKeyDown={handleCustomKeyDown}
             aria-describedby={`${selectId}-hint`}
           />
-          <span id={`${selectId}-hint`} className="text-xs text-gray-500">
+          <span id={`${selectId}-hint`} className="text-xs text-[color:var(--ds-text-muted)]">
             Tối thiểu {minValue} dòng
           </span>
         </div>

@@ -68,11 +68,7 @@ const TabPanelLoadingState = ({ tabLabel }: TabPanelLoadingStateProps) => (
 );
 
 const TabPanel = ({ children, panelRootId, tabLabel, panelClassName = 'ds-panel__inner' }: TabPanelProps) => (
-  <RuntimeErrorBoundary
-    level="panel"
-    title={t('shell.error.title', { module: tabLabel })}
-    description={t('shell.error.desc')}
-  >
+  <RuntimeErrorBoundary level="panel">
     <div className={panelClassName} id={panelRootId} tabIndex={-1}>
       <Suspense fallback={<TabPanelLoadingState tabLabel={tabLabel} />}>{children}</Suspense>
     </div>

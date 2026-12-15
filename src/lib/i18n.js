@@ -252,8 +252,6 @@ const translations = {
     // KPI Calculator (Shell)
     'shell.loading': 'Đang tải {module}',
     'shell.loadingDesc': 'Shell đang khởi tạo module và giữ nguyên ngữ cảnh điều hướng hiện tại.',
-    'shell.error.title': 'Không thể hiển thị {module}',
-    'shell.error.desc': 'Bạn có thể thử hiển thị lại module này hoặc chuyển sang tab khác để tiếp tục công việc.',
 
     // Rules Editor
     'rules.error.formatHistory': 'Không thể định dạng thời gian lịch sử quy tắc',
@@ -329,7 +327,6 @@ const translations = {
     'shell.hero.userLabel': 'Người dùng {username}',
     'shell.hero.commandCenterAriaLabel': 'Mở Command Center (Ctrl+K)',
     'shell.hero.searchPlaceholder': 'Tìm kiếm...',
-    'shell.error.description': 'Đã xảy ra lỗi khi hiển thị nội dung. Bạn có thể thử hiển thị lại hoặc chuyển sang tab khác.',
     'shell.background.ariaLabel': 'Trạng thái tác vụ nền',
     'shell.background.activeCount': 'Đang xử lý {count} tác vụ nền',
 

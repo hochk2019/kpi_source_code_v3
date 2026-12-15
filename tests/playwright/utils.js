@@ -28,22 +28,25 @@ export async function loginAsAdmin(page) {
 
   await page.goto('/');
 
-  const loginButton = page.getByRole('button', { name: 'Đăng nhập quản trị' });
-  const logoutButton = page.getByRole('button', { name: 'Đăng xuất' });
+  // Copy moi tu E1: nut shell la "Dang nhap" (app.login), form co label chuan a11y.
+  // Nut "Dang xuat" nam trong dropdown AccountMenu nen khong the dung lam dau hieu da login;
+  // thay bang trigger account menu (chi hien khi co phien dang nhap).
+  const loginButton = page.getByRole('button', { name: 'Đăng nhập', exact: true });
+  const accountMenuTrigger = page.locator('.ds-account-menu__trigger');
 
   await Promise.race([
     loginButton.waitFor({ state: 'visible', timeout: 10000 }),
-    logoutButton.waitFor({ state: 'visible', timeout: 10000 }),
+    accountMenuTrigger.waitFor({ state: 'visible', timeout: 10000 }),
   ]);
 
-  if (await logoutButton.isVisible().catch(() => false)) {
+  if (await accountMenuTrigger.isVisible().catch(() => false)) {
     return;
   }
 
   await loginButton.click();
   // Mock API chấp nhận admin/admin123; spec runtime (server thật) truyền mật khẩu qua env, không ghi vào repo.
-  await page.getByPlaceholder('admin').fill(process.env.PLAYWRIGHT_ADMIN_USERNAME || 'admin');
-  await page.getByPlaceholder(/•/).fill(process.env.PLAYWRIGHT_ADMIN_PASSWORD || 'admin123');
+  await page.getByLabel('Tên đăng nhập').fill(process.env.PLAYWRIGHT_ADMIN_USERNAME || 'admin');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(process.env.PLAYWRIGHT_ADMIN_PASSWORD || 'admin123');
 
   const loginResponse = await Promise.all([
     page.waitForResponse((resp) => {
@@ -53,7 +56,8 @@ export async function loginAsAdmin(page) {
       const pathname = new URL(resp.url()).pathname;
       return pathname === '/api/v4/auth/login';
     }),
-    page.getByRole('button', { name: /^Đăng nhập$/i }).click(),
+    // Submit trong form login: nut shell cung ten "Dang nhap" van nam trong DOM nen phai scope vao form.
+    page.locator('form').getByRole('button', { name: /^Đăng nhập$/i }).click(),
   ]).then(([response]) => response);
 
   if (loginResponse.status() >= 400) {
@@ -61,8 +65,7 @@ export async function loginAsAdmin(page) {
     throw new Error(`Đăng nhập quản trị thất bại (${loginResponse.status()}): ${payload}`);
   }
 
-  const signedInWithoutReload = await page
-    .getByRole('button', { name: 'Đăng xuất' })
+  const signedInWithoutReload = await accountMenuTrigger
     .isVisible()
     .catch(() => false);
 
@@ -70,8 +73,8 @@ export async function loginAsAdmin(page) {
     await page.reload();
   }
 
-  await page.getByRole('button', { name: 'Đăng xuất' }).waitFor({ timeout: 20000 });
-  await page.getByRole('button', { name: 'Đăng nhập quản trị' }).waitFor({ state: 'hidden', timeout: 20000 });
+  await accountMenuTrigger.waitFor({ timeout: 20000 });
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).waitFor({ state: 'hidden', timeout: 20000 });
 
 }
 

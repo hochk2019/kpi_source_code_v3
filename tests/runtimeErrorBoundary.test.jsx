@@ -9,18 +9,22 @@ function AlwaysCrash() {
   throw new Error('boom');
 }
 
-function RecoverableBoundaryHarness() {
-  const [shouldCrash, setShouldCrash] = React.useState(true);
-
-  return (
-    <RuntimeErrorBoundary
-      title="Panel gặp lỗi."
-      description="Có thể thử hiển thị lại panel."
-      onReset={() => setShouldCrash(false)}
-    >
-      {shouldCrash ? <AlwaysCrash /> : <div>Panel đã phục hồi</div>}
-    </RuntimeErrorBoundary>
-  );
+function stubLocationReload() {
+  const reloadMock = vi.fn();
+  const originalLocation = window.location;
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: { ...originalLocation, reload: reloadMock },
+  });
+  return {
+    reloadMock,
+    restore() {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      });
+    },
+  };
 }
 
 describe('RuntimeErrorBoundary', () => {
@@ -29,18 +33,44 @@ describe('RuntimeErrorBoundary', () => {
     vi.restoreAllMocks();
   });
 
-  it('hiển thị fallback và cho phép reset boundary', async () => {
+  it('hiển thị fallback theo copy 10.9 và nút Tải lại trang reload trang', async () => {
     const user = userEvent.setup();
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { reloadMock, restore } = stubLocationReload();
 
-    render(<RecoverableBoundaryHarness />);
+    try {
+      render(
+        <RuntimeErrorBoundary>
+          <AlwaysCrash />
+        </RuntimeErrorBoundary>,
+      );
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Panel gặp lỗi.');
-    expect(screen.getByRole('alert')).toHaveTextContent('Lỗi runtime');
-    expect(screen.getByText(/Chi tiết kỹ thuật: boom/i)).toBeInTheDocument();
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('Trang này gặp lỗi');
+      expect(alert).toHaveTextContent(
+        'Tải lại trang. Nếu vẫn lỗi, báo quản trị viên kèm thời điểm xảy ra.',
+      );
+      expect(screen.getByText(/Chi tiết kỹ thuật: boom/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Thử hiển thị lại/i }));
+      await user.click(screen.getByRole('button', { name: 'Tải lại trang' }));
 
-    expect(screen.getByText('Panel đã phục hồi')).toBeInTheDocument();
+      expect(reloadMock).toHaveBeenCalledTimes(1);
+    } finally {
+      restore();
+    }
+  });
+
+  it('vẫn cho phép override title/description qua props', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(
+      <RuntimeErrorBoundary title="Panel tùy chỉnh gặp lỗi." description="Mô tả tùy chỉnh.">
+        <AlwaysCrash />
+      </RuntimeErrorBoundary>,
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Panel tùy chỉnh gặp lỗi.');
+    expect(alert).toHaveTextContent('Mô tả tùy chỉnh.');
   });
 });

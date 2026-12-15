@@ -212,8 +212,6 @@ export default function AppShellFrame({
           <div className="ds-app-shell__content">
             <RuntimeErrorBoundary
               level="panel"
-              title={t('shell.error.title')}
-              description={t('shell.error.description')}
               resetKeys={[value]}
             >
               <RestoredFiltersNotice onCleared={() => setContentKey((key) => key + 1)} />

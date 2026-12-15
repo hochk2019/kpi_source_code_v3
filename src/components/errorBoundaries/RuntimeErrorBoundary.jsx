@@ -11,33 +11,32 @@ function areResetKeysEqual(previousKeys = [], nextKeys = []) {
 function DefaultFallback({
   error,
   level = 'panel',
-  title = 'Đã xảy ra lỗi khi hiển thị nội dung.',
-  description = 'Bạn có thể thử hiển thị lại. Nếu lỗi tiếp diễn, hãy liên hệ quản trị viên.',
-  resetLabel = 'Thử hiển thị lại',
-  onReset,
+  title = 'Trang này gặp lỗi',
+  description = 'Tải lại trang. Nếu vẫn lỗi, báo quản trị viên kèm thời điểm xảy ra.',
+  resetLabel = 'Tải lại trang',
 }) {
   const wrapperClassName =
     level === 'page'
-      ? 'mx-auto my-10 flex max-w-3xl flex-col gap-4 rounded-3xl border border-red-200 bg-white p-6 shadow-sm dark:border-red-500/30 dark:bg-slate-900'
-      : 'flex flex-col gap-4 rounded-2xl border border-red-200 bg-red-50/70 p-4 text-sm shadow-sm dark:border-red-500/30 dark:bg-red-500/10';
+      ? 'mx-auto my-10 flex max-w-3xl flex-col gap-4 rounded-3xl border border-[color:var(--ds-destructive)]/40 bg-[color:var(--ds-surface-card)] p-6 shadow-sm'
+      : 'flex flex-col gap-4 rounded-2xl border border-[color:var(--ds-destructive)]/40 bg-[color:var(--ds-destructive-soft)] p-4 text-sm shadow-sm';
 
   return (
     <div className={wrapperClassName} role="alert">
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-600 dark:text-red-300">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--ds-destructive)]">
           Lỗi runtime
         </p>
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-300">{description}</p>
+        <h2 className="text-lg font-semibold text-[color:var(--ds-text-primary)]">{title}</h2>
+        <p className="text-sm text-[color:var(--ds-text-secondary)]">{description}</p>
         {error?.message ? (
-          <p className="text-xs text-slate-500 dark:text-slate-400">Chi tiết kỹ thuật: {error.message}</p>
+          <p className="text-xs text-[color:var(--ds-text-muted)]">Chi tiết kỹ thuật: {error.message}</p>
         ) : null}
       </div>
       <div>
         <button
           type="button"
-          onClick={onReset}
-          className="rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 dark:border-red-400/40 dark:bg-slate-900 dark:text-red-200 dark:hover:bg-red-500/10"
+          onClick={() => window.location.reload()}
+          className="rounded-lg border border-[color:var(--ds-destructive)]/40 bg-[color:var(--ds-surface-card)] px-3 py-2 text-sm font-medium text-[color:var(--ds-destructive)] transition hover:bg-[color:var(--ds-destructive-soft)]"
         >
           {resetLabel}
         </button>
@@ -98,7 +97,6 @@ class RuntimeErrorBoundary extends React.Component {
           title={title}
           description={description}
           resetLabel={resetLabel}
-          onReset={this.resetErrorBoundary}
         />
       );
     }

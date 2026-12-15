@@ -89,7 +89,7 @@ export default function ThemeToggle({ className = '' }: ThemeToggleProps) {
 
       <DropdownMenuTrigger
 
-        className={`flex items-center gap-2 rounded-full border border-transparent bg-white/70 px-3 py-1.5 text-sm font-medium text-gray-600 shadow-sm transition hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ds-accent-ring)] dark:bg-slate-800/70 dark:text-gray-200 ${className}`.trim()}
+        className={`flex items-center gap-2 rounded-full border border-transparent bg-[color:var(--ds-surface-card)] px-3 py-1.5 text-sm font-medium text-[color:var(--ds-text-secondary)] shadow-sm transition hover:bg-[color:var(--ds-surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ds-accent-ring)] ${className}`.trim()}
 
         aria-label={t('theme.ariaLabel')}
 
@@ -131,7 +131,7 @@ export default function ThemeToggle({ className = '' }: ThemeToggleProps) {
 
                 <span className="block font-semibold">{option.label}</span>
 
-                <span className="block text-xs text-gray-500">{option.description}</span>
+                <span className="block text-xs text-[color:var(--ds-text-muted)]">{option.description}</span>
 
               </span>
 
@@ -183,7 +183,7 @@ export default function ThemeToggle({ className = '' }: ThemeToggleProps) {
 
                 <span className="block font-semibold">{option.label}</span>
 
-                <span className="block text-xs text-gray-500">{option.description}</span>
+                <span className="block text-xs text-[color:var(--ds-text-muted)]">{option.description}</span>
 
               </span>
 

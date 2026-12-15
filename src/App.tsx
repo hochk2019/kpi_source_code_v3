@@ -500,7 +500,7 @@ export default function App() {
 
       <main id="app-main-content" tabIndex={-1} className="py-6">
 
-        <Suspense fallback={<div className="text-sm text-gray-500 dark:text-gray-400">{t('app.loadingDashboard')}</div>}>
+        <Suspense fallback={<div className="text-sm text-[color:var(--ds-text-muted)]">{t('app.loadingDashboard')}</div>}>
 
           <KPICalculator
             authResolved={authResolved}

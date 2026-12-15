@@ -720,7 +720,7 @@ view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
     `GET /auth/accounts`; no animation class on the list.
   - Verify: the test files; lint; typecheck:frontend.
 
-- [ ] **E4 Token sweep of the remaining shell files** (R8.3; design 11.3 last two bullets). Difficulty LOW.
+- [x] **E4 Token sweep of the remaining shell files** (R8.3; design 11.3 last two bullets). Difficulty LOW.
   - Files: `src/components/ThemeToggle.tsx`, `PageSkeleton.tsx`, `errorBoundaries/*`,
     `CommandCenter.tsx`, `command-center/*`, and the files holding the 9 stray classes of F15.
   - Steps: replace raw palette classes with `--ds-*` tokens (read `src/App.css` for the token

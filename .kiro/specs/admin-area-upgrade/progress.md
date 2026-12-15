@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5, D6, E1, E2, E3. Next task: E4 (token sweep shell files). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5, D6, E1, E2, E3, E4. Next task: F1 (lighter first load). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,66 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### E4 — token sweep shell files + error boundary copy 10.9 (2026-12-16; bead cng-9n2r)
+
+- Done (design 10.9, 11.3 hai muc cuoi; tasks E4):
+  - `src/components/errorBoundaries/RuntimeErrorBoundary.jsx` viet lai: copy 10.9 (tieu de
+    `Trang nay gap loi`, than `Tai lai trang. Neu van loi, bao quan tri vien kem thoi diem xay
+    ra.`, nut `Tai lai trang`) o ca hai muc `panel` va `page`; nut goi `window.location.reload()`
+    that thay vi reset state cu (copy moi noi tai lai trang nen nut phai tai lai trang — Lan
+    chot phuong an nay khi duoc hoi); panel dung semantic tokens (`--ds-danger-*` / surface).
+  - Bo copy overrides o 3 use sites (`src/AppRoot.jsx`, `src/components/appShell/AppShellFrame.tsx`,
+    `src/components/KPICalculator.tsx`) de mot copy thong nhat; xoa dead i18n keys `shell.error.*`
+    trong `src/lib/i18n.js` (khong con ai dung sau khi boundary tu giu copy).
+  - Token sweep (raw palette -> `--ds-*`, khong them token moi): `src/components/PageSkeleton.tsx`,
+    `src/components/ThemeToggle.tsx` (hover dung `--ds-surface-muted` vi `--ds-surface-raised`
+    trung mau card trong light mode nen hover cu vo hinh), `src/components/CommandCenter.tsx`,
+    `src/components/command-center/CommandCenterFooter.jsx`, `CommandCenterResultsList.jsx`,
+    `CommandCenterSearchInput.jsx` — bo `backdrop-blur` theo convention overlay cua repo
+    (`bg-black/50` nhu `ui/dialog.tsx`); 4 file stray cua F15 (`src/App.tsx`,
+    `src/components/appShell/AppShellAsyncStates.jsx`,
+    `src/components/mst-assignment/table/PageSizeControl.jsx`,
+    `src/components/reporting/CompanySummaryTable.jsx`).
+  - Fix blast radius E1 trong playwright helpers (nho, block verify — quy tac §0):
+    `tests/playwright/utils.js` `loginAsAdmin` van tim copy login cu (`Dang nhap quan tri`,
+    placeholders) nen khong spec nao dung no chay duoc — doi sang nut `Dang nhap` (exact,
+    tranh strict-mode voi nut submit trong modal), fill theo label `Ten dang nhap` / `Mat
+    khau`, va dau hieu da dang nhap la trigger cua AccountMenu (vi `Dang xuat` gio nam trong
+    dropdown, khong hien san); `tests/playwright/runtime-login-smoke.spec.js` 2 copy fixes
+    cung dang. `tests/playwright/lazy-tab-shell.spec.js` cap nhat copy error boundary 10.9.
+- Verify (command output):
+  - Grep gates UI skill 11.5 (raw palette `slate-|zinc-|neutral-|stone-|gray-`, `bg-white`,
+    `bg-black`, `text-white`, `backdrop-blur`, `outline-none`) tren tat ca file da dung: in ra
+    khong gi — DONE-when cua spec dat.
+  - `pnpm exec vitest run` batch cac file da dung (runtimeErrorBoundary, kpiCalculator.
+    errorBoundary, appRoot.errorBoundary, commandCenter, useCommandCenterState, reportLinks):
+    34/34 pass; boundary tests pin copy 10.9 + hanh vi reload moi (4/4).
+  - `pnpm lint`: 0 errors, 2 warnings pre-existing (baseline — adminBackupRoutes.test.js zlib,
+    adminDataCheck.test.js fn).
+  - `pnpm run typecheck:frontend`: exit 0 (chay mot minh vi chay song song bi OOM exit
+    2147483651 nhu da gap o E3).
+  - Full suite `pnpm test:safe:all`: PASS | file 686 pass, 0 fail (686) | test 7627 pass,
+    0 fail, 1 skip (7627+skip) | log `.tmp/test-runs/20261215-220535-all`.
+  - Browser check playwright tren stack that (API 5001 dist moi, UI 4180): PASS 12/12 — copy
+    10.9 verbatim (`Trang nay gap loi` / than bai / nut `Tai lai trang`) tren ca light va dark;
+    screenshots `.tmp/e4-shots/` (errorboundary, skeleton, ctrlk moi ca hai theme) kiem chung
+    truc quan: panel do semantic tren nen surface token, skeleton token dung do tuong phan.
+  - Playwright `tests/playwright/lazy-tab-shell.spec.js` tren production build (`vite preview`,
+    dist rebuild vi dist cu tu truoc E1): test 2 `admin tab hien thi runtime error boundary khi
+    lazy chunk tai loi` PASS — muc tieu chinh cua E4 xac nhan end-to-end.
+- Decisions: copy 10.9 + reload that la quyet dinh cua Lan (hoi mot lan, chot ca hai muc);
+  chi tiet ky thuat tu quyet (quy tac 5): hover ThemeToggle dung surface-muted, overlay bo
+  backdrop-blur theo convention repo, xoa dead keys thay vi giu, fix playwright helpers trong
+  cung slice vi nho va block verify.
+- Open: (1) 2 test con lai cua `lazy-tab-shell.spec.js` FAIL nhung pre-existing, khong lien
+  quan E4 (test 1 focus `#app-tab-root-admin`; test 3 trang ket o `Dang tai Bao cao KPI` nen
+  quick action khong render — ca hai broken tu thoi E1, chua tung xanh) — da mo bead
+  `cng-lpvv` de dieu tra rieng; (2) `runtime-login-smoke.spec.js` da va copy nhung chua chay
+  lai duoc vi spec can backend that phia sau preview (ngoai moi truong hien tai); (3) cac spec
+  khac dung `loginAsAdmin` (accessibility-admin, adjustments, export-flow, hq-agency,
+  import-flow, import-monitoring, page-heading, report-viewer, runtime-import-reporting-smoke)
+  chua re-run — grep copy cu da sach nhung chi lazy-tab-shell duoc chay thuc te.
 
 ### E3 — Ctrl K tim kiem server + key nhan vien khong dau (2026-12-15; bead cng-cyma)
 

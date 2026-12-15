@@ -10,11 +10,7 @@ export default function AppRoot() {
     <StrictMode>
       <ThemeProvider>
         <AppDialogProvider>
-          <RuntimeErrorBoundary
-            level="page"
-            title="Ứng dụng gặp lỗi khi hiển thị."
-            description="Hãy thử hiển thị lại ứng dụng. Nếu lỗi tiếp diễn, vui lòng tải lại trang hoặc liên hệ quản trị viên."
-          >
+          <RuntimeErrorBoundary level="page">
             <App />
           </RuntimeErrorBoundary>
         </AppDialogProvider>

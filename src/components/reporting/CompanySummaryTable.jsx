@@ -85,7 +85,7 @@ export function CompanySummaryTable({
   return (
     <div className="overflow-auto rounded border">
       <table className="min-w-full text-sm">
-        <thead className="bg-gray-100">
+        <thead className="bg-[color:var(--ds-surface-muted)]">
           <tr>
             {activeColumns.map((column) => {
               const alignClass =
@@ -105,7 +105,7 @@ export function CompanySummaryTable({
         <tbody>
           {sortedRows.length ? (
             sortedRows.map((row, index) => (
-              <tr key={`${row.mst}-${row.cong_ty}-${index}`} className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+              <tr key={`${row.mst}-${row.cong_ty}-${index}`} className={index % 2 === 0 ? "bg-[color:var(--ds-surface-card)]" : "bg-[color:var(--ds-surface-base)]"}>
                 {activeColumns.map((column) => {
                   const alignClass =
                     column.align === "right"
@@ -126,7 +126,7 @@ export function CompanySummaryTable({
             ))
           ) : (
             <tr>
-              <td className="px-3 py-6 text-center text-gray-500" colSpan={activeColumns.length}>
+              <td className="px-3 py-6 text-center text-[color:var(--ds-text-muted)]" colSpan={activeColumns.length}>
                 Không có dữ liệu trong giai đoạn đã chọn.
               </td>
             </tr>

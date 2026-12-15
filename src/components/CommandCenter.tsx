@@ -85,31 +85,31 @@ export default function CommandCenter({
     <>
       {/* UX-005: Inline search bar in collapsed header */}
       {!open && !hideTrigger ? (
-        <div className={`flex items-center gap-2 rounded-full border border-gray-300 bg-white px-3 py-1.5 shadow-sm transition hover:border-gray-400 dark:border-gray-700 dark:bg-slate-900 ${className}`.trim()}>
-          <Search className="h-4 w-4 text-gray-400" />
+        <div className={`flex items-center gap-2 rounded-full border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-3 py-1.5 shadow-sm transition hover:border-[color:var(--ds-border-strong)] ${className}`.trim()}>
+          <Search className="h-4 w-4 text-[color:var(--ds-text-muted-soft)]" />
           <input
             type="text"
             value={inlineQuery}
             onChange={(e) => handleInlineChange(e.target.value)}
             onFocus={openDialog}
             placeholder={t('command.triggerPlaceholder')}
-            className="bg-transparent text-sm text-gray-700 placeholder-gray-400 outline-none dark:text-gray-200 w-32 sm:w-48"
+            className="bg-transparent text-sm text-[color:var(--ds-text-primary)] placeholder:text-[color:var(--ds-text-muted-soft)] w-32 sm:w-48 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ds-accent-ring)]"
             aria-label={t('command.searchAria')}
           />
         </div>
       ) : null}
 
       {open ? (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 px-4 py-24 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 py-24">
           <div
             ref={dialogRef}
             id={dialogId}
             role="dialog"
             aria-modal="true"
             aria-labelledby={dialogTitleId}
-            className="w-full max-w-3xl overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl transition dark:border-slate-700 dark:bg-slate-900"
+            className="w-full max-w-3xl overflow-hidden rounded-2xl border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-overlay)] shadow-2xl transition"
           >
-            <div className="flex items-center gap-2 border-b border-gray-200 px-5 py-4 dark:border-slate-700">
+            <div className="flex items-center gap-2 border-b border-[color:var(--ds-border-subtle)] px-5 py-4">
               <h2 id={dialogTitleId} className="sr-only">
                 Command Center
               </h2>
@@ -123,19 +123,19 @@ export default function CommandCenter({
 
             <div className="max-h-[60vh] overflow-y-auto px-2 py-3">
               {searching && visibleCommands.length > 0 ? (
-                <p className="px-3 pb-2 text-xs text-gray-500 dark:text-gray-400">
+                <p className="px-3 pb-2 text-xs text-[color:var(--ds-text-muted)]">
                   {t('command.searching')}
                 </p>
               ) : null}
 
               {showSearching ? (
-                <p className="px-3 py-6 text-sm text-gray-500 dark:text-gray-400">
+                <p className="px-3 py-6 text-sm text-[color:var(--ds-text-muted)]">
                   {t('command.searching')}
                 </p>
               ) : null}
 
               {showEmpty ? (
-                <p className="px-3 py-6 text-sm text-gray-500 dark:text-gray-400">
+                <p className="px-3 py-6 text-sm text-[color:var(--ds-text-muted)]">
                   {t('command.empty', { q: trimmedQuery })}
                 </p>
               ) : null}

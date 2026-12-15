@@ -33,7 +33,7 @@ function AppShellStateCard({
         <button
           type="button"
           onClick={onAction}
-          className="mt-3 rounded-full border border-[color:var(--ds-border-subtle)] bg-white px-3 py-1.5 text-sm font-medium text-[color:var(--ds-text-secondary)] transition hover:bg-[color:var(--ds-surface-card)] dark:bg-slate-950/50"
+          className="mt-3 rounded-full border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-3 py-1.5 text-sm font-medium text-[color:var(--ds-text-secondary)] transition hover:bg-[color:var(--ds-surface-muted)]"
         >
           {actionLabel}
         </button>

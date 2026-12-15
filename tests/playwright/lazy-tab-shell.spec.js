@@ -47,8 +47,8 @@ test('admin tab hiển thị runtime error boundary khi lazy chunk tải lỗi',
   const runtimeAlert = page.getByRole('alert').filter({ hasText: 'Lỗi runtime' });
 
   await expect(runtimeAlert).toContainText('Lỗi runtime');
-  await expect(runtimeAlert).toContainText('Không thể hiển thị Quản trị');
-  await expect(runtimeAlert.getByRole('button', { name: 'Thử hiển thị lại' })).toBeVisible();
+  await expect(runtimeAlert).toContainText('Trang này gặp lỗi');
+  await expect(runtimeAlert.getByRole('button', { name: 'Tải lại trang' })).toBeVisible();
 });
 
 // Workflow guide đã bỏ; hành động nhanh "Mở báo cáo KPI" trên Dashboard tổng quan thay thế điểm vào này.

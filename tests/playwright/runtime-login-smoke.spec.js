@@ -19,7 +19,7 @@ test.describe('runtime non-mock smoke', () => {
     });
 
     await page.goto('/');
-    await page.getByRole('button', { name: 'Đăng nhập quản trị' }).click();
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
     await page.getByLabel('Tên đăng nhập').fill('runtime-smoke-invalid');
     await page.getByLabel('Mật khẩu').fill('runtime-smoke-invalid');
 
@@ -31,7 +31,7 @@ test.describe('runtime non-mock smoke', () => {
         const pathname = new URL(response.url()).pathname;
         return LOGIN_PATHNAMES.has(pathname);
       }),
-      page.getByRole('button', { name: /^Đăng nhập$/i }).click(),
+      page.locator('form').getByRole('button', { name: /^Đăng nhập$/i }).click(),
     ]);
     await page.getByText(/Sai tên đăng nhập hoặc mật khẩu/i).waitFor({ timeout: 20000 });
     expect(loginStatuses.length).toBeGreaterThan(0);
