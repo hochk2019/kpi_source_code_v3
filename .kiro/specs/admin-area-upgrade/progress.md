@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1. Next task: C2 (restore, maintenance, undo, upload; design 8.3 to 8.5). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2. Next task: C3 (backup and restore acceptance on the test stack; checkpoint). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,82 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### C2 — restore, maintenance, undo, upload (2026-12-15; bead cng-gtdy.16)
+
+- Done (design 8.3 to 8.5):
+  - `restorePlan.ts` (thuan, viet va test TRUOC runner theo chi thi tasks.md):
+    `sortTablesByDependency` (cha truoc con, giu thu tu dau vao giua bang ngang hang, FK toi
+    chinh no va FK toi bang ngoai danh sach bo qua, chu trinh → `RestoreUnsupportedError`
+    code `restore_unsupported`), `chooseRestoreSet` (T5: `_migrations`,
+    `_cutover_backfill_checkpoint`, `auth_sessions` khong bao gio; `system_events`,
+    `access_machines`, `access_daily` chi khi dang rong; bang ma o file khong con thi bo),
+    `insertableColumns` (is_generated NEVER va identity khac ALWAYS), `computeNextvalCount`
+    (buoc 7f, tran 5,000,000).
+  - `maintenance.ts`: co bao tri trong RAM + `createMaintenanceWriteGuard` — moi method khac
+    GET/HEAD/OPTIONS bi 503 `maintenance` cau nguyen van 8.5, tru dung hai route khoi phuc.
+  - `restoreRunner.ts`: 8 buoc 8.4 dung thu tu, tu choi o buoc dau tien hong: (1) doc + gunzip +
+    sha256 → 400 `backup_invalid` / 404 `not_found`; (2) schema version → 409 `backup_version`;
+    (3) `KHOI PHUC` sau trim+upper → 400 `confirm_required`, mat khau cua chinh nguoi goi
+    (bcrypt tren passwordHash cua tai khoan phien) → 403 `wrong_password`; busy lock CHUNG voi
+    backup runner → 409 `backup_busy`; (4) import_jobs queued/running cap nhat trong 15 phut →
+    409 `import_running`; (5) bat bao tri, luon tat trong finally; (6) ban `prerestore` → loi la
+    500 `prerestore_failed`, khong DELETE nao; (7) MOT giao dich tren mot client: doc bang/FK
+    (pg_constraint)/cot (information_schema.columns), tap khoi phuc, giu phien + document
+    `backup_settings_v1`, `DELETE FROM auth_sessions` roi DELETE con truoc cha, INSERT cha
+    truoc con bang `jsonb_populate_recordset(NULL::"<t>", $1::jsonb)` voi $1 = raw text nguyen
+    van, duoi sequence bang `SELECT count(*) FROM (SELECT nextval($1::regclass) FROM
+    generate_series(1, n)) s`, dat lai document cai dat (upsert; khong co thi xoa dong cua
+    file), chen lai phien cua tai khoan con active, COMMIT; loi bat ky → ROLLBACK, event
+    `restore.failed` `Khôi phục dữ liệu lỗi, dữ liệu giữ nguyên: {lý do}`, 500 `restore_failed`
+    (hoac `restore_unsupported`) voi cau 8.4 buoc 7h; (8) sau commit luu `lastRestore`, nap lai
+    danh sach may chan, event `restored` `Khôi phục dữ liệu về bản {HH:mm dd/mm/yyyy}` (hoac
+    `restore.undone` `Hoàn tác khôi phục` va xoa lastRestore). Khong TRUNCATE, setval, ALTER
+    SEQUENCE, GRANT o bat ky dau (test ghim). Them `preview` (7 dong dung nhan + thu tu 8.3,
+    current tu count(*), after tu header, otherTablesDiffer) va `upload` (kiem buoc 1-2, luu
+    kind `upload`, raw text giu nguyen, chi header doi kind).
+  - `backupRoutes.ts`: `POST /backups/upload` (express.raw octet-stream 64 MB),
+    `POST /backups/undo-restore`, `POST /backups/:id/restore-preview`, `POST /backups/:id/restore`
+    — moi route qua `requireView('backup')` + id qua BACKUP_ID_PATTERN; mot khung chung
+    `restoreRoute` giu file duoi 300 dong (292) theo design 9.
+  - `adminRoutes.ts`: `backup.restore?: RestoreRunner` (additive).
+  - `build-v4-app.ts` (chi che do PostgreSQL): co bao tri + guard ngay sau csrf; restore runner
+    dung `backupRunner.lock` (lock chung 8.2); ban prerestore ghi qua mot runner rieng co lock
+    noi bo (neu dung lock chung, restore dang giu lock se tu chan chinh minh o buoc 6);
+    `reloadBlockedIps` = `machineBlockGuard.reload`; test tiem `options.admin.maintenance`.
+- Stop-if da kiem (chi doc) tren test stack: 15 khoa ngoai; duy nhat `auth_sessions →
+  auth_accounts` di tu ngoai tap khoi phuc vao trong, va auth_sessions bi xoa truoc theo 7d →
+  dieu kien dung KHONG xay ra.
+- Verify (all run 2026-12-15):
+  - `adminRestorePlan.test.js` 15/15, `adminRestoreRunner.test.js` 34/34,
+    `adminMaintenance.test.js` 8/8 (gom 2 test wiring build-v4-app) — 57/57, du 25 dong bang
+    test C2.
+  - `adminBackupRoutes.test.js` (C1) van 19/19; regression `tests/server-v4/admin*` + `auth*` +
+    moduleCatalog: 26 file 406/406.
+  - `pnpm test:safe:server`: PASS 2810 test, 0 fail, 1 skip (227 file; log
+    `.tmp/test-runs/20261215-101458-server`).
+  - `pnpm run lint:server-v4` exit 0; `pnpm run typecheck:server-v4` exit 0.
+  - KHONG chay khoi phuc that nao (dung chi thi task; khoi phuc that chi o C3 sau khi co ban dump).
+- Decisions (rule 5):
+  - Cong thuc 7f: "0 khi bang rong hoac ket qua am" doc la "0 khi gia tri nextval se tra tiep
+    theo (is_called ? last_value + 1 : last_value) da lon hon max" — cach doc duy nhat khop ca
+    bon dong bang test (10/true/10 → 0; 25 → 16; 1/false/3 → 4) va cau "khoi phuc ban cua
+    chinh database nay khong bao gio can"; con lai dung nguyen max − last + 1 / + 2.
+  - Ban prerestore qua runner rieng (lock noi bo) — xem wiring o tren; backupWriter.ts khong sua.
+  - Lock lay sau buoc 3 (file/version/confirm/mat khau hong thi khong can lock), truoc buoc 4.
+  - `restore_unsupported` tra 500 voi code rieng va cau 7h kem ly do (design chi noi "abort").
+  - 409 `nothing_to_undo`: design khong ghim cau — dung `Không có lần khôi phục nào để hoàn tác.`
+    (giao dien 10.6 chi hien nut Hoan tac khi co lastRestore).
+  - Upload luu header kind `upload` (giu createdAt/actor goc) de danh sach hien dung "tải lên";
+    sha256 chi tinh tren than nen van khop.
+  - otherTablesDiffer bo qua bang khong bao gio bi khoi phuc (system_events, access_*,
+    auth_sessions) vi lech so dong cua chung khong co nghia voi nguoi dung.
+  - Hai chinh sua test trong luc lam (khong noi long ky vong): thu tu giua bang ngang hang la
+    thu tu trong file (rang buoc that cha-truoc-con van ghim); pool gia them snapshot o BEGIN /
+    tra lai o ROLLBACK de test loi giua giao dich co y nghia.
+  - Don bead trung `cng-gtdy.7`/`cng-gtdy.9` (B1/B2 tao hai lan; ban that `.8`/`.10` da dong).
+- Open: `cng-nyzi` (P3) van mo — wire readBackupStatus cua overview vao backup store that (D1
+  can no cho dai so "Bản sao lưu gần nhất").
 
 ### C1 — backup writer, list, settings, schedule, download (2026-12-15; bead cng-gtdy.15)
 

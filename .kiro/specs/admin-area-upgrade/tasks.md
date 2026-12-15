@@ -489,7 +489,7 @@ rows "LIST COMMIT 14.2".
   - Verify: the three test files; on the test stack `POST /admin/backups` as admin, paste size,
     row count and duration; lint:server-v4; typecheck:server-v4.
 
-- [ ] **C2 Restore, maintenance, undo, upload** (R6.2, R6.3; design 8.3 to 8.5). Difficulty VERY HIGH.
+- [x] **C2 Restore, maintenance, undo, upload** (R6.2, R6.3; design 8.3 to 8.5). Difficulty VERY HIGH.
   - Files: `backup/restorePlan.ts` (pure: `sortTablesByDependency`, `chooseRestoreSet`,
     `insertableColumns`), `backup/restoreRunner.ts`, `backup/maintenance.ts` (flag + guard),
     `backup/backupRoutes.ts`, `build-v4-app.ts`, tests `tests/server-v4/adminRestorePlan.test.js`,

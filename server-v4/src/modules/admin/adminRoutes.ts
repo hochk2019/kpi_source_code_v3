@@ -13,6 +13,7 @@ import { buildAdminViewAsRouter } from './adminViewAsRoutes.js';
 import { buildAdminBackupRouter } from './backup/backupRoutes.js';
 import type { BackupRunner } from './backup/backupWriter.js';
 import type { BackupSettings } from './backup/backupStore.js';
+import type { RestoreRunner } from './backup/restoreRunner.js';
 import type { ResponseTimer } from './responseTimer.js';
 
 type PoolLike = { query: (text: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> };
@@ -43,6 +44,8 @@ export type AdminRouterOptions = {
   backup?: {
     runner?: BackupRunner;
     onSettingsChanged?: (settings: BackupSettings) => void;
+    // C2 (design 8.3/8.4): khoi phuc, hoan tac, xem truoc, tai len.
+    restore?: RestoreRunner;
   };
 };
 

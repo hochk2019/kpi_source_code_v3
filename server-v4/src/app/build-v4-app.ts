@@ -21,6 +21,12 @@ import {
 } from '../modules/admin/dataCheck.js';
 import { createBackupRunner } from '../modules/admin/backup/backupWriter.js';
 import {
+  createMaintenanceFlag,
+  createMaintenanceWriteGuard,
+  type MaintenanceFlag,
+} from '../modules/admin/backup/maintenance.js';
+import { createRestoreRunner } from '../modules/admin/backup/restoreRunner.js';
+import {
   createBackupSchedule,
   type BackupScheduleHandle,
 } from '../modules/admin/backup/backupSchedule.js';
@@ -120,6 +126,8 @@ export type BuildV4AppOptions = ServerV4ConfigInput & {
     nightlyDataCheck?: NightlyDataCheckHandle;
     // C1 (design 8.2): lich sao luu tu dong — test tiem handle gia de kiem dispose.
     backupSchedule?: BackupScheduleHandle;
+    // C2 (design 8.5): co bao tri — test tiem co that de bat/tat.
+    maintenance?: MaintenanceFlag;
   };
   dataHealth?: {
     readDataHealthSnapshot?: () => Promise<unknown>;
@@ -293,6 +301,36 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           schemaVersion: readSchemaVersion,
         })
       : undefined;
+  // C2 (design 8.4/8.5): khoi phuc giu busy lock chung cua backupRunner suot 8 buoc; ban
+  // `prerestore` (buoc 6) ghi qua mot runner rieng co lock noi bo de khong tu chan chinh minh.
+  const maintenance: MaintenanceFlag | undefined = declarationsPagePool
+    ? options.admin?.maintenance ?? createMaintenanceFlag()
+    : undefined;
+  const restoreRunner =
+    declarationsPagePool && systemEvents && backupRunner && maintenance
+      ? (() => {
+          const prerestoreRunner = createBackupRunner({
+            pool: declarationsPagePool,
+            events: systemEvents,
+            schemaVersion: readSchemaVersion,
+          });
+          return createRestoreRunner({
+            pool: declarationsPagePool,
+            events: systemEvents,
+            lock: backupRunner.lock,
+            maintenance,
+            schemaVersion: readSchemaVersion,
+            runPrerestore: async (actor) => {
+              const result = await prerestoreRunner.run('prerestore', actor);
+              if (result.status !== 'ok') {
+                throw new Error('prerestore busy');
+              }
+              return { id: result.id };
+            },
+            reloadBlockedIps: machineBlockGuard?.reload,
+          });
+        })()
+      : undefined;
   // Thoi diem server khoi dong — hien thi tren trang Tinh trang (design 5.1 server.startedAt).
   const serverStartedAt = new Date().toISOString();
 
@@ -310,6 +348,10 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   app.use(FILE_IMPORT_BODY_PATHS, requireSessionCookie, express.json({ limit: FILE_IMPORT_BODY_LIMIT }));
   app.use(express.json());
   app.use(createCsrfProtection());
+  if (maintenance) {
+    // design 8.5 (C2): trong luc khoi phuc moi ghi bi chan 503, tru hai route khoi phuc.
+    app.use(createMaintenanceWriteGuard(maintenance));
+  }
   if (declarationsPagePool) {
     // design 4.6/7.3 (B6): trong luc xem-thu moi ghi bi chan — guard dung sau csrf,
     // truoc accessTracker. Chi che do PostgreSQL (noi module admin ton tai).
@@ -423,6 +465,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
                 // PUT settings thanh cong thi len lich lai cron ngay (design 8.2/8.3);
                 // schedule co the vang khi test tiem runner ma khong tiem schedule.
                 onSettingsChanged: (settings) => backupSchedule?.reload(settings),
+                restore: restoreRunner,
               }
             : undefined,
         }),

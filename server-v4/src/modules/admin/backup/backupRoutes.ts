@@ -1,5 +1,6 @@
 // admin-area-upgrade C1 (design 8.3): routes sao luu — GET danh sach, POST chay thu cong,
-// PUT settings, GET download. Restore/upload thuoc C2.
+// PUT settings, GET download. C2: upload, restore-preview, restore, undo-restore (logic
+// nam trong restoreRunner; route chi kiem quyen, kiem id va doi ket qua thanh HTTP).
 // Quyen: view 'backup' cua rule 2.1 (dataHealthManage hoac accountManage), moi route
 // deu qua requireView('backup') — SQLite khong co module nay (adminRoutes da chan 501).
 
@@ -20,12 +21,15 @@ import {
   type BackupSettings,
 } from './backupStore.js';
 import { computeNextRunAt } from './backupSchedule.js';
+import type { RestoreRefusal, RestoreRunner } from './restoreRunner.js';
+import type { AuthAccountRecord } from '../../auth/authTypes.js';
 import type { AdminRouterOptions } from '../adminRoutes.js';
 
 const BUSY_MESSAGE = 'Đang có một lượt sao lưu hoặc khôi phục chạy. Đợi xong rồi thử lại.';
 const NOT_WRITABLE_MESSAGE = 'Thư mục này không ghi được. Chọn thư mục khác.';
 const NOT_FOUND_MESSAGE = 'Không tìm thấy bản sao lưu.';
 const INTERNAL_MESSAGE = 'Có lỗi xảy ra. Thử lại sau.';
+const INVALID_ID_MESSAGE = 'Tên bản sao lưu không hợp lệ.';
 
 type PoolLike = {
   query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>;
@@ -177,7 +181,7 @@ export function buildAdminBackupRouter(options: AdminRouterOptions): Router {
     try {
       const id = req.params.id;
       if (!isValidBackupId(id)) {
-        sendAdminError(res, 400, 'invalid_request', 'Tên bản sao lưu không hợp lệ.');
+        sendAdminError(res, 400, 'invalid_request', INVALID_ID_MESSAGE);
         return;
       }
       const settings = await readBackupSettings(pool);
@@ -212,6 +216,77 @@ export function buildAdminBackupRouter(options: AdminRouterOptions): Router {
       serverError(res, error);
     }
   });
+
+  // Khung chung cua 4 route C2: quyen 'backup', runner da wiring, id hop le (khi co :id),
+  // loi bat ngo → 500.
+  function restoreRoute(
+    handler: (req: express.Request, res: express.Response, account: AuthAccountRecord, restore: RestoreRunner) => Promise<void>,
+  ) {
+    return async (req: express.Request, res: express.Response) => {
+      const account = await requireBackupView(req, res, options.authStore);
+      if (!account) {
+        return;
+      }
+      const restore = options.backup?.restore;
+      if (!restore) {
+        serverError(res, new Error('restore runner chua duoc wiring'));
+        return;
+      }
+      if (req.params.id !== undefined && !isValidBackupId(req.params.id)) {
+        sendAdminError(res, 400, 'invalid_request', INVALID_ID_MESSAGE);
+        return;
+      }
+      try {
+        await handler(req, res, account, restore);
+      } catch (error) {
+        serverError(res, error);
+      }
+    };
+  }
+
+  function send(res: express.Response, outcome: { ok: true } | RestoreRefusal, body: () => object): void {
+    if (outcome.ok) {
+      res.json(body());
+      return;
+    }
+    sendAdminError(res, outcome.status, outcome.code, outcome.message);
+  }
+
+  // POST /api/v4/admin/backups/upload — body octet-stream toi da 64 MB (8.3).
+  router.post(
+    '/backups/upload',
+    express.raw({ type: 'application/octet-stream', limit: '64mb' }),
+    restoreRoute(async (req, res, _account, restore) => {
+      const outcome = await restore.upload(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+      send(res, outcome, () => ({ ok: true, item: outcome.ok ? outcome.item : null }));
+    }),
+  );
+
+  // POST /api/v4/admin/backups/undo-restore — 8.4 khong buoc 3.
+  router.post(
+    '/backups/undo-restore',
+    restoreRoute(async (_req, res, account, restore) => {
+      const outcome = await restore.undo({ account });
+      send(res, outcome, () => outcome);
+    }),
+  );
+
+  router.post(
+    '/backups/:id/restore-preview',
+    restoreRoute(async (req, res, _account, restore) => {
+      const preview = await restore.preview(String(req.params.id));
+      send(res, preview, () => preview);
+    }),
+  );
+
+  router.post(
+    '/backups/:id/restore',
+    restoreRoute(async (req, res, account, restore) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const outcome = await restore.restore({ backupId: String(req.params.id), confirm: body.confirm, password: body.password, account });
+      send(res, outcome, () => outcome);
+    }),
+  );
 
   return router;
 }
