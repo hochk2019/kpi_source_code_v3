@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2. Next task: C3 (backup and restore acceptance on the test stack; checkpoint). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3. Next task: D1 (page frame and the status view). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,35 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### C3 — backup and restore acceptance on the test stack (2026-12-15; bead cng-gtdy.17)
+
+- Done:
+  - Ban sao an toan NGOAI ung dung truoc tien: `pg_dump --no-owner --format=plain` trong
+    container `kpi-cutover-db` → `.tmp/cutover-before-c3.sql` (5,500,299 bytes, 36 khoi COPY =
+    36 bang). GIU file nay cho toi khi G1 qua.
+  - `pnpm run build:server-v4`, kill node cu tren 5001 (pid 13616), start lai (pid 23708), health 200.
+  - `.cutover/accept-admin-backup-api.mjs` (moi, gitignored): tu choi chay khi DB khong phai
+    `kpi_cutover` tai 127.0.0.1, API khong phai 127.0.0.1:5001, hoac chua co ban dump; dem moi
+    bang (`before`), B1, tao `accept-admin-bk` + dat ten may 127.0.0.1 `ACCEPT máy`, preview,
+    tu choi confirm sai / mat khau sai / upload file bi sua 1 ky tu, khoi phuc B1 that, so
+    dem, phien, nhat ky, system_events, hoan tac, don du lieu test, dem lai, in thoi gian;
+    xoa 3 file sao luu cua script khi PASS.
+- Verify (all run 2026-12-15):
+  - `node .cutover/accept-admin-backup-api.mjs` → `RESULT: PASS (22 pass, 0 fail)`:
+    36 bang / 34,937 dong truoc; moi bang cua tap khoi phuc bang dung before sau khi khoi
+    phuc; tai khoan mat roi tro lai sau hoan tac; phien admin cua script van dung duoc; nhat ky
+    co `Khôi phục dữ liệu về bản …`; system_events khong bi xoa (75 → 84 luc cuoi, chi tang);
+    ten may (access_machines, T5) giu nguyen qua khoi phuc; cuoi cung 0 bang ngoai T5 lech.
+  - Thoi gian tren toan bo database test: **sao luu 808 ms, khoi phuc 1,839 ms** (gom ban
+    prerestore + mot giao dich DELETE/INSERT).
+  - Dong mau "LIST COMMIT 14.2": 1 truoc, 1 sau.
+  - Sau khoi phuc: `node .cutover/accept-public-viewer-api.mjs` → `39 PASS, 0 FAIL`.
+  - Checkpoint `pnpm test:safe:all`: `Tổng tất cả: PASS | 8 lô | file 703 pass, 0 fail, 0 skip (703) | test 7531 pass, 0 fail, 1 skip (7532) | 421.6 s` (log `.tmp/test-runs/20261215-102615-all`).
+- Decisions (rule 5):
+  - So sanh "counts equal before" ap cho moi bang NGOAI T5 (T5 khong bao gio bi khoi phuc nen
+    system_events/access_*/auth_sessions doi la dung thiet ke).
+  - Script xoa file sao luu cua chinh no chi khi PASS (FAIL thi giu de dieu tra).
 
 ### C2 — restore, maintenance, undo, upload (2026-12-15; bead cng-gtdy.16)
 

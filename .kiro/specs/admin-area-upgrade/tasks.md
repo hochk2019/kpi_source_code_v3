@@ -532,7 +532,7 @@ rows "LIST COMMIT 14.2".
   - Verify: the three test files; lint:server-v4; typecheck:server-v4. Do not run a real
     restore in this task.
 
-- [ ] **C3 Backup and restore acceptance on the test stack** (R6). Difficulty HIGH.
+- [x] **C3 Backup and restore acceptance on the test stack** (R6). Difficulty HIGH.
   - Files: `.cutover/accept-admin-backup-api.mjs` (new, gitignored), `progress.md`.
   - Steps: 1. Safety copy first, outside the app: read `docker-compose.cutover.yml` and
     `.env.cutover.local` for the names, then dump the test database with `pg_dump` inside the

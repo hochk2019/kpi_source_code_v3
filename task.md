@@ -1,5 +1,11 @@
 ## Handoff
 
+Done: admin C3 nghiem thu sao luu/khoi phuc tren test stack (bead cng-gtdy.17, 2026-12-15) — pg_dump an toan .tmp/cutover-before-c3.sql (5.5 MB, 36 bang; GIU toi khi G1 qua); rebuild + restart API; .cutover/accept-admin-backup-api.mjs moi (gitignored, tu choi chay ngoai test stack) chay khoi phuc THAT lan dau.
+Verify: accept-admin-backup-api RESULT: PASS (22 pass, 0 fail) — bang nghiep vu khop tuyet doi sau khoi phuc va luc cuoi, hoan tac dua tai khoan tro lai, phien admin song, system_events chi tang; sao luu 808 ms, khoi phuc 1,839 ms; LIST COMMIT 14.2 1→1; accept-public-viewer-api 39 PASS 0 FAIL; checkpoint test:safe:all xem progress.md.
+Risk: thap — khoi phuc da chay that 1 lan + hoan tac tren 34,937 dong; ban dump ngoai ung dung van giu.
+Decision: "counts equal before" ap cho bang ngoai T5; script xoa file sao luu cua no chi khi PASS.
+Next: task D1 — khung trang Quan tri + muc Tinh trang he thong (giao dien; doc kpi-ui-craft + mockup truoc). Khuyen nghi mo phien moi (het nhom C).
+
 Done: admin C2 restore, maintenance, undo, upload (bead cng-gtdy.16, 2026-12-15) — restorePlan.ts thuan (sortTablesByDependency cha truoc con + chu trinh restore_unsupported, chooseRestoreSet theo T5, insertableColumns, computeNextvalCount tran 5,000,000), maintenance.ts (co RAM + guard 503 maintenance tru hai route khoi phuc), restoreRunner.ts (8 buoc 8.4 dung thu tu; mot giao dich DELETE/INSERT jsonb_populate_recordset + nextval, KHONG TRUNCATE/setval; moi duong loi ROLLBACK + tat bao tri; preview + upload), backupRoutes.ts them upload/undo-restore/restore-preview/restore (292 dong), build-v4-app wiring PG-only: guard sau csrf, restore dung backupRunner.lock, prerestore qua runner rieng.
 Verify: 3 file test cua task 57/57 (du 25 dong bang); regression admin+auth 406/406; test:safe:server PASS 2810 test 0 fail 1 skip (227 file); lint:server-v4 + typecheck:server-v4 exit 0. Chua chay khoi phuc that (dung chi thi; danh cho C3).
 Risk: trung binh — code khoi phuc chi duoc kiem qua pool gia; C3 la lan dau chay that tren test stack (phai co pg_dump an toan truoc). Guard bao tri chi o PG mode.
@@ -1182,8 +1188,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 ## Active Slice
 
 -- Bead: cng-gtdy — spec admin-area-upgrade (thay task 3.7 + 3.8 cua ui-refresh-2026). Slice quyen import da commit cb6a05d.
--- Status: spec admin-area-upgrade da duyet (L1-L12). Da xong A0-A5, B1-B6, C1, C2 — commit moi nhat theo progress.md. Tiep theo C3 (nghiem thu sao luu/khoi phuc tren test stack, checkpoint). PUSH TREO: cho Lan yeu cau.
--- Last updated: 2026-12-15 (xong C2 — restore, maintenance, undo, upload)
+-- Status: spec admin-area-upgrade da duyet (L1-L12). Da xong A0-A5, B1-B6, C1-C3 — commit moi nhat theo progress.md. Tiep theo D1 (khung trang Quan tri + Tinh trang he thong). PUSH TREO: cho Lan yeu cau.
+-- Last updated: 2026-12-15 (xong C3 — nghiem thu sao luu/khoi phuc tren test stack)
 -- Handoff: muc Handoff moi nhat o dau file. Stack test: API 5001, UI 4180, DB postgres host port 25433 (Windows khoa dai 5433-5532 sau hibernate — chi tiet o entry popover). KHONG goi dong bo ECUS tren stack test (noi ECUS that). Module email/Zalo cng-7ft6.8 Lan HOAN lai lam sau.
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
