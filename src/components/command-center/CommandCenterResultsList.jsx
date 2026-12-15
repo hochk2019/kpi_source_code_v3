@@ -108,7 +108,7 @@ export default function CommandCenterResultsList({
           return (
             <li
               key={entry.id}
-              className="px-3 pt-4 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--ds-text-muted-soft)] first:pt-0"
+              className="px-3 pt-4 text-xs font-semibold text-[color:var(--ds-text-muted-soft)] first:pt-0"
             >
               {entry.title}
             </li>

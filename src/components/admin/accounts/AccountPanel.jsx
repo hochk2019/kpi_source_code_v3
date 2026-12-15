@@ -108,7 +108,8 @@ export default function AccountPanel({ username, currentUser, staffWithoutAccoun
       const previous = permissions;
       const fullMap = { ...permissions, [key]: next };
       setPermissions(fullMap);
-      patch({ permissions: fullMap })
+      // G2: chi gui o vua doi — may chu ap len quyen hien tai, khong ghi de quyen nguoi khac vua cap.
+      patch({ permissions: { [key]: next } })
         .then(() => {
           const label = PERMISSION_DETAILS[key]?.label ?? key;
           toast.success(fillCopy(next ? copy.toast.grant : copy.toast.revoke, { quyền: label, u: username }), { prefix: false });

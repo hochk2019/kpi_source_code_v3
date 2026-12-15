@@ -51,6 +51,8 @@ describe('RuntimeErrorBoundary', () => {
         'Tải lại trang. Nếu vẫn lỗi, báo quản trị viên kèm thời điểm xảy ra.',
       );
       expect(screen.getByText(/Chi tiết kỹ thuật: boom/i)).toBeInTheDocument();
+      // G2 (design 10.9, 13.7): khong co dong ngoai copy — bo dong in hoa "Lỗi runtime".
+      expect(screen.queryByText('Lỗi runtime')).toBeNull();
 
       await user.click(screen.getByRole('button', { name: 'Tải lại trang' }));
 

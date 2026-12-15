@@ -286,3 +286,21 @@ describe('D2 — deep link va CSV', () => {
     expect(downloadLogCsv.mock.calls[0][0].q).toBe('3092');
   });
 });
+
+// G2 (kpi-ui-craft 3 mat do bang 36-40px): cot ngan (tieu de, nguoi thuc hien, khu vuc,
+// doi tuong) khong xuong dong — chi cot "Viec da lam" duoc xuong dong.
+describe('G2 — mat do bang Nhat ky', () => {
+  it('tieu de cot va cac cot ngan khong xuong dong', async () => {
+    getLog.mockResolvedValue(
+      page([logItem({ actorName: 'Quản trị viên', areaLabel: 'Tài khoản', subject: { label: 'Tài khoản accept-g1-nv', href: '?tab=admin&view=accounts&account=x' } })]),
+    );
+    renderView();
+    const actor = await screen.findByText('Quản trị viên', { selector: 'td' });
+    for (const head of ['Thời gian', 'Người thực hiện', 'Khu vực', 'Đối tượng']) {
+      expect(screen.getByRole('columnheader', { name: head }).className).toMatch(/whitespace-nowrap/);
+    }
+    expect(actor.closest('td').className).toMatch(/whitespace-nowrap/);
+    expect(screen.getByText('Tài khoản', { selector: 'td' }).className).toMatch(/whitespace-nowrap/);
+    expect(screen.getByRole('link', { name: 'Tài khoản accept-g1-nv' }).closest('td').className).toMatch(/whitespace-nowrap/);
+  });
+});

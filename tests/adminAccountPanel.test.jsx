@@ -105,7 +105,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('D3 panel — quyen (design 10.4, 4.5)', () => {
-  it('tick quyen gui PATCH voi full permission map va toast nguyen van', async () => {
+  it('tick quyen chi gui dung o vua doi (hai quan tri cung sua khong ghi de nhau) va toast nguyen van', async () => {
     renderPanel();
     const checkbox = await screen.findByRole('checkbox', { name: /Đồng bộ ECUS/ });
     expect(checkbox.checked).toBe(false);
@@ -114,16 +114,39 @@ describe('D3 panel — quyen (design 10.4, 4.5)', () => {
     await waitFor(() => expect(updateAccount).toHaveBeenCalledTimes(1));
     const [username, payload] = updateAccount.mock.calls[0];
     expect(username).toBe('thang.vd');
-    // Full map: du 17 khoa, syncManage bat, cac quyen cu giu nguyen.
-    expect(Object.keys(payload.permissions).sort()).toEqual([...ACCOUNT_PERMISSION_KEYS].sort());
-    expect(payload.permissions.syncManage).toBe(true);
-    expect(payload.permissions.adjustSubmit).toBe(true);
-    expect(payload.permissions.importUpload).toBe(false);
-    expect(payload.role).toBeUndefined();
+    // G2: gui map day du lam mat quyen nguoi khac vua cap (panel cu) — chi gui khoa vua doi;
+    // may chu ap len quyen hien tai.
+    expect(payload).toEqual({ permissions: { syncManage: true } });
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith('Đã cấp quyền "Đồng bộ ECUS" cho thang.vd.', expect.anything()),
     );
+  });
+
+  // G2 (design 10.4, 13.1): "Không cần" danh cho tai khoan GIU quyen accountManage ma khong
+  // gan nhan vien — theo quyen, khong theo vai tro.
+  it('Nhan vien KPI: giu accountManage (vai tro Quan ly) khong gan nhan vien → "Không cần"', async () => {
+    getAccount.mockResolvedValue(
+      detailView({ role: 'manager', roleLabel: 'Quản lý', memberId: null, memberName: null, permissions: { ...getPermissionTemplate('manager'), accountManage: true } }),
+    );
+    renderPanel();
+    expect(await screen.findByText('Không cần')).toBeTruthy();
+    expect(screen.queryByText('Chưa gắn')).toBeNull();
+  });
+
+  it('Nhan vien KPI: vai tro admin nhung khong giu accountManage, khong gan nhan vien → "Chưa gắn"', async () => {
+    getAccount.mockResolvedValue(
+      detailView({ role: 'admin', roleLabel: 'Quản trị viên', memberId: null, memberName: null, permissions: { ...getPermissionTemplate('admin'), accountManage: false } }),
+    );
+    renderPanel();
+    expect(await screen.findByText('Chưa gắn')).toBeTruthy();
+    expect(screen.queryByText('Không cần')).toBeNull();
+  });
+
+  it('tieu de nhom quyen (Tờ khai) khong viet hoa toan bo, khong gian chu (kpi-ui-craft 5)', async () => {
+    renderPanel();
+    const heading = await screen.findByRole('heading', { name: 'Tờ khai' });
+    expect(heading.className).not.toMatch(/\buppercase\b|tracking-/);
   });
 
   it('bo tick quyen gui toast go quyen', async () => {
@@ -133,7 +156,7 @@ describe('D3 panel — quyen (design 10.4, 4.5)', () => {
 
     fireEvent.click(checkbox);
     await waitFor(() => expect(updateAccount).toHaveBeenCalledTimes(1));
-    expect(updateAccount.mock.calls[0][1].permissions.adjustSubmit).toBe(false);
+    expect(updateAccount.mock.calls[0][1]).toEqual({ permissions: { adjustSubmit: false } });
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith('Đã gỡ quyền "Gửi phiếu điểm" của thang.vd.', expect.anything()),
     );

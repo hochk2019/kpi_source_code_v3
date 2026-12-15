@@ -6,12 +6,10 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 
 ## Status
 
-- Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4, D5, D6, E1, E2, E3, E4, F1, F2 — toàn bộ
-  phần build của spec xong. Còn nhóm G (nghiệm thu với Lan) — KHÔNG tự bắt đầu, chờ Lan yêu cầu.
-  Migration 028 is applied on the test
-  stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
-  longer applies.
+- Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0–A5, B1–B6, C1–C3,
+  D1–D6, E1–E4, F1, F2, G1, G2, G3 — spec xong. Nghiệm thu G1–G3 ngày 2026-12-16 tìm 2 lỗi chặn
+  go-live và 7 lỗi nên sửa, đã sửa cả 9 với test hồi quy; 3 việc còn lại ở bead cng-gtdy.22/.23/.24.
+  Migration 028 is applied on the test stack (schema version 28).
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
   this spec).
 
@@ -90,6 +88,144 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### G1–G3 — nghiệm thu, soát mã, đóng spec (2026-12-16; người nghiệm thu: model mạnh hơn)
+
+- Phạm vi: 27 commit từ `23c496b` (A0) tới `e2636f6` (F2) trên `feat/system-redesign-2026`; cây mã
+  sạch lúc bắt đầu. Không tin lời "đã xong": mọi lệnh chạy lại trên bản build mới
+  (`build:safe` 00:46, rồi build lại 01:36 sau khi sửa), hệ thống thử API 5001 + preview 4180,
+  kho thử cổng 25433.
+- Cổng kiểm chứng trên bản build mới (trước khi sửa):
+  - `node .cutover/accept-admin-api.mjs` lần 1 → `RESULT: PASS (35 checks)`; lần 2 →
+    `RESULT: PASS (35 checks)`.
+  - `node .cutover/accept-public-viewer-api.mjs` → `39 PASS, 0 FAIL`.
+  - `node .cutover/measure-admin.mjs` → `preloadJsKB=698 preloadCssKB=158 adminChunksKB=83`.
+  - `node .cutover/measure-admin.mjs --api --page` → `api overview: n=20 p95=89ms min=77ms max=91ms non200=0`,
+    5/5 view `endpoints=1 requests=1 bad=0`, `page-mode: PASS — one endpoint per view, no 4xx/5xx`.
+  - Dump an toàn trước: `pg_dump` trong container `kpi-cutover-db` → `.tmp/cutover-before-c3.sql`
+    (5.558.992 byte, 36 bảng, kết thúc "dump complete"). Rồi
+    `node .cutover/accept-admin-backup-api.mjs` → `RESULT: PASS (22 pass, 0 fail)`; sao lưu 674 ms,
+    khôi phục 1567 ms; LIST COMMIT 14.2 giữ nguyên 1→1.
+- G1 trên trình duyệt (Playwright 1 worker, preview production, kịch bản `.cutover/g1-*.tmp.mjs`,
+  ảnh `.tmp/g1-shots/`, đã mở và xem từng nhóm ảnh, so với `mockup.html`):
+  - Quản trị viên: 5 mục × 1440/1024/768/390 × sáng/tối/tương phản cao = 60 ảnh,
+    `RESULT p2 admin: 240 pass` — không cuộn ngang, không request lỗi, không lỗi console, URL giữ `view`.
+  - Quản lý chỉ có `auditView` + `dataHealthView` (`accept-g1-ql`): chỉ thấy 2 mục, mở
+    `view=accounts` về `status`, 96/97 (lỗi là phép đo R12.4 sai mốc, đo lại đúng mốc → đạt).
+  - Nhân viên (`accept-g1-nv`): không có Quản trị, có chuông, không gọi `admin/inbox`,
+    Ctrl K không có nhóm Tài khoản — 36/36 ảnh + 7/7 kiểm.
+  - Khách: 6 ảnh, không gọi `/api/v4/admin/*` (trừ search), không 401/403, không chuông, không Quản trị.
+  - Đổi mật khẩu bắt buộc (2 tài khoản mới): mật khẩu tạm đúng dạng `Kpi-xxxx-xxxx`, Escape và bấm
+    ngoài không đóng, không có nút Hủy, câu lỗi nhập lại khớp nguyên văn.
+  - Ca dùng sai: sai mật khẩu 10 lần (câu "Còn 9 lần thử" … "tạm khóa … 5 phút", lần 11 đúng mật
+    khẩu vẫn khóa; đặt lại mật khẩu mở khóa ngay); gỡ quyền người quản lý tài khoản cuối cùng →
+    câu `last_admin`, ô được tick lại; tự khóa mình bị chặn; tải lên file không phải bản sao lưu →
+    câu `backup_invalid`, không để lại file; gõ `KHOI PHUK` → nút Khôi phục tắt, không có lần khôi
+    phục nào; bấm "Sao lưu ngay" dồn dập → mỗi lần chạy xong mới nhận lần kế, không chạy chồng,
+    không 5xx; link cũ `?tab=health|accounts|audit|export-audit|ai` 5/5 đúng; mở
+    `?tab=admin&view=accounts` khi chưa đăng nhập → về Báo cáo (đúng 2.3); xem thử → banner, request
+    ghi bị 403 `view_as_read_only`, "Thoát xem thử" trở lại; chặn máy giả `10.9.9.9` (qua
+    X-Forwarded-For) → màn hình "Máy này đã bị chặn", bỏ chặn mở lại được; chặn loopback → 409 đúng câu.
+- G2 — phát hiện (file:dòng tại HEAD `e2636f6`) và xử lý:
+  - **Chặn go-live, đã sửa** B1 (L10, design 13.10): sự kiện `account/session.revoked` có câu
+    "Đăng xuất {u} khỏi máy {máy}" (IP/tên máy) nhưng khu vực `account` nên người chỉ có "Xem nhật ký"
+    đọc được trong danh sách, chi tiết, CSV, "Hoạt động gần đây" (thấy thật trên trình duyệt và CSV).
+    `logSources/sysSource.ts:63`, `logDetail.ts:323`. Sửa: nguồn `sys` loại `action <> 'session.revoked'`
+    và chi tiết trả 404 cho người không có `accountManage`. Test: `adminLogSources.test.js`,
+    `adminLogRoutes.test.js` (2 + 2 ca mới, đỏ trước).
+  - **Chặn go-live, đã sửa** B2 (R6.4, design 5.1/5.2): port `readBackupStatus` không được nối ở
+    đâu (`adminOverviewRoutes.ts:68-95`) → ô "Bản sao lưu gần nhất" luôn "—" và sự cố
+    `backup-stale` không bao giờ bật (sao lưu lỗi/trễ không ai biết, chuông cũng không báo). Test
+    route cũ chỉ kiểm "có khóa backup". Sửa: `createBackupStatusReader` trong `overviewReaders.ts`
+    (cài đặt + sự kiện `backup/created`/`failed`), một lần đọc dùng chung cho ô sao lưu và rule.
+    Test: 4 ca reader + 2 ca route (đã chứng minh đỏ trên mã HEAD).
+  - **Nên sửa, đã sửa** M1: hai quản trị viên cùng sửa quyền một tài khoản → quyền người kia vừa
+    cấp bị mất không báo (thấy thật: `importUpload=false` sau khi A cấp). Nguyên nhân: panel gửi cả
+    bản đồ 17 quyền (`AccountPanel.jsx:109-111`), máy chủ ghép lên mẫu vai trò. Sửa: panel chỉ gửi
+    ô vừa đổi; `authService.ts` ghép phần gửi lên TRÊN quyền hiện tại. Test máy chủ + client (test
+    client cũ ghim "full map" được viết lại theo hành vi đúng).
+  - **Nên sửa, đã sửa** M2: phiên tạo sau khi tự đổi mật khẩu không có IP/máy/trình duyệt
+    (`authService.ts:717`) — mọi tài khoản mới đều qua bước này nên mục Truy cập hiện "Không rõ".
+  - **Nên sửa, đã sửa** M3: câu nhật ký đổi quyền hiện mã tiếng Anh ("bớt adjustApprove, …")
+    (`authService.ts:452-457`). Nhãn quyền design 3.1 gom vào `packages/domain/src/accountRoles.js`
+    `PERMISSION_LABELS`, dùng chung cho câu sự kiện và chi tiết nhật ký. Các dòng cũ đã ghi giữ nguyên
+    (nhật ký không sửa).
+  - **Nên sửa, đã sửa** M4: chuông không đóng bằng Escape, nút không có `aria-expanded`, icon thiếu
+    `aria-hidden` (`NotificationCenter.tsx`). M5: tiêu đề in hoa giãn chữ (khung chuông, nhóm quyền,
+    nhóm Ctrl K, dòng "Lỗi runtime" ngoài copy 10.9). M6: hai luật client đọc vai trò
+    (`localAuth.js:687` tải danh sách tài khoản chỉ khi vai trò admin; "Không cần" theo vai trò ở
+    `AccountPanelSections.jsx:51`, `AdminAccountsView.jsx:274`) → theo quyền `accountManage`.
+    M7: bảng Nhật ký xuống dòng ở cột ngắn (dòng ~54 px, mockup 1 dòng) → cột ngắn `whitespace-nowrap`.
+  - **Mở bead**: `cng-gtdy.22` chữ nút tìm "Tìm kiếm..." và nhãn đọc màn hình "Command Center" chưa
+    theo copy 10.7 (đụng helper Playwright); `cng-gtdy.23` `saveAccounts` ghi lại cả bảng — hai quản
+    trị sửa HAI tài khoản khác nhau cùng lúc vẫn có thể ghi đè (kiến trúc có từ trước spec);
+    `cng-gtdy.24` khóa i18n chết `ai.*`, `backup.*`, `audit.*`… còn trong `i18n.js`.
+  - **Góp ý, hoãn (ghi tại đây)**: thứ tự middleware lệch 7.3 (responseTimer đứng đầu, bảo trì trước
+    xem thử — vô hại); `accessTracker` lấy token xem thử thay cho `kpi_session`; đăng nhập sai tên
+    lưu nguyên chuỗi gõ vào `system_events` (nếu gõ nhầm mật khẩu vào ô tên) và trả lời nhanh hơn
+    (dò được tên tồn tại); upload nhận 64 MB vào bộ nhớ trước khi kiểm quyền; xóa tên máy ghi
+    "Đặt tên máy {ip}: " cụt; ô `input[type=file]` ẩn trùng tên đọc màn hình với nút "Khôi phục từ
+    file"; ô Ctrl K nhận focus sau ~150 ms (gõ ngay có thể mất ký tự đầu); R7.4 khi bật xem không
+    đăng nhập: link Quản trị mở lúc chưa đăng nhập về Báo cáo rồi không quay lại sau đăng nhập (đúng
+    2.3 nhưng còn tham số `view` thừa); bảng Sao lưu ở 768 px phải cuộn mới thấy nút "Tải về".
+  - Soát bất biến design 13: (1) không luật truy cập nào đọc `role` trừ P10 và mẫu vai trò — đạt
+    sau M6; (2) không UPDATE/DELETE bảng sự kiện ngoài migration cũ — đạt; (3) mọi đường lỗi của
+    khôi phục đều ROLLBACK trong `restoreRunner.ts:306-433`, bật/tắt bảo trì trong `finally` — đạt;
+    (4) token/hash/mật khẩu tạm không vào log, `system_events` (payload chỉ `{ username }` hoặc
+    `{ added, removed }`), danh sách tài khoản dùng whitelist, phiên chỉ trả 16 ký tự sha256 — đạt;
+    (5) xem thử không ghi được (guard + thử thật 403) — đạt; (6) bốn middleware chỉ làm trong bộ nhớ
+    — đạt; (7) câu trên màn hình — lệch nhỏ ở Ctrl K (bead .22) và dòng "Chi tiết kỹ thuật" của màn
+    hình lỗi; (8) grep gates trên 115 file `src/` spec đụng: không palette thô, hex, transition-all,
+    backdrop-blur, window.prompt/confirm, emoji — đạt; (9) khách — đạt; (10) L10 — đạt sau B1;
+    (11) khôi phục chỉ dùng SELECT/INSERT/UPDATE/DELETE + nextval, đường file khóa bằng mẫu tên — đạt.
+  - Nhận xét từng nhóm commit: A0–A5 đạt; B1–B6 đạt trừ B4 (thiếu nối `readBackupStatus`, B2) và B2
+    (luật L10 sót `session.revoked`, B1); C1–C3 đạt (khôi phục chắc chắn, 22/22); D1 đạt trừ ô sao lưu
+    (hệ quả B2); D2 đạt trừ mật độ bảng (M7); D3 đạt trừ ghi đè quyền (M1) và "Không cần" theo vai trò
+    (M6); D4–D6 đạt; E1 đạt; E2 đạt trừ Escape/in hoa (M4/M5); E3 đạt trừ copy nút (bead .22); E4 đạt
+    trừ dòng "Lỗi runtime"; F1–F2 đạt.
+- Kiểm lại trên trình duyệt sau khi sửa (build 01:36): `RESULT p5: PASS (10 pass, 0 fail)` (ô sao lưu
+  "01:14 hôm nay", chuông Escape + `aria-expanded`, dòng Nhật ký ≤ 44 px, phiên sau đổi mật khẩu có IP
+  và "Chrome trên Windows", câu đổi quyền tiếng Việt); `RESULT p4 concurrent: PASS (3 pass)`;
+  pha 3 chạy lại 70/71 (chỉ còn R7.4 khách, ghi góp ý), dòng L10 và CSV sạch.
+- R9.4 (so quyền thực tế từng tài khoản trước/sau 028): A4 đã ghi `COMPARE: 7 tai khoan kiem tra,
+  0 van de` lúc chạy migration (ảnh chụp "trước" không giữ lại). G1 tính lại độc lập bằng
+  `accountRoles.js` trước A2 (`git show abf4717~1`) cộng quyền ẩn theo vai trò (F16/F17) so với luật
+  mới, trên dữ liệu tài khoản hiện tại: `R9.4: 7 tai khoan co tu truoc migration 028, 0 tai khoan doi
+  quyen thuc te` (admin 16=16, demo.creator 12=12, Nhanvien 5=5, 4 tài khoản accept đã xóa khớp).
+
+- G3 — cổng cuối (chạy tuần tự, không chồng nhau):
+  - `pnpm lint` → `✖ 2 problems (0 errors, 2 warnings)` (2 cảnh báo có từ trước); `pnpm run
+    typecheck:frontend` rc=0; `pnpm run typecheck:server-v4` rc=0.
+  - `pnpm test:safe:all` → `=== Tổng tất cả: PASS | 8 lô | file 686 pass, 0 fail, 0 skip (686) | test
+    7649 pass, 0 fail, 1 skip (7650) | 375.4 s` (log `.tmp/test-runs/20261216-014426-all`; +19 ca hồi quy).
+  - `pnpm run build:safe` → `=== Build: PASS` (log `.tmp/test-runs/20261216-015140-build`).
+  - Trên bản cuối: `accept-admin-api` → `RESULT: PASS (35 checks)` hai lần; `accept-public-viewer-api`
+    → `39 PASS, 0 FAIL`; `measure-admin --api --page` → `p95=86ms`, `page-mode: PASS`;
+    `accept-admin-backup-api` → `RESULT: PASS (22 pass, 0 fail)` (khôi phục 1501 ms).
+  - Dọn dữ liệu thử: xóa hẳn 8 tài khoản `accept-…` (5 tài khoản sót từ các lượt trước + 3 của G1) và
+    9 phiên của chúng, máy giả `10.9.9.9`, 6 bản sao lưu thủ công của G1; còn lại bản `upgrade`
+    09:16 15/12. So số dòng trước/sau mọi bảng: bảng nghiệp vụ không đổi, LIST COMMIT 14.2 giữ
+    nguyên (1); `auth_sessions` +36 là phiên của `admin` do các script đăng nhập (tự hết hạn sau
+    7 ngày); `system_events` +202 (nhật ký giữ mãi). Tài khoản `d4viewas` (đã xóa mềm, của D4) để
+    nguyên chờ Lan quyết.
+  - Bead: D1 `cng-gtdy.19` còn mở dù đã commit `07f306a` → đóng; epic `cng-gtdy` đóng; việc tiếp theo
+    ở `cng-gtdy.13`, `.22`, `.23`, `.24`, `cng-lpvv`.
+
+| Yêu cầu | Kết quả | Bằng chứng |
+|---|---|---|
+| R1 Một trang Quản trị | Đạt | rail 1 mục theo quyền; quản lý thấy 2 mục; URL `view/account/event/mode`; link cũ 5/5; mỗi mục 1 request, không 4xx/5xx |
+| R2 Tình trạng hệ thống | Đạt sau sửa B2 | câu tình trạng, 6 việc cần xử lý có nút, nguồn dữ liệu, kho, tốc độ, khách; ô sao lưu trước sửa "—" |
+| R3 Nhật ký | Đạt sau sửa B1, M3, M7 | 1 bảng gộp, lọc, panel chi tiết `event=`, CSV; L10 lộ tên máy trước sửa |
+| R4 Truy cập | Đạt (4.5 chỉ test đơn vị) | phiên/máy/lịch sử; đặt tên, chặn, bỏ chặn, màn hình chặn; cảnh báo chuyển tiếp không tái hiện được trên hệ thống thử |
+| R5 Tài khoản | Đạt sau sửa M1, M6 | bảng trước, tạo bằng hộp thoại, mật khẩu tạm, guard người cuối, tự khóa bị chặn |
+| R6 Sao lưu | Đạt sau sửa B2 | sao lưu tay, tải lên, khôi phục + hoàn tác 22/22; sự cố sao lưu trễ trước sửa không bao giờ bật |
+| R7 Đăng nhập, phiên | Đạt; 7.4 một phần | form, khóa 10 lần, đổi bắt buộc, 2 phiên song song; khách mở link Quản trị về Báo cáo (2.3) |
+| R8 Chuông, Ctrl K, vỏ | Đạt sau sửa M4, M5; copy Ctrl K → bead .22 | chuông 4 hộp thư, Ctrl K tìm tờ khai `10888…`, tên, tài khoản theo quyền |
+| R9 Quyền và vai trò | Đạt sau sửa M6 | 17 khóa; P1–P8; R9.4 7 tài khoản 0 thay đổi |
+| R10 Đ1–Đ8 | Đạt | todo nhân viên chưa có tài khoản, đối chiếu ban đêm, tốc độ, khách, xem thử, chặn máy |
+| R11 Đã bỏ | Đạt (khóa i18n chết → bead .24) | không file/route/chunk AI; `src/` sạch `pushAuditLog`/`audit_logs_v1` |
+| R12 Hiệu năng | Đạt | preload 698 KB (−46% so với 1286), admin 83 KB, p95 89 ms, dòng đầu Nhật ký cách thanh trên cùng < 220 px |
+| R13 Không hồi quy | Đạt | lint 0 lỗi, 2 typecheck sạch, `test:safe:all` và `build:safe` dưới đây; viewer 39/0; chỉ thêm migration 028 |
 
 ### F2 — release-note.md + chuỗi kiểm cuối (2026-12-16; bead cng-gtdy.21)
 

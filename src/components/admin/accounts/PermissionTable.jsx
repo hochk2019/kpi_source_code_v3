@@ -17,7 +17,7 @@ export default function PermissionTable({ permissions, template, disabled = fals
     <div className="flex flex-col" data-testid="permission-table">
       {PERMISSION_GROUPS.map((group) => (
         <section key={group} aria-label={group} className="pt-2 first:pt-0">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-ds-text-muted">{group}</h4>
+          <h4 className="text-xs font-medium text-ds-text-muted">{group}</h4>
           <div className="flex flex-col">
             {keysOfGroup(group).map((key) => {
               const detail = PERMISSION_DETAILS[key];

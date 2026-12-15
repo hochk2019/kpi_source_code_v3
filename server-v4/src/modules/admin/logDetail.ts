@@ -4,6 +4,7 @@
 // Visibility L10: caller khong co accountManage (includeMachineFacts = false)
 // khong xem duoc sys auth/access (tra null → 404) va khong co fact May/Trinh duyet.
 
+import { PERMISSION_LABELS } from '../../../../packages/domain/src/accountRoles.js';
 import { describeUserAgent } from '../../http/clientNetwork.js';
 import type { LogItem } from './logMerge.js';
 import type { Queryable } from './logSources/index.js';
@@ -33,26 +34,7 @@ function asList(value: unknown): Array<Record<string, unknown>> {
   return Array.isArray(value) ? value.filter((entry) => entry && typeof entry === 'object') as Array<Record<string, unknown>> : [];
 }
 
-// design 3.1: nhan quyen tieng Viet (ban server; adminPermissions.js cua client la C1+).
-const PERMISSION_LABELS: Record<string, string> = {
-  importUpload: 'Tải file Excel tờ khai',
-  importEdit: 'Sửa và gán tờ khai',
-  syncManage: 'Đồng bộ ECUS',
-  alertsManage: 'Rà soát tờ khai và xử lý cảnh báo',
-  mstEdit: 'Sửa gán MST và đại lý',
-  teamsEdit: 'Sửa tổ đội',
-  rulesEdit: 'Sửa quy tắc KPI',
-  adjustSubmit: 'Gửi phiếu điểm',
-  adjustApprove: 'Duyệt phiếu điểm',
-  adjustOverridePoints: 'Ghi đè điểm chuẩn',
-  reportsExport: 'Xuất báo cáo',
-  reportsSchedule: 'Đặt lịch gửi báo cáo',
-  dataHealthView: 'Xem tình trạng hệ thống',
-  auditView: 'Xem nhật ký',
-  dataOverride: 'Thao tác dữ liệu nâng cao',
-  dataHealthManage: 'Sao lưu và khôi phục dữ liệu',
-  accountManage: 'Quản lý tài khoản và phân quyền',
-};
+// design 3.1: nhan quyen tieng Viet — bang chung o packages/domain (accountRoles.js).
 
 // design 6.3: cac truong to khai da biet dich sang tieng Viet; truong la giu nguyen ten goc.
 const DECLARATION_FIELD_LABELS: Record<string, string> = {
@@ -320,7 +302,7 @@ async function sysDetail(
   }
   // L10: sys auth/access an voi caller khong co accountManage — detail tra null (404).
   const area = text(row.area);
-  if (!includeAuthAccess && (area === 'auth' || area === 'access')) {
+  if (!includeAuthAccess && (area === 'auth' || area === 'access' || text(row.action) === 'session.revoked')) {
     return null;
   }
   const facts: LogFact[] = [];

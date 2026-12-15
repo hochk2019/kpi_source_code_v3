@@ -112,6 +112,27 @@ export const ROLE_LABELS = Object.freeze({
   [ADMIN_ROLE]: 'Quản trị viên',
 });
 
+// design 3.1: nhan quyen tieng Viet (cau nhat ky, chi tiet nhat ky phia may chu).
+export const PERMISSION_LABELS = Object.freeze({
+  importUpload: 'Tải file Excel tờ khai',
+  importEdit: 'Sửa và gán tờ khai',
+  syncManage: 'Đồng bộ ECUS',
+  alertsManage: 'Rà soát tờ khai và xử lý cảnh báo',
+  mstEdit: 'Sửa gán MST và đại lý',
+  teamsEdit: 'Sửa tổ đội',
+  rulesEdit: 'Sửa quy tắc KPI',
+  adjustSubmit: 'Gửi phiếu điểm',
+  adjustApprove: 'Duyệt phiếu điểm',
+  adjustOverridePoints: 'Ghi đè điểm chuẩn',
+  reportsExport: 'Xuất báo cáo',
+  reportsSchedule: 'Đặt lịch gửi báo cáo',
+  dataHealthView: 'Xem tình trạng hệ thống',
+  auditView: 'Xem nhật ký',
+  dataOverride: 'Thao tác dữ liệu nâng cao',
+  dataHealthManage: 'Sao lưu và khôi phục dữ liệu',
+  accountManage: 'Quản lý tài khoản và phân quyền',
+});
+
 export function normalizeRoleKey(role) {
   const raw = typeof role === 'string' ? role.trim().toLowerCase() : '';
   if (raw && ROLE_PERMISSION_TEMPLATES[raw]) {

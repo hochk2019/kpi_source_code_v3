@@ -117,6 +117,14 @@ describe('Login component', () => {
     });
     expect((await login('admin', 'admin123')).ok).toBe(true);
     expect(accountListCalls()).toHaveLength(1);
+
+    // G2 (R9.2, design 13.1): quyen quyet dinh, khong phai vai tro — Quan ly duoc cap
+    // accountManage cung doc danh sach tai khoan.
+    fetchMock = installMockApi({
+      'POST /api/v4/auth/login': respondLogin({ username: 'ql1', name: 'QL 1', role: 'manager', permissions: { accountManage: true } }),
+    });
+    expect((await login('ql1', 'secret123')).ok).toBe(true);
+    expect(accountListCalls()).toHaveLength(1);
   });
 
   it('không fallback sang endpoint auth legacy khi API v4 trả 404', async () => {

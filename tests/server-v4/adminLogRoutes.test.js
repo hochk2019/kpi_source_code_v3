@@ -429,6 +429,53 @@ describe('admin log detail (bang test B2)', () => {
     expect(response.body.item.facts).toContainEqual({ label: 'Trình duyệt', value: 'Chrome trên Windows' });
   });
 
+  // G2 (L10, design 13.10): cau tom tat "Đăng xuất {u} khỏi máy {máy}" mang ten may/IP
+  // nen su kien account/session.revoked chi danh cho nguoi co accountManage.
+  function revokedPool() {
+    return detailPool((sql, values) => {
+      if (/system_events/.test(sql) && values?.[0] === '12') {
+        return {
+          rows: [
+            {
+              id: 12,
+              occurred_at: new Date('2026-12-16T01:07:00.000Z'),
+              area: 'account',
+              action: 'session.revoked',
+              actor_username: 'admin',
+              subject: 'nv.a',
+              summary: 'Đăng xuất nv.a khỏi máy KETOAN-02',
+              payload: {},
+              ip: '10.0.0.2',
+              machine_name: null,
+              user_agent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0',
+            },
+          ],
+        };
+      }
+      return null;
+    });
+  }
+
+  it('detail cua account/session.revoked voi caller auditView → 404 (khong lo ten may)', async () => {
+    const authStore = createAuthStoreStub({ accounts: [AUDIT_ACCOUNT], sessions: [sessionFor('anh.audit')] });
+    const app = buildTestApp({ pool: revokedPool(), authStore });
+
+    const response = await loginAs(request(app).get('/api/v4/admin/log/detail?id=sys:12'), 'anh.audit');
+
+    expect(response.status).toBe(404);
+    expect(JSON.stringify(response.body)).not.toContain('KETOAN-02');
+  });
+
+  it('detail cua account/session.revoked voi caller accountManage → 200', async () => {
+    const authStore = createAuthStoreStub({ accounts: [MANAGE_ACCOUNT], sessions: [sessionFor('anh.manage')] });
+    const app = buildTestApp({ pool: revokedPool(), authStore });
+
+    const response = await loginAs(request(app).get('/api/v4/admin/log/detail?id=sys:12'), 'anh.manage');
+
+    expect(response.status).toBe(200);
+    expect(response.body.item.summary).toBe('Đăng xuất nv.a khỏi máy KETOAN-02');
+  });
+
   it('detail export voi caller auditView: co Ma xac thuc file, KHONG co fact May', async () => {
     const entry = {
       id: 'ex-1',

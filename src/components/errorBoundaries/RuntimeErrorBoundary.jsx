@@ -23,9 +23,6 @@ function DefaultFallback({
   return (
     <div className={wrapperClassName} role="alert">
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--ds-destructive)]">
-          Lỗi runtime
-        </p>
         <h2 className="text-lg font-semibold text-[color:var(--ds-text-primary)]">{title}</h2>
         <p className="text-sm text-[color:var(--ds-text-secondary)]">{description}</p>
         {error?.message ? (

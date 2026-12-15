@@ -20,6 +20,7 @@ import {
   countDuplicateDeclarationGroups,
   countPendingSlips,
   countUnassignedMst,
+  createBackupStatusReader,
   createCountsReader,
   createDatabaseStatsReader,
   createRecentImportsReader,
@@ -28,6 +29,7 @@ import {
   listStaleAccounts,
   listStaffWithoutAccount,
   readActivityToday,
+  type BackupStatus,
 } from './overviewReaders.js';
 import { readStoredDataCheck, runDataChecks, writeStoredDataCheck } from './dataCheck.js';
 import type { AdminRouterOptions } from './adminRoutes.js';
@@ -65,7 +67,19 @@ function shareSyncStatus(options: AdminRouterOptions): (() => Promise<unknown>) 
   };
 }
 
-function assembleTodoDeps(options: AdminRouterOptions): TodoRuleDeps {
+// G2 (R6.4): mot lan doc trang thai sao luu cho ca o sao luu lan rule backup-stale.
+function shareBackupStatus(options: AdminRouterOptions): () => Promise<BackupStatus> {
+  const read = createBackupStatusReader(options.pool!);
+  let promise: Promise<BackupStatus> | null = null;
+  return () => {
+    if (!promise) {
+      promise = read();
+    }
+    return promise;
+  };
+}
+
+function assembleTodoDeps(options: AdminRouterOptions, readBackupStatus = shareBackupStatus(options)): TodoRuleDeps {
   const pool = options.pool!;
   const readSyncStatus = shareSyncStatus(options);
   const readUnknownTypeCodesPort = options.ports?.readUnknownTypeCodes;
@@ -73,6 +87,7 @@ function assembleTodoDeps(options: AdminRouterOptions): TodoRuleDeps {
     readSyncStatus: readSyncStatus
       ? async () => ((await readSyncStatus()) as SyncStatusInput | null)
       : undefined,
+    readBackupStatus,
     countDeclarationsWithoutStaff: () => countDeclarationsWithoutStaff(pool),
     countUnassignedMst: () => countUnassignedMst(pool),
     countPendingSlips: () => countPendingSlips(pool),
@@ -92,7 +107,8 @@ function assembleOverviewDeps(options: AdminRouterOptions, viewer: AuthAccountRe
   const pool = options.pool!;
   const canManage = holdsAccountManage(viewer);
   const readSyncStatus = shareSyncStatus(options);
-  const todoDeps = assembleTodoDeps(options);
+  const readBackupStatus = shareBackupStatus(options);
+  const todoDeps = assembleTodoDeps(options, readBackupStatus);
   // sync status phai di chung mot lan doc giua field sync va todo deps.
   if (readSyncStatus) {
     todoDeps.readSyncStatus = readSyncStatus as TodoRuleDeps['readSyncStatus'];
@@ -101,6 +117,11 @@ function assembleOverviewDeps(options: AdminRouterOptions, viewer: AuthAccountRe
     startedAt: options.startedAt ?? new Date().toISOString(),
     viewerHoldsAccountManage: canManage,
     readSyncStatus: readSyncStatus as OverviewDeps['readSyncStatus'],
+    // design 5.1: field backup = { enabled, lastSuccessAt, lastFailureAt, lastError, nextRunAt }.
+    readBackupStatus: async () => {
+      const { settingsChangedAt: _settingsChangedAt, ...backup } = await readBackupStatus();
+      return backup;
+    },
     readCounts: createCountsReader(pool),
     readActivityToday: () => readActivityToday(pool, { vietnamToday: () => vietnamYmd(new Date()) }),
     readRecentImports: createRecentImportsReader(pool),

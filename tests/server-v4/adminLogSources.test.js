@@ -98,6 +98,24 @@ describe('admin logSources — sys (design 6.2)', () => {
     expect(sql).toMatch(/NOT IN \('auth', 'access'\)|area <> 'auth'|area = 'account'|area IN \('account', 'backup'\)/);
   });
 
+  it('khong co accountManage: cau SQL loai ca su kien account/session.revoked (tom tat mang ten may, L10)', async () => {
+    const pool = createFakePool(() => ({ rows: [], rowCount: 0 }));
+    const sys = sourceById(buildLogSources({ pool }), 'sys');
+
+    await sys.fetchPage({ before: null, limit: 5, filters: {} });
+
+    expect(pool.calls[0][0]).toMatch(/action\s*(<>|!=|NOT IN)\s*\(?'session\.revoked'/);
+  });
+
+  it('co accountManage: su kien session.revoked khong bi loai', async () => {
+    const pool = createFakePool(() => ({ rows: [], rowCount: 0 }));
+    const sys = sourceById(buildLogSources({ pool }), 'sys');
+
+    await sys.fetchPage({ before: null, limit: 5, filters: { includeAuthAccess: true } });
+
+    expect(pool.calls[0][0]).not.toMatch(/session\.revoked/);
+  });
+
   it('co accountManage: cau SQL khong loai row nao theo area', async () => {
     const pool = createFakePool(() => ({ rows: [], rowCount: 0 }));
     const sys = sourceById(buildLogSources({ pool }), 'sys');

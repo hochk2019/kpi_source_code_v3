@@ -312,6 +312,8 @@ describe('CommandCenter — E3 search server (design 11.2)', () => {
 
     await within(dialog).findByText('Công ty X');
     expect(within(dialog).getByText('Doanh nghiệp')).toBeInTheDocument();
+    // G2 (kpi-ui-craft 5): header nhom khong viet hoa toan bo, khong gian chu.
+    expect(within(dialog).getByText('Doanh nghiệp').className).not.toMatch(/\buppercase\b|tracking-/);
     expect(within(dialog).getByText('Nhân viên')).toBeInTheDocument();
     expect(within(dialog).getByText('Mở trong Gán MST')).toBeInTheDocument();
     expect(within(dialog).getByText('Mở báo cáo nhân viên')).toBeInTheDocument();

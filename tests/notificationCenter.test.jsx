@@ -242,6 +242,34 @@ describe('NotificationCenter — footer và trạng thái trống (copy 10.7)', 
     expect(await screen.findByText('Việc cần bạn xử lý', { selector: 'span' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Đánh dấu/ })).toBeNull();
   });
+
+  // G2 (kpi-ui-craft 8): khung noi phai dong bang Escape va tra focus ve nut; nut bao trang thai.
+  it('Escape dong khung chuong va tra focus ve nut chuong; aria-expanded theo trang thai', async () => {
+    authState.value = plainUser;
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+
+    expect(bellButton()).toHaveAttribute('aria-expanded', 'false');
+    await user.click(bellButton());
+    expect(await screen.findByText('Việc cần bạn xử lý', { selector: 'span' })).toBeInTheDocument();
+    expect(bellButton()).toHaveAttribute('aria-expanded', 'true');
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByText('Việc cần bạn xử lý', { selector: 'span' })).toBeNull();
+    expect(bellButton()).toHaveAttribute('aria-expanded', 'false');
+    expect(bellButton()).toHaveFocus();
+  });
+
+  it('tieu de khung khong viet hoa toan bo, khong gian chu (kpi-ui-craft 5)', async () => {
+    authState.value = plainUser;
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+    await user.click(bellButton());
+
+    const heading = (await screen.findByText('Việc cần bạn xử lý', { selector: 'span' })).parentElement;
+    expect(heading.className).not.toMatch(/\buppercase\b|tracking-/);
+  });
 });
 
 describe('NotificationCenter — block Điểm cộng trừ (giữ nguyên design 5.9)', () => {

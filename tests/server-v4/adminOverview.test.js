@@ -161,6 +161,7 @@ import {
   countDuplicateDeclarationGroups,
   countPendingSlips,
   countUnassignedMst,
+  createBackupStatusReader,
   createCountsReader,
   createDatabaseStatsReader,
   createRecentImportsReader,
@@ -760,5 +761,106 @@ describe('POST /admin/check/run (design 5.4)', () => {
     expect(writes[0][0]).toBe('admin_data_check_v1');
     const written = JSON.parse(writes[0][1]);
     expect(written.findings.find((f) => f.id === 'check-mst-departed').count).toBe(2);
+  });
+});
+
+// G2 (R6.4, design 5.1 backup + 5.2 row 2): trang thai sao luu doc tu cai dat va su kien
+// backup/created, backup/failed — truoc day khong duoc noi nen o "Ban sao luu gan nhat"
+// luon trong va su co backup-stale khong bao gio bat.
+describe('overviewReaders — backup status', () => {
+  const ROW = {
+    document: { enabled: true, time: '03:00', keep: 14 },
+    settings_at: new Date('2026-12-01T00:00:00.000Z'),
+    last_success: new Date('2026-12-12T20:00:00.000Z'),
+    last_failure: new Date('2026-12-14T20:00:00.000Z'),
+    last_failure_summary: 'Sao lưu tự động lỗi: ổ đĩa đầy',
+  };
+  const poolWith = (row) => ({ query: async () => ({ rows: row ? [row] : [] }) });
+
+  it('lan loi moi hon lan thanh cong: lastError la ly do sau "lỗi: "', async () => {
+    const status = await createBackupStatusReader(poolWith(ROW))();
+    expect(status).toEqual({
+      enabled: true,
+      lastSuccessAt: '2026-12-12T20:00:00.000Z',
+      lastFailureAt: '2026-12-14T20:00:00.000Z',
+      lastError: 'ổ đĩa đầy',
+      nextRunAt: expect.any(String),
+      settingsChangedAt: '2026-12-01T00:00:00.000Z',
+    });
+  });
+
+  it('lan loi cu hon lan thanh cong: lastError null', async () => {
+    const status = await createBackupStatusReader(poolWith({ ...ROW, last_failure: new Date('2026-12-10T20:00:00.000Z') }))();
+    expect(status.lastError).toBeNull();
+    expect(status.lastFailureAt).toBe('2026-12-10T20:00:00.000Z');
+  });
+
+  it('tat sao luu tu dong: enabled false, nextRunAt null', async () => {
+    const status = await createBackupStatusReader(poolWith({ ...ROW, document: { enabled: false, time: '03:00' } }))();
+    expect(status.enabled).toBe(false);
+    expect(status.nextRunAt).toBeNull();
+  });
+
+  it('chua co document cai dat, chua tung sao luu: mac dinh bat, cac moc null', async () => {
+    const status = await createBackupStatusReader(
+      poolWith({ document: null, settings_at: null, last_success: null, last_failure: null, last_failure_summary: null }),
+    )();
+    expect(status).toMatchObject({ enabled: true, lastSuccessAt: null, lastFailureAt: null, lastError: null, settingsChangedAt: null });
+  });
+});
+
+describe('GET /admin/overview — backup (R6.4)', () => {
+  function poolWithBackup(row) {
+    const base = createOverviewPool();
+    return {
+      calls: base.calls,
+      async query(sql, params) {
+        if (/area = 'backup'/.test(String(sql))) {
+          base.calls.push([String(sql), params]);
+          return { rows: [row] };
+        }
+        return base.query(sql, params);
+      },
+    };
+  }
+
+  it('lan sao luu thanh cong cuoi 3 ngay truoc → o sao luu co gio, todo backup-stale la su co', async () => {
+    const lastSuccess = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 - 60_000);
+    const pool = poolWithBackup({
+      document: { enabled: true, time: '03:00', keep: 14 },
+      settings_at: new Date('2026-11-01T00:00:00.000Z'),
+      last_success: lastSuccess,
+      last_failure: null,
+      last_failure_summary: null,
+    });
+    const app = buildOverviewApp({ pool, ports: defaultPorts() });
+    const res = await request(app).get('/api/v4/admin/overview').set('Cookie', 'kpi_session=tok-chi.status');
+
+    expect(res.status).toBe(200);
+    expect(res.body.backup).toEqual({
+      enabled: true,
+      lastSuccessAt: lastSuccess.toISOString(),
+      lastFailureAt: null,
+      lastError: null,
+      nextRunAt: expect.any(String),
+    });
+    const stale = res.body.todos.find((todo) => todo.id === 'backup-stale');
+    expect(stale).toMatchObject({ level: 'incident', text: '3 ngày chưa sao lưu được dữ liệu' });
+    expect(res.body.headline.level).toBe('incident');
+  });
+
+  it('chuong cua nguoi mo duoc status cung thay su co sao luu', async () => {
+    const pool = poolWithBackup({
+      document: { enabled: true, time: '03:00' },
+      settings_at: new Date('2026-11-01T00:00:00.000Z'),
+      last_success: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
+      last_failure: null,
+      last_failure_summary: null,
+    });
+    const app = buildOverviewApp({ pool, ports: defaultPorts() });
+    const res = await request(app).get('/api/v4/admin/inbox').set('Cookie', 'kpi_session=tok-chi.status');
+
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((item) => item.id)).toContain('backup-stale');
   });
 });

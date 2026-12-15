@@ -26,6 +26,7 @@ export const TEAM_LEAD_ROLE: 'lead';
 export const MANAGER_ROLE: 'manager';
 export const ADMIN_ROLE: 'admin';
 export const ROLE_LABELS: Readonly<Record<AccountRole, string>>;
+export const PERMISSION_LABELS: Readonly<Record<string, string>>;
 
 export function normalizeRoleKey(role: unknown): AccountRole;
 export function resolveRoleTemplate(role: unknown): AccountPermissions;

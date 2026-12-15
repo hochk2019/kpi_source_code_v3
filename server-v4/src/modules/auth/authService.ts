@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 
-import { getPermissionTemplate, mergePermissions, normalizeRoleKey, ROLE_LABELS } from '../../../../packages/domain/src/accountRoles.js';
+import { getPermissionTemplate, mergePermissions, normalizeRoleKey, PERMISSION_LABELS, ROLE_LABELS } from '../../../../packages/domain/src/accountRoles.js';
 import type { SystemEventInput, SystemEventWriter } from '../admin/systemEvents.js';
 import type { AuthStore } from './authStore.js';
 import {
@@ -371,7 +371,9 @@ export class AuthService {
     // trong cùng yêu cầu bị bỏ qua; quản trị viên chỉnh lại quyền ở bước sau.
     const nextPermissions = roleChanging
       ? getPermissionTemplate(nextRole)
-      : mergePermissions(nextRole, payload.permissions ?? current.permissions);
+      : // G2: ap phan quyen gui len TREN quyen hien tai — hai quan tri vien cung sua thi
+        // quyen nguoi kia vua cap khong bi ghi de (client chi gui o vua doi).
+        mergePermissions(nextRole, { ...current.permissions, ...(payload.permissions ?? {}) });
 
     const nextAccount = normalizeStoredAccountRecord({
       ...stripAccountAdminFields(current),
@@ -453,10 +455,10 @@ export class AuthService {
     if (permissionsChanging) {
       const parts: string[] = [];
       if (permissionDiff.added.length > 0) {
-        parts.push(`thêm ${permissionDiff.added.join(', ')}`);
+        parts.push(`thêm ${permissionDiff.added.map((key) => PERMISSION_LABELS[key] ?? key).join(', ')}`);
       }
       if (permissionDiff.removed.length > 0) {
-        parts.push(`bớt ${permissionDiff.removed.join(', ')}`);
+        parts.push(`bớt ${permissionDiff.removed.map((key) => PERMISSION_LABELS[key] ?? key).join(', ')}`);
       }
       await this.recordEvent(
         {
@@ -714,7 +716,12 @@ export class AuthService {
     if (this.authStore.setMustChangePassword) {
       await this.authStore.setMustChangePassword(nextAccount.username, false);
     }
-    const session = await this.authStore.createSession(nextAccount.username);
+    // G2: phien moi mang IP/may/trinh duyet nhu phien dang nhap (design 4.3 dong 6).
+    const session = await this.authStore.createSession(nextAccount.username, {
+      ip: network?.ip ?? null,
+      machineName: network?.machineName ?? null,
+      userAgent: network?.userAgent ?? null,
+    });
 
     await this.recordEvent(
       {

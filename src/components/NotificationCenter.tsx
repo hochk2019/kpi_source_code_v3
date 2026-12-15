@@ -41,6 +41,7 @@ const linkClass = 'font-medium text-ds-accent hover:underline underline-offset-2
 export default function NotificationCenter({ className }: NotificationCenterProps) {
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const pointSlipInbox = usePointSlipInbox();
   const syncInbox = useSyncInbox();
@@ -59,9 +60,20 @@ export default function NotificationCenter({ className }: NotificationCenterProp
       }
       setOpen(false);
     };
+    // kpi-ui-craft 8: khung noi dong bang Escape va tra focus ve nut chuong.
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
     if (open) {
       document.addEventListener('mousedown', handleClickOutside);
-      return () => document.removeEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+        document.removeEventListener('keydown', handleKeyDown);
+      };
     }
     return undefined;
   }, [open]);
@@ -125,14 +137,16 @@ export default function NotificationCenter({ className }: NotificationCenterProp
   return (
     <div className={clsx('relative', className)} ref={panelRef}>
       <button
+        ref={buttonRef}
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className={clsx(
           'relative flex h-9 w-9 items-center justify-center rounded-full border border-ds-border-strong text-ds-text-secondary transition hover:bg-ds-surface-muted'
         )}
         aria-label={t('notification.ariaLabel', { count: badgeCount })}
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
           <path
             d="M12 3c-3.314 0-6 2.686-6 6v3.086l-.707.707A1 1 0 0 0 6 14h12a1 1 0 0 0 .707-1.707L18 12.086V9c0-3.314-2.686-6-6-6z"
             strokeLinecap="round"
@@ -151,7 +165,7 @@ export default function NotificationCenter({ className }: NotificationCenterProp
       </button>
       {open && (
         <div className="absolute right-0 z-40 mt-2 w-80 max-w-[90vw] rounded border border-ds-border-subtle bg-ds-surface-overlay text-sm shadow-xl">
-          <div className="border-b border-ds-border-subtle px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ds-text-muted">
+          <div className="border-b border-ds-border-subtle px-3 py-2 text-sm font-semibold text-ds-text-primary">
             <span>{t('notification.title')}</span>
           </div>
 

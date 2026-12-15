@@ -4,6 +4,8 @@
 // thoi diem inject duoc (vietnamToday/now) de test pin duoc tham so.
 
 import type { Queryable } from './logSources/index.js';
+import { computeNextRunAt } from './backup/backupSchedule.js';
+import { BACKUP_SETTINGS_KEY } from './backup/backupStore.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const STALE_ACCOUNT_THRESHOLD_DAYS = 90;
@@ -347,6 +349,71 @@ export function createDatabaseStatsReader(
       latencyMs,
       sizeBytes: asCount(row.size_bytes),
       schemaVersion: asCount(row.schema_version),
+    };
+  };
+}
+
+// G2 (R6.4, design 5.1 backup, 5.2 row 2): trang thai sao luu cho o "Ban sao luu gan nhat"
+// va rule backup-stale. Nguon: document cai dat (bat/tat, gio chay, moc doi cai dat) va cac
+// su kien backup/created, backup/failed ma backupWriter ghi (nhat ky giu mai nen du lich su).
+export type BackupStatus = {
+  enabled: boolean;
+  lastSuccessAt: string | null;
+  lastFailureAt: string | null;
+  lastError: string | null;
+  nextRunAt: string | null;
+  settingsChangedAt: string | null;
+};
+
+const READ_BACKUP_STATUS_SQL =
+  'SELECT ' +
+  '(SELECT document FROM config_documents WHERE config_key = $1) AS document, ' +
+  '(SELECT updated_at FROM config_documents WHERE config_key = $1) AS settings_at, ' +
+  "(SELECT max(occurred_at) FROM system_events WHERE area = 'backup' AND action = 'created') AS last_success, " +
+  "(SELECT occurred_at FROM system_events WHERE area = 'backup' AND action = 'failed' ORDER BY occurred_at DESC, id DESC LIMIT 1) AS last_failure, " +
+  "(SELECT summary FROM system_events WHERE area = 'backup' AND action = 'failed' ORDER BY occurred_at DESC, id DESC LIMIT 1) AS last_failure_summary";
+
+function asIso(value: unknown): string | null {
+  const time = asTime(value);
+  return time === null ? null : new Date(time).toISOString();
+}
+
+function asDocument(raw: unknown): Record<string, unknown> | null {
+  let value = raw;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+export function createBackupStatusReader(pool: Queryable, opts: TimeOpts = {}): () => Promise<BackupStatus> {
+  return async () => {
+    const result = await pool.query(READ_BACKUP_STATUS_SQL, [BACKUP_SETTINGS_KEY]);
+    const row = (result.rows[0] ?? {}) as Record<string, unknown>;
+    const document = asDocument(row.document);
+    // design 8.1: chua co document = cai dat mac dinh (bat, 03:00).
+    const enabled = typeof document?.enabled === 'boolean' ? document.enabled : true;
+    const time = typeof document?.time === 'string' ? document.time : '03:00';
+    const lastSuccessAt = asIso(row.last_success);
+    const lastFailureAt = asIso(row.last_failure);
+    const failureIsNewer =
+      lastFailureAt !== null && (lastSuccessAt === null || Date.parse(lastFailureAt) > Date.parse(lastSuccessAt));
+    // Cau su kien: "Sao lưu {kiểu} lỗi: {lý do}" (design 6.1) — ly do la phan sau "lỗi: ".
+    const summary = typeof row.last_failure_summary === 'string' ? row.last_failure_summary : '';
+    const marker = summary.indexOf('lỗi: ');
+    const reason = marker >= 0 ? summary.slice(marker + 'lỗi: '.length).trim() : summary.trim();
+    const now = new Date((opts.now ?? (() => Date.now()))());
+    return {
+      enabled,
+      lastSuccessAt,
+      lastFailureAt,
+      lastError: failureIsNewer && reason ? reason : null,
+      nextRunAt: enabled ? computeNextRunAt(time, now) : null,
+      settingsChangedAt: document ? asIso(row.settings_at) : null,
     };
   };
 }

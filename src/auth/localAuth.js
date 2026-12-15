@@ -684,7 +684,7 @@ const AUTH_ACCOUNTS_ROUTE = authRoute("accounts");
 
 // cng-cx71: máy chủ chỉ cho quản trị có quyền quản lý tài khoản đọc danh sách — người khác gọi sẽ ăn 403.
 function reloadAccountsIfAllowed(user) {
-  if (user?.role !== "admin" || !user?.permissions?.accountManage) {
+  if (!user?.permissions?.accountManage) {
     return Promise.resolve();
   }
   return reloadAccounts().catch(() => {});

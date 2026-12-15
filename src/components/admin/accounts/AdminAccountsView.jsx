@@ -271,7 +271,7 @@ export default function AdminAccountsView({ currentUser, onOpenView }) {
                     <td className={cell}>
                       {account.memberName ? (
                         account.memberName
-                      ) : normalizeRoleKey(account.role) === "admin" ? (
+                      ) : account.permissions?.accountManage === true ? (
                         <span className="text-ds-text-muted">{copy.memberUnneeded}</span>
                       ) : (
                         <span className="text-ds-warning-text">{copy.memberMissing}</span>

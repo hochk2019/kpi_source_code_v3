@@ -167,6 +167,33 @@ describe('server-v4 auth accounts admin (design 4.4, 4.5)', () => {
     expect(JSON.stringify(events)).not.toContain(temporaryPassword);
   });
 
+  // G2: moi tai khoan moi deu qua buoc tu doi mat khau; phien moi phai mang IP va trinh
+  // duyet nhu phien dang nhap (design 4.3 dong 6, 7.1) de muc Truy cap hien dung may.
+  it('tự đổi mật khẩu → phiên mới mang IP và trình duyệt của máy đang dùng', async () => {
+    const { app, store } = buildAccountsApp();
+    const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0';
+    const login = await request(app)
+      .post('/api/v4/auth/login')
+      .set('User-Agent', UA)
+      .set('X-Forwarded-For', '10.0.0.7')
+      .send({ username: 'staff', password: 'staff123' });
+    const token = cookieValue(login, SESSION_COOKIE_NAME);
+    const csrf = cookieValue(login, CSRF_COOKIE_NAME);
+
+    const change = await request(app)
+      .post('/api/v4/auth/password/change')
+      .set('User-Agent', UA)
+      .set('X-Forwarded-For', '10.0.0.7')
+      .set('Cookie', `${SESSION_COOKIE_NAME}=${token}; ${CSRF_COOKIE_NAME}=${csrf}`)
+      .set(CSRF_HEADER_NAME, csrf)
+      .send({ username: 'staff', currentPassword: 'staff123', newPassword: 'matkhaumoi123' });
+    expect(change.status).toBe(200);
+
+    const session = await store.readSession(cookieValue(change, SESSION_COOKIE_NAME));
+    expect(session.ip).toBe('10.0.0.7');
+    expect(session.userAgent).toBe(UA);
+  });
+
   it('khóa tài khoản: xóa phiên, biến mất khỏi GET /accounts, đăng nhập báo đã khóa, sự kiện account/locked', async () => {
     const { app, events } = buildAccountsApp();
     const admin = await loginAsAdmin(app);
@@ -427,6 +454,46 @@ describe('server-v4 auth accounts admin (design 4.4, 4.5)', () => {
     expect(profileEvents[0].subject).toBe('staff');
   });
 
+  // G2: hai quan tri vien cung mo panel mot tai khoan, moi nguoi tick mot o — client gui
+  // dung o vua doi; may chu ap len quyen HIEN TAI nen quyen nguoi kia vua cap khong mat.
+  it('hai lần sửa quyền từng phần nối tiếp (hai quản trị viên) không ghi đè nhau', async () => {
+    const { app, store } = buildAccountsApp();
+    const admin = await loginAsAdmin(app);
+
+    const first = await request(app)
+      .patch('/api/v4/auth/accounts/staff')
+      .set('Cookie', admin.cookie)
+      .set(CSRF_HEADER_NAME, admin.csrf)
+      .send({ permissions: { importUpload: true } });
+    expect(first.status).toBe(200);
+    const second = await request(app)
+      .patch('/api/v4/auth/accounts/staff')
+      .set('Cookie', admin.cookie)
+      .set(CSRF_HEADER_NAME, admin.csrf)
+      .send({ permissions: { mstEdit: true } });
+    expect(second.status).toBe(200);
+
+    const staff = (await store.listAccounts()).find((entry) => entry.username === 'staff');
+    expect(staff.permissions.importUpload).toBe(true);
+    expect(staff.permissions.mstEdit).toBe(true);
+    expect(staff.permissions.adjustSubmit).toBe(true);
+  });
+
+  it('câu tóm tắt sự kiện đổi quyền dùng nhãn tiếng Việt, không dùng mã quyền', async () => {
+    const { app, events } = buildAccountsApp();
+    const admin = await loginAsAdmin(app);
+
+    await request(app)
+      .patch('/api/v4/auth/accounts/staff')
+      .set('Cookie', admin.cookie)
+      .set(CSRF_HEADER_NAME, admin.csrf)
+      .send({ permissions: { importUpload: true, reportsExport: false } });
+
+    const event = events.find((entry) => entry.action === 'permissions');
+    expect(event.summary).toBe('Đổi quyền của staff: thêm Tải file Excel tờ khai, bớt Xuất báo cáo');
+    expect(event.payload).toEqual({ added: ['importUpload'], removed: ['reportsExport'] });
+  });
+
   it('không sự kiện nào chứa mật khẩu, hash, token phiên hay mật khẩu tạm (design 6.1)', async () => {
     const { app, events, store } = buildAccountsApp();
     const admin = await loginAsAdmin(app);
@@ -572,12 +639,14 @@ function createFullStore(initialAccounts) {
     async readSession(token) {
       return clone(sessions.get(token) ?? null);
     },
-    async createSession(username) {
+    async createSession(username, meta = {}) {
       const session = {
         token: `session-${++sessionCounter}`,
         username,
         createdAt: Date.now(),
         expiresAt: Date.now() + 60_000,
+        ip: meta.ip ?? null,
+        userAgent: meta.userAgent ?? null,
       };
       sessions.set(session.token, session);
       return clone(session);

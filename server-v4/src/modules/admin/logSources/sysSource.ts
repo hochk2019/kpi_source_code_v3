@@ -62,6 +62,8 @@ export function createSysSource(pool: Queryable): LogSource {
       const parts: SqlParts = { where: [], params: [] };
       if (!filters.includeAuthAccess) {
         parts.where.push("area NOT IN ('auth', 'access')");
+        // L10 (design 13.10): tom tat "Dang xuat {u} khoi may {may}" mang ten may/IP.
+        parts.where.push("action <> 'session.revoked'");
       }
       if (filters.area && AREA_FILTER[filters.area]) {
         parts.where.push(AREA_FILTER[filters.area]);

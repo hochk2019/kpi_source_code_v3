@@ -756,15 +756,15 @@ view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
 
 ## Group G. Acceptance (stronger model, only when Lan asks)
 
-- [ ] **G1 Scripted acceptance.** Re-run every Verify command of F2 on a fresh build. Walk the
+- [x] **G1 Scripted acceptance.** Re-run every Verify command of F2 on a fresh build. Walk the
   page in a browser as admin, as a manager with `auditView` and `dataHealthView`, as staff and
   as a guest: every view at 1440, 1024, 768 and 390, light, dark and high contrast; look at the
   screenshots. Check requirement by requirement (R1 to R13) and write the result table into
   `progress.md`. Count rows before and after; delete test data.
-- [ ] **G2 Review.** Read every commit of this spec against `design.md` section 13 and the
+- [x] **G2 Review.** Read every commit of this spec against `design.md` section 13 and the
   requirements; verdict per commit; findings ranked blocker, major, minor with file:line. Fix
   each finding with a failing test first.
-- [ ] **G3 Close.** Tick 3.7 and 3.8 in `.kiro/specs/ui-refresh-2026/tasks.md`; close the epic
+- [x] **G3 Close.** Tick 3.7 and 3.8 in `.kiro/specs/ui-refresh-2026/tasks.md`; close the epic
   `cng-gtdy` with the evidence; reconcile `task.md`, `docs/open-backlog.md`, `pnpm bd:check`;
   delete `.tmp/cutover-before-c3.sql` and other scratch; final report to Lan in Vietnamese.
 

@@ -722,9 +722,10 @@ Same recipe for each task, Difficulty MEDIUM, one screen per commit:
 - [x] 3.4 Tổ đội (`TeamManager.tsx`, `team-manager/*`) — **MỞ RỘNG thành spec riêng `.kiro/specs/team-roster-upgrade/` (03/12/2026, epic `cng-2kqj`)**: Lan yêu cầu nâng cấp cả giao diện lẫn tính năng — chuyển tổ theo ngày, cho nghỉ thay vì xóa, trưởng tổ, tên gọi khác, số liệu tháng, mục "Cần xử lý". Task này được thực hiện qua spec đó (23 task A1–D3). Tick ở đây khi spec đó xong D3. **Đã xong 04/12/2026 (D3 xanh, epic `cng-2kqj` đóng).**
 - [x] 3.5 Quy tắc KPI (`RulesEditor.tsx`, `rules-editor/*`) — **MỞ RỘNG thành spec riêng `.kiro/specs/kpi-reconcile-and-rules/` (01/12/2026, epic `cng-6y3v`)**: Lan yêu cầu không chỉ refresh UI mà làm cả đối chiếu giấy phép trên máy chủ và màn Quy tắc KPI mới (xem trước tác động, so sánh thay đổi, cảnh báo cấu hình). Phần màn hình là nhóm D (D1–D5) của spec đó. Tick ở đây khi spec đó xong E3.
 - [x] 3.6 Điểm cộng trừ (`KPIAdjustments.tsx`, `kpi-adjustments/*`) — **MỞ RỘNG thành spec riêng `.kiro/specs/kpi-adjustments-upgrade/` (04/12/2026, epic `cng-ojm6`)**: Lan yêu cầu nâng cấp cả giao diện lẫn tính năng — một màn hình theo tháng, người duyệt nhập có hiệu lực ngay, nhân viên chỉ đề xuất cho chính mình, giữ duyệt tự động, chọn tờ khai tự điền, chấm điểm cả tổ, nhập từ Excel, thông báo chuông, tải nhanh. Task này được thực hiện qua spec đó (18 task A1–D1, nghiệm thu D2–D3). Tick ở đây khi spec đó xong D3. **Đã xong 05/12/2026 (D2 127/128 + 1 finding P3 `cng-1v67`, D3 xanh, epic `cng-ojm6` đóng).**
-- [ ] 3.7 Sức khoẻ dữ liệu and Quản trị (`DataHealthDashboard.tsx`, `AccountManager.tsx`, `AuditLog.tsx`, `ExportAuditReport.tsx`)
-- [ ] 3.8 Shell leftovers: `NotificationCenter.tsx` (M8), `CommandCenter.tsx`, `Login.tsx`, `ChangePasswordDialog.tsx`, `ThemeToggle.tsx`, toasts, empty and error states
+- [x] 3.7 Sức khoẻ dữ liệu and Quản trị (`DataHealthDashboard.tsx`, `AccountManager.tsx`, `AuditLog.tsx`, `ExportAuditReport.tsx`)
+- [x] 3.8 Shell leftovers: `NotificationCenter.tsx` (M8), `CommandCenter.tsx`, `Login.tsx`, `ChangePasswordDialog.tsx`, `ThemeToggle.tsx`, toasts, empty and error states
   > 2026-12-14: tasks 3.7 and 3.8 are replaced by the spec `.kiro/specs/admin-area-upgrade/` (epic `cng-gtdy`), which Lan asked for to upgrade features as well as looks. Do not execute 3.7 or 3.8 from this file; tick both when task G3 of that spec is done.
+  > 2026-12-16: G3 of `admin-area-upgrade` done (acceptance G1–G3 in its `progress.md`); 3.7 and 3.8 ticked.
 
 ---
 

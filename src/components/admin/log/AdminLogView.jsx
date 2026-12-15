@@ -275,7 +275,7 @@ export default function AdminLogView() {
             <thead>
               <tr className="border-b border-ds-border-subtle text-left text-xs font-medium text-ds-text-muted">
                 {copy.head.map((head) => (
-                  <th key={head} scope="col" className={cell}>
+                  <th key={head} scope="col" className={cn(cell, "whitespace-nowrap")}>
                     {head}
                   </th>
                 ))}
@@ -295,10 +295,10 @@ export default function AdminLogView() {
                   <td className={cn(cell, "whitespace-nowrap tabular-nums text-ds-text-secondary")}>
                     {formatDateTime(item.at, new Date())}
                   </td>
-                  <td className={cell}>{item.actorName}</td>
-                  <td className={cell}>{item.areaLabel}</td>
+                  <td className={cn(cell, "whitespace-nowrap")}>{item.actorName}</td>
+                  <td className={cn(cell, "whitespace-nowrap")}>{item.areaLabel}</td>
                   <td className={cn(cell, "min-w-60")}>{item.summary}</td>
-                  <td className={cell}>
+                  <td className={cn(cell, "whitespace-nowrap")}>
                     {item.subject?.href ? (
                       <a
                         href={item.subject.href}

@@ -48,7 +48,7 @@ export function FactsSection({ account, role, roleOptions, staffWithoutAccount, 
       <FactRow label={copy.panel.factMember}>
         {account.memberName ? (
           account.memberName
-        ) : role === "admin" ? (
+        ) : account.permissions?.accountManage === true ? (
           <span className="text-ds-text-muted">{copy.memberUnneeded}</span>
         ) : (
           <span className="text-ds-warning-text">{copy.memberMissing}</span>
