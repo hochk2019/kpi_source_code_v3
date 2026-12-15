@@ -263,3 +263,80 @@ export const ACCOUNTS = Object.freeze({
     confirm: 'Đặt lại mật khẩu',
   }),
 });
+
+// 10.5 Truy cap — nguyen van design.
+export const ACCESS = Object.freeze({
+  strip: Object.freeze({
+    sessions: 'Phiên đang đăng nhập, trên {n} máy',
+    machinesToday: 'Máy đã truy cập hôm nay',
+    failedLoginsToday: 'Lần đăng nhập sai hôm nay',
+    newMachines: 'Máy lạ, lần đầu thấy hôm nay',
+  }),
+  modes: Object.freeze({
+    sessions: 'Đang đăng nhập',
+    machines: 'Máy đã truy cập',
+    logins: 'Lịch sử đăng nhập',
+  }),
+  sessions: Object.freeze({
+    head: Object.freeze(['Người dùng', 'Máy', 'Trình duyệt', 'Đăng nhập lúc', 'Hoạt động gần nhất']),
+    revoke: 'Đăng xuất máy này',
+    ownMachine: 'Máy bạn đang dùng',
+    viewAsBadge: 'Đang xem thử',
+    footer: 'Một tài khoản đăng nhập được trên nhiều máy cùng lúc. Mỗi phiên tự hết hạn sau 7 ngày.',
+    empty: 'Chưa có phiên đăng nhập nào.',
+  }),
+  machines: Object.freeze({
+    head: Object.freeze(['Máy', 'Người dùng gần nhất', 'Thấy lần đầu', 'Truy cập gần nhất', 'Lượt hôm nay']),
+    unnamed: 'Chưa có tên',
+    newBadge: 'Máy lạ',
+    blockedBadge: 'Đã chặn',
+    name: 'Đặt tên máy',
+    rename: 'Đổi tên',
+    block: 'Chặn máy',
+    unblock: 'Bỏ chặn',
+    footer: 'Tên máy lấy tự động từ mạng nội bộ khi tra được, không tra được thì hiện địa chỉ IP. Tính cả máy xem không đăng nhập. Máy lạ là máy lần đầu truy cập trong 24 giờ qua. Máy bị chặn không mở được hệ thống, kể cả xem không đăng nhập; không chặn được máy bạn đang dùng.',
+    empty: 'Chưa có máy nào truy cập.',
+  }),
+  nameDialog: Object.freeze({
+    title: 'Đặt tên cho máy {ip}',
+    field: 'Tên máy',
+    placeholder: 'Ví dụ: Máy của Lan…',
+    cancel: 'Hủy',
+    save: 'Lưu tên máy',
+    toast: 'Đã lưu tên máy.',
+  }),
+  blockDialog: Object.freeze({
+    title: 'Chặn máy {máy}?',
+    body: 'Máy này sẽ không mở được hệ thống KPI, kể cả xem không đăng nhập, cho tới khi bạn bỏ chặn.',
+    cancel: 'Hủy',
+    confirm: 'Chặn máy',
+    toastBlocked: 'Đã chặn máy {máy}.',
+    toastUnblocked: 'Đã bỏ chặn máy {máy}.',
+  }),
+  logins: Object.freeze({
+    head: Object.freeze(['Thời gian', 'Tài khoản', 'Kết quả', 'Máy', 'Trình duyệt']),
+    results: Object.freeze({
+      ok: 'Thành công',
+      failed: 'Sai mật khẩu',
+      locked: 'Bị tạm khóa',
+      logout: 'Đăng xuất',
+    }),
+    footer: 'Sai mật khẩu 10 lần liên tiếp thì tài khoản tạm khóa 5 phút. Lịch sử đăng nhập được giữ mãi.',
+    empty: 'Chưa có lượt đăng nhập nào.',
+    loadMore: 'Tải thêm',
+  }),
+  forwardingWarning: 'Hệ thống chưa nhận được địa chỉ máy thật: mọi truy cập đều đi qua máy chủ trung gian. Báo người cài đặt bật chuyển tiếp địa chỉ máy (X-Forwarded-For). Trong lúc này chưa chặn được máy.',
+  // rule 5 (D4): design 10.5 khong fix cau loi chung cho thao tac truy cap — tu viet.
+  actionError: 'Không thực hiện được. Thử lại.',
+});
+
+// 10.9 Shell states — nguyen van design.
+export const SHELL_STATES = Object.freeze({
+  viewAsBanner: 'Đang xem thử với quyền của {họ tên}. Bạn thấy đúng những gì tài khoản này thấy. Chỉ xem, không lưu được gì.',
+  viewAsExit: 'Thoát xem thử',
+  viewAsExitToast: 'Đã thoát xem thử, trở lại tài khoản của bạn.',
+  // rule 5 (D4): design 10.9 chi fix cau thanh cong — cau loi tu viet.
+  viewAsExitError: 'Không thoát xem thử được. Thử lại.',
+  blockedTitle: 'Máy này đã bị chặn',
+  blockedBody: 'Máy này đã bị chặn truy cập hệ thống KPI. Liên hệ quản trị viên.',
+});

@@ -19,6 +19,7 @@ const VIEW_COMPONENTS: Record<string, React.LazyExoticComponent<React.ComponentT
   status: React.lazy(() => import('./status/AdminStatusView.jsx')),
   log: React.lazy(() => import('./log/AdminLogView.jsx')),
   accounts: React.lazy(() => import('./accounts/AdminAccountsView.jsx')),
+  access: React.lazy(() => import('./access/AdminAccessView.jsx')),
 };
 
 // design 2.4: tham so rieng cua tung muc — doi muc thi bo tham so cua muc cu.

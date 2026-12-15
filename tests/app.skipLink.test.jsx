@@ -49,6 +49,8 @@ vi.mock('@/auth/localAuth.js', () => ({
   })),
   loadSession: vi.fn(async () => null),
   logout: vi.fn(async () => null),
+  getShellState: vi.fn(() => ({ machineBlocked: null, sessionVersion: 0 })),
+  subscribeShellState: vi.fn(() => () => {}),
 }));
 
 vi.mock('@/lib/storageClient.js', () => ({

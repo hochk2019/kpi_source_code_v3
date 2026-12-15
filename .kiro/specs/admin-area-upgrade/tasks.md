@@ -621,7 +621,7 @@ view under `tests/` (`admin<View>.test.jsx`), mocking `adminApi.js`.
   - Not allowed: a password input typed by the administrator; `window.prompt`, `window.confirm`.
   - Verify: the test files; lint; typecheck:frontend; browser check as D1.
 
-- [ ] **D4 Access view, view-as banner, blocked screen** (R4, Đ7, Đ8; design 10.5, 10.9, 4.6, 7.6). Difficulty MEDIUM.
+- [x] **D4 Access view, view-as banner, blocked screen** (R4, Đ7, Đ8; design 10.5, 10.9, 4.6, 7.6). Difficulty MEDIUM.
   - Files: `access/AdminAccessView.jsx`, `src/components/appShell/ViewAsBanner.jsx`,
     `MachineBlockedScreen.jsx`, `src/auth/localAuth.js` (session fields `viewAs`,
     `mustChangePassword`; 403 `machine_blocked` state; 403 `view_as_read_only` toast),

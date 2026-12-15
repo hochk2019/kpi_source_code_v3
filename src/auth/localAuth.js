@@ -401,6 +401,89 @@ function shouldAttachCsrfHeader(method) {
 
 
 
+// admin-area-upgrade D4 (design 7.6, 4.6): shell state muc ung dung — 403 machine_blocked
+// thay toan bo shell bang MachineBlockedScreen; 403 view_as_read_only hien toast cau may chu
+// va tai lai phien mot lan (phien xem-thu co the da het phia may chu). App.tsx nghe qua
+// subscribeShellState; sessionVersion tang moi lan phien duoc tai lai tu co che nay.
+let shellState = { machineBlocked: null, sessionVersion: 0 };
+const shellStateListeners = new Set();
+
+export function getShellState() {
+
+  return shellState;
+
+}
+
+export function subscribeShellState(listener) {
+
+  shellStateListeners.add(listener);
+
+  return () => shellStateListeners.delete(listener);
+
+}
+
+function emitShellState(patch) {
+
+  shellState = { ...shellState, ...patch };
+
+  for (const listener of shellStateListeners) {
+
+    listener(shellState);
+
+  }
+
+}
+
+// chong vong lap vo han: tai lai phien cua admin that tu dong tai danh sach tai khoan,
+// ma request do cung bi 403 view_as_read_only (dang xem thu chi doc duoc) — neu khong co
+// canh gioi nay thi moi 403 lai sinh mot lan tai phien moi, lap vo han ca o production.
+let viewAsSessionReloadInFlight = false;
+
+function inspectShellBlocking(response) {
+
+  if (!response || response.status !== 403) return;
+
+  // Kenh phu: khong bao gio duoc lam hong response chinh. Mot so noi goi (test mock,
+  // client tuy bien) co the tra response khong co clone() hoac clone() throw — bo qua
+  // inspection thay vi de loi lan vao chuoi fetchWithAuth (regression sharedStorageWrite).
+  let cloned = null;
+
+  try {
+
+    cloned = typeof response.clone === "function" ? response.clone() : null;
+
+  } catch {
+
+    cloned = null;
+
+  }
+
+  if (!cloned) return;
+
+  cloned
+    .json()
+    .then((payload) => {
+      const code = payload?.error?.code;
+      const message = typeof payload?.error?.message === 'string' ? payload.error.message : '';
+      if (code === 'machine_blocked') {
+        emitShellState({ machineBlocked: { message } });
+      } else if (code === 'view_as_read_only' && !viewAsSessionReloadInFlight) {
+        viewAsSessionReloadInFlight = true;
+        import('../shared/toast.js').then(({ toast }) => {
+          toast.error(message || 'Đang xem thử với quyền của tài khoản khác nên không lưu được.', { prefix: false });
+        }).catch(() => {});
+        loadSession()
+          .then(() => emitShellState({ sessionVersion: shellState.sessionVersion + 1 }))
+          .catch(() => {})
+          .finally(() => {
+            viewAsSessionReloadInFlight = false;
+          });
+      }
+    })
+    .catch(() => {});
+
+}
+
 export function fetchWithAuth(path, init = {}) {
 
   if (typeof fetch !== 'function') {
@@ -427,7 +510,13 @@ export function fetchWithAuth(path, init = {}) {
 
   const target = buildUrl(path);
 
-  return fetch(target, finalInit);
+  return fetch(target, finalInit).then((response) => {
+
+    inspectShellBlocking(response);
+
+    return response;
+
+  });
 
 }
 
@@ -529,6 +618,10 @@ function sanitizeUserForSession(user) {
     teamId: teamId || null,
 
     teamName: teamName || null,
+
+    // admin-area-upgrade D4 (design 4.4): giu co bat buoc doi mat khau trong phien client.
+
+    mustChangePassword: user.mustChangePassword === true,
 
   };
 
@@ -719,6 +812,18 @@ export async function loadSession() {
 
     const sessionUser = readAuthUser(payload);
     const session = setSessionFromUser(sessionUser);
+
+    // admin-area-upgrade D4 (design 4.6): viewAs/viewAsBy nam ngoai `user` trong response —
+    // gan vao phien de shell hien banner xem thu. viewAs la tai khoan DANG DUOC XEM.
+    if (session) {
+
+      const data = readResponseData(payload) ?? payload ?? {};
+
+      session.viewAs = data?.viewAs && typeof data.viewAs === 'object' ? data.viewAs : null;
+
+      session.viewAsBy = typeof data?.viewAsBy === 'string' ? data.viewAsBy : null;
+
+    }
 
     if (sessionUser) {
 

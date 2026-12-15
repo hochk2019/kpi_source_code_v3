@@ -8,7 +8,9 @@ const Login = React.lazy(() => import('./components/Login.tsx'));
 
 const ChangePasswordDialog = React.lazy(() => import('./components/ChangePasswordDialog.tsx'));
 
-import { getAuth, getViewerAuth, loadSession, logout } from './auth/localAuth.js';
+import { getAuth, getViewerAuth, loadSession, logout, getShellState, subscribeShellState } from './auth/localAuth.js';
+import ViewAsBanner from './components/appShell/ViewAsBanner.jsx';
+import MachineBlockedScreen from './components/appShell/MachineBlockedScreen.jsx';
 
 import './App.css';
 
@@ -69,6 +71,10 @@ export default function App() {
   // admin-area-upgrade D1 (design 2.3): true khi request phien luc khoi dong da xong (co hay khong
   // co phien). Truoc do shell giu nguyen tab duoc yeu cau tren URL thay vi ha ve tab du phong.
   const [authResolved, setAuthResolved] = useState(false);
+
+  // admin-area-upgrade D4 (design 7.6): shell state muc ung dung — machineBlocked thay toan bo
+  // shell bang man hinh bi chan; sessionVersion tang khi phien duoc tai lai sau 403 view_as_read_only.
+  const [shellState, setShellState] = useState(() => getShellState());
 
   // cng-agoy: URL lúc khởi động (trước khi bị viết lại vì phiên chưa tải) để khôi phục tab cần quyền.
   const bootDeepLinkRef = useRef<{ search: string; tab: string } | null>(null);
@@ -170,6 +176,36 @@ export default function App() {
 
       });
 
+  }, []);
+
+
+
+  // admin-area-upgrade D4 (design 7.6): nghe shell state — phien duoc tai lai tu co che
+  // view_as_read_only thi dong bo lai auth vao state (banner xem thu bien mat khi het xem thu).
+  useEffect(() => {
+
+    let lastSessionVersion = shellState.sessionVersion;
+
+    const unsubscribe = subscribeShellState((next) => {
+
+      setShellState(next);
+
+      if (next.sessionVersion !== lastSessionVersion) {
+
+        lastSessionVersion = next.sessionVersion;
+        setAuth(getAuth());
+
+      }
+
+    });
+
+    return () => {
+
+      unsubscribe();
+
+    };
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 
@@ -423,6 +459,16 @@ export default function App() {
 
 
 
+  // admin-area-upgrade D4 (design 7.6): may bi chan thi man hinh bi chan THAY toan bo shell —
+  // khong render khung trang, menu hay noi dung nao khac.
+  if (shellState.machineBlocked) {
+
+    return <MachineBlockedScreen />;
+
+  }
+
+
+
   return (
 
     <div ref={rootRef} className="min-h-screen bg-ds-surface-base text-ds-text-primary transition-colors duration-300">
@@ -433,6 +479,14 @@ export default function App() {
       >
         {t('app.skipToContent')}
       </a>
+
+
+
+      {auth?.viewAs ? (
+
+        <ViewAsBanner viewAs={auth.viewAs} onExited={() => setAuth(getAuth())} />
+
+      ) : null}
 
 
 

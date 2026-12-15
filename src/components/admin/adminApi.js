@@ -75,6 +75,26 @@ export function createAdminApi({ request = requestV4Json } = {}) {
     startViewAs(username) {
       return request('POST', `${BASE}/view-as`, { username });
     },
+    /** design 4.6: thoat xem thu — luon 200, xoa phien xem thu va cookie. */
+    stopViewAs() {
+      return request('POST', `${BASE}/view-as/stop`, {});
+    },
+    /** design 7.4: strip + bang phien + bang may cua muc Truy cap trong mot request. */
+    getAccess() {
+      return request('GET', `${BASE}/access`);
+    },
+    /** design 7.4: lich su dang nhap, phan trang bang cursor before. */
+    getAccessLogins({ before, limit } = {}) {
+      const params = new URLSearchParams();
+      if (before) params.set('before', before);
+      if (limit) params.set('limit', String(limit));
+      const text = params.toString();
+      return request('GET', `${BASE}/access/logins${text ? `?${text}` : ''}`);
+    },
+    /** design 7.4: dat ten/xoa ten (label rong) hoac chan/bo chan mot may theo IP. */
+    patchMachine(ip, payload) {
+      return request('PATCH', `${BASE}/machines/${encodeURIComponent(ip)}`, payload);
+    },
     /** design 6.3: tai CSV cac dong khop bo loc (toi da 5.000, UTF-8 BOM). */
     async downloadLogCsv(filters = {}) {
       const response = await fetchWithAuth(`${BASE}/log/export${logQuery(filters)}`, {

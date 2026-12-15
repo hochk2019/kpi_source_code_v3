@@ -7,7 +7,7 @@ bead id, commit hash, the last lines of each Verify command, decisions taken und
 ## Status
 
 - Spec written and approved by Lan on 2026-12-14 (decisions L1 to L12). Done: A0, A1, A2, A3, A4,
-  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3. Next task: D4 (access view, view-as banner, blocked screen). Migration 028 is applied on the test
+  A5, B1, B2, B3, B4, B5, B6, C1, C2, C3, D1, D2, D3, D4. Next task: D5 (backup view). Migration 028 is applied on the test
   stack (schema version 28); the A2-era freeze on rebuilding or restarting the test-stack API no
   longer applies.
 - Related beads: `cng-gtdy` (epic), `cng-1clf` (later idea: popup AI assistant bot; not part of
@@ -88,6 +88,78 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
 (log `.tmp/test-runs/20261214-202414-build`).
 
 ## Log
+
+### D4 — access view + view-as banner + blocked screen (2026-12-15; bead cng-dubn)
+
+- Done (design 7.4, 7.6, 4.6, 10.5, 10.9):
+  - `access/AdminAccessView.jsx` (302 dong) + `access/AccessTables.jsx` (ba bang phien/may/lich
+    su tach rieng) + `access/accessMachine.js` (quy tac ten may): strip 4 o nguyen van 10.5,
+    segmented 3 mode ghi `mode` len URL, dong may dang dung hien `Máy bạn đang dùng` khong nut;
+    machine cell theo quy tac label/ten mang/`Chưa có tên`, dong hai ten con lai + IP; canh bao
+    forwarding `forwarding.ok false` + vo hieu `Chặn máy`; note giai thich duoi bang; lich su
+    dang nhap `Tải thêm` theo cursor trong component state, khong dua cursor len URL; dialog dat
+    ten + chan may qua AlertDialog, 409 hien nguyen cau server.
+  - `appShell/ViewAsBanner.jsx`: banner xem thu nguyen van 10.9 (`Đang xem thử với quyền của
+    {họ tên}.` + cau phu), nut `Thoát xem thử` goi stopViewAs roi `loadSession`, toast
+    `Đã thoát xem thử, trở lại tài khoản của bạn.` voi `{ prefix:false }`.
+  - `appShell/MachineBlockedScreen.jsx`: man hinh thay TOAN BO shell khi `machineBlocked`.
+  - `localAuth.js`: shell-state emitter (`getShellState`/`subscribeShellState`,
+    `machineBlocked` + `sessionVersion`); `inspectShellBlocking` trong `fetchWithAuth` — 403
+    `machine_blocked` set state, 403 `view_as_read_only` toast cau server roi tai lai phien MOT
+    LAN voi guard chong tai nhap/in-flight (xem bug 1 ben duoi); `loadSession` gan `viewAs`/
+    `viewAsBy` tu payload goc vao session; `sanitizeUserForSession` giu `mustChangePassword`.
+  - `App.tsx`: subscribe shell state; `machineBlocked` render `<MachineBlockedScreen/>` thay ca
+    shell; `auth.viewAs` render `<ViewAsBanner/>` tren khung trang; `sessionVersion` tang thi
+    `setAuth(getAuth())` dong bo lai giao dien.
+  - `types/index.ts`: `AuthAccountView` them `viewAs`/`viewAsBy` optional.
+  - `adminCopy.js`: block ACCESS nguyen van 10.5 + SHELL_STATES nguyen van 10.9; `adminApi.js`:
+    getAccess/getAccessLogins/patchMachine/revokeSession/startViewAs/stopViewAs.
+- Bug that phat hien trong khi lam (ca hai da sua, co regression test):
+  1. Vong lap vo han `/auth/session -> /auth/accounts -> /auth/session ...` khi server tra 403
+     `view_as_read_only` cho bat ky request nao trong chuoi reload — `inspectShellBlocking` goi
+     `loadSession()`, ma `loadSession()` cua admin lai phat `/auth/accounts` qua `fetchWithAuth`;
+     neu request do cung bi 403 thi lai reload. Trong production se lap den het bo nho/tab treo.
+     Sua bang guard chong tai nhap + in-flight quanh nhanh reload (design chi yeu cau "tai lai
+     phien mot lan"). Truoc khi sua probe dem 500+ fetch lap; sau khi sua con dung 3 fetch.
+  2. Regression `tests/sharedStorageWrite.test.js`: `inspectShellBlocking` goi
+     `response.clone().json()` — response mock khong co `clone()` throw sync ngay trong chuoi
+     `.then()` cua `fetchWithAuth`, bien moi request 403 thanh loi gia mang
+     (`Không kết nối được máy chủ.`). Kenh phu khong bao gio duoc phe pha response chinh: da boc
+     `clone()` trong try/catch dong bo, khong clone duoc thi bo qua inspection.
+- Bug UI that thu ba (da sua): trang access bi cuon ngang o 390 px (scrollW 490) vi
+  `span.sr-only` trong `th` khong phai containing block nen thoat khoi vung clip cua wrapper
+  `overflow-x-auto` va day scrollWidth cua trang. Sua bang `relative` tren `th`; sau do
+  scrollW = clientW = 390 tren ca 4 muc admin.
+- Quyet dinh tu chon (rule 5): (1) khong them nut `Xuất Excel` cho lich su dang nhap — copy
+  Fixed 10.5 va API 7.4 deu khong co, mockup chi minh hoa; (2) shell-state qua emitter nho
+  trong localAuth vi design 7.6 chi dinh fetchWithAuth la diem phat hien; (3) `viewAs`/`viewAsBy`
+  nam ngoai `user` trong response nen `loadSession` doc payload goc; (4) paging lich su dang
+  nhap dung `Tải thêm` cursor trong component state, khong dua cursor len URL; (5) them key
+  `ACCESS.actionError` (`Không thực hiện được. Thử lại.`) va cau loi thoat xem thu tu viet vi
+  design 10.5/10.9 khong fix cau loi cho cac thao tac nay.
+- Verify (all run 2026-12-15):
+  - `pnpm exec vitest run tests/adminAccessView.test.jsx tests/viewAsBanner.test.jsx
+    --maxWorkers=2`: `Test Files 2 passed (2)`, `Tests 15 passed (15)` — du 8 dong bang test
+    cua D4 (mode len URL, dong may dang dung, forwarding vo hieu chan may, machine cell theo
+    quy tac, dialog chan/ten + refetch, 409, banner viewAs + thoat, machine_blocked thay shell).
+  - Regression admin: `vitest run` 8 file:
+    `Test Files 8 passed (8)`, `Tests 89 passed (89)`.
+  - Regression shell (vi sua localAuth + App.tsx): auth/appShellFrame/appShellAsyncStates/
+    appShellNavigation/appShellUrlState/useKpiShellState/app.skipLink/appRoot.errorBoundary —
+    16/16 xanh sau khi bo sung `getShellState`/`subscribeShellState` vao mock localAuth cua
+    `appShellUrlState.test.jsx` va `app.skipLink.test.jsx` (hai file render App).
+  - `pnpm lint` 0 loi (2 warning pre-existing trong tests/server-v4/, khong thuoc D4);
+    `pnpm run typecheck:frontend` exit 0.
+  - `pnpm test:safe:all` (luot sach sau fix regression, run 20261215-143820-all):
+    PASS | 8 lo | file 712 pass, 0 fail | test 7636 pass, 0 fail, 1 skip (7637) | 439.8 s.
+  - Browser that (UI 4180, test stack, phien admin): sessions/machines/logins o 1440/390 x
+    sang/toi — khong loi console, khong request hong, scrollW = clientW tren moi man hinh;
+    flow xem thu END-TO-END: view-as start 200, banner hien dung copy nguyen van, menu doi theo
+    quyen viewer (mat muc Quan tri), bam `Thoát xem thử` banner bien mat + toast dung cau, tai
+    khoan test da xoa sach.
+- Open: man hinh `machine_blocked` khong kiem end-to-end bang browser (chan may that tren test
+  stack se khoa luon trinh duyet kiem thu vi moi request deu tu 127.0.0.1); da cover bang unit
+  test emit + component + wire.
 
 ### D3 — accounts view (2026-12-15; bead cng-pijc)
 

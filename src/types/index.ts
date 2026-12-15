@@ -35,6 +35,10 @@ export interface AuthAccountView {
   memberName: string | null;
   teamId: string | null;
   teamName: string | null;
+  // admin-area-upgrade D4 (design 4.6): hien dien khi phien la xem-thu — viewAs la tai
+  // khoan DANG DUOC XEM, viewAsBy la username quan tri vien that.
+  viewAs?: { username: string; name: string } | null;
+  viewAsBy?: string | null;
 }
 
 // ─── Teams ───────────────────────────────────────────────────────────────────
