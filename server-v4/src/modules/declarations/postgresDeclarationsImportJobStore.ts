@@ -107,6 +107,14 @@ const LIST_IMPORT_JOBS_SQL =
 
 const DELETE_IMPORT_JOB_SQL = 'DELETE FROM import_jobs WHERE id = $1';
 
+/** Giữ tối đa bản ghi mới nhất; không xóa job đang chờ hoặc đang chạy. */
+export const IMPORT_JOB_RETENTION = 500;
+
+const PRUNE_OLD_IMPORT_JOBS_SQL =
+  'DELETE FROM import_jobs WHERE status NOT IN ($1, $2) AND id NOT IN (' +
+  'SELECT id FROM import_jobs ORDER BY updated_at DESC LIMIT $3' +
+  ')';
+
 export class PostgresDeclarationsImportJobStore implements DeclarationsImportJobStore {
   private initializationPromise: Promise<void> | null = null;
 
@@ -137,6 +145,7 @@ export class PostgresDeclarationsImportJobStore implements DeclarationsImportJob
       job.fileName ?? null,
       job.rowCount ?? null,
     ]);
+    await this.pool.query(PRUNE_OLD_IMPORT_JOBS_SQL, ['queued', 'running', IMPORT_JOB_RETENTION]);
   }
 
   async readJob(id: string): Promise<StoredImportJob | null> {

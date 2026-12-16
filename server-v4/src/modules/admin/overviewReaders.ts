@@ -205,7 +205,8 @@ export async function countUnassignedMst(pool: Queryable): Promise<number> {
 
 // ---------------------------------------------------------------------------
 // counts cua overview shape 5.1. Quyet dinh ngu nghia (ghi so trong progress.md):
-// declarations/slips khong tinh dong xoa mem; staff tinh team_members.active = 1;
+// declarations/slips khong tinh dong xoa mem; staff tinh team_members.active = 1
+// trong snapshot_key 'active' (cng-gtdy.13: thieu loc snapshot dem ca dong snapshot cu);
 // mstAssignments tinh moi dong phan cong.
 // ---------------------------------------------------------------------------
 
@@ -214,7 +215,7 @@ const READ_COUNTS_SQL =
   '(SELECT count(*) FROM declarations WHERE deleted_at IS NULL) AS declarations, ' +
   '(SELECT count(*) FROM kpi_adjustments WHERE deleted_at IS NULL) AS slips, ' +
   '(SELECT count(*) FROM mst_assignments) AS mstassignments, ' +
-  '(SELECT count(*) FROM team_members WHERE active = 1) AS staff, ' +
+  "(SELECT count(*) FROM team_members WHERE snapshot_key = 'active' AND active = 1) AS staff, " +
   "(SELECT count(*) FROM auth_accounts WHERE status = 'active') AS accountsactive, " +
   "(SELECT count(*) FROM auth_accounts WHERE status = 'locked') AS accountslocked";
 

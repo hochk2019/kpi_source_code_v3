@@ -62,6 +62,9 @@ function createPgLikePool() {
     if (sql.includes('FROM import_jobs ORDER BY')) {
       return { rows: [...rows.values()], rowCount: rows.size };
     }
+    if (sql.startsWith('DELETE FROM import_jobs WHERE status')) {
+      return { rows: [], rowCount: 0 };
+    }
     return { rows: [], rowCount: 0 };
   });
 
@@ -217,5 +220,19 @@ describe('PostgresDeclarationsImportJobStore source/fileName/rowCount columns', 
     pool.rows.set('legacy', buildRow({ id: 'legacy', source: 'weird', file_name: undefined, row_count: undefined }));
     const job = await new PostgresDeclarationsImportJobStore(pool).readJob('legacy');
     expect(job).toMatchObject({ source: 'ecus', fileName: null, rowCount: null });
+  });
+});
+
+describe('PostgresDeclarationsImportJobStore retention', () => {
+  it('prunes jobs older than the newest 500 after writeJob', async () => {
+    const pool = createPgLikePool();
+    const store = new PostgresDeclarationsImportJobStore(pool);
+    pool.rows.set('seed', buildRow({ id: 'seed' }));
+    const base = await store.readJob('seed');
+    await store.writeJob({ ...base, id: 'job-after-create' });
+
+    const pruneCall = pool.query.mock.calls.find(([sql]) => sql.startsWith('DELETE FROM import_jobs WHERE status'));
+    expect(pruneCall).toBeDefined();
+    expect(pruneCall[1]).toEqual(['queued', 'running', 500]);
   });
 });

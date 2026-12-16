@@ -294,6 +294,15 @@ describe('overviewReaders — counts', () => {
       accountsLocked: 1,
     });
   });
+
+  it('createCountsReader staff SQL only counts active snapshot rows', async () => {
+    const pool = createFakePool(() => ({
+      rows: [{ declarations: '0', slips: '0', mstassignments: '0', staff: '8', accountsactive: '0', accountslocked: '0' }],
+    }));
+    await createCountsReader(pool)();
+    const [sql] = pool.calls[0];
+    expect(sql).toMatch(/team_members WHERE snapshot_key = 'active' AND active = 1/);
+  });
 });
 
 describe('overviewReaders — activity and imports', () => {
