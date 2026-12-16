@@ -55,6 +55,26 @@ export class SqliteAuthStore implements AuthStore {
     ).run(AUTH_ACCOUNTS_STORAGE_KEY, JSON.stringify(normalized));
   }
 
+  // cng-gtdy.23: ghi đúng một tài khoản — đọc blob hiện tại, thay/chèn đúng
+  // dòng đó rồi ghi lại, các tài khoản khác giữ nguyên.
+  async saveAccount(account: AuthAccountRecord): Promise<void> {
+    const normalized = normalizeStoredAccountRecord(account);
+    if (!normalized) {
+      return;
+    }
+
+    const current = await this.listAccounts();
+    const index = current.findIndex(
+      (entry) => entry.username.trim().toLowerCase() === normalized.username.trim().toLowerCase(),
+    );
+    if (index >= 0) {
+      current[index] = normalized;
+    } else {
+      current.push(normalized);
+    }
+    await this.saveAccounts(current);
+  }
+
   async readSession(token: string): Promise<AuthSessionRecord | null> {
     const normalizedToken = `${token ?? ''}`.trim();
     if (!normalizedToken) {

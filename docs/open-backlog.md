@@ -175,7 +175,6 @@ Current open epics:
 Current highest-priority ready items:
 - `cng-beh6` (P3, bug) - preview/dong bo ECUS khoang ngay rong (~4+ ngay, vai tram to) timeout 120s vi SQL Server compat 100 khong phan trang duoc; van de CO SAN truoc tinh nang hq-office-stats, lo ra khi Lan thu 11 ngay (2026-12-11); dong bo tu dong 1-2 ngay khong anh huong; huong dan tam: chia nho 2-3 ngay/lan. Phuong an: tang timeout / tu chia nho khoang / toi uu truy van
 - `cng-72i8` (P3, y tuong hoan) - trang quan tri cho phep tu sua ten hien thi chi cuc trong hq_office_catalog; xuat phat tu cau hoi cua Lan luc nghiem thu hq-office-stats (2026-12-11), Lan dong y hoan vi danh muc tu hoc khi nhap to khai va nhu cau doi ten rat hiem
-- `cng-sr1.6` - server-entrypoint-retirement-and-delete (active wave to remove the temporary `@kpi/backend-shared/testing` quarantine and delete `server/`)
 - `cng-0jr.7` - ap dung migration 012 (declaration_events bo FK) o moi moi truong
 - `cng-9tac` - ap dung migration 013-015 (duong luu Diem KPI +/-, Quy tac KPI, Gan MST) o moi moi truong
 - `cng-bi6i` - ap dung migration 020 va deploy ban To doi moi o moi truong that (go-live team-roster-upgrade; moi ap o DB test `kpi_cutover`)
@@ -243,7 +242,7 @@ Frozen inventory: `docs/server-retirement-inventory.json`
 - `cng-sr1.3` - reporting-export-observability-extraction (closed; reporting/export/observability helpers and the legacy report bridge now flow through `@kpi/backend-shared/reporting`)
 - `cng-sr1.4` - ecus-and-auth-bootstrap-extraction (closed; ECUS bridge plus auth/bootstrap/runtime helpers now flow through `@kpi/backend-shared/{ecus,auth,runtime}`)
 - `cng-sr1.5` - legacy-test-and-orphan-helper-migration (closed; all direct runtime/test imports from `server/**` are removed and the verifier baseline is fully zeroed)
-- `cng-sr1.6` - server-entrypoint-retirement-and-delete (in progress; replace the temporary `@kpi/backend-shared/testing` quarantine that still forwards to `server/index.js`, then delete `server/`)
+- `cng-sr1.6` - server-entrypoint-retirement-and-delete (closed 2026-12-16; cong viec da merge tu bed89ac 2026-04-20 — `server/` da xoa, bead chi bi sot khong dong)
 
 ## System Redesign 2026 — Backend Coverage
 
@@ -385,7 +384,6 @@ Reconciliation note 2026-11-27: them 3 bead tren sau luot `pnpm test:safe` cuoi 
 - [ ] Quyết định: bộ quy tắc KPI có nên public cho khách (viewer) không — hiện khách xem KPI tính theo rule mặc định built-in thay vì rule thật server (phát hiện khi làm C5 trang tờ khai).
 
 - [ ] admin-area G2: chữ nút tìm "Tìm kiếm..." và nhãn đọc màn hình "Command Center" chưa theo copy 10.7 (cng-gtdy.22) — sửa i18n + helper Playwright đang ghim chữ cũ.
-- [ ] admin-area G2: `saveAccounts` ghi lại cả bảng tài khoản — hai quản trị sửa hai tài khoản khác nhau cùng lúc có thể ghi đè nhau (cng-gtdy.23); sửa quyền cùng một tài khoản đã an toàn từ G2.
 - [ ] admin-area G2: dọn khóa i18n chết `ai.*`, `backup.*`, `audit.*`… còn trong `src/lib/i18n.js` (cng-gtdy.24).
 - [ ] admin-area: lớp `text-ds-destructive-text` dùng ở nhiều trang cũ (declarations…) không có token trong theme nên chữ báo lỗi không ra màu (cng-gtdy.18) — thêm token `--ds-destructive-text` hoặc đổi sang `text-ds-destructive` (phát hiện khi làm D1).
 - [ ] admin-area: viết sparse permissions_override khi lưu tài khoản (cng-kxqh) — hiện saveAccounts ghi đủ 17 keys đã merge xuống override, đóng băng mẫu vai trò tại thời điểm lưu; các task UI quản trị quyết định theo design 3.1 (phát hiện khi làm A5).

@@ -10,6 +10,10 @@ import type {
 export interface AuthStore {
   listAccounts(): Promise<AuthAccountRecord[]>;
   saveAccounts(accounts: readonly AuthAccountRecord[]): Promise<void>;
+  // cng-gtdy.23: ghi đúng một dòng — tạo/sửa một tài khoản không ghi đè các
+  // tài khoản khác như khi lưu cả danh sách. Store thiếu thành viên này
+  // (SQLite) thì service quay về saveAccounts (blob thay thế toàn bộ).
+  saveAccount?(account: AuthAccountRecord): Promise<void>;
   readSession(token: string): Promise<AuthSessionRecord | null>;
   createSession(username: string, meta?: CreateSessionMeta): Promise<AuthSessionRecord>;
   deleteSession(token: string): Promise<void>;

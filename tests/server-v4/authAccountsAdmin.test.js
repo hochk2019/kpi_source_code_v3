@@ -597,6 +597,8 @@ function createFullStore(initialAccounts) {
       // Ngữ nghĩa upsert của PostgresAuthStore: cột quản trị (status, cờ đổi mật
       // khẩu…) của bản ghi cũ được giữ nguyên, chỉ trường hồ sơ bị ghi đè;
       // username chưa có thì chèn mới ở trạng thái active.
+      // cng-gtdy.23: hợp đồng mới — KHÔNG còn đánh dấu xóa tài khoản vắng mặt;
+      // xóa mềm chỉ qua setAccountStatus.
       const incoming = new Map(nextAccounts.map((entry) => [entry.username, entry]));
       const seen = new Set();
       accounts = accounts.map((entry) => {
@@ -628,13 +630,32 @@ function createFullStore(initialAccounts) {
           });
         }
       }
-      // Mô phỏng DEACTIVATE_MISSING của PostgresAuthStore: tài khoản active
-      // không còn trong danh sách lưu bị chuyển sang deleted (xóa mềm).
-      for (const entry of accounts) {
-        if (entry.status === 'active' && !incoming.has(entry.username)) {
-          entry.status = 'deleted';
-        }
+    },
+    async saveAccount(record) {
+      // Ngữ nghĩa upsert một dòng của PostgresAuthStore.saveAccount.
+      const index = accounts.findIndex((entry) => entry.username === record.username);
+      if (index < 0) {
+        accounts.push({
+          ...stripAdminFields(record),
+          status: 'active',
+          mustChangePassword: false,
+          lastLoginAt: null,
+          lockedUntil: null,
+          createdAt: null,
+          failedCount: 0,
+        });
+        return;
       }
+      const current = accounts[index];
+      const adminFields = {
+        status: current.status,
+        mustChangePassword: current.mustChangePassword,
+        lastLoginAt: current.lastLoginAt,
+        lockedUntil: current.lockedUntil,
+        createdAt: current.createdAt,
+        failedCount: current.failedCount,
+      };
+      accounts[index] = { ...stripAdminFields(record), ...adminFields, username: current.username };
     },
     async readSession(token) {
       return clone(sessions.get(token) ?? null);

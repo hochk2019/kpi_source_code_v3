@@ -85,11 +85,36 @@ export class AuthHttpError extends Error {
   }
 }
 
+// cng-gtdy.23: khóa loại trừ trong tiến trình, gắn với STORE (không phải từng
+// service instance) — mọi thao tác đọc-sửa-ghi tài khoản trên cùng một kho
+// chạy tuần tự. Nhờ đó hai quản trị viên cùng sửa (kể cả hai tài khoản khác
+// nhau) không đọc phải trạng thái cũ của nhau rồi ghi đè, và guard "phải còn
+// một người giữ quyền quản lý tài khoản" đếm trên trạng thái thật. Ứng dụng
+// chạy một tiến trình máy chủ duy nhất nên khóa trong bộ nhớ là đủ.
+const accountMutationQueues = new WeakMap<AuthStore, Promise<void>>();
+
+function withAccountMutationLock<T>(authStore: AuthStore, operation: () => Promise<T>): Promise<T> {
+  const queue = accountMutationQueues.get(authStore) ?? Promise.resolve();
+  const run = queue.then(operation);
+  accountMutationQueues.set(
+    authStore,
+    run.then(
+      () => undefined,
+      () => undefined,
+    ),
+  );
+  return run;
+}
+
 export class AuthService {
   constructor(
     private readonly authStore: AuthStore,
     private readonly deps: AuthServiceDeps = {},
   ) {}
+
+  private withAccountMutationLock<T>(operation: () => Promise<T>): Promise<T> {
+    return withAccountMutationLock(this.authStore, operation);
+  }
 
   // design 4.3: thứ tự kiểm tra cố định — không tồn tại/đã xóa, bị khóa, đang
   // khóa tạm, rồi mới so mật khẩu. Không xóa phiên cũ khi đăng nhập (L5: nhiều
@@ -261,6 +286,14 @@ export class AuthService {
     accounts: AuthAccountView[];
     temporaryPassword?: string;
   }> {
+    return this.withAccountMutationLock(() => this.createAccountInner(token, payload, network));
+  }
+
+  private async createAccountInner(token: string, payload: CreateAccountPayload, network?: AuthNetworkContext): Promise<{
+    account: AuthAccountView;
+    accounts: AuthAccountView[];
+    temporaryPassword?: string;
+  }> {
     const actor = await this.requireAccountManager(token);
     const accounts = await this.authStore.listAccounts();
     const username = `${payload.username ?? ''}`.trim();
@@ -304,7 +337,13 @@ export class AuthService {
 
     const nextAccounts = [...accounts, nextAccount];
     sortAuthAccounts(nextAccounts);
-    await this.authStore.saveAccounts(nextAccounts);
+    // cng-gtdy.23: ghi đúng dòng của tài khoản mới — không ghi lại cả bảng,
+    // nên thao tác đồng thời trên tài khoản khác không bị ghi đè.
+    if (this.authStore.saveAccount) {
+      await this.authStore.saveAccount(nextAccount);
+    } else {
+      await this.authStore.saveAccounts(nextAccounts);
+    }
     if (this.authStore.setMustChangePassword) {
       await this.authStore.setMustChangePassword(nextAccount.username, true);
     }
@@ -333,6 +372,18 @@ export class AuthService {
   }
 
   async updateAccount(
+    token: string,
+    usernameInput: string,
+    payload: UpdateAccountPayload,
+    network?: AuthNetworkContext,
+  ): Promise<{
+    account: AuthAccountView;
+    accounts: AuthAccountView[];
+  }> {
+    return this.withAccountMutationLock(() => this.updateAccountInner(token, usernameInput, payload, network));
+  }
+
+  private async updateAccountInner(
     token: string,
     usernameInput: string,
     payload: UpdateAccountPayload,
@@ -416,9 +467,15 @@ export class AuthService {
       throw new AuthHttpError(409, 'self_forbidden', 'Bạn không tự khóa hay xóa tài khoản của chính mình được.');
     }
 
-    const nextAccounts = nextStates.map((entry) => stripAccountAdminFields(entry));
-    sortAuthAccounts(nextAccounts);
-    await this.authStore.saveAccounts(nextAccounts);
+    // cng-gtdy.23: ghi đúng dòng của tài khoản đang sửa — không ghi lại cả
+    // bảng, nên thao tác đồng thời trên tài khoản khác không bị ghi đè.
+    if (this.authStore.saveAccount) {
+      await this.authStore.saveAccount(nextAccount);
+    } else {
+      const nextAccounts = nextStates.map((entry) => stripAccountAdminFields(entry));
+      sortAuthAccounts(nextAccounts);
+      await this.authStore.saveAccounts(nextAccounts);
+    }
 
     if (statusChanging && this.authStore.setAccountStatus) {
       await this.authStore.setAccountStatus(current.username, nextStatus!);
@@ -503,6 +560,18 @@ export class AuthService {
     accounts: AuthAccountView[];
     temporaryPassword?: string;
   }> {
+    return this.withAccountMutationLock(() => this.setAccountPasswordInner(token, payload, network));
+  }
+
+  private async setAccountPasswordInner(
+    token: string,
+    payload: SetAccountPasswordPayload,
+    network?: AuthNetworkContext,
+  ): Promise<{
+    account: AuthAccountView;
+    accounts: AuthAccountView[];
+    temporaryPassword?: string;
+  }> {
     const actor = await this.requireAccountManager(token);
     const accounts = await this.authStore.listAccounts();
     const username = `${payload.username ?? ''}`.trim();
@@ -542,7 +611,12 @@ export class AuthService {
 
     accounts[currentIndex] = nextAccount;
     sortAuthAccounts(accounts);
-    await this.authStore.saveAccounts(accounts);
+    // cng-gtdy.23: ghi đúng một dòng khi store hỗ trợ.
+    if (this.authStore.saveAccount) {
+      await this.authStore.saveAccount(nextAccount);
+    } else {
+      await this.authStore.saveAccounts(accounts);
+    }
     await this.authStore.deleteSessionsForUser(nextAccount.username);
     if (this.authStore.setMustChangePassword) {
       await this.authStore.setMustChangePassword(nextAccount.username, true);
@@ -575,10 +649,18 @@ export class AuthService {
     usernameInput: string,
     network?: AuthNetworkContext,
   ): Promise<{ accounts: AuthAccountView[] }> {
+    return this.withAccountMutationLock(() => this.deleteAccountInner(token, usernameInput, network));
+  }
+
+  private async deleteAccountInner(
+    token: string,
+    usernameInput: string,
+    network?: AuthNetworkContext,
+  ): Promise<{ accounts: AuthAccountView[] }> {
     const actor = await this.requireAccountManager(token);
     // design 4.5: xóa mềm — đọc đầy đủ khi store hỗ trợ để xóa được cả tài khoản
-    // đang locked; saveAccounts của PostgresAuthStore tự chuyển tài khoản active
-    // vắng mặt trong danh sách sang status deleted.
+    // đang locked. cng-gtdy.23: xóa là đánh dấu deleted tường minh qua
+    // setAccountStatus, không trông chờ vào luật "vắng mặt = đã xóa" (đã bỏ).
     const accounts = this.authStore.listAllAccounts
       ? await this.authStore.listAllAccounts()
       : await this.authStore.listAccounts();
@@ -602,7 +684,14 @@ export class AuthService {
       throw new AuthHttpError(409, 'self_forbidden', 'Bạn không tự khóa hay xóa tài khoản của chính mình được.');
     }
 
-    await this.authStore.saveAccounts(remaining.map((entry) => stripAccountAdminFields(entry)));
+    // cng-gtdy.23: xóa tường minh đúng một dòng — không ghi lại cả bảng, nên
+    // tài khoản tạo đồng thời không bị đánh dấu xóa nhầm. Store thiếu
+    // setAccountStatus (SQLite) thì ghi lại danh sách đã lọc như trước.
+    if (this.authStore.setAccountStatus) {
+      await this.authStore.setAccountStatus(target.username, 'deleted');
+    } else {
+      await this.authStore.saveAccounts(remaining.map((entry) => stripAccountAdminFields(entry)));
+    }
     await this.authStore.deleteSessionsForUser(username);
 
     await this.recordEvent(
@@ -671,6 +760,18 @@ export class AuthService {
     token: string;
     expiresAt: number;
   }> {
+    return this.withAccountMutationLock(() => this.changeOwnPasswordInner(token, payload, network));
+  }
+
+  private async changeOwnPasswordInner(
+    token: string,
+    payload: ChangeOwnPasswordPayload,
+    network?: AuthNetworkContext,
+  ): Promise<{
+    account: AuthAccountView;
+    token: string;
+    expiresAt: number;
+  }> {
     const sessionAccount = await this.requireAuthenticatedAccount(token);
     if (toUsernameKey(sessionAccount.username) !== toUsernameKey(payload.username)) {
       throw new AuthHttpError(403, 'forbidden', 'Bạn chỉ có thể đổi mật khẩu của chính mình.');
@@ -710,7 +811,12 @@ export class AuthService {
 
     accounts[currentIndex] = nextAccount;
     sortAuthAccounts(accounts);
-    await this.authStore.saveAccounts(accounts);
+    // cng-gtdy.23: ghi đúng một dòng khi store hỗ trợ.
+    if (this.authStore.saveAccount) {
+      await this.authStore.saveAccount(nextAccount);
+    } else {
+      await this.authStore.saveAccounts(accounts);
+    }
     await this.authStore.deleteSessionsForUser(nextAccount.username);
     // design 4.4: đổi mật khẩu thành công xóa cờ bắt đổi (nếu store hỗ trợ).
     if (this.authStore.setMustChangePassword) {

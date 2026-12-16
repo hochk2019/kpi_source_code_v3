@@ -173,7 +173,14 @@ export async function deleteAccount(
     throw new AuthHttpError(400, 'invalid_request', 'Cần ít nhất một quản trị viên.');
   }
 
-  await persistence.authStore.saveAccounts(nextAccounts);
+  // cng-gtdy.23: xóa tường minh đúng một dòng khi store hỗ trợ — luật "vắng
+  // mặt trong danh sách = đã xóa" của saveAccounts đã bỏ, nên ghi cả danh sách
+  // ở đây không còn xóa được nữa (và từng làm tài khoản khác bị xóa nhầm).
+  if (persistence.authStore.setAccountStatus) {
+    await persistence.authStore.setAccountStatus(username, 'deleted');
+  } else {
+    await persistence.authStore.saveAccounts(nextAccounts);
+  }
   await persistence.authStore.deleteSessionsForUser(username);
 
   return {

@@ -1,5 +1,11 @@
 ## Handoff
 
+Done: cng-gtdy.23 ghi de tai khoan dong thoi (2026-12-16) — loi nang hon bao cao cu: saveAccounts upsert ca bang + "vang mat = da xoa" nen tai khoan TAO MOI dung luc quan tri khac dang sua co the bi danh dau da xoa ngay. Sua: them saveAccount (upsert dung mot dong, khong dong vao cot status) vao AuthStore/Postgres/Sqlite; bo DEACTIVATE_MISSING_AUTH_ACCOUNTS_SQL; xoa mem tuong minh qua setAccountStatus('deleted'); 5 mutation (createAccount/updateAccount/setAccountPassword/deleteAccount/changeOwnPassword) boc khoa loai tru trong tien trinh gan voi STORE (WeakMap — moi AuthService cung store cung tuan tu), legacy-compat delete sua theo huong tuong minh. Quyen merge van ap len ban ghi hien tai nho serialization.
+Verify: test do truoc (4/5 concurrency fail + 3/3 postgres store fail dung ly do), sau sua: targeted auth 7 file 63/63 pass; test:safe:all PASS 687/687 file 7656 test 0 fail 1 skip (log .tmp/test-runs/20261216-084926-all — luu y suite bat dau truoc refactor khoa WeakMap nen da rerun targeted 63/63 tren ma cuoi); lint:server-v4 + typecheck:server-v4 sach tren ma cuoi; nghiem thu API that accept-gtdy23-api.mjs 6/6 PASS (KB1 hai PATCH dong thoi giu ca hai quyen, KB2 tai khoan tao xen ke van active, KB3 hai holder cung go quyen nhau — khong ca hai cung ok, he thong con it nhat 1 holder); smoke trinh duyet 7/7 PASS (tao tai khoan qua UI, tick quyen, reload con nguyen, xoa mem, anh .tmp/g23-smoke/). Du lieu thu accept-g23-* + g23smoke da xoa cung, con 4 tai khoan nhu truoc.
+Risk: thap-trung binh — khoa la in-process/store-scoped: khong bao ve multi-process writer hoac ghi truc tiep DB (app chay 1 tien trinh); legacy-compat direct-store delete neu mount o moi truong khac khong nam trong mutex (hien khong mount trong v4); updateAccount status-change ghi 2 lenh (saveAccount + setAccountStatus) khong atomic — crash giua chung de trang thai cu, tu lanh khi admin thu lai.
+Decision: fallback SQLite giu semantics blob (xoa = xoa cung khoi danh sach) — test 5 ghim dung hanh vi nay, khong phai bug; xoa file test postgresAuthStoreDeleteAccount.test.js cu vi ghim hanh vi deactivate-missing da bo co y; khoa gan vao store thay vi service instance vi co 3 cho construct AuthService (authRoutes/sharedSync/legacyCompat).
+Next: viec 2 — cng-gtdy.22 + cng-lpvv (copy tim kiem + 3 test playwright loi thoi). Con lai sau do: cng-7ft6.11, cng-gtdy.24. Moi viec commit rieng, KHONG PUSH.
+
 Done: ui-refresh-2026 Phase 4 (4.1-4.4, epic cng-7ft6, 2026-12-16) — ra soat toan app sach (khong transition-all, palette tho chi con App.css lop dark cu); sua loi R1.4/R9.2: trang Quy tac KPI goi /kpi-rules/unknown-type-codes cho moi nguoi (khach 401, chi doc 403) → chi goi khi co rulesEdit/accountManage, test hoi quy do truoc; viet acceptance.md 56 dong (54 Dat, R1.2 thay boi P9 admin-area, R5.3 chua dat → cng-7ft6.11).
 Verify: lint 0 loi; typecheck x2 rc=0; test:safe:all PASS 686/686 file 7650 test (log .tmp/test-runs/20261216-075007-all); build:safe PASS; measure-shell phase 1 sau sua 88 PASS 0 FAIL (truoc 84/4); viewer 39/0; JS tong -1,7% so voi moc truoc Phase 0, preload 698 KB; di 4 luong (khach, dang nhap, 390, toi) anh .tmp/ui-refresh/4.3/.
 Risk: thap — mot thay doi code (dieu kien goi hook) + tai lieu.
@@ -1279,9 +1285,9 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 
 ## Active Slice
 
--- Bead da dong: cng-gtdy (2026-12-16) — chua mo slice moi; spec admin-area-upgrade (thay task 3.7 + 3.8 cua ui-refresh-2026). Slice quyen import da commit cb6a05d.
--- Status: spec admin-area-upgrade XONG A0-G3 (nghiem thu 2026-12-16, sua 2 loi chan go-live + 7 loi nen sua). Epic cng-gtdy dong. Viec con lai: cng-gtdy.22/.23/.24/.13, cng-lpvv. PUSH TREO: cho Lan yeu cau.
--- Last updated: 2026-12-16 (G1-G3 xong — suite 7649 xanh, build:safe PASS, accept 35/35 x2, viewer 39/0, backup 22/22, measure p95 86ms)
+-- Bead: cng-lpvv + cng-gtdy.22 (slice tiep theo sau khi cng-gtdy.23 dong 2026-12-16) — copy tim kiem copy 10.7 + 3 test playwright loi thoi trong lazy-tab-shell.spec.js.
+-- Status: cng-gtdy.23 XONG (ghi de tai khoan dong thoi — saveAccount mot dong, bo "vang mat = da xoa", khoa loai tru gan store; chua commit). Viec con lai theo thu tu Lan duyet: cng-gtdy.22+cng-lpvv → cng-7ft6.11 → cng-gtdy.24. Moi viec commit rieng, KHONG PUSH.
+-- Last updated: 2026-12-16 (cng-gtdy.23 xong — suite 7656 xanh, accept API 6/6, smoke trinh duyet 7/7)
 -- Handoff: muc Handoff moi nhat o dau file. Stack test: API 5001, UI 4180, DB postgres host port 25433 (Windows khoa dai 5433-5532 sau hibernate — chi tiet o entry popover). KHONG goi dong bo ECUS tren stack test (noi ECUS that). Module email/Zalo cng-7ft6.8 Lan HOAN lai lam sau.
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)

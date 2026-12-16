@@ -163,8 +163,6 @@ const INSERT_AUTH_SESSION_SQL =
   'VALUES ($1, $2, $3, $4, $5, $6, $7, $8)';
 const DELETE_AUTH_SESSION_SQL = 'DELETE FROM auth_sessions WHERE session_token = $1';
 const DELETE_AUTH_SESSIONS_FOR_USER_SQL = 'DELETE FROM auth_sessions WHERE username = $1';
-const DEACTIVATE_MISSING_AUTH_ACCOUNTS_SQL =
-  "UPDATE auth_accounts SET status = 'deleted' WHERE status = 'active' AND username <> ALL($1::text[])";
 
 export class PostgresAuthStore implements AuthStore {
   private initializationPromise: Promise<void> | null = null;
@@ -240,23 +238,37 @@ export class PostgresAuthStore implements AuthStore {
     sortAuthAccounts(normalized);
 
     for (const account of normalized) {
-      await this.pool.query(UPSERT_AUTH_ACCOUNT_SQL, [
-        account.username,
-        account.passwordHash,
-        account.role,
-        account.name,
-        JSON.stringify(account.permissions),
-        account.updatedAt,
-        account.memberId,
-        account.memberName,
-        account.teamId,
-        account.teamName,
-      ]);
+      await this.upsertAccountRow(account);
     }
-    // Tài khoản không còn trong danh sách là tài khoản đã bị xóa: bỏ khỏi danh sách active.
-    if (normalized.length > 0) {
-      await this.pool.query(DEACTIVATE_MISSING_AUTH_ACCOUNTS_SQL, [normalized.map((entry) => entry.username)]);
+    // cng-gtdy.23: KHÔNG còn luật "vắng mặt trong danh sách = đã xóa". Luật đó
+    // khiến một lượt sửa bất kỳ đan xen với lượt tạo tài khoản (hoặc ngược lại)
+    // đánh dấu xóa tài khoản mới. Xóa mềm chỉ qua setAccountStatus.
+  }
+
+  // cng-gtdy.23: ghi đúng một dòng — sửa một tài khoản không đụng các dòng khác.
+  async saveAccount(account: AuthAccountRecord): Promise<void> {
+    await this.ensureInitialized();
+    const normalized = normalizeStoredAccountRecord(account);
+    if (!normalized) {
+      return;
     }
+
+    await this.upsertAccountRow(normalized);
+  }
+
+  private async upsertAccountRow(account: AuthAccountRecord): Promise<void> {
+    await this.pool.query(UPSERT_AUTH_ACCOUNT_SQL, [
+      account.username,
+      account.passwordHash,
+      account.role,
+      account.name,
+      JSON.stringify(account.permissions),
+      account.updatedAt,
+      account.memberId,
+      account.memberName,
+      account.teamId,
+      account.teamName,
+    ]);
   }
 
   async setAccountStatus(username: string, status: AuthAccountStatus): Promise<void> {
