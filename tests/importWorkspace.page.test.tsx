@@ -12,6 +12,11 @@ vi.mock('@/components/declarations/DeclarationsListTab.jsx', () => ({
   default: () => <div data-testid="list-tab-stub" />,
 }));
 
+const syncApiMock = vi.hoisted(() => ({ getSyncStatus: vi.fn(), runSync: vi.fn() }));
+vi.mock('@/components/declarations/declarationsApi.js', () => ({
+  createDeclarationsApi: () => syncApiMock,
+}));
+
 const leaveMock = vi.hoisted(() => vi.fn());
 vi.mock('@/components/importWorkspace/settings/ImportSettingsTab', async () => {
   const { useEffect } = await import('react');
@@ -46,6 +51,8 @@ describe('ImportWorkspacePage', () => {
     leaveMock.mockResolvedValue(true);
     refreshMock.mockReset();
     refreshMock.mockResolvedValue([]);
+    syncApiMock.getSyncStatus.mockReset();
+    syncApiMock.runSync.mockReset();
   });
   afterEach(() => {
     cleanup();
@@ -176,5 +183,16 @@ describe('ImportWorkspacePage', () => {
     fireEvent.mouseDown(tab(IMPORT_COPY.tabs.list));
     fireEvent.click(tab(IMPORT_COPY.tabs.list));
     await waitFor(() => expect(tab(IMPORT_COPY.tabs.list).getAttribute('aria-selected')).toBe('true'));
+  });
+
+  it('trạng thái đồng bộ nằm ở hàng tab chung của workspace (R5.3), thấy cả khi xem tab khác', async () => {
+    syncApiMock.getSyncStatus.mockResolvedValue({ ok: true, supported: true, enabled: false, running: false, health: 'off' });
+    render(<ImportWorkspacePage currentUser={MANAGER} />);
+    const sentence = await screen.findByText(/Đồng bộ tự động đang tắt\./);
+    const tabrow = screen.getByTestId('import-tabrow');
+    expect(tabrow.contains(sentence)).toBe(true);
+    expect(tabrow.contains(screen.getByRole('tablist', { name: IMPORT_COPY.tabs.ariaLabel }))).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: IMPORT_COPY.tabs.history }));
+    expect(screen.getByText(/Đồng bộ tự động đang tắt\./)).toBeTruthy();
   });
 });

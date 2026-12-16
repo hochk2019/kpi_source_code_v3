@@ -11,7 +11,7 @@ import { resetStorageClientForTests, updateCachedItem } from "@/lib/storageClien
 // declarationsApi — tab phải đi qua useDeclarationsPage, một request khi mount, không bao giờ
 // gọi legacy decl_rows_v1 (không fetch nào khác ngoài getPage của client).
 
-const { getPage } = vi.hoisted(() => ({ getPage: vi.fn() }));
+const { getPage, getSyncStatus } = vi.hoisted(() => ({ getPage: vi.fn(), getSyncStatus: vi.fn() }));
 
 vi.mock("../src/components/declarations/declarationsApi.js", () => ({
   createDeclarationsApi: () => ({
@@ -23,7 +23,7 @@ vi.mock("../src/components/declarations/declarationsApi.js", () => ({
     unreview: vi.fn(),
     deleteRows: vi.fn(),
     restoreRows: vi.fn(),
-    getSyncStatus: vi.fn(),
+    getSyncStatus,
     runSync: vi.fn(),
   }),
 }));
@@ -138,6 +138,16 @@ describe("DeclarationsListTab — tải trang", () => {
 });
 
 describe("DeclarationsListTab — dải số", () => {
+  it("tab Danh sách không tự render dòng đồng bộ — đã nâng lên hàng tab workspace (R5.3: thu gọn phía trên bảng)", async () => {
+    getSyncStatus.mockResolvedValue({ ok: true, supported: true, enabled: false, running: false, health: "off" });
+    renderTab();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lọc: chưa gán nhân viên" })).toBeTruthy());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByText(/Đồng bộ tự động đang tắt\./)).toBeNull();
+  });
+
   it("số lớn hơn 0 là nút toggle với accessible name 'Lọc: …' và aria-pressed", async () => {
     renderTab();
     await waitFor(() => expect(screen.getByRole("button", { name: "Lọc: chưa gán nhân viên" })).toBeTruthy());

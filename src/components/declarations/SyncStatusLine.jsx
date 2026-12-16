@@ -78,9 +78,9 @@ function sentenceFor(status, canSync) {
 
 /**
  * Dải trạng thái đồng bộ ECUS — một câu + nút "Đồng bộ ngay" (design 7.7).
- * Nằm giữa strip và toolbar của tab Danh sách (mockup: div.sync).
+ * R5.3: nằm trên hàng tab chung của workspace Tờ khai (trước nằm giữa strip và toolbar).
  */
-export default function SyncStatusLine({ api, canSync = false, onFinished }) {
+export default function SyncStatusLine({ api = null, canSync = false, onFinished }) {
   const apiRef = React.useMemo(() => api ?? createDeclarationsApi(), [api]);
   const { status, runNow } = useSyncStatus({ api: apiRef, onFinished });
 
@@ -94,13 +94,14 @@ export default function SyncStatusLine({ api, canSync = false, onFinished }) {
   const showRunButton = canSync === true && status.supported === true;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ds-muted">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ds-muted">
       <span
         aria-hidden="true"
-        className="inline-block h-2 w-2 rounded-full"
+        className="inline-block h-2 w-2 shrink-0 rounded-full"
         style={{ backgroundColor: DOT_COLOR[health] ?? DOT_COLOR.off }}
       />
-      <span>{sentence}</span>
+      {/* R5.3: câu nằm trên hàng tab chung của workspace — lỗi máy chủ dài thì cắt ellipsis, title giữ nguyên văn. */}
+      <span className="max-w-[30rem] truncate" title={sentence}>{sentence}</span>
       {showEnableLink ? (
         <a className="text-ds-accent underline" href="?tab=import&importTab=settings">
           {SYNC.offLink}
@@ -109,7 +110,7 @@ export default function SyncStatusLine({ api, canSync = false, onFinished }) {
       {showRunButton ? (
         <button
           type="button"
-          className="ml-auto rounded-md border border-ds-border bg-ds-surface px-2.5 py-1 text-[13px] font-medium text-ds-text hover:bg-ds-hover disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md border border-ds-border bg-ds-surface px-2.5 py-1 text-[13px] font-medium text-ds-text hover:bg-ds-hover disabled:cursor-not-allowed disabled:opacity-50"
           disabled={status.running === true}
           onClick={() => {
             void runNow();

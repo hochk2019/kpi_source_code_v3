@@ -10,6 +10,7 @@ import type { ImportWorkspaceAccess, ImportWorkspaceTabId } from './importWorksp
 import { IMPORT_COPY } from './importWorkspaceCopy';
 import { IMPORT_WORKSPACE_FOCUS_TARGETS } from './importWorkspaceFocusTargets';
 import DeclarationsListTab from '@/components/declarations/DeclarationsListTab.jsx';
+import SyncStatusLine from '@/components/declarations/SyncStatusLine.jsx';
 import { ImportWizard } from './importWizard/ImportWizard';
 import { ImportHistoryTab } from './history/ImportHistoryTab';
 import { ImportSettingsTab } from './settings/ImportSettingsTab';
@@ -158,27 +159,37 @@ export default function ImportWorkspacePage(
           />
         ) : null}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList
-            unstyled
-            aria-label={copy.tabs.ariaLabel}
-            className="flex w-full items-center justify-start overflow-x-auto border-b border-ds-border-subtle"
+          {/* R5.3: trạng thái đồng bộ xếp cùng hàng tab (hẹp thì tự xuống dòng) để đầu bảng
+              Tờ khai lên cao hơn; nó cũng đúng ngữ nghĩa hơn vì đồng bộ là chuyện của cả vùng nhập. */}
+          <div
+            className="flex flex-wrap items-center gap-x-2 border-b border-ds-border-subtle"
+            data-testid="import-tabrow"
           >
-            {access.visibleTabs.map((tab) => {
-              const Icon = TAB_ICONS[tab];
-              return (
-                <TabsTrigger
-                  key={tab}
-                  unstyled
-                  value={tab}
-                  id={focusIdOf(tab)}
-                  className={TRIGGER_CLASS}
-                >
-                  <Icon size={16} aria-hidden="true" />
-                  {copy.tabs[tab]}
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
+            <TabsList
+              unstyled
+              aria-label={copy.tabs.ariaLabel}
+              className="flex min-w-0 items-center justify-start overflow-x-auto"
+            >
+              {access.visibleTabs.map((tab) => {
+                const Icon = TAB_ICONS[tab];
+                return (
+                  <TabsTrigger
+                    key={tab}
+                    unstyled
+                    value={tab}
+                    id={focusIdOf(tab)}
+                    className={TRIGGER_CLASS}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                    {copy.tabs[tab]}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+            <div className="ml-auto flex min-w-0 items-center pl-1">
+              <SyncStatusLine canSync={access.canSyncEcus === true} onFinished={onCommitted} />
+            </div>
+          </div>
           {access.visibleTabs.map((tab) => {
             const forceMount = FORCE_MOUNT_TABS.has(tab);
             const labelledBy = focusIdOf(tab);

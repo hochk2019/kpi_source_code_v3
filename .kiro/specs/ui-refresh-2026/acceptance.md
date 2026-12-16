@@ -40,7 +40,7 @@ in `tests/rulesEditor.test.jsx` (red first).
 | R4.5 Theme follows system, choice remembered | `resolveInitialTheme` tests in suite; walk L4 dark class from stored choice | Đạt |
 | R5.1 Two bordered levels | screenshots reports/import/rules | Đạt |
 | R5.2 One gutter | screenshots | Đạt |
-| R5.3 Declarations header ≤ 190px from content top (1440x900) | probe: logged in 224px, guest 298px (later declarations spec added the number strip and the sync line) | Chưa đạt → bead |
+| R5.3 Declarations header ≤ 190px from content top (1440x900) | probe `.cutover/measure-r53.mjs` on the test stack, logged in: 186px (before the fix 224px); sync line moved to the workspace tab row | Đạt (2026-12-16, cng-7ft6.11) |
 | R6.1 `--ds-*` tokens, direction C | screenshots light/dark; admin G1 grep gates | Đạt |
 | R6.2 No raw palette/hex in touched files | `git grep` palette classes in `src/`: only `src/App.css` legacy dark overrides | Đạt |
 | R6.3 Source Sans 3 local | `public/fonts/` + preload in `index.html` (Phase 1 check); screenshots render it | Đạt |
@@ -80,8 +80,8 @@ in `tests/rulesEditor.test.jsx` (red first).
 | L10 interactive Tổng quan | R8.6–8.9 | Đạt |
 | L11 commit after each task, never push | until 2026-12-16; Lan asked for the push on 2026-12-16 | Đạt (Lan đổi) |
 
-Summary: 56 rows — 54 Đạt (R1.4 and R9.2 after the fix of this task; L11 changed by Lan, who asked
-for the push), 1 replaced by a later spec (R1.2), 1 Chưa đạt (R5.3, bead).
+Summary: 56 rows — 55 Đạt (R1.4 and R9.2 after the fix of this task; L11 changed by Lan, who asked
+for the push; R5.3 đạt 2026-12-16 qua bead cng-7ft6.11), 1 replaced by a later spec (R1.2).
 
 Not blocking, noted: read-only inputs of Quy tắc KPI look editable for guests (white background) though
 all 16 are locked.

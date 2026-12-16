@@ -16,7 +16,6 @@ import DeclToolbar from "./DeclToolbar.jsx";
 import DeclTable from "./DeclTable.jsx";
 import DeclBulkBar from "./DeclBulkBar.jsx";
 import DeclDetailPanel from "./DeclDetailPanel.jsx";
-import SyncStatusLine from "./SyncStatusLine.jsx";
 
 // Tab Danh sách tờ khai (design 7.1): dòng một = bộ chọn kỳ + dải số, dòng hai = thanh
 // công cụ, rồi bảng. Một request /page cho cả trang qua useDeclarationsPage (C2); không bao
@@ -179,11 +178,6 @@ export default function DeclarationsListTab({
         strip={data?.strip ?? null}
         activeFlags={activeFlags}
         onToggleFlag={toggleFlag}
-      />
-      <SyncStatusLine
-        api={api}
-        canSync={access?.canSyncEcus === true}
-        onFinished={reload}
       />
       <DeclToolbar
         query={url.q}
