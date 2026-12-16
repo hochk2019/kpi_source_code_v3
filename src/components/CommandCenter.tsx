@@ -111,7 +111,7 @@ export default function CommandCenter({
           >
             <div className="flex items-center gap-2 border-b border-[color:var(--ds-border-subtle)] px-5 py-4">
               <h2 id={dialogTitleId} className="sr-only">
-                Command Center
+                {t('command.dialogTitle')}
               </h2>
               <CommandCenterSearchInput
                 inputRef={inputRef}

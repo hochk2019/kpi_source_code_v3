@@ -78,13 +78,29 @@ export async function loginAsAdmin(page) {
 
 }
 
+// Menu trái: rail (khổ rộng) hoặc ngăn kéo (khổ hẹp). Khoanh vùng để không bắt nhầm tab trong trang
+// trùng tên (vd. view "Điểm cộng trừ" của Báo cáo KPI). Ngăn kéo vừa bấm tab còn trong DOM khi chạy
+// hiệu ứng đóng (data-state="closed") — chỉ nhận ngăn kéo đang mở để không bắt tab sắp bị gỡ.
+const SHELL_NAV = '.ds-app-shell__rail, .ds-app-shell__drawer[data-state="open"] .ds-app-shell__drawer-nav';
+
 async function revealTab(page, tabName) {
 
-  const visibleTab = page.getByRole('tab', { name: tabName });
+  const nav = page.locator(SHELL_NAV);
+  const visibleTab = nav.getByRole('tab', { name: tabName, exact: true });
+
+  // Shell compact (< 1024px, ui-refresh-2026 1.2): menu trái nằm trong ngăn kéo (Dialog), chỉ render tab
+  // khi bấm nút "Mở menu". Mở ngăn kéo trước nếu nút có mặt và tab chưa hiện.
+  const menuButton = page.getByRole('button', { name: 'Mở menu', exact: true });
+  // Ngăn kéo của lượt trước có thể còn đang chạy hiệu ứng đóng; lúc đó Radix vẫn gắn aria-hidden
+  // lên phần còn lại của trang nên nút "Mở menu" không lộ ra theo role. Chờ gỡ hẳn rồi mới xét.
+  await page.locator('.ds-app-shell__drawer[data-state="closed"]').waitFor({ state: 'detached' });
+  if (!(await visibleTab.isVisible().catch(() => false)) && (await menuButton.isVisible().catch(() => false))) {
+    await menuButton.click();
+  }
 
   // Sidebar render sau khi đăng nhập: chờ tab có trong DOM (kể cả đang ẩn trong nhóm thu gọn ở shell compact)
   // trước khi quyết định có cần mở nhóm hay không, tránh race bỏ qua bước mở nhóm.
-  await page.getByRole('tab', { name: tabName, includeHidden: true }).first().waitFor({ state: 'attached' });
+  await nav.getByRole('tab', { name: tabName, exact: true, includeHidden: true }).first().waitFor({ state: 'attached' });
 
   if (await visibleTab.isVisible().catch(() => false)) {
     return visibleTab;
@@ -92,7 +108,7 @@ async function revealTab(page, tabName) {
 
   const group = page
     .locator('.ds-app-shell__nav-group')
-    .filter({ has: page.getByRole('tab', { name: tabName, includeHidden: true }) })
+    .filter({ has: nav.getByRole('tab', { name: tabName, exact: true, includeHidden: true }) })
     .first();
 
   if (await group.count()) {
@@ -110,11 +126,11 @@ async function revealTab(page, tabName) {
 
 
 export async function openImportTab(page) {
-  const importTab = await revealTab(page, 'Tờ khai');
   const importRoot = page.locator('#app-tab-root-import');
 
   if (!(await importRoot.isVisible().catch(() => false))) {
 
+    const importTab = await revealTab(page, 'Tờ khai');
     await importTab.scrollIntoViewIfNeeded();
     await importTab.click();
 
@@ -122,10 +138,10 @@ export async function openImportTab(page) {
 
   if (!(await importRoot.isVisible().catch(() => false))) {
 
-    await page.getByRole('button', { name: 'Command Center' }).first().click();
+    await page.getByRole('button', { name: 'Tìm tờ khai' }).first().click();
 
     const commandDialog = page.getByRole('dialog');
-    const commandSearch = commandDialog.getByRole('searchbox', { name: 'Tìm thao tác trong Command Center' });
+    const commandSearch = commandDialog.getByRole('searchbox', { name: 'Ô tìm kiếm tờ khai, doanh nghiệp, nhân viên' });
 
     await commandSearch.fill('Tờ khai');
     await commandDialog.getByRole('button', { name: /^Đi tới tab Tờ khai/i }).click();
@@ -143,10 +159,10 @@ export async function openImportTab(page) {
 
 export async function openTabWithRoot(page, tabName, tabId) {
 
-  const tab = await revealTab(page, tabName);
   const root = page.locator(`#app-tab-root-${tabId}`);
 
   if (!(await root.isVisible().catch(() => false))) {
+    const tab = await revealTab(page, tabName);
     await tab.scrollIntoViewIfNeeded();
     await tab.click();
   }
@@ -176,26 +192,29 @@ export async function dismissAppAlert(page, message) {
 export async function openTeamsTab(page) {
 
   await openTabWithRoot(page, 'Tổ đội', 'teams');
-  await page.getByRole('button', { name: 'Lưu thay đổi' }).waitFor();
+  // team-roster (design 6.9): trang tai xong khi o tim nhân viên xuất hiện; nut 'Luu thay doi' cu khong con.
+  await page.getByRole('searchbox', { name: 'Tìm nhân viên…' }).waitFor();
 
 }
 
 export async function openHQTab(page) {
 
-  // Đại lý HQ nằm trong tab "Gán MST và Đại lý" (MstHqContainer), mục con "Đại Lý HQ".
+  // Đại lý HQ nằm trong tab "Gán MST và Đại lý" (MstHqContainer), tab con "Đại lý HQ" (design 6.3).
+  // Nut 'Luu cau hinh' cu khong con; trang tai xong khi bang danh muc hien.
   const root = await openTabWithRoot(page, 'Gán MST và Đại lý', 'mst-hq');
-  const saveButton = page.getByRole('button', { name: 'Lưu cấu hình' });
-  if (!(await saveButton.isVisible().catch(() => false))) {
-    await root.getByRole('button', { name: 'Đại Lý HQ', exact: true }).click();
+  const catalog = page.locator('[data-testid="hq-agency-catalog-tab"]');
+  if (!(await catalog.isVisible().catch(() => false))) {
+    await root.getByRole('tab', { name: 'Đại lý HQ', exact: true }).click();
   }
-  await saveButton.waitFor();
+  await catalog.waitFor();
 
 }
 
 export async function openReportsTab(page) {
 
   await openTabWithRoot(page, 'Báo cáo KPI', 'reports');
-  await page.getByRole('region', { name: 'Điều khiển báo cáo KPI' }).waitFor();
+  // ui-refresh 2.2 (2b24fa9) doi cum dieu khien tu region sang role=group co chu dich.
+  await page.getByRole('group', { name: 'Điều khiển báo cáo KPI' }).waitFor();
 
 }
 

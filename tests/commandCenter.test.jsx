@@ -74,8 +74,8 @@ function renderCenter(currentUser = { username: 'admin', role: 'admin', permissi
 
 async function openDialogAndType(user, text) {
   await user.click(screen.getByRole('textbox', { name: /tìm tờ khai, doanh nghiệp, nhân viên/i }));
-  const dialog = screen.getByRole('dialog', { name: /command center/i });
-  const input = within(dialog).getByRole('searchbox');
+  const dialog = screen.getByRole('dialog', { name: 'Tìm kiếm nhanh' });
+  const input = within(dialog).getByRole('searchbox', { name: 'Ô tìm kiếm tờ khai, doanh nghiệp, nhân viên' });
   if (text) {
     await user.type(input, text);
   }
@@ -110,8 +110,8 @@ describe('CommandCenter — E3 search server (design 11.2)', () => {
     act(() => {
       commandSubscriber('open:command-center', {});
     });
-    const dialog = screen.getByRole('dialog', { name: /command center/i });
-    const input = within(dialog).getByRole('searchbox');
+    const dialog = screen.getByRole('dialog', { name: 'Tìm kiếm nhanh' });
+    const input = within(dialog).getByRole('searchbox', { name: 'Ô tìm kiếm tờ khai, doanh nghiệp, nhân viên' });
 
     // Go tung phim s → sj → sjg (fireEvent dong bo — thoi gian timer khong troi trong luc go).
     fireEvent.change(input, { target: { value: 's' } });
@@ -265,7 +265,7 @@ describe('CommandCenter — E3 search server (design 11.2)', () => {
     renderCenter();
     await openDialogAndType(user, 'admin');
 
-    await within(screen.getByRole('dialog', { name: /command center/i })).findByText(
+    await within(screen.getByRole('dialog', { name: 'Tìm kiếm nhanh' })).findByText(
       /Không tìm thấy|Đang tìm|Đi tới/,
     );
     const accountCalls = fetchWithAuthMock.mock.calls.filter(([url]) =>
@@ -429,7 +429,7 @@ describe('CommandCenter — E3 command ids (design 11.2 client)', () => {
     cleanup();
     renderCenter(GUEST_USER);
     await user.click(screen.getAllByRole('textbox', { name: /tìm tờ khai, doanh nghiệp, nhân viên/i })[0]);
-    const guestDialog = screen.getByRole('dialog', { name: /command center/i });
+    const guestDialog = screen.getByRole('dialog', { name: 'Tìm kiếm nhanh' });
     expect(within(guestDialog).queryByText('Quản trị: Tình trạng hệ thống')).not.toBeInTheDocument();
     expect(within(guestDialog).queryByText('Quản trị: Tài khoản')).not.toBeInTheDocument();
   });
@@ -441,7 +441,7 @@ describe('CommandCenter — E3 command ids (design 11.2 client)', () => {
     commandSubscriber('open:command-center', {});
 
     await waitFor(() => {
-      expect(screen.getByRole('dialog', { name: /command center/i })).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Tìm kiếm nhanh' })).toBeInTheDocument();
     });
   });
 });

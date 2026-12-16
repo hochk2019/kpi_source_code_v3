@@ -8,7 +8,10 @@ const ADMIN_CHUNK_PATTERN =
 const REPORT_CENTER_CHUNK_PATTERN =
   /\/(?:assets\/ReportCenterPanel-[^/]+\.js|src\/components\/workflows\/ReportCenterPanel\.jsx)(?:\?.*)?$/;
 
-test('shell giữ tab root có focus ổn định khi admin chunk còn đang tải', async ({ page }) => {
+// cng-lpvv: viet lai theo hanh vi dung hien tai. Shell dung Radix Tabs activationMode="manual"
+// (cng-nmdd): focus o lai tren tab trigger sau khi chon — dung mau W3C APG — khong nhay vao panel.
+// Trang thai dang tai duoc thong bao cho trinh doc man hinh qua role="status" thay vi cuop focus.
+test('shell thông báo trạng thái tải và giữ focus trên tab trigger khi admin chunk còn đang tải', async ({ page }) => {
   let releaseAdminChunk = () => {};
   const adminChunkGate = new Promise((resolve) => {
     releaseAdminChunk = resolve;
@@ -26,8 +29,9 @@ test('shell giữ tab root có focus ổn định khi admin chunk còn đang t�
   const loadingStatus = adminRoot.getByRole('status');
 
   await expect(adminRoot).toBeVisible();
-  await expect(adminRoot).toBeFocused();
   await expect(loadingStatus).toContainText('Đang tải Quản trị');
+  await expect(adminRoot).not.toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Quản trị', exact: true }).first()).toBeFocused();
 
   releaseAdminChunk();
 
@@ -44,15 +48,17 @@ test('admin tab hiển thị runtime error boundary khi lazy chunk tải lỗi',
   await loginAsAdmin(page);
   await openTabWithRoot(page, 'Quản trị', 'admin');
 
-  const runtimeAlert = page.getByRole('alert').filter({ hasText: 'Lỗi runtime' });
+  // Copy hien tai cua RuntimeErrorBoundary (admin-area-upgrade M5 da bo dong "Loi runtime").
+  const runtimeAlert = page.getByRole('alert').filter({ hasText: 'Trang này gặp lỗi' });
 
-  await expect(runtimeAlert).toContainText('Lỗi runtime');
   await expect(runtimeAlert).toContainText('Trang này gặp lỗi');
   await expect(runtimeAlert.getByRole('button', { name: 'Tải lại trang' })).toBeVisible();
 });
 
-// Workflow guide đã bỏ; hành động nhanh "Mở báo cáo KPI" trên Dashboard tổng quan thay thế điểm vào này.
-test('hành động nhanh giữ fallback focus trên tab báo cáo khi report center còn đang tải', async ({ page }) => {
+// Trang Tổng quan cũ (co nut "Mở báo cáo KPI") đã gộp vào Báo cáo KPI (ui-refresh-2026); "reports" la
+// tab mac dinh nen chunk ReportCenterPanel bat dau tai ngay sau dang nhap — chan chunk truoc login
+// la du de bat trang thai fallback.
+test('tab báo cáo hiển thị trạng thái tải khi report center chunk còn đang tải', async ({ page }) => {
   let releaseReportCenterChunk = () => {};
   const reportCenterChunkGate = new Promise((resolve) => {
     releaseReportCenterChunk = resolve;
@@ -64,17 +70,19 @@ test('hành động nhanh giữ fallback focus trên tab báo cáo khi report ce
   });
 
   await loginAsAdmin(page);
-  await page.getByRole('button', { name: 'Mở báo cáo KPI' }).click();
 
   const reportsRoot = page.locator('#app-tab-root-reports');
   const loadingStatus = reportsRoot.getByRole('status');
 
   await expect(reportsRoot).toBeVisible();
-  await expect(reportsRoot).toBeFocused();
   await expect(loadingStatus).toContainText('Đang tải Báo cáo KPI');
 
   releaseReportCenterChunk();
 
-  await expect(page.getByRole('region', { name: 'Điều khiển báo cáo KPI' })).toBeVisible();
+  // Mo ta trang thuoc ReportCenterPanel — xuat hien ngay khi chunk tai xong,
+  // khong can cho ReportViewer lazy ben trong.
+  await expect(
+    reportsRoot.getByText('Xem chi tiết KPI theo nhân viên và tổ đội', { exact: false }),
+  ).toBeVisible();
   await expect(loadingStatus).toBeHidden();
 });

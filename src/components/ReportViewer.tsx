@@ -933,8 +933,10 @@ export default function ReportViewer({
     <PageLayout title="Báo cáo KPI" actions={<>{backTarget && (<button type="button" onClick={() => onNavigate?.(backTarget)} className="inline-flex items-center gap-1 text-sm text-ds-text-secondary hover:text-ds-accent transition-colors"><ChevronLeft size={14} />{backLabel}</button>)}</>}>
     <div className="space-y-4" data-report-print-root="">
       {/* Sub-header: tabs 5 view + dieu khien ky/loc + xuat bao cao (spec ui-refresh-2026 muc 4) */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
-        <ReportViewTabs activeView={activeView} onChange={handleReportViewChange} isGuest={!canManageSchedules} />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="print:hidden">
+          <ReportViewTabs activeView={activeView} onChange={handleReportViewChange} isGuest={!canManageSchedules} />
+        </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <ReportingControlsPanel
             reloading={reloading}

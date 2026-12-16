@@ -85,7 +85,9 @@ describe('AppShellFrame', () => {
     expect(screen.getAllByText('Bao cao KPI').length).toBeGreaterThan(0);
     expect(screen.getByRole('tab', { name: /Bao cao KPI/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Admin/i })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Command Center/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Tìm tờ khai, doanh nghiệp, nhân viên (Ctrl K)' }).length).toBeGreaterThan(0);
+    // admin-area-upgrade E3 (copy 10.7): nut tim kiem hien dung cau thiet ke, dau … mot ky tu.
+    expect(screen.getAllByText('Tìm tờ khai, doanh nghiệp, nhân viên…').length).toBeGreaterThan(0);
   });
 
   // cng-6u2: một h1 mỗi trang = nhãn menu của tab (thanh trên); brand và primitive của trang không thêm h1.

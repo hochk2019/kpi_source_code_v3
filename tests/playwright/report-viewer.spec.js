@@ -16,27 +16,22 @@ import {
 test('quản trị viên xem báo cáo KPI và đổi cấu hình hiển thị', async ({ page }) => {
   await loginAsAdmin(page);
   await openReportsTab(page);
-  const reportControls = page.getByRole('region', { name: 'Điều khiển báo cáo KPI' });
+  // ui-refresh 2.2 (2b24fa9): cum dieu khien dung role=group; select ky nam trong label "Ky".
+  const reportControls = page.getByRole('group', { name: 'Điều khiển báo cáo KPI' });
 
-  // Widget "Top nhân viên" đã chuyển sang Dashboard tổng quan (dc93dfc); Report viewer mở thẳng vào khu khám phá phạm vi.
-  await expect(page.getByRole('region', { name: 'Khám phá phạm vi báo cáo KPI' })).toBeVisible();
+  // View Tổng quan của report center (ui-refresh-2026 muc 4): region chính là bảng tổng quan KPI.
+  await expect(page.getByRole('region', { name: 'Tổng quan KPI' })).toBeVisible();
 
-  const rangeSelect = reportControls.locator('label:has-text("Khoảng thời gian") + select').first();
+  const rangeSelect = reportControls.getByRole('combobox', { name: 'Kỳ', exact: true });
 
   await rangeSelect.selectOption('all_time');
   await expect(rangeSelect).toHaveValue('all_time');
 
-  await expect(
-    page.getByText('Chưa có dữ liệu tờ khai trong khoảng thời gian đã chọn. Vui lòng import dữ liệu hoặc thay đổi bộ lọc.')
-  ).toBeVisible();
-
-  const licensesCheckbox = page.getByRole('checkbox', { name: 'Số giấy phép' });
-
-  await expect(licensesCheckbox).toBeVisible();
-  await licensesCheckbox.uncheck();
-  await expect(licensesCheckbox).not.toBeChecked();
-  await licensesCheckbox.check();
-  await expect(licensesCheckbox).toBeChecked();
+  // "Cau hinh hien thi" hien tai nam trong popover Tuy chon: bo quy tac KPI + thong tin cach tinh diem.
+  await reportControls.getByRole('button', { name: 'Tùy chọn' }).click();
+  await expect(page.getByLabel('Bộ quy tắc KPI')).toBeVisible();
+  await expect(page.getByText('Cách tính điểm')).toBeVisible();
+  await page.keyboard.press('Escape');
 });
 
 test('điều hướng tuần tự vẫn mở được báo cáo KPI sau khi đi qua nhiều tab', async ({ page }) => {
@@ -49,7 +44,7 @@ test('điều hướng tuần tự vẫn mở được báo cáo KPI sau khi đi
   await openReportsTab(page);
 
   await expect(page.locator('#app-tab-root-reports')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Điều khiển báo cáo KPI' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Điều khiển báo cáo KPI' })).toBeVisible();
 });
 
 test('mobile compact shell vẫn mở được báo cáo KPI sau chuỗi điều hướng tuần tự', async ({ page }) => {
@@ -64,18 +59,20 @@ test('mobile compact shell vẫn mở được báo cáo KPI sau chuỗi điều
   await openReportsTab(page);
 
   await expect(page.locator('#app-tab-root-reports')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Điều khiển báo cáo KPI' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Điều khiển báo cáo KPI' })).toBeVisible();
 });
 
 // "Sơ đồ report center" (ReportingWorkspaceGuidePanel) đã bỏ khỏi ReportViewer (dc93dfc). Ý nghĩa nghiệp vụ còn lại:
 // trên mobile, khu lịch gửi có mặt trong report center, cuộn tới được và không tràn ngang khung 390px.
+// ui-refresh-2026: lịch gửi là một view riêng trong report center, phải qua tab "Lịch gửi báo cáo".
 test('mobile report center vẫn tới được khu lịch gửi mà không tràn ngang', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
 
   await loginAsAdmin(page);
   await openReportsTab(page);
+  await page.getByRole('tab', { name: 'Lịch gửi báo cáo' }).click();
 
-  const schedulePanel = page.locator('#report-viewer-schedule').getByRole('region', { name: 'Lập lịch gửi báo cáo KPI' });
+  const schedulePanel = page.locator('#report-viewer-schedule').getByRole('region', { name: 'Lịch gửi báo cáo KPI' });
   await schedulePanel.scrollIntoViewIfNeeded();
   await expect(schedulePanel).toBeInViewport();
 
@@ -85,48 +82,54 @@ test('mobile report center vẫn tới được khu lịch gửi mà không trà
   expect(box.x + box.width).toBeLessThanOrEqual(390);
 });
 
-// Workflow guide (nút "Tới khu export") đã bỏ ở cng-0if.1; lối tắt hiện tại tới khu export là Command Center.
-test('command center handoff focus đúng tới khu export của report center', async ({ page }) => {
+// Workflow guide (nút "Tới khu export") đã bỏ ở cng-0if.1 và anchor "#app-workflow-reports-export" không còn.
+// Ý nghĩa nghiệp vụ hiện tại: command center deep-link đúng vào view của report center.
+test('command center deep-link tới view lịch gửi của report center', async ({ page }) => {
   await loginAsAdmin(page);
   await openReportsTab(page);
 
-  await page.getByRole('button', { name: /Mở Command Center/ }).first().click();
+  await page.getByRole('button', { name: /Tìm tờ khai, doanh nghiệp/ }).first().click();
   const commandDialog = page.getByRole('dialog');
-  await commandDialog.getByRole('searchbox', { name: 'Tìm thao tác trong Command Center' }).fill('phát hành & export');
-  await commandDialog.getByRole('button', { name: /Báo cáo KPI: phát hành & export/ }).click();
+  await commandDialog.getByRole('searchbox', { name: 'Ô tìm kiếm tờ khai, doanh nghiệp, nhân viên' }).fill('lịch gửi');
+  // Lenh dieu huong co href render la lien ket that (<a>), khong phai button.
+  await commandDialog.getByRole('link', { name: /Báo cáo: Lịch gửi báo cáo/ }).click();
 
-  const exportSurface = page.locator('#app-workflow-reports-export');
-
-  await expect(exportSurface).toBeVisible();
-  await expect(exportSurface).toBeFocused();
+  await expect(page).toHaveURL(/view=schedule/);
+  await expect(page.getByRole('region', { name: 'Lịch gửi báo cáo KPI' })).toBeVisible();
 });
 
+// Form lịch gửi chuyển từ inline trong section sang dialog "Tạo lịch gửi" (ui-refresh-2026);
+// khoi preview "Xem truoc lan gui ke tiep" nam trong dialog va cap nhat theo draft (client-side).
 test('schedule preview cập nhật đầu ra và next-run ngay khi chỉnh draft', async ({ page }) => {
   await loginAsAdmin(page);
   await openReportsTab(page);
+  await page.getByRole('tab', { name: 'Lịch gửi báo cáo' }).click();
 
-  const schedulePanel = page.getByRole('region', { name: 'Lập lịch gửi báo cáo KPI' });
+  await page.getByRole('button', { name: 'Tạo lịch gửi' }).click();
+  const dialog = page.getByRole('dialog');
 
-  await expect(schedulePanel.getByText('Xem trước lần gửi kế tiếp')).toBeVisible();
+  await expect(dialog.getByText('Xem trước lần gửi kế tiếp')).toBeVisible();
 
-  await schedulePanel.getByLabel('Tên lịch gửi').fill('Lịch điều hành');
-  await schedulePanel.getByLabel(/Email nhận/i).fill('ceo@company.vn, ops@company.vn');
-  await schedulePanel.getByLabel('Chu kỳ gửi').selectOption('monthly');
-  await schedulePanel.getByRole('spinbutton').fill('15');
-  await schedulePanel.getByLabel('Thời gian gửi').fill('09:45');
-  await schedulePanel.getByRole('checkbox', { name: 'PDF', exact: true }).check();
+  await dialog.getByLabel('Tên lịch gửi').fill('Lịch điều hành');
+  await dialog.getByLabel(/Email nhận/i).fill('ceo@company.vn, ops@company.vn');
+  await dialog.getByLabel('Chu kỳ gửi').selectOption('monthly');
+  await dialog.getByLabel('Ngày trong tháng').fill('15');
+  await dialog.getByLabel('Thời gian gửi').fill('09:45');
+  await dialog.getByRole('checkbox', { name: 'PDF', exact: true }).check();
 
-  await expect(schedulePanel).toContainText('Lịch điều hành');
-  await expect(schedulePanel).toContainText('Ngày 15 hàng tháng lúc 09:45');
-  await expect(schedulePanel).toContainText('Excel + PDF');
-  await expect(schedulePanel).toContainText(/2 email • ceo@company\.vn, ops@company\.vn/);
-  await expect(schedulePanel).toContainText(/Lần chạy dự kiến/);
-  await expect(schedulePanel).toContainText(/09:45 \d{2}\/\d{2}\/\d{4}/);
+  await expect(dialog).toContainText('Lịch điều hành');
+  await expect(dialog).toContainText('Ngày 15 hàng tháng lúc 09:45');
+  await expect(dialog).toContainText('Excel + PDF');
+  await expect(dialog).toContainText(/2 email • ceo@company\.vn, ops@company\.vn/);
+  await expect(dialog).toContainText(/Lần chạy dự kiến/);
+  await expect(dialog).toContainText(/09:45/);
+  await expect(dialog).toContainText(/\d{2}\/\d{2}\/\d{4}/);
 });
 
 // cng-p37: nút "Xuất báo cáo" ở đầu trang xuất dữ liệu đang hiển thị. Read-model mock có kỳ cố định để tên file ổn định.
 const EXPORT_RANGE = { from: '2026-03-01', to: '2026-03-31' };
 const EXPORT_FILE_BASE = 'bao-cao-kpi-01-03-2026-31-03-2026';
+const EXPORT_FILE_BASE_OVERVIEW = 'bao-cao-kpi-tong-quan-01-03-2026-31-03-2026';
 const EXPORT_REPORT_VIEW = {
   meta: {},
   summary: {
@@ -191,31 +194,28 @@ test('Xuất báo cáo: tải Excel và CSV thật theo dữ liệu đang hiển
   const xlsxDownload = await downloadVia(page, trigger, /Excel \(\.xlsx\)/);
   expect(xlsxDownload.suggestedFilename()).toBe(`${EXPORT_FILE_BASE}.xlsx`);
   const workbook = XLSX.read(await fs.readFile(await xlsxDownload.path()));
-  expect(workbook.SheetNames).toEqual(['Tổng hợp', 'Chi tiết']);
-  const summaryRows = XLSX.utils.sheet_to_json(workbook.Sheets['Tổng hợp'], { header: 1, raw: false });
-  expect(summaryRows[0]).toEqual([
-    'Nhân viên', 'Tổ đội', 'Tờ khai', 'Điểm KPI', 'Nhập', 'Xuất', 'Mục hàng', 'Số GP', 'Tờ khai C/O', 'Dòng C/O', 'Mã giấy phép',
-  ]);
-  expect(summaryRows.slice(1).map((row) => row.slice(0, 4))).toEqual([
-    ['Nguyễn Thị Lan', 'Tổ Xanh', '2', '5.50'],
-    ['Trần Văn Minh', 'Tổ Đỏ', '1', '1.00'],
-  ]);
-  expect(workbook.Sheets['Tổng hợp'].D2).toMatchObject({ t: 'n', v: 5.5 });
-  const detail = workbook.Sheets['Chi tiết'];
-  expect(detail.A1.v).toBe('Ngày');
-  expect(detail.A2).toMatchObject({ t: 'n', w: '05/03/2026' });
-  expect(XLSX.utils.sheet_to_json(detail, { header: 1, raw: false })).toHaveLength(4);
+  // Design 18.1 (2e54870, report-page-upgrade): workbook theo các view của trang; sheet rỗng bị bỏ trừ "Tổng quan".
+  expect(workbook.SheetNames).toEqual(['Tổng quan', 'Nhận định', 'Theo nhân viên', 'Theo doanh nghiệp', 'Tờ khai']);
+  const overviewRows = XLSX.utils.sheet_to_json(workbook.Sheets['Tổng quan'], { header: 1, raw: true });
+  const findRow = (rows, label) => rows.find((row) => row[0] === label);
+  expect(findRow(overviewRows, 'Chỉ tiêu')).toEqual(['Chỉ tiêu', 'Giá trị', 'Kỳ trước', 'Thay đổi (%)']);
+  expect(findRow(overviewRows, 'Tổng tờ khai')?.[1]).toBe(3);
+  expect(findRow(overviewRows, 'Điểm KPI')?.[1]).toBe(6.5);
+  const declRows = XLSX.utils.sheet_to_json(workbook.Sheets['Tờ khai'], { header: 1, raw: false });
+  const declNumbers = declRows.flat().filter((cell) => /^\d{11}$/.test(String(cell)));
+  expect(declNumbers.sort()).toEqual(['10234567890', '10999999999', '30111111111']);
   const notifications = page.getByRole('region', { name: /Notifications/ });
   await expect(notifications.getByText('Đã xuất báo cáo Excel.')).toBeVisible();
   await expect(notifications.getByText(`${EXPORT_FILE_BASE}.xlsx`, { exact: true })).toBeVisible();
 
+  // CSV theo view đang xem (Tổng quan) và tên file có slug view (design 18.1).
   const csvDownload = await downloadVia(page, trigger, /CSV \(\.csv, UTF-8\)/);
-  expect(csvDownload.suggestedFilename()).toBe(`${EXPORT_FILE_BASE}.csv`);
+  expect(csvDownload.suggestedFilename()).toBe(`${EXPORT_FILE_BASE_OVERVIEW}.csv`);
   const csvBytes = await fs.readFile(await csvDownload.path());
   expect([...csvBytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
   const csvLines = csvBytes.toString('utf8').slice(1).split('\r\n');
-  expect(csvLines[0]).toBe('Nhân viên,Tổ đội,Tờ khai,Điểm KPI,Nhập,Xuất,Mục hàng,Số GP,Tờ khai C/O,Dòng C/O,Mã giấy phép');
-  expect(csvLines[1]).toBe('Nguyễn Thị Lan,Tổ Xanh,2,5.5,1,1,12,2,1,3,GP01');
+  expect(csvLines).toContain('Chỉ tiêu,Giá trị,Kỳ trước,Thay đổi (%)');
+  expect(csvLines.some((line) => line.startsWith('Tổng tờ khai,3'))).toBe(true);
 });
 
 test('Xuất báo cáo: PDF / In chỉ in vùng báo cáo, tiêu đề là tên file', async ({ page }, testInfo) => {
@@ -231,13 +231,14 @@ test('Xuất báo cáo: PDF / In chỉ in vùng báo cáo, tiêu đề là tên 
 
   await trigger.click();
   await page.getByRole('menuitem', { name: /PDF \/ In/ }).click();
-  await expect.poll(() => page.evaluate(() => window.__reportPrintState)).toEqual({ printing: true, title: EXPORT_FILE_BASE });
+  await expect.poll(() => page.evaluate(() => window.__reportPrintState)).toEqual({ printing: true, title: EXPORT_FILE_BASE_OVERVIEW });
 
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('.ds-app-shell__sidebar')).toBeHidden();
   await expect(trigger).toBeHidden();
   await expect(page.locator('[data-report-print-root]')).toBeVisible();
-  await expect(page.getByText('Kỳ báo cáo: 01/03/2026 – 31/03/2026 · Tất cả nhân viên')).toBeVisible();
+  // Dòng đầu bản in (design 18.1): "Báo cáo KPI · <view> · Kỳ báo cáo: … · Bộ quy tắc: … · In lúc …".
+  await expect(page.getByText(/Báo cáo KPI · Tổng quan · Kỳ báo cáo: 01\/03\/2026 – 31\/03\/2026/)).toBeVisible();
   const shotPath = testInfo.outputPath('report-print.png');
   await page.screenshot({ path: shotPath, fullPage: true });
   await testInfo.attach('report-print', { path: shotPath, contentType: 'image/png' });

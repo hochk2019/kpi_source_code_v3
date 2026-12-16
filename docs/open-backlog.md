@@ -383,7 +383,7 @@ Reconciliation note 2026-11-28: dong `cng-7ft6.10` (task 2.7 Theo to doi xong, a
 Reconciliation note 2026-11-27: them 3 bead tren sau luot `pnpm test:safe` cuoi task ui-refresh 1.3; 2 test stale theo thay doi dung spec (`commandCenter` ten moi, `kpiCalculator.errorBoundary` nhan hieu GL) da duoc cap nhat va xanh lai trong cung phien.
 - [ ] Quyết định: bộ quy tắc KPI có nên public cho khách (viewer) không — hiện khách xem KPI tính theo rule mặc định built-in thay vì rule thật server (phát hiện khi làm C5 trang tờ khai).
 
-- [ ] admin-area G2: chữ nút tìm "Tìm kiếm..." và nhãn đọc màn hình "Command Center" chưa theo copy 10.7 (cng-gtdy.22) — sửa i18n + helper Playwright đang ghim chữ cũ.
+- [ ] Playwright: 13 test lỗi thời theo các màn hình đã làm lại (cng-boef) — adjustments, import-flow, export-flow, hq-agency, team-management, ui-shell-sidebar ×2 viết lại theo UI mới; visual-regression ×5 cần Lan duyệt ảnh mốc mới; 2 spec runtime cần API thật.
 - [ ] admin-area G2: dọn khóa i18n chết `ai.*`, `backup.*`, `audit.*`… còn trong `src/lib/i18n.js` (cng-gtdy.24).
 - [ ] admin-area: lớp `text-ds-destructive-text` dùng ở nhiều trang cũ (declarations…) không có token trong theme nên chữ báo lỗi không ra màu (cng-gtdy.18) — thêm token `--ds-destructive-text` hoặc đổi sang `text-ds-destructive` (phát hiện khi làm D1).
 - [ ] admin-area: viết sparse permissions_override khi lưu tài khoản (cng-kxqh) — hiện saveAccounts ghi đủ 17 keys đã merge xuống override, đóng băng mẫu vai trò tại thời điểm lưu; các task UI quản trị quyết định theo design 3.1 (phát hiện khi làm A5).
