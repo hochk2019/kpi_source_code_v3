@@ -95,6 +95,9 @@
   --color-ds-warning-soft: var(--ds-warning-soft);
   --color-ds-info-soft: var(--ds-info-soft);
   --color-ds-destructive-soft: var(--ds-destructive-soft);
+  --color-ds-destructive-text: var(--ds-destructive-text);
+  --color-ds-destructive-surface: var(--ds-destructive-surface);
+  --color-ds-destructive-border: var(--ds-destructive-border);
   --color-ds-on-accent: var(--ds-on-accent);
   --color-ds-nav-bg: var(--ds-nav-bg);
   --color-ds-nav-text: var(--ds-nav-text);
@@ -170,6 +173,9 @@
   --ds-info-soft: #e2f0f7;
   /* Lệch design (0.971 0.013): giá trị gốc chỉ đạt 4.36:1 với --ds-destructive; bản này đạt ~4.6:1. */
     --ds-destructive-soft: #fbe9e7;
+  --ds-destructive-text: #9f1f18;
+  --ds-destructive-surface: var(--ds-destructive-soft);
+  --ds-destructive-border: #efb7b1;
   --ds-on-accent: #ffffff;
   --ds-nav-bg: #0f2a43;
   --ds-nav-text: #b9c9d9;
@@ -280,6 +286,9 @@
   --ds-warning-soft: #33290f;
   --ds-info-soft: #12303f;
   --ds-destructive-soft: #3a1d1a;
+  --ds-destructive-text: #f08a80;
+  --ds-destructive-surface: var(--ds-destructive-soft);
+  --ds-destructive-border: #6b2a24;
   --ds-on-accent: #06202e;
   --ds-nav-bg: #0a1420;
   --ds-nav-text: #9fb3c6;
