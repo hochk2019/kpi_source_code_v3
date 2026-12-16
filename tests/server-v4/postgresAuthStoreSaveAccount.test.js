@@ -44,6 +44,36 @@ describe('PostgresAuthStore.saveAccount', () => {
   });
 });
 
+// cng-kxqh (design 3.1/3.2): cột permissions_override chỉ giữ các key KHÁC mẫu vai trò.
+// Ghi đủ 17 key sẽ đóng băng mẫu tại thời điểm lưu — mẫu đổi sau đó không còn tác dụng.
+const overrideParam = (pool) => JSON.parse(inserts(pool)[0][1][4]);
+
+describe('PostgresAuthStore: permissions_override dạng thưa', () => {
+  it('tài khoản đúng mẫu vai trò thì ghi override rỗng', async () => {
+    const pool = createFakePool();
+    await new PostgresAuthStore(pool).saveAccount(account('lan'));
+
+    expect(overrideParam(pool)).toEqual({});
+  });
+
+  it('chỉ ghi các key lệch mẫu (staff được thêm mstEdit, bị bỏ adjustSubmit)', async () => {
+    const pool = createFakePool();
+    await new PostgresAuthStore(pool).saveAccount({
+      ...account('lan'),
+      permissions: { mstEdit: true, adjustSubmit: false },
+    });
+
+    expect(overrideParam(pool)).toEqual({ mstEdit: true, adjustSubmit: false });
+  });
+
+  it('saveAccounts cũng ghi dạng thưa cho từng dòng', async () => {
+    const pool = createFakePool();
+    await new PostgresAuthStore(pool).saveAccounts([account('admin', 'admin')]);
+
+    expect(overrideParam(pool)).toEqual({});
+  });
+});
+
 describe('PostgresAuthStore.saveAccounts (hợp đồng mới)', () => {
   it('không đánh dấu xóa tài khoản vắng mặt trong danh sách', async () => {
     const pool = createFakePool();

@@ -18,6 +18,7 @@ import {
   normalizeStoredAccounts,
   normalizeUsername,
   sortAuthAccounts,
+  toPermissionOverrides,
 } from './authShared.js';
 
 type PoolLike = Pick<Pool, 'query'>;
@@ -262,7 +263,7 @@ export class PostgresAuthStore implements AuthStore {
       account.passwordHash,
       account.role,
       account.name,
-      JSON.stringify(account.permissions),
+      JSON.stringify(toPermissionOverrides(account.role, account.permissions)),
       account.updatedAt,
       account.memberId,
       account.memberName,

@@ -399,6 +399,22 @@ export function normalizePermissionOverrides(value: unknown): Record<string, boo
   return normalized;
 }
 
+// cng-kxqh: chiều ghi của normalizePermissionOverrides — chỉ giữ key khác mẫu vai trò,
+// để mẫu đổi về sau vẫn áp cho các key tài khoản không chỉnh tay.
+export function toPermissionOverrides(role: unknown, permissions: unknown): Record<string, boolean> {
+  const template = getPermissionTemplate(role) as Record<string, boolean>;
+  const effective = mergePermissions(role, normalizePermissionOverrides(permissions)) as Record<string, boolean>;
+  const overrides: Record<string, boolean> = {};
+
+  for (const key of ACCOUNT_PERMISSION_KEYS) {
+    if (effective[key] !== template[key]) {
+      overrides[key] = effective[key];
+    }
+  }
+
+  return overrides;
+}
+
 function parseCookies(headerValue: string): Record<string, string> {
   const header = typeof headerValue === 'string' ? headerValue : '';
   const entries = header.split(';');
