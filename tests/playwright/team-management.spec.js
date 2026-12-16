@@ -1,39 +1,22 @@
 import { test, expect } from './fixtures.js';
 
-import {
-  dismissAppAlert,
-  loginAsAdmin,
-  openImportTab,
-  openTeamsTab,
-  registerDialogAutoAccept,
-} from './utils.js';
+import { loginAsAdmin, openImportTab, openTeamsTab } from './utils.js';
 
-test('quản trị viên thêm thành viên mới vào tổ đội và lưu lại', async ({ page }) => {
-  registerDialogAutoAccept(page);
+test('quản trị viên thêm nhân viên vào tổ và còn thấy sau khi rời trang', async ({ page }) => {
+  const memberName = 'Playwright Member';
 
   await loginAsAdmin(page);
   await openTeamsTab(page);
 
-  const memberName = 'Playwright Member';
-  const memberInput = page.getByPlaceholder('Tên thành viên mới');
-  const addMemberForm = memberInput.locator('xpath=ancestor::form[1]');
+  await page.getByRole('button', { name: 'Thêm nhân viên', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('#member-dialog-name').fill(memberName);
+  await expect(dialog.getByLabel('Họ tên')).toHaveValue(memberName);
+  await dialog.getByRole('button', { name: 'Thêm nhân viên', exact: true }).click();
 
-  await page.getByRole('button', { name: 'Team 1' }).click();
-  await memberInput.fill(memberName);
-  await addMemberForm.getByRole('button', { name: 'Thêm' }).click();
-
-  const memberButton = page.getByRole('button', { name: new RegExp(memberName) });
-
-  await expect(memberButton).toBeVisible();
-
-  await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
-  // Sau khi lưu, app báo kết quả bằng alertdialog (useAppDialog); phải đóng mới thao tác tiếp được.
-  await dismissAppAlert(page);
-  await expect(page.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: memberName, exact: true })).toBeVisible();
 
   await openImportTab(page);
   await openTeamsTab(page);
-  await page.getByRole('button', { name: 'Team 1' }).click();
-
-  await expect(page.getByRole('button', { name: new RegExp(memberName) })).toBeVisible();
+  await expect(page.getByRole('button', { name: memberName, exact: true })).toBeVisible();
 });

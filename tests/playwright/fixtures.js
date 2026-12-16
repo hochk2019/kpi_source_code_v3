@@ -18,6 +18,8 @@ import {
 
 } from '../helpers/mockApiState.js';
 
+import { attachScreenMocks, ensureScreenFields } from './screenMocks.js';
+
 
 
 function toHeadersObject(headersList) {
@@ -178,7 +180,15 @@ const test = base.extend({
 
   },
 
-  page: async ({ page, apiEvents }, applyFixture) => {
+  mockState: async ({ browserName }, applyFixture) => {
+
+    void browserName;
+
+    await applyFixture(ensureScreenFields(createDefaultAccountsState()));
+
+  },
+
+  page: async ({ page, apiEvents, mockState }, applyFixture) => {
 
     resetStorageClientForTests();
 
@@ -186,7 +196,7 @@ const test = base.extend({
     // http://localhost (ngoài mock, trả 405). Seed sẵn roster rỗng để dùng roster mặc định mà không gọi mạng.
     updateCachedItem('team_roster_v1', JSON.stringify({ version: 1, teams: [] }));
 
-    const state = createDefaultAccountsState();
+    const state = mockState;
 
     const handlerMap = new Map();
 
@@ -687,6 +697,8 @@ const test = base.extend({
     });
 
 
+
+    attachScreenMocks(handlerMap, state);
 
     await page.route('**/api/**', async (route, request) => {
 

@@ -1,5 +1,11 @@
 ## Handoff
 
+Done: cng-boef (2026-12-16) — viet lai Playwright cho man da lam lai. Ra soat: bead van khop (7 tab, khong con nhom Van hanh, Dashboard nam trong Bao cao KPI, anh Quan tri de cng-qiy9). Nhom 1: adjustments, import-flow, export-flow, hq-agency, team-management, ui-shell-sidebar. Mock moi tests/playwright/screenMocks.js (to khai, to doi, dai ly HQ, phieu diem, dong bo). Visual chi con 3 trang import/teams/reports, seed thang 11/2026 (Cong ty Playwright, Tran Van Minh, diem KPI 1,8). Xoa anh accounts, dashboard, va admin-win32 chua theo git. Runtime: skip neu GET /api/v4/health khong phai JSON {ok:true}.
+Verify: pnpm exec playwright test --workers=1 PASS 27 FAIL 0 (66s). Hai spec runtime chay rieng: 2 skipped. Lang gieng page-heading, sync-flow, report-viewer, import-monitoring, accessibility-admin, lazy-tab-shell 16/16 xanh.
+Risk: O "Khoi luong theo ngay" tren Bao cao van noi chua co du lieu theo ngay (mock bao cao khong tra chuoi daily); phan con lai co so. Khong sua nut Hien/An.
+Decision: Lan da xem 3 anh (To khai, To doi, Bao cao KPI) va bao commit kem test. Bo anh accounts, dashboard, admin. Khong dong cng-0jr. KHONG PUSH.
+Next: het cng-boef. KHONG PUSH. Deploy van cho: migration 028, thu muc sao luu, X-Forwarded-For. cng-7ft6.8 email/Zalo van hoan. cng-qiy9 (playwright quan tri) con mo.
+
 Done: cng-gtdy.24 (2026-12-16) — don cau chu khong dung trong src/lib/i18n.js. Xoa 302 khoa khong con cho goi trong ma san xuat (ai 40, backup 27, audit 8, health 8; account da het tu D6 nen 0; export 41 gom ca export.metrics.total chi con test ghim man Lich su xuat da bo; import 37, hq 21, common 21, rules 19, form 18, permission 15, shell 8, error 7, table 6, report 6, destructive 6, validation 3, mst 3, mstHq 3, staff 2, app 2, login 1). Giu 103 khoa dang hien tren man hinh, nguyen tung chu. Hai nhom lap dong command.group.* va command.hint.* giu nguyen vi tim kiem Ctrl K ghep key luc chay. Test moi tests/i18n.unusedKeys.test.js bat moi khoa con lai phai duoc trich dan dung nguyen van trong ma san xuat hoac nam duoi tien to lap dong, va 5 tien to ai/backup/audit/health/account phai rong. Test cu bo ghim "Tong" (man da xoa), doi thanh ghim nut Dang nhap.
 Verify: vitest tests/i18n.unusedKeys.test.js + tests/i18n.componentKeys.test.js PASS 4/4 (do truoc: 302 khoa thua + 83 khoa tien to chet). lint 0 loi (2 canh bao cu). typecheck:frontend exit 0. test:safe:all PASS 688/688 file, 7660 test, 0 fail, 1 skip (log .tmp/test-runs/20261216-140229-all). bd:check OK, 2 canh bao dung chu dich: khong con bead Active Slice, va cng-0jr van in_progress.
 Risk: thap — chi xoa cau khong con man hinh nao doc. Cau dang hien giu nguyen. Neu sau nay co man goi lai khoa da xoa, test moi do va in dung ten khoa.
@@ -1304,8 +1310,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 
 ## Active Slice
 
--- Status: khong co slice dang lam. cng-gtdy.24 XONG. Lo don het. Viec lon ke tiep cng-boef chua bat dau. KHONG PUSH.
--- Last updated: 2026-12-16 (cng-gtdy.24 xong — xoa 302 khoa i18n khong dung, giu 103 khoa dang hien)
+-- Status: khong co slice dang lam. cng-boef XONG (Lan da duyet 3 anh, commit kem test). KHONG PUSH.
+-- Last updated: 2026-12-16 (cng-boef xong)
 -- Handoff: muc Handoff moi nhat o dau file. Stack test: API 5001, UI 4180, DB postgres host port 25433 (Windows khoa dai 5433-5532 sau hibernate — chi tiet o entry popover). KHONG goi dong bo ECUS tren stack test (noi ECUS that). Module email/Zalo cng-7ft6.8 Lan HOAN lai lam sau.
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)

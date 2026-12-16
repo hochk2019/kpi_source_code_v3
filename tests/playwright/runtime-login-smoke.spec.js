@@ -2,10 +2,23 @@ import { test, expect } from '@playwright/test';
 
 const LOGIN_PATHNAMES = new Set(['/api/v4/auth/login']);
 
+// Nhóm 3 của cng-boef: chỉ chạy khi trỏ tới API thật.
+// `pnpm exec playwright test` mặc định mở bản preview (SPA), health trả HTML 200 — không đủ.
+// Chạy riêng: playwright.runtime.config.mjs, hoặc đặt PLAYWRIGHT_BASE_URL tới server đang sống.
+async function skipUnlessRealApi(request) {
+  let ok = false;
+  try {
+    const body = await (await request.get('/api/v4/health')).json();
+    ok = body?.ok === true;
+  } catch {
+    ok = false;
+  }
+  test.skip(!ok, 'Bỏ qua: không có API thật (GET /api/v4/health phải là JSON { ok: true }).');
+}
+
 test.describe('runtime non-mock smoke', () => {
   test('health check and login request reach backend runtime', async ({ page, request }) => {
-    const healthResponse = await request.get('/api/v4/health');
-    expect(healthResponse.ok()).toBe(true);
+    await skipUnlessRealApi(request);
 
     const loginStatuses = [];
     page.on('response', (response) => {

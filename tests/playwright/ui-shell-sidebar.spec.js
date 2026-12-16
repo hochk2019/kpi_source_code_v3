@@ -2,68 +2,53 @@ import { test, expect } from './fixtures.js';
 
 import { loginAsAdmin } from './utils.js';
 
-async function assertSidebarLayout(page, testInfo, screenshotName) {
-  const sidebar = page.locator('.ds-app-shell__sidebar');
-  const tabs = sidebar.getByRole('tab');
+const RAIL_LABELS = ['Tờ khai', 'Gán MST và Đại lý', 'Báo cáo KPI', 'Tổ đội', 'Quy tắc KPI', 'Điểm cộng trừ', 'Quản trị'];
 
-  await expect(sidebar).toBeVisible();
-  const tabCount = await tabs.count();
-  expect(tabCount).toBeGreaterThan(7);
-
-  const boxes = [];
-
-  for (let index = 0; index < tabCount; index += 1) {
-    const tab = tabs.nth(index);
-    await expect(tab).toBeVisible();
-    const box = await tab.boundingBox();
-    expect(box).not.toBeNull();
-    // Sidebar diet (cng-0if.1) thu nhỏ ô tab; chỉ yêu cầu vùng chạm tối thiểu 44px.
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    boxes.push(box);
-  }
-
-  for (let index = 1; index < boxes.length; index += 1) {
-    const prev = boxes[index - 1];
-    const current = boxes[index];
-    expect(current.y).toBeGreaterThanOrEqual(prev.y + prev.height - 1);
-  }
-
-  await sidebar.screenshot({ path: testInfo.outputPath(screenshotName) });
-}
-
-test('sidebar tabs do not overlap on desktop shell', async ({ page }, testInfo) => {
+test('rail desktop có đúng 7 tab, không chồng và không còn nhóm Vận hành', async ({ page }) => {
   await loginAsAdmin(page);
 
-  await assertSidebarLayout(page, testInfo, 'sidebar-desktop.png');
+  const sidebar = page.locator('.ds-app-shell__sidebar');
+  await expect(sidebar).toBeVisible();
+  await expect(page.getByText('Vận hành', { exact: true })).toHaveCount(0);
+
+  const rail = page.locator('.ds-app-shell__rail');
+  const tabs = rail.getByRole('tab');
+  await expect(tabs).toHaveCount(RAIL_LABELS.length);
+  for (const label of RAIL_LABELS) {
+    await expect(rail.getByRole('tab', { name: label, exact: true })).toBeVisible();
+  }
+
+  // Thu tu tren man hinh la thu tu DOM (nhom tren, roi nhom day), khong phai thu tu nhan.
+  let previous = null;
+  for (let index = 0; index < RAIL_LABELS.length; index += 1) {
+    const box = await tabs.nth(index).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    if (previous) {
+      expect(box.y).toBeGreaterThanOrEqual(previous.y + previous.height - 1);
+    }
+    previous = box;
+  }
 });
 
-test('mobile shell uses compact navigation with readable targets', async ({ page }, testInfo) => {
+test('shell hẹp mở menu kéo ra 7 tab, mỗi mục chạm được', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-
   await loginAsAdmin(page);
 
-  const shell = page.locator('.ds-app-shell__layout');
-  const sidebar = page.locator('.ds-app-shell__sidebar');
-  // Dòng tóm tắt `.ds-app-shell__compact-status` và `.ds-app-shell__brand-copy` đã bỏ ở cng-0if.2 (PageHeader gọn).
-  // Ở shell compact chỉ nhóm đang chọn mở; nhóm khác thu gọn sau nút toggle.
-  const operationsToggle = sidebar.locator('.ds-app-shell__group-toggle', { hasText: 'Vận hành' });
+  await expect(page.locator('.ds-app-shell__layout')).toHaveAttribute('data-shell-layout', 'compact');
+  await expect(page.locator('.ds-app-shell__sidebar')).toHaveCount(0);
+  await expect(page.getByText('Vận hành', { exact: true })).toHaveCount(0);
 
-  await expect(shell).toHaveAttribute('data-shell-layout', 'compact');
-  await expect(operationsToggle).toBeVisible();
-  await expect(operationsToggle).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: 'Mở menu', exact: true }).click();
+  const drawerNav = page.locator('.ds-app-shell__drawer[data-state="open"] .ds-app-shell__drawer-nav');
+  await expect(drawerNav).toBeVisible();
 
-  const visibleTabs = sidebar.getByRole('tab');
-  const compactTabCount = await visibleTabs.count();
-  expect(compactTabCount).toBeGreaterThan(0);
-  expect(compactTabCount).toBeLessThan(6);
+  for (const label of RAIL_LABELS) {
+    await expect(drawerNav.getByRole('tab', { name: label, exact: true })).toBeVisible();
+  }
 
-  const activeTabBox = await visibleTabs.first().boundingBox();
-  expect(activeTabBox).not.toBeNull();
-  expect(activeTabBox.height).toBeGreaterThanOrEqual(44);
-
-  await operationsToggle.click();
-  await expect(operationsToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(sidebar.getByRole('tab', { name: /MST/i })).toBeVisible();
-
-  await sidebar.screenshot({ path: testInfo.outputPath('sidebar-mobile-compact.png') });
+  const trigger = drawerNav.locator('.ds-app-shell__drawer-trigger').first();
+  const box = await trigger.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box.height).toBeGreaterThanOrEqual(44);
 });
