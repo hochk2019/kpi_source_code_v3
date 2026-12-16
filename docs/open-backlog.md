@@ -384,7 +384,7 @@ Reconciliation note 2026-11-27: them 3 bead tren sau luot `pnpm test:safe` cuoi 
 - [ ] Quyết định: bộ quy tắc KPI có nên public cho khách (viewer) không — hiện khách xem KPI tính theo rule mặc định built-in thay vì rule thật server (phát hiện khi làm C5 trang tờ khai).
 
 - [ ] Playwright: 13 test lỗi thời theo các màn hình đã làm lại (cng-boef) — adjustments, import-flow, export-flow, hq-agency, team-management, ui-shell-sidebar ×2 viết lại theo UI mới; visual-regression ×5 cần Lan duyệt ảnh mốc mới; 2 spec runtime cần API thật.
-- [ ] admin-area G2: dọn khóa i18n chết `ai.*`, `backup.*`, `audit.*`… còn trong `src/lib/i18n.js` (cng-gtdy.24).
+- [x] admin-area G2: dọn khóa i18n chết `ai.*`, `backup.*`, `audit.*`… còn trong `src/lib/i18n.js` (cng-gtdy.24) — XONG 2026-12-16: xóa 302 khóa không còn chỗ gọi, giữ 103 khóa đang hiện.
 - [ ] admin-area: lớp `text-ds-destructive-text` dùng ở nhiều trang cũ (declarations…) không có token trong theme nên chữ báo lỗi không ra màu (cng-gtdy.18) — thêm token `--ds-destructive-text` hoặc đổi sang `text-ds-destructive` (phát hiện khi làm D1).
 - [ ] admin-area: viết sparse permissions_override khi lưu tài khoản (cng-kxqh) — hiện saveAccounts ghi đủ 17 keys đã merge xuống override, đóng băng mẫu vai trò tại thời điểm lưu; các task UI quản trị quyết định theo design 3.1 (phát hiện khi làm A5).
 - [ ] admin-area: migration playwright cho khu quản trị (cng-qiy9) — mockApiState chưa có /api/v4/admin/* endpoints; viết lại spec tài khoản cho UI mới + chạy validate các spec đã rework trong D6 (lazy-tab-shell, report-viewer, visual-regression cần baseline admin mới).

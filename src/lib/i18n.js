@@ -4,99 +4,11 @@
  *
  * @example
  * import { t } from '@/lib/i18n.js';
- * t('common.success'); // "Thành công"
+ * t('app.login'); // "Đăng nhập"
  */
 
 const translations = {
   vi: {
-    // Common
-    'common.loading': 'Đang tải...',
-    'common.error': 'Lỗi',
-    'common.success': 'Thành công',
-    'common.cancel': 'Hủy',
-    'common.confirm': 'Xác nhận',
-    'common.save': 'Lưu',
-    'common.delete': 'Xóa',
-    'common.edit': 'Sửa',
-    'common.create': 'Tạo',
-    'common.search': 'Tìm kiếm',
-    'common.close': 'Đóng',
-    'common.back': 'Quay lại',
-    'common.previous': 'Trước',
-    'common.next': 'Tiếp theo',
-    'common.page': 'Trang',
-    'common.submit': 'Gửi',
-    'common.reset': 'Nhập lại',
-    'common.collapseAll': 'Thu gọn tất cả',
-    'common.expandAll': 'Mở rộng tất cả',
-    'common.scrollToTop': 'Cuộn lên đầu',
-    'common.scrollToBottom': 'Cuộn xuống cuối',
-
-    // Account Manager
-
-    // Permissions
-    'permission.title': 'Quản lý quyền',
-    'permission.description': 'Điều chỉnh quyền truy cập cho tài khoản {username}.',
-    'permission.selectAccount': 'Chọn tài khoản để điều chỉnh quyền.',
-    'permission.notFound': 'Không tìm thấy thông tin tài khoản đã chọn.',
-    'permission.category.import': 'Nhập liệu & đồng bộ',
-    'permission.category.organization': 'Tổ chức & đối tác',
-    'permission.category.monitoring': 'Giám sát dữ liệu',
-    'permission.category.config': 'Cấu hình & kiểm soát',
-    'permission.category.reporting': 'Báo cáo & giám sát',
-    'permission.category.admin': 'Quản trị hệ thống',
-
-    // Table columns
-    'table.column.account': 'Tài khoản',
-    'table.column.role': 'Vai trò',
-    'table.column.staff': 'Nhân viên',
-    'table.column.team': 'Tổ đội',
-    'table.column.actions': 'Thao tác',
-
-    // Permission actions
-    'permission.edit': 'Sửa quyền',
-    'permission.assign': 'Phân quyền',
-    'permission.enabledCount': '{enabled}/{total} quyền đang bật',
-    'permission.countShort': '{enabled}/{total} quyền',
-    'permission.noAssignment': 'Chưa phân quyền',
-
-    // Form labels
-    'form.username': 'Tài khoản *',
-    'form.password': 'Mật khẩu *',
-    'form.confirmPassword': 'Xác nhận mật khẩu *',
-    'form.role': 'Vai trò',
-    'form.selectRole': 'Chọn vai trò',
-    'form.searchStaff': 'Tìm theo tên nhân viên hoặc tổ đội…',
-    'form.staffLabel': 'Nhân viên KPI',
-    'form.staffAriaLabel': 'Nhân viên KPI cho tài khoản mới',
-    'form.clearGroupLabel': 'Tùy chọn chung',
-    'form.clearLabel': 'Không gắn nhân viên',
-    'form.willLink': 'Sẽ gắn tài khoản với {name}',
-    'form.optionalLink': 'Tùy chọn: gắn tài khoản với nhân viên trong danh sách KPI.',
-    'form.noStaff': 'Chưa có nhân viên nào trong danh sách.',
-    'form.displayName': 'Họ tên hiển thị',
-    'form.displayNamePlaceholder': 'Tên người dùng',
-    'form.passwordTemp': 'Mật khẩu tạm *',
-    'form.permissions': 'Quyền chức năng',
-    'form.permissionsDescription': 'Chọn quyền tương ứng cho tài khoản. Những quyền bị làm mờ thuộc nhóm chỉ dành cho quản trị viên.',
-
-    // Error messages
-    'error.loadAccounts': 'Không thể tải danh sách tài khoản',
-    'error.createAccount': 'Không thể tạo tài khoản',
-    'error.deleteAccount': 'Không thể xóa tài khoản',
-    'error.updatePermissions': 'Không thể cập nhật quyền',
-    'error.updateStaff': 'Không thể cập nhật nhân viên',
-    'error.resetPassword': 'Không thể đặt lại mật khẩu',
-
-    // Validation
-    'validation.required': 'Vui lòng nhập {field}',
-    'validation.minLength': '{field} phải có ít nhất {min} ký tự',
-    'validation.match': '{field} không khớp',
-
-    // StaffCombobox
-    'staff.noSelection': 'Chọn nhân viên...',
-    'staff.searchPlaceholder': 'Tìm nhân viên...',
-
     // Notification (admin-area-upgrade E2, copy 10.7)
     'notification.title': 'Việc cần bạn xử lý',
     'notification.ariaLabel': 'Việc cần bạn xử lý, {count} mục',
@@ -104,104 +16,10 @@ const translations = {
     'notification.systemStatus': 'Xem tình trạng hệ thống',
     'notification.scopeNote': 'Chuông chỉ hiện việc thuộc quyền của bạn.',
 
-    // Audit Log
-    'audit.title': 'Nhật ký Hệ thống',
-    'audit.description': 'Lưu trữ lịch sử thao tác người dùng, truy vết hoạt động cấu hình hệ thống và quản lý trạng thái sao lưu dữ liệu.',
-    'audit.refresh': 'Làm mới',
-    'audit.noRecords': 'Không có bản ghi phù hợp.',
-    'audit.clearConfirm': 'Xóa toàn bộ nhật ký và ghi lại thao tác này?',
-    'audit.clearNote': 'Xóa nhật ký thủ công',
-    'audit.exportSuccess': 'Đang tải file nhật ký...',
-    'audit.download': 'Tải xuống',
-    'backup.summaryLoadFailed': 'Không thể tải thông tin sao lưu',
-    'backup.listLoadFailed': 'Không thể tải danh sách bản sao lưu',
-    'health.readOnly.title': 'Chế độ xem',
-    'health.readOnly.desc': 'Bạn chỉ có thể xem thông tin sức khỏe dữ liệu, không thể chỉnh sửa cấu hình.',
-    'health.error.title': 'Lỗi tải dữ liệu',
+    // Rules Editor
     'rules.readOnly.title': 'Chế độ chỉ đọc',
     'rules.readOnly.desc': 'Bạn không có quyền chỉnh sửa quy tắc KPI. Chỉ có thể xem và kiểm thử.',
-
-    // Backup
-    'backup.title': 'Quản lý Sao lưu CSDL',
-    'backup.schedule': 'Lịch sao lưu CSDL',
-    'backup.scheduleLabel': 'Lịch sao lưu tự động (cron)',
-    'backup.cronHint': 'Nhập "never" để tắt tự động sao lưu.',
-    'backup.retentionLabel': 'Số bản sao lưu giữ lại',
-    'backup.retentionHint': 'Để trống hoặc nhập 0 để không giới hạn.',
-    'backup.directoryLabel': 'Thư mục sao lưu',
-    'backup.unlimited': 'Không giới hạn',
-    'backup.copies': '{count} bản sao lưu',
-    'backup.loadingError': 'Không thể tải thông tin sao lưu',
-    'backup.loading': 'Đang tải thông tin sao lưu...',
-    'backup.unknownSchedule': 'Không xác định',
-    'backup.nextRun': 'Lần chạy tiếp theo',
-    'backup.retentionError': 'Số bản sao lưu giữ lại phải là số nguyên không âm hoặc để trống.',
-    'backup.updateError': 'Không thể cập nhật lịch sao lưu.',
-    'backup.updateSuccess': 'Đã cập nhật lịch sao lưu CSDL.',
-    'backup.runSuccess': 'Đã khởi chạy sao lưu thủ công.',
-    'backup.runError': 'Không thể sao lưu ngay.',
-    'backup.listError': 'Không thể tải danh sách bản sao lưu.',
-    'backup.selectFileError': 'Vui lòng chọn file sao lưu cần khôi phục.',
-    'backup.restoreConfirm': 'Khôi phục CSDL sẽ ghi đè dữ liệu hiện tại. Bạn có chắc chắn muốn tiếp tục?',
-    'backup.restoreSuccess': 'Khôi phục CSDL thành công. Vui lòng tải lại trang để đồng bộ dữ liệu.',
-    'backup.restoreError': 'Không thể khôi phục CSDL.',
-    'backup.fileError': 'Không thể tải file nhật ký.',
-    'backup.browserNotSupported': 'Trình duyệt không hỗ trợ tải thông tin sao lưu.',
-
-    // Team Manager
-
-    // Team Members
-
-    // Team History
-
-    // Team Companies
-
-    // MST History Labels
-    'mst.personImport': 'Người phụ trách Nhập',
-    'mst.personExport': 'Người phụ trách Xuất',
-    'mst.effectiveFrom': 'Áp dụng từ ngày',
-
-    // AI Assistant
-    'ai.noAccess': 'Chưa có quyền truy cập',
-    'ai.noAccessDesc': 'Tài khoản hiện chưa được cấp quyền sử dụng trợ lý AI. Vui lòng liên hệ quản trị viên để được kích hoạt quyền {permission}.',
-    'ai.date.none': 'Chưa có',
-    'ai.usage.prompt': 'Prompt',
-    'ai.usage.completion': 'Hoàn thành',
-    'ai.usage.total': 'Tổng',
-    'ai.provider.custom': 'Nhà cung cấp tùy chỉnh',
-    'ai.mode.business': 'Tư vấn nghiệp vụ',
-    'ai.mode.businessDesc': 'Giải đáp quy trình nghiệp vụ, chính sách KPI và phối hợp giữa các bộ phận.',
-    'ai.mode.analytics': 'Thống kê nhanh',
-    'ai.mode.analyticsDesc': 'Thực hiện tổng hợp số liệu KPI, so sánh xu hướng và nêu điểm bất thường.',
-    'ai.mode.dataEntry': 'Trợ giúp nhập liệu',
-    'ai.mode.dataEntryDesc': 'Hướng dẫn chuẩn hóa tờ khai, loại trừ trùng lặp và cập nhật giấy phép nhanh chóng.',
-    'ai.range.thisMonth': 'Tháng này',
-    'ai.range.lastMonth': 'Tháng trước',
-    'ai.range.thisQuarter': 'Quý này',
-    'ai.chat.placeholder': 'Nhập câu hỏi hoặc yêu cầu phân tích...',
-    'ai.chat.send': 'Gửi',
-    'ai.chat.stop': 'Dừng',
-    'ai.chat.clear': 'Xóa lịch sử',
-    'ai.chat.thinking': 'Đang suy nghĩ...',
-    'ai.chat.retry': 'Thử lại',
-    'ai.chat.copy': 'Sao chép',
-    'ai.chat.regenerate': 'Tạo lại',
-    'ai.history.title': 'Lịch sử trò chuyện',
-    'ai.history.empty': 'Chưa có lịch sử trò chuyện nào.',
-    'ai.history.load': 'Tải thêm',
-    'ai.history.delete': 'Xóa',
-    'ai.config.title': 'Cấu hình AI',
-    'ai.config.provider': 'Nhà cung cấp',
-    'ai.config.model': 'Model',
-    'ai.config.apiKey': 'API Key',
-    'ai.config.temperature': 'Ngẫu nhiên',
-    'ai.config.maxTokens': 'Tối đa tokens',
-    'ai.config.save': 'Lưu cấu hình',
-    'ai.status.title': 'Trạng thái hệ thống',
-    'ai.status.online': 'Đang hoạt động',
-    'ai.status.offline': 'Ngừng hoạt động',
-    'ai.insight.title': 'Thông tin nhanh',
-    'ai.insight.generate': 'Tạo thông tin',
+    'rules.error.formatHistory': 'Không thể định dạng thời gian lịch sử quy tắc',
 
     // Report Viewer
     'report.rule.activeBadge': 'Đang áp dụng',
@@ -210,132 +28,19 @@ const translations = {
     'report.rule.activeLabel': 'Bộ đang áp dụng:',
     'report.unit.points': 'điểm',
     'report.unit.declarations': 'tờ khai',
-    'report.filter.allStaff': 'Tất cả nhân viên ({count})',
-    'report.filter.allTeams': 'Tất cả tổ đội ({count})',
-    'report.status.noTeamAssigned': 'Chưa gán tổ đội',
-    'report.status.none': 'Không có',
     'report.section.explorerAria': 'Khám phá phạm vi báo cáo KPI',
-    'report.section.notesTitle': 'Ghi chú báo cáo KPI',
-    'report.section.notesDesc': 'Giữ lại các quy tắc tính điểm và lưu ý export ở cuối workspace để phần đọc insight không bị chìm giữa nội dung vận hành.',
     'report.notes.kpiCalculation': 'Điểm tự động tính theo bộ quy tắc hiện hành khi import, cộng dồn theo nhân viên và tổ đội.',
-
-    // Data Health Dashboard
-    'health.date.unknown': 'Không xác định',
-    'health.title': 'Tình trạng hệ thống',
-    'health.status.online': 'Hoạt động',
-    'health.status.degraded': 'Giảm hiệu năng',
-    'health.status.offline': 'Ngừng hoạt động',
-
-    // HQ Agency Manager
-    'hq.error.load': 'Không thể tải danh sách Đại lý HQ. Vui lòng thử lại.',
-    'hq.title': 'Quản lý Đại lý HQ',
-    'hq.add': 'Thêm đại lý',
-    'hq.import': 'Import Excel',
-    'hq.export': 'Xuất Excel',
-    'hq.save': 'Lưu thay đổi',
-    'hq.search': 'Tìm kiếm đại lý...',
-    'hq.filter.all': 'Tất cả',
-    'hq.filter.active': 'Hoạt động',
-    'hq.filter.inactive': 'Ngừng',
-    'hq.table.mst': 'MST',
-    'hq.table.name': 'Tên đại lý',
-    'hq.table.agency': 'Chi nhánh',
-    'hq.table.status': 'Trạng thái',
-    'hq.table.actions': 'Thao tác',
-    'hq.status.active': 'Hoạt động',
-    'hq.status.inactive': 'Ngừng hoạt động',
-    'hq.edit': 'Chỉnh sửa',
-    'hq.delete': 'Xóa',
-    'hq.confirmDelete': 'Xác nhận xóa đại lý này?',
-    'hq.empty': 'Không có đại lý nào',
 
     // KPI Calculator (Shell)
     'shell.loading': 'Đang tải {module}',
-    'shell.loadingDesc': 'Shell đang khởi tạo module và giữ nguyên ngữ cảnh điều hướng hiện tại.',
-
-    // Rules Editor
-    'rules.error.formatHistory': 'Không thể định dạng thời gian lịch sử quy tắc',
-    'rules.title': 'Quản lý quy tắc KPI',
-    'rules.add': 'Thêm quy tắc',
-    'rules.save': 'Lưu quy tắc',
-    'rules.apply': 'Áp dụng ngay',
-    'rules.simulate': 'Mô phỏng',
-    'rules.test': 'Kiểm thử',
-    'rules.history': 'Lịch sử',
-    'rules.name': 'Tên quy tắc',
-    'rules.version': 'Phiên bản',
-    'rules.status': 'Trạng thái',
-    'rules.default': 'Mặc định',
-    'rules.active': 'Đang áp dụng',
-    'rules.inactive': 'Không áp dụng',
-    'rules.license': 'Giấy phép',
-    'rules.points': 'Điểm',
-    'rules.exclude': 'Loại trừ',
-    'rules.include': 'Bao gồm',
-    'rules.confirmDelete': 'Xác nhận xóa quy tắc này?',
-    'rules.empty': 'Chưa có quy tắc nào',
-
-    // Data Importer
-    'import.title': 'Import dữ liệu',
-    'import.upload': 'Tải file lên',
-    'import.dropzone': 'Kéo thả file vào đây hoặc click để chọn',
-    'import.preview': 'Xem trước',
-    'import.import': 'Import',
-    'import.processing': 'Đang xử lý...',
-    'import.success': 'Import thành công',
-    'import.error': 'Import thất bại',
-    'import.duplicate': 'Phát hiện trùng lặp',
-    'import.review': 'Xem xét',
-    'import.skip': 'Bỏ qua',
-    'import.replace': 'Thay thế',
-    'import.merge': 'Gộp',
-    'import.columnMapping': 'Ánh xạ cột',
-    'import.required': 'Bắt buộc',
-    'import.optional': 'Tùy chọn',
-    'import.stage.upload': 'Tải lên',
-    'import.stage.preview': 'Xem trước',
-    'import.stage.import': 'Import',
-    'import.stage.done': 'Hoàn tất',
-    'import.noPermission.title': 'Bạn chưa được cấp quyền tải file Import Data.',
-    'import.noPermission.desc': 'Liên hệ quản lý hoặc quản trị viên để bật quyền {permission}. Nếu cần xử lý gấp, hãy gửi file cho quản trị viên để họ hỗ trợ import thay.',
-    'import.readonly.view': 'Bạn đang ở chế độ chỉ xem. Đăng nhập bằng tài khoản được cấp quyền để import, chỉnh sửa và lưu dữ liệu tờ khai.',
-    'import.readonly.alerts': 'Bạn có thể rà soát và đánh dấu các tờ khai thiếu thông tin nhưng không thể chỉnh sửa dữ liệu tờ khai.',
-    'import.step.source.title': '1. Nạp nguồn',
-    'import.step.source.desc': 'Chuẩn bị nguồn dữ liệu bằng file XLSX hoặc đồng bộ ECUS trước khi chuyển sang bước rà soát.',
-    'import.step.review.title': '2. Rà soát dữ liệu',
-    'import.step.review.desc.preview': 'Kiểm tra dữ liệu xem trước, xử lý bộ lọc và quyết định có import vào workspace hay không.',
-    'import.step.review.desc.sync': 'Kiểm tra dữ liệu xem trước từ ECUS, áp bộ lọc rà soát, rồi quyết định có chạy đồng bộ vào workspace hay không.',
-    'import.step.review.desc.workspace': 'Điều chỉnh bộ lọc và cách hiển thị để rà soát workspace trước khi chốt thay đổi.',
-    'import.step.save.title': '3. Lưu và theo dõi',
-    'import.step.save.desc.preview': 'Sau khi import, dữ liệu sẽ chuyển sang workspace đã lưu để tiếp tục theo dõi và xử lý hậu kiểm.',
-    'import.step.save.desc.workspace': 'Chốt thay đổi, theo dõi cảnh báo sau đồng bộ, và tiếp tục giám sát dữ liệu đã lưu.',
-    'import.loading.source': 'Đang tải khối nạp nguồn dữ liệu...',
-    'import.loading.review': 'Đang tải khối rà soát dữ liệu...',
-    'import.loading.save': 'Đang tải khối lưu và theo dõi...',
-    'import.afterImport.note': 'Import xong, toàn bộ workspace đã lưu và bề mặt theo dõi cảnh báo sẽ xuất hiện ở bước này.',
 
     // App Shell Frame
     'shell.defaultTabLabel': 'Bảng điều hành KPI',
-    'shell.defaultDescription': 'Chọn một module để bắt đầu thao tác.',
     'shell.nav.ariaLabel': 'Điều hướng ứng dụng',
     'shell.nav.openMenu': 'Mở menu',
-    'shell.brand.eyebrow': 'Hệ thống Điều hành',
-    'shell.brand.infoTooltip': 'Điều hướng theo domain để giữ shell gọn, rõ ngữ cảnh và giảm thời gian tìm đúng workflow.',
-    'shell.compact.ariaLabel': 'Tổng quan compact shell',
-    'shell.compact.defaultSection': 'Điều hướng',
-    'shell.hero.contextAriaLabel': 'Ngữ cảnh hiện tại',
-    'shell.hero.userLabel': 'Người dùng {username}',
     'shell.hero.commandCenterAriaLabel': 'Tìm tờ khai, doanh nghiệp, nhân viên (Ctrl K)',
     'shell.background.ariaLabel': 'Trạng thái tác vụ nền',
     'shell.background.activeCount': 'Đang xử lý {count} tác vụ nền',
-
-    // Destructive action confirmation (Req 4.3)
-    'destructive.delete.title': 'Xác nhận xóa',
-    'destructive.delete.confirm': 'Xóa',
-    'destructive.overwrite.title': 'Xác nhận ghi đè',
-    'destructive.overwrite.confirm': 'Ghi đè',
-    'destructive.reset.title': 'Xác nhận đặt lại',
-    'destructive.reset.confirm': 'Đặt lại',
 
     // Unsaved changes navigation guard (Req 5.1)
     'unsaved.title': 'Thay đổi chưa được lưu',
@@ -343,13 +48,10 @@ const translations = {
     'unsaved.confirm': 'Rời đi',
 
     // MST & HQ container permission banners
-    'mstHq.noPermission.title': 'Không có quyền truy cập',
-    'mstHq.noPermission.desc': 'Bạn không có quyền quản lý MST và Đại lý HQ.',
     'mstHq.readonly.mst': 'Chế độ xem MST',
     'mstHq.readonly.mstDesc': 'Bạn chỉ có thể xem thông tin gán MST, không thể chỉnh sửa.',
     'mstHq.readonly.hq': 'Chế độ xem Đại lý HQ',
     'mstHq.readonly.hqDesc': 'Bạn chỉ có thể xem thông tin đại lý HQ, không thể chỉnh sửa.',
-    'mstHq.history.comingSoon': 'Lịch sử thay đổi MST và Đại lý HQ sẽ hiển thị tại đây.',
 
     // Login (admin-area-upgrade E1, design 10.8 — copy co dinh)
     'login.title': 'Đăng nhập hệ thống KPI',
@@ -364,7 +66,6 @@ const translations = {
     'login.cancel': 'Hủy',
     'login.guestLink': 'Xem không cần đăng nhập',
     'login.errorRequired': 'Nhập tên đăng nhập và mật khẩu.',
-    'login.errorNetwork': 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
     'login.error': 'Không đăng nhập được',
 
     // Change Password (admin-area-upgrade E1, design 10.8 — copy co dinh)
@@ -429,64 +130,11 @@ const translations = {
 
     // App Shell
     'app.skipToContent': 'Bỏ qua tới nội dung chính',
-    'app.greeting': 'Xin chào, {name} ({role})',
     'app.guestNotice': 'Đang xem với quyền hạn giới hạn (khách).',
     'app.changePassword': 'Đổi mật khẩu',
     'app.logout': 'Đăng xuất',
-    'app.adminLogin': 'Đăng nhập quản trị',
     'app.login': 'Đăng nhập',
     'app.loadingDashboard': 'Đang tải dữ liệu...',
-
-    // Export Audit Report
-    'export.title': 'Lịch Sử Xuất Dữ Liệu',
-    'export.description': 'Kiểm soát quy trình tải file, xuất dữ liệu và theo dõi truy cập hệ thống báo cáo.',
-    'export.filter.fromDate': 'Từ ngày',
-    'export.filter.toDate': 'Đến ngày',
-    'export.filter.reportType': 'Loại báo cáo',
-    'export.filter.allReports': 'Tất cả báo cáo',
-    'export.filter.advancedSearch': 'Tìm kiếm nâng cao',
-    'export.filter.searchPlaceholder': 'Tra cứu tài khoản, IP, hoặc mã yêu cầu...',
-    'export.filter.submit': 'Lọc Dữ Liệu',
-    'export.filter.reset': 'Mặc định',
-    'export.metrics.downloadStats': 'Thống kê tải file',
-    'export.metrics.latest': 'Mới nhất:',
-    'export.metrics.total': 'Tổng',
-    'export.metrics.tabAccess': 'Tab truy cập',
-    'export.metrics.reportTypes': 'Loại Báo Cáo',
-    'export.metrics.noReportTypes': 'Chưa có phân loại mẫu.',
-    'export.metrics.topUsers': 'User Tích Cực',
-    'export.metrics.noTopUsers': 'Chưa có dữ liệu account.',
-    'export.table.title': 'Bản Ghi Giao Dịch',
-    'export.table.showing': 'Hiển thị {count} / {total} bản ghi mới nhất.',
-    'export.table.empty': 'Danh sách trống',
-    'export.table.header.version': 'Phiên bản / Yêu cầu',
-    'export.table.header.account': 'Tài khoản thao tác',
-    'export.table.header.report': 'Báo cáo',
-    'export.table.header.action': 'Hành động',
-    'export.table.noResults': 'Chưa tìm thấy lịch sử nào ở bộ lọc hiện tại.',
-    'export.table.unknownFile': 'Không rõ tên',
-    'export.table.viewParams': 'Xem tham số',
-    'export.table.none': 'Không có',
-    'export.pagination.page': 'Trang {page} / {total}',
-    'export.realtime.title': 'Truy cập Real-time',
-    'export.realtime.desc': 'Log xem tab gần nhất',
-    'export.realtime.noTraffic': 'Chưa có traffic.',
-    'export.realtime.justNow': 'Vừa xong',
-    'export.accessFilter.from': 'Từ {value}',
-    'export.accessFilter.to': 'Đến {value}',
-    'export.accessFilter.kind': 'Loại: {value}',
-    'export.accessFilter.keyword': 'Từ khóa: {value}',
-    'export.accessFilter.page': 'Trang {value}',
-    'export.error.loadFailed': 'Không thể tải lịch sử export.',
-    'export.error.loadFailedHttp': 'Không thể tải lịch sử export (HTTP {status}).',
-
-    // Table columns — additional
-    'table.column.fullName': 'Họ tên',
-
-    // Error messages — additional
-    'error.updateRole': 'Không thể cập nhật vai trò',
-
-    // TeamManager.tsx — additional keys
   },
 };
 

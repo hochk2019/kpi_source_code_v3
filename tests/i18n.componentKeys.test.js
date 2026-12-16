@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { t } from '@/lib/i18n.js';
 
 // t() trả về chính key khi thiếu bản dịch (chuỗi truthy), nên fallback `t(key) || "..."` không bao giờ chạy
-// và UI hiện nguyên key (vd. "team.tab.members", "export.metrics.total").
+// và UI hiện nguyên key.
 const ROOT = resolve(__dirname, '../src/components');
 
 function listFiles(dir) {
@@ -33,7 +33,7 @@ describe('i18n — key dùng trong component', () => {
     expect(collectMissing(componentFiles)).toEqual([]);
   });
 
-  it('Lịch sử export: nhãn tổng có bản dịch', () => {
-    expect(t('export.metrics.total')).toBe('Tổng');
+  it('nút đăng nhập có bản dịch', () => {
+    expect(t('app.login')).toBe('Đăng nhập');
   });
 });

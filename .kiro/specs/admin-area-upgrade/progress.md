@@ -159,7 +159,7 @@ Build evidence (PowerShell): `[build 1/3 build:server-v4] PASS`, `[build 2/3 vit
   - **Mở bead**: `cng-gtdy.22` chữ nút tìm "Tìm kiếm..." và nhãn đọc màn hình "Command Center" chưa
     theo copy 10.7 (đụng helper Playwright); `cng-gtdy.23` `saveAccounts` ghi lại cả bảng — hai quản
     trị sửa HAI tài khoản khác nhau cùng lúc vẫn có thể ghi đè (kiến trúc có từ trước spec);
-    `cng-gtdy.24` khóa i18n chết `ai.*`, `backup.*`, `audit.*`… còn trong `i18n.js`.
+    `cng-gtdy.24` khóa i18n chết `ai.*`, `backup.*`, `audit.*`… còn trong `i18n.js` (xong 2026-12-16: xóa 302 khóa không còn chỗ gọi, giữ 103 khóa đang hiện).
   - **Góp ý, hoãn (ghi tại đây)**: thứ tự middleware lệch 7.3 (responseTimer đứng đầu, bảo trì trước
     xem thử — vô hại); `accessTracker` lấy token xem thử thay cho `kpi_session`; đăng nhập sai tên
     lưu nguyên chuỗi gõ vào `system_events` (nếu gõ nhầm mật khẩu vào ô tên) và trả lời nhanh hơn
