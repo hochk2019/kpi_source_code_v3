@@ -1,12 +1,9 @@
-import type { Response } from 'express';
-
 type AlertConfig = Record<string, unknown>;
 type AlertEntry = {
   key: string;
   resolved?: boolean;
   [key: string]: unknown;
 };
-type NotificationEntry = Record<string, unknown>;
 
 export interface AlertsDomain {
   buildAlertPayload(): {
@@ -19,7 +16,6 @@ export interface AlertsDomain {
     };
   };
   getAlertConfig(): AlertConfig;
-  listNotifications(options?: { limit?: number }): NotificationEntry[];
   reviewAlerts(options: {
     actor: string;
     keys: string[];
@@ -58,23 +54,17 @@ export interface AlertsDomain {
 export interface AlertsRuntime {
   dispose?(): Promise<void> | void;
   domain: AlertsDomain;
-  registerNotificationStream(res: Response): void;
 }
 
 type CreateAlertsRuntimeOptions = {
   domain?: AlertsDomain;
   initialAlerts?: AlertEntry[];
   initialConfig?: AlertConfig;
-  initialNotifications?: NotificationEntry[];
-  registerNotificationStream?: (res: Response) => void;
 };
 
 export function createAlertsRuntime(options: CreateAlertsRuntimeOptions = {}): AlertsRuntime {
   if (options.domain) {
-    return {
-      domain: options.domain,
-      registerNotificationStream: options.registerNotificationStream ?? defaultRegisterNotificationStream,
-    };
+    return { domain: options.domain };
   }
 
   const alertsState = new Map<string, AlertEntry>();
@@ -85,7 +75,6 @@ export function createAlertsRuntime(options: CreateAlertsRuntimeOptions = {}): A
   }
 
   const configState: AlertConfig = { ...(options.initialConfig ?? {}) };
-  const notifications = [...(options.initialNotifications ?? [])];
   let lastEvaluatedAt: string | null = null;
 
   function snapshotSummary() {
@@ -124,10 +113,6 @@ export function createAlertsRuntime(options: CreateAlertsRuntimeOptions = {}): A
       summary: snapshotSummary(),
     }),
     getAlertConfig: () => ({ ...configState }),
-    listNotifications: ({ limit } = {}) => {
-      const normalizedLimit = Number.isFinite(limit) && Number(limit) > 0 ? Math.trunc(Number(limit)) : 50;
-      return notifications.slice(0, normalizedLimit).map((entry) => ({ ...entry }));
-    },
     reviewAlerts: ({ keys }) => ({
       updated: markAlertsResolved(keys, true),
       summary: snapshotSummary(),
@@ -146,10 +131,7 @@ export function createAlertsRuntime(options: CreateAlertsRuntimeOptions = {}): A
     },
   };
 
-  return {
-    domain,
-    registerNotificationStream: options.registerNotificationStream ?? defaultRegisterNotificationStream,
-  };
+  return { domain };
 }
 
 function normalizeKeys(keys: string[]): string[] {
@@ -168,11 +150,3 @@ function normalizeKeys(keys: string[]): string[] {
   return [...normalizedKeys];
 }
 
-function defaultRegisterNotificationStream(res: Response): void {
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.status(200);
-  res.write(`event: ready\ndata: ${JSON.stringify({ ok: true })}\n\n`);
-  res.end();
-}

@@ -107,40 +107,6 @@ export function buildAlertsRouter(
     }
   });
 
-  router.get('/notifications', async (req, res) => {
-    const account = await requireNotificationView(req, res, authStore);
-    if (!account) {
-      return;
-    }
-
-    try {
-      const events = alertsRuntime.domain.listNotifications({
-        limit: parsePositiveInt(req.query?.limit, 50),
-      });
-      res.json({ ok: true, events });
-    } catch (error) {
-      res.status(500).json({ ok: false, error: asMessage(error, 'Không thể tải thông báo') });
-    }
-  });
-
-  router.get('/notifications/stream', async (req, res) => {
-    const account = await requireNotificationView(req, res, authStore);
-    if (!account) {
-      return;
-    }
-
-    try {
-      alertsRuntime.registerNotificationStream(res);
-    } catch (error) {
-      if (!res.headersSent) {
-        res.status(500).json({ ok: false, error: asMessage(error, 'Không thể mở luồng thông báo') });
-        return;
-      }
-
-      res.end();
-    }
-  });
-
   return router;
 }
 
@@ -167,29 +133,6 @@ async function requireAlertsManage(
   return account;
 }
 
-async function requireNotificationView(
-  req: Request,
-  res: Response,
-  authStore: AuthStore | null | undefined,
-): Promise<AuthAccountRecord | null> {
-  const account = await requireAuthenticatedAccount(
-    req,
-    res,
-    authStore,
-    'Vui lòng đăng nhập để xem thông báo hệ thống.',
-  );
-  if (!account) {
-    return null;
-  }
-
-  if (account.permissions && account.permissions.notificationView === false) {
-    res.status(403).json({ ok: false, error: 'Tài khoản hiện không được phép xem thông báo hệ thống.' });
-    return null;
-  }
-
-  return account;
-}
-
 async function requireAuthenticatedAccount(
   req: Request,
   res: Response,
@@ -205,11 +148,6 @@ async function requireAuthenticatedAccount(
   }
 
   return account;
-}
-
-function parsePositiveInt(value: unknown, fallback: number): number {
-  const parsed = Number.parseInt(`${value ?? fallback}`, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 function asMessage(error: unknown, fallback: string): string {

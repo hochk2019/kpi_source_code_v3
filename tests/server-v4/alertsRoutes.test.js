@@ -3,7 +3,7 @@
 
 import express from 'express';
 import request from 'supertest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { alertsModule } from '../../server-v4/src/modules/alerts/alerts.module.ts';
 import { buildAlertsRouter } from '../../server-v4/src/modules/alerts/alertsRoutes.ts';
@@ -45,21 +45,21 @@ function createApp(runtimeOverrides = {}) {
       account: {
         username: 'manager',
         role: 'admin',
-        permissions: { alertsManage: true, notificationView: true },
+        permissions: { alertsManage: true },
       },
     },
     'viewer-token': {
       account: {
         username: 'viewer',
         role: 'staff',
-        permissions: { notificationView: true },
+        permissions: {},
       },
     },
     'blocked-token': {
       account: {
         username: 'blocked',
         role: 'staff',
-        permissions: { notificationView: false },
+        permissions: {},
       },
     },
   });
@@ -69,10 +69,6 @@ function createApp(runtimeOverrides = {}) {
       { key: 'decl-2', resolved: false, code: 'B02' },
     ],
     initialConfig: { staleAfterHours: 24 },
-    initialNotifications: [
-      { id: 'evt-1', message: 'First event' },
-      { id: 'evt-2', message: 'Second event' },
-    ],
     ...runtimeOverrides,
   });
   runtimes.push(alertsRuntime);
@@ -85,28 +81,31 @@ function createApp(runtimeOverrides = {}) {
 }
 
 describe('buildAlertsRouter', () => {
-  it('requires notification permissions for feeds and alert-manage permission for mutations', async () => {
+  it('requires alert-manage permission for summary and config mutations', async () => {
     const { app } = createApp();
 
     const unauthenticated = await request(app).get('/api/v4/alerts/summary');
     expect(unauthenticated.status).toBe(401);
-
-    const summary = await request(app)
-      .get('/api/v4/alerts/notifications')
-      .set('Cookie', 'kpi_session=viewer-token');
-    expect(summary.status).toBe(200);
-    expect(summary.body.ok).toBe(true);
 
     const deniedConfig = await request(app)
       .put('/api/v4/alerts/config')
       .set('Cookie', 'kpi_session=viewer-token')
       .send({ config: { staleAfterHours: 6 } });
     expect(deniedConfig.status).toBe(403);
+  });
 
-    const deniedNotifications = await request(app)
+  it('does not expose removed notification feed routes', async () => {
+    const { app } = createApp();
+
+    const list = await request(app)
       .get('/api/v4/alerts/notifications')
-      .set('Cookie', 'kpi_session=blocked-token');
-    expect(deniedNotifications.status).toBe(403);
+      .set('Cookie', 'kpi_session=manager-token');
+    expect(list.status).toBe(404);
+
+    const stream = await request(app)
+      .get('/api/v4/alerts/notifications/stream')
+      .set('Cookie', 'kpi_session=manager-token');
+    expect(stream.status).toBe(404);
   });
 
   it('updates config and toggles review state through the canonical alerts surface', async () => {
@@ -154,18 +153,4 @@ describe('buildAlertsRouter', () => {
     });
   });
 
-  it('delegates notification streaming to the runtime adapter', async () => {
-    const registerNotificationStream = vi.fn((res) => {
-      res.status(200).json({ ok: true, streamed: true });
-    });
-    const { app } = createApp({ registerNotificationStream });
-
-    const response = await request(app)
-      .get('/api/v4/alerts/notifications/stream')
-      .set('Cookie', 'kpi_session=manager-token');
-
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({ ok: true, streamed: true });
-    expect(registerNotificationStream).toHaveBeenCalledTimes(1);
-  });
 });
