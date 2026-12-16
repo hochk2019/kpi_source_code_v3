@@ -1,5 +1,7 @@
 # i18n Implementation Summary - KPI System
 
+> Tài liệu lịch sử: các component DataImporterShell, EcusSyncTab, useDataImporterSync đã bị xóa trong spec import-area-redesign; khu Nhập liệu hiện ở src/components/importWorkspace/.
+
 **Date:** May 3, 2026  
 **Total Translation Keys:** 567 keys  
 **Total Modules Covered:** 13 modules  

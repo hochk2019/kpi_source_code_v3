@@ -1,5 +1,7 @@
 # UX improvement backlog
 
+> Tài liệu lịch sử: các component DataImporterShell, EcusSyncTab, useDataImporterSync đã bị xóa trong spec import-area-redesign; khu Nhập liệu hiện ở src/components/importWorkspace/.
+
 This backlog liệt kê các hạng mục cải thiện trải nghiệm người dùng. Mỗi nhiệm vụ được đánh dấu bằng checkbox để Codex Cloud có thể cập nhật tiến độ. Khi hoàn thành nhiệm vụ, hãy thay `[ ]` bằng `[x]` và ghi chú ngắn gọn (ví dụ: `[x] ... (done in PR #123)`).
 
 Reconciliation note 2026-03-27:

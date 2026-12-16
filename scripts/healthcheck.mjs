@@ -2,17 +2,9 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import {
-  BACKUP_REMEDIATION_COMMAND,
-  IGNORED_BACKUP_ISSUE_CODES,
-  runHealthcheck,
-} from './healthcheck-core.mjs';
+import { runHealthcheck } from './healthcheck-core.mjs';
 
-export {
-  BACKUP_REMEDIATION_COMMAND,
-  IGNORED_BACKUP_ISSUE_CODES,
-  runHealthcheck,
-};
+export { runHealthcheck };
 
 const executedPath = process.argv[1] ? pathToFileURL(resolve(process.cwd(), process.argv[1])).href : '';
 
