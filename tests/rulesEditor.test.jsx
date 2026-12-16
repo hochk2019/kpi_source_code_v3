@@ -253,6 +253,38 @@ describe("RulesEditor", () => {
     expect(await screen.findByText("Đại lý HQ BAC NINH chưa có mã giấy phép loại trừ nào.")).toBeInTheDocument();
   });
 
+  // ui-refresh 4.3 (R1.4, R9.2): endpoint ma loai hinh chua co trong quy tac chi cho nguoi co
+  // quyen sua quy tac hoac quan ly tai khoan — khach va tai khoan chi doc khong duoc goi.
+  it("khach va tai khoan chi doc khong goi unknown-type-codes; nguoi co rulesEdit thi goi", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(JSON.stringify({ ok: true, items: [], total: 0 }), { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    const unknownCalls = () => fetchSpy.mock.calls.filter(([url]) => String(url).includes("/api/v4/kpi-rules/unknown-type-codes"));
+
+    render(
+      <AppDialogProvider>
+        <RulesEditor canEdit={false} currentUser={null} />
+      </AppDialogProvider>
+    );
+    await screen.findAllByText(/Quy tắc KPI/i);
+    cleanup();
+    render(
+      <AppDialogProvider>
+        <RulesEditor canEdit={false} currentUser={{ username: "nv", permissions: { importEdit: true } }} />
+      </AppDialogProvider>
+    );
+    await screen.findAllByText(/Quy tắc KPI/i);
+    expect(unknownCalls()).toHaveLength(0);
+    cleanup();
+
+    render(
+      <AppDialogProvider>
+        <RulesEditor currentUser={{ username: "ql", permissions: { rulesEdit: true } }} />
+      </AppDialogProvider>
+    );
+    await waitFor(() => expect(unknownCalls().length).toBeGreaterThan(0));
+  });
+
   it("khach chi xem: khong co dieu khien ghi nao bat (R6.11)", async () => {
     render(
       <AppDialogProvider>

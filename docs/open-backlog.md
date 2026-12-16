@@ -340,7 +340,8 @@ Source set: `docs/ux-improvement-backlog.md`
 - No open child tasks currently tracked in BD for epic `cng-7z0` (epic closed).
 
 - Reconciled again on 2026-11-26 after committing the import-list, filter-presets and guest-view work (commits `20a7337`, `8bc2c32`, `289bb27`, local only) and opening epic `cng-7ft6` for spec `.kiro/specs/ui-refresh-2026` (skill `.devin/skills/kpi-ui-craft`, 3 mockups in `mockups/`, handoff prompt in `handoff-prompt.md`).
-- `cng-7ft6` (P2, epic, OPEN) - Lam moi giao dien 2026: don nen, khung trang moi theo huong Lan chon, gop Tong quan KPI vao Bao cao KPI, ra tung man.
+- `cng-7ft6` (P2, epic, DONE 2026-12-16) - Lam moi giao dien 2026 xong Phase 0-4; nghiem thu `.kiro/specs/ui-refresh-2026/acceptance.md` (54/56 Dat, R5.3 → `cng-7ft6.11`). Con `cng-7ft6.8` (email/Zalo, Lan hoan).
+- [ ] ui-refresh R5.3: dau bang To khai cach dinh noi dung 224px khi dang nhap, muc tieu 190px (cng-7ft6.11).
 - `cng-7ft6.1` (P2, task, OPEN) - ui-refresh 0.1: an chuong thong bao khi chua dang nhap hoac khong co quyen notificationView (khach dang goi 401).
 - `cng-7ft6.2` (P2, task, OPEN) - ui-refresh 0.2: go Ho tro va Dao tao khoi giao dien (SupportCenter, feedbackClient, prefetch, demoMode).
 - `cng-7ft6.3` (P2, task, OPEN) - ui-refresh 0.3: go module feedback-training khoi may chu v4 (luon 503); khong dung migration.

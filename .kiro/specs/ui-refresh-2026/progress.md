@@ -297,6 +297,33 @@ continue from the first unticked task.
 
 ## Log
 
+### 4.1–4.4 Finish and accept — 2026-12-16
+
+- 4.1 Whole-app review: `git grep -n -E "transition-all|transition:\s*all" -- src` → nothing; raw palette
+  classes only in `src/App.css` (legacy dark-mode overrides, part of the token layer); user-facing
+  "Hỗ trợ/Dashboard/Operator/Top": only "Hỗ trợ .xlsx" (the verb "supports", correct), a code comment,
+  demo data, and "Operator workflow" inside the workflow-guide state that no component renders.
+  The admin-area acceptance of the same day ran the full review protocol over `src/components/admin`
+  and the shell files (commit `844da42`).
+- 4.2 Proof: `pnpm lint` → `✖ 2 problems (0 errors, 2 warnings)`; `typecheck:frontend` rc=0;
+  `typecheck:server-v4` rc=0; `pnpm test:safe:all` → `=== Tổng tất cả: PASS | 8 lô | file 686 pass, 0 fail,
+  0 skip (686) | test 7650 pass, 0 fail, 1 skip (7651) | 364.4 s` (log `.tmp/test-runs/20261216-075007-all`);
+  `pnpm run build:safe` → `=== Build: PASS` (same source as the suite run; only tests and docs changed
+  after it); `measure-shell --phase 1 --tabs reports,import,mst-hq,teams,rules,adjustments` →
+  `84 PASS, 4 FAIL` first, `88 PASS, 0 FAIL` after the fix; `accept-public-viewer-api` → `39 PASS, 0 FAIL`;
+  `dist/assets/*.js` 2.697.609 byte vs 2.742.875 at baseline (−1,7%).
+- Fix (R1.4, R9.2): Quy tắc KPI asked every visitor for `/api/v4/kpi-rules/unknown-type-codes`
+  (guest 401, read-only 403, swallowed). `RulesEditor.tsx` calls it only with `rulesEdit` or
+  `accountManage`. Regression test `tests/rulesEditor.test.jsx` (red first: 2 calls, then 0).
+- 4.3 Acceptance: `acceptance.md` — 56 rows, 54 Đạt, R1.2 replaced by admin-area P9, R5.3 Chưa đạt
+  (declarations header 224px from the content top when logged in, target 190px; later declarations
+  spec added the number strip and sync line) → bead `cng-7ft6.11`. Flows walked with screenshots in
+  `.tmp/ui-refresh/4.3/` (guest, logged in, 390px drawer, dark). Logged-in edit of a declaration not
+  done on purpose (no change to test data; declaration editing has its own acceptance).
+- 4.4 Report to Lan in the session; Lan asked for commit and push on 2026-12-16 (changes L11).
+- Beads: `cng-7ft6.6` (umbrella phases 1–4) and epic `cng-7ft6` closed; left `cng-7ft6.8` (e-mail/Zalo,
+  Lan postponed) and `cng-7ft6.11`.
+
 ### 0.1 Hide the notification bell when it cannot work — 2026-11-27
 - Bead: cng-7ft6.1
 - Inventory: GitNexus offline, static inventory. Callers: src/App.tsx line 402 only; tests notificationCenter/skipLink unaffected.

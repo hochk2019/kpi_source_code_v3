@@ -731,19 +731,19 @@ Same recipe for each task, Difficulty MEDIUM, one screen per commit:
 
 ## Phase 4. Finish and accept
 
-- [ ] **4.1 Whole-app review.** Run the UI skill's review protocol over `src/components`; fix or
+- [x] **4.1 Whole-app review.** Run the UI skill's review protocol over `src/components`; fix or
   open beads. Gates over all of `src/`: `git grep -n -E "transition-all|transition:\s*all" -- src`
   prints nothing; raw palette classes remain only in files listed in one follow-up bead with
   the file list; no "Hỗ trợ", "Dashboard", "Operator", "Top " in user-facing strings.
 
-- [ ] **4.2 Proof.** Run now and paste the last lines of each into the ledger:
+- [x] **4.2 Proof.** Run now and paste the last lines of each into the ledger:
   `pnpm test:safe:all`; `pnpm lint`; `pnpm run typecheck:frontend`;
   `pnpm run typecheck:server-v4`; `pnpm run build:safe`; restart API and UI;
   `node .cutover/measure-shell.mjs --phase 1 --tabs reports,import,mst-hq,teams,rules,adjustments`;
   `node .cutover/accept-public-viewer-api.mjs`. Compare the total size of `dist/assets/*.js` with
   the Phase 0 baseline (R10.4).
 
-- [ ] **4.3 Acceptance against the requirements.** Write
+- [x] **4.3 Acceptance against the requirements.** Write
   `.kiro/specs/ui-refresh-2026/acceptance.md`: one row per requirement id R1.1 to R11.4 and per
   decision L1 to L11 with columns `Requirement | Evidence (command output line or screenshot path) | Đạt / Chưa đạt`.
   Evidence must come from this task's fresh runs or from screenshots you open now. Walk these
@@ -762,7 +762,7 @@ Same recipe for each task, Difficulty MEDIUM, one screen per commit:
   passed, `pnpm bd:check`, commit. Open follow-up beads for the ideas in `design.md` 4.7 "not in
   scope".
 
-- [ ] **4.4 Final report to Lan** (Vietnamese, plain words): what changed for users, page by
+- [x] **4.4 Final report to Lan** (Vietnamese, plain words): what changed for users, page by
   page; how to try it (address `http://127.0.0.1:4180`, steps); the acceptance table summary
   (how many Đạt, which Chưa đạt and why); list of local commits (`git log --oneline` since
   `3 commits before task 0.1`); what is left as beads; decisions made on Lan's behalf; reminder

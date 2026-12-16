@@ -122,7 +122,10 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
   // spec unknown-type-codes: cảnh báo mã chưa thuộc nhóm không còn suy ra từ dữ liệu client —
   // khối riêng đầu trang nạp từ máy chủ (UnknownTypeCodesPanel). Lỗi 403 (tài khoản chỉ đọc)
   // bị nuốt thành danh sách rỗng nên khối tự ẩn với người không có quyền.
-  const unknownTypeCodes = useUnknownTypeCodes({ enabled: true });
+  // ui-refresh 4.3 (R1.4, R9.2): endpoint chi cho quyen sua quy tac hoac quan ly tai khoan —
+  // khach va tai khoan chi doc khong goi (truoc day an 401/403 roi nuot).
+  const canSeeUnknownTypeCodes = Boolean(currentUser?.permissions?.rulesEdit || currentUser?.permissions?.accountManage);
+  const unknownTypeCodes = useUnknownTypeCodes({ enabled: canSeeUnknownTypeCodes });
   const warnings = useMemo(() => findRuleWarnings(rule, systemAgencyKeys), [rule, systemAgencyKeys]);
 
   const tabs = [
