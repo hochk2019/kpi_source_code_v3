@@ -69,6 +69,8 @@ export type ImportPayload = {
   strictDeclarationNumber?: boolean;
   /** R2.4: checkbox "Tự gán nhân viên theo bảng gán MST" của wizard Excel; `false` tắt gán, mặc định (và ECUS) luôn gán. */
   autoAssignStaff?: boolean;
+  /** Chỉ đồng bộ ECUS: đọc `preferMonthFirst` từ cấu hình ECUS; nhập file luôn hiểu ngày theo dd/mm. */
+  useEcusPreferMonthFirst?: boolean;
 };
 
 export type DeclarationsImportPreviewRow = Record<string, unknown> & {
@@ -245,6 +247,7 @@ export class DeclarationsImportService {
       ...payload,
       rawRows: source.rawRows,
       rangeInput: source.range,
+      useEcusPreferMonthFirst: true,
     });
 
     return toImportPreviewPayload(plan, {
@@ -278,6 +281,7 @@ export class DeclarationsImportService {
       ...payload,
       rawRows: source.rawRows,
       rangeInput: source.range,
+      useEcusPreferMonthFirst: true,
     });
     const runAt = new Date().toISOString();
     const commitActor = actor.username || 'ecus-bridge-service';

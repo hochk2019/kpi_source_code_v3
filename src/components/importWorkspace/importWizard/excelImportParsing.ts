@@ -5,7 +5,7 @@ import {
   MAX_IMPORT_ROWS,
 } from '@/components/dataImporter/dataImporterConfig';
 import { ensureLicenseFields } from '@/components/dataImporter/dataImporterLicenseUtils';
-import { detectDateOrder, mapRow, pickRawDeclarationNumber } from '@/lib/importer.js';
+import { detectDateOrder, mapRow, pickRawDate, pickRawDeclarationNumber } from '@/lib/importer.js';
 import { loadRules } from '@/lib/rules.js';
 import { getTeamRoster, mapHQAgenciesByMST, mapMemberNamesToTeams } from '@/lib/store.js';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
@@ -130,7 +130,11 @@ export function mapSheetRows(
         preferMonthFirst,
         memberMap,
         agencyMap,
-      }) ?? { so_tk_full: pickRawDeclarationNumber(raw), date: '' },
+      }) ?? {
+        so_tk_full: pickRawDeclarationNumber(raw),
+        date: '',
+        raw_date: pickRawDate(raw),
+      },
     );
     return { ...mapped, source_row_number: index + 2 } as MappedImportRow;
   });

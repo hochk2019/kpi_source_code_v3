@@ -50,37 +50,35 @@ const NAME_MAP = {
 
   so_tk: [
 
-    "Sá»‘ TK",
+    "Số TK",
 
-    "Sá»‘ tá» khai",
+    "Số tờ khai",
 
     "So TK",
 
     "So to khai",
 
-    "Sá»‘ tá» khai TM",
+    "Số tờ khai TM",
 
-    "Sá»‘ tá» khai TM ",
+    "Số tờ khai TM ",
 
-    "Sá»‘ tá» khai xuáº¥t nháº­p kháº©u",
+    "Số tờ khai xuất nhập khẩu",
 
-  ],nhanh: ["NhÃ¡nh", "Nhanh", "branch"],
+  ],nhanh: ["Nhánh", "Nhanh", "branch"],
 
   date: ["date", "ngày", "Ngay", "Ngày", "Ngày đăng ký", "Ngay dang ky", "Ngay DK", "Ngày ĐK", "Ngay ĐK"],
 
-  ma_hq: ["MÃ£ HQ", "Ma HQ", "MÃ£ hq", "ma_hq"],
+  ma_hq: ["Mã HQ", "Ma HQ", "Mã hq", "ma_hq"],
 
   loai_hinh: [
 
-    "Loáº¡i hÃ¬nh",
+    "Loại hình",
 
     "Loai hinh",
 
-    "Loáº¡i hÃ¬nh",
-
     "loai_hinh",
 
-    "MÃ£ loáº¡i hÃ¬nh",
+    "Mã loại hình",
 
     "Ma loai hinh",
 
@@ -90,29 +88,29 @@ const NAME_MAP = {
 
   ],
 
-  so_hoa_don: ["Sá»‘ hÃ³a Ä‘Æ¡n TM", "So hoa don TM", "Sá»‘ hoÃ¡ Ä‘Æ¡n TM"],
+  so_hoa_don: ["Số hóa đơn TM", "So hoa don TM", "Số hoá đơn TM"],
 
-  van_don: ["Váº­n Ä‘Æ¡n", "Van don", "Váº­n Ä‘Æ¡n "],
+  van_don: ["Vận đơn", "Van don", "Vận đơn "],
 
-  phuong_thuc_vc: ["PhÆ°Æ¡ng thá»©c váº­n chuyá»ƒn", "Phuong thuc van chuyen"],
+  phuong_thuc_vc: ["Phương thức vận chuyển", "Phuong thuc van chuyen"],
 
-  so_luong_kien: ["Sá»‘ lÆ°á»£ng kiá»‡n", "So luong kien"],
+  so_luong_kien: ["Số lượng kiện", "So luong kien"],
 
-  gross: ["Tá»•ng trá»ng lÆ°á»£ng hÃ ng (Gross)", "Tong trong luong hang (Gross)"],
+  gross: ["Tổng trọng lượng hàng (Gross)", "Tong trong luong hang (Gross)"],
 
-  so_luong: ["Sá»‘ lÆ°á»£ng", "So luong"],
+  so_luong: ["Số lượng", "So luong"],
 
-  phan_luong: ["PhÃ¢n luá»“ng", "Phan luong"],
+  phan_luong: ["Phân luồng", "Phan luong"],
 
   muc_hang: [
 
-    "Má»¥c hÃ ng",
+    "Mục hàng",
 
     "Muc hang",
 
     "num_items",
 
-    "Sá»‘ má»¥c hÃ ng",
+    "Số mục hàng",
 
     "So muc hang",
 
@@ -122,11 +120,11 @@ const NAME_MAP = {
 
   ],
 
-  mst: ["MST", "mst", "MÃ£ sá»‘ thuáº¿", "Ma so thue"],
+  mst: ["MST", "mst", "Mã số thuế", "Ma so thue"],
 
-  cong_ty: ["CÃ´ng ty", "Cong ty", "customer", "TÃªn doanh nghiá»‡p", "Ten doanh nghiep"],
+  cong_ty: ["Công ty", "Cong ty", "customer", "Tên doanh nghiệp", "Ten doanh nghiep"],
 
-  agency: ["Äáº¡i lÃ½", "Äáº¡i lÃ½ HQ", "Dai ly", "Dai ly HQ", "Agency"],
+  agency: ["Đại lý", "Đại lý HQ", "Dai ly", "Dai ly HQ", "Agency"],
 
   nhan_vien: ["nhan_vien", "Nhân viên", "Nhan vien", "staff"],
 
@@ -134,15 +132,15 @@ const NAME_MAP = {
 
   co_line_count: [
 
-    "DÃ²ng hÃ ng Ã¡p C/O",
+    "Dòng hàng áp C/O",
 
     "Dong hang ap C/O",
 
-    "DÃ²ng hÃ ng Ã¡p CO",
+    "Dòng hàng áp CO",
 
     "Dong hang ap CO",
 
-    "DÃ²ng C/O",
+    "Dòng C/O",
 
     "Dong CO",
 
@@ -164,11 +162,11 @@ const NAME_MAP = {
 
     "COCount",
 
-    "Sá»‘ dÃ²ng C/O",
+    "Số dòng C/O",
 
     "So dong C/O",
 
-    "Sá»‘ dÃ²ng Ã¡p C/O",
+    "Số dòng áp C/O",
 
     "So dong ap C/O",
 
@@ -279,6 +277,16 @@ export function detectDateOrder(rows) {
 export function pickRawDeclarationNumber(row) {
 
   return normalizeStr(pick(row, NAME_MAP.so_tk));
+
+}
+
+
+
+/** Ngày gốc của dòng theo cùng cách `mapRow` tìm cột ngày; dùng khi `mapRow` trả null (cng-q2t). */
+
+export function pickRawDate(row) {
+
+  return normalizeStr(pick(row, NAME_MAP.date));
 
 }
 

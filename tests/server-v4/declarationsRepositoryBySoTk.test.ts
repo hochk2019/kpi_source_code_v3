@@ -67,4 +67,19 @@ describe('DeclarationsRepository.readDeclarationByIdentifier', () => {
     const row = await repository.readDeclarationByIdentifier('10599999999');
     expect(row?.key).toBe('10599999999_');
   });
+
+  it('matches each branch key when three rows share one number (N3, N2, N1 list order)', async () => {
+    const readDeclarationRows = vi.fn(async () => [
+      { so_tk: '99900000001', nhanh: 'N3', date: '2026-07-05' },
+      { so_tk: '99900000001', nhanh: 'N2', date: '2026-07-05' },
+      { so_tk: '99900000001', nhanh: 'N1', date: '2026-07-05' },
+    ]);
+    const reader = { readDeclarationRows } as unknown as DeclarationAsyncReader;
+    const repository = new DeclarationsRepository(reader);
+
+    expect((await repository.readDeclarationByIdentifier('99900000001_N1'))?.nhanh).toBe('N1');
+    expect((await repository.readDeclarationByIdentifier('99900000001_N2'))?.nhanh).toBe('N2');
+    const bare = await repository.readDeclarationByIdentifier('99900000001');
+    expect(bare?.so_tk).toBe('99900000001');
+  });
 });

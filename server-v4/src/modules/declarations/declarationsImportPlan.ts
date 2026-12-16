@@ -15,6 +15,8 @@ import { findBranchAliasCandidate, rebindToCandidate, soTksFromKeys } from './de
 import {
   checkImportDeclarationNumber,
   describeDateSerialConversion,
+  describeDeclarationPrefixWarning,
+  formatInvalidDateMessage,
   formatInvalidSoTkMessage,
   formatSoTkNormalizedMessage,
   toImportIsoDate,
@@ -41,7 +43,9 @@ export type ImportPlanIssueCode =
   | 'invalid_row'
   | 'invalid_so_tk'
   | 'so_tk_normalized'
-  | 'date_serial_converted';
+  | 'date_serial_converted'
+  | 'duplicate_in_file'
+  | 'declaration_prefix';
 
 /** `error`: dòng bị bỏ (đếm vào `invalid`); `warning`: dòng vẫn nhập (đếm vào `warnings`). */
 export type ImportPlanIssueSeverity = 'error' | 'warning';
@@ -121,6 +125,8 @@ const ISSUE_MESSAGES: Record<ImportPlanIssueCode, string> = {
   invalid_so_tk: 'Số tờ khai không hợp lệ (cần 11 hoặc 12 chữ số).',
   so_tk_normalized: 'Số tờ khai đã được chuẩn hóa.',
   date_serial_converted: 'Ô ngày dạng số đã được hiểu là ngày Excel.',
+  duplicate_in_file: '',
+  declaration_prefix: '',
 };
 
 type ImportMapOptions = { preferMonthFirst?: boolean; strictDeclarationNumber?: boolean };
@@ -177,7 +183,8 @@ export async function buildDeclarationImportPlan(
   payload: ImportPayload,
 ): Promise<ImportPlan> {
   const syncConfig = await deps.store.readEcusSyncConfig().catch(() => null);
-  const preferMonthFirst = syncConfig?.preferMonthFirst === true;
+  const preferMonthFirst =
+    payload.useEcusPreferMonthFirst === true && syncConfig?.preferMonthFirst === true;
   const rawRows = Array.isArray(payload.rawRows) ? payload.rawRows : [];
   const range = normalizeRangeInput(payload.rangeInput);
   const includeSet = new Set(normalizeTaxCodeList(payload.includeTaxCodes));
@@ -219,13 +226,19 @@ export async function buildDeclarationImportPlan(
   const superseded = supersededInBatch(
     mappedRows as Array<{ key: string; so_tk_full?: unknown; so_tk?: unknown }>,
   );
+  const firstRowNumberByKey = new Map<string, number>();
 
   for (const [index, rawRow] of rawRows.entries()) {
     let mapped = mappedRows[index];
     if (!mapped) {
       invalid += 1;
       const code = describeInvalidImportRow(rawRow, mapOptions);
-      const message = code === 'invalid_so_tk' ? formatInvalidSoTkMessage(readRawSoTk(rawRow)) : ISSUE_MESSAGES[code];
+      const message =
+        code === 'invalid_so_tk'
+          ? formatInvalidSoTkMessage(readRawSoTk(rawRow))
+          : code === 'invalid_date'
+            ? formatInvalidDateMessage(String(readRawDate(rawRow) ?? '').trim())
+            : ISSUE_MESSAGES[code];
       issues.push({ rowNumber: resolveRowNumber(rawRow, index), code, severity: 'error', message });
       continue;
     }
@@ -233,10 +246,26 @@ export async function buildDeclarationImportPlan(
       filteredByTaxCode += 1;
       continue;
     }
+
     if (mapOptions.strictDeclarationNumber) {
       // Nguồn Excel: cảnh báo không bỏ dòng; `warnings` đếm số dòng, không đếm số cảnh báo.
       const rowNumber = resolveRowNumber(rawRow, index);
       const rowWarnings: ImportPlanIssue[] = [];
+      // cng-310: hai dòng cùng tờ khai trong một file — dòng sau thắng, báo để người nhập biết.
+      // Chỉ nguồn file: ECUS có thể trả nhiều dòng cùng một tờ khai một cách hợp lệ.
+      const declarationKey = String(mapped.key ?? '');
+      const firstRow = declarationKey ? firstRowNumberByKey.get(declarationKey) : undefined;
+      if (firstRow !== undefined && firstRow !== rowNumber) {
+        const soTkLabel = String(mapped.so_tk_full ?? mapped.so_tk ?? '').trim();
+        rowWarnings.push({
+          rowNumber,
+          code: 'duplicate_in_file',
+          severity: 'warning',
+          message: `Dòng ${rowNumber} trùng tờ khai ${soTkLabel} với dòng ${firstRow} trong cùng file; dùng dòng ${rowNumber}.`,
+        });
+      } else if (declarationKey && firstRow === undefined) {
+        firstRowNumberByKey.set(declarationKey, rowNumber);
+      }
       const rawSoTk = readRawSoTk(rawRow);
       const fullSoTk = String(mapped.so_tk_full ?? '');
       if (rawSoTk && rawSoTk !== fullSoTk) {
@@ -246,6 +275,10 @@ export async function buildDeclarationImportPlan(
       const dateMessage = describeDateSerialConversion(readRawDate(rawRow), String(mapped.date ?? ''));
       if (dateMessage) {
         rowWarnings.push({ rowNumber, code: 'date_serial_converted', severity: 'warning', message: dateMessage });
+      }
+      const prefixMessage = describeDeclarationPrefixWarning(mapped.so_tk ?? mapped.so_tk_full);
+      if (prefixMessage) {
+        rowWarnings.push({ rowNumber, code: 'declaration_prefix', severity: 'warning', message: prefixMessage });
       }
       if (rowWarnings.length > 0) {
         warnings += 1;

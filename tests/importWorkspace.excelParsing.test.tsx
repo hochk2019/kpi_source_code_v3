@@ -104,9 +104,9 @@ describe('mapSheetRows', () => {
       ],
       { autoAssignStaff: false },
     );
-    expect(mapped.map((r) => [r.so_tk_full, r.date, r.source_row_number])).toEqual([
-      ['905010000060', '', 2],
-      ['9050 2222 2221', '', 3],
+    expect(mapped.map((r) => [r.so_tk_full, r.date, r.raw_date, r.source_row_number])).toEqual([
+      ['905010000060', '', '73051', 2],
+      ['9050 2222 2221', '', 'không rõ', 3],
     ]);
     expect(toFileImportPayloadRow(mapped[0])).toMatchObject({ so_tk: '905010000060', date: '', source_row_number: 2 });
   });

@@ -1,4 +1,6 @@
 import { beforeEach, describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import { mapRow, detectDateOrder } from '@/lib/importer.js';
 
@@ -526,6 +528,32 @@ describe('mapRow', () => {
 
     expect(mapped.raw_date).toBe(String(cell));
 
+  });
+
+  it('đọc đúng các trường từ tiêu đề tiếng Việt có dấu (cng-fle)', () => {
+    const raw = {
+      'Số tờ khai': '105998877660',
+      'Nhánh': '02',
+      'Ngày': '12/09/2024',
+      'Mã HQ': '03CC',
+      'Loại hình': 'A11',
+      'Số hóa đơn TM': 'INV-2024-001',
+      'Vận đơn': 'BL-2024-999',
+    };
+
+    const mapped = mapRow(raw, { autoAssignStaff: false });
+
+    expect(mapped.so_tk).toBe('10599887766');
+    expect(mapped.nhanh).toBe('02');
+    expect(mapped.ma_hq).toBe('03CC');
+    expect(mapped.loai_hinh).toBe('A11');
+    expect(mapped.so_hoa_don).toBe('INV-2024-001');
+    expect(mapped.van_don).toBe('BL-2024-999');
+  });
+
+  it('không còn chuỗi tiếng Việt lỗi mã hóa trong importer.js (cng-fle)', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/lib/importer.js'), 'utf8');
+    expect(src).not.toMatch(/Ã|á»|áº|Ä‘/);
   });
 
 });

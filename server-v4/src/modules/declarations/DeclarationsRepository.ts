@@ -154,7 +154,11 @@ export class DeclarationsRepository {
     }
 
     const rows = await this.listDeclarations();
-    return rows.find((row) => matchesDeclarationIdentifier(row, normalizedIdentifier)) ?? null;
+    const exact = rows.find((row) => matchesDeclarationIdentifierExact(row, normalizedIdentifier));
+    if (exact) {
+      return exact;
+    }
+    return rows.find((row) => matchesDeclarationIdentifierSoTkFallback(row, normalizedIdentifier)) ?? null;
   }
 
   coerceDeclarationRecord(input: unknown): DeclarationRecord | null {
@@ -201,7 +205,7 @@ export function sanitizeDeclaration(input: unknown, index: number): DeclarationR
   return declaration;
 }
 
-function matchesDeclarationIdentifier(row: DeclarationRecord, identifier: string): boolean {
+function matchesDeclarationIdentifierExact(row: DeclarationRecord, identifier: string): boolean {
   if (row.id === identifier || row.key === identifier) {
     return true;
   }
@@ -211,7 +215,11 @@ function matchesDeclarationIdentifier(row: DeclarationRecord, identifier: string
     return true;
   }
 
-  return row.so_tk === normalizeDeclarationNumber(identifier) || row.so_tk_full === identifier;
+  return row.so_tk_full === identifier;
+}
+
+function matchesDeclarationIdentifierSoTkFallback(row: DeclarationRecord, identifier: string): boolean {
+  return row.so_tk === normalizeDeclarationNumber(identifier);
 }
 
 function pickRawValue(source: Record<string, unknown>, keys: string[]): string {

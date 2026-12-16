@@ -79,7 +79,7 @@ describe('buildDeclarationImportPlan counters and issues', () => {
       rawRows: [goodRow('10512345678', { date: 'not-a-date' }), 'oops'],
     });
     expect(plan.issues.map((issue) => issue.code)).toEqual(['invalid_date', 'invalid_row']);
-    expect(plan.issues[0].message).toBe('Ngày tờ khai trống hoặc sai định dạng (dd/mm/yyyy).');
+    expect(plan.issues[0].message).toBe('Ngày tờ khai sai định dạng (dd/mm/yyyy): "not-a-date".');
     expect(plan.issues[1].message).toBe('Dòng không đọc được.');
     expect(describeInvalidImportRow(null)).toBe('invalid_row');
   });
@@ -296,7 +296,7 @@ describe('buildDeclarationImportPlan conservation property', () => {
           );
           expect(toInsert).toBe(plan.imported);
           expect(toUpdate).toBe(plan.updated);
-          expect(plan.issues.length).toBe(plan.invalid);
+          expect(plan.issues.filter((issue) => issue.severity === 'error').length).toBe(plan.invalid);
           expect(plan.skipped).toBe(plan.invalid + plan.filteredByTaxCode + plan.unchanged);
         },
       ),
@@ -624,5 +624,112 @@ describe('buildDeclarationImportPlan — canonicalStaff theo timeline (design 5.
       nhan_vien: 'Người lạ',
       team: 'Tổ X',
     });
+  });
+});
+
+describe('buildDeclarationImportPlan — file import ignores ECUS preferMonthFirst (cng-uiz)', () => {
+  it('parses 05/07/2026 as 5 July when ECUS prefers month-first but payload is file import', async () => {
+    const deps: DeclarationImportPlanDeps = {
+      store: {
+        readEcusSyncConfig: async () => ({ preferMonthFirst: true }),
+      } as unknown as DeclarationImportPlanDeps['store'],
+      repository: makeDeps().repository,
+    };
+    const plan = await buildDeclarationImportPlan(deps, {
+      rawRows: [goodRow('105123456780', { date: '05/07/2026' })],
+      strictDeclarationNumber: true,
+    });
+    expect(plan.previewRows[0].date).toBe('2026-07-05');
+  });
+});
+
+describe('buildDeclarationImportPlan invalid_date messages (cng-q2t)', () => {
+  it('includes raw_date in invalid_date when provided', async () => {
+    const plan = await buildDeclarationImportPlan(makeDeps(), {
+      rawRows: [goodRow('105123456780', { date: '', raw_date: '31/02/2026' })],
+      strictDeclarationNumber: true,
+    });
+    expect(plan.issues[0]).toMatchObject({
+      code: 'invalid_date',
+      message: 'Ngày tờ khai sai định dạng (dd/mm/yyyy): "31/02/2026".',
+    });
+  });
+
+  it('keeps generic message when date cell is empty', async () => {
+    const plan = await buildDeclarationImportPlan(makeDeps(), {
+      rawRows: [{ so_tk: '105123456780', nhanh: '1', date: '' }],
+      strictDeclarationNumber: true,
+    });
+    expect(plan.issues[0].message).toBe('Ngày tờ khai trống hoặc sai định dạng (dd/mm/yyyy).');
+  });
+});
+
+describe('buildDeclarationImportPlan duplicate_in_file (cng-310)', () => {
+  it('warns when later row repeats the same declaration key in one file', async () => {
+    const base = goodRow('105123456780', { source_row_number: 1 });
+    const middle = goodRow('105999999990', { source_row_number: 2 });
+    const dup = goodRow('105123456780', { source_row_number: 3 });
+    const plan = await buildDeclarationImportPlan(makeDeps(), {
+      rawRows: [base, middle, dup],
+      strictDeclarationNumber: true,
+    });
+    const dupIssues = plan.issues.filter((issue) => issue.code === 'duplicate_in_file');
+    expect(dupIssues).toHaveLength(1);
+    expect(dupIssues[0].message).toBe(
+      'Dòng 3 trùng tờ khai 105123456780 với dòng 1 trong cùng file; dùng dòng 3.',
+    );
+    expect(plan.imported + plan.updated).toBeGreaterThan(0);
+  });
+});
+
+describe('buildDeclarationImportPlan declaration_prefix (cng-618)', () => {
+  const planFor = (soTk: string) =>
+    buildDeclarationImportPlan(makeDeps(), {
+      rawRows: [goodRow(soTk)],
+      strictDeclarationNumber: true,
+    });
+
+  it('does not warn for 10 and 30 prefixes', async () => {
+    for (const soTk of ['10123456789', '30123456789']) {
+      const plan = await planFor(soTk);
+      expect(plan.issues.some((issue) => issue.code === 'declaration_prefix')).toBe(false);
+    }
+  });
+
+  it('warns for other valid 11-digit prefixes', async () => {
+    const plan = await planFor('20123456789');
+    expect(plan.issues).toEqual([
+      expect.objectContaining({
+        code: 'declaration_prefix',
+        severity: 'warning',
+        message: 'Số tờ khai 20123456789 không bắt đầu bằng 10 (nhập) hoặc 30 (xuất) — kiểm tra lại.',
+      }),
+    ]);
+    expect(plan.imported).toBe(1);
+  });
+});
+
+describe('duplicate_in_file — chỉ nguồn file, đếm warnings theo dòng (nghiệm thu cng-310)', () => {
+  it('dòng vừa trùng vừa sai tiền tố chỉ tính 1 dòng cảnh báo', async () => {
+    const plan = await buildDeclarationImportPlan(makeDeps(), {
+      rawRows: [
+        goodRow('20123456789', { source_row_number: 1 }),
+        goodRow('20123456789', { source_row_number: 2 }),
+      ],
+      strictDeclarationNumber: true,
+    });
+    expect(plan.issues.map((issue) => `${issue.rowNumber}:${issue.code}`)).toEqual([
+      '1:declaration_prefix',
+      '2:duplicate_in_file',
+      '2:declaration_prefix',
+    ]);
+    expect(plan.warnings).toBe(2);
+  });
+
+  it('đồng bộ ECUS không cảnh báo trùng trong file', async () => {
+    const plan = await buildDeclarationImportPlan(makeDeps(), {
+      rawRows: [goodRow('105123456780'), goodRow('105123456780')],
+    });
+    expect(plan.issues.some((issue) => issue.code === 'duplicate_in_file')).toBe(false);
   });
 });

@@ -84,6 +84,26 @@ export function formatSoTkNormalizedMessage(raw: string, value: string): string 
   return `Số tờ khai "${clip(raw)}" đã được chuyển thành ${value}.`;
 }
 
+export function formatInvalidDateMessage(rawDate: string): string {
+  const trimmed = rawDate.trim();
+  if (trimmed) {
+    return `Ngày tờ khai sai định dạng (dd/mm/yyyy): "${clip(trimmed)}".`;
+  }
+  return 'Ngày tờ khai trống hoặc sai định dạng (dd/mm/yyyy).';
+}
+
+/** Cảnh báo số tờ khai 11–12 chữ số nhưng không bắt đầu 10/30; `null` khi không cần cảnh báo. */
+export function describeDeclarationPrefixWarning(soTk: unknown): string | null {
+  const digits = String(soTk ?? '').replace(/\D/g, '');
+  if (digits.length !== 11 && digits.length !== 12) {
+    return null;
+  }
+  if (digits.startsWith('10') || digits.startsWith('30')) {
+    return null;
+  }
+  return `Số tờ khai ${digits} không bắt đầu bằng 10 (nhập) hoặc 30 (xuất) — kiểm tra lại.`;
+}
+
 /**
  * Thông điệp cảnh báo `date_serial_converted` khi ngày gốc là số serial Excel đã được hiểu là `iso`
  * (ví dụ `Ô ngày dạng số 46208 đã được hiểu là 05/07/2026.`); `null` khi ngày gốc không phải serial đó.
