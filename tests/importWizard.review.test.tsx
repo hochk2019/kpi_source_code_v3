@@ -99,8 +99,85 @@ describe('ImportReviewStep', () => {
 
   it('cảnh báo rowsTruncated và limited', () => {
     render(<Harness preview={makePreview({ rowsTruncated: true, limited: true })} />);
-    expect(screen.getByText('Đang hiển thị 4/4 dòng đầu. Số liệu tổng tính trên toàn bộ dữ liệu.')).toBeTruthy();
+    expect(
+      screen.getByText('Đang hiển thị 4/4 dòng, chia đều theo trạng thái. Số liệu tổng tính trên toàn bộ dữ liệu.'),
+    ).toBeTruthy();
     expect(screen.getByText(/ECUS trả về kết quả bị giới hạn/)).toBeTruthy();
+  });
+
+  it('H1: lọc Không đổi đủ 56/56 dòng (chia đều) → hiện 56 dòng phân trang và không hiện dòng cắt bớt theo trạng thái', () => {
+    const unchangedRows = Array.from({ length: 56 }, (_, i) => makeRow(i + 1, 'unchanged'));
+    const preview = makePreview({
+      rows: [makeRow(999, 'insert'), ...unchangedRows],
+      rowsTruncated: true,
+      rowsByAction: { insert: 1, update: 0, unchanged: 56, locked: 0 },
+      summary: {
+        received: 2500,
+        toInsert: 2444,
+        toUpdate: 0,
+        unchanged: 56,
+        reviewLocked: 0,
+        invalid: 0,
+        filteredByTaxCode: 0,
+        unassigned: 0,
+        newTaxCodes: 0,
+      },
+    });
+    render(<Harness preview={preview} />);
+    fireEvent.click(screen.getByRole('radio', { name: /^Không đổi/ }));
+    expect(screen.getAllByRole('row')).toHaveLength(51);
+    expect(screen.getByText('Trang 1/2')).toBeTruthy();
+    expect(screen.queryByText(/dòng ở trạng thái này/)).toBeNull();
+  });
+
+  it('H2: lọc Thêm mới có 1.577/2.165 dòng → hiện dòng thông báo số lượng ở trạng thái này', () => {
+    const insertRows = Array.from({ length: 1577 }, (_, i) => makeRow(i + 1, 'insert'));
+    const preview = makePreview({
+      rows: insertRows,
+      rowsTruncated: true,
+      rowsByAction: { insert: 1577, update: 0, unchanged: 0, locked: 0 },
+      summary: {
+        received: 2165,
+        toInsert: 2165,
+        toUpdate: 0,
+        unchanged: 0,
+        reviewLocked: 0,
+        invalid: 0,
+        filteredByTaxCode: 0,
+        unassigned: 0,
+        newTaxCodes: 0,
+      },
+    });
+    render(<Harness preview={preview} />);
+    expect(screen.queryByText(/dòng ở trạng thái này/)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /^Thêm mới/ }));
+    const note = screen.getByText(
+      'Đang hiển thị 1.577/2.165 dòng ở trạng thái này. Số liệu tổng tính trên toàn bộ dữ liệu.',
+    );
+    expect(note.tagName).toBe('P');
+    expect(note.className).toContain('text-ds-text-secondary');
+  });
+
+  it('không cắt bớt (rowsTruncated false) nhưng số đếm lớn hơn số dòng (bản cũ bị thay thế trong cùng lô) → không hiện dòng thông báo', () => {
+    const preview = makePreview({
+      rows: Array.from({ length: 128 }, (_, i) => makeRow(i + 1, 'unchanged')),
+      rowsTruncated: false,
+      rowsByAction: { insert: 0, update: 0, unchanged: 128, locked: 0 },
+      summary: {
+        received: 130,
+        toInsert: 0,
+        toUpdate: 0,
+        unchanged: 130,
+        reviewLocked: 0,
+        invalid: 0,
+        filteredByTaxCode: 0,
+        unassigned: 0,
+        newTaxCodes: 0,
+      },
+    });
+    render(<Harness preview={preview} />);
+    fireEvent.click(screen.getByRole('radio', { name: /^Không đổi/ }));
+    expect(screen.queryByText(/dòng ở trạng thái này/)).toBeNull();
   });
 
   it('không có cảnh báo khi dữ liệu đầy đủ', () => {

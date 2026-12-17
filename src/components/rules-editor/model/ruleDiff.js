@@ -46,6 +46,23 @@ function pushIfChanged(out, path, label, beforeText, afterText) {
   }
 }
 
+const CHANNEL_FIELDS = [
+  ["enabled", "Phân luồng · Bật", formatEnabled],
+  ["xanh", "Phân luồng · Luồng xanh", formatNumber],
+  ["vang", "Phân luồng · Luồng vàng", formatNumber],
+  ["do", "Phân luồng · Luồng đỏ", formatNumber],
+];
+
+function readChannelConfig(rule) {
+  const raw = rule?.bonuses?.channel || {};
+  return {
+    enabled: raw.enabled ?? true,
+    xanh: raw.xanh ?? 0,
+    vang: raw.vang ?? 0,
+    do: raw.do ?? 0,
+  };
+}
+
 const GROUP_FIELDS = [
   ["codes", "Mã loại hình", formatCodes],
   ["base", "Điểm cơ bản", formatNumber],
@@ -118,6 +135,18 @@ export function diffRuleSets(before, after) {
   pushIfChanged(out, "bonuses.co.enabled", "Thưởng C/O · Bật", formatEnabled(coA.enabled), formatEnabled(coB.enabled));
   pushIfChanged(out, "bonuses.co.points", "Thưởng C/O · Mỗi tờ khai", formatNumber(coA.points), formatNumber(coB.points));
   pushIfChanged(out, "bonuses.co.perLine", "Thưởng C/O · Mỗi dòng", formatNumber(coA.perLine), formatNumber(coB.perLine));
+
+  const channelA = readChannelConfig(a);
+  const channelB = readChannelConfig(b);
+  for (const [field, label, format] of CHANNEL_FIELDS) {
+    pushIfChanged(
+      out,
+      `bonuses.channel.${field}`,
+      label,
+      format(channelA[field]),
+      format(channelB[field]),
+    );
+  }
 
   return out;
 }

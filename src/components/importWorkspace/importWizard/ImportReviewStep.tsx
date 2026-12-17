@@ -42,6 +42,10 @@ export function ImportReviewStep({
     unchanged: summary.unchanged,
     locked: summary.reviewLocked,
   };
+  const shownForFilter =
+    filter === 'all'
+      ? preview.rows.length
+      : (preview.rowsByAction?.[filter] ?? preview.rows.filter((row) => row.action === filter).length);
 
   return (
     <section className="space-y-4" aria-labelledby="import-review-heading">
@@ -76,6 +80,11 @@ export function ImportReviewStep({
           ))}
         </ToggleGroup>
       </div>
+      {filter !== 'all' && preview.rowsTruncated && counts[filter] > shownForFilter ? (
+        <p className="text-sm text-ds-text-secondary">
+          {formatCopy(review.filterTruncated, { shown: shownForFilter, count: counts[filter] })}
+        </p>
+      ) : null}
       <ImportPreviewTable key={filter} rows={preview.rows} filter={filter} />
       {!hasWork ? (
         <p id={NOTHING_ID} className="text-sm text-ds-text-secondary">

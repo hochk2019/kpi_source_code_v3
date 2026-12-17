@@ -173,6 +173,13 @@ export default function SlipDetailPanel({
           </span>
         </div>
         <p className="mt-1 text-sm text-ds-text-secondary">{computationText(slip, types)}</p>
+        {Number(slip.declarationPoints) > 0 ? (
+          <p className="mt-0.5 text-sm tabular-nums text-ds-text-secondary">
+            {fillCopy(copy.declarationPointsDeducted, {
+              points: formatPoints(-Number(slip.declarationPoints)),
+            })}
+          </p>
+        ) : null}
 
         {slip.status === "rejected" && slip.rejectReason ? (
           <p className="mt-3 rounded-md border border-ds-destructive-border bg-ds-destructive-surface px-3 py-2 text-sm text-ds-destructive-text">

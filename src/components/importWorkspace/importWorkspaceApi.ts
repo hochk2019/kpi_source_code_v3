@@ -1,11 +1,12 @@
 import { fetchWithAuth } from '@/auth/localAuth';
 import { toFileImportRow } from '@/components/dataImporter/dataImporterFileCommit';
-import { toImportApiError } from './importApiErrors';
+import { ImportApiError, toImportApiError } from './importApiErrors';
 import type {
+  CoCodeCatalog,
   CoCodeConfig,
-  CoDiscrepancyConfig,
-  CoDiscrepancyPayload,
   DeclarationAlertConfig,
+  EcusConnectionProfileView,
+  EcusProfilesList,
   EcusStatus,
   EcusSyncConfig,
   ImportCommitResult,
@@ -38,6 +39,7 @@ export interface EcusCommitBody {
   fetchedTotal?: number;
   reason?: string;
   async?: boolean;
+  restoreDeleted?: boolean;
 }
 
 export interface FilePreviewBody {
@@ -53,6 +55,7 @@ export interface FileCommitBody {
   reason?: string;
   previewHash: string;
   autoAssignStaff?: boolean;
+  restoreDeleted?: boolean;
 }
 
 export interface ImportJobsQuery {
@@ -76,9 +79,19 @@ export interface ImportWorkspaceApi {
   readEcusStatus(): Promise<EcusStatus>;
   readCoCodes(): Promise<CoCodeConfig>;
   saveCoCodes(config: Pick<CoCodeConfig, 'whitelist' | 'blacklist'>): Promise<CoCodeConfig>;
-  readCoDiscrepancy(): Promise<CoDiscrepancyPayload>;
-  saveCoDiscrepancyConfig(config: CoDiscrepancyConfig): Promise<CoDiscrepancyConfig>;
-  runCoDiscrepancy(range?: { from: string; to: string }): Promise<Record<string, unknown>>;
+  readCoCodeCatalog(options?: { months?: number; refresh?: boolean }): Promise<CoCodeCatalog>;
+  listEcusProfiles(): Promise<EcusProfilesList>;
+  createEcusProfile(body: {
+    name: string;
+    connection: EcusSyncConfig['connection'];
+  }): Promise<{ profile: EcusConnectionProfileView; profiles: EcusConnectionProfileView[]; activeProfileId: string }>;
+  updateEcusProfile(
+    id: string,
+    body: { name?: string; connection?: EcusSyncConfig['connection']; preservePassword?: boolean },
+  ): Promise<{ profile: EcusConnectionProfileView; profiles: EcusConnectionProfileView[]; activeProfileId: string }>;
+  deleteEcusProfile(id: string): Promise<EcusProfilesList>;
+  activateEcusProfile(id: string): Promise<EcusProfilesList>;
+  testEcusProfile(id: string): Promise<{ database: Record<string, unknown> }>;
   readAlertConfig(): Promise<DeclarationAlertConfig>;
   saveAlertConfig(config: DeclarationAlertConfig): Promise<{ config: DeclarationAlertConfig }>;
 }
@@ -99,7 +112,7 @@ type AnyRecord = Record<string, any>;
 
 export function createImportWorkspaceApi(fetchFn: FetchFn = fetchWithAuth as FetchFn): ImportWorkspaceApi {
   async function request<T = AnyRecord>(
-    method: 'GET' | 'POST' | 'PUT',
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     path: string,
     body?: unknown,
     signal?: AbortSignal,
@@ -179,15 +192,80 @@ export function createImportWorkspaceApi(fetchFn: FetchFn = fetchWithAuth as Fet
     async saveCoCodes(config) {
       return (await put('/co-codes', { config })).config;
     },
-    async readCoDiscrepancy() {
-      const data = await get('/co-discrepancy');
-      return { config: data.config, state: data.state };
+    async readCoCodeCatalog(options = {}) {
+      const params = new URLSearchParams();
+      params.set('months', String(options.months ?? 12));
+      if (options.refresh) params.set('refresh', '1');
+      let response: Response;
+      try {
+        response = await fetchFn(`${BASE}/co-codes/catalog?${params.toString()}`, {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          cache: 'no-store',
+        });
+      } catch (cause) {
+        if (isAbort(cause)) throw cause;
+        throw await toImportApiError(null, cause);
+      }
+      if (!response.ok) {
+        let parsed: { error?: { code?: unknown; message?: unknown; details?: unknown } } | null = null;
+        if (typeof response.clone === 'function') {
+          try {
+            parsed = (await response.clone().json()) as typeof parsed;
+          } catch {
+            parsed = null;
+          }
+        }
+        const err =
+          parsed && typeof parsed === 'object' && parsed.error && typeof parsed.error === 'object'
+            ? parsed.error
+            : undefined;
+        if (err?.code === 'ecus_unavailable' && typeof err.message === 'string' && err.message.trim()) {
+          throw new ImportApiError(response.status, 'ecus_unavailable', err.message.trim(), err.details);
+        }
+        throw await toImportApiError(response);
+      }
+      const data = (await response.json()) as { catalog: CoCodeCatalog };
+      return data.catalog;
     },
-    async saveCoDiscrepancyConfig(config) {
-      return (await put('/co-discrepancy/config', { config })).config;
+    async listEcusProfiles() {
+      const data = await get('/ecus-profiles');
+      return { profiles: data.profiles ?? [], activeProfileId: data.activeProfileId ?? '' };
     },
-    async runCoDiscrepancy(range) {
-      return (await post('/co-discrepancy/run', range ? { range } : {})).result;
+    async createEcusProfile(body) {
+      const connection = { ...body.connection };
+      if (connection.password === '') delete connection.password;
+      const data = await post('/ecus-profiles', { name: body.name, connection });
+      return {
+        profile: data.profile,
+        profiles: data.profiles ?? [],
+        activeProfileId: data.activeProfileId ?? '',
+      };
+    },
+    async updateEcusProfile(id, body) {
+      const payload: typeof body = { ...body };
+      if (payload.connection) {
+        payload.connection = { ...payload.connection };
+        if (payload.connection.password === '') delete payload.connection.password;
+      }
+      const data = await put(`/ecus-profiles/${encodeURIComponent(id)}`, payload);
+      return {
+        profile: data.profile,
+        profiles: data.profiles ?? [],
+        activeProfileId: data.activeProfileId ?? '',
+      };
+    },
+    async deleteEcusProfile(id) {
+      const data = await request<EcusProfilesList>('DELETE', `/ecus-profiles/${encodeURIComponent(id)}`);
+      return { profiles: data.profiles ?? [], activeProfileId: data.activeProfileId ?? '' };
+    },
+    async activateEcusProfile(id) {
+      const data = await post(`/ecus-profiles/${encodeURIComponent(id)}/activate`, {});
+      return { profiles: data.profiles ?? [], activeProfileId: data.activeProfileId ?? '' };
+    },
+    async testEcusProfile(id) {
+      return { database: (await post(`/ecus-profiles/${encodeURIComponent(id)}/test`, {})).database ?? {} };
     },
     async readAlertConfig() {
       return (await get('/alerts/config')).config;

@@ -3,6 +3,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button.tsx";
 import { COLUMNS, BADGES, EMPTY, FOOTER, fillCopy } from "./declarationsCopy.js";
+import DeclChannelBadge from "./DeclChannelBadge.jsx";
 import DeclNumber from "./DeclNumber.jsx";
 import OperatorStateBadge from "./operator/OperatorStateBadge.jsx";
 
@@ -48,6 +49,7 @@ const COLUMNS_DEF = [
   { key: "number", label: COLUMNS.number, sort: "soTk", width: "", colWidth: "w-28" },
   { key: "company", label: COLUMNS.company, sort: "company", width: "md" },
   { key: "type", label: COLUMNS.type, sort: null, width: "md", colWidth: "w-16" },
+  { key: "channel", label: COLUMNS.channel, sort: null, width: "md", colWidth: "w-20" },
   { key: "items", label: COLUMNS.items, sort: "items", width: "lg", num: true, colWidth: "w-20" },
   { key: "license", label: COLUMNS.license, sort: null, width: "lg", num: true, colWidth: "w-20" },
   { key: "co", label: COLUMNS.co, sort: null, width: "lg", num: true, colWidth: "w-12" },
@@ -110,7 +112,7 @@ function SkeletonRows({ canSelect }) {
     <>
       {Array.from({ length: 10 }, (_, index) => (
         <tr key={`skeleton-${index}`} data-testid="decl-skeleton-row" className="h-10 border-b border-ds-border-subtle">
-          <td colSpan={canSelect ? 12 : 11} className="px-2 py-2">
+          <td colSpan={COLUMNS_DEF.length + (canSelect ? 1 : 0)} className="px-2 py-2">
             <div className="h-5 animate-pulse rounded bg-ds-surface-muted" />
           </td>
         </tr>
@@ -190,6 +192,9 @@ function DeclRow({ row, canSelect, selected, onToggleRow, onOpenDecl }) {
         <span className="block text-xs tabular-nums text-ds-text-muted">{row.mst}</span>
       </td>
       <td className={cn("px-2 py-1.5 whitespace-nowrap", hideCell("md"))}>{row.typeCode || "—"}</td>
+      <td className={cn("px-2 py-1.5 whitespace-nowrap", hideCell("md"))}>
+        <DeclChannelBadge channel={row.channel ?? row.customs_channel} />
+      </td>
       <td className={cn("px-2 py-1.5 text-right tabular-nums", hideCell("lg"))}>{fmtInt(row.itemCount)}</td>
       <td className={cn("px-2 py-1.5 text-right tabular-nums", hideCell("lg"))}>
         {row.licenseCount > 0 ? fmtInt(row.licenseCount) : "—"}

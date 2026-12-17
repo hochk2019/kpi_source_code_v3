@@ -104,6 +104,43 @@ describe("DeclTable — khung và ô", () => {
     render(<DeclTable {...baseProps()} rows={[makeView({ points: 12.5 })]} />);
     expect(screen.getByText("12,5")).toBeTruthy();
   });
+
+  it("K1: cột Luồng sau Loại hình hiện chấm màu token + chữ Xanh/Vàng/Đỏ, rỗng hiện gạch", () => {
+    const rows = [
+      makeView({ key: "x", customs_channel: "xanh" }),
+      makeView({ key: "v", customs_channel: "vang" }),
+      makeView({ key: "d", customs_channel: "do" }),
+      makeView({ key: "e", customs_channel: "" }),
+    ];
+    const { container } = render(<DeclTable {...baseProps()} rows={rows} />);
+    const headers = screen.getAllByRole("columnheader").map((th) => th.textContent.trim());
+    const typeIdx = headers.indexOf("Loại hình");
+    expect(typeIdx).toBeGreaterThan(-1);
+    expect(headers[typeIdx + 1]).toBe("Luồng");
+
+    const channelHeader = screen.getByRole("columnheader", { name: "Luồng" });
+    expect(channelHeader.className).toContain("hidden");
+    expect(channelHeader.className).toContain("md:table-cell");
+
+    const cols = [...container.querySelectorAll("colgroup col")];
+    const channelCol = cols[typeIdx + 1];
+    expect(channelCol.className).toContain("w-20");
+    expect(channelCol.className).toContain("hidden");
+    expect(channelCol.className).toContain("md:table-column");
+
+    const vangLabel = screen.getByText("Vàng");
+    expect(vangLabel.parentElement.className).toContain("text-ds-text-primary");
+    const vangDot = vangLabel.previousElementSibling;
+    expect(vangDot.className).toContain("size-2");
+    expect(vangDot.className).toContain("bg-ds-warning");
+
+    expect(screen.getByText("Xanh").previousElementSibling.className).toContain("bg-ds-success");
+    expect(screen.getByText("Đỏ").previousElementSibling.className).toContain("bg-ds-destructive");
+
+    const emptyRow = container.querySelector("tr[data-decl-key='e']");
+    const emptyChannelCell = emptyRow.querySelectorAll("td")[typeIdx + 1];
+    expect(emptyChannelCell.textContent).toBe("—");
+  });
 });
 
 describe("DeclTable — sort", () => {

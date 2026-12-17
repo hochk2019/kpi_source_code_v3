@@ -48,6 +48,7 @@ describe("dataImporterFileCommit", () => {
       co_line_count: 2,
       has_co: true,
       co_codes: ["E31"],
+      phan_luong: "Xanh",
     });
   });
 
@@ -59,5 +60,10 @@ describe("dataImporterFileCommit", () => {
       license_excluded_codes: [],
       has_co: false,
     });
+  });
+
+  it("gửi cột Phân luồng (phan_luong) nguyên văn để máy chủ chuẩn hóa (spec ecus-import-overhaul §10.1)", () => {
+    expect(toFileImportRow({ so_tk: "123", phan_luong: "Vàng" }).phan_luong).toBe("Vàng");
+    expect(toFileImportRow({ so_tk: "123" }).phan_luong).toBe("");
   });
 });

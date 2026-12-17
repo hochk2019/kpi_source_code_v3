@@ -97,7 +97,7 @@ describe("buildExportWorkbook", () => {
     const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
     expect(aoa[0]).toEqual(EXPORT_HEADERS);
     expect(EXPORT_HEADERS).toEqual([
-      "Ngày", "Số tờ khai", "MST", "Công ty", "Loại hình", "Nhập/Xuất", "Mục hàng",
+      "Ngày", "Số tờ khai", "MST", "Công ty", "Loại hình", "Nhập/Xuất", "Luồng", "Mục hàng",
       "Giấy phép", "Mã giấy phép", "C/O", "Nhân viên", "Tổ", "Đại lý", "Điểm",
       "Đã rà soát", "Về muộn", "Đối chiếu",
     ]);
@@ -117,15 +117,25 @@ describe("rowToExportCells", () => {
       licenseSourceCodes: ["HDGC"],
       licenseExcludedCodes: ["HDGC"],
     });
-    expect(cells[7]).toBe(0);
-    expect(cells[8]).toBe("");
+    expect(cells[8]).toBe(0);
+    expect(cells[9]).toBe("");
   });
 
   it("mã giấy phép còn hiệu lực vẫn xuất đủ", () => {
     const [row] = makeRows(1);
     const cells = rowToExportCells(row);
-    expect(cells[7]).toBe(1);
-    expect(cells[8]).toBe("B123");
+    expect(cells[8]).toBe(1);
+    expect(cells[9]).toBe("B123");
+  });
+
+  it("K2: cột Luồng xuất Xanh/Vàng/Đỏ/rỗng", () => {
+    const [row] = makeRows(1);
+    const channelIdx = EXPORT_HEADERS.indexOf("Luồng");
+    expect(channelIdx).toBeGreaterThan(-1);
+    expect(rowToExportCells({ ...row, customs_channel: "xanh" })[channelIdx]).toBe("Xanh");
+    expect(rowToExportCells({ ...row, customs_channel: "vang" })[channelIdx]).toBe("Vàng");
+    expect(rowToExportCells({ ...row, customs_channel: "do" })[channelIdx]).toBe("Đỏ");
+    expect(rowToExportCells({ ...row, customs_channel: "" })[channelIdx]).toBe("");
   });
 });
 

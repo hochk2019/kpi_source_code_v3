@@ -588,15 +588,27 @@ const test = base.extend({
 
 
 
-    handlerMap.set('GET /api/import/co-discrepancy', () =>
-
-      jsonResponse({ ok: true, state: { lastRun: null, total: 0, limited: false, entries: [] } })
-
-    );
-
     handlerMap.set('GET /api/v4/declarations/imports/co-codes', () =>
 
       jsonResponse({ ok: true, config: { whitelist: [], blacklist: [] } })
+
+    );
+
+    handlerMap.set('GET /api/v4/declarations/imports/co-codes/catalog', () =>
+
+      jsonResponse({
+        ok: true,
+        catalog: {
+          range: { from: '2026-01-01', to: '2026-12-17' },
+          codes: [
+            { code: 'B01', lineCount: 100, declarationCount: 10 },
+            { code: 'B05', lineCount: 50, declarationCount: 5 },
+          ],
+          noCodeLineCount: 200,
+          totalLineCount: 350,
+          fetchedAt: '2026-12-17T00:00:00.000Z',
+        },
+      })
 
     );
 
@@ -608,95 +620,22 @@ const test = base.extend({
 
     });
 
-    handlerMap.set('GET /api/v4/declarations/imports/co-discrepancy', () =>
-
+    handlerMap.set('GET /api/v4/declarations/imports/ecus-profiles', () =>
       jsonResponse({
         ok: true,
-        config: { enabled: false, cron: '', rangeDays: 3, threshold: 10, sampleLimit: 500 },
-        state: { lastRun: null, total: 0, limited: false, entries: [] },
-      })
-
-    );
-
-
-
-    handlerMap.set('GET /api/import/co-discrepancy/config', () =>
-
-      jsonResponse({
-
-        ok: true,
-
-        config: { enabled: false, cron: '', rangeDays: 3, threshold: 10, sampleLimit: 500 },
-
-      })
-
-    );
-
-
-
-    handlerMap.set('POST /api/import/co-discrepancy/config', ({ init }) => {
-
-      const body = safeParse(init?.body, {});
-
-      return jsonResponse({ ok: true, config: body?.config || {} });
-
-    });
-
-    handlerMap.set('PUT /api/v4/declarations/imports/co-discrepancy/config', ({ init }) => {
-
-      const body = safeParse(init?.body, {});
-
-      return jsonResponse({ ok: true, config: body?.config || {} });
-
-    });
-
-    handlerMap.set('POST /api/v4/declarations/imports/co-discrepancy/run', ({ init }) => {
-
-      const body = safeParse(init?.body, {});
-
-      return jsonResponse({
-
-        ok: true,
-
-        result: {
-
-          config: { enabled: false, cron: '', rangeDays: 3, threshold: 10, sampleLimit: 500 },
-
-          state: {
-
-            lastRunAt: null,
-
-            range: body?.range || null,
-
-            mismatchCount: 0,
-
-            totalChecked: 0,
-
-            status: 'ok',
-
-            error: null,
-
-            durationMs: 0,
-
-            mismatches: [],
-
-            triggered: false,
-
-            limited: false,
-
-            actor: null,
-
-            reason: body?.reason || null,
-
+        profiles: [
+          {
+            id: 'default',
+            name: 'Mặc định',
+            isActive: true,
+            connection: { server: 'localhost', database: 'ECUS5VNACCS', user: 'sa', hasPassword: true, requestTimeout: 120, options: { encrypt: false, trustServerCertificate: true } },
+            updatedAt: null,
+            updatedBy: null,
           },
-
-        },
-
-      });
-
-    });
-
-
+        ],
+        activeProfileId: 'default',
+      }),
+    );
 
     attachScreenMocks(handlerMap, state);
 

@@ -19,8 +19,13 @@ const fmt1 = (value) =>
 
 const fmtSigned = (value) => {
   const n = Number(value || 0);
-  const text = Math.abs(n).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const text = Math.abs(n).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
   return `${n >= 0 ? "+" : "−"}${text}`;
+};
+
+const fmtDeducted = (value) => {
+  const abs = Math.abs(Number(value || 0)).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  return `−${abs}`;
 };
 
 const asText = (value) => (value === null || value === undefined || value === "" ? "" : String(value));
@@ -97,15 +102,22 @@ export default function DeclKpiTab({ row, slips = [], isGuest = false, rules: ru
           <a
             key={slip.id}
             href={`?tab=adjustments&month=${encodeURIComponent(asText(slip.month))}&slip=${encodeURIComponent(asText(slip.id))}`}
-            className="flex items-baseline justify-between gap-3 rounded-sm text-sm leading-6 hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+            className="flex flex-col rounded-sm text-sm leading-6 hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
           >
-            <span className="min-w-0 flex-1 truncate text-ds-text-primary">
-              {slipMonthDisplay(slip.month)} · {asText(slip.label)}
-              {asText(slip.staffName) ? ` · ${asText(slip.staffName)}` : ""}
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 flex-1 truncate text-ds-text-primary">
+                {slipMonthDisplay(slip.month)} · {asText(slip.label)}
+                {asText(slip.staffName) ? ` · ${asText(slip.staffName)}` : ""}
+              </span>
+              <b className="shrink-0 font-semibold text-ds-text-primary">
+                {fmtSigned(slip.points)} · {SLIP_STATUS_LABEL[slip.status] ?? asText(slip.status)}
+              </b>
             </span>
-            <b className="shrink-0 font-semibold text-ds-text-primary">
-              {fmtSigned(slip.points)} · {SLIP_STATUS_LABEL[slip.status] ?? asText(slip.status)}
-            </b>
+            {Number(slip.declarationPoints) > 0 ? (
+              <span className="text-xs text-ds-text-muted">
+                {fillCopy(SLIPS.declarationPointsDeducted, { points: fmtDeducted(slip.declarationPoints) })}
+              </span>
+            ) : null}
           </a>
         ))
       )}

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useAppDialog } from "@/hooks/useAppDialog";
 import { toast } from "@/shared/toast";
-import { findSlipOption, resolveSlipUnits, SLIP_GROUPS } from "../../../packages/domain/src/slipPoints.js";
+import { findSlipOption, resolveSlipUnits, roundSlipPoint, SLIP_GROUPS } from "../../../packages/domain/src/slipPoints.js";
 import SlipDeclarationPicker from "./SlipDeclarationPicker.jsx";
 import {
   formatPoints,
@@ -64,7 +64,8 @@ function manualDeclaration(number) {
 
 function initialPicked(slip, initialRef) {
   if (slip) {
-    return (Array.isArray(slip.references) ? slip.references : []).map((number, index) => ({
+    const refs = Array.isArray(slip.references) ? slip.references : [];
+    return refs.map((number, index) => ({
       soTk: digitsOf(number),
       date: "",
       month: "",
@@ -75,6 +76,9 @@ function initialPicked(slip, initialRef) {
       deleted: false,
       slips: [],
       notInSystem: false,
+      ...(refs.length === 1 && slip.optionKey === "cancel_staff" && typeof slip.declarationPoints === "number"
+        ? { kpiPoints: slip.declarationPoints }
+        : {}),
     }));
   }
   const number = digitsOf(initialRef);
@@ -92,8 +96,27 @@ function initialOverride(slip, types) {
     types,
   });
   if (!computed.ok || typeof slip.totalPoints !== "number") return { open: false, value: "" };
-  if (Math.abs(computed.totalPoints - slip.totalPoints) < 0.005) return { open: false, value: "" };
+  const declPoints = slip.optionKey === "cancel_staff" ? Number(slip.declarationPoints || 0) : 0;
+  const expectedTotal = roundSlipPoint(computed.totalPoints - declPoints);
+  if (Math.abs(expectedTotal - slip.totalPoints) < 0.005) return { open: false, value: "" };
   return { open: true, value: String(slip.totalPoints) };
+}
+
+function sumDeclarationPoints(picked, slip, optionKey) {
+  if (optionKey !== "cancel_staff" || !Array.isArray(picked) || picked.length === 0) return 0;
+  const hasAnyLookupPoints = picked.some((item) => Number.isFinite(Number(item?.kpiPoints)));
+  if (!hasAnyLookupPoints && slip?.optionKey === "cancel_staff" && Array.isArray(slip.references)) {
+    const initialSet = slip.references.map((n) => digitsOf(n)).join(",");
+    const currentSet = picked.map((item) => digitsOf(item?.soTk)).join(",");
+    if (initialSet && initialSet === currentSet) {
+      return roundSlipPoint(Number(slip.declarationPoints) || 0);
+    }
+  }
+  const total = picked.reduce((sum, item) => {
+    const pts = Number(item?.kpiPoints);
+    return Number.isFinite(pts) ? sum + pts : sum;
+  }, 0);
+  return roundSlipPoint(total);
 }
 
 function monthParts(month) {
@@ -151,7 +174,14 @@ export default function SlipFormPanel({
     : null;
   const overrideNumber = finiteNumber(overridePoints);
   const hasOverride = overrideVisible && overridePoints.trim() !== "" && overrideNumber !== null;
-  const previewTotal = hasOverride ? overrideNumber : computed?.ok ? computed.totalPoints : null;
+  const declarationPoints = sumDeclarationPoints(picked, slip, optionKey);
+  const showDeclarationPointsLine = optionKey === "cancel_staff" && picked.length > 0;
+  const computedTotal = computed?.ok
+    ? optionKey === "cancel_staff"
+      ? roundSlipPoint(computed.totalPoints - declarationPoints)
+      : computed.totalPoints
+    : null;
+  const previewTotal = hasOverride ? overrideNumber : computedTotal;
   const needsNote = Boolean(type?.noteAlways || (previewTotal !== null && previewTotal < 0));
   const willWait = viewer.kind === "submitter" && !autoApprove.enabled;
   const title = slip ? copy.titleEdit : copy.titleAdd;
@@ -355,15 +385,20 @@ export default function SlipFormPanel({
           {!type ? <p className="text-sm text-ds-text-muted">{copy.pickTypeFirst}</p> : null}
 
           {(type ? !isGrade : Boolean(initialRef)) ? (
-            <SlipDeclarationPicker
-              required={Boolean(type?.needsDeclaration)}
-              picked={picked}
-              optionKey={optionKey}
-              editingSlipId={slip?.id ?? ""}
-              onPick={pickDeclaration}
-              onRemove={removeDeclaration}
-              lookup={onLookup}
-            />
+            <div className="flex flex-col gap-1.5">
+              <SlipDeclarationPicker
+                required={Boolean(type?.needsDeclaration)}
+                picked={picked}
+                optionKey={optionKey}
+                editingSlipId={slip?.id ?? ""}
+                onPick={pickDeclaration}
+                onRemove={removeDeclaration}
+                lookup={onLookup}
+              />
+              {optionKey === "cancel_staff" ? (
+                <p className="text-sm text-ds-text-muted">{copy.cancelStaffDeclarationHint}</p>
+              ) : null}
+            </div>
           ) : null}
 
           {showCoreFields ? (
@@ -533,6 +568,11 @@ export default function SlipFormPanel({
                           })}
                         </span>
                       ) : null}
+                    </div>
+                  ) : null}
+                  {showDeclarationPointsLine ? (
+                    <div className="mt-0.5 text-xs tabular-nums text-ds-text-secondary">
+                      {fillCopy(copy.previewDeclarationPoints, { points: formatPoints(-declarationPoints) })}
                     </div>
                   ) : null}
                   <div className="mt-1 text-base font-semibold tabular-nums text-ds-text-primary">

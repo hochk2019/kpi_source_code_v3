@@ -102,11 +102,31 @@ describe('EcusSourcePanel - tham số', () => {
   });
 });
 
+describe('D16: hồ sơ đang dùng trên EcusSourcePanel', () => {
+  it('hiện dòng Hồ sơ đang dùng khi status có activeProfile', () => {
+    setup({
+      state: 'ready',
+      label: 'srv/db',
+      checkedAt: '2026-05-07T01:02:00.000Z',
+      activeProfileName: 'Dự phòng',
+    });
+    expect(screen.getByText('Hồ sơ đang dùng: Dự phòng')).toBeTruthy();
+  });
+
+  it('không hiện dòng khi thiếu activeProfile', () => {
+    setup({ state: 'ready', label: 'srv/db', checkedAt: '2026-05-07T01:02:00.000Z' });
+    expect(screen.queryByText(/Hồ sơ đang dùng/)).toBeNull();
+  });
+});
+
 describe('mapEcusStatusToConnection', () => {
-  const base = (database: Record<string, unknown>): EcusStatus => ({
+  const base = (database: Record<string, unknown>, configExtra: Record<string, unknown> = {}): EcusStatus => ({
     backend: { ok: true, state: 'ok', checkedAt: '2026-05-07T00:00:00.000Z' },
     database,
-    config: { connection: { server: 'srv', database: 'db', options: { encrypt: false, trustServerCertificate: true } } } as EcusStatus['config'],
+    config: {
+      connection: { server: 'srv', database: 'db', options: { encrypt: false, trustServerCertificate: true } },
+      ...configExtra,
+    } as EcusStatus['config'],
   });
 
   it('ánh xạ 4 trạng thái', () => {
@@ -114,7 +134,11 @@ describe('mapEcusStatusToConnection', () => {
       state: 'ready',
       label: 'srv/db',
       checkedAt: '2026-05-07T00:00:00.000Z',
+      activeProfileName: undefined,
     });
+    expect(mapEcusStatusToConnection(base({ ok: true }, { activeProfile: { id: 'p', name: 'Dự phòng' } }))).toEqual(
+      expect.objectContaining({ activeProfileName: 'Dự phòng' }),
+    );
     expect(mapEcusStatusToConnection(base({ ok: false, state: 'not_configured' }))).toEqual({ state: 'not_configured' });
     expect(mapEcusStatusToConnection(base({ ok: false, state: 'timeout', message: 'm' }))).toEqual({ state: 'timeout', message: 'm' });
     expect(mapEcusStatusToConnection(base({ ok: false, state: 'error', message: 'x' }))).toEqual({ state: 'error', message: 'x' });

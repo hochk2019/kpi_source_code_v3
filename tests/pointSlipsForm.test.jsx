@@ -2,9 +2,13 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { axe } from "vitest-axe";
+import { toHaveNoViolations } from "vitest-axe/matchers";
 
 import PointSlipsPage from "@/components/point-slips/PointSlipsPage.jsx";
 import { listSlipOptions, resolveSlipUnits } from "../packages/domain/src/slipPoints.js";
+
+expect.extend({ toHaveNoViolations });
 
 // Mock đúng ranh giới mạng: client điểm cộng trừ. Form gọi lookup qua client này;
 // create/update được kiểm tra ở mức intent, không chạm mạng thật.
@@ -293,6 +297,62 @@ describe("form phiếu điểm — nhãn, xem trước và kiểm tra phía clie
     ).toBeTruthy();
   });
 
+  it("K6: Huỷ tờ khai · Do lỗi nhân viên hiện gợi ý, chưa chọn tờ không có dòng điểm tờ khai, chọn 1 tờ kpiPoints 0.8 trừ thêm vào xem trước", async () => {
+    const user = userEvent.setup();
+    const panel = await renderForm();
+    await chooseType(user, panel, "Huỷ tờ khai", /Do lỗi nhân viên/);
+
+    expect(
+      within(panel).getByText("Phiếu này trừ thêm điểm KPI của chính các tờ khai được chọn."),
+    ).toBeTruthy();
+    expect(within(panel).getByText("1 lần × −1,5")).toBeTruthy();
+    expect(within(panel).queryByText(/Điểm của tờ khai:/)).toBeNull();
+    expect(within(panel).getByText("−1,5 điểm")).toBeTruthy();
+
+    await searchAndPickDeclaration(user, panel, { ...DECLARATION_HIT, kpiPoints: 0.8 });
+
+    expect(within(panel).getByText("1 tờ khai × −1,5")).toBeTruthy();
+    expect(within(panel).getByText("Điểm của tờ khai: −0,8")).toBeTruthy();
+    expect(within(panel).getByText("−2,3 điểm")).toBeTruthy();
+  });
+
+  it("K6: chọn 2 tờ cancel_staff cộng tổng kpiPoints và trừ vào xem trước", async () => {
+    const user = userEvent.setup();
+    const panel = await renderForm();
+    await chooseType(user, panel, "Huỷ tờ khai", /Do lỗi nhân viên/);
+
+    await searchAndPickDeclaration(user, panel, { ...DECLARATION_HIT, soTk: "106712345670", kpiPoints: 0.8 });
+    await searchAndPickDeclaration(user, panel, { ...DECLARATION_HIT, soTk: "106712345671", kpiPoints: 1.2 });
+
+    expect(within(panel).getByText("2 tờ khai × −1,5")).toBeTruthy();
+    expect(within(panel).getByText("Điểm của tờ khai: −2,0")).toBeTruthy();
+    expect(within(panel).getByText("−5,0 điểm")).toBeTruthy();
+  });
+
+  it("K7: Huỷ tờ khai · Do lỗi khách hàng không hiện gợi ý và không trừ điểm tờ khai", async () => {
+    const user = userEvent.setup();
+    const panel = await renderForm();
+    await chooseType(user, panel, "Huỷ tờ khai", /Do lỗi khách hàng/);
+
+    expect(
+      within(panel).queryByText("Phiếu này trừ thêm điểm KPI của chính các tờ khai được chọn."),
+    ).toBeNull();
+
+    await searchAndPickDeclaration(user, panel, { ...DECLARATION_HIT, kpiPoints: 0.8 });
+
+    expect(within(panel).queryByText(/Điểm của tờ khai:/)).toBeNull();
+    expect(within(panel).getByText("+1,5 điểm")).toBeTruthy();
+  });
+
+  it("K10: kiểm tra axe trên form phiếu cancel_staff đã chọn tờ khai không có vi phạm", async () => {
+    const user = userEvent.setup();
+    const panel = await renderForm();
+    await chooseType(user, panel, "Huỷ tờ khai", /Do lỗi nhân viên/);
+    await searchAndPickDeclaration(user, panel, { ...DECLARATION_HIT, kpiPoints: 0.8 });
+    const results = await axe(panel);
+    expect(results).toHaveNoViolations();
+  });
+
   it("người đề xuất khi duyệt tự động tắt: câu xem trước có 'sau khi phiếu được duyệt' và nút là Gửi duyệt", async () => {
     const user = userEvent.setup();
     const panel = await renderForm({
@@ -575,6 +635,38 @@ describe("form phiếu điểm — sửa, prefill và đóng", () => {
 
     await waitFor(() => expect(updateSlip).toHaveBeenCalledTimes(1));
     expect(updateSlip.mock.calls[0][1]).not.toHaveProperty("references");
+  });
+
+  it("sửa phiếu cancel_staff có declarationPoints 0.8 không tự mở ô ghi đè điểm và xem trước đúng −2,3", async () => {
+    const user = userEvent.setup();
+    const cancelSlip = slip({
+      id: "edit-cancel",
+      optionKey: "cancel_staff",
+      category: "cancel_staff",
+      fullLabel: "Huỷ tờ khai (do lỗi nhân viên)",
+      quantity: 1,
+      unitPoints: -1.5,
+      declarationPoints: 0.8,
+      totalPoints: -2.3,
+      references: ["106712345670"],
+      companyName: "Công ty TNHH ABC",
+      note: "khai nhầm",
+      can: { decide: false, edit: true, delete: true },
+      version: 2,
+    });
+    window.history.replaceState(null, "", "/?tab=adjustments");
+    getPage.mockImplementation(() => Promise.resolve(makePage({ items: [cancelSlip] })));
+    render(<PointSlipsPage />);
+    await screen.findByText("Phiếu trong tháng");
+
+    await user.click(screen.getByRole("button", { name: "Trần Văn Minh" }));
+    const detail = await screen.findByRole("dialog", { name: "Phiếu điểm" });
+    await user.click(within(detail).getByRole("button", { name: "Sửa phiếu" }));
+    const form = await screen.findByRole("dialog", { name: "Sửa phiếu điểm" });
+
+    expect(within(form).queryByLabelText("Số điểm của phiếu")).toBeNull();
+    expect(within(form).getByText("Điểm của tờ khai: −0,8")).toBeTruthy();
+    expect(within(form).getByText("−2,3 điểm")).toBeTruthy();
   });
 
   it("?new=1&ref=...&staff=... mở form điền sẵn tờ khai và nhân viên", async () => {

@@ -302,6 +302,39 @@ describe("panel chi tiết phiếu", () => {
     // Mới nhất trước: dòng duyệt (ts mới hơn) phải đứng trước dòng tạo trong tài liệu.
     expect(approveLine.compareDocumentPosition(createLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it("K8: chi tiết phiếu có declarationPoints 0.8 hiện dòng Điểm của tờ khai bị trừ: −0,8; null không hiện", async () => {
+    const user = userEvent.setup();
+    getPage.mockImplementation(() => Promise.resolve(makePage({
+      items: [
+        slip({
+          id: "s-cancel-pts",
+          staffName: "Phạm Thị Lan",
+          optionKey: "cancel_staff",
+          fullLabel: "Huỷ tờ khai (do lỗi nhân viên)",
+          unitPoints: -1.5,
+          declarationPoints: 0.8,
+          totalPoints: -2.3,
+        }),
+        slip({
+          id: "s-no-decl-pts",
+          staffName: "Trần Văn Minh",
+          declarationPoints: null,
+        }),
+      ],
+      monthCounts: { "2026-11": 2 },
+    })));
+    await renderPage();
+
+    await user.click(screen.getByRole("button", { name: "Phạm Thị Lan" }));
+    const panel1 = await screen.findByRole("dialog");
+    expect(within(panel1).getByText("Điểm của tờ khai bị trừ: −0,8")).toBeTruthy();
+    await user.click(within(panel1).getByRole("button", { name: "Đóng" }));
+
+    await user.click(screen.getByRole("button", { name: "Trần Văn Minh" }));
+    const panel2 = await screen.findByRole("dialog");
+    expect(within(panel2).queryByText(/Điểm của tờ khai bị trừ/)).toBeNull();
+  });
 });
 
 describe("hành động hàng loạt", () => {

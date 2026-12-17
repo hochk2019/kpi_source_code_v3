@@ -3,6 +3,7 @@ import { useReducer } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportApiError } from '@/components/importWorkspace/importApiErrors';
 import { useImportWizardEffects } from '@/components/importWorkspace/importWizard/useImportWizardEffects';
+import { jobFailureError } from '@/components/importWorkspace/importWizard/useImportWizardCommitEffects';
 import {
   createInitialWizardState,
   type ImportWizardEvent,
@@ -166,7 +167,19 @@ describe('useImportWizardEffects: nguồn Excel', () => {
 
     await h.send({ type: 'OPEN_CONFIRM_DIALOG' });
     await h.send({ type: 'COMMIT_START', now: Date.now() });
-    expect((h.api.commitFile.mock.calls[0] as unknown[])[0]).toMatchObject({ autoAssignStaff: false });
+    expect((h.api.commitFile.mock.calls[0] as unknown[])[0]).toMatchObject({ autoAssignStaff: false, restoreDeleted: true });
+  });
+
+  it('H6: bỏ chọn restoreDeleted ở file → commitFile nhận restoreDeleted: false và không gọi lại file-preview', async () => {
+    const h = setup({ canUploadFile: true, canSyncEcus: false });
+    await loadFile(h);
+    await h.send({ type: 'SUBMIT_SOURCE' });
+    await h.send({ type: 'GO_CONFIRM' });
+    await h.send({ type: 'OPTIONS_CHANGED', options: { restoreDeleted: false } });
+    expect(h.api.previewFile).toHaveBeenCalledTimes(1);
+    await h.send({ type: 'OPEN_CONFIRM_DIALOG' });
+    await h.send({ type: 'COMMIT_START', now: Date.now() });
+    expect((h.api.commitFile.mock.calls[0] as unknown[])[0]).toMatchObject({ restoreDeleted: false });
   });
 
   it('file bị từ chối khi parse → FILE_REJECTED với lỗi parse', async () => {
@@ -209,6 +222,25 @@ describe('useImportWizardEffects: nguồn Excel', () => {
   });
 });
 
+describe('jobFailureError', () => {
+  it('B15: chuyển job.error.stage sang failedStage, giữ nguyên stage = commit', () => {
+    const e = jobFailureError(makeJob('failed', { error: { message: 'm', code: 'c', stage: 'planning' } }));
+    expect(e.failedStage).toBe('planning');
+    expect(e).toMatchObject({ stage: 'commit', code: 'c', message: 'm' });
+  });
+
+  it('không có error.stage → không có failedStage', () => {
+    expect(jobFailureError(makeJob('failed', { error: { message: 'm', code: 'c' } })).failedStage).toBeUndefined();
+    expect(jobFailureError(makeJob('failed', { error: null }))).toMatchObject({ code: 'job_failed' });
+  });
+
+  it('preview_stale vẫn dùng câu previewStale và mang failedStage nếu có', () => {
+    const e = jobFailureError(makeJob('failed', { error: { message: 'x', code: 'preview_stale', stage: 'querying' } }));
+    expect(e.code).toBe('preview_stale');
+    expect(e.failedStage).toBe('querying');
+  });
+});
+
 describe('useImportWizardEffects: nguồn ECUS', () => {
   const ecus = { canUploadFile: false, canSyncEcus: true };
 
@@ -233,7 +265,7 @@ describe('useImportWizardEffects: nguồn ECUS', () => {
     await h.send({ type: 'COMMIT_START', now: Date.now() });
     expect(h.api.commitEcus).toHaveBeenCalledTimes(1);
     expect((h.api.commitEcus.mock.calls[0] as unknown[])[0]).toMatchObject({
-      from, to, async: true, previewHash: 'hash-1', fetchedTotal: 320,
+      from, to, async: true, previewHash: 'hash-1', fetchedTotal: 320, restoreDeleted: true,
     });
     expect(h.result.current.state.job?.id).toBe('job-1');
     expect(sessionStorage.getItem(ACTIVE_IMPORT_JOB_KEY)).toContain('job-1');
@@ -285,6 +317,56 @@ describe('useImportWizardEffects: nguồn ECUS', () => {
     expect(mocks.toast.error).toHaveBeenCalledTimes(1);
     expect(mocks.toast.error.mock.calls[0][1]).toEqual({ prefix: false });
     expect(backgroundOperationsStore.getSnapshot()[0].status).toBe('error');
+  });
+
+  it('B16: poller onUpdate nhận job có detail → JOB_UPDATED mang detail vào state.job', async () => {
+    const api = makeApi();
+    const detail = { stage: 'writing' as const, written: 25, total: 60 };
+    api.readJob
+      .mockResolvedValueOnce(makeJob('running', { step: 'writing', progress: 0.49, detail }))
+      .mockResolvedValue(makeJob('completed', { result }));
+    const h = setup(ecus, api);
+    await h.flush();
+    await h.send({ type: 'SUBMIT_SOURCE' });
+    await h.send({ type: 'GO_CONFIRM' });
+    await h.send({ type: 'OPEN_CONFIRM_DIALOG' });
+    await h.send({ type: 'COMMIT_START', now: Date.now() });
+    await h.flush(1000);
+    expect(h.result.current.state.status).toBe('committing');
+    expect(h.result.current.state.job).toMatchObject({ id: 'job-1', step: 'writing', progress: 0.49, detail });
+  });
+
+  it('B16: detail.fromSnapshot của một lần poll được giữ lại ở lần poll sau (không có detail.fromSnapshot)', async () => {
+    const api = makeApi();
+    api.readJob
+      .mockResolvedValueOnce(makeJob('running', { step: 'planning', detail: { stage: 'planning', fromSnapshot: true } }))
+      .mockResolvedValueOnce(makeJob('running', { step: 'writing', detail: { stage: 'writing', written: 1, total: 2 } }))
+      .mockResolvedValue(makeJob('completed', { result }));
+    const h = setup(ecus, api);
+    await h.flush();
+    await h.send({ type: 'SUBMIT_SOURCE' });
+    await h.send({ type: 'GO_CONFIRM' });
+    await h.send({ type: 'OPEN_CONFIRM_DIALOG' });
+    await h.send({ type: 'COMMIT_START', now: Date.now() });
+    await h.flush(1000);
+    expect(h.result.current.state.job?.fromSnapshot).toBe(true);
+    await h.flush(2000);
+    expect(h.result.current.state.job).toMatchObject({ step: 'writing', fromSnapshot: true });
+    expect(h.result.current.state.job?.detail?.stage).toBe('writing');
+  });
+
+  it('job thất bại có error.stage → state.error.failedStage (B15 qua poll)', async () => {
+    const api = makeApi();
+    api.readJob.mockResolvedValue(makeJob('failed', { error: { message: 'boom', code: 'x', stage: 'writing' } }));
+    const h = setup(ecus, api);
+    await h.flush();
+    await h.send({ type: 'SUBMIT_SOURCE' });
+    await h.send({ type: 'GO_CONFIRM' });
+    await h.send({ type: 'OPEN_CONFIRM_DIALOG' });
+    await h.send({ type: 'COMMIT_START', now: Date.now() });
+    await h.flush(1000);
+    expect(h.result.current.state.status).toBe('failed');
+    expect(h.result.current.state.error).toMatchObject({ stage: 'commit', code: 'x', failedStage: 'writing' });
   });
 
   it('RESUME_JOB tiếp tục poll job đã lưu', async () => {

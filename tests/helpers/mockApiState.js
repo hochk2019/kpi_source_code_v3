@@ -915,50 +915,69 @@ export function createDefaultHandlers(state) {
     'GET /api/v4/declarations/imports/co-codes': () =>
       jsonResponse({ ok: true, config: { whitelist: [], blacklist: [] } }),
 
+    'GET /api/v4/declarations/imports/co-codes/catalog': () =>
+      jsonResponse({
+        ok: true,
+        catalog: {
+          range: { from: '2026-01-01', to: '2026-12-17' },
+          codes: [
+            { code: 'B01', lineCount: 100, declarationCount: 10 },
+            { code: 'B05', lineCount: 50, declarationCount: 5 },
+          ],
+          noCodeLineCount: 200,
+          totalLineCount: 350,
+          fetchedAt: '2026-12-17T00:00:00.000Z',
+        },
+      }),
+
     'PUT /api/v4/declarations/imports/co-codes': ({ init }) =>
       jsonResponse({ ok: true, config: safeParse(init?.body, {})?.config || { whitelist: [], blacklist: [] } }),
 
-    'GET /api/v4/declarations/imports/co-discrepancy': () =>
+    'GET /api/v4/declarations/imports/ecus-profiles': () =>
       jsonResponse({
         ok: true,
-        config: { enabled: false, cron: '', rangeDays: 3, threshold: 10, sampleLimit: 0 },
-        state: null,
+        profiles: [
+          {
+            id: 'default',
+            name: 'Mặc định',
+            isActive: true,
+            connection: { server: '', database: 'ECUS5VNACCS', user: '', hasPassword: false, requestTimeout: 120, options: { encrypt: false, trustServerCertificate: true } },
+            updatedAt: null,
+            updatedBy: null,
+          },
+        ],
+        activeProfileId: 'default',
       }),
 
-    'PUT /api/v4/declarations/imports/co-discrepancy/config': ({ init }) =>
+    'POST /api/v4/declarations/imports/ecus-profiles': ({ init }) => {
+      const body = safeParse(init?.body, {});
+      const profile = {
+        id: `profile-${Date.now()}`,
+        name: body?.name || 'Hồ sơ mới',
+        isActive: false,
+        connection: body?.connection || {},
+        updatedAt: null,
+        updatedBy: null,
+      };
+      return jsonResponse({ ok: true, profile, profiles: [profile], activeProfileId: 'default' });
+    },
+
+    'PUT /api/v4/declarations/imports/ecus-profiles/:id': ({ params }) =>
       jsonResponse({
         ok: true,
-        config:
-          safeParse(init?.body, {})?.config || {
-            enabled: false,
-            cron: '',
-            rangeDays: 3,
-            threshold: 10,
-            sampleLimit: 0,
-          },
+        profile: { id: params?.id || 'default', name: 'Mặc định', isActive: true, connection: {}, updatedAt: null, updatedBy: null },
+        profiles: [],
+        activeProfileId: 'default',
       }),
 
-    'POST /api/v4/declarations/imports/co-discrepancy/run': () =>
-      jsonResponse({
-        ok: true,
-        result: {
-          config: { enabled: false, cron: '', rangeDays: 3, threshold: 10, sampleLimit: 0 },
-          state: {
-            lastRunAt: null,
-            range: null,
-            mismatchCount: 0,
-            totalChecked: 0,
-            status: 'ok',
-            error: null,
-            durationMs: 0,
-            mismatches: [],
-            triggered: false,
-            limited: false,
-            actor: null,
-            reason: null,
-          },
-        },
-      }),
+    'DELETE /api/v4/declarations/imports/ecus-profiles/:id': () =>
+      jsonResponse({ ok: true, profiles: [], activeProfileId: 'default' }),
+
+    'POST /api/v4/declarations/imports/ecus-profiles/:id/activate': () =>
+      jsonResponse({ ok: true, profiles: [], activeProfileId: 'default' }),
+
+    'POST /api/v4/declarations/imports/ecus-profiles/:id/test': () =>
+      jsonResponse({ ok: true, database: { ok: true } }),
 
     'POST /api/v4/declarations/imports/alerts/review': ({ init }) => setReviewedInStorage(state, init, true),
 

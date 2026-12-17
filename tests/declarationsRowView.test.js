@@ -144,6 +144,15 @@ describe("declRowView — map hàng server thành view", () => {
     expect(view.key).toBe("");
     expect(view.badges).toEqual([]);
     expect(view.dateLabel).toBe("—");
+    expect(view.channel).toBe("");
+    expect(view.channelLabel).toBe("");
+  });
+
+  it("K1: chuẩn hóa customs_channel thành channel và channelLabel", () => {
+    expect(declRowView(row({ customs_channel: "xanh" }))).toMatchObject({ channel: "xanh", channelLabel: "Xanh" });
+    expect(declRowView(row({ customs_channel: "Vàng" }))).toMatchObject({ channel: "vang", channelLabel: "Vàng" });
+    expect(declRowView(row({ customs_channel: "do" }))).toMatchObject({ channel: "do", channelLabel: "Đỏ" });
+    expect(declRowView(row({ customs_channel: "" }))).toMatchObject({ channel: "", channelLabel: "" });
   });
 });
 

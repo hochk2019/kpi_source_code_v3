@@ -10,6 +10,7 @@ import { createTeamRosterApi } from "../team-roster/teamRosterApi.js";
 import { catalogAgencyLabels, rosterRefs } from "./model/rosterRefs.js";
 import { amendmentSuffixOf } from "./model/rowView.js";
 import { createHqAgencyCatalogApi } from "@/lib/hqAgencyCatalogApi.js";
+import DeclChannelBadge from "./DeclChannelBadge.jsx";
 import DeclNumber from "./DeclNumber.jsx";
 import DeclEditForm from "./DeclEditForm.jsx";
 import DeclHistoryTab from "./DeclHistoryTab.jsx";
@@ -325,6 +326,9 @@ export default function DeclDetailPanel({
                 {asText(row.customs_type_code)}
                 {row.customs_type_code ? " · " : ""}
                 {row.is_export ? FILTERS.kindExport : FILTERS.kindImport}
+              </InfoRow>
+              <InfoRow label={PANEL.channel}>
+                <DeclChannelBadge channel={row.customs_channel} />
               </InfoRow>
               <InfoRow label={COLUMNS.items}>{Number(row.item_count) || 0}</InfoRow>
               <InfoRow label={COLUMNS.license}>

@@ -7,7 +7,6 @@ import { createImportWorkspaceApi } from '../importWorkspaceApi';
 import type { ImportWorkspaceApi } from '../importWorkspaceApi';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
 import { CoCodeConfigForm } from './CoCodeConfigForm';
-import { CoDiscrepancyMonitorForm } from './CoDiscrepancyMonitorForm';
 import { DeclarationAlertConfigForm } from './DeclarationAlertConfigForm';
 import { EcusConnectionForm } from './EcusConnectionForm';
 import { EcusFilterScheduleForm } from './EcusFilterScheduleForm';
@@ -76,8 +75,6 @@ export function ImportSettingsTab({ access, api, registerLeaveGuard }: ImportSet
         return <EcusFilterScheduleForm api={resolvedApi} onDirtyChange={setDirty} />;
       case 'coCodes':
         return <CoCodeConfigForm api={resolvedApi} onDirtyChange={setDirty} />;
-      case 'coMonitor':
-        return <CoDiscrepancyMonitorForm api={resolvedApi} onDirtyChange={setDirty} />;
       default:
         return <DeclarationAlertConfigForm api={resolvedApi} onDirtyChange={setDirty} />;
     }

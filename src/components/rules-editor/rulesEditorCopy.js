@@ -63,6 +63,15 @@ export const RULE_BONUS_SECTION = {
   hintPerDeclaration: "Cộng một lần cho mỗi tờ khai có C/O hợp lệ.",
 };
 
+export const RULE_CHANNEL_SECTION = {
+  title: "Cộng điểm theo phân luồng",
+  enabled: "Bật",
+  xanh: "Luồng xanh",
+  vang: "Luồng vàng",
+  do: "Luồng đỏ",
+  hint: "Điểm cộng thêm cho mỗi tờ khai theo luồng hải quan. Để 0 nếu không cộng. Tờ khai chưa có thông tin luồng không được cộng.",
+};
+
 export const RULES_WARNINGS = {
   title: "Cảnh báo cấu hình",
 };

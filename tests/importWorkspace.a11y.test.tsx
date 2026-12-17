@@ -54,10 +54,27 @@ const ROUTES: Record<string, unknown> = {
   'GET /ecus-status': { backend: { ok: true, state: 'ok', checkedAt: '2026-05-10T00:00:00Z' }, database: { ok: true },
     config: { includeTaxCodes: ['0101234567'], connection: { server: 'srv', database: 'db' } } },
   'GET /ecus-config': { config: ecusConfig },
+  'GET /ecus-profiles': {
+    profiles: [
+      { id: 'a', name: 'A', isActive: false, connection: ecusConfig.connection, updatedAt: null, updatedBy: null },
+      { id: 'b', name: 'B', isActive: true, connection: { ...ecusConfig.connection, server: 'srv' }, updatedAt: null, updatedBy: null },
+    ],
+    activeProfileId: 'b',
+  },
   'GET /jobs': { jobs: [job], scope: 'all' },
   'GET /co-codes': { config: { version: 1, whitelist: [], blacklist: [], updatedAt: null, updatedBy: null } },
-  'GET /co-discrepancy': { config: { enabled: true, cron: '0 2 * * *', rangeDays: 7, threshold: 5, sampleLimit: 50, updatedAt: null, updatedBy: null },
-    state: { lastRunAt: null, range: null, mismatchCount: 0, totalChecked: 0, status: 'idle', error: null, durationMs: 0, mismatches: [], triggered: false, limited: false, actor: null, reason: null } },
+  'GET /co-codes/catalog': {
+    catalog: {
+      range: { from: '2026-01-01', to: '2026-12-17' },
+      codes: [
+        { code: 'B01', lineCount: 100, declarationCount: 10 },
+        { code: 'B05', lineCount: 50, declarationCount: 5 },
+      ],
+      noCodeLineCount: 200,
+      totalLineCount: 350,
+      fetchedAt: '2026-12-17T00:00:00.000Z',
+    },
+  },
   'GET /alerts/config': { config: { enabled: true, thresholdDays: 7, autoResolveReviewed: false, channel: 'in-app' } },
 };
 
@@ -116,6 +133,24 @@ describe('ImportWorkspacePage: accessibility (A20)', () => {
     expect(liveRegions()).toHaveLength(1);
   });
 
+  it('D18: axe mục Kết nối ECUS với 2 hồ sơ — 0 vi phạm', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ImportWorkspacePage currentUser={MANAGER} />);
+    await user.click(tab(IMPORT_COPY.tabs.settings));
+    await screen.findByRole('radiogroup', { name: IMPORT_COPY.settings.connection.profilesTitle });
+    await check(container);
+  });
+
+  it('F12: axe mục Mã C/O — 0 vi phạm', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ImportWorkspacePage currentUser={MANAGER} />);
+    await user.click(tab(IMPORT_COPY.tabs.settings));
+    await screen.findByRole('radiogroup', { name: IMPORT_COPY.settings.connection.profilesTitle });
+    await user.click(screen.getByRole('button', { name: IMPORT_COPY.settings.sections.coCodes }));
+    await screen.findByRole('table', { name: IMPORT_COPY.settings.coCodes.tableCaption });
+    await check(container);
+  });
+
   it('phím mũi tên đổi tab (A2)', async () => {
     const user = userEvent.setup();
     render(<ImportWorkspacePage currentUser={MANAGER} />);
@@ -131,10 +166,10 @@ describe('ImportWorkspacePage: accessibility (A20)', () => {
     const { container } = render(<ImportWorkspacePage currentUser={MANAGER} />);
     const server = await screen.findByLabelText(IMPORT_COPY.settings.connection.server);
     await user.clear(screen.getByLabelText(IMPORT_COPY.settings.connection.database));
-    await user.click(screen.getByRole('button', { name: IMPORT_COPY.settings.save }));
+    await user.click(screen.getByRole('button', { name: IMPORT_COPY.settings.connection.saveProfile }));
     const alert = await screen.findByRole('alert');
     await waitFor(() => expect(document.activeElement).toBe(alert));
-    expect(screen.getByLabelText(IMPORT_COPY.settings.connection.server).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText(IMPORT_COPY.settings.connection.database).getAttribute('aria-invalid')).toBe('true');
     await check(container);
   });
 });
@@ -194,4 +229,25 @@ describe('ImportWizard: axe từng bước và focus h2 (A4)', () => {
     await check(container);
     expect(liveRegions()).toHaveLength(1);
   }, 10000);
+
+  it('H9: axe bước Xác nhận có checkbox khôi phục tờ đã xóa — 0 vi phạm', async () => {
+    const user = userEvent.setup();
+    mocks.fetch.mockImplementation(async (url: string, init: RequestInit = {}) => {
+      const path = url.replace('/api/v4/declarations/imports', '').split('?')[0];
+      const key = `${init.method ?? 'GET'} ${path}`;
+      const body = key === 'POST /ecus-preview'
+        ? { preview: { ...preview('ecus'), summary: { ...preview('ecus').summary, restored: 2 } } }
+        : (ROUTES[key] ?? {});
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    const { container } = await openImport(user);
+    await act(async () => { fireEvent.click(screen.getByRole('radio', { name: /Đồng bộ ECUS/ })); });
+    await screen.findByText(new RegExp(IMPORT_COPY.source.ecus.connected));
+    await click(IMPORT_COPY.source.submit);
+    await screen.findByRole('heading', { name: IMPORT_COPY.review.title });
+    await click(IMPORT_COPY.wizard.next);
+    await screen.findByRole('heading', { name: IMPORT_COPY.confirm.title });
+    await screen.findByRole('checkbox', { name: 'Khôi phục 2 tờ khai đã xóa (vẫn còn trong dữ liệu nguồn)' });
+    await check(container);
+  });
 });

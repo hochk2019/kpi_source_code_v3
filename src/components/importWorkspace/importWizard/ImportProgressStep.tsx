@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
-import { LoaderCircle, MoveRight } from 'lucide-react';
+import { Check, Circle, LoaderCircle, MoveRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
 import { formatCopy, formatCount, formatDuration } from '../importWorkspaceFormat';
 import type { ImportSourceKind, ImportWizardState } from './importWizardMachine';
@@ -15,19 +16,119 @@ export interface ImportProgressStepProps {
   headingRef: Ref<HTMLHeadingElement>;
 }
 
-const KNOWN_STEPS = ['connecting', 'querying', 'processing', 'completed'] as const;
-type KnownStep = (typeof KNOWN_STEPS)[number];
+type StageState = 'done' | 'active' | 'pending';
 
-function stepLabel(step: string | undefined): string {
-  const steps = IMPORT_COPY.progress.steps;
-  return step && (KNOWN_STEPS as readonly string[]).includes(step)
-    ? steps[step as KnownStep]
-    : IMPORT_COPY.progress.running;
+const STAGE_KEYS = ['fetch', 'plan', 'write', 'finish'] as const;
+const WRITE_STAGE = 2;
+
+/** Mục đang làm theo `job.step` (design §2.2): 0..3; 4 = đã xong cả bốn; -1 = giá trị lạ (không mục nào đang làm). */
+function activeStageIndex(step: string | undefined): number {
+  switch (step) {
+    case undefined:
+    case 'connecting':
+    case 'querying':
+      return 0;
+    case 'planning':
+      return 1;
+    case 'writing':
+      return 2;
+    case 'finalizing':
+      return 3;
+    case 'completed':
+      return 4;
+    default:
+      return -1;
+  }
+}
+
+function stageStateOf(index: number, active: number): StageState {
+  if (active < 0) return 'pending';
+  if (index < active) return 'done';
+  return index === active ? 'active' : 'pending';
+}
+
+function readCount(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** Số liệu chỉ dùng khi sự kiện mới nhất đúng là của bước hiện tại. */
+function detailFor(job: ImportWizardState['job'], stage: 'planning' | 'writing') {
+  return job?.step === stage && job.detail?.stage === stage ? job.detail : undefined;
+}
+
+function ecusStatusLine(job: ImportWizardState['job']): string {
+  const { ecus } = IMPORT_COPY.progress;
+  switch (job?.step) {
+    case undefined:
+    case 'connecting':
+      return ecus.preparing;
+    case 'querying':
+      return ecus.querying;
+    case 'planning': {
+      const fetched = readCount(detailFor(job, 'planning')?.fetched);
+      return fetched === null ? ecus.planning : formatCopy(ecus.planningCount, { count: formatCount(fetched) });
+    }
+    case 'writing': {
+      const detail = detailFor(job, 'writing');
+      const written = readCount(detail?.written);
+      const total = readCount(detail?.total);
+      return written === null || total === null
+        ? ecus.writing
+        : formatCopy(ecus.writingCount, { written: formatCount(written), total: formatCount(total) });
+    }
+    case 'finalizing':
+      return ecus.finalizing;
+    default:
+      return IMPORT_COPY.progress.running;
+  }
 }
 
 function readProgress(job: ImportWizardState['job']): number | null {
   const p = job?.progress;
   return typeof p === 'number' && Number.isFinite(p) && p >= 0 && p <= 1 ? p : null;
+}
+
+const STAGE_TONE: Record<StageState, string> = {
+  done: 'text-ds-text-secondary',
+  active: 'font-semibold text-ds-text-primary',
+  pending: 'text-ds-text-muted',
+};
+
+function StageList({ job }: { job: ImportWizardState['job'] }) {
+  const { progress } = IMPORT_COPY;
+  const active = activeStageIndex(job?.step);
+  const writing = detailFor(job, 'writing');
+  const written = readCount(writing?.written);
+  const total = readCount(writing?.total);
+
+  return (
+    <ol className="space-y-1.5">
+      {STAGE_KEYS.map((key, index) => {
+        const state = stageStateOf(index, active);
+        const Icon = state === 'done' ? Check : state === 'active' ? LoaderCircle : Circle;
+        const showCount = state === 'active' && index === WRITE_STAGE && written !== null && total !== null;
+        return (
+          <li
+            key={key}
+            aria-current={state === 'active' ? 'step' : undefined}
+            className={cn('flex items-center gap-2 text-sm', STAGE_TONE[state])}
+          >
+            <Icon
+              className={state === 'active' ? 'size-4 shrink-0 motion-safe:animate-spin' : 'size-4 shrink-0'}
+              aria-hidden="true"
+            />
+            <span>{progress.stages[key]}</span>
+            {showCount ? (
+              <span className="tabular-nums text-ds-text-secondary">
+                {formatCopy(progress.ecus.stageCount, { written: formatCount(written), total: formatCount(total) })}
+              </span>
+            ) : null}
+            <span className="sr-only">{progress.stageState[state]}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 export function ImportProgressStep({
@@ -41,7 +142,7 @@ export function ImportProgressStep({
   const { progress } = IMPORT_COPY;
   const elapsed = useElapsed(startedAt);
   const ratio = readProgress(job);
-  const label = source === 'file' ? formatCopy(progress.file.writing, { count: formatCount(rowCount) }) : stepLabel(job?.step);
+  const label = source === 'file' ? formatCopy(progress.file.writing, { count: formatCount(rowCount) }) : ecusStatusLine(job);
   const percent = ratio === null ? null : Math.round(ratio * 100);
 
   return (
@@ -68,6 +169,10 @@ export function ImportProgressStep({
             style={percent === null ? undefined : { width: `${percent}%` }}
           />
         </div>
+        {source === 'ecus' ? <StageList job={job} /> : null}
+        {source === 'ecus' && job?.fromSnapshot === true ? (
+          <p className="text-sm text-ds-text-secondary">{progress.ecus.fromSnapshot}</p>
+        ) : null}
         <p className="text-xs tabular-nums text-ds-text-secondary">
           {formatCopy(progress.elapsed, { time: formatDuration(elapsed) })}
           {percent === null ? null : ` · ${percent}%`}

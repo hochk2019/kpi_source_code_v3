@@ -143,6 +143,10 @@ export function importWizardReducer(
 
     case 'JOB_UPDATED':
       if (state.status !== 'committing' || !state.job || event.job.id !== state.job.id) return state;
+      // `detail` chỉ là sự kiện mới nhất: cờ "dùng ảnh chụp" phải sống sót qua các lần cập nhật sau.
+      if (state.job.fromSnapshot === true || event.job.detail?.fromSnapshot === true) {
+        return { ...state, job: { ...event.job, fromSnapshot: true } };
+      }
       return { ...state, job: event.job };
 
     case 'COMMIT_SUCCEEDED':

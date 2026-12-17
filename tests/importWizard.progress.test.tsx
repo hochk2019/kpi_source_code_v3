@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -79,6 +79,152 @@ describe('ImportProgressStep', () => {
     expect(screen.queryByRole('button', { name: 'Chạy nền' })).toBeNull();
     expect(screen.getByText('Vui lòng giữ trang này mở cho đến khi hoàn tất.')).toBeTruthy();
     expect(screen.getByText('Đang ghi 120 tờ khai…')).toBeTruthy();
+  });
+});
+
+type JobProp = NonNullable<ImportProgressStepProps['job']>;
+const ecusJob = (over: Partial<JobProp> = {}): JobProp => ({ id: 'j1', status: 'running', ...over });
+
+const STAGE_LABELS = ['Lấy dữ liệu', 'Đối chiếu', 'Ghi tờ khai', 'Hoàn tất'];
+const stageItems = () => screen.getAllByRole('listitem');
+/** Trạng thái của mục: đọc từ chữ ẩn cho trình đọc màn hình + aria-current. */
+const stageState = (item: HTMLElement) => {
+  const text = item.textContent ?? '';
+  const kind = text.includes('(đã xong)') ? 'done' : text.includes('(đang làm)') ? 'active' : text.includes('(chưa làm)') ? 'pending' : 'none';
+  return { kind, current: item.getAttribute('aria-current') };
+};
+const expectStages = (expected: Array<'done' | 'active' | 'pending'>) => {
+  const items = stageItems();
+  expect(items).toHaveLength(4);
+  items.forEach((item, i) => {
+    expect(item.textContent, `mục ${i + 1}`).toContain(STAGE_LABELS[i]);
+    const st = stageState(item);
+    expect(st.kind, `mục ${i + 1}`).toBe(expected[i]);
+    expect(st.current, `mục ${i + 1} aria-current`).toBe(expected[i] === 'active' ? 'step' : null);
+  });
+};
+
+describe('ImportProgressStep nguồn ECUS: các bước thật (lô B, design §2.2)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-05-01T10:00:00'));
+  });
+
+  it('B1: connecting → "Đang chuẩn bị…", mục 1 đang làm, mục 2-4 chưa làm', () => {
+    render(<ImportProgressStep {...progressProps({ job: ecusJob({ step: 'connecting' }) })} />);
+    expect(screen.getByText('Đang chuẩn bị…')).toBeTruthy();
+    expectStages(['active', 'pending', 'pending', 'pending']);
+  });
+
+  it('chưa có job hoặc chưa có step: cũng là "Đang chuẩn bị…" và mục 1 đang làm', () => {
+    const { unmount } = render(<ImportProgressStep {...progressProps({ job: null })} />);
+    expect(screen.getByText('Đang chuẩn bị…')).toBeTruthy();
+    expectStages(['active', 'pending', 'pending', 'pending']);
+    unmount();
+    render(<ImportProgressStep {...progressProps({ job: ecusJob() })} />);
+    expect(screen.getByText('Đang chuẩn bị…')).toBeTruthy();
+    expectStages(['active', 'pending', 'pending', 'pending']);
+  });
+
+  it('B2: querying, progress 0.05 → "Đang truy vấn dữ liệu ECUS…", aria-valuenow 5', () => {
+    render(<ImportProgressStep {...progressProps({ job: ecusJob({ step: 'querying', progress: 0.05 }) })} />);
+    expect(screen.getByText('Đang truy vấn dữ liệu ECUS…')).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('5');
+    expectStages(['active', 'pending', 'pending', 'pending']);
+  });
+
+  it('B3: planning có fetched 1234 → câu có số vi-VN; mục 1 xong, mục 2 đang làm', () => {
+    render(
+      <ImportProgressStep
+        {...progressProps({ job: ecusJob({ step: 'planning', detail: { stage: 'planning', fetched: 1234 } }) })}
+      />,
+    );
+    expect(screen.getByText('Đang đối chiếu 1.234 tờ với dữ liệu hiện có…')).toBeTruthy();
+    expectStages(['done', 'active', 'pending', 'pending']);
+  });
+
+  it('B4: planning không có detail → "Đang đối chiếu với dữ liệu hiện có…"', () => {
+    render(<ImportProgressStep {...progressProps({ job: ecusJob({ step: 'planning' }) })} />);
+    expect(screen.getByText('Đang đối chiếu với dữ liệu hiện có…')).toBeTruthy();
+  });
+
+  it('B5: writing 25/60, progress 0.49 → dòng trạng thái, mục 3 kèm "25/60 tờ", aria-valuenow 49', () => {
+    render(
+      <ImportProgressStep
+        {...progressProps({
+          job: ecusJob({ step: 'writing', progress: 0.49, detail: { stage: 'writing', written: 25, total: 60 } }),
+        })}
+      />,
+    );
+    expect(screen.getByText('Đang ghi tờ khai: 25/60')).toBeTruthy();
+    expectStages(['done', 'done', 'active', 'pending']);
+    const items = stageItems();
+    expect(items[2].textContent).toContain('25/60 tờ');
+    expect(items[0].textContent).not.toContain('tờ');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('49');
+  });
+
+  it('writing không có số: "Đang ghi tờ khai…" và mục 3 không kèm số tờ', () => {
+    render(<ImportProgressStep {...progressProps({ job: ecusJob({ step: 'writing' }) })} />);
+    expect(screen.getByText('Đang ghi tờ khai…')).toBeTruthy();
+    expectStages(['done', 'done', 'active', 'pending']);
+    expect(stageItems()[2].textContent).not.toMatch(/\d+\/\d+ tờ/);
+  });
+
+  it('B6: finalizing, progress 0.92 → câu hoàn tất; mục 1-3 xong, mục 4 đang làm; aria-valuenow 92', () => {
+    render(<ImportProgressStep {...progressProps({ job: ecusJob({ step: 'finalizing', progress: 0.92 }) })} />);
+    expect(
+      screen.getByText('Đang hoàn tất: đăng ký MST mới, đối chiếu giấy phép, ghi nhận máy truyền…'),
+    ).toBeTruthy();
+    expectStages(['done', 'done', 'done', 'active']);
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('92');
+  });
+
+  it('B7: step lạ → câu chung hiện có, cả 4 mục chưa làm, không mục nào có aria-current', () => {
+    render(<ImportProgressStep {...progressProps({ job: ecusJob({ step: 'la' }) })} />);
+    expect(screen.getByText('Đang xử lý dữ liệu…')).toBeTruthy();
+    expectStages(['pending', 'pending', 'pending', 'pending']);
+    expect(document.querySelector('[aria-current]')).toBeNull();
+  });
+
+  it('B8: fromSnapshot = true → có dòng dùng lại dữ liệu; false/thiếu → không có', () => {
+    const sentence = 'Dùng lại dữ liệu đã kiểm tra, không truy vấn lại ECUS.';
+    const { rerender } = render(
+      <ImportProgressStep {...progressProps({ job: ecusJob({ step: 'planning', fromSnapshot: true }) })} />,
+    );
+    const line = screen.getByText(sentence);
+    expect(line.className).toContain('text-ds-text-secondary');
+    rerender(<ImportProgressStep {...progressProps({ job: ecusJob({ step: 'planning', fromSnapshot: false }) })} />);
+    expect(screen.queryByText(sentence)).toBeNull();
+    rerender(<ImportProgressStep {...progressProps({ job: ecusJob({ step: 'planning' }) })} />);
+    expect(screen.queryByText(sentence)).toBeNull();
+  });
+
+  it('mục đang làm có chữ đậm token chính, mục xong dùng token phụ, mục chưa làm dùng token mờ', () => {
+    render(<ImportProgressStep {...progressProps({ job: ecusJob({ step: 'planning' }) })} />);
+    const [done, active, pending] = stageItems();
+    expect(active.className).toContain('text-ds-text-primary');
+    expect(active.className).toContain('font-semibold');
+    expect(done.className).toContain('text-ds-text-secondary');
+    expect(pending.className).toContain('text-ds-text-muted');
+  });
+
+  it('B10: nguồn file không có danh sách 4 bước, hành vi cũ nguyên vẹn', () => {
+    render(<ImportProgressStep {...progressProps({ source: 'file', job: null })} />);
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByText('Đang chuẩn bị…')).toBeNull();
+    expect(screen.getByText('Đang ghi 120 tờ khai…')).toBeTruthy();
+    expect(screen.getByText('Vui lòng giữ trang này mở cho đến khi hoàn tất.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Chạy nền' })).toBeNull();
+  });
+
+  it('danh sách bước là <ol> nằm ngay dưới thanh tiến trình', () => {
+    render(<ImportProgressStep {...progressProps({ job: ecusJob({ step: 'querying' }) })} />);
+    const list = screen.getByRole('list');
+    expect(list.tagName).toBe('OL');
+    const bar = screen.getByRole('progressbar');
+    expect(bar.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4);
   });
 });
 
@@ -187,6 +333,80 @@ describe('ImportResultPanel', () => {
     expect(props.onBackToReview).toHaveBeenCalledTimes(1);
   });
 
+  describe('thất bại nguồn ECUS (lô B, design §2.3)', () => {
+    const NOTHING = 'Không có tờ khai nào được ghi.';
+    const FINALIZE = 'Tờ khai đã được ghi, nhưng bước hoàn tất gặp lỗi. Hãy mở danh sách tờ khai để kiểm tra.';
+    const failedEcus = (error: ImportResultPanelProps['error']) =>
+      render(<ImportResultPanel {...resultProps({ status: 'failed', source: 'ecus', result: null, error })} />);
+
+    it('B11: failedStage writing → câu không tờ nào được ghi và "Lỗi ở bước: Ghi tờ khai"', () => {
+      failedEcus({ stage: 'commit', code: 'x', failedStage: 'writing', message: 'm' });
+      expect(screen.getByText(NOTHING).tagName).toBe('P');
+      expect(screen.getByText(NOTHING).className).toContain('text-ds-text-secondary');
+      expect(screen.getByText('Lỗi ở bước: Ghi tờ khai')).toBeTruthy();
+      expect(screen.queryByText(FINALIZE)).toBeNull();
+    });
+
+    it.each([
+      ['querying', 'Lấy dữ liệu'],
+      ['planning', 'Đối chiếu'],
+    ])('failedStage %s → có câu không tờ nào được ghi và tên bước %s', (failedStage, name) => {
+      failedEcus({ stage: 'commit', code: 'x', failedStage, message: 'm' });
+      expect(screen.getByText(NOTHING)).toBeTruthy();
+      expect(screen.getByText(`Lỗi ở bước: ${name}`)).toBeTruthy();
+      expect(screen.getAllByText(NOTHING)).toHaveLength(1);
+    });
+
+    it('B12: preview_stale không có failedStage → có câu không tờ nào được ghi, không có dòng "Lỗi ở bước"', () => {
+      failedEcus({ stage: 'commit', code: 'preview_stale', message: 'm' });
+      expect(screen.getByText(NOTHING)).toBeTruthy();
+      expect(screen.queryByText(/Lỗi ở bước/)).toBeNull();
+    });
+
+    it('B13: failedStage finalizing → câu đã ghi + "Lỗi ở bước: Hoàn tất", KHÔNG có câu không tờ nào được ghi', () => {
+      failedEcus({ stage: 'commit', code: 'x', failedStage: 'finalizing', message: 'm' });
+      expect(screen.getByText(FINALIZE).tagName).toBe('P');
+      expect(screen.getByText('Lỗi ở bước: Hoàn tất')).toBeTruthy();
+      expect(screen.queryByText(NOTHING)).toBeNull();
+    });
+
+    it('B14: poll_failed (không biết bước) → không thêm câu nào trong ba câu', () => {
+      failedEcus({ stage: 'poll', code: 'poll_failed', message: 'm' });
+      expect(screen.queryByText(NOTHING)).toBeNull();
+      expect(screen.queryByText(FINALIZE)).toBeNull();
+      expect(screen.queryByText(/Lỗi ở bước/)).toBeNull();
+    });
+
+    it('không có error: không thêm câu nào', () => {
+      failedEcus(null);
+      expect(screen.queryByText(NOTHING)).toBeNull();
+      expect(screen.queryByText(/Lỗi ở bước/)).toBeNull();
+    });
+
+    it('failedStage lạ không có tên bước: không bịa dòng "Lỗi ở bước" và không khẳng định gì', () => {
+      failedEcus({ stage: 'commit', code: 'x', failedStage: 'zzz', message: 'm' });
+      expect(screen.queryByText(/Lỗi ở bước/)).toBeNull();
+      expect(screen.queryByText(NOTHING)).toBeNull();
+      expect(screen.queryByText(FINALIZE)).toBeNull();
+    });
+
+    it('nguồn Excel: chỉ có atomicNote cũ, không có câu mới dù có failedStage', () => {
+      render(
+        <ImportResultPanel
+          {...resultProps({
+            status: 'failed',
+            source: 'file',
+            result: null,
+            error: { stage: 'commit', code: 'x', failedStage: 'writing', message: 'm' },
+          })}
+        />,
+      );
+      expect(screen.getByText('Không có tờ khai nào được ghi (lô nhập được ghi trong một giao dịch).')).toBeTruthy();
+      expect(screen.queryByText(NOTHING)).toBeNull();
+      expect(screen.queryByText(/Lỗi ở bước/)).toBeNull();
+    });
+  });
+
   it('heading nhận ref để focus', () => {
     function Host() {
       const [ref] = useState(() => createRef<HTMLHeadingElement>());
@@ -278,5 +498,20 @@ describe('ImportResultPanel', () => {
     cleanup();
     render(<ImportResultPanel {...resultProps({ result: { ...RESULT, unknownTypeCodes: [] } })} />);
     expect(screen.queryByText(/Có loại hình chưa có trong quy tắc KPI/)).toBeNull();
+  });
+
+  it('H8: result.deletedSkipped > 0 hiện dòng bỏ qua khôi phục; 0 hoặc thiếu thì không hiện', () => {
+    render(<ImportResultPanel {...resultProps({ result: { ...RESULT, deletedSkipped: 1 } })} />);
+    const line = screen.getByText('Đã bỏ qua 1 tờ khai đã xóa (không khôi phục).');
+    expect(line.tagName).toBe('P');
+    expect(line.className).toContain('text-ds-text-primary');
+
+    cleanup();
+    render(<ImportResultPanel {...resultProps({ result: { ...RESULT, deletedSkipped: 0 } })} />);
+    expect(screen.queryByText(/Đã bỏ qua .* tờ khai đã xóa/)).toBeNull();
+
+    cleanup();
+    render(<ImportResultPanel {...resultProps()} />);
+    expect(screen.queryByText(/Đã bỏ qua .* tờ khai đã xóa/)).toBeNull();
   });
 });

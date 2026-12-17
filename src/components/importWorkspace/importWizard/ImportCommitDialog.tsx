@@ -18,6 +18,7 @@ export interface ImportCommitDialogProps {
   open: boolean;
   source: ImportSourceKind;
   summary: ImportPreviewSummary;
+  restoreDeleted?: boolean;
   /** Khoảng ngày ECUS, dùng cho mô tả của nguồn `ecus`. */
   range?: { from: string; to: string };
   onConfirm: () => void;
@@ -32,6 +33,7 @@ export function ImportCommitDialog({
   open,
   source,
   summary,
+  restoreDeleted = true,
   range,
   onConfirm,
   onCancel,
@@ -41,10 +43,12 @@ export function ImportCommitDialog({
   const { dialog } = IMPORT_COPY;
   const firedRef = useRef(false);
   if (!open) firedRef.current = false;
+  const skippedRestore = !restoreDeleted ? (summary.restored ?? 0) : 0;
+  const effectiveInsert = Math.max(0, summary.toInsert - skippedRestore);
   const description =
     source === 'ecus'
       ? formatCopy(dialog.descriptionEcus, { from: range?.from ?? '', to: range?.to ?? '' })
-      : formatCopy(dialog.description, { toInsert: summary.toInsert, toUpdate: summary.toUpdate });
+      : formatCopy(dialog.description, { toInsert: effectiveInsert, toUpdate: summary.toUpdate });
 
   return (
     <AlertDialog
@@ -66,7 +70,7 @@ export function ImportCommitDialog({
       >
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {formatCopy(dialog.title, { total: summary.toInsert + summary.toUpdate })}
+            {formatCopy(dialog.title, { total: effectiveInsert + summary.toUpdate })}
           </AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>

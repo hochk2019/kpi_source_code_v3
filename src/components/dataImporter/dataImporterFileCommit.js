@@ -39,5 +39,6 @@ export function toFileImportRow(row) {
     co_line_count: source.co_line_count ?? 0,
     has_co: source.has_co === true,
     co_codes: toCodeList(source.co_codes),
+    phan_luong: source.phan_luong ?? "",
   };
 }

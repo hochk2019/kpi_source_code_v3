@@ -68,4 +68,10 @@ describe('ImportPreviewSummary: tờ sẽ khôi phục và tờ rà soát đư�
     expect(screen.queryByText(/sẽ được khôi phục/)).toBeNull();
     expect(screen.queryByText(/sẽ được bổ sung/)).toBeNull();
   });
+
+  it('ô Bị khóa có dòng gợi ý reviewLockedHint ở thuộc tính title', () => {
+    renderPreview(BASE);
+    const label = screen.getByText('Bị khóa');
+    expect(label.closest('div')?.getAttribute('title')).toBe('Tờ khai đã rà soát, không bị ghi đè');
+  });
 });

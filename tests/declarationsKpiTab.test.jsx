@@ -122,6 +122,42 @@ describe("C5/DeclKpiTab", () => {
     expect(screen.getByText("Điểm gốc nhóm Nhóm 3")).toBeTruthy();
     expect(screen.queryByText("Thêm phiếu điểm")).toBeNull();
   });
+
+  it("K4: tờ luồng đỏ với quy tắc channel do 0.3 hiện dòng Phân luồng Đỏ và cộng vào tổng", () => {
+    const channelRules = {
+      ...RULES,
+      bonuses: {
+        ...RULES.bonuses,
+        channel: { enabled: true, label: "Cộng điểm theo phân luồng", xanh: 0, vang: 0.1, do: 0.3 },
+      },
+    };
+    const { container } = render(
+      <DeclKpiTab row={makeRow({ customs_channel: "do" })} slips={[]} isGuest={false} rules={channelRules} />,
+    );
+    expect(screen.getByText("Phân luồng Đỏ")).toBeTruthy();
+    expect(container.textContent).toContain("0,3");
+    expect(container.textContent).toContain("5,5");
+  });
+
+  it("K9: phiếu có declarationPoints > 0 hiện dòng Điểm của tờ khai bị trừ: −0,8; null không hiện", () => {
+    const cancelSlip = {
+      id: "slip-cancel",
+      month: "2026-11",
+      staffName: "Đỗ Thị Lan",
+      label: "Huỷ tờ khai (do lỗi nhân viên)",
+      points: -2.3,
+      declarationPoints: 0.8,
+      status: "approved",
+    };
+    const normalSlip = {
+      ...SLIP,
+      id: "slip-normal",
+      declarationPoints: null,
+    };
+    render(<DeclKpiTab row={makeRow()} slips={[cancelSlip, normalSlip]} isGuest={false} rules={RULES} />);
+    expect(screen.getByText("Điểm của tờ khai bị trừ: −0,8")).toBeTruthy();
+    expect(screen.getAllByText(/Điểm của tờ khai bị trừ/)).toHaveLength(1);
+  });
 });
 
 

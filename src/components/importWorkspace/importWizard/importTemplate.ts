@@ -10,6 +10,7 @@ export const IMPORT_TEMPLATE_HEADERS = [
   'Đại lý HQ',
   'Số dòng C/O',
   'Số lượng GP',
+  'Phân luồng',
 ] as const;
 
 export const IMPORT_TEMPLATE_EXAMPLE_ROW: readonly string[] = [
@@ -24,6 +25,7 @@ export const IMPORT_TEMPLATE_EXAMPLE_ROW: readonly string[] = [
   '',
   '0',
   '2',
+  'Xanh',
 ];
 
 export const IMPORT_TEMPLATE_FILE_NAME = 'mau-nhap-to-khai.xlsx';

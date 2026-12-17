@@ -358,4 +358,21 @@ describe('tab Điểm KPI trong panel (C5)', () => {
     expect(await screen.findByLabelText('Nhân viên')).toBeTruthy();
     expect(screen.queryByText('Phiếu điểm liên quan')).toBeNull();
   });
+
+  it('K3: tab Thông tin hiện dòng Phân luồng cạnh Loại hình với chấm màu và chữ Đỏ', async () => {
+    renderPanel({ detail: makeDetail({ row: makeDetailRow({ customs_channel: 'do' }) }) });
+    const label = await screen.findByText('Phân luồng');
+    const rowEl = label.parentElement;
+    expect(rowEl.textContent).toContain('Đỏ');
+    const typeLabel = screen.getByText('Loại hình');
+    expect(typeLabel.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const doText = rowEl.querySelector('span:last-child span span:last-child') ?? screen.getByText('Đỏ');
+    expect(doText.previousElementSibling.className).toContain('bg-ds-destructive');
+  });
+
+  it('K3: tờ chưa có phân luồng hiện gạch ngang', async () => {
+    renderPanel({ detail: makeDetail({ row: makeDetailRow({ customs_channel: '' }) }) });
+    const label = await screen.findByText('Phân luồng');
+    expect(label.parentElement.textContent).toContain('—');
+  });
 });

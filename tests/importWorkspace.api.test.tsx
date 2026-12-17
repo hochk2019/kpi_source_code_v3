@@ -39,24 +39,26 @@ describe('createImportWorkspaceApi — wizard', () => {
     expect(body).toEqual({ rows, fileName: 'a.xlsx', rowsLimit: 2000 });
   });
 
-  it('commitFile gửi previewHash và trả result', async () => {
+  it('commitFile gửi previewHash và restoreDeleted, trả result', async () => {
     const { fetchFn, api } = setup(jsonResponse(200, { ok: true, result: { imported: 3 } }));
     const hash = 'a'.repeat(32);
-    const result = await api.commitFile({ rows: [], fileName: 'a.xlsx', reason: 'r', previewHash: hash });
+    const result = await api.commitFile({ rows: [], fileName: 'a.xlsx', reason: 'r', previewHash: hash, restoreDeleted: false });
     const { url, body } = lastCall(fetchFn);
     expect(result).toEqual({ imported: 3 });
     expect(url).toBe(`${BASE}/file-commit`);
     expect(body.previewHash).toBe(hash);
     expect(body.reason).toBe('r');
+    expect(body.restoreDeleted).toBe(false);
   });
 
   it('previewEcus / commitEcus / readJob dùng đúng URL và trả dữ liệu', async () => {
     const { fetchFn, api } = setup(jsonResponse(200, { ok: true, preview: { source: 'ecus' }, job: { id: 'j 1' } }));
     expect(await api.previewEcus({ from: '2026-05-01', to: '2026-05-07' })).toEqual({ source: 'ecus' });
     expect(lastCall(fetchFn).url).toBe(`${BASE}/ecus-preview`);
-    expect(await api.commitEcus({ from: 'a', to: 'b', previewHash: 'h', async: true })).toEqual({ id: 'j 1' });
+    expect(await api.commitEcus({ from: 'a', to: 'b', previewHash: 'h', async: true, restoreDeleted: false })).toEqual({ id: 'j 1' });
     expect(lastCall(fetchFn).url).toBe(`${BASE}/ecus-commit`);
     expect(lastCall(fetchFn).body.async).toBe(true);
+    expect(lastCall(fetchFn).body.restoreDeleted).toBe(false);
     await api.readJob('j 1');
     const { url, init } = lastCall(fetchFn);
     expect(url).toBe(`${BASE}/ecus-jobs/j%201`);
@@ -121,25 +123,94 @@ describe('createImportWorkspaceApi — cấu hình', () => {
     expect(await api.readEcusStatus()).toEqual({ backend: { ok: true }, database: {}, config: {} });
   });
 
-  it('C/O codes, đối soát, cảnh báo: URL, method, body', async () => {
-    const { fetchFn, api } = setup(jsonResponse(200, { ok: true, config: { k: 1 }, state: { s: 1 }, result: { r: 1 } }));
+  it('C/O codes và cảnh báo: URL, method, body', async () => {
+    const { fetchFn, api } = setup(jsonResponse(200, { ok: true, config: { k: 1 } }));
     await api.readCoCodes();
     expect(lastCall(fetchFn).url).toBe(`${BASE}/co-codes`);
     await api.saveCoCodes({ whitelist: ['A'], blacklist: [] });
     expect(lastCall(fetchFn).init.method).toBe('PUT');
     expect(lastCall(fetchFn).body).toEqual({ config: { whitelist: ['A'], blacklist: [] } });
-    expect(await api.readCoDiscrepancy()).toEqual({ config: { k: 1 }, state: { s: 1 } });
-    await api.saveCoDiscrepancyConfig({ enabled: true } as any);
-    expect(lastCall(fetchFn).url).toBe(`${BASE}/co-discrepancy/config`);
-    expect(await api.runCoDiscrepancy({ from: 'a', to: 'b' })).toEqual({ r: 1 });
-    expect(lastCall(fetchFn).url).toBe(`${BASE}/co-discrepancy/run`);
-    expect(lastCall(fetchFn).body).toEqual({ range: { from: 'a', to: 'b' } });
-    await api.runCoDiscrepancy();
-    expect(lastCall(fetchFn).body).toEqual({});
     expect(await api.readAlertConfig()).toEqual({ k: 1 });
     expect(await api.saveAlertConfig({ enabled: true } as any)).toEqual({ config: { k: 1 } });
     expect(lastCall(fetchFn).url).toBe(`${BASE}/alerts/config`);
     expect(lastCall(fetchFn).body).toEqual({ config: { enabled: true } });
+  });
+
+  it('F11: readCoCodeCatalog gọi đúng URL với months và refresh=1, giữ message khi 502 ecus_unavailable', async () => {
+    const catalog = {
+      range: { from: '2026-01-01', to: '2026-12-17' },
+      codes: [{ code: 'B05', lineCount: 10, declarationCount: 2 }],
+      noCodeLineCount: 5,
+      totalLineCount: 15,
+      fetchedAt: '2026-12-17T00:00:00.000Z',
+    };
+    const { fetchFn, api } = setup(jsonResponse(200, { ok: true, catalog }));
+    expect(await api.readCoCodeCatalog({ months: 12, refresh: true })).toEqual(catalog);
+    expect(lastCall(fetchFn).url).toBe(`${BASE}/co-codes/catalog?months=12&refresh=1`);
+    expect(lastCall(fetchFn).init.method).toBe('GET');
+
+    await api.readCoCodeCatalog();
+    expect(lastCall(fetchFn).url).toBe(`${BASE}/co-codes/catalog?months=12`);
+
+    const failApi = setup(
+      jsonResponse(502, { ok: false, error: { code: 'ecus_unavailable', message: 'Login failed' } }),
+    ).api;
+    const err = await failApi.readCoCodeCatalog({ months: 12 }).catch((e) => e);
+    expect(err).toBeInstanceOf(ImportApiError);
+    expect(err.status).toBe(502);
+    expect(err.code).toBe('ecus_unavailable');
+    expect(err.message).toBe('Login failed');
+  });
+
+  it('D17: hồ sơ ECUS — 6 method đúng URL và body', async () => {
+    const profile = { id: 'p1', name: 'A', isActive: true, connection: { server: 's' } };
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (method === 'GET' && url.endsWith('/ecus-profiles')) {
+        return jsonResponse(200, { ok: true, profiles: [profile], activeProfileId: 'p1' });
+      }
+      if (method === 'POST' && url.endsWith('/ecus-profiles')) {
+        return jsonResponse(201, { ok: true, profile, profiles: [profile], activeProfileId: 'p1' });
+      }
+      if (method === 'PUT' && url.includes('/ecus-profiles/p1') && !url.endsWith('/activate') && !url.endsWith('/test')) {
+        return jsonResponse(200, { ok: true, profile, profiles: [profile], activeProfileId: 'p1' });
+      }
+      if (method === 'DELETE' && url.endsWith('/ecus-profiles/p2')) {
+        return jsonResponse(200, { ok: true, profiles: [profile], activeProfileId: 'p1' });
+      }
+      if (method === 'POST' && url.endsWith('/ecus-profiles/p1/activate')) {
+        return jsonResponse(200, { ok: true, profiles: [profile], activeProfileId: 'p1' });
+      }
+      if (method === 'POST' && url.endsWith('/ecus-profiles/p1/test')) {
+        return jsonResponse(200, { ok: true, database: { ok: true } });
+      }
+      return jsonResponse(404, { ok: false });
+    });
+    const api = createImportWorkspaceApi(fetchFn as never);
+
+    expect(await api.listEcusProfiles()).toEqual({ profiles: [profile], activeProfileId: 'p1' });
+    expect(lastCall(fetchFn).url).toBe(`${BASE}/ecus-profiles`);
+    expect(lastCall(fetchFn).init.method).toBe('GET');
+
+    await api.createEcusProfile({ name: 'N', connection: { server: 's', options: { encrypt: false, trustServerCertificate: true } } });
+    expect(lastCall(fetchFn).init.method).toBe('POST');
+    expect(lastCall(fetchFn).body).toEqual({ name: 'N', connection: { server: 's', options: { encrypt: false, trustServerCertificate: true } } });
+
+    await api.updateEcusProfile('p1', { name: 'B', preservePassword: true });
+    expect(lastCall(fetchFn).init.method).toBe('PUT');
+    expect(lastCall(fetchFn).url).toBe(`${BASE}/ecus-profiles/p1`);
+    expect(lastCall(fetchFn).body).toEqual({ name: 'B', preservePassword: true });
+
+    await api.deleteEcusProfile('p2');
+    expect(lastCall(fetchFn).init.method).toBe('DELETE');
+    expect(lastCall(fetchFn).url).toBe(`${BASE}/ecus-profiles/p2`);
+
+    await api.activateEcusProfile('p1');
+    expect(lastCall(fetchFn).url).toBe(`${BASE}/ecus-profiles/p1/activate`);
+    expect(lastCall(fetchFn).init.method).toBe('POST');
+
+    expect(await api.testEcusProfile('p1')).toEqual({ database: { ok: true } });
+    expect(lastCall(fetchFn).url).toBe(`${BASE}/ecus-profiles/p1/test`);
   });
 });
 

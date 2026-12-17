@@ -165,6 +165,49 @@ describe('ImportWizard: luồng Excel', () => {
     await screen.findByRole('button', { name: IMPORT_COPY.confirm.start });
   });
 
+  it('H6 & H7 (file): giữ chọn → restoreDeleted true; bỏ chọn khôi phục → trừ số thêm mới và gửi restoreDeleted false', async () => {
+    const restoredPreview = {
+      ...preview('file'),
+      summary: { ...preview('file').summary, toInsert: 123, toUpdate: 1, restored: 1 },
+    };
+    installServer({ 'POST /file-preview': () => ({ json: { preview: restoredPreview } }) });
+    const m = mount();
+    await runExcelToConfirm(m.view.container);
+    expect(screen.getByText(/Sẽ thêm mới 123 · cập nhật 1/)).toBeTruthy();
+
+    await click(IMPORT_COPY.confirm.start);
+    let dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Xác nhận nhập 124 tờ khai')).toBeTruthy();
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: IMPORT_COPY.dialog.cancel })); });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Khôi phục 1 tờ khai đã xóa (vẫn còn trong dữ liệu nguồn)' }));
+    });
+    expect(callsTo('/file-preview')).toHaveLength(1);
+    expect(screen.getByText(/Sẽ thêm mới 122 · cập nhật 1/)).toBeTruthy();
+    await click(IMPORT_COPY.confirm.start);
+    dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Xác nhận nhập 123 tờ khai')).toBeTruthy();
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: IMPORT_COPY.dialog.confirm })); });
+    await screen.findByRole('heading', { name: IMPORT_COPY.result.doneTitle });
+    expect(callsTo('/file-commit')[0].body.restoreDeleted).toBe(false);
+  });
+
+  it('H7 (file): giữ chọn khôi phục → commitFile nhận restoreDeleted true', async () => {
+    const restoredPreview = {
+      ...preview('file'),
+      summary: { ...preview('file').summary, toInsert: 123, toUpdate: 1, restored: 1 },
+    };
+    installServer({ 'POST /file-preview': () => ({ json: { preview: restoredPreview } }) });
+    const m = mount();
+    await runExcelToConfirm(m.view.container);
+    await click(IMPORT_COPY.confirm.start);
+    const dialog = await screen.findByRole('alertdialog');
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: IMPORT_COPY.dialog.confirm })); });
+    await screen.findByRole('heading', { name: IMPORT_COPY.result.doneTitle });
+    expect(callsTo('/file-commit')[0].body.restoreDeleted).toBe(true);
+  });
+
   it.each([
     [413, IMPORT_COPY.errors.payloadTooLarge],
     [500, IMPORT_COPY.errors.server],
@@ -258,6 +301,51 @@ describe('ImportWizard: luồng ECUS', () => {
     );
     mount(STAFF);
     expect(screen.queryByRole('heading', { name: IMPORT_COPY.progress.title })).toBeNull();
+  });
+
+  it('H5 & H7 (ECUS): bỏ chọn khôi phục trừ số thêm mới ở dòng tổng/hộp thoại và gửi restoreDeleted false', async () => {
+    const restoredPreview = {
+      ...preview('ecus'),
+      summary: { ...preview('ecus').summary, toInsert: 123, toUpdate: 1, restored: 1 },
+    };
+    installServer({ 'POST /ecus-preview': () => ({ json: { preview: restoredPreview } }) });
+    mount(MANAGER);
+    await selectEcus();
+    await click(IMPORT_COPY.source.submit);
+    await screen.findByRole('heading', { name: IMPORT_COPY.review.title });
+    await click(IMPORT_COPY.wizard.next);
+    await screen.findByRole('heading', { name: IMPORT_COPY.confirm.title });
+
+    expect(screen.getByText(/Sẽ thêm mới 123 · cập nhật 1/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Khôi phục 1 tờ khai đã xóa (vẫn còn trong dữ liệu nguồn)' }));
+    });
+    expect(screen.getByText(/Sẽ thêm mới 122 · cập nhật 1/)).toBeTruthy();
+
+    await click(IMPORT_COPY.confirm.start);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Xác nhận nhập 123 tờ khai')).toBeTruthy();
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: IMPORT_COPY.dialog.confirm })); });
+    await screen.findByRole('heading', { name: IMPORT_COPY.progress.title });
+    expect(callsTo('/ecus-commit')[0].body.restoreDeleted).toBe(false);
+  });
+
+  it('H7 (ECUS): giữ chọn khôi phục → commitEcus nhận restoreDeleted true', async () => {
+    const restoredPreview = {
+      ...preview('ecus'),
+      summary: { ...preview('ecus').summary, toInsert: 123, toUpdate: 1, restored: 1 },
+    };
+    installServer({ 'POST /ecus-preview': () => ({ json: { preview: restoredPreview } }) });
+    mount(MANAGER);
+    await selectEcus();
+    await click(IMPORT_COPY.source.submit);
+    await screen.findByRole('heading', { name: IMPORT_COPY.review.title });
+    await click(IMPORT_COPY.wizard.next);
+    await click(IMPORT_COPY.confirm.start);
+    const dialog = await screen.findByRole('alertdialog');
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: IMPORT_COPY.dialog.confirm })); });
+    await screen.findByRole('heading', { name: IMPORT_COPY.progress.title });
+    expect(callsTo('/ecus-commit')[0].body.restoreDeleted).toBe(true);
   });
 });
 

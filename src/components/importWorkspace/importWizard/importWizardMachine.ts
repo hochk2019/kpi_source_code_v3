@@ -31,6 +31,8 @@ export interface ImportUiError {
   status?: number;
   code: string;
   message: string;
+  /** Bước server báo lỗi (`job.error.stage`); khác nghĩa với `stage` (nơi lỗi xảy ra trong wizard). */
+  failedStage?: string;
 }
 
 export interface WizardFileState {
@@ -55,12 +57,21 @@ export interface ImportWizardState {
   file: WizardFileState | null;
   ecus: EcusParams;
   ecusTouched: boolean;
-  options: { autoAssignStaff: boolean; reason: string };
+  options: { autoAssignStaff: boolean; restoreDeleted: boolean; reason: string };
   preview: ImportPreview | null;
   revalidateTarget: 'review' | 'confirm';
   reviewFilter: ReviewFilter;
   requestId: number;
-  job: null | { id: string; status: ImportJobStatus; step?: string; progress?: number };
+  job: null | {
+    id: string;
+    status: ImportJobStatus;
+    step?: string;
+    progress?: number;
+    /** Sự kiện mới nhất từ server. */
+    detail?: ImportJob['detail'];
+    /** Bật khi đã từng thấy `detail.fromSnapshot === true`; giữ ở các lần cập nhật sau. */
+    fromSnapshot?: boolean;
+  };
   startedAt: number | null;
   runInBackground: boolean;
   result: ImportCommitResult | null;
@@ -155,7 +166,7 @@ export function createInitialWizardState(
     file: null,
     ecus,
     ecusTouched: false,
-    options: { autoAssignStaff: true, reason: '' },
+    options: { autoAssignStaff: true, restoreDeleted: true, reason: '' },
     preview: null,
     revalidateTarget: 'review',
     reviewFilter: 'all',

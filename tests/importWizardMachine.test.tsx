@@ -27,7 +27,7 @@ describe('createInitialWizardState', () => {
     const s = createInitialWizardState({ canUploadFile: true, canSyncEcus: false }, NOW);
     expect(s.source).toBe('file');
     expect(s.status).toBe('idle');
-    expect(s.options).toEqual({ autoAssignStaff: true, reason: '' });
+    expect(s.options).toEqual({ autoAssignStaff: true, restoreDeleted: true, reason: '' });
     expect(s.reviewFilter).toBe('all');
     expect(s.revalidateTarget).toBe('review');
     expect(s.requestId).toBe(0);
@@ -344,6 +344,12 @@ describe('importWizardReducer', () => {
     expect(r.options.reason).toBe('abc');
     const e = reduce({ ...c, source: 'ecus' }, { type: 'OPTIONS_CHANGED', options: { autoAssignStaff: false } });
     expect(e.status).toBe('confirm');
+    const rdFile = reduce(c, { type: 'OPTIONS_CHANGED', options: { restoreDeleted: false } });
+    expect(rdFile).toMatchObject({ status: 'confirm', requestId: 0 });
+    expect(rdFile.options.restoreDeleted).toBe(false);
+    const rdEcus = reduce({ ...c, source: 'ecus' }, { type: 'OPTIONS_CHANGED', options: { restoreDeleted: false } });
+    expect(rdEcus).toMatchObject({ status: 'confirm', requestId: 0 });
+    expect(rdEcus.options.restoreDeleted).toBe(false);
     const idle = init();
     expect(reduce(idle, { type: 'OPTIONS_CHANGED', options: { reason: 'x' } })).toBe(idle);
   });
@@ -382,6 +388,39 @@ describe('importWizardReducer', () => {
     expect(reduce(c, { type: 'JOB_UPDATED', job: { ...upd, id: 'other' } })).toBe(c);
     const noJob = committing();
     expect(reduce(noJob, { type: 'JOB_UPDATED', job: upd })).toBe(noJob);
+  });
+
+  it('B9: JOB_UPDATED giữ cờ fromSnapshot sau các lần cập nhật sau, detail luôn là sự kiện mới nhất', () => {
+    const c = committing({ source: 'ecus', job });
+    const first = reduce(c, {
+      type: 'JOB_UPDATED',
+      job: { ...job, step: 'planning', detail: { stage: 'planning', fromSnapshot: true } },
+    });
+    expect(first.job?.fromSnapshot).toBe(true);
+    const second = reduce(first, {
+      type: 'JOB_UPDATED',
+      job: { ...job, step: 'writing', detail: { stage: 'writing', written: 1, total: 2 } },
+    });
+    expect(second.job?.fromSnapshot).toBe(true);
+    expect(second.job?.detail?.stage).toBe('writing');
+    expect(second.job?.detail).toEqual({ stage: 'writing', written: 1, total: 2 });
+    expect(second.job?.step).toBe('writing');
+  });
+
+  it('JOB_UPDATED: không có detail.fromSnapshot thì không đặt cờ; false không bật cờ', () => {
+    const c = committing({ source: 'ecus', job });
+    const a = reduce(c, { type: 'JOB_UPDATED', job: { ...job, detail: { stage: 'writing', written: 1, total: 2 } } });
+    expect(a.job?.fromSnapshot).toBeUndefined();
+    const b = reduce(c, { type: 'JOB_UPDATED', job: { ...job, detail: { stage: 'planning', fromSnapshot: false } } });
+    expect(b.job?.fromSnapshot).toBeFalsy();
+  });
+
+  it('COMMIT_JOB_CREATED bắt đầu job mới, không mang cờ fromSnapshot cũ', () => {
+    const stale = committing({ source: 'ecus', job: { ...job, fromSnapshot: true } });
+    expect(reduce(stale, { type: 'COMMIT_JOB_CREATED', requestId: 5, job: { id: 'j2', status: 'queued' } }).job).toEqual({
+      id: 'j2',
+      status: 'queued',
+    });
   });
 
   it('COMMIT_SUCCEEDED / COMMIT_FAILED chỉ từ committing', () => {
@@ -523,7 +562,7 @@ describe('importWizardReducer — Property 1: bất biến', () => {
     fc.record({ type: fc.constant('BACK') }),
     fc.record({
       type: fc.constant('OPTIONS_CHANGED'),
-      options: fc.record({ autoAssignStaff: fc.boolean(), reason: fc.constantFrom('', 'lý do') }, { requiredKeys: [] }),
+      options: fc.record({ autoAssignStaff: fc.boolean(), restoreDeleted: fc.boolean(), reason: fc.constantFrom('', 'lý do') }, { requiredKeys: [] }),
     }),
     fc.record({ type: fc.constant('OPEN_CONFIRM_DIALOG') }),
     fc.record({ type: fc.constant('CLOSE_CONFIRM_DIALOG') }),

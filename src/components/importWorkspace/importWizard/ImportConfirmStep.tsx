@@ -28,6 +28,9 @@ export function ImportConfirmStep({ state, dispatch, headingRef, now = Date.now 
   const rechecking = state.status === 'validating';
   const dialogOpen = state.status === 'confirmDialog';
   const summary = preview?.summary;
+  const restoredCount = summary?.restored ?? 0;
+  const skippedRestore = !options.restoreDeleted ? restoredCount : 0;
+  const effectiveInsert = summary ? Math.max(0, summary.toInsert - skippedRestore) : 0;
 
   const sourceLine =
     source === 'ecus'
@@ -48,7 +51,7 @@ export function ImportConfirmStep({ state, dispatch, headingRef, now = Date.now 
       {summary ? (
         <p className="text-sm text-ds-text-primary">
           {formatCopy(confirm.summaryLine, {
-            toInsert: summary.toInsert,
+            toInsert: effectiveInsert,
             toUpdate: summary.toUpdate,
             skipped: summary.unchanged + summary.invalid + summary.filteredByTaxCode,
             unchanged: summary.unchanged,
@@ -73,6 +76,25 @@ export function ImportConfirmStep({ state, dispatch, headingRef, now = Date.now 
               <Label className="text-sm" htmlFor="opt-auto-assign">{confirm.autoAssign}</Label>
               <p id="opt-auto-assign-hint" className="text-xs text-ds-text-secondary">
                 {confirm.autoAssignHint}
+              </p>
+            </div>
+          </div>
+        ) : null}
+        {restoredCount > 0 ? (
+          <div className="flex items-start gap-2">
+            <Checkbox
+              className=""
+              id="opt-restore-deleted"
+              checked={options.restoreDeleted}
+              aria-describedby="opt-restore-deleted-hint"
+              onCheckedChange={(v) => dispatch({ type: 'OPTIONS_CHANGED', options: { restoreDeleted: v === true } })}
+            />
+            <div className="space-y-1">
+              <Label className="text-sm" htmlFor="opt-restore-deleted">
+                {formatCopy(confirm.restoreDeleted, { count: restoredCount })}
+              </Label>
+              <p id="opt-restore-deleted-hint" className="text-sm text-ds-text-muted">
+                {confirm.restoreDeletedHint}
               </p>
             </div>
           </div>
@@ -113,6 +135,7 @@ export function ImportConfirmStep({ state, dispatch, headingRef, now = Date.now 
           open={dialogOpen}
           source={source}
           summary={summary}
+          restoreDeleted={options.restoreDeleted}
           range={{ from: state.ecus.from, to: state.ecus.to }}
           pending={false}
           onConfirm={() => dispatch({ type: 'COMMIT_START', now: now() })}

@@ -108,6 +108,11 @@ export function EcusSourcePanel({ ecus, connection, onChange, onOpenSettings, fi
         <div role="status" data-testid="ecus-connection">
           <ConnectionLine connection={connection} />
         </div>
+        {connection.state !== 'loading' && connection.activeProfileName ? (
+          <p className="mt-2 text-sm text-ds-text-secondary">
+            {formatCopy(COPY.activeProfile, { name: connection.activeProfileName })}
+          </p>
+        ) : null}
       </div>
 
       {connection.state !== 'ready' && connection.state !== 'loading' ? (

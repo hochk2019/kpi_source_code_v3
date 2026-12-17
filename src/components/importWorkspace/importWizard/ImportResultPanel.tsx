@@ -41,6 +41,31 @@ const EMPTY_SUMMARY: Summary = {
 
 const BTN = 'h-11 sm:h-9';
 
+const FAILED_STAGE_COPY_KEY = {
+  querying: 'fetch',
+  planning: 'plan',
+  writing: 'write',
+  finalizing: 'finish',
+} as const;
+
+/** Câu giải thích thất bại nguồn ECUS (design §2.3); không biết bước thì không khẳng định gì. */
+function ecusFailureNotes(error: ImportUiError | null): string[] {
+  if (!error) return [];
+  const { result: copy, progress } = IMPORT_COPY;
+  const stage = error.failedStage;
+  const stageKey = stage && Object.prototype.hasOwnProperty.call(FAILED_STAGE_COPY_KEY, stage)
+    ? FAILED_STAGE_COPY_KEY[stage as keyof typeof FAILED_STAGE_COPY_KEY]
+    : null;
+  const notes: string[] = [];
+  if (stage === 'finalizing') {
+    notes.push(copy.ecusFinalizeFailed);
+  } else if (stage === 'querying' || stage === 'planning' || stage === 'writing' || error.code === 'preview_stale') {
+    notes.push(copy.ecusNothingWritten);
+  }
+  if (stageKey) notes.push(formatCopy(copy.failedStage, { stage: progress.stages[stageKey] }));
+  return notes;
+}
+
 export function ImportResultPanel({
   status,
   source,
@@ -58,6 +83,7 @@ export function ImportResultPanel({
   // Không bao giờ báo thành công khi server chưa trả `result` (nghiệm thu 7.15).
   const succeeded = status === 'done' && result !== null;
   const stale = error?.code === 'preview_stale';
+  const failureNotes = source === 'ecus' ? ecusFailureNotes(error) : [];
   const registration = result?.mstRegistration;
   const licenseReconcile = result?.licenseReconcile;
   const operators = result?.operators ?? null;
@@ -86,6 +112,11 @@ export function ImportResultPanel({
               actor: result.actor || '—',
             })}
           </p>
+          {(result.deletedSkipped ?? 0) > 0 ? (
+            <p className="text-sm text-ds-text-primary">
+              {formatCopy(copy.deletedSkipped, { count: result.deletedSkipped ?? 0 })}
+            </p>
+          ) : null}
           {registration && (registration.added > 0 || registration.failed) ? (
             <div className="space-y-1">
               {registration.added > 0 ? (
@@ -157,6 +188,11 @@ export function ImportResultPanel({
             items={error?.code ? [{ message: formatCopy(copy.errorCode, { code: error.code }) }] : []}
           />
           {source === 'file' ? <p className="text-sm text-ds-text-secondary">{copy.atomicNote}</p> : null}
+          {failureNotes.map((note) => (
+            <p key={note} className="text-sm text-ds-text-secondary">
+              {note}
+            </p>
+          ))}
           <div className="flex flex-wrap gap-2">
             {stale ? null : (
               <Button type="button" className={BTN} onClick={onRetry}>

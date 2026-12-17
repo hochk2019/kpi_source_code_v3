@@ -197,4 +197,39 @@ describe("diffRuleSets", () => {
       { path: "bonuses.co.perLine", label: "Thưởng C/O · Mỗi dòng", before: "0,05", after: "0,1" },
     ]);
   });
+
+  it("J5: đổi mức phân luồng đỏ 0 → 0.3", () => {
+    const before = change((r) => {
+      r.bonuses.channel = { enabled: true, label: "Cộng điểm theo phân luồng", xanh: 0, vang: 0, do: 0 };
+    });
+    const after = change((r) => {
+      r.bonuses.channel = { enabled: true, label: "Cộng điểm theo phân luồng", xanh: 0, vang: 0, do: 0.3 };
+    });
+    expect(diffRuleSets(before, after)).toEqual([
+      { path: "bonuses.channel.do", label: "Phân luồng · Luồng đỏ", before: "0", after: "0,3" },
+    ]);
+  });
+
+  it("đổi bật, luồng xanh, luồng vàng của phân luồng", () => {
+    const before = change((r) => {
+      r.bonuses.channel = { enabled: true, xanh: 0, vang: 0.1, do: 0.3 };
+    });
+    const after = change((r) => {
+      r.bonuses.channel = { enabled: false, xanh: 0.05, vang: 0.2, do: 0.3 };
+    });
+    expect(diffRuleSets(before, after)).toEqual([
+      { path: "bonuses.channel.enabled", label: "Phân luồng · Bật", before: "Có", after: "Không" },
+      { path: "bonuses.channel.xanh", label: "Phân luồng · Luồng xanh", before: "0", after: "0,05" },
+      { path: "bonuses.channel.vang", label: "Phân luồng · Luồng vàng", before: "0,1", after: "0,2" },
+    ]);
+  });
+
+  it("hồ sơ cũ không có channel so với bản đã sửa mức đỏ chỉ hiện 1 dòng thay đổi", () => {
+    const after = change((r) => {
+      r.bonuses.channel = { enabled: true, label: "Cộng điểm theo phân luồng", xanh: 0, vang: 0, do: 0.3 };
+    });
+    expect(diffRuleSets(baseRule(), after)).toEqual([
+      { path: "bonuses.channel.do", label: "Phân luồng · Luồng đỏ", before: "0", after: "0,3" },
+    ]);
+  });
 });

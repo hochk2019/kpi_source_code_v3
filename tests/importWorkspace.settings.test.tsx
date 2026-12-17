@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,23 +33,37 @@ const ecusConfig = {
     hasPassword: true, options: { encrypt: true, trustServerCertificate: false },
   },
 };
-const coConfig = { enabled: true, cron: '0 2 * * *', rangeDays: 7, threshold: 5, sampleLimit: 50, updatedAt: null, updatedBy: null };
-const coState = {
-  lastRunAt: null, range: null, mismatchCount: 0, totalChecked: 0, status: 'idle', error: null,
-  durationMs: 0, mismatches: [], triggered: false, limited: false, actor: null, reason: null,
-};
 const alertConfig = { enabled: true, thresholdDays: 7, autoResolveReviewed: false, channel: 'in-app' };
+
+const defaultProfile = {
+  id: 'default',
+  name: 'Mặc định',
+  isActive: true,
+  connection: ecusConfig.connection,
+  updatedAt: null,
+  updatedBy: null,
+};
 
 function makeApi() {
   return {
+    listEcusProfiles: vi.fn().mockResolvedValue({ profiles: [defaultProfile], activeProfileId: 'default' }),
+    createEcusProfile: vi.fn(),
+    updateEcusProfile: vi.fn(),
+    deleteEcusProfile: vi.fn(),
+    activateEcusProfile: vi.fn(),
+    testEcusProfile: vi.fn(),
     readEcusConfig: vi.fn().mockResolvedValue(ecusConfig),
     saveEcusConfig: vi.fn(),
     readEcusStatus: vi.fn(),
     readCoCodes: vi.fn().mockResolvedValue(coCodes),
+    readCoCodeCatalog: vi.fn().mockResolvedValue({
+      range: { from: '2026-01-01', to: '2026-12-17' },
+      codes: [{ code: 'A1', lineCount: 3, declarationCount: 2 }],
+      noCodeLineCount: 0,
+      totalLineCount: 3,
+      fetchedAt: '2026-12-17T10:00:00.000Z',
+    }),
     saveCoCodes: vi.fn(),
-    readCoDiscrepancy: vi.fn().mockResolvedValue({ config: coConfig, state: coState }),
-    saveCoDiscrepancyConfig: vi.fn(),
-    runCoDiscrepancy: vi.fn(),
     readAlertConfig: vi.fn().mockResolvedValue(alertConfig),
     saveAlertConfig: vi.fn(),
   };
@@ -72,10 +88,35 @@ describe('ImportSettingsTab', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  it('D3: src/ không còn coMonitor, CoDiscrepancy, co-discrepancy', () => {
+    const forbidden = ['coMonitor', 'CoDiscrepancy', 'co-discrepancy'];
+    const walk = (dir: string, out: string[] = []): string[] => {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        if (statSync(p).isDirectory()) walk(p, out);
+        else if (/\.(tsx?|jsx?)$/.test(name)) out.push(p);
+      }
+      return out;
+    };
+    const hits: string[] = [];
+    for (const file of walk(join(process.cwd(), 'src'))) {
+      const text = readFileSync(file, 'utf8');
+      for (const word of forbidden) {
+        if (text.includes(word)) hits.push(`${file}: ${word}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+
   it('resolveSettingsSections theo quyền', () => {
-    expect(resolveSettingsSections(resolveImportWorkspaceAccess(MANAGER))).toEqual(['connection', 'filters', 'coCodes', 'coMonitor']);
+    expect(resolveSettingsSections(resolveImportWorkspaceAccess(MANAGER))).toEqual(['connection', 'filters', 'coCodes']);
     expect(resolveSettingsSections(resolveImportWorkspaceAccess(ALERTS_ONLY))).toEqual(['alerts']);
-    expect(resolveSettingsSections(resolveImportWorkspaceAccess({ role: 'admin', permissions: { syncManage: true, alertsManage: true } }))).toHaveLength(5);
+    expect(resolveSettingsSections(resolveImportWorkspaceAccess({ role: 'admin', permissions: { syncManage: true, alertsManage: true } }))).toEqual([
+      'connection',
+      'filters',
+      'coCodes',
+      'alerts',
+    ]);
   });
 
   it('quyền nguồn: 4 section, mặc định connection, ghi importSection lên URL', async () => {
@@ -83,10 +124,10 @@ describe('ImportSettingsTab', () => {
     renderTab(MANAGER);
     expect(await screen.findByLabelText(COPY.connection.server)).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: COPY.title })).toBeTruthy();
-    expect(within(screen.getByRole('navigation', { name: COPY.sectionSelect })).getAllByRole('button')).toHaveLength(4);
+    expect(within(screen.getByRole('navigation', { name: COPY.sectionSelect })).getAllByRole('button')).toHaveLength(3);
     expect(navButton(COPY.sections.connection).getAttribute('aria-current')).toBe('page');
     await user.click(navButton(COPY.sections.coCodes));
-    expect(await screen.findByLabelText(COPY.coCodes.whitelist)).toBeTruthy();
+    expect(await screen.findByRole('switch', { name: 'Tính mã A1 là C/O' })).toBeTruthy();
     expect(new URLSearchParams(window.location.search).get('importSection')).toBe('coCodes');
   });
 
@@ -100,24 +141,28 @@ describe('ImportSettingsTab', () => {
   it('đọc importSection từ URL; giá trị không được phép → section đầu', async () => {
     window.history.replaceState(null, '', '/?importSection=coCodes');
     renderTab(MANAGER);
-    expect(await screen.findByLabelText(COPY.coCodes.whitelist)).toBeTruthy();
+    expect(await screen.findByRole('switch', { name: 'Tính mã A1 là C/O' })).toBeTruthy();
     cleanup();
     window.history.replaceState(null, '', '/?importSection=alerts');
     renderTab(MANAGER);
     expect(await screen.findByLabelText(COPY.connection.server)).toBeTruthy();
+    cleanup();
+    window.history.replaceState(null, '', '/?importSection=coMonitor');
+    renderTab(MANAGER);
+    expect(await screen.findByLabelText(COPY.connection.profileName)).toBeTruthy();
   });
 
   it('đổi section khi dirty: hỏi xác nhận, Hủy giữ section cũ, Đồng ý chuyển', async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, '', '/?importSection=coCodes');
     renderTab(MANAGER);
-    const wl = await screen.findByLabelText(COPY.coCodes.whitelist);
-    await user.type(wl, 'Z9');
+    const wl = await screen.findByRole('switch', { name: 'Tính mã A1 là C/O' });
+    await user.click(wl);
     confirmMock.mockResolvedValueOnce(false);
     await user.click(navButton(COPY.sections.connection));
     await waitFor(() => expect(confirmMock).toHaveBeenCalledTimes(1));
     expect(confirmMock.mock.calls[0][0]).toBe(COPY.unsavedConfirm);
-    expect(screen.getByLabelText(COPY.coCodes.whitelist)).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Tính mã A1 là C/O' })).toBeTruthy();
     expect(new URLSearchParams(window.location.search).get('importSection')).toBe('coCodes');
 
     confirmMock.mockResolvedValueOnce(true);
@@ -131,7 +176,7 @@ describe('ImportSettingsTab', () => {
     renderTab(MANAGER);
     await screen.findByLabelText(COPY.connection.server);
     await user.click(navButton(COPY.sections.coCodes));
-    expect(await screen.findByLabelText(COPY.coCodes.whitelist)).toBeTruthy();
+    expect(await screen.findByRole('switch', { name: 'Tính mã A1 là C/O' })).toBeTruthy();
     expect(confirmMock).not.toHaveBeenCalled();
   });
 
@@ -140,11 +185,11 @@ describe('ImportSettingsTab', () => {
     let guard: (() => Promise<boolean>) | null = null;
     window.history.replaceState(null, '', '/?importSection=coCodes');
     renderTab(MANAGER, makeApi(), (g) => { guard = g; });
-    const wl = await screen.findByLabelText(COPY.coCodes.whitelist);
+    const wl = await screen.findByRole('switch', { name: 'Tính mã A1 là C/O' });
     await waitFor(() => expect(guard).not.toBeNull());
     await expect(guard!()).resolves.toBe(true);
     expect(confirmMock).not.toHaveBeenCalled();
-    await user.type(wl, 'Z9');
+    await user.click(wl);
     confirmMock.mockResolvedValueOnce(false);
     await expect(guard!()).resolves.toBe(false);
     expect(confirmMock).toHaveBeenCalledTimes(1);
@@ -153,8 +198,8 @@ describe('ImportSettingsTab', () => {
     const user = userEvent.setup();
     window.history.replaceState(null, '', '/?importSection=coCodes');
     renderTab(MANAGER);
-    const wl = await screen.findByLabelText(COPY.coCodes.whitelist);
-    await user.type(wl, 'Z9');
+    const wl = await screen.findByRole('switch', { name: 'Tính mã A1 là C/O' });
+    await user.click(wl);
     const event = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);

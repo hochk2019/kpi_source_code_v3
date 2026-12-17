@@ -39,6 +39,7 @@ const EXPECTED_KEYS = [
   'source.file.monthFirstWarning',
   'source.ecus.connection',
   'source.ecus.connected',
+  'source.ecus.activeProfile',
   'source.ecus.checking',
   'source.ecus.notConfigured',
   'source.ecus.timeout',
@@ -72,6 +73,7 @@ const EXPECTED_KEYS = [
   'review.restored',
   'review.reviewedFilled',
   'review.rowsTruncated',
+  'review.filterTruncated',
   'review.limited',
   'review.issuesTitle',
   'review.issueItem',
@@ -158,6 +160,8 @@ const EXPECTED_KEYS = [
   'confirm.optionsTitle',
   'confirm.autoAssign',
   'confirm.autoAssignHint',
+  'confirm.restoreDeleted',
+  'confirm.restoreDeletedHint',
   'confirm.reasonLabel',
   'confirm.reasonCounter',
   'confirm.rechecking',
@@ -180,6 +184,23 @@ const EXPECTED_KEYS = [
   'progress.background',
   'progress.backgroundHint',
   'progress.backgroundBanner',
+  // spec ecus-import-overhaul lô B (design §2.4): tiến trình thật nguồn ECUS.
+  'progress.ecus.preparing',
+  'progress.ecus.querying',
+  'progress.ecus.planning',
+  'progress.ecus.planningCount',
+  'progress.ecus.writing',
+  'progress.ecus.writingCount',
+  'progress.ecus.finalizing',
+  'progress.ecus.fromSnapshot',
+  'progress.ecus.stageCount',
+  'progress.stages.fetch',
+  'progress.stages.plan',
+  'progress.stages.write',
+  'progress.stages.finish',
+  'progress.stageState.done',
+  'progress.stageState.active',
+  'progress.stageState.pending',
   'result.doneTitle',
   'result.failedTitle',
   'result.stats.imported',
@@ -205,6 +226,11 @@ const EXPECTED_KEYS = [
   // spec unknown-type-codes C2: dòng cảnh báo mã loại hình chưa có trong quy tắc sau khi nhập.
   'result.unknownTypeCodes',
   'result.openRules',
+  // spec ecus-import-overhaul lô B (design §2.4): màn thất bại nguồn ECUS nói rõ đã ghi hay chưa và hỏng ở bước nào.
+  'result.ecusNothingWritten',
+  'result.ecusFinalizeFailed',
+  'result.failedStage',
+  'result.deletedSkipped',
   'background.label',
   'toast.importDone',
   'toast.importFailed',
@@ -304,7 +330,6 @@ const EXPECTED_KEYS = [
   'settings.sections.connection',
   'settings.sections.filters',
   'settings.sections.coCodes',
-  'settings.sections.coMonitor',
   'settings.sections.alerts',
   'settings.sectionSelect',
   'settings.save',
@@ -331,6 +356,31 @@ const EXPECTED_KEYS = [
   'settings.connection.testOk',
   'settings.connection.testFailed',
   'settings.connection.required',
+  'settings.connection.profilesTitle',
+  'settings.connection.addProfile',
+  'settings.connection.profileLimit',
+  'settings.connection.profileName',
+  'settings.connection.activeBadge',
+  'settings.connection.noServer',
+  'settings.connection.saveProfile',
+  'settings.connection.useProfile',
+  'settings.connection.deleteProfile',
+  'settings.connection.cannotDeleteActive',
+  'settings.connection.activateTitle',
+  'settings.connection.activateBody',
+  'settings.connection.activateConfirm',
+  'settings.connection.deleteTitle',
+  'settings.connection.deleteBody',
+  'settings.connection.deleteConfirm',
+  'settings.connection.toastAdded',
+  'settings.connection.toastSaved',
+  'settings.connection.toastActivated',
+  'settings.connection.toastDeleted',
+  'settings.connection.profileNameTaken',
+  'settings.connection.invalidProfileName',
+  'settings.connection.profileLast',
+  'settings.connection.profileNotFound',
+  'settings.connection.cancel',
   'settings.filters.include',
   'settings.filters.exclude',
   'settings.filters.mstHint',
@@ -349,23 +399,25 @@ const EXPECTED_KEYS = [
   'settings.filters.autoInventory',
   'settings.filters.autoLateGrace',
   'settings.filters.monthFirst',
-  'settings.coCodes.whitelist',
-  'settings.coCodes.blacklist',
+  'settings.coCodes.description',
+  'settings.coCodes.catalogRange',
+  'settings.coCodes.reload',
+  'settings.coCodes.modeBlacklist',
+  'settings.coCodes.modeWhitelist',
+  'settings.coCodes.tableCaption',
+  'settings.coCodes.columns.code',
+  'settings.coCodes.columns.lineCount',
+  'settings.coCodes.columns.declarationCount',
+  'settings.coCodes.columns.isCo',
+  'settings.coCodes.switchAriaLabel',
+  'settings.coCodes.notSeenInMonths',
+  'settings.coCodes.blacklistOnlyB',
+  'settings.coCodes.noCodeLabel',
+  'settings.coCodes.notCounted',
+  'settings.coCodes.summaryLine',
+  'settings.coCodes.loadingCatalog',
+  'settings.coCodes.catalogError',
   'settings.coCodes.hint',
-  'settings.coCodes.conflict',
-  'settings.coMonitor.enabled',
-  'settings.coMonitor.cron',
-  'settings.coMonitor.rangeDays',
-  'settings.coMonitor.threshold',
-  'settings.coMonitor.sampleLimit',
-  'settings.coMonitor.runNow',
-  'settings.coMonitor.lastRun',
-  'settings.coMonitor.never',
-  'settings.coMonitor.runDone',
-  'settings.coMonitor.statusLabel',
-  'settings.coMonitor.status.idle',
-  'settings.coMonitor.status.ok',
-  'settings.coMonitor.status.error',
   'settings.alerts.enabled',
   'settings.alerts.thresholdDays',
   'settings.alerts.autoResolve',
@@ -391,6 +443,36 @@ describe('IMPORT_COPY', () => {
     expect(Object.keys(flat).sort()).toEqual([...EXPECTED_KEYS].sort());
   });
 
+  it('câu tiến trình và thất bại nguồn ECUS khớp nguyên văn design.md §2.2-§2.3', () => {
+    expect(flat['progress.ecus.preparing']).toBe('Đang chuẩn bị…');
+    expect(flat['progress.ecus.querying']).toBe('Đang truy vấn dữ liệu ECUS…');
+    expect(flat['progress.ecus.planning']).toBe('Đang đối chiếu với dữ liệu hiện có…');
+    expect(flat['progress.ecus.planningCount']).toBe('Đang đối chiếu {count} tờ với dữ liệu hiện có…');
+    expect(flat['progress.ecus.writing']).toBe('Đang ghi tờ khai…');
+    expect(flat['progress.ecus.writingCount']).toBe('Đang ghi tờ khai: {written}/{total}');
+    expect(flat['progress.ecus.finalizing']).toBe(
+      'Đang hoàn tất: đăng ký MST mới, đối chiếu giấy phép, ghi nhận máy truyền…',
+    );
+    expect(flat['progress.ecus.fromSnapshot']).toBe('Dùng lại dữ liệu đã kiểm tra, không truy vấn lại ECUS.');
+    expect(flat['progress.ecus.stageCount']).toBe('{written}/{total} tờ');
+    expect([
+      flat['progress.stages.fetch'],
+      flat['progress.stages.plan'],
+      flat['progress.stages.write'],
+      flat['progress.stages.finish'],
+    ]).toEqual(['Lấy dữ liệu', 'Đối chiếu', 'Ghi tờ khai', 'Hoàn tất']);
+    expect([
+      flat['progress.stageState.done'],
+      flat['progress.stageState.active'],
+      flat['progress.stageState.pending'],
+    ]).toEqual(['(đã xong)', '(đang làm)', '(chưa làm)']);
+    expect(flat['result.ecusNothingWritten']).toBe('Không có tờ khai nào được ghi.');
+    expect(flat['result.ecusFinalizeFailed']).toBe(
+      'Tờ khai đã được ghi, nhưng bước hoàn tất gặp lỗi. Hãy mở danh sách tờ khai để kiểm tra.',
+    );
+    expect(flat['result.failedStage']).toBe('Lỗi ở bước: {stage}');
+  });
+
   it('không có chuỗi rỗng', () => {
     for (const [key, value] of Object.entries(flat)) {
       expect(value.trim().length, key).toBeGreaterThan(0);
@@ -401,5 +483,64 @@ describe('IMPORT_COPY', () => {
     for (const [key, value] of Object.entries(flat)) {
       for (const word of FORBIDDEN) expect(value.includes(word), `${key} chứa "${word}"`).toBe(false);
     }
+  });
+});
+
+describe('hộp thoại xác nhận nhập ECUS (spec ecus-import-overhaul §2.5)', () => {
+  it('nói đúng: dùng lại dữ liệu vừa kiểm tra, không hứa lấy lại ECUS', () => {
+    expect(IMPORT_COPY.dialog.descriptionEcus).toBe('Hệ thống dùng lại dữ liệu ECUS vừa kiểm tra (khoảng {from} – {to}) và hợp nhất vào danh sách hiện có, không truy vấn lại ECUS. Nếu đã quá 30 phút kể từ lúc kiểm tra, hệ thống sẽ lấy lại dữ liệu và báo nếu có thay đổi. Tờ khai đã rà soát không bị ghi đè.');
+  });
+});
+
+describe('mục Mã C/O (spec ecus-import-overhaul §6.2)', () => {
+  it('câu chữ khớp nguyên văn design.md §6.2', () => {
+    const c = IMPORT_COPY.settings.coCodes;
+    expect(c.description).toBe('Bật mã biểu thuế nào được tính là dòng hàng có C/O.');
+    expect(c.catalogRange).toBe('Số liệu lấy từ ECUS {months} tháng gần nhất ({from} – {to}).');
+    expect(c.reload).toBe('Tải lại số liệu');
+    expect(c.modeBlacklist).toBe(
+      'Chế độ loại trừ: mã bắt đầu bằng B mới xuất hiện sau này sẽ tự được tính là C/O.',
+    );
+    expect(c.modeWhitelist).toBe(
+      'Chế độ chỉ định: chỉ các mã đang bật được tính là C/O; mã mới xuất hiện sẽ không được tính.',
+    );
+    expect(c.tableCaption).toBe('Mã biểu thuế và cách tính C/O');
+    expect(c.columns).toEqual({
+      code: 'Mã',
+      lineCount: 'Số dòng hàng',
+      declarationCount: 'Số tờ khai',
+      isCo: 'Tính là C/O',
+    });
+    expect(c.switchAriaLabel).toBe('Tính mã {code} là C/O');
+    expect(c.notSeenInMonths).toBe('Không thấy trong {months} tháng gần nhất');
+    expect(c.blacklistOnlyB).toBe('Chỉ mã bắt đầu bằng B mới được tính ở chế độ loại trừ');
+    expect(c.noCodeLabel).toBe('Dòng không có mã biểu thuế');
+    expect(c.notCounted).toBe('Không tính');
+    expect(c.summaryLine).toBe('Theo lựa chọn hiện tại: {on} / {total} dòng hàng được tính là C/O.');
+    expect(c.loadingCatalog).toBe('Đang tải số liệu từ ECUS…');
+    expect(c.catalogError).toBe('Không lấy được số liệu từ ECUS: {message}. Vẫn có thể bật/tắt các mã đã lưu.');
+    expect(c.hint).toBe(
+      'Thay đổi áp dụng cho tờ khai lấy về từ lúc lưu. Với tờ khai đã có, đồng bộ lại khoảng ngày đó sẽ cập nhật số dòng C/O mới, nhưng tờ đang có C/O sẽ không bị đưa về 0.',
+    );
+  });
+});
+
+describe('đợt 3 xem trước chia đều và khôi phục tờ đã xóa (spec ecus-import-overhaul §8.2, §9.2)', () => {
+  it('câu chữ khớp nguyên văn design.md §8.2 và §9.2', () => {
+    expect(IMPORT_COPY.review.rowsTruncated).toBe(
+      'Đang hiển thị {shown}/{total} dòng, chia đều theo trạng thái. Số liệu tổng tính trên toàn bộ dữ liệu.',
+    );
+    expect(IMPORT_COPY.review.filterTruncated).toBe(
+      'Đang hiển thị {shown}/{count} dòng ở trạng thái này. Số liệu tổng tính trên toàn bộ dữ liệu.',
+    );
+    expect(IMPORT_COPY.confirm.restoreDeleted).toBe(
+      'Khôi phục {count} tờ khai đã xóa (vẫn còn trong dữ liệu nguồn)',
+    );
+    expect(IMPORT_COPY.confirm.restoreDeletedHint).toBe(
+      'Bỏ chọn để giữ các tờ khai này ở trạng thái đã xóa.',
+    );
+    expect(IMPORT_COPY.result.deletedSkipped).toBe(
+      'Đã bỏ qua {count} tờ khai đã xóa (không khôi phục).',
+    );
   });
 });

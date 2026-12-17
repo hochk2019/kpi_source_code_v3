@@ -1,19 +1,23 @@
 export default function RuleNumberInput({
+  id = undefined,
   value,
   onChange,
   step = "0.1",
   disabled = false,
   ariaLabel = undefined,
+  ariaDescribedBy = undefined,
 }) {
   const display = value === 0 ? 0 : value ?? "";
 
   return (
     <input
+      id={id}
       type="number"
       step={step}
       value={display}
       disabled={disabled}
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
       onChange={(event) => {
         const raw = event.target.value;
         if (raw === "") {

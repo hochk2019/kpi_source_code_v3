@@ -110,10 +110,27 @@ describe('mapSheetRows', () => {
     ]);
     expect(toFileImportPayloadRow(mapped[0])).toMatchObject({ so_tk: '905010000060', date: '', source_row_number: 2 });
   });
+
+  it('J7: file Excel có cột Phân luồng giá trị Vàng ánh xạ ra phan_luong: Vàng', () => {
+    const mapped = mapSheetRows(
+      [{ 'Số tờ khai': '105123456780', 'Ngày đăng ký': '15/07/2026', 'Phân luồng': 'Vàng' }],
+      { autoAssignStaff: false },
+    );
+    expect(mapped[0].phan_luong).toBe('Vàng');
+  });
+
+  it('J8: file Excel không có cột Phân luồng không lỗi và phan_luong rỗng', () => {
+    const mapped = mapSheetRows(
+      [{ 'Số tờ khai': '105123456780', 'Ngày đăng ký': '15/07/2026' }],
+      { autoAssignStaff: false },
+    );
+    expect(mapped[0].phan_luong ?? '').toBe('');
+  });
 });
 
 describe('importTemplate', () => {
-  it('mọi header mẫu ánh xạ đúng field qua mapRow', () => {
+  it('J6: mẫu Excel tải về có cột cuối Phân luồng và mọi header ánh xạ đúng field qua mapRow', () => {
+    expect(IMPORT_TEMPLATE_HEADERS.at(-1)).toBe('Phân luồng');
     expect(IMPORT_TEMPLATE_EXAMPLE_ROW).toHaveLength(IMPORT_TEMPLATE_HEADERS.length);
     const row: Record<string, string> = {};
     IMPORT_TEMPLATE_HEADERS.forEach((header, i) => {
@@ -133,6 +150,7 @@ describe('importTemplate', () => {
       agency: '',
       co_line_count: 0,
       so_luong_gp: 2,
+      phan_luong: 'Xanh',
     });
   });
 

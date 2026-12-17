@@ -86,6 +86,46 @@ describe('ImportConfirmStep', () => {
     rerender(makeState({ status: 'confirm' }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Bắt đầu nhập' })));
   });
+
+  it('H4: summary.restored = 1 hiện checkbox khôi phục mặc định bật và chữ nhỏ ở cả file và ECUS; 0 thì ẩn', () => {
+    const restoredSummary = { ...summary, toInsert: 123, restored: 1 };
+    const { dispatch, rerender } = setup(
+      makeState({ source: 'ecus', file: null, preview: { source: 'ecus', summary: restoredSummary } as unknown as ImportPreview }),
+    );
+    const box = screen.getByRole('checkbox', {
+      name: 'Khôi phục 1 tờ khai đã xóa (vẫn còn trong dữ liệu nguồn)',
+    });
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    const hint = screen.getByText('Bỏ chọn để giữ các tờ khai này ở trạng thái đã xóa.');
+    expect(hint.className).toContain('text-sm');
+    expect(hint.className).toContain('text-ds-text-muted');
+    fireEvent.click(box);
+    expect(dispatch).toHaveBeenCalledWith({ type: 'OPTIONS_CHANGED', options: { restoreDeleted: false } });
+
+    rerender(makeState({ source: 'file', preview: { source: 'file', summary: restoredSummary } as unknown as ImportPreview }));
+    expect(
+      screen.getByRole('checkbox', { name: 'Khôi phục 1 tờ khai đã xóa (vẫn còn trong dữ liệu nguồn)' }),
+    ).toBeTruthy();
+
+    rerender(makeState({ source: 'ecus', file: null, preview: { source: 'ecus', summary: { ...summary, restored: 0 } } as unknown as ImportPreview }));
+    expect(screen.queryByRole('checkbox', { name: /Khôi phục .* tờ khai đã xóa/ })).toBeNull();
+  });
+
+  it('H5: bỏ chọn khôi phục trừ số tờ bị bỏ khỏi dòng tổng và hộp thoại xác nhận', () => {
+    const restoredSummary = { ...summary, toInsert: 123, toUpdate: 2, restored: 1 };
+    const base = createInitialWizardState({ canUploadFile: true, canSyncEcus: true });
+    setup(
+      makeState({
+        status: 'confirmDialog',
+        source: 'file',
+        options: { ...base.options, restoreDeleted: false },
+        preview: { source: 'file', summary: restoredSummary } as unknown as ImportPreview,
+      }),
+    );
+    expect(screen.getByText(/Sẽ thêm mới 122 · cập nhật 2/)).toBeTruthy();
+    expect(screen.getByText('Xác nhận nhập 124 tờ khai')).toBeTruthy();
+    expect(screen.getByText(/Hệ thống sẽ thêm mới 122 và cập nhật 2 tờ khai/)).toBeTruthy();
+  });
 });
 
 describe('ImportCommitDialog', () => {
@@ -118,5 +158,21 @@ describe('ImportCommitDialog', () => {
     fireEvent.click(ok);
     fireEvent.click(ok);
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('restoreDeleted = false trừ summary.restored khỏi số thêm mới và tổng trong hộp thoại', () => {
+    render(
+      <ImportCommitDialog
+        open
+        source="file"
+        summary={{ ...summary, toInsert: 123, toUpdate: 2, restored: 1 }}
+        restoreDeleted={false}
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+        pending={false}
+      />,
+    );
+    expect(screen.getByText('Xác nhận nhập 124 tờ khai')).toBeTruthy();
+    expect(screen.getByText(/Hệ thống sẽ thêm mới 122 và cập nhật 2 tờ khai/)).toBeTruthy();
   });
 });

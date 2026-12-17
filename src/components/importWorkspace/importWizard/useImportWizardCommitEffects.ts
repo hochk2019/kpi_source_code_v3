@@ -37,13 +37,14 @@ export function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
-function jobFailureError(job: ImportJob): ImportUiError {
+export function jobFailureError(job: ImportJob): ImportUiError {
   const code = job.error?.code ?? 'job_failed';
   const message =
     code === 'preview_stale'
       ? IMPORT_COPY.errors.previewStale
       : job.error?.message || IMPORT_COPY.errors.unknown;
-  return { stage: 'commit', code, message };
+  const failedStage = job.error?.stage;
+  return failedStage ? { stage: 'commit', code, message, failedStage } : { stage: 'commit', code, message };
 }
 
 export function useImportWizardCommitEffects(
@@ -60,7 +61,10 @@ export function useImportWizardCommitEffects(
   const poller = useImportJobPoller({
     readJob: (jobId, signal) => depsRef.current.api.readJob(jobId, signal),
     onUpdate: (job) =>
-      dispatch({ type: 'JOB_UPDATED', job: { id: job.id, status: job.status, step: job.step, progress: job.progress } }),
+      dispatch({
+        type: 'JOB_UPDATED',
+        job: { id: job.id, status: job.status, step: job.step, progress: job.progress, detail: job.detail },
+      }),
     onTerminal: (job) => {
       clearActiveImportJob();
       if (job.status === 'completed' && job.result) {
@@ -94,6 +98,7 @@ export function useImportWizardCommitEffects(
         reason,
         previewHash,
         autoAssignStaff: s.options.autoAssignStaff,
+        restoreDeleted: s.options.restoreDeleted,
       };
       depsRef.current.api.commitFile(body, signal).then(
         (result) => {
@@ -116,6 +121,7 @@ export function useImportWizardCommitEffects(
           fetchedTotal: s.preview?.fetched,
           reason,
           async: true,
+          restoreDeleted: s.options.restoreDeleted,
         };
         const startedAt = s.startedAt ?? Date.now();
         depsRef.current.api.commitEcus(body, signal).then(

@@ -72,6 +72,8 @@ export interface ImportPreview {
   source: 'file' | 'ecus';
   summary: ImportPreviewSummary;
   rows: ImportPreviewRow[];
+  /** Số dòng thực trả theo từng trạng thái (để chia đều xem trước). Job cũ không có trường này. */
+  rowsByAction?: Record<ImportRowAction, number>;
   rowsTruncated: boolean;
   limited: boolean;
   issues: ImportPreviewIssue[];
@@ -91,6 +93,10 @@ export interface ImportCommitResult {
   actor: string;
   reason: string;
   jobId?: string;
+  /** ecus-import-overhaul: commit dùng ảnh chụp của lần xem trước, không truy vấn lại ECUS. Job cũ không có trường này. */
+  usedPreviewSnapshot?: boolean;
+  /** ecus-import-overhaul: số tờ khai đã xóa mềm bị bỏ qua khi người dùng không chọn khôi phục. */
+  deletedSkipped?: number;
   /** R3.5: kết quả đăng ký MST mới sau commit; job cũ có thể không có trường này. */
   mstRegistration?: MstRegistrationSummary;
   /** R5.3: kết quả đối chiếu giấy phép sau commit; job cũ có thể không có trường này. */
@@ -118,6 +124,20 @@ export interface ImportUpdateDetail {
 
 export type ImportJobStatus = 'queued' | 'running' | 'completed' | 'failed';
 
+/** Giai đoạn thật của job ECUS (design §1): dùng cho `ImportJob.detail.stage` và `ImportJob.error.stage`. */
+export type ImportJobStage = 'querying' | 'planning' | 'writing' | 'finalizing';
+
+/** Sự kiện MỚI NHẤT của job đang chạy; không có khi job đã kết thúc. */
+export interface ImportJobDetail {
+  stage: ImportJobStage;
+  /** Chỉ ở stage 'writing'. */
+  written?: number;
+  total?: number;
+  /** Chỉ ở stage 'planning'. */
+  fetched?: number;
+  fromSnapshot?: boolean;
+}
+
 export interface ImportJob {
   id: string;
   source: 'ecus' | 'file';
@@ -136,8 +156,9 @@ export interface ImportJob {
   finishedAt: string | null;
   step?: string;
   progress?: number;
+  detail?: ImportJobDetail;
   result: ImportCommitResult | null;
-  error: { message: string; code?: string; number?: number } | null;
+  error: { message: string; code?: string; number?: number; stage?: ImportJobStage } | null;
 }
 
 export type MappedImportRow = Record<string, unknown> & {
@@ -188,6 +209,21 @@ export interface EcusAutoSyncConfig {
   [key: string]: unknown;
 }
 
+/** Hồ sơ kết nối ECUS (xem design §3.2). */
+export interface EcusConnectionProfileView {
+  id: string;
+  name: string;
+  isActive: boolean;
+  connection: EcusConnectionConfig;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface EcusProfilesList {
+  profiles: EcusConnectionProfileView[];
+  activeProfileId: string;
+}
+
 export interface EcusSyncConfig {
   enabled: boolean;
   schedule: string;
@@ -197,6 +233,8 @@ export interface EcusSyncConfig {
   includeTaxCodes: string[];
   excludeTaxCodes: string[];
   connection: EcusConnectionConfig;
+  activeProfile?: { id: string; name: string };
+  profiles?: EcusConnectionProfileView[];
   auto?: EcusAutoSyncConfig;
   updatedAt?: string | null;
   updatedBy?: string | null;
@@ -218,34 +256,18 @@ export interface CoCodeConfig {
   updatedBy: string | null;
 }
 
-export interface CoDiscrepancyConfig {
-  enabled: boolean;
-  cron: string;
-  rangeDays: number;
-  threshold: number;
-  sampleLimit: number;
-  updatedAt: string | null;
-  updatedBy: string | null;
+export interface CoCodeCatalogEntry {
+  code: string;
+  lineCount: number;
+  declarationCount: number;
 }
 
-export interface CoDiscrepancyState {
-  lastRunAt: string | null;
-  range: { from: string; to: string } | null;
-  mismatchCount: number;
-  totalChecked: number;
-  status: string;
-  error: string | null;
-  durationMs: number;
-  mismatches: unknown[];
-  triggered: boolean;
-  limited: boolean;
-  actor: string | null;
-  reason: string | null;
-}
-
-export interface CoDiscrepancyPayload {
-  config: CoDiscrepancyConfig;
-  state: CoDiscrepancyState;
+export interface CoCodeCatalog {
+  range: { from: string; to: string };
+  codes: CoCodeCatalogEntry[];
+  noCodeLineCount: number;
+  totalLineCount: number;
+  fetchedAt: string;
 }
 
 export interface DeclarationAlertConfig {

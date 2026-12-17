@@ -2,7 +2,15 @@
 // Đầu vào là row của GET /api/v4/declarations/page (buildCanonicalDeclaration + key/late/duplicate/
 // licenseReconcileState/deleted_at). Nhãn hiệu trống dùng "—" đúng design 7.3.
 
+import { normalizeCustomsChannel } from "../../../../packages/domain/src/customsChannel.js";
+
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})/;
+
+export const CHANNEL_LABELS = Object.freeze({
+  xanh: "Xanh",
+  vang: "Vàng",
+  do: "Đỏ",
+});
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 const num = (value) => {
@@ -74,6 +82,8 @@ export function declRowView(row) {
     mst: text(source.mst),
     company: text(source.company_name),
     typeCode: text(source.customs_type_code),
+    channel: normalizeCustomsChannel(source.customs_channel ?? source.phan_luong),
+    channelLabel: CHANNEL_LABELS[normalizeCustomsChannel(source.customs_channel ?? source.phan_luong)] ?? "",
     isExport: Boolean(source.is_export),
     itemCount: num(source.item_count),
     licenseCount: num(source.license_count) || licenseCodes.length,

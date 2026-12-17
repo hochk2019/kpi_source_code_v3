@@ -18,6 +18,7 @@ export const EXPORT_HEADERS = [
   "Công ty",
   "Loại hình",
   "Nhập/Xuất",
+  "Luồng",
   "Mục hàng",
   "Giấy phép",
   "Mã giấy phép",
@@ -47,7 +48,7 @@ export class ExportLimitError extends Error {
 
 const yes = (flag) => (flag ? "Có" : "");
 
-/** Một hàng server → 17 ô theo đúng thứ tự EXPORT_HEADERS. */
+/** Một hàng server → 18 ô theo đúng thứ tự EXPORT_HEADERS. */
 export function rowToExportCells(row, pointForRow = null) {
   const view = declRowView(row);
   const point = typeof pointForRow === "function" ? pointForRow(row) : "";
@@ -58,6 +59,7 @@ export function rowToExportCells(row, pointForRow = null) {
     view.company,
     view.typeCode,
     view.isExport ? "Xuất khẩu" : "Nhập khẩu",
+    view.channelLabel,
     view.itemCount,
     view.licenseCount,
     view.licenseCodes.join(", "),

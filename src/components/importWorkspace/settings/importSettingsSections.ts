@@ -2,9 +2,9 @@ import type { ImportWorkspaceAccess } from '../importWorkspaceAccess';
 
 export const IMPORT_SECTION_PARAM = 'importSection';
 
-export type ImportSettingsSectionId = 'connection' | 'filters' | 'coCodes' | 'coMonitor' | 'alerts';
+export type ImportSettingsSectionId = 'connection' | 'filters' | 'coCodes' | 'alerts';
 
-const SOURCE_SECTIONS: ImportSettingsSectionId[] = ['connection', 'filters', 'coCodes', 'coMonitor'];
+const SOURCE_SECTIONS: ImportSettingsSectionId[] = ['connection', 'filters', 'coCodes'];
 
 export function resolveSettingsSections(
   access: Pick<ImportWorkspaceAccess, 'canManageSources' | 'canManageAlerts'>,

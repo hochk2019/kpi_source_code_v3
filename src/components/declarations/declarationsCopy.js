@@ -79,6 +79,7 @@ export const COLUMNS = {
   number: "Số tờ khai",
   company: "Công ty",
   type: "Loại hình",
+  channel: "Luồng",
   items: "Mục hàng",
   license: "Giấy phép",
   co: "C/O",
@@ -125,6 +126,7 @@ export const PANEL = {
   tabInfo: "Thông tin",
   tabKpi: "Điểm KPI",
   tabHistory: "Lịch sử",
+  channel: "Phân luồng",
   deleteOne: "Xoá tờ khai",
   licenseCount: "Số giấy phép",
   excludedTitle: "Bị loại theo quy tắc",
@@ -162,6 +164,7 @@ export const SLIPS = {
   title: "Phiếu điểm liên quan",
   empty: "Chưa có phiếu điểm nào gắn với tờ khai này.",
   add: "Thêm phiếu điểm",
+  declarationPointsDeducted: "Điểm của tờ khai bị trừ: <points>",
 };
 
 // history
