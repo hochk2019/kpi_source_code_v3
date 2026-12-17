@@ -57,3 +57,12 @@ Trong log khởi động sẽ xuất hiện thông báo kết nối ECUS thành 
 3. Khởi động lại dịch vụ backend KPI; module sẽ tự nạp mật khẩu mới ngay lần chạy đầu tiên.
 
 Việc áp dụng DPAPI giúp đảm bảo thông tin nhạy cảm chỉ giải mã được trên máy chủ Windows cụ thể, giảm rủi ro rò rỉ khi sao chép file cấu hình.
+
+## Mật khẩu nhập ở màn "Cấu hình nguồn → Kết nối ECUS" (từ 2026-12-17)
+
+Mật khẩu gõ ở màn hồ sơ kết nối được mã hoá AES-256-GCM trước khi lưu vào bảng `config_documents` (dạng `enc:v1:...`); màn hình và API không bao giờ trả mật khẩu về. Chỉ giải mã ngay trước khi mở kết nối SQL Server.
+
+- Khoá mã hoá lấy từ biến môi trường `KPI_CONFIG_ENCRYPTION_KEY` (ít nhất 32 ký tự). Không đặt biến thì máy chủ tự tạo file khoá ở `KPI_CONFIG_ENCRYPTION_KEY_FILE` (mặc định `data/config-encryption.key` trong thư mục chạy máy chủ) ở lần lưu đầu tiên và ghi một dòng log `[config-secret]`.
+- **Sao lưu file khoá (hoặc giá trị biến) cùng với cơ sở dữ liệu.** Khôi phục cơ sở dữ liệu sang máy khác mà thiếu khoá thì mật khẩu đã lưu không giải mã được: màn kiểm tra kết nối báo "Mật khẩu ECUS đã lưu không giải mã được…" — chỉ cần nhập lại mật khẩu ở Cấu hình nguồn → Kết nối ECUS.
+- File khoá đã nằm trong `.gitignore`; không commit, không gửi qua chat/email.
+- Mật khẩu để trống trong hồ sơ thì vẫn dùng biến môi trường `ECUS_SQL_PASSWORD` / file DPAPI ở các mục trên như trước.

@@ -100,6 +100,8 @@ Several big test or build jobs at once have frozen this PC and closed the IDE.
 
 ## 8. Test stack (isolated, for real checks)
 
+- **When Lan asks to "bật server" / start the server so she can test: ALWAYS start this PostgreSQL test stack (API 5001 + UI 4180) and give her `http://127.0.0.1:4180/`. Never `pnpm dev` for her (port 5173 runs on the SQLite file `data/storage.sqlite`, not the test data she knows).** Check first whether 5001/4180 already answer; rebuild the server (`pnpm run build:server-v4`) before restarting the API after server changes.
+
 - DB: Docker `kpi-cutover-db`, `127.0.0.1:5433`, database `kpi_cutover`.
 - API: `pwsh -NoProfile -File .cutover/start-api.ps1` (port 5001, runs `dist/server-v4`, so build the server first). UI: `.cutover/run-ui.ps1` (settings in `.cutover/ui.json`).
 - Start servers in the background from a script file: the shell tool blocks inline server commands with a host and port.
@@ -117,6 +119,7 @@ Several big test or build jobs at once have frozen this PC and closed the IDE.
 Global agents (in `~/.kiro/agents/` and `~/.claude/agents/`): `planner` (read-only plan) then `coder` (implements the approved plan with tests) then tests then `reviewer` (read-only, ranks findings) then `user-proxy` (plays Lan, walks the flow, reports in Vietnamese).
 - Use the full chain for non-trivial features. A small, clear fix can skip `planner` and `user-proxy`.
 - One sub-agent = one slice with explicit files. Parallel sub-agents must not share files and must not each run heavy jobs (§3).
+- External agents (Cursor, Antigravity): dispatch with `node .cutover/agent-run.mjs <cursor|agy> <model> <briefFile> <reportFile>` (brief in a file, prompt is one ASCII sentence, stream log `.tmp/agent-*.tmp.log`). Wait for the process to exit (background shell + read output with a long timeout), never fixed sleeps. Probe quota once per session with a one-line brief; default models: Cursor `composer-2.5` (fast) for clear-spec lots, `grok-4.7-high` only for hard/security lots; Antigravity `gemini-4-hydrogen-high` for UI.
 - Sub-agents never commit or push. The main session re-checks (`git status`, tests) before marking work done, then commits when Lan asks.
 
 ## 11. Ending a session

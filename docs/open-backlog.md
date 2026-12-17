@@ -102,6 +102,13 @@ Spec: `.kiro/specs/ecus-sync-declaration-write-fix` (completed 2026-09-25).
 - `cng-jan` (P2, CLOSED 2026-11-23) - ECUS `co_count` luon 0 vi `mapImportedDeclaration` khong doc cot `co_count_num`; da sua o task 7.2 spec `import-dates-and-dedup` (`FIELD_ALIASES.co_line_count`, test `tests/server-v4/declarationsEcusCoCount.test.ts`).
 - `cng-6um` (P2, CLOSED 2026-12-11 - Lan xac nhan khong can truong nhanh trong he thong KPI — khong bo sung query ECUS; out of scope) - Query ECUS mac dinh thieu cot nhanh nen `nhanh` luon rong; xem xet bo sung cot nhanh vao query.
 
+## ECUS Import Overhaul
+
+Spec: `.kiro/specs/ecus-import-overhaul` (2026-12-17; doc `progress.md`).
+
+- `cng-em59` (P1, feature, CLOSED 2026-12-17) - nhap ECUS lam lai theo spec ecus-import-overhaul (5 dot, lo A-L); trien khai that can ap migration 029 + 030 va sao luu khoa data/config-encryption.key cung CSDL.
+- [ ] `cng-642b` (P3, bug) - man ket qua nhap ECUS hien 'Lo —' (thieu ma lo); co tu truoc.
+
 ## Import Area Redesign
 Spec: `.kiro/specs/import-area-redesign` (tasks muc 1-13 xong 2026-11-20; nghiem thu thuc te: ECUS 7 ngay fetched 546, file-preview/file-commit, delete/restore/duplicates).  
 Epic: `cng-0jr` (P1, IN_PROGRESS) - con lai follow-up `cng-0jr.7`, `cng-0jr.10`.
@@ -175,7 +182,6 @@ Current open epics:
 - `cng-ubvz` (P2, epic, CLOSED 2026-12-08 - xong 15/15 task + nghiem thu doc lap E2/E3) - Spec `.kiro/specs/ecus-operator-attribution/`: doc may truyen/khai tam/nhap nhap va co nhap XML tu ECUS (chi doc), danh muc may tinh o tab "May tinh" cua trang Gan MST, danh sach to khai lech nguoi lam voi xu ly hang loat. Nghiem thu doc lap: parity luat-vs-view 15/16 (T15 lech da biet -> cng-ujs6), API 51/51 x 2 lan, trinh duyet 18/18, ECUS that chi-doc tren DB nhap (25 to MST 2300861878 ve dung Ha 14/Hanh 11, 0 sai); da sua 2 loi nho kem test hoi quy; go-live theo trinh tu trong bao cao (migration 022 chua ap o moi truong that).
 
 Current highest-priority ready items:
-- `cng-beh6` (P3, bug) - preview/dong bo ECUS khoang ngay rong (~4+ ngay, vai tram to) timeout 120s vi SQL Server compat 100 khong phan trang duoc; van de CO SAN truoc tinh nang hq-office-stats, lo ra khi Lan thu 11 ngay (2026-12-11); dong bo tu dong 1-2 ngay khong anh huong; huong dan tam: chia nho 2-3 ngay/lan. Phuong an: tang timeout / tu chia nho khoang / toi uu truy van
 - `cng-72i8` (P3, y tuong hoan) - trang quan tri cho phep tu sua ten hien thi chi cuc trong hq_office_catalog; xuat phat tu cau hoi cua Lan luc nghiem thu hq-office-stats (2026-12-11), Lan dong y hoan vi danh muc tu hoc khi nhap to khai va nhu cau doi ten rat hiem
 - `cng-0jr.7` - ap dung migration 012 (declaration_events bo FK) o moi moi truong
 - `cng-9tac` - ap dung migration 013-015 (duong luu Diem KPI +/-, Quy tac KPI, Gan MST) o moi moi truong
