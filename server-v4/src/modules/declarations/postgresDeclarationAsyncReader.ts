@@ -31,6 +31,7 @@ export type CanonicalDeclarationRow = {
   license_reconciled_at?: unknown;
   customs_office_code?: unknown;
   customs_office_name?: unknown;
+  customs_channel?: unknown;
 };
 
 export const READ_CANONICAL_DECLARATION_ROWS_SQL =
@@ -68,13 +69,14 @@ export const READ_CANONICAL_DECLARATION_ROWS_SQL =
   "COALESCE(d.license_rule_stamp, '') AS license_rule_stamp, " +
   "COALESCE(d.customs_office_code, '') AS customs_office_code, " +
   "COALESCE(d.customs_office_name, '') AS customs_office_name, " +
+  "COALESCE(d.customs_channel, '') AS customs_channel, " +
   // license_reconciled_at phải đứng CUỐI select: postgresDeclarationPageStore chèn cột bằng
   // anchor chuỗi 'license_reconciled_at FROM declarations d' và 'd.license_reconciled_at ORDER BY'.
   'd.license_reconciled_at::text AS license_reconciled_at ' +
   'FROM declarations d ' +
   'LEFT JOIN declaration_license_codes dlc ON dlc.declaration_id = d.id ' +
   'WHERE d.deleted_at IS NULL ' +
-  'GROUP BY d.id, d.declaration_no, d.declaration_no_raw, d.branch_code, d.declared_at, d.tax_code, d.company_name, d.customs_type_code, d.item_count, d.license_count, d.staff_name_snapshot, d.team_name_snapshot, d.agency_text, d.is_export, d.co_line_count, d.reviewed, d.reviewed_at, d.reviewed_by, d.license_rule_stamp, d.customs_office_code, d.customs_office_name, d.license_reconciled_at ' +
+  'GROUP BY d.id, d.declaration_no, d.declaration_no_raw, d.branch_code, d.declared_at, d.tax_code, d.company_name, d.customs_type_code, d.item_count, d.license_count, d.staff_name_snapshot, d.team_name_snapshot, d.agency_text, d.is_export, d.co_line_count, d.reviewed, d.reviewed_at, d.reviewed_by, d.license_rule_stamp, d.customs_office_code, d.customs_office_name, d.customs_channel, d.license_reconciled_at ' +
   'ORDER BY d.declared_at DESC, d.declaration_no DESC, d.branch_code DESC';
 
 const SO_TK_QUERY_BATCH_SIZE = 500;
@@ -281,6 +283,7 @@ export function buildCanonicalDeclaration(row: CanonicalDeclarationRow): Record<
     ma_hq: normalizeText(row?.customs_office_code),
     customs_office_name: normalizeText(row?.customs_office_name),
     ten_hq: normalizeText(row?.customs_office_name),
+    customs_channel: normalizeText(row?.customs_channel),
   };
 }
 

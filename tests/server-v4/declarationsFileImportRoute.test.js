@@ -119,6 +119,8 @@ describe("server-v4 declarations file import route", () => {
         updated: 1,
         skipped: 0,
         reviewLocked: 0,
+        deletedSkipped: 0,
+        restored: 0,
         runAt: expect.any(String),
         actor: "uploader",
         reason: "file-import:imports.xlsx",

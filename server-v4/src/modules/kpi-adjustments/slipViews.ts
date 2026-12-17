@@ -80,6 +80,7 @@ function slipViewOf(row: Row, actor: KpiAdjustmentActor | null) {
     unitPoints: numOrNull((row as Record<string, unknown>).unitPoints),
     extraQuantity: numOrNull((row as Record<string, unknown>).extraQuantity),
     extraUnitPoints: numOrNull((row as Record<string, unknown>).extraUnitPoints),
+    declarationPoints: numOrNull((row as Record<string, unknown>).declarationPoints ?? (row as Record<string, unknown>).declaration_points),
     totalPoints: numOrNull((row as Record<string, unknown>).totalPoints),
     references: strList((row as Record<string, unknown>).references),
     companyName: str((row as Record<string, unknown>).companyName),
@@ -217,6 +218,7 @@ export function buildSlipInbox(input: { rows: Row[]; actor: KpiAdjustmentActor |
       staffName: str(row.staffName),
       fullLabel: fullLabelOf(row).fullLabel,
       totalPoints: numOrNull((row as Record<string, unknown>).totalPoints),
+      declarationPoints: numOrNull((row as Record<string, unknown>).declarationPoints ?? (row as Record<string, unknown>).declaration_points),
       createdBy: str(row.createdBy),
       createdAt: row.createdAt,
     }));
@@ -236,6 +238,7 @@ export function buildSlipInbox(input: { rows: Row[]; actor: KpiAdjustmentActor |
           month: row.month,
           fullLabel: fullLabelOf(row).fullLabel,
           totalPoints: numOrNull((row as Record<string, unknown>).totalPoints),
+          declarationPoints: numOrNull((row as Record<string, unknown>).declarationPoints ?? (row as Record<string, unknown>).declaration_points),
           reason: rejection?.detail ?? '',
           rejectedBy: rejection?.actor ?? '',
           rejectedAt: rejection?.ts ?? '',
@@ -253,6 +256,7 @@ export function lookupDeclarations(input: {
   declarations: Record<string, unknown>[];
   rows: Row[];
   timeline: TeamTimeline;
+  kpiPointsOf?: (facts: ReturnType<typeof declarationFacts>) => number;
 }) {
   const query = str(input.q).trim();
   if (query.length < 3) return { items: [] };
@@ -287,7 +291,7 @@ export function lookupDeclarations(input: {
         staffName: str(row.staffName),
         status: row.status,
       }));
-    return {
+    const item: Record<string, unknown> = {
       soTk: facts.soTk,
       date: facts.date,
       month: facts.date ? facts.date.slice(0, 7) : '',
@@ -298,6 +302,10 @@ export function lookupDeclarations(input: {
       deleted: facts.deleted,
       slips,
     };
+    if (input.kpiPointsOf) {
+      item.kpiPoints = input.kpiPointsOf(facts);
+    }
+    return item;
   });
 
   return { items };

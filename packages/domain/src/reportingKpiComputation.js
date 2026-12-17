@@ -1,5 +1,6 @@
 import { DEFAULT_RULES } from "./defaultRules.js";
 import { coLineCount } from "./co.js";
+import { customsChannelBonusPoints } from "./customsChannel.js";
 import { splitAgencyList } from "./agencyLabel.js";
 
 const DIRECT_LICENSE_COUNT_FIELDS = [
@@ -254,6 +255,8 @@ export function computeKPI(row, rulesInput, cachedMaps) {
       }
     }
   }
+
+  point += customsChannelBonusPoints(row, rules?.bonuses?.channel);
 
   return Math.max(0, Math.round((point + Number.EPSILON) * 10) / 10);
 }

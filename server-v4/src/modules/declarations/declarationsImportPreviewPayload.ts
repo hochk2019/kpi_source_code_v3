@@ -29,10 +29,14 @@ export type ImportPreviewSummary = {
 
 export type ImportPreviewPayloadRow = DeclarationsImportPreviewRow & { action: ImportPreviewAction };
 
+export type ImportPreviewRowsByAction = Record<ImportPreviewAction, number>;
+
 export type ImportPreviewPayload = {
   source: ImportPreviewSource;
   summary: ImportPreviewSummary;
   rows: ImportPreviewPayloadRow[];
+  /** Số dòng thực trả của từng trạng thái sau khi chia đều `rowsLimit`. */
+  rowsByAction: ImportPreviewRowsByAction;
   rowsTruncated: boolean;
   limited: boolean;
   issues: ImportPlanIssue[];
@@ -56,12 +60,92 @@ export type ImportPreviewPayloadOptions = {
 export const DEFAULT_PREVIEW_ROWS_LIMIT = 5000;
 export const PREVIEW_ISSUES_LIMIT = 1000;
 
+const ACTION_SEQUENCE: ImportPreviewAction[] = ['update', 'insert', 'locked', 'unchanged'];
+
 const ACTION_ORDER: Record<ImportPreviewAction, number> = {
   update: 0,
   insert: 1,
   locked: 2,
   unchanged: 3,
 };
+
+function emptyRowsByAction(): ImportPreviewRowsByAction {
+  return { update: 0, insert: 0, locked: 0, unchanged: 0 };
+}
+
+/**
+ * Chia L dòng cho các trạng thái: mỗi vòng chia đều phần còn lại (chia nguyên,
+ * phần dư theo thứ tự update → insert → locked → unchanged). Trạng thái cần ít
+ * hơn phần chia thì lấy đủ và phần thừa chia lại cho trạng thái còn lại.
+ */
+function allocateEvenPreviewRows(
+  sorted: ImportPreviewPayloadRow[],
+  limit: number,
+): { rows: ImportPreviewPayloadRow[]; rowsByAction: ImportPreviewRowsByAction } {
+  const groups: Record<ImportPreviewAction, ImportPreviewPayloadRow[]> = {
+    update: [],
+    insert: [],
+    locked: [],
+    unchanged: [],
+  };
+  for (const row of sorted) {
+    groups[row.action].push(row);
+  }
+
+  const counts = emptyRowsByAction();
+  for (const action of ACTION_SEQUENCE) {
+    counts[action] = groups[action].length;
+  }
+  const quotas = fairActionQuotas(counts, limit);
+  const rows: ImportPreviewPayloadRow[] = [];
+  const rowsByAction = emptyRowsByAction();
+  for (const action of ACTION_SEQUENCE) {
+    const taken = groups[action].slice(0, quotas[action]);
+    rows.push(...taken);
+    rowsByAction[action] = taken.length;
+  }
+  return { rows, rowsByAction };
+}
+
+function fairActionQuotas(counts: ImportPreviewRowsByAction, limit: number): ImportPreviewRowsByAction {
+  const quotas = emptyRowsByAction();
+  const total = ACTION_SEQUENCE.reduce((sum, action) => sum + counts[action], 0);
+  if (total <= limit) {
+    for (const action of ACTION_SEQUENCE) {
+      quotas[action] = counts[action];
+    }
+    return quotas;
+  }
+
+  let remaining = limit;
+  let open = ACTION_SEQUENCE.filter((action) => counts[action] > 0);
+  while (remaining > 0 && open.length > 0) {
+    const share = Math.floor(remaining / open.length);
+    const extra = remaining % open.length;
+    let consumed = 0;
+    const nextOpen: ImportPreviewAction[] = [];
+    for (let index = 0; index < open.length; index += 1) {
+      const action = open[index];
+      if (!action) {
+        continue;
+      }
+      const offer = share + (index < extra ? 1 : 0);
+      const need = counts[action] - quotas[action];
+      const take = Math.min(need, offer);
+      quotas[action] += take;
+      consumed += take;
+      if (quotas[action] < counts[action]) {
+        nextOpen.push(action);
+      }
+    }
+    if (consumed === 0) {
+      break;
+    }
+    remaining -= consumed;
+    open = nextOpen;
+  }
+  return quotas;
+}
 
 export function computeRawRowsHash(rawRows: unknown[]): string {
   const normalized = JSON.stringify(rawRows ?? []);
@@ -102,6 +186,8 @@ export function toImportPreviewPayload(
     (a, b) => Number(a.severity === 'warning') - Number(b.severity === 'warning'),
   );
 
+  const allocated = allocateEvenPreviewRows(sorted, limit);
+
   return {
     source: options.source,
     summary: {
@@ -118,7 +204,8 @@ export function toImportPreviewPayload(
       unassigned: plan.assignment.unassigned,
       newTaxCodes: plan.assignment.newTaxCodes.length,
     },
-    rows: sorted.slice(0, limit),
+    rows: allocated.rows,
+    rowsByAction: allocated.rowsByAction,
     rowsTruncated: sorted.length > limit,
     limited: options.limited,
     issues: orderedIssues.slice(0, PREVIEW_ISSUES_LIMIT),

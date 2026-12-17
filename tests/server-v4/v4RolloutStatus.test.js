@@ -146,7 +146,7 @@ describe('server-v4 rollout status', () => {
           observedCompatHits: 0,
         }),
         expect.objectContaining({
-          id: 'declarations-shadow-co-discrepancy',
+          id: 'declarations-shadow-co-codes',
           status: 'pass',
           observedCompatHits: 0,
         }),

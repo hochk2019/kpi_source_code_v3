@@ -5,6 +5,7 @@ import type {
   DeclarationsImportCommitRequest,
   DeclarationsImportCommitResponse,
   DeclarationsImportService,
+  ImportStageEvent,
 } from './declarationsImportService.js';
 import type { DeclarationsImportJobStore, StoredImportJob } from './declarationsImportJobStore.js';
 import { DeclarationsHttpError } from './declarationsService.js';
@@ -42,7 +43,9 @@ export type DeclarationsImportJobRecord = {
     message: string;
     code?: string;
     number?: number;
+    stage?: string;
   } | null;
+  detail?: ImportStageEvent;
 };
 
 export type ListJobsStatusFilter = 'all' | 'active' | 'completed' | 'failed';
@@ -110,11 +113,18 @@ function buildCommitJobRecord(
 }
 
 export class DeclarationsImportJobService {
+  private readonly now: () => number;
+  private readonly liveJobDetails = new Map<string, ImportStageEvent>();
+  private readonly lastWritingPersistMs = new Map<string, number>();
+
   constructor(
     private readonly importService: DeclarationsImportService,
     private readonly store?: DeclarationsImportJobStore,
     private readonly activityLogStore?: SyncActivityLogStore,
-  ) {}
+    options?: { now?: () => number },
+  ) {
+    this.now = options?.now ?? Date.now;
+  }
 
   async createCommitJob(
     actor: DeclarationActor,
@@ -155,7 +165,7 @@ export class DeclarationsImportJobService {
       return null;
     }
 
-    return toPublicJob(await this.expireStaleJob(job));
+    return this.attachLiveDetail(toPublicJob(await this.expireStaleJob(job)));
   }
 
   async listJobs(actor: DeclarationActor): Promise<DeclarationsImportJobRecord[]> {
@@ -169,7 +179,7 @@ export class DeclarationsImportJobService {
     }
 
     const current = await Promise.all(jobs.map((job) => this.expireStaleJob(job)));
-    return current.map(toPublicJob);
+    return current.map((job) => this.attachLiveDetail(toPublicJob(job)));
   }
 
   /** Creates or updates a file-import job record. No store → no-op. */
@@ -245,7 +255,7 @@ export class DeclarationsImportJobService {
     if (scope === 'own' && !(job.source === 'file' && job.ownerUsername === actor.username)) {
       return null;
     }
-    return toPublicJob(await this.expireStaleJob(job));
+    return this.attachLiveDetail(toPublicJob(await this.expireStaleJob(job)));
   }
 
   /**
@@ -274,20 +284,15 @@ export class DeclarationsImportJobService {
         error: null,
       });
 
-      // Step: querying (progress 0.3)
-      await this.updateJobStep(jobId, 'querying', 0.3);
-
-      const result = await this.importService.commitEcusImport(actor, payload);
-
-      // Step: processing (progress 0.7)
-      await this.updateJobStep(jobId, 'processing', 0.7);
+      const result = await this.importService.commitEcusImport(actor, payload, {
+        onStage: (event) => this.handleImportStageEvent(jobId, event),
+      });
 
       const current = await this.store?.readJob(jobId);
       if (!current) {
         return;
       }
 
-      // Step: completed (progress 1.0)
       await this.writeJob({
         ...current,
         status: 'completed',
@@ -298,6 +303,7 @@ export class DeclarationsImportJobService {
         finishedAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
+      this.clearLiveJob(jobId);
 
       // Log sync activity on success
       await this.logActivity(jobId, 'commit', 'success', result);
@@ -308,10 +314,12 @@ export class DeclarationsImportJobService {
 
   private async failJob(jobId: string, error: unknown): Promise<void> {
     const details = (error ?? {}) as { code?: string; number?: number };
+    const lastStage = this.liveJobDetails.get(jobId)?.stage;
     const errorInfo = {
       message: error instanceof Error ? error.message : 'Không thể đồng bộ ECUS',
       code: details.code,
       number: details.number,
+      stage: lastStage,
     };
 
     try {
@@ -337,6 +345,7 @@ export class DeclarationsImportJobService {
 
     // Log sync activity on failure
     await this.logActivityFailure(jobId, 'commit', errorInfo.message);
+    this.clearLiveJob(jobId);
   }
 
   /**
@@ -374,7 +383,26 @@ export class DeclarationsImportJobService {
     return failed;
   }
 
-  private async updateJobStep(jobId: string, step: string, progress: number): Promise<void> {
+  private async handleImportStageEvent(jobId: string, event: ImportStageEvent): Promise<void> {
+    this.liveJobDetails.set(jobId, event);
+    const mapped = mapImportStageToJobProgress(event);
+    if (!mapped) {
+      return;
+    }
+
+    const { step, progress } = mapped;
+    if (step === 'writing') {
+      const written = event.written ?? 0;
+      const total = event.total ?? 0;
+      const isFinal = total > 0 && written === total;
+      const lastMs = this.lastWritingPersistMs.get(jobId) ?? 0;
+      const nowMs = this.now();
+      if (!isFinal && nowMs - lastMs < 1000) {
+        return;
+      }
+      this.lastWritingPersistMs.set(jobId, nowMs);
+    }
+
     const current = await this.store?.readJob(jobId);
     if (!current) {
       return;
@@ -385,6 +413,19 @@ export class DeclarationsImportJobService {
       progress,
       updatedAt: new Date().toISOString(),
     });
+  }
+
+  private attachLiveDetail(job: DeclarationsImportJobRecord): DeclarationsImportJobRecord {
+    if (job.status !== 'running' && job.status !== 'queued') {
+      return job;
+    }
+    const detail = this.liveJobDetails.get(job.id);
+    return detail ? { ...job, detail } : job;
+  }
+
+  private clearLiveJob(jobId: string): void {
+    this.liveJobDetails.delete(jobId);
+    this.lastWritingPersistMs.delete(jobId);
   }
 
   private async writeJob(job: StoredImportJob): Promise<void> {
@@ -449,6 +490,30 @@ export class DeclarationsImportJobService {
   }
 }
 
+function mapImportStageToJobProgress(
+  event: ImportStageEvent,
+): { step: string; progress: number } | null {
+  if (event.stage === 'querying') {
+    return { step: 'querying', progress: 0.05 };
+  }
+  if (event.stage === 'planning') {
+    return { step: 'planning', progress: 0.2 };
+  }
+  if (event.stage === 'writing') {
+    const written = event.written ?? 0;
+    const total = event.total ?? 0;
+    if (total <= 0) {
+      return { step: 'writing', progress: 0.9 };
+    }
+    const fraction = written / total;
+    return { step: 'writing', progress: Math.round((0.2 + 0.7 * fraction) * 100) / 100 };
+  }
+  if (event.stage === 'finalizing') {
+    return { step: 'finalizing', progress: 0.92 };
+  }
+  return null;
+}
+
 function resolveJobScope(actor: DeclarationActor): 'all' | 'own' {
   if (actor.permissions?.syncManage) {
     return 'all';
@@ -501,6 +566,7 @@ function normalizeCommitPayload(payload: DeclarationsImportCommitRequest): Decla
     excludeTaxCodes: Array.isArray(payload.excludeTaxCodes)
       ? payload.excludeTaxCodes.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
       : undefined,
+    restoreDeleted: payload.restoreDeleted,
   };
 }
 

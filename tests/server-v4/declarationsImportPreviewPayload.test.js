@@ -160,3 +160,110 @@ describe("toImportPreviewPayload", () => {
     expect(payload.newTaxCodeSamples).toEqual([]);
   });
 });
+
+function rowsOf(action, count, prefix) {
+  const shape = {
+    update: ["existing", ["mst"], false],
+    insert: ["new", ["mst"], false],
+    locked: ["existing", [], true],
+    unchanged: ["existing", [], false],
+  }[action];
+  return Array.from({ length: count }, (_, index) => row(`${prefix}-${index}`, shape[0], shape[1], shape[2]));
+}
+
+describe("toImportPreviewPayload chia đều theo trạng thái (lô G)", () => {
+  it("G1 — 367 cập nhật, 2165 thêm mới, 56 không đổi, 0 bị khóa, giới hạn 2000", () => {
+    const previewRows = [
+      ...rowsOf("update", 367, "u"),
+      ...rowsOf("insert", 2165, "i"),
+      ...rowsOf("unchanged", 56, "n"),
+    ];
+    const payload = toImportPreviewPayload(makePlan(previewRows), {
+      ...baseOptions,
+      rawRows: previewRows,
+      rowsLimit: 2000,
+    });
+
+    expect(payload.rows).toHaveLength(2000);
+    expect(payload.rowsTruncated).toBe(true);
+    expect(payload.rowsByAction).toEqual({ update: 367, insert: 1577, locked: 0, unchanged: 56 });
+  });
+
+  it("G2 — mỗi trạng thái 10 dòng, giới hạn 20, mỗi trạng thái 5", () => {
+    const previewRows = [
+      ...rowsOf("update", 10, "u"),
+      ...rowsOf("insert", 10, "i"),
+      ...rowsOf("locked", 10, "l"),
+      ...rowsOf("unchanged", 10, "n"),
+    ];
+    const payload = toImportPreviewPayload(makePlan(previewRows), {
+      ...baseOptions,
+      rawRows: previewRows,
+      rowsLimit: 20,
+    });
+
+    expect(payload.rowsByAction).toEqual({ update: 5, insert: 5, locked: 5, unchanged: 5 });
+    expect(payload.rows).toHaveLength(20);
+    expect(payload.rowsTruncated).toBe(true);
+  });
+
+  it("G3 — 3 cập nhật và 100 thêm mới, giới hạn 10", () => {
+    const previewRows = [...rowsOf("update", 3, "u"), ...rowsOf("insert", 100, "i")];
+    const payload = toImportPreviewPayload(makePlan(previewRows), {
+      ...baseOptions,
+      rawRows: previewRows,
+      rowsLimit: 10,
+    });
+
+    expect(payload.rowsByAction).toEqual({ update: 3, insert: 7, locked: 0, unchanged: 0 });
+  });
+
+  it("G4 — phần dư chia theo thứ tự cập nhật, thêm mới, bị khóa, không đổi", () => {
+    const previewRows = [
+      ...rowsOf("update", 1, "u"),
+      ...rowsOf("insert", 1, "i"),
+      ...rowsOf("unchanged", 1, "n"),
+    ];
+    const payload = toImportPreviewPayload(makePlan(previewRows), {
+      ...baseOptions,
+      rawRows: previewRows,
+      rowsLimit: 2,
+    });
+
+    expect(payload.rowsByAction).toEqual({ update: 1, insert: 1, locked: 0, unchanged: 0 });
+  });
+
+  it("G5 — tổng không vượt giới hạn thì trả đủ và rowsByAction bằng số đếm thật", () => {
+    const previewRows = [...rowsOf("update", 2, "u"), ...rowsOf("insert", 1, "i")];
+    const payload = toImportPreviewPayload(makePlan(previewRows), {
+      ...baseOptions,
+      rawRows: previewRows,
+      rowsLimit: 10,
+    });
+
+    expect(payload.rows).toHaveLength(3);
+    expect(payload.rowsTruncated).toBe(false);
+    expect(payload.rowsByAction).toEqual({ update: 2, insert: 1, locked: 0, unchanged: 0 });
+  });
+
+  it("G6 — trong một trạng thái giữ thứ tự nguồn; các nhóm theo cập nhật, thêm mới, bị khóa, không đổi", () => {
+    const previewRows = [
+      row("n1", "existing", []),
+      row("i1", "new", ["mst"]),
+      row("u1", "existing", ["nhan_vien"]),
+      row("l1", "existing", [], true),
+      row("u2", "existing", ["mst"]),
+      row("i2", "new", ["mst"]),
+      row("n2", "existing", []),
+      row("l2", "existing", [], true),
+    ];
+    const payload = toImportPreviewPayload(makePlan(previewRows), {
+      ...baseOptions,
+      rawRows: previewRows,
+      rowsLimit: 6,
+    });
+
+    expect(payload.rows.map((item) => item.key)).toEqual(["u1", "u2", "i1", "i2", "l1", "n1"]);
+    expect(payload.rowsByAction).toEqual({ update: 2, insert: 2, locked: 1, unchanged: 1 });
+  });
+});

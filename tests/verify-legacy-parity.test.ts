@@ -100,6 +100,37 @@ describe('verify-legacy-parity computeParity', () => {
     expect(result.missing.map((row) => row.legacyPath)).toEqual(['/api/bootstrap']);
     expect(formatParityReport(result)).toContain('FAIL');
   });
+
+  describe('retired routes (gỡ có chủ đích)', () => {
+    const retiredInventory = (reason?: string): LegacyRouteInventory => ({
+      legacyDirectory: 'server',
+      legacyDirectoryRemoved: true,
+      routes: [
+        { method: 'GET', legacyPath: '/api/import/co-discrepancy', coverage: 'retired', retiredReason: reason },
+      ],
+    });
+    const surfaceWith = (legacyCompatSources: string[]) =>
+      buildServerV4Surface({ moduleSources: [], appSources: [], legacyCompatSources });
+
+    it('đạt khi Server_V4 không còn phục vụ route và có ghi lý do', () => {
+      const result = computeParity(retiredInventory('Lan quyết gỡ Đối soát C/O (cng-em59)'), surfaceWith([]));
+      expect(result.missing).toHaveLength(0);
+      expect(result.coveredCount).toBe(1);
+    });
+
+    it('không đạt khi route ghi là đã gỡ nhưng Server_V4 vẫn phục vụ', () => {
+      const result = computeParity(
+        retiredInventory('Lan quyết gỡ Đối soát C/O (cng-em59)'),
+        surfaceWith(["router.get('/api/import/co-discrepancy', handler);"]),
+      );
+      expect(result.missing.map((row) => row.legacyPath)).toEqual(['/api/import/co-discrepancy']);
+    });
+
+    it('không đạt khi thiếu lý do gỡ', () => {
+      expect(computeParity(retiredInventory(undefined), surfaceWith([])).missing).toHaveLength(1);
+      expect(computeParity(retiredInventory('   '), surfaceWith([])).missing).toHaveLength(1);
+    });
+  });
 });
 
 describe('verify-legacy-parity against the live Server_V4 tree', () => {

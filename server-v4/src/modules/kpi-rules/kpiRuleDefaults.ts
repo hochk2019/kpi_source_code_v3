@@ -40,6 +40,13 @@ export type KpiRuleBonuses = {
     points: number;
     perLine: number;
   };
+  channel: {
+    enabled: boolean;
+    label: string;
+    xanh: number;
+    vang: number;
+    do: number;
+  };
 };
 
 export type KpiRuleSet = {
@@ -123,6 +130,13 @@ export function createDefaultKpiRuleSet(): KpiRuleSet {
         label: 'Cộng điểm khi tờ khai có C/O',
         points: 0.3,
         perLine: 0.05,
+      },
+      channel: {
+        enabled: true,
+        label: 'Cộng điểm theo phân luồng',
+        xanh: 0,
+        vang: 0,
+        do: 0,
       },
     },
   };

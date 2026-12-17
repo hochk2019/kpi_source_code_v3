@@ -8,6 +8,11 @@ import {
 } from "./reportingKpiComputation.js";
 import { DEFAULT_RULES } from "./defaultRules.js";
 import { coLineCount } from "./co.js";
+import {
+  customsChannelBonusPoints,
+  customsChannelExplainLabel,
+  normalizeCustomsChannel,
+} from "./customsChannel.js";
 import { splitAgencyList } from "./agencyLabel.js";
 
 // Giong het norm() cua reportingKpiComputation.js (trim + hoa). Khong export tu file kia
@@ -97,6 +102,16 @@ export function explainKPI(row, rulesInput) {
   }
   if (coPoints !== 0) {
     parts.push({ key: 'co', label: 'C/O', points: coPoints, detail: { lines: coLines } });
+  }
+
+  const channelKey = normalizeCustomsChannel(row?.customs_channel ?? row?.phan_luong);
+  const channelPoints = customsChannelBonusPoints(row, rules?.bonuses?.channel);
+  if (channelPoints !== 0 && channelKey) {
+    parts.push({
+      key: 'channel',
+      label: customsChannelExplainLabel(channelKey),
+      points: channelPoints,
+    });
   }
 
   return { total, parts };

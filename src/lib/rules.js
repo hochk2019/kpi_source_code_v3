@@ -41,6 +41,7 @@ import {
 } from '../../packages/domain/src/defaultRules.js';
 
 import { coLineCount } from '../../packages/domain/src/co.js';
+import { customsChannelBonusPoints } from '../../packages/domain/src/customsChannel.js';
 
 import { splitAgencyList } from '../../packages/domain/src/agencyLabel.js';
 
@@ -361,6 +362,8 @@ function normalizeBonuses(rawBonuses, fallbackBonuses) {
 
     0;
 
+  const rawChannel = input.channel || base.channel || {};
+
   return {
 
     co: {
@@ -372,6 +375,20 @@ function normalizeBonuses(rawBonuses, fallbackBonuses) {
       points: Number.isFinite(Number(rawCo.points)) ? Number(rawCo.points) : Number(base.co?.points) || 0,
 
       perLine: Number.isFinite(Number(perLineRaw)) ? Number(perLineRaw) : 0,
+
+    },
+
+    channel: {
+
+      enabled: Boolean(rawChannel.enabled ?? base.channel?.enabled),
+
+      label: normText(rawChannel.label) || normText(base.channel?.label) || 'Cộng điểm theo phân luồng',
+
+      xanh: Number.isFinite(Number(rawChannel.xanh)) ? Number(rawChannel.xanh) : Number(base.channel?.xanh) || 0,
+
+      vang: Number.isFinite(Number(rawChannel.vang)) ? Number(rawChannel.vang) : Number(base.channel?.vang) || 0,
+
+      do: Number.isFinite(Number(rawChannel.do)) ? Number(rawChannel.do) : Number(base.channel?.do) || 0,
 
     },
 
@@ -1380,6 +1397,10 @@ export function computeKPI(row, rulesInput) {
     }
 
   }
+
+
+
+  point += customsChannelBonusPoints(row, rules?.bonuses?.channel);
 
 
 

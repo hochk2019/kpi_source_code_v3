@@ -7,6 +7,7 @@ import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSes
 import { isPublicViewerActor, isPublicViewerRequest, publicViewerActor } from '../auth/publicViewer.js';
 import { DeclarationsAlertsService } from './declarationsAlertsService.js';
 import { DeclarationsCoMonitoringService } from './declarationsCoMonitoringService.js';
+import type { EcusCoCodeCatalogService } from './ecusCoCodeCatalogService.js';
 import { DeclarationsEcusSyncService } from './declarationsEcusSyncService.js';
 import {
   fileImportCommitBodySchema,
@@ -147,6 +148,7 @@ const ecusImportCommitBodySchema = ecusImportPreviewBodySchema.extend({
   reason: z.string().trim().optional(),
   previewHash: z.string().trim().optional(),
   async: z.boolean().optional().default(false),
+  restoreDeleted: z.boolean().optional(),
 });
 
 const declarationAlertConfigBodySchema = z.object({
@@ -160,11 +162,6 @@ const coMonitoringConfigBodySchema = z.object({
 const ecusSyncConfigBodySchema = z.object({
   config: z.record(z.unknown()).optional().default({}),
   preservePassword: z.boolean().optional().default(false),
-});
-
-const coDiscrepancyRunBodySchema = z.object({
-  range: ecusRangeSchema,
-  reason: z.string().trim().optional(),
 });
 
 const declarationAlertKeysBodySchema = z.object({
@@ -182,6 +179,7 @@ export class DeclarationsController extends BaseController {
     private readonly authStore?: AuthStore,
     private readonly activityLogStore?: SyncActivityLogStore,
     private readonly declarationsFileImportService?: DeclarationsFileImportService,
+    private readonly coCodeCatalogService: EcusCoCodeCatalogService | null = null,
   ) {
     super();
   }
@@ -328,6 +326,7 @@ export class DeclarationsController extends BaseController {
           includeTaxCodes: payload.includeTaxCodes,
           excludeTaxCodes: payload.excludeTaxCodes,
           requestTimeout: payload.requestTimeout,
+          restoreDeleted: payload.restoreDeleted,
         } satisfies DeclarationsImportCommitRequest);
 
         res.json({ ok: true, job });
@@ -346,6 +345,7 @@ export class DeclarationsController extends BaseController {
           includeTaxCodes: payload.includeTaxCodes,
           excludeTaxCodes: payload.excludeTaxCodes,
           requestTimeout: payload.requestTimeout,
+          restoreDeleted: payload.restoreDeleted,
         } satisfies DeclarationsImportCommitRequest,
       );
 
@@ -435,6 +435,75 @@ export class DeclarationsController extends BaseController {
     }
   }
 
+  async listEcusProfiles(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await readEcusBridgeActor(req, this.authStore);
+      const payload = await this.declarationsEcusSyncService.listProfiles(actor);
+      res.json({ ok: true, ...payload });
+    } catch (error) {
+      this.handleDeclarationsError(error, res, 'list ECUS connection profiles');
+    }
+  }
+
+  async createEcusProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await readEcusBridgeActor(req, this.authStore);
+      const body = isRecord(req.body) ? req.body : {};
+      const payload = await this.declarationsEcusSyncService.createProfile(actor, {
+        name: body.name,
+        connection: body.connection,
+      });
+      res.status(201).json({ ok: true, ...payload });
+    } catch (error) {
+      this.handleDeclarationsError(error, res, 'create ECUS connection profile');
+    }
+  }
+
+  async updateEcusProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await readEcusBridgeActor(req, this.authStore);
+      const body = isRecord(req.body) ? req.body : {};
+      const payload = await this.declarationsEcusSyncService.updateProfile(actor, `${req.params.id ?? ''}`, {
+        name: body.name,
+        connection: body.connection,
+        preservePassword: body.preservePassword === true,
+      });
+      res.json({ ok: true, ...payload });
+    } catch (error) {
+      this.handleDeclarationsError(error, res, 'update ECUS connection profile');
+    }
+  }
+
+  async deleteEcusProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await readEcusBridgeActor(req, this.authStore);
+      const payload = await this.declarationsEcusSyncService.deleteProfile(actor, `${req.params.id ?? ''}`);
+      res.json({ ok: true, ...payload });
+    } catch (error) {
+      this.handleDeclarationsError(error, res, 'delete ECUS connection profile');
+    }
+  }
+
+  async activateEcusProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await readEcusBridgeActor(req, this.authStore);
+      const payload = await this.declarationsEcusSyncService.activateProfile(actor, `${req.params.id ?? ''}`);
+      res.json({ ok: true, ...payload });
+    } catch (error) {
+      this.handleDeclarationsError(error, res, 'activate ECUS connection profile');
+    }
+  }
+
+  async testEcusProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await readEcusBridgeActor(req, this.authStore);
+      const database = await this.declarationsEcusSyncService.testProfile(actor, `${req.params.id ?? ''}`);
+      res.json({ ok: true, database });
+    } catch (error) {
+      this.handleDeclarationsError(error, res, 'test ECUS connection profile');
+    }
+  }
+
   async readEcusStatus(req: Request, res: Response): Promise<void> {
     try {
       const actor = await readEcusBridgeActor(req, this.authStore);
@@ -505,6 +574,22 @@ export class DeclarationsController extends BaseController {
     }
   }
 
+  async readCoCodeCatalog(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req, 'Bạn cần đăng nhập để quản lý cấu hình C/O.');
+      if (!this.coCodeCatalogService) {
+        throw new DeclarationsHttpError(404, 'not_found', 'Không có danh mục mã C/O.');
+      }
+      const catalog = await this.coCodeCatalogService.readCatalog(actor, {
+        months: pickQueryValue(req.query.months),
+        refresh: pickQueryValue(req.query.refresh),
+      });
+      res.json({ ok: true, catalog });
+    } catch (error) {
+      this.handleDeclarationsError(error, res, 'read C/O code catalog');
+    }
+  }
+
   async readCoCodeConfig(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req, 'Bạn cần đăng nhập để quản lý cấu hình C/O.');
@@ -523,44 +608,6 @@ export class DeclarationsController extends BaseController {
       res.json({ ok: true, config });
     } catch (error) {
       this.handleDeclarationsError(error, res, 'update C/O code config');
-    }
-  }
-
-  async readCoDiscrepancy(req: Request, res: Response): Promise<void> {
-    try {
-      const actor = await this.readActor(req, 'Bạn cần đăng nhập để quản lý đối soát C/O.');
-      const payload = await this.declarationsCoMonitoringService.readCoDiscrepancy(actor);
-      res.json({ ok: true, ...payload });
-    } catch (error) {
-      this.handleDeclarationsError(error, res, 'read C/O discrepancy state');
-    }
-  }
-
-  async updateCoDiscrepancyConfig(req: Request, res: Response): Promise<void> {
-    try {
-      const actor = await this.readActor(req, 'Bạn cần đăng nhập để quản lý đối soát C/O.');
-      const payload = coMonitoringConfigBodySchema.parse(req.body ?? {});
-      const config = await this.declarationsCoMonitoringService.updateCoDiscrepancyConfig(
-        actor,
-        payload.config,
-      );
-      res.json({ ok: true, config });
-    } catch (error) {
-      this.handleDeclarationsError(error, res, 'update C/O discrepancy config');
-    }
-  }
-
-  async runCoDiscrepancy(req: Request, res: Response): Promise<void> {
-    try {
-      const actor = await this.readActor(req, 'Bạn cần đăng nhập để quản lý đối soát C/O.');
-      const payload = coDiscrepancyRunBodySchema.parse(req.body ?? {});
-      const result = await this.declarationsCoMonitoringService.runCoDiscrepancy(actor, {
-        rangeInput: payload.range,
-        reason: payload.reason,
-      });
-      res.json({ ok: true, result });
-    } catch (error) {
-      this.handleDeclarationsError(error, res, 'run C/O discrepancy check');
     }
   }
 

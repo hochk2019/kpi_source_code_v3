@@ -1,14 +1,7 @@
 import Database from 'better-sqlite3';
 import { ensureSqliteKvStore } from '@kpi/backend-shared/persistence';
 
-import {
-  normalizeCoCodeConfig,
-  normalizeCoDiscrepancyConfig,
-  normalizeCoDiscrepancyState,
-  type CoCodeConfigDocument,
-  type CoDiscrepancyConfigDocument,
-  type CoDiscrepancyStateDocument,
-} from './declarationCoMonitoring.js';
+import { normalizeCoCodeConfig, type CoCodeConfigDocument } from './declarationCoMonitoring.js';
 import {
   normalizeDeclarationAlertConfig,
   normalizeDeclarationAlertState,
@@ -18,6 +11,7 @@ import {
 import {
   ECUS_SYNC_CONFIG_STORAGE_KEY,
   normalizeEcusSyncConfig,
+  sealEcusConfigSecrets,
   type EcusSyncConfigDocument,
 } from './ecusSyncConfig.js';
 import {
@@ -55,8 +49,6 @@ import {
 
 const DECLARATION_HISTORY_STORAGE_KEY = 'decl_history_v1';
 const CO_CODE_CONFIG_STORAGE_KEY = 'co_tax_code_config_v1';
-const CO_DISCREPANCY_CONFIG_STORAGE_KEY = 'co_discrepancy_config_v1';
-const CO_DISCREPANCY_STATE_STORAGE_KEY = 'co_discrepancy_state_v1';
 const DECLARATION_ALERT_CONFIG_STORAGE_KEY = 'decl_alert_config_v1';
 const DECLARATION_ALERT_STATE_STORAGE_KEY = 'decl_alert_state_v1';
 
@@ -226,12 +218,23 @@ export class SqliteDeclarationsStore implements DeclarationsStore {
     this.withDatabase((database) => {
       const hasTransaction = typeof database.transaction === 'function';
 
+      const entries = Array.isArray(input.entries) ? input.entries : [];
+      const total = entries.length;
+      let written = 0;
+      const reportProgress = () => {
+        try {
+          input.onProgress?.(written, total);
+        } catch {
+          // Progress callbacks must not abort the import transaction.
+        }
+      };
+
       const work = () => {
         const canonicalRowsExist = hasCanonicalSqliteDeclarationRows(database);
         const rows = this.readRows(database);
         const changedKeys = new Set<string>();
 
-        for (const entry of input.entries ?? []) {
+        for (const entry of entries) {
           const nextRow = cloneDeclarationRecord(entry.nextRecord);
           if (!normalizeText(nextRow.declaration_id ?? nextRow.id)) {
             nextRow.declaration_id = `decl-${entry.key}`;
@@ -244,11 +247,15 @@ export class SqliteDeclarationsStore implements DeclarationsStore {
           if (index >= 0) {
             rows[index] = nextRow;
             changedKeys.add(entry.key);
-            continue;
+          } else {
+            rows.push(nextRow);
+            changedKeys.add(entry.key);
           }
 
-          rows.push(nextRow);
-          changedKeys.add(entry.key);
+          written += 1;
+          if (written === total || (written % 25 === 0 && written !== total)) {
+            reportProgress();
+          }
         }
 
         if (!canonicalRowsExist) {
@@ -329,9 +336,9 @@ export class SqliteDeclarationsStore implements DeclarationsStore {
     _updatedBy: string | null,
   ): Promise<EcusSyncConfigDocument> {
     return this.withDatabase((database) => {
-      const normalized = normalizeEcusSyncConfig(config);
+      const normalized = sealEcusConfigSecrets(normalizeEcusSyncConfig(config));
       this.writeStoredObject(database, ECUS_SYNC_CONFIG_STORAGE_KEY, normalized);
-      return normalizeEcusSyncConfig(normalized);
+      return normalized;
     });
   }
 
@@ -350,42 +357,6 @@ export class SqliteDeclarationsStore implements DeclarationsStore {
       const normalized = normalizeCoCodeConfig(config);
       this.writeStoredObject(database, CO_CODE_CONFIG_STORAGE_KEY, normalized);
       return normalizeCoCodeConfig(normalized);
-    });
-  }
-
-  async readCoDiscrepancyConfig(): Promise<CoDiscrepancyConfigDocument | null> {
-    return this.withDatabase((database) => {
-      const parsed = this.readStoredObject(database, CO_DISCREPANCY_CONFIG_STORAGE_KEY);
-      return parsed ? normalizeCoDiscrepancyConfig(parsed) : null;
-    });
-  }
-
-  async writeCoDiscrepancyConfig(
-    config: CoDiscrepancyConfigDocument,
-    _updatedBy: string | null,
-  ): Promise<CoDiscrepancyConfigDocument> {
-    return this.withDatabase((database) => {
-      const normalized = normalizeCoDiscrepancyConfig(config);
-      this.writeStoredObject(database, CO_DISCREPANCY_CONFIG_STORAGE_KEY, normalized);
-      return normalizeCoDiscrepancyConfig(normalized);
-    });
-  }
-
-  async readCoDiscrepancyState(): Promise<CoDiscrepancyStateDocument | null> {
-    return this.withDatabase((database) => {
-      const parsed = this.readStoredObject(database, CO_DISCREPANCY_STATE_STORAGE_KEY);
-      return parsed ? normalizeCoDiscrepancyState(parsed) : null;
-    });
-  }
-
-  async writeCoDiscrepancyState(
-    state: CoDiscrepancyStateDocument,
-    _updatedBy: string | null,
-  ): Promise<CoDiscrepancyStateDocument> {
-    return this.withDatabase((database) => {
-      const normalized = normalizeCoDiscrepancyState(state);
-      this.writeStoredObject(database, CO_DISCREPANCY_STATE_STORAGE_KEY, normalized);
-      return normalizeCoDiscrepancyState(normalized);
     });
   }
 

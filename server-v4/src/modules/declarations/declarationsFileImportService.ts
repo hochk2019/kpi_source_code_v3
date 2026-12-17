@@ -19,7 +19,7 @@ import {
 } from './declarationsImportPreviewPayload.js';
 import { buildImportUpdateSummary } from './declarationsImportUpdates.js';
 import { resolveUnknownTypeCodesAfterCommit } from './importUnknownTypeCodes.js';
-import type { ImportLicenseRulesLookup } from './declarationsImportPlan.js';
+import { selectCommitEntries, type ImportLicenseRulesLookup } from './declarationsImportPlan.js';
 import type { UnclassifiedTypeCode } from '../../../../packages/domain/src/unclassifiedTypeCodes.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import type { DeclarationActor, DeclarationsStore } from './declarationsStore.js';
@@ -35,6 +35,8 @@ export const fileImportCommitBodySchema = z.object({
   previewHash: z.string().trim().regex(/^[a-f0-9]{32}$/).optional(),
   // R2.4: checkbox "Tự gán nhân viên theo bảng gán MST" của wizard; vắng mặt = bật.
   autoAssignStaff: z.boolean().optional(),
+  /** Mặc định true: dòng thêm mới trùng tờ đã xóa mềm vẫn được ghi (khôi phục). */
+  restoreDeleted: z.boolean().optional(),
 });
 
 const emptyToUndefined = (value: unknown): unknown =>
@@ -66,6 +68,7 @@ export type DeclarationsFileImportRequest = {
   reason?: string;
   previewHash?: string;
   autoAssignStaff?: boolean;
+  restoreDeleted?: boolean;
 };
 
 export type DeclarationsFileImportResponse = {
@@ -74,6 +77,8 @@ export type DeclarationsFileImportResponse = {
   updated: number;
   skipped: number;
   reviewLocked: number;
+  deletedSkipped: number;
+  restored: number;
   runAt: string;
   actor: string;
   reason: string;
@@ -167,9 +172,10 @@ export class DeclarationsFileImportService {
         strictDeclarationNumber: true,
         autoAssignStaff: request.autoAssignStaff,
       });
+      const write = selectCommitEntries(plan, request.restoreDeleted);
       const runAt = new Date().toISOString();
       await this.store.commitImportedDeclarations({
-        entries: plan.commitEntries,
+        entries: write.entries,
         actor: commitActor,
         reason,
         runAt,
@@ -177,26 +183,28 @@ export class DeclarationsFileImportService {
       });
       const mstRegistration = await registerMstDiscoveryAfterCommit({
         port: this.mstDiscovery,
-        entries: plan.commitEntries,
+        entries: write.entries,
         actor: commitActor,
         source: 'file',
       });
       const licenseReconcile = await reconcileLicenseKeysAfterCommit({
         port: this.licenseReconcile,
-        entries: plan.commitEntries,
+        entries: write.entries,
         actor: commitActor,
       });
       const unknownTypeCodes = await resolveUnknownTypeCodesAfterCommit({
         licenseRules: this.licenseRules,
-        entries: plan.commitEntries,
+        entries: write.entries,
       });
 
       const response: DeclarationsFileImportResponse = {
         fetched: rows.length,
-        imported: plan.imported,
+        imported: write.imported,
         updated: plan.updated,
-        skipped: plan.skipped,
+        skipped: write.skipped,
         reviewLocked: plan.reviewLocked,
+        deletedSkipped: write.deletedSkipped,
+        restored: write.restored,
         runAt,
         actor: commitActor,
         reason,
@@ -204,7 +212,7 @@ export class DeclarationsFileImportService {
         licenseReconcile,
         unknownTypeCodes,
       };
-      const updateSummary = buildImportUpdateSummary(plan.commitEntries);
+      const updateSummary = buildImportUpdateSummary(write.entries);
       response.updatesCount = updateSummary.updatesCount;
       if (hasJob) {
         await this.recordJob({

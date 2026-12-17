@@ -1,12 +1,18 @@
 import { createRequire } from 'node:module';
 
 import type { DeclarationAsyncReader } from './declarationAsyncReader.js';
+import type { CoCodeConfigDocument } from './declarationCoMonitoring.js';
 import type { DeclarationImportRange } from './declarationsStore.js';
+import { ECUS_CO_CODE_CATALOG_QUERY } from './ecusCoCodeCatalogQuery.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import {
+  buildDefaultEcusQuery,
   createDefaultEcusSyncConfig,
+  DEFAULT_ECUS_QUERY,
+  ECUS_PASSWORD_UNREADABLE_MESSAGE,
   normalizeEcusSyncConfig,
   normalizeEcusTaxCodeList,
+  openEcusConnectionSecrets,
   readLegacyEcusSyncConfig,
   requestTimeoutToMs,
   type EcusSyncConfigDocument,
@@ -18,9 +24,24 @@ type SqlConnectionConfig = {
   [key: string]: unknown;
 };
 
+type CatalogSqlRequest = {
+  timeout?: number;
+  input: (name: string, value: unknown) => unknown;
+  query: (statement: string) => Promise<{ recordset?: Array<Record<string, unknown>> }>;
+};
+
+type CatalogSqlPool = {
+  request: () => CatalogSqlRequest;
+};
+
+type CatalogSqlPoolManager = {
+  getPool: (config: Record<string, unknown>) => Promise<CatalogSqlPool>;
+  close: () => Promise<void>;
+};
+
 type SqlBridgeModule = {
   buildSqlConnectionConfig: (config: unknown) => SqlConnectionConfig;
-  createSqlPoolManager: () => unknown;
+  createSqlPoolManager: () => CatalogSqlPoolManager;
 };
 
 type EcusBridgeModule = {
@@ -50,6 +71,12 @@ const RUNNER_CONNECTION_DEFAULTS = Object.freeze({
   password: '',
 });
 
+export type EcusCoCodeCatalogRow = {
+  code: string | null;
+  line_count: number;
+  declaration_count: number;
+};
+
 export type CoDiscrepancyRunnerResult = {
   rawRows: unknown[];
   fetched: number;
@@ -68,12 +95,19 @@ export interface CoDiscrepancyRunner {
   fetch(range: DeclarationImportRange, options?: EcusFetchOptions): Promise<CoDiscrepancyRunnerResult>;
   fetchInventory(range: DeclarationImportRange): Promise<unknown[]>;
   fetchOperators(range: DeclarationImportRange, options?: { requestTimeout?: number }): Promise<unknown[]>;
+  fetchCoCodeCatalog(range: DeclarationImportRange): Promise<EcusCoCodeCatalogRow[]>;
 }
 
 export type EcusImportRunner = CoDiscrepancyRunner;
 
+export type CoDiscrepancyRunnerOptions = {
+  loadConfig?: () => Promise<EcusSyncConfigDocument | null>;
+  loadCoCodes?: () => Promise<CoCodeConfigDocument | null>;
+};
+
 export function createDefaultCoDiscrepancyRunner(
   reader: DeclarationAsyncReader | null | undefined,
+  options?: CoDiscrepancyRunnerOptions,
 ): CoDiscrepancyRunner {
   const sqlPoolManager = createSqlPoolManager();
   const defaultSyncConfig = createDefaultEcusSyncConfig({
@@ -109,7 +143,7 @@ export function createDefaultCoDiscrepancyRunner(
 
   return {
     async fetchInventory(range) {
-      currentConfig = loadEcusSyncConfig(reader);
+      currentConfig = openRunnerConnection(await resolveRunnerConfig(reader, options));
       const timeoutMs = requestTimeoutToMs(currentConfig.connection?.requestTimeout);
       const configForSql = {
         ...currentConfig,
@@ -120,14 +154,14 @@ export function createDefaultCoDiscrepancyRunner(
       };
       return bridgeService.fetchDeclarationInventory(range, configForSql);
     },
-    async fetchOperators(range, options = {}) {
-      currentConfig = loadEcusSyncConfig(reader);
-      if (options.requestTimeout != null && Number.isFinite(Number(options.requestTimeout))) {
+    async fetchOperators(range, fetchOptions = {}) {
+      currentConfig = openRunnerConnection(await resolveRunnerConfig(reader, options));
+      if (fetchOptions.requestTimeout != null && Number.isFinite(Number(fetchOptions.requestTimeout))) {
         currentConfig = {
           ...currentConfig,
           connection: {
             ...currentConfig.connection,
-            requestTimeout: options.requestTimeout,
+            requestTimeout: fetchOptions.requestTimeout,
           },
         };
       }
@@ -141,15 +175,15 @@ export function createDefaultCoDiscrepancyRunner(
       };
       return bridgeService.fetchDeclarationOperators(range, configForSql);
     },
-    async fetch(range, options = {}) {
-      currentConfig = loadEcusSyncConfig(reader);
+    async fetch(range, fetchOptions = {}) {
+      currentConfig = openRunnerConnection(await resolveRunnerConfigWithCoCodes(reader, options));
       // Apply per-request timeout override (in seconds) if provided
-      if (options.requestTimeout != null && Number.isFinite(Number(options.requestTimeout))) {
+      if (fetchOptions.requestTimeout != null && Number.isFinite(Number(fetchOptions.requestTimeout))) {
         currentConfig = {
           ...currentConfig,
           connection: {
             ...currentConfig.connection,
-            requestTimeout: options.requestTimeout,
+            requestTimeout: fetchOptions.requestTimeout,
           },
         };
       }
@@ -173,16 +207,16 @@ export function createDefaultCoDiscrepancyRunner(
       }
 
       const normalizedRange = normalizeRange(range, currentConfig.rangeDays);
-      const limit = normalizeLimit(options.limit);
+      const limit = normalizeLimit(fetchOptions.limit);
       const collectionLimit = limit > 0 ? limit + 1 : 0;
       const rawRows: unknown[] = [];
       let fetched = 0;
       let limited = false;
-      const includeTaxCodes = Array.isArray(options.includeTaxCodes)
-        ? options.includeTaxCodes
+      const includeTaxCodes = Array.isArray(fetchOptions.includeTaxCodes)
+        ? fetchOptions.includeTaxCodes
         : currentConfig.includeTaxCodes;
-      const excludeTaxCodes = Array.isArray(options.excludeTaxCodes)
-        ? options.excludeTaxCodes
+      const excludeTaxCodes = Array.isArray(fetchOptions.excludeTaxCodes)
+        ? fetchOptions.excludeTaxCodes
         : currentConfig.excludeTaxCodes;
       const includeTaxCodesSet = new Set(normalizeEcusTaxCodeList(includeTaxCodes));
       const excludeTaxCodesSet = new Set(normalizeEcusTaxCodeList(excludeTaxCodes));
@@ -209,7 +243,99 @@ export function createDefaultCoDiscrepancyRunner(
         range: normalizedRange,
       };
     },
+    async fetchCoCodeCatalog(range) {
+      currentConfig = openRunnerConnection(await resolveRunnerConfig(reader, options));
+      const timeoutMs = requestTimeoutToMs(currentConfig.connection?.requestTimeout);
+      const configForSql = {
+        ...currentConfig,
+        connection: {
+          ...currentConfig.connection,
+          requestTimeout: timeoutMs,
+        },
+      };
+      const connectionConfig = buildSqlConnectionConfig(configForSql);
+      if (!connectionConfig.server || !connectionConfig.database) {
+        throw new DeclarationsHttpError(
+          400,
+          'bad_request',
+          'Chưa cấu hình kết nối SQL Server cho chức năng đối soát C/O.',
+        );
+      }
+      const pool = await sqlPoolManager.getPool(connectionConfig);
+      const request = pool.request();
+      if (timeoutMs > 0) {
+        request.timeout = timeoutMs;
+      }
+      request.input('from', range.from ?? '');
+      request.input('to', range.to ?? '');
+      const result = await request.query(ECUS_CO_CODE_CATALOG_QUERY);
+      const rows = Array.isArray(result.recordset) ? result.recordset : [];
+      return rows.map((row) => ({
+        code: row.code == null ? null : String(row.code),
+        line_count: finiteCount(row.line_count),
+        declaration_count: finiteCount(row.declaration_count),
+      }));
+    },
   };
+}
+
+function finiteCount(value: unknown): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function openRunnerConnection(config: EcusSyncConfigDocument): EcusSyncConfigDocument {
+  const opened = openEcusConnectionSecrets(config);
+  if (!opened.ok) {
+    throw new DeclarationsHttpError(409, 'ecus_password_unreadable', ECUS_PASSWORD_UNREADABLE_MESSAGE);
+  }
+  return opened.config;
+}
+
+async function resolveRunnerConfig(
+  reader: DeclarationAsyncReader | null | undefined,
+  options: CoDiscrepancyRunnerOptions | undefined,
+): Promise<EcusSyncConfigDocument> {
+  if (options?.loadConfig) {
+    try {
+      const stored = await options.loadConfig();
+      if (stored) {
+        return normalizeEcusSyncConfig(stored, {
+          connectionDefaults: RUNNER_CONNECTION_DEFAULTS,
+        });
+      }
+    } catch {
+      // null hoặc lỗi của loadConfig: giữ cách đọc file SQLite cũ.
+    }
+  }
+  return loadEcusSyncConfig(reader);
+}
+
+async function resolveRunnerConfigWithCoCodes(
+  reader: DeclarationAsyncReader | null | undefined,
+  options: CoDiscrepancyRunnerOptions | undefined,
+): Promise<EcusSyncConfigDocument> {
+  const config = await resolveRunnerConfig(reader, options);
+  if (config.query !== DEFAULT_ECUS_QUERY) {
+    return config;
+  }
+
+  if (!options?.loadCoCodes) {
+    return config;
+  }
+
+  try {
+    const coCodes = await options.loadCoCodes();
+    if (!coCodes) {
+      return config;
+    }
+    return {
+      ...config,
+      query: buildDefaultEcusQuery(coCodes),
+    };
+  } catch {
+    return config;
+  }
 }
 
 function loadEcusSyncConfig(reader: DeclarationAsyncReader | null | undefined): EcusSyncConfigDocument {

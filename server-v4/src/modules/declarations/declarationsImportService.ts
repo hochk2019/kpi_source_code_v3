@@ -11,6 +11,7 @@ import {
   buildDeclarationImportPlan,
   normalizeRangeInput,
   normalizeTaxCodeList,
+  selectCommitEntries,
   type ImportAssigneeLookup,
   type ImportLicenseRulesLookup,
   type ImportPlan,
@@ -23,6 +24,7 @@ import {
 } from './declarationsImportPreviewPayload.js';
 import { buildImportUpdateSummary, type ImportUpdateDetail } from './declarationsImportUpdates.js';
 import { resolveUnknownTypeCodesAfterCommit } from './importUnknownTypeCodes.js';
+import { normalizeCustomsChannel } from '../../../../packages/domain/src/customsChannel.js';
 import type { UnclassifiedTypeCode } from '../../../../packages/domain/src/unclassifiedTypeCodes.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import type { RecordRangeResult } from '../ecus-operators/ecusOperatorsService.js';
@@ -34,6 +36,16 @@ import type {
   DeclarationsStore,
 } from './declarationsStore.js';
 import type { EcusImportRunner } from './ecusCoDiscrepancyRunner.js';
+import { ImportSnapshotCache } from './declarationsImportSnapshotCache.js';
+
+export type ImportStage = 'querying' | 'planning' | 'writing' | 'finalizing';
+export type ImportStageEvent = {
+  stage: ImportStage;
+  written?: number;
+  total?: number;
+  fetched?: number;
+  fromSnapshot?: boolean;
+};
 
 const FIELD_ALIASES = Object.freeze({
   so_tk: ['declaration_no', 'declarationNumber', 'so_to_khai'],
@@ -54,6 +66,7 @@ const FIELD_ALIASES = Object.freeze({
   is_export: ['isExport'],
   ma_hq: ['customs_office_code', 'customsOfficeCode', 'ma_dia_diem_dk', 'ma_dd_dk'],
   ten_hq: ['customs_office_name', 'customsOfficeName', 'ten_dia_diem_dk'],
+  customs_channel: ['customs_channel', 'phan_luong', 'pluong', 'customsChannel'],
 });
 
 export type ImportPayload = {
@@ -87,13 +100,15 @@ export type DeclarationsImportPreviewResponse = {
   fetched: number;
   range: DeclarationImportRange;
   previewHash: string;
-} & Partial<Pick<ImportPreviewPayload, 'source' | 'summary' | 'issues' | 'issuesTruncated' | 'rowsTruncated'>>;
+} & Partial<Pick<ImportPreviewPayload, 'source' | 'summary' | 'issues' | 'issuesTruncated' | 'rowsTruncated' | 'rowsByAction'>>;
 
 export type DeclarationsImportCommitRequest = ImportPayload & {
   fetchedTotal?: number;
   actor?: string;
   reason?: string;
   previewHash?: string;
+  /** Mặc định true: dòng thêm mới trùng tờ đã xóa mềm vẫn được ghi (khôi phục). */
+  restoreDeleted?: boolean;
 };
 
 export type MstRegistrationSummary = { added: number; failed: boolean };
@@ -113,6 +128,10 @@ export type DeclarationsImportCommitResponse = {
   updated: number;
   skipped: number;
   reviewLocked: number;
+  /** Số dòng insert trùng tờ đã xóa mềm bị bỏ khi `restoreDeleted === false`; 0 khi vẫn khôi phục. */
+  deletedSkipped: number;
+  /** Số dòng sẽ được khôi phục. Bằng 0 khi người dùng chọn không khôi phục. */
+  restored: number;
   runAt: string;
   actor: string;
   reason: string;
@@ -128,6 +147,7 @@ export type DeclarationsImportCommitResponse = {
   updatesTruncated?: boolean;
   /** Loại hình chưa có trong quy tắc KPI của các tờ vừa ghi nhập (spec unknown-type-codes R2.3); rỗng khi không có hoặc không phân loại được. */
   unknownTypeCodes?: UnclassifiedTypeCode[];
+  usedPreviewSnapshot?: boolean;
 };
 
 function collectMstDiscoveryItems(entries: readonly DeclarationImportCommitEntry[]): Array<{ mst: string; company: string }> {
@@ -204,6 +224,10 @@ type ResolvedImportSource = {
   range: DeclarationImportRange;
 };
 
+function isPromiseLike(value: unknown): value is Promise<unknown> {
+  return Boolean(value) && typeof (value as Promise<unknown>).then === 'function';
+}
+
 type MergeResult = {
   row: Record<string, unknown>;
   changed: boolean;
@@ -225,6 +249,7 @@ export class DeclarationsImportService {
     private readonly operators?: {
       recordRange(range: DeclarationImportRange, actor: string): Promise<RecordRangeResult>;
     },
+    private readonly snapshotCache: ImportSnapshotCache = new ImportSnapshotCache(),
   ) {}
 
   async previewEcusImport(
@@ -250,7 +275,7 @@ export class DeclarationsImportService {
       useEcusPreferMonthFirst: true,
     });
 
-    return toImportPreviewPayload(plan, {
+    const preview = toImportPreviewPayload(plan, {
       source: 'ecus',
       fetched: source.fetched,
       limited: source.limited,
@@ -258,25 +283,91 @@ export class DeclarationsImportService {
       rawRows: source.rawRows,
       rowsLimit: options.rowsLimit,
     });
+
+    if (!Array.isArray(payload.rawRows) && source.limited === false) {
+      this.snapshotCache.put({
+        previewHash: preview.previewHash,
+        rawRows: source.rawRows,
+        fetched: source.fetched,
+        range: source.range,
+        includeTaxCodes: snapshotTaxCodeList(payload.includeTaxCodes),
+        excludeTaxCodes: snapshotTaxCodeList(payload.excludeTaxCodes),
+      });
+    }
+
+    return preview;
   }
 
   async commitEcusImport(
     actor: DeclarationActor,
     payload: DeclarationsImportCommitRequest,
+    hooks?: { onStage?: (event: ImportStageEvent) => void | Promise<void> },
   ): Promise<DeclarationsImportCommitResponse> {
     this.requireSyncManage(actor);
-    const source = await this.resolveImportSource(payload);
-
-    if (payload.previewHash) {
-      const currentHash = computeRawRowsHash(source.rawRows);
-      if (currentHash !== payload.previewHash) {
-        throw new DeclarationsHttpError(
-          409,
-          'preview_stale',
-          'Dữ liệu ECUS đã thay đổi kể từ khi xem trước. Vui lòng xem lại trước khi đồng bộ.',
-        );
+    const pendingStageHooks: Promise<unknown>[] = [];
+    const emitStage = async (event: ImportStageEvent) => {
+      try {
+        const outcome = hooks?.onStage?.(event);
+        if (isPromiseLike(outcome)) {
+          pendingStageHooks.push(outcome);
+          await outcome;
+        }
+      } catch {
+        // Stage hooks are best-effort and must not break commit.
       }
+    };
+    const flushStageHooks = async () => {
+      if (pendingStageHooks.length === 0) {
+        return;
+      }
+      const pending = pendingStageHooks.splice(0, pendingStageHooks.length);
+      await Promise.allSettled(pending);
+    };
+
+    let usedPreviewSnapshot = false;
+    const filterKey = buildSnapshotFilterKey(payload);
+    let source: ResolvedImportSource;
+
+    if (Array.isArray(payload.rawRows)) {
+      source = await this.resolveImportSource(payload);
+    } else if (payload.previewHash) {
+      const snapshot = this.snapshotCache.take({
+        previewHash: payload.previewHash,
+        range: filterKey.range,
+        includeTaxCodes: filterKey.includeTaxCodes,
+        excludeTaxCodes: filterKey.excludeTaxCodes,
+      });
+      if (snapshot) {
+        source = {
+          rawRows: snapshot.rawRows,
+          fetched: snapshot.fetched,
+          limited: false,
+          range: snapshot.range,
+        };
+        usedPreviewSnapshot = true;
+      } else {
+        await emitStage({ stage: 'querying' });
+        source = await this.resolveImportSource(payload);
+        const currentHash = computeRawRowsHash(source.rawRows);
+        if (currentHash !== payload.previewHash) {
+          throw new DeclarationsHttpError(
+            409,
+            'preview_stale',
+            'Dữ liệu ECUS đã thay đổi kể từ khi xem trước. Vui lòng xem lại trước khi đồng bộ.',
+          );
+        }
+      }
+    } else {
+      await emitStage({ stage: 'querying' });
+      source = await this.resolveImportSource(payload);
     }
+
+    await emitStage({
+      stage: 'planning',
+      fetched: source.fetched,
+      fromSnapshot: usedPreviewSnapshot,
+    });
+
     const plan = await this.buildImportPlan({
       ...payload,
       rawRows: source.rawRows,
@@ -290,22 +381,40 @@ export class DeclarationsImportService {
       ? Number(payload.fetchedTotal)
       : source.fetched;
 
-    await this.store.commitImportedDeclarations({
-      entries: plan.commitEntries,
-      actor: commitActor,
-      reason,
-      runAt,
-      range: plan.range,
-    });
+    const write = selectCommitEntries(plan, payload.restoreDeleted);
+    const writingTotal = write.entries.length;
+    await emitStage({ stage: 'writing', written: 0, total: writingTotal });
+
+    try {
+      await this.store.commitImportedDeclarations({
+        entries: write.entries,
+        actor: commitActor,
+        reason,
+        runAt,
+        range: plan.range,
+        onProgress: (written, total) => {
+          const outcome = hooks?.onStage?.({ stage: 'writing', written, total });
+          if (isPromiseLike(outcome)) {
+            pendingStageHooks.push(outcome);
+          }
+        },
+      });
+    } finally {
+      // Chờ các lần ghi tiến trình đang dở: không để chúng đè lên trạng thái cuối (completed/failed) của job.
+      await flushStageHooks();
+    }
+
+    await emitStage({ stage: 'finalizing' });
+    await flushStageHooks();
     const mstRegistration = await registerMstDiscoveryAfterCommit({
       port: this.mstDiscovery,
-      entries: plan.commitEntries,
+      entries: write.entries,
       actor: commitActor,
       source: 'ecus',
     });
     const licenseReconcile = await reconcileLicenseKeysAfterCommit({
       port: this.licenseReconcile,
-      entries: plan.commitEntries,
+      entries: write.entries,
       actor: commitActor,
     });
     // design 5.4: commit lay tu ECUS (khong mang rawRows) thi ghi nhan may truyen; loi cua
@@ -315,15 +424,21 @@ export class DeclarationsImportService {
       : null;
     const unknownTypeCodes = await resolveUnknownTypeCodesAfterCommit({
       licenseRules: this.licenseRules,
-      entries: plan.commitEntries,
+      entries: write.entries,
     });
+
+    if (payload.previewHash) {
+      this.snapshotCache.delete(payload.previewHash);
+    }
 
     return {
       fetched: fetchedTotal,
-      imported: plan.imported,
+      imported: write.imported,
       updated: plan.updated,
-      skipped: plan.skipped,
+      skipped: write.skipped,
       reviewLocked: plan.reviewLocked,
+      deletedSkipped: write.deletedSkipped,
+      restored: write.restored,
       runAt,
       actor: commitActor,
       reason,
@@ -332,7 +447,8 @@ export class DeclarationsImportService {
       licenseReconcile,
       operators,
       unknownTypeCodes,
-      ...buildImportUpdateSummary(plan.commitEntries),
+      usedPreviewSnapshot,
+      ...buildImportUpdateSummary(write.entries),
     };
   }
 
@@ -375,6 +491,10 @@ export class DeclarationsImportService {
       limited: fetched.limited,
       range: fetched.range,
     };
+  }
+
+  clearPreviewSnapshots(): void {
+    this.snapshotCache.clear();
   }
 
   /** Shared read-only planning step; callers MUST enforce permissions before committing. */
@@ -432,6 +552,7 @@ export function mapImportedDeclaration(
   const coLineCount = parseImportCoLineCount(getField('co_line_count'));
   const maHq = normalizeStr(getField('ma_hq'));
   const tenHq = normalizeStr(getField('ten_hq'));
+  const customsChannel = normalizeCustomsChannel(getField('customs_channel'));
   const isExport = resolveIsExport(soTk, loaiHinh, getField('is_export'));
   const key = `${soTk}_${nhanh}`;
   const declarationId =
@@ -464,6 +585,7 @@ export function mapImportedDeclaration(
     ma_hq: maHq,
     customs_office_name: tenHq,
     ten_hq: tenHq,
+    customs_channel: customsChannel,
     item_count: itemCount,
     num_items: itemCount,
     muc_hang: itemCount,
@@ -551,7 +673,7 @@ function mergeDeclarationRows(
   ]);
   const deferSuffixFields = new Set(['so_tk_full', 'so_tk_suffix', 'declaration_no_raw']);
   // QĐ-2 A: giá trị rỗng/0/false/[] của nguồn sau không ghi đè giá trị đang có (gồm nhóm C/O).
-  const keepIfBlankText = new Set(['mst', 'tax_code', 'cong_ty', 'company_name', 'loai_hinh', 'customs_type_code', 'ma_loai_hinh', 'co', 'ma_hq', 'customs_office_code', 'ten_hq', 'customs_office_name']);
+  const keepIfBlankText = new Set(['mst', 'tax_code', 'cong_ty', 'company_name', 'loai_hinh', 'customs_type_code', 'ma_loai_hinh', 'co', 'ma_hq', 'customs_office_code', 'ten_hq', 'customs_office_name', 'customs_channel']);
   const keepIfNonPositive = new Set(['num_items', 'item_count', 'muc_hang']);
 
   for (const [field, value] of Object.entries(incoming)) {
@@ -620,7 +742,7 @@ function mergeDeclarationRows(
   };
 }
 
-const REVIEWED_FILLABLE_TEXT = ['mst', 'tax_code', 'cong_ty', 'company_name', 'ma_hq', 'customs_office_code', 'ten_hq', 'customs_office_name'];
+const REVIEWED_FILLABLE_TEXT = ['mst', 'tax_code', 'cong_ty', 'company_name', 'ma_hq', 'customs_office_code', 'ten_hq', 'customs_office_name', 'customs_channel'];
 const REVIEWED_FILLABLE_COUNT = ['num_items', 'item_count', 'muc_hang'];
 const CUSTOMS_TYPE_FIELDS = ['loai_hinh', 'customs_type_code', 'ma_loai_hinh', 'is_export', 'isExport'];
 
@@ -711,6 +833,22 @@ export function createFieldReader(record: Record<string, unknown>) {
 
 function normalizeOptionalTaxCodeList(input: unknown): string[] | undefined {
   return Array.isArray(input) ? normalizeTaxCodeList(input) : undefined;
+}
+
+function snapshotTaxCodeList(input: unknown): string[] {
+  return normalizeTaxCodeList(input).slice().sort((left, right) => left.localeCompare(right));
+}
+
+function buildSnapshotFilterKey(payload: ImportPayload): {
+  range: DeclarationImportRange;
+  includeTaxCodes: string[];
+  excludeTaxCodes: string[];
+} {
+  return {
+    range: normalizeRangeInput(payload.rangeInput),
+    includeTaxCodes: snapshotTaxCodeList(payload.includeTaxCodes),
+    excludeTaxCodes: snapshotTaxCodeList(payload.excludeTaxCodes),
+  };
 }
 
 function extractLicenseCodes(value: unknown): string[] {

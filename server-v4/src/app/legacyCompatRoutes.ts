@@ -50,7 +50,10 @@ export function buildLegacyCompatRouter(
   const ecusFetchRunner =
     options.ecusImportRunner ??
     options.coDiscrepancyRunner ??
-    createDefaultCoDiscrepancyRunner(persistence.declarationsReader);
+    createDefaultCoDiscrepancyRunner(persistence.declarationsReader, {
+      loadConfig: () => persistence.declarationsStore.readEcusSyncConfig(),
+      loadCoCodes: () => persistence.declarationsStore.readCoCodeConfig(),
+    });
   const declarationsImportService = new DeclarationsImportService(
     declarationsRepository,
     persistence.declarationsStore,
@@ -64,12 +67,7 @@ export function buildLegacyCompatRouter(
     declarationsRepository,
     persistence.declarationsStore,
   );
-  const declarationsCoMonitoringService = new DeclarationsCoMonitoringService(
-    declarationsRepository,
-    declarationsImportService,
-    persistence.declarationsStore,
-    options.coDiscrepancyRunner ?? ecusFetchRunner,
-  );
+  const declarationsCoMonitoringService = new DeclarationsCoMonitoringService(persistence.declarationsStore);
   const declarationsEcusSyncService = new DeclarationsEcusSyncService(
     persistence.declarationsStore,
     options.sqlHealthCheck ?? createDefaultEcusSqlHealthCheck(),

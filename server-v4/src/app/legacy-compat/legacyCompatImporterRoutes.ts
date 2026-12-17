@@ -71,22 +71,4 @@ export function registerLegacyCompatImporterRoutes(
       void declarationsController.updateCoCodeConfig(req, res),
     ),
   );
-  router.get(
-    '/api/import/co-discrepancy',
-    wrapImporterCompatRoute('GET', '/api/import/co-discrepancy', (req, res) =>
-      void declarationsController.readCoDiscrepancy(req, res),
-    ),
-  );
-  router.post(
-    '/api/import/co-discrepancy/run',
-    wrapImporterCompatRoute('POST', '/api/import/co-discrepancy/run', (req, res) =>
-      void declarationsController.runCoDiscrepancy(req, res),
-    ),
-  );
-  router.put(
-    '/api/import/co-discrepancy/config',
-    wrapImporterCompatRoute('PUT', '/api/import/co-discrepancy/config', (req, res) =>
-      void declarationsController.updateCoDiscrepancyConfig(req, res),
-    ),
-  );
 }

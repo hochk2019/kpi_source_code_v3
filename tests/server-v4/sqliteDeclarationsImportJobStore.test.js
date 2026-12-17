@@ -63,4 +63,11 @@ describe('SqliteDeclarationsImportJobStore source/fileName/rowCount', () => {
     const job = await store.readJob('legacy');
     expect(job).toMatchObject({ source: 'ecus', fileName: null, rowCount: null });
   });
+
+  it('giữ error.stage khi ghi rồi đọc lại', async () => {
+    const store = new SqliteDeclarationsImportJobStore(dbFile);
+    await store.writeJob(baseJob({ id: 'job-stage', status: 'failed', error: { message: 'write fail', stage: 'writing' } }));
+    const job = await store.readJob('job-stage');
+    expect(job.error).toEqual({ message: 'write fail', stage: 'writing' });
+  });
 });

@@ -25,7 +25,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-export type LegacyRouteCoverage = 'canonical' | 'legacy-compat';
+/** `retired`: route cũ đã gỡ có chủ đích theo quyết định sản phẩm; bắt buộc có `retiredReason`. */
+export type LegacyRouteCoverage = 'canonical' | 'legacy-compat' | 'retired';
 
 export interface LegacyRouteEntry {
   method: HttpMethod;
@@ -33,6 +34,8 @@ export interface LegacyRouteEntry {
   coverage: LegacyRouteCoverage;
   v4Path?: string;
   module?: string;
+  /** Bắt buộc khi `coverage === 'retired'`: vì sao gỡ + mã bead. */
+  retiredReason?: string;
 }
 
 export interface LegacyRouteInventory {
@@ -196,6 +199,17 @@ export function computeParity(
   surface: ServerV4Surface,
 ): ParityResult {
   const rows: ParityResultRow[] = inventory.routes.map((entry) => {
+    if (entry.coverage === 'retired') {
+      // Đã gỡ có chủ đích: đạt khi Server_V4 KHÔNG còn phục vụ route này và có ghi lý do.
+      const legacyKey = routeKey(entry.method, entry.legacyPath);
+      return {
+        method: entry.method,
+        legacyPath: entry.legacyPath,
+        coverage: entry.coverage,
+        expectedKey: legacyKey,
+        covered: !surface.legacyCompat.has(legacyKey) && Boolean(entry.retiredReason?.trim()),
+      };
+    }
     const isCanonical = entry.coverage === 'canonical';
     const targetPath = isCanonical ? entry.v4Path ?? '' : entry.legacyPath;
     const expectedKey = routeKey(entry.method, targetPath);

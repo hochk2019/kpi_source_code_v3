@@ -33,6 +33,8 @@ import { migration025 } from './025_hq_offices.js';
 import { migration026 } from './026_hq_office_catalog_names.js';
 import { migration027 } from './027_hq_office_ck_short_names.js';
 import { migration028 } from './028_admin_area.js';
+import { migration029 } from './029_declaration_customs_channel.js';
+import { migration030 } from './030_slip_declaration_points.js';
 
 export const allMigrations: MigrationFile[] = [
   migration001,
@@ -63,6 +65,8 @@ export const allMigrations: MigrationFile[] = [
   migration026,
   migration027,
   migration028,
+  migration029,
+  migration030,
 ].sort((a, b) => a.version - b.version);
 
 /**

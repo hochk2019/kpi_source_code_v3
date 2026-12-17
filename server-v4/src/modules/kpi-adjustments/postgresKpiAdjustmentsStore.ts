@@ -29,6 +29,7 @@ type CanonicalAdjustmentRow = {
   unit_points?: unknown;
   extra_quantity?: unknown;
   extra_unit_points?: unknown;
+  declaration_points?: unknown;
   total_points?: unknown;
   references?: unknown;
   note?: unknown;
@@ -112,6 +113,7 @@ const READ_ADJUSTMENT_BY_ID_SQL =
   'unit_points, ' +
   'extra_quantity, ' +
   'extra_unit_points, ' +
+  'declaration_points, ' +
   'total_points, ' +
   'COALESCE("references", ARRAY[]::text[]) AS "references", ' +
   "COALESCE(note, '') AS note, " +
@@ -132,14 +134,14 @@ const READ_ADJUSTMENT_BY_ID_SQL =
 const UPSERT_ADJUSTMENT_SQL =
   'INSERT INTO kpi_adjustments (' +
   'id, month_start, category, mode, license_code, staff_member_id, team_id, staff_name_snapshot, team_name_snapshot, ' +
-  'tax_code, company_name, quantity, unit_points, extra_quantity, extra_unit_points, total_points, "references", note, ' +
+  'tax_code, company_name, quantity, unit_points, extra_quantity, extra_unit_points, declaration_points, total_points, "references", note, ' +
   'status, created_at, created_by_account_id, updated_at, updated_by_account_id, approved_at, approved_by_account_id, ' +
   'rejected_at, rejected_by_account_id, history_jsonb, version' +
   ') VALUES (' +
   '$1, $2::date, $3, $4, $5, $6, $7, $8, $9, ' +
-  '$10, $11, $12, $13, $14, $15, $16, $17::text[], $18, ' +
-  '$19, $20::timestamptz, $21, $22::timestamptz, $23, $24::timestamptz, $25, ' +
-  '$26::timestamptz, $27, $28::jsonb, $29' +
+  '$10, $11, $12, $13, $14, $15, $16, $17, $18::text[], $19, ' +
+  '$20, $21::timestamptz, $22, $23::timestamptz, $24, $25::timestamptz, $26, ' +
+  '$27::timestamptz, $28, $29::jsonb, $30' +
   ') ON CONFLICT (id) DO UPDATE SET ' +
   'month_start = EXCLUDED.month_start, ' +
   'category = EXCLUDED.category, ' +
@@ -155,6 +157,7 @@ const UPSERT_ADJUSTMENT_SQL =
   'unit_points = EXCLUDED.unit_points, ' +
   'extra_quantity = EXCLUDED.extra_quantity, ' +
   'extra_unit_points = EXCLUDED.extra_unit_points, ' +
+  'declaration_points = EXCLUDED.declaration_points, ' +
   'total_points = EXCLUDED.total_points, ' +
   `"references" = EXCLUDED."references", ` +
   'note = EXCLUDED.note, ' +
@@ -168,7 +171,7 @@ const UPSERT_ADJUSTMENT_SQL =
   'rejected_by_account_id = EXCLUDED.rejected_by_account_id, ' +
   'history_jsonb = EXCLUDED.history_jsonb, ' +
   'version = EXCLUDED.version ' +
-  'WHERE kpi_adjustments.version = $29 - 1 AND kpi_adjustments.deleted_at IS NULL';
+  'WHERE kpi_adjustments.version = $30 - 1 AND kpi_adjustments.deleted_at IS NULL';
 
 const SOFT_DELETE_ADJUSTMENT_SQL =
   'UPDATE kpi_adjustments SET deleted_at = $2::timestamptz, deleted_by_account_id = $3, ' +
@@ -302,6 +305,7 @@ function toUpsertParams(record: KpiAdjustmentStoredRecord): unknown[] {
     record.unitPoints,
     record.extraQuantity ?? null,
     record.extraUnitPoints ?? null,
+    record.declarationPoints ?? null,
     record.totalPoints,
     Array.isArray(record.references) ? record.references.slice() : [],
     record.note,
@@ -352,6 +356,7 @@ function normalizeCanonicalAdjustment(row: CanonicalAdjustmentRow | undefined): 
     taxCode: normalizeOptionalText(row.tax_code),
     extraQuantity: normalizeOptionalNumber(row.extra_quantity),
     extraUnitPoints: normalizeOptionalNumber(row.extra_unit_points),
+    declarationPoints: normalizeOptionalNumber(row.declaration_points),
     createdBy: normalizeOptionalText(row.created_by),
     updatedBy: normalizeOptionalText(row.updated_by),
     approvedAt: normalizeTimestamp(row.approved_at) || undefined,
@@ -401,6 +406,7 @@ function normalizeNumber(value: unknown): number {
 }
 
 function normalizeOptionalNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
   const normalized = Number(value);
   return Number.isFinite(normalized) ? normalized : undefined;
 }

@@ -17,12 +17,12 @@ const expectConsistent = (row, rules = DEFAULT_RULES) => {
   expect(out.total).toBe(computeKPI(row, rules));
   expect(sumParts(out.parts)).toBe(computeKPI(row, rules));
   for (const part of out.parts) {
-    expect(['base', 'items', 'licenses', 'co']).toContain(part.key);
+    expect(['base', 'items', 'licenses', 'co', 'channel']).toContain(part.key);
     expect(typeof part.label).toBe('string');
     expect(part.points).not.toBe(0);
   }
   const keys = out.parts.map((p) => p.key);
-  const order = ['base', 'items', 'licenses', 'co'];
+  const order = ['base', 'items', 'licenses', 'co', 'channel'];
   expect(keys).toEqual([...keys].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
   return out;
 };
@@ -127,6 +127,29 @@ describe('domain/kpiExplain: explainKPI', () => {
     expect(out.total).toBe(3.2);
     expect(out.parts.map((p) => p.key)).toEqual(['base', 'items', 'licenses', 'co']);
     [0.2, 2, 0.6, 0.4].forEach((pts, i) => expectPts(out.parts[i].points, pts));
+  });
+
+  it('phan luồng vàng: phần channel sau C/O (lô I14)', () => {
+    const rules = {
+      ...DEFAULT_RULES,
+      bonuses: {
+        ...DEFAULT_RULES.bonuses,
+        channel: { enabled: true, xanh: 0, vang: 0.1, do: 0 },
+      },
+    };
+    const row = { loaiHinh: 'E11', num_items: 1, customs_channel: 'vang' };
+    const out = explainKPI(row, rules);
+    const coIndex = out.parts.findIndex((p) => p.key === 'co');
+    const channelPart = out.parts.find((p) => p.key === 'channel');
+    expect(channelPart).toMatchObject({ label: 'Phân luồng Vàng', points: 0.1 });
+    if (coIndex >= 0) {
+      expect(out.parts.indexOf(channelPart)).toBeGreaterThan(coIndex);
+    }
+    const zeroRules = {
+      ...rules,
+      bonuses: { ...rules.bonuses, channel: { ...rules.bonuses.channel, vang: 0 } },
+    };
+    expect(explainKPI(row, zeroRules).parts.find((p) => p.key === 'channel')).toBeUndefined();
   });
 
   it('dai ly bi loai ma: licenses khong tinh ma do', () => {

@@ -33,9 +33,14 @@ import {
   type SlipFields,
   type SlipIntent,
 } from './slipRules.js';
-import { findSlipOption, GRADE_CATEGORIES } from '../../../../packages/domain/src/slipPoints.js';
+import { findSlipOption, GRADE_CATEGORIES, slipOptionKeyOf } from '../../../../packages/domain/src/slipPoints.js';
 import { buildSlipInbox, buildSlipPage, lookupDeclarations } from './slipViews.js';
 import { planGradeEntries, planImportRows } from './slipImport.js';
+import {
+  kpiPointsForLookupRow,
+  sumDeclarationPointsForReferences,
+  type SlipKpiRuleInputs,
+} from './slipDeclarationPoints.js';
 import { buildTeamTimeline } from '../../../../packages/domain/src/teamTimeline.js';
 import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 import { normalizeName } from '../../../../packages/domain/src/reportingLegacySupport.js';
@@ -58,6 +63,7 @@ import { KpiAdjustmentsHttpError } from './kpiAdjustmentsHttpError.js';
 export type SlipReaders = {
   readRoster(): Promise<unknown>;
   readDeclarations(): Promise<unknown[]>;
+  readKpiRuleCollection?(): Promise<unknown>;
   now?(): Date;
 };
 
@@ -110,7 +116,20 @@ export class KpiAdjustmentsService {
       this.readers.readDeclarations(),
     ]);
     const timeline = buildTeamTimeline(roster);
-    return lookupDeclarations({ q, declarations: declarations as Record<string, unknown>[], rows, timeline });
+    const rules = await this.kpiRuleInputs();
+    const kpiPointsOf = (facts: ReturnType<typeof declarationFacts>) => {
+      const row = (declarations as Record<string, unknown>[]).find(
+        (candidate) => declarationFacts(candidate).soTk === facts.soTk,
+      );
+      return row ? kpiPointsForLookupRow(row as Record<string, unknown>, rules) : 0;
+    };
+    return lookupDeclarations({
+      q,
+      declarations: declarations as Record<string, unknown>[],
+      rows,
+      timeline,
+      kpiPointsOf,
+    });
   }
 
   // Chấm điểm cả tổ (design 4.5): chỉ người duyệt. Một dòng hỏng thì không viết gì;
@@ -234,6 +253,37 @@ export class KpiAdjustmentsService {
     return { actor, settings, timeline, today };
   }
 
+  private async kpiRuleInputs(): Promise<SlipKpiRuleInputs> {
+    const raw = this.readers.readKpiRuleCollection ? await this.readers.readKpiRuleCollection() : null;
+    const collection = raw && typeof raw === 'object' ? raw : {};
+    const timeline = Array.isArray((collection as { timeline?: unknown }).timeline)
+      ? ((collection as { timeline: SlipKpiRuleInputs['timeline'] }).timeline)
+      : [];
+    return { timeline, ruleCollection: collection };
+  }
+
+  private async slipContextForIntent(
+    base: Awaited<ReturnType<KpiAdjustmentsService['ruleContext']>>,
+    intent: SlipIntent,
+  ) {
+    const optionKey = slipOptionKeyOf(
+      trimSlipStr(intent.category),
+      intent.licenseCode,
+    ) || trimSlipStr(intent.optionKey);
+    const references = Array.isArray(intent.references) ? intent.references : [];
+    if (optionKey !== 'cancel_staff' || references.length === 0) {
+      return { ...base, declarationPoints: optionKey === 'cancel_staff' ? 0 : null };
+    }
+    const declarations = (await this.readers.readDeclarations()) as Record<string, unknown>[];
+    const rules = await this.kpiRuleInputs();
+    const declarationPoints = sumDeclarationPointsForReferences(optionKey, references, declarations, rules);
+    return { ...base, declarationPoints };
+  }
+
+  private declarationPointsForImport(optionKey: string, references: string[], declarations: Record<string, unknown>[], rules: SlipKpiRuleInputs) {
+    return sumDeclarationPointsForReferences(optionKey, references, declarations, rules);
+  }
+
   // Bước 3 của design 3.5: phiếu chấm điểm — một người, một tháng, một loại chỉ một phiếu sống.
   private async assertNoDuplicateGrade(fields: { optionKey: string; category: string; month: string; staffName: string }, skipId?: string) {
     if (!GRADE_CATEGORIES.includes(fields.category)) return;
@@ -326,6 +376,7 @@ export class KpiAdjustmentsService {
       taxCode: company.taxCode,
       extraQuantity: fields.extraQuantity,
       extraUnitPoints: fields.extraUnitPoints,
+      declarationPoints: fields.declarationPoints ?? null,
       createdBy: actor.username,
       updatedBy: actor.username,
       approvedAt: decision.status === 'approved' ? nowIso : undefined,
@@ -343,7 +394,7 @@ export class KpiAdjustmentsService {
     actor: KpiAdjustmentActor,
     payload: Record<string, unknown>,
   ): Promise<KpiAdjustmentRecord> {
-    const ctx = await this.ruleContext(actor);
+    const ctx = await this.slipContextForIntent(await this.ruleContext(actor), payload as SlipIntent);
     const fields = resolveSlipFields(payload as SlipIntent, ctx);
     await this.assertNoDuplicateGrade(fields);
     return this.insertNewAdjustment(actor, fields, ctx.settings.autoApprove, fields.note);
@@ -361,6 +412,8 @@ export class KpiAdjustmentsService {
     }
     const ctx = await this.ruleContext(actor);
     const existing = await this.repository.listAdjustments({});
+    const declarations = (await this.readers.readDeclarations()) as Record<string, unknown>[];
+    const rules = await this.kpiRuleInputs();
     const plan = planImportRows({
       rows,
       existing: existing as Record<string, unknown>[],
@@ -368,6 +421,8 @@ export class KpiAdjustmentsService {
       timeline: ctx.timeline,
       today: ctx.today,
       actor,
+      declarationPointsFor: (optionKey, references) =>
+        this.declarationPointsForImport(optionKey, references, declarations, rules),
     });
     return { ctx, plan };
   }
@@ -449,7 +504,7 @@ export class KpiAdjustmentsService {
       totalPoints: payload.totalPoints as number | undefined,
     };
 
-    const ctx = await this.ruleContext(actor);
+    const ctx = await this.slipContextForIntent(await this.ruleContext(actor), intent);
     const fields = resolveSlipFields(intent, ctx);
     await this.assertNoDuplicateGrade(fields, current.id);
 
@@ -507,6 +562,7 @@ export class KpiAdjustmentsService {
       taxCode,
       extraQuantity: fields.extraQuantity,
       extraUnitPoints: fields.extraUnitPoints,
+      declarationPoints: fields.declarationPoints ?? null,
       updatedBy: actor.username,
       approvedAt: becomingApproved ? nowIso : decision.status === 'approved' ? current.approvedAt : undefined,
       approvedBy: becomingApproved ? decision.statusActor : decision.status === 'approved' ? current.approvedBy : undefined,
@@ -721,6 +777,10 @@ function toOutputRecord(record: KpiAdjustmentStoredRecord): KpiAdjustmentRecord 
 }
 
 function normalizeText(value: unknown): string {
+  return `${value ?? ''}`.trim();
+}
+
+function trimSlipStr(value: unknown): string {
   return `${value ?? ''}`.trim();
 }
 

@@ -16,6 +16,12 @@ export const declarationsModule = createDomainModule({
       name: 'ingestion',
       routes: [
         { method: 'GET', path: '/imports/ecus-config', purpose: 'Read the effective ECUS bridge sync configuration.' },
+        { method: 'GET', path: '/imports/ecus-profiles', purpose: 'List ECUS connection profiles.' },
+        { method: 'POST', path: '/imports/ecus-profiles', purpose: 'Create an ECUS connection profile.' },
+        { method: 'PUT', path: '/imports/ecus-profiles/:id', purpose: 'Update an ECUS connection profile.' },
+        { method: 'DELETE', path: '/imports/ecus-profiles/:id', purpose: 'Delete an ECUS connection profile.' },
+        { method: 'POST', path: '/imports/ecus-profiles/:id/activate', purpose: 'Activate an ECUS connection profile.' },
+        { method: 'POST', path: '/imports/ecus-profiles/:id/test', purpose: 'Test one ECUS connection profile.' },
         { method: 'POST', path: '/imports/ecus-preview', purpose: 'Preview ECUS declarations before commit.' },
         { method: 'POST', path: '/imports/ecus-commit', purpose: 'Persist ECUS declarations into the fact store.' },
         { method: 'GET', path: '/imports/ecus-jobs/:jobId', purpose: 'Poll async ECUS import commit job status.' },
@@ -41,19 +47,9 @@ export const declarationsModule = createDomainModule({
     {
       name: 'co-monitoring',
       routes: [
+        { method: 'GET', path: '/imports/co-codes/catalog', purpose: 'Read preferential C/O tax codes observed in ECUS.' },
         { method: 'GET', path: '/imports/co-codes', purpose: 'Read preferential C/O tax code configuration.' },
         { method: 'PUT', path: '/imports/co-codes', purpose: 'Update preferential C/O tax code configuration.' },
-        { method: 'GET', path: '/imports/co-discrepancy', purpose: 'Read C/O discrepancy monitor config and state.' },
-        {
-          method: 'POST',
-          path: '/imports/co-discrepancy/run',
-          purpose: 'Run the C/O discrepancy monitor immediately.',
-        },
-        {
-          method: 'PUT',
-          path: '/imports/co-discrepancy/config',
-          purpose: 'Update the C/O discrepancy monitor configuration.',
-        },
       ],
     },
     {

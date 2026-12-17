@@ -6,7 +6,7 @@
  * Ca của nhóm chưa sửa chạy dạng `it.fails` theo cờ ở tests/helpers/v4SavePathsFixedGroups.js.
  *
  * // Phản ví dụ trên mã chưa sửa (HEAD e3e5e05):
- * - BC-A5: INSERT INTO kpi_adjustments có params[20] = null, params[22] = null (1.6).
+ * - BC-A5: INSERT INTO kpi_adjustments có params[21] = null, params[23] = null (1.6; từ migration 030 có thêm cột declaration_points đứng trước).
  * - BC-A6: câu SELECT theo mã thiếu "AS created_by", "AS approved_by", "deleted_at IS NULL".
  * - BC-B9: câu đã commit còn "DELETE FROM kpi_rule_sets" (chạy ngoài giao dịch, 2.29).
  * - BC-B10: sets[0].applyFrom = "2099-12-31T00:00:00.000Z" (2.7).
@@ -105,7 +105,7 @@ describe('BC-A Điểm KPI +/- (mức máy chủ)', () => {
 
     const insert = log.find((call) => /INSERT INTO kpi_adjustments/i.test(call.sql));
     expect(insert, 'không có câu INSERT INTO kpi_adjustments').toBeTruthy();
-    expect({ createdBy: insert.params[20], updatedBy: insert.params[22] }).toEqual({ createdBy: 'nv.lan', updatedBy: 'nv.lan' });
+    expect({ createdBy: insert.params[21], updatedBy: insert.params[23] }).toEqual({ createdBy: 'nv.lan', updatedBy: 'nv.lan' });
   });
 
   bugIt('A')('BC-A6 readAdjustmentById đọc người tạo, người duyệt và bỏ phiếu đã xóa', async () => {

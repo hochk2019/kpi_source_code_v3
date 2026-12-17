@@ -492,6 +492,9 @@ function cloneBonuses(bonuses: KpiRuleBonuses): KpiRuleBonuses {
     co: {
       ...bonuses.co,
     },
+    channel: {
+      ...bonuses.channel,
+    },
   };
 }
 

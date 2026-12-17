@@ -1,12 +1,20 @@
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { normalizeStr } from '../../legacy/legacy-normalizers.js';
 import {
   createDefaultEcusSyncConfig,
+  ECUS_PASSWORD_UNREADABLE_MESSAGE,
+  ecusProfileNamesEqual,
   formatEcusSyncConfigForClient,
+  MAX_ECUS_CONNECTION_PROFILES,
   mergeEcusSyncConfig,
+  normalizeEcusProfileName,
   normalizeEcusSyncConfig,
+  openEcusConnectionSecrets,
   requestTimeoutToMs,
+  type EcusConnectionProfile,
+  type EcusProfileView,
   type EcusSyncConfigDocument,
 } from './ecusSyncConfig.js';
 import type { DeclarationActor, DeclarationsStore } from './declarationsStore.js';
@@ -41,7 +49,16 @@ export type EcusSqlHealthCheck = (
 
 export function createDefaultEcusSqlHealthCheck(): EcusSqlHealthCheck {
   return async (config) => {
-    const rawConnectionConfig = buildSqlConnectionConfig(config);
+    const opened = openEcusConnectionSecrets(config);
+    if (!opened.ok) {
+      return {
+        ok: false,
+        state: 'error',
+        code: 'ecus_password_unreadable',
+        message: ECUS_PASSWORD_UNREADABLE_MESSAGE,
+      };
+    }
+    const rawConnectionConfig = buildSqlConnectionConfig(opened.config);
     const server = normalizeStr(rawConnectionConfig.server);
     const database = normalizeStr(rawConnectionConfig.database);
     if (!server || !database) {
@@ -93,6 +110,7 @@ export class DeclarationsEcusSyncService {
   constructor(
     private readonly store: DeclarationsStore,
     private readonly sqlHealthCheck: EcusSqlHealthCheck = createDefaultEcusSqlHealthCheck(),
+    private readonly hooks: { onSourceChanged?: () => void } = {},
   ) {}
 
   async readConfig(actor: DeclarationActor): Promise<
@@ -121,6 +139,144 @@ export class DeclarationsEcusSyncService {
     };
     const stored = await this.store.writeEcusSyncConfig(next, actor.username);
     return formatEcusSyncConfigForClient(stored);
+  }
+
+  async listProfiles(actor: DeclarationActor): Promise<{
+    profiles: EcusProfileView[];
+    activeProfileId: string;
+  }> {
+    this.requireSyncManager(actor);
+    const view = formatEcusSyncConfigForClient(await this.readConfigInternal());
+    return { profiles: view.profiles, activeProfileId: view.activeProfile.id };
+  }
+
+  async createProfile(
+    actor: DeclarationActor,
+    input: { name?: unknown; connection?: unknown },
+  ): Promise<{ profile: EcusProfileView; profiles: EcusProfileView[]; activeProfileId: string }> {
+    this.requireSyncManager(actor);
+    const current = await this.readConfigInternal();
+    const name = this.requireProfileName(input.name);
+    this.assertProfileNameAvailable(current.profiles, name);
+    if (current.profiles.length >= MAX_ECUS_CONNECTION_PROFILES) {
+      throw new DeclarationsHttpError(409, 'profile_limit', 'Tối đa 10 hồ sơ.');
+    }
+    const now = new Date().toISOString();
+    const created: EcusConnectionProfile = {
+      id: `profile-${randomUUID()}`,
+      name,
+      connection: normalizeEcusSyncConfig({ connection: isRecord(input.connection) ? input.connection : {} }).connection,
+      updatedAt: now,
+      updatedBy: actor.username,
+    };
+    const stored = await this.store.writeEcusSyncConfig(
+      normalizeEcusSyncConfig({
+        ...current,
+        profiles: [...current.profiles, created],
+        updatedAt: now,
+        updatedBy: actor.username,
+      }),
+      actor.username,
+    );
+    return this.profileMutationResult(stored, created.id);
+  }
+
+  async updateProfile(
+    actor: DeclarationActor,
+    id: string,
+    input: { name?: unknown; connection?: unknown; preservePassword?: boolean },
+  ): Promise<{ profile: EcusProfileView; profiles: EcusProfileView[]; activeProfileId: string }> {
+    this.requireSyncManager(actor);
+    const current = await this.readConfigInternal();
+    const existing = this.requireProfile(current, id);
+    const name = input.name === undefined ? existing.name : this.requireProfileName(input.name);
+    this.assertProfileNameAvailable(current.profiles, name, existing.id);
+    const connectionPatch = isRecord(input.connection) ? input.connection : null;
+    const connection = connectionPatch
+      ? mergeProfileConnection(existing.connection, connectionPatch, input.preservePassword === true)
+      : existing.connection;
+    const now = new Date().toISOString();
+    const profiles = current.profiles.map((profile) =>
+      profile.id === existing.id ? { ...profile, name, connection, updatedAt: now, updatedBy: actor.username } : profile,
+    );
+    const stored = await this.store.writeEcusSyncConfig(
+      normalizeEcusSyncConfig({
+        ...current,
+        profiles,
+        updatedAt: now,
+        updatedBy: actor.username,
+      }),
+      actor.username,
+    );
+    this.hooks.onSourceChanged?.();
+    return this.profileMutationResult(stored, existing.id);
+  }
+
+  async deleteProfile(
+    actor: DeclarationActor,
+    id: string,
+  ): Promise<{ profiles: EcusProfileView[]; activeProfileId: string }> {
+    this.requireSyncManager(actor);
+    const current = await this.readConfigInternal();
+    this.requireProfile(current, id);
+    if (current.profiles.length <= 1) {
+      throw new DeclarationsHttpError(409, 'profile_last', 'Phải còn ít nhất một hồ sơ.');
+    }
+    if (id === current.activeProfileId) {
+      throw new DeclarationsHttpError(409, 'profile_active', 'Không xóa được hồ sơ đang dùng.');
+    }
+    const now = new Date().toISOString();
+    const stored = await this.store.writeEcusSyncConfig(
+      normalizeEcusSyncConfig({
+        ...current,
+        profiles: current.profiles.filter((profile) => profile.id !== id),
+        updatedAt: now,
+        updatedBy: actor.username,
+      }),
+      actor.username,
+    );
+    this.hooks.onSourceChanged?.();
+    const view = formatEcusSyncConfigForClient(stored);
+    return { profiles: view.profiles, activeProfileId: view.activeProfile.id };
+  }
+
+  async activateProfile(
+    actor: DeclarationActor,
+    id: string,
+  ): Promise<{ profiles: EcusProfileView[]; activeProfileId: string }> {
+    this.requireSyncManager(actor);
+    const current = await this.readConfigInternal();
+    this.requireProfile(current, id);
+    const now = new Date().toISOString();
+    const stored = await this.store.writeEcusSyncConfig(
+      normalizeEcusSyncConfig({
+        ...current,
+        activeProfileId: id,
+        updatedAt: now,
+        updatedBy: actor.username,
+      }),
+      actor.username,
+    );
+    this.hooks.onSourceChanged?.();
+    const view = formatEcusSyncConfigForClient(stored);
+    return { profiles: view.profiles, activeProfileId: view.activeProfile.id };
+  }
+
+  async testProfile(actor: DeclarationActor, id: string): Promise<Record<string, unknown>> {
+    this.requireSyncManager(actor);
+    const current = await this.readConfigInternal();
+    this.requireProfile(current, id);
+    const probe = normalizeEcusSyncConfig({ ...current, activeProfileId: id });
+    const opened = openEcusConnectionSecrets(probe);
+    if (!opened.ok) {
+      return {
+        ok: false,
+        state: 'error',
+        code: 'ecus_password_unreadable',
+        message: ECUS_PASSWORD_UNREADABLE_MESSAGE,
+      };
+    }
+    return normalizeSqlHealthPayload(await this.sqlHealthCheck(opened.config));
   }
 
   async readStatus(actor: DeclarationActor): Promise<{
@@ -152,6 +308,41 @@ export class DeclarationsEcusSyncService {
     return stored ? normalizeEcusSyncConfig(stored) : createDefaultEcusSyncConfig();
   }
 
+  private requireProfile(config: EcusSyncConfigDocument, id: string): EcusConnectionProfile {
+    const profile = config.profiles.find((entry) => entry.id === id);
+    if (!profile) {
+      throw new DeclarationsHttpError(404, 'profile_not_found', 'Hồ sơ không còn tồn tại. Hãy tải lại trang.');
+    }
+    return profile;
+  }
+
+  private requireProfileName(value: unknown): string {
+    const name = normalizeEcusProfileName(value);
+    if (!name) {
+      throw new DeclarationsHttpError(400, 'invalid_profile_name', 'Nhập tên hồ sơ (tối đa 60 ký tự).');
+    }
+    return name;
+  }
+
+  private assertProfileNameAvailable(profiles: EcusConnectionProfile[], name: string, exceptId?: string): void {
+    const taken = profiles.some((profile) => profile.id !== exceptId && ecusProfileNamesEqual(profile.name, name));
+    if (taken) {
+      throw new DeclarationsHttpError(409, 'profile_name_taken', 'Tên hồ sơ đã tồn tại.');
+    }
+  }
+
+  private profileMutationResult(
+    stored: EcusSyncConfigDocument,
+    id: string,
+  ): { profile: EcusProfileView; profiles: EcusProfileView[]; activeProfileId: string } {
+    const view = formatEcusSyncConfigForClient(stored);
+    const profile = view.profiles.find((entry) => entry.id === id);
+    if (!profile) {
+      throw new DeclarationsHttpError(404, 'profile_not_found', 'Hồ sơ không còn tồn tại. Hãy tải lại trang.');
+    }
+    return { profile, profiles: view.profiles, activeProfileId: view.activeProfile.id };
+  }
+
   private requireSyncManager(actor: DeclarationActor): void {
     if (actor.permissions?.syncManage === true) {
       return;
@@ -163,6 +354,30 @@ export class DeclarationsEcusSyncService {
       'Tài khoản hiện không có quyền quản lý đồng bộ ECUS.',
     );
   }
+}
+
+function mergeProfileConnection(
+  current: EcusSyncConfigDocument['connection'],
+  patch: Record<string, unknown>,
+  preservePassword: boolean,
+): EcusSyncConfigDocument['connection'] {
+  const optionsPatch = isRecord(patch.options) ? patch.options : {};
+  const next: EcusSyncConfigDocument['connection'] = {
+    ...current,
+    ...patch,
+    options: {
+      ...current.options,
+      ...optionsPatch,
+    },
+  };
+  if (preservePassword && !Object.prototype.hasOwnProperty.call(patch, 'password')) {
+    next.password = current.password || '';
+  } else if (!Object.prototype.hasOwnProperty.call(patch, 'password')) {
+    next.password = '';
+  } else {
+    next.password = patch.password == null ? '' : String(patch.password);
+  }
+  return next;
 }
 
 function normalizeSqlHealthPayload(value: unknown): Record<string, unknown> {

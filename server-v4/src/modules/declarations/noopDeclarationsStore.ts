@@ -1,8 +1,4 @@
-import type {
-  CoCodeConfigDocument,
-  CoDiscrepancyConfigDocument,
-  CoDiscrepancyStateDocument,
-} from './declarationCoMonitoring.js';
+import type { CoCodeConfigDocument } from './declarationCoMonitoring.js';
 import {
   normalizeDeclarationAlertState,
   type DeclarationAlertConfigDocument,
@@ -37,18 +33,6 @@ export function createNoopDeclarationsStore(): DeclarationsStore {
       return null;
     },
     async writeCoCodeConfig(_config: CoCodeConfigDocument) {
-      throw new Error(STORE_NOT_CONFIGURED_ERROR);
-    },
-    async readCoDiscrepancyConfig() {
-      return null;
-    },
-    async writeCoDiscrepancyConfig(_config: CoDiscrepancyConfigDocument) {
-      throw new Error(STORE_NOT_CONFIGURED_ERROR);
-    },
-    async readCoDiscrepancyState() {
-      return null;
-    },
-    async writeCoDiscrepancyState(_state: CoDiscrepancyStateDocument) {
       throw new Error(STORE_NOT_CONFIGURED_ERROR);
     },
     async readDeclarationAlertConfig() {

@@ -34,8 +34,8 @@
     { "method": "POST", "legacyPath": "/api/import/alerts/unreview", "coverage": "legacy-compat", "module": "declarations" },
     { "method": "GET", "legacyPath": "/api/import/co-codes", "coverage": "legacy-compat", "module": "declarations" },
     { "method": "PUT", "legacyPath": "/api/import/co-codes", "coverage": "legacy-compat", "module": "declarations" },
-    { "method": "GET", "legacyPath": "/api/import/co-discrepancy", "coverage": "legacy-compat", "module": "declarations" },
-    { "method": "POST", "legacyPath": "/api/import/co-discrepancy/run", "coverage": "legacy-compat", "module": "declarations" },
-    { "method": "PUT", "legacyPath": "/api/import/co-discrepancy/config", "coverage": "legacy-compat", "module": "declarations" }
+    { "method": "GET", "legacyPath": "/api/import/co-discrepancy", "coverage": "retired", "module": "declarations", "retiredReason": "Lan quyết gỡ tính năng Đối soát C/O ngày 2026-12-17 (bead cng-em59, spec ecus-import-overhaul L1)" },
+    { "method": "POST", "legacyPath": "/api/import/co-discrepancy/run", "coverage": "retired", "module": "declarations", "retiredReason": "Lan quyết gỡ tính năng Đối soát C/O ngày 2026-12-17 (bead cng-em59, spec ecus-import-overhaul L1)" },
+    { "method": "PUT", "legacyPath": "/api/import/co-discrepancy/config", "coverage": "retired", "module": "declarations", "retiredReason": "Lan quyết gỡ tính năng Đối soát C/O ngày 2026-12-17 (bead cng-em59, spec ecus-import-overhaul L1)" }
   ]
 }

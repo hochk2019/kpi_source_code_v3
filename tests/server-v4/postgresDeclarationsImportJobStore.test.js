@@ -221,6 +221,21 @@ describe('PostgresDeclarationsImportJobStore source/fileName/rowCount columns', 
     const job = await new PostgresDeclarationsImportJobStore(pool).readJob('legacy');
     expect(job).toMatchObject({ source: 'ecus', fileName: null, rowCount: null });
   });
+
+  it('giữ error.stage khi ghi rồi đọc lại (job thất bại biết hỏng ở bước nào)', async () => {
+    const pool = createPgLikePool();
+    const store = new PostgresDeclarationsImportJobStore(pool);
+    pool.rows.set('seed', buildRow({ id: 'seed' }));
+    const base = await store.readJob('seed');
+    await store.writeJob({
+      ...base,
+      id: 'ecus-sync-job-stage',
+      status: 'failed',
+      error: { message: 'write fail', code: 'boom', stage: 'writing' },
+    });
+    const job = await store.readJob('ecus-sync-job-stage');
+    expect(job.error).toEqual({ message: 'write fail', code: 'boom', stage: 'writing' });
+  });
 });
 
 describe('PostgresDeclarationsImportJobStore retention', () => {

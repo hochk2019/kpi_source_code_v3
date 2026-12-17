@@ -473,6 +473,7 @@ describe("server-v4 postgres declarations route wiring", () => {
         source: "ecus",
         summary: expect.objectContaining({ received: 2, toInsert: 1, toUpdate: 1 }),
         rowsTruncated: false,
+        rowsByAction: { update: 1, insert: 1, locked: 0, unchanged: 0 },
         issues: [],
         issuesTruncated: false,
         previewHash: expect.any(String),
@@ -498,10 +499,13 @@ describe("server-v4 postgres declarations route wiring", () => {
         updated: 1,
         skipped: 0,
         reviewLocked: 0,
+        deletedSkipped: 0,
+        restored: 0,
         runAt: expect.any(String),
         actor: "manager",
         reason: "manual",
         range: expect.any(Object),
+        usedPreviewSnapshot: false,
         mstRegistration: { added: 0, failed: false },
         licenseReconcile: null,
         operators: null,
@@ -682,6 +686,7 @@ describe("server-v4 postgres declarations route wiring", () => {
         source: "ecus",
         summary: expect.objectContaining({ received: 2 }),
         rowsTruncated: false,
+        rowsByAction: { update: 1, insert: 1, locked: 0, unchanged: 0 },
         issues: [],
         issuesTruncated: false,
         previewHash: expect.any(String),
@@ -706,6 +711,8 @@ describe("server-v4 postgres declarations route wiring", () => {
         updated: 1,
         skipped: 0,
         reviewLocked: 0,
+        deletedSkipped: 0,
+        restored: 0,
         runAt: expect.any(String),
         actor: "manager",
         reason: "manual",
@@ -713,6 +720,7 @@ describe("server-v4 postgres declarations route wiring", () => {
           from: "2026-02-14",
           to: "2026-02-21",
         },
+        usedPreviewSnapshot: false,
         mstRegistration: { added: 0, failed: false },
         licenseReconcile: null,
         operators: null,
@@ -1362,60 +1370,13 @@ describe("server-v4 postgres declarations route wiring", () => {
     const discrepancyResponse = await request(app)
       .get("/api/v4/declarations/imports/co-discrepancy")
       .set(sessionHeaders("session-manager"));
-    expect(discrepancyResponse.status).toBe(200);
-    expect(discrepancyResponse.body).toEqual({
-      ok: true,
-      config: {
-        enabled: false,
-        cron: "30 4 * * *",
-        rangeDays: 3,
-        threshold: 10,
-        sampleLimit: 500,
-        updatedAt: null,
-        updatedBy: null,
-      },
-      state: {
-        lastRunAt: null,
-        range: null,
-        mismatchCount: 0,
-        totalChecked: 0,
-        status: "idle",
-        error: null,
-        durationMs: 0,
-        mismatches: [],
-        triggered: false,
-        limited: false,
-        actor: null,
-        reason: null,
-      },
-    });
+    expect(discrepancyResponse.status).toBe(404);
 
     const saveDiscrepancyConfigResponse = await request(app)
       .put("/api/v4/declarations/imports/co-discrepancy/config")
       .set(sessionHeaders("session-manager"))
-      .send({
-        config: {
-          enabled: true,
-          cron: " 15 1 * * * ",
-          rangeDays: 0,
-          threshold: "17",
-          sampleLimit: -10,
-        },
-      });
-    expect(saveDiscrepancyConfigResponse.status).toBe(200);
-    expect(saveDiscrepancyConfigResponse.body).toEqual({
-      ok: true,
-      config: {
-        enabled: true,
-        cron: "15 1 * * *",
-        rangeDays: 1,
-        threshold: 17,
-        sampleLimit: 0,
-        updatedAt: expect.any(String),
-        updatedBy: "manager",
-      },
-    });
-    expect(runtime.store.writeCoDiscrepancyConfig).toHaveBeenCalledTimes(1);
+      .send({ config: { enabled: true } });
+    expect(saveDiscrepancyConfigResponse.status).toBe(404);
 
     const legacyDiscrepancyResponse = await request(app)
       .get("/api/import/co-discrepancy")
@@ -1423,66 +1384,15 @@ describe("server-v4 postgres declarations route wiring", () => {
     expect(legacyDiscrepancyResponse.status).toBe(404);
   });
 
-  it("owns C/O discrepancy run routes behind session-backed syncManage permission", async () => {
-    const runtime = createDeclarationsRuntimeStub([
-      createDeclarationRow({
-        so_tk: "00000012345",
-        nhanh: "Chi nhanh A",
-        mst: "01012345671",
-        date: "2026-02-14",
-        co_line_count: 0,
-        has_co: false,
-        co: "",
-        co_codes: [],
-      }),
-      createDeclarationRow({
-        so_tk: "00000054321",
-        nhanh: "Chi nhanh B",
-        mst: "01054321671",
-        date: "2026-02-15",
-        co_line_count: 1,
-        has_co: true,
-        co: "Có",
-        co_codes: ["B05"],
-      }),
-    ]);
+  it("returns 404 for removed C/O discrepancy run routes", async () => {
+    const runtime = createDeclarationsRuntimeStub([]);
     const authStore = createAuthStore([
       createAccount({
         username: "manager",
         role: MANAGER_ROLE,
         name: "Manager User",
       }),
-      createAccount({
-        username: "staff",
-        role: DEFAULT_ROLE,
-        name: "Staff User",
-      }),
     ]);
-    const coDiscrepancyRunner = {
-      fetch: vi.fn(async (range) => ({
-        rawRows: [
-          {
-            so_tk: "12345",
-            nhanh: "Chi nhanh A",
-            mst: "0101234567-1",
-            date: "2026-02-14",
-            co_line_count: 2,
-            co_codes: ["B05", "B07"],
-          },
-          {
-            so_tk: "54321",
-            nhanh: "Chi nhanh B",
-            mst: "0105432167-1",
-            date: "2026-02-15",
-            co_line_count: 1,
-            co_codes: ["B05"],
-          },
-        ],
-        fetched: 2,
-        limited: false,
-        range,
-      })),
-    };
     const app = buildV4App({
       modules: [declarationsModule],
       persistence: {
@@ -1493,106 +1403,18 @@ describe("server-v4 postgres declarations route wiring", () => {
         authStore,
         dispose: async () => {},
       },
-      declarations: {
-        coDiscrepancyRunner,
-      },
-    });
-
-    const unauthorizedResponse = await request(app)
-      .post("/api/v4/declarations/imports/co-discrepancy/run")
-      .send({
-        range: {
-          from: "2026-02-13",
-          to: "2026-02-15",
-        },
-      });
-    expect(unauthorizedResponse.status).toBe(401);
-    expect(unauthorizedResponse.body.error).toMatchObject({
-      code: "auth_required",
-    });
-
-    const forbiddenResponse = await request(app)
-      .post("/api/v4/declarations/imports/co-discrepancy/run")
-      .set(sessionHeaders("session-staff"))
-      .send({
-        range: {
-          from: "2026-02-13",
-          to: "2026-02-15",
-        },
-      });
-    expect(forbiddenResponse.status).toBe(403);
-    expect(forbiddenResponse.body.error).toMatchObject({
-      code: "forbidden",
     });
 
     const runResponse = await request(app)
       .post("/api/v4/declarations/imports/co-discrepancy/run")
       .set(sessionHeaders("session-manager"))
-      .send({
-        range: {
-          from: "2026-02-13",
-          to: "2026-02-15",
-        },
-      });
-
-    expect(runResponse.status).toBe(200);
-    expect(runResponse.body).toEqual({
-      ok: true,
-      result: {
-        config: {
-          enabled: false,
-          cron: "30 4 * * *",
-          rangeDays: 3,
-          threshold: 10,
-          sampleLimit: 500,
-          updatedAt: null,
-          updatedBy: null,
-        },
-        state: {
-          lastRunAt: expect.any(String),
-          range: {
-            from: "2026-02-13",
-            to: "2026-02-15",
-          },
-          mismatchCount: 1,
-          totalChecked: 2,
-          status: "ok",
-          error: null,
-          durationMs: expect.any(Number),
-          mismatches: [
-            expect.objectContaining({
-              key: "00000012345_Chi nhanh A",
-              so_tk: "00000012345",
-              nhanh: "Chi nhanh A",
-              stored: expect.objectContaining({
-                co_line_count: 0,
-                has_co: false,
-              }),
-              remote: expect.objectContaining({
-                co_line_count: 2,
-                has_co: true,
-              }),
-            }),
-          ],
-          triggered: false,
-          limited: false,
-          actor: "manager",
-          reason: "manual",
-        },
-      },
-    });
-    expect(coDiscrepancyRunner.fetch).toHaveBeenCalledTimes(1);
-    expect(runtime.store.writeCoDiscrepancyState).toHaveBeenCalledTimes(1);
+      .send({});
+    expect(runResponse.status).toBe(404);
 
     const legacyRunResponse = await request(app)
       .post("/api/import/co-discrepancy/run")
       .set(sessionHeaders("session-manager"))
-      .send({
-        range: {
-          from: "2026-02-13",
-          to: "2026-02-15",
-        },
-      });
+      .send({});
     expect(legacyRunResponse.status).toBe(404);
   });
 
@@ -1879,8 +1701,6 @@ function createDeclarationsRuntimeStub(seedRows) {
   const eventMap = new Map();
   let ecusSyncConfig = null;
   let coCodeConfig = null;
-  let coDiscrepancyConfig = null;
-  let coDiscrepancyState = null;
   let alertConfig = null;
   let alertState = null;
 
@@ -1979,16 +1799,6 @@ function createDeclarationsRuntimeStub(seedRows) {
       writeCoCodeConfig: vi.fn(async (config) => {
         coCodeConfig = clone(config);
         return clone(coCodeConfig);
-      }),
-      readCoDiscrepancyConfig: vi.fn(async () => clone(coDiscrepancyConfig)),
-      writeCoDiscrepancyConfig: vi.fn(async (config) => {
-        coDiscrepancyConfig = clone(config);
-        return clone(coDiscrepancyConfig);
-      }),
-      readCoDiscrepancyState: vi.fn(async () => clone(coDiscrepancyState)),
-      writeCoDiscrepancyState: vi.fn(async (state) => {
-        coDiscrepancyState = clone(state);
-        return clone(coDiscrepancyState);
       }),
       readDeclarationAlertConfig: vi.fn(async () => clone(alertConfig)),
       writeDeclarationAlertConfig: vi.fn(async (config) => {

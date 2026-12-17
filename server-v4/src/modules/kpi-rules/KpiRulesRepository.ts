@@ -283,6 +283,16 @@ function normalizeBonuses(input: unknown, fallback: KpiRuleBonuses): KpiRuleBonu
 
   const raw = input as Record<string, unknown>;
   const coInput = raw.co && typeof raw.co === 'object' ? (raw.co as Record<string, unknown>) : {};
+  const channelInput =
+    raw.channel && typeof raw.channel === 'object' ? (raw.channel as Record<string, unknown>) : {};
+
+  const fallbackChannel = fallback.channel ?? {
+    enabled: false,
+    label: 'Cộng điểm theo phân luồng',
+    xanh: 0,
+    vang: 0,
+    do: 0,
+  };
 
   return {
     co: {
@@ -290,6 +300,13 @@ function normalizeBonuses(input: unknown, fallback: KpiRuleBonuses): KpiRuleBonu
       label: normalizeStr(coInput.label) || fallback.co.label,
       points: normalizeNumber(coInput.points, fallback.co.points),
       perLine: normalizeNumber(coInput.perLine ?? coInput.per_line, fallback.co.perLine),
+    },
+    channel: {
+      enabled: normalizeBoolean(channelInput.enabled, fallbackChannel.enabled),
+      label: normalizeStr(channelInput.label) || fallbackChannel.label,
+      xanh: normalizeNumber(channelInput.xanh, fallbackChannel.xanh),
+      vang: normalizeNumber(channelInput.vang, fallbackChannel.vang),
+      do: normalizeNumber(channelInput.do, fallbackChannel.do),
     },
   };
 }

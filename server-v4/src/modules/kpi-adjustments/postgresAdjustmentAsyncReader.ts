@@ -19,6 +19,7 @@ type CanonicalAdjustmentRow = {
   unit_points?: unknown;
   extra_quantity?: unknown;
   extra_unit_points?: unknown;
+  declaration_points?: unknown;
   total_points?: unknown;
   references?: unknown;
   note?: unknown;
@@ -50,6 +51,7 @@ const READ_CANONICAL_ADJUSTMENTS_SQL =
   'unit_points, ' +
   'extra_quantity, ' +
   'extra_unit_points, ' +
+  'declaration_points, ' +
   'total_points, ' +
   'COALESCE("references", ARRAY[]::text[]) AS "references", ' +
   "COALESCE(note, '') AS note, " +
@@ -128,6 +130,7 @@ function buildCanonicalAdjustment(row: CanonicalAdjustmentRow): Record<string, u
     unitPoints: toFiniteNumber(row?.unit_points),
     extraQuantity: toFiniteNumber(row?.extra_quantity),
     extraUnitPoints: toFiniteNumber(row?.extra_unit_points),
+    declarationPoints: toOptionalFiniteNumber(row?.declaration_points),
     totalPoints: toFiniteNumber(row?.total_points),
     references: normalizeStringArray(row?.references),
     note: normalizeText(row?.note),
@@ -152,6 +155,12 @@ function normalizeText(value: unknown): string {
 function toFiniteNumber(value: unknown): number {
   const normalized = Number(value);
   return Number.isFinite(normalized) ? normalized : 0;
+}
+
+function toOptionalFiniteNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const normalized = Number(value);
+  return Number.isFinite(normalized) ? normalized : undefined;
 }
 
 function normalizeStringArray(value: unknown): string[] {

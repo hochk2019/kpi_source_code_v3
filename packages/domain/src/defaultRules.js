@@ -142,6 +142,20 @@ const BASE_RULE_SET_V2 = {
 
     },
 
+    channel: {
+
+      enabled: true,
+
+      label: "Cộng điểm theo phân luồng",
+
+      xanh: 0,
+
+      vang: 0,
+
+      do: 0,
+
+    },
+
   },
 
 };

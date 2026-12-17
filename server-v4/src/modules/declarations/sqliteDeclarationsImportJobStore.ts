@@ -139,15 +139,18 @@ function normalizeRecord(value: unknown): Record<string, unknown> | null {
   return null;
 }
 
-function normalizeError(value: unknown): { message: string; code?: string; number?: number } | null {
+function normalizeError(value: unknown): { message: string; code?: string; number?: number; stage?: string } | null {
   const record = normalizeRecord(value);
   if (record && typeof record.message === 'string') {
-    const error: { message: string; code?: string; number?: number } = { message: record.message };
+    const error: { message: string; code?: string; number?: number; stage?: string } = { message: record.message };
     if (typeof record.code === 'string') {
       error.code = record.code;
     }
     if (typeof record.number === 'number') {
       error.number = record.number;
+    }
+    if (typeof record.stage === 'string') {
+      error.stage = record.stage;
     }
     return error;
   }

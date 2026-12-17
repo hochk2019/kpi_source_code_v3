@@ -5,6 +5,7 @@ import cron from 'node-cron';
 import cronstrue from 'cronstrue';
 import 'cronstrue/locales/vi.js';
 
+import { openSecret, sealSecret } from '../../config/secretBox.js';
 import { normalizeMst, normalizeStr } from '../../legacy/legacy-normalizers.js';
 
 export type EcusScheduleMode = 'minutes' | 'hours' | 'daily' | 'custom';
@@ -35,6 +36,25 @@ export type EcusSyncConnectionConfig = {
   [key: string]: unknown;
 };
 
+export type EcusConnectionProfile = {
+  id: string;
+  name: string;
+  connection: EcusSyncConnectionConfig;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type EcusProfileView = {
+  id: string;
+  name: string;
+  isActive: boolean;
+  connection: EcusSyncConnectionConfig;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export const MAX_ECUS_CONNECTION_PROFILES = 10;
+
 export type EcusAutoSyncConfig = {
   everyMinutes: number;
   workStart: string;
@@ -58,6 +78,8 @@ export type EcusSyncConfigDocument = {
   includeTaxCodes: string[];
   excludeTaxCodes: string[];
   connection: EcusSyncConnectionConfig;
+  profiles: EcusConnectionProfile[];
+  activeProfileId: string;
   query: string;
   auto: EcusAutoSyncConfig;
   updatedAt?: string | null;
@@ -110,88 +132,194 @@ const SCHEDULE_VALUE_LIMITS = Object.freeze({
   daily: { min: 1, max: 31 },
 });
 
-export const DEFAULT_ECUS_QUERY = [
-  'WITH base AS (',
-  '  SELECT',
-  '    lp._DTokhaiMDID AS md_id,',
-  '    CAST(lp.So_TK AS nvarchar(50)) AS so_tk,',
-  '    CAST(lp.Ngay_DK AS date) AS ngay_dang_ky,',
-  '    LTRIM(RTRIM(lp.Ma_LH)) AS loai_hinh,',
-  '    LTRIM(RTRIM(lp.Ma_DN)) AS mst,',
-  '    LTRIM(RTRIM(lp.TEN_DV)) AS cong_ty',
-  '  FROM dbo.DTBLP AS lp',
-  '  WHERE lp.Ngay_DK >= @from AND lp.Ngay_DK <= @to',
-  '  UNION ALL',
-  '  SELECT',
-  '    md._DToKhaiMDID AS md_id,',
-  '    CAST(md.SOTK AS nvarchar(50)) AS so_tk,',
-  '    CAST(md.NGAY_DK AS date) AS ngay_dang_ky,',
-  '    LTRIM(RTRIM(md.MA_LH)) AS loai_hinh,',
-  '    LTRIM(RTRIM(md.MA_DV)) AS mst,',
-  "    LTRIM(RTRIM(COALESCE(NULLIF(md.[_Ten_DV_L1], ''), NULLIF(md.[_Ten_DV_L2], ''), NULLIF(md.[_Ten_DV_L3], ''), NULLIF(md.TEN_HQ, ''), md.MA_DV))) AS cong_ty",
-  '  FROM dbo.DTOKHAIMD AS md',
-  '  WHERE md.NGAY_DK >= @from AND md.NGAY_DK <= @to',
-  '    AND NOT EXISTS (SELECT 1 FROM dbo.DTBLP AS lp WHERE lp._DTokhaiMDID = md._DToKhaiMDID)',
-  ')',
-  'SELECT',
-  '  src.so_tk,',
-  '  src.ngay_dang_ky,',
-  '  src.loai_hinh,',
-  '  src.mst,',
-  "  LTRIM(RTRIM(COALESCE(src.cong_ty, NULLIF(md.[_Ten_DV_L1], ''), NULLIF(md.[_Ten_DV_L2], ''), NULLIF(md.[_Ten_DV_L3], ''), NULLIF(md.TEN_HQ, ''), md.MA_DV))) AS cong_ty,",
-  '  ISNULL(items.muc_hang, 0) AS muc_hang,',
-  '  ISNULL(licenses.license_count, 0) AS license_count,',
-  "  ISNULL(licenses.license_codes, N'') AS license_codes,",
-  '  ISNULL(co_counts.co_count_num, 0) AS co_count_num,',
-  '  ISNULL(LTRIM(RTRIM(md.MA_HQ)), N\'\') AS ma_hq,',
-  '  ISNULL(LTRIM(RTRIM(md.TEN_HQ)), N\'\') AS ten_hq',
-  'FROM base AS src',
-  'LEFT JOIN dbo.DTOKHAIMD AS md ON md._DToKhaiMDID = src.md_id',
-  'LEFT JOIN dbo.DTOKHAIMD_VNACCS2 AS md2 ON md2._DToKhaiMDID = src.md_id',
-  'OUTER APPLY (',
-  '  SELECT COUNT(*) AS muc_hang',
-  '  FROM dbo.DHANGMDDK AS h',
-  '  WHERE h._DToKhaiMDID = src.md_id',
-  ') AS items',
-  'OUTER APPLY (',
-  '  SELECT',
-  '    COUNT(*) AS license_count,',
-  '    STUFF((',
-  "      SELECT ',' + codes2.code",
-  '      FROM (',
-  '        SELECT DISTINCT LTRIM(RTRIM(code)) AS code',
-  '        FROM (',
-  '          SELECT md.MA_GP AS code',
-  '          UNION ALL SELECT md2.MA_GP2',
-  '          UNION ALL SELECT md2.MA_GP3',
-  '          UNION ALL SELECT md2.MA_GP4',
-  '          UNION ALL SELECT md2.MA_GP5',
-  '        ) AS raw_codes2',
-  "        WHERE LTRIM(RTRIM(code)) <> ''",
-  '      ) AS codes2',
-  "      FOR XML PATH(''), TYPE",
-  "    ).value('.', 'nvarchar(max)'), 1, 1, '') AS license_codes",
-  '  FROM (',
-  '    SELECT DISTINCT LTRIM(RTRIM(code)) AS code',
-  '    FROM (',
-  '      SELECT md.MA_GP AS code',
-  '      UNION ALL SELECT md2.MA_GP2',
-  '      UNION ALL SELECT md2.MA_GP3',
-  '      UNION ALL SELECT md2.MA_GP4',
-  '      UNION ALL SELECT md2.MA_GP5',
-  '    ) AS raw_codes',
-  "    WHERE LTRIM(RTRIM(code)) <> ''",
-  '  ) AS codes',
-  ') AS licenses',
-  'OUTER APPLY (',
-  '  SELECT COUNT(*) AS co_count_num',
-  '  FROM dbo.DHANGMDDK AS h2',
-  '  WHERE h2._DToKhaiMDID = src.md_id',
-  "    AND LEFT(UPPER(LTRIM(RTRIM(CAST(h2.TS_XNK_MA_BT AS nvarchar(10))))), 3) LIKE 'B%'",
-  "    AND LEFT(UPPER(LTRIM(RTRIM(CAST(h2.TS_XNK_MA_BT AS nvarchar(10))))), 3) NOT IN ('B01', 'B02', 'B03', 'B30')",
-  ') AS co_counts',
-  'ORDER BY src.ngay_dang_ky, src.so_tk',
-].join('\n');
+const ECUS_LINE_CODE3_EXPR =
+  'LEFT(UPPER(LTRIM(RTRIM(CAST(h.TS_XNK_MA_BT AS nvarchar(10))))), 3)';
+
+const DEFAULT_ECUS_CO_BLACKLIST = Object.freeze(['B01', 'B02', 'B03', 'B30']);
+
+function normalizeEcusCoCodeForSql(value: unknown): string {
+  const normalized = String(value ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/gu, '');
+  if (!normalized) {
+    return '';
+  }
+  return normalized.slice(0, 3);
+}
+
+function normalizeEcusCoCodeSqlList(input: unknown): string[] {
+  if (!Array.isArray(input)) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const codes: string[] = [];
+  for (const entry of input) {
+    const code = normalizeEcusCoCodeForSql(entry);
+    if (!code || seen.has(code)) {
+      continue;
+    }
+    seen.add(code);
+    codes.push(code);
+  }
+  return codes;
+}
+
+function formatEcusCoSqlInList(codes: readonly string[]): string {
+  return codes.map((code) => `'${code}'`).join(', ');
+}
+
+function buildEcusCoCountNumSql(coCodes?: { whitelist?: unknown; blacklist?: unknown } | null): string[] {
+  const whitelist = normalizeEcusCoCodeSqlList(coCodes?.whitelist);
+  if (whitelist.length > 0) {
+    return [
+      `    SUM(CASE WHEN ${ECUS_LINE_CODE3_EXPR} IN (${formatEcusCoSqlInList(whitelist)}) THEN 1 ELSE 0 END) AS co_count_num`,
+    ];
+  }
+
+  let blacklist = normalizeEcusCoCodeSqlList(coCodes?.blacklist);
+  if (blacklist.length === 0) {
+    blacklist = [...DEFAULT_ECUS_CO_BLACKLIST];
+  }
+
+  return [
+    `    SUM(CASE WHEN ${ECUS_LINE_CODE3_EXPR} LIKE 'B%'`,
+    `              AND ${ECUS_LINE_CODE3_EXPR} NOT IN (${formatEcusCoSqlInList(blacklist)})`,
+    '             THEN 1 ELSE 0 END) AS co_count_num',
+  ];
+}
+
+type BuildDefaultEcusQueryOptions = {
+  includePhanLuong?: boolean;
+};
+
+export function buildDefaultEcusQuery(
+  coCodes?: { whitelist?: unknown; blacklist?: unknown } | null,
+  options: BuildDefaultEcusQueryOptions = {},
+): string {
+  const includePhanLuong = options.includePhanLuong !== false;
+  const coCountLines = buildEcusCoCountNumSql(coCodes);
+  const mdBasePluongLine = "    LTRIM(RTRIM(md.PLUONG)) AS pluong_seed";
+  const lpBaseTail = includePhanLuong ? "    CAST(N'' AS nvarchar(50)) AS pluong_seed" : null;
+  const tenHqOuterLine = includePhanLuong
+    ? "  ISNULL(LTRIM(RTRIM(md.TEN_HQ)), N'') AS ten_hq,"
+    : "  ISNULL(LTRIM(RTRIM(md.TEN_HQ)), N'') AS ten_hq";
+  const phanLuongOuterLine = includePhanLuong
+    ? "  ISNULL(LTRIM(RTRIM(md.PLUONG)), N'') AS phan_luong"
+    : null;
+  return [
+    'WITH base AS (',
+    '  SELECT',
+    '    lp._DTokhaiMDID AS md_id,',
+    '    CAST(lp.So_TK AS nvarchar(50)) AS so_tk,',
+    '    CAST(lp.Ngay_DK AS date) AS ngay_dang_ky,',
+    '    LTRIM(RTRIM(lp.Ma_LH)) AS loai_hinh,',
+    '    LTRIM(RTRIM(lp.Ma_DN)) AS mst,',
+    ...(lpBaseTail ? ['    LTRIM(RTRIM(lp.TEN_DV)) AS cong_ty,', lpBaseTail] : ['    LTRIM(RTRIM(lp.TEN_DV)) AS cong_ty']),
+    '  FROM dbo.DTBLP AS lp',
+    '  WHERE lp.Ngay_DK >= @from AND lp.Ngay_DK <= @to',
+    '  UNION ALL',
+    '  SELECT',
+    '    md._DToKhaiMDID AS md_id,',
+    '    CAST(md.SOTK AS nvarchar(50)) AS so_tk,',
+    '    CAST(md.NGAY_DK AS date) AS ngay_dang_ky,',
+    '    LTRIM(RTRIM(md.MA_LH)) AS loai_hinh,',
+    '    LTRIM(RTRIM(md.MA_DV)) AS mst,',
+    ...(includePhanLuong
+      ? [
+          "    LTRIM(RTRIM(COALESCE(NULLIF(md.[_Ten_DV_L1], ''), NULLIF(md.[_Ten_DV_L2], ''), NULLIF(md.[_Ten_DV_L3], ''), NULLIF(md.TEN_HQ, ''), md.MA_DV))) AS cong_ty,",
+          mdBasePluongLine,
+        ]
+      : [
+          "    LTRIM(RTRIM(COALESCE(NULLIF(md.[_Ten_DV_L1], ''), NULLIF(md.[_Ten_DV_L2], ''), NULLIF(md.[_Ten_DV_L3], ''), NULLIF(md.TEN_HQ, ''), md.MA_DV))) AS cong_ty",
+        ]),
+    '  FROM dbo.DTOKHAIMD AS md',
+    '  LEFT HASH JOIN (SELECT DISTINCT lp2._DTokhaiMDID AS md_id FROM dbo.DTBLP AS lp2) AS lpx ON lpx.md_id = md._DToKhaiMDID',
+    '  WHERE md.NGAY_DK >= @from AND md.NGAY_DK <= @to',
+    '    AND lpx.md_id IS NULL',
+    '), item_agg AS (',
+    '  SELECT',
+    '    h._DToKhaiMDID AS md_id,',
+    '    COUNT(*) AS muc_hang,',
+    ...coCountLines,
+    '  FROM (SELECT DISTINCT b.md_id FROM base AS b) AS ids',
+    '  INNER HASH JOIN dbo.DHANGMDDK AS h ON h._DToKhaiMDID = ids.md_id',
+    '  GROUP BY h._DToKhaiMDID',
+    ')',
+    'SELECT',
+    '  src.so_tk,',
+    '  src.ngay_dang_ky,',
+    '  src.loai_hinh,',
+    '  src.mst,',
+    "  LTRIM(RTRIM(COALESCE(src.cong_ty, NULLIF(md.[_Ten_DV_L1], ''), NULLIF(md.[_Ten_DV_L2], ''), NULLIF(md.[_Ten_DV_L3], ''), NULLIF(md.TEN_HQ, ''), md.MA_DV))) AS cong_ty,",
+    '  ISNULL(items.muc_hang, 0) AS muc_hang,',
+    '  ISNULL(licenses.license_count, 0) AS license_count,',
+    "  ISNULL(licenses.license_codes, N'') AS license_codes,",
+    '  ISNULL(items.co_count_num, 0) AS co_count_num,',
+    '  ISNULL(LTRIM(RTRIM(md.MA_HQ)), N\'\') AS ma_hq,',
+    tenHqOuterLine,
+    ...(phanLuongOuterLine ? [phanLuongOuterLine] : []),
+    'FROM base AS src',
+    'LEFT JOIN dbo.DTOKHAIMD AS md ON md._DToKhaiMDID = src.md_id',
+    'LEFT HASH JOIN dbo.DTOKHAIMD_VNACCS2 AS md2 ON md2._DToKhaiMDID = src.md_id',
+    'LEFT HASH JOIN item_agg AS items ON items.md_id = src.md_id',
+    'OUTER APPLY (',
+    '  SELECT',
+    '    COUNT(*) AS license_count,',
+    '    STUFF((',
+    "      SELECT ',' + codes2.code",
+    '      FROM (',
+    '        SELECT DISTINCT LTRIM(RTRIM(code)) AS code',
+    '        FROM (',
+    '          SELECT md.MA_GP AS code',
+    '          UNION ALL SELECT md2.MA_GP2',
+    '          UNION ALL SELECT md2.MA_GP3',
+    '          UNION ALL SELECT md2.MA_GP4',
+    '          UNION ALL SELECT md2.MA_GP5',
+    '        ) AS raw_codes2',
+    "        WHERE LTRIM(RTRIM(code)) <> ''",
+    '      ) AS codes2',
+    "      FOR XML PATH(''), TYPE",
+    "    ).value('.', 'nvarchar(max)'), 1, 1, '') AS license_codes",
+    '  FROM (',
+    '    SELECT DISTINCT LTRIM(RTRIM(code)) AS code',
+    '    FROM (',
+    '      SELECT md.MA_GP AS code',
+    '      UNION ALL SELECT md2.MA_GP2',
+    '      UNION ALL SELECT md2.MA_GP3',
+    '      UNION ALL SELECT md2.MA_GP4',
+    '      UNION ALL SELECT md2.MA_GP5',
+    '    ) AS raw_codes',
+    "    WHERE LTRIM(RTRIM(code)) <> ''",
+    '  ) AS codes',
+    ') AS licenses',
+    'ORDER BY src.ngay_dang_ky, src.so_tk',
+  ].join('\n');
+}
+
+/** Mặc định ngay trước cột phân luồng (lô I); dùng để nâng cấp cấu hình đã lưu. */
+export const DEFAULT_ECUS_QUERY_BEFORE_CUSTOMS_CHANNEL = buildDefaultEcusQuery(null, {
+  includePhanLuong: false,
+});
+
+export const DEFAULT_ECUS_QUERY = buildDefaultEcusQuery(null);
+
+function collapseEcusQueryText(query: string): string {
+  return query.replace(/\s+/g, ' ').trim();
+}
+
+export function isLegacyDefaultEcusQuery(query: string): boolean {
+  const collapsed = collapseEcusQueryText(query);
+  if (collapsed === collapseEcusQueryText(DEFAULT_ECUS_QUERY_BEFORE_CUSTOMS_CHANNEL)) {
+    return true;
+  }
+  return (
+    collapsed.includes('FROM dbo.DTBLP AS lp') &&
+    collapsed.includes(') AS items') &&
+    collapsed.includes(') AS co_counts')
+  );
+}
 
 export function createDefaultEcusSyncConfig(
   options: {
@@ -199,6 +327,7 @@ export function createDefaultEcusSyncConfig(
   } = {},
 ): EcusSyncConfigDocument {
   const connection = buildConnectionDefaults(options.connectionDefaults);
+  const profileConnection = cloneEcusConnection(connection);
   return {
     enabled: false,
     schedule: DEFAULT_ECUS_SCHEDULE_PRESET.cron,
@@ -208,7 +337,17 @@ export function createDefaultEcusSyncConfig(
     batchSize: 500,
     includeTaxCodes: [],
     excludeTaxCodes: [],
-    connection,
+    connection: cloneEcusConnection(profileConnection),
+    profiles: [
+      {
+        id: 'default',
+        name: 'Mặc định',
+        connection: profileConnection,
+        updatedAt: null,
+        updatedBy: null,
+      },
+    ],
+    activeProfileId: 'default',
     query: DEFAULT_ECUS_QUERY,
     auto: { ...DEFAULT_ECUS_AUTO_SYNC, workDays: [...DEFAULT_ECUS_AUTO_SYNC.workDays] },
     updatedAt: null,
@@ -225,7 +364,6 @@ export function normalizeEcusSyncConfig(
   const source = isRecord(value) ? value : {};
   const defaults = createDefaultEcusSyncConfig(options);
   const connectionSource = isRecord(source.connection) ? source.connection : {};
-  const connectionOptionsSource = isRecord(connectionSource.options) ? connectionSource.options : {};
   const schedulePresetBase = resolveSchedulePresetFromConfig(source, defaults.schedulePreset);
   const schedule =
     schedulePresetBase.mode === 'custom'
@@ -234,6 +372,8 @@ export function normalizeEcusSyncConfig(
         normalizeCronExpression(source.schedule) ||
         defaults.schedule;
   const normalizedSchedule = normalizeCronExpression(schedule) || defaults.schedule;
+  const rootConnection = normalizeStoredConnection(connectionSource, defaults.connection);
+  const resolvedProfiles = resolveEcusProfiles(source, rootConnection, defaults.connection);
 
   return {
     ...defaults,
@@ -249,21 +389,10 @@ export function normalizeEcusSyncConfig(
     batchSize: normalizePositiveInteger(source.batchSize, defaults.batchSize, { min: 1 }),
     includeTaxCodes: normalizeEcusTaxCodeList(source.includeTaxCodes),
     excludeTaxCodes: normalizeEcusTaxCodeList(source.excludeTaxCodes),
-    connection: {
-      ...defaults.connection,
-      ...connectionSource,
-      password: normalizeSecret(connectionSource.password ?? defaults.connection.password),
-      hasPassword:
-        Boolean(normalizeSecret(connectionSource.password ?? defaults.connection.password)) ||
-        connectionSource.hasPassword === true ||
-        defaults.connection.hasPassword === true,
-      requestTimeout: normalizeRequestTimeout(connectionSource.requestTimeout),
-      options: {
-        ...defaults.connection.options,
-        ...connectionOptionsSource,
-      },
-    },
-    query: normalizeEcusQueryInput(source.query) || defaults.query,
+    connection: resolvedProfiles.connection,
+    profiles: resolvedProfiles.profiles,
+    activeProfileId: resolvedProfiles.activeProfileId,
+    query: resolveNormalizedEcusQuery(source.query, defaults.query),
     auto: normalizeAutoSyncConfig(source.auto),
     updatedAt: normalizeOptionalText(source.updatedAt),
     updatedBy: normalizeOptionalText(source.updatedBy),
@@ -402,6 +531,9 @@ export function mergeEcusSyncConfig(
       excludeTaxCodes: hasOwn(patch, 'excludeTaxCodes') ? patch.excludeTaxCodes : current.excludeTaxCodes,
       query: hasOwn(patch, 'query') ? patch.query : current.query,
       connection: nextConnection,
+      profiles: current.profiles.map((profile) =>
+        profile.id === current.activeProfileId ? { ...profile, connection: nextConnection } : profile,
+      ),
       auto: hasOwn(patch, 'auto')
         ? { ...current.auto, ...(isRecord(patch.auto) ? patch.auto : {}) }
         : current.auto,
@@ -417,16 +549,59 @@ export function mergeEcusSyncConfig(
   return next;
 }
 
+export const ECUS_PASSWORD_UNREADABLE_MESSAGE =
+  'Mật khẩu ECUS đã lưu không giải mã được (khóa mã hóa đã thay đổi). Hãy nhập lại mật khẩu ở Cấu hình nguồn → Kết nối ECUS.';
+
+export function sealEcusConfigSecrets(doc: EcusSyncConfigDocument): EcusSyncConfigDocument {
+  const sealConnection = (connection: EcusSyncConnectionConfig): EcusSyncConnectionConfig => ({
+    ...connection,
+    password: sealSecret(connection.password ?? ''),
+    options: { ...connection.options },
+  });
+  return {
+    ...doc,
+    connection: sealConnection(doc.connection),
+    profiles: doc.profiles.map((profile) => ({
+      ...profile,
+      connection: sealConnection(profile.connection),
+    })),
+    includeTaxCodes: [...doc.includeTaxCodes],
+    excludeTaxCodes: [...doc.excludeTaxCodes],
+  };
+}
+
+export function openEcusConnectionSecrets(
+  config: EcusSyncConfigDocument,
+): { ok: true; config: EcusSyncConfigDocument } | { ok: false; reason: 'bad_key' | 'malformed' } {
+  const opened = openSecret(config.connection?.password ?? '');
+  if (!opened.ok) {
+    return { ok: false, reason: opened.reason };
+  }
+  return {
+    ok: true,
+    config: {
+      ...config,
+      connection: {
+        ...config.connection,
+        password: opened.value,
+        options: { ...config.connection.options },
+      },
+    },
+  };
+}
+
 export function formatEcusSyncConfigForClient(
   value: unknown,
   options: {
     connectionDefaults?: Partial<EcusSyncConnectionConfig>;
   } = {},
-): EcusSyncConfigDocument & {
+): Omit<EcusSyncConfigDocument, 'profiles'> & {
   scheduleMode: EcusScheduleMode;
   scheduleValue: number;
   scheduleTime: string;
   scheduleDescription: string;
+  activeProfile: { id: string; name: string };
+  profiles: EcusProfileView[];
 } {
   const source = normalizeEcusSyncConfig(value, options);
   const derivedPreset = deriveSchedulePreset(source.schedule, source.schedulePreset);
@@ -445,10 +620,13 @@ export function formatEcusSyncConfigForClient(
   connection.hasPassword =
     Boolean(connection.password) || connection.hasPassword === true || source.connection?.hasPassword === true;
   connection.password = '';
+  const activeProfile = source.profiles.find((profile) => profile.id === source.activeProfileId) ?? source.profiles[0];
 
   return {
     ...source,
     connection,
+    profiles: source.profiles.map((profile) => formatEcusProfileView(profile, profile.id === source.activeProfileId)),
+    activeProfile: { id: activeProfile?.id ?? source.activeProfileId, name: activeProfile?.name ?? '' },
     schedulePreset,
     scheduleMode: schedulePreset.mode,
     scheduleValue: schedulePreset.value,
@@ -505,6 +683,116 @@ export function readLegacyEcusSyncConfig(dbFile: string | null): Record<string, 
   } finally {
     database?.close();
   }
+}
+
+export function normalizeEcusProfileName(value: unknown): string | null {
+  const name = normalizeStr(value);
+  if (name.length < 1 || name.length > 60) {
+    return null;
+  }
+  return name;
+}
+
+export function ecusProfileNamesEqual(left: string, right: string): boolean {
+  return left.toLocaleLowerCase('vi') === right.toLocaleLowerCase('vi');
+}
+
+function cloneEcusConnection(connection: EcusSyncConnectionConfig): EcusSyncConnectionConfig {
+  return {
+    ...connection,
+    options: { ...connection.options },
+  };
+}
+
+function normalizeStoredConnection(
+  value: unknown,
+  defaults: EcusSyncConnectionConfig,
+): EcusSyncConnectionConfig {
+  const connectionSource = isRecord(value) ? value : {};
+  const connectionOptionsSource = isRecord(connectionSource.options) ? connectionSource.options : {};
+  const password = normalizeSecret(connectionSource.password ?? defaults.password);
+  return {
+    ...defaults,
+    ...connectionSource,
+    password,
+    hasPassword: Boolean(password) || connectionSource.hasPassword === true || defaults.hasPassword === true,
+    requestTimeout: normalizeRequestTimeout(connectionSource.requestTimeout),
+    options: {
+      ...defaults.options,
+      ...connectionOptionsSource,
+    },
+  };
+}
+
+function normalizeProfileRecord(
+  value: unknown,
+  connectionDefaults: EcusSyncConnectionConfig,
+): EcusConnectionProfile | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const id = normalizeStr(value.id);
+  const name = normalizeStr(value.name);
+  if (!id || !name) {
+    return null;
+  }
+  return {
+    id,
+    name,
+    connection: normalizeStoredConnection(value.connection, connectionDefaults),
+    updatedAt: normalizeOptionalText(value.updatedAt),
+    updatedBy: normalizeOptionalText(value.updatedBy),
+  };
+}
+
+function resolveEcusProfiles(
+  source: Record<string, unknown>,
+  rootConnection: EcusSyncConnectionConfig,
+  connectionDefaults: EcusSyncConnectionConfig,
+): { profiles: EcusConnectionProfile[]; activeProfileId: string; connection: EcusSyncConnectionConfig } {
+  const rawProfiles = Array.isArray(source.profiles) ? source.profiles : [];
+  const profiles = rawProfiles
+    .map((entry) => normalizeProfileRecord(entry, connectionDefaults))
+    .filter((entry): entry is EcusConnectionProfile => entry !== null);
+
+  if (profiles.length === 0) {
+    const profileConnection = cloneEcusConnection(rootConnection);
+    return {
+      profiles: [
+        {
+          id: 'default',
+          name: 'Mặc định',
+          connection: profileConnection,
+          updatedAt: null,
+          updatedBy: null,
+        },
+      ],
+      activeProfileId: 'default',
+      connection: cloneEcusConnection(profileConnection),
+    };
+  }
+
+  const requestedId = normalizeStr(source.activeProfileId);
+  const active = profiles.find((profile) => profile.id === requestedId) ?? profiles[0];
+  return {
+    profiles,
+    activeProfileId: active.id,
+    connection: cloneEcusConnection(active.connection),
+  };
+}
+
+function formatEcusProfileView(profile: EcusConnectionProfile, isActive: boolean): EcusProfileView {
+  const connection = cloneEcusConnection(profile.connection);
+  connection.hasPassword = Boolean(connection.password) || connection.hasPassword === true;
+  connection.password = '';
+  return {
+    id: profile.id,
+    name: profile.name,
+    isActive,
+    connection,
+    updatedAt: profile.updatedAt,
+    updatedBy: profile.updatedBy,
+  };
 }
 
 function buildConnectionDefaults(
@@ -794,6 +1082,17 @@ function describeCronExpression(expression: unknown): string {
   } catch {
     return 'Không thể diễn giải biểu thức cron';
   }
+}
+
+function resolveNormalizedEcusQuery(sourceQuery: unknown, defaultQuery: string): string {
+  const normalized = normalizeEcusQueryInput(sourceQuery);
+  if (!normalized) {
+    return defaultQuery;
+  }
+  if (isLegacyDefaultEcusQuery(normalized)) {
+    return defaultQuery;
+  }
+  return normalized;
 }
 
 function normalizeEcusQueryInput(value: unknown): string {

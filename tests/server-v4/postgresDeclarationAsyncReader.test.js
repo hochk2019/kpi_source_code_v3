@@ -96,6 +96,7 @@ describe("server-v4 postgres declaration async reader", () => {
         licenseReconciledAt: "",
         licenseReconciled: false,
         customs_office_code: "",
+        customs_channel: "",
         ma_hq: "",
         customs_office_name: "",
         ten_hq: "",

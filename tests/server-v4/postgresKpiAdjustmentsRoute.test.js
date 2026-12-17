@@ -11,6 +11,7 @@ import {
   getPermissionTemplate,
 } from '../../packages/domain/src/accountRoles.js';
 import { buildV4App } from '../../server-v4/src/index.ts';
+import { DEFAULT_RULES } from '../../packages/domain/src/reportingKpiComputation.js';
 import { kpiAdjustmentsModule } from '../../server-v4/src/modules/kpi-adjustments/kpi-adjustments.module.ts';
 import { SqliteKpiAdjustmentsStore } from '../../server-v4/src/modules/kpi-adjustments/sqliteKpiAdjustmentsStore.ts';
 
@@ -334,6 +335,13 @@ function slipReaderStubs() {
   return {
     teamsReader: { readTeamRoster: async () => ROUTE_ROSTER },
     declarationsReader: { readDeclarationRows: async () => [] },
+    kpiRulesReader: {
+      readRuleCollection: async () => ({
+        activeId: 'route-default',
+        sets: [{ id: 'route-default', ...DEFAULT_RULES }],
+        timeline: [{ effectiveFrom: null, rules: DEFAULT_RULES }],
+      }),
+    },
   };
 }
 

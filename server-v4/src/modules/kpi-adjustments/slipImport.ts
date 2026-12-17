@@ -148,6 +148,7 @@ export function planImportRows(input: {
   timeline: TeamTimeline;
   today: string;
   actor: KpiAdjustmentActor;
+  declarationPointsFor?: (optionKey: string, references: string[]) => number | null;
 }): { rows: ImportPlanRow[]; valid: number; invalid: number } {
   const ctx: SlipRuleContext = {
     actor: input.actor,
@@ -197,7 +198,12 @@ export function planImportRows(input: {
     };
     let fields: Record<string, unknown>;
     try {
-      fields = resolveSlipFields(intent, ctx) as unknown as Record<string, unknown>;
+      const refs = splitDeclarations(raw.declarations);
+      const rowCtx: SlipRuleContext = {
+        ...ctx,
+        declarationPoints: input.declarationPointsFor?.(option.optionKey, refs) ?? null,
+      };
+      fields = resolveSlipFields(intent, rowCtx) as unknown as Record<string, unknown>;
     } catch (error) {
       fail(error instanceof Error ? error.message : String(error), option.fullLabel);
       continue;

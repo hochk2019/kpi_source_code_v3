@@ -23,6 +23,7 @@ export type KpiAdjustmentStoredRecord = Record<string, unknown> & {
   taxCode?: string;
   extraQuantity?: number;
   extraUnitPoints?: number;
+  declarationPoints?: number | null;
   createdBy?: string;
   updatedBy?: string;
   approvedAt?: string;

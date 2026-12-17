@@ -183,6 +183,7 @@ function normalizeStoredRecord(value: unknown): KpiAdjustmentStoredRecord | null
     taxCode: normalizeOptionalText(record.taxCode ?? record.tax_code),
     extraQuantity: normalizeOptionalNumber(record.extraQuantity ?? record.extra_quantity),
     extraUnitPoints: normalizeOptionalNumber(record.extraUnitPoints ?? record.extra_unit_points),
+    declarationPoints: normalizeOptionalNumber(record.declarationPoints ?? record.declaration_points),
     createdBy: normalizeOptionalText(record.createdBy ?? record.created_by),
     updatedBy: normalizeOptionalText(record.updatedBy ?? record.updated_by),
     approvedAt: normalizeOptionalText(record.approvedAt ?? record.approved_at),

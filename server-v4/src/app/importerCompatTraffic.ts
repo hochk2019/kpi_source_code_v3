@@ -49,9 +49,6 @@ const importerCompatRouteDefinitions = Object.freeze([
   defineRoute('alerts-unreview', 'POST', '/api/import/alerts/unreview', 'migrated', '/api/v4/declarations/imports/alerts/unreview'),
   defineRoute('co-codes-read', 'GET', '/api/import/co-codes', 'migrated', '/api/v4/declarations/imports/co-codes'),
   defineRoute('co-codes-write', 'PUT', '/api/import/co-codes', 'migrated', '/api/v4/declarations/imports/co-codes'),
-  defineRoute('co-discrepancy-read', 'GET', '/api/import/co-discrepancy', 'migrated', '/api/v4/declarations/imports/co-discrepancy'),
-  defineRoute('co-discrepancy-run', 'POST', '/api/import/co-discrepancy/run', 'migrated', '/api/v4/declarations/imports/co-discrepancy/run'),
-  defineRoute('co-discrepancy-config-write', 'PUT', '/api/import/co-discrepancy/config', 'migrated', '/api/v4/declarations/imports/co-discrepancy/config'),
 ] satisfies readonly ImporterCompatRouteDefinition[]);
 
 const routeDefinitionMap = new Map(

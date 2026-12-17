@@ -172,6 +172,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
                   license_code,
                   staff_name_snapshot AS staff_name,
                   total_points,
+                  declaration_points,
                   status
            FROM kpi_adjustments
            WHERE deleted_at IS NULL AND "references" && $1::text[]
@@ -186,12 +187,17 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           const option = optionKey ? findSlipOption(optionKey) : null;
           const rawPoints = row.total_points;
           const points = rawPoints === null || rawPoints === undefined ? null : Number(rawPoints);
+          const rawDeclPts = row.declaration_points;
+          const declarationPoints =
+            rawDeclPts === null || rawDeclPts === undefined ? null : Number(rawDeclPts);
           return {
             id: typeof row.id === 'string' ? row.id : '',
             month: typeof row.month === 'string' ? row.month : '',
             staffName: typeof row.staff_name === 'string' ? row.staff_name : '',
             label: option?.fullLabel ?? category,
             points: points !== null && Number.isFinite(points) ? points : null,
+            declarationPoints:
+              declarationPoints !== null && Number.isFinite(declarationPoints) ? declarationPoints : null,
             status: typeof row.status === 'string' ? row.status : '',
           };
         });
@@ -492,6 +498,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           {
             teamsReader: persistence.teamsReader,
             declarationsReader: persistence.declarationsReader,
+            kpiRulesReader: persistence.kpiRulesReader,
           },
         ),
       );
@@ -547,7 +554,10 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           runner: declarationsPagePool
             ? options.declarations?.ecusImportRunner ??
               options.declarations?.coDiscrepancyRunner ??
-              createDefaultCoDiscrepancyRunner(persistence.declarationsReader)
+              createDefaultCoDiscrepancyRunner(persistence.declarationsReader, {
+                loadConfig: () => persistence.declarationsStore.readEcusSyncConfig(),
+                loadCoCodes: () => persistence.declarationsStore.readCoCodeConfig(),
+              })
             : undefined,
           authStore: persistence.authStore,
           teamsReader: persistence.teamsReader,

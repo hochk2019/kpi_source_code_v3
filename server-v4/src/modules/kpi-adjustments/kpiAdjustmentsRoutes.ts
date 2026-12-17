@@ -18,6 +18,7 @@ export function buildKpiAdjustmentsRouter(
   slipReaders?: {
     teamsReader: { readTeamRoster(): Promise<unknown> };
     declarationsReader: { readDeclarationRows(): Promise<unknown[]> };
+    kpiRulesReader?: { readRuleCollection(): Promise<unknown> };
   },
 ): Router {
   const router = express.Router();
@@ -25,6 +26,9 @@ export function buildKpiAdjustmentsRouter(
   const readers = {
     readRoster: async () => (slipReaders ? slipReaders.teamsReader.readTeamRoster() : null),
     readDeclarations: async () => (slipReaders ? slipReaders.declarationsReader.readDeclarationRows() : []),
+    readKpiRuleCollection: async () => (
+      slipReaders?.kpiRulesReader ? slipReaders.kpiRulesReader.readRuleCollection() : null
+    ),
   };
   const service = new KpiAdjustmentsService(repository, store ?? createNoopKpiAdjustmentsStore(), readers);
   const controller = new KpiAdjustmentsController(service, authStore);

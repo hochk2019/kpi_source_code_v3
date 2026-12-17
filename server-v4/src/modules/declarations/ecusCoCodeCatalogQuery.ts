@@ -1,0 +1,7 @@
+export const ECUS_CO_CODE_CATALOG_QUERY = `SELECT LEFT(UPPER(LTRIM(RTRIM(CAST(h.TS_XNK_MA_BT AS nvarchar(10))))), 3) AS code,
+       COUNT(*) AS line_count,
+       COUNT(DISTINCT h._DToKhaiMDID) AS declaration_count
+FROM dbo.DTOKHAIMD AS md WITH (NOLOCK)
+INNER HASH JOIN dbo.DHANGMDDK AS h WITH (NOLOCK) ON h._DToKhaiMDID = md._DToKhaiMDID
+WHERE md.NGAY_DK >= @from AND md.NGAY_DK <= @to
+GROUP BY LEFT(UPPER(LTRIM(RTRIM(CAST(h.TS_XNK_MA_BT AS nvarchar(10))))), 3)`;

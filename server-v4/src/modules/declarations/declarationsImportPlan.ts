@@ -70,6 +70,8 @@ export type ImportPlan = {
   reviewedFilled: number;
   /** Dòng thêm mới trùng khóa tờ khai đã xóa mềm — commit sẽ khôi phục (QĐ-03; đã nằm trong `imported`). */
   restored: number;
+  /** Khóa insert trùng tờ đã xóa mềm. Commit dùng danh sách này khi `restoreDeleted === false`. */
+  restoredKeys: string[];
   invalid: number;
   filteredByTaxCode: number;
   unchanged: number;
@@ -393,9 +395,10 @@ export async function buildDeclarationImportPlan(
   }
 
   const insertKeys = commitEntries.filter((entry) => entry.kind === 'insert').map((entry) => entry.key);
-  const restored = insertKeys.length > 0 && deps.repository.listDeletedDeclarationKeys
-    ? (await deps.repository.listDeletedDeclarationKeys(insertKeys)).length
-    : 0;
+  const restoredKeys = insertKeys.length > 0 && deps.repository.listDeletedDeclarationKeys
+    ? await deps.repository.listDeletedDeclarationKeys(insertKeys)
+    : [];
+  const restored = restoredKeys.length;
 
   return {
     previewRows,
@@ -407,6 +410,7 @@ export async function buildDeclarationImportPlan(
     reviewLocked,
     reviewedFilled,
     restored,
+    restoredKeys,
     invalid,
     filteredByTaxCode,
     unchanged,
@@ -419,6 +423,42 @@ export async function buildDeclarationImportPlan(
         ? Array.from(mappedMsts).filter((mst) => isRegistrableTaxCode(mst) && !lookup.isKnown(mst))
         : [],
     },
+  };
+}
+
+/**
+ * `restoreDeleted === false`: bỏ các dòng insert trùng tờ đã xóa mềm khỏi danh sách ghi.
+ * Không gửi hoặc `true`: giữ nguyên (commit vẫn khôi phục như trước).
+ */
+export function selectCommitEntries(
+  plan: ImportPlan,
+  restoreDeleted: boolean | undefined,
+): {
+  entries: DeclarationImportCommitEntry[];
+  imported: number;
+  skipped: number;
+  deletedSkipped: number;
+  restored: number;
+} {
+  if (restoreDeleted !== false) {
+    return {
+      entries: plan.commitEntries,
+      imported: plan.imported,
+      skipped: plan.skipped,
+      deletedSkipped: 0,
+      restored: plan.restored,
+    };
+  }
+
+  const deleted = new Set(plan.restoredKeys);
+  const entries = plan.commitEntries.filter((entry) => entry.kind !== 'insert' || !deleted.has(entry.key));
+  const deletedSkipped = plan.commitEntries.length - entries.length;
+  return {
+    entries,
+    imported: plan.imported - deletedSkipped,
+    skipped: plan.skipped + deletedSkipped,
+    deletedSkipped,
+    restored: 0,
   };
 }
 

@@ -2,11 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { normalizeStr } from '../../legacy/legacy-normalizers.js';
 import type { AuthPermissionMap } from '../auth/authTypes.js';
-import type {
-  CoCodeConfigDocument,
-  CoDiscrepancyConfigDocument,
-  CoDiscrepancyStateDocument,
-} from './declarationCoMonitoring.js';
+import type { CoCodeConfigDocument } from './declarationCoMonitoring.js';
 import type {
   DeclarationAlertConfigDocument,
   DeclarationAlertStateDocument,
@@ -125,6 +121,7 @@ export type DeclarationImportCommitInput = {
   reason: string;
   runAt: string;
   range: DeclarationImportRange;
+  onProgress?: (written: number, total: number) => void;
 };
 
 export type ApplyDeclarationPatchResult = {
@@ -153,16 +150,6 @@ export interface DeclarationsStore {
   ): Promise<EcusSyncConfigDocument>;
   readCoCodeConfig(): Promise<CoCodeConfigDocument | null>;
   writeCoCodeConfig(config: CoCodeConfigDocument, updatedBy: string | null): Promise<CoCodeConfigDocument>;
-  readCoDiscrepancyConfig(): Promise<CoDiscrepancyConfigDocument | null>;
-  writeCoDiscrepancyConfig(
-    config: CoDiscrepancyConfigDocument,
-    updatedBy: string | null,
-  ): Promise<CoDiscrepancyConfigDocument>;
-  readCoDiscrepancyState(): Promise<CoDiscrepancyStateDocument | null>;
-  writeCoDiscrepancyState(
-    state: CoDiscrepancyStateDocument,
-    updatedBy: string | null,
-  ): Promise<CoDiscrepancyStateDocument>;
   readDeclarationAlertConfig(): Promise<DeclarationAlertConfigDocument | null>;
   writeDeclarationAlertConfig(
     config: DeclarationAlertConfigDocument,

@@ -47,6 +47,8 @@ export type SlipRuleContext = {
   settings: KpiAdjustmentSettingsDocument;
   timeline: TeamTimeline;
   today: string;
+  /** Tổng điểm KPI tờ tham chiếu — service tính bất đồng bộ trước khi gọi resolveSlipFields (§11.2). */
+  declarationPoints?: number | null;
 };
 
 export type SlipFields = {
@@ -61,6 +63,7 @@ export type SlipFields = {
   unitPoints: number;
   extraQuantity?: number;
   extraUnitPoints?: number;
+  declarationPoints?: number | null;
   totalPoints: number;
   references: string[];
   note: string;
@@ -160,7 +163,12 @@ export function resolveSlipFields(intent: SlipIntent, ctx: SlipRuleContext): Sli
     fail(400, 'invalid_type', 'Loại phiếu không hợp lệ.');
   }
 
-  let totalPoints = computed.totalPoints;
+  let declarationPoints: number | null = option.optionKey === 'cancel_staff'
+    ? roundSlipPoint(typeof ctx.declarationPoints === 'number' && Number.isFinite(ctx.declarationPoints) ? ctx.declarationPoints : 0)
+    : null;
+  let totalPoints = option.optionKey === 'cancel_staff'
+    ? roundSlipPoint(computed.quantity * computed.unitPoints - (declarationPoints ?? 0))
+    : computed.totalPoints;
   const permissions = (ctx.actor as { permissions?: Record<string, unknown> }).permissions ?? {};
   if (permissions.adjustOverridePoints && typeof intent.totalPoints === 'number' && Number.isFinite(intent.totalPoints)) {
     const override = roundSlipPoint(intent.totalPoints);
@@ -192,6 +200,8 @@ export function resolveSlipFields(intent: SlipIntent, ctx: SlipRuleContext): Sli
   if (option.optionKey === 'support_misc') fields.mode = 'dynamic';
   if (computed.extraQuantity !== null && computed.extraQuantity !== undefined) fields.extraQuantity = computed.extraQuantity;
   if (computed.extraUnitPoints !== null && computed.extraUnitPoints !== undefined) fields.extraUnitPoints = computed.extraUnitPoints;
+  if (option.optionKey === 'cancel_staff') fields.declarationPoints = declarationPoints;
+  else fields.declarationPoints = null;
   return fields;
 }
 

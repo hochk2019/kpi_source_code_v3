@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { PostgresKpiAdjustmentsStore } from '../../server-v4/src/modules/kpi-adjustments/postgresKpiAdjustmentsStore.ts';
 
-// toUpsertParams order: $20 created_at, $22 updated_at, $24 approved_at, $26 rejected_at
-const CREATED_AT = 19;
-const UPDATED_AT = 21;
-const APPROVED_AT = 23;
-const REJECTED_AT = 25;
+// toUpsertParams order sau cột declaration_points: $21 created_at, $23 updated_at, $25 approved_at, $27 rejected_at
+const CREATED_AT = 20;
+const UPDATED_AT = 22;
+const APPROVED_AT = 24;
+const REJECTED_AT = 26;
 
 function buildAdjustmentRow(overrides = {}) {
   return {
@@ -100,8 +100,8 @@ describe('PostgresKpiAdjustmentsStore timestamp normalization', () => {
 });
 
 // v4-save-paths 5.3: lưu người tạo/cập nhật, đọc đủ người duyệt, xóa mềm trong giao dịch.
-const CREATED_BY = 20;
-const UPDATED_BY = 22;
+const CREATED_BY = 21;
+const UPDATED_BY = 23;
 
 function createTransactionalPool(updateRows) {
   const log = [];

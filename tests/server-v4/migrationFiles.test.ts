@@ -61,6 +61,20 @@ describe('Migration SQL Content', () => {
     expect(m.up).toContain('trg_declarations_updated_at');
   });
 
+  it('declaration_customs_channel migration adds customs_channel column', () => {
+    const m = allMigrations.find((entry) => entry.name === 'declaration_customs_channel')!;
+    expect(m).toBeDefined();
+    expect(m.up).toContain('ALTER TABLE declarations ADD COLUMN IF NOT EXISTS customs_channel');
+    expect(m.down).toContain('customs_channel');
+  });
+
+  it('slip_declaration_points migration adds declaration_points column', () => {
+    const m = allMigrations.find((entry) => entry.name === 'slip_declaration_points')!;
+    expect(m).toBeDefined();
+    expect(m.up).toContain('ALTER TABLE kpi_adjustments ADD COLUMN IF NOT EXISTS declaration_points');
+    expect(m.down).toContain('declaration_points');
+  });
+
   it('hq_offices migration adds office columns to declarations and the office catalog', () => {
     const m = allMigrations.find((m) => m.name === 'hq_offices')!;
     expect(m).toBeDefined();
@@ -266,7 +280,9 @@ describe('Migration SQL Content', () => {
         m.name !== 'hq_offices' &&
         m.name !== 'hq_office_catalog_names' &&
         m.name !== 'hq_office_ck_short_names' &&
-        m.name !== 'admin_area',
+        m.name !== 'admin_area' &&
+        m.name !== 'declaration_customs_channel' &&
+        m.name !== 'slip_declaration_points',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');
@@ -491,10 +507,10 @@ describe('migration 028 admin_area', () => {
     return found!;
   };
 
-  it('danh sach migration ket thuc bang 028', () => {
+  it('danh sach migration ket thuc bang 030 slip_declaration_points', () => {
     const last = allMigrations[allMigrations.length - 1]!;
-    expect(last.version).toBe(28);
-    expect(last.name).toBe('admin_area');
+    expect(last.version).toBe(30);
+    expect(last.name).toBe('slip_declaration_points');
   });
 
   it('up tao ba bang moi', () => {

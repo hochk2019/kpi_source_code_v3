@@ -9,6 +9,7 @@ import { allowPublicViewer } from '../auth/publicViewer.js';
 import { DeclarationsController } from './declarationsController.js';
 import { DeclarationsAlertsService } from './declarationsAlertsService.js';
 import { DeclarationsCoMonitoringService } from './declarationsCoMonitoringService.js';
+import { EcusCoCodeCatalogCache, EcusCoCodeCatalogService } from './ecusCoCodeCatalogService.js';
 import {
   createDefaultEcusSqlHealthCheck,
   DeclarationsEcusSyncService,
@@ -100,15 +101,7 @@ const ecusImportCommitSchema = ecusImportPreviewSchema.extend({
   reason: z.string().trim().optional(),
   previewHash: z.string().trim().optional(),
   async: z.boolean().optional().default(false),
-});
-
-const coDiscrepancyRunSchema = z.object({
-  range: ecusRangeSchema,
-  reason: z.string().trim().optional(),
-});
-
-const coMonitoringConfigSchema = z.object({
-  config: z.record(z.unknown()).optional().default({}),
+  restoreDeleted: z.boolean().optional(),
 });
 
 const alertConfigSchema = z.object({
@@ -175,7 +168,12 @@ export function buildDeclarationsRouter(
   const repository = new DeclarationsRepository(reader, importLicenseRules);
   const service = new DeclarationsService(repository, store);
   const ecusFetchRunner =
-    options.ecusImportRunner ?? options.coDiscrepancyRunner ?? createDefaultCoDiscrepancyRunner(reader);
+    options.ecusImportRunner ??
+    options.coDiscrepancyRunner ??
+    createDefaultCoDiscrepancyRunner(reader, {
+      loadConfig: () => store.readEcusSyncConfig(),
+      loadCoCodes: () => store.readCoCodeConfig(),
+    });
   // R2: bảng tra người phụ trách theo MST cho kế hoạch nhập; thiếu một trong hai reader thì không gán.
   const assignees =
     options.mstAssignmentsReader && options.teamsReader
@@ -239,15 +237,16 @@ export function buildDeclarationsRouter(
   }
   const fileImportService = new DeclarationsFileImportService(importService, store, importJobService, mstDiscovery, licenseReconcileService, importLicenseRules);
   const alertsService = new DeclarationsAlertsService(repository, store);
-  const coMonitoringService = new DeclarationsCoMonitoringService(
-    repository,
-    importService,
-    store,
-    options.coDiscrepancyRunner ?? ecusFetchRunner,
-  );
+  const coCodeCatalogCache = new EcusCoCodeCatalogCache();
+  const onSourceChanged = () => {
+    importService.clearPreviewSnapshots();
+    coCodeCatalogCache.clear();
+  };
+  const coMonitoringService = new DeclarationsCoMonitoringService(store, { onSourceChanged });
   const ecusSyncService = new DeclarationsEcusSyncService(
     store,
     options.sqlHealthCheck ?? createDefaultEcusSqlHealthCheck(),
+    { onSourceChanged },
   );
   const controller = new DeclarationsController(
     service,
@@ -259,6 +258,7 @@ export function buildDeclarationsRouter(
     authStore,
     options.activityLogStore,
     fileImportService,
+    new EcusCoCodeCatalogService(store, ecusFetchRunner, coCodeCatalogCache),
   );
 
   const importJobsController = new DeclarationsImportJobsController(importJobService, authStore);
@@ -273,6 +273,12 @@ export function buildDeclarationsRouter(
 
   router.get('/imports/ecus-config', (req, res) => void controller.readEcusConfig(req, res));
   router.put('/imports/ecus-config', validateBody(ecusSyncConfigSchema), (req, res) => void controller.updateEcusConfig(req, res));
+  router.get('/imports/ecus-profiles', (req, res) => void controller.listEcusProfiles(req, res));
+  router.post('/imports/ecus-profiles', (req, res) => void controller.createEcusProfile(req, res));
+  router.put('/imports/ecus-profiles/:id', (req, res) => void controller.updateEcusProfile(req, res));
+  router.delete('/imports/ecus-profiles/:id', (req, res) => void controller.deleteEcusProfile(req, res));
+  router.post('/imports/ecus-profiles/:id/activate', (req, res) => void controller.activateEcusProfile(req, res));
+  router.post('/imports/ecus-profiles/:id/test', (req, res) => void controller.testEcusProfile(req, res));
   router.get('/imports/ecus-status', (req, res) => void controller.readEcusStatus(req, res));
   router.post('/imports/ecus-preview', validateBody(ecusImportPreviewSchema), (req, res) => void controller.previewEcusImport(req, res));
   router.post('/imports/ecus-commit', validateBody(ecusImportCommitSchema), (req, res) => void controller.commitEcusImport(req, res));
@@ -294,13 +300,9 @@ export function buildDeclarationsRouter(
   router.post('/imports/restore', (req, res) => void lifecycleController.restoreDeclarations(req, res));
   router.post('/imports/duplicates/resolve', (req, res) => void lifecycleController.resolveDuplicates(req, res));
   router.get('/imports/duplicates/marks', allowPublicViewer, (req, res) => void lifecycleController.readDuplicateMarks(req, res));
+  router.get('/imports/co-codes/catalog', (req, res) => void controller.readCoCodeCatalog(req, res));
   router.get('/imports/co-codes', (req, res) => void controller.readCoCodeConfig(req, res));
   router.put('/imports/co-codes', (req, res) => void controller.updateCoCodeConfig(req, res));
-  router.get('/imports/co-discrepancy', (req, res) => void controller.readCoDiscrepancy(req, res));
-  router.post('/imports/co-discrepancy/run', validateBody(coDiscrepancyRunSchema), (req, res) => void controller.runCoDiscrepancy(req, res));
-  router.put('/imports/co-discrepancy/config', validateBody(coMonitoringConfigSchema), (req, res) =>
-    void controller.updateCoDiscrepancyConfig(req, res),
-  );
   router.get('/imports/alerts', allowPublicViewer, (req, res) => void controller.listImportAlerts(req, res));
   router.get('/imports/alerts/config', (req, res) => void controller.readImportAlertConfig(req, res));
   router.put('/imports/alerts/config', validateBody(alertConfigSchema), (req, res) => void controller.updateImportAlertConfig(req, res));

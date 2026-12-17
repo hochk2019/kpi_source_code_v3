@@ -31,6 +31,7 @@ export type SlipRef = {
   staffName: string;
   label: string;
   points: number | null;
+  declarationPoints?: number | null;
   status: string;
 };
 

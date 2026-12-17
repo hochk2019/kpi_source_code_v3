@@ -269,15 +269,18 @@ function parseJsonField(value: unknown): Record<string, unknown> | null {
   return null;
 }
 
-function parseErrorField(value: unknown): { message: string; code?: string; number?: number } | null {
+function parseErrorField(value: unknown): { message: string; code?: string; number?: number; stage?: string } | null {
   const parsed = parseJsonField(value);
   if (parsed && typeof parsed.message === 'string') {
-    const error: { message: string; code?: string; number?: number } = { message: parsed.message };
+    const error: { message: string; code?: string; number?: number; stage?: string } = { message: parsed.message };
     if (typeof parsed.code === 'string') {
       error.code = parsed.code;
     }
     if (typeof parsed.number === 'number') {
       error.number = parsed.number;
+    }
+    if (typeof parsed.stage === 'string') {
+      error.stage = parsed.stage;
     }
     return error;
   }

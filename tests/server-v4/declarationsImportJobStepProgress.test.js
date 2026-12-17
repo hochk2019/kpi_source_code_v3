@@ -44,7 +44,7 @@ describe('DeclarationsImportJobService step/progress tracking', () => {
     service = new DeclarationsImportJobService(importService, store);
   });
 
-  it('emits step transitions through connecting → querying → processing → completed', async () => {
+  it('emits step transitions through connecting → querying → planning → writing → finalizing → completed', async () => {
     const job = await service.createCommitJob(actor, payload);
 
     // Wait for async runCommitJob to complete
@@ -107,8 +107,8 @@ describe('DeclarationsImportJobService step/progress tracking', () => {
     }, { timeout: 2000 });
 
     const failedJob = await store.readJob(job.id);
-    // progress should be preserved from the last successful step (querying = 0.3)
-    expect(failedJob.progress).toBe(0.3);
+    // import lỗi trước khi phát stage — giữ progress của bước connecting (0)
+    expect(failedJob.progress).toBe(0);
   });
 
   it('includes step and progress in the EcusJobStatusResponse shape from the endpoint', async () => {

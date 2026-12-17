@@ -43,16 +43,10 @@ const declarationShadowGroupDefinitions = Object.freeze([
     ['alerts-list', 'alerts-config-read', 'alerts-config-write', 'alerts-review', 'alerts-unreview'],
   ),
   defineGroup(
-    'declarations-shadow-co-discrepancy',
-    'Declarations C/O discrepancy shadow',
-    [
-      'GET /imports/co-codes',
-      'PUT /imports/co-codes',
-      'GET /imports/co-discrepancy',
-      'POST /imports/co-discrepancy/run',
-      'PUT /imports/co-discrepancy/config',
-    ],
-    ['co-codes-read', 'co-codes-write', 'co-discrepancy-read', 'co-discrepancy-run', 'co-discrepancy-config-write'],
+    'declarations-shadow-co-codes',
+    'Declarations C/O code shadow',
+    ['GET /imports/co-codes', 'PUT /imports/co-codes'],
+    ['co-codes-read', 'co-codes-write'],
   ),
   defineGroup(
     'declarations-shadow-history-edit',

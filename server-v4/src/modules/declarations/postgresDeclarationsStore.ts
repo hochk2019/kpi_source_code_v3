@@ -2,14 +2,7 @@ import type { Pool } from 'pg';
 
 import { normalizeStr, slugify } from '../../legacy/legacy-normalizers.js';
 import { withPgTransaction } from '../../persistence/postgresTransaction.js';
-import {
-  normalizeCoCodeConfig,
-  normalizeCoDiscrepancyConfig,
-  normalizeCoDiscrepancyState,
-  type CoCodeConfigDocument,
-  type CoDiscrepancyConfigDocument,
-  type CoDiscrepancyStateDocument,
-} from './declarationCoMonitoring.js';
+import { normalizeCoCodeConfig, type CoCodeConfigDocument } from './declarationCoMonitoring.js';
 import {
   normalizeDeclarationAlertConfig,
   normalizeDeclarationAlertState,
@@ -19,6 +12,7 @@ import {
 import {
   ECUS_SYNC_CONFIG_STORAGE_KEY,
   normalizeEcusSyncConfig,
+  sealEcusConfigSecrets,
   type EcusSyncConfigDocument,
 } from './ecusSyncConfig.js';
 import {
@@ -122,8 +116,8 @@ const INSERT_DECLARATION_EVENT_SQL =
 const UPSERT_IMPORTED_DECLARATION_SQL =
   'INSERT INTO declarations (' +
   'id, declaration_no, declaration_no_raw, branch_code, declared_at, tax_code, company_name, customs_type_code, ' +
-  'item_count, license_count, staff_name_snapshot, team_name_snapshot, agency_text, is_export, co_line_count, customs_office_code, customs_office_name, deleted_at' +
-  ') VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NULL) ' +
+  'item_count, license_count, staff_name_snapshot, team_name_snapshot, agency_text, is_export, co_line_count, customs_office_code, customs_office_name, customs_channel, deleted_at' +
+  ') VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NULL) ' +
   'ON CONFLICT (id) DO UPDATE SET ' +
   'declaration_no = EXCLUDED.declaration_no, ' +
   'declaration_no_raw = EXCLUDED.declaration_no_raw, ' +
@@ -142,6 +136,7 @@ const UPSERT_IMPORTED_DECLARATION_SQL =
   // QĐ-2: mã HQ rỗng của nguồn sau không bao giờ xoá mã đang có (spec hq-office-stats 2.6).
   'customs_office_code = CASE WHEN EXCLUDED.customs_office_code <> \'\' THEN EXCLUDED.customs_office_code ELSE declarations.customs_office_code END, ' +
   'customs_office_name = CASE WHEN EXCLUDED.customs_office_name <> \'\' THEN EXCLUDED.customs_office_name ELSE declarations.customs_office_name END, ' +
+  'customs_channel = CASE WHEN EXCLUDED.customs_channel <> \'\' THEN EXCLUDED.customs_channel ELSE declarations.customs_channel END, ' +
   'deleted_at = NULL';
 
 const UPSERT_HQ_OFFICE_CATALOG_SQL =
@@ -168,8 +163,6 @@ const LIST_DELETED_DECLARATION_EVENTS_SQL =
   'ORDER BY occurred_at DESC, id DESC';
 
 const CO_CODE_CONFIG_KEY = 'co_tax_code_config_v1';
-const CO_DISCREPANCY_CONFIG_KEY = 'co_discrepancy_config_v1';
-const CO_DISCREPANCY_STATE_KEY = 'co_discrepancy_state_v1';
 const DECLARATION_ALERT_CONFIG_KEY = 'decl_alert_config_v1';
 const DECLARATION_ALERT_STATE_KEY = 'decl_alert_state_v1';
 
@@ -254,6 +247,16 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
 
     const knownOffices = new Map<string, string>();
 
+    const total = entries.length;
+    let written = 0;
+    const reportProgress = () => {
+      try {
+        input.onProgress?.(written, total);
+      } catch {
+        // Progress callbacks must not abort the import transaction.
+      }
+    };
+
     await withPgTransaction(this.pool, async (client) => {
       for (const entry of entries) {
         const row = cloneDeclarationRecord(entry.nextRecord);
@@ -278,6 +281,7 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
           normalizeImportedInteger(row.co_line_count ?? row.co ?? row.coLineCount),
           normalizeImportedText(row.customs_office_code ?? row.ma_hq),
           normalizeImportedText(row.customs_office_name ?? row.ten_hq),
+          normalizeImportedText(row.customs_channel),
         ]);
 
         const officeCode = normalizeImportedText(row.customs_office_code ?? row.ma_hq);
@@ -295,6 +299,11 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
             code,
             excludedCodes.has(code),
           ]);
+        }
+
+        written += 1;
+        if (written === total || (written % 25 === 0 && written !== total)) {
+          reportProgress();
         }
       }
 
@@ -355,7 +364,7 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
     config: EcusSyncConfigDocument,
     updatedBy: string | null,
   ): Promise<EcusSyncConfigDocument> {
-    const normalized = normalizeEcusSyncConfig(config);
+    const normalized = sealEcusConfigSecrets(normalizeEcusSyncConfig(config));
     await this.ensureInitialized();
     await this.pool.query(UPSERT_CONFIG_DOCUMENT_SQL, [
       ECUS_SYNC_CONFIG_STORAGE_KEY,
@@ -363,7 +372,7 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
       normalized.updatedAt ?? new Date().toISOString(),
       updatedBy,
     ]);
-    return normalizeEcusSyncConfig(normalized);
+    return normalized;
   }
 
   async readCoCodeConfig(): Promise<CoCodeConfigDocument | null> {
@@ -385,52 +394,6 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
       updatedBy,
     ]);
     return normalizeCoCodeConfig(normalized);
-  }
-
-  async readCoDiscrepancyConfig(): Promise<CoDiscrepancyConfigDocument | null> {
-    await this.ensureInitialized();
-    const result = await this.pool.query<ConfigDocumentRow>(READ_CONFIG_DOCUMENT_SQL, [
-      CO_DISCREPANCY_CONFIG_KEY,
-    ]);
-    return result.rows[0]?.document ? normalizeCoDiscrepancyConfig(result.rows[0].document) : null;
-  }
-
-  async writeCoDiscrepancyConfig(
-    config: CoDiscrepancyConfigDocument,
-    updatedBy: string | null,
-  ): Promise<CoDiscrepancyConfigDocument> {
-    const normalized = normalizeCoDiscrepancyConfig(config);
-    await this.ensureInitialized();
-    await this.pool.query(UPSERT_CONFIG_DOCUMENT_SQL, [
-      CO_DISCREPANCY_CONFIG_KEY,
-      JSON.stringify(normalized),
-      normalized.updatedAt ?? new Date().toISOString(),
-      updatedBy,
-    ]);
-    return normalizeCoDiscrepancyConfig(normalized);
-  }
-
-  async readCoDiscrepancyState(): Promise<CoDiscrepancyStateDocument | null> {
-    await this.ensureInitialized();
-    const result = await this.pool.query<ConfigDocumentRow>(READ_CONFIG_DOCUMENT_SQL, [
-      CO_DISCREPANCY_STATE_KEY,
-    ]);
-    return result.rows[0]?.document ? normalizeCoDiscrepancyState(result.rows[0].document) : null;
-  }
-
-  async writeCoDiscrepancyState(
-    state: CoDiscrepancyStateDocument,
-    updatedBy: string | null,
-  ): Promise<CoDiscrepancyStateDocument> {
-    const normalized = normalizeCoDiscrepancyState(state);
-    await this.ensureInitialized();
-    await this.pool.query(UPSERT_CONFIG_DOCUMENT_SQL, [
-      CO_DISCREPANCY_STATE_KEY,
-      JSON.stringify(normalized),
-      normalized.lastRunAt ?? new Date().toISOString(),
-      updatedBy,
-    ]);
-    return normalizeCoDiscrepancyState(normalized);
   }
 
   async readDeclarationAlertConfig(): Promise<DeclarationAlertConfigDocument | null> {
