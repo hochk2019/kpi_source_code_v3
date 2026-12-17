@@ -24,7 +24,7 @@ function BreakdownTable({ breakdown, labels }) {
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="border-b border-ds-border text-left text-ds-text-secondary">
+        <tr className="border-b border-ds-border-subtle text-left text-ds-text-secondary">
           <th className="py-1 font-medium" />
           <th className="py-1 text-right font-medium">{colSaved}</th>
           <th className="py-1 text-right font-medium">{colDraft}</th>
@@ -32,7 +32,7 @@ function BreakdownTable({ breakdown, labels }) {
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.key} className={row.strong ? "border-t border-ds-border font-semibold" : ""}>
+          <tr key={row.key} className={row.strong ? "border-t border-ds-border-subtle font-semibold" : ""}>
             <td className="py-1">{row.label}</td>
             <td className="py-1 text-right tabular-nums">{formatPoint(breakdown.saved[row.key])}</td>
             <td className="py-1 text-right tabular-nums">{formatPoint(breakdown.draft[row.key])}</td>

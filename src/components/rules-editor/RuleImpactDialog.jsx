@@ -95,7 +95,7 @@ export default function RuleImpactDialog({
             type="date"
             value={effectiveFrom || ""}
             onChange={(event) => onEffectiveFromChange?.(event.target.value)}
-            className="h-9 rounded-ds-md border border-ds-border-subtle bg-ds-surface px-2 text-sm text-ds-text-primary"
+            className="h-9 rounded-ds-md border border-ds-border-subtle bg-ds-surface-card px-2 text-sm text-ds-text-primary"
           />
         </div>
 

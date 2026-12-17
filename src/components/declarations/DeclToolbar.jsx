@@ -13,7 +13,7 @@ const SELECT_CLASS =
   "h-9 rounded-md border border-ds-border-strong bg-ds-surface-card px-2 text-sm text-ds-text-primary";
 
 const BUTTON_CLASS =
-  "h-9 rounded-md border border-ds-border-strong bg-ds-surface-card px-3 text-sm font-medium text-ds-text-primary hover:bg-ds-surface-hover disabled:cursor-not-allowed disabled:opacity-60";
+  "h-9 rounded-md border border-ds-border-strong bg-ds-surface-card px-3 text-sm font-medium text-ds-text-primary hover:bg-ds-surface-muted disabled:cursor-not-allowed disabled:opacity-60";
 
 const PRESET_SAVE_VALUE = "__save__";
 

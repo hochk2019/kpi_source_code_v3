@@ -115,7 +115,7 @@ export default function DeclBulkBar({
           type="button"
           onClick={selectAll}
           disabled={anyBusy}
-          className="text-sm font-medium text-ds-accent-text underline-offset-2 hover:underline disabled:opacity-50"
+          className="text-sm font-medium text-ds-accent-strong underline-offset-2 hover:underline disabled:opacity-50"
         >
           {fillCopy(BULK.selectAll, { total })}
         </button>

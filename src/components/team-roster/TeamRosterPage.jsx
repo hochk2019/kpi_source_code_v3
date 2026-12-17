@@ -332,7 +332,7 @@ export default function TeamRosterPage({ canEdit = false, currentUser = null }) 
   if (overview.error && !overview.data) {
     return (
       <div className="px-1 py-10 text-center">
-        <p className="text-sm text-ds-danger-text">{overview.error?.message ?? String(overview.error)}</p>
+        <p className="text-sm text-ds-destructive-text">{overview.error?.message ?? String(overview.error)}</p>
         <button type="button" onClick={overview.reload} className="mt-3 text-sm text-ds-accent hover:underline underline-offset-2">
           {TOOLBAR.reloadStats}
         </button>

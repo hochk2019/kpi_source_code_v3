@@ -105,6 +105,8 @@
   --color-ds-nav-active-text: var(--ds-nav-active-text);
   --color-ds-nav-border: var(--ds-nav-border);
   --color-ds-brand-gold: var(--ds-brand-gold);
+  --shadow-ds-soft: var(--ds-shadow-soft);
+  --shadow-ds-strong: var(--ds-shadow-strong);
 }
 
 :root {

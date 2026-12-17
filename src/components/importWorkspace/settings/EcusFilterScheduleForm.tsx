@@ -109,7 +109,7 @@ export function EcusFilterScheduleForm({ api, onDirtyChange }: EcusFilterSchedul
             {...a}
             value={draft.everyMinutes}
             onChange={(e) => patch({ everyMinutes: e.target.value })}
-            className="h-9 w-full rounded-md border border-ds-border bg-ds-surface px-3 text-sm text-ds-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus"
+            className="h-9 w-full rounded-md border border-ds-border-subtle bg-ds-surface-card px-3 text-sm text-ds-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring"
           >
             {EVERY_OPTIONS.map((m) => (
               <option key={m} value={m}>{m} {COPY.autoEveryUnit}</option>
@@ -139,18 +139,18 @@ export function EcusFilterScheduleForm({ api, onDirtyChange }: EcusFilterSchedul
         ))}
       </div>
       <fieldset className="space-y-1.5">
-        <legend className="text-sm font-medium text-ds-text">{COPY.autoWorkDays}</legend>
+        <legend className="text-sm font-medium text-ds-text-primary">{COPY.autoWorkDays}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
           {DAY_NAMES.map((d, i) => {
             const day = i + 1;
             return (
-              <label key={day} className="flex cursor-pointer items-center gap-1.5 text-sm text-ds-text">
+              <label key={day} className="flex cursor-pointer items-center gap-1.5 text-sm text-ds-text-primary">
                 <input
                   type="checkbox"
                   aria-label={d.full}
                   checked={draft.workDays.includes(day)}
                   onChange={() => toggleDay(day)}
-                  className="size-4 accent-ds-primary"
+                  className="size-4 accent-ds-accent-strong"
                 />
                 {d.short}
               </label>

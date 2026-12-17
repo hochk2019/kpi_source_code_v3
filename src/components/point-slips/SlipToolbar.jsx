@@ -98,7 +98,7 @@ export default function SlipToolbar({
         {staff ? (
           <span
             data-testid="slip-staff-chip"
-            className="inline-flex items-center gap-1 rounded-full bg-ds-accent-surface px-2.5 py-1 text-xs font-medium text-ds-accent-text"
+            className="inline-flex items-center gap-1 rounded-full bg-ds-accent-soft px-2.5 py-1 text-xs font-medium text-ds-accent-strong"
           >
             {fillCopy(copy.staffChip, { name: staff })}
             <button

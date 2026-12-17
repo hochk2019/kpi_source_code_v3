@@ -160,7 +160,7 @@ export function CoDiscrepancyMonitorForm({ api, onDirtyChange }: CoDiscrepancyMo
         {numberField('sampleLimit', COPY.coMonitor.sampleLimit, 1, 200)}
       </div>
 
-      <div className="space-y-1 rounded-md border border-ds-border bg-ds-surface-muted p-3 text-sm" aria-live="polite">
+      <div className="space-y-1 rounded-md border border-ds-border-subtle bg-ds-surface-muted p-3 text-sm" aria-live="polite">
         <p>{lastRun}</p>
         {statusText ? <p className="text-ds-text-muted">{statusText}</p> : null}
         {state?.error ? <p className="text-ds-destructive">{state.error}</p> : null}

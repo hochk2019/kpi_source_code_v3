@@ -45,7 +45,7 @@ function UnknownCodeRow({ item, groups, canEdit, onAddToGroup }) {
         <>
           <select
             aria-label={`${COPY.chooseGroup} cho ${item.code}`}
-            className="h-9 rounded-md border border-ds-border-subtle bg-ds-surface px-2 text-sm text-ds-text-primary"
+            className="h-9 rounded-md border border-ds-border-subtle bg-ds-surface-card px-2 text-sm text-ds-text-primary"
             value={chosen}
             onChange={(event) => setChosen(event.target.value)}
           >

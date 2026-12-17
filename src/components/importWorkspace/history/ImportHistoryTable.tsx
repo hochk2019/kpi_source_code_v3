@@ -129,7 +129,7 @@ export function ImportHistoryTable({ jobs, onShowUpdates }: ImportHistoryTablePr
         {jobs.map((job) => {
           const err = errorText(job);
           return (
-            <li key={job.id} className="rounded-lg border border-ds-border-subtle bg-ds-surface p-3 text-sm">
+            <li key={job.id} className="rounded-lg border border-ds-border-subtle bg-ds-surface-card p-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={job.status} />
                 <span className="font-medium">{history.source[job.source]}</span>

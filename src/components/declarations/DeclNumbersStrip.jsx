@@ -23,7 +23,7 @@ function StripEntry({ flagKey, value, active, onToggleFlag }) {
   const className = cn(
     "inline-flex min-h-7 items-baseline gap-1 whitespace-nowrap px-3 py-1 text-left",
     value > 0 && "rounded-sm transition-colors hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring",
-    active && "bg-ds-accent-surface shadow-[inset_0_-2px_0] shadow-ds-accent",
+    active && "bg-ds-accent-soft shadow-[inset_0_-2px_0] shadow-ds-accent",
   );
   const inner = (
     <>

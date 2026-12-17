@@ -68,7 +68,7 @@ export default function DeclPeriodPicker({ url, label = "", today = new Date(), 
                 onClick={() => applyPreset(option.value)}
                 className={cn(
                   "min-h-8 rounded-md px-2 text-left text-sm text-ds-text-secondary transition-colors hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring",
-                  selected === option.value && "bg-ds-accent-surface font-medium text-ds-text-primary",
+                  selected === option.value && "bg-ds-accent-soft font-medium text-ds-text-primary",
                 )}
               >
                 {option.label}

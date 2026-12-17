@@ -94,7 +94,7 @@ export default function SyncStatusLine({ api = null, canSync = false, onFinished
   const showRunButton = canSync === true && status.supported === true;
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ds-muted">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ds-text-muted">
       <span
         aria-hidden="true"
         className="inline-block h-2 w-2 shrink-0 rounded-full"
@@ -110,7 +110,7 @@ export default function SyncStatusLine({ api = null, canSync = false, onFinished
       {showRunButton ? (
         <button
           type="button"
-          className="rounded-md border border-ds-border bg-ds-surface px-2.5 py-1 text-[13px] font-medium text-ds-text hover:bg-ds-hover disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md border border-ds-border-subtle bg-ds-surface-card px-2.5 py-1 text-[13px] font-medium text-ds-text-primary hover:bg-ds-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
           disabled={status.running === true}
           onClick={() => {
             void runNow();

@@ -300,7 +300,7 @@ export default function DeclDetailPanel({
                 className={cn(
                   "px-3 py-1.5 text-sm font-medium",
                   activeTab === tab.key
-                    ? "border-b-2 border-ds-accent-border text-ds-accent-text"
+                    ? "border-b-2 border-ds-accent-strong text-ds-accent-strong"
                     : "text-ds-text-secondary hover:text-ds-text-primary",
                 )}
               >

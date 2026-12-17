@@ -43,7 +43,7 @@ export default function TierEditor({
           value={tierMode === "cumulative" ? "cumulative" : "highest"}
           onChange={(event) => onTierModeChange?.(event.target.value)}
           disabled={disabled}
-          className="rounded-md border border-ds-border-subtle bg-ds-surface px-2 py-1 text-sm text-ds-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md border border-ds-border-subtle bg-ds-surface-card px-2 py-1 text-sm text-ds-text-primary disabled:cursor-not-allowed disabled:opacity-50"
         >
           <option value="highest">Chỉ lấy bậc cao nhất</option>
           <option value="cumulative">Cộng dồn các bậc</option>

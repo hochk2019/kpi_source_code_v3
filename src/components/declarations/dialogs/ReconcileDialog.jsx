@@ -18,7 +18,7 @@ const COPY = RECONCILE_COPY.dialog;
 const WARNING_CLASS =
   "rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text";
 const ERROR_CLASS =
-  "rounded-md border border-ds-danger/40 bg-ds-danger-soft px-3 py-2 text-sm text-ds-danger-text";
+  "rounded-md border border-ds-destructive/40 bg-ds-destructive-soft px-3 py-2 text-sm text-ds-destructive-text";
 
 function formatViDate(value) {
   const text = String(value || "").trim();

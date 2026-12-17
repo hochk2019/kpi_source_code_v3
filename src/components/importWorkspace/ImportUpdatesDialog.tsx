@@ -123,7 +123,7 @@ function UpdateItem({ update, source }: { update: ImportUpdateDetail; source: 'f
   const visible = update.fields.filter((c) => !isBlankPair(c));
   const normalized = update.fields.length - visible.length;
   return (
-    <section aria-labelledby={headingId} className="rounded-lg border border-ds-border-subtle bg-ds-surface p-3">
+    <section aria-labelledby={headingId} className="rounded-lg border border-ds-border-subtle bg-ds-surface-card p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h3 id={headingId} className="text-sm font-semibold text-ds-text-primary">
           {formatCopy(copy.declaration, { soTk, nhanh: update.nhanh || '—' })}

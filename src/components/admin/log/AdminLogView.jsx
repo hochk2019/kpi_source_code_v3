@@ -289,7 +289,7 @@ export default function AdminLogView() {
                   className={cn(
                     "cursor-pointer border-b border-ds-border-subtle transition-colors last:border-0",
                     "hover:bg-ds-surface-muted",
-                    openEventId === item.id && "bg-ds-accent-surface",
+                    openEventId === item.id && "bg-ds-accent-soft",
                   )}
                 >
                   <td className={cn(cell, "whitespace-nowrap tabular-nums text-ds-text-secondary")}>

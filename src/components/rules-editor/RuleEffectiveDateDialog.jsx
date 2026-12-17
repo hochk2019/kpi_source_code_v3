@@ -49,7 +49,7 @@ export default function RuleEffectiveDateDialog({ open, title, description, conf
             type="date"
             value={effectiveFrom}
             onChange={(event) => setEffectiveFrom(event.target.value)}
-            className="h-9 rounded-ds-md border border-ds-border-subtle bg-ds-surface px-2 text-sm text-ds-text-primary"
+            className="h-9 rounded-ds-md border border-ds-border-subtle bg-ds-surface-card px-2 text-sm text-ds-text-primary"
           />
         </div>
 
