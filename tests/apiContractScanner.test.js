@@ -20,8 +20,27 @@ describe('apiContractScanner', () => {
       '/api/v4/auth/session',
       '/api/filter-presets',
       '/api/reports/export?from=2024-01-01',
-      '/api/v4/shared-sync/storage/${encodeURIComponent',
+      '/api/v4/shared-sync/storage/${encodeURIComponent(key)}',
     ])
+  })
+
+  it('extracts full template expressions with nested calls (encodeURIComponent)', () => {
+    const sourceText =
+      'activate: (ruleId) => `/api/v4/kpi-rules/${encodeURIComponent(ruleId)}/activate`'
+    const paths = extractApiPathsFromSource(sourceText)
+    expect(paths).toEqual(['/api/v4/kpi-rules/${encodeURIComponent(ruleId)}/activate'])
+    expect(normalizeApiPath(paths[0])).toBe('/api/v4/kpi-rules/:param/activate')
+    expect(paths[0]).not.toMatch(/\$\{[^}]*$/)
+  })
+
+  it('does not swallow code after the template literal ends', () => {
+    const sourceText = `
+      const u = \`/api/v4/teams/\${teamId}/overview\`;
+      const junk = encodeURIComponent(other);
+    `
+    const paths = extractApiPathsFromSource(sourceText)
+    expect(paths).toEqual(['/api/v4/teams/${teamId}/overview'])
+    expect(normalizeApiPath(paths[0])).toBe('/api/v4/teams/:param/overview')
   })
 
   it('normalizes query strings and template placeholders', () => {

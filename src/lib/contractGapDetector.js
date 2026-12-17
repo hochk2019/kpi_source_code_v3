@@ -1,3 +1,5 @@
+import { API_PATH_REGEX } from './apiContractScanner.js'
+
 /**
  * Contract gap detection logic.
  *
@@ -133,7 +135,6 @@ export function inferPageModule(filePath) {
  * @returns {FrontendCall[]}
  */
 export function extractFrontendCalls(fileEntries) {
-  const API_PATH_REGEX = /\/api\/[A-Za-z0-9_./:?${}=&%-]*/g;
   /** @type {FrontendCall[]} */
   const calls = [];
   /** @type {Set<string>} */
@@ -202,6 +203,104 @@ export function extractBackendEndpoints(modules, sourcePrefix = 'server-v4/src/m
     }
   }
   return endpoints;
+}
+
+const BUILD_V4_APP_SOURCE = 'server-v4/src/app/build-v4-app.ts';
+
+/**
+ * @param {string} mountPath
+ * @param {{ id: string, basePath: string }[]} modules
+ * @returns {{ id: string, basePath: string }|undefined}
+ */
+function resolveAppMountAliasModule(mountPath, modules) {
+  // Legacy alias documented in build-v4-app.ts for kpi-rules
+  if (mountPath === '/api/v4/rules') {
+    return modules.find((mod) => mod.id === 'kpi-rules');
+  }
+  return undefined;
+}
+
+/**
+ * Extra backend endpoints registered directly on the Express app in build-v4-app.ts
+ * (health/meta handlers and legacy mount aliases not represented in the module catalog alone).
+ *
+ * @param {string} buildAppSource
+ * @param {{ id: string, basePath: string, routeGroups: { routes: { method: string, path: string }[] }[] }[]} modules
+ * @returns {BackendEndpoint[]}
+ */
+export function extractBuildV4AppExtraEndpoints(buildAppSource, modules = []) {
+  if (typeof buildAppSource !== 'string' || !buildAppSource) {
+    return [];
+  }
+
+  /** @type {BackendEndpoint[]} */
+  const extras = [];
+  const moduleBasePaths = new Set(modules.map((mod) => mod.basePath));
+
+  const appGetRegex = /app\.get\(\s*['"](\/api\/v4\/[^'"]+)['"]/g;
+  let getMatch;
+  while ((getMatch = appGetRegex.exec(buildAppSource)) !== null) {
+    extras.push({
+      moduleId: 'build-v4-app',
+      method: 'GET',
+      path: getMatch[1],
+      source: BUILD_V4_APP_SOURCE,
+    });
+  }
+
+  const appUseRegex = /app\.use\(\s*['"](\/api\/v4\/[^'"]+)['"]/g;
+  let useMatch;
+  while ((useMatch = appUseRegex.exec(buildAppSource)) !== null) {
+    const mountPath = useMatch[1];
+    if (moduleBasePaths.has(mountPath)) {
+      continue;
+    }
+
+    const aliasModule = resolveAppMountAliasModule(mountPath, modules);
+    if (!aliasModule) {
+      continue;
+    }
+
+    const canonical = extractBackendEndpoints([aliasModule], 'server-v4/src/modules');
+    for (const ep of canonical) {
+      if (!ep.path.startsWith(aliasModule.basePath)) {
+        continue;
+      }
+      const aliasPath = mountPath + ep.path.slice(aliasModule.basePath.length);
+      extras.push({
+        moduleId: `${aliasModule.id}@app-alias`,
+        method: ep.method,
+        path: aliasPath,
+        source: BUILD_V4_APP_SOURCE,
+      });
+    }
+  }
+
+  return extras;
+}
+
+/**
+ * Merge backend endpoint lists, deduplicating by method + normalized path.
+ * @param {BackendEndpoint[]} lists
+ * @returns {BackendEndpoint[]}
+ */
+export function mergeBackendEndpointLists(...lists) {
+  /** @type {BackendEndpoint[]} */
+  const merged = [];
+  const seen = new Set();
+
+  for (const list of lists) {
+    for (const ep of list) {
+      const key = makeEndpointKey(ep.method, ep.path);
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      merged.push(ep);
+    }
+  }
+
+  return merged;
 }
 
 /**

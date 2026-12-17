@@ -1,4 +1,5 @@
-const API_PATH_REGEX = /\/api\/[A-Za-z0-9_./:?${}=&%-]*/g
+/** Matches /api/... paths including a single-level ${...} template segment. */
+export const API_PATH_REGEX = /\/api\/(?:[A-Za-z0-9_./:?=&%-]|\$\{[^}]*\})*/g
 
 export function extractApiPathsFromSource(sourceText = '') {
   if (typeof sourceText !== 'string' || !sourceText) {

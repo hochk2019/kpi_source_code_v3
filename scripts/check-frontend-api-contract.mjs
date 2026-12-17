@@ -5,11 +5,14 @@ import { summarizeApiUsage } from '../src/lib/apiContractScanner.js'
 import {
   extractFrontendCalls,
   extractBackendEndpoints,
+  extractBuildV4AppExtraEndpoints,
+  mergeBackendEndpointLists,
   buildContractReport,
 } from '../src/lib/contractGapDetector.js'
 
 const FRONTEND_ROOT = path.resolve(process.cwd(), 'src')
 const BACKEND_MODULES_ROOT = path.resolve(process.cwd(), 'server-v4/src/modules')
+const BUILD_V4_APP_PATH = path.resolve(process.cwd(), 'server-v4/src/app/build-v4-app.ts')
 const REPORT_OUTPUT_PATH = path.resolve(process.cwd(), 'reports/contract-report.json')
 const GAP_ANALYSIS_DOC_PATH = path.resolve(process.cwd(), 'docs/gap-analysis.md')
 const VALID_EXTENSIONS = new Set(['.js', '.jsx', '.ts', '.tsx'])
@@ -277,7 +280,15 @@ async function main() {
   // --- Phase 2: Contract gap detection ---
   const frontendCalls = extractFrontendCalls(entries)
   const moduleCatalog = await loadBackendModuleCatalog()
-  const backendEndpoints = extractBackendEndpoints(moduleCatalog)
+  let buildV4AppSource = ''
+  try {
+    buildV4AppSource = await fs.readFile(BUILD_V4_APP_PATH, 'utf8')
+  } catch {
+    console.warn('[api-contract] build-v4-app.ts not found, skipping app-level route scan')
+  }
+  const catalogEndpoints = extractBackendEndpoints(moduleCatalog)
+  const appLevelEndpoints = extractBuildV4AppExtraEndpoints(buildV4AppSource, moduleCatalog)
+  const backendEndpoints = mergeBackendEndpointLists(catalogEndpoints, appLevelEndpoints)
   const previousReport = await loadPreviousReport(REPORT_OUTPUT_PATH)
   const contractReport = buildContractReport(frontendCalls, backendEndpoints, previousReport)
 

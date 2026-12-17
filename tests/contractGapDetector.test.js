@@ -6,6 +6,8 @@ import {
   inferPageModule,
   extractFrontendCalls,
   extractBackendEndpoints,
+  extractBuildV4AppExtraEndpoints,
+  mergeBackendEndpointLists,
   computeGaps,
   findNewGaps,
   buildContractReport,
@@ -103,6 +105,18 @@ describe('contractGapDetector', () => {
       expect(calls[0].path).toBe('/api/v4/teams/:param/members')
     })
 
+    it('normalizes encodeURIComponent template segments to :param', () => {
+      const entries = [{
+        filePath: 'src/lib/apiRoutes.js',
+        sourceText:
+          'activate: (ruleId) => `/api/v4/kpi-rules/${encodeURIComponent(ruleId)}/activate`',
+      }]
+      const calls = extractFrontendCalls(entries)
+      expect(calls).toHaveLength(1)
+      expect(calls[0].path).toBe('/api/v4/kpi-rules/:param/activate')
+      expect(calls[0].path).not.toContain('${')
+    })
+
     it('deduplicates same method+path+file', () => {
       const entries = [{
         filePath: 'src/components/ReportViewer.jsx',
@@ -114,6 +128,46 @@ describe('contractGapDetector', () => {
       const calls = extractFrontendCalls(entries)
       expect(calls).toHaveLength(1)
     })
+  })
+
+  describe('extractBuildV4AppExtraEndpoints', () => {
+  it('adds legacy kpi-rules alias routes mounted at /api/v4/rules', () => {
+    const buildAppSource = `
+      app.use(domainModule.basePath, kpiRulesRouter);
+      // Legacy alias: frontend calls /api/v4/rules/history (basePath mismatch)
+      app.use('/api/v4/rules', kpiRulesRouter);
+    `
+    const modules = [{
+      id: 'kpi-rules',
+      basePath: '/api/v4/kpi-rules',
+      routeGroups: [{
+        name: 'rules',
+        routes: [
+          { method: 'GET', path: '/history' },
+          { method: 'POST', path: '/:ruleSetId/activate' },
+        ],
+      }],
+    }]
+
+    const extras = extractBuildV4AppExtraEndpoints(buildAppSource, modules)
+    const merged = mergeBackendEndpointLists(extractBackendEndpoints(modules), extras)
+    const keys = merged.map((ep) => makeEndpointKey(ep.method, ep.path))
+
+    expect(keys).toContain('GET /api/v4/rules/history')
+    expect(keys).toContain('POST /api/v4/rules/:param/activate')
+    expect(keys).toContain('GET /api/v4/kpi-rules/history')
+  })
+
+  it('registers direct app.get meta and health routes', () => {
+    const buildAppSource = `
+      app.get('/api/v4/health', (_req, res) => {});
+      app.get('/api/v4/meta/modules', (_req, res) => {});
+    `
+    const extras = extractBuildV4AppExtraEndpoints(buildAppSource, [])
+    const keys = extras.map((ep) => makeEndpointKey(ep.method, ep.path))
+    expect(keys).toContain('GET /api/v4/health')
+    expect(keys).toContain('GET /api/v4/meta/modules')
+  })
   })
 
   describe('extractBackendEndpoints', () => {
