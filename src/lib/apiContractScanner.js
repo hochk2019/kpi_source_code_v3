@@ -18,12 +18,15 @@ export function extractApiPathsFromSource(sourceText = '') {
   return Array.from(paths)
 }
 
+const TRAILING_PATH_PUNCTUATION_RE = /[.,:;)\]`+]+$/;
+
 export function normalizeApiPath(path) {
   if (typeof path !== 'string') {
     return ''
   }
   const withoutQuery = path.split('?')[0] || ''
-  return withoutQuery.replace(/\$\{[^}]+\}/g, ':param')
+  const withParams = withoutQuery.replace(/\$\{[^}]+\}/g, ':param')
+  return withParams.replace(TRAILING_PATH_PUNCTUATION_RE, '')
 }
 
 export function classifyApiPath(path) {

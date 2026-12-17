@@ -1,4 +1,4 @@
-import { API_PATH_REGEX } from './apiContractScanner.js'
+import { API_PATH_REGEX, normalizeApiPath } from './apiContractScanner.js'
 
 /**
  * Contract gap detection logic.
@@ -10,7 +10,7 @@ import { API_PATH_REGEX } from './apiContractScanner.js'
  */
 
 /**
- * @typedef {'GET'|'POST'|'PUT'|'PATCH'|'DELETE'} HttpMethod
+ * @typedef {'GET'|'POST'|'PUT'|'PATCH'|'DELETE'|'UNKNOWN'} HttpMethod
  */
 
 /**
@@ -55,11 +55,14 @@ import { API_PATH_REGEX } from './apiContractScanner.js'
  * @param {string} path
  * @returns {string}
  */
-export function makeEndpointKey(method, path) {
-  const normalized = path
+export function normalizeEndpointPath(path) {
+  return path
     .replace(/:[A-Za-z_][A-Za-z0-9_]*/g, ':param')
     .replace(/\/+$/, '') || '/';
-  return `${method.toUpperCase()} ${normalized}`;
+}
+
+export function makeEndpointKey(method, path) {
+  return `${method.toUpperCase()} ${normalizeEndpointPath(path)}`;
 }
 
 /**
@@ -101,7 +104,7 @@ export function inferHttpMethod(sourceText, pathIndex) {
   if (/\bpatch\b/.test(stmtBefore.slice(-80))) return 'PATCH';
   if (/\b(delete|remove)\b/.test(stmtBefore.slice(-80))) return 'DELETE';
 
-  return 'GET';
+  return 'UNKNOWN';
 }
 
 /**
@@ -157,8 +160,7 @@ export function extractFrontendCalls(fileEntries) {
       // Only canonical /api/v4/ paths
       if (!pathOnly.startsWith('/api/v4/')) continue;
 
-      // Normalize template expressions
-      const normalized = pathOnly.replace(/\$\{[^}]+\}/g, ':param');
+      const normalized = normalizeApiPath(pathOnly);
       const method = inferHttpMethod(sourceText, match.index);
       const key = `${method}|${normalized}|${filePath}`;
       if (seen.has(key)) continue;
@@ -313,8 +315,16 @@ export function computeGaps(frontendCalls, backendEndpoints) {
   const backendKeys = new Set(
     backendEndpoints.map(ep => makeEndpointKey(ep.method, ep.path))
   );
+  const backendPathsWithEndpoint = new Set(
+    backendEndpoints.map(ep => normalizeEndpointPath(ep.path))
+  );
   const frontendKeys = new Set(
     frontendCalls.map(fc => makeEndpointKey(fc.method, fc.path))
+  );
+  const frontendUnknownPaths = new Set(
+    frontendCalls
+      .filter(fc => fc.method === 'UNKNOWN')
+      .map(fc => normalizeEndpointPath(fc.path))
   );
 
   /** @type {ContractGap[]} */
@@ -322,8 +332,12 @@ export function computeGaps(frontendCalls, backendEndpoints) {
   const seenMissing = new Set();
 
   for (const fc of frontendCalls) {
-    const key = makeEndpointKey(fc.method, fc.path);
-    if (!backendKeys.has(key)) {
+    const pathKey = normalizeEndpointPath(fc.path);
+    const matched = fc.method === 'UNKNOWN'
+      ? backendPathsWithEndpoint.has(pathKey)
+      : backendKeys.has(makeEndpointKey(fc.method, fc.path));
+
+    if (!matched) {
       // Deduplicate by method+path (report once per unique gap)
       const gapKey = `${fc.method}|${fc.path}`;
       if (seenMissing.has(gapKey)) continue;
@@ -343,7 +357,9 @@ export function computeGaps(frontendCalls, backendEndpoints) {
   const unusedBackend = [];
   for (const ep of backendEndpoints) {
     const key = makeEndpointKey(ep.method, ep.path);
-    if (!frontendKeys.has(key)) {
+    const pathKey = normalizeEndpointPath(ep.path);
+    const usedByFrontend = frontendKeys.has(key) || frontendUnknownPaths.has(pathKey);
+    if (!usedByFrontend) {
       unusedBackend.push({
         type: 'unused-backend',
         pageModule: ep.moduleId,

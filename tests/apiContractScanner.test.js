@@ -47,6 +47,17 @@ describe('apiContractScanner', () => {
     expect(normalizeApiPath('/api/filter-presets/${presetId}?scope=main')).toBe('/api/filter-presets/:param')
   })
 
+  it('strips trailing punctuation from normalized paths', () => {
+    expect(normalizeApiPath('/api/v4/declarations.')).toBe('/api/v4/declarations')
+    expect(normalizeApiPath('/api/v4/teams/overview:')).toBe('/api/v4/teams/overview')
+    expect(normalizeApiPath("/api/v4/mst-assignments/batch.`")).toBe('/api/v4/mst-assignments/batch')
+  })
+
+  it('preserves :param segments when normalizing', () => {
+    expect(normalizeApiPath('/api/v4/rules/:param')).toBe('/api/v4/rules/:param')
+    expect(normalizeApiPath('/api/v4/kpi-rules/${id}/activate')).toBe('/api/v4/kpi-rules/:param/activate')
+  })
+
   it('classifies canonical and legacy api paths', () => {
     expect(classifyApiPath('/api/v4/hq-agencies/history')).toBe('canonical')
     expect(classifyApiPath('/api/duplicate-policy')).toBe('legacy')

@@ -50,9 +50,21 @@ describe('contractGapDetector', () => {
       expect(inferHttpMethod(src, pathIdx)).toBe('PUT')
     })
 
-    it('defaults to GET when no method context found', () => {
+    it('returns UNKNOWN when no method context found', () => {
       const src = `const url = "/api/v4/data-health/summary"; const resp = await fetch(url)`
       const pathIdx = src.indexOf('/api/v4/')
+      expect(inferHttpMethod(src, pathIdx)).toBe('UNKNOWN')
+    })
+
+    it('treats variable-name heuristics (post/submit/create) as explicit POST', () => {
+      const src = `fetch((post) + "/api/v4/mst-assignments/batch")`
+      const pathIdx = src.indexOf('/api/v4/mst-assignments/batch')
+      expect(inferHttpMethod(src, pathIdx)).toBe('POST')
+    })
+
+    it('detects explicit GET from method property', () => {
+      const src = `fetch("/api/v4/teams", { method: "GET" })`
+      const pathIdx = src.indexOf('/api/v4/teams')
       expect(inferHttpMethod(src, pathIdx)).toBe('GET')
     })
   })
@@ -83,7 +95,7 @@ describe('contractGapDetector', () => {
 
       const calls = extractFrontendCalls(entries)
       expect(calls).toHaveLength(2)
-      expect(calls[0]).toMatchObject({ method: 'GET', path: '/api/v4/reporting/exports', pageModule: 'ReportViewer' })
+      expect(calls[0]).toMatchObject({ method: 'UNKNOWN', path: '/api/v4/reporting/exports', pageModule: 'ReportViewer' })
       expect(calls[1]).toMatchObject({ method: 'POST', path: '/api/v4/reporting/exports', pageModule: 'ReportViewer' })
     })
 
@@ -258,6 +270,54 @@ describe('contractGapDetector', () => {
 
       const { missingBackend, unusedBackend } = computeGaps(frontendCalls, backendEndpoints)
       expect(missingBackend).toHaveLength(0)
+      expect(unusedBackend).toHaveLength(0)
+    })
+
+    it('matches UNKNOWN frontend method to any backend method on the same path', () => {
+      const frontendCalls = [
+        {
+          pageModule: 'Unknown',
+          method: 'UNKNOWN',
+          path: '/api/v4/kpi-rules/:param/activate',
+          source: 'src/lib/apiRoutes.js',
+        },
+      ]
+      const backendEndpoints = [
+        {
+          moduleId: 'kpi-rules',
+          method: 'POST',
+          path: '/api/v4/kpi-rules/:ruleSetId/activate',
+          source: 'server-v4/kpi-rules.ts',
+        },
+      ]
+
+      const { missingBackend } = computeGaps(frontendCalls, backendEndpoints)
+      expect(missingBackend).toHaveLength(0)
+    })
+
+    it('keeps strict method match when frontend method is explicit', () => {
+      const frontendCalls = [
+        { pageModule: 'X', method: 'GET', path: '/api/v4/foo/action', source: 'src/x.js' },
+      ]
+      const backendEndpoints = [
+        { moduleId: 'foo', method: 'POST', path: '/api/v4/foo/action', source: 'server-v4/foo.ts' },
+      ]
+
+      const { missingBackend } = computeGaps(frontendCalls, backendEndpoints)
+      expect(missingBackend).toHaveLength(1)
+      expect(missingBackend[0].method).toBe('GET')
+    })
+
+    it('treats UNKNOWN frontend path as using all backend methods on that path', () => {
+      const frontendCalls = [
+        { pageModule: 'Unknown', method: 'UNKNOWN', path: '/api/v4/kpi-rules/sets', source: 'src/lib/apiRoutes.js' },
+      ]
+      const backendEndpoints = [
+        { moduleId: 'kpi-rules', method: 'GET', path: '/api/v4/kpi-rules/sets', source: 'server-v4/kpi-rules.ts' },
+        { moduleId: 'kpi-rules', method: 'POST', path: '/api/v4/kpi-rules/sets', source: 'server-v4/kpi-rules.ts' },
+      ]
+
+      const { unusedBackend } = computeGaps(frontendCalls, backendEndpoints)
       expect(unusedBackend).toHaveLength(0)
     })
 
