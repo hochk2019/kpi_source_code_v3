@@ -1,10 +1,13 @@
 import { buildReportingReadModels, resolveReportingRule } from '@kpi/backend-shared/reporting';
 
 import {
+  ACCOUNT_PERMISSION_KEYS,
   ADMIN_ROLE,
   DEFAULT_ROLE,
   getPermissionTemplate,
+  mergePermissions,
   normalizeRoleKey,
+  ROLE_LABELS,
 } from '../../packages/domain/src/accountRoles.js';
 import {
   getPasswordMinLengthMessage,
@@ -504,6 +507,132 @@ function adminInbox(seed) {
   return { items, count: items.length };
 }
 
+const MOCK_TEMPORARY_PASSWORD = 'Tam!pw01';
+
+function apiErrorResponse(status, code, message) {
+  return jsonResponse({ ok: false, error: { code, message } }, status);
+}
+
+function usernameKey(value) {
+  return normalizeText(value).toLowerCase();
+}
+
+function adminAccountsBundle(state) {
+  const seed = adminSeedOf(state);
+  return seed?.accounts && typeof seed.accounts === 'object' ? seed.accounts : null;
+}
+
+function findAdminAccountRowIndex(state, usernameInput) {
+  const bundle = adminAccountsBundle(state);
+  if (!bundle) return -1;
+  const key = usernameKey(usernameInput);
+  return bundle.accounts.findIndex((entry) => usernameKey(entry.username) === key);
+}
+
+function accountExistsActive(state, usernameInput) {
+  const adminIndex = findAdminAccountRowIndex(state, usernameInput);
+  if (adminIndex >= 0) {
+    const status = adminAccountsBundle(state).accounts[adminIndex].status;
+    return status === 'active' || status === 'locked';
+  }
+  return findAccountIndex(state, usernameInput) >= 0;
+}
+
+function diffAdminPermissionMeta(role, permissions) {
+  const normalizedRole = normalizeRoleKey(role);
+  const template = getPermissionTemplate(normalizedRole);
+  const map = normalizePermissions(permissions, normalizedRole);
+  const held = ACCOUNT_PERMISSION_KEYS.filter((key) => map[key] === true);
+  return {
+    permissions: map,
+    permissionCount: held.length,
+    extra: held.filter((key) => !template[key]),
+    missing: ACCOUNT_PERMISSION_KEYS.filter((key) => template[key] && !map[key]),
+  };
+}
+
+function sessionCountForAdminUser(state, username) {
+  const seed = adminSeedOf(state);
+  const sessions = seed?.access?.sessions;
+  if (!Array.isArray(sessions)) return 0;
+  return sessions.filter((session) => session.username === username).length;
+}
+
+function toAdminAccountRow(state, fields) {
+  const role = normalizeRoleKey(fields.role);
+  const { permissions, permissionCount, extra, missing } = diffAdminPermissionMeta(role, fields.permissions);
+  return {
+    username: normalizeText(fields.username),
+    name: normalizeText(fields.name) || normalizeText(fields.username),
+    role,
+    roleLabel: ROLE_LABELS[role] ?? role,
+    status: fields.status ?? 'active',
+    memberId: fields.memberId ?? null,
+    memberName: fields.memberName ?? null,
+    teamName: fields.teamName ?? null,
+    permissions,
+    permissionCount,
+    extra,
+    missing,
+    lastLoginAt: fields.lastLoginAt ?? null,
+    mustChangePassword: fields.mustChangePassword === true,
+    lockedUntil: fields.lockedUntil ?? null,
+    sessionCount: sessionCountForAdminUser(state, fields.username),
+  };
+}
+
+function recalcAdminHolders(state) {
+  const bundle = adminAccountsBundle(state);
+  if (!bundle) return;
+  bundle.holders = bundle.accounts.filter(
+    (account) => account.status === 'active' && account.permissions?.accountManage === true,
+  ).length;
+}
+
+function syncAuthMirrorFromAdminRow(state, row, password) {
+  const entry = sanitizeAccount({
+    username: row.username,
+    role: row.role,
+    name: row.name,
+    permissions: row.permissions,
+    memberId: row.memberId,
+    memberName: row.memberName,
+    teamName: row.teamName,
+  });
+  const index = findAccountIndex(state, row.username);
+  if (index >= 0) state.accounts[index] = entry;
+  else state.accounts.push(entry);
+  if (typeof password === 'string' && password.length > 0) {
+    state.passwords.set(row.username, password);
+  }
+}
+
+function updateAdminAccountRow(state, usernameInput, updater) {
+  const index = findAdminAccountRowIndex(state, usernameInput);
+  if (index < 0) return null;
+  const bundle = adminAccountsBundle(state);
+  const previous = bundle.accounts[index];
+  const nextFields = updater(previous);
+  const row = toAdminAccountRow(state, { ...previous, ...nextFields, username: previous.username });
+  bundle.accounts[index] = row;
+  recalcAdminHolders(state);
+  syncAuthMirrorFromAdminRow(state, row);
+  return row;
+}
+
+function readAdminAccountRow(state, usernameInput) {
+  const index = findAdminAccountRowIndex(state, usernameInput);
+  if (index < 0) return null;
+  return adminAccountsBundle(state).accounts[index];
+}
+
+function adminRecentActivity(seed, username) {
+  if (!Array.isArray(seed.log)) return [];
+  return seed.log
+    .filter((item) => (item.actor || '') === username)
+    .slice(0, 10);
+}
+
 export function createAdminHandlers(state) {
   return {
     'GET /api/v4/admin/overview': () => adminReply(state, (seed) => seed.overview),
@@ -513,6 +642,26 @@ export function createAdminHandlers(state) {
     'GET /api/v4/admin/access/logins': ({ url }) => adminReply(state, (seed) => adminLoginsPage(seed, url)),
     'GET /api/v4/admin/backups': () => adminReply(state, (seed) => seed.backups),
     'GET /api/v4/admin/accounts': () => adminReply(state, (seed) => seed.accounts),
+    'GET /api/v4/admin/accounts/:username': ({ path }) => {
+      const seed = adminSeedOf(state);
+      if (!seed) return jsonResponse({ ok: true });
+      const username = extractAccountUsername(path);
+      const account = readAdminAccountRow(state, username);
+      if (!account) {
+        return apiErrorResponse(404, 'not_found', 'Không tìm thấy tài khoản.');
+      }
+      const sessions = Array.isArray(seed.access?.sessions)
+        ? seed.access.sessions.filter((session) => session.username === account.username)
+        : [];
+      return jsonResponse({
+        ok: true,
+        account,
+        sessions,
+        recentActivity: adminRecentActivity(seed, account.username),
+      });
+    },
+    'DELETE /api/v4/admin/sessions/:id': () => jsonResponse({ ok: true }),
+    'POST /api/v4/admin/view-as': () => jsonResponse({ ok: true }),
   };
 }
 
@@ -827,168 +976,217 @@ export function createDefaultHandlers(state) {
       }),
 
     'POST /api/v4/auth/accounts': ({ init }) => {
-
       const body = safeParse(init?.body, {});
-
       const username = normalizeText(body?.username);
-
       if (!username) {
-
-        return jsonResponse({ ok: false, error: 'Vui lòng nhập tài khoản' }, 400);
-
+        return apiErrorResponse(400, 'invalid_request', 'Thiếu tài khoản cần tạo.');
+      }
+      if (accountExistsActive(state, username)) {
+        return apiErrorResponse(409, 'conflict', 'Tài khoản đã tồn tại.');
       }
 
-      if (findAccountIndex(state, username) >= 0) {
-
-        return jsonResponse({ ok: false, error: 'Tài khoản đã tồn tại' }, 400);
-
-      }
-
-      const password = normalizeText(body?.password);
-
-      if (password.length < MIN_PASSWORD_LENGTH) {
-
-        return jsonResponse({ ok: false, error: getPasswordMinLengthMessage() }, 400);
-
+      const explicitPassword = normalizeText(body?.password);
+      let temporaryPassword;
+      let rawPassword = explicitPassword;
+      if (!rawPassword) {
+        temporaryPassword = MOCK_TEMPORARY_PASSWORD;
+        rawPassword = temporaryPassword;
+      } else if (rawPassword.length < MIN_PASSWORD_LENGTH) {
+        return apiErrorResponse(400, 'invalid_request', getPasswordMinLengthMessage());
       }
 
       const role = normalizeRoleKey(body?.role);
-
-      const account = sanitizeAccount({
+      const permissions = mergePermissions(role, body?.permissions);
+      const authAccount = sanitizeAccount({
         username,
         role,
         name: normalizeText(body?.name) || username,
-        permissions: body?.permissions,
+        permissions,
         memberId: body?.memberId,
         memberName: body?.memberName,
         teamId: body?.teamId,
         teamName: body?.teamName,
       });
 
-      state.accounts.push(account);
-      state.passwords.set(account.username, password);
+      state.accounts.push(authAccount);
+      state.passwords.set(authAccount.username, rawPassword);
+
+      const bundle = adminAccountsBundle(state);
+      if (bundle) {
+        const row = toAdminAccountRow(state, {
+          username,
+          name: authAccount.name,
+          role,
+          status: 'active',
+          permissions,
+          memberId: authAccount.memberId || null,
+          memberName: authAccount.memberName || null,
+          teamName: authAccount.teamName || null,
+          mustChangePassword: true,
+          lastLoginAt: null,
+        });
+        bundle.accounts.push(row);
+        recalcAdminHolders(state);
+        if (authAccount.memberId) {
+          bundle.staffWithoutAccount = bundle.staffWithoutAccount.filter(
+            (person) => person.memberId !== authAccount.memberId,
+          );
+        }
+      }
 
       const accounts = listClientAccounts(state);
-      return jsonResponse(
-        {
-          ok: true,
-          data: { account, accounts },
-          account,
-          accounts,
-        },
-        201,
-      );
-
+      const data = {
+        account: { ...authAccount, mustChangePassword: true },
+        accounts,
+        ...(temporaryPassword ? { temporaryPassword } : {}),
+      };
+      return jsonResponse({ ok: true, data, account: data.account, accounts }, 201);
     },
 
     'PATCH /api/v4/auth/accounts/:username': ({ init, path }) => {
-
       const username = extractAccountUsername(path);
+      const body = safeParse(init?.body, {});
+      const hasField = (key) => Object.prototype.hasOwnProperty.call(body, key);
+      const adminRow = readAdminAccountRow(state, username);
+      const authIndex = findAccountIndex(state, username);
 
-      const index = findAccountIndex(state, username);
-
-      if (index < 0) {
-
-        return jsonResponse({ ok: false, error: 'Không tìm thấy tài khoản' }, 404);
-
+      if (!adminRow && authIndex < 0) {
+        return apiErrorResponse(404, 'not_found', 'Không tìm thấy tài khoản.');
+      }
+      if (adminRow?.status === 'deleted') {
+        return apiErrorResponse(404, 'not_found', 'Không tìm thấy tài khoản.');
       }
 
-      const body = safeParse(init?.body, {});
+      const currentAuth = authIndex >= 0 ? state.accounts[authIndex] : sanitizeAccount(adminRow);
+      const role = normalizeRoleKey(body?.role ?? currentAuth.role);
+      const roleChanging = body?.role !== undefined && role !== normalizeRoleKey(currentAuth.role);
+      let permissions;
+      if (roleChanging) {
+        permissions = getPermissionTemplate(role);
+      } else if (body?.permissions && typeof body.permissions === 'object') {
+        const basePermissions = adminRow?.permissions ?? currentAuth.permissions;
+        permissions = mergePermissions(role, { ...basePermissions, ...body.permissions });
+      } else {
+        permissions = adminRow?.permissions ?? currentAuth.permissions;
+      }
 
-      const current = state.accounts[index];
-      const role = normalizeRoleKey(body?.role ?? current.role);
-      const hasField = (key) => Object.prototype.hasOwnProperty.call(body, key);
       const updated = sanitizeAccount({
-        ...current,
+        ...currentAuth,
         role,
-        name: body?.name ?? current.name,
-        permissions: body?.permissions ?? current.permissions,
-        memberId: hasField('memberId') ? body?.memberId : current.memberId,
-        memberName: hasField('memberName') ? body?.memberName : current.memberName,
-        teamId: hasField('teamId') ? body?.teamId : current.teamId,
-        teamName: hasField('teamName') ? body?.teamName : current.teamName,
+        name: body?.name ?? currentAuth.name,
+        permissions,
+        memberId: hasField('memberId') ? body?.memberId : currentAuth.memberId,
+        memberName: hasField('memberName') ? body?.memberName : currentAuth.memberName,
+        teamId: hasField('teamId') ? body?.teamId : currentAuth.teamId,
+        teamName: hasField('teamName') ? body?.teamName : currentAuth.teamName,
       });
 
-      state.accounts[index] = updated;
+      if (authIndex >= 0) state.accounts[authIndex] = updated;
+      else state.accounts.push(updated);
+
+      let statusPatch;
+      if (body?.status === 'locked' || body?.status === 'active') {
+        statusPatch = body.status;
+      }
+
+      if (adminRow) {
+        updateAdminAccountRow(state, username, () => ({
+          role,
+          name: updated.name,
+          permissions,
+          memberId: updated.memberId || null,
+          memberName: updated.memberName || null,
+          teamName: updated.teamName || null,
+          ...(statusPatch ? { status: statusPatch } : {}),
+        }));
+      }
 
       if (state.currentUser?.username === updated.username) {
-
         state.currentUser = updated;
-
       }
 
       const accounts = listClientAccounts(state);
-      return jsonResponse({
-        ok: true,
-        data: { account: updated, accounts },
-        account: updated,
-        accounts,
-      });
-
+      const account = readAdminAccountRow(state, username) ?? updated;
+      return jsonResponse({ ok: true, data: { account, accounts }, account, accounts });
     },
 
     'POST /api/v4/auth/accounts/:username/password': ({ init, path }) => {
-
       const username = extractAccountUsername(path);
-
-      const index = findAccountIndex(state, username);
-
-      if (index < 0) {
-
-        return jsonResponse({ ok: false, error: 'Không tìm thấy tài khoản' }, 404);
-
+      const adminRow = readAdminAccountRow(state, username);
+      const authIndex = findAccountIndex(state, username);
+      if (!adminRow && authIndex < 0) {
+        return apiErrorResponse(404, 'not_found', 'Không tìm thấy tài khoản.');
+      }
+      if (adminRow?.status === 'deleted') {
+        return apiErrorResponse(404, 'not_found', 'Không tìm thấy tài khoản.');
       }
 
       const body = safeParse(init?.body, {});
-
-      const password = normalizeText(body?.password);
-
-      if (password.length < MIN_PASSWORD_LENGTH) {
-
-        return jsonResponse({ ok: false, error: getPasswordMinLengthMessage() }, 400);
-
+      const explicitPassword = normalizeText(body?.password);
+      let temporaryPassword;
+      let rawPassword = explicitPassword;
+      if (!rawPassword) {
+        temporaryPassword = MOCK_TEMPORARY_PASSWORD;
+        rawPassword = temporaryPassword;
+      } else if (rawPassword.length < MIN_PASSWORD_LENGTH) {
+        return apiErrorResponse(400, 'invalid_request', getPasswordMinLengthMessage());
       }
 
-      state.passwords.set(state.accounts[index].username, password);
+      if (authIndex >= 0) {
+        state.passwords.set(state.accounts[authIndex].username, rawPassword);
+      } else if (adminRow) {
+        syncAuthMirrorFromAdminRow(state, adminRow, rawPassword);
+      }
+
+      if (adminRow) {
+        updateAdminAccountRow(state, username, (previous) => ({
+          ...previous,
+          mustChangePassword: true,
+        }));
+      }
 
       const accounts = listClientAccounts(state);
-      return jsonResponse({
-        ok: true,
-        data: { accounts },
+      const authAccount = sanitizeAccount(adminRow ?? state.accounts[authIndex]);
+      const data = {
+        account: { ...authAccount, mustChangePassword: true },
         accounts,
-      });
-
+        ...(temporaryPassword ? { temporaryPassword } : {}),
+      };
+      return jsonResponse({ ok: true, data, accounts });
     },
 
     'DELETE /api/v4/auth/accounts/:username': ({ path }) => {
-
       const username = extractAccountUsername(path);
-
-      const index = findAccountIndex(state, username);
-
-      if (index < 0) {
-
-        return jsonResponse({ ok: false, error: 'Không tìm thấy tài khoản' }, 404);
-
+      const adminRow = readAdminAccountRow(state, username);
+      const authIndex = findAccountIndex(state, username);
+      if (!adminRow && authIndex < 0) {
+        return apiErrorResponse(404, 'not_found', 'Không tìm thấy tài khoản.');
+      }
+      if (adminRow?.status === 'deleted') {
+        return apiErrorResponse(404, 'not_found', 'Không tìm thấy tài khoản.');
       }
 
-      const [removed] = state.accounts.splice(index, 1);
+      if (adminRow) {
+        updateAdminAccountRow(state, username, () => ({ status: 'deleted' }));
+      }
 
-      state.passwords.delete(removed.username);
-
-      if (state.currentUser?.username === removed.username) {
-
+      if (state.currentUser && usernameKey(state.currentUser.username) === usernameKey(username)) {
         state.currentUser = null;
-
       }
 
       const accounts = listClientAccounts(state);
-      return jsonResponse({
-        ok: true,
-        data: { accounts },
-        accounts,
-      });
+      return jsonResponse({ ok: true, data: { accounts }, accounts });
+    },
 
+    'POST /api/v4/auth/accounts/:username/restore': ({ path }) => {
+      const username = extractAccountUsername(path);
+      const adminRow = readAdminAccountRow(state, username);
+      if (!adminRow || adminRow.status !== 'deleted') {
+        return apiErrorResponse(404, 'not_found', 'Không tìm thấy tài khoản.');
+      }
+      updateAdminAccountRow(state, username, () => ({ status: 'active' }));
+      const accounts = listClientAccounts(state);
+      return jsonResponse({ ok: true, data: { accounts }, accounts });
     },
 
     'POST /api/v4/auth/login': ({ init }) => {

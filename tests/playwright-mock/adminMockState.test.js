@@ -47,6 +47,19 @@ async function get(state, rawUrl) {
   return { status: result.status, body: await result.json() };
 }
 
+async function dispatch(state, method, rawUrl, body) {
+  const map = new Map(Object.entries(createDefaultHandlers(state)));
+  const path = normalisePath(rawUrl);
+  const handler = resolveHandler(map, method, path);
+  expect(handler, `thieu handler ${method} ${path}`).toBeTypeOf('function');
+  const init =
+    body === undefined
+      ? { method }
+      : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const result = await handler({ method, url: rawUrl, init, path });
+  return { status: result.status, body: await result.json() };
+}
+
 function vnDay(iso) {
   return new Date(Date.parse(iso) + 7 * 3600 * 1000).toISOString().slice(0, 10);
 }
@@ -535,5 +548,80 @@ describe('seedVisualAdmin — hop thu chuong va tinh nhat quan', () => {
     seedVisualAdmin(state);
     expect(state.adminSeed).not.toBe(before);
     expect(state.adminSeed).toEqual(before);
+  });
+});
+
+describe('mock admin — mutation tai khoan (auth + adminSeed)', () => {
+  it('tao khong password: temporaryPassword, row active trong GET list', async () => {
+    const state = freshState();
+    const create = await dispatch(state, 'POST', '/api/v4/auth/accounts', {
+      username: 'mock.new.user',
+      name: 'Mock New User',
+      role: 'staff',
+      memberId: 'sv-01',
+      memberName: 'Lý Đăng Khoa',
+      teamName: 'Tổ 2',
+    });
+    expect(create.status).toBe(201);
+    expect(create.body.ok).toBe(true);
+    expect(create.body.data.temporaryPassword).toBe('Tam!pw01');
+
+    const list = (await get(state, '/api/v4/admin/accounts')).body;
+    const row = list.accounts.find((account) => account.username === 'mock.new.user');
+    expect(row).toBeTruthy();
+    expect(row.status).toBe('active');
+    expect(row.mustChangePassword).toBe(true);
+  });
+
+  it('tao trung username -> 409 conflict', async () => {
+    const state = freshState();
+    const dup = await dispatch(state, 'POST', '/api/v4/auth/accounts', {
+      username: 'huong.nt',
+      role: 'staff',
+    });
+    expect(dup.status).toBe(409);
+    expect(dup.body.error.code).toBe('conflict');
+  });
+
+  it('PATCH quyen -> GET detail phan anh quyen moi', async () => {
+    const state = freshState();
+    await dispatch(state, 'PATCH', '/api/v4/auth/accounts/duc.hq', { permissions: { adjustSubmit: true } });
+    const detail = (await get(state, '/api/v4/admin/accounts/duc.hq')).body;
+    expect(detail.account.permissions.adjustSubmit).toBe(true);
+    expect(detail.account.missing).not.toContain('adjustSubmit');
+  });
+
+  it('DELETE xoa mem -> row van con status deleted', async () => {
+    const state = freshState();
+    const before = (await get(state, '/api/v4/admin/accounts')).body.accounts.length;
+    await dispatch(state, 'DELETE', '/api/v4/auth/accounts/duc.hq');
+    const list = (await get(state, '/api/v4/admin/accounts')).body;
+    expect(list.accounts.length).toBe(before);
+    const row = list.accounts.find((account) => account.username === 'duc.hq');
+    expect(row.status).toBe('deleted');
+  });
+
+  it('restore -> status active lai', async () => {
+    const state = freshState();
+    await dispatch(state, 'DELETE', '/api/v4/auth/accounts/duc.hq');
+    await dispatch(state, 'POST', '/api/v4/auth/accounts/duc.hq/restore');
+    const list = (await get(state, '/api/v4/admin/accounts')).body;
+    expect(list.accounts.find((account) => account.username === 'duc.hq').status).toBe('active');
+  });
+
+  it('POST password khong body -> temporaryPassword', async () => {
+    const state = freshState();
+    const reset = await dispatch(state, 'POST', '/api/v4/auth/accounts/mai.vt/password', {});
+    expect(reset.status).toBe(200);
+    expect(reset.body.data.temporaryPassword).toBe('Tam!pw01');
+  });
+
+  it('GET detail tra sessions + recentActivity dung username', async () => {
+    const state = freshState();
+    const { body } = await get(state, '/api/v4/admin/accounts/duc.hq');
+    expect(body.sessions.length).toBeGreaterThan(0);
+    expect(body.sessions.every((session) => session.username === 'duc.hq')).toBe(true);
+    expect(body.recentActivity.length).toBeGreaterThan(0);
+    expect(body.recentActivity.every((item) => item.actor === 'duc.hq')).toBe(true);
   });
 });
