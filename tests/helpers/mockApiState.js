@@ -413,10 +413,114 @@ function setReviewedInStorage(state, init, reviewed) {
   state.sharedStorage.set(DECL_STORAGE_KEY, JSON.stringify(next));
   return jsonResponse({ ok: true, result: { updated: count } });
 }
+// cng-qiy9: mock GET /api/v4/admin/* cho khu Quan tri. Handler doc `state.adminSeed` luc co request
+// (seedVisualAdmin trong tests/playwright/screenMocks.js ghi vao do), nen beforeEach cua spec seed duoc
+// sau khi fixture da gan route. Chua seed thi tra { ok: true } y nhu route chua mock truoc day, de cac
+// spec khac khong doi hanh vi. Phan trang/loc lam theo may chu that (adminLogRoutes, adminAccessRoutes).
+const ADMIN_VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function adminSeedOf(state) {
+  return state?.adminSeed && typeof state.adminSeed === 'object' ? state.adminSeed : null;
+}
+
+function adminReply(state, build) {
+  const seed = adminSeedOf(state);
+  if (!seed) return jsonResponse({ ok: true });
+  return jsonResponse(structuredClone({ ok: true, ...build(seed) }));
+}
+
+function adminVietnamDay(iso) {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? new Date(ms + ADMIN_VN_OFFSET_MS).toISOString().slice(0, 10) : '';
+}
+
+function adminLimit(params, fallback, max) {
+  const parsed = Number.parseInt(params.get('limit') || '', 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.min(parsed, max) : fallback;
+}
+
+// Nhat ky: moi nhat truoc, cursor `<at>|<id>` (logMerge.ts), q ngan hon 2 ky tu bi bo qua.
+function adminLogPage(seed, url) {
+  const params = parseSearchParams(url);
+  const q = normalizeText(params.get('q')).toLowerCase();
+  const area = normalizeText(params.get('area'));
+  const actor = normalizeText(params.get('actor'));
+  const from = normalizeText(params.get('from'));
+  const to = normalizeText(params.get('to'));
+  const before = normalizeText(params.get('before'));
+  const limit = adminLimit(params, 50, 100);
+  const separator = before.indexOf('|');
+  const cursor = separator > 0 ? { at: before.slice(0, separator), id: before.slice(separator + 1) } : null;
+
+  const matched = seed.log
+    .filter((item) => {
+      if (area && item.area !== area) return false;
+      if (actor && (item.actor || 'system') !== actor) return false;
+      const day = adminVietnamDay(item.at);
+      if (from && day < from) return false;
+      if (to && day > to) return false;
+      if (q.length >= 2) {
+        const haystack = [item.summary, item.actorName, item.areaLabel, item.subject?.label ?? ''].join(' ').toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      if (cursor) {
+        if (item.at !== cursor.at) return item.at < cursor.at;
+        return item.id < cursor.id;
+      }
+      return true;
+    })
+    .sort((a, b) => (a.at !== b.at ? (a.at < b.at ? 1 : -1) : a.id < b.id ? 1 : -1));
+  const items = matched.slice(0, limit);
+  const last = items[items.length - 1];
+  return { items, nextBefore: matched.length > limit && last ? `${last.at}|${last.id}` : null };
+}
+
+// Lich su dang nhap: moi nhat truoc, cursor `<ms>|<id so>` (adminAccessRoutes.ts). Server tra cursor khi
+// du `limit` dong, nen trang cuoi dung bang limit van co cursor — giu nguyen de hanh vi giong that.
+function adminLoginsPage(seed, url) {
+  const params = parseSearchParams(url);
+  const limit = adminLimit(params, 50, 200);
+  const [msText, idText] = normalizeText(params.get('before')).split('|');
+  const beforeMs = Number(msText);
+  const beforeId = Number(idText);
+  const hasCursor = Number.isFinite(beforeMs) && beforeMs > 0 && Number.isFinite(beforeId) && beforeId >= 0;
+  const items = seed.logins
+    .filter((item) => {
+      if (!hasCursor) return true;
+      const at = Date.parse(item.at);
+      return at < beforeMs || (at === beforeMs && Number(item.id) < beforeId);
+    })
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || Number(b.id) - Number(a.id))
+    .slice(0, limit);
+  const last = items[items.length - 1];
+  return { items, nextBefore: items.length >= limit && last ? `${Date.parse(last.at)}|${last.id}` : null };
+}
+
+// Hop thu chuong: loc giong adminOverviewRoutes (admin co accountManage + xem muc Tinh trang).
+function adminInbox(seed) {
+  const items = seed.overview.todos.filter(
+    (todo) => todo.level === 'incident' || todo.id === 'new-machine-login' || todo.id === 'account-departed',
+  );
+  return { items, count: items.length };
+}
+
+export function createAdminHandlers(state) {
+  return {
+    'GET /api/v4/admin/overview': () => adminReply(state, (seed) => seed.overview),
+    'GET /api/v4/admin/inbox': () => adminReply(state, adminInbox),
+    'GET /api/v4/admin/log': ({ url }) => adminReply(state, (seed) => adminLogPage(seed, url)),
+    'GET /api/v4/admin/access': () => adminReply(state, (seed) => seed.access),
+    'GET /api/v4/admin/access/logins': ({ url }) => adminReply(state, (seed) => adminLoginsPage(seed, url)),
+    'GET /api/v4/admin/backups': () => adminReply(state, (seed) => seed.backups),
+    'GET /api/v4/admin/accounts': () => adminReply(state, (seed) => seed.accounts),
+  };
+}
+
 export function createDefaultHandlers(state) {
 
   return {
 
+    ...createAdminHandlers(state),
     'PUT /api/v4/shared-sync/storage/:key': ({ url, init }) => {
       const key = decodeURIComponent(url.split('/').pop() || '');
       const body = safeParse(init?.body, {});
