@@ -103,6 +103,132 @@ describe("useReportViewerReadModel", () => {
     view.unmount();
   });
 
+  describe("C1 — không gọi /view lần hai khi activeRuleId resolve chậm", () => {
+    it("selectedRuleId đã có sẵn, activeRuleId resolve sau khi request đầu ĐANG BAY (kể cả StrictMode): chỉ gọi /view 1 lần", async () => {
+      let release;
+      const deps = createDeps({
+        fetchReportingViewModel: vi.fn(
+          (query) =>
+            new Promise((resolve) => {
+              release = () =>
+                resolve({
+                  summary: { decls: 11, items: 0, kpi: 21, licenses: 0 },
+                  staff: { list: [] },
+                  teams: { list: [] },
+                  query,
+                });
+            }),
+        ),
+      });
+
+      const baseProps = {
+        from: "2026-12-01",
+        to: "2026-12-31",
+        selectedRuleId: "rule-a",
+        selectedRuleKey: "rule-a",
+        activeRuleId: "",
+        rules: { id: "rule-a", mode: "test" },
+        refreshKeys: ["decl", "rules"],
+        deps,
+      };
+
+      const view = renderHook((props) => useReportViewerReadModel(props), {
+        initialProps: baseProps,
+        wrapper: React.StrictMode,
+      });
+
+      try {
+        await waitFor(() => expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(1));
+
+        // Trong lúc request đầu đang bay, activeRuleId resolve thành đúng "rule-a" (effectiveRuleId đổi "rule-a" -> "").
+        view.rerender({ ...baseProps, activeRuleId: "rule-a" });
+        await act(async () => {
+          await Promise.resolve();
+        });
+
+        expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+          release();
+        });
+        await waitFor(() => expect(view.result.current.reportLoading).toBe(false));
+        expect(view.result.current.report.summary.decls).toBe(11);
+        expect(view.result.current.baselineSummary).toBeNull();
+        expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(1);
+      } finally {
+        await act(async () => {
+          release?.();
+        });
+        view.unmount();
+      }
+    });
+
+    it("selectedRuleId đã có sẵn, activeRuleId resolve sau khi request đầu ĐÃ SETTLE: không gọi /view lần hai", async () => {
+      const deps = createDeps();
+      const view = renderUseReportViewerReadModel(
+        {
+          from: "2026-11-01",
+          to: "2026-11-30",
+          selectedRuleId: "rule-a",
+          selectedRuleKey: "rule-a",
+          activeRuleId: "",
+        },
+        deps,
+      );
+
+      await waitFor(() => expect(view.result.current.reportLoading).toBe(false));
+      expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(1);
+
+      view.rerender({
+        ...view.hookProps,
+        from: "2026-11-01",
+        to: "2026-11-30",
+        selectedRuleId: "rule-a",
+        selectedRuleKey: "rule-a",
+        activeRuleId: "rule-a",
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(1);
+      expect(view.result.current.baselineSummary).toBeNull();
+      view.unmount();
+    });
+
+    it("xem bộ khác (rule-b), activeRuleId (rule-a) resolve sau khi rule-b đã settle: chỉ tải thêm baseline rule-a, không tải lại rule-b", async () => {
+      const deps = createDeps();
+      const view = renderUseReportViewerReadModel(
+        {
+          from: "2026-10-01",
+          to: "2026-10-31",
+          selectedRuleId: "rule-b",
+          selectedRuleKey: "rule-b",
+          activeRuleId: "",
+        },
+        deps,
+      );
+
+      await waitFor(() => expect(view.result.current.reportLoading).toBe(false));
+      expect(deps.fetchReportingViewModel).toHaveBeenCalledTimes(1);
+      expect(deps.fetchReportingViewModel.mock.calls[0][0].ruleId).toBe("rule-b");
+
+      view.rerender({
+        ...view.hookProps,
+        from: "2026-10-01",
+        to: "2026-10-31",
+        selectedRuleId: "rule-b",
+        selectedRuleKey: "rule-b",
+        activeRuleId: "rule-a",
+      });
+
+      await waitFor(() => expect(view.result.current.baselineSummary).not.toBeNull());
+      const calledRuleIds = deps.fetchReportingViewModel.mock.calls.map(([q]) => q.ruleId);
+      expect(calledRuleIds).toEqual(["rule-b", "rule-a"]);
+      view.unmount();
+    });
+  });
+
   it("StrictMode mount hai lần chỉ đi một request lịch gửi báo cáo (cng-79j9)", async () => {
     let release;
     const deps = createDeps({

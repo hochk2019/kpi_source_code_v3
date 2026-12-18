@@ -440,3 +440,38 @@ describe('postgresDeclarationPageStore: operator tren dong (design 5.5)', () => 
     expect(sql).toContain("v.state = 'pending_machine'");
   });
 });
+
+describe('postgresDeclarationPageStore: day bo loc id vao view (perf-read-speedup A1)', () => {
+  it('rows: join view co them v.declaration_id = ANY($1::text[])', async () => {
+    const pool = fakePool();
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readRowsByIds(['a']);
+    const sql = pool.calls[0].text;
+    expect(sql).toContain(
+      'LEFT JOIN declaration_operator_view v ON v.declaration_id = d.id AND v.declaration_id = ANY($1::text[])',
+    );
+    expect(sql).toContain('WHERE d.id = ANY($1::text[])');
+  });
+
+  it('strip co period: join view loc theo id trong ky, dung lai tham so ngay $1/$2', async () => {
+    const pool = fakePool(() => ({ rows: [{ total: '0' }] }));
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readStrip({ from: '2026-11-01', to: '2026-11-30' }, CTX);
+    const call = pool.calls[0];
+    expect(call.text).toContain(
+      'AND v.declaration_id = ANY(ARRAY(SELECT dd.id FROM declarations dd ' +
+        'WHERE dd.deleted_at IS NULL AND dd.declared_at >= $1::date AND dd.declared_at <= $2::date))',
+    );
+    expect(call.values.slice(0, 2)).toEqual(['2026-11-01', '2026-11-30']);
+    expect(call.values.length).toBe(4);
+  });
+
+  it('strip khong period: giu join view nhu cu, khong subselect id', async () => {
+    const pool = fakePool(() => ({ rows: [{ total: '0' }] }));
+    const store = createPostgresDeclarationPageStore(pool);
+    await store.readStrip(null, CTX);
+    const call = pool.calls[0];
+    expect(call.text).toContain('LEFT JOIN declaration_operator_view v ON v.declaration_id = d.id WHERE');
+    expect(call.text).not.toContain('ANY(ARRAY(SELECT dd.id');
+  });
+});

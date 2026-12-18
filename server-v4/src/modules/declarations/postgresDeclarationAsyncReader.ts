@@ -86,6 +86,11 @@ const READ_DECLARATION_ROWS_BY_SO_TK_SQL = READ_CANONICAL_DECLARATION_ROWS_SQL.r
   'WHERE d.deleted_at IS NULL AND d.declaration_no = ANY($1::text[])',
 );
 
+const READ_DECLARATION_ROWS_IN_RANGE_SQL = READ_CANONICAL_DECLARATION_ROWS_SQL.replace(
+  'WHERE d.deleted_at IS NULL',
+  'WHERE d.deleted_at IS NULL AND d.declared_at >= $1::date AND d.declared_at <= $2::date',
+);
+
 const READ_DELETED_DECLARATION_KEYS_SQL =
   "SELECT DISTINCT declaration_no || '_' || branch_code AS key FROM declarations " +
   "WHERE deleted_at IS NOT NULL AND declaration_no || '_' || branch_code = ANY($1::text[])";
@@ -130,6 +135,36 @@ export class PostgresDeclarationAsyncReader implements DeclarationAsyncReader {
     }
 
     return this.fallbackReader.readDeclarationRows();
+  }
+
+  async readDeclarationRowsInRange(from: string, to: string): Promise<unknown[]> {
+    const fromIso = `${from ?? ''}`.trim();
+    const toIso = `${to ?? ''}`.trim();
+    if (!fromIso || !toIso) {
+      return this.readDeclarationRows();
+    }
+
+    try {
+      const canonicalResult = await this.pool.query<CanonicalDeclarationRow>(READ_DECLARATION_ROWS_IN_RANGE_SQL, [
+        fromIso,
+        toIso,
+      ]);
+      const canonicalRows = Array.isArray(canonicalResult.rows)
+        ? canonicalResult.rows.map((row) => buildCanonicalDeclaration(row))
+        : [];
+
+      if (canonicalRows.length > 0) {
+        return canonicalRows;
+      }
+    } catch {
+      // Fall back below when the range query is unavailable.
+    }
+
+    const rows = await this.readDeclarationRows();
+    return rows.filter((row) => {
+      const date = typeof (row as { date?: unknown })?.date === 'string' ? (row as { date: string }).date : '';
+      return date >= fromIso && date <= toIso;
+    });
   }
 
   // spec hq-office-stats D4: danh mục mã chi cục -> tên hiển thị.

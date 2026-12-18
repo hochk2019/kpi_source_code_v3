@@ -15,9 +15,19 @@ import { summarizeRuleImpact } from "@/components/rules-editor/model/ruleImpact.
 // Du lieu design 7: to khai A ngay 2026-11-20, B ngay 2026-12-15; ZZT1 = 0.4 (bo dang ap dung),
 // ban nhap ZZT1 = 0.5; hom nay la 2026-12-20 (fake timers).
 
+const ROWS_REF = vi.hoisted(() => [
+  { rowKey: "a", date: "2026-11-20", licenseCodes: ["ZZT1"], nhan_vien: "An", team: "T1" },
+  { rowKey: "b", date: "2026-12-15", licenseCodes: ["ZZT1"], nhan_vien: "An", team: "T1" },
+]);
+
 const { appDialogAlertMock } = vi.hoisted(() => ({
   appDialogAlertMock: vi.fn().mockResolvedValue(undefined),
 }));
+
+vi.mock("@/lib/ruleEditorApi.js", async () => {
+  const { createRuleEditorApiMock } = await import("./helpers/ruleEditorApiTestDouble.js");
+  return createRuleEditorApiMock(ROWS_REF);
+});
 
 vi.mock("@/hooks/useAppDialog.tsx", () => ({
   useAppDialog: () => ({
@@ -51,10 +61,7 @@ const entryOf = (id, effectiveFrom, rules) => ({
   rules,
 });
 
-const ROWS = [
-  { rowKey: "a", date: "2026-11-20", licenseCodes: ["ZZT1"], nhan_vien: "An", team: "T1" },
-  { rowKey: "b", date: "2026-12-15", licenseCodes: ["ZZT1"], nhan_vien: "An", team: "T1" },
-];
+const ROWS = ROWS_REF;
 
 function seedCollection(timeline) {
   window.localStorage.clear();
@@ -66,8 +73,8 @@ function seedCollection(timeline) {
   });
 }
 
-function WorkflowHarness({ data }) {
-  const state = useRulesEditorWorkflow({ canEdit: true, currentUser: { username: "admin" }, data });
+function WorkflowHarness() {
+  const state = useRulesEditorWorkflow({ canEdit: true, currentUser: { username: "admin" } });
   return (
     <>
       <button type="button" onClick={state.enterEditMode}>enter-edit</button>
@@ -124,7 +131,7 @@ describe("C2: hop thoai luu hoi Ap dung tu ngay", () => {
 
   it("mo hop thoai: o ngay mac dinh la hom nay, nut xac nhan dung duoc", async () => {
     seedCollection([]);
-    render(<WorkflowHarness data={ROWS} />);
+    render(<WorkflowHarness />);
     await openDialog();
 
     const dateInput = screen.getByLabelText("Áp dụng từ ngày");
@@ -134,7 +141,7 @@ describe("C2: hop thoai luu hoi Ap dung tu ngay", () => {
 
   it("xoa trang o ngay: nut xac nhan bi khoa", async () => {
     seedCollection([]);
-    render(<WorkflowHarness data={ROWS} />);
+    render(<WorkflowHarness />);
     await openDialog();
 
     fireEvent.change(screen.getByLabelText("Áp dụng từ ngày"), { target: { value: "" } });
@@ -143,7 +150,7 @@ describe("C2: hop thoai luu hoi Ap dung tu ngay", () => {
 
   it("ngay 2026-12-10, ban nhap ZZT1=0.5, lich rong: 1 dong doi diem va canh bao qua khu", async () => {
     seedCollection([]);
-    render(<WorkflowHarness data={ROWS} />);
+    render(<WorkflowHarness />);
     await openDialog();
 
     fireEvent.change(screen.getByLabelText("Áp dụng từ ngày"), { target: { value: "2026-12-10" } });
@@ -155,7 +162,7 @@ describe("C2: hop thoai luu hoi Ap dung tu ngay", () => {
   it("lich co moc 2026-12-10 ma chon 2026-12-01: canh bao thay the moc dang ap dung", async () => {
     const timeline = [entryOf("1", null, SAVED), entryOf("2", "2026-12-10", ruleSet("e2", 0.5))];
     seedCollection(timeline);
-    render(<WorkflowHarness data={ROWS} />);
+    render(<WorkflowHarness />);
     await openDialog();
 
     fireEvent.change(screen.getByLabelText("Áp dụng từ ngày"), { target: { value: "2026-12-01" } });
@@ -166,7 +173,7 @@ describe("C2: hop thoai luu hoi Ap dung tu ngay", () => {
 
   it("ngay tuong lai 2027-01-01: canh bao tuong lai va 0 dong doi diem", async () => {
     seedCollection([]);
-    render(<WorkflowHarness data={ROWS} />);
+    render(<WorkflowHarness />);
     await openDialog();
 
     fireEvent.change(screen.getByLabelText("Áp dụng từ ngày"), { target: { value: "2027-01-01" } });
@@ -180,7 +187,7 @@ describe("C2: hop thoai luu hoi Ap dung tu ngay", () => {
 
   it("xac nhan: saveRules duoc goi voi effectiveFrom va thong bao ket thuc bang Ap dung tu", async () => {
     seedCollection([]);
-    render(<WorkflowHarness data={ROWS} />);
+    render(<WorkflowHarness />);
     await openDialog();
 
     fireEvent.change(screen.getByLabelText("Áp dụng từ ngày"), { target: { value: "2026-12-10" } });

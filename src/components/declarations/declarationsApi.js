@@ -50,6 +50,13 @@ export function createDeclarationsApi({ request = requestV4Json } = {}) {
       const sep = query ? "&" : "";
       return get(`${BASE}/page?${query}${sep}keysOnly=1`, signal);
     },
+    /** Chỉ dải số `strip` của kỳ (perf-read-speedup C2): server trả { period, strip },
+     *  không rows/options — trang Báo cáo chỉ cần 4 con số, không tải 25 dòng tờ khai. */
+    getStrip(state, { signal } = {}) {
+      const query = buildPageQuery(state);
+      const sep = query ? "&" : "";
+      return get(`${BASE}/page?${query}${sep}stripOnly=1`, signal);
+    },
     /** Chi tiết một tờ khai cho panel: { row, events, eventsHidden, slips } (design 4.1). */
     getDetail(key) {
       return get(`${BASE}/detail?key=${encodeURIComponent(key)}`);

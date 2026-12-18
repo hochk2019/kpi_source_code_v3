@@ -1,5 +1,6 @@
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
 
+import { createPgPool } from './createPgPool.js';
 import type {
   ReportingProjectionPayload,
   ReportingProjectionPersistence,
@@ -34,7 +35,7 @@ export function createPostgresReportingProjectionPersistence(
     managePool?: boolean;
   } = {},
 ): ManagedReportingProjectionPersistence {
-  const pool = options.pool ?? new Pool({ connectionString: postgresUrl });
+  const pool = options.pool ?? createPgPool({ connectionString: postgresUrl });
   const managePool = options.managePool ?? true;
   let initializationPromise: Promise<void> | null = null;
 

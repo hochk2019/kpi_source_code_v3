@@ -83,3 +83,73 @@ describe('DeclarationsRepository.readDeclarationByIdentifier', () => {
     expect(bare?.so_tk).toBe('99900000001');
   });
 });
+
+describe('DeclarationsRepository.readDeclarationByIdentifier: doc co dich (perf-read-speedup A2)', () => {
+  const TARGET_ROWS = [
+    { declaration_id: 'decl-10512345678', so_tk: '10512345678', nhanh: '', date: '2026-07-05' },
+    { declaration_id: 'decl-10512345678-1', so_tk: '10512345678', nhanh: '1', date: '2026-07-05' },
+    { declaration_id: 'legacy-777', so_tk: '10599999999', nhanh: '', date: '2026-07-04' },
+    { declaration_id: 'decl-10600000001-hcm', so_tk: '10600000001', nhanh: 'HCM', date: '2026-07-03' },
+  ];
+
+  function createTargetedRepository({ keyReadMisses = false } = {}) {
+    const copy = () => TARGET_ROWS.map((row) => ({ ...row }));
+    const readDeclarationRows = vi.fn(async () => copy());
+    const readDeclarationRowsByKeys = vi.fn(async (keys: string[]) =>
+      keyReadMisses ? [] : copy().filter((row) => keys.includes(`${row.so_tk}_${row.nhanh}`)),
+    );
+    const readDeclarationRowsBySoTk = vi.fn(async (soTks: string[]) => copy().filter((row) => soTks.includes(row.so_tk)));
+    const reader = { readDeclarationRows, readDeclarationRowsByKeys, readDeclarationRowsBySoTk } as unknown as DeclarationAsyncReader;
+    const fullOnly = new DeclarationsRepository({ readDeclarationRows: async () => copy() } as unknown as DeclarationAsyncReader);
+    return {
+      repository: new DeclarationsRepository(reader),
+      fullOnly,
+      readDeclarationRows,
+      readDeclarationRowsByKeys,
+      readDeclarationRowsBySoTk,
+    };
+  }
+
+  it('key hop le: 0 lan doc toan bang, 1 lan doc theo key, ket qua giong doc toan bang', async () => {
+    const { repository, fullOnly, readDeclarationRows, readDeclarationRowsByKeys, readDeclarationRowsBySoTk } =
+      createTargetedRepository();
+    const row = await repository.readDeclarationByIdentifier('10512345678_1');
+    expect(readDeclarationRows).toHaveBeenCalledTimes(0);
+    expect(readDeclarationRowsByKeys).toHaveBeenCalledWith(['10512345678_1']);
+    expect(readDeclarationRowsBySoTk).not.toHaveBeenCalled();
+    expect(row).toEqual(await fullOnly.readDeclarationByIdentifier('10512345678_1'));
+    expect(row?.key).toBe('10512345678_1');
+  });
+
+  it('doc theo key truot (vd nhanh lech khoang trang): khop exact qua nhanh Số 11, van 0 lan doc toan bang', async () => {
+    const { repository, readDeclarationRows, readDeclarationRowsBySoTk } = createTargetedRepository({ keyReadMisses: true });
+    const row = await repository.readDeclarationByIdentifier('10512345678_1');
+    expect(row?.key).toBe('10512345678_1');
+    expect(readDeclarationRowsBySoTk).toHaveBeenCalledWith(['10512345678']);
+    expect(readDeclarationRows).toHaveBeenCalledTimes(0);
+  });
+
+  it.each(['10599999999', '10512345678', '10512345678-1', 'decl-10600000001-hcm', '10600000001_HCM', '10600000001_XYZ'])(
+    'dinh danh %s: 0 lan doc toan bang, ket qua giong het doc toan bang',
+    async (identifier) => {
+      const { repository, fullOnly, readDeclarationRows } = createTargetedRepository();
+      const row = await repository.readDeclarationByIdentifier(identifier);
+      expect(row).not.toBeNull();
+      expect(row).toEqual(await fullOnly.readDeclarationByIdentifier(identifier));
+      expect(readDeclarationRows).toHaveBeenCalledTimes(0);
+    },
+  );
+
+  it('id DB khong suy ra duoc tu so to khai: roi ve doc toan bang, van tim dung', async () => {
+    const { repository, readDeclarationRows } = createTargetedRepository();
+    const row = await repository.readDeclarationByIdentifier('legacy-777');
+    expect(row?.key).toBe('10599999999_');
+    expect(readDeclarationRows).toHaveBeenCalledTimes(1);
+  });
+
+  it('khong ton tai: null giong doc toan bang', async () => {
+    const { repository, fullOnly } = createTargetedRepository();
+    expect(await repository.readDeclarationByIdentifier('20000000000_X')).toBeNull();
+    expect(await fullOnly.readDeclarationByIdentifier('20000000000_X')).toBeNull();
+  });
+});

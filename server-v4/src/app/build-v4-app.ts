@@ -1,7 +1,9 @@
 import express, { type Express, type Router } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { Pool } from 'pg';
+// Vá pg một lần khi khởi động: đếm phiên bản dữ liệu sau mỗi lần ghi (perf-read-speedup design 5.1).
+import '../persistence/pgWriteVersion.js';
+import { createPgPool } from '../persistence/createPgPool.js';
 
 import { slipOptionKeyOf } from '../../../packages/domain/src/slipPoints.js';
 import { fullLabelForRow } from '../modules/kpi-adjustments/slipCatalogBridge.js';
@@ -155,7 +157,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   // runtimePersistence khong expose pool nen trang dung pool nho chuyen dung; che do SQLite de trong.
   const declarationsPagePool =
     config.persistenceMode === 'postgres' && config.postgresUrl
-      ? new Pool({ connectionString: config.postgresUrl, max: 4 })
+      ? createPgPool({ connectionString: config.postgresUrl, max: 4 })
       : undefined;
   // design 9: writer nhật ký hệ thống dùng chung pool nhỏ hiện có, không tạo pool mới;
   // chế độ SQLite/test không có pool thì im lặng trừ khi test tự truyền options.systemEvents.
@@ -479,6 +481,8 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
         options.kpiRules,
         licenseReconcile,
         persistence.typeCodeCountsSource,
+        persistence.ruleEditorCatalogSource,
+        persistence.declarationsReader,
       );
       app.use(domainModule.basePath, kpiRulesRouter);
       // Legacy alias: frontend calls /api/v4/rules/history (basePath mismatch)
@@ -513,7 +517,11 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           kpiRulesReader: persistence.kpiRulesReader,
           teamsReader: persistence.teamsReader,
           slipCatalogReader: persistence.adjustmentsStore,
-        }, options.reporting, persistence.authStore),
+        }, options.reporting, persistence.authStore, {
+          // perf-read-speedup D: chi bat cache o che do PostgreSQL — o SQLite cac lan ghi
+          // khong di qua pg nen bo dem phien ban khong tang, bat o do se tra so lieu cu.
+          readModelCache: config.persistenceMode === 'postgres' && Boolean(config.postgresUrl),
+        }),
       );
       continue;
     }

@@ -358,6 +358,13 @@ const GROUP_REGISTRY = new Map();
 
 const CATEGORY_TO_GROUP = new Map();
 
+// Cờ đóng registry: trong lúc gieo nhóm tĩnh, order tăng dần 0,1,2,…
+// Sau khi gieo xong, mọi nhóm động (loại phiếu tự tạo) nhận cùng một order hằng số
+// bằng số nhóm tĩnh — đứng sau mọi nhóm tĩnh và KHÔNG phụ thuộc thứ tự đăng ký
+// trong tiến trình, nên output giống hệt nhau giữa các lần khởi động lại máy chủ.
+let registrySealed = false;
+let dynamicGroupOrder = 0;
+
 
 
 function registerGroup(key, label) {
@@ -378,7 +385,7 @@ function registerGroup(key, label) {
 
       label: normalizeWhitespace(label) || humanizeKey(normalizedKey),
 
-      order: GROUP_REGISTRY.size,
+      order: registrySealed ? dynamicGroupOrder : GROUP_REGISTRY.size,
 
     });
 
@@ -417,6 +424,16 @@ for (const [rawCategory, config] of Object.entries(KPI_ADJUSTMENT_CATEGORY_CONFI
   }
 
 }
+
+// Nhóm tĩnh khai báo trong KPI_ADJUSTMENT_CATEGORY_CONFIG — chụp lúc module nạp.
+// createAdjustmentTotals() chỉ gieo các nhóm này: nhóm động (loại phiếu tự tạo)
+// chỉ xuất hiện trong output khi dữ liệu của chính lần tính đó có phiếu thuộc loại đó
+// (đi qua addAdjustmentTotals / cloneAdjustmentTotals), tránh ô nhiễm chéo giữa các lần tính.
+const STATIC_GROUP_KEYS = new Set(GROUP_REGISTRY.keys());
+
+dynamicGroupOrder = GROUP_REGISTRY.size;
+
+registrySealed = true;
 
 
 
@@ -479,6 +496,12 @@ export function createAdjustmentTotals() {
   const totals = Object.create(null);
 
   for (const meta of GROUP_REGISTRY.values()) {
+
+    if (!STATIC_GROUP_KEYS.has(meta.key)) {
+
+      continue;
+
+    }
 
     totals[meta.key] = {
 
@@ -708,7 +731,23 @@ export function toAdjustmentTotalsArray(totals, options = {}) {
 
     }
 
-    return a.label.localeCompare(b.label, 'vi', { sensitivity: 'base' });
+    const labelCmp = a.label.localeCompare(b.label, 'vi', { sensitivity: 'base' });
+
+    if (labelCmp !== 0) {
+
+      return labelCmp;
+
+    }
+
+    // Label trùng (không phân biệt hoa thường/dấu): chốt theo key để thứ tự
+
+    // xác định tuyệt đối, không lệ thuộc thứ tự phần tử đầu vào.
+
+    if (a.key < b.key) return -1;
+
+    if (a.key > b.key) return 1;
+
+    return 0;
 
   });
 

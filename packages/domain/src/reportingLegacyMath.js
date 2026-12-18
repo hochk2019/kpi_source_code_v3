@@ -64,6 +64,43 @@ function formatISO(date) {
 
 
 
+// Kỳ liền trước cùng độ dài với [start, end]: nguồn duy nhất cho so sánh kỳ trước và cho lọc trước
+// trong buildReportData (perf-read-speedup B2) — hai nơi phải luôn cùng một cửa sổ.
+function previousPeriodRange(start, end) {
+
+  const startDate = new Date(start);
+
+  const endDate = new Date(end);
+
+  const rangeMs = endDate.getTime() - startDate.getTime() + 24 * 60 * 60 * 1000;
+
+  const prevEnd = new Date(startDate.getTime() - 24 * 60 * 60 * 1000);
+
+  const prevStart = new Date(prevEnd.getTime() - rangeMs + 24 * 60 * 60 * 1000);
+
+  return { prevFromISO: formatISO(prevStart), prevToISO: formatISO(prevEnd) };
+
+}
+
+/** Cửa sổ đọc tờ khai tối thiểu cho một báo cáo (perf cng-86k7): kỳ xem + kỳ so sánh + 6 tháng xu hướng và YoY. */
+export function buildReportingDeclarationReadRange(from, to) {
+  const start = from ? String(from).trim() : "";
+  const end = to ? String(to).trim() : "";
+  if (!start || !end) {
+    return null;
+  }
+
+  const { prevFromISO } = previousPeriodRange(start, end);
+  const endMonth = end.slice(0, 7);
+  const [y, m] = endMonth.split("-").map(Number);
+  const trendStart = new Date(y, m - 1 - 5, 1);
+  const yoyStart = new Date(trendStart.getFullYear() - 1, trendStart.getMonth(), 1);
+  const readFrom = [prevFromISO, formatISO(trendStart), formatISO(yoyStart), start].sort()[0];
+  return { from: readFrom, to: end };
+}
+
+
+
 function startOfWeek(date) {
 
   const base = cloneDate(date);
@@ -946,6 +983,17 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
 
 
+  // perf-read-speedup B2: comparisonRows chỉ nuôi computeStatsInRange(prevFromISO, prevToISO) bên dưới,
+  // nên dòng nằm ngoài cả kỳ xem lẫn kỳ liền trước không đóng góp gì — bỏ qua trước khi tính KPI/giấy phép.
+  // Mốc thời gian tính y hệt computeStatsInRange. Thiếu start hoặc end thì không so sánh kỳ trước: không lọc.
+  const prefilterRange = start && end ? previousPeriodRange(start, end) : null;
+
+  const prefilterFromTs = prefilterRange?.prevFromISO ? new Date(prefilterRange.prevFromISO).getTime() : Number.NEGATIVE_INFINITY;
+
+  const prefilterToTs = prefilterRange?.prevToISO ? new Date(prefilterRange.prevToISO).getTime() : Number.POSITIVE_INFINITY;
+
+
+
   const preparedRows = [];
 
   const comparisonRows = [];
@@ -1009,6 +1057,11 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
 
     const { date } = sanitized;
+
+    if (prefilterRange && (date < start || date > end)) {
+      const ts = date ? new Date(date).getTime() : Number.NaN;
+      if (!Number.isNaN(ts) && (ts < prefilterFromTs || ts > prefilterToTs)) continue;
+    }
 
     // Always recompute so the report reflects the currently selected rules.
 
@@ -1866,15 +1919,7 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
     if (!Number.isNaN(startDate) && !Number.isNaN(endDate)) {
 
-      const rangeMs = endDate.getTime() - startDate.getTime() + 24 * 60 * 60 * 1000;
-
-      const prevEnd = new Date(startDate.getTime() - 24 * 60 * 60 * 1000);
-
-      const prevStart = new Date(prevEnd.getTime() - rangeMs + 24 * 60 * 60 * 1000);
-
-      const prevFromISO = formatISO(prevStart);
-
-      const prevToISO = formatISO(prevEnd);
+      const { prevFromISO, prevToISO } = previousPeriodRange(start, end);
 
       const currentStats = finalizeStats(summaryStats);
 

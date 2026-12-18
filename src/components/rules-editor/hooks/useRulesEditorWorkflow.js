@@ -15,15 +15,13 @@ import {
   restoreRuleVersion,
   saveRules,
   setDefaultRule,
-  computeKPI,
   previewRuleReconcile,
   buildInForceApplyLabel,
   loadRuleTimeline,
   rulesForRow,
 } from "@/lib/rules.js";
-import { applyPlannedEntry, isYmd, planSupersede, vietnamYmd } from "../../../../packages/domain/src/ruleTimeline.js";
+import { isYmd, vietnamYmd } from "../../../../packages/domain/src/ruleTimeline.js";
 import {
-  RULE_IMPACT_WARNINGS,
   RULE_IMPACT_DIALOG as IMPACT_DIALOG_COPY,
   RULE_EFFECTIVE_DATE_DIALOG as EFFECTIVE_DATE_COPY,
 } from "@/components/rules-editor/rulesEditorCopy.js";
@@ -31,7 +29,7 @@ import { RULES_KEY } from "@/lib/store.js";
 import { refreshSharedKeys } from "@/lib/storageClient.js";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { diffRuleSets } from "@/components/rules-editor/model/ruleDiff.js";
-import { summarizeRuleImpact } from "@/components/rules-editor/model/ruleImpact.js";
+import { simulateRuleImpactOnServer, simulateRuleTimelineImpactOnServer } from "@/lib/ruleEditorApi.js";
 import {
   buildDiscardChangesQuestion,
   buildRuleSaveMessage,
@@ -46,7 +44,7 @@ function downloadJson(filename, payload) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export default function useRulesEditorWorkflow({ canEdit = true, currentUser = null, data = [] }) {
+export default function useRulesEditorWorkflow({ canEdit = true, currentUser = null }) {
   const { alert, confirm } = useAppDialog();
   const actor = currentUser?.username || "guest";
   // Chế độ chỉnh sửa: dù có quyền, mặc định trang ở dạng chỉ xem;
@@ -207,63 +205,63 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   // Bản xem trước tác động theo lịch: mỗi tờ khai chấm bằng bộ quy tắc của ngày tờ khai,
   // trước và sau khi áp bản nháp từ effectiveFrom. Lịch rỗng thì tự tổng hợp mốc gốc từ bản đã lưu
   // — y hệt máy chủ làm trong giao dịch lưu đầu tiên (T4), nếu không các tờ trước ngày áp dụng bị tính sai.
-  const impactPlan = useMemo(() => {
-    if (!impactOpen) return null;
-    // Chế độ đặt mặc định (design 6.3): "trước" là lịch hiện tại — mốc gốc tổng hợp từ nội dung đã lưu
-    // của bộ ĐANG áp dụng (không phải của bộ sắp được đặt mặc định); "sau" là lịch + mốc của bộ này
-    // từ ngày áp dụng, chấm theo nội dung đã lưu của nó (sửa chưa lưu không được kích hoạt).
-    const afterRules = impactMode === "setDefault" ? (savedSnapshot || rule) : rule;
-    const baselineRules = impactMode === "setDefault" ? loadRules(collection.activeId) : savedSnapshot;
-    const today = vietnamYmd(new Date());
-    const timeline = loadRuleTimeline();
-    const baseTimeline = timeline.length > 0
-      ? timeline
-      : baselineRules
-        ? [{ id: "baseline-preview", effectiveFrom: null, rules: baselineRules, savedAt: "z" }]
-        : [];
-    const planned = applyPlannedEntry(baseTimeline, {
-      id: "draft",
+  const [timelineImpact, setTimelineImpact] = useState({
+    status: "idle",
+    impact: null,
+    warnings: [],
+    error: "",
+  });
+  const timelineImpactRequestRef = useRef(0);
+
+  useEffect(() => {
+    if (!impactOpen || !isYmd(effectiveFrom) || !rule) {
+      setTimelineImpact({ status: "idle", impact: null, warnings: [], error: "" });
+      return undefined;
+    }
+
+    const requestId = timelineImpactRequestRef.current + 1;
+    timelineImpactRequestRef.current = requestId;
+    setTimelineImpact((prev) => ({ ...prev, status: "loading", error: "" }));
+
+    simulateRuleTimelineImpactOnServer({
       effectiveFrom,
-      rules: afterRules,
-      savedAt: "z",
-    });
-    const before = (row) => rulesForRow(row, { timeline: baseTimeline, fallback: baselineRules, today });
-    const after = (row) => rulesForRow(row, { timeline: planned, fallback: afterRules, today });
-    return { baseTimeline, before, after, today };
-  }, [impactOpen, effectiveFrom, rule, savedSnapshot, impactMode, collection.activeId]);
+      impactMode,
+      draftRule: rule,
+      collectionActiveId: collection.activeId,
+    })
+      .then((result) => {
+        if (timelineImpactRequestRef.current !== requestId) return;
+        setTimelineImpact({
+          status: "ready",
+          impact: result?.impact ?? null,
+          warnings: Array.isArray(result?.warnings) ? result.warnings : [],
+          error: "",
+        });
+      })
+      .catch((error) => {
+        if (timelineImpactRequestRef.current !== requestId) return;
+        setTimelineImpact({
+          status: "error",
+          impact: null,
+          warnings: [],
+          error: error?.message || "Không thể tính trước tác động quy tắc.",
+        });
+      });
 
-  const impact = useMemo(
-    () => (impactPlan ? summarizeRuleImpact(data, impactPlan.before, impactPlan.after, computeKPI) : null),
-    [impactPlan, data]
-  );
+    return undefined;
+  }, [impactOpen, effectiveFrom, impactMode, rule, collection.activeId]);
 
-  // Cảnh báo (design 6.2): thay thế mốc đang áp dụng; ngày quá khứ làm N tờ đổi điểm; ngày tương lai.
+  const impact = timelineImpact.status === "ready" ? timelineImpact.impact : null;
+
   const impactWarnings = useMemo(() => {
-    if (!impactPlan || !isYmd(effectiveFrom)) return [];
-    const { baseTimeline, before, after, today } = impactPlan;
-    const warnings = [];
-    const supersededIds = planSupersede(baseTimeline, effectiveFrom);
-    if (supersededIds.length > 0) {
-      const earliest = baseTimeline
-        .filter((entry) => supersededIds.includes(entry.id) && isYmd(entry.effectiveFrom))
-        .map((entry) => entry.effectiveFrom)
-        .sort()[0];
-      if (earliest) warnings.push(RULE_IMPACT_WARNINGS.supersede(earliest));
+    if (timelineImpact.status === "ready") {
+      return timelineImpact.warnings;
     }
-    if (effectiveFrom < today) {
-      let changed = 0;
-      for (const row of data || []) {
-        const beforePoint = computeKPI(row, before(row));
-        const afterPoint = computeKPI(row, after(row));
-        if (Math.round(afterPoint * 10) / 10 !== Math.round(beforePoint * 10) / 10) changed += 1;
-      }
-      if (changed > 0) warnings.push(RULE_IMPACT_WARNINGS.rowsChanged(changed, effectiveFrom));
+    if (timelineImpact.status === "error" && timelineImpact.error) {
+      return [timelineImpact.error];
     }
-    if (effectiveFrom > today) {
-      warnings.push(RULE_IMPACT_WARNINGS.future(effectiveFrom));
-    }
-    return warnings;
-  }, [impactPlan, effectiveFrom, data]);
+    return [];
+  }, [timelineImpact]);
 
   const impactDialog = useMemo(
     () => ({
@@ -304,51 +302,36 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     : null;
 
   const runSimulation = useCallback(() => {
-    if (!data.length) {
-      setSimError("Không có dữ liệu tờ khai để mô phỏng.");
+    if (!rule) {
+      setSimError("Không có bộ quy tắc để mô phỏng.");
       setSimResult(null);
       return;
     }
 
     setSimRunning(true);
     setSimError("");
+    setSimResult(null);
 
-    try {
-      // Bộ đang áp dụng: phía "hiện tại" chấm từng tờ theo quy tắc của ngày tờ khai (design 6.4);
-      // lịch rỗng hoặc bộ khác thì một bộ quy tắc cho mọi tờ như trước.
-      const summarize = (metaRule, resolveRow) => {
-        if (!metaRule) return null;
-
-        let total = 0;
-        for (const row of data) {
-          total += computeKPI(row, resolveRow(row));
-        }
-
-        return {
-          version: Number(metaRule.version) || 0,
-          total,
-          average: data.length ? total / data.length : 0,
-          count: data.length,
-          name: metaRule.name || metaRule.id || "Bộ quy tắc",
-        };
-      };
-
-      const preview = summarize(rule, () => rule);
-      const baseline = savedSnapshot ? summarize(savedSnapshot, savedRuleForRow || (() => savedSnapshot)) : null;
-
-      setSimResult({
-        preview,
-        baseline,
-        difference: baseline && preview ? preview.total - baseline.total : null,
+    simulateRuleImpactOnServer({
+      draftRule: rule,
+      baselineRuleId: savedSnapshot?.id,
+    })
+      .then((result) => {
+        setSimResult({
+          preview: result?.preview ?? null,
+          baseline: result?.baseline ?? null,
+          difference: result?.difference ?? null,
+        });
+      })
+      .catch((error) => {
+        console.error("DEBUG: runSimulation Error:", error);
+        setSimError(error?.message || "Không thể mô phỏng KPI với bộ quy tắc hiện tại.");
+        setSimResult(null);
+      })
+      .finally(() => {
+        setSimRunning(false);
       });
-    } catch (error) {
-      console.error("DEBUG: runSimulation Error:", error);
-      setSimError(error?.message || "Không thể mô phỏng KPI với bộ quy tắc hiện tại.");
-      setSimResult(null);
-    } finally {
-      setSimRunning(false);
-    }
-  }, [data, rule, savedSnapshot, savedRuleForRow]);
+  }, [rule, savedSnapshot?.id]);
 
   const enterEditMode = useCallback(() => {
     if (!canEdit) return;

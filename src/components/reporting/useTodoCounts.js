@@ -20,7 +20,7 @@ export function useTodoCounts({ from = "", to = "", enabled = true, api = defaul
     const controller = new AbortController();
     let cancelled = false;
     api
-      .getPage({ range: "custom", from, to, size: 25 }, { signal: controller.signal })
+      .getStrip({ range: "custom", from, to }, { signal: controller.signal })
       .then((page) => {
         if (cancelled) return;
         const strip = page?.strip;

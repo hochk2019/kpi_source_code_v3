@@ -16,10 +16,20 @@ import { updateCachedItem } from "@/lib/storageClient.js";
 // tren bo dang ap dung kem title; mo phong "diem hien tai" theo ngay to khai.
 // Kem kiem chung loi day chuyen: effectiveFrom phai toi duoc may chu tren day API.
 
+const ROWS_REF = vi.hoisted(() => [
+  { rowKey: "a", date: "2026-11-20", licenseCodes: ["ZZT1"], nhan_vien: "An", team: "T1" },
+  { rowKey: "b", date: "2026-12-15", licenseCodes: ["ZZT1"], nhan_vien: "An", team: "T1" },
+]);
+
 const { appDialogAlertMock, appDialogConfirmMock } = vi.hoisted(() => ({
   appDialogAlertMock: vi.fn().mockResolvedValue(undefined),
   appDialogConfirmMock: vi.fn().mockResolvedValue(true),
 }));
+
+vi.mock("@/lib/ruleEditorApi.js", async () => {
+  const { createRuleEditorApiMock } = await import("./helpers/ruleEditorApiTestDouble.js");
+  return createRuleEditorApiMock(ROWS_REF);
+});
 
 vi.mock("@/hooks/useAppDialog.tsx", () => ({
   useAppDialog: () => ({
@@ -54,10 +64,7 @@ const entryOf = (id, effectiveFrom, rules) => ({
   rules,
 });
 
-const ROWS = [
-  { rowKey: "a", date: "2026-11-20", licenseCodes: ["ZZT1"], nhan_vien: "An", team: "T1" },
-  { rowKey: "b", date: "2026-12-15", licenseCodes: ["ZZT1"], nhan_vien: "An", team: "T1" },
-];
+const ROWS = ROWS_REF;
 
 function seedCollection(timeline, activeId = "rule-v2") {
   window.localStorage.clear();
@@ -71,8 +78,8 @@ function seedCollection(timeline, activeId = "rule-v2") {
 
 const BACKUP = { version: 2, activeId: "rule-v2", sets: [{ ...SAVED, version: 10 }] };
 
-function WorkflowHarness({ data = ROWS }) {
-  const state = useRulesEditorWorkflow({ canEdit: true, currentUser: { username: "admin" }, data });
+function WorkflowHarness() {
+  const state = useRulesEditorWorkflow({ canEdit: true, currentUser: { username: "admin" } });
   return (
     <>
       <button type="button" onClick={state.enterEditMode}>enter-edit</button>

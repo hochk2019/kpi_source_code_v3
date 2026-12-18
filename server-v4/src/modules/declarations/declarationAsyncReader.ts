@@ -5,6 +5,8 @@ export interface DeclarationAsyncReader {
   getHotPathKeys(): ReturnType<BusinessSnapshotReader['getHotPathKeys']>;
   getLegacyDbFile(): string | null;
   readDeclarationRows(): Promise<unknown[]>;
+  /** Chỉ tờ khai trong [from, to] (ngày khai). Thiếu hỗ trợ thì caller lọc sau khi đọc toàn bảng. */
+  readDeclarationRowsInRange?(from: string, to: string): Promise<unknown[]>;
   readDeclarationRowsByKeys?(keys: string[]): Promise<unknown[]>;
   /** Bản ghi có Số 11 (`declaration_no`) thuộc danh sách, mọi nhánh. Reader không lọc được thì bỏ trống. */
   readDeclarationRowsBySoTk?(soTks: string[]): Promise<unknown[]>;

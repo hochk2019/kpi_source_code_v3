@@ -12,7 +12,25 @@ const DEFAULT_LICENSE_CONFIG = Object.freeze({
   exclude: { codes: [], agencies: [] },
 });
 
-export default function useRulesConfigState({ data, rule, hqAgencies, agencyCatalogItems = [], updateRule }) {
+function seedCountedOptions(counter, options = []) {
+  for (const entry of options) {
+    const value = String(entry?.value || entry?.code || "").trim().toUpperCase();
+    if (!value) continue;
+    const count = Number(entry?.count) || 0;
+    const normalized = counter.get(value) || { value, count: 0, hint: "", keywords: [] };
+    normalized.count += count;
+    counter.set(value, normalized);
+  }
+}
+
+export default function useRulesConfigState({
+  data = [],
+  catalog = null,
+  rule,
+  hqAgencies,
+  agencyCatalogItems = [],
+  updateRule,
+}) {
   const groups = useMemo(() => {
     if (rule?.groups && typeof rule.groups === "object") {
       return rule.groups;
@@ -23,6 +41,10 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
 
   const typeOptions = useMemo(() => {
     const counter = new Map();
+
+    if (catalog?.typeOptions?.length) {
+      seedCountedOptions(counter, catalog.typeOptions);
+    }
 
     data.forEach((row) => {
       const raw =
@@ -54,7 +76,7 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
       if (b.count !== a.count) return b.count - a.count;
       return a.value.localeCompare(b.value);
     });
-  }, [data, groups]);
+  }, [catalog?.typeOptions, data, groups]);
 
   const licenseConfig = useMemo(
     () => rule?.license || DEFAULT_LICENSE_CONFIG,
@@ -90,6 +112,10 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
       return [];
     };
 
+    if (catalog?.licenseOptions?.length) {
+      catalog.licenseOptions.forEach((entry) => pushCode(entry?.value, Number(entry?.count) || 0));
+    }
+
     data.forEach((row) => {
       const candidates = [
         row?.licenseCodes,
@@ -113,7 +139,7 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
       if (b.count !== a.count) return b.count - a.count;
       return a.value.localeCompare(b.value);
     });
-  }, [data, licenseConfig]);
+  }, [catalog?.licenseOptions, data, licenseConfig]);
 
   const agencyOptions = useMemo(() => {
     const counter = new Map();
@@ -142,6 +168,14 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
 
       parseAgencyList(value).forEach((item) => record(item, hint));
     };
+
+    (catalog?.agencyOptions || []).forEach((entry) => {
+      record(entry?.value, entry?.hint || "", []);
+      const current = counter.get(String(entry?.value || "").trim());
+      if (current && Number(entry?.count) > 0) {
+        current.count = Math.max(current.count, Number(entry.count));
+      }
+    });
 
     data.forEach((row) => {
       const hint = row?.company || row?.cong_ty || row?.customer || "";
@@ -180,7 +214,7 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
         if (b.count !== a.count) return b.count - a.count;
         return a.value.localeCompare(b.value, "vi", { sensitivity: "base" });
       });
-  }, [data, hqAgencies, agencyCatalogItems, licenseConfig.exclude?.agencies]);
+  }, [catalog?.agencyOptions, data, hqAgencies, agencyCatalogItems, licenseConfig.exclude?.agencies]);
 
   // Các đại lý hệ thống thật sự biết (danh mục + gán MST + tờ khai), KHÔNG gồm tên chỉ có trong
   // bộ quy tắc — dùng cho cảnh báo agency_unknown (R8.4), cùng kiểu chuẩn hóa với luật khớp.
@@ -199,6 +233,7 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
       add(entry?.agent);
       (Array.isArray(entry?.agents) ? entry.agents : parseAgencyList(entry?.agents)).forEach(add);
     });
+    (catalog?.agencyOptions || []).forEach((entry) => add(entry?.value));
     data.forEach((row) => {
       add(row?.agency);
       add(row?.dai_ly);
@@ -206,7 +241,7 @@ export default function useRulesConfigState({ data, rule, hqAgencies, agencyCata
       add(row?.agent);
     });
     return keys;
-  }, [agencyCatalogItems, hqAgencies, data]);
+  }, [agencyCatalogItems, catalog?.agencyOptions, hqAgencies, data]);
 
   const updateGroup = (groupKey, updater) => {
     updateRule((prev) => {

@@ -1291,14 +1291,15 @@ describe('server-v4 runtime routes', () => {
     expect(response.status).toBe(200);
     expect(response.body.ok).toBe(true);
     expect(response.body.data.total).toBe(2);
+    // perf cng-2hho: /schedules không materialize snapshot mặc định — chỉ đọc trạng thái đã lưu.
     expect(response.body.data.aggregateStatus).toEqual({
-      available: true,
-      generatedAt: expect.any(String),
-      queryKey: createMonthlyAggregateQueryKey({ from: '2026-02-01', to: '2026-02-28' }),
-      total: 1,
+      available: false,
+      generatedAt: '',
+      queryKey: '',
+      total: 0,
       range: {
-        from: '2026-02-01',
-        to: '2026-02-28',
+        from: '',
+        to: '',
       },
     });
     expect(response.body.data.items).toEqual([

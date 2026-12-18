@@ -6,7 +6,7 @@ import type { AuthStore } from '../auth/authStore.js';
 import { allowPublicViewer } from '../auth/publicViewer.js';
 import { ReportingController } from './reportingController.js';
 import { ReportingRepository, type ReportingRepositoryReaders } from './ReportingRepository.js';
-import { ReportingService } from './reportingService.js';
+import { ReportingService, type ReportingServiceOptions } from './reportingService.js';
 
 export type ReportingRouterReaders = ReportingRepositoryReaders;
 
@@ -22,10 +22,11 @@ export function buildReportingRouter(
   readers: ReportingRouterReaders,
   runtime?: ReportingRuntime,
   authStore?: AuthStore,
+  serviceOptions: ReportingServiceOptions = {},
 ): Router {
   const router = express.Router();
   const repository = new ReportingRepository(projections, readers);
-  const service = new ReportingService(repository);
+  const service = new ReportingService(repository, serviceOptions);
   const controller = new ReportingController(service, authStore);
 
   router.get('/__meta', (_req, res) => {

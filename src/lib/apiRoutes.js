@@ -4,6 +4,10 @@ export const API_V4_ROUTES = Object.freeze({
     sets: '/api/v4/kpi-rules/sets',
     collectionRestore: '/api/v4/kpi-rules/collection/restore',
     unknownTypeCodes: '/api/v4/kpi-rules/unknown-type-codes',
+    editorCatalog: '/api/v4/kpi-rules/editor-catalog',
+    testDeclarations: '/api/v4/kpi-rules/test-declarations',
+    ruleImpactSimulate: '/api/v4/kpi-rules/rule-impact-simulate',
+    ruleTimelineImpact: '/api/v4/kpi-rules/rule-timeline-impact',
     activate: (ruleId) => `/api/v4/kpi-rules/${encodeURIComponent(ruleId)}/activate`,
   }),
   filterPresets: Object.freeze({

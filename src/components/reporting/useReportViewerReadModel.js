@@ -23,19 +23,86 @@ const defaultDeps = {
 
 // Dedup request đang bay: cùng một (query) chỉ đi một request mạng, mọi caller nhận chung
 // promise — StrictMode double-effect và effect chạy lại sát nhau không nhân đôi traffic.
-const inflightViewModelRequests = new Map();
+// Khoá cấp ngoài theo chính hàm fetch để deps giả trong test không dùng chung promise với nhau;
+// trong cùng fetcher, nhận diện cả khoá tương đương (ruleId "" == activeRuleId).
+const inflightViewModelRequests = new WeakMap();
 
-function fetchViewModelDeduped(deps, query, rules) {
-  const key = JSON.stringify([query.from, query.to, query.ruleId, query.rows]);
-  const inflight = inflightViewModelRequests.get(key);
+function getViewModelInflightMap(fetcher) {
+  let map = inflightViewModelRequests.get(fetcher);
+  if (!map) {
+    map = new Map();
+    inflightViewModelRequests.set(fetcher, map);
+  }
+  return map;
+}
+
+function findEquivalentInflightViewModel(map, query, activeRuleId) {
+  const exactKey = JSON.stringify([query.from, query.to, query.ruleId, query.rows]);
+  const exact = map.get(exactKey);
+  if (exact) {
+    return { exactKey, inflight: exact };
+  }
+  if (activeRuleId) {
+    if (query.ruleId === "") {
+      const explicitKey = JSON.stringify([query.from, query.to, activeRuleId, query.rows]);
+      const explicit = map.get(explicitKey);
+      if (explicit) {
+        return { exactKey, inflight: explicit };
+      }
+    } else if (query.ruleId === activeRuleId) {
+      const defaultKey = JSON.stringify([query.from, query.to, "", query.rows]);
+      const defaultInflight = map.get(defaultKey);
+      if (defaultInflight) {
+        return { exactKey, inflight: defaultInflight };
+      }
+    }
+  }
+  return { exactKey, inflight: null };
+}
+
+function fetchViewModelDeduped(deps, query, rules, activeRuleId = "") {
+  const fetcher = deps.fetchReportingViewModel;
+  const map = typeof fetcher === "function" ? getViewModelInflightMap(fetcher) : null;
+  if (!map) {
+    return Promise.resolve(fetcher(query, rules));
+  }
+  const { exactKey, inflight } = findEquivalentInflightViewModel(map, query, activeRuleId);
   if (inflight) {
     return inflight;
   }
-  const promise = Promise.resolve(deps.fetchReportingViewModel(query, rules)).finally(() => {
-    inflightViewModelRequests.delete(key);
+  const promise = Promise.resolve(fetcher(query, rules)).finally(() => {
+    map.delete(exactKey);
   });
-  inflightViewModelRequests.set(key, promise);
+  map.set(exactKey, promise);
   return promise;
+}
+
+function isSettledEntryFresh(entry, currentVersion) {
+  return Boolean(entry) && (entry.version === currentVersion || (entry.boot && Date.now() - entry.at < 1500));
+}
+
+function isEquivalentMainRule(settledMain, effectiveRuleId, activeRuleId) {
+  if (!settledMain) {
+    return false;
+  }
+  if (settledMain.ruleId === effectiveRuleId) {
+    if (
+      effectiveRuleId === ""
+      && settledMain.activeRuleId
+      && activeRuleId
+      && settledMain.activeRuleId !== activeRuleId
+    ) {
+      return false;
+    }
+    return true;
+  }
+  if (effectiveRuleId === "" && activeRuleId && settledMain.ruleId === activeRuleId) {
+    return true;
+  }
+  if (settledMain.ruleId === "" && settledMain.activeRuleId && !activeRuleId && effectiveRuleId === settledMain.activeRuleId) {
+    return true;
+  }
+  return false;
 }
 
 // Lịch gửi báo cáo cùng cơ chế: StrictMode mount hai lần chỉ đi một request (cng-79j9).
@@ -94,7 +161,7 @@ export default function useReportViewerReadModel({
   // Nút "Tải lại" đặt forceNextFetchRef để luôn fetch thật.
   // cng-696w: cửa sổ chỉ áp cho lần tải THÀNH CÔNG ĐẦU TIÊN (pha boot); lần tải lỗi không được tính
   // là tươi — nếu không, thay đổi thật trong 1.5s sau đó bị nuốt và màn hình lỗi đứng yên.
-  const lastSettledRef = useRef({ key: null, at: 0, version: -1, boot: false });
+  const lastSettledRef = useRef({ main: null, baseline: null });
   const settledOnceRef = useRef(false);
   const schedulesSettledAtRef = useRef(0);
   const forceNextFetchRef = useRef(false);
@@ -132,17 +199,33 @@ export default function useReportViewerReadModel({
     // Chỉ so với bộ áp dụng khi đang xem một bộ khác hẳn; selectedRuleId còn rỗng (bộ quy tắc
     // chưa tải xong) nghĩa là đang xem bộ áp dụng — không bắn thêm request so sánh.
     const shouldLoadBaseline = Boolean(effectiveRuleId) && Boolean(activeRuleId);
-    const queryKey = JSON.stringify([from, to, effectiveRuleId, shouldLoadBaseline ? activeRuleId : ""]);
     const forced = forceNextFetchRef.current;
     forceNextFetchRef.current = false;
     const settled = lastSettledRef.current;
-    if (
+    const mainFresh =
       !forced
-      && settled.key === queryKey
-      && (settled.version === version || (settled.boot && Date.now() - settled.at < 1500))
-    ) {
+      && Boolean(settled.main)
+      && settled.main.from === from
+      && settled.main.to === to
+      && isEquivalentMainRule(settled.main, effectiveRuleId, activeRuleId)
+      && isSettledEntryFresh(settled.main, version);
+    const baselineFresh =
+      !shouldLoadBaseline
+      || (
+        !forced
+        && Boolean(settled.baseline)
+        && settled.baseline.from === from
+        && settled.baseline.to === to
+        && settled.baseline.ruleId === activeRuleId
+        && isSettledEntryFresh(settled.baseline, version)
+      );
+
+    if (mainFresh && baselineFresh) {
       // Cùng query với dữ liệu đang hiển thị: dep đổi mà query hiệu lực không đổi, hoặc bump
       // version pha boot (hydration echo từ server) — không có thông tin mới, giữ nguyên state.
+      if (!shouldLoadBaseline) {
+        setBaselineSummary(null);
+      }
       return undefined;
     }
 
@@ -160,18 +243,23 @@ export default function useReportViewerReadModel({
           rows: false,
         };
         const [nextReport, nextBaseline] = await Promise.all([
-          fetchViewModelDeduped(currentDeps, query, currentRules),
+          mainFresh
+            ? Promise.resolve(settled.main.payload)
+            : fetchViewModelDeduped(currentDeps, query, currentRules, activeRuleId),
           shouldLoadBaseline
-            ? fetchViewModelDeduped(
-                currentDeps,
-                {
-                  from,
-                  to,
-                  ruleId: activeRuleId,
-                  rows: false,
-                },
-                currentRules,
-              )
+            ? (baselineFresh
+                ? Promise.resolve(settled.baseline.payload)
+                : fetchViewModelDeduped(
+                    currentDeps,
+                    {
+                      from,
+                      to,
+                      ruleId: activeRuleId,
+                      rows: false,
+                    },
+                    currentRules,
+                    activeRuleId,
+                  ))
             : Promise.resolve(null),
         ]);
 
@@ -179,9 +267,20 @@ export default function useReportViewerReadModel({
           return;
         }
 
+        const settledAt = Date.now();
+        const isBootSettle = !settledOnceRef.current;
         setReport(nextReport);
         setBaselineSummary(nextBaseline);
-        lastSettledRef.current = { key: queryKey, at: Date.now(), version, boot: !settledOnceRef.current };
+        lastSettledRef.current = {
+          main: mainFresh
+            ? settled.main
+            : { from, to, ruleId: effectiveRuleId, activeRuleId, payload: nextReport, at: settledAt, version, boot: isBootSettle },
+          baseline: shouldLoadBaseline
+            ? (baselineFresh
+                ? settled.baseline
+                : { from, to, ruleId: activeRuleId, payload: nextBaseline, at: settledAt, version, boot: isBootSettle })
+            : null,
+        };
         settledOnceRef.current = true;
       } catch (error) {
         if (cancelled) {
@@ -192,7 +291,7 @@ export default function useReportViewerReadModel({
         setReport(depsRef.current.createEmptyReportingViewModel({ from, to }, rulesRef.current));
         setBaselineSummary(null);
         setReportError(error?.message || "Không thể tải dữ liệu báo cáo KPI.");
-        lastSettledRef.current = { key: null, at: 0, version: -1, boot: false };
+        lastSettledRef.current = { main: null, baseline: null };
       } finally {
         if (!cancelled) {
           setReportLoading(false);

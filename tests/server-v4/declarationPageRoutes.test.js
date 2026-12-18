@@ -283,4 +283,25 @@ describe('GET /api/v4/declarations/page (design 3.3)', () => {
     expect(res.body.keys[0]).toMatch(/^3092100\d{4}_HCM$/);
     expect(res.body.rows).toBeUndefined();
   });
+  it('stripOnly=1: chi tra strip cua ky, khong rows/total/options (perf-read-speedup C2)', async () => {
+    process.env[PUBLIC_VIEWER_ENV] = '1';
+    const app = buildTestApp({ rows: TWIN_ROWS });
+    const res = await request(app).get('/api/v4/declarations/page?range=all&stripOnly=1');
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.strip).toBeTruthy();
+    expect(res.body.strip.total).toBe(2);
+    expect(res.body.strip.noStaff).toBe(1);
+    expect(res.body.rows).toBeUndefined();
+    expect(res.body.total).toBeUndefined();
+    expect(res.body.keys).toBeUndefined();
+    expect(res.body.options).toBeUndefined();
+  });
+  it('stripOnly=1 van ton trong ky custom from/to', async () => {
+    process.env[PUBLIC_VIEWER_ENV] = '1';
+    const app = buildTestApp({ rows: TWIN_ROWS });
+    const res = await request(app).get('/api/v4/declarations/page?range=custom&from=2026-11-06&to=2026-11-30&stripOnly=1');
+    expect(res.status).toBe(200);
+    expect(res.body.strip.total).toBe(1);
+  });
 });

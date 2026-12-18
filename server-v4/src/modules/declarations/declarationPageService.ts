@@ -329,6 +329,16 @@ async function readPagePostgres(
   }
 
   const period = periodOf(query);
+  // stripOnly (perf-read-speedup C2): trang Bao cao chi can 4 con so strip theo ky —
+  // khong doc ids/rows/options, tranh ca tram KB payload va query rows phuc vu muc dich khac.
+  if (query.stripOnly) {
+    const strip = await store.readStrip(period, ctx);
+    return {
+      ok: true,
+      period: query.period ? { ...query.period, ignored: query.periodIgnored } : null,
+      strip,
+    };
+  }
   const [pageResult, strip, options] = await Promise.all([
     store.readPageIds(query, ctx),
     store.readStrip(period, ctx),
@@ -362,6 +372,14 @@ async function readPageInMemory(
 
   if (query.keysOnly) {
     return { ok: true, total: result.total, keys: result.keys ?? [] };
+  }
+
+  if (query.stripOnly) {
+    return {
+      ok: true,
+      period: query.period ? { ...query.period, ignored: query.periodIgnored } : null,
+      strip: result.strip,
+    };
   }
 
   const duplicates = duplicateNumbersInMemory(Array.isArray(records) ? records : []);

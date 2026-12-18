@@ -8,6 +8,9 @@ import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSes
 import { isPublicViewerRequest, publicViewerActor } from '../auth/publicViewer.js';
 import { KpiRulesHttpError, KpiRulesService, type KpiRulesLicenseReconcileDeps } from './kpiRulesService.js';
 import type { KpiRulesActor } from './kpiRulesStore.js';
+import type { RuleEditorCatalogSource } from './postgresRuleEditorCatalog.js';
+import type { RuleImpactSimulateInput, RuleImpactSimulateResult } from './ruleImpactSimulateService.js';
+import type { RuleTimelineImpactInput, RuleTimelineImpactResult } from './ruleTimelineImpactService.js';
 import type { UnknownTypeCodesResult } from './unknownTypeCodesService.js';
 import {
   createRuleSetBodySchema as createRuleSetWriteBodySchema,
@@ -97,14 +100,91 @@ const reconcilePreviewBodySchema = z.object({
   ruleSet: z.object({}).passthrough(),
 });
 
+const ruleImpactSimulateBodySchema = z.object({
+  draftRule: z.object({}).passthrough().nullable(),
+  baselineRuleId: z.string().trim().optional(),
+});
+
+const ruleTimelineImpactBodySchema = z.object({
+  effectiveFrom: z.string().trim().min(1),
+  impactMode: z.enum(['save', 'setDefault']).optional(),
+  draftRule: z.object({}).passthrough(),
+  collectionActiveId: z.string().trim().optional(),
+});
+
 export class KpiRulesController extends BaseController {
   constructor(
     private readonly kpiRulesService: KpiRulesService,
     private readonly authStore?: AuthStore,
     private readonly licenseReconcile?: Pick<KpiRulesLicenseReconcileDeps, 'previewDraftRuleSet'>,
     private readonly unknownTypeCodes?: () => Promise<UnknownTypeCodesResult>,
+    private readonly ruleEditorCatalog?: RuleEditorCatalogSource,
+    private readonly ruleImpactRuntime?: {
+      impact(input: RuleImpactSimulateInput): Promise<RuleImpactSimulateResult>;
+      timeline(input: RuleTimelineImpactInput): Promise<RuleTimelineImpactResult>;
+    },
   ) {
     super();
+  }
+
+  async editorCatalog(req: Request, res: Response): Promise<void> {
+    try {
+      await this.readActor(req);
+      if (!this.ruleEditorCatalog) {
+        throw new KpiRulesHttpError(501, 'not_supported', 'Danh mục gợi ý quy tắc chưa sẵn sàng trên máy chủ này.');
+      }
+      this.handleSuccess(res, await this.ruleEditorCatalog.readCatalog());
+    } catch (error) {
+      this.handleRulesError(error, res, 'read rule editor catalog');
+    }
+  }
+
+  async testDeclarations(req: Request, res: Response): Promise<void> {
+    try {
+      await this.readActor(req);
+      if (!this.ruleEditorCatalog) {
+        throw new KpiRulesHttpError(501, 'not_supported', 'Danh sách thử quy tắc chưa sẵn sàng trên máy chủ này.');
+      }
+      const rawLimit = Array.isArray(req.query.limit) ? req.query.limit[0] : req.query.limit;
+      const limit = rawLimit === undefined ? 50 : Number(rawLimit);
+      this.handleSuccess(res, {
+        rows: await this.ruleEditorCatalog.readTestDeclarations(limit),
+      });
+    } catch (error) {
+      this.handleRulesError(error, res, 'read rule test declarations');
+    }
+  }
+
+  async ruleImpactSimulate(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      if (!actor.permissions.rulesEdit && !actor.permissions.accountManage) {
+        throw new KpiRulesHttpError(403, 'forbidden', 'Bạn không có quyền mô phỏng bộ quy tắc KPI.');
+      }
+      if (!this.ruleImpactRuntime) {
+        throw new KpiRulesHttpError(501, 'not_supported', 'Mô phỏng quy tắc chưa sẵn sàng trên máy chủ này.');
+      }
+      const body = parseOrInvalidRequest(ruleImpactSimulateBodySchema, req.body ?? {});
+      this.handleSuccess(res, await this.ruleImpactRuntime.impact(body));
+    } catch (error) {
+      this.handleRulesError(error, res, 'simulate rule impact');
+    }
+  }
+
+  async ruleTimelineImpact(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      if (!actor.permissions.rulesEdit && !actor.permissions.accountManage) {
+        throw new KpiRulesHttpError(403, 'forbidden', 'Bạn không có quyền xem trước tác động quy tắc KPI.');
+      }
+      if (!this.ruleImpactRuntime) {
+        throw new KpiRulesHttpError(501, 'not_supported', 'Xem trước tác động quy tắc chưa sẵn sàng trên máy chủ này.');
+      }
+      const body = parseOrInvalidRequest(ruleTimelineImpactBodySchema, req.body ?? {});
+      this.handleSuccess(res, await this.ruleImpactRuntime.timeline(body));
+    } catch (error) {
+      this.handleRulesError(error, res, 'preview rule timeline impact');
+    }
   }
 
   async listUnknownTypeCodes(req: Request, res: Response): Promise<void> {

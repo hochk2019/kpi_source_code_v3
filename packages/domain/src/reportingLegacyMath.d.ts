@@ -172,10 +172,16 @@ export function aggregateByCompany(
   },
 ): CompanyAggregationRow[];
 
+export function buildReportingDeclarationReadRange(
+  from: string,
+  to: string,
+): { from: string; to: string } | null;
+
 declare const _default: {
   QUICK_RANGE_OPTIONS: typeof QUICK_RANGE_OPTIONS;
   computeQuickRange: typeof computeQuickRange;
   buildReportData: typeof buildReportData;
+  buildReportingDeclarationReadRange: typeof buildReportingDeclarationReadRange;
   aggregateByCompany: typeof aggregateByCompany;
 };
 

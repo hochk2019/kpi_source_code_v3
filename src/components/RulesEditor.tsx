@@ -15,7 +15,8 @@ import RuleLicenseSection from "@/components/rules-editor/RuleLicenseSection.jsx
 import RuleSetList from "@/components/rules-editor/RuleSetList.jsx";
 
 import { getHQAgencies } from "@/lib/store.js";
-import useDeclRowsData from "@/components/rules-editor/hooks/useDeclRowsData.js";
+import useRuleEditorCatalog from "@/components/rules-editor/hooks/useRuleEditorCatalog.js";
+import useRuleEditorTestDeclarations from "@/components/rules-editor/hooks/useRuleEditorTestDeclarations.js";
 import useRulesConfigState from "@/components/rules-editor/hooks/useRulesConfigState.js";
 import { useAgencyCatalog } from "@/components/hq-agency-catalog/useAgencyCatalog.js";
 import useRulesEditorWorkflow from "@/components/rules-editor/hooks/useRulesEditorWorkflow.js";
@@ -46,7 +47,7 @@ interface RulesEditorProps {
 
 export default function RulesEditor({ canEdit = true, currentUser = null }: RulesEditorProps) {
   const hqAgencies = useMemo(() => getHQAgencies(), []);
-  const data = useDeclRowsData();
+  const catalog = useRuleEditorCatalog();
   const agencyCatalog = useAgencyCatalog();
   const {
     activeTab,
@@ -92,13 +93,17 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
   } = useRulesEditorWorkflow({
     canEdit,
     currentUser,
-    data,
   });
-  const testWorkspace = useRulesTestWorkspace({ data, rule, savedRule: savedSnapshot, resolveSavedRule: savedRuleForRow });
-
-
-
   const [mainTab, setMainTab] = useState<"active" | "history" | "test">("active");
+  const testDeclarations = useRuleEditorTestDeclarations(mainTab === "test");
+  const testWorkspace = useRulesTestWorkspace({
+    data: testDeclarations.rows,
+    loading: testDeclarations.loading,
+    error: testDeclarations.error,
+    rule,
+    savedRule: savedSnapshot,
+    resolveSavedRule: savedRuleForRow,
+  });
 
   const {
     groups,
@@ -113,7 +118,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     handleLicenseChange,
     handleAgencyChange,
   } = useRulesConfigState({
-    data,
+    catalog,
     rule,
     hqAgencies,
     agencyCatalogItems: agencyCatalog.items,
@@ -273,9 +278,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 licenseOptions={licenseOptions}
                 agencyOptions={agencyOptions}
                 onAgencyChange={handleAgencyChange}
-                excludedDeclarationsCount={data.filter(
-                  (row) => (row?.licenseExcludedCodes?.length ?? 0) > 0
-                ).length}
+                excludedDeclarationsCount={catalog.excludedDeclarationsCount}
               />
 
               <RuleBonusSection

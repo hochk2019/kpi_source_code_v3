@@ -36,16 +36,16 @@ const R = {
 };
 
 describe('monthRanges (bảng 6.9)', () => {
-  it("today '2026-12-03': tháng này 01-03/12, tháng trước trọn tháng 11", () => {
+  it("today '2026-12-03': tháng này trọn tháng 12 (khớp Báo cáo), tháng trước trọn tháng 11", () => {
     expect(monthRanges('2026-12-03')).toEqual({
-      current: { from: '2026-12-01', to: '2026-12-03', month: 12 },
+      current: { from: '2026-12-01', to: '2026-12-31', month: 12 },
       previous: { from: '2026-11-01', to: '2026-11-30', month: 11 },
     });
   });
 
   it("today '2027-01-05': tháng trước là tháng 12 của năm trước", () => {
     expect(monthRanges('2027-01-05')).toEqual({
-      current: { from: '2027-01-01', to: '2027-01-05', month: 1 },
+      current: { from: '2027-01-01', to: '2027-01-31', month: 1 },
       previous: { from: '2026-12-01', to: '2026-12-31', month: 12 },
     });
   });

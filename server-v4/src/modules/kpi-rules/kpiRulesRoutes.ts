@@ -11,6 +11,11 @@ import type { KpiRulesAsyncReader } from './kpiRulesAsyncReader.js';
 import { createNoopKpiRulesStore } from './noopKpiRulesStore.js';
 import { KpiRulesService, type KpiRulesLicenseReconcileDeps } from './kpiRulesService.js';
 import type { KpiRulesStore } from './kpiRulesStore.js';
+import type { DeclarationAsyncReader } from '../declarations/declarationAsyncReader.js';
+import { DeclarationsRepository } from '../declarations/DeclarationsRepository.js';
+import type { RuleEditorCatalogSource } from './postgresRuleEditorCatalog.js';
+import { simulateRuleImpact, type RuleImpactSimulateInput } from './ruleImpactSimulateService.js';
+import { simulateRuleTimelineImpact, type RuleTimelineImpactInput } from './ruleTimelineImpactService.js';
 import { listUnknownTypeCodes, type TypeCodeCountsSource } from './unknownTypeCodesService.js';
 
 export type KpiRulesRuntime = {
@@ -34,12 +39,26 @@ export function buildKpiRulesRouter(
   runtime?: KpiRulesRuntime,
   licenseReconcile?: KpiRulesLicenseReconcileDeps,
   typeCodeCounts?: TypeCodeCountsSource,
+  ruleEditorCatalog?: RuleEditorCatalogSource,
+  declarationsReader?: DeclarationAsyncReader,
 ): Router {
   const router = express.Router();
   const repository = new KpiRulesRepository(reader);
+  const declarationsRepository = declarationsReader ? new DeclarationsRepository(declarationsReader) : null;
   const service = new KpiRulesService(repository, store ?? createNoopKpiRulesStore(), licenseReconcile?.afterActiveRuleChange);
-  const controller = new KpiRulesController(service, authStore, licenseReconcile, () =>
-    listUnknownTypeCodes(reader, typeCodeCounts),
+  const controller = new KpiRulesController(
+    service,
+    authStore,
+    licenseReconcile,
+    () => listUnknownTypeCodes(reader, typeCodeCounts),
+    ruleEditorCatalog,
+    declarationsRepository && repository
+      ? {
+          impact: (input: RuleImpactSimulateInput) => simulateRuleImpact(declarationsRepository, repository, input),
+          timeline: (input: RuleTimelineImpactInput) =>
+            simulateRuleTimelineImpact(declarationsRepository, repository, input),
+        }
+      : undefined,
   );
 
   router.get('/__meta', (_req, res) => {
@@ -69,6 +88,10 @@ export function buildKpiRulesRouter(
   router.post('/collection/restore', (req, res) => void controller.restoreCollection(req, res));
 
   router.get('/unknown-type-codes', (req, res) => void controller.listUnknownTypeCodes(req, res));
+  router.get('/editor-catalog', allowPublicViewer, (req, res) => void controller.editorCatalog(req, res));
+  router.get('/test-declarations', allowPublicViewer, (req, res) => void controller.testDeclarations(req, res));
+  router.post('/rule-impact-simulate', (req, res) => void controller.ruleImpactSimulate(req, res));
+  router.post('/rule-timeline-impact', (req, res) => void controller.ruleTimelineImpact(req, res));
   router.get('/', (req, res) => void controller.list(req, res));
   router.post('/', validateBody(createRuleSetRouteSchema), (req, res) => void controller.create(req, res));
   router.post('/:ruleSetId/activate', (req, res) => void controller.activate(req, res));

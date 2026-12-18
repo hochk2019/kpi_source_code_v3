@@ -10,7 +10,14 @@ const MAX_DECLARATION_OPTIONS = 50;
 // roi so diem giua ban quy tac da luu (savedRule) va ban dang soan (rule).
 // resolveSavedRule (design 6.4 spec kpi-date-effective-scoring): bo dang sua la bo dang ap dung
 // thi phia "hien tai" cham theo quy tac cua ngay to khai; null thi mot bo tinh cho moi to.
-export default function useRulesTestWorkspace({ data = [], rule = null, savedRule = null, resolveSavedRule = null }) {
+export default function useRulesTestWorkspace({
+  data = [],
+  loading = false,
+  error = "",
+  rule = null,
+  savedRule = null,
+  resolveSavedRule = null,
+}) {
   const effectiveSavedRule = savedRule || rule;
 
   const testList = useMemo(() => {
@@ -113,6 +120,8 @@ export default function useRulesTestWorkspace({ data = [], rule = null, savedRul
   return {
     breakdownManual,
     breakdownPicked,
+    loading,
+    loadError: error,
     declarationOptions,
     handlePickDeclaration,
     labels,

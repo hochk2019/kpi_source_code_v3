@@ -15,8 +15,10 @@ export function monthRanges(today) {
   const prevYear = month === 1 ? year - 1 : year;
   const prevMonth = month === 1 ? 12 : month - 1;
   const lastDay = new Date(Date.UTC(prevYear, prevMonth, 0)).getUTCDate();
+  const currentLastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return {
-    current: { from: `${year}-${pad(month)}-01`, to: today, month },
+    // Khớp kỳ "Tháng này" của trang Báo cáo (01 → cuối tháng) để dùng chung cache read-model.
+    current: { from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${pad(currentLastDay)}`, month },
     previous: { from: `${prevYear}-${pad(prevMonth)}-01`, to: `${prevYear}-${pad(prevMonth)}-${pad(lastDay)}`, month: prevMonth },
   };
 }

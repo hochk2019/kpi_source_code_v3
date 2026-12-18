@@ -198,7 +198,8 @@ const READ_PAGE_ROWS_BY_IDS_SQL = READ_CANONICAL_DECLARATION_ROWS_SQL.replace(
 )
   .replace(
     'WHERE d.deleted_at IS NULL',
-    'LEFT JOIN declaration_operator_view v ON v.declaration_id = d.id ' +
+    // Dieu kien ANY($1) du thua ve nghia nhung giup planner loc view truoc khi tinh (perf-read-speedup A1a).
+    'LEFT JOIN declaration_operator_view v ON v.declaration_id = d.id AND v.declaration_id = ANY($1::text[]) ' +
       'LEFT JOIN declaration_operators f ON f.declaration_no = d.declaration_no ' +
       'WHERE d.id = ANY($1::text[])',
   )
@@ -336,9 +337,14 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
     async readStrip(period, ctx) {
       const conditions: string[] = ['d.deleted_at IS NULL'];
       const values: unknown[] = [];
+      let viewJoin = 'LEFT JOIN declaration_operator_view v ON v.declaration_id = d.id';
       if (period) {
         values.push(period.from, period.to);
         conditions.push(`d.declared_at >= $1::date AND d.declared_at <= $2::date`);
+        // Cung tap id voi WHERE; dua vao join de planner khong tinh view cho toan bang (perf-read-speedup A1b).
+        viewJoin +=
+          ' AND v.declaration_id = ANY(ARRAY(SELECT dd.id FROM declarations dd ' +
+          'WHERE dd.deleted_at IS NULL AND dd.declared_at >= $1::date AND dd.declared_at <= $2::date))';
       }
       const stampParam = values.length + 1;
       const applyParam = values.length + 2;
@@ -353,7 +359,7 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
         'count(*) FILTER (WHERE d.reviewed IS NOT TRUE) AS unreviewed, ' +
         `count(*) FILTER (WHERE v.state = 'mismatch') AS mismatch, ` +
         `count(*) FILTER (WHERE v.state = 'pending_machine') AS pendingmachine ` +
-        'FROM declarations d LEFT JOIN declaration_operator_view v ON v.declaration_id = d.id ' +
+        `FROM declarations d ${viewJoin} ` +
         `WHERE ${conditions.join(' AND ')}`;
       const result = await pool.query<Record<string, unknown>>(sql, values);
       const row = result.rows?.[0] ?? {};

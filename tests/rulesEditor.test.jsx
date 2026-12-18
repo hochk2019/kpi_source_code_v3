@@ -9,6 +9,19 @@ import { clearStorageCache, setItem as sharedSetItem, updateCachedItem } from "@
 import { toast } from "@/shared/toast";
 import { AppDialogProvider } from "@/hooks/useAppDialog.tsx";
 
+vi.mock("@/components/rules-editor/hooks/useRuleEditorCatalog.js", () => ({
+  default: () => ({
+    typeOptions: [{ value: "A11", count: 1 }],
+    licenseOptions: [],
+    agencyOptions: [{ value: "G&B", count: 1, hint: "Công ty A" }],
+    excludedDeclarationsCount: 0,
+  }),
+}));
+
+vi.mock("@/components/rules-editor/hooks/useRuleEditorTestDeclarations.js", () => ({
+  default: () => ({ loading: false, rows: [], error: "" }),
+}));
+
 vi.mock("@/shared/toast", () => ({
   toast: {
     success: vi.fn(),

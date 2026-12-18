@@ -85,6 +85,33 @@ export class DeclarationsRepository {
 
   async listDeclarations(filters: DeclarationFilters = {}): Promise<DeclarationRecord[]> {
     const raw = await this.reader.readDeclarationRows();
+    return this.sanitizeDeclarationRows(raw, filters);
+  }
+
+  async listDeclarationsInDateRange(
+    from: string,
+    to: string,
+    filters: DeclarationFilters = {},
+  ): Promise<DeclarationRecord[]> {
+    const fromIso = `${from ?? ''}`.trim();
+    const toIso = `${to ?? ''}`.trim();
+    if (!fromIso || !toIso) {
+      return this.listDeclarations(filters);
+    }
+
+    const reader = this.reader;
+    const raw =
+      typeof reader.readDeclarationRowsInRange === 'function'
+        ? await reader.readDeclarationRowsInRange(fromIso, toIso)
+        : (await reader.readDeclarationRows()).filter((row) => {
+            const date = typeof (row as { date?: unknown })?.date === 'string' ? (row as { date: string }).date : '';
+            return date >= fromIso && date <= toIso;
+          });
+
+    return this.sanitizeDeclarationRows(raw, filters);
+  }
+
+  private sanitizeDeclarationRows(raw: unknown[], filters: DeclarationFilters = {}): DeclarationRecord[] {
     const sanitized = Array.isArray(raw)
       ? raw.map((row, index) => sanitizeDeclaration(row, index)).filter((row): row is DeclarationRecord => Boolean(row))
       : [];
@@ -153,12 +180,44 @@ export class DeclarationsRepository {
       return null;
     }
 
-    const rows = await this.listDeclarations();
-    const exact = rows.find((row) => matchesDeclarationIdentifierExact(row, normalizedIdentifier));
-    if (exact) {
-      return exact;
+    const targeted = await this.readDeclarationByIdentifierTargeted(normalizedIdentifier);
+    if (targeted) {
+      return targeted;
     }
-    return rows.find((row) => matchesDeclarationIdentifierSoTkFallback(row, normalizedIdentifier)) ?? null;
+
+    // Không thấy qua đường có đích (hoặc reader không hỗ trợ): đọc toàn bảng như cũ để mọi dạng mã
+    // (vd. id trong DB không suy ra được từ số tờ khai) vẫn khớp đúng như trước.
+    return findByIdentifier(await this.listDeclarations(), normalizedIdentifier);
+  }
+
+  /**
+   * Đọc có đích theo key rồi theo Số 11 (perf-read-speedup A2); null khi không thấy hoặc reader
+   * không lọc được. Lưu ý: readDeclarationRowsByKeys/BySoTk của reader PostgreSQL tự rơi về đọc toàn
+   * bảng khi không tách được key hoặc truy vấn lỗi — vẫn đúng nghĩa, chỉ chậm trong trường hợp hiếm đó.
+   */
+  private async readDeclarationByIdentifierTargeted(identifier: string): Promise<DeclarationRecord | null> {
+    const reader = this.reader;
+    const cut = identifier.lastIndexOf('_');
+    if (cut > 0 && typeof reader.readDeclarationRowsByKeys === 'function') {
+      const rows = sanitizeAndSort(await reader.readDeclarationRowsByKeys([identifier]));
+      const exact = rows.find((row) => matchesDeclarationIdentifierExact(row, identifier));
+      if (exact) {
+        return exact;
+      }
+    }
+
+    if (typeof reader.readDeclarationRowsBySoTk !== 'function') {
+      return null;
+    }
+    const soTks = new Set([normalizeDeclarationNumber(identifier)]);
+    if (cut > 0) {
+      soTks.add(normalizeDeclarationNumber(identifier.slice(0, cut)));
+    }
+    soTks.delete('');
+    if (soTks.size === 0) {
+      return null;
+    }
+    return findByIdentifier(sanitizeAndSort(await reader.readDeclarationRowsBySoTk([...soTks])), identifier);
   }
 
   coerceDeclarationRecord(input: unknown): DeclarationRecord | null {
@@ -203,6 +262,21 @@ export function sanitizeDeclaration(input: unknown, index: number): DeclarationR
   }
 
   return declaration;
+}
+
+function sanitizeAndSort(raw: unknown[]): DeclarationRecord[] {
+  const sanitized = Array.isArray(raw)
+    ? raw.map((row, index) => sanitizeDeclaration(row, index)).filter((row): row is DeclarationRecord => Boolean(row))
+    : [];
+  return sortDeclarations(sanitized);
+}
+
+function findByIdentifier(rows: DeclarationRecord[], identifier: string): DeclarationRecord | null {
+  const exact = rows.find((row) => matchesDeclarationIdentifierExact(row, identifier));
+  if (exact) {
+    return exact;
+  }
+  return rows.find((row) => matchesDeclarationIdentifierSoTkFallback(row, identifier)) ?? null;
 }
 
 function matchesDeclarationIdentifierExact(row: DeclarationRecord, identifier: string): boolean {

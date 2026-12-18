@@ -15,7 +15,10 @@ import {
   type ReportingMonthlyAggregateCollection,
   type ReportingPreviousSummary,
 } from '@kpi/backend-shared/reporting';
+import { buildReportingDeclarationReadRange } from '../../../../packages/domain/src/reportingLegacyMath.js';
 import { ruleTimelineKey } from '../../../../packages/domain/src/ruleTimeline.js';
+import { getDataVersion } from '../../persistence/pgWriteVersion.js';
+import { ReportingReadModelCache } from './reportingReadModelCache.js';
 import { ReportingRepository, type ReportingSourceSnapshot } from './ReportingRepository.js';
 import {
   normalizeReportingScheduleEntry,
@@ -246,61 +249,51 @@ function limitViewItems(models: ReportingViewReadModels, limit: number | undefin
   };
 }
 
+export type ReportingServiceOptions = {
+  /**
+   * Cache read-model của /view và /detail theo phiên bản dữ liệu pg (perf-read-speedup design 5.2).
+   * CHỈ bật ở chế độ PostgreSQL: ở SQLite các lần ghi không đi qua pg nên bộ đếm không tăng —
+   * bật ở đó sẽ trả số liệu cũ.
+   */
+  readModelCache?: boolean;
+};
+
+type RuleResolution = {
+  version: number;
+  activeId: string;
+  ids: Set<string>;
+};
+
 export class ReportingService {
-  constructor(private readonly repository: ReportingRepository) {}
+  private readonly viewCache: ReportingReadModelCache<ReportingViewReadModels> | null;
+
+  // Cách quy ruleId yêu cầu về bộ quy tắc hiệu lực, chụp từ snapshot ở cùng phiên bản dữ liệu:
+  // cùng phiên bản thì danh sách bộ quy tắc không đổi, nên tính được khoá cache mà không đọc lại snapshot.
+  private ruleResolution: RuleResolution | null = null;
+
+  private readonly inflightViews = new Map<string, Promise<ReportingViewReadModels>>();
+
+  constructor(
+    private readonly repository: ReportingRepository,
+    options: ReportingServiceOptions = {},
+  ) {
+    this.viewCache = options.readModelCache ? new ReportingReadModelCache<ReportingViewReadModels>() : null;
+  }
 
   async getView(query: ReportingQuery = {}): Promise<ReportingViewResponse> {
     const metaPromise = this.buildViewMeta(query);
-    const snapshot = await this.repository.readReportingSnapshot();
-    const { selectedRuleSet, ruleTimeline } = pickRuleInputs(snapshot, query.ruleId);
-    const baseModels = buildReportingReadModels(snapshot.declarations, {
-      roster: snapshot.roster,
-      rules: selectedRuleSet,
-      ruleTimeline,
-      from: query.from,
-      to: query.to,
-      adjustments: snapshot.adjustments,
-      officeCatalog: snapshot.officeCatalog,
-      slipCatalog: snapshot.slipCatalog ?? undefined,
-    }) as unknown as ReportingViewReadModels;
-    const range = baseModels.summary.range;
-    const from = normalizeText(query.from) || range?.from || '';
-    const to = normalizeText(query.to) || range?.to || '';
     // cng-k62d: limit chỉ cắt danh sách SAU khi tính chuỗi ngày/giấy phép của cả kỳ từ mọi nhân viên.
-    const extended = limitViewItems(
-      attachViewExtras(baseModels as unknown as Record<string, unknown>, { from, to }) as unknown as ReportingViewReadModels,
-      query.limit,
-    );
-    // 12 tháng: màn hình chọn 6 hoặc 12 tháng tại chỗ, không gọi lại server.
-    const trend = buildReportingTrend(snapshot.declarations, {
-      roster: snapshot.roster,
-      rules: selectedRuleSet,
-      ruleTimeline,
-      adjustments: snapshot.adjustments,
-      to,
-      months: 12,
-    });
-    const previous = buildPreviousSummary(snapshot.declarations, {
-      roster: snapshot.roster,
-      rules: selectedRuleSet,
-      ruleTimeline,
-      adjustments: snapshot.adjustments,
-      from,
-      to,
-    });
-    const readModels: ReportingViewReadModels = {
-      ...extended,
-      summary: {
-        ...extended.summary,
-        trend: { ...extended.summary.trend, series: trend.series },
-        previous,
-      },
-    };
+    const readModels = limitViewItems(await this.readFullViewModels(query), query.limit);
 
     return {
       meta: await metaPromise,
       ...(query.rows === false ? (stripDetailRows(readModels as unknown as Record<string, unknown>) as unknown as ReportingViewReadModels) : readModels),
     };
+  }
+
+  /** Bộ đếm trúng/trượt của cache read-model cho test; null khi cache tắt. */
+  readModelCacheStats(): { hits: number; misses: number; size: number } | null {
+    return this.viewCache ? { ...this.viewCache.counters, size: this.viewCache.size } : null;
   }
 
   /** Dòng tờ khai của một nhân viên hoặc một tổ (route /detail); [] khi key lạ. */
@@ -309,7 +302,12 @@ export class ReportingService {
     scope: ReportingDetailScope,
     key: string,
   ): Promise<Record<string, unknown>[]> {
-    const snapshot = await this.repository.readReportingSnapshot();
+    // cng-j9pl: trang Báo cáo vừa tải /view cùng kỳ thì lấy dòng từ read model đã cache, không tính lại.
+    const cached = this.readCachedView(query, getDataVersion());
+    if (cached) {
+      return pickDetailRows(cached as unknown as Record<string, unknown>, scope, key);
+    }
+    const snapshot = await this.repository.readReportingSnapshot(this.declarationSnapshotQuery(query));
     const { selectedRuleSet, ruleTimeline } = pickRuleInputs(snapshot, query.ruleId);
     const readModels = buildReportingReadModels(snapshot.declarations, {
       roster: snapshot.roster,
@@ -374,7 +372,7 @@ export class ReportingService {
     return {
       total: items.length,
       items,
-      aggregateStatus: await this.readDefaultAggregateStatus(),
+      aggregateStatus: await this.readViewAggregateStatus({}),
     };
   }
 
@@ -502,6 +500,65 @@ export class ReportingService {
     }
 
     return normalizeStoredMonthlyAggregateSnapshot(snapshot, queryKey);
+  }
+
+  // Read model đầy đủ (chưa cắt limit, còn dòng chi tiết). Cache: phiên bản chụp TRƯỚC khi đọc snapshot,
+  // nên một lần ghi chen giữa lúc đọc làm entry này không bao giờ trúng.
+  private declarationSnapshotQuery(query: ReportingQuery): { from?: string; to?: string } {
+    const range = buildReportingDeclarationReadRange(query.from ?? '', query.to ?? '');
+    return range ?? {};
+  }
+
+  private async readFullViewModels(query: ReportingQuery): Promise<ReportingViewReadModels> {
+    if (!this.viewCache) {
+      return buildFullViewModels(await this.repository.readReportingSnapshot(this.declarationSnapshotQuery(query)), query);
+    }
+    const version = getDataVersion();
+    const cached = this.readCachedView(query, version);
+    if (cached) {
+      return cached;
+    }
+    const inflightKey = JSON.stringify([query.from ?? '', query.to ?? '', query.ruleId ?? '']);
+    const inflight = this.inflightViews.get(inflightKey);
+    if (inflight) {
+      return inflight;
+    }
+    const promise = this.materializeFullViewModels(query, version).finally(() => {
+      this.inflightViews.delete(inflightKey);
+    });
+    this.inflightViews.set(inflightKey, promise);
+    return promise;
+  }
+
+  private async materializeFullViewModels(query: ReportingQuery, version: number): Promise<ReportingViewReadModels> {
+    const snapshot = await this.repository.readReportingSnapshot(this.declarationSnapshotQuery(query));
+    const resolution = this.rememberRuleResolution(snapshot, version);
+    const models = buildFullViewModels(snapshot, query);
+    this.viewCache?.set(viewCacheKey(query, resolveRuleCacheId(resolution, query.ruleId)), version, models);
+    return models;
+  }
+
+  private readCachedView(query: ReportingQuery, version: number): ReportingViewReadModels | undefined {
+    const resolution = this.ruleResolution;
+    if (!this.viewCache || !resolution || resolution.version !== version) {
+      return undefined;
+    }
+    return this.viewCache.get(viewCacheKey(query, resolveRuleCacheId(resolution, query.ruleId)), version);
+  }
+
+  private rememberRuleResolution(
+    snapshot: Awaited<ReturnType<ReportingRepository['readReportingSnapshot']>>,
+    version: number,
+  ): RuleResolution {
+    const resolution: RuleResolution = {
+      version,
+      activeId: normalizeText(snapshot.activeRuleSet?.id),
+      ids: new Set(snapshot.ruleCollection.sets.map((entry) => normalizeText(entry.id))),
+    };
+    if (!this.ruleResolution || this.ruleResolution.version <= version) {
+      this.ruleResolution = resolution;
+    }
+    return resolution;
   }
 
   private async buildViewMeta(query: ReportingQuery): Promise<ReportingViewMeta> {
@@ -673,6 +730,67 @@ export class ReportingService {
 
     return this.repository.readRawJobRuns();
   }
+}
+
+function buildFullViewModels(
+  snapshot: Awaited<ReturnType<ReportingRepository['readReportingSnapshot']>>,
+  query: ReportingQuery,
+): ReportingViewReadModels {
+  const { selectedRuleSet, ruleTimeline } = pickRuleInputs(snapshot, query.ruleId);
+  const baseModels = buildReportingReadModels(snapshot.declarations, {
+    roster: snapshot.roster,
+    rules: selectedRuleSet,
+    ruleTimeline,
+    from: query.from,
+    to: query.to,
+    adjustments: snapshot.adjustments,
+    officeCatalog: snapshot.officeCatalog,
+    slipCatalog: snapshot.slipCatalog ?? undefined,
+  }) as unknown as ReportingViewReadModels;
+  const range = baseModels.summary.range;
+  const from = normalizeText(query.from) || range?.from || '';
+  const to = normalizeText(query.to) || range?.to || '';
+  const extended = attachViewExtras(
+    baseModels as unknown as Record<string, unknown>,
+    { from, to },
+  ) as unknown as ReportingViewReadModels;
+  // 12 tháng: màn hình chọn 6 hoặc 12 tháng tại chỗ, không gọi lại server.
+  const trend = buildReportingTrend(snapshot.declarations, {
+    roster: snapshot.roster,
+    rules: selectedRuleSet,
+    ruleTimeline,
+    adjustments: snapshot.adjustments,
+    to,
+    months: 12,
+  });
+  const previous = buildPreviousSummary(snapshot.declarations, {
+    roster: snapshot.roster,
+    rules: selectedRuleSet,
+    ruleTimeline,
+    adjustments: snapshot.adjustments,
+    from,
+    to,
+  });
+  return {
+    ...extended,
+    summary: {
+      ...extended.summary,
+      trend: { ...extended.summary.trend, series: trend.series },
+      previous,
+    },
+  };
+}
+
+// Khoá cache (design 5.2): kỳ đã chuẩn hoá + id bộ quy tắc HIỆU LỰC (rỗng/lạ quy về bộ đang áp dụng),
+// không phụ thuộc limit/rows — hai tham số đó chỉ cắt lúc trả.
+function viewCacheKey(query: ReportingQuery, ruleCacheId: string): string {
+  return JSON.stringify([normalizeText(query.from), normalizeText(query.to), ruleCacheId]);
+}
+
+// Cùng quy tắc với resolveRequestedRuleSet: id yêu cầu có trong danh sách thì dùng, không thì bộ áp dụng.
+function resolveRuleCacheId(resolution: RuleResolution, ruleId?: string): string {
+  const requestedId = normalizeText(ruleId);
+  return requestedId && resolution.ids.has(requestedId) ? requestedId : resolution.activeId;
 }
 
 function pickRuleInputs(

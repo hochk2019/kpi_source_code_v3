@@ -31,6 +31,13 @@ const { appDialogAlertMock, appDialogConfirmMock } = vi.hoisted(() => ({
   appDialogConfirmMock: vi.fn().mockResolvedValue(true),
 }));
 
+const ruleEditorApiMocks = vi.hoisted(() => ({
+  simulateRuleImpactOnServer: vi.fn(),
+  simulateRuleTimelineImpactOnServer: vi.fn(),
+}));
+
+vi.mock("@/lib/ruleEditorApi.js", () => ruleEditorApiMocks);
+
 vi.mock("@/hooks/useAppDialog.tsx", () => ({
   useAppDialog: () => ({
     alert: appDialogAlertMock,
@@ -60,10 +67,9 @@ function createHistoryEntry() {
 function UseRulesEditorWorkflowHarness({
   canEdit = true,
   currentUser = { username: "admin" },
-  data = [],
   restoreEntry = null,
 }) {
-  const state = useRulesEditorWorkflow({ canEdit, currentUser, data });
+  const state = useRulesEditorWorkflow({ canEdit, currentUser });
 
   return (
     <>
@@ -119,6 +125,18 @@ function UseRulesEditorWorkflowHarness({
 
 describe("useRulesEditorWorkflow", () => {
   beforeEach(() => {
+    ruleEditorApiMocks.simulateRuleImpactOnServer.mockReset();
+    ruleEditorApiMocks.simulateRuleTimelineImpactOnServer.mockReset();
+    ruleEditorApiMocks.simulateRuleImpactOnServer.mockResolvedValue({
+      preview: { version: 1, total: 1.5, average: 1.5, count: 1, name: "Bộ quy tắc" },
+      baseline: { version: 1, total: 1.5, average: 1.5, count: 1, name: "Bộ quy tắc" },
+      difference: 0,
+    });
+    ruleEditorApiMocks.simulateRuleTimelineImpactOnServer.mockResolvedValue({
+      impact: { totalBefore: 1, totalAfter: 1, byStaff: [], byTeam: [] },
+      warnings: [],
+    });
+
     window.localStorage.clear();
     clearStorageCache();
 
@@ -146,21 +164,14 @@ describe("useRulesEditorWorkflow", () => {
   it("mo phong KPI tu preview va saved snapshot", async () => {
     render(
       <AppDialogProvider>
-        <UseRulesEditorWorkflowHarness
-          data={[
-            {
-              loai_hinh: "A11",
-              num_items: 3,
-              licenseCodes: [],
-            },
-          ]}
-        />
+        <UseRulesEditorWorkflowHarness />
       </AppDialogProvider>
     );
 
     fireEvent.click(screen.getByRole("button", { name: "run-simulation" }));
 
     await waitFor(() => {
+      expect(ruleEditorApiMocks.simulateRuleImpactOnServer).toHaveBeenCalledTimes(1);
       expect(screen.getByTestId("sim-result").textContent).toContain('"count":1');
     });
     expect(screen.getByTestId("sim-result").textContent).toContain('"preview"');
@@ -174,10 +185,7 @@ describe("useRulesEditorWorkflow", () => {
 
     render(
       <AppDialogProvider>
-        <UseRulesEditorWorkflowHarness
-          data={[{ loai_hinh: "A11", num_items: 2, licenseCodes: [] }]}
-          restoreEntry={historyEntry}
-        />
+        <UseRulesEditorWorkflowHarness restoreEntry={historyEntry} />
       </AppDialogProvider>
     );
 
@@ -225,6 +233,12 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
   const fileEvent = (content) => ({ target: { files: [new File([content], "rules.json", { type: "application/json" })], value: "rules.json" } });
 
   beforeEach(() => {
+    ruleEditorApiMocks.simulateRuleTimelineImpactOnServer.mockReset();
+    ruleEditorApiMocks.simulateRuleTimelineImpactOnServer.mockResolvedValue({
+      impact: { totalBefore: 0, totalAfter: 0, byStaff: [], byTeam: [] },
+      warnings: [],
+    });
+
     window.localStorage.clear();
     clearStorageCache();
     updateCachedItem(RULES_KEY, seedCollection());
@@ -444,7 +458,7 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
 
     render(
       <AppDialogProvider>
-        <UseRulesEditorWorkflowHarness data={[]} />
+        <UseRulesEditorWorkflowHarness />
       </AppDialogProvider>
     );
 
@@ -464,6 +478,17 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
   const RECONCILED = { changed: 4, stamped: 6, alreadyCurrent: 20, failed: null };
 
   beforeEach(() => {
+    ruleEditorApiMocks.simulateRuleTimelineImpactOnServer.mockReset();
+    ruleEditorApiMocks.simulateRuleTimelineImpactOnServer.mockResolvedValue({
+      impact: {
+        totalBefore: 1,
+        totalAfter: 1,
+        byStaff: [{ name: "An", team: "T1", count: 1, before: 1, after: 1, diff: 0 }],
+        byTeam: [{ team: "T1", count: 1, before: 1, after: 1, diff: 0 }],
+      },
+      warnings: [],
+    });
+
     window.localStorage.clear();
     clearStorageCache();
     updateCachedItem(RULES_KEY, seedCollection());
@@ -486,8 +511,8 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
     clearStorageCache();
   });
 
-  async function renderWorkflow(data = []) {
-    const view = renderHook(() => useRulesEditorWorkflow({ canEdit: true, currentUser: { username: "admin" }, data }));
+  async function renderWorkflow() {
+    const view = renderHook(() => useRulesEditorWorkflow({ canEdit: true, currentUser: { username: "admin" } }));
     await act(async () => {});
     await act(async () => { view.result.current.enterEditMode(); });
     return view;
@@ -519,7 +544,7 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
   it("Lưu bộ đang áp dụng: mở hộp thoại tác động, xem trước đối chiếu với bản nháp, chưa gọi saveRules", async () => {
     const saveRules = mockSave(RECONCILED);
     const preview = vi.spyOn(rulesModule, "previewRuleReconcile").mockResolvedValue({ summary: RECONCILED, sample: [], willChange: 4 });
-    const { result } = await renderWorkflow([{ loai_hinh: "A11", num_items: 2, nhan_vien: "An", team: "T1" }]);
+    const { result } = await renderWorkflow();
     act(() => result.current.updateRule((prev) => ({ ...prev, applyFrom: "2026-11-01" })));
 
     await act(async () => { await result.current.requestSave(); });
@@ -528,7 +553,10 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
     expect(preview).toHaveBeenCalledTimes(1);
     expect(preview).toHaveBeenCalledWith(expect.objectContaining({ id: "rule-v2", applyFrom: "2026-11-01" }));
     expect(result.current.impactDialog.preview).toEqual({ status: "ready", data: { summary: RECONCILED, sample: [], willChange: 4 }, error: "" });
-    expect(result.current.impactDialog.impact.byStaff[0]).toMatchObject({ name: "An", team: "T1", count: 1 });
+    await waitFor(() => {
+      expect(ruleEditorApiMocks.simulateRuleTimelineImpactOnServer).toHaveBeenCalled();
+      expect(result.current.impactDialog.impact.byStaff[0]).toMatchObject({ name: "An", team: "T1", count: 1 });
+    });
     expect(saveRules).not.toHaveBeenCalled();
 
     await act(async () => { await result.current.handleSave(); });
@@ -619,7 +647,7 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
   it("E1: mac dinh che do xem — canEdit=true nhung isReadOnly=true", () => {
     render(
       <AppDialogProvider>
-        <UseRulesEditorWorkflowHarness data={[]} />
+        <UseRulesEditorWorkflowHarness />
       </AppDialogProvider>
     );
     expect(screen.getByTestId("editmode-state").textContent).toContain('"isReadOnly":true');
@@ -629,7 +657,7 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
   it("E1: enterEditMode mo khoa form — isReadOnly chuyen false", () => {
     render(
       <AppDialogProvider>
-        <UseRulesEditorWorkflowHarness data={[]} />
+        <UseRulesEditorWorkflowHarness />
       </AppDialogProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: "enter-edit" }));
@@ -640,7 +668,7 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
   it("E1: khach khong quyen (canEdit=false) bam enterEditMode van khong mo duoc", () => {
     render(
       <AppDialogProvider>
-        <UseRulesEditorWorkflowHarness data={[]} canEdit={false} />
+        <UseRulesEditorWorkflowHarness canEdit={false} />
       </AppDialogProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: "enter-edit" }));
@@ -651,7 +679,7 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
     vi.spyOn(rulesModule, "saveRules").mockResolvedValue({ licenseReconcile: null });
     render(
       <AppDialogProvider>
-        <UseRulesEditorWorkflowHarness data={[]} />
+        <UseRulesEditorWorkflowHarness />
       </AppDialogProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: "enter-edit" }));
@@ -667,7 +695,7 @@ describe("useRulesEditorWorkflow luồng lưu D4 (design 7.4)", () => {
   it("E1: exitEditMode khi khong co thay doi thi ve che do xem ngay, khong hoi", async () => {
     render(
       <AppDialogProvider>
-        <UseRulesEditorWorkflowHarness data={[]} />
+        <UseRulesEditorWorkflowHarness />
       </AppDialogProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: "enter-edit" }));

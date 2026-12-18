@@ -62,10 +62,16 @@ export class ReportingRepository {
     this.slipCatalogReader = readers.slipCatalogReader;
   }
 
-  async readReportingSnapshot(): Promise<ReportingSourceSnapshot> {
+  async readReportingSnapshot(options: { from?: string; to?: string } = {}): Promise<ReportingSourceSnapshot> {
+    const from = options.from?.trim() ?? '';
+    const to = options.to?.trim() ?? '';
+    const declarationsPromise =
+      from && to
+        ? this.declarationsRepository.listDeclarationsInDateRange(from, to)
+        : this.declarationsRepository.listDeclarations();
     const [ruleCollection, declarations, adjustments, roster, officeCatalogRows] = await Promise.all([
       this.rulesRepository.getRuleCollection(),
-      this.declarationsRepository.listDeclarations(),
+      declarationsPromise,
       this.adjustmentsReader.readAdjustmentRows(),
       this.teamsRepository.listRoster(),
       this.declarationsReader.readHqOfficeCatalog?.() ?? Promise.resolve([]),

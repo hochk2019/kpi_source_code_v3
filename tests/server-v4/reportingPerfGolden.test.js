@@ -1,0 +1,245 @@
+import { createHash } from 'node:crypto';
+import { appendFileSync } from 'node:fs';
+
+import { describe, expect, it } from 'vitest';
+
+import { buildReportData } from '../../packages/domain/src/reportingLegacyMath.js';
+import { DEFAULT_RULES } from '../../packages/domain/src/reportingKpiComputation.js';
+import { ReportingService } from '../../server-v4/src/modules/reporting/reportingService.ts';
+
+// perf-read-speedup B2 (R6 mức unit): golden master chụp trên code CHƯA lọc trước trong buildReportData.
+// Hash phải giữ nguyên sau tối ưu; lệch = sai công thức kỳ trước hoặc sai lọc — sửa code, KHÔNG sửa hash.
+
+const STAFF = ['Trần Văn Minh', 'Nguyễn Thị Hương', 'Lan', 'Phạm Văn Sơn', 'Người Lạ', ''];
+const TYPES = ['B11', 'A11', 'E31', 'G12', 'A12', 'E21', 'B13', 'H11'];
+const LICENSES = [[], ['GP01'], ['GP01', 'GP02'], ['GP03'], []];
+
+function pad(value) {
+  return String(value).padStart(2, '0');
+}
+
+function isoOf(time) {
+  const date = new Date(time);
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
+// Tờ khai rải 2025-10-01 → 2026-12-31, hai tờ mỗi hai ngày; thêm tờ ở mép kỳ, tờ xoá mềm,
+// tờ không ngày, ngày dạng dd/mm/yyyy và dạng có giờ.
+function buildRows() {
+  const rows = [];
+  const startMs = Date.UTC(2025, 9, 1);
+  const endMs = Date.UTC(2026, 11, 31);
+  let index = 0;
+  for (let time = startMs; time <= endMs; time += 2 * 86400000) {
+    for (let slot = 0; slot < 2; slot += 1) {
+      index += 1;
+      const iso = isoOf(time);
+      const row = {
+        so_tk: String((index % 5 === 0 ? 30500000000 : 10500000000) + index),
+        date: iso,
+        nhan_vien: STAFF[index % STAFF.length],
+        loai_hinh: TYPES[index % TYPES.length],
+        mst: `01000000${pad(index % 7)}`,
+        cong_ty: `CÔNG TY ${index % 7}`,
+        num_items: (index % 9) + 1,
+        licenses: LICENSES[index % LICENSES.length].length,
+        licenseCodes: LICENSES[index % LICENSES.length],
+        ma_hq: ['18A3', '01PR', '', '03DA'][index % 4],
+        team: index % 11 === 0 ? 'Tổ Cũ' : '',
+      };
+      if (index % 13 === 0) {
+        row['Số dòng C/O'] = String((index % 4) + 1);
+        row.has_co = true;
+      }
+      if (index % 17 === 0) {
+        row.co_line_count = 2;
+      }
+      if (index % 19 === 0) {
+        row.date = `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+      }
+      if (index % 23 === 0) {
+        row.date = `${iso}T23:30:00`;
+      }
+      if (index % 29 === 0) {
+        row.deleted_at = '2026-12-01T00:00:00Z';
+      }
+      rows.push(row);
+    }
+  }
+  const edges = ['2026-09-13', '2026-09-14', '2026-10-14', '2026-10-15', '2026-10-31', '2026-11-01',
+    '2026-11-14', '2026-11-15', '2026-11-30', '2026-12-01', '2025-11-30', '2025-11-01'];
+  edges.forEach((date, offset) => {
+    rows.push({
+      so_tk: String(10900000000 + offset),
+      date,
+      nhan_vien: STAFF[offset % 4],
+      loai_hinh: TYPES[offset % TYPES.length],
+      mst: '0100000099',
+      cong_ty: 'CÔNG TY MÉP',
+      num_items: 3,
+      licenses: 1,
+      licenseCodes: ['GP01'],
+      ma_hq: '18A3',
+    });
+  });
+  rows.push({ so_tk: '10999999999', date: '', nhan_vien: 'Lan', loai_hinh: 'B11', num_items: 2 });
+  rows.push({ so_tk: '10999999998', nhan_vien: 'Lan', loai_hinh: 'B11', num_items: 2 });
+  return rows;
+}
+
+const ROSTER = {
+  version: 1,
+  teams: [
+    { id: 'team-ban-quan-ly', name: 'Ban quản lý', kind: 'management', members: [{ id: 'son', name: 'Phạm Văn Sơn' }] },
+    { id: 't1', name: 'Tổ 1', members: [{ id: 'minh', name: 'Trần Văn Minh' }] },
+    {
+      id: 't2',
+      name: 'Tổ 2',
+      members: [
+        { id: 'huong', name: 'Nguyễn Thị Hương', aliases: ['Huong NT'] },
+        { id: 'lan', name: 'Lan' },
+      ],
+    },
+  ],
+};
+
+const ADJUSTMENTS = [
+  { id: 'a1', month: '2026-11', staffName: 'Lan', category: 'support', totalPoints: 2, quantity: 1, status: 'approved' },
+  { id: 'a2', month: '2026-10', staffName: 'Trần Văn Minh', category: 'error', totalPoints: -1.5, quantity: 1, status: 'approved' },
+  { id: 'a3', month: '2026-11', staffName: 'Nguyễn Thị Hương', category: 'support', totalPoints: 3, quantity: 2, status: 'pending' },
+  { id: 'a4', month: '2026-09', staffName: 'Lan', category: 'support', totalPoints: 1, quantity: 1, status: 'rejected' },
+  { id: 'a5', month: '2025-11', staffName: 'Phạm Văn Sơn', category: 'support', totalPoints: 4, quantity: 1, status: 'approved' },
+];
+
+const RULE_SET = {
+  ...DEFAULT_RULES,
+  id: 'default',
+  name: 'Default KPI',
+  updatedAt: '2026-03-01T00:00:00.000Z',
+  license: { ...(DEFAULT_RULES.license || {}), defaultPoints: 0.5 },
+};
+
+function stableStringify(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => stableStringify(entry)).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value).filter((key) => value[key] !== undefined).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+// GOLDEN_PRINT=1: ghi hash + số liệu chính ra .tmp để kiểm bằng mắt khi chụp golden.
+function print(...parts) {
+  if (process.env.GOLDEN_PRINT) {
+    appendFileSync('.tmp/golden-print.tmp.txt', `${parts.map((part) => (typeof part === 'string' ? part : JSON.stringify(part))).join(' ')}\n`);
+  }
+}
+
+function hashOf(value) {
+  return createHash('sha256').update(stableStringify(value)).digest('hex');
+}
+
+function report(range) {
+  return buildReportData(buildRows(), { roster: ROSTER, rules: RULE_SET, adjustments: ADJUSTMENTS, ...range });
+}
+
+function createService() {
+  const snapshot = {
+    declarations: buildRows(),
+    roster: ROSTER,
+    ruleCollection: { activeId: RULE_SET.id, sets: [RULE_SET] },
+    activeRuleSet: RULE_SET,
+    adjustments: ADJUSTMENTS,
+    ruleTimeline: [],
+    officeCatalog: { '18A3': 'HQ Bắc Ninh' },
+    slipCatalog: null,
+  };
+  return new ReportingService({
+    readReportingSnapshot: async () => snapshot,
+    readRawMonthlyAggregateSnapshot: async () => null,
+    readRawDefaultMonthlyAggregateSnapshot: async () => null,
+  });
+}
+
+async function view(query) {
+  const { meta: _meta, ...payload } = await createService().getView(query);
+  return payload;
+}
+
+// Chụp 2026-12-18 trên HEAD (co.js + reportingLegacyMath.js chưa sửa), múi giờ máy UTC+7.
+// Cập nhật 2026-12-19 cho fix ô nhiễm GROUP_REGISTRY (kpiAdjustments.js): vỏ zero của nhóm động
+// ('error' trong fixture) không còn xuất hiện trên nhân viên/kỳ không có phiếu loại đó.
+// Đã xác minh bằng diff cấu trúc trước/sau: 88 vỏ zero bị gỡ, mọi số liệu khác nguyên vẹn
+// (.tmp/verify-adjust-diff.tmp.mjs, VERDICT PASS). Hash mới chụp lại trên output đã sạch vỏ.
+const GOLDEN = {
+  reportMonth: 'bbd0e257810394f2df04043f47df1a19660dc893565a2f91fa743747b05f7da7',
+  reportQuarter: 'd367033c4288ac06bf32a22cb1008b71677f8221cde78e10b71206cb4b7f8446',
+  reportShifted: '5598636cc79ad0daff4cf469192d7a46083a11be72c23f920f3adf6956bc0b6c',
+  reportFromOnly: 'aa09c9524ab0d09c9dd634bcf2a7ef24178a264d30eb565e9def8e8cb035a5fc',
+  reportAll: '346f28712f5b3504c7584fb44edfb0caa5064cfe3a401b2a0c187dc31004405f',
+  viewMonthRows: '4fd423039cb2298851f435b751097ca8c2fc079ec01548607d2eca510f51170a',
+  viewMonthNoRows: '7d783613a5f9ff7e51d23761b4a15d70e0d4a094b0f8627d084b1ce0bcb9a8e5',
+  view12Months: 'fd36bd70f55aca8025a544fe57fc454694f382da486437e0f08af97fb19eadf7',
+  detailStaff: 'a5161889411cd29a519e93ecdb2e437008eb94e130be253f93d2491de6332b1b',
+};
+
+describe('golden master báo cáo (perf-read-speedup B2, R6)', () => {
+  it('buildReportData kỳ 1 tháng 11/2026', () => {
+    const data = report({ from: '2026-11-01', to: '2026-11-30' });
+    print('reportMonth', hashOf(data), JSON.stringify(data.trend?.comparison), data.summary);
+    expect(data.summary.decls).toBeGreaterThan(0);
+    expect(data.trend.comparison.previous.decls).toBeGreaterThan(0);
+    expect(hashOf(data)).toBe(GOLDEN.reportMonth);
+  });
+
+  it('buildReportData kỳ 3 tháng 09-11/2026', () => {
+    const data = report({ from: '2026-09-01', to: '2026-11-30' });
+    print('reportQuarter', hashOf(data), JSON.stringify(data.trend?.comparison));
+    expect(hashOf(data)).toBe(GOLDEN.reportQuarter);
+  });
+
+  it('buildReportData kỳ lệch tháng 15/10 → 14/11/2026 (kỳ trước 14/09 → 14/10)', () => {
+    const data = report({ from: '2026-10-15', to: '2026-11-14' });
+    print('reportShifted', hashOf(data), JSON.stringify(data.trend?.comparison));
+    expect(hashOf(data)).toBe(GOLDEN.reportShifted);
+  });
+
+  it('buildReportData chỉ có ngày bắt đầu: không lọc trước', () => {
+    const data = report({ from: '2026-11-01' });
+    print('reportFromOnly', hashOf(data), data.summary);
+    expect(hashOf(data)).toBe(GOLDEN.reportFromOnly);
+  });
+
+  it('buildReportData không có kỳ', () => {
+    const data = report({});
+    print('reportAll', hashOf(data), data.summary);
+    expect(hashOf(data)).toBe(GOLDEN.reportAll);
+  });
+
+  it('ReportingService.getView tháng 11/2026 có dòng chi tiết', async () => {
+    const payload = await view({ from: '2026-11-01', to: '2026-11-30' });
+    print('viewMonthRows', hashOf(payload), payload.summary.summary, payload.summary.previous?.summary);
+    expect(hashOf(payload)).toBe(GOLDEN.viewMonthRows);
+  });
+
+  it('ReportingService.getView tháng 11/2026 rows=false', async () => {
+    const payload = await view({ from: '2026-11-01', to: '2026-11-30', rows: false });
+    print('viewMonthNoRows', hashOf(payload));
+    expect(hashOf(payload)).toBe(GOLDEN.viewMonthNoRows);
+  });
+
+  it('ReportingService.getView 12 tháng 12/2025 → 11/2026', async () => {
+    const payload = await view({ from: '2025-12-01', to: '2026-11-30', rows: false });
+    print('view12Months', hashOf(payload), payload.summary.summary);
+    expect(hashOf(payload)).toBe(GOLDEN.view12Months);
+  });
+
+  it('ReportingService.getDetail dòng của một nhân viên tháng 11/2026', async () => {
+    const rows = await createService().getDetail({ from: '2026-11-01', to: '2026-11-30' }, 'staff', 'lan');
+    print('detailStaff', hashOf(rows), rows.length);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(hashOf(rows)).toBe(GOLDEN.detailStaff);
+  });
+});

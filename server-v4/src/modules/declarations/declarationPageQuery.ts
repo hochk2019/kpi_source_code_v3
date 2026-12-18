@@ -50,6 +50,7 @@ export type ParsedPageQuery = {
   page: number;
   pageSize: number;
   keysOnly: boolean;
+  stripOnly: boolean;
   periodIgnored: boolean;
   period: { from: string; to: string } | null;
 };
@@ -166,6 +167,8 @@ export function parsePageQuery(raw: Record<string, unknown>, today: string): Par
     page: Number.isFinite(pageRaw) && pageRaw >= 1 ? pageRaw : 1,
     pageSize: PAGE_SIZES.has(pageSizeRaw) ? pageSizeRaw : 50,
     keysOnly: asText(raw.keysOnly) === '1',
+    // stripOnly (perf-read-speedup C2): chi can dai so strip cua ky — bo qua doc ids/rows.
+    stripOnly: asText(raw.stripOnly) === '1',
     periodIgnored,
     period,
   };

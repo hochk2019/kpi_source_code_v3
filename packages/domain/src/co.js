@@ -148,7 +148,14 @@ function isPreferentialCode(code) {
 
 
 
-function normalizeKey(value) {
+// Tên cột chỉ có vài chục biến thể nhưng bị chuẩn hoá cho mọi dòng tờ khai: ghi nhớ theo chuỗi đầu vào.
+const NORMALIZE_KEY_MEMO_LIMIT = 2000;
+
+const normalizeKeyMemo = new Map();
+
+
+
+function computeNormalizedKey(value) {
 
   return normalizeString(value)
 
@@ -159,6 +166,26 @@ function normalizeKey(value) {
     .replace(/[^A-Za-z0-9]/g, "")
 
     .toLowerCase();
+
+}
+
+
+
+function normalizeKey(value) {
+
+  if (typeof value !== "string") return computeNormalizedKey(value);
+
+  const cached = normalizeKeyMemo.get(value);
+
+  if (cached !== undefined) return cached;
+
+  const normalized = computeNormalizedKey(value);
+
+  if (normalizeKeyMemo.size >= NORMALIZE_KEY_MEMO_LIMIT) normalizeKeyMemo.clear();
+
+  normalizeKeyMemo.set(value, normalized);
+
+  return normalized;
 
 }
 

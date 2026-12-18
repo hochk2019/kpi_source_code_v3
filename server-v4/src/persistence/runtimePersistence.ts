@@ -1,7 +1,6 @@
-import { Pool } from 'pg';
-
 import type { ServerV4Config, ServerV4PersistenceMode } from '../config/server-v4-config.js';
 import type { BusinessSnapshotSourceKind } from './businessSnapshotReader.js';
+import { createPgPool } from './createPgPool.js';
 import {
   createAdjustmentAsyncReader,
   type AdjustmentAsyncReader,
@@ -59,6 +58,7 @@ import { PostgresMstPeriodsReader } from '../modules/mst-assignments/postgresMst
 import { PostgresMstReapplyStore } from '../modules/mst-assignments/postgresMstReapplyStore.js';
 import type { LicenseReconcileStore } from '../modules/declarations/licenseReconcileService.js';
 import { PostgresLicenseReconcileStore } from '../modules/declarations/postgresLicenseReconcileStore.js';
+import { PostgresRuleEditorCatalog, type RuleEditorCatalogSource } from '../modules/kpi-rules/postgresRuleEditorCatalog.js';
 import { PostgresTypeCodeCounts } from '../modules/kpi-rules/postgresTypeCodeCounts.js';
 import type { TypeCodeCountsSource } from '../modules/kpi-rules/unknownTypeCodesService.js';
 import {
@@ -107,6 +107,7 @@ export interface RuntimePersistence {
   licenseReconcileStore?: LicenseReconcileStore;
   /** Đếm tờ khai theo loại hình và ngày (spec unknown-type-codes) — chỉ có ở chế độ PostgreSQL. */
   typeCodeCountsSource?: TypeCodeCountsSource;
+  ruleEditorCatalogSource?: RuleEditorCatalogSource;
   teamsReader: TeamRosterAsyncReader;
   teamsStore: TeamsStore;
   uiPreferencesStore: UiPreferencesStore;
@@ -134,7 +135,7 @@ export function createRuntimePersistence(
     const reader = new NoopBusinessSnapshotReader({
       sourceKind: 'relational-store',
     });
-    const pool = new Pool({ connectionString: config.postgresUrl });
+    const pool = createPgPool({ connectionString: config.postgresUrl });
     const authStore = new PostgresAuthStore(pool);
     const adjustmentsStore = new PostgresKpiAdjustmentsStore(pool);
     const declarationsStore = new PostgresDeclarationsStore(pool);
@@ -208,6 +209,7 @@ export function createRuntimePersistence(
       mstReapplyStore: new PostgresMstReapplyStore(pool),
       licenseReconcileStore: new PostgresLicenseReconcileStore(pool),
       typeCodeCountsSource: new PostgresTypeCodeCounts(pool),
+      ruleEditorCatalogSource: new PostgresRuleEditorCatalog(pool),
       teamsReader: postgresTeamsReader,
       teamsStore,
       uiPreferencesStore: new PostgresUiPreferencesStore(pool),
