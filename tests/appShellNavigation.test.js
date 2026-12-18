@@ -634,4 +634,16 @@ describe('D6 — alias tab cũ về Quản trị (design 2.2)', () => {
     expect(guestRail).toHaveLength(6);
     expect(guestRail).not.toContain('Quản trị');
   });
+
+  it('cột trái chia nhóm Báo cáo, Vận hành và Hệ thống', async () => {
+    const { buildAppRailSections } = await import('@/lib/appShellNavigation');
+    const sections = buildAppRailSections(getVisibleAppTabs(holder));
+    expect(sections.map((section) => [section.label, section.tabs.map((tab) => tab.railLabel)])).toEqual([
+      ['Báo cáo', ['Báo cáo KPI']],
+      ['Vận hành', ['Tờ khai', 'Gán MST và Đại lý', 'Tổ đội', 'Quy tắc KPI', 'Điểm cộng trừ']],
+      ['Hệ thống', ['Quản trị']],
+    ]);
+    const guestSections = buildAppRailSections(getVisibleAppTabs(guest));
+    expect(guestSections.map((section) => section.label)).toEqual(['Báo cáo', 'Vận hành']);
+  });
 });

@@ -173,30 +173,45 @@ const APP_SECTION_DEFINITION_MAP = new Map(
   APP_NAVIGATION_SECTION_DEFINITIONS.map((section) => [section.id, section]),
 );
 
-// ui-refresh-2026 1.2b: thu tu rail theo design.md section 2 (dashboard tam giu dau nhom 1 cho toi khi gop vao Bao cao KPI o pha 2).
-// admin-area-upgrade D6 (design 2.1): nhom 3 chi con Quan tri — bon tab cu bo cung trang cu.
-export const APP_RAIL_GROUPS = Object.freeze([
-  Object.freeze(['reports', 'import', 'mst-hq']),
-  Object.freeze(['teams', 'rules', 'adjustments']),
-  Object.freeze(['admin']),
+// Cot navy kieu 1: Bao cao dung mot nhom; to khai va gan MST nam cung to doi, quy tac, diem trong nhom Van hanh.
+// admin-area-upgrade D6: nhom cuoi chi con Quan tri.
+export const APP_RAIL_SECTIONS = Object.freeze([
+  Object.freeze({ label: 'Báo cáo', tabIds: Object.freeze(['reports']), dock: false }),
+  Object.freeze({
+    label: 'Vận hành',
+    tabIds: Object.freeze(['import', 'mst-hq', 'teams', 'rules', 'adjustments']),
+    dock: false,
+  }),
+  Object.freeze({ label: 'Hệ thống', tabIds: Object.freeze(['admin']), dock: true }),
 ]);
 
-export function buildAppRailGroups(tabs: TabDefinition[]): TabDefinition[][] {
+export interface AppRailSection {
+  label: string;
+  dock: boolean;
+  tabs: TabDefinition[];
+}
+
+export function buildAppRailSections(tabs: TabDefinition[]): AppRailSection[] {
   const byId = new Map(tabs.map((tab) => [tab.id, tab]));
-  const used = new Set();
-  const groups = APP_RAIL_GROUPS.map((group) =>
-    group
+  const used = new Set<string>();
+  const sections = APP_RAIL_SECTIONS.map((section) => {
+    const sectionTabs = section.tabIds
       .filter((id) => byId.has(id))
       .map((id) => {
         used.add(id);
         return byId.get(id) as TabDefinition;
-      }),
-  ).filter((group) => group.length > 0);
+      });
+    return { label: section.label, dock: section.dock, tabs: sectionTabs };
+  }).filter((section) => section.tabs.length > 0);
   const rest = tabs.filter((tab) => !used.has(tab.id));
   if (rest.length > 0) {
-    groups.push(rest);
+    sections.push({ label: '', dock: false, tabs: rest });
   }
-  return groups;
+  return sections;
+}
+
+export function buildAppRailGroups(tabs: TabDefinition[]): TabDefinition[][] {
+  return buildAppRailSections(tabs).map((section) => section.tabs);
 }
 export function getAppShellAccess(currentUser: AuthAccountView | null | undefined): AppShellAccess {
   const permissions = currentUser?.permissions || ({} as AccountPermissions);

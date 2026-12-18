@@ -11,7 +11,7 @@ import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/comp
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Menu } from 'lucide-react';
 import { t } from '@/lib/i18n.js';
-import { buildAppRailGroups } from '@/lib/appShellNavigation.ts';
+import { buildAppRailSections } from '@/lib/appShellNavigation.ts';
 import type { NavSection, TabDefinition } from '@/lib/appShellNavigation.ts';
 import type { AuthAccountView } from '@/types/index.js';
 
@@ -88,7 +88,10 @@ export default function AppShellFrame({
 }: AppShellFrameProps) {
   const currentTabLabel = currentTab?.label || t('shell.defaultTabLabel');
   const isCompactLayout = useCompactShellLayout();
-  const railGroups = React.useMemo(() => buildAppRailGroups(sections.flatMap((section) => section.tabs)), [sections]);
+  const railSections = React.useMemo(
+    () => buildAppRailSections(sections.flatMap((section) => section.tabs)),
+    [sections],
+  );
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [contentKey, setContentKey] = React.useState(0);
   const menuButtonRef = React.useRef(null);
@@ -110,6 +113,7 @@ export default function AppShellFrame({
       onValueChange={onValueChange}
       // cng-nmdd: Tab bàn phím chỉ di chuyển focus qua rail; Enter/Space/click mới chuyển trang.
       activationMode="manual"
+      orientation="vertical"
       className="ds-app-shell"
       data-shell-layout={isCompactLayout ? 'compact' : 'full'}
     >
@@ -120,17 +124,27 @@ export default function AppShellFrame({
         {!isCompactLayout ? (
           <aside className="ds-app-shell__sidebar" aria-label={t('shell.nav.ariaLabel')}>
             <nav className="ds-app-shell__rail">
-              <div className="ds-app-shell__brand-mark" role="img" aria-label="KPI Command">GL</div>
-              {railGroups.map((group, groupIndex) => {
-                const isBottomGroup = groupIndex >= 2;
+              <div className="ds-app-shell__logo-block">
+                <img
+                  className="ds-app-shell__brand-logo"
+                  src="/brand/golden-logistics-logo.png"
+                  alt="Golden Logistics"
+                  width="128"
+                  height="128"
+                />
+                <hr className="ds-app-shell__logo-rule" />
+              </div>
+              {railSections.map((group) => {
                 return (
-                  <React.Fragment key={groupIndex}>
-                    {groupIndex > 0 ? <hr className="ds-app-shell__rail-separator" aria-hidden="true" /> : null}
-                    <TabsList
-                      unstyled
-                      className={isBottomGroup ? 'ds-app-shell__rail-list ds-app-shell__rail-list--bottom' : 'ds-app-shell__rail-list'}
-                    >
-                      {group.map((tab) => {
+                  <div
+                    key={group.label || group.tabs.map((tab) => tab.id).join('-')}
+                    className={group.dock ? 'ds-app-shell__rail-dock' : 'ds-app-shell__rail-group'}
+                  >
+                    {group.label ? (
+                      <div className="ds-app-shell__rail-group-label">{group.label}</div>
+                    ) : null}
+                    <TabsList unstyled className="ds-app-shell__rail-list">
+                      {group.tabs.map((tab) => {
                         const Icon = tab.icon;
                         return (
                           <Tooltip key={tab.id} delayDuration={300}>
@@ -161,7 +175,7 @@ export default function AppShellFrame({
                         );
                       })}
                     </TabsList>
-                  </React.Fragment>
+                  </div>
                 );
               })}
             </nav>
@@ -228,15 +242,25 @@ export default function AppShellFrame({
         <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
           <DialogContent className="ds-app-shell__drawer" aria-label={t('shell.nav.ariaLabel')}>
             <DialogTitle className="ds-app-shell__drawer-title">
-              <span className="ds-app-shell__brand-mark ds-app-shell__brand-mark--drawer" role="img" aria-label="KPI Command">GL</span>
-              {t('shell.nav.ariaLabel')}
+              <img
+                className="ds-app-shell__brand-logo ds-app-shell__brand-logo--drawer"
+                src="/brand/golden-logistics-logo.png"
+                alt="Golden Logistics"
+                width="72"
+                height="72"
+              />
             </DialogTitle>
             <nav className="ds-app-shell__drawer-nav" aria-label={t('shell.nav.ariaLabel')}>
-              {railGroups.filter((group) => group.length > 0).map((group, groupIndex) => (
-                <React.Fragment key={groupIndex}>
-                  {groupIndex > 0 ? <hr className="ds-app-shell__rail-separator" aria-hidden="true" /> : null}
+              {railSections.map((group) => (
+                <div
+                  key={group.label || group.tabs.map((tab) => tab.id).join('-')}
+                  className={group.dock ? 'ds-app-shell__rail-dock' : 'ds-app-shell__rail-group'}
+                >
+                  {group.label ? (
+                    <div className="ds-app-shell__rail-group-label">{group.label}</div>
+                  ) : null}
                   <TabsList unstyled className="ds-app-shell__drawer-list">
-                    {group.map((tab) => {
+                    {group.tabs.map((tab) => {
                       const Icon = tab.icon;
                       return (
                         <TabsTrigger
@@ -252,7 +276,7 @@ export default function AppShellFrame({
                       );
                     })}
                   </TabsList>
-                </React.Fragment>
+                </div>
               ))}
             </nav>
           </DialogContent>

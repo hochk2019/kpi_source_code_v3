@@ -498,7 +498,7 @@ export default function App() {
         hideTrigger
       />
 
-      <main id="app-main-content" tabIndex={-1} className="py-6">
+      <main id="app-main-content" tabIndex={-1}>
 
         <Suspense fallback={<div className="text-sm text-[color:var(--ds-text-muted)]">{t('app.loadingDashboard')}</div>}>
 

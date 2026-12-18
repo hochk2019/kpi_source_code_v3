@@ -114,7 +114,7 @@ describe('AppShellFrame', () => {
     expect(h1s).toHaveLength(1);
     expect(h1s[0]).toHaveTextContent('Bao cao KPI');
     expect(h1s[0].textContent).toBe('Bao cao KPI');
-    expect(document.querySelector('.ds-app-shell__brand-mark')).not.toBeNull();
+    expect(screen.getByRole('img', { name: 'Golden Logistics' })).toBeInTheDocument();
     expect(screen.queryByText('Report Center')).toBeNull();
     expect(screen.getByText('Ky 11/2026')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Lich su xuat du lieu' })).toBeInTheDocument();
@@ -166,9 +166,9 @@ describe('AppShellFrame', () => {
     );
 
     const [adjustmentsTab] = screen.getAllByRole('tab', { name: /Diem KPI \+\/- Them/i });
-    for (let i = 0; i < 8 && document.activeElement !== adjustmentsTab; i += 1) {
-      await user.tab();
-    }
+    const importTab = screen.getByRole('tab', { name: 'Import Data' });
+    importTab.focus();
+    await user.keyboard('{ArrowDown}');
 
     expect(adjustmentsTab).toHaveFocus();
     expect(onValueChange).not.toHaveBeenCalled();
@@ -310,7 +310,7 @@ describe('AppShellFrame', () => {
     expect(screen.getByRole('tab', { name: 'Import Data' })).toBeInTheDocument();
   });
 
-  it('render nhan hieu GL vang dau rail va item co hook style rail', () => {
+  it('render logo Golden Logistics dau cot va item co hook style rail', () => {
     render(
       <AppShellFrame
         sections={sections}
@@ -324,7 +324,7 @@ describe('AppShellFrame', () => {
       </AppShellFrame>,
     );
 
-    expect(document.querySelector('.ds-app-shell__brand-mark')).not.toBeNull();
+    expect(screen.getByRole('img', { name: 'Golden Logistics' })).toBeInTheDocument();
     const activeTab = screen.getByRole('tab', { name: /Bao cao KPI/i });
     expect(activeTab).toHaveAttribute('aria-selected', 'true');
     expect(activeTab.className).toContain('ds-app-shell__rail-trigger');

@@ -2,14 +2,23 @@ import { test, expect } from './fixtures.js';
 
 import { loginAsAdmin } from './utils.js';
 
-const RAIL_LABELS = ['Tờ khai', 'Gán MST và Đại lý', 'Báo cáo KPI', 'Tổ đội', 'Quy tắc KPI', 'Điểm cộng trừ', 'Quản trị'];
+const RAIL_LABELS = ['Báo cáo KPI', 'Tờ khai', 'Gán MST và Đại lý', 'Tổ đội', 'Quy tắc KPI', 'Điểm cộng trừ', 'Quản trị'];
 
-test('rail desktop có đúng 7 tab, không chồng và không còn nhóm Vận hành', async ({ page }) => {
+test('cột navy kiểu 1 có logo, nhóm Báo cáo và Vận hành, 7 tab không chồng', async ({ page }) => {
   await loginAsAdmin(page);
 
   const sidebar = page.locator('.ds-app-shell__sidebar');
   await expect(sidebar).toBeVisible();
-  await expect(page.getByText('Vận hành', { exact: true })).toHaveCount(0);
+  await expect(sidebar.getByRole('img', { name: 'Golden Logistics' })).toBeVisible();
+  await expect(sidebar.getByText('Báo cáo', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('Vận hành', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('Hệ thống', { exact: true })).toBeVisible();
+  const sideBox = await sidebar.boundingBox();
+  expect(sideBox).not.toBeNull();
+  expect(sideBox.x).toBeLessThanOrEqual(1);
+  expect(sideBox.y).toBeLessThanOrEqual(1);
+  expect(sideBox.width).toBeGreaterThanOrEqual(210);
+  expect(sideBox.width).toBeLessThanOrEqual(240);
 
   const rail = page.locator('.ds-app-shell__rail');
   const tabs = rail.getByRole('tab');
@@ -37,11 +46,12 @@ test('shell hẹp mở menu kéo ra 7 tab, mỗi mục chạm được', async (
 
   await expect(page.locator('.ds-app-shell__layout')).toHaveAttribute('data-shell-layout', 'compact');
   await expect(page.locator('.ds-app-shell__sidebar')).toHaveCount(0);
-  await expect(page.getByText('Vận hành', { exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Mở menu', exact: true }).click();
   const drawerNav = page.locator('.ds-app-shell__drawer[data-state="open"] .ds-app-shell__drawer-nav');
   await expect(drawerNav).toBeVisible();
+  await expect(drawerNav.getByText('Báo cáo', { exact: true })).toBeVisible();
+  await expect(drawerNav.getByText('Vận hành', { exact: true })).toBeVisible();
 
   for (const label of RAIL_LABELS) {
     await expect(drawerNav.getByRole('tab', { name: label, exact: true })).toBeVisible();

@@ -135,7 +135,7 @@ const KPICalculator = ({
 
   return (
 
-    <div className="w-full px-4 sm:px-6 lg:px-8">
+    <div className="w-full">
       <AppShellFrame
         sections={navigationSections}
         value={tabValue}
