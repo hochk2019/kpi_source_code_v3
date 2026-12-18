@@ -214,3 +214,60 @@ describe("buildStaffGroupMatrix — R4", () => {
     expect(out.groups).toHaveLength(1);
   });
 });
+
+describe("slip-type-catalog U20: thống kê đọc danh mục truyền vào", () => {
+  const customCatalog = {
+    groups: [
+      { key: "support", name: "Hỗ trợ", order: 0, system: true },
+      { key: "group-extra", name: "Đào tạo", order: 1, system: false },
+    ],
+    types: [
+      {
+        key: "custom-err-1",
+        category: "custom-err-1",
+        group: "group-extra",
+        name: "Khai sai hồ sơ tự tạo",
+        kind: "quantity",
+        unit: -1,
+        fault: "staff",
+        status: "active",
+      },
+      {
+        key: "custom-cust-1",
+        category: "custom-cust-1",
+        group: "group-extra",
+        name: "Khách đổi chứng từ",
+        kind: "quantity",
+        unit: 1,
+        fault: "customer",
+        status: "active",
+      },
+    ],
+  };
+
+  it("buildErrorRates tính loại tự tạo fault 'staff' vào lỗi nhân viên khi truyền catalog", () => {
+    const rows = [staffRow("a", "Nguyễn Văn A", 50, 100)];
+    const out = buildErrorRates({
+      list: [slip({ category: "custom-err-1", optionKey: "custom-err-1", quantity: 2, totalPoints: -2 })],
+      rows,
+      by: "staff",
+      catalog: customCatalog,
+    });
+    expect(out.rows[0]).toMatchObject({ staffErrors: 2, staffRate: 4, customerErrors: 0 });
+  });
+
+  it("buildFaultCompanies tính loại tự tạo fault 'customer' và buildGroupBalance/Matrix lấy tên nhóm từ catalog", () => {
+    const list = [
+      slip({ category: "custom-cust-1", optionKey: "custom-cust-1", taxCode: "0101", companyName: "Công ty A", quantity: 3, totalPoints: 3 }),
+    ];
+    const companies = buildFaultCompanies(list, customCatalog);
+    expect(companies).toHaveLength(1);
+    expect(companies[0]).toMatchObject({ taxCode: "0101", errors: 3 });
+
+    const balance = buildGroupBalance(list, customCatalog);
+    expect(balance[0]).toMatchObject({ key: "group-extra", label: "Đào tạo", positive: 3 });
+
+    const matrix = buildStaffGroupMatrix(list, customCatalog);
+    expect(matrix.groups).toEqual([{ key: "group-extra", label: "Đào tạo" }]);
+  });
+});

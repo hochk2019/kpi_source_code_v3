@@ -5,7 +5,7 @@ import usePagination from "@/hooks/usePagination.js";
 import PageSizeControl from "@/components/mst-assignment/table/PageSizeControl.jsx";
 import { Button } from "@/components/ui/button.tsx";
 import { formatDisplayDate } from "../../../packages/domain/src/format.js";
-import { formatPoints } from "./model/slipView.js";
+import { formatPoints, resolveSlipFullLabel } from "./model/slipView.js";
 import { TABLE as copy, TOOLBAR as toolbarCopy, NAMES, fillCopy } from "./pointSlipsCopy.js";
 
 // Bảng phiếu của tháng (design 5.4): table-fixed với colgroup, dòng 38px, cả dòng bấm được,
@@ -232,8 +232,8 @@ export default function SlipTable({
                       <div className="truncate text-xs text-ds-text-muted">{row.teamName}</div>
                     </td>
                     <td className="px-2 py-1.5">
-                      <span className="block truncate text-ds-text-primary" title={row.fullLabel}>
-                        {row.fullLabel}
+                      <span className="block truncate text-ds-text-primary" title={resolveSlipFullLabel(row, types)}>
+                        {resolveSlipFullLabel(row, types)}
                       </span>
                     </td>
                     <td className="hidden px-2 py-1.5 md:table-cell">

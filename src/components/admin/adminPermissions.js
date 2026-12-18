@@ -60,6 +60,11 @@ export const PERMISSION_DETAILS = Object.freeze({
     description: 'Nhập điểm khác mức chuẩn của loại phiếu.',
     category: 'KPI',
   },
+  adjustManageTypes: {
+    label: 'Quản lý danh mục phiếu điểm',
+    description: 'Đổi tên, thêm, ngừng dùng hoặc xoá loại phiếu và nhóm; khôi phục phiên bản danh mục.',
+    category: 'KPI',
+  },
   reportsExport: {
     label: 'Xuất báo cáo',
     description: 'Tải báo cáo KPI ra Excel.',

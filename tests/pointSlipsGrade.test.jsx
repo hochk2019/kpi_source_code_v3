@@ -247,4 +247,17 @@ describe("Chấm điểm cả tổ", () => {
     expect(params.get("group")).toBe("attitude");
     expect(params.get("team")).toBe("Tổ 1");
   });
+
+  it("chỉ hiện các loại grade active (bỏ loại grade archived)", async () => {
+    const user = userEvent.setup();
+    const types = makeTypes().map((t) =>
+      t.optionKey === "customer_attitude" ? { ...t, status: "archived" } : { ...t, status: "active" },
+    );
+    await renderPage({ page: { types } });
+    const dialog = await openGradeDialog(user);
+
+    expect(within(dialog).getByRole("columnheader", { name: "Tinh thần hoạt động nhóm" })).toBeTruthy();
+    expect(within(dialog).getByRole("columnheader", { name: "Thái độ với đồng nghiệp" })).toBeTruthy();
+    expect(within(dialog).queryByRole("columnheader", { name: "Thái độ với khách hàng" })).toBeNull();
+  });
 });

@@ -701,3 +701,42 @@ describe("form phiếu điểm — sửa, prefill và đóng", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Thêm phiếu điểm" })).toBeNull());
   });
 });
+
+describe("slip-type-catalog U18: form dùng danh mục động và bỏ loại archived", () => {
+  it("U18: bỏ loại archived và nhóm rỗng; hiện loại tự tạo trong nhóm và kiểm tra bắt buộc tờ khai", async () => {
+    const user = userEvent.setup();
+    const types = makeTypes().map((t) => (t.optionKey === "license_zb99" ? { ...t, status: "archived" } : t));
+    types.push({
+      optionKey: "custom-need-decl",
+      category: "custom-need-decl",
+      group: "group-custom",
+      groupLabel: "Kiểm tra riêng",
+      label: "Kiểm tra hồ sơ đặc biệt",
+      name: "Kiểm tra hồ sơ đặc biệt",
+      fullLabel: "Kiểm tra riêng (kiểm tra hồ sơ đặc biệt)",
+      kind: "quantity",
+      unit: 1.5,
+      extraUnit: null,
+      needsDeclaration: true,
+      noteAlways: false,
+      noteRequired: false,
+      hasExtra: false,
+      deductDeclarationPoints: false,
+      status: "active",
+    });
+
+    const panel = await renderForm({ page: { types } });
+
+    await user.click(within(panel).getByRole("button", { name: "Hỗ trợ" }));
+    expect(within(panel).queryByRole("radio", { name: /Xin giấy phép khác/ })).toBeNull();
+    expect(within(panel).getByRole("radio", { name: /Xin giấy phép ZB02/ })).toBeTruthy();
+
+    await user.click(within(panel).getByRole("button", { name: "Kiểm tra riêng" }));
+    await user.click(within(panel).getByRole("radio", { name: /Kiểm tra hồ sơ đặc biệt/ }));
+    expect(within(panel).getByText("+1,5 điểm")).toBeTruthy();
+
+    await user.selectOptions(within(panel).getByLabelText("Nhân viên"), "Trần Văn Minh");
+    await user.click(within(panel).getByRole("button", { name: "Lưu phiếu" }));
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("Chọn ít nhất một tờ khai liên quan.");
+  });
+});

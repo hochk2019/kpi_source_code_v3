@@ -1,4 +1,4 @@
-import { computeSlipPoints, findSlipOption } from "../../../../packages/domain/src/slipPoints.js";
+import { computeSlipPoints, findSlipOption, roundSlipPoint } from "../../../../packages/domain/src/slipPoints.js";
 import { stripDiacritics } from "../../../lib/storeCoreHelpers.js";
 import { HISTORY, fillCopy } from "../pointSlipsCopy.js";
 
@@ -67,16 +67,18 @@ const haystackOf = (row) => stripDiacritics([
 ].join(" ")).toLowerCase();
 
 /** Lọc items theo trạng thái URL (design 5.4); tháng đã do máy chủ áp. */
-export function filterSlips(items, state, viewer) {
+export function filterSlips(items, state, viewer, types = []) {
   const rows = Array.isArray(items) ? items : [];
+  const typeList = Array.isArray(types) ? types : [];
   const q = stripDiacritics(state?.q ?? "").toLowerCase();
   return rows.filter((row) => {
     if (!row) return false;
     if (state?.status && row.status !== state.status) return false;
     if (state?.team && row.teamName !== state.team) return false;
     if (state?.group) {
-      const option = findSlipOption(row.optionKey);
-      if (!option || option.group !== state.group) return false;
+      const type = typeList.find((entry) => entry?.optionKey === row.optionKey);
+      const optionGroup = type?.group ?? findSlipOption(row.optionKey)?.group ?? "";
+      if (row.optionKey !== state.group && optionGroup !== state.group) return false;
     }
     if (state?.staff && row.staffName !== state.staff) return false;
     if (state?.mine && viewer?.staffName && row.staffName !== viewer.staffName) return false;
@@ -123,8 +125,49 @@ export function settingsFromTypes(types) {
   return { categories };
 }
 
-/** Tính điểm xem trước của form bằng computeSlipPoints và types hiệu lực của trang. */
+/** Tính điểm xem trước của form bằng danh mục hiệu lực của trang (fallback slipPoints). */
 export function previewSlipPoints({ optionKey, quantity, grade, extraQuantity, types } = {}) {
+  const pageType = (Array.isArray(types) ? types : []).find((entry) => entry?.optionKey === optionKey);
+  if (pageType) {
+    if (pageType.kind === "grade") {
+      const grades = Array.isArray(pageType.grades) ? pageType.grades : [];
+      if (grades.length > 0 && !grades.some((g) => g.value === grade)) {
+        return { ok: false, error: "invalid_grade" };
+      }
+      return {
+        ok: true,
+        quantity: 1,
+        unitPoints: grade,
+        extraQuantity: null,
+        extraUnitPoints: null,
+        totalPoints: grade,
+      };
+    }
+    if (!Number.isFinite(quantity) || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
+      return { ok: false, error: "invalid_quantity" };
+    }
+    const unit = Number(pageType.unit ?? 0);
+    const hasExtra = Boolean(pageType.hasExtra ?? (pageType.extraUnit !== null && pageType.extraUnit !== undefined));
+    let extra = null;
+    let extraUnitPoints = null;
+    if (hasExtra) {
+      const given = extraQuantity === undefined || extraQuantity === null ? 0 : extraQuantity;
+      if (!Number.isFinite(given) || !Number.isInteger(given) || given < 0 || given > 1000) {
+        return { ok: false, error: "invalid_extra" };
+      }
+      extra = given;
+      extraUnitPoints = Number(pageType.extraUnit ?? 0);
+    }
+    const totalPoints = roundSlipPoint(quantity * unit + (extra ?? 0) * (extraUnitPoints ?? 0));
+    return {
+      ok: true,
+      quantity,
+      unitPoints: unit,
+      extraQuantity: extra,
+      extraUnitPoints,
+      totalPoints,
+    };
+  }
   return computeSlipPoints({
     optionKey,
     quantity,
@@ -132,6 +175,11 @@ export function previewSlipPoints({ optionKey, quantity, grade, extraQuantity, t
     extraQuantity,
     settings: settingsFromTypes(types),
   });
+}
+
+export function resolveSlipFullLabel(slip, types = []) {
+  const match = (Array.isArray(types) ? types : []).find((entry) => entry?.optionKey === slip?.optionKey);
+  return match?.fullLabel || slip?.fullLabel || "";
 }
 
 /** Nhãn mức trong cấu hình cũ có thể là "Tốt (+5)"; copy form cần nhãn trần "Tốt". */

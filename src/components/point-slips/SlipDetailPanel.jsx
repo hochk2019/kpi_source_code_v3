@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useAppDialog } from "@/hooks/useAppDialog";
 import { toast } from "@/shared/toast";
-import { computationText, formatPoints, historyLine, monthLabel } from "./model/slipView.js";
+import { computationText, formatPoints, historyLine, monthLabel, resolveSlipFullLabel } from "./model/slipView.js";
 import RejectDialog from "./dialogs/RejectDialog.jsx";
 import { DETAIL as copy, NAMES, TABLE as tableCopy, fillCopy } from "./pointSlipsCopy.js";
 
@@ -110,7 +110,7 @@ export default function SlipDetailPanel({
     // Design 6.4: câu "Điểm KPI tháng … sẽ thay đổi." đứng TRƯỚC câu nhật ký cuối (như mockup).
     const sentences = [
       fillCopy(copy.deleteBody, {
-        fullLabel: slip.fullLabel,
+        fullLabel: resolveSlipFullLabel(slip, types),
         name: slip.staffName,
         points: formatPoints(slip.totalPoints),
       }),
@@ -194,7 +194,7 @@ export default function SlipDetailPanel({
 
         <div className="mt-4 flex flex-col gap-1.5">
           <h3 className={SECTION_TITLE}>{copy.sectionContent}</h3>
-          <InfoRow label={copy.labelType}>{slip.fullLabel}</InfoRow>
+          <InfoRow label={copy.labelType}>{resolveSlipFullLabel(slip, types)}</InfoRow>
           <InfoRow label={copy.labelStaff}>
             <button
               type="button"

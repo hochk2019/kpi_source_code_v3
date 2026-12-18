@@ -33,4 +33,12 @@ describe('adminPermissions – nhãn và mô tả quyền (admin-area-upgrade A2
       expect(groups.has(PERMISSION_DETAILS[key].category)).toBe(true);
     }
   });
+
+  it('U21: có quyền adjustManageTypes đúng nhãn, mô tả và nhóm KPI', () => {
+    expect(PERMISSION_DETAILS.adjustManageTypes).toEqual({
+      label: 'Quản lý danh mục phiếu điểm',
+      description: 'Đổi tên, thêm, ngừng dùng hoặc xoá loại phiếu và nhóm; khôi phục phiên bản danh mục.',
+      category: 'KPI',
+    });
+  });
 });

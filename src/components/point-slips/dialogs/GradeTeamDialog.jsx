@@ -23,23 +23,36 @@ const storedValueOf = (slip) => (slip && typeof slip.grade === "number" ? String
 
 function criteriaFromTypes(types) {
   const pageTypes = Array.isArray(types) ? types : [];
+  if (pageTypes.length > 0) {
+    return pageTypes
+      .filter((entry) => entry?.kind === "grade" && entry?.status !== "archived")
+      .map((type) => {
+        const category = type.category ?? type.optionKey;
+        const fallbackOption = findSlipOption(category);
+        return {
+          category,
+          label: type?.fullLabel ?? type?.name ?? fallbackOption?.fullLabel ?? category,
+          grades: type?.grades ?? resolveSlipUnits(type.optionKey ?? category, {})?.grades ?? [],
+        };
+      });
+  }
   return GRADE_CATEGORIES.map((category) => {
-    const type = pageTypes.find((entry) => entry?.category === category || entry?.optionKey === category);
     const fallbackOption = findSlipOption(category);
     return {
       category,
-      label: type?.fullLabel ?? fallbackOption?.fullLabel ?? category,
-      grades: type?.grades ?? resolveSlipUnits(category, {})?.grades ?? [],
+      label: fallbackOption?.fullLabel ?? category,
+      grades: resolveSlipUnits(category, {})?.grades ?? [],
     };
   });
 }
 
 /** Phiếu chấm còn hiệu lực theo nghĩa của /grades: pending/approved, không tính rejected. */
-function storedGradeMap(items, month) {
+function storedGradeMap(items, month, criteria) {
+  const categories = new Set((criteria ?? []).map((c) => c.category));
   const map = new Map();
   for (const item of Array.isArray(items) ? items : []) {
     if (!item || item.month !== month || item.status === "rejected") continue;
-    if (!GRADE_CATEGORIES.includes(item.category)) continue;
+    if (!categories.has(item.category)) continue;
     const key = keyOf(item.staffName, item.category);
     if (!map.has(key)) map.set(key, item);
   }
@@ -47,14 +60,15 @@ function storedGradeMap(items, month) {
 }
 
 /** Người active của tổ, cộng người đã có phiếu chấm của tổ trong tháng nhưng không còn active. */
-function rowsForTeam(people, items, team, month) {
+function rowsForTeam(people, items, team, month, criteria) {
+  const categories = new Set((criteria ?? []).map((c) => c.category));
   const allPeople = Array.isArray(people) ? people : [];
   const activeRows = allPeople.filter((person) => person?.active && person.team === team);
   const activeNames = new Set(activeRows.map((person) => person.name));
   const gradeNames = new Set();
   for (const item of Array.isArray(items) ? items : []) {
     if (!item || item.month !== month || item.status === "rejected" || item.teamName !== team) continue;
-    if (!GRADE_CATEGORIES.includes(item.category)) continue;
+    if (!categories.has(item.category)) continue;
     if (!activeNames.has(item.staffName)) gradeNames.add(item.staffName);
   }
   const extras = [];
@@ -99,8 +113,8 @@ export default function GradeTeamDialog({
     setBusy(false);
   }, [open, defaultTeam]);
 
-  const stored = useMemo(() => storedGradeMap(items, month), [items, month]);
-  const rows = useMemo(() => rowsForTeam(people, items, team, month), [people, items, team, month]);
+  const stored = useMemo(() => storedGradeMap(items, month, criteria), [items, month, criteria]);
+  const rows = useMemo(() => rowsForTeam(people, items, team, month, criteria), [people, items, team, month, criteria]);
 
   const valueOf = (staffName, category) => {
     const key = keyOf(staffName, category);

@@ -191,4 +191,24 @@ describe("kpiAdjustment entries: phiên bản và lịch sử máy chủ (v4-sav
     const both = normalizeAdjustmentHistoryEntry({ ts: "2026-11-24T05:00:00.000Z", timestamp: "2026-11-24T02:00:00.000Z" }, { normalizeStr });
     expect(both.ts).toBe("2026-11-24T05:00:00.000Z");
   });
+
+  it("chấp nhận loại tự tạo custom-* trong normalizeAdjustmentInput", () => {
+    const customPayload = normalizeAdjustmentInput(
+      {
+        category: "custom-abc-123",
+        month: "2026-11",
+        staffName: "Lan",
+        quantity: 2,
+        unitPoints: 1,
+        note: "Đào tạo",
+      },
+      options,
+    );
+    expect(customPayload).toMatchObject({
+      category: "custom-abc-123",
+      quantity: 2,
+      unitPoints: 1,
+      totalPoints: 2,
+    });
+  });
 });

@@ -5,15 +5,22 @@ import { SLIP_GROUPS } from "../../../../packages/domain/src/slipPoints.js";
 
 const STATUS_VALUES = new Set(["pending", "approved", "rejected"]);
 const GROUP_KEYS = new Set(SLIP_GROUPS.map((group) => group.key));
+const SYSTEM_OPTION_KEYS = new Set(SLIP_GROUPS.flatMap((group) => group.options.map((option) => option.optionKey)));
+const DYNAMIC_CATALOG_KEY = /^(group|custom)-[a-z0-9-]+$/i;
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
 const MANAGED_PARAMS = ["month", "q", "status", "team", "group", "staff", "mine", "slip", "new", "ref"];
+
+const isValidGroupFilter = (value) => {
+  if (typeof value !== "string" || !value) return false;
+  return GROUP_KEYS.has(value) || SYSTEM_OPTION_KEYS.has(value) || DYNAMIC_CATALOG_KEY.test(value);
+};
 
 const normalizeState = (state) => ({
   month: MONTH_PATTERN.test(typeof state?.month === "string" ? state.month : "") ? state.month : "",
   q: typeof state?.q === "string" ? state.q : "",
   status: STATUS_VALUES.has(state?.status) ? state.status : "",
   team: typeof state?.team === "string" ? state.team : "",
-  group: GROUP_KEYS.has(state?.group) ? state.group : "",
+  group: isValidGroupFilter(state?.group) ? state.group : "",
   staff: typeof state?.staff === "string" ? state.staff : "",
   mine: state?.mine === false || state?.mine === "0" ? false : true,
   slip: typeof state?.slip === "string" ? state.slip : "",

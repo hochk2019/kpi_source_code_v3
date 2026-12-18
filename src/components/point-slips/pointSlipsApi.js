@@ -52,5 +52,25 @@ export function createPointSlipsApi({ request = requestV4Json } = {}) {
     saveSettings(patch) {
       return request("PUT", routes.settings, patch);
     },
+    /** Đọc danh mục loại phiếu hiện hành + số lần dùng và quyền. */
+    getCatalog() {
+      return request("GET", "/api/v4/kpi-adjustments/catalog");
+    },
+    /** Lưu danh mục loại phiếu tạo phiên bản mới. */
+    saveCatalog(body) {
+      return request("PUT", "/api/v4/kpi-adjustments/catalog", body);
+    },
+    /** Danh sách các phiên bản danh mục, mới nhất trước. */
+    getCatalogVersions() {
+      return request("GET", "/api/v4/kpi-adjustments/catalog/versions");
+    },
+    /** Chi tiết thay đổi của một phiên bản danh mục. */
+    getCatalogVersion(version) {
+      return request("GET", `/api/v4/kpi-adjustments/catalog/versions/${encodeURIComponent(String(version))}`);
+    },
+    /** Khôi phục một phiên bản danh mục cũ thành phiên bản mới. */
+    restoreCatalogVersion(version, body) {
+      return request("POST", `/api/v4/kpi-adjustments/catalog/versions/${encodeURIComponent(String(version))}/restore`, body);
+    },
   };
 }

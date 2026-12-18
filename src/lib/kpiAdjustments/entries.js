@@ -7,7 +7,13 @@ import {
   normalizeAdjustmentCategoryKey,
 } from "../../../shared/kpiAdjustments.js";
 
+const CUSTOM_CATEGORY_RE = /^custom-[a-z0-9_-]+$/i;
+
 export function normalizeAdjustmentCategory(value) {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (raw && CUSTOM_CATEGORY_RE.test(raw)) {
+    return raw;
+  }
   const key = normalizeAdjustmentCategoryKey(value);
   if (key && KPI_ADJUSTMENT_CATEGORY_CONFIG[key]) {
     return key;
@@ -206,10 +212,10 @@ export function normalizeAdjustmentInput(
     return null;
   }
 
-  const config = KPI_ADJUSTMENT_CATEGORY_CONFIG[category];
+  const config = KPI_ADJUSTMENT_CATEGORY_CONFIG[category] ?? null;
   const settings = readAdjustmentSettings();
   const override = settings.categories?.[category] || {};
-  const allowManualOverride = permissions?.adjustOverridePoints === true || category === "support_misc";
+  const allowManualOverride = permissions?.adjustOverridePoints === true || category === "support_misc" || !config;
   const staffName = normalizeStr(input.staffName ?? input.staff ?? current?.staffName ?? "");
   const teamName = normalizeStr(input.teamName ?? input.team ?? current?.teamName ?? "");
   const month = normalizeAdjustmentMonth(input.month ?? input.period ?? current?.month ?? "", { normalizeStr });
@@ -343,7 +349,7 @@ export function normalizeAdjustmentInput(
     } else if (quantity === 0) {
       quantity = 1;
     }
-  } else if (config?.type === "quantity" && quantity === 0) {
+  } else if ((!config || config.type === "quantity") && quantity === 0) {
     quantity = 1;
   }
 

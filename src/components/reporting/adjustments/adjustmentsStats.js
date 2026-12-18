@@ -12,7 +12,48 @@ const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const round1 = (value) => Math.round((Number(value) || 0) * 10) / 10;
 const toList = (value) => (Array.isArray(value) ? value : []);
 const approvedOnly = (list) => toList(list).filter((slip) => slip?.status === "approved");
-const faultOf = (category) => ADJUSTMENT_FAULT_BY_CATEGORY[category] || null;
+
+function findCatalogType(slip, catalog) {
+  if (!catalog || !Array.isArray(catalog.types)) return null;
+  const optionKey = slip?.optionKey;
+  if (optionKey) {
+    const byKey = catalog.types.find((type) => type?.key === optionKey || type?.optionKey === optionKey);
+    if (byKey) return byKey;
+  }
+  const cat = String(slip?.category ?? "").trim();
+  const license = String(slip?.licenseCode ?? "").trim().toUpperCase();
+  if (cat === "license_support") {
+    if (license === "ZB02") return catalog.types.find((type) => type?.key === "license_zb02" || type?.optionKey === "license_zb02") ?? null;
+    if (license === "ZB03") return catalog.types.find((type) => type?.key === "license_zb03" || type?.optionKey === "license_zb03") ?? null;
+    return catalog.types.find((type) => type?.key === "license_zb99" || type?.optionKey === "license_zb99") ?? null;
+  }
+  return catalog.types.find((type) => type?.category === cat && !type?.licenseCode)
+    ?? catalog.types.find((type) => type?.key === cat)
+    ?? null;
+}
+
+function faultOf(slipOrCategory, catalog = null) {
+  if (typeof slipOrCategory === "string") {
+    return ADJUSTMENT_FAULT_BY_CATEGORY[slipOrCategory] || null;
+  }
+  const slip = slipOrCategory;
+  const type = findCatalogType(slip, catalog);
+  if (type) return type.fault === "staff" || type.fault === "customer" ? type.fault : null;
+  if (slip?.fault === "staff" || slip?.fault === "customer") return slip.fault;
+  return ADJUSTMENT_FAULT_BY_CATEGORY[slip?.category] || null;
+}
+
+function groupMetaOf(slip, catalog = null) {
+  const type = findCatalogType(slip, catalog);
+  if (type && Array.isArray(catalog?.groups)) {
+    const group = catalog.groups.find((entry) => entry?.key === type.group);
+    if (group) return { key: group.key, label: group.name || group.label || group.key };
+  }
+  if (slip?.groupKey && slip?.groupLabel) {
+    return { key: slip.groupKey, label: slip.groupLabel };
+  }
+  return resolveAdjustmentGroup(slip?.category);
+}
 
 // adjustmentsReport.list chứa mọi phiếu của snapshot (mọi tháng) — thống kê trong kỳ phải
 // lọc theo tháng YYYY-MM của phiếu nằm trong khoảng, giống buildReportData (design 3.4).
@@ -58,10 +99,11 @@ export function buildAdjustmentKeyNumbers({ list, summaryKpi = 0, previous = nul
 }
 
 // R2 — cán cân cộng trừ theo nhóm phiếu, sắp xếp theo |ròng| giảm dần.
-export function buildGroupBalance(list) {
+export function buildGroupBalance(list, catalog = null) {
   const groups = new Map();
   for (const slip of approvedOnly(list)) {
-    const meta = resolveAdjustmentGroup(slip.category);
+    const meta = groupMetaOf(slip, catalog);
+    const type = findCatalogType(slip, catalog);
     const key = meta?.key || String(slip.category || "khac");
     const label = meta?.label || String(slip.category || "Khác");
     const group = groups.get(key) || { key, label, positive: 0, negative: 0, count: 0, categories: new Map() };
@@ -71,7 +113,7 @@ export function buildGroupBalance(list) {
     group.count += 1;
     const cat = group.categories.get(slip.category) || {
       key: slip.category,
-      label: slip.label || slip.category,
+      label: type?.name || slip.label || slip.fullLabel || slip.category,
       points: 0,
       count: 0,
     };
@@ -94,8 +136,8 @@ export function buildGroupBalance(list) {
 }
 
 // R3 — lỗi trên 100 tờ khai theo nhân viên hoặc tổ đội. rows là report.staff.list hoặc report.teams.list.
-export function buildErrorRates({ list, rows, by = "staff" } = {}) {
-  const approved = approvedOnly(list).filter((slip) => faultOf(slip.category));
+export function buildErrorRates({ list, rows, by = "staff", catalog = null } = {}) {
+  const approved = approvedOnly(list).filter((slip) => faultOf(slip, catalog));
   const unassignedKey = by === "team" ? UNASSIGNED_TEAM_KEY : UNASSIGNED_STAFF_KEY;
   const units = toList(rows).filter((row) => row && row.key !== unassignedKey);
   const matchSlip = (unit) => (slip) => {
@@ -104,7 +146,7 @@ export function buildErrorRates({ list, rows, by = "staff" } = {}) {
   };
   const errorsFor = (unit, kind) => {
     const match = matchSlip(unit);
-    return approved.filter((slip) => faultOf(slip.category) === kind && match(slip)).reduce((sum, slip) => sum + (Number(slip.quantity) || 0), 0);
+    return approved.filter((slip) => faultOf(slip, catalog) === kind && match(slip)).reduce((sum, slip) => sum + (Number(slip.quantity) || 0), 0);
   };
   const rate = (errors, decls) => (decls ? round1((errors / decls) * 100) : null);
   const tableRows = [];
@@ -145,11 +187,11 @@ export function buildErrorRates({ list, rows, by = "staff" } = {}) {
 }
 
 // R4 — ma trận nhân viên × nhóm phiếu, điểm ròng đã duyệt.
-export function buildStaffGroupMatrix(list) {
+export function buildStaffGroupMatrix(list, catalog = null) {
   const groups = [];
   const rows = new Map();
   for (const slip of approvedOnly(list)) {
-    const meta = resolveAdjustmentGroup(slip.category);
+    const meta = groupMetaOf(slip, catalog);
     const groupKey = meta?.key || String(slip.category || "khac");
     const groupLabel = meta?.label || String(slip.category || "Khác");
     if (!groups.some((group) => group.key === groupKey)) groups.push({ key: groupKey, label: groupLabel });
@@ -189,10 +231,10 @@ export function buildRankShifts(staffList) {
 }
 
 // R6 — doanh nghiệp phải sửa/huỷ do lỗi khách, nhóm theo MST (fallback tên), "Chưa ghi doanh nghiệp" cuối.
-export function buildFaultCompanies(list) {
+export function buildFaultCompanies(list, catalog = null) {
   const NONE = "__none__";
   const companies = new Map();
-  for (const slip of approvedOnly(list).filter((entry) => faultOf(entry.category) === "customer")) {
+  for (const slip of approvedOnly(list).filter((entry) => faultOf(entry, catalog) === "customer")) {
     const taxCode = String(slip.taxCode || "").trim();
     const companyName = String(slip.companyName || "").trim();
     const key = taxCode || companyName || NONE;

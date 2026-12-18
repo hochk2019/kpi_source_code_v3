@@ -1,6 +1,6 @@
 import { formatDisplayDate } from "../../../../packages/domain/src/format.js";
 import { stripDiacritics } from "../../../lib/storeCoreHelpers.js";
-import { formatPoints } from "./slipView.js";
+import { formatPoints, resolveSlipFullLabel } from "./slipView.js";
 import { EXCEL, NAMES, RATES, fillCopy } from "../pointSlipsCopy.js";
 
 // Excel của trang Điểm cộng trừ (design 5.7/6.7). Thuần, không React, không loadXlsx:
@@ -25,10 +25,10 @@ const monthForExcel = (month) => {
 };
 
 /** Rows của sheet "Phiếu điểm" cho Xuất Excel; thứ tự khoá chính là thứ tự cột của design 6.7. */
-export function buildExportRows(items) {
+export function buildExportRows(items, types = []) {
   return (Array.isArray(items) ? items : []).map((row) => ({
     [EXCEL.colStaff]: row?.staffName ?? "",
-    [EXCEL.colType]: row?.fullLabel ?? "",
+    [EXCEL.colType]: resolveSlipFullLabel(row, types),
     [EXCEL.colMonth]: monthForExcel(row?.month),
     [EXCEL.colDeclaration]: (Array.isArray(row?.references) ? row.references : []).join(", "),
     [EXCEL.colQuantity]: row?.kind === "grade" ? "" : numberOrBlank(row?.quantity),
@@ -108,9 +108,9 @@ const templatePointText = (type) => {
   return `${unit}; ${fillCopy(RATES.cellExtra, { unit: formatPoints(type?.extraUnit) })}`;
 };
 
-/** Hai sheet của file mẫu import (design 5.7): dữ liệu có hai dòng ví dụ, loại phiếu có điểm. */
+/** Hai sheet của file mẫu import (design 5.7): dữ liệu có hai dòng ví dụ, loại phiếu có điểm (chỉ loại active). */
 export function buildTemplateSheets(types) {
-  const allTypes = Array.isArray(types) ? types : [];
+  const allTypes = (Array.isArray(types) ? types : []).filter((type) => type?.status !== "archived");
   const quantityType = allTypes.find((type) => type?.optionKey === "correction_customer")
     ?? allTypes.find((type) => type?.kind === "quantity")
     ?? null;

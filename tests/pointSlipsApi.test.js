@@ -80,4 +80,38 @@ describe('createPointSlipsApi', () => {
     await api.saveSettings(patch);
     expect(request).toHaveBeenCalledWith('PUT', '/api/v4/kpi-adjustments/settings', patch);
   });
+
+  it('getCatalog gọi GET /catalog', async () => {
+    const { request, api } = makeApi();
+    await api.getCatalog();
+    expect(request).toHaveBeenCalledWith('GET', '/api/v4/kpi-adjustments/catalog');
+  });
+
+  it('saveCatalog PUT /catalog với body nguyên vẹn', async () => {
+    const { request, api } = makeApi();
+    const body = { baseVersion: 5, groups: [], types: [], note: 'cap nhat' };
+    await api.saveCatalog(body);
+    expect(request).toHaveBeenCalledWith('PUT', '/api/v4/kpi-adjustments/catalog', body);
+  });
+
+  it('getCatalogVersions gọi GET /catalog/versions', async () => {
+    const { request, api } = makeApi();
+    await api.getCatalogVersions();
+    expect(request).toHaveBeenCalledWith('GET', '/api/v4/kpi-adjustments/catalog/versions');
+  });
+
+  it('getCatalogVersion gọi GET /catalog/versions/:version', async () => {
+    const { request, api } = makeApi();
+    await api.getCatalogVersion(3);
+    expect(request).toHaveBeenCalledWith('GET', '/api/v4/kpi-adjustments/catalog/versions/3');
+  });
+
+  it('restoreCatalogVersion POST /catalog/versions/:version/restore với body', async () => {
+    const { request, api } = makeApi();
+    await api.restoreCatalogVersion(3, { baseVersion: 5, note: 'khoi phuc' });
+    expect(request).toHaveBeenCalledWith('POST', '/api/v4/kpi-adjustments/catalog/versions/3/restore', {
+      baseVersion: 5,
+      note: 'khoi phuc',
+    });
+  });
 });

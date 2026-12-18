@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useAppDialog } from "@/hooks/useAppDialog";
 import { toast } from "@/shared/toast";
-import { findSlipOption, resolveSlipUnits, roundSlipPoint, SLIP_GROUPS } from "../../../packages/domain/src/slipPoints.js";
+import { findSlipOption, resolveSlipUnits, roundSlipPoint } from "../../../packages/domain/src/slipPoints.js";
 import SlipDeclarationPicker from "./SlipDeclarationPicker.jsx";
+import { groupsFromPageTypes } from "./model/slipCatalogModel.js";
 import {
   formatPoints,
   gradeBaseLabel,
@@ -34,7 +35,15 @@ const finiteNumber = (value) => {
 
 function typeViewOf(types, optionKey) {
   const fromPage = (Array.isArray(types) ? types : []).find((type) => type.optionKey === optionKey);
-  if (fromPage) return fromPage;
+  if (fromPage) {
+    return {
+      ...fromPage,
+      label: fromPage.label ?? fromPage.name ?? fromPage.optionKey,
+      noteAlways: Boolean(fromPage.noteAlways ?? fromPage.noteRequired),
+      hasExtra: Boolean(fromPage.hasExtra ?? (fromPage.extraUnit !== null && fromPage.extraUnit !== undefined)),
+      deductDeclarationPoints: Boolean(fromPage.deductDeclarationPoints ?? fromPage.optionKey === "cancel_staff"),
+    };
+  }
   const option = findSlipOption(optionKey);
   if (!option) return null;
   const units = resolveSlipUnits(optionKey, {}) ?? { unit: 0, extraUnit: null, grades: null };
@@ -44,6 +53,7 @@ function typeViewOf(types, optionKey) {
     unit: units.unit,
     extraUnit: units.extraUnit,
     grades: units.grades,
+    deductDeclarationPoints: option.optionKey === "cancel_staff",
   };
 }
 
@@ -142,7 +152,9 @@ export default function SlipFormPanel({
 }) {
   const appDialog = useAppDialog();
   const initialTypeKey = slip?.optionKey ?? "";
-  const [groupKey, setGroupKey] = useState(() => findSlipOption(initialTypeKey)?.group ?? "");
+  const [groupKey, setGroupKey] = useState(
+    () => typeViewOf(types, initialTypeKey)?.group ?? findSlipOption(initialTypeKey)?.group ?? "",
+  );
   const [optionKey, setOptionKey] = useState(initialTypeKey);
   const [picked, setPicked] = useState(() => initialPicked(slip, initialRef));
   const [staffName, setStaffName] = useState(() => slip?.staffName ?? (viewer.kind === "submitter" ? viewer.staffName : initialStaff) ?? "");
@@ -301,7 +313,8 @@ export default function SlipFormPanel({
   if (staffName && !peopleOptions.some((entry) => entry.name === staffName)) {
     peopleOptions.unshift({ name: staffName, team: teamName, active: true });
   }
-  const group = SLIP_GROUPS.find((entry) => entry.key === groupKey);
+  const formGroups = groupsFromPageTypes(types, { includeArchived: false, keepOptionKey: slip?.optionKey ?? "" });
+  const group = formGroups.find((entry) => entry.key === groupKey);
   const grades = type?.grades ?? [];
   // Link sâu ?new=1&ref/staff mở form đã "đang nhập": vẫn hiện các trường lõi dù chưa chọn loại.
   const showCoreFields = Boolean(type || initialStaff || initialRef);
@@ -336,7 +349,7 @@ export default function SlipFormPanel({
           <fieldset>
             <legend className={LABEL_CLASS}>{copy.whatAbout}</legend>
             <div className="mt-2 flex flex-wrap gap-1">
-              {SLIP_GROUPS.map((entry) => (
+              {formGroups.map((entry) => (
                 <button
                   key={entry.key}
                   type="button"

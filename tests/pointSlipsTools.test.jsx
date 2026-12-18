@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import PointSlipsPage from "@/components/point-slips/PointSlipsPage.jsx";
@@ -8,7 +8,7 @@ import { listSlipOptions, resolveSlipUnits } from "../packages/domain/src/slipPo
 
 // Mock đúng ranh giới mạng/file: client điểm cộng trừ, toast và loadXlsx. Luồng menu -> dialog
 // chạy qua component thật để kiểm đúng hành vi người dùng của C5.
-const { getPage, saveSettings, toastSuccess, toastError, xlsxStub } = vi.hoisted(() => {
+const { getPage, saveSettings, getCatalog, toastSuccess, toastError, xlsxStub } = vi.hoisted(() => {
   const calls = { sheets: [], file: null };
   const stub = {
     utils: {
@@ -28,6 +28,7 @@ const { getPage, saveSettings, toastSuccess, toastError, xlsxStub } = vi.hoisted
   return {
     getPage: vi.fn(),
     saveSettings: vi.fn(),
+    getCatalog: vi.fn(),
     toastSuccess: vi.fn(),
     toastError: vi.fn(),
     xlsxStub: stub,
@@ -47,6 +48,11 @@ vi.mock("../src/components/point-slips/pointSlipsApi.js", () => ({
     previewImport: vi.fn(),
     commitImport: vi.fn(),
     saveSettings,
+    getCatalog,
+    saveCatalog: vi.fn(),
+    getCatalogVersions: vi.fn(() => Promise.resolve({ versions: [] })),
+    getCatalogVersion: vi.fn(),
+    restoreCatalogVersion: vi.fn(),
   }),
 }));
 
@@ -129,34 +135,36 @@ const openTools = async (user) => {
   await user.click(screen.getByRole("button", { name: "Công cụ" }));
 };
 
-const openRates = async (user) => {
-  await openTools(user);
-  await user.click(await screen.findByRole("menuitem", { name: "Mức điểm từng loại phiếu" }));
-  return screen.findByRole("dialog", { name: "Mức điểm từng loại phiếu" });
-};
-
 beforeEach(() => {
   getPage.mockReset();
   saveSettings.mockReset();
+  getCatalog.mockReset();
   toastSuccess.mockReset();
   toastError.mockReset();
   xlsxStub.writeFile.mockClear();
   xlsxStub.calls.sheets.length = 0;
   xlsxStub.calls.file = null;
   saveSettings.mockImplementation(() => Promise.resolve({}));
+  getCatalog.mockImplementation(() =>
+    Promise.resolve({
+      catalog: { version: 1, savedAt: null, savedBy: "Hệ thống", groups: [], types: [] },
+      canManage: false,
+      canEditPoints: false,
+    }),
+  );
   window.history.replaceState(null, "", "/?tab=adjustments");
 });
 
 afterEach(() => cleanup());
 
 describe("menu Công cụ theo loại người xem", () => {
-  it("khách chỉ thấy Xuất Excel và Mức điểm", async () => {
+  it("khách chỉ thấy Xuất Excel và Danh mục loại phiếu", async () => {
     const user = userEvent.setup();
     await renderPage({ viewer: { kind: "guest", username: "", staffName: "", canOverridePoints: false } });
     await openTools(user);
 
     expect(await screen.findByRole("menuitem", { name: "Xuất Excel tháng này" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Mức điểm từng loại phiếu" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Danh mục loại phiếu" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Nhập phiếu từ Excel" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /duyệt tự động/ })).toBeNull();
   });
@@ -168,7 +176,7 @@ describe("menu Công cụ theo loại người xem", () => {
 
     expect(await screen.findByRole("menuitem", { name: "Nhập phiếu từ Excel" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Xuất Excel tháng này" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Mức điểm từng loại phiếu" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Danh mục loại phiếu" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: /duyệt tự động/ })).toBeNull();
   });
 
@@ -179,80 +187,31 @@ describe("menu Công cụ theo loại người xem", () => {
 
     expect(await screen.findByRole("menuitem", { name: "Nhập phiếu từ Excel" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Xuất Excel tháng này" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Mức điểm từng loại phiếu" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Danh mục loại phiếu" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Bật duyệt tự động" })).toBeTruthy();
   });
 });
 
-describe("Mức điểm từng loại phiếu", () => {
-  it("người đề xuất chỉ xem: không ô nhập, không nút Lưu mức điểm", async () => {
+describe("bộ lọc loại phiếu (U19)", () => {
+  it("U19: bộ lọc loại phiếu gồm cả loại ngừng dùng với hậu tố (ngừng dùng)", async () => {
     const user = userEvent.setup();
-    await renderPage({ viewer: { kind: "submitter", username: "minh", staffName: "Trần Văn Minh", canOverridePoints: false } });
-    const dialog = await openRates(user);
-
-    expect(dialog.textContent).toContain("Mức mặc định khi thêm phiếu. Thay đổi chỉ áp dụng cho phiếu tạo sau đó; phiếu đã có giữ nguyên điểm.");
-    expect(dialog.textContent).toContain("+0,05 mỗi lần");
-    expect(dialog.textContent).toContain("Từ −10 đến +10");
-    expect(dialog.textContent).toContain("+0,5 mỗi tờ khai bổ sung");
-    expect(within(dialog).queryByRole("spinbutton")).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: "Lưu mức điểm" })).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Đóng" })).toBeTruthy();
-  });
-
-  it("người duyệt có ô nhập cho mọi phiếu số lượng và thêm ô tờ khai bổ sung", async () => {
-    const user = userEvent.setup();
-    await renderPage();
-    const dialog = await openRates(user);
-
-    const inputs = within(dialog).getAllByRole("spinbutton");
-    expect(inputs).toHaveLength(14); // 13 loại số lượng + 1 mức điểm tờ khai bổ sung.
-    expect(inputs.every((input) => input.getAttribute("step") === "0.05")).toBe(true);
-    expect(within(dialog).getByLabelText("Huỷ tờ khai (do lỗi nhân viên)")).toHaveValue(-1.5);
-    expect(within(dialog).getByLabelText("Hỗ trợ (xin giấy phép ZB02)")).toHaveValue(2);
-    expect(within(dialog).getByLabelText("Hỗ trợ (hỗ trợ khác)")).toHaveValue(0.1);
-    expect(within(dialog).getByLabelText("Hoàn thuế (theo yêu cầu khách hàng) Số tờ khai bổ sung")).toHaveValue(0.5);
-    expect(dialog.textContent).toContain("Từ −10 đến +10");
-  });
-
-  it("lưu một patch đúng hợp đồng 4.4 cho loại thường, giấy phép, Hỗ trợ khác và đơn vị bổ sung", async () => {
-    const user = userEvent.setup();
-    await renderPage();
-    const dialog = await openRates(user);
-    const callsBefore = getPage.mock.calls.length;
-
-    fireEvent.change(within(dialog).getByLabelText("Huỷ tờ khai (do lỗi nhân viên)"), { target: { value: "-2" } });
-    fireEvent.change(within(dialog).getByLabelText("Hỗ trợ (xin giấy phép ZB02)"), { target: { value: "2.5" } });
-    fireEvent.change(within(dialog).getByLabelText("Hỗ trợ (hỗ trợ khác)"), { target: { value: "0.2" } });
-    fireEvent.change(within(dialog).getByLabelText("Hoàn thuế (theo yêu cầu khách hàng) Số tờ khai bổ sung"), { target: { value: "0.75" } });
-    await user.click(within(dialog).getByRole("button", { name: "Lưu mức điểm" }));
-
-    await waitFor(() => expect(saveSettings).toHaveBeenCalledTimes(1));
-    expect(saveSettings).toHaveBeenCalledWith({
-      categories: {
-        cancel_staff: { defaultUnit: -2 },
-        license_support: { licensePoints: { ZB02: 2.5 } },
-        support_misc: { modeUnits: { dynamic: 0.2 } },
-        tax_refund_customer: { extraUnitPoints: 0.75 },
-      },
+    const types = makeTypes().map((t) =>
+      t.optionKey === "license_zb99" ? { ...t, name: "Xin giấy phép khác", status: "archived" } : { ...t, name: t.label, status: "active" },
+    );
+    await renderPage({
+      types,
+      items: [
+        slip({ id: "s1" }),
+        slip({ id: "s2", staffName: "Phạm Thị Lan", optionKey: "license_zb99", category: "license_support", fullLabel: "Hỗ trợ (xin giấy phép khác)" }),
+      ],
     });
-    expect(toastSuccess).toHaveBeenCalledWith("Đã lưu mức điểm.", { prefix: false });
-    await waitFor(() => expect(getPage.mock.calls.length).toBeGreaterThan(callsBefore));
-  });
 
-  it("loại Xin giấy phép khác ghi patch licensePoints theo licenseCode ZB99 của danh mục", async () => {
-    const user = userEvent.setup();
-    await renderPage();
-    const dialog = await openRates(user);
+    const filter = screen.getByLabelText("Lọc theo loại phiếu");
+    expect(within(filter).getByRole("option", { name: "Xin giấy phép khác (ngừng dùng)" })).toBeTruthy();
 
-    fireEvent.change(within(dialog).getByLabelText("Hỗ trợ (xin giấy phép khác)"), { target: { value: "1.75" } });
-    await user.click(within(dialog).getByRole("button", { name: "Lưu mức điểm" }));
-
-    await waitFor(() => expect(saveSettings).toHaveBeenCalledTimes(1));
-    expect(saveSettings).toHaveBeenCalledWith({
-      categories: {
-        license_support: { licensePoints: { ZB99: 1.75 } },
-      },
-    });
+    await user.selectOptions(filter, "license_zb99");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Trần Văn Minh" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Phạm Thị Lan" })).toBeTruthy();
   });
 });
 

@@ -11,7 +11,7 @@ import SlipTable from "./SlipTable.jsx";
 import SlipDetailPanel from "./SlipDetailPanel.jsx";
 import SlipFormPanel from "./SlipFormPanel.jsx";
 import RejectDialog from "./dialogs/RejectDialog.jsx";
-import RatesDialog from "./dialogs/RatesDialog.jsx";
+import SlipCatalogDrawer from "./dialogs/SlipCatalogDrawer.jsx";
 import AutoApproveDialog from "./dialogs/AutoApproveDialog.jsx";
 import GradeTeamDialog from "./dialogs/GradeTeamDialog.jsx";
 import ImportSlipsDialog from "./dialogs/ImportSlipsDialog.jsx";
@@ -43,7 +43,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
   const { url, patchUrl, data, loading, error, reload, api } = usePointSlipsPage(currentUser?.username ?? "");
   const [bulkRejectRows, setBulkRejectRows] = useState(null);
   const [editingSlip, setEditingSlip] = useState(null);
-  const [ratesOpen, setRatesOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [autoApproveOpen, setAutoApproveOpen] = useState(false);
   const [gradeOpen, setGradeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -133,7 +133,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
   const items = useMemo(() => (Array.isArray(data?.items) ? data.items : []), [data]);
   // Panel đọc từ items GỐC (không qua bộ lọc) để link sâu từ chuông/báo cáo vẫn mở được (design 5.5).
   const openSlip = useMemo(() => items.find((row) => row.id === url.slip) ?? null, [items, url.slip]);
-  const rows = useMemo(() => filterSlips(items, url, viewer), [items, url, viewer]);
+  const rows = useMemo(() => filterSlips(items, url, viewer, data?.types ?? []), [items, url, viewer, data?.types]);
   const numbers = useMemo(() => (data ? monthNumbers(items) : null), [data, items]);
   const isCurrentMonth = Boolean(data?.today && month && month >= String(data.today).slice(0, 7));
 
@@ -141,7 +141,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
   const exportExcel = async () => {
     const XLSX = await loadXlsx();
     const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(buildExportRows(rows)), "Phiếu điểm");
+    XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(buildExportRows(rows, data?.types ?? [])), "Phiếu điểm");
     XLSX.writeFile(book, `phieu-diem-${month}.xlsx`);
     toast.success(fillCopy(EXCEL.toastExported, { n: rows.length, monthLabel: monthLabel(month) }), { prefix: false });
   };
@@ -211,6 +211,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         group={url.group}
         onGroupChange={(value) => patchUrl({ group: value })}
         teams={data?.teams ?? []}
+        types={data?.types ?? []}
         staff={url.staff}
         onClearStaff={() => patchUrl({ staff: "" })}
         showMine={viewer.kind === "submitter" && Boolean(viewer.staffName)}
@@ -224,7 +225,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
         onExportExcel={() => {
           void exportExcel();
         }}
-        onOpenRates={() => setRatesOpen(true)}
+        onOpenRates={() => setCatalogOpen(true)}
         onToggleAutoApprove={() => setAutoApproveOpen(true)}
         onGradeTeam={() => setGradeOpen(true)}
         onAddSlip={openCreateForm}
@@ -275,12 +276,15 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
           onSaved={finishFormSaved}
         />
       ) : null}
-      <RatesDialog
-        open={ratesOpen}
-        types={data?.types}
-        canEdit={isApprover}
-        onClose={() => setRatesOpen(false)}
-        onSubmit={saveSettingsPatch}
+      <SlipCatalogDrawer
+        open={catalogOpen}
+        api={api}
+        onClose={() => setCatalogOpen(false)}
+        onSaved={() => {
+          reload();
+          void refreshSharedKeys([KPI_ADJUSTMENTS_KEY]);
+          window.dispatchEvent(new Event("kpi:point-slips-changed"));
+        }}
       />
       <AutoApproveDialog
         open={autoApproveOpen}

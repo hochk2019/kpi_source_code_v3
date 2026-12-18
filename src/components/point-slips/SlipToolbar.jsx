@@ -11,7 +11,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
 import { SLIP_GROUPS } from "../../../packages/domain/src/slipPoints.js";
-import { TOOLBAR as copy, NAMES, CHECKS, fillCopy } from "./pointSlipsCopy.js";
+import { groupsFromPageTypes } from "./model/slipCatalogModel.js";
+import { CATALOG, TOOLBAR as copy, NAMES, CHECKS, fillCopy } from "./pointSlipsCopy.js";
 
 // Thanh công cụ một hàng (design 5.3). Các nút của tính năng task sau vẫn render và gọi prop;
 // trang truyền handler "chưa mở gì" cho những cái chưa xây ở C2.
@@ -29,6 +30,7 @@ export default function SlipToolbar({
   group = "",
   onGroupChange = () => {},
   teams = [],
+  types = [],
   staff = "",
   onClearStaff = () => {},
   showMine = false,
@@ -45,6 +47,9 @@ export default function SlipToolbar({
   onGradeTeam = () => {},
   onAddSlip = () => {},
 }) {
+  const filterGroups = groupsFromPageTypes(types, { includeArchived: true });
+  const hasCatalogTypes = Array.isArray(types) && types.length > 0;
+
   return (
     <div className="flex flex-col gap-1" data-testid="slip-toolbar">
       <div className="flex flex-wrap items-center gap-2">
@@ -89,11 +94,23 @@ export default function SlipToolbar({
           onChange={(event) => onGroupChange(event.target.value)}
         >
           <option value="">{copy.everyGroup}</option>
-          {SLIP_GROUPS.map((entry) => (
-            <option key={entry.key} value={entry.key}>
-              {entry.label}
-            </option>
-          ))}
+          {hasCatalogTypes
+            ? filterGroups.map((entry) => (
+                <optgroup key={entry.key} label={entry.label}>
+                  <option value={entry.key}>{entry.label}</option>
+                  {entry.options.map((option) => (
+                    <option key={option.optionKey} value={option.optionKey}>
+                      {option.name}
+                      {option.status === "archived" ? CATALOG.archivedFilterSuffix : ""}
+                    </option>
+                  ))}
+                </optgroup>
+              ))
+            : SLIP_GROUPS.map((entry) => (
+                <option key={entry.key} value={entry.key}>
+                  {entry.label}
+                </option>
+              ))}
         </select>
         {staff ? (
           <span
