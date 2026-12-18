@@ -10,6 +10,7 @@ import {
   TEAM_LEAD_ROLE,
   getPermissionTemplate,
 } from '../../packages/domain/src/accountRoles.js';
+import { slipOptionKeyOf } from '../../packages/domain/src/slipPoints.js';
 import { buildV4App } from '../../server-v4/src/index.ts';
 import { DEFAULT_RULES } from '../../packages/domain/src/reportingKpiComputation.js';
 import { kpiAdjustmentsModule } from '../../server-v4/src/modules/kpi-adjustments/kpi-adjustments.module.ts';
@@ -347,6 +348,8 @@ function slipReaderStubs() {
 
 function createAdjustmentsStoreStub() {
   const records = new Map();
+  let catalogDoc = null;
+  const catalogVersions = [];
   let settings = {
     categories: {},
     updatedAt: null,
@@ -373,6 +376,74 @@ function createAdjustmentsStoreStub() {
     writeSettings: vi.fn(async (nextSettings) => {
       settings = clone(nextSettings);
       return clone(settings);
+    }),
+    readSlipCatalogDocument: vi.fn(async () => (catalogDoc ? clone(catalogDoc) : null)),
+    hasSlipCatalogDocument: vi.fn(async () => Boolean(catalogDoc && catalogDoc.version > 0)),
+    saveSlipCatalogDocument: vi.fn(async (payload) => {
+      catalogDoc = clone(payload.catalog);
+      catalogVersions.push({
+        version: payload.version,
+        savedAt: payload.savedAt,
+        savedBy: payload.savedBy,
+        note: payload.note,
+        changes: payload.changes.slice(),
+        snapshot: clone(payload.catalog),
+      });
+    }),
+    listSlipCatalogVersions: vi.fn(async () =>
+      catalogVersions
+        .slice()
+        .sort((a, b) => b.version - a.version)
+        .map((entry) => ({
+          version: entry.version,
+          savedAt: entry.savedAt,
+          savedBy: entry.savedBy,
+          note: entry.note,
+          changeCount: entry.changes.length,
+        })),
+    ),
+    readSlipCatalogVersion: vi.fn(async (version) => {
+      const entry = catalogVersions.find((v) => v.version === version);
+      if (!entry) return null;
+      return {
+        version: entry.version,
+        savedAt: entry.savedAt,
+        savedBy: entry.savedBy,
+        note: entry.note,
+        changes: entry.changes.slice(),
+      };
+    }),
+    readSlipCatalogSnapshot: vi.fn(async (version) => {
+      const entry = catalogVersions.find((v) => v.version === version);
+      return entry ? clone(entry.snapshot) : null;
+    }),
+    countSlipUsageByOptionKey: vi.fn(async () => {
+      const usage = {};
+      for (const record of records.values()) {
+        if (record.deletedAt) continue;
+        const key = slipOptionKeyOf(record.category, record.licenseCode) || record.category;
+        usage[key] = (usage[key] ?? 0) + 1;
+      }
+      return usage;
+    }),
+    softDeleteAdjustment: vi.fn(async (input) => {
+      const record = records.get(input.id);
+      if (!record || record.deletedAt || (record.version ?? 1) !== input.expectedVersion) {
+        throw new Error('version_conflict');
+      }
+      records.set(input.id, {
+        ...record,
+        deletedAt: input.deletedAt,
+        deletedBy: input.actor,
+        version: input.expectedVersion + 1,
+        history: [...(record.history ?? []), input.historyEntry],
+      });
+      return {
+        id: input.id,
+        deletedAt: input.deletedAt,
+        deletedBy: input.actor,
+        version: input.expectedVersion + 1,
+      };
     }),
   };
 }

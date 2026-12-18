@@ -83,6 +83,18 @@ const gradeEntriesBodySchema = z.object({
 
 // Body của POST /import/preview va /import/commit (design 4.6): moi truong ngoai row
 // deu la chuoi tuy chon nhu go trong Excel; tran 500 dong do service kiem.
+const catalogSaveBodySchema = z.object({
+  baseVersion: z.coerce.number().int().positive(),
+  groups: z.array(z.record(z.string(), z.unknown())),
+  types: z.array(z.record(z.string(), z.unknown())),
+  note: z.string().trim().max(200).optional(),
+});
+
+const catalogRestoreBodySchema = z.object({
+  baseVersion: z.coerce.number().int().positive(),
+  note: z.string().trim().max(200).optional(),
+});
+
 const importRowsBodySchema = z.object({
   rows: z
     .array(
@@ -273,6 +285,69 @@ export class KpiAdjustmentsController extends BaseController {
       this.handleSuccess(res, result);
     } catch (error) {
       this.handleAdjustmentError(error, res, 'update KPI adjustment settings');
+    }
+  }
+
+  async readCatalog(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActorOrNull(req);
+      this.requireActorOrPublicViewer(actor, req);
+      const result = await this.kpiAdjustmentsService.readCatalog(actor);
+      this.handleSuccess(res, result);
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'read slip catalog');
+    }
+  }
+
+  async saveCatalog(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const payload = parseOrInvalidRequest(catalogSaveBodySchema, req.body ?? {});
+      const result = await this.kpiAdjustmentsService.saveCatalog(actor, payload);
+      this.handleSuccess(res, result);
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'save slip catalog');
+    }
+  }
+
+  async listCatalogVersions(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActorOrNull(req);
+      this.requireActorOrPublicViewer(actor, req);
+      const result = await this.kpiAdjustmentsService.listCatalogVersions(actor);
+      this.handleSuccess(res, result);
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'list slip catalog versions');
+    }
+  }
+
+  async readCatalogVersion(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActorOrNull(req);
+      this.requireActorOrPublicViewer(actor, req);
+      const version = Number(req.params.version);
+      if (!Number.isFinite(version) || version < 1) {
+        throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Phiên bản danh mục không hợp lệ.');
+      }
+      const result = await this.kpiAdjustmentsService.readCatalogVersionDetail(actor, version);
+      this.handleSuccess(res, result);
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'read slip catalog version');
+    }
+  }
+
+  async restoreCatalogVersion(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const version = Number(req.params.version);
+      if (!Number.isFinite(version) || version < 1) {
+        throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Phiên bản danh mục không hợp lệ.');
+      }
+      const payload = parseOrInvalidRequest(catalogRestoreBodySchema, req.body ?? {});
+      const result = await this.kpiAdjustmentsService.restoreCatalogVersion(actor, version, payload);
+      this.handleSuccess(res, result);
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'restore slip catalog version');
     }
   }
 

@@ -15,6 +15,7 @@ export function buildReportingReadModels(rowsInput, options = {}) {
     from: normalizeText(options.from),
     to: normalizeText(options.to),
     adjustments: normalizeRecordList(options.adjustments),
+    slipCatalog: options.slipCatalog,
   });
 
   const ruleSet = toRuleSetReference(report?.rules);
@@ -76,6 +77,7 @@ export function buildMonthlyReportingAggregates(rowsInput, options = {}) {
       from: monthRange.from,
       to: monthRange.to,
       adjustments: normalizeRecordList(options.adjustments),
+      slipCatalog: options.slipCatalog,
     });
 
     items.push({

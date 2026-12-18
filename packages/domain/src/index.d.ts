@@ -14,3 +14,4 @@ export * from './reportingKpiComputation.js';
 export * from './reportingLegacyMath.js';
 export * from './reportingLegacySupport.js';
 export * from './sampleDeclarations.js';
+export * from './slipCatalog.js';

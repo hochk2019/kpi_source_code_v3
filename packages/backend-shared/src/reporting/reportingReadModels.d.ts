@@ -8,6 +8,7 @@ export function buildReportingReadModels(
     adjustments?: unknown[];
     limit?: number;
     officeCatalog?: Record<string, string>;
+    slipCatalog?: unknown;
   },
 ): {
   summary: Record<string, unknown>;
@@ -25,6 +26,7 @@ export function buildMonthlyReportingAggregates(
     adjustments?: unknown[];
     limit?: number;
     generatedAt?: Date;
+    slipCatalog?: unknown;
   },
 ): Record<string, unknown>;
 

@@ -56,6 +56,13 @@ function createMemoryStore() {
     },
     readSettings: async () => createDefaultAdjustmentSettings(),
     writeSettings: async (settings) => settings,
+    readSlipCatalogDocument: async () => null,
+    hasSlipCatalogDocument: async () => false,
+    saveSlipCatalogDocument: async () => {},
+    listSlipCatalogVersions: async () => [],
+    readSlipCatalogVersion: async () => null,
+    readSlipCatalogSnapshot: async () => null,
+    countSlipUsageByOptionKey: async () => ({}),
   };
 }
 

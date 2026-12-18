@@ -73,6 +73,31 @@ export type KpiAdjustmentSoftDeleteResult = {
   version: number;
 };
 
+export type SlipCatalogVersionSummary = {
+  version: number;
+  savedAt: string;
+  savedBy: string;
+  note: string;
+  changeCount: number;
+};
+
+export type SlipCatalogVersionDetail = {
+  version: number;
+  savedAt: string;
+  savedBy: string;
+  note: string;
+  changes: string[];
+};
+
+export type SlipCatalogSavePayload = {
+  catalog: Record<string, unknown>;
+  version: number;
+  savedAt: string;
+  savedBy: string;
+  note: string;
+  changes: string[];
+};
+
 export interface KpiAdjustmentsStore {
   readAdjustmentById(id: string): Promise<KpiAdjustmentStoredRecord | null>;
   createAdjustment(record: KpiAdjustmentStoredRecord): Promise<KpiAdjustmentStoredRecord>;
@@ -81,6 +106,13 @@ export interface KpiAdjustmentsStore {
   softDeleteAdjustment(input: KpiAdjustmentSoftDeleteInput): Promise<KpiAdjustmentSoftDeleteResult>;
   readSettings(): Promise<KpiAdjustmentSettingsDocument>;
   writeSettings(settings: KpiAdjustmentSettingsDocument): Promise<KpiAdjustmentSettingsDocument>;
+  readSlipCatalogDocument(): Promise<Record<string, unknown> | null>;
+  hasSlipCatalogDocument(): Promise<boolean>;
+  saveSlipCatalogDocument(payload: SlipCatalogSavePayload): Promise<void>;
+  listSlipCatalogVersions(): Promise<SlipCatalogVersionSummary[]>;
+  readSlipCatalogVersion(version: number): Promise<SlipCatalogVersionDetail | null>;
+  readSlipCatalogSnapshot(version: number): Promise<Record<string, unknown> | null>;
+  countSlipUsageByOptionKey(): Promise<Record<string, number>>;
 }
 
 export function createDefaultAdjustmentSettings(): KpiAdjustmentSettingsDocument {

@@ -17,5 +17,6 @@ export * from "./reportingLegacyMath.js";
 export * from "./reportingLegacySupport.js";
 export * from "./sampleDeclarations.js";
 export * from "./slipPoints.js";
+export * from "./slipCatalog.js";
 export * from "./slipDeclarationKpi.js";
 export * from "./teamTimeline.js";

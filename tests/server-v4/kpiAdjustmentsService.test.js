@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { KpiAdjustmentsService } from '../../server-v4/src/modules/kpi-adjustments/kpiAdjustmentsService.ts';
 import { createDefaultAdjustmentSettings } from '../../server-v4/src/modules/kpi-adjustments/kpiAdjustmentsStore.ts';
 import { ROSTER, LEAD, MANAGER, STAFF_HA } from './helpers/slipFixtures.js';
+import { slipCatalogStoreStub } from './helpers/slipCatalogStoreStub.js';
 
 // v4-save-paths 5.6: đổi trạng thái riêng (KT-01), xóa mềm (QĐ-01, QĐ-02), chặn tự duyệt (QĐ-03), expectedVersion.
 // kpi-adjustments-upgrade A3: service ghi qua slipRules/slipPoints, body không còn status/teamName/unitPoints.
@@ -48,6 +49,7 @@ function createStore(initial = [], settingsPatch = {}) {
     }),
     readSettings: vi.fn(async () => structuredClone(settings)),
     writeSettings: vi.fn(async (next) => next),
+    ...slipCatalogStoreStub(() => [...rows.values()]),
   };
 }
 

@@ -1,7 +1,8 @@
 // Chấm điểm cả tổ và nhập từ Excel (spec kpi-adjustments-upgrade, design 4.5 va 4.6).
 // Thuần: không đọc đồng hồ, không I/O — service truyền rows sống, settings, timeline, today.
 
-import { GRADE_CATEGORIES, resolveSlipUnits } from '../../../../packages/domain/src/slipPoints.js';
+import { GRADE_CATEGORIES } from '../../../../packages/domain/src/slipPoints.js';
+import { effectiveSlipCatalog, importOptionsFromCatalog, resolveSlipUnitsResolved } from './slipCatalogBridge.js';
 import { lastDayOfMonth, resolveTeamMember, type TeamTimeline } from '../../../../packages/domain/src/teamTimeline.js';
 import { normalizeName } from '../../../../packages/domain/src/reportingLegacySupport.js';
 
@@ -25,6 +26,7 @@ export function planGradeEntries(input: {
   entries: GradeEntry[];
   rows: Record<string, unknown>[];
   settings: unknown;
+  catalog?: Record<string, unknown> | null;
   timeline: TeamTimeline;
   today: string;
   actor: KpiAdjustmentActor;
@@ -53,8 +55,9 @@ export function planGradeEntries(input: {
       return { ok: false, message: `Dòng ${n}: không tìm thấy nhân viên "${typed}" ở trang Tổ đội.` };
     }
     const grade = entry.grade;
-    const units = resolveSlipUnits(category, input.settings);
-    const validGrade = typeof grade === 'number' && (units?.grades ?? []).some((g: { value: number }) => g.value === grade);
+    const units = resolveSlipUnitsResolved(category, effectiveSlipCatalog(input.catalog, input.settings as Record<string, unknown>), input.settings as Record<string, unknown>);
+    const gradeList = Array.isArray(units?.grades) ? units.grades : [];
+    const validGrade = typeof grade === 'number' && gradeList.some((g: { value: number }) => g.value === grade);
     if (grade !== null && !validGrade) {
       return { ok: false, message: `Dòng ${n}: mức đánh giá không hợp lệ.` };
     }
@@ -110,7 +113,21 @@ export type ImportPlanRow = {
 const typeKeyOf = (value: unknown): string =>
   stripDiacritics(String(value ?? '')).toLowerCase().replace(/\s+/g, ' ').trim();
 
-const ALL_IMPORT_OPTIONS = SLIP_GROUPS.flatMap((group) => group.options);
+function matchImportOption(
+  typedType: string,
+  catalog: ReturnType<typeof effectiveSlipCatalog> | null,
+  settings: Record<string, unknown> | undefined,
+) {
+  const wanted = typeKeyOf(typedType);
+  const entries = importOptionsFromCatalog(catalog, settings);
+  for (const entry of entries) {
+    if (typeKeyOf(entry.matchKey) === wanted) return entry.option;
+  }
+  const fallback = SLIP_GROUPS.flatMap((group) => group.options).find(
+    (candidate) => typeKeyOf(candidate.fullLabel) === wanted || typeKeyOf(candidate.optionKey) === wanted,
+  );
+  return fallback ?? null;
+}
 
 // Luat 2: mm/yyyy, m/yyyy hoac yyyy-mm — chuan hoa ve yyyy-mm.
 const parseImportMonth = (raw: unknown): string | null => {
@@ -145,16 +162,19 @@ export function planImportRows(input: {
   rows: Record<string, unknown>[];
   existing: Record<string, unknown>[];
   settings: unknown;
+  catalog?: Record<string, unknown> | null;
   timeline: TeamTimeline;
   today: string;
   actor: KpiAdjustmentActor;
   declarationPointsFor?: (optionKey: string, references: string[]) => number | null;
 }): { rows: ImportPlanRow[]; valid: number; invalid: number } {
+  const catalog = effectiveSlipCatalog(input.catalog, input.settings as Record<string, unknown>);
   const ctx: SlipRuleContext = {
     actor: input.actor,
     settings: input.settings as SlipRuleContext['settings'],
     timeline: input.timeline,
     today: input.today,
+    catalog,
   };
   // existing la cac phieu song do service truyen vao; chi con cho duyet hoac da duyet moi chan trung.
   const live = (Array.isArray(input.existing) ? input.existing : []).filter((row) => row.status !== 'rejected');
@@ -169,10 +189,7 @@ export function planImportRows(input: {
 
     // Luat 1: nhan dien loai phieu.
     const typedType = String(raw.type ?? '').trim();
-    const wanted = typeKeyOf(typedType);
-    const option = ALL_IMPORT_OPTIONS.find(
-      (candidate) => typeKeyOf(candidate.fullLabel) === wanted || typeKeyOf(candidate.optionKey) === wanted,
-    );
+    const option = matchImportOption(typedType, catalog, input.settings as Record<string, unknown>);
     if (!option) {
       fail(`Không nhận ra loại phiếu "${typedType}".`);
       continue;

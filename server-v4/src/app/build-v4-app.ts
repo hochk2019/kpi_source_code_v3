@@ -3,7 +3,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { Pool } from 'pg';
 
-import { findSlipOption, slipOptionKeyOf } from '../../../packages/domain/src/slipPoints.js';
+import { slipOptionKeyOf } from '../../../packages/domain/src/slipPoints.js';
+import { fullLabelForRow } from '../modules/kpi-adjustments/slipCatalogBridge.js';
 import type { SlipRef } from '../modules/declarations/declarationPageService.js';
 
 import { gzipJsonResponses } from './gzip-json-response.js';
@@ -183,8 +184,6 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
         return result.rows.map((row) => {
           const category = typeof row.category === 'string' ? row.category : '';
           const licenseCode = typeof row.license_code === 'string' ? row.license_code : undefined;
-          const optionKey = slipOptionKeyOf(category, licenseCode);
-          const option = optionKey ? findSlipOption(optionKey) : null;
           const rawPoints = row.total_points;
           const points = rawPoints === null || rawPoints === undefined ? null : Number(rawPoints);
           const rawDeclPts = row.declaration_points;
@@ -194,7 +193,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
             id: typeof row.id === 'string' ? row.id : '',
             month: typeof row.month === 'string' ? row.month : '',
             staffName: typeof row.staff_name === 'string' ? row.staff_name : '',
-            label: option?.fullLabel ?? category,
+            label: fullLabelForRow(category, licenseCode, null, undefined, category),
             points: points !== null && Number.isFinite(points) ? points : null,
             declarationPoints:
               declarationPoints !== null && Number.isFinite(declarationPoints) ? declarationPoints : null,
@@ -513,6 +512,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           declarationsReader: persistence.declarationsReader,
           kpiRulesReader: persistence.kpiRulesReader,
           teamsReader: persistence.teamsReader,
+          slipCatalogReader: persistence.adjustmentsStore,
         }, options.reporting, persistence.authStore),
       );
       continue;

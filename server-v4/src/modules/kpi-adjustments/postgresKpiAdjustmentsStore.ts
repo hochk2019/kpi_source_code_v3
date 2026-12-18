@@ -11,7 +11,15 @@ import {
   type KpiAdjustmentSoftDeleteResult,
   type KpiAdjustmentStoredRecord,
   type KpiAdjustmentsStore,
+  type SlipCatalogSavePayload,
+  type SlipCatalogVersionDetail,
+  type SlipCatalogVersionSummary,
 } from './kpiAdjustmentsStore.js';
+import {
+  CREATE_SLIP_CATALOG_VERSIONS_TABLE_SQL,
+  SLIP_CATALOG_CONFIG_KEY,
+  mapUsageRowsToOptionKeys,
+} from './slipCatalogStoreShared.js';
 
 type PoolLike = Pick<Pool, 'query'> & Partial<Pick<Pool, 'connect'>>;
 
@@ -269,6 +277,105 @@ export class PostgresKpiAdjustmentsStore implements KpiAdjustmentsStore {
     return cloneAdjustmentSettings(normalized);
   }
 
+  async readSlipCatalogDocument(): Promise<Record<string, unknown> | null> {
+    await this.ensureInitialized();
+    const result = await this.pool.query<ConfigDocumentRow>(READ_SETTINGS_SQL, [SLIP_CATALOG_CONFIG_KEY]);
+    const doc = result.rows[0]?.document;
+    return doc && typeof doc === 'object' && !Array.isArray(doc) ? (doc as Record<string, unknown>) : null;
+  }
+
+  async hasSlipCatalogDocument(): Promise<boolean> {
+    const doc = await this.readSlipCatalogDocument();
+    return Boolean(doc && typeof doc.version === 'number' && doc.version > 0);
+  }
+
+  async saveSlipCatalogDocument(payload: SlipCatalogSavePayload): Promise<void> {
+    await this.ensureInitialized();
+    await withPgTransaction(this.pool, async (client) => {
+      await client.query(UPSERT_SETTINGS_SQL, [
+        SLIP_CATALOG_CONFIG_KEY,
+        JSON.stringify(payload.catalog),
+        payload.savedAt,
+        null,
+      ]);
+      await client.query(
+        'INSERT INTO kpi_slip_catalog_versions (version, saved_at, saved_by, note, changes, snapshot) ' +
+          'VALUES ($1, $2::timestamptz, $3, $4, $5::jsonb, $6::jsonb) ' +
+          'ON CONFLICT (version) DO NOTHING',
+        [
+          payload.version,
+          payload.savedAt,
+          payload.savedBy,
+          payload.note,
+          JSON.stringify(payload.changes),
+          JSON.stringify(payload.catalog),
+        ],
+      );
+    });
+  }
+
+  async listSlipCatalogVersions(): Promise<SlipCatalogVersionSummary[]> {
+    await this.ensureInitialized();
+    const result = await this.pool.query<{
+      version?: unknown;
+      saved_at?: unknown;
+      saved_by?: unknown;
+      note?: unknown;
+      changes?: unknown;
+    }>(
+      'SELECT version, saved_at, saved_by, note, changes FROM kpi_slip_catalog_versions ORDER BY version DESC',
+    );
+    return result.rows.map((row) => {
+      const changes = Array.isArray(row.changes) ? row.changes : [];
+      return {
+        version: Number(row.version) || 0,
+        savedAt: normalizeTimestamp(row.saved_at),
+        savedBy: normalizeText(row.saved_by),
+        note: normalizeText(row.note),
+        changeCount: changes.length,
+      };
+    });
+  }
+
+  async readSlipCatalogVersion(version: number): Promise<SlipCatalogVersionDetail | null> {
+    await this.ensureInitialized();
+    const result = await this.pool.query<{
+      version?: unknown;
+      saved_at?: unknown;
+      saved_by?: unknown;
+      note?: unknown;
+      changes?: unknown;
+    }>('SELECT version, saved_at, saved_by, note, changes FROM kpi_slip_catalog_versions WHERE version = $1', [version]);
+    const row = result.rows[0];
+    if (!row) return null;
+    const changes = Array.isArray(row.changes) ? row.changes.map((c) => String(c)) : [];
+    return {
+      version: Number(row.version) || 0,
+      savedAt: normalizeTimestamp(row.saved_at),
+      savedBy: normalizeText(row.saved_by),
+      note: normalizeText(row.note),
+      changes,
+    };
+  }
+
+  async readSlipCatalogSnapshot(version: number): Promise<Record<string, unknown> | null> {
+    await this.ensureInitialized();
+    const result = await this.pool.query<{ snapshot?: unknown }>(
+      'SELECT snapshot FROM kpi_slip_catalog_versions WHERE version = $1',
+      [version],
+    );
+    const snap = result.rows[0]?.snapshot;
+    return snap && typeof snap === 'object' && !Array.isArray(snap) ? (snap as Record<string, unknown>) : null;
+  }
+
+  async countSlipUsageByOptionKey(): Promise<Record<string, number>> {
+    await this.ensureInitialized();
+    const result = await this.pool.query<{ category?: unknown; license_code?: unknown; count?: unknown }>(
+      'SELECT category, license_code, COUNT(*)::int AS count FROM kpi_adjustments WHERE deleted_at IS NULL GROUP BY category, license_code',
+    );
+    return mapUsageRowsToOptionKeys(result.rows);
+  }
+
   private async ensureInitialized(): Promise<void> {
     if (!this.initializationPromise) {
       this.initializationPromise = initializeKpiAdjustmentsStorage(this.pool).catch((error) => {
@@ -286,6 +393,7 @@ async function initializeKpiAdjustmentsStorage(pool: PoolLike): Promise<void> {
   await pool.query(CREATE_KPI_ADJUSTMENTS_MONTH_STATUS_INDEX_SQL);
   await pool.query(ENSURE_VERSION_COLUMN_SQL);
   await pool.query(CREATE_CONFIG_DOCUMENTS_TABLE_SQL);
+  await pool.query(CREATE_SLIP_CATALOG_VERSIONS_TABLE_SQL);
 }
 
 function toUpsertParams(record: KpiAdjustmentStoredRecord): unknown[] {

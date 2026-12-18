@@ -21,6 +21,7 @@ export async function buildLegacyReportData(
     from?: string;
     to?: string;
     adjustments?: readonly Record<string, unknown>[];
+    slipCatalog?: unknown;
   }
 ): Promise<LegacyReportData> {
   return buildSharedLegacyReportData(rowsInput, options);

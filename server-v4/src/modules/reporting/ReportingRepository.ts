@@ -7,6 +7,10 @@ import type { KpiRulesAsyncReader } from '../kpi-rules/kpiRulesAsyncReader.js';
 import type { KpiRuleCollection, KpiRuleSet } from '../kpi-rules/kpiRuleDefaults.js';
 import { TeamsRepository, type TeamRoster } from '../teams/TeamsRepository.js';
 import type { TeamRosterAsyncReader } from '../teams/teamRosterAsyncReader.js';
+import {
+  normalizeSlipCatalog,
+  type SlipCatalog,
+} from '../../../../packages/domain/src/slipCatalog.js';
 
 const MONTHLY_AGGREGATE_KEY = 'kpi_reporting_monthly_aggregates_v1';
 const DEFAULT_MONTHLY_AGGREGATE_KEY = 'kpi_reporting_monthly_aggregates_default_v1';
@@ -22,6 +26,12 @@ export type ReportingSourceSnapshot = {
   ruleTimeline: import('../../../../packages/domain/src/ruleTimeline.js').RuleTimelineEntry[];
   /** spec hq-office-stats: mã chi cục (uppercase) -> tên hiển thị; rỗng khi chưa có bảng danh mục. */
   officeCatalog: Record<string, string>;
+  slipCatalog: SlipCatalog | null;
+};
+
+export type SlipCatalogReader = {
+  hasSlipCatalogDocument(): Promise<boolean>;
+  readSlipCatalogDocument(): Promise<Record<string, unknown> | null>;
 };
 
 export type ReportingRepositoryReaders = {
@@ -29,6 +39,7 @@ export type ReportingRepositoryReaders = {
   declarationsReader: DeclarationAsyncReader;
   kpiRulesReader: KpiRulesAsyncReader;
   teamsReader: TeamRosterAsyncReader;
+  slipCatalogReader?: SlipCatalogReader;
 };
 
 export class ReportingRepository {
@@ -37,6 +48,7 @@ export class ReportingRepository {
   private readonly teamsRepository: TeamsRepository;
   private readonly adjustmentsReader: AdjustmentAsyncReader;
   private readonly declarationsReader: DeclarationAsyncReader;
+  private readonly slipCatalogReader?: SlipCatalogReader;
 
   constructor(
     private readonly projections: ReportingProjectionPersistence,
@@ -47,6 +59,7 @@ export class ReportingRepository {
     this.rulesRepository = new KpiRulesRepository(readers.kpiRulesReader);
     this.teamsRepository = new TeamsRepository(readers.teamsReader);
     this.adjustmentsReader = readers.adjustmentsReader;
+    this.slipCatalogReader = readers.slipCatalogReader;
   }
 
   async readReportingSnapshot(): Promise<ReportingSourceSnapshot> {
@@ -57,6 +70,12 @@ export class ReportingRepository {
       this.teamsRepository.listRoster(),
       this.declarationsReader.readHqOfficeCatalog?.() ?? Promise.resolve([]),
     ]);
+
+    let slipCatalog: SlipCatalog | null = null;
+    if (this.slipCatalogReader && (await this.slipCatalogReader.hasSlipCatalogDocument())) {
+      const raw = await this.slipCatalogReader.readSlipCatalogDocument();
+      slipCatalog = normalizeSlipCatalog(raw);
+    }
 
     const officeCatalog: Record<string, string> = {};
     for (const entry of officeCatalogRows) {
@@ -73,6 +92,7 @@ export class ReportingRepository {
       adjustments: normalizeAdjustmentList(adjustments),
       ruleTimeline: Array.isArray(ruleCollection.timeline) ? ruleCollection.timeline : [],
       officeCatalog,
+      slipCatalog,
     };
   }
 

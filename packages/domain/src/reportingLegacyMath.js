@@ -28,6 +28,7 @@ import { computeLicenseSnapshot } from "./licenseSummary.js";
 
 import { normalizeRuleTimeline, resolveRuleEntry, rulesWithLaterCodes, timelinePeriods } from "./ruleTimeline.js";
 import { listUnclassifiedTypeCodes } from "./unclassifiedTypeCodes.js";
+import { normalizeSlipCatalog, slipFullLabel, slipGroupOf, slipTypeByCategory } from "./slipCatalog.js";
 
 import { buildTeamTimeline, lastDayOfMonth, resolveTeamMember } from "./teamTimeline.js";
 
@@ -783,7 +784,7 @@ function detectPreferredMonthFirst(rows) {
 
 
 
-export function buildReportData(rowsInput, { roster, rules, from, to, adjustments = [], ruleTimeline } = {}) {
+export function buildReportData(rowsInput, { roster, rules, from, to, adjustments = [], ruleTimeline, slipCatalog } = {}) {
 
   const rows = Array.isArray(rowsInput) ? rowsInput : [];
 
@@ -1213,14 +1214,29 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
     const startMonth = start ? start.slice(0, 7) : null;
     const endMonth = end ? end.slice(0, 7) : null;
+    const catalog = slipCatalog ? normalizeSlipCatalog(slipCatalog) : null;
 
     for (const adj of adjustments) {
 
       if (!adj) continue;
 
-      const label = KPI_ADJUSTMENT_CATEGORY_CONFIG[adj.category]?.label || normalizeStr(adj.category) || 'Điểm bổ sung';
+      let label = KPI_ADJUSTMENT_CATEGORY_CONFIG[adj.category]?.label || normalizeStr(adj.category) || 'Điểm bổ sung';
+      let catalogEnrichment = {};
+      if (catalog) {
+        const slipType = slipTypeByCategory(catalog, adj.category, adj.licenseCode);
+        if (slipType) {
+          label = slipFullLabel(catalog, slipType);
+          const group = slipGroupOf(catalog, slipType.group);
+          catalogEnrichment = {
+            optionKey: slipType.key,
+            groupKey: slipType.group,
+            groupLabel: group?.name ?? slipType.group,
+            fault: slipType.fault ?? null,
+          };
+        }
+      }
 
-      const entry = { ...adj, label };
+      const entry = { ...adj, label, ...catalogEnrichment };
 
       adjustmentMeta.list.push(entry);
 

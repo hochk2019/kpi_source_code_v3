@@ -261,6 +261,7 @@ export class ReportingService {
       to: query.to,
       adjustments: snapshot.adjustments,
       officeCatalog: snapshot.officeCatalog,
+      slipCatalog: snapshot.slipCatalog ?? undefined,
     }) as unknown as ReportingViewReadModels;
     const range = baseModels.summary.range;
     const from = normalizeText(query.from) || range?.from || '';
@@ -318,6 +319,7 @@ export class ReportingService {
       to: query.to,
       adjustments: snapshot.adjustments,
       officeCatalog: snapshot.officeCatalog,
+      slipCatalog: snapshot.slipCatalog ?? undefined,
     });
     return pickDetailRows(readModels as unknown as Record<string, unknown>, scope, key);
   }
@@ -545,6 +547,7 @@ export class ReportingService {
         rules: sourceSnapshot.activeRuleSet,
         ruleTimeline: sourceSnapshot.ruleTimeline,
         adjustments: sourceSnapshot.adjustments,
+        slipCatalog: sourceSnapshot.slipCatalog ?? undefined,
         from: query.from,
         to: query.to,
         limit: query.limit,

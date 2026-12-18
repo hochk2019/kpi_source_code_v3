@@ -16,6 +16,7 @@ import { PostgresAdjustmentAsyncReader } from '../../server-v4/src/modules/kpi-a
 import { PostgresKpiRulesAsyncReader } from '../../server-v4/src/modules/kpi-rules/postgresKpiRulesAsyncReader.ts';
 import { PostgresMstAssignmentAsyncReader } from '../../server-v4/src/modules/mst-assignments/postgresMstAssignmentAsyncReader.ts';
 import { LEGACY_BUSINESS_HOT_PATH_KEYS } from '../../server-v4/src/persistence/businessSnapshotReader.ts';
+import { slipCatalogStoreStub } from './helpers/slipCatalogStoreStub.js';
 
 const clone = (value) => (value === null || value === undefined ? value : JSON.parse(JSON.stringify(value)));
 // date-effective A2: collection gio mang kem timeline; mock tra [] cho bang kpi_rule_timeline.
@@ -187,6 +188,7 @@ describe('PR-S Điểm KPI +/- qua route (mức máy chủ)', () => {
       updateAdjustment: vi.fn(async (record) => (records.set(record.id, clone(record)), clone(record))),
       readSettings: vi.fn(async () => clone(settings)),
       writeSettings: vi.fn(async (next) => ((settings = clone(next)), clone(settings))),
+      ...slipCatalogStoreStub(() => [...records.values()]),
     };
     const authStore = {
       listAccounts: async () => clone(ACCOUNTS),

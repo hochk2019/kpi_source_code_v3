@@ -26,5 +26,26 @@ export function createNoopKpiAdjustmentsStore(): KpiAdjustmentsStore {
     async writeSettings(settings) {
       return cloneAdjustmentSettings(settings);
     },
+    async readSlipCatalogDocument() {
+      return null;
+    },
+    async hasSlipCatalogDocument() {
+      return false;
+    },
+    async saveSlipCatalogDocument() {
+      throw new Error(STORE_NOT_CONFIGURED_ERROR);
+    },
+    async listSlipCatalogVersions() {
+      return [];
+    },
+    async readSlipCatalogVersion() {
+      return null;
+    },
+    async readSlipCatalogSnapshot() {
+      return null;
+    },
+    async countSlipUsageByOptionKey() {
+      return {};
+    },
   };
 }

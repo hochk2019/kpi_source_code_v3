@@ -1,12 +1,14 @@
 // Hình dạng đọc của trang Điểm cộng trừ (spec kpi-adjustments-upgrade, design 4.1 va 4.2).
 // Thuần: không đọc đồng hồ, không I/O — service truyền rows đã sanitize, roster, settings, actor.
 
+import { slipOptionKeyOf } from '../../../../packages/domain/src/slipPoints.js';
 import {
-  findSlipOption,
-  listSlipOptions,
-  resolveSlipUnits,
-  slipOptionKeyOf,
-} from '../../../../packages/domain/src/slipPoints.js';
+  effectiveSlipCatalog,
+  findResolvedSlipOption,
+  fullLabelForRow,
+  listResolvedSlipOptions,
+  resolveSlipUnitsResolved,
+} from './slipCatalogBridge.js';
 import { buildTeamTimeline, lastDayOfMonth, resolveTeamMember, type TeamTimeline } from '../../../../packages/domain/src/teamTimeline.js';
 
 import type { KpiAdjustmentActor } from './kpiAdjustmentsStore.js';
@@ -53,16 +55,32 @@ function lastRejection(row: Row, history: HistoryEntry[]): HistoryEntry | null {
   return null;
 }
 
-function fullLabelOf(row: Row): { optionKey: string; kind: 'quantity' | 'grade'; fullLabel: string } {
+function fullLabelOf(
+  row: Row,
+  catalog: ReturnType<typeof effectiveSlipCatalog> | null,
+  settings: Record<string, unknown> | undefined,
+): { optionKey: string; kind: 'quantity' | 'grade'; fullLabel: string } {
   const licenseCode = str((row as Record<string, unknown>).licenseCode) || undefined;
-  const optionKey = slipOptionKeyOf(row.category, licenseCode);
-  const option = optionKey ? findSlipOption(optionKey) : undefined;
-  if (!option) return { optionKey: '', kind: 'quantity', fullLabel: str(row.categoryLabel) };
+  const categoryHint = str(row.category);
+  const optionKey = slipOptionKeyOf(categoryHint, licenseCode) || categoryHint;
+  const option = optionKey ? findResolvedSlipOption(optionKey, catalog, settings) : undefined;
+  if (!option) {
+    return {
+      optionKey: '',
+      kind: 'quantity',
+      fullLabel: fullLabelForRow(row.category, licenseCode, catalog, settings, str(row.categoryLabel)),
+    };
+  }
   return { optionKey: option.optionKey, kind: option.kind, fullLabel: option.fullLabel };
 }
 
-function slipViewOf(row: Row, actor: KpiAdjustmentActor | null) {
-  const { optionKey, kind, fullLabel } = fullLabelOf(row);
+function slipViewOf(
+  row: Row,
+  actor: KpiAdjustmentActor | null,
+  catalog: ReturnType<typeof effectiveSlipCatalog> | null,
+  settings: Record<string, unknown> | undefined,
+) {
+  const { optionKey, kind, fullLabel } = fullLabelOf(row, catalog, settings);
   const history = historyOf(row);
   const rejection = lastRejection(row, history);
   return {
@@ -104,15 +122,17 @@ export function buildSlipPage(input: {
   roster: unknown;
   settings: { categories?: Record<string, unknown>; autoApprove?: { enabled?: boolean; updatedBy?: string | null; updatedAt?: string | null } | null };
   actor: KpiAdjustmentActor | null;
+  catalog?: Record<string, unknown> | null;
 }) {
   const { month, today, rows, roster, settings, actor } = input;
+  const catalog = effectiveSlipCatalog(input.catalog, settings as Record<string, unknown>);
   const timeline = buildTeamTimeline(roster);
   const atDay = lastDayOfMonth(month);
 
   const items = rows
     .filter((row) => row.month === month)
     .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0))
-    .map((row) => slipViewOf(row, actor));
+    .map((row) => slipViewOf(row, actor, catalog, settings as Record<string, unknown>));
 
   const monthCounts: Record<string, number> = {};
   for (const row of rows) {
@@ -177,31 +197,46 @@ export function buildSlipPage(input: {
 
   const teams = (rosterObj.teams ?? []).map((team) => str(team.name)).filter(Boolean);
 
-  const types = listSlipOptions().map((option) => {
-    const units = resolveSlipUnits(option.optionKey, settings) ?? { unit: 0, extraUnit: null, grades: null };
+  const types = listResolvedSlipOptions(catalog, settings as Record<string, unknown>).map((option) => {
+    const units = resolveSlipUnitsResolved(option.optionKey, catalog, settings as Record<string, unknown>) ?? {
+      unit: 0,
+      extraUnit: null,
+      grades: null,
+    };
+    const catalogType = (catalog.types ?? []).find((t) => t.key === option.optionKey);
     return {
       optionKey: option.optionKey,
       group: option.group,
       groupLabel: option.groupLabel,
       label: option.label,
+      name: catalogType?.name ?? option.label,
       fullLabel: option.fullLabel,
       category: option.category,
       licenseCode: option.licenseCode ?? '',
       kind: option.kind,
       unit: units.unit,
       extraUnit: units.extraUnit,
-      grades: units.grades ? units.grades.map((g: { value: number; label: string }) => ({ value: g.value, label: g.label })) : null,
+      grades: Array.isArray(units.grades)
+        ? units.grades.map((g: { value: number; label: string }) => ({ value: g.value, label: g.label }))
+        : null,
       needsDeclaration: option.needsDeclaration,
       noteAlways: option.noteAlways,
       hasExtra: option.hasExtra,
+      status: catalogType?.status ?? 'active',
     };
   });
 
   return { month, today, items, monthCounts, viewer, autoApprove, people, teams, types };
 }
 
-export function buildSlipInbox(input: { rows: Row[]; actor: KpiAdjustmentActor | null }) {
+export function buildSlipInbox(input: {
+  rows: Row[];
+  actor: KpiAdjustmentActor | null;
+  catalog?: Record<string, unknown> | null;
+  settings?: Record<string, unknown>;
+}) {
   const { rows, actor } = input;
+  const catalog = effectiveSlipCatalog(input.catalog, input.settings);
   const kind = viewerKindOf(actor);
   const own = usernameKey(actor?.username);
 
@@ -216,7 +251,7 @@ export function buildSlipInbox(input: { rows: Row[]; actor: KpiAdjustmentActor |
       id: row.id,
       month: row.month,
       staffName: str(row.staffName),
-      fullLabel: fullLabelOf(row).fullLabel,
+      fullLabel: fullLabelOf(row, catalog, input.settings).fullLabel,
       totalPoints: numOrNull((row as Record<string, unknown>).totalPoints),
       declarationPoints: numOrNull((row as Record<string, unknown>).declarationPoints ?? (row as Record<string, unknown>).declaration_points),
       createdBy: str(row.createdBy),
@@ -236,7 +271,7 @@ export function buildSlipInbox(input: { rows: Row[]; actor: KpiAdjustmentActor |
         .map(({ row, rejection }) => ({
           id: row.id,
           month: row.month,
-          fullLabel: fullLabelOf(row).fullLabel,
+          fullLabel: fullLabelOf(row, catalog, input.settings).fullLabel,
           totalPoints: numOrNull((row as Record<string, unknown>).totalPoints),
           declarationPoints: numOrNull((row as Record<string, unknown>).declarationPoints ?? (row as Record<string, unknown>).declaration_points),
           reason: rejection?.detail ?? '',
@@ -286,8 +321,8 @@ export function lookupDeclarations(input: {
         && strList((row as Record<string, unknown>).references).some((ref) => sameDeclaration(ref, facts.soTk)))
       .map((row) => ({
         id: row.id,
-        optionKey: fullLabelOf(row).optionKey,
-        fullLabel: fullLabelOf(row).fullLabel,
+        optionKey: fullLabelOf(row, effectiveSlipCatalog(null), {}).optionKey,
+        fullLabel: fullLabelOf(row, effectiveSlipCatalog(null), {}).fullLabel,
         staffName: str(row.staffName),
         status: row.status,
       }));

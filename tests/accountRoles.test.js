@@ -11,6 +11,7 @@ import {
 } from '../packages/domain/src/accountRoles.js';
 
 // admin-area-upgrade A2: bang quyen moi 17 khoa, dung thu tu design 3.1.
+// slip-type-catalog S29: them adjustManageTypes ngay sau adjustOverridePoints (18 khoa).
 const EXPECTED_KEY_ORDER = [
   'importUpload',
   'importEdit',
@@ -22,6 +23,7 @@ const EXPECTED_KEY_ORDER = [
   'adjustSubmit',
   'adjustApprove',
   'adjustOverridePoints',
+  'adjustManageTypes',
   'reportsExport',
   'reportsSchedule',
   'dataHealthView',
@@ -36,23 +38,24 @@ function countTrue(permissions) {
 }
 
 describe('accountRoles – danh sách khóa quyền (admin-area-upgrade A2)', () => {
-  it('ACCOUNT_PERMISSION_KEYS gồm đúng 17 khóa theo thứ tự của design 3.1', () => {
+  it('ACCOUNT_PERMISSION_KEYS gồm đúng 18 khóa theo thứ tự của design 3.1 + slip-type-catalog', () => {
     expect([...ACCOUNT_PERMISSION_KEYS]).toEqual(EXPECTED_KEY_ORDER);
   });
 });
 
 describe('accountRoles – mẫu quyền theo vai trò', () => {
-  it('quản trị viên có cả 17 quyền', () => {
+  it('quản trị viên có cả 18 quyền', () => {
     const perms = getPermissionTemplate(ADMIN_ROLE);
-    expect(countTrue(perms)).toBe(17);
+    expect(countTrue(perms)).toBe(18);
     for (const key of EXPECTED_KEY_ORDER) {
       expect(perms[key]).toBe(true);
     }
   });
 
-  it('quản lý có 13 quyền; không có accountManage, dataOverride, dataHealthManage, reportsSchedule', () => {
+  it('quản lý có 14 quyền gồm adjustManageTypes; không có accountManage, dataOverride, dataHealthManage, reportsSchedule', () => {
     const perms = getPermissionTemplate(MANAGER_ROLE);
-    expect(countTrue(perms)).toBe(13);
+    expect(countTrue(perms)).toBe(14);
+    expect(perms.adjustManageTypes).toBe(true);
     expect(perms.accountManage).toBe(false);
     expect(perms.dataOverride).toBe(false);
     expect(perms.dataHealthManage).toBe(false);

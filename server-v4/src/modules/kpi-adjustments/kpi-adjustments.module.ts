@@ -10,6 +10,11 @@ export const kpiAdjustmentsModule = createDomainModule({
       name: 'adjustments',
       routes: [
         { method: 'GET', path: '/', purpose: 'List KPI adjustments by month, staff, team, or status.' },
+        { method: 'GET', path: '/catalog', purpose: 'Read the slip type catalog with usage counts.' },
+        { method: 'PUT', path: '/catalog', purpose: 'Save a new slip catalog version.' },
+        { method: 'GET', path: '/catalog/versions', purpose: 'List slip catalog version history.' },
+        { method: 'GET', path: '/catalog/versions/:version', purpose: 'Read one slip catalog version change list.' },
+        { method: 'POST', path: '/catalog/versions/:version/restore', purpose: 'Restore a slip catalog version as a new version.' },
         { method: 'GET', path: '/page', purpose: 'Read the full adjustments page payload for one month (viewer, items, people, types).' },
         { method: 'GET', path: '/inbox', purpose: 'Read the signed-in user notification inbox (pending approvals, rejected own slips).' },
         { method: 'GET', path: '/declaration-lookup', purpose: 'Look up customs declarations by number, tax code, or company name for the slip form.' },

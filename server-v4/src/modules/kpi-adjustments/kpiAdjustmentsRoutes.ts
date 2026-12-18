@@ -40,6 +40,11 @@ export function buildKpiAdjustmentsRouter(
   router.get('/settings', (req, res) => void controller.readSettings(req, res));
   router.put('/settings', (req, res) => void controller.updateSettings(req, res));
   // Đường cố định đăng ký trước /:adjustmentId (design 4.1, 4.2, 4.3).
+  router.get('/catalog', allowPublicViewer, (req, res) => void controller.readCatalog(req, res));
+  router.put('/catalog', (req, res) => void controller.saveCatalog(req, res));
+  router.get('/catalog/versions', allowPublicViewer, (req, res) => void controller.listCatalogVersions(req, res));
+  router.get('/catalog/versions/:version', allowPublicViewer, (req, res) => void controller.readCatalogVersion(req, res));
+  router.post('/catalog/versions/:version/restore', (req, res) => void controller.restoreCatalogVersion(req, res));
   router.get('/page', allowPublicViewer, (req, res) => void controller.readPage(req, res));
   router.get('/inbox', (req, res) => void controller.readInbox(req, res));
   router.get('/declaration-lookup', (req, res) => void controller.lookupDeclarations(req, res));

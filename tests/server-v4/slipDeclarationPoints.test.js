@@ -13,6 +13,7 @@ import { createDeclarationPageService } from '../../server-v4/src/modules/declar
 import { planImportRows } from '../../server-v4/src/modules/kpi-adjustments/slipImport.ts';
 import { buildTeamTimeline } from '../../packages/domain/src/teamTimeline.js';
 import { LEAD, MANAGER, ROSTER, TODAY } from './helpers/slipFixtures.js';
+import { slipCatalogStoreStub } from './helpers/slipCatalogStoreStub.js';
 
 const channelRulesBody = {
   ...DEFAULT_RULES,
@@ -64,6 +65,7 @@ function createStore() {
     readSettings: vi.fn(async () => structuredClone(settings)),
     writeSettings: vi.fn(async (next) => next),
     softDeleteAdjustment: vi.fn(),
+    ...slipCatalogStoreStub(() => [...rows.values()]),
   };
 }
 

@@ -33,7 +33,21 @@ import {
   type SlipFields,
   type SlipIntent,
 } from './slipRules.js';
-import { findSlipOption, GRADE_CATEGORIES, slipOptionKeyOf } from '../../../../packages/domain/src/slipPoints.js';
+import {
+  buildDefaultSlipCatalog,
+  diffSlipCatalog,
+  normalizeSlipCatalog,
+  onlyMagnitudeChanges,
+  restoreSlipCatalog,
+  slipFullLabel,
+  slipTypeOf,
+  validateSlipCatalog,
+  SlipCatalogValidationError,
+  mergeTypeAliasesOnRename,
+} from '../../../../packages/domain/src/slipCatalog.js';
+import { GRADE_CATEGORIES, slipOptionKeyOf } from '../../../../packages/domain/src/slipPoints.js';
+import { findResolvedSlipOption } from './slipCatalogBridge.js';
+import { SLIP_CATALOG_INIT_NOTE } from './slipCatalogStoreShared.js';
 import { buildSlipInbox, buildSlipPage, lookupDeclarations } from './slipViews.js';
 import { planGradeEntries, planImportRows } from './slipImport.js';
 import {
@@ -95,15 +109,20 @@ export class KpiAdjustmentsService {
       this.readers.readRoster(),
       this.store.readSettings(),
     ]);
+    const catalog = await this.loadCatalog(settings);
     const rowsWithTs = rows.map((row) => ({ ...row, history: withHistoryTs(row.history) }));
-    return buildSlipPage({ month: monthKey, today, rows: rowsWithTs, roster, settings, actor });
+    return buildSlipPage({ month: monthKey, today, rows: rowsWithTs, roster, settings, actor, catalog });
   }
 
   // Hộp thư của chuông thông báo (design 4.2): chỉ cần rows, phân loại theo actor.
   async readInbox(actor: KpiAdjustmentActor) {
-    const rows = await this.repository.listAdjustments({});
+    const [rows, settings] = await Promise.all([
+      this.repository.listAdjustments({}),
+      this.store.readSettings(),
+    ]);
+    const catalog = await this.loadCatalog(settings);
     const rowsWithTs = rows.map((row) => ({ ...row, history: withHistoryTs(row.history) }));
-    return buildSlipInbox({ rows: rowsWithTs, actor });
+    return buildSlipInbox({ rows: rowsWithTs, actor, catalog, settings: settings as Record<string, unknown> });
   }
 
   // Tra cứu tờ khai cho form thêm phiếu (design 4.3): người có quyền thao tác điểm
@@ -146,6 +165,7 @@ export class KpiAdjustmentsService {
       entries: body.entries,
       rows: rows as Record<string, unknown>[],
       settings: ctx.settings,
+      catalog: ctx.catalog,
       timeline: ctx.timeline,
       today: ctx.today,
       actor,
@@ -237,6 +257,17 @@ export class KpiAdjustmentsService {
     patch: Record<string, unknown>,
   ): Promise<KpiAdjustmentSettingsDocument> {
     this.requireApprover(actor);
+    const hasCategoryPatch =
+      patch.categories && typeof patch.categories === 'object' && !Array.isArray(patch.categories)
+        ? Object.keys(patch.categories as Record<string, unknown>).length > 0
+        : false;
+    if (hasCategoryPatch && (await this.store.hasSlipCatalogDocument())) {
+      throw new KpiAdjustmentsHttpError(
+        410,
+        'settings_categories_moved',
+        'Mức điểm nay sửa ở Danh mục loại phiếu.',
+      );
+    }
     const current = await this.store.readSettings();
     const next = mergeSettingsPatch(current, patch, actor.username);
     return this.store.writeSettings(next);
@@ -247,10 +278,225 @@ export class KpiAdjustmentsService {
   }
 
   private async ruleContext(actor: KpiAdjustmentActor) {
+    // SQLite dự phòng: không mở hai kết nối song song vào cùng file (tránh SQLITE_BUSY).
     const settings = await this.store.readSettings();
+    const catalog = await this.loadCatalog(settings);
     const timeline = buildTeamTimeline(await this.readers.readRoster());
     const today = vietnamYmd(this.now());
-    return { actor, settings, timeline, today };
+    return { actor, settings, timeline, today, catalog };
+  }
+
+  private async loadCatalog(presetSettings?: KpiAdjustmentSettingsDocument) {
+    if (await this.store.hasSlipCatalogDocument()) {
+      const raw = await this.store.readSlipCatalogDocument();
+      return normalizeSlipCatalog(raw);
+    }
+    const settings = presetSettings ?? (await this.store.readSettings());
+    const catalog = buildDefaultSlipCatalog({ categories: settings.categories });
+    const savedAt = this.now().toISOString();
+    const normalized = normalizeSlipCatalog({
+      ...catalog,
+      version: 1,
+      savedAt,
+      savedBy: 'Hệ thống',
+    });
+    await this.store.saveSlipCatalogDocument({
+      catalog: normalized as unknown as Record<string, unknown>,
+      version: 1,
+      savedAt,
+      savedBy: 'Hệ thống',
+      note: SLIP_CATALOG_INIT_NOTE,
+      changes: [],
+    });
+    return normalized;
+  }
+
+  private catalogPermissions(actor: KpiAdjustmentActor | null) {
+    const permissions = actor?.permissions ?? {};
+    const canManage = Boolean(permissions.adjustManageTypes);
+    const canEditPoints = Boolean(permissions.adjustApprove || permissions.adjustManageTypes);
+    return { canManage, canEditPoints };
+  }
+
+  async readCatalog(actor: KpiAdjustmentActor | null) {
+    const catalog = await this.loadCatalog();
+    const usage = await this.store.countSlipUsageByOptionKey();
+    const types = (catalog.types ?? []).map((type) => ({
+      ...type,
+      usage: Number(usage[type.key] ?? 0),
+    }));
+    const perms = this.catalogPermissions(actor);
+    return {
+      catalog: { ...catalog, types },
+      canManage: perms.canManage,
+      canEditPoints: perms.canEditPoints,
+    };
+  }
+
+  async listCatalogVersions(actor: KpiAdjustmentActor | null) {
+    await this.loadCatalog();
+    const versions = await this.store.listSlipCatalogVersions();
+    return { versions };
+  }
+
+  async readCatalogVersionDetail(_actor: KpiAdjustmentActor | null, version: number) {
+    const detail = await this.store.readSlipCatalogVersion(version);
+    if (!detail) {
+      throw new KpiAdjustmentsHttpError(404, 'not_found', 'Không tìm thấy phiên bản danh mục.');
+    }
+    return detail;
+  }
+
+  async saveCatalog(
+    actor: KpiAdjustmentActor,
+    body: { baseVersion: number; groups: unknown[]; types: unknown[]; note?: string },
+  ) {
+    const current = await this.loadCatalog();
+    if (body.baseVersion !== current.version) {
+      throw new KpiAdjustmentsHttpError(
+        409,
+        'catalog_conflict',
+        'Danh mục vừa được người khác lưu. Hãy tải lại để xem bản mới nhất.',
+      );
+    }
+    const after = normalizeSlipCatalog({
+      version: current.version,
+      savedAt: current.savedAt,
+      savedBy: current.savedBy,
+      groups: body.groups,
+      types: body.types,
+    });
+    const changes = diffSlipCatalog(current, after);
+    if (!changes.length) {
+      throw new KpiAdjustmentsHttpError(400, 'no_changes', 'Không có thay đổi để lưu.');
+    }
+    const canManage = Boolean(actor.permissions.adjustManageTypes);
+    const canApproveOnly =
+      Boolean(actor.permissions.adjustApprove) && !canManage && onlyMagnitudeChanges(changes);
+    if (!canManage && !canApproveOnly) {
+      throw new KpiAdjustmentsHttpError(
+        403,
+        'forbidden_manage',
+        'Bạn không có quyền quản lý danh mục phiếu điểm.',
+      );
+    }
+    const usage = await this.store.countSlipUsageByOptionKey();
+    try {
+      validateSlipCatalog(current, after, { usageByKey: usage });
+    } catch (error) {
+      if (error instanceof SlipCatalogValidationError) {
+        throw new KpiAdjustmentsHttpError(400, error.code, error.message);
+      }
+      throw error;
+    }
+    const note = `${body.note ?? ''}`.trim().slice(0, 200);
+    const savedAt = this.now().toISOString();
+    const nextVersion = current.version + 1;
+    const mergedTypes = after.types.map((type) => {
+      const beforeType = slipTypeOf(current, type.key);
+      if (beforeType && beforeType.name !== type.name) {
+        const oldLabel = slipFullLabel(current, beforeType);
+        return mergeTypeAliasesOnRename(type, oldLabel);
+      }
+      return type;
+    });
+    const nextCatalog = normalizeSlipCatalog({
+      ...after,
+      types: mergedTypes,
+      version: nextVersion,
+      savedAt,
+      savedBy: actor.name || actor.username,
+    });
+    await this.store.saveSlipCatalogDocument({
+      catalog: nextCatalog as unknown as Record<string, unknown>,
+      version: nextVersion,
+      savedAt,
+      savedBy: actor.name || actor.username,
+      note,
+      changes,
+    });
+    const usageAfter = await this.store.countSlipUsageByOptionKey();
+    return {
+      catalog: {
+        ...nextCatalog,
+        types: nextCatalog.types.map((type) => ({ ...type, usage: Number(usageAfter[type.key] ?? 0) })),
+      },
+      version: {
+        version: nextVersion,
+        savedAt,
+        savedBy: actor.name || actor.username,
+        note,
+        changes,
+      },
+    };
+  }
+
+  async restoreCatalogVersion(
+    actor: KpiAdjustmentActor,
+    version: number,
+    body: { baseVersion: number; note?: string },
+  ) {
+    if (!actor.permissions.adjustManageTypes) {
+      throw new KpiAdjustmentsHttpError(
+        403,
+        'forbidden_manage',
+        'Bạn không có quyền quản lý danh mục phiếu điểm.',
+      );
+    }
+    const current = await this.loadCatalog();
+    if (body.baseVersion !== current.version) {
+      throw new KpiAdjustmentsHttpError(
+        409,
+        'catalog_conflict',
+        'Danh mục vừa được người khác lưu. Hãy tải lại để xem bản mới nhất.',
+      );
+    }
+    const snapshot = await this.store.readSlipCatalogSnapshot(version);
+    if (!snapshot) {
+      throw new KpiAdjustmentsHttpError(404, 'not_found', 'Không tìm thấy phiên bản danh mục.');
+    }
+    const usage = await this.store.countSlipUsageByOptionKey();
+    const restored = restoreSlipCatalog(current, normalizeSlipCatalog(snapshot), { usageByKey: usage });
+    const changes = [`Khôi phục phiên bản v${version}`, ...diffSlipCatalog(current, restored)];
+    const note = `${body.note ?? ''}`.trim().slice(0, 200);
+    const savedAt = this.now().toISOString();
+    const nextVersion = current.version + 1;
+    try {
+      validateSlipCatalog(current, restored, { usageByKey: usage });
+    } catch (error) {
+      if (error instanceof SlipCatalogValidationError) {
+        throw new KpiAdjustmentsHttpError(400, error.code, error.message);
+      }
+      throw error;
+    }
+    const nextCatalog = normalizeSlipCatalog({
+      ...restored,
+      version: nextVersion,
+      savedAt,
+      savedBy: actor.name || actor.username,
+    });
+    await this.store.saveSlipCatalogDocument({
+      catalog: nextCatalog as unknown as Record<string, unknown>,
+      version: nextVersion,
+      savedAt,
+      savedBy: actor.name || actor.username,
+      note,
+      changes,
+    });
+    const usageAfter = await this.store.countSlipUsageByOptionKey();
+    return {
+      catalog: {
+        ...nextCatalog,
+        types: nextCatalog.types.map((type) => ({ ...type, usage: Number(usageAfter[type.key] ?? 0) })),
+      },
+      version: {
+        version: nextVersion,
+        savedAt,
+        savedBy: actor.name || actor.username,
+        note,
+        changes,
+      },
+    };
   }
 
   private async kpiRuleInputs(): Promise<SlipKpiRuleInputs> {
@@ -296,7 +542,8 @@ export class KpiAdjustmentsService {
         normalizeName(row.staffName) === normalizeName(fields.staffName),
     );
     if (duplicated) {
-      const option = findSlipOption(fields.optionKey);
+      const catalog = await this.loadCatalog();
+      const option = findResolvedSlipOption(fields.optionKey, catalog, undefined);
       const fullLabel = option?.fullLabel ?? fields.category;
       const [year, month] = fields.month.split('-');
       throw new KpiAdjustmentsHttpError(
@@ -418,6 +665,7 @@ export class KpiAdjustmentsService {
       rows,
       existing: existing as Record<string, unknown>[],
       settings: ctx.settings,
+      catalog: ctx.catalog,
       timeline: ctx.timeline,
       today: ctx.today,
       actor,
@@ -488,7 +736,9 @@ export class KpiAdjustmentsService {
     }
 
     // Body là bản vá: trường không gửi giữ giá trị hiện có của phiếu.
-    const intent: SlipIntent = {
+    const previousKey =
+      slipOptionKeyOf(trimSlipStr(current.category), current.licenseCode) || trimSlipStr(current.category);
+    const intent: SlipIntent & { preserveArchivedType?: boolean } = {
       optionKey: payload.optionKey as string | undefined,
       category: (payload.category ?? current.category) as string | undefined,
       licenseCode: (payload.licenseCode ?? current.licenseCode) as string | undefined,
@@ -503,6 +753,11 @@ export class KpiAdjustmentsService {
       note: (payload.note ?? current.note) as string | undefined,
       totalPoints: payload.totalPoints as number | undefined,
     };
+    const nextKey =
+      slipOptionKeyOf(trimSlipStr(intent.category), intent.licenseCode) ||
+      trimSlipStr(intent.optionKey) ||
+      previousKey;
+    intent.preserveArchivedType = nextKey === previousKey;
 
     const ctx = await this.slipContextForIntent(await this.ruleContext(actor), intent);
     const fields = resolveSlipFields(intent, ctx);

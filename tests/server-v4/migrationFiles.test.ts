@@ -75,6 +75,13 @@ describe('Migration SQL Content', () => {
     expect(m.down).toContain('declaration_points');
   });
 
+  it('slip_catalog_versions migration creates version history table', () => {
+    const m = allMigrations.find((entry) => entry.name === 'slip_catalog_versions')!;
+    expect(m).toBeDefined();
+    expect(m.up).toContain('CREATE TABLE IF NOT EXISTS kpi_slip_catalog_versions');
+    expect(m.down).toContain('DROP TABLE IF EXISTS kpi_slip_catalog_versions');
+  });
+
   it('hq_offices migration adds office columns to declarations and the office catalog', () => {
     const m = allMigrations.find((m) => m.name === 'hq_offices')!;
     expect(m).toBeDefined();
@@ -282,7 +289,8 @@ describe('Migration SQL Content', () => {
         m.name !== 'hq_office_ck_short_names' &&
         m.name !== 'admin_area' &&
         m.name !== 'declaration_customs_channel' &&
-        m.name !== 'slip_declaration_points',
+        m.name !== 'slip_declaration_points' &&
+        m.name !== 'slip_catalog_versions',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');
@@ -507,10 +515,10 @@ describe('migration 028 admin_area', () => {
     return found!;
   };
 
-  it('danh sach migration ket thuc bang 030 slip_declaration_points', () => {
+  it('danh sach migration ket thuc bang 031 slip_catalog_versions', () => {
     const last = allMigrations[allMigrations.length - 1]!;
-    expect(last.version).toBe(30);
-    expect(last.name).toBe('slip_declaration_points');
+    expect(last.version).toBe(31);
+    expect(last.name).toBe('slip_catalog_versions');
   });
 
   it('up tao ba bang moi', () => {

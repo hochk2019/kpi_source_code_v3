@@ -13,11 +13,26 @@ import {
   type KpiAdjustmentSoftDeleteResult,
   type KpiAdjustmentStoredRecord,
   type KpiAdjustmentsStore,
+  type SlipCatalogSavePayload,
+  type SlipCatalogVersionDetail,
+  type SlipCatalogVersionSummary,
 } from './kpiAdjustmentsStore.js';
 import { KpiAdjustmentsHttpError } from './kpiAdjustmentsService.js';
+import { SLIP_CATALOG_CONFIG_KEY } from './slipCatalogStoreShared.js';
+import { slipOptionKeyOf } from '../../../../packages/domain/src/slipPoints.js';
 
 const LEGACY_ADJUSTMENTS_KEY = 'kpi_adjustments_v1';
 const LEGACY_SETTINGS_KEY = 'kpi_adjustment_settings_v1';
+
+const CREATE_SQLITE_CATALOG_VERSIONS_SQL =
+  'CREATE TABLE IF NOT EXISTS kpi_slip_catalog_versions (' +
+  'version INTEGER PRIMARY KEY, ' +
+  'saved_at TEXT NOT NULL, ' +
+  'saved_by TEXT NOT NULL, ' +
+  "note TEXT NOT NULL DEFAULT '', " +
+  'changes TEXT NOT NULL, ' +
+  'snapshot TEXT NOT NULL' +
+  ')';
 
 export class SqliteKpiAdjustmentsStore implements KpiAdjustmentsStore {
   constructor(private readonly dbFile: string) {}
@@ -106,6 +121,131 @@ export class SqliteKpiAdjustmentsStore implements KpiAdjustmentsStore {
     });
   }
 
+  async readSlipCatalogDocument(): Promise<Record<string, unknown> | null> {
+    return this.withDatabase((database) => {
+      this.ensureKvStore(database);
+      const row = database.prepare('SELECT value FROM kv_store WHERE key = ?').get(SLIP_CATALOG_CONFIG_KEY) as
+        | { value?: string | null }
+        | undefined;
+      if (!row?.value) return null;
+      try {
+        const parsed = JSON.parse(row.value);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : null;
+      } catch {
+        return null;
+      }
+    });
+  }
+
+  async hasSlipCatalogDocument(): Promise<boolean> {
+    const doc = await this.readSlipCatalogDocument();
+    return Boolean(doc && typeof doc.version === 'number' && (doc.version as number) > 0);
+  }
+
+  async saveSlipCatalogDocument(payload: SlipCatalogSavePayload): Promise<void> {
+    return this.withDatabase((database) => {
+      this.ensureCatalogTables(database);
+      database
+        .prepare(
+          'INSERT INTO kv_store (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        )
+        .run(SLIP_CATALOG_CONFIG_KEY, JSON.stringify(payload.catalog));
+      database
+        .prepare(
+          'INSERT OR IGNORE INTO kpi_slip_catalog_versions (version, saved_at, saved_by, note, changes, snapshot) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        .run(
+          payload.version,
+          payload.savedAt,
+          payload.savedBy,
+          payload.note,
+          JSON.stringify(payload.changes),
+          JSON.stringify(payload.catalog),
+        );
+    });
+  }
+
+  async listSlipCatalogVersions(): Promise<SlipCatalogVersionSummary[]> {
+    return this.withDatabase((database) => {
+      this.ensureCatalogTables(database);
+      const rows = database
+        .prepare(
+          'SELECT version, saved_at, saved_by, note, changes FROM kpi_slip_catalog_versions ORDER BY version DESC',
+        )
+        .all() as Array<Record<string, unknown>>;
+      return rows.map((row) => {
+        let changes: unknown[] = [];
+        try {
+          changes = JSON.parse(String(row.changes ?? '[]'));
+        } catch {
+          changes = [];
+        }
+        return {
+          version: Number(row.version) || 0,
+          savedAt: String(row.saved_at ?? ''),
+          savedBy: String(row.saved_by ?? ''),
+          note: String(row.note ?? ''),
+          changeCount: Array.isArray(changes) ? changes.length : 0,
+        };
+      });
+    });
+  }
+
+  async readSlipCatalogVersion(version: number): Promise<SlipCatalogVersionDetail | null> {
+    return this.withDatabase((database) => {
+      this.ensureCatalogTables(database);
+      const row = database
+        .prepare('SELECT version, saved_at, saved_by, note, changes FROM kpi_slip_catalog_versions WHERE version = ?')
+        .get(version) as Record<string, unknown> | undefined;
+      if (!row) return null;
+      let changes: string[] = [];
+      try {
+        const parsed = JSON.parse(String(row.changes ?? '[]'));
+        changes = Array.isArray(parsed) ? parsed.map((c) => String(c)) : [];
+      } catch {
+        changes = [];
+      }
+      return {
+        version: Number(row.version) || 0,
+        savedAt: String(row.saved_at ?? ''),
+        savedBy: String(row.saved_by ?? ''),
+        note: String(row.note ?? ''),
+        changes,
+      };
+    });
+  }
+
+  async readSlipCatalogSnapshot(version: number): Promise<Record<string, unknown> | null> {
+    return this.withDatabase((database) => {
+      this.ensureCatalogTables(database);
+      const row = database
+        .prepare('SELECT snapshot FROM kpi_slip_catalog_versions WHERE version = ?')
+        .get(version) as Record<string, unknown> | undefined;
+      if (!row?.snapshot) return null;
+      try {
+        const parsed = JSON.parse(String(row.snapshot));
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : null;
+      } catch {
+        return null;
+      }
+    });
+  }
+
+  async countSlipUsageByOptionKey(): Promise<Record<string, number>> {
+    const rows = await this.withDatabase((database) => this.readAdjustmentRows(database));
+    const usage: Record<string, number> = {};
+    for (const row of rows) {
+      if (row.deletedAt) continue;
+      const optionKey = slipOptionKeyOf(row.category, row.licenseCode) || row.category;
+      usage[optionKey] = (usage[optionKey] ?? 0) + 1;
+    }
+    return usage;
+  }
+
   private readAdjustmentRows(database: Database): KpiAdjustmentStoredRecord[] {
     const rows = readAdjustmentRowsSnapshot(database);
     if (!Array.isArray(rows)) {
@@ -133,6 +273,11 @@ export class SqliteKpiAdjustmentsStore implements KpiAdjustmentsStore {
 
   private ensureKvStore(database: Database): void {
     ensureSqliteKvStore(database);
+  }
+
+  private ensureCatalogTables(database: Database): void {
+    this.ensureKvStore(database);
+    database.exec(CREATE_SQLITE_CATALOG_VERSIONS_SQL);
   }
 
   private withDatabase<T>(work: (database: Database) => T): T {

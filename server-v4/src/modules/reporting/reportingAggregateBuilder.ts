@@ -52,6 +52,7 @@ export async function buildMonthlyReportingAggregates(options: {
   rules: KpiRuleSet;
   ruleTimeline?: readonly import('../../../../packages/domain/src/ruleTimeline.js').RuleTimelineEntry[];
   adjustments: readonly Record<string, unknown>[];
+  slipCatalog?: unknown;
   from?: string;
   to?: string;
   limit?: number;
@@ -75,6 +76,7 @@ export async function buildMonthlyReportingAggregates(options: {
       from: monthRange.from,
       to: monthRange.to,
       adjustments: options.adjustments,
+      slipCatalog: options.slipCatalog,
     });
 
     items.push({

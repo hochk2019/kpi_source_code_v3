@@ -2,12 +2,13 @@
 // không đồng hồ — caller truyền today. Máy chủ là nơi duy nhất tính điểm, tổ và trạng thái;
 // client chỉ gửi ý định (SlipIntent).
 
+import { slipTypeOf } from '../../../../packages/domain/src/slipCatalog.js';
+import { roundSlipPoint, slipOptionKeyOf } from '../../../../packages/domain/src/slipPoints.js';
 import {
-  computeSlipPoints,
-  findSlipOption,
-  roundSlipPoint,
-  slipOptionKeyOf,
-} from '../../../../packages/domain/src/slipPoints.js';
+  computeSlipPointsResolved,
+  effectiveSlipCatalog,
+  findResolvedSlipOption,
+} from './slipCatalogBridge.js';
 import {
   lastDayOfMonth,
   resolveTeamMember,
@@ -49,6 +50,7 @@ export type SlipRuleContext = {
   today: string;
   /** Tổng điểm KPI tờ tham chiếu — service tính bất đồng bộ trước khi gọi resolveSlipFields (§11.2). */
   declarationPoints?: number | null;
+  catalog?: Record<string, unknown> | null;
 };
 
 export type SlipFields = {
@@ -86,9 +88,17 @@ export function resolveSlipFields(intent: SlipIntent, ctx: SlipRuleContext): Sli
   }
 
   const rawKey = trimStr(intent.optionKey);
-  const optionKey = rawKey || slipOptionKeyOf(trimStr(intent.category), intent.licenseCode);
-  const option = optionKey ? findSlipOption(optionKey) : null;
+  const categoryHint = trimStr(intent.category);
+  const optionKey = rawKey || slipOptionKeyOf(categoryHint, intent.licenseCode) || categoryHint;
+  const catalog = effectiveSlipCatalog(ctx.catalog, ctx.settings as Record<string, unknown>);
+  const option = optionKey ? findResolvedSlipOption(optionKey, catalog, ctx.settings as Record<string, unknown>) : null;
   if (!option) fail(400, 'invalid_type', 'Loại phiếu không hợp lệ.');
+  const catalogType = slipTypeOf(catalog, optionKey);
+  const keepArchived =
+    Boolean((intent as { preserveArchivedType?: boolean }).preserveArchivedType) && catalogType?.status === 'archived';
+  if (catalogType?.status === 'archived' && !keepArchived) {
+    fail(400, 'type_archived', 'Loại phiếu đã ngừng dùng.');
+  }
 
   const month = trimStr(intent.month);
   if (!MONTH_RE.test(month)) fail(400, 'invalid_month', 'Tháng tính điểm phải có dạng yyyy-mm.');
@@ -145,30 +155,41 @@ export function resolveSlipFields(intent: SlipIntent, ctx: SlipRuleContext): Sli
 
   const finalReferences = option.kind === 'grade' ? [] : references;
   const quantity = finalReferences.length > 0 ? finalReferences.length : (intent.quantity as number);
-  const computed = computeSlipPoints({
+  const computed = computeSlipPointsResolved({
     optionKey: option.optionKey,
     quantity,
     grade: intent.grade,
     extraQuantity: intent.extraQuantity,
-    settings: ctx.settings,
+    settings: ctx.settings as Record<string, unknown>,
+    catalog,
+    mode: trimStr((intent as { mode?: string }).mode),
   });
   if (!computed.ok) {
-    if (computed.error === 'invalid_quantity') {
+    const err = (computed as { error?: string }).error;
+    if (err === 'invalid_quantity') {
       fail(400, 'invalid_quantity', 'Số lượng phải là số nguyên từ 1 đến 1000.');
     }
-    if (computed.error === 'invalid_grade') fail(400, 'invalid_grade', 'Mức đánh giá không hợp lệ.');
-    if (computed.error === 'invalid_extra') {
+    if (err === 'invalid_grade') fail(400, 'invalid_grade', 'Mức đánh giá không hợp lệ.');
+    if (err === 'invalid_extra') {
       fail(400, 'invalid_extra', 'Số tờ khai bổ sung phải là số nguyên từ 0 đến 1000.');
     }
     fail(400, 'invalid_type', 'Loại phiếu không hợp lệ.');
   }
+  const points = computed as {
+    quantity: number;
+    unitPoints: number;
+    totalPoints: number;
+    extraQuantity?: number | null;
+    extraUnitPoints?: number | null;
+    mode?: string;
+  };
 
   let declarationPoints: number | null = option.optionKey === 'cancel_staff'
     ? roundSlipPoint(typeof ctx.declarationPoints === 'number' && Number.isFinite(ctx.declarationPoints) ? ctx.declarationPoints : 0)
     : null;
   let totalPoints = option.optionKey === 'cancel_staff'
-    ? roundSlipPoint(computed.quantity * computed.unitPoints - (declarationPoints ?? 0))
-    : computed.totalPoints;
+    ? roundSlipPoint(points.quantity * points.unitPoints - (declarationPoints ?? 0))
+    : points.totalPoints;
   const permissions = (ctx.actor as { permissions?: Record<string, unknown> }).permissions ?? {};
   if (permissions.adjustOverridePoints && typeof intent.totalPoints === 'number' && Number.isFinite(intent.totalPoints)) {
     const override = roundSlipPoint(intent.totalPoints);
@@ -190,16 +211,18 @@ export function resolveSlipFields(intent: SlipIntent, ctx: SlipRuleContext): Sli
     month,
     staffName,
     teamName,
-    quantity: computed.quantity,
-    unitPoints: computed.unitPoints,
+    quantity: points.quantity,
+    unitPoints: points.unitPoints,
     totalPoints,
     references: finalReferences,
     note,
   };
   if (option.licenseCode) fields.licenseCode = option.licenseCode;
-  if (option.optionKey === 'support_misc') fields.mode = 'dynamic';
-  if (computed.extraQuantity !== null && computed.extraQuantity !== undefined) fields.extraQuantity = computed.extraQuantity;
-  if (computed.extraUnitPoints !== null && computed.extraUnitPoints !== undefined) fields.extraUnitPoints = computed.extraUnitPoints;
+  if (option.optionKey === 'support_misc') {
+    fields.mode = typeof points.mode === 'string' ? points.mode : 'dynamic';
+  }
+  if (points.extraQuantity !== null && points.extraQuantity !== undefined) fields.extraQuantity = points.extraQuantity;
+  if (points.extraUnitPoints !== null && points.extraUnitPoints !== undefined) fields.extraUnitPoints = points.extraUnitPoints;
   if (option.optionKey === 'cancel_staff') fields.declarationPoints = declarationPoints;
   else fields.declarationPoints = null;
   return fields;
