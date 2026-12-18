@@ -5,10 +5,10 @@ const LIST_LIMIT = 10;
 const result = (normalized, kind, leadingZeroLost = false) => ({ normalized, kind, leadingZeroLost });
 
 /**
- * Phân loại MST (QĐ-4): bỏ khoảng trắng, dấu chấm, dấu gạch rồi xét số chữ số.
- * 9 chữ số = ô số Excel làm mất số 0 đầu → thêm 0, leadingZeroLost = true.
- * MST chi nhánh 13 số là MST riêng, không rút về 10 số.
- * @returns {{ normalized: string, kind: 'empty'|'mst10'|'branch13'|'no_tax_code'|'invalid', leadingZeroLost: boolean }}
+ * Phân loại MST: bỏ khoảng trắng, dấu chấm, dấu gạch rồi xét số chữ số.
+ * 10 chữ số = doanh nghiệp. 12 chữ số = hộ kinh doanh hoặc cá nhân. 13 chữ số = chi nhánh, không rút về 10.
+ * 9 chữ số = ô số Excel làm mất số 0 đầu của MST 10 số → thêm 0, leadingZeroLost = true.
+ * @returns {{ normalized: string, kind: 'empty'|'mst10'|'mst12'|'branch13'|'no_tax_code'|'invalid', leadingZeroLost: boolean }}
  */
 export function classifyMst(raw) {
   const text = String(raw ?? "").trim();
@@ -17,9 +17,15 @@ export function classifyMst(raw) {
   if (!/^[\d\s.-]+$/.test(text)) return result(digits, "invalid");
   if (digits === NO_TAX_CODE_MST) return result(digits, "no_tax_code");
   if (digits.length === 10) return result(digits, "mst10");
+  if (digits.length === 12) return result(digits, "mst12");
   if (digits.length === 13) return result(digits, "branch13");
   if (digits.length === 9) return result(`0${digits}`, "mst10", true);
   return result(digits, "invalid");
+}
+
+/** MST được đưa vào danh sách gán: doanh nghiệp, hộ kinh doanh/cá nhân, hoặc chi nhánh. */
+export function isAssignableMstKind(kind) {
+  return kind === "mst10" || kind === "mst12" || kind === "branch13";
 }
 
 export function getMstDisplayLabel(mst) {
@@ -57,5 +63,5 @@ export function buildMstSaveConfirmMessage(entries, limit = LIST_LIMIT) {
   const suspect = collectMstWarnings(entries);
   if (!suspect.length) return "";
   const list = joinLimited(suspect.map((w) => `${w.where}: ${w.raw}`), limit);
-  return `Có ${suspect.length} MST nghi sai định dạng: ${list}. MST hợp lệ gồm 10 chữ số, 13 chữ số (MST chi nhánh) hoặc ${NO_TAX_CODE_MST} (không có MST). Chọn "Vẫn lưu" để lưu như đang hiển thị hoặc "Hủy" để sửa lại.`;
+  return `Có ${suspect.length} MST nghi sai định dạng: ${list}. MST hợp lệ gồm 10 chữ số, 12 chữ số (hộ kinh doanh, cá nhân), 13 chữ số (MST chi nhánh) hoặc ${NO_TAX_CODE_MST} (không có MST). Chọn "Vẫn lưu" để lưu như đang hiển thị hoặc "Hủy" để sửa lại.`;
 }

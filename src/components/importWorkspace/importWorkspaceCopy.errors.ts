@@ -11,7 +11,7 @@ export const ERRORS_COPY = {
     dateOrder: '"Đến ngày" phải sau hoặc bằng "Từ ngày".',
     dateFuture: '"Đến ngày" không được sau hôm nay.',
     dateRangeTooLong: 'Khoảng ngày tối đa 31 ngày.',
-    invalidMst: 'MST không hợp lệ: {values}. MST gồm 10 hoặc 13 chữ số.',
+    invalidMst: 'MST không hợp lệ: {values}. MST gồm 10, 12 hoặc 13 chữ số.',
     validation: 'Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra lại.',
     invalidJson: 'Dữ liệu gửi lên không đúng định dạng JSON.',
     authRequired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',

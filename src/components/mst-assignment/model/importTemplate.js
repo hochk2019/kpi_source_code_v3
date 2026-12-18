@@ -4,7 +4,7 @@
 export const MST_IMPORT_TEMPLATE_FILE_NAME = "mau-nhap-gan-mst.xlsx";
 
 export const MST_IMPORT_TEMPLATE_COLUMNS = Object.freeze([
-  { key: "mst", header: "MST", required: true, guide: "Mã số thuế khách hàng, 10 hoặc 13 chữ số.", example: "0101234567" },
+  { key: "mst", header: "MST", required: true, guide: "Mã số thuế khách hàng: 10 chữ số, 12 chữ số (hộ kinh doanh, cá nhân) hoặc 13 chữ số (chi nhánh).", example: "0101234567" },
   { key: "company", header: "Công ty", required: false, guide: "Tên công ty khách hàng.", example: "Công ty TNHH ABC" },
   {
     key: "agency",

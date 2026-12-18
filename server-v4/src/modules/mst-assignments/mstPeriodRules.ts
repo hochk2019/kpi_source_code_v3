@@ -127,9 +127,9 @@ export function summarizeTaxCode(
   return { state: 'assigned', missing: null, current, latest };
 }
 
-/** MST đủ điều kiện đăng ký theo T4: chỉ gồm chữ số, dài 10 hoặc 13, không phải mã dùng thử 9999999999998. */
+/** MST đủ điều kiện đăng ký: chỉ chữ số, dài 10 (doanh nghiệp), 12 (hộ kinh doanh, cá nhân) hoặc 13 (chi nhánh). Không nhận mã dùng thử 9999999999998. */
 export function isRegistrableTaxCode(mst: string): boolean {
   if (!/^\d+$/.test(mst)) return false;
-  if (mst.length !== 10 && mst.length !== 13) return false;
+  if (mst.length !== 10 && mst.length !== 12 && mst.length !== 13) return false;
   return mst !== '9999999999998';
 }

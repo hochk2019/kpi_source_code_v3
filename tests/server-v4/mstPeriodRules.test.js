@@ -231,8 +231,9 @@ describe('findOverlappingPairs', () => {
 });
 
 describe('isRegistrableTaxCode', () => {
-  it('MST 10 hoặc 13 chữ số hợp lệ, trừ mã dùng thử của T4', () => {
+  it('MST 10, 12 hoặc 13 chữ số hợp lệ, trừ mã dùng thử của T4', () => {
     expect(isRegistrableTaxCode('0101234567')).toBe(true);
+    expect(isRegistrableTaxCode('017188000897')).toBe(true);
     expect(isRegistrableTaxCode('0105817335001')).toBe(true);
     expect(isRegistrableTaxCode('9999999999998')).toBe(false);
   });

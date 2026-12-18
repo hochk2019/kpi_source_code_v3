@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { classifyMst } from "@/lib/mstValidation.js";
+import { classifyMst, isAssignableMstKind } from "@/lib/mstValidation.js";
 import { normalizeMST } from "@/lib/storeCoreHelpers.js";
 import { toast } from "@/shared/toast";
 import { buildHandoverChanges, dayBefore } from "../model/periodChanges.js";
@@ -226,7 +226,7 @@ export default function AssignDialog({
   const composeSingleChanges = () => {
     const targetMst = normalizeMST(mst || initialMst);
     const mstInfo = classifyMst(targetMst);
-    if (!targetMst || (mstInfo.kind !== "mst10" && mstInfo.kind !== "branch13")) {
+    if (!targetMst || !isAssignableMstKind(mstInfo.kind)) {
       return { ok: false, message: copy.assignDialog.errors.invalidMst };
     }
     if (isAgency) return { ok: true, changes: [] };

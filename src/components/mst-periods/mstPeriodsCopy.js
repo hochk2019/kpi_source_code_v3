@@ -203,7 +203,7 @@ export const MST_PERIODS_COPY = deepFreeze({
     cancel: "Hủy",
     saving: "Đang lưu…",
     errors: {
-      invalidMst: "Nhập MST gồm 10 hoặc 13 chữ số.",
+      invalidMst: "Nhập MST gồm 10, 12 hoặc 13 chữ số.",
       fromRequired: "Chọn ngày bắt đầu áp dụng.",
       agencyRequired: "Chọn đại lý hoặc bấm Hủy.",
       unknownSuggestedAgency: "Tờ khai ghi đại lý \"{name}\" — chưa có trong danh mục.",
@@ -287,7 +287,7 @@ export const MST_PERIODS_COPY = deepFreeze({
     usDate: "Dòng {line}: không đọc được ngày \"{text}\" theo kiểu ngày/tháng/năm. Nếu đây là kiểu Mỹ (tháng trước ngày), hãy viết lại là \"{fixed}\".",
     endBeforeStart: "Dòng {line}: ngày kết thúc trước ngày bắt đầu",
     missingMst: "Dòng {line}: thiếu MST",
-    invalidMst: "Dòng {line}: MST \"{text}\" không hợp lệ (cần 10 hoặc 13 chữ số)",
+    invalidMst: "Dòng {line}: MST \"{text}\" không hợp lệ (cần 10, 12 hoặc 13 chữ số)",
     noTaxCodeMst: "Dòng {line}: \"{text}\" là mã Không có MST, không đăng ký được",
     refused: "Dòng {line}: {reason}",
     unknownAgency: "Dòng {line}: không tìm thấy đại lý \"{text}\" trong danh mục",

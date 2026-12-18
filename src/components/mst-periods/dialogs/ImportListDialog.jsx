@@ -14,7 +14,7 @@ import { loadXlsx } from "@/lib/loadXlsx.js";
 import { applyMstChanges, getHQAgencies, getMSTMap, HQ_KEY, MST_KEY, upsertHQAgencies } from "@/lib/store.js";
 import { formatHqSaveStepError } from "@/lib/hqAgencies.js";
 import { refreshSharedKeys } from "@/lib/storageClient.js";
-import { classifyMst } from "@/lib/mstValidation.js";
+import { classifyMst, isAssignableMstKind } from "@/lib/mstValidation.js";
 import { normalizeAgencyLabel } from "../../../../packages/domain/src/agencyLabel.js";
 import { resolveAgencyCell } from "@/components/hq-agency-catalog/model/agencyCatalogModel.js";
 import { toast } from "@/shared/toast";
@@ -125,8 +125,8 @@ function classifyImportRows(rawRows, { fallbackFrom = "", periodsByMst = new Map
       invalid.push({ line: row.line, text: fillCopyTemplate(copy.importErrors.missingMst, { line: row.line }) });
       continue;
     }
-    // Cùng chuẩn T4 của hệ thống mới (isRegistrableTaxCode, AssignDialog): chỉ MST 10/13 chữ số
-    // được đăng ký; mã "Không có MST" và mã sai định dạng là lỗi dòng, không bao giờ ghi.
+    // Cùng chuẩn với isRegistrableTaxCode: MST 10, 12 hoặc 13 chữ số được đăng ký.
+    // Mã "Không có MST" và mã sai định dạng là lỗi dòng, không bao giờ ghi.
     if (row.mstKind === "no_tax_code") {
       invalid.push({
         line: row.line,
@@ -134,7 +134,7 @@ function classifyImportRows(rawRows, { fallbackFrom = "", periodsByMst = new Map
       });
       continue;
     }
-    if (row.mstKind !== "mst10" && row.mstKind !== "branch13") {
+    if (!isAssignableMstKind(row.mstKind)) {
       invalid.push({
         line: row.line,
         text: fillCopyTemplate(copy.importErrors.invalidMst, { line: row.line, text: row.mstText }),

@@ -8,6 +8,12 @@ describe('parseMstList', () => {
     expect(r.invalid).toEqual([]);
   });
 
+  it('chấp nhận MST 12 số của hộ kinh doanh hoặc cá nhân', () => {
+    const r = parseMstList('017188000897');
+    expect(r.values).toEqual(['017188000897']);
+    expect(r.invalid).toEqual([]);
+  });
+
   it('chấp nhận MST 13 số và bỏ ký tự "-"', () => {
     const r = parseMstList('0100109106-001 0100109106');
     expect(r.values).toEqual(['0100109106001', '0100109106']);

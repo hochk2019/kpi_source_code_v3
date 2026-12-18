@@ -402,7 +402,7 @@ describe("D6 Tools — nhập danh sách từ Excel", () => {
     ]);
 
     await within(dialog).findByText("2 dòng không nhập được");
-    expect(within(dialog).getByText('Dòng 2: MST "12345" không hợp lệ (cần 10 hoặc 13 chữ số)')).toBeTruthy();
+    expect(within(dialog).getByText('Dòng 2: MST "12345" không hợp lệ (cần 10, 12 hoặc 13 chữ số)')).toBeTruthy();
     expect(within(dialog).getByText('Dòng 3: "9999999999998" là mã Không có MST, không đăng ký được')).toBeTruthy();
 
     await user.click(within(dialog).getByRole("button", { name: "Tiếp tục với 1 dòng hợp lệ" }));

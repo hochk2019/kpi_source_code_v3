@@ -9,8 +9,9 @@ export interface ParsedMstList {
 
 /**
  * Tách danh sách MST từ chuỗi nhập tay (dấu phẩy, chấm phẩy, khoảng trắng, xuống dòng).
- * Bỏ ký tự `-`, phân loại bằng `classifyMst`: nhận MST 10 chữ số, 13 chữ số (MST chi nhánh) và
- * `9999999999998` (không có MST); 9 chữ số vẫn báo sai vì đây là ô nhập tay. Bỏ trùng theo MST
+ * Bỏ ký tự `-`, phân loại bằng `classifyMst`: nhận MST 10 chữ số, 12 chữ số (hộ kinh doanh,
+ * cá nhân), 13 chữ số (MST chi nhánh) và `9999999999998` (không có MST); 9 chữ số vẫn báo sai
+ * vì đây là ô nhập tay. Bỏ trùng theo MST
  * đã chuẩn hóa và giữ thứ tự xuất hiện. Giá trị không hợp lệ được trả ở `invalid` (cũng bỏ trùng).
  */
 export function parseMstList(text: string): ParsedMstList {
@@ -22,7 +23,7 @@ export function parseMstList(text: string): ParsedMstList {
     const token = part.replace(/-/g, '');
     if (!token) continue;
     const info = classifyMst(token);
-    const accepted = (info.kind === 'mst10' && !info.leadingZeroLost) || info.kind === 'branch13' || info.kind === 'no_tax_code';
+    const accepted = (info.kind === 'mst10' && !info.leadingZeroLost) || info.kind === 'mst12' || info.kind === 'branch13' || info.kind === 'no_tax_code';
     if (accepted) {
       if (!seenValid.has(info.normalized)) {
         seenValid.add(info.normalized);
