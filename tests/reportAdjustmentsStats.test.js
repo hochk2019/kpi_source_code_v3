@@ -3,9 +3,6 @@ import {
   buildAdjustmentKeyNumbers,
   buildErrorRates,
   buildFaultCompanies,
-  buildGroupBalance,
-  buildRankShifts,
-  buildStaffGroupMatrix,
 } from "../src/components/reporting/adjustments/adjustmentsStats.js";
 
 // Phiếu tối thiểu theo shape production (spec report-adjustments-stats, design mục 4).
@@ -67,26 +64,6 @@ describe("buildAdjustmentKeyNumbers — R1", () => {
     });
     expect(withPrev.delta).toEqual({ positive: 2, negative: 2.5, approvedCount: 1 });
     expect(buildAdjustmentKeyNumbers({ list: case1, summaryKpi: 787 }).delta).toBeNull();
-  });
-});
-
-describe("buildGroupBalance — R2", () => {
-  it("dòng 4: nhóm theo groupKey, sắp xếp theo |ròng| giảm dần, có chi tiết loại bên trong", () => {
-    const out = buildGroupBalance([
-      slip({ totalPoints: 3 }),
-      slip({ totalPoints: 2 }),
-      slip({ totalPoints: -1 }),
-      slip({ category: "correction_staff", totalPoints: -1.5 }),
-    ]);
-    expect(out).toHaveLength(2);
-    expect(out[0].label).toBe("Hỗ trợ khác");
-    expect(out[0].positive).toBe(5);
-    expect(out[0].negative).toBe(1);
-    expect(out[0].net).toBe(4);
-    expect(out[0].count).toBe(3);
-    expect(out[1].label).toBe("Sửa tờ khai");
-    expect(out[1].net).toBe(-1.5);
-    expect(out[1].categories[0].points).toBe(-1.5);
   });
 });
 
@@ -152,28 +129,6 @@ describe("buildErrorRates — R3", () => {
   });
 });
 
-describe("buildRankShifts — R5", () => {
-  it("dòng 8: xếp hạng lại theo KPI thuần, change dương là lên hạng", () => {
-    const a = staffRow("a", "Nguyễn Văn A", 40, 120);
-    a.adjustmentMetrics.totalPoints = 10;
-    const b = staffRow("b", "Trần Thị B", 40, 115);
-    const out = buildRankShifts([a, b]);
-    expect(out).toHaveLength(2);
-    const shiftA = out.find((entry) => entry.key === "a");
-    expect(shiftA).toMatchObject({ pureRank: 2, rank: 1, change: 1, points: 10 });
-    expect(out.find((entry) => entry.key === "b")).toMatchObject({ pureRank: 1, rank: 2, change: -1 });
-  });
-
-  it("không đổi hạng thì không có trong danh sách; count-only không xếp hạng", () => {
-    const a = staffRow("a", "Nguyễn Văn A", 40, 120);
-    a.adjustmentMetrics.totalPoints = 2;
-    const b = staffRow("b", "Trần Thị B", 40, 115);
-    const manager = staffRow("m", "Quản Lý", 0, 0, { countOnly: true });
-    const out = buildRankShifts([a, b, manager]);
-    expect(out).toEqual([]);
-  });
-});
-
 describe("buildFaultCompanies — R6", () => {
   it("dòng 9: nhóm theo MST, phiếu không có doanh nghiệp xuống cuối", () => {
     const out = buildFaultCompanies([
@@ -189,29 +144,6 @@ describe("buildFaultCompanies — R6", () => {
 
   it("phiếu lỗi nhân viên không vào danh sách doanh nghiệp", () => {
     expect(buildFaultCompanies([slip({ category: "correction_staff", taxCode: "Y" })])).toEqual([]);
-  });
-});
-
-describe("buildStaffGroupMatrix — R4", () => {
-  it("dòng 10: dòng theo tổng ròng giảm dần, ô có điểm và số phiếu, maxAbs lớn nhất", () => {
-    const out = buildStaffGroupMatrix([
-      slip({ staffName: "Lê Thị Mai", teamName: "Tổ 2", totalPoints: 2.5 }),
-      slip({ staffName: "Lê Thị Mai", teamName: "Tổ 2", totalPoints: 1.5 }),
-      slip({ staffName: "Phạm Quốc Bảo", teamName: "Tổ 2", totalPoints: 2 }),
-      slip({ staffName: "Phạm Quốc Bảo", teamName: "Tổ 2", category: "correction_staff", totalPoints: -1.5 }),
-    ]);
-    expect(out.rows.map((row) => row.name)).toEqual(["Lê Thị Mai", "Phạm Quốc Bảo"]);
-    expect(out.rows[0].total).toBe(4);
-    expect(out.rows[1].total).toBe(0.5);
-    expect(out.maxAbs).toBe(4);
-    expect(out.rows[1].cells.correction).toEqual({ points: -1.5, count: 1 });
-    expect(out.groups.map((group) => group.key)).toEqual(["support_misc", "correction"]);
-  });
-
-  it("loại phiếu lạ vẫn có nhóm thay vì làm vỡ ma trận", () => {
-    const out = buildStaffGroupMatrix([slip({ category: "loai_la_xyz", totalPoints: 1 })]);
-    expect(out.rows).toHaveLength(1);
-    expect(out.groups).toHaveLength(1);
   });
 });
 
@@ -256,7 +188,7 @@ describe("slip-type-catalog U20: thống kê đọc danh mục truyền vào", (
     expect(out.rows[0]).toMatchObject({ staffErrors: 2, staffRate: 4, customerErrors: 0 });
   });
 
-  it("buildFaultCompanies tính loại tự tạo fault 'customer' và buildGroupBalance/Matrix lấy tên nhóm từ catalog", () => {
+  it("buildFaultCompanies tính loại tự tạo fault 'customer' khi truyền catalog", () => {
     const list = [
       slip({ category: "custom-cust-1", optionKey: "custom-cust-1", taxCode: "0101", companyName: "Công ty A", quantity: 3, totalPoints: 3 }),
     ];
@@ -264,10 +196,5 @@ describe("slip-type-catalog U20: thống kê đọc danh mục truyền vào", (
     expect(companies).toHaveLength(1);
     expect(companies[0]).toMatchObject({ taxCode: "0101", errors: 3 });
 
-    const balance = buildGroupBalance(list, customCatalog);
-    expect(balance[0]).toMatchObject({ key: "group-extra", label: "Đào tạo", positive: 3 });
-
-    const matrix = buildStaffGroupMatrix(list, customCatalog);
-    expect(matrix.groups).toEqual([{ key: "group-extra", label: "Đào tạo" }]);
   });
 });

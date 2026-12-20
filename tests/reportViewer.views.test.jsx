@@ -148,10 +148,9 @@ describe("ReportViewer — 5 view theo URL", () => {
   it("view=adjustments -> hien thi view diem cong tru moi read-only", () => {
     const onNavigate = vi.fn();
     renderWithUrl("&view=adjustments", { onNavigate });
-    expect(screen.getByRole("table", { name: "Bảng điểm cộng trừ" })).toBeTruthy();
-    // Dải số thống kê mới (spec report-adjustments-stats) thay strip testid cũ.
-    expect(screen.getByText("Điểm cộng")).toBeTruthy();
-    expect(screen.getByText("Điểm ròng")).toBeTruthy();
+    // Mock không có phiếu trong kỳ: tab hiện trạng thái trống kèm link trang Điểm cộng trừ (spec adjustments-tab-redo R7).
+    expect(screen.getByTestId("report-adjustments-view")).toBeTruthy();
+    expect(screen.getByText("Chưa có phiếu nào trong kỳ")).toBeTruthy();
 
     // Design 5.10: link la the <a> thuong, ky bao cao trong mot thang nen href mang month.
     const link = screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ });
@@ -655,58 +654,23 @@ describe("ReportViewer — task 2.9a URL của view Điểm cộng trừ", () =>
     mockReport.adjustments.list = [];
   });
 
-  it("q/status/team/sort trên URL khôi phục đúng trạng thái sau reload", () => {
-    renderWithUrl("&view=adjustments&q=lan&status=approved&team=T%E1%BB%95%201&sort=points:asc");
-
-    expect(screen.getByLabelText("Tìm nhân viên, lý do hoặc công ty")).toHaveValue("lan");
-    expect(screen.getByLabelText("Lọc theo trạng thái")).toHaveValue("approved");
-    expect(screen.getByLabelText("Lọc theo tổ đội")).toHaveValue("Tổ 1");
-    const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
-    expect(within(table).getByRole("columnheader", { name: /Điểm/ })).toHaveAttribute("aria-sort", "ascending");
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(within(rows[0]).getByText("Lan Anh")).toBeTruthy();
-    expect(within(rows[1]).getByText("Đào Lan")).toBeTruthy();
-    expect(within(table).queryByText("Trần Bình")).toBeNull();
-  });
-
-  it("search/filter/sort cập nhật URL và giữ view=adjustments", () => {
+  it("dải số và danh sách nhân viên dựng từ phiếu trong kỳ", () => {
     renderWithUrl("&view=adjustments");
-
-    fireEvent.change(screen.getByLabelText("Tìm nhân viên, lý do hoặc công ty"), { target: { value: "lan" } });
-    fireEvent.change(screen.getByLabelText("Lọc theo trạng thái"), { target: { value: "approved" } });
-    fireEvent.change(screen.getByLabelText("Lọc theo tổ đội"), { target: { value: "Tổ 1" } });
-    const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
-    fireEvent.click(within(within(table).getByRole("columnheader", { name: /Điểm/ })).getByRole("button"));
-
-    const params = new URLSearchParams(window.location.search);
-    expect(params.get("view")).toBe("adjustments");
-    expect(params.get("q")).toBe("lan");
-    expect(params.get("status")).toBe("approved");
-    expect(params.get("team")).toBe("Tổ 1");
-    expect(params.get("sort")).toBe("points:desc");
+    expect(screen.getByText("2 phiếu đã duyệt")).toBeTruthy();
+    const list = screen.getByRole("group", { name: "Nhân viên" });
+    expect(within(list).getByRole("button", { name: /Trần Bình/ })).toBeTruthy();
+    expect(screen.queryByRole("table", { name: "Bảng điểm cộng trừ" })).toBeNull();
   });
 
-  it("popstate khôi phục q/status/team/sort của view adjustments", () => {
-    renderWithUrl("&view=adjustments");
-    window.history.pushState({}, "", "/?tab=reports&view=adjustments&q=lan&status=approved&team=T%E1%BB%95%201&sort=points:asc");
-    fireEvent.popState(window);
-
-    expect(screen.getByLabelText("Tìm nhân viên, lý do hoặc công ty")).toHaveValue("lan");
-    expect(screen.getByLabelText("Lọc theo trạng thái")).toHaveValue("approved");
-    expect(screen.getByLabelText("Lọc theo tổ đội")).toHaveValue("Tổ 1");
-    const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
-    expect(within(table).getByRole("columnheader", { name: /Điểm/ })).toHaveAttribute("aria-sort", "ascending");
-  });
-
-  it("chuyển từ staff sang adjustments canonical hoá sort theo view đích", () => {
-    renderWithUrl("&view=staff&sort=total:desc");
+  it("chuyển từ staff sang adjustments dọn q/sort dùng chung (tab không còn bộ lọc)", () => {
+    renderWithUrl("&view=staff&q=lan&sort=total:desc");
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Điểm cộng trừ" }), { button: 0 });
 
     const params = new URLSearchParams(window.location.search);
     expect(params.get("view")).toBe("adjustments");
     expect(params.get("sort")).toBeNull();
-    const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
-    expect(within(table).getByRole("columnheader", { name: /Ngày/ })).toHaveAttribute("aria-sort", "descending");
+    expect(params.get("q")).toBeNull();
+    expect(screen.getByRole("group", { name: "Nhân viên" })).toBeTruthy();
   });
 });
 
@@ -740,11 +704,9 @@ describe("ReportViewer — click-through tu tab Diem cong tru (spec report-adjus
     mockReport.adjustments.list = saved.adjList;
   });
 
-  it("bam ten nhan vien trong bang loi -> chuyen sang view Theo nhan vien voi dialog mo (click-through)", () => {
+  it("bam Xem phieu diem trong chi tiet nguoi -> chuyen sang view Theo nhan vien voi dialog mo (click-through)", () => {
     renderWithUrl("&view=adjustments");
-    const errorPanel = screen.getByText("Lỗi trên 100 tờ khai").closest("section");
-    const staffButton = within(errorPanel).getByRole("button", { name: "Phạm Quốc Bảo" });
-    fireEvent.click(staffButton);
+    fireEvent.click(screen.getByRole("button", { name: "Xem phiếu điểm" }));
     // Spec requirements R3.5: mo dialog cua nguoi do trong view "Theo nhan vien".
     expect(window.location.search).toContain("view=staff");
     expect(window.location.search).toContain("staff=pham+quoc+bao");

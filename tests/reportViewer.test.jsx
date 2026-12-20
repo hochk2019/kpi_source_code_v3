@@ -121,13 +121,11 @@ describe("ReportViewer", () => {
     expect((await screen.findAllByText("Phương")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Team 1").length).toBeGreaterThan(0);
 
-    // Chuyen sang view Diem cong tru de kiem view read-only moi theo design 4.4
+    // Chuyen sang view Diem cong tru (spec adjustments-tab-redo, y tuong B): chi tiet nguoi dau danh sach.
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Điểm cộng trừ" }), { button: 0 });
-    const adjustmentsTable = await screen.findByRole("table", { name: "Bảng điểm cộng trừ" });
-    expect(within(adjustmentsTable).getByText("Hỗ trợ thông quan")).toBeTruthy();
-    // Dải số thống kê mới (spec report-adjustments-stats): ô "Phiếu đã duyệt" đếm 1 phiếu approved.
-    const approvedCell = screen.getByText("Phiếu đã duyệt").closest("div");
-    expect(within(approvedCell).getByText("1")).toBeTruthy();
+    const recentTable = await screen.findByRole("table", { name: "Phiếu gần nhất của Phương" });
+    expect(within(recentTable).getAllByRole("row")).toHaveLength(2);
+    expect(screen.getByText("1 phiếu đã duyệt")).toBeTruthy();
   });
 
   it('nhãn bộ đang áp dụng trong ô chọn quy tắc kết thúc bằng (theo ngày tờ khai)', async () => {

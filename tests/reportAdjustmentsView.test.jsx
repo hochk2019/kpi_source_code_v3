@@ -2,36 +2,27 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  DEFAULT_ADJUSTMENTS_SORT,
-} from "@/components/reporting/adjustmentsViewModel.js";
 import { ReportAdjustmentsView } from "@/components/reporting/ReportAdjustmentsView.jsx";
 
-function formatInt(value) {
-  return String(Number(value || 0));
-}
-
-function formatDecimal(value) {
-  return Number(value || 0).toFixed(2);
-}
+// Tab Điểm cộng trừ ý tưởng B (spec adjustments-tab-redo).
+const NOV = { from: "2026-11-01", to: "2026-11-30" };
+const NOW = Date.parse("2026-11-20T09:00:00+07:00");
 
 function createAdjustment(overrides = {}) {
   return {
     id: "adj-positive",
-    category: "support_misc",
-    categoryLabel: "Hỗ trợ khách hàng",
+    category: "support_fixed",
+    label: "Hỗ trợ · Thông quan luồng xanh",
     month: "2026-11",
     status: "approved",
     staffName: "Đào Lan",
     teamName: "Tổ 1",
-    totalPoints: 2.5,
+    totalPoints: 7.25,
     quantity: 1,
-    companyName: "Công ty Ánh Dương",
-    taxCode: "0101234567",
+    companyName: "",
+    taxCode: "",
     note: "Hỗ trợ thông quan đêm",
-    createdAt: "2026-11-05T10:30:00.000Z",
-    updatedAt: "2026-11-05T11:00:00.000Z",
-    approvedBy: "tp.minh",
+    createdAt: "2026-11-05T03:30:00.000Z",
     ...overrides,
   };
 }
@@ -39,366 +30,136 @@ function createAdjustment(overrides = {}) {
 const FIXTURE_LIST = [
   createAdjustment(),
   createAdjustment({
-    id: "adj-negative",
+    id: "adj-staff-fault",
+    category: "correction_staff",
+    label: "Sửa tờ khai · Do lỗi nhân viên",
+    fault: "staff",
     staffName: "Trần Bình",
     teamName: "Tổ 2",
-    totalPoints: -1.25,
-    note: "",
-    createdAt: "2026-11-03T10:30:00.000Z",
-    approvedBy: "tp.hoa",
-    companyName: "Công ty Bình Minh",
-  }),
-  createAdjustment({
-    id: "adj-pending",
-    staffName: "Lê Hoa",
-    teamName: "Tổ 1",
-    totalPoints: 4,
-    note: "Chờ xác nhận phí",
-    createdAt: "2026-11-02T10:30:00.000Z",
-    approvedBy: "",
-    status: "pending",
-  }),
-  createAdjustment({
-    id: "adj-rejected",
-    staffName: "Phạm An",
-    teamName: "Tổ 3",
     totalPoints: -3,
-    note: "Sai chứng từ",
-    createdAt: "2026-11-01T10:30:00.000Z",
-    approvedBy: "",
-    rejectedBy: "tp.hoa",
-    status: "rejected",
+    quantity: 2,
+    createdAt: "2026-11-03T03:30:00.000Z",
   }),
+  createAdjustment({
+    id: "adj-customer",
+    category: "cancel_customer",
+    label: "Huỷ tờ khai · Do lỗi khách hàng",
+    fault: "customer",
+    staffName: "Đào Lan",
+    totalPoints: 1.5,
+    taxCode: "0101234567",
+    companyName: "Công ty Ánh Dương",
+    createdAt: "2026-11-06T03:30:00.000Z",
+  }),
+  createAdjustment({ id: "adj-pending", staffName: "Lê Hoa", totalPoints: 1, status: "pending", createdAt: "2026-11-10T03:30:00.000Z" }),
+  createAdjustment({ id: "adj-rejected", staffName: "Trần Bình", totalPoints: -1.5, status: "rejected", createdAt: "2026-11-02T03:30:00.000Z" }),
+  createAdjustment({ id: "adj-october", month: "2026-10", staffName: "Đào Lan", totalPoints: 50 }),
 ];
 
-function renderView({
-  items = FIXTURE_LIST,
-  onNavigate = vi.fn(),
-  reportRange = null,
-  staffList = [],
-  teamList = [],
-  summaryKpi = 0,
-  previousAdjustments = null,
-  onErrByChange,
-  onSelectStaff,
-} = {}) {
-  function Harness() {
-    const [query, setQuery] = React.useState("");
-    const [status, setStatus] = React.useState("all");
-    const [team, setTeam] = React.useState("all");
-    const [sort, setSort] = React.useState(DEFAULT_ADJUSTMENTS_SORT);
-    const [errBy, setErrBy] = React.useState("staff");
+const STAFF = [
+  { key: "lan", name: "Đào Lan", teamLabel: "Tổ 1", stats: { decls: 100, kpi: 208.75 }, adjustmentMetrics: { totalPoints: 8.75 } },
+  { key: "binh", name: "Trần Bình", teamLabel: "Tổ 2", stats: { decls: 50, kpi: 197 }, adjustmentMetrics: { totalPoints: -3 } },
+  { key: "hoa", name: "Lê Hoa", teamLabel: "Tổ 1", stats: { decls: 30, kpi: 150 }, adjustmentMetrics: { totalPoints: 0 } },
+];
 
-    return (
-      <ReportAdjustmentsView
-        adjustmentsReport={{ list: items }}
-        query={query}
-        status={status}
-        team={team}
-        sort={sort}
-        onQueryChange={setQuery}
-        onStatusChange={setStatus}
-        onTeamChange={setTeam}
-        onSortChange={setSort}
-        onNavigate={onNavigate}
-        reportRange={reportRange}
-        formatInt={formatInt}
-        formatDecimal={formatDecimal}
-        staffList={staffList}
-        teamList={teamList}
-        summaryKpi={summaryKpi}
-        previousAdjustments={previousAdjustments}
-        errBy={errBy}
-        onErrByChange={onErrByChange || setErrBy}
-        onSelectStaff={onSelectStaff}
-      />
-    );
-  }
-
-  return render(<Harness />);
+function renderView({ items = FIXTURE_LIST, onNavigate = vi.fn(), reportRange = NOV, staffList = STAFF, onSelectStaff = vi.fn() } = {}) {
+  render(
+    <ReportAdjustmentsView
+      adjustmentsReport={{ list: items }}
+      reportRange={reportRange}
+      staffList={staffList}
+      summaryKpi={555.75}
+      onNavigate={onNavigate}
+      onSelectStaff={onSelectStaff}
+      now={NOW}
+    />,
+  );
+  return { onSelectStaff };
 }
 
-const listTable = () => screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
+afterEach(() => cleanup());
 
-// Ô trong dải số thống kê (StatStrip là <dl>, mỗi ô một <div> chứa nhãn + giá trị).
-const stripCell = (label) => {
-  const cell = screen.getByText(label).closest("div");
-  if (!cell) throw new Error(`Không thấy ô dải số: ${label}`);
-  return within(cell);
-};
-
-// Panel theo tiêu đề (h3) — dùng để scope truy vấn khi cùng chuỗi xuất hiện ở nhiều khối.
-const panel = (title) => {
-  const section = screen.getByText(title).closest("section");
-  if (!section) throw new Error(`Không thấy panel: ${title}`);
-  return within(section);
-};
-
-afterEach(cleanup);
-
-describe("ReportAdjustmentsView", () => {
-  it("hiển thị dải số thống kê và bảng 7 cột read-only theo dd/mm/yyyy", () => {
+describe("ReportAdjustmentsView — ý tưởng B", () => {
+  it("dải 4 số chỉ tính phiếu trong kỳ; phiếu tháng 10 không vào", () => {
     renderView();
-
-    // Dải số mới (spec report-adjustments-stats): chỉ phiếu đã duyệt tính điểm (+2.50 cộng, −1.25 trừ).
-    expect(stripCell("Điểm cộng").getByText("+2.50")).toBeTruthy();
-    expect(stripCell("Điểm trừ").getByText("−1.25")).toBeTruthy();
-    expect(stripCell("Điểm ròng")).toBeTruthy();
-    expect(stripCell("Phiếu đã duyệt")).toBeTruthy();
-    expect(stripCell("Tỉ lệ từ chối")).toBeTruthy();
-
-    const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
-    for (const label of ["Ngày", "Nhân viên", "Tổ đội", "Lý do", "Điểm", "Trạng thái", "Người duyệt"]) {
-      expect(within(table).getByRole("columnheader", { name: new RegExp(label) })).toBeTruthy();
-    }
-
-    expect(within(table).getByText("05/11/2026")).toBeTruthy();
-    expect(within(table).getByText("Đào Lan")).toBeTruthy();
-    expect(within(table).getByText("Hỗ trợ thông quan đêm")).toBeTruthy();
-    expect(within(table).getByText("+2.50")).toBeTruthy();
-    expect(within(table).getByText("−1.25")).toBeTruthy();
-    expect(within(table).getByText("tp.minh")).toBeTruthy();
-    expect(within(table).queryByRole("button", { name: /^Duyệt$/ })).toBeNull();
-    expect(within(table).queryByRole("button", { name: /^Xoá$/ })).toBeNull();
+    const strip = screen.getAllByRole("definition").map((node) => node.textContent);
+    expect(strip).toContain("+8,75");
+    expect(strip).toContain("−3");
+    expect(strip).toContain("+5,75");
+    expect(screen.getByText("2 phiếu đã duyệt")).toBeTruthy();
+    expect(screen.getByText("1,0% tổng điểm KPI của kỳ")).toBeTruthy();
+    expect(screen.queryByText(/\+58,75/)).toBeNull();
   });
 
-  it("search không dấu và select trạng thái/tổ đội lọc rows trong bảng", () => {
+  it("nhận định trong kỳ: loại phiếu, lỗi nhân viên, doanh nghiệp, phiếu chờ", () => {
     renderView();
-    const table = listTable();
-
-    const search = screen.getByPlaceholderText("Tìm nhân viên, lý do, công ty…");
-    fireEvent.change(search, { target: { value: "dao" } });
-    expect(within(table).getByText("Đào Lan")).toBeTruthy();
-    expect(within(table).queryByText("Trần Bình")).toBeNull();
-    expect(within(table).queryByText("Lê Hoa")).toBeNull();
-
-    fireEvent.change(search, { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Lọc theo trạng thái"), { target: { value: "pending" } });
-    expect(within(table).queryByText("Đào Lan")).toBeNull();
-    expect(within(table).getByText("Lê Hoa")).toBeTruthy();
-    expect(within(table).queryByText("Trần Bình")).toBeNull();
-
-    fireEvent.change(screen.getByLabelText("Lọc theo trạng thái"), { target: { value: "all" } });
-    fireEvent.change(screen.getByLabelText("Lọc theo tổ đội"), { target: { value: "Tổ 2" } });
-    expect(within(table).getByText("Trần Bình")).toBeTruthy();
-    expect(within(table).queryByText("Đào Lan")).toBeNull();
-    expect(within(table).queryByText("Lê Hoa")).toBeNull();
+    const box = screen.getByRole("region", { name: "Nhận định trong kỳ" });
+    expect(within(box).getByText(/Thông quan luồng xanh mang lại nhiều điểm cộng nhất/)).toBeTruthy();
+    expect(within(box).getByText(/Lỗi nhân viên làm 2 tờ khai/)).toBeTruthy();
+    expect(within(box).getByText(/Công ty Ánh Dương/)).toBeTruthy();
+    expect(within(box).getByText(/1 phiếu chờ duyệt, phiếu lâu nhất đã chờ 9 ngày/)).toBeTruthy();
+    const companyLink = within(box).getByRole("link", { name: "Xem tờ khai" });
+    expect(companyLink.getAttribute("href")).toContain("q=0101234567");
+    expect(within(box).getByRole("link", { name: "Duyệt phiếu" }).getAttribute("href")).toContain("status=pending");
   });
 
-  it("click header sort đổi chiều, aria-sort đúng và cột số first-click desc", () => {
+  it("người tỉ lệ lỗi cao nhất có nút Xem nhân viên chọn đúng người", () => {
     renderView();
-    const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
-
-    const dateHeader = within(table).getByRole("columnheader", { name: /Ngày/ });
-    expect(dateHeader).toHaveAttribute("aria-sort", "descending");
-    fireEvent.click(within(dateHeader).getByRole("button", { name: /Ngày/ }));
-    expect(dateHeader).toHaveAttribute("aria-sort", "ascending");
-
-    let bodyRows = within(table).getAllByRole("row").slice(1);
-    expect(within(bodyRows[0]).getByText("01/11/2026")).toBeTruthy();
-    expect(within(bodyRows[0]).getByText("Phạm An")).toBeTruthy();
-
-    const pointsHeader = within(table).getByRole("columnheader", { name: /Điểm/ });
-    expect(pointsHeader).toHaveAttribute("aria-sort", "none");
-    fireEvent.click(within(pointsHeader).getByRole("button", { name: /Điểm/ }));
-    expect(pointsHeader).toHaveAttribute("aria-sort", "descending");
-    expect(dateHeader).toHaveAttribute("aria-sort", "none");
-
-    bodyRows = within(table).getAllByRole("row").slice(1);
-    expect(within(bodyRows[0]).getByText("Lê Hoa")).toBeTruthy();
-    expect(within(bodyRows[0]).getByText("+4.00")).toBeTruthy();
-
-    fireEvent.click(within(pointsHeader).getByRole("button", { name: /Điểm/ }));
-    expect(pointsHeader).toHaveAttribute("aria-sort", "ascending");
-    bodyRows = within(table).getAllByRole("row").slice(1);
-    expect(within(bodyRows[0]).getByText("Phạm An")).toBeTruthy();
-    expect(within(bodyRows[0]).getByText("−3.00")).toBeTruthy();
+    const box = screen.getByRole("region", { name: "Nhận định trong kỳ" });
+    expect(within(box).getByText(/Trần Bình có tỉ lệ lỗi cao nhất/)).toBeTruthy();
+    fireEvent.click(within(box).getByRole("button", { name: "Xem nhân viên" }));
+    expect(screen.getByRole("heading", { level: 3, name: /Trần Bình/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Trần Bình/, pressed: true })).toBeTruthy();
   });
 
-  it("link Mở trang Điểm cộng trừ mang month khi kỳ báo cáo nằm trọn trong một tháng (design 5.10)", () => {
-    renderView({ reportRange: { from: "2026-11-01", to: "2026-11-30" } });
-
-    expect(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }))
-      .toHaveAttribute("href", "?tab=adjustments&month=2026-11");
-  });
-
-  it("link mang month khi kỳ tuỳ chỉnh nằm trong một tháng (không cần tròn tháng)", () => {
-    renderView({ reportRange: { from: "2026-11-05", to: "2026-11-20" } });
-
-    expect(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }))
-      .toHaveAttribute("href", "?tab=adjustments&month=2026-11");
-  });
-
-  it("link không mang month khi kỳ báo cáo trải qua hai tháng", () => {
-    renderView({ reportRange: { from: "2026-11-15", to: "2026-12-15" } });
-
-    expect(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }))
-      .toHaveAttribute("href", "?tab=adjustments");
-  });
-
-  it("link không mang month khi thiếu kỳ báo cáo", () => {
+  it("danh sách nhân viên sắp theo điểm ròng; mặc định chọn người đầu", () => {
     renderView();
-
-    expect(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }))
-      .toHaveAttribute("href", "?tab=adjustments");
+    const list = screen.getByRole("group", { name: "Nhân viên" });
+    const names = within(list).getAllByRole("button").map((button) => button.textContent);
+    expect(names[0]).toContain("Đào Lan");
+    expect(names[names.length - 1]).toContain("Trần Bình");
+    expect(screen.getByRole("heading", { level: 3, name: /Đào Lan/ })).toBeTruthy();
   });
 
-  it("link không mang month khi ngày kỳ báo cáo không đúng dạng ISO", () => {
-    renderView({ reportRange: { from: "05/11/2026", to: "20/11/2026" } });
+  it("chi tiết người: loại phiếu, phiếu gần nhất dd/mm/yyyy, nút Xem phiếu điểm", () => {
+    const { onSelectStaff } = renderView();
+    fireEvent.click(within(screen.getByRole("group", { name: "Nhân viên" })).getByRole("button", { name: /Trần Bình/ }));
+    const table = screen.getByRole("table", { name: "Phiếu gần nhất của Trần Bình" });
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(rows[1].textContent).toContain("03/11/2026");
+    expect(rows[1].textContent).toContain("Sửa tờ khai · Do lỗi nhân viên");
+    expect(rows[2].textContent).toContain("Từ chối");
+    expect(screen.getByText("4,0")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Xem phiếu điểm" }));
+    expect(onSelectStaff).toHaveBeenCalledWith("binh");
+  });
 
-    expect(screen.getByRole("link", { name: /Mở trang Điểm cộng trừ/ }))
-      .toHaveAttribute("href", "?tab=adjustments");
+  it("link Mở trang Điểm cộng trừ mang month khi kỳ nằm trọn trong một tháng", () => {
+    renderView();
+    expect(screen.getByRole("link", { name: "Mở trang Điểm cộng trừ" }).getAttribute("href")).toBe("?tab=adjustments&month=2026-11");
+  });
+
+  it("link không mang month khi kỳ trải qua hai tháng", () => {
+    renderView({ reportRange: { from: "2026-10-15", to: "2026-11-30" } });
+    expect(screen.getByRole("link", { name: "Mở trang Điểm cộng trừ" }).getAttribute("href")).toBe("?tab=adjustments");
   });
 
   it("không có onNavigate thì ẩn link mở trang chuyên dụng", () => {
     renderView({ onNavigate: null });
-
-    expect(screen.queryByRole("link", { name: /Mở trang Điểm cộng trừ/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Mở trang Điểm cộng trừ" })).toBeNull();
   });
 
-  it("empty state vẫn giữ toolbar và hiện dòng không có điểm cộng trừ", () => {
-    renderView({ items: [] });
-
-    expect(screen.getByPlaceholderText("Tìm nhân viên, lý do, công ty…")).toBeTruthy();
-    expect(screen.getByLabelText("Lọc theo trạng thái")).toBeTruthy();
-    expect(screen.getByLabelText("Lọc theo tổ đội")).toBeTruthy();
-    const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
-    expect(within(table).getByText("Không có điểm cộng trừ nào")).toBeTruthy();
+  it("không có phiếu trong kỳ thì hiện trạng thái trống kèm link", () => {
+    renderView({ items: [createAdjustment({ month: "2026-10" })] });
+    expect(screen.getByText("Chưa có phiếu nào trong kỳ")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Mở trang Điểm cộng trừ" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Nhân viên" })).toBeNull();
   });
 
-  it("giữ nền theo token và bề rộng tối thiểu để bảng scroll ngang trên mobile", () => {
-    renderView({ items: [] });
-
-    const table = screen.getByRole("table", { name: "Bảng điểm cộng trừ" });
-    expect(table).toHaveClass("min-w-[720px]");
-    expect(table.parentElement).toHaveClass("overflow-x-auto");
-    expect(table.parentElement).toHaveClass("bg-[color:var(--ds-surface-card)]");
-
-    const emptyCell = within(table).getByText("Không có điểm cộng trừ nào");
-    expect(emptyCell).toHaveClass("text-left");
-    expect(emptyCell).toHaveClass("sm:text-center");
-  });
-
-  it("phân trang 50 dòng khi có hơn 50 phiếu", () => {
-    const items = Array.from({ length: 55 }, (_, index) => createAdjustment({
-      id: `adj-page-${index + 1}`,
-      staffName: `Nhân viên ${String(index + 1).padStart(2, "0")}`,
-      createdAt: "2026-11-05T10:30:00.000Z",
-    }));
-    renderView({ items });
-    const table = listTable();
-
-    expect(screen.getByText("1-50 / 55")).toBeTruthy();
-    expect(within(table).getByText("Nhân viên 50")).toBeTruthy();
-    expect(within(table).queryByText("Nhân viên 51")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
-    expect(screen.getByText("51-55 / 55")).toBeTruthy();
-    expect(within(table).getByText("Nhân viên 51")).toBeTruthy();
-    expect(within(table).getByText("Nhân viên 55")).toBeTruthy();
-    expect(screen.getByText("Trang 2 / 2")).toBeTruthy();
-  });
-});
-
-describe("ReportAdjustmentsView — thống kê (spec report-adjustments-stats)", () => {
-  const ranged = { from: "2026-11-01", to: "2026-11-30" };
-
-  it("chỉ phiếu trong kỳ và đã duyệt tính vào dải số; phiếu ngoài kỳ bị loại", () => {
-    const items = [
-      createAdjustment({ id: "in", totalPoints: 3 }),
-      createAdjustment({ id: "out", month: "2026-10", totalPoints: 9, staffName: "Người Khác" }),
-    ];
-    renderView({ items, reportRange: ranged, summaryKpi: 100 });
-
-    // +3.00 xuất hiện trong dải số; +9.00 của phiếu tháng 10 không được cộng vào đâu cả.
-    expect(stripCell("Điểm cộng").getByText("+3.00")).toBeTruthy();
-    expect(stripCell("Điểm cộng").queryByText("+9.00")).toBeNull();
-    expect(stripCell("Điểm cộng").queryByText("+12.00")).toBeNull();
-    // Ma trận cũng chỉ có người trong kỳ (danh sách phiếu bên dưới vẫn liệt kê cả phiếu tháng 10).
-    expect(panel("Nhân viên × nhóm phiếu").queryByText("Người Khác")).toBeNull();
-  });
-
-  it("phiếu chờ duyệt và từ chối không tính điểm nhưng vẫn đếm ở dải số", () => {
-    renderView({ reportRange: ranged });
-    // FIXTURE: approved +2.5/−1.25, pending +4, rejected −3 → net 1.25; 1 chờ, 1 từ chối, tỉ lệ từ chối 33,3%.
-    expect(stripCell("Điểm ròng").getByText("+1.25")).toBeTruthy();
-    expect(stripCell("Phiếu đã duyệt").getByText(/1 chờ duyệt · 1 từ chối/)).toBeTruthy();
-    expect(stripCell("Tỉ lệ từ chối").getByText("33,3%")).toBeTruthy();
-  });
-
-  it("delta so với kỳ trước hiện khi có previousAdjustments", () => {
-    renderView({
-      reportRange: ranged,
-      previousAdjustments: { positive: 1, negative: 0.25, net: 0.75, approvedCount: 1, pendingCount: 0, rejectedCount: 0 },
-    });
-    // positive 2.5 − 1 = +1.5 so với kỳ trước.
-    expect(screen.getByText("+1.50 so với kỳ trước")).toBeTruthy();
-  });
-
-  it("bảng lỗi trên 100 tờ khai đổi chế độ nhân viên/tổ đội qua onErrByChange", () => {
-    const staffList = [
-      { key: "dao-lan", name: "Đào Lan", stats: { decls: 40, kpi: 100 }, adjustmentMetrics: { totalPoints: 2.5 } },
-    ];
-    const teamList = [{ key: "t1", name: "Tổ 1", stats: { decls: 100, kpi: 200 } }];
-    const items = [
-      createAdjustment({ id: "err", category: "correction_staff", quantity: 2, totalPoints: -1.5, staffName: "Đào Lan", teamName: "Tổ 1" }),
-    ];
-    renderView({ items, reportRange: ranged, staffList, teamList });
-
-    // Mặc định theo nhân viên: 2 lỗi / 40 tờ khai = 5,0 (kiểm tra đúng dòng của Đào Lan).
-    const errorPanel = panel("Lỗi trên 100 tờ khai");
-    const staffRow = errorPanel.getByText("Đào Lan").closest("tr");
-    expect(within(staffRow).getByText("5,0")).toBeTruthy();
-
-    // Nút "Tổ đội" của SegmentedControl trong panel (trùng tên với nút sort cột Tổ đội của bảng danh sách).
-    fireEvent.click(errorPanel.getByRole("button", { name: "Tổ đội" }));
-    // Theo tổ: 2 lỗi / 100 tờ khai = 2,0.
-    const teamRow = errorPanel.getByText("Tổ 1").closest("tr");
-    expect(within(teamRow).getByText("2,0")).toBeTruthy();
-  });
-
-  it("click tên nhân viên trong bảng lỗi gọi onSelectStaff với key", () => {
-    const onSelectStaff = vi.fn();
-    const staffList = [
-      { key: "dao-lan", name: "Đào Lan", stats: { decls: 40, kpi: 100 }, adjustmentMetrics: { totalPoints: 0 } },
-    ];
-    const items = [
-      createAdjustment({ id: "err", category: "correction_staff", quantity: 1, staffName: "Đào Lan" }),
-    ];
-    renderView({ items, reportRange: ranged, staffList, onSelectStaff });
-
-    const errorSection = screen.getByText("Lỗi trên 100 tờ khai").closest("section");
-    fireEvent.click(within(errorSection).getByRole("button", { name: "Đào Lan" }));
-    expect(onSelectStaff).toHaveBeenCalledWith("dao-lan");
-  });
-
-  it("khối doanh nghiệp lỗi khách link tới danh sách tờ khai trong kỳ", () => {
-    const items = [
-      createAdjustment({
-        id: "cust",
-        category: "cancel_customer",
-        quantity: 2,
-        totalPoints: 3,
-        taxCode: "0101234567",
-        companyName: "Công ty Ánh Dương",
-      }),
-    ];
-    renderView({ items, reportRange: ranged });
-
-    const link = screen.getByRole("link", { name: "Công ty Ánh Dương" });
-    expect(link.getAttribute("href")).toContain("q=0101234567");
-    expect(link.getAttribute("href")).toContain("from=2026-11-01");
-  });
-
-  it("khối đổi hạng hiện người bị ảnh hưởng và mũi tên đúng chiều", () => {
-    const staffList = [
-      { key: "a", name: "Nguyễn An", stats: { decls: 40, kpi: 120 }, adjustmentMetrics: { totalPoints: 10 } },
-      { key: "b", name: "Trần Bích", stats: { decls: 40, kpi: 115 }, adjustmentMetrics: { totalPoints: 0 } },
-    ];
-    renderView({ items: [], reportRange: ranged, staffList });
-
-    expect(screen.getByText("Điểm cộng trừ đổi hạng")).toBeTruthy();
-    expect(screen.getByText("hạng 2 → 1")).toBeTruthy();
-    expect(screen.getByText("hạng 1 → 2")).toBeTruthy();
+  it("không còn bảng phiếu dài và bộ lọc cũ", () => {
+    renderView();
+    expect(screen.queryByRole("table", { name: "Bảng điểm cộng trừ" })).toBeNull();
+    expect(screen.queryByRole("searchbox")).toBeNull();
   });
 });

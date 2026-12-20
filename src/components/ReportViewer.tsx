@@ -67,10 +67,6 @@ import {
   serializeTeamsDisplay,
   serializeTeamsSort,
 } from "@/components/reporting/teamsViewModel.js";
-import {
-  parseAdjustmentsParams,
-  writeAdjustmentsParams,
-} from "@/components/reporting/adjustmentsViewModel.js";
 import { buildTodoRows } from "@/components/reporting/overview/todoRows.js";
 import { useTodoCounts } from "@/components/reporting/useTodoCounts.js";
 
@@ -92,7 +88,6 @@ const REPORT_VIEWER_SECTION_IDS = {
 };
 
 type StaffSortState = { key: string; direction: "asc" | "desc" };
-type AdjustmentsSortState = { key: string; direction: "asc" | "desc" };
 const DEFAULT_REPORT_STAFF_SORT = DEFAULT_STAFF_SORT as StaffSortState;
 
 function writeStaffViewParams(
@@ -200,25 +195,6 @@ export default function ReportViewer({
     parsePageParam(new URLSearchParams(window.location.search).get("page")),
   );
 
-  // Task 2.9a — view Điểm cộng trừ: q/status/team/sort giữ trên URL theo
-  // cùng pattern 2.8. Vì param sort dùng chung tên giữa các view, mỗi view tự
-  // canonical hoá key khi được mở.
-  const [adjustmentsQuery, setAdjustmentsQuery] = useState(() =>
-    parseAdjustmentsParams(window.location.search).query,
-  );
-  const [adjustmentsStatus, setAdjustmentsStatus] = useState(() =>
-    parseAdjustmentsParams(window.location.search).status,
-  );
-  const [adjustmentsTeam, setAdjustmentsTeam] = useState(() =>
-    parseAdjustmentsParams(window.location.search).team,
-  );
-  const [adjustmentsSort, setAdjustmentsSort] = useState<AdjustmentsSortState>(() =>
-    parseAdjustmentsParams(window.location.search).sort as AdjustmentsSortState,
-  );
-  // errBy: chế độ xem bảng "Lỗi trên 100 tờ khai" (spec report-adjustments-stats), mặc định theo nhân viên.
-  const [adjustmentsErrBy, setAdjustmentsErrBy] = useState<"staff" | "team">(() =>
-    parseAdjustmentsParams(window.location.search).errBy === "team" ? "team" : "staff",
-  );
   // Dialog chi tiết nhân viên lấy key từ URL param `staff` (design mục 9):
   // deep-link mở thẳng dialog, đóng dialog gỡ param, Người trước/sau dùng replaceState.
   const [staffDetailPanelKey, setStaffDetailPanelKey] = useState<string | null>(() => {
@@ -330,53 +306,6 @@ export default function ReportViewer({
     pushStaffViewParams({ q: staffQuery, team: staffTeam, show: staffShow, sort: nextSort });
   };
 
-  const pushAdjustmentsViewParams = (
-    nextState: { query: string; status: string; team: string; sort: AdjustmentsSortState },
-    { replace = false }: { replace?: boolean } = {},
-  ) => {
-    const search = writeAdjustmentsParams(window.location.search, { ...nextState, errBy: adjustmentsErrBy });
-    window.history[replace ? "replaceState" : "pushState"]({}, "", window.location.pathname + search);
-  };
-
-  const handleAdjustmentsErrByChange = (nextErrBy: string) => {
-    const errBy = nextErrBy === "team" ? "team" : "staff";
-    setAdjustmentsErrBy(errBy);
-    const search = writeAdjustmentsParams(window.location.search, {
-      query: adjustmentsQuery,
-      status: adjustmentsStatus,
-      team: adjustmentsTeam,
-      sort: adjustmentsSort,
-      errBy,
-    });
-    window.history.pushState({}, "", window.location.pathname + search);
-  };
-
-  const handleAdjustmentsQueryChange = (nextQuery) => {
-    const query = typeof nextQuery === "string" ? nextQuery : "";
-    setAdjustmentsQuery(query);
-    pushAdjustmentsViewParams(
-      { query, status: adjustmentsStatus, team: adjustmentsTeam, sort: adjustmentsSort },
-      { replace: true },
-    );
-  };
-
-  const handleAdjustmentsStatusChange = (nextStatus) => {
-    const status = typeof nextStatus === "string" ? nextStatus : "all";
-    setAdjustmentsStatus(status);
-    pushAdjustmentsViewParams({ query: adjustmentsQuery, status, team: adjustmentsTeam, sort: adjustmentsSort });
-  };
-
-  const handleAdjustmentsTeamChange = (nextTeam) => {
-    const team = typeof nextTeam === "string" && nextTeam.trim() ? nextTeam : "all";
-    setAdjustmentsTeam(team);
-    pushAdjustmentsViewParams({ query: adjustmentsQuery, status: adjustmentsStatus, team, sort: adjustmentsSort });
-  };
-
-  const handleAdjustmentsSortChange = (nextSort: AdjustmentsSortState | null | undefined) => {
-    if (!nextSort) return;
-    setAdjustmentsSort(nextSort);
-    pushAdjustmentsViewParams({ query: adjustmentsQuery, status: adjustmentsStatus, team: adjustmentsTeam, sort: nextSort });
-  };
 
   const pushTeamsViewParams = (nextSort, nextDisplay) => {
     let search = writeQueryParam(window.location.search, "sort", serializeTeamsSort(nextSort));
@@ -411,12 +340,6 @@ export default function ReportViewer({
       const staffParam = (params.get("staff") || "").trim();
       setStaffDetailPanelKey(staffParam && staffParam !== "all" ? staffParam : null);
       if (params.get("view") === "teams") setSelectedTeam(params.get("team") || "all");
-      const adjustmentsParams = parseAdjustmentsParams(window.location.search);
-      setAdjustmentsQuery(adjustmentsParams.query);
-      setAdjustmentsStatus(adjustmentsParams.status);
-      setAdjustmentsTeam(adjustmentsParams.team);
-      setAdjustmentsSort(adjustmentsParams.sort as AdjustmentsSortState);
-      setAdjustmentsErrBy(adjustmentsParams.errBy === "team" ? "team" : "staff");
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
@@ -490,12 +413,8 @@ export default function ReportViewer({
         page: 1,
       });
     } else if (resolved === "adjustments") {
-      nextSearch = writeAdjustmentsParams(nextSearch, {
-        query: adjustmentsQuery,
-        status: adjustmentsStatus,
-        team: adjustmentsTeam,
-        sort: adjustmentsSort,
-      });
+      // Tab Điểm cộng trừ không còn ô tìm/lọc/sắp xếp (spec adjustments-tab-redo R6): dọn param dùng chung.
+      for (const name of ["q", "status", "team", "sort", "errBy"]) nextSearch = writeQueryParam(nextSearch, name, null);
     }
     window.history.pushState({}, "", window.location.pathname + nextSearch);
     setActiveView(resolved);
@@ -1132,26 +1051,10 @@ export default function ReportViewer({
         <div id="report-viewer-adjustments">
           <ReportAdjustmentsView
             adjustmentsReport={adjustmentsReport}
-            query={adjustmentsQuery}
-            status={adjustmentsStatus}
-            team={adjustmentsTeam}
-            sort={adjustmentsSort}
-            onQueryChange={handleAdjustmentsQueryChange}
-            onStatusChange={handleAdjustmentsStatusChange}
-            onTeamChange={handleAdjustmentsTeamChange}
-            onSortChange={handleAdjustmentsSortChange}
             onNavigate={onNavigate}
             reportRange={report.range}
-            formatInt={formatInt}
-            formatDecimal={formatDecimal}
             staffList={report.staff.list}
-            teamList={report.teams.list}
             summaryKpi={report.summary?.kpi || 0}
-            previousAdjustments={(report as unknown as Record<string, unknown>)?.previous
-              ? ((report as unknown as { previous?: { adjustments?: unknown } }).previous?.adjustments ?? null)
-              : null}
-            errBy={adjustmentsErrBy}
-            onErrByChange={handleAdjustmentsErrByChange}
             onSelectStaff={handleSelectStaffFromAdjustments}
           />
         </div>

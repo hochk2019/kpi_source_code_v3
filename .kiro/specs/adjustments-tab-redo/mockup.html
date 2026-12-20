@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Làm lại tab Điểm cộng trừ</title>
+<style>
+:root {
+  --ds-font-sans: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --ds-surface-base: #eef2f6; --ds-surface-muted: #e8eef4; --ds-surface-card: #ffffff;
+  --ds-border-subtle: #dbe3ec; --ds-border-strong: #bccad8;
+  --ds-text-primary: #0f2233; --ds-text-secondary: #3c4d5e; --ds-text-muted: #5f6d81;
+  --ds-accent: #0b6591;
+  --ds-success: #1f8a4c; --ds-success-text: #17703b; --ds-destructive: #b3261e; --ds-destructive-text: #9f1f18;
+  --ds-warning-text: #9a5b00; --ds-warning-soft: #fdf1dc;
+  --ds-chart-1: #0b6591; --ds-chart-2: #2f9e8f; --ds-chart-3: #c27a00; --ds-chart-4: #7a5ea8; --ds-chart-5: #64748b;
+  --plus: #2f9e8f; --minus: #c0453a;
+  --ds-radius-sm: 8px; --ds-radius-md: 12px;
+  color-scheme: light;
+}
+html.dark {
+  --ds-surface-base: #0e1822; --ds-surface-muted: #24394e; --ds-surface-card: #142230;
+  --ds-border-subtle: #24384b; --ds-border-strong: #34506a;
+  --ds-text-primary: #e6edf3; --ds-text-secondary: #b3c1cf; --ds-text-muted: #8496a8;
+  --ds-accent: #4aa8d8;
+  --ds-success-text: #5fc48a; --ds-destructive-text: #f08a80; --ds-warning-text: #e9b35a; --ds-warning-soft: #33290f;
+  --ds-chart-1: #4aa8d8; --ds-chart-2: #5fc4b4; --ds-chart-3: #e9b35a; --ds-chart-4: #a892d6; --ds-chart-5: #8496a8;
+  --plus: #5fc4b4; --minus: #f08a80;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--ds-font-sans); font-size: 14px; color: var(--ds-text-primary); background: var(--ds-surface-base); }
+button { font: inherit; color: inherit; }
+.tabular { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ds-text-muted); }
+.plus { color: var(--ds-success-text); }
+.minus { color: var(--ds-destructive-text); }
+.mock-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 10px 20px; background: var(--ds-surface-card); border-bottom: 1px solid var(--ds-border-subtle); }
+.seg { display: inline-flex; border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-sm); overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 6px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--ds-border-subtle); }
+.seg button[aria-pressed="true"] { background: var(--ds-accent); color: #fff; }
+html.dark .seg button[aria-pressed="true"] { color: #0e1822; }
+.note { max-width: 1240px; margin: 14px auto 0; padding: 0 20px; color: var(--ds-text-secondary); line-height: 1.5; }
+.note b { color: var(--ds-text-primary); }
+.page { max-width: 1240px; margin: 12px auto 40px; padding: 0 20px; display: grid; gap: 12px; }
+.page > *, .two > * { min-width: 0; }
+.ctx { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--ds-text-secondary); }
+.ctx .tab { padding: 5px 10px; border-radius: 6px; }
+.ctx .tab.on { background: var(--ds-accent); color: #fff; font-weight: 600; }
+html.dark .ctx .tab.on { color: #0e1822; }
+.ctx .period { margin-left: auto; color: var(--ds-text-muted); }
+.card { background: var(--ds-surface-card); border: 1px solid var(--ds-border-subtle); border-radius: var(--ds-radius-md); }
+.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.strip > div { padding: 10px 14px; min-width: 0; }
+.strip > div + div { border-left: 1px solid var(--ds-border-subtle); }
+.lbl { font-size: 12px; color: var(--ds-text-muted); }
+.val { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sub { font-size: 12px; color: var(--ds-text-muted); }
+.link { color: var(--ds-accent); text-decoration: none; font-size: 13px; cursor: pointer; background: none; border: 0; padding: 0; white-space: nowrap; }
+.link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.insights { padding: 10px 14px; }
+.insights h3, .panel h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.insights ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.insights li { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; align-items: baseline; font-size: 13px; color: var(--ds-text-secondary); }
+.insights li b { color: var(--ds-text-primary); font-weight: 600; }
+.ico { width: 14px; height: 14px; transform: translateY(2px); color: var(--ds-text-muted); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.panel { padding: 12px 14px; }
+.panel .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.panel .head .total { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bars { display: grid; grid-template-columns: minmax(0, 1fr) 120px 64px 58px; gap: 6px 10px; align-items: center; font-size: 13px; }
+.bars .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ds-text-secondary); }
+.bars .t small { color: var(--ds-text-muted); }
+.bars .tr { height: 8px; border-radius: 3px; background: var(--ds-surface-muted); overflow: hidden; }
+.bars .tr i { display: block; height: 100%; }
+.bars .n { text-align: right; font-variant-numeric: tabular-nums; }
+.bars .c { white-space: nowrap; text-align: right; font-size: 12px; color: var(--ds-text-muted); font-variant-numeric: tabular-nums; }
+.faultsplit { display: flex; height: 10px; border-radius: 3px; overflow: hidden; margin: 4px 0 10px; background: var(--ds-surface-muted); }
+.faultsplit i { display: block; height: 100%; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--ds-text-secondary); flex-wrap: wrap; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+table { width: 100%; border-collapse: collapse; }
+thead tr { background: var(--ds-surface-muted); }
+th { font-weight: 500; font-size: 12px; color: var(--ds-text-muted); text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--ds-border-strong); white-space: nowrap; }
+td { padding: 7px 10px; border-bottom: 1px solid var(--ds-border-subtle); font-size: 13px; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+.netbar { display: block; position: relative; height: 8px; width: 120px; background: var(--ds-surface-muted); border-radius: 3px; }
+.netbar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--ds-border-strong); }
+.netbar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.rank { font-size: 12px; white-space: nowrap; }
+.warn { color: var(--ds-warning-text); }
+.split { display: grid; grid-template-columns: 280px minmax(0, 1fr); }
+.olist { border-right: 1px solid var(--ds-border-subtle); padding: 6px; display: grid; align-content: start; gap: 2px; }
+.olist .grp { font-size: 11px; font-weight: 600; color: var(--ds-text-muted); padding: 8px 10px 2px; text-transform: none; }
+.olist button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; text-align: left; border: 0; background: transparent; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.olist button[aria-pressed="true"] { background: var(--ds-surface-muted); }
+.olist .t { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.olist small { font-size: 12px; color: var(--ds-text-muted); }
+.detail { padding: 14px 18px; display: grid; gap: 14px; align-content: start; }
+.detail h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kv > div + div { border-left: 1px solid var(--ds-border-subtle); padding-left: 12px; }
+.kv .val { font-size: 18px; }
+.days { display: flex; align-items: flex-end; gap: 3px; height: 56px; border-bottom: 1px solid var(--ds-border-subtle); }
+.days i { flex: 1; border-radius: 2px 2px 0 0; min-height: 2px; }
+.days-x { display: flex; justify-content: space-between; font-size: 11px; color: var(--ds-text-muted); margin-top: 3px; }
+.status { font-size: 12px; }
+@media (max-width: 860px) {
+  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .strip > div:nth-child(3) { border-left: 0; }
+  .strip > div:nth-child(n+3) { border-top: 1px solid var(--ds-border-subtle); }
+  .two, .split { grid-template-columns: 1fr; }
+  .olist { border-right: 0; border-bottom: 1px solid var(--ds-border-subtle); max-height: 280px; overflow-y: auto; }
+  .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 0; }
+  .kv > div:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .hide-sm { display: none; }
+  .bars { grid-template-columns: minmax(0, 1fr) 48px 52px 50px; }
+  .ctx .period { margin-left: 0; }
+  .page { padding: 0 10px; }
+}
+</style>
+</head>
+<body>
+<div class="mock-bar" role="toolbar" aria-label="Điều khiển mockup">
+  <strong>Ý tưởng</strong>
+  <div class="seg" id="ideaSeg">
+    <button data-idea="A" aria-pressed="true">A · Gọn một trang</button>
+    <button data-idea="B" aria-pressed="false">B · Chọn nhân viên, xem chi tiết</button>
+    <button data-idea="C" aria-pressed="false">C · Chọn loại phiếu, xem chi tiết</button>
+  </div>
+  <div class="seg" id="themeSeg">
+    <button data-theme="light" aria-pressed="true">Sáng</button>
+    <button data-theme="dark" aria-pressed="false">Tối</button>
+  </div>
+</div>
+<p class="note" id="note"></p>
+<div class="page">
+  <div class="ctx"><span class="tab">Tổng quan</span><span class="tab">Theo tổ đội</span><span class="tab">Theo nhân viên</span><span class="tab">Theo doanh nghiệp</span><span class="tab">Theo hải quan</span><span class="tab on">Điểm cộng trừ</span><span class="period">Kỳ 01/12–19/12/2026 · <b>dữ liệu minh hoạ</b>: 13 nhân viên và số tờ khai thật, phiếu sinh theo 16 loại phiếu thật</span></div>
+  <div class="card strip" id="strip"></div>
+  <div class="card insights" id="insights"></div>
+  <div id="body"></div>
+</div>
+
+<script>
+const STAFF = [["Lê Thị Mai", "Tổ 2", 284, 551.6], ["Đỗ Thị Lan", "Tổ 3", 151, 470.2], ["Vũ Đức Thắng", "Tổ 3", 119, 455.8], ["Ngô Thúy Hương", "Tổ 1", 215, 421.7], ["Phạm Quốc Bảo", "Tổ 2", 155, 285.5], ["Trần Văn Minh", "Tổ 1", 159, 211.3], ["Đặng Thu Hà", "Tổ 1", 40, 130], ["Nguyễn Thị Phương", "Tổ 1", 15, 72.3], ["Nguyễn Xuân Hòa", "Tổ 2", 15, 53], ["Nguyễn Thị Thu Hà", "Tổ 1", 11, 19.6], ["Lê Thị Hồng Hạnh", "Tổ 1", 7, 18.9], ["Phạm Văn Tuấn", "Tổ 2", 2, 4.1], ["Nguyễn Vũ Phương Huyền", "Tổ 2", 1, 2.5]];
+// 16 loại phiếu thật trong danh mục (nhóm, tên, điểm mỗi đơn vị, lỗi của ai).
+const TYPES = [
+  { key: "support_fixed", group: "Hỗ trợ", name: "Thông quan luồng xanh", unit: 7.25, q: [1, 1], w: 6 },
+  { key: "support_dynamic", group: "Hỗ trợ", name: "Thông quan luồng vàng, đỏ", unit: 0.25, q: [4, 20], w: 10 },
+  { key: "license_zb02", group: "Hỗ trợ", name: "Xin giấy phép ZB02", unit: 2, q: [1, 3], w: 6 },
+  { key: "license_zb03", group: "Hỗ trợ", name: "Xin giấy phép ZB03", unit: 1.5, q: [1, 2], w: 3 },
+  { key: "license_zb99", group: "Hỗ trợ", name: "Xin giấy phép khác", unit: 1.5, q: [1, 2], w: 2 },
+  { key: "support_misc", group: "Hỗ trợ", name: "Hỗ trợ khác", unit: 0.1, q: [5, 30], w: 5 },
+  { key: "correction_staff", group: "Sửa tờ khai", name: "Sửa tờ khai do lỗi nhân viên", unit: -1.5, q: [1, 2], w: 7, fault: "staff" },
+  { key: "correction_customer", group: "Sửa tờ khai", name: "Sửa tờ khai do lỗi khách hàng", unit: 1.5, q: [1, 3], w: 6, fault: "customer" },
+  { key: "co_correction", group: "Sửa tờ khai", name: "Bổ sung C/O", unit: 1.5, q: [1, 2], w: 3 },
+  { key: "cancel_staff", group: "Huỷ tờ khai", name: "Huỷ tờ khai do lỗi nhân viên", unit: -1.5, q: [1, 1], w: 3, fault: "staff" },
+  { key: "cancel_customer", group: "Huỷ tờ khai", name: "Huỷ tờ khai do lỗi khách hàng", unit: 1.5, q: [1, 2], w: 4, fault: "customer" },
+  { key: "tax_refund_staff", group: "Hoàn thuế", name: "Hoàn thuế do lỗi nhân viên", unit: -2, q: [1, 1], w: 1, fault: "staff" },
+  { key: "tax_refund_customer", group: "Hoàn thuế", name: "Hoàn thuế theo yêu cầu khách hàng", unit: 2, q: [1, 1], w: 2, fault: "customer" },
+  { key: "teamwork", group: "Thái độ", name: "Tinh thần hoạt động nhóm", unit: 1, q: [1, 2], w: 2 },
+  { key: "coworker_attitude", group: "Thái độ", name: "Thái độ với đồng nghiệp", unit: -1, q: [1, 1], w: 1 },
+  { key: "customer_attitude", group: "Thái độ", name: "Thái độ với khách hàng", unit: 1, q: [1, 2], w: 1 },
+];
+const COMPANIES = ["CÔNG TY TNHH EM-TECH VIỆT NAM", "CÔNG TY TNHH INTIME VINA", "CÔNG TY TNHH NAXIN VIETNAM ELECTRONICS", "CÔNG TY TNHH JAEYOUNG VINA", "CÔNG TY TNHH KANG YANG VIỆT NAM", "CÔNG TY TNHH SJG ASENTEC VIỆT NAM", "CÔNG TY TNHH CPO VIỆT NAM", "CÔNG TY TNHH SEO YOUNG VN"];
+
+// Sinh phiếu minh hoạ có hạt giống cố định (cùng kết quả mỗi lần mở).
+let seed = 20261219;
+const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+const pickW = (items, weightOf) => { const total = items.reduce((a, x) => a + weightOf(x), 0); let r = rnd() * total; for (const x of items) { r -= weightOf(x); if (r <= 0) return x; } return items[items.length - 1]; };
+const SLIPS = [];
+for (let i = 0; i < 92; i += 1) {
+  const staff = pickW(STAFF, (s) => Math.sqrt(s[2]) + 1);
+  const type = pickW(TYPES, (t) => t.w);
+  const quantity = type.q[0] + Math.floor(rnd() * (type.q[1] - type.q[0] + 1));
+  const day = 1 + Math.floor(rnd() * 19);
+  const r = rnd();
+  const status = day >= 16 && r < 0.45 ? "pending" : r < 0.05 ? "rejected" : "approved";
+  SLIPS.push({ staff: staff[0], team: staff[1], type, quantity, points: Math.round(type.unit * quantity * 100) / 100, day, status, company: type.fault === "customer" || type.key.startsWith("correction") || type.key.startsWith("cancel") ? COMPANIES[Math.floor(rnd() * COMPANIES.length)] : "" });
+}
+const approved = SLIPS.filter((s) => s.status === "approved");
+const pending = SLIPS.filter((s) => s.status === "pending");
+const rejected = SLIPS.filter((s) => s.status === "rejected");
+
+const nf = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+const nf1 = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const pf = (v) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(v * 100) + "%";
+const sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + nf.format(Math.abs(v));
+const sum = (list, fn = (s) => s.points) => list.reduce((a, s) => a + fn(s), 0);
+
+const plus = sum(approved.filter((s) => s.points > 0));
+const minus = sum(approved.filter((s) => s.points < 0));
+const totalKpi = STAFF.reduce((a, s) => a + s[3], 0);
+const staffErrQty = sum(approved.filter((s) => s.type.fault === "staff"), (s) => s.quantity);
+const custErrQty = sum(approved.filter((s) => s.type.fault === "customer"), (s) => s.quantity);
+const totalDecls = STAFF.reduce((a, s) => a + s[2], 0);
+
+// Theo nhân viên: KPI thuần (số thật) + điểm phiếu đã duyệt → đổi hạng.
+const people = STAFF.map(([name, team, decls, kpi]) => {
+  const mine = approved.filter((s) => s.staff === name);
+  const p = sum(mine.filter((s) => s.points > 0));
+  const m = sum(mine.filter((s) => s.points < 0));
+  const errQty = sum(mine.filter((s) => s.type.fault === "staff"), (s) => s.quantity);
+  return { name, team, decls, kpi, plus: p, minus: m, net: p + m, count: mine.length, errQty, errRate: decls ? (errQty / decls) * 100 : 0, pending: pending.filter((s) => s.staff === name).length, slips: SLIPS.filter((s) => s.staff === name) };
+});
+const rankBy = (fn) => { const sorted = [...people].sort((a, b) => fn(b) - fn(a)); return new Map(sorted.map((p, i) => [p.name, i + 1])); };
+const rankPure = rankBy((p) => p.kpi);
+const rankFinal = rankBy((p) => p.kpi + p.net);
+for (const p of people) { p.rank = rankFinal.get(p.name); p.move = rankPure.get(p.name) - p.rank; }
+const avgErrRate = totalDecls ? (staffErrQty / totalDecls) * 100 : 0;
+
+const byType = (list) => {
+  const m = new Map();
+  for (const s of list) { const e = m.get(s.type.key) || { type: s.type, points: 0, count: 0, qty: 0 }; e.points += s.points; e.count += 1; e.qty += s.quantity; m.set(s.type.key, e); }
+  return [...m.values()];
+};
+const plusTypes = byType(approved.filter((s) => s.points > 0)).sort((a, b) => b.points - a.points);
+const minusTypes = byType(approved.filter((s) => s.points < 0)).sort((a, b) => a.points - b.points);
+const custCompanies = (() => { const m = new Map(); for (const s of approved.filter((x) => x.type.fault === "customer")) m.set(s.company, (m.get(s.company) || 0) + s.quantity); return [...m.entries()].sort((a, b) => b[1] - a[1]); })();
+
+const ICON = {
+  plus: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/></svg>',
+  user: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
+  rank: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 17V7M4 11l4-4 4 4M16 7v10M12 13l4 4 4-4"/></svg>',
+  building: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 21V5l8-3 8 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg>',
+  clock: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+};
+
+function renderStrip() {
+  document.getElementById("strip").innerHTML = `
+    <div><div class="lbl">Điểm cộng</div><div class="val plus">${sgn(plus)}</div><div class="sub">${approved.filter((s) => s.points > 0).length} phiếu đã duyệt</div></div>
+    <div><div class="lbl">Điểm trừ</div><div class="val minus">${sgn(minus)}</div><div class="sub">${approved.filter((s) => s.points < 0).length} phiếu đã duyệt</div></div>
+    <div><div class="lbl">Điểm ròng</div><div class="val">${sgn(plus + minus)}</div><div class="sub">${nf1.format(((plus + minus) / totalKpi) * 100)}% tổng điểm KPI của kỳ</div></div>
+    <div><div class="lbl">Chờ duyệt</div><div class="val">${pending.length}</div><div class="sub">${rejected.length} từ chối · <button class="link" style="font-size:12px">Duyệt phiếu</button></div></div>`;
+}
+
+function renderInsights() {
+  const items = [];
+  const topPlus = plusTypes[0];
+  items.push([ICON.plus, `<b>${topPlus.type.name}</b> mang lại nhiều điểm cộng nhất: ${sgn(topPlus.points)} điểm (${pf(topPlus.points / plus)} điểm cộng).`, ""]);
+  const staffMinus = sum(approved.filter((s) => s.type.fault === "staff"));
+  items.push([ICON.minus, `Lỗi nhân viên làm <b>${staffErrQty} tờ khai</b> phải sửa, huỷ hoặc hoàn thuế (${sgn(staffMinus)} điểm, ${pf(staffMinus / minus)} điểm trừ). Mức chung ${nf1.format(avgErrRate)} lỗi / 100 tờ.`, ""]);
+  const worst = [...people].filter((p) => p.decls >= 20 && p.errQty > 0).sort((a, b) => b.errRate - a.errRate)[0];
+  if (worst) items.push([ICON.user, `<b>${worst.name}</b> có tỉ lệ lỗi cao nhất: ${worst.errQty} tờ lỗi trên ${worst.decls} tờ (${nf1.format(worst.errRate)} / 100 tờ, gấp ${nf1.format(worst.errRate / avgErrRate)} lần mức chung).`, '<button class="link">Xem nhân viên</button>']);
+  const movers = people.filter((p) => p.move !== 0).sort((a, b) => Math.abs(b.move) - Math.abs(a.move));
+  if (movers.length) items.push([ICON.rank, `Điểm cộng trừ làm <b>${movers.length} người đổi hạng</b>; nhiều nhất ${movers[0].name} ${movers[0].move > 0 ? "lên" : "xuống"} ${Math.abs(movers[0].move)} bậc.`, ""]);
+  if (custCompanies.length) items.push([ICON.building, `Khách hàng gây sửa, huỷ nhiều nhất: <b>${custCompanies[0][0]}</b> (${custCompanies[0][1]} tờ khai).`, '<button class="link">Xem tờ khai</button>']);
+  if (pending.length) items.push([ICON.clock, `<b>${pending.length} phiếu chờ duyệt</b>, phiếu lâu nhất đã chờ ${19 - Math.min(...pending.map((s) => s.day))} ngày.`, '<button class="link">Duyệt phiếu</button>']);
+  document.getElementById("insights").innerHTML = `<h3>Nhận định trong kỳ</h3><ul>${items.map(([i, t, a]) => `<li>${i}<span>${t}</span>${a || "<span></span>"}</li>`).join("")}</ul>`;
+}
+
+function typeBars(list, total, color) {
+  const max = Math.max(...list.map((e) => Math.abs(e.points)));
+  return `<div class="bars">${list.map((e) => `<span class="t" title="${e.type.group} · ${e.type.name}">${e.type.name} <small>· ${e.type.group}</small></span><span class="tr"><i style="width:${(Math.abs(e.points) / max) * 100}%;background:${color}"></i></span><span class="n ${e.points > 0 ? "plus" : "minus"}">${sgn(e.points)}</span><span class="c">${e.count} phiếu</span>`).join("")}</div>`;
+}
+
+function rankCell(p) {
+  if (!p.move) return '<span class="rank muted">—</span>';
+  return `<span class="rank ${p.move > 0 ? "plus" : "minus"}">${p.move > 0 ? "▲" : "▼"} ${Math.abs(p.move)}</span>`;
+}
+function netBar(p, max) {
+  const w = (Math.abs(p.net) / max) * 50;
+  return `<span class="netbar"><i style="${p.net >= 0 ? `left:50%;width:${w}%;background:var(--plus)` : `right:50%;width:${w}%;background:var(--minus)`}"></i></span>`;
+}
+
+function ideaA() {
+  const maxNet = Math.max(...people.map((p) => Math.abs(p.net)), 1);
+  const rows = [...people].sort((a, b) => b.net - a.net).map((p) => `<tr>
+    <td><b style="font-weight:500">${p.name}</b> <span class="muted" style="font-size:12px">${p.team}</span></td>
+    <td class="num plus">${p.plus ? sgn(p.plus) : "—"}</td><td class="num minus">${p.minus ? sgn(p.minus) : "—"}</td>
+    <td class="num"><b>${sgn(p.net)}</b></td><td class="hide-sm">${netBar(p, maxNet)}</td>
+    <td class="num ${p.errRate > avgErrRate * 2 && p.errQty >= 2 ? "warn" : ""}">${p.decls ? nf1.format(p.errRate) : "—"}</td>
+    <td class="num">${rankCell(p)}</td><td class="num hide-sm">${p.pending || "—"}</td></tr>`).join("");
+  const faultTotal = staffErrQty + custErrQty;
+  return `<div class="two">
+    <div class="card panel"><div class="head"><h3>Điểm cộng đến từ đâu</h3><span class="total plus">${sgn(plus)}</span></div>${typeBars(plusTypes, plus, "var(--plus)")}</div>
+    <div class="card panel"><div class="head"><h3>Điểm trừ đến từ đâu</h3><span class="total minus">${sgn(minus)}</span></div>${typeBars(minusTypes, minus, "var(--minus)")}
+      <div style="margin-top:12px" class="lbl">Tờ khai phải sửa, huỷ, hoàn thuế: ${faultTotal} tờ</div>
+      <div class="faultsplit"><i style="width:${(staffErrQty / faultTotal) * 100}%;background:var(--minus)"></i><i style="width:${(custErrQty / faultTotal) * 100}%;background:var(--ds-chart-3)"></i></div>
+      <div class="legend"><span><i class="dot" style="background:var(--minus)"></i>Lỗi nhân viên ${staffErrQty} tờ (trừ điểm)</span><span><i class="dot" style="background:var(--ds-chart-3)"></i>Lỗi khách hàng ${custErrQty} tờ (cộng điểm cho nhân viên xử lý)</span></div></div>
+  </div>
+  <div class="card"><div class="scroll"><table>
+    <thead><tr><th>Nhân viên</th><th class="num">Cộng</th><th class="num">Trừ</th><th class="num">Ròng</th><th class="hide-sm"></th><th class="num" title="Tờ khai lỗi nhân viên trên 100 tờ">Lỗi / 100 tờ</th><th class="num">Đổi hạng</th><th class="num hide-sm">Chờ duyệt</th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr><td class="muted">Mức chung</td><td class="num plus">${sgn(plus)}</td><td class="num minus">${sgn(minus)}</td><td class="num"><b>${sgn(plus + minus)}</b></td><td class="hide-sm"></td><td class="num">${nf1.format(avgErrRate)}</td><td></td><td class="num hide-sm">${pending.length}</td></tr></tfoot>
+  </table></div></div>
+  <p class="muted" style="margin:0;font-size:12px">Danh sách từng phiếu nằm ở trang Điểm cộng trừ. <button class="link" style="font-size:12px">Mở trang Điểm cộng trừ</button></p>`;
+}
+
+const state = { idea: "A", person: null, type: null };
+
+function daysChart(list) {
+  const days = Array.from({ length: 19 }, (_, i) => sum(list.filter((s) => s.day === i + 1)));
+  const max = Math.max(1, ...days.map(Math.abs));
+  return `<div><div class="lbl" style="margin-bottom:4px">Điểm theo ngày</div><div class="days">${days.map((v, i) => `<i title="${i + 1}/12: ${sgn(v)} điểm" style="height:${(Math.abs(v) / max) * 100}%;background:${v >= 0 ? "var(--plus)" : "var(--minus)"}"></i>`).join("")}</div><div class="days-x"><span>01/12</span><span>10/12</span><span>19/12</span></div></div>`;
+}
+function slipTable(list) {
+  const st = { approved: '<span class="status plus">Đã duyệt</span>', pending: '<span class="status warn">Chờ duyệt</span>', rejected: '<span class="status minus">Từ chối</span>' };
+  return `<div class="scroll"><table><thead><tr><th>Ngày</th><th>Loại phiếu</th><th class="num">Số lượng</th><th class="num">Điểm</th><th>Trạng thái</th></tr></thead><tbody>${list.sort((a, b) => b.day - a.day).slice(0, 8).map((s) => `<tr><td class="tabular">${String(s.day).padStart(2, "0")}/12</td><td>${s.type.name}</td><td class="num">${s.quantity}</td><td class="num ${s.points > 0 ? "plus" : "minus"}">${sgn(s.points)}</td><td>${st[s.status]}</td></tr>`).join("")}</tbody></table></div>${list.length > 8 ? `<div class="muted" style="font-size:12px">và ${list.length - 8} phiếu khác — <button class="link" style="font-size:12px">Xem tất cả ở trang Điểm cộng trừ</button></div>` : ""}`;
+}
+
+function ideaB() {
+  const sorted = [...people].sort((a, b) => b.net - a.net);
+  const p = sorted.find((x) => x.name === state.person) || sorted[0];
+  const maxNet = Math.max(...people.map((x) => Math.abs(x.net)), 1);
+  const list = sorted.map((x) => `<button data-person="${x.name}" aria-pressed="${x === p}"><span class="t">${x.name}</span><span class="tabular ${x.net >= 0 ? "plus" : "minus"}">${sgn(x.net)}</span><small>${x.team} · ${x.count} phiếu${x.pending ? ` · ${x.pending} chờ` : ""}</small>${rankCell(x)}<span style="grid-column:1/-1">${netBar(x, maxNet)}</span></button>`).join("");
+  const mineApproved = approved.filter((s) => s.staff === p.name);
+  const types = byType(mineApproved).sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
+  return `<div class="card split"><div class="olist" role="group" aria-label="Nhân viên">${list}</div><div class="detail">
+    <h3>${p.name} <span class="muted" style="font-size:13px;font-weight:400">${p.team}</span></h3>
+    <div class="kv"><div><div class="lbl">Điểm ròng</div><div class="val">${sgn(p.net)}</div><div class="sub"><span class="plus">${sgn(p.plus)}</span> · <span class="minus">${sgn(p.minus)}</span></div></div>
+      <div><div class="lbl">Lỗi / 100 tờ</div><div class="val ${p.errRate > avgErrRate * 2 ? "warn" : ""}">${nf1.format(p.errRate)}</div><div class="sub">${p.errQty} tờ lỗi / ${p.decls} tờ · chung ${nf1.format(avgErrRate)}</div></div>
+      <div><div class="lbl">Hạng</div><div class="val">${p.rank}</div><div class="sub">${p.move ? `${p.move > 0 ? "lên" : "xuống"} ${Math.abs(p.move)} bậc nhờ phiếu` : "không đổi"}</div></div>
+      <div><div class="lbl">Phiếu</div><div class="val">${p.count}</div><div class="sub">${p.pending} chờ duyệt</div></div></div>
+    ${daysChart(mineApproved)}
+    <div><h3 style="font-size:13px;margin-bottom:6px">Theo loại phiếu</h3>${types.length ? typeBars(types, 0, "var(--ds-chart-1)") : '<span class="muted">Chưa có phiếu đã duyệt.</span>'}</div>
+    <div><h3 style="font-size:13px;margin-bottom:6px">Phiếu gần nhất</h3>${slipTable(p.slips)}</div>
+  </div></div>`;
+}
+
+function ideaC() {
+  const all = byType(approved);
+  const groups = [...new Set(TYPES.map((t) => t.group))];
+  const cur = all.find((e) => e.type.key === state.type) || all.sort((a, b) => Math.abs(b.points) - Math.abs(a.points))[0];
+  const list = groups.map((g) => {
+    const items = all.filter((e) => e.type.group === g).sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
+    if (!items.length) return "";
+    return `<div class="grp">${g} · <span class="${sum(items, (e) => e.points) >= 0 ? "plus" : "minus"}">${sgn(sum(items, (e) => e.points))}</span></div>` + items.map((e) => `<button data-type="${e.type.key}" aria-pressed="${e === cur}"><span class="t">${e.type.name}</span><span class="tabular ${e.points >= 0 ? "plus" : "minus"}">${sgn(e.points)}</span><small>${e.count} phiếu · ${e.qty} ${e.type.unit === 0.25 || e.type.unit === 0.1 ? "đơn vị" : "lần"}</small></button>`).join("");
+  }).join("");
+  const mine = approved.filter((s) => s.type.key === cur.type.key);
+  const who = (() => { const m = new Map(); for (const s of mine) m.set(s.staff, (m.get(s.staff) || 0) + s.points); return [...m.entries()].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])); })();
+  const comps = (() => { const m = new Map(); for (const s of mine.filter((x) => x.company)) m.set(s.company, (m.get(s.company) || 0) + s.quantity); return [...m.entries()].sort((a, b) => b[1] - a[1]); })();
+  const bar = (items, color) => { const max = Math.max(...items.map((x) => Math.abs(x[1])), 1); return `<div class="bars" style="grid-template-columns:minmax(0,1fr) 100px 56px">${items.slice(0, 6).map(([k, v]) => `<span class="t">${k}</span><span class="tr"><i style="width:${(Math.abs(v) / max) * 100}%;background:${color}"></i></span><span class="n">${typeof v === "number" && !Number.isInteger(v) ? sgn(v) : nf.format(v)}</span>`).join("")}</div>`; };
+  return `<div class="card split"><div class="olist" role="group" aria-label="Loại phiếu">${list}</div><div class="detail">
+    <h3>${cur.type.name} <span class="muted" style="font-size:13px;font-weight:400">${cur.type.group}${cur.type.fault ? ` · lỗi ${cur.type.fault === "staff" ? "nhân viên" : "khách hàng"}` : ""}</span></h3>
+    <div class="kv"><div><div class="lbl">Tổng điểm</div><div class="val ${cur.points >= 0 ? "plus" : "minus"}">${sgn(cur.points)}</div><div class="sub">${pf(Math.abs(cur.points) / Math.abs(cur.points >= 0 ? plus : minus))} điểm ${cur.points >= 0 ? "cộng" : "trừ"}</div></div>
+      <div><div class="lbl">Phiếu</div><div class="val">${cur.count}</div></div>
+      <div><div class="lbl">Số lượng</div><div class="val">${cur.qty}</div><div class="sub">${nf.format(cur.type.unit)} điểm mỗi đơn vị</div></div>
+      <div><div class="lbl">Nhân viên</div><div class="val">${who.length}</div></div></div>
+    ${daysChart(mine)}
+    <div class="two" style="gap:20px"><div><h3 style="font-size:13px;margin-bottom:6px">Nhân viên nhận</h3>${bar(who, "var(--ds-chart-2)")}</div>
+      <div><h3 style="font-size:13px;margin-bottom:6px">Doanh nghiệp liên quan</h3>${comps.length ? bar(comps, "var(--ds-chart-4)") : '<span class="muted" style="font-size:13px">Loại phiếu này không gắn tờ khai.</span>'}</div></div>
+  </div></div>`;
+}
+
+const NOTES = {
+  A: "<b>Ý tưởng A — Gọn một trang.</b> Thay 6 khối và bảng dài hiện tại bằng 4 phần: dải số, nhận định, “điểm cộng / điểm trừ đến từ đâu”, và một bảng theo nhân viên (cộng, trừ, ròng, lỗi / 100 tờ, đổi hạng). Danh sách từng phiếu chuyển về trang Điểm cộng trừ. <b>Em đề xuất hướng này.</b>",
+  B: "<b>Ý tưởng B — Chọn nhân viên, xem chi tiết.</b> Cùng kiểu tab Theo hải quan Lan vừa chọn: danh sách nhân viên bên trái (điểm ròng, đổi hạng), bên phải là điểm theo ngày, theo loại phiếu và phiếu gần nhất của người đó.",
+  C: "<b>Ý tưởng C — Chọn loại phiếu, xem chi tiết.</b> Danh sách loại phiếu theo nhóm bên trái; bên phải là ai nhận, doanh nghiệp nào liên quan và điểm theo ngày. Hợp để rà soát cách dùng từng loại phiếu.",
+};
+function render() {
+  document.getElementById("note").innerHTML = NOTES[state.idea];
+  document.getElementById("body").innerHTML = state.idea === "A" ? ideaA() : state.idea === "B" ? ideaB() : ideaC();
+}
+function setSeg(id, attr, val) { document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === val))); }
+document.getElementById("ideaSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.idea = b.dataset.idea; setSeg("ideaSeg", "idea", state.idea); render(); });
+document.getElementById("themeSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; document.documentElement.classList.toggle("dark", b.dataset.theme === "dark"); setSeg("themeSeg", "theme", b.dataset.theme); });
+document.addEventListener("click", (e) => {
+  const p = e.target.closest("[data-person]"); if (p) { state.person = p.dataset.person; render(); return; }
+  const t = e.target.closest("[data-type]"); if (t) { state.type = t.dataset.type; render(); }
+});
+renderStrip();
+renderInsights();
+render();
+</script>
+</body>
+</html>
