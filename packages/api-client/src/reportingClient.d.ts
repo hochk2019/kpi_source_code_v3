@@ -175,6 +175,15 @@ export interface ReportingOfficeItem {
   share: number;
   loaiHinh: Array<{ code: string; decls: number }>;
   topStaff: { staffKey: string; staffName: string; decls: number } | null;
+  staff: Array<{ staffKey: string; staffName: string; decls: number }>;
+  imports: number;
+  exports: number;
+  kpi: number;
+  unassigned: number;
+  companyCount: number;
+  topCompanies: Array<{ mst: string; name: string; decls: number }>;
+  timeline: Array<{ key: string; decls: number }>;
+  prevDecls: number;
 }
 
 export interface ReportingViewModel {
@@ -190,6 +199,8 @@ export interface ReportingViewModel {
   rules: RuleReference;
   companies: CompanyGroups;
   offices: ReportingOfficeItem[];
+  officesPreviousOnly: Array<{ maHq: string; displayName: string; decls: number }>;
+  officesTimelineUnit: "day" | "month";
   staff: KeyedCollection<StaffItem>;
   teams: KeyedCollection<TeamItem>;
 }

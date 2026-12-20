@@ -175,15 +175,18 @@ async function view(query) {
 // (.tmp/verify-adjust-diff.tmp.mjs, VERDICT PASS). Hash mới chụp lại trên output đã sạch vỏ.
 // Cập nhật 2026-12-20 (spec staff-hq-tab R1): dòng chi tiết thêm khoá `ma_hq`. Đã xác minh: băm
 // lại sau khi bỏ khoá `ma_hq` thì cả 9 hash khớp đúng giá trị cũ — không giá trị nào khác đổi.
+// Cập nhật 2026-12-20 (spec hq-view-upgrade V1): mỗi chi cục thêm staff/imports/exports/kpi/unassigned/
+// companyCount/topCompanies/timeline/prevDecls, báo cáo thêm officesPreviousOnly/officesTimelineUnit.
+// Đã xác minh: bỏ đúng các khoá mới đó thì cả 9 hash khớp giá trị cũ.
 const GOLDEN = {
-  reportMonth: 'b4181c43759b8034cb63f45bd29b0fe0183d9732a93f8f8d25048e20ba39d6ce',
-  reportQuarter: '11044f2c806cff4d2d54cf3637e29a5bee9e68fe26f234bcb98b1441473d5524',
-  reportShifted: '28866ec8680162cb5eafe2127e0c15abb837baa512de1fa59a578ae40a9fa762',
-  reportFromOnly: '25c722211de9049892021f7516cf1a6c19a9f42c699c614e94bc5e55b791cf54',
-  reportAll: 'ef686113a75eecb9b258660dc15fae08e7250d65b93f897415e59e65d781c43b',
-  viewMonthRows: '205ec4bd12062597450e3c7fc15d1b9a3df9cbf2a97a092a007a37c2373e8e26',
-  viewMonthNoRows: '9ed76b9f3592a53ff352ac4332a7e81eed2c322e9184b4d0b5e687d18e038b1c',
-  view12Months: '5a640f52de9a144af85f9ad715b4d3471b86c866996b8bfacf123c5cd70aae3d',
+  reportMonth: '873ccf2c0c153c9c993d13f7e1d34e1b1652e7c749d4838c5c4b75d173a5fce4',
+  reportQuarter: 'a4cda0d7c7b40c3ba65024fdc485e4b5e6f39676672a30cada300a740c1fe2b2',
+  reportShifted: '74caf9928dbbe98f9661551bc6f5888951081e4326cfdd0dfe379f00ab0a9b2f',
+  reportFromOnly: 'c27a54025aac5e92f5e44da21d1d86976091a6ae37a115d3942ab1a69ffb7dca',
+  reportAll: '51ce02ea69665f81dc133c8ef562f607a0a30f5b09bfd00bcbfd1d84583e438f',
+  viewMonthRows: 'd1f567cc7009a93d678a66e14a526174a70759b72a674d51d26d8b5af09a277f',
+  viewMonthNoRows: '2b8ce457537ffa1969b6058b50f747bbbd62d3d024c58ffa6cc8ba0e56b18b4c',
+  view12Months: '79a7bcec97249cf0970cc58fe6936bbf8e3cc0742084d8735ea50943efb60a7f',
   detailStaff: 'ef4c51eb3086ad8c8ae894e1a4e028286e089702eb46a664d7555fb5060a429e',
 };
 

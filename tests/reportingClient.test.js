@@ -463,6 +463,7 @@ describe("reportingClient", () => {
           { code: "A11", decls: 1 },
         ],
         topStaff: { staffKey: "hoa", staffName: "Hòa", decls: 2 },
+        staff: [], imports: 0, exports: 0, kpi: 0, unassigned: 0, companyCount: 0, topCompanies: [], timeline: [], prevDecls: 0,
       },
       {
         maHq: "",
@@ -471,9 +472,52 @@ describe("reportingClient", () => {
         share: 0.125,
         loaiHinh: [{ code: "B11", decls: 1 }],
         topStaff: null,
+        staff: [], imports: 0, exports: 0, kpi: 0, unassigned: 0, companyCount: 0, topCompanies: [], timeline: [], prevDecls: 0,
       },
-      { maHq: "99ZZ", displayName: "", decls: 0, share: 0, loaiHinh: [], topStaff: null },
+      { maHq: "99ZZ", displayName: "", decls: 0, share: 0, loaiHinh: [], topStaff: null, staff: [], imports: 0, exports: 0, kpi: 0, unassigned: 0, companyCount: 0, topCompanies: [], timeline: [], prevDecls: 0 },
     ]);
+  });
+
+  it("whitelists office detail fields for the Theo hải quan tab (hq-view-upgrade design 1)", () => {
+    const report = buildReportingViewModel({
+      summary: {
+        range: { from: "2026-12-01", to: "2026-12-19" },
+        officesTimelineUnit: "day",
+        officesPreviousOnly: [{ maHq: "01M9", displayName: "HQ Hòa Lạc", decls: 3, extra: "drop" }, { maHq: "X", decls: 0 }],
+        offices: [
+          {
+            maHq: "29PF",
+            displayName: "HQ Vinh",
+            decls: 27,
+            share: 0.5,
+            loaiHinh: [{ code: "A21", decls: 12 }],
+            topStaff: { staffKey: "bao", staffName: "Bảo", decls: 17 },
+            staff: [{ staffKey: "bao", staffName: "Bảo", decls: 17 }, { staffKey: "", staffName: "x", decls: 0 }],
+            imports: 18,
+            exports: 9,
+            kpi: 40.5,
+            unassigned: 10,
+            companyCount: 4,
+            topCompanies: [{ mst: "0100", name: "CÔNG TY A", decls: 9, extra: 1 }],
+            timeline: [{ key: "2026-12-03", decls: 5 }, { key: "", decls: 2 }],
+            prevDecls: 14,
+          },
+        ],
+      },
+    });
+    expect(report.officesTimelineUnit).toBe("day");
+    expect(report.officesPreviousOnly).toEqual([{ maHq: "01M9", displayName: "HQ Hòa Lạc", decls: 3 }]);
+    expect(report.offices[0]).toMatchObject({
+      staff: [{ staffKey: "bao", staffName: "Bảo", decls: 17 }],
+      imports: 18,
+      exports: 9,
+      kpi: 40.5,
+      unassigned: 10,
+      companyCount: 4,
+      topCompanies: [{ mst: "0100", name: "CÔNG TY A", decls: 9 }],
+      timeline: [{ key: "2026-12-03", decls: 5 }],
+      prevDecls: 14,
+    });
   });
 
   it("creates an empty safe fallback model", () => {

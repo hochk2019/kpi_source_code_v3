@@ -1119,6 +1119,8 @@ export default function ReportViewer({
           reportLoading={reportLoading}
           reportError={reportError}
           offices={report.offices}
+          previousOnly={report.officesPreviousOnly}
+          timelineUnit={report.officesTimelineUnit}
           from={from}
           to={to}
           onSelectStaff={handleSelectStaffFromOverview}

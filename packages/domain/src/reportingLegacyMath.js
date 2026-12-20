@@ -1003,6 +1003,11 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
   // spec hq-office-stats design 3: tích lũy theo chi cục trong cùng pass duyệt tờ khai,
   // dùng chính staffKey/staffName đã resolve của staff view — không viết lại attribution.
   const officeAcc = new Map();
+  // spec hq-view-upgrade design 1: số tờ cùng kỳ trước theo chi cục (cùng cửa sổ previousPeriodRange)
+  // và đơn vị mốc thời gian — theo ngày khi kỳ ≤ 62 ngày, theo tháng khi dài hơn hoặc thiếu from/to.
+  const officePrevAcc = new Map();
+  const officeTimelineByDay = Boolean(start && end)
+    && (new Date(end).getTime() - new Date(start).getTime()) / (24 * 60 * 60 * 1000) + 1 <= 62;
 
   const adjustmentMeta = {
 
@@ -1110,15 +1115,13 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
       kpi: kpiValue,
 
       isExport: exportFlag,
-
     });
-
-
-
+    if (prefilterRange && date >= prefilterRange.prevFromISO && date <= prefilterRange.prevToISO) {
+      const prevOfficeCode = normalizeStr(sanitized.ma_hq || sanitized.customs_office_code || "").toUpperCase();
+      officePrevAcc.set(prevOfficeCode, (officePrevAcc.get(prevOfficeCode) || 0) + 1);
+    }
     if (start && date < start) continue;
-
     if (end && date > end) continue;
-
     typeCodeItems.push({ code: sanitized.loai_hinh, date });
 
 
@@ -1132,12 +1135,28 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
     const officeCode = normalizeStr(sanitized.ma_hq || sanitized.customs_office_code || "").toUpperCase();
 
     if (!officeAcc.has(officeCode)) {
-      officeAcc.set(officeCode, { decls: 0, loaiHinh: new Map(), staff: new Map() });
+      officeAcc.set(officeCode, {
+        decls: 0, loaiHinh: new Map(), staff: new Map(),
+        imports: 0, exports: 0, kpi: 0, unassigned: 0, companies: new Map(), timeline: new Map(),
+      });
     }
-
     const officeEntry = officeAcc.get(officeCode);
-
     officeEntry.decls += 1;
+    if (exportFlag) officeEntry.exports += 1;
+    else officeEntry.imports += 1;
+    officeEntry.kpi += Number(kpiValue) || 0;
+    if (!staffKey) officeEntry.unassigned += 1;
+    const officeCompanyMst = normalizeStr(sanitized.mst);
+    const officeCompanyName = normalizeStr(sanitized.cong_ty);
+    const officeCompanyKey = officeCompanyMst || officeCompanyName;
+    if (officeCompanyKey) {
+      if (!officeEntry.companies.has(officeCompanyKey)) {
+        officeEntry.companies.set(officeCompanyKey, { mst: officeCompanyMst, name: officeCompanyName, decls: 0 });
+      }
+      officeEntry.companies.get(officeCompanyKey).decls += 1;
+    }
+    const timelineKey = officeTimelineByDay ? String(date).slice(0, 10) : String(date).slice(0, 7);
+    officeEntry.timeline.set(timelineKey, (officeEntry.timeline.get(timelineKey) || 0) + 1);
 
     if (sanitized.loai_hinh) {
       const loaiHinhCode = normalizeStr(sanitized.loai_hinh).toUpperCase();
@@ -2022,14 +2041,31 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
       return a.staffName.localeCompare(b.staffName, "vi") || a.staffKey.localeCompare(b.staffKey);
     });
 
+    const topCompanies = [...entry.companies.values()]
+      .sort((a, b) => (b.decls !== a.decls ? b.decls - a.decls : a.name.localeCompare(b.name, "vi")))
+      .slice(0, 5);
+
     return {
       maHq,
       decls: entry.decls,
       share: 0,
       loaiHinh,
       topStaff: staffRanking.length > 0 ? staffRanking[0] : null,
+      staff: staffRanking,
+      imports: entry.imports,
+      exports: entry.exports,
+      kpi: entry.kpi,
+      unassigned: entry.unassigned,
+      companyCount: entry.companies.size,
+      topCompanies,
+      timeline: [...entry.timeline.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([key, decls]) => ({ key, decls })),
+      prevDecls: officePrevAcc.get(maHq) || 0,
     };
   });
+  const officesPreviousOnly = [...officePrevAcc.entries()]
+    .filter(([maHq]) => !officeAcc.has(maHq))
+    .map(([maHq, decls]) => ({ maHq, decls }))
+    .sort((a, b) => (b.decls !== a.decls ? b.decls - a.decls : a.maHq.localeCompare(b.maHq)));
 
   const officeTotalDecls = officeItems.reduce((sum, office) => sum + office.decls, 0);
 
@@ -2051,6 +2087,8 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
     rows: sortedRows,
 
     offices: officeItems,
+    officesPreviousOnly,
+    officesTimelineUnit: officeTimelineByDay ? "day" : "month",
 
     unknownTypeCodes: listUnclassifiedTypeCodes(typeCodeItems, { timeline, fallbackRules: effectiveRules }),
 

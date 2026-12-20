@@ -138,4 +138,77 @@ describe("buildReportingReadModels display-name qua catalog (spec hq-office-stat
     expect(byCode.get("18A3")?.displayName).toBe("18A3");
     expect(byCode.get("")?.displayName).toBe("Chưa rõ chi cục");
   });
+
+  // spec hq-view-upgrade design 1: chi cục chỉ có ở cùng kỳ trước cũng resolve tên qua catalog.
+  it("officesPreviousOnly có tên hiển thị và officesTimelineUnit đi qua read model", () => {
+    const rows = [...fixtureRows(), { ...declRow("301", "01PR", "B11", "Hòa"), date: "2026-10-12" }, { ...declRow("302", "77XX", "B11", "Hòa"), date: "2026-10-12" }];
+    const models = buildReportingReadModels(rows, { from: "2026-11-01", to: "2026-11-30", officeCatalog: { ...catalog, "77XX": "HQ Thử" } });
+    expect(models.summary.officesPreviousOnly).toEqual([{ maHq: "77XX", decls: 1, displayName: "HQ Thử" }]);
+    expect(models.summary.officesTimelineUnit).toBe("day");
+    expect(models.summary.offices.find((office) => office.maHq === "01PR")?.prevDecls).toBe(1);
+  });
+});
+
+// spec hq-view-upgrade design mục 1: chi tiết chi cục cho tab "Theo hải quan" kiểu B.
+describe("buildReportData chi tiết chi cục (spec hq-view-upgrade design 1)", () => {
+  function withPrevious() {
+    return [
+      ...fixtureRows(),
+      { ...declRow("201", "18A3", "B11", "Hòa"), date: "2026-10-15" },
+      { ...declRow("202", "18A3", "A11", "Đức"), date: "2026-10-20" },
+      { ...declRow("203", "77XX", "B11", "Hòa"), date: "2026-10-31" },
+      { ...declRow("204", "18A3", "B11", "Hòa"), date: "2026-09-30" },
+    ];
+  }
+  const officeMap = (report) => new Map((report.offices || []).map((office) => [office.maHq, office]));
+
+  it("prevDecls đếm cùng kỳ trước (02/10–31/10), bỏ tờ ngoài cửa sổ", () => {
+    const report = buildReportData(withPrevious(), { from: "2026-11-01", to: "2026-11-30" });
+    const office = officeMap(report).get("18A3");
+    expect(office.decls).toBe(3);
+    expect(office.prevDecls).toBe(2);
+  });
+
+  it("đủ danh sách nhân viên, chưa gán, doanh nghiệp, mốc thời gian, nhập/xuất", () => {
+    const report = buildReportData(withPrevious(), { from: "2026-11-01", to: "2026-11-30" });
+    const office = officeMap(report).get("18A3");
+    expect(office.staff.map((s) => [s.staffName, s.decls])).toEqual([["Hòa", 2], ["Đức", 1]]);
+    expect(office.topStaff).toMatchObject({ staffName: "Hòa", decls: 2 });
+    expect(office.unassigned).toBe(0);
+    expect(office.companyCount).toBe(1);
+    expect(office.topCompanies).toEqual([{ mst: "0100000001", name: "CÔNG TY A", decls: 3 }]);
+    expect(office.timeline).toEqual([{ key: "2026-11-10", decls: 3 }]);
+    expect(office.imports + office.exports).toBe(3);
+    expect(report.officesTimelineUnit).toBe("day");
+  });
+
+  it("chi cục toàn tờ chưa gán: unassigned đúng, staff rỗng", () => {
+    const report = buildReportData(withPrevious(), { from: "2026-11-01", to: "2026-11-30" });
+    const office = officeMap(report).get("99ZZ");
+    expect(office.unassigned).toBe(1);
+    expect(office.staff).toEqual([]);
+  });
+
+  it("officesPreviousOnly liệt kê chi cục chỉ có tờ ở cùng kỳ trước", () => {
+    const report = buildReportData(withPrevious(), { from: "2026-11-01", to: "2026-11-30" });
+    expect(report.officesPreviousOnly).toEqual([{ maHq: "77XX", decls: 1 }]);
+  });
+
+  it("kỳ dài hơn 62 ngày thì mốc thời gian theo tháng", () => {
+    const report = buildReportData(withPrevious(), { from: "2026-09-01", to: "2026-11-30" });
+    expect(report.officesTimelineUnit).toBe("month");
+    expect(officeMap(report).get("18A3").timeline).toEqual([
+      { key: "2026-09", decls: 1 },
+      { key: "2026-10", decls: 2 },
+      { key: "2026-11", decls: 3 },
+    ]);
+  });
+
+  it("điểm KPI chi cục bằng tổng kpi các dòng chi tiết cùng mã", () => {
+    const report = buildReportData(withPrevious(), { from: "2026-11-01", to: "2026-11-30" });
+    for (const office of report.offices) {
+      const sum = (report.rows || []).filter((row) => row.ma_hq === office.maHq).reduce((acc, row) => acc + (Number(row.kpi) || 0), 0);
+      expect(office.kpi).toBeCloseTo(sum, 6);
+    }
+  });
 });

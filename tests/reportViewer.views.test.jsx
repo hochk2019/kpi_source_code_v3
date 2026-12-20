@@ -761,6 +761,9 @@ describe("ReportViewer — view Theo hai quan (spec hq-office-stats D6)", () => 
       share: 0.6,
       loaiHinh: [{ code: "B11", decls: 3 }],
       topStaff: { staffKey: "nguyen-van-an", staffName: "Nguyễn Văn An", decls: 2 },
+      // hq-view-upgrade design 1: đủ danh sách nhân viên + số tờ chưa gán của chi cục.
+      staff: [{ staffKey: "nguyen-van-an", staffName: "Nguyễn Văn An", decls: 2 }],
+      unassigned: 1,
     },
     {
       maHq: "",

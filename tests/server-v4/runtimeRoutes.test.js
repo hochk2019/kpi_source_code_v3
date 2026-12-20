@@ -841,6 +841,9 @@ describe('server-v4 runtime routes', () => {
               decls: 2,
             }),
           ],
+          // spec hq-view-upgrade design 1: chi cục chỉ có ở kỳ trước + đơn vị mốc thời gian.
+          officesPreviousOnly: [],
+          officesTimelineUnit: 'day',
           companies: {
             staff: [
               expect.objectContaining({

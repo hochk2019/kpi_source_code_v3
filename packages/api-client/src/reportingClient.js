@@ -462,6 +462,52 @@ function toOfficeLoaiHinh(input) {
   return items;
 }
 
+function toOfficeStaffList(input) {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter((entry) => isRecord(entry) && typeof entry.staffKey === "string" && entry.staffKey && Number(entry.decls) > 0)
+    .map((entry) => ({
+      staffKey: entry.staffKey,
+      staffName: typeof entry.staffName === "string" ? entry.staffName : "",
+      decls: Number(entry.decls),
+    }));
+}
+
+function toOfficeCompanies(input) {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter((entry) => isRecord(entry) && Number(entry.decls) > 0)
+    .map((entry) => ({
+      mst: typeof entry.mst === "string" ? entry.mst : "",
+      name: typeof entry.name === "string" ? entry.name : "",
+      decls: Number(entry.decls),
+    }));
+}
+
+function toOfficeTimeline(input) {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter((entry) => isRecord(entry) && typeof entry.key === "string" && entry.key && Number(entry.decls) > 0)
+    .map((entry) => ({ key: entry.key, decls: Number(entry.decls) }));
+}
+
+const nonNegative = (value) => {
+  const num = Number(value);
+  return Number.isFinite(num) && num > 0 ? num : 0;
+};
+
+// hq-view-upgrade design 1: chi cục chỉ có tờ ở cùng kỳ trước.
+function toOfficesPreviousOnly(input) {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter((entry) => isRecord(entry) && typeof entry.maHq === "string" && Number(entry.decls) > 0)
+    .map((entry) => ({
+      maHq: entry.maHq,
+      displayName: typeof entry.displayName === "string" ? entry.displayName : "",
+      decls: Number(entry.decls),
+    }));
+}
+
 function toOffices(input) {
   if (!Array.isArray(input)) return [];
   const items = [];
@@ -487,6 +533,16 @@ function toOffices(input) {
       share: Number.isFinite(shareRaw) ? shareRaw : 0,
       loaiHinh: toOfficeLoaiHinh(entry.loaiHinh),
       topStaff,
+      // hq-view-upgrade design 1: chi tiết chi cục cho tab "Theo hải quan" kiểu B.
+      staff: toOfficeStaffList(entry.staff),
+      imports: nonNegative(entry.imports),
+      exports: nonNegative(entry.exports),
+      kpi: Number.isFinite(Number(entry.kpi)) ? Number(entry.kpi) : 0,
+      unassigned: nonNegative(entry.unassigned),
+      companyCount: nonNegative(entry.companyCount),
+      topCompanies: toOfficeCompanies(entry.topCompanies),
+      timeline: toOfficeTimeline(entry.timeline),
+      prevDecls: nonNegative(entry.prevDecls),
     });
   }
   return items;
@@ -684,6 +740,8 @@ export function createEmptyReportingViewModel(range = {}, currentRules = null) {
     assignmentCounts: toAssignmentCounts(null),
     unknownTypeCodes: toUnknownTypeCodes(null),
     offices: [],
+    officesPreviousOnly: [],
+    officesTimelineUnit: "day",
     staff: createKeyedCollection([]),
     teams: createKeyedCollection([]),
   };
@@ -779,6 +837,8 @@ export function buildReportingViewModel({ meta, summary, staff, teams, currentRu
     assignmentCounts: toAssignmentCounts(summaryData.assignmentCounts),
     unknownTypeCodes: toUnknownTypeCodes(summaryData.unknownTypeCodes),
     offices: toOffices(summaryData.offices),
+    officesPreviousOnly: toOfficesPreviousOnly(summaryData.officesPreviousOnly),
+    officesTimelineUnit: summaryData.officesTimelineUnit === "month" ? "month" : "day",
     staff: createKeyedCollection(staffItems),
     teams: createKeyedCollection(teamItems),
   };

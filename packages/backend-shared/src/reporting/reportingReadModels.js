@@ -39,6 +39,8 @@ export function buildReportingReadModels(rowsInput, options = {}) {
       assignmentCounts: buildAssignmentCounts(rowsInput),
       unknownTypeCodes: Array.isArray(report?.unknownTypeCodes) ? report.unknownTypeCodes : [],
       offices: resolveOfficeDisplayNames(report?.offices, options.officeCatalog),
+      officesPreviousOnly: resolveOfficeDisplayNames(report?.officesPreviousOnly, options.officeCatalog),
+      officesTimelineUnit: report?.officesTimelineUnit === 'month' ? 'month' : 'day',
     },
     staff: {
       range: report?.range || { from: '', to: '' },
