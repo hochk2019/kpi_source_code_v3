@@ -194,7 +194,7 @@ export interface AppRailSection {
 export function buildAppRailSections(tabs: TabDefinition[]): AppRailSection[] {
   const byId = new Map(tabs.map((tab) => [tab.id, tab]));
   const used = new Set<string>();
-  const sections = APP_RAIL_SECTIONS.map((section) => {
+  const sections: AppRailSection[] = APP_RAIL_SECTIONS.map((section) => {
     const sectionTabs = section.tabIds
       .filter((id) => byId.has(id))
       .map((id) => {
