@@ -4,7 +4,7 @@ import { PanelTitle } from "@/components/reporting/shared/PanelTitle.jsx";
 import { RankedList } from "@/components/reporting/overview/RankedList.jsx";
 import { SegmentedControl } from "@/components/reporting/shared/SegmentedControl.jsx";
 import { rankStaff } from "@/components/reporting/overview/overviewMath.js";
-import { buildRankMoves } from "@/components/reporting/overview/rankModel.js";
+import { buildDeclsDeltas, buildRankMoves } from "@/components/reporting/overview/rankModel.js";
 
 // LeadingStaffPanel — bảng "Nhân viên dẫn đầu" (spec ui-refresh-2026 task 2.4, report-page-upgrade 6.2):
 // toggle Điểm KPI/Tờ khai + chọn số dòng (Tự động/5/10/20/Tất cả), lựa chọn được lưu vào report
@@ -36,17 +36,20 @@ function countCompanies(staff) {
   return keys.size;
 }
 
-function buildTooltip(staff) {
+function buildTooltip(staff, previousDecls) {
   const companies = countCompanies(staff);
-  return {
-    title: staff.name,
-    lines: [
-      { key: "team", text: `Tổ đội: ${staff.teamLabel || "Chưa gán"}` },
-      { key: "decls", text: `Tờ khai: ${intFormat.format(staff.stats?.decls || 0)}` },
-      { key: "kpi", text: `Điểm KPI: ${kpiFormat.format(staff.stats?.kpi || 0)}` },
-      { key: "companies", text: `${companies} doanh nghiệp` },
-    ],
-  };
+  const lines = [
+    { key: "team", text: `Tổ đội: ${staff.teamLabel || "Chưa gán"}` },
+    { key: "decls", text: `Tờ khai: ${intFormat.format(staff.stats?.decls || 0)}` },
+  ];
+  if (Number.isFinite(previousDecls)) {
+    lines.push({ key: "prevDecls", text: `Tờ khai kỳ trước: ${intFormat.format(previousDecls)}` });
+  }
+  lines.push(
+    { key: "kpi", text: `Điểm KPI: ${kpiFormat.format(staff.stats?.kpi || 0)}` },
+    { key: "companies", text: `${companies} doanh nghiệp` },
+  );
+  return { title: staff.name, lines };
 }
 
 export function LeadingStaffPanel({
@@ -63,21 +66,36 @@ export function LeadingStaffPanel({
 
   const totalRanked = useMemo(() => rankStaff(staffList, { metric, count: "all" }).length, [staffList, metric]);
   const moves = useMemo(() => buildRankMoves(staffList, previousStaff), [staffList, previousStaff]);
+  const deltas = useMemo(() => buildDeclsDeltas(staffList, previousStaff), [staffList, previousStaff]);
+  const previousDecls = useMemo(() => {
+    if (!Array.isArray(previousStaff)) return new Map();
+    return new Map(
+      previousStaff.filter((item) => item && item.key).map((item) => [item.key, Number(item.decls) || 0]),
+    );
+  }, [previousStaff]);
 
   const rows = useMemo(() => {
     const ranked = rankStaff(staffList, { metric, count: isAuto ? MAX_AUTO_ROWS : count });
-    return ranked.map((staff) => ({
-      key: staff.key,
-      name: staff.name,
-      secondary: staff.teamLabel || null,
-      value: metric === "decls" ? staff.stats?.decls || 0 : staff.stats?.kpi || 0,
-      valueText: metric === "decls"
-        ? intFormat.format(staff.stats?.decls || 0)
-        : kpiFormat.format(staff.stats?.kpi || 0),
-      move: metric === "kpi" && moves.has(staff.key) ? moves.get(staff.key) : undefined,
-      raw: staff,
-    }));
-  }, [staffList, metric, count, isAuto, moves]);
+    return ranked.map((staff) => {
+      const delta = metric === "decls" ? deltas.get(staff.key) : null;
+      const knownPrevious = previousDecls.has(staff.key) ? previousDecls.get(staff.key) : null;
+      return {
+        key: staff.key,
+        name: staff.name,
+        secondary: staff.teamLabel || null,
+        value: metric === "decls" ? staff.stats?.decls || 0 : staff.stats?.kpi || 0,
+        valueText: metric === "decls"
+          ? intFormat.format(staff.stats?.decls || 0)
+          : kpiFormat.format(staff.stats?.kpi || 0),
+        move: metric === "kpi" && moves.has(staff.key) ? moves.get(staff.key) : undefined,
+        delta: Number.isFinite(delta) ? delta : undefined,
+        previousDecls: metric === "decls" && Number.isFinite(delta)
+          ? (knownPrevious ?? 0)
+          : undefined,
+        raw: staff,
+      };
+    });
+  }, [staffList, metric, count, isAuto, moves, deltas, previousDecls]);
 
   const handleCountChange = (event) => {
     const value = event.target.value;
@@ -85,7 +103,7 @@ export function LeadingStaffPanel({
     onCountChange(value === "all" || value === "auto" ? value : Number(value));
   };
 
-  const renderTooltip = useMemo(() => (row) => buildTooltip(row.raw || row), []);
+  const renderTooltip = useMemo(() => (row) => buildTooltip(row.raw || row, row.previousDecls), []);
 
   return (
     <section

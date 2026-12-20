@@ -1,5 +1,6 @@
 import React, { useId } from "react";
 
+import { CountDelta } from "@/components/reporting/shared/CountDelta.jsx";
 import { RankMove } from "@/components/reporting/shared/RankMove.jsx";
 import { ReportTooltipBox } from "@/components/reporting/shared/ReportTooltip.jsx";
 
@@ -8,8 +9,14 @@ import { ReportTooltipBox } from "@/components/reporting/shared/ReportTooltip.js
 // và thanh bar 4px tỷ lệ theo giá trị cao nhất.
 // Dòng là <button> khi có onSelect; tooltip (render prop) hiện khi hover/focus qua CSS,
 // dùng chung nền tối 13px của ReportTooltipBox.
-// row.move (số | null) hiện mũi tên lên/xuống hạng. `compact` (report-page-upgrade 6.2, chế độ Tự động của
+// row.move (số | null) hiện mũi tên lên/xuống hạng. row.delta (số) hiện số tờ tăng/giảm.
+// `compact` (report-page-upgrade 6.2, chế độ Tự động của
 // "Nhân viên dẫn đầu"): mỗi dòng cao đúng 32px, một hàng chữ, bỏ phụ đề — chiều cao do CSS quyết định.
+
+function RowChange({ row }) {
+  if (Number.isFinite(row.delta)) return <CountDelta delta={row.delta} />;
+  return <RankMove move={row.move} />;
+}
 
 function barWidth(row, maxValue) {
   return maxValue > 0 ? Math.max(0, Math.min(100, (Number(row.value) / maxValue) * 100)) : 0;
@@ -51,7 +58,7 @@ function RankedRow({ row, index, maxValue, onSelect, renderTooltip, compact }) {
         {row.name}
         {badge}
       </span>
-      <RankMove move={row.move} />
+      <RowChange row={row} />
       <span
         className="shrink-0 text-[13px] font-semibold text-[color:var(--ds-text-primary)]"
         style={{ fontVariantNumeric: "tabular-nums" }}
@@ -83,7 +90,7 @@ function RankedRow({ row, index, maxValue, onSelect, renderTooltip, compact }) {
               {badge}
             </span>
             <span className="flex shrink-0 items-baseline gap-1.5">
-              <RankMove move={row.move} />
+              <RowChange row={row} />
               <span
                 className="text-[13px] font-semibold leading-5 text-[color:var(--ds-text-primary)]"
                 style={{ fontVariantNumeric: "tabular-nums" }}

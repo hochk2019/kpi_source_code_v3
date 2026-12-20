@@ -153,10 +153,11 @@ reason written in `progress.md`):
    answers 401 or 403.
 8. Search, "Hiện người đã nghỉ", the open panel and the open member are in the URL.
 9. "Xuất Excel" stays, with the sheets of design 6.7.
-10. The numbers line, the table and the member panel SHALL show declarations and points of the
-    previous month next to those of the current month (L7, T18). In the table the header has two
-    levels (Lan, 2026-12-03): "Tháng 11" and "Tháng 12" above, "Tờ khai" and "Điểm" under each.
-    The month numbers come from today's date, so they move on by themselves every month.
+10. The member panel SHALL show declarations and points of the previous month next to those
+    of the current month (L7, T18). The numbers line and the table (Lan, 2026-12-20) show only
+    the current month, with a compact up/down change against the previous month on Tờ khai and
+    Điểm. Hovering a current-month number shows this month, last month, and the change. The
+    month numbers come from today's date, so they move on by themselves every month.
 
 ### R9 Quality
 

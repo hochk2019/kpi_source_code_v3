@@ -4,6 +4,38 @@ Epic bead: `cng-2kqj`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-20 - cột Tài khoản rộng hơn, nét dọc giữa các cột
+
+Lan yêu cầu tăng độ rộng cột Tài khoản và thêm nét phân cách mờ giữa các cột, giống nét sẵn
+có giữa MST đang giữ và Tháng 12. Cột Tài khoản từ 96px lên 144px. Mọi cột sau Nhân viên có
+`border-l border-ds-border-subtle`. Bảng tối thiểu 1050px khi hiện cột Tài khoản.
+
+Verify: test đỏ rồi xanh; teamRosterTable + teamRosterPage 34 PASS; test:safe:all PASS 726
+file, 8125 test, 0 fail, 2 skip; lint 0 lỗi. Live 4180: cột Tài khoản 144px; nét 1px giữa
+các cột, cột Nhân viên không có nét trái; 1440 sáng/tối; 1024/768/390 bảng cuộn trong khung;
+khách không thấy cột Tài khoản, không 401/403.
+
+## 2026-12-20 - dải số, tooltip, mũi tên nhỏ, cột bảng
+
+Lan yêu cầu dải đầu trang nổi hơn; bỏ ô tháng 11 riêng, gắn mũi tên; tooltip chi tiết hơn;
+mũi tên nhỏ hơn; cột hợp lý hơn. Dải: số 20px, còn 6 mục, tháng này có mũi tên compact.
+Tooltip: tháng này, tháng trước, mức tăng giảm. Cột tên 288px, phần rộng còn lại về Ghi chú.
+
+Verify: test đỏ rồi xanh; 4 file 40 PASS sau chỉnh cột; lint 0 lỗi; live 4180 dải không còn
+Tháng 11; Mai tooltip đủ 3 dòng; 1440 cột tên 288 / ghi chú 314; 1024 dải một hàng; 390 dải
+xuống dòng; khách xem được.
+
+## 2026-12-20 - bảng chỉ hiện tháng này, mũi tên so với tháng trước
+
+Bead `cng-f90v`. Lan yêu cầu bỏ hai nhóm cột tháng, chỉ giữ tháng hiện tại, gắn mũi tên tăng
+giảm. Bảng hiểu hai chỉ số là Tờ khai và Điểm. Dải số đầu trang và panel nhân viên vẫn hiện
+hai tháng. Rê chuột vào ô thấy số tháng trước. min-w bảng 980px để cột tên không bị bóp ở 1024.
+
+Verify: test đỏ rồi xanh; 6 file 132 PASS; lint 0 lỗi; typecheck:frontend vẫn lỗi sẵn
+appShellNavigation.ts:208. Live 4180: không còn Tháng 11 trên bảng; Mai 284 giảm 180 tờ,
+551,6 giảm 485,2 điểm; 1440 sáng/tối không cuộn ngang trang; 1024/768/390 bảng cuộn trong khung;
+khách xem được, không 401/403.
+
 ## D1 - Nghiem thu API (805954d)
 
 - Script: .cutover/accept-team-roster-api.mjs theo dung bang nghiem thu design muc 8 (29 checks).

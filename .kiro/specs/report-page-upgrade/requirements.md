@@ -135,9 +135,11 @@ Each requirement is checked by the tests and the acceptance steps named in `desi
    and declarations, with one legend table (L12, D10). Count-only teams appear in no points
    chart; one line under the block names them. Hovering or focusing a team highlights its part
    in both donuts and dims the rest.
-5. "Nhân viên dẫn đầu" shows the rank movement against the previous period for each person,
-   offers Tự động, 5, 10, 20 and Tất cả, is as tall as the block beside it, and in Tự động shows
-   as many whole rows as fit (L9).
+5. "Nhân viên dẫn đầu" shows the rank movement against the previous period for each person
+   when ranked by Điểm KPI. When ranked by Tờ khai it shows how many declarations that person
+   gained or lost against the previous period (Lan 2026-12-20, option 1). It offers Tự động, 5,
+   10, 20 and Tất cả, is as tall as the block beside it, and in Tự động shows as many whole rows
+   as fit (L9).
 6. "Nhận định trong kỳ" shows at most five remarks produced by the fixed rules of `design.md`
    section 6.3; with none it shows "Chưa có nhận định cho kỳ này". A remark never shows a number
    that is not in the view model.

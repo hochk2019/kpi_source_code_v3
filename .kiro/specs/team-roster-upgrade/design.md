@@ -628,11 +628,12 @@ mockup's own CSS is only an approximation and must not be copied. The mockup is 
 ### 6.1 Layout, top to bottom (UI skill section 3)
 
 1. Numbers line (one strip with hairline dividers, pattern `MstNumbersStrip.jsx`): "Tổ",
-   "Nhân viên", "MST đang giữ", "Tờ khai tháng <p>", "Điểm tháng <p>", "Tờ khai tháng <m>",
-   "Điểm tháng <m>" (`<p>` = number of the previous month, `<m>` = number of the current month,
-   L7; the two of the current month are links to `?tab=reports&view=teams`; "—" while loading or
-   when the report fails); at the right end the button "Cần xử lý" with its count (warning text
-   colour when above 0, hidden at 0).
+   "Nhân viên", "MST đang giữ", "Tờ khai tháng <m>", "Điểm tháng <m>" (`<m>` = current month).
+   The two current-month numbers are 20px, links to `?tab=reports&view=teams`, and each carries
+   a compact up/down change against the previous month (Lan, 2026-12-20). Previous-month totals
+   are not separate items. Hovering a current-month item shows this month, last month, and the
+   change. "—" while loading or when the report fails. At the right end the button "Cần xử lý"
+   with its count (warning text colour when above 0, hidden at 0).
 2. Toolbar (one row): search "Tìm nhân viên…"; switch "Hiện người đã nghỉ (<n>)"; "Lịch sử";
    "Xuất Excel"; at the right end "Thêm tổ" (secondary) and "Thêm nhân viên" (primary, the only
    accent button). Without write permission the two right buttons are not rendered.
@@ -644,19 +645,25 @@ shell already shows the read-only line.
 ### 6.2 Table (`TeamRosterTable.jsx`, semantic `<table>`)
 
 Columns: "Nhân viên" (tên chính; aliases after it in muted text between brackets; neutral badge
-"Trưởng tổ" for the lead), "Vào tổ từ" (dd/mm/yyyy or "Từ đầu"), "MST đang giữ", then the two
-months (L7), "Tài khoản" (only when `accountByMember` is not null: the user name or "Chưa có"),
-"Ghi chú" (truncated, full text in `title`), actions (icon button `MoreHorizontal`,
-`aria-label` "Thao tác với <tên>").
+"Trưởng tổ" for the lead), "Vào tổ từ" (dd/mm/yyyy or "Từ đầu"), "MST đang giữ", then the
+current month (L7, table change 2026-12-20), "Tài khoản" (only when `accountByMember` is not
+null: the user name or "Chưa có"), "Ghi chú" (truncated, full text in `title`), actions (icon
+button `MoreHorizontal`, `aria-label` "Thao tác với <tên>").
 
-The two months use a header of two levels (chosen by Lan on 2026-12-03, shorter than four long
-labels): first header row "Tháng <p>" and "Tháng <m>" (`<th colSpan={2} scope="colgroup">`,
-centred; `<p>` = number of the previous month, `<m>` = number of the current month, previous
-month first); second header row "Tờ khai" and "Điểm" under each (`<th scope="col">`). Every
-other column header spans both rows (`rowSpan={2}`). A hairline on the left of each month group
-separates the two months. Numbers are right-aligned, `tabular-nums`, `Intl` `vi-VN`, points
-with one decimal. The month numbers come from `monthRanges(today)`; nothing is stored, so the
-labels move on by themselves when a new month starts.
+The table shows only the current month (Lan, 2026-12-20). Header of two levels: first row
+"Tháng <m>" (`<th colSpan={2} scope="colgroup">`, centred; `<m>` = number of the current
+month); second row "Tờ khai" and "Điểm" (`<th scope="col">`). Every other column header spans
+both rows (`rowSpan={2}`). A faint hairline (`border-ds-border-subtle`) sits on the left of
+every column after "Nhân viên", including the month group, "Tài khoản" and "Ghi chú"
+(Lan, 2026-12-20). "Tài khoản" is 144px so a login name is readable.
+Each current-month number is followed by a compact change against the previous month (green
+up, red down, a dash when unchanged; 11px so the current-month number stays primary). Points
+use one decimal. The cell `title` lists this month, last month, and the change, for example
+"Tháng 12: 284 tờ khai / Tháng 11: 464 tờ khai / Giảm 180 tờ so với tháng 11". When the
+previous month failed to load, the current numbers stay and the arrows are omitted. Numbers
+are right-aligned, `tabular-nums`, `Intl` `vi-VN`. The month numbers come from
+`monthRanges(today)`; nothing is stored, so the labels move on by themselves when a new month
+starts. The member panel still shows both months.
 
 Rows:
 

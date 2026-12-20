@@ -170,6 +170,45 @@ describe("ReportStaffView", () => {
     ]);
   });
 
+  it("cột Tờ khai hiện số tờ tăng giảm so với kỳ trước", () => {
+    renderView({
+      previousStaff: [
+        { key: "staff-an", decls: 7 },
+        { key: "staff-binh", decls: 5 },
+      ],
+    });
+    const rowAn = staffTableRow("Nguyễn Văn An");
+    expect(within(rowAn).getByText("10")).toBeInTheDocument();
+    expect(within(rowAn).getByLabelText("Tăng 3 tờ")).toBeInTheDocument();
+    const rowBinh = staffTableRow("Trần Thị Bình");
+    expect(within(rowBinh).getByLabelText("Không đổi số tờ")).toBeInTheDocument();
+  });
+
+  it("không có kỳ trước thì cột Tờ khai không hiện mũi tên số tờ", () => {
+    renderView();
+    expect(screen.queryByLabelText(/^(Tăng|Giảm) .+ tờ$|^Không đổi số tờ$/)).toBeNull();
+  });
+
+  it("nhóm chưa gán không hiện mũi tên số tờ", () => {
+    renderView({
+      staff: [
+        makeStaffAn(),
+        {
+          key: "__unassigned_staff__",
+          name: "Chưa gán",
+          teamLabel: "Chưa gán tổ đội",
+          stats: { decls: 4, items: 4, kpi: 0 },
+          rows: [],
+          companies: [],
+        },
+      ],
+      previousStaff: [{ key: "staff-an", decls: 7 }],
+    });
+    const row = staffTableRow("Chưa gán");
+    expect(within(row).queryByLabelText(/^(Tăng|Giảm) .+ tờ$|^Không đổi số tờ$/)).toBeNull();
+    expect(within(staffTableRow("Nguyễn Văn An")).getByLabelText("Tăng 3 tờ")).toBeInTheDocument();
+  });
+
   it("cột Hạng hiển thị số hạng theo thứ tự server và chuyển động từ rankMoves", () => {
     renderView({ rankMoves: new Map([["staff-an", 2], ["staff-binh", -1]]) });
     const rowAn = staffTableRow("Nguyễn Văn An");

@@ -140,12 +140,12 @@ afterEach(() => {
 });
 
 describe("TeamRosterPage — khung trang read-only (C2)", () => {
-  it("hiện nhóm và dòng của roster R cùng header hai tháng", async () => {
+  it("hiện nhóm và dòng của roster R cùng header tháng này", async () => {
     await renderPage();
     expect(screen.getByRole("button", { name: "Nguyễn Thị Hương" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Lan" })).toBeTruthy();
     const headers = screen.getAllByRole("columnheader").filter((th) => th.getAttribute("colspan") === "2");
-    expect(headers.map((th) => th.textContent)).toEqual(["Tháng 11", "Tháng 12"]);
+    expect(headers.map((th) => th.textContent)).toEqual(["Tháng 12"]);
   });
 
   it("dải số đầu trang: hai mục tháng này là link tới báo cáo theo tổ", async () => {
@@ -153,6 +153,9 @@ describe("TeamRosterPage — khung trang read-only (C2)", () => {
     const links = screen.getAllByRole("link").filter((a) => a.getAttribute("href") === "?tab=reports&view=teams");
     expect(links.length).toBe(2);
     expect(screen.getAllByText("MST đang giữ").length).toBeGreaterThanOrEqual(1);
+    const strip = screen.getByTestId("team-numbers-strip");
+    expect(within(strip).queryByText("Tờ khai tháng 11")).toBeNull();
+    expect(within(strip).getByLabelText("Giảm 60 tờ")).toBeTruthy();
   });
 
   it("gõ tìm kiếm ẩn dòng không khớp và ghi q lên URL", async () => {
@@ -181,15 +184,14 @@ describe("TeamRosterPage — khung trang read-only (C2)", () => {
     await waitFor(() => expect(window.location.search).toContain("left=1"));
   });
 
-  it("riêng tháng trước lỗi: gạch — chỉ ở hai cột đó, có dòng lỗi với nút Tải lại", async () => {
+  it("riêng tháng trước lỗi: tháng này vẫn số thật, không mũi tên, có dòng lỗi với nút Tải lại", async () => {
     mockStats({ prevFail: true });
     await renderPage();
     expect(await screen.findByText("Chưa tải được số liệu tờ khai và điểm.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Tải lại" })).toBeTruthy();
     const minhRow = screen.getByRole("button", { name: "Trần Văn Minh" }).closest("tr");
-    const dashes = within(minhRow).getAllByText("—");
-    expect(dashes).toHaveLength(2);
     expect(within(minhRow).getByRole("link", { name: "10" })).toBeTruthy();
+    expect(within(minhRow).queryByLabelText(/^(Tăng|Giảm) .+ (tờ|điểm)$|^Không đổi số (tờ|điểm)$/)).toBeNull();
   });
 
   it("Tải lại gọi lại báo cáo và hết lỗi khi thành công", async () => {
@@ -224,7 +226,7 @@ describe("TeamRosterPage — khung trang read-only (C2)", () => {
     expect(screen.getAllByRole("button", { name: "Thêm tổ" }).length).toBeGreaterThanOrEqual(1);
   });
 
-  it("tháng một: header đọc Tháng 12 và Tháng 1", async () => {
+  it("tháng một: header đọc Tháng 1", async () => {
     overviewResult.value = makeOverview({ today: "2027-01-05" });
     fetchReportingViewModel.mockImplementation((query) => {
       if (String(query?.from ?? "").startsWith("2026-12-01")) return Promise.resolve(PREV_STATS);
@@ -232,7 +234,7 @@ describe("TeamRosterPage — khung trang read-only (C2)", () => {
     });
     await renderPage();
     const headers = screen.getAllByRole("columnheader").filter((th) => th.getAttribute("colspan") === "2");
-    expect(headers.map((th) => th.textContent)).toEqual(["Tháng 12", "Tháng 1"]);
+    expect(headers.map((th) => th.textContent)).toEqual(["Tháng 1"]);
   });
 
   it("không truy vấn báo cáo trước khi có ngày hôm nay của overview", async () => {

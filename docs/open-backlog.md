@@ -1,5 +1,7 @@
 # Open Backlog
 
+> Cap nhat 20/12/2026: cng-f90v trang To doi — bang va dai so chi hien thang hien tai, mui ten compact, tooltip 3 dong, cot Tai khoan 144px, net doc mo giua cac cot. Bao cao KPI hien mui ten so to so voi ky truoc. Lan bao commit cuc bo. KHONG PUSH.
+
 > Cap nhat 18/12/2026 (chieu): cng-5vp7 perf-read-speedup A+B+C+D XONG phan xay + nghiem thu theo spec .kiro/specs/perf-read-speedup — bao cao 1 thang cold 3834ms warm cache 21ms (x182), trang to khai 70ms, chi tiet 1 to 18ms, /reporting/detail 5-6ms. A/B domain cu-moi byte-identical 0 vi pham 3 cua so tren cung snapshot that; nhat quan cache 7/7; test:safe:all PASS 719/719 file 8093 test 0 fail; lint 0 loi; typecheck 2 phia exit 0. Fix them registry pollution + dynamic ordering (TDD). DONG cng-j9pl (detail da dung cache read model chung). Bead cng-5vp7 CON MO cho Lan thu tren 4180 roi commit — CHUA COMMIT gi cua spec nay, KHONG PUSH.
 
 > Cap nhat 18/12/2026: cng-uiyo slip-type-catalog XONG phan xay + nghiem thu (lo S may chu/domain, lo U giao dien, lo N noi bao cao; test:safe:all 711/712 file — file loi duy nhat test pin dem quyen da cap nhat theo spec S29, chay lai 11/11; API accept 28/28; anh khung truot da xem). DA COMMIT theo 3 nhom (c4d7d9c may chu+domain, 165c493 giao dien, 750c01e spec+so sach) sau khi Lan bao commit — KHONG PUSH. Trien khai that can ap migration 031.

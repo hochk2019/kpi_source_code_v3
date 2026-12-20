@@ -201,9 +201,28 @@ describe("LeadingStaffPanel — report-page-upgrade C2 (design 6.2)", () => {
     expect(screen.getByLabelText("Xuống 2 hạng")).toBeTruthy();
   });
 
-  it("xếp theo tờ khai thì không hiện mũi tên (hạng kỳ trước là hạng theo điểm)", () => {
-    render(<LeadingStaffPanel {...props} metric="decls" count={5} previousStaff={[{ key: "b", rank: 3 }]} />);
+  it("xếp theo tờ khai thì không hiện mũi tên hạng", () => {
+    render(<LeadingStaffPanel {...props} metric="decls" count={5} previousStaff={[{ key: "b", rank: 3, decls: 9 }]} />);
     expect(screen.queryByLabelText(/^(Lên|Xuống|Giữ)/)).toBeNull();
+  });
+
+  it("xếp theo tờ khai hiện số tờ tăng giảm so với kỳ trước", () => {
+    render(
+      <LeadingStaffPanel
+        {...props}
+        metric="decls"
+        count={5}
+        previousStaff={[
+          { key: "a", decls: 3 },
+          { key: "b", decls: 2 },
+          { key: "c", decls: 12 },
+        ]}
+      />,
+    );
+    expect(screen.getByLabelText("Tăng 2 tờ")).toBeTruthy();
+    expect(screen.getByLabelText("Không đổi số tờ")).toBeTruthy();
+    expect(screen.getByLabelText("Giảm 3 tờ")).toBeTruthy();
+    expect(screen.getByText("Tờ khai kỳ trước: 3")).toBeTruthy();
   });
 });
 

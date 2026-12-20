@@ -11,12 +11,23 @@ export const NUMBERS_LINE = {
   members: "Nhân viên",
   managers: "Quản lý",
   mstHeld: "MST đang giữ",
-  declsPrev: "Tờ khai tháng <p>",
-  kpiPrev: "Điểm tháng <p>",
   declsCur: "Tờ khai tháng <m>",
   kpiCur: "Điểm tháng <m>",
   attention: "Cần xử lý",
   loadingDash: "—",
+};
+
+export const METRIC_TIP = {
+  currentDecls: "Tháng <m>: <n> tờ khai",
+  prevDecls: "Tháng <p>: <n> tờ khai",
+  currentKpi: "Tháng <m>: <n> điểm",
+  prevKpi: "Tháng <p>: <n> điểm",
+  upDecls: "Tăng <n> tờ so với tháng <p>",
+  downDecls: "Giảm <n> tờ so với tháng <p>",
+  sameDecls: "Không đổi so với tháng <p>",
+  upKpi: "Tăng <n> điểm so với tháng <p>",
+  downKpi: "Giảm <n> điểm so với tháng <p>",
+  sameKpi: "Không đổi so với tháng <p>",
 };
 
 export const TOOLBAR = {

@@ -1,10 +1,34 @@
 ## Handoff
 
-Done: bỏ tab Xu hướng trùng ở khối Điểm KPI theo tổ đội (2026-12-20, Lan chọn cách 1). Khối tổ đội còn Tỷ trọng, Xếp hạng, So kỳ trước. Xu hướng theo tổ chỉ còn ở khối Xu hướng N tháng / Theo tổ, kể cả tab Theo tổ đội khi xem Biểu đồ. Ai đã lưu tab Xu hướng sẽ mở lại Tỷ trọng.
-Verify: test đỏ trước rồi xanh; vitest rankedList + useReportViewerPreferences + reportOverviewView + trendChart + reportTeamsView PASS 101; pnpm lint 0 lỗi; typecheck:frontend vẫn lỗi sẵn appShellNavigation.ts:208. Live 4180: khối tổ đội 3 nút, Theo tổ vẫn 4 biểu đồ, tab Theo tổ đội/Biểu đồ 3 nút, 1440/1024/768/390, sáng/tối, khách.
-Risk: typecheck frontend vẫn đỏ ở dòng cũ. Các thay đổi trước đó vẫn chưa commit.
-Decision: Lan chọn bỏ tab Xu hướng ở khối tổ đội, giữ Theo tổ ở khối Xu hướng.
-Next: Lan thử trên http://127.0.0.1:4180/?tab=reports rồi commit khi Lan bảo. KHÔNG PUSH.
+Done: trang Tổ đội — cột Tài khoản rộng 144px; nét dọc mờ giữa các cột giống nét MST | Tháng 12 (2026-12-20).
+Verify: test đỏ rồi xanh; vitest teamRosterTable + teamRosterPage PASS 34; pnpm test:safe:all PASS 726 file, 8125 test, 0 fail, 2 skip (log .tmp/test-runs/20261220-202505-all); pnpm lint 0 lỗi; typecheck:frontend vẫn lỗi sẵn appShellNavigation.ts:208. Live 4180: Tài khoản 144px; nét 1px sau cột Nhân viên; 1440 sáng/tối; 1024/768/390 bảng cuộn trong khung; khách không thấy cột Tài khoản.
+Risk: màn hẹp vẫn phải kéo ngang trong khung bảng. Tháng 12 chưa hết nên hầu hết mũi tên giảm.
+Decision: nét phân cách dùng cùng token mờ với nét tháng; cột Nhân viên không kẻ nét trái.
+Next: Lan thử trên http://127.0.0.1:4180/?tab=teams. Commit cục bộ theo yêu cầu Lan. KHÔNG PUSH.
+
+Done: trang Tổ đội — dải số nổi hơn, bỏ ô tháng 11, mũi tên compact trên tháng này; tooltip đủ tháng này / tháng trước / mức đổi; cột tên 288px, ghi chú nhận phần rộng còn lại (2026-12-20).
+Verify: test đỏ rồi xanh; vitest teamNumbersStrip + teamRosterTable + teamRosterPage + countDelta PASS 40 sau chỉnh cột; pnpm lint 0 lỗi; typecheck:frontend vẫn lỗi sẵn appShellNavigation.ts:208. Live 4180: dải 1.174 giảm 761 tờ; Mai tooltip 3 dòng; 1440 sáng/tối, 1024 dải một hàng, 768/390, khách xem được.
+Risk: tháng 12 chưa hết nên hầu hết mũi tên giảm. Màn 390 dải vẫn xuống dòng. Chưa commit.
+Decision: mũi tên compact 11px chỉ trên trang Tổ đội; trang Báo cáo giữ cỡ cũ. Panel nhân viên vẫn hiện hai tháng.
+Next: Lan thử trên http://127.0.0.1:4180/?tab=teams. Commit khi Lan bảo. KHÔNG PUSH.
+
+Done: tab Theo nhân viên, cột Tờ khai hiện mũi tên tăng/giảm số tờ so với kỳ trước (2026-12-20). Cột Hạng vẫn lên/xuống hạng. Chưa gán không hiện mũi tên số tờ. Cùng quy tắc với khối Nhân viên dẫn đầu.
+Verify: test đỏ trước rồi xanh; vitest reportStaffView + reportViewer + reportViewer.views PASS 101; pnpm lint 0 lỗi; typecheck:frontend vẫn lỗi sẵn appShellNavigation.ts:208. Live 4180: Mai giảm 180 tờ, hạng vẫn còn, chưa gán không mũi tên, 1440 sáng/tối, 1024/768/390 không tràn ngang trang, khách xem được.
+Risk: tháng 12 chưa hết nên hầu hết người hiện giảm số tờ so với cả tháng 11. File Excel xuất vẫn chỉ có số tờ, chưa có mũi tên. Typecheck frontend vẫn đỏ ở dòng cũ. Chưa commit.
+Decision: cùng kiểu mũi tên số tờ như tab Tờ khai của Nhân viên dẫn đầu.
+Next: Lan thử trên http://127.0.0.1:4180/?tab=reports&view=staff. Commit khi Lan bảo. KHÔNG PUSH.
+
+Done: tab Tờ khai của Nhân viên dẫn đầu hiện số tờ tăng/giảm so với kỳ trước (2026-12-20, Lan chọn phương án 1). Tab Điểm KPI vẫn lên/xuống hạng. Chưa gán không hiện mũi tên. Người mới tính như kỳ trước 0 tờ. Tooltip thêm dòng Tờ khai kỳ trước.
+Verify: test đỏ trước rồi xanh; vitest rankedList + reportRankModel + reportRankMove + reportOverviewView PASS 73; pnpm lint 0 lỗi; typecheck:frontend vẫn lỗi sẵn appShellNavigation.ts:208. Live 4180 admin: Mai giảm 180 tờ, tooltip kỳ trước 464, KPI vẫn hạng, 1440 sáng/tối, 1024/768/390 không tràn ngang, khách xem được.
+Risk: tháng 12 chưa hết nên hầu hết người hiện giảm số tờ so với cả tháng 11. Typecheck frontend vẫn đỏ ở dòng cũ. Chưa commit.
+Decision: Lan chọn hiện số tờ tăng giảm, không hiện lên xuống hạng theo tờ.
+Next: Lan thử trên http://127.0.0.1:4180/?tab=reports, bấm tab Tờ khai ở khối Nhân viên dẫn đầu. Commit khi Lan bảo. KHÔNG PUSH.
+
+Done: commit cục bộ 9ec357b (2026-12-20, Lan bảo commit, không push). Gồm dọn theme, cột trái, bộ lọc tờ khai, dọn Báo cáo KPI, xu hướng theo tổ cách 2, bỏ tab Xu hướng trùng. Logo `public/brand/golden-logistics-logo-on-navy.png` chưa dùng nên không đưa vào commit.
+Verify: pnpm test:safe:all PASS 724 file, 8108 test, 0 fail, 2 skip (log .tmp/test-runs/20261220-100510-all); pnpm lint 0 lỗi; typecheck:server-v4 exit 0; typecheck:frontend vẫn lỗi sẵn appShellNavigation.ts:208.
+Risk: typecheck frontend vẫn đỏ ở dòng cũ. File logo navy chưa gắn vào giao diện.
+Decision: Lan chọn cách 1 bỏ tab trùng; Lan bảo commit, không push.
+Next: Lan thử trên http://127.0.0.1:4180/?tab=reports. KHÔNG PUSH.
 
 Done: xu hướng theo tổ theo cách 2 (2026-12-19). Mỗi tổ một ô: cột = số tờ khai, đường = điểm KPI. Đã đồng bộ chế độ Theo tổ của Xu hướng, bảng Xem dạng bảng, khối Điểm KPI theo tổ đội chế độ Xu hướng, và sheet Excel Xu hướng. Tổ chỉ đếm số tờ vẫn không vào biểu đồ điểm; dòng chú thích cũ giữ nguyên. Team 2 hiện vì có tờ ở tháng 10–11.
 Verify: 2026-12-20 chạy lại vitest 104 test PASS; pnpm lint 0 lỗi; typecheck:frontend vẫn lỗi sẵn ở appShellNavigation.ts:208 (label ''), dòng này có trên HEAD. Live 4180: 4 ô tổ, bảng đủ cột tờ khai/KPI, Excel sheet Xu hướng 12 tháng có cột tổ, nền tối, 390 không tràn ngang, khách xem được.
@@ -1402,10 +1426,10 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 
 ## Active Slice
 
--- Bead: cng-5vp7 perf-read-speedup (spec .kiro/specs/perf-read-speedup)
--- Status: NGHIEM THU XONG 2026-12-18 cho Lan thu tren 4180 roi commit theo nhom khi Lan bao. KHONG PUSH. cng-uiyo slip-type-catalog DA COMMIT 3 nhom (c4d7d9c/165c493/750c01e). cng-em59 XONG + commit cuc bo (Lan bao commit 2026-12-17). Việc UI 2026-12-19 (dọn Báo cáo, xu hướng theo tổ cách 2) nằm ở Handoff đầu file, chưa commit.
--- Last updated: 2026-12-19 (xu hướng theo tổ cách 2; bead active vẫn cng-5vp7 chờ Lan thử)
--- Handoff: muc Handoff moi nhat o dau file. Stack test: API 5001, UI 4180, DB postgres host port 25433 (Windows khoa dai 5433-5532 sau hibernate — chi tiet o entry popover). KHONG goi dong bo ECUS tren stack test (noi ECUS that). Module email/Zalo cng-7ft6.8 Lan HOAN lai lam sau.
+-- Bead: cng-f90v To doi bang chi hien thang nay kem mui ten so voi thang truoc
+-- Status: XONG phan xay 2026-12-20, cho Lan thu tren 4180. Commit cuc bo theo yeu cau Lan. KHONG PUSH. cng-5vp7 van mo cho Lan thu toc do.
+-- Last updated: 2026-12-20
+-- Handoff: muc Handoff moi nhat o dau file. Stack test: API 5001, UI 4180, DB postgres host port 25433.
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)
 

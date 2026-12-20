@@ -8,11 +8,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
+import { CountDelta } from "@/components/reporting/shared/CountDelta.jsx";
 import { MEMBER_MENU, TABLE as copy, TEAM_MENU, TOOLBAR, fillCopy } from "./teamRosterCopy.js";
+import { metricTip } from "./model/metricTip.js";
 
-// Bảng Tổ đội semantic (design 6.2): header hai tầng cho hai tháng, một dòng đầu mỗi tổ với
-// tổng của tổ trong báo cáo, dòng nhân viên 36-40px. Không fetch, không phân trang — mọi dữ
-// liệu đi vào qua props; menu chỉ phát onAction(type, target).
+// Bảng Tổ đội semantic (design 6.2): header hai tầng cho tháng này, mũi tên so với tháng
+// trước trên Tờ khai và Điểm, một dòng đầu mỗi tổ với tổng của tổ trong báo cáo, dòng nhân
+// viên 36-40px. Không fetch, không phân trang — mọi dữ liệu đi vào qua props; menu chỉ phát
+// onAction(type, target).
 
 const fmtInt = new Intl.NumberFormat("vi-VN");
 const fmtPoint = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -22,44 +25,59 @@ const num = (value, point) => {
   return point ? fmtPoint.format(value) : fmtInt.format(value);
 };
 
+const monthDelta = (current, previous, point) => {
+  if (!Number.isFinite(current) || !Number.isFinite(previous)) return null;
+  const raw = current - previous;
+  return point ? Math.round(raw * 10) / 10 : raw;
+};
+
 const staffHref = (name) => `?tab=mst-hq&mstTab=mst&staff=${encodeURIComponent(name)}`;
 const reportHref = (name) => `?tab=reports&view=staff&q=${encodeURIComponent(name)}`;
 
 const NUMBER_CELL = "px-3 py-1.5 text-right align-middle text-[13px] tabular-nums";
-const MONTH_EDGE = "border-l border-ds-border-subtle";
+const COL_EDGE = "border-l border-ds-border-subtle";
+const NUMBER_LINK = "text-inherit hover:text-ds-accent hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring";
 
-function NumberCells({ row, loading }) {
+function MetricValue({ value, point, href }) {
+  if (value === null || value === undefined) return "—";
+  const text = num(value, point);
+  if (!href) return text;
+  return (
+    <a className={NUMBER_LINK} href={href}>{text}</a>
+  );
+}
+
+function NumberCells({ row, loading, months }) {
   if (row.countOnly) {
-    return [0, 1, 2, 3].map((index) => (
-      <td key={index} className={cn(NUMBER_CELL, index % 2 === 0 ? MONTH_EDGE : '')}>
+    return [0, 1].map((index) => (
+      <td key={index} className={cn(NUMBER_CELL, COL_EDGE)}>
         <span title={copy.countOnlyTitle}>—</span>
       </td>
     ));
   }
   if (loading) {
-    return [0, 1, 2, 3].map((index) => (
-      <td key={index} className={cn(NUMBER_CELL, index % 2 === 0 ? MONTH_EDGE : "")}>
+    return [0, 1].map((index) => (
+      <td key={index} className={cn(NUMBER_CELL, COL_EDGE)}>
         <span className="inline-block h-3 w-8 animate-pulse rounded bg-ds-surface-muted" aria-hidden="true" />
       </td>
     ));
   }
+  const declsTitle = metricTip({ months, current: row.decls, previous: row.prevDecls });
+  const kpiTitle = metricTip({ months, current: row.kpi, previous: row.prevKpi, point: true });
+  const href = row.linkName ? reportHref(row.linkName) : null;
   return (
     <>
-      <td className={cn(NUMBER_CELL, MONTH_EDGE)}>{num(row.prevDecls)}</td>
-      <td className={NUMBER_CELL}>{num(row.prevKpi, true)}</td>
-      <td className={cn(NUMBER_CELL, MONTH_EDGE)}>
-        {row.decls === null || row.decls === undefined ? "—" : row.linkName ? (
-          <a className="text-inherit hover:text-ds-accent hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring" href={reportHref(row.linkName)}>{num(row.decls)}</a>
-        ) : (
-          num(row.decls)
-        )}
+      <td className={cn(NUMBER_CELL, COL_EDGE)} title={declsTitle}>
+        <span className="inline-flex items-center justify-end gap-0.5">
+          <MetricValue value={row.decls} href={href} />
+          <CountDelta delta={monthDelta(row.decls, row.prevDecls, false)} compact />
+        </span>
       </td>
-      <td className={NUMBER_CELL}>
-        {row.kpi === null || row.kpi === undefined ? "—" : row.linkName ? (
-          <a className="text-inherit hover:text-ds-accent hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring" href={reportHref(row.linkName)}>{num(row.kpi, true)}</a>
-        ) : (
-          num(row.kpi, true)
-        )}
+      <td className={cn(NUMBER_CELL, COL_EDGE)} title={kpiTitle}>
+        <span className="inline-flex items-center justify-end gap-0.5">
+          <MetricValue value={row.kpi} point href={href} />
+          <CountDelta delta={monthDelta(row.kpi, row.prevKpi, true)} unit="điểm" point compact />
+        </span>
       </td>
     </>
   );
@@ -89,7 +107,7 @@ function RowMenu({ label, items }) {
 }
 
 export default function TeamRosterTable({ groups, months, accountVisible = false, canEdit = false, statsLoading = false, query = "", onAction = () => {} }) {
-  const columnCount = accountVisible ? 9 : 8;
+  const columnCount = accountVisible ? 7 : 6;
 
   // Thu tu to tinh theo cac nhom to (bo nhom Da nghi): Dua len vo hieu o to dau, Dua xuong o to cuoi.
   const teamGroups = groups.filter((group) => !group.departed);
@@ -143,28 +161,30 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
           ) : null}
         </div>
       </td>
-      <td className="whitespace-nowrap px-3 py-1.5 align-middle text-[13px] text-ds-text-secondary">
+      <td className={cn("whitespace-nowrap px-3 py-1.5 align-middle text-[13px] text-ds-text-secondary", COL_EDGE)}>
         {departed ? fillCopy(copy.leftSince, { date: row.leftOn }) : row.joined}
       </td>
-      <td className={cn(NUMBER_CELL, departed && row.mst > 0 && "text-ds-warning-text")}>
+      <td className={cn(NUMBER_CELL, COL_EDGE, departed && row.mst > 0 && "text-ds-warning-text")}>
         {row.mst > 0 ? (
           <a className="text-inherit hover:text-ds-accent hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring" href={staffHref(row.name)}>{num(row.mst)}</a>
         ) : (
           num(row.mst)
         )}
       </td>
-      <NumberCells row={{ ...row, countOnly, linkName: departed ? null : row.name }} loading={statsLoading} />
+      <NumberCells row={{ ...row, countOnly, linkName: departed ? null : row.name }} loading={statsLoading} months={months} />
       {accountVisible ? (
-        <td className="px-3 py-1.5 align-middle text-[13px] text-ds-text-secondary">{row.account || copy.noAccount}</td>
+        <td className={cn("max-w-0 px-3 py-1.5 align-middle text-[13px] text-ds-text-secondary", COL_EDGE)}>
+          <span className="block truncate" title={row.account || copy.noAccount}>{row.account || copy.noAccount}</span>
+        </td>
       ) : null}
-      <td className="max-w-40 px-3 py-1.5 align-middle text-[13px] text-ds-text-secondary">
+      <td className={cn("max-w-0 px-3 py-1.5 align-middle text-[13px] text-ds-text-secondary", COL_EDGE)}>
         {departed ? (
           <span className="block truncate" title={fillCopy(copy.lastTeamNote, { team: row.lastTeam })}>{fillCopy(copy.lastTeamNote, { team: row.lastTeam })}</span>
         ) : (
           <span className="block truncate" title={row.notes}>{row.notes}</span>
         )}
       </td>
-      <td className="w-10 px-1 py-1 align-middle text-right">
+      <td className={cn("w-10 px-1 py-1 align-middle text-right", COL_EDGE)}>
         {canEdit ? (
           <RowMenu
             label={fillCopy(copy.rowActionsLabel, { name: row.name })}
@@ -179,44 +199,36 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
 
   return (
     <div className="overflow-x-auto rounded-md border border-ds-border-subtle bg-ds-surface-card [contain:layout_inline-size]" data-testid="team-roster-table">
-      <table className="w-full min-w-[920px] table-fixed border-collapse text-left">
-        {/* Bố cục cố định: cột số/ngày hẹp đúng nội dung, cột tên nhận phần rộng còn lại.
-            Không có colgroup trình duyệt tự chia đều theo chữ trong tiêu đề — cột "MST đang giữ"
-            rộng tới 211px cho một chữ số trong khi tên nhân viên bị chật (Lan góp ý 2026-12-05). */}
+      <table className={cn("w-full table-fixed border-collapse text-left", accountVisible ? "min-w-[1050px]" : "min-w-[1000px]")}>
+        {/* Bố cục cố định: tên đủ rộng cho họ tên và tên gọi khác, cột số/ngày hẹp đúng nội dung,
+            Tài khoản đủ chỗ tên đăng nhập, phần rộng còn lại về Ghi chú. Nét dọc mờ giữa các cột. */}
         <colgroup>
+          <col className="w-72" />
+          <col className="w-28" />
+          <col className="w-28" />
+          <col className="w-28" />
+          <col className="w-32" />
+          {accountVisible ? <col className="w-36" /> : null}
           <col />
-          <col className="w-24" />
-          <col className="w-24" />
-          <col className="w-20" />
-          <col className="w-20" />
-          <col className="w-20" />
-          <col className="w-20" />
-          {accountVisible ? <col className="w-28" /> : null}
-          <col className="w-40" />
           <col className="w-10" />
         </colgroup>
         <thead>
           <tr className="border-b border-ds-border-strong bg-ds-surface-muted">
             <th rowSpan={2} scope="col" className="px-3 py-1.5 text-xs font-medium text-ds-text-secondary">{copy.colMember}</th>
-            <th rowSpan={2} scope="col" className="px-3 py-1.5 text-xs font-medium text-ds-text-secondary">{copy.colJoined}</th>
-            <th rowSpan={2} scope="col" className="px-3 py-1.5 text-right text-xs font-medium text-ds-text-secondary">{copy.colMst}</th>
-            <th colSpan={2} scope="colgroup" className={cn("px-3 py-1.5 text-center text-xs font-medium text-ds-text-secondary", MONTH_EDGE)}>
-              {fillCopy(copy.monthHeader, { m: months.prev })}
-            </th>
-            <th colSpan={2} scope="colgroup" className={cn("px-3 py-1.5 text-center text-xs font-medium text-ds-text-secondary", MONTH_EDGE)}>
+            <th rowSpan={2} scope="col" className={cn("px-3 py-1.5 text-xs font-medium text-ds-text-secondary", COL_EDGE)}>{copy.colJoined}</th>
+            <th rowSpan={2} scope="col" className={cn("px-3 py-1.5 text-right text-xs font-medium text-ds-text-secondary", COL_EDGE)}>{copy.colMst}</th>
+            <th colSpan={2} scope="colgroup" className={cn("px-3 py-1.5 text-center text-xs font-medium text-ds-text-secondary", COL_EDGE)}>
               {fillCopy(copy.monthHeader, { m: months.cur })}
             </th>
             {accountVisible ? (
-              <th rowSpan={2} scope="col" className="px-3 py-1.5 text-xs font-medium text-ds-text-secondary">{copy.colAccount}</th>
+              <th rowSpan={2} scope="col" className={cn("px-3 py-1.5 text-xs font-medium text-ds-text-secondary", COL_EDGE)}>{copy.colAccount}</th>
             ) : null}
-            <th rowSpan={2} scope="col" className="px-3 py-1.5 text-xs font-medium text-ds-text-secondary">{copy.colNotes}</th>
-            <th rowSpan={2} scope="col" className="w-10 px-1 py-1.5"><span className="sr-only">Thao tác</span></th>
+            <th rowSpan={2} scope="col" className={cn("px-3 py-1.5 text-xs font-medium text-ds-text-secondary", COL_EDGE)}>{copy.colNotes}</th>
+            <th rowSpan={2} scope="col" className={cn("w-10 px-1 py-1.5", COL_EDGE)}><span className="sr-only">Thao tác</span></th>
           </tr>
           <tr className="border-b border-ds-border-strong bg-ds-surface-muted">
-            <th scope="col" className={cn("px-3 py-1 text-right text-xs font-medium text-ds-text-muted", MONTH_EDGE)}>{copy.colDecls}</th>
-            <th scope="col" className="px-3 py-1 text-right text-xs font-medium text-ds-text-muted">{copy.colKpi}</th>
-            <th scope="col" className={cn("px-3 py-1 text-right text-xs font-medium text-ds-text-muted", MONTH_EDGE)}>{copy.colDecls}</th>
-            <th scope="col" className="px-3 py-1 text-right text-xs font-medium text-ds-text-muted">{copy.colKpi}</th>
+            <th scope="col" className={cn("px-3 py-1 text-right text-xs font-medium text-ds-text-muted", COL_EDGE)}>{copy.colDecls}</th>
+            <th scope="col" className={cn("px-3 py-1 text-right text-xs font-medium text-ds-text-muted", COL_EDGE)}>{copy.colKpi}</th>
           </tr>
         </thead>
         <tbody>
@@ -255,10 +267,10 @@ export default function TeamRosterTable({ groups, months, accountVisible = false
                       <span className="text-xs text-ds-text-muted">{fillCopy(copy.memberCount, { n: group.memberCount })}</span>
                     </div>
                   </th>
-                  <NumberCells row={group} loading={statsLoading} />
-                  {accountVisible ? <td /> : null}
-                  <td className="px-3 py-1.5" />
-                  <td className="w-10 px-1 py-1 align-middle text-right">
+                  <NumberCells row={group} loading={statsLoading} months={months} />
+                  {accountVisible ? <td className={COL_EDGE} /> : null}
+                  <td className={cn("px-3 py-1.5", COL_EDGE)} />
+                  <td className={cn("w-10 px-1 py-1 align-middle text-right", COL_EDGE)}>
                     {canEdit ? <RowMenu label={`Thao tác với tổ ${group.name}`} items={teamMenuItems(group)} /> : null}
                   </td>
                 </tr>

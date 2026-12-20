@@ -436,6 +436,13 @@ export function buildRankMoves(staffList, previousStaff) // -> Map<key, number|n
 | 3 | a, m (count-only), b | a:1, b:2 | a 0, b 0 (m has no entry) |
 | 4 | a | previous `null` | a null |
 
+Declaration change on the Tờ khai ranking (`buildDeclsDeltas`): current declarations minus the
+person's previous declarations. A person absent from `previous.staff` counts as 0 last period.
+The unassigned bucket has no previous count, so its delta is null and the row shows no arrow.
+`previous` not an array: every delta is null. The row uses `CountDelta`: up chevron "Tăng n tờ",
+down chevron "Giảm n tờ", zero "Không đổi số tờ". The tooltip adds "Tờ khai kỳ trước: n".
+The Điểm KPI ranking keeps `RankMove` and does not show this count.
+
 **`TeamKpiPanel`**: modes `share` (default), `rank`, `prev`; `sanitizeTeamPanelView`
 accepts the three values and falls back to `share`. Saved `trend` also falls back to `share`.
 
@@ -683,9 +690,11 @@ Excel".
 - Quick filter by state (`SegmentedControl`, URL `show`): "Tất cả" (default), "Trên trung bình
   tổ" (`above`), "Dưới trung bình tổ" (`below`), "Chưa có tờ khai" (`idle`).
 
-Table columns: Hạng (rank + `RankMove`), Nhân viên, Tổ đội, Tờ khai, Mục hàng, Điểm KPI, Cộng
+Table columns: Hạng (rank + `RankMove`), Nhân viên, Tổ đội, Tờ khai (count + `CountDelta`
+against the previous period, Lan 2026-12-20), Mục hàng, Điểm KPI, Cộng
 trừ, Tổng điểm, Doanh nghiệp, So với trung bình tổ. The toggle "Theo nhân viên / Theo doanh
-nghiệp" and its company table leave this view (section 10).
+nghiệp" and its company table leave this view (section 10). The unassigned bucket shows the
+count with no declaration delta.
 
 `staffViewModel.js` additions (pure):
 

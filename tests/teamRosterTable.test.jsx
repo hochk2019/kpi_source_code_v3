@@ -68,23 +68,28 @@ const renderTable = (props = {}) =>
 afterEach(cleanup);
 
 describe("TeamRosterTable — khung và nhóm tổ (design 6.2)", () => {
-  it("header hai tầng: Tháng 11 rồi Tháng 12 ở tầng một, Tờ khai/Điểm ở tầng hai", () => {
+  it("header hai tầng: chỉ Tháng 12, Tờ khai và Điểm của tháng này", () => {
     renderTable();
     const colgroups = screen.getAllByRole("columnheader");
     const topLevel = colgroups.filter((th) => th.getAttribute("colspan") === "2");
-    expect(topLevel.map((th) => th.textContent)).toEqual(["Tháng 11", "Tháng 12"]);
+    expect(topLevel.map((th) => th.textContent)).toEqual(["Tháng 12"]);
     const subHeaders = colgroups.filter((th) => th.textContent === "Tờ khai" || th.textContent === "Điểm");
-    expect(subHeaders).toHaveLength(4);
+    expect(subHeaders).toHaveLength(2);
+    expect(screen.queryByRole("columnheader", { name: "Tháng 11" })).toBeNull();
   });
 
-  it("dòng đầu tổ: tên tổ, Trưởng tổ: <tên>, số nhân viên và tổng của tổ trong báo cáo", () => {
+  it("dòng đầu tổ: tên tổ, Trưởng tổ: <tên>, số nhân viên, tổng tháng này và mũi tên so với tháng trước", () => {
     renderTable();
     const headerRow = screen.getByRole("row", { name: /Tổ 1/ });
     expect(within(headerRow).getByText(/Trưởng tổ: Trần Văn Minh/)).toBeTruthy();
     expect(within(headerRow).getByText(/1 nhân viên/)).toBeTruthy();
-    // Tổ 1 tháng trước là 70/87.5 của báo cáo (không phải cộng dòng con: Minh chỉ có 40/51).
-    expect(within(headerRow).getByText("70")).toBeTruthy();
-    expect(within(headerRow).getByText("87,5")).toBeTruthy();
+    // Tổ 1 tháng này 10 / 12,5; tháng trước 70 / 87,5 của báo cáo (không phải cộng dòng con).
+    expect(within(headerRow).getByText("10")).toBeTruthy();
+    expect(within(headerRow).getByText("12,5")).toBeTruthy();
+    expect(within(headerRow).queryByText("70")).toBeNull();
+    expect(within(headerRow).queryByText("87,5")).toBeNull();
+    expect(within(headerRow).getByLabelText("Giảm 60 tờ")).toBeTruthy();
+    expect(within(headerRow).getByLabelText("Giảm 75,0 điểm")).toBeTruthy();
   });
 
   it("dòng nhân viên: badge Trưởng tổ cho lead, alias trong ngoặc, vào tổ từ đúng nhãn", () => {
@@ -106,9 +111,22 @@ describe("TeamRosterTable — khung và nhóm tổ (design 6.2)", () => {
     expect(mstLink.getAttribute("href")).toBe(`?tab=mst-hq&mstTab=mst&staff=${encodeURIComponent("Trần Văn Minh")}`);
     const declLink = within(minhRow).getByRole("link", { name: "10" });
     expect(declLink.getAttribute("href")).toBe(`?tab=reports&view=staff&q=${encodeURIComponent("Trần Văn Minh")}`);
-    // Tháng trước không phải link (kỳ báo cáo không nằm trong URL).
+    // Số tháng trước không còn hiện thành cột; chỉ còn trong title của ô tháng này.
     expect(within(minhRow).queryByRole("link", { name: "40" })).toBeNull();
-    expect(within(minhRow).getByText("40")).toBeTruthy();
+    expect(within(minhRow).queryByText("40")).toBeNull();
+    const declsCell = within(minhRow).getByRole("link", { name: "10" }).closest("td");
+    const kpiCell = within(minhRow).getByRole("link", { name: "12,5" }).closest("td");
+    expect(declsCell.getAttribute("title")).toBe("Tháng 12: 10 tờ khai\nTháng 11: 40 tờ khai\nGiảm 30 tờ so với tháng 11");
+    expect(kpiCell.getAttribute("title")).toBe("Tháng 12: 12,5 điểm\nTháng 11: 51,0 điểm\nGiảm 38,5 điểm so với tháng 11");
+    expect(within(minhRow).getByLabelText("Giảm 30 tờ")).toBeTruthy();
+    expect(within(minhRow).getByLabelText("Giảm 38,5 điểm")).toBeTruthy();
+  });
+
+  it("người không đổi số so với tháng trước: gạch ngang, không mũi tên", () => {
+    renderTable();
+    const lanRow = screen.getByRole("button", { name: "Lan" }).closest("tr");
+    expect(within(lanRow).getByLabelText("Không đổi số tờ")).toBeTruthy();
+    expect(within(lanRow).getByLabelText("Không đổi số điểm")).toBeTruthy();
   });
 
   it("ghi chú bị cắt nhưng có đầy đủ trong title", () => {
@@ -170,15 +188,33 @@ describe("TeamRosterTable — khung và nhóm tổ (design 6.2)", () => {
     expect(within(minhRow).getByText("minh.tv")).toBeTruthy();
     const lanRow = screen.getByRole("button", { name: "Lan" }).closest("tr");
     expect(within(lanRow).getByText("Chưa có")).toBeTruthy();
+    const accountCol = screen.getByTestId("team-roster-table").querySelectorAll("col")[5];
+    expect(accountCol.className).toContain("w-36");
   });
 
-  it("tháng lỗi: hai cột của tháng đó hiện gạch —", () => {
+  it("các cột có nét phân cách mờ, cột Nhân viên không có nét trái", () => {
+    renderTable({
+      accountVisible: true,
+      groups: makeGroups({ accountByMember: { minh: "minh.tv" } }),
+    });
+    const memberHead = screen.getByRole("columnheader", { name: "Nhân viên" });
+    expect(memberHead.className).not.toContain("border-l");
+    for (const name of ["Vào tổ từ", "MST đang giữ", "Tháng 12", "Tờ khai", "Điểm", "Tài khoản", "Ghi chú"]) {
+      expect(screen.getByRole("columnheader", { name }).className).toContain("border-l");
+    }
+    const minhRow = screen.getByRole("button", { name: "Trần Văn Minh" }).closest("tr");
+    const cells = [...minhRow.querySelectorAll("td")];
+    expect(cells[0].className).not.toContain("border-l");
+    for (const cell of cells.slice(1)) {
+      expect(cell.className).toContain("border-l");
+    }
+  });
+
+  it("tháng trước lỗi: tháng này vẫn số thật, không hiện mũi tên", () => {
     renderTable({ groups: makeGroups({ prevStats: null }) });
     const minhRow = screen.getByRole("button", { name: "Trần Văn Minh" }).closest("tr");
-    const cells = within(minhRow).getAllByText("—");
-    expect(cells.length).toBeGreaterThanOrEqual(2);
-    // Tháng này vẫn số thật.
     expect(within(minhRow).getByRole("link", { name: "10" })).toBeTruthy();
+    expect(within(minhRow).queryByLabelText(/^(Tăng|Giảm) .+ (tờ|điểm)$|^Không đổi số (tờ|điểm)$/)).toBeNull();
   });
 
   it("bấm tên nhân viên gọi onAction openMember", () => {
@@ -233,7 +269,7 @@ describe("TeamRosterTable — nhóm quản lý (design 5.1)", () => {
     const sonRow = screen.getByRole("button", { name: "Phạm Văn Sơn" }).closest("tr");
     expect(within(sonRow).getByText("Quản lý")).toBeTruthy();
     const dashes = within(sonRow).getAllByTitle("Quản lý: chỉ đếm số tờ");
-    expect(dashes).toHaveLength(4);
+    expect(dashes).toHaveLength(2);
     for (const dash of dashes) expect(dash.textContent).toBe("—");
   });
 

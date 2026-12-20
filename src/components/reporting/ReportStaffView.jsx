@@ -23,7 +23,9 @@ import {
   filterStaffByState,
   filterStaffRows,
 } from "@/components/reporting/staffViewModel.js";
+import { CountDelta } from "@/components/reporting/shared/CountDelta.jsx";
 import { RankMove } from "@/components/reporting/shared/RankMove.jsx";
+import { buildDeclsDeltas } from "@/components/reporting/overview/rankModel.js";
 import { StaffDetailDialog } from "@/components/reporting/StaffDetailDialog.jsx";
 import { declarationsHref } from "@/components/reporting/shared/reportLinks.js";
 import { useReportDetailRows } from "@/components/reporting/useReportDetailRows.js";
@@ -282,7 +284,12 @@ function StaffTable({
                   </td>
                   <td className="px-3 py-2 font-medium text-[color:var(--ds-text-primary)]">{row.name}</td>
                   <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{row.team}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.decls)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    <span className="inline-flex items-center justify-end gap-1">
+                      <CountDelta delta={row.declsDelta} />
+                      {formatInt(row.decls)}
+                    </span>
+                  </td>
                   <td className="px-3 py-2 text-right tabular-nums">{formatInt(row.items)}</td>
                   <td
                     className="px-3 py-2 text-right tabular-nums"
@@ -411,6 +418,7 @@ export function ReportStaffView({
   onSelectStaff,
   onNavigateStaff,
   rankMoves = null,
+  previousStaff = null,
   from,
   to,
   ruleId,
@@ -446,8 +454,12 @@ export function ReportStaffView({
   // khong phu thuoc q/show; q va show chi an/hien cac dong sau khi da gan chi so.
   const populationRows = useMemo(() => {
     const base = buildStaffRows(teamFilteredStaff);
-    return attachTeamAverage(attachRanks(base, rankMoves));
-  }, [teamFilteredStaff, rankMoves]);
+    const deltas = buildDeclsDeltas(teamFilteredStaff, previousStaff);
+    return attachTeamAverage(attachRanks(base, rankMoves)).map((row) => {
+      const delta = deltas.get(row.key);
+      return { ...row, declsDelta: Number.isFinite(delta) ? delta : null };
+    });
+  }, [teamFilteredStaff, rankMoves, previousStaff]);
   const displayRows = useMemo(() => {
     const visibleKeys = new Set(
       filteredStaff.map((item) => item?.key || item?.name),

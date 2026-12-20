@@ -620,10 +620,10 @@ export default function ReportViewer({
   // design muc 9: len/xuong hang cua tung nhan vien so voi ky truoc.
   const previousStaff = useMemo(() => {
     const prev = (report as unknown as Record<string, unknown>)?.previous as
-      | { staff?: Array<{ key?: string; rank?: number }> }
+      | { staff?: Array<{ key?: string; rank?: number; decls?: number }> }
       | null
       | undefined;
-    return Array.isArray(prev?.staff) ? prev.staff : [];
+    return Array.isArray(prev?.staff) ? prev.staff : null;
   }, [report]);
 
   const staffRankMoves = useMemo(
@@ -1065,6 +1065,7 @@ export default function ReportViewer({
             onSelectStaff={handleSelectStaffForDetail}
             onNavigateStaff={handleNavigateStaffForDetail}
             rankMoves={staffRankMoves}
+            previousStaff={previousStaff}
             from={from}
             to={to}
             ruleId={selectedRuleId}

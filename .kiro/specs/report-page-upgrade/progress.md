@@ -758,3 +758,21 @@ Verify: vitest 104 PASS; lint 0 lỗi; live 4180 1440/1024/768/390 sáng/tối, 
 Lan chọn cách 1: khối Điểm KPI theo tổ đội còn Tỷ trọng, Xếp hạng, So kỳ trước. Xu hướng theo tổ chỉ còn ở khối Xu hướng N tháng / Theo tổ. Pref `trend` cũ về `share`.
 
 Verify: test đỏ 4 rồi xanh; 5 file 101 PASS; lint 0 lỗi; live 4180 khối tổ đội 3 nút, Theo tổ vẫn 4 biểu đồ.
+
+## 2026-12-20 - commit cục bộ 9ec357b
+
+Lan bảo commit, không push. Gồm dọn theme, cột trái, bộ lọc tờ khai, dọn Báo cáo, xu hướng theo tổ cách 2, bỏ tab trùng.
+
+Verify: pnpm test:safe:all PASS 724 file, 8108 test, 0 fail, 2 skip; lint 0 lỗi.
+
+## 2026-12-20 - tab Tờ khai hiện số tờ tăng giảm
+
+Lan chọn phương án 1: tab Tờ khai của Nhân viên dẫn đầu hiện số tờ tăng hoặc giảm so với kỳ trước. Tab Điểm KPI vẫn lên xuống hạng. Nhóm chưa gán không có số kỳ trước nên không hiện mũi tên. Người mới tính như kỳ trước 0 tờ.
+
+Verify: test đỏ rồi xanh; 4 file 73 PASS; lint 0 lỗi; live 4180 Mai giảm 180 tờ, tooltip kỳ trước 464, 1440 sáng/tối, 1024/768/390, khách.
+
+## 2026-12-20 - cột Tờ khai tab Theo nhân viên hiện tăng giảm
+
+Lan yêu cầu cột Tờ khai ở tab Theo nhân viên cũng hiện mũi tên tăng giảm số tờ so với kỳ trước. Cột Hạng giữ mũi tên hạng. Chưa gán không hiện mũi tên số tờ.
+
+Verify: test đỏ rồi xanh; 3 file 101 PASS; lint 0 lỗi; live 4180 Mai giảm 180 tờ, 1440 sáng/tối, 1024/768/390, khách.
