@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { readMstPeriodsUrlState, writeMstPeriodsUrlState } from '@/components/mst-periods/model/urlState.js';

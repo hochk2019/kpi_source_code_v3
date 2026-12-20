@@ -22,7 +22,11 @@ export default mergeConfig(
         '.codex_tmp/**',
       ],
       environment: 'jsdom',
-      environmentMatchGlobs: [],
+      environmentMatchGlobs: [
+        // Test logic thuần (tests/*.test.js) chạy môi trường node — dựng jsdom cho mỗi file tốn ~0,5 s.
+        // File .test.js cần DOM tự ghi `// @vitest-environment jsdom` ở dòng đầu (chú thích file thắng cấu hình).
+        ['tests/*.test.js', 'node'],
+      ],
       setupFiles: ['./vitest.setup.js'],
     },
   })

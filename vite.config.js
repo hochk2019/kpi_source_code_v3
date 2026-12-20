@@ -140,6 +140,9 @@ export default defineConfig({
       ['tests/businessSnapshotSqlite*', 'node'],
       ['tests/check-server*', 'node'],
       ['tests/checkServerRetirement*', 'node'],
+      // Test logic thuần (tests/*.test.js) chạy môi trường node — dựng jsdom cho mỗi file tốn ~0,5 s.
+      // File .test.js cần DOM tự ghi `// @vitest-environment jsdom` ở dòng đầu (chú thích file thắng cấu hình).
+      ['tests/*.test.js', 'node'],
     ],
 
     // `.tmp/**`: probe/nháp tạm (vd. .tmp/review15) không chạy cùng bộ test chính.

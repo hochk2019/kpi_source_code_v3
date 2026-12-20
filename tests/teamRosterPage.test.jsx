@@ -129,6 +129,10 @@ const renderPage = async (props = {}) => {
 };
 
 beforeEach(() => {
+  // Bảng test viết cho tháng 12/2026 (tháng trước = 11): cố định ngày để test không đổi kết quả theo lịch thật.
+  // Chỉ giả Date — setTimeout/Promise vẫn thật nên findBy/waitFor chạy bình thường.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-20T09:00:00"));
   overviewResult.value = makeOverview();
   mockStats();
   window.history.replaceState(null, "", "/?tab=teams");
@@ -137,6 +141,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   fetchReportingViewModel.mockReset();
+  vi.useRealTimers();
 });
 
 describe("TeamRosterPage — khung trang read-only (C2)", () => {
@@ -155,7 +160,8 @@ describe("TeamRosterPage — khung trang read-only (C2)", () => {
     expect(screen.getAllByText("MST đang giữ").length).toBeGreaterThanOrEqual(1);
     const strip = screen.getByTestId("team-numbers-strip");
     expect(within(strip).queryByText("Tờ khai tháng 11")).toBeNull();
-    expect(within(strip).getByLabelText("Giảm 60 tờ")).toBeTruthy();
+    // Mũi tên cần số liệu tháng trước (request thứ hai) — chờ thay vì đọc ngay.
+    expect(await within(strip).findByLabelText("Giảm 60 tờ")).toBeTruthy();
   });
 
   it("gõ tìm kiếm ẩn dòng không khớp và ghi q lên URL", async () => {

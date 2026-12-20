@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { readTeamRosterUrlState, writeTeamRosterUrlState } from '@/components/team-roster/model/urlState.js';

@@ -44,6 +44,7 @@ pnpm exec vitest run <file> --maxWorkers=2                      # one frontend t
 pnpm exec vitest run <file> --environment node --maxWorkers=2   # one server-v4 test file
 pnpm test:safe:all                          # ALL tests (server, frontend, rest), batched, low memory
 pnpm test:safe / test:safe:server / test:safe:rest              # one group
+pnpm test:changed                           # only tests touching uncommitted changes (vitest --changed); use while iterating
 pnpm run build:server-v4                    # compile the server to dist/server-v4
 pnpm run build:safe                         # full build (server, vite, server again), low memory
 pnpm exec playwright test <spec>            # browser tests (1 worker locally)
@@ -95,6 +96,7 @@ Several big test or build jobs at once have frozen this PC and closed the IDE.
 - Every new module and every behaviour change ships with a test. Keep code and tests in sync.
 - Modules stay under about 800 lines; flag bigger ones for a split instead of splitting silently.
 - Before finishing a slice: the test files you touched, `pnpm lint`, and the typecheck for the side you changed. Before a commit or a "done" claim on wide changes: `pnpm test:safe:all`.
+- Speed: while iterating run single files or `pnpm test:changed`; run `pnpm test:safe:all` once at the end, not after every edit. Commit code and bookkeeping together (each commit runs the pre-commit gate). `tests/*.test.js` run in node; a `.test.js` that needs the DOM starts with `// @vitest-environment jsdom`.
 - Never claim "done", "fixed" or "passing" without the command output.
 - Flaky tests: fix the generator or the timing (fake timers, fixed seeds). Never `skip` or delete a test to go green.
 

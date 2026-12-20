@@ -26,6 +26,7 @@
     "test:safe:server": "node scripts/run-tests-safe.mjs server",
     "test:safe:all": "node scripts/run-tests-safe.mjs all",
     "test:safe:rest": "node scripts/run-tests-safe.mjs rest",
+    "test:changed": "vitest run --changed --maxWorkers=4",
     "test:frontend": "vitest run --config vitest.frontend.config.mjs",
     "test:smoke:backend-core": "vitest run tests/server.seed.test.js tests/businessSnapshotSqlite.test.js tests/teamRosterSqlite.test.js tests/reportingProjectionSqlite.test.js tests/reportingObservability.test.js tests/server.ecusBridgeService.test.js tests/server.ecusSqlBridge.test.js --environment node",
     "test:smoke:frontend-core": "vitest run tests/auth.test.jsx tests/appShellFrame.test.jsx tests/commandCenter.test.jsx tests/dataImporter.preview.test.jsx tests/reportViewer.test.jsx --environment jsdom",

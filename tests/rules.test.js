@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/auth/localAuth.js', () => ({

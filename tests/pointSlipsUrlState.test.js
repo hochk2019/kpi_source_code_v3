@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { readPointSlipsUrlState, writePointSlipsUrlState } from '@/components/point-slips/model/urlState.js';
