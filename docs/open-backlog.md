@@ -1,5 +1,7 @@
 # Open Backlog
 
+> Cap nhat 20/12/2026 (khuya 2): cng-5ajv hq-view-upgrade XONG phan xay — tab Theo hai quan lam lai theo y tuong B (dai 4 so, nhan dinh trong ky, danh sach chi cuc trai + chi tiet phai). Spec .kiro/specs/hq-view-upgrade. Lan bao commit, DA COMMIT cuc bo 21380e3, bead DONG, KHONG PUSH.
+
 > Cap nhat 20/12/2026 (khuya): cng-h0te XONG phan sua — view Theo doanh nghiep dong bo giao dien (goc: token --ds-surface/--ds-text khong ton tai), sua cung goc --ds-primary/--ds-text-disabled/--ds-accent-text, them test chan token khong khai bao. Lan duyet, DA COMMIT cuc bo 3749009, bead DONG, KHONG PUSH.
 
 > Cap nhat 20/12/2026 (toi): cng-7ws1 staff-hq-tab XONG phan xay + kiem tra — tab "Hai quan" trong dialog chi tiet nhan vien (Lan chon y tuong C: danh sach chi cuc trai, chi tiet phai, loai hinh co ten, lien ket sang To khai loc san). Spec .kiro/specs/staff-hq-tab. Lan duyet, DA COMMIT cuc bo (4b38519), bead DONG, KHONG PUSH.
@@ -349,6 +351,7 @@ Source set: `docs/ux-improvement-backlog.md`
 - `cng-696w` (P3, bug, CLOSED 2026-12-11 - da sua — cua so tuoi chi ap cho lan tai thanh cong dau tien, F3 review 2026-12-09) - Staleness window 1.5s trong useReportViewerReadModel co the nuot cap nhat that sau import o tab khac.
 - `cng-k62d` (P3, bug, CLOSED 2026-12-11 - da sua — attachViewExtras tinh tren du lieu day du roi moi cat limit, F3 review 2026-12-09) - limit lam summary extras sai lech (staff.items bi cat truoc khi tinh daily/licensedDecls) — bay caller tuong lai.
 - `cng-j9pl` (P3, task, CLOSED 2026-12-18 - giai quyet trong cng-5vp7 muc D: /detail doc tu cache read model chung, do 5-6ms tren kho thu) - /detail rebuild toan bo read model moi lan goi; nut co chai hieu nang khi du lieu lon (hien ~230ms nen chap nhan duoc).
+- `cng-5ajv` (P2, feature, CLOSED 2026-12-20 - commit 21380e3, spec .kiro/specs/hq-view-upgrade) - Bao cao: nang cap tab Theo hai quan — chon chi cuc xem chi tiet, nhan dinh trong ky.
 - `cng-h0te` (P2, bug, CLOSED 2026-12-20 - Lan duyet, commit 3749009) - Bao cao: dong bo giao dien view Theo doanh nghiep va sua ten mau khong ton tai.
 - `cng-7ws1` (P2, feature, CLOSED 2026-12-20 - Lan duyet, commit 4b38519, spec .kiro/specs/staff-hq-tab) - Bao cao: tab Hai quan trong chi tiet nhan vien — chi cuc va loai hinh (y tuong C).
 - `cng-5vp7` (P1, bug, OPEN - NGHIEM THU XONG 2026-12-18 cho Lan duyet commit, spec .kiro/specs/perf-read-speedup) - Hieu nang: Bao cao, trang To khai va chi tiet to khai cham sau dong bo 12 thang. A+B+C+D xong: bao cao 1 thang cold 3834ms warm 21ms, trang to khai 70ms, chi tiet 18ms; A/B byte-identical 0 vi pham; cache 7/7; test:safe:all 719/719 PASS. Bo sung toi 18/12 sau do tren trinh duyet that: sua cache bi vo moi 30 giay do accessTracker ghi so truy cap (pgWriteVersion bo qua access_machines/access_daily/auth_sessions, chung minh tren 5001: sau 35s van 102ms) + sua API sap khi PostgreSQL khoi dong lai (createPgPool gan listener error).

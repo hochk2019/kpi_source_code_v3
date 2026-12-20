@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Cải tiến tab Theo hải quan</title>
+<style>
+:root {
+  --ds-font-sans: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --ds-surface-base: #eef2f6; --ds-surface-muted: #e8eef4; --ds-surface-card: #ffffff;
+  --ds-border-subtle: #dbe3ec; --ds-border-strong: #bccad8;
+  --ds-text-primary: #0f2233; --ds-text-secondary: #3c4d5e; --ds-text-muted: #5f6d81;
+  --ds-accent: #0b6591; --ds-accent-soft: #e2f0f7;
+  --ds-success-text: #1a7a43; --ds-destructive: #b42318; --ds-warning-text: #8a5a00; --ds-warning-soft: #fdf3e1;
+  --ds-chart-1: #0b6591; --ds-chart-2: #2f9e8f; --ds-chart-3: #c27a00; --ds-chart-4: #7a5ea8; --ds-chart-5: #64748b;
+  --ds-radius-sm: 8px; --ds-radius-md: 12px;
+  --ds-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  color-scheme: light;
+}
+html.dark {
+  --ds-surface-base: #0e1822; --ds-surface-muted: #24394e; --ds-surface-card: #142230;
+  --ds-border-subtle: #24384b; --ds-border-strong: #34506a;
+  --ds-text-primary: #e6edf3; --ds-text-secondary: #b3c1cf; --ds-text-muted: #8496a8;
+  --ds-accent: #4aa8d8; --ds-accent-soft: #12303f;
+  --ds-success-text: #5fc48a; --ds-destructive: #f07a6e; --ds-warning-text: #e9b35a; --ds-warning-soft: #33280f;
+  --ds-chart-1: #4aa8d8; --ds-chart-2: #5fc4b4; --ds-chart-3: #e9b35a; --ds-chart-4: #a892d6; --ds-chart-5: #8496a8;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--ds-font-sans); font-size: 14px; color: var(--ds-text-primary); background: var(--ds-surface-base); }
+button, select { font: inherit; color: inherit; }
+.tabular { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ds-text-muted); }
+.code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; color: var(--ds-text-muted); }
+
+.mock-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 10px 20px; background: var(--ds-surface-card); border-bottom: 1px solid var(--ds-border-subtle); }
+.seg { display: inline-flex; border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-sm); overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 6px 12px; cursor: pointer; transition: background-color 120ms ease; }
+.seg button + button { border-left: 1px solid var(--ds-border-subtle); }
+.seg button[aria-pressed="true"] { background: var(--ds-accent); color: #fff; }
+html.dark .seg button[aria-pressed="true"] { color: #0e1822; }
+.note { max-width: 1240px; margin: 14px auto 0; padding: 0 20px; color: var(--ds-text-secondary); line-height: 1.5; }
+.note b { color: var(--ds-text-primary); }
+.page { max-width: 1240px; margin: 12px auto 40px; padding: 0 20px; display: grid; gap: 12px; }
+.ctx { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--ds-text-secondary); }
+.ctx .tab { padding: 5px 10px; border-radius: 6px; }
+.ctx .tab.on { background: var(--ds-accent); color: #fff; font-weight: 600; }
+html.dark .ctx .tab.on { color: #0e1822; }
+.ctx .period { margin-left: auto; color: var(--ds-text-muted); }
+
+.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--ds-surface-card); border: 1px solid var(--ds-border-subtle); border-radius: var(--ds-radius-md); }
+.strip > div { padding: 10px 14px; min-width: 0; }
+.strip > div + div { border-left: 1px solid var(--ds-border-subtle); }
+.lbl { font-size: 12px; color: var(--ds-text-muted); }
+.val { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sub { font-size: 12px; color: var(--ds-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.up { color: var(--ds-success-text); }
+.down { color: var(--ds-destructive); }
+
+.insights { background: var(--ds-surface-card); border: 1px solid var(--ds-border-subtle); border-radius: var(--ds-radius-md); padding: 10px 14px; display: grid; gap: 6px; }
+.insights h3 { margin: 0 0 2px; font-size: 13px; font-weight: 600; }
+.insights ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.insights li { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: baseline; font-size: 13px; color: var(--ds-text-secondary); }
+.insights li b { color: var(--ds-text-primary); font-weight: 600; }
+.ico { width: 14px; height: 14px; transform: translateY(2px); }
+.link { color: var(--ds-accent); text-decoration: none; font-size: 13px; cursor: pointer; background: none; border: 0; padding: 0; white-space: nowrap; }
+.link:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+.card { background: var(--ds-surface-card); border: 1px solid var(--ds-border-subtle); border-radius: var(--ds-radius-md); overflow: hidden; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 12px; font-size: 12px; color: var(--ds-text-secondary); border-bottom: 1px solid var(--ds-border-subtle); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+thead tr { background: var(--ds-surface-muted); }
+th { font-weight: 500; font-size: 12px; color: var(--ds-text-muted); text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--ds-border-strong); white-space: nowrap; }
+td { padding: 7px 10px; border-bottom: 1px solid var(--ds-border-subtle); font-size: 13px; vertical-align: middle; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.office { cursor: pointer; transition: background-color 120ms ease; }
+@media (hover: hover) and (pointer: fine) { tr.office:hover { background: var(--ds-surface-muted); } }
+tr.office.open { background: var(--ds-surface-muted); }
+.chev { display: inline-block; color: var(--ds-text-muted); transition: transform 160ms var(--ds-ease-out); margin-right: 4px; }
+tr.open .chev { transform: rotate(90deg); }
+.bar { display: flex; height: 10px; width: 150px; border-radius: 3px; overflow: hidden; background: var(--ds-surface-muted); }
+.bar i { display: block; height: 100%; }
+.bar i + i { box-shadow: inset 1px 0 0 var(--ds-surface-card); }
+.delta { font-size: 12px; white-space: nowrap; }
+.flag { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--ds-warning-text); background: var(--ds-warning-soft); border-radius: 4px; padding: 0 5px; }
+.who { white-space: nowrap; }
+.who small { color: var(--ds-text-muted); }
+tr.expand td { background: var(--ds-surface-base); padding: 12px 16px 14px 40px; }
+.cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.cols3 h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--ds-text-secondary); }
+.hb { display: grid; grid-template-columns: minmax(0, 1fr) 90px 34px; gap: 4px 8px; align-items: center; font-size: 13px; }
+.hb .n { text-align: right; font-variant-numeric: tabular-nums; }
+.hb .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ds-text-secondary); }
+.hb .tr { height: 6px; border-radius: 3px; background: var(--ds-surface-muted); overflow: hidden; }
+.hb .tr i { display: block; height: 100%; }
+.hb .unassigned { color: var(--ds-warning-text); }
+.foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 12px; color: var(--ds-text-muted); flex-wrap: wrap; }
+
+.split { display: grid; grid-template-columns: 280px minmax(0, 1fr); }
+.olist { border-right: 1px solid var(--ds-border-subtle); padding: 6px; display: grid; align-content: start; gap: 2px; max-height: 640px; overflow-y: auto; }
+.olist button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; text-align: left; border: 0; background: transparent; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.olist button[aria-pressed="true"] { background: var(--ds-surface-muted); }
+.olist .t { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.olist .track { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--ds-surface-muted); overflow: hidden; }
+.olist button[aria-pressed="true"] .track { background: var(--ds-surface-card); }
+.olist .track i { display: block; height: 100%; background: var(--ds-chart-1); }
+.detail { padding: 14px 18px; display: grid; gap: 14px; align-content: start; }
+.detail h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.kv { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.kv > div + div { border-left: 1px solid var(--ds-border-subtle); padding-left: 12px; }
+.kv .val { font-size: 18px; }
+.days { display: flex; align-items: flex-end; gap: 3px; height: 70px; border-bottom: 1px solid var(--ds-border-subtle); }
+.days i { flex: 1; background: var(--ds-chart-1); border-radius: 2px 2px 0 0; min-height: 2px; }
+.days-x { display: flex; justify-content: space-between; font-size: 11px; color: var(--ds-text-muted); margin-top: 3px; }
+
+.matrix th, .matrix td { text-align: center; padding: 6px 6px; }
+.matrix th:first-child, .matrix td:first-child { text-align: left; position: sticky; left: 0; background: var(--ds-surface-card); min-width: 170px; }
+.matrix thead th:first-child { background: var(--ds-surface-muted); }
+.matrix th.staff { writing-mode: horizontal-tb; max-width: 82px; white-space: normal; line-height: 1.2; vertical-align: bottom; }
+.matrix td.cell { min-width: 54px; font-variant-numeric: tabular-nums; }
+.matrix td.zero { color: var(--ds-text-muted); }
+.matrix tfoot td { font-weight: 600; border-bottom: 0; }
+
+.tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ds-surface-card); border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-sm); padding: 8px 10px; font-size: 12px; box-shadow: 0 8px 24px rgba(15, 34, 51, .18); max-width: 300px; opacity: 0; transform: scale(0.96); transition: opacity 120ms ease, transform 120ms var(--ds-ease-out); }
+.tip.show { opacity: 1; transform: scale(1); }
+.tip b { display: block; margin-bottom: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition-property: opacity, background-color, color !important; } }
+@media (max-width: 860px) {
+  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .strip > div:nth-child(3) { border-left: 0; }
+  .strip > div:nth-child(n+3) { border-top: 1px solid var(--ds-border-subtle); }
+  .cols3 { grid-template-columns: 1fr; }
+  .split { grid-template-columns: 1fr; }
+  .olist { border-right: 0; border-bottom: 1px solid var(--ds-border-subtle); max-height: 260px; }
+  .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 0; }
+  .kv > div:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .hide-sm { display: none; }
+  tr.expand td { padding-left: 14px; }
+}
+</style>
+</head>
+<body>
+<div class="mock-bar" role="toolbar" aria-label="Điều khiển mockup">
+  <strong>Ý tưởng</strong>
+  <div class="seg" id="ideaSeg">
+    <button data-idea="A" aria-pressed="false">A · Bảng xếp hạng nâng cấp</button>
+    <button data-idea="B" aria-pressed="true">B · Chọn chi cục, xem chi tiết</button>
+    <button data-idea="C" aria-pressed="false">C · Ai làm chi cục nào</button>
+  </div>
+  <div class="seg" id="themeSeg">
+    <button data-theme="light" aria-pressed="true">Sáng</button>
+    <button data-theme="dark" aria-pressed="false">Tối</button>
+  </div>
+</div>
+<p class="note" id="note"></p>
+
+<div class="page">
+  <div class="ctx"><span class="tab">Tổng quan</span><span class="tab">Theo tổ đội</span><span class="tab">Theo nhân viên</span><span class="tab">Theo doanh nghiệp</span><span class="tab on">Theo hải quan</span><span class="tab">Điểm cộng trừ</span><span class="period">Kỳ 01/12–19/12/2026 · so với cùng kỳ tháng trước 01/11–19/11 · dữ liệu thật kho thử</span></div>
+  <div class="strip" id="strip"></div>
+  <div class="insights" id="insights"></div>
+  <div id="body"></div>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+const DATA = {"dec": [{"maHq": "18A3", "name": "HQ Bắc Ninh", "decls": 787, "imp": 419, "exp": 368, "kpi": 1683.4, "lh": [["B11", 195], ["A12", 144], ["E62", 101], ["E21", 82], ["E31", 59], ["E52", 47], ["A41", 41], ["E11", 30], ["A11", 19], ["E13", 16], ["E42", 16], ["E15", 16], ["H11", 6], ["B13", 4], ["G51", 2], ["G13", 2], ["G23", 2], ["E23", 1], ["E54", 1], ["G12", 1], ["H21", 1], ["G22", 1]], "staff": [["Lê Thị Mai", 190], ["Ngô Thúy Hương", 189], ["Trần Văn Minh", 148], ["Chưa gán", 103], ["Phạm Quốc Bảo", 76], ["Đặng Thu Hà", 39], ["Vũ Đức Thắng", 18], ["Nguyễn Xuân Hòa", 13], ["Lê Thị Hồng Hạnh", 7], ["Nguyễn Thị Thu Hà", 3], ["Phạm Văn Tuấn", 1]], "companies": [["CôNG TY TNHH EM-TECH VIệT NAM", 93], ["CôNG TY TNHH INTIME VINA", 61], ["CôNG TY TNHH NAXIN VIETNAM ELECTRONICS TECHNOLOGY", 59], ["CôNG TY TNHH JAEYOUNG VINA", 58], ["CôNG TY TNHH KANG YANG VIệT NAM", 47]], "days": [["2026-12-01", 63], ["2026-12-02", 44], ["2026-12-03", 38], ["2026-12-04", 53], ["2026-12-05", 4], ["2026-12-07", 61], ["2026-12-08", 51], ["2026-12-09", 54], ["2026-12-10", 43], ["2026-12-11", 62], ["2026-12-12", 7], ["2026-12-14", 58], ["2026-12-15", 73], ["2026-12-16", 49], ["2026-12-17", 50], ["2026-12-18", 64], ["2026-12-19", 13]], "companyCount": 88}, {"maHq": "18ID", "name": "HQ Tiên Sơn", "decls": 129, "imp": 77, "exp": 52, "kpi": 294.7, "lh": [["E42", 39], ["A12", 29], ["E15", 15], ["E21", 14], ["B11", 8], ["A41", 7], ["G13", 6], ["E11", 5], ["E52", 3], ["E13", 1], ["G23", 1], ["H21", 1]], "staff": [["Đỗ Thị Lan", 40], ["Vũ Đức Thắng", 34], ["Chưa gán", 30], ["Ngô Thúy Hương", 9], ["Nguyễn Thị Thu Hà", 6], ["Nguyễn Thị Phương", 4], ["Lê Thị Mai", 3], ["Phạm Quốc Bảo", 3]], "companies": [["CôNG TY TNHH CPO VIệT NAM", 56], ["CôNG TY TNHH ô Tô SOOSAN VIệT NAM", 17], ["Công Ty TNHH Cầu Vồng Việt", 13], ["CôNG TY TNHH SơN SAMHWA VINA", 13], ["CôNG TY TNHH SUMIKA ELECTRONIC MATERIALS VIệT NAM", 8]], "days": [["2026-12-01", 13], ["2026-12-02", 10], ["2026-12-03", 7], ["2026-12-04", 14], ["2026-12-07", 4], ["2026-12-08", 7], ["2026-12-09", 7], ["2026-12-10", 7], ["2026-12-11", 10], ["2026-12-12", 1], ["2026-12-14", 20], ["2026-12-15", 8], ["2026-12-16", 8], ["2026-12-17", 7], ["2026-12-18", 6]], "companyCount": 15}, {"maHq": "01PJ", "name": "HQ Phú Thọ", "decls": 118, "imp": 66, "exp": 52, "kpi": 323.1, "lh": [["E42", 42], ["E11", 38], ["E13", 13], ["E15", 11], ["G23", 6], ["B11", 4], ["G13", 3], ["H11", 1]], "staff": [["Đỗ Thị Lan", 95], ["Chưa gán", 23]], "companies": [["CôNG TY TNHH SJG ASENTEC VIệT NAM", 95], ["CôNG TY TNHH DAVO VINA", 22], ["CôNG TY TNHH YOUNG CHON", 1]], "days": [["2026-12-01", 6], ["2026-12-02", 7], ["2026-12-03", 9], ["2026-12-04", 7], ["2026-12-05", 1], ["2026-12-07", 5], ["2026-12-08", 11], ["2026-12-09", 15], ["2026-12-10", 13], ["2026-12-11", 2], ["2026-12-14", 17], ["2026-12-15", 6], ["2026-12-16", 3], ["2026-12-17", 12], ["2026-12-18", 4]], "companyCount": 3}, {"maHq": "18B1", "name": "HQ Thái Nguyên", "decls": 102, "imp": 71, "exp": 31, "kpi": 113.1, "lh": [["E11", 50], ["B11", 19], ["E13", 17], ["E42", 8], ["E52", 3], ["E21", 3], ["B13", 1], ["A12", 1]], "staff": [["Lê Thị Mai", 67], ["Chưa gán", 26], ["Phạm Quốc Bảo", 8], ["Nguyễn Thị Thu Hà", 1]], "companies": [["Công ty TNHH SAMJU VINA", 75], ["CôNG TY TNHH PROWAYECO VINA", 19], ["CôNG TY TNHH CôNG NGHệ MYEONGJANG", 6], ["CôNG TY TNHH TERRABEE VINA", 1], ["CôNG TY TNHH JINYANGVINA", 1]], "days": [["2026-12-01", 9], ["2026-12-02", 3], ["2026-12-03", 9], ["2026-12-04", 17], ["2026-12-05", 1], ["2026-12-07", 5], ["2026-12-08", 6], ["2026-12-09", 9], ["2026-12-10", 6], ["2026-12-11", 12], ["2026-12-12", 1], ["2026-12-14", 3], ["2026-12-15", 3], ["2026-12-16", 5], ["2026-12-17", 5], ["2026-12-18", 7], ["2026-12-19", 1]], "companyCount": 5}, {"maHq": "18BC", "name": "HQ Bắc Giang", "decls": 91, "imp": 64, "exp": 27, "kpi": 239.9, "lh": [["A12", 27], ["B11", 22], ["E15", 15], ["E31", 12], ["E11", 6], ["E62", 3], ["H11", 2], ["E21", 2], ["H21", 1], ["E52", 1]], "staff": [["Chưa gán", 37], ["Phạm Quốc Bảo", 17], ["Lê Thị Mai", 15], ["Ngô Thúy Hương", 11], ["Vũ Đức Thắng", 6], ["Trần Văn Minh", 4], ["Nguyễn Thị Thu Hà", 1]], "companies": [["CôNG TY TNHH ICH CUBE VIệT NAM", 32], ["CôNG TY TNHH TOYOPLAS MANUFACTURING (BắC GIANG)", 20], ["CôNG TY TRáCH NHIệM HữU HạN TOKAI TRIM VIệT NAM", 15], ["CôNG TY TNHH SEO YOUNG VN", 6], ["CôNG TY TNHH SEOJIN VIệT NAM", 3]], "days": [["2026-12-01", 9], ["2026-12-02", 5], ["2026-12-03", 11], ["2026-12-04", 12], ["2026-12-07", 5], ["2026-12-08", 7], ["2026-12-09", 7], ["2026-12-10", 3], ["2026-12-11", 6], ["2026-12-14", 9], ["2026-12-15", 4], ["2026-12-16", 1], ["2026-12-18", 12]], "companyCount": 19}, {"maHq": "28PL", "name": "HQ Hưng Yên", "decls": 58, "imp": 26, "exp": 32, "kpi": 82.2, "lh": [["B11", 20], ["A12", 7], ["E31", 7], ["E52", 6], ["E11", 5], ["E21", 5], ["E62", 4], ["A41", 2], ["E42", 1], ["B13", 1]], "staff": [["Vũ Đức Thắng", 23], ["Chưa gán", 22], ["Đỗ Thị Lan", 13]], "companies": [["CôNG TY TNHH SAMJINTECH VINA", 28], ["CôNG TY TNHH CôNG NGHệ FUMAO (VIệT NAM)", 11], ["CHI NHáNH - CôNG TY TNHH Gỗ CôNG NGHIệP HOPE VIệT NAM", 11], ["CôNG TY TNHH ĐIệN Tử ô Tô SAMMOON VIệT NAM", 6], ["CôNG TY TNHH PB GLOBAL", 1]], "days": [["2026-12-01", 3], ["2026-12-02", 3], ["2026-12-03", 3], ["2026-12-04", 7], ["2026-12-07", 8], ["2026-12-08", 4], ["2026-12-09", 2], ["2026-12-10", 6], ["2026-12-11", 2], ["2026-12-14", 5], ["2026-12-15", 7], ["2026-12-16", 3], ["2026-12-17", 1], ["2026-12-18", 4]], "companyCount": 6}, {"maHq": "28NJ", "name": "HQ Hà Nam", "decls": 41, "imp": 21, "exp": 20, "kpi": 140.8, "lh": [["B11", 18], ["E21", 11], ["A12", 7], ["G13", 3], ["G23", 1], ["B13", 1]], "staff": [["Phạm Quốc Bảo", 20], ["Vũ Đức Thắng", 13], ["Lê Thị Mai", 7], ["Nguyễn Vũ Phương Huyền", 1]], "companies": [["CôNG TY TNHH DMR VINA", 27], ["CôNG TY TNHH BEST BK", 13], ["CôNG TY TNHH NS COLOR VINA", 1]], "days": [["2026-12-01", 3], ["2026-12-03", 4], ["2026-12-07", 1], ["2026-12-08", 7], ["2026-12-09", 14], ["2026-12-10", 2], ["2026-12-11", 1], ["2026-12-15", 4], ["2026-12-16", 2], ["2026-12-17", 2], ["2026-12-18", 1]], "companyCount": 3}, {"maHq": "29PF", "name": "HQ Vinh", "decls": 27, "imp": 18, "exp": 9, "kpi": 34.1, "lh": [["A21", 12], ["B11", 7], ["A12", 6], ["B13", 1], ["G23", 1]], "staff": [["Phạm Quốc Bảo", 17], ["Chưa gán", 8], ["Lê Thị Mai", 2]], "companies": [["CôNG TY TNHH INNOVATIVE MANUFACTURING SOLUTIONS VIETNAM", 19], ["CôNG TY TNHH CôNG NGHệ MTS (VIệT NAM)", 6], ["CôNG TY CP SảN XUấT Và PHáT TRIểN NHựA C&T", 1], ["CôNG TY TNHH MộT THàNH VIêN DONG- A DECAL HA NOI CO.LTD", 1]], "days": [["2026-12-01", 1], ["2026-12-02", 4], ["2026-12-04", 4], ["2026-12-07", 3], ["2026-12-08", 1], ["2026-12-09", 1], ["2026-12-10", 2], ["2026-12-11", 3], ["2026-12-14", 7], ["2026-12-16", 1]], "companyCount": 4}, {"maHq": "18BE", "name": "HQ Yên Phong", "decls": 18, "imp": 11, "exp": 7, "kpi": 18.1, "lh": [["E21", 7], ["B11", 4], ["A11", 4], ["E52", 3]], "staff": [["Chưa gán", 18]], "companies": [["CôNG TY TNHH KM ACT", 12], ["CôNG TY TNHH NGâN THịNH VIệT NAM", 5], ["CôNG TY TNHH SảN XUấT TINH CHế PINZHIHAO", 1]], "days": [["2026-12-01", 2], ["2026-12-02", 1], ["2026-12-04", 4], ["2026-12-09", 4], ["2026-12-15", 5], ["2026-12-16", 2]], "companyCount": 3}, {"maHq": "01PR", "name": "HQ Vĩnh Phúc", "decls": 13, "imp": 10, "exp": 3, "kpi": 80.8, "lh": [["E21", 7], ["A11", 3], ["B11", 3]], "staff": [["Vũ Đức Thắng", 10], ["Đỗ Thị Lan", 3]], "companies": [["CôNG TY TNHH NAISI ELECTRONICS", 7], ["CôNG TY TNHH XUấT NHậP KHẩU Và THươNG MạI SMARTCOM", 4], ["CôNG TY TNHH CôNG NGHệ TOàN CầU TBB", 2]], "days": [["2026-12-02", 1], ["2026-12-03", 1], ["2026-12-11", 2], ["2026-12-16", 1], ["2026-12-17", 1], ["2026-12-19", 7]], "companyCount": 3}, {"maHq": "01M1", "name": "HQ Hòa Lạc", "decls": 11, "imp": 11, "exp": 0, "kpi": 12.6, "lh": [["E13", 8], ["G51", 2], ["E11", 1]], "staff": [["Vũ Đức Thắng", 9], ["Chưa gán", 2]], "companies": [["CôNG TY TNHH SERMATECH VIệT NAM", 9], ["CôNG TY TNHH ĐIệN Tử MEIKO VIệT NAM", 2]], "days": [["2026-12-02", 3], ["2026-12-03", 2], ["2026-12-04", 1], ["2026-12-08", 1], ["2026-12-09", 1], ["2026-12-14", 3]], "companyCount": 2}, {"maHq": "27F1", "name": "HQ CK Thanh Hóa", "decls": 11, "imp": 6, "exp": 5, "kpi": 20.1, "lh": [["E21", 6], ["E52", 5]], "staff": [["Ngô Thúy Hương", 6], ["Trần Văn Minh", 5]], "companies": [["CôNG TY TNHH BYEOK JIN VINA", 11]], "days": [["2026-12-03", 1], ["2026-12-04", 1], ["2026-12-07", 1], ["2026-12-08", 1], ["2026-12-10", 1], ["2026-12-14", 4], ["2026-12-18", 2]], "companyCount": 1}, {"maHq": "28PE", "name": "HQ Nam Định", "decls": 11, "imp": 0, "exp": 11, "kpi": 6.2, "lh": [["B11", 10], ["B13", 1]], "staff": [["Phạm Quốc Bảo", 11]], "companies": [["CôNG TY TNHH CR INTERLINING VIệT NAM", 11]], "days": [["2026-12-04", 4], ["2026-12-08", 1], ["2026-12-09", 6]], "companyCount": 1}, {"maHq": "01PQ", "name": "HQ Hòa Bình", "decls": 10, "imp": 1, "exp": 9, "kpi": 5.5, "lh": [["E52", 7], ["B11", 2], ["E21", 1]], "staff": [["Chưa gán", 8], ["Vũ Đức Thắng", 1], ["Đặng Thu Hà", 1]], "companies": [["CôNG TY TNHH VESS VINA", 8], ["CôNG TY TNHH CôNG NGHệ TOàN CầU TBB", 1], ["CôNG TY TNHH CôNG NGHIệP Từ TíNH GUAN YOUDA VIệT NAM", 1]], "days": [["2026-12-02", 1], ["2026-12-03", 2], ["2026-12-07", 1], ["2026-12-11", 1], ["2026-12-14", 1], ["2026-12-17", 2], ["2026-12-18", 2]], "companyCount": 3}, {"maHq": "01E1", "name": "HQ Bắc Hà Nội", "decls": 9, "imp": 4, "exp": 5, "kpi": 13.6, "lh": [["B11", 4], ["A41", 2], ["A12", 1], ["A11", 1], ["G61", 1]], "staff": [["Chưa gán", 3], ["Phạm Quốc Bảo", 3], ["Trần Văn Minh", 2], ["Nguyễn Thị Phương", 1]], "companies": [["Công Ty TNHH Sunwoo Tech Việt Nam", 3], ["CôNG TY TNHH TOTRA", 2], ["CôNG TY TNHH AJ RENTAL", 1], ["CôNG TY TNHH ANY GOODS VIệT NAM", 1], ["CôNG TY Cổ PHầN MáY Và THIếT Bị MEIKO VIệT NAM", 1]], "days": [["2026-12-02", 1], ["2026-12-03", 1], ["2026-12-08", 1], ["2026-12-09", 1], ["2026-12-11", 1], ["2026-12-15", 1], ["2026-12-17", 1], ["2026-12-18", 2]], "companyCount": 6}, {"maHq": "03PA", "name": "HQ Khu chế xuất và khu công nghiệp Hải Phòng", "decls": 9, "imp": 2, "exp": 7, "kpi": 10.3, "lh": [["B11", 7], ["E11", 2]], "staff": [["Chưa gán", 9]], "companies": [["CôNG TY TNHH SảN XUấT & THươNG MạI ĐIệN Tử CAIS VINA", 6], ["Công ty TNHH TAMADA Việt Nam", 2], ["Công Ty TNHH Tân Huy Hoàng", 1]], "days": [["2026-12-03", 2], ["2026-12-07", 1], ["2026-12-12", 1], ["2026-12-14", 2], ["2026-12-16", 3]], "companyCount": 3}, {"maHq": "03YY", "name": "Đội Thông quan – Chi cục Hải quan khu vực III", "decls": 7, "imp": 7, "exp": 0, "kpi": 28.4, "lh": [["A11", 4], ["A12", 2], ["H11", 1]], "staff": [["Nguyễn Thị Phương", 4], ["Nguyễn Xuân Hòa", 2], ["Phạm Văn Tuấn", 1]], "companies": [["CôNG TY Cổ PHầN THIếT Bị, PHụ TùNG Và DịCH Vụ MICO EPT", 4], ["CôNG TY TNHH SAMHWA-VH", 2], ["CôNG TY TNHH NôNG NGHIệP CôNG NGHệ CAO GOOD FARM", 1]], "days": [["2026-12-01", 1], ["2026-12-02", 1], ["2026-12-08", 1], ["2026-12-09", 2], ["2026-12-10", 1], ["2026-12-16", 1]], "companyCount": 3}, {"maHq": "01NV", "name": "HQ Khu công nghiệp Bắc Thăng Long", "decls": 6, "imp": 0, "exp": 6, "kpi": 16.4, "lh": [["B11", 6]], "staff": [["Nguyễn Thị Phương", 4], ["Chưa gán", 2]], "companies": [["CôNG TY Cổ PHầN THIếT Bị, PHụ TùNG Và DịCH Vụ MICO EPT", 4], ["CôNG TY TNHH SPT E&C VIệT NAM", 1], ["CôNG TY Cổ PHầN Cơ KHí CHíNH XáC SMART VIệT NAM", 1]], "days": [["2026-12-01", 1], ["2026-12-10", 3], ["2026-12-17", 1], ["2026-12-18", 1]], "companyCount": 3}, {"maHq": "47NG", "name": "HQ CK Nhơn Trạch", "decls": 5, "imp": 5, "exp": 0, "kpi": 6.5, "lh": [["A12", 5]], "staff": [["Vũ Đức Thắng", 5]], "companies": [["CôNG TY TNHH AK SPECIALTY VINA", 5]], "days": [["2026-12-07", 2], ["2026-12-16", 1], ["2026-12-17", 1], ["2026-12-18", 1]], "companyCount": 1}, {"maHq": "01B1", "name": "HQ CK Nội Bài", "decls": 4, "imp": 1, "exp": 3, "kpi": 3, "lh": [["B11", 3], ["A11", 1]], "staff": [["Chưa gán", 2], ["Nguyễn Thị Phương", 2]], "companies": [["CôNG TY Cổ PHầN XUấT NHậP KHẩU SảN PHẩM TRUYềN THốNG VIệT NAM", 2], ["CôNG TY TNHH VITRACRAFT VIệT NAM", 1], ["CôNG TY TNHH H-INTERIOR", 1]], "days": [["2026-12-01", 1], ["2026-12-07", 1], ["2026-12-18", 2]], "companyCount": 3}], "nov": {"18A3": {"decls": 796, "name": "HQ Bắc Ninh"}, "18ID": {"decls": 122, "name": "HQ Tiên Sơn"}, "01PJ": {"decls": 113, "name": "HQ Phú Thọ"}, "18BC": {"decls": 97, "name": "HQ Bắc Giang"}, "18B1": {"decls": 92, "name": "HQ Thái Nguyên"}, "28NJ": {"decls": 83, "name": "HQ Hà Nam"}, "28PL": {"decls": 69, "name": "HQ Hưng Yên"}, "03YY": {"decls": 16, "name": "Đội Thông quan – Chi cục Hải quan khu vực III"}, "01E1": {"decls": 15, "name": "HQ Bắc Hà Nội"}, "18BE": {"decls": 15, "name": "HQ Yên Phong"}, "29PF": {"decls": 14, "name": "HQ Vinh"}, "01M1": {"decls": 13, "name": "HQ Hòa Lạc"}, "27F1": {"decls": 11, "name": "HQ CK Thanh Hóa"}, "03PA": {"decls": 8, "name": "HQ Khu chế xuất và khu công nghiệp Hải Phòng"}, "47NG": {"decls": 8, "name": "HQ CK Nhơn Trạch"}, "01PQ": {"decls": 7, "name": "HQ Hòa Bình"}, "01NV": {"decls": 7, "name": "HQ Khu công nghiệp Bắc Thăng Long"}, "28PE": {"decls": 7, "name": "HQ Nam Định"}, "01B1": {"decls": 5, "name": "HQ CK Nội Bài"}, "01PR": {"decls": 5, "name": "HQ Vĩnh Phúc"}, "02CI": {"decls": 1, "name": "HQ CK Sài Gòn khu vực 1"}, "01DD": {"decls": 1, "name": "HQ Chuyển phát nhanh"}}};
+const LH_NAMES = {
+  A11: "Nhập kinh doanh tiêu dùng", A12: "Nhập kinh doanh sản xuất", A21: "Chuyển tiêu thụ nội địa từ nguồn tạm nhập",
+  A31: "Nhập hàng xuất khẩu bị trả lại", A41: "Nhập kinh doanh theo quyền nhập khẩu", B11: "Xuất kinh doanh",
+  B12: "Xuất sau khi tạm xuất", B13: "Xuất trả hàng đã nhập khẩu", E11: "Nhập nguyên liệu của DN chế xuất",
+  E13: "Nhập tạo tài sản cố định của DN chế xuất", E15: "Nhập nguyên liệu của DN chế xuất từ nội địa",
+  E21: "Nhập nguyên liệu để gia công", E23: "Nhập nguyên liệu gia công từ hợp đồng khác chuyển sang",
+  E31: "Nhập nguyên liệu sản xuất xuất khẩu", E42: "Xuất sản phẩm của DN chế xuất", E52: "Xuất sản phẩm gia công",
+  E54: "Xuất nguyên liệu gia công sang hợp đồng khác", E62: "Xuất sản phẩm sản xuất xuất khẩu",
+  G13: "Tạm nhập miễn thuế", G23: "Tạm xuất miễn thuế", G51: "Tái xuất hàng đã tạm nhập",
+  H11: "Hàng nhập khẩu khác", H21: "Hàng xuất khẩu khác",
+};
+const lhName = (c) => LH_NAMES[c] || "Chưa có tên trong danh mục";
+const nf = new Intl.NumberFormat("vi-VN");
+const pf = (v) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(v * 100) + "%";
+const UNASSIGNED = "Chưa gán";
+const ICON = {
+  trend: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>',
+  down: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l6 6 4-4 8 8"/><path d="M14 17h7v-7"/></svg>',
+  user: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
+  alert: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
+  layers: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
+};
+
+// Mô hình dữ liệu dùng chung
+const offices = DATA.dec.map((o) => {
+  const prev = (DATA.nov[o.maHq] || {}).decls || 0;
+  const real = o.staff.filter(([n]) => n !== UNASSIGNED);
+  const unassigned = (o.staff.find(([n]) => n === UNASSIGNED) || [null, 0])[1];
+  const assigned = o.decls - unassigned;
+  const top = real[0] || null;
+  const dependent = real.length === 1 || (top && assigned >= 5 && top[1] / assigned >= 0.8);
+  return { ...o, prev, real, unassigned, top, dependent };
+});
+const total = offices.reduce((a, o) => a + o.decls, 0);
+const prevTotal = Object.values(DATA.nov).reduce((a, o) => a + o.decls, 0);
+const lhTotals = new Map();
+for (const o of offices) for (const [c, n] of o.lh) lhTotals.set(c, (lhTotals.get(c) || 0) + n);
+const lhRanked = [...lhTotals.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+const colorOf = (c) => { const i = lhRanked.findIndex(([x]) => x === c); return i >= 0 && i < 4 ? i + 1 : 5; };
+const gone = Object.entries(DATA.nov).filter(([code]) => !offices.find((o) => o.maHq === code)).map(([code, v]) => ({ code, ...v }));
+
+function deltaHtml(cur, prev) {
+  if (!prev) return cur ? '<span class="delta muted">mới</span>' : '<span class="delta muted">—</span>';
+  const d = (cur - prev) / prev;
+  if (Math.abs(d) < 0.005) return '<span class="delta muted">0%</span>';
+  return `<span class="delta ${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${pf(Math.abs(d))}</span>`;
+}
+
+function renderStrip() {
+  const top3 = offices.slice(0, 3).reduce((a, o) => a + o.decls, 0);
+  const un = offices.reduce((a, o) => a + o.unassigned, 0);
+  const unOffices = offices.filter((o) => o.unassigned > 0).length;
+  const d = (total - prevTotal) / prevTotal;
+  document.getElementById("strip").innerHTML = `
+    <div><div class="lbl">Tờ khai trong kỳ</div><div class="val">${nf.format(total)}</div><div class="sub">tại ${offices.length} chi cục</div></div>
+    <div><div class="lbl">So với cùng kỳ tháng trước</div><div class="val ${d >= 0 ? "up" : "down"}">${d >= 0 ? "▲" : "▼"} ${pf(Math.abs(d))}</div><div class="sub">${nf.format(prevTotal)} → ${nf.format(total)} tờ</div></div>
+    <div><div class="lbl">3 chi cục lớn nhất</div><div class="val">${pf(top3 / total)}</div><div class="sub">${offices.slice(0, 3).map((o) => o.name.replace("HQ ", "")).join(", ")}</div></div>
+    <div><div class="lbl">Chưa gán nhân viên</div><div class="val">${nf.format(un)}</div><div class="sub">tờ khai ở ${unOffices} chi cục</div></div>`;
+}
+
+function renderInsights() {
+  const items = [];
+  // Chỉ xét chi cục có từ 10 tờ cùng kỳ; chọn chi cục thay đổi nhiều tờ nhất (không chọn % lớn trên nền nhỏ).
+  const movers = offices.filter((o) => o.prev >= 10)
+    .map((o) => ({ o, d: (o.decls - o.prev) / o.prev, diff: o.decls - o.prev }));
+  const upTop = movers.filter((m) => m.d >= 0.2).sort((a, b) => b.diff - a.diff)[0];
+  const downTop = movers.filter((m) => m.d <= -0.2).sort((a, b) => a.diff - b.diff)[0];
+  if (upTop) items.push([ICON.trend, `<b>${upTop.o.name}</b> tăng ${pf(upTop.d)} so với cùng kỳ (${nf.format(upTop.o.prev)} → ${nf.format(upTop.o.decls)} tờ).`, `<button class="link" data-pick="${upTop.o.maHq}">Xem chi cục</button>`]);
+  if (downTop) items.push([ICON.down, `<b>${downTop.o.name}</b> giảm ${pf(-downTop.d)} so với cùng kỳ (${nf.format(downTop.o.prev)} → ${nf.format(downTop.o.decls)} tờ).`, `<button class="link" data-pick="${downTop.o.maHq}">Xem chi cục</button>`]);
+  const dep = offices.filter((o) => o.dependent && o.decls >= 5);
+  if (dep.length) items.push([ICON.user, `<b>${dep.length} chi cục</b> phụ thuộc một người (người đó khai từ 80% số tờ đã gán): ${dep.slice(0, 4).map((o) => `${o.name} (${o.top[0]})`).join(", ")}${dep.length > 4 ? ` và ${dep.length - 4} chi cục khác` : ""}. Nên có người dự phòng khi nghỉ phép.`, ""]);
+  const allUn = offices.filter((o) => o.unassigned > 0 && o.unassigned === o.decls);
+  if (allUn.length) items.push([ICON.alert, `Chưa ai được gán ở ${allUn.map((o) => `<b>${o.name}</b> (${nf.format(o.decls)} tờ)`).join(", ")} — các tờ này chưa tính KPI cho nhân viên nào.`, '<button class="link">Mở Gán MST</button>']);
+  const un = offices.filter((o) => o.unassigned > 0 && o.unassigned < o.decls).sort((a, b) => b.unassigned - a.unassigned)[0];
+  if (un) items.push([ICON.alert, `<b>${un.name}</b> có ${nf.format(un.unassigned)} tờ chưa gán nhân viên (${pf(un.unassigned / un.decls)} số tờ tại chi cục).`, '<button class="link">Mở Gán MST</button>']);
+  if (gone.length) items.push([ICON.layers, `Có ${gone.length} chi cục có tờ khai cùng kỳ tháng trước nhưng kỳ này chưa có: ${gone.map((g) => g.name).join(", ")}.`, ""]);
+  document.getElementById("insights").innerHTML = `<h3>Nhận định trong kỳ</h3><ul>${items.map(([i, t, a]) => `<li>${i}<span>${t}</span>${a}</li>`).join("")}</ul>`;
+}
+
+function legendHtml() {
+  const top = lhRanked.slice(0, 4).map(([c]) => `<span><i class="dot" style="background:var(--ds-chart-${colorOf(c)})"></i>${c} · ${lhName(c)}</span>`);
+  top.push(`<span><i class="dot" style="background:var(--ds-chart-5)"></i>Loại khác (${lhRanked.length - 4})</span>`);
+  return `<div class="legend">${top.join("")}</div>`;
+}
+function barHtml(o) {
+  return `<span class="bar">${o.lh.map(([c, n]) => `<i data-tip="${o.name}|${c}|${n}|${o.decls}" style="width:${(n / o.decls) * 100}%;background:var(--ds-chart-${colorOf(c)})"></i>`).join("")}</span>`;
+}
+function hbList(items, max, color, total, nameFn = (x) => x) {
+  return `<div class="hb">${items.map(([k, n]) => `<span class="t ${k === UNASSIGNED ? "unassigned" : ""}" title="${nameFn(k)}">${nameFn(k)}</span><span class="tr"><i style="width:${(n / max) * 100}%;background:${typeof color === "function" ? color(k) : color}"></i></span><span class="n">${nf.format(n)}</span>`).join("")}</div>`;
+}
+function threeCols(o) {
+  return `<div class="cols3">
+    <div><h4>Loại hình (${o.lh.length})</h4>${hbList(o.lh.slice(0, 8), o.lh[0][1], (c) => `var(--ds-chart-${colorOf(c)})`, o.decls, (c) => `${c} · ${lhName(c)}`)}${o.lh.length > 8 ? `<div class="muted" style="font-size:12px;margin-top:4px">và ${o.lh.length - 8} loại hình khác</div>` : ""}</div>
+    <div><h4>Nhân viên (${o.real.length}${o.unassigned ? " + chưa gán" : ""})</h4>${hbList(o.staff, o.staff[0][1], "var(--ds-chart-2)", o.decls, (n) => (n === UNASSIGNED ? "Chưa gán nhân viên" : n))}</div>
+    <div><h4>Doanh nghiệp nhiều tờ nhất (${o.companyCount})</h4>${hbList(o.companies, o.companies[0][1], "var(--ds-chart-4)", o.decls)}</div>
+  </div>`;
+}
+
+const state = { idea: "B", open: new Set([offices[0].maHq]), sel: offices[0].maHq };
+
+function ideaA() {
+  const rows = offices.map((o, i) => {
+    const open = state.open.has(o.maHq);
+    const main = `<tr class="office ${open ? "open" : ""}" tabindex="0" data-row="${o.maHq}">
+      <td class="num muted" style="width:30px">${i + 1}</td>
+      <td><span class="chev">›</span><span class="code">${o.maHq}</span> <b style="font-weight:500">${o.name}</b>${o.dependent && o.decls >= 5 ? '<span class="flag" title="Một nhân viên khai từ 80% số tờ đã gán tại chi cục">Phụ thuộc 1 người</span>' : ""}</td>
+      <td class="num"><b>${nf.format(o.decls)}</b></td>
+      <td class="num">${deltaHtml(o.decls, o.prev)}</td>
+      <td class="num hide-sm">${pf(o.decls / total)}</td>
+      <td class="hide-sm">${barHtml(o)}</td>
+      <td class="num hide-sm">${nf.format(o.imp)} / ${nf.format(o.exp)}</td>
+      <td class="who hide-sm">${o.top ? `${o.top[0]} <small>(${nf.format(o.top[1])})</small>` : "—"}${o.real.length > 1 ? ` <small>+${o.real.length - 1} người</small>` : ""}</td>
+      <td class="num hide-sm">${nf.format(o.companyCount)}</td>
+    </tr>`;
+    if (!open) return main;
+    return main + `<tr class="expand"><td colspan="9">${threeCols(o)}
+      <div class="foot"><span>${nf.format(o.lh.length)} loại hình · ${nf.format(o.real.length)} nhân viên · ${nf.format(o.companyCount)} doanh nghiệp · ${nf.format(o.kpi)} điểm KPI</span><button class="link">Xem ${nf.format(o.decls)} tờ khai tại ${o.name}</button></div></td></tr>`;
+  }).join("");
+  return `<div class="card">${legendHtml()}<div class="scroll"><table>
+    <thead><tr><th class="num">#</th><th>Chi cục</th><th class="num">Tờ khai</th><th class="num">So cùng kỳ</th><th class="num hide-sm">Tỷ trọng</th><th class="hide-sm">Cơ cấu loại hình</th><th class="num hide-sm">Nhập / Xuất</th><th class="hide-sm">Nhân viên khai nhiều nhất</th><th class="num hide-sm">Doanh nghiệp</th></tr></thead>
+    <tbody>${rows}</tbody></table></div></div>`;
+}
+
+function ideaB() {
+  const o = offices.find((x) => x.maHq === state.sel) || offices[0];
+  const list = offices.map((x) => `<button data-sel="${x.maHq}" aria-pressed="${x === o}">
+      <span class="t">${x.name}</span><span class="tabular">${nf.format(x.decls)}</span>
+      <span class="code">${x.maHq}${x.dependent && x.decls >= 5 ? ' · <span style="color:var(--ds-warning-text)">phụ thuộc 1 người</span>' : ""}</span>${deltaHtml(x.decls, x.prev)}
+      <span class="track"><i style="width:${(x.decls / offices[0].decls) * 100}%"></i></span></button>`).join("");
+  const days = new Map(o.days);
+  const all = []; for (let d = 1; d <= 19; d += 1) all.push(days.get(`2026-12-${String(d).padStart(2, "0")}`) || 0);
+  const maxDay = Math.max(1, ...all);
+  return `<div class="card split">
+    <div class="olist" role="group" aria-label="Chi cục">${list}</div>
+    <div class="detail">
+      <div><h3>${o.name} <span class="code">${o.maHq}</span>${o.dependent && o.decls >= 5 ? '<span class="flag">Phụ thuộc 1 người</span>' : ""}</h3></div>
+      <div class="kv">
+        <div><div class="lbl">Tờ khai</div><div class="val">${nf.format(o.decls)}</div><div class="sub">${deltaHtml(o.decls, o.prev)} <span class="muted">cùng kỳ ${nf.format(o.prev)}</span></div></div>
+        <div><div class="lbl">Nhập / Xuất</div><div class="val">${nf.format(o.imp)} / ${nf.format(o.exp)}</div></div>
+        <div><div class="lbl">Điểm KPI</div><div class="val">${nf.format(o.kpi)}</div></div>
+        <div><div class="lbl">Nhân viên</div><div class="val">${nf.format(o.real.length)}</div><div class="sub">${o.unassigned ? `${nf.format(o.unassigned)} tờ chưa gán` : "đã gán hết"}</div></div>
+        <div><div class="lbl">Doanh nghiệp</div><div class="val">${nf.format(o.companyCount)}</div></div>
+      </div>
+      <div><div class="lbl" style="margin-bottom:4px">Tờ khai theo ngày</div><div class="days">${all.map((n, i) => `<i title="${i + 1}/12: ${n} tờ" style="height:${(n / maxDay) * 100}%"></i>`).join("")}</div><div class="days-x"><span>01/12</span><span>10/12</span><span>19/12</span></div></div>
+      ${threeCols(o)}
+      <div><button class="link">Xem ${nf.format(o.decls)} tờ khai tại ${o.name}</button></div>
+    </div></div>`;
+}
+
+function ideaC() {
+  const staffTotals = new Map();
+  for (const o of offices) for (const [n, c] of o.staff) staffTotals.set(n, (staffTotals.get(n) || 0) + c);
+  const staffCols = [...staffTotals.entries()].filter(([n]) => n !== UNASSIGNED).sort((a, b) => b[1] - a[1]).map(([n]) => n);
+  staffCols.push(UNASSIGNED);
+  let max = 0;
+  for (const o of offices) for (const [n, c] of o.staff) if (n !== UNASSIGNED) max = Math.max(max, c);
+  const rows = offices.map((o) => {
+    const by = Object.fromEntries(o.staff);
+    const cells = staffCols.map((n) => {
+      const v = by[n] || 0;
+      if (!v) return '<td class="cell zero">·</td>';
+      if (n === UNASSIGNED) return `<td class="cell" style="background:var(--ds-warning-soft);color:var(--ds-warning-text)" data-tip2="${o.name}|${n}|${v}|${o.decls}">${nf.format(v)}</td>`;
+      const a = Math.round(12 + (v / max) * 70);
+      return `<td class="cell" data-tip2="${o.name}|${n}|${v}|${o.decls}" style="background:color-mix(in srgb, var(--ds-chart-1) ${a}%, transparent);${v / max > 0.55 ? "color:#fff;font-weight:600" : ""}">${nf.format(v)}</td>`;
+    }).join("");
+    return `<tr><td><span class="code">${o.maHq}</span> ${o.name}${o.dependent && o.decls >= 5 ? '<span class="flag">Phụ thuộc 1 người</span>' : ""}</td>${cells}<td class="num"><b>${nf.format(o.decls)}</b></td></tr>`;
+  }).join("");
+  const short = (n) => (n === UNASSIGNED ? "Chưa gán" : n.split(" ").slice(-2).join(" "));
+  return `<div class="card"><p class="muted" style="margin:0;padding:8px 12px;font-size:12px;border-bottom:1px solid var(--ds-border-subtle)">Ô càng đậm, nhân viên càng khai nhiều tờ tại chi cục đó. Cột vàng là tờ khai chưa gán nhân viên. Bấm vào ô để mở danh sách tờ khai.</p>
+    <div class="scroll"><table class="matrix"><thead><tr><th>Chi cục</th>${staffCols.map((n) => `<th class="staff" title="${n}">${short(n)}</th>`).join("")}<th class="num">Tổng</th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr><td>Tổng</td>${staffCols.map((n) => `<td class="tabular">${nf.format(staffTotals.get(n) || 0)}</td>`).join("")}<td class="num">${nf.format(total)}</td></tr></tfoot></table></div></div>`;
+}
+
+const NOTES = {
+  A: "<b>Ý tưởng A — Bảng xếp hạng nâng cấp.</b> Giữ bảng quen thuộc, thêm: so với cùng kỳ tháng trước, nhập/xuất, số nhân viên, số doanh nghiệp, chú thích màu loại hình, cờ “Phụ thuộc 1 người”. Bấm dòng mở 3 cột: loại hình có tên, nhân viên, doanh nghiệp.",
+  B: "<b>Ý tưởng B — Chọn chi cục, xem chi tiết.</b> Cùng kiểu tab Hải quan trong chi tiết nhân viên Lan vừa duyệt. Thêm biểu đồ tờ khai theo ngày của chi cục. Đọc kỹ từng chi cục, nhưng khó so các chi cục với nhau. <b>Lan đã chọn hướng này (20/12/2026).</b>",
+  C: "<b>Ý tưởng C — Ai làm chi cục nào.</b> Bảng chéo chi cục × nhân viên: nhìn một lần thấy cách phân công, chi cục chỉ một người làm, chi cục còn nhiều tờ chưa gán. Hợp để sắp xếp người dự phòng; có thể làm thành chế độ xem phụ của A.",
+};
+
+function render() {
+  document.getElementById("note").innerHTML = NOTES[state.idea];
+  document.getElementById("body").innerHTML = state.idea === "A" ? ideaA() : state.idea === "B" ? ideaB() : ideaC();
+}
+function setSeg(id, attr, val) { document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === val))); }
+document.getElementById("ideaSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.idea = b.dataset.idea; setSeg("ideaSeg", "idea", state.idea); render(); });
+document.getElementById("themeSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; document.documentElement.classList.toggle("dark", b.dataset.theme === "dark"); setSeg("themeSeg", "theme", b.dataset.theme); });
+document.addEventListener("click", (e) => {
+  const pick = e.target.closest("[data-pick]");
+  if (pick) { const code = pick.dataset.pick; state.open.add(code); state.sel = code; render(); document.querySelector(`[data-row="${code}"], [data-sel="${code}"]`)?.scrollIntoView({ block: "center" }); return; }
+  const row = e.target.closest("tr.office");
+  if (row) { const k = row.dataset.row; state.open.has(k) ? state.open.delete(k) : state.open.add(k); render(); return; }
+  const sel = e.target.closest("[data-sel]");
+  if (sel) { state.sel = sel.dataset.sel; render(); }
+});
+document.addEventListener("keydown", (e) => { const row = e.target.closest && e.target.closest("tr.office"); if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); row.click(); } });
+const tip = document.getElementById("tip");
+document.addEventListener("mousemove", (e) => {
+  const t = e.target.closest("[data-tip], [data-tip2]");
+  if (!t) { tip.classList.remove("show"); return; }
+  if (t.dataset.tip) {
+    const [office, code, n, tot] = t.dataset.tip.split("|");
+    tip.innerHTML = `<b>${office}</b>${code} · ${lhName(code)}<br>${nf.format(+n)} tờ · ${pf(+n / +tot)} số tờ tại chi cục`;
+  } else {
+    const [office, who, n, tot] = t.dataset.tip2.split("|");
+    tip.innerHTML = `<b>${office}</b>${who === UNASSIGNED ? "Chưa gán nhân viên" : who}: ${nf.format(+n)} tờ · ${pf(+n / +tot)} số tờ tại chi cục`;
+  }
+  tip.style.left = Math.min(e.clientX + 14, window.innerWidth - 310) + "px";
+  tip.style.top = e.clientY + 14 + "px";
+  tip.classList.add("show");
+});
+renderStrip();
+renderInsights();
+render();
+</script>
+</body>
+</html>
