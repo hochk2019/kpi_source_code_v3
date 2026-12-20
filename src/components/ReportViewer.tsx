@@ -1053,6 +1053,7 @@ export default function ReportViewer({
             staff={report.staff.list}
             staffByKey={report.staff.byKey}
             teams={report.teams.list}
+            offices={report.offices}
             query={staffQuery}
             team={staffTeam}
             show={staffShow}

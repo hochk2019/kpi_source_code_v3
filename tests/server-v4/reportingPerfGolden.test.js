@@ -173,16 +173,18 @@ async function view(query) {
 // ('error' trong fixture) không còn xuất hiện trên nhân viên/kỳ không có phiếu loại đó.
 // Đã xác minh bằng diff cấu trúc trước/sau: 88 vỏ zero bị gỡ, mọi số liệu khác nguyên vẹn
 // (.tmp/verify-adjust-diff.tmp.mjs, VERDICT PASS). Hash mới chụp lại trên output đã sạch vỏ.
+// Cập nhật 2026-12-20 (spec staff-hq-tab R1): dòng chi tiết thêm khoá `ma_hq`. Đã xác minh: băm
+// lại sau khi bỏ khoá `ma_hq` thì cả 9 hash khớp đúng giá trị cũ — không giá trị nào khác đổi.
 const GOLDEN = {
-  reportMonth: 'bbd0e257810394f2df04043f47df1a19660dc893565a2f91fa743747b05f7da7',
-  reportQuarter: 'd367033c4288ac06bf32a22cb1008b71677f8221cde78e10b71206cb4b7f8446',
-  reportShifted: '5598636cc79ad0daff4cf469192d7a46083a11be72c23f920f3adf6956bc0b6c',
-  reportFromOnly: 'aa09c9524ab0d09c9dd634bcf2a7ef24178a264d30eb565e9def8e8cb035a5fc',
-  reportAll: '346f28712f5b3504c7584fb44edfb0caa5064cfe3a401b2a0c187dc31004405f',
-  viewMonthRows: '4fd423039cb2298851f435b751097ca8c2fc079ec01548607d2eca510f51170a',
-  viewMonthNoRows: '7d783613a5f9ff7e51d23761b4a15d70e0d4a094b0f8627d084b1ce0bcb9a8e5',
-  view12Months: 'fd36bd70f55aca8025a544fe57fc454694f382da486437e0f08af97fb19eadf7',
-  detailStaff: 'a5161889411cd29a519e93ecdb2e437008eb94e130be253f93d2491de6332b1b',
+  reportMonth: 'b4181c43759b8034cb63f45bd29b0fe0183d9732a93f8f8d25048e20ba39d6ce',
+  reportQuarter: '11044f2c806cff4d2d54cf3637e29a5bee9e68fe26f234bcb98b1441473d5524',
+  reportShifted: '28866ec8680162cb5eafe2127e0c15abb837baa512de1fa59a578ae40a9fa762',
+  reportFromOnly: '25c722211de9049892021f7516cf1a6c19a9f42c699c614e94bc5e55b791cf54',
+  reportAll: 'ef686113a75eecb9b258660dc15fae08e7250d65b93f897415e59e65d781c43b',
+  viewMonthRows: '205ec4bd12062597450e3c7fc15d1b9a3df9cbf2a97a092a007a37c2373e8e26',
+  viewMonthNoRows: '9ed76b9f3592a53ff352ac4332a7e81eed2c322e9184b4d0b5e687d18e038b1c',
+  view12Months: '5a640f52de9a144af85f9ad715b4d3471b86c866996b8bfacf123c5cd70aae3d',
+  detailStaff: 'ef4c51eb3086ad8c8ae894e1a4e028286e089702eb46a664d7555fb5060a429e',
 };
 
 describe('golden master báo cáo (perf-read-speedup B2, R6)', () => {

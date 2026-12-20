@@ -406,6 +406,7 @@ export function ReportStaffView({
   staff = [],
   staffByKey = null,
   teams = [],
+  offices = null,
   query = "",
   team = "all",
   show = "all",
@@ -737,6 +738,7 @@ export function ReportStaffView({
               staff={dialogStaff}
               detailRows={dialogDetailRows}
               onRetryRows={() => detailRowsApi.retry("staff", panelStaff?.key || panelStaff?.name || "")}
+              offices={offices}
               rank={panelRow?.rank ?? null}
               move={panelRow?.move ?? null}
               rankedTotal={rankedTotal}

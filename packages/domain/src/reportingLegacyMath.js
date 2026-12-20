@@ -1194,6 +1194,7 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
       cong_ty: sanitized.cong_ty,
 
       loai_hinh: sanitized.loai_hinh,
+      ma_hq: officeCode,
 
       num_items: sanitized.num_items,
 

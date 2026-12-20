@@ -30,6 +30,7 @@ export interface DeclarationRow {
   licenseExcludedCodes: string[];
   licenseSourceCodes: string[];
   licenseManualCount: number | null;
+  ma_hq: string;
   [key: string]: unknown;
 }
 

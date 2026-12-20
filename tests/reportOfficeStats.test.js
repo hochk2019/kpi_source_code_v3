@@ -97,6 +97,16 @@ describe("buildReportData per-office aggregation (spec hq-office-stats design 3 
     const byCode = new Map((report.offices || []).map((office) => [office.maHq, office]));
     expect(byCode.get("18A3")?.decls).toBe(3);
   });
+
+  // spec staff-hq-tab R1: dòng chi tiết mang mã chi cục để tab Hải quan của dialog nhân viên gom được.
+  it("mỗi dòng chi tiết mang ma_hq đã chuẩn hoá (chữ hoa, rỗng khi không có mã)", () => {
+    const rows = [...fixtureRows(), declRow("110", " 18id ", "E42", "Hòa")];
+    const report = buildReportData(rows, { from: "2026-11-01", to: "2026-11-30" });
+    const bySoTk = new Map((report.rows || []).map((row) => [String(row.so_tk), row]));
+    expect(bySoTk.get("101")?.ma_hq).toBe("18A3");
+    expect(bySoTk.get("107")?.ma_hq).toBe("");
+    expect(bySoTk.get("110")?.ma_hq).toBe("18ID");
+  });
 });
 
 describe("buildReportingReadModels display-name qua catalog (spec hq-office-stats design 3)", () => {

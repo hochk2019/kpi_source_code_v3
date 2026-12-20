@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 import { formatDisplayDate } from "../../../packages/domain/src/format.js";
 import { CompanySummaryTable } from "@/components/reporting/CompanySummaryTable.jsx";
@@ -9,6 +9,8 @@ import {
   formatDecimal as fallbackFormatDecimal,
   formatInt as fallbackFormatInt,
 } from "@/components/reporting/reportingDetailUtils.js";
+import { StaffHqTab } from "@/components/reporting/hq/StaffHqTab.jsx";
+import { buildStaffHqModel } from "@/components/reporting/hq/staffHqModel.js";
 import { DailyComboChart } from "@/components/reporting/shared/DailyComboChart.jsx";
 import { StatStrip } from "@/components/reporting/shared/StatStrip.jsx";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
@@ -336,16 +338,18 @@ const TAB_KEYS = [
   { key: "companies", label: "Doanh nghiệp" },
   { key: "declarations", label: "Tờ khai" },
   { key: "adjustments", label: "Phiếu điểm" },
+  { key: "hq", label: "Hải quan" },
 ];
 
 // Nội dung dialog chi tiết nhân viên (spec report-page-upgrade design mục 9): header với hạng
 // và động tác, điều hướng Người trước/sau, strip 7 ô của mục 8 cho người, biểu đồ theo ngày
-// cạnh khối so với trung bình tổ, rồi ba tab trong (doanh nghiệp, tờ khai, phiếu điểm).
+// cạnh khối so với trung bình tổ, rồi bốn tab trong (doanh nghiệp, tờ khai, phiếu điểm, hải quan).
 // Component này là PHẦN THÂN; vỏ AppDialog và focus-restore nằm ở ReportStaffView.
 export function StaffDetailDialog({
   staff,
   detailRows = null,
   onRetryRows = null,
+  offices = null,
   rank = null,
   move = null,
   rankedTotal = 0,
@@ -372,6 +376,7 @@ export function StaffDetailDialog({
   useEffect(() => {
     setTab("companies");
   }, [staff?.key]);
+  const hqModel = useMemo(() => buildStaffHqModel({ rows: staff?.rows, offices }), [staff?.rows, offices]);
 
   if (!staff) return null;
 
@@ -381,7 +386,12 @@ export function StaffDetailDialog({
   const declarationRows = rows.filter((row) => row && row.isAdjustment !== true);
   const adjustmentRows = rows.filter((row) => row && row.isAdjustment === true);
   const companies = Array.isArray(staff.companies) ? staff.companies : [];
-  const counts = { companies: companies.length, declarations: declarationRows.length, adjustments: adjustmentRows.length };
+  const counts = {
+    companies: companies.length,
+    declarations: declarationRows.length,
+    adjustments: adjustmentRows.length,
+    hq: hqModel.offices.length,
+  };
 
   // cng-zba1: rows tải lười có thể đang tải hoặc lỗi — báo rõ trạng thái thay vì bảng
   // trống (lỗi mạng một lần trước đây làm dialog trống tới khi đổi kỳ). Đối xứng TeamDetail.
@@ -551,6 +561,18 @@ export function StaffDetailDialog({
                 Chưa có phiếu điểm nào trong giai đoạn được chọn.
               </p>
             ))
+          ) : null}
+          {tab === "hq" ? (
+            rowsGate ?? (
+              <StaffHqTab
+                staff={staff}
+                model={hqModel}
+                from={from}
+                to={to}
+                formatInt={formatInt}
+                formatDecimal={formatDecimal}
+              />
+            )
           ) : null}
         </div>
       </div>
