@@ -1,5 +1,11 @@
 ## Handoff
 
+Done: cng-h0te (2026-12-20) — view "Theo doanh nghiệp" của Báo cáo KPI đồng bộ với các tab khác. Gốc lỗi: dùng token --ds-surface/--ds-text KHÔNG tồn tại nên bảng trong suốt, lộ nền trang. Sửa: thẻ trắng, tiêu đề cột nền nhạt không rớt dòng, dải số liền (StatStrip) thay 4 ô rời, "Xuất Excel" thành nút chính, hai liên kết cuối dòng tách rõ (bỏ dấu "·"); số liệu/hành vi giữ nguyên. Sửa cùng gốc ở chỗ khác: --ds-primary → --ds-accent (4 khối tab Điểm cộng trừ), --ds-text-disabled → --ds-text-muted-soft (3 nút), --ds-text-link/--ds-accent-text → --ds-accent (biểu đồ khối lượng theo ngày), ReportHqView + App.css. Test mới tests/dsTokensDefined.test.js chặn mọi var(--ds-x) chưa khai báo (trừ có dự phòng hoặc tên ghép động).
+Verify: test chặn token đỏ trước (34 chỗ) → xanh; 12 file test liên quan 179/179; lint file chạm 0 lỗi; typecheck:frontend exit 0; ảnh thật 4180 trước/sau sáng-tối 1440 + 390 (không tràn ngang, 0 lỗi console/request). test:safe:all PASS 729/729 file 8145 test 0 fail (log .tmp/test-runs/20261220-220750-all).
+Risk: thấp — chỉ đổi lớp CSS và khung; không đổi dữ liệu. Bài học: span sr-only trong ô tiêu đề của bảng cuộn ngang thoát khung cuộn làm trang tràn 668px ở 390 — đã bỏ.
+Decision: Lan đồng ý đồng bộ theo kiểu tab Theo nhân viên, không cần mockup (20/12).
+Next: Lan xem và duyệt 20/12, đã commit cục bộ 3749009, KHÔNG PUSH. Bead cng-h0te ĐÃ ĐÓNG. File public/brand/golden-logistics-logo-on-navy.png vẫn ngoài commit: giao diện dùng golden-logistics-logo.png (AppShellFrame.tsx:130, 247), file on-navy không được tham chiếu.
+
 Done: cng-7ws1 staff-hq-tab (2026-12-20) — tab "Hải quan" trong dialog chi tiết nhân viên của Báo cáo KPI, sau tab Phiếu điểm. Lan duyệt mockup rồi chọn ý tưởng C: danh sách chi cục bên trái, chi tiết chi cục đang chọn bên phải (tờ khai nhập/xuất, điểm KPI, số loại hình, phần của công ty, thanh loại hình có tên VNACCS, liên kết "Xem N tờ khai tại …" mở trang Tờ khai lọc sẵn kỳ + nhân viên + chi cục); dải 4 số + ghi chú đầu mối / chuyên một loại hình. Máy chủ chỉ thêm `ma_hq` vào dòng chi tiết; mọi phép đếm ở trình duyệt. Lead session tự làm, TDD. Sửa kèm lỗi typecheck có sẵn appShellNavigation.ts:208 (chú thích kiểu AppRailSection[]).
 Verify: test chạm tới xanh (staffHqModel 9/9, staffHqTab 8/8, dialog/view/viewer + reportOfficeStats 136/136, 20 file dòng chi tiết 277/277); golden 9 hash cập nhật sau khi chứng minh bỏ khoá ma_hq thì khớp giá trị cũ 9/9; typecheck 2 phía exit 0; lint file chạm 0 lỗi; build:server-v4 + restart API 5001; ảnh thật 4180 Mai/Thắng/Lan sáng-tối 1440/390: 0 lỗi console, 0 request lỗi, không tràn ngang. test:safe:all PASS 728/728 file 8143 test 0 fail; pnpm lint 0 lỗi.
 Risk: thấp — thêm một trường vào dòng chi tiết (payload /detail tăng vài byte mỗi dòng), không đổi số liệu nào. Tên loại hình là danh mục tĩnh 23 mã; mã mới hiện "Chưa có tên trong danh mục" tới khi bổ sung.
@@ -1432,7 +1438,7 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 
 ## Active Slice
 
--- Status: khong co slice dang lam. cng-7ws1 staff-hq-tab XONG + Lan duyet + commit cuc bo 2026-12-20, bead DONG. KHONG PUSH. Tiep: view Theo doanh nghiep. Truoc do: cng-f90v To doi (commit cuc bo 4df9ef5). cng-5vp7 van mo cho Lan thu toc do.
+-- Status: khong co slice dang lam. cng-h0te XONG + Lan duyet + commit cuc bo 3749009 (2026-12-20), bead DONG. KHONG PUSH. Truoc do: cng-7ws1 staff-hq-tab XONG + Lan duyet + commit cuc bo 2026-12-20, bead DONG. KHONG PUSH. Tiep: view Theo doanh nghiep. Truoc do: cng-f90v To doi (commit cuc bo 4df9ef5). cng-5vp7 van mo cho Lan thu toc do.
 -- Last updated: 2026-12-20
 -- Handoff: muc Handoff moi nhat o dau file. Stack test: API 5001, UI 4180, DB postgres host port 25433.
 
