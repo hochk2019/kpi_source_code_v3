@@ -1,10 +1,16 @@
 ## Handoff
 
-Done: trang Tổ đội — cột Tài khoản rộng 144px; nét dọc mờ giữa các cột giống nét MST | Tháng 12 (2026-12-20).
-Verify: test đỏ rồi xanh; vitest teamRosterTable + teamRosterPage PASS 34; pnpm test:safe:all PASS 726 file, 8125 test, 0 fail, 2 skip (log .tmp/test-runs/20261220-202505-all); pnpm lint 0 lỗi; typecheck:frontend vẫn lỗi sẵn appShellNavigation.ts:208. Live 4180: Tài khoản 144px; nét 1px sau cột Nhân viên; 1440 sáng/tối; 1024/768/390 bảng cuộn trong khung; khách không thấy cột Tài khoản.
-Risk: màn hẹp vẫn phải kéo ngang trong khung bảng. Tháng 12 chưa hết nên hầu hết mũi tên giảm.
-Decision: nét phân cách dùng cùng token mờ với nét tháng; cột Nhân viên không kẻ nét trái.
-Next: Lan thử trên http://127.0.0.1:4180/?tab=teams. Commit cục bộ theo yêu cầu Lan. KHÔNG PUSH.
+Done: cng-7ws1 staff-hq-tab (2026-12-20) — tab "Hải quan" trong dialog chi tiết nhân viên của Báo cáo KPI, sau tab Phiếu điểm. Lan duyệt mockup rồi chọn ý tưởng C: danh sách chi cục bên trái, chi tiết chi cục đang chọn bên phải (tờ khai nhập/xuất, điểm KPI, số loại hình, phần của công ty, thanh loại hình có tên VNACCS, liên kết "Xem N tờ khai tại …" mở trang Tờ khai lọc sẵn kỳ + nhân viên + chi cục); dải 4 số + ghi chú đầu mối / chuyên một loại hình. Máy chủ chỉ thêm `ma_hq` vào dòng chi tiết; mọi phép đếm ở trình duyệt. Lead session tự làm, TDD. Sửa kèm lỗi typecheck có sẵn appShellNavigation.ts:208 (chú thích kiểu AppRailSection[]).
+Verify: test chạm tới xanh (staffHqModel 9/9, staffHqTab 8/8, dialog/view/viewer + reportOfficeStats 136/136, 20 file dòng chi tiết 277/277); golden 9 hash cập nhật sau khi chứng minh bỏ khoá ma_hq thì khớp giá trị cũ 9/9; typecheck 2 phía exit 0; lint file chạm 0 lỗi; build:server-v4 + restart API 5001; ảnh thật 4180 Mai/Thắng/Lan sáng-tối 1440/390: 0 lỗi console, 0 request lỗi, không tràn ngang. test:safe:all PASS 728/728 file 8143 test 0 fail; pnpm lint 0 lỗi.
+Risk: thấp — thêm một trường vào dòng chi tiết (payload /detail tăng vài byte mỗi dòng), không đổi số liệu nào. Tên loại hình là danh mục tĩnh 23 mã; mã mới hiện "Chưa có tên trong danh mục" tới khi bổ sung.
+Decision: Lan chọn C; màu theo loại hình (4 loại nhiều nhất), hiện tên loại hình, giữ ô Điểm KPI theo chi cục, chỉ một tab — theo đề xuất mặc định Lan duyệt "thấy ổn".
+Next: Lan thử và duyệt 20/12, đã commit cục bộ (20bb08f sửa kiểu, 4b38519 tính năng, kèm commit sổ sách). KHÔNG PUSH. Bead cng-7ws1 ĐÃ ĐÓNG. Việc tiếp: làm lại giao diện view Theo doanh nghiệp cho đồng bộ.
+
+Done: commit cục bộ 4df9ef5 (2026-12-20, Lan bảo commit, không push). Gồm mũi tên tờ khai trên Báo cáo, Tổ đội chỉ hiện tháng này, cột Tài khoản 144px, nét dọc mờ giữa các cột. Logo navy chưa dùng nên không đưa vào commit.
+Verify: pnpm test:safe:all PASS 726 file, 8125 test, 0 fail, 2 skip (log .tmp/test-runs/20261220-202505-all); pnpm lint 0 lỗi; typecheck:frontend vẫn lỗi sẵn appShellNavigation.ts:208. Live 4180: Tài khoản 144px; nét 1px sau cột Nhân viên; 1440 sáng/tối; 1024/768/390 bảng cuộn trong khung; khách không thấy cột Tài khoản.
+Risk: typecheck frontend vẫn đỏ ở dòng cũ. Màn hẹp vẫn phải kéo ngang trong khung bảng. Tháng 12 chưa hết nên hầu hết mũi tên giảm.
+Decision: nét phân cách dùng cùng token mờ với nét tháng; cột Nhân viên không kẻ nét trái. Commit bằng Node 22 vì hook pre-commit cần better-sqlite3 đã biên dịch cho Node 22.
+Next: Lan thử trên http://127.0.0.1:4180/?tab=teams. KHÔNG PUSH.
 
 Done: trang Tổ đội — dải số nổi hơn, bỏ ô tháng 11, mũi tên compact trên tháng này; tooltip đủ tháng này / tháng trước / mức đổi; cột tên 288px, ghi chú nhận phần rộng còn lại (2026-12-20).
 Verify: test đỏ rồi xanh; vitest teamNumbersStrip + teamRosterTable + teamRosterPage + countDelta PASS 40 sau chỉnh cột; pnpm lint 0 lỗi; typecheck:frontend vẫn lỗi sẵn appShellNavigation.ts:208. Live 4180: dải 1.174 giảm 761 tờ; Mai tooltip 3 dòng; 1440 sáng/tối, 1024 dải một hàng, 768/390, khách xem được.
@@ -1426,8 +1432,7 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 
 ## Active Slice
 
--- Bead: cng-f90v To doi bang chi hien thang nay kem mui ten so voi thang truoc
--- Status: XONG phan xay 2026-12-20, cho Lan thu tren 4180. Commit cuc bo theo yeu cau Lan. KHONG PUSH. cng-5vp7 van mo cho Lan thu toc do.
+-- Status: khong co slice dang lam. cng-7ws1 staff-hq-tab XONG + Lan duyet + commit cuc bo 2026-12-20, bead DONG. KHONG PUSH. Tiep: view Theo doanh nghiep. Truoc do: cng-f90v To doi (commit cuc bo 4df9ef5). cng-5vp7 van mo cho Lan thu toc do.
 -- Last updated: 2026-12-20
 -- Handoff: muc Handoff moi nhat o dau file. Stack test: API 5001, UI 4180, DB postgres host port 25433.
 

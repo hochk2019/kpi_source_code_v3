@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Tab Hải quan trong chi tiết nhân viên</title>
+<style>
+:root {
+  --ds-font-sans: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --ds-surface-base: #eef2f6; --ds-surface-muted: #e8eef4; --ds-surface-card: #ffffff;
+  --ds-border-subtle: #dbe3ec; --ds-border-strong: #bccad8;
+  --ds-text-primary: #0f2233; --ds-text-secondary: #3c4d5e; --ds-text-muted: #5f6d81;
+  --ds-accent: #0b6591;
+  --ds-chart-1: #0b6591; --ds-chart-2: #2f9e8f; --ds-chart-3: #c27a00; --ds-chart-4: #7a5ea8; --ds-chart-5: #64748b;
+  --ds-radius-sm: 8px; --ds-radius-md: 12px;
+  --ds-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  color-scheme: light;
+}
+html.dark {
+  --ds-surface-base: #0e1822; --ds-surface-muted: #24394e; --ds-surface-card: #142230;
+  --ds-border-subtle: #24384b; --ds-border-strong: #34506a;
+  --ds-text-primary: #e6edf3; --ds-text-secondary: #b3c1cf; --ds-text-muted: #8496a8;
+  --ds-accent: #4aa8d8;
+  --ds-chart-1: #4aa8d8; --ds-chart-2: #5fc4b4; --ds-chart-3: #e9b35a; --ds-chart-4: #a892d6; --ds-chart-5: #8496a8;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--ds-font-sans); font-size: 14px; color: var(--ds-text-primary); background: var(--ds-surface-base); }
+button, select { font: inherit; color: inherit; }
+.tabular { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ds-text-muted); }
+.code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; color: var(--ds-text-secondary); }
+
+/* Thanh điều khiển của mockup (không thuộc sản phẩm) */
+.mock-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center;
+  padding: 10px 20px; background: var(--ds-surface-card); border-bottom: 1px solid var(--ds-border-subtle); }
+.mock-bar strong { font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-sm); overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 6px 12px; cursor: pointer; transition: background-color 120ms ease; }
+.seg button + button { border-left: 1px solid var(--ds-border-subtle); }
+.seg button[aria-pressed="true"] { background: var(--ds-accent); color: #fff; }
+html.dark .seg button[aria-pressed="true"] { color: #0e1822; }
+.mock-bar select { padding: 5px 8px; border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-sm); background: var(--ds-surface-card); }
+.mock-note { max-width: 1060px; margin: 14px auto 0; padding: 0 20px; color: var(--ds-text-secondary); line-height: 1.5; }
+.mock-note b { color: var(--ds-text-primary); }
+
+/* Khung dialog giả lập */
+.dialog { max-width: 1060px; margin: 14px auto 40px; background: var(--ds-surface-card); border: 1px solid var(--ds-border-subtle);
+  border-radius: var(--ds-radius-md); box-shadow: 0 12px 40px rgba(15, 34, 51, .14); }
+.dlg-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 22px 10px; }
+.dlg-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.dlg-head .sub { margin-top: 2px; font-size: 13px; color: var(--ds-text-muted); }
+.dlg-actions { display: flex; gap: 6px; }
+.btn { border: 1px solid var(--ds-border-strong); background: var(--ds-surface-card); border-radius: var(--ds-radius-sm); padding: 5px 10px; font-size: 13px; cursor: pointer; }
+.btn:active { transform: scale(0.97); }
+.strip { display: grid; grid-template-columns: repeat(4, 1fr); margin: 6px 22px 0; border: 1px solid var(--ds-border-subtle); border-radius: var(--ds-radius-sm); }
+.strip > div { padding: 8px 12px; }
+.strip > div + div { border-left: 1px solid var(--ds-border-subtle); }
+.strip .lbl { font-size: 12px; color: var(--ds-text-muted); }
+.strip .val { font-size: 20px; font-weight: 600; }
+.strip .val.small { font-size: 15px; padding-top: 3px; }
+.strip .hint { font-size: 12px; color: var(--ds-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-gap { margin: 12px 22px 0; height: 64px; border-radius: var(--ds-radius-sm); background: repeating-linear-gradient(135deg, var(--ds-surface-muted) 0 8px, transparent 8px 16px);
+  display: grid; place-items: center; color: var(--ds-text-muted); font-size: 12px; }
+
+.tabs { display: flex; gap: 2px; margin: 14px 22px 0; border-bottom: 1px solid var(--ds-border-subtle); }
+.tabs button { border: 0; background: transparent; padding: 9px 12px; cursor: pointer; color: var(--ds-text-secondary); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs button[aria-selected="true"] { color: var(--ds-text-primary); font-weight: 600; border-bottom-color: var(--ds-accent); }
+.tabs .new { font-size: 11px; color: var(--ds-accent); margin-left: 4px; }
+.tab-body { padding: 14px 22px 22px; }
+
+/* Nhận định */
+.insight { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--ds-border-subtle); border-radius: var(--ds-radius-sm); }
+.insight > div { padding: 8px 12px; min-width: 0; }
+.insight > div + div { border-left: 1px solid var(--ds-border-subtle); }
+.notes { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; color: var(--ds-text-secondary); font-size: 13px; }
+.notes li { display: flex; gap: 8px; align-items: baseline; }
+.notes li::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ds-border-strong); transform: translateY(-1px); }
+.notes b { color: var(--ds-text-primary); font-weight: 600; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 14px 0 8px; font-size: 12px; color: var(--ds-text-secondary); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+
+/* Ý tưởng A — danh sách vân tay */
+table { width: 100%; border-collapse: collapse; }
+th { font-weight: 500; font-size: 12px; color: var(--ds-text-muted); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--ds-border-subtle); white-space: nowrap; }
+td { padding: 7px 8px; border-bottom: 1px solid var(--ds-border-subtle); font-size: 13px; vertical-align: middle; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.office { cursor: pointer; transition: background-color 120ms ease; }
+@media (hover: hover) and (pointer: fine) { tr.office:hover { background: var(--ds-surface-muted); } }
+tr.office:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: -2px; }
+.name { display: flex; flex-direction: column; min-width: 0; }
+.name .t { font-weight: 500; white-space: nowrap; }
+.bar { display: flex; height: 12px; border-radius: 3px; overflow: hidden; background: var(--ds-surface-muted); }
+.bar i { display: block; height: 100%; }
+.bar i + i { box-shadow: inset 1px 0 0 var(--ds-surface-card); }
+.chev { display: inline-block; transition: transform 160ms var(--ds-ease-out); color: var(--ds-text-muted); }
+tr.open .chev { transform: rotate(90deg); }
+tr.expand td { background: var(--ds-surface-base); padding: 10px 14px 12px 44px; }
+.lh-list { display: grid; grid-template-columns: auto auto 1fr auto auto 120px; gap: 5px 12px; align-items: center; font-size: 13px; }
+.lh-list .mini { height: 6px; border-radius: 3px; background: var(--ds-surface-muted); overflow: hidden; }
+.lh-list .mini i { display: block; height: 100%; }
+.link { color: var(--ds-accent); text-decoration: none; font-size: 13px; cursor: pointer; background: none; border: 0; padding: 0; }
+.link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.expand-foot { display: flex; justify-content: space-between; margin-top: 10px; font-size: 12px; color: var(--ds-text-muted); }
+.share-co { display: inline-flex; flex-direction: column; align-items: flex-end; }
+.share-co small { font-size: 11px; color: var(--ds-text-muted); }
+.lead-tag { font-size: 11px; color: var(--ds-text-secondary); border: 1px solid var(--ds-border-strong); border-radius: 4px; padding: 0 4px; margin-left: 6px; font-weight: 500; }
+
+/* Ý tưởng B — ma trận */
+.matrix-wrap { overflow-x: auto; border: 1px solid var(--ds-border-subtle); border-radius: var(--ds-radius-sm); }
+.matrix th, .matrix td { text-align: center; padding: 6px 6px; }
+.matrix th:first-child, .matrix td:first-child { text-align: left; position: sticky; left: 0; background: var(--ds-surface-card); }
+.matrix td.cell { min-width: 52px; cursor: pointer; font-variant-numeric: tabular-nums; transition: outline-color 120ms ease; outline: 2px solid transparent; outline-offset: -2px; }
+.matrix td.cell:hover { outline-color: var(--ds-text-primary); }
+.matrix td.zero { color: var(--ds-text-muted); cursor: default; }
+.matrix tfoot td { font-weight: 600; border-bottom: 0; }
+.matrix th .code { display: block; color: var(--ds-text-primary); font-size: 12px; }
+.matrix th .fam { display: block; font-size: 10px; color: var(--ds-text-muted); font-weight: 400; }
+
+/* Ý tưởng C — chọn chi cục / xem chi tiết */
+.split { display: grid; grid-template-columns: 300px 1fr; gap: 0; border: 1px solid var(--ds-border-subtle); border-radius: var(--ds-radius-sm); min-height: 320px; }
+.olist { border-right: 1px solid var(--ds-border-subtle); padding: 6px; display: grid; align-content: start; gap: 2px; }
+.olist button { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.olist button[aria-current="true"] { background: var(--ds-surface-muted); }
+.olist button .t { font-weight: 500; }
+.olist .track { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--ds-surface-muted); overflow: hidden; }
+.olist button[aria-current="true"] .track { background: var(--ds-surface-card); }
+.olist .track i { display: block; height: 100%; background: var(--ds-chart-1); }
+.odetail { padding: 14px 18px; }
+.odetail h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.kv { display: grid; grid-template-columns: repeat(4, 1fr); margin: 10px 0 14px; }
+.kv > div + div { border-left: 1px solid var(--ds-border-subtle); padding-left: 12px; }
+.kv .val { font-size: 18px; font-weight: 600; }
+.hbars { display: grid; grid-template-columns: 46px minmax(0, 1fr) 1.2fr 44px; gap: 6px 10px; align-items: center; font-size: 13px; }
+.hbars .track { height: 10px; border-radius: 3px; background: var(--ds-surface-muted); overflow: hidden; }
+.hbars .track i { display: block; height: 100%; }
+.hbars .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ds-text-secondary); }
+
+.tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ds-surface-card); border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-sm);
+  padding: 8px 10px; font-size: 12px; box-shadow: 0 8px 24px rgba(15, 34, 51, .18); max-width: 280px; opacity: 0; transform: scale(0.96); transition: opacity 120ms ease, transform 120ms var(--ds-ease-out); }
+.tip.show { opacity: 1; transform: scale(1); }
+.tip b { display: block; margin-bottom: 2px; }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 8px); opacity: 0; background: var(--ds-text-primary); color: var(--ds-surface-card); padding: 8px 14px; border-radius: var(--ds-radius-sm); font-size: 13px; transition: opacity 150ms ease, transform 150ms var(--ds-ease-out); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { * { transition-property: opacity, background-color, color !important; } }
+@media (max-width: 760px) {
+  .strip, .insight { grid-template-columns: repeat(2, 1fr); }
+  .strip > div:nth-child(3), .insight > div:nth-child(3) { border-left: 0; }
+  .strip > div:nth-child(n+3), .insight > div:nth-child(n+3) { border-top: 1px solid var(--ds-border-subtle); }
+  .split { grid-template-columns: 1fr; }
+  .olist { border-right: 0; border-bottom: 1px solid var(--ds-border-subtle); }
+  .kv { grid-template-columns: repeat(2, 1fr); gap: 8px 0; }
+  .col-hide-sm { display: none; }
+  .lh-list { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+  .lh-list .mini, .lh-list .pct { display: none; }
+  tr.expand td { padding-left: 14px; }
+  .expand-foot { flex-direction: column; gap: 6px; }
+}
+</style>
+</head>
+<body>
+<div class="mock-bar" role="toolbar" aria-label="Điều khiển mockup">
+  <span><strong>Ý tưởng</strong></span>
+  <div class="seg" id="ideaSeg">
+    <button data-idea="A" aria-pressed="false">A · Danh sách vân tay</button>
+    <button data-idea="B" aria-pressed="false">B · Ma trận chi cục × loại hình</button>
+    <button data-idea="C" aria-pressed="true">C · Chọn chi cục, xem chi tiết</button>
+  </div>
+  <label>Nhân viên <select id="staffSel"></select></label>
+  <span><strong>Tô màu</strong></span>
+  <div class="seg" id="colorSeg">
+    <button data-color="code" aria-pressed="true">Theo loại hình</button>
+    <button data-color="family" aria-pressed="false">Theo nhóm loại hình</button>
+  </div>
+  <div class="seg" id="themeSeg">
+    <button data-theme="light" aria-pressed="true">Sáng</button>
+    <button data-theme="dark" aria-pressed="false">Tối</button>
+  </div>
+</div>
+
+<p class="mock-note" id="ideaNote"></p>
+
+<div class="dialog" role="dialog" aria-labelledby="dlgTitle">
+  <div class="dlg-head">
+    <div><h2 id="dlgTitle"></h2><div class="sub" id="dlgSub"></div></div>
+    <div class="dlg-actions"><button class="btn">Người trước</button><button class="btn">Người sau</button><button class="btn">Xuất Excel</button></div>
+  </div>
+  <div class="strip" id="topStrip"></div>
+  <div class="ctx-gap">Biểu đồ theo ngày và khối so với trung bình tổ giữ nguyên như hiện tại</div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="tab-body" id="tabBody"></div>
+</div>
+
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<script>
+const DATA = {"companyOffices": {"18A3": 787, "18ID": 129, "01PJ": 118, "18B1": 102, "18BC": 91, "28PL": 58, "28NJ": 41, "29PF": 27, "18BE": 18, "01PR": 13, "01M1": 11, "27F1": 11, "28PE": 11, "01PQ": 10, "01E1": 9, "03PA": 9, "03YY": 7, "01NV": 6, "47NG": 5, "01B1": 4}, "staff": [{"key": "le thi mai", "name": "Lê Thị Mai", "team": "Tổ 2", "total": 284, "offices": [{"maHq": "18A3", "name": "HQ Bắc Ninh", "decls": 190, "kpi": 426.6, "imp": 134, "exp": 56, "lh": [["E31", 56], ["E62", 39], ["E21", 33], ["A12", 20], ["A41", 19], ["B11", 9], ["E52", 5], ["G51", 2], ["G13", 2], ["G23", 2], ["H11", 1], ["E23", 1], ["E54", 1]]}, {"maHq": "18B1", "name": "HQ Thái Nguyên", "decls": 67, "kpi": 58.4, "imp": 67, "exp": 0, "lh": [["E11", 50], ["E13", 17]]}, {"maHq": "18BC", "name": "HQ Bắc Giang", "decls": 15, "kpi": 30.8, "imp": 15, "exp": 0, "lh": [["A12", 14], ["H11", 1]]}, {"maHq": "28NJ", "name": "HQ Hà Nam", "decls": 7, "kpi": 17.2, "imp": 7, "exp": 0, "lh": [["A12", 5], ["G13", 2]]}, {"maHq": "18ID", "name": "HQ Tiên Sơn", "decls": 3, "kpi": 12.8, "imp": 3, "exp": 0, "lh": [["E21", 2], ["G13", 1]]}, {"maHq": "29PF", "name": "HQ Vinh", "decls": 2, "kpi": 5.8, "imp": 0, "exp": 2, "lh": [["B13", 1], ["G23", 1]]}]}, {"key": "đo thi lan", "name": "Đỗ Thị Lan", "team": "Tổ 3", "total": 151, "offices": [{"maHq": "01PJ", "name": "HQ Phú Thọ", "decls": 95, "kpi": 305.4, "imp": 57, "exp": 38, "lh": [["E11", 32], ["E42", 29], ["E13", 12], ["E15", 9], ["G23", 6], ["G13", 3], ["B11", 3], ["H11", 1]]}, {"maHq": "18ID", "name": "HQ Tiên Sơn", "decls": 40, "kpi": 131.4, "imp": 0, "exp": 40, "lh": [["E42", 39], ["B11", 1]]}, {"maHq": "28PL", "name": "HQ Hưng Yên", "decls": 13, "kpi": 8.3, "imp": 0, "exp": 13, "lh": [["B11", 8], ["E62", 4], ["E52", 1]]}, {"maHq": "01PR", "name": "HQ Vĩnh Phúc", "decls": 3, "kpi": 25.1, "imp": 3, "exp": 0, "lh": [["A11", 3]]}]}, {"key": "vu đuc thang", "name": "Vũ Đức Thắng", "team": "Tổ 3", "total": 119, "offices": [{"maHq": "18ID", "name": "HQ Tiên Sơn", "decls": 34, "kpi": 57.7, "imp": 34, "exp": 0, "lh": [["A12", 17], ["E15", 15], ["E13", 1], ["E11", 1]]}, {"maHq": "28PL", "name": "HQ Hưng Yên", "decls": 23, "kpi": 58.6, "imp": 21, "exp": 2, "lh": [["A12", 7], ["E31", 7], ["E11", 5], ["A41", 2], ["E42", 1], ["B11", 1]]}, {"maHq": "18A3", "name": "HQ Bắc Ninh", "decls": 18, "kpi": 72.4, "imp": 8, "exp": 10, "lh": [["B11", 9], ["A12", 7], ["E21", 1], ["E52", 1]]}, {"maHq": "28NJ", "name": "HQ Hà Nam", "decls": 13, "kpi": 88, "imp": 13, "exp": 0, "lh": [["E21", 11], ["G13", 1], ["A12", 1]]}, {"maHq": "01PR", "name": "HQ Vĩnh Phúc", "decls": 10, "kpi": 55.7, "imp": 7, "exp": 3, "lh": [["E21", 7], ["B11", 3]]}, {"maHq": "01M1", "name": "HQ Hòa Lạc", "decls": 9, "kpi": 7.4, "imp": 9, "exp": 0, "lh": [["E13", 6], ["G51", 2], ["E11", 1]]}, {"maHq": "18BC", "name": "HQ Bắc Giang", "decls": 6, "kpi": 109.1, "imp": 6, "exp": 0, "lh": [["A12", 6]]}, {"maHq": "47NG", "name": "HQ CK Nhơn Trạch", "decls": 5, "kpi": 6.5, "imp": 5, "exp": 0, "lh": [["A12", 5]]}, {"maHq": "01PQ", "name": "HQ Hòa Bình", "decls": 1, "kpi": 0.4, "imp": 0, "exp": 1, "lh": [["B11", 1]]}]}, {"key": "ngo thuy huong", "name": "Ngô Thúy Hương", "team": "Tổ 1", "total": 215, "offices": [{"maHq": "18A3", "name": "HQ Bắc Ninh", "decls": 189, "kpi": 349.7, "imp": 125, "exp": 64, "lh": [["A12", 66], ["B11", 40], ["E21", 30], ["E62", 22], ["E11", 18], ["A41", 4], ["H11", 3], ["E13", 2], ["E31", 1], ["E42", 1], ["B13", 1], ["G12", 1]]}, {"maHq": "18BC", "name": "HQ Bắc Giang", "decls": 11, "kpi": 47.4, "imp": 11, "exp": 0, "lh": [["E31", 9], ["E21", 1], ["H11", 1]]}, {"maHq": "18ID", "name": "HQ Tiên Sơn", "decls": 9, "kpi": 8.4, "imp": 9, "exp": 0, "lh": [["E11", 4], ["G13", 4], ["A12", 1]]}, {"maHq": "27F1", "name": "HQ CK Thanh Hóa", "decls": 6, "kpi": 16.2, "imp": 6, "exp": 0, "lh": [["E21", 6]]}]}]};
+
+// Tên loại hình theo danh mục VNACCS (Tổng cục Hải quan) — chỉ dùng cho mockup, Lan xác nhận trước khi đưa vào sản phẩm.
+const LH_NAMES = {
+  A11: "Nhập kinh doanh tiêu dùng", A12: "Nhập kinh doanh sản xuất", A21: "Chuyển tiêu thụ nội địa từ nguồn tạm nhập",
+  A31: "Nhập hàng xuất khẩu bị trả lại", A41: "Nhập kinh doanh theo quyền nhập khẩu",
+  B11: "Xuất kinh doanh", B12: "Xuất sau khi tạm xuất", B13: "Xuất trả hàng đã nhập khẩu",
+  E11: "Nhập nguyên liệu của DN chế xuất", E13: "Nhập tạo tài sản cố định của DN chế xuất", E15: "Nhập nguyên liệu của DN chế xuất từ nội địa",
+  E21: "Nhập nguyên liệu để gia công", E23: "Nhập nguyên liệu gia công từ hợp đồng khác chuyển sang", E31: "Nhập nguyên liệu sản xuất xuất khẩu", E42: "Xuất sản phẩm của DN chế xuất",
+  E52: "Xuất sản phẩm gia công", E54: "Xuất nguyên liệu gia công sang hợp đồng khác", E62: "Xuất sản phẩm sản xuất xuất khẩu",
+  G13: "Tạm nhập miễn thuế", G23: "Tạm xuất miễn thuế", G51: "Tái xuất hàng đã tạm nhập",
+  H11: "Hàng nhập khẩu khác", H21: "Hàng xuất khẩu khác",
+};
+const FAMILIES = {
+  A: { name: "Nhập kinh doanh", color: 1 }, B: { name: "Xuất kinh doanh", color: 2 },
+  E: { name: "Gia công, SXXK, chế xuất", color: 3 }, G: { name: "Tạm nhập, tạm xuất", color: 4 },
+  C: { name: "Kho ngoại quan", color: 5 }, H: { name: "Hàng khác", color: 5 },
+};
+const nf = new Intl.NumberFormat("vi-VN");
+const df = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const pf = (v) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(v * 100) + "%";
+const famOf = (code) => FAMILIES[code[0]] || { name: "Khác", color: 5 };
+const lhName = (code) => LH_NAMES[code] || "Chưa có tên trong danh mục";
+
+const state = { idea: "C", staff: 0, color: "code", tab: "hq", open: new Set([0]), sel: 0 };
+
+function staffModel() {
+  const s = DATA.staff[state.staff];
+  const offices = s.offices.map((o) => ({ ...o, lh: o.lh.map(([code, n]) => ({ code, n })) }));
+  const totals = new Map();
+  for (const o of offices) for (const x of o.lh) totals.set(x.code, (totals.get(x.code) || 0) + x.n);
+  const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  // Theo loại hình: 4 loại nhiều nhất của người này có màu riêng, phần còn lại màu xám "Loại khác".
+  const colorOf = (code) => {
+    if (state.color === "family") return famOf(code).color;
+    const i = ranked.findIndex(([c]) => c === code);
+    return i >= 0 && i < 4 ? i + 1 : 5;
+  };
+  const kpi = offices.reduce((a, o) => a + o.kpi, 0);
+  return { s, offices, ranked, colorOf, kpi };
+}
+
+function insights(m) {
+  const { s, offices } = m;
+  const top = offices[0];
+  const notes = [];
+  const leads = offices.filter((o) => (DATA.companyOffices[o.maHq] || 0) >= 5 && o.decls / DATA.companyOffices[o.maHq] >= 0.5);
+  if (leads.length) {
+    notes.push(`Đầu mối của công ty tại ${leads.map((o) => `<b>${o.name}</b> (${nf.format(o.decls)}/${nf.format(DATA.companyOffices[o.maHq])} tờ)`).join(", ")}.`);
+  }
+  const special = offices.filter((o) => o.decls >= 10 && o.lh[0].n / o.decls >= 0.85 && o.lh.length >= 1);
+  for (const o of special.slice(0, 2)) {
+    notes.push(`Tại <b>${o.name}</b> gần như chỉ khai <b>${o.lh[0].code}</b> — ${lhName(o.lh[0].code).charAt(0).toLowerCase() + lhName(o.lh[0].code).slice(1)} (${nf.format(o.lh[0].n)}/${nf.format(o.decls)} tờ).`);
+  }
+  return { notes, leads };
+}
+
+function renderHeader(m) {
+  const { s, offices, ranked, kpi } = m;
+  document.getElementById("dlgTitle").textContent = s.name;
+  document.getElementById("dlgSub").textContent = `${s.team} · tháng 12/2026 · dữ liệu thật trên kho thử`;
+  const imp = offices.reduce((a, o) => a + o.imp, 0);
+  const exp = offices.reduce((a, o) => a + o.exp, 0);
+  document.getElementById("topStrip").innerHTML = `
+    <div><div class="lbl">Tờ khai</div><div class="val tabular">${nf.format(s.total)}</div><div class="hint">${nf.format(imp)} nhập · ${nf.format(exp)} xuất</div></div>
+    <div><div class="lbl">Điểm KPI</div><div class="val tabular">${df.format(kpi)}</div><div class="hint">${df.format(kpi / s.total)} điểm mỗi tờ</div></div>
+    <div style="grid-column: span 2; display:grid; place-items:center start; min-width:0;"><div class="hint" style="white-space:normal">Các ô số khác của dải (điểm cộng trừ, mục hàng, giấy phép, C/O…) giữ nguyên như hiện tại</div></div>`;
+  const tabs = [
+    ["companies", "Doanh nghiệp (13)"], ["declarations", `Tờ khai (${nf.format(s.total)})`], ["adjustments", "Phiếu điểm (0)"],
+    ["hq", `Hải quan (${offices.length})`],
+  ];
+  document.getElementById("tabs").innerHTML = tabs.map(([k, l]) =>
+    `<button role="tab" aria-selected="${state.tab === k}" data-tab="${k}">${l}${k === "hq" ? '<span class="new">mới</span>' : ""}</button>`).join("");
+}
+
+function legendHtml(m) {
+  if (state.color === "family") {
+    const fams = [...new Set(m.ranked.map(([c]) => c[0]))];
+    return fams.map((f) => `<span><i class="dot" style="background:var(--ds-chart-${famOf(f).color})"></i>${f}… ${famOf(f).name}</span>`).join("");
+  }
+  const top = m.ranked.slice(0, 4).map(([c, n]) => `<span title="${lhName(c)}"><i class="dot" style="background:var(--ds-chart-${m.colorOf(c)})"></i>${c} · ${lhName(c)}</span>`);
+  if (m.ranked.length > 4) top.push(`<span><i class="dot" style="background:var(--ds-chart-5)"></i>Loại khác (${m.ranked.length - 4})</span>`);
+  return top.join("");
+}
+
+function insightBlock(m) {
+  const { s, offices, ranked } = m;
+  const { notes, leads } = insights(m);
+  const top = offices[0];
+  return `
+  <div class="insight">
+    <div><div class="lbl muted" style="font-size:12px">Chi cục</div><div class="val tabular" style="font-size:20px;font-weight:600">${offices.length}</div></div>
+    <div><div class="lbl muted" style="font-size:12px">Chi cục chính</div><div style="font-size:15px;font-weight:600;padding-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${top.name}</div><div class="muted" style="font-size:12px">${pf(top.decls / s.total)} số tờ của ${s.name.split(" ").pop()}</div></div>
+    <div><div class="lbl muted" style="font-size:12px">Loại hình</div><div class="val tabular" style="font-size:20px;font-weight:600">${ranked.length}</div><div class="muted" style="font-size:12px">Nhiều nhất ${ranked[0][0]} (${nf.format(ranked[0][1])} tờ)</div></div>
+    <div><div class="lbl muted" style="font-size:12px">Đầu mối của công ty</div><div class="val tabular" style="font-size:20px;font-weight:600">${leads.length}</div><div class="muted" style="font-size:12px">chi cục người này khai từ 50% số tờ</div></div>
+  </div>
+  <ul class="notes">${notes.map((n) => `<li><span>${n}</span></li>`).join("")}</ul>`;
+}
+
+function barHtml(m, o, widthPct) {
+  const segs = o.lh.map((x) => `<i data-tip="${o.name}|${x.code}|${x.n}|${o.decls}" style="width:${(x.n / o.decls) * 100}%;background:var(--ds-chart-${m.colorOf(x.code)})"></i>`).join("");
+  return `<div class="bar" style="width:${widthPct}%">${segs}</div>`;
+}
+
+function ideaA(m) {
+  const max = m.offices[0].decls;
+  const rows = m.offices.map((o, i) => {
+    const co = DATA.companyOffices[o.maHq] || o.decls;
+    const isLead = co >= 5 && o.decls / co >= 0.5;
+    const open = state.open.has(i);
+    const main = `<tr class="office ${open ? "open" : ""}" tabindex="0" data-row="${i}" aria-expanded="${open}">
+      <td style="width:22px"><span class="chev">›</span></td>
+      <td><div class="name"><span class="t">${o.name}${isLead ? '<span class="lead-tag">Đầu mối</span>' : ""}</span><span class="code">${o.maHq}</span></div></td>
+      <td style="width:34%">${barHtml(m, o, Math.max(4, (o.decls / max) * 100))}</td>
+      <td class="num">${nf.format(o.decls)}</td>
+      <td class="num">${pf(o.decls / m.s.total)}</td>
+      <td class="num col-hide-sm">${nf.format(o.imp)} / ${nf.format(o.exp)}</td>
+      <td class="num col-hide-sm">${df.format(o.kpi)}</td>
+      <td class="num col-hide-sm"><span class="share-co"><span>${pf(o.decls / co)}</span><small>${nf.format(o.decls)}/${nf.format(co)} tờ</small></span></td>
+    </tr>`;
+    if (!open) return main;
+    const lhRows = o.lh.map((x) => `
+      <i class="dot" style="background:var(--ds-chart-${m.colorOf(x.code)})"></i>
+      <span class="code" style="color:var(--ds-text-primary)">${x.code}</span>
+      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${lhName(x.code)}</span>
+      <span class="tabular" style="text-align:right">${nf.format(x.n)} tờ</span>
+      <span class="tabular muted pct" style="text-align:right">${pf(x.n / o.decls)}</span>
+      <span class="mini"><i style="width:${(x.n / o.lh[0].n) * 100}%;background:var(--ds-chart-${m.colorOf(x.code)})"></i></span>`).join("");
+    return main + `<tr class="expand"><td colspan="8">
+      <div class="lh-list">${lhRows}</div>
+      <div class="expand-foot"><span>${nf.format(o.lh.length)} loại hình · ${df.format(o.kpi / o.decls)} điểm KPI mỗi tờ tại chi cục này</span>
+      <button class="link" data-go="${o.maHq}">Xem ${nf.format(o.decls)} tờ khai tại ${o.name}</button></div></td></tr>`;
+  }).join("");
+  return `<div class="legend">${legendHtml(m)}</div>
+  <div style="overflow-x:auto"><table>
+    <thead><tr><th></th><th>Chi cục</th><th>Cơ cấu loại hình</th><th class="num">Tờ khai</th><th class="num">Tỷ lệ</th>
+    <th class="num col-hide-sm">Nhập / Xuất</th><th class="num col-hide-sm">Điểm KPI</th><th class="num col-hide-sm" title="Số tờ của người này trên tổng số tờ cả công ty tại chi cục">Phần của công ty</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+
+function ideaB(m) {
+  const cols = m.ranked.slice(0, 8).map(([c]) => c);
+  const hasOther = m.ranked.length > 8;
+  let max = 0;
+  const grid = m.offices.map((o) => {
+    const byCode = Object.fromEntries(o.lh.map((x) => [x.code, x.n]));
+    const vals = cols.map((c) => byCode[c] || 0);
+    const other = o.lh.filter((x) => !cols.includes(x.code)).reduce((a, x) => a + x.n, 0);
+    for (const v of vals) max = Math.max(max, v);
+    return { o, vals, other };
+  });
+  const cell = (o, code, v) => {
+    if (!v) return `<td class="cell zero">·</td>`;
+    const alpha = Math.round(12 + (v / max) * 70);
+    const strong = v / max > 0.55;
+    return `<td class="cell" data-go="${o.maHq}|${code}" data-tip="${o.name}|${code}|${v}|${o.decls}" style="background:color-mix(in srgb, var(--ds-chart-1) ${alpha}%, transparent);${strong ? "color:#fff;font-weight:600" : ""}">${nf.format(v)}</td>`;
+  };
+  const body = grid.map(({ o, vals, other }) => `<tr>
+    <td><div class="name"><span class="t">${o.name}</span><span class="code">${o.maHq}</span></div></td>
+    ${vals.map((v, i) => cell(o, cols[i], v)).join("")}
+    ${hasOther ? (other ? `<td class="cell" data-tip="${o.name}|Loại khác|${other}|${o.decls}" style="background:color-mix(in srgb, var(--ds-chart-5) 25%, transparent)">${nf.format(other)}</td>` : `<td class="cell zero">·</td>`) : ""}
+    <td class="num" style="font-weight:600">${nf.format(o.decls)}</td></tr>`).join("");
+  const colTotals = cols.map((c) => m.ranked.find(([x]) => x === c)[1]);
+  const otherTotal = m.ranked.slice(8).reduce((a, [, n]) => a + n, 0);
+  return `<p class="muted" style="margin:14px 0 8px;font-size:12px">Ô càng đậm càng nhiều tờ. Di chuột để xem tên loại hình, bấm vào ô để mở danh sách tờ khai đúng chi cục và loại hình đó.</p>
+  <div class="matrix-wrap"><table class="matrix">
+    <thead><tr><th>Chi cục</th>${cols.map((c) => `<th title="${lhName(c)}"><span class="code">${c}</span><span class="fam">${c.startsWith("B") || c === "E42" || c === "E52" || c === "E62" || c === "G23" || c === "G51" ? "Xuất" : "Nhập"}</span></th>`).join("")}${hasOther ? '<th><span class="code">Khác</span><span class="fam">' + (m.ranked.length - 8) + " loại</span></th>" : ""}<th class="num">Tổng</th></tr></thead>
+    <tbody>${body}</tbody>
+    <tfoot><tr><td>Tổng</td>${colTotals.map((n) => `<td class="tabular">${nf.format(n)}</td>`).join("")}${hasOther ? `<td class="tabular">${nf.format(otherTotal)}</td>` : ""}<td class="num">${nf.format(m.s.total)}</td></tr></tfoot>
+  </table></div>`;
+}
+
+function ideaC(m) {
+  const sel = Math.min(state.sel, m.offices.length - 1);
+  const o = m.offices[sel];
+  const co = DATA.companyOffices[o.maHq] || o.decls;
+  const list = m.offices.map((x, i) => `<button data-sel="${i}" aria-current="${i === sel}">
+      <span class="t">${x.name}</span><span class="tabular">${nf.format(x.decls)}</span>
+      <span class="code">${x.maHq}</span><span class="muted tabular" style="font-size:12px">${pf(x.decls / m.s.total)}</span>
+      <span class="track"><i style="width:${(x.decls / m.offices[0].decls) * 100}%"></i></span></button>`).join("");
+  const top = o.lh[0].n;
+  const bars = o.lh.map((x) => `<span class="code" style="color:var(--ds-text-primary)">${x.code}</span>
+      <span class="lbl" title="${lhName(x.code)}">${lhName(x.code)}</span>
+      <span class="track"><i style="width:${(x.n / top) * 100}%;background:var(--ds-chart-${m.colorOf(x.code)})"></i></span>
+      <span class="tabular" style="text-align:right">${nf.format(x.n)}</span>`).join("");
+  return `<div class="split" style="margin-top:14px">
+    <div class="olist" role="listbox" aria-label="Chi cục">${list}</div>
+    <div class="odetail">
+      <h3>${o.name} <span class="code">${o.maHq}</span></h3>
+      <div class="kv">
+        <div><div class="muted" style="font-size:12px">Tờ khai</div><div class="val tabular">${nf.format(o.decls)}</div><div class="muted" style="font-size:12px">${nf.format(o.imp)} nhập · ${nf.format(o.exp)} xuất</div></div>
+        <div><div class="muted" style="font-size:12px">Điểm KPI</div><div class="val tabular">${df.format(o.kpi)}</div><div class="muted" style="font-size:12px">${df.format(o.kpi / o.decls)} điểm mỗi tờ</div></div>
+        <div><div class="muted" style="font-size:12px">Loại hình</div><div class="val tabular">${o.lh.length}</div></div>
+        <div><div class="muted" style="font-size:12px">Phần của công ty</div><div class="val tabular">${pf(o.decls / co)}</div><div class="muted" style="font-size:12px">${nf.format(o.decls)}/${nf.format(co)} tờ tại chi cục</div></div>
+      </div>
+      <div class="hbars">${bars}</div>
+      <div style="margin-top:14px"><button class="link" data-go="${o.maHq}">Xem ${nf.format(o.decls)} tờ khai tại ${o.name}</button></div>
+    </div></div>`;
+}
+
+const NOTES = {
+  A: "<b>Ý tưởng A — Danh sách vân tay.</b> Mỗi chi cục một dòng, thanh màu cho biết cơ cấu loại hình. Bấm một dòng để mở danh sách loại hình có tên đầy đủ. Cùng kiểu với tab “Theo hải quan” sẵn có nên người dùng đã quen. ",
+  B: "<b>Ý tưởng B — Ma trận chi cục × loại hình.</b> Thấy cả hai chiều trong một bảng, ô đậm là chỗ khai nhiều. Hợp với người làm nhiều chi cục và nhiều loại hình (thử chọn Vũ Đức Thắng). Đổi lại phải nhớ mã loại hình hoặc di chuột để xem tên.",
+  C: "<b>Ý tưởng C — Chọn chi cục, xem chi tiết.</b> Bên trái là danh sách chi cục, bên phải là toàn bộ số liệu của chi cục đang chọn. Dễ đọc từng chi cục nhưng không so sánh được các chi cục cùng lúc. <b>Lan đã chọn hướng này (20/12/2026).</b>",
+};
+
+function render() {
+  const m = staffModel();
+  renderHeader(m);
+  document.getElementById("ideaNote").innerHTML = NOTES[state.idea];
+  const body = document.getElementById("tabBody");
+  if (state.tab !== "hq") {
+    body.innerHTML = `<p class="muted" style="padding:30px 0;text-align:center">Tab này giữ nguyên như hiện tại. Bấm tab <b>Hải quan</b> để xem ý tưởng mới.</p>`;
+    return;
+  }
+  body.innerHTML = insightBlock(m) + (state.idea === "A" ? ideaA(m) : state.idea === "B" ? ideaB(m) : ideaC(m))
+    + `<p class="muted" style="font-size:12px;margin:12px 0 0">Tính trên ${nf.format(m.s.total)} tờ khai của kỳ đang xem. “Phần của công ty” = số tờ của người này / tổng số tờ cả công ty tại chi cục đó trong kỳ.</p>`;
+}
+
+function setSeg(id, attr, val) {
+  document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === val)));
+}
+const sel = document.getElementById("staffSel");
+sel.innerHTML = DATA.staff.map((s, i) => `<option value="${i}">${s.name} (${s.team}, ${s.offices.length} chi cục)</option>`).join("");
+sel.addEventListener("change", () => { state.staff = Number(sel.value); state.open = new Set([0]); state.sel = 0; render(); });
+document.getElementById("ideaSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.idea = b.dataset.idea; setSeg("ideaSeg", "idea", state.idea); render(); });
+document.getElementById("colorSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.color = b.dataset.color; setSeg("colorSeg", "color", state.color); render(); });
+document.getElementById("themeSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; document.documentElement.classList.toggle("dark", b.dataset.theme === "dark"); setSeg("themeSeg", "theme", b.dataset.theme); });
+
+const toast = document.getElementById("toast");
+let toastTimer;
+function showToast(text) { toast.textContent = text; toast.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("show"), 2600); }
+
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest("[data-tab]");
+  if (tab) { state.tab = tab.dataset.tab; render(); return; }
+  const go = e.target.closest("[data-go]");
+  if (go) {
+    const [hq, type] = go.dataset.go.split("|");
+    const s = DATA.staff[state.staff];
+    showToast(`Mở trang Tờ khai, lọc sẵn: ${s.name} · chi cục ${hq}${type ? " · loại hình " + type : ""} · tháng 12/2026`);
+    return;
+  }
+  const row = e.target.closest("tr.office");
+  if (row) { const i = Number(row.dataset.row); state.open.has(i) ? state.open.delete(i) : state.open.add(i); render(); return; }
+  const pick = e.target.closest("[data-sel]");
+  if (pick) { state.sel = Number(pick.dataset.sel); render(); }
+});
+document.addEventListener("keydown", (e) => {
+  const row = e.target.closest && e.target.closest("tr.office");
+  if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); row.click(); }
+});
+
+const tip = document.getElementById("tip");
+document.addEventListener("mousemove", (e) => {
+  const t = e.target.closest("[data-tip]");
+  if (!t) { tip.classList.remove("show"); return; }
+  const [office, code, n, total] = t.dataset.tip.split("|");
+  const name = code === "Loại khác" ? "Các loại hình còn lại" : lhName(code);
+  tip.innerHTML = `<b>${office}</b>${code} · ${name}<br>${nf.format(Number(n))} tờ · ${pf(Number(n) / Number(total))} số tờ tại chi cục`;
+  tip.style.left = Math.min(e.clientX + 14, window.innerWidth - 300) + "px";
+  tip.style.top = e.clientY + 14 + "px";
+  tip.classList.add("show");
+});
+render();
+</script>
+</body>
+</html>

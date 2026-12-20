@@ -4,6 +4,10 @@ Epic bead: `cng-2kqj`. Ledger of the run, newest entry on top. After every task 
 bead id, commit hash, the last lines of each Verify command, decisions taken under rule 5 of
 `tasks.md`, and anything left open.
 
+## 2026-12-20 - commit cục bộ 4df9ef5
+
+Lan bảo commit, không push. Gồm mũi tên tờ khai trên Báo cáo và các chỉnh trang Tổ đội từ 20/12.
+
 ## 2026-12-20 - cột Tài khoản rộng hơn, nét dọc giữa các cột
 
 Lan yêu cầu tăng độ rộng cột Tài khoản và thêm nét phân cách mờ giữa các cột, giống nét sẵn
