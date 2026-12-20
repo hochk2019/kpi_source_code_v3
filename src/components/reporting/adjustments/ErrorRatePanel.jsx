@@ -64,7 +64,7 @@ export function ErrorRatePanel({ staffRates, teamRates, by = "staff", onByChange
                       <button
                         type="button"
                         onClick={() => onSelectStaff(row.key)}
-                        className="truncate hover:text-[color:var(--ds-primary)] hover:underline underline-offset-2"
+                        className="truncate hover:text-[color:var(--ds-accent)] hover:underline underline-offset-2"
                       >
                         {row.name}
                       </button>

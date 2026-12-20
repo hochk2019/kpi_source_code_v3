@@ -66,7 +66,7 @@ function HqSkeleton() {
       </div>
       <div
         data-testid="hq-skeleton-table"
-        className="rounded-lg border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface)] px-3 py-2"
+        className="rounded-lg border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-3 py-2"
       >
         {[0, 1, 2, 3, 4].map((row) => (
           <div key={row} className="flex items-center gap-3 border-b border-[color:var(--ds-border-subtle)] py-2.5 last:border-0">
@@ -114,7 +114,7 @@ export function ReportHqView({ reportLoading, reportError, offices, from, to, on
           <button
             type="button"
             onClick={() => onRetry()}
-            className="rounded-md border border-[color:var(--ds-border-subtle)] px-3 py-1.5 text-sm text-[color:var(--ds-text)] hover:bg-[color:var(--ds-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ds-accent)]"
+            className="rounded-md border border-[color:var(--ds-border-subtle)] px-3 py-1.5 text-sm text-[color:var(--ds-text-primary)] hover:bg-[color:var(--ds-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ds-accent)]"
           >
             Thử lại
           </button>
@@ -155,7 +155,7 @@ export function ReportHqView({ reportLoading, reportError, offices, from, to, on
         />
       </div>
 
-      <section className="rounded-lg border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface)]">
+      <section className="rounded-lg border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)]">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>

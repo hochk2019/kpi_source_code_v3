@@ -49,7 +49,7 @@ export function AdjustmentKeyNumbers({ numbers, pendingHref, formatDecimal, form
           {pendingHref && numbers.pendingCount > 0 ? (
             <>
               {" · "}
-              <a href={pendingHref} className="text-[color:var(--ds-primary)] underline underline-offset-2">
+              <a href={pendingHref} className="text-[color:var(--ds-accent)] underline underline-offset-2">
                 Duyệt phiếu
               </a>
             </>

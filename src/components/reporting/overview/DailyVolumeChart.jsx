@@ -99,7 +99,7 @@ function VolumeTable({ bars }) {
               <td className={cell}>
                 <a
                   href={declarationsHref({ from: bar.date, to: bar.date })}
-                  className="font-medium text-[color:var(--ds-text-link,var(--ds-accent-text))] underline-offset-2 hover:underline"
+                  className="font-medium text-[color:var(--ds-accent)] underline-offset-2 hover:underline"
                 >
                   {formatDateSlash(bar.date)}
                 </a>

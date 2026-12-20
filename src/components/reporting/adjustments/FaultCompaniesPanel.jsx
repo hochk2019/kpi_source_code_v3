@@ -29,7 +29,7 @@ export function FaultCompaniesPanel({ companies, from, to }) {
                 {href && company.key !== "__none__" ? (
                   <a
                     href={href}
-                    className="min-w-0 flex-1 truncate text-sm text-[color:var(--ds-text-primary)] hover:text-[color:var(--ds-primary)] hover:underline underline-offset-2"
+                    className="min-w-0 flex-1 truncate text-sm text-[color:var(--ds-text-primary)] hover:text-[color:var(--ds-accent)] hover:underline underline-offset-2"
                     title={company.name}
                   >
                     {company.name}

@@ -19,7 +19,7 @@ export function RankShiftPanel({ shifts, onSelectStaff }) {
                 <button
                   type="button"
                   onClick={() => onSelectStaff(entry.key)}
-                  className="min-w-0 flex-1 truncate text-left text-sm text-[color:var(--ds-text-primary)] hover:text-[color:var(--ds-primary)] hover:underline underline-offset-2"
+                  className="min-w-0 flex-1 truncate text-left text-sm text-[color:var(--ds-text-primary)] hover:text-[color:var(--ds-accent)] hover:underline underline-offset-2"
                 >
                   {entry.name}
                 </button>

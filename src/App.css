@@ -2004,7 +2004,7 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--ds-text);
+  color: var(--ds-text-primary);
   cursor: pointer;
 }
 

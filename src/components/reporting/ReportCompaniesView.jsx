@@ -1,5 +1,5 @@
 // View "Theo doanh nghiệp" của trang báo cáo (spec report-page-upgrade task D3,
-// design mục 10): strip 4 chỉ số, toolbar tìm kiếm + lọc mới + xuất Excel,
+// design mục 10; cng-h0te đồng bộ giao diện với view Theo nhân viên): dải 4 chỉ số, toolbar tìm kiếm + lọc mới + xuất Excel,
 // bảng doanh nghiệp có phân trang. Sort/lọc/trang nằm trên URL do ReportViewer điều phối.
 
 import { useMemo } from "react";
@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import { buildCompanyRows, buildCompanyStrip, filterCompanyRows } from "./companiesViewModel.js";
 import { PAGE_SIZES, paginate } from "./pagination.js";
 import { declarationsHref, mstHref } from "./shared/reportLinks.js";
+import { StatStrip } from "./shared/StatStrip.jsx";
 
 function formatInt(value) {
   const num = Number(value);
@@ -49,16 +50,6 @@ const COLUMNS = [
   { key: "share", label: "Tỷ trọng", align: "left", sortable: false },
   { key: "kpi", label: "Điểm KPI", align: "right" },
 ];
-
-function StripCell({ label, value, sub }) {
-  return (
-    <div className="rounded-lg border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface)] px-4 py-3">
-      <p className="text-xs text-[color:var(--ds-text-muted)]">{label}</p>
-      <p className="mt-1 text-xl font-semibold text-[color:var(--ds-text)]">{value}</p>
-      <p className="mt-0.5 text-xs text-[color:var(--ds-text-muted)]">{sub}</p>
-    </div>
-  );
-}
 
 export function ReportCompaniesView({
   reportLoading = false,
@@ -107,25 +98,27 @@ export function ReportCompaniesView({
   }
 
   return (
-    <div className="flex flex-col gap-4" data-testid="report-companies-view">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StripCell label="Doanh nghiệp có tờ khai" value={formatInt(strip.count)} sub="trong kỳ" />
-        <StripCell label="Mới trong kỳ" value={formatInt(strip.newCount)} sub="lần đầu có tờ khai" />
-        <StripCell label="5 doanh nghiệp lớn nhất" value={formatPercent1(strip.topFiveShare)} sub="số tờ khai của kỳ" />
-        <StripCell label="Chưa gán nhân viên" value={formatInt(strip.withoutStaff)} sub="doanh nghiệp" />
-      </div>
+    <div className="flex flex-col gap-3" data-testid="report-companies-view">
+      <StatStrip
+        items={[
+          { key: "count", label: "Doanh nghiệp có tờ khai", value: formatInt(strip.count), sub: "trong kỳ" },
+          { key: "new", label: "Mới trong kỳ", value: formatInt(strip.newCount), sub: "lần đầu có tờ khai" },
+          { key: "top5", label: "5 doanh nghiệp lớn nhất", value: formatPercent1(strip.topFiveShare), sub: "số tờ khai của kỳ" },
+          { key: "noStaff", label: "Chưa gán nhân viên", value: formatInt(strip.withoutStaff), sub: "doanh nghiệp" },
+        ]}
+      />
 
-      <section className="rounded-lg border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface)]">
-        <div className="flex flex-wrap items-center gap-3 border-b border-[color:var(--ds-border-subtle)] px-4 py-3">
+      <section className="overflow-hidden rounded-[var(--ds-radius-lg,10px)] border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)]">
+        <div className="flex flex-wrap items-center gap-3 border-b border-[color:var(--ds-border-subtle)] px-3 py-2.5">
           <input
             type="text"
             value={query}
             onChange={(event) => onQueryChange?.(event.target.value)}
             placeholder="Tìm tên doanh nghiệp hoặc MST…"
             aria-label="Tìm doanh nghiệp"
-            className="w-64 rounded-md border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface)] px-3 py-1.5 text-sm text-[color:var(--ds-text)] placeholder:text-[color:var(--ds-text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ds-accent)]"
+            className="w-72 max-w-full rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-3 py-1.5 text-sm text-[color:var(--ds-text-primary)] placeholder:text-[color:var(--ds-text-muted)] focus:border-[color:var(--ds-border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
           />
-          <label className="flex items-center gap-2 text-sm text-[color:var(--ds-text)]">
+          <label className="flex items-center gap-2 text-sm text-[color:var(--ds-text-primary)]">
             <input
               type="checkbox"
               checked={newOnly}
@@ -139,7 +132,7 @@ export function ReportCompaniesView({
             type="button"
             onClick={() => onExport?.()}
             disabled={!canExport || exporting}
-            className="rounded-md border border-[color:var(--ds-border-subtle)] px-3 py-1.5 text-sm text-[color:var(--ds-text)] hover:bg-[color:var(--ds-surface-muted)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ds-accent)]"
+            className="inline-flex items-center rounded-full border border-[color:var(--ds-border-strong)] bg-[color:var(--ds-accent)] px-3 py-1.5 text-xs font-semibold text-[color:var(--ds-text-inverse)] transition-colors hover:bg-[color:var(--ds-accent-strong)] disabled:cursor-not-allowed disabled:border-[color:var(--ds-border-subtle)] disabled:bg-[color:var(--ds-surface-muted)] disabled:text-[color:var(--ds-text-muted-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
           >
             {exporting ? "Đang xuất…" : "Xuất Excel"}
           </button>
@@ -148,16 +141,16 @@ export function ReportCompaniesView({
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-[color:var(--ds-border-subtle)] text-left text-xs text-[color:var(--ds-text-muted)]">
+              <tr className="border-b border-[color:var(--ds-border-strong)] bg-[color:var(--ds-surface-muted)] text-left text-xs text-[color:var(--ds-text-muted)]">
                 {COLUMNS.map((column) => (
-                  <th key={column.key} className={`px-4 py-2 font-medium ${column.align === "right" ? "text-right" : ""}`}>
+                  <th key={column.key} className={`whitespace-nowrap px-3 py-2 font-medium ${column.align === "right" ? "text-right" : ""}`}>
                     {column.sortable === false ? (
                       column.label
                     ) : (
                       <button
                         type="button"
                         onClick={() => handleSortClick(column.key)}
-                        className="hover:text-[color:var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ds-accent)]"
+                        className="rounded hover:text-[color:var(--ds-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
                       >
                         {column.label}
                         {sort?.key === column.key ? (sort.direction === "asc" ? " ↑" : " ↓") : ""}
@@ -165,7 +158,7 @@ export function ReportCompaniesView({
                     )}
                   </th>
                 ))}
-                <th className="px-4 py-2" />
+                <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody>
@@ -173,16 +166,16 @@ export function ReportCompaniesView({
                 const share = totalDecls > 0 ? (row.decls / totalDecls) * 100 : 0;
                 return (
                   <tr key={row.key} className="border-b border-[color:var(--ds-border-subtle)] last:border-0 hover:bg-[color:var(--ds-surface-muted)]">
-                    <td className="px-4 py-2">
-                      <span className="font-medium text-[color:var(--ds-text)]">{row.cong_ty}</span>
+                    <td className="px-3 py-2">
+                      <span className="font-medium text-[color:var(--ds-text-primary)]">{row.cong_ty}</span>
                       {row.isNew === true ? (
                         <span className="ml-2 rounded-full bg-[color:var(--ds-accent-soft,var(--ds-surface-muted))] px-2 py-0.5 text-xs text-[color:var(--ds-accent)]">mới</span>
                       ) : null}
                     </td>
-                    <td className="px-4 py-2 font-mono text-xs text-[color:var(--ds-text-muted)]">{row.mst}</td>
-                    <td className="px-4 py-2 text-[color:var(--ds-text)]">{row.staff}</td>
-                    <td className="px-4 py-2 text-right tabular-nums text-[color:var(--ds-text)]">{formatInt(row.decls)}</td>
-                    <td className="px-4 py-2">
+                    <td className="px-3 py-2 font-mono text-xs text-[color:var(--ds-text-muted)]">{row.mst}</td>
+                    <td className="px-3 py-2 text-[color:var(--ds-text-primary)]">{row.staff}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-[color:var(--ds-text-primary)]">{formatInt(row.decls)}</td>
+                    <td className="px-3 py-2">
                       <span className="inline-flex items-center gap-2">
                         <span className="inline-block h-1.5 w-16 overflow-hidden rounded-full bg-[color:var(--ds-surface-muted)]">
                           <span
@@ -190,35 +183,34 @@ export function ReportCompaniesView({
                             style={{ width: `${Math.min(100, share)}%` }}
                           />
                         </span>
-                        <span className="tabular-nums text-[color:var(--ds-text)]">{formatPercent1(Math.round(share * 10) / 10)}</span>
+                        <span className="tabular-nums text-[color:var(--ds-text-primary)]">{formatPercent1(Math.round(share * 10) / 10)}</span>
                       </span>
                     </td>
-                    <td className="px-4 py-2 text-right tabular-nums text-[color:var(--ds-text)]">{formatPoints(row.kpi)}</td>
-                    <td className="whitespace-nowrap px-4 py-2 text-xs">
-                      <a
-                        href={declarationsHref({ from, to, q: row.mst || row.cong_ty })}
-                        className="text-[color:var(--ds-accent)] underline-offset-2 hover:underline"
-                      >
-                        Xem tờ khai
-                      </a>
-                      {canAct ? (
-                        <>
-                          {" · "}
+                    <td className="px-3 py-2 text-right tabular-nums text-[color:var(--ds-text-primary)]">{formatPoints(row.kpi)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs">
+                      <span className="inline-flex items-center gap-3">
+                        <a
+                          href={declarationsHref({ from, to, q: row.mst || row.cong_ty })}
+                          className="rounded text-[color:var(--ds-accent)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
+                        >
+                          Xem tờ khai
+                        </a>
+                        {canAct ? (
                           <a
                             href={mstHref({ q: row.mst || row.cong_ty })}
-                            className="text-[color:var(--ds-accent)] underline-offset-2 hover:underline"
+                            className="rounded text-[color:var(--ds-accent)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
                           >
                             Mở Gán MST
                           </a>
-                        </>
-                      ) : null}
+                        ) : null}
+                      </span>
                     </td>
                   </tr>
                 );
               })}
               {!pageRows.length ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-[color:var(--ds-text-muted)]">
+                  <td colSpan={7} className="px-3 py-8 text-center text-sm text-[color:var(--ds-text-muted)]">
                     Không có doanh nghiệp nào khớp bộ lọc
                   </td>
                 </tr>
@@ -228,7 +220,7 @@ export function ReportCompaniesView({
         </div>
 
         {filtered.length ? (
-          <div className="flex flex-wrap items-center gap-3 border-t border-[color:var(--ds-border-subtle)] px-4 py-3 text-sm text-[color:var(--ds-text-muted)]">
+          <div className="flex flex-wrap items-center gap-3 border-t border-[color:var(--ds-border-subtle)] px-3 py-2.5 text-sm text-[color:var(--ds-text-muted)]">
             <span>{`Hiển thị ${paging.start + 1} đến ${paging.end} trên ${formatInt(filtered.length)} doanh nghiệp`}</span>
             <span className="ml-auto" />
             <label htmlFor="companies-page-size">Số dòng mỗi trang</label>
@@ -237,7 +229,7 @@ export function ReportCompaniesView({
               aria-label="Số dòng mỗi trang"
               value={paging.size}
               onChange={(event) => onSizeChange?.(Number(event.target.value))}
-              className="rounded-md border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface)] px-2 py-1 text-sm text-[color:var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ds-accent)]"
+              className="rounded-md border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-2 py-1 text-sm text-[color:var(--ds-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
             >
               {PAGE_SIZES.map((option) => (
                 <option key={option} value={option}>{option}</option>
@@ -247,7 +239,7 @@ export function ReportCompaniesView({
               type="button"
               disabled={paging.page <= 1}
               onClick={() => onPageChange?.(paging.page - 1)}
-              className="rounded-md border border-[color:var(--ds-border-subtle)] px-2 py-1 text-sm disabled:opacity-50 hover:bg-[color:var(--ds-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ds-accent)]"
+              className="rounded-md border border-[color:var(--ds-border-subtle)] px-2 py-1 text-sm text-[color:var(--ds-text-primary)] disabled:opacity-50 hover:bg-[color:var(--ds-surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
             >
               ‹ Trang trước
             </button>
@@ -256,7 +248,7 @@ export function ReportCompaniesView({
               type="button"
               disabled={paging.page >= paging.pages}
               onClick={() => onPageChange?.(paging.page + 1)}
-              className="rounded-md border border-[color:var(--ds-border-subtle)] px-2 py-1 text-sm disabled:opacity-50 hover:bg-[color:var(--ds-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ds-accent)]"
+              className="rounded-md border border-[color:var(--ds-border-subtle)] px-2 py-1 text-sm text-[color:var(--ds-text-primary)] disabled:opacity-50 hover:bg-[color:var(--ds-surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--ds-accent-ring,var(--ds-accent))]"
             >
               Trang sau ›
             </button>
