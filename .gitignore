@@ -49,3 +49,6 @@ data/*.sqlite-wal
 # so it must never be committed — regardless of which schema version created it.
 data/backups-v4/
 data/config-encryption.key
+
+# Bí mật + dữ liệu bản chạy chính thức (scripts/prod/init-secrets.mjs)
+.prod/

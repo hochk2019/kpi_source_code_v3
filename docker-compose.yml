@@ -1,20 +1,99 @@
+# Bản chạy chính thức KPI v4 trên máy này (xem deploy/README-docker.md).
+# Tách hẳn khỏi stack congno-* và kho thử kpi-cutover-*: tên, cổng, ổ dữ liệu, mạng riêng.
+#   kpi-prod-db : PostgreSQL 16, chỉ mở 127.0.0.1:25434 cho việc quản trị/chuyển dữ liệu.
+#   kpi-api     : máy chủ v4.
+#   kpi-app     : giao diện + chuyển /api, mở cổng 5000 cho máy trong mạng LAN.
+# Chạy: docker compose --env-file .env.prod.local up -d --build
+name: kpi-prod
+
 services:
+  kpi-prod-db:
+    image: postgres:16-alpine
+    container_name: kpi-prod-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${KPI_PROD_PG_SUPERUSER}
+      POSTGRES_PASSWORD: ${KPI_PROD_PG_SUPERPASS}
+      POSTGRES_DB: ${KPI_PROD_PG_DB}
+      KPI_PROD_PG_RUNTIME_USER: ${KPI_PROD_PG_RUNTIME_USER}
+      KPI_PROD_PG_RUNTIME_PASS: ${KPI_PROD_PG_RUNTIME_PASS}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:${KPI_PROD_PG_HOST_PORT:-25434}:5432"
+    volumes:
+      - kpi_prod_pg_data:/var/lib/postgresql/data
+      - ./deploy/initdb:/docker-entrypoint-initdb.d:ro
+    networks:
+      kpi_prod_net:
+        ipv4_address: 172.30.70.30
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  kpi-api:
+    build:
+      context: .
+      target: api
+    image: kpi-v4-api:latest
+    container_name: kpi-api
+    restart: unless-stopped
+    depends_on:
+      kpi-prod-db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Ho_Chi_Minh
+      KPI_API_HOST: 0.0.0.0
+      KPI_API_PORT: "5000"
+      KPI_API_PERSISTENCE_MODE: postgres
+      KPI_API_POSTGRES_URL: postgres://${KPI_PROD_PG_RUNTIME_USER}:${KPI_PROD_PG_RUNTIME_PASS}@kpi-prod-db:5432/${KPI_PROD_PG_DB}
+      KPI_API_POSTGRES_LEGACY_SQLITE_FALLBACK: "false"
+      KPI_COOKIE_SECURE: never
+      KPI_V4_PUBLIC_VIEWER: "true"
+      KPI_EXPORT_SIGNATURE_SECRET: ${KPI_PROD_EXPORT_SIGNATURE_SECRET}
+      KPI_SESSION_SECRET: ${KPI_PROD_SESSION_SECRET}
+      KPI_BOOTSTRAP_ADMIN_PASS: ${KPI_PROD_BOOTSTRAP_ADMIN_PASS}
+      KPI_CONFIG_ENCRYPTION_KEY_FILE: /run/kpi-secrets/config-encryption.key
+      KPI_TRUSTED_PROXIES: 172.30.70.10
+      # Sao lưu tự động hằng đêm (Quản trị → Sao lưu) ghi ra thư mục thật trên máy, không nằm trong container.
+      KPI_BACKUP_DIR: /app/backups
+    volumes:
+      - ./.prod/secrets:/run/kpi-secrets:ro
+      - ${KPI_PROD_BACKUP_DIR:-../kpi_prod_backups}:/app/backups
+    # Máy SQL Server của ECUS: tên "Server" trong mạng LAN (xem deploy/README-docker.md).
+    extra_hosts:
+      - "Server:${KPI_PROD_ECUS_SERVER_IP:-192.168.1.37}"
+    networks:
+      kpi_prod_net:
+        ipv4_address: 172.30.70.20
+
   kpi-app:
     build:
       context: .
-      dockerfile: Dockerfile
-    image: kpi-app:latest
+      target: web
+    image: kpi-v4-web:latest
     container_name: kpi-app
     restart: unless-stopped
-    environment:
-      NODE_ENV: production
-      PORT: 5000
-      KPI_LISTEN_HOST: 0.0.0.0
-    volumes:
-      - ./server/data:/app/server/data
+    depends_on:
+      - kpi-api
+    ports:
+      - "${KPI_PROD_HTTP_PORT:-5000}:5000"
     networks:
-      - proxy_net
+      kpi_prod_net:
+        ipv4_address: 172.30.70.10
+      proxy_net: {}
+
+volumes:
+  kpi_prod_pg_data:
+    name: kpi_prod_pg_data
 
 networks:
+  kpi_prod_net:
+    name: kpi_prod_net
+    ipam:
+      config:
+        - subnet: 172.30.70.0/24
   proxy_net:
     external: true

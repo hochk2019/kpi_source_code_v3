@@ -351,6 +351,7 @@ Source set: `docs/ux-improvement-backlog.md`
 - `cng-696w` (P3, bug, CLOSED 2026-12-11 - da sua — cua so tuoi chi ap cho lan tai thanh cong dau tien, F3 review 2026-12-09) - Staleness window 1.5s trong useReportViewerReadModel co the nuot cap nhat that sau import o tab khac.
 - `cng-k62d` (P3, bug, CLOSED 2026-12-11 - da sua — attachViewExtras tinh tren du lieu day du roi moi cat limit, F3 review 2026-12-09) - limit lam summary extras sai lech (staff.items bi cat truoc khi tinh daily/licensedDecls) — bay caller tuong lai.
 - `cng-j9pl` (P3, task, CLOSED 2026-12-18 - giai quyet trong cng-5vp7 muc D: /detail doc tu cache read model chung, do 5-6ms tren kho thu) - /detail rebuild toan bo read model moi lan goi; nut co chai hieu nang khi du lieu lon (hien ~230ms nen chap nhan duoc).
+- `cng-uav4` (P1, task, OPEN - xong phan ky thuat 2026-12-21, cho Lan kiem, so tay deploy/README-docker.md) - Deploy v4 len Docker may nay (cong 5000) va chuyen du lieu v3 sang PostgreSQL.
 - `cng-xke4` (P2, feature, CLOSED 2026-12-21 - commit cuc bo, spec .kiro/specs/adjustments-tab-redo) - Bao cao: lam lai tab Diem cong tru y tuong B — dai 4 so, nhan dinh, chon nhan vien xem chi tiet.
 - `cng-5ajv` (P2, feature, CLOSED 2026-12-20 - commit 21380e3, spec .kiro/specs/hq-view-upgrade) - Bao cao: nang cap tab Theo hai quan — chon chi cuc xem chi tiet, nhan dinh trong ky.
 - `cng-h0te` (P2, bug, CLOSED 2026-12-20 - Lan duyet, commit 3749009) - Bao cao: dong bo giao dien view Theo doanh nghiep va sua ten mau khong ton tai.
