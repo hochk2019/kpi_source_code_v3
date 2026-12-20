@@ -94,8 +94,18 @@ describe("buildTrendTeamSeries (design 6.2, chế độ Theo tổ)", () => {
 
   it("mỗi tháng một dòng, tháng vắng tổ thì null (không vẽ đường qua tháng đó)", () => {
     const { rows } = buildTrendTeamSeries(series);
-    expect(rows[0]).toEqual({ period: "09/2026", a: 10, b: 30, c: null });
-    expect(rows[2]).toEqual({ period: "11/2026", a: 50, b: 40, c: null });
+    expect(rows[0]).toEqual({
+      period: "09/2026",
+      a: { kpi: 10, decls: 4 },
+      b: { kpi: 30, decls: 9 },
+      c: null,
+    });
+    expect(rows[2]).toEqual({
+      period: "11/2026",
+      a: { kpi: 50, decls: 12 },
+      b: { kpi: 40, decls: 10 },
+      c: null,
+    });
   });
 
   it("chuỗi rỗng thì không có tổ", () => {

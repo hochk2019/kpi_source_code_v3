@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
-import { FileSpreadsheet, FileText, Printer } from "lucide-react";
+import { FileSpreadsheet, FileText, History, Printer } from "lucide-react";
 
 import { ExportDropdown } from "@/components/designSystem/primitives";
 import { buildInsights } from "@/components/reporting/overview/insights.js";
@@ -97,6 +97,8 @@ export interface ReportViewerExportMenuProps {
   columnVisibility?: Record<string, boolean>;
   /** Tải read model rows:1 đúng một lần khi bấm xuất (ReportViewer nối query hiện tại). */
   fetchExportReport?: () => Promise<unknown>;
+  canViewExportHistory?: boolean;
+  onOpenExportHistory?: () => void;
   deps?: Partial<ReportViewerExportDeps>;
 }
 
@@ -114,6 +116,8 @@ export function ReportViewerExportMenu({
   view = "overview",
   columnVisibility = {},
   fetchExportReport,
+  canViewExportHistory = false,
+  onOpenExportHistory,
   deps,
 }: ReportViewerExportMenuProps) {
   const [preparing, setPreparing] = useState(false);
@@ -134,19 +138,37 @@ export function ReportViewerExportMenu({
     [report],
   );
 
-  if (!canExport) return null;
+  if (!canExport && !canViewExportHistory) return null;
 
   const blockReason = resolveReportExportBlockReason({
     reportLoading,
     reportError,
     summary: report?.summary,
   });
-  const items = blockReason
-    ? BASE_ITEMS.map((item) => ({ ...item, disabled: true, disabledReason: blockReason, description: blockReason }))
-    : BASE_ITEMS;
+  const formatItems = !canExport
+    ? []
+    : blockReason
+      ? BASE_ITEMS.map((item) => ({ ...item, disabled: true, disabledReason: blockReason, description: blockReason }))
+      : BASE_ITEMS;
+  const items = canViewExportHistory
+    ? [
+        ...formatItems,
+        {
+          id: "history",
+          format: "history",
+          label: "Lịch sử xuất",
+          description: "Xem các lần xuất báo cáo trước đây",
+          icon: <History className="size-4" />,
+        },
+      ]
+    : formatItems;
 
   const handleExport = async (item: ExportItem) => {
-    if (blockReason || preparing || typeof fetchExportReport !== "function") return;
+    if (item.id === "history") {
+      onOpenExportHistory?.();
+      return;
+    }
+    if (!canExport || blockReason || preparing || typeof fetchExportReport !== "function") return;
     const { downloadXlsx, downloadCsv, print, toast: notify } = { ...DEFAULT_DEPS, ...deps };
     const format = item.format as ExportFormat;
 

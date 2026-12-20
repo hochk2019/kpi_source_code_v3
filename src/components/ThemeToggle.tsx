@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { Contrast, History, MonitorSmartphone, MoonStar, Palette, Sun } from 'lucide-react';
+import { Check, Contrast, History, MonitorSmartphone, MoonStar, Sun } from 'lucide-react';
 
 import {
 
@@ -41,7 +41,7 @@ interface ThemeOption {
 
 export default function ThemeToggle({ className = '' }: ThemeToggleProps) {
 
-  const { theme, resolvedTheme, setTheme, brand, setBrand, brandOptions } = useTheme();
+  const { theme, setTheme } = useTheme();
   // "Nhớ trạng thái trang" (Lan 2026-12-07): tùy chọn theo trình duyệt, mặc định bật (Lan đổi 2026-12-07), đặt cạnh các
   // tùy chọn hiển thị khác vì cũng dùng được khi chưa đăng nhập.
   const [rememberPageState, setRememberPageStateView] = React.useState<boolean>(() => readRememberPageState());
@@ -63,7 +63,7 @@ export default function ThemeToggle({ className = '' }: ThemeToggleProps) {
     { value: 'high-contrast', label: t('theme.highContrast'), description: t('theme.highContrastDesc'), icon: Contrast },
   ];
 
-  const active = theme === 'system' ? resolvedTheme : theme;
+  const active = theme;
 
   const ActiveIcon =
 
@@ -111,7 +111,7 @@ export default function ThemeToggle({ className = '' }: ThemeToggleProps) {
 
           const Icon = option.icon;
 
-          const selected = theme === option.value || (theme === 'system' && option.value === resolvedTheme);
+          const selected = theme === option.value;
 
           return (
 
@@ -121,13 +121,15 @@ export default function ThemeToggle({ className = '' }: ThemeToggleProps) {
 
               onSelect={() => setTheme(option.value)}
 
+              aria-current={selected ? 'true' : undefined}
+
               className={`flex items-start gap-3 text-sm ${selected ? 'text-[var(--ds-accent-strong)]' : ''}`}
 
             >
 
               <Icon className="mt-0.5 h-4 w-4 flex-shrink-0" />
 
-              <span>
+              <span className="min-w-0 flex-1">
 
                 <span className="block font-semibold">{option.label}</span>
 
@@ -135,73 +137,14 @@ export default function ThemeToggle({ className = '' }: ThemeToggleProps) {
 
               </span>
 
-            </DropdownMenuItem>
-
-          );
-
-        })}
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuLabel className="flex items-center gap-2">
-
-          <Palette className="h-4 w-4" />
-
-          {t('theme.brandPalette')}
-
-        </DropdownMenuLabel>
-
-        <DropdownMenuSeparator />
-
-        {brandOptions.map((option) => {
-
-          const selected = brand === option.value;
-
-          return (
-
-            <DropdownMenuItem
-
-              key={option.value}
-
-              onSelect={() => setBrand(option.value)}
-
-              className={`flex items-start gap-3 text-sm ${selected ? 'text-[var(--ds-accent-strong)]' : ''}`}
-
-            >
-
-              <span
-
-                className="mt-0.5 h-5 w-5 flex-shrink-0 overflow-hidden rounded-full border border-black/10"
-
-                style={{ background: option.gradient ?? option.preview }}
-
-                aria-hidden="true"
-
-              />
-
-              <span>
-
-                <span className="block font-semibold">{option.label}</span>
-
-                <span className="block text-xs text-[color:var(--ds-text-muted)]">{option.description}</span>
-
-              </span>
-
-              {selected && (
-
-                <span className="ml-auto mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft text-[10px] font-semibold uppercase text-brand-700">
-
-                  {t('theme.active')}
-
-                </span>
-
-              )}
+              {selected ? <Check className="mt-0.5 h-4 w-4 flex-shrink-0" aria-label={t('theme.active')} /> : null}
 
             </DropdownMenuItem>
 
           );
 
         })}
+
         <DropdownMenuSeparator />
         <DropdownMenuCheckboxItem
           checked={rememberPageState}

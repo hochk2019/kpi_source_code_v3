@@ -118,7 +118,6 @@ const translations = {
     'theme.highContrastDesc': 'Độ tương phản đậm, hỗ trợ người suy giảm thị lực',
     'theme.ariaLabel': 'Thay đổi theme giao diện',
     'theme.chooseStyle': 'Chọn phong cách hiển thị',
-    'theme.brandPalette': 'Bảng màu thương hiệu',
     'theme.active': 'Đang dùng',
     'theme.rememberPageState': 'Nhớ trạng thái trang',
     'theme.rememberPageStateDesc': 'Mở lại trang sẽ vào đúng tab, bộ lọc nhanh và kỳ của trang Tờ khai lần trước. Chỉ áp dụng trên trình duyệt này.',

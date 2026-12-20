@@ -25,8 +25,8 @@ function ScheduleMeta({ nextScheduleRun, scheduleAggregateStatus, scheduleCount 
       </span>
       <span className={META_PILL_CLASS}>
         {scheduleAggregateStatus?.available
-          ? "Read model tháng mặc định sẵn sàng"
-          : "Read model tháng mặc định chưa sẵn sàng"}
+          ? "Dữ liệu tháng mặc định đã sẵn sàng để gửi"
+          : "Dữ liệu tháng mặc định chưa sẵn sàng để gửi"}
       </span>
     </>
   );

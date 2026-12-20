@@ -746,3 +746,15 @@ Xu hướng 12 tháng (Lan yêu cầu): server `buildReportingTrend(months: 12)`
 Kiểm chứng: full suite 6816 PASS (server 2285, frontend 4238, rest 293; 1 skip); typecheck sạch; lint 0 lỗi; API accept 14/14; F2 lượt toàn bộ 11/14 — FAIL còn lại đều có bead (cng-2nc6 chỉ còn tab Tổ đội 390px, cng-nmdd bàn phím, cng-3oxr page-size).
 
 Bài học: (1) spread props sau `className` ghi đè class — gộp tường minh; (2) "chưa thấy item" ≠ "item không tồn tại" khi dữ liệu chưa tải — mọi effect dọn dẹp phải chờ danh sách đã có; (3) bước nghiệm thu trình duyệt phải cô lập khỏi tùy chọn đã lưu của bước trước.
+
+## 2026-12-19 - xu hướng theo tổ cách 2
+
+Lan chọn cách 2: mỗi tổ một ô, cột = tờ khai, đường = điểm KPI. Đồng bộ TrendChart Theo tổ, bảng, TeamKpiPanel Xu hướng, Excel sheet Xu hướng. Tổ count-only vẫn ngoài biểu đồ điểm.
+
+Verify: vitest 104 PASS; lint 0 lỗi; live 4180 1440/1024/768/390 sáng/tối, khách, bảng kéo ngang trên 390.
+
+## 2026-12-20 - bỏ tab Xu hướng trùng ở khối tổ đội
+
+Lan chọn cách 1: khối Điểm KPI theo tổ đội còn Tỷ trọng, Xếp hạng, So kỳ trước. Xu hướng theo tổ chỉ còn ở khối Xu hướng N tháng / Theo tổ. Pref `trend` cũ về `share`.
+
+Verify: test đỏ 4 rồi xanh; 5 file 101 PASS; lint 0 lỗi; live 4180 khối tổ đội 3 nút, Theo tổ vẫn 4 biểu đồ.

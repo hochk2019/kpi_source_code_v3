@@ -6,18 +6,14 @@ import { cn } from "@/lib/utils";
 
 // Sub-header view tabs cua trang "Bao cao KPI" (design.md muc 4): tablist trai,
 // khong animation, arrow-key theo chuan WAI-ARIA (Radix xu ly san).
-export function ReportViewTabs({ activeView, onChange, isGuest = false }) {
-  const views = isGuest
-    ? REPORT_VIEWS.filter((view) => view !== "schedule")
-    : REPORT_VIEWS;
-
+export function ReportViewTabs({ activeView, onChange }) {
   return (
     <TabsPrimitive.Root value={activeView} onValueChange={onChange}>
       <TabsPrimitive.List
         aria-label="Chế độ xem báo cáo"
         className="flex flex-wrap items-center gap-1"
       >
-        {views.map((view) => (
+        {REPORT_VIEWS.map((view) => (
           <TabsPrimitive.Trigger
             key={view}
             value={view}

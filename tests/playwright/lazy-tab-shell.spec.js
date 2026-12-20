@@ -79,10 +79,10 @@ test('tab báo cáo hiển thị trạng thái tải khi report center chunk cò
 
   releaseReportCenterChunk();
 
-  // Mo ta trang thuoc ReportCenterPanel — xuat hien ngay khi chunk tai xong,
-  // khong can cho ReportViewer lazy ben trong.
+  // ReportCenterPanel khong con dong mo ta; sau khi chunk tai xong hien fallback
+  // cua ReportViewer lazy ben trong.
   await expect(
-    reportsRoot.getByText('Xem chi tiết KPI theo nhân viên và tổ đội', { exact: false }),
+    reportsRoot.getByText('Đang tải báo cáo', { exact: false }),
   ).toBeVisible();
   await expect(loadingStatus).toBeHidden();
 });

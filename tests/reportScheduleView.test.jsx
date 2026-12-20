@@ -202,7 +202,7 @@ describe("ScheduleView — view Lịch gửi báo cáo theo design 4.5", () => {
       expect(within(dialog).getByText(/Lịch đang tạm tắt/i)).toBeTruthy();
       expect(within(dialog).getByText("Excel + PDF")).toBeTruthy();
       expect(within(dialog).getByText(/Không dùng email/i)).toBeTruthy();
-      expect(within(dialog).getByText(/read model tháng mặc định 01\/03\/2026 → 31\/03\/2026/i)).toBeTruthy();
+      expect(within(dialog).getByText(/Dữ liệu tháng mặc định 01\/03\/2026 → 31\/03\/2026/)).toBeTruthy();
       expect(within(dialog).getByText(/09:45 31\/03\/2026/)).toBeTruthy();
     } finally {
       vi.useRealTimers();

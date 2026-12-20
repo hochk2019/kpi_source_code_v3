@@ -128,16 +128,17 @@ describe("useReportViewerPreferences", () => {
     second.unmount();
   });
 
-  it("sanitizeTeamPanelView: bốn chế độ, giá trị lạ về share", async () => {
+  it("sanitizeTeamPanelView: ba chế độ, Xu hướng đã lưu và giá trị lạ về share", async () => {
     const { sanitizeTeamPanelView } = await import("../src/components/reporting/useReportViewerPreferences.js");
-    for (const mode of ["share", "rank", "trend", "prev"]) {
+    for (const mode of ["share", "rank", "prev"]) {
       expect(sanitizeTeamPanelView(mode)).toBe(mode);
     }
+    expect(sanitizeTeamPanelView("trend")).toBe("share");
     expect(sanitizeTeamPanelView("pie")).toBe("share");
     expect(sanitizeTeamPanelView(undefined)).toBe("share");
   });
 
-  it("teamPanelView: mặc định share, đọc rank/trend/prev đã lưu, giá trị lạ về share, đổi thì persist", async () => {
+  it("teamPanelView: mặc định share, đọc rank/prev đã lưu, Xu hướng cũ về share, đổi thì persist", async () => {
     const first = renderHook(() => useReportViewerPreferences());
     expect(first.result.current.teamPanelView).toBe("share");
     first.unmount();
@@ -146,6 +147,11 @@ describe("useReportViewerPreferences", () => {
     const second = renderHook(() => useReportViewerPreferences());
     expect(second.result.current.teamPanelView).toBe("rank");
     second.unmount();
+
+    window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ teamPanelView: "trend" }));
+    const storedTrend = renderHook(() => useReportViewerPreferences());
+    expect(storedTrend.result.current.teamPanelView).toBe("share");
+    storedTrend.unmount();
 
     window.localStorage.setItem(REPORT_PREFS_STORAGE_KEY, JSON.stringify({ teamPanelView: "pie" }));
     const third = renderHook(() => useReportViewerPreferences());

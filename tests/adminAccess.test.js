@@ -9,8 +9,12 @@ describe('D1 — resolveAdminViews (giong task B1)', () => {
     expect(resolveAdminViews({ auditView: true })).toEqual(['log']);
   });
 
-  it('accountManage → du 5 muc', () => {
-    expect(resolveAdminViews({ accountManage: true })).toEqual(['status', 'log', 'access', 'accounts', 'backup']);
+  it('accountManage → du 6 muc, ke ca lich gui', () => {
+    expect(resolveAdminViews({ accountManage: true })).toEqual(['status', 'log', 'access', 'accounts', 'backup', 'schedule']);
+  });
+
+  it('reportsSchedule → chi muc lich gui', () => {
+    expect(resolveAdminViews({ reportsSchedule: true })).toEqual(['schedule']);
   });
 
   it('dataHealthView → status', () => {
@@ -27,7 +31,7 @@ describe('D1 — resolveAdminViews (giong task B1)', () => {
 
   it('khong co quyen / null → []', () => {
     expect(resolveAdminViews(null)).toEqual([]);
-    expect(ADMIN_VIEW_IDS).toEqual(['status', 'log', 'access', 'accounts', 'backup']);
+    expect(ADMIN_VIEW_IDS).toEqual(['status', 'log', 'access', 'accounts', 'backup', 'schedule']);
   });
 });
 

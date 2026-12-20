@@ -4,20 +4,15 @@ import { refreshSharedKeys } from "@/lib/storageClient.js";
 import { toast } from "@/shared/toast.js";
 
 import {
-  createEmptyReportingSchedulesViewModel,
   createEmptyReportingViewModel,
-  fetchReportingSchedules,
   fetchReportingViewModel,
-  subscribeReportingSchedules,
 } from "../../../packages/api-client/src/reportingClient.js";
+import useReportingSchedules from "@/components/reporting/useReportingSchedules.js";
 
 const defaultDeps = {
-  createEmptyReportingSchedulesViewModel,
   createEmptyReportingViewModel,
-  fetchReportingSchedules,
   fetchReportingViewModel,
   refreshSharedKeys,
-  subscribeReportingSchedules,
   toast,
 };
 
@@ -105,23 +100,6 @@ function isEquivalentMainRule(settledMain, effectiveRuleId, activeRuleId) {
   return false;
 }
 
-// Lịch gửi báo cáo cùng cơ chế: StrictMode mount hai lần chỉ đi một request (cng-79j9).
-// Khóa theo chính hàm fetch để deps giả trong test không dùng chung promise với nhau.
-const inflightScheduleRequests = new Map();
-
-function fetchSchedulesDeduped(deps) {
-  const fetcher = deps.fetchReportingSchedules;
-  const inflight = inflightScheduleRequests.get(fetcher);
-  if (inflight) {
-    return inflight;
-  }
-  const promise = Promise.resolve(fetcher()).finally(() => {
-    inflightScheduleRequests.delete(fetcher);
-  });
-  inflightScheduleRequests.set(fetcher, promise);
-  return promise;
-}
-
 // Một request /api/v4/reporting/view cho mỗi (from, to, ruleId, version) với rows:false
 // (spec report-page-upgrade design mục 13): rows tờ khai chi tiết tải lười qua
 // useReportDetailRows khi dialog cần. Không còn request kỳ trước riêng — số liệu
@@ -140,10 +118,14 @@ export default function useReportViewerReadModel({
   deps = defaultDeps,
 }) {
   const [version, setVersion] = useState(0);
+  const [scheduleReloadNonce, setScheduleReloadNonce] = useState(0);
   const [reloading, setReloading] = useState(false);
-  const [scheduleReadModel, setScheduleReadModel] = useState(() =>
-    deps.createEmptyReportingSchedulesViewModel(),
-  );
+  const scheduleReadModel = useReportingSchedules({
+    enabled: schedulesEnabled,
+    version,
+    reloadNonce: scheduleReloadNonce,
+    deps,
+  });
   const [report, setReport] = useState(() =>
     deps.createEmptyReportingViewModel({ from, to }, rules),
   );
@@ -163,7 +145,6 @@ export default function useReportViewerReadModel({
   // là tươi — nếu không, thay đổi thật trong 1.5s sau đó bị nuốt và màn hình lỗi đứng yên.
   const lastSettledRef = useRef({ main: null, baseline: null });
   const settledOnceRef = useRef(false);
-  const schedulesSettledAtRef = useRef(0);
   const forceNextFetchRef = useRef(false);
 
   const bumpVersion = useCallback(() => {
@@ -180,7 +161,7 @@ export default function useReportViewerReadModel({
     try {
       await depsRef.current.refreshSharedKeys(refreshKeys);
       forceNextFetchRef.current = true;
-      schedulesSettledAtRef.current = 0;
+      setScheduleReloadNonce((value) => value + 1);
       bumpVersion();
       depsRef.current.toast.success?.("Đã tải lại dữ liệu báo cáo KPI mới nhất.");
     } catch (error) {
@@ -305,51 +286,6 @@ export default function useReportViewerReadModel({
       cancelled = true;
     };
   }, [activeRuleId, from, selectedRuleId, selectedRuleKey, to, version]);
-
-  useEffect(() => {
-    if (!schedulesEnabled) {
-      setScheduleReadModel(depsRef.current.createEmptyReportingSchedulesViewModel());
-      return undefined;
-    }
-    let cancelled = false;
-    const unsubscribe = depsRef.current.subscribeReportingSchedules((nextSchedules) => {
-      if (!cancelled) {
-        setScheduleReadModel(nextSchedules);
-      }
-    });
-
-    async function loadScheduleReadModel() {
-      // Bump version ngay sau khi vừa tải (hydration echo pha boot) không mang lịch mới;
-      // thay đổi thật đến qua subscribeReportingSchedules ở trên (cng-79j9).
-      if (Date.now() - schedulesSettledAtRef.current < 1500) {
-        return;
-      }
-      try {
-        const nextSchedules = await fetchSchedulesDeduped(depsRef.current);
-        schedulesSettledAtRef.current = Date.now();
-
-        if (cancelled) {
-          return;
-        }
-
-        setScheduleReadModel(nextSchedules);
-      } catch (error) {
-        if (cancelled) {
-          return;
-        }
-
-        console.error("Không thể tải read-model lịch báo cáo KPI", error);
-        setScheduleReadModel(depsRef.current.createEmptyReportingSchedulesViewModel());
-      }
-    }
-
-    loadScheduleReadModel();
-
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
-  }, [schedulesEnabled, version]);
 
   return {
     baselineSummary,

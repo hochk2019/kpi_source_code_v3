@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { PanelTitle } from "@/components/reporting/shared/PanelTitle.jsx";
-import { TeamLegend, TeamTrendChart } from "@/components/reporting/overview/TeamTrendChart.jsx";
+import { TeamTrendChart } from "@/components/reporting/overview/TeamTrendChart.jsx";
 import { ReportTooltip } from "@/components/reporting/shared/ReportTooltip.jsx";
 import { SegmentedControl } from "@/components/reporting/shared/SegmentedControl.jsx";
 import {
@@ -47,15 +47,15 @@ function AllLegend() {
 }
 
 function TrendTable({ mode, rows, teamSeries }) {
-  const numberCell = "py-1.5 pr-4 text-right tabular-nums";
-  const head = "py-1.5 pr-4 font-medium text-right";
+  const numberCell = "whitespace-nowrap py-1.5 pr-4 text-right tabular-nums";
+  const head = "whitespace-nowrap py-1.5 pr-4 font-medium text-right";
 
   return (
     <div className="mt-4 overflow-auto">
-      <table className="w-full text-sm">
+      <table className="w-full min-w-max text-sm">
         <thead>
           <tr className="border-b border-[color:var(--ds-border-subtle)] text-left text-xs text-[color:var(--ds-text-muted)]">
-            <th scope="col" className="py-1.5 pr-4 font-medium">Tháng</th>
+            <th scope="col" className="whitespace-nowrap py-1.5 pr-4 font-medium">Tháng</th>
             {mode === "all" ? (
               <>
                 <th scope="col" className={head}>Tờ khai</th>
@@ -64,16 +64,17 @@ function TrendTable({ mode, rows, teamSeries }) {
                 <th scope="col" className={head}>Điểm KPI năm trước</th>
               </>
             ) : (
-              teamSeries.teams.map((team) => (
-                <th key={team.key} scope="col" className={head}>{team.name}</th>
-              ))
+              teamSeries.teams.flatMap((team) => [
+                <th key={`${team.key}-decls`} scope="col" className={head}>{`${team.name} · Tờ khai`}</th>,
+                <th key={`${team.key}-kpi`} scope="col" className={head}>{`${team.name} · Điểm KPI`}</th>,
+              ])
             )}
           </tr>
         </thead>
         <tbody>
           {(mode === "all" ? rows : teamSeries.rows).map((row) => (
             <tr key={row.period} className="border-b border-[color:var(--ds-border-subtle)] last:border-b-0">
-              <td className="py-1.5 pr-4 text-[color:var(--ds-text-primary)]">{row.period}</td>
+              <td className="whitespace-nowrap py-1.5 pr-4 text-[color:var(--ds-text-primary)]">{row.period}</td>
               {mode === "all" ? (
                 <>
                   <td className={`${numberCell} text-[color:var(--ds-text-primary)]`}>{formatTrendValue(row.decls, "decls")}</td>
@@ -86,11 +87,17 @@ function TrendTable({ mode, rows, teamSeries }) {
                   </td>
                 </>
               ) : (
-                teamSeries.teams.map((team) => (
-                  <td key={team.key} className={`${numberCell} text-[color:var(--ds-text-primary)]`}>
-                    {row[team.key] === null ? "—" : formatTrendValue(row[team.key], "kpi")}
-                  </td>
-                ))
+                teamSeries.teams.flatMap((team) => {
+                  const value = row[team.key];
+                  return [
+                    <td key={`${team.key}-decls`} className={`${numberCell} text-[color:var(--ds-text-primary)]`}>
+                      {value === null ? "—" : formatTrendValue(value.decls, "decls")}
+                    </td>,
+                    <td key={`${team.key}-kpi`} className={`${numberCell} text-[color:var(--ds-text-primary)]`}>
+                      {value === null ? "—" : formatTrendValue(value.kpi, "kpi")}
+                    </td>,
+                  ];
+                })
               )}
             </tr>
           ))}
@@ -102,7 +109,8 @@ function TrendTable({ mode, rows, teamSeries }) {
 
 // Biểu đồ "Xu hướng 6 tháng" của view Tổng quan (spec report-page-upgrade design 6.2): sáu tháng kết thúc ở
 // tháng của kỳ đang chọn, không đổi theo kỳ. Chế độ "Tờ khai và điểm KPI": cột = số tờ khai (trục trái),
-// đường = điểm KPI (trục phải), đường đứt = điểm KPI cùng kỳ năm trước. Chế độ "Theo tổ": mỗi tổ một đường.
+// đường = điểm KPI (trục phải), đường đứt = điểm KPI cùng kỳ năm trước. Chế độ "Theo tổ": mỗi tổ một ô,
+// cột = số tờ khai, đường = điểm KPI.
 // Animation do prop animate điều khiển (design 12: vào trang một lần mỗi kỳ, tắt khi reduced-motion).
 // months (6 | 12) chỉ đổi tiêu đề/nhãn: ReportOverviewView đã cắt data theo lựa chọn; có
 // onMonthsChange thì hiện nút chọn 6/12 tháng.
@@ -128,7 +136,7 @@ export function TrendChart({ data = [], animate = false, months = 6, onMonthsCha
   const ariaLabel =
     mode === "all"
       ? `Số tờ khai và điểm KPI ${months} tháng gần đây, có điểm KPI cùng kỳ năm trước`
-      : `Điểm KPI của từng tổ trong ${months} tháng gần đây`;
+      : `Số tờ khai và điểm KPI của từng tổ trong ${months} tháng gần đây`;
 
   return (
     <section className={SECTION_CLASS}>
@@ -169,10 +177,12 @@ export function TrendChart({ data = [], animate = false, months = 6, onMonthsCha
         <TrendTable mode={mode} rows={rows} teamSeries={teamSeries} />
       ) : (
         <>
-          <div className="mt-4 h-64 w-full" role="img" aria-label={ariaLabel}>
-            {mode === "team" ? (
+          {mode === "team" ? (
+            <div className="mt-4">
               <TeamTrendChart teamSeries={teamSeries} animationActive={animationActive} />
-            ) : (
+            </div>
+          ) : (
+          <div className="mt-4 h-64 w-full" role="img" aria-label={ariaLabel}>
             <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={rows} margin={{ top: 10, right: 12, left: 0, bottom: 0 }} accessibilityLayer>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--ds-border-subtle)" />
@@ -222,9 +232,9 @@ export function TrendChart({ data = [], animate = false, months = 6, onMonthsCha
                   />
                 </ComposedChart>
             </ResponsiveContainer>
-            )}
           </div>
-          {mode === "all" ? <AllLegend /> : <TeamLegend teams={teamSeries.teams} />}
+          )}
+          {mode === "all" ? <AllLegend /> : null}
         </>
       )}
     </section>

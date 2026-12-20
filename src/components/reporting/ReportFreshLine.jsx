@@ -2,11 +2,6 @@ import React from "react";
 
 const pad2 = (value) => String(value).padStart(2, "0");
 
-function formatDate(iso) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
-  return match ? `${match[3]}/${match[2]}/${match[1]}` : "";
-}
-
 function formatDateTime(iso) {
   const date = new Date(iso);
   if (!iso || Number.isNaN(date.getTime())) return "";
@@ -14,20 +9,17 @@ function formatDateTime(iso) {
 }
 
 /**
- * Dòng dưới thanh công cụ (spec report-page-upgrade design mục 11): kỳ đang xem, giờ cập nhật ECUS
- * (chỉ người đăng nhập) và số tờ khai về muộn sau khi tháng đã chốt.
+ * Dòng dưới thanh công cụ: giờ cập nhật ECUS (chỉ người đăng nhập) và số tờ khai về muộn
+ * sau khi tháng đã chốt. Kỳ đang xem đã nằm ở hai ô Từ / Đến.
  */
-export function ReportFreshLine({ from, to, loggedIn = false, syncedAt = "", lateCount = 0, lateHref = "" }) {
-  const fromText = formatDate(from);
-  const toText = formatDate(to);
+export function ReportFreshLine({ loggedIn = false, syncedAt = "", lateCount = 0, lateHref = "" }) {
   const syncedText = loggedIn ? formatDateTime(syncedAt) : "";
   const late = Number(lateCount) > 0 ? Math.floor(Number(lateCount)) : 0;
 
-  if (!(fromText && toText) && !syncedText && !late) return null;
+  if (!syncedText && !late) return null;
 
   return (
     <p className="text-xs text-[color:var(--ds-text-muted)] print:hidden">
-      {fromText && toText ? <>Kỳ đang xem: {fromText} đến {toText}. </> : null}
       {syncedText ? <>Dữ liệu ECUS cập nhật lúc {syncedText}. </> : null}
       {late ? (
         <>

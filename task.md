@@ -1,5 +1,29 @@
 ## Handoff
 
+Done: bỏ tab Xu hướng trùng ở khối Điểm KPI theo tổ đội (2026-12-20, Lan chọn cách 1). Khối tổ đội còn Tỷ trọng, Xếp hạng, So kỳ trước. Xu hướng theo tổ chỉ còn ở khối Xu hướng N tháng / Theo tổ, kể cả tab Theo tổ đội khi xem Biểu đồ. Ai đã lưu tab Xu hướng sẽ mở lại Tỷ trọng.
+Verify: test đỏ trước rồi xanh; vitest rankedList + useReportViewerPreferences + reportOverviewView + trendChart + reportTeamsView PASS 101; pnpm lint 0 lỗi; typecheck:frontend vẫn lỗi sẵn appShellNavigation.ts:208. Live 4180: khối tổ đội 3 nút, Theo tổ vẫn 4 biểu đồ, tab Theo tổ đội/Biểu đồ 3 nút, 1440/1024/768/390, sáng/tối, khách.
+Risk: typecheck frontend vẫn đỏ ở dòng cũ. Các thay đổi trước đó vẫn chưa commit.
+Decision: Lan chọn bỏ tab Xu hướng ở khối tổ đội, giữ Theo tổ ở khối Xu hướng.
+Next: Lan thử trên http://127.0.0.1:4180/?tab=reports rồi commit khi Lan bảo. KHÔNG PUSH.
+
+Done: xu hướng theo tổ theo cách 2 (2026-12-19). Mỗi tổ một ô: cột = số tờ khai, đường = điểm KPI. Đã đồng bộ chế độ Theo tổ của Xu hướng, bảng Xem dạng bảng, khối Điểm KPI theo tổ đội chế độ Xu hướng, và sheet Excel Xu hướng. Tổ chỉ đếm số tờ vẫn không vào biểu đồ điểm; dòng chú thích cũ giữ nguyên. Team 2 hiện vì có tờ ở tháng 10–11.
+Verify: 2026-12-20 chạy lại vitest 104 test PASS; pnpm lint 0 lỗi; typecheck:frontend vẫn lỗi sẵn ở appShellNavigation.ts:208 (label ''), dòng này có trên HEAD. Live 4180: 4 ô tổ, bảng đủ cột tờ khai/KPI, Excel sheet Xu hướng 12 tháng có cột tổ, nền tối, 390 không tràn ngang, khách xem được.
+Risk: bảng Theo tổ nhiều cột nên trên điện thoại phải kéo ngang trong khung. Typecheck frontend vẫn đỏ ở dòng cũ. Các thay đổi theme/sidebar/bộ lọc tờ khai/dọn trang báo cáo vẫn chưa commit.
+Decision: Lan chọn cách 2. Tổng tờ khai mỗi tổ, không tách nhập/xuất. Tổ chỉ đếm số tờ không vẽ trên biểu đồ điểm.
+Next: Lan thử trên http://127.0.0.1:4180/?tab=reports rồi commit khi Lan bảo. KHÔNG PUSH.
+
+Done: go khoang trong con sot tren Bao cao KPI (2026-12-19). Sau lan don truoc, trang van de hai hang trong: mot o neo trong phia tren + hang subhead rong vi nut Quay lai truyen vao du khong co. Tab bao cao cach thanh tren 44px; To khai cach 16px. Da bo hang trong, khong ve hang subhead khi khong co nut. Live 4180: Bao cao va To khai deu cach thanh tren 16px o 1440; da xem anh 1440/1024/768/390, sang/toi, khach, va 5 view con lai.
+Verify: vitest 78 test cac file lien quan PASS; pnpm lint 0 loi; typecheck:frontend van loi san o appShellNavigation.ts:208 (label ''), khong phai do dot nay. Probe .tmp da do gap 44 -> 16 va chup anh, da xem bang mat.
+Risk: typecheck frontend van do o dong cu. Cac thay doi theme/sidebar/bo loc to khai/don trang bao cao van chua commit.
+Decision: khoang trong khong dung de chua gi; la phan chua bo het o lan don truoc. Tu nay viec UI xong phai do va xem trang that, khong chi kiem chu/nut.
+Next: Lan thu tren http://127.0.0.1:4180/?tab=reports roi commit khi Lan bao. KHONG PUSH.
+
+Done: don trang Bao cao KPI (2026-12-19) — bo dong mo ta va nut Xet duyet; Lich su xuat nam trong menu Xuat bao cao; bo cau "Ky dang xem"; chuyen Lich gui bao cao sang Quan tri (nguoi co reportsSchedule thay muc Quan tri); link cu ?tab=reports&view=schedule mo dung muc moi; cau trang thai lich gui doi sang tieng Viet. O ngay Tu/Den da hien dd/mm/yyyy tren 4180 nen khong doi.
+Verify: vitest 211 test cac file da sua PASS; pnpm lint 0 loi; typecheck:server-v4 exit 0; typecheck:frontend loi san o appShellNavigation.ts:208 (label ''), khong phai do dot nay. Kiem 4180: khong con dong mo ta/nut xet duyet/tab lich gui; menu Xuat co Lich su xuat va mo Nhat ky xuat; link cu mo Quan tri > Lich gui bao cao.
+Risk: nguoi chi co reportsSchedule thay Quan tri voi mot muc Lich gui. typecheck frontend van do o dong cu.
+Decision: Lan chot 4 diem don trang; o ngay giu nguyen vi da dung kieu Viet.
+Next: Lan thu tren http://127.0.0.1:4180/?tab=reports roi commit khi Lan bao. KHONG PUSH. Cac thay doi theme/sidebar/bo loc to khai van chua commit.
+
 Done: 4 bead toc do doc (cng-2hho, cng-9qhj, cng-86k7, cng-628c) + 2 sua on dinh (cache/pg pool) — 2026-12-18 dem. (1) cng-2hho: /reporting/schedules chi doc aggregate status da luu, khong materialize snapshot mac dinh. (2) cng-86k7: bao cao doc tờ khai theo cua so buildReportingDeclarationReadRange + single-flight cache view. (3) cng-628c: Doi nhom dung cung kỳ Thang nay nhu Bao cao (01→cuoi thang). (4) cng-9qhj: trang Quy tac KPI khong tai decl_rows_v1 — catalog/test-declarations/rule-impact-simulate/rule-timeline-impact tren may chu; tab Thu tinh diem lazy 50 to.
 Verify: pnpm test:safe:all PASS 721/722 file 8108 test 0 fail 2 skip (log .tmp/test-runs/20261218-222447-all sau sua postgresRuleEditorCatalog); typecheck 2 phia exit 0; pnpm lint 0 loi.
 Risk: mo phong/mo hop thoai tac dong quy tac van doc toan bo tờ khai tren may chu khi nguoi dung bam (khong anh huong mo trang). SQLite/dev khong co editor-catalog (501).
@@ -1379,8 +1403,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 ## Active Slice
 
 -- Bead: cng-5vp7 perf-read-speedup (spec .kiro/specs/perf-read-speedup)
--- Status: NGHIEM THU XONG 2026-12-18 cho Lan thu tren 4180 roi commit theo nhom khi Lan bao. KHONG PUSH. cng-uiyo slip-type-catalog DA COMMIT 3 nhom (c4d7d9c/165c493/750c01e). cng-em59 XONG + commit cuc bo (Lan bao commit 2026-12-17).
--- Last updated: 2026-12-18 (cng-5vp7 nghiem thu xong)
+-- Status: NGHIEM THU XONG 2026-12-18 cho Lan thu tren 4180 roi commit theo nhom khi Lan bao. KHONG PUSH. cng-uiyo slip-type-catalog DA COMMIT 3 nhom (c4d7d9c/165c493/750c01e). cng-em59 XONG + commit cuc bo (Lan bao commit 2026-12-17). Việc UI 2026-12-19 (dọn Báo cáo, xu hướng theo tổ cách 2) nằm ở Handoff đầu file, chưa commit.
+-- Last updated: 2026-12-19 (xu hướng theo tổ cách 2; bead active vẫn cng-5vp7 chờ Lan thử)
 -- Handoff: muc Handoff moi nhat o dau file. Stack test: API 5001, UI 4180, DB postgres host port 25433 (Windows khoa dai 5433-5532 sau hibernate — chi tiet o entry popover). KHONG goi dong bo ECUS tren stack test (noi ECUS that). Module email/Zalo cng-7ft6.8 Lan HOAN lai lam sau.
 
 ## Previous Active Slice (Task 7.4 v4-production-write-cutover)

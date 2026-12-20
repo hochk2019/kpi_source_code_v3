@@ -372,17 +372,22 @@ tooltip = title "Tờ khai có giấy phép"; lines "<licensedDecls> trên <decl
 
 **`TrendChart`** reads `report.trend.series` (six months). Modes (`SegmentedControl`): `all`
 "Tờ khai và điểm KPI" (default) and `team` "Theo tổ"; button "Xem dạng bảng".
+Lan 2026-12-19: mode `team` shows declarations and KPI together, one chart per team.
 
 - Mode `all` (L11): one `ComposedChart` with the encoding of section 4: `Bar` `decls`, `Line`
   `kpi`, and `Line` `kpiPrev` dashed in `--ds-text-muted` on the right axis (no line through a
   month whose `kpiPrev` is null). Legend: the two texts of section 4 and "Điểm KPI cùng kỳ năm
   trước". `aria-label` "Số tờ khai và điểm KPI 6 tháng gần đây, có điểm KPI cùng kỳ năm trước".
-- Mode `team`: one line per team that appears in any month, colours `--ds-chart-1..5` in the
-  order of the teams of the last month by points (more than five teams: the fifth colour is
-  reused with a dashed stroke); tooltip: title `Tháng MM/YYYY`, one line per team
-  `<tên tổ>: <điểm, 1 decimal>`.
+- Mode `team` (Lan chọn cách 2, 2026-12-19): one small combo chart per team that appears in
+  any month, ordered like before by last-month points. Grid: one column, two from `md`.
+  Each chart: `Bar` `decls` in the team colour `--ds-chart-1..5` on the left axis, `Line`
+  `kpi` in `--ds-text-primary` on the right axis. Tooltip of a team-month: title `Tháng MM/YYYY`,
+  team name, `Tờ khai: <n>`, `Điểm KPI: <điểm, 1 decimal>`. Legend: "Tờ khai (cột, trục trái)"
+  and "Điểm KPI (đường, trục phải)". Count-only teams stay out of these charts, as before.
+  Lan 2026-12-20: these team charts appear only here, not again in `TeamKpiPanel`.
 - Table: mode `all` columns Tháng, Tờ khai, Điểm KPI, Tờ khai năm trước, Điểm KPI năm trước
-  ("—" when null); mode `team`: Tháng and one column per team.
+  ("—" when null); mode `team`: Tháng and, for each team, `<tên tổ> · Tờ khai` and
+  `<tên tổ> · Điểm KPI`.
 
 `overviewMath.js` (the two functions lose their `metric` parameter; rewrite their tests):
 
@@ -431,8 +436,8 @@ export function buildRankMoves(staffList, previousStaff) // -> Map<key, number|n
 | 3 | a, m (count-only), b | a:1, b:2 | a 0, b 0 (m has no entry) |
 | 4 | a | previous `null` | a null |
 
-**`TeamKpiPanel`**: modes `share` (default), `rank`, `trend`, `prev`; `sanitizeTeamPanelView`
-accepts the four values and falls back to `share`.
+**`TeamKpiPanel`**: modes `share` (default), `rank`, `prev`; `sanitizeTeamPanelView`
+accepts the three values and falls back to `share`. Saved `trend` also falls back to `share`.
 
 - `share` (L12): two donuts side by side, "Điểm KPI" (centre: total points, 1 decimal, caption
   "Tổng điểm") and "Tờ khai" (centre: total declarations, caption "Tổng tờ khai"), and one legend
@@ -462,11 +467,11 @@ export function buildTeamShares(teamList)
 | 3 | no team | totals 0, rows `[]` |
 | 4 | A 0 0; B 0 0 | shares all 0, two rows in name order |
 
-- `rank`: as today. `trend`: the team lines of `TrendChart` mode `team` with a legend. `prev`:
+- `rank`: as today. `prev`:
   per team two bars, "Kỳ này" (`--ds-chart-1`) and "Kỳ trước" (`--ds-chart-5`, opacity 0.6) from
   `report.previous.teams` (a team absent there has 0); tooltip: team, "Kỳ này: x", "Kỳ trước: y",
   "Thay đổi: ±z%" (the third line absent when y is 0).
-- Modes `rank`, `trend`, `prev` never show count-only teams; under the block, when count-only
+- Modes `rank` and `prev` never show count-only teams; under the block, when count-only
   teams exist: "<tên>: <n> tờ khai, chỉ đếm số tờ, không tính điểm."
 
 **`TopCompaniesPanel`**: content and its select 5 / 10 / 20 unchanged; caption of L8; under the
@@ -931,7 +936,7 @@ Sheets, in this order; a sheet whose table has no rows is left out, except the f
 | Theo nhân viên | Hạng (int), Thay đổi hạng (int), Nhân viên, Tổ đội, Tờ khai, Mục hàng, Điểm KPI, Cộng trừ, Tổng điểm, Doanh nghiệp (int), So với trung bình tổ (%), the visible optional columns except "Mục hàng", Ghi chú | one row per person; empty text where the page shows nothing (rank of a count-only person, movement without a baseline) |
 | Theo doanh nghiệp | Doanh nghiệp, MST (text), Nhân viên phụ trách, Tờ khai (int), Tỷ trọng (%), Điểm KPI, Mới trong kỳ (text "Có" / "Không") | one row per company |
 | Theo ngày | Ngày (date), Thứ (text), Tờ khai (int), Điểm KPI | every day of `report.daily` |
-| Xu hướng 6 tháng | Tháng (text), Tờ khai (int), Điểm KPI, Tờ khai năm trước, Điểm KPI năm trước | the six entries of `report.trend.series`; empty text for null |
+| Xu hướng 6 tháng | Tháng (text), Tờ khai (int), Điểm KPI, Tờ khai năm trước, Điểm KPI năm trước, then for each team `<tên tổ> · Tờ khai` and `<tên tổ> · Điểm KPI` | the six entries of `report.trend.series`; empty text for null; team columns omitted when the series has no teams |
 | Tờ khai | the columns of today's "Chi tiết" | the rows of all staff items with `isAdjustment` not true |
 | Phiếu điểm | Tháng (text), Nhân viên, Tổ đội, Loại, Số lượng (decimal), Điểm (decimal), Ghi chú | `report.adjustments.applied` |
 

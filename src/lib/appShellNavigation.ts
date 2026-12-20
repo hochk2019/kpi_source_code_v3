@@ -160,10 +160,10 @@ export const APP_TAB_DEFINITIONS = Object.freeze([
     label: 'Quản trị',
     icon: ShieldCheck,
     railLabel: 'Quản trị',
-    tooltip: 'Tình trạng hệ thống, nhật ký, truy cập, tài khoản và sao lưu',
+    tooltip: 'Tình trạng hệ thống, nhật ký, truy cập, tài khoản, sao lưu và lịch gửi báo cáo',
     commandLabel: 'Đi tới Quản trị',
-    commandDescription: 'Tình trạng hệ thống, nhật ký, truy cập, tài khoản, sao lưu',
-    commandKeywords: ['quan tri', 'tai khoan', 'nhat ky', 'sao luu', 'truy cap', 'he thong'],
+    commandDescription: 'Tình trạng hệ thống, nhật ký, truy cập, tài khoản, sao lưu, lịch gửi báo cáo',
+    commandKeywords: ['quan tri', 'tai khoan', 'nhat ky', 'sao luu', 'truy cap', 'he thong', 'lich gui'],
     isVisible: (access) => access.adminViews.length > 0,
   },
 ]);
@@ -333,6 +333,20 @@ function legacyAdminAliasContent(
   return params.toString();
 }
 
+// Link cũ của lịch gửi: ?tab=reports&view=schedule → trang Quản trị, mục schedule.
+function resolveLegacyReportScheduleTab(
+  params: URLSearchParams,
+  requestedTab: string | null,
+): string | null {
+  if (params.get('view') !== 'schedule') {
+    return requestedTab;
+  }
+  if (requestedTab && requestedTab !== 'reports') {
+    return requestedTab;
+  }
+  return 'admin';
+}
+
 function applyTabAlias(tabId: string | null | undefined): string | null {
   if (!tabId) {
     return null;
@@ -376,7 +390,7 @@ export function parseAppShellLocation(
 ): AppShellLocation {
   const params = createSearchParams(search);
   const requestedSection = params.get(APP_SHELL_SECTION_QUERY_PARAM);
-  const requestedTab = params.get(APP_SHELL_TAB_QUERY_PARAM);
+  const requestedTab = resolveLegacyReportScheduleTab(params, params.get(APP_SHELL_TAB_QUERY_PARAM));
   const tab = resolveVisibleAppTab(requestedTab, currentUser, fallbackTab, requestedSection, resolution);
 
   return {
@@ -617,6 +631,10 @@ export function planTabShellWrite({
 
   if (remember && previousTab) {
     nextMemory[previousTab] = pickRememberedParams(contentParams, previousTab, today);
+  }
+  // Link cũ ?tab=reports&view=schedule chuyển sang mục Lịch gửi của Quản trị.
+  if (urlTab === 'reports' && resolvedActiveTab === 'admin' && createSearchParams(currentSearch).get('view') === 'schedule') {
+    return write('view=schedule', true);
   }
   // admin-area-upgrade D6 (design 2.2): URL tab cu alias ve admin — tiem view mac dinh;
   // noi dung alias thang bo nho (nguoi dung mo link co y dinh ro rang).

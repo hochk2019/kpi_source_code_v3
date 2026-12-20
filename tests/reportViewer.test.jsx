@@ -224,20 +224,8 @@ describe("ReportViewer", () => {
     render(<ReportViewer currentUser={{ role: "admin", username: "admin", permissions: { reportsSchedule: true, accountManage: true } }} />);
 
     expect((await screen.findAllByRole("group", { name: /điều khiển báo cáo kpi/i })).length).toBeGreaterThan(0);
-
-    // Panel lich gui chi render o view "Lich gui bao cao" (spec ui-refresh-2026 task 2.2)
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Lịch gửi báo cáo" }), { button: 0 });
-
-    // Landmark region cho khu vuc lich gui (design 4.5 task 2.9b: sub-tabs + dialog, khong con form inline)
-    expect((await screen.findAllByRole("region", { name: /lịch gửi báo cáo kpi/i })).length).toBeGreaterThan(0);
-
-    // admin-area-upgrade D6: khung sub-tab bi go — Lịch sử xuất chuyển về Quản trị (design 2.2).
-    expect(screen.queryByRole("tablist", { name: /khu vực lịch gửi báo cáo/i })).toBeNull();
-    expect(screen.queryByRole("tab", { name: "Lịch sử xuất" })).toBeNull();
-
-    // Form tao lich mo trong dialog modal co ten truy cap (thay form inline + nut thu gon cu)
-    fireEvent.click(screen.getByRole("button", { name: /tạo lịch gửi/i }));
-    expect(await screen.findByRole("dialog", { name: /tạo lịch gửi/i })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Lịch gửi báo cáo" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /lịch gửi báo cáo kpi/i })).toBeNull();
   });
 
   it("tách report workspace thành insight, drill-down và lịch gửi theo thứ tự đọc mobile-first", async () => {
@@ -277,11 +265,7 @@ describe("ReportViewer", () => {
     expect((await screen.findAllByRole("region", { name: /khám phá phạm vi báo cáo kpi/i })).length).toBeGreaterThan(0);
     expect(document.getElementById("report-viewer-explorer")).toBeTruthy();
     expect(document.getElementById("report-viewer-notes")).toBeNull();
-
-    // View Lich gui: schedule region + anchor
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Lịch gửi báo cáo" }), { button: 0 });
-    expect((await screen.findAllByRole("region", { name: /lịch gửi báo cáo kpi/i })).length).toBeGreaterThan(0);
-    expect(document.getElementById("report-viewer-schedule")).toBeTruthy();
-    expect(document.getElementById("report-viewer-explorer")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Lịch gửi báo cáo" })).toBeNull();
+    expect(document.getElementById("report-viewer-schedule")).toBeNull();
   });
 });

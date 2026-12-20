@@ -508,7 +508,7 @@ describe('seedVisualAdmin — hop thu chuong va tinh nhat quan', () => {
     expect(body.count).toBe(expected.length);
   });
 
-  it('admin mo duoc ca 5 muc, khop ADMIN_VIEW_IDS', () => {
+  it('admin mo duoc moi muc, khop ADMIN_VIEW_IDS', () => {
     expect(resolveAdminViews(getPermissionTemplate('admin'))).toEqual(ADMIN_VIEW_IDS);
   });
 

@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import ThemeToggle from "../src/components/ThemeToggle";
@@ -12,6 +12,7 @@ describe("ThemeToggle — nút Nhớ trạng thái trang", () => {
     window.localStorage.clear();
   });
   afterEach(() => {
+    cleanup();
     window.localStorage.clear();
   });
 
@@ -51,5 +52,29 @@ describe("ThemeToggle — nút Nhớ trạng thái trang", () => {
     );
     const triggers = screen.getAllByRole("button", { name: /giao diện|Theo hệ thống|Tương phản/i });
     expect(triggers.some((button) => button.textContent.includes("Tương phản cao"))).toBe(true);
+  });
+
+  it('không còn bảng màu thương hiệu; chế độ đang chọn có dấu Đang dùng', async () => {
+    const user = userEvent.setup();
+    const value = {
+      theme: "light",
+      resolvedTheme: "light",
+      brand: "golden",
+      setTheme: () => {},
+      setBrand: () => {},
+      brandOptions: [
+        { value: "ocean", label: "OCEAN BLUE", description: "không được hiện" },
+      ],
+    };
+    render(
+      <ThemeContext.Provider value={value}>
+        <ThemeToggle />
+      </ThemeContext.Provider>,
+    );
+    await user.click(screen.getByRole("button", { name: /giao diện/i }));
+    expect(screen.queryByText("OCEAN BLUE")).toBeNull();
+    expect(screen.queryByText("Bảng màu thương hiệu")).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /Giao diện sáng/ })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("menuitem", { name: /Theo hệ thống/ })).not.toHaveAttribute("aria-current");
   });
 });

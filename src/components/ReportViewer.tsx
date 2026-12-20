@@ -17,8 +17,6 @@ import { subscribe as subscribeStorage } from "@/lib/storageClient.js";
 import { loadRules, loadRuleSets } from "@/lib/rules.js";
 
 import { ReportingControlsPanel } from "@/components/reporting/ReportingPanels.tsx";
-import { ScheduleView } from "@/components/reporting/schedule/ScheduleView.jsx";
-import { ArrowLeft } from "lucide-react";
 import {
   formatDecimal,
   formatInt,
@@ -34,6 +32,7 @@ import { FilterBar } from "@/components/designSystem/primitives";
 import { ReportViewerExportMenu } from "@/components/reporting/ReportViewerExportMenu";
 import { ReportViewTabs } from "@/components/reporting/ReportViewTabs.jsx";
 import { resolveReportView, readReportViewParam, writeReportViewParam, writeQueryParam } from "@/components/reporting/reportViews.js";
+import { resolveAdminViews } from "@/components/admin/adminAccess.js";
 import { writeReportUrlState } from "@/components/reporting/reportUrlState.js";
 import { ReportFreshLine } from "@/components/reporting/ReportFreshLine.jsx";
 import { useEcusSyncedAt } from "@/components/reporting/useEcusSyncedAt.js";
@@ -89,10 +88,7 @@ interface ReportViewerProps {
 
 const REPORTING_REFRESH_KEYS = [DECL_KEY, MST_KEY, RULES_KEY, TEAM_KEY, KPI_ADJUSTMENTS_KEY];
 const REPORT_VIEWER_SECTION_IDS = {
-  insights: "report-viewer-insights",
   explorer: "report-viewer-explorer",
-  schedule: "report-viewer-schedule",
-  notes: "report-viewer-notes",
 };
 
 type StaffSortState = { key: string; direction: "asc" | "desc" };
@@ -113,10 +109,10 @@ function writeStaffViewParams(
 }
 
 // Link cũ view=staff&by=company được hiểu là view companies một lần (design mục 5, task D2).
-function resolveCanonicalReportView(search: string, isGuest: boolean) {
+function resolveCanonicalReportView(search: string) {
   const params = new URLSearchParams(search);
   if (params.get("view") === "staff" && params.get("by") === "company") return "companies";
-  return resolveReportView(readReportViewParam(search), { isGuest });
+  return resolveReportView(readReportViewParam(search));
 }
 
 export default function ReportViewer({
@@ -160,14 +156,13 @@ export default function ReportViewer({
     handleDetailPageSizeCustomInputChange,
   } = useReportViewerPreferences();
 
-  // P7: view "Lịch gửi báo cáo" theo quyền, không theo vai trò (design 3.3).
-  const canManageSchedules = Boolean(currentUser?.permissions?.reportsSchedule || currentUser?.permissions?.accountManage);
+  const canViewExportHistory = resolveAdminViews(currentUser?.permissions).includes("log");
 
   // --- Trang thai view theo URL (spec ui-refresh-2026 task 2.2) ---
   // Link cũ view=staff&by=company được rewrite một lần thành view=companies
   // (chế độ doanh nghiệp không còn trong view nhân viên từ task D2, design mục 5).
   const [activeView, setActiveView] = useState(() =>
-    resolveCanonicalReportView(window.location.search, !canManageSchedules),
+    resolveCanonicalReportView(window.location.search),
   );
 
   // Task 2.7 — view Theo tổ đội: sort + chế độ hiển thị giữ trên URL
@@ -403,7 +398,7 @@ export default function ReportViewer({
   useEffect(() => {
     const handlePopState = () => {
       const params = new URLSearchParams(window.location.search);
-      setActiveView(resolveCanonicalReportView(window.location.search, !canManageSchedules));
+      setActiveView(resolveCanonicalReportView(window.location.search));
       setTeamsSort(parseTeamsSortParam(params.get("sort")));
       setTeamsDisplay(parseTeamsDisplayParam(params.get("display")));
       setStaffQuery(parseStaffQueryParam(params.get("q")));
@@ -425,7 +420,7 @@ export default function ReportViewer({
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [canManageSchedules, setSelectedTeam]);
+  }, [setSelectedTeam]);
 
   // Rewrite link cũ view=staff&by=company một lần khi mount (design mục 5):
   // canonical hoá thành view=companies, bỏ by, giữ nguyên q và các param khác.
@@ -456,15 +451,8 @@ export default function ReportViewer({
     window.location.pathname +
     writeReportUrlState(window.location.search, { range: quickRange, from, to });
 
-  // Khach ma dang o view schedule (doi quyen giua phien) thi quay ve overview.
-  useEffect(() => {
-    if (!canManageSchedules && activeView === "schedule") {
-      setActiveView("overview");
-    }
-  }, [canManageSchedules, activeView]);
-
   const handleReportViewChange = (nextView, targetParams = null) => {
-    const resolved = resolveReportView(nextView, { isGuest: !canManageSchedules });
+    const resolved = resolveReportView(nextView);
     let nextSearch = writeReportViewParam(
       window.location.search,
       resolved === "overview" ? undefined : resolved,
@@ -882,17 +870,7 @@ export default function ReportViewer({
   const filteredCompanySummaryTeam = companySummaryAllTeams;
 
   const {
-    scheduleDraft,
-    editingScheduleId,
-    scheduleSaving,
     exporting,
-    handleScheduleFieldChange,
-    handleToggleScheduleFormat,
-    handleToggleDeliveryChannel,
-    handleEditSchedule,
-    handleResetScheduleForm,
-    handleSaveSchedule,
-    handleDeleteSchedule,
     handleExportStaffAll,
     handleExportCompanySummary,
     handleExportStaffDetail,
@@ -930,12 +908,24 @@ export default function ReportViewer({
 
   const teamLeads = leadNamesByTeam(getTeamRoster() ?? {});
   return (
-    <PageLayout title="Báo cáo KPI" actions={<>{backTarget && (<button type="button" onClick={() => onNavigate?.(backTarget)} className="inline-flex items-center gap-1 text-sm text-ds-text-secondary hover:text-ds-accent transition-colors"><ChevronLeft size={14} />{backLabel}</button>)}</>}>
+    <PageLayout
+      title="Báo cáo KPI"
+      actions={backTarget ? (
+        <button
+          type="button"
+          onClick={() => onNavigate?.(backTarget)}
+          className="inline-flex items-center gap-1 text-sm text-ds-text-secondary hover:text-ds-accent transition-colors"
+        >
+          <ChevronLeft size={14} />
+          {backLabel}
+        </button>
+      ) : undefined}
+    >
     <div className="space-y-4" data-report-print-root="">
       {/* Sub-header: tabs 5 view + dieu khien ky/loc + xuat bao cao (spec ui-refresh-2026 muc 4) */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="print:hidden">
-          <ReportViewTabs activeView={activeView} onChange={handleReportViewChange} isGuest={!canManageSchedules} />
+          <ReportViewTabs activeView={activeView} onChange={handleReportViewChange} />
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <ReportingControlsPanel
@@ -980,13 +970,13 @@ export default function ReportViewer({
             view={activeView}
             columnVisibility={columnVisibility}
             fetchExportReport={fetchExportReport}
+            canViewExportHistory={canViewExportHistory}
+            onOpenExportHistory={() => onNavigate?.("export-audit")}
           />
         </div>
       </div>
 
       <ReportFreshLine
-        from={from}
-        to={to}
         loggedIn={canAct}
         syncedAt={ecusSyncedAt}
         lateCount={todoCounts?.late || 0}
@@ -1159,26 +1149,6 @@ export default function ReportViewer({
             errBy={adjustmentsErrBy}
             onErrByChange={handleAdjustmentsErrByChange}
             onSelectStaff={handleSelectStaffFromAdjustments}
-          />
-        </div>
-      ) : null}
-
-      {activeView === "schedule" && canManageSchedules ? (
-        <div id={REPORT_VIEWER_SECTION_IDS.schedule}>
-          <ScheduleView
-            nextScheduleRun={nextScheduleRun}
-            scheduleAggregateStatus={scheduleAggregateStatus}
-            scheduleDraft={scheduleDraft}
-            editingScheduleId={editingScheduleId}
-            scheduleSaving={scheduleSaving}
-            onSubmitSchedule={handleSaveSchedule}
-            onScheduleFieldChange={handleScheduleFieldChange}
-            onToggleScheduleFormat={handleToggleScheduleFormat}
-            onToggleDeliveryChannel={handleToggleDeliveryChannel}
-            onResetScheduleForm={handleResetScheduleForm}
-            onEditSchedule={handleEditSchedule}
-            onDeleteSchedule={handleDeleteSchedule}
-            schedules={displayReportSchedules}
           />
         </div>
       ) : null}

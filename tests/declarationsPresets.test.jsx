@@ -48,14 +48,19 @@ const urlParams = {
 const renderToolbar = (extra = {}) =>
   render(
     <DeclToolbar
-      urlParams={urlParams}
+      urlParams={extra.urlParams ?? urlParams}
       onApplyParams={extra.onApplyParams ?? vi.fn()}
       onReload={extra.onReload ?? vi.fn()}
       onExport={extra.onExport ?? vi.fn()}
       exportProgress={extra.exportProgress ?? null}
       {...(extra.canSavePresets === undefined ? {} : { canSavePresets: extra.canSavePresets })}
+      {...(extra.props ?? {})}
     />,
   );
+
+const openFilters = () => {
+  fireEvent.click(screen.getByRole("button", { name: /^Bộ lọc/ }));
+};
 
 beforeEach(() => {
   presetsState.createPreset.mockClear();
@@ -76,6 +81,7 @@ describe("bộ lọc đã lưu — khách", () => {
 describe("bộ lọc đã lưu", () => {
   it("select có placeholder, các preset và mục lưu", () => {
     renderToolbar();
+    openFilters();
     const select = screen.getByLabelText("Bộ lọc đã lưu");
     const labels = Array.from(select.querySelectorAll("option")).map((o) => o.textContent);
     expect(labels).toContain("Bộ lọc đã lưu");
@@ -85,6 +91,7 @@ describe("bộ lọc đã lưu", () => {
 
   it("lưu preset: query cất KHÔNG có page, decl, dtab", async () => {
     renderToolbar();
+    openFilters();
     fireEvent.change(screen.getByLabelText("Bộ lọc đã lưu"), { target: { value: "__save__" } });
     const input = await screen.findByPlaceholderText("Tên bộ lọc");
     fireEvent.change(input, { target: { value: "Tờ của tổ 2" } });
@@ -108,6 +115,7 @@ describe("bộ lọc đã lưu", () => {
   it("áp dụng preset: khôi phục bộ lọc qua onApplyParams", () => {
     const onApplyParams = vi.fn();
     renderToolbar({ onApplyParams });
+    openFilters();
     fireEvent.change(screen.getByLabelText("Bộ lọc đã lưu"), { target: { value: "p1" } });
     expect(onApplyParams).toHaveBeenCalledTimes(1);
     expect(onApplyParams).toHaveBeenCalledWith({
@@ -131,6 +139,7 @@ describe("bộ lọc đã lưu", () => {
   it("áp dụng preset không chứa hq: xoá bộ lọc chi cục đang có (khôi phục đúng trạng thái đã lưu)", () => {
     const onApplyParams = vi.fn();
     renderToolbar({ onApplyParams });
+    openFilters();
     fireEvent.change(screen.getByLabelText("Bộ lọc đã lưu"), { target: { value: "p2" } });
     expect(onApplyParams.mock.calls[0][0].hq).toBe("");
   });
@@ -140,6 +149,7 @@ describe("bộ lọc đã lưu", () => {
     try {
       const onApplyParams = vi.fn();
       renderToolbar({ onApplyParams });
+      openFilters();
       fireEvent.change(screen.getByLabelText("Bộ lọc đã lưu"), { target: { value: "p3" } });
       expect(onApplyParams.mock.calls[0][0].hq).toBe("18A3");
     } finally {
@@ -149,6 +159,7 @@ describe("bộ lọc đã lưu", () => {
 
   it("xoá preset đang chọn: hai nhấp xác nhận gọi deletePreset", async () => {
     renderToolbar();
+    openFilters();
     fireEvent.change(screen.getByLabelText("Bộ lọc đã lưu"), { target: { value: "p1" } });
     const deleteButton = await screen.findByRole("button", { name: /Xoá bộ lọc/ });
     fireEvent.click(deleteButton);

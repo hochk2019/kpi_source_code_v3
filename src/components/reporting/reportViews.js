@@ -1,6 +1,7 @@
-// reportViews.js — dinh nghia 5 view cua trang "Bao cao KPI" (spec ui-refresh-2026, design muc 4).
+// reportViews.js — dinh nghia cac view doc cua trang "Bao cao KPI" (spec ui-refresh-2026, design muc 4).
 // URL: ?tab=reports&view=<id> + cac filter params khac.
-export const REPORT_VIEWS = ["overview", "teams", "staff", "companies", "hq", "adjustments", "schedule"];
+// Lich gui bao cao nam o Quan tri (?tab=admin&view=schedule).
+export const REPORT_VIEWS = ["overview", "teams", "staff", "companies", "hq", "adjustments"];
 
 export const REPORT_VIEW_LABELS = {
   overview: "Tổng quan",
@@ -9,17 +10,13 @@ export const REPORT_VIEW_LABELS = {
   companies: "Theo doanh nghiệp",
   hq: "Theo hải quan",
   adjustments: "Điểm cộng trừ",
-  schedule: "Lịch gửi báo cáo",
 };
 
 const REPORT_VIEW_SET = new Set(REPORT_VIEWS);
 
-// View mac dinh khi param thieu, khong hop le, hoac la schedule ma nguoi xem la khach.
-export function resolveReportView(param, { isGuest = false } = {}) {
+// View mac dinh khi param thieu hoac khong hop le. view=schedule cu khong con thuoc trang nay.
+export function resolveReportView(param) {
   if (typeof param !== "string" || !REPORT_VIEW_SET.has(param)) {
-    return "overview";
-  }
-  if (param === "schedule" && isGuest) {
     return "overview";
   }
   return param;

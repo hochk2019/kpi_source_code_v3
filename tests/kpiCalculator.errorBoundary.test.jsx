@@ -30,7 +30,7 @@ describe('KPICalculator tab error boundary', () => {
       />,
     );
 
-    expect(screen.getByRole('img', { name: 'KPI Command' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Golden Logistics' })).toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Trang này gặp lỗi',
     );

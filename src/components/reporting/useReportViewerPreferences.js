@@ -14,7 +14,7 @@ const METRIC_SORT_KEYS = ["kpi", "decls", "licenses"];
 const TOP_STAFF_VISIBLE_COUNT_OPTIONS = [5, 10, 20];
 const TOP_STAFF_VISIBLE_COUNT_SET = new Set(TOP_STAFF_VISIBLE_COUNT_OPTIONS);
 const DEFAULT_TOP_STAFF_VISIBLE_COUNT = "auto";
-const TEAM_PANEL_VIEWS = new Set(["share", "rank", "trend", "prev"]);
+const TEAM_PANEL_VIEWS = new Set(["share", "rank", "prev"]);
 
 // Spec ui-refresh-2026 task 2.5: bảng doanh nghiệp nhiều tờ khai nhất chọn 5/10/20,
 // mặc định 5. Giá trị lạ trong storage quay về 5.
@@ -62,9 +62,9 @@ export function sanitizeTopStaffMetric(value) {
 
 /**
  * Sanitizes team panel view mode (report-page-upgrade 6.2): share donuts (default), ranked list,
- * six-month team lines, bars against the previous period
+ * bars against the previous period. Saved "trend" falls back to share (Lan 2026-12-20).
  * @param {string} value - Input value
- * @returns {string} Valid view mode (share | rank | trend | prev)
+ * @returns {string} Valid view mode (share | rank | prev)
  */
 export function sanitizeTeamPanelView(value) {
   return TEAM_PANEL_VIEWS.has(value) ? value : "share";

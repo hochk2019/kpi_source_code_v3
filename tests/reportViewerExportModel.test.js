@@ -288,6 +288,38 @@ describe("buildReportExportDataset", () => {
     expect(sheet.table.rows[0]).toEqual(["T6/26", 300, 640, 280, 600]);
   });
 
+  it("sheet xu hướng thêm cột tờ khai và điểm KPI của từng tổ khi chuỗi tháng có tổ", () => {
+    const base = fixtureX();
+    const series = [
+      {
+        key: "2026-11",
+        period: "11/2026",
+        decls: 369,
+        kpi: 787,
+        declsPrev: 331,
+        kpiPrev: 702,
+        teams: [
+          { key: "t3", name: "Tổ 3", decls: 139, kpi: 296.4 },
+          { key: "t1", name: "Tổ 1", decls: 98, kpi: 214 },
+        ],
+      },
+    ];
+    const dataset = buildX({ report: { ...base.report, trend: { series } } });
+    const sheet = dataset.sheets.find((item) => item.name === "Xu hướng 1 tháng");
+    expect(sheet.table.columns.map((col) => col.header)).toEqual([
+      "Tháng",
+      "Tờ khai",
+      "Điểm KPI",
+      "Tờ khai năm trước",
+      "Điểm KPI năm trước",
+      "Tổ 3 · Tờ khai",
+      "Tổ 3 · Điểm KPI",
+      "Tổ 1 · Tờ khai",
+      "Tổ 1 · Điểm KPI",
+    ]);
+    expect(sheet.table.rows[0]).toEqual(["11/2026", 369, 787, 331, 702, 139, 296.4, 98, 214]);
+  });
+
   it("server trả 12 tháng: sheet xu hướng có đủ 12 dòng và tên theo số tháng thật", () => {
     const base = fixtureX();
     const series = Array.from({ length: 12 }, (_, index) => ({

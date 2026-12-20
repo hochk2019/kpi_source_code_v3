@@ -5,13 +5,12 @@ import { RankedList } from "@/components/reporting/overview/RankedList.jsx";
 import { SegmentedControl } from "@/components/reporting/shared/SegmentedControl.jsx";
 import { TeamPrevMode } from "@/components/reporting/overview/teamModes/TeamPrevMode.jsx";
 import { TeamShareMode } from "@/components/reporting/overview/teamModes/TeamShareMode.jsx";
-import { TeamTrendMode } from "@/components/reporting/overview/teamModes/TeamTrendMode.jsx";
-import { buildTrendTeamSeries } from "@/components/reporting/overview/overviewMath.js";
 import { buildTeamPrevRows, buildTeamShares } from "@/components/reporting/overview/teamShareModel.js";
 
 // TeamKpiPanel — khối "Điểm KPI theo tổ đội" (spec ui-refresh-2026 task 2.4, report-page-upgrade 6.2):
-// bốn chế độ Tỷ trọng (mặc định, hai vòng tròn), Xếp hạng, Xu hướng, So kỳ trước.
-// Tổ chỉ đếm số tờ (quản lý, spec team-roster-manager-dates 4.2) không bao giờ vào biểu đồ điểm; ở ba chế độ
+// ba chế độ Tỷ trọng (mặc định, hai vòng tròn), Xếp hạng, So kỳ trước.
+// Xu hướng theo tổ nằm ở khối "Xu hướng N tháng" / "Theo tổ" (Lan 2026-12-20).
+// Tổ chỉ đếm số tờ (quản lý, spec team-roster-manager-dates 4.2) không bao giờ vào biểu đồ điểm; ở hai chế độ
 // ngoài Tỷ trọng, một dòng dưới khối nêu tên và số tờ của họ.
 
 const kpiFormat = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -21,13 +20,11 @@ const shareFormat = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, m
 const MODE_OPTIONS = [
   { value: "share", label: "Tỷ trọng" },
   { value: "rank", label: "Xếp hạng" },
-  { value: "trend", label: "Xu hướng" },
   { value: "prev", label: "So kỳ trước" },
 ];
 
 export function TeamKpiPanel({
   teamList = [],
-  trendSeries = [],
   previousTeams = null,
   onSelectTeam,
   viewMode = "share",
@@ -35,9 +32,9 @@ export function TeamKpiPanel({
 
   animate = false,}) {
   const teams = useMemo(() => (Array.isArray(teamList) ? teamList : []), [teamList]);
+  const mode = viewMode === "rank" || viewMode === "prev" ? viewMode : "share";
 
   const shares = useMemo(() => buildTeamShares(teams), [teams]);
-  const teamSeries = useMemo(() => buildTrendTeamSeries(trendSeries), [trendSeries]);
   const prevRows = useMemo(() => buildTeamPrevRows(teams, previousTeams), [teams, previousTeams]);
   const countOnlyTeams = useMemo(
     () => teams.filter((team) => team?.countOnly && (Number(team.stats?.decls) || 0) > 0),
@@ -89,14 +86,14 @@ export function TeamKpiPanel({
         <PanelTitle title="Điểm KPI theo tổ đội" caption="trong kỳ" />
         <SegmentedControl
           label="Kiểu hiển thị"
-          value={viewMode}
+          value={mode}
           onChange={(next) => onViewModeChange && onViewModeChange(next)}
           options={MODE_OPTIONS}
         />
       </div>
 
-      {viewMode === "share" ? <TeamShareMode shares={shares} onSelectTeam={onSelectTeam} animate={animate} /> : null}
-      {viewMode === "rank" ? (
+      {mode === "share" ? <TeamShareMode shares={shares} onSelectTeam={onSelectTeam} animate={animate} /> : null}
+      {mode === "rank" ? (
         <RankedList
           rows={rankRows}
           onSelect={onSelectTeam ? (row) => onSelectTeam(row.raw) : undefined}
@@ -104,10 +101,9 @@ export function TeamKpiPanel({
           emptyMessage="Chưa có tổ đội trong kỳ"
         />
       ) : null}
-      {viewMode === "trend" ? <TeamTrendMode teamSeries={teamSeries} animate={animate} /> : null}
-      {viewMode === "prev" ? <TeamPrevMode rows={prevRows} hasPrevious={Array.isArray(previousTeams)} animate={animate} /> : null}
+      {mode === "prev" ? <TeamPrevMode rows={prevRows} hasPrevious={Array.isArray(previousTeams)} animate={animate} /> : null}
 
-      {viewMode !== "share" && countOnlyTeams.length > 0 ? (
+      {mode !== "share" && countOnlyTeams.length > 0 ? (
         <div className="mt-2 space-y-0.5 text-xs text-[color:var(--ds-text-muted)]">
           {countOnlyTeams.map((team) => (
             <p key={team.key}>

@@ -67,8 +67,9 @@ export function buildTrendTooltipLines(row) {
   return { title: `Tháng ${row?.period || ""}`, lines };
 }
 
-// Chế độ "Theo tổ" của biểu đồ xu hướng (design 6.2): mỗi tổ có mặt ở một tháng nào đó một đường,
+// Chế độ "Theo tổ" của biểu đồ xu hướng (design 6.2): mỗi tổ có mặt ở một tháng nào đó một ô,
 // màu theo thứ tự điểm của tháng cuối giảm dần (tổ không có ở tháng cuối xếp sau, theo tên).
+// Mỗi ô mang cả điểm KPI và số tờ khai của tháng đó.
 export function buildTrendTeamSeries(series) {
   const months = Array.isArray(series) ? series : [];
   const known = new Map();
@@ -85,7 +86,12 @@ export function buildTrendTeamSeries(series) {
     .map(({ key, name }, colorIndex) => ({ key, name, colorIndex }));
 
   const rows = months.map((month) => {
-    const byKey = new Map((Array.isArray(month?.teams) ? month.teams : []).map((team) => [team.key, Number(team.kpi) || 0]));
+    const byKey = new Map(
+      (Array.isArray(month?.teams) ? month.teams : []).map((team) => [
+        team.key,
+        { kpi: Number(team.kpi) || 0, decls: Number(team.decls) || 0 },
+      ]),
+    );
     const row = { period: month?.period || "" };
     for (const team of ordered) row[team.key] = byKey.has(team.key) ? byKey.get(team.key) : null;
     return row;

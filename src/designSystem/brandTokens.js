@@ -178,183 +178,38 @@ export function loadStoredBrand() {
 
 
 
-function setCssVariables(target, entries) {
+const INLINE_BRAND_OVERRIDES = [
+  '--brand-50',
+  '--brand-100',
+  '--brand-200',
+  '--brand-300',
+  '--brand-400',
+  '--brand-500',
+  '--brand-600',
+  '--brand-700',
+  '--brand-800',
+  '--brand-900',
+  '--brand-on-500',
+  '--brand-ring',
+  '--brand-gradient',
+  '--ds-on-accent',
+  '--ds-accent',
+  '--ds-accent-strong',
+  '--ds-accent-soft',
+  '--ds-accent-muted',
+  '--ds-accent-ring',
+];
 
-  if (!target || !entries) return;
+// Bảng màu Golden / Ocean / Forest đã bỏ. Màu nhấn nằm trong App.css.
+// Hàm này chỉ gỡ giá trị inline cũ để lần tải sau không còn vàng cam đè lên xanh hệ thống.
+export function applyBrandTokens(_brandName, _theme, root = typeof document !== 'undefined' ? document.documentElement : null) {
 
-  for (const [key, value] of Object.entries(entries)) {
+  if (!root?.style?.removeProperty) return;
 
-    if (value === undefined || value === null) continue;
-
-    target.style.setProperty(key.startsWith('--') ? key : `--${key}`, value);
-
+  for (const name of INLINE_BRAND_OVERRIDES) {
+    root.style.removeProperty(name);
   }
 
-}
-
-
-
-function createBrandTokens(preset) {
-
-  const { palette, onAccent, gradient } = preset;
-
-  const ring = `color-mix(in srgb, ${palette[500]} 45%, white)`;
-
-  return {
-
-    '--brand-50': palette[50],
-
-    '--brand-100': palette[100],
-
-    '--brand-200': palette[200],
-
-    '--brand-300': palette[300],
-
-    '--brand-400': palette[400],
-
-    '--brand-500': palette[500],
-
-    '--brand-600': palette[600],
-
-    '--brand-700': palette[700],
-
-    '--brand-800': palette[800],
-
-    '--brand-900': palette[900],
-
-    '--brand-on-500': onAccent,
-
-    '--brand-ring': ring,
-
-    '--brand-gradient': gradient,
-
-  };
+  if (root.dataset) delete root.dataset.brand;
 
 }
-
-
-
-function createThemeOverrides(preset) {
-
-  const { palette } = preset;
-
-  return {
-
-    light: {
-
-      '--ds-on-accent': 'var(--brand-on-500)',
-
-      '--ds-accent': `var(--brand-500)`,
-
-      '--ds-accent-strong': `var(--brand-600)`,
-
-      '--ds-accent-soft': `var(--brand-100)`,
-
-      '--ds-accent-muted': `var(--brand-200)`,
-
-      '--ds-accent-ring': `var(--brand-ring)`,
-
-    },
-
-    dark: {
-
-      '--ds-accent': `color-mix(in srgb, ${palette[400]} 92%, white)`,
-
-      '--ds-accent-strong': palette[300],
-
-      '--ds-accent-soft': `color-mix(in srgb, ${palette[500]} 18%, transparent)`,
-
-      '--ds-accent-muted': `color-mix(in srgb, ${palette[400]} 26%, transparent)`,
-
-      '--ds-accent-ring': `color-mix(in srgb, ${palette[500]} 70%, white)`,
-
-    },
-
-    'high-contrast': {
-
-      '--ds-accent': palette[200],
-
-      '--ds-accent-strong': palette[100],
-
-      '--ds-accent-soft': `color-mix(in srgb, ${palette[400]} 32%, transparent)`,
-
-      '--ds-accent-muted': `color-mix(in srgb, ${palette[400]} 48%, transparent)`,
-
-      '--ds-accent-ring': palette[50],
-
-    },
-
-  };
-
-}
-
-
-
-const BRAND_OVERRIDE_CACHE = new Map();
-
-
-
-function getOverridesForBrand(brand) {
-
-  if (BRAND_OVERRIDE_CACHE.has(brand)) {
-
-    return BRAND_OVERRIDE_CACHE.get(brand);
-
-  }
-
-  const preset = BRAND_PRESETS[brand];
-
-  if (!preset) return null;
-
-  const overrides = createThemeOverrides(preset);
-
-  BRAND_OVERRIDE_CACHE.set(brand, overrides);
-
-  return overrides;
-
-}
-
-
-
-export function applyBrandTokens(brandName, theme, root = typeof document !== 'undefined' ? document.documentElement : null) {
-
-  if (!root) return;
-
-  const brand = BRAND_PRESETS[brandName] ? brandName : DEFAULT_BRAND;
-
-  const preset = BRAND_PRESETS[brand];
-
-  setCssVariables(root, createBrandTokens(preset));
-
-  const overrides = getOverridesForBrand(brand);
-
-  const themeOverrides = overrides?.[theme] ?? overrides?.light;
-
-  if (themeOverrides) {
-
-    setCssVariables(root, themeOverrides);
-
-  }
-
-  root.dataset.brand = brand;
-
-}
-
-
-
-export function getBrandPreview(brandName = DEFAULT_BRAND) {
-
-  const preset = BRAND_PRESETS[brandName];
-
-  if (!preset) return null;
-
-  return {
-
-    accent: preset.palette[500],
-
-    gradient: preset.gradient,
-
-  };
-
-}
-

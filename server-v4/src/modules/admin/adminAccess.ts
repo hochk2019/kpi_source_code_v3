@@ -2,7 +2,7 @@
 // Phai khop nguyen van voi src/components/admin/adminAccess.js phia client —
 // mot quyen chi "bat" khi la boolean that (=== true), khong nhan chuoi hay so.
 
-export const ADMIN_VIEW_IDS = ['status', 'log', 'access', 'accounts', 'backup'] as const;
+export const ADMIN_VIEW_IDS = ['status', 'log', 'access', 'accounts', 'backup', 'schedule'] as const;
 
 export type AdminViewId = (typeof ADMIN_VIEW_IDS)[number];
 
@@ -16,5 +16,6 @@ export function resolveAdminViews(
   if (on('auditView') || on('accountManage')) views.push('log');
   if (on('accountManage')) views.push('access', 'accounts');
   if (on('dataHealthManage') || on('accountManage')) views.push('backup');
+  if (on('reportsSchedule') || on('accountManage')) views.push('schedule');
   return views;
 }

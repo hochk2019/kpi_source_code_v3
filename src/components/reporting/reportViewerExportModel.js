@@ -8,6 +8,7 @@ import { buildCompanyRows } from "@/components/reporting/companiesViewModel.js";
 import { buildRankMoves } from "@/components/reporting/overview/rankModel.js";
 import { attachRanks, attachTeamAverage, buildStaffRows } from "@/components/reporting/staffViewModel.js";
 import { buildTeamRows } from "@/components/reporting/teamsViewModel.js";
+import { buildTrendTeamSeries } from "@/components/reporting/overview/overviewMath.js";
 
 export const REPORT_EXPORT_EMPTY_MESSAGE = "Không có dữ liệu để xuất";
 const LOADING_MESSAGE = "Đang tải dữ liệu báo cáo, vui lòng chờ.";
@@ -324,20 +325,33 @@ function buildDailySheet(daily) {
 
 function buildTrendSheet(series) {
   const rows = Array.isArray(series) ? series : [];
+  const teamSeries = buildTrendTeamSeries(rows);
   const columns = [
     { header: "Tháng", type: "text" },
     { header: "Tờ khai", type: "int" },
     { header: "Điểm KPI", type: "decimal" },
     { header: "Tờ khai năm trước", type: "int" },
     { header: "Điểm KPI năm trước", type: "decimal" },
+    ...teamSeries.teams.flatMap((team) => [
+      { header: `${team.name} · Tờ khai`, type: "int" },
+      { header: `${team.name} · Điểm KPI`, type: "decimal" },
+    ]),
   ];
-  const tableRows = rows.map((row) => [
-    toText(row?.period) || toText(row?.key),
-    toCellValue(row?.decls, "int"),
-    toCellValue(row?.kpi, "decimal"),
-    row?.declsPrev === null || row?.declsPrev === undefined ? "" : toCellValue(row.declsPrev, "int"),
-    row?.kpiPrev === null || row?.kpiPrev === undefined ? "" : toCellValue(row.kpiPrev, "decimal"),
-  ]);
+  const tableRows = rows.map((row, index) => {
+    const teamRow = teamSeries.rows[index] || {};
+    return [
+      toText(row?.period) || toText(row?.key),
+      toCellValue(row?.decls, "int"),
+      toCellValue(row?.kpi, "decimal"),
+      row?.declsPrev === null || row?.declsPrev === undefined ? "" : toCellValue(row.declsPrev, "int"),
+      row?.kpiPrev === null || row?.kpiPrev === undefined ? "" : toCellValue(row.kpiPrev, "decimal"),
+      ...teamSeries.teams.flatMap((team) => {
+        const value = teamRow[team.key];
+        if (!value) return ["", ""];
+        return [toCellValue(value.decls, "int"), toCellValue(value.kpi, "decimal")];
+      }),
+    ];
+  });
   // Server trả 12 tháng: file Excel luôn có đủ, tên sheet theo số tháng thật.
   return { name: `Xu hướng ${rows.length || 12} tháng`, table: buildTable(columns, tableRows) };
 }

@@ -1,7 +1,7 @@
 // admin-area-upgrade D1 (design 2.1): muc nao cua trang Quan tri hien voi bo quyen nao.
 // Ban client cua cung bang voi server (server-v4/src/modules/admin/adminAccess.ts).
 
-export const ADMIN_VIEW_IDS = ['status', 'log', 'access', 'accounts', 'backup'];
+export const ADMIN_VIEW_IDS = ['status', 'log', 'access', 'accounts', 'backup', 'schedule'];
 
 export function resolveAdminViews(permissions) {
   const p = permissions || {};
@@ -11,6 +11,7 @@ export function resolveAdminViews(permissions) {
   if (on('auditView') || on('accountManage')) views.push('log');
   if (on('accountManage')) views.push('access', 'accounts');
   if (on('dataHealthManage') || on('accountManage')) views.push('backup');
+  if (on('reportsSchedule') || on('accountManage')) views.push('schedule');
   return views;
 }
 

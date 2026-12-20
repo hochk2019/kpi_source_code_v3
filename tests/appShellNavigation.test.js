@@ -34,7 +34,7 @@ describe('appShellNavigation', () => {
     const tabs = getVisibleAppTabs(currentUser).map((tab) => tab.id);
 
     expect(access).toEqual({
-      adminViews: ['status', 'log', 'access', 'accounts', 'backup'],
+      adminViews: ['status', 'log', 'access', 'accounts', 'backup', 'schedule'],
     });
     expect(tabs).toEqual([
       'mst-hq',
@@ -500,7 +500,7 @@ describe('D1 — tab admin va cold-load (design 2.1, 2.3)', () => {
       sectionId: 'governance',
       label: 'Quản trị',
       railLabel: 'Quản trị',
-      tooltip: 'Tình trạng hệ thống, nhật ký, truy cập, tài khoản và sao lưu',
+      tooltip: 'Tình trạng hệ thống, nhật ký, truy cập, tài khoản, sao lưu và lịch gửi báo cáo',
       commandLabel: 'Đi tới Quản trị',
     });
   });
@@ -570,6 +570,26 @@ describe('D6 — alias tab cũ về Quản trị (design 2.2)', () => {
     const plan = planTabShellWrite({ currentSearch: '?tab=health&view=backup', activeTab: 'admin', previousTab: null, currentUser: holder });
     expect(plan.nextSearch).toContain('view=backup');
     expect(plan.nextSearch).not.toContain('view=status');
+  });
+
+  it('parse: ?tab=reports&view=schedule của người đặt lịch resolve về admin', () => {
+    const scheduler = { username: 'nv', role: 'staff', permissions: { reportsSchedule: true } };
+    expect(parseAppShellLocation('?tab=reports&view=schedule', scheduler).tab).toBe('admin');
+    expect(parseAppShellLocation('?tab=reports&view=schedule', guest).tab).toBe('reports');
+  });
+
+  it('planTabShellWrite: ?tab=reports&view=schedule → admin với view=schedule', async () => {
+    const { planTabShellWrite } = await import('@/lib/appShellNavigation');
+    const scheduler = { username: 'nv', role: 'staff', permissions: { reportsSchedule: true } };
+    const plan = planTabShellWrite({
+      currentSearch: '?tab=reports&view=schedule',
+      activeTab: 'admin',
+      previousTab: null,
+      currentUser: scheduler,
+    });
+    expect(plan.nextSearch).toContain('tab=admin');
+    expect(plan.nextSearch).toContain('view=schedule');
+    expect(plan.nextSearch).not.toContain('tab=reports');
   });
 
   it('khách không có quyền admin: fallback reports, không tiêm view', async () => {

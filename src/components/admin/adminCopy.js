@@ -14,6 +14,7 @@ export const FRAME = Object.freeze({
     access: 'Truy cập',
     accounts: 'Tài khoản',
     backup: 'Sao lưu',
+    schedule: 'Lịch gửi báo cáo',
   }),
   tabListLabel: 'Các mục quản trị',
   loading: 'Đang tải…',

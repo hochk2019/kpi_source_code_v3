@@ -30,6 +30,7 @@ const ADMIN_VIEW_KEYWORDS = {
   access: ['truy cap', 'phien', 'dang nhap', 'access'],
   accounts: ['tai khoan', 'nguoi dung', 'accounts'],
   backup: ['sao luu', 'khoi phuc', 'backup'],
+  schedule: ['lich gui', 'bao cao', 'schedule'],
 };
 
 const REPORT_VIEW_KEYWORDS = {
@@ -39,7 +40,6 @@ const REPORT_VIEW_KEYWORDS = {
   companies: ['bao cao', 'doanh nghiep', 'cong ty'],
   hq: ['bao cao', 'hai quan'],
   adjustments: ['bao cao', 'diem cong tru'],
-  schedule: ['bao cao', 'lich gui'],
 };
 
 function buildAdminViewCommands(currentUser) {

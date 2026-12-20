@@ -336,8 +336,23 @@ describe("DeclarationsListTab — toolbar", () => {
   it("chọn loại Nhập khẩu/Xuất khẩu đặt kind vào URL", async () => {
     renderTab();
     await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
     fireEvent.change(screen.getByLabelText("Nhập và xuất"), { target: { value: "export" } });
     await waitFor(() => expect(window.location.search).toContain("kind=export"));
+  });
+
+  it("nhân viên ở ngoài; tổ, loại hình, chi cục và nhập/xuất nằm trong Bộ lọc", async () => {
+    renderTab();
+    await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    expect(screen.getByLabelText("Nhân viên")).toBeTruthy();
+    expect(screen.queryByLabelText("Tổ")).toBeNull();
+    expect(screen.queryByLabelText("Loại hình")).toBeNull();
+    expect(screen.queryByLabelText("Cơ quan hải quan")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
+    expect(screen.getByLabelText("Tổ")).toBeTruthy();
+    expect(screen.getByLabelText("Loại hình")).toBeTruthy();
+    expect(screen.getByLabelText("Cơ quan hải quan")).toBeTruthy();
+    expect(screen.getByLabelText("Nhập và xuất")).toBeTruthy();
   });
 });
 
@@ -345,6 +360,7 @@ describe("DeclarationsListTab — lọc chi cục hq (spec hq-office-stats)", ()
   it("select Cơ quan hải quan: nhãn mã · tên hiển thị; chi cục chưa có trong danh mục chỉ hiện mã", async () => {
     renderTab();
     await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
     const select = screen.getByLabelText("Cơ quan hải quan");
     const labels = [...select.querySelectorAll("option")].map((option) => option.textContent);
     expect(labels).toContain("18A3 · HQ Bắc Ninh");
@@ -355,6 +371,7 @@ describe("DeclarationsListTab — lọc chi cục hq (spec hq-office-stats)", ()
   it("có lựa chọn Chưa rõ chi cục trỏ tới __none__", async () => {
     renderTab();
     await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
     const select = screen.getByLabelText("Cơ quan hải quan");
     const option = [...select.querySelectorAll("option")].find((entry) => entry.textContent === "Chưa rõ chi cục");
     expect(option).toBeTruthy();
@@ -364,15 +381,19 @@ describe("DeclarationsListTab — lọc chi cục hq (spec hq-office-stats)", ()
   it("chọn chi cục đặt hq vào URL và tải lại", async () => {
     renderTab();
     await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
     fireEvent.change(screen.getByLabelText("Cơ quan hải quan"), { target: { value: "18A3" } });
     await waitFor(() => expect(window.location.search).toContain("hq=18A3"));
     await waitFor(() => expect(getPage).toHaveBeenCalledTimes(2));
   });
 
-  it("mở deep link hq=18A3: select hiện đúng chi cục đang lọc", async () => {
+  it("mở deep link hq=18A3: thẻ 18A3 và select trong Bộ lọc hiện đúng chi cục", async () => {
     window.history.replaceState(null, "", "/?tab=import&sub=list&hq=18A3");
     renderTab();
     await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Bộ lọc · 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Bỏ lọc 18A3" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bộ lọc · 1" }));
     expect(screen.getByLabelText("Cơ quan hải quan").value).toBe("18A3");
   });
 
@@ -380,15 +401,32 @@ describe("DeclarationsListTab — lọc chi cục hq (spec hq-office-stats)", ()
     window.history.replaceState(null, "", "/?tab=import&sub=list&hq=__none__");
     renderTab();
     await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Bỏ lọc Chưa rõ chi cục" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bộ lọc · 1" }));
     expect(screen.getByLabelText("Cơ quan hải quan").value).toBe("__none__");
   });
 
-  it("Xoá bộ lọc gỡ cả hq khỏi URL", async () => {
+  it("thẻ lọc bỏ một điều kiện; Xoá bộ lọc trên hàng chỉ gỡ điều kiện trong nút Bộ lọc", async () => {
+    window.history.replaceState(null, "", "/?tab=import&sub=list&hq=18A3&team=T%E1%BB%95%203&staff=%C4%90%E1%BB%97%20Th%E1%BB%8B%20Lan");
+    renderTab();
+    await waitFor(() => expect(screen.getByText("04/12/2026")).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Bộ lọc · 2" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc 18A3" }));
+    await waitFor(() => expect(window.location.search).not.toContain("hq="));
+    expect(window.location.search).toContain("team=");
+    expect(window.location.search).toContain("staff=");
+    fireEvent.click(screen.getByRole("button", { name: "Xoá bộ lọc" }));
+    await waitFor(() => expect(window.location.search).not.toContain("team="));
+    expect(window.location.search).toContain("staff=");
+  });
+
+  it("Xoá bộ lọc ở bảng trống gỡ cả hq và nhân viên khỏi URL", async () => {
     getPage.mockImplementation(() => Promise.resolve(makePage({ rows: [], total: 0 })));
     window.history.replaceState(null, "", "/?tab=import&sub=list&hq=18A3&staff=%C4%90%E1%BB%97");
     renderTab();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Xoá bộ lọc" })).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Xoá bộ lọc" }));
+    await waitFor(() => expect(screen.getByText(/khớp bộ lọc/)).toBeTruthy());
+    const emptyPanel = screen.getByText(/khớp bộ lọc/).closest("div");
+    fireEvent.click(within(emptyPanel).getByRole("button", { name: "Xoá bộ lọc" }));
     await waitFor(() => expect(window.location.search).not.toContain("hq="));
     expect(window.location.search).not.toContain("staff=");
   });

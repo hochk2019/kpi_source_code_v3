@@ -69,10 +69,9 @@ test('mobile report center vẫn tới được khu lịch gửi mà không trà
   await page.setViewportSize({ width: 390, height: 844 });
 
   await loginAsAdmin(page);
-  await openReportsTab(page);
-  await page.getByRole('tab', { name: 'Lịch gửi báo cáo' }).click();
+  await page.goto('/?tab=admin&view=schedule');
 
-  const schedulePanel = page.locator('#report-viewer-schedule').getByRole('region', { name: 'Lịch gửi báo cáo KPI' });
+  const schedulePanel = page.getByRole('region', { name: 'Lịch gửi báo cáo KPI' });
   await schedulePanel.scrollIntoViewIfNeeded();
   await expect(schedulePanel).toBeInViewport();
 
@@ -92,8 +91,9 @@ test('command center deep-link tới view lịch gửi của report center', asy
   const commandDialog = page.getByRole('dialog');
   await commandDialog.getByRole('searchbox', { name: 'Ô tìm kiếm tờ khai, doanh nghiệp, nhân viên' }).fill('lịch gửi');
   // Lenh dieu huong co href render la lien ket that (<a>), khong phai button.
-  await commandDialog.getByRole('link', { name: /Báo cáo: Lịch gửi báo cáo/ }).click();
+  await commandDialog.getByRole('link', { name: /Quản trị: Lịch gửi báo cáo/ }).click();
 
+  await expect(page).toHaveURL(/tab=admin/);
   await expect(page).toHaveURL(/view=schedule/);
   await expect(page.getByRole('region', { name: 'Lịch gửi báo cáo KPI' })).toBeVisible();
 });
@@ -102,8 +102,7 @@ test('command center deep-link tới view lịch gửi của report center', asy
 // khoi preview "Xem truoc lan gui ke tiep" nam trong dialog va cap nhat theo draft (client-side).
 test('schedule preview cập nhật đầu ra và next-run ngay khi chỉnh draft', async ({ page }) => {
   await loginAsAdmin(page);
-  await openReportsTab(page);
-  await page.getByRole('tab', { name: 'Lịch gửi báo cáo' }).click();
+  await page.goto('/?tab=admin&view=schedule');
 
   await page.getByRole('button', { name: 'Tạo lịch gửi' }).click();
   const dialog = page.getByRole('dialog');

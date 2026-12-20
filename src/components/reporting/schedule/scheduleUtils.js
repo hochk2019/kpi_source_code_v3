@@ -135,17 +135,17 @@ export function formatScheduleDateOnlyLabel(value) {
 
 export function describeScheduleDataSource(scheduleAggregateStatus) {
   if (!scheduleAggregateStatus?.available) {
-    return "Read model tháng mặc định chưa sẵn sàng";
+    return "Dữ liệu tháng mặc định chưa sẵn sàng để gửi";
   }
 
   const rangeFrom = scheduleAggregateStatus?.range?.from;
   const rangeTo = scheduleAggregateStatus?.range?.to;
 
   if (rangeFrom && rangeTo) {
-    return `Read model tháng mặc định ${formatScheduleDateOnlyLabel(rangeFrom)} → ${formatScheduleDateOnlyLabel(rangeTo)}`;
+    return `Dữ liệu tháng mặc định ${formatScheduleDateOnlyLabel(rangeFrom)} → ${formatScheduleDateOnlyLabel(rangeTo)}`;
   }
 
-  return "Read model tháng mặc định sẵn sàng";
+  return "Dữ liệu tháng mặc định đã sẵn sàng để gửi";
 }
 
 export function scheduleUsesEmailChannel(scheduleLike) {
@@ -188,7 +188,7 @@ export function resolveScheduleDeliveryState(schedule, scheduleAggregateStatus) 
     return {
       toneClassName: "bg-[color:var(--ds-warning-soft)] text-[color:var(--ds-warning-text)]",
       label: "Chờ nguồn dữ liệu",
-      detail: "Read model tháng mặc định chưa sẵn sàng nên chưa thể phát hành báo cáo tự động.",
+      detail: "Dữ liệu tháng mặc định chưa sẵn sàng nên chưa thể phát hành báo cáo tự động.",
     };
   }
 

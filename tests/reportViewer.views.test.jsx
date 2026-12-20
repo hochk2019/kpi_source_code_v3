@@ -1,6 +1,7 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ShellPageTitleContext } from "../packages/ui/src/pageTitleContext";
 
 // ---- Mock read model (tang mang) ----
 const mockReport = {
@@ -157,16 +158,11 @@ describe("ReportViewer — 5 view theo URL", () => {
     expect(link.getAttribute("href")).toBe("?tab=adjustments&month=2026-11");
   });
 
-  it("view=schedule voi admin -> hien thi schedule view moi", () => {
+  it("view=schedule tren Bao cao -> fallback ve overview", () => {
     renderWithUrl("&view=schedule");
-    expect(screen.getByTestId("schedule-view")).toBeTruthy();
-  });
-
-  it("view=schedule voi khach -> fallback ve overview", () => {
-    window.history.replaceState({}, "", "/?tab=reports&view=schedule");
-    render(<ReportViewer currentUser={null} />);
     expect(screen.getByTestId("report-view-overview")).toBeTruthy();
     expect(screen.queryByTestId("schedule-view")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Lịch gửi báo cáo" })).toBeNull();
   });
 
   it("view khong hop le -> fallback ve overview", () => {
@@ -191,26 +187,11 @@ describe("ReportViewer — 5 view theo URL", () => {
     expect(screen.getByTestId("controls-from").textContent).toBe("2026-10-05");
   });
 
-  it("khach khong nhin thay tab Lich gui bao cao", () => {
+  it("Bao cao khong con tab Lich gui bao cao, ke ca khi co quyen dat lich", () => {
     window.history.replaceState({}, "", "/?tab=reports");
-    render(<ReportViewer currentUser={null} />);
+    render(<ReportViewer currentUser={{ role: "staff", permissions: { reportsSchedule: true, reportsExport: false, accountManage: false } }} />);
     expect(screen.queryByRole("tab", { name: "Lịch gửi báo cáo" })).toBeNull();
     expect(screen.getByRole("tab", { name: "Tổng quan" })).toBeTruthy();
-  });
-
-  it("P7: nhan vien co reportsSchedule nhin thay tab Lich gui bao cao", () => {
-    window.history.replaceState({}, "", "/?tab=reports&view=schedule");
-    render(<ReportViewer currentUser={{ role: "staff", permissions: { reportsSchedule: true, reportsExport: false, accountManage: false } }} />);
-    expect(screen.getByRole("tab", { name: "Lịch gửi báo cáo" })).toBeTruthy();
-    expect(screen.getByTestId("schedule-view")).toBeTruthy();
-  });
-
-  it("P7: quan ly chi co reportsExport khong nhin thay tab Lich gui bao cao", () => {
-    window.history.replaceState({}, "", "/?tab=reports&view=schedule");
-    render(<ReportViewer currentUser={{ role: "manager", permissions: { reportsExport: true, reportsSchedule: false, accountManage: false } }} />);
-    expect(screen.queryByRole("tab", { name: "Lịch gửi báo cáo" })).toBeNull();
-    expect(screen.queryByTestId("schedule-view")).toBeNull();
-    expect(screen.getByTestId("report-view-overview")).toBeTruthy();
   });
 });
 
@@ -825,6 +806,17 @@ describe("ReportViewer — view Theo hai quan (spec hq-office-stats D6)", () => 
   it("tab Theo hai quan xuat hien trong thanh tab cho admin", () => {
     renderWithUrl("");
     expect(screen.getByRole("tab", { name: "Theo hải quan" })).toBeTruthy();
+  });
+
+  it("trong shell không để hàng trống phía trên tab báo cáo", () => {
+    window.history.replaceState({}, "", "/?tab=reports");
+    const { container } = render(
+      <ShellPageTitleContext.Provider value>
+        <ReportViewer currentUser={{ role: "admin", permissions: { reportsSchedule: true, accountManage: true } }} />
+      </ShellPageTitleContext.Provider>,
+    );
+    expect(screen.getByRole("tab", { name: "Tổng quan" })).toBeTruthy();
+    expect(container.querySelector(".page-layout__subhead")).toBeNull();
   });
 
   it("khach van doc duoc view hq (tab hien, view render)", () => {

@@ -29,9 +29,9 @@ describe('ReportCenterPanel surface tokens (cng-s0fn)', () => {
     });
   }
 
-  it('dùng ds-* tokens cho bề mặt và chữ', () => {
-    expect(source).toMatch(/--ds-text-/);
+  it('dùng ds-* tokens cho bề mặt', () => {
     expect(source).toMatch(/--ds-border-/);
+    expect(source).toMatch(/--ds-surface-/);
   });
 
   it('không còn copy tiếng Anh của theme cũ', () => {

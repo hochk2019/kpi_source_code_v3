@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xem trước — Xu hướng theo tổ, thêm tờ khai</title>
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --card: #ffffff;
+      --ink: #0f2233;
+      --ink-2: #3c4d5e;
+      --muted: #5f6d81;
+      --line: #dbe3ec;
+      --accent: #0b6591;
+      --accent-soft: #e2f0f7;
+      --c1: #0b6591;
+      --c2: #2f9e8f;
+      --c3: #c27a00;
+      --c4: #7a5ea8;
+      --nav: #0f2a43;
+      --font: "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); }
+    body { min-height: 100vh; }
+    .page { max-width: 1180px; margin: 0 auto; padding: 20px 20px 40px; }
+    .kicker { margin: 0 0 6px; color: var(--muted); font-size: 12px; }
+    h1 { margin: 0 0 8px; font-size: 22px; font-weight: 700; }
+    .lead { margin: 0 0 16px; color: var(--ink-2); font-size: 14px; line-height: 1.45; max-width: 72ch; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tabs button, .seg button, .metric button {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink-2);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tabs button[aria-pressed="true"], .seg button[aria-pressed="true"], .metric button[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .note {
+      margin: 0 0 14px;
+      padding: 10px 12px;
+      background: var(--accent-soft);
+      color: var(--ink);
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .title { margin: 0; font-size: 16px; font-weight: 700; }
+    .caption { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    .seg, .metric { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .seg button, .metric button { border: 0; border-radius: 0; }
+    .chart { margin-top: 14px; width: 100%; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; color: var(--ink-2); font-size: 12px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 16px; height: 3px; border-radius: 2px; display: inline-block; }
+    .swatch.bar { width: 10px; height: 10px; border-radius: 2px; opacity: 0.85; }
+    .insight {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+      color: var(--ink-2);
+      font-size: 13px;
+    }
+    .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+    .mini { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+    .mini h3 { margin: 0 0 6px; font-size: 13px; }
+    .stack { display: grid; gap: 8px; margin-top: 14px; }
+    .stack h3 { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); font-weight: 600; }
+    .hidden { display: none; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: var(--muted); font-size: 12px; font-weight: 600; }
+    .foot { margin-top: 14px; color: var(--muted); font-size: 12px; }
+    @media (max-width: 900px) { .grid3 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <p class="kicker">Bản xem trước · chưa gắn vào phần mềm · số liệu kho thử 01/2026–12/2026</p>
+    <h1>Xu hướng theo tổ: thêm số tờ khai</h1>
+    <p class="lead">Hiện tại chế độ Theo tổ chỉ vẽ điểm KPI. Ba cách dưới đây dùng đúng số thật của Tổ 1, Tổ 2, Tổ 3. Bấm từng cách để so.</p>
+    <div class="tabs" role="tablist" aria-label="Cách xem trước">
+      <button type="button" data-view="now" aria-pressed="true">Hiện tại</button>
+      <button type="button" data-view="toggle" aria-pressed="false">Cách 1 · Công tắc</button>
+      <button type="button" data-view="small" aria-pressed="false">Cách 2 · Mỗi tổ một ô</button>
+      <button type="button" data-view="stack" aria-pressed="false">Cách 3 · Hai biểu đồ</button>
+    </div>
+    <p class="note" id="note">Hiện tại: chỉ thấy tổ nào điểm cao hơn. Không thấy tổ nào làm nhiều tờ hơn.</p>
+
+    <section class="card" id="panel-now">
+      <div class="head">
+        <div>
+          <h2 class="title">Xu hướng 12 tháng</h2>
+          <p class="caption">01/2026 đến 12/2026, không đổi theo kỳ đang chọn</p>
+        </div>
+        <div class="controls">
+          <div class="seg"><button type="button">6 tháng</button><button type="button" aria-pressed="true">12 tháng</button></div>
+          <div class="seg"><button type="button">Tờ khai và điểm KPI</button><button type="button" aria-pressed="true">Theo tổ</button></div>
+        </div>
+      </div>
+      <div class="chart" id="chart-now"></div>
+      <div class="legend" id="legend-now"></div>
+      <p class="insight">Tháng 12: Tổ 3 dẫn điểm (926,0) dù chỉ có 270 tờ. Tổ 2 có 457 tờ nhưng 896,7 điểm. Biểu đồ hiện tại không cho thấy chuyện đó.</p>
+    </section>
+
+    <section class="card hidden" id="panel-toggle">
+      <div class="head">
+        <div>
+          <h2 class="title">Xu hướng 12 tháng</h2>
+          <p class="caption">01/2026 đến 12/2026 · mỗi lần xem một loại số, đường từng tổ giữ nguyên màu</p>
+        </div>
+        <div class="controls">
+          <div class="metric" id="metric-toggle">
+            <button type="button" data-metric="decls" aria-pressed="true">Tờ khai</button>
+            <button type="button" data-metric="kpi" aria-pressed="false">Điểm KPI</button>
+          </div>
+          <div class="seg"><button type="button">Tờ khai và điểm KPI</button><button type="button" aria-pressed="true">Theo tổ</button></div>
+        </div>
+      </div>
+      <div class="chart" id="chart-toggle"></div>
+      <div class="legend" id="legend-toggle"></div>
+      <table>
+        <thead>
+          <tr><th>Tháng 12/2026</th><th>Tờ khai</th><th>Điểm KPI</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Tổ 3</td><td>270</td><td>926,0</td></tr>
+          <tr><td>Tổ 2</td><td>457</td><td>896,7</td></tr>
+          <tr><td>Tổ 1</td><td>447</td><td>873,8</td></tr>
+        </tbody>
+      </table>
+      <p class="insight">Rê chuột vào một tháng sẽ thấy cả số tờ và điểm của từng tổ, dù đang xem một loại đường.</p>
+    </section>
+
+    <section class="card hidden" id="panel-small">
+      <div class="head">
+        <div>
+          <h2 class="title">Xu hướng 12 tháng theo tổ</h2>
+          <p class="caption">Mỗi ô: cột = số tờ khai, đường = điểm KPI. Cùng cách vẽ với biểu đồ cả công ty.</p>
+        </div>
+      </div>
+      <div class="grid3" id="small-grid"></div>
+      <div class="legend">
+        <span><i class="swatch bar" style="background:var(--c1)"></i>Tờ khai (cột, trục trái)</span>
+        <span><i class="swatch" style="background:#0f2233"></i>Điểm KPI (đường, trục phải)</span>
+      </div>
+      <p class="insight">Nhìn từng tổ rất rõ. Muốn so Tổ 1 với Tổ 2 thì phải nhìn sang ô bên cạnh.</p>
+    </section>
+
+    <section class="card hidden" id="panel-stack">
+      <div class="head">
+        <div>
+          <h2 class="title">Xu hướng 12 tháng</h2>
+          <p class="caption">Hai lớp cùng tháng: trên là điểm KPI, dưới là số tờ khai từng tổ</p>
+        </div>
+      </div>
+      <div class="stack">
+        <h3>Điểm KPI theo tổ</h3>
+        <div class="chart" id="chart-stack-kpi"></div>
+        <h3>Số tờ khai theo tổ</h3>
+        <div class="chart" id="chart-stack-decls"></div>
+      </div>
+      <div class="legend" id="legend-stack"></div>
+      <p class="insight">Thấy cả hai cùng lúc. Khối biểu đồ cao hơn hiện tại, danh sách nhân viên bên cạnh cũng phải cao theo.</p>
+    </section>
+
+    <p class="foot">Nguồn: kho thử Báo cáo KPI, chuỗi 12 tháng kết thúc 12/2026. Tổ quản lý chỉ đếm số tờ chưa đưa vào bản này.</p>
+  </div>
+  <script>
+    const SERIES = [
+      { period: "01/2026", teams: { "Tổ 1": { decls: 756, kpi: 1363.9 }, "Tổ 2": { decls: 572, kpi: 949.4 }, "Tổ 3": { decls: 314, kpi: 1066 } } },
+      { period: "02/2026", teams: { "Tổ 1": { decls: 539, kpi: 1034.9 }, "Tổ 2": { decls: 436, kpi: 725.3 }, "Tổ 3": { decls: 280, kpi: 917.5 } } },
+      { period: "03/2026", teams: { "Tổ 1": { decls: 804, kpi: 1456.6 }, "Tổ 2": { decls: 543, kpi: 921.8 }, "Tổ 3": { decls: 356, kpi: 1159.2 } } },
+      { period: "04/2026", teams: { "Tổ 1": { decls: 830, kpi: 1972.5 }, "Tổ 2": { decls: 517, kpi: 1006.1 }, "Tổ 3": { decls: 356, kpi: 1110.6 } } },
+      { period: "05/2026", teams: { "Tổ 1": { decls: 825, kpi: 1812.6 }, "Tổ 2": { decls: 481, kpi: 854.9 }, "Tổ 3": { decls: 358, kpi: 1123.7 } } },
+      { period: "06/2026", teams: { "Tổ 1": { decls: 825, kpi: 1739.8 }, "Tổ 2": { decls: 558, kpi: 1052.9 }, "Tổ 3": { decls: 369, kpi: 1278.1 } } },
+      { period: "07/2026", teams: { "Tổ 1": { decls: 919, kpi: 1860.1 }, "Tổ 2": { decls: 583, kpi: 1084.4 }, "Tổ 3": { decls: 381, kpi: 1233.6 } } },
+      { period: "08/2026", teams: { "Tổ 1": { decls: 774, kpi: 1521.7 }, "Tổ 2": { decls: 543, kpi: 917.3 }, "Tổ 3": { decls: 348, kpi: 1105 } } },
+      { period: "09/2026", teams: { "Tổ 1": { decls: 790, kpi: 1425.3 }, "Tổ 2": { decls: 586, kpi: 1108.6 }, "Tổ 3": { decls: 378, kpi: 1082.7 } } },
+      { period: "10/2026", teams: { "Tổ 1": { decls: 810, kpi: 1440.3 }, "Tổ 2": { decls: 605, kpi: 1104.6 }, "Tổ 3": { decls: 392, kpi: 1128.9 } } },
+      { period: "11/2026", teams: { "Tổ 1": { decls: 773, kpi: 1371 }, "Tổ 2": { decls: 749, kpi: 1799.2 }, "Tổ 3": { decls: 413, kpi: 1159.3 } } },
+      { period: "12/2026", teams: { "Tổ 1": { decls: 447, kpi: 873.8 }, "Tổ 2": { decls: 457, kpi: 896.7 }, "Tổ 3": { decls: 270, kpi: 926 } } },
+    ];
+    const TEAMS = [
+      { name: "Tổ 3", color: "#0b6591" },
+      { name: "Tổ 2", color: "#2f9e8f" },
+      { name: "Tổ 1", color: "#c27a00" },
+    ];
+    const NOTES = {
+      now: "Hiện tại: chỉ thấy tổ nào điểm cao hơn. Không thấy tổ nào làm nhiều tờ hơn.",
+      toggle: "Cách 1, mình khuyên dùng: bấm Tờ khai hoặc Điểm KPI. Dễ đọc, giống khối Khối lượng theo ngày.",
+      small: "Cách 2: mỗi tổ một ô, cột là tờ khai, đường là điểm. Thấy cả hai cùng lúc.",
+      stack: "Cách 3: hai biểu đồ chồng nhau. Thấy cả hai cùng lúc, trang sẽ dài hơn.",
+    };
+
+    const fmt = (n, metric) => new Intl.NumberFormat("vi-VN", {
+      minimumFractionDigits: metric === "kpi" ? 1 : 0,
+      maximumFractionDigits: metric === "kpi" ? 1 : 0,
+    }).format(n);
+
+    function niceMax(value) {
+      if (value <= 0) return 1;
+      const pow = 10 ** Math.floor(Math.log10(value));
+      return Math.ceil(value / pow) * pow;
+    }
+
+    function lineChart(el, metric, height = 280) {
+      const w = el.clientWidth || 860;
+      const h = height;
+      const pad = { t: 16, r: 16, b: 36, l: 48 };
+      const values = SERIES.flatMap((row) => TEAMS.map((team) => row.teams[team.name][metric]));
+      const max = niceMax(Math.max(...values) * 1.08);
+      const innerW = w - pad.l - pad.r;
+      const innerH = h - pad.t - pad.b;
+      const x = (i) => pad.l + (SERIES.length === 1 ? innerW / 2 : (i * innerW) / (SERIES.length - 1));
+      const y = (v) => pad.t + innerH - (v / max) * innerH;
+      const ticks = 4;
+      let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-label="${metric === "kpi" ? "Điểm KPI" : "Số tờ khai"} của từng tổ trong 12 tháng">`;
+      for (let i = 0; i <= ticks; i += 1) {
+        const val = (max / ticks) * i;
+        const yy = y(val);
+        svg += `<line x1="${pad.l}" x2="${w - pad.r}" y1="${yy}" y2="${yy}" stroke="#dbe3ec" />`;
+        svg += `<text x="${pad.l - 8}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#5f6d81">${fmt(val, metric === "kpi" && val % 1 ? "kpi" : "decls")}</text>`;
+      }
+      SERIES.forEach((row, i) => {
+        svg += `<text x="${x(i)}" y="${h - 12}" text-anchor="middle" font-size="11" fill="#5f6d81">${row.period.slice(0, 2)}</text>`;
+      });
+      TEAMS.forEach((team) => {
+        const d = SERIES.map((row, i) => `${i ? "L" : "M"}${x(i)},${y(row.teams[team.name][metric])}`).join(" ");
+        svg += `<path d="${d}" fill="none" stroke="${team.color}" stroke-width="2.4" />`;
+        SERIES.forEach((row, i) => {
+          svg += `<circle cx="${x(i)}" cy="${y(row.teams[team.name][metric])}" r="3.2" fill="${team.color}" />`;
+        });
+      });
+      svg += `<text x="${pad.l}" y="12" font-size="11" fill="#5f6d81">${metric === "kpi" ? "Điểm KPI" : "Số tờ khai"}</text>`;
+      svg += "</svg>";
+      el.innerHTML = svg;
+    }
+
+    function comboChart(el, teamName, color) {
+      const w = el.clientWidth || 320;
+      const h = 220;
+      const pad = { t: 18, r: 36, b: 28, l: 36 };
+      const decls = SERIES.map((row) => row.teams[teamName].decls);
+      const kpi = SERIES.map((row) => row.teams[teamName].kpi);
+      const maxD = niceMax(Math.max(...decls) * 1.1);
+      const maxK = niceMax(Math.max(...kpi) * 1.1);
+      const innerW = w - pad.l - pad.r;
+      const innerH = h - pad.t - pad.b;
+      const x = (i) => pad.l + (i + 0.5) * (innerW / SERIES.length);
+      const yD = (v) => pad.t + innerH - (v / maxD) * innerH;
+      const yK = (v) => pad.t + innerH - (v / maxK) * innerH;
+      const barW = Math.max(8, innerW / SERIES.length - 8);
+      let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-label="${teamName}: số tờ khai và điểm KPI 12 tháng">`;
+      for (let i = 0; i <= 3; i += 1) {
+        const yy = pad.t + innerH - (innerH * i) / 3;
+        svg += `<line x1="${pad.l}" x2="${w - pad.r}" y1="${yy}" y2="${yy}" stroke="#dbe3ec" />`;
+        svg += `<text x="${pad.l - 6}" y="${yy + 3}" text-anchor="end" font-size="10" fill="#5f6d81">${fmt((maxD * i) / 3, "decls")}</text>`;
+        svg += `<text x="${w - pad.r + 6}" y="${yy + 3}" font-size="10" fill="#5f6d81">${fmt((maxK * i) / 3, "kpi")}</text>`;
+      }
+      SERIES.forEach((row, i) => {
+        const bh = innerH - (yD(row.teams[teamName].decls) - pad.t);
+        svg += `<rect x="${x(i) - barW / 2}" y="${yD(row.teams[teamName].decls)}" width="${barW}" height="${bh}" rx="2" fill="${color}" opacity="0.8" />`;
+        if (i % 2 === 0) svg += `<text x="${x(i)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#5f6d81">${row.period.slice(0, 2)}</text>`;
+      });
+      const d = SERIES.map((row, i) => `${i ? "L" : "M"}${x(i)},${yK(row.teams[teamName].kpi)}`).join(" ");
+      svg += `<path d="${d}" fill="none" stroke="#0f2233" stroke-width="2.2" />`;
+      svg += `<text x="${pad.l}" y="12" font-size="10" fill="#5f6d81">Tờ khai</text>`;
+      svg += `<text x="${w - 4}" y="12" text-anchor="end" font-size="10" fill="#5f6d81">Điểm KPI</text>`;
+      svg += "</svg>";
+      el.innerHTML = svg;
+    }
+
+    function legend(el) {
+      el.innerHTML = TEAMS.map((team) => `<span><i class="swatch" style="background:${team.color}"></i>${team.name}</span>`).join("");
+    }
+
+    function drawToggle(metric) {
+      lineChart(document.getElementById("chart-toggle"), metric);
+      legend(document.getElementById("legend-toggle"));
+    }
+
+    function drawSmall() {
+      const grid = document.getElementById("small-grid");
+      grid.innerHTML = TEAMS.map((team) => `<article class="mini"><h3>${team.name}</h3><div class="mini-chart" data-team="${team.name}"></div></article>`).join("");
+      TEAMS.forEach((team) => comboChart(grid.querySelector(`[data-team="${team.name}"]`), team.name, team.color));
+    }
+
+    function show(view) {
+      document.querySelectorAll(".tabs button").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.view === view)));
+      ["now", "toggle", "small", "stack"].forEach((id) => {
+        document.getElementById(`panel-${id}`).classList.toggle("hidden", id !== view);
+      });
+      document.getElementById("note").textContent = NOTES[view];
+      if (view === "now") {
+        lineChart(document.getElementById("chart-now"), "kpi");
+        legend(document.getElementById("legend-now"));
+      }
+      if (view === "toggle") drawToggle("decls");
+      if (view === "small") drawSmall();
+      if (view === "stack") {
+        lineChart(document.getElementById("chart-stack-kpi"), "kpi", 220);
+        lineChart(document.getElementById("chart-stack-decls"), "decls", 220);
+        legend(document.getElementById("legend-stack"));
+      }
+    }
+
+    document.querySelectorAll(".tabs button").forEach((btn) => btn.addEventListener("click", () => show(btn.dataset.view)));
+    document.querySelectorAll("#metric-toggle button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#metric-toggle button").forEach((other) => other.setAttribute("aria-pressed", String(other === btn)));
+        drawToggle(btn.dataset.metric);
+      });
+    });
+    window.addEventListener("resize", () => {
+      const current = document.querySelector(".tabs button[aria-pressed='true']").dataset.view;
+      show(current);
+    });
+    show("now");
+  </script>
+</body>
+</html>

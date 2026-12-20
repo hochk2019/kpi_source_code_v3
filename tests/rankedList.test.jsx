@@ -233,7 +233,7 @@ describe("TeamKpiPanel — chế độ Xếp hạng", () => {
   });
 });
 
-describe("TeamKpiPanel — bốn chế độ (design 6.2)", () => {
+describe("TeamKpiPanel — ba chế độ (design 6.2)", () => {
   it("mặc định mở ở Tỷ trọng: hai vòng tròn, không có danh sách xếp hạng", () => {
     render(<TeamKpiPanel teamList={teamList} onSelectTeam={vi.fn()} />);
     expect(screen.getByTestId("team-share-donut-kpi")).toBeTruthy();
@@ -241,21 +241,21 @@ describe("TeamKpiPanel — bốn chế độ (design 6.2)", () => {
     expect(screen.queryAllByTestId("ranked-row-name")).toHaveLength(0);
   });
 
-  it("bốn nút theo đúng thứ tự và chữ", () => {
+  it("ba nút theo đúng thứ tự và chữ, không còn Xu hướng", () => {
     render(<TeamKpiPanel teamList={teamList} />);
     const group = screen.getByRole("group", { name: "Kiểu hiển thị" });
     expect(Array.from(group.querySelectorAll("button")).map((button) => button.textContent)).toEqual([
       "Tỷ trọng",
       "Xếp hạng",
-      "Xu hướng",
       "So kỳ trước",
     ]);
+    expect(screen.queryByRole("button", { name: "Xu hướng" })).toBeNull();
   });
 
   it("bấm từng nút gọi onViewModeChange với đúng chế độ", () => {
     const onViewModeChange = vi.fn();
     render(<TeamKpiPanel teamList={teamList} viewMode="share" onViewModeChange={onViewModeChange} />);
-    for (const [label, mode] of [["Xếp hạng", "rank"], ["Xu hướng", "trend"], ["So kỳ trước", "prev"]]) {
+    for (const [label, mode] of [["Xếp hạng", "rank"], ["So kỳ trước", "prev"]]) {
       fireEvent.click(screen.getByRole("button", { name: label }));
       expect(onViewModeChange).toHaveBeenLastCalledWith(mode);
     }
@@ -309,17 +309,11 @@ describe("TeamKpiPanel — bốn chế độ (design 6.2)", () => {
     expect(screen.getAllByText("Tỷ trọng: 12,5%").length).toBeGreaterThan(0);
   });
 
-  it("Xu hướng: có biểu đồ và chú giải tên tổ; không có dữ liệu thì có chữ trống", () => {
-    const series = [
-      { period: "10/2026", teams: [{ key: "team x", name: "Team X", kpi: 10, decls: 3 }] },
-      { period: "11/2026", teams: [{ key: "team x", name: "Team X", kpi: 40, decls: 14 }] },
-    ];
-    const { rerender } = render(<TeamKpiPanel teamList={teamList} trendSeries={series} viewMode="trend" />);
-    // Nhãn nêu đúng số tháng đang vẽ (6 hoặc 12 theo lựa chọn; fixture 2 tháng).
-    expect(screen.getByRole("img", { name: "Điểm KPI của từng tổ trong 2 tháng gần đây" })).toBeTruthy();
-    expect(screen.getByText("Team X")).toBeTruthy();
-    rerender(<TeamKpiPanel teamList={teamList} trendSeries={[]} viewMode="trend" />);
-    expect(screen.getByText(/Chưa có dữ liệu xu hướng/)).toBeTruthy();
+  it("chế độ Xu hướng đã lưu thì mở lại Tỷ trọng, không vẽ biểu đồ tổ", () => {
+    render(<TeamKpiPanel teamList={teamList} viewMode="trend" />);
+    expect(screen.getByTestId("team-share-donut-kpi")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /số tờ khai và điểm KPI/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xu hướng" })).toBeNull();
   });
 
   it("So kỳ trước: có biểu đồ với chú giải Kỳ này, Kỳ trước; thiếu kỳ trước thì có chữ báo", () => {

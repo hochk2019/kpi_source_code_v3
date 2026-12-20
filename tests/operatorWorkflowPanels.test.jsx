@@ -19,9 +19,8 @@ describe('operator workflow panels', () => {
 
     expect(screen.getAllByRole('heading', { name: /Báo cáo KPI/i }).length).toBeGreaterThan(0);
     expect(await screen.findByText('Report dashboard body')).toBeInTheDocument();
-    // Copy tieng Viet theo tu vung dung chung (cng-s0fn): nut dieu huong dung ten giong rail/nav.
-    expect(screen.getByRole('button', { name: /Xét duyệt điểm cộng trừ/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Lịch sử xuất/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Xét duyệt điểm cộng trừ/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Lịch sử xuất/i })).toBeNull();
     // Khong con sot copy tieng Anh cua theme Lumina cu.
     expect(screen.queryByText(/Audit Trail/i)).toBeNull();
     expect(screen.queryByText(/Drill-down/i)).toBeNull();

@@ -17,8 +17,8 @@ test('cột navy kiểu 1 có logo, nhóm Báo cáo và Vận hành, 7 tab khôn
   expect(sideBox).not.toBeNull();
   expect(sideBox.x).toBeLessThanOrEqual(1);
   expect(sideBox.y).toBeLessThanOrEqual(1);
-  expect(sideBox.width).toBeGreaterThanOrEqual(210);
-  expect(sideBox.width).toBeLessThanOrEqual(240);
+  expect(sideBox.width).toBeGreaterThanOrEqual(180);
+  expect(sideBox.width).toBeLessThanOrEqual(200);
 
   const rail = page.locator('.ds-app-shell__rail');
   const tabs = rail.getByRole('tab');

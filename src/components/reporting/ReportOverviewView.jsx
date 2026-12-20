@@ -103,7 +103,7 @@ export function ReportOverviewView({
     [report, companyInsights, from, to],
   );
 
-  // Server trả 12 tháng; màn hình hiện 6 hoặc 12 tháng cuối theo lựa chọn (cả biểu đồ tổ đội).
+  // Server trả 12 tháng; màn hình hiện 6 hoặc 12 tháng cuối theo lựa chọn.
   const trendSeries = useMemo(() => {
     const series = Array.isArray(report?.trend?.series) ? report.trend.series : [];
     return series.slice(-trendMonths);
@@ -144,7 +144,6 @@ export function ReportOverviewView({
         <div className={LEFT}>
           <TeamKpiPanel
             teamList={report?.teams?.list || []}
-            trendSeries={trendSeries}
             previousTeams={report?.previous?.teams ?? null}
             onSelectTeam={onSelectTeam}
             viewMode={teamPanelView}

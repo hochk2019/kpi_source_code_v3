@@ -9,34 +9,29 @@ afterEach(cleanup);
 
 describe("ReportViewTabs", () => {
   it("hien du 5 tab voi nhan tieng Viet cho nguoi dung dang nhap", () => {
-    render(<ReportViewTabs activeView="overview" onChange={() => {}} isGuest={false} />);
+    render(<ReportViewTabs activeView="overview" onChange={() => {}} />);
     expect(screen.getByRole("tablist")).toBeTruthy();
-    for (const label of ["Tổng quan", "Theo tổ đội", "Theo nhân viên", "Điểm cộng trừ", "Lịch gửi báo cáo"]) {
+    for (const label of ["Tổng quan", "Theo tổ đội", "Theo nhân viên", "Điểm cộng trừ"]) {
       expect(screen.getByRole("tab", { name: label })).toBeTruthy();
     }
-  });
-
-  it("khach khong thay tab Lich gui bao cao", () => {
-    render(<ReportViewTabs activeView="overview" onChange={() => {}} isGuest={true} />);
     expect(screen.queryByRole("tab", { name: "Lịch gửi báo cáo" })).toBeNull();
-    expect(screen.getByRole("tab", { name: "Tổng quan" })).toBeTruthy();
   });
 
   it("tab dang hoat dong co aria-selected=true", () => {
-    render(<ReportViewTabs activeView="teams" onChange={() => {}} isGuest={false} />);
+    render(<ReportViewTabs activeView="teams" onChange={() => {}} />);
     expect(screen.getByRole("tab", { name: "Theo tổ đội" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("tab", { name: "Tổng quan" }).getAttribute("aria-selected")).toBe("false");
   });
 
   it("click tab goi onChange voi view id", () => {
     const onChange = vi.fn();
-    render(<ReportViewTabs activeView="overview" onChange={onChange} isGuest={false} />);
+    render(<ReportViewTabs activeView="overview" onChange={onChange} />);
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Theo nhân viên" }), { button: 0 });
     expect(onChange).toHaveBeenCalledWith("staff");
   });
 
   it("arrow-key phai chuyen focus sang tab ke tiep", async () => {
-    render(<ReportViewTabs activeView="overview" onChange={() => {}} isGuest={false} />);
+    render(<ReportViewTabs activeView="overview" onChange={() => {}} />);
     const first = screen.getByRole("tab", { name: "Tổng quan" });
     fireEvent.mouseDown(first, { button: 0 });
     first.focus();
@@ -46,7 +41,7 @@ describe("ReportViewTabs", () => {
   });
 
   it("khong dung lop transition/animation tren tab", () => {
-    render(<ReportViewTabs activeView="overview" onChange={() => {}} isGuest={false} />);
+    render(<ReportViewTabs activeView="overview" onChange={() => {}} />);
     const tab = screen.getByRole("tab", { name: "Tổng quan" });
     expect(tab.className).not.toMatch(/transition|animate/);
   });

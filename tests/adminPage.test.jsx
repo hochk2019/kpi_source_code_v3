@@ -11,6 +11,10 @@ vi.mock('../src/components/admin/adminApi.js', () => ({
   adminApi: { getOverview, runDataCheck: vi.fn() },
 }));
 
+vi.mock('../src/components/admin/schedule/AdminScheduleView.jsx', () => ({
+  default: () => <div data-testid="admin-schedule-view">Lịch gửi báo cáo</div>,
+}));
+
 import AdminPage from '@/components/admin/AdminPage.tsx';
 
 const user = (permissions) => ({ username: 'u1', name: 'Người dùng', role: 'staff', permissions });
@@ -37,6 +41,13 @@ describe('D1 — AdminPage: muc theo quyen (design 2.1, 2.4)', () => {
     expect(await screen.findByTestId('admin-view-log')).toBeTruthy();
     await waitFor(() => expect(viewParam()).toBe('log'));
     expect(new URLSearchParams(window.location.search).get('tab')).toBe('admin');
+  });
+
+  it('chi reportsSchedule mo ?tab=admin → khong co thanh muc, hien Lich gui, URL co view=schedule', async () => {
+    render(<AdminPage currentUser={user({ reportsSchedule: true })} authResolved />);
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(await screen.findByTestId('admin-view-schedule')).toBeTruthy();
+    await waitFor(() => expect(viewParam()).toBe('schedule'));
   });
 
   it('auditView + dataHealthView → hai muc Tình trạng hệ thống, Nhật ký', () => {

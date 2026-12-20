@@ -12,14 +12,19 @@ describe('server-v4 admin resolveAdminViews (design 2.1)', () => {
     expect(resolveAdminViews({ auditView: true })).toEqual(['log']);
   });
 
-  it('resolveAdminViews({ accountManage: true }) → du 5 view', () => {
+  it('resolveAdminViews({ accountManage: true }) → du 6 view', () => {
     expect(resolveAdminViews({ accountManage: true })).toEqual([
       'status',
       'log',
       'access',
       'accounts',
       'backup',
+      'schedule',
     ]);
+  });
+
+  it('resolveAdminViews({ reportsSchedule: true }) → [schedule]', () => {
+    expect(resolveAdminViews({ reportsSchedule: true })).toEqual(['schedule']);
   });
 
   it('resolveAdminViews({ dataHealthView: true }) → [status]', () => {

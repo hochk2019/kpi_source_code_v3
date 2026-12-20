@@ -47,7 +47,7 @@ Decided by Lan (2026-12-08):
 |---|---|
 | L1 | Fix what Lan reported: the tabs and the tooltips in the dark and high-contrast themes; the links of "Việc cần xử lý"; "Doanh nghiệp nhiều tờ khai nhất" and "Việc cần xử lý" swap places; the team expansion (no duplicate member line, a tidy strip, the members table beside the chart, a declarations line on the chart); the staff dialog (tidy numbers, the same chart). |
 | L2 | The fifth strip cell becomes "Tờ khai có giấy phép": the big number is the count of declarations with a licence and its share; the small line is the number of licences and the number of declarations with C/O. C/O and licences stay counted separately. |
-| L3 | "Điểm KPI theo tổ đội" opens on "Tỷ trọng" and has four modes: Tỷ trọng, Xếp hạng, Xu hướng (one line per team over six months), So kỳ trước (two bars per team). |
+| L3 | "Điểm KPI theo tổ đội" opens on "Tỷ trọng" and has three modes: Tỷ trọng, Xếp hạng, So kỳ trước (two bars per team). Team trend lives only in "Xu hướng N tháng" / "Theo tổ" (Lan 2026-12-20). |
 | L4 | New in this run: the view "Theo doanh nghiệp"; "Nhận định trong kỳ" (automatic remarks from fixed rules, no AI); "Khối lượng theo ngày" (first asked as a heat map, changed by L10). Monthly KPI targets are not in this run. |
 | L5 | Motion level "sinh động hơn": the key numbers count up, the blocks of the overview appear one after another, charts draw themselves. |
 | L6 | Comprehensive upgrade: tidy, consistent with the other upgraded pages, linked to the rest of the system, faster. One preview (`mockup.html`) approved before the work starts. |
@@ -128,11 +128,13 @@ Each requirement is checked by the tests and the acceptance steps named in `desi
    giấy phép (L2).
 3. "Xu hướng 6 tháng" shows declarations as columns and KPI points as a line in one chart, with
    the points of the same month one year earlier as a dashed line (L11, D9); a second mode
-   "Theo tổ" shows one line per team; "Xem dạng bảng" works in both.
-4. "Điểm KPI theo tổ đội" has the four modes of L3 and opens on Tỷ trọng for a user without a
-   stored choice. Tỷ trọng shows two donuts, points and declarations, with one legend table
-   (L12, D10). Count-only teams appear in no points chart; one line under the block names them.
-   Hovering or focusing a team highlights its part in both donuts and dims the rest.
+   "Theo tổ" shows one small chart per team: columns are declarations, the line is KPI;
+   "Xem dạng bảng" works in both.
+4. "Điểm KPI theo tổ đội" has the three modes of L3 and opens on Tỷ trọng for a user without a
+   stored choice. A stored "Xu hướng" choice opens Tỷ trọng. Tỷ trọng shows two donuts, points
+   and declarations, with one legend table (L12, D10). Count-only teams appear in no points
+   chart; one line under the block names them. Hovering or focusing a team highlights its part
+   in both donuts and dims the rest.
 5. "Nhân viên dẫn đầu" shows the rank movement against the previous period for each person,
    offers Tự động, 5, 10, 20 and Tất cả, is as tall as the block beside it, and in Tự động shows
    as many whole rows as fit (L9).

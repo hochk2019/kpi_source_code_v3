@@ -210,4 +210,25 @@ describe('ReportViewerExportMenu', () => {
     renderMenu({ canExport: false });
     expect(screen.queryByRole('button', { name: /xuất báo cáo/i })).toBeNull();
   });
+
+  it('đưa Lịch sử xuất vào menu Xuất báo cáo và gọi điều hướng, không tải read model', async () => {
+    const user = userEvent.setup();
+    const onOpenExportHistory = vi.fn();
+    const { fetchExportReport } = renderMenu({ canViewExportHistory: true, onOpenExportHistory });
+
+    await user.click(screen.getByRole('button', { name: /xuất báo cáo/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /Lịch sử xuất/ }));
+
+    expect(onOpenExportHistory).toHaveBeenCalledTimes(1);
+    expect(fetchExportReport).not.toHaveBeenCalled();
+  });
+
+  it('không có quyền nhật ký thì menu không có Lịch sử xuất', async () => {
+    const user = userEvent.setup();
+    renderMenu();
+
+    await user.click(screen.getByRole('button', { name: /xuất báo cáo/i }));
+    expect(await screen.findByRole('menuitem', { name: /Excel \(\.xlsx\)/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Lịch sử xuất/ })).toBeNull();
+  });
 });

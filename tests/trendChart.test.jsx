@@ -91,22 +91,34 @@ describe("TrendChart (design 6.2)", () => {
     expect(screen.getByRole("img")).toBeTruthy();
   });
 
-  it("bảng chế độ Theo tổ: Tháng và mỗi tổ một cột", () => {
+  it("bảng chế độ Theo tổ: mỗi tổ có cột tờ khai và cột điểm KPI", () => {
     render(<TrendChart data={SERIES} />);
     fireEvent.click(screen.getByRole("button", { name: "Theo tổ" }));
     fireEvent.click(screen.getByRole("button", { name: /xem dạng bảng/i }));
     const table = screen.getByRole("table");
-    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Tháng", "Tổ 3", "Tổ 1"]);
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Tháng",
+      "Tổ 3 · Tờ khai",
+      "Tổ 3 · Điểm KPI",
+      "Tổ 1 · Tờ khai",
+      "Tổ 1 · Điểm KPI",
+    ]);
     const november = within(table).getByText("11/2026").closest("tr");
+    expect(within(november).getByText("139")).toBeTruthy();
     expect(within(november).getByText("296,4")).toBeTruthy();
+    expect(within(november).getByText("98")).toBeTruthy();
     expect(within(november).getByText("214,0")).toBeTruthy();
   });
 
-  it("chế độ Theo tổ có chú giải theo tên tổ", () => {
-    render(<TrendChart data={SERIES} />);
+  it("chế độ Theo tổ: mỗi tổ một biểu đồ cột tờ khai và đường điểm KPI", () => {
+    render(<TrendChart data={SERIES} months={6} />);
     fireEvent.click(screen.getByRole("button", { name: "Theo tổ" }));
+    expect(screen.getByRole("img", { name: "Tổ 3: số tờ khai và điểm KPI trong 6 tháng gần đây" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Tổ 1: số tờ khai và điểm KPI trong 6 tháng gần đây" })).toBeTruthy();
     expect(screen.getByText("Tổ 3")).toBeTruthy();
     expect(screen.getByText("Tổ 1")).toBeTruthy();
+    expect(screen.getByText("Tờ khai (cột, trục trái)")).toBeTruthy();
+    expect(screen.getByText("Điểm KPI (đường, trục phải)")).toBeTruthy();
   });
 
   it("series rỗng thì hiện trạng thái trống, không có nút bảng", () => {
