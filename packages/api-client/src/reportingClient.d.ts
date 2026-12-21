@@ -201,6 +201,8 @@ export interface ReportingViewModel {
   offices: ReportingOfficeItem[];
   officesPreviousOnly: Array<{ maHq: string; displayName: string; decls: number }>;
   officesTimelineUnit: "day" | "month";
+  /** Kỳ so sánh do máy chủ tính (spec company-view-redo T1); null khi kỳ không hợp lệ. */
+  comparison: { from: string; to: string; sameDays: boolean } | null;
   staff: KeyedCollection<StaffItem>;
   teams: KeyedCollection<TeamItem>;
 }

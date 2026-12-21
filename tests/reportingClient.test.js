@@ -398,6 +398,7 @@ describe("reportingClient", () => {
       loaiHinh: [{ code: "B11", decls: 2 }],
       importCount: 2,
       exportCount: 1,
+      previousOnly: [],
     });
   });
 
@@ -478,6 +479,31 @@ describe("reportingClient", () => {
     ]);
   });
 
+  it("giữ kỳ so sánh và số liệu so sánh theo doanh nghiệp (spec company-view-redo T1/T2)", () => {
+    const report = buildReportingViewModel({
+      summary: {
+        range: { from: "2026-12-01", to: "2026-12-31" },
+        comparison: { from: "2026-11-01", to: "2026-11-21", sameDays: true, extra: 1 },
+        companyInsights: {
+          companies: [
+            { mst: "0100", name: "A", decls: 3, isNew: false, kpi: 5, prevSame: 1, prevFull: 2, lastBefore: "2026-11-28", status: "x", channels: { xanh: 2, do: 1 }, agency: "JNB", monthly: [{ key: "2026-12", decls: 3 }] },
+            { mst: "0200", name: "B", decls: 1, isNew: true },
+          ],
+          previousOnly: [{ mst: "0300", name: "C", prevFull: 3, prevSame: 2, lastDate: "2026-11-25", agency: "KORNET", extra: 1 }],
+        },
+      },
+    });
+    expect(report.comparison).toEqual({ from: "2026-11-01", to: "2026-11-21", sameDays: true });
+    expect(report.companyInsights.companies[0]).toEqual({
+      mst: "0100", name: "A", decls: 3, isNew: false, kpi: 5, prevSame: 1, prevFull: 2, lastBefore: "2026-11-28", status: "",
+      channels: { xanh: 2, vang: 0, do: 1, chua: 0 }, agency: "JNB", monthly: [{ key: "2026-12", decls: 3 }],
+      types: [], offices: [], imports: 0, exports: 0, days: [],
+    });
+    expect(report.companyInsights.companies[1]).toEqual({ mst: "0200", name: "B", decls: 1, isNew: true });
+    expect(report.companyInsights.previousOnly).toEqual([{ mst: "0300", name: "C", prevFull: 3, prevSame: 2, lastDate: "2026-11-25", agency: "KORNET" }]);
+    expect(buildReportingViewModel({ summary: {} }).comparison).toBeNull();
+  });
+
   it("whitelists office detail fields for the Theo hải quan tab (hq-view-upgrade design 1)", () => {
     const report = buildReportingViewModel({
       summary: {
@@ -534,6 +560,7 @@ describe("reportingClient", () => {
       loaiHinh: [],
       importCount: 0,
       exportCount: 0,
+      previousOnly: [],
     });
     expect("rows" in report).toBe(false);
     expect("keysHash" in report.staff).toBe(false);

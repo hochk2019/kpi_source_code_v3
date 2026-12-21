@@ -821,7 +821,7 @@ function detectPreferredMonthFirst(rows) {
 
 
 
-export function buildReportData(rowsInput, { roster, rules, from, to, adjustments = [], ruleTimeline, slipCatalog } = {}) {
+export function buildReportData(rowsInput, { roster, rules, from, to, adjustments = [], ruleTimeline, slipCatalog, officeComparison } = {}) {
 
   const rows = Array.isArray(rowsInput) ? rowsInput : [];
 
@@ -988,7 +988,13 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
   // Mốc thời gian tính y hệt computeStatsInRange. Thiếu start hoặc end thì không so sánh kỳ trước: không lọc.
   const prefilterRange = start && end ? previousPeriodRange(start, end) : null;
 
-  const prefilterFromTs = prefilterRange?.prevFromISO ? new Date(prefilterRange.prevFromISO).getTime() : Number.NEGATIVE_INFINITY;
+  // spec company-view-redo T1: kỳ so sánh của chi cục (comparisonWindow) có thể bắt đầu sớm hơn kỳ liền
+  // trước cùng độ dài (vd tháng 2 so với cả tháng 1) — giữ cả những dòng đó khi lọc trước.
+  const comparisonRange = officeComparison && officeComparison.from && officeComparison.to ? { from: String(officeComparison.from), to: String(officeComparison.to) } : null;
+  const prefilterFromISO = prefilterRange?.prevFromISO && comparisonRange && comparisonRange.from < prefilterRange.prevFromISO
+    ? comparisonRange.from
+    : prefilterRange?.prevFromISO;
+  const prefilterFromTs = prefilterFromISO ? new Date(prefilterFromISO).getTime() : Number.NEGATIVE_INFINITY;
 
   const prefilterToTs = prefilterRange?.prevToISO ? new Date(prefilterRange.prevToISO).getTime() : Number.POSITIVE_INFINITY;
 
@@ -1116,7 +1122,9 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
       isExport: exportFlag,
     });
-    if (prefilterRange && date >= prefilterRange.prevFromISO && date <= prefilterRange.prevToISO) {
+    const officePrevFrom = comparisonRange ? comparisonRange.from : prefilterRange?.prevFromISO;
+    const officePrevTo = comparisonRange ? comparisonRange.to : prefilterRange?.prevToISO;
+    if (officePrevFrom && officePrevTo && date >= officePrevFrom && date <= officePrevTo) {
       const prevOfficeCode = normalizeStr(sanitized.ma_hq || sanitized.customs_office_code || "").toUpperCase();
       officePrevAcc.set(prevOfficeCode, (officePrevAcc.get(prevOfficeCode) || 0) + 1);
     }

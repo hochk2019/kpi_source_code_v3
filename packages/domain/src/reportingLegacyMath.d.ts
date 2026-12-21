@@ -143,6 +143,8 @@ export function buildReportData(
     to?: string;
     adjustments?: readonly Record<string, unknown>[];
     ruleTimeline?: readonly Record<string, unknown>[];
+    /** Kỳ so sánh của chi cục (comparisonWindow); thiếu thì dùng kỳ liền trước cùng độ dài. */
+    officeComparison?: { from: string; to: string } | null;
   },
 ): ReportData;
 

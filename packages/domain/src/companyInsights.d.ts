@@ -13,6 +13,29 @@ export type CompanyInsightRow = {
   decls: number;
   isNew: boolean;
   kpi?: number;
+  /** Chỉ có khi truyền comparison + previous (spec company-view-redo). */
+  prevSame?: number;
+  prevFull?: number;
+  lastBefore?: string;
+  status?: '' | 'new' | 'back';
+  channels?: { xanh: number; vang: number; do: number; chua: number };
+  agency?: string;
+  monthly?: { key: string; decls: number }[];
+  types?: { code: string; decls: number }[];
+  offices?: { maHq: string; decls: number }[];
+  imports?: number;
+  exports?: number;
+  /** Chỉ khi kỳ ≤ 62 ngày. */
+  days?: { date: string; decls: number }[];
+};
+
+export type PreviousOnlyCompany = {
+  mst: string;
+  name: string;
+  prevFull: number;
+  prevSame: number;
+  lastDate: string;
+  agency: string;
 };
 
 export type NewCompanyInsight = {
@@ -30,6 +53,7 @@ export type CompanyInsightsResult = {
   loaiHinh: { code: string; decls: number }[];
   importCount: number;
   exportCount: number;
+  previousOnly: PreviousOnlyCompany[];
 };
 
 export function buildCompanyInsights(
@@ -39,5 +63,7 @@ export function buildCompanyInsights(
     to?: string;
     fields?: CompanyInsightFields;
     companyKpi?: Record<string, number>;
+    comparison?: { from: string; to: string } | null;
+    previous?: { from: string; to: string } | null;
   },
 ): CompanyInsightsResult;

@@ -25,7 +25,6 @@ export {
 
 // Summary sheets (future expansion)
 export {
-  exportCompanySummary,
   exportAdjustmentSummary,
 } from './summarySheet.js';
 

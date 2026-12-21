@@ -411,7 +411,47 @@ function toCompanyInsightRow(input) {
   if (Number.isFinite(Number(source.kpi))) {
     row.kpi = Number(source.kpi);
   }
+  // spec company-view-redo T2: chỉ có khi máy chủ tính kỳ so sánh.
+  if (source.prevSame !== undefined) {
+    const channels = isRecord(source.channels) ? source.channels : {};
+    row.prevSame = Number(source.prevSame) || 0;
+    row.prevFull = Number(source.prevFull) || 0;
+    row.lastBefore = normalizeText(source.lastBefore);
+    row.status = source.status === "new" || source.status === "back" ? source.status : "";
+    row.channels = { xanh: Number(channels.xanh) || 0, vang: Number(channels.vang) || 0, do: Number(channels.do) || 0, chua: Number(channels.chua) || 0 };
+    row.agency = normalizeText(source.agency);
+    row.monthly = (Array.isArray(source.monthly) ? source.monthly : []).map((item) => ({
+      key: normalizeText(item?.key),
+      decls: Number(item?.decls) || 0,
+    }));
+    const counts = (list, keyName) => (Array.isArray(list) ? list : []).map((item) => ({
+      [keyName]: normalizeText(item?.[keyName]),
+      decls: Number(item?.decls) || 0,
+    }));
+    row.types = counts(source.types, "code");
+    row.offices = counts(source.offices, "maHq");
+    row.imports = Number(source.imports) || 0;
+    row.exports = Number(source.exports) || 0;
+    row.days = counts(source.days, "date");
+  }
   return row;
+}
+
+function toPreviousOnlyCompany(input) {
+  const source = isRecord(input) ? input : {};
+  return {
+    mst: normalizeText(source.mst),
+    name: normalizeText(source.name),
+    prevFull: Number(source.prevFull) || 0,
+    prevSame: Number(source.prevSame) || 0,
+    lastDate: normalizeText(source.lastDate),
+    agency: normalizeText(source.agency),
+  };
+}
+
+function toComparison(input) {
+  if (!isRecord(input) || !normalizeText(input.from) || !normalizeText(input.to)) return null;
+  return { from: normalizeText(input.from), to: normalizeText(input.to), sameDays: input.sameDays === true };
 }
 
 function toNewCompanyInsight(input) {
@@ -565,6 +605,7 @@ function toCompanyInsights(input) {
     }),
     importCount: Number(source.importCount) || 0,
     exportCount: Number(source.exportCount) || 0,
+    previousOnly: (Array.isArray(source.previousOnly) ? source.previousOnly : []).map(toPreviousOnlyCompany),
   };
 }
 
@@ -742,6 +783,7 @@ export function createEmptyReportingViewModel(range = {}, currentRules = null) {
     offices: [],
     officesPreviousOnly: [],
     officesTimelineUnit: "day",
+    comparison: null,
     staff: createKeyedCollection([]),
     teams: createKeyedCollection([]),
   };
@@ -839,6 +881,7 @@ export function buildReportingViewModel({ meta, summary, staff, teams, currentRu
     offices: toOffices(summaryData.offices),
     officesPreviousOnly: toOfficesPreviousOnly(summaryData.officesPreviousOnly),
     officesTimelineUnit: summaryData.officesTimelineUnit === "month" ? "month" : "day",
+    comparison: toComparison(summaryData.comparison),
     staff: createKeyedCollection(staffItems),
     teams: createKeyedCollection(teamItems),
   };

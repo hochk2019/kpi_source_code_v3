@@ -256,7 +256,14 @@ export type ReportingServiceOptions = {
    * bật ở đó sẽ trả số liệu cũ.
    */
   readModelCache?: boolean;
+  /** Đồng hồ (test): kỳ so sánh cùng số ngày khi kỳ đang xem chưa hết (spec company-view-redo T1). */
+  now?: () => Date;
 };
+
+function localIsoDate(date: Date): string {
+  const pad = (num: number) => String(num).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
 
 type RuleResolution = {
   version: number;
@@ -273,11 +280,18 @@ export class ReportingService {
 
   private readonly inflightViews = new Map<string, Promise<ReportingViewReadModels>>();
 
+  private readonly now: () => Date;
+
   constructor(
     private readonly repository: ReportingRepository,
     options: ReportingServiceOptions = {},
   ) {
     this.viewCache = options.readModelCache ? new ReportingReadModelCache<ReportingViewReadModels>() : null;
+    this.now = options.now ?? (() => new Date());
+  }
+
+  private today(): string {
+    return localIsoDate(this.now());
   }
 
   async getView(query: ReportingQuery = {}): Promise<ReportingViewResponse> {
@@ -318,6 +332,7 @@ export class ReportingService {
       adjustments: snapshot.adjustments,
       officeCatalog: snapshot.officeCatalog,
       slipCatalog: snapshot.slipCatalog ?? undefined,
+      today: this.today(),
     });
     return pickDetailRows(readModels as unknown as Record<string, unknown>, scope, key);
   }
@@ -511,7 +526,7 @@ export class ReportingService {
 
   private async readFullViewModels(query: ReportingQuery): Promise<ReportingViewReadModels> {
     if (!this.viewCache) {
-      return buildFullViewModels(await this.repository.readReportingSnapshot(this.declarationSnapshotQuery(query)), query);
+      return buildFullViewModels(await this.repository.readReportingSnapshot(this.declarationSnapshotQuery(query)), query, this.today());
     }
     const version = getDataVersion();
     const cached = this.readCachedView(query, version);
@@ -533,8 +548,8 @@ export class ReportingService {
   private async materializeFullViewModels(query: ReportingQuery, version: number): Promise<ReportingViewReadModels> {
     const snapshot = await this.repository.readReportingSnapshot(this.declarationSnapshotQuery(query));
     const resolution = this.rememberRuleResolution(snapshot, version);
-    const models = buildFullViewModels(snapshot, query);
-    this.viewCache?.set(viewCacheKey(query, resolveRuleCacheId(resolution, query.ruleId)), version, models);
+    const models = buildFullViewModels(snapshot, query, this.today());
+    this.viewCache?.set(viewCacheKey(query, resolveRuleCacheId(resolution, query.ruleId), this.today()), version, models);
     return models;
   }
 
@@ -543,7 +558,7 @@ export class ReportingService {
     if (!this.viewCache || !resolution || resolution.version !== version) {
       return undefined;
     }
-    return this.viewCache.get(viewCacheKey(query, resolveRuleCacheId(resolution, query.ruleId)), version);
+    return this.viewCache.get(viewCacheKey(query, resolveRuleCacheId(resolution, query.ruleId), this.today()), version);
   }
 
   private rememberRuleResolution(
@@ -735,6 +750,7 @@ export class ReportingService {
 function buildFullViewModels(
   snapshot: Awaited<ReturnType<ReportingRepository['readReportingSnapshot']>>,
   query: ReportingQuery,
+  today: string,
 ): ReportingViewReadModels {
   const { selectedRuleSet, ruleTimeline } = pickRuleInputs(snapshot, query.ruleId);
   const baseModels = buildReportingReadModels(snapshot.declarations, {
@@ -746,6 +762,7 @@ function buildFullViewModels(
     adjustments: snapshot.adjustments,
     officeCatalog: snapshot.officeCatalog,
     slipCatalog: snapshot.slipCatalog ?? undefined,
+    today,
   }) as unknown as ReportingViewReadModels;
   const range = baseModels.summary.range;
   const from = normalizeText(query.from) || range?.from || '';
@@ -783,8 +800,9 @@ function buildFullViewModels(
 
 // Khoá cache (design 5.2): kỳ đã chuẩn hoá + id bộ quy tắc HIỆU LỰC (rỗng/lạ quy về bộ đang áp dụng),
 // không phụ thuộc limit/rows — hai tham số đó chỉ cắt lúc trả.
-function viewCacheKey(query: ReportingQuery, ruleCacheId: string): string {
-  return JSON.stringify([normalizeText(query.from), normalizeText(query.to), ruleCacheId]);
+function viewCacheKey(query: ReportingQuery, ruleCacheId: string, today: string): string {
+  // spec company-view-redo T4: kỳ so sánh đổi theo ngày nên ngày hôm nay nằm trong khoá.
+  return JSON.stringify([normalizeText(query.from), normalizeText(query.to), ruleCacheId, today]);
 }
 
 // Cùng quy tắc với resolveRequestedRuleSet: id yêu cầu có trong danh sách thì dùng, không thì bộ áp dụng.

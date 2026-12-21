@@ -51,6 +51,25 @@ export function previousWindow(from, to) {
   return { from: formatMs(prevEnd - (days - 1) * DAY_MS), to: formatMs(prevEnd) };
 }
 
+/**
+ * Kỳ so sánh (spec company-view-redo T1): kỳ liền trước theo lịch; nếu kỳ đang xem chưa hết
+ * (from ≤ today < to) thì chỉ lấy cùng số ngày đã qua — 01–21/12 so với 01–21/11.
+ * sameDays = true khi đã cắt ngắn. Không có `today` thì như previousWindow. Sai dữ liệu: null.
+ */
+export function comparisonWindow(from, to, today) {
+  const prev = previousWindow(from, to);
+  if (!prev) return null;
+  const start = parseYmd(from);
+  const now = parseYmd(today ?? "");
+  const end = parseYmd(to);
+  if (!now || now.ms < start.ms || now.ms >= end.ms) return { ...prev, sameDays: false };
+  const elapsed = Math.round((now.ms - start.ms) / DAY_MS);
+  const clippedMs = parseYmd(prev.from).ms + elapsed * DAY_MS;
+  const fullEndMs = parseYmd(prev.to).ms;
+  if (clippedMs >= fullEndMs) return { ...prev, sameDays: false };
+  return { from: prev.from, to: formatMs(clippedMs), sameDays: true };
+}
+
 /** `count` tháng kết thúc ở tháng của `to`, tăng dần; [] khi `to` không đọc được. */
 export function trendMonths(to, count = 6) {
   const end = parseYmd(to);

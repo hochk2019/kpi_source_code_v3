@@ -160,7 +160,7 @@ function createService() {
     readReportingSnapshot: async () => snapshot,
     readRawMonthlyAggregateSnapshot: async () => null,
     readRawDefaultMonthlyAggregateSnapshot: async () => null,
-  });
+  }, { now: () => new Date('2026-12-18T10:00:00+07:00') });
 }
 
 async function view(query) {
@@ -178,15 +178,21 @@ async function view(query) {
 // Cập nhật 2026-12-20 (spec hq-view-upgrade V1): mỗi chi cục thêm staff/imports/exports/kpi/unassigned/
 // companyCount/topCompanies/timeline/prevDecls, báo cáo thêm officesPreviousOnly/officesTimelineUnit.
 // Đã xác minh: bỏ đúng các khoá mới đó thì cả 9 hash khớp giá trị cũ.
+// Cập nhật 2026-12-21 (spec company-view-redo T1/T2): summary thêm `comparison`, companyInsights thêm
+// previousOnly và mỗi doanh nghiệp thêm prevSame/prevFull/lastBefore/status/channels/agency/monthly/
+// types/offices/imports/exports/days;
+// dịch vụ cố định đồng hồ 18/12/2026 (kỳ 11/2026 đã hết nên kỳ so sánh = cả tháng 10). Đã xác minh bằng
+// so sánh cấu trúc mã HEAD với mã mới trên chính bộ dữ liệu này (3 kỳ): chỉ thêm các khoá mới, không giá trị
+// cũ nào đổi; 6 hash buildReportData giữ nguyên. Kỳ đang chạy thì chỉ prevDecls của chi cục đổi (cùng số ngày).
 const GOLDEN = {
   reportMonth: '873ccf2c0c153c9c993d13f7e1d34e1b1652e7c749d4838c5c4b75d173a5fce4',
   reportQuarter: 'a4cda0d7c7b40c3ba65024fdc485e4b5e6f39676672a30cada300a740c1fe2b2',
   reportShifted: '74caf9928dbbe98f9661551bc6f5888951081e4326cfdd0dfe379f00ab0a9b2f',
   reportFromOnly: 'c27a54025aac5e92f5e44da21d1d86976091a6ae37a115d3942ab1a69ffb7dca',
   reportAll: '51ce02ea69665f81dc133c8ef562f607a0a30f5b09bfd00bcbfd1d84583e438f',
-  viewMonthRows: 'd1f567cc7009a93d678a66e14a526174a70759b72a674d51d26d8b5af09a277f',
-  viewMonthNoRows: '2b8ce457537ffa1969b6058b50f747bbbd62d3d024c58ffa6cc8ba0e56b18b4c',
-  view12Months: '79a7bcec97249cf0970cc58fe6936bbf8e3cc0742084d8735ea50943efb60a7f',
+  viewMonthRows: '65cb14ae1a49ee458f98dd2a9c0df42fed3015e9a70725f0dba29ef94263a50d',
+  viewMonthNoRows: 'f923b24d2649dee9faec19ee3d7896aa73b419ef0086a79a089b1ec326fa779f',
+  view12Months: '1eb5be1773076cf50d1489f658e042b77bfe5f1a7e0e614dd8f8fdf4257436cc',
   detailStaff: 'ef4c51eb3086ad8c8ae894e1a4e028286e089702eb46a664d7555fb5060a429e',
 };
 

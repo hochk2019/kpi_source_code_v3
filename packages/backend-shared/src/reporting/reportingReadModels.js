@@ -1,5 +1,6 @@
 import { aggregateLegacyCompanies, buildLegacyReportData } from './legacyReportingBridge.js';
 import { buildCompanyInsights } from '../../../../shared/companyInsights.js';
+import { comparisonWindow, previousWindow } from '../../../../shared/reportPeriods.js';
 
 const DEFAULT_SCHEDULE_TIME = '08:00';
 const VALID_SCHEDULE_FORMATS = new Set(['excel', 'pdf']);
@@ -8,7 +9,11 @@ const VALID_DELIVERY_CHANNELS = new Set(['email', 'report_center', 'download_bun
 const VALID_DELIVERY_STATUSES = new Set(['idle', 'pending', 'ready', 'success', 'error', 'blocked']);
 
 export function buildReportingReadModels(rowsInput, options = {}) {
+  // spec company-view-redo T1: một kỳ so sánh cho cả chi cục và doanh nghiệp (cùng số ngày khi kỳ chưa hết).
+  const comparison = comparisonWindow(normalizeText(options.from), normalizeText(options.to), normalizeText(options.today));
+  const previous = previousWindow(normalizeText(options.from), normalizeText(options.to));
   const report = buildLegacyReportData(normalizeRowList(rowsInput), {
+    officeComparison: comparison,
     roster: normalizeRoster(options.roster),
     rules: options.rules,
     ruleTimeline: options.ruleTimeline,
@@ -35,7 +40,10 @@ export function buildReportingReadModels(rowsInput, options = {}) {
       companyInsights: buildCompanyInsights(normalizeRowList(rowsInput), {
         from: normalizeText(report?.range?.from) || normalizeText(options.from),
         to: normalizeText(report?.range?.to) || normalizeText(options.to),
+        comparison,
+        previous,
       }),
+      comparison: comparison ? { from: comparison.from, to: comparison.to, sameDays: comparison.sameDays } : null,
       assignmentCounts: buildAssignmentCounts(rowsInput),
       unknownTypeCodes: Array.isArray(report?.unknownTypeCodes) ? report.unknownTypeCodes : [],
       offices: resolveOfficeDisplayNames(report?.offices, options.officeCatalog),

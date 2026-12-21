@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useAppDialog } from "@/hooks/useAppDialog";
 
 import { validateReportExportPermissionState } from "@/components/reporting/reportingExportState.js";
+import { buildCompanyExportDataset, buildReportExportFileName } from "@/components/reporting/reportViewerExportModel.js";
+import { downloadReportXlsx } from "@/lib/reportExport/clientFileExport.js";
 import useReportScheduleActions from "@/components/reporting/useReportScheduleActions.js";
 import { toast } from "@/shared/toast.js";
 
@@ -77,7 +79,9 @@ export function useReportViewerActions({
     );
   };
 
-  const handleExportCompanySummary = async () => {
+  // spec company-view-redo L3: xuất ngay trên trình duyệt từ dữ liệu tab đang xem. Trước đây nút gửi
+  // loại "companySummary" mà máy chủ không có nên luôn báo "Loại báo cáo không hợp lệ".
+  const handleExportCompanySummary = async (overview) => {
     const message = validateReportExportPermissionState({
       canExport,
       summary,
@@ -88,14 +92,16 @@ export function useReportViewerActions({
       await alert(message);
       return;
     }
-
-    await withExporter((module) =>
-      module.exportCompanySummary({
-        range: report.range,
-        rules: report.rules,
-      }),
-      "báo cáo tổng hợp công ty",
-    );
+    setExporting(true);
+    try {
+      const dataset = buildCompanyExportDataset({ range: report.range, overview });
+      await downloadReportXlsx(dataset, buildReportExportFileName(dataset.range, "xlsx", "doanh-nghiep"));
+      toast.success("Đã xuất Excel theo doanh nghiệp.", { prefix: false });
+    } catch (err) {
+      toast.error(err?.message || "Không thể xuất báo cáo.", { prefix: false });
+    } finally {
+      setExporting(false);
+    }
   };
 
   const handleExportStaffDetail = async (staffEntry) => {

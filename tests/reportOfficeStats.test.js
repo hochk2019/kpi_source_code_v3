@@ -169,6 +169,14 @@ describe("buildReportData chi tiết chi cục (spec hq-view-upgrade design 1)",
     expect(office.prevDecls).toBe(2);
   });
 
+  it("có officeComparison (spec company-view-redo T1): đếm theo đúng kỳ so sánh, kể cả ngày ngoài kỳ liền trước cùng độ dài", () => {
+    // Kỳ liền trước cùng độ dài của 01–30/11 là 02/10–31/10; comparison 01/10–15/10 chứa ngày 01/10 nằm ngoài cửa sổ đó.
+    const rows = [...withPrevious(), { ...declRow("205", "18A3", "B11", "Hòa"), date: "2026-10-01" }];
+    const report = buildReportData(rows, { from: "2026-11-01", to: "2026-11-30", officeComparison: { from: "2026-10-01", to: "2026-10-15" } });
+    expect(officeMap(report).get("18A3").prevDecls).toBe(2);
+    expect(report.officesPreviousOnly).toEqual([]);
+  });
+
   it("đủ danh sách nhân viên, chưa gán, doanh nghiệp, mốc thời gian, nhập/xuất", () => {
     const report = buildReportData(withPrevious(), { from: "2026-11-01", to: "2026-11-30" });
     const office = officeMap(report).get("18A3");

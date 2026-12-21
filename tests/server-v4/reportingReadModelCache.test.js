@@ -53,6 +53,21 @@ describe('ReportingService cache read-model (postgres)', () => {
     expect(second.meta.servedAt).toEqual(expect.any(String));
   });
 
+  it('sang ngày mới thì tính lại: kỳ đang chạy so với cùng số ngày, số ngày đổi theo hôm nay (spec company-view-redo T4)', async () => {
+    const repository = createRepository();
+    let now = new Date('2026-11-20T09:00:00+07:00');
+    const service = new ReportingService(repository, { readModelCache: true, now: () => now });
+
+    const day20 = await service.getView(NOV);
+    await service.getView(NOV);
+    now = new Date('2026-11-21T09:00:00+07:00');
+    const day21 = await service.getView(NOV);
+
+    expect(repository.readReportingSnapshot).toHaveBeenCalledTimes(2);
+    expect(day20.summary.comparison).toEqual({ from: '2026-10-01', to: '2026-10-20', sameDays: true });
+    expect(day21.summary.comparison).toEqual({ from: '2026-10-01', to: '2026-10-21', sameDays: true });
+  });
+
   it('rows=false và limit cắt lúc trả trên cùng một entry, kết quả như bản không cache', async () => {
     const repository = createRepository();
     const service = new ReportingService(repository, { readModelCache: true });

@@ -4,7 +4,7 @@
 // Ngày giữ dạng chuỗi dd/mm/yyyy; bộ ghi Excel đổi sang ô ngày thật.
 // Hàm thuần: thời điểm xuất (`exportedAt` "dd/mm/yyyy hh:mm") là tham số.
 import { formatDisplayDate } from "../../../packages/domain/src/format.js";
-import { buildCompanyRows } from "@/components/reporting/companiesViewModel.js";
+import { buildCompanyOverview } from "@/components/reporting/companies/companyOverviewModel.js";
 import { buildRankMoves } from "@/components/reporting/overview/rankModel.js";
 import { attachRanks, attachTeamAverage, buildStaffRows } from "@/components/reporting/staffViewModel.js";
 import { buildTeamRows } from "@/components/reporting/teamsViewModel.js";
@@ -278,29 +278,62 @@ function buildStaffSheet(staffRows, report, columnVisibility) {
 
 // ---- Theo doanh nghiệp ----
 
-function buildCompaniesSheet(companyRows) {
+// Dòng từ buildCompanyOverview + danh sách kỳ này chưa có tờ (spec company-view-redo L3).
+const COMPANY_STATUS_TEXT = { new: "Mới", back: "Quay lại" };
+
+function buildCompaniesSheet(companyRows, lostRows = []) {
   const rows = Array.isArray(companyRows) ? companyRows : [];
-  const declTotal = rows.reduce((sum, row) => sum + (Number(row?.decls) || 0), 0);
+  const lost = Array.isArray(lostRows) ? lostRows : [];
   const columns = [
     { header: "Doanh nghiệp", type: "text" },
     { header: "MST", type: "text" },
-    { header: "Nhân viên phụ trách", type: "text" },
+    { header: "Nhân viên", type: "text" },
     { header: "Tờ khai", type: "int" },
+    { header: "Cùng kỳ trước", type: "int" },
+    { header: "Chênh lệch", type: "int" },
     { header: "Tỷ trọng (%)", type: "decimal" },
     { header: "Điểm KPI", type: "decimal" },
-    { header: "Mới trong kỳ", type: "text" },
+    { header: "Điểm/tờ", type: "decimal" },
+    { header: "Trạng thái", type: "text" },
+    { header: "Đại lý", type: "text" },
   ];
-  const tableRows = rows.map((row) => [
-    toText(row?.cong_ty),
-    toText(row?.mst),
-    toText(row?.staff),
-    toCellValue(row?.decls, "int"),
-    toCellValue(declTotal > 0 ? round1(((Number(row?.decls) || 0) / declTotal) * 100) : 0, "decimal"),
-    toCellValue(row?.kpi, "decimal"),
-    row?.isNew === true ? "Có" : row?.isNew === false ? "Không" : "",
-  ]);
+  const staffText = (row) => {
+    const names = (Array.isArray(row?.staff) ? row.staff : []).map((item) => toText(item?.name)).filter(Boolean);
+    if (Number(row?.unassigned) > 0) names.push("Chưa gán");
+    return names.join(", ");
+  };
+  const hasPrev = (row) => row?.prevSame !== null && row?.prevSame !== undefined;
+  const tableRows = [
+    ...rows.map((row) => [
+      toText(row?.name),
+      toText(row?.mst),
+      staffText(row),
+      toCellValue(row?.decls, "int"),
+      hasPrev(row) ? toCellValue(row.prevSame, "int") : "",
+      hasPrev(row) ? toCellValue((Number(row?.decls) || 0) - (Number(row.prevSame) || 0), "int") : "",
+      toCellValue(round1((Number(row?.share) || 0) * 100), "decimal"),
+      toCellValue(row?.kpi, "decimal"),
+      toCellValue(row?.ppd, "decimal"),
+      COMPANY_STATUS_TEXT[row?.status] || "",
+      toText(row?.agency),
+    ]),
+    ...lost.map((row) => [
+      toText(row?.name),
+      toText(row?.mst),
+      "",
+      0,
+      toCellValue(row?.prevSame, "int"),
+      toCellValue(-(Number(row?.prevSame) || 0), "int"),
+      0,
+      0,
+      0,
+      "Kỳ này chưa có tờ",
+      toText(row?.agency),
+    ]),
+  ];
   return { name: "Theo doanh nghiệp", table: buildTable(columns, tableRows) };
 }
+
 
 // ---- Theo ngày: mọi ngày của report.daily ----
 
@@ -438,6 +471,7 @@ export function buildReportExportDataset({
   teamRows = [],
   staffRows = [],
   companyRows = [],
+  companyLostRows = [],
   insights = [],
   columnVisibility = {},
   exportedAt = "",
@@ -447,7 +481,7 @@ export function buildReportExportDataset({
     buildInsightsSheet(insights),
     buildTeamsSheet(teamRows, report, columnVisibility),
     buildStaffSheet(staffRows, report, columnVisibility),
-    buildCompaniesSheet(companyRows),
+    buildCompaniesSheet(companyRows, companyLostRows),
     buildDailySheet(report?.daily),
     buildTrendSheet(report?.trend?.series),
     buildDeclsSheet(report?.staff?.list, columnVisibility),
@@ -505,7 +539,7 @@ export function formatExportTimestamp(input) {
 /**
  * Dòng dữ liệu cho dataset export từ read model rows:1 — cùng pipeline các view dùng
  * (không lọc, sắp xếp mặc định): teamRows từ buildTeamRows, staffRows đã gắn hạng/move/vsTeam,
- * companyRows từ buildCompanyRows. Dùng trong menu xuất sau khi fetch model rows:1.
+ * companyRows/companyLostRows từ buildCompanyOverview. Dùng trong menu xuất sau khi fetch model rows:1.
  */
 export function buildReportExportRows(model) {
   const teams = Array.isArray(model?.teams?.list) ? model.teams.list : [];
@@ -521,6 +555,19 @@ export function buildReportExportRows(model) {
   return {
     teamRows: buildTeamRows(teams, prevKpiByKey),
     staffRows: attachTeamAverage(attachRanks(buildStaffRows(staff), buildRankMoves(staff, prevStaff))),
-    companyRows: buildCompanyRows(staff, model?.companyInsights ?? null),
+    ...(() => {
+      const overview = buildCompanyOverview({ staff, companyInsights: model?.companyInsights ?? null });
+      return { companyRows: overview.rows, companyLostRows: overview.lost };
+    })(),
+  };
+}
+
+/** Nút "Xuất Excel" của tab Theo doanh nghiệp (spec company-view-redo L3): chỉ một trang tính. */
+export function buildCompanyExportDataset({ range = null, overview = null } = {}) {
+  const sheet = buildCompaniesSheet(overview?.rows ?? [], overview?.lost ?? []);
+  return {
+    range: { from: toText(range?.from), to: toText(range?.to) },
+    sheets: [sheet],
+    csv: { slug: CSV_VIEW_MAP.companies.slug, table: sheet.table },
   };
 }

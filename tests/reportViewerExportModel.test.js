@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   REPORT_EXPORT_EMPTY_MESSAGE,
+  buildCompanyExportDataset,
   buildReportExportDataset,
   buildReportExportFileName,
   resolveReportExportBlockReason,
@@ -129,12 +130,17 @@ function fixtureX() {
       vsTeam: 10,
     },
   ];
+  // Dòng từ buildCompanyOverview (spec company-view-redo L3).
   const companyRows = [
-    { key: "0101234567", cong_ty: "Công ty A", mst: "0101234567", staff: "Lan", decls: 2, kpi: 5.5, isNew: true },
+    {
+      mst: "0101234567", name: "Công ty A", decls: 2, kpi: 5.5, ppd: 2.8, share: 1, staff: [{ name: "Lan", decls: 2 }], unassigned: 0,
+      prevSame: 4, prevFull: 6, change: -0.5, status: "new", agency: "JNB",
+    },
   ];
+  const companyLostRows = [{ mst: "0109999999", name: "Công ty Z", prevFull: 7, prevSame: 5, lastDate: "2026-11-30", agency: "" }];
   const insights = [{ id: "decls-change", tone: "up", text: "Tờ khai tăng 6.3% so với kỳ trước (369 so với 347)." }];
 
-  return { report, teamRows, staffRows, companyRows, insights };
+  return { report, teamRows, staffRows, companyRows, companyLostRows, insights };
 }
 
 function buildX(overrides = {}) {
@@ -145,6 +151,7 @@ function buildX(overrides = {}) {
     teamRows: base.teamRows,
     staffRows: base.staffRows,
     companyRows: base.companyRows,
+    companyLostRows: base.companyLostRows,
     insights: base.insights,
     columnVisibility: {},
     suffix: "so với kỳ trước",
@@ -343,15 +350,25 @@ describe("buildReportExportDataset", () => {
     expect(row[headers.indexOf("So với trung bình tổ (%)")]).toBe(10);
   });
 
-  it("sheet Theo doanh nghiệp có MST dạng text và Mới trong kỳ Có/Không", () => {
+  it("sheet Theo doanh nghiệp: MST dạng text, cùng kỳ, chênh lệch, điểm/tờ, trạng thái, dòng kỳ này chưa có tờ (spec company-view-redo L3)", () => {
     const dataset = buildX();
     const sheet = dataset.sheets.find((item) => item.name === "Theo doanh nghiệp");
     const headers = sheet.table.columns.map((col) => col.header);
-    expect(headers).toEqual(["Doanh nghiệp", "MST", "Nhân viên phụ trách", "Tờ khai", "Tỷ trọng (%)", "Điểm KPI", "Mới trong kỳ"]);
+    expect(headers).toEqual(["Doanh nghiệp", "MST", "Nhân viên", "Tờ khai", "Cùng kỳ trước", "Chênh lệch", "Tỷ trọng (%)", "Điểm KPI", "Điểm/tờ", "Trạng thái", "Đại lý"]);
     expect(sheet.table.columns.find((col) => col.header === "MST").type).toBe("text");
-    const row = sheet.table.rows[0];
-    expect(row[row.length - 1]).toBe("Có");
-    expect(row[headers.indexOf("Tỷ trọng (%)")]).toBe(100);
+    expect(sheet.table.rows).toEqual([
+      ["Công ty A", "0101234567", "Lan", 2, 4, -2, 100, 5.5, 2.8, "Mới", "JNB"],
+      ["Công ty Z", "0109999999", "", 0, 5, -5, 0, 0, 0, "Kỳ này chưa có tờ", ""],
+    ]);
+  });
+
+  it("buildCompanyExportDataset: nút Xuất Excel của tab chỉ có trang Theo doanh nghiệp (sửa lỗi nút gửi loại báo cáo máy chủ không có)", () => {
+    const base = fixtureX();
+    const dataset = buildCompanyExportDataset({ range: { from: "2026-12-01", to: "2026-12-31" }, overview: { rows: base.companyRows, lost: base.companyLostRows } });
+    expect(dataset.range).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(dataset.sheets.map((sheet) => sheet.name)).toEqual(["Theo doanh nghiệp"]);
+    expect(dataset.sheets[0].table.rows).toHaveLength(2);
+    expect(dataset.csv.slug).toBe("doanh-nghiep");
   });
 
   it("csv slug theo từng view: teams/companies/adjustments/overview", () => {

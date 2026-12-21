@@ -9,6 +9,8 @@ export function buildReportingReadModels(
     limit?: number;
     officeCatalog?: Record<string, string>;
     slipCatalog?: unknown;
+    /** Hôm nay yyyy-mm-dd: kỳ so sánh cùng số ngày khi kỳ chưa hết (spec company-view-redo T1). */
+    today?: string;
   },
 ): {
   summary: Record<string, unknown>;

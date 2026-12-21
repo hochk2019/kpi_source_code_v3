@@ -274,6 +274,7 @@ describe('ReportingService route surface', () => {
       from: '2026-02-01',
       to: '2026-02-28',
       adjustments: snapshot.adjustments,
+      today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
     expect(buildReportingReadModelsMock.mock.calls[0][1]).not.toHaveProperty('limit');
     expect(response).toEqual({

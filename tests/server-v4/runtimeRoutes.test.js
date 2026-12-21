@@ -826,7 +826,10 @@ describe('server-v4 runtime routes', () => {
             loaiHinh: [],
             importCount: 0,
             exportCount: 0,
+            previousOnly: [],
           },
+          // spec company-view-redo T1: kỳ so sánh (tháng 1/2026 đã hết nên là cả tháng trước).
+          comparison: { from: '2026-01-01', to: '2026-01-31', sameDays: false },
           assignmentCounts: {
             missingStaff: 0,
             missingTeam: 0,

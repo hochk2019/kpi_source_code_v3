@@ -87,6 +87,12 @@ describe("ReportHqView — y tuong B", () => {
     expect(screen.getByText("tờ khai ở 2 chi cục")).toBeTruthy();
   });
 
+  it("co ky so sanh tu may chu (spec company-view-redo T1): ghi dung nhan cung ky", () => {
+    renderView({ comparison: { from: "2026-11-01", to: "2026-11-03", sameDays: true } });
+    expect(screen.getByText("So với cùng kỳ (01/11–03/11)")).toBeTruthy();
+    expect(screen.queryByText("So với kỳ trước (28/11–30/11)")).toBeNull();
+  });
+
   it("khung nhan dinh: tang/giam, phu thuoc, chua gan, chi cuc bien mat", () => {
     renderView();
     const box = screen.getByRole("region", { name: "Nhận định trong kỳ" });

@@ -44,7 +44,7 @@ import { getTeamRoster } from "@/lib/storeRuntime.js";
 import { ReportStaffView } from "@/components/reporting/ReportStaffView.jsx";
 import { ReportCompaniesView } from "@/components/reporting/ReportCompaniesView.jsx";
 import { ReportHqView } from "@/components/reporting/hq/ReportHqView.jsx";
-import { parsePageParam, parsePageSizeParam, serializePage, serializePageSize } from "@/components/reporting/pagination.js";
+import { parsePageSizeParam, serializePage, serializePageSize } from "@/components/reporting/pagination.js";
 import { COMPANY_TABLE_SORT_KEYS, parseCompanyNewParam, serializeCompanyNew } from "@/components/reporting/companiesViewModel.js";
 import { ReportAdjustmentsView } from "@/components/reporting/ReportAdjustmentsView.jsx";
 import { resolveReportingExportState } from "@/components/reporting/reportingExportState.js";
@@ -191,9 +191,6 @@ export default function ReportViewer({
   const [companiesSize, setCompaniesSize] = useState(() =>
     parsePageSizeParam(new URLSearchParams(window.location.search).get("size")),
   );
-  const [companiesPage, setCompaniesPage] = useState(() =>
-    parsePageParam(new URLSearchParams(window.location.search).get("page")),
-  );
 
   // Dialog chi tiết nhân viên lấy key từ URL param `staff` (design mục 9):
   // deep-link mở thẳng dialog, đóng dialog gỡ param, Người trước/sau dùng replaceState.
@@ -251,35 +248,13 @@ export default function ReportViewer({
   const handleCompaniesQueryChange = (nextQuery) => {
     const query = typeof nextQuery === "string" ? nextQuery : "";
     setStaffQuery(query);
-    setCompaniesPage(1);
     pushCompaniesViewParams({ q: query, sort: staffSort, newOnly: companiesNewOnly, size: companiesSize, page: 1 }, { replace: true });
   };
 
   const handleCompaniesNewOnlyChange = (nextNewOnly) => {
     const value = nextNewOnly === true;
     setCompaniesNewOnly(value);
-    setCompaniesPage(1);
     pushCompaniesViewParams({ q: staffQuery, sort: staffSort, newOnly: value, size: companiesSize, page: 1 });
-  };
-
-  const handleCompaniesSortChange = (nextSort) => {
-    if (!nextSort) return;
-    setStaffSort(nextSort);
-    setCompaniesPage(1);
-    pushCompaniesViewParams({ q: staffQuery, sort: nextSort, newOnly: companiesNewOnly, size: companiesSize, page: 1 });
-  };
-
-  const handleCompaniesSizeChange = (nextSize) => {
-    const size = parsePageSizeParam(String(nextSize));
-    setCompaniesSize(size);
-    setCompaniesPage(1);
-    pushCompaniesViewParams({ q: staffQuery, sort: staffSort, newOnly: companiesNewOnly, size, page: 1 });
-  };
-
-  const handleCompaniesPageChange = (nextPage) => {
-    const page = parsePageParam(String(nextPage));
-    setCompaniesPage(page);
-    pushCompaniesViewParams({ q: staffQuery, sort: staffSort, newOnly: companiesNewOnly, size: companiesSize, page });
   };
 
   const handleStaffQueryChange = (nextQuery) => {
@@ -336,7 +311,6 @@ export default function ReportViewer({
       setStaffSort(parseStaffSortParam(params.get("sort")) as StaffSortState);
       setCompaniesNewOnly(parseCompanyNewParam(params.get("new")));
       setCompaniesSize(parsePageSizeParam(params.get("size")));
-      setCompaniesPage(parsePageParam(params.get("page")));
       const staffParam = (params.get("staff") || "").trim();
       setStaffDetailPanelKey(staffParam && staffParam !== "all" ? staffParam : null);
       if (params.get("view") === "teams") setSelectedTeam(params.get("team") || "all");
@@ -404,7 +378,6 @@ export default function ReportViewer({
           : { ...DEFAULT_REPORT_STAFF_SORT };
       if (canonicalCompanySort !== staffSort) setStaffSort(canonicalCompanySort);
       if (targetParams && targetParams.new === "1") setCompaniesNewOnly(true);
-      setCompaniesPage(1);
       nextSearch = writeCompaniesViewParams(nextSearch, {
         q: staffQuery,
         sort: canonicalCompanySort,
@@ -479,7 +452,6 @@ export default function ReportViewer({
     const nextSort = { ...DEFAULT_REPORT_STAFF_SORT };
     setStaffQuery(company.mst);
     setStaffSort(nextSort);
-    setCompaniesPage(1);
     let search = writeReportViewParam(window.location.search, "companies");
     search = writeCompaniesViewParams(search, { q: company.mst, sort: nextSort, newOnly: companiesNewOnly, size: companiesSize, page: 1 });
     window.history.pushState({}, "", window.location.pathname + search);
@@ -554,6 +526,11 @@ export default function ReportViewer({
   // khách read-only cũng nhận được mà không cần tải rows tờ khai thô về trình duyệt.
   // `report.companyInsights` luôn có trong view model (empty shape khi chưa tải).
   const companyInsights = (report as unknown as Record<string, unknown>).companyInsights ?? null;
+  // Tên chi cục cho chi tiết doanh nghiệp (spec company-view-redo): cùng nguồn displayName với tab Theo hải quan.
+  const companyOfficeNames = useMemo(
+    () => Object.fromEntries((report.offices || []).map((office) => [office.maHq, office.displayName || office.maHq])),
+    [report.offices],
+  );
 
   // "Việc cần xử lý" (spec report-page-upgrade design 6.5): khách (chưa đăng nhập hoặc tài khoản guest)
   // chỉ xem, không có liên kết hành động. Bốn số lấy từ dải số của trang Tờ khai cho đúng kỳ đang xem,
@@ -1013,17 +990,12 @@ export default function ReportViewer({
           reportError={reportError}
           staff={report.staff.list}
           companyInsights={companyInsights}
-          totalDecls={report.summary?.decls || 0}
+          comparison={report.comparison ?? null}
+          officeNames={companyOfficeNames}
           query={staffQuery}
           newOnly={companiesNewOnly}
-          sort={staffSort}
-          page={companiesPage}
-          size={companiesSize}
           onQueryChange={handleCompaniesQueryChange}
           onNewOnlyChange={handleCompaniesNewOnlyChange}
-          onSortChange={handleCompaniesSortChange}
-          onPageChange={handleCompaniesPageChange}
-          onSizeChange={handleCompaniesSizeChange}
           from={from}
           to={to}
           canExport={canExport !== false}
@@ -1040,6 +1012,7 @@ export default function ReportViewer({
           offices={report.offices}
           previousOnly={report.officesPreviousOnly}
           timelineUnit={report.officesTimelineUnit}
+          comparison={report.comparison ?? null}
           from={from}
           to={to}
           onSelectStaff={handleSelectStaffFromOverview}

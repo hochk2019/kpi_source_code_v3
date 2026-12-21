@@ -7,6 +7,7 @@ import { AlertTriangle, Layers, TrendingDown, TrendingUp, User } from "lucide-re
 
 import { declarationsHref } from "@/components/reporting/shared/reportLinks.js";
 import { StatStrip } from "@/components/reporting/shared/StatStrip.jsx";
+import { comparisonLabel } from "@/components/reporting/shared/comparisonLabel.js";
 import { loaiHinhName } from "@/components/reporting/hq/loaiHinhNames.js";
 import { assignLoaiHinhColors } from "@/components/reporting/overview/officeFingerprint.js";
 import { buildHqOverview, hasPseudoOffice } from "./hqViewModel.js";
@@ -311,6 +312,7 @@ export function ReportHqView({
   offices,
   previousOnly = [],
   timelineUnit = "day",
+  comparison = null,
   from,
   to,
   onSelectStaff,
@@ -354,12 +356,14 @@ export function ReportHqView({
   const current = rows.find((row) => row.maHq === selected) || rows[0];
   const maxDecls = rows[0].decls || 1;
   const totalChange = strip.prevTotal > 0 ? (strip.totalDecls - strip.prevTotal) / strip.prevTotal : null;
-  const prevWindow = previousWindowLabel(from, to);
+  // spec company-view-redo T1: kỳ so sánh do máy chủ tính (cùng số ngày khi kỳ chưa hết); bản cũ không có thì tự tính.
+  const prevWindow = comparison ? "" : previousWindowLabel(from, to);
+  const changeLabel = comparison ? comparisonLabel(comparison, to) : prevWindow ? `So với kỳ trước (${prevWindow})` : "So với kỳ trước";
   const stripItems = [
     { key: "decls", label: "Tờ khai trong kỳ", value: intFormat.format(strip.totalDecls), sub: `tại ${intFormat.format(strip.officeCount)} chi cục` },
     {
       key: "change",
-      label: prevWindow ? `So với kỳ trước (${prevWindow})` : "So với kỳ trước",
+      label: changeLabel,
       value: totalChange === null ? "—" : `${totalChange >= 0 ? "▲" : "▼"} ${percent(totalChange)}`,
       tone: totalChange === null ? undefined : totalChange >= 0 ? "up" : "down",
       sub: totalChange === null ? "Kỳ trước chưa có tờ" : `${intFormat.format(strip.prevTotal)} → ${intFormat.format(strip.totalDecls)} tờ`,
