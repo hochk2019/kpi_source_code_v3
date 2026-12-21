@@ -15,6 +15,7 @@ export const FRAME = Object.freeze({
     accounts: 'Tài khoản',
     backup: 'Sao lưu',
     schedule: 'Lịch gửi báo cáo',
+    assistant: 'Trợ lý AI',
   }),
   tabListLabel: 'Các mục quản trị',
   loading: 'Đang tải…',

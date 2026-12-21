@@ -65,6 +65,8 @@ services:
     # Máy SQL Server của ECUS: tên "Server" trong mạng LAN (xem deploy/README-docker.md).
     extra_hosts:
       - "Server:${KPI_PROD_ECUS_SERVER_IP:-192.168.1.37}"
+      # Trợ lý AI: cho container gọi được bộ chuyển AI chạy trên chính máy này (vd 9router cổng 20128).
+      - "host.docker.internal:host-gateway"
     networks:
       kpi_prod_net:
         ipv4_address: 172.30.70.20

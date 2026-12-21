@@ -8,6 +8,7 @@ import {
   DEFAULT_ROLE,
   getPermissionTemplate,
   mergePermissions,
+  PERMISSION_LABELS,
 } from '../packages/domain/src/accountRoles.js';
 
 // admin-area-upgrade A2: bang quyen moi 17 khoa, dung thu tu design 3.1.
@@ -31,6 +32,7 @@ const EXPECTED_KEY_ORDER = [
   'dataOverride',
   'dataHealthManage',
   'accountManage',
+  'aiUse',
 ];
 
 function countTrue(permissions) {
@@ -38,15 +40,15 @@ function countTrue(permissions) {
 }
 
 describe('accountRoles – danh sách khóa quyền (admin-area-upgrade A2)', () => {
-  it('ACCOUNT_PERMISSION_KEYS gồm đúng 18 khóa theo thứ tự của design 3.1 + slip-type-catalog', () => {
+  it('ACCOUNT_PERMISSION_KEYS gồm đúng 19 khóa theo thứ tự của design 3.1 + slip-type-catalog + aiUse (trợ lý AI)', () => {
     expect([...ACCOUNT_PERMISSION_KEYS]).toEqual(EXPECTED_KEY_ORDER);
   });
 });
 
 describe('accountRoles – mẫu quyền theo vai trò', () => {
-  it('quản trị viên có cả 18 quyền', () => {
+  it('quản trị viên có cả 19 quyền', () => {
     const perms = getPermissionTemplate(ADMIN_ROLE);
-    expect(countTrue(perms)).toBe(18);
+    expect(countTrue(perms)).toBe(19);
     for (const key of EXPECTED_KEY_ORDER) {
       expect(perms[key]).toBe(true);
     }
@@ -125,5 +127,16 @@ describe('accountRoles – mergePermissions không còn ép theo vai trò (P0)',
     const merged = mergePermissions('staff', overrides);
     expect(merged.dataOverride).toBe(true);
     expect(Object.prototype.hasOwnProperty.call(merged, legacyKey)).toBe(false);
+  });
+});
+
+describe('accountRoles – quyền dùng trợ lý AI (spec ai-assistant L1)', () => {
+  it('chỉ quản trị viên có sẵn aiUse; vai trò khác phải được quản trị viên bật', () => {
+    expect(getPermissionTemplate(ADMIN_ROLE).aiUse).toBe(true);
+    for (const role of [MANAGER_ROLE, TEAM_LEAD_ROLE, DEFAULT_ROLE]) {
+      expect(getPermissionTemplate(role).aiUse).toBe(false);
+    }
+    expect(mergePermissions(DEFAULT_ROLE, { aiUse: true }).aiUse).toBe(true);
+    expect(PERMISSION_LABELS.aiUse).toBe('Dùng trợ lý AI');
   });
 });

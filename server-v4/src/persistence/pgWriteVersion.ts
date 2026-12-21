@@ -34,7 +34,21 @@ const WRITE_VERBS = new Set([
 // Sổ sách truy cập: accessTracker ghi 30 giây/lần khi có người dùng, phiên đăng nhập ghi khi
 // đăng nhập/hết hạn. Báo cáo không đọc các bảng này — nếu đếm, cache báo cáo chết sau mỗi
 // 30 giây dù dữ liệu nghiệp vụ không đổi. Chỉ thêm bảng mà read model chắc chắn không đọc.
-const NON_REPORTING_TABLES = new Set(['access_machines', 'access_daily', 'auth_sessions']);
+const NON_REPORTING_TABLES = new Set([
+  'access_machines',
+  'access_daily',
+  'auth_sessions',
+  // Trợ lý AI (migration 033): hội thoại, lượt dùng, điều đã học… — mỗi câu hỏi ghi vài dòng; nếu đếm,
+  // cache báo cáo chết sau mỗi câu hỏi trong khi chính trợ lý lại đọc báo cáo.
+  'ai_connections',
+  'ai_settings',
+  'ai_conversations',
+  'ai_messages',
+  'ai_learnings',
+  'ai_actions',
+  'ai_usage',
+  'ai_briefings',
+]);
 
 // Symbol.for + globalThis: mọi bản nạp lại của module (vd. vitest) dùng chung một bộ đếm và một lần vá.
 const PATCHED = Symbol.for('kpi.pgWriteVersion.patched');

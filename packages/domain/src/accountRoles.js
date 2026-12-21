@@ -17,6 +17,7 @@ export const ACCOUNT_PERMISSION_KEYS = Object.freeze([
   'dataOverride',
   'dataHealthManage',
   'accountManage',
+  'aiUse',
 ]);
 
 export const DEFAULT_ROLE = 'staff';
@@ -47,6 +48,7 @@ const ROLE_PERMISSION_TEMPLATES = Object.freeze({
     dataOverride: false,
     dataHealthManage: false,
     accountManage: false,
+    aiUse: false,
   }),
   [TEAM_LEAD_ROLE]: Object.freeze({
     importUpload: false,
@@ -67,6 +69,7 @@ const ROLE_PERMISSION_TEMPLATES = Object.freeze({
     dataOverride: false,
     dataHealthManage: false,
     accountManage: false,
+    aiUse: false,
   }),
   [MANAGER_ROLE]: Object.freeze({
     importUpload: true,
@@ -87,6 +90,7 @@ const ROLE_PERMISSION_TEMPLATES = Object.freeze({
     dataOverride: false,
     dataHealthManage: false,
     accountManage: false,
+    aiUse: false,
   }),
   [ADMIN_ROLE]: Object.freeze({
     importUpload: true,
@@ -107,6 +111,7 @@ const ROLE_PERMISSION_TEMPLATES = Object.freeze({
     dataOverride: true,
     dataHealthManage: true,
     accountManage: true,
+    aiUse: true,
   }),
 });
 
@@ -137,6 +142,7 @@ export const PERMISSION_LABELS = Object.freeze({
   dataOverride: 'Thao tác dữ liệu nâng cao',
   dataHealthManage: 'Sao lưu và khôi phục dữ liệu',
   accountManage: 'Quản lý tài khoản và phân quyền',
+  aiUse: 'Dùng trợ lý AI',
 });
 
 export function normalizeRoleKey(role) {

@@ -15,7 +15,8 @@ export type AccountPermissionKey =
   | 'auditView'
   | 'dataOverride'
   | 'dataHealthManage'
-  | 'accountManage';
+  | 'accountManage'
+  | 'aiUse';
 
 export type AccountRole = 'staff' | 'lead' | 'manager' | 'admin';
 export type AccountPermissions = Record<AccountPermissionKey, boolean>;

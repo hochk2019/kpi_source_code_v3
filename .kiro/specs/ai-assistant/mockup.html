@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Trợ lý AI cho hệ thống KPI</title>
+<style>
+:root {
+  --ds-font-sans: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --ds-surface-base: #eef2f6; --ds-surface-muted: #e8eef4; --ds-surface-card: #ffffff;
+  --ds-border-subtle: #dbe3ec; --ds-border-strong: #bccad8;
+  --ds-text-primary: #0f2233; --ds-text-secondary: #3c4d5e; --ds-text-muted: #5f6d81;
+  --ds-accent: #0b6591; --ds-accent-soft: #e2f0f7; --ds-nav: #14273d;
+  --ds-success-text: #1a7a43; --ds-success-soft: #e3f4ea; --ds-destructive-text: #b42318;
+  --ds-warning-text: #8a5a00; --ds-warning-soft: #fdf3e1;
+  --ds-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  color-scheme: light;
+}
+html.dark {
+  --ds-surface-base: #0e1822; --ds-surface-muted: #1c2d3e; --ds-surface-card: #142230;
+  --ds-border-subtle: #24384b; --ds-border-strong: #34506a;
+  --ds-text-primary: #e6edf3; --ds-text-secondary: #b3c1cf; --ds-text-muted: #8496a8;
+  --ds-accent: #4aa8d8; --ds-accent-soft: #12303f; --ds-nav: #0a1420;
+  --ds-success-text: #5fc48a; --ds-success-soft: #123224; --ds-destructive-text: #f07a6e;
+  --ds-warning-text: #e9b35a; --ds-warning-soft: #33280f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--ds-font-sans); font-size: 14px; color: var(--ds-text-primary); background: var(--ds-surface-base); }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+.muted { color: var(--ds-text-muted); }
+.num { font-variant-numeric: tabular-nums; }
+.up { color: var(--ds-success-text); } .down { color: var(--ds-destructive-text); } .warn { color: var(--ds-warning-text); }
+
+.mock-bar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 16px; background: var(--ds-surface-card); border-bottom: 1px solid var(--ds-border-subtle); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--ds-border-strong); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 6px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--ds-border-subtle); }
+.seg button[aria-pressed="true"] { background: var(--ds-accent); color: #fff; }
+html.dark .seg button[aria-pressed="true"] { color: #0e1822; }
+.btn { border: 1px solid var(--ds-border-strong); background: var(--ds-surface-card); border-radius: 8px; padding: 5px 12px; cursor: pointer; transition: transform 120ms var(--ds-ease-out), background-color 120ms ease; }
+.btn:active { transform: scale(0.97); }
+.btn.primary { background: var(--ds-accent); border-color: var(--ds-accent); color: #fff; font-weight: 600; }
+html.dark .btn.primary { color: #0e1822; }
+.btn.small { padding: 3px 9px; font-size: 12px; }
+.note { margin: 10px 16px 0; color: var(--ds-text-secondary); line-height: 1.5; max-width: 1100px; }
+.note b { color: var(--ds-text-primary); }
+
+.app { display: grid; grid-template-columns: 190px minmax(0, 1fr); margin: 10px 16px 24px; border: 1px solid var(--ds-border-subtle); border-radius: 12px; overflow: hidden; min-height: 680px; position: relative; background: var(--ds-surface-base); }
+.nav { background: var(--ds-nav); color: #c9d6e3; padding: 14px 10px; display: grid; align-content: start; gap: 4px; font-size: 13px; }
+.nav .logo { font-weight: 700; color: #f3c64a; padding: 4px 8px 12px; }
+.nav span { padding: 7px 10px; border-radius: 6px; }
+.nav span.on { background: #1f3a57; color: #fff; }
+.main { padding: 14px 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.main h1 { margin: 0; font-size: 18px; }
+.card { background: var(--ds-surface-card); border: 1px solid var(--ds-border-subtle); border-radius: 10px; padding: 10px 14px; }
+.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 0; }
+.strip > div { padding: 10px 14px; } .strip > div + div { border-left: 1px solid var(--ds-border-subtle); }
+.lbl { font-size: 12px; color: var(--ds-text-muted); } .val { font-size: 19px; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; } th { text-align: left; font-size: 12px; font-weight: 500; color: var(--ds-text-muted); padding: 5px 8px; border-bottom: 1px solid var(--ds-border-strong); }
+td { padding: 6px 8px; border-bottom: 1px solid var(--ds-border-subtle); font-size: 13px; } tr:last-child td { border-bottom: 0; } td.r, th.r { text-align: right; }
+
+.fab { position: absolute; right: 18px; bottom: 18px; z-index: 5; display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 10px 16px; background: var(--ds-accent); color: #fff; font-weight: 600; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.22); transition: transform 140ms var(--ds-ease-out); }
+html.dark .fab { color: #0e1822; } .fab:active { transform: scale(0.97); }
+.fab .dot { width: 8px; height: 8px; border-radius: 50%; background: #f3c64a; }
+.chat { position: absolute; right: 18px; bottom: 18px; z-index: 6; width: min(420px, calc(100% - 36px)); height: min(600px, calc(100% - 36px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--ds-surface-card); border: 1px solid var(--ds-border-strong); border-radius: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.28); overflow: hidden; transform-origin: bottom right; transition: transform 200ms var(--ds-ease-out), opacity 160ms ease; }
+.chat[hidden] { display: none; }
+.chat-h { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--ds-border-subtle); }
+.chat-h b { font-size: 14px; } .chat-h .sp { flex: 1; }
+.ctx { font-size: 12px; color: var(--ds-text-muted); padding: 6px 12px; border-bottom: 1px solid var(--ds-border-subtle); background: var(--ds-surface-muted); }
+.msgs { overflow-y: auto; padding: 12px; display: grid; gap: 10px; align-content: start; }
+.m { max-width: 92%; line-height: 1.45; font-size: 13.5px; }
+.m.u { justify-self: end; background: var(--ds-accent); color: #fff; padding: 7px 11px; border-radius: 12px 12px 2px 12px; }
+html.dark .m.u { color: #0e1822; }
+.m.a { justify-self: start; display: grid; gap: 7px; }
+.m.a p { margin: 0; }
+.steps { font-size: 12px; color: var(--ds-text-muted); display: grid; gap: 2px; }
+.steps span::before { content: "✓ "; color: var(--ds-success-text); }
+.box { border: 1px solid var(--ds-border-subtle); border-radius: 10px; padding: 8px 10px; background: var(--ds-surface-base); display: grid; gap: 6px; }
+.box.learn { border-color: var(--ds-accent); background: var(--ds-accent-soft); }
+.box.act { border-color: var(--ds-warning-text); background: var(--ds-warning-soft); }
+.box h4 { margin: 0; font-size: 12px; font-weight: 600; color: var(--ds-text-secondary); }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { border: 1px solid var(--ds-border-subtle); background: var(--ds-surface-card); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; }
+.chip:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
+.link { color: var(--ds-accent); font-size: 12.5px; cursor: pointer; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; }
+.src { font-size: 11.5px; color: var(--ds-text-muted); }
+.fb { display: flex; gap: 10px; font-size: 12px; }
+.inp { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--ds-border-subtle); }
+.inp input { flex: 1; min-width: 0; border: 1px solid var(--ds-border-strong); border-radius: 8px; padding: 7px 10px; background: var(--ds-surface-card); }
+.typing { font-size: 12px; color: var(--ds-text-muted); }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tag { display: inline-block; font-size: 11px; border-radius: 4px; padding: 0 6px; line-height: 18px; }
+.tag.ok { color: var(--ds-success-text); background: var(--ds-success-soft); } .tag.w { color: var(--ds-warning-text); background: var(--ds-warning-soft); } .tag.i { color: var(--ds-accent); background: var(--ds-accent-soft); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 820px) { .app { grid-template-columns: 1fr; } .nav { display: none; } .strip, .grid2 { grid-template-columns: 1fr 1fr; } .strip > div:nth-child(3) { border-left: 0; } }
+</style>
+</head>
+<body>
+<div class="mock-bar">
+  <strong>Mockup — Trợ lý AI</strong>
+  <div class="seg" id="scenes" role="group" aria-label="Tình huống"></div>
+  <button class="btn small" id="theme" type="button">Đổi sáng/tối</button>
+</div>
+<p class="note" id="note"></p>
+<div class="app">
+  <aside class="nav"><div class="logo">GOLDEN LOGISTICS</div><span class="on" id="navA">Báo cáo KPI</span><span>Tờ khai</span><span>Gán MST và Đại lý</span><span>Tổ đội</span><span>Quy tắc KPI</span><span>Điểm cộng trừ</span><span id="navB">Quản trị</span></aside>
+  <main class="main" id="main"></main>
+  <button class="fab" id="fab" type="button"><span class="dot"></span>Hỏi trợ lý</button>
+  <section class="chat" id="chat" aria-label="Trợ lý AI" hidden>
+    <div class="chat-h"><b>Trợ lý KPI</b><span class="tag i" id="model">qua 9router · tự đổi khi hết lượt</span><span class="sp"></span><button class="btn small" id="close" type="button" aria-label="Thu nhỏ trợ lý">Thu nhỏ</button></div>
+    <div><div class="ctx" id="ctx"></div><div class="msgs" id="msgs" style="height:100%"></div></div>
+    <form class="inp" id="form"><input id="q" placeholder="Hỏi về số liệu, hoặc nhờ làm một việc…" aria-label="Câu hỏi cho trợ lý"><button class="btn primary" type="submit">Gửi</button></form>
+  </section>
+</div>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const PAGE_REPORT = `<h1>Báo cáo KPI <span class="muted" style="font-size:13px;font-weight:400">— Theo doanh nghiệp · Tháng này (01–31/12/2026)</span></h1>
+    <section class="card strip"><div><div class="lbl">Doanh nghiệp có tờ khai</div><div class="val num">171</div><div class="lbl">cùng kỳ (01/11–21/11): 163 (+8)</div></div><div><div class="lbl">Mới và quay lại</div><div class="val">13 mới · 22 quay lại</div></div><div><div class="lbl">Kỳ trước có, kỳ này chưa có</div><div class="val down num">58</div></div><div><div class="lbl">Độ tập trung</div><div class="val">14 doanh nghiệp</div><div class="lbl">làm ra một nửa số tờ</div></div></section>
+    <section class="card"><table><thead><tr><th>Doanh nghiệp</th><th>Nhân viên</th><th class="r">Tờ khai</th><th>So với cùng kỳ</th></tr></thead><tbody>
+    <tr><td>CÔNG TY TNHH SJG ASENTEC VIỆT NAM</td><td>Nguyễn Thị Phương</td><td class="r num">100</td><td class="up">+13 (+14,9%)</td></tr>
+    <tr><td>CÔNG TY TNHH EM-TECH VIỆT NAM</td><td>Nguyễn Xuân Hòa</td><td class="r num">99</td><td class="up">+11 (+12,5%)</td></tr>
+    <tr><td>Công ty TNHH SAMJU VINA</td><td>Nguyễn Vũ Phương Huyền</td><td class="r num">78</td><td class="down">-16 (-17%)</td></tr>
+    <tr><td>CÔNG TY TNHH NAXIN VIETNAM ELECTRONICS</td><td>Nguyễn Thị Hằng</td><td class="r num">67</td><td class="down">-16 (-19,3%)</td></tr>
+    <tr><td>CÔNG TY TNHH KOMOS VINA</td><td>Phạm Văn Tuấn</td><td class="r num">15</td><td class="down">-32 (-68,1%)</td></tr></tbody></table></section>`;
+  const PAGE_ADMIN = `<h1>Quản trị <span class="muted" style="font-size:13px;font-weight:400">— Trợ lý AI</span></h1>
+    <div class="grid2">
+      <section class="card"><b>Kết nối AI</b><p class="muted" style="margin:4px 0 8px">Trợ lý thử lần lượt từ trên xuống; kết nối nào lỗi hoặc hết lượt thì tự chuyển sang kết nối kế tiếp.</p>
+        <table><tbody>
+        <tr><td>1</td><td><b>9router trên máy này</b><br><span class="muted">http://host:20128/v1 · mô hình "kpi-combo"</span></td><td><span class="tag ok">Đang chạy</span></td><td class="r"><button class="btn small" data-toast="Kết nối tốt: trả lời sau 0,8 giây">Thử</button></td></tr>
+        <tr><td>2</td><td><b>OpenRouter</b><br><span class="muted">google/gemini-flash · khoá đã lưu (ẩn)</span></td><td><span class="tag ok">Sẵn sàng</span></td><td class="r"><button class="btn small" data-toast="Kết nối tốt: trả lời sau 1,1 giây">Thử</button></td></tr>
+        <tr><td>3</td><td><b>Gemini (Google)</b><br><span class="muted">chưa nhập khoá</span></td><td><span class="tag w">Chưa đặt</span></td><td class="r"><button class="btn small">Nhập khoá</button></td></tr></tbody></table>
+        <div class="row" style="margin-top:8px"><button class="btn small">Thêm kết nối</button><span class="muted">Mẫu có sẵn: OpenAI, Gemini, DeepSeek, OpenRouter, 9router, máy chủ riêng</span></div></section>
+      <section class="card"><b>Giới hạn và quyền</b><table><tbody>
+        <tr><td>Ai được dùng</td><td>Quản lý, Trưởng tổ, Nhân viên (khách không dùng)</td></tr>
+        <tr><td>Trợ lý được làm hộ</td><td>Chỉ khi người dùng có quyền đó và bấm Xác nhận</td></tr>
+        <tr><td>Ngân sách tháng</td><td class="num">2.000.000 lượt chữ · đã dùng 318.400 (16%)</td></tr>
+        <tr><td>Mỗi người</td><td>60 câu hỏi/ngày</td></tr>
+        <tr><td>Ẩn tên khi gửi AI</td><td>Tắt <span class="muted">(bật: tên doanh nghiệp, MST đổi thành mã trước khi gửi)</span></td></tr></tbody></table></section>
+      <section class="card"><b>Sổ tay của trợ lý</b> <span class="muted">— điều trợ lý đã học, quản trị duyệt mới dùng chung</span><table><tbody>
+        <tr><td>KOMOS VINA tạm dừng sản xuất đến hết 01/2027, không tính là mất khách.</td><td><span class="tag w">Chờ duyệt</span></td><td class="r"><button class="btn small" data-toast="Đã duyệt: mọi người hỏi đều được áp dụng">Duyệt</button></td></tr>
+        <tr><td>"Tờ treo" nghĩa là tờ khai chưa gán nhân viên.</td><td><span class="tag ok">Dùng chung</span></td><td class="r"><button class="btn small">Sửa</button></td></tr>
+        <tr><td>Giám đốc Hòa muốn số liệu theo tổ trước, theo người sau.</td><td><span class="tag i">Riêng anh Hòa</span></td><td class="r"><button class="btn small">Sửa</button></td></tr></tbody></table></section>
+      <section class="card"><b>Cách làm đã học</b> <span class="muted">— quy trình trợ lý tự lưu sau khi làm tốt</span><table><tbody>
+        <tr><td><b>Khách giảm theo tuần</b><br><span class="muted">So số tờ từng doanh nghiệp với cùng kỳ, bỏ khách đang tạm dừng, xếp theo mức giảm.</span></td><td class="num">dùng 14 lần<br><span class="up">13 lần hữu ích</span></td></tr>
+        <tr><td><b>Kiểm tờ khai trước khi chốt KPI tháng</b><br><span class="muted">Tờ chưa gán, máy chờ phân loại, phiếu chờ duyệt, loại hình lạ.</span></td><td class="num">dùng 3 lần<br><span class="up">3 lần hữu ích</span></td></tr></tbody></table></section>
+    </div>`;
+  const A = (html) => `<div class="m a">${html}</div>`;
+  const U = (text) => `<div class="m u">${text}</div>`;
+  const FB = `<div class="fb"><button class="link" data-toast="Đã ghi nhận: câu trả lời hữu ích">Hữu ích</button><button class="link" data-say="Chưa đúng: KOMOS chỉ tạm dừng sản xuất đến hết tháng 1, đừng báo là mất khách.">Chưa đúng</button></div>`;
+  const SCENES = {
+    ask: { label: "1. Hỏi số liệu", page: "report", note: "<b>Hỏi bằng lời thường, ở bất kỳ trang nào.</b> Trợ lý biết Lan đang xem trang nào, kỳ nào. Nó không tự nghĩ ra số: mỗi con số đều lấy từ đúng dữ liệu báo cáo của hệ thống, theo quyền của người hỏi, kèm đường dẫn mở thẳng màn hình có số đó.",
+      msgs: [U("Tháng này khách nào giảm mạnh nhất, vì sao?"), A(`<div class="steps"><span>Đọc báo cáo Theo doanh nghiệp, kỳ 01–31/12</span><span>So với cùng số ngày tháng trước (01/11–21/11)</span><span>Xem tờ khai theo ngày của KOMOS VINA</span></div>
+        <p><b>KOMOS VINA giảm mạnh nhất: 47 → 15 tờ (-68%).</b> Từ ngày 08/12 doanh nghiệp này không còn tờ khai nào, trước đó trung bình 2–3 tờ mỗi ngày. Người phụ trách: Phạm Văn Tuấn.</p>
+        <div class="box"><h4>3 doanh nghiệp giảm nhiều nhất</h4><table><tbody><tr><td>KOMOS VINA</td><td class="r num">47 → 15</td><td class="down r">-32</td></tr><tr><td>SAMJU VINA</td><td class="r num">94 → 78</td><td class="down r">-16</td></tr><tr><td>NAXIN VIETNAM</td><td class="r num">83 → 67</td><td class="down r">-16</td></tr></tbody></table></div>
+        <div class="row"><button class="link" data-toast="Mở tab Theo doanh nghiệp, lọc Giảm">Mở danh sách doanh nghiệp giảm</button><button class="link" data-toast="Mở tờ khai của KOMOS VINA trong tháng 12">Xem tờ khai KOMOS</button></div>
+        <div class="src">Nguồn: Báo cáo KPI · Theo doanh nghiệp · dữ liệu ECUS lúc 12:00 21/12/2026</div>${FB}
+        <div class="row"><button class="chip" data-say="Ảnh hưởng thế nào đến KPI của Tuấn?">Ảnh hưởng thế nào đến KPI của Tuấn?</button><button class="chip" data-say="Còn khách nào tháng trước có mà tháng này chưa có tờ?">Khách nào chưa có tờ tháng này?</button></div>`)] },
+    act: { label: "2. Nhờ làm hộ", page: "report", note: "<b>Trợ lý chuẩn bị, người dùng quyết định.</b> Việc có ghi dữ liệu (gán MST, tạo phiếu điểm, đánh dấu máy…) luôn hiện thẻ xác nhận ghi rõ sẽ đổi gì. Chỉ làm được khi chính người đó có quyền, đi qua đúng chức năng sẵn có của hệ thống và có ghi nhật ký.",
+      msgs: [U("11 doanh nghiệp có tờ khai chưa gán nhân viên, xử lý giúp chị"), A(`<div class="steps"><span>Tìm doanh nghiệp có tờ chưa gán trong tháng 12</span><span>Xem ai đang làm tờ khai của từng doanh nghiệp đó</span></div>
+        <p>Trong 11 doanh nghiệp, có <b>8 doanh nghiệp rõ người làm</b> (một người đứng tên từ 80% số tờ trở lên). 3 doanh nghiệp còn lại chưa rõ, em để chị quyết.</p>
+        <div class="box act" id="actBox"><h4>Đề nghị gán MST — cần chị xác nhận</h4><table><tbody><tr><td>CÔNG TY TNHH GROWTHLINK VINA</td><td>→ Lê Thị Hồng Hạnh</td><td class="r muted">6/6 tờ</td></tr><tr><td>CÔNG TY TNHH HANBO TECH</td><td>→ Nguyễn Thị Hằng</td><td class="r muted">4/4 tờ</td></tr><tr><td>CÔNG TY TNHH GLASS TECH VINA</td><td>→ Dương Hoàng Huy</td><td class="r muted">5/6 tờ</td></tr><tr><td class="muted" colspan="3">… và 5 doanh nghiệp nữa</td></tr></tbody></table>
+        <div class="row"><button class="btn primary small" id="doAct" type="button">Xác nhận gán 8 doanh nghiệp</button><button class="btn small" data-toast="Mở trang Gán MST với 8 dòng đã điền sẵn để chị sửa">Xem và sửa từng dòng</button><button class="btn small" data-toast="Đã bỏ qua, không thay đổi gì">Bỏ qua</button></div></div>
+        <div class="src">Gán từ ngày 01/12/2026 · ghi nhật ký dưới tên chị, ghi chú "qua trợ lý"</div>`)] },
+    learn: { label: "3. Tự học", page: "report", note: "<b>Càng dùng càng hiểu công ty.</b> Khi được sửa hoặc được dặn, trợ lý đề nghị ghi vào <b>sổ tay</b> (điều cần nhớ). Khi làm xong một việc nhiều bước và được khen hữu ích, nó lưu lại <b>cách làm</b> để lần sau làm nhanh và giống hệt. Nó chỉ học cách hiểu và cách làm — còn số liệu thì lần nào cũng đọc lại từ hệ thống.",
+      msgs: [U("Chưa đúng: KOMOS chỉ tạm dừng sản xuất đến hết tháng 1, đừng báo là mất khách."), A(`<p>Em hiểu rồi. Em sẽ không xếp KOMOS VINA vào nhóm "khách giảm" hay "mất khách" cho đến hết 31/01/2027.</p>
+        <div class="box learn"><h4>Ghi vào sổ tay</h4><p>KOMOS VINA tạm dừng sản xuất đến hết 01/2027, không tính là mất khách.</p><div class="row"><button class="btn primary small" data-toast="Đã ghi cho riêng chị; gửi quản trị duyệt để dùng chung">Ghi nhớ</button><button class="btn small" data-toast="Chỉ áp dụng trong cuộc trò chuyện này">Chỉ lần này</button></div><div class="src">Riêng chị dùng ngay · dùng chung cho mọi người sau khi quản trị duyệt</div></div>`),
+        U("Tuần nào chị cũng cần xem khách giảm như vừa rồi"), A(`<div class="box learn"><h4>Lưu cách làm: "Khách giảm theo tuần"</h4><p>So số tờ từng doanh nghiệp với cùng kỳ, bỏ khách đang tạm dừng trong sổ tay, xếp theo mức giảm, kèm người phụ trách.</p><div class="row"><button class="btn primary small" data-toast="Đã lưu. Lần sau gõ: khách giảm tuần này">Lưu cách làm</button><button class="btn small" data-toast="Sẽ gửi vào chuông thông báo 8:00 thứ Hai hằng tuần">Lưu và gửi chị mỗi sáng thứ Hai</button></div></div>`)] },
+    brief: { label: "4. Bản tin sáng", page: "report", note: "<b>Trợ lý tự trực ban.</b> Sau lần đồng bộ ECUS đầu ngày, nó rà toàn bộ số liệu và gửi một bản tin ngắn vào chuông thông báo, mỗi người một bản theo đúng phần việc của mình (nhân viên thấy khách của mình, trưởng tổ thấy tổ mình, quản lý thấy toàn công ty).",
+      msgs: [A(`<p><b>Bản tin sáng 21/12 — dành cho quản lý</b></p>
+        <div class="box"><h4>Cần xử lý hôm nay</h4><p>13 tờ khai tháng 12 chưa gán nhân viên (11 doanh nghiệp) — chưa được tính KPI cho ai.</p><div class="row"><button class="chip" data-say="11 doanh nghiệp có tờ khai chưa gán nhân viên, xử lý giúp chị">Xử lý giúp</button></div></div>
+        <div class="box"><h4>Đáng chú ý</h4><p>KOMOS VINA không có tờ khai từ 08/12 (tháng trước 71 tờ). 7 khách từng có từ 5 tờ chưa có tờ nào trong tháng.</p><p>Nguyễn Xuân Hòa đang dẫn đầu: 253 điểm, hơn người thứ hai 31 điểm.</p></div>
+        <div class="box"><h4>Sắp đến hạn</h4><p>4 phiếu điểm chờ duyệt quá 3 ngày. Còn 10 ngày nữa chốt KPI tháng 12.</p><div class="row"><button class="link" data-toast="Mở Điểm cộng trừ, lọc Chờ duyệt">Mở phiếu chờ duyệt</button></div></div>
+        <div class="src">Tự tạo lúc 07:35 sau lần đồng bộ ECUS · tắt/bật trong Tài khoản → Thông báo</div>`)] },
+    admin: { label: "5. Quản trị", page: "admin", note: "<b>Một nơi để Lan điều khiển.</b> Dán khoá API vào đây (khoá được mã hoá, không ai xem lại được). Xếp thứ tự các kết nối để tự chuyển khi một bên lỗi hoặc hết lượt. Đặt ngân sách, xem và sửa những gì trợ lý đã học.", msgs: null },
+  };
+  const REPLIES = {
+    "Ảnh hưởng thế nào đến KPI của Tuấn?": A(`<div class="steps"><span>Đọc báo cáo Theo nhân viên của Phạm Văn Tuấn</span></div><p>Tháng 12 Tuấn có <b>48 tờ khai, 96,4 điểm</b>; cùng kỳ tháng trước 79 tờ. Riêng KOMOS làm giảm 32 tờ, tức gần như toàn bộ mức giảm. Nếu tính riêng các khách khác, Tuấn giữ nguyên nhịp.</p><div class="src">Nguồn: Báo cáo KPI · Theo nhân viên</div>${FB}`),
+    "Còn khách nào tháng trước có mà tháng này chưa có tờ?": A(`<p>Có <b>58 doanh nghiệp</b>. 7 doanh nghiệp từng có từ 5 tờ: MIRAE EEC (11), SEJUNG VINA ELECTRONICS (9), CÔNG NGHIỆP INNOVATION VINA (7), TAESUNG HITECH VINA (7)…</p><div class="row"><button class="link" data-toast="Mở tab Theo doanh nghiệp, lọc Kỳ này chưa có tờ">Mở danh sách 58 doanh nghiệp</button></div>${FB}`),
+  };
+  let scene = "ask";
+  const toast = (text) => { const t = document.createElement("div"); t.textContent = text; t.setAttribute("role", "status"); t.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ds-text-primary);color:var(--ds-surface-card);padding:8px 14px;border-radius:8px;z-index:50;font-size:13px;max-width:90vw"; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); };
+  function say(text) {
+    const box = $("msgs");
+    if (text.startsWith("Chưa đúng") ) { setScene("learn"); return; }
+    if (text.startsWith("11 doanh nghiệp")) { setScene("act"); return; }
+    box.insertAdjacentHTML("beforeend", U(text) + `<div class="typing" id="typing">Đang đọc số liệu…</div>`);
+    box.scrollTop = box.scrollHeight;
+    setTimeout(() => { $("typing")?.remove(); box.insertAdjacentHTML("beforeend", REPLIES[text] || A(`<p>(Mockup) Ở bản thật, em sẽ đọc số liệu liên quan rồi trả lời câu này kèm nguồn.</p>`)); box.scrollTop = box.scrollHeight; }, 700);
+  }
+  function setScene(next) {
+    scene = next;
+    const s = SCENES[scene];
+    $("note").innerHTML = s.note;
+    $("main").innerHTML = s.page === "admin" ? PAGE_ADMIN : PAGE_REPORT;
+    $("navA").className = s.page === "admin" ? "" : "on"; $("navB").className = s.page === "admin" ? "on" : "";
+    $("ctx").textContent = "Đang xem: Báo cáo KPI · Theo doanh nghiệp · Tháng này · quyền Quản lý";
+    const open = Boolean(s.msgs);
+    $("chat").hidden = !open; $("fab").hidden = open;
+    if (open) { $("msgs").innerHTML = s.msgs.join(""); $("msgs").scrollTop = 0; }
+    document.querySelectorAll("#scenes button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.scene === scene)));
+  }
+  $("scenes").innerHTML = Object.entries(SCENES).map(([k, s]) => `<button type="button" data-scene="${k}">${s.label}</button>`).join("");
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.scene) setScene(t.dataset.scene);
+    else if (t.dataset.say) say(t.dataset.say);
+    else if (t.dataset.toast) toast(t.dataset.toast);
+    else if (t.id === "doAct") { $("actBox").className = "box"; $("actBox").innerHTML = `<h4>Đã gán 8 doanh nghiệp</h4><p class="up">Xong. 10 tờ khai tháng 12 đã có người phụ trách và được tính KPI.</p><div class="row"><button class="link" data-toast="Mở nhật ký thay đổi">Xem nhật ký</button><button class="link" data-toast="Đã hoàn tác 8 dòng gán">Hoàn tác</button></div>`; }
+    else if (t.id === "fab") { $("chat").hidden = false; $("fab").hidden = true; if (!$("msgs").innerHTML) $("msgs").innerHTML = A(`<p>Chào chị. Chị muốn hỏi gì về trang này?</p><div class="row"><button class="chip" data-say="Còn khách nào tháng trước có mà tháng này chưa có tờ?">Khách nào chưa có tờ tháng này?</button></div>`); }
+    else if (t.id === "close") { $("chat").hidden = true; $("fab").hidden = false; }
+    else if (t.id === "theme") document.documentElement.classList.toggle("dark");
+  });
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); const v = $("q").value.trim(); if (v) { say(v); $("q").value = ""; } });
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("theme") === "dark") document.documentElement.classList.add("dark");
+  setScene(SCENES[qs.get("scene")] ? qs.get("scene") : "ask");
+})();
+</script>
+</body>
+</html>

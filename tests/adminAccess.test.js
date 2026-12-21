@@ -10,7 +10,7 @@ describe('D1 — resolveAdminViews (giong task B1)', () => {
   });
 
   it('accountManage → du 6 muc, ke ca lich gui', () => {
-    expect(resolveAdminViews({ accountManage: true })).toEqual(['status', 'log', 'access', 'accounts', 'backup', 'schedule']);
+    expect(resolveAdminViews({ accountManage: true })).toEqual(['status', 'log', 'access', 'accounts', 'backup', 'schedule', 'assistant']);
   });
 
   it('reportsSchedule → chi muc lich gui', () => {
@@ -31,7 +31,7 @@ describe('D1 — resolveAdminViews (giong task B1)', () => {
 
   it('khong co quyen / null → []', () => {
     expect(resolveAdminViews(null)).toEqual([]);
-    expect(ADMIN_VIEW_IDS).toEqual(['status', 'log', 'access', 'accounts', 'backup', 'schedule']);
+    expect(ADMIN_VIEW_IDS).toEqual(['status', 'log', 'access', 'accounts', 'backup', 'schedule', 'assistant']);
   });
 });
 

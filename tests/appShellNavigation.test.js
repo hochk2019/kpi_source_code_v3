@@ -34,7 +34,7 @@ describe('appShellNavigation', () => {
     const tabs = getVisibleAppTabs(currentUser).map((tab) => tab.id);
 
     expect(access).toEqual({
-      adminViews: ['status', 'log', 'access', 'accounts', 'backup', 'schedule'],
+      adminViews: ['status', 'log', 'access', 'accounts', 'backup', 'schedule', 'assistant'],
     });
     expect(tabs).toEqual([
       'mst-hq',

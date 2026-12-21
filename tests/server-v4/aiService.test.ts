@@ -1,0 +1,297 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { resetSecretBoxForTests } from '../../server-v4/src/config/secretBox.ts';
+import { AiHttpError, AiService } from '../../server-v4/src/modules/ai-assistant/aiService.ts';
+import { createMemoryAiStore } from '../../server-v4/src/modules/ai-assistant/aiStore.ts';
+
+// spec ai-assistant: trợ lý hỏi số liệu qua công cụ, tự học, làm hộ có xác nhận, bản tin sáng, quản trị.
+// AI thật không được gọi: fetch giả trả lời theo kịch bản.
+const NOW = new Date('2026-12-21T09:00:00+07:00');
+const perms = (extra = {}) => ({ aiUse: true, mstEdit: true, accountManage: false, ...extra });
+const ADMIN = { username: 'admin', role: 'admin', name: 'Quản trị viên', permissions: perms({ accountManage: true }), memberName: null };
+const LEAD = { username: 'lead', role: 'lead', name: 'Hằng', permissions: perms(), memberName: 'Nguyễn Thị Hằng' };
+const VIEWER = { username: 'xem', role: 'staff', name: 'Chỉ xem', permissions: perms({ mstEdit: false }), memberName: null };
+const NO_AI = { username: 'nv', role: 'staff', name: 'NV', permissions: perms({ aiUse: false }), memberName: null };
+
+const VIEW = {
+  summary: {
+    summary: { decls: 10, import: 6, export: 4, kpi: 21.5 },
+    previous: { range: { from: '2026-11-01', to: '2026-11-30' }, summary: { decls: 20, kpi: 40 } },
+    comparison: { from: '2026-11-01', to: '2026-11-21', sameDays: true },
+    companyInsights: {
+      companyCount: 3,
+      companies: [
+        { mst: '0100000001', name: 'CÔNG TY A', decls: 6, isNew: false, prevSame: 9, prevFull: 12, status: '', channels: { do: 1 }, agency: 'JNB' },
+        { mst: '0200000002', name: 'CÔNG TY B', decls: 3, isNew: true, prevSame: 0, prevFull: 0, status: 'new', channels: {} },
+        { mst: '0300000003', name: 'CÔNG TY C', decls: 1, isNew: false, prevSame: 0, prevFull: 0, status: 'back', channels: {} },
+      ],
+      previousOnly: [{ mst: '0900000009', name: 'CÔNG TY KOMOS', prevFull: 71, prevSame: 47, lastDate: '2026-11-30', agency: '' }],
+    },
+    offices: [{ maHq: '18A3', displayName: 'HQ Bắc Ninh', decls: 8, prevDecls: 10, unassigned: 2, staff: [{ staffName: 'Nguyễn Thị Hằng', decls: 5 }] }],
+    adjustments: { list: [{ staffName: 'Nguyễn Thị Hằng', month: '2026-12', totalPoints: 3, status: 'pending', companyName: 'CÔNG TY A', note: 'hỗ trợ' }], pendingCount: 1, approvedCount: 0, rejectedCount: 0, totalPoints: 0 },
+  },
+  staff: {
+    items: [
+      { key: 'hang', name: 'Nguyễn Thị Hằng', teamLabel: 'Tổ 2', stats: { decls: 6, import: 4, export: 2, kpi: 13 }, adjustmentSummary: { support: { points: 2 } }, companies: [{ mst: '0100000001', cong_ty: 'CÔNG TY A', decls: 5, kpi: 11 }, { mst: '0200000002', cong_ty: 'CÔNG TY B', decls: 1, kpi: 2 }] },
+      { key: 'hoa', name: 'Nguyễn Xuân Hòa', teamLabel: 'Tổ 2', stats: { decls: 2, import: 1, export: 1, kpi: 5 }, adjustmentSummary: {}, companies: [{ mst: '0100000001', cong_ty: 'CÔNG TY A', decls: 1, kpi: 2 }, { mst: '0300000003', cong_ty: 'CÔNG TY C', decls: 1, kpi: 3 }] },
+      { key: '__unassigned_staff__', name: 'Chưa gán', teamLabel: '', stats: { decls: 2, kpi: 3.5 }, adjustmentSummary: {}, companies: [{ mst: '0200000002', cong_ty: 'CÔNG TY B', decls: 2, kpi: 3.5 }] },
+    ],
+  },
+  teams: { items: [{ key: 'to 2', name: 'Tổ 2', stats: { decls: 8, kpi: 18 } }] },
+};
+
+const say = (content: string) => ({ choices: [{ message: { role: 'assistant', content } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
+const call = (name: string, args: unknown) => ({
+  choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: `c-${name}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }],
+  usage: { prompt_tokens: 50, completion_tokens: 10 },
+});
+
+function setup(script: unknown[] = [], overrides: Record<string, unknown> = {}) {
+  const store = createMemoryAiStore();
+  const requests: Array<{ url: string; body: { messages: Array<{ role: string; content: string }>; tools?: Array<{ function: { name: string } }> } }> = [];
+  const queue = [...script];
+  const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+    requests.push({ url, body: JSON.parse(String(init?.body ?? '{}')) });
+    const next = queue.shift();
+    if (next === 'down') return new Response('x', { status: 500 });
+    return new Response(JSON.stringify(next ?? say('hết kịch bản')), { status: 200 });
+  });
+  const assignMst = vi.fn(async () => ({ saved: true }));
+  const events = { record: vi.fn(async () => {}) };
+  let id = 0;
+  let now = NOW;
+  const service = new AiService({
+    store, fetchImpl: fetchImpl as never, assignMst, events,
+    readReport: vi.fn(async () => structuredClone(VIEW)) as never,
+    listAccounts: async () => [ADMIN, LEAD, NO_AI],
+    now: () => now, newId: () => `id-${(id += 1)}`,
+    ...overrides,
+  });
+  return { service, store, requests, fetchImpl, assignMst, events, queue, setNow: (d: Date) => { now = d; } };
+}
+async function connect(service: AiService) {
+  return (await service.saveConnection(ADMIN, { name: 'Chính', baseUrl: 'https://ai.test/v1', model: 'm1', apiKey: 'sk-bi-mat' })).connection;
+}
+const code = (error: unknown) => (error instanceof AiHttpError ? `${error.status}:${error.code}` : String(error));
+
+beforeEach(() => {
+  process.env.KPI_CONFIG_ENCRYPTION_KEY = 'khoa-ma-hoa-danh-cho-test-dai-hon-32-ky-tu';
+  resetSecretBoxForTests();
+});
+
+describe('AiService.chat — hỏi số liệu qua công cụ', () => {
+  it('AI gọi công cụ, nhận số từ báo cáo, trả lời kèm các bước; lưu hội thoại và lượt dùng', async () => {
+    const t = setup([call('kpi_doanh_nghiep', { loc: 'giam' }), say('**CÔNG TY A** giảm 9 → 6 tờ.')]);
+    await connect(t.service);
+    const out = await t.service.chat(LEAD, { message: 'Khách nào giảm?', context: { page: 'Báo cáo KPI · Theo doanh nghiệp', from: '2026-12-01', to: '2026-12-31' } });
+
+    expect(out.message).toMatchObject({ role: 'assistant', text: '**CÔNG TY A** giảm 9 → 6 tờ.', connectionName: 'Chính', steps: [{ label: 'Đọc doanh nghiệp kỳ 01/12/2026–31/12/2026 (lọc: giảm)' }] });
+    const system = t.requests[0].body.messages[0].content;
+    expect(system).toContain('Người hỏi: Hằng (trưởng tổ)');
+    expect(system).toContain('Đang xem: Báo cáo KPI · Theo doanh nghiệp');
+    expect(system).toContain('Mọi con số phải lấy từ công cụ');
+    const toolMessage = t.requests[1].body.messages.at(-1)!;
+    expect(toolMessage.role).toBe('tool');
+    const data = JSON.parse(toolMessage.content);
+    expect(data.doanh_nghiep).toEqual([expect.objectContaining({ ten: 'CÔNG TY A', mst: '0100000001', to_khai: 6, cung_ky_truoc: 9, chenh_lech: -3, nhan_vien: 'Nguyễn Thị Hằng (5 tờ), Nguyễn Xuân Hòa (1 tờ)', dai_ly: 'JNB', to_luong_do: 1 })]);
+    expect(data.duong_dan).toBe('/?tab=reports&view=companies&range=custom&from=2026-12-01&to=2026-12-31');
+    expect(await t.store.tokensSince('2026-01-01')).toBe(180);
+
+    t.queue.push(say('Dạ.'));
+    await t.service.chat(LEAD, { conversationId: out.conversationId, message: 'Cảm ơn' });
+    expect(t.requests[2].body.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
+    expect((await t.service.readConversation(LEAD, out.conversationId)).messages).toHaveLength(4);
+    await expect(t.service.readConversation(ADMIN, out.conversationId)).rejects.toThrow('Không tìm thấy cuộc trò chuyện.');
+  });
+
+  it('các công cụ đọc khác trả đúng số: tổng quan, nhân viên, chưa gán, kỳ này chưa có, hải quan, điểm cộng trừ', async () => {
+    const t = setup([
+      call('tong_quan_kpi', {}), call('kpi_nhan_vien', { ten: 'hang' }), call('kpi_doanh_nghiep', { loc: 'chua_gan' }),
+      call('kpi_doanh_nghiep', { loc: 'ky_nay_chua_co' }), call('kpi_hai_quan', {}), call('diem_cong_tru', {}), say('xong'),
+    ]);
+    await connect(t.service);
+    await t.service.chat(ADMIN, { message: 'tổng hợp' });
+    const results = t.requests.slice(1).map((r) => JSON.parse(r.body.messages.at(-1)!.content));
+    expect(results[0]).toMatchObject({ ky: { from: '2026-12-01', to: '2026-12-31' }, to_khai: 10, diem_kpi: 21.5, to_khai_chua_gan_nhan_vien: 2, ca_ky_truoc: { to_khai: 20 }, theo_to: [{ to: 'Tổ 2', to_khai: 8, diem_kpi: 18 }] });
+    expect(results[1].nhan_vien).toEqual([expect.objectContaining({ hang: 1, ten: 'Nguyễn Thị Hằng', to_khai: 6, diem_kpi: 13, diem_cong_tru: 2, tong_diem: 15, so_doanh_nghiep: 2 })]);
+    expect(results[2].doanh_nghiep).toEqual([expect.objectContaining({ ten: 'CÔNG TY B', to_chua_gan: 2, nguoi_lam_nhieu_nhat: 'Nguyễn Thị Hằng', ty_le_nguoi_do: 100, trang_thai: 'mới' })]);
+    expect(results[3].doanh_nghiep).toEqual([{ ten: 'CÔNG TY KOMOS', mst: '0900000009', ca_ky_truoc: 71, cung_ky_truoc: 47, to_cuoi_cung: '2026-11-30', dai_ly: '' }]);
+    expect(results[4].chi_cuc[0]).toMatchObject({ ten: 'HQ Bắc Ninh', to_khai: 8, ky_truoc: 10, to_chua_gan: 2 });
+    expect(results[5]).toMatchObject({ cho_duyet: 1, phieu: [expect.objectContaining({ nhan_vien: 'Nguyễn Thị Hằng', diem: 3, trang_thai: 'pending' })] });
+  });
+
+  it('quyền và cấu hình: chưa đăng nhập 401, không có quyền 403, chưa có kết nối 409, câu rỗng 400, AI lỗi 502', async () => {
+    const t = setup(['down']);
+    expect(await t.service.chat(null, { message: 'a' }).catch(code)).toBe('401:auth_required');
+    expect(await t.service.chat(NO_AI, { message: 'a' }).catch(code)).toBe('403:forbidden');
+    expect(await t.service.chat(LEAD, { message: 'a' }).catch(code)).toBe('409:not_configured');
+    await connect(t.service);
+    expect(await t.service.chat(LEAD, { message: '  ' }).catch(code)).toBe('400:empty_message');
+    const error = await t.service.chat(LEAD, { message: 'a' }).catch((e) => e);
+    expect(code(error)).toBe('502:ai_unreachable');
+    expect(error.message).toContain('Chính: bên cung cấp đang lỗi (mã 500)');
+  });
+
+  it('giới hạn: số câu hỏi mỗi ngày và ngân sách tháng', async () => {
+    const t = setup([say('1'), say('2')]);
+    await connect(t.service);
+    await t.service.saveSettings(ADMIN, { dailyQuestionLimit: 1 });
+    await t.service.chat(LEAD, { message: 'câu 1' });
+    expect(await t.service.chat(LEAD, { message: 'câu 2' }).catch(code)).toBe('429:daily_limit');
+    await t.service.saveSettings(ADMIN, { dailyQuestionLimit: 0, monthlyTokenBudget: 100 });
+    expect(await t.service.chat(ADMIN, { message: 'câu 3' }).catch(code)).toBe('429:monthly_budget');
+  });
+});
+
+describe('AiService — tự học (L4: chờ quản trị viên duyệt, có chế độ tự duyệt)', () => {
+  it('chế độ quản trị duyệt: điều đã học chờ duyệt, chỉ vào lời dặn sau khi được duyệt', async () => {
+    const t = setup([call('de_nghi_ghi_nho', { noi_dung: 'KOMOS tạm dừng đến hết 01/2027, không tính là mất khách.' }), say('Em đã ghi, chờ duyệt.'), say('ok'), say('ok')]);
+    await connect(t.service);
+    const out = await t.service.chat(LEAD, { message: 'KOMOS chỉ tạm dừng' });
+    expect(out.message.cards).toEqual([{ type: 'learning', id: expect.any(String), kind: 'note', title: '', body: 'KOMOS tạm dừng đến hết 01/2027, không tính là mất khách.', status: 'pending' }]);
+    expect(JSON.parse(t.requests[1].body.messages.at(-1)!.content)).toEqual({ da_ghi: true, trang_thai: 'chờ quản trị viên duyệt' });
+
+    await t.service.chat(LEAD, { message: 'hỏi lại' });
+    expect(t.requests[2].body.messages[0].content).toContain('Sổ tay: chưa có gì.');
+    const id = (out.message.cards[0] as { id: string }).id;
+    expect(await t.service.reviewLearning(LEAD, id, { status: 'approved' }).catch(code)).toBe('403:forbidden');
+    await t.service.reviewLearning(ADMIN, id, { status: 'approved' });
+    await t.service.chat(LEAD, { message: 'hỏi lại lần nữa' });
+    expect(t.requests[3].body.messages[0].content).toContain('- KOMOS tạm dừng đến hết 01/2027, không tính là mất khách.');
+    expect((await t.service.readConversation(LEAD, out.conversationId)).messages[1].cards[0]).toMatchObject({ status: 'approved' });
+  });
+
+  it('chế độ tự duyệt: cách làm dùng được ngay; dùng lại thì đếm lượt, khen hữu ích thì cộng điểm', async () => {
+    const t = setup([
+      call('de_nghi_luu_cach_lam', { ten: 'Khách giảm theo tuần', mo_ta: 'Khi hỏi khách giảm', cac_buoc: '1. kpi_doanh_nghiep loc=giam' }), say('Đã lưu.'),
+      call('xem_cach_lam', { ten: 'khach giam' }), say('Làm theo cách đã học.'),
+    ]);
+    await connect(t.service);
+    await t.service.saveSettings(ADMIN, { learningApproval: 'auto' });
+    const saved = await t.service.chat(ADMIN, { message: 'lưu cách làm' });
+    expect(saved.message.cards[0]).toMatchObject({ kind: 'skill', title: 'Khách giảm theo tuần', status: 'approved' });
+    const used = await t.service.chat(ADMIN, { message: 'khách giảm tuần này' });
+    expect(t.requests[2].body.messages[0].content).toContain('- Khách giảm theo tuần: Khi hỏi khách giảm');
+    expect(used.message.steps).toEqual([{ label: 'Dùng cách làm đã học: Khách giảm theo tuần' }]);
+    await t.service.feedback(ADMIN, used.message.id, true);
+    expect((await t.service.adminOverview(ADMIN)).learnings[0]).toMatchObject({ uses: 1, helpful: 1, reviewedBy: 'tự động' });
+    expect(await t.service.feedback(LEAD, used.message.id, true).catch(code)).toBe('404:message_not_found');
+  });
+});
+
+describe('AiService — làm hộ việc có xác nhận', () => {
+  it('chuẩn bị gán MST thành thẻ; chỉ ghi khi người dùng xác nhận, qua dịch vụ gán MST sẵn có', async () => {
+    const t = setup([call('de_nghi_gan_mst', { danh_sach: [{ mst: '0200000002', nhan_vien: 'Hằng' }, { mst: '0999', nhan_vien: 'Hằng' }, { mst: '0300000003', nhan_vien: 'Nguyễn' }] }), say('Chị xác nhận giúp em.')]);
+    await connect(t.service);
+    const out = await t.service.chat(LEAD, { message: 'gán giúp', context: { from: '2026-12-01', to: '2026-12-31' } });
+    const card = out.message.cards[0] as { id: string };
+    expect(card).toEqual({ type: 'action', id: expect.any(String), kind: 'assign_mst', from: '2026-12-01', status: 'pending', rows: [{ mst: '0200000002', company: 'CÔNG TY B', person: 'Nguyễn Thị Hằng', team: 'Tổ 2' }] });
+    expect(JSON.parse(t.requests[1].body.messages.at(-1)!.content).bi_loai).toEqual(['MST 0999: không có tờ khai trong kỳ', 'CÔNG TY C: không xác định được nhân viên "Nguyễn"']);
+    expect(t.assignMst).not.toHaveBeenCalled();
+
+    expect(await t.service.decideAction(ADMIN, card.id, true).catch(code)).toBe('404:action_not_found');
+    expect(await t.service.decideAction(LEAD, card.id, true)).toEqual({ status: 'done', created: 1 });
+    expect(t.assignMst).toHaveBeenCalledWith(LEAD, {
+      source: 'table', detail: 'Qua trợ lý AI',
+      changes: [{ op: 'create', row: { mst: '0200000002', company: 'CÔNG TY B', person_import: 'Nguyễn Thị Hằng', person_export: 'Nguyễn Thị Hằng', team: 'Tổ 2', effective_from: '2026-12-01', effective_to: '', status: '' } }],
+    });
+    expect(t.events.record).toHaveBeenCalledWith(expect.objectContaining({ area: 'ai', action: 'assign_mst', actor: 'lead' }));
+    expect(await t.service.decideAction(LEAD, card.id, true).catch(code)).toBe('409:action_decided');
+  });
+
+  it('người không có quyền gán MST thì trợ lý không có công cụ đó; dịch vụ gốc từ chối thì báo lỗi và không coi là xong; bỏ qua thì không ghi', async () => {
+    const t = setup([say('không làm được'), call('de_nghi_gan_mst', { danh_sach: [{ mst: '0200000002', nhan_vien: 'Hằng' }] }), say('x'), call('de_nghi_gan_mst', { danh_sach: [{ mst: '0200000002', nhan_vien: 'Hằng' }] }), say('x')]);
+    await connect(t.service);
+    await t.service.chat(VIEWER, { message: 'gán giúp' });
+    expect(t.requests[0].body.tools!.map((tool) => tool.function.name)).not.toContain('de_nghi_gan_mst');
+
+    t.assignMst.mockRejectedValueOnce(new Error('MST 0200000002 đã có dòng gán.'));
+    const first = await t.service.chat(LEAD, { message: 'gán giúp' });
+    const error = await t.service.decideAction(LEAD, (first.message.cards[0] as { id: string }).id, true).catch((e) => e);
+    expect(code(error)).toBe('409:action_failed');
+    expect(error.message).toBe('Không gán được: MST 0200000002 đã có dòng gán. Mở trang Gán MST và Đại lý để xử lý từng dòng.');
+    const second = await t.service.chat(LEAD, { message: 'gán giúp lần nữa' });
+    expect(await t.service.decideAction(LEAD, (second.message.cards[0] as { id: string }).id, false)).toEqual({ status: 'cancelled' });
+    expect(t.assignMst).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AiService — doanh nghiệp đã có dòng gán MST', () => {
+  it('tờ chưa gán của doanh nghiệp đã có dòng gán là do nguyên nhân khác: nói rõ và không đề nghị gán MST', async () => {
+    const t = setup(
+      [call('kpi_doanh_nghiep', { loc: 'chua_gan' }), call('de_nghi_gan_mst', { danh_sach: [{ mst: '0200000002', nhan_vien: 'Hằng' }] }), say('Không gán MST được.')],
+      { readAssignedTaxCodes: async () => ['0200000002'] },
+    );
+    await connect(t.service);
+    const out = await t.service.chat(LEAD, { message: 'gán giúp' });
+    const listed = JSON.parse(t.requests[1].body.messages.at(-1)!.content);
+    expect(listed.doanh_nghiep[0]).toMatchObject({ ten: 'CÔNG TY B', to_chua_gan: 2, da_co_dong_gan_mst: true });
+    expect(listed.luu_y).toContain('máy tính');
+    const proposed = JSON.parse(t.requests[2].body.messages.at(-1)!.content);
+    expect(proposed).toEqual({ loi: 'Không có dòng nào hợp lệ.', bi_loai: ['CÔNG TY B: đã có dòng gán MST nên tờ chưa gán là do nguyên nhân khác (thường do máy tính chưa phân loại)'] });
+    expect(out.message.cards).toEqual([]);
+  });
+});
+
+describe('AiService — bản tin sáng', () => {
+  it('tạo theo yêu cầu, đánh dấu đã đọc; AI lỗi thì dùng bản tin dựng sẵn từ số liệu', async () => {
+    const t = setup([say('**Bản tin sáng 21/12**\n- 2 tờ chưa gán.'), 'down']);
+    await connect(t.service);
+    expect((await t.service.briefing(LEAD)).briefing).toBeNull();
+    const made = await t.service.briefing(LEAD, { refresh: true });
+    expect(made.briefing!.content).toBe('**Bản tin sáng 21/12**\n- 2 tờ chưa gán.');
+    const facts = JSON.parse(t.requests[0].body.messages[1].content);
+    expect(Object.keys(facts)).toEqual(['tong_quan', 'khach_giam', 'khach_ky_nay_chua_co_to', 'co_to_chua_gan', 'diem_cong_tru', 'kpi_cua_nguoi_nhan']);
+    expect((await t.service.status(LEAD)).briefingUnread).toBe(true);
+    await t.service.markBriefingRead(LEAD);
+    expect((await t.service.status(LEAD)).briefingUnread).toBe(false);
+
+    const fallback = await t.service.briefing(ADMIN, { refresh: true });
+    expect(fallback.briefing!.content).toContain('Tháng này đến nay: 10 tờ khai, 21,5 điểm KPI.');
+    expect(fallback.briefing!.content).toContain('- 2 tờ khai chưa gán nhân viên.');
+  });
+
+  it('bộ hẹn giờ: chỉ tạo sau giờ đã đặt, cho tài khoản có quyền dùng, mỗi ngày một bản', async () => {
+    const t = setup([say('bản tin admin'), say('bản tin lead')]);
+    await connect(t.service);
+    t.setNow(new Date('2026-12-21T06:30:00+07:00'));
+    expect(await t.service.runBriefings()).toBe(0);
+    t.setNow(new Date('2026-12-21T07:05:00+07:00'));
+    expect(await t.service.runBriefings()).toBe(2);
+    expect(await t.service.runBriefings()).toBe(0);
+    expect((await t.store.readBriefing('nv', '2026-12-21'))).toBeNull();
+    await t.service.saveSettings(ADMIN, { briefingEnabled: false });
+    t.setNow(new Date('2026-12-22T08:00:00+07:00'));
+    expect(await t.service.runBriefings()).toBe(0);
+  });
+});
+
+describe('AiService — quản trị kết nối', () => {
+  it('khoá được mã hoá và không bao giờ trả ra; sửa mà để trống ô khoá thì giữ khoá cũ', async () => {
+    const t = setup([say('xong')]);
+    const created = await connect(t.service);
+    expect(created).toEqual({ id: expect.any(String), name: 'Chính', baseUrl: 'https://ai.test/v1', model: 'm1', sortOrder: 1, enabled: true, hasKey: true });
+    const stored = (await t.store.listConnections())[0];
+    expect(stored.apiKeySealed).not.toContain('sk-bi-mat');
+    expect(JSON.stringify(await t.service.adminOverview(ADMIN))).not.toContain('sk-bi-mat');
+
+    await t.service.saveConnection(ADMIN, { id: created.id, name: 'Chính 2', baseUrl: 'https://ai.test/v1', model: 'm2' });
+    expect((await t.store.listConnections())[0]).toMatchObject({ name: 'Chính 2', model: 'm2', apiKeySealed: stored.apiKeySealed });
+    await t.service.chat(ADMIN, { message: 'thử' });
+    expect((t.fetchImpl.mock.calls[0][1] as RequestInit).headers).toMatchObject({ Authorization: 'Bearer sk-bi-mat' });
+  });
+
+  it('kiểm tra hợp lệ, thử kết nối, lấy danh sách mô hình, chỉ quản trị viên', async () => {
+    const t = setup([say('xong'), 'down']);
+    expect(await t.service.saveConnection(LEAD, {}).catch(code)).toBe('403:forbidden');
+    expect(await t.service.saveConnection(ADMIN, { name: 'x', baseUrl: 'ftp://a', model: 'm' }).catch(code)).toBe('400:invalid_connection');
+    const created = await connect(t.service);
+    expect(await t.service.testConnection(ADMIN, { id: created.id })).toMatchObject({ ok: true, reply: 'xong' });
+    const error = await t.service.testConnection(ADMIN, { id: created.id }).catch((e) => e);
+    expect(error.message).toBe('Kết nối chưa dùng được: bên cung cấp đang lỗi (mã 500).');
+    t.fetchImpl.mockResolvedValueOnce(new Response(JSON.stringify({ data: [{ id: 'm2' }, { id: 'm1' }] }), { status: 200 }));
+    expect(await t.service.connectionModels(ADMIN, { baseUrl: 'https://moi.test/v1', apiKey: 'k' })).toEqual({ models: ['m1', 'm2'] });
+    await t.service.deleteConnection(ADMIN, created.id);
+    expect((await t.service.status(ADMIN)).configured).toBe(false);
+  });
+});

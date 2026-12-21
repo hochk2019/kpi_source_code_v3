@@ -37,6 +37,7 @@ import { migration029 } from './029_declaration_customs_channel.js';
 import { migration030 } from './030_slip_declaration_points.js';
 import { migration031 } from './031_slip_catalog_versions.js';
 import { migration032 } from './032_company_name_case.js';
+import { migration033 } from './033_ai_assistant.js';
 
 export const allMigrations: MigrationFile[] = [
   migration001,
@@ -71,6 +72,7 @@ export const allMigrations: MigrationFile[] = [
   migration030,
   migration031,
   migration032,
+  migration033,
 ].sort((a, b) => a.version - b.version);
 
 /**

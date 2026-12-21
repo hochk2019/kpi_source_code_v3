@@ -100,4 +100,10 @@ export const PERMISSION_DETAILS = Object.freeze({
     description: 'Tạo, khóa, đặt lại mật khẩu, phân quyền, đăng xuất máy từ xa. Người có quyền này tự cấp được mọi quyền khác.',
     category: 'Quản trị',
   },
+  // spec ai-assistant L1: chỉ quản trị viên có sẵn; bật cho tài khoản nào thì tài khoản đó thấy nút trợ lý.
+  aiUse: {
+    label: 'Dùng trợ lý AI',
+    description: 'Hỏi số liệu, nhờ trợ lý chuẩn bị việc và nhận bản tin sáng. Trợ lý chỉ làm được những việc người này vốn có quyền làm.',
+    category: 'Quản trị',
+  },
 });

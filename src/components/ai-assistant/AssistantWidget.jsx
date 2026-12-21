@@ -1,0 +1,382 @@
+// Trợ lý AI dạng pop-up (spec ai-assistant, mockup.html). Nút nằm trên thanh đầu trang cạnh chuông
+// thông báo — góc dưới phải của các trang bảng là chỗ phân trang nên không đặt nút nổi ở đó. Khung trò
+// chuyện mở ở góc dưới phải (điện thoại: toàn màn hình). Chỉ hiện khi máy chủ báo tài khoản có quyền dùng.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, Plus, Send, Sparkles, X } from "lucide-react";
+
+import { assistantApi } from "./assistantApi.js";
+import { describePage, parseAssistantText } from "./assistantModel.js";
+
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring";
+const LINK = `rounded text-[13px] text-ds-accent underline underline-offset-2 ${FOCUS}`;
+const SMALL_BUTTON = `inline-flex min-h-8 items-center gap-1 rounded-md border border-ds-border-strong bg-ds-surface-card px-2.5 text-[13px] text-ds-text-primary transition-colors duration-150 hover:bg-ds-surface-muted disabled:opacity-50 ${FOCUS}`;
+const PRIMARY_BUTTON = `inline-flex min-h-8 items-center gap-1 rounded-md bg-ds-accent px-2.5 text-[13px] font-semibold text-ds-on-accent transition-colors duration-150 hover:bg-ds-accent-strong disabled:opacity-50 ${FOCUS}`;
+const STORAGE_KEY = "kpi_assistant_state_v1";
+const SUGGESTIONS = ["Tháng này khách nào giảm mạnh nhất?", "Còn tờ khai nào chưa gán nhân viên?", "Ai đang dẫn đầu KPI tháng này?"];
+const LEARNING_STATUS = { pending: "Chờ quản trị viên duyệt", approved: "Đã áp dụng", rejected: "Không dùng" };
+const dmy = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(iso || "") ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
+
+function readStored() {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) || "null") || {};
+  } catch {
+    return {};
+  }
+}
+function writeStored(value) {
+  try {
+    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+  } catch {
+    // Trình duyệt chặn lưu phiên: bỏ qua, chỉ mất việc mở lại sau khi chuyển trang.
+  }
+}
+
+function RichText({ text }) {
+  const renderParts = (parts) =>
+    parts.map((part, index) => {
+      if (part.href) return <a key={index} className={LINK} href={part.href}>{part.text}</a>;
+      if (part.bold) return <strong key={index} className="font-semibold text-ds-text-primary">{part.text}</strong>;
+      return <span key={index}>{part.text}</span>;
+    });
+  return parseAssistantText(text).map((block, index) =>
+    block.type === "ul" ? (
+      <ul key={index} className="grid list-disc gap-1 pl-5">
+        {block.items.map((item, itemIndex) => <li key={itemIndex}>{renderParts(item)}</li>)}
+      </ul>
+    ) : (
+      <p key={index}>{renderParts(block.parts)}</p>
+    ),
+  );
+}
+
+function LearningCard({ card, canManage, onReview }) {
+  return (
+    <div className="grid gap-1.5 rounded-lg border border-ds-accent bg-ds-accent-soft px-3 py-2">
+      <h4 className="text-xs font-semibold text-ds-text-secondary">{card.kind === "skill" ? `Lưu cách làm: ${card.title}` : "Ghi vào sổ tay"}</h4>
+      <p className="whitespace-pre-line text-[13px] text-ds-text-primary">{card.body}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-ds-text-secondary">{LEARNING_STATUS[card.status] || card.status}</span>
+        {card.status === "pending" && canManage ? (
+          <>
+            <button type="button" className={PRIMARY_BUTTON} onClick={() => onReview(card, "approved")}>Duyệt</button>
+            <button type="button" className={SMALL_BUTTON} onClick={() => onReview(card, "rejected")}>Không dùng</button>
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ActionCard({ card, onDecide }) {
+  const count = card.rows.length;
+  return (
+    <div className="grid gap-1.5 rounded-lg border border-ds-warning bg-ds-warning-soft px-3 py-2">
+      <h4 className="text-xs font-semibold text-ds-text-secondary">Gán nhân viên phụ trách{card.status === "pending" ? " — cần bạn xác nhận" : ""}</h4>
+      <ul className="grid gap-0.5 text-[13px] text-ds-text-primary">
+        {card.rows.slice(0, 8).map((row) => (
+          <li key={row.mst} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <span className="truncate" title={row.company}>{row.company}</span>
+            <span className="text-ds-text-secondary">{row.person}</span>
+          </li>
+        ))}
+        {count > 8 ? <li className="text-ds-text-muted">{`… và ${count - 8} doanh nghiệp nữa`}</li> : null}
+      </ul>
+      <p className="text-xs text-ds-text-secondary">{`Hiệu lực từ ${dmy(card.from)}. Ghi nhật ký dưới tên bạn.`}</p>
+      {card.status === "pending" ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={PRIMARY_BUTTON} onClick={() => onDecide(card, true)}>{`Xác nhận gán ${count} doanh nghiệp`}</button>
+          <button type="button" className={SMALL_BUTTON} onClick={() => onDecide(card, false)}>Bỏ qua</button>
+        </div>
+      ) : null}
+      {card.status === "done" ? (
+        <p className="text-[13px] text-ds-success-text">
+          {`Đã gán ${count} doanh nghiệp. Tờ khai có từ trước cần bấm "Áp lại" ở trang Gán MST để được tính cho người mới. `}
+          <a className={LINK} href="/?tab=mst-hq">Mở Gán MST</a>
+        </p>
+      ) : null}
+      {card.status === "working" ? <p className="text-[13px] text-ds-text-muted">Đang ghi…</p> : null}
+      {card.status === "cancelled" ? <p className="text-[13px] text-ds-text-muted">Đã bỏ qua, không thay đổi gì.</p> : null}
+      {card.status === "failed" ? <p className="text-[13px] text-ds-destructive-text">{card.error || "Không gán được."}</p> : null}
+    </div>
+  );
+}
+
+export function AssistantWidget({ userKey = "", api = assistantApi }) {
+  const [status, setStatus] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState([]);
+  const [conversationId, setConversationId] = useState("");
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [briefing, setBriefing] = useState(null);
+  const [briefingBusy, setBriefingBusy] = useState(false);
+  const inputRef = useRef(null);
+  const listRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus(null);
+    if (!userKey) return undefined;
+    api.status().then(
+      (next) => {
+        if (cancelled) return;
+        setStatus(next);
+        // Chuyển trang bằng liên kết trong câu trả lời làm tải lại ứng dụng: mở lại đúng cuộc đang nói.
+        const stored = readStored();
+        if (next?.canUse && stored.user === userKey && stored.open) {
+          setOpen(true);
+          if (stored.conversationId) {
+            api.conversation(stored.conversationId).then(
+              (data) => {
+                if (cancelled) return;
+                setConversationId(stored.conversationId);
+                setMessages(data?.messages ?? []);
+              },
+              () => undefined,
+            );
+          }
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [api, userKey]);
+
+  useEffect(() => {
+    if (status?.canUse) writeStored({ user: userKey, open, conversationId });
+  }, [status, userKey, open, conversationId]);
+
+  useEffect(() => {
+    if (!open || !status?.canUse) return undefined;
+    let cancelled = false;
+    inputRef.current?.focus();
+    api.briefing().then(
+      (data) => {
+        if (cancelled || !data?.briefing) return;
+        setBriefing(data.briefing);
+        if (!data.briefing.readAt) {
+          api.readBriefing().catch(() => undefined);
+          setStatus((current) => (current ? { ...current, briefingUnread: false } : current));
+        }
+      },
+      () => undefined,
+    );
+    const onKey = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [api, open, status?.canUse]);
+
+  useEffect(() => {
+    const node = listRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [messages, busy]);
+
+  const patchCard = useCallback((cardId, patch) => {
+    setMessages((current) => current.map((message) => ({ ...message, cards: (message.cards ?? []).map((card) => (card.id === cardId ? { ...card, ...patch } : card)) })));
+  }, []);
+
+  const send = async (raw) => {
+    const question = String(raw ?? input).trim();
+    if (!question || busy) return;
+    setInput("");
+    setBusy(true);
+    setMessages((current) => [...current, { id: `local-${Date.now()}`, role: "user", text: question }]);
+    try {
+      const data = await api.chat({ conversationId: conversationId || undefined, message: question, context: describePage(window.location.search) });
+      setConversationId(data.conversationId);
+      setMessages((current) => [...current, data.message]);
+    } catch (error) {
+      setMessages((current) => [...current, { id: `error-${Date.now()}`, role: "assistant", text: error?.message || "Trợ lý chưa trả lời được. Thử lại sau ít phút.", error: true }]);
+    } finally {
+      setBusy(false);
+      inputRef.current?.focus();
+    }
+  };
+
+  const rate = async (message, helpful) => {
+    setMessages((current) => current.map((item) => (item.id === message.id ? { ...item, helpful } : item)));
+    api.feedback(message.id, helpful).catch(() => undefined);
+    if (!helpful) inputRef.current?.focus();
+  };
+
+  const reviewLearning = async (card, nextStatus) => {
+    try {
+      await api.reviewLearning(card.id, { status: nextStatus });
+      patchCard(card.id, { status: nextStatus });
+    } catch (error) {
+      patchCard(card.id, { status: card.status, error: error?.message });
+    }
+  };
+
+  const decideAction = async (card, confirm) => {
+    patchCard(card.id, { status: "working" });
+    try {
+      const data = confirm ? await api.confirmAction(card.id) : await api.cancelAction(card.id);
+      patchCard(card.id, { status: data.status });
+    } catch (error) {
+      patchCard(card.id, { status: "failed", error: error?.message });
+    }
+  };
+
+  const makeBriefing = async () => {
+    setBriefingBusy(true);
+    try {
+      const data = await api.refreshBriefing();
+      setBriefing(data?.briefing ?? null);
+      api.readBriefing().catch(() => undefined);
+    } catch (error) {
+      setBriefing({ content: error?.message || "Chưa tạo được bản tin.", failed: true });
+    } finally {
+      setBriefingBusy(false);
+    }
+  };
+
+  const startNew = () => {
+    setMessages([]);
+    setConversationId("");
+    inputRef.current?.focus();
+  };
+
+  if (!status?.canUse) return null;
+  const page = describePage(typeof window === "undefined" ? "" : window.location.search);
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={status.briefingUnread ? "Trợ lý AI, có bản tin sáng chưa đọc" : "Trợ lý AI"}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className={`relative inline-flex h-9 items-center gap-1.5 rounded-full border border-ds-border-strong px-2.5 text-sm text-ds-text-secondary transition-colors duration-150 hover:bg-ds-surface-muted ${FOCUS}`}
+      >
+        <Sparkles size={16} aria-hidden="true" />
+        <span className="hidden lg:inline">Trợ lý</span>
+        {status.briefingUnread ? <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-ds-brand-gold" aria-hidden="true" /> : null}
+      </button>
+      {open
+        ? createPortal(
+            <section
+              role="dialog"
+              aria-label="Trợ lý KPI"
+              className="fixed inset-0 z-50 grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-ds-surface-card text-ds-text-primary shadow-ds-strong sm:inset-auto sm:bottom-4 sm:right-4 sm:h-[min(40rem,calc(100vh-5.5rem))] sm:w-[26rem] sm:rounded-xl sm:border sm:border-ds-border-strong"
+            >
+              <header className="flex items-center gap-2 border-b border-ds-border-subtle px-3 py-2">
+                <Sparkles size={16} aria-hidden="true" className="text-ds-accent" />
+                <h2 className="text-sm font-semibold">Trợ lý KPI</h2>
+                <span className="flex-1" />
+                <button type="button" className={SMALL_BUTTON} onClick={startNew}><Plus size={14} aria-hidden="true" />Cuộc mới</button>
+                <button type="button" className={`${SMALL_BUTTON} px-2`} aria-label="Đóng trợ lý" onClick={() => setOpen(false)}><X size={16} aria-hidden="true" /></button>
+              </header>
+              <p className="truncate border-b border-ds-border-subtle bg-ds-surface-muted px-3 py-1.5 text-xs text-ds-text-muted">{`Đang xem: ${page.page}`}</p>
+
+              <div ref={listRef} className="grid content-start gap-3 overflow-y-auto overscroll-contain px-3 py-3 text-[13.5px] leading-relaxed" aria-live="polite">
+                {!status.configured ? (
+                  <div className="grid gap-1.5 rounded-lg border border-ds-warning bg-ds-warning-soft px-3 py-2 text-[13px]">
+                    <p>Trợ lý chưa có kết nối AI nên chưa trả lời được.</p>
+                    {status.canManage ? <a className={LINK} href="/?tab=admin&view=assistant">Mở cài đặt trợ lý</a> : <p className="text-ds-text-secondary">Nhờ quản trị viên thêm kết nối trong Quản trị → Trợ lý AI.</p>}
+                  </div>
+                ) : null}
+
+                {briefing ? (
+                  <div className="grid gap-1.5 rounded-lg border border-ds-border-subtle bg-ds-surface-base px-3 py-2 text-ds-text-secondary">
+                    <RichText text={briefing.content} />
+                    {!briefing.failed ? (
+                      <button type="button" className={`${LINK} justify-self-start`} disabled={briefingBusy} onClick={makeBriefing}>{briefingBusy ? "Đang tạo lại…" : "Tạo lại bản tin"}</button>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {messages.length === 0 ? (
+                  <div className="grid gap-2">
+                    <p className="text-ds-text-secondary">Hỏi em về số liệu KPI, tờ khai, doanh nghiệp, hoặc nhờ em chuẩn bị một việc.</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {SUGGESTIONS.map((item) => (
+                        <button key={item} type="button" disabled={busy || !status.configured} className={`${SMALL_BUTTON} rounded-full`} onClick={() => send(item)}>{item}</button>
+                      ))}
+                      {!briefing && status.configured ? (
+                        <button type="button" disabled={briefingBusy} className={`${SMALL_BUTTON} rounded-full`} onClick={makeBriefing}>{briefingBusy ? "Đang tạo bản tin…" : "Tạo bản tin hôm nay"}</button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+
+                {messages.map((message) =>
+                  message.role === "user" ? (
+                    <p key={message.id} className="max-w-[88%] justify-self-end whitespace-pre-line rounded-2xl rounded-br-sm bg-ds-accent px-3 py-1.5 text-ds-on-accent">{message.text}</p>
+                  ) : (
+                    <div key={message.id} className="grid max-w-[94%] gap-2 justify-self-start">
+                      {(message.steps ?? []).length ? (
+                        <ul className="grid gap-0.5 text-xs text-ds-text-muted">
+                          {message.steps.map((step, index) => (
+                            <li key={index} className="flex items-start gap-1.5"><Check size={12} aria-hidden="true" className="mt-0.5 shrink-0 text-ds-success-text" />{step.label}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      <div className={`grid gap-1.5 ${message.error ? "text-ds-destructive-text" : "text-ds-text-secondary"}`}><RichText text={message.text} /></div>
+                      {(message.cards ?? []).map((card) =>
+                        card.type === "action"
+                          ? <ActionCard key={card.id} card={card} onDecide={decideAction} />
+                          : <LearningCard key={card.id} card={card} canManage={status.canManage} onReview={reviewLearning} />,
+                      )}
+                      {!message.error && !String(message.id).startsWith("local-") ? (
+                        <div className="flex items-center gap-3 text-xs text-ds-text-muted">
+                          {message.helpful === true ? <span>Đã ghi nhận: hữu ích</span> : message.helpful === false ? <span>Đã ghi nhận. Cho em biết chỗ chưa đúng nhé.</span> : (
+                            <>
+                              <button type="button" className={LINK} onClick={() => rate(message, true)}>Hữu ích</button>
+                              <button type="button" className={LINK} onClick={() => rate(message, false)}>Chưa đúng</button>
+                            </>
+                          )}
+                          {message.connectionName ? <span className="ml-auto">{`qua ${message.connectionName}`}</span> : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  ),
+                )}
+                {busy ? <p className="text-xs text-ds-text-muted">Đang đọc số liệu…</p> : null}
+              </div>
+
+              <form
+                className="flex items-end gap-2 border-t border-ds-border-subtle px-3 py-2.5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  send();
+                }}
+              >
+                <textarea
+                  ref={inputRef}
+                  rows={2}
+                  value={input}
+                  maxLength={2000}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      send();
+                    }
+                  }}
+                  placeholder="Hỏi về số liệu, hoặc nhờ làm một việc…"
+                  aria-label="Câu hỏi cho trợ lý"
+                  className={`min-h-11 flex-1 resize-none rounded-md border border-ds-border-strong bg-ds-surface-card px-2.5 py-1.5 text-sm text-ds-text-primary placeholder:text-ds-text-muted ${FOCUS}`}
+                />
+                <button type="submit" disabled={busy || !input.trim() || !status.configured} aria-label="Gửi câu hỏi" className={`${PRIMARY_BUTTON} h-11 px-3`}>
+                  <Send size={16} aria-hidden="true" />
+                </button>
+              </form>
+            </section>,
+            document.body,
+          )
+        : null}
+    </>
+  );
+}
+
+export default AssistantWidget;

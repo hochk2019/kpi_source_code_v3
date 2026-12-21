@@ -60,6 +60,15 @@ import {
 } from '../modules/declarations/ecusAutoSyncService.js';
 import { createDefaultCoDiscrepancyRunner, type CoDiscrepancyRunner } from '../modules/declarations/ecusCoDiscrepancyRunner.js';
 import type { DeclarationsImportJobStore } from '../modules/declarations/declarationsImportJobStore.js';
+import { buildAiRouter, startAiBriefingTicker } from '../modules/ai-assistant/aiRoutes.js';
+import { AiService, type AiServiceDeps } from '../modules/ai-assistant/aiService.js';
+import { createMemoryAiStore } from '../modules/ai-assistant/aiStore.js';
+import { createPostgresAiStore } from '../modules/ai-assistant/postgresAiStore.js';
+import type { ReportView } from '../modules/ai-assistant/aiTools.js';
+import { MstAssignmentsRepository } from '../modules/mst-assignments/MstAssignmentsRepository.js';
+import { MstAssignmentsService } from '../modules/mst-assignments/mstAssignmentsService.js';
+import { createUnsupportedMstAssignmentsStore } from '../modules/mst-assignments/mstAssignmentsStore.js';
+import type { ReportingService } from '../modules/reporting/reportingService.js';
 import { buildEcusOperatorsRouter } from '../modules/ecus-operators/ecusOperatorsRoutes.js';
 import { buildHqAgenciesRouter } from '../modules/hq-agencies/hqAgenciesRoutes.js';
 import { buildKpiAdjustmentsRouter } from '../modules/kpi-adjustments/kpiAdjustmentsRoutes.js';
@@ -94,6 +103,8 @@ import { runtimeModuleRouteCoverage } from './runtimeRouteCoverage.js';
 import { buildV4RolloutStatus } from './v4-rollout-status.js';
 
 export type BuildV4AppOptions = ServerV4ConfigInput & {
+  // Trợ lý AI: test tiêm kho, fetch giả và đồng hồ (spec ai-assistant T7).
+  ai?: Partial<AiServiceDeps>;
   modules?: readonly DomainModule[];
   persistence?: RuntimePersistence;
   declarations?: {
@@ -337,8 +348,12 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   // ticker khoi dong sau vong lap module, dung lai khi dispose.
   const ecusAutoSyncServiceOut: { current: EcusAutoSyncService | undefined } = { current: undefined };
   let autoSyncTicker: { stop: () => void } | undefined;
+  // Trợ lý AI (spec ai-assistant): dịch vụ báo cáo gắn vào ref này lúc build router reporting.
+  const reportingServiceOut: { current?: ReportingService } = {};
+  let aiBriefingTicker: { stop: () => void } | undefined;
   app.locals.runtimePersistenceDispose = async () => {
     autoSyncTicker?.stop();
+    aiBriefingTicker?.stop();
     nightlyDataCheck?.stop();
     backupSchedule?.stop();
     await accessTracker?.dispose();
@@ -521,7 +536,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           // perf-read-speedup D: chi bat cache o che do PostgreSQL — o SQLite cac lan ghi
           // khong di qua pg nen bo dem phien ban khong tang, bat o do se tra so lieu cu.
           readModelCache: config.persistenceMode === 'postgres' && Boolean(config.postgresUrl),
-        }),
+        }, reportingServiceOut),
       );
       continue;
     }
@@ -624,6 +639,41 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   // (test va script nghiem thu). Ticker tu no vo hai khi cau hinh dong bo dang tat (mac dinh).
   if (ecusAutoSyncServiceOut.current && shouldStartAutoSyncTicker(process.env)) {
     autoSyncTicker = startAutoSyncTicker(ecusAutoSyncServiceOut.current);
+  }
+
+  // Trợ lý AI (spec ai-assistant): /api/v4/ai. Kho PostgreSQL khi có pool, không thì kho trong bộ nhớ.
+  // Số liệu đọc qua dịch vụ báo cáo dùng chung; gán MST đi qua dịch vụ gán MST sẵn có (kiểm quyền ở đó).
+  {
+    const mstService = new MstAssignmentsService(
+      new MstAssignmentsRepository(persistence.mstAssignmentsReader),
+      persistence.mstAssignmentsStore ?? createUnsupportedMstAssignmentsStore(),
+      persistence.mstAssignmentsReader,
+      { periodsReader: persistence.mstPeriodsReader, teamsReader: persistence.teamsReader, reapplyStore: persistence.mstReapplyStore },
+    );
+    const aiDeps: AiServiceDeps = {
+      store: declarationsPagePool ? createPostgresAiStore(declarationsPagePool) : createMemoryAiStore(),
+      readReport: async (from, to) => {
+        const service = reportingServiceOut.current;
+        if (!service) throw new Error('Dịch vụ báo cáo chưa sẵn sàng.');
+        return (await service.getView({ from, to, rows: false })) as unknown as ReportView;
+      },
+      assignMst: (actor, body) => mstService.applyChanges({ username: actor.username, permissions: actor.permissions as never }, body),
+      readAssignedTaxCodes: async () =>
+        (await persistence.mstAssignmentsReader.readMstAssignmentRows())
+          .map((row) => String((row as { mst?: unknown })?.mst ?? '').replace(/\D/g, ''))
+          .filter(Boolean),
+      listAccounts: async () =>
+        (await persistence.authStore.listAccounts())
+          .filter((account) => (account as { disabled?: boolean }).disabled !== true)
+          .map((account) => ({ username: account.username, role: account.role, name: account.name ?? account.username, permissions: account.permissions ?? {}, memberName: account.memberName ?? null })),
+      events: systemEvents,
+      ...options.ai,
+    };
+    const aiService = new AiService(aiDeps);
+    app.use('/api/v4/ai', buildAiRouter({ service: aiService, authStore: persistence.authStore }));
+    if (declarationsPagePool && process.env.KPI_AI_BRIEFING !== 'off') {
+      aiBriefingTicker = startAiBriefingTicker(aiService);
+    }
   }
 
   // --- API Contract: 404 catch-all and error formatter (must be last) ---

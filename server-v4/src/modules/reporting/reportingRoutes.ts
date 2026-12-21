@@ -23,10 +23,13 @@ export function buildReportingRouter(
   runtime?: ReportingRuntime,
   authStore?: AuthStore,
   serviceOptions: ReportingServiceOptions = {},
+  // Trợ lý AI (spec ai-assistant T3) đọc số qua CHÍNH dịch vụ này để dùng chung cache báo cáo.
+  serviceOut?: { current?: ReportingService },
 ): Router {
   const router = express.Router();
   const repository = new ReportingRepository(projections, readers);
   const service = new ReportingService(repository, serviceOptions);
+  if (serviceOut) serviceOut.current = service;
   const controller = new ReportingController(service, authStore);
 
   router.get('/__meta', (_req, res) => {

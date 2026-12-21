@@ -41,6 +41,7 @@ import useTooltipTitles from './hooks/useTooltipTitles.js';
 import ThemeToggle from './components/ThemeToggle';
 
 import NotificationCenter from './components/NotificationCenter';
+import { AssistantWidget } from '@/components/ai-assistant/AssistantWidget.jsx';
 import { canShowNotifications } from './lib/notificationAccess.js';
 
 import CommandCenter from './components/CommandCenter';
@@ -509,6 +510,7 @@ export default function App() {
             topBarEnd={(
               <>
                 {canShowNotifications(auth) ? <NotificationCenter /> : null}
+                <AssistantWidget userKey={auth?.username ?? ''} />
                 <ThemeToggle />
               </>
             )}
