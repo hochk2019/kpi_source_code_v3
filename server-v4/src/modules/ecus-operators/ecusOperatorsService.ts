@@ -11,7 +11,9 @@ import type {
   ReplaceMachineInput,
   SettleCandidateRow,
   SettlementChangeInput,
+  TriageSettings,
 } from './postgresEcusOperatorsStore.js';
+import { classifyMachine, planOwnerGap, type MachineEvidence, type MachineTriage, type OwnerGapFacts } from './machineTriage.js';
 import { classifySettlement, type SettleChoice, type SettlementPlan } from './settlePlan.js';
 import { classifySplit, type SplitPlan } from './splitPlan.js';
 
@@ -53,6 +55,8 @@ export type RecordRangeResult = {
   failed: string;
   /** Design 5.3 (T14): so to da tu chia theo nguoi truyen; chi co khi che do chia duoc noi. */
   split?: { changed: number };
+  /** Spec agency-machine-triage T4: số máy mới tự thành máy ngoài. */
+  autoExternal?: number;
 };
 
 type OperatorsStoreLike = {
@@ -153,6 +157,7 @@ async function walkRange(
   actor: string,
   nowIso: () => string,
   result: RecordRangeResult,
+  addedNames: string[] = [],
 ): Promise<void> {
   for (const step of splitRangeSteps(range?.from, range?.to)) {
     const rawRows = await runner.fetchOperators({ from: step.from, to: step.to });
@@ -172,6 +177,7 @@ async function walkRange(
     if (machineNames.size) {
       const added = await store.ensureMachines(Array.from(machineNames), actor, nowIso());
       result.machinesAdded += added.length;
+      addedNames.push(...added);
     }
   }
 }
@@ -197,11 +203,21 @@ export function createEcusOperatorsService({
   return {
     async recordRange(range: { from: string; to: string }, actor: string): Promise<RecordRangeResult> {
       const result: RecordRangeResult = { fetched: 0, stored: 0, machinesAdded: 0, failed: '' };
+      const addedNames: string[] = [];
       try {
-        await walkRange(store, runner, range, actor, nowIso, result);
+        await walkRange(store, runner, range, actor, nowIso, result, addedNames);
       } catch (err) {
         result.failed = `Chưa lấy được thông tin máy từ ECUS: ${errorReason(err)}`;
         return result;
+      }
+      if (split && addedNames.length && isTriageStore(store) && isSplitStore(store)) {
+        // Spec agency-machine-triage T4: máy mới mà bằng chứng là máy đại lý/doanh nghiệp tự thành máy ngoài.
+        try {
+          const day = nowIso().slice(0, 10);
+          result.autoExternal = await autoClassifyNewMachines(store, await split.readRoster(), addedNames, actor, addDays(day, -TRIAGE_DAYS));
+        } catch (err) {
+          result.failed = 'Chưa tự phân loại được máy mới: ' + errorReason(err);
+        }
       }
       if (split && isSplitStore(store)) {
         // Design 5.3: chia tu dong cho to cua MST chia trong khoang vua dong bo; loi chi ghi vao failed.
@@ -295,7 +311,62 @@ export type MachinesStoreLike = OperatorsStoreLike & {
   putMstMode(taxCode: string, actor: string, now: string): Promise<void>;
   deleteMstMode(taxCode: string): Promise<void>;
   readMstByStaff(mst: string, sinceIsoDate: string): Promise<Array<{ staffName: string; declarations: number }>>;
+} & Partial<TriageStoreLike>;
+
+/** Phân loại máy (spec agency-machine-triage L2–L4); chỉ kho PostgreSQL có. */
+export type TriageStoreLike = {
+  readMachineEvidence(sinceIsoDate: string): Promise<MachineEvidence[]>;
+  readOwnerGaps(): Promise<OwnerGapFacts[]>;
+  markExternalItems(items: Array<{ pcName: string; note: string }>, actor: string): Promise<number>;
+  readTriageSettings(): Promise<TriageSettings>;
+  writeTriageSettings(settings: TriageSettings): Promise<TriageSettings>;
 };
+
+const TRIAGE_DAYS = 400;
+
+export type MachineTriageView = MachineEvidence & MachineTriage;
+
+/** Bằng chứng + phân nhóm cho mọi máy chờ quy đổi (máy chưa có tờ khai nào cũng có, bucket 'empty'). */
+export async function buildMachineTriage(
+  store: TriageStoreLike & { readMachines(): Promise<{ machines: MachineRow[] }> },
+  roster: MachinesRoster,
+  sinceIsoDate: string,
+): Promise<MachineTriageView[]> {
+  const [{ machines }, evidence] = await Promise.all([store.readMachines(), store.readMachineEvidence(sinceIsoDate)]);
+  const byPc = new Map(evidence.map((entry) => [entry.pc, entry]));
+  return machines
+    .filter((machine) => machine.kind === 'pending')
+    .map((machine) => {
+      const ev = byPc.get(machine.pcName) ?? {
+        pc: machine.pcName, declarations: 0, taxCodes: 0, xmlPct: 0, localPct: 0, lastDate: '', companies: [], staff: [], agencies: [],
+      };
+      return { ...ev, ...classifyMachine(ev, suggestOwner(machine.pcName, roster.members)) };
+    })
+    .sort((a, b) => b.declarations - a.declarations || a.pc.localeCompare(b.pc));
+}
+
+/** Quy tắc tự phân loại (T4): máy mới vừa ghi nhận mà bằng chứng là máy đại lý/doanh nghiệp → máy ngoài. */
+async function autoClassifyNewMachines(
+  store: TriageStoreLike & { readMachines(): Promise<{ machines: MachineRow[] }> },
+  roster: MachinesRoster,
+  names: string[],
+  actor: string,
+  sinceIsoDate: string,
+): Promise<number> {
+  if (!names.length || !(await store.readTriageSettings()).autoExternal) return 0;
+  const wanted = new Set(names);
+  const items = (await buildMachineTriage(store, roster, sinceIsoDate))
+    .filter((machine) => wanted.has(machine.pc) && machine.autoExternal)
+    .map((machine) => ({ pcName: machine.pc, note: machine.proposal.note }));
+  return items.length ? store.markExternalItems(items, actor) : 0;
+}
+
+function isTriageStore(store: object): store is TriageStoreLike {
+  const candidate = store as Partial<TriageStoreLike>;
+  return typeof candidate.readMachineEvidence === 'function' && typeof candidate.readOwnerGaps === 'function'
+    && typeof candidate.markExternalItems === 'function' && typeof candidate.readTriageSettings === 'function'
+    && typeof candidate.writeTriageSettings === 'function';
+}
 
 /** members: Tổ đội hien tai kem ten goi khac (goi y chu may, T17); names: moi ten hop le de gan. */
 export type MachinesRoster = {
@@ -358,12 +429,14 @@ function suggestionFor(machine: MachineRow, stat: MachineStat | undefined, roste
   if (machine.kind !== 'pending') {
     return { kind: '', staffName: '' };
   }
+  // Spec agency-machine-triage F6: máy chỉ truyền file XML của 1–2 doanh nghiệp là máy ngoài dù tên giống nhân viên
+  // (máy nhân viên 0–19% file XML; GCCK-HUONGNT từng bị gợi ý nhầm là máy của Ngô Thúy Hương).
+  if (stat?.xmlOnly && stat.distinctTaxCodes >= 1 && stat.distinctTaxCodes <= 2) {
+    return { kind: 'external', staffName: '' };
+  }
   const staffName = suggestOwner(machine.pcName, roster.members);
   if (staffName) {
     return { kind: 'staff', staffName };
-  }
-  if (stat?.xmlOnly && stat.distinctTaxCodes === 1) {
-    return { kind: 'external', staffName: '' };
   }
   return { kind: '', staffName: '' };
 }
@@ -494,7 +567,48 @@ export function createEcusMachinesService({
       return (await listMachines()).find((machine) => machine.pcName === plan.pcName) ?? null;
     },
 
+    /** Phân loại máy chờ quy đổi + máy nhân viên thiếu giai đoạn đầu + cấu hình tự phân loại (L2–L4). */
+    async triage() {
+      if (!isTriageStore(store)) {
+        throw new EcusOperatorsHttpError(501, 'not_supported', 'Phân loại máy chỉ dùng được khi máy chủ chạy PostgreSQL.');
+      }
+      const [machines, gaps, settings] = await Promise.all([
+        readRoster().then((roster) => buildMachineTriage(store, roster, addDays(today(), -TRIAGE_DAYS))),
+        store.readOwnerGaps(),
+        store.readTriageSettings(),
+      ]);
+      return { machines, gaps: gaps.map(planOwnerGap), settings };
+    },
+
+    async writeTriageSettings(body: Record<string, unknown>, actor: string) {
+      if (!isTriageStore(store)) {
+        throw new EcusOperatorsHttpError(501, 'not_supported', 'Phân loại máy chỉ dùng được khi máy chủ chạy PostgreSQL.');
+      }
+      if (typeof body?.autoExternal !== 'boolean') {
+        throw new EcusOperatorsHttpError(400, 'invalid_request', 'Thiếu trạng thái bật/tắt tự phân loại.');
+      }
+      return store.writeTriageSettings({ autoExternal: body.autoExternal, updatedAt: currentDate().toISOString(), updatedBy: actor });
+    },
+
     async markExternal(body: Record<string, unknown>, actor: string): Promise<number> {
+      if (Array.isArray(body?.items)) {
+        // Kèm ghi chú từng máy (vd "Máy của đại lý JNB") — xác nhận cả nhóm ở tab Máy tính.
+        if (!isTriageStore(store)) {
+          throw new EcusOperatorsHttpError(501, 'not_supported', 'Ghi chú máy ngoài chỉ dùng được khi máy chủ chạy PostgreSQL.');
+        }
+        const seen = new Set<string>();
+        const items: Array<{ pcName: string; note: string }> = [];
+        for (const entry of body.items as Array<Record<string, unknown>>) {
+          const pcName = normalizePcName(entry?.pcName);
+          if (!pcName || seen.has(pcName)) continue;
+          seen.add(pcName);
+          items.push({ pcName, note: typeof entry?.note === 'string' ? entry.note.trim().slice(0, 200) : '' });
+        }
+        if (!items.length || items.length > MAX_MARK_EXTERNAL) {
+          throw new EcusOperatorsHttpError(400, 'invalid_request', 'Danh sách máy cần có từ 1 đến 500 máy.');
+        }
+        return store.markExternalItems(items, actor);
+      }
       const raw = body?.pcNames;
       const names = Array.isArray(raw)
         ? Array.from(new Set(raw.map((name) => normalizePcName(name)).filter(Boolean)))

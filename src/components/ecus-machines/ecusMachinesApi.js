@@ -5,6 +5,8 @@ import { requestV4Json } from "@/lib/v4WriteRequest.js";
 export const ECUS_OPERATORS_ROUTES = Object.freeze({
   machines: "/api/v4/ecus-operators/machines",
   markExternal: "/api/v4/ecus-operators/machines/mark-external",
+  triage: "/api/v4/ecus-operators/machines/triage",
+  triageSettings: "/api/v4/ecus-operators/machines/triage-settings",
   mstSummary: "/api/v4/ecus-operators/mst-summary",
   mstMode: "/api/v4/ecus-operators/mst-mode",
   mstModes: "/api/v4/ecus-operators/mst-modes",
@@ -33,6 +35,25 @@ export function createEcusMachinesApi({ request = requestV4Json } = {}) {
     async markExternal(pcNames) {
       const body = await request("POST", ECUS_OPERATORS_ROUTES.markExternal, { pcNames });
       return Number(body?.updated) || 0;
+    },
+    /** Đánh dấu máy ngoài kèm ghi chú từng máy (vd "Máy của đại lý JNB"); trả số máy đã đổi. */
+    async markExternalItems(items) {
+      const body = await request("POST", ECUS_OPERATORS_ROUTES.markExternal, { items });
+      return Number(body?.updated) || 0;
+    },
+    /** Phân loại máy chờ: { machines, gaps, settings } (spec agency-machine-triage L2–L4). */
+    async triage() {
+      const body = await request("GET", ECUS_OPERATORS_ROUTES.triage);
+      return {
+        machines: Array.isArray(body?.machines) ? body.machines : [],
+        gaps: Array.isArray(body?.gaps) ? body.gaps : [],
+        settings: body?.settings ?? { autoExternal: true },
+      };
+    },
+    /** Bật/tắt tự đánh dấu máy ngoài cho máy mới có bằng chứng rõ. */
+    async saveTriageSettings(autoExternal) {
+      const body = await request("PUT", ECUS_OPERATORS_ROUTES.triageSettings, { autoExternal });
+      return body?.settings ?? { autoExternal };
     },
     /** Tóm tắt 90 ngày của một MST theo máy truyền và theo người (design 5.3). */
     mstSummary(mst) {

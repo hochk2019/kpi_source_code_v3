@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   listMachines: vi.fn(),
   updateMachine: vi.fn(),
   markExternal: vi.fn(),
+  markExternalItems: vi.fn(),
+  triage: vi.fn(),
+  saveTriageSettings: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
@@ -24,6 +27,9 @@ vi.mock("@/components/ecus-machines/ecusMachinesApi.js", () => ({
     listMachines: mocks.listMachines,
     updateMachine: mocks.updateMachine,
     markExternal: mocks.markExternal,
+    markExternalItems: mocks.markExternalItems,
+    triage: mocks.triage,
+    saveTriageSettings: mocks.saveTriageSettings,
   }),
 }));
 vi.mock("@/components/mst-periods/MstPeriodsTab.jsx", () => ({ default: () => <div data-testid="mst-tab-stub" /> }));
@@ -87,8 +93,30 @@ const MACHINES = [
   },
 ];
 
+// Phân loại máy (spec agency-machine-triage L2–L4).
+const evidence = (pc, over = {}) => ({
+  pc, declarations: 4, taxCodes: 1, xmlPct: 100, localPct: 0, lastDate: "2026-11-27",
+  companies: [{ mst: "0100000001", company: "Công ty Kimsen", personImport: "", declarations: 4 }],
+  staff: [{ name: "Lê Thị Thanh", declarations: 4 }], agencies: [], nameMatch: "", agency: "", agencyPct: 0, ...over,
+});
+const TRIAGE = {
+  machines: [
+    evidence("ZQ7-KHACH", { bucket: "agency", agency: "JNB", agencyPct: 100, autoExternal: true, proposal: { kind: "external", staffName: "", note: "Máy của đại lý JNB" } }),
+    evidence("NEWPC", { bucket: "review", xmlPct: 0, localPct: 100, autoExternal: false, proposal: { kind: "staff", staffName: "Lê Thị Thanh", note: "" } }),
+  ],
+  gaps: [{ pc: "MRHOC", owner: "Nguyễn Văn Học", ownerFrom: "2026-01-01", declarations: 393, firstDate: "2025-11-01", lastDate: "2025-12-31", topName: "Nguyễn Văn Học", topPct: 99, fix: "extend", previousTo: "" }],
+  settings: { autoExternal: true, updatedAt: "", updatedBy: "" },
+};
+
 function renderTab({ canEdit = true } = {}) {
-  const api = { listMachines: mocks.listMachines, updateMachine: mocks.updateMachine, markExternal: mocks.markExternal };
+  const api = {
+    listMachines: mocks.listMachines,
+    updateMachine: mocks.updateMachine,
+    markExternal: mocks.markExternal,
+    markExternalItems: mocks.markExternalItems,
+    triage: mocks.triage,
+    saveTriageSettings: mocks.saveTriageSettings,
+  };
   return render(
     <AppDialogProvider>
       <MachinesTab canEdit={canEdit} api={api} />
@@ -100,6 +128,7 @@ const rowNames = () => screen.getAllByTestId(/^machine-row-/).map((row) => row.g
 
 beforeEach(() => {
   mocks.listMachines.mockResolvedValue(structuredClone(MACHINES));
+  mocks.triage.mockResolvedValue(structuredClone(TRIAGE));
   window.history.replaceState(null, "", "/");
 });
 
@@ -167,14 +196,49 @@ describe("MachinesTab (design 6.1)", () => {
     expect(mocks.toast.success).not.toHaveBeenCalled();
   });
 
-  it("Đánh dấu N máy gợi ý là máy ngoài: một POST với đúng các tên", async () => {
+  it("Phân loại máy: xác nhận cả nhóm máy đại lý gửi kèm ghi chú, rồi tải lại phân loại và bảng", async () => {
     const user = userEvent.setup();
-    mocks.markExternal.mockResolvedValue(1);
+    mocks.markExternalItems.mockResolvedValue(1);
     renderTab();
-    await user.click(await screen.findByRole("button", { name: "Đánh dấu 1 máy gợi ý là máy ngoài" }));
-    expect(mocks.markExternal).toHaveBeenCalledTimes(1);
-    expect(mocks.markExternal).toHaveBeenCalledWith(["ZQ7-KHACH"]);
+    await user.click(await screen.findByRole("button", { name: "Đánh dấu 1 máy là máy ngoài" }));
+    expect(mocks.markExternalItems).toHaveBeenCalledWith([{ pcName: "ZQ7-KHACH", note: "Máy của đại lý JNB" }]);
     await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith("Đã đánh dấu 1 máy là máy ngoài.", { prefix: false }));
+    await waitFor(() => expect(mocks.triage).toHaveBeenCalledTimes(2));
+    expect(mocks.listMachines.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("Phân loại máy: Nối người phụ trách mở giai đoạn sớm nhất về từ đầu", async () => {
+    const user = userEvent.setup();
+    const list = structuredClone(MACHINES);
+    list[0].owners = [{ id: "1", staffName: "Nguyễn Văn Học", effectiveFrom: "2026-01-01", effectiveTo: "" }];
+    mocks.listMachines.mockResolvedValue(list);
+    mocks.updateMachine.mockResolvedValue({ ...list[0] });
+    renderTab();
+    await screen.findByTestId("machine-row-MRHOC");
+    await user.click(await screen.findByRole("button", { name: "Nối người phụ trách cho máy MRHOC" }));
+    expect(mocks.updateMachine).toHaveBeenCalledWith("MRHOC", {
+      kind: "staff",
+      note: "",
+      owners: [{ staffName: "Nguyễn Văn Học", effectiveFrom: "", effectiveTo: "" }],
+    });
+    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith("Đã nối người phụ trách cho 1 máy.", { prefix: false }));
+  });
+
+  it("Phân loại máy: máy cần xem có nút gán đúng người đề xuất (mở hộp thoại) và nút máy ngoài từng máy", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await screen.findByTestId("machine-row-NEWPC");
+    await user.click(await screen.findByRole("button", { name: "Gán Lê Thị Thanh" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("Phân loại máy: tắt tự phân loại máy mới lưu cài đặt", async () => {
+    const user = userEvent.setup();
+    mocks.saveTriageSettings.mockResolvedValue({ autoExternal: false });
+    renderTab();
+    await user.click(await screen.findByRole("switch", { name: "Tự phân loại máy mới" }));
+    expect(mocks.saveTriageSettings).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith("Đã tắt tự phân loại máy mới.", { prefix: false }));
   });
 
   it("khách / không có quyền: thấy bảng, không có nút Gán, menu hay đánh dấu", async () => {
@@ -183,7 +247,10 @@ describe("MachinesTab (design 6.1)", () => {
     expect(screen.getByText("Gợi ý: Lê Thị Thanh")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Gán máy/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Thao tác với máy/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /máy gợi ý là máy ngoài/ })).toBeNull();
+    expect(await screen.findByText("Máy của đại lý")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /là máy ngoài/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Nối/ })).toBeNull();
+    expect(screen.getByRole("switch", { name: "Tự phân loại máy mới" }).disabled).toBe(true);
   });
 
   it("lọc Chờ quy đổi ghi vào URL và giữ sau khi mở lại", async () => {

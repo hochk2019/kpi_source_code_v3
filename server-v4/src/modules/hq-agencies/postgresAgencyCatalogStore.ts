@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 
 import type { AgencyCatalogWriteValues } from './agencyCatalog.js';
 import type { AgencyCatalogItem, AgencyCatalogLabelMatch, AgencyCatalogStore } from './agencyCatalogStore.js';
+import type { AgencyOverviewFacts } from './agencyOverview.js';
 import { normalizeAgentName } from './postgresHqAgenciesStore.js';
 
 type PoolLike = Pick<Pool, 'query'>;
@@ -51,6 +52,42 @@ const FIND_LABELS_SQL =
   'SELECT id::text AS id, label, label_normalized ' +
   'FROM customs_agencies ' +
   'WHERE label_normalized = ANY($1::text[])';
+
+// Tổng quan Đại lý HQ (spec agency-machine-triage L1). $1 = hôm nay (yyyy-mm-dd), số tờ khai xét 400 ngày gần nhất.
+const OVERVIEW_BINDINGS_SQL =
+  'SELECT b.tax_code, b.company_name, array_agg(a.agent_name ORDER BY a.agent_order, a.id) AS agents ' +
+  'FROM tax_code_agency_bindings b JOIN tax_code_agency_binding_agents a ON a.binding_id = b.id ' +
+  'GROUP BY b.id, b.tax_code, b.company_name';
+const OVERVIEW_STAFF_SQL =
+  'SELECT DISTINCT ON (tax_code) tax_code, person_import_name, person_export_name, company_name ' +
+  'FROM mst_assignments ' +
+  'WHERE (lower_inf(valid_during) OR lower(valid_during) <= $1::date) AND (upper_inf(valid_during) OR upper(valid_during) > $1::date) ' +
+  'ORDER BY tax_code, lower(valid_during) DESC NULLS LAST';
+const OVERVIEW_STATS_SQL =
+  "SELECT tax_code, COALESCE(MAX(company_name), '') AS company, " +
+  "COUNT(*) FILTER (WHERE declared_at >= date_trunc('month', $1::date))::int AS m0, " +
+  "COUNT(*) FILTER (WHERE declared_at >= date_trunc('month', $1::date) - interval '1 month' AND declared_at < date_trunc('month', $1::date))::int AS m1, " +
+  'COUNT(*) FILTER (WHERE declared_at >= $1::date - 90)::int AS d90, ' +
+  "COALESCE(MAX(declared_at)::text, '') AS last_date, " +
+  "COALESCE((array_agg(agency_text ORDER BY declared_at DESC) FILTER (WHERE agency_text <> '' AND declared_at >= $1::date - 90))[1], '') AS last_agency_text " +
+  'FROM declarations WHERE deleted_at IS NULL AND declared_at >= $1::date - 400 GROUP BY tax_code';
+const OVERVIEW_MACHINES_SQL =
+  'SELECT o.official_pc AS pc, m.kind, d.agency_text, COUNT(DISTINCT d.id)::int AS declarations ' +
+  'FROM declaration_operators o ' +
+  'JOIN declarations d ON d.declaration_no = o.declaration_no AND d.deleted_at IS NULL ' +
+  'JOIN ecus_machines m ON m.pc_name = o.official_pc ' +
+  "WHERE o.official_pc <> '' AND m.kind IN ('external', 'pending') AND d.declared_at >= $1::date - 400 " +
+  'GROUP BY 1, 2, 3';
+// Bổ sung nhanh (L4): tạo đại lý chỉ có tên viết tắt, chưa có tên đầy đủ và MST (nhãn "Cần bổ sung").
+const IN_USE_LABELS_SQL =
+  'SELECT MIN(agent_name) AS label FROM tax_code_agency_binding_agents ' +
+  "WHERE agent_name_normalized <> '' GROUP BY agent_name_normalized";
+const SEED_LABELS_SQL =
+  'INSERT INTO customs_agencies (short_name, label, label_normalized, updated_by) ' +
+  'SELECT u.label, u.label, u.label_normalized, $3 FROM unnest($1::text[], $2::text[]) AS u(label, label_normalized) ' +
+  'ON CONFLICT (label_normalized) DO NOTHING RETURNING id';
+
+const text = (value: unknown) => (value === null || value === undefined ? '' : `${value}`);
 
 export class PostgresAgencyCatalogStore implements AgencyCatalogStore {
   constructor(private readonly pool: PoolLike) {}
@@ -114,6 +151,56 @@ export class PostgresAgencyCatalogStore implements AgencyCatalogStore {
       label: `${row.label ?? ''}`,
       labelNormalized: `${row.label_normalized ?? ''}`,
     }));
+  }
+
+  async readOverviewFacts(today: string): Promise<Omit<AgencyOverviewFacts, 'catalog'>> {
+    const [bindings, staff, stats, machines] = await Promise.all([
+      this.pool.query(OVERVIEW_BINDINGS_SQL),
+      this.pool.query(OVERVIEW_STAFF_SQL, [today]),
+      this.pool.query(OVERVIEW_STATS_SQL, [today]),
+      this.pool.query(OVERVIEW_MACHINES_SQL, [today]),
+    ]);
+    return {
+      bindings: bindings.rows.map((row) => ({
+        taxCode: text(row.tax_code),
+        company: text(row.company_name),
+        agents: (Array.isArray(row.agents) ? row.agents : []).map(text).filter(Boolean),
+      })),
+      staff: staff.rows.map((row) => ({
+        taxCode: text(row.tax_code),
+        personImport: text(row.person_import_name),
+        personExport: text(row.person_export_name),
+        company: text(row.company_name),
+      })),
+      stats: stats.rows.map((row) => ({
+        taxCode: text(row.tax_code),
+        company: text(row.company),
+        m0: Number(row.m0) || 0,
+        m1: Number(row.m1) || 0,
+        d90: Number(row.d90) || 0,
+        lastDate: text(row.last_date),
+        lastAgencyText: text(row.last_agency_text),
+      })),
+      machines: machines.rows.map((row) => ({
+        pc: text(row.pc),
+        kind: text(row.kind),
+        agencyText: text(row.agency_text),
+        declarations: Number(row.declarations) || 0,
+      })),
+    };
+  }
+
+  async seedLabels(labels: readonly string[] | null, actorUsername: string): Promise<number> {
+    const source = labels ?? (await this.pool.query(IN_USE_LABELS_SQL)).rows.map((row) => text(row.label));
+    const unique = new Map<string, string>();
+    for (const label of source) {
+      const clean = label.trim();
+      const key = normalizeAgentName(clean);
+      if (key && !unique.has(key)) unique.set(key, clean);
+    }
+    if (unique.size === 0) return 0;
+    const result = await this.pool.query(SEED_LABELS_SQL, [[...unique.values()], [...unique.keys()], actorUsername]);
+    return result.rowCount ?? 0;
   }
 }
 

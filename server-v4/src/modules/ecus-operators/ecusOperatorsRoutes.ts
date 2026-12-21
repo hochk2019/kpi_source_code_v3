@@ -64,6 +64,22 @@ class EcusOperatorsController extends BaseController {
     });
   }
 
+  /** Spec agency-machine-triage L2–L4: máy chờ quy đổi theo nhóm bằng chứng, máy nhân viên thiếu giai đoạn đầu. */
+  async triage(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'read ecus machine triage', async () => {
+      await this.requireReader(req);
+      return { ok: true, ...(await this.requireService().triage()) };
+    });
+  }
+
+  async writeTriageSettings(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'write ecus machine triage settings', async () => {
+      const actor = await this.requireMstEditor(req);
+      const settings = await this.requireService().writeTriageSettings((req.body ?? {}) as Record<string, unknown>, actor);
+      return { ok: true, settings };
+    });
+  }
+
   async markExternal(req: Request, res: Response): Promise<void> {
     await this.run(res, 'mark ecus machines external', async () => {
       const actor = await this.requireMstEditor(req);
@@ -210,6 +226,8 @@ export function buildEcusOperatorsRouter(domainModule: DomainModule, deps: EcusO
     res.json({ ok: true, module: domainModule });
   });
   router.get('/machines', allowPublicViewer, (req, res) => void controller.listMachines(req, res));
+  router.get('/machines/triage', allowPublicViewer, (req, res) => void controller.triage(req, res));
+  router.put('/machines/triage-settings', (req, res) => void controller.writeTriageSettings(req, res));
   router.post('/machines/mark-external', (req, res) => void controller.markExternal(req, res));
   router.put('/machines/:pcName', (req, res) => void controller.updateMachine(req, res));
   router.get('/mst-summary', allowPublicViewer, (req, res) => void controller.mstSummary(req, res));

@@ -25,6 +25,7 @@ import {
 import { buildImportUpdateSummary, type ImportUpdateDetail } from './declarationsImportUpdates.js';
 import { resolveUnknownTypeCodesAfterCommit } from './importUnknownTypeCodes.js';
 import { normalizeCustomsChannel } from '../../../../packages/domain/src/customsChannel.js';
+import { fixMixedUpperCase } from '../../../../packages/domain/src/companyNameCase.js';
 import type { UnclassifiedTypeCode } from '../../../../packages/domain/src/unclassifiedTypeCodes.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import type { RecordRangeResult } from '../ecus-operators/ecusOperatorsService.js';
@@ -539,7 +540,7 @@ export function mapImportedDeclaration(
 
   const loaiHinh = normalizeStr(getField('loai_hinh'));
   const mst = normalizeMst(getField('mst'));
-  const company = normalizeStr(getField('cong_ty'));
+  const company = fixMixedUpperCase(normalizeStr(getField('cong_ty')));
   const agency = normalizeStr(getField('agency'));
   const nhanVien = normalizeStr(getField('nhan_vien'));
   const team = normalizeStr(getField('team'));

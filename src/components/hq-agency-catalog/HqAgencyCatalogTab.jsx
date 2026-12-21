@@ -10,7 +10,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
 import { SearchField } from "@/components/designSystem/shellPrimitives.tsx";
-import PageSizeControl from "@/components/mst-assignment/table/PageSizeControl.jsx";
 import { toast } from "@/shared/toast";
 import { createHqAgencyCatalogApi } from "@/lib/hqAgencyCatalogApi.js";
 import { loadXlsx } from "@/lib/loadXlsx.js";
@@ -18,7 +17,7 @@ import {
   readMstPeriodsUrlState,
   writeMstPeriodsUrlState,
 } from "@/components/mst-periods/model/urlState.js";
-import AgencyTable from "./AgencyTable.jsx";
+import AgencyOverviewPanel from "./AgencyOverviewPanel.jsx";
 import AgencyFormDialog from "./AgencyFormDialog.jsx";
 import DeleteAgencyDialog from "./DeleteAgencyDialog.jsx";
 import ImportAgenciesDialog from "./ImportAgenciesDialog.jsx";
@@ -27,7 +26,6 @@ import { filterAgencies, sortAgencies } from "./model/agencyCatalogModel.js";
 import { HQ_AGENCY_CATALOG_COPY, fillAgencyCopy } from "./hqAgencyCatalogCopy.js";
 
 const copy = HQ_AGENCY_CATALOG_COPY;
-const DEFAULT_PAGE_SIZE = 15;
 
 export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit = false, api: apiProp = null }) {
   const apiRef = useRef(null);
@@ -35,9 +33,7 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
   const api = apiRef.current;
   const { items, loading, error, reload } = useAgencyCatalog({ api });
   const [query, setQuery] = useState("");
-  const [needsReviewOnly, setNeedsReviewOnly] = useState(false);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [overviewVersion, setOverviewVersion] = useState(0);
   const [formState, setFormState] = useState(() => {
     const state = readMstPeriodsUrlState(window.location.search);
     return canEdit && state.agency === "new" ? { mode: "add", item: null } : null;
@@ -45,15 +41,7 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
   const [deleteItem, setDeleteItem] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
 
-  const filtered = useMemo(
-    () => sortAgencies(filterAgencies(items, { query, needsReviewOnly })),
-    [items, query, needsReviewOnly],
-  );
-  const reviewCount = useMemo(() => items.filter((item) => item.needsReview).length, [items]);
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, pageCount);
-  const pageRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
-  const emptyText = items.length === 0 ? copy.empty : copy.noMatch;
+  const filtered = useMemo(() => sortAgencies(filterAgencies(items, { query })), [items, query]);
 
 
   const exportExcel = useCallback(async () => {
@@ -82,10 +70,7 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
     if (action === "export") exportExcel();
   }, [exportExcel]);
 
-  const updateQuery = useCallback((value) => {
-    setQuery(value);
-    setPage(1);
-  }, []);
+  const updateQuery = useCallback((value) => setQuery(value), []);
 
   const closeForm = useCallback(() => {
     setFormState(null);
@@ -97,12 +82,14 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
   const handleSaved = useCallback(async (item, mode) => {
     toast.success(fillAgencyCopy(mode === "edit" ? copy.toasts.saved : copy.toasts.added, { label: item.label }), { prefix: false });
     closeForm();
+    setOverviewVersion((value) => value + 1);
     await reload().catch(() => {});
   }, [closeForm, reload]);
 
   const handleDeleted = useCallback(async (item) => {
     toast.success(fillAgencyCopy(copy.toasts.deleted, { label: item.label }), { prefix: false });
     setDeleteItem(null);
+    setOverviewVersion((value) => value + 1);
     await reload().catch(() => {});
   }, [reload]);
 
@@ -143,22 +130,6 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
         ) : null}
       </div>
 
-      {reviewCount > 0 ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">
-          <span>{fillAgencyCopy(copy.notice, { n: reviewCount })}</span>
-          <button
-            type="button"
-            className="font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring"
-            onClick={() => {
-              setNeedsReviewOnly((value) => !value);
-              setPage(1);
-            }}
-          >
-            {needsReviewOnly ? copy.noticeShowAll : copy.noticeShowOnly}
-          </button>
-        </div>
-      ) : null}
-
       {error ? (
         <div className="flex flex-wrap items-center gap-3 rounded-md border border-ds-destructive/30 bg-ds-destructive-soft px-3 py-2 text-sm text-ds-destructive">
           <span>{copy.loadError}</span>
@@ -166,29 +137,18 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
             {copy.retry}
           </Button>
         </div>
-      ) : (
-        <>
-          {loading && items.length === 0 ? (
-            <div className="py-8 text-center text-ds-text-muted" aria-live="polite">
-              {copy.loading}
-            </div>
-          ) : (
-          <AgencyTable rows={pageRows} canEdit={canEdit} onEdit={(item) => setFormState({ mode: "edit", item })} onDelete={setDeleteItem} emptyText={emptyText} />
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ds-text-secondary">
-            <PageSizeControl value={pageSize} onChange={(value) => { setPageSize(value); setPage(1); }} />
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" className="h-8 px-2" disabled={safePage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>
-                {copy.previousPage}
-              </Button>
-              <span className="tabular-nums">{safePage}/{pageCount}</span>
-              <Button type="button" variant="outline" className="h-8 px-2" disabled={safePage >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>
-                {copy.nextPage}
-              </Button>
-            </div>
-          </div>
-        </>
-      )}
+      ) : null}
+
+      <AgencyOverviewPanel
+        key={overviewVersion}
+        api={api}
+        query={query}
+        canEdit={canEdit}
+        catalogItems={items}
+        onEditItem={(item) => setFormState({ mode: "edit", item })}
+        onDeleteItem={setDeleteItem}
+        onCatalogChanged={() => reload().catch(() => {})}
+      />
       {loading ? <span className="sr-only">{copy.loadingShort}</span> : null}
 
       {formState ? (
@@ -204,7 +164,7 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
         />
       ) : null}
       {importOpen ? (
-        <ImportAgenciesDialog open items={items} api={api} reload={reload} onClose={() => setImportOpen(false)} />
+        <ImportAgenciesDialog open items={items} api={api} reload={reload} onClose={() => { setImportOpen(false); setOverviewVersion((value) => value + 1); }} />
       ) : null}
       {deleteItem ? (
         <DeleteAgencyDialog open item={deleteItem} api={api} onClose={() => setDeleteItem(null)} onDeleted={handleDeleted} />

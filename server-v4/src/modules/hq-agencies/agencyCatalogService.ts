@@ -1,6 +1,15 @@
 import { planAgencyWrite, type AgencyCatalogInput, type AgencyCatalogWriteValues } from './agencyCatalog.js';
 import type { AgencyCatalogItem, AgencyCatalogStore } from './agencyCatalogStore.js';
 import type { HqAgencyActor } from './hqAgenciesStore.js';
+import { buildAgencyOverview, type AgencyOverview } from './agencyOverview.js';
+import { agencyLabelProblem } from '../../../../packages/domain/src/agencyLabel.js';
+
+const MAX_SEED_LABELS = 200;
+
+function localIsoDate(date: Date): string {
+  const pad = (num: number) => String(num).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
 
 export type AgencyCatalogPublicItem = Omit<AgencyCatalogItem, 'labelNormalized'>;
 
@@ -17,7 +26,38 @@ export class AgencyCatalogHttpError extends Error {
 }
 
 export class AgencyCatalogService {
-  constructor(private readonly store: AgencyCatalogStore | undefined) {}
+  constructor(
+    private readonly store: AgencyCatalogStore | undefined,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  /** Tổng quan Đại lý HQ (spec agency-machine-triage L1): mọi người xem được như danh mục. */
+  async overview(): Promise<AgencyOverview & { today: string }> {
+    const store = this.requireStore();
+    if (!store.readOverviewFacts) throw notSupported();
+    const today = localIsoDate(this.now());
+    const [catalog, facts] = await Promise.all([store.listItems(), store.readOverviewFacts(today)]);
+    return { ...buildAgencyOverview({ catalog, ...facts }), today };
+  }
+
+  /** Bổ sung nhanh (L4): tạo đại lý chỉ có tên viết tắt; không truyền labels = mọi tên đang gán chưa có trong danh mục. */
+  async seedInUse(actor: HqAgencyActor, labelsInput: unknown): Promise<{ added: number }> {
+    this.requireManage(actor);
+    const store = this.requireStore();
+    if (!store.seedLabels) throw notSupported();
+    let labels: string[] | null = null;
+    if (labelsInput !== undefined && labelsInput !== null) {
+      if (!Array.isArray(labelsInput) || labelsInput.length === 0 || labelsInput.length > MAX_SEED_LABELS) {
+        throw new AgencyCatalogHttpError(400, 'invalid_request', 'Danh sách đại lý cần có từ 1 đến 200 tên.');
+      }
+      labels = labelsInput.map((label) => `${label ?? ''}`.trim());
+      const bad = labels.find((label) => agencyLabelProblem(label) !== null);
+      if (bad !== undefined) {
+        throw new AgencyCatalogHttpError(400, 'invalid_request', `Tên đại lý "${bad}" không hợp lệ (trống hoặc có dấu phẩy, chấm phẩy, gạch đứng).`);
+      }
+    }
+    return { added: await store.seedLabels(labels, actor.username) };
+  }
 
   async listItems(): Promise<{ items: AgencyCatalogPublicItem[] }> {
     const items = await this.requireStore().listItems();
@@ -130,6 +170,10 @@ function throwPlanError(plan: { statusCode?: number; code?: string; message?: st
 
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function notSupported(): AgencyCatalogHttpError {
+  return new AgencyCatalogHttpError(501, 'not_supported', 'Danh mục đại lý chỉ dùng được khi máy chủ chạy PostgreSQL.');
 }
 
 function notFoundError(): AgencyCatalogHttpError {

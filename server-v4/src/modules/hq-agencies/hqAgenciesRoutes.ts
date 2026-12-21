@@ -31,6 +31,8 @@ export function buildHqAgenciesRouter(
   });
 
   router.get('/catalog', (req, res) => void agencyCatalogController.listItems(req, res));
+  router.get('/catalog/overview', (req, res) => void agencyCatalogController.overview(req, res));
+  router.post('/catalog/seed-in-use', (req, res) => void agencyCatalogController.seedInUse(req, res));
   router.post('/catalog', (req, res) => void agencyCatalogController.createItem(req, res));
   router.put('/catalog/:id', (req, res) => void agencyCatalogController.updateItem(req, res));
   router.delete('/catalog/:id', (req, res) => void agencyCatalogController.deleteItem(req, res));

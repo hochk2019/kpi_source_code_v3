@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 
 import { withPgTransaction } from '../../persistence/postgresTransaction.js';
+import type { MachineEvidence, OwnerGapFacts } from './machineTriage.js';
 
 type PoolLike = Pick<Pool, 'query'> & Partial<Pick<Pool, 'connect'>>;
 
@@ -82,6 +83,60 @@ const MARK_EXTERNAL_SQL =
   "INSERT INTO ecus_machines (pc_name, kind, updated_by) SELECT u.pc_name, 'external', $2 " +
   'FROM unnest($1::text[]) AS u(pc_name) ' +
   "ON CONFLICT (pc_name) DO UPDATE SET kind = 'external', updated_by = EXCLUDED.updated_by";
+// Phân loại máy chờ quy đổi (spec agency-machine-triage L2): bằng chứng theo máy, $1 = từ ngày.
+// Viết dạng SELECT ... FROM (câu con), KHÔNG dùng WITH: pgWriteVersion coi câu bắt đầu bằng WITH là câu ghi
+// và sẽ xoá cache báo cáo mỗi lần mở tab Máy tính.
+const TRIAGE_PENDING_OPS =
+  '(SELECT ' + TRANSMIT_PC_SQL + ' AS pc, d.id, d.tax_code, d.company_name, d.staff_name_snapshot AS staff, d.agency_text, d.declared_at, ' +
+  "o.is_import_xml, (o.official_pc <> '' AND COALESCE(o.official_local, FALSE)) AS local_entry " +
+  'FROM declaration_operators o JOIN declarations d ON d.declaration_no = o.declaration_no AND d.deleted_at IS NULL ' +
+  "JOIN ecus_machines m ON m.pc_name = " + TRANSMIT_PC_SQL + " AND m.kind = 'pending' " +
+  "WHERE (o.official_pc <> '' OR o.provisional_pc <> '') AND d.declared_at >= $1::date) p ";
+const TRIAGE_TOTALS_SQL =
+  'SELECT pc, COUNT(DISTINCT id)::int AS declarations, COUNT(DISTINCT tax_code)::int AS tax_codes, ' +
+  'ROUND(100.0 * AVG(CASE WHEN is_import_xml THEN 1 ELSE 0 END))::int AS xml_pct, ' +
+  'ROUND(100.0 * AVG(CASE WHEN local_entry THEN 1 ELSE 0 END))::int AS local_pct, ' +
+  "COALESCE(MAX(declared_at)::text, '') AS last_date FROM " + TRIAGE_PENDING_OPS + 'GROUP BY pc';
+const TRIAGE_COMPANIES_SQL =
+  "SELECT pc, tax_code, COALESCE(MAX(company_name), '') AS company, COUNT(DISTINCT id)::int AS declarations FROM " +
+  TRIAGE_PENDING_OPS + 'GROUP BY pc, tax_code';
+const TRIAGE_STAFF_SQL =
+  'SELECT pc, staff, COUNT(DISTINCT id)::int AS declarations FROM ' + TRIAGE_PENDING_OPS + "WHERE staff <> '' GROUP BY pc, staff";
+const TRIAGE_AGENCIES_SQL =
+  'SELECT pc, agency_text, COUNT(DISTINCT id)::int AS declarations FROM ' + TRIAGE_PENDING_OPS +
+  "WHERE agency_text <> '' GROUP BY pc, agency_text";
+const TRIAGE_MST_STAFF_SQL =
+  'SELECT DISTINCT ON (tax_code) tax_code, person_import_name FROM mst_assignments ' +
+  'WHERE upper_inf(valid_during) OR upper(valid_during) > CURRENT_DATE ' +
+  'ORDER BY tax_code, lower(valid_during) DESC NULLS LAST';
+// Máy nhân viên có tờ khai trước ngày bắt đầu phụ trách (L3): tờ "chờ quy đổi" trên máy đã là máy nhân viên.
+const GAP_PENDING =
+  '(SELECT v.transmit_pc AS pc, d.declared_at, d.staff_name_snapshot AS assignee ' +
+  'FROM declaration_operator_view v JOIN declarations d ON d.id = v.declaration_id ' +
+  "JOIN ecus_machines m ON m.pc_name = v.transmit_pc AND m.kind = 'staff' " +
+  "WHERE d.deleted_at IS NULL AND v.state = 'pending_machine') p ";
+const OWNER_GAPS_SQL =
+  "SELECT agg.pc, agg.n, agg.first_date, agg.last_date, COALESCE(top.assignee, '') AS top_name, COALESCE(top.c, 0) AS top_count, " +
+  "COALESCE(own.staff_name, '') AS owner, COALESCE(own.from_day, '') AS owner_from " +
+  'FROM (SELECT pc, COUNT(*)::int AS n, MIN(declared_at)::text AS first_date, MAX(declared_at)::text AS last_date FROM ' + GAP_PENDING + 'GROUP BY pc) agg ' +
+  'LEFT JOIN (SELECT DISTINCT ON (pc) pc, assignee, COUNT(*)::int AS c FROM ' + GAP_PENDING +
+  "WHERE assignee <> '' GROUP BY pc, assignee ORDER BY pc, COUNT(*) DESC, assignee) top ON top.pc = agg.pc " +
+  "LEFT JOIN (SELECT DISTINCT ON (pc_name) pc_name, staff_name, COALESCE(to_char(effective_from, 'YYYY-MM-DD'), '') AS from_day " +
+  'FROM ecus_machine_owners ORDER BY pc_name, effective_from ASC NULLS FIRST, id) own ON own.pc_name = agg.pc ' +
+  'ORDER BY agg.n DESC, agg.pc';
+const MARK_EXTERNAL_ITEMS_SQL =
+  "INSERT INTO ecus_machines (pc_name, kind, note, updated_by) SELECT u.pc_name, 'external', u.note, $3 " +
+  'FROM unnest($1::text[], $2::text[]) AS u(pc_name, note) ' +
+  "ON CONFLICT (pc_name) DO UPDATE SET kind = 'external', " +
+  "note = CASE WHEN EXCLUDED.note <> '' THEN EXCLUDED.note ELSE ecus_machines.note END, updated_by = EXCLUDED.updated_by";
+const TRIAGE_SETTINGS_KEY = 'ecus_machine_triage_v1';
+const READ_CONFIG_SQL = 'SELECT document FROM config_documents WHERE config_key = $1';
+const WRITE_CONFIG_SQL =
+  'INSERT INTO config_documents (config_key, document, updated_at) VALUES ($1, $2::jsonb, now()) ' +
+  'ON CONFLICT (config_key) DO UPDATE SET document = EXCLUDED.document, updated_at = now()';
+
+export type TriageSettings = { autoExternal: boolean; updatedAt: string; updatedBy: string };
+
 const MST_TOTAL_SQL =
   'SELECT count(*)::int AS total FROM declarations d ' +
   'WHERE d.deleted_at IS NULL AND d.tax_code = $1 AND d.declared_at >= $2::date';
@@ -307,6 +362,93 @@ export function createPostgresEcusOperatorsStore({ pool }: { pool: PoolLike }) {
         await client.query(DELETE_OWNERS_SQL, [pcNames]);
         return typeof result?.rowCount === 'number' ? result.rowCount : pcNames.length;
       });
+    },
+
+    /** Bằng chứng cho từng máy chờ quy đổi (spec agency-machine-triage L2). */
+    async readMachineEvidence(sinceIsoDate: string): Promise<MachineEvidence[]> {
+      const [totals, companies, staff, agencies, mstStaff] = await Promise.all([
+        pool.query(TRIAGE_TOTALS_SQL, [sinceIsoDate]),
+        pool.query(TRIAGE_COMPANIES_SQL, [sinceIsoDate]),
+        pool.query(TRIAGE_STAFF_SQL, [sinceIsoDate]),
+        pool.query(TRIAGE_AGENCIES_SQL, [sinceIsoDate]),
+        pool.query(TRIAGE_MST_STAFF_SQL),
+      ]);
+      const personByMst = new Map((mstStaff?.rows ?? []).map((row: Record<string, unknown>) => [str(row.tax_code), str(row.person_import_name)]));
+      const group = <T>(rows: Array<Record<string, unknown>>, map: (row: Record<string, unknown>) => T) => {
+        const out = new Map<string, T[]>();
+        for (const row of rows) {
+          const pc = str(row.pc);
+          out.set(pc, [...(out.get(pc) ?? []), map(row)]);
+        }
+        return out;
+      };
+      const byDecls = <T extends { declarations: number }>(list: T[]) => list.sort((a, b) => b.declarations - a.declarations);
+      const companiesByPc = group(companies?.rows ?? [], (row) => ({
+        mst: str(row.tax_code), company: str(row.company), personImport: personByMst.get(str(row.tax_code)) ?? '', declarations: Number(row.declarations) || 0,
+      }));
+      const staffByPc = group(staff?.rows ?? [], (row) => ({ name: str(row.staff), declarations: Number(row.declarations) || 0 }));
+      const agencyByPc = new Map<string, Map<string, number>>();
+      for (const row of agencies?.rows ?? []) {
+        const pc = str((row as Record<string, unknown>).pc);
+        const counts = agencyByPc.get(pc) ?? new Map<string, number>();
+        for (const label of str((row as Record<string, unknown>).agency_text).split(',').map((part) => part.trim()).filter(Boolean)) {
+          counts.set(label, (counts.get(label) ?? 0) + (Number((row as Record<string, unknown>).declarations) || 0));
+        }
+        agencyByPc.set(pc, counts);
+      }
+      return (totals?.rows ?? []).map((row: Record<string, unknown>) => {
+        const pc = str(row.pc);
+        return {
+          pc,
+          declarations: Number(row.declarations) || 0,
+          taxCodes: Number(row.tax_codes) || 0,
+          xmlPct: Number(row.xml_pct) || 0,
+          localPct: Number(row.local_pct) || 0,
+          lastDate: str(row.last_date),
+          companies: byDecls(companiesByPc.get(pc) ?? []).slice(0, 5),
+          staff: byDecls(staffByPc.get(pc) ?? []).slice(0, 5),
+          agencies: byDecls([...(agencyByPc.get(pc) ?? new Map()).entries()].map(([label, declarations]) => ({ label, declarations }))),
+        };
+      });
+    },
+
+    /** Máy nhân viên có tờ khai trước ngày bắt đầu phụ trách (L3). */
+    async readOwnerGaps(): Promise<OwnerGapFacts[]> {
+      const result = await pool.query(OWNER_GAPS_SQL);
+      return (result?.rows ?? []).map((row: Record<string, unknown>) => ({
+        pc: str(row.pc),
+        owner: str(row.owner),
+        ownerFrom: str(row.owner_from),
+        declarations: Number(row.n) || 0,
+        firstDate: str(row.first_date),
+        lastDate: str(row.last_date),
+        topName: str(row.top_name),
+        topDeclarations: Number(row.top_count) || 0,
+      }));
+    },
+
+    /** Như markExternal nhưng kèm ghi chú từng máy (vd "Máy của đại lý JNB"); ghi chú rỗng giữ ghi chú cũ. */
+    async markExternalItems(items: Array<{ pcName: string; note: string }>, actor: string): Promise<number> {
+      if (!items.length) {
+        return 0;
+      }
+      const names = items.map((item) => item.pcName);
+      return withPgTransaction(pool, async (client) => {
+        const result = await client.query(MARK_EXTERNAL_ITEMS_SQL, [names, items.map((item) => item.note), actor]);
+        await client.query(DELETE_OWNERS_SQL, [names]);
+        return typeof result?.rowCount === 'number' ? result.rowCount : names.length;
+      });
+    },
+
+    async readTriageSettings(): Promise<TriageSettings> {
+      const result = await pool.query(READ_CONFIG_SQL, [TRIAGE_SETTINGS_KEY]);
+      const doc = (result?.rows?.[0]?.document ?? {}) as Record<string, unknown>;
+      return { autoExternal: doc.autoExternal !== false, updatedAt: str(doc.updatedAt), updatedBy: str(doc.updatedBy) };
+    },
+
+    async writeTriageSettings(settings: TriageSettings): Promise<TriageSettings> {
+      await pool.query(WRITE_CONFIG_SQL, [TRIAGE_SETTINGS_KEY, JSON.stringify(settings)]);
+      return settings;
     },
 
     /** total = moi to khai cua MST tu ngay since; byMachine = to co may truyen, nhieu nhat truoc. */

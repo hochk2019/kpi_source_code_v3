@@ -488,3 +488,53 @@ function createAccount({ username, role, name }) {
 function clone(value) {
   return value === null || value === undefined ? null : JSON.parse(JSON.stringify(value));
 }
+
+describe('server-v4 agency overview + bổ sung nhanh (spec agency-machine-triage L1, L4)', () => {
+  it('GET /catalog/overview: khách đọc được, gộp danh mục và tên đang gán, có ngày hôm nay', async () => {
+    const catalogStore = createCatalogStore([catalogItem({ usageCount: 1 })]);
+    catalogStore.readOverviewFacts = vi.fn(async () => ({
+      bindings: [{ taxCode: '0100000001', company: 'Công ty A', agents: ['FCL', 'KORNET'] }],
+      staff: [{ taxCode: '0100000001', personImport: 'Nguyễn Văn Học', personExport: '', company: '' }],
+      stats: [{ taxCode: '0100000001', company: 'CÔNG TY A', m0: 3, m1: 1, d90: 9, lastDate: '2026-12-18', lastAgencyText: 'FCL' }],
+      machines: [],
+    }));
+    const app = buildCatalogApp({ catalogStore });
+
+    const response = await request(app).get('/api/v4/hq-agencies/catalog/overview');
+
+    expect(response.status).toBe(200);
+    expect(catalogStore.readOverviewFacts).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+    expect(response.body.data.agencies.map((a) => [a.label, a.inCatalog, a.companies.length])).toEqual([['FCL', true, 1], ['KORNET', false, 1]]);
+    expect(response.body.data.agencies[0].companies[0]).toMatchObject({ mst: '0100000001', personImport: 'Nguyễn Văn Học', d90: 9, otherAgencies: ['KORNET'] });
+    expect(response.body.data.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('GET /catalog/overview: kho không hỗ trợ (SQLite) trả 501', async () => {
+    const app = buildCatalogApp({ catalogStore: createCatalogStore([]) });
+    const response = await request(app).get('/api/v4/hq-agencies/catalog/overview');
+    expect(response.status).toBe(501);
+  });
+
+  it('POST /catalog/seed-in-use: cần quyền; không gửi tên = mọi tên đang gán; gửi tên thì kiểm tên hợp lệ', async () => {
+    const catalogStore = createCatalogStore([]);
+    catalogStore.seedLabels = vi.fn(async (labels) => (labels ? labels.length : 31));
+    const app = buildCatalogApp({ catalogStore, authStore: createAuthStore() });
+
+    const guest = await request(app).post('/api/v4/hq-agencies/catalog/seed-in-use').send({});
+    expect(guest.status).toBe(401);
+    const staff = await request(app).post('/api/v4/hq-agencies/catalog/seed-in-use').set(sessionHeaders('session-staff')).send({});
+    expect(staff.status).toBe(403);
+
+    const all = await request(app).post('/api/v4/hq-agencies/catalog/seed-in-use').set(sessionHeaders('session-manager')).send({});
+    expect(all.status).toBe(200);
+    expect(all.body.data).toEqual({ added: 31 });
+    expect(catalogStore.seedLabels).toHaveBeenLastCalledWith(null, 'manager');
+
+    const some = await request(app).post('/api/v4/hq-agencies/catalog/seed-in-use').set(sessionHeaders('session-manager')).send({ labels: [' FEG ', 'TCLine'] });
+    expect(some.body.data).toEqual({ added: 2 });
+    expect(catalogStore.seedLabels).toHaveBeenLastCalledWith(['FEG', 'TCLine'], 'manager');
+
+    const bad = await request(app).post('/api/v4/hq-agencies/catalog/seed-in-use').set(sessionHeaders('session-manager')).send({ labels: ['HANSOL, IUM'] });
+    expect(bad.status).toBe(400);
+  });
+});

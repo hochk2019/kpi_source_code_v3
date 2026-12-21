@@ -290,7 +290,8 @@ describe('Migration SQL Content', () => {
         m.name !== 'admin_area' &&
         m.name !== 'declaration_customs_channel' &&
         m.name !== 'slip_declaration_points' &&
-        m.name !== 'slip_catalog_versions',
+        m.name !== 'slip_catalog_versions' &&
+        m.name !== 'company_name_case',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');
@@ -515,10 +516,10 @@ describe('migration 028 admin_area', () => {
     return found!;
   };
 
-  it('danh sach migration ket thuc bang 031 slip_catalog_versions', () => {
+  it('danh sach migration ket thuc bang 032 company_name_case', () => {
     const last = allMigrations[allMigrations.length - 1]!;
-    expect(last.version).toBe(31);
-    expect(last.name).toBe('slip_catalog_versions');
+    expect(last.version).toBe(32);
+    expect(last.name).toBe('company_name_case');
   });
 
   it('up tao ba bang moi', () => {

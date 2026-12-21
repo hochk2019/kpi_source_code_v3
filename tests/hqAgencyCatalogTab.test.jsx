@@ -41,9 +41,32 @@ const catalogItems = [
   },
 ];
 
+const company = (mst, over = {}) => ({
+  mst, company: `Công ty ${mst}`, personImport: "", personExport: "", m0: 0, m1: 0, d90: 0, lastDate: "", otherAgencies: [], ...over,
+});
+
+// Tổng quan (spec agency-machine-triage L1): 3 đại lý trong danh mục + KORNET đang gán nhưng chưa có.
+const overview = {
+  today: "2026-12-21",
+  agencies: [
+    { ...catalogItems[1], inCatalog: true, machines: [], companies: [
+      company("0100000001", { company: "Công ty An Phát", personImport: "Nguyễn Văn Học", m0: 5, m1: 3, d90: 12, lastDate: "2026-12-18" }),
+      company("0100000002", { company: "Công ty Bình Minh", personImport: "Phạm Văn Tuấn", otherAgencies: ["KORNET"] }),
+    ] },
+    { ...catalogItems[2], inCatalog: true, machines: [], companies: [company("0100000003", { d90: 2 })] },
+    { ...catalogItems[0], inCatalog: true, machines: [], companies: [] },
+    { id: null, label: "KORNET", fullName: "", taxCode: "", shortName: "KORNET", inCatalog: false, needsReview: true, machines: [{ pc: "KORNET-PC", kind: "pending", declarations: 40 }],
+      companies: [company("0100000002", { company: "Công ty Bình Minh", otherAgencies: ["G&B"] })] },
+  ],
+  suggestions: [{ mst: "0100000009", company: "Công ty Vinmanutech", agencyText: "FEG", agencies: ["FEG"], d90: 4, personImport: "" }],
+};
+
 function makeApi(overrides = {}) {
   return {
     list: vi.fn().mockResolvedValue({ items: catalogItems }),
+    overview: vi.fn().mockResolvedValue(overview),
+    seedInUse: vi.fn().mockResolvedValue({ added: 1 }),
+    saveBinding: vi.fn().mockResolvedValue({}),
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
@@ -53,13 +76,13 @@ function makeApi(overrides = {}) {
 
 async function renderTab({ api = makeApi(), canEdit = true } = {}) {
   const view = render(<HqAgencyCatalogTab currentUser={null} canEdit={canEdit} api={api} />);
-  await screen.findByText("FC LOGISTICS");
+  await screen.findByRole("button", { name: /^FC LOGISTICS/ });
   return { api, ...view };
 }
 
-function dataRows(container) {
-  return [...container.querySelectorAll("tbody tr")].filter((row) => !row.querySelector("td[colspan]"));
-}
+const agencyList = () => screen.getAllByRole("group", { name: "Danh sách đại lý" }).at(-1);
+const listLabels = () => within(agencyList()).getAllByRole("button").map((button) => button.textContent.split(/\d+ DN/)[0]);
+const selectAgency = (label) => fireEvent.click(within(agencyList()).getByRole("button", { name: new RegExp(`^${label.replace(/[&]/g, "\\$&")}`) }));
 
 beforeEach(() => {
   window.history.replaceState({}, "", "/?tab=mst-hq&mstTab=hq");
@@ -69,36 +92,86 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("HqAgencyCatalogTab", () => {
-  it("hiển thị 3 dòng, một nhãn cần bổ sung và thông báo đúng số lượng", async () => {
-    const { container } = await renderTab();
-    expect(dataRows(container)).toHaveLength(3);
-    expect(screen.getAllByText("Cần bổ sung")).toHaveLength(1);
-    expect(screen.getByText("1 đại lý cần bổ sung MST hoặc tên đầy đủ.")).toBeTruthy();
+  it("hiện mọi đại lý đang dùng, tách nhóm chưa có trong danh mục, chi tiết đại lý đầu tiên", async () => {
+    await renderTab();
+    expect(listLabels()).toEqual(["G&B", "FCL", "FC LOGISTICS", "KORNET"]);
+    expect(screen.getByText("Đang dùng, chưa có trong danh mục")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "G&B" })).toBeTruthy();
+    expect(screen.getByText("Công ty An Phát")).toBeTruthy();
+    expect(screen.queryByText("Công ty Bình Minh")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Hiện tất cả" }));
+    expect(screen.getByText("Công ty Bình Minh")).toBeTruthy();
+    expect(screen.getByText(/cũng dùng KORNET/)).toBeTruthy();
   });
 
-  it("lọc chỉ các đại lý cần bổ sung và đổi hành động thành Xem tất cả", async () => {
-    const { container } = await renderTab();
-    fireEvent.click(screen.getByRole("button", { name: "Chỉ xem các đại lý này" }));
-    expect(dataRows(container)).toHaveLength(1);
-    expect(screen.getByText("FCL")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Xem tất cả" })).toBeTruthy();
+  it("lọc Cần bổ sung chỉ còn đại lý thiếu thông tin hoặc chưa có trong danh mục", async () => {
+    await renderTab();
+    fireEvent.click(screen.getByRole("button", { name: "Cần bổ sung 2" }));
+    expect(listLabels()).toEqual(["FCL", "KORNET"]);
   });
 
-  it("tìm fc logis chỉ còn dòng phù hợp", async () => {
-    const { container } = await renderTab();
-    fireEvent.change(screen.getByPlaceholderText("Tìm theo tên, tên viết tắt hoặc MST"), {
-      target: { value: "fc logis" },
-    });
-    expect(dataRows(container)).toHaveLength(1);
-    expect(screen.getByText("FC LOGISTICS")).toBeTruthy();
-    expect(screen.queryByText("G&B")).toBeNull();
+  it("tìm fc logis chỉ còn đại lý phù hợp; tìm theo tên doanh nghiệp cũng ra đại lý", async () => {
+    await renderTab();
+    fireEvent.change(screen.getByPlaceholderText("Tìm theo tên, tên viết tắt hoặc MST"), { target: { value: "fc logis" } });
+    expect(listLabels()).toEqual(["FC LOGISTICS"]);
+    fireEvent.change(screen.getByPlaceholderText("Tìm theo tên, tên viết tắt hoặc MST"), { target: { value: "binh minh" } });
+    expect(listLabels()).toEqual(["G&B", "KORNET"]);
   });
 
-  it("canEdit=false không có Thêm đại lý, Sửa hoặc Xóa", async () => {
+  it("canEdit=false không có Thêm đại lý, Sửa, Chuyển, Gỡ hay Bổ sung nhanh", async () => {
     await renderTab({ canEdit: false });
     expect(screen.queryByRole("button", { name: /Thêm đại lý/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Sửa" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Xóa" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sửa đại lý" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Chuyển/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Bổ sung nhanh/ })).toBeNull();
+  });
+
+  it("Bổ sung nhanh gọi seedInUse một lần, báo kết quả và tải lại tổng quan", async () => {
+    const api = makeApi();
+    await renderTab({ api });
+    fireEvent.click(screen.getByRole("button", { name: "Bổ sung nhanh cả 1" }));
+    await waitFor(() => expect(api.seedInUse).toHaveBeenCalledWith());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã bổ sung 1 đại lý vào danh mục. Điền tên đầy đủ và MST khi có.", { prefix: false }));
+    await waitFor(() => expect(api.overview).toHaveBeenCalledTimes(2));
+  });
+
+  it("Gán theo tờ khai gán từng doanh nghiệp được gợi ý", async () => {
+    const api = makeApi();
+    await renderTab({ api });
+    fireEvent.click(screen.getByRole("button", { name: "Gán theo tờ khai" }));
+    await waitFor(() => expect(api.saveBinding).toHaveBeenCalledWith({ mst: "0100000009", company: "Công ty Vinmanutech", agents: ["FEG"] }));
+  });
+
+  it("Chuyển doanh nghiệp sang đại lý khác giữ các đại lý còn lại", async () => {
+    const api = makeApi();
+    await renderTab({ api });
+    fireEvent.click(screen.getByRole("button", { name: "Hiện tất cả" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chuyển Công ty An Phát sang đại lý khác" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Đại lý mới"), { target: { value: "FCL" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Chuyển" }));
+    await waitFor(() => expect(api.saveBinding).toHaveBeenCalledWith({ mst: "0100000001", company: "Công ty An Phát", agents: ["FCL"] }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã chuyển Công ty An Phát sang FCL.", { prefix: false }));
+  });
+
+  it("Gỡ doanh nghiệp khỏi đại lý cần xác nhận và chỉ gỡ đúng đại lý đó", async () => {
+    const api = makeApi();
+    await renderTab({ api });
+    fireEvent.click(screen.getByRole("button", { name: "Hiện tất cả" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gỡ Công ty Bình Minh khỏi đại lý G&B" }));
+    const dialog = screen.getByRole("dialog");
+    expect(api.saveBinding).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gỡ" }));
+    await waitFor(() => expect(api.saveBinding).toHaveBeenCalledWith({ mst: "0100000002", company: "Công ty Bình Minh", agents: ["KORNET"] }));
+  });
+
+  it("đại lý chưa có trong danh mục: nút Bổ sung vào danh mục gửi đúng tên", async () => {
+    const api = makeApi();
+    await renderTab({ api });
+    selectAgency("KORNET");
+    expect(screen.getByText(/1 máy truyền tờ khai mang tên đại lý này: KORNET-PC/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bổ sung vào danh mục" }));
+    await waitFor(() => expect(api.seedInUse).toHaveBeenCalledWith(["KORNET"]));
   });
 
   it("preview tên trên tờ khai từ tên đầy đủ khi không nhập tên viết tắt", async () => {
@@ -123,15 +196,15 @@ describe("HqAgencyCatalogTab", () => {
     expect(api.create).not.toHaveBeenCalled();
   });
 
-  it("thêm hợp lệ gọi create một lần, toast đúng, reload và đóng dialog", async () => {
+  it("thêm hợp lệ gọi create một lần, toast đúng, tải lại danh mục và tổng quan, đóng dialog", async () => {
     const api = makeApi({
       create: vi.fn().mockResolvedValue({
         item: { ...catalogItems[0], id: "44444444-4444-4444-8444-444444444444", label: "FC LOGISTICS" },
       }),
     });
-    api.list.mockClear();
     await renderTab({ api });
     api.list.mockClear();
+    api.overview.mockClear();
     fireEvent.click(screen.getByRole("button", { name: "Thêm đại lý" }));
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("MST đại lý"), { target: { value: "0999000099" } });
@@ -141,6 +214,7 @@ describe("HqAgencyCatalogTab", () => {
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã thêm đại lý FC LOGISTICS", { prefix: false }));
     await waitFor(() => expect(api.list).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(api.overview).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -167,32 +241,28 @@ describe("HqAgencyCatalogTab", () => {
 
   it("sửa đại lý đang gán cho 2 MST khóa tên viết tắt và hiện ghi chú", async () => {
     await renderTab();
-    const row = screen.getByText("G&B").closest("tr");
-    fireEvent.click(within(row).getByRole("button", { name: "Sửa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sửa đại lý" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByLabelText("Tên viết tắt").disabled).toBe(true);
     expect(within(dialog).getByText(/Đại lý đang gán cho 2 MST/)).toBeTruthy();
   });
 
-  it("xóa đại lý chưa gán sau xác nhận gọi remove một lần và toast đúng", async () => {
+  it("xóa đại lý chưa gán doanh nghiệp nào sau xác nhận gọi remove một lần và toast đúng", async () => {
     const api = makeApi({ remove: vi.fn().mockResolvedValue({ ok: true }) });
     await renderTab({ api });
-    const row = screen.getByText("FC LOGISTICS").closest("tr");
-    fireEvent.click(within(row).getByRole("button", { name: "Xóa" }));
+    selectAgency("FC LOGISTICS");
+    fireEvent.click(screen.getByRole("button", { name: "Xóa đại lý" }));
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Xóa đại lý" }));
     await waitFor(() => expect(api.remove).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã xóa đại lý FC LOGISTICS", { prefix: false }));
   });
 
-  it("đại lý đang gán hiện thông báo chặn xóa và không có nút/request xóa", async () => {
+  it("đại lý đang gán doanh nghiệp không có nút Xóa đại lý", async () => {
     const api = makeApi();
     await renderTab({ api });
-    const row = screen.getByText("G&B").closest("tr");
-    fireEvent.click(within(row).getByRole("button", { name: "Xóa" }));
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText(/Đại lý đang gán cho 2 MST/)).toBeTruthy();
-    expect(within(dialog).queryByRole("button", { name: "Xóa đại lý" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "G&B" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Xóa đại lý" })).toBeNull();
     expect(api.remove).not.toHaveBeenCalled();
   });
 
@@ -201,8 +271,17 @@ describe("HqAgencyCatalogTab", () => {
     render(<HqAgencyCatalogTab currentUser={null} canEdit api={api} />);
     expect(await screen.findByText("Không tải được danh mục đại lý.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    await screen.findByText("FC LOGISTICS");
+    await waitFor(() => expect(screen.queryByText("Không tải được danh mục đại lý.")).toBeNull());
     expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
+  it("lỗi tải tổng quan hiện thông báo và Thử lại tải lại tổng quan", async () => {
+    const api = makeApi({ overview: vi.fn().mockRejectedValueOnce(new Error("boom")).mockResolvedValue(overview) });
+    render(<HqAgencyCatalogTab currentUser={null} canEdit api={api} />);
+    expect(await screen.findByText("Không tải được tổng quan đại lý.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    await screen.findByRole("button", { name: /^FC LOGISTICS/ });
+    expect(api.overview).toHaveBeenCalledTimes(2);
   });
 
   it("URL agency=new với canEdit=true mở dialog thêm đại lý", async () => {

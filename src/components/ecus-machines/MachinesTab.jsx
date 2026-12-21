@@ -17,9 +17,10 @@ import { toast } from "@/shared/toast";
 import { createEcusMachinesApi } from "./ecusMachinesApi.js";
 import { ECUS_MACHINES_COPY, fillMachinesCopy } from "./ecusMachinesCopy.js";
 import MachineOwnerDialog from "./MachineOwnerDialog.jsx";
+import MachineTriagePanel from "./MachineTriagePanel.jsx";
 import MachinesTable from "./MachinesTable.jsx";
 import RefetchDialog from "./RefetchDialog.jsx";
-import { countMachines, displayDate, filterMachines, sortMachines, suggestedExternalNames } from "./model/machineModel.js";
+import { countMachines, displayDate, filterMachines, sortMachines } from "./model/machineModel.js";
 import useMachines from "./useMachines.js";
 
 const copy = ECUS_MACHINES_COPY;
@@ -88,7 +89,7 @@ export default function MachinesTab({ canEdit = false, canRefetch = false, api: 
   const [roster, setRoster] = useState(() => getTeamRoster());
   const [dialog, setDialog] = useState(null);
   const [historyMachine, setHistoryMachine] = useState(null);
-  const [marking, setMarking] = useState(false);
+  const [triageVersion, setTriageVersion] = useState(0);
   const [refetchOpen, setRefetchOpen] = useState(false);
 
   useEffect(() => subscribeTeamRoster((next) => setRoster(next)), []);
@@ -103,16 +104,17 @@ export default function MachinesTab({ canEdit = false, canRefetch = false, api: 
 
   const counts = useMemo(() => countMachines(machines), [machines]);
   const visible = useMemo(() => sortMachines(filterMachines(machines, filters)), [machines, filters]);
-  const suggestedExternal = useMemo(() => suggestedExternalNames(machines), [machines]);
+  const bumpTriage = useCallback(() => setTriageVersion((value) => value + 1), []);
 
   const saveOwners = useCallback(
     async (machine, owners) => {
       const saved = await api.updateMachine(machine.pcName, { kind: "staff", note: machine.note ?? "", owners });
       if (saved) replaceMachine(saved);
       setDialog(null);
+      bumpTriage();
       toast.success(fillMachinesCopy(copy.dialog.saved, { pc: machine.pcName }), { prefix: false });
     },
-    [api, replaceMachine],
+    [api, replaceMachine, bumpTriage],
   );
 
   const changeKind = useCallback(
@@ -127,12 +129,13 @@ export default function MachinesTab({ canEdit = false, canRefetch = false, api: 
       try {
         const saved = await api.updateMachine(machine.pcName, { kind, note: machine.note ?? "", owners: [] });
         if (saved) replaceMachine(saved);
+        bumpTriage();
         toast.success(fillMachinesCopy(copy.kindSaved, { pc: machine.pcName }), { prefix: false });
       } catch (err) {
         toast.error(errorText(err), { prefix: false });
       }
     },
-    [api, appDialog, replaceMachine],
+    [api, appDialog, replaceMachine, bumpTriage],
   );
 
   const handleAction = useCallback(
@@ -145,23 +148,20 @@ export default function MachinesTab({ canEdit = false, canRefetch = false, api: 
     [changeKind],
   );
 
-  const markSuggestedExternal = async () => {
-    setMarking(true);
-    try {
-      const updated = await api.markExternal(suggestedExternal);
-      toast.success(fillMachinesCopy(copy.markSuggestedExternalDone, { n: updated }), { prefix: false });
-      await reload();
-    } catch (err) {
-      toast.error(errorText(err), { prefix: false });
-    } finally {
-      setMarking(false);
-    }
-  };
-
   const filterCount = (kind) => (kind ? counts[kind] : counts.total);
 
   return (
     <div className="flex flex-col gap-2" data-testid="machines-tab">
+      <MachineTriagePanel
+        api={api}
+        canEdit={canEdit}
+        listMachines={machines}
+        version={triageVersion}
+        onAssign={(machine, initialStaff, mode) => setDialog({ machine, mode, initialStaff })}
+        onShared={(machine) => void changeKind(machine, "shared")}
+        onChanged={() => reload()}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-ds-text-secondary tabular-nums" data-testid="machines-counts">
           {fillMachinesCopy(copy.counts, counts)}
@@ -213,11 +213,6 @@ export default function MachinesTab({ canEdit = false, canRefetch = false, api: 
             {copy.refetch.menu}
           </Button>
         ) : null}
-        {canEdit && suggestedExternal.length > 0 ? (
-          <Button type="button" variant="outline" size="sm" disabled={marking} onClick={() => void markSuggestedExternal()}>
-            {fillMachinesCopy(copy.markSuggestedExternal, { n: suggestedExternal.length })}
-          </Button>
-        ) : null}
         </span>
       </div>
 
@@ -253,7 +248,7 @@ export default function MachinesTab({ canEdit = false, canRefetch = false, api: 
         onSubmit={(owners) => saveOwners(dialog.machine, owners)}
       />
       <OwnerHistoryDialog machine={historyMachine} onClose={() => setHistoryMachine(null)} />
-      <RefetchDialog open={refetchOpen} api={api} onClose={() => setRefetchOpen(false)} onFinished={() => void reload()} />
+      <RefetchDialog open={refetchOpen} api={api} onClose={() => setRefetchOpen(false)} onFinished={() => { void reload(); bumpTriage(); }} />
     </div>
   );
 }

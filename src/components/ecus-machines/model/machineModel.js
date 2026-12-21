@@ -96,13 +96,6 @@ export function filterMachines(machines, { kind = "", q = "" } = {}) {
   });
 }
 
-/** Tên các máy chờ quy đổi mà máy chủ gợi ý là máy ngoài. */
-export function suggestedExternalNames(machines) {
-  return (Array.isArray(machines) ? machines : [])
-    .filter((machine) => machine?.kind === "pending" && machine?.suggestion?.kind === "external")
-    .map((machine) => machine.pcName);
-}
-
 /** yyyy-mm-dd hh:mm:ss -> dd/mm/yyyy hh:mm (bỏ giờ khi 00:00:00). */
 export function displayTransmitTime(value) {
   const raw = text(value);

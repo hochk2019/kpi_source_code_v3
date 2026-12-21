@@ -7,7 +7,6 @@ import {
   displayTransmitTime,
   filterMachines,
   sortMachines,
-  suggestedExternalNames,
 } from "../src/components/ecus-machines/model/machineModel.js";
 
 describe("machineModel (design 6.1)", () => {
@@ -64,16 +63,6 @@ describe("machineModel (design 6.1)", () => {
     expect(filterMachines(machines, { kind: "pending" }).map((m) => m.pcName)).toEqual(["NEWPC"]);
     expect(filterMachines(machines, { q: "hoc" }).map((m) => m.pcName)).toEqual(["MRHOC"]);
     expect(filterMachines(machines, { q: "thanh" }).map((m) => m.pcName)).toEqual(["NEWPC"]);
-  });
-
-  it("suggestedExternalNames: chỉ máy chờ quy đổi được gợi ý là máy ngoài", () => {
-    expect(
-      suggestedExternalNames([
-        { pcName: "A", kind: "pending", suggestion: { kind: "external" } },
-        { pcName: "B", kind: "pending", suggestion: { kind: "staff", staffName: "X" } },
-        { pcName: "C", kind: "external", suggestion: { kind: "" } },
-      ]),
-    ).toEqual(["A"]);
   });
 
   it("displayTransmitTime: dd/mm/yyyy hh:mm, bỏ giờ khi 00:00:00", () => {

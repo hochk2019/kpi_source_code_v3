@@ -222,9 +222,19 @@ for (const row of v3.hqAgencies) {
   await hqStore.upsertBinding(doc, []);
   hqCount += 1;
 }
+// Migration 017 tạo danh mục từ các tên đang gán, nhưng chạy TRƯỚC khi có bảng gán: làm lại bước đó tại đây
+// (không thì các đại lý v3 không hiện ở tab Đại lý HQ và không chọn được khi gán MST — spec agency-machine-triage F1).
+const seeded = await pool.query(
+  "INSERT INTO customs_agencies (short_name, label, label_normalized, updated_by) " +
+  "SELECT MIN(agent_name), MIN(agent_name), agent_name_normalized, $1 FROM tax_code_agency_binding_agents " +
+  "WHERE agent_name_normalized <> '' GROUP BY agent_name_normalized ON CONFLICT (label_normalized) DO NOTHING",
+  [ACTOR],
+);
+log('   danh mục đại lý tạo từ tên đang gán:', seeded.rowCount);
 for (const agency of testAgencies) {
   await pool.query(
-    "INSERT INTO customs_agencies (tax_code, full_name, short_name, label, label_normalized, updated_by) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+    "INSERT INTO customs_agencies (tax_code, full_name, short_name, label, label_normalized, updated_by) VALUES ($1, $2, $3, $4, $5, $6) " +
+    "ON CONFLICT (label_normalized) DO UPDATE SET tax_code = EXCLUDED.tax_code, full_name = EXCLUDED.full_name, short_name = EXCLUDED.short_name, label = EXCLUDED.label",
     [agency.tax_code, agency.full_name, agency.short_name, agency.label, agency.label_normalized, ACTOR],
   );
 }

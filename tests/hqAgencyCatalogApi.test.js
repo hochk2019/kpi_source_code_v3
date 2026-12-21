@@ -21,6 +21,25 @@ describe("hq agency catalog api client", () => {
     ]);
   });
 
+  it("tổng quan, bổ sung nhanh, gán lại đại lý của MST (rỗng thì gỡ hẳn) — spec agency-machine-triage", async () => {
+    const request = vi.fn().mockResolvedValue({});
+    const api = createHqAgencyCatalogApi({ request });
+
+    await api.overview();
+    await api.seedInUse();
+    await api.seedInUse(["FEG"]);
+    await api.saveBinding({ mst: "0100000001", company: "Công ty A", agents: ["JNB", "KORNET"] });
+    await api.saveBinding({ mst: "0100000001", company: "Công ty A", agents: [] });
+
+    expect(request.mock.calls).toEqual([
+      ["GET", "/api/v4/hq-agencies/catalog/overview"],
+      ["POST", "/api/v4/hq-agencies/catalog/seed-in-use", {}],
+      ["POST", "/api/v4/hq-agencies/catalog/seed-in-use", { labels: ["FEG"] }],
+      ["POST", "/api/v4/hq-agencies", { mst: "0100000001", company: "Công ty A", agents: ["JNB", "KORNET"] }],
+      ["DELETE", "/api/v4/hq-agencies/0100000001"],
+    ]);
+  });
+
   it("giữ status, code, message và details của lỗi server", async () => {
     const fetchFn = vi.fn().mockResolvedValue({
       ok: false,

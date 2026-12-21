@@ -30,6 +30,24 @@ export class AgencyCatalogController extends BaseController {
     }
   }
 
+  async overview(_req: Request, res: Response): Promise<void> {
+    try {
+      this.handleSuccess(res, await this.agencyCatalogService.overview());
+    } catch (error) {
+      this.handleCatalogError(error, res, 'agency overview');
+    }
+  }
+
+  async seedInUse(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const body = (req.body ?? {}) as { labels?: unknown };
+      this.handleSuccess(res, await this.agencyCatalogService.seedInUse(actor, body.labels));
+    } catch (error) {
+      this.handleCatalogError(error, res, 'seed agency catalog');
+    }
+  }
+
   async createItem(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req);
