@@ -30,6 +30,10 @@ export type GatewayResult = {
 
 export type AiFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
+// Giới hạn token trả lời: không gửi max_tokens thì OpenRouter tính theo mức tối đa của mô hình
+// (vd 131.072) và từ chối khi tài khoản chỉ đủ trả cho vài chục nghìn token (lỗi 402).
+const MAX_OUTPUT_TOKENS = 4096;
+
 export class AiGatewayError extends Error {
   constructor(
     message: string,
@@ -105,6 +109,7 @@ export async function completeChat(input: {
           messages: input.messages,
           ...(input.tools?.length ? { tools: input.tools, tool_choice: 'auto' } : {}),
           temperature: 0.2,
+          max_tokens: MAX_OUTPUT_TOKENS,
         }),
         signal: AbortSignal.timeout(input.timeoutMs ?? 90_000),
       });

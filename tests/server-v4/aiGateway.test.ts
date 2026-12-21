@@ -19,7 +19,7 @@ describe('completeChat', () => {
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://a.test/v1/chat/completions');
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer key-a');
-    expect(JSON.parse(String(init.body))).toMatchObject({ model: 'm-a', messages: MESSAGES, tools, tool_choice: 'auto' });
+    expect(JSON.parse(String(init.body))).toMatchObject({ model: 'm-a', messages: MESSAGES, tools, tool_choice: 'auto', max_tokens: 4096 });
   });
 
   it('kết nối đầu lỗi thì tự chuyển sang kết nối sau; kết nối không khoá thì không gửi Authorization', async () => {
