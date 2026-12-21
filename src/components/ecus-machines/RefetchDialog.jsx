@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { ECUS_MACHINES_COPY, fillMachinesCopy } from "./ecusMachinesCopy.js";
 import { refetchSteps } from "./model/machineModel.js";
 
@@ -75,11 +75,11 @@ export default function RefetchDialog({ open, api, onClose, onFinished }) {
           <div className="flex flex-wrap gap-3">
             <div className="flex flex-col gap-1.5">
               <label htmlFor={fromId} className="text-sm font-medium">{copy.from}</label>
-              <Input id={fromId} type="date" name="refetchFrom" value={from} onChange={(e) => setFrom(e.target.value)} disabled={running} className="h-9 w-44" />
+              <DateInput id={fromId} name="refetchFrom" value={from} onChange={(e) => setFrom(e.target.value)} disabled={running} className="h-9 w-44" />
             </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor={toId} className="text-sm font-medium">{copy.to}</label>
-              <Input id={toId} type="date" name="refetchTo" value={to} onChange={(e) => setTo(e.target.value)} disabled={running} className="h-9 w-44" />
+              <DateInput id={toId} name="refetchTo" value={to} onChange={(e) => setTo(e.target.value)} disabled={running} className="h-9 w-44" />
             </div>
           </div>
           <p className="min-h-5 text-sm text-ds-text-secondary" aria-live="polite" data-testid="refetch-status">

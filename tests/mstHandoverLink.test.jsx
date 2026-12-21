@@ -257,7 +257,7 @@ describe("MstPeriodsTab — link chuyển giao từ Xử lý lệch", () => {
     renderTab();
     const dialog = await screen.findByRole("dialog", { name: `Chuyển giao MST ${MST}` });
     expect(within(dialog).getAllByText("Trần Văn Minh").length).toBeGreaterThan(0);
-    expect(within(dialog).getByDisplayValue("2026-07-23")).toBeTruthy();
+    expect(within(dialog).getByDisplayValue("23/07/2026")).toBeTruthy();
     await waitFor(() => expect(window.location.search).not.toContain("handoverTo"));
     expect(window.location.search).not.toContain("handoverFrom");
     expect(window.location.search).toContain(`mst=${MST}`);

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import {
   Dialog,
   DialogContent,
@@ -429,12 +430,11 @@ export default function ImportListDialog({ open, onClose, onSaved, actor = "", a
             </label>
             <label className="flex flex-col gap-1 text-xs font-medium text-ds-text-secondary">
               <span>{copy.importDialog.applyFromLabel}</span>
-              <input
-                type="date"
+              <DateInput
                 aria-label={copy.importDialog.applyFromLabel}
                 value={applyFrom}
                 onChange={(event) => setApplyFrom(event.target.value)}
-                className="h-9 rounded-md border border-ds-border-strong bg-ds-surface-card px-2 text-sm text-ds-text-primary"
+                className="h-9 w-44 border-ds-border-strong bg-ds-surface-card text-sm text-ds-text-primary"
               />
             </label>
             <p className="text-xs text-ds-text-muted">{copy.importDialog.applyFromHint}</p>

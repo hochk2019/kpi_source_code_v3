@@ -1,6 +1,7 @@
 import React from "react";
 import { RefreshCw, SlidersHorizontal } from "lucide-react";
 
+import { DateInput } from "@/components/ui/date-input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import { QUICK_RANGE_OPTIONS } from "@/lib/reports.js";
@@ -52,7 +53,7 @@ interface ReportingControlsPanelProps {
 }
 
 const compactSelectClass = "rounded border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] px-2 py-1.5 text-sm text-[color:var(--ds-text-primary)] shadow-sm focus:outline-none focus:ring-2 focus:ring-[color:var(--ds-accent-ring)] focus:ring-offset-0";
-const compactDateClass = compactSelectClass;
+const compactDateClass = "h-[34px] w-36 rounded border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)] text-sm text-[color:var(--ds-text-primary)] shadow-sm";
 
 export const ReportingControlsPanel = React.memo(function ReportingControlsPanel({
   summaryDeclsText,
@@ -100,21 +101,20 @@ export const ReportingControlsPanel = React.memo(function ReportingControlsPanel
 
       <label className="flex items-center gap-1.5 text-sm text-[color:var(--ds-text-secondary)]">
         <span>Từ</span>
-        <input
-          type="date"
+        <DateInput
           className={compactDateClass}
           value={from}
-          onChange={(event) => onFromChange(event.target.value)}
+          onValueChange={onFromChange}
         />
       </label>
 
       <label className="flex items-center gap-1.5 text-sm text-[color:var(--ds-text-secondary)]">
         <span>Đến</span>
-        <input
-          type="date"
+        <DateInput
           className={compactDateClass}
           value={to}
-          onChange={(event) => onToChange(event.target.value)}
+          onValueChange={onToChange}
+          align="end"
         />
       </label>
 

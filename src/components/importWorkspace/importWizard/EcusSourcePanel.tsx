@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { CircleCheck, CircleX, LoaderCircle, Plus, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DateInput } from '@/components/ui/date-input';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
@@ -131,9 +132,8 @@ export function EcusSourcePanel({ ecus, connection, onChange, onOpenSettings, fi
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="ecus-from" className="text-sm font-medium">{COPY.from}</Label>
-          <Input
+          <DateInput
             id="ecus-from"
-            type="date"
             value={ecus.from}
             max={ecus.to || undefined}
             onChange={(e) => onChange({ from: e.target.value })}
@@ -148,9 +148,8 @@ export function EcusSourcePanel({ ecus, connection, onChange, onOpenSettings, fi
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="ecus-to" className="text-sm font-medium">{COPY.to}</Label>
-          <Input
+          <DateInput
             id="ecus-to"
-            type="date"
             value={ecus.to}
             min={ecus.from || undefined}
             onChange={(e) => onChange({ to: e.target.value })}

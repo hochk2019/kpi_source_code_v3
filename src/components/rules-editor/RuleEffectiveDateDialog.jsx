@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
+import { DateInput } from "@/components/ui/date-input.tsx";
 import {
   Dialog,
   DialogContent,
@@ -44,12 +45,11 @@ export default function RuleEffectiveDateDialog({ open, title, description, conf
           <label htmlFor="rule-effective-date-input" className="text-sm font-medium text-ds-text-primary">
             {COPY.dateLabel}
           </label>
-          <input
+          <DateInput
             id="rule-effective-date-input"
-            type="date"
             value={effectiveFrom}
             onChange={(event) => setEffectiveFrom(event.target.value)}
-            className="h-9 rounded-ds-md border border-ds-border-subtle bg-ds-surface-card px-2 text-sm text-ds-text-primary"
+            className="h-9 w-44 rounded-ds-md border-ds-border-subtle bg-ds-surface-card text-sm text-ds-text-primary"
           />
         </div>
 

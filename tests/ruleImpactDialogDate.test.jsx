@@ -135,7 +135,7 @@ describe("C2: hop thoai luu hoi Ap dung tu ngay", () => {
     await openDialog();
 
     const dateInput = screen.getByLabelText("Áp dụng từ ngày");
-    expect(dateInput.value).toBe("2026-12-20");
+    expect(dateInput.value).toBe("20/12/2026");
     expect(screen.getByText("Lưu và áp dụng").disabled).toBe(false);
   });
 

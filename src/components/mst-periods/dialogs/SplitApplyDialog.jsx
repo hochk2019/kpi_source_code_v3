@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { toast } from "@/shared/toast";
 import { ECUS_MACHINES_COPY, fillMachinesCopy } from "@/components/ecus-machines/ecusMachinesCopy.js";
 
@@ -81,11 +81,11 @@ export default function SplitApplyDialog({ open, mst, api, onClose, onApplied })
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1.5">
             <label htmlFor={fromId} className="text-sm font-medium">{copy.from}</label>
-            <Input id={fromId} type="date" name="splitFrom" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 w-44" disabled={Boolean(busy)} />
+            <DateInput id={fromId} name="splitFrom" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 w-44" disabled={Boolean(busy)} />
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={toId} className="text-sm font-medium">{copy.to}</label>
-            <Input id={toId} type="date" name="splitTo" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 w-44" disabled={Boolean(busy)} />
+            <DateInput id={toId} name="splitTo" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 w-44" disabled={Boolean(busy)} />
           </div>
           <Button type="button" variant="outline" size="sm" disabled={Boolean(busy)} onClick={() => void runPreview()}>
             {busy === "preview" ? copy.previewing : copy.preview}

@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { ECUS_MACHINES_COPY, fillMachinesCopy } from "./ecusMachinesCopy.js";
 import { assignOwner, changeOwner } from "./model/machineModel.js";
 
@@ -105,10 +105,9 @@ export default function MachineOwnerDialog({ open, machine, mode = "assign", ini
             <label htmlFor={fromId} className={FIELD_LABEL_CLASS}>
               {copy.dialog.from}
             </label>
-            <Input
+            <DateInput
               id={fromId}
               name="effectiveFrom"
-              type="date"
               value={from}
               required={mode === "change"}
               disabled={saving}

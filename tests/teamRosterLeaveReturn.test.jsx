@@ -144,7 +144,7 @@ describe("team-roster C6: cho nghi / di lam lai", () => {
     const dialog = await openLeaveDialog("Nguyễn Thị Hương");
     const dateInput = within(dialog).getByLabelText("Nghỉ từ ngày");
     expect(dateInput.getAttribute("max")).toBe("2026-12-03");
-    expect(dateInput.value).toBe("2026-12-03");
+    expect(dateInput.value).toBe("03/12/2026");
     await userEvent.click(within(dialog).getByRole("button", { name: "Cho nghỉ" }));
     await waitFor(() => {
       expect(runCommandMock).toHaveBeenCalledWith(7, { type: "leaveMember", memberId: "huong", from: "2026-12-03" });
@@ -160,7 +160,7 @@ describe("team-roster C6: cho nghi / di lam lai", () => {
     const dateInput = within(dialog).getByLabelText("Đi làm lại từ ngày");
     expect(dateInput.getAttribute("min")).toBe("2026-10-01");
     expect(dateInput.getAttribute("max")).toBe("2026-12-03");
-    expect(dateInput.value).toBe("2026-12-03");
+    expect(dateInput.value).toBe("03/12/2026");
     fireEvent.change(within(dialog).getByLabelText("Tổ"), { target: { value: "team-t2" } });
     fireEvent.change(dateInput, { target: { value: "2026-12-01" } });
     await userEvent.click(within(dialog).getByRole("button", { name: "Cho đi làm lại" }));

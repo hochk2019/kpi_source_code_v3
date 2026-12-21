@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils";
 import { toast } from "@/shared/toast";
+import { DateInput } from "@/components/ui/date-input";
 import { SearchField } from "@/components/designSystem/shellPrimitives.tsx";
 import { adminApi } from "../adminApi.js";
 import { FRAME, LOG as copy, fillCopy } from "../adminCopy.js";
@@ -23,7 +24,8 @@ import {
 
 const SELECT_CLASS =
   "h-9 rounded-md border border-ds-border-strong bg-ds-surface-card px-2 text-sm text-ds-text-primary";
-const DATE_CLASS = SELECT_CLASS;
+const DATE_CLASS =
+  "h-9 w-36 border-ds-border-strong bg-ds-surface-card text-sm text-ds-text-primary";
 
 const cell = "px-3 py-1.5 align-top text-sm";
 
@@ -229,15 +231,13 @@ export default function AdminLogView() {
         </select>
         {filters.range === "custom" ? (
           <>
-            <input
-              type="date"
+            <DateInput
               aria-label={copy.aria.from}
               className={DATE_CLASS}
               value={filters.from}
               onChange={(event) => commitFilters({ from: event.target.value })}
             />
-            <input
-              type="date"
+            <DateInput
               aria-label={copy.aria.to}
               className={DATE_CLASS}
               value={filters.to}

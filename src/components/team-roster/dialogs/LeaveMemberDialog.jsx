@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import {
   Dialog,
   DialogContent,
@@ -62,14 +63,13 @@ export default function LeaveMemberDialog({
         <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="leave-member-from" className={LABEL_CLASS}>{copy.fieldLeftOn}</label>
-            <input
+            <DateInput
               id="leave-member-from"
-              type="date"
               value={from}
               max={today ?? undefined}
               onChange={(event) => setFrom(event.target.value)}
               disabled={saving}
-              className={`h-9 rounded-md border px-3 text-sm ${INPUT_CLASS}`}
+              className={`h-9 text-sm ${INPUT_CLASS}`}
             />
           </div>
           <p className={NOTE_CLASS}>{fillCopy(copy.note, { name: member?.name ?? "" })}</p>

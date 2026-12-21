@@ -144,9 +144,9 @@ describe("Lấy lại thông tin máy (design 6.4)", () => {
         .mockRejectedValueOnce(new Error("Không đọc được ECUS: timeout. Kiểm tra kết nối ở Tờ khai › Cài đặt › ECUS.")),
     };
     const { container } = render(<RefetchDialog open api={api} onClose={vi.fn()} onFinished={vi.fn()} />);
-    const inputs = document.querySelectorAll('input[type="date"]');
-    await user.type(inputs[0], "2026-11-01");
-    await user.type(inputs[1], "2026-11-20");
+    const inputs = document.querySelectorAll('input[data-slot="date-input"]');
+    await user.type(inputs[0], "01/11/2026");
+    await user.type(inputs[1], "20/11/2026");
     await user.click(screen.getByRole("button", { name: "Lấy thông tin máy" }));
     await waitFor(() =>
       expect(screen.getByTestId("refetch-status").textContent).toBe(

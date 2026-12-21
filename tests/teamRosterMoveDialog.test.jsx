@@ -112,7 +112,7 @@ describe("TeamRosterPage — move member dialog (C5)", () => {
     await renderPage();
     const dialog = await openMoveDialog("Nguyễn Thị Hương");
     const dateInput = within(dialog).getByLabelText("Chuyển từ ngày");
-    expect(dateInput.value).toBe("2026-12-03");
+    expect(dateInput.value).toBe("03/12/2026");
     expect(dateInput.getAttribute("max")).toBe("2026-12-03");
 
     await waitFor(() => expect(previewMoveMock).toHaveBeenCalledTimes(1), { timeout: 1500 });

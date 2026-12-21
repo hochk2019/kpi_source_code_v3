@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { applyMstChanges } from "@/lib/store.js";
 import { toast } from "@/shared/toast";
 import { MST_PERIODS_WRITE_SOURCE } from "../model/writeSource.js";
@@ -132,9 +132,8 @@ export default function EditPeriodDialog({ open, period, roster = null, onClose,
           <div className="grid gap-3 sm:grid-cols-2">
             <div className={FIELD_WRAP_CLASS}>
               <label htmlFor="edit-period-from" className={FIELD_LABEL_CLASS}>{copy.editPeriodDialog.effectiveFrom}</label>
-              <Input
+              <DateInput
                 id="edit-period-from"
-                type="date"
                 value={effectiveFrom}
                 onChange={(event) => setEffectiveFrom(event.target.value)}
                 disabled={saving}
@@ -143,9 +142,8 @@ export default function EditPeriodDialog({ open, period, roster = null, onClose,
             </div>
             <div className={FIELD_WRAP_CLASS}>
               <label htmlFor="edit-period-to" className={FIELD_LABEL_CLASS}>{copy.editPeriodDialog.effectiveTo}</label>
-              <Input
+              <DateInput
                 id="edit-period-to"
-                type="date"
                 value={effectiveTo}
                 onChange={(event) => setEffectiveTo(event.target.value)}
                 disabled={saving}

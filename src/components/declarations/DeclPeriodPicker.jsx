@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
 import { PERIOD, fillCopy } from "./declarationsCopy.js";
 import { PERIOD_PRESETS, activePreset, presetPatch, validateCustomRange } from "./model/period.js";
@@ -81,8 +81,7 @@ export default function DeclPeriodPicker({ url, label = "", today = new Date(), 
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1 text-xs text-ds-text-secondary">
               <span className="block">{PERIOD.from}</span>
-              <Input
-                type="date"
+              <DateInput
                 name="from"
                 value={from}
                 onChange={(event) => setFrom(event.target.value)}
@@ -92,13 +91,13 @@ export default function DeclPeriodPicker({ url, label = "", today = new Date(), 
             </label>
             <label className="space-y-1 text-xs text-ds-text-secondary">
               <span className="block">{PERIOD.to}</span>
-              <Input
-                type="date"
+              <DateInput
                 name="to"
                 value={to}
                 onChange={(event) => setTo(event.target.value)}
                 aria-invalid={error ? true : undefined}
                 className="h-8 text-sm"
+                align="end"
               />
             </label>
           </div>

@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { applyMstChanges } from "@/lib/store.js";
 import { toast } from "@/shared/toast";
 import { buildEndChange } from "../model/periodChanges.js";
@@ -67,9 +67,8 @@ export default function EndPeriodDialog({ open, period, onClose, onSaved, onRelo
             <label htmlFor="end-period-date" className="text-sm font-medium text-ds-text-primary">
               {copy.endPeriodDialog.endDate}
             </label>
-            <Input
+            <DateInput
               id="end-period-date"
-              type="date"
               value={endDate}
               onChange={(event) => setEndDate(event.target.value)}
               disabled={saving}

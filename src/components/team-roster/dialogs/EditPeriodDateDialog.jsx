@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import {
   Dialog,
   DialogContent,
@@ -113,14 +114,13 @@ export default function EditPeriodDateDialog({ open, member, entry, today, previ
           <p className="text-sm text-ds-text-primary">{fillCopy(copy.currentLine, { date: formatDisplayDate(entry.date) })}</p>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="edit-period-date-day" className={LABEL_CLASS}>{copy.fieldDay}</label>
-            <input
+            <DateInput
               id="edit-period-date-day"
-              type="date"
               value={day}
               max={today}
               onChange={(event) => setDay(event.target.value)}
               disabled={saving}
-              className="h-9 rounded-md border border-ds-border-strong bg-ds-surface-card px-2 text-sm text-ds-text-primary"
+              className="h-9 border-ds-border-strong bg-ds-surface-card text-sm text-ds-text-primary"
             />
           </div>
           <p className="text-xs text-ds-text-secondary">{copy.note}</p>

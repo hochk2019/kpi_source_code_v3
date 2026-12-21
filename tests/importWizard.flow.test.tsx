@@ -256,8 +256,8 @@ describe('ImportWizard: luồng ECUS', () => {
   it('mặc định 7 ngày, commit async + previewHash, poll tới completed; "Chạy nền" gỡ beforeunload', async () => {
     const m = mount(MANAGER);
     await selectEcus();
-    expect((screen.getByLabelText(IMPORT_COPY.source.ecus.from) as HTMLInputElement).value).toBe('2026-05-04');
-    expect((screen.getByLabelText(IMPORT_COPY.source.ecus.to) as HTMLInputElement).value).toBe('2026-05-10');
+    expect((screen.getByLabelText(IMPORT_COPY.source.ecus.from) as HTMLInputElement).value).toBe('04/05/2026');
+    expect((screen.getByLabelText(IMPORT_COPY.source.ecus.to) as HTMLInputElement).value).toBe('10/05/2026');
     expect(screen.getByText('0101234567')).toBeTruthy();
 
     await click(IMPORT_COPY.source.submit);

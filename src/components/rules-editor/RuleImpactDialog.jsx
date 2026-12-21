@@ -1,6 +1,7 @@
 import React from "react";
 
 import { Button } from "@/components/ui/button.tsx";
+import { DateInput } from "@/components/ui/date-input.tsx";
 import {
   Dialog,
   DialogContent,
@@ -90,12 +91,11 @@ export default function RuleImpactDialog({
           <label htmlFor="rule-impact-effective-from" className="text-sm font-medium text-ds-text-primary">
             {RULE_IMPACT_DIALOG.dateLabel}
           </label>
-          <input
+          <DateInput
             id="rule-impact-effective-from"
-            type="date"
             value={effectiveFrom || ""}
             onChange={(event) => onEffectiveFromChange?.(event.target.value)}
-            className="h-9 rounded-ds-md border border-ds-border-subtle bg-ds-surface-card px-2 text-sm text-ds-text-primary"
+            className="h-9 w-44 rounded-ds-md border-ds-border-subtle bg-ds-surface-card text-sm text-ds-text-primary"
           />
         </div>
 

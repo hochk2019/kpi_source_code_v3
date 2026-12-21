@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import {
   Dialog,
   DialogContent,
@@ -114,14 +115,13 @@ export default function MoveMemberDialog({ open, member, fromTeam, teams = [], t
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="move-dialog-from" className={LABEL_CLASS}>{copy.fieldFrom}</label>
-            <input
+            <DateInput
               id="move-dialog-from"
-              type="date"
               value={from}
               max={today}
               onChange={(event) => setFrom(event.target.value)}
               disabled={saving}
-              className="h-9 rounded-md border border-ds-border-strong bg-ds-surface-card px-2 text-sm text-ds-text-primary"
+              className="h-9 border-ds-border-strong bg-ds-surface-card text-sm text-ds-text-primary"
             />
           </div>
           {fromTeam && toTeam ? (

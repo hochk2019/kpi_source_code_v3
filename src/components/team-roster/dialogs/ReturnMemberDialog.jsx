@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import {
   Dialog,
   DialogContent,
@@ -74,15 +75,14 @@ export default function ReturnMemberDialog({
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="return-member-from" className={LABEL_CLASS}>{copy.fieldReturnedOn}</label>
-            <input
+            <DateInput
               id="return-member-from"
-              type="date"
               value={from}
               min={member?.leftOn ?? undefined}
               max={today ?? undefined}
               onChange={(event) => setFrom(event.target.value)}
               disabled={saving}
-              className={`h-9 rounded-md border px-3 text-sm ${INPUT_CLASS}`}
+              className={`h-9 text-sm ${INPUT_CLASS}`}
             />
           </div>
           {formError ? (

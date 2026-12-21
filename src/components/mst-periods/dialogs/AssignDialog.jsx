@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { classifyMst, isAssignableMstKind } from "@/lib/mstValidation.js";
 import { normalizeMST } from "@/lib/storeCoreHelpers.js";
@@ -483,9 +484,8 @@ export default function AssignDialog({
               <label htmlFor={inputId("handover-date")} className={FIELD_LABEL_CLASS}>
                 {copy.assignDialog.fields.dateInput}
               </label>
-              <Input
+              <DateInput
                 id={inputId("handover-date")}
-                type="date"
                 value={customDate}
                 onChange={(event) => setCustomDate(event.target.value)}
                 disabled={busy}
@@ -529,8 +529,7 @@ export default function AssignDialog({
               <span>{copy.assignDialog.fromChoices.pickDate}</span>
             </label>
             {fromMode === "custom" ? (
-              <Input
-                type="date"
+              <DateInput
                 aria-label={copy.assignDialog.fields.dateInput}
                 value={customDate}
                 onChange={(event) => setCustomDate(event.target.value)}
