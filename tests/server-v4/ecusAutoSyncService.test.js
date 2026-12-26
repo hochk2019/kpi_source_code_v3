@@ -96,6 +96,33 @@ const FREQUENT_SLOT = '2026-10-25#21';
 const FREQUENT_WINDOW = { from: '2026-10-24', to: '2026-10-25' };
 
 describe('EcusAutoSyncService.run (design 6.5)', () => {
+  it.each(['frequent', 'nightly', 'manual'])('lượt %s và nhập bù đều giữ nguyên tờ đã xóa', async (kind) => {
+    const { service, jobCalls } = createHarness({
+      inventory: [{ so_tk: '30100000011', ngay_dang_ky: '2026-10-08', mst: '0300000001' }],
+    });
+    await service.run(kind, FREQUENT_SLOT, FREQUENT_WINDOW);
+    expect(jobCalls.map(({ payload }) => payload.restoreDeleted)).toEqual([false, false]);
+  });
+
+  it('lỗi nhập bù không tiêu lượt tìm tờ, vẫn thử lại sau hai lần lỗi', async () => {
+    const { service, jobCalls, store } = createHarness({
+      inventory: [{ so_tk: '30100000011', ngay_dang_ky: '2026-10-08', mst: '0300000001' }],
+      jobBehavior: (payload, n) => payload.reason === 'auto:backfill' && n < 6
+        ? { status: 'failed', error: { message: 'Mất kết nối ECUS' } }
+        : { status: 'completed' },
+    });
+    for (const slot of ['1', '2']) {
+      expect(await service.run('frequent', slot, FREQUENT_WINDOW)).toEqual({ status: 'failed' });
+      expect(store.state.lastError).toContain('Mất kết nối ECUS');
+      expect(store.state.unresolved['30100000011']).toBeUndefined();
+      expect(store.state.lastSuccessAt).toBeFalsy();
+    }
+    expect(await service.run('frequent', '3', FREQUENT_WINDOW)).toEqual({ status: 'ok' });
+    expect(jobCalls.filter(call => call.payload.reason === 'auto:backfill')).toHaveLength(3);
+    expect(store.state.lastError).toBe('');
+    expect(store.state.unresolved['30100000011']).toBe(1);
+  });
+
   it('không lấy được khoá: trả busy và không ghi state, không chạy job', async () => {
     const { service, jobService, stateWrites } = createHarness({ lockBusy: true });
 

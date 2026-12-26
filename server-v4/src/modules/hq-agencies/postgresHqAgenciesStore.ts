@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 import {
   cloneHqBindingDocument,
   cloneHqHistoryMutationEntries,
+  mergeHqAgentLists,
   type HqAgencyBindingDocument,
   type HqAgencyHistoryMutationEntry,
   type HqAgenciesStore,
@@ -72,6 +73,20 @@ const READ_BINDING_ID_SQL =
   'SELECT id::text AS id ' +
   'FROM tax_code_agency_bindings ' +
   'WHERE tax_code = $1';
+
+const LOCK_BINDING_SQL = "SELECT pg_advisory_xact_lock(hashtext('hq_agency_binding:' || $1))";
+
+const READ_BINDING_FOR_UPDATE_SQL =
+  'SELECT id::text AS id, company_name ' +
+  'FROM tax_code_agency_bindings ' +
+  'WHERE tax_code = $1 ' +
+  'FOR UPDATE';
+
+const READ_BINDING_AGENTS_SQL =
+  'SELECT agent_name ' +
+  'FROM tax_code_agency_binding_agents ' +
+  'WHERE binding_id = $1::uuid ' +
+  'ORDER BY agent_order ASC, id ASC';
 
 const DELETE_BINDING_AGENTS_SQL =
   'DELETE FROM tax_code_agency_binding_agents ' +
@@ -141,6 +156,75 @@ export class PostgresHqAgenciesStore implements HqAgenciesStore {
     });
   }
 
+  async mergeBinding(
+    binding: HqAgencyBindingDocument,
+    historyEntries: readonly HqAgencyHistoryMutationEntry[],
+  ): Promise<HqAgencyBindingDocument> {
+    const incoming = cloneHqBindingDocument(binding);
+    const normalizedHistory = cloneHqHistoryMutationEntries(historyEntries);
+
+    await this.ensureInitialized();
+    return withPgTransaction(this.pool, async (client) => {
+      await client.query(LOCK_BINDING_SQL, [incoming.mst]);
+      const current = await client.query<{ id?: unknown; company_name?: unknown }>(READ_BINDING_FOR_UPDATE_SQL, [incoming.mst]);
+      const currentId = `${current.rows[0]?.id ?? ''}`.trim();
+      const currentCompany = `${current.rows[0]?.company_name ?? ''}`.trim();
+      const currentAgents = currentId
+        ? ((await client.query<{ agent_name?: unknown }>(READ_BINDING_AGENTS_SQL, [currentId])).rows ?? []).map((row) =>
+            `${row.agent_name ?? ''}`.trim(),
+          )
+        : [];
+
+      const merged: HqAgencyBindingDocument = {
+        ...incoming,
+        company: incoming.company || currentCompany,
+        agents: mergeHqAgentLists(currentAgents, incoming.agents),
+      };
+      merged.agent = merged.agents.join(', ');
+
+      const bindingIdResult = await client.query<BindingIdentityRow>(UPSERT_BINDING_SQL, [
+        currentId || randomUUID(),
+        merged.mst,
+        merged.company,
+        merged.updatedAt,
+        null,
+      ]);
+      const bindingId = `${bindingIdResult.rows[0]?.id ?? ''}`.trim();
+
+      await client.query(DELETE_BINDING_AGENTS_SQL, [bindingId]);
+      for (const [index, agentName] of merged.agents.entries()) {
+        await client.query(INSERT_BINDING_AGENT_SQL, [
+          bindingId,
+          index,
+          agentName,
+          normalizeAgentName(agentName),
+        ]);
+      }
+
+      const historyToWrite =
+        normalizedHistory.length > 0
+          ? normalizedHistory
+          : buildMergeHistoryEntries(incoming.mst, currentCompany, currentAgents, merged, incoming.updatedBy, incoming.updatedAt);
+
+      for (const entry of historyToWrite) {
+        await client.query(INSERT_BINDING_EVENT_SQL, [
+          bindingId,
+          merged.mst,
+          entry.type,
+          JSON.stringify({
+            field: entry.field,
+            from: entry.from,
+            to: entry.to,
+          }),
+          entry.actor,
+          entry.timestamp,
+        ]);
+      }
+
+      return cloneHqBindingDocument(merged);
+    });
+  }
+
   async deleteBinding(mst: string, historyEntries: readonly HqAgencyHistoryMutationEntry[]): Promise<void> {
     const normalizedHistory = cloneHqHistoryMutationEntries(historyEntries);
 
@@ -191,4 +275,24 @@ async function initializeHqAgenciesStorage(pool: PoolLike): Promise<void> {
 
 export function normalizeAgentName(value: string): string {
   return stripDiacritics(value.trim()).toLowerCase();
+}
+
+function buildMergeHistoryEntries(
+  mst: string,
+  previousCompany: string,
+  previousAgents: readonly string[],
+  next: HqAgencyBindingDocument,
+  actor: string,
+  timestamp: string,
+): HqAgencyHistoryMutationEntry[] {
+  const entries: HqAgencyHistoryMutationEntry[] = [];
+  const previousAgent = previousAgents.filter(Boolean).join(', ');
+  const type = previousAgents.length > 0 || previousCompany ? 'update' : 'create';
+  if (previousCompany !== next.company) {
+    entries.push({ mst, field: 'company', from: previousCompany, to: next.company, actor, timestamp, type });
+  }
+  if (previousAgent !== next.agent) {
+    entries.push({ mst, field: 'agents', from: previousAgent, to: next.agent, actor, timestamp, type });
+  }
+  return entries;
 }

@@ -70,7 +70,7 @@ export function buildReportingReadModels(rowsInput, options = {}) {
 export function buildMonthlyReportingAggregates(rowsInput, options = {}) {
   const rows = filterRowsByRange(normalizeRowList(rowsInput), options.from, options.to);
   const grouped = groupRowsByMonth(rows);
-  const periods = Array.from(grouped.keys()).sort().reverse();
+  const periods = unionMonthPeriods(grouped, options.adjustments, options.from, options.to);
   const items = [];
   const queryKey = buildMonthlyAggregateQueryKey(options);
 
@@ -126,8 +126,9 @@ export function buildMonthlyAggregateQueryKey(query = {}) {
   });
 }
 
-export function buildDefaultMonthlyAggregateQuery(rowsInput) {
-  const periods = Array.from(groupRowsByMonth(normalizeRowList(rowsInput)).keys()).sort();
+export function buildDefaultMonthlyAggregateQuery(rowsInput, adjustmentsInput = []) {
+  const grouped = groupRowsByMonth(normalizeRowList(rowsInput));
+  const periods = unionMonthPeriods(grouped, adjustmentsInput).sort();
   const selectedPeriods = periods.slice(-2);
   if (!selectedPeriods.length) {
     return {
@@ -357,6 +358,35 @@ export function groupRowsByMonth(rows) {
   }
 
   return grouped;
+}
+
+function isValidApprovedSlip(adj) {
+  if (!isRecord(adj) || adj.deletedAt) return false;
+  if (adj.status !== 'approved') return false;
+  return /^\d{4}-\d{2}/.test(normalizeText(adj.month));
+}
+
+function slipMonth(adj) {
+  return normalizeText(adj.month).slice(0, 7);
+}
+
+function monthInRange(period, from, to) {
+  const fromMonth = normalizeText(from).slice(0, 7);
+  const toMonth = normalizeText(to).slice(0, 7);
+  if (fromMonth && period < fromMonth) return false;
+  if (toMonth && period > toMonth) return false;
+  return true;
+}
+
+function unionMonthPeriods(grouped, adjustmentsInput, from, to) {
+  const periods = new Set(grouped.keys());
+  for (const adj of Array.isArray(adjustmentsInput) ? adjustmentsInput : []) {
+    if (!isValidApprovedSlip(adj)) continue;
+    const period = slipMonth(adj);
+    if (!monthInRange(period, from, to)) continue;
+    periods.add(period);
+  }
+  return Array.from(periods).sort().reverse();
 }
 
 export function createMonthlyRange(period, options = {}) {

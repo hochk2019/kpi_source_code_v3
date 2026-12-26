@@ -41,7 +41,17 @@ export default function DeclarationsListTab({
   signedIn = true, // khách xem công khai: false — ẩn bộ lọc đã lưu (cần đăng nhập)
 }) {
   const { url, patchUrl, data, loading, error, reload, api } = useDeclarationsPage({ refreshToken });
-  const [selection, setSelection] = useState(() => new Set());
+  // Giữ lựa chọn qua các trang cùng bộ lọc, bỏ cả kết quả "chọn tất cả" trả về muộn của bộ lọc cũ.
+  const scope = JSON.stringify([
+    url.range, url.month, url.from, url.to, url.q, url.staff, url.team, url.type, url.hq, url.kind, url.flags, url.deleted,
+  ]);
+  const [selected, setSelected] = useState(() => ({ scope, keys: new Set() }));
+  if (selected.scope !== scope) setSelected({ scope, keys: new Set() });
+  const selection = selected.keys;
+  const setSelection = (change) => setSelected((previous) => {
+    if (previous.scope !== scope) return previous;
+    return { scope, keys: typeof change === "function" ? change(previous.keys) : change };
+  });
 
   // Đóng panel chi tiết: xóa decl khỏi URL rồi trả focus về đúng hàng (design 7.4).
   const closePanel = () => {
@@ -66,6 +76,10 @@ export default function DeclarationsListTab({
   // hiện ngay, không tốn một request nào (design 7.7). Điểm KPI tính đúng cách của bảng.
   const [exportProgress, setExportProgress] = useState(null);
   const handleExport = async () => {
+    if (loading || error) {
+      toast.error(TOOLS.exportWhileLoading, { prefix: false });
+      return;
+    }
     const total = data?.total ?? 0;
     const pointForRow = (row) => {
       try {
@@ -123,6 +137,7 @@ export default function DeclarationsListTab({
   const filtersActive = Boolean(
     url.q || url.staff || url.team || url.type || url.hq || url.kind || url.flags || url.deleted,
   );
+  const canReview = access?.canReviewRows === true && url.deleted !== "1";
   const emptyKind = !loading && !error && views.length === 0 ? (filtersActive ? "filtered" : "month") : null;
 
   const toggleFlag = (name) => {
@@ -194,6 +209,8 @@ export default function DeclarationsListTab({
         onReload={reload}
         onExport={handleExport}
         exportProgress={exportProgress}
+        listLoading={loading}
+        listError={Boolean(error)}
         canSavePresets={signedIn}
       />
       {data?.period?.ignored ? (
@@ -203,15 +220,17 @@ export default function DeclarationsListTab({
         </p>
       ) : null}
       <DeclBulkBar
+        key={scope}
         keys={[...selection]}
         total={data?.total ?? 0}
         urlState={url}
         canEdit={access?.canEditRows === true}
+        canReview={canReview}
         api={api}
         rows={views}
         onSelectionChange={(nextKeys) => setSelection(new Set(nextKeys))}
-        onDone={() => {
-          setSelection(new Set());
+        onDone={({ keepSelection } = {}) => {
+          if (!keepSelection) setSelection(new Set());
           reload();
         }}
       />
@@ -227,7 +246,7 @@ export default function DeclarationsListTab({
         onPageSizeChange={(size) => patchUrl({ size, page: 1 })}
         sort={url.sort || "date_desc"}
         onSortChange={(sort) => patchUrl({ sort })}
-        canSelect={access?.canEditRows === true}
+        canSelect={access?.canEditRows === true || canReview}
         selection={selection}
         onToggleRow={onToggleRow}
         onToggleAll={onToggleAll}

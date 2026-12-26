@@ -76,6 +76,7 @@ export const mstReapplyPreviewBodySchema = z.object({
 
 export const mstReapplyBodySchema = mstReapplyPreviewBodySchema.extend({
   expectedWillChange: z.number().int().min(0),
+  expectedChangeFingerprint: z.string().optional(),
 });
 
 export type MstRow = z.infer<typeof mstRowSchema>;

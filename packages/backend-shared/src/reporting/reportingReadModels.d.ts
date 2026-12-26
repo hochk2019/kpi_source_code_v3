@@ -45,7 +45,10 @@ export function buildMonthlyAggregateQueryKey(query?: {
   limit?: number;
 }): string;
 
-export function buildDefaultMonthlyAggregateQuery(rowsInput: unknown[]): {
+export function buildDefaultMonthlyAggregateQuery(
+  rowsInput: unknown[],
+  adjustmentsInput?: unknown[],
+): {
   from: string;
   to: string;
 };

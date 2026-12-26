@@ -1,6 +1,8 @@
 // Phần thuần của trợ lý AI phía giao diện (spec ai-assistant): mô tả trang đang xem để gửi kèm câu hỏi,
 // tách câu trả lời thành khối hiển thị an toàn, và danh sách mẫu kết nối cho trang Quản trị.
 
+import { computeQuickRange } from "../../../packages/domain/src/reportingDateRanges.js";
+
 const TAB_LABELS = {
   reports: "Báo cáo KPI",
   import: "Tờ khai",
@@ -19,9 +21,24 @@ const REPORT_VIEW_LABELS = {
   adjustments: "Điểm cộng trừ",
 };
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH = /^\d{4}-\d{2}$/;
+const pad = (value) => String(value).padStart(2, "0");
+
+function monthBounds(ym) {
+  if (!MONTH.test(ym)) return null;
+  const year = Number(ym.slice(0, 4));
+  const month = Number(ym.slice(5, 7));
+  if (month < 1 || month > 12) return null;
+  const last = new Date(year, month, 0).getDate();
+  return { from: `${ym}-01`, to: `${ym}-${pad(last)}` };
+}
+
+function currentMonthBounds(now) {
+  return monthBounds(`${now.getFullYear()}-${pad(now.getMonth() + 1)}`);
+}
 
 /** Trang và kỳ người dùng đang xem, lấy từ chuỗi truy vấn của URL. */
-export function describePage(search) {
+export function describePage(search, now = new Date()) {
   const params = new URLSearchParams(search || "");
   const tab = TAB_LABELS[params.get("tab")] ? params.get("tab") : "reports";
   const page = tab === "reports"
@@ -29,7 +46,22 @@ export function describePage(search) {
     : TAB_LABELS[tab];
   const from = params.get("from") || "";
   const to = params.get("to") || "";
-  return ISO_DAY.test(from) && ISO_DAY.test(to) && from <= to ? { page, from, to } : { page };
+  if (ISO_DAY.test(from) && ISO_DAY.test(to) && from <= to) return { page, from, to };
+
+  const range = params.get("range") || "";
+  if (range === "all" || range === "all_time") return { page, periodScope: "all" };
+
+  const month = monthBounds(params.get("month") || "");
+  if (month) return { page, ...month };
+
+  if (tab === "reports") {
+    const quick = range && range !== "custom" ? range : "this_month";
+    const computed = computeQuickRange(quick, now);
+    if (computed?.from && computed?.to) return { page, from: computed.from, to: computed.to };
+    return { page, periodScope: "all" };
+  }
+
+  return { page, ...currentMonthBounds(now) };
 }
 
 // **đậm** hoặc [chữ](đường dẫn); đường dẫn được phép chứa một cặp ngoặc lồng.

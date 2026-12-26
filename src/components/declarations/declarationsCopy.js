@@ -214,9 +214,37 @@ export const RESULT = {
   deleteReason: "Lý do (không bắt buộc)",
   deleteConfirm: "Xoá <n> tờ khai",
   deleted: "Đã xoá <n> tờ khai.",
+  deletedPartial: "Đã xóa <done> tờ. Còn <locked> tờ đã khóa.",
+  deleteBlockedReviewed: "Tờ khai đã rà soát, không thể xoá.",
   restore: "Khôi phục",
   restored: "Đã khôi phục tờ khai.",
 };
+
+/** Phản hồi POST /imports/delete: có thể là `{ ok, result }` hoặc chỉ `result`. */
+export function normalizeDeleteResult(response) {
+  if (response?.result && typeof response.result === "object") return response.result;
+  return response && typeof response === "object" ? response : {};
+}
+
+/** Số tờ đã xoá thực tế và tờ bị khoá rà soát từ máy chủ. */
+export function deleteResultMessage(resultLike) {
+  const result = normalizeDeleteResult(resultLike);
+  const done = Number(result.done) || 0;
+  const locked = Number(result.reviewLocked) || 0;
+  if (done > 0 && locked > 0) return fillCopy(RESULT.deletedPartial, { done, locked });
+  if (done > 0) return fillCopy(RESULT.deleted, { n: done });
+  if (locked > 0) return RESULT.deleteBlockedReviewed;
+  return fillCopy(RESULT.deleted, { n: 0 });
+}
+
+/** Giữ các key chưa bị xoá (khoá rà soát, không tìm thấy, …) sau lệnh xoá hàng loạt. */
+export function keysKeptAfterDelete(keys, response) {
+  const result = normalizeDeleteResult(response);
+  const outcomes = Array.isArray(result.outcomes) ? result.outcomes : null;
+  if (!outcomes) return [];
+  const removed = new Set(outcomes.filter((item) => item.outcome === "done").map((item) => item.key));
+  return keys.filter((key) => !removed.has(key));
+}
 
 // tools / presets
 export const TOOLS = {
@@ -228,6 +256,9 @@ export const TOOLS = {
   exporting: "Đang xuất <done>/<total>…",
   exportOverLimit: "Danh sách có <total> tờ khai, vượt giới hạn 20.000 tờ mỗi lần xuất. Hãy chọn kỳ ngắn hơn.",
   exportDone: "Đã xuất <total> tờ khai ra Excel.",
+  exportWhileLoading: "Danh sách đang tải, vui lòng đợi xong rồi xuất lại.",
+  exportCountShort: "Xuất không đủ: cần <total> tờ, chỉ đọc được <done>.",
+  exportDuplicateRows: "Xuất bị trùng dòng trong danh sách; hãy tải lại rồi thử lại.",
 };
 
 export const PRESETS = {

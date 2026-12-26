@@ -1,3 +1,4 @@
+import React, { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -226,6 +227,66 @@ describe('ChangePasswordDialog (E1)', () => {
     expect(onClose).not.toHaveBeenCalled();
 
     expect(screen.getByText('Đổi mật khẩu trước khi tiếp tục')).toBeInTheDocument();
+  });
+
+  it('mo dialog focus vao mat khau hien tai; Tab va Shift+Tab quay vong trong hop', async () => {
+    const user = userEvent.setup();
+    render(<ChangePasswordDialog currentUser={currentUser} onClose={vi.fn()} />);
+
+    expect(screen.getByLabelText('Mật khẩu hiện tại')).toHaveFocus();
+
+    await user.tab();
+    expect(screen.getByLabelText('Mật khẩu mới')).toHaveFocus();
+
+    await user.tab();
+    expect(screen.getByLabelText('Nhập lại mật khẩu mới')).toHaveFocus();
+
+    const cancelButton = screen.getByRole('button', { name: 'Hủy' });
+    const submitButton = screen.getByRole('button', { name: 'Đổi mật khẩu' });
+    await user.tab();
+    expect(cancelButton).toHaveFocus();
+    await user.tab();
+    expect(submitButton).toHaveFocus();
+
+    await user.tab();
+    expect(screen.getByLabelText('Mật khẩu hiện tại')).toHaveFocus();
+
+    submitButton.focus();
+    await user.tab({ shift: true });
+    expect(cancelButton).toHaveFocus();
+  });
+
+  it('dong dialog tra focus ve nut mo truoc do', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    function OpenerHarness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Mở đổi mật khẩu
+          </button>
+          {open ? (
+            <ChangePasswordDialog
+              currentUser={currentUser}
+              onClose={(changed) => {
+                setOpen(false);
+                onClose(changed);
+              }}
+            />
+          ) : null}
+        </>
+      );
+    }
+
+    render(<OpenerHarness />);
+
+    const opener = screen.getByRole('button', { name: 'Mở đổi mật khẩu' });
+    await user.click(opener);
+    await user.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    expect(onClose).toHaveBeenCalledWith(false);
+    expect(opener).toHaveFocus();
   });
 
   it('forced: nut Dang xuat goi onLogout', async () => {

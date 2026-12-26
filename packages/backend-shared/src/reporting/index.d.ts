@@ -292,6 +292,7 @@ export function pickDetailRows(
 export function buildMonthlyAggregateQueryKey(query?: Record<string, unknown>): string;
 export function buildDefaultMonthlyAggregateQuery(
   rowsInput: readonly Record<string, unknown>[],
+  adjustmentsInput?: readonly Record<string, unknown>[],
 ): Record<string, unknown>;
 export function listReportingSchedules(
   entriesInput: readonly Record<string, unknown>[],

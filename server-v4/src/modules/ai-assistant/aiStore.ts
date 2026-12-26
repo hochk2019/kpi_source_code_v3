@@ -97,17 +97,22 @@ export interface AiStore {
   addMessage(message: AiMessage): Promise<void>;
   /** Tin nhắn của một cuộc trò chuyện, cũ trước; chỉ lấy `limit` tin gần nhất. */
   listMessages(conversationId: string, limit: number): Promise<AiMessage[]>;
-  setMessageHelpful(id: string, username: string, helpful: boolean): Promise<AiMessage | null>;
+  setMessageHelpful(id: string, username: string, helpful: boolean): Promise<{ message: AiMessage; previousHelpful: boolean | null } | null>;
   searchMessages(username: string, query: string, limit: number): Promise<AiMessage[]>;
   countQuestionsSince(username: string, sinceIso: string): Promise<number>;
 
   listLearnings(): Promise<AiLearning[]>;
   saveLearning(learning: AiLearning): Promise<void>;
   deleteLearning(id: string): Promise<void>;
-  bumpLearning(id: string, field: 'uses' | 'helpful'): Promise<void>;
+  bumpLearning(id: string, field: 'uses' | 'helpful', delta?: number): Promise<void>;
 
   saveAction(action: AiAction): Promise<void>;
   readAction(id: string): Promise<AiAction | null>;
+  /**
+   * Chỉ một yêu cầu được nhận việc đang chờ. confirm đánh dấu đang xử lý; cancel chuyển sang đã hủy.
+   * Trả bản ghi sau khi nhận, hoặc null nếu việc không còn chờ.
+   */
+  claimAction(id: string, username: string, intent: 'confirm' | 'cancel'): Promise<AiAction | null>;
 
   addUsage(usage: AiUsageInput): Promise<void>;
   tokensSince(sinceIso: string): Promise<number>;
@@ -187,8 +192,9 @@ export function createMemoryAiStore(): AiStore {
     async setMessageHelpful(id, username, helpful) {
       const found = messages.find((item) => item.id === id && item.username === username && item.role === 'assistant');
       if (!found) return null;
+      const previousHelpful = found.helpful;
       found.helpful = helpful;
-      return copy(found);
+      return { message: copy(found), previousHelpful };
     },
     async searchMessages(username, query, limit) {
       const needle = fold(query.trim());
@@ -211,9 +217,9 @@ export function createMemoryAiStore(): AiStore {
     async deleteLearning(id) {
       learnings.delete(id);
     },
-    async bumpLearning(id, field) {
+    async bumpLearning(id, field, delta = 1) {
       const found = learnings.get(id);
-      if (found) found[field] += 1;
+      if (found) found[field] = Math.max(0, found[field] + delta);
     },
     async saveAction(action) {
       actions.set(action.id, copy(action));
@@ -221,6 +227,13 @@ export function createMemoryAiStore(): AiStore {
     async readAction(id) {
       const found = actions.get(id);
       return found ? copy(found) : null;
+    },
+    async claimAction(id, username, intent) {
+      const found = actions.get(id);
+      if (!found || found.username !== username || found.status !== 'pending' || found.result?.claimed === true) return null;
+      if (intent === 'cancel') found.status = 'cancelled';
+      else found.result = { claimed: true };
+      return copy(found);
     },
     async addUsage(input) {
       usage.push({ ...input, at: new Date().toISOString() });

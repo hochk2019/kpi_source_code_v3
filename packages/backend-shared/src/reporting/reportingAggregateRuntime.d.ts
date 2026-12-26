@@ -9,7 +9,10 @@ export interface ReportingAggregateRuntimeOptions {
   buildReportingJobRunCollection?: (items: unknown[], options: Record<string, unknown>) => Record<string, unknown>;
   buildReportingJobRun?: (input: Record<string, unknown>) => Record<string, unknown>;
   buildMonthlyAggregateQueryKey?: (query: Record<string, unknown>) => string;
-  buildDefaultMonthlyAggregateQuery?: (rows: unknown[]) => Record<string, unknown>;
+  buildDefaultMonthlyAggregateQuery?: (
+    rows: unknown[],
+    adjustments?: unknown[],
+  ) => Record<string, unknown>;
   resolveReportingRule?: (input: unknown, requestedId: string) => Record<string, unknown> | null;
   readRelationalMonthlyAggregateEntries?: (key: string) => Record<string, unknown>[];
   readRelationalJobRuns?: (key: string) => Record<string, unknown>[];
@@ -41,6 +44,7 @@ export interface ReportingAggregateRuntime {
   hasMonthlyReportingAggregateQuery(query: unknown): boolean;
   resolveDefaultMonthlyReportingAggregateQuery(
     rowsInput: unknown[],
+    adjustmentsInput?: unknown[],
   ): { from: string; to: string } | null;
   buildMonthlyReportingAggregateData(
     sourceSnapshotInput: unknown,

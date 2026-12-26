@@ -35,8 +35,8 @@ const errorText = (error) => error?.message || String(error || "");
 // làm (loadXlsx + normalizeWorkbookCellText + sheet_to_json raw:false + findCell/toISO của
 // importSheet.js) NHƯNG không thừa hưởng thay thế lặng lẽ: ô ngày không rỗng mà không đọc được
 // là lỗi dòng, không bao giờ rơi về ngày "Áp dụng từ" đã chọn hay cuối rỗng. Ngày của chính
-// dòng (nếu có) được dùng; ô trống mới dùng ngày chọn trong dialog. Ngày kết thúc chỉ kiểm
-// hợp lệ (giai đoạn chuyển giao luôn mở đầu cuối theo buildHandoverChanges).
+// dòng (nếu có) được dùng; ô trống mới dùng ngày chọn trong dialog. Ngày kết thúc được gửi
+// đúng như đã nhập; hết ngày cuối vẫn hiệu lực, ngày kế tiếp thì hết.
 
 const text = (value) => String(value ?? "").trim();
 
@@ -178,10 +178,12 @@ function classifyImportRows(rawRows, { fallbackFrom = "", periodsByMst = new Map
       person_export: row.person_export,
       team: row.team,
       from,
+      to: row.toISO || "",
     };
     const periods = periodsByMst.get(row.mst) || [];
     const container = periods.find((period) => containsDate(period, from));
-    if (container && samePersons(container, input)) {
+    const sameEnd = !row.toISO || text(container?.effective_to) === row.toISO;
+    if (container && samePersons(container, input) && sameEnd) {
       valid.push({ ...row, from, resolution: "unchanged", changes: [], agencyLabels, agencyChange });
       continue;
     }

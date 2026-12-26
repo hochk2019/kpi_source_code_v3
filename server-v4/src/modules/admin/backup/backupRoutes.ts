@@ -8,11 +8,20 @@ import express, { type Router } from 'express';
 import fs from 'node:fs';
 
 import { requireView, sendAdminError } from '../adminHttp.js';
-import { formatHmDdMmYyyy, isValidBackupId } from './backupFormat.js';
+import {
+  BACKUP_LARGE_IMPORT_MAX_BYTES,
+  BACKUP_UPLOAD_MAX_BYTES,
+  backupIdTimestampParts,
+  formatHmDdMmYyyy,
+  isValidBackupId,
+} from './backupFormat.js';
 import {
   backupFilePath,
   isValidBackupTime,
   isValidKeepCount,
+  dockerBackupVolumeRoot,
+  isAllowedDockerBackupDirectory,
+  isDockerBackupRuntime,
   listBackupItems,
   probeDirectoryWritable,
   readBackupSettings,
@@ -27,9 +36,13 @@ import type { AdminRouterOptions } from '../adminRoutes.js';
 
 const BUSY_MESSAGE = 'Đang có một lượt sao lưu hoặc khôi phục chạy. Đợi xong rồi thử lại.';
 const NOT_WRITABLE_MESSAGE = 'Thư mục này không ghi được. Chọn thư mục khác.';
+const OUTSIDE_VOLUME_MESSAGE =
+  'Khi chạy Docker chỉ được chọn thư mục nằm trên ổ lưu trữ sao lưu đã gắn.';
 const NOT_FOUND_MESSAGE = 'Không tìm thấy bản sao lưu.';
 const INTERNAL_MESSAGE = 'Có lỗi xảy ra. Thử lại sau.';
 const INVALID_ID_MESSAGE = 'Tên bản sao lưu không hợp lệ.';
+const UPLOAD_TOO_LARGE_MESSAGE =
+  'File vượt giới hạn 64 MiB. Chép file vào thư mục sao lưu trên máy chủ rồi dùng Nhập bản lớn.';
 
 type PoolLike = {
   query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>;
@@ -60,6 +73,7 @@ export function buildAdminBackupRouter(options: AdminRouterOptions): Router {
       const settings = await readBackupSettings(pool);
       const schemaVersion = await currentSchemaVersion();
       const directory = resolveBackupDirectory(settings);
+      const volumeDirectory = dockerBackupVolumeRoot();
       res.json({
         ok: true,
         settings: {
@@ -68,11 +82,15 @@ export function buildAdminBackupRouter(options: AdminRouterOptions): Router {
           keep: settings.keep,
           directory: settings.directory,
         },
+        directoryLocked: isDockerBackupRuntime(),
+        volumeDirectory,
         // Tat sao luu tu dong thi khong con "lan ke tiep" — quyet dinh C1 ghi tai progress.
         nextRunAt: settings.enabled ? computeNextRunAt(settings.time) : null,
         lastRestore: settings.lastRestore,
         schemaVersion,
         items: listBackupItems(directory, schemaVersion),
+        maxUploadBytes: BACKUP_UPLOAD_MAX_BYTES,
+        largeImportMaxBytes: BACKUP_LARGE_IMPORT_MAX_BYTES,
       });
     } catch (error) {
       serverError(res, error);
@@ -139,6 +157,10 @@ export function buildAdminBackupRouter(options: AdminRouterOptions): Router {
 
       const trimmedDirectory = typeof directory === 'string' && directory.trim() ? directory.trim() : null;
       if (trimmedDirectory) {
+        if (!isAllowedDockerBackupDirectory(trimmedDirectory)) {
+          sendAdminError(res, 400, 'directory_outside_volume', OUTSIDE_VOLUME_MESSAGE);
+          return;
+        }
         const writable = await probeDirectoryWritable(trimmedDirectory);
         if (!writable) {
           sendAdminError(res, 400, 'directory_not_writable', NOT_WRITABLE_MESSAGE);
@@ -193,12 +215,11 @@ export function buildAdminBackupRouter(options: AdminRouterOptions): Router {
 
       // Thoi diem trong ten file la gio local luc tao — dung no cho cau su kien,
       // ke ca khi file hong khong doc duoc header (quyet dinh C1 ghi tai progress).
-      const stamp = /^kpi-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-/.exec(id);
+      const stamp = backupIdTimestampParts(id);
       let when = '';
       if (stamp) {
-        const [, year, month, day, hour, minute, second] = stamp;
         when = formatHmDdMmYyyy(
-          new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second)),
+          new Date(stamp.year, stamp.month - 1, stamp.day, stamp.hour, stamp.minute, stamp.second),
         );
       }
       await options.events?.record({
@@ -258,6 +279,16 @@ export function buildAdminBackupRouter(options: AdminRouterOptions): Router {
     express.raw({ type: 'application/octet-stream', limit: '64mb' }),
     restoreRoute(async (req, res, _account, restore) => {
       const outcome = await restore.upload(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+      send(res, outcome, () => ({ ok: true, item: outcome.ok ? outcome.item : null }));
+    }),
+  );
+
+  // POST /api/v4/admin/backups/import-server-file — nhap ban lon da chep vao thu muc sao luu.
+  router.post(
+    '/backups/import-server-file',
+    restoreRoute(async (req, res, _account, restore) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const outcome = await restore.importServerFile(body.name);
       send(res, outcome, () => ({ ok: true, item: outcome.ok ? outcome.item : null }));
     }),
   );

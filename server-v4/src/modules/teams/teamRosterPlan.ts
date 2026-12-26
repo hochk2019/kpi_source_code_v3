@@ -26,7 +26,7 @@ export type TeamEvent = { type: string; payload: Record<string, unknown> };
 export type PlanEffect =
   | { type: 'renameTeam'; teamId: string; from: string; to: string }
   | { type: 'renameMember'; memberId: string; to: string }
-  | { type: 'restampDeclarations'; memberId: string; names: string[]; toTeam: string; fromDate: string; toDate?: string; expected: number }
+  | { type: 'restampDeclarations'; memberId: string; names: string[]; toTeam: string; fromDate: string; toDate?: string; expected: number; expectedFingerprint?: string }
   | { type: 'guardUnused'; memberId: string; names: string[] };
 export type PlanResult = { state: RosterState; events: TeamEvent[]; effects: PlanEffect[] };
 
@@ -38,11 +38,11 @@ export type TeamCommand =
   | { type: 'setTeamLead'; teamId: string; memberId: string | null }
   | { type: 'addMember'; teamId: string; name: string; aliases?: string[]; notes?: string }
   | { type: 'updateMember'; memberId: string; name?: string; aliases?: string[]; notes?: string }
-  | { type: 'moveMember'; memberId: string; toTeamId: string; from: string; updateDeclarations?: boolean; expectedDeclarations?: number }
+  | { type: 'moveMember'; memberId: string; toTeamId: string; from: string; updateDeclarations?: boolean; expectedDeclarations?: number; expectedDeclarationFingerprint?: string }
   | { type: 'leaveMember'; memberId: string; from: string }
   | { type: 'returnMember'; memberId: string; teamId: string; from: string }
   | { type: 'removeMember'; memberId: string }
-  | { type: 'changePeriodStart'; memberId: string; from: string; newFrom: string; updateDeclarations?: boolean; expectedDeclarations?: number }
+  | { type: 'changePeriodStart'; memberId: string; from: string; newFrom: string; updateDeclarations?: boolean; expectedDeclarations?: number; expectedDeclarationFingerprint?: string }
   | { type: 'changeLeaveDate'; memberId: string; leftOn: string; newLeftOn: string };
 
 export class TeamPlanError extends Error {
@@ -187,11 +187,23 @@ function planCreateTeam(state: RosterState, cmd: { name: string; kind?: 'team' |
   events.push({ type: 'team_created', payload: { teamId: id, name: text, kind } });
 }
 
+function failIfRenameAmbiguous(state: RosterState, team: TeamState): void {
+  const key = keyOf(team.name);
+  const other = state.teams.find((entry) => entry.id !== team.id && keyOf(entry.name) === key);
+  if (!other) return;
+  fail(
+    409,
+    'team_rename_ambiguous',
+    `Không đổi được tên ${team.name} vì còn tổ khác đang dùng tên này. Lịch sử tờ khai và phiếu chưa xác định được đúng tổ.`,
+  );
+}
+
 function planRenameTeam(state: RosterState, cmd: { teamId: string; name: string }, events: TeamEvent[], effects: PlanEffect[]): void {
   const team = requireActiveTeam(state, cmd.teamId);
   const text = validateName(cmd.name);
   if (text === team.name) noChange();
   failIfTeamNameTaken(state, text, team.id);
+  failIfRenameAmbiguous(state, team);
   const from = team.name;
   team.name = text;
   events.push({ type: 'team_renamed', payload: { teamId: team.id, from, to: text } });
@@ -287,7 +299,7 @@ function planUpdateMember(state: RosterState, cmd: { memberId: string; name?: st
   events.push({ type: 'member_updated', payload: { memberId: member.id, name: finalName, changes } });
 }
 
-function planMoveMember(state: RosterState, cmd: { memberId: string; toTeamId: string; from: string; updateDeclarations?: boolean; expectedDeclarations?: number }, ctx: PlanContext, events: TeamEvent[], effects: PlanEffect[]): void {
+function planMoveMember(state: RosterState, cmd: { memberId: string; toTeamId: string; from: string; updateDeclarations?: boolean; expectedDeclarations?: number; expectedDeclarationFingerprint?: string }, ctx: PlanContext, events: TeamEvent[], effects: PlanEffect[]): void {
   const member = requireMember(state, cmd.memberId);
   if (!member.active) fail(409, 'member_inactive', `${member.name} đã nghỉ. Hãy dùng “Cho đi làm lại”.`);
   const team = requireActiveTeam(state, cmd.toTeamId);
@@ -317,7 +329,7 @@ function planMoveMember(state: RosterState, cmd: { memberId: string; toTeamId: s
   clearLead(state, member.id, member.name, events);
   events.push({ type: 'member_moved', payload: { memberId: member.id, name: member.name, fromTeam: fromTeamName, toTeam: team.name, from: date } });
   if (cmd.updateDeclarations) {
-    effects.push({ type: 'restampDeclarations', memberId: member.id, names: [member.name, ...member.aliases], toTeam: team.name, fromDate: date, expected: cmd.expectedDeclarations ?? -1 });
+    effects.push({ type: 'restampDeclarations', memberId: member.id, names: [member.name, ...member.aliases], toTeam: team.name, fromDate: date, expected: cmd.expectedDeclarations ?? -1, expectedFingerprint: cmd.expectedDeclarationFingerprint });
   }
 }
 
@@ -373,7 +385,7 @@ function sortedMine(state: RosterState, memberId: string): MembershipState[] {
 
 function planChangePeriodStart(
   state: RosterState,
-  cmd: { memberId: string; from: string; newFrom: string; updateDeclarations?: boolean; expectedDeclarations?: number },
+  cmd: { memberId: string; from: string; newFrom: string; updateDeclarations?: boolean; expectedDeclarations?: number; expectedDeclarationFingerprint?: string },
   ctx: PlanContext,
   events: TeamEvent[],
   effects: PlanEffect[],
@@ -429,6 +441,7 @@ function planChangePeriodStart(
       fromDate: earlier ? newDate : oldDate,
       toDate: dayBefore(earlier ? oldDate : newDate),
       expected: cmd.expectedDeclarations ?? -1,
+      expectedFingerprint: cmd.expectedDeclarationFingerprint,
     });
   }
 }

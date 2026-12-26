@@ -212,6 +212,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     error: "",
   });
   const timelineImpactRequestRef = useRef(0);
+  const previewRuleVersionRef = useRef(null);
 
   useEffect(() => {
     if (!impactOpen || !isYmd(effectiveFrom) || !rule) {
@@ -221,6 +222,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
 
     const requestId = timelineImpactRequestRef.current + 1;
     timelineImpactRequestRef.current = requestId;
+    previewRuleVersionRef.current = Number.isFinite(Number(rule?.version)) ? Number(rule.version) : null;
     setTimelineImpact((prev) => ({ ...prev, status: "loading", error: "" }));
 
     simulateRuleTimelineImpactOnServer({
@@ -518,7 +520,11 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
       await handleSave();
       return;
     }
-    const outcome = await runWrite(() => setDefaultRule(rule.id, { actor, effectiveFrom }));
+    const outcome = await runWrite(() => setDefaultRule(rule.id, {
+      actor,
+      effectiveFrom,
+      expectedVersion: previewRuleVersionRef.current ?? rule.version,
+    }));
     if (!outcome) return;
     if (!outcome.ok) {
       await alert(outcome.error?.message || "Không thể đặt bộ quy tắc mặc định.");
@@ -528,7 +534,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     setCollection(outcome.value);
     setVersion((prev) => prev + 1);
     await alert(`Đã đặt "${rule.name}" làm bộ quy tắc mặc định.`);
-  }, [impactMode, handleSave, runWrite, rule.id, rule.name, actor, effectiveFrom, alert]);
+  }, [impactMode, handleSave, runWrite, rule.id, rule.name, rule.version, actor, effectiveFrom, alert]);
 
   // Nút "Đặt mặc định" (design 6.3): mở hộp thoại tác động ở chế độ đặt mặc định — before là lịch hiện tại,
   // after là lịch + mốc của bộ này từ ngày áp dụng. Không xem trước đối chiếu vì nội dung quy tắc không đổi.

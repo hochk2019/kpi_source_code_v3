@@ -126,6 +126,32 @@ describe('D2 — bo loc ghi URL va mot refetch theo sau (design 2.4, 10.3)', () 
 });
 
 describe('D2 — tai them va xoa bo loc', () => {
+  it('đổi bộ lọc phải bỏ con trỏ cũ và không trộn trang cũ nếu lần tải mới lỗi', async () => {
+    let fail;
+    getLog.mockResolvedValueOnce(page([logItem()], 'cursor-old'))
+      .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    renderView();
+    await screen.findByRole('button', { name: 'Tải thêm' });
+    fireEvent.change(screen.getByLabelText('Khu vực'), { target: { value: 'export' } });
+    await waitFor(() => expect(getLog).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('button', { name: 'Tải thêm' })).toBeNull();
+    expect(screen.queryByText(logItem().summary)).toBeNull();
+    fail(new Error('offline'));
+    await waitFor(() => expect(screen.queryByText('Đang tải…')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Tải thêm' })).toBeNull();
+  });
+
+  it('nội dung nhật ký có nút mở chi tiết bằng bàn phím', async () => {
+    getLog.mockResolvedValue(page([logItem()]));
+    getLogDetail.mockResolvedValue({ ok: true, item: { ...logItem(), changes: [], facts: [] } });
+    renderView();
+    const trigger = await screen.findByRole('button', { name: logItem().summary });
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    await waitFor(() => expect(getLogDetail).toHaveBeenCalledWith('sys:1'));
+  });
+
   it('Tai them gui before = nextBefore va noi them dong vao cuoi bang', async () => {
     getLog
       .mockResolvedValueOnce(page([logItem()], '2026-12-15T02:00:00Z|sys:1'))

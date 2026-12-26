@@ -746,6 +746,7 @@ describe("server-v4 MST assignment reapply routes (mst-assignment-periods C1)", 
       to: null,
       includeManual: false,
       expectedWillChange: 2,
+      expectedChangeFingerprint: undefined,
       actor: "manager",
       now: expect.any(String),
     });

@@ -123,8 +123,8 @@ beforeEach(() => {
   apiStub.getDetail.mockResolvedValue(makeDetail());
   apiStub.bulk.mockResolvedValue({ ok: true, changed: 1, unchanged: 0, skippedReviewed: 0, failed: 0 });
   apiStub.patchLicenses.mockResolvedValue({ ok: true });
-  apiStub.review.mockResolvedValue({ ok: true });
-  apiStub.unreview.mockResolvedValue({ ok: true });
+  apiStub.review.mockResolvedValue({ ok: true, updated: 1 });
+  apiStub.unreview.mockResolvedValue({ ok: true, updated: 1 });
   apiStub.deleteRows.mockResolvedValue({ ok: true });
   apiStub.restoreRows.mockResolvedValue({ ok: true });
   rosterOverview.mockResolvedValue(ROSTER_PAYLOAD);
@@ -152,6 +152,20 @@ const makePage = () => ({
 });
 
 describe("panel mở từ danh sách", () => {
+  it("chỉ có quyền rà soát được chọn tờ, giữ khi chuyển trang và bỏ khi đổi bộ lọc", async () => {
+    apiStub.getPage.mockResolvedValue(makePage());
+    render(<DeclarationsListTab access={{ ...ACCESS_EDITOR, canEditRows: false }} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Chọn tờ 309247361200/ }));
+    const action = () => screen.queryByRole("button", { name: "Đánh dấu đã rà soát" });
+    expect(action()).toBeTruthy();
+    window.history.replaceState(null, "", "/?page=2");
+    fireEvent(window, new PopStateEvent("popstate"));
+    expect(action()).toBeTruthy();
+    window.history.replaceState(null, "", "/?q=khac");
+    fireEvent(window, new PopStateEvent("popstate"));
+    expect(action()).toBeNull();
+  });
+
   it("click hàng mở panel và ghi decl lên URL", async () => {
     apiStub.getPage.mockResolvedValue(makePage());
     render(<DeclarationsListTab access={ACCESS_EDITOR} refreshToken={0} />);
@@ -288,6 +302,35 @@ describe("phân quyền form", () => {
 });
 
 describe("hành động rà soát / xoá / khôi phục", () => {
+  it("chỉ có quyền rà soát vẫn mở được nút và thấy trạng thái mới sau khi tải lại", async () => {
+    apiStub.getDetail.mockResolvedValueOnce(makeDetail()).mockResolvedValue(makeDetail({ row: makeDetailRow({ reviewed: true }) }));
+    renderPanel({ access: { ...ACCESS_EDITOR, canEditRows: false } });
+    fireEvent.click(await screen.findByRole("button", { name: "Đánh dấu đã rà soát" }));
+    expect(await screen.findByRole("button", { name: "Bỏ rà soát" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Xoá tờ khai" })).toBeNull();
+  });
+
+  it("quyền sửa không thay cho quyền rà soát", async () => {
+    renderPanel({ access: { ...ACCESS_EDITOR, canReviewRows: false } });
+    await screen.findByText("CÔNG TY TNHH SJG VINA");
+    expect(screen.queryByRole("button", { name: "Đánh dấu đã rà soát" })).toBeNull();
+  });
+
+  it("cảnh báo đúng số bản trùng khi máy chủ đã cập nhật nhiều bản ghi", async () => {
+    apiStub.review.mockResolvedValueOnce({ ok: true, updated: 2 });
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Đánh dấu đã rà soát" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Đã cập nhật 2 bản ghi trùng số và nhánh");
+  });
+
+  it("không báo thành công khi máy chủ không thay đổi tờ nào", async () => {
+    apiStub.review.mockResolvedValueOnce({ ok: true, updated: 0 });
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Đánh dấu đã rà soát" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Trạng thái rà soát không thay đổi");
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
   it("Đánh dấu đã rà soát → gọi review route rồi tải lại", async () => {
     const onChanged = vi.fn().mockResolvedValue(undefined);
     renderPanel({ onChanged });
@@ -299,6 +342,10 @@ describe("hành động rà soát / xoá / khôi phục", () => {
   });
 
   it("Xoá tờ khai phải hỏi trước khi gọi máy chủ", async () => {
+    apiStub.deleteRows.mockResolvedValue({
+      ok: true,
+      result: { done: 1, reviewLocked: 0, outcomes: [{ key: KEY, outcome: "done" }] },
+    });
     renderPanel();
     await screen.findByText("CÔNG TY TNHH SJG VINA");
     fireEvent.click(screen.getByRole("button", { name: "Xoá tờ khai" }));
@@ -308,6 +355,21 @@ describe("hành động rà soát / xoá / khôi phục", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Xoá 1 tờ khai$/ }));
     await waitFor(() => expect(apiStub.deleteRows).toHaveBeenCalledTimes(1));
     expect(apiStub.deleteRows.mock.calls[0][0]).toEqual([KEY]);
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Đã xoá 1 tờ khai.", expect.anything()));
+  });
+
+  it("xoá tờ đã rà soát: máy chủ khoá — không toast xoá thành công", async () => {
+    apiStub.deleteRows.mockResolvedValue({
+      ok: true,
+      result: { done: 0, reviewLocked: 1, outcomes: [{ key: KEY, outcome: "review_locked" }] },
+    });
+    renderPanel({ detail: makeDetail({ row: makeDetailRow({ reviewed: true }) }) });
+    await screen.findByText("CÔNG TY TNHH SJG VINA");
+    fireEvent.click(screen.getByRole("button", { name: "Xoá tờ khai" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Xoá 1 tờ khai$/ }));
+    await waitFor(() => expect(apiStub.deleteRows).toHaveBeenCalled());
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect((await screen.findByRole("alert")).textContent).toContain("Tờ khai đã rà soát");
   });
 
   it("tờ đã xoá hiện nút Khôi phục và gọi restore", async () => {

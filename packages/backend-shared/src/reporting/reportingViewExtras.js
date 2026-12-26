@@ -129,16 +129,26 @@ function sumAdjustmentsInWindow(adjustmentsInput, window) {
   return result;
 }
 
-/** Bỏ `rows` của từng nhân viên và từng tổ; giữ mọi thứ khác. */
+/** Bỏ `rows` của từng nhân viên, từng tổ và từng thành viên trong tổ; giữ mọi thứ khác. */
 export function stripDetailRows(readModels) {
   const strip = (item) => {
     const { rows: _rows, ...rest } = item ?? {};
     return rest;
   };
+  const stripTeamItem = (item) => {
+    const { rows: _rows, members, ...rest } = item ?? {};
+    if (!Array.isArray(members)) {
+      return rest;
+    }
+    return {
+      ...rest,
+      members: members.map((member) => strip(member)),
+    };
+  };
   return {
     ...readModels,
     staff: { ...readModels?.staff, items: toList(readModels?.staff?.items).map(strip) },
-    teams: { ...readModels?.teams, items: toList(readModels?.teams?.items).map(strip) },
+    teams: { ...readModels?.teams, items: toList(readModels?.teams?.items).map(stripTeamItem) },
   };
 }
 

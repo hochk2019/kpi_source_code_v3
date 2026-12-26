@@ -113,6 +113,8 @@ export interface KpiAdjustmentsStore {
   readSlipCatalogVersion(version: number): Promise<SlipCatalogVersionDetail | null>;
   readSlipCatalogSnapshot(version: number): Promise<Record<string, unknown> | null>;
   countSlipUsageByOptionKey(): Promise<Record<string, number>>;
+  /** Chạy cả lô ghi trong một giao dịch; lỗi thì hoàn tác mọi ghi trong lô. */
+  runInTransaction?<T>(work: (store: KpiAdjustmentsStore) => Promise<T>): Promise<T>;
 }
 
 export function createDefaultAdjustmentSettings(): KpiAdjustmentSettingsDocument {

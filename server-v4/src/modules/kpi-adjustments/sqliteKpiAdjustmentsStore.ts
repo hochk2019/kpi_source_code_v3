@@ -35,6 +35,8 @@ const CREATE_SQLITE_CATALOG_VERSIONS_SQL =
   ')';
 
 export class SqliteKpiAdjustmentsStore implements KpiAdjustmentsStore {
+  private transactionDatabase?: Database;
+
   constructor(private readonly dbFile: string) {}
 
   async readAdjustmentById(id: string): Promise<KpiAdjustmentStoredRecord | null> {
@@ -66,9 +68,10 @@ export class SqliteKpiAdjustmentsStore implements KpiAdjustmentsStore {
         throw new Error(`KPI adjustment "${record.id}" was not found in sqlite store.`);
       }
 
-      const expectedVersion = record.version ?? 1;
+      // Giống kho PostgreSQL: bản ghi gửi lên mang phiên bản mới, chỉ ghi khi kho còn đúng phiên bản trước đó.
+      const nextVersion = record.version ?? 1;
       const currentVersion = rows[index].version ?? 1;
-      if (currentVersion !== expectedVersion) {
+      if (currentVersion !== nextVersion - 1) {
         throw new Error('version_conflict');
       }
 
@@ -235,6 +238,30 @@ export class SqliteKpiAdjustmentsStore implements KpiAdjustmentsStore {
     });
   }
 
+  async runInTransaction<T>(work: (store: KpiAdjustmentsStore) => Promise<T>): Promise<T> {
+    if (this.transactionDatabase) return work(this);
+    const database = new Database(this.dbFile);
+    try {
+      database.exec('BEGIN IMMEDIATE');
+      const scopedStore = new SqliteKpiAdjustmentsStore(this.dbFile);
+      scopedStore.transactionDatabase = database;
+      try {
+        const result = await work(scopedStore);
+        database.exec('COMMIT');
+        return result;
+      } catch (error) {
+        try {
+          database.exec('ROLLBACK');
+        } catch {
+          // Giữ lỗi gốc nếu SQLite đã tự hoàn tác do lỗi ghi.
+        }
+        throw error;
+      }
+    } finally {
+      database.close();
+    }
+  }
+
   async countSlipUsageByOptionKey(): Promise<Record<string, number>> {
     const rows = await this.withDatabase((database) => this.readAdjustmentRows(database));
     const usage: Record<string, number> = {};
@@ -281,6 +308,7 @@ export class SqliteKpiAdjustmentsStore implements KpiAdjustmentsStore {
   }
 
   private withDatabase<T>(work: (database: Database) => T): T {
+    if (this.transactionDatabase) return work(this.transactionDatabase);
     const database = new Database(this.dbFile);
 
     try {

@@ -7,6 +7,7 @@ import { allowPublicViewer } from '../auth/publicViewer.js';
 import { ReportingController } from './reportingController.js';
 import { ReportingRepository, type ReportingRepositoryReaders } from './ReportingRepository.js';
 import { ReportingService, type ReportingServiceOptions } from './reportingService.js';
+import type { ReportDeliveryRuntime } from '../report-delivery/reportDeliveryRuntime.js';
 
 export type ReportingRouterReaders = ReportingRepositoryReaders;
 
@@ -25,12 +26,13 @@ export function buildReportingRouter(
   serviceOptions: ReportingServiceOptions = {},
   // Trợ lý AI (spec ai-assistant T3) đọc số qua CHÍNH dịch vụ này để dùng chung cache báo cáo.
   serviceOut?: { current?: ReportingService },
+  delivery?: ReportDeliveryRuntime,
 ): Router {
   const router = express.Router();
   const repository = new ReportingRepository(projections, readers);
   const service = new ReportingService(repository, serviceOptions);
   if (serviceOut) serviceOut.current = service;
-  const controller = new ReportingController(service, authStore);
+  const controller = new ReportingController(service, authStore, delivery);
 
   router.get('/__meta', (_req, res) => {
     res.json({ ok: true, module: domainModule });
@@ -67,6 +69,8 @@ export function buildReportingRouter(
   router.get('/schedules', (req, res) => void controller.listSchedules(req, res));
   router.post('/schedules', (req, res) => void controller.saveSchedule(req, res));
   router.delete('/schedules/:id', (req, res) => void controller.deleteSchedule(req, res));
+  router.get('/delivery-runs', (req, res) => void controller.listDeliveryRuns(req, res));
+  router.post('/schedules/:id/test-send', (req, res) => void controller.testSendSchedule(req, res));
 
   return router;
 }

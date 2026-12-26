@@ -24,7 +24,14 @@ function scheduleRecipientsLabel(schedule) {
   return schedule?.recipientsSummary || "Chưa cấu hình";
 }
 
-export function ScheduleTable({ schedules = [], scheduleAggregateStatus, onEdit, onDelete }) {
+export function ScheduleTable({
+  schedules = [],
+  scheduleAggregateStatus,
+  deliveryRuntime,
+  onEdit,
+  onDelete,
+  onTestSend,
+}) {
   return (
     <div className="overflow-x-auto border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)]">
       <table aria-label="Bảng lịch gửi báo cáo" className="w-full min-w-[860px] text-sm">
@@ -42,12 +49,12 @@ export function ScheduleTable({ schedules = [], scheduleAggregateStatus, onEdit,
           {schedules.length === 0 ? (
             <tr>
               <td colSpan={6} className="px-3 py-8 text-center text-sm text-[color:var(--ds-text-muted)]">
-                Chưa có lịch gửi báo cáo. Hãy thêm mới để tự động gửi KPI cho lãnh đạo.
+                Chưa có lịch gửi báo cáo. Hãy thêm mới để lưu lịch phát hành cho lãnh đạo.
               </td>
             </tr>
           ) : (
             schedules.map((schedule) => {
-              const deliveryState = resolveScheduleDeliveryState(schedule, scheduleAggregateStatus);
+              const deliveryState = resolveScheduleDeliveryState(schedule, scheduleAggregateStatus, deliveryRuntime);
               const activeLabel = schedule.active ? "Đang bật" : "Tạm tắt";
               const activeClassName = schedule.active
                 ? "bg-[color:var(--ds-success-soft)] text-[color:var(--ds-success-text)]"
@@ -97,6 +104,11 @@ export function ScheduleTable({ schedules = [], scheduleAggregateStatus, onEdit,
                   </td>
                   <td className="px-3 py-2 align-top text-right">
                     <div className="inline-flex items-center gap-1.5">
+                      {onTestSend ? (
+                        <button type="button" onClick={() => onTestSend(schedule)} className={EDIT_BUTTON_CLASS}>
+                          Gửi thử lịch
+                        </button>
+                      ) : null}
                       <button type="button" onClick={() => onEdit?.(schedule)} className={EDIT_BUTTON_CLASS}>
                         Sửa
                       </button>

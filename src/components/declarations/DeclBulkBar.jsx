@@ -9,7 +9,7 @@ import ConfirmDeleteDialog from "./dialogs/ConfirmDeleteDialog.jsx";
 import SettleDialog from "./operator/SettleDialog.jsx";
 import { OPERATOR_COPY } from "./operator/operatorCopy.js";
 import { rowOperatorState } from "./operator/operatorState.js";
-import { BULK, RESULT, fillCopy } from "./declarationsCopy.js";
+import { BULK, RESULT, deleteResultMessage, fillCopy, keysKeptAfterDelete } from "./declarationsCopy.js";
 
 // Thanh hành động hàng loạt (design 7.6): hiện phía trên bảng khi có ít nhất một tờ được
 // chọn và chỉ với người có quyền sửa. "Chọn tất cả … khớp bộ lọc" gọi keysOnly=1 qua
@@ -27,6 +27,7 @@ export default function DeclBulkBar({
   total = 0,
   urlState,
   canEdit = false,
+  canReview = false,
   api: apiProp,
   reconcileApi,
   rows = [],
@@ -44,7 +45,7 @@ export default function DeclBulkBar({
   }, [keys, rows]);
   const canSettle = selectedRows.some((row) => SETTLE_STATES.has(rowOperatorState(row)));
 
-  if (!canEdit || keys.length === 0) return null;
+  if ((!canEdit && !canReview) || keys.length === 0) return null;
 
   const count = keys.length;
 
@@ -90,7 +91,11 @@ export default function DeclBulkBar({
     try {
       const answer = undo ? await api.unreview(keys) : await api.review(keys);
       const n = Number(answer?.updated) || 0;
-      toast.success(fillCopy(undo ? RESULT.unreviewed : RESULT.reviewed, { n }), { prefix: false });
+      if (n > 0) {
+        toast.success(fillCopy(undo ? RESULT.unreviewed : RESULT.reviewed, { n }), { prefix: false });
+      } else {
+        toast.error("Trạng thái rà soát không thay đổi. Vui lòng kiểm tra lại danh sách.", { prefix: false });
+      }
       onDone();
     } catch (error) {
       fail(error);
@@ -100,9 +105,15 @@ export default function DeclBulkBar({
   };
 
   const submitDelete = async (reason) => {
-    await api.deleteRows(keys, reason);
-    toast.success(fillCopy(RESULT.deleted, { n: count }), { prefix: false });
-    onDone();
+    const response = await api.deleteRows(keys, reason);
+    toast.success(deleteResultMessage(response), { prefix: false });
+    const remaining = keysKeptAfterDelete(keys, response);
+    if (remaining.length > 0) {
+      onSelectionChange(remaining);
+      onDone({ keepSelection: true });
+    } else {
+      onDone();
+    }
   };
 
   const anyBusy = Boolean(busy);
@@ -123,29 +134,41 @@ export default function DeclBulkBar({
         <span className="text-sm text-ds-text-muted">{BULK.limit}</span>
       )}
       <span className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("staff")}>
-          {BULK.assignStaff}
-        </Button>
-        <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("agency")}>
-          {BULK.assignAgency}
-        </Button>
-        <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => runReview(false)}>
-          {BULK.review}
-        </Button>
-        <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => runReview(true)}>
-          {BULK.unreview}
-        </Button>
-        <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("reconcile")}>
-          {BULK.reconcile}
-        </Button>
-        {canSettle ? (
-          <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("settle")}>
-            {OPERATOR_COPY.settle.bulkButton}
-          </Button>
+        {canEdit ? (
+          <>
+            <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("staff")}>
+              {BULK.assignStaff}
+            </Button>
+            <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("agency")}>
+              {BULK.assignAgency}
+            </Button>
+          </>
         ) : null}
-        <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("delete")}>
-          {BULK.delete}
-        </Button>
+        {canReview ? (
+          <>
+            <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => runReview(false)}>
+              {BULK.review}
+            </Button>
+            <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => runReview(true)}>
+              {BULK.unreview}
+            </Button>
+          </>
+        ) : null}
+        {canEdit ? (
+          <>
+            <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("reconcile")}>
+              {BULK.reconcile}
+            </Button>
+            {canSettle ? (
+              <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("settle")}>
+                {OPERATOR_COPY.settle.bulkButton}
+              </Button>
+            ) : null}
+            <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("delete")}>
+              {BULK.delete}
+            </Button>
+          </>
+        ) : null}
         <Button type="button" variant="ghost" size="sm" disabled={anyBusy} onClick={() => onSelectionChange([])}>
           {BULK.clear}
         </Button>

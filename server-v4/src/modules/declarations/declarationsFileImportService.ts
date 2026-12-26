@@ -176,6 +176,7 @@ export class DeclarationsFileImportService {
       const runAt = new Date().toISOString();
       await this.store.commitImportedDeclarations({
         entries: write.entries,
+        restoreDeletedKeys: write.restored ? plan.restoredKeys : [],
         actor: commitActor,
         reason,
         runAt,
@@ -200,7 +201,7 @@ export class DeclarationsFileImportService {
       const response: DeclarationsFileImportResponse = {
         fetched: rows.length,
         imported: write.imported,
-        updated: plan.updated,
+        updated: write.updated,
         skipped: write.skipped,
         reviewLocked: plan.reviewLocked,
         deletedSkipped: write.deletedSkipped,

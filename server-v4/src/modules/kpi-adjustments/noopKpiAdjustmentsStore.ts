@@ -47,5 +47,8 @@ export function createNoopKpiAdjustmentsStore(): KpiAdjustmentsStore {
     async countSlipUsageByOptionKey() {
       return {};
     },
+    async runInTransaction(work) {
+      return work(createNoopKpiAdjustmentsStore());
+    },
   };
 }

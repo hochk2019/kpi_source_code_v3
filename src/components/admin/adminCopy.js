@@ -1,3 +1,5 @@
+import { ACCOUNT_PERMISSION_KEYS } from "../../../packages/domain/src/accountRoles.js";
+
 // admin-area-upgrade (design 10): moi cau chu cua trang Quan tri, nguyen van design. Cac muc
 // D2-D5 them khoi cua minh vao file nay.
 
@@ -170,7 +172,7 @@ export const ACCOUNTS = Object.freeze({
   }),
   addAccount: 'Thêm tài khoản',
   head: Object.freeze(['Tên đăng nhập', 'Họ tên', 'Vai trò', 'Nhân viên KPI', 'Quyền', 'Đăng nhập gần nhất', 'Trạng thái']),
-  permissionCount: '{n}/17 quyền',
+  permissionCount: `{n}/${ACCOUNT_PERMISSION_KEYS.length} quyền`,
   diffBadge: 'thêm {a}, bớt {b} so với vai trò',
   diffBadgeAdd: 'thêm {a} so với vai trò',
   diffBadgeMissing: 'bớt {b} so với vai trò',
@@ -199,7 +201,7 @@ export const ACCOUNTS = Object.freeze({
     factMember: 'Nhân viên KPI',
     changeMember: 'Đổi',
     roleHint: 'Vai trò là chức danh và bộ quyền mẫu. Quyền thật của tài khoản là các ô đánh dấu bên dưới.',
-    permissionsHeading: 'Quyền ({n}/17)',
+    permissionsHeading: `Quyền ({n}/${ACCOUNT_PERMISSION_KEYS.length})`,
     resetToRole: 'Đặt lại theo vai trò {vai trò}',
     badgeExtra: 'Thêm so với vai trò',
     badgeMissing: 'Bớt so với vai trò',
@@ -244,7 +246,7 @@ export const ACCOUNTS = Object.freeze({
     memberHint: 'Chọn nhân viên thì họ tên tự điền và báo cáo của người này gắn với tài khoản.',
     name: 'Họ tên',
     role: 'Vai trò',
-    roleHint: 'Vai trò {vai trò} có sẵn {n}/17 quyền. Thêm bớt quyền sau khi tạo.',
+    roleHint: `Vai trò {vai trò} có sẵn {n}/${ACCOUNT_PERMISSION_KEYS.length} quyền. Thêm bớt quyền sau khi tạo.`,
     note: 'Hệ thống tự tạo mật khẩu tạm và hiện một lần sau khi tạo. Người dùng phải đổi mật khẩu ngay lần đăng nhập đầu tiên.',
     cancel: 'Hủy',
     submit: 'Tạo tài khoản',

@@ -75,6 +75,11 @@ describe('ImportWorkspacePage', () => {
     expect(tabNames()).toHaveLength(4);
   });
 
+  it('chỉ có quyền rà soát vẫn thao tác được, không hiện thông báo chỉ xem', () => {
+    render(<ImportWorkspacePage currentUser={{ role: 'staff', permissions: { alertsManage: true } }} />);
+    expect(screen.queryByText(IMPORT_COPY.permission.readOnly.title)).toBeNull();
+  });
+
   it('chỉ có quyền xem: 1 tab và banner chỉ đọc', () => {
     render(<ImportWorkspacePage currentUser={VIEWER} />);
     expect(tabNames()).toEqual([IMPORT_COPY.tabs.list]);

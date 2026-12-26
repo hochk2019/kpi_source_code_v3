@@ -65,12 +65,13 @@ export type MstReapplyStore = {
     to: string | null;
     includeManual?: boolean;
     expectedWillChange: number;
+    expectedChangeFingerprint?: string;
     actor: string;
     now: string;
   }): Promise<{ changed: number }>;
 };
 
-/** Response xem trước re-apply: sáu con số và tối đa 50 dòng mẫu — không trả id tờ khai cho browser. */
+/** Response xem trước re-apply: sáu con số, dấu vân tay và tối đa 50 dòng mẫu — không trả id tờ khai cho browser. */
 export type MstReapplyPreviewResult = {
   total: number;
   willChange: number;
@@ -81,6 +82,7 @@ export type MstReapplyPreviewResult = {
   skippedOperatorDecision: number;
   manualOverridden: number;
   samples: ReapplySample[];
+  changeFingerprint: string;
 };
 
 export type MstDiscoveredTaxCodeCandidate = { mst: string; company: string };
@@ -222,6 +224,7 @@ export class MstAssignmentsService {
       skippedOperatorDecision: plan.skippedOperatorDecision ?? 0,
       manualOverridden: plan.manualOverridden,
       samples: plan.samples,
+      changeFingerprint: plan.changeFingerprint,
     };
   }
 
@@ -239,6 +242,7 @@ export class MstAssignmentsService {
       to: payload.to || null,
       includeManual: payload.includeManual,
       expectedWillChange: payload.expectedWillChange,
+      expectedChangeFingerprint: payload.expectedChangeFingerprint,
       actor: username,
       now: new Date().toISOString(),
     });

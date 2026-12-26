@@ -80,6 +80,13 @@ const trimStr = (value: unknown): string => (value ?? '').toString().trim();
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
+/** Cùng thứ tự ưu tiên cho kiểm tra, tính điểm và preserveArchivedType khi sửa phiếu. */
+export function resolveSlipOptionKey(intent: SlipIntent): string {
+  const rawKey = trimStr(intent.optionKey);
+  const categoryHint = trimStr(intent.category);
+  return rawKey || slipOptionKeyOf(categoryHint, intent.licenseCode) || categoryHint;
+}
+
 // Các kiểm tra của design 3.2, đúng thứ tự: lỗi đầu tiên thắng.
 export function resolveSlipFields(intent: SlipIntent, ctx: SlipRuleContext): SlipFields {
   const kind = viewerKindOf(ctx.actor);
@@ -87,9 +94,7 @@ export function resolveSlipFields(intent: SlipIntent, ctx: SlipRuleContext): Sli
     fail(403, 'forbidden', 'Bạn không có quyền thêm hoặc sửa phiếu điểm.');
   }
 
-  const rawKey = trimStr(intent.optionKey);
-  const categoryHint = trimStr(intent.category);
-  const optionKey = rawKey || slipOptionKeyOf(categoryHint, intent.licenseCode) || categoryHint;
+  const optionKey = resolveSlipOptionKey(intent);
   const catalog = effectiveSlipCatalog(ctx.catalog, ctx.settings as Record<string, unknown>);
   const option = optionKey ? findResolvedSlipOption(optionKey, catalog, ctx.settings as Record<string, unknown>) : null;
   if (!option) fail(400, 'invalid_type', 'Loại phiếu không hợp lệ.');
@@ -146,7 +151,7 @@ export function resolveSlipFields(intent: SlipIntent, ctx: SlipRuleContext): Sli
     if (normalized.length !== 11 && normalized.length !== 12) {
       fail(400, 'invalid_reference', `Số tờ khai "${trimStr(raw) || raw}" không hợp lệ: cần 11 hoặc 12 chữ số.`);
     }
-    if (!references.includes(normalized)) references.push(normalized);
+    if (!references.some((ref) => sameDeclaration(ref, normalized))) references.push(normalized);
   }
   if (references.length > 50) fail(400, 'too_many_references', 'Mỗi phiếu gắn tối đa 50 tờ khai.');
   if (option.needsDeclaration && references.length === 0) {
@@ -305,6 +310,17 @@ export function sameDeclaration(a: unknown, b: unknown): boolean {
   const db = digits(b);
   if (da.length < 11 || db.length < 11) return false;
   return da.slice(0, 11) === db.slice(0, 11);
+}
+
+/** Gộp cùng một tờ (11 số đầu giống nhau); giữ dạng số đầu tiên người dùng nhập. */
+export function dedupeDeclarationReferences(references: string[]): string[] {
+  const unique: string[] = [];
+  for (const ref of references) {
+    if (!unique.some((existing) => sameDeclaration(existing, ref))) {
+      unique.push(ref);
+    }
+  }
+  return unique;
 }
 
 const firstNonEmpty = (values: unknown[]): string => {

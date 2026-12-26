@@ -38,7 +38,8 @@ const READ_REAPPLY_CANDIDATES_SQL =
 const UPDATE_REAPPLY_DECLARATIONS_SQL =
   'UPDATE declarations d SET staff_name_snapshot = u.staff, team_name_snapshot = u.team ' +
   'FROM unnest($1::text[], $2::text[], $3::text[]) AS u(id, staff, team) ' +
-  'WHERE d.id::text = u.id AND d.deleted_at IS NULL AND d.reviewed = FALSE';
+  'WHERE d.id::text = u.id AND d.deleted_at IS NULL AND d.reviewed = FALSE ' +
+  'RETURNING d.id::text AS id';
 
 const INSERT_REAPPLY_EVENTS_SQL =
   'INSERT INTO declaration_events (declaration_id, event_type, payload, actor_username, occurred_at) ' +
@@ -46,7 +47,12 @@ const INSERT_REAPPLY_EVENTS_SQL =
   'FROM unnest($1::text[], $2::text[]) AS u(id, payload)';
 
 export type MstReapplyInput = { msts: string[]; from: string | null; to: string | null; includeManual?: boolean };
-export type MstReapplyApplyInput = MstReapplyInput & { expectedWillChange: number; actor: string; now: string };
+export type MstReapplyApplyInput = MstReapplyInput & {
+  expectedWillChange: number;
+  expectedChangeFingerprint?: string;
+  actor: string;
+  now: string;
+};
 
 type CandidateRow = {
   id?: unknown;
@@ -118,23 +124,31 @@ export class PostgresMstReapplyStore {
       if (plan.willChange !== input.expectedWillChange) {
         throw new MstAssignmentsHttpError(409, 'reapply_stale', 'Dữ liệu đã thay đổi từ lúc xem trước. Xem lại rồi áp dụng.');
       }
+      if (input.expectedChangeFingerprint && plan.changeFingerprint !== input.expectedChangeFingerprint) {
+        throw new MstAssignmentsHttpError(409, 'reapply_stale', 'Dữ liệu đã thay đổi từ lúc xem trước. Xem lại rồi áp dụng.');
+      }
       if (plan.changes.length === 0) {
         return { changed: 0 };
       }
 
       const ids = plan.changes.map((change) => change.id);
-      const updated = await client.query(UPDATE_REAPPLY_DECLARATIONS_SQL, [
+      const updated = await client.query<{ id?: unknown }>(UPDATE_REAPPLY_DECLARATIONS_SQL, [
         ids,
         plan.changes.map((change) => change.afterStaff),
         plan.changes.map((change) => change.afterTeam),
       ]);
-      await client.query(INSERT_REAPPLY_EVENTS_SQL, [
-        ids,
-        plan.changes.map((change) => JSON.stringify(buildReapplyEventPayload(change))),
-        input.actor,
-        input.now,
-      ]);
-      return { changed: updated.rowCount ?? ids.length };
+      const updatedIds = (updated.rows ?? []).map((row) => text(row.id)).filter(Boolean);
+      const updatedSet = new Set(updatedIds);
+      const confirmed = plan.changes.filter((change) => updatedSet.has(change.id));
+      if (confirmed.length > 0) {
+        await client.query(INSERT_REAPPLY_EVENTS_SQL, [
+          confirmed.map((change) => change.id),
+          confirmed.map((change) => JSON.stringify(buildReapplyEventPayload(change))),
+          input.actor,
+          input.now,
+        ]);
+      }
+      return { changed: confirmed.length };
     });
   }
 

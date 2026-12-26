@@ -1,5 +1,41 @@
 ## Handoff
 
+Done: Nghiệm thu trực tiếp đợt rà soát 25–26/12 trên hai bản sao PostgreSQL của kho thử. Rà soát từng tờ và hàng loạt, ECUS thủ công, Đồng bộ ngay, lịch tự chạy và nhập bù đều khớp dữ liệu lưu. Kiểm tra cả tải lại báo cáo, tổ đội, MST, phiếu hủy, sao lưu, khôi phục, hoàn tác và gửi báo cáo.
+Verify: Báo cáo API 14/14, Tổ đội 29/29, MST 36/36 và phiếu hủy 10/10. Trình duyệt xác nhận rà soát qua tải lại trang và Báo cáo Tải lại chỉ gọi dữ liệu cần thiết. Cập nhật cơ sở dữ liệu cho nhật ký gửi đã chạy trên bản sao. Hai bản sao đã dọn, kho gốc giữ 36.970 tờ. Bộ kiểm thử cuối đạt 768 tệp, 8.462 ca đạt, 2 ca bỏ qua và 0 lỗi. Build, kiểm tra kiểu giao diện và xác thực Docker Compose với cấu hình mẫu đều đạt.
+Risk: Nguồn ECUS dùng dữ liệu giả và thư đi qua SMTP cục bộ. Kết nối ECUS và SMTP nội bộ thực tế chờ kiểm tra trước triển khai. Lượt dọn mẫu Tổ đội trỏ kho thử gốc có 0 bản ghi khớp trên 10 bảng khi đối chiếu với bản sao trước đó.
+Decision: Dùng bản sao riêng cho các kịch bản có ghi dữ liệu. Giữ lịch gửi mặc định tắt. Lan yêu cầu commit cục bộ khi nghiệm thu đạt.
+Next: Kiểm tra kết nối ECUS và SMTP nội bộ trước khi lên lịch triển khai. Xem bảng nghiệm thu trong docs/review-kpi-2026-12-25.md.
+
+Done: Cursor và Codex đã xử lý đủ 26 mục còn lại của đợt rà soát ngày 25/12. Xem bảng nghiệm thu trong docs/review-kpi-2026-12-25.md.
+Verify: Bộ kiểm thử cuối đạt 768 tệp, 8.462 ca đạt, 2 ca bỏ qua và 0 lỗi. Build ba bước đạt. Lint 0 lỗi và 8 cảnh báo cũ. Kiểm tra PostgreSQL thử xác nhận kho kpi_cutover và cổng vào 25433.
+Risk: Chưa thử thư SMTP thật, trình duyệt thật và diễn tập khôi phục hoặc tạo lại container trên kho cách ly. Có migration 034 cho lịch gửi, chưa chạy trên môi trường vận hành.
+Decision: Lịch gửi mặc định tắt. Đổi tên tổ bị chặn nếu không xác định được đúng tổ trong lịch sử. Thay đổi mã cục bộ, hai tệp Docker đã stage từ trước được giữ nguyên.
+Next: Kiểm tra vận hành trên môi trường cách ly trước khi bật lịch gửi hoặc triển khai. Danh sách các phiếu cũ giữ ở docs/open-backlog.md.
+
+Done: Cursor đã sửa ba vấn đề P1 của Báo cáo KPI. cng-utkz đã đóng sau khi đo lại và đối chiếu KPI, dữ liệu chi tiết, dữ liệu dùng để xuất.
+Verify: 109 ca hiệu năng và đối chiếu điểm đạt. Báo cáo tháng và năm giảm 42% và 76% dung lượng nén. Kỳ rỗng giảm trung vị 412 xuống 26 ms. Kho thử 36.970 tờ chỉ đọc. Sau đợt sửa tiếp, chạy lại toàn bộ máy chủ đạt 3.166 ca, 2 bỏ qua theo cấu hình. 71 ca giao diện liên quan đạt.
+Risk: Lần tính mới báo cáo có dữ liệu vẫn đọc cả khoảng để tính xu hướng và so sánh. Chưa đo trình duyệt qua mạng văn phòng. Xem docs/report-performance-2026-12-25.md.
+Decision: Giữ đường đọc dự phòng với kho cũ và lỗi SQL. Dùng CodeGraph mới và mã hiện tại theo chỉ định của Lan.
+Next: Đợt Cursor tiếp theo đã xử lý K01–K02, N02–N03. K04 đã sửa bước xem trước. Còn 26 mục của danh sách cũ, gồm phần kiểm tra phiên bản tại bước xác nhận của K04. Xem docs/open-backlog.md.
+
+Done: cng-utkz ngày 25/12/2026 · Cursor Composer 2.5 phân tích tải báo cáo. Codex đối chiếu mã và đo bằng dịch vụ báo cáo trên kho thử. Xem docs/report-performance-2026-12-25.md.
+Verify: Kho thử 36.970 tờ chỉ đọc. Tháng 11/2026 có 2.534 tờ, đọc 35.415 tờ trong 4,57 giây tính cả xử lý báo cáo. 5 yêu cầu cùng kỳ dùng 1 lượt đọc tờ. Mẫu giả 2.500 và 3.000 tờ xác nhận có chi tiết lồng không dùng trên giao diện.
+Risk: Tải lại gọi toàn bộ tờ khai. Kỳ rỗng cũng có thể đọc toàn bộ. Chưa đo từ máy thật. Hết hạn mức xét duyệt cho lần đo bổ sung kích thước trường lồng trên kho thử.
+Decision: Chỉ đánh giá, chưa sửa chương trình hoặc triển khai. Lan cho phép Cursor đọc mã liên quan riêng lần đánh giá hiệu năng này. 30 phát hiện đợt trước còn mở.
+Next: Giữ cng-utkz mở để theo dõi tối ưu, ưu tiên Tải lại và bỏ chi tiết lồng trong bản tổng hợp. Kiểm tra đúng số liệu và tệp xuất trước khi triển khai.
+
+Done: Tờ khai 25/12/2026 · cng-tyap và cng-5mny đã đóng, cng-55ng đã xử lý N01. Sửa rà soát từng tờ và hàng loạt, quyền, lựa chọn theo bộ lọc, ECUS bỏ qua tờ đã xóa, khôi phục có xác nhận và nhập bù khi lỗi.
+Verify: 180 ca máy chủ và 178 ca giao diện trọng tâm đạt. Tổng hợp test:safe:all và lần chạy lại test:safe:server sau khi sửa mẫu mã hải quan đạt 8.321 ca, 2 ca bỏ qua theo cấu hình. Kiểm tra kiểu cả hai phía và build máy chủ đạt, lint 0 lỗi và 8 cảnh báo có sẵn. Thử mã máy chủ trên bảng PostgreSQL tạm, hoàn tác, bảng chính giữ 36.970 dòng.
+Risk: Tờ xóa vĩnh viễn cần nhật ký còn đủ thông tin nhận diện. Chưa thử ECUS thật và trình duyệt. declarationsImportService.ts đã trên 800 dòng từ trước, đề xuất tách riêng phần ánh xạ khi bảo trì tiếp.
+Decision: Lịch tự động và Đồng bộ ngay bỏ qua cả hai loại xóa. Nhập ECUS qua bước xác nhận chỉ khôi phục hoặc nhập lại khi tích chọn. Tờ đã rà soát giữ dữ liệu, chỉ bổ sung chỗ trống theo quy tắc cũ. Excel giữ mặc định. Chưa commit, push hay triển khai.
+Next: Xem docs/review-kpi-2026-12-25.md và docs/open-backlog.md. Còn 30 phát hiện trong báo cáo, gồm N02–N03 về đại lý và tổ theo ngày. Đối chiếu lại với nguồn ECUS thử trước khi triển khai.
+
+Done: cng-osy1 ngày 25/12/2026 · Rà soát 7 trang KPI, lập báo cáo docs/review-kpi-2026-12-25.md và bảng kiểm kê 977 tệp. Sửa G01–G03 về nhãn ngày, tổng quyền, bộ lọc và bàn phím trong Quản trị.
+Verify: 6 ca lỗi trước sửa, 81/81 ca trọng tâm đạt sau sửa. Lần cuối pnpm test:safe:all đạt 752 tệp, 8.293 ca đạt, 0 lỗi, 2 bỏ qua theo cấu hình. Kiểm tra kiểu hai phía đạt, lint 0 lỗi và 8 cảnh báo.
+Risk: 32 phát hiện còn mở, 20 P1 và 12 P2, theo dõi tại docs/open-backlog.md. Chỉ đọc PostgreSQL thử cổng 25433. Chưa chạy Playwright, ECUS thật, gửi thư hay khôi phục.
+Decision: Chưa thay nghiệp vụ hay dữ liệu. Chưa commit, push hay triển khai. Giữ nguyên hai tệp Docker đã stage từ trước.
+Next: Ưu tiên cng-a3vu, cng-val2, cng-cuex, cng-55ng, cng-ypmk, cng-6wt5. Nếu có kỳ đã khóa bị lệch, trình Lan danh sách chênh trước khi điều chỉnh.
+
 Done: chuẩn hoá ô chọn ngày `dd/mm/yyyy` toàn hệ thống (2026-12-21, Lan duyệt Phương án 1) — thay toàn bộ 16 màn hình/hộp thoại đang dùng `<input type="date">` mặc định của trình duyệt (bị hiện `mm/dd/yyyy` trên Windows/Chrome tiếng Anh Mỹ) sang thành phần dùng chung `DateInput` (`src/components/ui/date-input.tsx` + `src/components/ui/date-input.utils.ts`). Luôn hiển thị `dd/mm/yyyy`, cho gõ hoặc dán (`dd/mm/yyyy`, `dd-mm-yyyy`, `ddmmyyyy`, `YYYY-MM-DD`), kèm bảng lịch Popover tiếng Việt (T2→CN, chọn tháng/năm, nút Hôm nay/Xóa, tôn trọng min/max, giữ nguyên giá trị ISO gửi server). Phạm vi: Báo cáo KPI, Tờ khai (lọc kỳ + nhập ECUS), Gán MST & Đại lý (5 hộp thoại), Tổ đội (4 hộp thoại), Quy tắc KPI (2 hộp thoại), Quản trị (Nhật ký + 2 hộp thoại máy ECUS).
 Verify: test mới `tests/dateInput.test.jsx` 13/13; 11 file test trọng tâm 101/101; quét `vitest --changed` 47 file (cập nhật 6 kỳ vọng hiển thị `YYYY-MM-DD` → `dd/mm/yyyy` ở `mstOperatorSection`, `ruleImpactDialogDate`, `teamRosterMoveDialog`, `teamRosterLeaveReturn`, `importWizard.flow`, `mstHandoverLink`) toàn bộ xanh; `typecheck:frontend` exit 0; `eslint` 0 lỗi; grep gate `kpi-ui-craft` sạch.
 Risk: thấp — chỉ đổi lớp giao diện ô nhập ngày phía trình duyệt; giá trị ISO `YYYY-MM-DD` truyền trong state/URL/API giữ nguyên 100%, không đổi logic tính KPI hay CSDL. Ô chọn tháng ở Điểm cộng trừ (`type="month"`) và ô chọn giờ (`type="time"`) ở 2 lịch giữ nguyên như phạm vi đã báo.
@@ -1479,6 +1515,10 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- Đợt rà soát 25–26/12 đã nghiệm thu trên môi trường thử. Kết quả các phiếu cng-cuex, cng-val2, cng-utkz, cng-tyap, cng-5mny, cng-55ng và các phiếu cùng đợt nằm trong Handoff đầu tệp và docs/review-kpi-2026-12-25.md.
+
+-- Rà soát cng-osy1 đã đóng ngày 25/12/2026. Xem Handoff đầu tệp và docs/review-kpi-2026-12-25.md. Giữ nguyên phiếu trước đó còn đang mở bên dưới.
 
 -- Bead: cng-k93g Tro ly AI pop-up (spec .kiro/specs/ai-assistant)
 -- Status: XONG ma, commit 85077bb + push + da cap nhat ban chinh thuc 2026-12-21 (migration 033); cho Lan dan khoa AI that va dung thu. Truoc do: cng-zmtz tab Theo doanh nghiep commit 051f242 + push + da deploy. Truoc do: cng-n46q Dai ly HQ + May tinh commit 9ed565f + da cap nhat ban chinh thuc, cho Lan bam ap dung. Truoc do: cng-uav4 deploy v4 Docker + chuyen du lieu v3 XONG phan ky thuat 2026-12-21. Truoc do: cng-xke4 tab Diem cong tru y tuong B XONG + commit cuc bo (2026-12-21), bead DONG. KHONG PUSH. Truoc do: cng-5ajv XONG + commit cuc bo 21380e3 (2026-12-20), bead DONG. KHONG PUSH. Truoc do: cng-h0te XONG + Lan duyet + commit cuc bo 3749009 (2026-12-20), bead DONG. KHONG PUSH. Truoc do: cng-7ws1 staff-hq-tab XONG + Lan duyet + commit cuc bo 2026-12-20, bead DONG. KHONG PUSH. Tiep: view Theo doanh nghiep. Truoc do: cng-f90v To doi (commit cuc bo 4df9ef5). cng-5vp7 van mo cho Lan thu toc do.

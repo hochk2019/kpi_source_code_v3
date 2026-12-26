@@ -47,6 +47,7 @@ const renderBar = ({ api = makeApi(), reconcileApi, keys = KEYS, total = 2, canE
       total={total}
       urlState={urlState}
       canEdit={canEdit}
+      canReview={canEdit}
       api={api}
       reconcileApi={reconcileApi}
       onSelectionChange={onSelectionChange}
@@ -81,6 +82,24 @@ afterEach(() => {
 });
 
 describe("DeclBulkBar", () => {
+  it("chỉ cấp đúng thao tác theo quyền rà soát và quyền sửa", () => {
+    const { rerender } = render(<DeclBulkBar keys={KEYS} canReview />);
+    expect(screen.getByRole("button", { name: "Đánh dấu đã rà soát" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Gán đại lý" })).toBeNull();
+    rerender(<DeclBulkBar keys={KEYS} canEdit canReview={false} />);
+    expect(screen.queryByRole("button", { name: "Bỏ rà soát" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Gán đại lý" })).toBeTruthy();
+  });
+
+  it("không báo thành công khi cả lô không thay đổi", async () => {
+    const api = makeApi({ review: vi.fn().mockResolvedValue({ updated: 0 }) });
+    const { onDone } = renderBar({ api });
+    fireEvent.click(screen.getByRole("button", { name: "Đánh dấu đã rà soát" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(toastError).toHaveBeenCalledWith(expect.stringContaining("Trạng thái rà soát không thay đổi"), { prefix: false });
+  });
+
   it("selection rỗng thì không hiện bar", () => {
     const { container } = renderBar({ keys: [] });
     expect(container.textContent).not.toContain("Đã chọn");
@@ -208,7 +227,12 @@ describe("DeclBulkBar", () => {
   });
 
   it("xoá: hỏi một lần với số tờ, gửi mode soft kèm lý do, toast số tờ đã xoá", async () => {
-    const api = makeApi();
+    const api = makeApi({
+      deleteRows: vi.fn().mockResolvedValue({
+        ok: true,
+        result: { done: 2, reviewLocked: 0, outcomes: KEYS.map((key) => ({ key, outcome: "done" })) },
+      }),
+    });
     const { onDone } = renderBar({ api });
     fireEvent.click(screen.getByRole("button", { name: "Xoá" }));
     expect(await screen.findByText("Xoá 2 tờ khai?")).toBeTruthy();
@@ -217,6 +241,32 @@ describe("DeclBulkBar", () => {
     await waitFor(() => expect(api.deleteRows).toHaveBeenCalledWith(KEYS, "nhập trùng"));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Đã xoá 2 tờ khai.", expect.anything()));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it("xoá hàng loạt: một tờ khoá rà soát — toast và giữ lại tờ chưa xử lý", async () => {
+    const api = makeApi({
+      deleteRows: vi.fn().mockResolvedValue({
+        ok: true,
+        result: {
+          done: 1,
+          reviewLocked: 1,
+          outcomes: [
+            { key: KEYS[0], outcome: "done" },
+            { key: KEYS[1], outcome: "review_locked" },
+          ],
+        },
+      }),
+    });
+    const onSelectionChange = vi.fn();
+    const onDone = vi.fn();
+    renderBar({ api, onSelectionChange, onDone });
+    fireEvent.click(screen.getByRole("button", { name: "Xoá" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Xoá 2 tờ khai" }));
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Đã xóa 1 tờ. Còn 1 tờ đã khóa.", expect.anything()),
+    );
+    await waitFor(() => expect(onSelectionChange).toHaveBeenCalledWith([KEYS[1]]));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith({ keepSelection: true }));
   });
 
   it("bỏ chọn xoá lựa chọn mà không gọi request nào", () => {

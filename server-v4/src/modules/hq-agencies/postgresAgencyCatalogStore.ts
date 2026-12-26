@@ -59,10 +59,15 @@ const OVERVIEW_BINDINGS_SQL =
   'FROM tax_code_agency_bindings b JOIN tax_code_agency_binding_agents a ON a.binding_id = b.id ' +
   'GROUP BY b.id, b.tax_code, b.company_name';
 const OVERVIEW_STAFF_SQL =
-  'SELECT DISTINCT ON (tax_code) tax_code, person_import_name, person_export_name, company_name ' +
-  'FROM mst_assignments ' +
-  'WHERE (lower_inf(valid_during) OR lower(valid_during) <= $1::date) AND (upper_inf(valid_during) OR upper(valid_during) > $1::date) ' +
-  'ORDER BY tax_code, lower(valid_during) DESC NULLS LAST';
+  'SELECT DISTINCT ON (ma.tax_code) ma.tax_code, ' +
+  "COALESCE(NULLIF(im.full_name, ''), ma.person_import_name, '') AS person_import_name, " +
+  "COALESCE(NULLIF(em.full_name, ''), ma.person_export_name, '') AS person_export_name, " +
+  'ma.company_name ' +
+  'FROM mst_assignments ma ' +
+  'LEFT JOIN team_members im ON im.id = ma.import_member_id ' +
+  'LEFT JOIN team_members em ON em.id = ma.export_member_id ' +
+  'WHERE (lower_inf(ma.valid_during) OR lower(ma.valid_during) <= $1::date) AND (upper_inf(ma.valid_during) OR upper(ma.valid_during) > $1::date) ' +
+  'ORDER BY ma.tax_code, lower(ma.valid_during) DESC NULLS LAST';
 const OVERVIEW_STATS_SQL =
   "SELECT tax_code, COALESCE(MAX(company_name), '') AS company, " +
   "COUNT(*) FILTER (WHERE declared_at >= date_trunc('month', $1::date))::int AS m0, " +

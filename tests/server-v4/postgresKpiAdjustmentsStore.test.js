@@ -55,6 +55,15 @@ function lastUpsertParams(pool) {
 }
 
 describe('PostgresKpiAdjustmentsStore timestamp normalization', () => {
+  it('khóa ghi phiếu trước khi đọc phiên bản và thực hiện lô chấm điểm', async () => {
+    const pool = createPool(buildAdjustmentRow());
+    const store = new PostgresKpiAdjustmentsStore(pool);
+    await store.runInTransaction(async () => {
+      expect(pool.query.mock.calls.at(-1)?.[0]).toBe('LOCK TABLE kpi_adjustments IN SHARE ROW EXCLUSIVE MODE');
+    });
+    expect(pool.query.mock.calls.at(-1)?.[0]).toBe('COMMIT');
+  });
+
   it('reads TIMESTAMPTZ Date values (including approved_at) as ISO-8601 and writes them back unchanged', async () => {
     const pool = createPool(buildAdjustmentRow());
     const store = new PostgresKpiAdjustmentsStore(pool);

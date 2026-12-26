@@ -10,9 +10,19 @@ describe("describePage", () => {
     });
   });
   it("kỳ không phải ngày hợp lệ thì bỏ; trang khác; thiếu tab", () => {
-    expect(describePage("?tab=reports&from=abc&to=2026-12-31")).toEqual({ page: "Báo cáo KPI · Tổng quan" });
-    expect(describePage("?tab=mst-hq&mstTab=machines")).toEqual({ page: "Gán MST và Đại lý" });
-    expect(describePage("")).toEqual({ page: "Báo cáo KPI · Tổng quan" });
+    const now = new Date("2026-12-25T09:00:00+07:00");
+    expect(describePage("?tab=reports&from=abc&to=2026-12-31", now)).toEqual({ page: "Báo cáo KPI · Tổng quan", from: "2026-12-01", to: "2026-12-31" });
+    expect(describePage("?tab=mst-hq&mstTab=machines", now)).toEqual({ page: "Gán MST và Đại lý", from: "2026-12-01", to: "2026-12-31" });
+    expect(describePage("", now)).toEqual({ page: "Báo cáo KPI · Tổng quan", from: "2026-12-01", to: "2026-12-31" });
+  });
+  it("A05: trang phiếu tháng 01/2026 gửi đúng từ ngày đến ngày của tháng đó", () => {
+    expect(describePage("?tab=adjustments&month=2026-01")).toEqual({
+      page: "Điểm cộng trừ", from: "2026-01-01", to: "2026-01-31",
+    });
+  });
+  it("A05: xem tất cả kỳ thì không bịa tháng hiện tại", () => {
+    expect(describePage("?tab=import&range=all")).toEqual({ page: "Tờ khai", periodScope: "all" });
+    expect(describePage("?tab=reports&range=all_time")).toEqual({ page: "Báo cáo KPI · Tổng quan", periodScope: "all" });
   });
 });
 

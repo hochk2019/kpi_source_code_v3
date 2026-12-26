@@ -68,9 +68,9 @@ export type ImportPlan = {
   reviewLocked: number;
   /** Tờ đã rà soát được bổ sung trường còn trống (đã nằm trong `updated`). */
   reviewedFilled: number;
-  /** Dòng thêm mới trùng khóa tờ khai đã xóa mềm — commit sẽ khôi phục (QĐ-03; đã nằm trong `imported`). */
+  /** Số tờ có thể khôi phục hoặc nhập lại, đã tính trong `imported`. */
   restored: number;
-  /** Khóa insert trùng tờ đã xóa mềm. Commit dùng danh sách này khi `restoreDeleted === false`. */
+  /** Khóa cần người dùng xác nhận khi đồng bộ ECUS. */
   restoredKeys: string[];
   invalid: number;
   filteredByTaxCode: number;
@@ -203,8 +203,26 @@ export async function buildDeclarationImportPlan(
       if (!workingByKey.has(row.key)) workingByKey.set(row.key, cloneRecord(row));
     }
   }
-  // R2.1: nạp bảng tra một lần trước vòng lặp; lỗi nạp không bị nuốt — kế hoạch thất bại theo (design 5.1).
-  const lookup = deps.assignees && payload.autoAssignStaff !== false ? await deps.assignees.load() : null;
+  // Chỉ đối chiếu các khóa chưa có bản đang hoạt động. Tờ đã nhập lại vẫn cập nhật bình thường.
+  const missingKeys = targetKeys.filter((key) => !workingByKey.has(key));
+  const deletedKeys = new Set<string>();
+  const deletedByNumber = new Map<string, Array<{ key: string; so_tk: string; nhanh: string }>>();
+  if (payload.includeHardDeleted && missingKeys.length && deps.repository.listDeletedDeclarationKeys) {
+    for (const key of await deps.repository.listDeletedDeclarationKeys(missingKeys, true)) {
+      if (workingByKey.has(key) || deletedKeys.has(key)) continue;
+      deletedKeys.add(key);
+      const separator = key.indexOf('_');
+      const soTk = key.slice(0, separator);
+      const rows = deletedByNumber.get(soTk) ?? [];
+      rows.push({ key, so_tk: soTk, nhanh: key.slice(separator + 1) });
+      deletedByNumber.set(soTk, rows);
+    }
+  }
+  const mappedRows = rawRows.map((rawRow) => mapImportedDeclaration(rawRow, mapOptions));
+  const autoAssignStaff = payload.autoAssignStaff !== false;
+  // Tắt gán theo MST vẫn tra tổ theo ngày nếu Excel đã có nhân viên.
+  const needsRoster = mappedRows.some((row) => row && normalizeStr(row.nhan_vien));
+  const lookup = deps.assignees && (autoAssignStaff || needsRoster) ? await deps.assignees.load() : null;
   // R3.5: không đọc được quy tắc giấy phép thì nhập vẫn tiếp tục như trước; phần đối chiếu sau commit tự báo lỗi.
   const licenseRuleSet = deps.licenseRules
     ? await deps.licenseRules.load().then((loaded) => loaded?.ruleSet ?? null).catch(() => null)
@@ -224,7 +242,6 @@ export async function buildDeclarationImportPlan(
 
   // Q3: map truoc mot lan de tinh cac dong bi thay the trong chinh batch nay;
   // dong do khong bao gio duoc merge, dem vao unchanged.
-  const mappedRows = rawRows.map((rawRow) => mapImportedDeclaration(rawRow, mapOptions));
   const superseded = supersededInBatch(
     mappedRows as Array<{ key: string; so_tk_full?: unknown; so_tk?: unknown }>,
   );
@@ -293,7 +310,7 @@ export async function buildDeclarationImportPlan(
       mappedMsts.add(mappedMst);
     }
     // R2.1/R2.2: chỉ gán khi dòng chưa có nhân viên; merge sau đó giữ R2.3 (fillIfBlank).
-    if (lookup && !normalizeStr(mapped.nhan_vien)) {
+    if (autoAssignStaff && lookup && !normalizeStr(mapped.nhan_vien)) {
       const hit = lookup.resolve({
         mst: mappedMst,
         declaredAt: String(mapped.date ?? ''),
@@ -328,11 +345,22 @@ export async function buildDeclarationImportPlan(
     }
 
     let existing = workingByKey.get(mapped.key) ?? null;
-    const alias = existing ? null : findBranchAliasCandidate(mapped, workingByKey.values());
+    const alias = existing || deletedKeys.has(mapped.key) ? null : findBranchAliasCandidate(mapped, workingByKey.values());
     if (alias) {
       // Gộp như hàng cùng khóa: giữ khóa, nhánh, id, declaration_id của ứng viên (QĐ-1).
       mapped = rebindToCandidate(mapped, alias);
       existing = alias;
+    }
+    if (!existing && !deletedKeys.has(mapped.key)) {
+      const deleted = deletedByNumber.get(mapped.so_tk) ?? [];
+      const candidate = findBranchAliasCandidate(mapped, deleted);
+      if (candidate) {
+        mapped = rebindToCandidate(mapped, candidate);
+        existing = workingByKey.get(mapped.key) ?? null;
+      } else if (!mapped.nhanh && deleted.length > 1) {
+        // Không tự chọn một nhánh khi nguồn thiếu nhánh. Yêu cầu xác nhận nhập lại từ nguồn.
+        deletedKeys.add(mapped.key);
+      }
     }
     if (!existing) {
       if (licenseRuleSet) {
@@ -395,9 +423,9 @@ export async function buildDeclarationImportPlan(
   }
 
   const insertKeys = commitEntries.filter((entry) => entry.kind === 'insert').map((entry) => entry.key);
-  const restoredKeys = insertKeys.length > 0 && deps.repository.listDeletedDeclarationKeys
-    ? await deps.repository.listDeletedDeclarationKeys(insertKeys)
-    : [];
+  const restoredKeys = payload.includeHardDeleted
+    ? insertKeys.filter((key) => deletedKeys.has(key))
+    : (await deps.repository.listDeletedDeclarationKeys?.(insertKeys)) ?? [];
   const restored = restoredKeys.length;
 
   return {
@@ -419,7 +447,7 @@ export async function buildDeclarationImportPlan(
     range,
     assignment: {
       unassigned: previewRows.filter((row) => !normalizeStr(row.nhan_vien)).length,
-      newTaxCodes: lookup
+      newTaxCodes: autoAssignStaff && lookup
         ? Array.from(mappedMsts).filter((mst) => isRegistrableTaxCode(mst) && !lookup.isKnown(mst))
         : [],
     },
@@ -427,8 +455,8 @@ export async function buildDeclarationImportPlan(
 }
 
 /**
- * `restoreDeleted === false`: bỏ các dòng insert trùng tờ đã xóa mềm khỏi danh sách ghi.
- * Không gửi hoặc `true`: giữ nguyên (commit vẫn khôi phục như trước).
+ * Một tờ có thể tạo cả lệnh thêm và sửa khi nguồn lặp dòng.
+ * Đếm tờ bị bỏ qua theo khóa, nhưng đếm số dòng bỏ qua theo lệnh.
  */
 export function selectCommitEntries(
   plan: ImportPlan,
@@ -436,6 +464,7 @@ export function selectCommitEntries(
 ): {
   entries: DeclarationImportCommitEntry[];
   imported: number;
+  updated: number;
   skipped: number;
   deletedSkipped: number;
   restored: number;
@@ -444,6 +473,7 @@ export function selectCommitEntries(
     return {
       entries: plan.commitEntries,
       imported: plan.imported,
+      updated: plan.updated,
       skipped: plan.skipped,
       deletedSkipped: 0,
       restored: plan.restored,
@@ -451,12 +481,14 @@ export function selectCommitEntries(
   }
 
   const deleted = new Set(plan.restoredKeys);
-  const entries = plan.commitEntries.filter((entry) => entry.kind !== 'insert' || !deleted.has(entry.key));
-  const deletedSkipped = plan.commitEntries.length - entries.length;
+  const entries = plan.commitEntries.filter((entry) => !deleted.has(entry.key));
+  const deletedSkipped = deleted.size;
+  const imported = plan.imported - deletedSkipped;
   return {
     entries,
-    imported: plan.imported - deletedSkipped,
-    skipped: plan.skipped + deletedSkipped,
+    imported,
+    updated: entries.length - imported,
+    skipped: plan.skipped + (plan.commitEntries.length - entries.length),
     deletedSkipped,
     restored: 0,
   };

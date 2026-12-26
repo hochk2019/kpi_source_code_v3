@@ -98,7 +98,12 @@ function ActionCard({ card, onDecide }) {
       ) : null}
       {card.status === "working" ? <p className="text-[13px] text-ds-text-muted">Đang ghi…</p> : null}
       {card.status === "cancelled" ? <p className="text-[13px] text-ds-text-muted">Đã bỏ qua, không thay đổi gì.</p> : null}
-      {card.status === "failed" ? <p className="text-[13px] text-ds-destructive-text">{card.error || "Không gán được."}</p> : null}
+      {card.status === "failed" ? (
+        <div className="grid gap-1.5">
+          <p className="text-[13px] text-ds-destructive-text">{card.error || "Không gán được."}</p>
+          <button type="button" className={SMALL_BUTTON} onClick={() => onDecide(card, true)}>Thử lại xác nhận</button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -114,14 +119,22 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   const [briefingBusy, setBriefingBusy] = useState(false);
   const inputRef = useRef(null);
   const listRef = useRef(null);
+  const sessionRef = useRef(0);
+  const userRef = useRef(userKey);
+  userRef.current = userKey;
 
   useEffect(() => {
     let cancelled = false;
+    sessionRef.current += 1;
+    const session = sessionRef.current;
     setStatus(null);
+    setMessages([]);
+    setConversationId("");
+    setBusy(false);
     if (!userKey) return undefined;
     api.status().then(
       (next) => {
-        if (cancelled) return;
+        if (cancelled || session !== sessionRef.current || userRef.current !== userKey) return;
         setStatus(next);
         // Chuyển trang bằng liên kết trong câu trả lời làm tải lại ứng dụng: mở lại đúng cuộc đang nói.
         const stored = readStored();
@@ -130,7 +143,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
           if (stored.conversationId) {
             api.conversation(stored.conversationId).then(
               (data) => {
-                if (cancelled) return;
+                if (cancelled || session !== sessionRef.current || userRef.current !== userKey) return;
                 setConversationId(stored.conversationId);
                 setMessages(data?.messages ?? []);
               },
@@ -187,24 +200,39 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   const send = async (raw) => {
     const question = String(raw ?? input).trim();
     if (!question || busy) return;
+    const session = sessionRef.current;
+    const user = userRef.current;
     setInput("");
     setBusy(true);
     setMessages((current) => [...current, { id: `local-${Date.now()}`, role: "user", text: question }]);
     try {
       const data = await api.chat({ conversationId: conversationId || undefined, message: question, context: describePage(window.location.search) });
+      if (session !== sessionRef.current || user !== userRef.current) return;
       setConversationId(data.conversationId);
-      setMessages((current) => [...current, data.message]);
+      setMessages((current) => [...current, { ...data.message, period: data.period || data.message?.period }]);
     } catch (error) {
+      if (session !== sessionRef.current || user !== userRef.current) return;
       setMessages((current) => [...current, { id: `error-${Date.now()}`, role: "assistant", text: error?.message || "Trợ lý chưa trả lời được. Thử lại sau ít phút.", error: true }]);
     } finally {
-      setBusy(false);
-      inputRef.current?.focus();
+      if (session === sessionRef.current && user === userRef.current) {
+        setBusy(false);
+        inputRef.current?.focus();
+      }
     }
   };
 
   const rate = async (message, helpful) => {
-    setMessages((current) => current.map((item) => (item.id === message.id ? { ...item, helpful } : item)));
-    api.feedback(message.id, helpful).catch(() => undefined);
+    const session = sessionRef.current;
+    const user = userRef.current;
+    setMessages((current) => current.map((item) => (item.id === message.id ? { ...item, ratingBusy: true, ratingError: "" } : item)));
+    try {
+      await api.feedback(message.id, helpful);
+      if (session !== sessionRef.current || user !== userRef.current) return;
+      setMessages((current) => current.map((item) => (item.id === message.id ? { ...item, helpful, ratingBusy: false, ratingError: "", pendingHelpful: helpful } : item)));
+    } catch (error) {
+      if (session !== sessionRef.current || user !== userRef.current) return;
+      setMessages((current) => current.map((item) => (item.id === message.id ? { ...item, ratingBusy: false, ratingError: error?.message || "Không gửi được đánh giá. Kiểm tra mạng rồi thử lại.", pendingHelpful: helpful } : item)));
+    }
     if (!helpful) inputRef.current?.focus();
   };
 
@@ -218,11 +246,15 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   };
 
   const decideAction = async (card, confirm) => {
+    const session = sessionRef.current;
+    const user = userRef.current;
     patchCard(card.id, { status: "working" });
     try {
       const data = confirm ? await api.confirmAction(card.id) : await api.cancelAction(card.id);
+      if (session !== sessionRef.current || user !== userRef.current) return;
       patchCard(card.id, { status: data.status });
     } catch (error) {
+      if (session !== sessionRef.current || user !== userRef.current) return;
       patchCard(card.id, { status: "failed", error: error?.message });
     }
   };
@@ -241,8 +273,10 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   };
 
   const startNew = () => {
+    sessionRef.current += 1;
     setMessages([]);
     setConversationId("");
+    setBusy(false);
     inputRef.current?.focus();
   };
 
@@ -322,6 +356,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
                         </ul>
                       ) : null}
                       <div className={`grid gap-1.5 ${message.error ? "text-ds-destructive-text" : "text-ds-text-secondary"}`}><RichText text={message.text} /></div>
+                      {message.period?.from && message.period?.to ? <p className="text-xs text-ds-text-muted">{`Kỳ nguồn: ${dmy(message.period.from)}–${dmy(message.period.to)}`}</p> : null}
                       {(message.cards ?? []).map((card) =>
                         card.type === "action"
                           ? <ActionCard key={card.id} card={card} onDecide={decideAction} />
@@ -329,7 +364,12 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
                       )}
                       {!message.error && !String(message.id).startsWith("local-") ? (
                         <div className="flex items-center gap-3 text-xs text-ds-text-muted">
-                          {message.helpful === true ? <span>Đã ghi nhận: hữu ích</span> : message.helpful === false ? <span>Đã ghi nhận. Cho em biết chỗ chưa đúng nhé.</span> : (
+                          {message.ratingBusy ? <span>Đang ghi nhận…</span> : message.ratingError ? (
+                            <>
+                              <span className="text-ds-destructive-text">{message.ratingError}</span>
+                              <button type="button" className={LINK} onClick={() => rate(message, message.pendingHelpful === true)}>Thử lại đánh giá</button>
+                            </>
+                          ) : message.helpful === true ? <span>Đã ghi nhận: hữu ích</span> : message.helpful === false ? <span>Đã ghi nhận. Cho em biết chỗ chưa đúng nhé.</span> : (
                             <>
                               <button type="button" className={LINK} onClick={() => rate(message, true)}>Hữu ích</button>
                               <button type="button" className={LINK} onClick={() => rate(message, false)}>Chưa đúng</button>

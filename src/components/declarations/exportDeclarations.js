@@ -46,6 +46,42 @@ export class ExportLimitError extends Error {
   }
 }
 
+export class ExportCountError extends Error {
+  constructor(total, done) {
+    super(fillCopy(TOOLS.exportCountShort, { total: formatViNumber(total), done: formatViNumber(done) }));
+    this.name = "ExportCountError";
+  }
+}
+
+export class ExportDuplicateError extends Error {
+  constructor() {
+    super(TOOLS.exportDuplicateRows);
+    this.name = "ExportDuplicateError";
+  }
+}
+
+function rowExportKey(row) {
+  const key = row?.key;
+  if (key) return String(key);
+  const soTk = row?.so_tk ?? row?.declaration_no ?? "";
+  const branch = row?.branch ?? row?.nhanh ?? "";
+  return `${soTk}_${branch}`;
+}
+
+function assertUniqueExportRows(rows) {
+  const seen = new Set();
+  for (const row of rows) {
+    const key = rowExportKey(row);
+    if (seen.has(key)) throw new ExportDuplicateError();
+    seen.add(key);
+  }
+}
+
+function resolvePageTotal(result, fallback) {
+  const total = Number(result?.total);
+  return Number.isFinite(total) && total >= 0 ? total : fallback;
+}
+
 const yes = (flag) => (flag ? "Có" : "");
 
 /** Một hàng server → 18 ô theo đúng thứ tự EXPORT_HEADERS. */
@@ -102,14 +138,21 @@ export function exportFileName(query = {}) {
  * vượt giới hạn thì ném ExportLimitError TRƯỚC khi gọi lượt nào (design: "without a row request").
  * fetchPage(params) → Promise<{rows, total}>; params gồm query gốc + page/size.
  */
-export async function collectExportRows(fetchPage, query, total, { onProgress } = {}) {
+export async function collectExportRows(fetchPage, query, totalHint, { onProgress } = {}) {
+  const rows = [];
+  let page = 1;
+  let total = Number(totalHint) || 0;
   if (total > EXPORT_ROW_LIMIT) {
     throw new ExportLimitError(total);
   }
-  const rows = [];
-  let page = 1;
   for (;;) {
     const result = await fetchPage({ ...query, page, size: EXPORT_PAGE_SIZE });
+    if (page === 1) {
+      total = resolvePageTotal(result, total);
+    }
+    if (total > EXPORT_ROW_LIMIT) {
+      throw new ExportLimitError(total);
+    }
     const batch = Array.isArray(result?.rows) ? result.rows : [];
     rows.push(...batch);
     if (typeof onProgress === "function") {
@@ -117,6 +160,10 @@ export async function collectExportRows(fetchPage, query, total, { onProgress } 
     }
     if (rows.length >= total || batch.length < EXPORT_PAGE_SIZE) break;
     page += 1;
+  }
+  assertUniqueExportRows(rows);
+  if (rows.length !== total) {
+    throw new ExportCountError(total, rows.length);
   }
   return rows;
 }

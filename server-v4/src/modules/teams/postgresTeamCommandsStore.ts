@@ -98,7 +98,8 @@ const READ_RANGE_CANDIDATES_SQL =
 // Phòng thủ lần hai: không bao giờ chạm tờ khai đã rà soát hoặc đã xóa.
 const UPDATE_MOVE_DECLARATIONS_SQL =
   'UPDATE declarations d SET team_name_snapshot = $2 ' +
-  'WHERE d.id::text = ANY($1::text[]) AND d.deleted_at IS NULL AND d.reviewed = FALSE';
+  'WHERE d.id::text = ANY($1::text[]) AND d.deleted_at IS NULL AND d.reviewed = FALSE ' +
+  'RETURNING d.id::text AS id';
 
 const INSERT_MOVE_DECLARATION_EVENTS_SQL =
   'INSERT INTO declaration_events (declaration_id, event_type, payload, actor_username, occurred_at) ' +
@@ -107,6 +108,8 @@ const INSERT_MOVE_DECLARATION_EVENTS_SQL =
 
 const RENAME_TEAM_DECLARATIONS_SQL = 'UPDATE declarations SET team_name_snapshot = $2 WHERE lower(team_name_snapshot) = lower($1)';
 const RENAME_TEAM_ADJUSTMENTS_SQL = 'UPDATE kpi_adjustments SET team_name_snapshot = $2 WHERE lower(team_name_snapshot) = lower($1)';
+const COUNT_TEAMS_WITH_NAME_SQL =
+  "SELECT COUNT(*)::int AS count FROM teams WHERE snapshot_key = 'active' AND lower(name) = lower($1) AND legacy_team_id <> $2";
 const RENAME_TEAM_ACCOUNTS_SQL = 'UPDATE auth_accounts SET team_name = $1 WHERE team_id = $2';
 const RENAME_MEMBER_ACCOUNTS_SQL = 'UPDATE auth_accounts SET member_name = $2 WHERE member_id = $1';
 
@@ -299,6 +302,13 @@ function splitMoveCandidates(candidates: MoveCandidate[], toTeam: string): { wil
   };
 }
 
+function restampFingerprint(rows: MoveCandidate[], toTeam: string): string {
+  return rows
+    .map((row) => [row.id, row.declarationNo, row.team, toTeam].join('\u001f'))
+    .sort()
+    .join('\u001e');
+}
+
 /**
  * Kho lệnh Tổ đội (design 5.2). applyCommand chạy trong MỘT transaction: khóa roster, so revision,
  * lập kế hoạch bằng applyTeamCommand thuần, guard các hiệu ứng có thể từ chối TRƯỚC khi ghi,
@@ -333,6 +343,9 @@ export class PostgresTeamCommandsStore {
           const rows = await this.readMoveCandidates(client, effect);
           const { willChange } = splitMoveCandidates(rows, effect.toTeam);
           if (effect.expected !== willChange.length) {
+            throw new TeamPlanError(409, 'preview_stale', 'Dữ liệu đã thay đổi từ lúc xem trước. Xem lại rồi thực hiện.');
+          }
+          if (effect.expectedFingerprint && restampFingerprint(willChange, effect.toTeam) !== effect.expectedFingerprint) {
             throw new TeamPlanError(409, 'preview_stale', 'Dữ liệu đã thay đổi từ lúc xem trước. Xem lại rồi thực hiện.');
           }
           restampRows.set(effect, willChange);
@@ -403,6 +416,14 @@ export class PostgresTeamCommandsStore {
       let restampApplied = false;
       for (const effect of plan.effects) {
         if (effect.type === 'renameTeam') {
+          const owners = countOf((await client.query(COUNT_TEAMS_WITH_NAME_SQL, [effect.from, effect.teamId])).rows);
+          if (owners > 0) {
+            throw new TeamPlanError(
+              409,
+              'team_rename_ambiguous',
+              `Không đổi được tên ${effect.from} vì còn tổ khác đang dùng tên này. Lịch sử tờ khai và phiếu chưa xác định được đúng tổ.`,
+            );
+          }
           const declarations = await client.query(RENAME_TEAM_DECLARATIONS_SQL, [effect.from, effect.to]);
           const adjustments = await client.query(RENAME_TEAM_ADJUSTMENTS_SQL, [effect.from, effect.to]);
           await client.query(RENAME_TEAM_ACCOUNTS_SQL, [effect.to, effect.teamId]);
@@ -416,21 +437,29 @@ export class PostgresTeamCommandsStore {
           const rows = restampRows.get(effect) ?? [];
           if (rows.length > 0) {
             const ids = rows.map((row) => row.id);
-            await client.query(UPDATE_MOVE_DECLARATIONS_SQL, [ids, effect.toTeam]);
-            await client.query(INSERT_MOVE_DECLARATION_EVENTS_SQL, [
-              ids,
-              rows.map((row) =>
-                JSON.stringify({
-                  key: row.declarationNo + '_' + row.branchCode,
-                  source: input.command.type === 'moveMember' ? 'team_move' : 'team_date_fix',
-                  changes: [{ field: 'team', before: row.team, after: effect.toTeam }],
-                }),
-              ),
-              input.actor,
-              input.now,
-            ]);
+            const updated = await client.query(UPDATE_MOVE_DECLARATIONS_SQL, [ids, effect.toTeam]);
+            const updatedIds = new Set(
+              ((updated.rows ?? []) as Array<{ id?: unknown }>).map((row) => (typeof row.id === 'string' ? row.id.trim() : '')).filter(Boolean),
+            );
+            const confirmed = rows.filter((row) => updatedIds.has(row.id));
+            if (confirmed.length > 0) {
+              await client.query(INSERT_MOVE_DECLARATION_EVENTS_SQL, [
+                confirmed.map((row) => row.id),
+                confirmed.map((row) =>
+                  JSON.stringify({
+                    key: row.declarationNo + '_' + row.branchCode,
+                    source: input.command.type === 'moveMember' ? 'team_move' : 'team_date_fix',
+                    changes: [{ field: 'team', before: row.team, after: effect.toTeam }],
+                  }),
+                ),
+                input.actor,
+                input.now,
+              ]);
+            }
+            restampedCount = confirmed.length;
+          } else {
+            restampedCount = 0;
           }
-          restampedCount = rows.length;
           restampApplied = true;
         }
       }
@@ -483,7 +512,7 @@ export class PostgresTeamCommandsStore {
   }
 
   /** Xem trước chuyển tổ (design 5.2): không transaction, không ghi; lỗi lập kế hoạch trả nguyên vẹn. */
-  async previewMove(input: { memberId: string; toTeamId: string; from: string }): Promise<{ willChange: number; skippedReviewed: number }> {
+  async previewMove(input: { memberId: string; toTeamId: string; from: string }): Promise<{ willChange: number; skippedReviewed: number; changeFingerprint: string }> {
     const state = rowsToRosterState(await readRowSets(this.pool));
     const plan = planCommand(
       state,
@@ -492,16 +521,16 @@ export class PostgresTeamCommandsStore {
     );
     const effect = plan.effects.find((entry): entry is PlanEffect & { type: 'restampDeclarations' } => entry.type === 'restampDeclarations');
     if (!effect) {
-      return { willChange: 0, skippedReviewed: 0 };
+      return { willChange: 0, skippedReviewed: 0, changeFingerprint: '' };
     }
     const rows = await this.readMoveCandidates(this.pool, effect);
     const { willChange, skippedReviewed } = splitMoveCandidates(rows, effect.toTeam);
-    return { willChange: willChange.length, skippedReviewed: skippedReviewed.length };
+    return { willChange: willChange.length, skippedReviewed: skippedReviewed.length, changeFingerprint: restampFingerprint(willChange, effect.toTeam) };
   }
 
   /** Xem trước sửa ngày giai đoạn (team-roster-manager-dates 2.6): không transaction, không ghi;
    * không hiệu ứng (kind start) thì năm trường về 0/rỗng; lỗi lập kế hoạch trả nguyên vẹn. */
-  async previewDateChange(input: { memberId: string; from: string; newFrom: string }): Promise<{ willChange: number; skippedReviewed: number; fromDate: string; toDate: string; toTeam: string }> {
+  async previewDateChange(input: { memberId: string; from: string; newFrom: string }): Promise<{ willChange: number; skippedReviewed: number; fromDate: string; toDate: string; toTeam: string; changeFingerprint: string }> {
     const state = rowsToRosterState(await readRowSets(this.pool));
     const plan = planCommand(
       state,
@@ -510,11 +539,18 @@ export class PostgresTeamCommandsStore {
     );
     const effect = plan.effects.find((entry): entry is PlanEffect & { type: 'restampDeclarations' } => entry.type === 'restampDeclarations');
     if (!effect) {
-      return { willChange: 0, skippedReviewed: 0, fromDate: '', toDate: '', toTeam: '' };
+      return { willChange: 0, skippedReviewed: 0, fromDate: '', toDate: '', toTeam: '', changeFingerprint: '' };
     }
     const rows = await this.readMoveCandidates(this.pool, effect);
     const { willChange, skippedReviewed } = splitMoveCandidates(rows, effect.toTeam);
-    return { willChange: willChange.length, skippedReviewed: skippedReviewed.length, fromDate: effect.fromDate, toDate: effect.toDate ?? '', toTeam: effect.toTeam };
+    return {
+      willChange: willChange.length,
+      skippedReviewed: skippedReviewed.length,
+      fromDate: effect.fromDate,
+      toDate: effect.toDate ?? '',
+      toTeam: effect.toTeam,
+      changeFingerprint: restampFingerprint(willChange, effect.toTeam),
+    };
   }
 
   /** Lịch sử lệnh, mới nhất trước; nextBefore là id nhỏ nhất của trang chỉ khi trang đầy. */

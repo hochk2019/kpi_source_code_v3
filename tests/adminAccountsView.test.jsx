@@ -49,7 +49,8 @@ vi.mock('@/shared/toast', () => ({
   toast: { success: toastSuccess, error: toastError },
 }));
 
-import { getPermissionTemplate } from '../packages/domain/src/accountRoles.js';
+import { ACCOUNT_PERMISSION_KEYS, getPermissionTemplate } from '../packages/domain/src/accountRoles.js';
+import { ACCOUNTS, fillCopy } from '../src/components/admin/adminCopy.js';
 import AdminAccountsView from '@/components/admin/accounts/AdminAccountsView.jsx';
 
 const admin = { username: 'lan', name: 'Lan', role: 'admin', permissions: { accountManage: true } };
@@ -91,7 +92,7 @@ function seedAccounts() {
     ok: true,
     accounts: [
       accountView(),
-      accountView({ username: 'lan', name: 'Lan', role: 'admin', roleLabel: 'Quản trị viên', permissions: getPermissionTemplate('admin'), permissionCount: 17 }),
+      accountView({ username: 'lan', name: 'Lan', role: 'admin', roleLabel: 'Quản trị viên', permissions: getPermissionTemplate('admin'), permissionCount: ACCOUNT_PERMISSION_KEYS.length }),
       accountView({ username: 'bi.khoa', name: 'Bị Khóa', status: 'locked' }),
       accountView({ username: 'da.xoa', name: 'Đã Xóa', status: 'deleted' }),
     ],
@@ -147,10 +148,14 @@ describe('D3 — strip va loc trang thai (design 10.4)', () => {
 });
 
 describe('D3 — bang theo tai khoan (design 10.4)', () => {
-  it('dong hien thi {n}/17 quyen va ten cot nguyen van', async () => {
+  it('hiển thị đúng tổng quyền trong bảng, chi tiết, hộp tạo và giữ tên cột', async () => {
     renderView();
     await screen.findByText('thang.vd');
-    expect(screen.getByText('2/17 quyền')).toBeTruthy();
+    const total = ACCOUNT_PERMISSION_KEYS.length;
+    expect(screen.getByText(`2/${total} quyền`)).toBeTruthy();
+    expect(screen.getByText(`${total}/${total} quyền`)).toBeTruthy();
+    expect(fillCopy(ACCOUNTS.panel.permissionsHeading, { n: 2 })).toBe(`Quyền (2/${total})`);
+    expect(fillCopy(ACCOUNTS.create.roleHint, { n: 2 })).toContain(`2/${total} quyền`);
     for (const head of ['Tên đăng nhập', 'Họ tên', 'Vai trò', 'Nhân viên KPI', 'Quyền', 'Đăng nhập gần nhất', 'Trạng thái']) {
       expect(screen.getByText(head)).toBeTruthy();
     }
@@ -166,6 +171,15 @@ describe('D3 — bang theo tai khoan (design 10.4)', () => {
     renderView();
     await screen.findByText('thang.vd');
     expect(screen.getByText('thêm 2 so với vai trò')).toBeTruthy();
+  });
+
+  it('mở tài khoản bằng nút tên đăng nhập có thể nhận tiêu điểm', async () => {
+    renderView();
+    const trigger = await screen.findByRole('button', { name: 'thang.vd' });
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    await waitFor(() => expect(getAccount).toHaveBeenCalledWith('thang.vd'));
   });
 
   it('bam vao mot dong dat account=<username> tren URL va mo panel', async () => {

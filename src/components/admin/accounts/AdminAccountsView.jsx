@@ -265,7 +265,18 @@ export default function AdminAccountsView({ currentUser, onOpenView }) {
                     className="cursor-pointer border-b border-ds-border-subtle last:border-b-0 hover:bg-ds-surface-muted"
                     onClick={() => openAccount(account.username)}
                   >
-                    <td className={cn(cell, "font-mono text-xs")}>{account.username}</td>
+                    <td className={cn(cell, "font-mono text-xs")}>
+                      <button
+                        type="button"
+                        className="text-left hover:underline focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openAccount(account.username);
+                        }}
+                      >
+                        {account.username}
+                      </button>
+                    </td>
                     <td className={cell}>{account.name}</td>
                     <td className={cell}>{account.roleLabel ?? account.role}</td>
                     <td className={cell}>

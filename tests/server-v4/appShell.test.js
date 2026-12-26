@@ -346,6 +346,7 @@ function createRelationalStorePersistenceStub() {
     },
     hqAgenciesStore: {
       upsertBinding: async (binding) => binding,
+      mergeBinding: async (binding) => binding,
       deleteBinding: async () => {},
     },
     kpiRulesReader: {

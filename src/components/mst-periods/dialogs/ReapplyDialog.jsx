@@ -133,6 +133,7 @@ export default function ReapplyDialog({
         ...activeScope,
         ...manualOption,
         expectedWillChange: willChange,
+        expectedChangeFingerprint: preview?.changeFingerprint,
       });
       const changed = Number(result?.changed) || 0;
       toast.success(fillCopyTemplate(copy.reapply.toast, { n: changed }), { prefix: false });

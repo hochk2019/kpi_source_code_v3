@@ -124,6 +124,8 @@ function normalizeRuleSet(input: unknown, index: number): KpiRuleSet | null {
   const description = normalizeStr(raw.description) || fallback.description;
   const applyFrom = toIsoDate(raw.applyFrom ?? raw.apply_from);
   const updatedAt = normalizeTimestamp(raw.updatedAt ?? raw.updated_at) || fallback.updatedAt;
+  const versionRaw = Number(raw.version);
+  const version = Number.isFinite(versionRaw) && versionRaw > 0 ? Math.floor(versionRaw) : undefined;
 
   return {
     id,
@@ -131,6 +133,7 @@ function normalizeRuleSet(input: unknown, index: number): KpiRuleSet | null {
     description,
     applyFrom,
     updatedAt,
+    ...(version !== undefined ? { version } : {}),
     groups: normalizeGroups(raw.groups, fallback.groups),
     license: normalizeLicense(raw.license, fallback.license),
     bonuses: normalizeBonuses(raw.bonuses, fallback.bonuses),

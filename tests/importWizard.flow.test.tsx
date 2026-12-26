@@ -316,12 +316,14 @@ describe('ImportWizard: luồng ECUS', () => {
     await click(IMPORT_COPY.wizard.next);
     await screen.findByRole('heading', { name: IMPORT_COPY.confirm.title });
 
-    expect(screen.getByText(/Sẽ thêm mới 123 · cập nhật 1/)).toBeTruthy();
-    await act(async () => {
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Khôi phục 1 tờ khai đã xóa (vẫn còn trong dữ liệu nguồn)' }));
-    });
+    const restore = screen.getByRole('checkbox', { name: /Khôi phục 1 tờ khai đã xóa/ });
+    expect(restore.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText(/thuộc tờ đã xóa 1/)).toBeTruthy();
     expect(screen.getByText(/Sẽ thêm mới 122 · cập nhật 1/)).toBeTruthy();
-
+    await act(async () => { fireEvent.click(restore); });
+    expect(screen.getByText(/Sẽ thêm mới 123 · cập nhật 1/)).toBeTruthy();
+    await act(async () => { fireEvent.click(restore); });
+    expect(screen.getByText(/Sẽ thêm mới 122 · cập nhật 1/)).toBeTruthy();
     await click(IMPORT_COPY.confirm.start);
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Xác nhận nhập 123 tờ khai')).toBeTruthy();
@@ -330,7 +332,7 @@ describe('ImportWizard: luồng ECUS', () => {
     expect(callsTo('/ecus-commit')[0].body.restoreDeleted).toBe(false);
   });
 
-  it('H7 (ECUS): giữ chọn khôi phục → commitEcus nhận restoreDeleted true', async () => {
+  it('H7 (ECUS): chủ động chọn khôi phục → commitEcus nhận restoreDeleted true', async () => {
     const restoredPreview = {
       ...preview('ecus'),
       summary: { ...preview('ecus').summary, toInsert: 123, toUpdate: 1, restored: 1 },
@@ -341,6 +343,8 @@ describe('ImportWizard: luồng ECUS', () => {
     await click(IMPORT_COPY.source.submit);
     await screen.findByRole('heading', { name: IMPORT_COPY.review.title });
     await click(IMPORT_COPY.wizard.next);
+    const restore = await screen.findByRole('checkbox', { name: /Khôi phục 1 tờ khai đã xóa/ });
+    await act(async () => { fireEvent.click(restore); });
     await click(IMPORT_COPY.confirm.start);
     const dialog = await screen.findByRole('alertdialog');
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: IMPORT_COPY.dialog.confirm })); });

@@ -15,8 +15,9 @@ export type ImportPreviewSummary = {
   reviewLocked: number;
   /** Tờ đã rà soát sẽ được bổ sung trường còn trống (nằm trong toUpdate). */
   reviewedFilled: number;
-  /** Tờ đã xóa sẽ được khôi phục vì vẫn có trong nguồn (nằm trong toInsert; QĐ-03). */
+  /** Tờ có thể khôi phục hoặc nhập lại (đã nằm trong toInsert). */
   restored: number;
+  restoreUpdates?: number;
   invalid: number;
   filteredByTaxCode: number;
   /** Số dòng vẫn nhập nhưng có cảnh báo; không thuộc công thức `received`. */
@@ -152,6 +153,12 @@ export function computeRawRowsHash(rawRows: unknown[]): string {
   return createHash('sha256').update(normalized).digest('hex').slice(0, 32);
 }
 
+/** Hai lần xem cùng nguồn nhưng có tập tờ đã xóa khác nhau cần xác nhận riêng. */
+export function computeEcusPreviewHash(rawRows: unknown[], restoredKeys: string[] = []): string {
+  if (!restoredKeys.length) return computeRawRowsHash(rawRows);
+  return computeRawRowsHash([{ sourceHash: computeRawRowsHash(rawRows), restoredKeys: [...restoredKeys].sort() }]);
+}
+
 /**
  * Mirrors the plan counters: a new row inserts, a row with changed fields updates
  * (even when locked), otherwise locked rows stay `locked` and the rest `unchanged`.
@@ -187,6 +194,10 @@ export function toImportPreviewPayload(
   );
 
   const allocated = allocateEvenPreviewRows(sorted, limit);
+  const restored = new Set(plan.restoredKeys);
+  const restoreUpdates = restored.size
+    ? plan.commitEntries.filter((entry) => entry.kind === 'update' && restored.has(entry.key)).length
+    : 0;
 
   return {
     source: options.source,
@@ -198,6 +209,7 @@ export function toImportPreviewPayload(
       reviewLocked: plan.reviewLocked,
       reviewedFilled: plan.reviewedFilled ?? 0,
       restored: plan.restored ?? 0,
+      ...(restoreUpdates ? { restoreUpdates } : {}),
       invalid: plan.invalid,
       filteredByTaxCode: plan.filteredByTaxCode,
       warnings: plan.warnings ?? 0,
@@ -212,7 +224,9 @@ export function toImportPreviewPayload(
     issuesTruncated: orderedIssues.length > PREVIEW_ISSUES_LIMIT,
     fetched: options.fetched,
     range: options.range,
-    previewHash: computeRawRowsHash(options.rawRows),
+    previewHash: options.source === 'ecus'
+      ? computeEcusPreviewHash(options.rawRows, plan.restoredKeys)
+      : computeRawRowsHash(options.rawRows),
     newTaxCodeSamples: plan.assignment.newTaxCodes.slice(0, 50),
   };
 }

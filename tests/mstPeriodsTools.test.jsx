@@ -370,6 +370,33 @@ describe("D6 Tools — nhập danh sách từ Excel", () => {
     expect(changes[0].row.effective_from).toBe("2026-07-02");
   });
 
+  it("M01: nhập MST mới từ 01 đến hết 31/01 gửi effective_to 2026-01-31", async () => {
+    const user = userEvent.setup();
+    mocks.getMSTMap.mockReturnValue([]);
+    renderTab();
+    await waitForRows();
+
+    const dialog = await openImportDialog(user);
+    await uploadRows(user, dialog, [
+      sheetRow({
+        MST: "0999000031",
+        "Áp dụng từ ngày": "01/01/2026",
+        "Đến hết ngày": "31/01/2026",
+      }),
+    ]);
+
+    await within(dialog).findByText("1 mới, 0 chuyển giao, 0 không đổi");
+    await user.click(within(dialog).getByRole("button", { name: "Nhập 1 dòng" }));
+
+    await waitFor(() => expect(mocks.applyMstChanges).toHaveBeenCalledTimes(1));
+    const [changes] = lastApplyMstChangesCall();
+    expect(changes).toHaveLength(1);
+    expect(changes[0].op).toBe("create");
+    expect(changes[0].row.mst).toBe("0999000031");
+    expect(changes[0].row.effective_from).toBe("2026-01-01");
+    expect(changes[0].row.effective_to).toBe("2026-01-31");
+  });
+
   it("mọi dòng đều lỗi → không ghi gì, hiện câu không có dòng hợp lệ", async () => {
     const user = userEvent.setup();
     renderTab();

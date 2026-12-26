@@ -6,6 +6,8 @@ import * as XLSX from "xlsx";
 import {
   EXPORT_HEADERS,
   EXPORT_PAGE_SIZE,
+  ExportCountError,
+  ExportDuplicateError,
   ExportLimitError,
   buildExportWorkbook,
   collectExportRows,
@@ -40,7 +42,7 @@ const makeRows = (count, start = 1) =>
   });
 
 const makeFetchPage = (total) => {
-  const all = makeRows(total > 500 ? 500 : total);
+  const all = makeRows(total);
   return vi.fn(async ({ page, size }) => {
     const start = (page - 1) * size;
     return { rows: all.slice(start, Math.min(start + size, total)), total };
@@ -77,15 +79,31 @@ describe("collectExportRows", () => {
     expect(fetchPage).not.toHaveBeenCalled();
   });
 
-  it("đúng 20.000 thì vẫn xuất", async () => {
-    const fetchPage = vi.fn(async ({ page, size }) => ({
-      rows: page === 1 ? makeRows(size) : [],
-      total: 20000,
+  it("total từ trang đầu thay hint cũ — 501 tờ dù hint 10", async () => {
+    const fetchPage = makeFetchPage(501);
+    const rows = await collectExportRows(fetchPage, { range: "month" }, 10, {});
+    expect(rows).toHaveLength(501);
+    expect(fetchPage).toHaveBeenCalledTimes(3);
+  });
+
+  it("thiếu hàng so với total trang đầu → ExportCountError", async () => {
+    const fetchPage = vi.fn(async () => ({ rows: makeRows(10), total: 501 }));
+    await expect(collectExportRows(fetchPage, {}, 501, {})).rejects.toBeInstanceOf(ExportCountError);
+  });
+
+  it("trùng key trong các lượt → ExportDuplicateError", async () => {
+    const dup = makeRows(1)[0];
+    const fetchPage = vi.fn(async ({ page }) => ({
+      rows: page === 1 ? [dup, { ...dup }] : [],
+      total: 2,
     }));
-    // chỉ cần không ném lỗi giới hạn
-    await expect(
-      collectExportRows(fetchPage, {}, 20000, {}),
-    ).resolves.toBeDefined();
+    await expect(collectExportRows(fetchPage, {}, 2, {})).rejects.toBeInstanceOf(ExportDuplicateError);
+  });
+
+  it("đúng 20.000 thì vẫn xuất", async () => {
+    const fetchPage = makeFetchPage(20000);
+    const rows = await collectExportRows(fetchPage, {}, 20000, {});
+    expect(rows).toHaveLength(20000);
   });
 });
 

@@ -59,7 +59,7 @@ export async function buildMonthlyReportingAggregates(options: {
   generatedAt?: Date;
 }): Promise<ReportingMonthlyAggregateResponse> {
   const grouped = groupRowsByMonth(filterRowsByRange(options.rows, options.from, options.to));
-  const periods = Array.from(grouped.keys()).sort().reverse();
+  const periods = unionMonthPeriods(grouped, options.adjustments, options.from, options.to);
   const items: ReportingMonthlyAggregateItem[] = [];
   const queryKey = buildMonthlyAggregateQueryKey(options);
 
@@ -118,11 +118,15 @@ export function buildMonthlyAggregateQueryKey(query: { from?: string; to?: strin
   });
 }
 
-export function buildDefaultMonthlyAggregateQuery(rowsInput: readonly DeclarationRecord[]): {
+export function buildDefaultMonthlyAggregateQuery(
+  rowsInput: readonly DeclarationRecord[],
+  adjustmentsInput: readonly Record<string, unknown>[] = [],
+): {
   from: string;
   to: string;
 } {
-  const periods = Array.from(groupRowsByMonth(Array.isArray(rowsInput) ? rowsInput : []).keys()).sort();
+  const grouped = groupRowsByMonth(Array.isArray(rowsInput) ? rowsInput : []);
+  const periods = unionMonthPeriods(grouped, adjustmentsInput).sort();
   const selectedPeriods = periods.slice(-2);
   if (!selectedPeriods.length) {
     return {
@@ -201,6 +205,40 @@ function filterRowsByRange(rowsInput: readonly DeclarationRecord[], from?: strin
 
     return true;
   });
+}
+
+function isValidApprovedSlip(adj: Record<string, unknown> | null | undefined): boolean {
+  if (!adj || adj.deletedAt) return false;
+  if (adj.status !== 'approved') return false;
+  return /^\d{4}-\d{2}/.test(normalizeText(adj.month));
+}
+
+function slipMonth(adj: Record<string, unknown>): string {
+  return normalizeText(adj.month).slice(0, 7);
+}
+
+function monthInRange(period: string, from?: string, to?: string): boolean {
+  const fromMonth = normalizeText(from).slice(0, 7);
+  const toMonth = normalizeText(to).slice(0, 7);
+  if (fromMonth && period < fromMonth) return false;
+  if (toMonth && period > toMonth) return false;
+  return true;
+}
+
+function unionMonthPeriods(
+  grouped: Map<string, DeclarationRecord[]>,
+  adjustmentsInput: readonly Record<string, unknown>[] | undefined,
+  from?: string,
+  to?: string,
+): string[] {
+  const periods = new Set(grouped.keys());
+  for (const adj of Array.isArray(adjustmentsInput) ? adjustmentsInput : []) {
+    if (!isValidApprovedSlip(adj)) continue;
+    const period = slipMonth(adj);
+    if (!monthInRange(period, from, to)) continue;
+    periods.add(period);
+  }
+  return Array.from(periods).sort().reverse();
 }
 
 function groupRowsByMonth(rows: readonly DeclarationRecord[]): Map<string, DeclarationRecord[]> {

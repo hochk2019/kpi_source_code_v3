@@ -55,6 +55,8 @@ export type KpiRuleSet = {
   description: string;
   applyFrom: string;
   updatedAt: string;
+  /** Phiên bản lưu trong kho (optional); dùng đối chiếu xem trước / kích hoạt. */
+  version?: number;
   groups: Record<string, KpiRuleGroup>;
   license: KpiRuleLicense;
   bonuses: KpiRuleBonuses;

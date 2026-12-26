@@ -75,6 +75,7 @@ const gradeEntriesBodySchema = z.object({
         staffName: z.string().trim(),
         category: z.string().trim(),
         grade: z.coerce.number().finite().nullable(),
+        expectedVersion: z.coerce.number().int().min(0).optional(),
       }),
     )
     .min(1)
@@ -402,6 +403,7 @@ export class KpiAdjustmentsController extends BaseController {
         error: {
           code: error.code,
           message: error.message,
+          ...(error.details !== undefined ? { details: error.details } : {}),
         },
       });
       return;

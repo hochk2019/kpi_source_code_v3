@@ -226,11 +226,44 @@ describe("Chấm điểm cả tổ", () => {
     expect(saveGrades).toHaveBeenCalledWith({
       month: "2026-11",
       entries: [
-        { staffName: MINH, category: "teamwork", grade: 10 },
-        { staffName: MINH, category: "coworker_attitude", grade: 5 },
-        { staffName: TRANG, category: "customer_attitude", grade: null },
+        { staffName: MINH, category: "teamwork", grade: 10, expectedVersion: 1 },
+        { staffName: MINH, category: "coworker_attitude", grade: 5, expectedVersion: 0 },
+        { staffName: TRANG, category: "customer_attitude", grade: null, expectedVersion: 1 },
       ],
     });
+  });
+
+  it("K03: xung đột phiên bản thì giữ bản nhập, chỉ hiện ô lệch để so sánh", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    const dialog = await openGradeDialog(user);
+
+    await user.selectOptions(cellSelect(dialog, "Tinh thần hoạt động nhóm", MINH), "0");
+    const conflict = new Error("Phiếu điểm đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.");
+    conflict.code = "version_conflict";
+    conflict.details = {
+      conflicts: [
+        {
+          staffName: MINH,
+          category: "teamwork",
+          expectedVersion: 1,
+          currentVersion: 2,
+          currentGrade: 10,
+          yourGrade: 0,
+        },
+      ],
+    };
+    saveGrades.mockRejectedValueOnce(conflict);
+
+    await user.click(within(dialog).getByRole("button", { name: "Lưu 1 thay đổi" }));
+
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent(/đối chiếu|so sánh/i);
+    expect(cellSelect(dialog, "Tinh thần hoạt động nhóm", MINH)).toHaveValue("0");
+    expect(within(dialog).getByText(/Bạn đang lưu/)).toBeTruthy();
+    expect(within(dialog).getByText(/Máy chủ đang lưu/)).toBeTruthy();
+    expect(within(dialog).getByText(/Máy chủ đang lưu: \+10/)).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Chấm điểm thái độ cho cả tổ" })).toBeTruthy();
   });
 
   it("sau khi lưu thành công: toast đúng copy, đóng hộp thoại và đặt lọc group attitude + team", async () => {

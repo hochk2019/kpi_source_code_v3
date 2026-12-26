@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 
-import { withPgTransaction } from '../../persistence/postgresTransaction.js';
+import { withPgTransaction, type PgTransactionClient } from '../../persistence/postgresTransaction.js';
 
 import {
   cloneAdjustmentSettings,
@@ -203,7 +203,28 @@ const UPSERT_SETTINGS_SQL =
 export class PostgresKpiAdjustmentsStore implements KpiAdjustmentsStore {
   private initializationPromise: Promise<void> | null = null;
 
-  constructor(private readonly pool: PoolLike) {}
+  constructor(
+    private readonly pool: PoolLike,
+    private readonly txClient: PgTransactionClient | null = null,
+  ) {}
+
+  private queryTarget(): PoolLike | PgTransactionClient {
+    return this.txClient ?? this.pool;
+  }
+
+  async runInTransaction<T>(work: (store: KpiAdjustmentsStore) => Promise<T>): Promise<T> {
+    if (this.txClient) {
+      return work(this);
+    }
+    await this.ensureInitialized();
+    return withPgTransaction(this.pool, async (client) => {
+      // Giữ phiên bản ô ổn định từ lúc đọc đến lúc lưu cả lô. Báo cáo vẫn có thể đọc phiếu.
+      await client.query('LOCK TABLE kpi_adjustments IN SHARE ROW EXCLUSIVE MODE');
+      const txStore = new PostgresKpiAdjustmentsStore(this.pool, client);
+      txStore.initializationPromise = Promise.resolve();
+      return work(txStore);
+    });
+  }
 
   async readAdjustmentById(id: string): Promise<KpiAdjustmentStoredRecord | null> {
     const normalizedId = `${id ?? ''}`.trim();
@@ -212,19 +233,19 @@ export class PostgresKpiAdjustmentsStore implements KpiAdjustmentsStore {
     }
 
     await this.ensureInitialized();
-    const result = await this.pool.query<CanonicalAdjustmentRow>(READ_ADJUSTMENT_BY_ID_SQL, [normalizedId]);
+    const result = await this.queryTarget().query<CanonicalAdjustmentRow>(READ_ADJUSTMENT_BY_ID_SQL, [normalizedId]);
     return normalizeCanonicalAdjustment(result.rows[0]);
   }
 
   async createAdjustment(record: KpiAdjustmentStoredRecord): Promise<KpiAdjustmentStoredRecord> {
     await this.ensureInitialized();
-    await this.pool.query(UPSERT_ADJUSTMENT_SQL, toUpsertParams(record));
+    await this.queryTarget().query(UPSERT_ADJUSTMENT_SQL, toUpsertParams(record));
     return cloneRecord(record);
   }
 
   async updateAdjustment(record: KpiAdjustmentStoredRecord): Promise<KpiAdjustmentStoredRecord> {
     await this.ensureInitialized();
-    const result = await this.pool.query(UPSERT_ADJUSTMENT_SQL, toUpsertParams(record));
+    const result = await this.queryTarget().query(UPSERT_ADJUSTMENT_SQL, toUpsertParams(record));
     if (result.rowCount === 0) {
       throw new Error('version_conflict');
     }
@@ -233,7 +254,7 @@ export class PostgresKpiAdjustmentsStore implements KpiAdjustmentsStore {
 
   async softDeleteAdjustment(input: KpiAdjustmentSoftDeleteInput): Promise<KpiAdjustmentSoftDeleteResult> {
     await this.ensureInitialized();
-    return withPgTransaction(this.pool, async (client) => {
+    const run = async (client: PgTransactionClient) => {
       const result = await client.query<{ id?: unknown; version?: unknown }>(SOFT_DELETE_ADJUSTMENT_SQL, [
         input.id,
         input.deletedAt,
@@ -251,7 +272,11 @@ export class PostgresKpiAdjustmentsStore implements KpiAdjustmentsStore {
         deletedBy: input.actor,
         version: normalizeNumber(row.version) || input.expectedVersion + 1,
       };
-    });
+    };
+    if (this.txClient) {
+      return run(this.txClient);
+    }
+    return withPgTransaction(this.pool, run);
   }
 
   async readSettings(): Promise<KpiAdjustmentSettingsDocument> {

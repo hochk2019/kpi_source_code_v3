@@ -39,6 +39,7 @@ const teamCommandSchema = z.discriminatedUnion('type', [
     from: z.string(),
     updateDeclarations: z.boolean().optional(),
     expectedDeclarations: z.number().optional(),
+    expectedDeclarationFingerprint: z.string().optional(),
   }),
   z.object({ type: z.literal('leaveMember'), memberId: z.string(), from: z.string() }),
   z.object({
@@ -48,6 +49,7 @@ const teamCommandSchema = z.discriminatedUnion('type', [
     newFrom: z.string(),
     updateDeclarations: z.boolean().optional(),
     expectedDeclarations: z.number().optional(),
+    expectedDeclarationFingerprint: z.string().optional(),
   }),
   z.object({ type: z.literal('changeLeaveDate'), memberId: z.string(), leftOn: z.string(), newLeftOn: z.string() }),
   z.object({ type: z.literal('returnMember'), memberId: z.string(), teamId: z.string(), from: z.string() }),

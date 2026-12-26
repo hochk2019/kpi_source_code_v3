@@ -146,7 +146,7 @@ export default function ImportWorkspacePage(
     );
   }
 
-  const readOnly = !access.canUploadFile && !access.canSyncEcus && !access.canEditRows;
+  const readOnly = !access.canUploadFile && !access.canSyncEcus && !access.canEditRows && !access.canReviewRows;
 
   return (
     <ImportAnnouncerProvider>

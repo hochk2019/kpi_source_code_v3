@@ -18,7 +18,7 @@ const MEMBER_ROWS = [
 ];
 const MEMBERSHIP_ROWS = [{ member_id: 'mr1', team_id: 'tr1', from_day: null, to_day: null }];
 
-function createPool({ revision = 3, teamRows = TEAM_ROWS, memberRows = MEMBER_ROWS, membershipRows = MEMBERSHIP_ROWS, guardCounts = {}, candidateRows = [] } = {}) {
+function createPool({ revision = 3, teamRows = TEAM_ROWS, memberRows = MEMBER_ROWS, membershipRows = MEMBERSHIP_ROWS, guardCounts = {}, candidateRows = [], updateRowCount = null } = {}) {
   const log = [];
   let currentRevision = revision;
   const query = async (sql, params) => {
@@ -38,6 +38,11 @@ function createPool({ revision = 3, teamRows = TEAM_ROWS, memberRows = MEMBER_RO
     if (text.includes('FROM declarations') && text.includes('COUNT')) return { rows: [{ count: guardCounts.declarations ?? 0 }] };
     if (text.includes('FROM auth_accounts') && text.includes('COUNT')) return { rows: [{ count: guardCounts.accounts ?? 0 }] };
     if (/^SELECT d\.id::text AS id/.test(text.trim())) return { rows: candidateRows.map((row) => ({ ...row })) };
+    if (/^UPDATE declarations d SET/.test(text.trim())) {
+      const ids = Array.isArray(params?.[0]) ? params[0] : [];
+      const kept = updateRowCount === null ? ids : ids.slice(0, updateRowCount);
+      return { rows: kept.map((id) => ({ id })), rowCount: kept.length };
+    }
     return { rows: [], rowCount: 1 };
   };
   return { log, query, connect: async () => ({ query, release() {} }) };
@@ -194,6 +199,23 @@ describe('postgresTeamCommandsStore applyCommand — renameTeam', () => {
     expect(event.params[2]).toBe('admin');
     expect(event.params[3]).toBe(NOW);
   });
+
+  it('M04: còn tổ khác cùng tên cũ thì không đổi lịch sử tờ khai và phiếu', async () => {
+    const pool = createPool({
+      teamRows: [
+        ...TWO_TEAM_ROWS,
+        { id: 'tr-old', legacy_team_id: 'team-old', lead_member_key: '', active: 0, name: 'Tổ 1' },
+      ],
+      memberRows: TWO_MEMBER_ROWS,
+      membershipRows: TWO_MEMBERSHIP_ROWS,
+    });
+    await expect(
+      new PostgresTeamCommandsStore(pool).applyCommand(applyInput({ type: 'renameTeam', teamId: 'team-one', name: 'Tổ Một' })),
+    ).rejects.toMatchObject({ code: 'team_rename_ambiguous' });
+    expect(positions(pool, /UPDATE declarations SET team_name_snapshot/)).toEqual([]);
+    expect(positions(pool, /UPDATE kpi_adjustments SET team_name_snapshot/)).toEqual([]);
+    expect(idx(pool, /^ROLLBACK$/)).toBeGreaterThan(-1);
+  });
 });
 
 describe('postgresTeamCommandsStore applyCommand — moveMember restamp', () => {
@@ -259,6 +281,46 @@ describe('postgresTeamCommandsStore applyCommand — moveMember restamp', () => 
     expect(update.params[0]).not.toContain('d-3');
     expect(update.params[0]).not.toContain('d-4');
   });
+
+  it('M05: cùng số tờ nhưng danh sách đổi thì 409 preview_stale, không ghi gì', async () => {
+    const previewPool = createPool({
+      teamRows: TWO_TEAM_ROWS,
+      memberRows: TWO_MEMBER_ROWS,
+      membershipRows: TWO_MEMBERSHIP_ROWS,
+      candidateRows: [moveCandidate({ id: 'd-1' }), moveCandidate({ id: 'd-2', declaration_no: '10599999999' })],
+    });
+    const preview = await new PostgresTeamCommandsStore(previewPool).previewMove({
+      memberId: 'mem-lan',
+      toTeamId: 'team-two',
+      from: '2026-12-04',
+    });
+    const applyPool = createPool({
+      teamRows: TWO_TEAM_ROWS,
+      memberRows: TWO_MEMBER_ROWS,
+      membershipRows: TWO_MEMBERSHIP_ROWS,
+      candidateRows: [moveCandidate({ id: 'd-1' }), moveCandidate({ id: 'd-9', declaration_no: '10500000009' })],
+    });
+    await expect(
+      new PostgresTeamCommandsStore(applyPool).applyCommand(
+        applyInput(moveCommand({ expectedDeclarations: preview.willChange, expectedDeclarationFingerprint: preview.changeFingerprint })),
+      ),
+    ).rejects.toMatchObject({ code: 'preview_stale' });
+    expect(positions(applyPool, /UPDATE declarations d SET/)).toEqual([]);
+  });
+
+  it('M05: nhật ký chỉ ghi tờ cơ sở dữ liệu xác nhận đã sửa', async () => {
+    const pool = createPool({
+      teamRows: TWO_TEAM_ROWS,
+      memberRows: TWO_MEMBER_ROWS,
+      membershipRows: TWO_MEMBERSHIP_ROWS,
+      candidateRows: [moveCandidate({ id: 'd-1' }), moveCandidate({ id: 'd-2', declaration_no: '10599999999' })],
+      updateRowCount: 1,
+    });
+    const result = await new PostgresTeamCommandsStore(pool).applyCommand(applyInput(moveCommand({ expectedDeclarations: 2 })));
+    expect(result.declarations).toBe(1);
+    const declEvents = queries(pool, /INSERT INTO declaration_events/)[0];
+    expect(declEvents.params[0]).toEqual(['d-1']);
+  });
 });
 
 describe('postgresTeamCommandsStore applyCommand — removeMember guard', () => {
@@ -298,6 +360,21 @@ describe('postgresTeamCommandsStore applyCommand — removeMember guard', () => 
   });
 });
 
+describe('postgresTeamCommandsStore applyCommand — M06 tên lịch sử', () => {
+  it('đổi tên nhân viên không ghi đè tên trên tờ khai đã lưu', async () => {
+    const pool = createPool({
+      teamRows: TWO_TEAM_ROWS,
+      memberRows: TWO_MEMBER_ROWS,
+      membershipRows: TWO_MEMBERSHIP_ROWS,
+    });
+    await new PostgresTeamCommandsStore(pool).applyCommand(applyInput({ type: 'updateMember', memberId: 'mem-lan', name: 'Lan Anh' }));
+    expect(positions(pool, /UPDATE declarations SET staff_name_snapshot/)).toEqual([]);
+    expect(positions(pool, /UPDATE declarations d SET staff_name_snapshot/)).toEqual([]);
+    const acc = queries(pool, /UPDATE auth_accounts SET member_name/)[0];
+    expect(acc.params).toEqual(['mem-lan', 'Lan Anh']);
+  });
+});
+
 describe('postgresTeamCommandsStore applyCommand — lỗi plan thuần', () => {
   it('team_name_taken: lỗi nguyên vẹn, ROLLBACK, không câu ghi nào', async () => {
     const pool = createPool();
@@ -328,7 +405,9 @@ describe('postgresTeamCommandsStore previewMove', () => {
     });
     const result = await new PostgresTeamCommandsStore(pool).previewMove({ memberId: 'mem-lan', toTeamId: 'team-two', from: '2020-01-01' });
 
-    expect(result).toEqual({ willChange: 2, skippedReviewed: 1 });
+    expect(result).toMatchObject({ willChange: 2, skippedReviewed: 1 });
+    expect(typeof result.changeFingerprint).toBe('string');
+    expect(result.changeFingerprint.length).toBeGreaterThan(0);
     expect(positions(pool, /^BEGIN$/)).toEqual([]);
     expect(positions(pool, /INSERT INTO teams/)).toEqual([]);
     expect(positions(pool, /UPDATE declarations/)).toEqual([]);
@@ -526,7 +605,8 @@ describe('postgresTeamCommandsStore previewDateChange', () => {
     });
     const result = await new PostgresTeamCommandsStore(pool).previewDateChange({ memberId: 'mem-huong', from: '2026-12-01', newFrom: '2026-11-20' });
 
-    expect(result).toEqual({ willChange: 1, skippedReviewed: 1, fromDate: '2026-11-20', toDate: '2026-11-30', toTeam: 'Tổ 2' });
+    expect(result).toMatchObject({ willChange: 1, skippedReviewed: 1, fromDate: '2026-11-20', toDate: '2026-11-30', toTeam: 'Tổ 2' });
+    expect(typeof result.changeFingerprint).toBe('string');
     expect(positions(pool, /^BEGIN$/)).toEqual([]);
     expect(positions(pool, /UPDATE declarations/)).toEqual([]);
     expect(positions(pool, /INSERT INTO/)).toEqual([]);
@@ -542,7 +622,7 @@ describe('postgresTeamCommandsStore previewDateChange', () => {
     const pool = createPool({ teamRows: TWO_TEAM_ROWS, memberRows, membershipRows });
     const result = await new PostgresTeamCommandsStore(pool).previewDateChange({ memberId: 'mem-lan', from: '2026-01-15', newFrom: '2026-01-10' });
 
-    expect(result).toEqual({ willChange: 0, skippedReviewed: 0, fromDate: '', toDate: '', toTeam: '' });
+    expect(result).toEqual({ willChange: 0, skippedReviewed: 0, fromDate: '', toDate: '', toTeam: '', changeFingerprint: '' });
     expect(positions(pool, /^SELECT d\.id::text AS id/)).toEqual([]);
   });
 
@@ -563,7 +643,8 @@ describe('PostgresTeamsStore facade — uỷ quyền previewDateChange', () => {
     });
     const result = await new PostgresTeamsStore(pool).previewDateChange({ memberId: 'mem-huong', from: '2026-12-01', newFrom: '2026-11-20' });
 
-    expect(result).toEqual({ willChange: 1, skippedReviewed: 1, fromDate: '2026-11-20', toDate: '2026-11-30', toTeam: 'Tổ 2' });
+    expect(result).toMatchObject({ willChange: 1, skippedReviewed: 1, fromDate: '2026-11-20', toDate: '2026-11-30', toTeam: 'Tổ 2' });
+    expect(typeof result.changeFingerprint).toBe('string');
   });
 });
 

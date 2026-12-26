@@ -205,8 +205,11 @@ export function createReportingAggregateRuntime(options = {}) {
     );
   }
 
-  function resolveDefaultMonthlyReportingAggregateQuery(rowsInput) {
-    const query = buildDefaultMonthlyAggregateQueryImpl(Array.isArray(rowsInput) ? rowsInput : []);
+  function resolveDefaultMonthlyReportingAggregateQuery(rowsInput, adjustmentsInput) {
+    const query = buildDefaultMonthlyAggregateQueryImpl(
+      Array.isArray(rowsInput) ? rowsInput : [],
+      Array.isArray(adjustmentsInput) ? adjustmentsInput : [],
+    );
     return hasMonthlyReportingAggregateQuery(query) ? query : null;
   }
 
@@ -345,7 +348,10 @@ export function createReportingAggregateRuntime(options = {}) {
       projectionStore.deleteMonthlyAggregateSnapshot(activeSnapshotKey);
     }
 
-    const defaultQuery = resolveDefaultMonthlyReportingAggregateQuery(sourceSnapshot.rows);
+    const defaultQuery = resolveDefaultMonthlyReportingAggregateQuery(
+      sourceSnapshot.rows,
+      sourceSnapshot.adjustments,
+    );
     if (!defaultQuery) {
       projectionStore.deleteMonthlyAggregateSnapshot(defaultSnapshotKey);
       return;
@@ -388,7 +394,10 @@ export function createReportingAggregateRuntime(options = {}) {
     const sourceSnapshot =
       typeof sourceSnapshotInput === 'function' ? sourceSnapshotInput() : sourceSnapshotInput;
     const normalizedSnapshot = normalizeSourceSnapshot(sourceSnapshot);
-    const query = resolveDefaultMonthlyReportingAggregateQuery(normalizedSnapshot.rows);
+    const query = resolveDefaultMonthlyReportingAggregateQuery(
+      normalizedSnapshot.rows,
+      normalizedSnapshot.adjustments,
+    );
 
     if (!query) {
       projectionStore.deleteMonthlyAggregateSnapshot(defaultSnapshotKey);

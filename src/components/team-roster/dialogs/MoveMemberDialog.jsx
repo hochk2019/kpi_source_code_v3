@@ -74,6 +74,7 @@ export default function MoveMemberDialog({ open, member, fromTeam, teams = [], t
       if (ticked && willChange > 0) {
         command.updateDeclarations = true;
         command.expectedDeclarations = willChange;
+        if (preview?.changeFingerprint) command.expectedDeclarationFingerprint = preview.changeFingerprint;
       }
       await onSubmit?.(command);
       onClose?.();

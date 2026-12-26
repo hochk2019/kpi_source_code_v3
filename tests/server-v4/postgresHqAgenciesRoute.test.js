@@ -338,6 +338,19 @@ function createHqRuntimeStub() {
       readHistoryEntries: vi.fn(async () => historyEntries.map((entry) => clone(entry))),
     },
     store: {
+      mergeBinding: vi.fn(async (binding, entries) => {
+        const current = bindings.get(binding.mst);
+        const agents = [...new Set([...(current?.agents ?? []), ...(binding.agents ?? [])])];
+        const merged = { ...clone(binding), company: binding.company || current?.company || '', agents, agent: agents.join(', ') };
+        bindings.set(binding.mst, merged);
+        for (const entry of entries) {
+          historyEntries.unshift({
+            id: `history-${++historyCounter}`,
+            ...clone(entry),
+          });
+        }
+        return clone(merged);
+      }),
       upsertBinding: vi.fn(async (binding, entries) => {
         bindings.set(binding.mst, clone(binding));
         for (const entry of entries) {

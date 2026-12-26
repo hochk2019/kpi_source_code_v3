@@ -265,7 +265,7 @@ describe('useImportWizardEffects: nguồn ECUS', () => {
     await h.send({ type: 'COMMIT_START', now: Date.now() });
     expect(h.api.commitEcus).toHaveBeenCalledTimes(1);
     expect((h.api.commitEcus.mock.calls[0] as unknown[])[0]).toMatchObject({
-      from, to, async: true, previewHash: 'hash-1', fetchedTotal: 320, restoreDeleted: true,
+      from, to, async: true, previewHash: 'hash-1', fetchedTotal: 320, restoreDeleted: false,
     });
     expect(h.result.current.state.job?.id).toBe('job-1');
     expect(sessionStorage.getItem(ACTIVE_IMPORT_JOB_KEY)).toContain('job-1');

@@ -81,6 +81,10 @@ import {
   buildReportingRouter,
   type ReportingRuntime,
 } from '../modules/reporting/reportingRoutes.js';
+import {
+  createReportDeliveryRuntime,
+  maybeStartReportDeliveryScheduler,
+} from '../modules/report-delivery/reportDeliveryRuntime.js';
 import { buildTeamsRouter } from '../modules/teams/teamsRoutes.js';
 import { buildUiPreferencesRouter } from '../modules/ui-preferences/uiPreferencesRoutes.js';
 import { createRuntimePersistence, type RuntimePersistence } from '../persistence/runtimePersistence.js';
@@ -138,6 +142,7 @@ export type BuildV4AppOptions = ServerV4ConfigInput & {
   filterPresets?: FilterPresetsRuntime;
   kpiRules?: KpiRulesRuntime;
   reporting?: ReportingRuntime;
+  reportingDelivery?: import('../modules/report-delivery/reportDeliveryRuntime.js').ReportDeliveryRuntimeOptions;
 };
 
 function buildDefaultModuleRouter(domainModule: DomainModule): Router {
@@ -350,9 +355,17 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   let autoSyncTicker: { stop: () => void } | undefined;
   // Trợ lý AI (spec ai-assistant): dịch vụ báo cáo gắn vào ref này lúc build router reporting.
   const reportingServiceOut: { current?: ReportingService } = {};
+  const reportDeliveryRuntime = createReportDeliveryRuntime({
+    pool: declarationsPagePool ?? undefined,
+    projections: persistence.projections,
+    getReportingService: () => reportingServiceOut.current,
+    ...options.reportingDelivery,
+  });
+  let reportDeliveryTicker: { stop: () => void } | undefined;
   let aiBriefingTicker: { stop: () => void } | undefined;
   app.locals.runtimePersistenceDispose = async () => {
     autoSyncTicker?.stop();
+    reportDeliveryTicker?.stop();
     aiBriefingTicker?.stop();
     nightlyDataCheck?.stop();
     backupSchedule?.stop();
@@ -536,7 +549,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
           // perf-read-speedup D: chi bat cache o che do PostgreSQL — o SQLite cac lan ghi
           // khong di qua pg nen bo dem phien ban khong tang, bat o do se tra so lieu cu.
           readModelCache: config.persistenceMode === 'postgres' && Boolean(config.postgresUrl),
-        }, reportingServiceOut),
+        }, reportingServiceOut, reportDeliveryRuntime),
       );
       continue;
     }
@@ -640,6 +653,8 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   if (ecusAutoSyncServiceOut.current && shouldStartAutoSyncTicker(process.env)) {
     autoSyncTicker = startAutoSyncTicker(ecusAutoSyncServiceOut.current);
   }
+
+  reportDeliveryTicker = maybeStartReportDeliveryScheduler(reportDeliveryRuntime);
 
   // Trợ lý AI (spec ai-assistant): /api/v4/ai. Kho PostgreSQL khi có pool, không thì kho trong bộ nhớ.
   // Số liệu đọc qua dịch vụ báo cáo dùng chung; gán MST đi qua dịch vụ gán MST sẵn có (kiểm quyền ở đó).

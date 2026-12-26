@@ -6,6 +6,10 @@ import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
 import { isPublicViewerRequest, publicViewerActor } from '../auth/publicViewer.js';
 import { ReportingService } from './reportingService.js';
+import type { ReportDeliveryRuntime } from '../report-delivery/reportDeliveryRuntime.js';
+import { sendScheduleTestMail } from '../report-delivery/reportDeliveryRuntime.js';
+import { shouldStartReportDeliveryScheduler } from '../report-delivery/reportDeliveryScheduler.js';
+import { isReportSmtpConfigured } from '../report-delivery/reportDeliveryMailer.js';
 
 class ReportingHttpError extends Error {
   constructor(
@@ -97,6 +101,7 @@ export class ReportingController extends BaseController {
   constructor(
     private readonly reportingService: ReportingService,
     private readonly authStore?: AuthStore,
+    private readonly delivery?: ReportDeliveryRuntime,
   ) {
     super();
   }
@@ -212,7 +217,7 @@ export class ReportingController extends BaseController {
         asOf: pickQueryValue(req.query.asOf),
       });
       const payload = await this.reportingService.listSchedules(query);
-      this.handleSuccess(res, payload);
+      this.handleSuccess(res, await this.withDeliveryState(payload));
     } catch (error) {
       this.handleReportingError(error, res, 'list report schedules');
     }
@@ -255,6 +260,92 @@ export class ReportingController extends BaseController {
     } catch (error) {
       this.handleReportingError(error, res, 'delete report schedule');
     }
+  }
+
+  async listDeliveryRuns(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readLoggedInActor(req);
+      if (!this.canReadDeliveryRuns(actor.permissions)) {
+        throw new ReportingHttpError(403, 'forbidden', 'Bạn không có quyền xem nhật ký gửi báo cáo.');
+      }
+      const items = this.delivery ? await this.delivery.store.listRuns() : [];
+      this.handleSuccess(res, { total: items.length, items });
+    } catch (error) {
+      this.handleReportingError(error, res, 'list report delivery runs');
+    }
+  }
+
+  async testSendSchedule(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readLoggedInActor(req);
+      if (!actor.permissions.reportsSchedule && !actor.permissions.accountManage) {
+        throw new ReportingHttpError(403, 'forbidden', 'Bạn không có quyền gửi thử lịch báo cáo.');
+      }
+      if (!this.delivery) {
+        throw new ReportingHttpError(503, 'unavailable', 'Bộ gửi báo cáo chưa sẵn sàng.');
+      }
+      const id = pickQueryValue(req.params.id);
+      const result = await sendScheduleTestMail(this.delivery, typeof id === 'string' ? id : '');
+      if (!result.ok && result.error === 'Không tìm thấy lịch gửi.') {
+        throw new ReportingHttpError(404, 'not_found', result.error);
+      }
+      this.handleSuccess(res, result);
+    } catch (error) {
+      this.handleReportingError(error, res, 'test send report schedule');
+    }
+  }
+
+  private async readLoggedInActor(req: Request): Promise<{ username: string; role: string; permissions: Record<string, boolean> }> {
+    const account = await readSessionAccount(this.authStore, readSessionTokenFromRequest(req));
+    if (!account) {
+      throw new ReportingHttpError(401, 'auth_required', 'Bạn cần đăng nhập để xem báo cáo.');
+    }
+    return { username: account.username, role: account.role, permissions: account.permissions };
+  }
+
+  private canReadDeliveryRuns(permissions: Record<string, boolean>): boolean {
+    return Boolean(permissions.reportsExport || permissions.reportsSchedule || permissions.accountManage);
+  }
+
+  private async withDeliveryState<T extends { items: Array<Record<string, unknown> | object> }>(payload: T): Promise<T & {
+    deliveryRuntime: { enabled: boolean; smtpConfigured: boolean };
+  }> {
+    const env = this.delivery?.env ?? process.env;
+    const deliveryRuntime = this.delivery?.readStatus() ?? {
+      enabled: shouldStartReportDeliveryScheduler(env),
+      smtpConfigured: isReportSmtpConfigured(env),
+    };
+    if (!this.delivery) {
+      return { ...payload, deliveryRuntime };
+    }
+
+    const runs = await this.delivery.store.listRuns(500);
+    const latestBySchedule = new Map<string, (typeof runs)[number]>();
+    for (const run of runs) {
+      if (run.periodKey.startsWith('test:')) {
+        continue;
+      }
+      if (!latestBySchedule.has(run.scheduleId)) {
+        latestBySchedule.set(run.scheduleId, run);
+      }
+    }
+
+    const items = payload.items.map((item) => {
+      const record = item as Record<string, unknown>;
+      const latest = latestBySchedule.get(String(record.id || ''));
+      if (!latest) {
+        return record;
+      }
+      return {
+        ...record,
+        deliveryStatus: latest.status === 'sent' ? 'success' : 'error',
+        lastDeliveryAt: latest.createdAt,
+        lastDeliveryError: latest.error,
+        lastRun: latest.createdAt,
+      };
+    });
+
+    return { ...payload, items, deliveryRuntime };
   }
 }
 

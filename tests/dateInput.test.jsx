@@ -8,6 +8,8 @@ import {
   isValidIsoDate,
   isoToDisplayDate,
   parseDateTextToIso,
+  evaluateDateInputText,
+  describeIsoRangeViolation,
 } from "@/components/ui/date-input.utils.ts";
 import { DateInput } from "@/components/ui/date-input.tsx";
 
@@ -36,6 +38,17 @@ describe("date-input.utils", () => {
     expect(isoToDisplayDate("2026-01-31")).toBe("31/01/2026");
     expect(isoToDisplayDate("")).toBe("");
     expect(isoToDisplayDate("khong-hop-le")).toBe("");
+  });
+
+  it("đánh giá ngày ngoài min/max và ngày nhuận", () => {
+    expect(describeIsoRangeViolation("2026-12-09", "2026-12-10", "2026-12-20")).toMatch(
+      /từ 10\/12\/2026/,
+    );
+    expect(describeIsoRangeViolation("2026-12-21", "2026-12-10", "2026-12-20")).toMatch(
+      /đến 20\/12\/2026/,
+    );
+    expect(evaluateDateInputText("29/02/2024").valid).toBe(true);
+    expect(evaluateDateInputText("29/02/2026").valid).toBe(false);
   });
 
   it("phân tích nhiều kiểu nhập ngày về chuẩn ISO YYYY-MM-DD", () => {
@@ -104,13 +117,30 @@ describe("DateInput", () => {
     expect(input.value).toBe("05/11/2026");
   });
 
-  it("gõ chuỗi sai rồi rời ô thì tự khôi phục về ngày hợp lệ gần nhất", () => {
+  it("gõ sai định dạng: giữ chữ trong ô, báo lỗi khi rời ô và không đổi ISO", () => {
     render(<ControlledHarness initial="2026-12-01" />);
     const input = screen.getByLabelText("Từ ngày");
     fireEvent.change(input, { target: { value: "99/99/2026" } });
     expect(screen.getByTestId("iso-out").textContent).toBe("2026-12-01");
     fireEvent.blur(input);
-    expect(input.value).toBe("01/12/2026");
+    expect(input.value).toBe("99/99/2026");
+    expect(screen.getByRole("alert")).toHaveTextContent(/định dạng/i);
+  });
+
+  it("gõ ngày hợp lệ nhưng ngoài giới hạn max thì không phát ISO mới", () => {
+    render(<ControlledHarness initial="2026-12-15" min="2026-12-10" max="2026-12-20" />);
+    const input = screen.getByLabelText("Từ ngày");
+    fireEvent.change(input, { target: { value: "25/12/2026" } });
+    expect(screen.getByTestId("iso-out").textContent).toBe("2026-12-15");
+    expect(screen.getByRole("alert")).toHaveTextContent(/đến 20\/12\/2026/);
+  });
+
+  it("dán chuỗi ISO ngoài max vẫn giữ ISO cũ và báo lỗi", () => {
+    render(<ControlledHarness initial="2026-12-15" max="2026-12-20" />);
+    const input = screen.getByLabelText("Từ ngày");
+    fireEvent.change(input, { target: { value: "2026-12-25" } });
+    expect(screen.getByTestId("iso-out").textContent).toBe("2026-12-15");
+    expect(screen.getByRole("alert")).toHaveTextContent(/đến 20\/12\/2026/);
   });
 
   it("xóa trắng ô sẽ phát ra chuỗi rỗng ngay lập tức", () => {
@@ -152,6 +182,43 @@ describe("DateInput", () => {
     fireEvent.click(screen.getByRole("button", { name: "Chọn ngày từ lịch" }));
     fireEvent.click(screen.getByRole("button", { name: "Xóa" }));
     expect(screen.getByTestId("iso-out").textContent).toBe("");
+  });
+
+  it("chặn gửi biểu mẫu khi ô ngày đang không hợp lệ", () => {
+    const onSubmit = vi.fn((event) => event.preventDefault());
+  function FormHarness() {
+    const [value, setValue] = useState("2026-12-01");
+    const [dateValid, setDateValid] = useState(true);
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!dateValid) return;
+          onSubmit(event);
+        }}
+      >
+        <label htmlFor="form-date">Ngày</label>
+        <DateInput
+          id="form-date"
+          value={value}
+          max="2026-12-20"
+          onChange={(event) => setValue(event.target.value)}
+          onValidityChange={setDateValid}
+        />
+        <button type="submit">Lưu</button>
+      </form>
+    );
+  }
+
+    render(<FormHarness />);
+    const input = screen.getByLabelText("Ngày");
+    fireEvent.change(input, { target: { value: "25/12/2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: "10/12/2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
   it("giữ nguyên aria-invalid, aria-describedby và disabled trên thẻ input", () => {

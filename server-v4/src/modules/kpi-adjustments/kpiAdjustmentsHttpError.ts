@@ -6,6 +6,7 @@ export class KpiAdjustmentsHttpError extends Error {
     readonly statusCode: number,
     readonly code: string,
     message: string,
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = 'KpiAdjustmentsHttpError';

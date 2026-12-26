@@ -38,7 +38,10 @@ export function importWizardReducer(
       if (!isIn(state.status, ['idle', 'sourceReady'])) return state;
       if (event.source === 'file' && !access.canUploadFile) return state;
       if (event.source === 'ecus' && !access.canSyncEcus) return state;
-      return withReadiness({ ...state, source: event.source, preview: null, error: null }, event.today);
+      return withReadiness({
+        ...state, source: event.source, preview: null, error: null,
+        options: { ...state.options, restoreDeleted: event.source === 'file' },
+      }, event.today);
 
     case 'FILE_PARSE_STARTED':
       if (state.source !== 'file' || !isIn(state.status, ['idle', 'sourceReady'])) return state;
@@ -87,6 +90,7 @@ export function importWizardReducer(
         ...state,
         status: state.revalidateTarget,
         preview: event.preview,
+        options: state.source === 'ecus' ? { ...state.options, restoreDeleted: false } : state.options,
         reviewFilter: 'all',
         file: event.rows && state.file ? { ...state.file, rows: event.rows } : state.file,
       };
@@ -189,7 +193,9 @@ export function importWizardReducer(
       if (isIn(state.status, ['committing', 'parsing', 'validating'])) return state;
       const now = new Date(event.now);
       const fresh = createInitialWizardState(access, now);
-      return withReadiness({ ...fresh, source: state.source }, toYmd(now));
+      return withReadiness({
+        ...fresh, source: state.source, options: { ...fresh.options, restoreDeleted: state.source === 'file' },
+      }, toYmd(now));
     }
 
     default:

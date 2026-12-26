@@ -73,6 +73,12 @@ describe('applyTeamCommand — tổ', () => {
     expectError(makeS(), { type: 'renameTeam', teamId: 'team-to-1', name: 'Tổ 2' }, 'team_name_taken', 409);
   });
 
+  it('M04: đổi tên bị chặn khi tổ đã ngừng vẫn giữ cùng tên', () => {
+    const state = makeS();
+    state.teams.push({ id: 'team-x-old', name: 'Tổ 1', active: false, leadMemberId: null });
+    expectError(state, { type: 'renameTeam', teamId: 'team-to-1', name: 'Tổ Y' }, 'team_rename_ambiguous', 409);
+  });
+
   it('6. reorderTeams đảo thứ tự: event teams_reordered với tên theo thứ tự mới', () => {
     const result = run(makeS(), { type: 'reorderTeams', teamIds: ['team-to-2', 'team-to-1'] });
     expect(result.state.teams.map((t) => t.id)).toEqual(['team-to-2', 'team-to-1']);

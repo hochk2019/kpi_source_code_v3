@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 
 import type { BusinessSnapshotSourceKind } from '../../persistence/businessSnapshotReader.js';
 import type { DeclarationAsyncReader } from './declarationAsyncReader.js';
+import { soTksFromKeys } from './declarationsImportBranchAlias.js';
 
 type PoolLike = Pick<Pool, 'query'>;
 
@@ -95,6 +96,23 @@ const READ_DELETED_DECLARATION_KEYS_SQL =
   "SELECT DISTINCT declaration_no || '_' || branch_code AS key FROM declarations " +
   "WHERE deleted_at IS NOT NULL AND declaration_no || '_' || branch_code = ANY($1::text[])";
 
+// Nhật ký cũ có thể chỉ còn id dạng decl-<số> hoặc decl-<số>-<nhánh>.
+const READ_ECUS_DELETED_KEYS_SQL = `
+  WITH hard AS (
+    SELECT COALESCE(
+      NULLIF(payload->>'key', ''),
+      NULLIF(payload->>'so_tk', '') || '_' || COALESCE(payload->>'nhanh', ''),
+      CASE WHEN declaration_id ~ '^decl-[0-9]+([-_].*)?$'
+        THEN substring(declaration_id FROM '^decl-([0-9]+)') || '_' ||
+             regexp_replace(declaration_id, '^decl-[0-9]+[-_]?', '') END
+    ) AS key
+    FROM declaration_events WHERE event_type = 'delete.hard'
+  )
+  SELECT declaration_no || '_' || branch_code AS key FROM declarations
+  WHERE deleted_at IS NOT NULL AND declaration_no = ANY($1::text[])
+  UNION
+  SELECT key FROM hard WHERE split_part(key, '_', 1) = ANY($1::text[])`;
+
 export class PostgresDeclarationAsyncReader implements DeclarationAsyncReader {
   private readonly sourceKind: Extract<BusinessSnapshotSourceKind, 'dual-write' | 'relational-store'>;
 
@@ -149,12 +167,14 @@ export class PostgresDeclarationAsyncReader implements DeclarationAsyncReader {
         fromIso,
         toIso,
       ]);
-      const canonicalRows = Array.isArray(canonicalResult.rows)
-        ? canonicalResult.rows.map((row) => buildCanonicalDeclaration(row))
-        : [];
-
-      if (canonicalRows.length > 0) {
-        return canonicalRows;
+      if (Array.isArray(canonicalResult.rows)) {
+        const canonicalRows = canonicalResult.rows.map((row) => buildCanonicalDeclaration(row));
+        if (canonicalRows.length > 0) {
+          return canonicalRows;
+        }
+        if (this.sourceKind === 'relational-store') {
+          return [];
+        }
       }
     } catch {
       // Fall back below when the range query is unavailable.
@@ -225,11 +245,15 @@ export class PostgresDeclarationAsyncReader implements DeclarationAsyncReader {
     }
   }
 
-  /** Số đếm "sẽ khôi phục" chỉ để thông tin ở xem trước: truy vấn lỗi thì trả rỗng, không làm hỏng việc nhập. */
-  async readDeletedDeclarationKeys(keys: string[]): Promise<string[]> {
+  async readDeletedDeclarationKeys(keys: string[], includeHardDeleted = false): Promise<string[]> {
     const wanted = [...new Set(keys.filter(Boolean))];
     if (!wanted.length) {
       return [];
+    }
+    if (includeHardDeleted) {
+      // Không được coi lỗi đọc nhật ký là không có tờ đã xóa.
+      const result = await this.pool.query<{ key: string }>(READ_ECUS_DELETED_KEYS_SQL, [soTksFromKeys(wanted)]);
+      return result.rows.map((row) => row.key);
     }
     try {
       const result = await this.pool.query<{ key: string }>(READ_DELETED_DECLARATION_KEYS_SQL, [wanted]);

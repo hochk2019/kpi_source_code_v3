@@ -166,7 +166,7 @@ export function createInitialWizardState(
     file: null,
     ecus,
     ecusTouched: false,
-    options: { autoAssignStaff: true, restoreDeleted: true, reason: '' },
+    options: { autoAssignStaff: true, restoreDeleted: source === 'file', reason: '' },
     preview: null,
     revalidateTarget: 'review',
     reviewFilter: 'all',

@@ -80,6 +80,8 @@ export const ReportingControlsPanel = React.memo(function ReportingControlsPanel
   excludedLicenseCodes = [],
   scoringExplanation = "",
 }: ReportingControlsPanelProps) {
+  const fromId = React.useId();
+  const toId = React.useId();
   const excludedCodes = Array.isArray(excludedLicenseCodes) ? excludedLicenseCodes.filter(Boolean) : [];
   const showRulePeriods = ruleMode === "timeline" && Number(rulePeriodsInRange) > 1;
   return (
@@ -99,24 +101,26 @@ export const ReportingControlsPanel = React.memo(function ReportingControlsPanel
         </select>
       </label>
 
-      <label className="flex items-center gap-1.5 text-sm text-[color:var(--ds-text-secondary)]">
-        <span>Từ</span>
+      <div className="flex items-center gap-1.5 text-sm text-[color:var(--ds-text-secondary)]">
+        <label htmlFor={fromId}>Từ</label>
         <DateInput
+          id={fromId}
           className={compactDateClass}
           value={from}
           onValueChange={onFromChange}
         />
-      </label>
+      </div>
 
-      <label className="flex items-center gap-1.5 text-sm text-[color:var(--ds-text-secondary)]">
-        <span>Đến</span>
+      <div className="flex items-center gap-1.5 text-sm text-[color:var(--ds-text-secondary)]">
+        <label htmlFor={toId}>Đến</label>
         <DateInput
+          id={toId}
           className={compactDateClass}
           value={to}
           onValueChange={onToChange}
           align="end"
         />
-      </label>
+      </div>
 
       <button
         type="button"

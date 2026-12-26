@@ -84,6 +84,24 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
     expect(ruleX).toMatchObject({ version: 3, applyFrom: '2026-12-15', updatedAt: '2026-11-01T00:00:00.000Z' });
   });
 
+  it('K04: bộ B đổi sau xem trước thì kích hoạt với phiên bản cũ trả 409 và giữ nguyên lịch', async () => {
+    const { service, store } = setup();
+    await service.saveRuleSet(MANAGER, 'rule-x', {
+      ruleSet: set('rule-x', 'Rule X'), expectedVersion: 3, effectiveFrom: '2026-12-10',
+    } as never);
+    expect(store.state.collection.sets.find((row: { id: string }) => row.id === 'rule-x')?.version).toBe(4);
+    const timelineBefore = JSON.parse(JSON.stringify(store.state.timeline));
+    const activeBefore = store.state.collection.activeId;
+
+    await expect(
+      service.activateRuleSet(MANAGER, 'rule-x', { effectiveFrom: '2026-12-15', expectedVersion: 3 } as never),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'stale_rule_set' });
+
+    expect(store.state.collection.activeId).toBe(activeBefore);
+    expect(store.state.timeline).toEqual(timelineBefore);
+    expect(store.calls.setActive).toBe(0);
+  });
+
   it('thêm bộ mới làm mặc định: mốc action create', async () => {
     const { service, store } = setup();
     await service.createRuleSet(MANAGER, {

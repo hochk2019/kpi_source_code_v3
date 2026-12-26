@@ -7,6 +7,9 @@ export function createNoopHqAgenciesStore(): HqAgenciesStore {
     async upsertBinding() {
       throw new Error(STORE_NOT_CONFIGURED_ERROR);
     },
+    async mergeBinding() {
+      throw new Error(STORE_NOT_CONFIGURED_ERROR);
+    },
     async deleteBinding() {
       throw new Error(STORE_NOT_CONFIGURED_ERROR);
     },

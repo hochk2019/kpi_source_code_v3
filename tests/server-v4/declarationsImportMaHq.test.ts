@@ -52,7 +52,7 @@ describe('mapImportedDeclaration: ma_hq (spec hq-office-stats R1)', () => {
 describe('postgresDeclarationsStore.commitImportedDeclarations: office columns + catalog auto-enrol', () => {
   function commitInput(nextRecord: Record<string, unknown>) {
     return {
-      entries: [{ key: String(nextRecord.key ?? 'k1'), nextRecord, current: undefined }],
+      entries: [{ kind: 'insert', key: String(nextRecord.key ?? 'k1'), nextRecord, current: null }],
       actor: { username: 'tester', role: 'admin' },
       reason: 'file-import',
     } as never;

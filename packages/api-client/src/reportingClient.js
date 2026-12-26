@@ -793,6 +793,7 @@ export function createEmptyReportingSchedulesViewModel() {
   return {
     total: 0,
     aggregateStatus: toAggregateStatus(null),
+    deliveryRuntime: { enabled: false, smtpConfigured: false },
     ...createScheduleCollection([]),
   };
 }
@@ -891,9 +892,14 @@ export function buildReportingSchedulesViewModel(input = {}) {
   const source = isRecord(input) ? input : {};
   const items = (Array.isArray(source.items) ? source.items : []).map(toScheduleItem);
 
+  const runtime = isRecord(source.deliveryRuntime) ? source.deliveryRuntime : {};
   return {
     total: Number(source.total || items.length),
     aggregateStatus: toAggregateStatus(source.aggregateStatus),
+    deliveryRuntime: {
+      enabled: runtime.enabled === true,
+      smtpConfigured: runtime.smtpConfigured === true,
+    },
     ...createScheduleCollection(items),
   };
 }
@@ -1089,6 +1095,17 @@ export async function saveReportingSchedule(entry, options = {}) {
   const saved = toScheduleItem(payload.item);
   mergeScheduleItemIntoCache(saved);
   return saved;
+}
+
+export async function fetchReportDeliveryRuns() {
+  return requestJson("/api/v4/reporting/delivery-runs");
+}
+
+export async function testSendReportingSchedule(id) {
+  return requestJson(`/api/v4/reporting/schedules/${encodeURIComponent(id)}/test-send`, {}, {
+    method: "POST",
+    body: {},
+  });
 }
 
 export async function deleteReportingSchedule(id, options = {}) {

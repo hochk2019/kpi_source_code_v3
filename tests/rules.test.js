@@ -358,8 +358,12 @@ describe('lệnh ghi quy tắc đi qua API (v4-save-paths 6.12)', () => {
     expect(same.activeId).toBe('rule-v2');
     expect(writeCalls()).toEqual([]);
 
-    const updated = await setDefaultRule('rule-x', { actor: 'admin' });
-    expect(writeCalls()[0]).toMatchObject({ method: 'POST', path: '/api/v4/kpi-rules/rule-x/activate' });
+    const updated = await setDefaultRule('rule-x', { actor: 'admin', expectedVersion: 1 });
+    expect(writeCalls()[0]).toMatchObject({
+      method: 'POST',
+      path: '/api/v4/kpi-rules/rule-x/activate',
+      body: { expectedVersion: 1 },
+    });
     expect(updated.activeId).toBe('rule-x');
     expect(cachedRules().activeId).toBe('rule-x');
   });

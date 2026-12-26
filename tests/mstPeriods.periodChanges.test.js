@@ -80,6 +80,35 @@ describe('buildHandoverChanges', () => {
     expect(result.changes[0].row).toMatchObject({ effective_from: '', effective_to: '', status: '' });
   });
 
+  it('M01: MST mới từ 01/01 đến hết 31/01 gửi đúng ngày cuối, không để trống', () => {
+    const result = buildHandoverChanges([], handoverInput({ from: '2026-01-01', to: '2026-01-31' }));
+
+    expect(result.ok).toBe(true);
+    expect(result.changes).toHaveLength(1);
+    expect(result.changes[0].row).toMatchObject({
+      effective_from: '2026-01-01',
+      effective_to: '2026-01-31',
+    });
+  });
+
+  it('M01: giai đoạn 01–31/01 không chồng giai đoạn bắt đầu 01/02', () => {
+    const later = storedRow({ effective_from: '2026-02-01', effective_to: '' });
+    const result = buildHandoverChanges([later], handoverInput({ from: '2026-01-01', to: '2026-01-31' }));
+
+    expect(result.ok).toBe(true);
+    expect(result.changes).toHaveLength(1);
+    expect(result.changes[0]).toMatchObject({ op: 'create' });
+    expect(result.changes[0].row.effective_to).toBe('2026-01-31');
+  });
+
+  it('M01: ngày cuối chồng giai đoạn đang lưu thì từ chối', () => {
+    const stored = storedRow({ effective_from: '2026-01-15', effective_to: '2026-02-15' });
+    const result = buildHandoverChanges([stored], handoverInput({ from: '2026-01-01', to: '2026-01-31' }));
+
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe('period_overlap');
+  });
+
   it('H2: giai đoạn đang chạy bắt đầu trước F → đóng giai đoạn cũ ngày trước F rồi tạo giai đoạn mới', () => {
     const stored = storedRow();
     const result = buildHandoverChanges([stored], handoverInput());
@@ -191,6 +220,53 @@ describe('buildHandoverChanges', () => {
     expect(result.changes[0].op).toBe('update');
     expect(result.changes[0].key).toEqual({ mst: '0101234567', effective_from: '', effective_to: '' });
     expect(result.changes[0].row.person_import).toBe('Lê Thị Mai');
+  });
+
+  it('M02: gán MST chờ Từ đầu lưu tên doanh nghiệp đã sửa', () => {
+    const stored = storedRow({
+      company: 'Công ty cũ',
+      person_import: '',
+      person_export: '',
+      team: '',
+      effective_from: '',
+      effective_to: '',
+      status: 'Chưa gán nhân viên',
+    });
+    const result = buildHandoverChanges([stored], handoverInput({
+      from: '',
+      company: 'Công ty mới',
+      person_import: 'An',
+      person_export: '',
+      team: 'Tổ 1',
+    }));
+
+    expect(result.ok).toBe(true);
+    expect(result.changes).toHaveLength(1);
+    expect(result.changes[0].row.company).toBe('Công ty mới');
+    expect(result.changes[0].row.person_import).toBe('An');
+  });
+
+  it('M02: chỉ sửa nhân viên thì giữ tên doanh nghiệp đang lưu', () => {
+    const stored = storedRow({
+      company: 'Công ty Playwright',
+      person_import: '',
+      person_export: '',
+      team: '',
+      effective_from: '',
+      effective_to: '',
+      status: 'Chưa gán nhân viên',
+    });
+    const result = buildHandoverChanges([stored], handoverInput({
+      from: '',
+      company: 'Công ty Playwright',
+      person_import: 'An',
+      person_export: '',
+      team: 'Tổ 1',
+    }));
+
+    expect(result.ok).toBe(true);
+    expect(result.changes[0].row.company).toBe('Công ty Playwright');
+    expect(result.changes[0].row.person_import).toBe('An');
   });
 
   it('H4: giai đoạn cùng ngày bắt đầu F đã có người → từ chối same_start', () => {

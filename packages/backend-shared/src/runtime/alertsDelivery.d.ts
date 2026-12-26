@@ -40,6 +40,22 @@ export function sendEmail(
   env?: NodeJS.ProcessEnv | Record<string, string | undefined>,
 ): Promise<{ ok: boolean; result?: unknown; reason?: string }>;
 
+export function sendSmtpMail(
+  transport: {
+    host: string;
+    port: number;
+    secure: boolean;
+    auth?: { user: string; pass: string };
+  },
+  message: {
+    from: string;
+    to: string;
+    subject: string;
+    text: string;
+    attachments?: Array<{ filename: string; content: Buffer }>;
+  },
+): Promise<unknown>;
+
 export function sendTeams(
   event: Record<string, unknown>,
   env?: NodeJS.ProcessEnv | Record<string, string | undefined>,

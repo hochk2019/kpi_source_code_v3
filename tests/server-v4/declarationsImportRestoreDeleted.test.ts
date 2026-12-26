@@ -76,6 +76,7 @@ function createHarness(options: { withRunner?: boolean } = {}) {
   const fileImportService = new DeclarationsFileImportService(importService, store as never);
   return {
     importService,
+    repository,
     fileImportService,
     store,
     getFetchCount: () => fetchCount,
@@ -88,6 +89,51 @@ function sentKeys(store: { commitImportedDeclarations: ReturnType<typeof vi.fn> 
 }
 
 describe('commit bỏ tờ khai đã xóa khi không khôi phục (lô G)', () => {
+  it('từ chối khôi phục khi có thêm tờ bị xóa từ lúc xem trước, kể cả có lượt xem mới cùng dữ liệu nguồn', async () => {
+    const { repository, importService, store } = createHarness({ withRunner: true });
+    const rangeInput = { from: '2026-05-01', to: '2026-05-08' };
+    repository.listDeletedDeclarationKeys.mockResolvedValueOnce([KEY_A]);
+    const first = await importService.previewEcusImport(ACTOR, { rangeInput });
+    const second = await importService.previewEcusImport(ACTOR, { rangeInput });
+    await expect(importService.commitEcusImport(ACTOR, { rangeInput, previewHash: first.previewHash, restoreDeleted: true }))
+      .rejects.toMatchObject({ code: 'preview_stale' });
+    expect(store.commitImportedDeclarations).not.toHaveBeenCalled();
+    expect(await importService.commitEcusImport(ACTOR, { rangeInput, previewHash: second.previewHash, restoreDeleted: true }))
+      .toMatchObject({ restored: 2 });
+  });
+
+  it('tách số lượt cập nhật phụ thuộc khôi phục ra khỏi tổng lúc xem trước', async () => {
+    const { importService } = createHarness();
+    const rawRows = [{ ...rawRow(DELETED_A), cong_ty: 'A' }, { ...rawRow(DELETED_A), cong_ty: 'B' }];
+    const { summary } = await importService.previewEcusImport(ACTOR, { rawRows });
+    expect(summary).toMatchObject({ restored: 1, restoreUpdates: 1, toInsert: 1, toUpdate: 1 });
+  });
+
+  it('ECUS kiểm tra nhật ký lúc xem trước và ghi, nhận cả nhánh trống và không chặn nhánh khác', async () => {
+    const { importService, repository, store } = createHarness();
+    repository.listDeletedDeclarationKeys.mockImplementation(async (_keys: string[], includeHard?: boolean) =>
+      includeHard ? [KEY_A, DELETED_B + '_'] : []);
+    const rawRows = [rawRow(DELETED_A), { ...rawRow(DELETED_A), nhanh: '2' }, { ...rawRow(DELETED_B), nhanh: '' }];
+    const preview = await importService.previewEcusImport(ACTOR, { rawRows });
+    expect(preview.summary?.restored).toBe(2);
+    expect(await importService.commitEcusImport(ACTOR, { rawRows })).toMatchObject({ imported: 1, deletedSkipped: 2 });
+    expect(sentKeys(store)).toEqual([DELETED_A + '_2']);
+    store.commitImportedDeclarations.mockClear();
+    expect(await importService.commitEcusImport(ACTOR, { rawRows, restoreDeleted: true })).toMatchObject({ imported: 3, restored: 2 });
+    expect(sentKeys(store)).toContain(DELETED_B + '_');
+  });
+
+  it('ECUS thiếu nhánh sẽ nhận ra tờ đã xóa có một nhánh duy nhất', async () => {
+    const { importService, repository, store } = createHarness();
+    repository.listDeletedDeclarationKeys.mockResolvedValue([KEY_A]);
+    const rawRows = [{ ...rawRow(DELETED_A), nhanh: '' }];
+    await importService.commitEcusImport(ACTOR, { rawRows });
+    expect(sentKeys(store)).toEqual([]);
+    store.commitImportedDeclarations.mockClear();
+    await importService.commitEcusImport(ACTOR, { rawRows, restoreDeleted: true });
+    expect(sentKeys(store)).toEqual([KEY_A]);
+  });
+
   it('G7 — commit ECUS restoreDeleted false bỏ 2 dòng insert trùng tờ đã xóa mềm', async () => {
     const { importService, store } = createHarness();
     const result = await importService.commitEcusImport(ACTOR, {
@@ -102,10 +148,30 @@ describe('commit bỏ tờ khai đã xóa khi không khôi phục (lô G)', () =
     expect(result.restored).toBe(0);
   });
 
-  it('G8 — không gửi restoreDeleted thì vẫn ghi để khôi phục và deletedSkipped là 0', async () => {
+  it('ECUS không gửi lựa chọn thì giữ nguyên tờ đã xóa, vẫn nhập tờ mới', async () => {
+    const { importService, store } = createHarness();
+    const result = await importService.commitEcusImport(ACTOR, {
+      rawRows: [rawRow(DELETED_A), rawRow('10512345673')],
+    });
+    expect(sentKeys(store)).toEqual(['10512345673_1']);
+    expect(result).toMatchObject({ imported: 1, updated: 0, deletedSkipped: 1, skipped: 1, restored: 0 });
+  });
+
+  it('không khôi phục cả khi dòng trùng sinh thêm lệnh cập nhật cho cùng tờ', async () => {
+    const { importService, store } = createHarness();
+    const result = await importService.commitEcusImport(ACTOR, {
+      rawRows: [{ ...rawRow(DELETED_A), cong_ty: 'A' }, { ...rawRow(DELETED_A), cong_ty: 'B' }],
+      restoreDeleted: false,
+    });
+    expect(sentKeys(store)).toEqual([]);
+    expect(result).toMatchObject({ imported: 0, updated: 0, restored: 0, deletedSkipped: 1, skipped: 2 });
+  });
+
+  it('G8 — ECUS chỉ khôi phục khi đã chọn rõ ràng', async () => {
     const { importService, store } = createHarness();
     const result = await importService.commitEcusImport(ACTOR, {
       rawRows: [rawRow(DELETED_A), rawRow(DELETED_B)],
+      restoreDeleted: true,
     });
 
     expect(sentKeys(store).sort()).toEqual([KEY_A, KEY_B].sort());

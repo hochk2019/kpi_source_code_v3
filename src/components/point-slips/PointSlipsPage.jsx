@@ -267,6 +267,7 @@ export default function PointSlipsPage({ currentUser = null, onNavigate = null }
           today={data?.today}
           items={items}
           people={data?.people ?? []}
+          roster={data?.roster ?? null}
           types={data?.types ?? []}
           viewer={viewer}
           autoApprove={autoApprove}

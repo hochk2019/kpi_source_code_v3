@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 
 import ReportViewer from "@/components/ReportViewer.tsx";
 
-import { DECL_KEY, RULES_KEY, KPI_ADJUSTMENTS_KEY } from "@/lib/store.js";
+import { DECL_KEY, KPI_ADJUSTMENTS_KEY, RULES_KEY } from "@/lib/store.js";
 
 import { DEFAULT_RULES } from "@/lib/rules.js";
 
@@ -224,6 +224,54 @@ describe("ReportViewer", () => {
     expect((await screen.findAllByRole("group", { name: /điều khiển báo cáo kpi/i })).length).toBeGreaterThan(0);
     expect(screen.queryByRole("tab", { name: "Lịch gửi báo cáo" })).toBeNull();
     expect(screen.queryByRole("region", { name: /lịch gửi báo cáo kpi/i })).toBeNull();
+  });
+
+  it("bấm Tải lại chỉ làm mới báo cáo đúng kỳ, không tải decl_rows_v1", async () => {
+    await sharedSetItem(RULES_KEY, JSON.stringify(DEFAULT_RULES));
+    window.localStorage.setItem(
+      REPORT_PREFS_STORAGE_KEY,
+      JSON.stringify({
+        quickRange: "custom",
+        from: "2026-11-01",
+        to: "2026-11-30",
+      }),
+    );
+
+    const fetchMock = installMockApi();
+    render(<ReportViewer />);
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(([url]) => String(url).includes("/api/v4/reporting/view")),
+      ).toBe(true);
+    });
+
+    const reloadButton = await screen.findByRole("button", { name: "Tải lại" });
+    await waitFor(() => {
+      expect(reloadButton).not.toBeDisabled();
+    });
+
+    const callsBeforeReload = fetchMock.mock.calls.length;
+    fireEvent.click(reloadButton);
+
+    await waitFor(() => {
+      const newCalls = fetchMock.mock.calls.slice(callsBeforeReload);
+      const viewCalls = newCalls.filter(([url]) => String(url).includes("/api/v4/reporting/view"));
+      expect(viewCalls.length).toBeGreaterThan(0);
+      expect(
+        viewCalls.some(([url]) => {
+          const text = String(url);
+          return text.includes("2026-11-01") && text.includes("2026-11-30");
+        }),
+      ).toBe(true);
+    });
+
+    const newCalls = fetchMock.mock.calls.slice(callsBeforeReload);
+    const storageCalls = newCalls.filter(([url]) => String(url).includes("/api/v4/shared-sync/storage/"));
+    expect(storageCalls.length).toBeGreaterThan(0);
+    for (const [url] of storageCalls) {
+      expect(String(url)).not.toContain(DECL_KEY);
+    }
   });
 
   it("tách report workspace thành insight, drill-down và lịch gửi theo thứ tự đọc mobile-first", async () => {

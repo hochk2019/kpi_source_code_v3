@@ -2,6 +2,20 @@ import { loadXlsx } from "@/lib/loadXlsx.js";
 
 import { normalizeWorkbookCellText } from "./workbookCellText.js";
 
+/** Số dòng Excel gốc (1-based) gắn khi đọc workbook — dùng cho `source_row_number`, kể cả khi có hàng trống. */
+export const EXCEL_ROW_NUMBER_KEY = "__excel_row_number";
+
+/** Đọc sheet thành object theo header; bỏ hàng trống nhưng giữ đúng số dòng Excel. */
+export function rowsFromImportSheet(sheet, xlsx) {
+  const rows = xlsx.utils.sheet_to_json(sheet, { defval: "", raw: false, blankrows: false });
+  return rows.map((row, index) => {
+    // Thư viện gắn chỉ số dòng 0-based, kể cả khi sheet có hàng trống hoặc tiêu đề lệch dòng 1.
+    const { __rowNum__, ...cells } = row;
+    const rowNumber = Number.isInteger(__rowNum__) ? __rowNum__ + 1 : index + 2;
+    return { ...cells, [EXCEL_ROW_NUMBER_KEY]: rowNumber };
+  });
+}
+
 function normalizeWorkerResult(data) {
   return {
     sheetName: data?.sheetName || "",
@@ -18,7 +32,7 @@ export function parseDataImporterWorkbookSync(buffer, { xlsx } = {}) {
   const sheetName = workbook?.SheetNames?.[0] || "";
   const sheet = sheetName ? workbook?.Sheets?.[sheetName] : null;
   if (sheet) normalizeWorkbookCellText(sheet, xlsx);
-  const rows = sheet ? xlsx.utils.sheet_to_json(sheet, { raw: false, defval: "" }) : [];
+  const rows = sheet ? rowsFromImportSheet(sheet, xlsx) : [];
   return {
     sheetName,
     rows: Array.isArray(rows) ? rows : [],

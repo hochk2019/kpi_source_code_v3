@@ -13,10 +13,26 @@
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 
-export const BACKUP_ID_PATTERN = /^kpi-\d{8}-\d{6}-(auto|manual|prerestore|upgrade|upload)\.kpibak$/;
+// Id cu: HHmmss (6 so). Id moi: HHmmssSSS (9 so) de hai ban trong cung giay khong trung ten.
+export const BACKUP_ID_PATTERN = /^kpi-\d{8}-\d{6}(?:\d{3})?-(auto|manual|prerestore|upgrade|upload)\.kpibak$/;
 
 export const BACKUP_KINDS = ['auto', 'manual', 'prerestore', 'upgrade', 'upload'] as const;
 export type BackupKind = (typeof BACKUP_KINDS)[number];
+
+// Cong web/nginx cho phep toi 200 MiB; tai len qua trinh duyet giu 64 MiB (design 8.3).
+// Ban lon hon 64 MiB nhap qua kenh file tren may chu, toi da 200 MiB.
+export const BACKUP_UPLOAD_MAX_BYTES = 64 * 1024 * 1024;
+export const BACKUP_LARGE_IMPORT_MAX_BYTES = 200 * 1024 * 1024;
+
+export function backupByteLimitStatus(
+  sizeBytes: number,
+  maxBytes: number,
+): 'ok' | 'too_large' {
+  if (!Number.isFinite(sizeBytes) || sizeBytes < 0) {
+    return 'too_large';
+  }
+  return sizeBytes > maxBytes ? 'too_large' : 'ok';
+}
 
 const KIND_LABELS: Record<BackupKind, string> = {
   auto: 'tự động',
@@ -60,11 +76,38 @@ function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
 
+function pad3(value: number): string {
+  return String(value).padStart(3, '0');
+}
+
 // Ten file theo gio local cua server (design 8.1: "server local time").
+// Them mili giay de hai ban cung loai trong cung giay van khac id.
 export function buildBackupId(date: Date, kind: BackupKind): string {
   const ymd = `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}`;
-  const hms = `${pad2(date.getHours())}${pad2(date.getMinutes())}${pad2(date.getSeconds())}`;
+  const hms = `${pad2(date.getHours())}${pad2(date.getMinutes())}${pad2(date.getSeconds())}${pad3(date.getMilliseconds())}`;
   return `kpi-${ymd}-${hms}-${kind}.kpibak`;
+}
+
+export function backupIdTimestampParts(id: string): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+} | null {
+  const match = /^kpi-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:\d{3})?-/.exec(id);
+  if (!match) {
+    return null;
+  }
+  return {
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+    hour: Number(match[4]),
+    minute: Number(match[5]),
+    second: Number(match[6]),
+  };
 }
 
 export class BackupInvalidError extends Error {

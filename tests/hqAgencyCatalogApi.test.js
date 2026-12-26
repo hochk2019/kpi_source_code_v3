@@ -30,6 +30,7 @@ describe("hq agency catalog api client", () => {
     await api.seedInUse(["FEG"]);
     await api.saveBinding({ mst: "0100000001", company: "Công ty A", agents: ["JNB", "KORNET"] });
     await api.saveBinding({ mst: "0100000001", company: "Công ty A", agents: [] });
+    await api.addBinding({ mst: "0100000001", company: "", agent: "FCL" });
 
     expect(request.mock.calls).toEqual([
       ["GET", "/api/v4/hq-agencies/catalog/overview"],
@@ -37,6 +38,7 @@ describe("hq agency catalog api client", () => {
       ["POST", "/api/v4/hq-agencies/catalog/seed-in-use", { labels: ["FEG"] }],
       ["POST", "/api/v4/hq-agencies", { mst: "0100000001", company: "Công ty A", agents: ["JNB", "KORNET"] }],
       ["DELETE", "/api/v4/hq-agencies/0100000001"],
+      ["POST", "/api/v4/hq-agencies", { mst: "0100000001", company: "", agents: ["FCL"], merge: true }],
     ]);
   });
 

@@ -247,7 +247,7 @@ describe('server-v4 agency catalog route', () => {
         mode: 'sqlite-dual-write',
         sourceKind: 'dual-write',
         hqAgenciesReader: { readBindings: async () => [], readHistoryEntries: async () => [] },
-        hqAgenciesStore: { upsertBinding: async (binding) => binding, deleteBinding: async () => {} },
+        hqAgenciesStore: { upsertBinding: async (binding) => binding, mergeBinding: async (binding) => binding, deleteBinding: async () => {} },
         authStore: createAuthStore(),
         dispose: async () => {},
       },
@@ -416,6 +416,10 @@ function createHqRuntimeStub() {
       readHistoryEntries: vi.fn(async () => []),
     },
     store: {
+      mergeBinding: vi.fn(async (binding) => {
+        bindings.set(binding.mst, clone(binding));
+        return clone(binding);
+      }),
       upsertBinding: vi.fn(async (binding) => {
         bindings.set(binding.mst, clone(binding));
         return clone(binding);
@@ -434,7 +438,7 @@ function buildCatalogApp({ catalogStore, authStore, hqReader, hqStore } = {}) {
       mode: 'postgres',
       sourceKind: 'relational-store',
       hqAgenciesReader: hqReader ?? { readBindings: async () => [], readHistoryEntries: async () => [] },
-      hqAgenciesStore: hqStore ?? { upsertBinding: async (binding) => binding, deleteBinding: async () => {} },
+      hqAgenciesStore: hqStore ?? { upsertBinding: async (binding) => binding, mergeBinding: async (binding) => binding, deleteBinding: async () => {} },
       agencyCatalogStore: catalogStore,
       authStore,
       dispose: async () => {},

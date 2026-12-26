@@ -23,7 +23,8 @@ const KNOWN_DECLARATIONS_SQL =
   'SELECT declaration_no FROM declarations WHERE declared_at >= $1::date OR declared_at IS NULL';
 
 const HARD_DELETED_SQL =
-  "SELECT declaration_id FROM declaration_events WHERE event_type = 'delete.hard'";
+  "SELECT declaration_id, COALESCE(NULLIF(payload->>'so_tk', ''), split_part(payload->>'key', '_', 1)) AS declaration_no " +
+  "FROM declaration_events WHERE event_type = 'delete.hard'";
 
 // Câu duy nhất của design 6.4: đánh dấu tờ khai XML về muộn, trả số lượng theo tháng.
 const MARK_LATE_SQL = `WITH marked AS (
@@ -97,8 +98,8 @@ export class PostgresEcusAutoSyncStore {
     }
 
     const events = await this.pool.query(HARD_DELETED_SQL);
-    for (const row of events.rows as Array<{ declaration_id?: unknown }>) {
-      const digits = digitsAfterDeclPrefix(row?.declaration_id);
+    for (const row of events.rows as Array<{ declaration_id?: unknown; declaration_no?: string }>) {
+      const digits = row.declaration_no?.trim() || digitsAfterDeclPrefix(row?.declaration_id);
       if (digits) {
         known.add(digits);
       }

@@ -8,7 +8,6 @@
 // khong phai bien module-level de test van lap duoc nhieu harness song song.
 
 import {
-  buildBackupId,
   formatSizeVi,
   kindLabelVi,
   writeBackupBuffer,
@@ -19,7 +18,7 @@ import {
   pruneBackups,
   readBackupSettings,
   resolveBackupDirectory,
-  writeBackupFile,
+  writeUniqueBackupFile,
 } from './backupStore.js';
 
 // design 8.1: moi base table cua public TRU 3 bang nay.
@@ -163,8 +162,7 @@ export function createBackupRunner(options: {
         schemaVersion,
         tables,
       });
-      const id = buildBackupId(createdAt, kind);
-      writeBackupFile(directory, id, buffer);
+      const id = writeUniqueBackupFile(directory, createdAt, kind, buffer);
 
       const rows = tables.reduce((total, table) => total + table.rowCount, 0);
       await options.events.record({

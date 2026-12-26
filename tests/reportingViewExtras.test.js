@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildReportingViewModel } from "../packages/api-client/src/reportingClient.js";
 import { buildReportingReadModels } from "../packages/backend-shared/src/reporting/reportingReadModels.js";
 import {
   attachViewExtras,
@@ -96,12 +97,82 @@ describe("buildPreviousSummary — design 3.4", () => {
 describe("stripDetailRows / pickDetailRows — design 3.4", () => {
   it("dòng 5: bỏ rows nhưng giữ companies, daily, stats", () => {
     const out = stripDetailRows(attachViewExtras(models(), NOV));
-    for (const item of [...out.staff.items, ...out.teams.items]) {
+    for (const item of out.staff.items) {
       expect(item).not.toHaveProperty("rows");
       expect(item).toHaveProperty("companies");
       expect(item).toHaveProperty("daily");
       expect(item).toHaveProperty("stats");
     }
+    for (const item of out.teams.items) {
+      expect(item).not.toHaveProperty("rows");
+      expect(item).toHaveProperty("companies");
+      expect(item).toHaveProperty("daily");
+      expect(item).toHaveProperty("stats");
+      for (const member of item.members ?? []) {
+        expect(member).not.toHaveProperty("rows");
+        expect(member).toHaveProperty("stats");
+        expect(member).toHaveProperty("name");
+      }
+    }
+  });
+
+  it("dòng 5b: Tổ 1 tháng 11 — bỏ chi tiết lồng, giao diện chuẩn hóa không đổi, cache gốc giữ rows", () => {
+    const input = attachViewExtras(models(), NOV);
+    const team = input.teams.items.find((item) => item.name === "Tổ 1");
+    expect(team).toBeTruthy();
+    expect(team.members?.some((member) => Array.isArray(member.rows) && member.rows.length > 0)).toBe(true);
+    expect(team.stats?.decls).toBe(2);
+
+    const snapshotBefore = JSON.parse(JSON.stringify(input));
+    const stripped = stripDetailRows(input);
+    expect(JSON.parse(JSON.stringify(input))).toEqual(snapshotBefore);
+
+    // Trước fix, rows=0 vẫn còn members[].rows trên dây; client chuẩn hóa không đọc trường đó.
+    const legacyWire = JSON.parse(JSON.stringify(stripped));
+    for (const teamItem of legacyWire.teams.items) {
+      const sourceTeam = input.teams.items.find((entry) => entry.key === teamItem.key);
+      teamItem.members = sourceTeam?.members ?? teamItem.members;
+    }
+    const payload = (data) => ({
+      summary: data.summary,
+      staff: data.staff,
+      teams: data.teams,
+    });
+    const uiAfterStrip = buildReportingViewModel(payload(stripped));
+    const uiLegacyWire = buildReportingViewModel(payload(legacyWire));
+    expect(uiAfterStrip).toEqual(uiLegacyWire);
+
+    const ha = input.staff.items.find((item) => item.name === "Đặng Thu Hà");
+    expect(pickDetailRows(input, "staff", ha.key).length).toBe(1);
+    expect(pickDetailRows(input, "team", team.key).length).toBe(2);
+  });
+
+  it("dòng 5c: tổ không có thành viên và thành viên thiếu rows", () => {
+    const input = {
+      summary: { range: { from: "2026-11-01", to: "2026-11-30" }, summary: { decls: 2, kpi: 1 } },
+      staff: { items: [] },
+      teams: {
+        items: [
+          { key: "t-empty", name: "Tổ trống", stats: { decls: 0, kpi: 0 }, members: [] },
+          {
+            key: "t1",
+            name: "Tổ 1",
+            stats: { decls: 2, kpi: 1 },
+            rows: [{ so_tk: "a" }, { so_tk: "b" }],
+            members: [
+              { key: "m1", name: "X", stats: { decls: 2, kpi: 1 }, rows: [{ so_tk: "a" }, { so_tk: "b" }] },
+              { key: "m2", name: "Y", stats: { decls: 0, kpi: 0 } },
+            ],
+          },
+        ],
+      },
+    };
+    const out = stripDetailRows(input);
+    expect(out.teams.items[0].members).toEqual([]);
+    expect(out.teams.items[1]).not.toHaveProperty("rows");
+    expect(out.teams.items[1].members.map((m) => m.name)).toEqual(["X", "Y"]);
+    expect(out.teams.items[1].members.every((m) => !Object.prototype.hasOwnProperty.call(m, "rows"))).toBe(true);
+    expect(out.teams.items[1].members[0].stats.decls).toBe(2);
   });
 
   it("dòng 6: key lạ trả mảng rỗng, key đúng trả đúng dòng", () => {

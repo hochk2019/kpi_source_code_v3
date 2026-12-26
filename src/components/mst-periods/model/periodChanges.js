@@ -18,6 +18,8 @@ const keyOf = (row) => ({ mst: row.mst, effective_from: row.effective_from, effe
 const ok = (changes) => ({ ok: true, changes });
 const refuse = (reason, message) => ({ ok: false, reason, message });
 
+const END_BEFORE_START = "Ngày kết thúc phải từ ngày bắt đầu trở đi.";
+
 const displayDate = (isoDate) => (isoDate ? isoDate.split("-").reverse().join("/") : "");
 
 /** Lùi một ngày theo UTC tuyệt đối (Date.UTC), không bao giờ theo giờ địa phương. */
@@ -37,7 +39,7 @@ const createRow = (input, from) => ({
   person_export: text(input.person_export),
   team: text(input.team),
   effective_from: from,
-  effective_to: "",
+  effective_to: text(input.to),
   status: "",
 });
 
@@ -59,6 +61,48 @@ const personsOf = (input) => ({
   team: text(input?.team),
 });
 
+const lowerBound = (period) => text(period?.effective_from) || "0000-00-00";
+const upperBound = (period) => text(period?.effective_to) || "9999-12-31";
+const periodsOverlap = (left, right) => lowerBound(left) <= upperBound(right) && lowerBound(right) <= upperBound(left);
+
+const applyChangesToPeriods = (stored, changes) => {
+  let next = stored.map((period) => ({ ...period }));
+  for (const change of Array.isArray(changes) ? changes : []) {
+    if (change?.op === "update") {
+      next = next.map((period) =>
+        text(period?.mst) === text(change.key?.mst) &&
+        text(period?.effective_from) === text(change.key?.effective_from) &&
+        text(period?.effective_to) === text(change.key?.effective_to)
+          ? { ...period, ...change.row }
+          : period,
+      );
+    } else if (change?.op === "create" && change.row) {
+      next.push(change.row);
+    }
+  }
+  return next;
+};
+
+const refuseIfOverlap = (stored, result) => {
+  if (!result?.ok) return result;
+  const next = applyChangesToPeriods(stored, result.changes);
+  for (let i = 0; i < next.length; i += 1) {
+    for (let j = i + 1; j < next.length; j += 1) {
+      if (periodsOverlap(next[i], next[j])) {
+        return refuse("period_overlap", "Giai đoạn chồng ngày với giai đoạn khác của cùng MST.");
+      }
+    }
+  }
+  return result;
+};
+
+const pendingPatch = (period, input) => ({
+  ...period,
+  ...personsOf(input),
+  ...(Object.prototype.hasOwnProperty.call(input ?? {}, 'company') ? { company: text(input.company) } : {}),
+  ...(text(input?.to) ? { effective_to: text(input.to) } : {}),
+});
+
 /**
  * Soạn thay đổi chuyển giao/gán cho một MST (bảng H1–H9 của design 3.3). `periods` là các giai đoạn
  * đang lưu của đúng một MST; `input`: { mst, company, from, person_import, person_export, team }.
@@ -71,16 +115,21 @@ const personsOf = (input) => ({
 export function buildHandoverChanges(periods, input) {
   const stored = Array.isArray(periods) ? periods : [];
   const from = text(input?.from);
+  const to = text(input?.to);
 
   if (!text(input?.person_import) && !text(input?.person_export)) {
     return refuse("no_person", "Chọn ít nhất một người phụ trách.");
   }
 
+  if (to && from && to < from) {
+    return refuse("end_before_start", END_BEFORE_START);
+  }
+
   if (!from) {
-    if (stored.length === 0) return ok([createChange(input, "")]);
+    if (stored.length === 0) return refuseIfOverlap(stored, ok([createChange(input, "")]));
     const pendingExact = stored.find((period) => text(period?.effective_from) === "" && isPending(period));
     if (pendingExact) {
-      return ok([updateChange(pendingExact, { ...pendingExact, ...personsOf(input) })]);
+      return refuseIfOverlap(stored, ok([updateChange(pendingExact, pendingPatch(pendingExact, input))]));
     }
     return refuse("from_required", "Chọn ngày bắt đầu áp dụng.");
   }
@@ -88,9 +137,17 @@ export function buildHandoverChanges(periods, input) {
   const exactStarts = stored.filter((period) => text(period?.effective_from) === from);
   const pendingExact = exactStarts.find(isPending);
   if (pendingExact) {
-    return ok([updateChange(pendingExact, { ...pendingExact, ...personsOf(input) })]);
+    return refuseIfOverlap(stored, ok([updateChange(pendingExact, pendingPatch(pendingExact, input))]));
   }
   if (exactStarts.length > 0) {
+    const current = exactStarts[0];
+    const samePeople =
+      text(current?.person_import) === text(input?.person_import) &&
+      text(current?.person_export) === text(input?.person_export) &&
+      text(current?.team) === text(input?.team);
+    if (to && samePeople && text(current?.effective_to) !== to) {
+      return refuseIfOverlap(stored, ok([updateChange(current, { ...current, effective_to: to })]));
+    }
     return refuse(
       "same_start",
       `Giai đoạn hiện tại cũng bắt đầu ngày ${displayDate(from)}. Muốn đổi người của cả giai đoạn, dùng Sửa giai đoạn.`,
@@ -98,7 +155,7 @@ export function buildHandoverChanges(periods, input) {
   }
 
   const laterFroms = stored.map((period) => text(period?.effective_from)).filter((value) => value && value > from);
-  if (laterFroms.length > 0) {
+  if (laterFroms.length > 0 && !to) {
     const nearest = laterFroms.sort()[0];
     return refuse(
       "later_period_exists",
@@ -115,16 +172,17 @@ export function buildHandoverChanges(periods, input) {
     const container = containers.reduce((latest, period) =>
       text(latest?.effective_from) >= text(period?.effective_from) ? latest : period,
     );
-    return ok([
-      updateChange(container, { ...container, effective_to: dayBefore(from) }),
-      createChange(input, from),
-    ]);
+    return refuseIfOverlap(
+      stored,
+      ok([
+        updateChange(container, { ...container, effective_to: dayBefore(from) }),
+        createChange(input, from),
+      ]),
+    );
   }
 
-  return ok([createChange(input, from)]);
+  return refuseIfOverlap(stored, ok([createChange(input, from)]));
 }
-
-const END_BEFORE_START = "Ngày kết thúc phải từ ngày bắt đầu trở đi.";
 
 /** Sửa một giai đoạn: `next` là đủ 8 trường sau khi sửa; khóa vẫn theo dòng đang lưu. */
 export function buildEditChange(period, next) {

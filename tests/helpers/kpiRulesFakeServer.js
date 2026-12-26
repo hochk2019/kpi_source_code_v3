@@ -58,8 +58,12 @@ export function createKpiRulesFakeServer({ initial = createDefaultRuleCollection
     return result();
   }
 
-  function activate(id) {
-    if (!find(id)) return notFound();
+  function activate(id, body) {
+    const stored = find(id);
+    if (!stored) return notFound();
+    if (stale(stored, body?.expectedVersion)) {
+      return fail(409, 'stale_rule_set', 'Bộ quy tắc đã được cập nhật. Vui lòng xem lại tác động trước khi xác nhận.');
+    }
     state.collection.activeId = id;
     return result();
   }
@@ -92,7 +96,7 @@ export function createKpiRulesFakeServer({ initial = createDefaultRuleCollection
     if (verb === 'PUT' && parts.length === 2 && parts[0] === 'sets') return save(parts[1], body);
     if (verb === 'DELETE' && parts.length === 2 && parts[0] === 'sets') return remove(parts[1], url.searchParams.get('expectedVersion') ?? undefined);
     if (verb === 'POST' && parts.length === 2 && parts[0] === 'collection' && parts[1] === 'restore') return restore(body);
-    if (verb === 'POST' && parts.length === 2 && parts[1] === 'activate') return activate(parts[0]);
+    if (verb === 'POST' && parts.length === 2 && parts[1] === 'activate') return activate(parts[0], body);
     return null;
   }
 

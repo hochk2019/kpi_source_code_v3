@@ -170,6 +170,47 @@ describe("ScheduleView — view Lịch gửi báo cáo theo design 4.5", () => {
 
     expect(screen.getByText(/Chưa có lịch gửi báo cáo/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Tạo lịch gửi" })).toBeTruthy();
+    expect(screen.queryByText(/tự động gửi KPI/i)).toBeNull();
+  });
+
+  it("hiện Mới lưu lịch, chưa tự gửi khi máy chủ chưa gửi được thư", () => {
+    renderScheduleView({
+      deliveryRuntime: { enabled: false, smtpConfigured: false },
+      schedules: [{
+        ...scheduleFixture,
+        deliveryStatus: "idle",
+        lastDeliveryAt: "",
+      }],
+    });
+
+    const table = screen.getByRole("table", { name: "Bảng lịch gửi báo cáo" });
+    const row = within(table).getByText("KPI tuần").closest("tr");
+    expect(within(row).getByText("Mới lưu lịch, chưa tự gửi")).toBeTruthy();
+  });
+
+  it("có nút gửi thử và danh sách nhật ký khi được truyền handler", () => {
+    const onTestSend = vi.fn();
+    renderScheduleView({
+      deliveryRuntime: { enabled: true, smtpConfigured: true },
+      deliveryRuns: [{
+        id: "run-1",
+        scheduleId: "schedule-weekly",
+        periodKey: "2024-08",
+        status: "sent",
+        recipients: ["ceo@company.vn"],
+        attachmentName: "bao-cao-kpi-2024-08.xlsx",
+        createdAt: "2024-08-31T01:00:00.000Z",
+        error: "",
+      }],
+      onTestSend,
+    });
+
+    const table = screen.getByRole("table", { name: "Bảng lịch gửi báo cáo" });
+    const row = within(table).getByText("KPI tuần").closest("tr");
+    fireEvent.click(within(row).getByRole("button", { name: "Gửi thử lịch" }));
+    expect(onTestSend).toHaveBeenCalledWith(scheduleFixture);
+    expect(screen.getByRole("table", { name: "Nhật ký gửi báo cáo" })).toBeTruthy();
+    expect(screen.getByText("bao-cao-kpi-2024-08.xlsx")).toBeTruthy();
   });
 
   it("preview trong dialog giữ output estimate/describe của form cũ", () => {

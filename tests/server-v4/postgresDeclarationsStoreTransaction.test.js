@@ -57,6 +57,68 @@ function poolWrites(poolLog) {
 }
 
 describe('PostgresDeclarationsStore transactions (RV-28)', () => {
+  it('khi khôi phục tờ đã rà soát, chỉ điền chỗ trống và giữ giấy phép kể cả khi nguồn lặp dòng', async () => {
+    const { pool, clientFull } = createFakePool();
+    const client = await pool.connect();
+    const originalQuery = client.query;
+    client.query = async (sql, params) => {
+      const result = await originalQuery(sql, params);
+      return sql.includes('FOR UPDATE') ? { rows: [{ key: '1000_N1', id: 'old-id', deleted: true, reviewed_row: {
+        declaration_no: '1000', branch_code: 'N1', company_name: 'Đã kiểm tra', reviewed: true, license_count: 2,
+      } }] } : result;
+    };
+    const [entry] = makeEntries(1);
+    entry.nextRecord = { ...entry.nextRecord, company_name: 'Nguồn mới', tax_code: '0100000001' };
+    await new PostgresDeclarationsStore(pool).commitImportedDeclarations({
+      entries: [entry, { ...entry, kind: 'update', nextRecord: { ...entry.nextRecord, tax_code: '0100000002' } }],
+      restoreDeletedKeys: [entry.key], ...commitMeta,
+    });
+    const writes = clientFull.filter(({ sql }) => sql.startsWith('INSERT INTO declarations '));
+    expect(writes).toHaveLength(2);
+    for (const { params } of writes) {
+      expect(params[5]).toBe('0100000001');
+      expect(params[6]).toBe('Đã kiểm tra');
+      expect(params[9]).toBe(2);
+    }
+    expect(clientFull.some(({ sql }) => sql.includes('DELETE FROM declaration_license_codes'))).toBe(false);
+  });
+
+  it('không ghi vào bản khác cùng số và nhánh khi id ban đầu đã bị xóa', async () => {
+    const { pool, clientLog } = createFakePool();
+    const client = await pool.connect();
+    const originalQuery = client.query;
+    client.query = async (sql, params) => {
+      const result = await originalQuery(sql, params);
+      return sql.includes('FOR UPDATE') ? { rows: [{ key: '1000_N1', id: 'other-id', deleted: false }] } : result;
+    };
+    const entry = { ...makeEntries(1)[0], kind: 'update', current: { declaration_id: 'decl-0' } };
+    await expect(new PostgresDeclarationsStore(pool).commitImportedDeclarations({ entries: [entry], ...commitMeta }))
+      .rejects.toThrow('vừa bị xóa');
+    expect(clientLog).toEqual(['BEGIN', 'SELECT', 'ROLLBACK']);
+  });
+
+  it('không thêm lại tờ đang cập nhật nếu đã bị xóa vĩnh viễn sau khi lập kế hoạch', async () => {
+    const { pool, clientLog } = createFakePool();
+    const entry = { ...makeEntries(1)[0], kind: 'update' };
+    await expect(new PostgresDeclarationsStore(pool).commitImportedDeclarations({ entries: [entry], ...commitMeta }))
+      .rejects.toThrow('vừa bị xóa');
+    expect(clientLog).toEqual(['BEGIN', 'SELECT', 'ROLLBACK']);
+  });
+
+  it('khôi phục đúng id cũ khi tờ đã xóa mềm có id khác với id do ECUS tạo', async () => {
+    const { pool, clientFull } = createFakePool();
+    const client = await pool.connect();
+    const originalQuery = client.query;
+    client.query = async (sql, params) => {
+      const result = await originalQuery(sql, params);
+      return sql.includes('FOR UPDATE') ? { rows: [{ key: '1000_N1', id: 'old-id', deleted: true }] } : result;
+    };
+    await new PostgresDeclarationsStore(pool).commitImportedDeclarations({
+      entries: makeEntries(1), restoreDeletedKeys: ['1000_N1'], ...commitMeta,
+    });
+    expect(clientFull.find(({ sql }) => sql.startsWith('INSERT INTO declarations ')).params[0]).toBe('old-id');
+  });
+
   it('commitImportedDeclarations: lỗi ở hàng thứ 3 → BEGIN…ROLLBACK, không COMMIT, release, pool không nhận ghi', async () => {
     // query 1 = BEGIN; mỗi hàng 1 UPSERT + 1 DELETE (không có license) → hàng 3 UPSERT là query thứ 6
     const { pool, clientLog, poolLog, state } = createFakePool({ failOnClientQuery: 6 });
@@ -73,6 +135,21 @@ describe('PostgresDeclarationsStore transactions (RV-28)', () => {
     expect(poolWrites(poolLog)).toEqual([]);
   });
 
+  it('tờ vừa bị xóa sau bước lập kế hoạch không được hồi sinh hoặc ghi đè giấy phép', async () => {
+    const { pool, clientLog, clientFull } = createFakePool();
+    const client = await pool.connect();
+    const originalQuery = client.query;
+    client.query = async (sql, params) => {
+      const result = await originalQuery(sql, params);
+      return sql.startsWith('INSERT INTO declarations ') ? { ...result, rowCount: 0 } : result;
+    };
+    const store = new PostgresDeclarationsStore(pool);
+    await expect(store.commitImportedDeclarations({ entries: makeEntries(1), ...commitMeta }))
+      .rejects.toThrow(/đã xóa|vừa bị xóa/);
+    expect(clientFull[1].sql).toContain('WHERE declarations.deleted_at IS NULL');
+    expect(clientLog).toEqual(['BEGIN', 'INSERT', 'ROLLBACK']);
+  });
+
   it('commitImportedDeclarations: thành công dùng đúng một client', async () => {
     const { pool, clientLog, poolLog, state } = createFakePool();
     const store = new PostgresDeclarationsStore(pool);
@@ -84,6 +161,18 @@ describe('PostgresDeclarationsStore transactions (RV-28)', () => {
     expect(clientLog[0]).toBe('BEGIN');
     expect(clientLog.at(-1)).toBe('COMMIT');
     expect(poolWrites(poolLog)).toEqual([]);
+  });
+
+  it('rà soát và bỏ rà soát tờ ECUS không có chi nhánh, không lan sang chi nhánh khác', async () => {
+    const { pool, clientFull } = createFakePool();
+    const store = new PostgresDeclarationsStore(pool);
+    const keys = ['10512345671_', '10512345671_', '10512345671_HCM', '_', '10512345671'];
+    await expect(store.markDeclarationsReviewed(keys, 'tester')).resolves.toBe(2);
+    await expect(store.unmarkDeclarationsReviewed(keys, 'tester')).resolves.toBe(2);
+    expect(clientFull.filter(q => q.sql.startsWith('UPDATE')).map(q => q.params.slice(0, 2))).toEqual([
+      ['10512345671', ''], ['10512345671', 'HCM'],
+      ['10512345671', ''], ['10512345671', 'HCM'],
+    ]);
   });
 
   it('markDeclarationsReviewed / unmarkDeclarationsReviewed: một client, COMMIT, trả số hàng cập nhật', async () => {

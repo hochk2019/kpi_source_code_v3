@@ -187,7 +187,7 @@ export class KpiRulesService {
   async activateRuleSet(
     actor: KpiRulesActor,
     ruleSetId: string,
-    input: { effectiveFrom?: string } = {},
+    input: { effectiveFrom?: string; expectedVersion?: number } = {},
   ): Promise<KpiRulesListResponse & { collection: StoredRuleCollection; licenseReconcile?: ReconcileSummary | null }> {
     this.requireRulesManage(actor);
     const normalizedId = `${ruleSetId ?? ''}`.trim();
@@ -197,8 +197,20 @@ export class KpiRulesService {
     const effectiveFrom = this.resolveEffectiveFrom(input.effectiveFrom);
 
     const result = await this.store.runInTransaction(async (uow) => {
-      if (!uow.collection.sets.some((entry) => entry.id === normalizedId)) {
+      const stored = uow.collection.sets.find((entry) => entry.id === normalizedId);
+      if (!stored) {
         throw new KpiRulesHttpError(404, 'not_found', 'Không tìm thấy bộ quy tắc KPI.');
+      }
+      if (
+        input.expectedVersion !== undefined &&
+        input.expectedVersion !== null &&
+        Number(input.expectedVersion) !== (stored.version ?? 0)
+      ) {
+        throw new KpiRulesHttpError(
+          409,
+          'stale_rule_set',
+          'Bộ quy tắc đã được cập nhật. Vui lòng xem lại tác động trước khi xác nhận.',
+        );
       }
       if (uow.collection.activeId !== normalizedId) {
         await uow.setActive(normalizedId);

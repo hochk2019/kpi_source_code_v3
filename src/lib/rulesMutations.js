@@ -118,14 +118,18 @@ export async function restoreRuleVersion(snapshotInput, opts = {}) {
   return restored;
 }
 
-export async function setDefaultRule(ruleId, { effectiveFrom } = {}) {
+export async function setDefaultRule(ruleId, { effectiveFrom, expectedVersion } = {}) {
   const collection = loadRuleCollection();
   const normalizedId = normText(ruleId);
-  if (!normalizedId || collection.activeId === normalizedId || !collection.sets.some((rule) => rule.id === normalizedId)) {
+  const stored = collection.sets.find((rule) => rule.id === normalizedId);
+  if (!normalizedId || collection.activeId === normalizedId || !stored) {
     return clone(collection);
   }
 
-  const persisted = applyServerCollection(await rulesApi.activateRuleSet(normalizedId, { effectiveFrom: effectiveFrom || undefined }));
+  const persisted = applyServerCollection(await rulesApi.activateRuleSet(normalizedId, {
+    effectiveFrom: effectiveFrom || undefined,
+    expectedVersion: expectedVersion ?? stored.version,
+  }));
   return clone(persisted);
 }
 

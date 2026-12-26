@@ -117,6 +117,8 @@ export type DeclarationImportCommitEntry = {
 
 export type DeclarationImportCommitInput = {
   entries: DeclarationImportCommitEntry[];
+  /** Chỉ những khóa đã xác định là đã xóa và được phép nhập lại. */
+  restoreDeletedKeys?: readonly string[];
   actor: string;
   reason: string;
   runAt: string;

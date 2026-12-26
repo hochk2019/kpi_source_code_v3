@@ -18,7 +18,13 @@ import { BACKUP as copy } from "../adminCopy.js";
 // 1) FolderDialog: doi thu muc luu tren may chu (giu mo khi server tra directory_not_writable).
 // 2) UndoRestoreDialog: xac nhan truoc khi hoan tac lan khoi phuc gan nhat.
 
-export function FolderDialog({ initialDirectory, onCancel, onSave }) {
+export function FolderDialog({
+  initialDirectory,
+  onCancel,
+  onSave,
+  directoryLocked = false,
+  volumeDirectory = "",
+}) {
   const [directory, setDirectory] = useState(initialDirectory || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -52,11 +58,17 @@ export function FolderDialog({ initialDirectory, onCancel, onSave }) {
               name="directory"
               value={directory}
               onChange={(event) => setDirectory(event.target.value)}
-              placeholder={copy.folderDialog.placeholder}
+              placeholder={
+                directoryLocked
+                  ? volumeDirectory || copy.folderDialog.dockerPlaceholder
+                  : copy.folderDialog.placeholder
+              }
               autoComplete="off"
               className="h-9 w-full rounded-md border border-ds-border-strong bg-ds-surface-card px-2 font-mono text-sm text-ds-text-primary"
             />
-            <p className="pt-1 text-xs text-ds-text-muted">{copy.folderDialog.hint}</p>
+            <p className="pt-1 text-xs text-ds-text-muted">
+              {directoryLocked ? copy.folderDialog.dockerHint : copy.folderDialog.hint}
+            </p>
           </div>
           {error ? (
             <p role="alert" className="text-sm text-ds-destructive">

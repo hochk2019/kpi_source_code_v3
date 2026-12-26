@@ -693,7 +693,7 @@ describe('C2 — routes khoi phuc qua HTTP', () => {
     expect(res.status).toBe(200);
     expect(res.body.item.kind).toBe('upload');
     expect(res.body.item.restorable).toBe(true);
-    expect(res.body.item.id).toMatch(/^kpi-\d{8}-\d{6}-upload\.kpibak$/);
+    expect(res.body.item.id).toMatch(/^kpi-\d{8}-\d{6}(?:\d{3})?-upload\.kpibak$/);
     expect(backupFiles()).toEqual([res.body.item.id]);
   });
 

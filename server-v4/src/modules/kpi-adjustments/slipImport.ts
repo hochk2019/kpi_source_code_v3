@@ -146,6 +146,28 @@ const parseImportMonth = (raw: unknown): string | null => {
 const splitDeclarations = (raw: unknown): string[] =>
   String(raw ?? '').split(/[,;\s]+/).map((piece) => piece.trim()).filter(Boolean);
 
+const declarationDigits = (value: unknown): string => String(value ?? '').replace(/\D+/g, '');
+
+const duplicateReferencesInCellNotice = (raw: unknown): string | null => {
+  const pieces = splitDeclarations(raw);
+  if (pieces.length === 0) return null;
+  const seen = new Set<string>();
+  const duplicateLabels: string[] = [];
+  for (const piece of pieces) {
+    const normalized = declarationDigits(piece);
+    if (normalized.length < 11) continue;
+    const key = normalized.slice(0, 11);
+    if (seen.has(key)) {
+      const label = String(piece).trim() || normalized;
+      if (!duplicateLabels.includes(label)) duplicateLabels.push(label);
+    } else {
+      seen.add(key);
+    }
+  }
+  if (duplicateLabels.length === 0) return null;
+  return `Số tờ khai lặp trong ô (chỉ tính một lần): ${duplicateLabels.join(', ')}.`;
+};
+
 // Luat 4: trong nghia la khong dua vao; nguoc lai Number(sau khi doi dau phay thanh cham).
 const parseImportNumber = (raw: unknown): number | undefined => {
   const value = String(raw ?? '').trim();
@@ -282,9 +304,13 @@ export function planImportRows(input: {
     validRows.push({ row: rowNumber, fields, kind, category });
     const typed = String(raw.staff ?? '').trim();
     const canonical = String(fields.staffName ?? '');
-    const message = typed && normalizeName(typed) !== normalizeName(canonical)
+    let message = typed && normalizeName(typed) !== normalizeName(canonical)
       ? `Tên "${typed}" được nhận là ${canonical}.`
       : 'Hợp lệ';
+    const dupNotice = option.needsDeclaration ? duplicateReferencesInCellNotice(raw.declarations) : null;
+    if (dupNotice) {
+      message = message === 'Hợp lệ' ? dupNotice : `${message} ${dupNotice}`;
+    }
     planned.push({
       row: rowNumber,
       ok: true,

@@ -62,6 +62,19 @@ describe("AssistantWidget", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("A05: đang xem phiếu tháng 01 thì gửi kỳ đó và hiện ngày nguồn cạnh câu trả lời", async () => {
+    window.history.replaceState({}, "", "/?tab=adjustments&month=2026-01");
+    const api = createApi({
+      chat: vi.fn(async () => ({ conversationId: "c1", period: { from: "2026-01-01", to: "2026-01-31" }, message: { ...REPLY, text: "Tháng 01 có 4 phiếu.", cards: [], steps: [] } })),
+    });
+    const dialog = await openPanel(api);
+    fireEvent.change(within(dialog).getByLabelText("Câu hỏi cho trợ lý"), { target: { value: "Kỳ này có bao nhiêu phiếu?" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gửi câu hỏi" }));
+    expect(await within(dialog).findByText("Tháng 01 có 4 phiếu.")).toBeTruthy();
+    expect(api.chat).toHaveBeenCalledWith({ conversationId: undefined, message: "Kỳ này có bao nhiêu phiếu?", context: { page: "Điểm cộng trừ", from: "2026-01-01", to: "2026-01-31" } });
+    expect(within(dialog).getByText("Kỳ nguồn: 01/01/2026–31/01/2026")).toBeTruthy();
+  });
+
   it("hỏi: gửi kèm trang và kỳ đang xem; hiện các bước, chữ đậm, liên kết nội bộ; khen hữu ích", async () => {
     const api = createApi();
     const dialog = await openPanel(api);
@@ -74,12 +87,32 @@ describe("AssistantWidget", () => {
     expect(within(dialog).getByText("qua Chính")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Hữu ích" }));
     expect(api.feedback).toHaveBeenCalledWith("m2", true);
-    expect(within(dialog).getByText("Đã ghi nhận: hữu ích")).toBeTruthy();
+    expect(await within(dialog).findByText("Đã ghi nhận: hữu ích")).toBeTruthy();
 
     fireEvent.change(within(dialog).getByLabelText("Câu hỏi cho trợ lý"), { target: { value: "tiếp" } });
     fireEvent.keyDown(within(dialog).getByLabelText("Câu hỏi cho trợ lý"), { key: "Enter" });
     await waitFor(() => expect(api.chat).toHaveBeenCalledTimes(2));
     expect(api.chat.mock.calls[1][0].conversationId).toBe("c1");
+  });
+
+  it("A02: mất mạng khi đánh giá thì chưa ghi nhận, có nút thử lại; gửi lại thành công mới hiện đã ghi nhận", async () => {
+    let fail = true;
+    const api = createApi({
+      feedback: vi.fn(async () => {
+        if (fail) throw new Error("Mất kết nối.");
+        return { helpful: true };
+      }),
+    });
+    const dialog = await openPanel(api);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Còn tờ khai nào chưa gán nhân viên?" }));
+    expect(await within(dialog).findByText("KOMOS")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Hữu ích" }));
+    expect(await within(dialog).findByText("Mất kết nối.")).toBeTruthy();
+    expect(within(dialog).queryByText("Đã ghi nhận: hữu ích")).toBeNull();
+    fail = false;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Thử lại đánh giá" }));
+    expect(await within(dialog).findByText("Đã ghi nhận: hữu ích")).toBeTruthy();
+    expect(api.feedback).toHaveBeenCalledTimes(2);
   });
 
   it("thẻ làm hộ: chỉ ghi khi bấm xác nhận; thẻ ghi nhớ: quản trị viên duyệt ngay trong pop-up", async () => {
@@ -112,6 +145,25 @@ describe("AssistantWidget", () => {
     expect(within(dialog).queryByRole("button", { name: "Duyệt" })).toBeNull();
   });
 
+  it("A01: xác nhận lỗi mạng thì thử lại theo trạng thái máy chủ, không báo đã gán khi chưa xong", async () => {
+    let fail = true;
+    const api = createApi({
+      confirmAction: vi.fn(async () => {
+        if (fail) throw new Error("Mất kết nối.");
+        return { status: "done", created: 1 };
+      }),
+    });
+    const dialog = await openPanel(api);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Còn tờ khai nào chưa gán nhân viên?" }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Xác nhận gán 1 doanh nghiệp" }));
+    expect(await within(dialog).findByText("Mất kết nối.")).toBeTruthy();
+    expect(within(dialog).queryByText(/Đã gán 1 doanh nghiệp\./)).toBeNull();
+    fail = false;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Thử lại xác nhận" }));
+    expect(await within(dialog).findByText(/Đã gán 1 doanh nghiệp\./)).toBeTruthy();
+    expect(api.confirmAction).toHaveBeenCalledTimes(2);
+  });
+
   it("chưa có kết nối AI: báo rõ và dẫn quản trị viên tới trang cài đặt; lỗi khi hỏi hiện thành lời", async () => {
     const api = createApi({ status: vi.fn(async () => ({ canUse: true, canManage: true, configured: false, briefingUnread: false })), briefing: vi.fn(async () => ({ briefing: null })) });
     const dialog = await openPanel(api);
@@ -128,6 +180,71 @@ describe("AssistantWidget", () => {
 });
 
 const SUGGESTION = "Còn tờ khai nào chưa gán nhân viên?";
+
+describe("AssistantWidget — A03 bỏ phản hồi muộn", () => {
+  it("bấm Cuộc mới khi câu hỏi chưa trả lời: phản hồi muộn không gắn lại cuộc cũ", async () => {
+    let release;
+    const pending = new Promise((resolve) => { release = resolve; });
+    const api = createApi({
+      chat: vi.fn(async () => {
+        await pending;
+        return { conversationId: "c-old", message: { ...REPLY, id: "late", text: "Câu trả lời muộn", cards: [] } };
+      }),
+    });
+    const dialog = await openPanel(api);
+    fireEvent.change(within(dialog).getByLabelText("Câu hỏi cho trợ lý"), { target: { value: "hỏi chậm" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gửi câu hỏi" }));
+    expect(await within(dialog).findByText("hỏi chậm")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cuộc mới" }));
+    expect(within(dialog).queryByText("hỏi chậm")).toBeNull();
+    release();
+    await waitFor(() => expect(api.chat).toHaveBeenCalledTimes(1));
+    expect(within(dialog).queryByText("Câu trả lời muộn")).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("Câu hỏi cho trợ lý"), { target: { value: "hỏi mới" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gửi câu hỏi" }));
+    await waitFor(() => expect(api.chat).toHaveBeenCalledTimes(2));
+    expect(api.chat.mock.calls[1][0].conversationId).toBeUndefined();
+  });
+
+  it("bấm Cuộc mới khi đang tải lại hội thoại: tin cũ không chèn vào cuộc mới", async () => {
+    window.sessionStorage.setItem("kpi_assistant_state_v1", JSON.stringify({ user: "admin", open: true, conversationId: "c9" }));
+    let release;
+    const pending = new Promise((resolve) => { release = resolve; });
+    const api = createApi({
+      conversation: vi.fn(async () => {
+        await pending;
+        return { messages: [{ id: "u1", role: "user", text: "câu cũ" }] };
+      }),
+    });
+    render(<AssistantWidget userKey="admin" api={api} />);
+    const dialog = await screen.findByRole("dialog", { name: "Trợ lý KPI" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cuộc mới" }));
+    release();
+    await waitFor(() => expect(api.conversation).toHaveBeenCalledWith("c9"));
+    expect(within(dialog).queryByText("câu cũ")).toBeNull();
+  });
+
+  it("đổi tài khoản khi câu hỏi chưa trả lời: bỏ phản hồi của tài khoản trước", async () => {
+    let release;
+    const pending = new Promise((resolve) => { release = resolve; });
+    const api = createApi({
+      chat: vi.fn(async () => {
+        await pending;
+        return { conversationId: "c-old", message: { ...REPLY, id: "late", text: "Câu trả lời muộn", cards: [] } };
+      }),
+    });
+    const view = render(<AssistantWidget userKey="admin" api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Trợ lý AI/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Trợ lý KPI" });
+    fireEvent.change(within(dialog).getByLabelText("Câu hỏi cho trợ lý"), { target: { value: "hỏi chậm" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gửi câu hỏi" }));
+    expect(await within(dialog).findByText("hỏi chậm")).toBeTruthy();
+    view.rerender(<AssistantWidget userKey="nguoikhac" api={api} />);
+    release();
+    await waitFor(() => expect(api.status).toHaveBeenCalled());
+    expect(screen.queryByText("Câu trả lời muộn")).toBeNull();
+  });
+});
 
 describe("AssistantWidget — mở lại sau khi chuyển trang", () => {
   it("bấm liên kết trong câu trả lời làm tải lại ứng dụng: pop-up tự mở lại đúng cuộc trò chuyện", async () => {

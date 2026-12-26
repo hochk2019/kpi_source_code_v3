@@ -62,6 +62,8 @@ export default function AdminLogView() {
   useEffect(() => {
     const seq = ++requestSeq.current;
     let cancelled = false;
+    setItems([]);
+    setNextBefore(null);
     setLoading(true);
     setFailed(false);
     adminApi
@@ -297,7 +299,18 @@ export default function AdminLogView() {
                   </td>
                   <td className={cn(cell, "whitespace-nowrap")}>{item.actorName}</td>
                   <td className={cn(cell, "whitespace-nowrap")}>{item.areaLabel}</td>
-                  <td className={cn(cell, "min-w-60")}>{item.summary}</td>
+                  <td className={cn(cell, "min-w-60")}>
+                    <button
+                      type="button"
+                      className="text-left hover:underline focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openEvent(item.id);
+                      }}
+                    >
+                      {item.summary}
+                    </button>
+                  </td>
                   <td className={cn(cell, "whitespace-nowrap")}>
                     {item.subject?.href ? (
                       <a

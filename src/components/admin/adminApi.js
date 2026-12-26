@@ -163,6 +163,10 @@ export function createAdminApi({ request = requestV4Json, fetchFn = fetchWithAut
       link.remove();
       URL.revokeObjectURL(url);
     },
+    /** Nhập bản .kpibak đã chép sẵn vào thư mục sao lưu trên máy chủ (tối đa 200 MiB). */
+    importServerBackup(name) {
+      return request('POST', `${BASE}/backups/import-server-file`, { name });
+    },
     /** design 8.3: tai len file .kpibak dang application/octet-stream (toi da 64 MB). */
     async uploadBackup(file) {
       const body = typeof file?.arrayBuffer === 'function' ? await file.arrayBuffer() : file;

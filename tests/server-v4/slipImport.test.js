@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { planGradeEntries } from '../../server-v4/src/modules/kpi-adjustments/slipImport.ts';
 import { buildTeamTimeline } from '../../packages/domain/src/teamTimeline.js';
@@ -294,6 +294,20 @@ describe('planImportRows — luat 7: trung lap', () => {
   it('cung to khai nhung khac loai phieu: khong trung', () => {
     const result = importPlan([{ ...CANCEL_ROW, type: 'Huỷ tờ khai (do lỗi khách hàng)' }], { existing: [existingCancel] });
     expect(result.rows[0].ok).toBe(true);
+  });
+});
+
+describe('planImportRows — K01: canh bao to trung trong o Excel', () => {
+  it('lap cung so trong o: diem -2,3 va thong bao so to trung', () => {
+    const spikes = vi.fn(() => 0.8);
+    const result = importPlan(
+      [{ ...CANCEL_ROW, row: 5, declarations: '106712345670, 106712345670', staff: 'Hà bé' }],
+      { declarationPointsFor: spikes },
+    );
+    expect(result.rows[0]).toMatchObject({ ok: true, row: 5, totalPoints: -2.3 });
+    expect(result.rows[0].fields).toMatchObject({ quantity: 1, declarationPoints: 0.8 });
+    expect(result.rows[0].message).toMatch(/lặp trong ô/i);
+    expect(result.rows[0].message).toContain('106712345670');
   });
 });
 

@@ -293,7 +293,9 @@ describe('Migration SQL Content', () => {
         m.name !== 'slip_catalog_versions' &&
         m.name !== 'company_name_case' &&
         // ai_assistant: bảng của trợ lý tự đặt updated_at trong câu ghi, không dùng trigger.
-        m.name !== 'ai_assistant',
+        m.name !== 'ai_assistant' &&
+        // report_delivery_runs: nhật ký gửi chỉ ghi thêm, không có updated_at.
+        m.name !== 'report_delivery_runs',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');
@@ -518,10 +520,10 @@ describe('migration 028 admin_area', () => {
     return found!;
   };
 
-  it('danh sach migration ket thuc bang 033 ai_assistant', () => {
+  it('danh sach migration ket thuc bang 034 report_delivery_runs', () => {
     const last = allMigrations[allMigrations.length - 1]!;
-    expect(last.version).toBe(33);
-    expect(last.name).toBe('ai_assistant');
+    expect(last.version).toBe(34);
+    expect(last.name).toBe('report_delivery_runs');
   });
 
   it('up tao ba bang moi', () => {

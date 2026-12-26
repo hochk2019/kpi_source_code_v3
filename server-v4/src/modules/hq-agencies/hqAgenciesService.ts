@@ -102,6 +102,17 @@ export class HqAgenciesService {
 
     await this.validateCatalogAgents(binding);
 
+    const merge = payload.merge === true;
+    if (merge) {
+      const current = await this.readBindingByMst(binding.mst);
+      const stored = await this.store.mergeBinding(binding, []);
+      return {
+        operation: current ? 'update' : 'create',
+        historyCount: 0,
+        binding: toBindingRecord(stored),
+      };
+    }
+
     const current = await this.readBindingByMst(binding.mst);
     const historyEntries = current
       ? buildUpdateHistoryEntries(current, binding, actor.username)

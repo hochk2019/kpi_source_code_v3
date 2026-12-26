@@ -7,10 +7,12 @@
 
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
+import path from 'node:path';
 
 import {
+  BACKUP_LARGE_IMPORT_MAX_BYTES,
   BackupInvalidError,
-  buildBackupId,
+  backupByteLimitStatus,
   formatHmDdMmYyyy,
   readBackupBuffer,
   writeBackupBuffer,
@@ -18,12 +20,14 @@ import {
 } from './backupFormat.js';
 import {
   BACKUP_SETTINGS_KEY,
+  DEFAULT_BACKUP_SETTINGS,
   backupFilePath,
+  isDirectoryInsideRoot,
   readBackupSettings,
   resolveBackupDirectory,
-  writeBackupFile,
-  writeBackupSettings,
+  writeUniqueBackupFile,
   type BackupItemInfo,
+  type BackupSettings,
 } from './backupStore.js';
 import type { BackupLock } from './backupWriter.js';
 import type { MaintenanceFlag } from './maintenance.js';
@@ -49,6 +53,9 @@ const MESSAGES = {
   // Design khong ghim cau cho 409 nothing_to_undo — quyet dinh C2 ghi tai progress
   // (giao dien chi hien nut Hoan tac khi co lastRestore nen cau nay hiem khi lo ra).
   nothing_to_undo: 'Không có lần khôi phục nào để hoàn tác.',
+  import_name_invalid: 'Tên file nhập không hợp lệ. Chỉ dùng tên file .kpibak nằm trong thư mục sao lưu.',
+  import_too_large: 'File trên máy chủ vượt giới hạn 200 MiB. Không nhập bản này.',
+  import_missing: 'Không tìm thấy file đó trong thư mục sao lưu trên máy chủ.',
 };
 
 const IMPORT_RUNNING_SQL =
@@ -123,6 +130,7 @@ export type RestoreRunner = {
   undo(input: { account: RestoreAccount }): Promise<RestoreOutcome>;
   preview(backupId: string): Promise<RestorePreview | RestoreRefusal>;
   upload(buffer: Buffer): Promise<{ ok: true; item: BackupItemInfo } | RestoreRefusal>;
+  importServerFile(name: unknown): Promise<{ ok: true; item: BackupItemInfo } | RestoreRefusal>;
 };
 
 // design 8.3: dong cua preview, dung thu tu va nhan nay.
@@ -209,9 +217,13 @@ export function createRestoreRunner(options: {
       } catch {
         return refuse(500, 'prerestore_failed');
       }
-      // Buoc 7: mot giao dich tren mot client.
+      // Buoc 7: mot giao dich tren mot client, ke ca dau Hoan tac.
+      const lastRestore =
+        input.mode === 'undo'
+          ? null
+          : { at: now().toISOString(), backupId: input.backupId, undoId: prerestoreId, actor: input.account.username };
       try {
-        await loadInTransaction(read.content);
+        await loadInTransaction(read.content, lastRestore);
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         await options.events.record({
@@ -228,15 +240,7 @@ export function createRestoreRunner(options: {
           message: `Khôi phục lỗi nên dữ liệu được giữ nguyên như trước. Lý do: ${reason}`,
         };
       }
-      // Buoc 8: sau commit.
-      const settings = await readBackupSettings(options.pool);
-      await writeBackupSettings(options.pool, {
-        ...settings,
-        lastRestore:
-          input.mode === 'undo'
-            ? null
-            : { at: now().toISOString(), backupId: input.backupId, undoId: prerestoreId, actor: input.account.username },
-      });
+      // Buoc 8: sau commit — dau Hoan tac da nam trong giao dich buoc 7.
       try {
         await options.reloadBlockedIps?.();
       } catch (error) {
@@ -294,7 +298,34 @@ export function createRestoreRunner(options: {
   }
 
   // Buoc 7a-7h. Moi loi → ROLLBACK roi nem lai cho run() ghi restore.failed.
-  async function loadInTransaction(content: BackupFileContent): Promise<void> {
+  function settingsWithLastRestore(
+    keptSettings: unknown,
+    lastRestore: BackupSettings['lastRestore'],
+  ): BackupSettings {
+    let document: Record<string, unknown> | null = null;
+    if (typeof keptSettings === 'string') {
+      try {
+        document = JSON.parse(keptSettings) as Record<string, unknown>;
+      } catch {
+        document = null;
+      }
+    } else if (keptSettings && typeof keptSettings === 'object' && !Array.isArray(keptSettings)) {
+      document = keptSettings as Record<string, unknown>;
+    }
+    return {
+      enabled: typeof document?.enabled === 'boolean' ? document.enabled : DEFAULT_BACKUP_SETTINGS.enabled,
+      time: typeof document?.time === 'string' ? document.time : DEFAULT_BACKUP_SETTINGS.time,
+      keep: typeof document?.keep === 'number' ? document.keep : DEFAULT_BACKUP_SETTINGS.keep,
+      directory: typeof document?.directory === 'string' ? document.directory : null,
+      lastSchemaVersion: typeof document?.lastSchemaVersion === 'number' ? document.lastSchemaVersion : null,
+      lastRestore,
+    };
+  }
+
+  async function loadInTransaction(
+    content: BackupFileContent,
+    lastRestore: BackupSettings['lastRestore'],
+  ): Promise<void> {
     const client = await options.pool.connect();
     try {
       await client.query('BEGIN');
@@ -385,8 +416,8 @@ export function createRestoreRunner(options: {
         }
       }
 
-      // 7g: dat lai document cai dat sao luu (khong bao gio khoi phuc), roi chen lai
-      // phien cua tai khoan con active sau khi nap.
+      // 7g: dat lai document cai dat sao luu (khong bao gio khoi phuc), ghi dau Hoan tac
+      // cung giao dich, roi chen lai phien cua tai khoan con active sau khi nap.
       if (order.includes('config_documents')) {
         if (keptSettings !== undefined) {
           await client.query(UPSERT_SETTINGS_ROW_SQL, [
@@ -396,6 +427,12 @@ export function createRestoreRunner(options: {
         } else {
           await client.query(DELETE_SETTINGS_ROW_SQL, [BACKUP_SETTINGS_KEY]);
         }
+      }
+      if (current.has('config_documents')) {
+        await client.query(UPSERT_SETTINGS_ROW_SQL, [
+          BACKUP_SETTINGS_KEY,
+          JSON.stringify(settingsWithLastRestore(keptSettings, lastRestore)),
+        ]);
       }
       if (keptSessions.length > 0 && current.has('auth_accounts')) {
         const active = new Set(
@@ -488,8 +525,12 @@ export function createRestoreRunner(options: {
       schemaVersion,
       tables: content.tables.map((table) => ({ ...table, rowCount: rowsOf.get(table.name) ?? 0 })),
     });
-    const id = buildBackupId(now(), 'upload');
-    writeBackupFile(resolveBackupDirectory(await readBackupSettings(options.pool)), id, stored);
+    const id = writeUniqueBackupFile(
+      resolveBackupDirectory(await readBackupSettings(options.pool)),
+      now(),
+      'upload',
+      stored,
+    );
     return {
       ok: true,
       item: {
@@ -505,5 +546,29 @@ export function createRestoreRunner(options: {
     };
   }
 
-  return { restore, undo, preview, upload };
+  async function importServerFile(name: unknown): Promise<{ ok: true; item: BackupItemInfo } | RestoreRefusal> {
+    const fileName = typeof name === 'string' ? name.trim() : '';
+    if (
+      !fileName ||
+      fileName !== path.basename(fileName) ||
+      fileName.includes('..') ||
+      fileName.includes('/') ||
+      fileName.includes('\\') ||
+      !fileName.toLowerCase().endsWith('.kpibak')
+    ) {
+      return refuse(400, 'import_name_invalid') as RestoreRefusal;
+    }
+    const directory = resolveBackupDirectory(await readBackupSettings(options.pool));
+    const filePath = path.resolve(directory, fileName);
+    if (!isDirectoryInsideRoot(filePath, directory) || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+      return refuse(404, 'import_missing') as RestoreRefusal;
+    }
+    const sizeBytes = fs.statSync(filePath).size;
+    if (backupByteLimitStatus(sizeBytes, BACKUP_LARGE_IMPORT_MAX_BYTES) === 'too_large') {
+      return refuse(413, 'import_too_large') as RestoreRefusal;
+    }
+    return upload(fs.readFileSync(filePath));
+  }
+
+  return { restore, undo, preview, upload, importServerFile };
 }

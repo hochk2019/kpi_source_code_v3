@@ -32,5 +32,9 @@ export function createHqAgencyCatalogApi({ request = requestV4Json } = {}) {
       }
       return request("POST", BINDINGS, { mst, company, agents });
     },
+    /** Thêm một đại lý vào MST: máy chủ hợp nhất với danh sách đang lưu. */
+    addBinding({ mst, company, agent }) {
+      return request("POST", BINDINGS, { mst, company, agents: [agent], merge: true });
+    },
   };
 }

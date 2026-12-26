@@ -46,6 +46,9 @@ export function ScheduleView({
   onEditSchedule,
   onDeleteSchedule,
   schedules = [],
+  deliveryRuntime = null,
+  deliveryRuns = [],
+  onTestSend,
 }) {
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
 
@@ -96,9 +99,40 @@ export function ScheduleView({
         <ScheduleTable
           schedules={schedules}
           scheduleAggregateStatus={scheduleAggregateStatus}
+          deliveryRuntime={deliveryRuntime}
           onEdit={openEditDialog}
           onDelete={onDeleteSchedule}
+          onTestSend={onTestSend}
         />
+
+        {Array.isArray(deliveryRuns) && deliveryRuns.length > 0 ? (
+          <div className="overflow-x-auto border border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-card)]">
+            <table aria-label="Nhật ký gửi báo cáo" className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="border-b border-[color:var(--ds-border-strong)] bg-[color:var(--ds-surface-muted)] text-left text-xs text-[color:var(--ds-text-muted)]">
+                  <th className="px-3 py-2 font-medium">Thời điểm</th>
+                  <th className="px-3 py-2 font-medium">Lịch</th>
+                  <th className="px-3 py-2 font-medium">Kỳ</th>
+                  <th className="px-3 py-2 font-medium">Kết quả</th>
+                  <th className="px-3 py-2 font-medium">Tệp đính kèm</th>
+                </tr>
+              </thead>
+              <tbody>
+                {deliveryRuns.map((run) => (
+                  <tr key={run.id} className="border-b border-[color:var(--ds-border-subtle)] last:border-0">
+                    <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{run.createdAt || "—"}</td>
+                    <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{run.scheduleId || "—"}</td>
+                    <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{run.periodKey || "—"}</td>
+                    <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">
+                      {run.status === "sent" ? "Đã gửi" : run.error || "Lỗi gửi"}
+                    </td>
+                    <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{run.attachmentName || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
       </div>
 
       <ScheduleFormDialog

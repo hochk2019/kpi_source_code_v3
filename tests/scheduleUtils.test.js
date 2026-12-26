@@ -31,10 +31,31 @@ describe("scheduleUtils — câu trạng thái dữ liệu tháng", () => {
     const state = resolveScheduleDeliveryState(
       { active: true },
       { available: false },
+      { enabled: true, smtpConfigured: true },
     );
     expect(state.detail).toBe(
       "Dữ liệu tháng mặc định chưa sẵn sàng nên chưa thể phát hành báo cáo tự động.",
     );
     expect(state.detail).not.toMatch(/Read model/i);
+  });
+
+  it("ghi rõ mới lưu lịch khi hệ thống chưa bật gửi tự động", () => {
+    const state = resolveScheduleDeliveryState(
+      { active: true },
+      { available: true },
+      { enabled: false, smtpConfigured: true },
+    );
+    expect(state.label).toBe("Mới lưu lịch, chưa tự gửi");
+    expect(state.detail).toMatch(/chưa bật/i);
+  });
+
+  it("ghi rõ mới lưu lịch khi thiếu cấu hình email", () => {
+    const state = resolveScheduleDeliveryState(
+      { active: true },
+      { available: true },
+      { enabled: true, smtpConfigured: false },
+    );
+    expect(state.label).toBe("Mới lưu lịch, chưa tự gửi");
+    expect(state.detail).toMatch(/cấu hình email/i);
   });
 });

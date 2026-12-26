@@ -43,6 +43,8 @@ export default function DeclToolbar({
   onReload = () => {},
   onExport = () => {},
   exportProgress = null, // chuỗi "Đang xuất …" khi đang xuất; null = rảnh
+  listLoading = false,
+  listError = false,
   canSavePresets = true, // khách (chưa đăng nhập): không có bộ lọc đã lưu, không gọi máy chủ
 }) {
   const staffOptions = options?.staff ?? [];
@@ -273,7 +275,7 @@ export default function DeclToolbar({
       <button
         type="button"
         className={BUTTON_CLASS}
-        disabled={exportProgress !== null}
+        disabled={exportProgress !== null || listLoading || listError}
         onClick={onExport}
       >
         {exportProgress ?? TOOLS.exportExcel}

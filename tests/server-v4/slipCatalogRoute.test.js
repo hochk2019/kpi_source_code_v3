@@ -418,6 +418,39 @@ describe('slip-type-catalog Lô S API', () => {
     expect(patched.body.data.note).toBe('Đã sửa ghi chú');
   });
 
+  it('S22b đổi sang loại đã ngừng qua optionKey: type_archived, phiếu không đổi', async () => {
+    const store = createCatalogStore();
+    const app = buildApp(store, ACCOUNTS);
+    await initCatalog(app);
+    const created = await request(app)
+      .post('/api/v4/kpi-adjustments')
+      .set(sessionHeaders('session-manager'))
+      .send({
+        category: 'support_fixed',
+        month: '2026-11',
+        quantity: 1,
+        staffName: 'Staff User',
+        note: 'Phiếu support_fixed',
+      });
+    expect(created.status).toBe(201);
+    const base = await readCatalogBase(store);
+    const types = base.types.map((t) => (t.key === 'support_misc' ? { ...t, status: 'archived' } : t));
+    await request(app)
+      .put('/api/v4/kpi-adjustments/catalog')
+      .set(sessionHeaders('session-manager'))
+      .send({ baseVersion: base.version, groups: base.groups, types });
+    const blocked = await request(app)
+      .patch(`/api/v4/kpi-adjustments/${created.body.data.id}`)
+      .set(sessionHeaders('session-manager'))
+      .send({ optionKey: 'support_misc', note: 'Đổi loại', expectedVersion: 1 });
+    expect(blocked.status).toBe(400);
+    expect(blocked.body.error.code).toBe('type_archived');
+    expect(store.records.get(created.body.data.id)).toMatchObject({
+      note: 'Phiếu support_fixed',
+      category: 'support_fixed',
+    });
+  });
+
   it('S23 import Excel alias sau khi đổi tên support_misc', async () => {
     const store = createCatalogStore();
     const app = buildApp(store, ACCOUNTS);

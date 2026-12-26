@@ -3,7 +3,7 @@ import { roundSlipPoint } from '../../../../packages/domain/src/slipPoints.js';
 import type { RuleTimelineEntry } from '../../../../packages/domain/src/ruleTimeline.js';
 import { resolveReportingRule } from '../../../../packages/backend-shared/src/reporting/reportingRuleSelection.js';
 
-import { declarationFacts, sameDeclaration } from './slipRules.js';
+import { dedupeDeclarationReferences, declarationFacts, sameDeclaration } from './slipRules.js';
 
 export type SlipKpiRuleInputs = {
   timeline: RuleTimelineEntry[];
@@ -39,8 +39,9 @@ export function sumDeclarationPointsForReferences(
     return null;
   }
   const fallback = fallbackRulesFromCollection(rules.ruleCollection);
+  const uniqueRefs = dedupeDeclarationReferences(references);
   let sum = 0;
-  for (const ref of references) {
+  for (const ref of uniqueRefs) {
     const row = findDeclarationForReference(declarations, ref);
     sum += row ? kpiPointsForDeclarationRow(row, rules.timeline, fallback) : 0;
   }

@@ -1,5 +1,15 @@
 # Open Backlog
 
+## Hiệu năng Báo cáo KPI 25/12/2026
+
+Ba bản sửa cho nút Tải lại, phần chi tiết lồng và kỳ rỗng đã qua nghiệm thu theo phiếu `cng-utkz`. Phương án tổng hợp theo tháng còn để sau. [Số đo trên kho thử](report-performance-2026-12-25.md).
+
+## Rà soát KPI 25/12/2026
+
+Đã nghiệm thu mã cục bộ cho 26 mục còn lại ngày 26/12/2026. Bộ kiểm thử cuối đạt 768 tệp, 8.462 ca đạt và 2 ca bỏ qua theo cấu hình. [Bằng chứng và điều kiện nghiệm thu](review-kpi-2026-12-25.md).
+
+Đã nghiệm thu trên trình duyệt và PostgreSQL thử, gồm rà soát tờ khai, tải lại báo cáo, sao lưu, khôi phục và hoàn tác. Đồng bộ ECUS dùng nguồn giả. Gửi thử qua SMTP cục bộ và lưu nhật ký đều đạt. Lịch gửi KPI mặc định tắt. Kiểm tra kết nối ECUS và SMTP nội bộ thực tế còn chờ trước khi triển khai.
+
 > Cap nhat 20/12/2026 (khuya 2): cng-5ajv hq-view-upgrade XONG phan xay — tab Theo hai quan lam lai theo y tuong B (dai 4 so, nhan dinh trong ky, danh sach chi cuc trai + chi tiet phai). Spec .kiro/specs/hq-view-upgrade. Lan bao commit, DA COMMIT cuc bo 21380e3, bead DONG, KHONG PUSH.
 
 > Cap nhat 20/12/2026 (khuya): cng-h0te XONG phan sua — view Theo doanh nghiep dong bo giao dien (goc: token --ds-surface/--ds-text khong ton tai), sua cung goc --ds-primary/--ds-text-disabled/--ds-accent-text, them test chan token khong khai bao. Lan duyet, DA COMMIT cuc bo 3749009, bead DONG, KHONG PUSH.

@@ -156,6 +156,10 @@ describe('buildSlipPage people va teams', () => {
   it('teams theo thu tu roster', () => {
     expect(page().teams).toEqual(['Team 1', 'Team 2']);
   });
+
+  it('page tra roster de form tra to theo thang dang nhap', () => {
+    expect(page().roster).toEqual(ROSTER);
+  });
 });
 
 describe('buildSlipPage viewer va autoApprove', () => {

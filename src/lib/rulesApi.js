@@ -17,8 +17,11 @@ export function createRulesApi({ request = requestV4Json } = {}) {
       const query = expectedVersion === undefined || expectedVersion === null ? '' : `?expectedVersion=${encodeURIComponent(expectedVersion)}`;
       return request('DELETE', `${setPath(ruleId)}${query}`, undefined);
     },
-    activateRuleSet(ruleId, { effectiveFrom } = {}) {
-      return request('POST', API_V4_ROUTES.rules.activate(ruleId), { effectiveFrom });
+    activateRuleSet(ruleId, { effectiveFrom, expectedVersion } = {}) {
+      const body = {};
+      if (effectiveFrom !== undefined) body.effectiveFrom = effectiveFrom;
+      if (expectedVersion !== undefined) body.expectedVersion = expectedVersion;
+      return request('POST', API_V4_ROUTES.rules.activate(ruleId), body);
     },
     restoreRuleCollection(collection, { effectiveFrom } = {}) {
       return request('POST', API_V4_ROUTES.rules.collectionRestore, { collection, effectiveFrom });

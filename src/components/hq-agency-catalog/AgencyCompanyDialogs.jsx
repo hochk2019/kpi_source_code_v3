@@ -11,7 +11,7 @@ const FIELD_CLASS =
 
 // Một hộp thoại cho 3 việc với doanh nghiệp của đại lý đang chọn (spec agency-machine-triage L1):
 // mode "move" (chuyển sang đại lý khác), "remove" (gỡ), "add" (thêm doanh nghiệp vào đại lý).
-// Lưu bằng saveBinding: thay cả danh sách đại lý của MST, giữ các đại lý khác của doanh nghiệp.
+// Thêm dùng addBinding (máy chủ hợp nhất). Chuyển/gỡ dùng saveBinding (thay cả danh sách).
 export default function AgencyCompanyDialog({ mode, agency, company, agencyLabels, api, onClose, onSaved }) {
   const [target, setTarget] = useState("");
   const [mst, setMst] = useState("");
@@ -33,12 +33,12 @@ export default function AgencyCompanyDialog({ mode, agency, company, agencyLabel
     } else {
       const cleanMst = mst.replace(/\s+/g, "");
       if (!cleanMst) return setError(copy.needMst);
-      const existing = (agency?.companies ?? []).find((item) => item.mst === cleanMst);
-      body = { mst: cleanMst, company: companyName.trim() || existing?.company || "", agents: agentsAfter(existing ?? { otherAgencies: [] }, label, "add") };
+      body = { mst: cleanMst, company: companyName.trim(), agent: label };
     }
     setSaving(true);
     try {
-      await api.saveBinding(body);
+      if (mode === "add") await api.addBinding(body);
+      else await api.saveBinding(body);
       const toastName = body.company || body.mst;
       const message =
         mode === "move" ? fillAgencyCopy(copy.moved, { company: toastName, label: target })

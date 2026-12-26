@@ -616,6 +616,16 @@ export async function sendEmail(event, env = process.env) {
 
 
 
+export async function sendSmtpMail(transport, message) {
+
+  const transporter = nodemailer.createTransport(transport);
+
+  return transporter.sendMail(message);
+
+}
+
+
+
 function buildTeamsCard(event, config) {
 
   const severity = resolveSeverity(event?.severity);

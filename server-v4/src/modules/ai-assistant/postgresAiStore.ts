@@ -99,8 +99,17 @@ export function createPostgresAiStore(pool: AiQueryablePool): AiStore {
       );
       return rows.reverse();
     },
-    setMessageHelpful: (id, username, helpful) =>
-      one("UPDATE ai_messages SET helpful = $3 WHERE id = $1 AND username = $2 AND role = 'assistant' RETURNING *", [id, username, helpful], toMessage),
+    async setMessageHelpful(id, username, helpful) {
+      const { rows } = await pool.query(
+        'UPDATE ai_messages AS target SET helpful = $3 FROM (' +
+          "SELECT id, helpful AS previous_helpful FROM ai_messages WHERE id = $1 AND username = $2 AND role = 'assistant' FOR UPDATE" +
+          ') AS prev WHERE target.id = prev.id RETURNING target.*, prev.previous_helpful',
+        [id, username, helpful],
+      );
+      if (!rows[0]) return null;
+      const previous = rows[0].previous_helpful;
+      return { message: toMessage(rows[0]), previousHelpful: typeof previous === 'boolean' ? previous : null };
+    },
     async searchMessages(username, query, limit) {
       const needle = query.trim();
       if (!needle) return [];
@@ -130,10 +139,12 @@ export function createPostgresAiStore(pool: AiQueryablePool): AiStore {
     async deleteLearning(id) {
       await pool.query('DELETE FROM ai_learnings WHERE id = $1', [id]);
     },
-    async bumpLearning(id, field) {
+    async bumpLearning(id, field, delta = 1) {
       await pool.query(
-        field === 'uses' ? 'UPDATE ai_learnings SET uses = uses + 1 WHERE id = $1' : 'UPDATE ai_learnings SET helpful = helpful + 1 WHERE id = $1',
-        [id],
+        field === 'uses'
+          ? 'UPDATE ai_learnings SET uses = GREATEST(0, uses + $2) WHERE id = $1'
+          : 'UPDATE ai_learnings SET helpful = GREATEST(0, helpful + $2) WHERE id = $1',
+        [id, delta],
       );
     },
 
@@ -145,6 +156,13 @@ export function createPostgresAiStore(pool: AiQueryablePool): AiStore {
       );
     },
     readAction: (id) => one('SELECT * FROM ai_actions WHERE id = $1', [id], toAction),
+    async claimAction(id, username, intent) {
+      const pending = "id = $1 AND username = $2 AND status = 'pending' AND COALESCE(result->>'claimed', '') <> 'true'";
+      if (intent === 'cancel') {
+        return one(`UPDATE ai_actions SET status = 'cancelled', updated_at = now() WHERE ${pending} RETURNING *`, [id, username], toAction);
+      }
+      return one(`UPDATE ai_actions SET result = '{"claimed":true}'::jsonb, updated_at = now() WHERE ${pending} RETURNING *`, [id, username], toAction);
+    },
 
     async addUsage(usage) {
       await pool.query(

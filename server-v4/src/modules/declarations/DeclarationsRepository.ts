@@ -155,13 +155,13 @@ export class DeclarationsRepository {
     return sanitized.filter((row) => wanted.has(String(row.so_tk ?? '')));
   }
 
-  /** Khóa nào trong danh sách là tờ khai đã xóa mềm — import sẽ khôi phục (QĐ-03). Reader không hỗ trợ thì rỗng. */
-  async listDeletedDeclarationKeys(keys: string[]): Promise<string[]> {
+  /** File chỉ xét xóa mềm đúng khóa. ECUS xét thêm nhật ký xóa và các nhánh cùng số. */
+  async listDeletedDeclarationKeys(keys: string[], includeHardDeleted = false): Promise<string[]> {
     const reader = this.reader;
     if (keys.length === 0 || typeof reader.readDeletedDeclarationKeys !== 'function') {
       return [];
     }
-    return reader.readDeletedDeclarationKeys(keys);
+    return reader.readDeletedDeclarationKeys(keys, includeHardDeleted);
   }
 
   async searchDeclarations(rawFilters: unknown = {}): Promise<DeclarationRecord[]> {

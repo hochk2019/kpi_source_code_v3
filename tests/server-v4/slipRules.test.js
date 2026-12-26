@@ -58,8 +58,11 @@ describe('resolveSlipFields - 31 dong cua design 3.6', () => {
     const f = resolveSlipFields({ optionKey: 'cancel_staff', month: '2026-10', staffName: 'Hà bé', references: ['106712345670'], note: 'x' }, ctxOf(LEAD));
     expect(f.teamName).toBe('Team 2');
   });
-  it('dong 3: hai to khai thi quantity 2 bat chap quantity 9 gui len', () => {
-    const f = resolveSlipFields({ optionKey: 'cancel_staff', month: '2026-11', staffName: 'Hà bé', references: ['106712345670', '106712345671'], quantity: 9, note: 'x' }, ctxOf(LEAD));
+  it('dong 3: hai to khai khac goc thi quantity 2 bat chap quantity 9 gui len', () => {
+    const f = resolveSlipFields(
+      { optionKey: 'cancel_staff', month: '2026-11', staffName: 'Hà bé', references: ['106712345670', '206712345671'], quantity: 9, note: 'x' },
+      ctxOf(LEAD),
+    );
     expect(f).toMatchObject({ quantity: 2, totalPoints: -3 });
   });
   it('dong 4: support_fixed khong ref, khong note van duoc', () => {
@@ -175,6 +178,41 @@ describe('resolveSlipFields - 31 dong cua design 3.6', () => {
   it('dong 31: note 1001 ky tu bi note_too_long', () => {
     const e = catchErr(() => resolveSlipFields({ optionKey: 'support_fixed', month: '2026-11', staffName: 'Hà bé', quantity: 1, note: 'a'.repeat(1001) }, ctxOf(LEAD)));
     expect(e).toMatchObject({ statusCode: 400, code: 'note_too_long', message: 'Ghi chú tối đa 1000 ký tự.' });
+  });
+});
+
+describe('K01 — gộp trùng tờ khai trước khi đếm và tính điểm', () => {
+  const cancelCtx = { ...ctxOf(LEAD), declarationPoints: 0.8 };
+
+  it('lặp cùng số trong danh sách: 1 tờ, total −2,3', () => {
+    const f = resolveSlipFields(
+      { optionKey: 'cancel_staff', month: '2026-11', staffName: 'Hà bé', references: ['106712345670', '106712345670'], note: 'x' },
+      cancelCtx,
+    );
+    expect(f).toMatchObject({ quantity: 1, declarationPoints: 0.8, totalPoints: -2.3, references: ['106712345670'] });
+  });
+
+  it('cùng tờ dạng 11 và 12 chữ số: 1 tờ, total −2,3', () => {
+    const f = resolveSlipFields(
+      { optionKey: 'cancel_staff', month: '2026-11', staffName: 'Hà bé', references: ['10671234567', '106712345670'], note: 'x' },
+      cancelCtx,
+    );
+    expect(f).toMatchObject({ quantity: 1, totalPoints: -2.3 });
+    expect(f.references).toHaveLength(1);
+  });
+
+  it('hai tờ khác gốc vẫn đếm hai', () => {
+    const f = resolveSlipFields(
+      {
+        optionKey: 'cancel_staff',
+        month: '2026-11',
+        staffName: 'Hà bé',
+        references: ['106712345670', '206712345671'],
+        note: 'x',
+      },
+      { ...cancelCtx, declarationPoints: 2 },
+    );
+    expect(f).toMatchObject({ quantity: 2, declarationPoints: 2, totalPoints: -5 });
   });
 });
 

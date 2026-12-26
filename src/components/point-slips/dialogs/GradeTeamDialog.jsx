@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -104,16 +104,29 @@ export default function GradeTeamDialog({
   const [draft, setDraft] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [openedStored, setOpenedStored] = useState(() => new Map());
+  const [conflicts, setConflicts] = useState([]);
+  const openScopeRef = useRef(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      openScopeRef.current = null;
+      return;
+    }
+    const scope = JSON.stringify([month, defaultTeam]);
+    // Dữ liệu tải lại khi hộp đang mở không đổi phiên bản đã xem hoặc xóa điểm đang nhập.
+    if (openScopeRef.current === scope) return;
+    openScopeRef.current = scope;
     setTeam(defaultTeam);
     setDraft({});
     setError("");
     setBusy(false);
-  }, [open, defaultTeam]);
+    setConflicts([]);
+    setOpenedStored(storedGradeMap(items, month, criteria));
+  }, [open, defaultTeam, month, items, criteria]);
 
-  const stored = useMemo(() => storedGradeMap(items, month, criteria), [items, month, criteria]);
+  const liveStored = useMemo(() => storedGradeMap(items, month, criteria), [items, month, criteria]);
+  const stored = open ? openedStored : liveStored;
   const rows = useMemo(() => rowsForTeam(people, items, team, month, criteria), [people, items, team, month, criteria]);
 
   const valueOf = (staffName, category) => {
@@ -130,10 +143,12 @@ export default function GradeTeamDialog({
         const before = storedValueOf(stored.get(key));
         const after = hasOwn(draft, key) ? draft[key] : before;
         if (after === before) continue;
+        const opened = stored.get(key);
         changed.push({
           staffName: row.name,
           category: criterion.category,
           grade: after === "" ? null : Number(after),
+          expectedVersion: opened && typeof opened.version === "number" ? opened.version : 0,
           action: before === "" ? "create" : after === "" ? "delete" : "update",
         });
       }
@@ -156,6 +171,8 @@ export default function GradeTeamDialog({
     setTeam(nextTeam);
     setDraft({});
     setError("");
+    setConflicts([]);
+    setOpenedStored(storedGradeMap(items, month, criteria));
   };
 
   const fillEmptyWithGood = () => {
@@ -180,16 +197,28 @@ export default function GradeTeamDialog({
     try {
       await onSubmit({
         month,
-        entries: changes.map(({ staffName, category, grade }) => ({ staffName, category, grade })),
+        entries: changes.map(({ staffName, category, grade, expectedVersion }) => ({
+          staffName,
+          category,
+          grade,
+          expectedVersion,
+        })),
       });
       toast.success(fillCopy(copy.toastSaved, { n: changes.length, team }), { prefix: false });
       onSaved(team);
       onClose();
     } catch (err) {
-      setError(err?.message ?? String(err));
+      const nextConflicts = Array.isArray(err?.details?.conflicts) ? err.details.conflicts : [];
+      setConflicts(nextConflicts);
+      setError(nextConflicts.length ? copy.conflict : (err?.message ?? String(err)));
     } finally {
       setBusy(false);
     }
+  };
+
+  const gradeLabel = (value) => {
+    if (value === null || value === undefined || value === "") return copy.ungraded;
+    return formatPoints(value);
   };
 
   const totalOf = (staffName) => criteria.reduce((sum, criterion) => {
@@ -287,6 +316,25 @@ export default function GradeTeamDialog({
           <p role="alert" className="text-sm text-ds-destructive-text">
             {error}
           </p>
+        ) : null}
+        {conflicts.length ? (
+          <ul className="space-y-2 text-sm text-ds-text-primary">
+            {conflicts.map((conflict) => {
+              const criterion = criteria.find((entry) => entry.category === conflict.category);
+              return (
+                <li key={`${conflict.staffName}|${conflict.category}`}>
+                  <p className="font-medium">
+                    {fillCopy(copy.conflictCell, {
+                      criterion: criterion?.label ?? conflict.category,
+                      name: conflict.staffName,
+                    })}
+                  </p>
+                  <p>{fillCopy(copy.conflictYours, { grade: gradeLabel(conflict.yourGrade) })}</p>
+                  <p>{fillCopy(copy.conflictTheirs, { grade: gradeLabel(conflict.currentGrade) })}</p>
+                </li>
+              );
+            })}
+          </ul>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-ds-text-secondary">

@@ -13,6 +13,7 @@ import {
 } from '@/components/importWorkspace/importWizard/importTemplate';
 import { toFileImportPayloadRow } from '@/components/importWorkspace/importWorkspaceApi';
 import { mapRow } from '@/lib/importer.js';
+import { normalizeName } from '@/lib/store.js';
 
 const MB = 1024 * 1024;
 
@@ -82,6 +83,27 @@ describe('readImportWorkbook', () => {
 });
 
 describe('mapSheetRows', () => {
+  it('giữ đúng số dòng Excel khi có hàng trống giữa file (__excel_row_number từ parser)', () => {
+    const mapped = mapSheetRows(
+      [
+        {
+          'Số tờ khai': '10512345678',
+          'Ngày đăng ký': '07/05/2026',
+          MST: '0101234567',
+          __excel_row_number: 2,
+        },
+        {
+          'Số tờ khai': 'not-a-number',
+          'Ngày đăng ký': '',
+          MST: '0101234567',
+          __excel_row_number: 4,
+        },
+      ],
+      { autoAssignStaff: false },
+    );
+    expect(mapped.map((r) => r.source_row_number)).toEqual([2, 4]);
+  });
+
   it('giữ dòng thiếu so_tk và gán source_row_number = index + 2', () => {
     const mapped = mapSheetRows(
       [
@@ -117,6 +139,21 @@ describe('mapSheetRows', () => {
       { autoAssignStaff: false },
     );
     expect(mapped[0].phan_luong).toBe('Vàng');
+  });
+
+  it('N03: cột tổ trống không tự điền tổ hiện tại từ roster (để máy chủ đóng dấu theo ngày tờ)', () => {
+    const staff = 'Nhan Vien Test';
+    const memberMap = new Map([[normalizeName(staff), { name: staff, team: 'Tổ roster hiện tại' }]]);
+    const excelRow = {
+      'Số tờ khai': '10512345678',
+      'Ngày đăng ký': '14/11/2026',
+      'Nhân viên': staff,
+      Tổ: '',
+    };
+    expect(
+      mapRow(excelRow, { autoAssignStaff: false, memberMap }).team,
+    ).toBe('Tổ roster hiện tại');
+    expect(mapSheetRows([excelRow], { autoAssignStaff: false })[0].team ?? '').toBe('');
   });
 
   it('J8: file Excel không có cột Phân luồng không lỗi và phan_luong rỗng', () => {

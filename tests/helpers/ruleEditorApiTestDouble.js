@@ -23,7 +23,12 @@ export function buildTimelineImpactResult(
     (collection.sets || []).find((entry) => entry.id === draftRule?.id) ||
     (collection.sets || []).find((entry) => entry.id === activeId) ||
     null;
-  const afterRules = impactMode === "setDefault" ? loadRules(activeId) || draftRule : draftRule;
+  const draftId = typeof draftRule?.id === "string" ? draftRule.id.trim() : "";
+  const targetSavedRule =
+    impactMode === "setDefault" && draftId
+      ? (collection.sets || []).find((entry) => entry.id === draftId) || null
+      : null;
+  const afterRules = impactMode === "setDefault" ? targetSavedRule || draftRule : draftRule;
   const baselineRules = impactMode === "setDefault" ? loadRules(activeId) : savedSnapshot;
   const timeline = loadRuleTimeline();
   const baseTimeline =

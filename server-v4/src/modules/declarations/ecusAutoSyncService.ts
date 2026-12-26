@@ -216,8 +216,9 @@ export class EcusAutoSyncService {
       const windowJob = await this.jobService.createCommitJobAndWait(SYSTEM_ACTOR, {
         rangeInput: window,
         reason: `auto:${kind}`,
+        restoreDeleted: false,
       });
-      if (windowJob?.status === 'failed') {
+      if (windowJob.status !== 'completed') {
         throw new Error(windowJob.error?.message || 'window job failed');
       }
 
@@ -234,10 +235,14 @@ export class EcusAutoSyncService {
       const { ranges, deferred } = planBackfillRanges(missing.map((entry) => entry.date));
 
       for (const range of ranges) {
-        await this.jobService.createCommitJobAndWait(SYSTEM_ACTOR, {
+        const backfillJob = await this.jobService.createCommitJobAndWait(SYSTEM_ACTOR, {
           rangeInput: range,
           reason: 'auto:backfill',
+          restoreDeleted: false,
         });
+        if (backfillJob.status !== 'completed') {
+          throw new Error(backfillJob.error?.message || 'Chưa hoàn tất nhập bù ECUS.');
+        }
       }
 
       const knownAfter = await this.store.readKnownNumbers(invRange.from);

@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
+
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 import {
   changeOwnPassword,
@@ -30,6 +32,15 @@ export default function ChangePasswordDialog({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const handleEscape = useCallback(() => {
+    if (!forced) onClose?.(false);
+  }, [forced, onClose]);
+
+  const dialogRef = useFocusTrap<HTMLDivElement>({
+    active: true,
+    onEscape: forced ? undefined : handleEscape,
+  });
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -80,6 +91,7 @@ export default function ChangePasswordDialog({
       onClick={handleBackdropClick}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="change-password-title"

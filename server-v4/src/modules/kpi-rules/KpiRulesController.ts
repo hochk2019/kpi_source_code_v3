@@ -224,9 +224,13 @@ export class KpiRulesController extends BaseController {
   async activate(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req);
-      const body = (req.body ?? {}) as { effectiveFrom?: unknown };
+      const body = (req.body ?? {}) as { effectiveFrom?: unknown; expectedVersion?: unknown };
+      const expectedVersion = body.expectedVersion === undefined || body.expectedVersion === null || body.expectedVersion === ''
+        ? undefined
+        : Number(body.expectedVersion);
       const result = await this.kpiRulesService.activateRuleSet(actor, `${req.params.ruleSetId ?? ''}`, {
         effectiveFrom: typeof body.effectiveFrom === 'string' ? body.effectiveFrom : undefined,
+        expectedVersion: Number.isFinite(expectedVersion) ? expectedVersion : undefined,
       });
       this.handleSuccess(res, result);
     } catch (error) {

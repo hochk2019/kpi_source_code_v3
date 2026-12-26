@@ -1,4 +1,4 @@
-import { normalizeMst, normalizeStr } from '../../legacy/legacy-normalizers.js';
+import { normalizeMst, normalizeStr, stripDiacritics } from '../../legacy/legacy-normalizers.js';
 import type { AuthPermissionMap } from '../auth/authTypes.js';
 
 const AGENCY_SPLIT_REGEX = /[,;|\n]+/;
@@ -43,7 +43,24 @@ export interface HqAgenciesStore {
     binding: HqAgencyBindingDocument,
     historyEntries: readonly HqAgencyHistoryMutationEntry[],
   ): Promise<HqAgencyBindingDocument>;
+  mergeBinding(
+    binding: HqAgencyBindingDocument,
+    historyEntries: readonly HqAgencyHistoryMutationEntry[],
+  ): Promise<HqAgencyBindingDocument>;
   deleteBinding(mst: string, historyEntries: readonly HqAgencyHistoryMutationEntry[]): Promise<void>;
+}
+
+export function mergeHqAgentLists(existing: readonly string[], incoming: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const agents: string[] = [];
+  for (const entry of [...existing, ...incoming]) {
+    const normalized = normalizeStr(entry);
+    const key = stripDiacritics(normalized).toLowerCase();
+    if (!normalized || seen.has(key)) continue;
+    seen.add(key);
+    agents.push(normalized);
+  }
+  return agents;
 }
 
 export function buildHqBindingDocument(value: Record<string, unknown>): HqAgencyBindingDocument | null {

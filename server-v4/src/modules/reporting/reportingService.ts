@@ -340,7 +340,7 @@ export class ReportingService {
   async getMonthlyAggregates(query: ReportingQuery = {}): Promise<ReportingMonthlyAggregateResponse> {
     const snapshot = await this.repository.readReportingSnapshot();
     if (!hasAggregateQuery(query)) {
-      const defaultQuery = buildDefaultMonthlyAggregateQuery(snapshot.declarations);
+      const defaultQuery = buildDefaultMonthlyAggregateQuery(snapshot.declarations, snapshot.adjustments);
       const defaultSnapshot = await this.readStoredMonthlyAggregateSnapshot(
         DEFAULT_MONTHLY_AGGREGATE_KEY,
         defaultQuery,
@@ -679,7 +679,7 @@ export class ReportingService {
 
   private async readDefaultAggregateStatus(): Promise<ReportingAggregateStatus> {
     const snapshot = await this.repository.readReportingSnapshot();
-    const defaultQuery = buildDefaultMonthlyAggregateQuery(snapshot.declarations);
+    const defaultQuery = buildDefaultMonthlyAggregateQuery(snapshot.declarations, snapshot.adjustments);
     const defaultSnapshot = hasAggregateQuery(defaultQuery)
       ? await this.readStoredMonthlyAggregateSnapshot(
           DEFAULT_MONTHLY_AGGREGATE_KEY,

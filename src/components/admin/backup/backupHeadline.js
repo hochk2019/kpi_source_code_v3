@@ -6,7 +6,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const STALE_MS = 48 * 60 * 60 * 1000;
 
 export function backupTimestampFromId(id) {
-  const match = /^kpi-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-/.exec(String(id || ''));
+  const match = /^kpi-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:\d{3})?-/.exec(String(id || ''));
   if (!match) return null;
   const [, year, month, day, hour, minute, second] = match;
   const date = new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second));

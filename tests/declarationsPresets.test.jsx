@@ -198,4 +198,12 @@ describe("nút Xuất Excel", () => {
     const button = screen.getByRole("button", { name: "Đang xuất 200/450…" });
     expect(button.disabled).toBe(true);
   });
+
+  it("danh sách đang tải hoặc lỗi thì khoá nút Xuất Excel", () => {
+    renderToolbar({ props: { listLoading: true } });
+    expect(screen.getByRole("button", { name: "Xuất Excel" }).disabled).toBe(true);
+    cleanup();
+    renderToolbar({ props: { listError: true } });
+    expect(screen.getByRole("button", { name: "Xuất Excel" }).disabled).toBe(true);
+  });
 });

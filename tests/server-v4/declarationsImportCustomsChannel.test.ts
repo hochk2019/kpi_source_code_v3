@@ -104,7 +104,7 @@ describe('postgresDeclarationsStore: customs_channel roundtrip (lô I9)', () => 
     const store = new PostgresDeclarationsStore(pool as never);
     const row = { ...mapImportedDeclaration({ ...baseRow(), phan_luong: 'Vàng' }) };
     await store.commitImportedDeclarations({
-      entries: [{ key: String(row.key), nextRecord: row, current: undefined }],
+      entries: [{ kind: 'insert', key: String(row.key), nextRecord: row, current: null }],
       actor: { username: 'tester' },
       reason: 'test',
     } as never);

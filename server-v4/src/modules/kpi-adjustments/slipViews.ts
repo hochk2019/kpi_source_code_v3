@@ -226,7 +226,7 @@ export function buildSlipPage(input: {
     };
   });
 
-  return { month, today, items, monthCounts, viewer, autoApprove, people, teams, types };
+  return { month, today, items, monthCounts, viewer, autoApprove, people, teams, types, roster };
 }
 
 export function buildSlipInbox(input: {

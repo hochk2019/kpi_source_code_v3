@@ -41,8 +41,9 @@ describe('C1 — backup id validation (design 8.1)', () => {
     // 2026-12-14 03:04:05 UTC — khong phu thuoc mui gio may chay test,
     // chi kiem tra khung dinh dang va tinh nhat quan voi regex.
     const id = buildBackupId(new Date('2026-12-14T03:04:05Z'), 'manual');
-    expect(id).toMatch(/^kpi-\d{8}-\d{6}-manual\.kpibak$/);
+    expect(id).toMatch(/^kpi-\d{8}-\d{6}\d{3}-manual\.kpibak$/);
     expect(isValidBackupId(id)).toBe(true);
+    expect(isValidBackupId('kpi-20261214-030000-manual.kpibak')).toBe(true);
   });
 });
 

@@ -137,4 +137,5 @@ const bindingBodySchema = z.object({
   agency: agentFieldSchema,
   dai_ly: agentFieldSchema,
   dai_ly_hq: agentFieldSchema,
+  merge: z.boolean().optional(),
 });

@@ -104,7 +104,8 @@ describe('PostgresEcusAutoSyncStore.readKnownNumbers (design 6.4)', () => {
     const { pool } = makeFakePool({
       poolQuery: (text) => {
         if (/declaration_events/iu.test(text)) {
-          return { rows: [{ declaration_id: 'decl-10859201766' }, { declaration_id: 'decl-10859201766_a' }] };
+          return { rows: [{ declaration_id: 'decl-10859201766' }, { declaration_id: 'decl-10859201766_a' },
+            { declaration_id: 'uuid', declaration_no: '10859201767' }] };
         }
         if (/\bdeclarations\b/iu.test(text)) {
           return { rows: [{ declaration_no: '10777888999' }] };
@@ -119,6 +120,7 @@ describe('PostgresEcusAutoSyncStore.readKnownNumbers (design 6.4)', () => {
     expect(known).toBeInstanceOf(Set);
     expect(known.has('10777888999')).toBe(true);
     expect(known.has('10859201766')).toBe(true);
+    expect(known.has('10859201767')).toBe(true);
 
     const declQuery = pool.queries.find((q) => /\bdeclarations\b/iu.test(q.text) && !/declaration_events/iu.test(q.text));
     const eventsQuery = pool.queries.find((q) => /declaration_events/iu.test(q.text));

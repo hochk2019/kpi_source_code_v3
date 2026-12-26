@@ -11,6 +11,7 @@ const {
   updateBackupSettings,
   downloadBackup,
   uploadBackup,
+  importServerBackup,
   previewRestore,
   restoreBackup,
   undoRestore,
@@ -22,6 +23,7 @@ const {
   updateBackupSettings: vi.fn(),
   downloadBackup: vi.fn(),
   uploadBackup: vi.fn(),
+  importServerBackup: vi.fn(),
   previewRestore: vi.fn(),
   restoreBackup: vi.fn(),
   undoRestore: vi.fn(),
@@ -40,6 +42,7 @@ vi.mock('../src/components/admin/adminApi.js', async (importOriginal) => {
       updateBackupSettings,
       downloadBackup,
       uploadBackup,
+      importServerBackup,
       previewRestore,
       restoreBackup,
       undoRestore,
@@ -120,6 +123,7 @@ beforeEach(() => {
   updateBackupSettings.mockReset();
   downloadBackup.mockReset();
   uploadBackup.mockReset();
+  importServerBackup.mockReset();
   previewRestore.mockReset();
   restoreBackup.mockReset();
   undoRestore.mockReset();
@@ -407,5 +411,47 @@ describe('RestoreDialog — preview, xac nhan va mat khau (bang test D5)', () =>
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('File này không phải bản sao lưu của hệ thống hoặc đã hỏng.')).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: 'Khôi phục dữ liệu' })).toBeNull();
+  });
+
+  it('Docker: hop doi thu muc goi y o luu tru da gan, khong goi y duong Windows', async () => {
+    await renderView({
+      payload: backupsPayload({
+        settings: { enabled: true, time: '03:00', keep: 14, directory: null },
+        directoryLocked: true,
+        volumeDirectory: '/app/backups',
+      }),
+    });
+    expect(screen.getByText('Lưu tại Ổ lưu trữ Docker (/app/backups)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi thư mục' }));
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByLabelText('Thư mục trên máy chủ');
+    expect(input.getAttribute('placeholder')).toBe('/app/backups');
+    expect(within(dialog).getByText('Khi chạy Docker chỉ được chọn thư mục trên ổ lưu trữ đã gắn, thường là /app/backups.')).toBeTruthy();
+    expect(within(dialog).queryByPlaceholderText('Ví dụ: D:\\KPI\\saoluu…')).toBeNull();
+  });
+
+  it('V06: công bố giới hạn 64 MiB trước khi chọn tệp', async () => {
+    await renderView();
+    expect(screen.getByText(/Tệp tải lên tối đa 64 MiB/)).toBeTruthy();
+  });
+
+  it('V06: tệp 65 MiB bị chặn trên giao diện, không gọi tải lên', async () => {
+    await renderView({ payload: backupsPayload({ maxUploadBytes: 64 * 1024 * 1024 }) });
+    const input = screen.getByLabelText('Khôi phục từ file');
+    const file = new File(['x'], 'lon.kpibak', { type: 'application/octet-stream' });
+    Object.defineProperty(file, 'size', { value: 65 * 1024 * 1024 });
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(uploadBackup).not.toHaveBeenCalled();
+    expect(toastError).toHaveBeenCalled();
+  });
+
+  it('V06: nhập bản lớn gửi tên tệp trên máy chủ', async () => {
+    const uploaded = backupItem({ id: 'kpi-20261215-080000000-upload.kpibak', kind: 'upload' });
+    importServerBackup.mockResolvedValue({ ok: true, item: uploaded });
+    previewRestore.mockResolvedValue({ ok: true, valid: true, rows: [], otherTablesDiffer: 0 });
+    await renderView();
+    fireEvent.change(screen.getByLabelText('Tên tệp trên máy chủ'), { target: { value: 'ban-lon.kpibak' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập bản lớn' }));
+    await waitFor(() => expect(importServerBackup).toHaveBeenCalledWith('ban-lon.kpibak'));
   });
 });

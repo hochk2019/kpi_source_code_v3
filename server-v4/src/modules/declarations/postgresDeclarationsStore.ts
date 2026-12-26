@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 
 import { normalizeStr, slugify } from '../../legacy/legacy-normalizers.js';
 import { withPgTransaction } from '../../persistence/postgresTransaction.js';
+import { lockImportTargets } from './postgresDeclarationImportTargets.js';
 import { normalizeCoCodeConfig, type CoCodeConfigDocument } from './declarationCoMonitoring.js';
 import {
   normalizeDeclarationAlertConfig,
@@ -257,12 +258,19 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
       }
     };
 
+    const restoreKeys = new Set(input.restoreDeletedKeys ?? []);
     await withPgTransaction(this.pool, async (client) => {
+      const resolveTarget = await lockImportTargets(client, entries, restoreKeys);
       for (const entry of entries) {
-        const row = cloneDeclarationRecord(entry.nextRecord);
-        const declarationId = resolveImportedDeclarationId(entry.key, row, entry.current);
+        const target = resolveTarget(entry);
+        const row = cloneDeclarationRecord(target.record);
+        const declarationId = target.id ?? resolveImportedDeclarationId(entry.key, row, entry.current);
 
-        await client.query(UPSERT_IMPORTED_DECLARATION_SQL, [
+        // Nếu tờ bị xóa sau khi lập kế hoạch, không tự khôi phục hoặc thay giấy phép.
+        const sql = restoreKeys.has(entry.key)
+          ? UPSERT_IMPORTED_DECLARATION_SQL
+          : UPSERT_IMPORTED_DECLARATION_SQL + ' WHERE declarations.deleted_at IS NULL';
+        const writtenRow = await client.query(sql, [
           declarationId,
           normalizeImportedText(row.declaration_no ?? row.so_tk),
           normalizeImportedText(row.declaration_no_raw ?? row.so_tk_full) ||
@@ -283,22 +291,27 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
           normalizeImportedText(row.customs_office_name ?? row.ten_hq),
           normalizeImportedText(row.customs_channel),
         ]);
+        if (writtenRow.rowCount === 0) {
+          throw new Error('Tờ khai vừa bị xóa trong lúc nhập. Hãy kiểm tra lại dữ liệu trước khi nhập lại.');
+        }
 
         const officeCode = normalizeImportedText(row.customs_office_code ?? row.ma_hq);
         if (officeCode) {
           knownOffices.set(officeCode, normalizeImportedText(row.customs_office_name ?? row.ten_hq));
         }
 
-        await client.query(DELETE_DECLARATION_LICENSE_CODES_SQL, [declarationId]);
+        if (!target.keepLicenses) {
+          await client.query(DELETE_DECLARATION_LICENSE_CODES_SQL, [declarationId]);
 
-        const sourceCodes = normalizeStringArray(row.licenseSourceCodes);
-        const excludedCodes = new Set(normalizeStringArray(row.licenseExcludedCodes));
-        for (const code of sourceCodes) {
-          await client.query(INSERT_DECLARATION_LICENSE_CODE_SQL, [
-            declarationId,
-            code,
-            excludedCodes.has(code),
-          ]);
+          const sourceCodes = normalizeStringArray(row.licenseSourceCodes);
+          const excludedCodes = new Set(normalizeStringArray(row.licenseExcludedCodes));
+          for (const code of sourceCodes) {
+            await client.query(INSERT_DECLARATION_LICENSE_CODE_SQL, [
+              declarationId,
+              code,
+              excludedCodes.has(code),
+            ]);
+          }
         }
 
         written += 1;
@@ -741,7 +754,8 @@ function normalizeDeclarationReviewTargets(
     const soTk = normalizeStr(normalized.slice(0, separatorIndex));
     const nhanh = normalizeStr(normalized.slice(separatorIndex + 1));
     const identity = `${soTk}_${nhanh}`;
-    if (!soTk || !nhanh || seen.has(identity)) {
+    // ECUS có thể không có chi nhánh. Khóa "số tờ_" chỉ khớp chi nhánh rỗng.
+    if (!soTk || seen.has(identity)) {
       continue;
     }
 

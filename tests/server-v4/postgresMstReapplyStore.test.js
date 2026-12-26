@@ -56,7 +56,11 @@ function createPool({ periodRows = PERIOD_ROWS, candidateRows = CANDIDATE_ROWS, 
     if (/^SELECT .* FROM mst_assignments ma/.test(sql)) return { rows: periodRows.map((row) => ({ ...row })) };
     if (/^SELECT tm\.id/.test(sql)) return { rows: MEMBER_ROWS.map((row) => ({ ...row })) };
     if (/^SELECT d\.id::text AS id/.test(sql)) return { rows: candidateRows.map((row) => ({ ...row })) };
-    if (/^UPDATE declarations d SET/.test(sql)) return { rows: [], rowCount: updateRowCount ?? (params?.[0]?.length ?? 0) };
+    if (/^UPDATE declarations d SET/.test(sql)) {
+      const ids = Array.isArray(params?.[0]) ? params[0] : [];
+      const kept = updateRowCount === null ? ids : ids.slice(0, updateRowCount);
+      return { rows: kept.map((id) => ({ id })), rowCount: kept.length };
+    }
     return { rows: [], rowCount: 1 };
   };
   return { log, query, connect: async () => ({ query, release() {} }) };
@@ -171,6 +175,50 @@ describe('PostgresMstReapplyStore.applyReapply', () => {
     expect(secondPayload.changes).toEqual([{ field: 'nhan_vien', before: 'Người Khác', after: 'Lê Thị Mai' }]);
 
     expect(result).toEqual({ changed: 2 });
+  });
+
+  it('M05: cùng số tờ nhưng đích đổi thì 409 reapply_stale, không ghi gì', async () => {
+    const preview = await new PostgresMstReapplyStore(createPool()).previewReapply({
+      msts: ['0999000011'],
+      from: null,
+      to: null,
+    });
+    expect(typeof preview.changeFingerprint).toBe('string');
+    expect(preview.changeFingerprint.length).toBeGreaterThan(0);
+    const applyPool = createPool({
+      periodRows: [{ ...PERIOD_ROWS[0], person_import: 'An' }],
+    });
+
+    await expect(
+      new PostgresMstReapplyStore(applyPool).applyReapply({
+        msts: ['0999000011'],
+        from: null,
+        to: null,
+        expectedWillChange: preview.willChange,
+        expectedChangeFingerprint: preview.changeFingerprint,
+        actor: 'admin',
+        now: NOW,
+      }),
+    ).rejects.toMatchObject({ code: 'reapply_stale' });
+    expect(find(applyPool, /^UPDATE declarations/)).toBeUndefined();
+  });
+
+  it('M05: nhật ký chỉ ghi tờ cơ sở dữ liệu xác nhận đã sửa', async () => {
+    const pool = createPool({ updateRowCount: 1 });
+    const preview = await new PostgresMstReapplyStore(createPool()).previewReapply({ msts: ['0999000011'], from: null, to: null });
+    const result = await new PostgresMstReapplyStore(pool).applyReapply({
+      msts: ['0999000011'],
+      from: null,
+      to: null,
+      expectedWillChange: 2,
+      expectedChangeFingerprint: preview.changeFingerprint,
+      actor: 'admin',
+      now: NOW,
+    });
+
+    const events = find(pool, /^INSERT INTO declaration_events/);
+    expect(events.params[0]).toEqual(['d-1']);
+    expect(result).toEqual({ changed: 1 });
   });
 
   it('không có gì để đổi (willChange = 0 và expectedWillChange = 0): không UPDATE, không event, changed = 0', async () => {

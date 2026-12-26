@@ -132,6 +132,18 @@ describe('AiService.chat — hỏi số liệu qua công cụ', () => {
     expect(error.message).toContain('Chính: bên cung cấp đang lỗi (mã 500)');
   });
 
+  it('A05: hỏi theo kỳ màn hình tháng 01 thì công cụ đọc đúng tháng đó; tất cả kỳ thì yêu cầu chọn kỳ', async () => {
+    const t = setup([call('diem_cong_tru', {}), say('Tháng 01 có 1 phiếu.')]);
+    await connect(t.service);
+    const out = await t.service.chat(LEAD, { message: 'Kỳ này có bao nhiêu phiếu?', context: { page: 'Điểm cộng trừ', from: '2026-01-01', to: '2026-01-31' } });
+    expect(t.requests[0].body.messages[0].content).toContain('Kỳ mặc định khi không nêu ngày: 2026-01-01 đến 2026-01-31.');
+    const data = JSON.parse(t.requests[1].body.messages.at(-1)!.content);
+    expect(data.ky).toEqual({ from: '2026-01-01', to: '2026-01-31' });
+    expect(out.period).toEqual({ from: '2026-01-01', to: '2026-01-31' });
+    expect(await t.service.chat(LEAD, { message: 'Kỳ này có bao nhiêu phiếu?', context: { page: 'Tờ khai', periodScope: 'all' } }).catch(code)).toBe('400:need_period');
+    expect(t.fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it('giới hạn: số câu hỏi mỗi ngày và ngân sách tháng', async () => {
     const t = setup([say('1'), say('2')]);
     await connect(t.service);
@@ -175,6 +187,12 @@ describe('AiService — tự học (L4: chờ quản trị viên duyệt, có ch
     expect(used.message.steps).toEqual([{ label: 'Dùng cách làm đã học: Khách giảm theo tuần' }]);
     await t.service.feedback(ADMIN, used.message.id, true);
     expect((await t.service.adminOverview(ADMIN)).learnings[0]).toMatchObject({ uses: 1, helpful: 1, reviewedBy: 'tự động' });
+    await t.service.feedback(ADMIN, used.message.id, true);
+    expect((await t.service.adminOverview(ADMIN)).learnings[0]).toMatchObject({ helpful: 1 });
+    await t.service.feedback(ADMIN, used.message.id, false);
+    expect((await t.service.adminOverview(ADMIN)).learnings[0]).toMatchObject({ helpful: 0 });
+    await t.service.feedback(ADMIN, used.message.id, true);
+    expect((await t.service.adminOverview(ADMIN)).learnings[0]).toMatchObject({ helpful: 1 });
     expect(await t.service.feedback(LEAD, used.message.id, true).catch(code)).toBe('404:message_not_found');
   });
 });
@@ -196,7 +214,8 @@ describe('AiService — làm hộ việc có xác nhận', () => {
       changes: [{ op: 'create', row: { mst: '0200000002', company: 'CÔNG TY B', person_import: 'Nguyễn Thị Hằng', person_export: 'Nguyễn Thị Hằng', team: 'Tổ 2', effective_from: '2026-12-01', effective_to: '', status: '' } }],
     });
     expect(t.events.record).toHaveBeenCalledWith(expect.objectContaining({ area: 'ai', action: 'assign_mst', actor: 'lead' }));
-    expect(await t.service.decideAction(LEAD, card.id, true).catch(code)).toBe('409:action_decided');
+    expect(await t.service.decideAction(LEAD, card.id, true)).toEqual({ status: 'done', created: 1 });
+    expect(t.assignMst).toHaveBeenCalledTimes(1);
   });
 
   it('người không có quyền gán MST thì trợ lý không có công cụ đó; dịch vụ gốc từ chối thì báo lỗi và không coi là xong; bỏ qua thì không ghi', async () => {
@@ -213,6 +232,74 @@ describe('AiService — làm hộ việc có xác nhận', () => {
     const second = await t.service.chat(LEAD, { message: 'gán giúp lần nữa' });
     expect(await t.service.decideAction(LEAD, (second.message.cards[0] as { id: string }).id, false)).toEqual({ status: 'cancelled' });
     expect(t.assignMst).toHaveBeenCalledTimes(1);
+  });
+
+  it('A01: hai xác nhận song song chỉ gọi cổng gán một lần; gửi lại trả kết quả đã có', async () => {
+    const t = setup([call('de_nghi_gan_mst', { danh_sach: [{ mst: '0200000002', nhan_vien: 'Hằng' }] }), say('x')]);
+    await connect(t.service);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    t.assignMst.mockImplementation(async () => {
+      await gate;
+      return { saved: true };
+    });
+    const out = await t.service.chat(LEAD, { message: 'gán giúp', context: { from: '2026-12-01', to: '2026-12-31' } });
+    const id = (out.message.cards[0] as { id: string }).id;
+    const first = t.service.decideAction(LEAD, id, true);
+    const second = t.service.decideAction(LEAD, id, true);
+    await vi.waitFor(() => expect(t.assignMst).toHaveBeenCalledTimes(1));
+    release();
+    const results = await Promise.all([first, second]);
+    expect(t.assignMst).toHaveBeenCalledTimes(1);
+    expect(t.events.record.mock.calls.filter((call) => call[0]?.action === 'assign_mst')).toHaveLength(1);
+    expect(results).toEqual(expect.arrayContaining([{ status: 'done', created: 1 }, { status: 'done', created: 1 }]));
+    expect(await t.store.readAction(id)).toMatchObject({ status: 'done', result: { created: 1 } });
+    expect(await t.service.decideAction(LEAD, id, true)).toEqual({ status: 'done', created: 1 });
+    expect(t.assignMst).toHaveBeenCalledTimes(1);
+  });
+
+  it('A01: xác nhận và hủy song song chỉ một bên thắng; hủy thắng thì không ghi MST', async () => {
+    const t = setup([call('de_nghi_gan_mst', { danh_sach: [{ mst: '0200000002', nhan_vien: 'Hằng' }] }), say('x')]);
+    await connect(t.service);
+    t.assignMst.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      return { saved: true };
+    });
+    const out = await t.service.chat(LEAD, { message: 'gán giúp', context: { from: '2026-12-01', to: '2026-12-31' } });
+    const id = (out.message.cards[0] as { id: string }).id;
+    const [confirmResult, cancelResult] = await Promise.allSettled([
+      t.service.decideAction(LEAD, id, true),
+      t.service.decideAction(LEAD, id, false),
+    ]);
+    const action = await t.store.readAction(id);
+    expect(['done', 'cancelled']).toContain(action?.status);
+    if (action?.status === 'cancelled') {
+      expect(t.assignMst).not.toHaveBeenCalled();
+      expect(t.events.record.mock.calls.filter((call) => call[0]?.action === 'assign_mst')).toHaveLength(0);
+      expect(cancelResult).toMatchObject({ status: 'fulfilled', value: { status: 'cancelled' } });
+    } else {
+      expect(t.assignMst).toHaveBeenCalledTimes(1);
+      expect(t.events.record.mock.calls.filter((call) => call[0]?.action === 'assign_mst')).toHaveLength(1);
+      expect(confirmResult).toMatchObject({ status: 'fulfilled', value: { status: 'done', created: 1 } });
+    }
+    expect(await t.service.decideAction(LEAD, id, true)).toMatchObject({ status: action?.status });
+    expect(await t.service.decideAction(LEAD, id, false)).toMatchObject({ status: action?.status });
+    expect(t.assignMst.mock.calls.length).toBe(action?.status === 'done' ? 1 : 0);
+  });
+
+  it('A01: lỗi không rõ sau khi đã nhận việc thì gửi lại không gọi cổng gán lần nữa', async () => {
+    const t = setup([call('de_nghi_gan_mst', { danh_sach: [{ mst: '0200000002', nhan_vien: 'Hằng' }] }), say('x')]);
+    await connect(t.service);
+    const out = await t.service.chat(LEAD, { message: 'gán giúp', context: { from: '2026-12-01', to: '2026-12-31' } });
+    const id = (out.message.cards[0] as { id: string }).id;
+    t.assignMst.mockImplementationOnce(async () => {
+      throw new Error('mất kết nối giữa chừng');
+    });
+    expect(await t.service.decideAction(LEAD, id, true).catch(code)).toBe('409:action_failed');
+    expect(t.assignMst).toHaveBeenCalledTimes(1);
+    expect(await t.service.decideAction(LEAD, id, true).catch(code)).toBe('409:action_failed');
+    expect(t.assignMst).toHaveBeenCalledTimes(1);
+    expect((await t.store.readAction(id))?.status).toBe('failed');
   });
 });
 
@@ -249,6 +336,39 @@ describe('AiService — bản tin sáng', () => {
     const fallback = await t.service.briefing(ADMIN, { refresh: true });
     expect(fallback.briefing!.content).toContain('Tháng này đến nay: 10 tờ khai, 21,5 điểm KPI.');
     expect(fallback.briefing!.content).toContain('- 2 tờ khai chưa gán nhân viên.');
+  });
+
+  it('A04: hết ngân sách thì tạo lại và lịch bản tin không gọi cổng AI, chỉ dùng tóm tắt nội bộ', async () => {
+    const t = setup([say('không được gọi'), say('không được gọi')]);
+    await connect(t.service);
+    await t.service.saveSettings(ADMIN, { monthlyTokenBudget: 100, briefingHour: 0 });
+    let budgetReads = 0;
+    const original = t.store.tokensSince.bind(t.store);
+    t.store.tokensSince = async (since) => {
+      budgetReads += 1;
+      return original(since);
+    };
+    await t.store.addUsage({ username: 'admin', connectionName: 'Chính', kind: 'chat', promptTokens: 80, completionTokens: 20 });
+    const refreshed = await t.service.briefing(LEAD, { refresh: true });
+    expect(t.fetchImpl).not.toHaveBeenCalled();
+    expect(refreshed.briefing!.content).toContain('Tháng này đến nay: 10 tờ khai');
+    t.setNow(new Date('2026-12-21T07:05:00+07:00'));
+    expect(await t.service.runBriefings()).toBe(1);
+    expect(t.fetchImpl).not.toHaveBeenCalled();
+    expect(budgetReads).toBeGreaterThan(0);
+    expect((await t.store.readBriefing('admin', '2026-12-21'))!.content).toContain('điểm KPI');
+    expect((await t.store.readBriefing('lead', '2026-12-21'))!.content).toContain('Tháng này đến nay: 10 tờ khai');
+  });
+
+  it('A04: chạm ngân sách giữa lúc chạy nhiều tài khoản thì tài khoản sau không gọi cổng AI', async () => {
+    const t = setup([say('bản tin admin')]);
+    await connect(t.service);
+    await t.service.saveSettings(ADMIN, { monthlyTokenBudget: 100, briefingHour: 0 });
+    t.setNow(new Date('2026-12-21T07:05:00+07:00'));
+    expect(await t.service.runBriefings()).toBe(2);
+    expect(t.fetchImpl).toHaveBeenCalledTimes(1);
+    expect((await t.store.readBriefing('admin', '2026-12-21'))!.content).toBe('bản tin admin');
+    expect((await t.store.readBriefing('lead', '2026-12-21'))!.content).toContain('Tháng này đến nay: 10 tờ khai');
   });
 
   it('bộ hẹn giờ: chỉ tạo sau giờ đã đặt, cho tài khoản có quyền dùng, mỗi ngày một bản', async () => {

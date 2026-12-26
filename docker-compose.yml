@@ -71,6 +71,24 @@ services:
       kpi_prod_net:
         ipv4_address: 172.30.70.20
 
+  # Cầu nối AI: biến tài khoản Devin thành API kiểu OpenAI cho trợ lý (model SWE-2).
+  # Không khai báo ports: chỉ kpi-api trong cùng mạng gọi được, không lộ ra ngoài.
+  devin-proxy:
+    build:
+      context: ./deploy/devin-proxy
+    image: kpi-devin-proxy:latest
+    container_name: kpi-devin-proxy
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      DEVIN_PROXY_CRED: /run/kpi-secrets/devin-credentials.toml
+    volumes:
+      - ./.prod/secrets:/run/kpi-secrets:ro
+      - devin_proxy_state:/root/.devin-proxy
+    networks:
+      kpi_prod_net:
+        ipv4_address: 172.30.70.40
+
   kpi-app:
     build:
       context: .
@@ -90,6 +108,8 @@ services:
 volumes:
   kpi_prod_pg_data:
     name: kpi_prod_pg_data
+  devin_proxy_state:
+    name: kpi_devin_proxy_state
 
 networks:
   kpi_prod_net:

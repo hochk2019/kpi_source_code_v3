@@ -37,6 +37,7 @@ describe('createInitialWizardState', () => {
   it('chỉ ECUS → nguồn ecus, khoảng ngày mặc định hợp lệ → sourceReady', () => {
     const s = createInitialWizardState({ canUploadFile: false, canSyncEcus: true }, NOW);
     expect(s.source).toBe('ecus');
+    expect(s.options.restoreDeleted).toBe(false);
     expect(s.status).toBe('sourceReady');
   });
 
@@ -179,6 +180,15 @@ describe('importWizardReducer', () => {
     ...over,
   });
   const fileReady = (): ImportWizardState => ({ ...init(), file: { ...workbook, rows }, status: 'sourceReady' });
+
+  it('đổi nguồn hoặc kiểm tra lô ECUS mới không dùng lại lựa chọn khôi phục cũ', () => {
+    const ecus = reduce(fileReady(), { type: 'SELECT_SOURCE', source: 'ecus', today: TODAY });
+    expect(ecus.options.restoreDeleted).toBe(false);
+    expect(reduce(ecus, { type: 'SELECT_SOURCE', source: 'file' }).options.restoreDeleted).toBe(true);
+    const validating = { ...ecus, status: 'validating' as const, options: { ...ecus.options, restoreDeleted: true } };
+    const next = reduce(validating, { type: 'PREVIEW_SUCCEEDED', requestId: ecus.requestId, preview: previewWith(2, 0) });
+    expect(next.options.restoreDeleted).toBe(false);
+  });
   const committing = (over: Partial<ImportWizardState> = {}): ImportWizardState =>
     withPreview({ status: 'committing', requestId: 5, startedAt: 100, ...over });
   const job = { id: 'j1', status: 'running' as const };

@@ -2,6 +2,12 @@ const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DMY_SEP_RE = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/;
 const DMY_COMPACT_RE = /^(\d{2})(\d{2})(\d{4})$/;
 
+export const DATE_INPUT_MESSAGES = {
+  invalidFormat: "Ngày không đúng định dạng. Dùng dd/mm/yyyy.",
+  beforeMin: (displayMin: string) => `Ngày phải từ ${displayMin} trở đi.`,
+  afterMax: (displayMax: string) => `Ngày phải đến ${displayMax}.`,
+} as const;
+
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 
 export function toIsoDate(year: number, month: number, day: number): string | null {
@@ -63,6 +69,43 @@ export function isIsoOutOfRange(iso: string, min?: string, max?: string): boolea
   if (min && isValidIsoDate(min) && iso < min) return true;
   if (max && isValidIsoDate(max) && iso > max) return true;
   return false;
+}
+
+export function isCompleteDateText(raw: string | null | undefined): boolean {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return false;
+  return ISO_RE.test(trimmed) || DMY_SEP_RE.test(trimmed) || DMY_COMPACT_RE.test(trimmed);
+}
+
+export function describeIsoRangeViolation(iso: string, min?: string, max?: string): string | null {
+  if (!isValidIsoDate(iso)) return null;
+  if (min && isValidIsoDate(min) && iso < min) {
+    return DATE_INPUT_MESSAGES.beforeMin(isoToDisplayDate(min));
+  }
+  if (max && isValidIsoDate(max) && iso > max) {
+    return DATE_INPUT_MESSAGES.afterMax(isoToDisplayDate(max));
+  }
+  return null;
+}
+
+export function evaluateDateInputText(
+  raw: string,
+  min?: string,
+  max?: string,
+): { valid: boolean; iso: string; message: string } {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) {
+    return { valid: true, iso: "", message: "" };
+  }
+  const parsed = parseDateTextToIso(raw);
+  if (parsed === null) {
+    return { valid: false, iso: "", message: DATE_INPUT_MESSAGES.invalidFormat };
+  }
+  const rangeMessage = describeIsoRangeViolation(parsed, min, max);
+  if (rangeMessage) {
+    return { valid: false, iso: "", message: rangeMessage };
+  }
+  return { valid: true, iso: parsed, message: "" };
 }
 
 export interface CalendarCell {

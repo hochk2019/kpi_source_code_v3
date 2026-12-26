@@ -4,6 +4,17 @@ import { PostgresDeclarationAsyncReader } from "../../server-v4/src/modules/decl
 import { LEGACY_BUSINESS_HOT_PATH_KEYS } from "../../server-v4/src/persistence/businessSnapshotReader.ts";
 
 describe("server-v4 postgres declaration async reader", () => {
+  it("ECUS tra cả nhật ký xóa vĩnh viễn theo số tờ khai, dừng nếu không đọc được", async () => {
+    const pool = { query: vi.fn().mockResolvedValueOnce({ rows: [{ key: "10512345678_1" }] }).mockRejectedValueOnce(new Error("db down")) };
+    const reader = new PostgresDeclarationAsyncReader({}, pool);
+    expect(await reader.readDeletedDeclarationKeys(["10512345678_"], true)).toEqual(["10512345678_1"]);
+    const [sql, params] = pool.query.mock.calls[0];
+    expect(sql).toContain("delete.hard");
+    expect(sql).toContain("deleted_at IS NOT NULL");
+    expect(params).toEqual([["10512345678"]]);
+    await expect(reader.readDeletedDeclarationKeys(["10512345678_"], true)).rejects.toThrow("db down");
+  });
+
   it("reads soft-deleted keys among the wanted keys, and returns [] when the query fails (QĐ-03)", async () => {
     const pool = { query: vi.fn(async () => ({ rows: [{ key: "10512345678_1" }] })) };
     const reader = new PostgresDeclarationAsyncReader({ readDeclarationRows: async () => [] }, pool);
@@ -209,6 +220,123 @@ describe("server-v4 postgres declaration async reader", () => {
 
     await expect(reader.readDeclarationRowsBySoTk(["10512345678"])).resolves.toEqual(fallbackRows);
     expect(fallbackReader.readDeclarationRows).toHaveBeenCalledTimes(1);
+  });
+
+  it("relational-store: khoảng ngày trả 0 dòng Postgres thì trả [] và không đọc fallback", async () => {
+    const fallbackRows = [{ so_tk: "LEGACY-ONLY", date: "2026-03-01" }];
+    const fallbackReader = createFallbackReader(fallbackRows);
+    const pool = {
+      query: vi.fn(async (sql) => {
+        expect(sql).toContain("declared_at >= $1::date AND d.declared_at <= $2::date");
+        return { rows: [] };
+      }),
+    };
+    const reader = new PostgresDeclarationAsyncReader(fallbackReader, pool, {
+      sourceKind: "relational-store",
+    });
+
+    await expect(reader.readDeclarationRowsInRange("2026-01-01", "2026-01-31")).resolves.toEqual([]);
+    expect(pool.query).toHaveBeenCalledTimes(1);
+    expect(pool.query.mock.calls[0][1]).toEqual(["2026-01-01", "2026-01-31"]);
+    expect(fallbackReader.readDeclarationRows).not.toHaveBeenCalled();
+  });
+
+  it("relational-store: khoảng ngày có dữ liệu Postgres thì chỉ một truy vấn phạm vi", async () => {
+    const fallbackReader = createFallbackReader([{ so_tk: "SHOULD-NOT-READ" }]);
+    const pool = {
+      query: vi.fn(async () => ({
+        rows: [{ declaration_no: "00000099999", branch_code: "1", declared_at: "2026-01-15" }],
+      })),
+    };
+    const reader = new PostgresDeclarationAsyncReader(fallbackReader, pool, {
+      sourceKind: "relational-store",
+    });
+
+    const rows = await reader.readDeclarationRowsInRange("2026-01-01", "2026-01-31");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].so_tk).toBe("00000099999");
+    expect(rows[0].date).toBe("2026-01-15");
+    expect(pool.query).toHaveBeenCalledTimes(1);
+    expect(fallbackReader.readDeclarationRows).not.toHaveBeenCalled();
+  });
+
+  it("dual-write: khoảng ngày Postgres rỗng vẫn đọc fallback và lọc theo ngày", async () => {
+    const fallbackRows = [
+      { so_tk: "IN-RANGE", date: "2026-02-10" },
+      { so_tk: "OUT-RANGE", date: "2025-12-01" },
+    ];
+    const fallbackReader = createFallbackReader(fallbackRows);
+    const pool = {
+      query: vi
+        .fn()
+        .mockImplementationOnce(async (sql) => {
+          expect(sql).toContain("declared_at >= $1::date");
+          return { rows: [] };
+        })
+        .mockResolvedValueOnce({ rows: [] }),
+    };
+    const reader = new PostgresDeclarationAsyncReader(fallbackReader, pool, {
+      sourceKind: "dual-write",
+    });
+
+    await expect(reader.readDeclarationRowsInRange("2026-02-01", "2026-02-28")).resolves.toEqual([
+      { so_tk: "IN-RANGE", date: "2026-02-10" },
+    ]);
+    expect(pool.query).toHaveBeenCalledTimes(2);
+    expect(fallbackReader.readDeclarationRows).toHaveBeenCalledTimes(1);
+  });
+
+  it("lỗi truy vấn khoảng ngày vẫn fallback đọc đầy đủ rồi lọc (dual-write mặc định)", async () => {
+    const fallbackRows = [
+      { so_tk: "KEEP", date: "2026-04-05" },
+      { so_tk: "DROP", date: "2026-01-01" },
+    ];
+    const fallbackReader = createFallbackReader(fallbackRows);
+    const pool = {
+      query: vi.fn(async () => {
+        throw new Error("range query failed");
+      }),
+    };
+    const reader = new PostgresDeclarationAsyncReader(fallbackReader, pool);
+
+    await expect(reader.readDeclarationRowsInRange("2026-04-01", "2026-04-30")).resolves.toEqual([
+      { so_tk: "KEEP", date: "2026-04-05" },
+    ]);
+    expect(fallbackReader.readDeclarationRows).toHaveBeenCalledTimes(1);
+  });
+
+  it("relational-store: lỗi truy vấn khoảng ngày vẫn fallback (tương thích)", async () => {
+    const fallbackRows = [{ so_tk: "AFTER-ERROR", date: "2026-05-20" }];
+    const fallbackReader = createFallbackReader(fallbackRows);
+    const pool = {
+      query: vi.fn(async () => {
+        throw new Error("postgres down");
+      }),
+    };
+    const reader = new PostgresDeclarationAsyncReader(fallbackReader, pool, {
+      sourceKind: "relational-store",
+    });
+
+    await expect(reader.readDeclarationRowsInRange("2026-05-01", "2026-05-31")).resolves.toEqual(fallbackRows);
+    expect(fallbackReader.readDeclarationRows).toHaveBeenCalledTimes(1);
+  });
+
+  it("biên khoảng ngày: chỉ giữ dòng có date nằm trong [from, to] khi fallback", async () => {
+    const fallbackRows = [
+      { so_tk: "EDGE-LOW", date: "2026-06-01" },
+      { so_tk: "EDGE-HIGH", date: "2026-06-30" },
+      { so_tk: "BEFORE", date: "2026-05-31" },
+    ];
+    const fallbackReader = createFallbackReader(fallbackRows);
+    const pool = {
+      query: vi.fn().mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] }),
+    };
+    const reader = new PostgresDeclarationAsyncReader(fallbackReader, pool, { sourceKind: "dual-write" });
+
+    await expect(reader.readDeclarationRowsInRange("2026-06-01", "2026-06-30")).resolves.toEqual([
+      { so_tk: "EDGE-LOW", date: "2026-06-01" },
+      { so_tk: "EDGE-HIGH", date: "2026-06-30" },
+    ]);
   });
 });
 

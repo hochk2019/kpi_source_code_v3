@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useAppDialog } from "@/hooks/useAppDialog";
 import { toast } from "@/shared/toast";
 import { findSlipOption, resolveSlipUnits, roundSlipPoint } from "../../../packages/domain/src/slipPoints.js";
+import { buildTeamTimeline, lastDayOfMonth, resolveTeamMember } from "../../../packages/domain/src/teamTimeline.js";
 import SlipDeclarationPicker from "./SlipDeclarationPicker.jsx";
 import { groupsFromPageTypes } from "./model/slipCatalogModel.js";
 import {
@@ -142,6 +143,7 @@ export default function SlipFormPanel({
   today = "",
   items = [],
   people = [],
+  roster = null,
   types = [],
   viewer = {},
   autoApprove = { enabled: false },
@@ -308,7 +310,13 @@ export default function SlipFormPanel({
   };
 
   const person = people.find((entry) => entry.name === staffName);
-  const teamName = person?.team ?? (slip?.staffName === staffName ? slip.teamName : "") ?? "";
+  const timeline = useMemo(() => (roster ? buildTeamTimeline(roster) : null), [roster]);
+  const resolvedTeam = staffName && month && timeline
+    ? resolveTeamMember(timeline, staffName, lastDayOfMonth(month))
+    : null;
+  const teamName = resolvedTeam?.known
+    ? resolvedTeam.team
+    : (person?.team ?? (slip?.staffName === staffName ? slip.teamName : "") ?? "");
   const peopleOptions = [...people];
   if (staffName && !peopleOptions.some((entry) => entry.name === staffName)) {
     peopleOptions.unshift({ name: staffName, team: teamName, active: true });

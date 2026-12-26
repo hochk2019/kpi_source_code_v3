@@ -166,6 +166,15 @@ describe("Popover Tùy chọn gộp 3 nút (cng-y4hj)", () => {
     scoringExplanation: "Điểm KPI bằng tổng tờ khai chia theo hệ số.",
   };
 
+  it("nhãn Từ và Đến trỏ đúng từng ô nhập ngày, tách khỏi nút lịch", () => {
+    render(<ReportingControlsPanel {...basePanelProps} />);
+    for (const label of ["Từ", "Đến"]) {
+      const field = screen.getByLabelText(label);
+      expect(field.tagName).toBe("INPUT");
+      expect(field.labels[0].querySelector("button")).toBeNull();
+    }
+  });
+
   it("mở popover Tùy chọn thấy đủ hành động sao chép, cách tính điểm và cấu hình", () => {
     render(<ReportingControlsPanel {...basePanelProps} />);
     fireEvent.click(screen.getByRole("button", { name: /tùy chọn/i }));

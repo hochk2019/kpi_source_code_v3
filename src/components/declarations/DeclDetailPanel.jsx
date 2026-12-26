@@ -27,7 +27,9 @@ import {
   RECONCILE,
   RESULT,
   SAVE,
+  deleteResultMessage,
   fillCopy,
+  normalizeDeleteResult,
 } from "./declarationsCopy.js";
 
 // Panel chi tiết tờ khai (design 7.4): drawer phải 480px theo mẫu SlipDetailPanel — Radix
@@ -100,6 +102,7 @@ export default function DeclDetailPanel({
   const [detail, setDetail] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [reviewNotice, setReviewNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [refs, setRefs] = useState(null);
@@ -122,6 +125,7 @@ export default function DeclDetailPanel({
   useEffect(() => {
     setDetail(null);
     setSaveError("");
+    setReviewNotice("");
     setRefs(null);
     loadDetail();
   }, [loadDetail]);
@@ -144,6 +148,7 @@ export default function DeclDetailPanel({
   );
   const deleted = Boolean(row?.deleted_at);
   const showForm = canEdit && !deleted;
+  const canReview = access?.canReviewRows === true && !deleted;
 
   // Danh mục cho các ô chọn: nạp một lần khi form hiện lần đầu (design 7.4).
   useEffect(() => {
@@ -212,23 +217,52 @@ export default function DeclDetailPanel({
     }
   };
 
-  const onReview = () =>
-    act(
-      () => apiRef.current.review([declKey]),
-      fillCopy(RESULT.reviewed, { n: 1 }),
-    ).catch(() => {});
+  const changeReview = async (undo) => {
+    setBusy(true);
+    setSaveError("");
+    setReviewNotice("");
+    try {
+      const result = undo ? await apiRef.current.unreview([declKey]) : await apiRef.current.review([declKey]);
+      const n = Number(result?.updated) || 0;
+      if (n === 1) toast.success(fillCopy(undo ? RESULT.unreviewed : RESULT.reviewed, { n }), { prefix: false });
+      else if (n > 1) setReviewNotice(`Đã cập nhật ${n} bản ghi trùng số và nhánh. Vui lòng kiểm tra lại danh sách.`);
+      else setReviewNotice("Trạng thái rà soát không thay đổi. Vui lòng kiểm tra lại tờ khai.");
+      await loadDetail();
+      await onChanged();
+    } catch (err) {
+      setSaveError(err?.message ?? String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  const onUnreview = () =>
-    act(
-      () => apiRef.current.unreview([declKey]),
-      fillCopy(RESULT.unreviewed, { n: 1 }),
-    ).catch(() => {});
+  const onReview = () => changeReview(false);
+  const onUnreview = () => changeReview(true);
 
-  const onDelete = (reason) =>
-    act(
-      () => apiRef.current.deleteRows([declKey], reason || undefined),
-      fillCopy(RESULT.deleted, { n: 1 }),
-    );
+  const onDelete = async (reason) => {
+    setBusy(true);
+    setSaveError("");
+    setReviewNotice("");
+    try {
+      const response = await apiRef.current.deleteRows([declKey], reason || undefined);
+      const result = normalizeDeleteResult(response);
+      const done = Number(result.done) || 0;
+      const locked = Number(result.reviewLocked) || 0;
+      if (done > 0) {
+        toast.success(deleteResultMessage(response), { prefix: false });
+        await loadDetail();
+        await onChanged();
+      } else if (locked > 0) {
+        setReviewNotice(RESULT.deleteBlockedReviewed);
+      } else {
+        setReviewNotice("Không xoá được tờ khai. Vui lòng kiểm tra lại danh sách.");
+      }
+    } catch (err) {
+      setSaveError(err?.message ?? String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const onRestore = () =>
     act(() => apiRef.current.restoreRows([declKey]), RESULT.restored).catch(() => {});
@@ -354,29 +388,36 @@ export default function DeclDetailPanel({
                 </p>
               ) : null}
 
+              {reviewNotice ? <p role="alert" className="mt-2 text-sm text-ds-warning-text">{reviewNotice}</p> : null}
               {saveError ? (
                 <p role="alert" className="mt-2 text-sm text-ds-destructive-text">
                   {fillCopy(SAVE.error, { reason: saveError })}
                 </p>
               ) : null}
 
-              {showForm ? (
+              {showForm || canReview ? (
                 <>
-                  <DeclEditForm
-                    row={row}
-                    staffNames={refs?.staffNames ?? []}
-                    teams={refs?.teams ?? []}
-                    agencies={refs?.agencies ?? []}
-                    busy={busy}
-                    onSubmit={onSubmitForm}
-                  />
+                  {showForm ? (
+                    <DeclEditForm
+                      row={row}
+                      staffNames={refs?.staffNames ?? []}
+                      teams={refs?.teams ?? []}
+                      agencies={refs?.agencies ?? []}
+                      busy={busy}
+                      onSubmit={onSubmitForm}
+                    />
+                  ) : null}
                   <div className="mt-3 flex gap-2">
-                    <Button type="button" variant="outline" disabled={busy} onClick={row.reviewed ? onUnreview : onReview}>
-                      {row.reviewed ? BULK.unreview : BULK.review}
-                    </Button>
-                    <Button type="button" variant="destructive" disabled={busy} onClick={() => setDeleteOpen(true)}>
-                      {PANEL.deleteOne}
-                    </Button>
+                    {canReview ? (
+                      <Button type="button" variant="outline" disabled={busy} onClick={row.reviewed ? onUnreview : onReview}>
+                        {row.reviewed ? BULK.unreview : BULK.review}
+                      </Button>
+                    ) : null}
+                    {showForm ? (
+                      <Button type="button" variant="destructive" disabled={busy} onClick={() => setDeleteOpen(true)}>
+                        {PANEL.deleteOne}
+                      </Button>
+                    ) : null}
                   </div>
                 </>
               ) : null}

@@ -285,6 +285,10 @@ export const GRADE = {
   noChanges: "Chưa có thay đổi",
   cancel: "Huỷ",
   toastSaved: "Đã lưu <n> thay đổi cho <team>.",
+  conflict: "Một số ô đã được người khác sửa. Đối chiếu hai bản rồi lưu lại.",
+  conflictYours: "Bạn đang lưu: <grade>",
+  conflictTheirs: "Máy chủ đang lưu: <grade>",
+  conflictCell: "<criterion> của <name>",
 };
 
 export const BELL = {

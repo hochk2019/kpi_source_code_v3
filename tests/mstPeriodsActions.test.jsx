@@ -890,7 +890,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Chuyển giao" }));
 
     expect(await within(dialog).findByText("Giai đoạn mới chồng với giai đoạn hiện có")).toBeTruthy();
-    expect(within(dialog).getByLabelText("Ngày áp dụng")).toHaveValue("2026-07-01");
+    expect(within(dialog).getByLabelText("Ngày áp dụng")).toHaveValue("01/07/2026");
     await waitFor(() => expect(mocks.getOverview).toHaveBeenCalledTimes(2));
     expect(mocks.toast.success).not.toHaveBeenCalled();
     expect(mocks.toast.error).not.toHaveBeenCalled();
@@ -914,7 +914,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Chuyển giao" }));
 
     expect(await within(dialog).findByText("Dòng đã bị người khác sửa")).toBeTruthy();
-    expect(within(dialog).getByLabelText("Ngày áp dụng")).toHaveValue("2026-07-01");
+    expect(within(dialog).getByLabelText("Ngày áp dụng")).toHaveValue("01/07/2026");
     await waitFor(() => expect(mocks.getOverview).toHaveBeenCalledTimes(2));
     expect(mocks.toast.success).not.toHaveBeenCalled();
     expect(mocks.toast.error).not.toHaveBeenCalled();

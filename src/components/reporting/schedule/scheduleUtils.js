@@ -154,9 +154,25 @@ export function scheduleUsesEmailChannel(scheduleLike) {
     : true;
 }
 
-export function resolveScheduleDeliveryState(schedule, scheduleAggregateStatus) {
+export function resolveScheduleDeliveryState(schedule, scheduleAggregateStatus, deliveryRuntime) {
   const deliveryStatus = String(schedule?.deliveryStatus || "").trim().toLowerCase();
   const lastDeliveryError = String(schedule?.lastDeliveryError || "").trim();
+
+  if (deliveryRuntime && deliveryRuntime.enabled !== true) {
+    return {
+      toneClassName: "bg-[color:var(--ds-warning-soft)] text-[color:var(--ds-warning-text)]",
+      label: "Mới lưu lịch, chưa tự gửi",
+      detail: "Hệ thống chưa bật gửi tự động. Lịch đã lưu nhưng chưa gửi thư.",
+    };
+  }
+
+  if (deliveryRuntime && deliveryRuntime.smtpConfigured !== true) {
+    return {
+      toneClassName: "bg-[color:var(--ds-warning-soft)] text-[color:var(--ds-warning-text)]",
+      label: "Mới lưu lịch, chưa tự gửi",
+      detail: "Thiếu cấu hình email nội bộ nên lịch chưa gửi được.",
+    };
+  }
 
   if (deliveryStatus === "success") {
     return {

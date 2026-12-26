@@ -87,20 +87,20 @@ describe('ImportConfirmStep', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Bắt đầu nhập' })));
   });
 
-  it('H4: summary.restored = 1 hiện checkbox khôi phục mặc định bật và chữ nhỏ ở cả file và ECUS; 0 thì ẩn', () => {
+  it('H4: ECUS mặc định bỏ qua tờ đã xóa, file giữ lựa chọn hiện hành, 0 thì ẩn', () => {
     const restoredSummary = { ...summary, toInsert: 123, restored: 1 };
     const { dispatch, rerender } = setup(
-      makeState({ source: 'ecus', file: null, preview: { source: 'ecus', summary: restoredSummary } as unknown as ImportPreview }),
+      makeState({ source: 'ecus', file: null, options: { autoAssignStaff: true, restoreDeleted: false, reason: '' }, preview: { source: 'ecus', summary: restoredSummary } as unknown as ImportPreview }),
     );
     const box = screen.getByRole('checkbox', {
       name: 'Khôi phục 1 tờ khai đã xóa (vẫn còn trong dữ liệu nguồn)',
     });
-    expect(box.getAttribute('aria-checked')).toBe('true');
-    const hint = screen.getByText('Bỏ chọn để giữ các tờ khai này ở trạng thái đã xóa.');
+    expect(box.getAttribute('aria-checked')).toBe('false');
+    const hint = screen.getByText(/Tờ đã xóa vĩnh viễn sẽ được nhập lại từ ECUS/);
     expect(hint.className).toContain('text-sm');
     expect(hint.className).toContain('text-ds-text-muted');
     fireEvent.click(box);
-    expect(dispatch).toHaveBeenCalledWith({ type: 'OPTIONS_CHANGED', options: { restoreDeleted: false } });
+    expect(dispatch).toHaveBeenCalledWith({ type: 'OPTIONS_CHANGED', options: { restoreDeleted: true } });
 
     rerender(makeState({ source: 'file', preview: { source: 'file', summary: restoredSummary } as unknown as ImportPreview }));
     expect(
@@ -109,6 +109,14 @@ describe('ImportConfirmStep', () => {
 
     rerender(makeState({ source: 'ecus', file: null, preview: { source: 'ecus', summary: { ...summary, restored: 0 } } as unknown as ImportPreview }));
     expect(screen.queryByRole('checkbox', { name: /Khôi phục .* tờ khai đã xóa/ })).toBeNull();
+  });
+
+  it('không cho chạy lô rỗng khi toàn bộ tờ ECUS đã xóa và chưa chọn khôi phục', () => {
+    setup(makeState({ source: 'ecus', file: null, options: { autoAssignStaff: true, restoreDeleted: false, reason: '' },
+      preview: { source: 'ecus', summary: { ...summary, toInsert: 1, toUpdate: 1, restored: 1, restoreUpdates: 1 } } as unknown as ImportPreview }));
+    expect(screen.getByText(/Sẽ thêm mới 0 · cập nhật 0/)).toBeTruthy();
+    expect(screen.getByText(/thuộc tờ đã xóa 2/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Bắt đầu nhập' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('H5: bỏ chọn khôi phục trừ số tờ bị bỏ khỏi dòng tổng và hộp thoại xác nhận', () => {

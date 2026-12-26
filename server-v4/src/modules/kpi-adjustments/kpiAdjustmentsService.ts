@@ -27,6 +27,7 @@ import {
   decideSlipStatus,
   declarationFacts,
   resolveSlipFields,
+  resolveSlipOptionKey,
   sameDeclaration,
   slipCapabilities,
   viewerKindOf,
@@ -155,11 +156,33 @@ export class KpiAdjustmentsService {
   // hợp lệ thì áp từng hành động của planGradeEntries và đếm kết quả.
   async saveGrades(
     actor: KpiAdjustmentActor,
-    body: { month: string; entries: { staffName: string; category: string; grade: number | null }[] },
+    body: { month: string; entries: { staffName: string; category: string; grade: number | null; expectedVersion?: number }[] },
   ): Promise<{ created: number; updated: number; deleted: number; unchanged: number }> {
     this.requireApprover(actor);
     const ctx = await this.ruleContext(actor);
+    const apply = (store: KpiAdjustmentsStore) => this.applyGradeBatch(actor, body, ctx, store);
+    if (typeof this.store.runInTransaction === 'function') {
+      return this.store.runInTransaction(apply);
+    }
+    return apply(this.store);
+  }
+
+  private async applyGradeBatch(
+    actor: KpiAdjustmentActor,
+    body: { month: string; entries: { staffName: string; category: string; grade: number | null; expectedVersion?: number }[] },
+    ctx: Awaited<ReturnType<KpiAdjustmentsService['ruleContext']>>,
+    store: KpiAdjustmentsStore,
+  ): Promise<{ created: number; updated: number; deleted: number; unchanged: number }> {
     const rows = await this.repository.listAdjustments({ month: body.month });
+    const conflicts = collectGradeVersionConflicts(body.entries, rows as Record<string, unknown>[], body.month);
+    if (conflicts.length > 0) {
+      throw new KpiAdjustmentsHttpError(
+        409,
+        'version_conflict',
+        'Một số ô đã được người khác sửa. Đối chiếu hai bản rồi lưu lại.',
+        { conflicts },
+      );
+    }
     const plan = planGradeEntries({
       month: body.month,
       entries: body.entries,
@@ -208,10 +231,10 @@ export class KpiAdjustmentsService {
           approvedBy: actor.username,
           version: 1,
         } as KpiAdjustmentStoredRecord;
-        await this.store.createAdjustment(record);
+        await store.createAdjustment(record);
         counts.created += 1;
       } else if (action.type === 'update') {
-        const current = await this.readExisting(action.id);
+        const current = await readExistingFromStore(store, action.id);
         const history = Array.isArray(current.history) ? current.history.slice() : [];
         history.push(createAdjustmentHistoryEntry({ action: 'update', actor: actor.username, detail: 'Chấm điểm cả tổ' }));
         if (action.wasPending) {
@@ -230,17 +253,25 @@ export class KpiAdjustmentsService {
           history,
           version: (current.version ?? 1) + 1,
         } as KpiAdjustmentStoredRecord;
-        await this.store.updateAdjustment(record);
+        try {
+          await store.updateAdjustment(record);
+        } catch (error) {
+          throw toVersionConflict(error);
+        }
         counts.updated += 1;
       } else {
-        const current = await this.readExisting(action.id);
-        await this.store.softDeleteAdjustment({
-          id: current.id,
-          actor: actor.username,
-          deletedAt: nowIso,
-          expectedVersion: current.version ?? 1,
-          historyEntry: buildDeleteHistoryEntry(actor.username, nowIso),
-        });
+        const current = await readExistingFromStore(store, action.id);
+        try {
+          await store.softDeleteAdjustment({
+            id: current.id,
+            actor: actor.username,
+            deletedAt: nowIso,
+            expectedVersion: current.version ?? 1,
+            historyEntry: buildDeleteHistoryEntry(actor.username, nowIso),
+          });
+        } catch (error) {
+          throw toVersionConflict(error);
+        }
         counts.deleted += 1;
       }
     }
@@ -512,10 +543,7 @@ export class KpiAdjustmentsService {
     base: Awaited<ReturnType<KpiAdjustmentsService['ruleContext']>>,
     intent: SlipIntent,
   ) {
-    const optionKey = slipOptionKeyOf(
-      trimSlipStr(intent.category),
-      intent.licenseCode,
-    ) || trimSlipStr(intent.optionKey);
+    const optionKey = resolveSlipOptionKey(intent);
     const references = Array.isArray(intent.references) ? intent.references : [];
     if (optionKey !== 'cancel_staff' || references.length === 0) {
       return { ...base, declarationPoints: optionKey === 'cancel_staff' ? 0 : null };
@@ -753,10 +781,7 @@ export class KpiAdjustmentsService {
       note: (payload.note ?? current.note) as string | undefined,
       totalPoints: payload.totalPoints as number | undefined,
     };
-    const nextKey =
-      slipOptionKeyOf(trimSlipStr(intent.category), intent.licenseCode) ||
-      trimSlipStr(intent.optionKey) ||
-      previousKey;
+    const nextKey = resolveSlipOptionKey(intent) || previousKey;
     intent.preserveArchivedType = nextKey === previousKey;
 
     const ctx = await this.slipContextForIntent(await this.ruleContext(actor), intent);
@@ -1016,6 +1041,59 @@ function assertExpectedVersion(current: KpiAdjustmentStoredRecord, expected: unk
   if (Number(expected) !== (current.version ?? 1)) {
     throw new KpiAdjustmentsHttpError(409, 'version_conflict', VERSION_CONFLICT_MESSAGE);
   }
+}
+
+type GradeConflict = {
+  staffName: string;
+  category: string;
+  expectedVersion: number;
+  currentVersion: number;
+  currentGrade: number | null;
+  yourGrade: number | null;
+};
+
+function collectGradeVersionConflicts(
+  entries: { staffName: string; category: string; grade: number | null; expectedVersion?: number }[],
+  rows: Record<string, unknown>[],
+  month: string,
+): GradeConflict[] {
+  const conflicts: GradeConflict[] = [];
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (entry.expectedVersion === undefined || entry.expectedVersion === null) continue;
+    const expectedVersion = Number(entry.expectedVersion);
+    if (!Number.isFinite(expectedVersion)) continue;
+    const live = rows.find(
+      (row) =>
+        row.category === entry.category &&
+        row.month === month &&
+        row.status !== 'rejected' &&
+        !row.deletedAt &&
+        normalizeName(typeof row.staffName === 'string' ? row.staffName : '') === normalizeName(entry.staffName),
+    );
+    const currentVersion = live ? Number(live.version ?? 1) : 0;
+    if (currentVersion === expectedVersion) continue;
+    conflicts.push({
+      staffName: entry.staffName,
+      category: entry.category,
+      expectedVersion,
+      currentVersion,
+      currentGrade: live && typeof live.totalPoints === 'number' ? live.totalPoints : live ? Number(live.unitPoints) : null,
+      yourGrade: entry.grade,
+    });
+  }
+  return conflicts;
+}
+
+async function readExistingFromStore(store: KpiAdjustmentsStore, adjustmentId: string): Promise<KpiAdjustmentStoredRecord> {
+  const normalizedId = `${adjustmentId ?? ''}`.trim();
+  if (!normalizedId) {
+    throw new KpiAdjustmentsHttpError(400, 'invalid_request', 'Thiếu mã phiếu điểm cần cập nhật.');
+  }
+  const current = await store.readAdjustmentById(normalizedId);
+  if (!current) {
+    throw new KpiAdjustmentsHttpError(404, 'not_found', 'Không tìm thấy phiếu điểm.');
+  }
+  return current;
 }
 
 function isSameUser(left: unknown, right: unknown): boolean {

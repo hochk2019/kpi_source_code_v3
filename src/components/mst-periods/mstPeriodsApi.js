@@ -47,12 +47,13 @@ export function createMstPeriodsApi({ request = requestV4Json } = {}) {
       });
     },
     /** Áp dụng lại cho tờ khai: thêm expectedWillChange khớp lượt xem trước. */
-    applyReapply({ msts, from, to, expectedWillChange, includeManual } = {}) {
+    applyReapply({ msts, from, to, expectedWillChange, expectedChangeFingerprint, includeManual } = {}) {
       return request("POST", API_V4_ROUTES.mstAssignments.reapply, {
         msts,
         from,
         to,
         expectedWillChange,
+        ...(expectedChangeFingerprint ? { expectedChangeFingerprint } : {}),
         ...(includeManual ? { includeManual: true } : {}),
       });
     },

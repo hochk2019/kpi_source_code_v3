@@ -1,4 +1,7 @@
-import { parseDataImporterWorkbook } from '@/components/dataImporter/dataImporterWorkbookParser';
+import {
+  EXCEL_ROW_NUMBER_KEY,
+  parseDataImporterWorkbook,
+} from '@/components/dataImporter/dataImporterWorkbookParser';
 import {
   ACCEPTED_IMPORT_EXTENSIONS,
   MAX_IMPORT_FILE_SIZE_BYTES,
@@ -7,7 +10,7 @@ import {
 import { ensureLicenseFields } from '@/components/dataImporter/dataImporterLicenseUtils';
 import { detectDateOrder, mapRow, pickRawDate, pickRawDeclarationNumber } from '@/lib/importer.js';
 import { loadRules } from '@/lib/rules.js';
-import { getTeamRoster, mapHQAgenciesByMST, mapMemberNamesToTeams } from '@/lib/store.js';
+import { mapHQAgenciesByMST } from '@/lib/store.js';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
 import { formatCopy } from '../importWorkspaceFormat';
 import type { MappedImportRow } from '../importWorkspaceTypes';
@@ -116,7 +119,6 @@ export function mapSheetRows(
   const rules = loadRules();
   const excludeCodes = Array.isArray(rules?.license?.exclude?.codes) ? rules.license.exclude.codes : [];
   const preferMonthFirst = detectDateOrder(sheetRows) === 'mdy';
-  const memberMap = mapMemberNamesToTeams(getTeamRoster());
   const agencyMap = mapHQAgenciesByMST();
 
   return sheetRows.map((raw, index) => {
@@ -128,7 +130,6 @@ export function mapSheetRows(
         rules,
         licenseExcludes: excludeCodes,
         preferMonthFirst,
-        memberMap,
         agencyMap,
       }) ?? {
         so_tk_full: pickRawDeclarationNumber(raw),
@@ -136,6 +137,9 @@ export function mapSheetRows(
         raw_date: pickRawDate(raw),
       },
     );
-    return { ...mapped, source_row_number: index + 2 } as MappedImportRow;
+    const excelRow = Number((raw as Record<string, unknown>)[EXCEL_ROW_NUMBER_KEY]);
+    const source_row_number =
+      Number.isInteger(excelRow) && excelRow > 0 ? excelRow : index + 2;
+    return { ...mapped, source_row_number } as MappedImportRow;
   });
 }

@@ -213,6 +213,73 @@ describe('Lô L — resolveSlipFields + service', () => {
     expect(result.declarationPoints).toBe(0.8);
   });
 
+  it('K01: lặp cùng tờ trong references → 1 tờ và −2,3', async () => {
+    const store = createStore();
+    const result = await createService(store, [DECL_08]).createAdjustment(LEAD, {
+      optionKey: 'cancel_staff',
+      month: '2026-11',
+      staffName: 'Hà bé',
+      references: ['106712345670', '106712345670'],
+      note: 'Huỷ sai',
+    });
+    expect(result).toMatchObject({ quantity: 1, declarationPoints: 0.8, totalPoints: -2.3 });
+  });
+
+  it('K01: cùng tờ 11 và 12 chữ số → 1 tờ và −2,3; hai gốc khác vẫn 2 tờ', async () => {
+    const store = createStore();
+    const svc = createService(store, [DECL_08, DECL_12]);
+    const one = await svc.createAdjustment(LEAD, {
+      optionKey: 'cancel_staff',
+      month: '2026-11',
+      staffName: 'Hà bé',
+      references: ['10671234567', '106712345670'],
+      note: 'x',
+    });
+    expect(one).toMatchObject({ quantity: 1, totalPoints: -2.3 });
+    const two = await svc.createAdjustment(LEAD, {
+      optionKey: 'cancel_staff',
+      month: '2026-11',
+      staffName: 'Hà bé',
+      references: ['106712345670', '206712345671'],
+      note: 'x',
+    });
+    expect(two).toMatchObject({ quantity: 2, declarationPoints: 2, totalPoints: -5 });
+  });
+
+  it('K02: đổi cancel_customer → cancel_staff: −2,3 ngay lần đầu, lưu lại vẫn −2,3; đổi ngược +1,5', async () => {
+    const store = createStore();
+    const svc = createService(store, [DECL_08]);
+    const created = await svc.createAdjustment(LEAD, {
+      optionKey: 'cancel_customer',
+      month: '2026-11',
+      staffName: 'Hà bé',
+      references: ['106712345670'],
+      note: 'x',
+    });
+    expect(created).toMatchObject({ category: 'cancel_customer', totalPoints: 1.5, declarationPoints: null });
+    const firstSave = await svc.updateAdjustment(LEAD, created.id, {
+      optionKey: 'cancel_staff',
+      expectedVersion: created.version,
+    });
+    expect(firstSave).toMatchObject({
+      category: 'cancel_staff',
+      unitPoints: -1.5,
+      quantity: 1,
+      declarationPoints: 0.8,
+      totalPoints: -2.3,
+    });
+    const secondSave = await svc.updateAdjustment(LEAD, firstSave.id, {
+      optionKey: 'cancel_staff',
+      expectedVersion: firstSave.version,
+    });
+    expect(secondSave.totalPoints).toBe(-2.3);
+    const back = await svc.updateAdjustment(LEAD, secondSave.id, {
+      optionKey: 'cancel_customer',
+      expectedVersion: secondSave.version,
+    });
+    expect(back).toMatchObject({ category: 'cancel_customer', totalPoints: 1.5, declarationPoints: null });
+  });
+
   it('L8: sửa đổi tờ tham chiếu tính lại', async () => {
     const store = createStore();
     const svc = createService(store, [DECL_08, DECL_12]);

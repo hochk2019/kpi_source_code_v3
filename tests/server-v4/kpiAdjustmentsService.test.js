@@ -25,7 +25,7 @@ function seed(overrides = {}) {
 function createStore(initial = [], settingsPatch = {}) {
   const rows = new Map(initial.map((row) => [row.id, structuredClone(row)]));
   const settings = { ...createDefaultAdjustmentSettings(), ...settingsPatch };
-  return {
+  const store = {
     rows,
     readAdjustmentById: vi.fn(async (id) => {
       const row = rows.get(id);
@@ -49,8 +49,19 @@ function createStore(initial = [], settingsPatch = {}) {
     }),
     readSettings: vi.fn(async () => structuredClone(settings)),
     writeSettings: vi.fn(async (next) => next),
+    runInTransaction: vi.fn(async (work) => {
+      const snapshot = new Map([...rows.entries()].map(([id, row]) => [id, structuredClone(row)]));
+      try {
+        return await work(store);
+      } catch (error) {
+        rows.clear();
+        for (const [id, row] of snapshot) rows.set(id, row);
+        throw error;
+      }
+    }),
     ...slipCatalogStoreStub(() => [...rows.values()]),
   };
+  return store;
 }
 
 function createReaders(declarations = []) {
@@ -536,6 +547,51 @@ describe('KpiAdjustmentsService.saveGrades', () => {
     expect(result).toEqual({ created: 0, updated: 0, deleted: 1, unchanged: 0 });
     expect(store.softDeleteAdjustment).toHaveBeenCalledTimes(1);
     expect(store.rows.get('g-live').deletedAt).toBeTruthy();
+  });
+
+  it('K03: hai người cùng mở phiên bản 2; B lưu 10 rồi A lưu 0 với phiên bản cũ thì 409, không thành bản thứ 3', async () => {
+    const store = createStore([gradeSeed({ unitPoints: 5, totalPoints: 5, version: 2 })]);
+    const service = createService(store);
+    await service.saveGrades(MANAGER, {
+      month: '2026-11',
+      entries: [{ staffName: 'Nguyễn Xuân Hòa', category: 'teamwork', grade: 10, expectedVersion: 2 }],
+    });
+    expect(store.rows.get('g-live')).toMatchObject({ totalPoints: 10, version: 3 });
+
+    await expect(service.saveGrades(MANAGER, {
+      month: '2026-11',
+      entries: [{ staffName: 'Nguyễn Xuân Hòa', category: 'teamwork', grade: 0, expectedVersion: 2 }],
+    })).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'version_conflict',
+    });
+    expect(store.rows.get('g-live')).toMatchObject({ totalPoints: 10, version: 3 });
+  });
+
+  it('K03: lỗi giữa lô thì hoàn tác cả đợt, không để ô đầu đã ghi', async () => {
+    const store = createStore([
+      gradeSeed({ id: 'g-a', staffName: 'Nguyễn Xuân Hòa', unitPoints: 5, totalPoints: 5, version: 2 }),
+      gradeSeed({ id: 'g-b', staffName: 'Đặng Thu Hà', unitPoints: 5, totalPoints: 5, version: 2 }),
+    ]);
+    store.updateAdjustment
+      .mockImplementationOnce(async (record) => {
+        store.rows.set(record.id, structuredClone(record));
+        return structuredClone(record);
+      })
+      .mockImplementationOnce(async () => {
+        throw new Error('disk_full');
+      });
+
+    await expect(createService(store).saveGrades(MANAGER, {
+      month: '2026-11',
+      entries: [
+        { staffName: 'Nguyễn Xuân Hòa', category: 'teamwork', grade: 10, expectedVersion: 2 },
+        { staffName: 'Đặng Thu Hà', category: 'teamwork', grade: 10, expectedVersion: 2 },
+      ],
+    })).rejects.toThrow(/disk_full/);
+
+    expect(store.rows.get('g-a')).toMatchObject({ totalPoints: 5, version: 2 });
+    expect(store.rows.get('g-b')).toMatchObject({ totalPoints: 5, version: 2 });
   });
 });
 

@@ -48,6 +48,8 @@ const NON_REPORTING_TABLES = new Set([
   'ai_actions',
   'ai_usage',
   'ai_briefings',
+  // Nhật ký gửi báo cáo (migration 034): mỗi lần gửi ghi một dòng, báo cáo không đọc bảng này.
+  'report_delivery_runs',
 ]);
 
 // Symbol.for + globalThis: mọi bản nạp lại của module (vd. vitest) dùng chung một bộ đếm và một lần vá.

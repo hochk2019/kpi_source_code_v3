@@ -9,6 +9,7 @@ import {
   vietnamYmd,
 } from '../../../../packages/domain/src/ruleTimeline.js';
 import type { DeclarationsRepository } from '../declarations/DeclarationsRepository.js';
+import { KpiRulesHttpError } from './kpiRulesService.js';
 import type { KpiRulesRepository } from './KpiRulesRepository.js';
 
 export type RuleTimelineImpactInput = {
@@ -126,7 +127,7 @@ export async function simulateRuleTimelineImpact(
 ): Promise<RuleTimelineImpactResult> {
   const effectiveFrom = String(input.effectiveFrom || '').trim();
   if (!isYmd(effectiveFrom)) {
-    throw new Error('Ngày áp dụng chưa hợp lệ.');
+    throw new KpiRulesHttpError(400, 'invalid_effective_from', 'Ngày áp dụng chưa hợp lệ.');
   }
 
   const [rows, collection] = await Promise.all([
@@ -139,10 +140,47 @@ export async function simulateRuleTimelineImpact(
   const activeId = typeof collection.activeId === 'string' ? collection.activeId : '';
   const impactMode = input.impactMode === 'setDefault' ? 'setDefault' : 'save';
   const activeRule = sets.find((entry) => entry.id === activeId) ?? null;
-  const draftId = typeof input.draftRule?.id === 'string' ? input.draftRule.id : '';
+  const draftId = typeof input.draftRule?.id === 'string' ? input.draftRule.id.trim() : '';
   const savedSnapshot = sets.find((entry) => entry.id === draftId) ?? activeRule;
-  const afterRules = impactMode === 'setDefault' ? (activeRule ?? input.draftRule) : input.draftRule;
-  const baselineRules = impactMode === 'setDefault' ? activeRule : savedSnapshot;
+
+  if (
+    impactMode === 'setDefault' &&
+    typeof input.collectionActiveId === 'string' &&
+    input.collectionActiveId.trim() &&
+    input.collectionActiveId.trim() !== activeId
+  ) {
+    throw new KpiRulesHttpError(
+      409,
+      'collection_changed',
+      'Danh mục quy tắc đã thay đổi. Vui lòng xem lại tác động trước khi xác nhận.',
+    );
+  }
+
+  let afterRules: Record<string, unknown>;
+  let baselineRules: Record<string, unknown> | null;
+  if (impactMode === 'setDefault') {
+    if (!draftId) {
+      throw new KpiRulesHttpError(400, 'invalid_request', 'Thiếu bộ quy tắc KPI cần đặt mặc định.');
+    }
+    const targetSavedRule = sets.find((entry) => entry.id === draftId) ?? null;
+    if (!targetSavedRule) {
+      throw new KpiRulesHttpError(404, 'not_found', 'Không tìm thấy bộ quy tắc KPI.');
+    }
+    const clientVersion = Number(input.draftRule?.version);
+    const serverVersion = Number(targetSavedRule.version) || 0;
+    if (Number.isFinite(clientVersion) && clientVersion !== serverVersion) {
+      throw new KpiRulesHttpError(
+        409,
+        'stale_rule_set',
+        'Bộ quy tắc đã được cập nhật. Vui lòng xem lại tác động trước khi xác nhận.',
+      );
+    }
+    afterRules = targetSavedRule as Record<string, unknown>;
+    baselineRules = activeRule;
+  } else {
+    afterRules = input.draftRule;
+    baselineRules = savedSnapshot;
+  }
   const today = vietnamYmd(new Date());
   const baseTimeline =
     timeline.length > 0

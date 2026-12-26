@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { BACKUP_ID_PATTERN, readBackupBuffer, type BackupKind } from './backupFormat.js';
+import { BACKUP_ID_PATTERN, buildBackupId, readBackupBuffer, type BackupKind } from './backupFormat.js';
 
 export const BACKUP_SETTINGS_KEY = 'backup_settings_v1';
 
@@ -89,13 +89,81 @@ export async function writeBackupSettings(pool: Queryable, settings: BackupSetti
 // thu muc
 // ---------------------------------------------------------------------------
 
+export function isDockerBackupRuntime(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const flag = String(env.KPI_DOCKER ?? '')
+    .trim()
+    .toLowerCase();
+  if (flag === '1' || flag === 'true' || flag === 'yes') {
+    return true;
+  }
+  try {
+    return fs.existsSync('/.dockerenv');
+  } catch {
+    return false;
+  }
+}
+
+// Volume Docker: KPI_BACKUP_DIR (compose gan /app/backups), khong thi /app/backups.
+export function dockerBackupVolumeRoot(
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  if (!isDockerBackupRuntime(env)) {
+    return null;
+  }
+  const fromEnv = typeof env.KPI_BACKUP_DIR === 'string' ? env.KPI_BACKUP_DIR.trim() : '';
+  return path.resolve(fromEnv || '/app/backups');
+}
+
+function realPathOrResolved(target: string): string {
+  const resolved = path.resolve(target);
+  try {
+    return fs.realpathSync(resolved);
+  } catch {
+    const parent = path.dirname(resolved);
+    try {
+      return path.join(fs.realpathSync(parent), path.basename(resolved));
+    } catch {
+      return resolved;
+    }
+  }
+}
+
+// Duong that (theo symlink/junction) phai nam trong goc volume, ke ca chinh goc.
+export function isDirectoryInsideRoot(candidate: string, root: string): boolean {
+  const realRoot = realPathOrResolved(root);
+  const realCandidate = realPathOrResolved(candidate);
+  const relative = path.relative(realRoot, realCandidate);
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+}
+
+export function isAllowedDockerBackupDirectory(
+  candidate: string,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const root = dockerBackupVolumeRoot(env);
+  if (!root) {
+    return true;
+  }
+  return isDirectoryInsideRoot(candidate, root);
+}
+
 // design 8.1: settings.directory, else env KPI_BACKUP_DIR, else <cwd>/data/backups-v4.
+// Docker: settings.directory chi duoc dung khi duong that nam trong volume.
 export function resolveBackupDirectory(
   settings: { directory?: string | null },
   env: Record<string, string | undefined> = process.env,
   cwd: string = process.cwd(),
 ): string {
+  const dockerRoot = dockerBackupVolumeRoot(env);
   const fromSettings = typeof settings.directory === 'string' ? settings.directory.trim() : '';
+  if (dockerRoot) {
+    if (fromSettings && isDirectoryInsideRoot(fromSettings, dockerRoot)) {
+      return path.resolve(fromSettings);
+    }
+    return dockerRoot;
+  }
   if (fromSettings) {
     return fromSettings;
   }
@@ -150,11 +218,11 @@ function kindOfId(id: string): BackupKind | null {
 
 // Timestamp trong ten file la gio local cua server luc tao — doc lai thanh ISO local.
 function createdAtFromId(id: string): string | null {
-  const match = /^kpi-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-/.exec(id);
+  const match = /^kpi-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(\d{3})?-/.exec(id);
   if (!match) {
     return null;
   }
-  const [, year, month, day, hour, minute, second] = match;
+  const [, year, month, day, hour, minute, second, millis] = match;
   const date = new Date(
     Number(year),
     Number(month) - 1,
@@ -162,6 +230,7 @@ function createdAtFromId(id: string): string | null {
     Number(hour),
     Number(minute),
     Number(second),
+    millis ? Number(millis) : 0,
   );
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
@@ -265,13 +334,49 @@ export function backupFilePath(dir: string, id: string): string | null {
   return path.join(dir, id);
 }
 
+export class BackupFileExistsError extends Error {
+  readonly code = 'backup_exists';
+
+  constructor(id: string) {
+    super(`Bản sao lưu ${id} đã tồn tại. Không ghi đè bản trước.`);
+    this.name = 'BackupFileExistsError';
+  }
+}
+
 export function writeBackupFile(dir: string, id: string, buffer: Buffer): void {
   const filePath = backupFilePath(dir, id);
   if (!filePath) {
     throw new Error(`invalid backup id: ${id}`);
   }
   ensureBackupDirectory(dir);
-  fs.writeFileSync(filePath, buffer);
+  try {
+    fs.writeFileSync(filePath, buffer, { flag: 'wx' });
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? String((error as { code?: unknown }).code) : '';
+    if (code === 'EEXIST') {
+      throw new BackupFileExistsError(id);
+    }
+    throw error;
+  }
+}
+
+// Ghi file voi id duy nhat: neu trung mili giay thi tang moc thoi gian roi thu lai.
+export function writeUniqueBackupFile(dir: string, date: Date, kind: BackupKind, buffer: Buffer): string {
+  ensureBackupDirectory(dir);
+  for (let offset = 0; offset < 2000; offset += 1) {
+    const stamp = new Date(date.getTime() + offset);
+    const id = buildBackupId(stamp, kind);
+    try {
+      writeBackupFile(dir, id, buffer);
+      return id;
+    } catch (error) {
+      if (error instanceof BackupFileExistsError) {
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error('Không tạo được tên bản sao lưu duy nhất.');
 }
 
 // ---------------------------------------------------------------------------

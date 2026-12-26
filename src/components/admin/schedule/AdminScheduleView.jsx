@@ -1,8 +1,13 @@
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 
 import { ScheduleView } from "@/components/reporting/schedule/ScheduleView.jsx";
 import useReportScheduleActions from "@/components/reporting/useReportScheduleActions.js";
 import useReportingSchedules from "@/components/reporting/useReportingSchedules.js";
+import {
+  fetchReportDeliveryRuns,
+  testSendReportingSchedule,
+} from "../../../../packages/api-client/src/reportingClient.js";
+import { toast } from "@/shared/toast.js";
 
 function nextActiveSchedule(items) {
   const activeSchedules = (items || []).filter((item) => item && item.active && item.nextRun);
@@ -25,9 +30,39 @@ export default function AdminScheduleView() {
     handleSaveSchedule,
     handleDeleteSchedule,
   } = useReportScheduleActions();
+  const [deliveryRuns, setDeliveryRuns] = useState([]);
+
+  const loadRuns = useCallback(() => {
+    fetchReportDeliveryRuns()
+      .then((payload) => {
+        setDeliveryRuns(Array.isArray(payload?.items) ? payload.items : []);
+      })
+      .catch(() => {
+        setDeliveryRuns([]);
+      });
+  }, []);
+
+  useEffect(() => {
+    loadRuns();
+  }, [loadRuns]);
 
   const schedules = Array.isArray(scheduleReadModel.items) ? scheduleReadModel.items : [];
   const nextScheduleRun = nextActiveSchedule(schedules);
+
+  const handleTestSend = async (schedule) => {
+    if (!schedule?.id) return;
+    try {
+      const result = await testSendReportingSchedule(schedule.id);
+      if (result?.ok === false) {
+        toast.error?.(result.error || "Gửi thử chưa thành công.", { prefix: false });
+      } else {
+        toast.success?.("Đã gửi thử lịch báo cáo.", { prefix: false });
+      }
+      loadRuns();
+    } catch (error) {
+      toast.error?.(error?.message || "Gửi thử chưa thành công.", { prefix: false });
+    }
+  };
 
   return (
     <div id="report-viewer-schedule">
@@ -45,6 +80,9 @@ export default function AdminScheduleView() {
         onEditSchedule={handleEditSchedule}
         onDeleteSchedule={handleDeleteSchedule}
         schedules={schedules}
+        deliveryRuntime={scheduleReadModel.deliveryRuntime}
+        deliveryRuns={deliveryRuns}
+        onTestSend={handleTestSend}
       />
     </div>
   );

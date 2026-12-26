@@ -31,6 +31,8 @@ export function ImportConfirmStep({ state, dispatch, headingRef, now = Date.now 
   const restoredCount = summary?.restored ?? 0;
   const skippedRestore = !options.restoreDeleted ? restoredCount : 0;
   const effectiveInsert = summary ? Math.max(0, summary.toInsert - skippedRestore) : 0;
+  const skippedUpdates = skippedRestore && summary && 'restoreUpdates' in summary ? Number(summary.restoreUpdates) || 0 : 0;
+  const effectiveUpdate = Math.max(0, (summary?.toUpdate ?? 0) - skippedUpdates);
 
   const sourceLine =
     source === 'ecus'
@@ -52,11 +54,12 @@ export function ImportConfirmStep({ state, dispatch, headingRef, now = Date.now 
         <p className="text-sm text-ds-text-primary">
           {formatCopy(confirm.summaryLine, {
             toInsert: effectiveInsert,
-            toUpdate: summary.toUpdate,
-            skipped: summary.unchanged + summary.invalid + summary.filteredByTaxCode,
+            toUpdate: effectiveUpdate,
+            skipped: summary.unchanged + summary.invalid + summary.filteredByTaxCode + skippedRestore + skippedUpdates,
             unchanged: summary.unchanged,
             invalid: summary.invalid,
             filtered: summary.filteredByTaxCode,
+            deleted: skippedRestore ? formatCopy(confirm.deletedRows, { count: skippedRestore + skippedUpdates }) : '',
             locked: summary.reviewLocked,
           })}
         </p>
@@ -94,7 +97,7 @@ export function ImportConfirmStep({ state, dispatch, headingRef, now = Date.now 
                 {formatCopy(confirm.restoreDeleted, { count: restoredCount })}
               </Label>
               <p id="opt-restore-deleted-hint" className="text-sm text-ds-text-muted">
-                {confirm.restoreDeletedHint}
+                {source === 'ecus' ? confirm.ecusDeletedHint : confirm.restoreDeletedHint}
               </p>
             </div>
           </div>
@@ -127,14 +130,14 @@ export function ImportConfirmStep({ state, dispatch, headingRef, now = Date.now 
           primaryLabel={confirm.start}
           primaryIcon={PlayCircle}
           onPrimary={() => dispatch({ type: 'OPEN_CONFIRM_DIALOG' })}
-          primaryDisabled={rechecking || !hasWork(preview)}
+          primaryDisabled={rechecking || !hasWork(preview) || effectiveInsert + effectiveUpdate === 0}
         />
       </div>
       {summary && source ? (
         <ImportCommitDialog
           open={dialogOpen}
           source={source}
-          summary={summary}
+          summary={{ ...summary, toUpdate: effectiveUpdate }}
           restoreDeleted={options.restoreDeleted}
           range={{ from: state.ecus.from, to: state.ecus.to }}
           pending={false}

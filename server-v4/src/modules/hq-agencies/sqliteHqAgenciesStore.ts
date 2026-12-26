@@ -8,6 +8,7 @@ import {
   buildHqBindingDocument,
   cloneHqBindingDocument,
   cloneHqHistoryMutationEntries,
+  mergeHqAgentLists,
   normalizeHqHistoryMutationEntry,
   type HqAgencyBindingDocument,
   type HqAgencyHistoryMutationEntry,
@@ -35,6 +36,29 @@ export class SqliteHqAgenciesStore implements HqAgenciesStore {
       this.writeBindings(database, rows);
       this.appendHistoryEntries(database, normalizedHistory);
       return cloneHqBindingDocument(normalizedBinding);
+    });
+  }
+
+  async mergeBinding(
+    binding: HqAgencyBindingDocument,
+    historyEntries: readonly HqAgencyHistoryMutationEntry[],
+  ): Promise<HqAgencyBindingDocument> {
+    const incoming = cloneHqBindingDocument(binding);
+    const normalizedHistory = cloneHqHistoryMutationEntries(historyEntries);
+
+    return this.withDatabase((database) => {
+      const current = this.readBindings(database).find((entry) => entry.mst === incoming.mst) ?? null;
+      const merged: HqAgencyBindingDocument = {
+        ...incoming,
+        company: incoming.company || current?.company || '',
+        agents: mergeHqAgentLists(current?.agents ?? [], incoming.agents),
+      };
+      merged.agent = merged.agents.join(', ');
+      const rows = this.readBindings(database).filter((entry) => entry.mst !== merged.mst);
+      rows.push(merged);
+      this.writeBindings(database, rows);
+      this.appendHistoryEntries(database, normalizedHistory);
+      return cloneHqBindingDocument(merged);
     });
   }
 

@@ -17,7 +17,7 @@ import {
   type ImportPlan,
 } from './declarationsImportPlan.js';
 import {
-  computeRawRowsHash,
+  computeEcusPreviewHash,
   toImportPreviewPayload,
   type ImportPreviewAction,
   type ImportPreviewPayload,
@@ -85,6 +85,7 @@ export type ImportPayload = {
   autoAssignStaff?: boolean;
   /** Chỉ đồng bộ ECUS: đọc `preferMonthFirst` từ cấu hình ECUS; nhập file luôn hiểu ngày theo dd/mm. */
   useEcusPreferMonthFirst?: boolean;
+  includeHardDeleted?: boolean;
 };
 
 export type DeclarationsImportPreviewRow = Record<string, unknown> & {
@@ -108,7 +109,7 @@ export type DeclarationsImportCommitRequest = ImportPayload & {
   actor?: string;
   reason?: string;
   previewHash?: string;
-  /** Mặc định true: dòng thêm mới trùng tờ đã xóa mềm vẫn được ghi (khôi phục). */
+  /** ECUS chỉ nhập lại tờ đã xóa khi người dùng chọn rõ ràng. */
   restoreDeleted?: boolean;
 };
 
@@ -129,7 +130,7 @@ export type DeclarationsImportCommitResponse = {
   updated: number;
   skipped: number;
   reviewLocked: number;
-  /** Số dòng insert trùng tờ đã xóa mềm bị bỏ khi `restoreDeleted === false`; 0 khi vẫn khôi phục. */
+  /** Số tờ đã xóa không được nhập lại. */
   deletedSkipped: number;
   /** Số dòng sẽ được khôi phục. Bằng 0 khi người dùng chọn không khôi phục. */
   restored: number;
@@ -274,6 +275,7 @@ export class DeclarationsImportService {
       rawRows: source.rawRows,
       rangeInput: source.range,
       useEcusPreferMonthFirst: true,
+      includeHardDeleted: true,
     });
 
     const preview = toImportPreviewPayload(plan, {
@@ -349,14 +351,6 @@ export class DeclarationsImportService {
       } else {
         await emitStage({ stage: 'querying' });
         source = await this.resolveImportSource(payload);
-        const currentHash = computeRawRowsHash(source.rawRows);
-        if (currentHash !== payload.previewHash) {
-          throw new DeclarationsHttpError(
-            409,
-            'preview_stale',
-            'Dữ liệu ECUS đã thay đổi kể từ khi xem trước. Vui lòng xem lại trước khi đồng bộ.',
-          );
-        }
       }
     } else {
       await emitStage({ stage: 'querying' });
@@ -374,7 +368,16 @@ export class DeclarationsImportService {
       rawRows: source.rawRows,
       rangeInput: source.range,
       useEcusPreferMonthFirst: true,
+      includeHardDeleted: true,
     });
+    if (payload.previewHash && (payload.restoreDeleted === true || (!usedPreviewSnapshot && !Array.isArray(payload.rawRows)))
+      && payload.previewHash !== computeEcusPreviewHash(source.rawRows, plan.restoredKeys)) {
+      throw new DeclarationsHttpError(
+        409,
+        'preview_stale',
+        'Dữ liệu ECUS hoặc danh sách tờ đã xóa đã thay đổi. Vui lòng xem lại trước khi đồng bộ.',
+      );
+    }
     const runAt = new Date().toISOString();
     const commitActor = actor.username || 'ecus-bridge-service';
     const reason = normalizeStr(payload.reason) || 'manual';
@@ -382,13 +385,14 @@ export class DeclarationsImportService {
       ? Number(payload.fetchedTotal)
       : source.fetched;
 
-    const write = selectCommitEntries(plan, payload.restoreDeleted);
+    const write = selectCommitEntries(plan, payload.restoreDeleted === true);
     const writingTotal = write.entries.length;
     await emitStage({ stage: 'writing', written: 0, total: writingTotal });
 
     try {
       await this.store.commitImportedDeclarations({
         entries: write.entries,
+        restoreDeletedKeys: write.restored ? plan.restoredKeys : [],
         actor: commitActor,
         reason,
         runAt,
@@ -435,7 +439,7 @@ export class DeclarationsImportService {
     return {
       fetched: fetchedTotal,
       imported: write.imported,
-      updated: plan.updated,
+      updated: write.updated,
       skipped: write.skipped,
       reviewLocked: plan.reviewLocked,
       deletedSkipped: write.deletedSkipped,
@@ -724,8 +728,7 @@ function mergeDeclarationRows(
 
   fillIfBlank(merged, incoming, 'nhan_vien', 'staff_name_snapshot', assign, changedFields);
   fillIfBlank(merged, incoming, 'team', 'team_name_snapshot', assign, changedFields);
-  fillIfBlank(merged, incoming, 'agency', 'dai_ly', assign, changedFields);
-  fillIfBlank(merged, incoming, 'agency', 'agency_text', assign, changedFields);
+  fillAgencyAliasesIfBlank(merged, incoming, assign, changedFields);
   if (!licenceSettled(existing)) {
     // Q1: giay phep da chot (co ma nguon hoac dau quy tac) thi dot nhap sau khong cham nua.
     fillNumericIfPresent(merged, incoming, 'licenses', 'license_count', assign, changedFields);
@@ -893,6 +896,33 @@ function collectLicenseCodes(value: unknown, collector: (code: unknown) => void)
   }
   for (const part of text.split(/[\s,;|]+/g)) {
     collector(part);
+  }
+}
+
+const AGENCY_ALIAS_FIELDS = ['agency', 'dai_ly', 'agency_text'] as const;
+
+function resolveAgencyValue(record: Record<string, unknown>): string {
+  for (const field of AGENCY_ALIAS_FIELDS) {
+    const value = normalizeStr(record[field]);
+    if (value) return value;
+  }
+  return '';
+}
+
+/** N02: PG đọc/ghi qua `agency_text`; đồng bộ cả alias một lần, không gọi fillIfBlank hai lần trên cùng `agency`. */
+function fillAgencyAliasesIfBlank(
+  current: Record<string, unknown>,
+  incoming: Record<string, unknown>,
+  assign: (field: string, value: unknown) => void,
+  changedFields: Set<string>,
+): void {
+  const currentValue = resolveAgencyValue(current);
+  const incomingValue = resolveAgencyValue(incoming);
+  if (!currentValue && incomingValue) {
+    for (const field of AGENCY_ALIAS_FIELDS) {
+      assign(field, incomingValue);
+    }
+    changedFields.add('agency');
   }
 }
 

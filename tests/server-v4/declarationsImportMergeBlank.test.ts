@@ -118,3 +118,25 @@ describe('mergeDeclarationRows keeps existing values against blank/zero incoming
     expect(result.changed).toBe(false);
   });
 });
+
+describe('mergeDeclarationRows — đại lý alias đồng bộ (N02)', () => {
+  it('điền trống đồng bộ agency, dai_ly và agency_text (PG ưu tiên agency_text)', () => {
+    const existing = map({ agency: '', agency_text: '', dai_ly: '' });
+    const result = mergeDeclarationRows(existing, map({ agency: 'ABC' }));
+    expect(result.row).toMatchObject({ agency: 'ABC', agency_text: 'ABC', dai_ly: 'ABC' });
+    expect(result.changed).toBe(true);
+  });
+
+  it('nhập lại cùng giá trị không phát sinh thay đổi', () => {
+    const existing = map({ agency: 'ABC' });
+    const result = mergeDeclarationRows(existing, map({ agency: 'ABC' }));
+    expect(result.changed).toBe(false);
+  });
+
+  it('coi dai_ly đang có là đại lý hiện hữu, không ghi đè từ nguồn', () => {
+    const existing = { ...map({}), agency: '', agency_text: '', dai_ly: 'Giữ đại lý' };
+    const result = mergeDeclarationRows(existing, map({ agency: 'Mới' }));
+    expect(result.changed).toBe(false);
+    expect(result.row).toMatchObject({ dai_ly: 'Giữ đại lý', agency_text: '', agency: '' });
+  });
+});

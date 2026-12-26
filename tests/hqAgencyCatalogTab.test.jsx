@@ -67,6 +67,7 @@ function makeApi(overrides = {}) {
     overview: vi.fn().mockResolvedValue(overview),
     seedInUse: vi.fn().mockResolvedValue({ added: 1 }),
     saveBinding: vi.fn().mockResolvedValue({}),
+    addBinding: vi.fn().mockResolvedValue({}),
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
@@ -152,6 +153,26 @@ describe("HqAgencyCatalogTab", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Chuyển" }));
     await waitFor(() => expect(api.saveBinding).toHaveBeenCalledWith({ mst: "0100000001", company: "Công ty An Phát", agents: ["FCL"] }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã chuyển Công ty An Phát sang FCL.", { prefix: false }));
+  });
+
+  it("M03: thêm MST đang thuộc đại lý khác gửi lệnh hợp nhất, không thay danh sách", async () => {
+    const api = makeApi();
+    api.overview.mockResolvedValue({
+      ...overview,
+      agencies: overview.agencies.map((agency) =>
+        agency.label === "FCL"
+          ? { ...agency, companies: [company("0100000001", { company: "Công ty An Phát", otherAgencies: ["G&B"] })] }
+          : agency,
+      ),
+    });
+    await renderTab({ api });
+    selectAgency("FCL");
+    fireEvent.click(screen.getByRole("button", { name: "Thêm doanh nghiệp" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("MST doanh nghiệp"), { target: { value: "0100000001" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Thêm" }));
+    await waitFor(() => expect(api.addBinding).toHaveBeenCalledWith({ mst: "0100000001", company: "", agent: "FCL" }));
+    expect(api.saveBinding).not.toHaveBeenCalled();
   });
 
   it("Gỡ doanh nghiệp khỏi đại lý cần xác nhận và chỉ gỡ đúng đại lý đó", async () => {

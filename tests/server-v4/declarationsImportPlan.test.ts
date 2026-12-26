@@ -568,6 +568,42 @@ describe('buildDeclarationImportPlan license reconcile (B3)', () => {
 });
 
 
+describe('buildDeclarationImportPlan — đại lý alias (N02)', () => {
+  it('tờ trống đại lý nhập ABC: commit có agency_text; nhập lần hai unchanged', async () => {
+    const mappedBase = mapImportedDeclaration(goodRow('10512345678')) as Record<string, unknown>;
+    const existing = {
+      ...(mappedBase as Existing),
+      agency: '',
+      agency_text: '',
+      dai_ly: '',
+    };
+    const plan1 = await buildDeclarationImportPlan(makeDeps([existing]), {
+      rawRows: [goodRow('10512345678', { agency: 'ABC' })],
+    });
+    expect(plan1.updated).toBe(1);
+    expect(plan1.commitEntries[0]?.nextRecord).toMatchObject({
+      agency: 'ABC',
+      agency_text: 'ABC',
+      dai_ly: 'ABC',
+    });
+
+    const afterFirst = plan1.commitEntries[0].nextRecord as Existing;
+    const plan2 = await buildDeclarationImportPlan(makeDeps([afterFirst]), {
+      rawRows: [goodRow('10512345678', { agency: 'ABC' })],
+    });
+    expect(plan2.unchanged).toBe(1);
+    expect(plan2.commitEntries).toEqual([]);
+  });
+
+  it('đại lý đã có: nguồn trống không cập nhật', async () => {
+    const existing = mapImportedDeclaration(goodRow('10512345678', { agency: 'Đại lý cũ' })) as unknown as Existing;
+    const plan = await buildDeclarationImportPlan(makeDeps([existing]), {
+      rawRows: [goodRow('10512345678', { agency: '' })],
+    });
+    expect(plan.unchanged).toBe(1);
+  });
+});
+
 describe('buildDeclarationImportPlan — canonicalStaff theo timeline (design 5.6)', () => {
   // Stub lookup co canonicalStaff: 'huong nt' la alias cua Nguyen Thi Huong o To 2;
   // nguoi la tra rong (unknown).
@@ -586,6 +622,64 @@ describe('buildDeclarationImportPlan — canonicalStaff theo timeline (design 5.
     };
     return lookup;
   }
+
+  function makeTransferCanonicalStub() {
+    const lookup: ImportAssigneeLookup = {
+      async load() {
+        return {
+          resolve: () => ({ staff: '', team: '', reason: 'no_period' }),
+          isKnown: () => false,
+          canonicalStaff: (name: string, declaredAt: string) => {
+            if (name !== 'Nguyễn Thị Hương') return { name: '', team: '' };
+            if (declaredAt < '2026-11-15') return { name: 'Nguyễn Thị Hương', team: 'Tổ A' };
+            return { name: 'Nguyễn Thị Hương', team: 'Tổ B' };
+          },
+        };
+      },
+    };
+    return lookup;
+  }
+
+  it('N03: không team trong file — đóng dấu Tổ A/B theo ngày chuyển 15/11', async () => {
+    const deps = { ...makeDeps(), assignees: makeTransferCanonicalStub() };
+    const cases = [
+      { date: '2026-11-14', team: 'Tổ A' },
+      { date: '2026-11-15', team: 'Tổ B' },
+      { date: '2026-11-16', team: 'Tổ B' },
+    ] as const;
+    for (const [index, item] of cases.entries()) {
+      const plan = await buildDeclarationImportPlan(deps, {
+        rawRows: [
+          goodRow(`1051234567${index}`, {
+            date: item.date,
+            nhan_vien: 'Nguyễn Thị Hương',
+            team: '',
+          }),
+        ],
+      });
+      expect(plan.previewRows[0]).toMatchObject({
+        nhan_vien: 'Nguyễn Thị Hương',
+        team: item.team,
+        team_name_snapshot: item.team,
+      });
+    }
+  });
+
+  it('N03: tắt gán từ MST vẫn tra tổ của nhân viên đã có trong Excel theo ngày', async () => {
+    const plan = await buildDeclarationImportPlan(
+      { ...makeDeps(), assignees: makeTransferCanonicalStub() },
+      {
+        rawRows: [
+          goodRow('10512345670', { date: '2026-11-14', nhan_vien: 'Nguyễn Thị Hương' }),
+          goodRow('10512345671', { date: '2026-11-15', nhan_vien: '' }),
+        ],
+        autoAssignStaff: false,
+      },
+    );
+    expect(plan.previewRows[0]).toMatchObject({ nhan_vien: 'Nguyễn Thị Hương', team: 'Tổ A' });
+    expect(plan.previewRows[1]).toMatchObject({ nhan_vien: '', team: '' });
+    expect(plan.assignment.newTaxCodes).toEqual([]);
+  });
 
   it("staff 'huong nt' khong team, ngay 2026-12-05: ten chuan 'Nguyễn Thị Hương', team 'Tổ 2'", async () => {
     const raw = {

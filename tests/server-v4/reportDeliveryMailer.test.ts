@@ -1,0 +1,80 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  readReportEmailConfig,
+  sendReportEmail,
+} from '../../server-v4/src/modules/report-delivery/reportDeliveryMailer.ts';
+
+describe('reportDeliveryMailer', () => {
+  it('thiếu host thì trả chưa cấu hình, không ném', async () => {
+    const sendMail = vi.fn();
+    const result = await sendReportEmail(
+      {
+        to: ['ops@example.com'],
+        subject: 'Báo cáo KPI kỳ 2026-11 - Golden Logistics',
+        text: 'Kỳ 2026-11',
+        attachment: { filename: 'bao-cao-kpi-2026-11.xlsx', content: Buffer.from('xlsx') },
+      },
+      { env: {}, sendMail },
+    );
+
+    expect(result).toEqual({ ok: false, reason: 'unconfigured', error: 'chưa cấu hình email' });
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it('đọc cấu hình REPORT_* và gửi đúng người nhận kèm tệp', async () => {
+    const sendMail = vi.fn(async () => ({ messageId: 'fake-1' }));
+    const env = {
+      REPORT_EMAIL_HOST: 'smtp.internal',
+      REPORT_EMAIL_FROM: 'kpi@goldenlogistics.local',
+      REPORT_EMAIL_PORT: '587',
+    };
+
+    expect(readReportEmailConfig(env)?.transport.host).toBe('smtp.internal');
+
+    const result = await sendReportEmail(
+      {
+        to: ['ops@example.com', 'lead@example.com'],
+        subject: 'Báo cáo KPI kỳ 2026-11 - Golden Logistics',
+        text: 'Báo cáo KPI kỳ 2026-11',
+        attachment: { filename: 'bao-cao-kpi-2026-11.xlsx', content: Buffer.from('xlsx-bytes') },
+      },
+      { env, sendMail },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    const payload = sendMail.mock.calls[0]![0] as {
+      to: string;
+      subject: string;
+      attachments: Array<{ filename: string }>;
+    };
+    expect(payload.to).toContain('ops@example.com');
+    expect(payload.subject).toBe('Báo cáo KPI kỳ 2026-11 - Golden Logistics');
+    expect(payload.attachments[0]?.filename).toBe('bao-cao-kpi-2026-11.xlsx');
+  });
+
+  it('transport lỗi thì bắt và trả thông điệp, không ném', async () => {
+    const sendMail = vi.fn(async () => {
+      throw new Error('SMTP chết');
+    });
+    const result = await sendReportEmail(
+      {
+        to: ['ops@example.com'],
+        subject: 'Báo cáo KPI kỳ 2026-11 - Golden Logistics',
+        text: 'Kỳ 2026-11',
+        attachment: { filename: 'bao-cao-kpi-2026-11.xlsx', content: Buffer.from('xlsx') },
+      },
+      {
+        env: {
+          REPORT_SMTP_HOST: 'smtp.internal',
+          REPORT_EMAIL_FROM: 'kpi@goldenlogistics.local',
+        },
+        sendMail,
+      },
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/SMTP chết/);
+  });
+});

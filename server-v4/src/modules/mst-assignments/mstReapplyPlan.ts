@@ -62,7 +62,18 @@ export type ReapplyPlan = {
   manualOverridden: number;
   changes: ReapplyChange[];
   samples: ReapplySample[];
+  /** Dấu vân tay danh sách tờ + giá trị trước/sau; apply so với lượt xem trước. */
+  changeFingerprint: string;
 };
+
+export function reapplyChangeFingerprint(changes: readonly ReapplyChange[]): string {
+  return changes
+    .map((change) =>
+      [change.id, change.declarationNo, change.beforeStaff, change.afterStaff, change.beforeTeam, change.afterTeam].join('\u001f'),
+    )
+    .sort()
+    .join('\u001e');
+}
 
 /** includeManual: người dùng chủ động chọn ghi đè cả tờ khai đã sửa tay nhân viên (mặc định không). */
 export type ReapplyOptions = { includeManual?: boolean };
@@ -96,6 +107,7 @@ export function classifyReapply(
     manualOverridden: 0,
     changes: [],
     samples: [],
+    changeFingerprint: '',
   };
 
   for (const candidate of candidates) {
@@ -156,5 +168,6 @@ export function classifyReapply(
     }
   }
 
+  plan.changeFingerprint = reapplyChangeFingerprint(plan.changes);
   return plan;
 }

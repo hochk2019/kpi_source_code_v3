@@ -33,14 +33,17 @@ describe('createPostgresAiStore', () => {
     await store.saveLearning({ id: 'l1', kind: 'note', title: '', body: 'b', status: 'pending', createdBy: 'u', reviewedBy: '', uses: 0, helpful: 0, createdAt: T, updatedAt: T });
     await store.bumpLearning('l1', 'uses');
     await store.bumpLearning('l1', 'helpful');
+    await store.bumpLearning('l1', 'helpful', -1);
     await store.deleteLearning('l1');
     await store.saveAction({ id: 'a1', username: 'u', conversationId: 'v1', kind: 'assign_mst', payload: {}, status: 'pending', result: null, createdAt: T });
+    await store.claimAction('a1', 'u', 'confirm');
+    await store.claimAction('a1', 'u', 'cancel');
     await store.addUsage({ username: 'u', connectionName: 'A', kind: 'chat', promptTokens: 1, completionTokens: 2 });
     await store.saveBriefing({ username: 'u', day: '2026-12-21', content: 'c', readAt: '', createdAt: T });
     await store.markBriefingRead('u', '2026-12-21', T);
 
     expect(getDataVersion() - before).toBe(0);
-    expect(pool.calls).toHaveLength(14);
+    expect(pool.calls).toHaveLength(17);
     for (const call of pool.calls) {
       expect(call.text).toMatch(/^(INSERT INTO|UPDATE|DELETE FROM) ai_[a-z]+\b/);
     }
@@ -61,6 +64,20 @@ describe('createPostgresAiStore', () => {
     expect(await store.searchMessages('u', '  ', 5)).toEqual([]);
     pool.rows = [{ n: '1234' }];
     expect(await store.tokensSince(T)).toBe(1234);
+  });
+
+  it('A01: nhận việc chỉ khi còn chờ và chưa bị nhận', async () => {
+    const pool = new FakePool();
+    const store = createPostgresAiStore(pool as never);
+    pool.rows = [{ id: 'a1', username: 'u', conversation_id: 'v1', kind: 'assign_mst', payload: {}, status: 'pending', result: { claimed: true }, created_at: T }];
+    expect(await store.claimAction('a1', 'u', 'confirm')).toMatchObject({ id: 'a1', status: 'pending', result: { claimed: true } });
+    expect(pool.calls.at(-1)!.text).toMatch(/UPDATE ai_actions SET result/);
+    expect(pool.calls.at(-1)!.text).toMatch(/status = 'pending'/);
+    expect(pool.calls.at(-1)!.text).toMatch(/claimed/);
+    pool.rows = [];
+    expect(await store.claimAction('a1', 'u', 'cancel')).toBeNull();
+    expect(pool.calls.at(-1)!.text).toMatch(/status = 'cancelled'/);
+    expect(pool.calls.at(-1)!.text).toMatch(/status = 'pending'/);
   });
 
   it('migration 033 tạo đủ 8 bảng của trợ lý và chạy lại được', () => {

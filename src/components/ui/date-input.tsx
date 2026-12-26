@@ -5,11 +5,15 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/compon
 import { cn } from "@/lib/utils";
 import {
   buildCalendarMonthGrid,
+  describeIsoRangeViolation,
+  evaluateDateInputText,
   getTodayIso,
+  isCompleteDateText,
   isIsoOutOfRange,
   isValidIsoDate,
   isoToDisplayDate,
   parseDateTextToIso,
+  DATE_INPUT_MESSAGES,
 } from "./date-input.utils.ts";
 
 const WEEKDAY_LABELS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const;
@@ -53,6 +57,10 @@ export interface DateInputProps {
   "aria-invalid"?: boolean | "true" | "false";
   "aria-describedby"?: string;
   "data-testid"?: string;
+  /** Gọi khi trạng thái hợp lệ của ô đổi — dùng để chặn gửi biểu mẫu khi người dùng đang sửa chuỗi sai. */
+  onValidityChange?: (valid: boolean) => void;
+  /** Hiện dòng giải thích lỗi ngay dưới ô (mặc định bật). */
+  showInlineError?: boolean;
 }
 
 function resolveInitialView(value?: string, min?: string, max?: string): { year: number; month: number } {
@@ -99,22 +107,18 @@ export function DateInput({
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
   "data-testid": dataTestId,
+  onValidityChange,
+  showInlineError = true,
 }: DateInputProps) {
   const normalizedValue = isValidIsoDate(value) ? value.trim() : "";
   const [text, setText] = React.useState<string>(() => isoToDisplayDate(normalizedValue));
+  const [inlineError, setInlineError] = React.useState("");
   const [open, setOpen] = React.useState(false);
+  const inlineErrorId = React.useId();
   const [view, setView] = React.useState<{ year: number; month: number }>(() =>
     resolveInitialView(normalizedValue, min, max),
   );
   const inputRef = React.useRef<HTMLInputElement>(null);
-
-  React.useEffect(() => {
-    setText((prev) => {
-      const parsedPrev = parseDateTextToIso(prev);
-      if (parsedPrev === normalizedValue) return prev;
-      return isoToDisplayDate(normalizedValue);
-    });
-  }, [normalizedValue]);
 
   const emitIso = React.useCallback(
     (nextIso: string) => {
@@ -123,6 +127,54 @@ export function DateInput({
     },
     [name, onChange, onValueChange],
   );
+
+  const reportValidity = React.useCallback(
+    (valid: boolean) => {
+      onValidityChange?.(valid);
+    },
+    [onValidityChange],
+  );
+
+  const applyEvaluation = React.useCallback(
+    (raw: string, { onBlur }: { onBlur?: boolean } = {}) => {
+      const evaluation = evaluateDateInputText(raw, min, max);
+      if (!raw.trim()) {
+        setInlineError("");
+        reportValidity(true);
+        if (normalizedValue !== "") emitIso("");
+        return;
+      }
+      if (evaluation.valid) {
+        setInlineError("");
+        reportValidity(true);
+        setText(isoToDisplayDate(evaluation.iso));
+        if (evaluation.iso !== normalizedValue) emitIso(evaluation.iso);
+        if (evaluation.iso) {
+          const [y, m] = evaluation.iso.split("-").map(Number);
+          setView({ year: y, month: m - 1 });
+        }
+        return;
+      }
+      if (onBlur || isCompleteDateText(raw)) {
+        setInlineError(evaluation.message);
+        reportValidity(false);
+        return;
+      }
+      setInlineError("");
+      reportValidity(false);
+    },
+    [emitIso, max, min, normalizedValue, reportValidity],
+  );
+
+  React.useEffect(() => {
+    setText((prev) => {
+      const parsedPrev = parseDateTextToIso(prev);
+      if (parsedPrev === normalizedValue) return prev;
+      return isoToDisplayDate(normalizedValue);
+    });
+    setInlineError("");
+    onValidityChange?.(true);
+  }, [normalizedValue, onValidityChange]);
 
   const handleOpenChange = React.useCallback(
     (nextOpen: boolean) => {
@@ -138,28 +190,11 @@ export function DateInput({
   const handleTextChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const raw = event.target.value;
     setText(raw);
-    const parsed = parseDateTextToIso(raw);
-    if (parsed !== null) {
-      if (parsed !== normalizedValue) {
-        emitIso(parsed);
-      }
-      if (parsed) {
-        const [y, m] = parsed.split("-").map(Number);
-        setView({ year: y, month: m - 1 });
-      }
-    }
+    applyEvaluation(raw);
   };
 
   const handleBlur = () => {
-    const parsed = parseDateTextToIso(text);
-    if (parsed === null) {
-      setText(isoToDisplayDate(normalizedValue));
-      return;
-    }
-    setText(isoToDisplayDate(parsed));
-    if (parsed !== normalizedValue) {
-      emitIso(parsed);
-    }
+    applyEvaluation(text, { onBlur: true });
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -173,6 +208,14 @@ export function DateInput({
   };
 
   const handlePickIso = (iso: string) => {
+    if (iso && isIsoOutOfRange(iso, min, max)) {
+      const rangeMessage = describeIsoRangeViolation(iso, min, max) ?? DATE_INPUT_MESSAGES.invalidFormat;
+      setInlineError(rangeMessage);
+      reportValidity(false);
+      return;
+    }
+    setInlineError("");
+    reportValidity(true);
     setText(isoToDisplayDate(iso));
     if (iso !== normalizedValue) {
       emitIso(iso);
@@ -193,14 +236,18 @@ export function DateInput({
   const todayDisabled = isIsoOutOfRange(todayIso, min, max);
   const cells = React.useMemo(() => buildCalendarMonthGrid(view.year, view.month), [view.year, view.month]);
   const years = React.useMemo(() => buildYearOptions(view.year, min, max), [view.year, min, max]);
-  const isInvalid = ariaInvalid === true || ariaInvalid === "true";
+  const isInvalid =
+    ariaInvalid === true || ariaInvalid === "true" || Boolean(inlineError);
+  const describedBy = [ariaDescribedBy, inlineError ? inlineErrorId : null].filter(Boolean).join(" ") || undefined;
 
   return (
+    <div className="w-full min-w-0">
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverAnchor asChild>
         <div
           data-slot="date-input-wrapper"
           data-iso-value={normalizedValue}
+          data-date-valid={isInvalid ? "false" : "true"}
           className={cn(
             "inline-flex h-9 w-full min-w-0 items-center rounded-md border border-ds-border-subtle bg-ds-surface-card text-sm text-ds-text-primary shadow-xs transition-[color,box-shadow,border-color]",
             "focus-within:border-ds-accent focus-within:ring-2 focus-within:ring-ds-accent-ring/40",
@@ -223,8 +270,8 @@ export function DateInput({
             disabled={disabled}
             required={required}
             aria-label={ariaLabel}
-            aria-invalid={ariaInvalid}
-            aria-describedby={ariaDescribedBy}
+            aria-invalid={isInvalid ? true : ariaInvalid}
+            aria-describedby={describedBy}
             data-testid={dataTestId}
             data-slot="date-input"
             onChange={handleTextChange}
@@ -358,5 +405,11 @@ export function DateInput({
         </div>
       </PopoverContent>
     </Popover>
+    {showInlineError && inlineError ? (
+      <p id={inlineErrorId} role="alert" className="mt-1 text-xs text-ds-destructive">
+        {inlineError}
+      </p>
+    ) : null}
+    </div>
   );
 }

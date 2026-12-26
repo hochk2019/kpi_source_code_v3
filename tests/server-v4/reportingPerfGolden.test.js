@@ -168,6 +168,26 @@ async function view(query) {
   return payload;
 }
 
+async function compareSummaryWithGolden(query, expectedHash) {
+  const [full, summary] = await Promise.all([view(query), view({ ...query, rows: false })]);
+  const omitRows = ({ rows: _rows, ...item }) => item;
+  const oldSummary = {
+    ...full,
+    staff: { ...full.staff, items: full.staff.items.map(omitRows) },
+    teams: { ...full.teams, items: full.teams.items.map(omitRows) },
+  };
+  // Mốc cũ còn dòng chi tiết lồng trong thành viên. Giữ mốc để kiểm tra số liệu trước.
+  expect(hashOf(oldSummary)).toBe(expectedHash);
+  expect(oldSummary.teams.items.some((team) => team.members.some((member) => member.rows?.length))).toBe(true);
+  expect(summary).toEqual({
+    ...oldSummary,
+    teams: { ...oldSummary.teams, items: oldSummary.teams.items.map((team) => ({
+      ...team,
+      members: team.members.map(omitRows),
+    })) },
+  });
+}
+
 // Chụp 2026-12-18 trên HEAD (co.js + reportingLegacyMath.js chưa sửa), múi giờ máy UTC+7.
 // Cập nhật 2026-12-19 cho fix ô nhiễm GROUP_REGISTRY (kpiAdjustments.js): vỏ zero của nhóm động
 // ('error' trong fixture) không còn xuất hiện trên nhân viên/kỳ không có phiếu loại đó.
@@ -236,15 +256,11 @@ describe('golden master báo cáo (perf-read-speedup B2, R6)', () => {
   });
 
   it('ReportingService.getView tháng 11/2026 rows=false', async () => {
-    const payload = await view({ from: '2026-11-01', to: '2026-11-30', rows: false });
-    print('viewMonthNoRows', hashOf(payload));
-    expect(hashOf(payload)).toBe(GOLDEN.viewMonthNoRows);
+    await compareSummaryWithGolden({ from: '2026-11-01', to: '2026-11-30' }, GOLDEN.viewMonthNoRows);
   });
 
   it('ReportingService.getView 12 tháng 12/2025 → 11/2026', async () => {
-    const payload = await view({ from: '2025-12-01', to: '2026-11-30', rows: false });
-    print('view12Months', hashOf(payload), payload.summary.summary);
-    expect(hashOf(payload)).toBe(GOLDEN.view12Months);
+    await compareSummaryWithGolden({ from: '2025-12-01', to: '2026-11-30' }, GOLDEN.view12Months);
   });
 
   it('ReportingService.getDetail dòng của một nhân viên tháng 11/2026', async () => {

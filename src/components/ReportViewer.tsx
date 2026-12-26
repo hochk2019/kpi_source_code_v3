@@ -82,7 +82,9 @@ interface ReportViewerProps {
   onNavigate?: (target: string) => void;
 }
 
-const REPORTING_REFRESH_KEYS = [DECL_KEY, MST_KEY, RULES_KEY, TEAM_KEY, KPI_ADJUSTMENTS_KEY];
+// Nút Tải lại chỉ làm mới danh mục + read-model báo cáo; không kéo toàn bộ decl_rows_v1 (cng-utkz).
+// Đổi tờ khai xuyên tab vẫn refetch qua subscribe DECL_KEY bên dưới.
+const REPORTING_REFRESH_KEYS = [MST_KEY, RULES_KEY, TEAM_KEY, KPI_ADJUSTMENTS_KEY];
 const REPORT_VIEWER_SECTION_IDS = {
   explorer: "report-viewer-explorer",
 };

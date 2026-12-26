@@ -80,4 +80,29 @@ describe('PostgresAgencyCatalogStore', () => {
     expect(pool.log.at(-1)[1]).toEqual([['fcl']]);
     expect(await store.findByNormalizedLabels([])).toEqual([]);
   });
+
+  it('M06: tổng quan đại lý lấy tên nhân viên hiện hành, kể cả khi đã nghỉ', async () => {
+    const pool = createPool();
+    pool.query.mockImplementation(async (sql, params) => {
+      pool.log.push([sql, params]);
+      if (/FROM mst_assignments/.test(sql)) {
+        return {
+          rows: [{
+            tax_code: '0100000001',
+            person_import_name: 'Tên mới',
+            person_export_name: '',
+            company_name: 'Công ty A',
+          }],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const facts = await new PostgresAgencyCatalogStore(pool).readOverviewFacts('2026-12-25');
+    const staffSql = pool.log.map(([sql]) => sql).find((sql) => /FROM mst_assignments/.test(sql));
+    expect(staffSql).toContain('LEFT JOIN team_members');
+    expect(staffSql).toContain('full_name');
+    expect(facts.staff[0]).toMatchObject({ taxCode: '0100000001', personImport: 'Tên mới' });
+  });
 });

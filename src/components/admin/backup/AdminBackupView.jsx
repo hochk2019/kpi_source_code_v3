@@ -33,6 +33,8 @@ export default function AdminBackupView() {
   const [failed, setFailed] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [importingLarge, setImportingLarge] = useState(false);
+  const [largeImportName, setLargeImportName] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
   const [undoOpen, setUndoOpen] = useState(false);
   const [undoing, setUndoing] = useState(false);
@@ -90,21 +92,31 @@ export default function AdminBackupView() {
     if (backingUp) return;
     setBackingUp(true);
     try {
-      await adminApi.runBackup();
+      const result = await adminApi.runBackup();
       toast.success(copy.toasts.backedUp, { prefix: false });
+      const createdSize = Number(result?.item?.sizeBytes ?? result?.sizeBytes ?? 0);
+      const uploadLimit = Number(data?.maxUploadBytes) || 64 * 1024 * 1024;
+      if (createdSize > uploadLimit) {
+        toast.error(copy.toolbar.createdTooLarge, { prefix: false });
+      }
       load();
     } catch (apiError) {
       toast.error(apiError?.message || copy.toasts.actionError, { prefix: false });
     } finally {
       setBackingUp(false);
     }
-  }, [backingUp, load]);
+  }, [backingUp, load, data?.maxUploadBytes]);
 
   const handleFileChosen = useCallback(
     async (event) => {
       const file = event.target.files?.[0];
       event.target.value = "";
       if (!file || uploading) return;
+      const uploadLimit = Number(data?.maxUploadBytes) || 64 * 1024 * 1024;
+      if (file.size > uploadLimit) {
+        toast.error(copy.toolbar.uploadTooLarge, { prefix: false });
+        return;
+      }
       setUploading(true);
       try {
         const result = await adminApi.uploadBackup(file);
@@ -119,8 +131,27 @@ export default function AdminBackupView() {
         setUploading(false);
       }
     },
-    [uploading, load],
+    [uploading, load, data?.maxUploadBytes],
   );
+
+  const handleLargeImport = useCallback(async () => {
+    const name = largeImportName.trim();
+    if (!name || importingLarge) return;
+    setImportingLarge(true);
+    try {
+      const result = await adminApi.importServerBackup(name);
+      const item = result?.item ?? result;
+      setLargeImportName("");
+      load();
+      if (item?.id) {
+        setRestoreTarget(item);
+      }
+    } catch (apiError) {
+      toast.error(apiError?.message || copy.toasts.actionError, { prefix: false });
+    } finally {
+      setImportingLarge(false);
+    }
+  }, [largeImportName, importingLarge, load]);
 
   const handleDownload = useCallback(async (id) => {
     try {
@@ -284,7 +315,13 @@ export default function AdminBackupView() {
         <div className="flex flex-wrap items-center gap-2 text-sm text-ds-text-secondary">
           <span>
             {fillCopy(copy.toolbar.saveAt, {
-              "thư mục": settings.directory || copy.toolbar.defaultDirectory,
+              "thư mục":
+                settings.directory ||
+                (data?.directoryLocked
+                  ? fillCopy(copy.toolbar.dockerDirectory, {
+                      "thư mục": data?.volumeDirectory || "/app/backups",
+                    })
+                  : copy.toolbar.defaultDirectory),
             })}
           </span>
           <button
@@ -314,6 +351,23 @@ export default function AdminBackupView() {
         </div>
       </div>
 
+      <p className="text-sm text-ds-text-secondary">{copy.toolbar.uploadLimit}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex min-w-56 flex-col gap-1 text-sm text-ds-text-primary">
+          <span>{copy.toolbar.largeImportLabel}</span>
+          <input
+            type="text"
+            value={largeImportName}
+            onChange={(event) => setLargeImportName(event.target.value)}
+            placeholder={copy.toolbar.largeImportPlaceholder}
+            className={SELECT_CLASS}
+          />
+        </label>
+        <Button type="button" variant="outline" disabled={importingLarge || !largeImportName.trim()} onClick={handleLargeImport}>
+          {copy.toolbar.largeImportAction}
+        </Button>
+      </div>
+
       <BackupTable
         items={items}
         now={now}
@@ -324,6 +378,8 @@ export default function AdminBackupView() {
       {folderOpen ? (
         <FolderDialog
           initialDirectory={settings.directory}
+          directoryLocked={Boolean(data?.directoryLocked)}
+          volumeDirectory={data?.volumeDirectory || ""}
           onCancel={() => setFolderOpen(false)}
           onSave={async (directory) => {
             await saveSettings({ directory }, { throwOnError: true });

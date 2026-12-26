@@ -81,6 +81,7 @@ export default function EditPeriodDateDialog({ open, member, entry, today, previ
       if (kind !== "leave" && ticked && willChange > 0) {
         command.updateDeclarations = true;
         command.expectedDeclarations = willChange;
+        if (preview?.changeFingerprint) command.expectedDeclarationFingerprint = preview.changeFingerprint;
       }
       await onSubmit?.(command);
       onClose?.();
