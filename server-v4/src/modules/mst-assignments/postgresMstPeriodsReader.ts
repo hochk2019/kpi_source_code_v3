@@ -27,12 +27,23 @@ const READ_OVERVIEW_PERIODS_SQL =
   "COALESCE(ma.status, '') AS status, " +
   'ma.origin AS origin, ma.created_at::text AS created_at, ' +
   'b.id::text AS agency_binding_id, ' +
+  'r.payer_names, ' +
   "COALESCE(b.company_name, '') AS agency_company " +
   'FROM mst_assignments ma ' +
   'LEFT JOIN team_members im ON im.id = ma.import_member_id ' +
   'LEFT JOIN team_members em ON em.id = ma.export_member_id ' +
   'LEFT JOIN teams t ON t.id = ma.team_id ' +
-  'LEFT JOIN tax_code_agency_bindings b ON b.tax_code = ma.tax_code';
+  'LEFT JOIN tax_code_agency_bindings b ON b.tax_code = ma.tax_code ' +
+  `LEFT JOIN (
+     SELECT DISTINCT ON (tax_code) tax_code,
+       CASE WHEN role = 'via_agency' THEN ARRAY[agency_name] ||
+         ARRAY(SELECT p->>'name' FROM jsonb_array_elements(additional_agencies) p) ||
+         CASE WHEN allow_direct THEN ARRAY['Trực tiếp'] ELSE ARRAY[]::text[] END
+       WHEN role = 'direct' THEN ARRAY['Trực tiếp']
+       ELSE ARRAY['Đại lý thuê Golden'] END AS payer_names
+     FROM mst_commercial_roles WHERE effective_from <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+     ORDER BY tax_code, effective_from DESC, revision DESC
+   ) r ON r.tax_code = ma.tax_code`;
 
 // Chi tiết một MST dùng đúng projection mở rộng của overview để agency đi cùng từng giai đoạn.
 const READ_PERIODS_FOR_TAX_CODE_SQL =
@@ -100,6 +111,7 @@ type PeriodRow = {
   origin?: unknown;
   created_at?: unknown;
   agency_binding_id?: unknown;
+  payer_names?: string[];
   agency_company?: unknown;
 };
 
@@ -233,6 +245,7 @@ function mapPeriodRow(row: PeriodRow, agentsByBinding: Map<string, string[]>): O
     status: normalizeText(row.status),
     origin: normalizeText(row.origin),
     created_at: normalizeText(row.created_at),
+    ...(row.payer_names?.length ? { payerNames: row.payer_names } : {}),
     agency: bindingId
       ? { agents: agentsByBinding.get(bindingId) ?? [], company: normalizeText(row.agency_company) }
       : null,

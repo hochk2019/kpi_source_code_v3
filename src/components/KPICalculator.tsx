@@ -158,7 +158,7 @@ const KPICalculator = ({
             <TabPanel panelRootId={getAppTabRootId('mst-hq')} tabLabel="Gán MST và Đại lý">
 
               <PAGE_MODULES.MSTAssignment
-                currentUser={effectiveAuth}
+                currentUser={accountAuth === undefined ? auth ?? null : accountAuth}
                 canManageMst={canMstEdit}
                 canManageHq={canMstEdit}
               />

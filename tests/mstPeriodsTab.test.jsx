@@ -145,7 +145,7 @@ describe("MstPeriodsTab — danh sách read-only (D2)", () => {
       "Áp dụng từ",
       "Giai đoạn",
       "Tờ khai",
-      "Đại lý HQ",
+      "Bên thuê / đại lý",
       "Thao tác",
     ]);
 

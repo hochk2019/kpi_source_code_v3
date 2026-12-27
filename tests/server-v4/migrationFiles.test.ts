@@ -301,7 +301,9 @@ describe('Migration SQL Content', () => {
         m.name !== 'operator_review' &&
         // Lịch sử vai trò chỉ ghi thêm, thời điểm lưu đặt lúc INSERT.
         m.name !== 'mst_commercial_roles' &&
-        m.name !== 'slip_beneficiary',
+        m.name !== 'slip_beneficiary' &&
+        // Chỉ thêm cột và chỉ mục vào hai bảng hiện hữu.
+        m.name !== 'multiple_payers',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');
@@ -540,6 +542,13 @@ describe('migration 028 admin_area', () => {
     expect(roles?.up).toContain('PRIMARY KEY (tax_code, revision)');
     expect(roles?.up).toContain('CHECK (opens_declarations OR handles_services)');
     expect(roles?.up).not.toMatch(/ALTER TABLE|UPDATE mst_assignments|UPDATE kpi_adjustments/);
+  });
+
+  it('thêm quan hệ đồng thời và quyết định từng tờ, không ghi lại dữ liệu cũ', () => {
+    const up = allMigrations.find(m => m.version === 39)?.up;
+    expect(up).toContain('additional_agencies');
+    expect(up).toContain('payer_decision');
+    expect(up).not.toMatch(/UPDATE |DELETE FROM|INSERT INTO/);
   });
 
   it('bổ sung doanh nghiệp được phục vụ mà không ghi lại phiếu lịch sử', () => {

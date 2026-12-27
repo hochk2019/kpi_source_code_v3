@@ -88,7 +88,7 @@ function addPage(summary: ReconcileSummary, plan: ReconcilePlan, checked: number
  * Closure quy tắc theo ngày tờ khai (design 5.4): mốc thắng là mốc của resolveRuleEntry, không có
  * mốc nào khớp (ngày rỗng/không hợp lệ) thì dự phòng về bộ đang áp dụng.
  */
-function buildRulesForDate(rules: ActiveLicenseRules): (ymd: string) => { ruleSet: KpiRuleSet; stamp: string } {
+export function buildRulesForDate(rules: ActiveLicenseRules): (ymd: string) => { ruleSet: KpiRuleSet; stamp: string } {
   const timeline = Array.isArray(rules.timeline) ? rules.timeline : [];
   const entries = timeline.map((item) => item.entry);
   const fallback = { ruleSet: rules.ruleSet, stamp: rules.stamp };

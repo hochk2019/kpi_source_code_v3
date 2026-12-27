@@ -8,6 +8,8 @@ import {
   normalizeStr,
 } from '../../legacy/legacy-normalizers.js';
 import type { KpiRuleSet } from '../kpi-rules/kpiRuleDefaults.js';
+import { resolvePayer, type PayerRole } from '../mst-roles/declarationPayers.js';
+import { resolveRuleEntry } from '../../../../packages/domain/src/ruleTimeline.js';
 import type { RuleTimelineEntry } from '../../../../packages/domain/src/ruleTimeline.js';
 import { isRegistrableTaxCode, type Assignee } from '../mst-assignments/mstPeriodRules.js';
 import type { DeclarationRecord, DeclarationsRepository } from './DeclarationsRepository.js';
@@ -111,7 +113,7 @@ export type ImportLicenseRulesLookup = {
 };
 
 export type DeclarationImportPlanDeps = {
-  store: Pick<DeclarationsStore, 'readEcusSyncConfig'>;
+  store: Pick<DeclarationsStore, 'readEcusSyncConfig' | 'readPayerRoles'>;
   repository: Pick<
     DeclarationsRepository,
     'listDeclarationsByKeys' | 'listDeclarations' | 'coerceDeclarationRecord'
@@ -219,14 +221,27 @@ export async function buildDeclarationImportPlan(
     }
   }
   const mappedRows = rawRows.map((rawRow) => mapImportedDeclaration(rawRow, mapOptions));
+  const roles = new Map<string, PayerRole[]>();
+  const codes = new Set(mappedRows.filter(r => r && !workingByKey.has(r.key) && String(r.date) >= '2026-12-01')
+    .map(r => String(r?.mst ?? '')).filter(Boolean));
+  if (codes.size && deps.store.readPayerRoles) {
+    for (const r of await deps.store.readPayerRoles([...codes])) {
+      const group = roles.get(r.mst) ?? [];
+      group.push(r);
+      roles.set(r.mst, group);
+    }
+  }
+  const restoreCandidates = roles.size && !payload.includeHardDeleted && missingKeys.length
+    ? new Set(await deps.repository.listDeletedDeclarationKeys?.(missingKeys) ?? []) : null;
   const autoAssignStaff = payload.autoAssignStaff !== false;
   // Tắt gán theo MST vẫn tra tổ theo ngày nếu Excel đã có nhân viên.
   const needsRoster = mappedRows.some((row) => row && normalizeStr(row.nhan_vien));
   const lookup = deps.assignees && (autoAssignStaff || needsRoster) ? await deps.assignees.load() : null;
   // R3.5: không đọc được quy tắc giấy phép thì nhập vẫn tiếp tục như trước; phần đối chiếu sau commit tự báo lỗi.
-  const licenseRuleSet = deps.licenseRules
-    ? await deps.licenseRules.load().then((loaded) => loaded?.ruleSet ?? null).catch(() => null)
+  const licenseRules = deps.licenseRules
+    ? await deps.licenseRules.load().catch(() => null)
     : null;
+  const timeline = licenseRules?.timeline?.map(r => r.entry) ?? [];
   const previewRows: DeclarationsImportPreviewRow[] = [];
   const commitEntries: DeclarationImportCommitEntry[] = [];
   const issues: ImportPlanIssue[] = [];
@@ -363,6 +378,19 @@ export async function buildDeclarationImportPlan(
       }
     }
     if (!existing) {
+      const day = String(mapped.date ?? '');
+      const role = day >= '2026-12-01' && !deletedKeys.has(mapped.key) && !restoreCandidates?.has(mapped.key)
+        ? roles.get(mappedMst)?.find(r => r.day <= day) : undefined;
+      const decision = resolvePayer(role, String(mapped.agency_text ?? ''));
+      if (decision) {
+        const agency = decision.candidates.find(a => a.taxCode === decision.payerTaxCode)?.name ?? '';
+        mapped.agency_text = mapped.agency = mapped.dai_ly = agency;
+        mapped.payerDecision = decision;
+        mapped.payerState = decision.state;
+        mapped.payerSuggestion = decision.state === 'pending' ? decision.candidates[0]?.name : '';
+      }
+      const hit = decision && timeline.length ? resolveRuleEntry(timeline, day) : null;
+      const licenseRuleSet = (hit && licenseRules?.timeline?.find(r => r.entry === hit)?.ruleSet) ?? licenseRules?.ruleSet;
       if (licenseRuleSet) {
         const reconciled = reconcileLicenseCodes(
           { sourceCodes: mapped.licenseSourceCodes, agencyText: String(mapped.agency_text ?? '') },
@@ -423,7 +451,7 @@ export async function buildDeclarationImportPlan(
   }
 
   const insertKeys = commitEntries.filter((entry) => entry.kind === 'insert').map((entry) => entry.key);
-  const restoredKeys = payload.includeHardDeleted
+  const restoredKeys = restoreCandidates ? insertKeys.filter(key => restoreCandidates.has(key)) : payload.includeHardDeleted
     ? insertKeys.filter((key) => deletedKeys.has(key))
     : (await deps.repository.listDeletedDeclarationKeys?.(insertKeys)) ?? [];
   const restored = restoredKeys.length;

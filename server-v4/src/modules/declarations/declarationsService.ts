@@ -122,6 +122,9 @@ export class DeclarationsService {
     }
 
     const normalizedPatch = normalizeDeclarationPatch(payload);
+    if (target.current.payerState && normalizedPatch.requestedFields.includes('agency')) {
+      throw new DeclarationsHttpError(409, 'payer_managed', 'Tờ có quan hệ theo ngày. Hãy dùng Xác nhận bên thuê cho tờ đang chờ.');
+    }
     if (normalizedPatch.requestedFields.length === 0) {
       throw new DeclarationsHttpError(400, 'invalid_request', 'Không có trường tờ khai hợp lệ để cập nhật.');
     }

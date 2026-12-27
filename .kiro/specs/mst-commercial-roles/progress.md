@@ -1,5 +1,13 @@
 # Tiến độ
 
+## cng-324k ngày 27/12/2026
+
+Kho thử áp dụng 039. Tạo một hồ sơ mẫu qua FCL, JNB và trực tiếp. Hai đại lý đều tra thấy khách, phiếu trả về cả ba bên thuê. Nhập tệp mẫu qua API, ba tờ chờ và một tờ có FCL. Chrome 4180 kiểm tra mục Công cụ, hai giao diện, bốn chiều rộng và khách không có quyền. Xác nhận hai tờ qua JNB và một tờ trực tiếp. Cùng mã ZB02, lần lượt đạt 0,6 / 0,6 / 1 / 1 điểm. Ba sự kiện xác nhận. Nhập lại không thêm hoặc sửa tờ. Yêu cầu đã cũ trả 409.
+
+Đã dọn hồ sơ, quan hệ, bốn tờ và hai lượt nhập thử. Đối chiếu 37.554 tờ ban đầu, 487 giai đoạn và 292 phiếu khớp. Trong lúc kiểm tra kho thử phát sinh thêm 50 tờ ngoài mẫu, giữ nguyên. Không kiểm thử bằng dữ liệu ECUS thật có nhiều bên thuê. Danh mục HQ cũ và các tờ trước ngày hiệu lực không được phân loại lại.
+
+Toàn bộ 787 tệp đạt, 8.678 ca đạt, 2 ca bỏ qua theo cấu hình. Sau khi bổ sung hiển thị bên thuê tại danh sách MST và bảo vệ khi xác nhận trong lúc nhập, kiểm tra lại 165 ca máy chủ và 137 ca giao diện.
+
 Lan duyệt mẫu sửa vai trò MST. Đã triển khai và nghiệm thu riêng trên PostgreSQL thử.
 
 Đã áp cập nhật 037 riêng cho PostgreSQL thử. Kiểm tra quyền ghi của tài khoản máy chủ, danh sách đại lý theo ngày, khách qua đại lý, đổi sang chỉ dịch vụ khi đã có người phụ trách, hai lượt ghi đồng thời và giữ lịch sử. Nhân viên chỉ xem đọc được vai trò, yêu cầu ghi trả 403.

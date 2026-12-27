@@ -11,13 +11,18 @@ export class MstRoleError extends Error {
 const roleInput = z.object({
   role: z.enum(['direct', 'via_agency', 'agency']),
   agencyTaxCode: z.string().refine(isRegistrableTaxCode).nullable(),
+  additionalAgencyTaxCodes: z.array(z.string().refine(isRegistrableTaxCode)).optional(),
+  allowDirect: z.boolean().optional(),
   opensDeclarations: z.boolean(),
   handlesServices: z.boolean(),
   effectiveFrom: z.string(),
   expectedRevision: z.string().regex(/^[1-9]\d{0,18}$/).nullable(),
 }).strict();
 
-type Change = Omit<z.infer<typeof roleInput>, 'expectedRevision'> & { agencyName: string | null };
+type Change = Omit<z.infer<typeof roleInput>, 'expectedRevision' | 'additionalAgencyTaxCodes'> & {
+  agencyName: string | null;
+  additionalAgencies?: Array<{ taxCode: string; name: string }>;
+};
 export type MstRoleVersion = Change & {
   revision: string;
   taxCode: string;
@@ -84,7 +89,7 @@ export class MstCommercialRoles {
     if (!canManage(actor)) throw new MstRoleError(403, 'forbidden', 'Bạn cần quyền Sửa MST để lưu vai trò.');
     const parsed = roleInput.safeParse(payload);
     if (!parsed.success) throw new MstRoleError(400, 'invalid_role', 'Thông tin vai trò MST chưa hợp lệ.');
-    const { expectedRevision, ...change } = parsed.data;
+    const { expectedRevision, additionalAgencyTaxCodes = [], ...change } = parsed.data;
     const { role, agencyTaxCode, effectiveFrom, opensDeclarations, handlesServices } = change;
     if (!validDate(effectiveFrom) || effectiveFrom < vietnamYmd(this.now())) {
       throw new MstRoleError(400, 'invalid_role_date', 'Chọn ngày hiệu lực từ hôm nay trở đi.');
@@ -96,32 +101,38 @@ export class MstCommercialRoles {
       throw invalidAgency();
     }
 
+    const codes = agencyTaxCode ? [agencyTaxCode, ...additionalAgencyTaxCodes] : [];
+    if ((!agencyTaxCode && (additionalAgencyTaxCodes.length || change.allowDirect)) ||
+        codes.includes(taxCode) || new Set(codes).size !== codes.length) throw invalidAgency();
     await this.store.transaction(async store => {
       await profileOf(store, taxCode);
       const history = await store.history(taxCode);
       const latest = history[0];
       if (latest && latest.effectiveFrom === effectiveFrom && latest.role === role &&
+          Boolean(latest.allowDirect) === Boolean(change.allowDirect) &&
+          (latest.additionalAgencies ?? []).map(a => a.taxCode).join(',') === additionalAgencyTaxCodes.join(',') &&
           latest.agencyTaxCode === agencyTaxCode && latest.opensDeclarations === opensDeclarations &&
           latest.handlesServices === handlesServices) return;
       if ((latest?.revision ?? null) !== expectedRevision) {
         throw new MstRoleError(409, 'stale_role', 'Vai trò vừa được cập nhật. Tải lại hồ sơ rồi lưu lại.');
       }
       const until = history.map(row => row.effectiveFrom).filter(date => date > effectiveFrom).sort()[0] ?? null;
-      let agencyName: string | null = null;
-      if (agencyTaxCode) {
-        const agency = await store.profile(agencyTaxCode);
-        const roles = await store.history(agencyTaxCode);
+      const parties = [];
+      for (const code of codes) {
+        const agency = await store.profile(code);
+        const roles = await store.history(code);
         const active = effective(roles, effectiveFrom);
         const futureDates = new Set(roles.map(row => row.effectiveFrom)
           .filter(date => date > effectiveFrom && (!until || date < until)));
         if (!agency || (active ? active.role !== 'agency' : !agency.agencyId) ||
             [...futureDates].some(date => effective(roles, date)?.role !== 'agency')) throw invalidAgency();
-        agencyName = agency.agencyName || agency.name;
+        parties.push({ taxCode: code, name: agency.agencyName || agency.name });
       }
       if (role !== 'agency' && await store.agencyInUse(taxCode, effectiveFrom, until)) {
         throw new MstRoleError(409, 'agency_in_use', 'Đại lý còn khách liên kết trong giai đoạn này. Hãy sửa quan hệ của khách trước.');
       }
-      await store.append(taxCode, { ...change, agencyName }, actor.username);
+      await store.append(taxCode, { ...change, agencyName: parties[0]?.name ?? null,
+        additionalAgencies: parties.slice(1) }, actor.username);
     });
     return this.read(taxCode, actor);
   }
@@ -132,15 +143,22 @@ export class MstCommercialRoles {
     const beneficiary = { taxCode, name: profile.name };
     const role = effective(history, date);
     if (!role) return { beneficiary, payer: null };
-    const payer = role.agencyTaxCode ? await this.store.profile(role.agencyTaxCode) : profile;
-    if (!payer) return { beneficiary, payer: null };
+    const payer = this.payerOption(role.agencyTaxCode ? await this.store.profile(role.agencyTaxCode) : profile, role.role === 'direct');
+    const alternatives = await Promise.all((role.additionalAgencies ?? []).map(a => this.store.profile(a.taxCode)));
+    const options = alternatives.map(item => this.payerOption(item, false));
+    if (role.allowDirect) options.push(this.payerOption(profile, true));
+    return { beneficiary, payer, ...(options.length ? { alternativePayers: options.filter(Boolean) } : {}) };
+  }
+
+  private payerOption(payer: MstRoleProfile | null, direct: boolean) {
+    if (!payer) return null;
     const service = payer.serviceRegistered;
-    if (payer.agencyId && (role.role !== 'direct' || !payer.customerName)) {
-      return { beneficiary, payer: { id: 'agency:' + payer.agencyId, name: payer.agencyName || payer.name, taxCode: payer.taxCode, kind: 'agency', service } };
+    if (payer.agencyId && (!direct || !payer.customerName)) {
+      return { id: 'agency:' + payer.agencyId, name: payer.agencyName || payer.name, taxCode: payer.taxCode, kind: 'agency', service };
     }
-    if (!payer.customerName) return { beneficiary, payer: null };
-    return { beneficiary, payer: { id: 'mst:' + payer.taxCode, name: payer.customerName, taxCode: payer.taxCode,
-      kind: payer.opensDeclarations ? 'company' : 'service', service } };
+    if (!payer.customerName) return null;
+    return { id: 'mst:' + payer.taxCode, name: payer.customerName, taxCode: payer.taxCode,
+      kind: payer.opensDeclarations ? 'company' : 'service', service };
   }
 
   async agenciesOn(date: string) {

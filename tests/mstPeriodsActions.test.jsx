@@ -610,6 +610,34 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     expect(mocks.toast.success).toHaveBeenCalledWith("Đã gán nhân viên cho 1 MST", { prefix: false });
   });
 
+  it.each([
+    [PENDING_ITEM, "Chưa có đại lý", "Công ty trong tờ khai:"],
+    [ASSIGNED_ITEM, "Đại lý A", "Công ty:"],
+  ])("hiện trạng thái đại lý và ẩn tên công ty trùng trong hồ sơ MST $mst", async (item, summary, repeatedLabel) => {
+    const user = userEvent.setup();
+    renderTab();
+    await waitForRows();
+    await user.click(screen.getByRole("row", { name: new RegExp(item.mst) }));
+    const panel = await screen.findByRole("dialog", { name: item.mst });
+    const agency = await within(panel).findByRole("region", { name: /^Đại lý HQ/ });
+    expect(within(agency).getByText(summary)).toBeTruthy();
+    expect(within(agency).getByRole("button", { name: "Gán đại lý…" })).toBeTruthy();
+    expect(agency.textContent).not.toContain(repeatedLabel);
+  });
+
+  it("giữ tên trên tờ khai khi tên đó khác hồ sơ MST", async () => {
+    const user = userEvent.setup();
+    const detail = makePendingDetail(PENDING_ITEM);
+    detail.suggested.company = "Tên khác trên tờ khai";
+    mocks.getDetail.mockResolvedValue(detail);
+    renderTab();
+    await waitForRows();
+    await user.click(screen.getByRole("row", { name: new RegExp(PENDING_ITEM.mst) }));
+    const panel = await screen.findByRole("dialog", { name: PENDING_ITEM.mst });
+    const agency = await within(panel).findByRole("region", { name: /^Đại lý HQ/ });
+    expect(within(agency).getByText(/Tên khác trên tờ khai/)).toBeTruthy();
+  });
+
   it("Gán đại lý từ panel của MST đã có người → chỉ ghi agency, không đụng phần nhân viên", async () => {
     const user = userEvent.setup();
     renderTab();

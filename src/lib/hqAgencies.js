@@ -159,6 +159,7 @@ export function createHQAgencyStore({
     if (!agencyMap || agencyMap.size === 0) return list;
 
     return list.map((row) => {
+      if (row?.payerState) return row;
       const mst = normalizeMST(row?.mst);
       if (!mst) return row;
 

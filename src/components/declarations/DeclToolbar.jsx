@@ -47,6 +47,7 @@ export default function DeclToolbar({
   listError = false,
   canSavePresets = true, // khách (chưa đăng nhập): không có bộ lọc đã lưu, không gọi máy chủ
   onOpenOperatorReview,
+  onOpenPayers,
 }) {
   const staffOptions = options?.staff ?? [];
   const teamOptions = options?.teams ?? [];
@@ -112,6 +113,8 @@ export default function DeclToolbar({
     setToolsValue("");
     if (value === "deleted") {
       onApplyParams(deletedActive ? { deleted: "", page: "" } : { deleted: "1", page: "" });
+    } else if (value === "payers") {
+      onOpenPayers?.();
     } else if (value === "reload") {
       onReload();
     }
@@ -272,6 +275,7 @@ export default function DeclToolbar({
         onChange={(event) => handleToolsChange(event.target.value)}
       >
         <option value="">{TOOLS.menu}</option>
+        {onOpenPayers && <option value="payers">Xác nhận bên thuê</option>}
         <option value="deleted">{deletedActive ? TOOLS.hideDeleted : TOOLS.showDeleted}</option>
         <option value="reload">{TOOLS.reloadList}</option>
       </select>

@@ -80,7 +80,7 @@ export const MST_PERIODS_COPY = deepFreeze({
     effectiveFrom: "Áp dụng từ",
     period: "Giai đoạn",
     declarations: "Tờ khai",
-    agency: "Đại lý HQ",
+    agency: "Bên thuê / đại lý",
     actions: "Thao tác",
   },
   declarationsCell: {
@@ -147,7 +147,7 @@ export const MST_PERIODS_COPY = deepFreeze({
       retry: "Tải lại",
     },
     agency: {
-      title: "Đại lý HQ dùng cho KPI",
+      title: "Đại lý HQ (KPI)",
       bindingCompany: "Công ty: {company}",
       suggestedCompany: "Công ty trong tờ khai: {company}",
       assign: "Gán đại lý…",

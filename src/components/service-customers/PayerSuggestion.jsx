@@ -44,7 +44,7 @@ export default function PayerSuggestion({ initialMst = "", initialDay, minDay, m
         throw new Error("Không đọc được gợi ý bên thuê. Hãy thử lại.");
       }
       const beneficiary = response.beneficiary?.taxCode === tax.normalized ? response.beneficiary : undefined;
-      setResult({ payer: response.payer, beneficiary, day });
+      setResult({ payer: response.payer, alternatives: response.alternativePayers, beneficiary, day });
     } catch (err) {
       if (id === requestId.current) setResult({
         error: err?.status === 501 ? "Kho dữ liệu hiện tại chưa hỗ trợ gợi ý bên thuê." : err?.message || "Không tra được bên thuê.",
@@ -92,6 +92,12 @@ export default function PayerSuggestion({ initialMst = "", initialDay, minDay, m
             Bên thuê được gợi ý <strong>{result.payer.name}</strong> ({result.payer.taxCode})
           </p>
           <Button type="button" className={customerButton} onClick={() => onApply(result.payer, result.day, result.beneficiary)}>Dùng gợi ý</Button>
+          {result.alternatives?.map(item => (
+            <Button key={item.id} type="button" variant="outline" className={customerButton}
+              onClick={() => onApply(item, result.day, result.beneficiary)}>
+              {item.taxCode === result.beneficiary?.taxCode ? "Trực tiếp" : item.name} ({item.taxCode})
+            </Button>
+          ))}
         </div>
       )}
     </div>

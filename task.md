@@ -1,5 +1,17 @@
 ## Handoff
 
+Done — cng-324k. Một MST có nhiều bên thuê và có thể làm trực tiếp. Tờ mới không rõ bên thuê chờ xác nhận riêng hoặc theo nhóm.
+Verify — 4180 và 5001, nhập 4 tờ, xác nhận 3, nhập lại không đổi. Đã dọn mẫu và đối chiếu kho thử. Xem .kiro/specs/mst-commercial-roles/progress.md.
+Risk — Điểm giấy phép của tờ chờ là tạm tính. Không tự suy đoán khi nhiều bên thuê. Tờ đã rà soát cần bỏ rà soát trước khi xác nhận.
+Decision — Lan chọn 1A và 2B. Giữ liên kết HQ cũ, phân công theo giai đoạn và công thức điểm.
+Next — Lan yêu cầu lưu cục bộ phần đã nghiệm thu rồi rà soát phạm vi trợ lý AI. Chưa push hay cập nhật Docker.
+
+Done — cng-i2es. Rút gọn Đại lý HQ trong hồ sơ MST. Chỉ hiện tên liên quan khi khác tên hồ sơ. Khách chưa đăng nhập xem phần công khai không gặp lỗi tải vai trò.
+Verify — Chrome 4180 với MST 0100283055, hai giao diện và bốn chiều rộng. 71 ca kiểm thử liên quan đạt. Kiểm tra kiểu đạt. Lint 0 lỗi, 8 cảnh báo cũ.
+Risk — Chỉnh hiển thị trên giao diện.
+Decision — Giữ nhãn KPI và nút gán cùng dòng với trạng thái khi đủ chỗ.
+Next — Phần chỉnh giao diện này đi cùng thay đổi cng-324k trong lần lưu cục bộ.
+
 Done — cng-qvmc. Liên thông ba tab theo hồ sơ vai trò. Đại lý HQ xem được khách theo ngày và chặn đổi hoặc xóa MST còn khách. Phiếu mới lưu doanh nghiệp được phục vụ cùng bên thuê.
 Verify — Chrome 4180, PostgreSQL, luồng phiếu, báo cáo và Excel đã kiểm tra. Kỳ 14–20/12/2026 sau dọn mẫu có 531 tờ và 1.178 điểm. Bộ kiểm thử đạt 8.664 ca. Chi tiết trong .kiro/specs/mst-commercial-roles/progress.md.
 Risk — Phiếu lịch sử chưa có doanh nghiệp được phục vụ để lọc. Hồ sơ chưa được khai báo vai trò vẫn hiện Chưa phân loại.
@@ -1557,6 +1569,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-324k đã nghiệm thu ở 4180. Xem Handoff đầu tệp.
 
 -- Đã nghiệm thu cng-ssp6, cng-4lyl và cng-c9u9. Bản thử 4180 đang chạy. Xem Handoff đầu tệp.
 

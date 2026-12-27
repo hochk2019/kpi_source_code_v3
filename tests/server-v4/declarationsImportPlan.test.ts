@@ -35,6 +35,28 @@ const goodRow = (soTk: string, extra: Record<string, unknown> = {}) => ({
 });
 
 describe('buildDeclarationImportPlan counters and issues', () => {
+  it('uses only dated payer evidence for new declarations and never concatenates all available agencies', async () => {
+    const deps = makeDeps();
+    const fcl = { name: 'FCL', taxCode: '0110161401' };
+    const other = { name: 'JNB', taxCode: '0110161402' };
+    deps.store.readPayerRoles = async () => [
+      { mst: '0100000001', revision: '2', day: '2026-12-12', candidates: [fcl, other], direct: true, opens: true },
+      { mst: '0100000001', revision: '1', day: '2026-11-01', candidates: [fcl], direct: false, opens: true },
+    ];
+    deps.repository.listDeletedDeclarationKeys = async () => ['10512345676_1'];
+    const result = await buildDeclarationImportPlan(deps, { rawRows: [
+      goodRow('10512345671', { date: '2026-11-30' }),
+      goodRow('10512345672', { date: '2026-12-01' }),
+      goodRow('10512345673', { date: '2026-12-12' }),
+      goodRow('10512345674', { date: '2026-12-12', agency: 'jnb' }),
+      goodRow('10512345675', { date: '2026-12-12', agency: 'JNB, FCL' }),
+      goodRow('10512345676', { date: '2026-12-12' }),
+    ] });
+    expect(result.previewRows.map(row => [row.payerState, row.agency])).toEqual([
+      [undefined, ''], ['agency', 'FCL'], ['pending', ''], ['agency', 'JNB'], ['pending', ''], [undefined, ''],
+    ]);
+    expect(result.commitEntries[2].nextRecord.payerDecision).toMatchObject({ direct: true, candidates: [fcl, other] });
+  });
   it('counts a reviewed declaration that only gets blank fields filled as updated + reviewedFilled (cng-p1w3)', async () => {
     const existing = { ...(mapImportedDeclaration(goodRow('10512345678')) as unknown as Existing), reviewed: true };
     const plan = await buildDeclarationImportPlan(makeDeps([existing]), {

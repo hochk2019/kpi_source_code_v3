@@ -24,6 +24,7 @@ const PROFILE_SQL = `
 
 const HISTORY_SQL = `
   SELECT revision::text, tax_code AS "taxCode", role,
+    additional_agencies AS "additionalAgencies", allow_direct AS "allowDirect",
     agency_tax_code AS "agencyTaxCode", agency_name AS "agencyName",
     opens_declarations AS "opensDeclarations", handles_services AS "handlesServices",
     to_char(effective_from, 'YYYY-MM-DD') AS "effectiveFrom", changed_by AS "changedBy",
@@ -61,18 +62,20 @@ const AGENCIES_SQL = `
 
 const LINKED_CLIENTS_CTE = `
   WITH applicable AS (
-    SELECT DISTINCT ON (tax_code, effective_from) tax_code, effective_from, agency_tax_code
+    SELECT DISTINCT ON (tax_code, effective_from) tax_code, effective_from, agency_tax_code, additional_agencies
     FROM mst_commercial_roles
-    WHERE tax_code IN (SELECT tax_code FROM mst_commercial_roles WHERE agency_tax_code = $1)
+    WHERE tax_code IN (SELECT tax_code FROM mst_commercial_roles WHERE agency_tax_code = $1
+      OR additional_agencies @> jsonb_build_array(jsonb_build_object('taxCode', $1::text)))
     ORDER BY tax_code, effective_from, revision DESC
   ),
   periods AS (
-    SELECT tax_code, agency_tax_code, effective_from, lead(effective_from) OVER (PARTITION BY tax_code ORDER BY effective_from) AS until
+    SELECT tax_code, agency_tax_code, additional_agencies, effective_from, lead(effective_from) OVER (PARTITION BY tax_code ORDER BY effective_from) AS until
     FROM applicable
   ),
   linked AS (
     SELECT tax_code, effective_from FROM periods
-    WHERE agency_tax_code = $1 AND (until IS NULL OR until > $2::date)
+    WHERE (agency_tax_code = $1 OR additional_agencies @> jsonb_build_array(jsonb_build_object('taxCode', $1::text)))
+      AND (until IS NULL OR until > $2::date)
       AND ($3::date IS NULL OR effective_from < $3::date)
   )
 `;
@@ -137,9 +140,10 @@ export function createPostgresMstRoleStore(pool: PgTransactionPool, target: PgTr
     },
     async append(taxCode, row, username) {
       await target.query(
-        'INSERT INTO mst_commercial_roles (tax_code, revision, role, agency_tax_code, agency_name, opens_declarations, handles_services, effective_from, changed_by) '
-          + 'SELECT $1, COALESCE(MAX(revision), 0) + 1, $2, $3, $4, $5, $6, $7, $8 FROM mst_commercial_roles WHERE tax_code = $1',
-        [taxCode, row.role, row.agencyTaxCode, row.agencyName, row.opensDeclarations, row.handlesServices, row.effectiveFrom, username],
+        'INSERT INTO mst_commercial_roles (tax_code, revision, role, agency_tax_code, agency_name, opens_declarations, handles_services, effective_from, changed_by, additional_agencies, allow_direct) '
+          + 'SELECT $1, COALESCE(MAX(revision), 0) + 1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10 FROM mst_commercial_roles WHERE tax_code = $1',
+        [taxCode, row.role, row.agencyTaxCode, row.agencyName, row.opensDeclarations, row.handlesServices, row.effectiveFrom, username,
+          JSON.stringify(row.additionalAgencies ?? []), Boolean(row.allowDirect)],
       );
     },
     transaction(run) {

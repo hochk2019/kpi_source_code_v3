@@ -114,9 +114,9 @@ export default function DeclEditForm({
           value={values.agency}
           onChange={(event) => change("agency", event.target.value)}
           className={SELECT_CLASS}
-          disabled={busy}
+          disabled={busy || Boolean(row.payerState)}
         >
-          <option value="">{FILTERS.unassigned}</option>
+          <option value="">{row.payerState === "pending" ? "Chờ xác nhận" : row.payerState === "direct" ? "Trực tiếp" : FILTERS.unassigned}</option>
           {withCurrent(agencies, initial.agency).map((name) => (
             <option key={name} value={name}>
               {name}

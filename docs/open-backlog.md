@@ -2,6 +2,8 @@
 
 ## Khách dịch vụ và thực hiện tờ khai
 
+Đã nghiệm thu cng-324k trên kho thử. Một MST có thể làm trực tiếp và qua nhiều đại lý. Tờ thiếu căn cứ cần người dùng xác nhận bên thuê. [Kết quả](../.kiro/specs/mst-commercial-roles/progress.md).
+
 Sửa vai trò MST đã có trên kho thử. [Thiết kế và nghiệm thu](../.kiro/specs/mst-commercial-roles/progress.md).
 
 Đã nghiệm thu cng-qvmc trên kho thử. Ba tab mở chung hồ sơ, Đại lý HQ chặn đổi hoặc xóa MST còn khách, phiếu dịch vụ lưu hai bên. [Chi tiết nghiệm thu](../.kiro/specs/mst-commercial-roles/progress.md).

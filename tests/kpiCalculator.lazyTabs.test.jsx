@@ -5,12 +5,14 @@ import { getAppTabRootId } from '@/components/appShell/appShellWorkflowState.js'
 
 let mstHqModuleLoadCount = 0;
 let resolveAdjustmentsModule;
+const mstCurrentUser = vi.hoisted(() => vi.fn());
 
 vi.mock('@/components/MstHqContainer', () => {
   mstHqModuleLoadCount += 1;
 
   return {
-    default: function MstHqContainerStub() {
+    default: function MstHqContainerStub({ currentUser }) {
+      mstCurrentUser(currentUser);
       return <div>MST HQ container stub</div>;
     },
   };
@@ -71,6 +73,15 @@ describe('KPICalculator lazy tab loading', () => {
 
     expect(await screen.findByText('MST HQ container stub')).toBeInTheDocument();
     expect(mstHqModuleLoadCount).toBe(1);
+    expect(mstCurrentUser).toHaveBeenLastCalledWith(adminAuth);
+  });
+
+  it('khách chưa đăng nhập vào trang MST với tài khoản phiên rỗng', async () => {
+    const viewer = { username: 'guest', role: 'viewer', permissions: {} };
+    render(<KPICalculator auth={viewer} accountAuth={null} activeTab="mst-hq" />);
+
+    expect(await screen.findByText('MST HQ container stub')).toBeInTheDocument();
+    expect(mstCurrentUser).toHaveBeenLastCalledWith(null);
   });
 
   it('giu focus target va loading status san sang khi lazy tab dang resolve', async () => {

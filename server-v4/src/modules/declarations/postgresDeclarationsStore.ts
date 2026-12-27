@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { normalizeStr, slugify } from '../../legacy/legacy-normalizers.js';
 import { withPgTransaction } from '../../persistence/postgresTransaction.js';
 import { lockImportTargets } from './postgresDeclarationImportTargets.js';
+import { readPayerRoles } from '../mst-roles/declarationPayers.js';
 import { normalizeCoCodeConfig, type CoCodeConfigDocument } from './declarationCoMonitoring.js';
 import {
   normalizeDeclarationAlertConfig,
@@ -92,7 +93,7 @@ const UPDATE_DECLARATION_SQL =
   'UPDATE declarations SET ' +
   'staff_name_snapshot = $2, ' +
   'team_name_snapshot = $3, ' +
-  'agency_text = $4, ' +
+  'agency_text = CASE WHEN payer_decision IS NULL THEN $4 ELSE agency_text END, ' +
   'license_count = $5 ' +
   'WHERE id::text = $1 AND deleted_at IS NULL';
 
@@ -114,11 +115,12 @@ const INSERT_DECLARATION_EVENT_SQL =
   'INSERT INTO declaration_events (declaration_id, event_type, payload, actor_username, occurred_at) ' +
   'VALUES ($1, $2, $3::jsonb, $4, $5::timestamptz)';
 
-const UPSERT_IMPORTED_DECLARATION_SQL =
+const INSERT_IMPORTED_DECLARATION_SQL =
   'INSERT INTO declarations (' +
   'id, declaration_no, declaration_no_raw, branch_code, declared_at, tax_code, company_name, customs_type_code, ' +
-  'item_count, license_count, staff_name_snapshot, team_name_snapshot, agency_text, is_export, co_line_count, customs_office_code, customs_office_name, customs_channel, deleted_at' +
-  ') VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NULL) ' +
+  'item_count, license_count, staff_name_snapshot, team_name_snapshot, agency_text, is_export, co_line_count, customs_office_code, customs_office_name, customs_channel, payer_decision, deleted_at' +
+  ') VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb, NULL) ';
+const UPSERT_IMPORTED_DECLARATION_SQL = INSERT_IMPORTED_DECLARATION_SQL +
   'ON CONFLICT (id) DO UPDATE SET ' +
   'declaration_no = EXCLUDED.declaration_no, ' +
   'declaration_no_raw = EXCLUDED.declaration_no_raw, ' +
@@ -134,7 +136,7 @@ const UPSERT_IMPORTED_DECLARATION_SQL =
     'WHERE c.declaration_id=declarations.id AND c.review_meta IS NOT NULL) THEN declarations.staff_name_snapshot ELSE EXCLUDED.staff_name_snapshot END, ' +
     'team_name_snapshot = CASE WHEN EXISTS (SELECT 1 FROM declaration_operator_decisions c ' +
     'WHERE c.declaration_id=declarations.id AND c.review_meta IS NOT NULL) THEN declarations.team_name_snapshot ELSE EXCLUDED.team_name_snapshot END, ' +
-  'agency_text = EXCLUDED.agency_text, ' +
+  'agency_text = CASE WHEN declarations.payer_decision IS NULL THEN EXCLUDED.agency_text ELSE declarations.agency_text END, ' +
   'is_export = EXCLUDED.is_export, ' +
   'co_line_count = EXCLUDED.co_line_count, ' +
   // QĐ-2: mã HQ rỗng của nguồn sau không bao giờ xoá mã đang có (spec hq-office-stats 2.6).
@@ -187,6 +189,10 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
   private initializationPromise: Promise<void> | null = null;
 
   constructor(private readonly pool: PoolLike) {}
+
+  readPayerRoles(codes: string[]) {
+    return readPayerRoles(this.pool, codes);
+  }
 
   async patchDeclaration(
     target: DeclarationStoreTarget,
@@ -270,7 +276,10 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
         const declarationId = target.id ?? resolveImportedDeclarationId(entry.key, row, entry.current);
 
         // Nếu tờ bị xóa sau khi lập kế hoạch, không tự khôi phục hoặc thay giấy phép.
-        const sql = restoreKeys.has(entry.key)
+        const withPayer = entry.kind === 'insert' && row.payerDecision && !restoreKeys.has(entry.key);
+        const sql = withPayer
+          ? INSERT_IMPORTED_DECLARATION_SQL + 'ON CONFLICT (id) DO NOTHING'
+          : restoreKeys.has(entry.key)
           ? UPSERT_IMPORTED_DECLARATION_SQL
           : UPSERT_IMPORTED_DECLARATION_SQL + ' WHERE declarations.deleted_at IS NULL';
         const writtenRow = await client.query(sql, [
@@ -293,6 +302,7 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
           normalizeImportedText(row.customs_office_code ?? row.ma_hq),
           normalizeImportedText(row.customs_office_name ?? row.ten_hq),
           normalizeImportedText(row.customs_channel),
+          withPayer ? JSON.stringify(row.payerDecision) : null,
         ]);
         if (writtenRow.rowCount === 0) {
           throw new Error('Tờ khai vừa bị xóa trong lúc nhập. Hãy kiểm tra lại dữ liệu trước khi nhập lại.');

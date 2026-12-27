@@ -15,6 +15,7 @@ const change = {
 function fixture() {
   const rows: Awaited<ReturnType<MstRoleStore['history']>> = [];
   const profiles = [
+    { taxCode: '0110161402', name: 'JNB', customerName: null, agencyId: 'jnb', agencyName: 'JNB', opensDeclarations: false, handlesServices: true, serviceRegistered: false },
     { taxCode: mst, name: 'Khách mẫu', customerName: 'Khách mẫu', agencyId: null, agencyName: null, opensDeclarations: true, handlesServices: false, serviceRegistered: false },
     { taxCode: agencyTaxCode, name: 'FCL', customerName: null, agencyId: 'fcl', agencyName: 'FCL', opensDeclarations: false, handlesServices: true, serviceRegistered: false },
   ];
@@ -34,6 +35,23 @@ function fixture() {
 }
 
 describe('commercial role for an MST', () => {
+  it('keeps one default, another agency and a direct payer in the same period', async () => {
+    const { roles, store } = fixture();
+    const multi = { ...change, additionalAgencyTaxCodes: ['0110161402'], allowDirect: true };
+    const saved = await roles.save(mst, editor, multi);
+    expect(saved.current).toMatchObject({ allowDirect: true, additionalAgencies: [{ taxCode: '0110161402', name: 'JNB' }] });
+    await roles.save(mst, editor, multi);
+    expect(store.append).toHaveBeenCalledTimes(1);
+    expect(await roles.suggestion(mst, today)).toMatchObject({
+      payer: { name: 'FCL' }, alternativePayers: [{ name: 'JNB' }, { taxCode: mst, kind: 'company' }],
+    });
+    for (const code of [agencyTaxCode, mst, '0999000029']) {
+      await expect(roles.save(mst, editor, { ...multi, expectedRevision: '1', additionalAgencyTaxCodes: [code] })).rejects.toMatchObject({ status: 400 });
+    }
+    await roles.save(mst, editor, { ...change, expectedRevision: '1', effectiveFrom: '2027-01-01' });
+    expect((await roles.suggestion(mst, today)).payer?.name).toBe('FCL');
+    expect(store.append).toHaveBeenCalledTimes(2);
+  });
   it('leaves legacy profiles unclassified and exposes current scopes as suggestions', async () => {
     const { roles } = fixture();
     const result = await roles.read(mst, viewer);

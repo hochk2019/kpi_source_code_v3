@@ -43,7 +43,7 @@ function createFullPool(overrides = {}) {
       ],
     },
     {
-      match: "DISTINCT ON (tax_code)",
+      match: "FROM mst_assignment_events",
       rows: overrides.lastEvents ?? [
         { mst: "0101234567", occurred_at: new Date("2026-11-20T08:00:00.000Z"), actor_username: "admin" },
       ],
@@ -61,6 +61,12 @@ function createFullPool(overrides = {}) {
 }
 
 describe("PostgresMstPeriodsReader.readOverviewInputs (mst-assignment-periods A5)", () => {
+  it("hiện các quan hệ cùng hiệu lực và giữ riêng liên kết cũ", async () => {
+    const pool = createFullPool({ periods: [{ ...PERIOD_ROW, payer_names: ["FCL", "JNB", "Trực tiếp"] }] });
+    const result = await new PostgresMstPeriodsReader(pool).readOverviewInputs();
+    expect(result.periods[0].payerNames).toEqual(["FCL", "JNB", "Trực tiếp"]);
+    expect(result.periods[0].agency.company).toBe("Công ty binding");
+  });
   it("ánh xạ đủ input cho buildOverview: giai đoạn, thống kê tờ khai, sự kiện mới nhất, hai con số đếm", async () => {
     const pool = createFullPool();
     const inputs = await new PostgresMstPeriodsReader(pool).readOverviewInputs();
@@ -115,7 +121,8 @@ describe("PostgresMstPeriodsReader.readOverviewInputs (mst-assignment-periods A5
     expect(statsSql).toContain("min(d.declared_at)::text AS first_date");
     expect(statsSql).toContain("max(d.declared_at)::text AS last_date");
 
-    const eventsSql = pool.query.mock.calls.map((call) => call[0]).find((sql) => sql.includes("DISTINCT ON (tax_code)"));
+    const eventsSql = pool.query.mock.calls.map((call) => call[0]).find((sql) => sql.includes("FROM mst_assignment_events"));
+    expect(eventsSql).toContain("DISTINCT ON (tax_code)");
     expect(eventsSql).toContain("FROM mst_assignment_events");
     expect(eventsSql).toContain("ORDER BY tax_code, occurred_at DESC, id DESC");
   });

@@ -47,45 +47,36 @@ function DetailStateBadge({ detail }) {
 
 function AgencySection({ detail, canEdit, onAssignAgency }) {
   const agency = detail.agency;
-  const suggestedCompany = detail.suggested?.company;
+  const company = (agency ? agency.company : detail.suggested?.company)?.trim();
+  const profileCompany = detail.company?.trim() ?? "";
+  const showCompany = company && company.replace(/\s+/g, " ").localeCompare(
+    profileCompany.replace(/\s+/g, " "), "vi", { sensitivity: "accent" },
+  ) !== 0;
+  const agents = agency?.agents.join(", ");
 
   return (
     <section aria-labelledby="mst-agency-heading" className="mb-5">
-      <h3 id="mst-agency-heading" className="text-sm font-semibold text-ds-text-primary">
-        {copy.panel.agency.title}
-      </h3>
-      <div className="mt-1 text-sm leading-5">
-        {agency ? (
-          <>
-            <div className="font-medium text-ds-text-primary">{agency.agents.join(", ")}</div>
-            {agency.company ? (
-              <div className="text-ds-text-secondary">
-                {fillCopyTemplate(copy.panel.agency.bindingCompany, { company: agency.company })}
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <>
-            <div className="text-ds-text-muted">{copy.agency.empty}</div>
-            {suggestedCompany ? (
-              <div className="text-ds-text-secondary">
-                {fillCopyTemplate(copy.panel.agency.suggestedCompany, { company: suggestedCompany })}
-              </div>
-            ) : null}
-          </>
-        )}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h3 id="mst-agency-heading" className="font-semibold text-ds-text-primary">
+            {copy.panel.agency.title}
+          </h3>
+          <span className={cn("min-w-0 break-words", agents ? "font-medium text-ds-text-primary" : "text-ds-text-secondary")}>
+            {agents || copy.agency.empty}
+          </span>
+        </div>
         {canEdit ? (
-          <div className="mt-1">
-            <button
-              type="button"
-              onClick={onAssignAgency}
-              className="text-sm font-medium text-ds-text-secondary hover:text-ds-text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring"
-            >
-              {copy.panel.agency.assign}
-            </button>
-          </div>
+          <Button type="button" size="sm" variant="outline" onClick={onAssignAgency}
+            className="min-h-11 shrink-0 sm:min-h-8">
+            {copy.panel.agency.assign}
+          </Button>
         ) : null}
       </div>
+      {showCompany ? (
+        <p className="mt-1 break-words text-sm text-ds-text-secondary">
+          {fillCopyTemplate(agency ? copy.panel.agency.bindingCompany : copy.panel.agency.suggestedCompany, { company })}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -254,13 +245,14 @@ export default function MstDetailPanel({
               <>
                 {showCommercialRole ? (
                   <MstRoleSection key={mst} mst={mst} company={detail.company} opensDeclarations showHqAgencies={false}
-                    onOpenProfile={setRelatedRole} />
-                ) : null}
-                <AgencySection
+                    onOpenProfile={setRelatedRole} onRoleSaved={onDataChanged}
+                    legacyAssignment={<AgencySection detail={detail} canEdit={canEdit}
+                      onAssignAgency={() => onRequestAssign?.(mst, "agency")} />} />
+                ) : <AgencySection
                   detail={detail}
                   canEdit={canEdit}
                   onAssignAgency={() => onRequestAssign?.(mst, "agency")}
-                />
+                />}
                 {/* ecus-operator-attribution design 6.4: người truyền 90 ngày và chế độ chia. */}
                 <MstOperatorSection mst={mst} canEdit={canEdit} />
 

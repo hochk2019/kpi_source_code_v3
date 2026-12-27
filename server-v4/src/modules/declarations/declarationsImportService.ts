@@ -734,7 +734,7 @@ function mergeDeclarationRows(
 
   fillIfBlank(merged, incoming, 'nhan_vien', 'staff_name_snapshot', assign, changedFields);
   fillIfBlank(merged, incoming, 'team', 'team_name_snapshot', assign, changedFields);
-  fillAgencyAliasesIfBlank(merged, incoming, assign, changedFields);
+  if (!existing.payerState) fillAgencyAliasesIfBlank(merged, incoming, assign, changedFields);
   if (!licenceSettled(existing)) {
     // Q1: giay phep da chot (co ma nguon hoac dau quy tac) thi dot nhap sau khong cham nua.
     fillNumericIfPresent(merged, incoming, 'licenses', 'license_count', assign, changedFields);

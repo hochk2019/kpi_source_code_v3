@@ -209,9 +209,10 @@ function DeclRow({ row, canSelect, selected, onToggleRow, onOpenDecl }) {
         {row.team ? <span className="block text-xs text-ds-text-muted">{row.team}</span> : null}
       </td>
       <td className={cn("px-2 py-1.5", hideCell("xl"))}>
-        <span className="block truncate" title={row.agency}>
+        <span className="block truncate" title={row.payerSuggestion ? "Gợi ý " + row.payerSuggestion : row.agency}>
           {row.agencyLabel}
         </span>
+        {row.payerSuggestion && <span className="block truncate text-xs text-ds-warning-text">Gợi ý {row.payerSuggestion}</span>}
       </td>
       <td className="px-2 py-1.5 text-right tabular-nums font-semibold">{fmtPoints(row.points)}</td>
       <td className="px-2 py-1.5">

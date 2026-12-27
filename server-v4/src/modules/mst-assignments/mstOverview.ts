@@ -15,6 +15,7 @@ export type OverviewPeriodRow = Period & {
   created_at: string;
   /** null khi MST không có binding; reader gom agents theo đúng thứ tự binding. */
   agency: OverviewAgency | null;
+  payerNames?: string[];
 };
 
 export type OverviewDeclarationStatsRow = {
@@ -54,6 +55,7 @@ export type MstOverviewItem = {
   lastChangedAt: string | null;
   lastChangedBy: string | null;
   agency: OverviewAgency | null;
+  payerNames?: string[];
   declarations: { total: number; unassigned: number; firstDate: string | null; lastDate: string | null };
 };
 
@@ -110,6 +112,7 @@ export function buildOverview(input: MstOverviewInputs & { today: string }): Mst
       lastChangedAt: event?.occurred_at ?? null,
       lastChangedBy: event?.actor_username ?? null,
       agency: agency ? { agents: [...agency.agents], company: agency.company } : null,
+      ...(periods[0]?.payerNames ? { payerNames: periods[0].payerNames } : {}),
       declarations: stats
         ? { total: stats.total, unassigned: stats.unassigned, firstDate: stats.first_date, lastDate: stats.last_date }
         : { total: 0, unassigned: 0, firstDate: null, lastDate: null },

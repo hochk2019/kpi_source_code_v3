@@ -26,6 +26,20 @@ beforeEach(() => { requestV4Json.mockReset().mockResolvedValue(data); });
 afterEach(cleanup);
 
 describe("Vai trò MST", () => {
+  it("lưu đồng thời trực tiếp, FCL mặc định và JNB", async () => {
+    const jnb = { taxCode: "0110161402", name: "JNB" };
+    requestV4Json.mockResolvedValue({ ...data, agencies: [agency, jnb] });
+    render(<MstRoleSection mst={mst} company="Khách mẫu" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Sửa vai trò" }));
+    fireEvent.change(screen.getByLabelText("Vai trò"), { target: { value: "via_agency" } });
+    fireEvent.change(screen.getByLabelText("Đại lý thuê Golden"), { target: { value: agency.taxCode } });
+    fireEvent.change(screen.getByLabelText("Thêm đại lý"), { target: { value: jnb.taxCode } });
+    fireEvent.click(screen.getByLabelText("Cũng làm trực tiếp với Golden"));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu vai trò" }));
+    await waitFor(() => expect(requestV4Json).toHaveBeenCalledWith("PUT", url, expect.objectContaining({
+      agencyTaxCode: agency.taxCode, additionalAgencyTaxCodes: [jnb.taxCode], allowDirect: true,
+    })));
+  });
   it("lưu vai trò từ ngày được chọn và hiện vai trò dự kiến, giữ thông tin đang áp dụng", async () => {
     render(<MstRoleSection mst={mst} company="JAEYOUNG VINA" opensDeclarations />);
     fireEvent.click(await screen.findByRole("button", { name: "Sửa vai trò" }));
@@ -139,7 +153,7 @@ describe("Vai trò MST", () => {
     render(<ServiceCustomersTab />);
     fireEvent.click(await screen.findByRole("button", { name: "Xem vai trò" }));
     const dialog = screen.getByRole("dialog", { name: "Vai trò MST" });
-    expect(await within(dialog).findByText("Đại lý HQ dùng cho KPI")).toBeTruthy();
+    expect(await within(dialog).findByText("Đại lý gán theo cách cũ")).toBeTruthy();
     expect(within(dialog).getByText("Đại lý KPI")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "FCL" }));
     expect(screen.getAllByRole("dialog")).toHaveLength(1);

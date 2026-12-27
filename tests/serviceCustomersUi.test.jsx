@@ -86,8 +86,9 @@ describe("Phiếu dịch vụ", () => {
     expect(day.value).toBe("17/12/2026");
     fireEvent.change(day, { target: { value: "13/12/2026" } });
     fireEvent.change(screen.getByLabelText("MST doanh nghiệp được phục vụ"), { target: { value: company.taxCode } });
-    requestV4Json.mockResolvedValueOnce({ payer: agency, beneficiary: { taxCode: company.taxCode, name: company.name } });
+      requestV4Json.mockResolvedValueOnce({ payer: agency, alternativePayers: [company], beneficiary: { taxCode: company.taxCode, name: company.name } });
     fireEvent.click(screen.getByRole("button", { name: "Tra bên thuê" }));
+      expect(await screen.findByRole("button", { name: "Trực tiếp (" + company.taxCode + ")" })).toBeTruthy();
     await waitFor(() => expect(requestV4Json).toHaveBeenLastCalledWith(
       "GET", "/api/v4/mst-roles/" + company.taxCode + "/payer?date=2026-12-13",
     ));

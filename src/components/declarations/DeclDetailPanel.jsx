@@ -375,7 +375,12 @@ export default function DeclDetailPanel({
                 {asText(row.nhan_vien ?? row.staff_name_snapshot) || FILTERS.unassigned}
                 {asText(row.team ?? row.team_name_snapshot) ? ` · ${asText(row.team ?? row.team_name_snapshot)}` : ""}
               </InfoRow>
-              <InfoRow label={COLUMNS.agency}>{asText(row.agency ?? row.agency_text) || "—"}</InfoRow>
+              <InfoRow label={COLUMNS.agency}>{row.payerState === "pending" ?
+                "Chờ xác nhận" + (row.payerSuggestion ? " · Gợi ý " + row.payerSuggestion : "") :
+                row.payerState === "direct" ? "Trực tiếp" : asText(row.agency ?? row.agency_text) || "—"}</InfoRow>
+              {row.payerState === "pending" && canEdit && <p className="text-xs text-ds-text-secondary">
+                {row.reviewed ? "Bỏ đánh dấu đã rà soát trước khi xác nhận bên thuê." : "Mở Công cụ → Xác nhận bên thuê trong danh sách tờ khai."}
+              </p>}
               <InfoRow label="Đối chiếu">{RECONCILE[row.licenseReconcileState] ?? RECONCILE.current}</InfoRow>
 
               <OperatorBlock row={row} canEdit={canEdit} onAssign={assignOperator} />

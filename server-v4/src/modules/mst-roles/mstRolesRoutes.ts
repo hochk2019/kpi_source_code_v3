@@ -5,8 +5,10 @@ import type { AuthStore } from '../auth/authStore.js';
 import type { AuthAccountRecord } from '../auth/authTypes.js';
 import { MstCommercialRoles, MstRoleError } from './mstCommercialRoles.js';
 import { createPostgresMstRoleStore } from './postgresMstRoleStore.js';
+import { confirmPayers, listPendingPayers } from './declarationPayers.js';
+import type { LicenseReconcileRules } from '../declarations/licenseReconcileService.js';
 
-export function buildMstRolesRouter(pool: PgTransactionPool | null | undefined, authStore: AuthStore) {
+export function buildMstRolesRouter(pool: PgTransactionPool | null | undefined, authStore: AuthStore, rules?: LicenseReconcileRules) {
   const router = express.Router();
   const roles = pool ? new MstCommercialRoles(createPostgresMstRoleStore(pool)) : null;
 
@@ -27,6 +29,10 @@ export function buildMstRolesRouter(pool: PgTransactionPool | null | undefined, 
       }
     };
 
+  if (pool && rules) {
+    router.get('/pending-payers', handle((_service, actor, req) => listPendingPayers(pool, actor, req.query)));
+    router.post('/confirm-payers', handle((_service, actor, req) => confirmPayers(pool, actor, req.body, rules)));
+  }
   router.get('/:mst/payer', handle((service, _actor, req) =>
     service.suggestion(String(req.params.mst), typeof req.query.date === 'string' ? req.query.date : '')));
   router.get('/:mst/clients', handle((service, _actor, req) =>

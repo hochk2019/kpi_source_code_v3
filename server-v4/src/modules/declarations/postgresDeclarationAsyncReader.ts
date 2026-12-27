@@ -20,6 +20,8 @@ export type CanonicalDeclarationRow = {
   staff_name_snapshot?: unknown;
   team_name_snapshot?: unknown;
   agency_text?: unknown;
+  payer_state?: string;
+  payer_suggestion?: string;
   is_export?: unknown;
   co_line_count?: unknown;
   reviewed?: unknown;
@@ -50,6 +52,7 @@ export const READ_CANONICAL_DECLARATION_ROWS_SQL =
   "COALESCE(d.staff_name_snapshot, '') AS staff_name_snapshot, " +
   "COALESCE(d.team_name_snapshot, '') AS team_name_snapshot, " +
   "COALESCE(d.agency_text, '') AS agency_text, " +
+  "d.payer_decision->>'state' AS payer_state, d.payer_decision#>>'{candidates,0,name}' AS payer_suggestion, " +
   'd.is_export, ' +
   'd.co_line_count, ' +
   'd.reviewed, ' +
@@ -323,6 +326,8 @@ export function buildCanonicalDeclaration(row: CanonicalDeclarationRow): Record<
     team_name_snapshot: normalizeText(row?.team_name_snapshot),
     team: normalizeText(row?.team_name_snapshot),
     agency_text: agencyText,
+    ...(row.payer_state ? { payerState: row.payer_state,
+      payerSuggestion: row.payer_state === 'pending' ? row.payer_suggestion ?? '' : '' } : {}),
     agency: agencyText,
     dai_ly: agencyText,
     is_export: toBoolean(row?.is_export),

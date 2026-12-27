@@ -57,7 +57,8 @@ function RoleHistory({ entries, today }) {
                 <td className="p-2">
                   {roleLabels[entry.role]}
                   {entry.agencyName || entry.agencyTaxCode ? (
-                    <span className="block text-ds-text-secondary">{entry.agencyName || entry.agencyTaxCode}</span>
+                    <span className="block text-ds-text-secondary">{[entry.agencyName || entry.agencyTaxCode,
+                      ...(entry.additionalAgencies ?? []).map(a => a.name), entry.allowDirect && "Trực tiếp"].filter(Boolean).join(", ")}</span>
                   ) : null}
                 </td>
                 <td className="p-2">{roleScope(entry)}</td>
@@ -80,11 +81,13 @@ function RoleDetails({ entry, company, hqAgencies, showHqAgencies, onOpenProfile
   ) : payer;
   const fields = entry ? [
     ["Vai trò đang áp dụng", roleLabels[entry.role]],
-    ["Bên thuê Golden", payerField],
+    [entry.allowDirect || entry.additionalAgencies?.length ? "Đại lý mặc định" : "Bên thuê Golden", payerField],
+    ...(entry.additionalAgencies?.length ? [["Đại lý khác", entry.additionalAgencies.map(a => a.name).join(", ")]] : []),
+    ...(entry.allowDirect ? [["Làm trực tiếp", "Có"]] : []),
     ["Phạm vi công việc", roleScope(entry)],
     ["Hiệu lực từ", isoToDisplayDate(entry.effectiveFrom)],
   ] : [];
-  if (showHqAgencies) fields.push(["Đại lý HQ dùng cho KPI", hqAgencies?.join(", ") || "Chưa gán đại lý HQ"]);
+  if (showHqAgencies && (!entry || hqAgencies?.length)) fields.push([entry ? "Đại lý gán theo cách cũ" : "Đại lý HQ dùng cho KPI", hqAgencies?.join(", ") || "Chưa gán đại lý HQ"]);
   return (
     <>
       {!entry && <p className="mt-2 text-ds-text-secondary">Chưa phân loại vai trò. Hồ sơ vẫn sử dụng phân công và đại lý HQ hiện có.</p>}
@@ -107,6 +110,8 @@ function EditRoleForm({ data, opensDeclarations, handlesServices, onSave, onCanc
   const id = useId();
   const [role, setRole] = useState(initial?.role ?? (data.isAgency ? "agency" : "direct"));
   const [agency, setAgency] = useState(initial?.agencyTaxCode ?? "");
+  const [others, setOthers] = useState(initial?.additionalAgencies ?? []);
+  const [direct, setDirect] = useState(Boolean(initial?.allowDirect));
   const [opens, setOpens] = useState(initial?.opensDeclarations ?? opensDeclarations);
   const [services, setServices] = useState(initial?.handlesServices ?? handlesServices);
   const [day, setDay] = useState(data.today);
@@ -147,6 +152,9 @@ function EditRoleForm({ data, opensDeclarations, handlesServices, onSave, onCanc
     let message = "";
     if (!validDateChosen) message = "Chọn ngày hiệu lực từ hôm nay trở đi.";
     else if (viaAgency && !selectedAgency) message = "Chọn đại lý thuê Golden.";
+    else if (viaAgency && others.some(a => !eligibleAgencies.some(b => b.taxCode === a.taxCode))) {
+      message = "Có đại lý không còn hiệu lực vào ngày đã chọn. Hãy bỏ đại lý đó.";
+    }
     else if (!opens && !services) message = "Chọn ít nhất một phạm vi công việc.";
     if (message) {
       setError({ message });
@@ -157,6 +165,7 @@ function EditRoleForm({ data, opensDeclarations, handlesServices, onSave, onCanc
     try {
       await onSave({
         role, agencyTaxCode: viaAgency ? agency : null, opensDeclarations: opens, handlesServices: services,
+        ...(viaAgency && (others.length || direct) ? { additionalAgencyTaxCodes: others.map(a => a.taxCode), allowDirect: direct } : {}),
         effectiveFrom: day, expectedRevision: data.history[0]?.revision ?? null,
       });
     } catch (err) {
@@ -182,7 +191,12 @@ function EditRoleForm({ data, opensDeclarations, handlesServices, onSave, onCanc
           <label htmlFor={id + "-agency"}>Đại lý thuê Golden</label>
           <select id={id + "-agency"} className={selectStyle}
             value={validDateChosen && selectedAgency ? agency : ""} disabled={busy || !validDateChosen || agencyLoading || Boolean(agencyError)}
-            onChange={(event) => setAgency(event.target.value)}>
+            onChange={(event) => {
+              const code = event.target.value;
+              const old = eligibleAgencies.find(a => a.taxCode === agency);
+              if (others.some(a => a.taxCode === code)) setOthers(others.flatMap(a => a.taxCode === code ? (old ? [old] : []) : [a]));
+              setAgency(code);
+            }}>
             <option value="">Chọn đại lý</option>
             {eligibleAgencies.map((option) => (
               <option key={option.taxCode} value={option.taxCode}>{option.name} ({option.taxCode})</option>
@@ -200,6 +214,25 @@ function EditRoleForm({ data, opensDeclarations, handlesServices, onSave, onCanc
           {validDateChosen && !agencyLoading && !agencyError && !eligibleAgencies.length && (
             <p className="text-xs font-normal text-ds-text-secondary">Chưa có đại lý có hiệu lực vào ngày đã chọn.</p>
           )}
+          {selectedAgency && <p className="text-xs font-normal text-ds-text-secondary">Đại lý mặc định để gợi ý khi có nhiều bên thuê.</p>}
+          {others.map(a => <div key={a.taxCode} className="flex items-center justify-between gap-2">
+            <span className="break-words">{a.name} ({a.taxCode})</span>
+            <Button type="button" variant="outline" size="sm" aria-label={"Bỏ " + a.name} disabled={busy}
+              onClick={() => setOthers(others.filter(b => b.taxCode !== a.taxCode))}>Bỏ</Button>
+          </div>)}
+          <select aria-label="Thêm đại lý" className={selectStyle} value="" disabled={!selectedAgency || busy || agencyLoading}
+            onChange={event => {
+              const added = eligibleAgencies.find(a => a.taxCode === event.target.value);
+              if (added) setOthers([...others, added]);
+            }}>
+            <option value="">Thêm đại lý…</option>
+            {selectedAgency && eligibleAgencies.filter(a => a.taxCode !== agency && !others.some(b => b.taxCode === a.taxCode))
+              .map(a => <option key={a.taxCode} value={a.taxCode}>{a.name} · {a.taxCode}</option>)}
+          </select>
+          <label className="inline-flex min-h-9 items-center gap-2">
+            <input type="checkbox" checked={direct} disabled={busy} onChange={e => setDirect(e.target.checked)} />
+            Cũng làm trực tiếp với Golden
+          </label>
         </div>
       )}
       <fieldset className="grid gap-1">
@@ -214,7 +247,7 @@ function EditRoleForm({ data, opensDeclarations, handlesServices, onSave, onCanc
         </label>
       </fieldset>
       <p className="rounded-md bg-ds-surface-muted p-2.5 text-xs text-ds-text-secondary">
-        Lưu vai trò giữ nguyên phân công nhập, xuất, đại lý dùng trong Quy tắc KPI và các phiếu điểm đã lưu.
+        Giữ nguyên phân công nhập, xuất, tờ khai và phiếu đã lưu. Tờ mới có nhiều bên thuê sẽ chờ xác nhận khi thiếu căn cứ.
       </p>
       {error && <p role="alert" className="text-ds-destructive-text">{error.message || "Không lưu được vai trò."}</p>}
       <div className="flex flex-wrap justify-end gap-2">
@@ -231,7 +264,7 @@ function EditRoleForm({ data, opensDeclarations, handlesServices, onSave, onCanc
 }
 
 export default function MstRoleSection({
-  mst, company, opensDeclarations = false, handlesServices = true, onOpenProfile, showHqAgencies = true,
+  mst, company, opensDeclarations = false, handlesServices = true, onOpenProfile, showHqAgencies = true, legacyAssignment, onRoleSaved,
 }) {
   const heading = useId();
   const url = "/api/v4/mst-roles/" + encodeURIComponent(mst);
@@ -263,6 +296,7 @@ export default function MstRoleSection({
     setData(validateRoleData(result, mst));
     setEditing(false);
     setNotice("Đã lưu vai trò từ ngày " + isoToDisplayDate(intent.effectiveFrom) + ".");
+    onRoleSaved?.();
   }
 
   return (
@@ -297,6 +331,7 @@ export default function MstRoleSection({
           {notice && <p role="status" className="mt-2 text-ds-success-text">{notice}</p>}
         </>
       )}
+      {!data?.current && !editing && legacyAssignment}
     </section>
   );
 }

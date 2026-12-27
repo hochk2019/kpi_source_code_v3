@@ -1,5 +1,11 @@
 # Vai trò MST theo ngày hiệu lực
 
+## Bổ sung 1A và 2B, cng-324k
+
+- Lan chọn cho phép một MST làm trực tiếp và qua nhiều đại lý đồng thời. Mỗi giai đoạn có một đại lý mặc định để gợi ý, các đại lý khác và lựa chọn làm trực tiếp.
+- Tờ mới chưa rõ bên thuê chỉ nhận gợi ý. Người có quyền sửa tờ khai xác nhận từng tờ hoặc nhiều tờ cùng bên thuê. Không dùng danh sách các bên thuê để loại trừ giấy phép cùng lúc.
+- Không thay phân công nhập, xuất, công thức điểm, dữ liệu đã lưu hay tờ đã rà soát. Chỉ triển khai trên kho thử.
+
 Lan đã duyệt bản xem trước và yêu cầu triển khai trên môi trường thử. Quản trị viên và người có quyền sửa MST được lưu vai trò và xem lịch sử. Tài khoản chỉ xem được tra cứu. Vai trò gồm Khách trực tiếp, Khách qua đại lý và Đại lý thuê Golden. Phạm vi mở tờ khai và dịch vụ khác được chọn độc lập.
 
 Lưu vai trò giữ cách phân công nhập, xuất theo giai đoạn, trạng thái Chờ gán, đại lý dùng trong quy tắc KPI và phiếu đã lưu. Gợi ý bên thuê trên phiếu mới lấy theo ngày làm dịch vụ và để người lập xác nhận. Mọi hồ sơ cũ giữ nguyên cho đến khi có phân loại xác nhận. Môi trường thử dùng PostgreSQL. Không push, cập nhật Docker hay commit khi chưa được yêu cầu.

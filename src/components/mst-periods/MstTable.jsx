@@ -57,7 +57,7 @@ function MstTableRow({
 }) {
   const period = periodForDisplay(item);
   const declarations = item.declarations ?? { total: 0, unassigned: 0 };
-  const agency = item.agency;
+  const agencyNames = (item.payerNames ?? item.agency?.agents ?? []).join(", ");
   const hasPerson = Boolean(period?.person_import || period?.person_export);
 
   const open = () => onOpenMst?.(item.mst);
@@ -132,9 +132,9 @@ function MstTableRow({
           </span>
         ) : null}
       </td>
-      <td className="h-10 max-w-52 truncate border-b border-ds-border-subtle px-2.5" title={agency ? agency.agents.join(", ") : copy.agency.empty}>
-        {agency ? (
-          agency.agents.join(", ")
+      <td className="h-10 max-w-52 truncate border-b border-ds-border-subtle px-2.5" title={agencyNames || copy.agency.empty}>
+        {agencyNames ? (
+          agencyNames
         ) : (
           <span className="text-ds-text-muted">{copy.agency.empty}</span>
         )}

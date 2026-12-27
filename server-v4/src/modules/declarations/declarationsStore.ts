@@ -133,6 +133,7 @@ export type ApplyDeclarationPatchResult = {
 };
 
 export interface DeclarationsStore {
+  readPayerRoles?(codes: string[]): Promise<import('../mst-roles/declarationPayers.js').PayerRole[]>;
   patchDeclaration(
     target: DeclarationStoreTarget,
     normalizedPatch: NormalizedDeclarationPatch,
