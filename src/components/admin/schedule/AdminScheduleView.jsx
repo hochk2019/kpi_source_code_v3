@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { ScheduleView } from "@/components/reporting/schedule/ScheduleView.jsx";
 import useReportScheduleActions from "@/components/reporting/useReportScheduleActions.js";
@@ -7,7 +7,6 @@ import {
   fetchReportDeliveryRuns,
   testSendReportingSchedule,
 } from "../../../../packages/api-client/src/reportingClient.js";
-import { toast } from "@/shared/toast.js";
 
 function nextActiveSchedule(items) {
   const activeSchedules = (items || []).filter((item) => item && item.active && item.nextRun);
@@ -31,6 +30,7 @@ export default function AdminScheduleView() {
     handleDeleteSchedule,
   } = useReportScheduleActions();
   const [deliveryRuns, setDeliveryRuns] = useState([]);
+  const sendingTest = useRef(false);
 
   const loadRuns = useCallback(() => {
     fetchReportDeliveryRuns()
@@ -49,18 +49,14 @@ export default function AdminScheduleView() {
   const schedules = Array.isArray(scheduleReadModel.items) ? scheduleReadModel.items : [];
   const nextScheduleRun = nextActiveSchedule(schedules);
 
-  const handleTestSend = async (schedule) => {
-    if (!schedule?.id) return;
+  const handleTestSend = async (schedule, confirmation) => {
+    if (sendingTest.current) return { ok: false, error: "Đang có một báo cáo thử được gửi. Chờ kết quả rồi thử lại." };
+    sendingTest.current = true;
     try {
-      const result = await testSendReportingSchedule(schedule.id);
-      if (result?.ok === false) {
-        toast.error?.(result.error || "Gửi thử chưa thành công.", { prefix: false });
-      } else {
-        toast.success?.("Đã gửi thử lịch báo cáo.", { prefix: false });
-      }
+      return await testSendReportingSchedule(schedule.id, confirmation);
+    } finally {
+      sendingTest.current = false;
       loadRuns();
-    } catch (error) {
-      toast.error?.(error?.message || "Gửi thử chưa thành công.", { prefix: false });
     }
   };
 

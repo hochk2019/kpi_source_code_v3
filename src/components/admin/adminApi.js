@@ -207,6 +207,21 @@ export function createAdminApi({ request = requestV4Json, fetchFn = fetchWithAut
     undoRestore() {
       return request('POST', `${BASE}/backups/undo-restore`, {});
     },
+    listSenderAccounts() {
+      return request('GET', '/api/v4/reporting/sender-accounts');
+    },
+    createSenderAccount(payload) {
+      return request('POST', '/api/v4/reporting/sender-accounts', payload);
+    },
+    updateSenderAccount(id, payload) {
+      return request('PATCH', `/api/v4/reporting/sender-accounts/${encodeURIComponent(id)}`, payload);
+    },
+    verifySenderAccount(id) {
+      return request('POST', `/api/v4/reporting/sender-accounts/${encodeURIComponent(id)}/verify`, {});
+    },
+    setDefaultSenderAccount(id) {
+      return request('POST', `/api/v4/reporting/sender-accounts/${encodeURIComponent(id)}/default`, {});
+    },
   };
 }
 

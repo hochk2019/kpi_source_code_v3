@@ -1,7 +1,15 @@
 import type { ReportingService } from '../reporting/reportingService.js';
+import { verifySmtpMail } from '@kpi/backend-shared/runtime';
 
 import { digestInputFromView, buildReportDigestWorkbook } from './reportDigestBuilder.js';
-import { isReportSmtpConfigured, sendReportEmail, type ReportEmailMessage, type ReportEmailSendResult } from './reportDeliveryMailer.js';
+import {
+  isReportSmtpConfigured,
+  readReportEmailConfig,
+  sendReportEmail,
+  type ReportEmailConfig,
+  type ReportEmailMessage,
+  type ReportEmailSendResult,
+} from './reportDeliveryMailer.js';
 import type { ReportDeliverySchedule } from './reportDeliveryPeriod.js';
 import {
   createMemoryReportDeliveryStore,
@@ -14,8 +22,17 @@ import {
   shouldStartReportDeliveryScheduler,
   startReportDeliveryScheduler,
   type ReportDeliveryTickDeps,
+  type ResolvedDeliverySender,
 } from './reportDeliveryScheduler.js';
-import { resolveScheduleSlot } from './reportDeliveryPeriod.js';
+import { resolveScheduleSlot, scheduleUsesEmail } from './reportDeliveryPeriod.js';
+import { createSenderAccountService, type SenderAccountService, type SmtpVerifier } from './senderAccountService.js';
+import {
+  createMemorySenderAccountStore,
+  createPostgresSenderAccountStore,
+  type SenderAccountStore,
+} from './senderAccountStore.js';
+import type { ResolvedSmtpConfig } from './senderAccountModel.js';
+import type { PgTransactionPool } from '../../persistence/postgresTransaction.js';
 
 export type ReportDeliveryRuntimeOptions = {
   store?: ReportDeliveryStore;
@@ -28,13 +45,16 @@ export type ReportDeliveryRuntimeOptions = {
   projections?: { readValue(key: string): Promise<unknown>; writeValue(key: string, value: unknown): Promise<void> };
   reportingService?: ReportingService;
   getReportingService?: () => ReportingService | undefined;
+  senderAccountStore?: SenderAccountStore;
+  verifySmtp?: SmtpVerifier;
 };
 
 export type ReportDeliveryRuntime = {
   store: ReportDeliveryStore;
   env: Record<string, string | undefined>;
   tickDeps: ReportDeliveryTickDeps;
-  readStatus: () => { enabled: boolean; smtpConfigured: boolean };
+  senderAccounts?: SenderAccountService;
+  readStatus: (includeSenderAddress?: boolean) => Promise<{ enabled: boolean; smtpConfigured: boolean; senderAddress?: string }>;
 };
 
 function asSchedule(entry: Record<string, unknown>): ReportDeliverySchedule | null {
@@ -56,6 +76,16 @@ function asSchedule(entry: Record<string, unknown>): ReportDeliverySchedule | nu
   };
 }
 
+async function resolveLegacySender(
+  env: Record<string, string | undefined>,
+): Promise<ResolvedDeliverySender> {
+  const config = readReportEmailConfig(env);
+  if (!config) {
+    return { ok: false, source: 'none', error: 'chưa cấu hình email' };
+  }
+  return { ok: true, source: 'environment', config };
+}
+
 export function createReportDeliveryRuntime(options: ReportDeliveryRuntimeOptions = {}): ReportDeliveryRuntime {
   const env = options.env ?? process.env;
   const store =
@@ -65,6 +95,20 @@ export function createReportDeliveryRuntime(options: ReportDeliveryRuntimeOption
       : options.projections
         ? createProjectionReportDeliveryStore(options.projections)
         : createMemoryReportDeliveryStore());
+
+  const senderAccountStore =
+    options.senderAccountStore
+    ?? (options.pool ? createPostgresSenderAccountStore(options.pool as PgTransactionPool) : undefined);
+
+  const verifySmtp: SmtpVerifier =
+    options.verifySmtp
+    ?? (async (transport) => {
+      await verifySmtpMail(transport);
+    });
+
+  const senderAccounts = senderAccountStore
+    ? createSenderAccountService({ store: senderAccountStore, verifySmtp, env })
+    : undefined;
 
   const listSchedules =
     options.listSchedules
@@ -95,15 +139,36 @@ export function createReportDeliveryRuntime(options: ReportDeliveryRuntimeOption
       return buildReportDigestWorkbook(digestInputFromView(periodKey, range, view));
     });
 
+  const resolveSender = async (): Promise<ResolvedDeliverySender> => {
+    if (!senderAccounts) {
+      return resolveLegacySender(env);
+    }
+    try {
+      return await senderAccounts.resolveForDelivery(env);
+    } catch {
+      return {
+        ok: false,
+        source: 'default',
+        error: 'Không đọc được tài khoản gửi mặc định. Kiểm tra kho cấu hình rồi thử lại.',
+      };
+    }
+  };
+
   const sendMail =
     options.sendMail
-    ?? ((message: ReportEmailMessage) => sendReportEmail(message, { env }));
+    ?? (async (message: ReportEmailMessage, config?: ReportEmailConfig | ResolvedSmtpConfig) =>
+      sendReportEmail(message, {
+        env,
+        config: config ?? undefined,
+        sanitizeErrors: Boolean(senderAccounts),
+      }));
 
   const tickDeps: ReportDeliveryTickDeps = {
     store,
     listSchedules,
     buildDigest,
     sendMail,
+    resolveSender,
     now: options.now,
     env,
   };
@@ -112,34 +177,51 @@ export function createReportDeliveryRuntime(options: ReportDeliveryRuntimeOption
     store,
     env,
     tickDeps,
-    readStatus: () => ({
-      enabled: shouldStartReportDeliveryScheduler(env) || Boolean(options.sendMail),
-      smtpConfigured: isReportSmtpConfigured(env),
-    }),
+    senderAccounts,
+    readStatus: async (includeSenderAddress = false) => {
+      const resolved = await resolveSender();
+      return {
+        enabled: shouldStartReportDeliveryScheduler(env) || Boolean(options.sendMail),
+        smtpConfigured: resolved.ok || (!senderAccounts && isReportSmtpConfigured(env)),
+        ...(includeSenderAddress && resolved.ok ? { senderAddress: resolved.config.from } : {}),
+      };
+    },
   };
 }
 
 export async function sendScheduleTestMail(
   runtime: ReportDeliveryRuntime,
   scheduleId: string,
+  confirmation?: { senderAddress: string; recipients: string[] },
 ): Promise<{ ok: boolean; run?: unknown; error?: string }> {
   const schedules = await runtime.tickDeps.listSchedules();
   const schedule = schedules.find((item) => item.id === scheduleId);
   if (!schedule) {
     return { ok: false, error: 'Không tìm thấy lịch gửi.' };
   }
+  const recipients = schedule.recipients.filter(Boolean);
+  if (!scheduleUsesEmail(schedule) || !recipients.length) {
+    return { ok: false, error: 'Bật kênh Email và lưu địa chỉ người nhận trước khi gửi thử.' };
+  }
+  let delivery = runtime.tickDeps;
+  if (confirmation) {
+    const sender = await delivery.resolveSender?.();
+    if (
+      !sender?.ok ||
+      sender.config.from !== confirmation.senderAddress ||
+      recipients.length !== confirmation.recipients.length ||
+      recipients.some((recipient, index) => recipient !== confirmation.recipients[index])
+    ) {
+      return { ok: false, error: 'Địa chỉ gửi hoặc người nhận đã thay đổi. Tải lại trang rồi kiểm tra thông tin gửi thử.' };
+    }
+    delivery = { ...delivery, resolveSender: async () => sender };
+  }
   const now = (runtime.tickDeps.now ?? (() => new Date()))();
-  const slot = resolveScheduleSlot(schedule, now) ?? {
-    periodKey: 'adhoc',
-    dueAt: now,
-    range: { from: '', to: '' },
-  };
-  const testSlot = {
-    periodKey: `test:${now.toISOString()}`,
-    range: slot.range,
-  };
-  const outcome = await deliverScheduleReport(runtime.tickDeps, schedule, testSlot);
-  const run = await runtime.store.findRun(schedule.id, testSlot.periodKey);
+  const slot = resolveScheduleSlot({ ...schedule, active: true }, now);
+  if (!slot) return { ok: false, error: 'Không xác định được kỳ báo cáo để gửi thử.' };
+  const runKey = `test:${now.toISOString()}`;
+  const outcome = await deliverScheduleReport(delivery, schedule, { ...slot, runKey });
+  const run = await runtime.store.findRun(schedule.id, runKey);
   return outcome === 'sent' ? { ok: true, run } : { ok: false, run, error: run?.error || 'Gửi thử thất bại.' };
 }
 
@@ -149,3 +231,5 @@ export function maybeStartReportDeliveryScheduler(runtime: ReportDeliveryRuntime
   }
   return startReportDeliveryScheduler(runtime.tickDeps);
 }
+
+export { createMemorySenderAccountStore };

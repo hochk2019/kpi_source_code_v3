@@ -6,18 +6,26 @@ import {
   type ReportDeliverySchedule,
 } from './reportDeliveryPeriod.js';
 import {
-  isReportSmtpConfigured,
+  readReportEmailConfig,
   sendReportEmail,
+  type ReportEmailConfig,
   type ReportEmailMessage,
   type ReportEmailSendResult,
 } from './reportDeliveryMailer.js';
 import type { ReportDeliveryStore } from './reportDeliveryStore.js';
+import { buildReportDigestEmail, type ReportEmailOverview } from './reportDigestEmail.js';
+import type { ResolvedSmtpConfig, StoredSenderAccount } from './senderAccountModel.js';
 
 export type ReportDigestResult = {
   filename: string;
   buffer: Buffer;
   summaryText: string;
+  overview?: ReportEmailOverview;
 };
+
+export type ResolvedDeliverySender =
+  | { ok: true; source: 'default' | 'environment'; config: ReportEmailConfig | ResolvedSmtpConfig; account?: StoredSenderAccount }
+  | { ok: false; source: 'default' | 'environment' | 'none'; error: string; account?: StoredSenderAccount };
 
 export type ReportDeliveryTickDeps = {
   store: ReportDeliveryStore;
@@ -27,7 +35,8 @@ export type ReportDeliveryTickDeps = {
     periodKey: string;
     range: { from: string; to: string };
   }) => Promise<ReportDigestResult>;
-  sendMail?: (message: ReportEmailMessage) => Promise<ReportEmailSendResult>;
+  sendMail?: (message: ReportEmailMessage, config?: ReportEmailConfig | ResolvedSmtpConfig) => Promise<ReportEmailSendResult>;
+  resolveSender?: () => Promise<ResolvedDeliverySender>;
   now?: () => Date;
   env?: Record<string, string | undefined>;
 };
@@ -38,16 +47,25 @@ export type ReportDeliveryTickResult = {
   skipped: number;
 };
 
-function formatPeriodLabel(periodKey: string, range: { from: string; to: string }): string {
-  return `${periodKey} (${range.from} đến ${range.to})`;
+async function resolveDeliverySender(deps: ReportDeliveryTickDeps): Promise<ResolvedDeliverySender> {
+  if (deps.resolveSender) {
+    return deps.resolveSender();
+  }
+  const env = deps.env ?? process.env;
+  const config = readReportEmailConfig(env);
+  if (!config) {
+    return { ok: false, source: 'none', error: 'chưa cấu hình email' };
+  }
+  return { ok: true, source: 'environment', config };
 }
 
 export async function deliverScheduleReport(
   deps: ReportDeliveryTickDeps,
   schedule: ReportDeliverySchedule,
-  slot: { periodKey: string; range: { from: string; to: string } },
+  slot: { periodKey: string; reportPeriodKey?: string; range: { from: string; to: string }; runKey?: string },
 ): Promise<'sent' | 'failed' | 'skipped'> {
-  const existing = await deps.store.findRun(schedule.id, slot.periodKey);
+  const runKey = slot.runKey ?? slot.periodKey;
+  const existing = await deps.store.findRun(schedule.id, runKey);
   if (existing) {
     return 'skipped';
   }
@@ -55,16 +73,23 @@ export async function deliverScheduleReport(
   const now = deps.now ?? (() => new Date());
   const createdAt = now().toISOString();
   const recipients = Array.isArray(schedule.recipients) ? schedule.recipients.filter(Boolean) : [];
-  const env = deps.env ?? process.env;
+  const resolved = await resolveDeliverySender(deps);
 
-  if (!isReportSmtpConfigured(env)) {
+  if (!resolved.ok) {
+    if (resolved.source === 'default') {
+      console.error('report delivery sender failed', {
+        senderId: resolved.account?.id ?? '',
+        senderName: resolved.account?.name ?? '',
+        reason: 'resolve',
+      });
+    }
     await deps.store.insertRun({
       id: randomUUID(),
       scheduleId: schedule.id,
-      periodKey: slot.periodKey,
+      periodKey: runKey,
       recipients,
       status: 'failed',
-      error: 'chưa cấu hình email',
+      error: resolved.error,
       attachmentName: '',
       createdAt,
     });
@@ -72,32 +97,39 @@ export async function deliverScheduleReport(
   }
 
   try {
+    const periodKey = slot.reportPeriodKey ?? slot.periodKey;
     const digest = await deps.buildDigest({
       schedule,
-      periodKey: slot.periodKey,
+      periodKey,
       range: slot.range,
     });
-    const periodLabel = formatPeriodLabel(slot.periodKey, slot.range);
     const message: ReportEmailMessage = {
       to: recipients,
-      subject: `Báo cáo KPI kỳ ${slot.periodKey} - Golden Logistics`,
-      text: [
-        `Báo cáo KPI kỳ ${periodLabel}.`,
-        `Lịch: ${schedule.name || schedule.id}.`,
-        `Giờ gửi: ${createdAt}.`,
-        digest.summaryText,
-      ].join('\n'),
+      ...buildReportDigestEmail({
+        periodKey, range: slot.range, scheduleName: schedule.name || schedule.id, createdAt,
+        test: Boolean(slot.runKey), filename: digest.filename, summaryText: digest.summaryText, overview: digest.overview,
+      }),
       attachment: { filename: digest.filename, content: digest.buffer },
     };
 
     const send = deps.sendMail
-      ?? ((payload: ReportEmailMessage) => sendReportEmail(payload, { env: deps.env }));
-    const result = await send(message);
+      ?? ((payload: ReportEmailMessage, config?: ReportEmailConfig | ResolvedSmtpConfig) =>
+        sendReportEmail(payload, { env: deps.env, config: config ?? undefined, sanitizeErrors: resolved.source === 'default' }));
+    const result = deps.sendMail && !deps.resolveSender
+      ? await deps.sendMail(message)
+      : await send(message, resolved.config);
     const status = result.ok ? 'sent' : 'failed';
+    if (!result.ok && resolved.source === 'default') {
+      console.error('report delivery sender failed', {
+        senderId: resolved.account?.id ?? '',
+        senderName: resolved.account?.name ?? '',
+        reason: 'send',
+      });
+    }
     await deps.store.insertRun({
       id: randomUUID(),
       scheduleId: schedule.id,
-      periodKey: slot.periodKey,
+      periodKey: runKey,
       recipients,
       status,
       error: result.ok ? '' : result.error,
@@ -109,10 +141,12 @@ export async function deliverScheduleReport(
     await deps.store.insertRun({
       id: randomUUID(),
       scheduleId: schedule.id,
-      periodKey: slot.periodKey,
+      periodKey: runKey,
       recipients,
       status: 'failed',
-      error: error instanceof Error ? error.message : String(error),
+      error: resolved.source === 'default'
+        ? 'Không gửi được báo cáo. Kiểm tra tài khoản gửi mặc định rồi thử lại.'
+        : error instanceof Error ? error.message : String(error),
       attachmentName: '',
       createdAt,
     });

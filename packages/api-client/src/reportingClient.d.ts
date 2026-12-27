@@ -230,6 +230,7 @@ export interface ScheduleItem {
 export interface ReportingSchedulesViewModel {
   total: number;
   aggregateStatus: AggregateStatus;
+  deliveryRuntime: { enabled: boolean; smtpConfigured: boolean; senderAddress?: string };
   items: ScheduleItem[];
   byId: Map<string, ScheduleItem>;
 }
@@ -274,6 +275,11 @@ export function mergeReportingScheduleItems(
 export function fetchReportingSchedules(
   query?: ReportingQuery,
 ): Promise<ReportingSchedulesViewModel>;
+
+export function testSendReportingSchedule(
+  id: string,
+  confirmation?: { senderAddress: string; recipients: string[] },
+): Promise<{ ok: boolean; error?: string; run?: unknown }>;
 
 export function loadLocalReportingScheduleItems(): ScheduleItem[];
 

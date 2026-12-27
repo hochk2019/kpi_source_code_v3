@@ -10,6 +10,7 @@ import type { ReportDeliveryRuntime } from '../report-delivery/reportDeliveryRun
 import { sendScheduleTestMail } from '../report-delivery/reportDeliveryRuntime.js';
 import { shouldStartReportDeliveryScheduler } from '../report-delivery/reportDeliveryScheduler.js';
 import { isReportSmtpConfigured } from '../report-delivery/reportDeliveryMailer.js';
+import { SenderAccountError, type SenderAccountDraft } from '../report-delivery/senderAccountModel.js';
 
 class ReportingHttpError extends Error {
   constructor(
@@ -20,6 +21,13 @@ class ReportingHttpError extends Error {
     super(message);
   }
 }
+
+const testSendRequestSchema = z.object({
+  confirmation: z.object({
+    senderAddress: z.string().min(1),
+    recipients: z.array(z.string().min(1)).min(1),
+  }).optional(),
+});
 
 const reportingQuerySchema = z.object({
   from: z.string().trim().optional(),
@@ -126,6 +134,13 @@ export class ReportingController extends BaseController {
       });
       return;
     }
+    if (error instanceof SenderAccountError) {
+      res.status(error.statusCode).json({
+        ok: false,
+        error: { code: error.code, message: error.message },
+      });
+      return;
+    }
     this.handleError(error, res, context);
   }
 
@@ -212,12 +227,13 @@ export class ReportingController extends BaseController {
 
   async listSchedules(req: Request, res: Response): Promise<void> {
     try {
-      await this.readActor(req);
+      const actor = await this.readActor(req);
       const query = schedulesQuerySchema.parse({
         asOf: pickQueryValue(req.query.asOf),
       });
       const payload = await this.reportingService.listSchedules(query);
-      this.handleSuccess(res, await this.withDeliveryState(payload));
+      const canSendTest = Boolean(actor.permissions.reportsSchedule || actor.permissions.accountManage);
+      this.handleSuccess(res, await this.withDeliveryState(payload, canSendTest));
     } catch (error) {
       this.handleReportingError(error, res, 'list report schedules');
     }
@@ -285,7 +301,8 @@ export class ReportingController extends BaseController {
         throw new ReportingHttpError(503, 'unavailable', 'Bộ gửi báo cáo chưa sẵn sàng.');
       }
       const id = pickQueryValue(req.params.id);
-      const result = await sendScheduleTestMail(this.delivery, typeof id === 'string' ? id : '');
+      const { confirmation } = testSendRequestSchema.parse(req.body ?? {});
+      const result = await sendScheduleTestMail(this.delivery, typeof id === 'string' ? id : '', confirmation);
       if (!result.ok && result.error === 'Không tìm thấy lịch gửi.') {
         throw new ReportingHttpError(404, 'not_found', result.error);
       }
@@ -293,6 +310,73 @@ export class ReportingController extends BaseController {
     } catch (error) {
       this.handleReportingError(error, res, 'test send report schedule');
     }
+  }
+
+  async listSenderAccounts(req: Request, res: Response): Promise<void> {
+    try {
+      await this.requireSenderAccountAdmin(req);
+      const service = this.requireSenderAccountService();
+      this.handleSuccess(res, await service.list());
+    } catch (error) {
+      this.handleReportingError(error, res, 'list sender accounts');
+    }
+  }
+
+  async createSenderAccount(req: Request, res: Response): Promise<void> {
+    try {
+      await this.requireSenderAccountAdmin(req);
+      const service = this.requireSenderAccountService();
+      this.handleSuccess(res, await service.create((req.body ?? {}) as SenderAccountDraft));
+    } catch (error) {
+      this.handleReportingError(error, res, 'create sender account');
+    }
+  }
+
+  async updateSenderAccount(req: Request, res: Response): Promise<void> {
+    try {
+      await this.requireSenderAccountAdmin(req);
+      const service = this.requireSenderAccountService();
+      const id = pickQueryValue(req.params.id);
+      this.handleSuccess(res, await service.update(typeof id === 'string' ? id : '', (req.body ?? {}) as SenderAccountDraft));
+    } catch (error) {
+      this.handleReportingError(error, res, 'update sender account');
+    }
+  }
+
+  async verifySenderAccount(req: Request, res: Response): Promise<void> {
+    try {
+      await this.requireSenderAccountAdmin(req);
+      const service = this.requireSenderAccountService();
+      const id = pickQueryValue(req.params.id);
+      this.handleSuccess(res, await service.verify(typeof id === 'string' ? id : ''));
+    } catch (error) {
+      this.handleReportingError(error, res, 'verify sender account');
+    }
+  }
+
+  async setDefaultSenderAccount(req: Request, res: Response): Promise<void> {
+    try {
+      await this.requireSenderAccountAdmin(req);
+      const service = this.requireSenderAccountService();
+      const id = pickQueryValue(req.params.id);
+      this.handleSuccess(res, await service.setDefault(typeof id === 'string' ? id : ''));
+    } catch (error) {
+      this.handleReportingError(error, res, 'set default sender account');
+    }
+  }
+
+  private async requireSenderAccountAdmin(req: Request): Promise<void> {
+    const actor = await this.readLoggedInActor(req);
+    if (actor.permissions.accountManage !== true) {
+      throw new ReportingHttpError(403, 'forbidden', 'Bạn không có quyền quản lý tài khoản gửi email.');
+    }
+  }
+
+  private requireSenderAccountService() {
+    if (!this.delivery?.senderAccounts) {
+      throw new ReportingHttpError(503, 'unavailable', 'Kho tài khoản gửi email chưa sẵn sàng.');
+    }
+    return this.delivery.senderAccounts;
   }
 
   private async readLoggedInActor(req: Request): Promise<{ username: string; role: string; permissions: Record<string, boolean> }> {
@@ -307,14 +391,19 @@ export class ReportingController extends BaseController {
     return Boolean(permissions.reportsExport || permissions.reportsSchedule || permissions.accountManage);
   }
 
-  private async withDeliveryState<T extends { items: Array<Record<string, unknown> | object> }>(payload: T): Promise<T & {
-    deliveryRuntime: { enabled: boolean; smtpConfigured: boolean };
+  private async withDeliveryState<T extends { items: Array<Record<string, unknown> | object> }>(
+    payload: T,
+    canSendTest: boolean,
+  ): Promise<T & {
+    deliveryRuntime: { enabled: boolean; smtpConfigured: boolean; senderAddress?: string };
   }> {
     const env = this.delivery?.env ?? process.env;
-    const deliveryRuntime = this.delivery?.readStatus() ?? {
-      enabled: shouldStartReportDeliveryScheduler(env),
-      smtpConfigured: isReportSmtpConfigured(env),
-    };
+    const deliveryRuntime = this.delivery?.readStatus
+      ? await this.delivery.readStatus(canSendTest)
+      : {
+          enabled: shouldStartReportDeliveryScheduler(env),
+          smtpConfigured: isReportSmtpConfigured(env),
+        };
     if (!this.delivery) {
       return { ...payload, deliveryRuntime };
     }

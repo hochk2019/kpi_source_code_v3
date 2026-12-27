@@ -45,16 +45,36 @@ export function sendSmtpMail(
     host: string;
     port: number;
     secure: boolean;
+    requireTLS?: boolean;
+    tls?: { rejectUnauthorized?: boolean };
     auth?: { user: string; pass: string };
+    connectionTimeout?: number;
+    greetingTimeout?: number;
+    socketTimeout?: number;
   },
   message: {
     from: string;
     to: string;
     subject: string;
     text: string;
+    html?: string;
     attachments?: Array<{ filename: string; content: Buffer }>;
   },
 ): Promise<unknown>;
+
+export function verifySmtpMail(
+  transport: {
+    host: string;
+    port: number;
+    secure: boolean;
+    requireTLS?: boolean;
+    tls?: { rejectUnauthorized?: boolean };
+    auth?: { user: string; pass: string };
+    connectionTimeout?: number;
+    greetingTimeout?: number;
+    socketTimeout?: number;
+  },
+): Promise<{ ok: true }>;
 
 export function sendTeams(
   event: Record<string, unknown>,

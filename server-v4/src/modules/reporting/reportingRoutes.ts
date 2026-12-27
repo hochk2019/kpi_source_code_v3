@@ -71,6 +71,11 @@ export function buildReportingRouter(
   router.delete('/schedules/:id', (req, res) => void controller.deleteSchedule(req, res));
   router.get('/delivery-runs', (req, res) => void controller.listDeliveryRuns(req, res));
   router.post('/schedules/:id/test-send', (req, res) => void controller.testSendSchedule(req, res));
+  router.get('/sender-accounts', (req, res) => void controller.listSenderAccounts(req, res));
+  router.post('/sender-accounts', (req, res) => void controller.createSenderAccount(req, res));
+  router.patch('/sender-accounts/:id', (req, res) => void controller.updateSenderAccount(req, res));
+  router.post('/sender-accounts/:id/verify', (req, res) => void controller.verifySenderAccount(req, res));
+  router.post('/sender-accounts/:id/default', (req, res) => void controller.setDefaultSenderAccount(req, res));
 
   return router;
 }

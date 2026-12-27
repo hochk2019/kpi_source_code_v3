@@ -13,6 +13,7 @@ export type ReportDeliverySchedule = {
 
 export type ReportPeriodSlot = {
   periodKey: string;
+  reportPeriodKey: string;
   dueAt: Date;
   range: { from: string; to: string };
 };
@@ -72,6 +73,7 @@ export function resolveScheduleSlot(schedule: ReportDeliverySchedule, now: Date)
 
     return {
       periodKey: isoWeekKey(dueAt),
+      reportPeriodKey: isoWeekKey(previousWeekStart),
       dueAt,
       range: { from: isoDate(previousWeekStart), to: isoDate(previousWeekEnd) },
     };
@@ -85,6 +87,7 @@ export function resolveScheduleSlot(schedule: ReportDeliverySchedule, now: Date)
 
   return {
     periodKey: `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`,
+    reportPeriodKey: isoDate(previousMonthStart).slice(0, 7),
     dueAt,
     range: { from: isoDate(previousMonthStart), to: isoDate(previousMonthEnd) },
   };

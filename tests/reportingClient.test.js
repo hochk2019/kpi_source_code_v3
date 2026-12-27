@@ -945,6 +945,7 @@ describe("reportingClient", () => {
   });
 
   it("publishes optimistic schedule updates to subscribers after save and delete without a refetch", async () => {
+    const deliveryRuntime = { enabled: false, smtpConfigured: true, senderAddress: "kpi@example.test" };
     const fetchSpy = vi
       .fn()
       .mockResolvedValueOnce({
@@ -953,6 +954,7 @@ describe("reportingClient", () => {
           ok: true,
           data: {
             total: 1,
+            deliveryRuntime,
             items: [
               {
                 id: "weekly-blue",
@@ -1030,6 +1032,7 @@ describe("reportingClient", () => {
     expect(listener).toHaveBeenLastCalledWith(
       expect.objectContaining({
         total: 2,
+        deliveryRuntime,
         items: [
           expect.objectContaining({ id: "weekly-blue" }),
           expect.objectContaining({ id: "monthly-red" }),
@@ -1042,6 +1045,7 @@ describe("reportingClient", () => {
     expect(listener).toHaveBeenLastCalledWith(
       expect.objectContaining({
         total: 1,
+        deliveryRuntime,
         items: [expect.objectContaining({ id: "weekly-blue" })],
       })
     );

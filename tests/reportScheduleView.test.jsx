@@ -188,14 +188,14 @@ describe("ScheduleView — view Lịch gửi báo cáo theo design 4.5", () => {
     expect(within(row).getByText("Mới lưu lịch, chưa tự gửi")).toBeTruthy();
   });
 
-  it("có nút gửi thử và danh sách nhật ký khi được truyền handler", () => {
-    const onTestSend = vi.fn();
+  it("mở xác nhận gửi thử từ danh sách và chỉ gửi sau khi xác nhận", async () => {
+    const onTestSend = vi.fn().mockResolvedValue({ ok: true });
     renderScheduleView({
-      deliveryRuntime: { enabled: true, smtpConfigured: true },
+      deliveryRuntime: { enabled: false, smtpConfigured: true, senderAddress: "kpi@example.test" },
       deliveryRuns: [{
         id: "run-1",
         scheduleId: "schedule-weekly",
-        periodKey: "2024-08",
+        periodKey: "test:2024-08-31T01:00:00.000Z",
         status: "sent",
         recipients: ["ceo@company.vn"],
         attachmentName: "bao-cao-kpi-2024-08.xlsx",
@@ -205,12 +205,54 @@ describe("ScheduleView — view Lịch gửi báo cáo theo design 4.5", () => {
       onTestSend,
     });
 
+    const journal = screen.getByRole("table", { name: "Nhật ký gửi báo cáo" });
+    expect(within(journal).getByRole("columnheader", { name: "Kỳ chạy lịch" })).toBeTruthy();
+    expect(within(journal).getByText("Gửi thử")).toBeTruthy();
+    expect(within(journal).getByText("bao-cao-kpi-2024-08.xlsx")).toBeTruthy();
     const table = screen.getByRole("table", { name: "Bảng lịch gửi báo cáo" });
     const row = within(table).getByText("KPI tuần").closest("tr");
     fireEvent.click(within(row).getByRole("button", { name: "Gửi thử lịch" }));
-    expect(onTestSend).toHaveBeenCalledWith(scheduleFixture);
-    expect(screen.getByRole("table", { name: "Nhật ký gửi báo cáo" })).toBeTruthy();
-    expect(screen.getByText("bao-cao-kpi-2024-08.xlsx")).toBeTruthy();
+    expect(onTestSend).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", { name: "Gửi thử lịch báo cáo" });
+    expect(within(dialog).getByText("kpi@example.test")).toBeTruthy();
+    expect(within(dialog).getByText("ceo@company.vn")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gửi thử báo cáo" }));
+    await within(dialog).findByText("Đã gửi báo cáo thử.");
+    expect(onTestSend).toHaveBeenCalledWith(scheduleFixture, {
+      senderAddress: "kpi@example.test",
+      recipients: ["ceo@company.vn"],
+    });
+  });
+
+  it("gửi thử trong hộp sửa lịch hiển thị người nhận đã lưu và báo lỗi tại chỗ", async () => {
+    const onTestSend = vi.fn().mockResolvedValue({ ok: false, error: "Máy chủ thư báo lỗi." });
+    renderScheduleView({
+      editingScheduleId: scheduleFixture.id,
+      scheduleDraft: createScheduleDraft({ ...scheduleFixture, recipients: ["ban-nhap@example.test"] }),
+      deliveryRuntime: { enabled: false, smtpConfigured: true, senderAddress: "kpi@example.test" },
+      onTestSend,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Sửa", exact: true }));
+    const dialog = screen.getByRole("dialog", { name: "Chỉnh sửa lịch gửi" });
+    const panel = within(dialog).getByRole("region", { name: "Gửi thử báo cáo" });
+    expect(within(panel).getByText("ceo@company.vn")).toBeTruthy();
+    expect(within(panel).queryByText("ban-nhap@example.test")).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: "Gửi thử báo cáo" }));
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("Máy chủ thư báo lỗi.");
+  });
+
+  it("khoá gửi thử khi lịch đã lưu chưa cấu hình kênh email", () => {
+    const onTestSend = vi.fn();
+    renderScheduleView({
+      schedules: [{ ...scheduleFixture, deliveryChannels: ["report_center"] }],
+      deliveryRuntime: { smtpConfigured: true, senderAddress: "kpi@example.test" },
+      onTestSend,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Gửi thử lịch" }));
+    const dialog = screen.getByRole("dialog", { name: "Gửi thử lịch báo cáo" });
+    expect(within(dialog).getByRole("button", { name: "Gửi thử báo cáo" })).toBeDisabled();
+    expect(onTestSend).not.toHaveBeenCalled();
   });
 
   it("preview trong dialog giữ output estimate/describe của form cũ", () => {

@@ -22,6 +22,7 @@ const VIEW_COMPONENTS: Record<string, React.LazyExoticComponent<React.ComponentT
   access: React.lazy(() => import('./access/AdminAccessView.jsx')),
   backup: React.lazy(() => import('./backup/AdminBackupView.jsx')),
   schedule: React.lazy(() => import('./schedule/AdminScheduleView.jsx')),
+  'email-accounts': React.lazy(() => import('./email-accounts/AdminEmailAccountsView.jsx')),
   assistant: React.lazy(() => import('./assistant/AdminAssistantView.jsx')),
 };
 

@@ -5,8 +5,16 @@ import {
   SectionSurface,
   SectionToolbar,
 } from "@/components/designSystem/shellPrimitives.tsx";
+import {
+  AppDialog,
+  AppDialogContent,
+  AppDialogDescription,
+  AppDialogHeader,
+  AppDialogTitle,
+} from "@/components/designSystem/primitives.jsx";
 import ScheduleFormDialog from "@/components/reporting/schedule/ScheduleFormDialog.jsx";
 import ScheduleTable from "@/components/reporting/schedule/ScheduleTable.jsx";
+import ScheduleTestSendPanel from "@/components/reporting/schedule/ScheduleTestSendPanel.jsx";
 import { formatScheduleNextRunLabel } from "@/components/reporting/schedule/scheduleUtils.js";
 
 const PRIMARY_BUTTON_CLASS =
@@ -51,6 +59,9 @@ export function ScheduleView({
   onTestSend,
 }) {
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+  const [testScheduleId, setTestScheduleId] = useState("");
+  const savedSchedule = schedules.find((schedule) => schedule.id === editingScheduleId);
+  const testSchedule = schedules.find((schedule) => schedule.id === testScheduleId);
 
   const openCreateDialog = () => {
     onResetScheduleForm?.();
@@ -102,7 +113,7 @@ export function ScheduleView({
           deliveryRuntime={deliveryRuntime}
           onEdit={openEditDialog}
           onDelete={onDeleteSchedule}
-          onTestSend={onTestSend}
+          onTestSend={onTestSend ? (schedule) => setTestScheduleId(schedule.id) : undefined}
         />
 
         {Array.isArray(deliveryRuns) && deliveryRuns.length > 0 ? (
@@ -112,7 +123,7 @@ export function ScheduleView({
                 <tr className="border-b border-[color:var(--ds-border-strong)] bg-[color:var(--ds-surface-muted)] text-left text-xs text-[color:var(--ds-text-muted)]">
                   <th className="px-3 py-2 font-medium">Thời điểm</th>
                   <th className="px-3 py-2 font-medium">Lịch</th>
-                  <th className="px-3 py-2 font-medium">Kỳ</th>
+                  <th className="px-3 py-2 font-medium">Kỳ chạy lịch</th>
                   <th className="px-3 py-2 font-medium">Kết quả</th>
                   <th className="px-3 py-2 font-medium">Tệp đính kèm</th>
                 </tr>
@@ -122,7 +133,9 @@ export function ScheduleView({
                   <tr key={run.id} className="border-b border-[color:var(--ds-border-subtle)] last:border-0">
                     <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{run.createdAt || "—"}</td>
                     <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{run.scheduleId || "—"}</td>
-                    <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">{run.periodKey || "—"}</td>
+                    <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">
+                      {run.periodKey?.startsWith("test:") ? "Gửi thử" : run.periodKey || "—"}
+                    </td>
                     <td className="px-3 py-2 text-[color:var(--ds-text-secondary)]">
                       {run.status === "sent" ? "Đã gửi" : run.error || "Lỗi gửi"}
                     </td>
@@ -148,7 +161,32 @@ export function ScheduleView({
         onReset={cancelEditing}
         nextScheduleRun={nextScheduleRun}
         scheduleAggregateStatus={scheduleAggregateStatus}
+        testSendPanel={onTestSend && savedSchedule ? (
+          <ScheduleTestSendPanel
+            key={savedSchedule.id}
+            schedule={savedSchedule}
+            senderAddress={deliveryRuntime?.senderAddress}
+            onSend={onTestSend}
+            disabled={scheduleSaving}
+          />
+        ) : null}
       />
+      {onTestSend && testSchedule ? (
+        <AppDialog open onOpenChange={(open) => { if (!open) setTestScheduleId(""); }}>
+          <AppDialogContent size="md" className="max-h-[calc(100vh-2rem)] overflow-y-auto">
+            <AppDialogHeader>
+              <AppDialogTitle>Gửi thử lịch báo cáo</AppDialogTitle>
+              <AppDialogDescription>{testSchedule.name}</AppDialogDescription>
+            </AppDialogHeader>
+            <ScheduleTestSendPanel
+              key={testSchedule.id}
+              schedule={testSchedule}
+              senderAddress={deliveryRuntime?.senderAddress}
+              onSend={onTestSend}
+            />
+          </AppDialogContent>
+        </AppDialog>
+      ) : null}
     </SectionSurface>
   );
 }

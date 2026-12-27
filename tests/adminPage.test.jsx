@@ -15,6 +15,10 @@ vi.mock('../src/components/admin/schedule/AdminScheduleView.jsx', () => ({
   default: () => <div data-testid="admin-schedule-view">Lịch gửi báo cáo</div>,
 }));
 
+vi.mock('../src/components/admin/email-accounts/AdminEmailAccountsView.jsx', () => ({
+  default: () => <div data-testid="admin-email-accounts-view">Tài khoản gửi email</div>,
+}));
+
 import AdminPage from '@/components/admin/AdminPage.tsx';
 
 const user = (permissions) => ({ username: 'u1', name: 'Người dùng', role: 'staff', permissions });
@@ -48,6 +52,14 @@ describe('D1 — AdminPage: muc theo quyen (design 2.1, 2.4)', () => {
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(await screen.findByTestId('admin-view-schedule')).toBeTruthy();
     await waitFor(() => expect(viewParam()).toBe('schedule'));
+    expect(screen.queryByRole('tab', { name: 'Tài khoản gửi email' })).toBeNull();
+  });
+
+  it('accountManage thay tab Tài khoản gửi email canh Lịch gửi báo cáo', async () => {
+    render(<AdminPage currentUser={user({ accountManage: true })} authResolved />);
+    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
+    expect(tabs).toContain('Tài khoản gửi email');
+    expect(tabs.indexOf('Tài khoản gửi email')).toBe(tabs.indexOf('Lịch gửi báo cáo') + 1);
   });
 
   it('auditView + dataHealthView → hai muc Tình trạng hệ thống, Nhật ký', () => {

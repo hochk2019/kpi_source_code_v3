@@ -34,9 +34,17 @@ Khi đến giờ theo lịch đã lưu, máy chủ tự động:
 ## Ngoài phạm vi (lần này KHÔNG làm)
 
 - Zalo OA / kênh khác.
-- Giao diện quản trị SMTP trên web — cấu hình qua biến môi trường / `.env` (gitignored).
-- Retry tự động nhiều lần trong ngày, backoff — v1 chỉ thử lại ở kỳ lịch kế tiếp.
-- Sửa lại UI tab "Lịch gửi báo cáo" (thuộc spec ui-refresh-2026 pha 2).
+- Retry tự động nhiều lần trong ngày. Lần gửi lỗi thử lại ở kỳ lịch kế tiếp.
+- Thiết kế lại tab Lịch gửi báo cáo.
+
+## Tài khoản gửi email trong Quản trị
+
+- R9. Người có quyền quản lý tài khoản được lưu và sửa nhiều tài khoản gửi báo cáo. Biểu mẫu Gmail điền sẵn máy chủ và cổng. Biểu mẫu email công ty cho nhập máy chủ, cổng, chế độ mã hóa, địa chỉ gửi và thông tin đăng nhập.
+- R10. Nút **Kiểm tra kết nối** xác thực kết nối với tài khoản đã lưu và hiện kết quả. Thao tác này không gửi email báo cáo.
+- R11. Quản trị viên chọn được một tài khoản gửi mặc định. Gửi thử và các lịch đang chạy dùng tài khoản đã chọn. Việc đổi mặc định giữ nguyên trạng thái bật hoặc tắt của lịch gửi.
+- R12. Mật khẩu tài khoản gửi được mã hóa trong kho. Trình duyệt chỉ nhận trạng thái đã có mật khẩu. Cấu hình máy chủ cũ vẫn dùng được khi chưa chọn tài khoản mặc định.
+- R13. Người có quyền quản lý lịch thấy địa chỉ gửi hiện tại và người nhận đã lưu khi mở phần gửi thử trong hộp sửa lịch hoặc từ danh sách. Chỉ gửi một thư sau khi bấm xác nhận. Nếu đích gửi thay đổi sau khi mở hộp, hệ thống yêu cầu kiểm tra lại. Lượt gửi thử có tệp Excel, tiêu đề nhận biết và nhật ký riêng với lượt gửi theo lịch.
+- R14. Người nhận xem được kỳ số liệu, tổng tờ khai, điểm KPI và các thông tin tổng hợp trong nội dung thư. Tệp Excel có trang tổng hợp và các bảng nhân viên, tổ đội, theo ngày. Tên kỳ trong thư và tên tệp khớp khoảng ngày ghi trong báo cáo.
 
 ## Thông tin Lan cần cung cấp khi triển khai thật (không chặn viết code)
 

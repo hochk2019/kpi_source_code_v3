@@ -616,11 +616,44 @@ export async function sendEmail(event, env = process.env) {
 
 
 
+const SMTP_TIMEOUT_MS = 15000;
+
+function withSmtpTimeouts(transport) {
+  return {
+    ...transport,
+    connectionTimeout: transport?.connectionTimeout ?? SMTP_TIMEOUT_MS,
+    greetingTimeout: transport?.greetingTimeout ?? SMTP_TIMEOUT_MS,
+    socketTimeout: transport?.socketTimeout ?? SMTP_TIMEOUT_MS,
+  };
+}
+
 export async function sendSmtpMail(transport, message) {
 
-  const transporter = nodemailer.createTransport(transport);
+  const transporter = nodemailer.createTransport(withSmtpTimeouts(transport));
 
   return transporter.sendMail(message);
+
+}
+
+export async function verifySmtpMail(transport) {
+
+  const transporter = nodemailer.createTransport(withSmtpTimeouts(transport));
+
+  try {
+
+    await transporter.verify();
+
+    return { ok: true };
+
+  } finally {
+
+    if (typeof transporter.close === 'function') {
+
+      transporter.close();
+
+    }
+
+  }
 
 }
 
@@ -777,4 +810,3 @@ export const __internal = Object.freeze({
   convertPlainToHtml,
 
 });
-

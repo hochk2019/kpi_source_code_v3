@@ -833,8 +833,8 @@ function mergeScheduleItemIntoCache(item) {
 
   return publishReportingSchedules(
     buildReportingSchedulesViewModel({
+      ...reportingSchedulesCache,
       total: nextItems.length,
-      aggregateStatus: reportingSchedulesCache.aggregateStatus,
       items: nextItems,
     })
   );
@@ -849,8 +849,8 @@ function removeScheduleItemFromCache(id) {
 
   return publishReportingSchedules(
     buildReportingSchedulesViewModel({
+      ...reportingSchedulesCache,
       total: nextItems.length,
-      aggregateStatus: reportingSchedulesCache.aggregateStatus,
       items: nextItems,
     })
   );
@@ -899,6 +899,9 @@ export function buildReportingSchedulesViewModel(input = {}) {
     deliveryRuntime: {
       enabled: runtime.enabled === true,
       smtpConfigured: runtime.smtpConfigured === true,
+      ...(typeof runtime.senderAddress === "string" && runtime.senderAddress
+        ? { senderAddress: runtime.senderAddress }
+        : {}),
     },
     ...createScheduleCollection(items),
   };
@@ -1101,10 +1104,10 @@ export async function fetchReportDeliveryRuns() {
   return requestJson("/api/v4/reporting/delivery-runs");
 }
 
-export async function testSendReportingSchedule(id) {
+export async function testSendReportingSchedule(id, confirmation) {
   return requestJson(`/api/v4/reporting/schedules/${encodeURIComponent(id)}/test-send`, {}, {
     method: "POST",
-    body: {},
+    body: confirmation ? { confirmation } : {},
   });
 }
 

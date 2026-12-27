@@ -1,5 +1,29 @@
 ## Handoff
 
+Done: Nghiệm thu cuối cng-1zqu, cng-nrac và cng-mfip sau khi Lan xác nhận mẫu mới qua Gmail.
+Verify: Kho thử xác nhận Gmail mặc định và lượt thủ công ghi đúng người nhận, tệp tuần W51. Phát lại bằng bộ gửi thư giả kiểm tra tài khoản SMTP công ty, xác nhận người nhận, nhật ký và chống gửi trùng. Kỳ 14–20/12/2026 khớp 531 tờ khai, 1.178 điểm KPI. Bộ kiểm thử toàn dự án đạt 772 tệp, 8.491 ca và 2 ca bỏ qua theo cấu hình.
+Risk: Kết nối Gmail thật đã được Lan xác nhận. Nghiệm thu tài khoản công ty dùng bộ gửi giả.
+Decision: Lan yêu cầu commit tất cả thay đổi trong dự án vào nhánh hiện tại và giữ ở máy cục bộ.
+Next: Bản thử 4180 tiếp tục phục vụ lịch đã tạo.
+
+Done: cng-mfip · Mẫu email và Excel có tổng quan, so sánh kỳ trước, bảng Nhân viên, Tổ đội, Theo ngày. Tên kỳ lấy từ ngày dữ liệu. Nhật ký ghi rõ kỳ chạy lịch.
+Verify: 40 ca liên quan đạt. Kiểm tra kiểu hai phía và build đạt. Nghiệm thu bằng bộ gửi giả, so tệp đã nhận với số thử của API và mẫu mới. Cùng kỳ 14–20/12/2026 khớp 531 tờ khai, 1.178 điểm KPI và các bảng chi tiết. API thử 4180 trả lời sau khi nạp bản mới.
+Risk: Mẫu được xem trên Excel xuất lại và trình duyệt. Kiểm tra nhận thư thật bằng lịch đã lưu chờ Lan bấm gửi thử.
+Decision: Email chỉ hiện các số tổng hợp. Chi tiết nhân viên, tổ đội và theo ngày nằm trong Excel. Mã kỳ chạy dùng cho chống gửi trùng.
+Next: Lan xem mẫu tuần 51 hoặc mở Lịch gửi báo cáo trên 4180 và gửi thử lại.
+
+Done: cng-nrac · Thêm gửi thử trong hộp sửa lịch và bước xem trước từ danh sách. Sửa lỗi lưu lịch làm mất thông tin tài khoản gửi trên màn hình.
+Verify: 59 ca liên quan đạt. Nghiệm thu trình duyệt và PostgreSQL cách ly với bộ gửi thư giả, xác nhận đúng địa chỉ gửi và nhận, tệp Excel mở được, có nhật ký và đóng hộp không gửi thêm. Kho mẫu đã dọn. API thử 5001 và giao diện 4180 đã nạp bản mới.
+Risk: Lượt gửi bằng Gmail thật chờ Lan thao tác. Môi trường thử đang tắt bộ gửi thư theo lịch.
+Decision: Gửi thử dùng lịch đã lưu, lấy số liệu kỳ trước theo chu kỳ và gắn nhãn gửi thử trên thư và nhật ký.
+Next: Lan đặt Gmail làm mặc định rồi thử từ hộp sửa lịch tại 127.0.0.1:4180.
+
+Done: cng-1zqu · Cursor triển khai mục Tài khoản gửi email trong Quản trị. Codex đã nghiệm thu thêm Gmail, xác thực SMTP công ty, chọn mặc định và dùng đúng tài khoản khi gửi thử trên kho PostgreSQL cách ly.
+Verify: Mặc định còn đúng sau khi khởi động lại API, máy chủ SMTP giả nhận thư từ đúng từng hồ sơ, chế độ sáng và tối không tràn trang ở 1440, 1024, 768 và 390 px. Kho thử tạm đã dọn. Bộ kiểm thử đầy đủ đạt 772 tệp và 8.486 ca, bỏ qua 2 ca theo cấu hình. Build, kiểm tra kiểu hai phía và lint đều đạt.
+Risk: Nghiệm thu bằng dữ liệu mẫu và SMTP giả. Kết nối các tài khoản thực chờ Lan nhập cấu hình trong Quản trị.
+Decision: Quyền quản lý tài khoản điều khiển cấu hình gửi. Nút kiểm tra chỉ xác thực SMTP. Nếu đổi đích SMTP thì nhập lại mật khẩu. Lịch tự gửi vẫn tắt trên môi trường thử.
+Next: Lan có thể mở mục mới trong Quản trị tại 127.0.0.1:4180. Kiểm tra kết nối thật trong giao diện sau khi lưu tài khoản gửi.
+
 Done: Nghiệm thu trực tiếp đợt rà soát 25–26/12 trên hai bản sao PostgreSQL của kho thử. Rà soát từng tờ và hàng loạt, ECUS thủ công, Đồng bộ ngay, lịch tự chạy và nhập bù đều khớp dữ liệu lưu. Kiểm tra cả tải lại báo cáo, tổ đội, MST, phiếu hủy, sao lưu, khôi phục, hoàn tác và gửi báo cáo.
 Verify: Báo cáo API 14/14, Tổ đội 29/29, MST 36/36 và phiếu hủy 10/10. Trình duyệt xác nhận rà soát qua tải lại trang và Báo cáo Tải lại chỉ gọi dữ liệu cần thiết. Cập nhật cơ sở dữ liệu cho nhật ký gửi đã chạy trên bản sao. Hai bản sao đã dọn, kho gốc giữ 36.970 tờ. Bộ kiểm thử cuối đạt 768 tệp, 8.462 ca đạt, 2 ca bỏ qua và 0 lỗi. Build, kiểm tra kiểu giao diện và xác thực Docker Compose với cấu hình mẫu đều đạt.
 Risk: Nguồn ECUS dùng dữ liệu giả và thư đi qua SMTP cục bộ. Kết nối ECUS và SMTP nội bộ thực tế chờ kiểm tra trước triển khai. Lượt dọn mẫu Tổ đội trỏ kho thử gốc có 0 bản ghi khớp trên 10 bảng khi đối chiếu với bản sao trước đó.
@@ -1515,6 +1539,12 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-mfip · Đã nghiệm thu mẫu email và Excel, đã nạp vào môi trường thử. Xem Handoff đầu tệp.
+
+-- cng-nrac · Đã nghiệm thu nút gửi thử báo cáo trên kho thử cách ly. Lan có thể thử với lịch đã lưu trên 4180. Xem Handoff đầu tệp.
+
+-- Đã đóng cng-1zqu sau khi nghiệm thu mục Tài khoản gửi email trong Quản trị. Xem Handoff đầu tệp.
 
 -- Đợt rà soát 25–26/12 đã nghiệm thu trên môi trường thử. Kết quả các phiếu cng-cuex, cng-val2, cng-utkz, cng-tyap, cng-5mny, cng-55ng và các phiếu cùng đợt nằm trong Handoff đầu tệp và docs/review-kpi-2026-12-25.md.
 

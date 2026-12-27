@@ -43,6 +43,7 @@ export function ScheduleFormDialog({
   onReset,
   nextScheduleRun,
   scheduleAggregateStatus,
+  testSendPanel = null,
 }) {
   const draftNextRun = estimateScheduleNextRun(scheduleDraft);
   const previewCadence = describeScheduleFrequency(scheduleDraft) || "Chưa chọn chu kỳ gửi";
@@ -280,6 +281,9 @@ export function ScheduleFormDialog({
             </div>
           </div>
 
+          {isEditing && testSendPanel ? (
+            <div className="md:col-span-2 xl:col-span-4">{testSendPanel}</div>
+          ) : null}
           <div className="flex flex-wrap items-center justify-end gap-2 pt-2 md:col-span-2 xl:col-span-4">
             {isEditing ? (
               <button type="button" onClick={onReset} className={SECONDARY_BUTTON_CLASS} disabled={saving}>

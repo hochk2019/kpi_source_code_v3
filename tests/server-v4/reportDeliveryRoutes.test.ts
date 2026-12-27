@@ -140,15 +140,116 @@ describe('report delivery routes', () => {
   it('POST gửi thử dùng cổng gửi giả, ghi nhật ký và không gửi thật', async () => {
     const store = createMemoryReportDeliveryStore();
     const sendMail = vi.fn(async () => ({ ok: true as const }));
+    const buildDigest = vi.fn(async () => ({
+      filename: 'bao-cao-kpi-2026-W10.xlsx',
+      buffer: Buffer.from('xlsx'),
+      summaryText: 'ok',
+    }));
     const app = buildV4App({
       modules: [reportingModule],
       persistence: createPersistence(createAuthStore()) as never,
       reportingDelivery: {
         store,
         sendMail,
+        buildDigest,
+        now: () => new Date('2026-03-12T12:00:00.000Z'),
         env: {
           REPORT_EMAIL_HOST: 'smtp.internal',
           REPORT_EMAIL_FROM: 'kpi@goldenlogistics.local',
+        },
+        listSchedules: async () => [{
+          id: 'weekly-blue',
+          name: 'Weekly Blue',
+          frequency: 'weekly',
+          time: '08:30',
+          dayOfWeek: 1,
+          dayOfMonth: null,
+          recipients: ['ops@example.com'],
+          formats: ['excel'],
+          deliveryChannels: ['email'],
+          active: false,
+        }],
+      },
+    });
+
+    const schedulerView = await request(app)
+      .get('/api/v4/reporting/schedules')
+      .set(sessionHeaders('session-scheduler'));
+    expect(schedulerView.body.data.deliveryRuntime.senderAddress).toBe('kpi@goldenlogistics.local');
+    const staffView = await request(app)
+      .get('/api/v4/reporting/schedules')
+      .set(sessionHeaders('session-staff'));
+    expect(staffView.body.data.deliveryRuntime).not.toHaveProperty('senderAddress');
+
+    const denied = await request(app)
+      .post('/api/v4/reporting/schedules/weekly-blue/test-send')
+      .set(sessionHeaders('session-staff'))
+      .send({});
+    expect(denied.status).toBe(403);
+
+    const changedRecipient = await request(app)
+      .post('/api/v4/reporting/schedules/weekly-blue/test-send')
+      .set(sessionHeaders('session-scheduler'))
+      .send({ confirmation: { senderAddress: 'kpi@goldenlogistics.local', recipients: ['old@example.com'] } });
+    expect(changedRecipient.body.data).toMatchObject({ ok: false });
+    expect(sendMail).not.toHaveBeenCalled();
+
+    const changedSender = await request(app)
+      .post('/api/v4/reporting/schedules/weekly-blue/test-send')
+      .set(sessionHeaders('session-scheduler'))
+      .send({ confirmation: { senderAddress: 'old@example.com', recipients: ['ops@example.com'] } });
+    expect(changedSender.body.data).toMatchObject({ ok: false });
+    expect(sendMail).not.toHaveBeenCalled();
+
+    const allowed = await request(app)
+      .post('/api/v4/reporting/schedules/weekly-blue/test-send')
+      .set(sessionHeaders('session-scheduler'))
+      .send({ confirmation: { senderAddress: 'kpi@goldenlogistics.local', recipients: ['ops@example.com'] } });
+    expect(allowed.status).toBe(200);
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({
+      subject: '[Gửi thử] Báo cáo KPI kỳ 2026-W10 - Golden Logistics',
+    }), expect.anything());
+    expect(buildDigest).toHaveBeenCalledWith(expect.objectContaining({
+      periodKey: '2026-W10',
+      range: { from: '2026-03-02', to: '2026-03-08' },
+    }));
+    const runs = await store.listRuns();
+    expect(runs[0]?.attachmentName).toBe('bao-cao-kpi-2026-W10.xlsx');
+    expect(runs[0]?.periodKey.startsWith('test:')).toBe(true);
+  });
+
+  it('POST gửi thử dùng tài khoản mặc định khi đã chọn', async () => {
+    process.env.KPI_CONFIG_ENCRYPTION_KEY = 'test-config-encryption-key-32b!!';
+    const { resetSecretBoxForTests, sealSecret } = await import('../../server-v4/src/config/secretBox.ts');
+    resetSecretBoxForTests();
+    const { createMemorySenderAccountStore } = await import('../../server-v4/src/modules/report-delivery/senderAccountStore.ts');
+    const senderAccountStore = createMemorySenderAccountStore({
+      defaultId: 'acc-1',
+      accounts: [{
+        id: 'acc-1',
+        name: 'Gmail KPI',
+        provider: 'gmail',
+        host: 'smtp.gmail.com',
+        port: 465,
+        tls: 'implicit',
+        from: 'kpi@gmail.com',
+        user: 'kpi@gmail.com',
+        passwordSealed: sealSecret('gmail-app-secret'),
+      }],
+    });
+    const store = createMemoryReportDeliveryStore();
+    const sendMail = vi.fn(async () => ({ ok: true as const }));
+    const app = buildV4App({
+      modules: [reportingModule],
+      persistence: createPersistence(createAuthStore()) as never,
+      reportingDelivery: {
+        store,
+        sendMail,
+        senderAccountStore,
+        env: {
+          REPORT_EMAIL_HOST: 'smtp.legacy',
+          REPORT_EMAIL_FROM: 'legacy@example.com',
         },
         listSchedules: async () => [{
           id: 'weekly-blue',
@@ -170,20 +271,15 @@ describe('report delivery routes', () => {
       },
     });
 
-    const denied = await request(app)
-      .post('/api/v4/reporting/schedules/weekly-blue/test-send')
-      .set(sessionHeaders('session-staff'))
-      .send({});
-    expect(denied.status).toBe(403);
-
     const allowed = await request(app)
       .post('/api/v4/reporting/schedules/weekly-blue/test-send')
       .set(sessionHeaders('session-scheduler'))
       .send({});
     expect(allowed.status).toBe(200);
     expect(sendMail).toHaveBeenCalledTimes(1);
-    const runs = await store.listRuns();
-    expect(runs[0]?.attachmentName).toBe('bao-cao-kpi-2026-W10.xlsx');
-    expect(runs[0]?.periodKey.startsWith('test:')).toBe(true);
+    expect(sendMail.mock.calls[0]![1]).toMatchObject({
+      from: 'kpi@gmail.com',
+      transport: { host: 'smtp.gmail.com', port: 465, secure: true },
+    });
   });
 });

@@ -1,5 +1,11 @@
 # Tasks: Gửi báo cáo KPI qua email
 
+## Tài khoản gửi email
+
+- [x] Cấu hình máy chủ cho danh sách, thêm và sửa tài khoản, kiểm tra kết nối và đặt mặc định. Kiểm thử quyền, giữ mật khẩu khi sửa, xác thực SMTP, lỗi của mặc định và cấu hình cũ.
+- [x] Thêm mục Quản trị, biểu mẫu Gmail và email công ty, trạng thái tải/lỗi và thao tác trên bảng. Kiểm thử tab theo quyền, lựa chọn tài khoản mặc định và trạng thái kết nối.
+- [x] Nghiệm thu bằng nguồn SMTP giả trên PostgreSQL thử và giao diện thật. Kiểm tra lại sau khi khởi động API, chạy kiểm tra kiểu, lint và bộ kiểm thử an toàn.
+
 Đọc `requirements.md` và `design.md` trước. Làm tuần tự, TDD (test đỏ trước), mỗi task commit cục bộ riêng. Cấm: push, thêm thư viện mới, sửa migration cũ, echo/commit secrets, xoá test để xanh.
 
 - [ ] **Task 1 — Khảo sát + migration nhật ký gửi**
@@ -39,3 +45,7 @@
   - Cập nhật `progress.md`, `task.md`, `docs/open-backlog.md`, đóng bead `cng-7ft6.8`, `pnpm bd:check`.
   - Done when: R1-R8 trong requirements.md — dòng nào đạt có bằng chứng lệnh, dòng nào chưa nói rõ vì sao.
   - Verify: output các lệnh trên.
+
+- [x] **cng-mfip — Mẫu email và Excel mới**
+  - Lấy các chỉ số tổng hợp từ lượt đọc Báo cáo KPI của kỳ, giữ phạm vi dữ liệu theo lịch.
+  - Nghiệm thu thư HTML, bản văn bản thuần, bốn tab Excel và lượt gửi lại trong cùng kỳ. Đối chiếu với tệp Lan cung cấp và API thử kỳ 14–20/12/2026. Kỳ dữ liệu tuần là 2026-W51, tổng 531 tờ khai và 1.178 điểm KPI.

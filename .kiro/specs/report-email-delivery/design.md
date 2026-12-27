@@ -1,5 +1,12 @@
 # Thiết kế: Gửi báo cáo KPI qua email
 
+## Tài khoản gửi email
+
+- Thêm tab **Tài khoản gửi email** vào trang Quản trị cho quyền `accountManage`. Dùng bảng theo bố cục Lịch gửi báo cáo, gồm tên tài khoản, địa chỉ gửi, loại kết nối và trạng thái mặc định. Thao tác gồm **Thêm tài khoản**, **Sửa**, **Kiểm tra kết nối** và **Đặt mặc định**.
+- Biểu mẫu có hai lựa chọn **Gmail** và **Email công ty**. Gmail dùng `smtp.gmail.com` với TLS và mật khẩu ứng dụng. Email công ty cho nhập SMTP, với TLS hoặc STARTTLS bắt buộc. Trường mật khẩu được che ký tự. Để trống khi sửa thì giữ bí mật đã lưu.
+- PostgreSQL lưu danh sách và mã tài khoản mặc định trong một tài liệu cấu hình dành riêng cho dịch vụ gửi báo cáo. Dùng cơ chế mã hóa hiện có và giao dịch để cập nhật danh sách cùng tài khoản mặc định. Chỉ trả về thông tin cần hiển thị.
+- Gửi thử lịch và bộ lập lịch dùng chung cách chọn kết nối. Khi có tài khoản mặc định, lỗi kết nối của tài khoản đó phải hiện thành thất bại cho lượt gửi. Cấu hình máy chủ tiếp tục phục vụ bản cũ khi quản trị viên chưa chọn mặc định.
+
 ## Nguyên tắc
 
 - Tái dùng tối đa: `getEmailConfig` / `sendEmail` trong `packages/backend-shared/src/runtime/alertsDelivery.js`; `nodemailer` và `exceljs` đã là dependency — **không thêm thư viện mới**.
@@ -77,3 +84,9 @@ Khởi động scheduler cùng server; `stop()` khi shutdown. Cho phép tắt b�
 - Prefix biến môi trường riêng `REPORT_*` — tách cấu hình thư báo cáo khỏi thư cảnh báo hệ thống.
 - XLSX (không PDF): exceljs đã có sẵn, người dùng quen Excel.
 - V1 không retry trong ngày — ghi failed, kỳ sau gửi lại theo lịch.
+
+## Mẫu email và Excel cho người nhận báo cáo
+
+- Email dùng bố cục gọn với tên kỳ, ngày bắt đầu và kết thúc, các số tổng hợp và lời chỉ dẫn mở tệp. Màu xanh đậm và vàng lấy từ nhận diện Golden Logistics. Thư có phần văn bản để đọc trên ứng dụng không hiển thị mẫu định dạng.
+- Excel đặt Tổng hợp đầu tiên, sau đó là Nhân viên, Tổ đội và Theo ngày. Tái sử dụng số liệu trang Báo cáo KPI. Danh sách dài có bộ lọc và tiêu đề cố định. So sánh kỳ trước ghi rõ khoảng ngày. Bảng phân tổ và phân người chỉ mang số tổng hợp.
+- Tên kỳ xuất bản lấy từ dữ liệu báo cáo. Khóa kỳ theo dõi lịch tự gửi tiếp tục dùng kỳ chạy lịch để giữ quy tắc chống gửi trùng.

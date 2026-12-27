@@ -12,7 +12,7 @@ describe('server-v4 admin resolveAdminViews (design 2.1)', () => {
     expect(resolveAdminViews({ auditView: true })).toEqual(['log']);
   });
 
-  it('resolveAdminViews({ accountManage: true }) → du 7 view (them assistant — spec ai-assistant)', () => {
+  it('resolveAdminViews({ accountManage: true }) → du 8 view (them email-accounts va assistant)', () => {
     expect(resolveAdminViews({ accountManage: true })).toEqual([
       'status',
       'log',
@@ -20,6 +20,7 @@ describe('server-v4 admin resolveAdminViews (design 2.1)', () => {
       'accounts',
       'backup',
       'schedule',
+      'email-accounts',
       'assistant',
     ]);
   });
