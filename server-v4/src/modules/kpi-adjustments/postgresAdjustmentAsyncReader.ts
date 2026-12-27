@@ -15,6 +15,13 @@ type CanonicalAdjustmentRow = {
   team_name?: unknown;
   tax_code?: unknown;
   company_name?: unknown;
+  customer_id?: unknown;
+  customer_name?: unknown;
+  customer_tax_code?: unknown;
+  customer_kind?: unknown;
+  service_date?: unknown;
+  beneficiary_tax_code?: unknown;
+  beneficiary_name?: unknown;
   quantity?: unknown;
   unit_points?: unknown;
   extra_quantity?: unknown;
@@ -47,6 +54,8 @@ const READ_CANONICAL_ADJUSTMENTS_SQL =
   "COALESCE(team_name_snapshot, '') AS team_name, " +
   "COALESCE(tax_code, '') AS tax_code, " +
   "COALESCE(company_name, '') AS company_name, " +
+  "customer_id, customer_name, customer_tax_code, customer_kind, to_char(service_date, 'YYYY-MM-DD') AS service_date, " +
+  'beneficiary_tax_code, beneficiary_name, ' +
   'quantity, ' +
   'unit_points, ' +
   'extra_quantity, ' +
@@ -126,6 +135,17 @@ function buildCanonicalAdjustment(row: CanonicalAdjustmentRow): Record<string, u
     teamName: normalizeText(row?.team_name),
     taxCode: normalizeText(row?.tax_code),
     companyName: normalizeText(row?.company_name),
+    ...(row?.customer_id ? {
+      customerId: normalizeText(row.customer_id),
+      customerName: normalizeText(row.customer_name),
+      customerTaxCode: normalizeText(row.customer_tax_code),
+      customerKind: normalizeText(row.customer_kind),
+      serviceDate: normalizeText(row.service_date),
+      ...(row.beneficiary_tax_code ? {
+        beneficiaryTaxCode: normalizeText(row.beneficiary_tax_code),
+        beneficiaryName: normalizeText(row.beneficiary_name),
+      } : {}),
+    } : {}),
     quantity: toFiniteNumber(row?.quantity),
     unitPoints: toFiniteNumber(row?.unit_points),
     extraQuantity: toFiniteNumber(row?.extra_quantity),

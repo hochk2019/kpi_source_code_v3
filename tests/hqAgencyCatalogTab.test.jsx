@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HqAgencyCatalogTab from "../src/components/hq-agency-catalog/HqAgencyCatalogTab.jsx";
 import { toast } from "@/shared/toast";
+import { requestV4Json } from "@/lib/v4WriteRequest.js";
+
+vi.mock("@/lib/v4WriteRequest.js", () => ({ requestV4Json: vi.fn() }));
 
 vi.mock("@/shared/toast", () => ({
   toast: {
@@ -93,6 +96,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("HqAgencyCatalogTab", () => {
+  it("cho tài khoản chỉ xem mở hồ sơ vai trò của đại lý có MST", async () => {
+    const taxCode = catalogItems[1].taxCode;
+    const today = "2026-12-21";
+    requestV4Json.mockResolvedValueOnce({
+      taxCode, today, isAgency: true, canManage: false, history: [], agencies: [], current: null,
+    }).mockResolvedValueOnce({ items: [] });
+    render(<HqAgencyCatalogTab currentUser={{ username: "reader" }} canEdit={false} api={makeApi()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Xem vai trò" }));
+    const dialog = screen.getByRole("dialog", { name: "Vai trò MST" });
+    expect(await within(dialog).findByText("Khách qua đại lý")).toBeTruthy();
+    expect(requestV4Json).toHaveBeenCalledWith("GET", "/api/v4/mst-roles/" + taxCode);
+    expect(within(dialog).queryByRole("button", { name: "Sửa vai trò" })).toBeNull();
+  });
   it("hiện mọi đại lý đang dùng, tách nhóm chưa có trong danh mục, chi tiết đại lý đầu tiên", async () => {
     await renderTab();
     expect(listLabels()).toEqual(["G&B", "FCL", "FC LOGISTICS", "KORNET"]);
@@ -285,6 +301,20 @@ describe("HqAgencyCatalogTab", () => {
     expect(screen.getByRole("heading", { name: "G&B" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Xóa đại lý" })).toBeNull();
     expect(api.remove).not.toHaveBeenCalled();
+  });
+
+  it("xóa đại lý bị chặn vì còn khách và hiện danh sách MST cần xử lý", async () => {
+    const error = Object.assign(new Error("Đại lý còn khách liên kết."), {
+      code: "hq_agency_commercial_clients",
+      details: { clients: [{ taxCode: "0999000021", name: "Khách đã hẹn" }] },
+    });
+    await renderTab({ api: makeApi({ remove: vi.fn().mockRejectedValue(error) }) });
+    selectAgency("FC LOGISTICS");
+    fireEvent.click(screen.getByRole("button", { name: "Xóa đại lý" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xóa đại lý" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Đại lý còn khách liên kết.");
+    expect(within(dialog).getByRole("list", { name: "Khách còn liên kết" })).toHaveTextContent("Khách đã hẹn (0999000021)");
   });
 
   it("lỗi tải danh mục hiện thông báo và Thử lại gọi reload", async () => {

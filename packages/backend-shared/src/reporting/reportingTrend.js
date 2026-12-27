@@ -1,6 +1,7 @@
 import { monthRange, sameMonthLastYear, trendMonths } from '../../../../shared/reportPeriods.js';
 import { buildLegacyReportData } from './legacyReportingBridge.js';
 import { groupRowsByMonth } from './reportingReadModels.js';
+import { serviceDateInRange } from '../../../domain/src/reportingServicePeriod.js';
 
 const UNASSIGNED_TEAM_KEY = '__unassigned_team__';
 
@@ -54,7 +55,9 @@ export function buildReportingTrend(rowsInput, options = {}) {
     const teamItems = Array.isArray(report?.teams?.list) ? report.teams.list : [];
     const prevKey = sameMonthLastYear(key);
     const prevRows = grouped.get(prevKey);
-    const prevSummary = prevRows && prevRows.length > 0 ? buildMonthReport(prevRows, prevKey, reportOptions).summary : null;
+    const prevHasService = reportOptions.adjustments.some((adj) =>
+      adj.status === 'approved' && adj.serviceDate?.slice?.(0, 7) === prevKey && serviceDateInRange(adj));
+    const prevSummary = prevRows?.length || prevHasService ? buildMonthReport(prevRows ?? [], prevKey, reportOptions).summary : null;
     return {
       key,
       period: toPeriodLabel(key),

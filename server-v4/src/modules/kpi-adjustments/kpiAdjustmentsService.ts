@@ -26,9 +26,10 @@ import {
 import {
   decideSlipStatus,
   declarationFacts,
+  conflictsWithServiceSlip,
+  duplicateServiceSlipError,
   resolveSlipFields,
   resolveSlipOptionKey,
-  sameDeclaration,
   slipCapabilities,
   viewerKindOf,
   type SlipFields,
@@ -72,6 +73,7 @@ export type KpiAdjustmentsListResponse = {
 
 export { KpiAdjustmentsHttpError } from './kpiAdjustmentsHttpError.js';
 import { KpiAdjustmentsHttpError } from './kpiAdjustmentsHttpError.js';
+import { addServiceCustomer, customerDirectory, customerHistory, loadCustomers, snapshotFields } from './serviceCustomers.js';
 
 // Nguồn đọc phục vụ luật ghi phiếu (design 3.5): trang Tổ đội, tờ khai và đồng hồ.
 // Test tiêm đồng hồ cố định qua now().
@@ -82,12 +84,36 @@ export type SlipReaders = {
   now?(): Date;
 };
 
+type CompanyIndex = Map<string, ReturnType<typeof declarationFacts>>;
+
+// Nhập Excel dùng chung chỉ mục theo 11 số đầu (sameDeclaration), kể cả tờ đã xóa mềm.
+function indexCompanies(declarations: unknown[], references: string[]): CompanyIndex {
+  const wanted = new Set(references.map(ref => ref.slice(0, 11)));
+  const index: CompanyIndex = new Map();
+  for (const raw of declarations) {
+    if (!wanted.size) break;
+    if (!raw || typeof raw !== 'object') continue;
+    const facts = declarationFacts(raw as Record<string, unknown>);
+    const key = facts.soTk.slice(0, 11);
+    if (wanted.delete(key)) index.set(key, facts);
+  }
+  return index;
+}
+
 export class KpiAdjustmentsService {
   constructor(
     private readonly repository: KpiAdjustmentsRepository,
     private readonly store: KpiAdjustmentsStore,
     private readonly readers: SlipReaders,
   ) {}
+
+  readCustomers(actor: KpiAdjustmentActor) {
+    return customerDirectory(this.store, actor);
+  }
+
+  addCustomer(actor: KpiAdjustmentActor, input: { taxCode: string; name: string }) {
+    return addServiceCustomer(this.store, actor, input);
+  }
 
   async listAdjustments(query: KpiAdjustmentsListQuery = {}): Promise<KpiAdjustmentsListResponse> {
     const matches = await this.repository.listAdjustments(query);
@@ -544,14 +570,15 @@ export class KpiAdjustmentsService {
     intent: SlipIntent,
   ) {
     const optionKey = resolveSlipOptionKey(intent);
+    const customers = intent.customerId ? await loadCustomers(this.store) : undefined;
     const references = Array.isArray(intent.references) ? intent.references : [];
     if (optionKey !== 'cancel_staff' || references.length === 0) {
-      return { ...base, declarationPoints: optionKey === 'cancel_staff' ? 0 : null };
+      return { ...base, customers, declarationPoints: optionKey === 'cancel_staff' ? 0 : null };
     }
     const declarations = (await this.readers.readDeclarations()) as Record<string, unknown>[];
     const rules = await this.kpiRuleInputs();
     const declarationPoints = sumDeclarationPointsForReferences(optionKey, references, declarations, rules);
-    return { ...base, declarationPoints };
+    return { ...base, customers, declarationPoints };
   }
 
   private declarationPointsForImport(optionKey: string, references: string[], declarations: Record<string, unknown>[], rules: SlipKpiRuleInputs) {
@@ -582,24 +609,18 @@ export class KpiAdjustmentsService {
     }
   }
 
-  // Bước 5 của design 3.5: chụp công ty và MST từ tờ khai đầu tiên khớp references[0].
-  private async snapshotCompany(references: string[]): Promise<{ companyName?: string; taxCode?: string }> {
+  // Phiếu cũ dùng số đầu tiên. Phiếu dịch vụ hiển thị từng doanh nghiệp, không gán
+  // MST của tờ đầu cho tất cả các tờ khi có nhiều khách hoặc thiếu một số tờ.
+  private async snapshotCompany(
+    fields: SlipFields, existingIndex?: CompanyIndex,
+  ): Promise<{ companyName?: string; taxCode?: string }> {
+    const references = fields.customerId ? fields.references : fields.references.slice(0, 1);
     if (!references.length) return {};
-    const rows = await this.readers.readDeclarations();
-    for (const raw of rows) {
-      if (!raw || typeof raw !== 'object') continue;
-      const facts = declarationFacts(raw as Record<string, unknown>);
-      // Không loại tờ khai đã xoá: design 3.5 bước 5 không loại, và form (5.6) cố tình cho
-      // chọn tờ khai đã xoá (lookup trả deleted: true kèm nhãn "đã xoá khỏi danh sách").
-      if (!facts.soTk) continue;
-      if (sameDeclaration(facts.soTk, references[0])) {
-        return {
-          companyName: facts.company || undefined,
-          taxCode: facts.mst || undefined,
-        };
-      }
-    }
-    return {};
+    const index = existingIndex ?? indexCompanies(await this.readers.readDeclarations(), references);
+    const matches = references.map(ref => index.get(ref.slice(0, 11)));
+    const names = new Set(matches.map(row => row?.company).filter(Boolean));
+    const codes = new Set(matches.map(row => row?.mst));
+    return { companyName: [...names].join(' / ') || undefined, taxCode: codes.size === 1 ? matches[0]?.mst || undefined : undefined };
   }
 
   // Phan dung phieu dung chung cho createAdjustment va commitImport (design 3.5 buoc 6):
@@ -609,6 +630,7 @@ export class KpiAdjustmentsService {
     fields: SlipFields,
     autoApprove: { enabled: boolean; updatedBy: string | null; note: string | null },
     createDetail: string,
+    companyIndex?: CompanyIndex,
   ): Promise<KpiAdjustmentRecord> {
     const kind = viewerKindOf(actor);
     const decision = decideSlipStatus({
@@ -619,10 +641,10 @@ export class KpiAdjustmentsService {
       autoApprove,
     });
 
-    const company = await this.snapshotCompany(fields.references);
+    const company = await this.snapshotCompany(fields, companyIndex);
     const nowIso = this.now().toISOString();
     const history = [
-      createAdjustmentHistoryEntry({ action: 'create', actor: actor.username, detail: createDetail }),
+      createAdjustmentHistoryEntry({ action: 'create', actor: actor.username, detail: customerHistory(fields, createDetail) }),
     ];
     if (decision.status === 'approved') {
       history.push(
@@ -632,6 +654,7 @@ export class KpiAdjustmentsService {
 
     const record: KpiAdjustmentStoredRecord = {
       id: randomUUID(),
+      ...snapshotFields(fields),
       category: fields.category,
       month: fields.month,
       status: decision.status,
@@ -665,6 +688,12 @@ export class KpiAdjustmentsService {
     return toOutputRecord(stored);
   }
 
+  private async assertNoDuplicateService(fields: SlipFields, skipId?: string) {
+    if (!fields.customerId) return;
+    const existing = await this.repository.listAdjustments({ month: fields.month });
+    if (existing.some(row => row.id !== skipId && conflictsWithServiceSlip(row,fields))) throw duplicateServiceSlipError();
+  }
+
   async createAdjustment(
     actor: KpiAdjustmentActor,
     payload: Record<string, unknown>,
@@ -672,6 +701,7 @@ export class KpiAdjustmentsService {
     const ctx = await this.slipContextForIntent(await this.ruleContext(actor), payload as SlipIntent);
     const fields = resolveSlipFields(payload as SlipIntent, ctx);
     await this.assertNoDuplicateGrade(fields);
+    await this.assertNoDuplicateService(fields);
     return this.insertNewAdjustment(actor, fields, ctx.settings.autoApprove, fields.note);
   }
 
@@ -687,10 +717,13 @@ export class KpiAdjustmentsService {
     }
     const ctx = await this.ruleContext(actor);
     const existing = await this.repository.listAdjustments({});
-    const declarations = (await this.readers.readDeclarations()) as Record<string, unknown>[];
+    const declarations = rows.some(row => String(row.declarations ?? '').trim())
+      ? (await this.readers.readDeclarations()) as Record<string, unknown>[]
+      : [];
     const rules = await this.kpiRuleInputs();
     const plan = planImportRows({
       rows,
+      customers: rows.some(row => row.customerId) ? await loadCustomers(this.store) : undefined,
       existing: existing as Record<string, unknown>[],
       settings: ctx.settings,
       catalog: ctx.catalog,
@@ -700,7 +733,7 @@ export class KpiAdjustmentsService {
       declarationPointsFor: (optionKey, references) =>
         this.declarationPointsForImport(optionKey, references, declarations, rules),
     });
-    return { ctx, plan };
+    return { ctx, plan, declarations };
   }
 
   async previewImport(
@@ -717,7 +750,9 @@ export class KpiAdjustmentsService {
     body: { rows: Record<string, unknown>[] },
   ): Promise<{ created: number; skipped: { row: number; message: string }[] }> {
     const rows = Array.isArray(body?.rows) ? body.rows : [];
-    const { ctx, plan } = await this.planImport(actor, rows);
+    const { ctx, plan, declarations } = await this.planImport(actor, rows);
+    const companyIndex = indexCompanies(declarations, plan.rows.flatMap(row =>
+      Array.isArray(row.fields?.references) ? row.fields.references as string[] : []));
     let created = 0;
     const skipped: { row: number; message: string }[] = [];
     for (const planned of plan.rows) {
@@ -727,8 +762,13 @@ export class KpiAdjustmentsService {
       }
       const note = typeof planned.fields.note === 'string' ? planned.fields.note : '';
       const detail = note ? `Nhập từ Excel (dòng ${planned.row}). ${note}` : `Nhập từ Excel (dòng ${planned.row})`;
-      await this.insertNewAdjustment(actor, planned.fields as unknown as SlipFields, ctx.settings.autoApprove, detail);
-      created += 1;
+      try {
+        await this.insertNewAdjustment(actor, planned.fields as unknown as SlipFields, ctx.settings.autoApprove, detail, companyIndex);
+        created += 1;
+      } catch (error) {
+        if (!(error instanceof KpiAdjustmentsHttpError) || error.code !== 'duplicate_service') throw error;
+        skipped.push({ row: planned.row, message:error.message });
+      }
     }
     return { created, skipped };
   }
@@ -767,6 +807,10 @@ export class KpiAdjustmentsService {
     const previousKey =
       slipOptionKeyOf(trimSlipStr(current.category), current.licenseCode) || trimSlipStr(current.category);
     const intent: SlipIntent & { preserveArchivedType?: boolean } = {
+      customerId: (payload.customerId ?? current.customerId) as string | undefined,
+      beneficiaryTaxCode: (payload.beneficiaryTaxCode ??
+        (payload.customerId === '' && payload.serviceDate === '' ? '' : current.beneficiaryTaxCode)) as string | undefined,
+      serviceDate: (payload.serviceDate ?? current.serviceDate) as string | undefined,
       optionKey: payload.optionKey as string | undefined,
       category: (payload.category ?? current.category) as string | undefined,
       licenseCode: (payload.licenseCode ?? current.licenseCode) as string | undefined,
@@ -785,8 +829,9 @@ export class KpiAdjustmentsService {
     intent.preserveArchivedType = nextKey === previousKey;
 
     const ctx = await this.slipContextForIntent(await this.ruleContext(actor), intent);
-    const fields = resolveSlipFields(intent, ctx);
+    const fields = resolveSlipFields(intent, { ...ctx, current });
     await this.assertNoDuplicateGrade(fields, current.id);
+    await this.assertNoDuplicateService(fields, current.id);
 
     const decision = decideSlipStatus({
       kind: kind === 'approver' ? 'approver' : 'submitter',
@@ -800,7 +845,7 @@ export class KpiAdjustmentsService {
     let companyName: string | undefined;
     let taxCode: string | undefined;
     if (fields.references.length > 0) {
-      const company = await this.snapshotCompany(fields.references);
+      const company = await this.snapshotCompany(fields);
       companyName = company.companyName;
       taxCode = company.taxCode;
     } else if (payload.references === undefined && (!current.references || current.references.length === 0)) {
@@ -810,7 +855,10 @@ export class KpiAdjustmentsService {
 
     const nowIso = this.now().toISOString();
     const history = Array.isArray(current.history) ? current.history.slice() : [];
-    history.push(createAdjustmentHistoryEntry({ action: 'update', actor: actor.username, detail: fields.note }));
+    const detail = current.customerId && !fields.customerId
+      ? 'Bỏ liên kết bên thuê ' + current.customerName + '. ' + fields.note
+      : customerHistory(fields, fields.note);
+    history.push(createAdjustmentHistoryEntry({ action: 'update', actor: actor.username, detail }));
     if (decision.changed) {
       history.push(
         createAdjustmentHistoryEntry({
@@ -824,6 +872,7 @@ export class KpiAdjustmentsService {
     const becomingApproved = decision.status === 'approved' && decision.changed;
     const record = {
       ...current,
+      ...snapshotFields(fields),
       category: fields.category,
       month: fields.month,
       status: decision.status,

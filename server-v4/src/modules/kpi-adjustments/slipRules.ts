@@ -18,6 +18,20 @@ import { normalizeName } from '../../../../packages/domain/src/reportingLegacySu
 import { toUsernameKey } from '../auth/authShared.js';
 import { KpiAdjustmentsHttpError } from './kpiAdjustmentsHttpError.js';
 import type { KpiAdjustmentActor, KpiAdjustmentSettingsDocument } from './kpiAdjustmentsStore.js';
+import { resolveCustomerSnapshot, sameServiceSlip, type CustomerSnapshot, type ServiceCustomer } from './serviceCustomers.js';
+
+export function conflictsWithServiceSlip(existing: Record<string, unknown>, next: Record<string, unknown>): boolean {
+  if (existing.status === 'rejected' || existing.category !== next.category) return false;
+  if (sameServiceSlip(existing, next)) return true;
+  const references = Array.isArray(next.references) ? next.references : [];
+  return Array.isArray(existing.references) &&
+    existing.references.some(ref => references.some(number => sameDeclaration(ref, number)));
+}
+
+export function duplicateServiceSlipError() {
+  return new KpiAdjustmentsHttpError(409, 'duplicate_service',
+    'Đã có phiếu cho công việc này. Kiểm tra số tờ, ngày thực hiện hoặc ghi mã công việc khác vào ghi chú.');
+}
 
 export type SlipViewerKind = 'approver' | 'submitter' | 'reader' | 'guest';
 
@@ -30,6 +44,9 @@ export function viewerKindOf(actor: KpiAdjustmentActor | null): SlipViewerKind {
 }
 
 export type SlipIntent = {
+  customerId?: string;
+  beneficiaryTaxCode?: string;
+  serviceDate?: string;
   optionKey?: string;
   category?: string;
   licenseCode?: string;
@@ -44,6 +61,8 @@ export type SlipIntent = {
 };
 
 export type SlipRuleContext = {
+  customers?: ServiceCustomer[];
+  current?: CustomerSnapshot;
   actor: KpiAdjustmentActor;
   settings: KpiAdjustmentSettingsDocument;
   timeline: TeamTimeline;
@@ -53,7 +72,7 @@ export type SlipRuleContext = {
   catalog?: Record<string, unknown> | null;
 };
 
-export type SlipFields = {
+export type SlipFields = CustomerSnapshot & {
   optionKey: string;
   category: string;
   licenseCode?: string;
@@ -111,12 +130,15 @@ export function resolveSlipFields(intent: SlipIntent, ctx: SlipRuleContext): Sli
     fail(400, 'future_month', 'Tháng tính điểm không được sau tháng hiện tại.');
   }
 
-  const lastDay = lastDayOfMonth(month);
+  const customer = resolveCustomerSnapshot(intent, {
+    month, today: ctx.today, grade: option.kind === 'grade', customers: ctx.customers, current: ctx.current,
+  });
+  const assignmentDay = customer.serviceDate ?? lastDayOfMonth(month);
   let staffName = '';
   let teamName = '';
   if (kind === 'submitter') {
     const memberName = trimStr((ctx.actor as { memberName?: string | null }).memberName);
-    const self = memberName ? resolveTeamMember(ctx.timeline, memberName, lastDay) : { known: false, name: '', team: '' };
+    const self = memberName ? resolveTeamMember(ctx.timeline, memberName, assignmentDay) : { known: false, name: '', team: '' };
     if (!memberName || !self.known) {
       fail(403, 'no_linked_member', 'Tài khoản của bạn chưa gắn với nhân viên nào ở trang Tổ đội. Nhờ quản trị viên gắn tài khoản rồi thử lại.');
     }
@@ -125,7 +147,7 @@ export function resolveSlipFields(intent: SlipIntent, ctx: SlipRuleContext): Sli
       staffName = self.name;
       teamName = self.team;
     } else {
-      const resolved = resolveTeamMember(ctx.timeline, given, lastDay);
+      const resolved = resolveTeamMember(ctx.timeline, given, assignmentDay);
       if (!resolved.known || normalizeName(resolved.name) !== normalizeName(self.name)) {
         fail(403, 'staff_forbidden', 'Bạn chỉ được đề xuất phiếu cho chính mình.');
       }
@@ -135,7 +157,7 @@ export function resolveSlipFields(intent: SlipIntent, ctx: SlipRuleContext): Sli
   } else {
     const given = trimStr(intent.staffName);
     if (!given) fail(400, 'staff_required', 'Chọn nhân viên được cộng hoặc trừ điểm.');
-    const resolved = resolveTeamMember(ctx.timeline, given, lastDay);
+    const resolved = resolveTeamMember(ctx.timeline, given, assignmentDay);
     if (!resolved.known) {
       fail(400, 'unknown_staff', `Không tìm thấy nhân viên "${given}" ở trang Tổ đội.`);
     }
@@ -211,6 +233,7 @@ export function resolveSlipFields(intent: SlipIntent, ctx: SlipRuleContext): Sli
   }
 
   const fields: SlipFields = {
+    ...customer,
     optionKey: option.optionKey,
     category: option.category,
     month,

@@ -16,6 +16,7 @@ import DeclToolbar from "./DeclToolbar.jsx";
 import DeclTable from "./DeclTable.jsx";
 import DeclBulkBar from "./DeclBulkBar.jsx";
 import DeclDetailPanel from "./DeclDetailPanel.jsx";
+import OperatorReviewDialog from "./operator/OperatorReviewDialog.jsx";
 
 // Tab Danh sách tờ khai (design 7.1): dòng một = bộ chọn kỳ + dải số, dòng hai = thanh
 // công cụ, rồi bảng. Một request /page cho cả trang qua useDeclarationsPage (C2); không bao
@@ -75,6 +76,7 @@ export default function DeclarationsListTab({
   // Xuất Excel (C8): total lấy từ trang đang hiển thị — vượt 20.000 thì câu giới hạn
   // hiện ngay, không tốn một request nào (design 7.7). Điểm KPI tính đúng cách của bảng.
   const [exportProgress, setExportProgress] = useState(null);
+  const [operatorReviewOpen, setOperatorReviewOpen] = useState(false);
   const handleExport = async () => {
     if (loading || error) {
       toast.error(TOOLS.exportWhileLoading, { prefix: false });
@@ -212,7 +214,9 @@ export default function DeclarationsListTab({
         listLoading={loading}
         listError={Boolean(error)}
         canSavePresets={signedIn}
+        onOpenOperatorReview={signedIn && access?.canEditRows ? () => setOperatorReviewOpen(true) : undefined}
       />
+      {operatorReviewOpen ? <OperatorReviewDialog open onClose={() => setOperatorReviewOpen(false)} onChanged={reload} /> : null}
       {data?.period?.ignored ? (
         // Tìm từ 6 chữ số: máy chủ bỏ qua kỳ (design 3.2) — nói rõ để nhãn kỳ không gây hiểu lầm.
         <p className="text-xs text-ds-text-muted" aria-live="polite">

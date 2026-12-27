@@ -129,8 +129,11 @@ const UPSERT_IMPORTED_DECLARATION_SQL =
   'customs_type_code = EXCLUDED.customs_type_code, ' +
   'item_count = EXCLUDED.item_count, ' +
   'license_count = EXCLUDED.license_count, ' +
-  'staff_name_snapshot = EXCLUDED.staff_name_snapshot, ' +
-  'team_name_snapshot = EXCLUDED.team_name_snapshot, ' +
+    // Đồng bộ giữ giá trị đang lưu khi một người vừa chốt sau khi đã lập kế hoạch nhập.
+    'staff_name_snapshot = CASE WHEN EXISTS (SELECT 1 FROM declaration_operator_decisions c ' +
+    'WHERE c.declaration_id=declarations.id AND c.review_meta IS NOT NULL) THEN declarations.staff_name_snapshot ELSE EXCLUDED.staff_name_snapshot END, ' +
+    'team_name_snapshot = CASE WHEN EXISTS (SELECT 1 FROM declaration_operator_decisions c ' +
+    'WHERE c.declaration_id=declarations.id AND c.review_meta IS NOT NULL) THEN declarations.team_name_snapshot ELSE EXCLUDED.team_name_snapshot END, ' +
   'agency_text = EXCLUDED.agency_text, ' +
   'is_export = EXCLUDED.is_export, ' +
   'co_line_count = EXCLUDED.co_line_count, ' +

@@ -238,10 +238,10 @@ function addDaily(workbook: ExcelJS.Workbook, input: ReportDigestInput): void {
   const columns = [
     { label: 'Ngày', width: 18, numFmt: DATE },
     { label: 'Số tờ khai', width: 25, numFmt: COUNT },
-    { label: 'Điểm KPI tờ khai', width: 24, numFmt: POINTS },
+    { label: 'Điểm KPI theo ngày', width: 24, numFmt: POINTS },
   ];
   const sheet = initSheet(workbook, 'Theo ngày', 'KHỐI LƯỢNG THEO NGÀY', 'D', columns.map((column) => column.width), input, BLUE);
-  note(sheet, 'B5:D5', 'Điểm theo ngày tính từ tờ khai. Điểm cộng trừ nằm ở trang Tổng hợp.');
+  note(sheet, 'B5:D5', 'Gồm tờ khai và dịch vụ có ngày. Phiếu theo tháng chỉ cộng vào tổng kỳ.');
   const rows = (input.daily ?? []).map((day) => [new Date(`${day.date}T00:00:00.000Z`), day.decls, day.kpi]);
   writeTable(sheet, 'D', columns, rows);
   if (rows.length > 0) {

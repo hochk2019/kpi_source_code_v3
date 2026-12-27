@@ -1,6 +1,7 @@
 import { aggregateLegacyCompanies, buildLegacyReportData } from './legacyReportingBridge.js';
 import { buildCompanyInsights } from '../../../../shared/companyInsights.js';
 import { comparisonWindow, previousWindow } from '../../../../shared/reportPeriods.js';
+import { serviceDateInRange } from '../../../domain/src/reportingServicePeriod.js';
 
 const DEFAULT_SCHEDULE_TIME = '08:00';
 const VALID_SCHEDULE_FORMATS = new Set(['excel', 'pdf']);
@@ -381,7 +382,7 @@ function monthInRange(period, from, to) {
 function unionMonthPeriods(grouped, adjustmentsInput, from, to) {
   const periods = new Set(grouped.keys());
   for (const adj of Array.isArray(adjustmentsInput) ? adjustmentsInput : []) {
-    if (!isValidApprovedSlip(adj)) continue;
+    if (!isValidApprovedSlip(adj) || !serviceDateInRange(adj, from, to)) continue;
     const period = slipMonth(adj);
     if (!monthInRange(period, from, to)) continue;
     periods.add(period);

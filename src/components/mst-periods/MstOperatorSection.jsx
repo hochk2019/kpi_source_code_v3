@@ -6,6 +6,7 @@ import { createEcusMachinesApi } from "@/components/ecus-machines/ecusMachinesAp
 import { ECUS_MACHINES_COPY, fillMachinesCopy } from "@/components/ecus-machines/ecusMachinesCopy.js";
 import SplitApplyDialog from "./dialogs/SplitApplyDialog.jsx";
 import { summaryLine } from "@/components/ecus-machines/model/machineModel.js";
+import OperatorReviewDialog from "@/components/declarations/operator/OperatorReviewDialog.jsx";
 
 const copy = ECUS_MACHINES_COPY.mstPanel;
 const errorText = (error) => error?.message || String(error || "");
@@ -21,6 +22,7 @@ export default function MstOperatorSection({ mst, canEdit = false, api: apiProp 
   const [summary, setSummary] = useState(null);
   const [saving, setSaving] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [reviewPreview, setReviewPreview] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -78,10 +80,12 @@ export default function MstOperatorSection({ mst, canEdit = false, api: apiProp 
         </p>
       ) : null}
       {splitOn && canEdit ? (
-        <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setDialogOpen(true)}>
-          {copy.applyExisting}
-        </Button>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => setDialogOpen(true)}>{copy.applyExisting}</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setReviewPreview(true)}>Xem trước theo ba công đoạn</Button>
+        </div>
       ) : null}
+      {reviewPreview ? <OperatorReviewDialog open previewMst={mst} onClose={() => setReviewPreview(false)} /> : null}
       <SplitApplyDialog
         open={dialogOpen}
         mst={mst}

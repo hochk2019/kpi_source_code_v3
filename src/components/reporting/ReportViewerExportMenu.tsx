@@ -77,7 +77,7 @@ const BASE_ITEMS: ExportItem[] = [
 
 interface ReportLike {
   range?: { from?: string; to?: string };
-  summary?: { decls?: number };
+  summary?: { decls?: number; serviceCount?: number };
   rules?: { name?: string };
   previous?: unknown;
   teams?: { list?: unknown[] };

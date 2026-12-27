@@ -26,7 +26,7 @@ const READ_REAPPLY_CANDIDATES_SQL =
   ') AS staff_edited_by_hand, ' +
   // ecus-operator-attribution design 5.6: auto bảo vệ như actual.
   'EXISTS (SELECT 1 FROM declaration_operator_decisions x ' +
-  "WHERE x.declaration_id = d.id::text AND x.decision IN ('actual', 'auto')) AS operator_decided " +
+  "WHERE x.declaration_id = d.id::text AND (x.decision IN ('actual', 'auto') OR x.review_meta IS NOT NULL)) AS operator_decided " +
   'FROM declarations d ' +
   'WHERE d.deleted_at IS NULL AND d.tax_code = ANY($1::text[]) ' +
   'AND ($2::date IS NULL OR d.declared_at >= $2::date) ' +
@@ -39,6 +39,7 @@ const UPDATE_REAPPLY_DECLARATIONS_SQL =
   'UPDATE declarations d SET staff_name_snapshot = u.staff, team_name_snapshot = u.team ' +
   'FROM unnest($1::text[], $2::text[], $3::text[]) AS u(id, staff, team) ' +
   'WHERE d.id::text = u.id AND d.deleted_at IS NULL AND d.reviewed = FALSE ' +
+  'AND NOT EXISTS (SELECT 1 FROM declaration_operator_decisions c WHERE c.declaration_id=d.id AND c.review_meta IS NOT NULL) ' +
   'RETURNING d.id::text AS id';
 
 const INSERT_REAPPLY_EVENTS_SQL =
@@ -132,6 +133,7 @@ export class PostgresMstReapplyStore {
       }
 
       const ids = plan.changes.map((change) => change.id);
+      await client.query('SELECT id FROM declarations WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE',[ids]);
       const updated = await client.query<{ id?: unknown }>(UPDATE_REAPPLY_DECLARATIONS_SQL, [
         ids,
         plan.changes.map((change) => change.afterStaff),

@@ -57,6 +57,9 @@ function summaryFor(eventType: string, so: string, payload: Record<string, unkno
       return `Tự chuyển tờ khai cho ${text(payload.afterStaff)} theo người khai ECUS`;
     case 'operator_decision':
       return `Chốt người phụ trách tờ khai: ${text(payload.afterStaff)}`;
+    case 'operator_review':
+      if (payload.source === 'undo') return `Hoàn tác xử lý lệch tờ khai ${so}`;
+      return `${payload.source === 'auto' ? 'Tự xử lý' : 'Xác nhận'} người làm tờ khai ${so}. KPI tính cho ${text(payload.afterStaff)}`;
     default:
       return 'Thay đổi tờ khai';
   }

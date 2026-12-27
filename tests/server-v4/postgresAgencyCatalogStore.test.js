@@ -59,17 +59,18 @@ describe('PostgresAgencyCatalogStore', () => {
       taxCode: '', fullName: '', shortName: 'FCL', label: 'FCL', labelNormalized: 'fcl',
     }, 'admin');
     expect(result).toBeNull();
-    expect(pool.log).toHaveLength(1);
+    expect(pool.log.find(([sql]) => sql.startsWith('UPDATE customs_agencies'))?.[1][0]).toBe('missing');
   });
 
   it('xóa: trả đúng rowCount và tìm nhãn bằng ANY một mảng chuẩn hoá', async () => {
     const pool = createPool({ rowCount: 1 });
     const store = new PostgresAgencyCatalogStore(pool);
     expect(await store.deleteItem('a1')).toBe(true);
-    expect(pool.log[0][0]).toContain('DELETE FROM customs_agencies c');
-    expect(pool.log[0][0]).toContain('NOT EXISTS (SELECT 1 FROM tax_code_agency_binding_agents a');
-    expect(pool.log[0][0]).toContain('a.agent_name_normalized = c.label_normalized');
-    expect(pool.log[0][1]).toEqual(['a1']);
+    const [deleteSql, deleteParams] = pool.log.find(([sql]) => sql.startsWith('DELETE FROM customs_agencies'));
+    expect(deleteSql).toContain('DELETE FROM customs_agencies c');
+    expect(deleteSql).toContain('NOT EXISTS (SELECT 1 FROM tax_code_agency_binding_agents a');
+    expect(deleteSql).toContain('a.agent_name_normalized = c.label_normalized');
+    expect(deleteParams).toEqual(['a1']);
 
     pool.query.mockImplementationOnce(async (sql, params) => {
       pool.log.push([sql, params]);
@@ -79,6 +80,59 @@ describe('PostgresAgencyCatalogStore', () => {
     expect(pool.log.at(-1)[0]).toContain('label_normalized = ANY($1::text[])');
     expect(pool.log.at(-1)[1]).toEqual([['fcl']]);
     expect(await store.findByNormalizedLabels([])).toEqual([]);
+  });
+
+  const now = () => new Date('2026-12-27T19:00:00.000Z');
+  const currentTaxCode = '0999000021';
+  const futureClient = { taxCode: '0999000030', name: 'Khách thử', effectiveFrom: '2027-01-02' };
+  const editAgency = {
+    fullName: 'Công ty Đại Lý Á Châu', shortName: 'FCL', label: 'FCL', labelNormalized: 'fcl',
+  };
+
+  function linkedAgencyPool(clients) {
+    const log = [];
+    const release = vi.fn();
+    const query = vi.fn(async (sql, args) => {
+      log.push([sql, args]);
+      if (sql.startsWith('SELECT tax_code FROM customs_agencies')) return { rows: [{ tax_code: currentTaxCode }] };
+      if (sql.includes('FROM mst_commercial_roles') && !sql.startsWith('LOCK')) return { rows: clients };
+      if (sql.startsWith('SELECT c.id')) return { rows: [catalogRow({ tax_code: currentTaxCode })] };
+      return { rows: [], rowCount: 1 };
+    });
+    const pool = { query: vi.fn(), connect: vi.fn(async () => ({ query, release })) };
+    return { pool, log, release };
+  }
+
+  it.each(['change', 'delete'])('chặn %s MST đại lý còn khách đang hiệu lực hoặc đã lên lịch, trong cùng giao dịch', async (kind) => {
+    const { pool, log, release } = linkedAgencyPool([futureClient]);
+    const store = new PostgresAgencyCatalogStore(pool, now);
+    const action = kind === 'change'
+      ? store.updateItem('a1', { ...editAgency, taxCode: '0999000022' }, 'admin')
+      : store.deleteItem('a1');
+
+    await expect(action).rejects.toMatchObject({ agencyTaxCode: currentTaxCode, clients: [futureClient] });
+    expect(log.map(([sql]) => sql)).toEqual([
+      'BEGIN',
+      'LOCK TABLE mst_commercial_roles IN SHARE ROW EXCLUSIVE MODE',
+      expect.stringMatching(/^SELECT tax_code FROM customs_agencies.*FOR UPDATE/),
+      expect.stringContaining('FROM mst_commercial_roles'),
+      'ROLLBACK',
+    ]);
+    expect(log[3][1]).toEqual([currentTaxCode, '2026-12-28', null, false]);
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
+  it('giữ được MST khi sửa tên đại lý đang có khách và cho xóa khi chỉ còn liên kết đã hết hạn', async () => {
+    const linked = linkedAgencyPool([futureClient]);
+    const named = await new PostgresAgencyCatalogStore(linked.pool, now)
+      .updateItem('a1', { ...editAgency, taxCode: currentTaxCode }, 'admin');
+    expect(named?.taxCode).toBe(currentTaxCode);
+    expect(linked.log.map(([sql]) => sql)).not.toContain(expect.stringContaining('FROM mst_commercial_roles'));
+
+    const ended = linkedAgencyPool([]);
+    expect(await new PostgresAgencyCatalogStore(ended.pool, now).deleteItem('a1')).toBe(true);
+    expect(ended.log.at(-1)[0]).toBe('COMMIT');
   });
 
   it('M06: tổng quan đại lý lấy tên nhân viên hiện hành, kể cả khi đã nghỉ', async () => {

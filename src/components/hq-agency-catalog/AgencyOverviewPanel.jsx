@@ -27,7 +27,7 @@ const fmtDate = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(iso || "") ? `${iso.slice(8,
 
 // Tab Đại lý HQ kiểu "chọn đại lý, xem chi tiết" (spec agency-machine-triage L1): dải số, Cần chú ý,
 // danh sách đại lý bên trái, chi tiết đại lý đang chọn bên phải (cùng khung tab Theo hải quan).
-export default function AgencyOverviewPanel({ api, query, canEdit, catalogItems, onEditItem, onDeleteItem, onCatalogChanged }) {
+export default function AgencyOverviewPanel({ api, query, canEdit, catalogItems, onEditItem, onDeleteItem, onCatalogChanged, onOpenRole }) {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -200,6 +200,7 @@ export default function AgencyOverviewPanel({ api, query, canEdit, catalogItems,
               catalogItem={(catalogItems ?? []).find((item) => item.id === current.id) ?? null}
               onEditItem={onEditItem}
               onDeleteItem={onDeleteItem}
+              onOpenRole={onOpenRole}
               onAddToCatalog={async () => {
                 setBusy(true);
                 try {
@@ -253,7 +254,10 @@ function AgencyRow({ agency, active, onSelect }) {
   );
 }
 
-function AgencyDetail({ agency, canEdit, busy, activeOnly: activeOnlyWanted, onToggleActive, catalogItem, onEditItem, onDeleteItem, onAddToCatalog, onCompanyAction }) {
+function AgencyDetail({
+  agency, canEdit, busy, activeOnly: activeOnlyWanted, onToggleActive, catalogItem, onEditItem, onDeleteItem, onAddToCatalog,
+  onCompanyAction, onOpenRole,
+}) {
   const totals = agencyTotals(agency);
   const activeOnly = activeOnlyWanted && totals.active > 0;
   const tally = staffTally(agency);
@@ -286,19 +290,27 @@ function AgencyDetail({ agency, canEdit, busy, activeOnly: activeOnlyWanted, onT
             <p className="mt-1 text-xs text-[color:var(--ds-warning-text)]">{copy.badgeMissing}</p>
           ) : null}
         </div>
-        {canEdit ? (
+        {(canEdit || (onOpenRole && agency.inCatalog && agency.taxCode)) ? (
           <div className="flex flex-wrap gap-2">
-            {agency.inCatalog && catalogItem ? (
+            {onOpenRole && agency.inCatalog && agency.taxCode ? (
+              <Button type="button" variant="outline" className="h-8 px-2"
+                onClick={() => onOpenRole({ taxCode: agency.taxCode, name: agency.fullName || agency.label })}>
+                Xem vai trò
+              </Button>
+            ) : null}
+            {canEdit && agency.inCatalog && catalogItem ? (
               <Button type="button" variant="outline" className="h-8 px-2" onClick={() => onEditItem?.(catalogItem)}>{copy.edit}</Button>
             ) : null}
-            {!agency.inCatalog ? (
+            {canEdit && !agency.inCatalog ? (
               <Button type="button" variant="outline" className="h-8 px-2" disabled={busy} onClick={onAddToCatalog}>{copy.addToCatalog}</Button>
             ) : null}
-            <Button type="button" variant="outline" className="h-8 px-2" onClick={() => onCompanyAction("add", null)}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {copy.addCompany}
-            </Button>
-            {agency.inCatalog && catalogItem && totals.companies === 0 ? (
+            {canEdit && (
+              <Button type="button" variant="outline" className="h-8 px-2" onClick={() => onCompanyAction("add", null)}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {copy.addCompany}
+              </Button>
+            )}
+            {canEdit && agency.inCatalog && catalogItem && totals.companies === 0 ? (
               <Button type="button" variant="outline" className="h-8 px-2" onClick={() => onDeleteItem?.(catalogItem)}>{copy.deleteAgency}</Button>
             ) : null}
           </div>

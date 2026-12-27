@@ -14,6 +14,10 @@ beforeEach(() => {
 });
 
 describe('readMstPeriodsUrlState', () => {
+  it.each(['customers', 'signals'])('giữ tab %s qua tải lại', (mstTab) => {
+    writeMstPeriodsUrlState({ mstTab });
+    expect(readMstPeriodsUrlState(window.location.search).mstTab).toBe(mstTab);
+  });
   it('đọc đủ tham số: giá trị có trong URL, giá trị thiếu nhận mặc định', () => {
     setUrl('/?mstTab=hq&state=pending&page=3&mst=0101234567');
 

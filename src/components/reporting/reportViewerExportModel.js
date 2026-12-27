@@ -437,6 +437,8 @@ function buildDeclsSheet(staffList, columnVisibility) {
 
 function buildAdjustmentsSheet(applied) {
   const rows = Array.isArray(applied) ? applied : [];
+  const hasServices = rows.some((entry) => entry?.serviceDate);
+  const hasBeneficiary = rows.some((entry) => entry?.beneficiaryTaxCode);
   const columns = [
     { header: "Tháng", type: "text" },
     { header: "Nhân viên", type: "text" },
@@ -445,6 +447,15 @@ function buildAdjustmentsSheet(applied) {
     { header: "Số lượng", type: "decimal" },
     { header: "Điểm", type: "decimal" },
     { header: "Ghi chú", type: "text" },
+    ...(hasServices ? [
+      { header: "Ngày làm dịch vụ", type: "date" },
+      { header: "Bên thuê dịch vụ", type: "text" },
+      { header: "MST bên thuê", type: "text" },
+    ] : []),
+    ...(hasBeneficiary ? [
+      { header: "Doanh nghiệp được phục vụ", type: "text" },
+      { header: "MST doanh nghiệp được phục vụ", type: "text" },
+    ] : []),
   ];
   const tableRows = rows.map((entry) => [
     // Shape production qua toAdjustments (reportingClient.js): displayDate/date + kpi;
@@ -456,6 +467,12 @@ function buildAdjustmentsSheet(applied) {
     toCellValue(entry?.quantity, "decimal"),
     toCellValue(entry?.totalPoints ?? entry?.total_points ?? entry?.points ?? entry?.kpi, "decimal"),
     firstText(entry?.note, entry?.reason),
+    ...(hasServices ? [
+      formatDisplayDate(entry?.serviceDate),
+      toText(entry?.customerName),
+      toText(entry?.customerTaxCode),
+    ] : []),
+    ...(hasBeneficiary ? [toText(entry?.beneficiaryName), toText(entry?.beneficiaryTaxCode)] : []),
   ]);
   return { name: "Phiếu điểm", table: buildTable(columns, tableRows) };
 }
@@ -515,9 +532,9 @@ export function buildReportExportFileName(range, ext, slug = "") {
   return `bao-cao-kpi-${viewPart}${from || "dau-ky"}-${to || "hien-tai"}.${ext}`;
 }
 
-/** Lý do khóa các mục xuất ("" = được xuất): chỉ kiểm tra summary.decls > 0 (design 18.1, D15). */
+/** Có tờ khai hoặc phiếu dịch vụ đã tính điểm thì có dữ liệu để xuất. */
 export function resolveReportExportBlockReason({ reportLoading = false, reportError = "", summary = {} } = {}) {
-  const hasData = Number(summary?.decls || 0) > 0;
+  const hasData = Number(summary?.decls || 0) > 0 || Number(summary?.serviceCount || 0) > 0;
   const error = toText(reportError);
   if (error) return `${ERROR_PREFIX}: ${error}`;
   if (reportLoading && !hasData) return LOADING_MESSAGE;

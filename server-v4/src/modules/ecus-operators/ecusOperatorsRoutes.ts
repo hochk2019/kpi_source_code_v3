@@ -20,6 +20,9 @@ import {
 } from './ecusOperatorsService.js';
 import { EcusOperatorsHttpError } from './machinePlan.js';
 import { createPostgresEcusOperatorsStore } from './postgresEcusOperatorsStore.js';
+import { acknowledgeSignal, readSignals } from './operatorSignalInbox.js';
+import { vietnamDay } from './operatorEvidence.js';
+import { decideOperatorReview, readOperatorReviewCases, readOperatorReviewSettings, saveOperatorReviewSettings } from './operatorReviewService.js';
 
 type OperatorsRunner = {
   fetchOperators(range: { from: string; to: string }, options?: { requestTimeout?: number }): Promise<unknown[]>;
@@ -41,6 +44,7 @@ class EcusOperatorsController extends BaseController {
   constructor(
     private readonly service: EcusMachinesService | null,
     private readonly authStore?: AuthStore,
+    private readonly deps: EcusOperatorsRouterDeps = {},
   ) {
     super();
   }
@@ -93,6 +97,70 @@ class EcusOperatorsController extends BaseController {
       await this.requireReader(req);
       return { ok: true, ...(await this.requireService().mstSummary(req.query.mst)) };
     });
+  }
+
+  async signals(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'operator signals', async () => {
+      await this.requireMstEditor(req);
+      const pool = this.requirePool();
+      return readSignals(pool, await readMachinesRoster(this.deps.teamsReader),
+        vietnamDay(this.deps.now?.()), req.query.days, req.query.countOnly === '1', req.query.page ?? 1);
+    });
+  }
+
+  async acknowledge(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'acknowledge operator signal', async () => {
+      const actor = await this.requireMstEditor(req);
+      return acknowledgeSignal(this.requirePool(), await readMachinesRoster(this.deps.teamsReader),
+        vietnamDay(this.deps.now?.()), req.body, actor);
+    });
+  }
+
+  async reviewCases(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'read operator review cases', async () => {
+      const account = await this.requireLogin(req);
+      const preview = req.query.previewSplit === '1' && typeof req.query.mst === 'string' && req.query.mst.trim() && !req.query.key;
+      if (!account.permissions.importEdit && !account.permissions.accountManage && !(preview && account.permissions.mstEdit)) {
+        throw new EcusOperatorsHttpError(403, 'forbidden', 'Bạn không có quyền xem phương án xử lý lệch.');
+      }
+      return readOperatorReviewCases(this.requirePool(), await readMachinesRoster(this.deps.teamsReader),
+        req.query, this.deps.now?.() ?? new Date());
+    });
+  }
+
+  async decideReview(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'decide operator review', async () => {
+      const actor = await this.requireDeclarationEditor(req);
+      return decideOperatorReview(this.requirePool(), await readMachinesRoster(this.deps.teamsReader),
+        req.body ?? {}, actor, this.deps.now?.() ?? new Date());
+    });
+  }
+
+  async reviewSettings(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'read operator review settings', async () => {
+      const account = await this.requireLogin(req);
+      const canManage = Boolean(account.permissions.accountManage);
+      if (!canManage && !account.permissions.importEdit) {
+        throw new EcusOperatorsHttpError(403, 'forbidden', 'Bạn không có quyền xem phương án xử lý lệch.');
+      }
+      return { settings: await readOperatorReviewSettings(this.requirePool()), canManage };
+    });
+  }
+
+  async writeReviewSettings(req: Request, res: Response): Promise<void> {
+    await this.run(res, 'write operator review settings', async () => {
+      const account = await this.requireLogin(req);
+      if (!account.permissions.accountManage) {
+        throw new EcusOperatorsHttpError(403, 'forbidden', 'Cần quyền quản lý tài khoản để đổi chế độ tự xử lý lệch.');
+      }
+      return { settings: await saveOperatorReviewSettings(this.requirePool(), req.body ?? {},
+        this.deps.now?.() ?? new Date(), account.username), canManage: true };
+    });
+  }
+
+  private requirePool(): NonNullable<EcusOperatorsRouterDeps['pool']> {
+    if (!this.deps.pool) throw new EcusOperatorsHttpError(501, 'not_supported', NOT_SUPPORTED_MESSAGE);
+    return this.deps.pool;
   }
 
   async settlePreview(req: Request, res: Response): Promise<void> {
@@ -220,7 +288,7 @@ export function buildEcusOperatorsRouter(domainModule: DomainModule, deps: EcusO
           now: deps.now,
         })
       : null;
-  const controller = new EcusOperatorsController(service, deps.authStore);
+  const controller = new EcusOperatorsController(service, deps.authStore, deps);
 
   router.get('/__meta', (_req, res) => {
     res.json({ ok: true, module: domainModule });
@@ -231,6 +299,12 @@ export function buildEcusOperatorsRouter(domainModule: DomainModule, deps: EcusO
   router.post('/machines/mark-external', (req, res) => void controller.markExternal(req, res));
   router.put('/machines/:pcName', (req, res) => void controller.updateMachine(req, res));
   router.get('/mst-summary', allowPublicViewer, (req, res) => void controller.mstSummary(req, res));
+  router.get('/signals', (req, res) => void controller.signals(req, res));
+  router.post('/signals/ack', (req, res) => void controller.acknowledge(req, res));
+  router.get('/review', (req, res) => void controller.reviewCases(req, res));
+  router.post('/review/decision', (req, res) => void controller.decideReview(req, res));
+  router.get('/review/settings', (req, res) => void controller.reviewSettings(req, res));
+  router.put('/review/settings', (req, res) => void controller.writeReviewSettings(req, res));
   router.post('/settle/preview', (req, res) => void controller.settlePreview(req, res));
   router.post('/settle', (req, res) => void controller.settle(req, res));
   router.get('/mst-modes', allowPublicViewer, (req, res) => void controller.listMstModes(req, res));

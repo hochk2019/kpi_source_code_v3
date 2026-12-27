@@ -193,7 +193,9 @@ const READ_PAGE_ROWS_BY_IDS_SQL = READ_CANONICAL_DECLARATION_ROWS_SQL.replace(
     'v.state AS op_state, v.actual_staff AS op_actual_staff, v.transmit_pc AS op_transmit_pc, v.transmit_source AS op_transmit_source, ' +
     'f.declaration_no AS op_facts_no, f.official_pc AS op_official_pc, f.official_at AS op_official_at, ' +
     'f.provisional_pc AS op_provisional_pc, f.provisional_at AS op_provisional_at, ' +
-    'f.draft_pc AS op_draft_pc, f.draft_fields AS op_draft_fields, f.is_import_xml AS op_is_import_xml ' +
+    'f.draft_pc AS op_draft_pc, f.draft_fields AS op_draft_fields, f.is_import_xml AS op_is_import_xml, ' +
+    "c.review_meta->>'source' AS op_review_source, c.review_meta->>'kind' AS op_review_kind, " +
+    '(c.staff_after=d.staff_name_snapshot AND c.team_after=d.team_name_snapshot) AS op_review_current ' +
     'FROM declarations d',
 )
   .replace(
@@ -201,13 +203,14 @@ const READ_PAGE_ROWS_BY_IDS_SQL = READ_CANONICAL_DECLARATION_ROWS_SQL.replace(
     // Dieu kien ANY($1) du thua ve nghia nhung giup planner loc view truoc khi tinh (perf-read-speedup A1a).
     'LEFT JOIN declaration_operator_view v ON v.declaration_id = d.id AND v.declaration_id = ANY($1::text[]) ' +
       'LEFT JOIN declaration_operators f ON f.declaration_no = d.declaration_no ' +
+      'LEFT JOIN declaration_operator_decisions c ON c.declaration_id=d.id AND c.review_meta IS NOT NULL ' +
       'WHERE d.id = ANY($1::text[])',
   )
   .replace(
     'd.license_reconciled_at ORDER BY',
     'd.license_reconciled_at, v.state, v.actual_staff, v.transmit_pc, v.transmit_source, ' +
       'f.declaration_no, f.official_pc, f.official_at, f.provisional_pc, f.provisional_at, ' +
-      'f.draft_pc, f.draft_fields, f.is_import_xml ORDER BY',
+      'f.draft_pc, f.draft_fields, f.is_import_xml, c.review_meta, c.staff_after, c.team_after ORDER BY',
   );
 
 function asCount(value: unknown): number {
@@ -326,6 +329,10 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
                   draftPc: text(op.op_draft_pc),
                   draftFields: Number.isFinite(draftFields) ? draftFields : 0,
                   isImportXml: op.op_is_import_xml === true,
+                  ...(op.op_review_source ? { review: {
+                    source: op.op_review_current === true ? text(op.op_review_source) : 'edited',
+                    kind: text(op.op_review_kind),
+                  } } : {}),
                 }
               : null,
           });

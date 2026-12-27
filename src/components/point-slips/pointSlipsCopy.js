@@ -32,7 +32,7 @@ export const STRIP = {
 };
 
 export const TOOLBAR = {
-  searchPlaceholder: "Tìm nhân viên, số tờ khai, công ty…",
+  searchPlaceholder: "Tìm nhân viên, số tờ khai, công ty, bên thuê…",
   everyStatus: "Mọi trạng thái",
   everyTeam: "Mọi tổ",
   everyGroup: "Mọi loại phiếu",

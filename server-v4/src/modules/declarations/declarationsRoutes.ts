@@ -23,6 +23,7 @@ import {
 import { DeclarationsImportService } from './declarationsImportService.js';
 import { createEcusOperatorsService, readMachinesRoster } from '../ecus-operators/ecusOperatorsService.js';
 import { createPostgresEcusOperatorsStore } from '../ecus-operators/postgresEcusOperatorsStore.js';
+import { applyAutomaticReview } from '../ecus-operators/operatorReviewService.js';
 import { DeclarationsImportJobService } from './declarationsImportJobService.js';
 import { DeclarationsImportJobsController } from './declarationsImportJobsController.js';
 import { DeclarationsLifecycleController } from './declarationsLifecycleController.js';
@@ -208,6 +209,7 @@ export function buildDeclarationsRouter(
           runner: operatorsRunner as CoDiscrepancyRunner,
           // C4 (T14): sau moi lan dong bo, to cua MST chia duoc ghi lai theo nguoi truyen.
           split: { readRoster: () => readMachinesRoster(options.teamsReader) },
+          onReview: async keys => applyAutomaticReview(options.pool!, await readMachinesRoster(options.teamsReader), keys),
         })
       : undefined;
   const importService = new DeclarationsImportService(

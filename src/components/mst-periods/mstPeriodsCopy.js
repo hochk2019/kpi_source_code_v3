@@ -147,7 +147,7 @@ export const MST_PERIODS_COPY = deepFreeze({
       retry: "Tải lại",
     },
     agency: {
-      title: "Đại lý HQ",
+      title: "Đại lý HQ dùng cho KPI",
       bindingCompany: "Công ty: {company}",
       suggestedCompany: "Công ty trong tờ khai: {company}",
       assign: "Gán đại lý…",

@@ -586,6 +586,10 @@ function buildDetailHeaders({ includeStaff = false, includeTeam = false, visible
 
 
 
+function isServiceRow(row) {
+  return row?.isAdjustment === true && Boolean(row.adjustment?.serviceDate);
+}
+
 function aggregateByCompany(rows, options = {}) {
 
   const { includeStaff = false, includeTeam = false } = options;
@@ -604,7 +608,7 @@ function aggregateByCompany(rows, options = {}) {
 
   for (const row of rows) {
 
-    if (!row) continue;
+    if (!row || isServiceRow(row)) continue;
 
     const mst = normalizeStr(row.mst) || '';
 
@@ -909,8 +913,9 @@ function pointShares(items, unassignedKey) {
 
 
 function buildDailyRows(rows, range) {
+  const serviceDays = new Set((rows ?? []).filter(isServiceRow).map(row => row.adjustment.serviceDate));
   return buildDailySeries(rows, range || {})
-    .filter((day) => day.decls > 0)
+    .filter((day) => day.decls > 0 || serviceDays.has(day.date))
     .map((day, idx) => {
       const [year, month, date] = day.date.split('-').map(Number);
       const weekday = WEEKDAY_LABELS[new Date(Date.UTC(year, month - 1, date)).getUTCDay()];
@@ -1009,7 +1014,7 @@ function buildDetailRows(rows, options = {}) {
 
   const columns = sanitizeColumnVisibility(visibleColumns);
 
-  return (Array.isArray(rows) ? rows : []).map((row, idx) => {
+  return (Array.isArray(rows) ? rows : []).filter(row => !isServiceRow(row)).map((row, idx) => {
 
     const base = [idx + 1, row?.date || '', row?.so_tk || ''];
 
@@ -1459,6 +1464,22 @@ function writeDetailSheet(workbook, rows, columnVisibility, options) {
   const data = buildDetailRows(rows, { ...options, visibleColumns: columnVisibility });
 
   writeTableSheet(workbook, 'Tờ khai', headers, data);
+
+  const serviceRows = (rows ?? []).filter(isServiceRow);
+  const hasBeneficiary = serviceRows.some(row => row.adjustment.beneficiaryTaxCode);
+  const services = serviceRows.map(row => {
+    const slip = row.adjustment;
+    return [slip.serviceDate, slip.customerName, slip.customerTaxCode,
+      ...(hasBeneficiary ? [slip.beneficiaryName ?? '', slip.beneficiaryTaxCode ?? ''] : []),
+      row.nhan_vien, row.team, slip.label,
+      Number(row.kpi) || 0, (slip.references ?? []).join(', ')];
+  });
+  if (services.length) {
+    writeTableSheet(workbook, 'Phiếu dịch vụ',
+      ['Ngày thực hiện','Bên thuê dịch vụ','MST bên thuê',
+        ...(hasBeneficiary ? ['Doanh nghiệp được phục vụ', 'MST doanh nghiệp được phục vụ'] : []),
+        'Nhân viên','Tổ đội','Loại phiếu','Điểm','Số tờ liên quan'], services);
+  }
 
 }
 

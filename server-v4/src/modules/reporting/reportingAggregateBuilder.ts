@@ -1,4 +1,5 @@
 import { buildLegacyReportData, type LegacyReportData } from '../../legacy/legacy-report-bridge.js';
+import { serviceDateInRange } from '../../../../packages/domain/src/reportingServicePeriod.js';
 import type { DeclarationRecord } from '../declarations/DeclarationsRepository.js';
 import type { KpiRuleSet } from '../kpi-rules/kpiRuleDefaults.js';
 import type { TeamRoster } from '../teams/TeamsRepository.js';
@@ -233,7 +234,7 @@ function unionMonthPeriods(
 ): string[] {
   const periods = new Set(grouped.keys());
   for (const adj of Array.isArray(adjustmentsInput) ? adjustmentsInput : []) {
-    if (!isValidApprovedSlip(adj)) continue;
+    if (!isValidApprovedSlip(adj) || !serviceDateInRange(adj, from, to)) continue;
     const period = slipMonth(adj);
     if (!monthInRange(period, from, to)) continue;
     periods.add(period);

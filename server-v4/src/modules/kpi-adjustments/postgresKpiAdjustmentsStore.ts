@@ -1,4 +1,6 @@
 import type { Pool } from 'pg';
+import type { ServiceCustomer } from './serviceCustomers.js';
+import { conflictsWithServiceSlip, duplicateServiceSlipError } from './slipRules.js';
 
 import { withPgTransaction, type PgTransactionClient } from '../../persistence/postgresTransaction.js';
 
@@ -33,6 +35,13 @@ type CanonicalAdjustmentRow = {
   team_name?: unknown;
   tax_code?: unknown;
   company_name?: unknown;
+  customer_id?: unknown;
+  customer_name?: unknown;
+  customer_tax_code?: unknown;
+  customer_kind?: unknown;
+  beneficiary_tax_code?: unknown;
+  beneficiary_name?: unknown;
+  service_date?: unknown;
   quantity?: unknown;
   unit_points?: unknown;
   extra_quantity?: unknown;
@@ -73,6 +82,8 @@ const CREATE_KPI_ADJUSTMENTS_TABLE_SQL =
   "team_name_snapshot TEXT NOT NULL DEFAULT '', " +
   'tax_code TEXT NULL, ' +
   'company_name TEXT NULL, ' +
+  'customer_id TEXT, customer_name TEXT, customer_tax_code TEXT, customer_kind TEXT, service_date DATE, ' +
+  'beneficiary_tax_code TEXT, beneficiary_name TEXT, ' +
   'quantity NUMERIC(12,2) NOT NULL DEFAULT 0, ' +
   'unit_points NUMERIC(12,2) NOT NULL DEFAULT 0, ' +
   'extra_quantity NUMERIC(12,2) NULL, ' +
@@ -117,6 +128,8 @@ const READ_ADJUSTMENT_BY_ID_SQL =
   "COALESCE(team_name_snapshot, '') AS team_name, " +
   "COALESCE(tax_code, '') AS tax_code, " +
   "COALESCE(company_name, '') AS company_name, " +
+  "customer_id, customer_name, customer_tax_code, customer_kind, to_char(service_date, 'YYYY-MM-DD') AS service_date, " +
+  'beneficiary_tax_code, beneficiary_name, ' +
   'quantity, ' +
   'unit_points, ' +
   'extra_quantity, ' +
@@ -139,17 +152,23 @@ const READ_ADJUSTMENT_BY_ID_SQL =
   'FROM kpi_adjustments ' +
   'WHERE id = $1 AND deleted_at IS NULL';
 
+const READ_SERVICE_DUPLICATE_CANDIDATES_SQL = READ_ADJUSTMENT_BY_ID_SQL.replace(
+  'WHERE id = $1 AND deleted_at IS NULL',
+  "WHERE month_start=$1::date AND category=$2 AND id<>$3 AND deleted_at IS NULL AND status<>'rejected'",
+);
+
 const UPSERT_ADJUSTMENT_SQL =
   'INSERT INTO kpi_adjustments (' +
   'id, month_start, category, mode, license_code, staff_member_id, team_id, staff_name_snapshot, team_name_snapshot, ' +
   'tax_code, company_name, quantity, unit_points, extra_quantity, extra_unit_points, declaration_points, total_points, "references", note, ' +
   'status, created_at, created_by_account_id, updated_at, updated_by_account_id, approved_at, approved_by_account_id, ' +
-  'rejected_at, rejected_by_account_id, history_jsonb, version' +
+  'rejected_at, rejected_by_account_id, history_jsonb, version, ' +
+  'customer_id, customer_name, customer_tax_code, customer_kind, service_date, beneficiary_tax_code, beneficiary_name' +
   ') VALUES (' +
   '$1, $2::date, $3, $4, $5, $6, $7, $8, $9, ' +
   '$10, $11, $12, $13, $14, $15, $16, $17, $18::text[], $19, ' +
   '$20, $21::timestamptz, $22, $23::timestamptz, $24, $25::timestamptz, $26, ' +
-  '$27::timestamptz, $28, $29::jsonb, $30' +
+  '$27::timestamptz, $28, $29::jsonb, $30, $31, $32, $33, $34, $35::date, $36, $37' +
   ') ON CONFLICT (id) DO UPDATE SET ' +
   'month_start = EXCLUDED.month_start, ' +
   'category = EXCLUDED.category, ' +
@@ -161,6 +180,10 @@ const UPSERT_ADJUSTMENT_SQL =
   'team_name_snapshot = EXCLUDED.team_name_snapshot, ' +
   'tax_code = EXCLUDED.tax_code, ' +
   'company_name = EXCLUDED.company_name, ' +
+  'customer_id = EXCLUDED.customer_id, customer_name = EXCLUDED.customer_name, ' +
+  'customer_tax_code = EXCLUDED.customer_tax_code, customer_kind = EXCLUDED.customer_kind, ' +
+  'service_date = EXCLUDED.service_date, ' +
+  'beneficiary_tax_code = EXCLUDED.beneficiary_tax_code, beneficiary_name = EXCLUDED.beneficiary_name, ' +
   'quantity = EXCLUDED.quantity, ' +
   'unit_points = EXCLUDED.unit_points, ' +
   'extra_quantity = EXCLUDED.extra_quantity, ' +
@@ -200,6 +223,33 @@ const UPSERT_SETTINGS_SQL =
   'updated_at = EXCLUDED.updated_at, ' +
   'updated_by_account_id = EXCLUDED.updated_by_account_id';
 
+// Gán MST và khách dịch vụ chung một định danh. Đại lý giữ mã riêng để phân biệt
+// quan hệ bên thuê với doanh nghiệp sở hữu tờ khai. Không đọc toàn bộ tờ khai.
+const CUSTOMER_DIRECTORY_SQL = `
+  WITH companies AS (
+    SELECT DISTINCT ON (tax_code) tax_code, company_name
+    FROM mst_assignments
+    WHERE tax_code <> '' AND tax_code <> '9999999999998'
+    ORDER BY tax_code, (valid_during @> CURRENT_DATE) DESC, lower(valid_during) DESC NULLS LAST, updated_at DESC
+  )
+  SELECT 'mst:' || COALESCE(c.tax_code, s.tax_code) AS id,
+         COALESCE(NULLIF(c.company_name, ''), s.name, c.tax_code) AS name,
+         COALESCE(c.tax_code, s.tax_code) AS "taxCode",
+         CASE WHEN c.tax_code IS NULL THEN 'service' ELSE 'company' END AS kind,
+         s.tax_code IS NOT NULL AS service
+  FROM companies c FULL JOIN service_customers s ON c.tax_code = s.tax_code
+  UNION ALL
+  SELECT 'agency:' || a.id::text, a.label, a.tax_code, 'agency', s.tax_code IS NOT NULL
+  FROM customs_agencies a LEFT JOIN service_customers s ON s.tax_code = a.tax_code
+  UNION ALL
+  SELECT 'unlisted:' || b.agent_name_normalized, min(b.agent_name), '', 'unlisted', FALSE
+  FROM tax_code_agency_binding_agents b
+  WHERE b.agent_name_normalized <> '' AND NOT EXISTS (
+    SELECT 1 FROM customs_agencies a WHERE a.label_normalized = b.agent_name_normalized
+  )
+  GROUP BY b.agent_name_normalized
+  ORDER BY name, id`;
+
 export class PostgresKpiAdjustmentsStore implements KpiAdjustmentsStore {
   private initializationPromise: Promise<void> | null = null;
 
@@ -210,6 +260,19 @@ export class PostgresKpiAdjustmentsStore implements KpiAdjustmentsStore {
 
   private queryTarget(): PoolLike | PgTransactionClient {
     return this.txClient ?? this.pool;
+  }
+
+  async readCustomers(): Promise<ServiceCustomer[]> {
+    const result = await this.queryTarget().query<ServiceCustomer>(CUSTOMER_DIRECTORY_SQL);
+    return result.rows;
+  }
+
+  async insertServiceCustomer(taxCode: string, name: string, actor: string): Promise<boolean> {
+    const result = await this.queryTarget().query(
+      'INSERT INTO service_customers (tax_code, name, created_by) VALUES ($1, $2, $3) ON CONFLICT (tax_code) DO NOTHING',
+      [taxCode, name, actor],
+    );
+    return result.rowCount === 1;
   }
 
   async runInTransaction<T>(work: (store: KpiAdjustmentsStore) => Promise<T>): Promise<T> {
@@ -238,15 +301,29 @@ export class PostgresKpiAdjustmentsStore implements KpiAdjustmentsStore {
   }
 
   async createAdjustment(record: KpiAdjustmentStoredRecord): Promise<KpiAdjustmentStoredRecord> {
-    await this.ensureInitialized();
-    await this.queryTarget().query(UPSERT_ADJUSTMENT_SQL, toUpsertParams(record));
-    return cloneRecord(record);
+    return this.writeAdjustment(record, false);
   }
 
   async updateAdjustment(record: KpiAdjustmentStoredRecord): Promise<KpiAdjustmentStoredRecord> {
+    return this.writeAdjustment(record, true);
+  }
+
+  private async writeAdjustment(record: KpiAdjustmentStoredRecord, updating: boolean): Promise<KpiAdjustmentStoredRecord> {
     await this.ensureInitialized();
+    if (record.customerId && record.status !== 'rejected') {
+      if (!this.txClient) {
+        // Cùng khóa với ghi phiếu theo lô. Hai yêu cầu đến cùng lúc chỉ một yêu cầu được ghi.
+        return this.runInTransaction(store => updating ? store.updateAdjustment(record) : store.createAdjustment(record));
+      }
+      const existing = await this.txClient.query<CanonicalAdjustmentRow>(READ_SERVICE_DUPLICATE_CANDIDATES_SQL,
+        [record.month + '-01', record.category, record.id]);
+      for (const row of existing.rows) {
+        const item = normalizeCanonicalAdjustment(row);
+        if (item && item.id !== record.id && conflictsWithServiceSlip(item,record)) throw duplicateServiceSlipError();
+      }
+    }
     const result = await this.queryTarget().query(UPSERT_ADJUSTMENT_SQL, toUpsertParams(record));
-    if (result.rowCount === 0) {
+    if (updating && result.rowCount === 0) {
       throw new Error('version_conflict');
     }
     return cloneRecord(record);
@@ -453,6 +530,13 @@ function toUpsertParams(record: KpiAdjustmentStoredRecord): unknown[] {
     record.rejectedBy ?? null,
     JSON.stringify(Array.isArray(record.history) ? record.history : []),
     record.version ?? 1,
+    record.customerId ?? null,
+    record.customerName ?? null,
+    record.customerTaxCode ?? null,
+    record.customerKind ?? null,
+    record.serviceDate ?? null,
+    record.beneficiaryTaxCode ?? null,
+    record.beneficiaryName ?? null,
   ];
 }
 
@@ -486,6 +570,15 @@ function normalizeCanonicalAdjustment(row: CanonicalAdjustmentRow | undefined): 
     mode: normalizeOptionalText(row.mode),
     licenseCode: normalizeOptionalText(row.license_code),
     companyName: normalizeOptionalText(row.company_name),
+    customerId: normalizeOptionalText(row.customer_id),
+    customerName: normalizeOptionalText(row.customer_name),
+    customerTaxCode: normalizeOptionalText(row.customer_tax_code),
+    customerKind: normalizeOptionalText(row.customer_kind),
+    serviceDate: normalizeOptionalText(row.service_date),
+    ...(row.beneficiary_tax_code ? {
+      beneficiaryTaxCode: normalizeOptionalText(row.beneficiary_tax_code),
+      beneficiaryName: normalizeOptionalText(row.beneficiary_name),
+    } : {}),
     taxCode: normalizeOptionalText(row.tax_code),
     extraQuantity: normalizeOptionalNumber(row.extra_quantity),
     extraUnitPoints: normalizeOptionalNumber(row.extra_unit_points),

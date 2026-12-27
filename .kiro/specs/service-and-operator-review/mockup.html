@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Gán MST và xử lý lệch | Bản thử tương tác</title>
+<style>
+:root{color-scheme:light;--ds-surface-base:#eef2f6;--ds-surface-muted:#e8eef4;--ds-surface-card:#fff;--ds-border-subtle:#dbe3ec;--ds-text-primary:#0f2233;--ds-text-secondary:#3c4d5e;--ds-accent-strong:#0b6591;--ds-accent-soft:#e2f0f7;--ds-success-text:#17703b;--ds-success-soft:#e6f4ea;--ds-warning-text:#915600;--ds-warning-soft:#fdf1dc}
+:root.dark{color-scheme:dark;--ds-surface-base:#0e1822;--ds-surface-muted:#24394e;--ds-surface-card:#142230;--ds-border-subtle:#2d4359;--ds-text-primary:#e6edf3;--ds-text-secondary:#b3c1cf;--ds-accent-strong:#7cc4e8;--ds-accent-soft:#123849;--ds-success-text:#73d399;--ds-success-soft:#163522;--ds-warning-text:#f7be65;--ds-warning-soft:#402e13}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ds-surface-base);color:var(--ds-text-primary);font:14px/1.5 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.line,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:#102639;color:#fff;padding:13px 3vw}
+header b{letter-spacing:.3px;border-left:4px solid #ffc035;padding-left:12px;font-size:16px}
+header span{color:#e0e9f2;font-size:13px}
+header button{margin-left:auto;background:#19384e;color:white;border-color:#486277}
+main{padding:20px 3vw 40px}
+h1,h2,h3,p{margin:0}
+h1{font-size:22px;margin-bottom:12px}h2{font-size:18px}h3{font-size:15px}
+p,small,.muted,th{color:var(--ds-text-secondary)}
+p{max-width:82ch}small{display:block;font-size:13px}
+nav{gap:20px;border-bottom:1px solid var(--ds-border-subtle);margin-bottom:18px;flex-wrap:nowrap;overflow:auto}
+nav button{border:0;border-radius:0;background:none;white-space:nowrap;padding:9px 2px;border-bottom:3px solid transparent}
+nav button[aria-pressed=true]{border-color:currentColor;color:var(--ds-accent-strong);font-weight:650}
+button,select,input{color:inherit;font:inherit;background:var(--ds-surface-card);border:1px solid var(--ds-border-subtle);border-radius:6px;min-height:37px;padding:6px 11px;max-width:100%}
+button,select{cursor:pointer}button{font-weight:550}
+button:hover,tr:hover td{background:var(--ds-surface-muted)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ds-accent-strong);outline-offset:2px}
+button.main{background:var(--ds-accent-strong);color:var(--ds-surface-card);border:0;padding:7px 16px}button.main:hover{filter:brightness(1.12)}
+button.link{border:0;color:var(--ds-accent-strong);background:none;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+.line{justify-content:space-between;margin:0 0 14px}
+.panel{border:1px solid var(--ds-border-subtle);border-radius:10px;background:var(--ds-surface-card);overflow:hidden}
+.pad{padding:20px}.pad>*+*{margin-top:12px}
+.panel+.panel{margin-top:16px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap}
+th,td{padding:9px 14px;border-bottom:1px solid var(--ds-border-subtle)}
+th{background:var(--ds-surface-muted);font-size:13px;font-weight:600}
+tr:last-child td{border:0}
+td:last-child,th:last-child{text-align:right}
+.tag{display:inline-block;font-size:13px;font-weight:600;border-radius:5px;padding:3px 9px;background:var(--ds-accent-soft);color:var(--ds-accent-strong)}
+.warn{background:var(--ds-warning-soft);color:var(--ds-warning-text)}.ok{background:var(--ds-success-soft);color:var(--ds-success-text)}
+.gray{background:var(--ds-surface-muted);color:var(--ds-text-secondary)}
+.detail{padding:18px;border-top:1px solid var(--ds-border-subtle)}
+.detail>*+*{margin-top:10px}tr.sel td{background:var(--ds-accent-soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:12px 18px}
+label{display:grid;font-weight:600;gap:5px}select,input{font-weight:400;width:100%}
+.actions label{display:flex;align-items:center;flex-wrap:wrap;font-weight:500}
+.actions select{width:auto}
+.note{margin-top:14px;max-width:92ch}
+.bar{height:9px;display:flex;overflow:hidden;border-radius:5px;max-width:560px;background:var(--ds-surface-muted)}
+.bar i{background:var(--ds-accent-strong)}.bar b{background:var(--ds-warning-text)}
+[hidden]{display:none!important}
+#receipt,#handover{border-top:1px solid var(--ds-border-subtle);padding-top:12px}
+@media(min-width:761px){td{padding-block:5px}td button.link{min-height:30px}.detail{padding:14px 16px}}@media(max-width:760px){header{gap:6px}header span{order:3;width:100%}nav{gap:14px}main{padding-top:12px}button,input,select{min-height:44px}h1{font-size:19px}h2{font-size:16px}.pad,.detail{padding:14px}.actions{gap:8px}td,th{padding:8px 11px}}
+</style>
+</head>
+<body>
+<header><b>Golden Logistics</b><span>Bản đề xuất tương tác. Dữ liệu minh họa, chỉ thay đổi trên trang này.</span><button id="theme">Giao diện tối</button></header>
+<main>
+<h1>Quản lý doanh nghiệp và điểm KPI</h1>
+<nav aria-label="Xem từng luồng"><button data-tab="decl" aria-pressed="true">Tờ khai</button><button data-tab="signals" aria-pressed="false">Gán MST và Đại lý</button><button data-tab="service" aria-pressed="false">Điểm cộng trừ</button></nav>
+<section id="decl">
+<div class="line"><div><h2>Xử lý lệch người làm</h2><p>Đổi chế độ để so sánh cách xử lý cùng một nhóm tờ mới.</p></div>
+<div class="actions"><label>Chế độ <select id="mode"><option>Tắt</option><option selected>Chỉ gợi ý</option><option>Tự xử lý</option></select></label></div></div>
+<div class="panel">
+<div class="scroll"><table><thead><tr><th>Tờ mẫu</th><th>Phụ trách</th><th>Nhập nháp</th><th>Truyền nháp</th><th>Truyền chính thức</th><th>Trạng thái</th><th id="kpiTitle">Dự kiến tính cho</th><th>Lý do</th></tr></thead><tbody id="declRows"></tbody></table></div>
+<div class="detail" id="why" aria-live="polite"></div></div>
+<p class="note">Mẫu mô phỏng lại cùng một lần đồng bộ. Khi dùng thật, tắt tự động chỉ có hiệu lực cho lần sau. Tờ đã chốt, tờ đã rà soát và MST đang chia theo người truyền giữ nguyên quy tắc riêng.</p>
+</section>
+<section id="signals" hidden>
+<div class="line"><div><h2>Cần xem phân công</h2><p>Đếm từng tờ một lần trong mỗi công đoạn, tách nhập và xuất.</p></div><div class="actions"><label>Khoảng xem <select id="days"><option>30 ngày</option><option selected>90 ngày</option></select></label><button class="main" id="goService">Lập phiếu dịch vụ</button></div></div>
+<div class="panel"><div class="scroll"><table><thead><tr><th>Doanh nghiệp</th><th>Chiều</th><th>Phụ trách</th><th>Người hỗ trợ</th><th>Dấu hiệu</th><th>Nhận định</th><th>Chi tiết</th></tr></thead><tbody id="signalRows"></tbody></table></div>
+<div class="detail" id="breakdown"></div></div>
+<p class="note">Cảnh báo chỉ mời quản trị viên xem lại. Bước chuyển giao luôn cần chọn ngày và xem trước tác động. Việc hỗ trợ một công đoạn không tự đổi người phụ trách.</p>
+</section>
+<section id="service" hidden>
+<div class="line"><div><h2>Lập phiếu dịch vụ</h2><p>Chọn bên thuê ngay cả khi Golden chưa từng làm tờ khai cho đơn vị này.</p></div><button id="newCustomer">Thêm khách dịch vụ</button></div>
+<div class="panel pad" id="add" hidden><h3>Thêm khách dịch vụ trong Gán MST và Đại lý</h3><div class="grid"><label>Mã số thuế<input id="mst" placeholder="10 hoặc 13 chữ số" maxlength="14"></label><label>Tên doanh nghiệp<input id="name" maxlength="90"></label></div><div class="actions"><button class="main" id="saveCustomer">Dùng cho phiếu này</button><button id="cancelCustomer">Hủy</button></div><p id="msg" role="status"></p></div>
+<div class="panel pad">
+<div class="grid">
+<label>Bên thuê dịch vụ<select id="customer"><option value="service">Bình An · Khách dịch vụ</option><option value="agency">Minh Tâm · Đại lý HQ</option><option value="regular">Đông An · Doanh nghiệp</option></select></label>
+<label>Dịch vụ<select id="work"><option>Thông quan hộ</option><option>Hoàn thuế theo yêu cầu</option><option>Sửa tờ khai</option></select></label>
+<label>Người thực hiện<select id="staff"><option>Nguyễn An</option><option>Trần Bình</option></select></label>
+</div>
+<div class="grid"><label>Tờ khai liên quan<select id="reference"><option value="none">Không có tờ trong hệ thống</option><option value="inside">Tờ mẫu 08 của Đông An</option><option value="outside">Số tờ ngoài hệ thống</option></select></label>
+<label id="numberWrap" hidden>Số tờ bên ngoài<input id="number" inputmode="numeric" maxlength="12" placeholder="11 hoặc 12 chữ số"></label>
+<label>Ngày làm dịch vụ<input id="worked" type="text" inputmode="text" value="23/12/2026" placeholder="dd/mm/yyyy" maxlength="10"></label><label>Số lượng<input id="qty" min="1" max="1000" value="1" type="number"></label></div>
+<p id="context"></p><button class="main" id="preview">Xem trước phiếu</button><div id="receipt" aria-live="polite" hidden></div>
+</div>
+<p class="note">Đơn giá theo loại phiếu đang cấu hình. Chỉ phiếu được duyệt mới tính điểm. Chọn bên thuê hoặc nhập số tờ bên ngoài không tạo tờ khai mới.</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const tabs=[...document.querySelectorAll("nav button")];
+function show(tab){for(const b of tabs){const on=b.dataset.tab===tab;$(b.dataset.tab).hidden=!on;b.setAttribute('aria-pressed',String(on))}}
+tabs.forEach(b=>b.onclick=()=>show(b.dataset.tab));
+$('theme').onclick=()=>{$('theme').textContent=document.documentElement.classList.toggle('dark')?'Giao diện sáng':'Giao diện tối'};
+const cases=[
+['Bình','Bình','Bình','Làm hộ','Bình','Cả ba bước đều do máy cá nhân của Bình thực hiện. Đề xuất tính riêng tờ này cho Bình, giữ An phụ trách doanh nghiệp.'],
+['An','Bình','Bình','Truyền hộ','An','An nhập nháp. Bình truyền nháp và truyền chính thức. Điểm vẫn thuộc An.'],
+['Bình','Bình','An','Nháp hộ','An','Bình nhập và truyền nháp. An truyền chính thức nên giữ điểm cho An.'],
+['An','Bình','An','Truyền nháp hộ','An','Bình chỉ truyền nháp. An nhập nháp và truyền chính thức.'],
+['Bình','Chi','An','Cần xem','An','Ba người cùng tham gia. Cần xác minh trước khi kết luận ai hỗ trợ.'],
+['Không rõ','Máy ngoài','Máy ngoài','XML ngoài','An','Tệp mang theo lịch sử máy bên ngoài. Chưa có căn cứ nhận diện người nhập tại Golden.'],
+['Chưa rõ','Máy ngoài','Máy ngoài','XML cần xem','An','Có dấu vết sửa nội bộ trên máy Bình. Chưa biết ai soạn bản gốc. Cần xác minh đó là nhập nháp hay chỉ sửa sau khi nhận tệp.'],
+['Bình','Bình','Bình','Đã rà soát','An','Dù ba máy cùng chỉ về Bình, tờ đã được rà soát nên không đổi điểm.']
+];
+let chosen=0; const manual=new Map();
+function decl(){
+ const mode=$('mode').selectedIndex;
+ $('kpiTitle').textContent=mode===1?'Dự kiến tính cho':'Đang tính cho';
+ $('declRows').innerHTML=cases.map((c,i)=>{
+ const settled=manual.has(i);
+ const state=settled?'Đã chốt tay':i<4?(mode===0?(i<2?'Lệch người làm':'Khớp người truyền'):(mode===2?'Tự động · ':'Gợi ý · ')+c[3].toLocaleLowerCase('vi')):(mode===0&&i===6?'XML ngoài':mode===0&&i===4?'Khớp người truyền':c[3]);
+ const person=settled?manual.get(i).who:mode===0?'An':c[4];
+ const tone=settled?'ok':(i===4||i===6||mode===0&&i<2)?'warn':i>=5||mode===0?'gray':mode===2?'ok':'';
+ return '<tr class="'+(chosen===i?'sel':'')+'"><td><b>0'+(i+1)+'</b></td><td>An</td><td>'+c[0]+'</td><td>'+c[1]+'</td><td>'+c[2]+'</td><td><span class="tag '+tone+'">'+state+'</span></td><td><b>'+person+'</b></td><td><button class="link" data-row="'+i+'">Xem</button></td></tr>'
+ }).join('');
+ $('declRows').querySelectorAll('button').forEach(b=>b.onclick=()=>{chosen=Number(b.dataset.row);decl()});
+ const reason=mode===0&&chosen<4?'Tự phân loại đang tắt. Hệ thống dùng thông tin người truyền như hiện nay.':cases[chosen][5];
+ const sign=manual.get(chosen);
+ const msg=sign?'Quản trị viên đã xác nhận cho '+sign.who+'. '+sign.why:(mode===2&&chosen===0?'Đã tính riêng tờ này cho Bình vì cả ba bước đều trên máy cá nhân của Bình. An vẫn phụ trách doanh nghiệp.':reason);
+ const verified=[0,1,2,3,4,6].includes(chosen);
+ const actions=sign?'<button id="undo">Bỏ chốt trong mẫu</button>':'<button id="an">Giữ An</button>'+(chosen===0&&mode!==2?'<button id="binh">Tính cho Bình</button>':'<button id="check">Xác minh người làm</button>');
+ $('why').innerHTML='<h3>Tờ mẫu 0'+(chosen+1)+'</h3><p id="whyText"></p>'+(verified?'<div class="actions">'+actions+'</div>':'');
+ $('whyText').textContent=msg;
+ if($('check'))$('check').onclick=()=>{
+ $('why').insertAdjacentHTML('beforeend','<div id="confirm" class="grid"><label>Người đã xác minh<select id="confirmed"><option>An</option><option>Bình</option>'+(chosen===4?'<option>Chi</option>':'')+'</select></label><label>Căn cứ xác minh<input id="because" required maxlength="200" placeholder="Ghi lý do chốt tay"></label></div><button id="save" class="main">Chốt trong bản mẫu</button>');
+ $('check').disabled=true;
+ $('save').onclick=()=>{const why=$('because').value.trim();if(!why){$('because').value='';$('because').reportValidity();return}manual.set(chosen,{who:$('confirmed').value,why});decl()};
+ };
+ if($('undo'))$('undo').onclick=()=>{manual.delete(chosen);decl()};
+ for(const id of ['an','binh'])if($(id))$(id).onclick=()=>{manual.set(chosen,{who:id==='an'?'An':'Bình',why:id==='an'?'Giữ phân công trên tờ.':'Xác nhận làm hộ trọn tờ.'});decl()}
+}
+$('mode').onchange=decl;decl();
+const signals=[
+ ['Đông An','Nhập','An','Bình','Có thể đã chuyển giao','5 tờ gần nhất trong 3 ngày đều do Bình làm cả ba bước.',[5,8],[5,12]],
+ ['Nam Việt','Xuất','Chi','Hà','Nhiều người cùng làm','Chi và Hà luân phiên làm trọn tờ, không có chuỗi chuyển giao.',[4,12],[11,30]],
+ ['Việt Tín','Nhập','Hà','An','Hỗ trợ từng bước','An chỉ truyền chính thức hộ. Hà vẫn nhập nháp.',[1,4],[5,19]]
+];
+let pick=0;
+function signalsTable(){
+ const k=6+$('days').selectedIndex;
+ if(signals[pick][k][0]<3)pick=0;
+ $('signalRows').innerHTML=signals.map((s,i)=>s[k][0]<3?'':'<tr class="'+(pick===i?'sel':'')+'"><td><b>'+s[0]+'</b></td><td>'+s[1]+'</td><td>'+s[2]+'</td><td>'+s[3]+'</td><td>'+s[k][0]+'/'+s[k][1]+' tờ</td><td><span class="tag '+(i===0?'warn':'')+'">'+s[4]+'</span></td><td><button data-sig="'+i+'" class="link">Xem</button></td></tr>').join('');
+ $('signalRows').querySelectorAll('button').forEach(b=>b.onclick=()=>{pick=Number(b.dataset.sig);signalsTable()});
+ const s=signals[pick], [n,total]=s[k],share=100*n/total;
+ $('breakdown').innerHTML='<h3>'+s[0]+' · '+(pick===2?'Truyền chính thức':'Làm trọn tờ')+'</h3><p>'+s[5]+'</p><div class="bar"><i style="width:'+(100-share)+'%"></i><b style="width:'+share+'%"></b></div><div class="actions"><span class="tag">'+s[2]+' · '+(total-n)+' tờ</span><span class="tag warn">'+s[3]+' · '+n+' tờ</span></div><div class="actions"><button id="handoverBtn">'+['Xem trước chuyển giao','Xem quy tắc chia','Xác nhận hỗ trợ'][pick]+'</button><button id="hold">Để xem sau 7 ngày</button></div><p id="handover" role="status" hidden></p>';
+ const say=t=>{$('handover').hidden=false;$('handover').textContent=t};
+ $('hold').onclick=()=>say('Tạm ẩn nhắc lại trong 7 ngày. Phân công giữ nguyên.');
+ $('handoverBtn').onclick=()=>say(['Mở Gán MST, điền sẵn Bình ở chiều nhập. Quản trị viên cần chọn ngày hiệu lực và xem những tờ bị ảnh hưởng trước khi lưu.','Chia theo người truyền có thể chuyển cả điểm của tờ chỉ truyền hộ. Xem trước tác động cho cả hai chiều trước khi quyết định.','Đã ghi nhận hỗ trợ trong bản mẫu. Giữ người phụ trách và toàn bộ điểm.'][pick]);
+}
+$('days').onchange=signalsTable;signalsTable();
+$('goService').onclick=()=>show('service');
+let conflict='';
+$('newCustomer').onclick=()=>{conflict='';$('msg').textContent='';$('saveCustomer').textContent='Dùng cho phiếu này';$('add').hidden=false;$('mst').focus()};
+$('cancelCustomer').onclick=()=>{$('add').hidden=true};
+const created=new Map();
+$('saveCustomer').onclick=()=>{
+ const mst=$('mst').value.trim().replace(/^(\d{10})-(\d{3})$/,'$1$2'),name=$('name').value.trim();
+ if(!/^\d{10}(\d{3})?$/.test(mst)||!name){$('msg').textContent='Nhập tên và MST hợp lệ để thử.';return}
+ if(created.has(mst)&&created.get(mst)!==name&&conflict!==mst+'|'+name){
+  conflict=mst+'|'+name;$('msg').textContent='MST này đã gắn với '+created.get(mst)+'. Kiểm tra tên trước khi dùng hồ sơ đã có.';$('saveCustomer').textContent='Xác nhận dùng hồ sơ đã có';return
+ }
+ if(!created.has(mst)){created.set(mst,name);$('customer').add(new Option(name+' · '+mst,mst))}
+ $('customer').value=mst;$('add').hidden=true;$('msg').textContent='';update();
+};
+function update(){
+ const ref=$('reference').value;
+ $('receipt').hidden=true;$('numberWrap').hidden=ref!=='outside';$('qty').disabled=ref!=='none';if(ref!=='none')$('qty').value=1;
+ $('context').textContent=ref==='inside'?'Doanh nghiệp trên tờ khai là Đông An. Bên thuê có thể là đơn vị khác.':$('work').selectedIndex===2?'Sửa tờ khai cần một số tờ thật. Có thể dùng số tờ bên ngoài.':'Dịch vụ này được lập phiếu theo số lượng, không bắt buộc gắn tờ.';
+}
+document.querySelectorAll('#service input,#service select').forEach(el=>el.addEventListener('input',update));update();
+$('preview').onclick=()=>{
+ const out=$('receipt');out.hidden=false;
+ const ref=$('reference').value;
+ if($('work').selectedIndex===2&&ref==='none'){out.textContent='Chọn tờ khai hoặc dùng số tờ ngoài hệ thống.';return}
+ if(ref==='outside'&&!/^\d{11,12}$/.test($('number').value)){out.textContent='Nhập số tờ ngoài hệ thống gồm 11 hoặc 12 chữ số.';return}
+ const day=$('worked').value,iso=day.split('/').reverse().join('-');if(!/^\d{2}\/\d{2}\/\d{4}$/.test(day)||isNaN(Date.parse(iso))||new Date(iso).toISOString().slice(0,10)!==iso||!$('qty').value||!$('qty').checkValidity()){out.textContent='Kiểm tra ngày làm dịch vụ và số lượng.';return}
+ out.textContent=[$('customer').options[$('customer').selectedIndex].text,$('work').value+' × '+$('qty').value,$('staff').value,day,ref==='inside'?'Tờ mẫu 08 của Đông An':ref==='outside'?'Tờ ngoài '+$('number').value:'Không gắn tờ'].join('  /  ')+'. Điểm tính một lần sau khi duyệt. Bản mẫu chưa lưu phiếu.'
+};
+</script>
+</body></html>

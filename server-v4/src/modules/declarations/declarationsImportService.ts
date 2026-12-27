@@ -249,7 +249,7 @@ export class DeclarationsImportService {
     private readonly licenseRules?: ImportLicenseRulesLookup,
     private readonly licenseReconcile?: ImportLicenseReconcilePort,
     private readonly operators?: {
-      recordRange(range: DeclarationImportRange, actor: string): Promise<RecordRangeResult>;
+      recordRange(range: DeclarationImportRange, actor: string, keys: readonly string[]): Promise<RecordRangeResult>;
     },
     private readonly snapshotCache: ImportSnapshotCache = new ImportSnapshotCache(),
   ) {}
@@ -424,9 +424,15 @@ export class DeclarationsImportService {
     });
     // design 5.4: commit lay tu ECUS (khong mang rawRows) thi ghi nhan may truyen; loi cua
     // recordRange khong bao gio lam hong commit vi service tu nuot loi ben trong.
-    const operators = !Array.isArray(payload.rawRows) && this.operators
-      ? await this.operators.recordRange(source.range, commitActor)
-      : null;
+    let operators = null;
+    if (!Array.isArray(payload.rawRows) && this.operators) {
+      // Xét các bản ghi thực sự có trong lượt ECUS, gồm tờ về thêm nhật ký dù nội dung không đổi.
+      const restoredKeys = new Set(plan.restoredKeys);
+      const candidates = plan.previewRows.flatMap(row =>
+        (row.status === 'new' || row.status === 'existing') &&
+        typeof row.key === 'string' && !row.locked && !restoredKeys.has(row.key) ? [row.key] : []);
+      operators = await this.operators.recordRange(source.range, commitActor, candidates);
+    }
     const unknownTypeCodes = await resolveUnknownTypeCodesAfterCommit({
       licenseRules: this.licenseRules,
       entries: write.entries,

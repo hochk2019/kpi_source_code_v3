@@ -39,6 +39,8 @@ export function buildKpiAdjustmentsRouter(
 
   router.get('/settings', (req, res) => void controller.readSettings(req, res));
   router.put('/settings', (req, res) => void controller.updateSettings(req, res));
+  router.get('/customers', (req, res) => void controller.readCustomers(req, res));
+  router.post('/customers', (req, res) => void controller.addCustomer(req, res));
   // Đường cố định đăng ký trước /:adjustmentId (design 4.1, 4.2, 4.3).
   router.get('/catalog', allowPublicViewer, (req, res) => void controller.readCatalog(req, res));
   router.put('/catalog', (req, res) => void controller.saveCatalog(req, res));

@@ -10,16 +10,12 @@ import {
 import { computeAgencyLabel } from "../../../packages/domain/src/agencyLabel.js";
 import { validateAgencyForm } from "./model/agencyCatalogModel.js";
 import { HQ_AGENCY_CATALOG_COPY, fillAgencyCopy } from "./hqAgencyCatalogCopy.js";
+import AgencyCommercialConflict from "./AgencyCommercialConflict.jsx";
 
 const copy = HQ_AGENCY_CATALOG_COPY;
 
 const inputClass = "h-9 w-full rounded-md border border-ds-border-strong bg-ds-surface-card px-2 text-sm text-ds-text-primary placeholder:text-ds-text-muted focus:outline-none focus:ring-2 focus:ring-ds-accent-ring disabled:bg-ds-surface-muted disabled:text-ds-text-muted";
 const labelClass = "flex flex-col gap-1 text-sm font-medium text-ds-text-primary";
-
-function FieldError({ children }) {
-  if (!children) return null;
-  return <p className="text-sm text-ds-destructive" role="alert">{children}</p>;
-}
 
 export default function AgencyFormDialog({ open, mode = "add", item = null, items = [], api, onClose, onSaved }) {
   const [values, setValues] = useState(() => ({
@@ -27,7 +23,7 @@ export default function AgencyFormDialog({ open, mode = "add", item = null, item
     fullName: item?.fullName ?? "",
     shortName: item?.shortName ?? "",
   }));
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const isEdit = mode === "edit";
   const usageCount = Number(item?.usageCount) || 0;
@@ -38,7 +34,7 @@ export default function AgencyFormDialog({ open, mode = "add", item = null, item
 
   const updateField = (field) => (event) => {
     setValues((current) => ({ ...current, [field]: event.target.value }));
-    setError("");
+    setError(null);
   };
 
   const handleSubmit = async (event) => {
@@ -50,18 +46,18 @@ export default function AgencyFormDialog({ open, mode = "add", item = null, item
       current: item,
     });
     if (!plan.ok) {
-      setError(plan.message);
+      setError({ message: plan.message });
       return;
     }
     setSaving(true);
-    setError("");
+    setError(null);
     try {
       const saved = isEdit
         ? await api.update(item.id, plan.value)
         : await api.create(plan.value);
       onSaved?.(saved?.item ?? plan.value, isEdit ? "edit" : "add");
     } catch (caught) {
-      setError(caught?.message || copy.formSaveError);
+      setError({ message: caught?.message || copy.formSaveError, code: caught?.code, details: caught?.details });
     } finally {
       setSaving(false);
     }
@@ -95,7 +91,7 @@ export default function AgencyFormDialog({ open, mode = "add", item = null, item
           <p className="text-sm font-medium text-ds-text-secondary" data-testid="agency-label-preview">
             {fillAgencyCopy(copy.labelPreview, { label: preview || "—" })}
           </p>
-          <FieldError>{error}</FieldError>
+          <AgencyCommercialConflict error={error} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onClose?.()} disabled={saving}>{copy.buttons.cancel}</Button>
             <Button type="submit" disabled={saving}>

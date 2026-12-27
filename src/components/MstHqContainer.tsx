@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Building2, FileSpreadsheet, Monitor } from "lucide-react";
+import { Building2, FileSpreadsheet, Monitor, ContactRound, UsersRound } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PermissionBanner } from "@/components/designSystem/primitives";
 import { t } from "@/lib/i18n.js";
@@ -12,6 +12,8 @@ import MstPeriodsTab from "@/components/mst-periods/MstPeriodsTab.jsx";
 
 import HqAgencyCatalogTab from "@/components/hq-agency-catalog/HqAgencyCatalogTab.jsx";
 import MachinesTab from "@/components/ecus-machines/MachinesTab.jsx";
+import ServiceCustomersTab from "@/components/service-customers/ServiceCustomersTab.jsx";
+import OperatorSignalsTab from "@/components/mst-periods/OperatorSignalsTab.jsx";
 
 interface MstHqContainerProps {
   currentUser: AuthAccountView | null;
@@ -25,6 +27,8 @@ const tabs = [
   { id: "mst", label: "Gán MST", icon: FileSpreadsheet },
   { id: "hq", label: "Đại lý HQ", icon: Building2 },
   { id: "machines", label: "Máy tính", icon: Monitor },
+  { id: "customers", label: "Khách dịch vụ", icon: ContactRound },
+  { id: "signals", label: "Cần xem phân công", icon: UsersRound },
 ] as const;
 
 type MstHqTabId = (typeof tabs)[number]["id"];
@@ -37,6 +41,7 @@ export default function MstHqContainer({
   const [activeTab, setActiveTab] = useState<MstHqTabId>(() =>
     readMstPeriodsUrlState(window.location.search).mstTab as MstHqTabId,
   );
+  const canSeeSignals = canManageMst && Boolean(currentUser?.permissions?.mstEdit || currentUser?.permissions?.accountManage);
 
   useEffect(() => {
     const onPopState = () => {
@@ -84,8 +89,10 @@ export default function MstHqContainer({
 
       {/* Page Tabs */}
       <div className="border-b border-ds-border-subtle">
-        <div className="flex gap-1" role="tablist" aria-label="Gán MST và Đại lý">
+        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Gán MST và Đại lý">
           {tabs.map((tab) => {
+            if (tab.id === "customers" && !currentUser) return null;
+            if (tab.id === "signals" && !canSeeSignals) return null;
             const Icon = tab.icon;
             const selected = activeTab === tab.id;
             return (
@@ -110,6 +117,12 @@ export default function MstHqContainer({
 
       {/* Tab Content */}
       <div>
+        {activeTab === "signals" && (canSeeSignals ? <OperatorSignalsTab /> :
+          <p className="text-sm text-ds-text-secondary">Cần quyền gán MST để xem cảnh báo phân công.</p>)}
+        {activeTab === "customers" && (
+          currentUser ? <ServiceCustomersTab canEdit={canManageMst} /> :
+            <p className="text-sm text-ds-text-secondary">Đăng nhập để xem khách dịch vụ.</p>
+        )}
         {activeTab === "mst" && (
           <MstPeriodsTab currentUser={currentUser} canEdit={canManageMst} />
         )}

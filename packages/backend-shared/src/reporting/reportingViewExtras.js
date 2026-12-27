@@ -2,6 +2,7 @@ import { toAdjustmentTotalsArray } from '../../../../shared/kpiAdjustments.js';
 import { buildDailySeries, countDeclarationRows, countLicensedDecls } from '../../../../shared/reportDaily.js';
 import { previousWindow } from '../../../../shared/reportPeriods.js';
 import { buildLegacyReportData } from './legacyReportingBridge.js';
+import { serviceDateInRange } from '../../../domain/src/reportingServicePeriod.js';
 
 const UNASSIGNED_TEAM_KEY = '__unassigned_team__';
 const UNASSIGNED_STAFF_KEY = '__unassigned_staff__';
@@ -112,6 +113,7 @@ function sumAdjustmentsInWindow(adjustmentsInput, window) {
   const startMonth = typeof window?.from === 'string' ? window.from.slice(0, 7) : '';
   const endMonth = typeof window?.to === 'string' ? window.to.slice(0, 7) : '';
   for (const adj of toList(adjustmentsInput).filter(isRecord)) {
+    if (!serviceDateInRange(adj, window?.from, window?.to)) continue;
     const month = typeof adj.month === 'string' ? adj.month.slice(0, 7) : '';
     if (!month || (startMonth && month < startMonth) || (endMonth && month > endMonth)) continue;
     if (adj.status === 'pending') result.pendingCount += 1;

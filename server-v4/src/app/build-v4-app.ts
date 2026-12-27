@@ -77,6 +77,7 @@ import {
   type KpiRulesRuntime,
 } from '../modules/kpi-rules/kpiRulesRoutes.js';
 import { buildMstAssignmentsRouter } from '../modules/mst-assignments/mstAssignmentsRoutes.js';
+import { buildMstRolesRouter } from '../modules/mst-roles/mstRolesRoutes.js';
 import {
   buildReportingRouter,
   type ReportingRuntime,
@@ -690,6 +691,8 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
       aiBriefingTicker = startAiBriefingTicker(aiService);
     }
   }
+
+  app.use('/api/v4/mst-roles', buildMstRolesRouter(declarationsPagePool, persistence.authStore));
 
   // --- API Contract: 404 catch-all and error formatter (must be last) ---
   app.use(notFoundHandler);

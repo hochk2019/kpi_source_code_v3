@@ -7,6 +7,7 @@ import { lastDayOfMonth, resolveTeamMember, type TeamTimeline } from '../../../.
 import { normalizeName } from '../../../../packages/domain/src/reportingLegacySupport.js';
 
 import type { KpiAdjustmentActor } from './kpiAdjustmentsStore.js';
+import { sameServiceSlip, type ServiceCustomer } from './serviceCustomers.js';
 
 type GradeEntry = { staffName?: unknown; category?: unknown; grade?: unknown };
 
@@ -181,6 +182,7 @@ const refsOf = (row: Record<string, unknown>): string[] =>
   Array.isArray(row.references) ? (row.references as unknown[]).map((ref) => String(ref)) : [];
 
 export function planImportRows(input: {
+  customers?: ServiceCustomer[];
   rows: Record<string, unknown>[];
   existing: Record<string, unknown>[];
   settings: unknown;
@@ -193,6 +195,7 @@ export function planImportRows(input: {
   const catalog = effectiveSlipCatalog(input.catalog, input.settings as Record<string, unknown>);
   const ctx: SlipRuleContext = {
     actor: input.actor,
+    customers: input.customers,
     settings: input.settings as SlipRuleContext['settings'],
     timeline: input.timeline,
     today: input.today,
@@ -227,6 +230,9 @@ export function planImportRows(input: {
     // Luat 3-6: dung y dinh roi de resolveSlipFields quyet — loi nghiep vu thanh message cua dong.
     const intent = {
       optionKey: option.optionKey,
+      customerId: String(raw.customerId ?? '').trim(),
+      beneficiaryTaxCode: String(raw.beneficiaryTaxCode ?? '').trim(),
+      serviceDate: String(raw.serviceDate ?? '').trim(),
       month,
       staffName: String(raw.staff ?? '').trim(),
       quantity: parseImportNumber(raw.quantity),
@@ -274,6 +280,13 @@ export function planImportRows(input: {
       }
     } else {
       const references = refsOf(fields);
+      if (fields.customerId && references.length === 0) {
+        if (live.some(row => sameServiceSlip(row, fields))) {
+          duplicateMessage = 'Đã có phiếu dịch vụ này. Kiểm tra ngày hoặc ghi mã công việc khác vào ghi chú.';
+        }
+        const earlier = validRows.find(row => sameServiceSlip(row.fields, fields));
+        if (earlier) duplicateMessage = `Trùng với dòng ${earlier.row} trong file.`;
+      }
       for (const reference of references) {
         const hit = live.find(
           (row) => row.category === category && refsOf(row).some((ref) => sameDeclaration(ref, reference)),

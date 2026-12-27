@@ -1,11 +1,10 @@
-import type { Pool } from 'pg';
-
+import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
+import { withPgTransaction, type PgTransactionClient, type PgTransactionPool } from '../../persistence/postgresTransaction.js';
+import { lockMstRoles, readMstAgencyClients } from '../mst-roles/postgresMstRoleStore.js';
 import type { AgencyCatalogWriteValues } from './agencyCatalog.js';
-import type { AgencyCatalogItem, AgencyCatalogLabelMatch, AgencyCatalogStore } from './agencyCatalogStore.js';
+import { AgencyCommercialClientsError, type AgencyCatalogItem, type AgencyCatalogLabelMatch, type AgencyCatalogStore } from './agencyCatalogStore.js';
 import type { AgencyOverviewFacts } from './agencyOverview.js';
 import { normalizeAgentName } from './postgresHqAgenciesStore.js';
-
-type PoolLike = Pick<Pool, 'query'>;
 
 type CatalogRow = {
   id: unknown;
@@ -95,7 +94,10 @@ const SEED_LABELS_SQL =
 const text = (value: unknown) => (value === null || value === undefined ? '' : `${value}`);
 
 export class PostgresAgencyCatalogStore implements AgencyCatalogStore {
-  constructor(private readonly pool: PoolLike) {}
+  constructor(
+    private readonly pool: PgTransactionPool,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
 
   async listItems(): Promise<AgencyCatalogItem[]> {
     const result = await this.pool.query<CatalogRow>(`${SELECT_CATALOG_SQL} ORDER BY c.label ASC, c.id ASC`);
@@ -128,22 +130,41 @@ export class PostgresAgencyCatalogStore implements AgencyCatalogStore {
     values: AgencyCatalogWriteValues,
     actorUsername: string,
   ): Promise<AgencyCatalogItem | null> {
-    const result = await this.pool.query(UPDATE_AGENCY_SQL, [
-      id,
-      values.taxCode,
-      values.fullName,
-      values.shortName,
-      values.label,
-      normalizeAgentName(values.label),
-      actorUsername,
-    ]);
-    if ((result.rowCount ?? 0) === 0) return null;
-    return this.getItemById(id);
+    return withPgTransaction(this.pool, async client => {
+      await lockMstRoles(client);
+      await this.guardCommercialClients(client, id, values.taxCode);
+      const result = await client.query(UPDATE_AGENCY_SQL, [
+        id,
+        values.taxCode,
+        values.fullName,
+        values.shortName,
+        values.label,
+        normalizeAgentName(values.label),
+        actorUsername,
+      ]);
+      if ((result.rowCount ?? 0) === 0) return null;
+      const updated = await client.query<CatalogRow>(`${SELECT_CATALOG_SQL} WHERE c.id = $1::uuid`, [id]);
+      return updated.rows[0] ? mapCatalogRow(updated.rows[0]) : null;
+    });
   }
 
   async deleteItem(id: string): Promise<boolean> {
-    const result = await this.pool.query(DELETE_AGENCY_SQL, [id]);
-    return (result.rowCount ?? 0) > 0;
+    return withPgTransaction(this.pool, async client => {
+      await lockMstRoles(client);
+      await this.guardCommercialClients(client, id);
+      const result = await client.query(DELETE_AGENCY_SQL, [id]);
+      return (result.rowCount ?? 0) > 0;
+    });
+  }
+
+  private async guardCommercialClients(client: PgTransactionClient, id: string, nextTaxCode?: string): Promise<void> {
+    const current = await client.query<{ tax_code: string }>(
+      'SELECT tax_code FROM customs_agencies WHERE id = $1::uuid FOR UPDATE', [id],
+    );
+    const taxCode = current.rows[0]?.tax_code;
+    if (!taxCode || taxCode === nextTaxCode) return;
+    const clients = await readMstAgencyClients(client, taxCode, vietnamYmd(this.now()), null);
+    if (clients.length) throw new AgencyCommercialClientsError(taxCode, clients);
   }
 
   async findByNormalizedLabels(labels: readonly string[]): Promise<AgencyCatalogLabelMatch[]> {

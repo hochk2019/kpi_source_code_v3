@@ -29,6 +29,9 @@ const listKpiAdjustmentsQuerySchema = z.object({
 // status, teamName, unitPoints, extraUnitPoints, mode, companyName, taxCode không còn trong
 // schema nên bị zod loại bỏ — máy chủ là nơi duy nhất tính các trường đó.
 const adjustmentBodySchema = z.object({
+  customerId: z.string().trim().optional(),
+  beneficiaryTaxCode: z.string().trim().max(30).optional(),
+  serviceDate: z.string().trim().optional(),
   optionKey: z.string().trim().optional(),
   category: z.string().trim().optional(),
   licenseCode: z.string().trim().optional(),
@@ -42,6 +45,8 @@ const adjustmentBodySchema = z.object({
   references: z.array(z.string()).optional(),
   expectedVersion: z.coerce.number().int().positive().optional(),
 });
+
+const customerBodySchema = z.object({ taxCode: z.string().trim(), name: z.string().trim() });
 
 const adjustmentStatusBodySchema = z.object({
   status: z.enum(['approved', 'rejected'], { message: 'Trạng thái phiếu điểm không hợp lệ.' }),
@@ -101,6 +106,9 @@ const importRowsBodySchema = z.object({
     .array(
       z.object({
         row: z.coerce.number().int(),
+        customerId: z.string().trim().optional(),
+        beneficiaryTaxCode: z.string().trim().max(30).optional(),
+        serviceDate: z.string().trim().optional(),
         staff: z.string().optional(),
         type: z.string().optional(),
         month: z.string().optional(),
@@ -120,6 +128,25 @@ export class KpiAdjustmentsController extends BaseController {
     private readonly authStore?: AuthStore,
   ) {
     super();
+  }
+
+  async readCustomers(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      this.handleSuccess(res, await this.kpiAdjustmentsService.readCustomers(actor));
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'read customers');
+    }
+  }
+
+  async addCustomer(req: Request, res: Response): Promise<void> {
+    try {
+      const actor = await this.readActor(req);
+      const payload = parseOrInvalidRequest(customerBodySchema, req.body ?? {});
+      this.handleSuccess(res, await this.kpiAdjustmentsService.addCustomer(actor, payload));
+    } catch (error) {
+      this.handleAdjustmentError(error, res, 'add service customer');
+    }
   }
 
   async list(req: Request, res: Response): Promise<void> {

@@ -16,6 +16,7 @@ import DeclEditForm from "./DeclEditForm.jsx";
 import DeclHistoryTab from "./DeclHistoryTab.jsx";
 import DeclKpiTab from "./DeclKpiTab.jsx";
 import OperatorBlock from "./operator/OperatorBlock.jsx";
+import OperatorReviewDialog from "./operator/OperatorReviewDialog.jsx";
 import { OPERATOR_COPY, fillOperatorCopy } from "./operator/operatorCopy.js";
 import ConfirmDeleteDialog from "./dialogs/ConfirmDeleteDialog.jsx";
 import {
@@ -105,6 +106,7 @@ export default function DeclDetailPanel({
   const [reviewNotice, setReviewNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [operatorReviewOpen, setOperatorReviewOpen] = useState(false);
   const [refs, setRefs] = useState(null);
   const generationRef = useRef(0);
 
@@ -377,6 +379,9 @@ export default function DeclDetailPanel({
               <InfoRow label="Đối chiếu">{RECONCILE[row.licenseReconcileState] ?? RECONCILE.current}</InfoRow>
 
               <OperatorBlock row={row} canEdit={canEdit} onAssign={assignOperator} />
+              {canEdit && !deleted && row.operator ? (
+                <Button type="button" size="sm" variant="outline" onClick={() => setOperatorReviewOpen(true)}>Xem xử lý lệch ECUS</Button>
+              ) : null}
 
               {row.late && row.late_arrival_at ? (
                 <p className="mt-2 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">
@@ -447,6 +452,8 @@ export default function DeclDetailPanel({
       </Dialog>
 
       <ConfirmDeleteDialog open={deleteOpen} count={1} onClose={() => setDeleteOpen(false)} onSubmit={onDelete} />
+      {operatorReviewOpen && declKey ? <OperatorReviewDialog key={declKey} open focusKey={declKey}
+        onClose={() => setOperatorReviewOpen(false)} onChanged={async () => { await loadDetail(); await onChanged(); }} /> : null}
     </>
   );
 }

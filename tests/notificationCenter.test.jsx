@@ -22,7 +22,8 @@ vi.mock('@/components/point-slips/usePointSlipInbox.js', () => ({
   usePointSlipInbox: () => inboxState.value,
 }));
 
-vi.mock('@/components/declarations/useSyncInbox.js', () => ({
+vi.mock('@/components/declarations/useSyncInbox.js', async (importActual) => ({
+  ...await importActual(),
   useSyncInbox: () => syncInboxState.value,
 }));
 

@@ -154,6 +154,7 @@ export type SettleCandidateRow = {
   staff: string;
   team: string;
   reviewed: boolean;
+  protectedReview?: boolean;
   facts: Omit<OperatorFactsRow, 'declarationNo'> | null;
   decision: {
     decision: 'actual' | 'keep' | 'auto';
@@ -184,7 +185,7 @@ const SETTLE_PROJECTION_SQL =
   "COALESCE(d.staff_name_snapshot, '') AS staff, COALESCE(d.team_name_snapshot, '') AS team, d.reviewed IS TRUE AS reviewed, " +
   'f.declaration_no AS facts_no, f.is_import_xml, f.official_pc, f.official_at, f.official_local, f.provisional_pc, ' +
   'f.provisional_at, f.draft_pc, f.draft_fields, f.draft_last_at, ' +
-  'c.decision, c.staff_before, c.team_before, c.staff_after, c.team_after ' +
+  'c.decision, c.staff_before, c.team_before, c.staff_after, c.team_after, c.review_meta IS NOT NULL AS protected_review ' +
   'FROM declarations d ' +
   'LEFT JOIN declaration_operators f ON f.declaration_no = d.declaration_no ' +
   'LEFT JOIN declaration_operator_decisions c ON c.declaration_id = d.id ';
@@ -249,6 +250,7 @@ function mapCandidateRow(row: Record<string, unknown>): SettleCandidateRow {
     staff: str(row.staff),
     team: str(row.team),
     reviewed: row.reviewed === true,
+    ...(row.protected_review === true ? { protectedReview: true } : {}),
     facts: row.facts_no
       ? {
           isImportXml: row.is_import_xml === true,
@@ -513,12 +515,25 @@ export function createPostgresEcusOperatorsStore({ pool }: { pool: PoolLike }) {
       now: string;
       eventType?: string;
     }): Promise<number> {
-      const { changes, actor, now } = input;
-      if (!changes.length) {
+      const { actor, now } = input;
+      if (!input.changes.length) {
         return 0;
       }
       const eventType = input.eventType ?? 'operator_decision';
       return withPgTransaction(pool, async (client) => {
+        // Cùng khóa với luồng xử lý lệch mới. Chỉ nhận thay đổi dựa trên người/tổ đang lưu.
+        const ids = input.changes.map(change => change.id);
+        await client.query('SELECT id FROM declarations WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE',[ids]);
+        const blocked = await client.query<{ id: string }>(
+          `SELECT d.id FROM declarations d
+            JOIN unnest($1::text[],$2::text[],$3::text[]) u(id,staff,team) ON u.id=d.id
+            LEFT JOIN declaration_operator_decisions c ON c.declaration_id=d.id
+            WHERE d.reviewed OR d.deleted_at IS NOT NULL OR c.review_meta IS NOT NULL
+              OR d.staff_name_snapshot IS DISTINCT FROM u.staff OR d.team_name_snapshot IS DISTINCT FROM u.team`,
+          [ids,input.changes.map(change=>change.beforeStaff),input.changes.map(change=>change.beforeTeam)]);
+        const protectedIds = new Set(blocked.rows.map(row=>row.id));
+        const changes = input.changes.filter(change=>!protectedIds.has(change.id));
+        if (!changes.length) return 0;
         const writes = changes.filter((change) => change.writeStaff);
         if (writes.length) {
           await client.query(UPDATE_SETTLED_DECLARATIONS_SQL, [

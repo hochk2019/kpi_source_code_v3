@@ -9,6 +9,8 @@ import { toast } from "@/shared/toast";
 import { findSlipOption, resolveSlipUnits, roundSlipPoint } from "../../../packages/domain/src/slipPoints.js";
 import { buildTeamTimeline, lastDayOfMonth, resolveTeamMember } from "../../../packages/domain/src/teamTimeline.js";
 import SlipDeclarationPicker from "./SlipDeclarationPicker.jsx";
+import CustomerPicker from "../service-customers/CustomerPicker.jsx";
+import { customerStartMonth } from "../service-customers/customers.js";
 import { groupsFromPageTypes } from "./model/slipCatalogModel.js";
 import {
   formatPoints,
@@ -161,6 +163,14 @@ export default function SlipFormPanel({
   const [picked, setPicked] = useState(() => initialPicked(slip, initialRef));
   const [staffName, setStaffName] = useState(() => slip?.staffName ?? (viewer.kind === "submitter" ? viewer.staffName : initialStaff) ?? "");
   const [month, setMonth] = useState(() => slip?.month ?? pageMonth);
+  const [customer, setCustomer] = useState(() => slip?.customerId ? {
+    id: slip.customerId, name: slip.customerName, taxCode: slip.customerTaxCode, kind: slip.customerKind,
+  } : null);
+  const [beneficiary, setBeneficiary] = useState(() => slip?.beneficiaryTaxCode ? {
+    taxCode: slip.beneficiaryTaxCode, name: slip.beneficiaryName,
+  } : null);
+  const [serviceDate, setServiceDate] = useState(() => slip?.serviceDate ?? "");
+  const [validDate, setValidDate] = useState(true);
   const [quantity, setQuantity] = useState(() => String(slip?.quantity ?? 1));
   const [grade, setGrade] = useState(() => String(slip?.grade ?? 5));
   const [extraQuantity, setExtraQuantity] = useState(() => String(slip?.extraQuantity ?? 0));
@@ -230,8 +240,10 @@ export default function SlipFormPanel({
     setPicked((current) => (current.some((entry) => entry.soTk === normalized.soTk) ? current : [...current, normalized]));
     markDirty();
     if (!wasEmpty) return;
-    if (viewer.kind === "approver" && normalized.staffName) setStaffName(normalized.staffName);
-    if (normalized.month && normalized.month <= currentMonth) setMonth(normalized.month);
+    if (!customer) {
+      if (viewer.kind === "approver" && normalized.staffName) setStaffName(normalized.staffName);
+      if (normalized.month && normalized.month <= currentMonth) setMonth(normalized.month);
+    }
   };
   const removeDeclaration = (number) => {
     setPicked((current) => current.filter((entry) => entry.soTk !== number));
@@ -260,6 +272,11 @@ export default function SlipFormPanel({
   const validationError = () => {
     if (!type) return CHECKS.pickType;
     if (!staffName) return CHECKS.pickStaff;
+    if (beneficiary && !customer && !isGrade) return "Chọn bên thuê dịch vụ hoặc bỏ doanh nghiệp được phục vụ.";
+    if (customer && !isGrade && (!validDate || !month || month < customerStartMonth ||
+      !serviceDate.startsWith(month + "-") || (today && serviceDate > today))) {
+      return "Chọn ngày làm dịch vụ trong tháng tính điểm, từ 01/12/2026 đến hôm nay.";
+    }
     if (type.needsDeclaration && picked.length === 0) return CHECKS.needDeclaration;
     if (needsNote && !note.trim()) return CHECKS.needNote;
     return "";
@@ -267,6 +284,16 @@ export default function SlipFormPanel({
 
   const buildIntent = () => {
     const intent = { optionKey, month, staffName };
+    if (customer && !isGrade) {
+      intent.customerId = customer.id;
+      intent.serviceDate = serviceDate;
+      if (beneficiary) intent.beneficiaryTaxCode = beneficiary.taxCode;
+      else if (slip?.beneficiaryTaxCode) intent.beneficiaryTaxCode = "";
+    } else if (slip?.customerId) {
+      intent.customerId = "";
+      intent.serviceDate = "";
+      if (slip?.beneficiaryTaxCode) intent.beneficiaryTaxCode = "";
+    }
     if (isGrade) {
       intent.grade = Number(grade);
     } else {
@@ -312,7 +339,7 @@ export default function SlipFormPanel({
   const person = people.find((entry) => entry.name === staffName);
   const timeline = useMemo(() => (roster ? buildTeamTimeline(roster) : null), [roster]);
   const resolvedTeam = staffName && month && timeline
-    ? resolveTeamMember(timeline, staffName, lastDayOfMonth(month))
+    ? resolveTeamMember(timeline, staffName, !isGrade && customer && serviceDate ? serviceDate : lastDayOfMonth(month))
     : null;
   const teamName = resolvedTeam?.known
     ? resolvedTeam.team
@@ -405,6 +432,23 @@ export default function SlipFormPanel({
 
           {!type ? <p className="text-sm text-ds-text-muted">{copy.pickTypeFirst}</p> : null}
 
+          {type && !isGrade && (
+            <CustomerPicker customer={customer} beneficiary={beneficiary} month={month} today={today} serviceDate={serviceDate}
+              onValid={setValidDate}
+              onDate={(value) => { setServiceDate(value); markDirty(); }}
+              onSelectBeneficiary={(item) => { setBeneficiary(item); markDirty(); }}
+              onSelect={(item) => {
+                setCustomer(item);
+                if (!item) {
+                  setServiceDate("");
+                  setBeneficiary(null);
+                }
+                else if (!serviceDate && today.startsWith(month + "-")) setServiceDate(today);
+                markDirty();
+              }}
+            />
+          )}
+
           {(type ? !isGrade : Boolean(initialRef)) ? (
             <div className="flex flex-col gap-1.5">
               <SlipDeclarationPicker
@@ -463,7 +507,7 @@ export default function SlipFormPanel({
                   }}
                   className={INPUT_CLASS}
                 />
-                {picked.length ? <p className="text-xs text-ds-text-muted">{copy.monthFromDeclaration}</p> : null}
+                {picked.length && !customer ? <p className="text-xs text-ds-text-muted">{copy.monthFromDeclaration}</p> : null}
               </div>
 
               {isGrade ? (

@@ -8,6 +8,8 @@ import { useAppDialog } from "@/hooks/useAppDialog";
 import { toast } from "@/shared/toast";
 import { computationText, formatPoints, historyLine, monthLabel, resolveSlipFullLabel } from "./model/slipView.js";
 import RejectDialog from "./dialogs/RejectDialog.jsx";
+import { formatDisplayDate } from "../../../packages/domain/src/format.js";
+import { customerRole } from "../service-customers/customers.js";
 import { DETAIL as copy, NAMES, TABLE as tableCopy, fillCopy } from "./pointSlipsCopy.js";
 
 // Panel chi tiết phiếu điểm (design 5.5): drawer phải theo mẫu MemberPanel — hideClose + một nút X.
@@ -205,9 +207,26 @@ export default function SlipDetailPanel({
             </button>
           </InfoRow>
           <InfoRow label={copy.labelTeam}>
-            {slip.teamName} <span className="text-xs text-ds-text-muted">{copy.teamHint}</span>
+            {slip.teamName} <span className="text-xs text-ds-text-muted">{slip.serviceDate ? "(theo ngày làm dịch vụ)" : copy.teamHint}</span>
           </InfoRow>
           <InfoRow label={copy.labelMonth}>{monthLabel(slip.month)}</InfoRow>
+          {slip.customerId && (
+            <>
+              <InfoRow label="Bên thuê dịch vụ">
+                <span className="block break-words">{slip.customerName}</span>
+                <span className="text-xs text-ds-text-secondary">
+                  {customerRole({ kind: slip.customerKind })}{slip.customerTaxCode ? " · " + slip.customerTaxCode : ""}
+                </span>
+              </InfoRow>
+              {slip.beneficiaryTaxCode && (
+                <InfoRow label="Doanh nghiệp được phục vụ">
+                  <span className="block break-words">{slip.beneficiaryName || slip.beneficiaryTaxCode}</span>
+                  {slip.beneficiaryName && <span className="text-xs text-ds-text-secondary">{slip.beneficiaryTaxCode}</span>}
+                </InfoRow>
+              )}
+              <InfoRow label="Ngày làm dịch vụ">{formatDisplayDate(slip.serviceDate)}</InfoRow>
+            </>
+          )}
           <InfoRow label={copy.labelDeclarations}>
             <DeclarationLinks references={slip.references} companyName={slip.companyName} />
           </InfoRow>

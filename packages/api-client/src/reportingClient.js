@@ -139,6 +139,17 @@ function toAdjustments(input) {
         references,
         referencesText: references.join(", "),
         note: normalizeText(adjustment.note),
+        ...(adjustment.serviceDate ? {
+          serviceDate: normalizeText(adjustment.serviceDate),
+          customerId: normalizeText(adjustment.customerId),
+          customerName: normalizeText(adjustment.customerName),
+          customerTaxCode: normalizeText(adjustment.customerTaxCode),
+          customerKind: normalizeText(adjustment.customerKind),
+          ...(adjustment.beneficiaryTaxCode ? {
+            beneficiaryTaxCode: normalizeText(adjustment.beneficiaryTaxCode),
+            beneficiaryName: normalizeText(adjustment.beneficiaryName),
+          } : {}),
+        } : {}),
         kpi: Number(entry?.kpi || 0),
       };
     })
@@ -162,6 +173,7 @@ function toSummary(input) {
 
   return {
     decls: Number(source.decls || 0),
+    ...(Number(source.serviceCount) > 0 ? { serviceCount: Number(source.serviceCount) } : {}),
     import: Number(source.import || 0),
     export: Number(source.export || 0),
     kpi: Number(source.kpi || 0),

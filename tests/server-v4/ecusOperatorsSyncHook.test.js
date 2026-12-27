@@ -71,7 +71,7 @@ describe('ghi nhận máy truyền ECUS sau commit (design 5.4)', () => {
     const result = await importService.commitEcusImport(ACTOR, RANGE_INPUT);
 
     expect(operators.recordRange).toHaveBeenCalledTimes(1);
-    expect(operators.recordRange).toHaveBeenCalledWith({ from: '2026-02-01', to: '2026-02-14' }, 'importer');
+    expect(operators.recordRange).toHaveBeenCalledWith({ from: '2026-02-01', to: '2026-02-14' }, 'importer', ['10512345671_']);
     expect(result.operators).toEqual(operatorsResult());
   });
 
@@ -123,6 +123,6 @@ describe('ghi nhận máy truyền ECUS sau commit (design 5.4)', () => {
     await jobService.createCommitJobAndWait(ACTOR, { ...RANGE_INPUT, reason: 'auto:nightly' });
 
     expect(operators.recordRange).toHaveBeenCalledTimes(1);
-    expect(operators.recordRange).toHaveBeenCalledWith({ from: '2026-02-01', to: '2026-02-14' }, 'importer');
+    expect(operators.recordRange).toHaveBeenCalledWith({ from: '2026-02-01', to: '2026-02-14' }, 'importer', ['10512345671_']);
   });
 });

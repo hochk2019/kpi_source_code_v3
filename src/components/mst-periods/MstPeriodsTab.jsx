@@ -604,6 +604,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
           mst={urlState.mst}
           open
           canEdit={canEdit}
+          showCommercialRole={Boolean(currentUser)}
           roster={roster}
           reloadToken={panelReloadToken}
           onClose={handleClosePanel}

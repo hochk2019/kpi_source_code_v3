@@ -8,6 +8,8 @@ import { subscribeCommand } from '@/lib/commandBus.js';
 
 import { usePointSlipInbox } from '@/components/point-slips/usePointSlipInbox.js';
 import { useSyncInbox } from '@/components/declarations/useSyncInbox.js';
+import { useOperatorSignalCount } from '@/components/mst-periods/useOperatorSignalCount.js';
+import { SIGNALS_HREF } from '@/components/mst-periods/operatorSignalsApi.js';
 import { SYNC_BELL } from '@/components/declarations/declarationsCopy.js';
 import { getAuth } from '@/auth/localAuth.js';
 import { useUnknownTypeCodes } from '@/lib/useUnknownTypeCodes.js';
@@ -47,7 +49,9 @@ export default function NotificationCenter({ className }: NotificationCenterProp
   const syncInbox = useSyncInbox();
   // spec unknown-type-codes R4.4: chỉ quản trị viên (quyền sửa quy tắc hoặc quản lý tài khoản —
   // khớp endpoint B2) mới bật hook; nhân viên và khách không gọi, không thấy block.
-  const authPermissions = getAuth()?.permissions as { rulesEdit?: boolean; accountManage?: boolean } | undefined;
+  const account = getAuth();
+  const authPermissions = account?.permissions as { rulesEdit?: boolean; accountManage?: boolean; mstEdit?: boolean } | undefined;
+  const reviewCount = useOperatorSignalCount(authPermissions?.mstEdit || authPermissions?.accountManage ? account?.username : undefined);
   const canManageRules = Boolean(authPermissions?.rulesEdit || authPermissions?.accountManage);
   const unknownTypeCodes = useUnknownTypeCodes({ enabled: canManageRules });
   const adminInbox = useAdminInbox();
@@ -104,7 +108,7 @@ export default function NotificationCenter({ className }: NotificationCenterProp
   const unknownCount = unknownLine ? 1 : 0;
   const adminItems: AdminInboxItem[] = Array.isArray(adminInbox?.items) ? adminInbox.items : [];
   const adminCount = Number(adminInbox?.count) || 0;
-  const badgeCount = pointSlipCount + syncCount + unknownCount + adminCount;
+  const badgeCount = pointSlipCount + syncCount + unknownCount + adminCount + reviewCount;
 
   // Mỗi phiếu chờ duyệt (người duyệt) hoặc phiếu của mình bị từ chối (người tạo) một dòng,
   // câu copy 6.8; link "Mở phiếu" là <a> thường — shell resolve tab từ URL khi điều hướng.
@@ -185,6 +189,13 @@ export default function NotificationCenter({ className }: NotificationCenterProp
                   ))}
                 </ul>
               </div>
+            ) : null}
+
+            {reviewCount > 0 ? (
+              <p className="border-b border-ds-border-subtle px-3 py-2 text-xs text-ds-text-secondary">
+                {reviewCount} dấu hiệu thay đổi người làm.{' '}
+                <a href={SIGNALS_HREF} className={linkClass}>Cần xem phân công</a>
+              </p>
             ) : null}
 
             {pointSlipCount > 0 ? (

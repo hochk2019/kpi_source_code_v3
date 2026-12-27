@@ -138,6 +138,7 @@ describe('PostgresMstReapplyStore.applyReapply', () => {
       'SELECT ma.id AS',
       'SELECT tm.id, tm.full_name,',
       'SELECT d.id::text AS',
+      'SELECT id FROM',
       'UPDATE declarations d',
       'INSERT INTO declaration_events',
       'COMMIT',
@@ -147,6 +148,8 @@ describe('PostgresMstReapplyStore.applyReapply', () => {
     const update = find(pool, /^UPDATE declarations d SET/);
     expect(update.sql).toContain('d.reviewed = FALSE');
     expect(update.sql).toContain('d.deleted_at IS NULL');
+    expect(update.sql).toContain('c.review_meta IS NOT NULL');
+    expect(find(pool, /^SELECT id FROM declarations/).sql).toContain('FOR UPDATE');
     expect(update.params).toEqual([
       ['d-1', 'd-3'],
       ['Lê Thị Mai', 'Lê Thị Mai'],

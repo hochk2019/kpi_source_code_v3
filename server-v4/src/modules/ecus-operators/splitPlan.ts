@@ -73,7 +73,7 @@ export function classifySplit(candidates: readonly SettleCandidate[], context: S
       continue;
     }
     const decision = candidate.decision;
-    if (decision && (decision.decision === 'keep' || decision.decision === 'actual')) {
+    if (candidate.protectedReview || (decision && (decision.decision === 'keep' || decision.decision === 'actual'))) {
       plan.skippedKeep += 1;
       continue;
     }

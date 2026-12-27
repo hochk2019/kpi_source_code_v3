@@ -1,0 +1,7 @@
+# Quy tắc
+
+- GET và POST /api/v4/kpi-adjustments/customers. Mã doanh nghiệp theo MST, mã đại lý theo danh mục, tên ngoài danh mục cần bổ sung. Trên phiếu lưu riêng ảnh chụp khách và ngày phục vụ, không thay tên tờ. Bảo toàn trạng thái duyệt, ngày/tổ, nhập Excel và báo cáo. Kho PostgreSQL lưu thêm service_customers và các cột tùy chọn.
+- Nhóm theo chiều, MST, giai đoạn. Cùng người khác làm một bước ít nhất 3 tờ trong 2 ngày riêng biệt thì nhắc. Phân tích 30 hoặc 90 ngày, xem cả giai đoạn nhưng tách thời điểm áp dụng. 10 tờ trọn và 2 người mỗi người ít nhất 20% thì gợi ý chia. 5 tờ liên tiếp ít nhất 2 ngày và có người cũ trước đó thì mời xem chuyển giao. Có thể tạm ẩn hoặc xác nhận hỗ trợ.
+- Chủ máy vào ngày khai sau khi quy đổi, không suy từ tên máy. A phụ trách đúng chiều và giai đoạn. B/B/B tính cho B. A/A/B và A/B/B tính cho A, truyền hộ. B/B/A và B/A/A tính cho A, nháp hộ. A/B/A tính cho A, truyền nháp hộ. A/A/A không cần nhãn. B/A/B hoặc ba người, thiếu dữ liệu, thời gian mâu thuẫn phải xác minh. XML chỉ cảnh báo dấu vết tại chỗ. Xem bằng chứng và lọc theo loại ở trang tờ khai.
+- Quyết định giữ và chuyển sử dụng cơ chế chốt người có sẵn, thêm căn cứ, người gốc, trạng thái tự động, trạng thái đã bỏ. Bảo vệ khi đồng bộ và áp dụng lại MST. Từ chối thao tác cũ nếu dữ liệu thay đổi. Dùng giao dịch ghi quyết định, người, tổ và lịch sử. Không đổi gán MST hay tự tạo phiếu.
+- Mẫu mô phỏng dùng để duyệt hướng đi. Khi tích hợp dùng lại thành phần và quyền của ứng dụng.

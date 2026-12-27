@@ -142,7 +142,7 @@ export function buildAdjustmentsOverview({ list, staffList, range, summaryKpi = 
     const buckets = new Map();
     let personOutside = 0;
     for (const slip of mine) {
-      const key = timelineUnit === "month" ? String(slip.month || "").slice(0, 7) : localDateKey(slip.createdAt);
+      const key = timelineUnit === "month" ? String(slip.month || "").slice(0, 7) : slip.serviceDate || localDateKey(slip.createdAt);
       const inside = timelineUnit === "month" ? Boolean(key) : key >= String(range?.from || "") && key <= String(range?.to || "9999");
       if (!key || !inside) {
         personOutside += 1;
@@ -171,7 +171,7 @@ export function buildAdjustmentsOverview({ list, staffList, range, summaryKpi = 
       rank: rank ?? null,
       move: pureRank && rank ? pureRank - rank : 0,
       types: groupTypes(mine),
-      slips: [...entry.slips].sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))),
+      slips: [...entry.slips].sort((a, b) => String(b.serviceDate || b.createdAt || "").localeCompare(String(a.serviceDate || a.createdAt || ""))),
       outsideCount: personOutside,
       timeline: [...buckets.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([bucket, points]) => ({ key: bucket, points })),
     });

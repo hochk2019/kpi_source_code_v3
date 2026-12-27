@@ -2,6 +2,7 @@ import { formatDisplayDate } from "../../../../packages/domain/src/format.js";
 import { stripDiacritics } from "../../../lib/storeCoreHelpers.js";
 import { formatPoints, resolveSlipFullLabel } from "./slipView.js";
 import { EXCEL, NAMES, RATES, fillCopy } from "../pointSlipsCopy.js";
+import { customerRole } from "../../service-customers/customers.js";
 
 // Excel của trang Điểm cộng trừ (design 5.7/6.7). Thuần, không React, không loadXlsx:
 // export nhận items đang lọc; import nhận rows array-of-arrays sau sheet_to_json.
@@ -11,6 +12,9 @@ const STATUS_TEXT = {
   approved: NAMES.statusApproved,
   rejected: NAMES.statusRejected,
 };
+const CUSTOMER_KEY = "Mã bên thuê";
+const SERVICE_DATE = "Ngày làm dịch vụ";
+const BENEFICIARY_TAX_CODE = "MST doanh nghiệp được phục vụ";
 
 const numberOrBlank = (value) => {
   if (value === null || value === undefined || value === "") return "";
@@ -26,7 +30,10 @@ const monthForExcel = (month) => {
 
 /** Rows của sheet "Phiếu điểm" cho Xuất Excel; thứ tự khoá chính là thứ tự cột của design 6.7. */
 export function buildExportRows(items, types = []) {
-  return (Array.isArray(items) ? items : []).map((row) => ({
+  const rows = Array.isArray(items) ? items : [];
+  const hasServices = rows.some((row) => row?.customerId);
+  const hasBeneficiaries = rows.some((row) => row?.beneficiaryTaxCode);
+  return rows.map((row) => ({
     [EXCEL.colStaff]: row?.staffName ?? "",
     [EXCEL.colType]: resolveSlipFullLabel(row, types),
     [EXCEL.colMonth]: monthForExcel(row?.month),
@@ -41,6 +48,17 @@ export function buildExportRows(items, types = []) {
     [EXCEL.colStatus]: STATUS_TEXT[row?.status] ?? row?.status ?? "",
     [EXCEL.colCreator]: row?.createdBy ?? "",
     [EXCEL.colCreatedAt]: formatDisplayDate(row?.createdAt),
+    ...(hasServices ? {
+      [CUSTOMER_KEY]: row?.customerId ?? "",
+      "Bên thuê dịch vụ": row?.customerName ?? "",
+      "MST bên thuê": row?.customerTaxCode ?? "",
+      "Vai trò bên thuê": customerRole({ kind: row?.customerKind }),
+      [SERVICE_DATE]: row?.serviceDate ? formatDisplayDate(row.serviceDate) : "",
+    } : {}),
+    ...(hasBeneficiaries ? {
+      "Doanh nghiệp được phục vụ": row?.beneficiaryName ?? "",
+      [BENEFICIARY_TAX_CODE]: row?.beneficiaryTaxCode ?? "",
+    } : {}),
   }));
 }
 
@@ -69,6 +87,11 @@ const IMPORT_COLUMNS = Object.freeze([
 
 const headerKey = (value) => stripDiacritics(value).toLowerCase();
 const cellText = (value) => String(value ?? "").trim();
+function serviceDay(value) {
+  const match = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(value);
+  if (!match) return value;
+  return [match[3], match[2].padStart(2, "0"), match[1].padStart(2, "0")].join("-");
+}
 
 /**
  * Đổi rows array-of-arrays của sheet đầu tiên thành rows JSON của API import.
@@ -77,6 +100,9 @@ const cellText = (value) => String(value ?? "").trim();
 export function sheetRowsToImportRows(sheetRows) {
   const rows = Array.isArray(sheetRows) ? sheetRows : [];
   const headerRow = Array.isArray(rows[0]) ? rows[0] : [];
+  const customerAt = headerRow.findIndex((cell) => headerKey(cell) === headerKey(CUSTOMER_KEY));
+  const dateAt = headerRow.findIndex((cell) => headerKey(cell) === headerKey(SERVICE_DATE));
+  const beneficiaryAt = headerRow.findIndex((cell) => headerKey(cell) === headerKey(BENEFICIARY_TAX_CODE));
   const columnIndex = new Map();
   for (const column of IMPORT_COLUMNS) {
     const index = headerRow.findIndex((cell) => headerKey(cell) === headerKey(column.header));
@@ -94,7 +120,12 @@ export function sheetRowsToImportRows(sheetRows) {
       const at = columnIndex.get(column.key);
       record[column.key] = at === undefined ? "" : cellText(cells[at]);
     }
-    const hasData = IMPORT_COLUMNS.some((column) => record[column.key] !== "");
+    const customerId = cellText(cells[customerAt]);
+    const serviceDate = serviceDay(cellText(cells[dateAt]));
+    const beneficiaryTaxCode = cellText(cells[beneficiaryAt]);
+    if (customerId || serviceDate) Object.assign(record, { customerId, serviceDate });
+    if (beneficiaryTaxCode) record.beneficiaryTaxCode = beneficiaryTaxCode;
+    const hasData = customerId || serviceDate || beneficiaryTaxCode || IMPORT_COLUMNS.some((column) => record[column.key] !== "");
     if (hasData) imported.push(record);
   }
   if (imported.length === 0) throw new Error(EXCEL.errorNoRows);
@@ -126,6 +157,20 @@ export function buildTemplateSheets(types) {
     typeRows: [
       [EXCEL.colType, EXCEL.colPoints],
       ...allTypes.map((type) => [type?.fullLabel ?? "", templatePointText(type)]),
+    ],
+  };
+}
+
+/** Mẫu dịch vụ tách riêng để giữ hợp đồng tám cột của mẫu thường. */
+export function buildServiceTemplate(types, customers) {
+  const { typeRows } = buildTemplateSheets(types);
+  return {
+    dataRows: [[...IMPORT_HEADERS, CUSTOMER_KEY, SERVICE_DATE, BENEFICIARY_TAX_CODE]],
+    typeRows,
+    customerRows: [
+      [CUSTOMER_KEY, "Bên thuê dịch vụ", "MST bên thuê", "Vai trò"],
+      ...customers.filter((row) => row.kind !== "unlisted")
+        .map((row) => [row.id, row.name, row.taxCode, customerRole(row)]),
     ],
   };
 }

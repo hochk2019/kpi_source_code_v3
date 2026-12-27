@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { loadXlsx } from "@/lib/loadXlsx.js";
 import { toast } from "@/shared/toast";
-import { buildTemplateSheets, sheetRowsToImportRows } from "../model/excel.js";
+import { buildServiceTemplate, buildTemplateSheets, sheetRowsToImportRows } from "../model/excel.js";
+import { getCustomers } from "../../service-customers/customers.js";
+import { formatDisplayDate } from "../../../../packages/domain/src/format.js";
 import { formatPoints } from "../model/slipView.js";
 import { EXCEL as copy, FORM, fillCopy } from "../pointSlipsCopy.js";
 
@@ -54,24 +56,36 @@ export default function ImportSlipsDialog({
   const inputRows = useMemo(() => rowsByExcelNumber(preview?.rows), [preview]);
   const hint = viewer.kind === "approver" ? FORM.hintApprover : autoApprove.enabled ? FORM.hintAutoApprove : FORM.hintPending;
 
-  const downloadTemplate = async () => {
+  const downloadTemplate = async (forServices = false) => {
     setError("");
+    setBusy(true);
     try {
       const xlsx = await loadXlsx();
-      const { dataRows, typeRows } = buildTemplateSheets(types);
+      const { dataRows, typeRows, customerRows } = forServices
+        ? buildServiceTemplate(types, (await getCustomers()).items)
+        : buildTemplateSheets(types);
       const workbook = xlsx.utils.book_new();
-      xlsx.utils.book_append_sheet(workbook, xlsx.utils.aoa_to_sheet(dataRows), "Phiếu điểm");
+      const sheet = xlsx.utils.aoa_to_sheet(dataRows);
+      sheet["!cols"] = [26, 38, 12, 24, 12, 18, 20, 36, 43, 22].map((wch) => ({ wch }));
+      xlsx.utils.book_append_sheet(workbook, sheet, "Phiếu điểm");
       xlsx.utils.book_append_sheet(workbook, xlsx.utils.aoa_to_sheet(typeRows), "Loại phiếu");
-      xlsx.writeFile(workbook, TEMPLATE_FILE_NAME);
-    } catch {
-      setError(copy.errorUnreadable);
+      if (customerRows) {
+        const directory = xlsx.utils.aoa_to_sheet(customerRows);
+        directory["!cols"] = [43, 55, 18, 30].map((wch) => ({ wch }));
+        xlsx.utils.book_append_sheet(workbook, directory, "Bên thuê");
+      }
+      xlsx.writeFile(workbook, forServices ? "phieu-dich-vu-mau.xlsx" : TEMPLATE_FILE_NAME);
+    } catch (err) {
+      setError(err?.message || "Chưa tải được mẫu. Vui lòng thử lại.");
+    } finally {
+      setBusy(false);
     }
   };
 
   const readFileRows = async (file) => {
     const xlsx = await loadXlsx();
     const buffer = await file.arrayBuffer();
-    const workbook = xlsx.read(buffer, { type: "array" });
+    const workbook = xlsx.read(buffer, { type: "array", dateNF: "dd/mm/yyyy" });
     const firstSheetName = workbook?.SheetNames?.[0];
     const sheet = firstSheetName ? workbook.Sheets?.[firstSheetName] : null;
     if (!sheet) throw new Error(copy.errorUnreadable);
@@ -146,6 +160,7 @@ export default function ImportSlipsDialog({
             <div className="flex flex-col gap-2 text-sm text-ds-text-secondary">
               <p>{copy.step1Line1}</p>
               <p>{copy.step1Line2}</p>
+              <p>Với phiếu dịch vụ, sao chép mã từ trang “Bên thuê” trong mẫu dịch vụ và điền ngày làm theo dạng dd/mm/yyyy.</p>
             </div>
             {error ? (
               <p role="alert" className="text-sm text-ds-destructive-text">
@@ -155,6 +170,9 @@ export default function ImportSlipsDialog({
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="secondary" size="sm" className={TOUCH_BUTTON_CLASS} disabled={busy} onClick={() => void downloadTemplate()}>
                 {copy.downloadTemplate}
+              </Button>
+              <Button type="button" variant="secondary" size="sm" className={TOUCH_BUTTON_CLASS} disabled={busy} onClick={() => void downloadTemplate(true)}>
+                Tải mẫu dịch vụ
               </Button>
               <Button type="button" size="sm" className={TOUCH_BUTTON_CLASS} disabled={busy} onClick={() => inputRef.current?.click()}>
                 {copy.pickFile}
@@ -197,7 +215,13 @@ export default function ImportSlipsDialog({
                         <td className="px-2 py-1.5 text-right tabular-nums text-ds-text-secondary">{planned.row}</td>
                         <td className="px-2 py-1.5 text-ds-text-primary">{planned.staffName ?? inputRow.staff ?? ""}</td>
                         <td className="px-2 py-1.5 text-ds-text-primary">{planned.fullLabel ?? inputRow.type ?? ""}</td>
-                        <td className="px-2 py-1.5 font-mono text-xs text-ds-text-primary">{declarationText(planned, inputRow)}</td>
+                        <td className="px-2 py-1.5 text-xs text-ds-text-primary">
+                          <span className="font-mono">{declarationText(planned, inputRow)}</span>
+                          {inputRow.customerId && <span className="block break-words">
+                            Bên thuê · {planned.fields?.customerName || inputRow.customerId}
+                            {inputRow.serviceDate ? " · " + formatDisplayDate(inputRow.serviceDate) : ""}
+                          </span>}
+                        </td>
                         <td className="px-2 py-1.5 text-right tabular-nums text-ds-text-primary">
                           {typeof planned.totalPoints === "number" ? formatPoints(planned.totalPoints) : ""}
                         </td>

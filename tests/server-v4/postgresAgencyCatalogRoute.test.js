@@ -7,6 +7,7 @@ import {
   getPermissionTemplate,
 } from '../../packages/domain/src/accountRoles.js';
 import { buildV4App } from '../../server-v4/src/index.ts';
+import { AgencyCommercialClientsError } from '../../server-v4/src/modules/hq-agencies/agencyCatalogStore.ts';
 import { hqAgenciesModule } from '../../server-v4/src/modules/hq-agencies/hq-agencies.module.ts';
 
 const TEST_CSRF_TOKEN = 'test-csrf-token';
@@ -238,6 +239,29 @@ describe('server-v4 agency catalog route', () => {
       details: { usageCount: 1 },
     });
     expect(catalogStore.getItemById).toHaveBeenCalledTimes(2);
+  });
+
+  it('trả 409 và chỉ ra khách cần sửa trước khi đổi MST hoặc xóa đại lý', async () => {
+    const id = '22222222-2222-4222-8222-222222222222';
+    const item = catalogItem({ id, taxCode: '0999000021', usageCount: 0 });
+    const clients = [{ taxCode: '0999000030', name: 'Khách thử', effectiveFrom: '2027-01-02' }];
+    const conflict = new AgencyCommercialClientsError(item.taxCode, clients);
+    const catalogStore = {
+      ...createCatalogStore([item]),
+      updateItem: vi.fn().mockRejectedValue(conflict),
+      deleteItem: vi.fn().mockRejectedValue(conflict),
+    };
+    const app = buildCatalogApp({ catalogStore, authStore: createAuthStore() });
+    const edited = await putCatalog(app, id, { ...validInput(), taxCode: '0999000022' });
+    const deleted = await deleteCatalog(app, id);
+    for (const response of [edited, deleted]) {
+      expect(response.status).toBe(409);
+      expect(response.body.error).toMatchObject({
+        code: 'hq_agency_commercial_clients',
+        message: expect.stringContaining('Khách thử (0999000030)'),
+        details: { agencyTaxCode: item.taxCode, clients },
+      });
+    }
   });
 
   it('SQLite mode trả 501 not_supported cho cả bốn route catalog', async () => {

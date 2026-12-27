@@ -82,6 +82,14 @@ describe("DailyVolumeChart (design 6.4)", () => {
     expect(screen.getByText("Hiển thị 92 ngày gần nhất của kỳ")).toBeTruthy();
   });
 
+  it("dạng bảng vẫn hiện ngày chỉ có điểm dịch vụ âm", () => {
+    render(<DailyVolumeChart daily={[{date:"2026-12-18", decls:0, kpi:-2}]} />);
+    fireEvent.click(screen.getByRole("button",{name:/xem dạng bảng/i}));
+    const table = screen.getByRole("table");
+    expect(within(table).getByRole("link",{name:"18/12/2026"})).toBeTruthy();
+    expect(within(table).getByText("-2,0")).toBeTruthy();
+  });
+
   it("không dữ liệu thì không có ghi chú cắt bớt", () => {
     render(<DailyVolumeChart daily={V} />);
     expect(screen.queryByText(/Hiển thị 92 ngày/)).toBeNull();

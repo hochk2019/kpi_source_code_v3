@@ -49,6 +49,7 @@ export type SettleCandidate = {
   staff: string;
   team: string;
   reviewed: boolean;
+  protectedReview?: boolean;
   facts: OperatorFactsInput | null;
   decision: DecisionRow | null;
 };
@@ -106,6 +107,10 @@ export function classifySettlement(candidates: readonly SettleCandidate[], conte
   for (const candidate of candidates) {
     if (candidate.reviewed) {
       plan.skippedReviewed += 1;
+      continue;
+    }
+    if (candidate.protectedReview) {
+      plan.skippedNotMismatch += 1;
       continue;
     }
 

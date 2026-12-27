@@ -31,6 +31,7 @@ import { listUnclassifiedTypeCodes } from "./unclassifiedTypeCodes.js";
 import { normalizeSlipCatalog, slipFullLabel, slipGroupOf, slipTypeByCategory } from "./slipCatalog.js";
 
 import { buildTeamTimeline, lastDayOfMonth, resolveTeamMember } from "./teamTimeline.js";
+import { serviceDateInRange } from "./reportingServicePeriod.js";
 
 
 
@@ -436,6 +437,11 @@ function ensureTeamAdjustmentEntry(map, key, name) {
 
 
 function accumulate(stats, row) {
+
+  if (row.isAdjustment && row.adjustment?.serviceDate) {
+    stats.kpi += row.kpi;
+    return;
+  }
 
   stats.decls += 1;
 
@@ -1004,7 +1010,6 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
   const comparisonRows = [];
   const typeCodeItems = [];
-  const adjustmentComparisonRows = [];
 
   // spec hq-office-stats design 3: tích lũy theo chi cục trong cùng pass duyệt tờ khai,
   // dùng chính staffKey/staffName đã resolve của staff view — không viết lại attribution.
@@ -1299,7 +1304,14 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
     for (const adj of adjustments) {
 
-      if (!adj) continue;
+      if (!serviceDateInRange(adj)) continue;
+      if (adj.serviceDate) {
+        // Kỳ so sánh cần cả phiếu thuộc khoảng trước, trước khi lọc lượt hiện tại.
+        if (adj.status === "approved") {
+          comparisonRows.push({ date: adj.serviceDate, kpi: Number(adj.totalPoints || 0), isAdjustment: true, adjustment: adj });
+        }
+        if ((start && adj.serviceDate < start) || (end && adj.serviceDate > end)) continue;
+      }
 
       let label = KPI_ADJUSTMENT_CATEGORY_CONFIG[adj.category]?.label || normalizeStr(adj.category) || 'Điểm bổ sung';
       let catalogEnrichment = {};
@@ -1345,7 +1357,7 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
       if (!month) continue;
 
-      const candidateDateStr = `${month}-01`;
+      const candidateDateStr = adj.serviceDate || `${month}-01`;
 
       const candidateDate = new Date(candidateDateStr);
 
@@ -1359,7 +1371,7 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
       const staffNameRaw = normalizeStr(adj.staffName) || 'Chưa gán';
 
-      const resolved = resolveTeamMember(teamTimeline, staffNameRaw, lastDayOfMonth(candidateMonth));
+      const resolved = resolveTeamMember(teamTimeline, staffNameRaw, adj.serviceDate || lastDayOfMonth(candidateMonth));
 
       const staffKey = resolved.known ? normalizeName(resolved.name) : normalizeName(staffNameRaw);
 
@@ -1427,7 +1439,7 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
         date: candidateDateStr,
 
-        displayDate: `${month}`,
+        displayDate: adj.serviceDate || `${month}`,
 
         so_tk: `Điểm bổ sung (${referenceLabel})`,
 
@@ -1488,6 +1500,18 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
           companyName: normalizeStr(adj.companyName),
 
           taxCode: normalizeStr(adj.taxCode),
+
+          ...(adj.serviceDate ? {
+            serviceDate: adj.serviceDate,
+            customerId: normalizeStr(adj.customerId),
+            customerName: normalizeStr(adj.customerName),
+            customerTaxCode: normalizeStr(adj.customerTaxCode),
+            customerKind: normalizeStr(adj.customerKind),
+            ...(adj.beneficiaryTaxCode ? {
+              beneficiaryTaxCode: normalizeStr(adj.beneficiaryTaxCode),
+              beneficiaryName: normalizeStr(adj.beneficiaryName),
+            } : {}),
+          } : {}),
 
         },
 
@@ -1553,7 +1577,6 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
 
       adjustmentMeta.applied.push({ ...detailRow, staffKey: staffEntry.key });
 
-      adjustmentComparisonRows.push({ date: candidateDateStr, num_items: 0, licenses: 0, kpi: totalPoints, isExport: false });
 
     }
 
@@ -1780,6 +1803,8 @@ export function buildReportData(rowsInput, { roster, rules, from, to, adjustment
   const summaryFinal = finalizeStats(summaryStats);
 
   summaryFinal.adjustmentTotals = cloneAdjustmentTotals(adjustmentMeta.totalsByCategory);
+  const serviceCount = adjustmentMeta.applied.filter(row => row.adjustment?.serviceDate).length;
+  if (serviceCount > 0) summaryFinal.serviceCount = serviceCount;
 
   const summaryLicenseList = summaryFinal.licenseCodes || [];
 
@@ -2184,7 +2209,7 @@ export function aggregateByCompany(rows, options = {}) {
 
   for (const row of rows) {
 
-    if (!row) continue;
+    if (!row || (row.isAdjustment && row.adjustment?.serviceDate)) continue;
 
     const mst = normalizeStr(row.mst) || "";
 

@@ -34,6 +34,7 @@ export const OPERATOR_COPY = Object.freeze({
   sync: {
     line: "Người truyền: đã ghi nhận {n} tờ khai, {m} máy mới chờ quy đổi",
     split: ", tự chia {k} tờ theo người truyền",
+    review: ", tự xử lý lệch {k} tờ",
     end: ".",
   },
   settle: {

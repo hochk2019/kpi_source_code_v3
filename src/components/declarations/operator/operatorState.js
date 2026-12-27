@@ -65,5 +65,8 @@ export function syncOperatorsLine(operators, copy) {
   if (operators.split && typeof operators.split === "object") {
     line += fill(copy.split, { k: Number(operators.split.changed) || 0 });
   }
+  if (Number(operators.review?.changed) > 0) {
+    line += fill(copy.review, { k: Number(operators.review.changed) });
+  }
   return line + copy.end;
 }

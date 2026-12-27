@@ -1,0 +1,1 @@
+Tiếp tục trên nhánh feat/system-redesign-2026. Đọc AGENTS.md, ba hướng dẫn dự án, requirements, design, tasks và progress tại đây. Làm từ mục chưa hoàn tất, kiểm tra lại các ranh giới ở ngày 01/12/2026. Nghiệm thu trên kho thử tách biệt, dọn dữ liệu minh họa, chưa commit, đẩy mã hoặc cập nhật Docker.

@@ -16,13 +16,13 @@ export function resolveReportingExportState({
   reportError = "",
   summary = {},
 } = {}) {
-  const hasSummaryDecls = Number(summary?.decls || 0) > 0;
+  const hasData = Number(summary?.decls || 0) > 0 || Number(summary?.serviceCount || 0) > 0;
 
   if (!canExport) {
     return { canExport: false, disabledReason: PERMISSION_DENIED_MESSAGE };
   }
 
-  if (reportLoading && !hasSummaryDecls) {
+  if (reportLoading && !hasData) {
     return { canExport: false, disabledReason: LOADING_MESSAGE };
   }
 
@@ -30,7 +30,7 @@ export function resolveReportingExportState({
     return { canExport: false, disabledReason: normalizeErrorMessage(reportError) };
   }
 
-  if (!hasSummaryDecls) {
+  if (!hasData) {
     return { canExport: false, disabledReason: EMPTY_MESSAGE };
   }
 

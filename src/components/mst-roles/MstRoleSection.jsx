@@ -1,0 +1,302 @@
+import React, { useEffect, useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
+import { isoToDisplayDate } from "@/components/ui/date-input.utils";
+import { requestV4Json } from "@/lib/v4WriteRequest.js";
+import MstAgencyClients from "./MstAgencyClients.jsx";
+
+const roleLabels = {
+  direct: "Khách trực tiếp",
+  via_agency: "Khách qua đại lý",
+  agency: "Đại lý thuê Golden",
+};
+const selectStyle = "min-h-10 w-full rounded-md border border-ds-border-strong bg-ds-surface-card px-2.5 text-ds-text-primary focus-visible:outline-2 focus-visible:outline-ds-accent-ring";
+const fieldStyle = "grid gap-1.5 font-medium";
+
+function validateRoleData(result, mst) {
+  if (result?.taxCode !== mst || !isoToDisplayDate(result.today) ||
+      !Array.isArray(result.history) || !Array.isArray(result.agencies)) {
+    throw new Error("Không tải được vai trò MST. Hãy tải lại hồ sơ.");
+  }
+  return result;
+}
+
+function roleScope(entry) {
+  if (entry.opensDeclarations) return entry.handlesServices ? "Mở tờ khai và dịch vụ" : "Mở tờ khai";
+  return entry.handlesServices ? "Chỉ dịch vụ" : "—";
+}
+
+function RoleHistory({ entries, today }) {
+  if (!entries.length) return null;
+  const latestByDate = new Map();
+  for (const entry of entries) {
+    if (!latestByDate.has(entry.effectiveFrom)) latestByDate.set(entry.effectiveFrom, entry.revision);
+  }
+  return (
+    <details className="mt-3 min-w-0" open>
+      <summary className="cursor-pointer font-medium">Lịch sử vai trò</summary>
+      <div className="mt-2 w-full min-w-0 overflow-x-auto rounded-md border border-ds-border-subtle" tabIndex={0}>
+        <table aria-label="Lịch sử vai trò" className="w-full min-w-[420px] text-left text-xs">
+          <thead className="bg-ds-surface-muted text-ds-text-secondary">
+            <tr>
+              <th scope="col" className="p-2">Áp dụng từ</th>
+              <th scope="col" className="p-2">Vai trò</th>
+              <th scope="col" className="p-2">Phạm vi công việc</th>
+              <th scope="col" className="p-2">Người lưu</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map((entry) => (
+              <tr key={entry.revision} className="border-t border-ds-border-subtle">
+                <td className="p-2">
+                  <span className="whitespace-nowrap">{isoToDisplayDate(entry.effectiveFrom)}</span>
+                  {latestByDate.get(entry.effectiveFrom) !== entry.revision ? (
+                    <span className="block text-ds-text-secondary">Đã thay thế</span>
+                  ) : entry.effectiveFrom > today ? <span className="block text-ds-warning-text">Chờ hiệu lực</span> : null}
+                </td>
+                <td className="p-2">
+                  {roleLabels[entry.role]}
+                  {entry.agencyName || entry.agencyTaxCode ? (
+                    <span className="block text-ds-text-secondary">{entry.agencyName || entry.agencyTaxCode}</span>
+                  ) : null}
+                </td>
+                <td className="p-2">{roleScope(entry)}</td>
+                <td className="break-all p-2">{entry.changedBy}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+function RoleDetails({ entry, company, hqAgencies, showHqAgencies, onOpenProfile }) {
+  const payer = entry?.role === "via_agency" ? entry.agencyName || entry.agencyTaxCode
+    : entry?.role === "agency" ? "Theo từng hồ sơ dịch vụ" : company;
+  const payerField = entry?.agencyTaxCode && onOpenProfile ? (
+    <Button type="button" variant="link" className="h-auto max-w-full whitespace-normal px-0 py-0 text-left"
+      onClick={() => onOpenProfile({ taxCode: entry.agencyTaxCode, name: payer })}>{payer}</Button>
+  ) : payer;
+  const fields = entry ? [
+    ["Vai trò đang áp dụng", roleLabels[entry.role]],
+    ["Bên thuê Golden", payerField],
+    ["Phạm vi công việc", roleScope(entry)],
+    ["Hiệu lực từ", isoToDisplayDate(entry.effectiveFrom)],
+  ] : [];
+  if (showHqAgencies) fields.push(["Đại lý HQ dùng cho KPI", hqAgencies?.join(", ") || "Chưa gán đại lý HQ"]);
+  return (
+    <>
+      {!entry && <p className="mt-2 text-ds-text-secondary">Chưa phân loại vai trò. Hồ sơ vẫn sử dụng phân công và đại lý HQ hiện có.</p>}
+      {fields.length > 0 && (
+        <dl className="mt-2 grid gap-1.5">
+          {fields.map(([label, value]) => (
+            <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+              <dt className="text-ds-text-secondary">{label}</dt>
+              <dd className="min-w-0 break-words font-medium">{value || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </>
+  );
+}
+
+function EditRoleForm({ data, opensDeclarations, handlesServices, onSave, onCancel, onReload }) {
+  const initial = data.current ?? data.history[0];
+  const id = useId();
+  const [role, setRole] = useState(initial?.role ?? (data.isAgency ? "agency" : "direct"));
+  const [agency, setAgency] = useState(initial?.agencyTaxCode ?? "");
+  const [opens, setOpens] = useState(initial?.opensDeclarations ?? opensDeclarations);
+  const [services, setServices] = useState(initial?.handlesServices ?? handlesServices);
+  const [day, setDay] = useState(data.today);
+  const [validDay, setValidDay] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [agencyResult, setAgencyResult] = useState(null);
+  const [agencyRetry, setAgencyRetry] = useState(0);
+  const viaAgency = role === "via_agency";
+  const validDateChosen = validDay && day && day >= data.today;
+  const lookupDay = viaAgency && validDateChosen && day > data.today ? day : "";
+  const agencyData = agencyResult?.day === lookupDay ? agencyResult : null;
+  const agencies = lookupDay ? agencyData?.agencies ?? [] : data.agencies;
+  const agencyLoading = Boolean(lookupDay && !agencyData);
+  const agencyError = agencyData?.error;
+  const eligibleAgencies = agencies.filter((option) => option.taxCode !== data.taxCode);
+  const selectedAgency = eligibleAgencies.some((option) => option.taxCode === agency);
+
+  useEffect(() => {
+    setAgencyResult(null);
+    if (!lookupDay) return;
+    let active = true;
+    const url = "/api/v4/mst-roles/" + encodeURIComponent(data.taxCode) + "/agencies?date=" + encodeURIComponent(lookupDay);
+    requestV4Json("GET", url).then((result) => {
+      if (!active) return;
+      if (!Array.isArray(result?.agencies)) throw new Error("Không tải được danh sách đại lý.");
+      setAgencyResult({ day: lookupDay, agencies: result.agencies });
+    }).catch((err) => {
+      if (active) setAgencyResult({ day: lookupDay, error: err?.message || "Không tải được danh sách đại lý." });
+    });
+    return () => { active = false; };
+  }, [data.taxCode, lookupDay, agencyRetry]);
+
+  async function submit(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (busy || agencyLoading || agencyError) return;
+    let message = "";
+    if (!validDateChosen) message = "Chọn ngày hiệu lực từ hôm nay trở đi.";
+    else if (viaAgency && !selectedAgency) message = "Chọn đại lý thuê Golden.";
+    else if (!opens && !services) message = "Chọn ít nhất một phạm vi công việc.";
+    if (message) {
+      setError({ message });
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave({
+        role, agencyTaxCode: viaAgency ? agency : null, opensDeclarations: opens, handlesServices: services,
+        effectiveFrom: day, expectedRevision: data.history[0]?.revision ?? null,
+      });
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form aria-label="Sửa vai trò MST" onSubmit={submit} className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+      <label className={fieldStyle}>Vai trò
+        <select className={selectStyle} value={role} disabled={busy} onChange={(event) => setRole(event.target.value)}>
+          {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      <div className={fieldStyle}>
+        <label htmlFor={id}>Hiệu lực từ ngày</label>
+        <DateInput id={id} value={day} min={data.today} required disabled={busy}
+          onValueChange={setDay} onValidityChange={setValidDay} />
+      </div>
+      {viaAgency && (
+        <div className={fieldStyle}>
+          <label htmlFor={id + "-agency"}>Đại lý thuê Golden</label>
+          <select id={id + "-agency"} className={selectStyle}
+            value={validDateChosen && selectedAgency ? agency : ""} disabled={busy || !validDateChosen || agencyLoading || Boolean(agencyError)}
+            onChange={(event) => setAgency(event.target.value)}>
+            <option value="">Chọn đại lý</option>
+            {eligibleAgencies.map((option) => (
+              <option key={option.taxCode} value={option.taxCode}>{option.name} ({option.taxCode})</option>
+            ))}
+          </select>
+          {agencyLoading && <p role="status" className="text-xs font-normal text-ds-text-secondary">Đang tải đại lý theo ngày hiệu lực…</p>}
+          {agencyError && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p role="alert" className="text-xs font-normal text-ds-destructive-text">{agencyError}</p>
+              <Button type="button" size="sm" variant="outline" onClick={() => setAgencyRetry((count) => count + 1)}>
+                Tải lại đại lý
+              </Button>
+            </div>
+          )}
+          {validDateChosen && !agencyLoading && !agencyError && !eligibleAgencies.length && (
+            <p className="text-xs font-normal text-ds-text-secondary">Chưa có đại lý có hiệu lực vào ngày đã chọn.</p>
+          )}
+        </div>
+      )}
+      <fieldset className="grid gap-1">
+        <legend className="mb-1 font-medium">Phạm vi công việc</legend>
+        <label className="inline-flex min-h-9 items-center gap-2">
+          <input type="checkbox" checked={opens} disabled={busy} onChange={(event) => setOpens(event.target.checked)} />
+          Mở tờ khai
+        </label>
+        <label className="inline-flex min-h-9 items-center gap-2">
+          <input type="checkbox" checked={services} disabled={busy} onChange={(event) => setServices(event.target.checked)} />
+          Dịch vụ khác
+        </label>
+      </fieldset>
+      <p className="rounded-md bg-ds-surface-muted p-2.5 text-xs text-ds-text-secondary">
+        Lưu vai trò giữ nguyên phân công nhập, xuất, đại lý dùng trong Quy tắc KPI và các phiếu điểm đã lưu.
+      </p>
+      {error && <p role="alert" className="text-ds-destructive-text">{error.message || "Không lưu được vai trò."}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        {error?.code === "stale_role" && (
+          <Button type="button" size="sm" variant="outline" onClick={onReload}>Tải lại vai trò</Button>
+        )}
+        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onCancel}>Hủy</Button>
+        <Button type="submit" size="sm" disabled={busy || agencyLoading || Boolean(agencyError)}>
+          {busy ? "Đang lưu…" : "Lưu vai trò"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export default function MstRoleSection({
+  mst, company, opensDeclarations = false, handlesServices = true, onOpenProfile, showHqAgencies = true,
+}) {
+  const heading = useId();
+  const url = "/api/v4/mst-roles/" + encodeURIComponent(mst);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [loadCount, setLoadCount] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    requestV4Json("GET", url).then((result) => {
+      if (active) setData(validateRoleData(result, mst));
+    }).catch((err) => {
+      if (active) setError(err);
+    });
+    return () => { active = false; };
+  }, [url, mst, loadCount]);
+
+  function reload() {
+    setEditing(false);
+    setError(null);
+    setData(null);
+    setLoadCount((count) => count + 1);
+  }
+
+  async function save(intent) {
+    const result = await requestV4Json("PUT", url, intent);
+    setData(validateRoleData(result, mst));
+    setEditing(false);
+    setNotice("Đã lưu vai trò từ ngày " + isoToDisplayDate(intent.effectiveFrom) + ".");
+  }
+
+  return (
+    <section aria-labelledby={heading} className="mb-5 min-w-0 text-sm text-ds-text-primary">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id={heading} className="font-semibold">Quan hệ với Golden</h3>
+        {data?.canManage && !editing && (
+          <Button type="button" size="sm" variant="outline" onClick={() => { setNotice(""); setEditing(true); }}>Sửa vai trò</Button>
+        )}
+      </div>
+      {error?.status === 501 ? (
+        <p className="mt-2 text-ds-text-secondary">Kho dữ liệu hiện tại chưa hỗ trợ sửa vai trò MST.</p>
+      ) : error ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-ds-destructive-text">{error.message || "Không tải được vai trò MST."}</p>
+          <Button type="button" size="sm" variant="outline" onClick={reload}>Tải lại vai trò</Button>
+        </div>
+      ) : !data ? (
+        <p role="status" className="mt-2 text-ds-text-secondary">Đang tải vai trò MST…</p>
+      ) : editing ? (
+        <EditRoleForm data={data} opensDeclarations={data.defaults?.opensDeclarations ?? opensDeclarations}
+          handlesServices={data.defaults?.handlesServices ?? handlesServices}
+          onSave={save} onCancel={() => setEditing(false)} onReload={reload} />
+      ) : (
+        <>
+          <RoleDetails entry={data.current} company={data.name || company} hqAgencies={data.hqAgencies}
+            showHqAgencies={showHqAgencies} onOpenProfile={onOpenProfile} />
+          {(data.isAgency || data.current?.role === "agency") && (
+            <MstAgencyClients mst={mst} today={data.today} onOpenProfile={onOpenProfile} />
+          )}
+          <RoleHistory entries={data.history} today={data.today} />
+          {notice && <p role="status" className="mt-2 text-ds-success-text">{notice}</p>}
+        </>
+      )}
+    </section>
+  );
+}

@@ -58,19 +58,25 @@ export function monthNumbers(items) {
   return { total: rows.length, pending, plus, minus, net: plus + minus };
 }
 
-const haystackOf = (row) => stripDiacritics([
+const searchKey = (text) => stripDiacritics(text).toLowerCase().replace(/đ/g, "d").replace(/(\d)-(?=\d)/g, "$1");
+const haystackOf = (row) => searchKey([
   row?.staffName ?? "",
   row?.fullLabel ?? "",
   (Array.isArray(row?.references) ? row.references : []).join(" "),
   row?.companyName ?? "",
+  row?.taxCode ?? "",
+  row?.customerName ?? "",
+  row?.customerTaxCode ?? "",
+  row?.beneficiaryName ?? "",
+  row?.beneficiaryTaxCode ?? "",
   row?.note ?? "",
-].join(" ")).toLowerCase();
+].join(" "));
 
 /** Lọc items theo trạng thái URL (design 5.4); tháng đã do máy chủ áp. */
 export function filterSlips(items, state, viewer, types = []) {
   const rows = Array.isArray(items) ? items : [];
   const typeList = Array.isArray(types) ? types : [];
-  const q = stripDiacritics(state?.q ?? "").toLowerCase();
+  const q = searchKey(state?.q ?? "");
   return rows.filter((row) => {
     if (!row) return false;
     if (state?.status && row.status !== state.status) return false;

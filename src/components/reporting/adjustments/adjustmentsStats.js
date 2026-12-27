@@ -2,6 +2,7 @@
 // Hàm thuần: không mutate đầu vào, điểm làm tròn 2 số lẻ, tỉ lệ 1 số lẻ.
 // Chỉ phiếu đã duyệt (D2) đi vào mọi thống kê; "tờ khai lỗi" đếm theo số lượng ghi trên phiếu (D1).
 import { ADJUSTMENT_FAULT_BY_CATEGORY } from "../../../../packages/domain/src/kpiAdjustments.js";
+import { serviceDateInRange } from "../../../../packages/domain/src/reportingServicePeriod.js";
 import { normalizeName } from "@/lib/store.js";
 
 const UNASSIGNED_STAFF_KEY = "__unassigned_staff__";
@@ -48,6 +49,7 @@ export function filterAdjustmentsInRange(list, range) {
   const startMonth = typeof range?.from === "string" ? range.from.slice(0, 7) : "";
   const endMonth = typeof range?.to === "string" ? range.to.slice(0, 7) : "";
   return toList(list).filter((slip) => {
+    if (!serviceDateInRange(slip, range?.from, range?.to)) return false;
     const month = typeof slip?.month === "string" ? slip.month.slice(0, 7) : "";
     if (!month) return false;
     if (startMonth && month < startMonth) return false;

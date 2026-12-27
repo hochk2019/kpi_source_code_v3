@@ -238,6 +238,16 @@ export default function SlipTable({
                     </td>
                     <td className="hidden px-2 py-1.5 md:table-cell">
                       <DeclarationCell row={row} types={types} />
+                      {row.customerId && (
+                        <div className="truncate text-xs text-ds-text-secondary" title={[row.customerName, row.customerTaxCode].filter(Boolean).join(" · ")}>
+                          Bên thuê · {row.customerName}
+                        </div>
+                      )}
+                      {row.beneficiaryTaxCode && (
+                        <div className="truncate text-xs text-ds-text-secondary" title={[row.beneficiaryName, row.beneficiaryTaxCode].filter(Boolean).join(" · ")}>
+                          Doanh nghiệp được phục vụ · {row.beneficiaryName || row.beneficiaryTaxCode}
+                        </div>
+                      )}
                     </td>
                     <td
                       className={cn(

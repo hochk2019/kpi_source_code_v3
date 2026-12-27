@@ -12,6 +12,16 @@ export type AgencyCatalogLabelMatch = {
   labelNormalized: string;
 };
 
+export class AgencyCommercialClientsError extends Error {
+  constructor(
+    readonly agencyTaxCode: string,
+    readonly clients: ReadonlyArray<{ taxCode: string; name: string; effectiveFrom: string }>,
+  ) {
+    super('Agency has current or planned commercial clients');
+    this.name = 'AgencyCommercialClientsError';
+  }
+}
+
 export interface AgencyCatalogStore {
   listItems(): Promise<AgencyCatalogItem[]>;
   getItemById(id: string): Promise<AgencyCatalogItem | null>;

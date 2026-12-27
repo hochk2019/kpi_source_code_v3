@@ -46,6 +46,7 @@ export default function DeclToolbar({
   listLoading = false,
   listError = false,
   canSavePresets = true, // khách (chưa đăng nhập): không có bộ lọc đã lưu, không gọi máy chủ
+  onOpenOperatorReview,
 }) {
   const staffOptions = options?.staff ?? [];
   const teamOptions = options?.teams ?? [];
@@ -261,6 +262,8 @@ export default function DeclToolbar({
       ) : null}
 
       <span className="grow" />
+
+      {onOpenOperatorReview ? <button type="button" className={BUTTON_CLASS} onClick={onOpenOperatorReview}>Xử lý lệch ECUS</button> : null}
 
       <select
         aria-label={TOOLS.menu}

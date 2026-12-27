@@ -1,8 +1,9 @@
 import type { AuthPermissionMap } from '../auth/authTypes.js';
+import type { CustomerSnapshot, ServiceCustomer } from './serviceCustomers.js';
 
 export type KpiAdjustmentStatus = 'pending' | 'approved' | 'rejected';
 
-export type KpiAdjustmentStoredRecord = Record<string, unknown> & {
+export type KpiAdjustmentStoredRecord = Record<string, unknown> & CustomerSnapshot & {
   id: string;
   category: string;
   month: string;
@@ -99,6 +100,8 @@ export type SlipCatalogSavePayload = {
 };
 
 export interface KpiAdjustmentsStore {
+  readCustomers?(): Promise<ServiceCustomer[]>;
+  insertServiceCustomer?(taxCode: string, name: string, actor: string): Promise<boolean>;
   readAdjustmentById(id: string): Promise<KpiAdjustmentStoredRecord | null>;
   createAdjustment(record: KpiAdjustmentStoredRecord): Promise<KpiAdjustmentStoredRecord>;
   updateAdjustment(record: KpiAdjustmentStoredRecord): Promise<KpiAdjustmentStoredRecord>;

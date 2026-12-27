@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
 import { SearchField } from "@/components/designSystem/shellPrimitives.tsx";
+import MstRoleProfileDialog from "@/components/mst-roles/MstRoleProfileDialog.jsx";
 import { toast } from "@/shared/toast";
 import { createHqAgencyCatalogApi } from "@/lib/hqAgencyCatalogApi.js";
 import { loadXlsx } from "@/lib/loadXlsx.js";
@@ -27,7 +28,7 @@ import { HQ_AGENCY_CATALOG_COPY, fillAgencyCopy } from "./hqAgencyCatalogCopy.js
 
 const copy = HQ_AGENCY_CATALOG_COPY;
 
-export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit = false, api: apiProp = null }) {
+export default function HqAgencyCatalogTab({ currentUser, canEdit = false, api: apiProp = null }) {
   const apiRef = useRef(null);
   if (apiRef.current === null) apiRef.current = apiProp ?? createHqAgencyCatalogApi();
   const api = apiRef.current;
@@ -39,6 +40,7 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
     return canEdit && state.agency === "new" ? { mode: "add", item: null } : null;
   });
   const [deleteItem, setDeleteItem] = useState(null);
+  const [roleProfile, setRoleProfile] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
 
   const filtered = useMemo(() => sortAgencies(filterAgencies(items, { query })), [items, query]);
@@ -147,6 +149,7 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
         catalogItems={items}
         onEditItem={(item) => setFormState({ mode: "edit", item })}
         onDeleteItem={setDeleteItem}
+        onOpenRole={currentUser ? setRoleProfile : null}
         onCatalogChanged={() => reload().catch(() => {})}
       />
       {loading ? <span className="sr-only">{copy.loadingShort}</span> : null}
@@ -169,6 +172,7 @@ export default function HqAgencyCatalogTab({ currentUser: _currentUser, canEdit 
       {deleteItem ? (
         <DeleteAgencyDialog open item={deleteItem} api={api} onClose={() => setDeleteItem(null)} onDeleted={handleDeleted} />
       ) : null}
+      {currentUser && roleProfile && <MstRoleProfileDialog profile={roleProfile} onClose={() => setRoleProfile(null)} />}
     </div>
   );
 }

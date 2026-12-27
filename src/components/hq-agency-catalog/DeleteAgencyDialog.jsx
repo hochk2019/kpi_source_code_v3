@@ -9,23 +9,24 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { HQ_AGENCY_CATALOG_COPY, fillAgencyCopy } from "./hqAgencyCatalogCopy.js";
+import AgencyCommercialConflict from "./AgencyCommercialConflict.jsx";
 
 const copy = HQ_AGENCY_CATALOG_COPY;
 
 export default function DeleteAgencyDialog({ open, item, api, onClose, onDeleted }) {
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const usageCount = Number(item?.usageCount) || 0;
   const blocked = usageCount > 0;
 
   const confirm = async () => {
     setSaving(true);
-    setError("");
+    setError(null);
     try {
       await api.remove(item.id);
       onDeleted?.(item);
     } catch (caught) {
-      setError(caught?.message || copy.deleteError);
+      setError({ message: caught?.message || copy.deleteError, code: caught?.code, details: caught?.details });
     } finally {
       setSaving(false);
     }
@@ -42,7 +43,7 @@ export default function DeleteAgencyDialog({ open, item, api, onClose, onDeleted
             {blocked ? fillAgencyCopy(copy.deleteBlocked, { n: usageCount }) : copy.deleteBody}
           </DialogDescription>
         </DialogHeader>
-        {error ? <p className="text-sm text-ds-destructive" role="alert">{error}</p> : null}
+        <AgencyCommercialConflict error={error} />
         <DialogFooter>
           {blocked ? (
             <Button type="button" variant="outline" onClick={() => onClose?.()}>{copy.close}</Button>

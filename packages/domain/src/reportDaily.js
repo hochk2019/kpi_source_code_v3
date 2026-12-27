@@ -35,10 +35,11 @@ export function buildDailySeries(rows, { from, to } = {}) {
   const byDate = new Map();
   for (let i = 0; i < days; i += 1) byDate.set(formatUtc(start + i * DAY_MS), { decls: 0, kpi: 0 });
   for (const row of Array.isArray(rows) ? rows : []) {
-    if (!isDeclaration(row)) continue;
+    const declaration = isDeclaration(row);
+    if (!declaration && !row?.adjustment?.serviceDate) continue;
     const bucket = byDate.get(dateOf(row));
     if (!bucket) continue;
-    bucket.decls += 1;
+    if (declaration) bucket.decls += 1;
     bucket.kpi += Number(row.kpi) || 0;
   }
   return Array.from(byDate, ([date, value]) => ({

@@ -76,7 +76,7 @@ function LegendSwatch({ className }) {
 
 
 function VolumeTable({ bars }) {
-  const rows = bars.filter((bar) => bar.decls > 0 || bar.kpi > 0);
+  const rows = bars.filter((bar) => bar.decls > 0 || bar.kpi !== 0);
   const head = "py-1.5 pr-4 font-medium";
   const cell = "py-1.5 pr-4";
   if (rows.length === 0) {

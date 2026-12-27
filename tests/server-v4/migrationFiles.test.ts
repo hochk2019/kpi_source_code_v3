@@ -295,7 +295,13 @@ describe('Migration SQL Content', () => {
         // ai_assistant: bảng của trợ lý tự đặt updated_at trong câu ghi, không dùng trigger.
         m.name !== 'ai_assistant' &&
         // report_delivery_runs: nhật ký gửi chỉ ghi thêm, không có updated_at.
-        m.name !== 'report_delivery_runs',
+        m.name !== 'report_delivery_runs' &&
+        // Vai trò khách chỉ ghi khi tạo. Phản hồi cảnh báo tự đặt thời điểm ghi.
+        m.name !== 'service_customers' &&
+        m.name !== 'operator_review' &&
+        // Lịch sử vai trò chỉ ghi thêm, thời điểm lưu đặt lúc INSERT.
+        m.name !== 'mst_commercial_roles' &&
+        m.name !== 'slip_beneficiary',
     );
     for (const m of triggerMigrations) {
       expect(m.up).toContain('EXECUTE FUNCTION update_updated_at()');
@@ -520,10 +526,27 @@ describe('migration 028 admin_area', () => {
     return found!;
   };
 
-  it('danh sach migration ket thuc bang 034 report_delivery_runs', () => {
-    const last = allMigrations[allMigrations.length - 1]!;
-    expect(last.version).toBe(34);
-    expect(last.name).toBe('report_delivery_runs');
+  it('giữ nhật ký báo cáo và nối khách dịch vụ, xác minh người làm', () => {
+    expect(allMigrations.find(m => m.version === 34)?.name).toBe('report_delivery_runs');
+    expect(allMigrations.find(m => m.version === 35)?.up).toContain('service_date DATE');
+    const operator = allMigrations.find(m => m.version === 36);
+    expect(operator?.name).toBe('operator_review');
+    expect(operator?.up).toContain('CREATE TABLE IF NOT EXISTS operator_signal_ack');
+    expect(operator?.up).toContain('ADD COLUMN IF NOT EXISTS review_meta JSONB');
+  });
+
+  it('lưu lịch sử vai trò MST riêng với dữ liệu gán, đại lý và KPI', () => {
+    const roles = allMigrations.find(m => m.version === 37);
+    expect(roles?.up).toContain('PRIMARY KEY (tax_code, revision)');
+    expect(roles?.up).toContain('CHECK (opens_declarations OR handles_services)');
+    expect(roles?.up).not.toMatch(/ALTER TABLE|UPDATE mst_assignments|UPDATE kpi_adjustments/);
+  });
+
+  it('bổ sung doanh nghiệp được phục vụ mà không ghi lại phiếu lịch sử', () => {
+    const beneficiary = allMigrations.find(m => m.version === 38);
+    expect(beneficiary?.up).toContain('ADD COLUMN IF NOT EXISTS beneficiary_tax_code TEXT');
+    expect(beneficiary?.up).toContain('ADD COLUMN IF NOT EXISTS beneficiary_name TEXT');
+    expect(beneficiary?.up).not.toMatch(/UPDATE|NOT NULL/);
   });
 
   it('up tao ba bang moi', () => {

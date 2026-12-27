@@ -1,5 +1,13 @@
 # Open Backlog
 
+## Khách dịch vụ và thực hiện tờ khai
+
+Sửa vai trò MST đã có trên kho thử. [Thiết kế và nghiệm thu](../.kiro/specs/mst-commercial-roles/progress.md).
+
+Đã nghiệm thu cng-qvmc trên kho thử. Ba tab mở chung hồ sơ, Đại lý HQ chặn đổi hoặc xóa MST còn khách, phiếu dịch vụ lưu hai bên. [Chi tiết nghiệm thu](../.kiro/specs/mst-commercial-roles/progress.md).
+
+Đã nghiệm thu cng-ssp6, cng-4lyl và cng-c9u9 trên môi trường thử. [Kết quả và điều kiện áp dụng](../.kiro/specs/service-and-operator-review/progress.md).
+
 ## Hiệu năng Báo cáo KPI 25/12/2026
 
 Ba bản sửa cho nút Tải lại, phần chi tiết lồng và kỳ rỗng đã qua nghiệm thu theo phiếu `cng-utkz`. Phương án tổng hợp theo tháng còn để sau. [Số đo trên kho thử](report-performance-2026-12-25.md).

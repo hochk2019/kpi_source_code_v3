@@ -1,5 +1,5 @@
 import { planAgencyWrite, type AgencyCatalogInput, type AgencyCatalogWriteValues } from './agencyCatalog.js';
-import type { AgencyCatalogItem, AgencyCatalogStore } from './agencyCatalogStore.js';
+import { AgencyCommercialClientsError, type AgencyCatalogItem, type AgencyCatalogStore } from './agencyCatalogStore.js';
 import type { HqAgencyActor } from './hqAgenciesStore.js';
 import { buildAgencyOverview, type AgencyOverview } from './agencyOverview.js';
 import { agencyLabelProblem } from '../../../../packages/domain/src/agencyLabel.js';
@@ -96,6 +96,7 @@ export class AgencyCatalogService {
       return { item: toPublicItem(item) };
     } catch (error) {
       if (error instanceof AgencyCatalogHttpError) throw error;
+      if (error instanceof AgencyCommercialClientsError) throw commercialClientsError(error);
       throw await this.mapUniqueViolation(error, store, plan.value);
     }
   }
@@ -107,7 +108,10 @@ export class AgencyCatalogService {
     const current = await store.getItemById(id);
     const plan = planAgencyWrite({ action: 'delete', current });
     if (!plan.ok) throwPlanError(plan);
-    const deleted = await store.deleteItem(id);
+    const deleted = await store.deleteItem(id).catch((error: unknown) => {
+      if (error instanceof AgencyCommercialClientsError) throw commercialClientsError(error);
+      throw error;
+    });
     if (!deleted) {
       const fresh = await store.getItemById(id);
       if (!fresh) throw notFoundError();
@@ -166,6 +170,16 @@ export class AgencyCatalogService {
 
 function throwPlanError(plan: { statusCode?: number; code?: string; message?: string; details?: Record<string, unknown> }): never {
   throw new AgencyCatalogHttpError(plan.statusCode ?? 500, plan.code ?? 'internal_error', plan.message ?? 'Lỗi máy chủ.', plan.details);
+}
+
+function commercialClientsError(error: AgencyCommercialClientsError): AgencyCatalogHttpError {
+  const examples = error.clients.slice(0, 3).map(client => client.name + ' (' + client.taxCode + ')').join(', ');
+  return new AgencyCatalogHttpError(
+    409,
+    'hq_agency_commercial_clients',
+    `Đại lý còn ${error.clients.length} khách đang hoặc sẽ liên kết (${examples}). Cập nhật quan hệ của khách trước khi đổi MST hoặc xóa đại lý.`,
+    { agencyTaxCode: error.agencyTaxCode, clients: error.clients },
+  );
 }
 
 function isUuid(value: string): boolean {

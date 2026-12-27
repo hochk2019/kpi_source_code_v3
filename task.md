@@ -1,5 +1,23 @@
 ## Handoff
 
+Done — cng-qvmc. Liên thông ba tab theo hồ sơ vai trò. Đại lý HQ xem được khách theo ngày và chặn đổi hoặc xóa MST còn khách. Phiếu mới lưu doanh nghiệp được phục vụ cùng bên thuê.
+Verify — Chrome 4180, PostgreSQL, luồng phiếu, báo cáo và Excel đã kiểm tra. Kỳ 14–20/12/2026 sau dọn mẫu có 531 tờ và 1.178 điểm. Bộ kiểm thử đạt 8.664 ca. Chi tiết trong .kiro/specs/mst-commercial-roles/progress.md.
+Risk — Phiếu lịch sử chưa có doanh nghiệp được phục vụ để lọc. Hồ sơ chưa được khai báo vai trò vẫn hiện Chưa phân loại.
+Decision — Giữ cách gán nhập/xuất, liên kết KPI và điểm cũ. Thông tin doanh nghiệp được phục vụ trên phiếu mới là tùy chọn.
+Next — Lan kiểm tra ở 4180. Phần triển khai Docker chờ yêu cầu riêng.
+
+Done — Thêm sửa vai trò MST và lịch sử theo ngày trong hồ sơ Gán MST, Khách dịch vụ. Phiếu điểm tra bên thuê theo MST và ngày làm.
+Verify — PostgreSQL và Chrome trên 4180 đã kiểm tra lưu, đọc lại, quyền, gợi ý, giai đoạn nhập xuất và nội dung các bảng. Kỳ 14–20/12/2026 khớp 531 tờ, 1.178 điểm. Bộ kiểm thử an toàn đạt 785 tệp, 8.641 ca đạt. Chi tiết trong .kiro/specs/mst-commercial-roles/progress.md.
+Risk — Danh mục đại lý HQ vẫn dùng quy trình cũ. Nếu đổi hoặc xóa MST đại lý đang tham chiếu, cần cập nhật quan hệ của khách. CLI Beads đang trỏ đến WSL Ubuntu-2204 chưa có trên máy.
+Decision — Hồi tố dữ liệu cũ cần yêu cầu riêng. Hồ sơ cũ chờ phân loại, quyền sửa theo quyền MST hoặc quản lý tài khoản hiện có. Phiếu chỉ lấy gợi ý khi người lập xác nhận.
+Next — Lan xem trực tiếp trên 4180. Mã cục bộ chờ yêu cầu riêng để commit hoặc triển khai.
+
+Done — cng-ssp6, cng-4lyl và cng-c9u9 đã nghiệm thu và nạp vào môi trường thử 4180.
+Verify — Giao diện thật, PostgreSQL thử và luồng đồng bộ ECUS mô phỏng đạt. Toàn bộ 8.620 ca, kiểm tra riêng cuối 28 ca, build và kiểm tra kiểu đạt. Kỳ 14–20/12 vẫn 531 tờ và 1.178 điểm. Chi tiết trong .kiro/specs/service-and-operator-review/progress.md.
+Risk — Khách dịch vụ cần PostgreSQL. Đại lý chưa vào danh mục phải bổ sung trước khi gắn. Nghiệm thu đồng bộ dùng nguồn mô phỏng.
+Decision — 1B, 2C, 3A. Mặc định Chỉ gợi ý. Tự xử lý chỉ xét tờ mới kể từ khi bật và ngày khai từ 01/12/2026. Giữ chế độ của MST đang chia.
+Next — Bản thử tại http://127.0.0.1:4180/. Mã nằm cục bộ, chờ yêu cầu riêng khi commit hoặc triển khai.
+
 Done: Nghiệm thu cuối cng-1zqu, cng-nrac và cng-mfip sau khi Lan xác nhận mẫu mới qua Gmail.
 Verify: Kho thử xác nhận Gmail mặc định và lượt thủ công ghi đúng người nhận, tệp tuần W51. Phát lại bằng bộ gửi thư giả kiểm tra tài khoản SMTP công ty, xác nhận người nhận, nhật ký và chống gửi trùng. Kỳ 14–20/12/2026 khớp 531 tờ khai, 1.178 điểm KPI. Bộ kiểm thử toàn dự án đạt 772 tệp, 8.491 ca và 2 ca bỏ qua theo cấu hình.
 Risk: Kết nối Gmail thật đã được Lan xác nhận. Nghiệm thu tài khoản công ty dùng bộ gửi giả.
@@ -1539,6 +1557,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- Đã nghiệm thu cng-ssp6, cng-4lyl và cng-c9u9. Bản thử 4180 đang chạy. Xem Handoff đầu tệp.
 
 -- cng-mfip · Đã nghiệm thu mẫu email và Excel, đã nạp vào môi trường thử. Xem Handoff đầu tệp.
 

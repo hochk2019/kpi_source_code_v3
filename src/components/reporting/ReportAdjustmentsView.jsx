@@ -8,6 +8,8 @@ import { AlertTriangle, ArrowUpDown, Building2, Clock, ExternalLink, TrendingUp,
 import { adjustmentsHref, declarationsHref } from "@/components/reporting/shared/reportLinks.js";
 import { StatStrip } from "@/components/reporting/shared/StatStrip.jsx";
 import { buildAdjustmentsOverview } from "@/components/reporting/adjustments/adjustmentsOverview.js";
+import ReportServiceSlips from "@/components/reporting/adjustments/ReportServiceSlips.jsx";
+import { formatDisplayDate } from "../../../packages/domain/src/format.js";
 
 const pointFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 const rateFormat = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -100,7 +102,9 @@ function PointsChart({ person, unit, from, to }) {
   const middle = keys[Math.floor((keys.length - 1) / 2)];
   return (
     <div>
-      <div className="mb-1 text-xs text-[color:var(--ds-text-muted)]">{unit === "month" ? "Điểm theo tháng của phiếu" : "Điểm theo ngày ghi phiếu"}</div>
+      <div className="mb-1 text-xs text-[color:var(--ds-text-muted)]">
+        {unit === "month" ? "Điểm theo tháng của phiếu" : "Điểm theo ngày làm dịch vụ hoặc ngày ghi phiếu"}
+      </div>
       <div className="flex h-14 items-end gap-[3px] border-b border-[color:var(--ds-border-subtle)]" aria-hidden="true">
         {keys.map((key) => {
           const value = values.get(key) || 0;
@@ -233,9 +237,21 @@ function PersonDetail({ person, avgErrRate, unit, from, to, pageHref, onSelectSt
                   const points = Number(slip.totalPoints) || 0;
                   return (
                     <tr key={slip.id || index} className="border-b border-[color:var(--ds-border-subtle)] last:border-0">
-                      <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-[color:var(--ds-text-secondary)]">{formatDate(slip.createdAt)}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-[color:var(--ds-text-secondary)]">
+                        {slip.serviceDate ? formatDisplayDate(slip.serviceDate) : formatDate(slip.createdAt)}
+                      </td>
                       <td className="max-w-[18rem] truncate px-2 py-1.5 text-[color:var(--ds-text-primary)]" title={slip.note || slip.label || undefined}>
                         {slip.label || slip.category || "—"}
+                        {slip.customerName && (
+                          <span className="block truncate text-xs text-ds-text-secondary" title={[slip.customerName, slip.customerTaxCode].filter(Boolean).join(" · ")}>
+                            Bên thuê {slip.customerName}
+                          </span>
+                        )}
+                        {slip.beneficiaryTaxCode && (
+                          <span className="block truncate text-xs text-ds-text-secondary" title={[slip.beneficiaryName, slip.beneficiaryTaxCode].filter(Boolean).join(" · ")}>
+                            Doanh nghiệp được phục vụ {slip.beneficiaryName || slip.beneficiaryTaxCode}
+                          </span>
+                        )}
                       </td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{intFormat.format(Number(slip.quantity) || 0)}</td>
                       <td className={`px-2 py-1.5 text-right tabular-nums ${toneOf(points)}`}>{signed(points)}</td>
@@ -329,6 +345,7 @@ export function ReportAdjustmentsView({ adjustmentsReport, reportRange = null, s
   return (
     <div className="flex flex-col gap-3" data-testid="report-adjustments-view">
       <StatStrip items={stripItems} />
+      <ReportServiceSlips slips={adjustmentsReport?.list} range={reportRange} />
 
       {insights.length ? (
         <section

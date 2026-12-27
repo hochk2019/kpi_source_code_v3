@@ -303,7 +303,7 @@ function AdjustmentRowsTable({ rows, formatDecimal }) {
         <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-[color:var(--ds-border-subtle)] bg-[color:var(--ds-surface-muted)] text-left text-xs text-[color:var(--ds-text-muted)]">
-              <th className="px-3 py-2 font-medium">Tháng</th>
+              <th className="px-3 py-2 font-medium">Ngày hoặc tháng</th>
               <th className="px-3 py-2 font-medium">Loại</th>
               <th className="px-3 py-2 text-right font-medium">Số lượng</th>
               <th className="px-3 py-2 text-right font-medium">Điểm</th>
@@ -316,8 +316,22 @@ function AdjustmentRowsTable({ rows, formatDecimal }) {
               const references = Array.isArray(row.adjustment?.references) ? row.adjustment.references : [];
               return (
                 <tr key={`adj-${idx}`} className="border-b border-[color:var(--ds-border-subtle)] last:border-0">
-                  <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{month}</td>
-                  <td className="px-3 py-1.5">{row.adjustment?.label || "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">
+                    {row.adjustment?.serviceDate ? formatDisplayDate(row.adjustment.serviceDate) : month}
+                  </td>
+                  <td className="px-3 py-1.5">
+                    {row.adjustment?.label || "—"}
+                    {row.adjustment?.customerName && (
+                      <span className="block text-xs text-ds-text-secondary">
+                        Bên thuê {[row.adjustment.customerName, row.adjustment.customerTaxCode].filter(Boolean).join(" · ")}
+                      </span>
+                    )}
+                    {row.adjustment?.beneficiaryTaxCode && (
+                      <span className="block text-xs text-ds-text-secondary">
+                        Doanh nghiệp được phục vụ {[row.adjustment.beneficiaryName, row.adjustment.beneficiaryTaxCode].filter(Boolean).join(" · ")}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{row.adjustment?.quantity ?? "—"}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{signedDecimal(formatDecimal, Number(row.kpi) || 0)}</td>
                   <td className="px-3 py-1.5">{row.adjustment?.note || references.join(", ") || "—"}</td>

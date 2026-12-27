@@ -1,0 +1,25 @@
+# Tiến độ
+
+Lan duyệt mẫu sửa vai trò MST. Đã triển khai và nghiệm thu riêng trên PostgreSQL thử.
+
+Đã áp cập nhật 037 riêng cho PostgreSQL thử. Kiểm tra quyền ghi của tài khoản máy chủ, danh sách đại lý theo ngày, khách qua đại lý, đổi sang chỉ dịch vụ khi đã có người phụ trách, hai lượt ghi đồng thời và giữ lịch sử. Nhân viên chỉ xem đọc được vai trò, yêu cầu ghi trả 403.
+
+Chrome tại 4180 mở chi tiết JAEYOUNG, vẫn thấy Chuyển giao và hai ô phụ trách. Hồ sơ khách thử lưu vai trò từ giao diện và đọc lại từ PostgreSQL. Hộp vai trò kiểm tra ở 390, 768, 1024 và 1440 px trong hai giao diện. Phiếu thử lấy được bên thuê và ngày sau thao tác Dùng gợi ý.
+
+Kỳ 14–20/12/2026 có 531 tờ khai và 1.178 điểm trước và sau. Dấu vân tay của bảng tờ khai, phân công MST, liên kết đại lý HQ, phiếu và bộ quy tắc khớp trước và sau thao tác đổi vai trò. Đã dọn hồ sơ, giai đoạn, vai trò và tài khoản phát sinh trong nghiệm thu. Bản thử 4180 trả lời. API 5001 chạy riêng. Mã nguồn cục bộ, chưa commit, push hay cập nhật Docker vận hành.
+
+Nếu phải đổi hoặc xóa MST đại lý ở danh mục Đại lý HQ, cập nhật quan hệ của các khách trước. Trường hợp bên thuê có MST cũ không còn trong danh mục, phiếu vẫn chọn bên thuê được bằng tay. Lịch sử vai trò đã lưu còn để tra cứu. Phiếu theo dõi tự động chưa tạo được vì công cụ Beads trỏ đến WSL Ubuntu-2204 chưa có.
+
+Bộ kiểm thử an toàn đạt 785 tệp, 8.641 ca đạt, 0 lỗi và 2 ca bỏ qua theo cấu hình. Kiểm tra kiểu dữ liệu cả hai phía và build ba bước đạt. Lint 0 lỗi với 8 cảnh báo đã có.
+
+## Liên thông ba tab
+
+Đã ghi và đóng phiếu cng-qvmc sau nghiệm thu nghiệp vụ.
+
+Đã kiểm tra trên Chrome 4180. Hồ sơ dùng chung mở từ Gán MST, từ một đại lý và khách theo ngày ở Đại lý HQ, và từ Khách dịch vụ. Đọc được bên thuê Golden và Đại lý HQ dùng cho KPI. Hộp thoại vừa chiều rộng 390–1440 px.
+
+API thử kiểm tra khách hiện tại, khách đã hẹn và lịch sử. Đổi hoặc xóa MST đại lý còn khách trả 409, có danh sách khách. Sửa tên khi giữ MST hợp lệ. Khi hết liên kết, vẫn áp dụng các điều kiện xóa của Đại lý HQ hiện có.
+
+Kho thử đã lên cập nhật 038. So dấu vân tay toàn bộ phiếu cũ trước và sau cập nhật khớp. Phiếu thử lưu đủ hai bên, đọc lại sau sửa, từ chối tạo lặp, xem trước nhập Excel, lên báo cáo và xuất Excel nhân viên. Phiếu thử 7,25 điểm làm tổng kỳ hiển thị 1.185,3 điểm theo cách làm tròn hiện có. Sau khi dọn phiếu và hồ sơ thử, kỳ 14–20/12/2026 còn đúng 531 tờ và 1.178 điểm. Dữ liệu gán MST, đại lý HQ và bộ quy tắc khớp.
+
+Bộ kiểm thử đạt 785 tệp, 8.664 ca đạt, 2 ca bỏ qua theo cấu hình. Build, kiểm tra kiểu hai phía và kiểm tra nhất quán sổ tay đạt. Lint 0 lỗi, 8 cảnh báo đã có.

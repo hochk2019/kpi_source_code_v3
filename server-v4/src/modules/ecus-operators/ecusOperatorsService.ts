@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 
 import { normalizeDeclarationNumber } from '../../legacy/legacy-normalizers.js';
 import { buildTeamTimeline, resolveTeamMember } from '../../../../packages/domain/src/teamTimeline.js';
+import { normalizeName } from '../../../../packages/domain/src/reportingLegacySupport.js';
 import { normalizeTeamRoster } from '../teams/teamRosterDocument.js';
 import { EcusOperatorsHttpError, planMachineUpdate } from './machinePlan.js';
 import type {
@@ -57,6 +58,7 @@ export type RecordRangeResult = {
   split?: { changed: number };
   /** Spec agency-machine-triage T4: số máy mới tự thành máy ngoài. */
   autoExternal?: number;
+  review?: { changed: number };
 };
 
 type OperatorsStoreLike = {
@@ -158,6 +160,7 @@ async function walkRange(
   nowIso: () => string,
   result: RecordRangeResult,
   addedNames: string[] = [],
+  freshNumbers?: Set<string>,
 ): Promise<void> {
   for (const step of splitRangeSteps(range?.from, range?.to)) {
     const rawRows = await runner.fetchOperators({ from: step.from, to: step.to });
@@ -165,6 +168,7 @@ async function walkRange(
     result.fetched += Array.isArray(rawRows) ? rawRows.length : 0;
     if (rows.length) {
       result.stored += await store.upsertFacts(rows, nowIso());
+      for (const row of rows) freshNumbers?.add(row.declarationNo);
     }
     const machineNames = new Set<string>();
     for (const row of rows) {
@@ -191,21 +195,24 @@ export function createEcusOperatorsService({
   runner,
   now,
   split,
+  onReview,
 }: {
   store: OperatorsStoreLike & Partial<SplitStoreLike>;
   runner: OperatorsRunnerLike;
   now?: () => string;
   /** Noi che do chia (C4): recordRange ket thuc bang applySplitForRange. */
   split?: { readRoster: () => Promise<MachinesRoster> };
+  onReview?: (keys: readonly string[]) => Promise<number>;
 }) {
   const nowIso = () => (typeof now === 'function' ? now() : new Date().toISOString());
 
   return {
-    async recordRange(range: { from: string; to: string }, actor: string): Promise<RecordRangeResult> {
+    async recordRange(range: { from: string; to: string }, actor: string, keys: readonly string[] = []): Promise<RecordRangeResult> {
       const result: RecordRangeResult = { fetched: 0, stored: 0, machinesAdded: 0, failed: '' };
       const addedNames: string[] = [];
+      const numbers = onReview && keys.length ? new Set<string>() : undefined;
       try {
-        await walkRange(store, runner, range, actor, nowIso, result, addedNames);
+        await walkRange(store, runner, range, actor, nowIso, result, addedNames, numbers);
       } catch (err) {
         result.failed = `Chưa lấy được thông tin máy từ ECUS: ${errorReason(err)}`;
         return result;
@@ -232,6 +239,14 @@ export function createEcusOperatorsService({
           result.split = { changed };
         } catch (err) {
           result.failed = `Chưa tự chia được tờ khai theo người truyền: ${errorReason(err)}`;
+        }
+      }
+      if (onReview && numbers?.size && !result.failed) {
+        try {
+          const fresh = keys.filter(key => numbers.has(key.split('_')[0]));
+          if (fresh.length) result.review = { changed: await onReview(fresh) };
+        } catch (err) {
+          result.failed = `Chưa tự xử lý được tờ khai lệch: ${errorReason(err)}`;
         }
       }
       return result;
@@ -288,7 +303,15 @@ export async function readMachinesRoster(teamsReader?: { readTeamRoster(): Promi
   const timeline = buildTeamTimeline(raw);
   const teamOn = (staffName: string, isoDate: string) => resolveTeamMember(timeline, staffName, isoDate).team || '';
   const countOnlyOn = (staffName: string, isoDate: string) => resolveTeamMember(timeline, staffName, isoDate).countOnly === true;
-  return { members, names, memberTeams, teamOn, countOnlyOn };
+  // Tự tính điểm đòi hỏi ngày nằm trong giai đoạn thật, không dùng tổ gần nhất khi thiếu giai đoạn.
+  const eligibleOn = (staff: string, day: string) => {
+    const person = timeline.byKey.get(normalizeName(staff));
+    if (!person || (person.leftOn && person.leftOn < day) ||
+      !person.periods.some(p => (!p.from || p.from <= day) && (!p.to || day <= p.to))) return '';
+    const resolved = resolveTeamMember(timeline, staff, day);
+    return resolved.known && resolved.team && !resolved.countOnly ? resolved.name : '';
+  };
+  return { members, names, memberTeams, teamOn, countOnlyOn, eligibleOn };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -370,6 +393,7 @@ function isTriageStore(store: object): store is TriageStoreLike {
 
 /** members: Tổ đội hien tai kem ten goi khac (goi y chu may, T17); names: moi ten hop le de gan. */
 export type MachinesRoster = {
+  eligibleOn?: (staffName: string, day: string) => string;
   members: RosterMemberNames[];
   names: string[];
   /** Nguoi dang o to nao trong Tổ đội (T9: doi to theo nguoi lam thuc te). */

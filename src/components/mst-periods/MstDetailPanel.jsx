@@ -3,6 +3,8 @@ import { XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import MstRoleSection from "@/components/mst-roles/MstRoleSection.jsx";
+import { MstRoleProfileContent } from "@/components/mst-roles/MstRoleProfileDialog.jsx";
 import { useAppDialog } from "@/hooks/useAppDialog";
 import { applyMstChanges } from "@/lib/store.js";
 import { cn } from "@/lib/utils";
@@ -89,11 +91,12 @@ function AgencySection({ detail, canEdit, onAssignAgency }) {
 }
 
 // Panel chi tiết một MST (R8): Radix dialog ghép thành drawer phải 480px theo design 6.1.
-// GET /detail là lượt đọc duy nhất; lịch sử, giai đoạn và khoảng trống đều do server tính sẵn.
+// Lịch sử gán, giai đoạn và khoảng trống do máy chủ tính từ GET /detail.
 export default function MstDetailPanel({
   mst,
   open,
   canEdit = true,
+  showCommercialRole = false,
   roster = null,
   reloadToken = 0,
   onClose,
@@ -107,6 +110,7 @@ export default function MstDetailPanel({
   const requestIdRef = useRef(0);
   const [result, setResult] = useState({ status: "loading", data: null, error: null });
   const [periodDialog, setPeriodDialog] = useState(null);
+  const [relatedRole, setRelatedRole] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [reapplyPreviewing, setReapplyPreviewing] = useState(false);
   const appDialog = useAppDialog();
@@ -130,6 +134,10 @@ export default function MstDetailPanel({
       }
     }
   }, [mst]);
+
+  useEffect(() => {
+    setRelatedRole(null);
+  }, [mst, open]);
 
   useEffect(() => {
     if (open) load();
@@ -240,8 +248,14 @@ export default function MstDetailPanel({
               </div>
             ) : null}
 
-            {detail ? (
+            {detail && relatedRole ? (
+              <MstRoleProfileContent key={relatedRole.taxCode} profile={relatedRole} onBack={() => setRelatedRole(null)} />
+            ) : detail ? (
               <>
+                {showCommercialRole ? (
+                  <MstRoleSection key={mst} mst={mst} company={detail.company} opensDeclarations showHqAgencies={false}
+                    onOpenProfile={setRelatedRole} />
+                ) : null}
                 <AgencySection
                   detail={detail}
                   canEdit={canEdit}
